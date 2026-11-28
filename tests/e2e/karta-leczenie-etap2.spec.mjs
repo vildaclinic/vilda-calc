@@ -285,14 +285,16 @@ test.describe('Karta pacjenta — karta leczenia otyłości z przełącznikiem (
     await expect(widokKarty(page, 'analiza')).toHaveAttribute('aria-selected', 'true');
   });
 
-  test('KO-10 ostatni wpis bez wzrostu (ocena z BMI): kafelek BMI „—” z wpisem oceny i tymi samymi liczbami co pasek', async ({ page }) => {
+  // P-STATUS-DZIENNIK (2026-11-28): wzrost z 01.08 jest starszy niż 3 miesiące przed masą z 10.11 — kafelek pokazuje BMI
+  // zmierzone z wpisu ze wzrostem i „potrzebny pomiar wzrostu” (dotąd „—” i „brak wzrostu w ostatnim wpisie”); ocena bez zmian.
+  test('KO-10 ostatni wpis bez wzrostu (ocena z BMI): kafelek BMI z wpisu ze wzrostem i tymi samymi liczbami oceny co pasek', async ({ page }) => {
     test.setTimeout(150_000);
     await otworz(page);
     const pid = await zapisz(page, O_OSTATNI_BEZ_WZROSTU);
     await karta(page, pid);
     await leczenie(page);
     const opis = await opisKarty(page);
-    expect(opis.kafelki[3]).toEqual(['BMI', '—', 'brak wzrostu w ostatnim wpisie · ocena: −7,4% (z wpisu 01.08.2026) · próg ChPL ≥5%']);
+    expect(opis.kafelki[3]).toEqual(['BMI', '34,4', 'z wpisu 01.08.2026 · potrzebny pomiar wzrostu · ocena: −7,4% · próg ChPL ≥5%']);
     await expect(paski(page).locator('.vilda-kl-pasek-t')).toContainText('BMI −7,4%');
     await widokKarty(page, 'analiza').click();
     await expect(kartaOtylosci(page).locator('.vilda-gha-tile', { hasText: 'Wzrost do oceny' }).locator('.vilda-gha-sub')).toHaveText('pomiar z 01.08.2026 · ostatni wpis bez wzrostu');

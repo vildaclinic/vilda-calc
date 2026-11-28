@@ -49907,3 +49907,148 @@ sejf), SW 1.1.595 → 1.1.596 — `npm run podbij-wersje`; baza `origin/audyt` `
 i #1073 — tylko Baza pacjentów i Statystyki; przygotowany na `d6434893`, po vildaclinic/vilda-calc#1072). Od
 `d6434893` `vilda_vault.js`, `vilda_sync.js`, `runtime/`, `tools/` i testy synchronizacji są w `audyt` bez zmian, więc
 przebiegi, piny i numery wierszy sejfu są ważne bez powtórzenia. Bez nowego pliku w pamięci offline.
+
+## P-STATUS-DZIENNIK — Karta pacjenta: „Status” i „Leczenie → Przegląd” z masą z dziennika leczenia; reguła „≈” (SW 1.1.597, `vilda_cykle_leczenia.js` 15, `vilda_auth_ui.js` 586, `vilda_auth_ui.css` 94, 2026-11-28)
+
+**Zgłoszenie i decyzje właściciela (2026-11-28).** Pacjent leczony z powodu otyłości przysłał masę e-mailem (bez
+wzrostu); lekarz zapisał ją w Karcie przez „+ Kontynuacja” (zakładka „Leczenie”). Zapis się udał, ale zakładka
+„Status” dalej pokazywała „starą” masę, BMI i wskaźnik Cole'a. Po analizie i makiecie (komputer i telefon, trzy
+scenariusze; zaakceptowana 2026-11-28 po dodaniu ostatniej masy z gabinetu w kafelku „Waga”) właściciel przyjął:
+- **regułę „≈”**: liczba w Karcie jest albo zmierzona i ma datę, albo przeliczona ze składników z różnych dni —
+  wtedy ma znak „≈”, obie daty i nie dostaje koloru kategorii;
+- **próg 3 miesięcy**: u dziecka BMI i wskaźnik Cole'a wolno przeliczyć z nowszej masy i ostatniego zmierzonego
+  wzrostu tylko wtedy, gdy wzrost ma najwyżej 3 miesiące; przy starszym wzroście zostaje wartość zmierzona z datą
+  i prośba o pomiar wzrostu;
+- **dorosły**: BMI z nowej masy i ostatniego wzrostu jest pełną wartością (z kolorem), o ile wzrost zmierzono po
+  18. roku życia; wzrost sprzed 18 lat — reguła „≈” jak u dziecka;
+- **bez zmian**: ocena odpowiedzi wg ChPL (liczy ją wyłącznie punkt ze zmierzonym wzrostem), siatki centylowe
+  i analiza trajektorii (przeliczone BMI nie trafia na wykres), wiek w nagłówku Karty (z ostatniej wizyty).
+
+**Stan przed zmianą (kod `audyt` `9d8aa36`).** Sekcja „Pomiar” zakładki „Status” liczyła się wyłącznie z ostatniej
+wizyty (`user.weight`, `user.height` i wiek pomiaru z migawki). Dziennik leczenia (P-OTYLOSC-DZIENNIK) jest z decyzji
+właściciela poza wizytą, a po nim przeszły na dziennik: karta leczenia, siatki i analiza trajektorii
+(P-OTYLOSC-SIATKI), cała aplikacja (P-OTYLOSC-STRONA) i „Postępy” dorosłego — „Status” był wymieniony jako „poza
+zakresem”. W „Leczenie → Przegląd” kafelek BMI przy ostatnim wpisie bez wzrostu pokazywał „—” i „brak wzrostu
+w ostatnim wpisie” (dorosły: samo „—”).
+
+**Podstawa.** Nie ma tu nowej normy ani nowego wzoru: BMI, centyle, kategorie, wskaźnik Cole'a i masę docelową liczą
+te same silniki co dotąd (`VildaBmi`, centyle masy i wzrostu `calcPercentileStats`, centyl wzrostu dorosłego
+`VildaSdsWzrostu`) — źródła i populacje odniesienia bez zmian. Nowa jest reguła, **z których pomiarów** wolno
+policzyć BMI, przyjęta decyzją kliniczną właściciela. Uzasadnienie progu jest arytmetyczne (BMI ∝ 1/wzrost²):
+gdy dziecko urosło, BMI policzone ze starszego wzrostu jest zawyżone — przy 160 cm i przyroście 2,5 cm o ok. 3 %,
+przy 5 cm o ok. 6 %, czyli rząd progu 5 % z ChPL Wegovy. Błąd ma jeden kierunek (prawdziwe BMI jest niższe), więc
+wartość „≈” nie zawyża efektu leczenia. Przyjęte tempo wzrastania w tym rachunku (do ok. 10 cm/rok w skoku
+pokwitaniowym) jest założeniem roboczym, nie cytowaną normą.
+
+**Reguła jako dana (`vilda_cykle_leczenia.js`, `VildaDziennikOtylosci` wersja 3).**
+`REGULA_BMI_Z_OSTATNIEGO_WZROSTU = { maksOdstepMies: 3, doroslyOdMies: 216 }` (zamrożona; wynik niesie regułę).
+- `trybBmiZOstatniegoWzrostu(masa, wzrost, opcje)` — obie strony `{ wiekMies, dataISO }` — zwraca tryb:
+  `pelne` (masa i wzrost zmierzone w wieku ≥ 216 mies.), `szacunek` (odstęp ≤ 3 mies.), `zmierzone` (odstęp dłuższy
+  albo nieznany). Odstęp liczy się **między pomiarem wzrostu a pomiarem masy** (nie do dziś), z dat kalendarzowo:
+  13.08 → 13.11 to jeszcze 3 miesiące, 14.11 już nie; 30.11 + 3 mies. = 28.02. Gdy którejś daty brak — z wieku
+  w pełnych miesiącach. `opcje.dorosly(wiekMies)` może zastąpić granicę dorosłości (Karta jej nie podaje).
+- `pomiarBiezacy(wizyta, punkty, opcje)` — `wizyta` `{ wiekMies, masa, wzrost, dataISO }`, `punkty` — projekcja
+  dziennika. Zwraca `null`, gdy dziennik nie ma masy nowszej niż wizyta („Status” jak dotąd), inaczej najnowszą masę
+  ze źródłem, ostatni zmierzony wzrost, pomiar odniesienia (masa i wzrost z jednego dnia: wizyta albo wpis ze
+  wzrostem) i tryb: `pomiar` (najnowszy wpis ma własny wzrost — wszystko zmierzone tego dnia), `pelne`, `szacunek`,
+  `zmierzone`, `brak-wzrostu`. Wpis jest nowszy niż wizyta, gdy ma późniejszą datę (obie daty znane); bez pewnej daty
+  wizyty rozstrzyga miesiąc życia (wpis z tego samego miesiąca nie przesuwa „Statusu”). Wpis z datą wizyty to ta sama
+  wizyta zapisana w monitorze — nie jest nowszy.
+- Data pomiaru wizyty (`Sp_dataWizyty` w Karcie): `user.measuredAtISO`, a bez niej dzień zapisu migawki — tylko gdy
+  z datą urodzenia daje dokładnie zapisany wiek (reguła P-ODTWORZ-WIEK); inaczej wizyta nie ma daty i w kafelkach
+  stoi wiek pomiaru zamiast daty.
+
+**Widok — zakładka „Status”, sekcja „Pomiar” (czytelny blok `Sp_*` w `vilda_auth_ui.js`).** Bez nowszej masy,
+bez modułu dziennika albo bez silnika BMI sekcja jest dokładnie taka jak dotąd (te same węzły). Z nowszą masą:
+- linia nad kafelkami (w miejscu „Dane z wieku…”) mówi, z jakich dni i z jakiego źródła są masa i wzrost;
+- **Wzrost** — ostatni zmierzony wzrost, centyl w wieku tego pomiaru, data i odznaka źródła („gabinet” / „pacjent”,
+  jak we „Wpisach leczenia”);
+- **Waga** — najnowsza masa, centyl w wieku tego pomiaru, data i odznaka źródła; pod kreską masa z pomiaru
+  odniesienia (ostatnia z gabinetu) z datą, źródłem i swoim centylem, w kolorze swojej kategorii;
+- **BMI** i **wskaźnik Cole'a** wg trybu: `szacunek` — „≈ wartość”, kafelek neutralny z obrysem przerywanym,
+  „masa 12.11 · wzrost 13.10”, pod kreską „zmierzone 13.10.2026” i wartość zmierzona w kolorze swojej kategorii;
+  `zmierzone` — wartość zmierzona w swoim kolorze, „z pomiaru 08.07.2026” i „potrzebny pomiar wzrostu”; `pelne` —
+  pełna wartość z kolorem stopnia i „masa 12.11 · wzrost 08.09”; `pomiar` — jak pomiar z wizyty;
+- **dorosły** (układ kafelków wg wieku pomiaru masy, tą samą granicą co dotąd: > 216 mies.): „Waga” dzieli kolor
+  z BMI tylko przy BMI pełnym; „Masa ciała docelowa” (`VildaBmi.celMasyDorosly`) liczy się z nowej masy i ostatniego
+  wzrostu (przy „≈” także ze znakiem „≈”); kafelki wizyty, których reguła nie dotyczy (obwód talii, talia / wzrost,
+  skale odniesienia), zostają bez zmian;
+- wiek pomiaru z dziennika: reguła P-WIEK-POMIARU (`vildaWiekPomiaruMies` na dacie wpisu i dacie urodzenia rekordu),
+  w zapasie pełne miesiące wpisu; wiek pomiaru wizyty — jak dotąd (dokładny z Karty);
+- po zapisie, poprawce albo usunięciu wpisu sekcja rysuje się od nowa w miejscu (`Ob_dzPowiadom`), bez ponownego
+  otwarcia Karty; usunięcie ostatniego nowszego wpisu przywraca kafelki wizyty.
+
+**Widok — „Leczenie → Przegląd”, kafelek BMI** (`Sp_przegladBmi` w `Ob_b` → `Ko_kafelki`), gdy ostatni wpis cyklu nie
+ma wzrostu, a cykl ma wcześniejszy wpis ze wzrostem: `szacunek` — „≈ 27,7”, „masa 12.11 · wzrost 13.10”, „zmierzone
+13.10: 28,3”; `zmierzone` — BMI z wpisu ze wzrostem, „z wpisu 08.07.2026”, „potrzebny pomiar wzrostu”; `pelne`
+(dorosły) — BMI z nowej masy, zmiana od Włączenia („−9,1% od włączenia”) i daty pomiarów. Części oceny wg ChPL
+(„ocena: …”, „próg ChPL …”) zostają jak dotąd; „(z wpisu …)” przy ocenie znika tylko wtedy, gdy kafelek podaje już
+ten sam wpis jako źródło wartości. Bez wcześniejszego wzrostu w cyklu albo bez silnika BMI — kafelek jak dotąd
+(„—”, „brak wzrostu w ostatnim wpisie”). Pasek leczenia, linia oceny, panel „Analiza” i werdykt wg ChPL — bez zmian.
+
+**Populacja, jednostki, ograniczenia.** Dzieci i dorośli leczeni z powodu otyłości z wpisami w dzienniku leczenia;
+masa w kg, wzrost w cm, wiek w miesiącach, odstęp w miesiącach kalendarzowych. Masa od pacjenta jest ważona poza
+gabinetem (inna waga, ubranie, pora dnia) — dlatego ma odznakę źródła. Granica dorosłości w regule (≥ 216 mies.)
+i w układzie kafelków (> 216 mies., jak dotąd w „Statusie”) nie zależy od populacji — także przy zespole Downa,
+którego BMI silnik ocenia progami dorosłego dopiero od 240 mies. Wartość „≈” nie jest pomiarem: nie ma koloru,
+nie wchodzi do oceny wg ChPL, na siatki ani do analizy.
+
+**Poza zakresem (bez zmian).** Wiek w nagłówku Karty, kafelki „Wzrastanie i genetyka rodzinna”, „Skopiuj
+podsumowanie wyników” (tekst z ostatniej wizyty), PDF z Karty, Baza pacjentów i jej statystyki, strona główna
+i DocPro, „Postępy” dorosłego, sejf i synchronizacja. Bez nowego pliku ładowanego przez strony.
+
+**Rozstrzygnięcia wykonawcy (do przeglądu właściciela).**
+- Odstęp 3 miesięcy liczy się od pomiaru wzrostu do pomiaru masy, nie do dnia otwarcia Karty; „najwyżej 3 miesiące”
+  obejmuje dzień równy (13.08 → 13.11).
+- Wizyta bez pewnej daty pomiaru: o tym, czy wpis jest nowszy, rozstrzyga miesiąc życia; w kafelkach zamiast daty stoi
+  wiek pomiaru („13 lat 6 mies.”).
+- Wpis z własnym wzrostem (także zmierzonym przez pacjenta) daje tryb `pomiar`: wszystkie kafelki z tego dnia, bez
+  bloku pod kreską.
+- Dorosły z wzrostem sprzed 18 lat: układ kafelków dorosłego; przy „≈” BMI ma stopień ze znakiem „≈”, „Waga” jest
+  bez koloru, masa docelowa ze znakiem „≈”; przy wzroście starszym niż 3 miesiące BMI zostaje zmierzone (z centylem
+  z tamtego wieku), a masy docelowej nie ma.
+- „Przegląd”, tryb `zmierzone`: zamiast „—” stoi BMI z wpisu ze wzrostem (z jego datą).
+- Krótkie daty („12.11”) tylko w parze „masa … · wzrost …” i w „zmierzone 13.10: 28,3”, gdy obie daty są z tego
+  samego roku; inaczej pełne.
+
+**Przypadki syntetyczne** (dane fikcyjne; liczby z silników aplikacji na prawdziwej stronie, siatki OLAF):
+
+| Przypadek | Wejście | Oczekiwany wynik |
+|---|---|---|
+| SD-1 dziecko, wzrost sprzed miesiąca | Testowa Zuzanna, ur. 11.04.2013; wizyta 13.10.2026: 75,2 kg / 162,9 cm; Wegovy od 14.04.2026; „+ Kontynuacja” 12.11.2026: 73,4 kg (pacjent) | tryb `szacunek`; Wzrost 162,9 cm, 64. centyl, 13.10.2026 gabinet; Waga 73,4 kg, 97. centyl, 12.11.2026 pacjent, pod kreską 13.10.2026 gabinet 75,2 kg · 98. centyl; BMI ≈ 27,7 kg/m², ≈ 97. centyl, zmierzone 13.10.2026: 28,3 · 98. centyl; Cole ≈ 144,1%, zmierzone 148,3%; „Przegląd”: BMI „≈ 27,7”, „zmierzone 13.10: 28,3”, linia oceny „Potrzebny pomiar wzrostu do oceny ChPL” |
+| SD-2 dziecko, wzrost starszy niż 3 mies. | Testowa Hanna; wizyta 08.07.2026: 77,9 kg / 161,4 cm; masy od pacjentki 12.08, 11.09, 13.10, 12.11.2026 (73,4 kg) | tryb `zmierzone`; Waga 73,4 kg, pod kreską 08.07.2026 gabinet 77,9 kg · 99. centyl; BMI 29,9 kg/m², 99. centyl, „z pomiaru 08.07.2026”, „potrzebny pomiar wzrostu”; Cole 157,5%; „Przegląd”: BMI „29,9”, „z wpisu 08.07.2026”, „potrzebny pomiar wzrostu” |
+| SD-3 dorosły | Testowy Marek, ur. 02.03.1984; wizyta 08.09.2026: 118,0 kg / 178 cm; masy od pacjenta 13.10 i 12.11.2026 (113,2 kg) | tryb `pelne`; Waga 113,2 kg, „ocena wg BMI”, pod kreską 08.09.2026 gabinet 118,0 kg; BMI 35,7 kg/m², Otyłość II stopnia, „masa 12.11 · wzrost 08.09”; Masa ciała docelowa 78,9 kg, −34,3 kg do górnej granicy normy, −18,1 kg do BMI 30; „Przegląd”: BMI „35,7”, „−9,1% od włączenia” |
+| SD-4 odświeżenie | pacjentka z SD-1 bez wpisu; „+ Kontynuacja” 12.11.2026 73,4 kg w oknie Karty; potem „Usuń” | po zapisie „Status” jak SD-1 bez ponownego otwarcia Karty, liczba wersji wizyty bez zmian (1); po usunięciu kafelki wizyty (75,2 kg; 28,3 kg/m²; 148,3%) i „Dane z wieku…” |
+| SD-5 wpis ze wzrostem | jak SD-1, wpis 12.11.2026: 73,4 kg i 163,4 cm (pacjent) | tryb `pomiar`; Wzrost 163,4 cm i Waga 73,4 kg z 12.11.2026 pacjent; BMI 27,5 kg/m², Cole 143,2%; bez „≈” i bez bloku pod kreską |
+| bez dziennika | dziecko bez leczenia otyłości | „Status” jak dotąd, bez linii źródła |
+| granica odstępu | wzrost 13.08.2026; masa 13.11.2026 / 14.11.2026 | `szacunek` / `zmierzone` |
+| dorosły, wzrost sprzed 18 lat | wzrost w wieku 215 mies. (25.09.2026), masa w wieku 217 mies. (25.11.2026) | `szacunek`; po 7 miesiącach — `zmierzone` |
+
+**Wpływ kliniczny.** Zmienia się to, co lekarz widzi w „Statusie” i w „Przeglądzie” u pacjenta z masą nowszą niż
+ostatnia wizyta: masa (i jej centyl) jest aktualna, a BMI i wskaźnik Cole'a — zależnie od trybu — pełne (dorosły),
+przeliczone „≈” bez koloru (wzrost do 3 mies.) albo zmierzone z datą i prośbą o pomiar wzrostu. Wartość „≈” u
+rosnącego dziecka jest zawyżona (prawdziwe BMI jest niższe); przy wzroście sprzed 3 miesięcy w skoku pokwitaniowym
+do ok. 3 %. U pacjenta bez nowszej masy w dzienniku nic się nie zmienia. Ocena wg ChPL, siatki, analiza trajektorii
+i dokumenty bez zmian. Decyzja kliniczna należy do lekarza.
+
+**Testy.** Dane wyłącznie fikcyjne.
+- `tests/unit/status-dziennik.test.mjs` (40): reguła jako dana; `trybBmiZOstatniegoWzrostu` (granica dnia, koniec
+  miesiąca, brak dat, dorosły, wzrost sprzed 18 lat, opcja `dorosly`); `pomiarBiezacy` (A, B, C, brak nowszej masy,
+  ten sam miesiąc z późniejszą datą, wizyta bez daty, wpis ze wzrostem, wzrost z wpisu dziennika, brak wzrostu,
+  kolejność); czytelne funkcje Karty wycięte z `vilda_auth_ui.js` na prawdziwym module dziennika i prawdziwym
+  `VildaBmi` (siatka BMI syntetyczna, centyle masy i wzrostu podstawione): daty i wiek pomiaru, model, kafelki
+  i linia dla każdego trybu, sekcja (stan wyjściowy z tymi samymi węzłami, przełączenie po powiadomieniu dziennika
+  i powrót, błąd rysowania nie psuje „Statusu”), kafelek BMI „Przeglądu”; strażnik tekstu łatek.
+- e2e `tests/e2e/status-dziennik.spec.mjs` (SD-1…SD-6, komputer; SD-6: kafelki jednego rozmiaru w czterech kolumnach
+  przy 1440 i 1180 px) i `tests/e2e/status-dziennik-mobile.spec.mjs` (SDM-1, SDM-2, telefon: dwie kolumny, treść
+  w kafelku, podpis BMI „Przeglądu” łamany na części, bez przewijania w bok).
+- Zmienione oczekiwania: `tests/e2e/karta-leczenie-etap2.spec.mjs` KO-10 i `karta-leczenie-etap2-mobile.spec.mjs`
+  KOM-3 — kafelek BMI „Przeglądu” przy ostatnim wpisie bez wzrostu i wzroście starszym niż 3 miesiące: „34,4”,
+  „z wpisu 01.08.2026 · potrzebny pomiar wzrostu · ocena: −7,4% · próg ChPL ≥5%” (dotąd „—”, „brak wzrostu
+  w ostatnim wpisie · ocena: −7,4% (z wpisu 01.08.2026) · próg ChPL ≥5%”). Testy jednostkowe karty leczenia
+  (`karta-leczenie.test.mjs`) działają bez silnika BMI i sprawdzają dalej gałąź „jak dotąd”.
+
+**Wersje.** `vilda_cykle_leczenia.js` 14 → 15, `vilda_auth_ui.js` 585 → 586, `vilda_auth_ui.css` 93 → 94,
+`vilda_chrome.js` 341 → 342 i `vilda_session_bridge.js` 257 → 258 (wstrzykują pliki z nowym `?v=`), SW 1.1.596 →
+1.1.597 — `npm run podbij-wersje`; baza `origin/audyt` `9d8aa36`. Sejf bez zmian. Łatki zminifikowanego
+`vilda_auth_ui.js`: `docs/ZRODLA_ARTEFAKTOW.md`, „Łatka P-STATUS-DZIENNIK”.
