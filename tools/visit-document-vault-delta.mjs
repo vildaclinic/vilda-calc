@@ -8,7 +8,7 @@ import { parse } from 'acorn';
 import { restoreProfileTrashBaseline } from './profile-trash-vault-delta.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const BASE = '7871ecb983d9e3fbb12c0c05cf969083e048381df51c42e41e290b6ed9aee98a';
+const BASE = '01f99e46ea8e74a5c568656223bc32c8dd1f7c3d0909527e625c35f4ef12a830';
 const SOURCE = 'runtime/visit-document-v1/vault-fragment.js';
 const MANIFEST = 'runtime/visit-document-v1/manifest.json';
 const START = '/* BEGIN VILDA VISIT DOCUMENT V1 */\n';

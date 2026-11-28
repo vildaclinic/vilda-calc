@@ -7,7 +7,7 @@ import { parse } from 'acorn';
 import { restoreTreatmentSyncHydrationBaseline } from './treatment-sync-hydration-vault-delta.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const BASE = 'e64bcc70d51fe290c4301db52207782c695f2502df6946f8be75c4d456457198';
+const BASE = 'e81664683e3ba5f1fce10fafa8b4927469076c0ade3e37970231f076b3eca9cc';
 const SOURCE = 'runtime/diagnosis-mutation-v1/vault-fragment.js';
 const MANIFEST = 'runtime/diagnosis-mutation-v1/manifest.json';
 const START = '/* BEGIN VILDA DIAGNOSIS MUTATION V1 */\n';

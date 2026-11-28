@@ -15,7 +15,7 @@ describe('strict treatment-document durability outer layer',()=>{
   it('replays diagnosis mutation over the exact staged image without changing the sealed native block',()=>{
     const integrated=restoreTreatmentSyncHydrationBaseline(readFileSync(new URL('../../vilda_vault.js',import.meta.url),'utf8'));
     const base=restoreDiagnosisMutationBaseline(integrated);
-    expect(hash(base)).toBe('e64bcc70d51fe290c4301db52207782c695f2502df6946f8be75c4d456457198');
+    expect(hash(base)).toBe('e81664683e3ba5f1fce10fafa8b4927469076c0ade3e37970231f076b3eca9cc');
     expect(applyDiagnosisMutationDelta(base)).toBe(integrated);
     expect(native(base)).toBe(native(integrated));
     expect(()=>restoreDiagnosisMutationBaseline(integrated+'\n')).toThrow(/integrated image/);
@@ -23,7 +23,7 @@ describe('strict treatment-document durability outer layer',()=>{
   });
   it('replays over the exact frozen outcome image and preserves the protected native source',()=>{
     const base=restoreTreatmentDocumentationBaseline(source);
-    expect(hash(base)).toBe('8ab490b5c984650f33813cb27ec6e72dcc4f4013223b1d46cda382c3f01e17da');
+    expect(hash(base)).toBe('c6913f1a9c665429ce9ac27f49b86d5ac80ac15bd14273dc329f3044943770f5');
     expect(applyTreatmentDocumentationDelta(base)).toBe(source); expect(hash(source)).toBe(manifest.integratedVaultSHA256);
     expect(native(source)).toBe(native(base)); expect(native(source)).not.toBe('');
     expect(restoreDocumentOutcomesBaseline(source)).toBe(restoreDocumentOutcomesBaseline(base));

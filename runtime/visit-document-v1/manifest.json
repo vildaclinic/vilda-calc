@@ -1,11 +1,11 @@
 {
   "namespace": "vilda-visit-document-vault",
   "version": 1,
-  "baseVaultSHA256": "7871ecb983d9e3fbb12c0c05cf969083e048381df51c42e41e290b6ed9aee98a",
+  "baseVaultSHA256": "01f99e46ea8e74a5c568656223bc32c8dd1f7c3d0909527e625c35f4ef12a830",
   "source": "runtime/visit-document-v1/vault-fragment.js",
   "sourceSHA256": "b06f75fb9b879e781aa6b0d3852088a7c31bb3e6ba2dfece2a7a4683c9df8952",
   "fragmentSHA256": "9747f764ffd7e4901b5747fe217713a8d4f7b1e1803f037c8eb3a37270c7d067",
-  "integratedVaultSHA256": "004a86e996b2e4aaf50f40bdb96e6396e815b37bdd7dde0449b517d301033ee9",
+  "integratedVaultSHA256": "d67d1e80bf987b13c1eee484da935ab9cfc5a6e5e0d9bfc13f7bb4952dd4f173",
   "hooks": [
     {
       "name": "patient-lock-before-note-lock",

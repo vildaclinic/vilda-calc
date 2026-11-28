@@ -8,8 +8,8 @@ import { fileURLToPath } from 'node:url';
 import { restorePatientProfileBaseline } from './patient-profile-vault-delta.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
-const BASE = '45c7ce0c61f98baf9e93a498e2f1b7d972de65c0039d289193cb021b9f1f0f67';
-const RESULT = '053273d4f0b8e0e7a1519178d6ab177dc4d1824b34cf172fbeb85e6ff8f5f622';
+const BASE = '512369e1adffccd25c522ca88796fcc255a0c0d9114d780ad5b6679644103820';
+const RESULT = '722e7626ede3c5ab3480b2349c34b3faf107386b32106760f9722a4751ad3535';
 const CORE = '9d42be28d071afc4de4bdcf1f8600826fe1a417835af138909aefe4da5665a5c';
 const MARKER = '/* BEGIN VILDA RAPID VISIT COMMIT V1 */';
 const digest = text => createHash('sha256').update(text).digest('hex');

@@ -38,13 +38,31 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // move phase of the synchronization merge disappears together with the patient tombstone known to that merge, from
 // the payload or local, written only when no local tombstone or an earlier one exists; in effect at once),
 // P-BAZA-SZYBKIE (two read-only helpers: getNewestSnapshot decrypts only the newest version of a patient card and
-// listPatientNotesByCategory decrypts only the notes of one category; docs/clinical/ALGORITHMS.md) and
+// listPatientNotesByCategory decrypts only the notes of one category; docs/clinical/ALGORITHMS.md),
 // E3-PR0e2a (an optional field of a visit version record, the moment "Merge patients" assigned the version to its
 // card, is kept as the later of both copies on every write that joins two copies of the record, while imports and
 // other single-copy writes take it from that copy; it is carried by exports, imports and the event envelope, decides
 // the owner card first when present, is checked again by the move phase and alone does not queue the version again;
-// no device writes it yet).
-const BASE = '989fec00e7cbcb8478c972b666cb2a97479e5eb0decf9364bb2cae58b03143c6';
+// no device writes it yet), E3-PR0e3 (when an old card loses to a patient tombstone in the synchronization merge,
+// a visit version of that card that wins over its trash or retention entry under another live card, as in a single
+// card, returns to the entry's card in the move phase under that card's lock, after a fresh check of the state from
+// the moment of the decision, both for the incoming payload and for the local copy; the end of the trash merge then
+// removes the entry or, for a version pinned before a later pruning, keeps the pruning entry that knows it; in effect
+// at once) and E3-PR0e2b ("Merge patients" writes the moment it assigned each moved visit version to the target card,
+// the later of now and the previous moment of that version plus exactly 1 ms, keeping the previous one when the result
+// has no canonical form; the new head of the merge and the target card's own versions stay without it; the successor
+// branch of the move phase repeats that merge with the moment of a sibling version under the successor card or else
+// of the tombstone of the card from the current step; a later correction or star of a moved version made in the old
+// card on a device that did not know about the merge therefore lands in the merged card and does not bring the old
+// card back; a trash entry also keeps that moment for the entry's card, copied from the deleted version, joined
+// together with the entry card, carried by the trash export and the trash envelope and ignored when deciding whether
+// to queue a trash entry again, so a restore from the trash under the merged card keeps it; entries and envelopes
+// without it stay byte for byte as before; a later correction or star of such a version lying in the trash under the
+// merged card, made in the old card on a device that did not know about the merge, takes the version out of the trash
+// in the merged card in the move phase when the trash entry knows the later moment, instead of bringing the old card
+// back; a correction or star that lands in the merged card counts as an updated visit version in the merge result,
+// so the app refreshes the patient list and the open card also after a single delta or event; in effect at once).
+const BASE = '732b860ff28846d8237a28a6f8d628c0224c4a7cacea8f3708c095d169b1aa07';
 const START = '/* BEGIN VILDA CLINICAL WORKSPACE NATIVE V1 */\n';
 const END = '/* END VILDA CLINICAL WORKSPACE NATIVE V1 */\n';
 const digest = value => createHash('sha256').update(value).digest('hex');

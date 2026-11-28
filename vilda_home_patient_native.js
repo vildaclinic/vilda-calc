@@ -135,6 +135,7 @@
     view.timelineObserver?.disconnect();
     view.labObserver?.disconnect();
     if (view.centileObserver) view.centileObserver.disconnect();
+    view.statusObserver?.disconnect();
     if (view.fit) { w.removeEventListener('resize', view.fit); w.visualViewport?.removeEventListener('resize', view.fit); }
     // Invalidate the exact owner before disposing native async editors. Their
     // existing submit guards must never borrow a replacement card's lifetime.
@@ -476,6 +477,39 @@
     view.centileObserver.observe(panel, { childList: true, subtree: true });
     if (range) view.centileObserver.observe(range, { attributes: true, attributeFilter: ['style'], subtree: true });
   }
+  function decorateStatusMetrics(native, grid) {
+    var diary = grid.hasAttribute('data-pomiar');
+    var labels = {Wzrost: 'height', Waga: 'weight', Masa: 'weight', BMI: 'bmi', "Wskaźnik Cole'a": 'cole'};
+    Array.from(grid.children).forEach(function (item) {
+      var label = item.querySelector('.vilda-patient-stat-label');
+      var key = diary ? labels[label?.textContent] : ['height', 'weight', 'bmi', 'cole'].find(function (metric) {
+        return native.primaryMetrics[metric] === item;
+      });
+      if (!key) return;
+      item.dataset.homePatientMetric = key;
+      if (key === 'weight') label.textContent = 'Masa';
+      var value = item.querySelector('.vilda-patient-stat-value');
+      if (value) {
+        value.dataset.homePatientMetricValue = '';
+        // Keep native symbols such as ≈ and split only the formatted unit.
+        var last = value.lastChild;
+        var parts = last?.nodeType === w.Node.TEXT_NODE && /^(.*?)(\s*(?:kg\/m²|cm|kg|%))$/.exec(last.textContent);
+        if (parts) {
+          last.textContent = parts[1];
+          value.appendChild(node('span', 'vhome-b1-metric-unit', parts[2]));
+        }
+      }
+      item.dataset.tone = item.classList.contains('vilda-patient-stat--alert') ? 'danger'
+        : item.classList.contains('vilda-patient-stat--improve') ? 'warn'
+          : item.classList.contains('vilda-patient-stat--ok') ? 'normal' : 'neutral';
+      var assessment = native.metricAssessments?.[key];
+      if (!diary && ['bmi', 'cole'].includes(key) && typeof assessment === 'string' && assessment.trim()) {
+        var alreadyShown = Array.from(item.querySelectorAll('.vilda-patient-stat-sub,.vilda-patient-stat-sub-alt,.vilda-patient-stat-extra,.vhome-b1-assessment'))
+          .some(function (text) { return text.textContent.trim() === assessment.trim(); });
+        if (!alreadyShown) item.appendChild(node('span', 'vhome-b1-assessment', assessment));
+      }
+    });
+  }
   function statusGroups(view, native) {
     var host = native.panels.antro;
     if (!host) return;
@@ -525,32 +559,21 @@
         if (ageLabel) context.appendChild(node('span', '', ageLabel));
         measure.appendChild(context);
       }
+      var grid = grids[0];
       var ageNote = original.find(function (item) { return item.classList.contains('vilda-patient-age-note'); });
-      if (ageNote && !(view.workspaceHeader && visitDate && date && ageLabel)) measure.appendChild(ageNote);
-      measure.appendChild(grids[0]); groups.push(measure);
+      var duplicateAge = !!(view.workspaceHeader && visitDate && date && ageLabel);
+      measure.toggleAttribute('data-home-measurement-age-duplicate', duplicateAge);
+      if (ageNote && (!duplicateAge || grid.hasAttribute('data-pomiar'))) measure.appendChild(ageNote);
+      measure.appendChild(grid); groups.push(measure);
       if (missingSex) measure.appendChild(node('p', 'vilda-patient-empty-msg',
         'Uzupełnij płeć w kartotece, aby wyświetlić wyniki zależne od płci.'));
-      else ['height', 'weight', 'bmi', 'cole'].forEach(function (key) {
-        var item = native.primaryMetrics[key]; if (!item) return;
-        item.dataset.homePatientMetric = key;
-        if (key === 'weight') item.querySelector('.vilda-patient-stat-label').textContent = 'Masa';
-        var value = item.querySelector('.vilda-patient-stat-value');
-        if (value) {
-          value.dataset.homePatientMetricValue = '';
-          // Split only an already formatted value; no number or unit changes.
-          var formatted = value.textContent, parts = /^(.*?)(\s*(?:kg\/m²|cm|kg|%))$/.exec(formatted);
-          if (parts) value.replaceChildren(d.createTextNode(parts[1]), node('span', 'vhome-b1-metric-unit', parts[2]));
-        }
-        item.dataset.tone = item.classList.contains('vilda-patient-stat--alert') ? 'danger'
-          : item.classList.contains('vilda-patient-stat--improve') ? 'warn'
-            : item.classList.contains('vilda-patient-stat--ok') ? 'normal' : 'neutral';
-        var assessment = native.metricAssessments && native.metricAssessments[key];
-        if (['bmi','cole'].indexOf(key) !== -1 && typeof assessment === 'string' && assessment.trim()) {
-          var alreadyShown = Array.from(item.querySelectorAll('.vilda-patient-stat-sub,.vilda-patient-stat-sub-alt,.vilda-patient-stat-extra,.vhome-b1-assessment'))
-            .some(function (text) { return text.textContent.trim() === assessment.trim(); });
-          if (!alreadyShown) item.appendChild(node('span', 'vhome-b1-assessment', assessment));
-        }
-      });
+      else {
+        decorateStatusMetrics(native, grid);
+        view.statusObserver = new w.MutationObserver(function () {
+          if (current(view)) decorateStatusMetrics(native, grid);
+        });
+        view.statusObserver.observe(grid, { childList: true });
+      }
     }
     var growthNodes = native.growthNodes.filter(function (item) { return item && item !== native.sgaNode; });
     if (!missingSex && growthNodes.length) {

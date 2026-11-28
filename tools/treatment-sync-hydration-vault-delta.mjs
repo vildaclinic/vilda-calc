@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { parse } from 'acorn';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const BASE = '907660eb896d9c22677bcb9e5ddfaee1170ad333b5a1bb6b3307827fa8f7f44d';
+const BASE = '965e1be0f51e833b51a04fce7c9b9599063a98c5aeaee5bdb4cfaa364fa1dbfb';
 const SOURCE = 'runtime/treatment-sync-hydration-v1/vault-fragment.js';
 const MANIFEST = 'runtime/treatment-sync-hydration-v1/manifest.json';
 const START = '/* BEGIN VILDA TREATMENT SYNC HYDRATION V1 */\n';

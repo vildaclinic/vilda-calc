@@ -46,11 +46,12 @@ function nativePanelArguments(requested = false, withTreatment = true) {
   const node = kind => ({ kind });
   let diaryArguments;
   const nativeCurrent = () => true, nativeDialog = () => null;
-  const expected = { gh: node('native GH treatment'), diary: node('native obesity diary') };
+  const expected = { gh: node('native GH treatment'), diary: node('native obesity diary'), diagnoses: node('native legacy diagnoses') };
   const context = vm.createContext({
     e: (tag, attrs, children = []) => ({ tag, attrs, children, appendChild(child) { this.children.push(child); } }),
     oe: element => { element.children.length = 0; }, r: null, GdTlo: false, Kl_IKONA: '', at: () => '',
     Kg_grupa: () => withTreatment ? { el: expected.gh } : null, Kl_kolejnosc: nodes => nodes,
+    Kr_sekcja: () => ({ el: expected.diagnoses }),
     Ko_zapomnij() {}, Kg_zapomnij() {},
     O: node('native patient heading'), s: { ghTherapyPoints: [], timestampISO: '2026-11-19T12:00:00Z' },
     S: {}, y: {}, h: {}, t: 'fictional-diary-patient', GdNotatki: [], m: {},
@@ -144,11 +145,14 @@ describe('home patient B1: native obesity diary presentation boundary', () => {
     expect(Cs.filter(node => node === KlL.tresc)).toHaveLength(1);
     expect(Cs).not.toContain(KlL.paski);
     expect(Cs).toContain(Ft); expect(Cs).toContain(Nt);
-    const plain = nativePanelArguments(false).context;
+    const legacy = nativePanelArguments(false), plain = legacy.context;
+    expect(plain.KlL.tresc.children).toEqual([legacy.expected.diagnoses, legacy.expected.gh, legacy.expected.diary]);
     expect(plain.Cs.indexOf(plain.KlL.paski)).toBeLessThan(plain.Cs.indexOf(plain.Ft));
     expect(plain.Cs.indexOf(plain.KlL.tresc)).toBeGreaterThan(plain.Cs.indexOf(plain.Nt));
     const empty = nativePanelArguments(true, false);
     expect(Array.from(empty.panels)).toEqual([]); expect(Array.from(empty.summaryPanels)).toEqual([]);
+    const diagnosesOnly = nativePanelArguments(false, false);
+    expect(diagnosesOnly.context.KlL.tresc.children).toEqual([diagnosesOnly.expected.diagnoses]);
   });
 
   it.each([

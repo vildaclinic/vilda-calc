@@ -745,11 +745,16 @@
  * Moduł niczego nie liczy klinicznie: reguły cykli zna `VildaCykleLeczenia`, ocenę wg ChPL —
  * `ObesityResponseCriteria`. Tu: zapis i odczyt wersji, składanie wpisów, konflikty, migracja,
  * projekcja na punkty w formacie monitora (`obesityTherapyPoints`).
+ *
+ * P-STATUS-DZIENNIK (wersja 3; decyzje właściciela 2026-11-28): `pomiarBiezacy` wskazuje Karcie najnowszą
+ * masę z dziennika i ostatni zmierzony wzrost, a `trybBmiZOstatniegoWzrostu` mówi, czy BMI wolno z nich
+ * policzyć (reguła „≈”, `REGULA_BMI_Z_OSTATNIEGO_WZROSTU` — próg jako dana). Samo BMI, centyle i kategorie
+ * dalej liczy silnik `VildaBmi` w Karcie; moduł wybiera pomiary i nazywa tryb.
  */
 (function (w) {
   'use strict';
 
-  var VERSION = '2';
+  var VERSION = '3';
   var KATEGORIA = 'leczenie-otylosci';
   var ZNACZNIK = '{"vildaOtylosc":';
   var FORMAT = 1;
@@ -1387,6 +1392,156 @@
     return miesiace.sort(function (a, b) { return a - b; }).map(function (k) { return poMiesiacu[k]; });
   }
 
+  // ── Bieżący pomiar Karty z dziennikiem (P-STATUS-DZIENNIK; decyzje właściciela 2026-11-28) ──────────────────────
+  /**
+   * Reguła „≈” (decyzja właściciela 2026-11-28, makieta zaakceptowana 2026-11-28): masa nowsza niż ostatni
+   * zmierzony wzrost (np. przysłana przez pacjenta) nie ma własnego BMI. Wolno je policzyć z tej masy i ostatniego
+   * zmierzonego wzrostu tylko tak:
+   *  • dorosły — masa i wzrost zmierzone w wieku co najmniej `doroslyOdMies`: pełna wartość (wzrost dorosłego
+   *    się nie zmienia);
+   *  • w pozostałych przypadkach — najwyżej `maksOdstepMies` miesięcy między pomiarem wzrostu a pomiarem masy:
+   *    wartość przeliczona, oznaczana „≈” i bez oceny kolorem; przy dłuższym odstępie BMI nie jest przeliczane
+   *    (zostaje wartość zmierzona z datą i prośba o pomiar wzrostu).
+   * Próg jest daną, nie stałą w kodzie widoku; wynik niesie regułę, z której powstał. Ocena odpowiedzi wg ChPL
+   * z tej reguły NIE korzysta (ObesityResponseCriteria.punktOceny: tylko punkt ze zmierzonym wzrostem).
+   */
+  var REGULA_BMI_Z_OSTATNIEGO_WZROSTU = Object.freeze({
+    nazwa: 'BMI z nowszej masy i ostatniego zmierzonego wzrostu',
+    maksOdstepMies: 3,
+    doroslyOdMies: 216
+  });
+
+  function miesiacePunktu(p) {
+    return Math.round((Number(p && p.ageYears) || 0) * 12 + (Number(p && p.ageMonths) || 0));
+  }
+
+  /** Pełne miesiące kalendarzowe od daty `od` do daty `doDnia` (ISO); null, gdy którejś brak. */
+  function pelneMiesiaceMiedzy(od, doDnia) {
+    var a = dataISO(od), b = dataISO(doDnia);
+    if (!a || !b) return null;
+    var m = (+b.slice(0, 4) - +a.slice(0, 4)) * 12 + (+b.slice(5, 7) - +a.slice(5, 7));
+    if (+b.slice(8, 10) < +a.slice(8, 10)) m -= 1;
+    return m;
+  }
+
+  /** Data `ile` miesięcy kalendarzowych po `iso`; dzień, którego w tym miesiącu nie ma — ostatni dzień miesiąca. */
+  function plusMiesiace(iso, ile) {
+    var y = +iso.slice(0, 4), m = +iso.slice(5, 7) - 1 + ile, d = +iso.slice(8, 10);
+    var ostatni = new Date(y, m + 1, 0).getDate();
+    var dt = new Date(y, m, Math.min(d, ostatni));
+    return dt.getFullYear() + '-' + dwieCyfry(dt.getMonth() + 1) + '-' + dwieCyfry(dt.getDate());
+  }
+
+  /**
+   * Czy i jak wolno policzyć BMI z masy `masa` i wzrostu `wzrost` zmierzonego wcześniej (oba: { wiekMies, dataISO }).
+   * Zwraca { tryb, odstepMies, zDat, regula }:
+   *   tryb 'pelne'     — dorosły przy obu pomiarach: pełna wartość;
+   *   tryb 'szacunek'  — odstęp najwyżej `maksOdstepMies` mies.: wartość „≈”;
+   *   tryb 'zmierzone' — odstęp dłuższy albo nieznany: BMI nie jest przeliczane.
+   * Odstęp z dat (13.08 → 13.11 to jeszcze 3 miesiące, 14.11 już nie), a gdy którejś daty brak — z wieku w pełnych
+   * miesiącach. `opcje.dorosly(wiekMies)` zastępuje granicę dorosłości z reguły.
+   */
+  function trybBmiZOstatniegoWzrostu(masa, wzrost, opcje) {
+    var R = REGULA_BMI_Z_OSTATNIEGO_WZROSTU;
+    var o = opcje || {};
+    var wm = liczba(masa && masa.wiekMies), ww = liczba(wzrost && wzrost.wiekMies);
+    var dm = dataISO(masa && masa.dataISO), dw = dataISO(wzrost && wzrost.dataISO);
+    var zDat = !!(dm && dw);
+    var odstep = zDat ? pelneMiesiaceMiedzy(dw, dm) : (wm != null && ww != null ? wm - ww : null);
+    var wynik = function (tryb) { return { tryb: tryb, odstepMies: odstep, zDat: zDat, regula: R }; };
+    var dorosly = function (wiek) {
+      if (wiek == null) return false;
+      if (typeof o.dorosly === 'function') {
+        try { return !!o.dorosly(wiek); } catch (_e) { return false; }
+      }
+      return wiek >= R.doroslyOdMies;
+    };
+    if (dorosly(wm) && dorosly(ww)) return wynik('pelne');
+    var wOknie = zDat ? dm <= plusMiesiace(dw, R.maksOdstepMies) : (odstep != null && odstep <= R.maksOdstepMies);
+    return wynik(wOknie ? 'szacunek' : 'zmierzone');
+  }
+
+  /**
+   * Bieżący pomiar Karty pacjenta, gdy dziennik leczenia ma masę NOWSZĄ niż ostatnia wizyta (zakładka „Status”).
+   * `wizyta` — pomiar ostatniej wizyty: { wiekMies (pełne miesiące), masa, wzrost, dataISO (data pomiaru albo null) };
+   * `punkty` — projekcja dziennika (zloz().punkty). Zwraca null, gdy dziennik nie ma nowszej masy — „Status” zostaje
+   * wtedy przy wizycie, jak dotąd. W przeciwnym razie:
+   *   masa        — najnowsza masa z dziennika: { wartosc, wiekMies, dataISO, zrodlo: 'pacjent' | 'gabinet' };
+   *   wzrost      — ostatni zmierzony wzrost (ten sam kształt) albo null;
+   *   odniesienie — pomiar, z którego ten wzrost pochodzi (masa i wzrost z jednego dnia):
+   *                 { masa, wzrost, wiekMies, dataISO, zrodloMasy, zrodloWzrostu, zWizyty } albo null;
+   *   tryb        — 'pomiar' (najnowszy wpis ma własny wzrost: wszystko zmierzone tego dnia), 'pelne' | 'szacunek' |
+   *                 'zmierzone' (trybBmiZOstatniegoWzrostu) albo 'brak-wzrostu' (wzrostu nie ma nigdzie);
+   *   odstepMies, zDat, regula — jak w trybBmiZOstatniegoWzrostu.
+   * Który wpis jest nowszy niż wizyta: późniejsza data, gdy obie daty są znane; inaczej późniejszy miesiąc życia
+   * (wpis z tego samego miesiąca bez pewnej daty wizyty nie przesuwa „Statusu”). Wpis z datą wizyty to ta sama
+   * wizyta zapisana w monitorze — nie jest nowszy.
+   */
+  function pomiarBiezacy(wizyta, punkty, opcje) {
+    var v = wizyta || {};
+    var vWiek = liczba(v.wiekMies), vData = dataISO(v.dataISO) || null;
+    var vMasa = liczba(v.masa), vWzrost = liczba(v.wzrost);
+    if (!(vMasa > 0)) vMasa = null;
+    if (!(vWzrost > 0)) vWzrost = null;
+    if (vWiek == null && !vData) return null;
+    var nowsze = [];
+    uporzadkujPunkty((Array.isArray(punkty) ? punkty : []).filter(function (p) {
+      return p && (p.type === 'start' || p.type === 'continue' || p.type === 'end');
+    })).forEach(function (p) {
+      var masa = Number(p.weight);
+      if (!(masa > 0)) return;
+      var mies = miesiacePunktu(p);
+      if (!(mies > 0)) return;
+      var data = dataISO(p.dateISO) || null;
+      var pozniej = data && vData ? data > vData : (vWiek != null && mies > Math.floor(vWiek));
+      if (!pozniej) return;
+      var wzrost = Number(p.height) > 0 ? Number(p.height) : null;
+      nowsze.push({
+        masa: masa,
+        wzrost: wzrost,
+        wiekMies: mies,
+        dataISO: data,
+        zrodloMasy: p.weightSource === 'pacjent' ? 'pacjent' : 'gabinet',
+        zrodloWzrostu: wzrost != null ? (p.heightSource === 'pacjent' ? 'pacjent' : 'gabinet') : null,
+        zWizyty: false
+      });
+    });
+    if (!nowsze.length) return null;
+    var ostatni = nowsze[nowsze.length - 1];
+    var wynik = {
+      masa: { wartosc: ostatni.masa, wiekMies: ostatni.wiekMies, dataISO: ostatni.dataISO, zrodlo: ostatni.zrodloMasy },
+      wzrost: null,
+      odniesienie: null,
+      tryb: 'brak-wzrostu',
+      odstepMies: null,
+      zDat: false,
+      regula: REGULA_BMI_Z_OSTATNIEGO_WZROSTU
+    };
+    var wzrostZ = function (x) {
+      return { wartosc: x.wzrost, wiekMies: x.wiekMies, dataISO: x.dataISO, zrodlo: x.zrodloWzrostu };
+    };
+    if (ostatni.wzrost != null) {
+      wynik.wzrost = wzrostZ(ostatni);
+      wynik.tryb = 'pomiar';
+      return wynik;
+    }
+    var odn = null;
+    for (var i = nowsze.length - 2; i >= 0; i--) {
+      if (nowsze[i].wzrost != null) { odn = nowsze[i]; break; }
+    }
+    if (!odn && vWzrost != null) {
+      odn = { masa: vMasa, wzrost: vWzrost, wiekMies: vWiek, dataISO: vData, zrodloMasy: vMasa != null ? 'gabinet' : null, zrodloWzrostu: 'gabinet', zWizyty: true };
+    }
+    if (!odn) return wynik;
+    wynik.wzrost = wzrostZ(odn);
+    wynik.odniesienie = odn;
+    var t = trybBmiZOstatniegoWzrostu(wynik.masa, wynik.wzrost, opcje);
+    wynik.tryb = t.tryb;
+    wynik.odstepMies = t.odstepMies;
+    wynik.zDat = t.zDat;
+    return wynik;
+  }
+
   /** Możliwy duplikat: inny bieżący wpis z tą samą datą i masą (±0,05 kg). */
   function duplikat(stan, dane, pomijajEntryId) {
     var d = dataISO(dane && dane.dateISO), m = liczba(dane && dane.weight);
@@ -1689,6 +1844,9 @@
     dawkaPL: dawkaPL,
     podpowiedziDawek: podpowiedziDawek,
     pomiaryDoSiatek: pomiaryDoSiatek,
+    REGULA_BMI_Z_OSTATNIEGO_WZROSTU: REGULA_BMI_Z_OSTATNIEGO_WZROSTU,
+    trybBmiZOstatniegoWzrostu: trybBmiZOstatniegoWzrostu,
+    pomiarBiezacy: pomiarBiezacy,
     dzisISO: dzisISO,
     wczytaj: wczytaj,
     zapisz: zapisz,

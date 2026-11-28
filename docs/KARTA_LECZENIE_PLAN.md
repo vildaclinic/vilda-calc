@@ -172,3 +172,12 @@ Karta B1 (nowa strona główna, otwarty szkic #1009 na gałęzi strony głównej
 w „Monitorowaniu leczenia” tych samych kart leczenia co zakładka „Leczenie”. Etap 1 nie zmienia `vilda_cykle_leczenia.js`;
 wartości paska powstają w tych samych funkcjach Karty co bloki (`wl`, `kl`, `Cl`, `Ml`, `jl` z obiektem wyjściowym),
 więc karta B1 może przejąć zarówno bloki, jak i pasek bez drugiego źródła liczb i zdań oceny.
+
+## P-STATUS-DZIENNIK — „Status” i kafelek BMI „Przeglądu” z masą z dziennika (2026-11-28)
+
+Decyzje właściciela 2026-11-28 (reguła „≈”, próg 3 miesięcy, makieta zaakceptowana): gdy dziennik leczenia ma masę
+nowszą niż ostatnia wizyta, zakładka „Status” pokazuje tę masę z datą i źródłem, a BMI i wskaźnik Cole'a — pełne
+(dorosły), przeliczone „≈” bez koloru (wzrost najwyżej 3 miesiące przed masą) albo zmierzone z datą i „potrzebny
+pomiar wzrostu”. Kafelek BMI „Przeglądu” karty leczenia otyłości stosuje tę samą regułę zamiast „—” i „brak wzrostu
+w ostatnim wpisie”. Ocena wg ChPL, pasek leczenia i panel „Analiza” — bez zmian. Opis: `docs/clinical/ALGORITHMS.md`,
+wpis P-STATUS-DZIENNIK; łatki: `docs/ZRODLA_ARTEFAKTOW.md`.

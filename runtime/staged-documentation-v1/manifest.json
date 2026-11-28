@@ -1,8 +1,8 @@
 {
   "namespace": "vilda-staged-documentation-vault",
   "version": 1,
-  "baseVaultSHA256": "1deef4e3ad53d4b3737adbb98688995f44c0c9675372a262a15d28fee35162de",
+  "baseVaultSHA256": "c66de0ffa18e33cfa6ffb2de3647c92f812757bb7a858a52070c347b47721701",
   "source": "runtime/staged-documentation-v1/vault-fragment.js",
   "sourceSHA256": "d26f50fbc3b5c145101c6c5d572a184ad47e0e11a32a115e1ef2b54d5326208f",
-  "integratedVaultSHA256": "e64bcc70d51fe290c4301db52207782c695f2502df6946f8be75c4d456457198"
+  "integratedVaultSHA256": "e81664683e3ba5f1fce10fafa8b4927469076c0ade3e37970231f076b3eca9cc"
 }

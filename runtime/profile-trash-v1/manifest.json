@@ -1,7 +1,7 @@
 {
   "namespace": "vilda-profile-trash-vault",
   "version": 1,
-  "baseVaultSHA256": "004a86e996b2e4aaf50f40bdb96e6396e815b37bdd7dde0449b517d301033ee9",
+  "baseVaultSHA256": "d67d1e80bf987b13c1eee484da935ab9cfc5a6e5e0d9bfc13f7bb4952dd4f173",
   "sources": [
     {
       "path": "runtime/profile-trash-v1/model.js",
@@ -13,7 +13,7 @@
     }
   ],
   "fragmentSHA256": "518840a2ea98e4eddaa295d40f1379baf2d351ec75a98cdcfb6e2243008dccf4",
-  "integratedVaultSHA256": "259c0804a7ac383383614adea0bf8a7b15bf682e3f5cdbcc05118a29858d3f36",
+  "integratedVaultSHA256": "0748c8fbf1d0ee540c2994f89ed92e1c3ce02d20c30c44cee4b0ecc6f9c2b0aa",
   "hooks": [
     {
       "name": "preserve-only-removed-legacy-source",

@@ -955,6 +955,8 @@ async function CareReadNoteAccess(note, patientId, isCurrent) {
   return { note: fresh, destination: CareNoteDestination(fresh, patientId, values[1]), owner: owner };
 }
 async function CareDeleteCheckedNote(note, patientId, onChanged, isCurrent) {
+  // P-ROZPOZNANIA, rata 3: zapis leczenia (treatmentContext) usuwa magazyn leczenia; zwykłe usuwanie notatki go nie dotyka.
+  if (note && note.id && Object.prototype.hasOwnProperty.call(note, "treatmentContext")) return Kr_usunZNotatek(note, patientId, onChanged, isCurrent);
   var owner = remReadOwner();
   try {
     var access = await CareReadNoteAccess(note, patientId, isCurrent);
@@ -1121,6 +1123,8 @@ function ga(options) {
     }
     return se(options.patientId,null,{homePatientPresentation:true},{activeTab:"treatment",treatmentFocusNoteId:options.note.id});
   }
+  // P-ROZPOZNANIA, rata 1: zapis leczenia (treatmentContext) ma własny formularz; edytor tekstu nie może nadpisać jego pól.
+  if (options && options.note && options.note.id && Object.prototype.hasOwnProperty.call(options.note, "treatmentContext")) return Kr_zNotatki(options);
   var sequence = ++CareEditorSequence, owner = remReadOwner();
   // typeof keeps the existing isolated legacy-access fixtures independent of
   // the optional UI presentation helpers. The full artifact defines them above.
@@ -3603,6 +3607,373 @@ function Ob_dzLegenda(host, lista) {
 function Ob_dzSiatkiSluchaj(t, Ct, fn) {
   Ob_dzSluchacze.push({ pid: t, ct: Ct, fn: fn });
 }
+/* P-STATUS-DZIENNIK (decyzje właściciela 2026-11-28: reguła „≈”, próg 3 miesięcy; makieta zaakceptowana 2026-11-28
+   z ostatnią masą z gabinetu w kafelku „Waga”). Zakładka „Status” brała masę i wzrost wyłącznie z ostatniej wizyty,
+   więc masa wpisana przez „+ Kontynuacja” (dziennik leczenia, poza wizytą) jej nie zmieniała. Teraz, gdy dziennik ma
+   masę nowszą niż wizyta (VildaDziennikOtylosci.pomiarBiezacy):
+   • „Waga” — ta masa z datą i źródłem; pod kreską masa z pomiaru, z którego jest wzrost (ostatnia z gabinetu);
+   • „Wzrost” — ostatni zmierzony wzrost z datą i źródłem;
+   • BMI i wskaźnik Cole'a — wg trybu (VildaDziennikOtylosci.trybBmiZOstatniegoWzrostu): „pelne” (dorosły) — pełna
+     wartość z kolorem; „szacunek” (wzrost najwyżej 3 mies. przed masą) — „≈”, bez koloru, pod kreską wartość
+     zmierzona; „zmierzone” (wzrost starszy) — wartość zmierzona z datą i „potrzebny pomiar wzrostu”; „pomiar”
+     (wpis ma własny wzrost) — wszystko zmierzone tego dnia;
+   • linia nad kafelkami mówi, z jakich dni są masa i wzrost (zamiast „Dane z wieku…”).
+   Liczy wyłącznie silnik: VildaBmi (bmi, ocen, cole, kategoriaDorosly, celMasyDorosly), centyle masy i wzrostu — En,
+   centyl wzrostu dorosłego — VildaSdsWzrostu; tu wybór pomiarów i rysunek. Układ kafelków (dziecko / dorosły) wg
+   wieku pomiaru masy, tą samą granicą co dotąd (> 216 mies.). Wiek pomiaru z dziennika — reguła P-WIEK-POMIARU
+   (vildaWiekPomiaruMies), w zapasie pełne miesiące wpisu. Bez nowszej masy, bez modułu dziennika albo bez silnika BMI
+   sekcja „Pomiar” jest dokładnie taka jak dotąd. Po zapisie wpisu sekcja rysuje się od nowa (Ob_dzPowiadom).
+   Wiek w nagłówku Karty, „Skopiuj podsumowanie wyników”, PDF i ocena wg ChPL — bez zmian.
+   „Leczenie → Przegląd”: kafelek BMI wg tej samej reguły (Sp_przegladBmi w Ob_b → Ko_kafelki). */
+function Sp_dataPL(iso) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ""));
+  return m ? m[3] + "." + m[2] + "." + m[1] : "";
+}
+/** Data bez roku („12.11”), gdy rok jest ten sam co w `obok`; inaczej pełna („12.11.2026”). */
+function Sp_dataKrotka(iso, obok) {
+  var p = Sp_dataPL(iso);
+  if (!p) return "";
+  return obok && String(obok).slice(0, 4) === String(iso).slice(0, 4) ? p.slice(0, 5) : p;
+}
+/** Lokalny dzień (RRRR-MM-DD) chwili zapisu. */
+function Sp_dzien(v) {
+  try {
+    var d = new Date(v);
+    if (!isFinite(d.getTime())) return null;
+    var p = function (n) { return (n < 10 ? "0" : "") + n; };
+    return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
+  } catch (x) {
+    return null;
+  }
+}
+/** Data pomiaru wizyty: user.measuredAtISO, a bez niej dzień zapisu — tylko gdy z datą urodzenia daje dokładnie
+    zapisany wiek (P-ODTWORZ-WIEK: ponowny zapis starej wizyty ma świeżą datę przy starym wieku). Inaczej null. */
+function Sp_dataWizyty(user, migawka, wiekMies, vault) {
+  var m = user && typeof user.measuredAtISO == "string" ? /^(\d{4}-\d{2}-\d{2})/.exec(user.measuredAtISO.trim()) : null;
+  if (m) return m[1];
+  try {
+    var z = migawka && (migawka.savedAtISO || migawka.lastSavedAtISO);
+    if (!z || !user || !user.dobISO || wiekMies == null || !vault || typeof vault.calcAgeFromDOB != "function") return null;
+    var w = vault.calcAgeFromDOB(user.dobISO, z);
+    return w && isFinite(w.totalMonths) && w.totalMonths === Math.floor(wiekMies) ? Sp_dzien(z) : null;
+  } catch (x) {
+    return null;
+  }
+}
+/** Dokładny wiek pomiaru z dziennika (miesiące ułamkowe) — ta sama reguła co wiek zapisanej wizyty; null = pełne miesiące. */
+function Sp_wiekDokladny(dobISO, dataISO, mies) {
+  try {
+    if (!dobISO || !dataISO || !(mies > 0) || typeof i.vildaWiekPomiaruMies != "function") return null;
+    var w = i.vildaWiekPomiaruMies({ user: { dobISO: dobISO, measuredAtISO: dataISO, age: Math.floor(mies / 12), ageMonths: mies % 12 } }, null, mies);
+    return typeof w == "number" && isFinite(w) && w >= 0 ? w : null;
+  } catch (x) {
+    return null;
+  }
+}
+/** Model sekcji „Pomiar”: { model (pomiarBiezacy), wiekMasy, wiekOdn: { mies, dokl } } albo null (Status jak dotąd). */
+function Sp_model(o, punkty) {
+  var Dz = i.VildaDziennikOtylosci;
+  if (!Dz || typeof Dz.pomiarBiezacy != "function" || !o || !o.bmi || o.wiekMies == null) return null;
+  if (!Array.isArray(punkty) || !punkty.length) return null;
+  var M = Dz.pomiarBiezacy({ wiekMies: o.wiekMies, masa: o.masa, wzrost: o.wzrost, dataISO: Sp_dataWizyty(o.user, o.migawka, o.wiekMies, o.vault) }, punkty);
+  if (!M) return null;
+  var dob = o.user && o.user.dobISO || null;
+  var wiekMasy = { mies: M.masa.wiekMies, dokl: Sp_wiekDokladny(dob, M.masa.dataISO, M.masa.wiekMies) };
+  var odn = M.odniesienie;
+  var wiekOdn = !odn ? wiekMasy : odn.zWizyty
+    ? { mies: Math.floor(o.wiekMies), dokl: typeof o.wiekDokladny == "number" && isFinite(o.wiekDokladny) ? o.wiekDokladny : null }
+    : { mies: odn.wiekMies, dokl: Sp_wiekDokladny(dob, odn.dataISO, odn.wiekMies) };
+  return { model: M, wiekMasy: wiekMasy, wiekOdn: wiekOdn };
+}
+function Sp_kiedy(dataISO, mies) {
+  return Sp_dataPL(dataISO) || "w wieku " + Le(mies);
+}
+/** „masa 12.11 · wzrost 13.10” — bez roku, gdy obie daty są z tego samego roku; bez daty — wiek pomiaru. */
+function Sp_para(masa, wzrost) {
+  var a = masa && masa.dataISO, b = wzrost && wzrost.dataISO;
+  var m = a ? Sp_dataKrotka(a, b || "") : Le(masa.wiekMies), w = b ? Sp_dataKrotka(b, a || "") : Le(wzrost.wiekMies);
+  return "masa " + m + " · wzrost " + w;
+}
+function Sp_linia(tekst, mocne) {
+  return e("div", { class: "vilda-patient-stat-zr" + (mocne ? " vilda-patient-stat-zr--mocne" : ""), text: tekst });
+}
+/** Linia „data + źródło” pod wartością kafelka (źródło jak we „Wpisach leczenia”: gabinet / pacjent). */
+function Sp_liniaZr(dataISO, mies, zrodlo) {
+  var z = zrodlo === "pacjent" ? "pacjent" : "gabinet";
+  return e("div", { class: "vilda-patient-stat-zr" }, [
+    e("span", { text: Sp_dataPL(dataISO) || Le(mies) }),
+    e("span", { class: "vilda-zr-src" + (z === "pacjent" ? " vilda-zr-src--pacjent" : ""), text: z })
+  ]);
+}
+/** Blok pod kreską: pierwsza linia (tekst albo gotowy węzeł) i wartość zmierzona w kolorze swojej kategorii. */
+function Sp_dodajZm(kafel, linia, wartosc, kolor) {
+  kafel.appendChild(e("div", { class: "vilda-patient-stat-zm-odstep" }));
+  kafel.appendChild(e("div", { class: "vilda-patient-stat-zm" }, [
+    typeof linia == "string" ? e("span", { class: "vilda-patient-stat-zm-k", text: linia }) : linia,
+    e("span", { class: "vilda-patient-stat-zm-v" + (kolor === "alert" ? " vilda-patient-stat-zm-v--alert" : kolor === "improve" ? " vilda-patient-stat-zm-v--improve" : ""), text: wartosc })
+  ]));
+  return kafel;
+}
+/** Kafelek wartości przeliczonej: klasa „szac” (obrys przerywany, bez koloru) i „≈” jako osobny znak przed wartością. */
+function Sp_szac(kafel) {
+  kafel.classList.add("vilda-patient-stat--szac");
+  Array.prototype.forEach.call(kafel.querySelectorAll(".vilda-patient-stat-value, .vilda-patient-stat-sub"), function (el) {
+    var t = el.textContent || "";
+    if (t.indexOf("≈ ") !== 0) return;
+    el.textContent = "";
+    el.appendChild(e("span", { class: "vilda-szac", text: "≈" }));
+    el.appendChild(i.document.createTextNode(" " + t.slice(2)));
+  });
+  return kafel;
+}
+/** Kafelki sekcji „Pomiar” dla modelu S (Sp_model). o — narzędzia i dane showPatientCard: xt, et, St, En, bmi (VildaBmi),
+    plec, zrodlo (siatka), odniesienieDoroslego, kafelki (kafelki wizyty — z nich zostają te, których reguła nie dotyczy). */
+function Sp_kafelki(S, o) {
+  var M = S.model, Tb = o.bmi, St = o.St, et = o.et, xt = o.xt, tryb = M.tryb, odn = M.odniesienie;
+  var wM = S.wiekMasy, wO = S.wiekOdn, dorosly = wM.mies > 216;
+  var wiekDo = function (w) { return w.dokl != null ? w.dokl : w.mies; };
+  var centyl = function (wartosc, w, metryka) {
+    if (w.mies > 216) return null;
+    try {
+      var r = o.En(wartosc, o.plec, w.mies / 12, metryka, o.zrodlo, { wiekMies: w.dokl });
+      return r && r.percentile != null ? r.percentile : null;
+    } catch (x) {
+      return null;
+    }
+  };
+  var kolorCentyla = function (c) { return c == null ? null : c < 3 || c > 97 ? "alert" : c < 10 || c > 90 ? "improve" : null; };
+  var bmiZ = function (masa, wzrost) {
+    try { return masa > 0 && wzrost > 0 ? Tb.bmi({ masaKg: masa, wzrostCm: wzrost }) : null; } catch (x) { return null; }
+  };
+  // Ocena BMI w wieku pomiaru w: dziecko — centyl i kolor kategorii z silnika; dorosły — stopień i jego kolor.
+  var ocenBmi = function (bmi, w) {
+    if (bmi == null) return null;
+    if (w.mies > 216) {
+      var k = Tb.kategoriaDorosly(bmi);
+      return { etykieta: k.etykieta || null, kolor: k.kolor === "alert" ? "alert" : k.kolor === "improve" ? "improve" : null };
+    }
+    var r = Tb.ocen({ bmi: bmi, plec: o.plec, wiekMies: wiekDo(w), zrodlo: o.zrodlo });
+    var c = typeof r.centyl == "number" && isFinite(r.centyl) ? r.centyl : null;
+    return { etykieta: c != null ? et(c) : null, kolor: r.kategoria && r.kategoria.kolor || null };
+  };
+  var coleZ = function (bmi, w) {
+    if (bmi == null || w.mies > 216 || typeof Tb.cole != "function") return null;
+    try {
+      var r = Tb.cole({ bmi: bmi, plec: o.plec, wiekMies: wiekDo(w), zrodlo: o.zrodlo });
+      return r && isFinite(r.cole) ? { v: r.cole, kolor: r.kategoria && r.kategoria.kolor || null } : null;
+    } catch (x) {
+      return null;
+    }
+  };
+  var bmiNowe = M.wzrost && tryb !== "zmierzone" ? bmiZ(M.masa.wartosc, M.wzrost.wartosc) : null;
+  var bmiZm = odn && odn.masa != null ? bmiZ(odn.masa, odn.wzrost) : null;
+  var para = M.wzrost ? Sp_para(M.masa, M.wzrost) : "";
+  var zPomiaru = odn ? "z pomiaru " + Sp_kiedy(odn.dataISO, wO.mies) : "";
+  var zmierzone = odn ? "zmierzone " + Sp_kiedy(odn.dataISO, wO.mies) : "";
+  var out = [];
+
+  if (M.wzrost) {
+    var kW;
+    if (dorosly) {
+      var sc = null, siatka = null;
+      try {
+        var SD = i.VildaSdsWzrostu, od = o.odniesienieDoroslego;
+        var sr = SD && typeof SD.policz == "function" && od ? SD.policz({ wzrost: M.wzrost.wartosc, plec: o.plec, wiekMies: od.wiekMies, zrodlo: od.zrodlo }) : null;
+        if (sr && typeof sr.centyl == "number" && isFinite(sr.centyl)) { sc = sr.centyl; siatka = sr.siatka || null; }
+      } catch (x) {
+        sc = null; siatka = null;
+      }
+      kW = xt("Wzrost", St(M.wzrost.wartosc) + " cm", sc != null ? et(sc) : null, "neutral", sc != null ? "odniesienie: 18-latkowie" + (siatka ? ", " + siatka : "") : null);
+    } else {
+      var cW = centyl(M.wzrost.wartosc, wO, "HT");
+      kW = xt("Wzrost", St(M.wzrost.wartosc) + " cm", cW != null ? et(cW) : null, kolorCentyla(cW), null);
+    }
+    kW.appendChild(Sp_liniaZr(M.wzrost.dataISO, wO.mies, M.wzrost.zrodlo));
+    out.push(kW);
+  }
+
+  var kM;
+  if (dorosly) {
+    // Masa dorosłego nie ma własnej normy — kolor dzieli z BMI, ale tylko z BMI pełnego (nie z „≈”).
+    var oM = (tryb === "pomiar" || tryb === "pelne") && bmiNowe != null ? ocenBmi(bmiNowe, wM) : null;
+    kM = xt("Waga", St(M.masa.wartosc) + " kg", oM ? "ocena wg BMI" : null, oM ? oM.kolor : "neutral", null);
+  } else {
+    var cM = centyl(M.masa.wartosc, wM, "WT");
+    kM = xt("Waga", St(M.masa.wartosc) + " kg", cM != null ? et(cM) : null, kolorCentyla(cM), null);
+  }
+  kM.appendChild(Sp_liniaZr(M.masa.dataISO, wM.mies, M.masa.zrodlo));
+  if (odn && odn.masa != null) {
+    var opisO = St(odn.masa) + " kg", kolO;
+    if (wO.mies > 216) {
+      var oO = ocenBmi(bmiZm, wO);
+      kolO = oO ? oO.kolor : null;
+    } else {
+      var cO = centyl(odn.masa, wO, "WT");
+      if (cO != null) opisO += " · " + et(cO);
+      kolO = kolorCentyla(cO);
+    }
+    Sp_dodajZm(kM, Sp_liniaZr(odn.dataISO, wO.mies, odn.zrodloMasy), opisO, kolO);
+  }
+  out.push(kM);
+
+  if (M.wzrost && (tryb === "pomiar" || tryb === "pelne") && bmiNowe != null) {
+    var oB = ocenBmi(bmiNowe, wM), kB = xt("BMI", St(bmiNowe) + " kg/m²", oB.etykieta, oB.kolor, null);
+    if (tryb === "pelne") kB.appendChild(Sp_linia(para));
+    out.push(kB);
+  } else if (tryb === "szacunek" && bmiNowe != null) {
+    var oS = ocenBmi(bmiNowe, wM);
+    var kS = Sp_szac(xt("BMI", "≈ " + St(bmiNowe) + " kg/m²", oS.etykieta ? "≈ " + oS.etykieta : null, "neutral", null));
+    kS.appendChild(Sp_linia(para));
+    if (bmiZm != null) {
+      var oZ = ocenBmi(bmiZm, wO);
+      Sp_dodajZm(kS, zmierzone, St(bmiZm) + (oZ.etykieta ? " · " + oZ.etykieta : ""), oZ.kolor);
+    }
+    out.push(kS);
+  } else if (tryb === "zmierzone" && bmiZm != null) {
+    var oT = ocenBmi(bmiZm, wO), kT = xt("BMI", St(bmiZm) + " kg/m²", oT.etykieta, oT.kolor, null);
+    kT.appendChild(Sp_linia(zPomiaru));
+    kT.appendChild(Sp_linia("potrzebny pomiar wzrostu", true));
+    out.push(kT);
+  }
+
+  if (!dorosly && M.wzrost) {
+    var cN = coleZ(bmiNowe, wM), cZ = coleZ(bmiZm, wO), kC = null;
+    if ((tryb === "pomiar" || tryb === "pelne") && cN) {
+      kC = xt("Wskaźnik Cole'a", St(cN.v) + "%", null, cN.kolor, null);
+      if (tryb === "pelne") kC.appendChild(Sp_linia(para));
+    } else if (tryb === "szacunek" && cN) {
+      kC = Sp_szac(xt("Wskaźnik Cole'a", "≈ " + St(cN.v) + "%", null, "neutral", null));
+      kC.appendChild(Sp_linia(para));
+      if (cZ) Sp_dodajZm(kC, zmierzone, St(cZ.v) + "%", cZ.kolor);
+    } else if (tryb === "zmierzone" && cZ) {
+      kC = xt("Wskaźnik Cole'a", St(cZ.v) + "%", null, cZ.kolor, null);
+      kC.appendChild(Sp_linia(zPomiaru));
+      kC.appendChild(Sp_linia("potrzebny pomiar wzrostu", true));
+    }
+    if (kC) out.push(kC);
+  }
+
+  if (dorosly && bmiNowe != null && typeof Tb.celMasyDorosly == "function") {
+    // Masa docelowa i próg pośredni — wszystkie liczby z VildaBmi.celMasyDorosly; przy „≈” także ze znakiem „≈”.
+    var cel;
+    try { cel = Tb.celMasyDorosly({ wzrostCm: M.wzrost.wartosc, masaKg: M.masa.wartosc }); } catch (x) { cel = null; }
+    if (cel) {
+      var prz = tryb === "szacunek" ? "≈ " : "", zn = function (v) { return (v > 0 ? "+" : "−") + St(Math.abs(v), 1); }, kD;
+      if (cel.cel) {
+        kD = xt("Masa ciała docelowa", prz + St(cel.cel.masa, 1) + " kg", zn(cel.cel.roznica) + " kg do " + (cel.cel.granica === "dolna" ? "dolnej" : "górnej") + " granicy normy", "neutral",
+          cel.posredni && Math.abs(cel.posredni.roznica) >= .05 ? zn(cel.posredni.roznica) + " kg do BMI 30 — koniec otyłości" : null);
+      } else {
+        kD = xt("Masa ciała w normie", prz + St(cel.zakresNormy.odMasa, 1) + "–" + St(cel.zakresNormy.doMasa, 1) + " kg", "masa ciała w tym zakresie", "neutral");
+      }
+      out.push(prz ? Sp_szac(kD) : kD);
+    }
+  }
+
+  // Kafelki wizyty, których reguła nie dotyczy (obwód talii, talia / wzrost, skale odniesienia) — bez zmian, w swojej kolejności.
+  var moje = { "Wzrost": 1, "Waga": 1, "Masa": 1, "BMI": 1, "Wskaźnik Cole'a": 1, "Masa ciała docelowa": 1, "Masa ciała w normie": 1 };
+  (o.kafelki || []).forEach(function (k) {
+    var l = k && k.firstChild ? k.firstChild.textContent : "";
+    if (!Object.prototype.hasOwnProperty.call(moje, l)) out.push(k);
+  });
+  return out;
+}
+function Sp_miesiecy(n) {
+  var a = Math.abs(n) % 100, b = a % 10;
+  return n + (n === 1 ? " miesiąc" : b >= 2 && b <= 4 && !(a >= 12 && a <= 14) ? " miesiące" : " miesięcy");
+}
+/** Linia nad kafelkami: z jakich dni są masa i wzrost i co z nich wynika dla BMI. */
+function Sp_nota(S) {
+  var M = S.model, t = M.tryb, dorosly = S.wiekMasy.mies > 216;
+  var zr = function (z) { return z === "pacjent" ? "od pacjenta" : "gabinet"; };
+  var zDnia = function (x, mies) { return x.dataISO ? "z " + Sp_dataPL(x.dataISO) : "z wieku " + Le(mies); };
+  var masa = "Masa " + zDnia(M.masa, S.wiekMasy.mies) + " — " + zr(M.masa.zrodlo) + " (Wpisy leczenia).";
+  if (t === "pomiar") {
+    return M.masa.zrodlo === M.wzrost.zrodlo
+      ? "Masa i wzrost " + zDnia(M.masa, S.wiekMasy.mies) + " — " + zr(M.masa.zrodlo) + " (Wpisy leczenia)."
+      : "Masa " + zDnia(M.masa, S.wiekMasy.mies) + " — " + zr(M.masa.zrodlo) + ", wzrost — " + zr(M.wzrost.zrodlo) + " (Wpisy leczenia).";
+  }
+  if (!M.wzrost) return masa + " Wzrostu nie zmierzono, więc BMI nie ma.";
+  var wzrost = "Wzrost " + zDnia(M.wzrost, S.wiekOdn.mies) + " — " + zr(M.wzrost.zrodlo) + ".";
+  if (t === "pelne") return masa + " " + wzrost + " U dorosłego wzrost się nie zmienia, więc BMI i masa docelowa liczą się z nowej masy i tego wzrostu.";
+  if (t === "szacunek") return masa + " " + wzrost + " " + (dorosly ? "BMI przeliczone" : "BMI i wskaźnik Cole'a przeliczone") + " z tych dwóch pomiarów (≈), bez oceny kolorem.";
+  return masa + " " + (dorosly ? "Wzrost i BMI" : "Wzrost, BMI i wskaźnik Cole'a") + " z pomiaru " + Sp_kiedy(M.wzrost.dataISO, S.wiekOdn.mies)
+    + ": wzrost ma ponad " + Sp_miesiecy(M.regula.maksOdstepMies) + ", więc BMI nie jest przeliczane z nowej masy.";
+}
+/** Sekcja „Pomiar” zakładki „Status”. Bez nowszej masy w dzienniku — te same węzły co dotąd (nagłówek, linia wieku,
+    siatka kafelków wizyty). Zwraca true, gdy sekcję narysowała; false — showPatientCard rysuje ją jak dotąd. */
+function Sp_sekcja(o) {
+  if (!o || !o.host || !Array.isArray(o.kafelki) || !o.kafelki.length || typeof o.xt != "function") return false;
+  var Dz = i.VildaDziennikOtylosci;
+  if (!Dz || typeof Dz.pomiarBiezacy != "function" || !o.bmi || o.wiekMies == null) return false;
+  var bazowe = o.kafelki.slice();
+  var naglowek = e("p", { class: "vilda-patient-section-h", text: "Pomiar" });
+  var nota = o.nota ? e("p", { class: "vilda-patient-age-note", text: o.nota }) : null;
+  var siatka = e("div", { class: "vilda-patient-stats-grid" }, bazowe);
+  o.host.appendChild(naglowek);
+  if (nota) o.host.appendChild(nota);
+  o.host.appendChild(siatka);
+  function rysuj(punkty) {
+    var S, kafle = null, tekst = o.nota || "";
+    try {
+      S = Sp_model(o, punkty);
+      if (S) { kafle = Sp_kafelki(S, o); tekst = Sp_nota(S); }
+    } catch (x) {
+      Ot("status dziennik", x);
+      S = null; kafle = null; tekst = o.nota || "";
+    }
+    var ukryjPowtorzonyWiek = !S && siatka.parentNode.hasAttribute("data-home-measurement-age-duplicate");
+    if (tekst && !ukryjPowtorzonyWiek) {
+      if (!nota) nota = e("p", { class: "vilda-patient-age-note" });
+      nota.textContent = tekst;
+      if (nota.parentNode !== siatka.parentNode) siatka.parentNode.insertBefore(nota, siatka);
+    } else if (nota && nota.parentNode) {
+      nota.parentNode.removeChild(nota);
+    }
+    while (siatka.firstChild) siatka.removeChild(siatka.firstChild);
+    (kafle || bazowe).forEach(function (k) { siatka.appendChild(k); });
+    if (S) siatka.setAttribute("data-pomiar", S.model.tryb);
+    else siatka.removeAttribute("data-pomiar");
+  }
+  var punkty0 = typeof Ob_dzPunkty == "function" ? Ob_dzPunkty(o.rekord, o.notatki) : null;
+  if (Array.isArray(punkty0) && punkty0.length) rysuj(punkty0);
+  if (typeof Ob_dzSluchacze != "undefined") Ob_dzSluchacze.push({ pid: o.patientId, ct: o.isCurrent ? siatka : o.host,
+    home: !!o.isCurrent, isCurrent: o.isCurrent, fn: function (stan) { rysuj(stan && stan.punkty); } });
+  return true;
+}
+/** „Leczenie → Przegląd”, kafelek BMI, gdy ostatni wpis cyklu nie ma wzrostu: BMI wg reguły „≈” z ostatniego wpisu ze
+    wzrostem. punkty — punkty cyklu w kolejności tabeli; bmiStart — BMI punktu odniesienia (Włączenia); procent —
+    formater zmiany (be). Zwraca { tryb, szac, wartosc, para, zmierzone, zWpisu, redBmi } albo null (kafelek jak dotąd). */
+function Sp_przegladBmi(punkty, ostatni, bmiStart, procent) {
+  try {
+    var Dz = i.VildaDziennikOtylosci, Tb = i.VildaBmi;
+    if (!Dz || typeof Dz.trybBmiZOstatniegoWzrostu != "function" || !Tb || typeof Tb.bmi != "function") return null;
+    if (!Array.isArray(punkty) || !ostatni || !(ostatni.weight > 0) || ostatni.height > 0) return null;
+    var mies = function (p) { return Math.round((p && p.ageYears || 0) * 12 + (p && p.ageMonths || 0)); };
+    var zw = null;
+    for (var k = punkty.length - 1; k >= 0; k--) {
+      var p = punkty[k];
+      if (p && p !== ostatni && p.height > 0 && p.weight > 0) { zw = p; break; }
+    }
+    if (!zw) return null;
+    var fmt = function (x) { return (+Number(x).toFixed(1)).toString().replace(".", ","); };
+    var m = { dataISO: ostatni.dateISO, wiekMies: mies(ostatni) }, w = { dataISO: zw.dateISO, wiekMies: mies(zw) };
+    var t = Dz.trybBmiZOstatniegoWzrostu(m, w).tryb;
+    var bmiZm = Tb.bmi({ masaKg: zw.weight, wzrostCm: zw.height });
+    if (bmiZm == null) return null;
+    var wynik = { tryb: t, szac: t === "szacunek", wartosc: fmt(bmiZm), para: Sp_para(m, w), zmierzone: "", zWpisu: "z wpisu " + Sp_kiedy(zw.dateISO, w.wiekMies), redBmi: "" };
+    if (t === "zmierzone") return wynik;
+    var bmi = Tb.bmi({ masaKg: ostatni.weight, wzrostCm: zw.height });
+    if (bmi == null) return null;
+    wynik.wartosc = fmt(bmi);
+    wynik.zmierzone = "zmierzone " + (zw.dateISO ? Sp_dataKrotka(zw.dateISO, ostatni.dateISO || "") : "w wieku " + Le(w.wiekMies)) + ": " + fmt(bmiZm);
+    if (t === "pelne" && bmiStart > 0 && typeof procent == "function") wynik.redBmi = procent((bmi - bmiStart) / bmiStart * 100, "%", 1);
+    return wynik;
+  } catch (x) {
+    Ot("przeglad bmi", x);
+    return null;
+  }
+}
+/* KONIEC P-STATUS-DZIENNIK */
 /* P-OTYLOSC-DZIENNIK: dwie wersje wpisu (konflikt) w ocenianym cyklu, w oknie oceny wg ChPL (od daty okna z punktOceny;
    bez okna albo bez dat — każdy konflikt cyklu) wstrzymują werdykt do wyboru wersji przez lekarza (decyzja właściciela
    nr 2: „werdykt wstrzymany, gdy w oknie oceny jest konflikt dwóch wersji”). Konflikt przed oknem nie zmienia oceny. */
@@ -3709,7 +4080,7 @@ function Ob_pkt($, it, o, l, c, a, n, g, m, N, u) {
     return null;
   }
 }
-function Ob_css(){try{if(i.document.getElementById("vilda-ob-cykle-style"))return;var t=i.document.createElement("style");t.id="vilda-ob-cykle-style",t.textContent=".vilda-ob-seg{flex-wrap:wrap;max-width:100%;}.vilda-ob-hist{margin-top:10px;padding-top:8px;border-top:1px solid #e0eeee;font-size:.78rem;color:#56727b;display:flex;flex-direction:column;gap:3px;line-height:1.35;}.vilda-ob-hist-k{font-size:.68rem;font-weight:800;text-transform:uppercase;letter-spacing:.03em;color:#5f8f81;}.vilda-ob-note{margin-top:10px;padding:9px 11px;border:1px solid #EF9F27;border-radius:8px;background:#FAEEDA;color:#633806;font-size:.8rem;line-height:1.45;}.vilda-gh-summary-chip.vilda-ob-cyc{background:#eef8f7;color:#0b5e68;border:1px dashed #8fcfc9;}",(i.document.head||i.document.documentElement).appendChild(t)}catch{}}function Ob_seg(t,a,n){var r=e("div",{class:"vilda-oba-seg vilda-ob-seg",role:"tablist","aria-label":"Cykle leczenia"}),o=t[t.length-1];t.slice().reverse().forEach(function(l){var d=e("button",{type:"button",role:"tab","aria-selected":l===o?"true":"false","data-biezacy":l===o?"true":"false",text:"Cykl "+l.numer+" · "+Ob_lk(l)+(l===o?l.end?" · ostatni":" · bieżący":"")});d.addEventListener("click",function(){for(var c=r.childNodes,s=0;s<c.length;s++)c[s].setAttribute("aria-selected",c[s]===d?"true":"false");oe(a),n(l).forEach(function(p){p&&a.appendChild(p)})}),r.appendChild(d)});return r}function Ob_n(k,r){var z=k.i0>0?"Bie\u017C\u0105cy cykl leczenia (po punkcie \u201EZako\u0144czenie\u201D) nie ma punktu \u201EW\u0142\u0105czenie\u201D":"Brak punktu \u201EW\u0142\u0105czenie\u201D";return z+" (pierwszy zapisany punkt"+(k.i0>0?" cyklu":"")+": w wieku "+r+"). Dodaj go w monitorze DocPro (tak\u017Ce wstecznie) \u2014 tylko z udokumentowan\u0105 mas\u0105 i dat\u0105; do tego czasu ocena odpowiedzi wg ChPL jest niedost\u0119pna."}/* P-OTYLOSC-DAWKA: dawka w podsumowaniu z przecinkiem dziesiętnym (VildaDziennikOtylosci.dawkaPL); zapis bez zmian. */function Ob_dawka(t){try{var D=i.VildaDziennikOtylosci;return D&&typeof D.dawkaPL=="function"?D.dawkaPL(t):String(t)}catch(_e){return String(t)}}function Cl(t,Kl_wy){if(!Array.isArray(t))return null;var a=ui(t);if(!a.length)return null;si(),Ob_css();var n=Kr(a),Ob_C=Ob_cy(n),Ob_k=Ob_C[Ob_C.length-1],r=Ob_k.start||Ob_k.pts[0],o=n[n.length-1].type==="end"?n[n.length-1]:null,d=n[n.length-1],c=Fe(d.drug)||Fe(r.drug)||"",s=Fe(d.substance)||Fe(r.substance)||"",p=d.dose!=null&&String(d.dose).trim()!==""?Ob_dawka(d.dose):"\u2014",u=_n(r.dateISO),h=_n(d.dateISO),v=function(k,w){return e("div",{},[e("div",{class:"vilda-gh-summary-k",text:k}),e("div",{class:"vilda-gh-summary-v",text:w})])},m=Vr(c),Kl_odz="Leczenie oty\u0142o\u015Bci"+(m?" \u2014 "+m:""),Kl_st=o?"leczenie zako\u0144czone":"aktywne",y=e("div",{class:"vilda-gh-summary-head"},[e("span",{class:"vilda-gh-summary-badge",text:Kl_odz}),e("span",{class:"vilda-gh-summary-chip",text:Kl_st}),Ob_C.length>1?e("span",{class:"vilda-gh-summary-chip vilda-ob-cyc",text:"cykl "+Ob_k.numer+" z "+Ob_C.length}):null]),x=e("div",{class:"vilda-gh-summary-grid"},[v("Lek",c||"\u2014"),v("Substancja",s||"\u2014"),v("W\u0142\u0105czenie",Ob_k.start?"w wieku "+ra(r)+(u?" ("+u+")":""):"brak punktu"),v("Aktualna dawka",p),v("Punkty kontrolne",Ob_C.length>1?Ob_k.pts.length+" w cyklu ("+a.length+" \u0142\u0105cznie)":String(a.length)),v("Ostatnia kontrola","w wieku "+ra(d)+(h?" ("+h+")":""))]);var Ob_z=Ob_k.start?null:e("div",{style:"margin-top:10px;padding:9px 11px;border:1px solid #EF9F27;border-radius:8px;background:#FAEEDA;color:#633806;font-size:0.8rem;line-height:1.45;",text:Ob_n(Ob_k,ra(Ob_k.pts[0]))});var Ob_h=Ob_C.length>1?e("div",{class:"vilda-ob-hist"},[e("div",{class:"vilda-ob-hist-k",text:"Poprzednie cykle"})].concat(Ob_C.slice(0,-1).reverse().map(function(q){return e("div",{text:Ob_hl(q)})}))):null,Ob_u=Ob_k.bad&&Ob_k.bad.length?e("div",{class:"vilda-ob-note",text:Ob_bn(Ob_k)}):null;return Kl_wy&&(Kl_wy.odznaka=Kl_odz,Kl_wy.stan=Kl_st,Kl_wy.zakonczone=!!o,Kl_wy.dawka=p==="\u2014"?"":p,Kl_wy.lek=c,Kl_wy.substancja=s,Kl_wy.punkty=Ob_k.pts.length,Kl_wy.punktyRazem=a.length,Kl_wy.cykle=Ob_C.length,Kl_wy.dawkaOd=Ko_dawkaOd(Ob_k.pts),Kl_wy.glowa=y),e("div",{class:"vilda-gh-summary"},[y,Kl_wy&&Kl_wy.karta?null:x,Ob_h,Ob_z,Ob_u])}function Sl(){try{if(i.document.getElementById("vilda-oba-style"))return;var t=i.document.createElement("style");t.id="vilda-oba-style",t.textContent='.vilda-gha-dv.good{color:#1a8f5c;}.vilda-gha-dv.bad{color:#c0453b;}.vilda-oba-verdict{grid-column:1/-1;border-radius:12px;padding:12px 14px;display:flex;gap:12px;align-items:flex-start;}.vilda-oba-verdict.good{background:rgba(26,143,92,.08);border:1px solid rgba(26,143,92,.35);}.vilda-oba-verdict.bad{background:rgba(192,69,59,.07);border:1px solid rgba(192,69,59,.34);}.vilda-oba-verdict.wait{background:#fff7ed;border:1px dashed #f0c68a;}.vilda-oba-vic{font-size:1.2rem;line-height:1.1;}.vilda-oba-vt{font-size:.9rem;font-weight:800;}.vilda-oba-verdict.good .vilda-oba-vt{color:#1a8f5c;}.vilda-oba-verdict.bad .vilda-oba-vt{color:#c0453b;}.vilda-oba-verdict.wait .vilda-oba-vt{color:#b5731a;}.vilda-oba-vd{font-size:.75rem;color:#56727b;margin-top:2px;line-height:1.35;}.vilda-oba-seg{display:inline-flex;background:#dcedec;border-radius:9px;padding:4px;gap:4px;margin:0 0 9px;}.vilda-oba-seg button{border:0!important;background:transparent!important;font:inherit!important;font-size:.84rem!important;color:#0b5e68!important;padding:7px 15px!important;border-radius:8px!important;cursor:pointer!important;font-weight:600!important;box-shadow:none!important;min-width:0!important;letter-spacing:normal!important;text-transform:none!important;line-height:1.2!important;margin:0!important;}.vilda-oba-seg button[aria-selected="true"]{background:linear-gradient(180deg,#00b0a6,#00838d)!important;color:#fff!important;box-shadow:0 2px 7px rgba(0,131,141,.34)!important;font-weight:700!important;}.vilda-oba-chartbox{border:1px solid #d5e7e8;border-radius:12px;padding:10px 8px 6px;background:linear-gradient(180deg,#ffffff,#f2faf9);text-align:center;}.vilda-oba-legend{display:flex;gap:18px;flex-wrap:wrap;justify-content:center;font-size:.82rem;color:#557079;margin:10px 4px 2px;font-weight:600;}.vilda-oba-legend .it{display:inline-flex;align-items:center;gap:6px;}.vilda-oba-legend .sw{width:15px;height:0;border-top:3px solid currentColor;border-radius:2px;display:inline-block;}',(i.document.head||i.document.documentElement).appendChild(t)}catch{}}var qe=[{key:"weight",label:"Masa",unit:"kg",color:"#1e6fd6",dec:1},{key:"bmi",label:"BMI",unit:"kg/m\xB2",color:"#00838d",dec:1},{key:"sds",label:"\u0394BMI-SDS",unit:"",color:"#6d5ed6",dec:2,delta:!0}],nn="#c75d00";function El(t){if(t==null)return null;var a=String(t).replace(",",".").match(/-?\d+(?:\.\d+)?/);if(!a)return null;var n=parseFloat(a[0]);return isFinite(n)&&n>0?n:null}function Oa(t,a,n){return a.key==="weight"?t.weight:a.key==="bmi"?t.bmi:a.key==="sds"&&t.sds!=null&&n!=null?+(t.sds-n).toFixed(4):null}function _l(t,a,n){for(var r=qe[0],o=0;o<qe.length;o++)qe[o].key===n&&(r=qe[o]);var l=t.filter(function(A){return typeof A.ageM=="number"&&isFinite(A.ageM)}),d=l.length,c=620,s=266,p=56,u=56,h=28,v=44,m=c-p-u,y=s-h-v,x=12.5,k=13,w=12,W=11,F=4.6,S=3.2,D=Math.min.apply(null,l.map(function(A){return A.ageM})),M=Math.max.apply(null,l.map(function(A){return A.ageM})),b=M-D||1;function z(A){return d<=1?p+m/2:p+(A.ageM-D)/b*m}var I=l.filter(function(A){return A.dose!=null}),R=I.map(function(A){return A.dose}),T=Math.min.apply(null,R),C=Math.max.apply(null,R),N=Math.max((C-T)/.55,.25),Z=(T+C)/2,H=Math.max(0,Z-N/2),V=Z+N/2;V-H<1e-6&&(V=H+1);function ut(A){return h+(1-(A-H)/(V-H))*y}var wt=l.map(function(A){return Oa(A,r,a)}).filter(function(A){return A!=null&&isFinite(A)}),bt=wt.length>0,$=0,ot=1;if(bt){$=Math.min.apply(null,wt),ot=Math.max.apply(null,wt);var gt=Math.max((ot-$)*.22,r.delta?.15:1);$-=gt,ot+=gt,r.delta&&ot<.02&&(ot=.02)}function yt(A){return h+(1-(A-$)/(ot-$))*y}var tt=Tt("svg",{viewBox:"0 0 "+c+" "+s,width:"100%",style:"max-width:620px;display:block;margin:0 auto;",role:"img","aria-label":"Dawka leku i "+r.label}),it=z(l[0]),ht=z(l[d-1]);tt.appendChild(Tt("rect",{x:it.toFixed(1),y:h,width:Math.max(0,ht-it).toFixed(1),height:y,fill:"rgba(0,131,141,0.07)"}));var _=[],Q=[];l.forEach(function(A,X){var lt=z(A),ft=lt<p+46?_:lt>c-u-46?Q:null;if(ft){A.dose!=null&&ft.push(ut(A.dose)-F-6);var st=Oa(A,r,a);st!=null&&ft.push(yt(st)+(X%2?F+14:-(F+7)))}});function mt(A,X){return X.some(function(lt){return Math.abs(lt-A)<12})}if(an(H,V,4).forEach(function(A){if(!(A<H-1e-9||A>V+1e-9)){var X=ut(A);if(tt.appendChild(Tt("line",{x1:p,y1:X.toFixed(1),x2:c-u,y2:X.toFixed(1),stroke:"#e0eeef"})),!mt(X,_)){var lt=Tt("text",{x:p-7,y:(X+3.5).toFixed(1),"text-anchor":"end","font-size":String(x),"font-weight":"600",fill:nn});lt.textContent=qt(A,2),tt.appendChild(lt)}}}),bt&&(an($,ot,3).forEach(function(A){if(!(A<$-1e-9||A>ot+1e-9)){var X=yt(A);if(!mt(X,Q)){var lt=Tt("text",{x:c-u+7,y:(X+3.5).toFixed(1),"text-anchor":"start","font-size":String(x),"font-weight":"600",fill:r.color});lt.textContent=qt(A,r.dec),tt.appendChild(lt)}}}),r.delta&&0>=$&&0<=ot)){var f=yt(0);tt.appendChild(Tt("line",{x1:p,y1:f.toFixed(1),x2:c-u,y2:f.toFixed(1),stroke:r.color,"stroke-dasharray":"3 3","stroke-width":"1",opacity:".5"}))}tt.appendChild(Tt("line",{x1:p,y1:h,x2:p,y2:s-v,stroke:"#cdd9dc"})),tt.appendChild(Tt("line",{x1:p,y1:s-v,x2:c-u,y2:s-v,stroke:"#cdd9dc"})),tt.appendChild(Tt("line",{x1:c-u,y1:h,x2:c-u,y2:s-v,stroke:"#cdd9dc"})),l.forEach(function(A){var X=Tt("text",{x:z(A).toFixed(1),y:s-v+17,"text-anchor":"middle","font-size":String(w),"font-weight":"600",fill:"#3f5560"});X.textContent=li(A.ageM),tt.appendChild(X)});var K=Tt("text",{x:p+m/2,y:s-4,"text-anchor":"middle","font-size":String(W),fill:"#8a979c"});if(K.textContent="wiek (lata)",tt.appendChild(K),bt){var P=l.filter(function(A){return Oa(A,r,a)!=null});tt.appendChild(Tt("polyline",{points:P.map(function(A){return z(A)+","+yt(Oa(A,r,a)).toFixed(1)}).join(" "),fill:"none",stroke:r.color,"stroke-width":String(S)})),P.forEach(function(A,X){var lt=z(A),ft=yt(Oa(A,r,a));tt.appendChild(Tt("circle",{cx:lt.toFixed(1),cy:ft.toFixed(1),r:String(F),fill:r.color}));var st=Tt("text",{x:lt.toFixed(1),y:(ft+(X%2?F+14:-(F+7))).toFixed(1),"text-anchor":"middle","font-size":String(k),fill:r.color,"font-weight":"700"});st.textContent=qt(Oa(A,r,a),r.dec),tt.appendChild(st)})}if(I.length){var L="";I.forEach(function(A,X){var lt=z(A),ft=ut(A.dose);if(X===0)L="M "+lt.toFixed(1)+" "+ft.toFixed(1);else{var st=ut(I[X-1].dose);L+=" L "+lt.toFixed(1)+" "+st.toFixed(1)+" L "+lt.toFixed(1)+" "+ft.toFixed(1)}}),tt.appendChild(Tt("path",{d:L,fill:"none",stroke:nn,"stroke-width":String(S),"stroke-linejoin":"round"})),I.forEach(function(A){var X=z(A),lt=ut(A.dose);tt.appendChild(Tt("circle",{cx:X.toFixed(1),cy:lt.toFixed(1),r:String(F),fill:nn}));var ft=Tt("text",{x:X.toFixed(1),y:(lt-F-6).toFixed(1),"text-anchor":"middle","font-size":String(k),fill:nn,"font-weight":"700"});ft.textContent=qt(A.dose,2)+" mg",tt.appendChild(ft)})}return tt}function Al(t,a,n,r){if(!Array.isArray(t)||t.length<2)return null;var o=t.map(function(y){var x=An(y),k=Ye(y)/12;return{ageM:Ye(y),dose:El(y.dose),weight:y.weight>0?+y.weight:null,bmi:x,sds:Mn(x,a,k,n)}});if(o.filter(function(y){return y.dose!=null}).length<2)return null;var l=Mn(An(r),a,Ye(r)/12,n),d=l!=null,c="weight";try{var s=i.localStorage&&i.localStorage.getItem("vildaObesityDoseParam");s&&/^(weight|bmi|sds)$/.test(s)&&(s!=="sds"||d)&&(c=s)}catch{}var p=e("div",{class:"vilda-oba-seg",role:"tablist"}),u=e("div",{class:"vilda-oba-chartbox"}),h=e("div",{class:"vilda-oba-legend"});function v(y){for(;y.firstChild;)y.removeChild(y.firstChild)}function m(y){v(u),u.appendChild(_l(o,l,y));for(var x=qe[0],k=0;k<qe.length;k++)qe[k].key===y&&(x=qe[k]);v(h),h.appendChild(e("span",{class:"it",style:"color:"+nn+";"},[e("span",{class:"sw"}),i.document.createTextNode("dawka (mg)")])),h.appendChild(e("span",{class:"it",style:"color:"+x.color+";"},[e("span",{class:"sw"}),i.document.createTextNode(x.label+(x.unit?" ("+x.unit+")":""))]))}return qe.forEach(function(y){if(!(y.key==="sds"&&!d)){var x=e("button",{type:"button",role:"tab","data-p":y.key,text:y.label});x.setAttribute("aria-selected",y.key===c?"true":"false"),x.addEventListener("click",function(){c=y.key;for(var k=p.childNodes,w=0;w<k.length;w++)k[w].setAttribute("aria-selected",k[w]===x?"true":"false");try{i.localStorage&&i.localStorage.setItem("vildaObesityDoseParam",c)}catch{}m(c)}),p.appendChild(x)}}),m(c),e("div",{},[e("div",{class:"vilda-gha-sec"},[i.document.createTextNode("Dawka a przebieg leczenia"),e("span",{class:"vilda-gha-tag a",text:"A"})]),p,u,h])}/* P-OTYLOSC-CYKLE rata 3: panel liczy wybrany cykl (domyslnie ostatni — to samo, co dotad biezacy kurs); przy kilku cyklach przelacznik nad trescia. Kafelki, werdykt i wykres z punktow wybranego cyklu; zakonczony cykl — ocena na dzien Zakonczenia. */function Ml(t,a,n,Ob_dzs,Kl_wy){if(!Array.isArray(t))return null;var r=ui(t);if(!r.length)return null;di(),Sl(),Ob_css();var Ob_all=Kr(r),Ob_C=Ob_cy(Ob_all);function Ob_b(Ob_m,Kl_out){var Kl_red=null,Kl_rv,Kl_k,Ko_H,Ko_prog=null,o=Ob_m.pts,Ob_g=!!Ob_m.start,l=Ob_m.start||Ob_m.pts[0],c=o[o.length-1],s=c===l,p=l.weight>0?+l.weight:null,u=c.weight>0?+c.weight:null,h=An(l),v=An(c),m=Ye(l)/12,y=Ye(c)/12,x=Mn(h,a,m,n),k=Mn(v,a,y,n),w=Da(l.dateISO),W=Da(c.dateISO),F=Ye(c)-Ye(l),S=null,D="\u2014",M="",b=null;!s&&w!=null&&W!=null&&W>=w?(S=Math.round((W-w)/(7*24*3600*1e3)),D=String(S),M="tyg.",b=Ob_g?"od w\u0142\u0105czenia (z dat wizyt)":"od 1. punktu (z dat wizyt)"):!s&&F>0&&(D=String(F),M="mies.",b="z delty wieku (dok\u0142adno\u015B\u0107 ~mies.)");function z(vt){if(vt==null||!isFinite(vt))return"";var dt=Math.round(vt*10)/10;return dt===0?"":dt<0?"good":"bad"}function I(vt,dt,q){var Y=[];q!=null&&Y.push("bmiSDS "+be(q,"",2)),dt!=null&&Y.push("BMI "+qt(dt,1)+" kg/m\xB2"),Y.push(ra(vt));var et=_n(vt.dateISO);return et&&Y.push(et),Y.join(" \xB7 ")}function R(vt,dt){if(vt==null)return null;var q=z(vt);return[e("span",{class:"vilda-gha-dv"+(q?" "+q:""),text:be(vt,"%",1)}),i.document.createTextNode(" "+dt)]}var T=[];T.push(fe("",Ob_g?"Masa przy w\u0142\u0105czeniu":"Masa w 1. punkcie",p!=null?qt(p,1):"\u2014",p!=null?"kg":"",I(l,h,x))),T.push(fe("","Masa ostatnia",u!=null?qt(u,1):"\u2014",u!=null?"kg":"",I(c,v,k)));var C=p!=null&&u!=null&&!s?u-p:null,N=C!=null&&p>0?C/p*100:null;T.push(fe(z(C),"Redukcja masy",C!=null?be(C,"",1):"\u2014",C!=null?"kg":"",N!=null?R(N,Ob_g?"od w\u0142\u0105czenia":"od 1. punktu"):s?"dodaj punkt kontrolny":null));var Z=h!=null&&v!=null&&!s?v-h:null,H=Z!=null&&h>0?Z/h*100:null;Ko_H=H;T.push(fe(z(Z),"Redukcja BMI",Z!=null?be(Z,"",1):"\u2014","",H!=null?R(H,Ob_g?"od w\u0142\u0105czenia":"od 1. punktu"):s?"dodaj punkt kontrolny":v==null?"ostatni wpis bez wzrostu":null));var V=x!=null&&k!=null&&!s?k-x:null;if(V!=null)T.push(fe(z(V),"Odpowied\u017A (\u0394BMI-SDS)",be(V,"",2),"",(Math.round(V*100)/100<0?"poprawa":"bez poprawy")+(Ob_g?" od w\u0142\u0105czenia":" od 1. punktu")));else{var ut=null,wt=null;C!=null&&(S!=null&&S>0?(ut=C/(S/4.345),wt=Ob_g?"\u015Brednio od w\u0142\u0105czenia":"\u015Brednio od 1. punktu"):F>0&&(ut=C/F,wt=Ob_g?"\u015Brednio od w\u0142\u0105czenia (z wieku)":"\u015Brednio od 1. punktu (z wieku)")),T.push(fe(z(ut),"Tempo redukcji",ut!=null?be(ut,"",1):"\u2014",ut!=null?"kg/mies.":"",wt))}T.push(fe("",Ob_g?"Czas leczenia":"Czas od 1. punktu",D,M,b));var bt=[e("div",{class:"vilda-gha-sec"},[i.document.createTextNode("Przebieg leczenia oty\u0142o\u015Bci"),e("span",{class:"vilda-gha-tag a",text:"A"})]),e("div",{class:"vilda-gha-grid"},T)];s&&bt.push(e("div",{class:"vilda-gha-grid"},[e("div",{class:"vilda-gha-hint",text:Ob_g?'Jeden punkt terapii \u2014 redukcje i odpowied\u017A pojawi\u0105 si\u0119 po dodaniu w monitorze DocPro punktu \u201EKontynuacja" lub \u201EZako\u0144czenie".':"Jeden punkt terapii bez punktu \u201EW\u0142\u0105czenie\u201D \u2014 dodaj w monitorze DocPro \u201EW\u0142\u0105czenie\u201D (tak\u017Ce wstecznie, tylko z udokumentowan\u0105 mas\u0105 i dat\u0105) i kolejne punkty kontrolne."})])),bt.push(e("div",{class:"vilda-gha-sec"},[i.document.createTextNode("Odpowied\u017A na leczenie"),e("span",{class:"vilda-gha-tag b",text:"B"})]));var $=i.ObesityResponseCriteria&&typeof i.ObesityResponseCriteria.getCriterion=="function"?i.ObesityResponseCriteria:null,ot=[],gt=null;if(!$)gt={cls:"wait",ic:"\u23F3",title:"Modu\u0142 prog\xF3w ChPL nieza\u0142adowany",desc:"Brak obesity_response_criteria.js na stronie \u2014 od\u015Bwie\u017C aplikacj\u0119."};else{var yt=Fe(c.drug)||Fe(l.drug)||"",tt=Fe(c.substance)||Fe(l.substance)||"",it=$.getCriterion(yt,tt,m);if(!it)gt={cls:"wait",ic:"\u2139\uFE0F",title:"Brak dopasowania do prog\xF3w ChPL",desc:"Nie rozpoznano leku (Wegovy/Saxenda/Mysimba/Mounjaro) albo wiek przy w\u0142\u0105czeniu jest poza wskazaniem \u2014 ocena automatyczna niedost\u0119pna. Sprawd\u017A lek w punktach terapii (monitor DocPro)."};else{var ht=it.group,_=!1,Q=S;Q==null&&F>0&&(Q=Math.round(F*4.345),_=!0);var Ob_po=typeof Ob_pkt=="function"?Ob_pkt($,it,o,l,c,a,n,Ob_g,Ob_m,N,u):null;Ob_po&&Ob_po.inny&&(Q=Ob_po.weeks,_=Ob_po.zWieku,H=Ob_po.bmiPct);var mt=Ob_po&&Ob_po.inny?Ob_po.bmiSdsDelta:x!=null&&k!=null&&!s?k-x:null,f=Ob_po&&Ob_po.wstrzymaj?null:$.evaluate(it,{weeks:Q,massPct:N,bmiPct:H,bmiSdsDelta:mt}),K=null,P="";/* P-BMI-3 (decyzja 9): ramie z-score to BEZWZGLEDNA zmiana bmiSDS (dotad wzgledna w %, nieinterpretowalna przy SDS bliskim 0); ChPL nie podaje progu bezwzglednego \u2014 ocena kliniczna. */ht.metric==="massPct"||ht.metric==="clinical"?(K=N,P="masa cia\u0142a"):ht.metric==="bmiPct"?(K=H,P="BMI"):ht.metric==="bmiPctOrZscore"&&(f&&f.metVia==="bmiSdsDelta"?(K=mt,P="\u0394bmiSDS"):(K=H,P="BMI"));var L=ht.windowLabel||(ht.windowWeeks!=null?ht.windowWeeks+" tyg.":"\u2014");ot.push(fe(z(K),"Redukcja do oceny",Kl_rv=K!=null?P==="\u0394bmiSDS"?be(K,"",2):be(K,"%",1):"\u2014","",P+(ht.windowWeeks!=null?" \xB7 okno "+L:""))),Kl_red=ot[ot.length-1],ot.push(fe("","Pr\xF3g ChPL",ht.thresholdPct!=null?"\u2265"+ht.thresholdPct:"\u2014",ht.thresholdPct!=null?"%":"",ht.label)),Ko_prog=ot[ot.length-1],Ob_po&&Ob_po.kafelek&&ot.push(Ob_po.kafelek);var KT=f&&f.windowAnchor==="dawka-podtrzymujaca",A=f&&typeof f.weeks=="number"?(KT?(f.weeks<0?"":f.weeks+" tyg. stosowania dawki podtrzymuj\u0105cej"):f.weeks+" tyg.")+(_&&!(KT&&f.weeks<0)?" (z delty wieku, dok\u0142adno\u015B\u0107 ~mies.)":""):"",X=f&&f.metVia==="bmiSdsDelta"&&typeof f.achievedSdsDelta=="number"?"\u0394bmiSDS "+be(f.achievedSdsDelta,"",2):f&&typeof f.achievedPct=="number"?be(f.achievedPct,"%",1)+" ("+P+")":"\u2014";f?f.status==="clinical-zscore"?gt={cls:"wait",ic:"\u2696\uFE0F",title:"Pr\xF3g BMI (%) nieosi\u0105gni\u0119ty, ale bmiSDS spada \u2014 ocena kliniczna (ChPL: \u201EBMI lub BMI z-score\u201D)",desc:(typeof f.achievedPct=="number"?"BMI: "+be(f.achievedPct,"%",1)+(A?" po "+A:"")+" \xB7 ":"")+"\u0394bmiSDS "+be(f.achievedSdsDelta,"",2)+". ChPL nie podaje bezwzgl\u0119dnego progu dla z-score \u2014 decyzja nale\u017Cy do lekarza. Pr\xF3g BMI ("+ht.label+"): "+ht.rule+"."}:f.status==="clinical"?gt={cls:"wait",ic:"\u2139\uFE0F",title:"Ocena kliniczna \u2014 brak twardego progu SmPC",desc:ht.rule+"."+(N!=null?" Obecnie: "+be(N,"%",1)+" masy"+(A?" po "+A:"")+".":"")}:f.status==="insufficient-data"?gt={cls:"wait",ic:"\u23F3",title:"Za ma\u0142o danych do oceny",desc:(f.reason?f.reason+". ":"")+"Uzupe\u0142nij daty wizyt i pomiary w monitorze DocPro."}:f.status==="before-window"?gt={cls:"wait",ic:"\u23F3",krotko:Kl_k="oce\u0144 po "+L,title:"Przed oknem oceny \u2014 "+Kl_k,desc:(KT&&f.weeks<0?"Trwa zwi\u0119kszanie dawki \u2014 okno oceny otwiera si\u0119 po "+L+" stosowania dawki podtrzymuj\u0105cej.":"Obecnie "+f.weeks+". tydz."+(KT?" stosowania dawki podtrzymuj\u0105cej.":"")+(_?" (z delty wieku, dok\u0142adno\u015B\u0107 ~mies.)":""))+" Pr\xF3g ("+ht.label+"): "+ht.rule+"."}:f.status==="pass"?gt={cls:"good",ic:"\u2713",krotko:Kl_k="kontynuowa\u0107 leczenie",title:"Odpowied\u017A wystarczaj\u0105ca \u2014 "+Kl_k,desc:"Osi\u0105gni\u0119to "+X+(A?" po "+A:"")+" \xB7 pr\xF3g ChPL: "+ht.rule+"."}:f.status==="fail-stop"?gt={cls:"bad",ic:"\u2717",krotko:Kl_k="wg ChPL odstawi\u0107 i ponownie oceni\u0107",title:"Odpowied\u017A niewystarczaj\u0105ca \u2014 "+Kl_k,desc:"Osi\u0105gni\u0119to "+X+(A?" po "+A:"")+" \xB7 pr\xF3g ChPL: "+ht.rule+"."}:f.status==="fail-benefit-risk"&&(gt={cls:"wait",ic:"\u2696\uFE0F",title:"Poni\u017Cej progu \u2014 decyzja wg bilansu korzy\u015Bci/ryzyka",desc:"Osi\u0105gni\u0119to "+X+(A?" po "+A:"")+". "+ht.rule+" (ChPL nie nakazuje automatycznego odstawienia)."}):gt={cls:"wait",ic:"\u2139\uFE0F",title:"Ocena niedost\u0119pna",desc:""};Ob_po&&(Ob_po.wstrzymaj&&Ob_po.stan?gt=Ob_po.stan:Ob_po.inny&&gt&&Ob_po.dopisek&&(gt.desc=(gt.desc?gt.desc+" ":"")+Ob_po.dopisek));try{if(gt&&f&&f.anchorMode==="nominalna"&&f.status!=="insufficient-data")gt.desc=(gt.desc?gt.desc+" ":"")+"Okno liczone od nominalnego czasu zwi\u0119kszania dawki wg ChPL ("+f.titrationWeeksNominal+" tyg. od w\u0142\u0105czenia); je\u015Bli zwi\u0119kszanie dawki przebiega\u0142o inaczej, ocena wymaga rzeczywistej daty osi\u0105gni\u0119cia dawki podtrzymuj\u0105cej."}catch{}}}/* P-OTYLOSC-BEZ-STARTU: bez punktu \u201EWlaczenie" w biezacym kursie nie ma masy poczatkowej ani poczatku leczenia, od ktorych ChPL liczy odpowiedz \u2014 werdykt (zaliczony / odstawic / przed oknem) jest wstrzymany; liczby wyzej zostaja, podpisane \u201Eod 1. punktu". */if(!Ob_g&&$){var Ob_q=Ob_m.i0>0?Ob_m.cur?"bie\u017C\u0105cy cykl leczenia (po punkcie \u201EZako\u0144czenie\u201D) nie ma punktu \u201EW\u0142\u0105czenie\u201D":"cykl "+Ob_m.numer+" nie ma punktu \u201EW\u0142\u0105czenie\u201D":"brak punktu \u201EW\u0142\u0105czenie\u201D";if(!it)gt={cls:"wait",ic:"\u2139\uFE0F",title:"Brak dopasowania do prog\u00F3w ChPL",desc:"Nie rozpoznano leku (Wegovy/Saxenda/Mysimba/Mounjaro) albo wiek w pierwszym zapisanym punkcie jest poza wskazaniem; "+Ob_q+" \u2014 ocena automatyczna niedost\u0119pna. Sprawd\u017A lek i punkty terapii w monitorze DocPro."};else if(ot=ot.slice(1),it.group.metric==="clinical")gt={cls:"wait",ic:"\u2139\uFE0F",title:"Ocena kliniczna \u2014 brak twardego progu SmPC",desc:it.group.rule+"."+(N!=null?" Obecnie: "+be(N,"%",1)+" masy od 1. zapisanego punktu ("+Ob_q+").":"")};else gt={cls:"wait",ic:"\u2139\uFE0F",title:"Brak punktu \u201EW\u0142\u0105czenie\u201D \u2014 ocena wg ChPL niedost\u0119pna",desc:"ChPL ocenia odpowied\u017A od pocz\u0105tkowej masy cia\u0142a i od w\u0142\u0105czenia leczenia (albo od osi\u0105gni\u0119cia dawki podtrzymuj\u0105cej); pierwszy zapisany punkt tego nie zast\u0119puje. Pr\u00F3g ("+it.group.label+"): "+it.group.rule+". Dodaj punkt \u201EW\u0142\u0105czenie\u201D w monitorze DocPro (tak\u017Ce wstecznie) \u2014 tylko z udokumentowan\u0105 mas\u0105 i dat\u0105."}}/* P-OTYLOSC-CYKLE rata 3 (D5): zapis cyklu lamiacy reguly (np. dwa Wlaczenia bez Zakonczenia) — nie wiadomo, od ktorego punktu liczyc, wiec werdykt wg ChPL jest wstrzymany do uporzadkowania w monitorze. *//* Rata 4 (R6): przy zmianie substancji czynnej w cyklu nie wiadomo tez, wedlug ktorego leku liczyc (progi i okna ChPL sa rozne dla kazdej substancji) — zdjete OBA kafelki zalezne od kryterium (Redukcja do oceny, Prog ChPL), nie tylko pierwszy. Gdy pierwsza niezgodnosc cyklu jest innego rodzaju (np. dwa Wlaczenia, wizyta przed Wlaczeniem), opis przejscia substancji dochodzi do werdyktu (Ob_bp) — inaczej zdanie o progach roznych dla kazdej substancji nie mialoby w tekscie podstawy. */if(Ob_m.bad&&Ob_m.bad.length){var Ob_r6=Ob_bz(Ob_m);Ob_r6?ot=[]:it&&Ob_g&&(ot=ot.slice(1));gt={cls:"wait",ic:"\u26A0\uFE0F",title:"Zapis cyklu wymaga uporz\u0105dkowania \u2014 ocena wg ChPL wstrzymana",desc:"W tym cyklu: "+Ob_bd(Ob_m)+(Ob_r6?Ob_bp(Ob_m)+" Progi i okna oceny wg ChPL s\u0105 r\u00F3\u017Cne dla ka\u017Cdej substancji, wi\u0119c nie wiadomo, wed\u0142ug kt\u00F3rego leku i od kt\u00F3rego punktu liczy\u0107 odpowied\u017A.":" Nie wiadomo, od kt\u00F3rego punktu liczy\u0107 odpowied\u017A.")+" Popraw zapis w monitorze DocPro (baner \u201EZapis wymaga uporz\u0105dkowania\u201D)."}}/* Zakonczony cykl: ta sama ocena, ale na dzien Zakonczenia — bez zalecen na dzis. */Ob_dzs&&typeof Ob_dzk=="function"&&(gt=Ob_dzk(Ob_dzs,Ob_m,it)||gt);if(Ob_m.end&&gt){var Ob_d=Ob_mm(Ob_m.end),Ob_s=f&&f.status;gt={cls:gt.cls,ic:gt.ic,title:Ob_s==="pass"&&gt.cls==="good"?"Cykl zako\u0144czony \u2014 odpowied\u017A by\u0142a wystarczaj\u0105ca wg ChPL":Ob_s==="fail-stop"&&gt.cls==="bad"?"Cykl zako\u0144czony \u2014 odpowied\u017A by\u0142a niewystarczaj\u0105ca wg ChPL":Ob_s==="before-window"&&!(Ob_m.bad&&Ob_m.bad.length)&&Ob_g?"Cykl zako\u0144czony przed oknem oceny":gt.title,desc:"Cykl zako\u0144czony "+Ob_d+" \u2014 ocena na dzie\u0144 Zako\u0144czenia, bez zalece\u0144 na dzi\u015B. "+(gt.desc||"")}}Kl_out&&(Kl_out.czas=Ob_g&&D!=="\u2014"?D+" "+M:"",Kl_out.redukcja=Kl_red&&ot.indexOf(Kl_red)>=0&&K!=null?{miara:P,tekst:Kl_rv}:null,Kl_out.ocena=!Ob_m.end&&gt&&gt.krotko?{cls:gt.cls,ic:gt.ic,tekst:gt.krotko}:null,Kl_out.przeglad={czasK:Ob_g?"Czas leczenia":"Czas od 1. punktu",czasV:D,czasJ:M,wlData:Ob_g?_n(l.dateISO):"",wlWiek:Ob_g?ra(l):"",masaV:u!=null?qt(u,1):"\u2014",masaJ:u!=null?"kg":"",redMasa:C!=null&&N!=null?be(C,"",1)+" kg ("+be(N,"%",1)+")":"",redMasaCls:z(C),od:Ob_g?"od w\u0142\u0105czenia":"od 1. punktu",bmiV:v!=null?qt(v,1):"\u2014",redBmi:Ko_H!=null?be(Ko_H,"%",1):"",prog:Ko_prog&&ot.indexOf(Ko_prog)>=0&&ht.thresholdPct!=null?{miara:P,tekst:"\u2265"+ht.thresholdPct+"%"}:null,werdykt:$&&gt?{cls:gt.cls,ic:gt.ic,tytul:gt.title,opis:gt.desc||""}:null,miara:P||"",bmiBrak:v==null,ocena:Kl_out.redukcja,ocenaZ:Ob_po&&Ob_po.inny&&Ob_po.punkt?_n(Ob_po.punkt.dateISO)||"z wiekiem "+Ye(Ob_po.punkt)+" mies.":""});var lt=ot.slice();gt&&lt.push(e("div",{class:"vilda-oba-verdict "+gt.cls},[e("div",{class:"vilda-oba-vic",text:gt.ic}),e("div",{},[e("div",{class:"vilda-oba-vt",text:gt.title}),gt.desc?e("div",{class:"vilda-oba-vd",text:gt.desc}):null])])),bt.push(e("div",{class:"vilda-gha-grid"},lt));var ft=Al(o,a,n,l);ft&&bt.push(ft);return bt}var Ob_w=e("div",{class:"vilda-ob-cbody"},Ob_b(Ob_C[Ob_C.length-1],Kl_wy)),Ob_sg=Ob_C.length>1?Ob_seg(Ob_C,Ob_w,Ob_b):null,st=e("div",Kl_wy&&Kl_wy.karta?{class:"vilda-gha-panel"}:{class:"vilda-gha-panel",style:"display:none;"},Ob_sg?[Ob_sg,Ob_w]:[Ob_w]),rt=e("button",{type:"button",class:"vilda-gha-btn","aria-expanded":"false"},[e("span",{text:"\u{1F4CA} Dane analityczne \u2014 oty\u0142o\u015B\u0107"}),e("span",{class:"vilda-gha-chev",text:"\u2304"})]);return Kl_wy&&Kl_wy.karta?st:(rt.addEventListener("click",function(){var vt=st.style.display!=="none";st.style.display=vt?"none":"block",rt.setAttribute("aria-expanded",vt?"false":"true")}),e("div",{style:"margin:2px 0 2px;"},[rt,st]))}function jl(t,a,Kl_n,Kl_wy){try{if(Array.isArray(a)&&ui(a).length)return null}catch{}if(!t||t==="__vilda_activity__"||t==="__vilda_external__")return null;var n=jt();if(!Array.isArray(Kl_n)&&(!n||typeof n.listPatientNotesForPatient!="function"))return null;var r=i.ObesityResponseCriteria&&typeof i.ObesityResponseCriteria.resolveDrug=="function"?i.ObesityResponseCriteria:null;if(!r)return null;var o=e("div",{});function Kl_buduj(l){var d=[];if((l||[]).forEach(function(x){var k=x&&x.medication;if(!(!k||typeof k.name!="string"||!k.name.trim())){var w=r.resolveDrug(k.name,"");w&&d.push({drugKey:w.drugKey,name:k.name,dose:typeof k.dose=="string"?k.dose:"",action:k.action||null,when:String(x.clinicalDateISO||x.createdAtISO||x.updatedAtISO||"")})}}),!!d.length){d.sort(function(x,k){return x.when<k.when?-1:x.when>k.when?1:0});var c=d[0],s=d[d.length-1],p=s.action!=="stop";si(),di();var u=function(x,k){return e("div",{},[e("div",{class:"vilda-gh-summary-k",text:x}),e("div",{class:"vilda-gh-summary-v",text:k})])},Kl_odz="Leczenie oty\u0142o\u015Bci \u2014 "+bi(s.drugKey)+" (wg notatek)",Kl_st=p?"aktywne (wg notatek)":"przerwane (wg notatek)",h=e("div",{class:"vilda-gh-summary-head"},[e("span",{class:"vilda-gh-summary-badge",text:Kl_odz}),e("span",{class:"vilda-gh-summary-chip",text:Kl_st})]),v=_n(c.when.slice(0,10))||(c.when?c.when.slice(0,10):"\u2014"),m=e("div",{class:"vilda-gh-summary-grid"},[u("Lek (ostatnia notatka)",s.name||"\u2014"),u("Pierwsza notatka",v),u("Ostatnia dawka",s.dose||"\u2014"),u("Wpisy lekowe",String(d.length))]),y=e("div",{class:"vilda-gha-hint",style:"margin-top:9px;",text:'Brak punkt\xF3w monitora oty\u0142o\u015Bci \u2014 redukcje masy/BMI i ocena odpowiedzi (ChPL) s\u0105 niedost\u0119pne. Uzupe\u0142nij w DocPro: karta \u201ELeczenie oty\u0142o\u015Bci" \u2192 \u201EMonitorowanie leczenia" \u2192 punkt \u201EW\u0142\u0105czenie" z dat\u0105 wsteczn\u0105 (data pierwszej notatki) i \xF3wczesn\u0105 mas\u0105/wzrostem, potem \u201EKontynuacja" z bie\u017C\u0105cymi pomiarami \u2014 po zapisaniu pacjenta karta poka\u017Ce pe\u0142ne podsumowanie i panel \u201EDane analityczne".'});o.appendChild(e("div",{class:"vilda-gh-summary"},[h,m,y])),Kl_wy&&(Kl_wy.odznaka=Kl_odz,Kl_wy.stan=Kl_st,Kl_wy.zakonczone=!p,Kl_wy.dawka=s.dose||"")}}if(Array.isArray(Kl_n))return Kl_buduj(Kl_n),o.firstChild?o:null;return n.listPatientNotesForPatient(t).then(Kl_buduj).catch(function(){}),o}
+function Ob_css(){try{if(i.document.getElementById("vilda-ob-cykle-style"))return;var t=i.document.createElement("style");t.id="vilda-ob-cykle-style",t.textContent=".vilda-ob-seg{flex-wrap:wrap;max-width:100%;}.vilda-ob-hist{margin-top:10px;padding-top:8px;border-top:1px solid #e0eeee;font-size:.78rem;color:#56727b;display:flex;flex-direction:column;gap:3px;line-height:1.35;}.vilda-ob-hist-k{font-size:.68rem;font-weight:800;text-transform:uppercase;letter-spacing:.03em;color:#5f8f81;}.vilda-ob-note{margin-top:10px;padding:9px 11px;border:1px solid #EF9F27;border-radius:8px;background:#FAEEDA;color:#633806;font-size:.8rem;line-height:1.45;}.vilda-gh-summary-chip.vilda-ob-cyc{background:#eef8f7;color:#0b5e68;border:1px dashed #8fcfc9;}",(i.document.head||i.document.documentElement).appendChild(t)}catch{}}function Ob_seg(t,a,n){var r=e("div",{class:"vilda-oba-seg vilda-ob-seg",role:"tablist","aria-label":"Cykle leczenia"}),o=t[t.length-1];t.slice().reverse().forEach(function(l){var d=e("button",{type:"button",role:"tab","aria-selected":l===o?"true":"false","data-biezacy":l===o?"true":"false",text:"Cykl "+l.numer+" · "+Ob_lk(l)+(l===o?l.end?" · ostatni":" · bieżący":"")});d.addEventListener("click",function(){for(var c=r.childNodes,s=0;s<c.length;s++)c[s].setAttribute("aria-selected",c[s]===d?"true":"false");oe(a),n(l).forEach(function(p){p&&a.appendChild(p)})}),r.appendChild(d)});return r}function Ob_n(k,r){var z=k.i0>0?"Bie\u017C\u0105cy cykl leczenia (po punkcie \u201EZako\u0144czenie\u201D) nie ma punktu \u201EW\u0142\u0105czenie\u201D":"Brak punktu \u201EW\u0142\u0105czenie\u201D";return z+" (pierwszy zapisany punkt"+(k.i0>0?" cyklu":"")+": w wieku "+r+"). Dodaj go w monitorze DocPro (tak\u017Ce wstecznie) \u2014 tylko z udokumentowan\u0105 mas\u0105 i dat\u0105; do tego czasu ocena odpowiedzi wg ChPL jest niedost\u0119pna."}/* P-OTYLOSC-DAWKA: dawka w podsumowaniu z przecinkiem dziesiętnym (VildaDziennikOtylosci.dawkaPL); zapis bez zmian. */function Ob_dawka(t){try{var D=i.VildaDziennikOtylosci;return D&&typeof D.dawkaPL=="function"?D.dawkaPL(t):String(t)}catch(_e){return String(t)}}function Cl(t,Kl_wy){if(!Array.isArray(t))return null;var a=ui(t);if(!a.length)return null;si(),Ob_css();var n=Kr(a),Ob_C=Ob_cy(n),Ob_k=Ob_C[Ob_C.length-1],r=Ob_k.start||Ob_k.pts[0],o=n[n.length-1].type==="end"?n[n.length-1]:null,d=n[n.length-1],c=Fe(d.drug)||Fe(r.drug)||"",s=Fe(d.substance)||Fe(r.substance)||"",p=d.dose!=null&&String(d.dose).trim()!==""?Ob_dawka(d.dose):"\u2014",u=_n(r.dateISO),h=_n(d.dateISO),v=function(k,w){return e("div",{},[e("div",{class:"vilda-gh-summary-k",text:k}),e("div",{class:"vilda-gh-summary-v",text:w})])},m=Vr(c),Kl_odz="Leczenie oty\u0142o\u015Bci"+(m?" \u2014 "+m:""),Kl_st=o?"leczenie zako\u0144czone":"aktywne",y=e("div",{class:"vilda-gh-summary-head"},[e("span",{class:"vilda-gh-summary-badge",text:Kl_odz}),e("span",{class:"vilda-gh-summary-chip",text:Kl_st}),Ob_C.length>1?e("span",{class:"vilda-gh-summary-chip vilda-ob-cyc",text:"cykl "+Ob_k.numer+" z "+Ob_C.length}):null]),x=e("div",{class:"vilda-gh-summary-grid"},[v("Lek",c||"\u2014"),v("Substancja",s||"\u2014"),v("W\u0142\u0105czenie",Ob_k.start?"w wieku "+ra(r)+(u?" ("+u+")":""):"brak punktu"),v("Aktualna dawka",p),v("Punkty kontrolne",Ob_C.length>1?Ob_k.pts.length+" w cyklu ("+a.length+" \u0142\u0105cznie)":String(a.length)),v("Ostatnia kontrola","w wieku "+ra(d)+(h?" ("+h+")":""))]);var Ob_z=Ob_k.start?null:e("div",{style:"margin-top:10px;padding:9px 11px;border:1px solid #EF9F27;border-radius:8px;background:#FAEEDA;color:#633806;font-size:0.8rem;line-height:1.45;",text:Ob_n(Ob_k,ra(Ob_k.pts[0]))});var Ob_h=Ob_C.length>1?e("div",{class:"vilda-ob-hist"},[e("div",{class:"vilda-ob-hist-k",text:"Poprzednie cykle"})].concat(Ob_C.slice(0,-1).reverse().map(function(q){return e("div",{text:Ob_hl(q)})}))):null,Ob_u=Ob_k.bad&&Ob_k.bad.length?e("div",{class:"vilda-ob-note",text:Ob_bn(Ob_k)}):null;return Kl_wy&&(Kl_wy.odznaka=Kl_odz,Kl_wy.stan=Kl_st,Kl_wy.zakonczone=!!o,Kl_wy.dawka=p==="\u2014"?"":p,Kl_wy.lek=c,Kl_wy.substancja=s,Kl_wy.punkty=Ob_k.pts.length,Kl_wy.punktyRazem=a.length,Kl_wy.cykle=Ob_C.length,Kl_wy.dawkaOd=Ko_dawkaOd(Ob_k.pts),Kl_wy.glowa=y),e("div",{class:"vilda-gh-summary"},[y,Kl_wy&&Kl_wy.karta?null:x,Ob_h,Ob_z,Ob_u])}function Sl(){try{if(i.document.getElementById("vilda-oba-style"))return;var t=i.document.createElement("style");t.id="vilda-oba-style",t.textContent='.vilda-gha-dv.good{color:#1a8f5c;}.vilda-gha-dv.bad{color:#c0453b;}.vilda-oba-verdict{grid-column:1/-1;border-radius:12px;padding:12px 14px;display:flex;gap:12px;align-items:flex-start;}.vilda-oba-verdict.good{background:rgba(26,143,92,.08);border:1px solid rgba(26,143,92,.35);}.vilda-oba-verdict.bad{background:rgba(192,69,59,.07);border:1px solid rgba(192,69,59,.34);}.vilda-oba-verdict.wait{background:#fff7ed;border:1px dashed #f0c68a;}.vilda-oba-vic{font-size:1.2rem;line-height:1.1;}.vilda-oba-vt{font-size:.9rem;font-weight:800;}.vilda-oba-verdict.good .vilda-oba-vt{color:#1a8f5c;}.vilda-oba-verdict.bad .vilda-oba-vt{color:#c0453b;}.vilda-oba-verdict.wait .vilda-oba-vt{color:#b5731a;}.vilda-oba-vd{font-size:.75rem;color:#56727b;margin-top:2px;line-height:1.35;}.vilda-oba-seg{display:inline-flex;background:#dcedec;border-radius:9px;padding:4px;gap:4px;margin:0 0 9px;}.vilda-oba-seg button{border:0!important;background:transparent!important;font:inherit!important;font-size:.84rem!important;color:#0b5e68!important;padding:7px 15px!important;border-radius:8px!important;cursor:pointer!important;font-weight:600!important;box-shadow:none!important;min-width:0!important;letter-spacing:normal!important;text-transform:none!important;line-height:1.2!important;margin:0!important;}.vilda-oba-seg button[aria-selected="true"]{background:linear-gradient(180deg,#00b0a6,#00838d)!important;color:#fff!important;box-shadow:0 2px 7px rgba(0,131,141,.34)!important;font-weight:700!important;}.vilda-oba-chartbox{border:1px solid #d5e7e8;border-radius:12px;padding:10px 8px 6px;background:linear-gradient(180deg,#ffffff,#f2faf9);text-align:center;}.vilda-oba-legend{display:flex;gap:18px;flex-wrap:wrap;justify-content:center;font-size:.82rem;color:#557079;margin:10px 4px 2px;font-weight:600;}.vilda-oba-legend .it{display:inline-flex;align-items:center;gap:6px;}.vilda-oba-legend .sw{width:15px;height:0;border-top:3px solid currentColor;border-radius:2px;display:inline-block;}',(i.document.head||i.document.documentElement).appendChild(t)}catch{}}var qe=[{key:"weight",label:"Masa",unit:"kg",color:"#1e6fd6",dec:1},{key:"bmi",label:"BMI",unit:"kg/m\xB2",color:"#00838d",dec:1},{key:"sds",label:"\u0394BMI-SDS",unit:"",color:"#6d5ed6",dec:2,delta:!0}],nn="#c75d00";function El(t){if(t==null)return null;var a=String(t).replace(",",".").match(/-?\d+(?:\.\d+)?/);if(!a)return null;var n=parseFloat(a[0]);return isFinite(n)&&n>0?n:null}function Oa(t,a,n){return a.key==="weight"?t.weight:a.key==="bmi"?t.bmi:a.key==="sds"&&t.sds!=null&&n!=null?+(t.sds-n).toFixed(4):null}function _l(t,a,n){for(var r=qe[0],o=0;o<qe.length;o++)qe[o].key===n&&(r=qe[o]);var l=t.filter(function(A){return typeof A.ageM=="number"&&isFinite(A.ageM)}),d=l.length,c=620,s=266,p=56,u=56,h=28,v=44,m=c-p-u,y=s-h-v,x=12.5,k=13,w=12,W=11,F=4.6,S=3.2,D=Math.min.apply(null,l.map(function(A){return A.ageM})),M=Math.max.apply(null,l.map(function(A){return A.ageM})),b=M-D||1;function z(A){return d<=1?p+m/2:p+(A.ageM-D)/b*m}var I=l.filter(function(A){return A.dose!=null}),R=I.map(function(A){return A.dose}),T=Math.min.apply(null,R),C=Math.max.apply(null,R),N=Math.max((C-T)/.55,.25),Z=(T+C)/2,H=Math.max(0,Z-N/2),V=Z+N/2;V-H<1e-6&&(V=H+1);function ut(A){return h+(1-(A-H)/(V-H))*y}var wt=l.map(function(A){return Oa(A,r,a)}).filter(function(A){return A!=null&&isFinite(A)}),bt=wt.length>0,$=0,ot=1;if(bt){$=Math.min.apply(null,wt),ot=Math.max.apply(null,wt);var gt=Math.max((ot-$)*.22,r.delta?.15:1);$-=gt,ot+=gt,r.delta&&ot<.02&&(ot=.02)}function yt(A){return h+(1-(A-$)/(ot-$))*y}var tt=Tt("svg",{viewBox:"0 0 "+c+" "+s,width:"100%",style:"max-width:620px;display:block;margin:0 auto;",role:"img","aria-label":"Dawka leku i "+r.label}),it=z(l[0]),ht=z(l[d-1]);tt.appendChild(Tt("rect",{x:it.toFixed(1),y:h,width:Math.max(0,ht-it).toFixed(1),height:y,fill:"rgba(0,131,141,0.07)"}));var _=[],Q=[];l.forEach(function(A,X){var lt=z(A),ft=lt<p+46?_:lt>c-u-46?Q:null;if(ft){A.dose!=null&&ft.push(ut(A.dose)-F-6);var st=Oa(A,r,a);st!=null&&ft.push(yt(st)+(X%2?F+14:-(F+7)))}});function mt(A,X){return X.some(function(lt){return Math.abs(lt-A)<12})}if(an(H,V,4).forEach(function(A){if(!(A<H-1e-9||A>V+1e-9)){var X=ut(A);if(tt.appendChild(Tt("line",{x1:p,y1:X.toFixed(1),x2:c-u,y2:X.toFixed(1),stroke:"#e0eeef"})),!mt(X,_)){var lt=Tt("text",{x:p-7,y:(X+3.5).toFixed(1),"text-anchor":"end","font-size":String(x),"font-weight":"600",fill:nn});lt.textContent=qt(A,2),tt.appendChild(lt)}}}),bt&&(an($,ot,3).forEach(function(A){if(!(A<$-1e-9||A>ot+1e-9)){var X=yt(A);if(!mt(X,Q)){var lt=Tt("text",{x:c-u+7,y:(X+3.5).toFixed(1),"text-anchor":"start","font-size":String(x),"font-weight":"600",fill:r.color});lt.textContent=qt(A,r.dec),tt.appendChild(lt)}}}),r.delta&&0>=$&&0<=ot)){var f=yt(0);tt.appendChild(Tt("line",{x1:p,y1:f.toFixed(1),x2:c-u,y2:f.toFixed(1),stroke:r.color,"stroke-dasharray":"3 3","stroke-width":"1",opacity:".5"}))}tt.appendChild(Tt("line",{x1:p,y1:h,x2:p,y2:s-v,stroke:"#cdd9dc"})),tt.appendChild(Tt("line",{x1:p,y1:s-v,x2:c-u,y2:s-v,stroke:"#cdd9dc"})),tt.appendChild(Tt("line",{x1:c-u,y1:h,x2:c-u,y2:s-v,stroke:"#cdd9dc"})),l.forEach(function(A){var X=Tt("text",{x:z(A).toFixed(1),y:s-v+17,"text-anchor":"middle","font-size":String(w),"font-weight":"600",fill:"#3f5560"});X.textContent=li(A.ageM),tt.appendChild(X)});var K=Tt("text",{x:p+m/2,y:s-4,"text-anchor":"middle","font-size":String(W),fill:"#8a979c"});if(K.textContent="wiek (lata)",tt.appendChild(K),bt){var P=l.filter(function(A){return Oa(A,r,a)!=null});tt.appendChild(Tt("polyline",{points:P.map(function(A){return z(A)+","+yt(Oa(A,r,a)).toFixed(1)}).join(" "),fill:"none",stroke:r.color,"stroke-width":String(S)})),P.forEach(function(A,X){var lt=z(A),ft=yt(Oa(A,r,a));tt.appendChild(Tt("circle",{cx:lt.toFixed(1),cy:ft.toFixed(1),r:String(F),fill:r.color}));var st=Tt("text",{x:lt.toFixed(1),y:(ft+(X%2?F+14:-(F+7))).toFixed(1),"text-anchor":"middle","font-size":String(k),fill:r.color,"font-weight":"700"});st.textContent=qt(Oa(A,r,a),r.dec),tt.appendChild(st)})}if(I.length){var L="";I.forEach(function(A,X){var lt=z(A),ft=ut(A.dose);if(X===0)L="M "+lt.toFixed(1)+" "+ft.toFixed(1);else{var st=ut(I[X-1].dose);L+=" L "+lt.toFixed(1)+" "+st.toFixed(1)+" L "+lt.toFixed(1)+" "+ft.toFixed(1)}}),tt.appendChild(Tt("path",{d:L,fill:"none",stroke:nn,"stroke-width":String(S),"stroke-linejoin":"round"})),I.forEach(function(A){var X=z(A),lt=ut(A.dose);tt.appendChild(Tt("circle",{cx:X.toFixed(1),cy:lt.toFixed(1),r:String(F),fill:nn}));var ft=Tt("text",{x:X.toFixed(1),y:(lt-F-6).toFixed(1),"text-anchor":"middle","font-size":String(k),fill:nn,"font-weight":"700"});ft.textContent=qt(A.dose,2)+" mg",tt.appendChild(ft)})}return tt}function Al(t,a,n,r){if(!Array.isArray(t)||t.length<2)return null;var o=t.map(function(y){var x=An(y),k=Ye(y)/12;return{ageM:Ye(y),dose:El(y.dose),weight:y.weight>0?+y.weight:null,bmi:x,sds:Mn(x,a,k,n)}});if(o.filter(function(y){return y.dose!=null}).length<2)return null;var l=Mn(An(r),a,Ye(r)/12,n),d=l!=null,c="weight";try{var s=i.localStorage&&i.localStorage.getItem("vildaObesityDoseParam");s&&/^(weight|bmi|sds)$/.test(s)&&(s!=="sds"||d)&&(c=s)}catch{}var p=e("div",{class:"vilda-oba-seg",role:"tablist"}),u=e("div",{class:"vilda-oba-chartbox"}),h=e("div",{class:"vilda-oba-legend"});function v(y){for(;y.firstChild;)y.removeChild(y.firstChild)}function m(y){v(u),u.appendChild(_l(o,l,y));for(var x=qe[0],k=0;k<qe.length;k++)qe[k].key===y&&(x=qe[k]);v(h),h.appendChild(e("span",{class:"it",style:"color:"+nn+";"},[e("span",{class:"sw"}),i.document.createTextNode("dawka (mg)")])),h.appendChild(e("span",{class:"it",style:"color:"+x.color+";"},[e("span",{class:"sw"}),i.document.createTextNode(x.label+(x.unit?" ("+x.unit+")":""))]))}return qe.forEach(function(y){if(!(y.key==="sds"&&!d)){var x=e("button",{type:"button",role:"tab","data-p":y.key,text:y.label});x.setAttribute("aria-selected",y.key===c?"true":"false"),x.addEventListener("click",function(){c=y.key;for(var k=p.childNodes,w=0;w<k.length;w++)k[w].setAttribute("aria-selected",k[w]===x?"true":"false");try{i.localStorage&&i.localStorage.setItem("vildaObesityDoseParam",c)}catch{}m(c)}),p.appendChild(x)}}),m(c),e("div",{},[e("div",{class:"vilda-gha-sec"},[i.document.createTextNode("Dawka a przebieg leczenia"),e("span",{class:"vilda-gha-tag a",text:"A"})]),p,u,h])}/* P-OTYLOSC-CYKLE rata 3: panel liczy wybrany cykl (domyslnie ostatni — to samo, co dotad biezacy kurs); przy kilku cyklach przelacznik nad trescia. Kafelki, werdykt i wykres z punktow wybranego cyklu; zakonczony cykl — ocena na dzien Zakonczenia. */function Ml(t,a,n,Ob_dzs,Kl_wy){if(!Array.isArray(t))return null;var r=ui(t);if(!r.length)return null;di(),Sl(),Ob_css();var Ob_all=Kr(r),Ob_C=Ob_cy(Ob_all);function Ob_b(Ob_m,Kl_out){var Kl_red=null,Kl_rv,Kl_k,Ko_H,Ko_prog=null,o=Ob_m.pts,Ob_g=!!Ob_m.start,l=Ob_m.start||Ob_m.pts[0],c=o[o.length-1],s=c===l,p=l.weight>0?+l.weight:null,u=c.weight>0?+c.weight:null,h=An(l),v=An(c),m=Ye(l)/12,y=Ye(c)/12,x=Mn(h,a,m,n),k=Mn(v,a,y,n),w=Da(l.dateISO),W=Da(c.dateISO),F=Ye(c)-Ye(l),S=null,D="\u2014",M="",b=null;!s&&w!=null&&W!=null&&W>=w?(S=Math.round((W-w)/(7*24*3600*1e3)),D=String(S),M="tyg.",b=Ob_g?"od w\u0142\u0105czenia (z dat wizyt)":"od 1. punktu (z dat wizyt)"):!s&&F>0&&(D=String(F),M="mies.",b="z delty wieku (dok\u0142adno\u015B\u0107 ~mies.)");function z(vt){if(vt==null||!isFinite(vt))return"";var dt=Math.round(vt*10)/10;return dt===0?"":dt<0?"good":"bad"}function I(vt,dt,q){var Y=[];q!=null&&Y.push("bmiSDS "+be(q,"",2)),dt!=null&&Y.push("BMI "+qt(dt,1)+" kg/m\xB2"),Y.push(ra(vt));var et=_n(vt.dateISO);return et&&Y.push(et),Y.join(" \xB7 ")}function R(vt,dt){if(vt==null)return null;var q=z(vt);return[e("span",{class:"vilda-gha-dv"+(q?" "+q:""),text:be(vt,"%",1)}),i.document.createTextNode(" "+dt)]}var T=[];T.push(fe("",Ob_g?"Masa przy w\u0142\u0105czeniu":"Masa w 1. punkcie",p!=null?qt(p,1):"\u2014",p!=null?"kg":"",I(l,h,x))),T.push(fe("","Masa ostatnia",u!=null?qt(u,1):"\u2014",u!=null?"kg":"",I(c,v,k)));var C=p!=null&&u!=null&&!s?u-p:null,N=C!=null&&p>0?C/p*100:null;T.push(fe(z(C),"Redukcja masy",C!=null?be(C,"",1):"\u2014",C!=null?"kg":"",N!=null?R(N,Ob_g?"od w\u0142\u0105czenia":"od 1. punktu"):s?"dodaj punkt kontrolny":null));var Z=h!=null&&v!=null&&!s?v-h:null,H=Z!=null&&h>0?Z/h*100:null;Ko_H=H;T.push(fe(z(Z),"Redukcja BMI",Z!=null?be(Z,"",1):"\u2014","",H!=null?R(H,Ob_g?"od w\u0142\u0105czenia":"od 1. punktu"):s?"dodaj punkt kontrolny":v==null?"ostatni wpis bez wzrostu":null));var V=x!=null&&k!=null&&!s?k-x:null;if(V!=null)T.push(fe(z(V),"Odpowied\u017A (\u0394BMI-SDS)",be(V,"",2),"",(Math.round(V*100)/100<0?"poprawa":"bez poprawy")+(Ob_g?" od w\u0142\u0105czenia":" od 1. punktu")));else{var ut=null,wt=null;C!=null&&(S!=null&&S>0?(ut=C/(S/4.345),wt=Ob_g?"\u015Brednio od w\u0142\u0105czenia":"\u015Brednio od 1. punktu"):F>0&&(ut=C/F,wt=Ob_g?"\u015Brednio od w\u0142\u0105czenia (z wieku)":"\u015Brednio od 1. punktu (z wieku)")),T.push(fe(z(ut),"Tempo redukcji",ut!=null?be(ut,"",1):"\u2014",ut!=null?"kg/mies.":"",wt))}T.push(fe("",Ob_g?"Czas leczenia":"Czas od 1. punktu",D,M,b));var bt=[e("div",{class:"vilda-gha-sec"},[i.document.createTextNode("Przebieg leczenia oty\u0142o\u015Bci"),e("span",{class:"vilda-gha-tag a",text:"A"})]),e("div",{class:"vilda-gha-grid"},T)];s&&bt.push(e("div",{class:"vilda-gha-grid"},[e("div",{class:"vilda-gha-hint",text:Ob_g?'Jeden punkt terapii \u2014 redukcje i odpowied\u017A pojawi\u0105 si\u0119 po dodaniu w monitorze DocPro punktu \u201EKontynuacja" lub \u201EZako\u0144czenie".':"Jeden punkt terapii bez punktu \u201EW\u0142\u0105czenie\u201D \u2014 dodaj w monitorze DocPro \u201EW\u0142\u0105czenie\u201D (tak\u017Ce wstecznie, tylko z udokumentowan\u0105 mas\u0105 i dat\u0105) i kolejne punkty kontrolne."})])),bt.push(e("div",{class:"vilda-gha-sec"},[i.document.createTextNode("Odpowied\u017A na leczenie"),e("span",{class:"vilda-gha-tag b",text:"B"})]));var $=i.ObesityResponseCriteria&&typeof i.ObesityResponseCriteria.getCriterion=="function"?i.ObesityResponseCriteria:null,ot=[],gt=null;if(!$)gt={cls:"wait",ic:"\u23F3",title:"Modu\u0142 prog\xF3w ChPL nieza\u0142adowany",desc:"Brak obesity_response_criteria.js na stronie \u2014 od\u015Bwie\u017C aplikacj\u0119."};else{var yt=Fe(c.drug)||Fe(l.drug)||"",tt=Fe(c.substance)||Fe(l.substance)||"",it=$.getCriterion(yt,tt,m);if(!it)gt={cls:"wait",ic:"\u2139\uFE0F",title:"Brak dopasowania do prog\xF3w ChPL",desc:"Nie rozpoznano leku (Wegovy/Saxenda/Mysimba/Mounjaro) albo wiek przy w\u0142\u0105czeniu jest poza wskazaniem \u2014 ocena automatyczna niedost\u0119pna. Sprawd\u017A lek w punktach terapii (monitor DocPro)."};else{var ht=it.group,_=!1,Q=S;Q==null&&F>0&&(Q=Math.round(F*4.345),_=!0);var Ob_po=typeof Ob_pkt=="function"?Ob_pkt($,it,o,l,c,a,n,Ob_g,Ob_m,N,u):null;Ob_po&&Ob_po.inny&&(Q=Ob_po.weeks,_=Ob_po.zWieku,H=Ob_po.bmiPct);var mt=Ob_po&&Ob_po.inny?Ob_po.bmiSdsDelta:x!=null&&k!=null&&!s?k-x:null,f=Ob_po&&Ob_po.wstrzymaj?null:$.evaluate(it,{weeks:Q,massPct:N,bmiPct:H,bmiSdsDelta:mt}),K=null,P="";/* P-BMI-3 (decyzja 9): ramie z-score to BEZWZGLEDNA zmiana bmiSDS (dotad wzgledna w %, nieinterpretowalna przy SDS bliskim 0); ChPL nie podaje progu bezwzglednego \u2014 ocena kliniczna. */ht.metric==="massPct"||ht.metric==="clinical"?(K=N,P="masa cia\u0142a"):ht.metric==="bmiPct"?(K=H,P="BMI"):ht.metric==="bmiPctOrZscore"&&(f&&f.metVia==="bmiSdsDelta"?(K=mt,P="\u0394bmiSDS"):(K=H,P="BMI"));var L=ht.windowLabel||(ht.windowWeeks!=null?ht.windowWeeks+" tyg.":"\u2014");ot.push(fe(z(K),"Redukcja do oceny",Kl_rv=K!=null?P==="\u0394bmiSDS"?be(K,"",2):be(K,"%",1):"\u2014","",P+(ht.windowWeeks!=null?" \xB7 okno "+L:""))),Kl_red=ot[ot.length-1],ot.push(fe("","Pr\xF3g ChPL",ht.thresholdPct!=null?"\u2265"+ht.thresholdPct:"\u2014",ht.thresholdPct!=null?"%":"",ht.label)),Ko_prog=ot[ot.length-1],Ob_po&&Ob_po.kafelek&&ot.push(Ob_po.kafelek);var KT=f&&f.windowAnchor==="dawka-podtrzymujaca",A=f&&typeof f.weeks=="number"?(KT?(f.weeks<0?"":f.weeks+" tyg. stosowania dawki podtrzymuj\u0105cej"):f.weeks+" tyg.")+(_&&!(KT&&f.weeks<0)?" (z delty wieku, dok\u0142adno\u015B\u0107 ~mies.)":""):"",X=f&&f.metVia==="bmiSdsDelta"&&typeof f.achievedSdsDelta=="number"?"\u0394bmiSDS "+be(f.achievedSdsDelta,"",2):f&&typeof f.achievedPct=="number"?be(f.achievedPct,"%",1)+" ("+P+")":"\u2014";f?f.status==="clinical-zscore"?gt={cls:"wait",ic:"\u2696\uFE0F",title:"Pr\xF3g BMI (%) nieosi\u0105gni\u0119ty, ale bmiSDS spada \u2014 ocena kliniczna (ChPL: \u201EBMI lub BMI z-score\u201D)",desc:(typeof f.achievedPct=="number"?"BMI: "+be(f.achievedPct,"%",1)+(A?" po "+A:"")+" \xB7 ":"")+"\u0394bmiSDS "+be(f.achievedSdsDelta,"",2)+". ChPL nie podaje bezwzgl\u0119dnego progu dla z-score \u2014 decyzja nale\u017Cy do lekarza. Pr\xF3g BMI ("+ht.label+"): "+ht.rule+"."}:f.status==="clinical"?gt={cls:"wait",ic:"\u2139\uFE0F",title:"Ocena kliniczna \u2014 brak twardego progu SmPC",desc:ht.rule+"."+(N!=null?" Obecnie: "+be(N,"%",1)+" masy"+(A?" po "+A:"")+".":"")}:f.status==="insufficient-data"?gt={cls:"wait",ic:"\u23F3",title:"Za ma\u0142o danych do oceny",desc:(f.reason?f.reason+". ":"")+"Uzupe\u0142nij daty wizyt i pomiary w monitorze DocPro."}:f.status==="before-window"?gt={cls:"wait",ic:"\u23F3",krotko:Kl_k="oce\u0144 po "+L,title:"Przed oknem oceny \u2014 "+Kl_k,desc:(KT&&f.weeks<0?"Trwa zwi\u0119kszanie dawki \u2014 okno oceny otwiera si\u0119 po "+L+" stosowania dawki podtrzymuj\u0105cej.":"Obecnie "+f.weeks+". tydz."+(KT?" stosowania dawki podtrzymuj\u0105cej.":"")+(_?" (z delty wieku, dok\u0142adno\u015B\u0107 ~mies.)":""))+" Pr\xF3g ("+ht.label+"): "+ht.rule+"."}:f.status==="pass"?gt={cls:"good",ic:"\u2713",krotko:Kl_k="kontynuowa\u0107 leczenie",title:"Odpowied\u017A wystarczaj\u0105ca \u2014 "+Kl_k,desc:"Osi\u0105gni\u0119to "+X+(A?" po "+A:"")+" \xB7 pr\xF3g ChPL: "+ht.rule+"."}:f.status==="fail-stop"?gt={cls:"bad",ic:"\u2717",krotko:Kl_k="wg ChPL odstawi\u0107 i ponownie oceni\u0107",title:"Odpowied\u017A niewystarczaj\u0105ca \u2014 "+Kl_k,desc:"Osi\u0105gni\u0119to "+X+(A?" po "+A:"")+" \xB7 pr\xF3g ChPL: "+ht.rule+"."}:f.status==="fail-benefit-risk"&&(gt={cls:"wait",ic:"\u2696\uFE0F",title:"Poni\u017Cej progu \u2014 decyzja wg bilansu korzy\u015Bci/ryzyka",desc:"Osi\u0105gni\u0119to "+X+(A?" po "+A:"")+". "+ht.rule+" (ChPL nie nakazuje automatycznego odstawienia)."}):gt={cls:"wait",ic:"\u2139\uFE0F",title:"Ocena niedost\u0119pna",desc:""};Ob_po&&(Ob_po.wstrzymaj&&Ob_po.stan?gt=Ob_po.stan:Ob_po.inny&&gt&&Ob_po.dopisek&&(gt.desc=(gt.desc?gt.desc+" ":"")+Ob_po.dopisek));try{if(gt&&f&&f.anchorMode==="nominalna"&&f.status!=="insufficient-data")gt.desc=(gt.desc?gt.desc+" ":"")+"Okno liczone od nominalnego czasu zwi\u0119kszania dawki wg ChPL ("+f.titrationWeeksNominal+" tyg. od w\u0142\u0105czenia); je\u015Bli zwi\u0119kszanie dawki przebiega\u0142o inaczej, ocena wymaga rzeczywistej daty osi\u0105gni\u0119cia dawki podtrzymuj\u0105cej."}catch{}}}/* P-OTYLOSC-BEZ-STARTU: bez punktu \u201EWlaczenie" w biezacym kursie nie ma masy poczatkowej ani poczatku leczenia, od ktorych ChPL liczy odpowiedz \u2014 werdykt (zaliczony / odstawic / przed oknem) jest wstrzymany; liczby wyzej zostaja, podpisane \u201Eod 1. punktu". */if(!Ob_g&&$){var Ob_q=Ob_m.i0>0?Ob_m.cur?"bie\u017C\u0105cy cykl leczenia (po punkcie \u201EZako\u0144czenie\u201D) nie ma punktu \u201EW\u0142\u0105czenie\u201D":"cykl "+Ob_m.numer+" nie ma punktu \u201EW\u0142\u0105czenie\u201D":"brak punktu \u201EW\u0142\u0105czenie\u201D";if(!it)gt={cls:"wait",ic:"\u2139\uFE0F",title:"Brak dopasowania do prog\u00F3w ChPL",desc:"Nie rozpoznano leku (Wegovy/Saxenda/Mysimba/Mounjaro) albo wiek w pierwszym zapisanym punkcie jest poza wskazaniem; "+Ob_q+" \u2014 ocena automatyczna niedost\u0119pna. Sprawd\u017A lek i punkty terapii w monitorze DocPro."};else if(ot=ot.slice(1),it.group.metric==="clinical")gt={cls:"wait",ic:"\u2139\uFE0F",title:"Ocena kliniczna \u2014 brak twardego progu SmPC",desc:it.group.rule+"."+(N!=null?" Obecnie: "+be(N,"%",1)+" masy od 1. zapisanego punktu ("+Ob_q+").":"")};else gt={cls:"wait",ic:"\u2139\uFE0F",title:"Brak punktu \u201EW\u0142\u0105czenie\u201D \u2014 ocena wg ChPL niedost\u0119pna",desc:"ChPL ocenia odpowied\u017A od pocz\u0105tkowej masy cia\u0142a i od w\u0142\u0105czenia leczenia (albo od osi\u0105gni\u0119cia dawki podtrzymuj\u0105cej); pierwszy zapisany punkt tego nie zast\u0119puje. Pr\u00F3g ("+it.group.label+"): "+it.group.rule+". Dodaj punkt \u201EW\u0142\u0105czenie\u201D w monitorze DocPro (tak\u017Ce wstecznie) \u2014 tylko z udokumentowan\u0105 mas\u0105 i dat\u0105."}}/* P-OTYLOSC-CYKLE rata 3 (D5): zapis cyklu lamiacy reguly (np. dwa Wlaczenia bez Zakonczenia) — nie wiadomo, od ktorego punktu liczyc, wiec werdykt wg ChPL jest wstrzymany do uporzadkowania w monitorze. *//* Rata 4 (R6): przy zmianie substancji czynnej w cyklu nie wiadomo tez, wedlug ktorego leku liczyc (progi i okna ChPL sa rozne dla kazdej substancji) — zdjete OBA kafelki zalezne od kryterium (Redukcja do oceny, Prog ChPL), nie tylko pierwszy. Gdy pierwsza niezgodnosc cyklu jest innego rodzaju (np. dwa Wlaczenia, wizyta przed Wlaczeniem), opis przejscia substancji dochodzi do werdyktu (Ob_bp) — inaczej zdanie o progach roznych dla kazdej substancji nie mialoby w tekscie podstawy. */if(Ob_m.bad&&Ob_m.bad.length){var Ob_r6=Ob_bz(Ob_m);Ob_r6?ot=[]:it&&Ob_g&&(ot=ot.slice(1));gt={cls:"wait",ic:"\u26A0\uFE0F",title:"Zapis cyklu wymaga uporz\u0105dkowania \u2014 ocena wg ChPL wstrzymana",desc:"W tym cyklu: "+Ob_bd(Ob_m)+(Ob_r6?Ob_bp(Ob_m)+" Progi i okna oceny wg ChPL s\u0105 r\u00F3\u017Cne dla ka\u017Cdej substancji, wi\u0119c nie wiadomo, wed\u0142ug kt\u00F3rego leku i od kt\u00F3rego punktu liczy\u0107 odpowied\u017A.":" Nie wiadomo, od kt\u00F3rego punktu liczy\u0107 odpowied\u017A.")+" Popraw zapis w monitorze DocPro (baner \u201EZapis wymaga uporz\u0105dkowania\u201D)."}}/* Zakonczony cykl: ta sama ocena, ale na dzien Zakonczenia — bez zalecen na dzis. */Ob_dzs&&typeof Ob_dzk=="function"&&(gt=Ob_dzk(Ob_dzs,Ob_m,it)||gt);if(Ob_m.end&&gt){var Ob_d=Ob_mm(Ob_m.end),Ob_s=f&&f.status;gt={cls:gt.cls,ic:gt.ic,title:Ob_s==="pass"&&gt.cls==="good"?"Cykl zako\u0144czony \u2014 odpowied\u017A by\u0142a wystarczaj\u0105ca wg ChPL":Ob_s==="fail-stop"&&gt.cls==="bad"?"Cykl zako\u0144czony \u2014 odpowied\u017A by\u0142a niewystarczaj\u0105ca wg ChPL":Ob_s==="before-window"&&!(Ob_m.bad&&Ob_m.bad.length)&&Ob_g?"Cykl zako\u0144czony przed oknem oceny":gt.title,desc:"Cykl zako\u0144czony "+Ob_d+" \u2014 ocena na dzie\u0144 Zako\u0144czenia, bez zalece\u0144 na dzi\u015B. "+(gt.desc||"")}}Kl_out&&(Kl_out.czas=Ob_g&&D!=="\u2014"?D+" "+M:"",Kl_out.redukcja=Kl_red&&ot.indexOf(Kl_red)>=0&&K!=null?{miara:P,tekst:Kl_rv}:null,Kl_out.ocena=!Ob_m.end&&gt&&gt.krotko?{cls:gt.cls,ic:gt.ic,tekst:gt.krotko}:null,Kl_out.przeglad={czasK:Ob_g?"Czas leczenia":"Czas od 1. punktu",czasV:D,czasJ:M,wlData:Ob_g?_n(l.dateISO):"",wlWiek:Ob_g?ra(l):"",masaV:u!=null?qt(u,1):"\u2014",masaJ:u!=null?"kg":"",redMasa:C!=null&&N!=null?be(C,"",1)+" kg ("+be(N,"%",1)+")":"",redMasaCls:z(C),od:Ob_g?"od w\u0142\u0105czenia":"od 1. punktu",bmiV:v!=null?qt(v,1):"\u2014",redBmi:Ko_H!=null?be(Ko_H,"%",1):"",prog:Ko_prog&&ot.indexOf(Ko_prog)>=0&&ht.thresholdPct!=null?{miara:P,tekst:"\u2265"+ht.thresholdPct+"%"}:null,werdykt:$&&gt?{cls:gt.cls,ic:gt.ic,tytul:gt.title,opis:gt.desc||""}:null,miara:P||"",bmiBrak:v==null,/* P-STATUS-DZIENNIK: ostatni wpis bez wzrostu — BMI wg reguly „≈" z ostatniego wpisu ze wzrostem (Sp_przegladBmi). */spBmi:v==null&&typeof Sp_przegladBmi=="function"?Sp_przegladBmi(o,c,h,be):null,ocena:Kl_out.redukcja,ocenaZ:Ob_po&&Ob_po.inny&&Ob_po.punkt?_n(Ob_po.punkt.dateISO)||"z wiekiem "+Ye(Ob_po.punkt)+" mies.":""});var lt=ot.slice();gt&&lt.push(e("div",{class:"vilda-oba-verdict "+gt.cls},[e("div",{class:"vilda-oba-vic",text:gt.ic}),e("div",{},[e("div",{class:"vilda-oba-vt",text:gt.title}),gt.desc?e("div",{class:"vilda-oba-vd",text:gt.desc}):null])])),bt.push(e("div",{class:"vilda-gha-grid"},lt));var ft=Al(o,a,n,l);ft&&bt.push(ft);return bt}var Ob_w=e("div",{class:"vilda-ob-cbody"},Ob_b(Ob_C[Ob_C.length-1],Kl_wy)),Ob_sg=Ob_C.length>1?Ob_seg(Ob_C,Ob_w,Ob_b):null,st=e("div",Kl_wy&&Kl_wy.karta?{class:"vilda-gha-panel"}:{class:"vilda-gha-panel",style:"display:none;"},Ob_sg?[Ob_sg,Ob_w]:[Ob_w]),rt=e("button",{type:"button",class:"vilda-gha-btn","aria-expanded":"false"},[e("span",{text:"\u{1F4CA} Dane analityczne \u2014 oty\u0142o\u015B\u0107"}),e("span",{class:"vilda-gha-chev",text:"\u2304"})]);return Kl_wy&&Kl_wy.karta?st:(rt.addEventListener("click",function(){var vt=st.style.display!=="none";st.style.display=vt?"none":"block",rt.setAttribute("aria-expanded",vt?"false":"true")}),e("div",{style:"margin:2px 0 2px;"},[rt,st]))}function jl(t,a,Kl_n,Kl_wy){try{if(Array.isArray(a)&&ui(a).length)return null}catch{}if(!t||t==="__vilda_activity__"||t==="__vilda_external__")return null;var n=jt();if(!Array.isArray(Kl_n)&&(!n||typeof n.listPatientNotesForPatient!="function"))return null;var r=i.ObesityResponseCriteria&&typeof i.ObesityResponseCriteria.resolveDrug=="function"?i.ObesityResponseCriteria:null;if(!r)return null;var o=e("div",{});function Kl_buduj(l){var d=[];if((l||[]).forEach(function(x){var k=x&&x.medication;if(!(!k||typeof k.name!="string"||!k.name.trim())){var w=r.resolveDrug(k.name,"");w&&d.push({drugKey:w.drugKey,name:k.name,dose:typeof k.dose=="string"?k.dose:"",action:k.action||null,when:String(x.clinicalDateISO||x.createdAtISO||x.updatedAtISO||"")})}}),!!d.length){d.sort(function(x,k){return x.when<k.when?-1:x.when>k.when?1:0});var c=d[0],s=d[d.length-1],p=s.action!=="stop";si(),di();var u=function(x,k){return e("div",{},[e("div",{class:"vilda-gh-summary-k",text:x}),e("div",{class:"vilda-gh-summary-v",text:k})])},Kl_odz="Leczenie oty\u0142o\u015Bci \u2014 "+bi(s.drugKey)+" (wg notatek)",Kl_st=p?"aktywne (wg notatek)":"przerwane (wg notatek)",h=e("div",{class:"vilda-gh-summary-head"},[e("span",{class:"vilda-gh-summary-badge",text:Kl_odz}),e("span",{class:"vilda-gh-summary-chip",text:Kl_st})]),v=_n(c.when.slice(0,10))||(c.when?c.when.slice(0,10):"\u2014"),m=e("div",{class:"vilda-gh-summary-grid"},[u("Lek (ostatnia notatka)",s.name||"\u2014"),u("Pierwsza notatka",v),u("Ostatnia dawka",s.dose||"\u2014"),u("Wpisy lekowe",String(d.length))]),y=e("div",{class:"vilda-gha-hint",style:"margin-top:9px;",text:'Brak punkt\xF3w monitora oty\u0142o\u015Bci \u2014 redukcje masy/BMI i ocena odpowiedzi (ChPL) s\u0105 niedost\u0119pne. Uzupe\u0142nij w DocPro: karta \u201ELeczenie oty\u0142o\u015Bci" \u2192 \u201EMonitorowanie leczenia" \u2192 punkt \u201EW\u0142\u0105czenie" z dat\u0105 wsteczn\u0105 (data pierwszej notatki) i \xF3wczesn\u0105 mas\u0105/wzrostem, potem \u201EKontynuacja" z bie\u017C\u0105cymi pomiarami \u2014 po zapisaniu pacjenta karta poka\u017Ce pe\u0142ne podsumowanie i panel \u201EDane analityczne".'});o.appendChild(e("div",{class:"vilda-gh-summary"},[h,m,y])),Kl_wy&&(Kl_wy.odznaka=Kl_odz,Kl_wy.stan=Kl_st,Kl_wy.zakonczone=!p,Kl_wy.dawka=s.dose||"")}}if(Array.isArray(Kl_n))return Kl_buduj(Kl_n),o.firstChild?o:null;return n.listPatientNotesForPatient(t).then(Kl_buduj).catch(function(){}),o}
 /* P-GH-WZNOWIENIE, część 1 (decyzje właściciela 2026-11-20, W1–W4; opis: docs/clinical/ALGORITHMS.md). Leczenie GH
    wznowione po Zakończeniu. Kursy z JEDNEGO źródła — VildaTrajectoryAnalysis.ghKursy (vilda_trajectory_analysis.js,
    ładowany na tych samych stronach co ten plik): punkty wg wieku (stabilnie, bez zależności od kolejności tablicy),
@@ -3974,6 +4345,467 @@ function Kl_przewin(cel) {
 }
 /** Zakładka „Leczenie”, jej treść i paski nad zakładkami; null, gdy Karta nie ma żadnego bloku leczenia.
     o: patientId, rekord (migawka), plec, zaawansowane, siatka, notatki, user, zakladka (HTML ikony i etykiety). */
+/* P-ROZPOZNANIA, rata 1 (decyzja właściciela 2026-11-24): sekcja „Rozpoznania pacjenta” w zakładce „Leczenie” Karty.
+   Rozpoznanie jest TYM SAMYM zapisem, którego używa nowa Karta pacjenta (strona główna): osobną notatką pacjenta
+   kategorii „treatment” z zaszyfrowanym treatmentContext (schemaVersion 1, kind „diagnosis”) — źródła w
+   runtime/patient-treatment-v1, opis w docs/PATIENT_TREATMENT.md. Sekcja niczego nie wylicza i nie podpowiada:
+   pokazuje i zapisuje to, co wpisał lekarz. Zapis i odczyt robi VildaPatientTreatmentStore (rewizja, właściciel,
+   sesja sejfu); katalog ICD-10 (CeZ, stan na 31.03.2021) doczytuje się dopiero przy otwarciu formularza. */
+var Kr_KATALOG = [
+  { adres: "vilda_icd10_pl_data.js?v=1", jest: function () { return !!i.VildaICD10PLData; } },
+  { adres: "vilda_icd10_search.js?v=1", jest: function () { return !!i.VildaICD10Search; } },
+  { adres: "vilda_icd10_picker.js?v=5", jest: function () { return !!i.VildaICD10Picker; } }
+], Kr_katalogWTrakcie = null, Kr_sekcje = [], Kr_sejfy = typeof WeakSet == "function" ? new WeakSet() : null;
+function Kr_data(iso) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(iso || "") ? iso.slice(8, 10) + "." + iso.slice(5, 7) + "." + iso.slice(0, 4) : "brak daty";
+}
+function Kr_dzis() {
+  var d = new Date();
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+function Kr_etykieta(k) {
+  return (k.code ? k.code + " — " : "") + k.name;
+}
+function Kr_komunikat(blad) {
+  var kod = String((blad && blad.code) || "");
+  if (kod === "TREATMENT_VISIT_READONLY") return "To rozpoznanie pochodzi z wizyty. Można je zmienić lub usunąć tylko w wizycie, w której zostało zapisane.";
+  if (/CONFLICT|REVISION|CHANGED/.test(kod)) return "Zapis zmienił się w innym miejscu. Zachowaj wpisaną treść, anuluj formularz i otwórz aktualny zapis.";
+  if (/STALE|SESSION|LOCK|OWNER/.test(kod)) return "Sesja lub pacjent uległy zmianie. Otwórz ponownie Kartę pacjenta.";
+  if (/INVALID|VALIDATION/.test(kod)) return "Sprawdź nazwę, kod i datę. Nie udało się zapisać rozpoznania.";
+  return "Nie udało się potwierdzić zapisu. Zachowaj wpisaną treść, anuluj formularz i sprawdź listę rozpoznań przed kolejną próbą.";
+}
+/** Pytanie przed usunięciem rozpoznania. Usunięcie nie rusza zapisów leczenia, które na to rozpoznanie wskazują. */
+function Kr_pytanieUsun(dane, id, zmienione) {
+  var powiazane = !!(dane && Array.isArray(dane.episodes)) && dane.episodes.some(function (x) {
+    return !!(x && x.context && Array.isArray(x.context.diagnosisIds)) && x.context.diagnosisIds.indexOf(id) >= 0;
+  });
+  return "Usunąć to rozpoznanie z kartoteki pacjenta?"
+    + (powiazane ? " Powiązane z nim zapisy leczenia zostaną w karcie bez zmian." : "")
+    + (zmienione ? " Zmiany w formularzu zostaną odrzucone." : "");
+}
+/** Usunięcie rozpoznania przez magazyn leczenia (ten sam aktor sejfu co w nowej Karcie) i wpis w dzienniku działań. */
+function Kr_usun(zakres, dto, patientId) {
+  return Promise.resolve().then(function () { return zakres.removeDiagnosis(dto); }).then(function (wynik) {
+    try { if (i.VildaAuditLog) i.VildaAuditLog.log("note.delete", { noteId: dto.id, patientId: patientId }); } catch (x) { Ot("karta rozpoznania dziennik", x); }
+    return wynik;
+  });
+}
+/** Trzy pliki katalogu ICD-10 po kolei, raz na okno. false — pliku nie ma (np. offline przed pierwszym pobraniem). */
+function Kr_katalog() {
+  function komplet() { return Kr_KATALOG.every(function (p) { return p.jest(); }); }
+  if (komplet()) return Promise.resolve(true);
+  if (Kr_katalogWTrakcie) return Kr_katalogWTrakcie;
+  Kr_katalogWTrakcie = Kr_KATALOG.reduce(function (kolejka, p) {
+    return kolejka.then(function () {
+      if (p.jest()) return null;
+      return new Promise(function (gotowe, blad) {
+        var skrypt = i.document.createElement("script");
+        skrypt.src = p.adres;
+        skrypt.async = false;
+        skrypt.addEventListener("load", function () { gotowe(null); }, { once: true });
+        skrypt.addEventListener("error", function () { skrypt.remove(); blad(new Error("brak pliku " + p.adres)); }, { once: true });
+        i.document.head.appendChild(skrypt);
+      });
+    });
+  }, Promise.resolve(null)).then(function () {
+    Kr_katalogWTrakcie = null;
+    return komplet();
+  }, function (x) {
+    Kr_katalogWTrakcie = null;
+    Ot("karta rozpoznania katalog ICD-10", x);
+    return false;
+  });
+  return Kr_katalogWTrakcie;
+}
+/** Zmiana notatki pacjenta gdziekolwiek (historia notatek, inne urządzenie) odświeża widoczne sekcje rozpoznań. */
+function Kr_obserwuj(vault) {
+  if (!vault || !Kr_sejfy || Kr_sejfy.has(vault) || typeof vault.onPatientNoteChanged != "function") return;
+  Kr_sejfy.add(vault);
+  vault.onPatientNoteChanged(function () {
+    Kr_sekcje = Kr_sekcje.filter(function (x) { return x.el.isConnected; });
+    Kr_sekcje.forEach(function (x) { x.odswiez(); });
+  });
+}
+/** Formularz rozpoznania (dodanie albo edycja). w: { nazwa, dto, otwieracz, biezace(), zapisz(wartosci), poZapisie(dto) }. */
+function Kr_formularz(w) {
+  if (i.document.querySelector(".vilda-kr-nakladka")) return false;
+  var vault = jt(), k = (w.dto && w.dto.context) || {}, zamkniete = false, zapis = false, niepewne = false, zmienione = false;
+  var wybor = null, stopBlokady = null, obserwator = null, nakladka = null, kodGotowy = false;
+  function pole(etykieta, kontrolka) { return e("label", { class: "vilda-kr-pole" }, [e("span", { text: etykieta }), kontrolka]); }
+  var blad = e("p", { class: "vilda-kr-blad", role: "alert", tabindex: "-1" });
+  var nazwa = e("input", { type: "text", name: "name", required: "", maxlength: "200", autocomplete: "off" });
+  var kod = e("div", { class: "vilda-kr-kod" }, [e("p", { class: "vilda-kr-opis", text: "Wczytywanie katalogu ICD-10…" })]);
+  var stan = e("select", { name: "status" }, [e("option", { value: "active", text: "Aktywne" }), e("option", { value: "closed", text: "Zamknięte" })]);
+  var data = e("input", { type: "date", name: "dateISO", required: "" });
+  var zapisz = e("button", { type: "submit", class: "vilda-auth-btn vilda-auth-btn-primary", text: "Zapisz", "data-kr": "zapisz" });
+  var anuluj = e("button", { type: "button", class: "vilda-auth-btn", text: "Anuluj", "data-kr": "anuluj" });
+  var usun = w.dto && typeof w.usun == "function" ? e("button", { type: "button", class: "vilda-auth-btn vilda-kr-usun", text: "Usuń rozpoznanie", "data-kr": "usun" }) : null;
+  var naglowek = [e("h3", { class: "vilda-auth-sheet-title", id: "vilda-kr-arkusz-tytul", text: w.dto ? "Edytuj rozpoznanie" : "Dodaj rozpoznanie" })];
+  if (w.nazwa) naglowek.unshift(e("p", { class: "vilda-kr-pacjent", text: w.nazwa }));
+  var formularz = e("form", { class: "vilda-kr-formularz" },
+    naglowek.concat([blad, pole("Nazwa rozpoznania", nazwa), kod,
+      e("div", { class: "vilda-kr-dwa" }, [pole("Status rozpoznania", stan), pole("Data rozpoznania", data)]),
+      e("p", { class: "vilda-kr-opis", text: "Rozpoznanie i kod wybiera lekarz. Rozpoznanie można zapisać bez kodu ICD-10." })],
+      [e("div", { class: "vilda-auth-sheet-actions" }, [zapisz, anuluj])],
+      // Usuwanie na samym końcu formularza, pod „Anuluj”: rzadka, nieodwracalna czynność nie stoi obok zapisu.
+      usun ? [e("div", { class: "vilda-kr-usuwanie" }, [usun])] : []));
+  var arkusz = e("div", { class: "vilda-auth-sheet vilda-auth-sheet-info vilda-kr-arkusz", role: "dialog", "aria-modal": "true", "aria-labelledby": "vilda-kr-arkusz-tytul" }, [formularz]);
+  blad.hidden = true;
+  nazwa.value = k.name || "";
+  stan.value = k.status === "closed" ? "closed" : "active";
+  data.value = k.dateISO || Kr_dzis();
+  // Do chwili, gdy pole kodu jest gotowe, zapis jest wyłączony — inaczej edycja zapisałaby rozpoznanie bez jego kodu.
+  zapisz.disabled = true;
+  function aktualny() { return !zamkniete && w.biezace() === true; }
+  function przedWyjsciem(event) {
+    if (zamkniete || (!zmienione && !zapis && !niepewne)) return;
+    event.preventDefault();
+    event.returnValue = "";
+  }
+  function zamknij(wymus, fokus) {
+    if (zamkniete) return true;
+    if (!wymus) {
+      if (zapis) return false;
+      if (zmienione && !i.confirm("Masz niezapisane zmiany. Odrzucić je i zamknąć formularz?")) return false;
+    }
+    zamkniete = true;
+    i.removeEventListener("beforeunload", przedWyjsciem);
+    if (typeof stopBlokady == "function") stopBlokady();
+    if (obserwator) obserwator.disconnect();
+    if (wybor) { try { wybor.destroy(); } catch (x) { Ot("karta rozpoznania wybor kodu", x); } wybor = null; }
+    nakladka.textContent = "";
+    nakladka.remove();
+    if (fokus && w.biezace() === true && w.otwieracz && w.otwieracz.isConnected && typeof w.otwieracz.focus == "function") w.otwieracz.focus();
+    // Zmiana, która przyszła w trakcie edycji (także z formularza otwartego w „Notatkach”), czekała na zamknięcie.
+    Kr_sekcje.forEach(function (x) { x.poFormularzu(); });
+    return true;
+  }
+  function pracuje(tak) {
+    zapis = tak;
+    if (wybor) wybor.setWorking(tak || niepewne);
+    Array.prototype.forEach.call(arkusz.querySelectorAll("input,select,button"), function (x) { x.disabled = tak; });
+    arkusz.setAttribute("aria-busy", String(tak));
+    if (!tak) {
+      zapisz.disabled = niepewne || !kodGotowy;
+      if (usun) usun.disabled = niepewne;
+    }
+  }
+  function pokazBlad(tekst) {
+    blad.textContent = tekst;
+    blad.hidden = false;
+    blad.focus();
+  }
+  function kodReczny() {
+    var wpis = e("input", { type: "text", name: "code", maxlength: "24", autocomplete: "off", spellcheck: "false" });
+    wpis.value = k.code || "";
+    oe(kod);
+    kod.appendChild(pole("Kod ICD-10 · opcjonalnie", wpis));
+    kod.appendChild(e("p", { class: "vilda-kr-opis", text: "Katalog ICD-10 jest teraz niedostępny. Kod możesz wpisać ręcznie albo zostawić pole puste." }));
+  }
+  function wpisano(event) {
+    if (!aktualny()) return;
+    if (wybor && wybor.handleInput(event)) return;
+    zmienione = true;
+  }
+  formularz.addEventListener("input", wpisano, true);
+  formularz.addEventListener("change", wpisano, true);
+  formularz.addEventListener("submit", function (event) {
+    event.preventDefault();
+    if (zamkniete || zapis || niepewne) return;
+    if (!aktualny()) { zamknij(true, false); return; }
+    var f = new i.FormData(formularz), wartosci = {
+      name: String(f.get("name") || "").trim(), code: String(f.get("code") || "").trim(),
+      status: String(f.get("status") || "active"), dateISO: String(f.get("dateISO") || "")
+    };
+    blad.hidden = true;
+    blad.textContent = "";
+    pracuje(true);
+    Promise.resolve().then(function () { return w.zapisz(wartosci); }).then(function (zapisane) {
+      if (zamkniete) return;
+      // Najpierw właściciel formularza (sam odczyta listę), potem zamknięcie: zdarzenie własnego zapisu nie czyta drugi raz.
+      w.poZapisie(zapisane);
+      zamknij(true, false);
+    }, function (x) {
+      if (zamkniete) return;
+      if (w.biezace() !== true) { zamknij(true, false); return; }
+      // Po nieudanym odczycie kontrolnym wynik zapisu jest nieznany: ponowne „Zapisz” mogłoby dodać drugi zapis.
+      niepewne = !/INVALID|VALIDATION/.test(String((x && x.code) || ""));
+      pracuje(false);
+      pokazBlad(Kr_komunikat(x));
+    });
+  });
+  anuluj.addEventListener("click", function () { zamknij(false, true); });
+  if (usun) usun.addEventListener("click", function () {
+    if (zamkniete || zapis || niepewne) return;
+    if (!aktualny()) { zamknij(true, false); return; }
+    if (!i.confirm(w.pytanieUsun(zmienione)) || zamkniete) return;
+    if (!aktualny()) { zamknij(true, false); return; }
+    blad.hidden = true;
+    blad.textContent = "";
+    pracuje(true);
+    Promise.resolve().then(function () { return w.usun(); }).then(function (wynik) {
+      if (zamkniete) return;
+      w.poUsunieciu(wynik);
+      zamknij(true, false);
+    }, function (x) {
+      if (zamkniete) return;
+      if (w.biezace() !== true) { zamknij(true, false); return; }
+      // Wynik nieudanego usunięcia bywa nieznany (zapis mógł zniknąć): formularz zostaje tylko do zamknięcia.
+      niepewne = !/INVALID|VALIDATION|VISIT_READONLY/.test(String((x && x.code) || ""));
+      pracuje(false);
+      pokazBlad(Kr_komunikat(x));
+    });
+  });
+  arkusz.addEventListener("keydown", function (event) {
+    if (event.key === "Escape") { event.preventDefault(); zamknij(false, true); return; }
+    if (event.key !== "Tab") return;
+    var pola = Array.prototype.filter.call(arkusz.querySelectorAll("input,select,button"), function (x) {
+      return !x.disabled && x.type !== "hidden" && x.tabIndex !== -1 && x.getClientRects().length > 0;
+    });
+    if (!pola.length) return;
+    if (event.shiftKey && i.document.activeElement === pola[0]) { event.preventDefault(); pola[pola.length - 1].focus(); }
+    else if (!event.shiftKey && i.document.activeElement === pola[pola.length - 1]) { event.preventDefault(); pola[0].focus(); }
+  });
+  nakladka = e("div", { class: "vilda-auth-overlay vilda-auth-overlay-sheet vilda-kr-nakladka" }, [arkusz]);
+  i.document.body.appendChild(nakladka);
+  i.addEventListener("beforeunload", przedWyjsciem);
+  if (vault && typeof vault.onLock == "function") stopBlokady = vault.onLock(function () { zamknij(true, false); });
+  if (typeof i.MutationObserver == "function") {
+    obserwator = new i.MutationObserver(function () { if (!nakladka.isConnected || w.biezace() !== true) zamknij(true, false); });
+    obserwator.observe(i.document.body, { childList: true, subtree: true });
+  }
+  nazwa.focus();
+  Kr_katalog().then(function (jest) {
+    if (!aktualny()) return;
+    if (jest) {
+      try {
+        oe(kod);
+        wybor = i.VildaICD10Picker.mount({
+          host: kod, nameInput: nazwa, code: k.code || "",
+          isCurrent: function () { return aktualny() && !zapis && !niepewne; },
+          onCommit: function () { if (aktualny() && !zapis && !niepewne) zmienione = true; }
+        });
+      } catch (x) {
+        Ot("karta rozpoznania wybor kodu", x);
+        wybor = null;
+        kodReczny();
+      }
+    } else kodReczny();
+    kodGotowy = true;
+    if (!zapis) zapisz.disabled = niepewne;
+  });
+  return true;
+}
+/** Sekcja „Rozpoznania pacjenta”. o: { patientId, nazwa, notatki }. Zwraca { el } albo null (brak modułu zapisu). */
+function Kr_sekcja(o) {
+  var vault = jt(), model = i.VildaPatientTreatmentModel, magazyn = i.VildaPatientTreatmentStore;
+  if (!vault || !model || !magazyn || !o || typeof o.patientId != "string" || !o.patientId || o.patientId.indexOf("__vilda") === 0) return null;
+  var wlasciciel = remReadOwner(), zakres = null, dane = null, proba = 0, odlozone = false, zalegle = false;
+  var lista = e("div", { class: "vilda-kr-lista" }), komunikat = e("p", { class: "vilda-kr-komunikat", role: "status" });
+  var dodaj = e("button", { type: "button", class: "vilda-auth-btn vilda-auth-btn-small vilda-auth-btn-ghost", text: "Dodaj rozpoznanie", "data-kr": "dodaj" });
+  var el = e("section", { class: "vilda-kr", "aria-label": "Rozpoznania pacjenta" }, [
+    e("div", { class: "vilda-kr-naglowek" }, [
+      e("div", { class: "vilda-kr-tytul" }, [e("h4", { text: "Rozpoznania pacjenta" }), e("p", { class: "vilda-kr-opis", text: "Kod ICD-10 jest opcjonalny." })]),
+      dodaj]),
+    lista, komunikat]);
+  komunikat.hidden = true;
+  function biezace() { return remReadCurrent(wlasciciel) && el.isConnected; }
+  function powiedz(tekst, blad) {
+    komunikat.textContent = tekst || "";
+    komunikat.hidden = !tekst;
+    komunikat.classList.toggle("vilda-kr-komunikat--blad", !!blad);
+    komunikat.setAttribute("role", blad ? "alert" : "status");
+  }
+  function magazynPacjenta() {
+    if (!zakres) zakres = magazyn.createScope({ vault: vault, patientId: o.patientId, isCurrent: biezace });
+    return zakres;
+  }
+  // Przycisk „Usuń rozpoznanie” tylko wtedy, gdy magazyn leczenia w sejfie ma usuwanie (starszy sejf: formularz bez niego).
+  function mozeUsunac() {
+    try { return typeof magazynPacjenta().removeDiagnosis == "function"; } catch (x) { Ot("karta rozpoznania magazyn", x); return false; }
+  }
+  function otworz(dto, otwieracz) {
+    if (!biezace() || !dane) return;
+    powiedz("");
+    Kr_formularz({
+      nazwa: o.nazwa || "", dto: dto, otwieracz: otwieracz, biezace: biezace,
+      zapisz: function (wartosci) { var z = magazynPacjenta(); return dto ? z.updateDiagnosis(dto, wartosci) : z.createDiagnosis(wartosci); },
+      usun: dto && mozeUsunac() ? function () { return Kr_usun(magazynPacjenta(), dto, o.patientId); } : null,
+      pytanieUsun: function (zmienione) { return Kr_pytanieUsun(dane, dto.id, zmienione); },
+      poUsunieciu: function () {
+        zalegle = false;
+        wczytaj().then(function () {
+          if (!biezace()) return;
+          powiedz("Usunięto rozpoznanie.");
+          dodaj.focus();
+        });
+      },
+      poZapisie: function (zapisane) {
+        zalegle = false;
+        wczytaj().then(function () {
+          if (!biezace()) return;
+          powiedz("Zapisano rozpoznanie.");
+          var cel = dodaj;
+          Array.prototype.forEach.call(lista.querySelectorAll("button[data-kr-id]"), function (x) {
+            if (zapisane && x.getAttribute("data-kr-id") === zapisane.id) cel = x;
+          });
+          cel.focus();
+        });
+      }
+    });
+  }
+  function rysuj() {
+    oe(lista);
+    dodaj.disabled = !dane;
+    if (!dane) {
+      var ponow = e("button", { type: "button", class: "vilda-auth-btn vilda-auth-btn-small vilda-auth-btn-ghost", text: "Spróbuj ponownie", "data-kr": "ponow" });
+      ponow.addEventListener("click", function () { wczytaj(); });
+      lista.appendChild(e("p", { class: "vilda-kr-pusto", text: "Nie udało się odczytać rozpoznań." }));
+      lista.appendChild(ponow);
+      return;
+    }
+    if (!dane.diagnoses.length) lista.appendChild(e("p", { class: "vilda-kr-pusto", text: "Rozpoznania nie uzupełniono." }));
+    dane.diagnoses.forEach(function (dto) {
+      var k = dto.context, czynne = k.status === "active";
+      var edytuj = e("button", {
+        type: "button", class: "vilda-auth-btn vilda-auth-btn-small vilda-auth-btn-ghost", text: "Edytuj",
+        "data-kr": "edytuj", "data-kr-id": dto.id, "aria-label": "Edytuj rozpoznanie: " + Kr_etykieta(k)
+      });
+      edytuj.addEventListener("click", function () { otworz(dto, edytuj); });
+      lista.appendChild(e("div", { class: "vilda-kr-wiersz" + (czynne ? "" : " vilda-kr-wiersz--zamkniete"), "data-kr-rozpoznanie": dto.id }, [
+        e("div", { class: "vilda-kr-tresc" }, [
+          e("strong", { text: Kr_etykieta(k) }),
+          e("p", { class: "vilda-kr-opis", text: (czynne ? "Aktywne rozpoznanie" : "Rozpoznanie zamknięte") + " · " + Kr_data(k.dateISO) })]),
+        edytuj]));
+    });
+    var inne = dane.episodes.length + dane.unsupported.length;
+    if (inne) lista.appendChild(e("p", { class: "vilda-kr-opis vilda-kr-inne", text: "Pozostałe zapisy leczenia tego pacjenta (" + inne + ") są w zakładce „Notatki”." }));
+  }
+  function wczytaj() {
+    var ta = ++proba;
+    if (!biezace()) return Promise.resolve(false);
+    return Promise.resolve().then(function () { return magazynPacjenta().read(); }).then(function (wynik) {
+      if (ta !== proba || !biezace()) return false;
+      dane = wynik;
+      rysuj();
+      return true;
+    }, function (x) {
+      if (ta !== proba || !biezace()) return false;
+      Ot("karta rozpoznania odczyt", x);
+      dane = null;
+      rysuj();
+      return false;
+    });
+  }
+  dodaj.addEventListener("click", function () { otworz(null, dodaj); });
+  // Karta już odczytała notatki pacjenta — pierwszy obraz nie wymaga drugiego odczytu sejfu.
+  try { if (Array.isArray(o.notatki)) dane = model.project(o.notatki, { patientId: o.patientId }); } catch (x) { Ot("karta rozpoznania notatki", x); dane = null; }
+  if (dane) rysuj();
+  else {
+    lista.appendChild(e("p", { class: "vilda-kr-pusto", text: "Wczytywanie rozpoznań…" }));
+    dodaj.disabled = true;
+    i.setTimeout(function () { wczytaj(); }, 0);
+  }
+  Kr_obserwuj(vault);
+  Kr_sekcje = Kr_sekcje.filter(function (x) { return x.el.isConnected; });
+  Kr_sekcje.push({
+    el: el,
+    odswiez: function () {
+      // Kilka zmian pod rząd (zapis i jego zdarzenie, scalenie z innego urządzenia) kończy się jednym odczytem.
+      // Pod otwartym formularzem lista się nie przebudowuje — odczyt czeka na jego zamknięcie.
+      if (odlozone) return;
+      odlozone = true;
+      i.setTimeout(function () {
+        odlozone = false;
+        if (!biezace()) return;
+        if (i.document.querySelector(".vilda-kr-nakladka")) zalegle = true;
+        else wczytaj();
+      }, 0);
+    },
+    poFormularzu: function () {
+      if (!zalegle) return;
+      zalegle = false;
+      if (biezace()) wczytaj();
+    }
+  });
+  return { el: el };
+}
+/** Edycja wpisu leczenia z historii notatek. Rozpoznanie ma własny formularz; zwykły edytor tekstu nie może
+    nadpisać jego pól. Pozostałe zapisy leczenia (z nowszej wersji aplikacji) są tu tylko do odczytu. */
+function Kr_zNotatki(options) {
+  var notatka = options.note, patientId = options.patientId || notatka.patientId, vault = jt();
+  var model = i.VildaPatientTreatmentModel, magazyn = i.VildaPatientTreatmentStore, wlasciciel = remReadOwner();
+  var otwieracz = i.document.activeElement, rodzaj = null, zakres = null;
+  function biezace() { return remReadCurrent(wlasciciel) && (!options.isCurrent || options.isCurrent() === true); }
+  function odmow(tytul, tresc) {
+    Gd5(tytul, tresc);
+    if (typeof options.onCancel == "function") options.onCancel();
+    return false;
+  }
+  try { rodzaj = model && magazyn && vault ? model.decode(notatka).kind : null; } catch (x) { Ot("karta rozpoznania rodzaj zapisu", x); }
+  if (rodzaj !== "diagnosis" || !patientId || notatka.patientId !== patientId) {
+    return odmow(notatka.title || "Zapis leczenia", (typeof notatka.body == "string" && notatka.body ? notatka.body + "\n\n" : "") + "Ten zapis leczenia jest tutaj tylko do odczytu.");
+  }
+  try { zakres = magazyn.createScope({ vault: vault, patientId: patientId, isCurrent: biezace }); } catch (x) {
+    Ot("karta rozpoznania otwarcie z notatek", x);
+    return odmow("Nie udało się otworzyć rozpoznania", "Otwórz ponownie Kartę pacjenta i spróbuj jeszcze raz.");
+  }
+  return zakres.read().then(function (dane) {
+    if (!biezace()) return false;
+    var dto = null;
+    dane.diagnoses.forEach(function (x) { if (x.id === notatka.id) dto = x; });
+    if (!dto) return odmow("Rozpoznanie", "Tego rozpoznania nie ma już w karcie pacjenta.");
+    return Kr_formularz({
+      nazwa: "", dto: dto, otwieracz: otwieracz, biezace: biezace,
+      zapisz: function (wartosci) { return zakres.updateDiagnosis(dto, wartosci); },
+      usun: typeof zakres.removeDiagnosis == "function" ? function () { return Kr_usun(zakres, dto, patientId); } : null,
+      pytanieUsun: function (zmienione) { return Kr_pytanieUsun(dane, dto.id, zmienione); },
+      poUsunieciu: function () { if (biezace() && typeof options.onSaved == "function") options.onSaved(); },
+      poZapisie: function () { if (biezace() && typeof options.onSaved == "function") options.onSaved(); }
+    });
+  }, function (x) {
+    if (!biezace()) return false;
+    Ot("karta rozpoznania otwarcie z notatek", x);
+    return odmow("Nie udało się otworzyć rozpoznania", "Spróbuj ponownie.");
+  });
+}
+/** „Usuń” przy wpisie leczenia w historii notatek. Rozpoznanie usuwa magazyn leczenia (sprawdzenie wersji, jedno
+    niepodzielne usunięcie z nagrobkiem); zwykłe usuwanie notatki go nie dotyka. Pozostałe zapisy leczenia są tu do odczytu. */
+function Kr_usunZNotatek(notatka, patientId, poZmianie, czyBiezace) {
+  var vault = jt(), model = i.VildaPatientTreatmentModel, magazyn = i.VildaPatientTreatmentStore, wlasciciel = remReadOwner();
+  var rodzaj = null, zakres = null;
+  function biezace() { return remReadCurrent(wlasciciel) && (!czyBiezace || czyBiezace() === true); }
+  try { rodzaj = model && magazyn && vault ? model.decode(notatka).kind : null; } catch (x) { Ot("karta rozpoznania rodzaj zapisu", x); }
+  if (rodzaj !== "diagnosis" || !patientId || notatka.patientId !== patientId) {
+    Gd5(notatka.title || "Zapis leczenia", "Ten zapis leczenia jest tutaj tylko do odczytu.");
+    return Promise.resolve(false);
+  }
+  try {
+    zakres = magazyn.createScope({ vault: vault, patientId: patientId, isCurrent: biezace });
+    if (typeof zakres.removeDiagnosis != "function") throw new Error("removeDiagnosis");
+  } catch (x) {
+    Ot("karta rozpoznania usuniecie z notatek", x);
+    Gd5("Nie usunięto rozpoznania", "Otwórz ponownie Kartę pacjenta i spróbuj jeszcze raz.");
+    return Promise.resolve(false);
+  }
+  return zakres.read().then(function (dane) {
+    if (!biezace()) return false;
+    var dto = null;
+    dane.diagnoses.forEach(function (x) { if (x.id === notatka.id) dto = x; });
+    if (!dto) { Gd5("Rozpoznanie", "Tego rozpoznania nie ma już w karcie pacjenta."); return false; }
+    if (!i.confirm(Kr_pytanieUsun(dane, dto.id, false)) || !biezace()) return false;
+    return Kr_usun(zakres, dto, patientId).then(function () {
+      if (!biezace()) return false;
+      if (typeof poZmianie == "function") poZmianie();
+      return true;
+    });
+  }).then(null, function (x) {
+    if (!biezace()) return false;
+    Ot("karta rozpoznania usuniecie z notatek", x);
+    Gd5("Nie usunięto rozpoznania", Kr_komunikat(x));
+    return false;
+  });
+}
 function Kl_leczenie(o) {
   var s = (o && o.rekord) || {}, lista = [], obWpis = null, gotowe = false, paski = [], ro = null, szer = null;
   // P-KARTA-LECZENIE, etap 2: widok karty leczenia przetrwa tylko odświeżenie Karty po synchronizacji (o.tlo);
@@ -3994,9 +4826,16 @@ function Kl_leczenie(o) {
     obBox = null;
   }
   if (obBox) { obWpis = { el: obBox, dane: obDane }; lista.push(obWpis); }
-  if (!lista.length) return null;
+  // Gabinet mounts its typed treatment section around these native therapy panels.
+  // The legacy card mounts its own diagnosis section, even without therapy panels.
+  var rozp = null;
+  if (!o.homeContext) {
+    try { rozp = Kr_sekcja({ patientId: o.patientId, nazwa: s.name || "", notatki: o.notatki }); } catch (x) { Ot("karta rozpoznania", x); }
+  }
+  if (!lista.length && !rozp) return null;
   var tresc = e("div", o.homeContext ? { class: "vilda-kl-tresc" } :
     { class: "vilda-patient-tab-content vilda-patient-tab-content--hidden vilda-kl-tresc", "data-tab": "leczenie" });
+  if (rozp) tresc.appendChild(rozp.el);
   var zakladka = e("button", { class: "vilda-patient-tab", type: "button", html: o.zakladka, "data-tab": "leczenie" });
   var kontener = e("div", { class: "vilda-kl-paski" });
   function dopasuj(wymus) {
@@ -4022,7 +4861,7 @@ function Kl_leczenie(o) {
   function uloz() {
     var kol = Kl_kolejnosc(lista);
     // Bloki przestawiane tylko przy zmianie kolejności (D2) — bez zbędnego odpinania grupy otyłości po każdym rysunku.
-    var jest = Array.prototype.slice.call(tresc.children);
+    var jest = Array.prototype.slice.call(tresc.children).filter(function (x) { return !rozp || x !== rozp.el; });
     if (kol.some(function (x, j) { return jest[j] !== x.el; })) kol.forEach(function (x) { tresc.appendChild(x.el); });
     oe(kontener);
     paski = [];
@@ -4099,9 +4938,10 @@ function Ko_punkty(n) {
   return n + (n === 1 ? " punkt kontrolny" : b >= 2 && b <= 4 && !(a >= 12 && a <= 14) ? " punkty kontrolne" : " punktów kontrolnych");
 }
 /** Kafelek „Przeglądu” (wygląd .vilda-gha-tile, własne klasy — lokatory kafelków panelu nie trafiają w „Przegląd”).
-    czesci: [{ t, cls, sep }] — części podpisu; gdy się nie mieszczą w linii, każda staje w osobnej (Ko_podpisy). */
-function Ko_kafel(etykieta, wartosc, jednostka, czesci) {
-  var v = e("div", { class: "vilda-ko-v" }, [wartosc]);
+    czesci: [{ t, cls, sep }] — części podpisu; gdy się nie mieszczą w linii, każda staje w osobnej (Ko_podpisy).
+    szac (P-STATUS-DZIENNIK): wartość przeliczona — znak „≈” przed wartością. */
+function Ko_kafel(etykieta, wartosc, jednostka, czesci, szac) {
+  var v = e("div", { class: "vilda-ko-v" }, szac ? [e("span", { class: "vilda-szac", text: "≈" }), " " + wartosc] : [wartosc]);
   if (jednostka) v.appendChild(e("small", { text: " " + jednostka }));
   var sub = [];
   (czesci || []).filter(function (c) { return c && c.t; }).forEach(function (c, j) {
@@ -4127,17 +4967,29 @@ function Ko_kafelki(pods, prz) {
   var prog = p.prog ? { t: "próg ChPL " + p.prog.tekst, sep: " · " } : null;
   var progMasa = prog && p.prog.miara === "masa ciała";
   var czas = prz && p.czasV && p.czasV !== kreska;
+  // P-STATUS-DZIENNIK: ostatni wpis bez wzrostu — BMI wg reguły „≈” z ostatniego wpisu ze wzrostem (p.spBmi z Ob_b).
+  // Ocena wg ChPL („ocena: …”, próg) zostaje jak dotąd — liczy ją wyłącznie punkt ze zmierzonym wzrostem.
+  var sp = p.spBmi || null;
+  // „(z wpisu …)” przy ocenie tylko wtedy, gdy kafelek nie podaje już tego samego wpisu jako źródła wartości.
+  var ocenaZ = p.ocenaZ && !(sp && sp.tryb === "zmierzone" && sp.zWpisu === "z wpisu " + p.ocenaZ) ? " (z wpisu " + p.ocenaZ + ")" : "";
+  var ocena = Ko_bezBmi(p) && p.ocena
+    ? { t: "ocena: " + (p.ocena.miara === "ΔbmiSDS" ? "ΔbmiSDS " : "") + p.ocena.tekst + ocenaZ, sep: " · " } : null;
+  var bmi = sp
+    ? Ko_kafel("BMI", sp.wartosc, "", (sp.tryb === "pelne" ? [sp.redBmi ? { t: sp.redBmi + " " + p.od } : null, { t: sp.para, sep: " · " }]
+      : sp.tryb === "szacunek" ? [{ t: sp.para }, { t: sp.zmierzone, sep: " · " }]
+        : [{ t: sp.zWpisu }, { t: "potrzebny pomiar wzrostu", cls: "mocne", sep: " · " }]).concat([ocena, prog && !progMasa ? prog : null]), sp.szac)
+    : null;
   return e("div", { class: "vilda-ko-kafelki" }, [
     Ko_kafel("Aktualna dawka", dawka || kreska, "", czesciDawki),
     Ko_kafel(p.czasK || "Czas leczenia", czas ? p.czasV : kreska, czas ? p.czasJ : "",
       p.wlData || p.wlWiek ? (p.wlData ? [{ t: "od " + p.wlData }, { t: p.wlWiek ? "(" + p.wlWiek + ")" : "" }] : [{ t: "w wieku " + p.wlWiek }]) : []),
     Ko_kafel("Masa", p.masaV || kreska, p.masaJ || "",
       [p.redMasa ? { t: p.redMasa, cls: p.redMasaCls } : null, p.redMasa ? { t: p.od } : null, progMasa ? prog : null]),
-    Ko_kafel("BMI", p.bmiV || kreska, "", Ko_bezBmi(p) ? [
+    bmi || Ko_kafel("BMI", p.bmiV || kreska, "", Ko_bezBmi(p) ? [
       // ostatni wpis bez wzrostu (masa od pacjenta), a ocena liczy BMI: wartość „Redukcji do oceny” i wpis, z którego ją
       // policzono (kafelek „Wzrost do oceny”) — te same liczby co pasek leczenia i panel
       { t: "brak wzrostu w ostatnim wpisie" },
-      p.ocena ? { t: "ocena: " + (p.ocena.miara === "ΔbmiSDS" ? "ΔbmiSDS " : "") + p.ocena.tekst + (p.ocenaZ ? " (z wpisu " + p.ocenaZ + ")" : ""), sep: " · " } : null,
+      ocena,
       prog && !progMasa ? prog : null
     ] : [p.redBmi ? { t: p.redBmi + " " + p.od } : null, prog && !progMasa ? prog : null])
   ]);
@@ -4559,6 +5411,15 @@ if(HomeInlineFocus)HomeInline.selected=r.activeTab||"notes";GdOdcisk=GdOdciskKar
 // A patient may have only documents. The public vault omits the storage
 // identity marker; a missing specifically requested snapshot is still an error.
 var HomeIdentity=l&&l.patientId===t&&l.snapshotCount===0&&Array.isArray(l.snapshots)&&!d.length&&!(HomeInline&&HomeInline.snapshotId)?l.header:null;
+// The diary describes the current chart. A selected older snapshot keeps its own measurements.
+var HomeJournalStatus=!HomeInline;
+if(HomeInline?.snapshotId&&typeof o.getPatientVisits==="function"&&typeof i.VildaHomeVisitComparisonModel?.latest==="function"){
+  try {
+    var HomeVisitRows=await o.getPatientVisits(t);
+    HomeJournalStatus=i.VildaHomeVisitComparisonModel.latest(t,HomeVisitRows)?.snapshotId===HomeInline.snapshotId;
+  } catch(x) { Ot("status diary latest visit",x); }
+  if(!HomeMayDisplay(GdBilet)||!remReadCurrent(CareReadOwner))return;
+}
 if(HomeInline&&HomeInline.snapshotId)d=HomeInline.historicalSnapshots(d);var c=d.length?d[0]:null;if((!c||!c.payload)&&!HomeIdentity){HomeEndRead(GdBilet);if(HomeInline){HomeInline.showError();return}Zt(e("div",{class:"vilda-auth-screen vilda-auth-patient-card"},[e("h2",{class:"vilda-auth-title",text:"Karta pacjenta"}),e("p",{class:"vilda-auth-subtitle",text:"Nie uda\u0142o si\u0119 wczyta\u0107 danych pacjenta."}),e("div",{class:"vilda-auth-actions"},[e("button",{class:"vilda-auth-btn vilda-auth-btn-ghost",type:"button",text:SearchReturnToken?remSearchReturnLabel(SearchReturnToken):"\u2190 Wr\xF3\u0107 do listy",onclick:function(){if(SearchReturnToken&&remSearchCurrentReturn(SearchReturnToken)){remSearchResume(SearchReturnToken);return}Be(a,n)}})])]),{noLogo:!0});remSearchBindReturn(Rt.querySelector(".vilda-auth-patient-card"),SearchReturnToken);return}var s=HomeIdentity?{name:HomeIdentity.name,user:{sex:HomeIdentity.sex,dobISO:HomeIdentity.dobISO}}:c.payload,p=typeof i.bmiSource<"u"?i.bmiSource:null,u=!1,h=null;var m=s.user||{},y=s.advanced||{},x=s.growthBasic||{},k=x.data||{},w=s.name||"(bez imienia)",W=m.age!=null?parseInt(m.age,10):null,F=m.ageMonths!=null?parseInt(m.ageMonths,10):null,S=m.sex||"",D=m.height!=null?parseFloat(m.height):null,M=m.weight!=null?parseFloat(m.weight):null,b=W!=null&&F!=null?W*12+F:W!=null?W*12:null,z=null;m.dobISO&&typeof o.calcAgeFromDOB=="function"&&(z=o.calcAgeFromDOB(m.dobISO));
 // Rata B (P3): centyl liczymy WYLACZNIE w wieku pomiaru.
 // Poprzednia wersja brala wiek z daty urodzenia na dzis (I=z.totalMonths) i podstawiala go
@@ -4631,7 +5492,7 @@ if(I!=null&&I>=228&&typeof i.VildaObwodTalii=="object"&&i.VildaObwodTalii&&m.wai
 if(tt&&(D!=null||$!=null)){var SN=SDsiatka||SDo.zrodlo;At.push(xt("Skale odniesienia",SN+" \xB7 BMI","wzrost \u2014 siatki "+SN+" (18 lat)","neutral","masa cia\u0142a \u2014 standardy BMI dla doros\u0142ych"))}
 // Rata B: skoro nic juz nie przeliczamy, karta musi powiedziec wprost, z jakiej chwili sa dane.
 var Gb3="";try{if(R&&I!=null&&z&&isFinite(z.totalMonths)){var Gb4=String(S||"").trim().toUpperCase().charAt(0)==="K"?"pacjentka ma ":"pacjent ma ";Gb3="Dane z wieku "+Le(I)+" (aktualnie "+Gb4+Le(z.totalMonths)+")."}}catch{Gb3=""}
-At.length>0&&(Nt.appendChild(e("p",{class:"vilda-patient-section-h",text:"Pomiar"})),Gb3&&Nt.appendChild(e("p",{class:"vilda-patient-age-note",text:Gb3})),Nt.appendChild(e("div",{class:"vilda-patient-stats-grid"},At)));var ce=[];/* P-STATUS-DOROSLY (wlasciciel 2026-09-20): u doroslego nie ma tempa wzrastania, MPH, SDS tempa ani walidacji prognoz koncowego wzrostu — to pojecia o rosnacym dziecku. Bramka `!tt` zostawia `ce` puste, wiec naglowek „Wzrastanie i genetyka rodzinna" znika sam, bez wycinania go osobno. */if(!tt&&ut!=null){var Ee=wt?"\u26A0 deceleracja wzrastania":bt?"\u26A0 tempo poni\u017Cej normy":Tf&&Tf.ocena&&Tf.ocena.cls==="warn"?"\u26A0 do oceny":null,Ie=Ee?"improve":null,/* P-STATUS-KAFLE-ROWNE (decyzja wlasciciela 2026-11-23): w duzej czcionce sama wartosc, odstep i „poza oknem oceny normy" w podpisie — jak w kafelkach wzrostu, masy i BMI. Dlugi opis w polu wartosci wydluzal caly rzad kafelkow. */Tw=Tf?Tf.wartosc:St(ut)+" cm/rok",TwS=Tf&&Tf.odstep?Tf.odstep+(Tf.pozaOknem?" \xB7 poza oknem oceny normy":""):null,TwK=xt("Tempo wzrastania",Tw,TwS||Ee,Ie);TwS&&Ee&&TwK.appendChild(e("div",{class:"vilda-patient-stat-extra",text:Ee}));ce.push(TwK)}if(!tt&&rt!=null){var Oe=vt!=null?et(vt):null;/* P-MPH-KOLOR (decyzja wlasciciela 2026-09-16): kafelek MPH podlega tej samej regule kolorow, co kafelek wzrostu — centyl MPH (na 18 lat) < 3 lub > 97 alarm, 3-10 lub 90-97 ostrzezenie. */ce.push(xt("MPH",St(rt)+" cm",Oe,Y("height",rt,vt)))}/* Kafelek „Siatki centylowe" zostaje dzieciom; doroslemu zastapil go kafelek „Skale odniesienia" w siatce pomiaru wyzej. */!tt&&lt&&ce.push(xt("Siatki centylowe",lt,null,null));
+/* P-STATUS-DZIENNIK (decyzje wlasciciela 2026-11-28): sekcje „Pomiar" rysuje Sp_sekcja — gdy dziennik leczenia ma mase nowsza niz wizyta, kafelki wg reguly „≈"; bez nowszej masy te same wezly co dotad. Bez bloku Sp_*, modulu dziennika albo silnika BMI — galaz po „||", jak dotad. */(!HomePatientRequested||HomeJournalStatus&&["F","K","M"].includes(m.sex))&&typeof Sp_sekcja=="function"&&Sp_sekcja({host:Nt,kafelki:At,nota:Gb3,patientId:t,rekord:s,migawka:c,user:m,notatki:GdNotatki,wiekMies:I,wiekDokladny:Gw0,masa:M,wzrost:D,plec:it,zrodlo:h,bmi:Tb,odniesienieDoroslego:SDo,vault:o,xt:xt,et:et,St:St,En:En,isCurrent:HomePatientRequested?HomePatientIsCurrent:null})||At.length>0&&(Nt.appendChild(e("p",{class:"vilda-patient-section-h",text:"Pomiar"})),Gb3&&Nt.appendChild(e("p",{class:"vilda-patient-age-note",text:Gb3})),Nt.appendChild(e("div",{class:"vilda-patient-stats-grid"},At)));var ce=[];/* P-STATUS-DOROSLY (wlasciciel 2026-09-20): u doroslego nie ma tempa wzrastania, MPH, SDS tempa ani walidacji prognoz koncowego wzrostu — to pojecia o rosnacym dziecku. Bramka `!tt` zostawia `ce` puste, wiec naglowek „Wzrastanie i genetyka rodzinna" znika sam, bez wycinania go osobno. */if(!tt&&ut!=null){var Ee=wt?"\u26A0 deceleracja wzrastania":bt?"\u26A0 tempo poni\u017Cej normy":Tf&&Tf.ocena&&Tf.ocena.cls==="warn"?"\u26A0 do oceny":null,Ie=Ee?"improve":null,/* P-STATUS-KAFLE-ROWNE (decyzja wlasciciela 2026-11-23): w duzej czcionce sama wartosc, odstep i „poza oknem oceny normy" w podpisie — jak w kafelkach wzrostu, masy i BMI. Dlugi opis w polu wartosci wydluzal caly rzad kafelkow. */Tw=Tf?Tf.wartosc:St(ut)+" cm/rok",TwS=Tf&&Tf.odstep?Tf.odstep+(Tf.pozaOknem?" \xB7 poza oknem oceny normy":""):null,TwK=xt("Tempo wzrastania",Tw,TwS||Ee,Ie);TwS&&Ee&&TwK.appendChild(e("div",{class:"vilda-patient-stat-extra",text:Ee}));ce.push(TwK)}if(!tt&&rt!=null){var Oe=vt!=null?et(vt):null;/* P-MPH-KOLOR (decyzja wlasciciela 2026-09-16): kafelek MPH podlega tej samej regule kolorow, co kafelek wzrostu — centyl MPH (na 18 lat) < 3 lub > 97 alarm, 3-10 lub 90-97 ostrzezenie. */ce.push(xt("MPH",St(rt)+" cm",Oe,Y("height",rt,vt)))}/* Kafelek „Siatki centylowe" zostaje dzieciom; doroslemu zastapil go kafelek „Skale odniesienia" w siatce pomiaru wyzej. */!tt&&lt&&ce.push(xt("Siatki centylowe",lt,null,null));
 // GROWTH-HV-STATUS. Kafelek SDS tempa w zakladce „Status" (miejsce wskazane przez
 // wlasciciela 2026-09-09). Panel trajektorii zyje w INNEJ zakladce Karty pacjenta, wiec
 // kafelek stamtad nigdy nie byl tu widoczny — ten stoi w siatce statystyk, obok predkosci
