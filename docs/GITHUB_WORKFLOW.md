@@ -50,7 +50,75 @@ flowchart LR
 
 ## Nowa strona główna
 
-Właściciel zatwierdził 2026-11-15 osobny tor wdrożenia uzgodnionej makiety:
+Właściciel zatwierdził 2026-11-15 osobny tor wdrożenia uzgodnionej makiety: raty
+trafiały przez PR-y do gałęzi integracyjnej `agent/nowa-strona-glowna`, a sprawdzony
+etap był publikowany jako podgląd pod osobnym adresem.
+
+Decyzja właściciela z 2026-11-28: podgląd jest odebrany, a kod wchodzi do `audyt`
+w dwóch PR-ach.
+
+| PR | Zakres | Zwykłe wejście do aplikacji |
+|---|---|---|
+| 1 | cała integracja w `audyt`, przełączniki wyłączone | dotychczasowy widok; zmiany działające bez przełączników wchodzą do produkcji |
+| 2 | włączenie nowego interfejsu | nowy widok; wymaga odbioru właściciela |
+
+Nowy interfejs uruchamiają dwa przełączniki: `window.__VILDA_HOME_WORKSPACE_PREVIEW__ === true`
+i `window.__VILDA_HOME_GABINET_PREVIEW__ === true`. Ustawiają je wyłącznie eksporter
+podglądu (`tools/home-preview/`) i testy. Samo scalenie kodu nie zmienia domyślnego widoku.
+
+Kolejność ma powód. Zainstalowane aplikacje aktualizują się w różnym czasie, a nowy
+tryb zapisuje rekordy, które synchronizują się między urządzeniami (kartoteka,
+dokumenty wizyty, kosz wizyt). Po PR 1 każde zaktualizowane urządzenie ma ten sam
+kod sejfu, zanim którekolwiek zacznie takie rekordy zapisywać. Wycofanie PR 2
+przywraca dotychczasowy widok i zostawia kod odczytujący zapisane już dane.
+
+PR 2 jawnie włącza docelowy interfejs w zwykłym wejściu aplikacji i sprawdza ten
+wariant bez demonstracyjnego bootstrapu. Eksporter, fikcyjne konto i blokada usług
+pozostają wyłącznie narzędziami podglądu. Usunięcie przełączników, dotychczasowego
+widoku i narzędzi podglądu to osobna, późniejsza praca porządkowa.
+
+Od scalenia PR 1 prace nad nową stroną główną wychodzą z `audyt` i celują w `audyt`
+jak każda inna zmiana („Zwykła zmiana”, „Kilka wątków naraz”). `agent/nowa-strona-glowna`
+nie przyjmuje nowych rat.
+
+### Gałąź wydania (PR 1)
+
+Gałąź integracyjna liczyła wersje względem samej siebie, więc nie da się jej scalić
+wprost. Gałąź wydania powstaje z integracji i przelicza wszystko względem `audyt`:
+
+```bash
+git fetch origin audyt agent/nowa-strona-glowna
+git checkout -B <gałąź-wydania> origin/agent/nowa-strona-glowna
+git merge origin/audyt
+npm run podbij-wersje                 # względem origin/audyt; piny w testach „Do decyzji” ręcznie
+git show origin/audyt:runtime/visit-ui-precache/manifest.json > runtime/visit-ui-precache/manifest.json
+# usuń runtime/visit-ui-precache/precache-*.json, których nie ma w origin/audyt
+node tools/build-visit-ui-precache.mjs --write
+node tools/build-visit-ui-precache.mjs
+node tools/clinical-audit-auth-delta.mjs --write   # numery ?v= wewnątrz vilda_auth_ui.js
+npm run podbij-wersje -- --sprawdz
+npm test
+```
+
+Pakiet wizyt zaczyna od manifestu z `audyt`, bo archiwa z okresu integracji były
+publikowane tylko pod adresem podglądu, czyli pod innym originem. Żaden produkcyjny
+service worker ich nie zna. `historicalPacks` zawiera więc archiwa opublikowane
+w produkcji, a bieżące archiwum powstaje z treści po przeliczeniu wersji. Archiwa
+podglądu (116 plików, 137 MB) zostają w historii gałęzi integracyjnej. Wpisy precache
+plików znanych z `audyt` skrypt sprowadza do stanu „baza + 1”; wpisy nowych plików
+zostają, jak na integracji — instalacja pobiera tylko wersję bieżącą. Skrypt zgłasza
+piny tylko tych plików, którym nadał nowy numer. Pin pliku, który wrócił do numeru
+z bazy (treść jak w `audyt`), trzeba znaleźć samemu: szukaj w `tests/` starego `?v=`
+każdego pliku z raportu „treść jak w bazie; było N”.
+
+PR 1 i jego ręczne przebiegi CI używają bazy `audyt`. Na aktualnym SHA przeprowadzamy
+pełną walidację (`pelny_e2e`, „Zakres i czas CI”), w tym aktualizację z opublikowanej
+wersji i ponowne uruchomienie bez sieci. PR 1 scalamy przez **Create a merge commit**:
+zachowuje to historię rat i pozwala prześledzić każdą zmianę do jej PR-a.
+Jeżeli `audyt` zmieni się przed scaleniem, obowiązuje zwykła procedura z „Kilka wątków
+naraz”, a po `npm run podbij-wersje` ponownie odtwarzamy pakiet wizyt.
+
+### Okres integracji (2026-11-15 – 2026-11-28)
 
 ```text
 audyt → agent/nowa-strona-glowna → gałąź raty → PR do agent/nowa-strona-glowna
@@ -58,48 +126,18 @@ audyt → agent/nowa-strona-glowna → gałąź raty → PR do agent/nowa-strona
                               osobny adres podglądu
 ```
 
-`agent/nowa-strona-glowna` powstaje z najnowszego zdalnego `audyt`. Kolejne raty
-wychodzą z najnowszej integracji. Zgoda obejmuje ich scalanie do integracji po
-zielonych kontrolach i aktualizowanie osobnego podglądu. Zwykłe prace nad
-aplikacją nadal celują w `audyt`. Nie zmieniamy gałęzi publikowanej przez GitHub
-Pages. Dopiero końcowy PR z integracji do `audyt`, po odbiorze właściciela,
-może opublikować nowy interfejs w aplikacji.
+Raty wychodziły z najnowszej integracji i liczyły wersje względem niej
+(`npm run podbij-wersje -- --baza=origin/agent/nowa-strona-glowna`). Zmiany z `audyt`
+włączano do integracji PR-ami synchronizującymi, scalanymi przez **Create a merge
+commit**, bez rebase i force push. Zachowało to `audyt` jako przodka integracji
+i pozwala zweryfikować pin opublikowanej historii precache
+(`tests/fixtures/home-published-precache-history.json`).
 
-CI, Wygląd i CodeQL obsługują PR-y do obu gałęzi. Zakres Chromium i Safari/WebKit
-przed scaleniem oraz sposób uruchomienia pełnego przebiegu opisuje „Zakres i czas CI”. Docelowa ochrona integracji powinna obejmować te same wymagane kontrole,
-aktualną gałąź przed scaleniem, zakaz force push i usuwania. Sam plik workflow
-nie ustanawia ochrony — jej stan w ustawieniach GitHuba trzeba sprawdzić osobno.
-
-W kolejnej racie nowego interfejsu ostatni krok wersjonowania wygląda tak:
-
-```bash
-git fetch origin agent/nowa-strona-glowna
-git merge origin/agent/nowa-strona-glowna
-npm run podbij-wersje -- --baza=origin/agent/nowa-strona-glowna
-npm test
-```
-
-Kontrola PR-a używa `HEAD^1`, czyli dokładnej gałęzi docelowej w commicie
-scalenia przygotowanym przez GitHub. Przy ręcznym uruchomieniu **Kontroli
-jakości** lub **Wyglądu** na gałęzi raty wybierz `baza_pr` równą
-`agent/nowa-strona-glowna`. Wygląd przenosi tę wartość także do CI uruchamianego
-po commicie bota z nowymi wzorcami. Domyślna wartość pozostaje `audyt`, więc
-dotychczasowy proces nie wymaga zmiany. Ręczne porównanie gałęzi integracyjnej
-z nią samą jest odrzucane; nie dawałoby dowodu poprawności wersji.
-
-Zmiany z `audyt` regularnie włączamy do integracji bez rebase i force push,
-zachowując treść obu gałęzi. PR synchronizujący `audyt` z integracją scalamy
-na GitHubie przez **Create a merge commit**. Zachowuje to `audyt` jako przodka
-integracji i pozwala niezależnie zweryfikować pin opublikowanej historii
-precache także po scaleniu. Squash lub rebase takiego PR-a usuwa ten dowód
-pochodzenia, choć jego tymczasowy commit testowy mógł przejść CI.
-Przed końcowym PR-em do produkcji tworzymy gałąź wydania z integracji,
-scalamy najnowszy `audyt` i przeliczamy wersje zwykłym `npm run podbij-wersje`
-względem `origin/audyt`. Gałąź podglądu zachowuje własną historię cache.
-Po przeliczeniu odtwarzamy pakiet wizyt poleceniem `node tools/build-visit-ui-precache.mjs --write`
-i sprawdzamy dowody dla zmienionych artefaktów. Końcowy PR i jego ręczne przebiegi CI
-używają bazy `audyt`. Na aktualnym SHA przeprowadzamy pełną walidację, w tym
-aktualizację z opublikowanej wersji i ponowne uruchomienie bez sieci.
+CI, Wygląd i CodeQL obsługują PR-y do obu gałęzi. Kontrola PR-a używa `HEAD^1`, czyli
+dokładnej gałęzi docelowej w commicie scalenia przygotowanym przez GitHub. Ręczne
+uruchomienie **Kontroli jakości** lub **Wyglądu** przyjmuje `baza_pr`; domyślna
+wartość to `audyt`. Sam plik workflow nie ustanawia ochrony gałęzi — jej stan
+w ustawieniach GitHuba trzeba sprawdzić osobno.
 
 Podgląd ma inny **origin**, a nie tylko inny katalog `vildaclinic.github.io`.
 Nie współdzieli lokalnego sejfu ani cache z aplikacją. Używa wyłącznie danych
@@ -176,6 +214,8 @@ git fetch origin audyt
 git merge origin/audyt          # na cudzej gałęzi: bez rebase i force-push
 # konflikty — tabela niżej; rozwiązane pliki: git add
 npm run podbij-wersje           # przelicza wersje względem origin/audyt i zapisuje
+node tools/build-visit-ui-precache.mjs --write      # gdy zmienił się plik pakietu wizyt lub jego ?v=
+node tools/clinical-audit-auth-delta.mjs --write    # gdy zmienił się vilda_auth_ui.js (także sam numer ?v= w nim)
 npm test                        # plus reszta walidacji z AGENTS.md § 7
 git add -A
 git commit                      # kończy też scalanie, jeżeli było w toku
@@ -193,6 +233,8 @@ Bez `git add` i `git commit` poprawki skryptu zostają tylko na dysku, a PR na G
 | `tests/unit/klirens-ui-model.test.mjs`, pin `SW_VERSION` | dowolna strona |
 | `tests/fixtures/wersje-zasobow.json` | dowolna strona — skrypt przepisze cały plik |
 | `docs/clinical/ALGORITHMS.md` | zachowaj oba wpisy |
+| `runtime/visit-ui-precache/manifest.json`, `VISIT_UI_PRECACHE_PACK` w service workerze | strona `audyt`; własne, jeszcze nieopublikowane archiwum `precache-*.json` wątku usuń. Po `npm run podbij-wersje`: `node tools/build-visit-ui-precache.mjs --write` (archiwum z `audyt` trafia do `historicalPacks`) |
+| `tests/fixtures/current-auth-delta.json` | dowolna strona, potem `node tools/clinical-audit-auth-delta.mjs --write` (`docs/ZRODLA_ARTEFAKTOW.md`, „Łańcuch dowodowy `vilda_auth_ui.js`”) |
 
 Numery z konfliktu nie mają znaczenia, bo skrypt liczy je od nowa. **Nie** rozwiązuj konfliktu w stanie wersji samym `node tests/scripts/wersje-zasobow.mjs --zapisz`. Utrwala on kolizję opisaną niżej.
 

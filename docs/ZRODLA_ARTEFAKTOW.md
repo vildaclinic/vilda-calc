@@ -3358,6 +3358,10 @@ node tools/build-visit-ui-precache.mjs
 ```
 
 Poprzednie archiwa pozostają niezmienne i trafiają do `historicalPacks`.
+Gałąź wydania nowej strony głównej (2026-11-28) zaczęła od manifestu z `audyt`:
+116 archiwów z okresu integracji (137 MB) było publikowanych wyłącznie pod adresem
+podglądu, więc nie weszło do `audyt`. `historicalPacks` zawiera archiwa opublikowane
+w produkcji (`precache-f8becd2f7467.json`, `precache-63f051a1a9db.json`).
 W pierwszym etapie integracji strony głównej jedno archiwum zastąpiło siedem
 żądań. Dodatkowo jawna para bieżących adresów
 `obesity_therapy.js` współdzieli świeżą odpowiedź zgodnie z istniejącym
@@ -4095,3 +4099,41 @@ mają klasy z arkusza). Kafelki wizyty powstają tym samym kodem co dotąd (`xt`
 i wymienia zawartość siatki. Zapis pacjenta, sejf, synchronizacja, „Wpisy leczenia”, ocena wg ChPL, siatki, analiza
 trajektorii, podsumowanie i schowek — bez zmian. Wersje `?v=`, precache i `SW_VERSION` ustawił
 `npm run podbij-wersje`.
+
+## Łańcuch dowodowy `vilda_auth_ui.js` i jego warstwa bieżąca (2026-11-28)
+
+`tools/clinical-audit-auth-delta.mjs` odtwarza kolejne przejrzane obrazy `vilda_auth_ui.js` z okresu
+integracji nowej strony głównej. Każdy obraz ma przypięty skrót SHA-256, a każda warstwa to lista
+dokładnych zamian bajtów:
+
+| Warstwa | Plik | Od → do |
+|---|---|---|
+| audyt kliniczny | `tests/fixtures/clinical-audit-auth-delta.json` | `BASE` → `INTEGRATED` |
+| fokus duplikatów | stała w narzędziu | `INTEGRATED` → `FOCUS_CHECK` |
+| Zemel 2015 | `tests/fixtures/zemel-auth-delta.json` | `FOCUS_CHECK` → `ZEMEL` |
+| synchronizacja z `audyt` | `tests/fixtures/sync-home-auth-delta.json` | `ZEMEL` → `SYNC_HOME` |
+| **bieżąca** | `tests/fixtures/current-auth-delta.json` | `SYNC_HOME` → plik w repozytorium |
+
+Narzędzia haków (`tools/home-gabinet-auth-hooks.mjs`, `tools/account-duplicate-dismissals-auth-hooks.mjs`,
+`tools/private-ui-intent-auth-hooks.mjs`) i testy `ui-intent-auth-integration.test.mjs`,
+`karta-pacjenta-porzadki.test.mjs` cofają te warstwy, żeby sprawdzić wcześniejsze punkty kontrolne.
+Wymagają więc, by plik w repozytorium był dokładnie ostatnim obrazem łańcucha.
+
+Warstwy do `SYNC_HOME` są zamrożone. Warstwa bieżąca jest **generowana** i podąża za plikiem. Po każdej
+zmianie `vilda_auth_ui.js` — także gdy `npm run podbij-wersje` przepisze w nim numer `?v=` wstrzykiwanego
+pliku — uruchom:
+
+```bash
+node tools/clinical-audit-auth-delta.mjs --write   # odtwarza tests/fixtures/current-auth-delta.json
+node tools/clinical-audit-auth-delta.mjs           # sprawdza cały łańcuch
+```
+
+Polecenie bierze obraz `SYNC_HOME` z dowolnej spójnej pary „plik + warstwa” (drzewo robocze, `HEAD`,
+`MERGE_HEAD`, `ORIG_HEAD`, `origin/audyt`), porównuje go z plikiem przez `git diff --no-index` i zawęża
+każdy zmieniony zakres do różniących się bajtów, bez dzielenia znaku UTF-8. Wynik musi odtworzyć plik
+w obie strony, inaczej nic nie zapisuje. Pliku warstwy nie edytuj ręcznie; przy konflikcie scalania weź
+dowolną stronę i uruchom polecenie ponownie. Bez odtworzenia warstwy oba testy kończą się komunikatem
+z tym poleceniem. Pilnuje tego także `tests/unit/auth-current-delta.test.mjs`.
+
+Pierwsza warstwa bieżąca (gałąź wydania nowej strony głównej) ma dwie zmiany: numery `?v=` plików
+`lab_units_data.js`, `lab_unit_converter.js` i `vilda_icd10_picker.js` po przeliczeniu wersji względem `audyt`.

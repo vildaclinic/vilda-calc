@@ -4,6 +4,14 @@ Decyzja właściciela z 2026-11-15: realizować zaakceptowaną makietę na osobn
 gałęzi `agent/nowa-strona-glowna` i udostępniać podgląd pod osobnym adresem.
 Produkcja nadal pochodzi z `audyt`. Pierwsza baza: `28ee1c3e`.
 
+Decyzja właściciela z 2026-11-28: podgląd jest odebrany; dalsze poprawki
+i usprawnienia powstają na bieżąco. Kod wchodzi do `audyt` w dwóch PR-ach:
+najpierw cała integracja z wyłączonymi przełącznikami podglądu (zwykłe wejście
+zachowuje dotychczasowy widok, zmiany działające bez przełączników wchodzą do
+produkcji), potem osobny PR włączający nowy interfejs. Procedura i uzasadnienie:
+`GITHUB_WORKFLOW.md`, „Nowa strona główna”. Opisy przyrostów poniżej mówią
+o „podglądzie” w znaczeniu: z włączonymi przełącznikami.
+
 ## Ustalony kierunek
 
 - Góra kontenera: wariant **Karta wizyty**; formularz **Dwie kolumny**.
@@ -374,21 +382,23 @@ kontrole swojej dokładnej wersji, w tym testy przechowywania danych i
 zachowania interfejsu. Procedura GitHub i wersjonowania:
 `GITHUB_WORKFLOW.md`, sekcja nowej strony głównej.
 
-Publikacja do `audyt` nastąpi dopiero po osobnym odbiorze całego rozwiązania.
-Przed końcowym PR należy scalić aktualne `audyt`, przeliczyć wersje względem
-niego i ponownie sprawdzić cały wynik. Nie zmieniamy wzorów ani interpretacji
-medycznych w ramach przebudowy układu.
+Odbiór całego rozwiązania nastąpił 2026-11-28. Gałąź wydania scala aktualne
+`audyt`, przelicza wersje względem niego i ponownie sprawdza cały wynik
+(`GITHUB_WORKFLOW.md`, „Gałąź wydania (PR 1)”). Nie zmieniamy wzorów ani
+interpretacji medycznych w ramach przebudowy układu.
 
-Końcowy PR musi także jawnie włączyć docelowy interfejs w zwykłym wejściu
-aplikacji i sprawdzić ten wariant bez demonstracyjnego bootstrapu. Samo
-scalenie modułu opt-in nie zmienia domyślnego widoku. Eksporter, fikcyjne
-konto i blokada usług są wyłącznie narzędziami podglądu.
+Samo scalenie modułu opt-in nie zmienia domyślnego widoku. Drugi PR musi jawnie
+włączyć docelowy interfejs w zwykłym wejściu aplikacji i sprawdzić ten wariant
+bez demonstracyjnego bootstrapu. Eksporter, fikcyjne konto i blokada usług są
+wyłącznie narzędziami podglądu.
 
 Nowy JS i CSS strony głównej korzystają z istniejącego, sprawdzanego po SHA
 pakietu transportowego UI wizyt. Bieżący inwentarz pakietu określa `runtime/visit-ui-precache/manifest.json`;
 każdy zasób nadal ma własny wersjonowany adres i niezmienioną treść w pamięci offline.
 Historyczny pakiet pozostaje dostępny. Pozwala to zachować dotychczasowy limit
 600 żądań podczas instalacji PWA, bez usuwania zasobów ani rozluźniania testów.
+W `audyt` historia pakietu obejmuje archiwa opublikowane w produkcji; archiwa
+publikowane wyłącznie pod adresem podglądu zostają w historii gałęzi integracyjnej.
 
 
 ## Przypomnienia wybranego pacjenta

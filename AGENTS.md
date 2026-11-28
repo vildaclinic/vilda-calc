@@ -16,14 +16,21 @@ Ten plik obowiązuje w całym repozytorium. Vilda jest aplikacją medyczną; bł
 
 ### Wyjątek: wdrożenie nowej strony głównej
 
-Decyzja właściciela z 2026-11-15: zatwierdzoną makietę wdrażamy etapami na
-`agent/nowa-strona-glowna`, utworzonej z aktualnego `audyt`. Gałęzie kolejnych rat
-wychodzą z aktualnej integracji, a ich draft PR-y celują w nią. Wersje liczymy
-względem `origin/agent/nowa-strona-glowna`. Zlecenie obejmuje scalanie tych rat do
-integracji po zielonych kontrolach oraz publikację osobnego podglądu z fikcyjnymi
-danymi i odłączoną synchronizacją produkcyjną. Nie obejmuje scalenia do `audyt`
-ani publikacji nowego interfejsu w produkcji; to wymaga końcowego odbioru
-właściciela. Szczegóły: `docs/GITHUB_WORKFLOW.md`, „Nowa strona główna”.
+Decyzja właściciela z 2026-11-15: zatwierdzoną makietę wdrażano etapami na
+`agent/nowa-strona-glowna`, z osobnym podglądem na fikcyjnych danych i z odłączoną
+synchronizacją produkcyjną. Decyzja właściciela z 2026-11-28: podgląd jest odebrany,
+a kod wchodzi do `audyt` w dwóch PR-ach:
+
+1. cała integracja z wyłączonymi przełącznikami `window.__VILDA_HOME_WORKSPACE_PREVIEW__`
+   i `window.__VILDA_HOME_GABINET_PREVIEW__` — zwykłe wejście zachowuje dotychczasowy
+   widok, a zmiany działające bez przełączników wchodzą do produkcji razem z nim;
+2. osobny PR, który włącza nowy interfejs w zwykłym wejściu aplikacji. Wymaga odbioru
+   właściciela. Żaden inny PR nie ustawia tych przełączników w dokumentach aplikacji.
+
+Od scalenia pierwszego z nich prace nad nową stroną główną wychodzą z `audyt` i celują
+w `audyt` jak każda inna zmiana, a wersje liczymy względem `origin/audyt`.
+`agent/nowa-strona-glowna` nie przyjmuje nowych rat. Podgląd (`tools/home-preview/`)
+pozostaje narzędziem odbioru. Szczegóły: `docs/GITHUB_WORKFLOW.md`, „Nowa strona główna”.
 
 Decyzja właściciela z 2026-11-15: wdrożenie ma trzymać się zatwierdzonej makiety.
 Świadome odstępstwa wizualne lub w sposobie interakcji wymagają wcześniejszego
@@ -106,6 +113,8 @@ Po zmianie ładowanego JS/CSS/HTML sprawdź:
 Historyczne, wersjonowane adresy cache są traktowane jako append-only, dopóki udokumentowana migracja nie stanowi inaczej. Nie usuwaj ich „dla porządku”.
 
 Liczbowe `?v=` plików znanych z bazy, ich wpisy precache, `SW_VERSION`, pin SW w `tests/unit/klirens-ui-model.test.mjs` i `tests/fixtures/wersje-zasobow.json` ustawia `npm run podbij-wersje` (względem `origin/audyt`) — jako ostatni krok przed oddaniem PR, nie na początku pracy. Tych numerów nie wpisuj ręcznie. Ręcznie zostaje to, co skrypt tylko zgłasza („Do decyzji”): `?v=` i wpis precache nowego pliku, nowa strona w tablicach SW, wersje nieliczbowe i piny wersji plików w testach. Zasady dla kilku wątków naraz: § 9.
+
+Dwa artefakty odtwarza się **po** `npm run podbij-wersje`, bo zależą od nadanych numerów: pakiet wizyt i strony głównej (`node tools/build-visit-ui-precache.mjs --write`, gdy zmienił się plik pakietu albo jego `?v=`) oraz warstwę bieżącą łańcucha dowodowego Karty (`node tools/clinical-audit-auth-delta.mjs --write`, gdy zmienił się `vilda_auth_ui.js`, także sam numer `?v=` wewnątrz niego). Pominięcie każdego z nich kończy `npm test` komunikatem z tym poleceniem. Opis: `docs/ZRODLA_ARTEFAKTOW.md`.
 
 ## 7. Minimalna walidacja
 
