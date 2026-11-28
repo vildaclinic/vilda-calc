@@ -12,7 +12,7 @@ const native=value=>value.slice(value.indexOf('/* BEGIN VILDA CLINICAL WORKSPACE
 describe('atomic profile retention outer Vault proof',()=>{
   it('replays over the exact reviewed document layer and restores its complete image',()=>{
     const base=restoreProfileTrashBaseline(source);
-    expect(hash(base)).toBe('004a86e996b2e4aaf50f40bdb96e6396e815b37bdd7dde0449b517d301033ee9');
+    expect(hash(base)).toBe('d67d1e80bf987b13c1eee484da935ab9cfc5a6e5e0d9bfc13f7bb4952dd4f173');
     expect(applyProfileTrashDelta(base)).toBe(source); expect(hash(source)).toBe(manifest.integratedVaultSHA256);
     expect(manifest.sources).toHaveLength(2); expect(manifest.hooks).toHaveLength(10);
   });

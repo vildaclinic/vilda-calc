@@ -1,7 +1,9 @@
-import { readFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash, webcrypto } from 'node:crypto';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { verifyVisitUIPrecache } from '../../tools/build-visit-ui-precache.mjs';
+import { buildVisitUIPrecache, verifyVisitUIPrecache } from '../../tools/build-visit-ui-precache.mjs';
 
 const built = verifyVisitUIPrecache();
 const config = built.config, urls = config.files.map(file => file.url);
@@ -35,6 +37,23 @@ function worker({ scope = '/', response, failPut = () => false } = {}) {
 }
 
 describe('independent visit UI resources in one verified transport', () => {
+  it('rebuilds against the worker inventory after a branch changes the version numbers', () => {
+    const repository = mkdtempSync(join(tmpdir(), 'vilda-visit-precache-'));
+    try {
+      for (const { path } of built.manifest.files) {
+        const name = path.split('?')[0];
+        copyFileSync(new URL('../../' + name, import.meta.url), join(repository, name));
+      }
+      const contextUrl = urls.find(url => url.startsWith('/vilda_visit_context.js?v='));
+      const stale = source.replace(JSON.stringify(contextUrl), '"/vilda_visit_context.js?v=999999"');
+      expect(stale).not.toBe(source);
+      writeFileSync(join(repository, 'service-worker-kalorii.js'), stale);
+      expect(buildVisitUIPrecache(repository).config).toEqual(config);
+    } finally {
+      rmSync(repository, { recursive: true, force: true });
+    }
+  });
+
   it.each(['/', '/vilda-calc/'])('caches every original body and MIME under its own offline URL in %s', async scope => {
     const w = worker({ scope }); await w.installUI();
     expect(w.api.VISIT_UI_PRECACHE_PACK).toEqual(config);
@@ -45,7 +64,7 @@ describe('independent visit UI resources in one verified transport', () => {
     expect(urls).toContain('/vilda_home_gabinet_quick.js?v=1');
     expect(urls).toContain('/vilda_home_gabinet_start.js?v=8');
     expect(urls).toContain('/vilda_home_encounter.js?v=11');
-    expect(urls).toContain('/vilda_home_gabinet.js?v=22');
+    expect(urls).toContain('/vilda_home_gabinet.js?v=23');
     expect(urls).toContain('/vilda_home_visit_scene.css?v=3');
     expect(urls).toContain('/vilda_home_visit_detail.css?v=2');
     expect(urls).toContain('/vilda_home_visit_projection.js?v=3');
@@ -74,13 +93,13 @@ describe('independent visit UI resources in one verified transport', () => {
     expect(urls).toContain('/vilda_home_patient.css?v=2');
     expect(urls).toContain('/vilda_home_patient_native.js?v=19');
     expect(urls).toContain('/vilda_home_patient_native.css?v=13');
-    expect(urls).toContain('/vilda_patient_treatment_ui.js?v=8');
+    expect(urls).toContain('/vilda_patient_treatment_ui.js?v=9');
     expect(urls).toContain('/vilda_patient_treatment_ui.css?v=4');
     expect(urls).toContain('/vilda_home_patient_native_note.js?v=2');
     expect(urls).toContain('/vilda_icd10_pl_data.js?v=1');
     expect(urls).toContain('/vilda_icd10_search.js?v=1');
     expect(urls).toContain('/vilda_icd10_favorites.js?v=1');
-    expect(urls).toContain('/vilda_icd10_picker.js?v=5');
+    expect(urls).toContain('/vilda_icd10_picker.js?v=6');
     expect(urls).toContain('/vilda_icd10_picker.css?v=5');
     expect(urls).toContain('/vilda_home_reminders.js?v=5');
     expect(urls).toContain('/vilda_home_reminders.css?v=4');

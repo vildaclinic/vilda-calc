@@ -359,7 +359,7 @@
     else if (entryView === 'office') picker?.focusSearch();
     picker?.refresh();
   }
-  function showRegistration() {
+  async function showRegistration() {
     if (!account || account !== access() || !picker || registration) return false;
     const opener = d.activeElement?.shadowRoot?.activeElement || d.activeElement;
     const item = registration = {opener};
@@ -368,6 +368,11 @@
     const current = () => registration === item && account === access() && (!embedded || shell?.getCurrentRoute() === 'start');
     render();
     w.scrollTo(0, 0);
+    if (!w.VildaICD10Picker) await w.VildaAuthUI.loadICD10Picker?.();
+    if (!current()) {
+      if (registration === item) { clearRegistration(true); schedule(); }
+      return false;
+    }
     item.dispose = w.VildaAuthUI.showGabinetNewPatient({
       host: registrationHost.querySelector('[data-registration-form]'), isCurrent: current,
       onPatient(id) { clearRegistration(); render(); openPatient(id); },
@@ -596,6 +601,8 @@
       });
       if (!proceed || !allowed()) return false;
     }
+    if (!w.VildaICD10Picker) await w.VildaAuthUI.loadICD10Picker?.();
+    if (!allowed()) return false;
     w.VildaVault.assertSyncOperationSession(session);
     return allowed() && resetRapidForm(session);
   }

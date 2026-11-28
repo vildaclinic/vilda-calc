@@ -786,8 +786,8 @@ describe('P-WATKI: skrypt rozumie prawdziwe repozytorium', () => {
     expect(p.baza.sw).toMatch(/^\d+\.\d+\.\d+$/);
     expect(p.bledy).toEqual([]);
     expect(p.publishedHistory).toEqual({
-      commit: 'd2f1eded39d9b8439cb96db6c8aa93f012a9adea',
-      workerSHA256: '25b7c9a29a9dedb7f30979ba1d00b0f703d762b12c125cea127858634e118544',
+      commit: '8bbabcab338ff16e144da91d8c915b38ba955724',
+      workerSHA256: '5bf86285e9b22c851f2dff01a02c2150cbbef1e53c78c54591e9ccb85f7c122d',
     });
   });
 

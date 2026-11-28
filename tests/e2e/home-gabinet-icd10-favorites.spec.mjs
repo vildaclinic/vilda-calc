@@ -71,6 +71,11 @@ async function withDiscardConfirmation(page, action) {
 }
 
 test('ICD-10 favorites are shared across the three Gabinet entries independently of the diagnosis', async ({ page }) => {
+  const catalogueRequests = [];
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname;
+    if (/\/vilda_icd10_(pl_data|search)\.js$/.test(path)) catalogueRequests.push(path);
+  });
   await page.setViewportSize({ width: 320, height: 720 });
   const { frame, ids } = await prepareGabinet(page);
   const patientRecords = () => frame.evaluate(async patientId => ({
@@ -92,12 +97,15 @@ test('ICD-10 favorites are shared across the three Gabinet entries independently
     }
     await frame.locator('#sex').selectOption('M');
     await expectRapidChart(frame, 'OGOLNA', 96);
+    await expect(button(rapid, launch)).toBeVisible();
+    expect(catalogueRequests).toEqual([]);
 
     const dialog = await openPicker(frame, button(rapid, launch));
     const search = dialog.getByLabel('Kod ICD-10 lub nazwa', { exact: true });
     const apply = button(dialog, applyLabel);
     await expectFavorites(dialog, []);
     await expect(dialog.getByText(/Brak ulubionych rozpoznań/u)).toBeVisible();
+    expect(catalogueRequests).toEqual(['/vilda_icd10_pl_data.js', '/vilda_icd10_search.js']);
     await expect(dialog.locator('[data-icd10-code]')).toHaveCount(0);
     await expectFit(dialog, 320);
 

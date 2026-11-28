@@ -4354,8 +4354,8 @@ function Kl_przewin(cel) {
 var Kr_KATALOG = [
   { adres: "vilda_icd10_pl_data.js?v=1", jest: function () { return !!i.VildaICD10PLData; } },
   { adres: "vilda_icd10_search.js?v=1", jest: function () { return !!i.VildaICD10Search; } },
-  { adres: "vilda_icd10_picker.js?v=5", jest: function () { return !!i.VildaICD10Picker; } }
-], Kr_katalogWTrakcie = null, Kr_sekcje = [], Kr_sejfy = typeof WeakSet == "function" ? new WeakSet() : null;
+  { adres: "vilda_icd10_picker.js?v=6", jest: function () { return !!i.VildaICD10Picker; } }
+], Kr_sekcje = [], Kr_sejfy = typeof WeakSet == "function" ? new WeakSet() : null;
 function Kr_data(iso) {
   return /^\d{4}-\d{2}-\d{2}$/.test(iso || "") ? iso.slice(8, 10) + "." + iso.slice(5, 7) + "." + iso.slice(0, 4) : "brak daty";
 }
@@ -4390,32 +4390,30 @@ function Kr_usun(zakres, dto, patientId) {
     return wynik;
   });
 }
-/** Trzy pliki katalogu ICD-10 po kolei, raz na okno. false — pliku nie ma (np. offline przed pierwszym pobraniem). */
-function Kr_katalog() {
-  function komplet() { return Kr_KATALOG.every(function (p) { return p.jest(); }); }
-  if (komplet()) return Promise.resolve(true);
-  if (Kr_katalogWTrakcie) return Kr_katalogWTrakcie;
-  Kr_katalogWTrakcie = Kr_KATALOG.reduce(function (kolejka, p) {
-    return kolejka.then(function () {
-      if (p.jest()) return null;
-      return new Promise(function (gotowe, blad) {
-        var skrypt = i.document.createElement("script");
-        skrypt.src = p.adres;
-        skrypt.async = false;
-        skrypt.addEventListener("load", function () { gotowe(null); }, { once: true });
-        skrypt.addEventListener("error", function () { skrypt.remove(); blad(new Error("brak pliku " + p.adres)); }, { once: true });
-        i.document.head.appendChild(skrypt);
-      });
-    });
-  }, Promise.resolve(null)).then(function () {
-    Kr_katalogWTrakcie = null;
-    return komplet();
-  }, function (x) {
-    Kr_katalogWTrakcie = null;
+function Kr_wczytajZasob(p) {
+  if (p.jest()) return Promise.resolve(true);
+  if (!p.wTrakcie) p.wTrakcie = new Promise(function (gotowe, blad) {
+    var skrypt = i.document.createElement("script");
+    skrypt.src = p.adres;
+    skrypt.async = false;
+    function brak() { skrypt.remove(); blad(new Error("brak pliku " + p.adres)); }
+    skrypt.addEventListener("load", function () { if (p.jest()) gotowe(true); else brak(); }, { once: true });
+    skrypt.addEventListener("error", brak, { once: true });
+    i.document.head.appendChild(skrypt);
+  }).catch(function (x) {
     Ot("karta rozpoznania katalog ICD-10", x);
     return false;
-  });
-  return Kr_katalogWTrakcie;
+  }).finally(function () { p.wTrakcie = null; });
+  return p.wTrakcie;
+}
+/** Legacy opens the full catalogue in order. Home can mount its empty picker first. */
+function Kr_katalog() {
+  return Kr_KATALOG.reduce(function (kolejka, p) {
+    return kolejka.then(function (gotowe) { return gotowe && Kr_wczytajZasob(p); });
+  }, Promise.resolve(true));
+}
+function Kr_picker() {
+  return Kr_wczytajZasob(Kr_KATALOG[Kr_KATALOG.length - 1]);
 }
 /** Zmiana notatki pacjenta gdziekolwiek (historia notatek, inne urządzenie) odświeża widoczne sekcje rozpoznań. */
 function Kr_obserwuj(vault) {
@@ -7462,4 +7460,6 @@ try{return i.VildaHomePatientNative.describeLegacy([wl(payload.ghTherapyPoints),
    konwertera z tej IIFE. Celowo bez vi i Jl: dzisiejsze normy nie dostaja nowych konsumentow. */
 // Optional UI hosting capability; the pinned native editor body is unchanged.
 zs.notePresentationVersion = 1;
+zs.loadICD10Picker = Kr_picker;
+zs.loadICD10Catalogue = Kr_katalog;
 i.__vildaLabTrend=Object.freeze({render:Nl,assessments:Lh3TrendAssessments,parseNorm:Dl,formatAge:eo,loadConverter:ja});if(i.VildaAuthUI=zs,i.document)if(i.document.readyState==="loading")i.document.addEventListener("DOMContentLoaded",function(){Ei();try{Ii()}catch{}try{Wr()}catch{}try{Gh3()}catch{}},{once:!0});else{try{Ei()}catch(t){Ot("autostart boot",t)}try{Ii()}catch{}try{Wr()}catch{}try{Gh3()}catch{}}})(typeof window<"u"?window:typeof globalThis<"u"?globalThis:null);
