@@ -420,7 +420,7 @@ html.vilda-embedded .vpt-intake-diagnosis-dialog {
   opacity: 1;
   cursor: default;
 }
-@media (max-width: 460px) {
+@media (max-width: 450px) {
   .vpt-intake-diagnosis-dialog { --vpt-intake-inset: var(--space-16px); }
   .vpt-intake-diagnosis-heading,
   .vpt-intake-diagnosis-body,
@@ -440,7 +440,7 @@ html.vilda-embedded .vpt-intake-diagnosis-dialog {
   .vpt-intake-diagnosis-dialog .vpt-intake-diagnosis-actions > button { width: 100%; padding-inline: var(--space-6px); }
   .vpt-intake-diagnosis-dialog button.vpt-intake-diagnosis-remove { grid-column: 1 / -1; margin-inline-end: 0; }
 }
-@media (max-width: 365px) {
+@media (max-width: 360px) {
   .vpt-icd-favorites-heading {
     display: grid;
     grid-template-columns: minmax(0, 1fr) max-content;

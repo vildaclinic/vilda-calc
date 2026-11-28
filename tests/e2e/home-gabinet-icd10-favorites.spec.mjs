@@ -43,7 +43,7 @@ async function expectFit(dialog, viewportWidth) {
       bounds.right - node.clientLeft - rect('.vpt-intake-diagnosis-apply').right,
     ];
   });
-  const expected = viewportWidth <= 460 ? 16 : 24;
+  const expected = viewportWidth <= 450 ? 16 : 24;
   for (const inset of insets) expect(Math.abs(inset - expected)).toBeLessThanOrEqual(1);
 }
 
