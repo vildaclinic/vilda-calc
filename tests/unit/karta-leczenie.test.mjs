@@ -434,12 +434,12 @@ describe('P-KARTA-LECZENIE — biała lista zakładek i przywracanie (A.3)', () 
     expect(AUTH).toMatch(/restoreTab:function\(ct\)\{[^}]*ua\(Kl_zakladka\(ct,KlL\)\|\|"antro"\)\}/);
     const przelacznik = fragment('function ua(ct)', 'KlL&&KlL.zakladka.addEventListener("click"');
     expect(przelacznik).toContain('[Et,KlL&&KlL.zakladka,Bt,pt,kt,GdLabTab,CarePatientTab].filter(Boolean)');
-    expect(przelacznik).toContain('[Nt,KlL&&KlL.tresc,Ct,sa,ca,GdLabHost,CarePatientHost].filter(Boolean)');
-    expect(AUTH).toContain('KlL&&KlL.zakladka.addEventListener("click",function(){ua("leczenie");ia({screen:"card",patientId:t,tab:"leczenie"})})');
+    expect(przelacznik).toContain('[Nt,KlL&&!HomePatientRequested&&KlL.tresc,Ct,sa,ca,GdLabHost,CarePatientHost].filter(Boolean)');
+    expect(AUTH).toContain('KlL&&KlL.zakladka.addEventListener("click",function(){ua("leczenie");HomeTab({screen:"card",patientId:t,tab:HomePatientRequested?"treatment":"leczenie"})})');
   });
 
   it('bloki leczenia nie stoją już nad paskiem zakładek: Karta składa paski, pasek zakładek, Status i „Leczenie”', () => {
-    expect(AUTH).toContain('KlL?KlL.paski:null,Ft,Nt,KlL?KlL.tresc:null,Ct,');
+    expect(AUTH).toContain('KlL?(HomePatientRequested?KlL.tresc:KlL.paski):null,Ft,Nt,KlL&&!HomePatientRequested?KlL.tresc:null,Ct,');
     expect(AUTH).not.toContain('function(){try{return wl(s.ghTherapyPoints)}catch{return null}}()');
   });
 
@@ -1358,8 +1358,10 @@ describe('P-KARTA-LECZENIE, etap 3 — stan widoku, odnośniki i karta, która s
   });
 
   it('showPatientCard: widokGh do Kl_leczenie, Siatki bez trendu przy karcie z „Trendem dawki”, przewinięcie po otwarciu; notatka GH „↗ Trend dawki / punkt GH”', () => {
-    expect(AUTH).toContain('user:m,widokGh:r&&r.widokGh,zakladka:at(Kl_IKONA,"Leczenie"),tlo:GdTlo}),Kg_opcje=r=Kg_opcjeKarty(r,KlL),Ft=');
-    expect(AUTH).toContain('ua(Kl_zakladka(ct,KlL)||"antro")}};Kg_poOtwarciu(KlL,r);');
+    const opcje = fragment('KlL=Kl_leczenie({', '),Kg_opcje=r=Kg_opcjeKarty(r,KlL),Ft=');
+    expect(opcje).toContain('user:m,widokGh:r&&r.widokGh,');
+    expect(opcje).toContain('zakladka:at(Kl_IKONA,"Leczenie"),tlo:GdTlo}');
+    expect(AUTH).toContain('ua(Kl_zakladka(ct,KlL)||"antro")}};}Kg_poOtwarciu(KlL,r);');
     expect(AUTH).toContain('text:"\\u2197 Trend dawki / punkt GH"');
     expect(AUTH).not.toContain('Siatki / punkt GH');
     expect(AUTH).toContain('typeof Gr=="function"&&r.ghPointId?Gr(h,r.ghPointId):se(h,null,null,{activeTab:"leczenie",widokGh:"trend"})');

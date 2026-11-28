@@ -32,6 +32,10 @@ const PODSTAWOWE_E2E = [
   // Uruchomienie aplikacji i nawigacja na komputerze i telefonie.
   'application.spec.mjs',
   'mobile.spec.mjs',
+  // Szybka ścieżka i bezpieczna obsługa zapisanych wizyt w nowym Gabinecie.
+  'home-gabinet-rapid.spec.mjs',
+  'home-gabinet-overview.spec.mjs',
+  'home-gabinet-visit-trash.spec.mjs',
   // Obliczenia i interpretacja kliniczna w rzeczywistym interfejsie.
   'klirens-stage1-egfr.spec.mjs',
   'lab-puberty-clinical-context.spec.mjs',
@@ -51,16 +55,22 @@ const PODSTAWOWE_E2E = [
   'pwa-strony-offline.spec.mjs'
 ];
 
-/** Stałe scenariusze i pliki testowe dodane lub zmienione względem bazy PR-a. */
-export function wybierzPlikiPR(pliki, baza, katalogRepozytorium = korzen) {
-  const git = (args) => execFileSync('git', args, { cwd: katalogRepozytorium, encoding: 'utf8' });
+/** Pliki spec dodane lub zmienione względem dokładnej bazy uruchomienia. */
+export function zmienionePlikiE2E(baza, katalogRepozytorium = korzen) {
+  const git = (args) => execFileSync('git', args, {
+    cwd: katalogRepozytorium, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']
+  });
   const commit = git(['rev-parse', '--verify', '--end-of-options', `${baza}^{commit}`]).trim();
   const katalog = 'tests/e2e/';
-  const zmienione = git(['diff', '--name-only', '--no-renames', '--diff-filter=ACMRT', '-z', commit, 'HEAD', '--', katalog])
+  return git(['diff', '--name-only', '--no-renames', '--diff-filter=ACMRT', '-z', commit, 'HEAD', '--', katalog])
     .split('\0')
     .filter((plik) => plik.endsWith('.spec.mjs'))
     .map((plik) => plik.slice(katalog.length));
-  const wybrane = new Set([...PODSTAWOWE_E2E, ...zmienione]);
+}
+
+/** Stałe scenariusze i pliki testowe dodane lub zmienione względem bazy PR-a. */
+export function wybierzPlikiPR(pliki, baza, katalogRepozytorium = korzen) {
+  const wybrane = new Set([...PODSTAWOWE_E2E, ...zmienionePlikiE2E(baza, katalogRepozytorium)]);
   const widziane = new Set(pliki.map((p) => p.plik));
   const brak = [...wybrane].filter((plik) => !widziane.has(plik));
   if (brak.length) throw new Error(`Playwright nie widzi wybranych plików E2E: ${brak.join(', ')}`);

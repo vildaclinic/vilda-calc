@@ -1,0 +1,505 @@
+# Nowa strona główna — wdrażanie etapami
+
+Decyzja właściciela z 2026-11-15: realizować zaakceptowaną makietę na osobnej
+gałęzi `agent/nowa-strona-glowna` i udostępniać podgląd pod osobnym adresem.
+Produkcja nadal pochodzi z `audyt`. Pierwsza baza: `28ee1c3e`.
+
+Decyzja właściciela z 2026-11-28: podgląd jest odebrany; dalsze poprawki
+i usprawnienia powstają na bieżąco. Kod wchodzi do `audyt` w dwóch PR-ach:
+najpierw cała integracja z wyłączonymi przełącznikami podglądu (zwykłe wejście
+zachowuje dotychczasowy widok, zmiany działające bez przełączników wchodzą do
+produkcji), potem osobny PR włączający nowy interfejs. Procedura i uzasadnienie:
+`GITHUB_WORKFLOW.md`, „Nowa strona główna”. Opisy przyrostów poniżej mówią
+o „podglądzie” w znaczeniu: z włączonymi przełącznikami.
+
+## Ustalony kierunek
+
+- Góra kontenera: wariant **Karta wizyty**; formularz **Dwie kolumny**.
+- Telefon: **Równe pola**, jedna linia wizyty, daty i historii, bez dużego
+  tytułu „Ocena pacjenta”. Tablet i telefon bez sztucznie pustych kart.
+- Oryginalne podsumowanie **Wyniki/Siatka** zachowuje renderer, zakładki,
+  dane i miniaturę SVG. Docelowo wyniki profesjonalne bez przełącznika trybu.
+- Formularz zawiera imię i nazwisko oraz równe przyciski czyszczenia i
+  kopiowania podsumowania. Kontekst zespołu Downa pochodzi z karty pacjenta.
+- Wybór siatek referencyjnych jest listą rozwijalną jak w zatwierdzonej
+  makiecie. Świadome odstępstwa wizualne i interakcyjne wymagają wcześniejszego
+  uzgodnienia z właścicielem; nie zastępujemy samodzielnie rodzaju kontrolki.
+- Dodatkowe dane w jednakowych oknach z animacją otwierania 180 ms, zgodnie
+  z makietą. Wybrane 300 ms dotyczy nawigatora historii wizyt. Obie animacje
+  respektują ograniczenie ruchu. Formularze pozostają w dokumencie właściciela.
+- Cztery główne karty na desktopie mają jednakowy rozmiar; ich zakładki nie
+  zmieniają wysokości. Rozszerzenie następuje wyłącznie przez jawną akcję.
+- Dokumenty to jeden punkt wyboru generatorów, dostępny z istniejącego menu.
+- Historia wizyt jest domyślnie tylko do odczytu. Wybór wizyty nie wczytuje
+  jej do formularza i nie odrzuca bieżących zmian.
+
+## Etapy
+
+1. Podstawa układu, środowisko podglądu i wspólne zasady interakcji.
+2. Dokończenie formularza i podsumowania oraz zachowania na małych ekranach.
+3. Dane pokwitaniowe i okołoporodowe, z istniejącym wyliczaniem SGA.
+4. Zaawansowane obliczenia wzrostowe, metody i analiza trajektorii.
+5. Zalecenia dietetyczne wraz z drogą do normy BMI.
+6. Karta pacjenta i Przypomnienia.
+7. Pozostałe narzędzia i wspólny wybór dokumentów/siatek.
+8. Automatyczne powiązanie nowych notatek, badań i wpisów w planach z otwartą wizytą.
+9. Historyczny kontekst leczenia i rozróżnienie informacji bieżących.
+10. Przestrzenny nawigator wizyt i ich szczegóły.
+
+Trwałe identyfikatory wizyt są już wdrożone przez PR #958. Historia opiera się
+na `VildaVault.getPatientVisits(patientId)`, a nie na ponownym grupowaniu
+rekordów wyłącznie po dacie: dwie jawnie rozpoczęte wizyty jednego dnia
+zachowują odrębność. Zobacz `PATIENT_VISITS.md`.
+
+## Pierwszy przyrost interfejsu
+
+`vilda_home_workspace.js` i `.css` są czytelnymi źródłami wykonywanymi bez
+kompilacji. Warstwa jest aktywna wyłącznie przy jawnej fladze
+`window.__VILDA_HOME_WORKSPACE_PREVIEW__ === true`, ustawianej przez eksport
+podglądu. Zwykłe wejście do aplikacji zachowuje dotychczasowy widok.
+
+Moduł przenosi oryginalne węzły pól i przycisków w obrębie `index.html`.
+Nie klonuje formularza, nie zmienia kolektorów i nie zapisuje stanu pacjenta.
+Zachowuje również obecną datę urodzenia, tygodnie u niemowląt i reguły
+tożsamości pacjenta, których starsza makieta nie odzwierciedlała w całości.
+
+Na tym etapie przycisk historii otwiera istniejący podgląd tylko do odczytu.
+Dolne moduły i formularz pokwitania pozostają w dotychczasowej postaci do
+odpowiednich etapów. Podgląd aplikacji nie jest deklaracją ukończenia makiety.
+
+## Drugi przyrost — formularz i natywne podsumowanie
+
+Góra kontenera odwzorowuje „Kartę wizyty”: tytuł, wyśrodkowany kontekst daty
+i przycisk historii. Formularz oraz podsumowanie zajmują dwie kolumny powyżej
+850 px, a na tablecie do 850 px układają się pionowo i zachowują naturalne
+wysokości. Telefon do 600 px ma zwartą górę, równe pola i przyciski „Wyczyść”
+oraz „Skopiuj wyniki”. Daty urodzenia, tygodnie niemowląt, komunikaty błędów
+i zasady edycji tożsamości pozostają natywne.
+
+Lista rozwijalna OLAF / OLA, Palczewska, WHO odwzorowuje makietę. Oryginalny
+`dataToggleContainer` z radiami pozostaje niewidocznym nośnikiem stanu w tym
+samym formularzu: zachowuje słuchacze, wybór ręczny i natywne reguły dostępności.
+Lista wyłącznie odczytuje `checked`/`disabled`, a wybór użytkownika wywołuje
+kliknięcie oryginalnego radia. Nie ma własnych progów wieku ani stanu do zapisu.
+Nie posiada ID ani nazwy; jej własne zdarzenia są zatrzymywane przed
+dokumentowym autosave, zaś natywne zdarzenia radia przechodzą zwykłą drogą.
+Po potwierdzeniu
+rzeczywistego dostępu lekarskiego oraz zakończeniu odtwarzania widok używa
+natywnego przełącznika do ustawienia wyników profesjonalnych i dopiero wtedy
+ukrywa kontrolkę trybu oraz etykiety PRO. To zmiana preferencji prezentacji,
+nie uprawnień konta. Starszy zapis standardowy otrzymuje profesjonalny tryb
+wyświetlania bez zmiany jego wartości klinicznych.
+
+Kopiowanie respektuje zarówno dostępność natywnego przycisku, jak i
+`CARD_VISIBILITY.metabolicSummaryBtn`; widoczna sekcja zaleceń dietetycznych
+nie wystarcza do odblokowania kopiowania. Przy wyłączonym przez użytkownika
+przycisku pozostaje jedna akcja czyszczenia.
+
+Renderer podsumowania, zakładki i pojedynczy SVG pozostają oryginalne.
+Natywna geometria nadal odpowiada za dopasowanie wysokości na desktopie.
+Obecne reguły porównania z poprzednim pomiarem zachowują osobny widok;
+docelowa polityka samego konsensusu oraz współistnienia bieżącego podsumowania
+i porównania należy do etapu 4. Okna pokwitania i danych okołoporodowych
+należą do etapu 3.
+
+## Trzeci przyrost A — robocze dane pokwitaniowe
+
+Przycisk danych pokwitaniowych otwiera w podglądzie krótkie okno oceny
+bieżącej wizyty, bez zakładek i wywiadu. G/Th i P są oddzielnymi listami
+rozwijalnymi. Data pozostaje datą otwartej wizyty. Objętość jąder udostępnia
+obecnie etap 4 w danych zaawansowanych (decyzja właściciela 2026-11-16).
+Wspólny renderer zachowuje dotychczasowe opisy i ściągi;
+pozostałe miejsca korzystające z niego zachowują swoje obecne kontrolki.
+
+Wejście do okna jest kafelkiem z zatwierdzonej makiety: dwuwierszowa nazwa,
+ikona powiększenia i stan uzupełnienia, w połowie szerokości pary skrótów.
+Na telefonie kafelek ma zwartą wysokość zależną od treści. Natywne odświeżenie
+etykiety korzysta z tej prezentacji wyłącznie w podglądzie; zwykły formularz
+i DocPro zachowują dotychczasowy przycisk. Opis ocen wcześniejszych lub
+wymagających sprawdzenia pochodzi z istniejącego renderera, bez zmiany oceny.
+
+Pola okna są szkicem bez identyfikatorów i nazw kanonicznych pól. Zdarzenia
+szkicu kończą się przed dokumentowymi słuchaczami autosave. Otwarcie i
+anulowanie nie zapisują sesji, nie przydzielają wizyty i nie zmieniają
+pochodzenia oceny. „Zastosuj dane pokwitaniowe” przekazuje kompletny zestaw
+ocen do natywnego stanu w jednej operacji. Objętość pozostaje w dotychczasowym
+zapisie zaawansowanym; to okno jej nie edytuje. Wiek początku pokwitania,
+dane menarche, KOWD i GnRHa pozostają w dotychczasowym zapisie, poza edytorem
+bieżącego badania. Ich udostępnienie w nowych miejscach jest osobnym etapem;
+zmiana okna ich nie usuwa ani nie przepisuje.
+
+Krzyżyk, Escape, kliknięcie tła i Wstecz wymagają potwierdzenia odrzucenia
+zmienionego szkicu. Zmiana konta, pacjenta, wizyty lub bazowych danych
+unieważnia szkic. Okno ma rozmiar i animację 180 ms z makiety; ustawienie
+ograniczonego ruchu wyłącza animację. Powłoka wykrywa otwarte okno w ramce
+i chowa zasłaniający je dock. Po zwykłym zamknięciu wraca fokus przycisku.
+
+Dane okołoporodowe i integracja SGA stanowią osobny przyrost 3B.
+
+## Trzeci przyrost B — dane okołoporodowe i SGA
+
+Drugi równy kafelek formularza otwiera okno danych okołoporodowych. Oba
+edytory korzystają z tego samego szkieletu okna, geometrii, animacji i stopki.
+Okno zawiera wiek ciążowy w tygodniach i dniach oraz masę, długość i obwód
+głowy przy urodzeniu. Płeć pochodzi z formularza pacjenta. Stan kafelka
+rozróżnia brak danych, dane częściowe i dane pozwalające obliczyć SGA.
+Pola tego okna układają się na telefonie w jednej kolumnie, zgodnie z makietą;
+główny formularz zachowuje swój osobny układ „Równe pola”.
+
+Wynik aktualizuje się w szkicu bez tworzenia zapisu. Wybór Niklasson,
+INTERGROWTH-21st i Malewski oraz ich porównanie wykorzystują dokładnie
+natywną prezentację DocPro. Mechanicznie wydzielone funkcje pozostają w
+`sga_birth_module.js`; nie zmieniono wzorów, norm, progów, jednostek ani
+zaokrągleń. Czternaście przypadków sprzed wydzielenia utrwala kompletny HTML,
+komunikaty i ocenę. Arkusz wyników jest odtwarzalnym podzbiorem oryginalnego
+arkusza DocPro (`node tools/build-sga-result-styles.mjs --check`). Zmniejszenie
+inwentarza stylów JS z 20 do 11 wynika z usunięcia dziewięciu powtórzeń
+ukrywania wyniku z gałęzi walidacji, obsługiwanych teraz w jednym miejscu.
+
+Zapis zatwierdza wyłącznie kanoniczne `birth`, wspólne z kartą SGA w DocPro.
+Osobne `perinatal` Karty pacjenta i jego dodatkowy wywiad pozostają nietknięte;
+zachowujemy dotychczasowe ostrzeżenie o rozbieżności. Gdy `birth` jest
+nieobecne, okno może wyświetlić pomiary z `perinatal` jako szkic. Jawnie
+zapisane puste `birth` nie jest ponownie wypełniane przy otwarciu.
+
+Zapis korzysta z istniejących zabezpieczeń kolektora i sesji. Tylko jawnie
+zatwierdzona wartość uzyskuje prawo edycji `birth`, powiązane z kontem,
+pacjentem, wizytą, generacją wczytania i sesją vaulta. Późniejsza obca zmiana
+globalnej zmiennej nie dziedziczy tego prawa. Nie powstaje automatycznie
+wersja pacjenta w vault; tworzy ją dotychczasowy zapis pacjenta. Anulowanie,
+odrzucenie szkicu i odczyt pozostają bez skutków zapisu. Dane częściowe można
+zachować, ale bez fikcyjnej oceny SGA. Niezmieniony wynik zachowuje oryginalną
+datę obliczenia. Wszystkie zmiany interfejsu pozostają opt-in.
+
+Nowy pomiar przed pierwszym zapisem pacjenta zachowuje dane SGA po F5.
+Dotyczy to również pomiaru bez wpisanego imienia i nazwiska.
+Gdy natywny start pozostawia pola odtworzone przez `sharedUserData`, importer
+odzyskuje tylko niezainicjalizowane `birth`: jednorazowo, przed edycją,
+z niezmienionej sesji i z kontrolą konta, klucza, panelu, ramki oraz zgodności
+imienia/nazwiska, płci, daty urodzenia i dostępnych pomiarów. Nie wczytuje przy
+tym całego starego formularza ani nie tworzy wizyty. Osobne testy sprawdzają
+odmowę po zmianie danych, właściciela lub sesji. Po czyszczeniu przycisk wraca
+do aktywności po rzeczywistym końcu natywnej blokady; jej czas pozostaje ten sam.
+
+## Czwarty przyrost — zaawansowane obliczenia wzrostowe
+
+`vilda_home_growth.js` jest czytelnym, wykonywanym bez kompilacji modułem opt-in.
+Na stronie głównej pokazuje zwartą kartę z tempem wzrastania, MPH i wiekiem
+kostnym. Desktop zachowuje wysokość 352 px z makiety; tablet i telefon używają
+naturalnej wysokości. Edycja i analiza otwierają wspólne okno o dotychczasowej
+geometrii i animacji, z zakładkami **Analiza / Dane i pomiary / Prognozy**.
+Po aktualizacji PWA i odtworzeniu sesji gotowość przycisków jest ponownie
+sprawdzana również wtedy, gdy ostatnia natywna blokada znika bez zdarzenia.
+To odświeżenie dotyczy wyłącznie dostępności UI, bez obliczeń i zapisu danych.
+
+Decyzja właściciela z 2026-11-16: pytanie o objętość jąder jest wyłącznie
+w danych zaawansowanych. Opis wyjaśnia zastosowanie w profilu KOWD/CDGP
+i interpretacji prognoz oraz odrębność od G Tannera. Kanoniczny węzeł
+`advTesticularVolume`, opcje i zapis `advanced.testicularVolume` pozostają
+te same. Nie ma migracji ani zerowania wcześniej zapisanych wartości.
+Kafelek pokwitania opisuje samą ocenę G/Th/P, a nie wywiad z innego okna.
+
+Pola, dane rodzinne, wywiad i historyczne pomiary są szkicem bez kanonicznych
+ID i nazw. Zdarzenia szkicu nie docierają do dokumentowego autosave. Otwarcie,
+zakładki i anulowanie nie liczą ani nie zapisują danych klinicznych. Zastosowanie
+najpierw sprawdza ważność konta, klucza vaulta, pacjenta, wizyty, generacji
+wczytania i całego bazowego zestawu wejść. Zmiana właściciela unieważnia szkic;
+zapis faktów ma również kontrolę po synchronicznym powiadomieniu odbiorców.
+
+Zatwierdzenie uzupełnia dotychczasowe pola i powiadamia natywne słuchacze.
+Istniejące wiersze pomiarów zachowują węzły, metadane, adnotacje i tożsamość
+synchronizacji. Dodawanie i usuwanie przechodzi przez dotychczasowe akcje,
+łącznie z powiązaniem ze Szacowanym spożyciem. Wiersze terapii GH są tylko
+do odczytu. Zapis w vault pozostaje osobną akcją lekarza; zamknięcie okna
+zatwierdza sesję, a nie tworzy automatycznie wersji pacjenta.
+
+Widoki analityczne kopiują wyłącznie już wyrenderowane wyniki natywnego
+`advResults`: trajektorię i tę samą kartę metod z uzasadnieniem, przedziałami
+oraz ograniczeniami. ID kopii są odrębne od kanonicznych. Nie ma drugiej ścieżki
+obliczeń, nowych norm, progów, współczynników ani danych demonstracyjnych
+udających wynik. Niezastosowany szkic zasłania wyniki i wyłącza eksport.
+Raport korzysta z istniejącego generatora. Skrót „Generuj siatki” i wejście
+z Dokumentów pacjenta prowadzą do tego samego edytora ustawień i adnotacji.
+
+Podsumowanie strony głównej zachowuje tylko linie konsensusu rozpoznane
+przez natywne `linieKonsensusu()`, również przy nazwie pojedynczej metody.
+Pozostałe metody są dostępne w oknie zaawansowanym. Nie zmienia to źródłowych
+linii kopiowania ani prezentacji DocPro; brak konsensusu nie jest zastępowany
+samodzielnie wybraną metodą. Pełny opis źródeł: `ZRODLA_ARTEFAKTOW.md`.
+
+### Przyjęty wariant A2 — 17 listopada 2026
+
+Dane rodzinne i aktualny wiek kostny są nad tabelą historycznych pomiarów.
+Tabela pokazuje najnowsze pomiary na górze; kolejność kanonicznych węzłów
+pozostaje niezmieniona. Warunki interpretacji i początek dojrzewania z wywiadem
+są domyślnie zwinięte. Na telefonie tabela przechodzi w zwarte grupy pól.
+
+Analiza pokazuje wykres surowych pomiarów, trzy natywne karty trajektorii obok
+oraz kontekst tempa, MPH i wieku kostnego poniżej. Pełny natywny opis odcinków
+pozostaje w szczegółach. Model jest przekazany wyłącznie jako metadane DOM
+z tego samego renderowania, bez ponownego analizowania i bez kontekstu konta.
+Wykres wartości nie zastępuje siatki centylowej.
+
+Prognozy eksponują natywny konsensus i kontekst. Zakresy metod używają wartości
+publikacyjnej i jej natywnego błędu; nie oznaczają przedziału ufności konsensusu.
+Przy obciętym wyniku pozostaje sam punkt z pełnym dotychczasowym opisem zakresu.
+Wykluczenia, korekty, wiarygodność i ograniczenia metod pozostają z oryginalnego
+renderera. Nie ma dodatkowego wykluczania wyników przez nowy widok.
+
+Akcja punktu GH osadza dotychczasowy formularz w tym samym wspólnym oknie.
+Zapis przechodzi przez natywnego aktora VildaGhPunktZWiersza / VildaGhPunkty;
+nie ma kopiowania reguł dawkowania ani osobnego modelu punktów. Powrót do pomiarów
+czeka na import wiersza terapii i dokładną zgodność listy GH z natywną sesją.
+W razie potrzeby używa istniejącego zapisu sesji z kontrolą właściciela i gotowości,
+bez wymuszania zapisu. Zwykłe zamknięcie czeka na potwierdzenie; zmiana właściciela
+lub blokada nadal zamyka okno. Zapisane punkty pozostają tylko do odczytu,
+z przejściem do DocPro po jawnej akcji. Anulowanie punktu nie zmienia danych.
+
+Komentarze, strzałki, układ PDF Palczewskiej (2 A4 pion / 1 A4 poziom) i tryb
+publikacji są dostępne w jednym oknie „Generuj siatki”, również z Dokumentów.
+Są szkicem z jawnym zastosowaniem. Generowanie i oba kreatory wywołują istniejące
+przyciski, ich kwalifikację i kontekst. Okno nie wprowadza nowych generatorów,
+interpretacji zakresu wieku, danych ani schematu zapisu. Ten skrót nie oznacza
+zakończenia późniejszego etapu przebudowy całego centrum Dokumentów.
+
+## Piąty przyrost — zalecenia dietetyczne i Droga do normy BMI
+
+`vilda_home_diet.js` i `.css` dodają kartę zaleceń do istniejącej grupy głównych
+kart. Desktop zachowuje 352 px i wspólną wysokość z kartą wzrastania; przy
+tej samej granicy 850 px tablet i telefon przechodzą na naturalną wysokość.
+Dwa równe skróty prowadzą do założeń energetycznych oraz kopiowania i PDF.
+Podgląd drogi BMI pojawia się wyłącznie, gdy istnieje bieżący natywny moduł
+tej drogi. Nie jest odtwarzany przez nowy próg BMI ani przez przykładowe liczby.
+
+Wspólne okno zachowuje dotychczasowy rozmiar, animację i stopkę. Zaakceptowane
+rozwinięcie A1 prowadzi pionowo przez założenia, skrócony plan BMI, domyślnie
+zwinięte elementy dokumentu, podsumowanie planu i akcje dokumentów. Pełne
+obliczenia pozostają dostępne w rozwijanych szczegółach. Ostrzeżenia, kwalifikatory
+celu, energii i czasu oraz uwagi interpretacyjne zachowują treść modułów źródłowych.
+Nie przywracamy usuniętego wcześniej generatora SMART.
+
+Podsumowanie A1 jest wyłącznie odczytem aktualnych wyborów i istniejącego wyniku.
+Cel, szacunek czasu, kaloryczność, kontrola i uwagi są kopiami źródłowych węzłów;
+widok nie wywołuje modelu PDF ani nie przelicza danych. Zachowuje znak ≤, jednostki
+i opis górnej granicy energii, odróżnia utrzymanie masy od granicy normy oraz
+nie przedstawia masy rówieśnika jako celu leczenia. Niezastosowany szkic ukrywa
+wyniki i pozostawia tylko odczyt wyborów. Nieobecny wynik nie otrzymuje wymyślonej
+wartości ani terminu. U młodszych dzieci bez wyrenderowanej Drogi do normy BMI
+pozostaje odczyt istniejącego wyniku modułu energetycznego.
+
+Podgląd wygenerowanych zaleceń otwiera drugie okno o tych samych wymiarach.
+Jego otwarcie i zamknięcie nie generuje dokumentu, nie kopiuje tekstu i nie
+zapisuje pacjenta; powrót zachowuje położenie oraz dane głównego okna. Zmiana
+właściciela, przywrócenie danych lub blokada sejfu zamyka oba widoki. Podsumowanie
+ekranowe nie jest nową stroną, sekcją ani załącznikiem PDF. Aktor, szablony,
+style i treść dotychczasowych PDF-ów pozostają niezmienione.
+
+Pola i wybory ruchu są szkicem bez kanonicznych ID, nazw i delegowanych akcji
+modułów źródłowych. Otwarcie, zamknięcie i anulowanie nie zapisują danych ani
+nie kopiują tekstu. Jawne zastosowanie korzysta z oryginalnych pól i akcji,
+łącznie ze strategią, celem własnym, PAL, dietą i preferencją ruchu. Lista diet
+oraz dostępność celu i flag pochodzą z bieżących natywnych kontrolek. Ukryty
+lub wyłączony wariant nie otrzymuje dostępności na podstawie własnej reguły
+nowego interfejsu. Przy niezastosowanych założeniach wyniki i eksport są
+wstrzymane, aż moduły natywne przeliczą zatwierdzony zestaw.
+
+Oryginalne węzły pozostają w tym samym dokumencie. Ich osobne niewidoczne
+opakowanie zachowuje własne style bramek, instancje i słuchacze; zmiany układu
+w `reposition.js` nie odrywają formularza od otwartego okna. Sam kontener
+`metabolicSummarySection` nadal obsługuje dostępność kopiowania głównego
+podsumowania. Stan ruchu pozostaje dotychczasową preferencją modułu
+`VildaBmiJourney`, a pola planu używają istniejącej sesji i zapisu pacjenta.
+Nie ma migracji, nowego modelu planu ani automatycznej wersji pacjenta.
+
+Ważność szkicu i wyniku obejmuje konto, sesję vaulta, pacjenta, wizytę,
+generację wczytania, pomiary, referencję i populację, historyczne pomiary,
+spożycie energii, założenia norm żywieniowych oraz natywne ustawienia planu.
+Zmiana źródła unieważnia poprzedni wynik. Odczyt oryginalnych pól jest
+uporządkowany według ID, aby przeniesienie węzłów po obrocie urządzenia nie
+udawało zmiany danych. Zamknięte zalecenia poprzedniego pacjenta nie są źródłem
+nowego podsumowania ani dokumentu.
+
+Generowanie i kopiowanie to jawne akcje. Przycisk generowania zachowuje
+dotychczasową semantykę natywnego generatora, który jednocześnie kopiuje tekst.
+PDF korzysta z tego samego aktora i dokumentu. Opcjonalny strażnik zadania
+wiąże nowy eksport z instancją otwartego okna i jego danymi również podczas
+oczekiwania na biblioteki, układ i obraz strony. Zwykłe wywołania aktora bez
+tego argumentu zachowują dotychczasowe działanie; nie zmieniają się treść,
+wartości, algorytmy, progi ani schemat zapisu.
+
+Arkusz kopii BMI jest mechanicznie wyprowadzony z natywnego `ensureStyles()`:
+`node tools/build-home-diet-bmi-styles.mjs` sprawdza odtwarzalność. Selektory
+są ograniczone do kopii w oknie, a dotychczasowe kolory, ostrzeżenia i reguły
+mediów pozostają źródłowe. Zgodnie z istniejącą zasadą P-STYLE 4b stale włączona
+skórka jest bazą: jej dwanaście zwycięskich wartości zastępuje martwe wartości
+zapasowe w kopii arkusza, bez nowych nadpisań ani zmiany wyglądu.
+Drobna poprawka pól list rozwijalnych ogranicza
+wyłącznie wyciek ich szerokości wewnętrznej w WebKit; nie przycina treści
+wyniku ani ostrzeżeń.
+
+## Karta pacjenta — dokumentacja obok obliczeń wzrostowych
+
+Rzeczywista kolejność DOM to Obliczenia wzrostowe → Karta pacjenta →
+Zalecenia dietetyczne. Na desktopie Karta pacjenta zajmuje prawe miejsce
+pierwszego rzędu, a zalecenia lewe miejsce drugiego. Zakładki Badania,
+Plan opieki i Notatki zachowują stałą wysokość 352 px przy szerokości aplikacji powyżej 1024 px.
+Na tablecie i telefonie wszystkie trzy karty mają naturalną wysokość;
+pojedyncza kolumna zaczyna się przy 850 px. Obsługa istniejącej karty
+Przypomnień należy do dalszego przyrostu.
+
+Podgląd czyta dokumentację wczytanego pacjenta. Liczba badań pochodzi z
+natywnej historii; do trzech pokazanych wierszy pochodzi z jednej rzeczywistej
+daty i tego samego rodzaju daty. Zachowane są zapisane normy, ostrzeżenia,
+jednostki i znaczenie daty wpisu lub kontroli. Plan może być zakończony;
+stan i najbliższy termin pochodzą z istniejącej prezentacji. Notatki obejmują
+te same wpisy ogólne i kliniczne co aktualna Karta pacjenta. Wyniki badań
+nie są dublowane w Notatkach. Niepowodzenie odczytu ma osobny stan ponowienia.
+
+Powiększenie otwiera wspólne okno. Badania i Plany korzystają z natywnych
+komponentów. Notatka zachowuje cały natywny edytor, jego czyste anulowanie,
+kontrolę konfliktów oraz zapis. SGA pokazuje zapisaną ocenę z dokumentacji;
+edycja danych okołoporodowych pozostaje w swoim dotychczasowym oknie.
+Zmiana konta, pacjenta, wizyty, ponowne wczytanie albo blokada unieważnia
+odczyty i usuwa odszyfrowaną treść. Opis oczekującego wyniku sprawdza
+aktualność również po asynchronicznym odczycie, bezpośrednio przed natywnym
+zapisem. Wstecz zamyka najwyższe okno przez jego oryginalną akcję anulowania.
+
+Przyrost obejmuje włączenie zatwierdzonych zmian `audyt` do integracji przed
+nową warstwą UI. Dotyczy to także aktualnego natywnego zapisu notatek i wejścia
+do przelicznika badań. Własna warstwa przebudowy nie zmienia obliczeń,
+interpretacji, dawek ani dokumentów PDF. Eksporter odłącza zarówno dawny adres
+Workera, jak i aktualną domenę synchronizacji; kontrola końcowa sprawdza oba.
+
+## Podgląd i odbiór
+
+Podgląd jest osobnym eksportem z gałęzi roboczej, z własnym pochodzeniem
+sieciowym i fikcyjnymi danymi. Ustawienia demonstracyjne nie są ładowane
+przez aplikację produkcyjną. Eksport ma odłączone usługi produkcyjne;
+osobny adres bez takiej blokady nie byłby wystarczający.
+
+Zmiany trafiają przez PR do gałęzi integracyjnej. Każdy przyrost przechodzi
+kontrole swojej dokładnej wersji, w tym testy przechowywania danych i
+zachowania interfejsu. Procedura GitHub i wersjonowania:
+`GITHUB_WORKFLOW.md`, sekcja nowej strony głównej.
+
+Odbiór całego rozwiązania nastąpił 2026-11-28. Gałąź wydania scala aktualne
+`audyt`, przelicza wersje względem niego i ponownie sprawdza cały wynik
+(`GITHUB_WORKFLOW.md`, „Gałąź wydania (PR 1)”). Nie zmieniamy wzorów ani
+interpretacji medycznych w ramach przebudowy układu.
+
+Samo scalenie modułu opt-in nie zmienia domyślnego widoku. Drugi PR musi jawnie
+włączyć docelowy interfejs w zwykłym wejściu aplikacji i sprawdzić ten wariant
+bez demonstracyjnego bootstrapu. Eksporter, fikcyjne konto i blokada usług są
+wyłącznie narzędziami podglądu.
+
+Nowy JS i CSS strony głównej korzystają z istniejącego, sprawdzanego po SHA
+pakietu transportowego UI wizyt. Bieżący inwentarz pakietu określa `runtime/visit-ui-precache/manifest.json`;
+każdy zasób nadal ma własny wersjonowany adres i niezmienioną treść w pamięci offline.
+Historyczny pakiet pozostaje dostępny. Pozwala to zachować dotychczasowy limit
+600 żądań podczas instalacji PWA, bez usuwania zasobów ani rozluźniania testów.
+W `audyt` historia pakietu obejmuje archiwa opublikowane w produkcji; archiwa
+publikowane wyłącznie pod adresem podglądu zostają w historii gałęzi integracyjnej.
+
+
+## Przypomnienia wybranego pacjenta
+
+Czwarta karta, obok Zaleceń dietetycznych, korzysta z oryginalnego hosta
+`#remindersInline` i natywnego kontrolera. Zgodnie z decyzją właściciela
+pokazuje sprawy wybranego pacjenta, także z przyszłymi terminami. Na stronie
+głównej mieszczą się dwa wpisy oraz pełny licznik; powiększenie udostępnia
+zakładki Do wykonania, Historia i Plany. Wszystkie cztery karty mają na
+komputerze tę samą wysokość. Tablet i telefon zachowują wysokość wynikającą
+z treści. Globalny dzwonek nadal obejmuje całe konto i zachowuje dotychczasowe
+reguły terminów oraz wyszukiwanie.
+
+Warstwa `vilda_home_reminders_runtime.js` odpowiada za umieszczenie karty oraz
+życie kontekstu konta, pacjenta i wizyty. Kontroler wiąże z nim odczyty,
+historię, plany, formularze oraz powroty z edycji. Zmiana kontekstu usuwa
+odszyfrowaną treść i zamyka należące do niego okno w powłoce. Operacja zapisu
+już przekazana natywnemu sejfowi może dokończyć zapis do pierwotnego pacjenta;
+nie zostaje przekierowana na nowego pacjenta ani nie odtwarza starego okna.
+
+`vilda_home_reminders.js` / `.css` odpowiadają za prezentację istniejących
+węzłów. Formularze, paginacja, błędy, ponawianie i zapisy nadal należą do
+natywnego modułu. Nie powstaje drugi magazyn przypomnień. Domyślny widok
+aplikacji poza opt-in przebudowy zachowuje dotychczasowe zachowanie.
+Zasady odtwarzania źródła opisuje `ZRODLA_ARTEFAKTOW.md`.
+
+Anulowanie edycji przywraca listę z jej filtrem, wyszukiwaniem i pozycją.
+Główne okno oraz jego formularze korzystają z koordynatora historii ramki
+źródłowej, wspólnego z edytorem notatek. Wstecz wywołuje natywne anulowanie;
+kontroler zachowuje odmowę zamknięcia podczas zapisu i potwierdzenia zmian.
+Historia przeglądarki zawiera wyłącznie niejawne znaczniki okien.
+
+Przekazanie kontekstu z ramki do powłoki wymaga zgodnych możliwości obu
+komponentów. Przy niepełnej aktualizacji kliknięcie wyświetla prośbę o
+odświeżenie całej karty przeglądarki. Kontekst pacjenta jest sprawdzany także
+przed odczytem i utworzeniem pełnego okna, niezależnie od warstwy prezentacji.
+
+Testy `home-workspace-reminders-foundation.spec.mjs` oraz
+`home-workspace-reminders-patient.spec.mjs` używają fikcyjnego, rzeczywistego
+sejfu. Sprawdzają automatyczne umieszczenie karty, działanie natywnych akcji,
+powroty i błędy, historię z paginacją, granicę między pacjentami i globalnym
+dzwonkiem oraz geometrię desktopową i mobilną.
+
+## Etap 7A — przygotowanie prezentacji dodatkowych narzędzi
+
+Pierwszy przyrost udostępnia VildaRespiratory.buildResult(input, nativeEngine).
+Zwraca istniejący HTML wyniku oraz jego severity, korzystając z jawnie przekazanego
+silnika vitalSigns. Bieżąca karta oddechów deleguje do tego samego rdzenia.
+Następne okno narzędzia będzie mogło prezentować wynik szkicu bez chwilowego
+przepisywania pól formularza i bez uruchamiania efektów renderera.
+
+Przypięty oryginał sprzed refaktoryzacji oraz rzeczywisty vitalSigns.js sprawdzają
+dokładną zgodność HTML, tonów, kolejności odczytów, argumentów silnika,
+inicjalizacji i efektów pulsowania dotychczasowej karty. Wydzielenie nie zmienia
+wzorów, referencji, progów, jednostek, walidacji ani sposobu zapisu pacjenta.
+
+Katalog ośmiu narzędzi i pozostałe okna nadal należą do następnego przyrostu.
+Przed ich aktywacją trzeba doprecyzować w makiecie miejsce obecnych funkcji:
+pakietu PDF, opisu pacjenta, wyników DS i Cole'a, PDF obwodów, bazy produktów,
+MET oraz osobnego PAL i edytowalnych pomiarów spożycia. Nieobecność tych
+szczegółów w schematycznym podglądzie nie oznacza usunięcia ich z aplikacji.
+
+Każdy kolejny adapter musi wykazać parytet z faktyczną kartą produkcyjną.
+Publiczny helper nie jest automatycznie równoważnym wejściem renderera.
+Pola szkicu wymagają osłony obejmującej natywne nasłuchy capture i planowanie
+autosave, nie tylko innych identyfikatorów i zatrzymania zdarzeń na polu.
+
+## Etap 7B — pozostałe pomiary i dokumenty
+
+W podglądzie nowej strony głównej rozwijany katalog prowadzi do ośmiu
+modułów. Okna korzystają ze wspólnego rozmiaru, animacji i obsługi klawiszy.
+Pola szkicu są montowane w pustym dokumencie wewnątrz okna. Dzięki temu
+przeglądarka obsługuje edycję bez uruchamiania nasłuchów zapisu formularza
+w dokumencie Start. Wynik korzysta z tego samego modelu i prezentera co
+dotychczasowy moduł. „Zastosuj dane” przekazuje zmiany do właściwego modułu
+po sprawdzeniu konta, pacjenta, wizyty i stanu wyjściowego formularza.
+
+„Generuj siatki” pod podsumowaniem oraz „Dokumenty pacjenta” w menu otwierają
+wspólny wybór PDF OLAF / OLA i dwóch układów Palczewskiej. Wybrana siatka
+i układ dotyczą generowanego pliku. Kreator i publikacja prowadzą do
+dotychczasowych funkcji, a raport wzrastania i pakiet dokumentów korzystają
+z istniejących generatorów PDF.
+
+„Energia posiłków” przyjmuje produkty z katalogu i własne wpisy z etykiety.
+Własny produkt zawiera nazwę, porcję w gramach i energię w kcal na 100 g.
+Opcjonalne pole `foods.custom` zapisuje te wpisy w tej samej sesji i wizycie
+co pozostałe produkty. Odczyt posiłków zapisanych przed dodaniem tego pola
+zachowuje dotychczasowy format i wartości.
+
+## Informacja do wydania: „To różne dzieci”
+
+Ukrycie grupy podobnych nazwisk jest teraz zapamiętywane osobno dla każdego
+konta, w tej samej przeglądarce na tym samym urządzeniu. Decyzja jest
+szyfrowana istniejącym sejfem i nie podlega synchronizacji ani kopiom
+zapasowym. W trybie jednorazowym oraz chmurowym obowiązuje tylko przez czas
+życia natywnej sesji przeglądarki. Brak obsługi zapisu w przeglądarce lub
+błąd zapisu pozostawia grupę widoczną z możliwością ponowienia.
+
+Wcześniej ukryte grupy mogą pojawić się ponownie: stare decyzje nie były
+przypisane do konta, więc zostały wyzerowane i można ponownie wybrać
+„To różne dzieci” na właściwym koncie. Rekordy pacjentów, ich identyfikatory,
+notatki, obliczenia, interpretacje kliniczne i pliki PDF pozostają bez zmian.
+Należy odświeżyć wszystkie otwarte karty aplikacji; karta ze starszą wersją
+może odtworzyć dawny wpis, gdy nie działa już żadna zaktualizowana karta.

@@ -1,0 +1,1384 @@
+/* Approved dietary card and shared detail window. Presentation only; native
+ * controls, results, warning tones and document actions retain their owners. */
+.vilda-home-workspace .vhome-diet-native {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  pointer-events: none;
+}
+
+#vhomeDietCard,
+#vhomeDietDialog {
+  --vhome-diet-surface: #fff;
+  --vhome-diet-ink: #31545e;
+  --vhome-diet-muted: #425e65;
+  --vhome-diet-line: #dbe7e8;
+  --vhome-diet-accent: #006b73;
+  --vhome-diet-soft: #f6f8f9;
+  --vhome-diet-teal-pale: #edf8f6;
+  --vhome-diet-teal-line: #cce4e6;
+  --vhome-diet-result-stripe: #70aaa8;
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--vhome-diet-ink);
+  background: var(--vhome-diet-surface);
+}
+
+.vilda-home-workspace #vhomeDietCard.vhome-diet-card {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 296px;
+  margin: 0;
+  padding: 0;
+  border: var(--border-hairline) solid var(--vhome-diet-line);
+  border-radius: var(--radius-13);
+  box-shadow: 0 2px 8px #244d5505;
+  overflow: hidden;
+}
+
+#vhomeDietCard[hidden],
+#vhomeDietCard [hidden],
+#vhomeDietDialog [hidden] {
+  display: none !important;
+}
+
+#vhomeDietCard .vhome-diet-heading {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: 0 0 auto;
+  gap: var(--space-12px);
+  padding: var(--space-16px) var(--space-16px) var(--space-8px);
+}
+
+#vhomeDietCard .vhome-diet-heading h2 {
+  min-width: 0;
+  margin: 0;
+  color: var(--vhome-diet-ink);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+html.vilda-home-workspace #vhomeDietCard .vhome-diet-expand {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: var(--space-10px);
+  border: 0 !important;
+  border-radius: var(--radius-8) !important;
+  background: transparent !important;
+  color: var(--vhome-diet-accent) !important;
+  box-shadow: none !important;
+}
+
+#vhomeDietCard .vhome-diet-expand svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#vhomeDietCard .vhome-diet-content {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  gap: var(--space-14px);
+  padding: 0 var(--space-16px) var(--space-16px);
+  container-type: inline-size;
+}
+
+#vhomeDietCard :is(.vhome-diet-home-result, .vhome-diet-home-empty) {
+  display: grid;
+  min-width: 0;
+  min-height: 136px;
+  margin: 0;
+  border: var(--border-hairline) solid var(--vhome-diet-line);
+  border-radius: var(--radius-9);
+  overflow-wrap: anywhere;
+}
+
+#vhomeDietCard .vhome-diet-home-result {
+  grid-template-columns: minmax(0, 1.16fr) minmax(0, 1fr);
+  grid-template-rows: repeat(2, auto);
+  column-gap: var(--space-14px);
+  padding: var(--space-8px);
+}
+
+#vhomeDietCard .vhome-diet-home-result > div {
+  display: grid;
+  align-content: center;
+  min-width: 0;
+  gap: 2px;
+  padding: var(--space-4px) 0;
+}
+
+#vhomeDietCard .vhome-diet-home-result > div + div + div {
+  border-top: var(--border-hairline) solid var(--vhome-diet-line);
+}
+
+#vhomeDietCard .vhome-diet-home-result > .vhome-diet-home-energy {
+  grid-row: 1 / -1;
+  gap: var(--space-4px);
+  padding: var(--space-12px) var(--space-14px);
+  border-inline-start: var(--border-pro) solid var(--vhome-diet-result-stripe);
+  border-radius: var(--radius-6);
+  background: var(--vhome-diet-teal-pale);
+}
+
+#vhomeDietCard .vhome-diet-home-result dt {
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+#vhomeDietCard .vhome-diet-home-result dd {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+#vhomeDietCard .vhome-diet-home-result dd small {
+  display: block;
+  color: var(--vhome-diet-muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+#vhomeDietCard .vhome-diet-home-energy dt + dd {
+  color: var(--vhome-diet-accent);
+  font-size: clamp(24px, 2.6vw, 33px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+#vhomeDietCard .vhome-diet-home-energy .vhome-diet-energy-number > span {
+  color: var(--vhome-diet-muted);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+#vhomeDietCard .vhome-diet-home-empty {
+  align-content: center;
+  gap: var(--space-4px);
+  padding: var(--space-16px);
+  border-inline-start: var(--border-pro) solid var(--vhome-diet-result-stripe);
+  background: var(--vhome-diet-teal-pale);
+  color: var(--vhome-diet-ink);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+#vhomeDietCard .vhome-diet-home-empty :is(h3, p) {
+  margin: 0;
+}
+
+#vhomeDietCard .vhome-diet-home-empty h3 {
+  font-size: 17px;
+  font-weight: 650;
+  text-align: left;
+}
+
+#vhomeDietCard .vhome-diet-note {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  flex-shrink: 0;
+  margin: 0 0 var(--space-12px);
+  color: var(--vhome-diet-muted);
+  font-size: 14px;
+  line-height: 1.6;
+  overflow: hidden;
+}
+
+#vhomeDietCard .vhome-diet-links {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  flex-shrink: 0;
+  gap: var(--space-8px);
+  margin-top: auto;
+}
+
+html.vilda-home-workspace #vhomeDietCard .vhome-diet-action {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  padding: var(--space-8px) var(--space-10px);
+  border: var(--border-hairline) solid var(--vhome-diet-teal-line) !important;
+  border-radius: var(--radius-8) !important;
+  background: var(--vhome-diet-surface) !important;
+  color: var(--vhome-diet-accent) !important;
+  box-shadow: none !important;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.35;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+html.vilda-home-workspace #vhomeDietCard .vhome-diet-action[data-home-diet-open=energy] {
+  border-color: var(--vhome-diet-accent) !important;
+  background: var(--vhome-diet-accent) !important;
+  color: #fff !important;
+}
+
+#vhomeDietDialog :is(.vhome-dialog-heading, .vhome-dialog-footer) {
+  background: var(--vhome-diet-surface);
+}
+
+#vhomeDietDialog .vhome-dialog-heading h2 {
+  color: var(--vhome-diet-ink);
+}
+
+#vhomeDietDialog .vhome-dialog-body {
+  color: var(--vhome-diet-ink);
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+#vhomeDietDialog .vhome-dialog-body {
+  background: var(--vhome-diet-soft);
+}
+
+html.vilda-home-workspace #vhomeDietDialog .vhome-dialog-cancel {
+  border-color: var(--vhome-diet-line) !important;
+  background: var(--vhome-diet-surface) !important;
+  color: var(--vhome-diet-ink) !important;
+}
+
+#vhomeDietDialog .vhome-diet-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
+  gap: var(--space-18px);
+  min-width: 0;
+}
+
+#vhomeDietDialog .vhome-diet-section {
+  box-sizing: border-box;
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-18px);
+  border: var(--border-hairline) solid var(--vhome-diet-line);
+  border-radius: var(--radius-12);
+  background: var(--vhome-diet-surface);
+  overflow-wrap: anywhere;
+}
+
+#vhomeDietDialog .vhome-diet-section > h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12px);
+  margin: 0 0 var(--space-18px);
+  color: var(--vhome-diet-ink);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: left;
+}
+
+#vhomeDietDialog .vhome-diet-section > p {
+  margin: var(--space-12px) 0 0;
+}
+
+#vhomeDietDialog .vhome-diet-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-18px);
+  min-width: 0;
+}
+
+#vhomeDietDialog .vhome-diet-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6px);
+  min-width: 0;
+  width: auto;
+  margin: 0;
+  color: var(--vhome-diet-ink);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.5;
+  /* WebKit's native option text can overflow a fitted select into its label. */
+  overflow: hidden;
+}
+
+#vhomeDietDialog .vhome-diet-field:has([data-home-diet-field=strategy]) {
+  grid-column: 1 / -1;
+}
+
+#vhomeDietDialog .vhome-diet-field :is(input, select) {
+  box-sizing: border-box;
+  display: block;
+  min-width: 0;
+  width: 100%;
+  min-height: 46px;
+  margin: 0;
+  padding: var(--space-10px) var(--space-12px);
+  border: var(--border-hairline) solid #becfd4;
+  border-radius: var(--radius-10);
+  background: var(--vhome-diet-surface);
+  color: var(--vhome-diet-ink);
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+#vhomeDietDialog .vhome-diet-field select {
+  padding-right: 28px;
+}
+
+#vhomeDietDialog label.vhome-diet-check {
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-10px);
+  min-width: 0;
+  min-height: 48px;
+  width: auto;
+  margin: 0;
+  padding: var(--space-12px);
+  border: var(--border-hairline) solid var(--vhome-diet-line);
+  border-radius: var(--radius-10);
+  color: var(--vhome-diet-ink);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+#vhomeDietDialog .vhome-diet-check input[type=checkbox] {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  min-height: 18px;
+  margin: 2px 0 0;
+  padding: 0;
+  accent-color: var(--vhome-diet-accent);
+}
+
+html.vilda-home-workspace #vhomeDietDialog .vhome-diet-action {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  margin: 0;
+  padding: var(--space-10px) var(--space-12px);
+  border: var(--border-hairline) solid var(--vhome-diet-line) !important;
+  border-radius: var(--radius-10) !important;
+  background: var(--vhome-diet-surface) !important;
+  color: var(--vhome-diet-accent) !important;
+  box-shadow: none !important;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+html.vilda-home-workspace #vhomeDietDialog [data-home-diet-action=generate] {
+  grid-column: 1 / -1;
+  border-color: var(--vhome-diet-accent) !important;
+  background: var(--vhome-diet-accent) !important;
+  color: #fff !important;
+}
+
+#vhomeDietDialog .vhome-diet-note {
+  color: var(--vhome-diet-muted);
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+#vhomeDietDialog .vhome-diet-moves {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-10px);
+  min-width: 0;
+}
+
+#vhomeDietDialog .vhome-diet-road-details {
+  margin-top: var(--space-18px);
+  border: var(--border-hairline) solid var(--vhome-diet-line);
+  border-radius: var(--radius-10);
+}
+
+#vhomeDietDialog .vhome-diet-road-details > summary {
+  box-sizing: border-box;
+  min-height: 48px;
+  padding: var(--space-12px) var(--space-14px);
+  color: var(--vhome-diet-accent);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+#vhomeDietDialog .vhome-diet-road-details[open] > summary {
+  border-bottom: var(--border-hairline) solid var(--vhome-diet-line);
+}
+
+#vhomeDietDialog #vhomeDietRoadResult {
+  padding: var(--space-14px);
+}
+
+/* The generated BMI sheet preserves native numbers, colors and warnings.
+ * Only type size and targets are adapted for the shared window. */
+#vhomeDietDialog .vhome-diet-native-road {
+  min-width: 0;
+  max-width: 100%;
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+#vhomeDietDialog .vhome-diet-native-road :is(.bmi-journey-heron, .bmi-journey-kcaln) {
+  font-size: 28px;
+  line-height: 1.3;
+}
+
+#vhomeDietDialog .vhome-diet-native-road :is(.bmi-journey-herocap, .bmi-journey-growth, .bmi-journey-g2, .bmi-journey-g3, .bmi-journey-g4, .bmi-journey-src, .bmi-journey-kcalu, .bmi-journey-kcalcap, .bmi-journey-pal-note, .bmi-journey-recepta, .bmi-journey-bullets, .bmi-journey-det, .bmi-journey-gain, .bmi-journey-kontrola, .bmi-journey-warn, .bmi-journey-badge) {
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+#vhomeDietDialog .vhome-diet-native-road .bmi-journey-lbl {
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+#vhomeDietDialog .vhome-diet-native-road .bmi-journey-sub {
+  font-size: 13px !important;
+  line-height: 1.5;
+}
+
+#vhomeDietDialog .vhome-diet-native-road .bmi-journey-chip {
+  min-height: 44px;
+  padding: 9px var(--space-10px) !important;
+  font-size: 14px !important;
+  line-height: 1.5 !important;
+  white-space: normal;
+}
+
+#vhomeDietDialog .vhome-diet-native-road .bmi-journey-det summary {
+  min-height: 44px;
+  padding-block: var(--space-10px);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+#vhomeDietDialog .vhome-diet-native-road .bmi-journey-table {
+  max-width: 100%;
+  table-layout: fixed;
+}
+
+#vhomeDietDialog .vhome-diet-native-road .bmi-journey-table :is(th, td) {
+  padding: var(--space-10px) var(--space-8px) !important;
+  font-size: 14px !important;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+#vhomeDietDialog .vhome-diet-native-road .bmi-journey-table th {
+  font-size: 13px !important;
+}
+
+#vhomeDietDialog .vhome-diet-native-road .plan2-warn {
+  margin: 0;
+  padding: .42rem .58rem;
+  border-radius: var(--radius-8);
+  background: var(--bj-warnbg);
+  color: var(--bj-warnink);
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+#vhomeDietDialog .vhome-diet-native-road :is(.energy-mode-badge, .energy-mode-badge-caption) {
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+#vhomeDietDialog .vhome-diet-native-plan {
+  min-width: 0;
+  max-width: 100%;
+  font-size: 15px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+#vhomeDietDialog .vhome-diet-native-plan-details > summary {
+  min-height: 44px;
+  padding-block: var(--space-10px);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+#vhomeDietDialog .vhome-diet-native-plan-details {
+  margin-top: var(--space-16px);
+  border-top: var(--border-hairline) solid var(--vhome-diet-line);
+}
+
+#vhomeDietDialog .vhome-diet-native-plan :is(h2, h3, h4) {
+  color: inherit;
+  font-size: 17px;
+  line-height: 1.5;
+  text-align: left;
+}
+
+#vhomeDietDialog .vhome-diet-native-plan :is(ol, ul) {
+  padding-left: 22px;
+}
+
+#vhomeDietDialog .vhome-diet-native-plan li {
+  margin-block: var(--space-8px);
+}
+
+/* Read-only native recommendation preview. These selectors never reach the
+ * PDF render host, whose layout and document stylesheet remain unchanged. */
+#vhomeDietDialog .vhome-diet-native-energy {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--vhome-diet-ink);
+  font-size: 15px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+#vhomeDietDialog .vhome-diet-native-energy :is(h2, h3, h4) {
+  color: inherit;
+  font-size: 17px;
+  line-height: 1.5;
+  text-align: left;
+}
+
+#vhomeDietDialog .vhome-diet-native-energy :is(ol, ul) {
+  padding-inline-start: 22px;
+}
+
+#vhomeDietDialog .vhome-diet-native-energy li {
+  margin-block: var(--space-8px);
+}
+
+#vhomeDietDialog .vhome-diet-native-energy .diet-energy-output {
+  margin: 0;
+  padding: 0;
+  border: 0 !important;
+  background: var(--vhome-diet-surface) !important;
+  box-shadow: none !important;
+}
+
+#vhomeDietDialog .vhome-diet-native-energy .diet-energy-output-head {
+  margin: 0 0 var(--space-14px);
+  padding: 0 0 var(--space-12px);
+  border-bottom: var(--border-hairline) solid var(--vhome-diet-line);
+}
+
+#vhomeDietDialog .vhome-diet-native-energy .diet-energy-output-head h3 {
+  color: var(--vhome-diet-ink) !important;
+  font-size: 17px;
+}
+
+#vhomeDietDialog .vhome-diet-native-energy .result-box {
+  font-size: 15px;
+  line-height: 1.7;
+  text-align: left;
+}
+
+html.vilda-home-workspace :is(#vhomeDietCard, #vhomeDietDialog) button:disabled {
+  opacity: var(--opacity-disabled-label);
+  cursor: not-allowed;
+}
+
+html.vilda-home-workspace :is(#vhomeDietCard, #vhomeDietDialog) :is(button, input, select, summary):focus-visible {
+  outline: var(--border-emphasis) solid var(--vhome-diet-accent);
+  outline-offset: 2px;
+}
+
+#vhomeDietDialog .vhome-diet-field :is(input, select):focus-visible {
+  outline-offset: -2px;
+}
+
+#vhomeDietDialog.vhome-diet-workspace {
+  width: min(1080px, calc(100vw - 32px));
+  height: min(790px, calc(var(--vhome-dialog-viewport-height, 100dvh) - 32px));
+  container: vhome-diet-workspace / inline-size;
+}
+
+#vhomeDietDialog.vhome-diet-workspace > .vhome-dialog-heading {
+  padding: var(--space-18px) 22px var(--space-14px);
+  border-bottom: 0;
+}
+
+#vhomeDietDialog.vhome-diet-workspace > .vhome-dialog-heading h2 {
+  font-size: clamp(20px, 2.5vw, 25px);
+  line-height: 1.25;
+}
+
+#vhomeDietDialog.vhome-diet-workspace > .vhome-dialog-heading :is(.vhome-dialog-context, .vhome-diet-context) {
+  margin: var(--space-4px) 0 0;
+  color: var(--vhome-diet-muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+html.vilda-home-workspace #vhomeDietDialog.vhome-diet-workspace .vhome-dialog-close {
+  flex-basis: 44px;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+}
+
+#vhomeDietDialog.vhome-diet-workspace > .vhome-dialog-body {
+  padding: var(--space-18px);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+#vhomeDietDialog .vhome-diet-tabs {
+  display: flex;
+  flex: 0 0 auto;
+  gap: var(--space-4px);
+  padding: 0 22px;
+  border-bottom: var(--border-hairline) solid var(--vhome-diet-line);
+  background: var(--vhome-diet-surface);
+}
+
+html.vilda-home-workspace #vhomeDietDialog .vhome-diet-tabs [role=tab] {
+  width: auto;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  padding: var(--space-8px) var(--space-14px);
+  border: 0 !important;
+  border-bottom: var(--border-pro) solid transparent !important;
+  border-radius: var(--radius-6) var(--radius-6) 0 0 !important;
+  background: var(--vhome-diet-surface) !important;
+  color: var(--vhome-diet-muted) !important;
+  box-shadow: none !important;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.3;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+html.vilda-home-workspace #vhomeDietDialog .vhome-diet-tabs [role=tab]:hover {
+  background: var(--vhome-diet-soft) !important;
+}
+
+html.vilda-home-workspace #vhomeDietDialog .vhome-diet-tabs [aria-selected=true] {
+  border-bottom-color: var(--vhome-diet-accent) !important;
+  background: var(--vhome-diet-teal-pale) !important;
+  color: var(--vhome-diet-accent) !important;
+}
+
+#vhomeDietDialog :is(.vhome-diet-tab-panel, .vhome-diet-document-paper) {
+  min-width: 0;
+}
+
+#vhomeDietDialog .vhome-diet-tab-panel:focus-visible,
+html.vilda-home-workspace #vhomeDietDialog .vhome-diet-tabs [role=tab]:focus-visible {
+  outline: var(--border-emphasis) solid var(--vhome-diet-accent);
+  outline-offset: -2px;
+}
+
+#vhomeDietDialog.vhome-diet-workspace .vhome-diet-grid {
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: var(--space-12px);
+}
+
+#vhomeDietDialog.vhome-diet-workspace .vhome-diet-report-grid {
+  grid-template-columns: minmax(0, .75fr) minmax(0, 1.25fr);
+  align-items: start;
+}
+
+#vhomeDietDialog.vhome-diet-workspace .vhome-diet-section {
+  padding: var(--space-16px);
+  border-radius: var(--radius-9);
+}
+
+#vhomeDietDialog.vhome-diet-workspace .vhome-diet-section > h3 {
+  margin-bottom: var(--space-12px);
+  font-weight: 650;
+}
+
+#vhomeDietDialog .vhome-diet-energy-result {
+  display: grid;
+  align-content: center;
+  min-width: 0;
+  min-height: 105px;
+  gap: var(--space-4px);
+  padding: var(--space-12px) var(--space-14px);
+  border-inline-start: var(--border-pro) solid var(--vhome-diet-result-stripe);
+  border-radius: var(--radius-6);
+  background: var(--vhome-diet-teal-pale);
+}
+
+#vhomeDietDialog .vhome-diet-energy-result[data-state=pending] {
+  border-color: #b58549;
+  background: #fbf5ea;
+}
+
+#vhomeDietDialog .vhome-diet-energy-result[data-state=empty] {
+  border-color: var(--vhome-diet-line);
+  background: var(--vhome-diet-soft);
+}
+
+#vhomeDietDialog .vhome-diet-energy-result:empty {
+  display: none;
+}
+
+#vhomeDietDialog .vhome-diet-energy-result :is(h4, p) {
+  margin: 0;
+  text-align: left;
+}
+
+#vhomeDietDialog .vhome-diet-energy-result h4 {
+  font-size: 14px;
+  font-weight: 650;
+}
+
+:is(#vhomeDietCard, #vhomeDietDialog) .vhome-diet-energy-number {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px var(--space-6px);
+}
+
+#vhomeDietDialog .vhome-diet-energy-result .vhome-diet-energy-number > strong {
+  color: var(--vhome-diet-accent);
+  font-size: clamp(28px, 4vw, 41px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.12;
+}
+
+#vhomeDietDialog .vhome-diet-energy-result .vhome-diet-energy-number > span {
+  color: var(--vhome-diet-muted);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+#vhomeDietDialog .vhome-diet-measurements {
+  margin-top: var(--space-14px);
+}
+
+#vhomeDietDialog :is(.vhome-diet-measurements, .vhome-diet-impact) h4 {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.35;
+  text-align: left;
+}
+
+#vhomeDietDialog .vhome-diet-measurements dl,
+#vhomeDietDialog .vhome-diet-followup dl,
+#vhomeDietDialog .vhome-diet-saved-facts,
+#vhomeDietDialog .vhome-diet-impact-comparison {
+  display: grid;
+  gap: var(--space-8px);
+  margin: var(--space-8px) 0 0;
+}
+
+#vhomeDietDialog .vhome-diet-measurements dl {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+#vhomeDietDialog :is(.vhome-diet-measurements, .vhome-diet-followup) dl > div,
+#vhomeDietDialog .vhome-diet-saved-facts > div,
+#vhomeDietDialog .vhome-diet-impact-comparison > div {
+  min-width: 0;
+  padding: var(--space-6px) var(--space-8px);
+  border: var(--border-hairline) solid var(--vhome-diet-line);
+  border-radius: var(--radius-6);
+}
+
+#vhomeDietDialog :is(.vhome-diet-measurements, .vhome-diet-followup, .vhome-diet-saved-facts, .vhome-diet-impact-comparison) dt {
+  color: var(--vhome-diet-muted);
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+#vhomeDietDialog :is(.vhome-diet-measurements, .vhome-diet-followup, .vhome-diet-saved-facts, .vhome-diet-impact-comparison) dd {
+  margin: var(--space-4px) 0 0;
+  color: var(--vhome-diet-ink);
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+#vhomeDietDialog :is(.vhome-diet-measurements, .vhome-diet-followup, .vhome-diet-check) small {
+  display: block;
+  color: var(--vhome-diet-muted);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+#vhomeDietDialog :is(.vhome-diet-fields, .vhome-diet-check) small:empty {
+  display: none;
+}
+
+#vhomeDietDialog .vhome-diet-impact {
+  margin-top: var(--space-14px);
+  padding-top: var(--space-12px);
+  border-top: var(--border-hairline) solid var(--vhome-diet-line);
+}
+
+#vhomeDietDialog .vhome-diet-impact-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4px) var(--space-8px);
+}
+
+#vhomeDietDialog .vhome-diet-preview-state {
+  color: #79551f;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+#vhomeDietDialog .vhome-diet-impact-comparison {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr));
+}
+
+#vhomeDietDialog .vhome-diet-impact-comparison > div + div {
+  background: var(--vhome-diet-soft);
+}
+
+#vhomeDietDialog .vhome-diet-impact-comparison dd {
+  color: var(--vhome-diet-accent);
+  font-size: 16px;
+}
+
+#vhomeDietDialog .vhome-diet-impact p {
+  margin: var(--space-6px) 0 0;
+  color: var(--vhome-diet-muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+#vhomeDietDialog :is(.vhome-diet-impact, .vhome-diet-movement, .vhome-diet-followup) summary {
+  min-height: 44px;
+  padding: var(--space-10px) 0;
+  color: var(--vhome-diet-accent);
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+#vhomeDietDialog .vhome-diet-impact-table {
+  width: 100%;
+  margin: 0;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+
+#vhomeDietDialog .vhome-diet-impact-table :is(th, td) {
+  padding: var(--space-6px) var(--space-4px);
+  border: 0;
+  border-bottom: var(--border-hairline) solid var(--vhome-diet-line);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  vertical-align: top;
+}
+
+#vhomeDietDialog .vhome-diet-impact-table :is(th, td):not(:first-child) {
+  text-align: right;
+  white-space: nowrap;
+}
+
+#vhomeDietDialog .vhome-diet-impact-table thead {
+  color: var(--vhome-diet-muted);
+  font-weight: 650;
+}
+
+#vhomeDietDialog .vhome-diet-impact-table tbody th {
+  font-weight: 500;
+}
+
+#vhomeDietDialog .vhome-diet-impact-table tbody tr {
+  background: transparent;
+}
+
+#vhomeDietDialog .vhome-diet-impact-table :is(tfoot, .bmi-journey-sum) {
+  background: var(--vhome-diet-soft);
+  font-weight: 650;
+}
+
+#vhomeDietDialog.vhome-diet-workspace :is(.vhome-diet-fields, .vhome-diet-options-body, .vhome-diet-moves) {
+  gap: var(--space-8px);
+  min-width: 0;
+  margin: 0;
+  border: 0;
+}
+
+#vhomeDietDialog.vhome-diet-workspace .vhome-diet-field :is(input, select) {
+  min-height: 44px;
+  padding-block: var(--space-6px);
+  border-radius: var(--radius-6);
+}
+
+#vhomeDietDialog.vhome-diet-workspace .vhome-diet-field select:disabled {
+  background: var(--vhome-diet-soft);
+}
+
+#vhomeDietDialog.vhome-diet-workspace .vhome-diet-field small {
+  color: var(--vhome-diet-muted);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+#vhomeDietDialog .vhome-diet-movement {
+  min-width: 0;
+  margin-top: var(--space-8px);
+  border: var(--border-hairline) solid var(--vhome-diet-line);
+  border-radius: var(--radius-6);
+}
+
+#vhomeDietDialog .vhome-diet-movement summary {
+  padding-inline: var(--space-10px);
+}
+
+#vhomeDietDialog .vhome-diet-movement summary span {
+  float: right;
+  max-width: 56%;
+  margin-inline-start: var(--space-6px);
+  color: var(--vhome-diet-muted);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: right;
+}
+
+#vhomeDietDialog .vhome-diet-movement summary::after {
+  display: block;
+  clear: both;
+  content: "";
+}
+
+#vhomeDietDialog.vhome-diet-workspace .vhome-diet-moves {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 0 var(--space-6px) var(--space-6px);
+}
+
+#vhomeDietDialog.vhome-diet-workspace .vhome-diet-moves label.vhome-diet-check {
+  align-items: center;
+  min-width: 0;
+  min-height: 44px;
+  padding: var(--space-6px);
+  border-radius: var(--radius-6);
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+#vhomeDietDialog .vhome-diet-moves input[type=checkbox] {
+  margin: 0;
+}
+
+#vhomeDietDialog .vhome-diet-moves label > span {
+  min-width: 0;
+}
+
+#vhomeDietDialog .vhome-diet-moves label:has(input:checked) {
+  border-color: var(--vhome-diet-teal-line);
+  background: var(--vhome-diet-teal-pale);
+}
+
+html.vilda-home-workspace #vhomeDietDialog .vhome-diet-impact-jump {
+  display: none;
+}
+
+#vhomeDietDialog .vhome-diet-plan-actions,
+#vhomeDietDialog .vhome-diet-document .vhome-diet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: var(--space-8px);
+  margin-top: var(--space-12px);
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+html.vilda-home-workspace #vhomeDietDialog.vhome-diet-workspace :is(.vhome-diet-action, .vhome-diet-plan-actions button) {
+  width: auto;
+  min-height: 44px;
+  padding: var(--space-8px) var(--space-10px);
+  border-radius: var(--radius-8) !important;
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+html.vilda-home-workspace #vhomeDietDialog.vhome-diet-workspace :is([data-home-diet-action=prepare], [data-home-diet-action=copy], .vhome-dialog-apply) {
+  border-color: var(--vhome-diet-accent) !important;
+  background: var(--vhome-diet-accent) !important;
+  color: #fff !important;
+}
+
+html.vilda-home-workspace #vhomeDietDialog.vhome-diet-workspace :is(.vhome-diet-action, .vhome-diet-plan-actions button):disabled,
+html.vilda-home-workspace #vhomeDietCard .vhome-diet-action:disabled {
+  border-color: var(--vhome-diet-line) !important;
+  background: var(--vhome-diet-soft) !important;
+  color: var(--vhome-diet-muted) !important;
+  opacity: 1;
+}
+
+#vhomeDietDialog .vhome-diet-followup {
+  grid-column: 1 / -1;
+}
+
+#vhomeDietDialog .vhome-diet-followup dl {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 138px), 1fr));
+}
+
+#vhomeDietDialog.vhome-diet-workspace .vhome-diet-followup #vhomeDietRoadResult {
+  padding: 0;
+}
+
+#vhomeDietDialog.vhome-diet-workspace .vhome-diet-options-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4px);
+  margin-top: var(--space-8px);
+  padding: 0;
+}
+
+#vhomeDietDialog.vhome-diet-workspace .vhome-diet-options label.vhome-diet-check,
+#vhomeDietDialog.vhome-diet-workspace .vhome-diet-assumptions > label.vhome-diet-check {
+  align-items: center;
+  min-height: 44px;
+  padding: var(--space-6px) 0;
+  border: 0;
+}
+
+#vhomeDietDialog .vhome-diet-options > .vhome-diet-action {
+  margin-top: var(--space-12px);
+}
+
+#vhomeDietDialog .vhome-diet-document-paper {
+  padding: var(--space-14px);
+  border: var(--border-hairline) solid var(--vhome-diet-line);
+  border-radius: var(--radius-8);
+  overflow-wrap: anywhere;
+}
+
+#vhomeDietDialog .vhome-diet-document .vhome-diet-note:empty {
+  display: none;
+}
+
+#vhomeDietDialog #vhomeDietReportMessage:not(:empty) {
+  min-height: 96px;
+  padding: var(--space-12px);
+  border: var(--border-hairline) solid var(--vhome-diet-line);
+  border-radius: var(--radius-6);
+  background: var(--vhome-diet-soft);
+}
+
+.vilda-home-workspace.vhome-device-compact #vhomeDietCard.vhome-diet-card {
+  height: auto;
+  min-height: 0;
+  max-height: none;
+  align-self: start;
+}
+.vhome-device-compact #vhomeDietCard .vhome-diet-heading {
+  flex-basis: auto;
+  padding-block: var(--space-10px);
+}
+.vhome-device-compact #vhomeDietCard .vhome-diet-content {
+  flex: 0 0 auto;
+}
+
+@container (max-width: 380px) {
+  #vhomeDietCard .vhome-diet-home-result {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    row-gap: var(--space-4px);
+  }
+  #vhomeDietCard .vhome-diet-home-result > .vhome-diet-home-energy {
+    grid-row: auto;
+  }
+  #vhomeDietCard .vhome-diet-home-result > div:not(.vhome-diet-home-energy) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px var(--space-8px);
+  }
+  #vhomeDietCard .vhome-diet-home-result > div:not(.vhome-diet-home-energy) dd {
+    text-align: right;
+  }
+}
+
+@container (max-width: 308px) {
+  #vhomeDietCard .vhome-diet-links {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container vhome-diet-workspace (max-width: 960px) {
+  #vhomeDietDialog.vhome-diet-workspace .vhome-diet-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container vhome-diet-workspace (max-width: 700px) {
+  #vhomeDietDialog.vhome-diet-workspace > .vhome-dialog-heading {
+    padding: var(--space-14px) var(--space-16px) var(--space-12px);
+  }
+  #vhomeDietDialog .vhome-diet-tabs {
+    padding-inline: var(--space-16px);
+  }
+  html.vilda-home-workspace #vhomeDietDialog .vhome-diet-tabs [role=tab] {
+    flex: 1;
+    padding-inline: var(--space-8px);
+    font-size: 13px;
+  }
+  #vhomeDietDialog.vhome-diet-workspace > .vhome-dialog-body,
+  #vhomeDietDialog.vhome-diet-workspace .vhome-diet-section {
+    padding: var(--space-12px);
+  }
+  #vhomeDietDialog.vhome-diet-workspace .vhome-diet-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  html.vilda-home-workspace #vhomeDietDialog .vhome-diet-impact-jump {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin: 0 var(--space-6px);
+    padding: var(--space-6px);
+    border: 0 !important;
+    background: transparent !important;
+    color: var(--vhome-diet-accent) !important;
+    box-shadow: none !important;
+    font-size: 13px;
+    font-weight: 650;
+  }
+}
+
+@container vhome-diet-workspace (max-width: 360px) {
+  #vhomeDietDialog .vhome-diet-measurements dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #vhomeDietDialog :is(.vhome-diet-plan-actions, .vhome-diet-actions) > button {
+    flex: 1 1 auto;
+  }
+}
+
+@media (max-width: 850px) {
+  .vilda-home-workspace #vhomeMainCards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  #vhomeDietCard .vhome-diet-heading {
+    padding-inline: var(--space-12px);
+  }
+  #vhomeDietCard .vhome-diet-heading h2 {
+    font-size: 16px;
+  }
+  #vhomeDietCard .vhome-diet-content {
+    padding: 0 var(--space-12px) var(--space-12px);
+  }
+  #vhomeDietDialog .vhome-diet-native-road .bmi-journey-table :is(th, td) {
+    padding-inline: 5px !important;
+  }
+}
+
+@media (max-width: 480px) {
+  #vhomeDietDialog.vhome-diet-workspace {
+    width: 100vw;
+    height: var(--vhome-dialog-viewport-height, 100dvh);
+    border: 0;
+    border-radius: 0;
+  }
+}
+
+/* Energy and plan assumptions for a confirmed normal BMI. */
+#vhomeDietCard[data-bmi-normal] .vhome-diet-normal-home {
+  grid-template-columns: minmax(0, 1.18fr) minmax(0, .82fr);
+  grid-template-rows: auto;
+  gap: var(--space-12px);
+  padding: 0;
+  border: 0;
+}
+
+#vhomeDietCard[data-bmi-normal] .vhome-diet-normal-home > dl {
+  display: grid;
+  align-content: center;
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-12px);
+  border: var(--border-hairline) solid var(--vhome-diet-line);
+  border-radius: var(--radius-9);
+}
+
+#vhomeDietCard[data-bmi-normal] .vhome-diet-normal-home > .vhome-diet-home-energy {
+  border-inline-start: var(--border-pro) solid var(--vhome-diet-accent);
+  background: var(--vhome-diet-teal-pale);
+}
+
+#vhomeDietCard[data-bmi-normal] .vhome-diet-home-energy :is(dt, dd) {
+  display: grid;
+  gap: var(--space-4px);
+}
+
+#vhomeDietCard[data-bmi-normal] .vhome-diet-home-energy dd {
+  margin-top: var(--space-4px);
+}
+
+:is(#vhomeDietCard, #vhomeDietDialog)[data-bmi-normal] .vhome-diet-bmi-status {
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 0 2px;
+  padding: var(--space-4px) var(--space-8px);
+  border-radius: var(--radius-6);
+  background: #e5f3ec;
+  color: #17634e;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+#vhomeDietCard[data-bmi-normal] .vhome-diet-normal-facts {
+  gap: var(--space-8px);
+}
+
+#vhomeDietCard[data-bmi-normal] .vhome-diet-normal-facts > div + div {
+  padding-block-start: var(--space-8px);
+  border-block-start: var(--border-hairline) solid var(--vhome-diet-line);
+}
+
+#vhomeDietCard[data-bmi-normal] .vhome-diet-normal-facts dt {
+  color: var(--vhome-diet-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+#vhomeDietCard[data-bmi-normal] .vhome-diet-normal-facts dd {
+  margin-top: 2px;
+  font-size: 14px;
+}
+
+#vhomeDietDialog[data-bmi-normal] #vhomeDietPanel0 .vhome-diet-grid {
+  align-items: start;
+}
+
+#vhomeDietDialog[data-bmi-normal] .vhome-diet-outcome:has(.vhome-diet-measurements) {
+  padding: 0;
+  border: 0;
+}
+
+#vhomeDietDialog[data-bmi-normal] .vhome-diet-outcome:has(.vhome-diet-measurements) > h3 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+#vhomeDietDialog[data-bmi-normal] .vhome-diet-energy-result {
+  border-block: var(--border-hairline) solid var(--vhome-diet-line);
+  border-inline-end: var(--border-hairline) solid var(--vhome-diet-line);
+  border-radius: var(--radius-9);
+}
+
+#vhomeDietDialog[data-bmi-normal] .vhome-diet-energy-result[data-state=ready] {
+  border-inline-start-color: var(--vhome-diet-accent);
+}
+
+#vhomeDietDialog[data-bmi-normal] .vhome-diet-measurements {
+  margin-top: var(--space-12px);
+  padding: var(--space-12px);
+  border: var(--border-hairline) solid var(--vhome-diet-line);
+  border-radius: var(--radius-9);
+}
+
+#vhomeDietDialog[data-bmi-normal] .vhome-diet-measurements dl {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 68px), 1fr));
+}
+
+#vhomeDietDialog[data-bmi-normal] .vhome-diet-measurements dl > div {
+  padding: 0;
+  border: 0;
+}
+
+#vhomeDietDialog[data-bmi-normal] .vhome-diet-fields {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+#vhomeDietDialog[data-bmi-normal] .vhome-diet-fixed-goal {
+  margin: 0;
+}
+
+#vhomeDietDialog[data-bmi-normal] .vhome-diet-fixed-goal dt {
+  color: var(--vhome-diet-muted);
+  font-size: 13px;
+}
+
+#vhomeDietDialog[data-bmi-normal] .vhome-diet-fixed-goal dd {
+  margin: var(--space-4px) 0 0;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+#vhomeDietDialog[data-bmi-normal] .vhome-diet-target-range {
+  color: var(--vhome-diet-muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+@container (max-width: 380px) {
+  #vhomeDietCard[data-bmi-normal] .vhome-diet-normal-home {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-8px);
+  }
+
+  #vhomeDietCard[data-bmi-normal] .vhome-diet-normal-home > .vhome-diet-normal-facts {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr);
+    align-items: start;
+  }
+
+  #vhomeDietCard[data-bmi-normal] .vhome-diet-normal-facts > div + div {
+    padding-block-start: 0;
+    padding-inline-start: var(--space-8px);
+    border-block-start: 0;
+    border-inline-start: var(--border-hairline) solid var(--vhome-diet-line);
+  }
+}

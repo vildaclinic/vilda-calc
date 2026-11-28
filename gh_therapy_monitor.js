@@ -613,7 +613,7 @@ function ghJumpSourcePatient(){
   }catch(_){return null}
 }
 function ghJumpConsume(claim){
-  try{const storage=window.sessionStorage;if(storage&&storage.getItem("vilda:gh-jump")===claim.raw){storage.removeItem("vilda:gh-jump");claim.consumed=true;return true}}
+  try{if(claim.transportLease&&claim.transportLease.consumeExact()){claim.consumed=true;return true}}
   catch(_){}return false;
 }
 function ghJumpCleanup(claim){
@@ -621,19 +621,23 @@ function ghJumpCleanup(claim){
   claim.cleanup.splice(0).forEach(function(fn){try{fn()}catch(_){}});
 }
 function ghJumpFinish(claim){
+  claim.ownImport=null;
   claim.finished=true;ghJumpCleanup(claim);
   if(ghJumpPendingClaim===claim)ghJumpPendingClaim=null;
   if(ghJumpAttemptLease===claim)ghJumpAttemptLease=null;
 }
 function ghJumpCancel(claim){
-  if(claim.finished)return;claim.cancelled=true;ghJumpConsume(claim);
+  if(claim.finished)return;claim.cancelled=true;
+  try{
+    if(claim.transportLease)claim.transportLease.discardExact();
+    else if(ghJumpRaw()===claim.raw)window.sessionStorage.removeItem("vilda:gh-jump");
+  }catch(_){}
   claim.abort.splice(0).forEach(function(fn){try{fn(false)}catch(_){}});
   ghJumpFinish(claim);
 }
-function ghJumpCurrent(claim,afterGuard){
+function ghJumpOwnerCurrent(claim,afterGuard){
   try{
     if(claim.finished||claim.cancelled||claim.serial!==ghJumpIntentSerial||window.document!==claim.document)return false;
-    const raw=ghJumpRaw();if(claim.consumed?raw!==null:raw!==claim.raw)return false;
     if(window.VildaVault!==claim.vault||!claim.vault.isUnlocked()||claim.vault.getCurrentUser().userId!==claim.userId)return false;
     claim.vault.assertSyncOperationSession(claim.ticket);
     if(!afterGuard){const source=ghJumpSourcePatient();if(!source||source.id!==claim.sourcePatientId)return false}
@@ -642,6 +646,75 @@ function ghJumpCurrent(claim,afterGuard){
       if(String(claim.host.location.hash)!==claim.hash||(claim.host.history.state||{}).shellNavId!==claim.navId)return false;
     }else if(String(window.location.href)!==claim.href||claim.document.hidden===true)return false;
     return true;
+  }catch(_){return false}
+}
+function ghJumpCurrent(claim,afterGuard){
+  const raw=ghJumpRaw();
+  return (claim.consumed?raw===null:raw===claim.raw)&&ghJumpOwnerCurrent(claim,afterGuard)&&(!claim.transportLease||claim.transportLease.current());
+}
+// One native apply queues its JSON notification after synchronous publication.
+// Its opaque accepted-load authority, not the landing phase, owns this exception.
+function ghJumpImportProviderCurrent(context,provider){
+  try{return provider.holders.every(function(holder){return holder.root.document===holder.document
+    &&holder.root.VildaDataImportExport===context.api&&holder.root.VildaPanelPacjent===provider.panel})
+    &&provider.panel.isAcceptedLoadAuthorityApplied===provider.applied}catch(_){return false}
+}
+function ghJumpCaptureOwnImport(claim,api,token){
+  try{
+    if(!ghJumpObesity(claim.intent)||!token||window.VildaDataImportExport!==api
+      ||typeof api.getApplyLoadedDataSequence!=="function"||typeof api.runAcceptedPatientLoad!=="function")return null;
+    const providers=[],roots=[window];
+    try{if(window.parent&&window.parent!==window)roots.push(window.parent)}catch(_){}
+    roots.forEach(function(root){try{
+      if(root.VildaDataImportExport!==api)return;
+      const panel=root.VildaPanelPacjent,applied=panel&&panel.isAcceptedLoadAuthorityApplied;
+      if(!panel||typeof applied!=="function")return;
+      let provider=providers.find(function(value){return value.panel===panel&&value.applied===applied});
+      if(!provider){provider={panel:panel,applied:applied,holders:[]};providers.push(provider)}
+      provider.holders.push(Object.freeze({root:root,document:root.document}));
+    }catch(_){}});
+    if(!providers.length)return null;
+    return {claim:claim,api:api,getSequence:api.getApplyLoadedDataSequence,run:api.runAcceptedPatientLoad,
+      token:token,providers:providers,authority:null,sequence:null,published:false};
+  }catch(_){return null}
+}
+function ghJumpRecordOwnImport(context,detail){
+  try{
+    if(context.published||!detail||!detail.acceptedLoadAuthority
+      ||window.VildaDataImportExport!==context.api||context.api.getApplyLoadedDataSequence!==context.getSequence
+      ||context.api.runAcceptedPatientLoad!==context.run)return;
+    const sequence=context.getSequence.call(context.api);
+    if(!Number.isSafeInteger(sequence)||sequence<=0)return;
+    context.authority=detail.acceptedLoadAuthority;context.sequence=sequence;context.published=true;
+  }catch(_){}
+}
+function ghJumpArmOwnImport(claim,context,token){
+  try{
+    if(!context||context.claim!==claim||context.token!==token||!context.published
+      ||window.VildaDataImportExport!==context.api||context.api.getApplyLoadedDataSequence!==context.getSequence
+      ||context.api.runAcceptedPatientLoad!==context.run||context.getSequence.call(context.api)!==context.sequence
+      ||!ghJumpCurrent(claim,true)||window._vildaCurrentPatientId!==claim.intent.patientId
+      ||window.sessionStorage.getItem("vildaCurrentPatientId")!==claim.intent.patientId)return false;
+    const matches=context.providers.filter(function(provider){return ghJumpImportProviderCurrent(context,provider)
+      &&provider.applied.call(provider.panel,context.authority)===true});
+    if(matches.length!==1)return false;
+    claim.ownImport={context:context,provider:matches[0]};return true;
+  }catch(_){return false}
+}
+function ghJumpConsumeOwnImport(claim,event){
+  const own=claim.ownImport;
+  try{
+    if(!own||claim.phase!=="landing"||!event||event.target!==claim.document||event.currentTarget!==claim.document)return false;
+    const detail=event.detail,source=detail&&Object.getOwnPropertyDescriptor(detail,"source"),sequence=detail&&Object.getOwnPropertyDescriptor(detail,"applySequence");
+    if(!source||source.value!=="json-import"||!sequence||!Number.isSafeInteger(sequence.value)
+      ||sequence.value!==own.context.sequence)return false;
+    const context=own.context;
+    if(context.claim!==claim||window.VildaDataImportExport!==context.api
+      ||context.api.getApplyLoadedDataSequence!==context.getSequence||context.api.runAcceptedPatientLoad!==context.run
+      ||context.getSequence.call(context.api)!==context.sequence||!ghJumpImportProviderCurrent(context,own.provider)
+      ||own.provider.applied.call(own.provider.panel,context.authority)!==true||!ghJumpLandingCurrent(claim)
+      ||claim.ownImport!==own)return false;
+    claim.ownImport=null;return true;
   }catch(_){return false}
 }
 function ghJumpCapture(raw,intent){
@@ -655,18 +728,18 @@ function ghJumpCapture(raw,intent){
     const claim={raw:raw,intent:intent,serial:++ghJumpIntentSerial,vault:vault,userId:user.userId,ticket:vault.captureSyncOperationSession(),
       sourcePatientId:source.id,document:doc,frame:frame,host:host,hostDocument:host.document,
       hash:String(host.location.hash),navId:(host.history.state||{}).shellNavId,href:String(window.location.href),
-      consumed:false,cancelled:false,finished:false,phase:"waiting",cleanup:[],abort:[],expiry:null};
+      consumed:false,cancelled:false,finished:false,phase:"waiting",ownImport:null,cleanup:[],abort:[],expiry:null};
     function listen(target,type,fn){if(target&&typeof target.addEventListener==="function"){target.addEventListener(type,fn);claim.cleanup.push(function(){target.removeEventListener(type,fn)})}}
     const cancel=function(){ghJumpCancel(claim)};
     listen(window,"pagehide",cancel);listen(window,"vilda:user-state-cleared",cancel);
     listen(doc,"visibilitychange",function(){if(doc.hidden===true)cancel()});
     listen(host,"hashchange",cancel);listen(host,"popstate",cancel);
     listen(doc,"vilda:patient-loaded",function(){if(claim.phase!=="attempt")cancel()});
-    listen(doc,"vilda:json-imported",function(){if(claim.phase!=="attempt")cancel()});
+    listen(doc,"vilda:json-imported",function(event){if(claim.phase!=="attempt"&&!ghJumpConsumeOwnImport(claim,event))cancel()});
     if(frame&&typeof window.MutationObserver==="function"){
       const observer=new window.MutationObserver(cancel);observer.observe(frame,{attributes:true,attributeFilter:["hidden","src"]});claim.cleanup.push(function(){observer.disconnect()});
     }
-    if(typeof intent.ts==="number")claim.expiry=window.setTimeout(cancel,Math.max(0,Math.min(60000,60000-(Date.now()-intent.ts))));
+    if(intent&&typeof intent.ts==="number")claim.expiry=window.setTimeout(cancel,Math.max(0,Math.min(60000,60000-(Date.now()-intent.ts))));
     return claim;
   }catch(_){return null}
 }
@@ -683,9 +756,10 @@ function ghJumpWaitForGuard(claim){
   });
 }
 function ghJumpWatchAttempt(claim){
+  if(claim.phase==="landing")return;
   const modal=ghJumpOpenGuard();if(!modal){ghJumpFinish(claim);return}
   if(typeof window.MutationObserver!=="function"||!modal.parentNode)return;
-  const parent=modal.parentNode,observer=new window.MutationObserver(function(){if(!modal.isConnected||modal.parentNode!==parent)ghJumpFinish(claim)});
+  const parent=modal.parentNode,observer=new window.MutationObserver(function(){if((!modal.isConnected||modal.parentNode!==parent)&&claim.phase!=="landing")ghJumpFinish(claim)});
   observer.observe(parent,{childList:true});claim.cleanup.push(function(){observer.disconnect()});
 }
 /* P-OTYLOSC-SKOK (2026-11-19, etap 2 projektu „Leczenie otyłości — wpisy poza wizytą”): ten sam wpis vilda:gh-jump
@@ -700,22 +774,58 @@ function ghJumpAsksLoadChoice(n){return ghJumpObesity(n)&&n.obesity.tryb==="wlac
    ani ładowania, ani zdarzenia storage (ten sam dokument), a hash cofa zamknięcie Karty (history.back). Karta woła
    to po zamknięciu i ustaleniu historii. */
 window.vildaGhJumpConsumeSoon=function(){try{setTimeout(N,700)}catch(_){}};
-function ghJumpLand(n,loaded){
-  if(ghJumpObesity(n)){try{typeof window.obesityTherapyMonitorSkok==="function"&&window.obesityTherapyMonitorSkok(Object.assign({},n.obesity,{patientId:n.patientId,poWczytaniu:!!loaded}))}catch(_){}return}
+function ghJumpLand(n){
   pe(n.ghPointId);
+}
+function ghJumpLandingCurrent(claim){
+  try{return claim.phase==="landing"&&claim.document.hidden!==true&&ghJumpCurrent(claim,true)&&ghJumpObesity(claim.intent)
+    &&window._vildaCurrentPatientId===claim.intent.patientId
+    &&window.sessionStorage.getItem("vildaCurrentPatientId")===claim.intent.patientId}catch(_){return false}
+}
+function ghJumpLandOwned(claim,loaded){
+  if(!ghJumpCurrent(claim,true)||!ghJumpObesity(claim.intent))return false;
+  const monitor=window.obesityTherapyMonitorSkok;
+  if(typeof monitor!=="function"||monitor.uiIntentLandingVersion!==1)return false;
+  claim.phase="landing";
+  if(ghJumpPendingClaim===claim)ghJumpPendingClaim=null;
+  ghJumpAttemptLease=claim;
+  function land(){
+    claim.ownImport=null;
+    if(!ghJumpLandingCurrent(claim)||window.obesityTherapyMonitorSkok!==monitor){ghJumpCancel(claim);return}
+    try{
+      if(loaded)try{typeof window.refreshGHTherapyMonitor==="function"&&window.refreshGHTherapyMonitor()}catch(_){}
+      if(!ghJumpLandingCurrent(claim)||window.obesityTherapyMonitorSkok!==monitor){ghJumpCancel(claim);return}
+      const target=Object.freeze(Object.assign({},claim.intent.obesity,{patientId:claim.intent.patientId,poWczytaniu:!!loaded}));
+      const options=Object.freeze({isCurrent:function(){return window.obesityTherapyMonitorSkok===monitor&&ghJumpLandingCurrent(claim)},onComplete:function(){ghJumpFinish(claim)}});
+      if(monitor(target,options)!==true)ghJumpFinish(claim);
+    }catch(_){ghJumpFinish(claim)}
+  }
+  if(loaded){
+    const timer=window.setTimeout(land,450);
+    claim.cleanup.push(function(){try{window.clearTimeout(timer)}catch(_){}});
+  }else land();
+  return true;
+}
+function ghJumpPublisherCurrent(publisher){
+  try{return !!(publisher&&window.document===publisher.document&&document===publisher.document
+    &&window.VildaInit===publisher.init&&publisher.init.isInitialized===publisher.isInitialized
+    &&publisher.isInitialized.call(publisher.init,"custom-fixes:sidebar-menu")===true)}catch(_){return false}
+}
+function ghJumpCapturePublisher(){
+  try{
+    const init=window.VildaInit,publisher={document:document,init:init,isInitialized:init&&init.isInitialized};
+    return typeof publisher.isInitialized==="function"&&ghJumpPublisherCurrent(publisher)?publisher:null;
+  }catch(_){return null}
 }
 async function N(){
   const e=ghJumpRaw();if(!e)return;
-  let n;try{n=JSON.parse(e)}catch(_){n=null}
-  const removeExact=function(){try{if(window.sessionStorage.getItem("vilda:gh-jump")===e)window.sessionStorage.removeItem("vilda:gh-jump")}catch(_){}};
-  if(!n||!n.ghPointId&&!ghJumpObesity(n)){removeExact();return}
-  if(typeof n.ts==="number"&&Date.now()-n.ts>60000){removeExact();return}
-  // Legacy point-only intents do not load or replace a patient.
-  if(!n.patientId){if(n.ghPointId)pe(n.ghPointId);removeExact();return}
+  const auth=window.VildaAuthUI;
+  if(auth&&typeof auth.isBootReady==="function"&&!auth.isBootReady())return;
   if(ghJumpPendingClaim&&ghJumpPendingClaim.raw===e)return;
   if(ghJumpPendingClaim)ghJumpCancel(ghJumpPendingClaim);
   if(ghJumpAttemptLease)ghJumpCancel(ghJumpAttemptLease);
-  const claim=ghJumpCapture(e,n);if(!claim){removeExact();return}
+  const claim=ghJumpCapture(e,null);if(!claim)return;
+  const publisher=ghJumpCapturePublisher();
   ghJumpPendingClaim=claim;
   try{
     const api=window.VildaDataImportExport;
@@ -723,25 +833,39 @@ async function N(){
       const startup=await api.whenInitialMainSessionRestoreSettled();
       if(!startup||startup.ready!==true||startup.waited&&/^superseded-/.test(startup.reason)){ghJumpCancel(claim);return}
     }
+    const transport=window.VildaUiIntents;
+    if(!transport||transport.version!==1){ghJumpCancel(claim);return}
+    const lease=await transport.open("gh-jump",e,function(){return ghJumpOwnerCurrent(claim,claim.phase==="attempt"||claim.phase==="landing")});
+    if(!lease||!ghJumpOwnerCurrent(claim,false)){ghJumpCancel(claim);return}
+    claim.transportLease=lease;const n=lease.value;claim.intent=n;
+    if(typeof n.ts==="number")claim.expiry=window.setTimeout(function(){ghJumpCancel(claim)},Math.max(0,Math.min(60000,60000-(Date.now()-n.ts))));
+    // Native point-only intents highlight without replacing the patient.
+    if(!n.patientId){if(ghJumpCurrent(claim,false)&&ghJumpConsume(claim))pe(n.ghPointId);ghJumpFinish(claim);return}
     while(ghJumpCurrent(claim,false)){
       if(!await ghJumpWaitForGuard(claim)||!ghJumpCurrent(claim,false)){ghJumpCancel(claim);return}
       const r=window._vildaCurrentPatientId||null;
       if(n.patientId&&r!==n.patientId&&typeof claim.vault.getPatient==="function"&&typeof window.applyLoadedData==="function"){
+        if(!ghJumpPublisherCurrent(publisher)){ghJumpCancel(claim);return}
+        const requestedPatientId=n.patientId;
         const loadApi=window.VildaDataImportExport;
         const scopedLoad=!!(loadApi&&typeof loadApi.captureAcceptedPatientLoad==="function");
         const acceptedLoad=scopedLoad?loadApi.captureAcceptedPatientLoad({patientId:n.patientId}):null;
         if(scopedLoad&&!acceptedLoad){ghJumpCancel(claim);return}
-        const i=await claim.vault.getPatient(n.patientId),a=i&&i.snapshots&&i.snapshots[0];
-        if(!ghJumpCurrent(claim,false)||scopedLoad&&!loadApi.isAcceptedPatientLoadCurrent(acceptedLoad)){ghJumpCancel(claim);return}
+        const ownImport=ghJumpObesity(n)&&scopedLoad?ghJumpCaptureOwnImport(claim,loadApi,acceptedLoad):null;
+        if(ghJumpObesity(n)&&!ownImport){ghJumpCancel(claim);return}
+        const i=await claim.vault.getPatient(requestedPatientId),a=i&&i.snapshots&&i.snapshots[0];
+        if(!ghJumpCurrent(claim,false)||!ghJumpPublisherCurrent(publisher)||scopedLoad&&!loadApi.isAcceptedPatientLoadCurrent(acceptedLoad)){ghJumpCancel(claim);return}
+        const recordPatientId=i&&i.patientId;
+        if(typeof recordPatientId!=="string"||!recordPatientId||recordPatientId!==requestedPatientId){ghJumpCancel(claim);return}
         // Another user dialog may have opened during I/O. This intent has not
         // had a guard decision yet; wait for that dialog, then fetch afresh.
         if(ghJumpOpenGuard())continue;
         if(a&&a.payload){
           const o=function(){
-            if(!ghJumpCurrent(claim,true)){ghJumpFinish(claim);return}
+            if(!ghJumpCurrent(claim,true)||!ghJumpPublisherCurrent(publisher)){ghJumpFinish(claim);return}
             try{
-const apply=function(){return window.applyLoadedData(a.payload)};
-const publish=function(operationDetail){try{window._vildaCurrentPatientId=n.patientId}catch{}/* P-NOTATKI-1 (G27, 2026-09-18): skok do punktu GH innego pacjenta ustawial tylko zmienna okna — sessionStorage zostawal przy poprzednim, wiec chip „Otworz karte", bramka notatki i inne strony w tej samej karcie pracowaly na dwoch roznych pacjentach. */try{window.sessionStorage.setItem("vildaCurrentPatientId",n.patientId)}catch{}/* P-NOTATKI-3 (G27b, odlozone z raty 1): skok wczytywal pacjenta do formularza, ale NIC o tym
+const apply=function(){if(!ghJumpCurrent(claim,true)||!ghJumpPublisherCurrent(publisher))throw new Error("Patient publisher changed before apply");return window.applyLoadedData(a.payload)};
+const publish=function(operationDetail){if(!ghJumpCurrent(claim,true)||!ghJumpPublisherCurrent(publisher))throw new Error("Patient publisher changed before publication");if(ownImport)ghJumpRecordOwnImport(ownImport,operationDetail);/* P-NOTATKI-3 (G27b, odlozone z raty 1): skok wczytywal pacjenta do formularza, ale NIC o tym
    nie mowil. Zdarzenia vilda:patient-loaded slucha 24 rejestracji w 21 plikach, z czego 19 jest
    aktywnych na docpro - m.in. cache sekcji okoloporodowej, zespolu Downa i pokwitania, korekta
    nazwiska, data urodzenia i wskaznik zapisu. Bez sygnalu zostawaly przy POPRZEDNIM dziecku,
@@ -753,11 +877,20 @@ const publish=function(operationDetail){try{window._vildaCurrentPatientId=n.pati
    Rozgloszenie MUSI byc synchroniczne: setTimeout zepsulby okno wyciszenia vilda:json-imported
    we wskazniku zapisu. UWAGA: przycisk "Odtworz zapisany stan" zostaje po skoku widoczny -
    modal chowal go sam przy otwarciu, a tu modalu nie ma. To jest zamierzone: droga reczna
-   zostaje otwarta. */try{typeof window.CustomEvent=="function"&&document.dispatchEvent(new window.CustomEvent("vilda:patient-loaded",{detail:{patientId:n.patientId,savedAtISO:a&&a.savedAtISO||null,snapshotCount:i&&(i.snapshotCount||i.snapshots&&i.snapshots.length)||null,name:a&&a.payload&&a.payload.name||null,source:"pick",skipLoadChoice:!ghJumpAsksLoadChoice(n),...operationDetail}}))}catch{}};
-if(scopedLoad){if(!loadApi.runAcceptedPatientLoad(acceptedLoad,a.payload,{apply:apply,publish:publish}))return}
+   zostaje otwarta. Canonical custom-fixes publisher synchronously selects both
+   current-patient contexts; this receiver never writes either context itself. */document.dispatchEvent(new window.CustomEvent("vilda:patient-loaded",{detail:{savedAtISO:a&&a.savedAtISO||null,snapshotCount:i&&(i.snapshotCount||i.snapshots&&i.snapshots.length)||null,name:a&&a.payload&&a.payload.name||null,source:"pick",skipLoadChoice:!ghJumpAsksLoadChoice(n)||window.__VILDA_HOME_GABINET_PREVIEW__===true,...operationDetail,patientId:recordPatientId}}));
+if(!ghJumpCurrent(claim,true)||!ghJumpPublisherCurrent(publisher)||window._vildaCurrentPatientId!==recordPatientId||window.sessionStorage.getItem("vildaCurrentPatientId")!==recordPatientId)throw new Error("Patient publication did not select the accepted record");};
+if(scopedLoad){
+  if(ownImport&&(window.VildaDataImportExport!==loadApi||loadApi.getApplyLoadedDataSequence!==ownImport.getSequence||loadApi.runAcceptedPatientLoad!==ownImport.run)){ghJumpCancel(claim);return}
+  const completed=loadApi.runAcceptedPatientLoad(acceptedLoad,a.payload,{apply:apply,publish:publish});
+  if(!completed)return;
+  if(ownImport&&(completed!==true||!ghJumpArmOwnImport(claim,ownImport,acceptedLoad))){ghJumpCancel(claim);return}
+}
 else{try{apply()}catch{}publish({})}
-try{window.VildaChrome&&typeof window.VildaChrome.refreshPatientChip=="function"&&window.VildaChrome.refreshPatientChip()}catch{}setTimeout(function(){try{typeof window.refreshGHTherapyMonitor=="function"&&window.refreshGHTherapyMonitor()}catch{}ghJumpLand(n,true)},450)
-            }finally{ghJumpFinish(claim)}
+try{window.VildaChrome&&typeof window.VildaChrome.refreshPatientChip==="function"&&window.VildaChrome.refreshPatientChip()}catch{}
+if(ghJumpObesity(n)){if(!ghJumpLandOwned(claim,true))ghJumpFinish(claim)}
+else setTimeout(function(){try{typeof window.refreshGHTherapyMonitor==="function"&&window.refreshGHTherapyMonitor()}catch{}ghJumpLand(n,true)},450)
+            }finally{if(claim.phase!=="landing")ghJumpFinish(claim)}
           },d=window.VildaUnsavedGuard;
           claim.phase="attempt";
           if(claim.expiry!==null){window.clearTimeout(claim.expiry);claim.expiry=null}
@@ -770,6 +903,11 @@ try{window.VildaChrome&&typeof window.VildaChrome.refreshPatientChip=="function"
           return;
         }
       }
+      if(ghJumpObesity(n)){
+        if(!ghJumpCurrent(claim,false)||!ghJumpConsume(claim)){ghJumpCancel(claim);return}
+        if(!ghJumpLandOwned(claim,false))ghJumpFinish(claim);
+        return;
+      }
       if(ghJumpCurrent(claim,false))ghJumpLand(n,false);
       ghJumpConsume(claim);ghJumpFinish(claim);return;
     }
@@ -780,4 +918,4 @@ try{window.VildaChrome&&typeof window.VildaChrome.refreshPatientChip=="function"
    o jego zmianie zdarzenie storage - zmierzone w Chromium: key "vilda:gh-jump", storageArea
    rowne sessionStorage. To jedyna droga, ktora dziala, gdy ramka docpro jest juz zamontowana
    (wtedy nie ma ani ladowania, ani hashchange). Podwojne wejscie w N() jest nieszkodliwe:
-   pierwsze kasuje wpis, drugie nie ma czego konsumowac. */if(o==="vilda:gh-jump"){setTimeout(N,700);return}/* P-GH-EDYCJA-PACJENT (2026-10-06): zmiana pacjenta sesji karty w innej ramce (vildaCurrentPatientId) od razu konczy edycje punktu GH otwarta przy innym pacjencie (P-GH-EDYCJA-LISTA: oba znaczniki niepuste i rozne), razem z nakladka "Edytujesz punkt leczenia" (w body, poza karta). Karte GH chowa przy tym P-TOZSAMOSC-RAMEK (docpro_state_persist.js), ale stan edycji monitora i nakladka zostawaly do najblizszego wczytania listy, zapisu albo usuniecia (zapis i tak byl odmawiany). Bez zmiany danych, modulu i kanalu. */if(o==="vildaCurrentPatientId"){try{Gea()||(Gek(),/* P-GH-PROGRAM-EDYCJA */ghPoKoncuEdycji())}catch(d){p("Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1",d)}return}(o==null||/ghTherapyPoints/.test(String(o)))&&typeof window.refreshGHTherapyMonitor=="function"&&window.refreshGHTherapyMonitor()}catch{}}));function n(a,o){var d=document.getElementById("ghRetroDrug");if(d){for(;d.firstChild;)d.removeChild(d.firstChild);var l=a&&R[a]?R[a]:M.concat(V);l.forEach(function(s){var y=document.createElement("option");y.value=s,y.textContent=s,d.appendChild(y)}),o&&l.indexOf(o)>=0&&(d.value=o),t()}}function t(){var a=(document.getElementById("ghRetroDrug")||{}).value||"",o=/^Ngenla/.test(String(a)),p=Gmpod(a),d=document.getElementById("ghRetroDoseLabel");d&&(d.textContent=o?"Dawka podawana (mg/tydzie\u0144)":p?"Dawka na podanie, 2\xD7 na dob\u0119 (mg)":"Dawka podawana (mg/dob\u0119)");var l=document.getElementById("ghRetroDose");l&&l.setAttribute("placeholder",o?"np. 4,9":p?"np. 0,8":"np. 0,9"),Gmi("ghRetro")}window.ghRetroDoseLabelUpdate=t;function r(){var a=(document.getElementById("ghEditDrug")||{}).value||"",o=/^Ngenla/.test(String(a)),p=Gmpod(a),d=document.getElementById("ghEditDoseLabel");d&&(d.textContent=o?"Dawka podawana (mg/tydzie\u0144)":p?"Dawka na podanie, 2\xD7 na dob\u0119 (mg)":"Dawka podawana (mg/dob\u0119)");var l=document.getElementById("ghEditIgfDays");l&&l.setAttribute("placeholder",o?"4":"opc."),Gmsch(o?"t":p?"p":"d")}window.ghEditDoseLabelUpdate=r,window.ghEditDoseInfoUpdate=function(){Gmwpis("ghEdit")},window.ghRetroDoseInfoUpdate=function(){Gmwpis("ghRetro")},window.ghRetroProgramChanged=function(){var a=document.getElementById("ghRetroProg");n(a?a.value:"",null)};function i(){var a=document.getElementById("ghRetroType");if(a){const Gxe=x!=null;try{D()}catch{}/* P-GH-PROGRAM-EDYCJA */Gxe&&x==null&&ghPoKoncuEdycji();var o=window.ghTherapyPoints||[],d=o.some(function(s){return s&&s.type==="start"}),l=o.some(function(s){return s&&s.type==="end"});/* P-GH-WZNOWIENIE czesc 2 */if(ghRodzajeWsteczne(a,o))return;Array.prototype.forEach.call(a.options||[],function(s){s.value==="start"?s.disabled=d:s.value==="end"&&(s.disabled=l)}),a.value=d?"continue":"start"}}window.ghRetroSyncTypeOptions=i,window.ghOpenRetroForm=function(){var a=document.getElementById("ghTherapyRetroContainer");if(a){var o=document.getElementById("ghRetroProg"),d=document.getElementById("therProg");if(o&&d){for(;o.firstChild;)o.removeChild(o.firstChild);Array.prototype.forEach.call(d.options||[],function(s){var y=document.createElement("option");y.value=s.value,y.textContent=s.textContent,o.appendChild(y)}),o.value=/* P-GH-PROGRAM-EDYCJA */ghWstecznyZKarty("program",d.value||"")}var l=document.getElementById("therDrug");n(o?o.value:"",ghWstecznyZKarty("lek",l?l.value:null)),["ghRetroAge","ghRetroAgeMonths","ghRetroWeight","ghRetroHeight","ghRetroBoneAge","ghRetroDose"].forEach(function(s){var y=document.getElementById(s);y&&(y.value="")}),i(),a.style.display=""}},window.ghCancelRetroForm=function(){var a=document.getElementById("ghTherapyRetroContainer");a&&(a.style.display="none")},window.ghAddRetroPoint=function(){const Gxe=x!=null;D();/* P-GH-PROGRAM-EDYCJA */Gxe&&x==null&&ghPoKoncuEdycji();var a=document.getElementById("ghRetroType"),o=a?a.value:"continue";/* P-GH-PUNKTY-API rata 3 (D5) */var Gpk=Gpa();if(!Gpk){Gpn();return}/* P-GH-PUNKTY-USZKODZONE */if(Gpg(Gpk))return;{var Gpr=Gpk.sprawdzRodzaj(window.ghTherapyPoints,o,{wiekM:Gpk.wiekMiesZPol((document.getElementById("ghRetroAge")||{}).value,(document.getElementById("ghRetroAgeMonths")||{}).value)});if(!Gpr.ok){B(Gpr.komunikat);return}var Gpw=Gpk.polaZPodawanej({typ:o,lata:(document.getElementById("ghRetroAge")||{}).value,miesiace:(document.getElementById("ghRetroAgeMonths")||{}).value,masa:(document.getElementById("ghRetroWeight")||{}).value,wzrost:(document.getElementById("ghRetroHeight")||{}).value,wiekKostny:(document.getElementById("ghRetroBoneAge")||{}).value,podawana:(document.getElementById("ghRetroDose")||{}).value,preparat:(document.getElementById("ghRetroDrug")||{}).value||null,program:(document.getElementById("ghRetroProg")||{}).value||null,igf1:(document.getElementById("ghRetroIgf1")||{}).value,dniIgf:(document.getElementById("ghRetroIgfDays")||{}).value},"wsteczny");if(!Gpw.ok){B(Gpw.komunikat);return}/* P-GH-NOWE-ID-MONITOR */window.ghTherapyPoints.push(Gpk.punkt(Gpk.noweId(),Gpw.pola)),L(),F(),J("gh-retro-point-added"),typeof window.ghCancelRetroForm=="function"&&window.ghCancelRetroForm()}},ge()||Ze()}function qe(){if(typeof window<"u"&&typeof window.vildaOnReady=="function"){window.vildaOnReady("gh-therapy-monitor:init",X);return}document.readyState==="loading"?document.addEventListener("DOMContentLoaded",X,{once:!0}):X()}qe();try{document.addEventListener("vilda:patient-loaded",function(){setTimeout(N,350)}),typeof window<"u"&&typeof window.vildaOnReady=="function"?window.vildaOnReady("gh-jump:consume",function(){setTimeout(N,700)}):document.readyState==="loading"?document.addEventListener("DOMContentLoaded",function(){setTimeout(N,700)},{once:!0}):setTimeout(N,700),window.addEventListener("hashchange",function(){try{String(location.hash||"").indexOf("docpro")>=0&&setTimeout(N,700)}catch{}})}catch{}})();
+   pierwsze kasuje wpis, drugie nie ma czego konsumowac. */if(o==="vilda:gh-jump"){setTimeout(N,700);return}/* P-GH-EDYCJA-PACJENT (2026-10-06): zmiana pacjenta sesji karty w innej ramce (vildaCurrentPatientId) od razu konczy edycje punktu GH otwarta przy innym pacjencie (P-GH-EDYCJA-LISTA: oba znaczniki niepuste i rozne), razem z nakladka "Edytujesz punkt leczenia" (w body, poza karta). Karte GH chowa przy tym P-TOZSAMOSC-RAMEK (docpro_state_persist.js), ale stan edycji monitora i nakladka zostawaly do najblizszego wczytania listy, zapisu albo usuniecia (zapis i tak byl odmawiany). Bez zmiany danych, modulu i kanalu. */if(o==="vildaCurrentPatientId"){try{Gea()||(Gek(),/* P-GH-PROGRAM-EDYCJA */ghPoKoncuEdycji())}catch(d){p("Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1",d)}return}(o==null||/ghTherapyPoints/.test(String(o)))&&typeof window.refreshGHTherapyMonitor=="function"&&window.refreshGHTherapyMonitor()}catch{}}));function n(a,o){var d=document.getElementById("ghRetroDrug");if(d){for(;d.firstChild;)d.removeChild(d.firstChild);var l=a&&R[a]?R[a]:M.concat(V);l.forEach(function(s){var y=document.createElement("option");y.value=s,y.textContent=s,d.appendChild(y)}),o&&l.indexOf(o)>=0&&(d.value=o),t()}}function t(){var a=(document.getElementById("ghRetroDrug")||{}).value||"",o=/^Ngenla/.test(String(a)),p=Gmpod(a),d=document.getElementById("ghRetroDoseLabel");d&&(d.textContent=o?"Dawka podawana (mg/tydzie\u0144)":p?"Dawka na podanie, 2\xD7 na dob\u0119 (mg)":"Dawka podawana (mg/dob\u0119)");var l=document.getElementById("ghRetroDose");l&&l.setAttribute("placeholder",o?"np. 4,9":p?"np. 0,8":"np. 0,9"),Gmi("ghRetro")}window.ghRetroDoseLabelUpdate=t;function r(){var a=(document.getElementById("ghEditDrug")||{}).value||"",o=/^Ngenla/.test(String(a)),p=Gmpod(a),d=document.getElementById("ghEditDoseLabel");d&&(d.textContent=o?"Dawka podawana (mg/tydzie\u0144)":p?"Dawka na podanie, 2\xD7 na dob\u0119 (mg)":"Dawka podawana (mg/dob\u0119)");var l=document.getElementById("ghEditIgfDays");l&&l.setAttribute("placeholder",o?"4":"opc."),Gmsch(o?"t":p?"p":"d")}window.ghEditDoseLabelUpdate=r,window.ghEditDoseInfoUpdate=function(){Gmwpis("ghEdit")},window.ghRetroDoseInfoUpdate=function(){Gmwpis("ghRetro")},window.ghRetroProgramChanged=function(){var a=document.getElementById("ghRetroProg");n(a?a.value:"",null)};function i(){var a=document.getElementById("ghRetroType");if(a){const Gxe=x!=null;try{D()}catch{}/* P-GH-PROGRAM-EDYCJA */Gxe&&x==null&&ghPoKoncuEdycji();var o=window.ghTherapyPoints||[],d=o.some(function(s){return s&&s.type==="start"}),l=o.some(function(s){return s&&s.type==="end"});/* P-GH-WZNOWIENIE czesc 2 */if(ghRodzajeWsteczne(a,o))return;Array.prototype.forEach.call(a.options||[],function(s){s.value==="start"?s.disabled=d:s.value==="end"&&(s.disabled=l)}),a.value=d?"continue":"start"}}window.ghRetroSyncTypeOptions=i,window.ghOpenRetroForm=function(){var a=document.getElementById("ghTherapyRetroContainer");if(a){var o=document.getElementById("ghRetroProg"),d=document.getElementById("therProg");if(o&&d){for(;o.firstChild;)o.removeChild(o.firstChild);Array.prototype.forEach.call(d.options||[],function(s){var y=document.createElement("option");y.value=s.value,y.textContent=s.textContent,o.appendChild(y)}),o.value=/* P-GH-PROGRAM-EDYCJA */ghWstecznyZKarty("program",d.value||"")}var l=document.getElementById("therDrug");n(o?o.value:"",ghWstecznyZKarty("lek",l?l.value:null)),["ghRetroAge","ghRetroAgeMonths","ghRetroWeight","ghRetroHeight","ghRetroBoneAge","ghRetroDose"].forEach(function(s){var y=document.getElementById(s);y&&(y.value="")}),i(),a.style.display=""}},window.ghCancelRetroForm=function(){var a=document.getElementById("ghTherapyRetroContainer");a&&(a.style.display="none")},window.ghAddRetroPoint=function(){const Gxe=x!=null;D();/* P-GH-PROGRAM-EDYCJA */Gxe&&x==null&&ghPoKoncuEdycji();var a=document.getElementById("ghRetroType"),o=a?a.value:"continue";/* P-GH-PUNKTY-API rata 3 (D5) */var Gpk=Gpa();if(!Gpk){Gpn();return}/* P-GH-PUNKTY-USZKODZONE */if(Gpg(Gpk))return;{var Gpr=Gpk.sprawdzRodzaj(window.ghTherapyPoints,o,{wiekM:Gpk.wiekMiesZPol((document.getElementById("ghRetroAge")||{}).value,(document.getElementById("ghRetroAgeMonths")||{}).value)});if(!Gpr.ok){B(Gpr.komunikat);return}var Gpw=Gpk.polaZPodawanej({typ:o,lata:(document.getElementById("ghRetroAge")||{}).value,miesiace:(document.getElementById("ghRetroAgeMonths")||{}).value,masa:(document.getElementById("ghRetroWeight")||{}).value,wzrost:(document.getElementById("ghRetroHeight")||{}).value,wiekKostny:(document.getElementById("ghRetroBoneAge")||{}).value,podawana:(document.getElementById("ghRetroDose")||{}).value,preparat:(document.getElementById("ghRetroDrug")||{}).value||null,program:(document.getElementById("ghRetroProg")||{}).value||null,igf1:(document.getElementById("ghRetroIgf1")||{}).value,dniIgf:(document.getElementById("ghRetroIgfDays")||{}).value},"wsteczny");if(!Gpw.ok){B(Gpw.komunikat);return}/* P-GH-NOWE-ID-MONITOR */window.ghTherapyPoints.push(Gpk.punkt(Gpk.noweId(),Gpw.pola)),L(),F(),J("gh-retro-point-added"),typeof window.ghCancelRetroForm=="function"&&window.ghCancelRetroForm()}},ge()||Ze()}function qe(){if(typeof window<"u"&&typeof window.vildaOnReady=="function"){window.vildaOnReady("gh-therapy-monitor:init",X);return}document.readyState==="loading"?document.addEventListener("DOMContentLoaded",X,{once:!0}):X()}qe();try{document.addEventListener("vilda:patient-loaded",function(){setTimeout(N,350)}),document.addEventListener("vilda:auth-boot-settled",function(){setTimeout(N,700)}),typeof window<"u"&&typeof window.vildaOnReady=="function"?window.vildaOnReady("gh-jump:consume",function(){setTimeout(N,700)}):document.readyState==="loading"?document.addEventListener("DOMContentLoaded",function(){setTimeout(N,700)},{once:!0}):setTimeout(N,700),window.addEventListener("hashchange",function(){try{String(location.hash||"").indexOf("docpro")>=0&&setTimeout(N,700)}catch{}})}catch{}})();

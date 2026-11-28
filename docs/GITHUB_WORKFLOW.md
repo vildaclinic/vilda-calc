@@ -48,6 +48,104 @@ flowchart LR
 6. Po akceptacji PR przechodzi przez `Squash and merge`.
 7. Sprawdź wynik GitHub Pages. W obecnej konfiguracji commit na `audyt` może uruchomić deployment, dlatego scalenie należy traktować jako potencjalną publikację. Docelowo produkcja powinna wymagać osobnego, ręcznego zatwierdzenia.
 
+## Nowa strona główna
+
+Właściciel zatwierdził 2026-11-15 osobny tor wdrożenia uzgodnionej makiety: raty
+trafiały przez PR-y do gałęzi integracyjnej `agent/nowa-strona-glowna`, a sprawdzony
+etap był publikowany jako podgląd pod osobnym adresem.
+
+Decyzja właściciela z 2026-11-28: podgląd jest odebrany, a kod wchodzi do `audyt`
+w dwóch PR-ach.
+
+| PR | Zakres | Zwykłe wejście do aplikacji |
+|---|---|---|
+| 1 | cała integracja w `audyt`, przełączniki wyłączone | dotychczasowy widok; zmiany działające bez przełączników wchodzą do produkcji |
+| 2 | włączenie nowego interfejsu | nowy widok; wymaga odbioru właściciela |
+
+Nowy interfejs uruchamiają dwa przełączniki: `window.__VILDA_HOME_WORKSPACE_PREVIEW__ === true`
+i `window.__VILDA_HOME_GABINET_PREVIEW__ === true`. Ustawiają je wyłącznie eksporter
+podglądu (`tools/home-preview/`) i testy. Samo scalenie kodu nie zmienia domyślnego widoku.
+
+Kolejność ma powód. Zainstalowane aplikacje aktualizują się w różnym czasie, a nowy
+tryb zapisuje rekordy, które synchronizują się między urządzeniami (kartoteka,
+dokumenty wizyty, kosz wizyt). Po PR 1 każde zaktualizowane urządzenie ma ten sam
+kod sejfu, zanim którekolwiek zacznie takie rekordy zapisywać. Wycofanie PR 2
+przywraca dotychczasowy widok i zostawia kod odczytujący zapisane już dane.
+
+PR 2 jawnie włącza docelowy interfejs w zwykłym wejściu aplikacji i sprawdza ten
+wariant bez demonstracyjnego bootstrapu. Eksporter, fikcyjne konto i blokada usług
+pozostają wyłącznie narzędziami podglądu. Usunięcie przełączników, dotychczasowego
+widoku i narzędzi podglądu to osobna, późniejsza praca porządkowa.
+
+Od scalenia PR 1 prace nad nową stroną główną wychodzą z `audyt` i celują w `audyt`
+jak każda inna zmiana („Zwykła zmiana”, „Kilka wątków naraz”). `agent/nowa-strona-glowna`
+nie przyjmuje nowych rat.
+
+### Gałąź wydania (PR 1)
+
+Gałąź integracyjna liczyła wersje względem samej siebie, więc nie da się jej scalić
+wprost. Gałąź wydania powstaje z integracji i przelicza wszystko względem `audyt`:
+
+```bash
+git fetch origin audyt agent/nowa-strona-glowna
+git checkout -B <gałąź-wydania> origin/agent/nowa-strona-glowna
+git merge origin/audyt
+npm run podbij-wersje                 # względem origin/audyt; piny w testach „Do decyzji” ręcznie
+git show origin/audyt:runtime/visit-ui-precache/manifest.json > runtime/visit-ui-precache/manifest.json
+# usuń runtime/visit-ui-precache/precache-*.json, których nie ma w origin/audyt
+node tools/build-visit-ui-precache.mjs --write
+node tools/build-visit-ui-precache.mjs
+node tools/clinical-audit-auth-delta.mjs --write   # numery ?v= wewnątrz vilda_auth_ui.js
+npm run podbij-wersje -- --sprawdz
+npm test
+```
+
+Pakiet wizyt zaczyna od manifestu z `audyt`, bo archiwa z okresu integracji były
+publikowane tylko pod adresem podglądu, czyli pod innym originem. Żaden produkcyjny
+service worker ich nie zna. `historicalPacks` zawiera więc archiwa opublikowane
+w produkcji, a bieżące archiwum powstaje z treści po przeliczeniu wersji. Archiwa
+podglądu (116 plików, 137 MB) zostają w historii gałęzi integracyjnej. Wpisy precache
+plików znanych z `audyt` skrypt sprowadza do stanu „baza + 1”; wpisy nowych plików
+zostają, jak na integracji — instalacja pobiera tylko wersję bieżącą. Skrypt zgłasza
+piny tylko tych plików, którym nadał nowy numer. Pin pliku, który wrócił do numeru
+z bazy (treść jak w `audyt`), trzeba znaleźć samemu: szukaj w `tests/` starego `?v=`
+każdego pliku z raportu „treść jak w bazie; było N”.
+
+PR 1 i jego ręczne przebiegi CI używają bazy `audyt`. Na aktualnym SHA przeprowadzamy
+pełną walidację (`pelny_e2e`, „Zakres i czas CI”), w tym aktualizację z opublikowanej
+wersji i ponowne uruchomienie bez sieci. PR 1 scalamy przez **Create a merge commit**:
+zachowuje to historię rat i pozwala prześledzić każdą zmianę do jej PR-a.
+Jeżeli `audyt` zmieni się przed scaleniem, obowiązuje zwykła procedura z „Kilka wątków
+naraz”, a po `npm run podbij-wersje` ponownie odtwarzamy pakiet wizyt.
+
+### Okres integracji (2026-11-15 – 2026-11-28)
+
+```text
+audyt → agent/nowa-strona-glowna → gałąź raty → PR do agent/nowa-strona-glowna
+                                      ↓ po testach i scaleniu
+                              osobny adres podglądu
+```
+
+Raty wychodziły z najnowszej integracji i liczyły wersje względem niej
+(`npm run podbij-wersje -- --baza=origin/agent/nowa-strona-glowna`). Zmiany z `audyt`
+włączano do integracji PR-ami synchronizującymi, scalanymi przez **Create a merge
+commit**, bez rebase i force push. Zachowało to `audyt` jako przodka integracji
+i pozwala zweryfikować pin opublikowanej historii precache
+(`tests/fixtures/home-published-precache-history.json`).
+
+CI, Wygląd i CodeQL obsługują PR-y do obu gałęzi. Kontrola PR-a używa `HEAD^1`, czyli
+dokładnej gałęzi docelowej w commicie scalenia przygotowanym przez GitHub. Ręczne
+uruchomienie **Kontroli jakości** lub **Wyglądu** przyjmuje `baza_pr`; domyślna
+wartość to `audyt`. Sam plik workflow nie ustanawia ochrony gałęzi — jej stan
+w ustawieniach GitHuba trzeba sprawdzić osobno.
+
+Podgląd ma inny **origin**, a nie tylko inny katalog `vildaclinic.github.io`.
+Nie współdzieli lokalnego sejfu ani cache z aplikacją. Używa wyłącznie danych
+fikcyjnych i nie łączy się z produkcyjną synchronizacją ani obszarem klinicznym.
+Publikujemy sprawdzony etap podglądu i podajemy odpowiadający mu commit.
+Automatyczna publikacja z GitHuba wymaga osobnego skonfigurowanego workflow;
+samo utworzenie gałęzi ani zielone CI nie aktualizuje adresu podglądu.
+
 ## Jak czytać wynik PR
 
 | Stan | Znaczenie | Działanie |
@@ -66,17 +164,21 @@ aplikacji, obliczeń klinicznych, zapisu, kopii, synchronizacji i PWA oraz wszys
 pliki `tests/e2e/*.spec.mjs` dodane lub zmienione w PR-ze. Stała lista jest w
 `tests/support/odlamki-e2e.mjs`. Selekcja porównuje testowane drzewo z pierwszym
 rodzicem commita scalenia (`HEAD^1`). Przy ręcznym uruchomieniu na gałęzi PR-a,
-w tym po odświeżeniu zrzutów przez „Wygląd”, bazą jest `origin/audyt`.
+w tym po odświeżeniu zrzutów przez „Wygląd”, wybór `baza_pr` wskazuje aktualną gałąź docelową.
+Lista podstawowa obejmuje również Szybką ścieżkę, korektę historycznej wizyty i kosz wizyt.
 
 Status `Testy przeglądarkowe i PWA` czeka również na Safari/WebKit. Ten job
-sprawdza m.in. geometrię punktów i mobilny układ badań, w tym piksele wykresów.
+sprawdza geometrię wykresów na komputerze i telefonie, podgląd nowego ekranu
+głównego oraz zmienione testy należące do projektu WebKit.
 Status `Lint, składnia i testy jednostkowe` czeka na cztery części Vitest oraz
 kontrole polityki repozytorium, lint, składnię, dostęp PRO i wersje zasobów.
 
 Pełna regresja Chromium na ośmiu runnerach jest uruchamiana codziennie na
 `audyt` o 02:17 UTC. Można ją też wywołać w **Actions → Kontrola jakości → Run
 workflow**. Na `audyt` uruchamia się automatycznie w tym trybie. Na gałęzi PR-a
-zaznacz `pelny_e2e`, aby sprawdzić pełną regresję przed scaleniem.
+zaznacz `pelny_e2e`, aby sprawdzić pełną regresję Chromium i WebKit przed scaleniem.
+GitHub uruchamia harmonogram na gałęzi domyślnej. Pełny przebieg integracji
+można zlecić ręcznie, wybierając jej gałąź.
 
 W obu trybach Chromium podział wykorzystuje czasy z `tests/fixtures/czasy-e2e.json`,
 a każda lista jest sprawdzana przez `playwright test --list`. Historyczny punkt
@@ -97,7 +199,7 @@ Dwa wątki biorą ten sam „następny numer”. Po scaleniu pierwszego PR drugi
 ### Zasady dla właściciela
 
 1. **Jeden obszar — jeden wątek.** Równolegle idą prace w różnych modułach. Dwie raty tego samego tematu (np. P-DIETA w `vilda_diet_recommendations.js`) prowadź po kolei.
-2. **Scalaj jeden PR naraz.** Po każdym scaleniu pozostałe otwarte PR-y trzeba zaktualizować — także te bez konfliktu. Przycisk „Update branch” na GitHubie scala `audyt`, ale wersji nie przelicza. Jeżeli po nim krok CI „Sprawdź wersje względem audyt” jest czerwony, wklej wątkowi polecenie niżej.
+2. **Scalaj jeden PR naraz.** Po każdym scaleniu pozostałe otwarte PR-y trzeba zaktualizować — także te bez konfliktu. Przycisk „Update branch” na GitHubie scala `audyt`, ale wersji nie przelicza. Jeżeli po nim krok CI „Sprawdź wersje względem gałęzi docelowej” jest czerwony, wklej wątkowi polecenie niżej.
 3. **Wersje na końcu.** Wątek nadaje numery skryptem `npm run podbij-wersje` jako ostatni krok, po scaleniu najnowszego `audyt`.
 
 Wątek, który obserwuje swój PR, dostaje powiadomienie o konflikcie i aktualizuje się sam. W pozostałych przypadkach wklej mu:
@@ -112,13 +214,15 @@ git fetch origin audyt
 git merge origin/audyt          # na cudzej gałęzi: bez rebase i force-push
 # konflikty — tabela niżej; rozwiązane pliki: git add
 npm run podbij-wersje           # przelicza wersje względem origin/audyt i zapisuje
+node tools/build-visit-ui-precache.mjs --write      # gdy zmienił się plik pakietu wizyt lub jego ?v=
+node tools/clinical-audit-auth-delta.mjs --write    # gdy zmienił się vilda_auth_ui.js (także sam numer ?v= w nim)
 npm test                        # plus reszta walidacji z AGENTS.md § 7
 git add -A
 git commit                      # kończy też scalanie, jeżeli było w toku
 git push
 ```
 
-Bez `git add` i `git commit` poprawki skryptu zostają tylko na dysku, a PR na GitHubie dalej ma zderzone numery. `npm test` przechodzi wtedy na zielono, bo wypchnięte drzewo jest wewnętrznie spójne. Zderzenie wykrywa dopiero krok CI „Sprawdź wersje względem audyt” (niżej). Przed scaleniem GitHub sprawdza wymagany status „Testy przeglądarkowe i PWA”.
+Bez `git add` i `git commit` poprawki skryptu zostają tylko na dysku, a PR na GitHubie dalej ma zderzone numery. `npm test` przechodzi wtedy na zielono, bo wypchnięte drzewo jest wewnętrznie spójne. Zderzenie wykrywa dopiero krok CI „Sprawdź wersje względem gałęzi docelowej” (niżej). Przed scaleniem GitHub sprawdza wymagany status „Testy przeglądarkowe i PWA”.
 
 | Konflikt w | Jak rozwiązać |
 |---|---|
@@ -129,6 +233,8 @@ Bez `git add` i `git commit` poprawki skryptu zostają tylko na dysku, a PR na G
 | `tests/unit/klirens-ui-model.test.mjs`, pin `SW_VERSION` | dowolna strona |
 | `tests/fixtures/wersje-zasobow.json` | dowolna strona — skrypt przepisze cały plik |
 | `docs/clinical/ALGORITHMS.md` | zachowaj oba wpisy |
+| `runtime/visit-ui-precache/manifest.json`, `VISIT_UI_PRECACHE_PACK` w service workerze | strona `audyt`; własne, jeszcze nieopublikowane archiwum `precache-*.json` wątku usuń. Po `npm run podbij-wersje`: `node tools/build-visit-ui-precache.mjs --write` (archiwum z `audyt` trafia do `historicalPacks`) |
+| `tests/fixtures/current-auth-delta.json` | dowolna strona, potem `node tools/clinical-audit-auth-delta.mjs --write` (`docs/ZRODLA_ARTEFAKTOW.md`, „Łańcuch dowodowy `vilda_auth_ui.js`”) |
 
 Numery z konfliktu nie mają znaczenia, bo skrypt liczy je od nowa. **Nie** rozwiązuj konfliktu w stanie wersji samym `node tests/scripts/wersje-zasobow.mjs --zapisz`. Utrwala on kolizję opisaną niżej.
 
@@ -145,7 +251,7 @@ Symulacja na kodzie z 2026-09-30 (`audyt` `567597c`, otwarte #503 i #504):
 
 ### Strażnik w CI
 
-Job z krokiem **„Sprawdź wersje względem audyt”** musi przejść, aby zaliczyć status „Lint, składnia i testy jednostkowe”:
+Job z krokiem **„Sprawdź wersje względem gałęzi docelowej”** musi przejść, aby zaliczyć status „Lint, składnia i testy jednostkowe”:
 
 ```bash
 node tests/scripts/podbij-wersje.mjs --sprawdz --bez-sieci --baza="$BAZA"
@@ -153,10 +259,10 @@ node tests/scripts/podbij-wersje.mjs --sprawdz --bez-sieci --baza="$BAZA"
 
 Krok działa w dwóch sytuacjach:
 
-- **Pull request.** `BAZA=HEAD^1`. `actions/checkout` pobiera commit scalenia PR-a z `audyt` z rodzicami (`fetch-depth: 2`), więc `HEAD^1` jest dokładnie tym `audyt`, do którego PR wejdzie. Zestaw reguł wymaga aktualnej gałęzi przed scaleniem („Require branches to be up to date”, `strict_required_status_checks_policy`). Krok liczy więc względem najnowszego `audyt`, także po „Update branch”.
-- **`workflow_dispatch` na gałęzi innej niż `audyt`.** `BAZA=origin/audyt`, checkout z pełną historią (`fetch-depth: 0`). Tak „Wygląd” uruchamia CI dla commita bota z odświeżonymi wzorcami. Commit z `GITHUB_TOKEN` nie wywołuje zdarzenia `pull_request`, a status z tego przebiegu też liczy się jako wymagany. Gałąź musi zawierać najnowszy `audyt`, inaczej krok jest czerwony („gałąź nie zawiera origin/audyt”).
+- **Pull request.** `BAZA=HEAD^1`. `actions/checkout` pobiera commit scalenia PR-a z gałęzią docelową i rodzicami (`fetch-depth: 2`), więc `HEAD^1` jest dokładnie tą bazą, do której PR wejdzie: `audyt` lub integracją nowego interfejsu. Zestaw reguł wymaga aktualnej gałęzi przed scaleniem („Require branches to be up to date”, `strict_required_status_checks_policy`). Krok liczy więc względem aktualnej bazy, także po „Update branch”.
+- **`workflow_dispatch` na gałęzi innej niż `audyt`.** `BAZA=origin/<baza_pr>`, domyślnie `origin/audyt`, checkout z pełną historią (`fetch-depth: 0`). Tak „Wygląd” uruchamia CI dla commita bota z odświeżonymi wzorcami i przekazuje bazę PR-a. Commit z `GITHUB_TOKEN` nie wywołuje zdarzenia `pull_request`, a status z tego przebiegu też liczy się jako wymagany. Gałąź musi zawierać najnowszą wybraną bazę, inaczej krok jest czerwony. Dozwolone bazy: `audyt` oraz `agent/nowa-strona-glowna`; porównanie gałęzi z nią samą jest odrzucane.
 
-Na push do `audyt` krok jest pomijany.
+Na push do `audyt` i gałęzi integracyjnej krok jest pomijany; PR-y kontrolują wersje przed scaleniem.
 
 Wynik kroku:
 
@@ -172,17 +278,37 @@ Odtworzenie na historii `audyt`: każdy z 121 commitów od wprowadzenia skryptu 
 
 ### Co robi `npm run podbij-wersje`
 
-Liczy wersje wyłącznie z bazy (`origin/audyt`) i z treści plików w drzewie roboczym:
+Porównuje treść plików z wybraną bazą (`origin/audyt` albo integracją).
+Gdy repozytorium zawiera `tests/fixtures/home-published-precache-history.json`,
+weryfikuje też przypięty commit opublikowanego `audyt` i SHA256 jego oryginalnego
+service workera. Commit musi być przodkiem `HEAD` albo rzeczywistego `MERGE_HEAD`
+oraz niezależnie `refs/remotes/origin/audyt`. Sam fakt, że adres został zapisany
+w commicie gałęzi funkcjonalnej, nie jest dowodem publikacji.
 
-- plik o treści innej niż w bazie dostaje `?v=` o jeden większe niż najwyższe `?v=` tego pliku w bazie — na stronach i w tablicach SW, bo klucz z precache bazy klient może już mieć w pamięci; plik niezmieniony dostaje wersję z bazy (tokeny innych plików liczą się przy porównaniu jak w bazie);
+Pin chroni historyczne adresy i dolną granicę nowych numerów; nie zastępuje
+bazy porównania treści. Jest potrzebny, gdy integracja ma starszą bazę niż
+włączony do niej opublikowany `audyt`. Zmianę pinu opieramy na rzeczywistym
+commicie publikacji, nie na bieżącym SW ani dowolnym numerze z gałęzi.
+
+- plik o treści innej niż w bazie dostaje `?v=` o jeden większe niż najwyższe `?v=` tego pliku w bazie i zweryfikowanej historii publikacji — na stronach i w tablicach SW, bo klient może już mieć ten klucz w pamięci;
+- ten sam nowy klucz dostaje też plik bez zmiany własnej treści, gdy chroniona historia ma wyższą wersję niż aktywna baza. Natywny SW instaluje tylko najwyższy numer, więc powrót do niższego tokenu pozbawiłby stronę pliku offline. Gdy numer publikacji i bazy jest równy, a ich oryginalne bloby różne, skrypt również nadaje świeży klucz. Nie używa ponownie opublikowanego klucza do innej treści. Zmiana URI zależności podbija jej odbiorców, także w cyklach; raport nadal osobno pokazuje faktyczną zmianę treści względem wybranej bazy;
 - wersję przepisuje na wszystkich stronach, w skryptach i w liście smoke; skrypt, który wstrzykuje plik z nowym `?v=`, zmienia przez to treść i też dostaje nowe `?v=`;
-- dopisuje wpis precache zaraz po poprzedniej wersji pliku (także po ostatnim elemencie tablicy); zbędne wpisy dodane na tej gałęzi usuwa, także wpisy plików, których strony już nie ładują; ręcznie dopisany brakujący wpis bieżącej wersji zostawia (P-SW-LAB-PIN); wpisów z bazy nie rusza;
-- `SW_VERSION` ustawia na wersję z bazy + 1, gdy zmienił się którykolwiek zasób z pamięci service workera (strona, plik z tablic albo sam SW), inaczej zostawia wersję z bazy;
+- dopisuje wpis precache zaraz po poprzedniej wersji pliku (także po ostatnim elemencie tablicy); zbędne wpisy dodane na tej gałęzi usuwa, także wpisy plików, których strony już nie ładują; ręcznie dopisany brakujący wpis bieżącej wersji zostawia (P-SW-LAB-PIN). Chroni większą liczność każdego URL z bazy i publikacji; brak chronionego wpisu jest błędem append-only;
+- `SW_VERSION` ustawia na większą wersję z bazy i publikacji + 1, gdy zmienił się którykolwiek zasób z pamięci service workera (strona, plik z tablic albo sam SW), inaczej zostawia tę większą wersję;
 - aktualizuje pin SW w `tests/unit/klirens-ui-model.test.mjs` i przepisuje `tests/fixtures/wersje-zasobow.json`.
 
-Wynik nie zależy od numerów wpisanych wcześniej, a drugie uruchomienie niczego nie zmienia. Pliki ignorowane przez git (np. makiety `makieta_klirens_*.html`) nie są liczone.
+Wynik nie zależy od numerów wpisanych wcześniej, a drugie uruchomienie niczego nie zmienia. Powód nadania nowego klucza z historii zależy od niezmiennych blobów Git i ich wersji, nie od ręcznie wpisanego tokenu w drzewie roboczym. Pliki ignorowane przez git (np. makiety `makieta_klirens_*.html`) nie są liczone.
 
-Skrypt przerywa liczenie, gdy scalanie ma nierozwiązane pliki, gdy w plikach, które przepisuje albo porównuje z bazą, zostały znaczniki konfliktu, i w kopii z `core.autocrlf=true`. Odmawia zapisu, gdy gałąź nie zawiera bazy, gdy lokalne `origin/audyt` jest starsze niż na serwerze (`git ls-remote`) albo gdy zniknął wpis precache obecny w bazie.
+Skrypt przerywa liczenie, gdy scalanie ma nierozwiązane pliki, gdy w plikach, które przepisuje albo porównuje z bazą, zostały znaczniki konfliktu, i w kopii z `core.autocrlf=true`. Odmawia zapisu, gdy gałąź nie zawiera bazy, gdy lokalne `origin/audyt` jest starsze niż na serwerze (`git ls-remote`) albo gdy zniknął chroniony wpis precache.
+
+Weryfikacja pinu jest lokalna również z `--bez-sieci`: brak obiektu Git,
+niezgodny SHA256 lub nieudowodnione pochodzenie kończą się błędem, bez zapasu
+w postaci URL z bieżącej gałęzi. CI nadal zaczyna od `fetch-depth: 2`.
+Przed `npm test` krok `prepare-published-precache-history.mjs` pobiera wyłącznie
+brakujący przypięty commit lub referencję publikacji i w razie potrzeby pogłębia
+dowód przodka w czterech ograniczonych rundach 2, 4, 8 i 16 commitów dla każdej
+z dwóch historii. Nie żąda pełnej historii ani nie używa `--unshallow`; brak dowodu po limicie zatrzymuje
+CI. Późniejszy krok wersji pozostaje bez dostępu do sieci.
 
 Poza zakresem skryptu (wypisuje je jako „Do decyzji”):
 
@@ -196,7 +322,7 @@ Opcje: `-- --sprawdz` (tylko raport; kod 1, gdy coś trzeba zmienić, jest błą
 ### Otwarte decyzje właściciela
 
 - **SW podbijany przy wydaniu, a nie w każdym PR.** Usunąłby ostatnią linię wspólną dla wszystkich PR-ów. Dziś jednak każdy commit na `audyt` może trafić na GitHub Pages, więc to zmiana modelu wdrożenia.
-- **Merge queue na GitHubie.** Sama nie rozwiązuje konfliktów w tych samych liniach — PR z konfliktem wypada z kolejki. Razem z krokiem „Sprawdź wersje względem audyt” dawałaby automatyczne „po kolei”. Wymaga wtedy wyzwalacza `merge_group` w `ci.yml` i rozszerzenia warunku kroku.
+- **Merge queue na GitHubie.** Sama nie rozwiązuje konfliktów w tych samych liniach — PR z konfliktem wypada z kolejki. Razem z krokiem „Sprawdź wersje względem gałęzi docelowej” dawałaby automatyczne „po kolei”. Wymaga wtedy wyzwalacza `merge_group` w `ci.yml` i rozszerzenia warunku kroku.
 
 Kontrola `npm run podbij-wersje -- --sprawdz` w CI, wcześniej na tej liście, działa od #626 (wyżej, „Strażnik w CI”).
 

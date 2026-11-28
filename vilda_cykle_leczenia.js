@@ -1899,6 +1899,16 @@
   function Kr() { var k = w.ObesityResponseCriteria; return k && typeof k.getCriterion === 'function' ? k : null; }
   function doc() { return w.document; }
 
+  // Optional Home owner: native clinical rules and the journal writer stay
+  // unchanged. A retained UI action may never borrow a replacement card.
+  function aktualny(ctx) {
+    if (ctx.homeContext == null) return true;
+    try { return ctx.homeContext.actorLifetimeVersion === 1 && typeof ctx.homeContext.isCurrent === 'function' && typeof ctx.homeContext.onDialog === 'function' && ctx.homeContext.isCurrent() === true; } catch (_e) { return false; }
+  }
+  function wymagajAktualnego(ctx) {
+    if (!aktualny(ctx)) throw new Error('Ta karta pacjenta jest już zamknięta.');
+  }
+
   // ── DOM ──────────────────────────────────────────────────────────────────────────
 
   function el(tag, attrs, dzieci) {
@@ -2009,6 +2019,7 @@
 
   function okno(tytul, podtytul, tresc, opcje) {
     var o = opcje || {};
+    var zamkniete = false, zwolnij = null;
     var poprzedni = doc().activeElement;
     var tlo = el('div', { class: 'vdo-backdrop' });
     var naglowekId = 'vdo-tytul-' + Date.now().toString(36);
@@ -2025,9 +2036,12 @@
     ]);
     tlo.appendChild(panel);
     function koniec() {
+      if (zamkniete) return;
+      zamkniete = true;
       doc().removeEventListener('keydown', klawisz, true);
       if (tlo.parentNode) tlo.parentNode.removeChild(tlo);
-      try { if (poprzedni && typeof poprzedni.focus === 'function') poprzedni.focus(); } catch (_e) { /* brak fokusu */ }
+      if (typeof zwolnij === 'function') { try { zwolnij(); } catch (_e) { /* niepełna aktualizacja koordynatora */ } }
+      try { if (poprzedni && typeof poprzedni.focus === 'function' && (!o.homeContext || (poprzedni.isConnected && o.homeContext.isCurrent()))) poprzedni.focus(); } catch (_e) { /* brak fokusu */ }
       if (typeof o.onZamkniecie === 'function') o.onZamkniecie();
     }
     function klawisz(ev) {
@@ -2044,11 +2058,22 @@
     tlo.addEventListener('mousedown', function (ev) { if (ev.target === tlo) koniec(); });
     doc().addEventListener('keydown', klawisz, true);
     doc().body.appendChild(tlo);
+    if (o.homeContext) {
+      try {
+        zwolnij = o.homeContext.onDialog(panel, {
+          kind: 'obesity-diary', isOpen: function () { return !zamkniete && tlo.isConnected; },
+          requestClose: koniec, dispose: koniec
+        });
+      } catch (_e) { koniec(); return null; }
+      // An older HTMLDialog-only coordinator cannot own this native DIV.
+      if (typeof zwolnij !== 'function' || zwolnij.actorLifetimeVersion !== 1) { koniec(); return null; }
+    }
     setTimeout(function () {
+      if (o.homeContext && (zamkniete || !tlo.isConnected || !aktualny({ homeContext: o.homeContext }))) return;
       var f = o.fokus || panel.querySelector('input, textarea, button:not(.vdo-x)');
       try { if (f) f.focus(); } catch (_e) { /* brak fokusu */ }
     }, 0);
-    return { zamknij: koniec, panel: panel };
+    return { zamknij: koniec, panel: panel, isCurrent: function () { return !zamkniete && tlo.isConnected; } };
   }
 
   function komunikat(kontener, rodzaj, tekst, akcje) {
@@ -2085,23 +2110,27 @@
   // ── Zapis ────────────────────────────────────────────────────────────────────────
 
   function zapiszPlan(ctx, plan) {
+    if (!aktualny(ctx)) return Promise.reject(new Error('Ta karta pacjenta jest już zamknięta.'));
     if (!plan || !plan.ok) return Promise.reject(new Error('Nie udało się przygotować wpisu.'));
     return Dz().zapisz(ctx.patientId, plan.wersje).then(function () {
-      if (typeof ctx.onZmiana === 'function') ctx.onZmiana();
+      if (aktualny(ctx) && typeof ctx.onZmiana === 'function') ctx.onZmiana();
       return plan;
     });
   }
 
   /** Wpis z migawki (sprzed dziennika) — najpierw przeniesienie, potem działanie na jego entryId. */
   function zMigracja(ctx, wpis) {
+    if (!aktualny(ctx)) return Promise.reject(new Error('Ta karta pacjenta jest już zamknięta.'));
     if (!wpis || wpis.stan !== 'migawka') return Promise.resolve({ stan: ctx.stan, entryId: wpis && wpis.entryId });
     var plan = Dz().planMigracji(ctx.stan, ctx.patientId);
     var przeniesiony = null;
     plan.forEach(function (v) { if (v.legacyPointId === wpis.migawka.id) przeniesiony = v.entryId; });
     if (!przeniesiony) return Promise.reject(new Error('Tego punktu nie da się przenieść do dziennika (brak masy albo rodzaju).'));
     return Dz().zapisz(ctx.patientId, plan).then(function () {
+      wymagajAktualnego(ctx);
       return Dz().wczytaj(ctx.patientId, ctx.migawka || []);
     }).then(function (stan) {
+      wymagajAktualnego(ctx);
       ctx.stan = stan;
       return { stan: stan, entryId: przeniesiony };
     });
@@ -2134,48 +2163,57 @@
     return powod ? (POWODY_KROTKIE[powod] || POWODY_KROTKIE['zmiana-leku']) : null;
   }
 
-  /** Cel skoku do monitora DocPro (format wpisu „vilda:gh-jump” z polem obesity zamiast ghPointId).
-   *  Bez danych klinicznych: zwykły sessionStorage nie przechowuje treści pacjenta — tylko rodzaj skoku i id wpisu
-   *  (identyfikator pacjenta, jak dotychczasowy skok do punktu GH). Dane usuniętego wpisu monitor czyta z dziennika. */
+  /** Cel skoku do monitora DocPro, szyfrowany przez istniejący transport „gh-jump”.
+   *  Cel nie zawiera pomiarów; dane usuniętego wpisu monitor czyta z dziennika. */
   function celSkoku(patientId, tryb, wpis) {
     // Id punktu w monitorze = entryId wpisu dziennika; punkt z dawnej wizyty, jeszcze nieprzeniesiony, ma id z migawki.
     var id = wpis ? (wpis.entryId || (wpis.punkt && wpis.punkt.id)) : null;
     return { patientId: String(patientId), obesity: { tryb: tryb, entryId: id != null && id !== '' ? String(id) : null }, ts: Date.now() };
   }
 
-  /** Jak Gr() w vilda_auth_ui.js (skok do punktu GH): ta sama strona DocPro, mostek powłoki albo przejście na docpro.html. */
-  function doDocPro(ctx, tryb, wpis) {
-    try { w.sessionStorage.setItem('vilda:gh-jump', JSON.stringify(celSkoku(ctx.patientId, tryb, wpis))); } catch (_e) { return false; }
-    // Karta otwarta nad DocPro (samodzielna strona albo panel DocPro w powłoce): zamykamy ją, bo zasłania monitor.
-    // Zamknięcie cofa wpis historii, który Karta dodała przy otwarciu (history.back — przychodzi asynchronicznie),
-    // a skok anuluje każda późniejsza zmiana historii — dlatego uruchamiamy go dopiero po popstate (albo po chwili).
-    if (typeof w.vildaGhJumpConsumeSoon === 'function') {
-      var uruchomiony = false;
-      var uruchom = function () {
-        if (uruchomiony) return;
-        uruchomiony = true;
-        try { w.removeEventListener('popstate', uruchom); } catch (_e) { /* bez zdarzeń */ }
-        w.setTimeout(function () { try { w.vildaGhJumpConsumeSoon(); } catch (_e) { /* skok przepada */ } }, 50);
-      };
-      try { if (w.VildaAuthUI && typeof w.VildaAuthUI.hide === 'function') w.VildaAuthUI.hide(); } catch (_e) { /* Karta zostaje */ }
-      try { w.addEventListener('popstate', uruchom); } catch (_e) { /* bez zdarzeń */ }
-      w.setTimeout(uruchom, 600);
+  /** Encrypt while this exact native card still owns the action; only its private capability may close it. */
+  async function doDocPro(ctx, tryb, wpis) {
+    if (!aktualny(ctx)) return false;
+    var transport = w.VildaUiIntents, caller = null, card = null, receipt = null, closedByMe = false;
+    try {
+      if (!transport || transport.version !== 1 || typeof ctx.captureNavigation !== 'function') throw new Error('navigation-unavailable');
+      card = ctx.captureNavigation();
+      if (!card || typeof card.isCurrent !== 'function' || !card.isCurrent()) return false;
+      caller = transport.captureCallerScope();
+      var scope = Object.freeze({ isCurrent: function () { return card.isCurrent() && (closedByMe || caller.isCurrent()); } });
+      receipt = await transport.prepare('gh-jump', celSkoku(ctx.patientId, tryb, wpis), scope);
+      if (!aktualny(ctx) || !receipt.current()) { receipt.discardExact(); return false; }
+      if (typeof w.vildaGhJumpConsumeSoon === 'function') {
+        // Quietly retire only the captured card's sentinel. Generic Back and
+        // replacement-card cancellation remain normal caller-scope boundaries.
+        if (!card.closeForNavigation()) { receipt.discardExact(); return false; }
+        closedByMe = true;
+        if (!receipt.current()) { receipt.discardExact(); return false; }
+        w.vildaGhJumpConsumeSoon();
+        return true;
+      }
+      // Other pages keep the native card and follow the existing DocPro route.
+      if (!aktualny(ctx) || !receipt.current()) { receipt.discardExact(); return false; }
+      var shell = null;
+      try {
+        var osadzona = w.document.documentElement.classList.contains('vilda-embedded');
+        shell = osadzona && w.parent && w.parent !== w ? w.parent.VildaShell : null;
+      } catch (_e) { /* standalone page */ }
+      if (shell && typeof shell.navigate === 'function') shell.navigate('docpro', true);
+      else w.location.href = 'docpro.html';
       return true;
+    } catch (_e) {
+      if (receipt) try { receipt.discardExact(); } catch (_ignored) { /* a newer intent owns the slot */ }
+      if (aktualny(ctx) && typeof ctx.navigationError === 'function') ctx.navigationError('Nie udało się otworzyć monitora. Odśwież stronę i spróbuj ponownie.');
+      return false;
+    } finally {
+      if (caller) caller.dispose();
+      if (card && typeof card.dispose === 'function') card.dispose();
     }
-    // Inna strona: Karta zostaje (jak przy skoku do punktu GH); DocPro skonsumuje wpis po pokazaniu albo wczytaniu.
-    var shell;
-    try {
-      var osadzona = w.document.documentElement.classList.contains('vilda-embedded');
-      shell = osadzona && w.parent && w.parent !== w ? w.parent.VildaShell : null;
-    } catch (_e) { shell = null; }
-    try {
-      if (shell && typeof shell.navigate === 'function') { shell.navigate('docpro', true); return true; }
-    } catch (_e) { /* niżej: samodzielna strona */ }
-    try { w.location.href = 'docpro.html'; } catch (_e) { return false; }
-    return true;
   }
 
   function formularz(ctx, wpis) {
+    if (!aktualny(ctx)) return null;
     if (wpis && wDocPro(ctx, wpis)) return;
     var popraw = !!wpis;
     var stan = ctx.stan;
@@ -2252,7 +2290,8 @@
     ]);
 
     var o = okno(popraw ? 'Popraw wpis — ' + nazwaTypu : 'Nowy wpis leczenia — Kontynuacja',
-      (ctx.nazwa ? ctx.nazwa + ' · ' : '') + (lekTekst || 'leczenie otyłości'), forma, { fokus: pDate });
+      (ctx.nazwa ? ctx.nazwa + ' · ' : '') + (lekTekst || 'leczenie otyłości'), forma, { fokus: pDate, homeContext: ctx.homeContext });
+    if (!o) return null;
     anuluj.addEventListener('click', o.zamknij);
 
     function kandydat() {
@@ -2304,6 +2343,7 @@
     var potwierdzenia = {};
     function proba(ev) {
       if (ev) ev.preventDefault();
+      if (ctx.homeContext && (!aktualny(ctx) || !o.isCurrent() || zapisz.disabled)) return;
       komunikat(msg, '', '');
       var k = kandydat();
       var ok = true;
@@ -2376,6 +2416,7 @@
   // ── Usunięcie, cofnięcie, konflikt ───────────────────────────────────────────────
 
   function usun(ctx, wpis) {
+    if (!aktualny(ctx)) return Promise.resolve(null);
     var docpro = wDocPro(ctx, wpis);
     if (docpro) return Promise.reject(new Error(docpro));
     var c = Cy();
@@ -2396,6 +2437,7 @@
   }
 
   function przywroc(ctx, entryId) {
+    if (!aktualny(ctx)) return Promise.resolve(null);
     var wpisP = Dz().wpisPoId(ctx.stan, entryId);
     var docpro = wpisP ? wDocPro(ctx, wpisP) : null;
     if (docpro) return Promise.reject(new Error(docpro.replace('poprawiasz go', 'dodajesz go ponownie')));
@@ -2415,6 +2457,7 @@
   }
 
   function konflikt(ctx, wpis) {
+    if (!aktualny(ctx)) return null;
     var liscie = wpis.liscie;
     var rozne = {};
     var opisy = liscie.map(opisWersji);
@@ -2430,10 +2473,12 @@
       el('p', { class: 'vdo-hint', text: 'Różnice są zaznaczone. Odrzucona wersja zostaje w historii wpisu.' }),
       msg
     ]);
-    var o = okno('Wpis z ' + (dataPL(wpis.punkt && wpis.punkt.dateISO) || '—') + ' poprawiono na dwóch urządzeniach', ctx.nazwa || '', tresc);
+    var o = okno('Wpis z ' + (dataPL(wpis.punkt && wpis.punkt.dateISO) || '—') + ' poprawiono na dwóch urządzeniach', ctx.nazwa || '', tresc, { homeContext: ctx.homeContext });
+    if (!o) return null;
     liscie.forEach(function (v, idx) {
       var b = el('button', { type: 'button', class: 'vilda-auth-btn vilda-auth-btn-primary', text: 'Zostaw tę wersję' });
       b.addEventListener('click', function () {
+        if (ctx.homeContext && (!aktualny(ctx) || !o.isCurrent() || b.disabled)) return;
         Array.prototype.forEach.call(karty.querySelectorAll('button'), function (x) { x.disabled = true; });
         zapiszPlan(ctx, Dz().planRozstrzygniecia(ctx.stan, ctx.patientId, wpis.entryId, v.id)).then(function () {
           o.zamknij();
@@ -2461,7 +2506,7 @@
   function sekcja(opcje) {
     var o = opcje || {};
     if (!Dz() || !o.stan || !o.patientId) return null;
-    var ctx = { patientId: o.patientId, stan: o.stan, urodzenieISO: o.urodzenieISO || '', nazwa: o.nazwa || '', migawka: o.migawka || [], onZmiana: o.onZmiana };
+    var ctx = { patientId: o.patientId, stan: o.stan, urodzenieISO: o.urodzenieISO || '', nazwa: o.nazwa || '', migawka: o.migawka || [], onZmiana: o.onZmiana, homeContext: o.homeContext == null ? null : o.homeContext, captureNavigation: o.captureNavigation };
     var stan = o.stan;
     var widoczne = stan.wpisy.filter(function (x) { return x.punkt; });
     var usuniete = stan.wpisy.filter(function (x) { return x.stan === 'usuniety'; });
@@ -2473,6 +2518,7 @@
     // W karcie przycisk „+ Kontynuacja” stoi w nagłówku karty, widoczny w każdym widoku — jego wyjaśnienie (brak
     // aktywnego cyklu) idzie do komunikatu oddanego razem z przyciskiem, a nie do komunikatu sekcji ukrytej w „Wpisach”.
     var msgDodaj = karta ? el('div', { class: 'vdo-msg', role: 'status', 'aria-live': 'polite', hidden: true }) : msg;
+    ctx.navigationError = function (message) { if (aktualny(ctx) && msgDodaj.isConnected) komunikat(msgDodaj, 'err', message); };
     function zBledem(p) {
       return Promise.resolve(p).catch(function (e) { komunikat(msg, 'err', (e && e.message) || 'Nie zapisano zmiany.'); });
     }
@@ -2483,6 +2529,7 @@
     ]);
     if (!aktywny) dodaj.setAttribute('aria-disabled', 'true');
     dodaj.addEventListener('click', function () {
+      if (!aktualny(ctx)) return;
       if (!aktywnyCykl(ctx.stan)) {
         komunikat(msgDodaj, 'warn', 'Brak aktywnego cyklu leczenia — nowy cykl zaczyna się od Włączenia, które dodajesz w DocPro przy wizycie („Włączenie w DocPro →”).');
         return;
@@ -2506,7 +2553,7 @@
         akcje.appendChild(el('button', { type: 'button', class: 'vdo-btn', text: 'Wybierz wersję', onclick: function () { konflikt(ctx, x); } }));
       } else if (wDocPro(ctx, x)) {
         var idPowodu = 'vdoWhy-' + o.patientId + '-' + idx;
-        akcje.appendChild(el('button', { type: 'button', class: 'vdo-btn vdo-btn-docpro', text: 'Edytuj w DocPro →', title: wDocPro(ctx, x), 'aria-describedby': idPowodu, onclick: function () { doDocPro(ctx, 'edytuj', x); } }));
+        akcje.appendChild(el('button', { type: 'button', class: 'vdo-btn vdo-btn-docpro', text: 'Edytuj w DocPro →', title: wDocPro(ctx, x), 'aria-describedby': idPowodu, onclick: function () { if (aktualny(ctx)) doDocPro(ctx, 'edytuj', x); } }));
         akcje.appendChild(el('span', { id: idPowodu, class: 'vdo-row-docpro', text: powodKrotki(ctx, x) }));
       } else {
         akcje.appendChild(el('button', { type: 'button', class: 'vdo-btn', text: 'Popraw', 'aria-label': 'Popraw wpis z ' + (dataPL(p.dateISO) || 'bez daty'), onclick: function () { formularz(ctx, x); } }));
@@ -2533,6 +2580,7 @@
     if (wiersze.length > POKAZ_NA_START) {
       var t = el('button', { type: 'button', class: 'vdo-more', 'aria-expanded': pokazWszystkie ? 'true' : 'false', text: pokazWszystkie ? 'Pokaż mniej ▴' : 'Pokaż wszystkie wpisy (' + wiersze.length + ') ▾' });
       t.addEventListener('click', function () {
+        if (!aktualny(ctx)) return;
         rozwiniete[o.patientId] = !rozwiniete[o.patientId];
         if (typeof o.onRysuj === 'function') o.onRysuj(); else if (typeof o.onZmiana === 'function') o.onZmiana();
       });
@@ -2547,6 +2595,7 @@
       var otwarte = !!usunieteRozwiniete[o.patientId];
       var przyciskU = el('button', { type: 'button', class: 'vdo-more', 'aria-expanded': otwarte ? 'true' : 'false', text: 'Usunięte wpisy (' + usuniete.length + ') ' + (otwarte ? '▴' : '▾') });
       przyciskU.addEventListener('click', function () {
+        if (!aktualny(ctx)) return;
         usunieteRozwiniete[o.patientId] = !usunieteRozwiniete[o.patientId];
         if (typeof o.onRysuj === 'function') o.onRysuj(); else if (typeof o.onZmiana === 'function') o.onZmiana();
       });
@@ -2557,7 +2606,7 @@
           return el('li', { class: 'vdo-item vdo-item-deleted' }, [
             el('span', { text: (dataPL(d.dateISO) || 'bez daty') + ' · ' + Dz().TYPY[d.type] + ' · ' + liczbaPL(d.weight, 1) + ' kg' }),
             wDocPro(ctx, x)
-              ? el('button', { type: 'button', class: 'vdo-btn vdo-btn-docpro', text: 'Dodaj ponownie w DocPro →', title: wDocPro(ctx, x).replace('poprawiasz go', 'dodajesz go ponownie'), onclick: function () { doDocPro(ctx, 'ponownie', x); } })
+              ? el('button', { type: 'button', class: 'vdo-btn vdo-btn-docpro', text: 'Dodaj ponownie w DocPro →', title: wDocPro(ctx, x).replace('poprawiasz go', 'dodajesz go ponownie'), onclick: function () { if (aktualny(ctx)) doDocPro(ctx, 'ponownie', x); } })
               : el('button', { type: 'button', class: 'vdo-btn', text: 'Przywróć', onclick: function () { zBledem(przywroc(ctx, x.entryId)); } })
           ]);
         })));
@@ -2592,7 +2641,7 @@
     var akcje = el('div', { class: 'vdo-head-actions' + (karta ? ' vdo-zewn' : '') }, [
       el('div', { class: 'vdo-head-buttons' }, [
         dodaj,
-        aktywny ? null : el('button', { type: 'button', class: 'vdo-btn vdo-btn-docpro', text: 'Włączenie w DocPro →', onclick: function () { doDocPro(ctx, 'wlaczenie', null); } })
+        aktywny ? null : el('button', { type: 'button', class: 'vdo-btn vdo-btn-docpro', text: 'Włączenie w DocPro →', onclick: function () { if (aktualny(ctx)) doDocPro(ctx, 'wlaczenie', null); } })
       ]),
       aktywny ? null : el('span', { id: 'vdoAddWhy', class: 'vdo-hint', text: 'Brak aktywnego cyklu — nowy cykl zaczyna się od Włączenia przy wizycie.' })
     ]);

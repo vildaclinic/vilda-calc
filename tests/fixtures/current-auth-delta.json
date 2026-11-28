@@ -1,0 +1,16 @@
+{
+  "baseSHA256": "acc666b0348ff4f405f4466aacad3f555ce2b10c47db30d5ccf424b0a9077241",
+  "integratedSHA256": "0bfde9f7653f6231772897d00f89cbbbde70765608608df6b980a33cc33ad43e",
+  "changes": [
+    {
+      "offset": 116773,
+      "before": "4\",\"lab_unit_converter.js?v=12",
+      "after": "3\",\"lab_unit_converter.js?v=11"
+    },
+    {
+      "offset": 580007,
+      "before": "6",
+      "after": "2"
+    }
+  ]
+}

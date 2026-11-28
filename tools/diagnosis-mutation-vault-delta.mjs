@@ -1,13 +1,4 @@
-// Exact reversible diagnosis-removal boundary above the patient-treatment image.
-//
-// EDITION WITHOUT VISIT DOCUMENTS. The complete layer lives under these same
-// paths on the new-home-page line of the application (general and visit-owned
-// diagnoses, edits and removal). This edition carries only what this
-// application can use: removal of a general diagnosis through the same scoped
-// actor, the same native checks and the same atomic record-and-tombstone commit.
-// Hooks named like their counterparts do the same job; those marked "same text"
-// below are byte-identical to the complete layer. When the two lines are
-// merged, take the complete layer's files and rebuild the Vault image with it.
+// Exact reversible diagnosis mutation boundary above the reviewed staged image.
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -16,7 +7,7 @@ import { parse } from 'acorn';
 import { restoreTreatmentSyncHydrationBaseline } from './treatment-sync-hydration-vault-delta.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const BASE = '08169375dae9f2076f5b6e81cd9f87af76fd2012529843c8942d80f84e245b0d';
+const BASE = 'e81664683e3ba5f1fce10fafa8b4927469076c0ade3e37970231f076b3eca9cc';
 const SOURCE = 'runtime/diagnosis-mutation-v1/vault-fragment.js';
 const MANIFEST = 'runtime/diagnosis-mutation-v1/manifest.json';
 const START = '/* BEGIN VILDA DIAGNOSIS MUTATION V1 */\n';
@@ -30,36 +21,32 @@ function once(source, before, after, name) {
 function hooks(root) {
   const fragment = START + readFileSync(resolve(root, SOURCE), 'utf8') + END;
   return [
-    // The scoped actor. No visit binding exists here: the witness always names
-    // a general diagnosis and the owner check is the scope's own check().
-    ['diagnosis-remove-scope', '    async function followup(dto, id, values) {',
-      "    async function removeDiagnosis(dto, binding) {\n      check(); var original = captured(dto, 'diagnosis');\n      DiagnosisMutationBinding(original, binding, check);\n      var request = { id: original.id, patientId: patientId, baseRev: original.rev, baseUpdatedAtISO: original.updatedAtISO, baseNote: original.baseNote };\n      var result = await guarded(function () { return vault.removeExistingPatientNote(request, DiagnosisMutationOptions(original, function () { check(); return true; })); });\n      if (!result || result.removed !== true) throw failure('TREATMENT_CONFLICT', 'Rozpoznanie zmieniło się lub zostało usunięte. Otwórz je ponownie.');\n      return result;\n    }\n    async function followup(dto, id, values) {"],
+    ['diagnosis-bind-origin', '      check(); var original = captured(dto, kind), next = context(kind, values, original.context);',
+      '      check(); var original = captured(dto, kind), next = context(kind, values, original.context);\n      if (kind === \'diagnosis\') binding = DiagnosisMutationBinding(original, binding, check);'],
+    ['diagnosis-update-options', 'vault.updateExistingPatientNote(request, TreatmentDocumentationUpdateOptions(binding, function () { return checkVisit(binding); }, newFollowup));',
+      "vault.updateExistingPatientNote(request, kind === 'diagnosis' ? DiagnosisMutationOptions(original, function () { return checkVisit(binding); }) : TreatmentDocumentationUpdateOptions(binding, function () { return checkVisit(binding); }, newFollowup));"],
+    ['diagnosis-remove-scope', '    async function followup(dto, id, values, binding) {',
+      "    async function removeDiagnosis(dto, binding) {\n      check(); var original = captured(dto, 'diagnosis');\n      binding = DiagnosisMutationBinding(original, binding, check);\n      var request = { id: original.id, patientId: patientId, baseRev: original.rev, baseUpdatedAtISO: original.updatedAtISO, baseNote: original.baseNote };\n      checkVisit(binding);\n      var result = await guarded(function () { return vault.removeExistingPatientNote(request, DiagnosisMutationOptions(original, function () { return checkVisit(binding); })); });\n      if (!result || result.removed !== true) throw failure('TREATMENT_CONFLICT', 'Rozpoznanie zmieniło się lub zostało usunięte. Otwórz je ponownie.');\n      return result;\n    }\n    async function followup(dto, id, values, binding) {"],
     ['diagnosis-public-scope', "      updateDiagnosis: function (dto, values) { return update('diagnosis', dto, values); },",
-      "      updateDiagnosis: function (dto, values) { return update('diagnosis', dto, values); },\n      removeDiagnosis: removeDiagnosis,"],
-    // Same text as the complete layer.
+      "      updateDiagnosis: function (dto, values, binding) { return update('diagnosis', dto, values, binding); },\n      removeDiagnosis: removeDiagnosis,"],
+    ['diagnosis-native-lock', '  return TreatmentDocumentationLock(next, treatmentOptions, remove, function () { return Ac(next.id, async function () {',
+      '  return DiagnosisMutationLock(next, treatmentOptions, remove, function () { return Ac(next.id, async function () {'],
     ['diagnosis-native-check', '    const careNote = await Ft(stored); assertSession();',
       '    const careNote = await Ft(stored); assertSession();\n    if (DiagnosisMutationWitness(treatmentOptions)) {\n      await DiagnosisMutationCheckExisting(next, careNote, treatmentOptions, assertSession, remove); assertSession();\n    }'],
-    // Same text as the complete layer.
     ['diagnosis-atomic-removal', '      // Invoke the existing remover directly, retaining its tombstone policy.\n      const removed = await Eb(next.id, undefined, undefined, guard);',
       '      if (DiagnosisMutationWitness(treatmentOptions)) return DiagnosisMutationRemove(stored, adapter, account, assertSession);\n      // Invoke the existing remover directly, retaining its tombstone policy.\n      const removed = await Eb(next.id, undefined, undefined, guard);'],
-    // Same text as the complete layer.
     ['diagnosis-remove-owner-options', 'function VildaRemoveExistingPatientNote(payload) {\n  return VildaChangeExistingPatientNote(payload, true);',
       'function VildaRemoveExistingPatientNote(payload, treatmentOptions) {\n  return VildaChangeExistingPatientNote(payload, true, treatmentOptions);'],
-    // Same inserted method as the complete layer, beside this image's own
-    // atomic note commit of each storage adapter.
-    ['diagnosis-idb-commit', 'async commitCarePlanForUser(user, change) {PatientClinicalGuard(user);\n  const db = await r(user);',
-      'commitDiagnosisDeleteForUser(user, change) { return DiagnosisMutationDatabase(user, change, r); },\nasync commitCarePlanForUser(user, change) {PatientClinicalGuard(user);\n  const db = await r(user);'],
-    ['diagnosis-memory-commit', 'async commitCarePlanForUser(user, change) {PatientClinicalGuard(user);\n  const store = s(user), existing',
-      'async commitDiagnosisDeleteForUser(user, change) { return DiagnosisMutationMemory(user, change, s(user), d); },\nasync commitCarePlanForUser(user, change) {PatientClinicalGuard(user);\n  const store = s(user), existing'],
-    // Same text as the complete layer.
+    ['diagnosis-idb-commit', 'commitVisitTrashForUser(user, change, stagePatient) { return VisitTrashDatabase(user, change, stagePatient, r); },',
+      'commitDiagnosisDeleteForUser(user, change) { return DiagnosisMutationDatabase(user, change, r); },\ncommitVisitTrashForUser(user, change, stagePatient) { return VisitTrashDatabase(user, change, stagePatient, r); },'],
+    ['diagnosis-memory-commit', 'async commitVisitTrashForUser(user, change, stagePatient) {',
+      'async commitDiagnosisDeleteForUser(user, change) { return DiagnosisMutationMemory(user, change, s(user), d); },\nasync commitVisitTrashForUser(user, change, stagePatient) {'],
     ['diagnosis-hybrid-commit', 'function ba(t,e){const Bpc_h=Bpc_hybryda(t,e);return{',
       'function ba(t,e){const Bpc_h=Bpc_hybryda(t,e);return{commitDiagnosisDeleteForUser(user,change){return e.commitDiagnosisDeleteForUser(user,change);},'],
-    // Outermost wrapper: the witness is captured when the caller invokes the
-    // actor, before the workspace wrapper can queue the call.
-    ['diagnosis-capture-before-queue', ';PatientWorkspaceInstall($s);v.VildaVault=$s',
-      ';PatientWorkspaceInstall($s);DiagnosisMutationInstall($s);v.VildaVault=$s'],
-    ['diagnosis-readable-source', '/* END VILDA PATIENT TREATMENT V1 */\n',
-      '/* END VILDA PATIENT TREATMENT V1 */\n' + fragment],
+    ['diagnosis-capture-before-queue', ';TreatmentDocumentationInstall($s);',
+      ';TreatmentDocumentationInstall($s);DiagnosisMutationInstall($s);'],
+    ['diagnosis-readable-source', '/* END VILDA TREATMENT DOCUMENTATION V1 */\n',
+      '/* END VILDA TREATMENT DOCUMENTATION V1 */\n' + fragment],
   ];
 }
 function build(base, root) {
@@ -79,7 +66,6 @@ export function applyDiagnosisMutationDelta(base, root = ROOT) {
   verify(JSON.parse(readFileSync(resolve(root,MANIFEST),'utf8')), built.manifest); return built.source;
 }
 export function restoreDiagnosisMutationBaseline(source, root = ROOT) {
-  // The treatment sync-hydration layer wraps this one and is reduced first.
   source = restoreTreatmentSyncHydrationBaseline(source, root);
   if (!source.includes(START)) return source;
   if (hash(source) !== JSON.parse(readFileSync(resolve(root,MANIFEST),'utf8')).integratedVaultSHA256) fail('unexpected integrated image');

@@ -63,6 +63,7 @@ async function karta(page, pid) {
   // P-KARTA-LECZENIE (etap 2): „Wpisy leczenia” — widok „Wpisy” karty leczenia (domyślnie „Przegląd”).
   await page.locator('.vilda-ko-seg').getByRole('tab', { name: /^Wpisy/ }).click();
   await expect(page.locator('.vdo')).toBeVisible({ timeout: 15000 });
+  await page.waitForFunction(() => history.state?.vildaNavSentinel === true);
 }
 
 const wiersz = (page, dateISO) => page.locator(`.vdo-list:not(.vdo-list-deleted) > .vdo-item[data-date="${dateISO}"]`);

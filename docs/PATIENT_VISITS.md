@@ -35,7 +35,45 @@ Przypisanie musi być stabilne pomiędzy urządzeniami i utrwalone przed scaleni
 
 „Historia wersji” pozostaje narzędziem szczegółowej historii i jawnego przywracania. Osobna makieta przestrzennej osi wizyt nie jest częścią tej implementacji.
 
-Notatki ogólne, plany opieki, wyniki badań i historia leczenia zachowują dotychczasowe zasady. Nie przypisujemy ich do wizyty wyłącznie na podstawie takiej samej daty. Nowy identyfikator daje podstawę do późniejszych jednoznacznych powiązań i prezentacji stanu leczenia na dzień wizyty.
+### Odczyt, edycja i kartoteka
+
+Po wybraniu pacjenta Gabinet pokazuje ostatni zapis w trybie odczytu. W Analizie
+i osadzonym DocPro można obejrzeć zapisane pomiary, dane pokwitaniowe, dane
+okołoporodowe i zastosowane ustawienia obliczeń. Dane wizyty można zmieniać po
+wybraniu „Rozpocznij nową wizytę” lub „Edytuj wizytę” w szczegółach konkretnej
+wizyty. Samo otwarcie Historii wizyt zachowuje bieżący formularz.
+
+„Edytuj pacjenta” zapisuje dane stałe w [kartotece](PATIENT_PROFILE.md).
+Ogólne notatki i pozostała dokumentacja pacjenta mają własny zapis. Kalkulatory
+pomocnicze oraz wybór wersji dokumentu PDF mogą być dostępne także przy
+odczycie wizyty. Ich ustawienia pozostają w narzędziu lub w preferencjach
+użytkownika.
+
+### Dokumentacja otwartej wizyty
+
+W nowym Gabinecie zapis nowego wpisu z rozpoczętej lub edytowanej wizyty
+trafia automatycznie do tej wizyty. Obejmuje to m.in. notatki z Karty pacjenta,
+wyniki z Jednostek lab. i przypomnienia dodawane do planu. Formularz zachowuje
+`visitId` przechwycony przy otwarciu. Wybór innej wizyty, pacjenta lub konta
+unieważnia ten formularz. Notatka z rozpoczętej wizyty może być pierwszym
+zapisem wizyty bez pomiarów. Wspólna blokada zapisu nowego dokumentu
+i przeniesienia wizyty do kosza rozstrzyga, która operacja nastąpiła wcześniej.
+
+Data pobrania próbki, data zdarzenia i termin przypomnienia zachowują odrębne
+znaczenie. Edycja istniejącego wpisu zachowuje jego pierwotne pochodzenie.
+Wpisy ogólne pozostają dostępne podczas przeglądania kartoteki. Dawne wpisy
+zachowują zapisane daty i kotwice wieku. Historia rozpoznaje dokumenty
+konkretnej wizyty po jej identyfikatorze.
+
+### Dokumentacja po przeniesieniu wizyty do kosza
+
+W edycji historycznej wizyty w nowym Gabinecie lekarz może przenieść do kosza zapisane wersje wybranej wizyty. Historia i porównanie w Analizie korzystają z pozostałych wizyt tego pacjenta. Dwa spotkania zapisane pod tą samą datą mają odrębne identyfikatory.
+
+Karta pacjenta przechowuje badania, notatki, plany opieki, rozpoznania z kodem ICD-10, epizody leczenia i przypomnienia jako samodzielne wpisy. Lekarz ma do nich dostęp również po przeniesieniu ostatniej wizyty do kosza. Każdy taki wpis zachowuje swój identyfikator oraz pierwotne powiązanie `visitContext`, jeśli zostało zapisane. Może to obejmować pojedynczą czynność w planie lub kontrolę w przebiegu leczenia. Data pobrania próbki, data kontroli i termin przypomnienia zachowują własne znaczenie.
+
+Pomiary i pozostała treść zapisanej wersji trafiają do kosza razem z wizytą. Obejmuje to historyczne kopie danych okołoporodowych, wzrostu rodziców i oznaczenia zespołu Downa, a także zapisane w tej wersji punkty terapii GH z DocPro. Niezależna kartoteka i kopie tych wartości w pozostałych wizytach są nadal dostępne. Po przeniesieniu ostatniej wizyty zakładka Status pokazuje „Brak zapisanych wizyt”. Ze strony tej samej kartoteki można rozpocząć nową wizytę lub otworzyć historię i przywrócić poprzednią.
+
+Przywrócona wizyta ma ten sam `visitId`. Jej szczegóły ponownie odczytują dokumenty dla tej pary `patientId` i `visitId`, łącznie z późniejszymi poprawkami wpisanymi w Karcie pacjenta. Ogólne notatki oraz wpisy dotyczące innego spotkania zachowują własny zakres.
 
 ## Zgodność i wycofanie
 

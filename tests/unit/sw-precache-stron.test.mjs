@@ -356,10 +356,22 @@ describe('P-SW-PRECACHE: instalacja bez historii, kopia z poprzedniej pamięci, 
     expect(pobrane.filter(adres => MODULY_WORKSPACE.has(adres))).toEqual([]);
     expect(pobrane.filter(adres => adres === PAKIET_WIZYT)).toHaveLength(1);
     expect(pobrane.filter(adres => ZASOBY_WIZYT.has(adres))).toEqual([]);
-    // P-ROZPOZNANIA, rata 1: trzy pliki katalogu ICD-10 jadą w paczce interfejsu wizyt — bez nowego żądania instalacji.
-    expect(ZASOBY_WIZYT.size).toBe(6);
-    for (const plik of ['/vilda_icd10_pl_data.js?v=1', '/vilda_icd10_search.js?v=1', '/vilda_icd10_picker.js?v=1']) {
-      expect(ZASOBY_WIZYT.has(plik), plik).toBe(true);
+    // The home UI files join the existing verified transport. Their own
+    // cache keys remain required; the single archive keeps the 600-request cap.
+    expect(ZASOBY_WIZYT.size).toBe(57);
+    expect(ZASOBY_WIZYT.has('/vilda_ui_intents.js?v=2')).toBe(true);
+    expect(wpisy.has('/vilda_ui_intents.js?v=2')).toBe(true);
+    expect(ZASOBY_WIZYT.has('/vilda_icd10_favorites.js?v=1')).toBe(true);
+    expect(wpisy.has('/vilda_icd10_favorites.js?v=1')).toBe(true);
+    for (const resource of ['/vilda_docpro_visit_guard.js?v=2', '/vilda_home_workspace.js?v=11', '/vilda_home_workspace.css?v=11', '/vilda_home_growth_views.js?v=7', '/vilda_home_growth_views.css?v=10', '/vilda_home_growth_charts.js?v=3', '/vilda_home_diet.js?v=5', '/vilda_home_diet_bmi.css?v=1', '/vilda_home_diet.css?v=5', '/vilda_home_dialog_history.js?v=1', '/vilda_home_patient_data.js?v=4', '/vilda_home_patient_note_host.js?v=2', '/vilda_home_patient_note_host.css?v=1', '/vilda_home_patient.js?v=11', '/vilda_home_patient.css?v=2', '/vilda_home_patient_native.js?v=19', '/vilda_home_patient_native.css?v=13', '/vilda_patient_treatment_ui.js?v=9', '/vilda_patient_treatment_ui.css?v=4', '/vilda_home_patient_native_note.js?v=2', '/vilda_icd10_pl_data.js?v=1', '/vilda_icd10_search.js?v=1', '/vilda_icd10_picker.js?v=2', '/vilda_icd10_picker.css?v=5', '/vilda_home_reminders.js?v=5', '/vilda_home_reminders.css?v=4', '/vilda_home_reminders_runtime.js?v=3', '/vilda_home_tools.css?v=5', '/vilda_home_tools.js?v=7', '/vilda_home_tools_vitals.js?v=2', '/vilda_home_tools_anthropometry.js?v=2', '/vilda_home_tools_nutrition.js?v=2', '/vilda_home_tools_intake.js?v=1',
+      '/vilda_home_gabinet.css?v=14', '/vilda_home_gabinet_start.css?v=7', '/vilda_home_gabinet_quick.js?v=1',
+      '/vilda_home_gabinet_start.js?v=8', '/vilda_home_encounter.js?v=11', '/vilda_home_gabinet.js?v=23',
+      '/vilda_home_visit_scene.css?v=3', '/vilda_home_visit_detail.css?v=2', '/vilda_home_visit_projection.js?v=3',
+      '/vilda_home_visit_scene.js?v=3', '/vilda_home_visit_detail.js?v=5', '/vilda_home_visit_history.js?v=6',
+      '/vilda_home_visit_comparison_model.js?v=2', '/vilda_home_comparison_clinical.js?v=3',
+      '/vilda_home_visit_comparison.js?v=3', '/vilda_home_visit_comparison.css?v=2']) {
+      expect(ZASOBY_WIZYT.has(resource)).toBe(true);
+      expect(wpisy.has(resource)).toBe(true);
     }
     expect(MANIFEST_WORKSPACE.files).toHaveLength(51);
     // The visit-identity codec and the next release from the module source repository

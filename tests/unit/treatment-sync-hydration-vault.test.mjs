@@ -161,3 +161,125 @@ describe('treatment documents stored without their context adopt it from the sam
     expect(read.diagnoses).toEqual([]); expect(read.unsupported.map(entry => entry.id)).toEqual([problem.id]);
   });
 });
+
+async function visitDiagnosis(computer) {
+  const { patientId } = computer, visitId = crypto.randomUUID();
+  const visitContext = { version: 1, visitId, clinicalDateISO: DAY };
+  await computer.vault.savePatient({ ...PATIENT, visit: { ...visitContext, patientId,
+    createdAtISO: DAY + 'T12:00:00Z', origin: 'explicit' } }, { patientId, dedup: false });
+  const problem = await scope(computer, patientId).createDiagnosis(diagnosis(), {
+    visitContext, isCurrent: () => true,
+    ensureRecorded: async () => (await computer.vault.getPatientVisits(patientId)).some(row => row.visitId === visitId),
+  });
+  const full = await computer.vault.exportSyncPayload();
+  return { computer, full, problem, visitContext };
+}
+
+async function mergePlain(phone, full, omitted) {
+  const payload = clone(full);
+  for (const note of payload.patientNotes) for (const key of omitted) delete note[key];
+  await phone.vault.mergeSyncPayload(payload);
+}
+
+describe('equal-version repair of a treatment document created within a visit', () => {
+  it.each([
+    ['without treatment documents', ['treatmentContext', 'visitContext']],
+    ['with treatment documents but without visits', ['visitContext']],
+    ['with the original visit but without the treatment record', ['treatmentContext']],
+  ])('restores missing fields from a device %s without changing any metadata', async (_scenario, missing) => {
+    const { computer, full, problem, visitContext } = await visitDiagnosis(await device());
+    const expected = await computer.vault.getPatientNote(problem.id);
+    expect(expected.visitContext).toEqual(visitContext);
+    const phone = await device({ seed: false });
+    await mergePlain(phone, full, missing);
+    const before = await phone.vault.getPatientNote(problem.id);
+    for (const key of ['visitContext', 'treatmentContext']) {
+      if (missing.includes(key)) expect(before).not.toHaveProperty(key);
+      else expect(before[key]).toEqual(expected[key]);
+    }
+    const record = await stored(phone, problem.id), seen = events(phone);
+    await phone.vault.mergeSyncPayload(full);
+    expect(await phone.vault.getPatientNote(problem.id)).toEqual(expected);
+    const healed = await stored(phone, problem.id);
+    expect(healed.metadata).toEqual(record.metadata); expect(healed.cipher).not.toBe(record.cipher);
+    expect(seen).toEqual([problem.id + ':merge']);
+    await phone.vault.mergeSyncPayload(full);
+    expect(await stored(phone, problem.id)).toEqual(healed); expect(seen).toHaveLength(1);
+  });
+
+  it('rejects unequal versions, content and conflicting existing extension values without a partial repair', async () => {
+    const { full, problem } = await visitDiagnosis(await device()), phone = await device({ seed: false });
+    await mergePlain(phone, full, ['visitContext']);
+    const initial = await stored(phone, problem.id), seen = events(phone);
+    for (const change of [
+      note => { note.rev -= 1; },
+      note => { note.updatedAtISO = '2020-01-01T12:00:00.000Z'; },
+      note => { note.body += ' Fikcyjna inna treść.'; },
+      note => { note.treatmentContext.code = 'E66.9'; },
+      note => { note.visitContext.clinicalDateISO = '2026-02-30'; },
+    ]) {
+      const incoming = clone(full); change(incoming.patientNotes.find(note => note.id === problem.id));
+      await phone.vault.mergeSyncPayload(incoming);
+      expect(await stored(phone, problem.id)).toEqual(initial);
+    }
+    const otherPhone = await device({ seed: false });
+    const otherVisit = clone(full);
+    const note = otherVisit.patientNotes.find(note => note.id === problem.id);
+    delete note.treatmentContext; note.visitContext.visitId = crypto.randomUUID();
+    await otherPhone.vault.mergeSyncPayload(otherVisit);
+    const before = await stored(otherPhone, problem.id), otherSeen = events(otherPhone);
+    await otherPhone.vault.mergeSyncPayload(full);
+    expect(await stored(otherPhone, problem.id)).toEqual(before);
+    expect((await otherPhone.vault.getPatientNote(problem.id)).visitContext).toEqual(note.visitContext);
+    expect(seen).toEqual([]); expect(otherSeen).toEqual([]);
+  });
+
+  it('repairs encounter documents through the encrypted delta, without reviving a deleted local copy', async () => {
+    const computer = await device(), backup = await computer.vault.exportVaultBackup();
+    const { full, problem, visitContext } = await visitDiagnosis(computer);
+    const delta = await computer.vault.buildNoteDelta(problem.id);
+    for (const deleted of [false, true]) {
+      const phone = await device({ account: false, seed: false });
+      await phone.vault.restoreVaultBackup(backup, computer.password, { label: 'Fikcyjny telefon R4' });
+      phone.userId = phone.vault.getCurrentUser().userId;
+      await mergePlain(phone, full, ['visitContext', 'treatmentContext']);
+      const { metadata } = await stored(phone, problem.id);
+      if (deleted) await phone.vault.removePatientNote(problem.id);
+      const tombstone = await phone.adapter.getPatientNoteTombstoneForUser(phone.userId, problem.id);
+      const seen = events(phone);
+      await phone.vault.applyEncryptedDelta(delta);
+      if (deleted) {
+        await phone.vault.mergeSyncPayload(full);
+        expect(tombstone).toBeTruthy();
+        expect(await phone.adapter.getPatientNoteTombstoneForUser(phone.userId, problem.id)).toEqual(tombstone);
+        expect(await phone.vault.getPatientNote(problem.id)).toBeNull();
+        expect(seen).toEqual([]);
+      } else {
+        expect(await phone.vault.getPatientNote(problem.id)).toMatchObject({ visitContext, treatmentContext: full.patientNotes[0].treatmentContext });
+        const healed = await stored(phone, problem.id);
+        expect(healed.metadata).toEqual(metadata);
+        await phone.vault.applyEncryptedDelta(delta);
+        expect(await stored(phone, problem.id)).toEqual(healed); expect(seen).toEqual([problem.id + ':merge']);
+      }
+    }
+  });
+
+  it('leaves an immutable profile revision outside treatment repair while the same payload restores a visit-bound diagnosis', async () => {
+    const { computer, problem, visitContext } = await visitDiagnosis(await device());
+    computer.win.__VILDA_HOME_GABINET_PREVIEW__ = true;
+    const { profile } = await computer.vault.getPatient(computer.patientId), data = clone(profile.data);
+    data.user.lastName = 'Fikcyjny Profil R4';
+    const saved = await computer.vault.savePatientProfile({ patientId: computer.patientId, expectedRevisionId: profile.revisionId, data });
+    const full = await computer.vault.exportSyncPayload(), revision = full.patientNotes.find(note => note.id === saved.revisionId);
+    expect(revision).toMatchObject({ category: 'observation', profileContext: { kind: 'patient-profile' } });
+    const phone = await device({ seed: false });
+    await mergePlain(phone, full, ['profileContext', 'visitContext']);
+    const before = await stored(phone, revision.id), seen = events(phone);
+    await phone.vault.mergeSyncPayload(full);
+    const localRevision = (await phone.vault.exportSyncPayload()).patientNotes.find(note => note.id === revision.id);
+    expect(localRevision).not.toHaveProperty('profileContext');
+    expect(await stored(phone, revision.id)).toEqual(before);
+    expect((await phone.vault.getPatientNote(problem.id)).visitContext).toEqual(visitContext);
+    expect(seen).toEqual([problem.id + ':merge']);
+  });
+});

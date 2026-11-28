@@ -488,6 +488,84 @@ kartę, epokę UI i tożsamość szyfrogramu. Opuszczenie dokumentu (`pagehide`)
 trwającą kryptografię, lecz zachowuje wcześniej zatwierdzony transport.
 Szczegóły zachowania i granic: `docs/REMINDERS_SEARCH.md`.
 
+### Szyfrowane zamiary GH i wczytania pacjenta
+
+`vilda_ui_intents.js` jest leniwym transportem UI: samo załadowanie nie czyta
+konta, nie odblokowuje sejfu ani nie uruchamia odtwarzania. Korzysta wyłącznie
+z publicznych `encryptPayloadForCurrentUser` / `decryptPayloadForCurrentUser`.
+Natywny zapis pacjentów, notatek, preferencji i synchronizacja pozostają poza
+transportem. Czytelny, odwracalny delta-hook Auth znajduje się w
+`tools/private-ui-intent-auth-hooks.mjs`; jego odwrócenie daje dokładny Auth
+po scaleniu #995 i zatwierdzonych zmian Home/B1. Hook prezentacji Przypomnień
+odwraca się niezależnie, także po tej zmianie bezpieczeństwa.
+
+| Klucz | Zawartość i właściciel | Zużycie |
+|---|---|---|
+| `vilda:gh-jump` | Natywny `sessionStorage` wspólny ramek tej karty; wyłącznie `{iv,data}`. W szyfrogramie: konto, karta, cel i oryginalny czas kliknięcia. | Natywne 60 sekund od kliknięcia, bez przedłużania przez kryptografię. Dokładny szyfrogram jest zużywany dopiero przed natywną decyzją o niezapisanych danych lub podświetleniem punktu; oczekiwanie na tę decyzję po zużyciu nie dostaje nowego TTL. |
+| `vilda:pendingPatientLoad` | Ten sam natywny backend i klucz, wyłącznie `{iv,data}`; identyfikator pacjenta zachowany bez normalizacji, także z importu. | Jak wcześniej: bez TTL. Odtworzenie starszej sesji głównej kończy się przed przechwyceniem nowej operacji zaakceptowanego wczytania; zużycie następuje przed natywnym odczytem pacjenta. |
+| `vilda:ui-intent-epoch:v1` | Wyłącznie publiczna losowa epoka UI, bez identyfikatorów i danych. | Granice konta/sesji unieważniają oba rodzaje zamiaru. |
+| `vilda:ui-intent:<kind>:v1` | Wyłącznie publiczny losowy nonce rezerwacji jednego rodzaju zamiaru. | Rezerwacja przed `await` ustala ostatnie kliknięcie między ramkami. Starsze zakończenie nie zastępuje ani nie usuwa nowszego. |
+
+Producent czeka na zatwierdzony szyfrogram i sprawdza właściciela przed tą samą
+natywną nawigacją. Konto, odblokowanie, referencja sejfu, jego nieprzenośny token
+sesji, dokument, backend, karta, epoka, publiczny tryb pamięci, rezerwacja oraz
+aktualność źródła są sprawdzane przed i po asynchronicznej kryptografii.
+Token sejfu i klucze nie są serializowane. `current()` pozostaje czystym
+sprawdzeniem. Gdy po zatwierdzeniu źródło przestaje być aktualne albo nawigacja
+się nie powiedzie, producent jawnie wycofuje własny szyfrogram przez
+`receipt.discardExact()`. Pomija to wyłącznie wygasły kontekst UI; wszystkie
+pozostałe strażniki właściciela, sesji, rezerwacji i dokładnego raw nadal
+obowiązują. Wycofanie nie usuwa nowszej intencji. Nie wykonuje się go w
+`finally` ani automatycznie przy `pagehide`.
+
+Lista pacjentów na stronie bez formularza jawnie wybiera opcjonalny protokół
+publikacji UI. Domyślne callbacki nadal otrzymują dokładnie dwa argumenty i
+zachowują zwracany wynik. Callback z protokołem rejestruje aktywację wyłącznie
+podczas swojego synchronicznego wywołania; okno rejestracji potem się zamyka.
+Po natywnym zdarzeniu wczytania, zamknięciu karty i istniejącym kroku `BdPo`
+może wystartować szyfrowanie, jeżeli pierwotny sejf, konto, nieprzenośny token,
+dokument i trasa wciąż są aktualne. Dopiero wtedy przechwytywany jest końcowy
+kontekst źródłowego UI. Brak protokołu kończy się istniejącą wskazówką
+odświeżenia, bez zastępczego zapisu. Nie ma oczekiwania pomiędzy publikacją a
+tym sprawdzeniem ani ogólnego wyjątku dla zdarzeń zmiany pacjenta.
+
+Prawidłowy odczyt nie zużywa zamiaru; osobny synchroniczny CAS zużywa
+wyłącznie sprawdzony szyfrogram. Jeżeli UI zostaje zastąpione podczas
+deszyfrowania lub tuż przed kontynuacją konsumenta, porzucony odczyt wycofuje
+wyłącznie swój dokładny szyfrogram. Nadal musi pasować pierwotny właściciel,
+token, epoka, generacja dokumentu, rezerwacja i raw; dlatego opuszczenie
+dokumentu oraz nowsze zastępstwo zachowują własne przekazanie. Stary plaintext jest
+wycofywany przez CAS, nigdy migrowany ani zapisywany ponownie. Nie ma fallbacku
+z jawnymi identyfikatorami. Cel B przy pacjencie A lub pustym formularzu pozostaje
+prawidłowym przekazaniem; transport nie wymaga zgodności celu z formularzem.
+
+Auth czyści transport przy rzeczywistym `onLock`, świeżym `onUnlock` i zmianie
+poświadczeń; natywny trigger `restore` go zachowuje. Publiczny
+`Sync.onSyncStart({operation:'revoke'})`, istniejący między dokumentami znacznik
+`vilda-sync-revoked-v1:` oraz obsługiwany przełącznik trybu w Ustawieniach
+unieważniają epokę. Opcjonalny hook UI nie może zatrzymać natywnego ustawienia
+trybu ani obsługi logowania. `pagehide` anuluje wyłącznie lokalną trwającą
+operację, zachowując zatwierdzony zamiar do zwykłej nawigacji. Gotowość Auth
+pozostaje obowiązkiem konkretnego konsumenta; helper nie oczekuje globalnie na
+`isBootReady`, co wewnątrz boot mogłoby zablokować jego własne zakończenie.
+
+Granica gwarancji: świeży konsument porównuje publiczny bieżący tryb z kopertą,
+a obserwowane hooki UI unieważniają zatwierdzony zamiar. Bezpośredni publiczny
+`rotateSyncIdentity` oraz historia trybu A→B→A poza tymi obsługiwanymi hookami
+nie mają ogólnego publicznego zdarzenia; helper nie odczytuje prywatnego SIS
+ani nie obiecuje wykrycia takiej historii między dokumentami. Natywny token
+zatrzymuje takie zmiany w operacji trwającej. Przy całkowicie niedostępnej
+pamięci czyszczenie zwraca niepowodzenie i unieważnia stan lokalny; nie da się
+wtedy zagwarantować zapisu unieważnienia w innym dokumencie.
+
+Wspólny generator identyfikatorów Przypomnień zachowuje `crypto.randomUUID`;
+awaryjna ścieżka używa 128 bitów z `getRandomValues` i formatu UUIDv4. Nie ma
+`Math.random` ani zegara. Zmienia wyłącznie świeżo generowany identyfikator,
+bez przepisywania istniejących ID, prefiksów ani pól DTO. Natywne cykle retry
+pozostają: wynik zachowuje operationId dla tej samej sygnatury, zmiana żądania
+otrzymuje nowy ID, a nowe przypomnienie zachowuje noteId przez całe życie
+formularza. Brak WebCrypto kończy otwarcie formularza przed natywnym zapisem.
+
 **Aktualność Search (PR4).** `vilda_global_search.js` utrzymuje jeden rejestr
 hooków na sejf oraz refcount kontekstów okna/dokumentu. Aktywne usługi odbierają
 istniejące `vilda-notes`, `vilda-note-changed-ping-v1` i `vilda:sync-merged`.
@@ -1081,3 +1159,59 @@ nie ujawnia późniejszej decyzji o usunięciu, dopóki urządzenie się nie zsy
 - biblioteki i zasoby zewnętrzne wymagają kompletnego rejestru wersji, licencji i not prawnych;
 - kompletność czystego artefaktu wdrożeniowego wymaga osobnej kontroli przed automatyzacją publikacji;
 - domyślna gałąź GitHuba powinna zostać przełączona ze starego `main` na `audyt` po zachowaniu historycznego `main`.
+
+
+## Karta pacjenta B1 w nowej stronie głównej
+
+Wariant B1 jest prezentacją istniejącej natywnej Karty pacjenta w torze
+`agent/nowa-strona-glowna`. Mała karta zachowuje trzy zakładki Badania / Plany /
+Notatki. Rozwinięcie korzysta z natywnego `showPatientCard` i jego aktorów,
+obliczeń, routingu oraz historii. `vilda_home_patient_native.js` dekoruje ten
+widok wyłącznie przy włączonym podglądzie nowej strony i jawnym znaczniku
+wywołania. Pełna karta ma menu sekcji po lewej, wspólną geometrię okna i krótkie
+menu operacji pacjenta. Sześć dotychczasowych obszarów zachowuje swoje modele.
+Dodatkowy obszar Leczenie montuje `vilda_patient_treatment_ui.js`.
+
+Status pokazuje natywne wyniki i ich klasy oceny. Warstwa prezentacji nie liczy
+własnych centyli, BMI, Cole'a ani norm tempa. Brak oceny pozostaje neutralny.
+Ocena SGA jest skrótem zapisanych danych; formularz danych okołoporodowych
+pozostaje w głównym formularzu. Mała karta i podglądy są odczytami, bez
+modyfikacji formularza bieżącego pomiaru.
+
+Natywne notatki w pełnej karcie zachowują oryginalny edytor i mechanizm
+konfliktów. `vilda_home_patient_native_note.js` wiąże ich prezentację z czasem
+życia konkretnej karty. Zakładka Leczenie otrzymuje natywne panele GH i otyłości
+oraz korzysta z odrębnych, ręcznie wpisanych dokumentów `treatmentContext`.
+Kontrakt zapisu, wersjonowanie, transport i relacje opisuje
+[PATIENT_TREATMENT.md](PATIENT_TREATMENT.md). Te strukturalne dokumenty mają
+własne miejsce w Leczeniu i nie zastępują ostatniej zwykłej notatki na stronie
+głównej. Zamknięcie lub zmiana właściciela usuwa otwarte formularze i ich dane.
+
+### Lokalny katalog ICD-10
+
+Wyszukiwanie kodu rozpoznania w Leczeniu ma odrębne warstwy:
+`vilda_icd10_pl_data.js` (przypięte źródło i metadane),
+`vilda_icd10_search.js` (czysty indeks przyjmujący katalog jako argument) oraz
+`vilda_icd10_picker.js` (tymczasowy combobox związany z właścicielem edytora).
+`vilda_patient_treatment_ui.js` przekazuje pickerowi zdarzenia z istniejącego
+izolowanego handlera capture. Dopiero jawny wybór zmienia ukryte pole kodu;
+wyszukiwanie nie zapisuje danych pacjenta. Model dokumentów leczenia i sejf
+pozostają bez zmian. Źródło odtwarza deterministyczny generator
+`tools/build-icd10-pl.py`; archiwum źródłowe jest poza eksportem aplikacji.
+
+### Aktualna baza publiczna sejfu a historyczny dowód integracji
+
+`runtime/clinical-workspace-v1/manifest.json` rozróżnia dwie informacje:
+`baseVaultSHA256` jest aktualną bazą publiczną dla następnej pracy w prywatnym
+`vilda-source`; `nativeIntegrationBaseVaultSHA256` zachowuje pierwotny, sztywno
+przypięty dowód integracji V1. `integratedVaultSHA256` identyfikuje historyczny
+obraz tej integracji, a `publicVaultSHA256` — pełny bieżący artefakt publiczny.
+
+`node tools/update-clinical-workspace-base.mjs --write` najpierw sprawdza
+odtwarzalne publiczne delty, następnie usuwa wyłącznie chroniony fragment V1
+i odwraca jego dokładne haki. Publiczne warstwy wizyt, Klirensu i leczenia
+pozostają w nowej bazie. Ponowne zastosowanie haków i fragmentu musi odtworzyć
+cały artefakt bajt w bajt. `check_clinical_workspace_boundary.mjs` niezależnie
+sprawdza aktualne hashe i pierwotną redukcję do przypiętej bazy; nie dopuszcza
+niepowiązanych zmian. Po końcowej zmianie sejfu metadane odświeżamy w tym samym
+PR. Chronione moduły i historyczne archiwa pozostają niezmienne.

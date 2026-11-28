@@ -1,7 +1,9 @@
-import { readFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash, webcrypto } from 'node:crypto';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { verifyVisitUIPrecache } from '../../tools/build-visit-ui-precache.mjs';
+import { buildVisitUIPrecache, verifyVisitUIPrecache } from '../../tools/build-visit-ui-precache.mjs';
 
 const built = verifyVisitUIPrecache();
 const config = built.config, urls = config.files.map(file => file.url);
@@ -34,11 +36,82 @@ function worker({ scope = '/', response, failPut = () => false } = {}) {
   return { api, cache, requests, writes, installUI };
 }
 
-// P-ROZPOZNANIA, rata 1: the three ICD-10 catalogue files travel in the same archive (still one install request).
-describe('six independent visit UI and ICD-10 catalogue resources in one verified transport', () => {
+describe('independent visit UI resources in one verified transport', () => {
+  it('rebuilds against the worker inventory after a branch changes the version numbers', () => {
+    const repository = mkdtempSync(join(tmpdir(), 'vilda-visit-precache-'));
+    try {
+      for (const { path } of built.manifest.files) {
+        const name = path.split('?')[0];
+        copyFileSync(new URL('../../' + name, import.meta.url), join(repository, name));
+      }
+      const contextUrl = urls.find(url => url.startsWith('/vilda_visit_context.js?v='));
+      const stale = source.replace(JSON.stringify(contextUrl), '"/vilda_visit_context.js?v=999999"');
+      expect(stale).not.toBe(source);
+      writeFileSync(join(repository, 'service-worker-kalorii.js'), stale);
+      expect(buildVisitUIPrecache(repository).config).toEqual(config);
+    } finally {
+      rmSync(repository, { recursive: true, force: true });
+    }
+  });
+
   it.each(['/', '/vilda-calc/'])('caches every original body and MIME under its own offline URL in %s', async scope => {
     const w = worker({ scope }); await w.installUI();
     expect(w.api.VISIT_UI_PRECACHE_PACK).toEqual(config);
+    expect(urls).toHaveLength(57);
+    expect(urls).toContain('/vilda_docpro_visit_guard.js?v=2');
+    expect(urls).toContain('/vilda_home_gabinet.css?v=14');
+    expect(urls).toContain('/vilda_home_gabinet_start.css?v=7');
+    expect(urls).toContain('/vilda_home_gabinet_quick.js?v=1');
+    expect(urls).toContain('/vilda_home_gabinet_start.js?v=8');
+    expect(urls).toContain('/vilda_home_encounter.js?v=11');
+    expect(urls).toContain('/vilda_home_gabinet.js?v=23');
+    expect(urls).toContain('/vilda_home_visit_scene.css?v=3');
+    expect(urls).toContain('/vilda_home_visit_detail.css?v=2');
+    expect(urls).toContain('/vilda_home_visit_projection.js?v=3');
+    expect(urls).toContain('/vilda_home_visit_scene.js?v=3');
+    expect(urls).toContain('/vilda_home_visit_detail.js?v=5');
+    expect(urls).toContain('/vilda_home_visit_history.js?v=6');
+    expect(urls).toContain('/vilda_home_visit_comparison_model.js?v=2');
+    expect(urls).toContain('/vilda_home_comparison_clinical.js?v=3');
+    expect(urls).toContain('/vilda_home_visit_comparison.js?v=3');
+    expect(urls).toContain('/vilda_home_visit_comparison.css?v=2');
+    expect(urls).toContain('/vilda_ui_intents.js?v=2');
+    expect(urls).toContain('/vilda_home_perinatal.js?v=3');
+    expect(urls).toContain('/vilda_home_growth.js?v=11');
+    expect(urls).toContain('/vilda_sga_birth_results.css?v=1');
+    expect(urls).toContain('/vilda_home_growth_views.js?v=7');
+    expect(urls).toContain('/vilda_home_growth_views.css?v=10');
+    expect(urls).toContain('/vilda_home_growth_charts.js?v=3');
+    expect(urls).toContain('/vilda_home_diet.js?v=5');
+    expect(urls).toContain('/vilda_home_diet_bmi.css?v=1');
+    expect(urls).toContain('/vilda_home_diet.css?v=5');
+    expect(urls).toContain('/vilda_home_dialog_history.js?v=1');
+    expect(urls).toContain('/vilda_home_patient_data.js?v=4');
+    expect(urls).toContain('/vilda_home_patient_note_host.js?v=2');
+    expect(urls).toContain('/vilda_home_patient_note_host.css?v=1');
+    expect(urls).toContain('/vilda_home_patient.js?v=11');
+    expect(urls).toContain('/vilda_home_patient.css?v=2');
+    expect(urls).toContain('/vilda_home_patient_native.js?v=19');
+    expect(urls).toContain('/vilda_home_patient_native.css?v=13');
+    expect(urls).toContain('/vilda_patient_treatment_ui.js?v=9');
+    expect(urls).toContain('/vilda_patient_treatment_ui.css?v=4');
+    expect(urls).toContain('/vilda_home_patient_native_note.js?v=2');
+    expect(urls).toContain('/vilda_icd10_pl_data.js?v=1');
+    expect(urls).toContain('/vilda_icd10_search.js?v=1');
+    expect(urls).toContain('/vilda_icd10_favorites.js?v=1');
+    expect(urls).toContain('/vilda_icd10_picker.js?v=2');
+    expect(urls).toContain('/vilda_icd10_picker.css?v=5');
+    expect(urls).toContain('/vilda_home_reminders.js?v=5');
+    expect(urls).toContain('/vilda_home_reminders.css?v=4');
+    expect(urls).toContain('/vilda_home_reminders_runtime.js?v=3');
+    expect(urls).toContain('/vilda_home_tools.css?v=5');
+    expect(urls).toContain('/vilda_home_tools.js?v=7');
+    expect(urls).toContain('/vilda_home_tools_vitals.js?v=2');
+    expect(urls).toContain('/vilda_home_tools_anthropometry.js?v=2');
+    expect(urls).toContain('/vilda_home_tools_nutrition.js?v=2');
+    expect(urls).toContain('/vilda_home_tools_intake.js?v=1');
+    expect(urls).toContain('/vilda_home_workspace.js?v=11');
+    expect(urls).toContain('/vilda_home_workspace.css?v=11');
     expect(w.requests).toHaveLength(1);
     expect(w.requests[0].url).toBe('https://vilda.test' + scope + config.url.slice(1));
     expect(w.requests[0].cache).toBe('reload'); expect(w.requests[0].redirect).toBe('error');
@@ -46,7 +119,8 @@ describe('six independent visit UI and ICD-10 catalogue resources in one verifie
     for (const url of urls) {
       const response = await w.api.readFromShellCache(new Request('https://vilda.test' + scope + url.slice(1)));
       const original = readFileSync(new URL('../../' + url.slice(1).split('?')[0], import.meta.url));
-      expect(Buffer.from(await response.arrayBuffer())).toEqual(original);
+      const cachedBytes = Buffer.from(await response.arrayBuffer());
+      expect(cachedBytes.equals(original), url).toBe(true);
       expect(response.headers.get('content-type')).toBe(url.includes('.css?') ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8');
       expect(response.headers.get('x-content-type-options')).toBe('nosniff');
       expect(Number(response.headers.get('content-length'))).toBe(original.byteLength);
@@ -80,9 +154,11 @@ describe('six independent visit UI and ICD-10 catalogue resources in one verifie
     ['duplicate member', value => { value.files[2] = value.files[0]; }],
     ['extra member', value => value.files.push(value.files[0])],
     ['wrong body', value => { value.files[2].source += '/* changed */'; }],
+    ['wrong home UI body', value => { value.files[3].source += '/* changed */'; }],
     ['wrong member digest', value => { value.files[0].sha256 = '0'.repeat(64); }],
     ['wrong URL', value => { value.files[1].path = 'style.css?v=1'; }],
     ['member MIME override', value => { value.files[2].mime = 'text/javascript'; }],
+    ['home UI MIME override', value => { value.files[4].mime = 'text/javascript'; }],
     ['schema change', value => { value.schemaVersion = 2; }],
   ])('rejects %s even with the matching archive hash', async (_name, mutate) => {
     const value = JSON.parse(bytes); mutate(value);

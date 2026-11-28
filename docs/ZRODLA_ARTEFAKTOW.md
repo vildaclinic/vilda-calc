@@ -3308,23 +3308,47 @@ obejmuje delta wizyt, dotyczy rodziny `67818dc1656f`. Od 2c `fragmentSHA256`
 w manifeście opisuje blok natywny w `vilda_vault.js` taki, jaki jest, a delta
 trwałych wizyt bloku nie zmienia.
 
-### Transport trzech zasobów interfejsu wizyt w PWA
+### Wspólna prezentacja SGA w DocPro i nowym oknie danych
 
-`vilda_visit_context.js`, `vilda_visit_history_ui.js` i
-`vilda_visit_history_ui.css` pozostają niezależnymi plikami źródłowymi oraz
-trzema oddzielnymi adresami offline z `?v=`. Instalacja pobiera ich dokładne
-treści w jednym archiwum JSON. `tools/build-visit-ui-precache.mjs` odczytuje
+`sga_birth_module.js` zachowuje natywny silnik i dane norm. Narzędzie
+`tools/extract-sga-presentation.mjs` mechanicznie wydziela istniejące funkcje
+prezentacji, bez odtwarzania wzorów. Odtworzenie dokładnych bajtów:
+
+```bash
+git show 7f1f1ae052f9d22316a2a4fcffaef28978d8172e:sga_birth_module.js > /tmp/vilda-sga-original.js
+node tools/extract-sga-presentation.mjs --input=/tmp/vilda-sga-original.js --output=/tmp/vilda-sga-extracted.js
+cmp sga_birth_module.js /tmp/vilda-sga-extracted.js
+node tools/build-sga-result-styles.mjs --check
+```
+
+Kompletne wyniki, komunikaty i HTML czternastu fikcyjnych przypadków
+z oryginalnego kontrolera utrwala `tests/fixtures/sga-native-presentation.json`.
+Test `sga-shared-presentation.test.mjs` wywołuje ten sam kod produkcyjny przez
+DocPro oraz nowy czysty punkt wejścia. `vilda_sga_birth_results.css` pochodzi
+wyłącznie z odpowiadających wynikowi reguł `inline_docpro_00.css`.
+
+### Transport zasobów interfejsu wizyt i strony głównej w PWA
+
+`vilda_visit_context.js`, `vilda_visit_history_ui.js`,
+`vilda_visit_history_ui.css`, `vilda_home_workspace.js`,
+`vilda_home_workspace.css`, `vilda_home_perinatal.js`,
+`vilda_sga_birth_results.css` i `vilda_home_growth.js` oraz późniejsze moduły
+prezentacji A2, zaleceń i Karty pacjenta pozostają niezależnymi źródłami
+z oddzielnymi adresami offline z `?v=`. Pierwszy pakiet wizyt obejmował trzy
+adresy. Po dodaniu Karty pacjenta pakiet obejmował dwadzieścia adresów.
+Instalacja pobiera ich dokładne treści w jednym archiwum JSON.
+`tools/build-visit-ui-precache.mjs` odczytuje
 bajty źródeł i bieżące wersje precache, zapisuje archiwum pod adresem z hashem,
 manifest `runtime/visit-ui-precache/manifest.json` oraz konfigurację
 `VISIT_UI_PRECACHE_PACK` w SW. Nie łączy wykonywanego kodu ani arkuszy stylów.
 
 Worker najpierw sprawdza hash całego archiwum, pełną listę członków i hash
-każdej treści. Dopiero wtedy zapisuje odpowiedzi pod trzema oryginalnymi
+każdej treści. Dopiero wtedy zapisuje odpowiedzi pod oryginalnymi
 kluczami. CSS ma typ `text/css`, skrypty `text/javascript`; archiwum nie może
 zmienić tych typów. Wspólny mechanizm weryfikacji transportu ma dwie oddzielne
-listy dozwolonych zasobów: dotychczasowe moduły przestrzeni klinicznej oraz
-dokładnie trzy zasoby wizyt. Nie rozszerza listy akceptowanych adresów
-przestrzeni klinicznej. Nieudana weryfikacja przerywa wymaganą instalację.
+listy dozwolonych zasobów. Aktualną listę zasobów wizyt i strony głównej podaje
+manifest. Moduły przestrzeni klinicznej mają własną listę i własne archiwum.
+Nieudana weryfikacja przerywa wymaganą instalację.
 
 Po zmianie treści lub numeru `?v=` tych plików, **po** `npm run podbij-wersje`:
 
@@ -3334,13 +3358,83 @@ node tools/build-visit-ui-precache.mjs
 ```
 
 Poprzednie archiwa pozostają niezmienne i trafiają do `historicalPacks`.
-Trzy żądania zastępuje jedno. Dodatkowo jawna para bieżących adresów
+Gałąź wydania nowej strony głównej (2026-11-28) zaczęła od manifestu z `audyt`:
+116 archiwów z okresu integracji (137 MB) było publikowanych wyłącznie pod adresem
+podglądu, więc nie weszło do `audyt`. `historicalPacks` zawiera archiwa opublikowane
+w produkcji (`precache-f8becd2f7467.json`, `precache-63f051a1a9db.json`).
+W pierwszym etapie integracji strony głównej jedno archiwum zastąpiło siedem
+żądań. Dodatkowo jawna para bieżących adresów
 `obesity_therapy.js` współdzieli świeżą odpowiedź zgodnie z istniejącym
 mechanizmem aliasów. Budżety 600 żądań, 40 MB i model pięciu minut instalacji
 pozostają bez zmian. Testy `visit-ui-precache-pack.test.mjs` sprawdzają
 oryginalne treści, MIME, zakres `/vilda-calc/`, odrzucenie uszkodzeń i błędy
 zapisu; `sw-precache-stron.test.mjs` nadal wykonuje rzeczywisty worker,
 sprawdza wszystkie wymagane klucze oraz niezmienione budżety.
+
+### Nowe okno zaawansowanych obliczeń wzrostowych
+
+`vilda_home_growth.js` jest czytelnym źródłem wykonywanym bez generowania.
+Warstwa prezentacji i szkicu korzysta z kanonicznych pól, natywnych akcji
+dodawania/usuwania pomiarów oraz `calculateGrowthAdvanced()`. Wyniki są
+kopiami już wyrenderowanego `advResults`; nie odtwarza wzorów ani kwalifikacji
+metod. `vilda_advanced_growth.js` i `vilda_growth_card_c.js` pozostają bajtowo
+niezmienione. `vilda_trajectory_analysis.js` dodaje wyłącznie opt-in metadane
+prezentacyjne już obliczonego modelu; bez flagi HTML pozostaje identyczny.
+
+Regresje rzeczywistego zapisu i anulowania, tożsamości węzłów, metadanych,
+blokad GH, zmiany pacjenta oraz F5 sprawdza `home-workspace-growth.spec.mjs`.
+Odrębność formularza G/Th/P sprawdza `home-workspace-puberty.spec.mjs`.
+
+Wariant A2 (2026-11-17): `vilda_home_growth_views.js` i
+`vilda_home_growth_views.css` są bezpośrednimi, czytelnymi źródłami prezentacji.
+Nie używają fikcyjnych modeli makiety Sites. Wykres wartości czyta natywne
+`model.points` (również gotowe BMI), karty i opisy kopiuje z natywnego DOM.
+Zakresy prognoz czytają `finalHeightPrediction.methods[].publikacjaCm` oraz
+`errorHalfWidthCm`; wynik obcięty ma punkt bez wymyślonego symetrycznego zakresu.
+Metadane modelu nie zawierają kontekstu konta/pacjenta i nie są zapisywane.
+
+`vilda_gh_punkt_z_wiersza.js` dopuszcza opcjonalny host istniejącego formularza
+we wspólnym dialogu opt-in. Pozostają ten sam aktor zapisu, dawki, jednostki,
+sprawdzenie pokazanego pomiaru i import przez mostek. Dotychczasowy formularz
+pod wierszem działa bez zmiany kontraktu poza podglądem.
+
+`vilda_home_growth_charts.js` jest wspólnym wejściem do istniejących przycisków
+PDF/kreatorów i szkicem kanonicznych adnotacji. Integracja Dokumentów dodaje
+wyłącznie skrót do tego samego okna. Zasoby mają własne adresy i treści w
+sprawdzanym po SHA pakiecie transportowym UI (11 zasobów). Dawne archiwa
+pozostają niezmienione. Testy `trajectory-analysis` potwierdzają dokładność
+metadanych i identyczny HTML bez flagi; `home-workspace-growth` sprawdzają
+natywny GH, czyste anulowanie, prognozy, źródłowe węzły i geometrię mobile.
+
+Wykresy zakresów używają procentowych współrzędnych SVG w rzeczywistym
+widoku (bez rozciągania promienia punktów). Nie ustawiają stylów z JS. Nowy
+arkusz korzysta z istniejących tokenów i wspólnej skórki; limity stylów inline
+i instalacji PWA pozostają niezmienione.
+
+### Karta pacjenta w nowej stronie głównej
+
+`vilda_home_patient_data.js`, `vilda_home_patient.js`,
+`vilda_home_patient.css`, `vilda_home_patient_note_host.js`,
+`vilda_home_patient_note_host.css` i `vilda_home_dialog_history.js` są czytelnymi
+źródłami wykonywanymi bez kompilacji. Wchodzą do tego samego transportu UI;
+nie dodają zasobów do chronionej przestrzeni klinicznej.
+
+Adapter odczytuje istniejące API sejfu, modele planów i zapisane prezentacje
+wyników badań. Nie wybiera dzisiejszej normy ani nie interpretuje wyniku
+ponownie. Rozróżnienie wyników Klirensu i notatek wykorzystuje te same natywne
+predykaty co aktualna Karta pacjenta. Błąd odczytu nie staje się pustą listą.
+
+Czytelny most prezentacji w `vilda_auth_ui.js` otacza dotychczasową bramkę
+`ga()`. Całe ciało `CareOpenLegacyNoteEditor` zachowuje pin z bazy `audyt`
+(60dd540af147f7b4c2fec361bdf6758e899c66b4e20a6b87714061ac2399183d).
+Host przenosi cały oryginalny węzeł edytora; nie rekonstruuje pól, transakcji,
+konfliktów ani potwierdzeń. Natywne loadery Badania są wspólne dla widoku
+i adaptera; publiczne `describeSummary` i `renderSummary` delegują do
+dotychczasowych funkcji prezentacji Planu opieki i SGA.
+
+Historia okien jest oddzielnym modułem stanu UI. Nie zapisuje dokumentacji
+pacjenta. Odtwarzanie nieprzyjętego Wstecz zachowuje istniejący token,
+a zamknięcie rodzica i dziecka rozlicza wspólne przejście historii.
 
 ## Moduł planów z etapami — blok natywny sejfu i rodzina modułów z repozytorium źródeł modułu (2c, 2026-11-18)
 
@@ -3482,6 +3576,490 @@ z repozytorium źródeł modułu musi więc być tym samym numerem (w 2c: `?v=3`
 i `node tools/visits-vault-delta.mjs` kończą się błędem — wtedy nowy fragment z tym numerem z repozytorium
 źródeł modułu, nie zmiana ręczna.
 
+### Integracja aktualnej rodziny natywnej z rejestrem leczenia (2026-11-18)
+
+Po przyjęciu `audyt` `64fa29dc` do integracji strony głównej rejestr leczenia
+jest odtwarzany z dokładnego oficjalnego Vaulta
+`175fb1ab57b47cf4b58d19369536722edc1177c1c3d7f83311e63727298bff9b`.
+Te same osiemnaście publicznych haków z
+`runtime/patient-treatment-v1/manifest.json` oraz niezmienione trzy źródła
+modelu, magazynu i fragmentu dają obraz
+`74c915fe38120adbd9be1158756853ae4bec0432c4c384c9e020f169d9714127`.
+Wynik jest bajtowo identyczny z połączeniem obu zatwierdzonych zmian.
+Chroniony fragment natywny pozostaje bajtowo zgodny z wydaniem `audyt`;
+publiczna delta leczenia go nie modyfikuje.
+
+Aktualne przypięcia wejścia/wyjścia warstwy leczenia zostały odświeżone.
+Historyczna baza natywnej integracji `44d82633…`, definicje jej haków,
+niezmienne rodziny modułów oraz opublikowane archiwa zachowują swoje dowody.
+Po usunięciu bieżącego fragmentu natywnego i odwróceniu jego dokładnych haków
+baza publiczna nadal wynosi
+`e02ac735993506a4cc30a450524fce89b5fe1108a2e053e1838f1be90d0a0fc5`.
+Weryfikują to `patient-treatment-vault-delta.mjs`,
+`check_clinical_workspace_boundary.mjs` i testy granic źródła.
+
+
+## Przypomnienia w kontekście wybranego pacjenta
+
+`vilda_home_reminders.js` oraz `.css` są czytelnymi źródłami warstwy prezentacji.
+Sam ich załadunek nie montuje karty, nie odczytuje danych i nie zmienia zakresu
+przypomnień. Dekorator wymaga jawnej flagi podglądu oraz wywołania przez
+natywny kontroler. Niezmienione węzły przycisków, formularzy, wyników, błędów
+i paginacji zachowują swoje natywne procedury obsługi.
+
+Dokładne haki w `vilda_auth_ui.js` odtwarza
+`tools/home-reminders-auth-hooks.mjs`. Narzędzie sprawdza SHA256 bazowego
+artefaktu B1, jednoznaczność par źródłowych oraz pełne odwrócenie i ponowne
+zastosowanie zmian. Nie zastępuje reguł kategorii, dat, kwalifikacji ani
+natywnych zapisów. Wyjątki od starego położenia karty wymagają oryginalnego
+`#remindersInline` z jawnym znacznikiem wewnątrz `#vhomeMainCards`; blokady
+konta i dostępu oraz osłona prywatności pozostają natywne.
+
+```bash
+node tools/home-reminders-auth-hooks.mjs --check
+node tools/patient_b1_auth_hooks.mjs --check
+```
+
+Stan odczytu, pełne liczniki i sformatowane daty pochodzą od kontrolera.
+Brak wyniku odczytu nie staje się liczbą zero. Osobne natywne formularze
+oraz szczegóły zapisu spoza bieżącej listy są przekazywane bez kopiowania ich
+pól lub reguł. Domyślne wejścia pozostają globalnym widokiem natywnym.
+Czytelny `vilda_home_reminders_runtime.js` umieszcza oryginalny host i wiąże
+jego kontekst z kontem, wybranym pacjentem oraz wizytą. Opcjonalne haki
+kontrolera filtrują wszystkie wejścia do tego samego pacjenta i używają
+natywnego odczytu również dla przyszłych terminów. Osobne globalne odczyty
+nadal zasilają dzwonek. Po zmianie kontekstu nie są przyjmowane spóźnione
+odpowiedzi ani nowe akcje zapisu z poprzedniego widoku; zapis już przekazany
+sejfowi zachowuje pierwotne identyfikatory. Domyślne wejście globalne pozostaje
+bez filtra pacjenta. Nowe źródła nie wprowadzają wzorów klinicznych ani nowego
+sposobu utrwalania danych.
+
+Przed przekazaniem zakresu do powłoki kontroler sprawdza jej obsługę kontekstu
+pacjenta i kompletność prezentacji. Niepełna aktualizacja wymaga odświeżenia
+całej karty. Zakres pozostaje związany z kontrolerem niezależnie od dostępności
+dekoratora; wejścia do odczytu i okna sprawdzają zgodność przed wykonaniem.
+
+
+Przy włączeniu `audyt` `04fbc4fcd62a22113f48793f11b760b3cd4343be`
+(PR994) zachowano pełną bazę integracji z mostem prezentacji notatek.
+Dokładne pięć zmian natywnego modułu leczenia otyłości przeniesiono z
+`64fa29dc` bez modyfikowania haków B1 i Przypomnień. Odwrócenie samych
+haków Przypomnień daje teraz SHA256
+`05788f1bac66edfb60c8069c45db4c98ebce30ba770a0626d6d022456386f1b1`;
+ponowne zastosowanie tych samych par odtwarza połączony artefakt bajtowo.
+Nie odtwarzano ani nie zmieniano obliczeń klinicznych przy scalaniu.
+
+## Dodatkowe narzędzia — prezentacja liczby oddechów, etap 7A
+
+Czytelny respiratory_module.js jest źródłem wykonywanym bez kompilacji.
+VildaRespiratory.buildResult(input, nativeEngine) zwraca html i severity.
+Przyjmuje kontekst wieku, wypełnienie pól wieku, rrRaw, temperaturę, stan,
+populację i tryb profesjonalny jako argumenty. Obliczenia deleguje do
+przekazanego vitalSigns. Nie odczytuje DOM, konta, pacjenta ani persistence.
+Jawny resolver silnika i leniwe gettery są używane wyłącznie przez natywny
+wrapper, aby zachować pierwotną kolejność odczytów i walidacji.
+
+Wspólny prywatny rdzeń zachowuje oryginalną prezentację. Funkcje classify,
+percText, sourceNote, resetTone, applyTone, setTrustedHtml, ageFieldsFilled
+i init są bajtowo identyczne z oryginałem. Natywny renderer zachowuje montaż,
+inicjalizację i efekty; nowe okno narzędzia nie jest w tym przyroście aktywowane.
+
+Oryginalny plik jest przypięty w tests/fixtures/respiratory-module-before-tools.js.txt,
+z pochodzeniem w pliku .origin.json: commit 7de34c337d65658572d6889fea118ba63d5dc2b4,
+Git blob bfff8fc89081ae1f12cbc5d12e352b30cf4fd980, SHA256
+a17c0e0ec94f5e9654c8007ec22bcce5efcc8ecc9829de748db2f582ab3fd09c.
+Fixture nie jest odtwarzany z nowej implementacji. Test
+tests/unit/respiratory-presentation-parity.test.mjs uruchamia obie wersje
+z rzeczywistym vitalSigns.js i porównuje wynik oraz uporządkowany ślad efektów.
+
+Przy włączeniu audyt 00ec793aed5979bee58280ba7c4dd507f470758d (PR991)
+zachowano dokładne zmiany natywnej obsługi bezczynności karty. Niezależne
+odtworzenie pięciu par AuthUI i jednej pary SessionBridge jest bajtowo zgodne
+z połączonym artefaktem. Haki B1 i Przypomnień oraz most prezentacji notatek
+pozostają zachowane. Baza po odwróceniu haków Przypomnień ma teraz SHA256
+f493d3850028758156fd78dbd96abef5a811b16324e5763afd8dc695838d5f50.
+Sejf, manifesty kliniczne i pakiet transportu UI nie zmieniły się przy tym scaleniu.
+
+## Zgodność B1 z dziennikiem leczenia otyłości (#997)
+
+Włączenie `audyt` `d99ec4597824442f3e3917a3fb68d4e65fea7202` zachowuje
+dziewięć dokładnych zmian natywnego AuthUI względem `00ec793a`. Adaptacja B1
+kończy listę przenoszonych węzłów przed natywną nawigacją, a odnośnik dziennika
+z Notatek wybiera Leczenie wyłącznie na karcie B1. Czytelny skrypt
+`tools/patient_b1_auth_hooks.mjs` odtwarza opcjonalny kontekst Home w `Ob_dz`
+i przekazanie go do `VildaDziennikOtylosciUI.sekcja`. Odwrócenie samych haków
+Przypomnień daje SHA256
+`6bdd0fe8ff72b4a2c9199155b2274351a1e80f7379e6d0d2e5d661029f253e33`;
+ponowne nałożenie odtwarza artefakt bajtowo.
+
+`vilda_cykle_leczenia.js` pozostaje czytelnym źródłem natywnego dziennika.
+Opcjonalny `homeContext` wiąże wyłącznie jego aktora UI z dokładnym właścicielem
+karty Home. `VildaHomePatient.captureOwner()` zachowuje istniejący predykat
+konta, PRO, pacjenta, wczytania i wizyty; B1 sprawdza go synchronicznie.
+Zamknięcie formularza lub utrata właściciela unieważnia zachowane akcje przed
+nowym wywołaniem `Dz.zapisz`. Rozpoczęta partia może zakończyć zapis pierwotnego
+pacjenta, lecz nie odświeża zastępczej karty. Rzeczywisty panel DIV korzysta
+z B1 Back, zwalniania i rozmiaru 1000 × 820 przez jawne `isOpen`, `requestClose`
+i `dispose`; nie jest traktowany jak `HTMLDialogElement`. Koordynator potwierdza
+obsługę aktora przez `cleanup.actorLifetimeVersion = 1`; niepełny kontekst albo
+stary koordynator nie otwierają aktywnego formularza. Jawny kontekst Home
+wymaga też `actorLifetimeVersion = 1` przed każdą akcją sekcji, włącznie
+z usunięciem i przywróceniem bez okna. Auth przyjmuje tylko prezentację B1
+potwierdzającą ten kontrakt i obsługującą pełny odczyt właściciela Home.
+Starszy składnik nie może udostępnić słabszego `isCurrent` nowemu dziennikowi.
+Bez `homeContext`
+pozostaje natywny przepływ. Silnik dziennika, DTO, reguły kliniczne, monitor
+DocPro i sejf nie są zmienione przez tę adaptację.
+
+Podgląd Notatek Home wyklucza całą kategorię `leczenie-otylosci`, tak jak
+natywne `Ob_dzNotatki`; nie interpretuje treści JSON. Testy wywołują rzeczywiste
+kodowanie dwóch wersji wpisu i natywne argumenty konstruktora karty.
+Regresja `home-workspace-native-diary-lifetime.spec.mjs` zachowuje oryginalny
+moduł prezentacji B1 z `96c31d23` w `home-b1-before-diary-lifetime.js.txt`
+z pochodzeniem i SHA256 w sąsiednim pliku `.origin.json`. Sprawdza również
+bezpośrednie usunięcie i przywrócenie przy starszym koordynatorze, bez kopiowania
+silnika klinicznego ani formatu zapisu.
+
+## Zgodność B1 z Postępami z dziennika (#1000)
+
+Włączenie `audyt` `4bff32aaec358310987ef78936cba75cd0b61248` zachowuje
+natywną projekcję Postępów, flagi konfliktu i politykę poprawek w DocPro.
+W `formularz`, `usun` i `przywroc` kontrola życia B1 poprzedza tę politykę.
+Natywne wersje silnika i UI dziennika `2` są niezależne od kontraktu aktora
+Home `actorLifetimeVersion = 1`.
+
+`tools/patient_b1_auth_hooks.mjs` obejmuje nowe odświeżenie
+`Ob_dz`: po odczycie sprawdza właściciela Home przed rysowaniem i powiadomieniem.
+Nowy słuchacz Postępów sprawdza tego samego właściciela karty, a odbiorca Home
+przyjmuje tylko powiadomienie z nadal aktualnej pierwotnej karty źródłowej
+(`CareReadOwner` oraz jej `Eo`). Źródło nie przechwytuje nowego właściciela po
+odczycie. Domyślni odbiorcy zachowują natywne działanie. Przekazywane są
+oryginalne punkty dziennika, bez zmiany obliczeń, DTO i zapisu.
+
+Po tej adaptacji odwrócenie 16 par zabezpieczeń Auth daje SHA256
+`a87a1b6641f2077ebb37e388f6d48f962587bedf92fd283033c7dce2e4cc30a5`;
+odwrócenie samych haków Przypomnień daje
+`989b14df2fab607e390d3e45d230eb4b023103f51e182c5eb95ae64d4e97f5ab`.
+Po odwróceniu obu zestawów bazą jest
+`0d4e7c5f415c6dcaa07889969e971958b5dcb828367513a57622fc51da630c60`.
+Ponowne nałożenie odtwarza artefakt bajtowo; kontrola silnika dziennika odnosi
+się teraz do natywnego `4bff32aa`, a historyczna fikstura B1 pozostaje bez zmian.
+
+## Zgodność z trajektorią dziennika (#1002) i lokalne decyzje o grupach
+
+Scalenie `audyt` `fb98a88f0054a1299b417964b4025a04f26b924b` zachowuje
+natywne `Ob_dzPunkty(s,GdNotatki)` w obu konstruktorach kontekstu Auth oraz
+oryginalny silnik dziennika, karty podsumowania i regułę przypisania wizyty.
+Nie zmienia obliczeń ani źródeł danych klinicznych. Po tej aktualizacji,
+przed dołożeniem poniższego modułu, odwrócenie 16 par zabezpieczeń Auth daje
+`40fa4dc05fac4e239c6a2bb574009edd81b6ce441932f5b6b47d535422db42f4`,
+odwrócenie samych haków Przypomnień daje
+`91e29536418022446f5d5d9ad2b3933cf7eff8f4c6ab75bd95fe47593f7e486b`,
+a odwrócenie obu zestawów daje
+`98d90618b877cdc696020f7e726b5d16deeff201deebdaffbdd97afe7fd2c9f3`.
+
+Te skróty uwzględniają oficjalne wyrównanie wersji zasobów względem
+historii publikacji. Między `75db10e2` i `f652cd58` jedyną zmianą w samym
+Auth było `clcr_record_resources.js?v=27` → `?v=31`; po zastąpieniu wyłącznie
+liczbowych tokenów `?v=` te dwa historyczne pliki są bajtowo identyczne.
+Późniejsze ograniczone ponowienie zapisu opisane poniżej należy wyłącznie
+do odwracalnego bloku Bsc. Skrót bazy po odwróceniu samej warstwy Bsc wynosi
+`f22c3d7dd90990e02f5a527527857d3f207fe52a502e5fbdb8d310b39a873735`.
+
+Czytelny blok `ACCOUNT DUPLICATE DISMISSALS V2` w `vilda_auth_ui.js` oraz
+`tools/account-duplicate-dismissals-auth-hooks.mjs` stanowią źródło i dokładny
+odwracalny przepis na ograniczoną zmianę funkcji „To różne dzieci”. Kontrola
+`node tools/account-duplicate-dismissals-auth-hooks.mjs --check` odwraca
+wyłącznie ten blok i jego haki do dokładnego artefaktu sprzed tej zmiany,
+a następnie odtwarza wynik bajtowo. Dotychczasowe 16 par zabezpieczeń i haki
+B1/Przypomnień pozostają odwracalne; ich kontrole najpierw odejmują nową,
+niezależną warstwę. Nie ma nowego pliku ładowanego przez aplikację.
+
+To decyzja interfejsu osobna dla konta oraz tej przeglądarki na urządzeniu.
+Moduł używa wyłącznie publicznych `encryptPayloadForCurrentUser` i
+`decryptPayloadForCurrentUser` sejfu oraz przechwyconego
+`VildaPersistence.getStorage('local')`. Nie tworzy klucza szyfrującego i nie
+zmienia sejfu. Tryb lokalny daje lokalną trwałość, a natywny adapter trybu
+jednorazowego lub chmurowego daje tylko czas życia jego `sessionStorage`.
+Nie ma synchronizacji, kopii zapasowej ani zapasu w jawnym storage lub RAM
+udającym trwały zapis. Zewnętrzna wartość ma tylko `{iv,data}`; szyfrowany
+ładunek ma `schema:2`, `purpose:'duplicate-groups-dismissed'`, `accountId`
+i maksymalnie 200 oryginalnych sygnatur `Bsc3`. Nie normalizuje ani nie
+skraca identyfikatorów. Ładunek ma limit 262144 bajtów UTF-8, a koperta
+524288 bajtów; przekroczenie limitu pozostawia grupę widoczną i pokazuje
+błąd.
+
+Odczyt kończy się przed zbudowaniem natywnych grup listy. `Bsc4` pozostaje
+synchronicznym odczytem RAM z kontrolą konta, biletu sejfu, adaptera, trybu
+i życia dokumentu. Zapis pod rzeczywistym wyłącznym Web Lockiem odczytuje
+najnowszą kopertę, odszyfrowuje, dołącza jedną sygnaturę, szyfruje i sprawdza
+zapis w tym samym adapterze. Gdy przed pierwszym zapisem zmieni się surowa
+koperta (również przy opóźnionym dostarczeniu zdarzenia storage w WebKit),
+wykonuje cały odczyt, połączenie sygnatur i szyfrowanie najwyżej trzykrotnie
+pod tą samą przyznaną blokadą i w tym samym limicie czasu. Nie ponawia
+błędów odczytu, kryptografii, zapisu ani potwierdzenia po zapisie.
+Blokada obejmuje również oczekiwanie na kryptografię.
+Brak obsługi blokad, błąd zapisu i przekroczenie 8 sekund
+kończą się widocznym niepowodzeniem. Osiem sekund jest liczone od danego
+kliknięcia, łącznie z oczekiwaniem w kolejce dokumentu; zadanie przeterminowane
+w kolejce nie żąda blokady ani nie odczytuje danych. Spóźniona operacja nie może zapisać ani
+narysować wyniku; jej przyznana blokada pozostaje zajęta do rozstrzygnięcia
+rzeczywistej operacji. Nie ma porównania surowej wartości udającego atomowy
+CAS. Widok zmienia się dopiero po potwierdzonym zapisie, przez pełne
+natywne odświeżenie `Gd7`/`Gd9`/`Be`, z zachowaniem wyszukiwania, filtrów,
+przewinięcia oraz odraczania przy otwartych natywnych oknach. Generacja
+żywego widoku jest przechwytywana po `Zt`, które celowo kończy bilet odczytu.
+
+Dotychczasowe grupy nie mają wiarygodnego właściciela, więc zatwierdzona
+migracja je zeruje. Stary klucz jest tylko usuwany, bez odczytu wartości,
+importowania, haszowania, kopii lub logowania. Obsługiwane są też ponowne
+zapisy starej karty zauważone przez zdarzenie storage lub odzyskanie fokusu.
+Karta ze starą wersją aplikacji może ponownie utworzyć stary wpis po
+zamknięciu wszystkich zaktualizowanych kart; pełna aktualizacja wymaga
+normalnego odświeżenia wszystkich używanych kart. To ograniczenie mieszanych
+wersji, bez przenoszenia starych decyzji do bieżącego konta.
+
+Test `account-duplicate-dismissals.test.mjs` wykonuje rzeczywisty blok
+produkcyjny z AES-GCM, opóźnianiem kryptografii i kontrolowanymi granicami
+właściciela. Obejmuje błędne koperty i ładunki, zmianę konta i trybu,
+ponowne odblokowanie, pagehide, nieaktualny widok, kolejkę i limit czasu,
+limit 200, adapter sesyjny, brak Web Locks oraz rzeczywisty kod kliknięcia.
+Regresje przeglądarkowe `scalanie-duplikatow*.spec.mjs` sprawdzają natywny
+sejf, rzeczywiste Web Locks między dokumentami i pełną niezmienność rekordów
+oraz notatek. Wyniki wykonania podaje PR; samo istnienie testu nie oznacza
+jego przejścia.
+
+## Włączenie natywnej zmiany estradiolu (#1001)
+
+Scalenie `audyt` `2fb15ce2b4d5bb1724f8420d1588efd88f58b5f9` zachowuje
+opublikowany silnik, deskryptor, stronę i testy reguły menarche bez własnej
+zmiany obliczeń. W samym Auth jedyną zmianą względem `b0298129` jest
+aktualizacja leniwych adresów `lab_units_data.js?v=42` → `?v=44`
+i `lab_unit_converter.js?v=10` → `?v=12`: natywny PR wniósł wersje
+43 i 11, a oficjalne narzędzie wersji nadało nowe adresy ponad chronioną
+historią publikacji. Po usunięciu wyłącznie liczbowych tokenów `?v=`
+Auth pozostaje bajtowo identyczny; cały blok Bsc pozostaje identyczny bez
+żadnego przekształcenia. Istniejące 6 par Bsc, 16 par zabezpieczeń oraz
+haki Home/B1 zachowują dokładne odwracanie i ponowne odtwarzanie.
+
+Piny artefaktu `0ec46a2b`, obliczone przez rzeczywiste odwrócenia, wynoszą:
+
+- po odwróceniu Bsc: `615ee925876c5197f03187d3064d97e4168afd7b034230525a1fae0cfff40248`;
+- po odwróceniu zabezpieczeń i Bsc: `12c87b88789bb0e0de6f5ce31fa30adfe82d6952de12ae683e54f7bb4f517a2c`;
+- po odwróceniu Przypomnień i Bsc: `dd05327967e81a71b70fd4fc8a7913fa9598ed3de3b38756d4d34b7845c2f479`;
+- po odwróceniu obu ostatnich zestawów i Bsc: `c2deeccd66218ec110fd56ddde619d96d45986ede4f27f47cdaa679540542744`.
+
+Historyczne skróty w poprzednich sekcjach opisują wskazane tam wcześniejsze
+artefakty. Ochrona historii precache wskazuje dokładny opublikowany worker
+`2fb15ce2` ze skrótem
+`df3cc614b1d687b33e46495cb5afe002c5366f5d6bb0374bddd9b0bf2dd6025c`.
+
+## Ponowienie siatki po Wyczyść i własne zamknięcie nawigacji
+
+W `vilda_centile_live_panel.js` siatka żądana w trakcie natywnej bariery
+po Wyczyść pozostaje ukryta do istniejącego absolutnego terminu
+`window.__vildaPersistClearUntil`. Dla przyczyny `cleared` panel ustawia
+jeden termin ponownego sprawdzenia i po jego upływie wywołuje zwykły,
+świeży odczyt niezmienionego adaptera Data. Nie zachowuje poprzedniego
+rysunku ani danych do późniejszego odtworzenia. Nie odpytuje cyklicznie,
+nie dodaje arbitralnej zwłoki i nie skraca bariery. Życie tego żądania
+sprawdza dotychczasową generację panelu, konto i opcjonalny natywny bilet,
+tryb przechowywania, widok, dokument, ramkę i termin bariery. Wyczyść,
+ukrycie, zmiana właściciela lub nawigacja unieważniają stare żądanie.
+Anonimowy formularz zachowuje dotychczasowe uprawnienie Data, również bez
+sejfu. Test wykonuje rzeczywiste Data i Panel: żądanie po 2400 ms przy
+natywnym terminie 2500 ms nie rysuje wcześniej, a po upływie bariery
+wykonuje jeden świeży odczyt nowego formularza bez dodatkowego zdarzenia.
+
+W Auth/Chrome odbiorca bez lokalnego formularza nadal używa pierwotnego
+zaakceptowanego wczytania i natywnego powiadomienia o pacjencie. Dopiero
+po tej publikacji opcjonalny aktor Chrome przygotowuje zaszyfrowany zamiar,
+gdy pierwotna karta wciąż jest zamontowana. Po potwierdzeniu szyfrogramu
+jednorazowa funkcja sprawdza tę samą kartę, korzeń, generację historii
+i uprawnienie konta, wywołuje istniejące `Qn({quiet:true})` oraz natywne
+zamknięcie i `BdPo`, po czym Chrome ponownie sprawdza oba uprawnienia
+i przechodzi dalej w tym samym obrocie. Zwykłe Wstecz nadal anuluje
+przygotowanie. Błąd lub odmowa zamknięcia odrzuca wyłącznie dokładny
+szyfrogram tego aktora, zachowując nowszy zamiar. Domyślne wywołanie
+z dwoma argumentami i jego kolejność pozostają natywne; starszy Auth
+bez prywatnej funkcji zamknięcia daje komunikat o odświeżeniu.
+
+Te zmiany nie modyfikują Data, ogólnego modułu zamiarów, Bsc, sejfu,
+obliczeń, norm, dokumentacji klinicznej pacjenta ani identyfikatorów.
+W testach trzech konkretnych wariantów przygotowanie fikcyjnego konta
+korzysta z istniejącego oczekiwania na rzeczywistą gotowość konta przed
+zaplanowanym przeładowaniem. Test gościa czeka na przycisk lub potwierdzony
+stan sesji. Zachowano wszystkie końcowe asercje i limity testów.
+
+Oficjalne narzędzie wersji nadało panelowi adres `?v=10`, zachowując
+wcześniejsze adresy cache i archiwa. Końcowe źródła Auth i Chrome są
+bajtowo identyczne z ocenionymi źródłami obu funkcjonalnych poprawek.
+Aktualne ścisłe piny po rzeczywistych odwróceniach wynoszą:
+
+- Bsc: `7c002007d18d95425c6b674182d82bcfa67ff003ea887e1538a4091c7352058f`;
+- zabezpieczenia i Bsc: `12c87b88789bb0e0de6f5ce31fa30adfe82d6952de12ae683e54f7bb4f517a2c`;
+- Przypomnienia i Bsc: `2cf61af7dc6ee9bf7fd83f717d6edbf72f46a427c33d9238b2860376b23ecf24`;
+- oba ostatnie zestawy i Bsc: `c2deeccd66218ec110fd56ddde619d96d45986ede4f27f47cdaa679540542744`.
+
+Zmiana pinu Bsc/Przypomnień wynika wyłącznie z jawnej, odwracalnej pary
+Auth obsługującej własne zamknięcie; odwrócenie 16 par zabezpieczeń nadal
+daje tę samą bazę natywną. Wszystkie sześć par Bsc oraz haki Home/B1
+odwracają się i odtwarzają dokładnie.
+
+## Zgodność nawigacji leczenia otyłości z #1003
+
+Zmiana `audyt` `bec8e182` jest włączona z zachowaniem natywnych pól,
+trybów `edytuj`, `ponownie`, `wlaczenie` oraz asercji SK1–5. Zamiar
+otwarcia wpisu korzysta z istniejącego szyfrowanego transportu `gh-jump`.
+Walidator przyjmuje rozłącznie dotychczasowy punkt GH albo dokładny cel
+otyłości. Identyfikatory pozostają niezmienione; nie ma powrotu do zapisu
+celu jawnym tekstem. Natywne wywołanie monitora z jednym argumentem
+zachowuje swój wynik logiczny i obsługę pól.
+
+Nawigację z karty wiąże dodatkowa, siedemnasta jawna para Auth i trzy
+odwracalne rozszerzenia dziewiątego argumentu B1. Oryginalna karta,
+lokalny właściciel, bilet konta oraz własne ciche zamknięcie są sprawdzane
+przez istniejące uprawnienie odbioru. Zwykłe Wstecz, zmiana pacjenta,
+wylogowanie, Wyczyść lub nowszy zamiar nadal unieważniają stare zadanie.
+Nowa gałąź otyłości zachowuje ten sam odebrany zamiar do zakończenia
+natywnego opóźnienia 450 ms i oczekiwania na formularz. Odbiorca wymaga
+znacznika `uiIntentLandingVersion: 1` na tej samej funkcji monitora;
+starsza funkcja ignorująca opcjonalne zabezpieczenia nie jest wywoływana.
+
+Przycisk „Wyczyść pola” po ponownym dodaniu leczenia jest osobnym,
+jawnym działaniem użytkownika. Przechwytuje właściciela podczas tworzenia
+komunikatu i kończy życie przy zmianie konta, wizyty, formularza lub DOM.
+Zwykłe wpisywanie danych nie unieważnia tego przycisku. Żadna z tych
+zmian nie dodaje zapisu pacjenta ani nie zmienia wzorów lub norm.
+
+Piny warstw pośrednich są liczone przez rzeczywiste odwracanie i ponowne
+odtwarzanie. Historyczny `c2deeccd` opisuje wcześniejszą zatwierdzoną
+warstwę z ośmioma argumentami B1, a nie surowy natywny Auth. Odwrócenie
+trzech nowych rozszerzeń nadal daje dokładnie ten skrót; starsza warstwa
+hostowania notatek pozostaje identyczna z `4a6eecc2`.
+
+Natywne wczytanie publikuje pacjenta synchronicznie, lecz jego własne
+`vilda:json-imported` trafia do kolejki 0 ms. Odbiornik otyłości wiąże
+wyłącznie to jedno zdarzenie z zakończonym zaakceptowanym wczytaniem:
+przechwytuje oryginalne API, metodę licznika i nieprzezroczyste uprawnienie
+panelu, a po potwierdzonym wyniku sprawdza ich tożsamość, numer operacji,
+konto, dokument oraz docelowego pacjenta. Uprawnienie zdarzenia jest
+jednorazowe i kończy się także przy pierwszym wywołaniu po 450 ms.
+Nie ma ogólnego wyjątku dla fazy oczekiwania: inny import, numer operacji,
+powtórzenie lub zmiana właściciela nadal anuluje stary zamiar. Data,
+Panel i sejf pozostają bez zmian; świadek istnieje tylko w pamięci tego
+oryginalnego odbioru.
+
+
+## Zgodność z natywną obsługą leków i dawek #1005–1006
+
+Scalenie `audyt` `af6a465c28c19c732d13d7d57dd4598d664c9b4f` zachowuje
+zmiany właściciela: wspólne rozpoznawanie leku, wyświetlanie przecinka w dawce
+oraz podpowiedzi z dotychczasowej tabeli ChPL. Dane produktów i schematy dawek
+pochodzą wprost z tej bazy; integracja nie zmienia ich wartości ani reguł.
+Zachowano również wszystkie zabezpieczenia pierwotnego odbioru, monitora
+i późniejszego przycisku „Wyczyść pola”. Dodatkowe funkcje podpowiedzi są
+umieszczone po niezmienionym eksporcie monitora i jego znaczniku wersji.
+
+`tests/fixtures/obesity-dose-auth-view-delta.json` opisuje dokładnie dwie
+natywne pary źródła Auth: komentarz z delegatem `Ob_dawka` i jedną gałąź
+wyświetlania dawki w `Cl`. Test odwraca je wyłącznie przy porównaniu z dawnymi,
+niezmiennymi skrótami warstw `c2deeccd` i `6a9726ac`, a potem odtwarza źródło
+bajt w bajt. Wykonywany Auth zachowuje nową obsługę dawki. Trzy bieżące piny
+narzędzi wynikają z odwrócenia rzeczywistych warstw aktualnego pliku; nie
+zastępują historycznych punktów kontrolnych i nie ignorują innych zmian.
+
+
+## Jedna natywna publikacja wybranego pacjenta
+
+Odbiornik skoku GH i otyłości korzysta z istniejącego, synchronicznego
+`vilda:patient-loaded`, tak jak natywny wybór pacjenta. Nie powtarza już
+zapisu identyfikatora w oknie i sesji: oba konteksty ustawia dotychczasowy
+nasłuch w `custom-fixes.js`. Przed pracą asynchroniczną przechwytuje oryginalny
+dokument, moduł `VildaInit` i metodę `isInitialized`. Wczytanie innego pacjenta
+wymaga gotowego `custom-fixes:sidebar-menu`, a zmiana tych tożsamości lub utrata
+gotowości przed zastosowaniem i publikacją kończy próbę bez zastępczego zapisu.
+
+Rekord zwrócony przez sejf musi mieć niepusty tekstowy `patientId` dokładnie
+równy pierwotnemu celowi zamiaru. Po publikacji odbiornik sprawdza oba konteksty
+wybranego pacjenta. Nie zmienia nasłuchu, natywnego sejfu ani formatu zdarzenia
+z uprawnieniem zaakceptowanego wczytania. Regresja wykonuje rzeczywisty nasłuch
+wydawcy i rzeczywisty odbiornik, w tym utratę właściciela i obce importy.
+Istniejący klucz bieżącego pacjenta pozostaje jawnym, nieprzezroczystym
+identyfikatorem nawigacyjnym; ta zmiana go nie szyfruje.
+
+
+## Zgodność siatek i trajektorii z #1008
+
+Natywna baza `dac2691f8bae57185898176107a1f3d49d0640d2` dodaje do karty
+pomiary z dziennika leczenia wraz z oznaczeniem ich pochodzenia. Funkcje
+siatek i trajektorii oraz projekcja dziennika są odziedziczone dokładnie
+z tej bazy, z zachowaniem lokalnych zabezpieczeń i istniejącego hostowania
+widoków. Odbiornik publikacji pacjenta pozostaje identyczny z zatwierdzoną
+poprawką i nie otrzymuje dodatkowego zapisu identyfikatora.
+
+`tests/fixtures/obesity-chart-auth-view-delta.json` zawiera siedem dokładnych
+par natywnego źródła: trzy funkcje i cztery fragmenty integracji. Ich zastosowanie
+do poprzedniego natywnego Auth odtwarza bazę #1008 bajt w bajt; zastosowanie do
+lokalnego Auth zachowuje wszystkie własne haki. Test odwraca siedem par przed
+dwiema wcześniejszymi parami obsługi dawki wyłącznie w porównaniach historycznych
+skrótów `c2deeccd` i `6a9726ac`. Aktualny kod wykonuje wszystkie nowe funkcje.
+
+## Identyfikator anonimowej wizyty po odświeżeniu
+
+W `vilda_data_import_export.js` pierwsze automatyczne odtworzenie sesji może
+pozostawić formularz, którego pola przywrócił już stan współdzielony. W tej
+gałęzi brakujący identyfikator wizyty przechodzi do `VisitContext` pod tym samym
+kontem, kluczem i uprawnieniem panelu, z tego samego nośnika sesji. Zmiana
+nośnika, istniejąca wizyta, edycja formularza, nowsze wczytanie lub zmiana
+właściciela unieważniają próbę.
+
+Porównanie oddzielnych kopii pomija techniczny czas zapisu, indeksy wierszy
+i pamięć obliczeń. W historii spożycia uznaje za równoważne tylko dokładne kopie
+bieżącego pomiaru lub pomiarów wzrastania. Odrębne pomiary i ich metadane
+pozostają w porównaniu. Odtworzenie identyfikatora nie zapisuje sesji ani nie
+wywołuje pełnego odtworzenia formularza. Testy wykonują produkcyjny kod
+odtwarzania i sprawdzają ten sam identyfikator po odświeżeniu w przeglądarce.
+
+## Kosz całych wizyt
+
+Czytelne źródło znajduje się w `runtime/visit-trash-v1/vault-fragment.js`.
+Polecenie `node tools/visit-trash-vault-delta.mjs` sprawdza kod sejfu bajt po
+bajcie. Opcja `--rebuild PLIK_BAZY PLIK_WYNIKOWY` odtwarza go z obrazu sejfu
+sprzed dodania kosza. Weryfikator porównuje skróty wejścia, czytelnego źródła
+i całego wynikowego pliku. Polecenie `node tools/check_clinical_workspace_boundary.mjs`
+sprawdza również historyczny fragment natywny i aktualny skrót bazy publicznej.
+
+## Rewizje kartoteki pacjenta
+
+Źródła modelu i odczytu zaszyfrowanych rewizji znajdują się w
+`runtime/patient-profile-v1/`. `node tools/patient-profile-vault-delta.mjs`
+sprawdza odwracalność zmian i zgodność opublikowanego `vilda_vault.js` z tymi
+źródłami. Opcja `--build PLIK_BAZY PLIK_WYNIKOWY` odtwarza artefakt i manifest z
+obrazu sejfu poprzedzającego tę zmianę. Skrót obrazu podaje
+`runtime/patient-profile-v1/manifest.json`.
+
+`tools/patient-profile-auth-hooks.mjs` odtwarza zmiany edytora kartoteki w
+`vilda_auth_ui.js` jako część warstw sprawdzanych przez
+`node tools/patient_b1_auth_hooks.mjs --check`.
+
+Warstwa `runtime/profile-trash-v1/` zachowuje kartotekę opartą na starszych
+danych, gdy jej źródłowa wizyta trafia do kosza. `node tools/profile-trash-vault-delta.mjs`
+sprawdza odtwarzalność bieżącego sejfu z bazy wskazanej w manifeście warstwy.
+
+## Uzupełnianie kontekstu leczenia po synchronizacji
+
+Poprawkę z PR [#1065](https://github.com/vildaclinic/vilda-calc/pull/1065)
+nakładają `tools/treatment-sync-hydration-vault-delta.mjs` i źródło z
+`runtime/treatment-sync-hydration-v1/`. Bazą jest obraz po warstwie
+`diagnosis-mutation-v1`. Trzy przypięte punkty włączają sprawdzenie tej
+samej wersji notatki przed jej blokadą, uzupełnienie po ponownym odczycie
+pod blokadą oraz czytelny fragment na końcu łańcucha.
+
+Przy odwracaniu straż usuwania rozpoznania najpierw zdejmuje tę warstwę.
+Manifest warstwy przypina bazę, fragment i pełny wynik. Zmiana publicznej
+bazy ma też przypięcie w `runtime/clinical-workspace-v1/manifest.json`.
+Zakres wersji z wizytami opisuje [dokumentacja leczenia](PATIENT_TREATMENT.md).
 
 ## Łatka P-STATUS-DZIENNIK — Karta: „Status” i kafelek BMI „Przeglądu” z masą z dziennika leczenia (`vilda_auth_ui.js` 585 → 586, `vilda_auth_ui.css` 93 → 94, `vilda_cykle_leczenia.js` 14 → 15, 2026-11-28, makieta zaakceptowana przez właściciela)
 
@@ -3521,3 +4099,41 @@ mają klasy z arkusza). Kafelki wizyty powstają tym samym kodem co dotąd (`xt`
 i wymienia zawartość siatki. Zapis pacjenta, sejf, synchronizacja, „Wpisy leczenia”, ocena wg ChPL, siatki, analiza
 trajektorii, podsumowanie i schowek — bez zmian. Wersje `?v=`, precache i `SW_VERSION` ustawił
 `npm run podbij-wersje`.
+
+## Łańcuch dowodowy `vilda_auth_ui.js` i jego warstwa bieżąca (2026-11-28)
+
+`tools/clinical-audit-auth-delta.mjs` odtwarza kolejne przejrzane obrazy `vilda_auth_ui.js` z okresu
+integracji nowej strony głównej. Każdy obraz ma przypięty skrót SHA-256, a każda warstwa to lista
+dokładnych zamian bajtów:
+
+| Warstwa | Plik | Od → do |
+|---|---|---|
+| audyt kliniczny | `tests/fixtures/clinical-audit-auth-delta.json` | `BASE` → `INTEGRATED` |
+| fokus duplikatów | stała w narzędziu | `INTEGRATED` → `FOCUS_CHECK` |
+| Zemel 2015 | `tests/fixtures/zemel-auth-delta.json` | `FOCUS_CHECK` → `ZEMEL` |
+| synchronizacja z `audyt` | `tests/fixtures/sync-home-auth-delta.json` | `ZEMEL` → `SYNC_HOME` |
+| **bieżąca** | `tests/fixtures/current-auth-delta.json` | `SYNC_HOME` → plik w repozytorium |
+
+Narzędzia haków (`tools/home-gabinet-auth-hooks.mjs`, `tools/account-duplicate-dismissals-auth-hooks.mjs`,
+`tools/private-ui-intent-auth-hooks.mjs`) i testy `ui-intent-auth-integration.test.mjs`,
+`karta-pacjenta-porzadki.test.mjs` cofają te warstwy, żeby sprawdzić wcześniejsze punkty kontrolne.
+Wymagają więc, by plik w repozytorium był dokładnie ostatnim obrazem łańcucha.
+
+Warstwy do `SYNC_HOME` są zamrożone. Warstwa bieżąca jest **generowana** i podąża za plikiem. Po każdej
+zmianie `vilda_auth_ui.js` — także gdy `npm run podbij-wersje` przepisze w nim numer `?v=` wstrzykiwanego
+pliku — uruchom:
+
+```bash
+node tools/clinical-audit-auth-delta.mjs --write   # odtwarza tests/fixtures/current-auth-delta.json
+node tools/clinical-audit-auth-delta.mjs           # sprawdza cały łańcuch
+```
+
+Polecenie bierze obraz `SYNC_HOME` z dowolnej spójnej pary „plik + warstwa” (drzewo robocze, `HEAD`,
+`MERGE_HEAD`, `ORIG_HEAD`, `origin/audyt`), porównuje go z plikiem przez `git diff --no-index` i zawęża
+każdy zmieniony zakres do różniących się bajtów, bez dzielenia znaku UTF-8. Wynik musi odtworzyć plik
+w obie strony, inaczej nic nie zapisuje. Pliku warstwy nie edytuj ręcznie; przy konflikcie scalania weź
+dowolną stronę i uruchom polecenie ponownie. Bez odtworzenia warstwy oba testy kończą się komunikatem
+z tym poleceniem. Pilnuje tego także `tests/unit/auth-current-delta.test.mjs`.
+
+Pierwsza warstwa bieżąca (gałąź wydania nowej strony głównej) ma dwie zmiany: numery `?v=` plików
+`lab_units_data.js`, `lab_unit_converter.js` i `vilda_icd10_picker.js` po przeliczeniu wersji względem `audyt`.

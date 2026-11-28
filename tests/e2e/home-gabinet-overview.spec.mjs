@@ -1,0 +1,2079 @@
+import { expect, test } from '@playwright/test';
+import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
+import { fictionalPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { prepareGabinet as prepare, choosePatient } from '../support/gabinet-patient-fixture.mjs';
+
+test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' } });
+test.setTimeout(180_000);
+
+async function openHistoryFromHeader(header) {
+  await header.getByRole('tab', { name: 'Historia wizyt', exact: true }).click();
+}
+
+async function returnFromHistory(frame, header, name) {
+  const tokens = await frame.evaluate(() => window.history.state?.vildaHomeDialogStack?.tokens || []);
+  const tab = header.getByRole('tab', { name, exact: true });
+  await tab.click();
+  await expect(frame.locator('#vhomeVisitHistory')).toBeHidden();
+  await expect.poll(() => frame.evaluate(previous => {
+    const current = window.history.state?.vildaHomeDialogStack?.tokens || [];
+    return previous.every(token => !current.includes(token));
+  }, tokens)).toBe(true);
+  await expect(tab).toBeFocused();
+}
+
+async function headerGeometry(frame) {
+  return frame.locator('#vhomeGabinetHeader').evaluate(header => {
+    return [header, ...header.querySelectorAll('.gb-breadcrumb, [role="tab"], [data-visit-actions], [data-home-encounter]')].map(node => {
+      const { x, y, width, height } = node.getBoundingClientRect();
+      return [x, y, width, height];
+    });
+  });
+}
+
+async function expectHeaderAppearance(frame) {
+  const header = frame.locator('#vhomeGabinetHeader');
+  const active = header.getByRole('tab', { selected: true });
+  const inactive = await header.getByRole('tab', { selected: false }).all();
+  const breadcrumb = header.locator('[data-start]');
+  for (const button of [breadcrumb, active, ...inactive]) {
+    await expect(button).toHaveCSS('box-shadow', 'none');
+    await expect(button).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  }
+  await expect(breadcrumb).toHaveCSS('color', 'rgb(0, 110, 117)');
+  await expect(active).toHaveCSS('color', 'rgb(0, 107, 114)');
+  await expect(active).toHaveCSS('border-bottom', '3px solid rgb(0, 131, 139)');
+  for (const button of inactive) {
+    await expect(button).toHaveCSS('color', 'rgb(86, 111, 117)');
+    await expect(button).toHaveCSS('border-bottom-color', 'rgba(0, 0, 0, 0)');
+  }
+  const options = header.getByRole('button', { name: 'Opcje', exact: true });
+  const primary = header.locator('[data-home-encounter]');
+  await expect(options).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(primary).toHaveCSS('background-color', 'rgb(0, 124, 132)');
+  for (const button of [options, primary]) await expect(button).toHaveCSS('height', '44px');
+}
+
+async function horizontalEdges(locator) {
+  return locator.evaluate(node => {
+    const { left, right } = node.getBoundingClientRect();
+    return { left, right };
+  });
+}
+
+async function hitTestPositions(locator) {
+  return locator.evaluateAll(nodes => nodes.map(node => {
+    const { left, top, right, bottom } = node.getBoundingClientRect();
+    const hit = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
+    const target = node.closest('a,button') || node;
+    return { left, top, visible: right > left && bottom > top && left >= 0 && top >= 0 &&
+      right <= innerWidth && bottom <= innerHeight && target.contains(hit) };
+  }));
+}
+
+async function scrollToVisibleFooter(frame, screen, requireOverflow = false) {
+  await expect.poll(() => frame.locator('.site-footer').evaluate(async footer => {
+    const scroller = document.scrollingElement;
+    scroller.scrollTo({ top: scroller.scrollHeight, behavior: 'instant' });
+    await new Promise(resolve => { requestAnimationFrame(resolve); });
+    const { top, bottom } = footer.getBoundingClientRect();
+    return {
+      atEnd: Math.abs(scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop) <= 1,
+      footerInView: top >= -0.5 && bottom <= innerHeight + 0.5,
+      enoughScroll: scroller.scrollTop > 100,
+    };
+  }), { message: 'Stopka przy rzeczywistym końcu przewijania · ' + screen }).toEqual(expect.objectContaining({
+    atEnd: true, footerInView: true, ...(requireOverflow ? { enoughScroll: true } : {}),
+  }));
+}
+
+test('the outer header stays visible and aligned while switching or scrolling Gabinet screens', async ({ page }) => {
+  const { frame } = await prepare(page);
+  const start = frame.locator('#vhomeGabinetStart');
+  const entryBack = frame.locator('#gbEntryHeader').getByRole('button', { name: 'Ekran startowy' });
+  const patientBack = frame.locator('#vhomeGabinetHeader [data-start]');
+  const analysis = frame.locator('#vhomeGabinetAnalysisTab');
+  async function expectReclaimedStartWidth(owner) {
+    if (page.viewportSize().width < 1400) return;
+    const embedded = owner !== page;
+    await expect(page.locator(embedded ? '#vildaShellDecor' : 'body > .desktop-layout > .decor-sidebar')).toBeHidden();
+    await expect(page.locator('#miniSummary:visible')).toHaveCount(0);
+    await expect(owner.locator('body > footer.site-footer')).toHaveCSS('margin-right', '0px');
+    await expect.poll(() => page.evaluate(embedded => {
+      const pane = embedded ? document.querySelector('iframe.app-pane[title="Start"]') : null;
+      const doc = pane ? pane.contentDocument : document;
+      const grid = document.querySelector('body > .desktop-layout'), style = getComputedStyle(grid);
+      const main = grid.querySelector(':scope > .main-content').getBoundingClientRect();
+      const rootWidth = Math.min(document.documentElement.clientWidth, document.documentElement.getBoundingClientRect().width);
+      const scrollbar = pane ? pane.clientWidth - Math.min(doc.documentElement.clientWidth, doc.documentElement.getBoundingClientRect().width) : 0;
+      return { columns: style.gridTemplateColumns.split(/\s+/).length,
+        padding: parseFloat(style.paddingInlineEnd), gutter: Math.round(rootWidth - main.right + scrollbar) };
+    }, embedded)).toEqual({ columns: 2, padding: 12, gutter: 12 });
+  }
+
+  for (const { width, height } of [{ width: 1600, height: 800 }, { width: 390, height: 480 }]) {
+    await page.setViewportSize({ width, height });
+    const leading = width > 991 ? '.chrome-brand-logo' : '[data-vilda-chrome-menu-btn]';
+    const controls = page.locator('.chrome-strip').locator(leading + ', #vildaHeaderSearchBtn, #vildaRemindersBtn');
+    await expect(controls).toHaveCount(3);
+    for (const control of await controls.all()) await expect(control).toBeInViewport({ ratio: 1 });
+    const baseline = await hitTestPositions(controls);
+    expect(baseline.every(box => box.visible)).toBe(true);
+
+    async function expectAnchored(screen) {
+      await expect.poll(() => hitTestPositions(controls), {
+        message: 'Dokładne położenie i hit-test globalnego nagłówka przy szerokości ' + width + ' px · ' + screen,
+      }).toEqual(baseline);
+    }
+    async function checkScroll(screen, requireOverflow = false, pinned) {
+      await expectAnchored(screen);
+      await frame.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+      const beforeScroll = pinned ? await hitTestPositions(pinned) : [];
+      await scrollToVisibleFooter(frame, screen, requireOverflow);
+      if (pinned) {
+        expect(beforeScroll.every(box => box.visible)).toBe(true);
+        await expect.poll(() => hitTestPositions(pinned), { message: 'Przypięta nawigacja i hit-test · ' + screen })
+          .toEqual(beforeScroll);
+      }
+      // The browser can also hand scrolling to the outer document at the pane boundary.
+      await page.evaluate(() => window.scrollTo({ top: document.scrollingElement.scrollHeight, behavior: 'instant' }));
+      await expectAnchored(screen + ' po przewinięciu');
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+      await frame.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    }
+
+    await expect(start.locator('[data-entry="office"]')).toBeVisible();
+    await checkScroll('Ekran startowy');
+    await start.locator('[data-entry="rapid"]').click();
+    await expect(frame.locator('#gbRapidTitle')).toBeVisible();
+    await checkScroll('Szybka ścieżka', width < 500, entryBack);
+    await entryBack.click();
+    await start.locator('[data-entry="office"]').click();
+    await expect(start.getByRole('heading', { name: 'Gabinet', exact: true })).toBeFocused();
+    const search = start.getByRole('searchbox');
+    await expect(search).not.toBeFocused();
+    await expect(start.locator('#vgs-results')).toBeHidden();
+    await expect(start.getByRole('button', { name: 'Lista pacjentów', exact: true })).toHaveAttribute('aria-expanded', 'false');
+    await search.click();
+    await expect(search).toBeFocused();
+    await expect(start.locator('.vgs-office-grid')).toBeVisible();
+    await checkScroll('Gabinet', width < 500);
+    await choosePatient(frame, 'Antoni');
+    await expect(frame.locator('#vhomePatientOverview .vhome-native-patient-card')).toBeVisible();
+    await expectReclaimedStartWidth(frame);
+    await checkScroll('Przegląd', false, patientBack);
+    await analysis.click();
+    await expect(analysis).toHaveAttribute('aria-selected', 'true');
+    await expectReclaimedStartWidth(frame);
+    await checkScroll('Analiza', true, patientBack.or(analysis));
+    if (width < 500) {
+      const pinned = await frame.locator('#gbWorkspaceHeader').evaluate(node => {
+        const { bottom } = node.getBoundingClientRect();
+        return {
+          position: getComputedStyle(node).position,
+          bottom, viewportHeight: innerHeight,
+          scrollPadding: parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop),
+        };
+      });
+      expect(pinned.position).toBe('fixed');
+      expect(Math.abs(pinned.scrollPadding - pinned.bottom), 'Przewijanie uwzględnia cały nagłówek pacjenta').toBeLessThanOrEqual(1);
+      expect(pinned.viewportHeight - pinned.bottom, 'Na telefonie co najmniej połowa okna pozostaje na pomiary')
+        .toBeGreaterThanOrEqual(pinned.viewportHeight / 2);
+    }
+    await patientBack.click();
+    await entryBack.click();
+    await expect(start.locator('[data-entry="office"]')).toBeVisible();
+    await expectAnchored('Powrót na ekran startowy');
+  }
+
+  // Reuse the same fictional account and patients on the standalone entry.
+  // A restored selection may already show the patient instead of the picker.
+  for (const { width, height } of [{ width: 1440, height: 600 }, { width: 390, height: 480 }]) {
+    await page.setViewportSize({ width, height });
+    await page.goto('/index.html', { waitUntil: 'load' });
+    await readyForPatient(page);
+    const header = page.locator('#vhomeGabinetHeader');
+    if (!await header.isVisible()) await choosePatient(page, 'Antoni');
+    else await expect(header).toContainText('Antoni');
+    for (const name of ['Przegląd', 'Analiza']) {
+      await header.getByRole('tab', { name, exact: true }).click();
+      await expectReclaimedStartWidth(page);
+      await expect(page.locator('body > header')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+      await expect(page.locator('body > header')).toHaveCSS('backdrop-filter', 'none');
+    }
+    const analysisTab = page.locator('#vhomeGabinetAnalysisTab');
+    await analysisTab.click();
+    await expect(analysisTab).toHaveAttribute('aria-selected', 'true');
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    const leading = width > 991 ? '.chrome-brand-logo' : '[data-vilda-chrome-menu-btn]';
+    const controls = page.locator('.chrome-strip').locator(leading + ', #vildaHeaderSearchBtn, #vildaRemindersBtn');
+    const breadcrumb = header.locator('[data-start]');
+    await expect(controls).toHaveCount(3);
+    const globalBefore = await hitTestPositions(controls);
+    const crumbBefore = await hitTestPositions(breadcrumb);
+    expect(globalBefore.every(box => box.visible)).toBe(true);
+    expect(crumbBefore.every(box => box.visible)).toBe(true);
+    await scrollToVisibleFooter(page, 'Samodzielna Analiza ' + width + '×' + height, true);
+    await expect.poll(() => hitTestPositions(controls), { message: 'Samodzielny globalny nagłówek x/y i hit-test' })
+      .toEqual(globalBefore);
+    await expect.poll(() => hitTestPositions(breadcrumb), { message: 'Samodzielna ścieżka nawigacji x/y i hit-test' })
+      .toEqual(crumbBefore);
+    const heightField = page.locator('#height');
+    await heightField.evaluate(node => node.scrollIntoView({ block: 'start', behavior: 'instant' }));
+    await expect.poll(() => hitTestPositions(heightField)).toEqual([expect.objectContaining({ visible: true })]);
+  }
+});
+
+test.describe('touch footer navigation', () => {
+  test.use({ hasTouch: true });
+
+  test('mobile Gabinet replaces the floating arrow with an inline return that preserves the active visit', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 480 });
+    const { frame, ids } = await prepare(page);
+    await page.setViewportSize({ width: 390, height: 480 });
+    const header = frame.locator('#vhomeGabinetHeader');
+    if (await header.isVisible()) await header.locator('[data-start]').click();
+    const entryBack = frame.locator('#gbEntryHeader').getByRole('button', { name: 'Ekran startowy' });
+    if (await entryBack.isVisible()) await entryBack.click();
+    await expect(frame.locator('#vhomeGabinetStart [data-entry="office"]')).toBeVisible();
+    const inline = frame.locator('button[data-vilda-footer-scroll-top]');
+    const legacy = page.locator('#appShellScrollTop');
+    await scrollToVisibleFooter(frame, 'Mobilny Start bez powrotu na górę');
+    await expect(inline).toBeHidden();
+    await expect(legacy).toBeHidden();
+    await expect(frame.locator('#scrollTopBtn')).toBeHidden();
+
+    await choosePatient(frame, 'Antoni');
+    await header.getByRole('button', { name: 'Nowa wizyta', exact: true }).click();
+    const analysis = frame.locator('#vhomeGabinetAnalysisTab');
+    await analysis.click();
+    await expect(analysis).toHaveAttribute('aria-selected', 'true');
+    await frame.locator('#height').fill('159');
+    await frame.locator('#weight').fill('43');
+    const toggle = frame.locator('#vhomeOtherToolsToggle');
+    if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click();
+    const lastTool = frame.locator('#vhomeOtherToolsGrid [data-home-tool]:enabled').last();
+    await expect(lastTool).toContainText('Szacowane spożycie energii');
+    const visitState = () => frame.evaluate(id => {
+      const state = window.VildaHomeEncounter.state(id);
+      return {
+        patientId: sessionStorage.getItem('vildaCurrentPatientId'),
+        visitId: state?.visitId ?? null, mode: state?.mode ?? null,
+        height: document.getElementById('height').value, weight: document.getElementById('weight').value,
+        age: document.getElementById('age').value, sex: document.getElementById('sex').value,
+        screen: document.querySelector('.main-content').dataset.vhomeScreen,
+        analysis: document.getElementById('vhomeGabinetAnalysisTab').getAttribute('aria-selected'),
+        tools: document.getElementById('vhomeOtherToolsToggle').getAttribute('aria-expanded'),
+      };
+    }, ids.a);
+    const before = await visitState();
+    expect(before.patientId).toBe(ids.a);
+    expect(before.screen).toBe('analysis');
+    expect(before.mode).toBe('new');
+
+    // Check the tile at the viewport edge where the old FAB covered it.
+    // The outer hit-test also detects controls painted above a same-origin iframe.
+    await lastTool.evaluate(node => node.scrollIntoView({ block: 'end', behavior: 'instant' }));
+    const visibleBottom = await page.evaluate(() => {
+      const dock = document.getElementById('mobileBottomDock');
+      const box = dock?.getBoundingClientRect();
+      return (box?.height && box.top > 0 && box.top < innerHeight ? box.top : innerHeight) - 8;
+    });
+    const frameTop = (await page.locator('iframe.app-pane[title="Start"]').boundingBox()).y;
+    // Respect the visible dock without hiding it: the old FAB sat above this edge.
+    await lastTool.evaluate((node, bottom) => window.scrollBy({
+      top: Math.max(0, node.getBoundingClientRect().bottom - bottom), behavior: 'instant',
+    }), visibleBottom - frameTop);
+    async function expectToolRowsHit(rows) {
+      await expect.poll(() => lastTool.evaluate((node, rows) => {
+        const { left, right, top, bottom } = node.getBoundingClientRect();
+        const ys = [top + 12, (top + bottom) / 2, bottom - 12];
+        return [left + 12, (left + right) / 2, right - 12].flatMap(x =>
+          rows.map(row => ({ x, y: ys[row], hit: x >= 0 && ys[row] >= 0 && x < innerWidth && ys[row] < innerHeight &&
+            node.contains(document.elementFromPoint(x, ys[row])) })));
+      }, rows)).toEqual(Array.from({ length: rows.length * 3 }, () => expect.objectContaining({ hit: true })));
+      const points = await lastTool.evaluate((node, rows) => {
+        const { left, right, top, bottom } = node.getBoundingClientRect();
+        const ys = [top + 12, (top + bottom) / 2, bottom - 12];
+        return [left + 12, (left + right) / 2, right - 12].flatMap(x => rows.map(row => ({ x, y: ys[row] })));
+      }, rows);
+      await expect.poll(() => page.locator('iframe.app-pane[title="Start"]').evaluate((iframe, points) => {
+        const rect = iframe.getBoundingClientRect();
+        return points.map(({ x, y }) => iframe === document.elementFromPoint(
+          rect.left + x * rect.width / iframe.clientWidth,
+          rect.top + y * rect.height / iframe.clientHeight));
+      }, points)).toEqual(Array(points.length).fill(true));
+    }
+    await expectToolRowsHit([1, 2]);
+    // The complete mobile patient header can cover the top of this tall tile
+    // while its bottom is at the dock. Ordinary scrolling exposes its top too.
+    await lastTool.evaluate(node => window.scrollBy({
+      top: Math.min(0, node.getBoundingClientRect().top - document.getElementById('gbWorkspaceHeader').getBoundingClientRect().bottom - 8),
+      behavior: 'instant',
+    }));
+    await expectToolRowsHit([0]);
+    await expect(legacy).toBeHidden();
+    await expect(frame.locator('#scrollTopBtn')).toBeHidden();
+
+    await scrollToVisibleFooter(frame, 'Mobilny powrót z Analizy', true);
+    await expect(inline).toHaveAccessibleName('Wróć na górę');
+    await expect(inline).toBeInViewport({ ratio: 1 });
+    expect(await inline.evaluate(node => Boolean(node.closest('.site-footer')))).toBe(true);
+    expect(['static', 'relative']).toContain(await inline.evaluate(node => getComputedStyle(node).position));
+    await expect.poll(() => hitTestPositions(inline)).toEqual([expect.objectContaining({ visible: true })]);
+    await inline.tap();
+    await expect.poll(() => frame.evaluate(() => document.scrollingElement.scrollTop)).toBe(0);
+    expect(await visitState()).toEqual(before);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+
+    // Desktop keeps the existing floating control instead of the mobile footer action.
+    await page.setViewportSize({ width: 1440, height: 600 });
+    await scrollToVisibleFooter(frame, 'Dotychczasowa strzałka desktop', true);
+    await expect(inline).toBeHidden();
+    await expect.poll(() => hitTestPositions(legacy)).toEqual([expect.objectContaining({ visible: true })]);
+    await legacy.click();
+    await expect.poll(() => frame.evaluate(() => document.scrollingElement.scrollTop)).toBe(0);
+    expect(await visitState()).toEqual(before);
+  });
+});
+
+test('Gabinet A keeps its navigation fixed and opens the chosen patient record', async ({ page }) => {
+  const { frame, ids } = await prepare(page);
+  const reminderTitle = 'Fikcyjne przypomnienie o wynikach';
+  const planTitle = 'Fikcyjny plan obserwacji';
+  await frame.evaluate(async ({ ids, reminderTitle, planTitle }) => {
+    const today = new Date().toLocaleDateString('sv-SE');
+    await window.VildaVault.savePatientNote({
+      patientId: ids.a, category: 'followup', title: 'Fikcyjna wizyta kontrolna', dueDateISO: today, dueTime: '09:00',
+    });
+    await window.VildaVault.savePatientNote({
+      patientId: ids.a, category: 'reminder-contact', title: reminderTitle, dueDateISO: today,
+    });
+    const result = await window.VildaVault.mutateCarePlan({
+      patientId: ids.b, action: 'create', operationId: crypto.randomUUID(), title: planTitle, goal: 'Fikcyjny cel',
+    });
+    if (!result.saved) throw new Error('Nie zapisano testowego planu.');
+  }, { ids, reminderTitle, planTitle });
+
+  const start = frame.locator('#vhomeGabinetStart');
+  await start.locator('[data-entry="office"]').click();
+  const office = start.locator('.vgs-office');
+  const grid = start.locator('.vgs-office-grid');
+  await expect(office.getByRole('heading', { level: 1 })).toHaveText('Gabinet');
+  await expect(grid.locator('h2')).toHaveText(['Pacjenci', 'Dzisiejsze wizyty', 'Przypomnienia', 'Plany opieki']);
+  await expect(frame.locator('#gbEntryHeader .gb-breadcrumb').getByRole('button')).toHaveAccessibleName('Ekran startowy');
+  await expect(frame.locator('#gbEntryHeader [aria-current="page"]')).toBeHidden();
+  await expect(frame.locator('#gbEntryHeader [data-entry-separator]')).toBeHidden();
+  await expect(office.locator('.vgs-heading .vgs-date time')).toHaveCount(1);
+  await expect(office.locator('.vgs-date-long:visible, .vgs-date-short:visible')).toHaveCount(1);
+  await expect(grid.locator('.vgs-schedule .vgs-appointment')).toHaveCount(1);
+  await expect(grid.locator('.vgs-schedule')).toContainText('09:00');
+  await expect(grid.locator('.vgs-count:visible')).toHaveCount(0);
+  await expect(office.getByRole('button', { name: 'Wszystkie przypomnienia', exact: true })).toHaveCount(0);
+  const allPlans = office.getByRole('button', { name: 'Pokaż wszystkie plany opieki', exact: true });
+  await expect(allPlans).toBeVisible();
+  expect(await allPlans.evaluate(node => node.getBoundingClientRect().top >=
+    node.parentElement.querySelector('.vgs-related-body').getBoundingClientRect().bottom - 1)).toBe(true);
+  const reminder = grid.locator('.vgs-reminders').getByRole('button', { name: new RegExp(reminderTitle) });
+  const plan = grid.locator('.vgs-care').getByRole('button', { name: new RegExp(planTitle) });
+  await expect(reminder).toBeVisible();
+  await expect(plan).toBeVisible();
+  const officeCrumb = frame.locator('#gbEntryHeader .gb-breadcrumb');
+  const patientCrumb = frame.locator('#vhomeGabinetHeader .gb-breadcrumb');
+  const breadcrumbPosition = locator => locator.evaluate(node => {
+    const { x, y } = node.getBoundingClientRect();
+    return { x, y };
+  });
+  const cards = () => grid.locator(':scope > section').evaluateAll(nodes =>
+    nodes.map(node => {
+      const { x, y, width, height } = node.getBoundingClientRect();
+      return { x, y, width, height };
+    }));
+  const desktop = await cards();
+  expect(desktop.every(card => card.width === desktop[0].width && card.height === desktop[0].height)).toBe(true);
+  expect(desktop[1].x).toBeGreaterThan(desktop[0].x);
+  expect(desktop[2].x).toBe(desktop[0].x);
+  expect(desktop[2].y).toBeGreaterThan(desktop[0].y);
+  const search = start.getByRole('searchbox');
+  const results = start.locator('#vgs-results');
+  const list = office.getByRole('button', { name: 'Lista pacjentów', exact: true });
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    // The shell updates the embedded document's host mode asynchronously.
+    if (width >= 992) await expect(frame.locator('html')).toHaveClass(/vilda-form-host-desktop/);
+    else await expect(frame.locator('html')).not.toHaveClass(/vilda-form-host-desktop/);
+    await expect.poll(() => frame.locator('#gbWorkspaceHeader').evaluate(node => {
+      const reserved = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--gb-workspace-header-height'));
+      return Math.round(reserved * 100) === Math.round(node.getBoundingClientRect().height * 100);
+    })).toBe(true);
+    await frame.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    await expect.poll(() => list.evaluate(node => {
+      const button = node.getBoundingClientRect(), field = node.parentElement.querySelector('.vgs-search-field').getBoundingClientRect();
+      return [Math.round(button.top - field.top), Math.round(button.height - field.height), Math.round(button.left - field.right)];
+    })).toEqual([0, 0, 0]);
+    expect(await search.evaluate(node => {
+      const input = node.getBoundingClientRect(), field = node.closest('.vgs-search-field').getBoundingClientRect();
+      return input.width > 100 && input.left >= field.left && input.right <= field.right &&
+        document.documentElement.scrollWidth <= innerWidth;
+    })).toBe(true);
+    const beforeSearch = await cards();
+    await list.click();
+    await expect(results).toBeVisible();
+    expect(await cards()).toEqual(beforeSearch);
+    await list.click();
+    await expect(results).toBeHidden();
+    await list.press('Enter');
+    await expect(results).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(results).toBeHidden();
+    await expect(search).toBeFocused();
+    await search.fill('Antoni');
+    await expect(results.locator('.vgs-found-row')).toHaveCount(1);
+    await search.press('ArrowDown');
+    await expect(results.getByRole('button', { name: 'Fikcyjny Antoni', exact: true })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(results).toBeHidden();
+    await expect(search).toBeFocused();
+    expect(await cards()).toEqual(beforeSearch);
+    await search.fill('');
+  }
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await expect(frame.locator('html')).toHaveClass(/vilda-form-host-desktop/);
+  const bell = page.locator('#vildaRemindersBtn');
+  await bell.click();
+  const remindersDialog = page.getByRole('dialog', { name: 'Przypomnienia', exact: true });
+  await expect(remindersDialog).toBeVisible();
+  await remindersDialog.getByRole('button', { name: /Zamknij/ }).first().click();
+  await expect(remindersDialog).toBeHidden();
+  const before = await breadcrumbPosition(officeCrumb);
+  const edges = await horizontalEdges(grid);
+
+  await reminder.click();
+  await expect(frame.locator('#vhomePatientOverview .vhome-native-patient-card')).toBeVisible({ timeout: 15_000 });
+  await expect(frame.locator('#vhomePatientOverview #remindersInline [aria-current="true"]')).toContainText(reminderTitle);
+  expect(await breadcrumbPosition(patientCrumb)).toEqual(before);
+  expect(await horizontalEdges(frame.locator('#vhomePatientOverview'))).toEqual(edges);
+
+  await patientCrumb.getByRole('button').click();
+  await expect(plan).toBeVisible();
+  await plan.click();
+  await expect(frame.locator('#vhomePatientOverview .vhome-native-patient-card')).toBeVisible({ timeout: 15_000 });
+  await expect(frame.locator('#vhomePatientOverview .vcp-detail .vcp-title')).toHaveText(planTitle);
+  expect(await breadcrumbPosition(patientCrumb)).toEqual(before);
+
+  await page.setViewportSize({ width:390, height:844 });
+  await expect(frame.locator('html')).not.toHaveClass(/vilda-form-host-desktop/);
+  const phone = await breadcrumbPosition(patientCrumb);
+  await patientCrumb.getByRole('button').click();
+  await expect(officeCrumb).toBeVisible();
+  expect(await breadcrumbPosition(officeCrumb)).toEqual(phone);
+  const stacked = await cards();
+  expect(stacked.every(card => card.x === stacked[0].x)).toBe(true);
+  expect(stacked.map(card => card.y)).toEqual(stacked.map(card => card.y).sort((a,b) => a-b));
+
+  await frame.evaluate(async ids => {
+    const today = new Date().toLocaleDateString('sv-SE');
+    for (let index = 0; index < 6; index++) await window.VildaVault.savePatientNote({
+      patientId: ids.a, category: 'followup', title: 'Fikcyjna wizyta listy ' + index,
+      dueDateISO: today, dueTime: String(10 + index) + ':00',
+    });
+    for (let index = 0; index < 2; index++) {
+      await window.VildaVault.savePatientNote({
+        patientId: ids.a, category: 'reminder-contact', title: 'Fikcyjne dodatkowe przypomnienie ' + index,
+        dueDateISO: today, dueTime: '16:0' + index,
+      });
+      const saved = await window.VildaVault.mutateCarePlan({
+        patientId: ids.b, action: 'create', operationId: crypto.randomUUID(),
+        title: 'Fikcyjny dodatkowy plan ' + index, goal: 'Fikcyjny cel',
+      });
+      if (!saved.saved) throw new Error('Nie zapisano dodatkowego fikcyjnego planu.');
+    }
+  }, ids);
+  const schedule = grid.locator('.vgs-schedule-body');
+  await expect(schedule.locator('.vgs-appointment')).toHaveCount(7);
+  for (const section of ['reminders', 'care']) {
+    await expect(grid.locator('.vgs-' + section + ' .vgs-related-row')).toHaveCount(2);
+    await expect(grid.locator('.vgs-' + section + ' .vgs-count')).toHaveText('3');
+  }
+  await expect(grid.locator('.vgs-schedule .vgs-count')).toHaveText('7');
+  expect(await schedule.evaluate(node => node.scrollHeight <= node.clientHeight + 1)).toBe(true);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await expect(schedule).toHaveAttribute('data-scrollable', '');
+  await expect(schedule).toHaveCSS('overflow-y', 'auto');
+  expect(await schedule.evaluate(node => node.scrollHeight > node.clientHeight)).toBe(true);
+
+  const archived = await frame.evaluate(id => window.VildaVault.getPatient(id).then(record => record.snapshots), ids.a);
+  await search.fill('Antoni');
+  await results.getByRole('button', { name: 'Nowa wizyta', exact: true }).click();
+  await expect(frame.locator('#vhomeGabinetHeader')).toContainText('Antoni');
+  await expect.poll(() => frame.evaluate(id => window.VildaHomeEncounter.state(id).mode, ids.a)).toBe('new');
+  await expect(frame.locator('#height')).toHaveValue('');
+  await expect(frame.locator('#weight')).toHaveValue('');
+  expect(await frame.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(ids.a);
+  expect(await frame.evaluate(id => window.VildaVault.getPatient(id).then(record => record.snapshots), ids.a)).toEqual(archived);
+});
+
+test('patient Overview reminders keep their complete actions and native dates at desktop and phone widths', async ({ page }) => {
+  const { frame, ids } = await prepare(page);
+  const notes = await frame.evaluate(async ids => {
+    const rows = [];
+    for (const [offset, title] of [[-2, 'Fikcyjna zaległa kontrola'], [0, 'Fikcyjny kontakt dzisiaj'], [7, 'Fikcyjna przyszła kontrola']]) {
+      const date = new Date(); date.setDate(date.getDate() + offset);
+      const day = date.toLocaleDateString('sv-SE');
+      const result = await window.VildaVault.savePatientNote({ patientId: ids.a, title,
+        category: 'reminder-contact', dueDateISO: day, dueTime: '09:30', body: 'Fikcyjne ustalenia kontroli.' });
+      rows.push({ id: result.id, title, date: day.split('-').reverse().join('.') });
+    }
+    const done = new Date(); done.setDate(done.getDate() - 3);
+    await window.VildaVault.savePatientNote({ patientId: ids.a, title: 'Fikcyjna wykonana sprawa',
+      category: 'reminder-task', dueDateISO: done.toLocaleDateString('sv-SE'), completedAtISO: done.toISOString() });
+    await window.VildaVault.savePatientNote({ patientId: ids.b, title: 'Fikcyjne przypomnienie innego pacjenta',
+      category: 'reminder-contact', dueDateISO: new Date().toLocaleDateString('sv-SE') });
+    return rows;
+  }, ids);
+  await choosePatient(frame, 'Antoni');
+  const slot = frame.locator('#vhomePatientRemindersSlot');
+  const card = slot.locator('.vhome-reminders-card');
+  const add = slot.getByRole('button', { name: 'Dodaj przypomnienie', exact: true });
+  const history = slot.getByRole('button', { name: 'Historia przypomnień', exact: true });
+  const dialog = page.locator('dialog.vhome-reminders-dialog');
+  const stored = () => frame.evaluate(async patientId => ({
+    patient: await window.VildaVault.getPatient(patientId),
+    notes: await window.VildaVault.listPatientNotesForPatient(patientId),
+    encounter: window.VildaHomeEncounter.state(patientId),
+    user: window.VildaDataImportExport.captureCurrentUserDataReadOnly().user,
+  }), ids.a);
+  async function selectReminders(width) {
+    if (width >= 992) await frame.locator('#vhomePatientOverview').getByRole('tab', { name: 'Przypomnienia', exact: true }).click();
+    else await frame.locator('#vhomePatientOverview select.vhome-b1-mobile-select').selectOption('reminders');
+    await expect(card).toHaveAttribute('data-home-reminders-phase', 'ready');
+  }
+  const before = await stored();
+  expect(before.encounter.mode).toBe('browse');
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: 1000 });
+    if (width >= 992) await expect(frame.locator('html')).toHaveClass(/vilda-form-host-desktop/);
+    else await expect(frame.locator('html')).not.toHaveClass(/vilda-form-host-desktop/);
+    await selectReminders(width);
+    await frame.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    await expect(add).toBeEnabled();
+    await expect(add).toHaveAccessibleName('Dodaj przypomnienie');
+    await expect(add.locator('svg')).toHaveCount(1);
+    await expect.poll(() => frame.evaluate(() => {
+      const button = document.querySelector('#vhomePatientRemindersSlot .vb22-primary-create');
+      const owner = button?.closest('.vhome-reminders-card'), svg = button?.querySelector('svg');
+      const label = button?.querySelector('.vhome-reminders-add-text');
+      if (!button?.isConnected || !owner || !svg || !label) return false;
+      const box = button.getBoundingClientRect(), card = owner.getBoundingClientRect();
+      const icon = svg.getBoundingClientRect();
+      const range = document.createRange(); range.selectNodeContents(label);
+      const text = range.getBoundingClientRect();
+      const labelFits = text.width > 0
+        ? text.left >= box.left && text.right <= box.right && text.top >= box.top && text.bottom <= box.bottom
+        : getComputedStyle(button, '::after').content === '"Dodaj"';
+      return labelFits && box.left >= card.left && box.right <= card.right && box.left >= 0 && box.right <= innerWidth &&
+        box.top >= 0 && box.bottom <= innerHeight && icon.width > 0 && icon.height > 0 &&
+        icon.left >= box.left && icon.right <= box.right && icon.top >= box.top && icon.bottom <= box.bottom;
+    })).toBe(true);
+    await expect(slot.locator('.vhome-reminders-date')).toHaveCount(0);
+    await expect(slot.locator('.vhome-reminders-entry')).toHaveCount(3);
+    await expect(slot.locator('.vhome-reminders-period')).toHaveText(['Po terminie', 'Dziś', 'Nadchodzące']);
+    for (const note of notes) await expect(slot.locator(`[data-note-id="${note.id}"]`)).toHaveAccessibleName(new RegExp(note.date));
+    await expect(slot.locator(`[data-note-id="${notes[0].id}"] .vb22-row-date`)).toHaveText(notes[0].date + ' · 09:30');
+    await expect(slot.locator(`[data-note-id="${notes[0].id}"] .vild-rem-when`)).toHaveText('2 dni po terminie');
+    await expect(slot.locator(`[data-note-id="${notes[1].id}"] .vb22-row-date`)).toHaveText('09:30');
+    await expect(slot.locator(`[data-note-id="${notes[2].id}"] .vild-rem-when`)).toBeHidden();
+    await expect.poll(() => card.evaluate(node => {
+      const box = node.getBoundingClientRect();
+      return node.isConnected && box.width > 0 && document.documentElement.scrollWidth <= innerWidth && node.scrollWidth <= node.clientWidth &&
+        [...node.querySelectorAll('.vhome-reminders-entry, .vb22-foot, .vb22-tools')].every(child => {
+          const rect = child.getBoundingClientRect(); return rect.left >= box.left && rect.right <= box.right;
+        });
+    })).toBe(true);
+    if (width !== 320) await card.screenshot({ path: test.info().outputPath(`patient-reminders-${width}.png`) });
+    await history.click();
+    await expect(dialog).toBeVisible();
+    await expect(frame.locator('dialog.vhome-reminders-dialog')).toHaveCount(0);
+    await expect(dialog.getByRole('tab', { name: 'Historia', exact: true })).toHaveAttribute('aria-selected', 'true');
+    await expect(dialog.locator('.vhome-reminders-full-entry')).toHaveCount(1);
+    await expect(dialog).toContainText('Fikcyjna wykonana sprawa');
+    await expect(dialog).not.toContainText('Fikcyjne przypomnienie innego pacjenta');
+    await dialog.getByRole('button', { name: 'Zamknij Przypomnienia', exact: true }).click();
+    await expect(dialog).toBeHidden();
+  }
+  await slot.locator(`[data-note-id="${notes[2].id}"]`).click();
+  await expect(dialog.locator(`[data-note-id="${notes[2].id}"]`)).toHaveAttribute('aria-current', 'true');
+  await expect(dialog.locator(`[data-note-id="${notes[2].id}"]`)).toHaveAttribute('aria-label', new RegExp(notes[2].date + '.*Zaplanowane'));
+  await expect(dialog).toHaveClass(/vhome-reminders-patient-dialog/);
+  const detail = dialog.locator('.vb22-layout > .vb22-detail');
+  await expect(detail).toBeVisible();
+  await expect(detail.locator('.vb22-detail-title')).toHaveText(notes[2].title);
+  await expect(dialog.locator('.vb22-layout > .vb22-list-pane')).toBeHidden();
+  await dialog.getByRole('button', { name: 'Zamknij Przypomnienia', exact: true }).click();
+  async function cancelNewReminder() {
+    await add.click({ timeout: 10_000 });
+    const title = dialog.getByLabel('Treść przypomnienia', { exact: true });
+    await expect(title).toBeEditable();
+    await title.fill('Fikcyjny anulowany szkic przypomnienia');
+    await dialog.getByRole('button', { name: 'Anuluj', exact: true }).click();
+    await expect(title).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Zamknij Przypomnienia', exact: true }).click();
+    await expect(dialog).toBeHidden();
+  }
+  await cancelNewReminder();
+  expect(await stored()).toEqual(before);
+});
+
+test('Gabinet uses one patient header for overview and analysis and displays reminders only in the overview', async ({ page }) => {
+  const { frame, ids } = await prepare(page);
+  const today = new Date().toISOString().slice(0, 10);
+  const firstName = 'Antoni Konstantyn Władysław', lastName = 'Fikcyjny-Wieloczłonowy-Łęczyński-Kazimierzowski';
+  await frame.evaluate(async ({ ids, today, firstName, lastName }) => {
+    const profile = (await window.VildaVault.getPatient(ids.a)).profile;
+    const data = structuredClone(profile.data);
+    Object.assign(data.user, { firstName, lastName });
+    await window.VildaVault.savePatientProfile({ patientId: ids.a, expectedRevisionId: profile.revisionId, data });
+    for (const [key, patientId] of Object.entries(ids)) {
+      await window.VildaVault.savePatientNote({
+        patientId, category: 'reminder-contact', title: 'Fikcyjne przypomnienie gabinetowe ' + key,
+        dueDateISO: today,
+      });
+    }
+  }, { ids, today, firstName, lastName });
+  await choosePatient(frame, 'Antoni');
+  const overview = frame.locator('#vhomeGabinetOverviewTab');
+  const analysis = frame.locator('#vhomeGabinetAnalysisTab');
+  const patientCard = frame.locator('#vhomePatientOverview > .vilda-auth-card');
+  const measurements = frame.locator('#userSection fieldset.user-card');
+  const summary = frame.locator('#currentSummaryCard');
+  const toolbar = page.locator('#vildaHeaderSearchBtn, #vildaRemindersBtn');
+  const toolbarPositions = () => toolbar.evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect().left));
+  const overviewPanels = patientCard.locator('.vhome-b1-panels');
+  const workspaceBackground = () => frame.locator('body').evaluate(body => getComputedStyle(body).backgroundColor);
+  async function checkPatientLayout(width, rightEdge) {
+    await page.setViewportSize({ width, height: 900 });
+    if (width >= 992) await expect(frame.locator('html')).toHaveClass(/vilda-form-host-desktop/);
+    else await expect(frame.locator('html')).not.toHaveClass(/vilda-form-host-desktop/);
+    await overview.click();
+    await expect(overview).toHaveAttribute('aria-selected', 'true');
+    await expect(patientCard.locator(':scope > .vhome-native-patient-card')).toBeVisible();
+    const header = frame.locator('#vhomeGabinetHeader');
+    await expect(header.locator('h1')).toHaveText(firstName + ' ' + lastName);
+    await expect(patientCard.locator('.vhome-b1-heading, .vhome-b1-menu-wrap, .vhome-b1-close, .vhome-b1-footer')).toHaveCount(0);
+    const mode = await frame.evaluate(id => window.VildaHomeEncounter.state(id).mode, ids.a);
+    const status = overviewPanels.locator(':scope > [data-tab="antro"]');
+    await expect(status.getByRole('heading', { name: 'Status', exact: true })).toHaveCount(0);
+    if (mode === 'browse') {
+      await expect(status.getByRole('heading', { name: 'Pomiar', exact: true })).toBeVisible();
+      await expect(patientCard.locator('.vhome-b1-status-context, .vilda-patient-age-note')).toHaveCount(0);
+    } else {
+      await expect(patientCard.locator('.vhome-b1-status-context')).toContainText('Ostatni pomiar · 17.06.2026');
+      await expect(patientCard.locator('.vhome-b1-status-context > span')).toContainText('13 lat');
+    }
+    await expect(header.locator(':scope > .gb-header-top > .gb-breadcrumb + .gb-card-actions')).toBeVisible();
+    if (width >= 992) await expect(header.locator(':scope > .gb-person-line > .gb-identity + .gb-patient-nav')).toBeVisible();
+    await expect.poll(() => frame.locator('#gbWorkspaceHeader').evaluate(node => {
+      const box = node.getClientRects().length ? node : node.querySelector('#vhomeGabinetHeader > .gb-header-top');
+      const reserved = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--gb-workspace-header-height'));
+      return Math.round(reserved * 100) === Math.round(box.getBoundingClientRect().height * 100);
+    })).toBe(true);
+    expect(await header.evaluate(node => document.documentElement.scrollWidth <= innerWidth && node.scrollWidth <= node.clientWidth)).toBe(true);
+    const options = header.getByRole('button', { name: 'Opcje', exact: true });
+    await options.click();
+    for (const name of ['Edytuj pacjenta', 'Historia wersji']) {
+      await expect(header.locator('#gbVisitActions').getByRole('button', { name, exact: true })).toBeVisible();
+      await expect(frame.getByRole('button', { name, exact: true })).toHaveCount(1);
+    }
+    await expect(header.locator('#gbVisitActions').getByRole('button', { name: 'Historia wizyt', exact: true })).toHaveCount(0);
+    await expect(header.getByRole('tablist', { name: 'Karta pacjenta', exact: true }).getByRole('tab')).toHaveText(['Historia wizyt', 'Przegląd', 'Analiza']);
+    if (mode === 'browse') {
+      await expect(header.locator('[data-edit-visit]')).toBeVisible();
+    } else await expect(header.locator('[data-edit-visit]')).toBeHidden();
+    await expect(header.locator('[data-trash-visit]')).toBeHidden();
+    await page.keyboard.press('Escape');
+    await expect(options).toHaveAttribute('aria-expanded', 'false');
+    await expect(options).toBeFocused();
+    await page.mouse.move(0, 0);
+    await expectHeaderAppearance(frame);
+    const before = await headerGeometry(frame);
+    const cardEdges = await horizontalEdges(patientCard);
+    const canvas = await workspaceBackground();
+    const cardShadow = await patientCard.evaluate(card => getComputedStyle(card).boxShadow);
+    await expect(overviewPanels).toHaveCSS('background-color', canvas);
+    await expect(overviewPanels.locator(':scope > .vilda-patient-tab-content:visible')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    const toolbarBefore = await toolbarPositions();
+    expect(toolbarBefore).toHaveLength(2);
+
+    await analysis.click();
+    await expect(analysis).toHaveAttribute('aria-selected', 'true');
+    await expect(measurements).toBeVisible();
+    await expect(measurements).toHaveCSS('box-shadow', cardShadow);
+    await expect(rightEdge).toBeVisible();
+    await expect(frame.locator('#vhomePatientCard')).toBeHidden();
+    await expect(frame.locator('#vhomeAdultVitalsCard')).toBeHidden();
+    await expect(frame.locator('#remindersInline')).toBeHidden();
+    await page.mouse.move(0, 0);
+    await expectHeaderAppearance(frame);
+    const formEdges = await horizontalEdges(measurements);
+    const analysisEdges = await horizontalEdges(rightEdge);
+    expect(Math.abs(formEdges.left - cardEdges.left), 'Lewa krawędź Pomiary / Karta pacjenta').toBeLessThanOrEqual(1);
+    expect(Math.abs(analysisEdges.right - cardEdges.right), 'Prawa krawędź Analiza / Karta pacjenta').toBeLessThanOrEqual(1);
+    expect(await headerGeometry(frame)).toEqual(before);
+    expect(await workspaceBackground()).toBe(canvas);
+    expect(await toolbarPositions()).toEqual(toolbarBefore);
+  }
+  for (const width of [1440, 1920, 834, 390, 320]) {
+    await checkPatientLayout(width, summary);
+    const comparison = frame.locator('#vhomeVisitComparison');
+    await expect(comparison).toBeVisible();
+    const positions = await comparison.evaluate(card => {
+      const rect = selector => document.querySelector(selector).getBoundingClientRect();
+      const form = rect('#userSection fieldset.user-card'), summary = rect('#currentSummaryCard');
+      const growth = rect('#vhomeGrowthCard'), bounds = card.getBoundingClientRect();
+      return {
+        below: bounds.top >= Math.max(summary.bottom, form.bottom) - 1,
+        beforeGrowth: !growth.height || bounds.bottom <= growth.top + 1,
+        left: Math.abs(bounds.left - form.left),
+        right: Math.abs(bounds.right - summary.right),
+        overflow: bounds.left < -1 || bounds.right > document.documentElement.clientWidth + 1,
+      };
+    });
+    expect(positions.below).toBe(true);
+    expect(positions.beforeGrowth).toBe(true);
+    expect(positions.left).toBeLessThanOrEqual(1);
+    expect(positions.right).toBeLessThanOrEqual(1);
+    expect(positions.overflow).toBe(false);
+  }
+
+  const header = frame.locator('#vhomeGabinetHeader');
+  await header.getByRole('button', { name: 'Nowa wizyta', exact: true }).click();
+  await expect(header.getByRole('button', { name: 'Zapisz wizytę', exact: true })).toBeVisible();
+  // A visit can start without measurements. Its form grid is visible immediately.
+  await expect(frame.locator('#weight')).toHaveValue('');
+  for (const width of [1440, 390, 320]) await checkPatientLayout(width, frame.locator('#calcForm'));
+  await overview.click();
+  await frame.locator('#vhomePatientOverview select.vhome-b1-mobile-select').selectOption('reminders');
+  const slot = frame.locator('#vhomePatientRemindersSlot');
+  await expect(slot).toContainText('Fikcyjne przypomnienie gabinetowe a');
+  await expect(slot).not.toContainText('Fikcyjne przypomnienie gabinetowe b');
+  await expect(frame.locator('#remindersInline')).toHaveCount(1);
+});
+
+test('the shared History tab keeps the active visit and one pinned patient header while browsing', async ({ page }) => {
+  const { frame, ids } = await prepare(page);
+  const archivedVisitId = await frame.evaluate(async patientId => {
+    const saved = (await window.VildaVault.getPatient(patientId)).snapshots[0].payload;
+    const older = structuredClone(saved);
+    older.visit = window.VildaVisitContext.create({ patientId, clinicalDateISO: '2025-06-17' });
+    older.user = { ...older.user, measuredAtISO: '2025-06-17', age: 12, ageMonths: 0, height: 145, weight: 35 };
+    await window.VildaVault.savePatient(older, { patientId, dedup: false });
+    return older.visit.visitId;
+  }, ids.a);
+  await choosePatient(frame, 'Antoni');
+  const header = frame.locator('#vhomeGabinetHeader');
+  const tabs = header.getByRole('tablist', { name: 'Karta pacjenta', exact: true });
+  const history = frame.getByRole('tabpanel', { name: 'Historia wizyt', exact: true });
+  await header.getByRole('button', { name: 'Nowa wizyta', exact: true }).click();
+  await header.getByRole('tab', { name: 'Analiza', exact: true }).click();
+  await frame.locator('#height').fill('159');
+  await frame.locator('#weight').fill('49');
+  const patientState = () => frame.evaluate(async patientId => ({
+    selected: sessionStorage.getItem('vildaCurrentPatientId'),
+    encounter: window.VildaHomeEncounter.state(patientId),
+    user: window.VildaDataImportExport.captureCurrentUserDataReadOnly().user,
+    snapshots: (await window.VildaVault.getPatient(patientId)).snapshots,
+    notes: await window.VildaVault.listPatientNotesForPatient(patientId),
+  }), ids.a);
+  const before = await patientState();
+  expect(before.encounter.mode).toBe('new');
+  expect(before.user).toMatchObject({ height: 159, weight: 49 });
+  const token = () => frame.evaluate(() => window.history.state?.vildaHomeDialog || null);
+  async function show(name) {
+    if (name !== 'Historia wizyt' && await history.isVisible()) await returnFromHistory(frame, header, name);
+    else await tabs.getByRole('tab', { name, exact: true }).click();
+    const tab = tabs.getByRole('tab', { name, exact: true });
+    await expect(tab).toHaveAttribute('aria-selected', 'true');
+    await expect(tab).toHaveAttribute('tabindex', '0');
+    await expect(tabs.getByRole('tab', { selected: true })).toHaveCount(1);
+    await expect(tabs.locator('[tabindex="-1"]')).toHaveCount(2);
+    await expect(frame.locator('#' + await tab.getAttribute('aria-controls'))).toBeVisible();
+    if (name === 'Historia wizyt') {
+      await expect.poll(token).toBeTruthy();
+      await expect(history.locator('.vhs-paper')).toHaveCount(2);
+    }
+    await expect.poll(() => frame.locator('#gbWorkspaceHeader').evaluate(node => {
+      const height = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--gb-workspace-header-height'));
+      return Math.round(height * 100) === Math.round(node.getBoundingClientRect().height * 100);
+    })).toBe(true);
+  }
+  const geometry = () => frame.evaluate(() => {
+    const selectors = ['#gbWorkspaceHeader', '#vhomeGabinetHeader .gb-header-top', '#vhomeGabinetHeader .gb-person-line',
+      '#vhomeGabinetHeader .gb-breadcrumb', '#vhomeGabinetHeader [data-visit-actions]', '#vhomeGabinetHeader [data-home-encounter]',
+      '#vhomeGabinetHistoryTab', '#vhomeGabinetOverviewTab', '#vhomeGabinetAnalysisTab'];
+    return selectors.map(selector => {
+      const { x, y, width, height } = document.querySelector(selector).getBoundingClientRect();
+      return { x, y, width, height };
+    });
+  });
+  const contentTop = selector => frame.locator(selector).evaluate(node => node.getBoundingClientRect().top + scrollY);
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    if (width >= 992) await expect(frame.locator('html')).toHaveClass(/vilda-form-host-desktop/);
+    else await expect(frame.locator('html')).not.toHaveClass(/vilda-form-host-desktop/);
+    await show('Przegląd');
+    await expect(tabs.getByRole('tab')).toHaveText(['Historia wizyt', 'Przegląd', 'Analiza']);
+    const fixed = await geometry();
+    const top = await contentTop('#vhomePatientOverview > .vilda-auth-card');
+    expect(await header.evaluate(node => {
+      const toolbar = node.querySelector('.gb-header-top').getBoundingClientRect();
+      const identity = node.querySelector('.gb-identity').getBoundingClientRect();
+      const nav = node.querySelector('.gb-patient-tabs').getBoundingClientRect();
+      return identity.top >= toolbar.bottom - 0.5 && (nav.top >= identity.bottom - 0.5 || nav.left >= identity.right - 0.5) &&
+        document.documentElement.scrollWidth <= innerWidth;
+    })).toBe(true);
+    for (const name of ['Analiza', 'Przegląd']) {
+      await show(name);
+      const origin = await frame.evaluate(() => {
+        window.scrollTo({ top: Math.min(120, document.scrollingElement.scrollHeight - innerHeight), behavior: 'instant' });
+        return scrollY;
+      });
+      await show('Historia wizyt');
+      await expect(history.locator('.vhs-heading')).toBeHidden();
+      await expect(history.getByRole('button', { name: /^Wróć/ })).toHaveCount(0);
+      await expect(history.locator('.vhs-toolbar').getByRole('button', { name: 'Kosz wizyt', exact: true })).toBeVisible();
+      await expect(frame.locator('#gbEntryHeader')).toBeHidden();
+      expect(await contentTop('#vhomeVisitHistory .vhs-surface')).toBeCloseTo(top, 0);
+      expect(await geometry()).toEqual(fixed);
+      await show(name === 'Analiza' ? 'Przegląd' : 'Analiza');
+      expect(await geometry()).toEqual(fixed);
+      await show(name);
+      await frame.evaluate(value => window.scrollTo({ top: value, behavior: 'instant' }), origin);
+      await show('Historia wizyt');
+      await show(name);
+      await expect.poll(() => frame.evaluate(() => scrollY)).toBe(origin);
+      expect(await geometry()).toEqual(fixed);
+    }
+  }
+  await show('Historia wizyt');
+  await header.getByRole('button', { name: 'Opcje', exact: true }).click();
+  await expect(header.locator('#gbVisitActions').getByRole('button', { name: 'Historia wizyt', exact: true })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  const historyTab = tabs.getByRole('tab', { name: 'Historia wizyt', exact: true });
+  const keyboardOwner = await token();
+  await historyTab.press('ArrowRight');
+  await expect(tabs.getByRole('tab', { name: 'Przegląd', exact: true })).toBeFocused();
+  await expect(history).toBeHidden();
+  await expect.poll(token).not.toBe(keyboardOwner);
+  await show('Analiza');
+  await tabs.getByRole('tab', { name: 'Analiza', exact: true }).press('Home');
+  await expect(historyTab).toBeFocused();
+  await expect(history).toBeVisible();
+  await expect.poll(token).toBeTruthy();
+  const owner = await token();
+  await history.getByRole('button', { name: 'Lista', exact: true }).click();
+  await history.locator(`.vhs-list button[data-visit-id="${archivedVisitId}"]`).click();
+  const detail = frame.locator('#vhomeVisitDetail');
+  await expect(detail.getByRole('tabpanel', { name: 'Wyniki', exact: true })).toContainText('35 kg');
+  await detail.getByRole('button', { name: 'Zamknij podgląd wizyty', exact: true }).click();
+  await expect.poll(token).toBe(owner);
+  await history.getByRole('button', { name: 'Kartki', exact: true }).click();
+  const trash = history.locator('.vhs-toolbar').getByRole('button', { name: 'Kosz wizyt', exact: true });
+  await trash.click();
+  const bin = frame.locator('#vhomeVisitTrash');
+  await expect(bin).toBeVisible();
+  await bin.locator('.vhome-dialog-cancel').click();
+  await expect.poll(token).toBe(owner);
+  await expect(trash).toBeFocused();
+  await returnFromHistory(frame, header, 'Analiza');
+  expect(await patientState()).toEqual(before);
+});
+
+async function saveReminderOnly(page) {
+  const { frame, ids } = await prepare(page);
+  const before = await frame.evaluate(id => window.VildaVault.getPatient(id), ids.a);
+  await choosePatient(frame, 'Antoni');
+  const header = frame.locator('#vhomeGabinetHeader');
+  await header.getByRole('button', { name: 'Nowa wizyta', exact: true }).click();
+  const save = header.getByRole('button', { name: 'Zapisz wizytę', exact: true });
+  await expect(save).toBeVisible();
+  const visit = await frame.evaluate(() => window.collectUserData().visit);
+  expect(visit).toMatchObject({ patientId: ids.a, origin: 'explicit' });
+  expect(visit.visitId).toBeTruthy();
+  await expect(frame.locator('#weight')).toHaveValue('');
+  await expect(frame.locator('#height')).toHaveValue('');
+
+  const workspace = frame.locator('#vhomePatientOverview');
+  await workspace.getByRole('tab', { name: 'Przypomnienia', exact: true }).click();
+  const trigger = frame.locator('#vhomePatientRemindersSlot').getByRole('button', { name: 'Dodaj przypomnienie', exact: true });
+  await trigger.click();
+  const dialog = page.locator('dialog.vhome-reminders-dialog');
+  await expect(dialog).toBeVisible({ timeout: 15_000 });
+  const text = 'Fikcyjna kontrola wizyta bez pomiaru';
+  await dialog.getByLabel('Treść przypomnienia', { exact: true }).fill(text);
+  const date = new Date().toISOString().slice(0, 10);
+  await dialog.getByLabel('Przypomnij w dniu', { exact: true }).fill(date);
+  await dialog.getByRole('button', { name: 'Zapisz przypomnienie', exact: true }).click();
+  await expect.poll(() => frame.evaluate(async ({ id, text }) => {
+    const notes = await window.VildaVault.listPatientNotesForPatient(id);
+    return notes.find(note => note.title === text)?.visitContext?.visitId;
+  }, { id: ids.a, text })).toBe(visit.visitId);
+  if (await dialog.isVisible()) {
+    await dialog.getByRole('button', { name: 'Zamknij Przypomnienia', exact: true }).click();
+  }
+  const revisions = () => frame.evaluate(async ({ id, visitId }) => {
+    const patient = await window.VildaVault.getPatient(id);
+    return patient.snapshots.filter(snapshot => snapshot.payload?.visit?.visitId === visitId).length;
+  }, { id: ids.a, visitId: visit.visitId });
+  await expect.poll(revisions).toBe(1);
+  return { frame, ids, before, save, text, visit, revisions };
+}
+
+test('a consultation containing only a reminder saves its own visit and leaves the previous measurements intact', async ({ page }) => {
+  const { frame, ids, before, text, visit, revisions } = await saveReminderOnly(page);
+  const save = page.locator('#saveDataBtnSidebar');
+  await expect(save).toHaveAccessibleName('Zapisz wizytę');
+  await save.click();
+  await expect(frame.locator('#vhomeGabinetHeader').getByRole('button', { name: 'Nowa wizyta', exact: true })).toBeVisible();
+  expect(await revisions()).toBe(1);
+
+  await page.reload({ waitUntil: 'load' });
+  const restored = await shellFrame(page);
+  await restored.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady());
+  await expect.poll(() => restored.evaluate(async ({ id, text }) => {
+    const records = await window.VildaVault.listPatientNotesForPatient(id);
+    return records.find(note => note.title === text)?.visitContext?.visitId || '';
+  }, { id: ids.a, text })).toBe(visit.visitId);
+  const after = await restored.evaluate(id => window.VildaVault.getPatient(id), ids.a);
+  const saved = after.snapshots.find(snapshot => snapshot.payload?.visit?.visitId === visit.visitId);
+  expect(Number(saved.payload.user.height || 0)).toBe(0);
+  expect(Number(saved.payload.user.weight || 0)).toBe(0);
+  for (const previous of before.snapshots) {
+    const original = after.snapshots.find(row => row.snapshotId === previous.snapshotId);
+    expect(original?.payload.user).toEqual(previous.payload.user);
+    expect(original?.payload.visit).toEqual(previous.payload.visit);
+  }
+  expect(await restored.evaluate(async ({ id, text }) =>
+    (await window.VildaVault.listPatientNotesForPatient(id)).some(note => note.title === text),
+  { id: ids.b, text })).toBe(false);
+});
+
+test('reloading right after saving a reminder keeps its measurement-free visit in history', async ({ page }) => {
+  const { ids, visit, text } = await saveReminderOnly(page);
+  await page.reload({ waitUntil: 'load' });
+  const frame = await shellFrame(page);
+  await frame.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady());
+  const saved = await frame.evaluate(async ({ id, visitId, text }) => {
+    const visits = await window.VildaVault.getPatientVisits(id);
+    const notes = await window.VildaVault.listPatientNotesForPatient(id);
+    return { visits: visits.filter(row => row.visitId === visitId).length,
+      reminderVisit: notes.find(row => row.title === text)?.visitContext?.visitId };
+  }, { id: ids.a, visitId: visit.visitId, text });
+  expect(saved).toEqual({ visits: 1, reminderVisit: visit.visitId });
+});
+
+test('Edytuj pacjenta saves identity and guardian independently and preserves the exact historical visits after F5', async ({ page }) => {
+  let { frame, ids } = await prepare(page);
+  const historical = await frame.evaluate(async patientId => {
+    const vault = window.VildaVault;
+    const template = (await vault.getPatient(patientId)).snapshots[0].payload;
+    let older;
+    for (const [date, height, weight, guardian] of [
+      ['2025-06-17', 145, 35, 'Fikcyjny opiekun historyczny'],
+      ['2026-06-17', 158, 46, 'Fikcyjny opiekun zapisanej wizyty'],
+    ]) {
+      const payload = structuredClone(template);
+      payload.visit = window.VildaVisitContext.create({ patientId, clinicalDateISO: date });
+      payload.user = { ...payload.user, measuredAtISO: date, age: date.startsWith('2025') ? 12 : 13,
+        ageMonths: 0, height, weight };
+      payload.guardian = { name: guardian, relation: 'inny', phone: '', email: '' };
+      const receipt = await vault.savePatient(payload, { patientId, dedup: false });
+      if (!older) older = { visitId: payload.visit.visitId, snapshotId: receipt.snapshotId, guardian };
+    }
+    return older;
+  }, ids.a);
+  await choosePatient(frame, 'Antoni');
+  const records = () => frame.evaluate(async id => {
+    const patient = await window.VildaVault.getPatient(id);
+    return { snapshots: patient.snapshots, count: patient.snapshotCount, latest: patient.latest,
+      visits: await window.VildaVault.getPatientVisits(id) };
+  }, ids.a);
+  const before = await records();
+  const clinicalBefore = await frame.evaluate(() => {
+    const value = window.VildaDataImportExport.captureCurrentUserDataReadOnly();
+    delete value.timestampISO;
+    return value;
+  });
+  const card = frame.locator('#vhomePatientOverview');
+  const sharedHeader = frame.locator('#vhomeGabinetHeader');
+  await sharedHeader.getByRole('tab', { name: 'Analiza', exact: true }).click();
+  await expect(sharedHeader.getByRole('tab', { name: 'Analiza', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await sharedHeader.getByRole('button', { name: 'Opcje', exact: true }).click();
+  await sharedHeader.getByRole('button', { name: 'Edytuj pacjenta', exact: true }).click();
+  const editor = frame.locator('.vilda-edit2');
+  await expect(editor).toBeVisible();
+  const guardian = 'Fikcyjna opiekunka aktualnej kartoteki';
+  const firstName = 'Kartotekowy', dobISO = '2014-06-17';
+  await editor.getByPlaceholder('Imię i nazwisko opiekuna', { exact: true }).fill(guardian);
+  await editor.getByPlaceholder('Imię', { exact: true }).fill(firstName);
+  await editor.getByPlaceholder('DD-MM-RRRR (opcjonalnie)', { exact: true }).fill('17-06-2014');
+  await editor.getByRole('button', { name: 'Zapisz zmiany', exact: true }).click();
+  await expect(editor).toBeHidden();
+  await expect.poll(() => frame.evaluate(async id =>
+    (await window.VildaVault.getPatient(id)).profile?.data?.guardian?.name, ids.a)).toBe(guardian);
+  await expect(page.locator('#vildaPatientValue')).toContainText(firstName);
+  await expect(frame.locator('#vhomeGabinetHeader h1')).toContainText(firstName);
+  await expect(card.locator('.vhome-b1-identity')).toHaveCount(0);
+  await expect(page.locator('[data-menu-patient-name]').filter({ visible: true })).toContainText(firstName);
+  expect(await frame.evaluate(async id =>
+    (await window.VildaVault.getPatient(id)).profile.data.user, ids.a)).toMatchObject({ firstName, dobISO });
+  expect(await records()).toEqual(before);
+  expect(await frame.evaluate(() => {
+    const value = window.VildaDataImportExport.captureCurrentUserDataReadOnly();
+    delete value.timestampISO;
+    return value;
+  })).toEqual(clinicalBefore);
+
+  await page.reload({ waitUntil: 'load' });
+  frame = await shellFrame(page);
+  await readyForPatient(frame);
+  const header = frame.locator('#vhomeGabinetHeader');
+  if (!await header.isVisible()) await choosePatient(frame, firstName);
+  await expect(page.locator('#vildaPatientValue')).toContainText(firstName);
+  expect(await frame.evaluate(async id =>
+    (await window.VildaVault.getPatient(id)).profile.data.guardian.name, ids.a)).toBe(guardian);
+  expect(await frame.evaluate(async id =>
+    (await window.VildaVault.getPatient(id)).profile.data.user, ids.a)).toMatchObject({ firstName, dobISO });
+  expect(await records()).toEqual(before);
+
+  await header.getByRole('button', { name: 'Nowa wizyta', exact: true }).click();
+  await expect.poll(() => frame.evaluate(id => window.VildaHomeEncounter.state(id).mode, ids.a)).toBe('new');
+  expect(await frame.evaluate(() =>
+    window.lastLoadedData.guardian.name)).toBe(guardian);
+  expect(await frame.evaluate(() =>
+    window.VildaDataImportExport.captureCurrentUserDataReadOnly().user)).toMatchObject({ firstName, dobISO, sex: 'M' });
+  expect(await frame.evaluate(() =>
+    window.VildaDataImportExport.captureCurrentUserDataReadOnly().advanced.data.measurements
+      .filter(point => point.height === 158 && point.weight === 46)
+      .map(point => ({ ageMonths: point.ageMonths, height: point.height, weight: point.weight }))
+  )).toEqual([{ ageMonths: 156, height: 158, weight: 46 }]);
+  await expect(frame.locator('#height')).toHaveValue('');
+  await expect(frame.locator('#weight')).toHaveValue('');
+  expect(await records()).toEqual(before);
+
+  await openHistoryFromHeader(header);
+  const history = frame.locator('#vhomeVisitHistory');
+  await history.getByRole('button', { name: 'Lista', exact: true }).click();
+  await history.locator(`.vhs-list button[data-visit-id="${historical.visitId}"]`).click();
+  const detail = frame.locator('#vhomeVisitDetail');
+  await expect(detail).toBeVisible();
+  await expect(detail.locator('.vhome-dialog-heading').getByText(/12 lat 0 mies\./u)).toBeVisible();
+  await expect(detail.locator('dl').filter({ has: frame.locator('dt', { hasText: /^Płeć$/ }) })).toContainText('Chłopiec / mężczyzna');
+  const original = before.visits.find(row => row.visitId === historical.visitId).payload.user;
+  expect(original).toMatchObject({ firstName: 'Antoni', age: 12, ageMonths: 0, dobISO: '2013-06-17', sex: 'M' });
+  expect(await records()).toEqual(before);
+  await detail.getByRole('button', { name: 'Edytuj wizytę', exact: true }).click();
+  await expect.poll(() => frame.evaluate(id => window.VildaHomeEncounter.state(id).mode, ids.a)).toBe('edit');
+  await header.getByRole('tab', { name: 'Analiza', exact: true }).click();
+  await expect(frame.locator('#height')).toHaveValue('145');
+  await expect(frame.locator('#weight')).toHaveValue('35');
+  expect(await frame.evaluate(() =>
+    window.lastLoadedData.guardian.name)).toBe(historical.guardian);
+  expect(await frame.evaluate(() =>
+    window.VildaDataImportExport.captureCurrentUserDataReadOnly().user)).toMatchObject({
+    firstName: original.firstName, age: original.age, ageMonths: original.ageMonths,
+    dobISO: original.dobISO, sex: original.sex,
+  });
+  expect(await frame.evaluate(id => window.VildaHomeEncounter.state(id).snapshotId, ids.a)).toBe(historical.snapshotId);
+  expect(await records()).toEqual(before);
+});
+
+test('Edytuj wizytę corrects only the chosen historical record and returns to the latest patient overview', async ({ page }) => {
+  const { frame, ids } = await prepare(page);
+  const seed = await frame.evaluate(async patientId => {
+    const vault = window.VildaVault;
+    const [older] = await vault.getPatientVisits(patientId);
+    const date = '2026-11-21';
+    for (const weight of [54, 55]) {
+      const visit = structuredClone(older.payload);
+      visit.visit = window.VildaVisitContext.create({ patientId, clinicalDateISO: date });
+      visit.user = { ...visit.user, measuredAtISO: date, weight, height: 160 };
+      await vault.savePatient(visit, { patientId, dedup: false });
+    }
+    const [latest, earlierToday] = await vault.getPatientVisits(patientId);
+    return { latestId: latest.visitId, latestSnapshot: latest.snapshotId, latestRevision: latest.rev,
+      targetId: earlierToday.visitId, targetSnapshot: earlierToday.snapshotId, revision: earlierToday.rev };
+  }, ids.a);
+  await choosePatient(frame, 'Antoni');
+  const header = frame.locator('#vhomeGabinetHeader');
+  const patientCard = frame.locator('#vhomePatientOverview > .vilda-auth-card');
+  const notesTab = patientCard.getByRole('tab', { name: 'Notatki', exact: true });
+  const addNote = patientCard.getByRole('button', { name: /Dodaj notatkę/ });
+  await notesTab.click();
+  await expect(addNote).toBeVisible();
+  const trigger = header.getByRole('button', { name: 'Opcje', exact: true });
+  await openHistoryFromHeader(header);
+  const history = frame.locator('#vhomeVisitHistory');
+  const historyPanel = frame.getByRole('tabpanel', { name: 'Historia wizyt', exact: true });
+  await expect(historyPanel).toBeVisible();
+  await expect(patientCard).toBeHidden();
+  await returnFromHistory(frame, header, 'Przegląd');
+  await expect(notesTab).toHaveAttribute('aria-selected', 'true');
+  await expect(addNote).toBeVisible();
+  await expect(header.getByRole('tab', { name: 'Przegląd', exact: true })).toBeFocused();
+  await openHistoryFromHeader(header);
+  const detail = frame.locator('dialog.vhome-history-detail');
+  const rail = history.getByRole('tablist');
+  const selected = rail.getByRole('tab', { selected: true });
+  await expect(historyPanel).toBeVisible();
+  await expect(rail.getByRole('tab')).toHaveCount(3);
+  await expect(selected).toHaveAttribute('data-visit-id', seed.latestId);
+  const raisedPaper = history.locator('.vhs-paper[data-active]');
+  await expect(raisedPaper).toHaveAttribute('data-visit-id', seed.latestId);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect(raisedPaper).toHaveCSS('transition-duration', '0.3s');
+  const papers = await history.locator('.vhs-paper').evaluateAll(nodes => nodes.map(node => {
+    const { x, width } = node.getBoundingClientRect();
+    return { center: x + width / 2, width };
+  }));
+  expect(papers[0].center).toBeLessThan(papers[1].center);
+  expect(papers[1].center).toBeLessThan(papers[2].center);
+  expect(papers[0].width).toBeGreaterThan(papers[2].width);
+  await selected.press('ArrowRight');
+  await expect(selected).toHaveAttribute('data-visit-id', seed.targetId);
+  await expect(raisedPaper).toHaveAttribute('data-visit-id', seed.targetId);
+  await expect(detail).toBeHidden();
+  await expect(frame.locator('#weight')).toHaveValue('55');
+  const open = history.getByRole('button', { name: 'Otwórz podgląd wizyty' });
+  await open.click();
+  await expect(detail).toBeVisible();
+  await detail.getByRole('button', { name: 'Nowsza wizyta' }).click();
+  await expect(detail.getByRole('button', { name: 'Nowsza wizyta' })).toBeDisabled();
+  await detail.getByRole('button', { name: 'Starsza wizyta' }).click();
+  await detail.press('Escape');
+  await expect(open).toBeFocused();
+  await expect(selected).toHaveAttribute('data-visit-id', seed.targetId);
+  await history.getByRole('button', { name: 'Lista', exact: true }).click();
+  await history.locator(`.vhs-list button[data-visit-id="${seed.targetId}"]`).click();
+  await detail.getByRole('button', { name: 'Edytuj wizytę' }).click();
+  await expect(header).toContainText('Edycja wizyty', { timeout: 15_000 });
+  await header.getByRole('tab', { name: 'Przegląd', exact: true }).click();
+  await patientCard.getByRole('tab', { name: 'Siatki centylowe', exact: true }).click();
+  const charts = patientCard.locator('[role="tabpanel"][data-tab="traj"]');
+  const trajectory = charts.getByRole('button', { name: 'Otwórz analizę trajektorii', exact: true });
+  await expect(charts.locator('.vtap')).toBeHidden();
+  const readEncounter = () => frame.evaluate(id => {
+    const state = VildaHomeEncounter.state(id);
+    return { mode:state.mode, visitId:state.visitId, snapshotId:state.snapshotId, revision:state.revision };
+  }, ids.a);
+  const historical = await readEncounter();
+  expect(historical).toEqual({ mode:'edit', visitId:seed.targetId, snapshotId:seed.targetSnapshot, revision:seed.revision });
+  await trajectory.click();
+  const growth = frame.getByRole('dialog', { name: 'Zaawansowane obliczenia wzrostowe', exact: true });
+  await expect(growth.getByRole('tab', { name: 'Analiza', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await expect(growth.locator('#vhomeGrowthPanel-analysis .vtap')).toBeAttached();
+  expect(await readEncounter()).toEqual(historical);
+  await growth.getByRole('button', { name: /^(Anuluj|Zamknij)$/ }).click();
+  await expect(trajectory).toBeFocused();
+  expect(await readEncounter()).toEqual(historical);
+  await header.getByRole('tab', { name: 'Analiza', exact: true }).click();
+  await expect(frame.locator('#weight')).toHaveValue('54');
+  await frame.locator('#weight').fill('44');
+  await frame.locator('#weight').press('Control+s');
+  // Browse mode returns after the native save and reload of the latest visit.
+  await expect(header.getByRole('button', { name: 'Nowa wizyta', exact: true })).toBeVisible({ timeout: 30_000 });
+  const saved = await frame.evaluate(async ({ pid, snapshotId }) => {
+    const patient = await window.VildaVault.getPatient(pid);
+    const edited = patient.snapshots.find(item => item.snapshotId === snapshotId);
+    return [patient.snapshots[0].snapshotId, edited.rev, edited.payload.user.weight];
+  }, { pid: ids.a, snapshotId: seed.targetSnapshot });
+  expect(saved).toEqual([seed.latestSnapshot, seed.revision + 1, 44]);
+  await expect(frame.locator('#weight')).toHaveValue('55');
+
+  await trigger.click();
+  await header.getByRole('button', { name: 'Edytuj wizytę z 21.11.2026', exact: true }).click();
+  await expect(header.getByRole('tab', { name: 'Analiza', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await expect(frame.locator('#weight')).toBeEditable();
+  await expect(frame.locator('#weight')).toHaveValue('55');
+  const directEdit = await frame.evaluate(id => window.VildaHomeEncounter.state(id), ids.a);
+  expect(directEdit).toMatchObject({mode:'edit', visitId:seed.latestId, snapshotId:seed.latestSnapshot, revision:seed.latestRevision});
+  await trigger.click();
+  for (const name of ['Edytuj pacjenta', 'Historia wersji', 'Przenieś wizytę do kosza']) {
+    await expect(header.locator('#gbVisitActions').getByRole('button', { name, exact: true })).toBeVisible();
+  }
+  await page.keyboard.press('Escape');
+  await expect(trigger).toBeFocused();
+});
+
+test('comparison follows clinical visit dates, offers an explicit measured baseline and corrects only the chosen visit', async ({ page }) => {
+  const { frame } = await prepare(page);
+  const adult = fictionalPatient({ firstName: 'Łucja', sex: 'F', age: 46, height: null, weight: 94 });
+  const seed = await frame.evaluate(async ({ version, name, user }) => {
+    const vault = window.VildaVault;
+    const record = { version, name, user: { ...user, measuredAtISO: '2025-09-18' } };
+    const { patientId } = await vault.savePatient(record, { dedup: false });
+    // The blank October consultation is imported last, after the November visit.
+    for (const [day, weight] of [['2025-11-15', 91.5], ['2025-10-12', null]]) {
+      const payload = { ...record, visit: window.VildaVisitContext.create({ patientId, clinicalDateISO: day }),
+        user: { ...record.user, measuredAtISO: weight === null ? null : day, weight } };
+      await vault.savePatient(payload, { patientId, dedup: false });
+    }
+    const [november, october, september] = await vault.getPatientVisits(patientId);
+    const technical = (await vault.getPatient(patientId)).snapshots[0];
+    return { patientId, november: november.visitId, october: october.visitId, september: september.visitId,
+      octoberRevision: october.rev, lastSaved: technical.payload.visit.visitId };
+  }, adult);
+  expect(seed.lastSaved).toBe(seed.october);
+  await choosePatient(frame, 'Łucja');
+  const header = frame.locator('#vhomeGabinetHeader');
+  const analysis = header.getByRole('tab', { name: 'Analiza', exact: true });
+  const card = frame.locator('#vhomeVisitComparison');
+  const weight = frame.locator('#weight'), metric = card.locator('[data-comparison-metric="weight"]');
+  const date = header.locator('.gb-visit-context time');
+  const visitIds = () => frame.evaluate(async patientId =>
+    (await window.VildaVault.getPatientVisits(patientId)).map(row => row.visitId), seed.patientId);
+  await expect(date).toHaveText('15.11.2025');
+  await expect(date).toHaveAttribute('datetime', '2025-11-15');
+  await analysis.click();
+  await expect(weight).toHaveValue('91.5');
+  await expect(weight).not.toBeEditable();
+  await expect(card.getByRole('heading', { name: 'Zmiana od poprzedniej wizyty' })).toBeVisible();
+  await expect(card).toContainText('12.10.2025');
+  await expect(card).toContainText('15.11.2025');
+  await card.getByRole('button', { name: 'Porównaj z pomiarem z 18.09.2025' }).click();
+  await expect(metric).toContainText(/[-−]\s*2,5/);
+  await expect(metric).toContainText('94');
+  await expect(metric).toContainText('91,5');
+  await expect(card.locator('[data-comparison-metric="bmi"]').filter({ hasText: /\d/ })).toHaveCount(0);
+  await card.getByRole('button', { name: 'Szczegóły porównania' }).click();
+  const modal = frame.locator('#vhomeVisitComparisonDialog');
+  await expect(modal).toBeVisible();
+  await expect(modal).toContainText('18.09.2025');
+  await expect(modal).toContainText('15.11.2025');
+  await modal.press('Escape');
+  await expect(modal).toBeHidden();
+  await card.getByRole('button', { name: 'Wróć do poprzedniej wizyty' }).click();
+  await expect(card).toContainText('12.10.2025');
+  expect(await visitIds()).toEqual([seed.november, seed.october, seed.september]);
+
+  await openHistoryFromHeader(header);
+  const history = frame.locator('#vhomeVisitHistory');
+  const openSaved = history.getByRole('button', { name: 'Otwórz podgląd wizyty', exact: true });
+  await openSaved.click();
+  const sheet = frame.locator('#vhomeVisitDetail');
+  const novemberHeading = sheet.getByRole('heading', { name: 'Wizyta z 15.11.2025', exact: true });
+  await expect(novemberHeading).toBeVisible();
+  await sheet.getByRole('button', { name: 'Zamknij podgląd wizyty', exact: true }).click();
+  await expect(openSaved).toBeFocused();
+  await returnFromHistory(frame, header, 'Analiza');
+  await expect(analysis).toHaveAttribute('aria-selected', 'true');
+  await expect(analysis).toBeFocused();
+  await openHistoryFromHeader(header);
+  await openSaved.click();
+  await expect(novemberHeading).toBeVisible();
+  await sheet.getByRole('button', { name: 'Starsza wizyta', exact: true }).click();
+  await expect(sheet.getByRole('heading', { name: 'Wizyta z 12.10.2025', exact: true })).toBeVisible();
+  await sheet.getByRole('button', { name: 'Edytuj wizytę', exact: true }).click();
+  await expect(header).toContainText('Edycja wizyty', { timeout: 15_000 });
+  await analysis.click();
+  await expect(weight).toBeEditable();
+  await expect(weight).toHaveValue('');
+  await weight.fill('92.5');
+  await expect(card).toContainText('18.09.2025');
+  await expect(card).not.toContainText('15.11.2025');
+  await expect(metric).toContainText(/[-−]\s*1,5/);
+  await header.getByRole('button', { name: 'Zapisz zmiany', exact: true }).click();
+  await expect(date).toBeVisible();
+  await expect(weight).toHaveValue('91.5');
+  await analysis.click();
+  await expect(weight).not.toBeEditable();
+  await expect(card).toContainText('12.10.2025');
+  await expect(metric).toContainText('92,5');
+  await expect(metric).toContainText(/[-−]\s*1(?:,0)?(?:\s|$)/);
+  const values = await frame.evaluate(async patientId =>
+    (await window.VildaVault.getPatientVisits(patientId)).map(row =>
+      ({ visitId: row.visitId, weight: row.payload.user.weight, revision: row.rev, measured: row.payload.user.measuredAtISO || null })), seed.patientId);
+  expect(values.map(row => [row.visitId, row.weight])).toEqual([
+    [seed.november, 91.5], [seed.october, 92.5], [seed.september, 94],
+  ]);
+  expect(values[1].revision).toBe(seed.octoberRevision + 1);
+  // The date of this measurement was unknown when the visit was recorded.
+  expect(values[1].measured).toBeNull();
+});
+
+test('visit comparison shows the native clinical tones on the tiles and only in the change column of details', async ({ page }) => {
+  const { frame } = await prepare(page);
+  const patientId = await frame.evaluate(async () => {
+    const patientId = crypto.randomUUID();
+    for (const [day, age, height, weight] of [['2024-03-12', 10, 137.5, 30.4], ['2025-03-12', 11, 143, 28.9]]) {
+      await window.VildaVault.savePatient({
+        version: 1,
+        name: 'Klara Fikcyjna',
+        user: { firstName: 'Klara', lastName: 'Fikcyjna', sex: 'F', dobISO: '2014-03-12',
+          age, ageMonths: 0, measuredAtISO: day, height, weight },
+        visit: window.VildaVisitContext.create({ patientId, clinicalDateISO: day }),
+        zscore: { resultsMode: true, dataSource: 'OLAF' },
+      }, { patientId, dedup: false });
+    }
+    return patientId;
+  });
+  const savedVisits = () => frame.evaluate(async id => (await window.VildaVault.getPatientVisits(id))
+    .map(({ visitId, snapshotId, rev, payload }) => [visitId, snapshotId, rev, payload.user.height, payload.user.weight]), patientId);
+  const saved = await savedVisits();
+  await choosePatient(frame, 'Klara');
+  await frame.locator('#vhomeGabinetHeader').getByRole('tab', { name: 'Analiza', exact: true }).click();
+  await expect(frame.locator('#height')).toHaveValue('143');
+  await expect(frame.locator('#height')).not.toBeEditable();
+  await expect(frame.locator('#weight')).toHaveValue('28.9');
+  await expect(frame.locator('#weight')).not.toBeEditable();
+
+  const card = frame.locator('#vhomeVisitComparison');
+  const tiles = card.locator('.vcomp-metrics .vcomp-metric');
+  const details = card.getByRole('button', { name: 'Szczegóły porównania', exact: true });
+  const modal = frame.locator('#vhomeVisitComparisonDialog');
+  const table = modal.locator('table.vcomp-table');
+  const assessments = [
+    { key: 'height', tone: 'ok', verdict: 'stabilny tor wzrastania', delta: /^\+5,5\s*cm$/u, tableDelta: '+5,5',
+      stripe: 'rgb(0, 176, 166)', ink: 'rgb(20, 57, 61)', tint: 'rgba(0, 131, 141, 0.08)' },
+    { key: 'weight', tone: 'warn', verdict: 'istotne przesunięcie centylowe w dół', delta: /^[−-]1,5\s*kg$/u, tableDelta: /^[−-]1,5$/u,
+      stripe: 'rgb(199, 93, 0)', ink: 'rgb(180, 83, 9)', tint: 'rgb(255, 243, 224)' },
+    { key: 'bmi', tone: 'alert', verdict: 'przekroczenie progu niedowagi (<5c)', delta: /^[−-]1,9\s*kg\/m²$/u, tableDelta: /^[−-]1,9$/u,
+      stripe: 'rgb(198, 40, 40)', ink: 'rgb(176, 0, 32)', tint: 'rgb(253, 236, 236)' },
+  ];
+
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(card).toContainText('12.03.2024');
+    await expect(card).toContainText('12.03.2025');
+    await expect(tiles).toHaveCount(3);
+    await expect.poll(() => card.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+    await details.press('Enter');
+    await expect(table.getByRole('columnheader', { name: 'Zmiana', exact: true })).toBeVisible();
+    await expect(table.locator('tbody tr')).toHaveCount(4);
+
+    for (const { key, tone, verdict, delta, tableDelta, stripe, ink, tint } of assessments) {
+      const tile = card.locator(`.vcomp-metric[data-comparison-metric="${key}"]`);
+      const change = table.locator(`tr[data-comparison-metric="${key}"] td.vcomp-table-delta:last-child`);
+      await expect(tile).toHaveAttribute('data-tone', tone);
+      await expect(tile).toHaveCSS('border-inline-start-color', stripe);
+      await expect(tile.locator('.vcomp-delta')).toHaveText(delta);
+      await expect(tile.locator('.vcomp-delta')).toHaveCSS('color', ink);
+      await expect(tile.locator('.vcomp-verdict')).toHaveText(verdict);
+      await expect(tile.locator('.vcomp-verdict')).toHaveCSS('background-color', tint);
+      await expect(change).toHaveAttribute('data-tone', tone);
+      await expect(change).toHaveText(tableDelta);
+      await expect(change).toHaveCSS('color', ink);
+      await expect(change).toHaveCSS('background-color', tint);
+    }
+    await expect(table.locator('tbody td[data-tone]')).toHaveCount(3);
+    const cole = table.locator('tr[data-comparison-metric="cole"] td.vcomp-table-delta:last-child');
+    await expect(cole).toContainText('p.p.');
+    await expect(cole).not.toHaveAttribute('data-tone', /.+/);
+    const neutralCells = table.locator('tbody td:not(:last-child)').or(cole);
+    expect(await neutralCells.evaluateAll(cells => cells.every(cell => {
+      const { color, backgroundColor } = getComputedStyle(cell);
+      return color === 'rgb(37, 71, 82)' && backgroundColor === 'rgba(0, 0, 0, 0)';
+    }))).toBe(true);
+    expect(await table.locator('th, td').evaluateAll(cells =>
+      cells.every(cell => cell.scrollWidth <= cell.clientWidth + 1))).toBe(true);
+    await expect.poll(() => modal.locator('.vhome-dialog-body').evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+    await page.keyboard.press('Escape');
+    await expect(modal).toBeHidden();
+    await expect(details).toBeFocused();
+  }
+  expect(await savedVisits()).toEqual(saved);
+});
+
+test('browsing visit history from Analysis on a phone preserves the open visit and its unsaved measurements', { tag: '@gabinet-webkit' }, async ({ page }) => {
+  const { frame, ids } = await prepare(page);
+  const notes = { archived: 'Notatka z fikcyjnej wizyty', general: 'Notatka ogólna Antoniego', other: 'Notatka ogólna Beaty' };
+  const treatment = { diagnosis: 'Fikcyjne rozpoznanie aktualne', active: 'Fikcyjne leczenie aktualne',
+    closed: 'Fikcyjne leczenie zakończone', foreign: 'Fikcyjne leczenie Beaty', drug: 'Fikcyjny preparat', dose: '0,030 mg/kg/d' };
+  await frame.evaluate(async ({ ids, notes, treatment }) => {
+    const vault = window.VildaVault;
+    const [archived] = await vault.getPatientVisits(ids.a);
+    await vault.savePatientNote({ patientId: ids.a, category: 'observation', title: notes.archived,
+      visitContext: { version: 1, visitId: archived.visitId, clinicalDateISO: archived.clinicalDateISO } });
+    await vault.savePatientNote({ patientId: ids.a, category: 'observation', title: notes.general });
+    await vault.savePatientNote({ patientId: ids.b, category: 'observation', title: notes.other });
+    const scope = window.VildaPatientTreatmentStore.createScope({vault, patientId:ids.a, isCurrent:()=>true});
+    const diagnosis = await scope.createDiagnosis({name:treatment.diagnosis, code:'I10', status:'active', dateISO:'2026-11-20'});
+    await scope.createEpisode({title:treatment.active, method:'pharmacological', status:'active',
+      medication:treatment.drug, dose:treatment.dose, diagnosisIds:[diagnosis.id], startDateISO:'2026-11-20'});
+    await scope.createEpisode({title:treatment.closed, method:'other', status:'closed', endDateISO:'2026-10-31'});
+    scope.dispose();
+    const foreign = window.VildaPatientTreatmentStore.createScope({vault, patientId:ids.b, isCurrent:()=>true});
+    await foreign.createEpisode({title:treatment.foreign, method:'other', status:'active'});foreign.dispose();
+  }, { ids, notes, treatment });
+  await page.setViewportSize({ width: 320, height: 844 });
+  await choosePatient(frame, 'Antoni');
+  const header = frame.locator('#vhomeGabinetHeader');
+  const context = header.locator('.gb-visit-context');
+  const options = header.getByRole('button', { name: 'Opcje', exact: true });
+  const newVisit = header.getByRole('button', { name: 'Nowa wizyta', exact: true });
+  await expect(context.locator('.gb-visit-source time')).toHaveText('17.06.2026');
+  await expect(context.locator('.gb-visit-source time')).toHaveAttribute('datetime', '2026-06-17');
+  await expect(context.locator('[data-state-label]')).toHaveText('Wizyta');
+  await expect(context.locator('[data-state-label]')).toBeVisible();
+  const readOnly = context.locator('.gb-readonly-badge');
+  await expect(readOnly).toHaveText('Tylko odczyt');
+  await expect(readOnly).toBeVisible();
+  const narrowBadge = await readOnly.evaluate(node => {
+    const bounds = node.getBoundingClientRect();
+    return { left: bounds.left, right: bounds.right, viewport: innerWidth,
+      content: node.scrollWidth, width: node.clientWidth };
+  });
+  expect(narrowBadge.left).toBeGreaterThanOrEqual(0);
+  expect(narrowBadge.right).toBeLessThanOrEqual(narrowBadge.viewport + 1);
+  expect(narrowBadge.content).toBeLessThanOrEqual(narrowBadge.width + 1);
+  expect(await frame.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const [optionsBox, newVisitBox] = await Promise.all([options.boundingBox(), newVisit.boundingBox()]);
+  expect(optionsBox.height).toBe(44);
+  expect(newVisitBox.height).toBe(44);
+  expect(optionsBox.x + optionsBox.width).toBeLessThanOrEqual(newVisitBox.x);
+  expect((await hitTestPositions(options.or(newVisit))).every(box => box.visible)).toBe(true);
+  await options.click();
+  await expect(header.getByRole('button', { name: 'Edytuj wizytę z 17.06.2026', exact: true })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(options).toHaveAttribute('aria-expanded', 'false');
+  await expect(options).toBeFocused();
+  await newVisit.click();
+  await expect(header.getByRole('button', { name: 'Zapisz wizytę' })).toBeVisible();
+  await expect(readOnly).toBeHidden();
+  await expect(context.locator('[data-state-label]')).toHaveText('Nowa wizyta');
+  const analysis = header.getByRole('tab', { name: 'Analiza', exact: true });
+  await analysis.click();
+  await frame.locator('#height').fill('159');
+  await frame.locator('#weight').fill('49');
+  const patientState = () => frame.evaluate(async patientId => ({
+    encounter: window.VildaHomeEncounter.state(patientId),
+    snapshots: (await window.VildaVault.getPatient(patientId)).snapshots.map(row => [row.snapshotId, row.rev]),
+    documents: await window.VildaVault.listPatientNotesForPatient(patientId),
+  }), ids.a);
+  const before = await patientState();
+  expect(before.encounter.mode).toBe('new');
+  await openHistoryFromHeader(header);
+  const history = frame.locator('#vhomeVisitHistory');
+  await expect(history.getByRole('tab')).toHaveCount(1);
+  await expect(history.locator('.vhs-paper[data-active]')).toHaveCSS('transition-duration', '0s');
+  await history.getByRole('button', { name: 'Otwórz podgląd wizyty' }).click();
+  const detail = frame.locator('dialog.vhome-history-detail');
+  const access = detail.locator('.vd-access');
+  const startFromDetail = access.getByRole('button', { name: 'Rozpocznij nową wizytę', exact: true });
+  await expect(access).toContainText('Tylko odczyt');
+  await expect(access).toHaveCSS('background-color', 'rgb(255, 248, 236)');
+  await expect(access.getByRole('button')).toHaveCount(2);
+  await expect(access.getByRole('button', { name: 'Edytuj wizytę', exact: true })).toBeVisible();
+  await expect(startFromDetail).toBeVisible();
+  const accessGeometry = () => access.evaluate(node => [node, ...node.querySelectorAll('button')].map(item => {
+    const { x, y, width, height } = item.getBoundingClientRect();
+    return { x, y, width, height };
+  }));
+  const accessBefore = await accessGeometry();
+  expect(accessBefore[1].width).toBeCloseTo(accessBefore[2].width, 0);
+  expect(accessBefore[1].height).toBeCloseTo(accessBefore[2].height, 0);
+  expect(accessBefore[1].y).toBeCloseTo(accessBefore[2].y, 0);
+  async function expectAccessStable() {
+    await expect.poll(accessGeometry).toEqual(accessBefore);
+    const bounds = await detail.evaluate(node => ({ content: node.scrollWidth, width: node.clientWidth,
+      left: node.getBoundingClientRect().left, right: node.getBoundingClientRect().right, viewport: innerWidth }));
+    expect(bounds.content).toBeLessThanOrEqual(bounds.width + 1);
+    expect(bounds.left).toBeGreaterThanOrEqual(-0.5);
+    expect(bounds.right).toBeLessThanOrEqual(bounds.viewport + 0.5);
+  }
+  const detailBody = detail.locator('.vhome-dialog-body');
+  await detailBody.evaluate(node => node.scrollTo({ top: node.scrollHeight, behavior: 'instant' }));
+  await expect.poll(() => detailBody.evaluate(node => node.scrollTop)).toBeGreaterThan(0);
+  await expectAccessStable();
+  await startFromDetail.click();
+  const loadGuard = frame.locator('dialog.vug-backdrop');
+  await expect(loadGuard).toBeVisible();
+  await loadGuard.getByRole('button', { name: 'Anuluj', exact: true }).click();
+  await expect(loadGuard).toBeHidden();
+  await expect(detail).toBeVisible();
+  await expect(startFromDetail).toBeFocused();
+  expect(await patientState()).toEqual(before);
+  await expect(frame.locator('#height')).toHaveValue('159');
+  await expect(frame.locator('#weight')).toHaveValue('49');
+  await expectAccessStable();
+  await expect(detail.getByRole('tabpanel', { name: 'Wyniki', exact: true })).toContainText('46 kg');
+  await expect(detail).toContainText(notes.archived);
+  await expect(detail).not.toContainText(notes.general);
+  await expect(detail).not.toContainText(treatment.active);
+  await detail.getByRole('tab', { name: 'Siatka centylowa' }).click();
+  await expect(detail.getByRole('tabpanel', { name: 'Siatka centylowa' }).locator('svg')).toBeVisible();
+  await expectAccessStable();
+  await detail.getByRole('tab', { name: 'Porównanie' }).click();
+  const comparison = detail.getByRole('row', { name: /Masa ciała/ });
+  await expect(comparison.getByRole('cell').first()).toHaveText('46 kg');
+  await expect(comparison.getByRole('cell').last()).toContainText('49 kg');
+  await expectAccessStable();
+  await detail.getByRole('tab', { name: 'Informacje ogólne' }).click();
+  const general = detail.getByRole('tabpanel', { name: 'Informacje ogólne' });
+  await expect(general).toContainText(notes.general);
+  await expect(general).not.toContainText(notes.archived);
+  await expect(general).not.toContainText(notes.other);
+  await expect(general).toContainText('I10 — ' + treatment.diagnosis);
+  await expect(general).toContainText(treatment.active);
+  await expect(general).toContainText(treatment.drug);
+  await expect(general).toContainText(treatment.dose);
+  await expect(general).not.toContainText(treatment.closed);
+  await expect(general).not.toContainText(treatment.foreign);
+  await expect(general.getByRole('button', {name:'Leczenie pacjenta', exact:true})).toBeVisible();
+  await expectAccessStable();
+  await detail.getByRole('button', { name: 'Zamknij podgląd wizyty' }).click();
+  await returnFromHistory(frame, header, 'Analiza');
+  await expect(history).toBeHidden();
+  await expect(analysis).toHaveAttribute('aria-selected', 'true');
+  await expect(analysis).toBeFocused();
+  await expect(frame.locator('#height')).toHaveValue('159');
+  await expect(frame.locator('#weight')).toHaveValue('49');
+  expect(await patientState()).toEqual(before);
+
+  await openHistoryFromHeader(header);
+  await history.getByRole('button', { name: 'Otwórz podgląd wizyty' }).click();
+  await detail.getByRole('tab', { name: 'Informacje ogólne' }).click();
+  await detail.getByRole('button', {name:'Leczenie pacjenta', exact:true}).click();
+  await expect(history).toBeHidden();
+  const patientCard = frame.locator('#vhomePatientOverview');
+  await expect(patientCard.getByRole('combobox', {name:'Sekcja karty', exact:true})).toHaveValue('treatment');
+  await expect(patientCard).toContainText(treatment.active);
+  await analysis.click();
+  await expect(frame.locator('#height')).toHaveValue('159');
+  await expect(frame.locator('#weight')).toHaveValue('49');
+  expect(await patientState()).toEqual(before);
+
+  const clear = frame.locator('#clearAllDataBtn');
+  await expect(clear).toContainText('Wróć do Gabinetu');
+  await clear.click();
+  const warning = frame.locator('.vug[role="dialog"]');
+  await warning.getByRole('button', { name: /^Odrzuć (dane|zmiany) i wyczyść$/ }).click();
+  await expect(frame.locator('#vhomeGabinetStart')).toBeVisible();
+  expect((await patientState()).snapshots).toEqual(before.snapshots);
+
+  await choosePatient(frame, 'Antoni');
+  const savedVisits = () => frame.evaluate(async id => ({
+    snapshots: (await window.VildaVault.getPatient(id)).snapshots,
+    visits: await window.VildaVault.getPatientVisits(id),
+  }), ids.a);
+  const archived = await savedVisits();
+  await openHistoryFromHeader(header);
+  await history.getByRole('button', { name: 'Otwórz podgląd wizyty' }).click();
+  await expect(startFromDetail).toBeVisible();
+  await startFromDetail.click();
+  await expect(detail).toBeHidden();
+  await expect(history).toBeHidden();
+  await expect.poll(() => frame.evaluate(id => window.VildaHomeEncounter.state(id).mode, ids.a)).toBe('new');
+  const current = await frame.evaluate(id => ({
+    patientId: sessionStorage.getItem('vildaCurrentPatientId'),
+    visitId: window.VildaHomeEncounter.state(id).visitId,
+  }), ids.a);
+  expect(current.patientId).toBe(ids.a);
+  expect(current.visitId).toBeTruthy();
+  expect(current.visitId).not.toBe(before.encounter.visitId);
+  expect(archived.visits.some(row => row.visitId === current.visitId)).toBe(false);
+  await analysis.click();
+  await expect(frame.locator('#height')).toHaveValue('');
+  await expect(frame.locator('#weight')).toHaveValue('');
+  await expect(frame.locator('#height')).toBeEditable();
+  await expect(frame.locator('#weight')).toBeEditable();
+  expect(await savedVisits()).toEqual(archived);
+  await header.getByRole('button', { name: 'Zapisz wizytę', exact: true }).click();
+  await expect.poll(() => frame.evaluate(id => window.VildaHomeEncounter.state(id).mode, ids.a)).toBe('browse');
+  const saved = await savedVisits();
+  expect(saved.snapshots).toHaveLength(archived.snapshots.length + 1);
+  expect(saved.snapshots.filter(row => row.payload?.visit?.visitId !== current.visitId)).toEqual(archived.snapshots);
+  expect(saved.visits.filter(row => row.visitId !== current.visitId)).toEqual(archived.visits);
+  const fresh = saved.visits.filter(row => row.visitId === current.visitId);
+  expect(fresh).toHaveLength(1);
+  expect(fresh[0].payload.user.height).toBeNull();
+  expect(fresh[0].payload.user.weight).toBeNull();
+  expect(fresh[0].payload.user.measuredAtISO ?? null).toBeNull();
+});
+
+test('a new note in Overview keeps the active encounter and an independent clinical date', async ({ page }) => {
+  const { frame, ids } = await prepare(page);
+  await choosePatient(frame,'Antoni');
+  const header = frame.locator('#vhomeGabinetHeader');
+  await header.getByRole('button',{name:'Nowa wizyta',exact:true}).click();
+  await expect(header.getByRole('button',{name:'Zapisz wizytę',exact:true})).toBeVisible();
+  const visit = await frame.evaluate(() => window.collectUserData().visit);
+  const overview = frame.locator('#vhomePatientOverview');
+  await overview.getByRole('tab',{name:'Notatki',exact:true}).click();
+  await overview.getByRole('button',{name:/Dodaj notatkę/}).click();
+  const editor = frame.locator('.vilda-patient-note-editor-overlay');
+  await expect(editor).toBeVisible();
+  await expect(editor.locator('[name="b3-anchor"]')).toHaveCount(0);
+  const title = 'Fikcyjny wpis z przypisanej wizyty';
+  await editor.getByPlaceholder('np. Wprowadzono Euthyrox').fill(title);
+  await editor.locator('textarea').first().fill('Treść kontrolna end-to-end.');
+  await editor.getByLabel('Data badania lub zdarzenia (opcjonalnie)').fill('2025-12-19');
+  await editor.getByRole('button',{name:'Dodaj notatkę',exact:true}).click();
+  await expect(editor).toHaveCount(0);
+  const saved = await frame.evaluate(async ({patientId,title}) =>
+    (await window.VildaVault.listPatientNotesForPatient(patientId)).find(note => note.title === title), {patientId:ids.a,title});
+  expect(saved).toMatchObject({clinicalDateISO:'2025-12-19',visitContext:{
+    version:1,visitId:visit.visitId,clinicalDateISO:visit.clinicalDateISO
+  }});
+});
+
+test('a visit diagnosis shows its destination and can be removed only from its own open visit', async ({ page }) => {
+  const { frame, ids } = await prepare(page);
+  await choosePatient(frame, 'Antoni');
+  const header = frame.locator('#vhomeGabinetHeader');
+  const card = frame.locator('#vhomePatientOverview');
+  const editor = frame.locator('#vhomePatientTreatmentDialog');
+  const treatment = card.getByRole('tab', { name: 'Leczenie', exact: true });
+  const name = 'Fikcyjne rozpoznanie powiązane z wizytą';
+  const diagnosis = () => frame.evaluate(async ({ patientId, name }) =>
+    (await window.VildaVault.listPatientNotesForPatient(patientId))
+      .find(note => note.treatmentContext?.kind === 'diagnosis' && note.treatmentContext.name === name) || null,
+  { patientId: ids.a, name });
+
+  await header.getByRole('button', { name: 'Nowa wizyta', exact: true }).click();
+  await treatment.click();
+  const visit = await frame.evaluate(id => window.VildaHomeEncounter.state(id), ids.a);
+  const date = visit.date.split('-').reverse().join('.');
+  await card.getByRole('button', { name: 'Dodaj rozpoznanie', exact: true }).click();
+  await expect(editor.getByText('Zapis z powiązaniem do wizyty z ' + date, { exact: true })).toBeVisible();
+  await editor.getByLabel('Nazwa rozpoznania').fill(name);
+  await expect(editor).toHaveClass(/\bvpt-compact\b/);
+  const query = editor.getByRole('combobox', { name: 'Kod ICD-10 · opcjonalnie', exact: true });
+  await query.fill('I10');
+  await editor.getByRole('listbox', { name: 'Kody ICD-10', exact: true }).locator('[data-icd10-code="I10"]').click();
+  await expect(editor.getByLabel('Nazwa rozpoznania')).toHaveValue(name);
+  await expect(editor.locator('.vpt-icd10-selected')).toBeVisible();
+  await expect(editor.getByRole('button', { name: 'Użyj nazwy z katalogu', exact: true })).toBeVisible();
+  await expect(editor.locator('.vpt-icd10-source')).toBeHidden();
+  await expect(editor.locator('.vpt-icd10-status')).toHaveAttribute('aria-live', 'polite');
+  for (const [width, height] of [[1440, 1000], [390, 844], [320, 720]]) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => editor.evaluate(dialog => {
+      if (!dialog.isConnected) return false;
+      const box = dialog.getBoundingClientRect();
+      const fields = [...dialog.querySelectorAll('.vpt-field')]
+        .filter(node => node.getClientRects().length).map(node => node.getBoundingClientRect());
+      const actions = [...dialog.querySelectorAll('.vhome-dialog-footer button')]
+        .filter(node => node.getClientRects().length).map(node => node.getBoundingClientRect());
+      const separate = rects => rects.every((field, index) => rects.slice(index + 1).every(other =>
+        Math.min(field.right, other.right) - Math.max(field.left, other.left) <= 0.5 ||
+        Math.min(field.bottom, other.bottom) - Math.max(field.top, other.top) <= 0.5));
+      return box.width > 0 && dialog.scrollWidth <= dialog.clientWidth + 1 &&
+        [...fields, ...actions].every(field => field.width > 0 && field.left >= box.left && field.right <= box.right + 0.5) &&
+        actions.length === 2 && Math.abs(actions[0].width - actions[1].width) <= 0.5 &&
+        separate(fields) && separate(actions);
+    }), { message: 'Compact diagnosis fields and actions remain separate at ' + width }).toBe(true);
+  }
+  await editor.getByRole('button', { name: 'Zapisz', exact: true }).click();
+  await expect(editor).toBeHidden();
+  await expect.poll(diagnosis).toMatchObject({ visitContext: { visitId: visit.visitId, clinicalDateISO: visit.date } });
+  const note = await diagnosis();
+  await header.getByRole('button', { name: 'Zapisz wizytę', exact: true }).click();
+  await expect(header.getByText('Tylko odczyt', { exact: true })).toBeVisible();
+  const visits = () => frame.evaluate(id => window.VildaVault.getPatientVisits(id), ids.a);
+  const beforeRemoval = await visits();
+  const episodeIds = await frame.evaluate(async patientId => {
+    const scope = window.VildaPatientTreatmentStore.createScope({ vault: window.VildaVault, patientId, isCurrent: () => true });
+    try {
+      const first = await scope.createEpisode({ title: 'Fikcyjne leczenie A', method: 'pharmacological', status: 'active',
+        medication: 'Fikcyjny preparat QA', dose: 'Fikcyjna dawka QA' });
+      const second = await scope.createEpisode({ title: 'Fikcyjne leczenie B', method: 'nonpharmacological', status: 'closed',
+        startDateISO: '2026-01-01', endDateISO: '2026-02-01' });
+      return [first.id, second.id];
+    } finally { scope.dispose(); }
+  }, ids.a);
+  const section = card.locator('.vhome-b1-mobile-select');
+  if (await section.isVisible()) await section.selectOption('treatment');
+  else await treatment.click();
+  const compact = card.locator('.vhome-treatment.vpt-compact');
+  await expect(compact).toBeVisible();
+  for (const title of ['Rozpoznania', 'Przebieg leczenia', 'Wpisy']) {
+    await expect(compact.getByRole('heading', { name: title, exact: true })).toBeVisible();
+  }
+  await expect(compact.getByRole('heading', { name: 'Leczenie', exact: true })).toHaveCount(0);
+  const selectedEpisode = compact.locator(`[data-treatment-therapy-id="${episodeIds[0]}"]`);
+  await expect(selectedEpisode).toHaveAttribute('data-selected');
+  await expect(selectedEpisode.getByRole('button', { name: 'Przebieg', exact: true })).toHaveAttribute('aria-current', 'true');
+  await expect(selectedEpisode.locator('[data-treatment-action="edit-therapy"]')).toBeHidden();
+  for (const [width, height] of [[1440, 1000], [390, 844], [320, 720]]) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => compact.evaluate(root => {
+      if (!root.isConnected) return false;
+      const cards = [...root.querySelectorAll('.vpt-episode-card')].map(node => node.getBoundingClientRect());
+      return cards.length === 2 && cards.every(box => box.width > 0 && box.left >= 0 && box.right <= innerWidth + 0.5) &&
+        root.scrollWidth <= root.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 1 &&
+        cards.every((box, index) => cards.slice(index + 1).every(other =>
+          Math.min(box.right, other.right) - Math.max(box.left, other.left) <= 0.5 ||
+          Math.min(box.bottom, other.bottom) - Math.max(box.top, other.top) <= 0.5));
+    }), { message: 'Inline treatment cards fit without overlap at ' + width }).toBe(true);
+  }
+  await selectedEpisode.getByRole('button', { name: 'Przebieg', exact: true }).click();
+  const detail = compact.locator(`[data-treatment-detail-id="${episodeIds[0]}"]`);
+  await detail.getByRole('button', { name: 'Edytuj leczenie', exact: true }).click();
+  await expect(editor).toHaveClass(/\bvpt-compact\b/);
+  await expect(editor.getByLabel('Nazwa leczenia')).toHaveValue('Fikcyjne leczenie A');
+  await expect(editor.locator('[data-treatment-medication-fields]')).toBeVisible();
+  await editor.getByRole('button', { name: 'Anuluj', exact: true }).click();
+  expect(await visits()).toEqual(beforeRemoval);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  const edit = card.locator(`[data-treatment-diagnosis-id="${note.id}"]`).getByRole('button', { name: 'Edytuj', exact: true });
+  await treatment.click();
+  await edit.click();
+  await expect(editor.getByText('Powiązanie z wizytą z ' + date, { exact: true })).toBeVisible();
+  await expect(editor.getByLabel('Nazwa rozpoznania')).not.toBeEditable();
+  await expect(editor.getByRole('button', { name: 'Usuń rozpoznanie', exact: true })).toBeDisabled();
+  await editor.getByRole('button', { name: 'Anuluj', exact: true }).click();
+  expect(await diagnosis()).toEqual(note);
+
+  await header.getByRole('button', { name: 'Opcje', exact: true }).click();
+  await header.getByRole('button', { name: 'Edytuj wizytę z ' + date, exact: true }).click();
+  await expect(header.getByRole('button', { name: 'Zapisz zmiany', exact: true })).toBeVisible();
+  await header.getByRole('tab', { name: 'Przegląd', exact: true }).click();
+  await treatment.click();
+  await edit.click();
+  await expect(editor.getByText('Zapis z powiązaniem do wizyty z ' + date, { exact: true })).toBeVisible();
+  const remove = editor.getByRole('button', { name: 'Usuń rozpoznanie', exact: true });
+  await expect(remove).toBeEnabled();
+  page.once('dialog', confirmation => confirmation.accept());
+  await remove.click();
+  await expect(editor).toBeHidden();
+  await expect.poll(diagnosis).toBeNull();
+  expect(await visits()).toEqual(beforeRemoval);
+
+  await header.getByRole('tab', { name: 'Przegląd', exact: true }).click();
+  await treatment.click();
+  await page.setViewportSize({ width: 320, height: 720 });
+  const secondEpisode = compact.locator(`[data-treatment-therapy-id="${episodeIds[1]}"]`);
+  await secondEpisode.getByRole('button', { name: 'Przebieg', exact: true }).click();
+  const editedDetail = compact.locator(`[data-treatment-detail-id="${episodeIds[1]}"]`);
+  await editedDetail.getByRole('button', { name: 'Edytuj leczenie', exact: true }).click();
+  const previousPanel = await compact.elementHandle();
+  await editor.getByLabel('Uwagi i ustalenia').fill('Fikcyjny zapis kontroli drugiej terapii');
+  await editor.getByRole('button', { name: 'Zapisz', exact: true }).click();
+  await expect(editor).toBeHidden();
+  await expect.poll(() => previousPanel.evaluate(node => !node.isConnected)).toBe(true);
+  await previousPanel.dispose();
+  await expect(editedDetail.getByText('Fikcyjny zapis kontroli drugiej terapii', { exact: true })).toBeVisible();
+  expect(await visits()).toEqual(beforeRemoval);
+});
+
+test('the native patient card starts a full visit and the embedded card keeps one start action', async ({ page }) => {
+  const { frame, ids } = await prepare(page);
+  await choosePatient(frame, 'Antoni');
+  const overview = frame.locator('#vhomePatientOverview');
+  await expect(overview.locator('.vhome-b1-heading, .vhome-b1-menu-wrap, .vhome-b1-close, .vhome-b1-footer')).toHaveCount(0);
+  const header = frame.locator('#vhomeGabinetHeader');
+  await header.getByRole('button', { name: 'Opcje', exact: true }).click();
+  const sharedMenu = header.locator('#gbVisitActions');
+  for (const name of ['Edytuj pacjenta', 'Historia wersji']) {
+    await expect(sharedMenu.getByRole('button', { name, exact: true })).toBeVisible();
+  }
+  await expect(sharedMenu.getByRole('button', { name: 'Historia wizyt', exact: true })).toHaveCount(0);
+  await expect(header.getByRole('tab', { name: 'Historia wizyt', exact: true })).toBeVisible();
+  await expect(sharedMenu.getByRole('button', { name: /Nowy pomiar|Rozpocznij nową wizytę/ })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await header.getByRole('tab', { name: 'Analiza' }).click();
+  await frame.evaluate(id => window.VildaAuthUI.showPatientCard(id, null, { homePatientPresentation: true }), ids.a);
+  const full = frame.locator('.vilda-auth-card[role="dialog"]:has(.vhome-native-patient-card)');
+  await expect(full.locator('.vhome-b1-heading')).toBeVisible();
+  await expect(full.getByRole('button', { name: 'Zamknij kartę pacjenta', exact: true })).toBeVisible();
+  await expect(full.locator('.vhome-b1-footer').getByRole('button', { name: 'Zamknij kartę', exact: true })).toBeVisible();
+  await full.getByRole('button', { name: /Działania/ }).click();
+  for (const name of ['Edytuj pacjenta', 'Rozpocznij nową wizytę', 'Historia wizyt', 'Historia wersji']) {
+    await expect(full.getByRole('menuitem', { name, exact: true })).toBeVisible();
+  }
+  await full.getByRole('menuitem', { name: 'Rozpocznij nową wizytę', exact: true }).click();
+  await expect(full).toBeHidden();
+  await expect(header.getByRole('button', { name: 'Zapisz wizytę', exact: true })).toBeVisible();
+  await expect(frame.locator('#vildaLoadChoiceModal')).toBeHidden();
+  await expect(frame.locator('.vilda-quick-measure-overlay')).toHaveCount(0);
+  await expect(frame.locator('#height')).toHaveValue('');
+  await expect(frame.locator('#weight')).toHaveValue('');
+  expect(await frame.evaluate(id => window.VildaHomeEncounter.state(id).mode, ids.a)).toBe('new');
+});
+
+async function openDocProForVisit(page) {
+  const menu = await visibleChromeMenu(page);
+  await menu.locator('a[href="docpro.html"]').click();
+  const docpro = await shellFrame(page, 'DocPro');
+  await readyForPatient(docpro);
+  const confirm = docpro.locator('#professionalConfirmBtn');
+  if (await confirm.isVisible()) await confirm.click();
+  await expect.poll(() => docpro.evaluate(() => window.VildaDataImportExport.getHomeVisitSaveAction().reason)).toBe(null);
+  return docpro;
+}
+
+test('mobile DocPro saves its own changed form into the open visit', async ({ page }) => {
+  const { frame, ids } = await prepare(page);
+  await choosePatient(frame, 'Antoni');
+  const header = frame.locator('#vhomeGabinetHeader');
+  await header.getByRole('button', { name: 'Nowa wizyta' }).click();
+  await expect(header.getByRole('button', { name: 'Zapisz wizytę' })).toBeVisible();
+  await header.getByRole('tab', { name: 'Analiza', exact: true }).click();
+  await frame.locator('#height').fill('159');
+  await frame.locator('#weight').fill('43');
+  const visitId = await frame.evaluate(id => window.VildaHomeEncounter.state(id).visitId, ids.a);
+  const before = await frame.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots.map(row => row.snapshotId), ids.a);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const docpro = await openDocProForVisit(page);
+  await expect(docpro.locator('#weight')).toHaveValue('43');
+  await docpro.locator('#weight').fill('44');
+  const drawer = await visibleChromeMenu(page);
+  await drawer.getByRole('button', { name: 'Zapisz wizytę', exact: true }).click();
+  await expect.poll(() => docpro.evaluate(async ({ id, visitId }) => {
+    const rows = (await window.VildaVault.getPatient(id)).snapshots;
+    return rows.filter(row => row.payload.visit?.visitId === visitId).map(row => [row.payload.user.height, row.payload.user.weight]);
+  }, { id: ids.a, visitId })).toEqual([[159, 44]]);
+  await expect.poll(() => frame.evaluate(id => window.VildaHomeEncounter.state(id).mode, ids.a)).toBe('browse');
+  const preserved = await frame.evaluate(async ({ id, before }) => (await window.VildaVault.getPatient(id)).snapshots
+    .filter(row => before.includes(row.snapshotId)).map(row => row.snapshotId), { id: ids.a, before });
+  expect(preserved).toEqual(before);
+});
+
+test('DocPro corrects the chosen historical visit and returns to the current patient overview', async ({ page }) => {
+  const { frame, ids } = await prepare(page);
+  const target = await frame.evaluate(async id => {
+    const vault = window.VildaVault, [earlier] = await vault.getPatientVisits(id);
+    const next = structuredClone(earlier.payload);
+    next.visit = window.VildaVisitContext.create({ patientId: id, clinicalDateISO: '2026-10-16' });
+    next.user = { ...next.user, measuredAtISO: '2026-10-16', weight: 58, height: 160 };
+    await vault.savePatient(next, { patientId: id, dedup: false });
+    return { snapshotId: earlier.snapshotId, visitId: earlier.visitId, rev: earlier.rev };
+  }, ids.a);
+  await choosePatient(frame, 'Antoni');
+  const header = frame.locator('#vhomeGabinetHeader');
+  await expect(header.locator('.gb-visit-context time')).toHaveText('16.10.2026');
+  await openHistoryFromHeader(header);
+  await frame.locator('#vhomeVisitHistory').getByRole('button', { name: 'Otwórz podgląd wizyty', exact: true }).click();
+  const sheet = frame.locator('#vhomeVisitDetail');
+  await sheet.getByRole('button', { name: 'Starsza wizyta', exact: true }).click();
+  await expect(sheet.getByRole('heading', { name: 'Wizyta z 17.06.2026', exact: true })).toBeVisible();
+  await sheet.getByRole('button', { name: 'Edytuj wizytę', exact: true }).click();
+  await expect(header.getByRole('button', { name: 'Zapisz zmiany', exact: true })).toBeEnabled({ timeout: 15_000 });
+  const docpro = await openDocProForVisit(page);
+  await docpro.locator('#weight').fill('47');
+  await docpro.locator('#weight').press('Meta+s');
+  await expect.poll(() => docpro.evaluate(async ({ id, target }) => {
+    const rows = (await window.VildaVault.getPatient(id)).snapshots;
+    const corrected = rows.find(row => row.snapshotId === target.snapshotId);
+    return [rows[0].payload.user.weight, corrected.payload.user.weight, corrected.rev];
+  }, { id: ids.a, target })).toEqual([58, 47, target.rev + 1]);
+  await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible({ timeout: 15_000 });
+  await expect(frame.locator('#vhomeGabinetOverviewTab')).toHaveAttribute('aria-selected', 'true', { timeout: 15_000 });
+  await expect(frame.locator('#weight')).toHaveValue('58', { timeout: 15_000 });
+});
+
+test('a saved consultation without measurements stays read-only until a new visit is opened', async ({ page }) => {
+  const { frame, ids } = await prepare(page);
+  await choosePatient(frame, 'Antoni');
+  const header = frame.locator('#vhomeGabinetHeader');
+  await header.getByRole('button', { name: 'Nowa wizyta' }).click();
+  await header.getByRole('button', { name: 'Zapisz wizytę' }).click();
+  await expect(header.getByRole('button', { name: 'Nowa wizyta' })).toBeVisible();
+  const decision = () => frame.evaluate(() => {
+    const state = window.VildaSaveStatusIndicator.getCurrentDecision();
+    return state.ready ? state.state : 'pending';
+  });
+  await expect.poll(decision).toBe('saved');
+  const persisted = await frame.evaluate(async id => {
+    const [latest] = await window.VildaVault.getPatientVisits(id);
+    return { date: latest.clinicalDateISO, measured: latest.payload.user.measuredAtISO || null };
+  }, ids.a);
+  expect(persisted.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  expect(persisted.measured).toBeNull();
+
+  await header.getByRole('tab', { name: 'Analiza', exact: true }).click();
+  const weight = frame.locator('#weight');
+  await expect(weight).not.toBeEditable();
+  await expect(frame.locator('#height')).not.toBeEditable();
+  await expect(weight).toHaveValue('');
+  await expect(header.locator('.gb-visit-context time')).toHaveAttribute('datetime', persisted.date);
+  await expect(header.locator('.gb-visit-context [data-state-label]')).toHaveText('Wizyta');
+  await expect(header.locator('.gb-visit-context [data-state-label]')).toBeVisible();
+  await expect(header.locator('.gb-readonly-badge')).toHaveText('Tylko odczyt');
+  await expect(header.locator('.gb-readonly-badge')).toBeVisible();
+  expect(await decision()).toBe('saved');
+
+  await frame.locator('#vhomeGrowthExpand').click();
+  const growth = frame.getByRole('dialog', { name: 'Zaawansowane obliczenia wzrostowe', exact: true });
+  await growth.getByRole('tab', { name: 'Dane i pomiary', exact: true }).click();
+  await expect(growth.locator('[data-growth-field="advMotherHeight"]')).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await expect(growth).toBeHidden();
+  await frame.locator('#tannerToggleBtn').click();
+  const puberty = frame.getByRole('dialog', { name: 'Dane pokwitaniowe', exact: true });
+  await expect(puberty.locator('[data-puberty-select-axis]').first()).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await expect(puberty).toBeHidden();
+
+  await header.getByRole('button', { name: 'Nowa wizyta', exact: true }).click();
+  await expect(header).toContainText('Nowa wizyta');
+  await expect(weight).toBeEditable();
+  await weight.fill('43');
+  await expect.poll(decision).toBe('dirty');
+  await frame.locator('#clearAllDataBtn').click();
+  const guard = frame.locator('.vug[role="dialog"]');
+  await expect(guard).toBeVisible();
+  await guard.getByRole('button', { name: 'Anuluj', exact: true }).click();
+  await expect(weight).toHaveValue('43');
+  const after = await frame.evaluate(id => window.VildaVault.getPatientVisits(id), ids.a);
+  expect(after[0].clinicalDateISO).toBe(persisted.date);
+  expect(after[0].payload.user.weight || null).toBeNull();
+});
+
+test('a mobile reminder added to an existing plan retains the active visit and its separate future due date', async ({ page }) => {
+  await page.setViewportSize({width:390, height:844});
+  const {frame, ids} = await prepare(page);
+  await choosePatient(frame, 'Antoni');
+  const plan = await frame.evaluate(patientId => window.VildaVault.mutateCarePlan({
+    patientId, operationId:crypto.randomUUID(), action:'create',
+    title:'Fikcyjny plan kontroli przypomnienia', goal:'Fikcyjny scenariusz mobilny'
+  }), ids.a);
+  expect(plan.saved).toBe(true);
+  const header = frame.locator('#vhomeGabinetHeader');
+  await header.getByRole('button', {name:'Nowa wizyta', exact:true}).click();
+  await expect.poll(() => frame.evaluate(id => window.VildaHomeEncounter.state(id).mode, ids.a)).toBe('new');
+  const visit = await frame.evaluate(() => window.VildaDataImportExport.captureCurrentUserDataReadOnly().visit);
+  const origin = {version:1, visitId:visit.visitId, clinicalDateISO:visit.clinicalDateISO};
+  const reminderDay = new Date(visit.clinicalDateISO + 'T12:00:00Z');
+  reminderDay.setUTCDate(reminderDay.getUTCDate() + 14);
+  const dueDateISO = reminderDay.toISOString().slice(0, 10);
+  await header.getByRole('tab', {name:'Przegląd', exact:true}).click();
+  await frame.locator('#vhomePatientOverview select.vhome-b1-mobile-select').selectOption('reminders');
+  await frame.locator('#vhomePatientRemindersSlot').getByRole('button', {name:'Dodaj przypomnienie', exact:true}).click();
+  const dialog = page.locator('dialog.vhome-reminders-dialog');
+  await dialog.getByLabel('Plan opieki (opcjonalnie)', {exact:true}).selectOption(plan.planId);
+  const title = 'Fikcyjne przypomnienie planu z otwartej wizyty';
+  await dialog.getByLabel('Treść przypomnienia', {exact:true}).fill(title);
+  await dialog.getByLabel('Przypomnij w dniu', {exact:true}).fill(dueDateISO);
+  await dialog.getByRole('button', {name:'Zapisz przypomnienie', exact:true}).click();
+  const read = () => frame.evaluate(async ({patientId, title, planId, visitId}) => {
+    const [notes, plan, visits] = await Promise.all([
+      window.VildaVault.listPatientNotesForPatient(patientId), window.VildaVault.getCarePlan(planId),
+      window.VildaVault.getPatientVisits(patientId)
+    ]);
+    return {note:notes.find(note => note.title === title), plan, visit:visits.find(row => row.visitId === visitId)};
+  }, {patientId:ids.a, title, planId:plan.planId, visitId:visit.visitId});
+  await expect.poll(async () => !!(await read()).note, {message:'Przypomnienie wybranego planu zostało zapisane'}).toBe(true);
+  await expect.poll(async () => (await read()).note?.visitContext).toEqual(origin);
+  const saved = await read();
+  expect(saved.note).toMatchObject({patientId:ids.a, dueDateISO:dueDateISO + 'T00:00:00.000Z', careContext:{planId:plan.planId}, visitContext:origin});
+  expect(saved.plan.patientId).toBe(ids.a);
+  expect(saved.plan.steps.find(step => step.reminderNoteId === saved.note.id)).toMatchObject({reminderNoteId:saved.note.id, reminderDateISO:dueDateISO});
+  expect(saved.plan.log.find(entry => entry.text?.includes(title))?.visitContext).toEqual(origin);
+  expect(saved.plan.visitContext).toBeUndefined();
+  expect(saved.visit).toMatchObject({patientId:ids.a, visitId:visit.visitId, clinicalDateISO:visit.clinicalDateISO});
+  expect(dueDateISO).not.toBe(visit.clinicalDateISO);
+});
+
+test('saved Gabinet measurements keep Growth and clinical tools read-only until an explicit new or edit visit', async ({ page }) => {
+  const { frame, ids } = await prepare(page);
+  await choosePatient(frame, 'Antoni');
+  const header = frame.locator('#vhomeGabinetHeader');
+  const stored = () => frame.evaluate(async id => ({
+    snapshots: (await window.VildaVault.getPatient(id)).snapshots,
+    visits: await window.VildaVault.getPatientVisits(id),
+  }), ids.a);
+  const working = () => frame.evaluate(() => {
+    const payload = window.VildaDataImportExport.captureCurrentUserDataReadOnly();
+    const session = window.VildaPersistence.readMainSession();
+    delete payload.timestampISO;
+    if (session) delete session.timestampISO;
+    return { payload, session };
+  });
+  const archived = await stored();
+  await header.getByRole('tab', { name: 'Analiza', exact: true }).click();
+  await expect(frame.locator('#height')).toHaveValue('158');
+  await expect(frame.locator('#weight')).toHaveValue('46');
+  await expect.poll(() => frame.evaluate(id => window.VildaHomeEncounter.state(id).mode, ids.a)).toBe('browse');
+  const before = await working();
+  async function growthData() {
+    await frame.locator('#vhomeGrowthExpand').click();
+    const dialog = frame.locator('#vhomeGrowthDialog');
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('tab', { name: 'Dane i pomiary', exact: true }).click();
+    return dialog;
+  }
+  async function tool(id) {
+    const toggle = frame.locator('#vhomeOtherToolsToggle');
+    if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click();
+    await frame.locator(`[data-home-tool="${id}"]`).click();
+    const dialog = frame.locator('#vhomeToolDialog');
+    await expect(dialog).toBeVisible();
+    return { dialog, fields: dialog.frameLocator('iframe[data-home-tool-draft]') };
+  }
+  const readonlyGrowth = await growthData();
+  await expect(readonlyGrowth.locator('[data-growth-field="advBoneAge"]')).toBeDisabled();
+  await expect(readonlyGrowth.locator('[data-growth-field="advMotherHeight"]')).toBeDisabled();
+  await expect(readonlyGrowth.locator('[data-growth-history-field]').first()).toBeVisible();
+  await expect(readonlyGrowth.locator('[data-growth-history-field]:enabled')).toHaveCount(0);
+  await expect(readonlyGrowth.getByRole('button', { name: '+ Dodaj pomiar', exact: true })).toBeDisabled();
+  await expect(readonlyGrowth.locator('.vhome-growth-remove:enabled')).toHaveCount(0);
+  await expect(readonlyGrowth.locator('.vhome-dialog-apply')).toBeHidden();
+  await readonlyGrowth.getByRole('tab', { name: 'Analiza', exact: true }).click();
+  const metrics = readonlyGrowth.locator('[data-growth-metric]');
+  await expect(metrics).toHaveCount(3);
+  for (const metric of await metrics.all()) await expect(metric).toHaveCSS('backdrop-filter', 'none');
+  const weight = metrics.and(readonlyGrowth.getByRole('button', { name: 'Waga', exact: true }));
+  await weight.click();
+  await expect(weight).toHaveAttribute('aria-pressed', 'true');
+  await expect(readonlyGrowth.locator('.vhome-a2-reading')).toContainText('46 kg');
+  await readonlyGrowth.locator('.vhome-dialog-cancel').click();
+  for (const id of ['whr', 'respiration']) {
+    const { dialog, fields } = await tool(id);
+    const input = fields.locator('.vhome-tool-fields input, .vhome-tool-fields select');
+    expect(await input.count()).toBeGreaterThan(0);
+    for (const field of await input.all()) await expect(field).toBeDisabled();
+    await expect(dialog.locator('.vhome-dialog-apply')).toBeHidden();
+    await dialog.locator('.vhome-dialog-cancel').click();
+  }
+  expect(await working()).toEqual(before);
+  expect(await stored()).toEqual(archived);
+
+  let visitId;
+  for (const [mode, boneAge, waist, hip] of [['new', '11.5', '70', '80'], ['edit', '12', '71', '81']]) {
+    if (mode === 'new') {
+      await header.getByRole('button', { name: 'Nowa wizyta', exact: true }).click();
+    } else {
+      await header.getByRole('button', { name: 'Opcje', exact: true }).click();
+      await header.getByRole('button', { name: /^Edytuj wizytę z / }).click();
+    }
+    await expect.poll(() => frame.evaluate(id => window.VildaHomeEncounter.state(id).mode, ids.a)).toBe(mode);
+    const activeId = await frame.evaluate(id => window.VildaHomeEncounter.state(id).visitId, ids.a);
+    if (mode === 'new') visitId = activeId;
+    else expect(activeId).toBe(visitId);
+    await header.getByRole('tab', { name: 'Analiza', exact: true }).click();
+    const growth = await growthData();
+    const bone = growth.locator('[data-growth-field="advBoneAge"]');
+    await expect(bone).toBeEditable();
+    await expect(growth.locator('[data-growth-history-field]').first()).toBeEditable();
+    await expect(growth.getByRole('button', { name: '+ Dodaj pomiar', exact: true })).toBeEnabled();
+    await bone.fill(boneAge);
+    await growth.locator('.vhome-dialog-apply').click();
+    await expect(growth).toBeHidden();
+    const { dialog, fields } = await tool('whr');
+    const waistField = fields.getByRole('spinbutton', { name: 'Obwód talii · cm', exact: true });
+    await expect(waistField).toBeEditable();
+    await waistField.fill(waist);
+    await fields.getByRole('spinbutton', { name: 'Obwód bioder · cm', exact: true }).fill(hip);
+    await dialog.locator('.vhome-dialog-apply').click();
+    await expect(dialog).toBeHidden();
+    await expect.poll(() => frame.evaluate(() => {
+      const session = window.VildaPersistence.readMainSession();
+      return [session?.advanced?.boneAgeYears, session?.user?.waist, session?.user?.hip];
+    })).toEqual([Number(boneAge), Number(waist), Number(hip)]);
+    const beforeSave = await stored();
+    expect(beforeSave.snapshots.filter(row => row.payload?.visit?.visitId !== visitId)).toEqual(archived.snapshots);
+    expect(beforeSave.visits.filter(row => row.visitId !== visitId)).toEqual(archived.visits);
+    await header.getByRole('button', { name: mode === 'new' ? 'Zapisz wizytę' : 'Zapisz zmiany', exact: true }).click();
+    await expect(header.getByRole('button', { name: 'Nowa wizyta', exact: true })).toBeVisible({ timeout: 15_000 });
+    await expect.poll(() => frame.evaluate(id => window.VildaHomeEncounter.state(id).mode, ids.a)).toBe('browse');
+    const after = await stored();
+    expect(after.snapshots).toHaveLength(archived.snapshots.length + 1);
+    expect(after.snapshots.filter(row => row.payload?.visit?.visitId !== visitId)).toEqual(archived.snapshots);
+    expect(after.visits.filter(row => row.visitId !== visitId)).toEqual(archived.visits);
+    const saved = after.visits.find(row => row.visitId === visitId);
+    expect(saved.payload.advanced.boneAgeYears).toBe(Number(boneAge));
+    expect(saved.payload.user).toMatchObject({ waist: Number(waist), hip: Number(hip) });
+  }
+});

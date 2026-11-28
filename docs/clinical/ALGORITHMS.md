@@ -36,6 +36,7 @@ Rejestr jest inwentaryzacją techniczną. Nie nadaje opisanym modułom statusu w
 | ANTIBIOTIC-RX | Schematy antybiotykoterapii | `antibiotic_therapy.js` | kontrola składni; brak dedykowanej regresji dawkowania | wymaga ponownego przeglądu mapowania źródeł |
 | BISPHOS-RX | Bisfosfoniany | `bisphos_therapy.js`, `bisphos_therapy_monitor.js` | kontrola składni; brak dedykowanej regresji dawkowania | zinwentaryzowane; dawki i limity do rejestru szczegółowego |
 | OTHER-RX | Grypa, nadciśnienie i tarczyca | `flu_therapy.js`, `hypertension_therapy.js`, `thyroid_cancer_kids.js` | kontrola składni; brak dedykowanej regresji dawkowania | źródło do weryfikacji per moduł |
+| ICD10-PL-CATALOGUE | Wyszukiwanie kodu rozpoznania z polskiego katalogu CeZ | `vilda_icd10_pl_data.js`, `vilda_icd10_search.js`, `vilda_icd10_picker.js` | testy rzeczywistego katalogu, generatora i funkcji wyszukiwania; E2E formularza | CeZ 31.03.2021, 12 010 pozycji; wybór lekarza, bez automatycznego rozpoznawania; [źródło i ograniczenia](ICD10_CATALOGUE.md) |
 | STEROIDS | Konwersje GKS/AAS i model HPTA | `steroidy.html` | kontrola składni; brak dedykowanego E2E lub regresji wyników | zinwentaryzowane; część HPTA ma charakter edukacyjny |
 | DIABETES | Kalkulatory diabetologiczne | `cukrzyca.html`, `cukrzyca.js` | kontrola składni; brak dedykowanego E2E lub regresji wyników | źródło do weryfikacji |
 | SEX-FROM-NAME | Podpowiedź płci nowego pacjenta z imienia i nazwiska (P-PLEC-IMIE) | `vilda_plec_z_imienia.js`, `vilda_imiona_plec_dane.js` (rejestr PESEL), generator `tests/scripts/imiona-pesel.mjs` | `tests/unit/plec-z-imienia.test.mjs`, E2E `plec-z-imienia.spec.mjs`, `plec-z-imienia-mobile.spec.mjs` | 2026-10-12; zmienia tylko domyślną płeć nowego pacjenta, z notką; P-PLEC-IMIE-2 (2026-10-13): także kolejny nowy pacjent po „Wyczyść”; akceptacja kliniczna właściciela 2026-10-13 (progi 99 % / 20, ostrzeżenia i kolor notek bez zmian) |
@@ -12050,6 +12051,26 @@ Dwie niezależne usterki dawały ten sam skutek:
 
 - *Strażnicy:* `tests/unit/kowd-dane-rekord.test.mjs` (14, na funkcjach wyciętych z pliku produkcyjnego) + `tests/e2e/kowd-dane-rekord.spec.mjs` (4, prawdziwy `applyLoadedData` → `collectUserData` na obu stronach). **Zmierzone czerwone:** e2e przeciwko kodowi sprzed naprawy — **2 z 4** (dwa pozostałe to kontrole negatywne, przed naprawą słusznie zielone, bo wtedy wszystko było `null`); jednostkowe przeciwko wariantowi naiwnemu z pięcioma typowymi pomyłkami (nigdy nie czyścić chronionych pól, zapisywać do pamięci także pustki, nie kasować pamięci przy rekordzie bez danych, sięgać po pamięć przy pustym polu formularza, brak osłon try/catch) — **7 z 14**. Uczciwie: e2e „bez zanieczyszczenia między pacjentami" pozostaje zielony także przeciwko temu wariantowi naiwnemu — tę pomyłkę łapie warstwa jednostkowa.
 
+### Dane okołoporodowe w kartotece i wizycie w nowym Gabinecie (2026-11-23)
+
+- Przy rozpoczęciu wizyty Analiza i DocPro SGA korzystają z danych urodzeniowych
+  kartoteki. Istniejące kartoteki mogą otrzymać brakujące parametry z ostatniej
+  wizyty. Poprawione wartości wprowadzone w kartotece obowiązują w kolejnych
+  wizytach. Zapisaną wizytę odczytujemy z jej własnymi danymi i wynikiem SGA.
+- W trybie edycji wizyty lekarz może jawnie wczytać dane z kartoteki do formularza
+  SGA. Przenoszą się tygodnie i dni ciąży, masa, długość oraz obwód głowy. Wybór
+  norm pozostaje w formularzu. Po zmianie parametrów ocenę wylicza istniejący
+  moduł podczas jawnego obliczenia. Zapis wizyty utrwala tę wersję danych.
+- Wejścia do oceny dojrzewania, wieku noworodkowego i wyboru populacji DS w Analizie
+  oraz DocPro są powiązane z otwartą wizytą. Stosujemy takie same normy, jednostki,
+  interpolację i progi jak w opisie powyżej.
+- Scenariusz kontrolny korzysta z chłopca urodzonego w 34+2 tygodniu z masą
+  1650 g, długością 41 cm i obwodem głowy 29 cm. Moduł Niklasson daje
+  odpowiednio −3,13, −3,48 i −2,29 SDS. Po poprawieniu parametrów w kartotece
+  stara wizyta wciąż pokazuje tę zapisaną ocenę.
+- Testy obejmują powiązanie źródła z wizytą, zmianę pacjenta, zwykły odczyt
+  i jawną kopię danych przed zatwierdzeniem wizyty.
+
 ### GROWTH-B64 — ściąga kryteriów programu lekowego B.64 (SGA/IUGR), warstwa 1 bez UI (SW 1.0.859, 2026-09-08, decyzja właściciela)
 
 Nowy czytelny moduł `vilda_b64_checklist.js` (tylko `docpro.html` — karta SGA i cały program dotyczą wyłącznie tej strony). Zestawia dane, które aplikacja już ma, z ośmioma kryteriami kwalifikacji załącznika **B.64** („Leczenie hormonem wzrostu niskorosłych dzieci urodzonych jako zbyt małe w porównaniu do czasu trwania ciąży", ICD-10 R 62.9), w wersji obowiązującej od 01.2015, **potwierdzonej przez właściciela jako aktualna**.
@@ -14877,6 +14898,16 @@ Nigdy odwrotnie: rozwinięcie karty **nie dodaje** DS pacjentowi, który go w re
 **Odczyty i ograniczenia.** Wzrost liczy `VildaSdsWzrostu.policz` z jawną populacją DS, masa — `vildaDsWiersz` i istniejący silnik LMS `VildaBmi`. Brak danych DS oznacza brak wyniku, bez zastępowania normą populacji ogólnej. Dokładny wiek zachowuje istniejące reguły granic urodzin. Widoczność modułu pozostaje ograniczona do pacjentów poniżej 18 lat; oś norm Zemel sięga 20 lat. MPH nie otrzymuje pozycji ani centyla na siatce DS, zgodnie z P-MPH-DS; wzrosty rodziców pozostają informacją tekstową.
 
 **Kotwice syntetyczne.** Chłopiec 144 mies., 137,688 cm i 39,001 kg → 50. centyl DS obu miar. Dziewczynka 144 mies., 137,855 cm i 39,053 kg → 50. centyl DS obu miar. Testy wywołują produkcyjne odczyty i generator, obejmują granice 24/36 mies., obie płcie, przełączanie rozpoznania, podgląd/pełny ekran i brak zastępczej siatki. Korekta dotyczy źródła wizualizacji i odczytów interaktywnych; istniejące obliczenia karty pacjenta oraz pliki danych pozostają bez zmian.
+
+### P-DS-ICD10 — wybór Zemel 2015 z rozpoznania w Gabinecie (2026-11-28)
+
+**Reguła wyboru.** Kody `Q90`, `Q90.0`, `Q90.1`, `Q90.2` i `Q90.9` z katalogu ICD-10 uruchamiają istniejącą populację DS. Przy dodawaniu pacjenta, w Leczeniu i w Szybkiej ścieżce lekarz wybiera kod, a interfejs pokazuje wynik tej decyzji przed zapisem. Wyszukiwanie, nieskodowana nazwa rozpoznania i kody innych kategorii nie wybierają populacji DS. Dotychczasowe ręczne ustawienie zespołu Downa w kartotece pozostaje niezależnym wskazaniem. Zamknięcie wpisu nie unieważnia rozpoznania wrodzonego. Korekta lub usunięcie rozpoznania wpływa na przyszłe wizyty według danych kartoteki dostępnych przy ich otwarciu.
+
+**Zakres zapisu.** Nowa wizyta zapamiętuje źródło populacji na podstawie świadomie wprowadzonych danych klinicznych. Bieżący szkic w Szybkiej ścieżce może pokazać Zemel 2015 po potwierdzeniu wyboru, przed zapisem pacjenta. Zapisane wizyty i dokumenty korzystają z własnych danych, także po późniejszej zmianie kartoteki. Jeśli zmiana populacji utworzy różne źródła w dwóch wizytach, porównanie nadal pokazuje zmianę w jednostkach pomiaru zgodnie z istniejącą regułą zgodności skal SDS.
+
+**Źródło, populacja i ograniczenia.** Zemel BS, Pipan M, Stallings VA i wsp., „Growth Charts for Children With Down Syndrome in the United States”, *Pediatrics* 2015;136(5):e1204–e1211, PMID 26504127, DOI [10.1542/peds.2015-1652](https://doi.org/10.1542/peds.2015-1652). Obie płcie, oś wieku od 0 do 240 miesięcy, wzrost/długość i obwód głowy w cm, masa w kg. BMI w kg/m² ma odniesienie Zemel od 24 mies., a przed tym wiekiem obowiązuje istniejąca ocena masy do długości z jej ograniczeniami. Zakresy poszczególnych miar, granica interaktywnego wykresu, tabele, interpolacja i zasady braku wyniku pozostają jak w P-DS-LIVE i GROWTH-LMS-DS. Reguła dotyczy doboru populacji. Same wartości centyli, SDS i ich interpretacja mogą się zmienić przy przejściu na nową populację.
+
+**Przypadek syntetyczny.** Dziewczynka w wieku 144 mies., 137,855 cm i 39,053 kg, nowa wizyta z rozpoznaniem `Q90.9` → źródło Zemel 2015 i około 50. centyla wzrostu i masy według istniejącego silnika. Wcześniejsza wizyta zachowuje zapisane źródło. Wybór innego kodu, np. `J45.9`, bez osobnego wskazania DS zachowuje dotychczasowe reguły populacji ogólnej.
 
 ### P-KREATOR-ZEMEL — adnotacje PRO na istniejących siatkach DS (2026-11-10)
 
@@ -42664,6 +42695,69 @@ podtytuł „Scal kopię konta” (`uo`) i komentarz dopisku podsumowania; `vild
 `vilda_session_bridge.js` 213 → 214, `clcr_record_resources.js` 29 → 30; SW 1.1.543 → 1.1.544 — `npm run
 podbij-wersje`; baza `origin/audyt` `3c1fc748` (po vildaclinic/vilda-calc#978). Bez nowego pliku w pamięci offline.
 
+
+### P-HOME-PATIENT-B1 — natywna Karta pacjenta i ręczny rejestr leczenia (2026-11-18)
+
+**Klasyfikacja:** zmiana funkcjonalna prezentacji i zapisu dokumentacji, bez
+zmiany algorytmu medycznego. Zaakceptowany wariant B1 rozwija małą kartę do
+natywnego widoku pacjenta z siedmioma sekcjami. Status korzysta z dotychczasowych
+wyników, źródeł, jednostek i ocen. Klasy kolorów wzrostu i masy pozostają klasami
+Statusu; BMI i Cole zachowują własne oceny. Obecne moduły GH i otyłości zachowują
+swoje punkty i obliczenia.
+
+Rozpoznanie z opcjonalnym kodem ICD-10 oraz epizod terapii są niezależnymi
+ręcznie wpisanymi dokumentami. Aplikacja nie wyprowadza rozpoznania z BMI,
+preparatu ani programu GH. Zakończenie epizodu nie zamyka rozpoznania. Wpisane
+preparaty, dawki i kontrole są dokumentacją; ten moduł nie ocenia dawkowania
+ani skuteczności dowolnej terapii. Kontrakt: `docs/PATIENT_TREATMENT.md`.
+
+`treatmentContext` jest częścią zaszyfrowanej treści natywnej notatki. Te same
+identyfikatory i powiązania przechodzą przez odczyt, import, backup,
+synchronizację i przeniesienie pacjenta. Zmiana jest odtwarzana z czytelnych
+źródeł `runtime/patient-treatment-v1/` i dokładnych haków
+`tools/patient-treatment-vault-delta.mjs`. Chroniony fragment klinicznego
+obszaru pozostaje niezmieniony; aktualna baza publiczna i historyczny dowód
+integracji są weryfikowane oddzielnie.
+
+Przypadki regresyjne obejmują zapis i ponowny odczyt ręcznego rozpoznania,
+kilka epizodów, zachowanie rozpoznania po zakończeniu terapii, konflikt rewizji,
+nieobsługiwaną wersję, transport kontekstu oraz wygaśnięcie właściciela podczas
+szyfrowania przed utrwaleniem. Testy przeglądarkowe używają wyłącznie fikcyjnych
+sejfów i natywnych aktorów.
+
+### ICD10-PL-CATALOGUE — wyszukiwanie rozpoznań CeZ (2026-11-18)
+
+**Wpływ kliniczny:** nowy wybór kodu i nazwy do dokumentacji, oparty na polskim
+źródle referencyjnym. Nie przypisuje diagnozy na podstawie wyników, nie zmienia
+progów, dawek, centyli, planów ani PDF. Lekarz jawnie wybiera kod; własny opis
+rozpoznania jest zachowany. Zakres to klasyfikacja chorób/stanów ICD-10 PL,
+nie populacyjne normy ani ICD-10-CM. Nie ma jednostek ani przedziałów
+referencyjnych. Właściciel zlecił dodanie katalogu 18.11.2026; końcowy przegląd
+kliniczny źródła i zakresu pozostaje częścią odbioru nowej strony głównej.
+
+Źródło: Centrum e-Zdrowia, Rejestr Systemów Kodowania, zasób 55725,
+ICD-10-2008-PL, stan na **31.03.2021** (historyczne wydanie, data w UI).
+Oficjalny plik XML i jawne warunki CC BY 4.0 oraz ich kopie, SHA256, liczności
+i ograniczenia opisuje [ICD10_CATALOGUE.md](ICD10_CATALOGUE.md). Generator
+rozwija względne kody według struktury XML, zachowuje oznaczenia †/* oraz
+źródłowe nazwy, oddziela zakresy i dodatkowe podziały. Nazwa kategorii jest
+osobnym kontekstem; nie powstają nieudokumentowane synonimy ani nowe kody.
+
+Syntetyczne wejście → wynik produkcyjnej wyszukiwarki: `E119` → pierwsze
+dopasowanie `E11.9`, „Bez powikłań”, kategoria „Cukrzyca insulinoniezależna”;
+`nadcisnienie samoistne` → `I10`, „Nadciśnienie samoistne (pierwotne)”.
+Kod E10.2† zachowuje † po wyborze. Nieobecny kod można jawnie wpisać ręcznie;
+brak dopasowania nie jest oceną prawidłowości kodu. Tekst wyszukiwania nie jest
+zapisywany jako kod; zaznaczenie podpowiedzi i zapis formularza są odrębne.
+
+Testy `icd10-catalogue`, `icd10-search` i `icd10-picker` wywołują produkcyjny
+generator/artefakt/API oraz kontrolkę. E2E używa natywnych aktorów i sejfu
+z fikcyjnymi pacjentami, sprawdzając jawny wybór, zawężanie, klawiaturę,
+zachowanie własnej nazwy, zapis/odczyt i izolację od formularza klinicznego.
+PWA przechowuje pełny katalog i silnik lokalnie; wyszukiwanie nie wysyła
+rozpoznań do usług zewnętrznych. Wyniki weryfikacji technicznej nie oznaczają
+walidacji klinicznej klasyfikacji.
+
 ## Plan z etapami: dowód kroku według chwili zmiany treści dokumentu — najpierw odczyt i porównanie, zapis pola w drugim wydaniu (P-DOWOD-KROKU, 2c, 2026-11-17)
 
 **Zmiana kliniczna: TAK — synchronizacja.** Wzory, progi, jednostki i interpretacje bez zmian. Zmienia się, które
@@ -44526,6 +44620,32 @@ i zmiana w „Porównaniu” liczą się jak dotąd z pomiarów wizyt. Progi bez
   z dziennikiem i bez; ST-8 — DocPro).
 
 **Wdrożenie.** Od razu przy wydaniu; sejf bez zmian. **Cofnięcie** = rewert PR: siatki i analiza znów tylko z wizyt.
+
+### Energia porcji własnego produktu
+
+Lekarz wpisuje nazwę, masę porcji w gramach i wartość energetyczną z etykiety
+w kcal na 100 g. Energia porcji to masa w gramach podzielona przez 100 i
+pomnożona przez wartość z etykiety. Porcja musi mieć dodatnią skończoną masę,
+a wartość z etykiety może wynosić zero. Na przykład 75 g produktu o wartości
+160 kcal/100 g daje 120 kcal. Przeliczenie dotyczy wszystkich grup wieku
+i nie korzysta z populacji odniesienia ani norm zapotrzebowania.
+
+Energia łączna obejmuje produkty katalogowe i wpisy lekarza. Białko, tłuszcz
+i węglowodany dotyczą produktów z danymi w katalogu. Własny wpis ma podaną
+energię bez oszacowania makroskładników. Przeliczenia produktów katalogowych
+korzystają z ich dotychczasowych wartości i jednostek porcji.
+
+## Porównanie dwóch wizyt w zakładce Analiza nowej strony głównej
+
+Karta „Zmiana od poprzedniej wizyty” zestawia wspólne pomiary dwóch odrębnych wizyt jednego pacjenta. Masa, wzrost i obwody są niezależne. BMI wymaga wzrostu i masy z każdej wizyty, a WHR obu obwodów. Różnica masy w procentach odnosi się do masy początkowej. Kategorie BMI dorosłych wyznacza `VildaBmi.kategoriaDorosly`.
+
+Dla dziecka każdy pomiar ma własny wiek i zapisaną siatkę. Wzrost oblicza `VildaSdsWzrostu`, masę funkcja `advHistoryCalcAnthroStatsForSource`, BMI i wskaźnik Cole’a silnik `VildaBmi`. ΔSDS wymaga zgodnej płci, populacji, wybranej siatki i rzeczywistego źródła obu wyników. Werdykt wykorzystuje `VildaTrajectoryAnalysis.pairVerdictInContext` i nakładkę waga–BMI. Kontekst leczenia pochodzi z punktów GH i leczenia otyłości zapisanych w ocenianej wizycie. Kanał rodzicielski wymaga zgodnej siatki wzrostu.
+
+Tempo wzrastania wymaga dwóch potwierdzonych dat pomiarów i co najmniej sześciu ukończonych miesięcy odstępu według progu silnika. `VildaTempoWzrastania` wylicza prędkość z rzeczywistej liczby dni przeliczonej na miesiące przez `VildaDobAge`. Dla populacji DS karta prezentuje tempo opisowo. Daty technicznego zapisu nie służą do obliczania tempa.
+
+Implementacja w `vilda_home_comparison_clinical.js`. Regresje w `tests/unit/home-visit-comparison-clinical.test.mjs` obejmują wizytę z samą masą, BMI i SDS w wieku obu pomiarów, przejście między siatkami, populację DS po 18. roku życia, daty pomiarów i okres leczenia.
+
+Po przeniesieniu wizyty do kosza karta wybiera poprzednią dostępną wizytę według tej samej chronologii klinicznej. W przykładzie z trzema kolejnymi pomiarami 46, 50 i 54 kg usunięcie środkowej wizyty zmienia porównanie ostatniej z +4 kg na +8 kg. Przywrócenie wizyty odtwarza porównanie z pomiarem 50 kg. Regresja obejmuje również dwie wersje zapisu środkowej wizyty (`tests/e2e/home-gabinet-visit-trash.spec.mjs`).
 
 ## Dziennik zdarzeń: odsyłanie wpisów Kosza po zastosowaniu zmiany z innego urządzenia — uśpione (P-ZBIEZNOSC-ZDARZEN, E3-PR0d, SW 1.1.560, `vilda_vault.js` 282, 2026-11-19)
 
@@ -50052,3 +50172,18 @@ i dokumenty bez zmian. Decyzja kliniczna należy do lekarza.
 `vilda_chrome.js` 341 → 342 i `vilda_session_bridge.js` 257 → 258 (wstrzykują pliki z nowym `?v=`), SW 1.1.596 →
 1.1.597 — `npm run podbij-wersje`; baza `origin/audyt` `9d8aa36`. Sejf bez zmian. Łatki zminifikowanego
 `vilda_auth_ui.js`: `docs/ZRODLA_ARTEFAKTOW.md`, „Łatka P-STATUS-DZIENNIK”.
+
+## Uzupełnianie dokumentacji leczenia po synchronizacji z wcześniejszej wersji
+
+Do gałęzi nowej strony głównej przeniesiono regułę zgodności z PR
+[#1065](https://github.com/vildaclinic/vilda-calc/pull/1065). Przy tej samej
+wersji tej samej notatki i zgodności pozostałych pól urządzenie odzyskuje
+brakujący kontekst rozpoznania lub epizodu oraz brakujące przypisanie
+do wizyty. Rewizja i czas zapisania pozostają źródłowe. Wyliczenia, normy
+i interpretacja kliniczna korzystają z dotychczasowych reguł.
+
+Przypadki regresyjne obejmują rozpoznanie i epizod po pełnym pobraniu,
+zaszyfrowaną deltę notatki, zachowanie przypisania zapisanego wcześniej,
+przebieg z odbiorcą znającym już leczenie oraz powtórną synchronizację.
+Zobacz [regułę w dokumentacji leczenia](../PATIENT_TREATMENT.md) i
+`tests/unit/treatment-sync-hydration-vault.test.mjs`.

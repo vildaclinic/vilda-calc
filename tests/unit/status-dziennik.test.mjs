@@ -426,6 +426,31 @@ describe('Karta: sekcja „Pomiar” (Sp_sekcja) — stan wyjściowy, nowsza mas
     expect(x.bledy).toEqual([]);
   });
 
+  it('Gabinet aktualizuje przeniesioną siatkę i zachowuje źródło danych przy tym samym wieku wizyty', () => {
+    const isCurrent = () => true;
+    const x = sekcja(PUNKTY_A.slice(0, 2), { isCurrent });
+    const [, wiek, siatka] = x.host.children;
+    const pomiar = x.host.appendChild(x.doc.createElement('section'));
+    pomiar.setAttribute('data-home-measurement-age-duplicate', '');
+    pomiar.appendChild(siatka);
+    x.host.removeChild(wiek);
+    x.bazowe[1].firstChild.textContent = 'Masa';
+
+    const sluchacz = x.sluchacze[0];
+    expect(sluchacz).toMatchObject({ pid: 'pac-1', ct: siatka, home: true, isCurrent });
+    sluchacz.fn({ punkty: PUNKTY_A });
+    expect(pomiar.children).toEqual([wiek, siatka]);
+    expect(wiek.textContent).toContain('Masa z 12.11.2026 — od pacjenta (Wpisy leczenia).');
+    expect(siatka.getAttribute('data-pomiar')).toBe('szacunek');
+    expect(siatka.children.map((k) => opisKafla(k).wartosc)).toEqual(['162,9 cm', '73,4 kg', '≈ 27,7 kg/m²', '≈ 117,7%']);
+
+    sluchacz.fn({ punkty: PUNKTY_A.slice(0, 2) });
+    expect(pomiar.children).toEqual([siatka]);
+    expect(siatka.children).toEqual(x.bazowe);
+    expect(siatka.getAttribute('data-pomiar')).toBeNull();
+    expect(x.bledy).toEqual([]);
+  });
+
   it('błąd przy rysowaniu kafelków reguły nie psuje Statusu — zostają kafelki wizyty', () => {
     const x = sekcja(PUNKTY_A, { En: () => { throw new Error('centyl'); }, bmi: { bmi: () => { throw new Error('silnik'); } } });
     expect(x.host.children[2].children.map((k) => opisKafla(k).etykieta)).toEqual(['Wzrost', 'Waga']);
@@ -494,7 +519,8 @@ describe('„Leczenie → Przegląd”: kafelek BMI, gdy ostatni wpis nie ma wzr
 
 describe('źródło łatek Karty (vilda_auth_ui.js)', () => {
   it('sekcję „Pomiar” rysuje Sp_sekcja, a gałąź zapasowa jest tą samą instrukcją co dotąd', () => {
-    expect(AUTH).toContain('typeof Sp_sekcja=="function"&&Sp_sekcja({host:Nt,kafelki:At,nota:Gb3,patientId:t,rekord:s,migawka:c,user:m,notatki:GdNotatki,wiekMies:I,wiekDokladny:Gw0,masa:M,wzrost:D,plec:it,zrodlo:h,bmi:Tb,odniesienieDoroslego:SDo,vault:o,xt:xt,et:et,St:St,En:En})||At.length>0&&(Nt.appendChild(e("p",{class:"vilda-patient-section-h",text:"Pomiar"})),Gb3&&Nt.appendChild(e("p",{class:"vilda-patient-age-note",text:Gb3})),Nt.appendChild(e("div",{class:"vilda-patient-stats-grid"},At)));');
+    expect(AUTH).toContain('HomeJournalStatus=i.VildaHomeVisitComparisonModel.latest(t,HomeVisitRows)?.snapshotId===HomeInline.snapshotId;');
+    expect(AUTH).toContain('(!HomePatientRequested||HomeJournalStatus&&["F","K","M"].includes(m.sex))&&typeof Sp_sekcja=="function"&&Sp_sekcja({host:Nt,kafelki:At,nota:Gb3,patientId:t,rekord:s,migawka:c,user:m,notatki:GdNotatki,wiekMies:I,wiekDokladny:Gw0,masa:M,wzrost:D,plec:it,zrodlo:h,bmi:Tb,odniesienieDoroslego:SDo,vault:o,xt:xt,et:et,St:St,En:En,isCurrent:HomePatientRequested?HomePatientIsCurrent:null})||At.length>0&&(Nt.appendChild(e("p",{class:"vilda-patient-section-h",text:"Pomiar"})),Gb3&&Nt.appendChild(e("p",{class:"vilda-patient-age-note",text:Gb3})),Nt.appendChild(e("div",{class:"vilda-patient-stats-grid"},At)));');
   });
 
   it('dane „Przeglądu” niosą wynik reguły tylko wtedy, gdy ostatni wpis nie ma BMI', () => {

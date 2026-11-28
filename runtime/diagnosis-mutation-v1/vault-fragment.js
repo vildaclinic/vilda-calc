@@ -1,13 +1,6 @@
-/* Explicit removal of a diagnosis: one atomic commit of the record and its
- * ordinary note tombstone. Therapy references never cascade on removal.
- *
- * EDITION WITHOUT VISIT DOCUMENTS. The complete layer (the same namespace and
- * paths) is kept on the new-home-page line of the application. It also binds a
- * diagnosis to the visit that recorded it. This application records no visit
- * origin, so every diagnosis here is a general, patient-wide one and a record
- * that names a visit is refused. Apart from DiagnosisMutationOrigin and the
- * absent DiagnosisMutationLock the functions below are the complete layer's
- * text. When the two lines are merged, the complete layer replaces this one. */
+/* Explicit edits and removal of a diagnosis keep its original provenance.
+ * Only a matching open visit may mutate a visit-owned diagnosis. General
+ * diagnoses stay patient-wide. Therapy references never cascade on removal. */
 function DiagnosisMutationFailure(code, message) {
   const error = new Error(message); error.code = 'TREATMENT_' + code; return error;
 }
@@ -15,9 +8,8 @@ function DiagnosisMutationReadonly() {
   return DiagnosisMutationFailure('VISIT_READONLY', 'To rozpoznanie pochodzi z innej wizyty. Otwórz właściwą wizytę, aby zmienić lub usunąć rozpoznanie.');
 }
 function DiagnosisMutationOrigin(note) {
-  // No visit-origin reader exists here: a named visit cannot be verified.
-  if (note && Object.prototype.hasOwnProperty.call(note, 'visitContext')) throw DiagnosisMutationReadonly();
-  return null;
+  try { return EncounterNoteFields(note).visitContext || null; }
+  catch (_) { throw DiagnosisMutationReadonly(); }
 }
 function DiagnosisMutationBinding(original, binding, assertOwner) {
   const origin = DiagnosisMutationOrigin(original.baseNote);
@@ -45,6 +37,10 @@ function DiagnosisMutationWitness(options) {
 }
 function DiagnosisMutationOptions(original, isCurrent) {
   return { isCurrent: isCurrent, diagnosisMutation: { visitContext: DiagnosisMutationOrigin(original.baseNote) } };
+}
+function DiagnosisMutationLock(note, options, remove, action) {
+  if (!DiagnosisMutationWitness(options)) return TreatmentDocumentationLock(note, options, remove, action);
+  return Bzw_podBlokada(note.patientId, action, options);
 }
 async function DiagnosisMutationCheckExisting(next, stored, options, assertCurrent, remove) {
   const witness = DiagnosisMutationWitness(options);

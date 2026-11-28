@@ -39,24 +39,27 @@ describe('G27c — skok dociera tam, gdzie miał', () => {
   it('na samodzielnym docpro dokłada hashchange, gdy hash już był docelowy', () => {
     const i = AUTH_UI.indexOf('function Gr(t,a){');
     expect(i).toBeGreaterThan(0);
-    const gr = AUTH_UI.slice(i, i + 900);
+    const gr = AUTH_UI.slice(i, AUTH_UI.indexOf('function UiIntentBoundary(', i));
     expect(gr).toContain('Qgh==="#/docpro"&&typeof i.Event=="function"&&i.dispatchEvent(new i.Event("hashchange"))');
   });
 
   it('ze strony bez monitora przechodzi na docpro.html, zamiast ustawiać martwy hash', () => {
     const i = AUTH_UI.indexOf('function Gr(t,a){');
-    const gr = AUTH_UI.slice(i, i + 900);
+    const gr = AUTH_UI.slice(i, AUTH_UI.indexOf('function UiIntentBoundary(', i));
     expect(gr).toContain('typeof i.refreshGHTherapyMonitor=="function"');
     expect(gr).toContain('i.location.href="docpro.html"');
   });
 
   it('zapis zamiaru zostaje przed nawigacją — ramka docelowa czyta go z sessionStorage', () => {
     const i = AUTH_UI.indexOf('function Gr(t,a){');
-    const gr = AUTH_UI.slice(i, i + 900);
-    const zapis = gr.indexOf('sessionStorage.setItem("vilda:gh-jump"');
+    const gr = AUTH_UI.slice(i, AUTH_UI.indexOf('function UiIntentBoundary(', i));
+    const zapis = gr.indexOf('await transport.prepare("gh-jump"');
+    const zatwierdzenie = gr.indexOf('if(!receipt.current())');
+    expect(gr).toContain('if(!receipt.current()){receipt.discardExact();return;}');
     const nawigacja = gr.indexOf('Qgb.navigate("docpro",!0)');
     expect(zapis).toBeGreaterThan(0);
-    expect(nawigacja).toBeGreaterThan(zapis);
+    expect(zatwierdzenie).toBeGreaterThan(zapis);
+    expect(nawigacja).toBeGreaterThan(zatwierdzenie);
   });
 
   it('monitor konsumuje zamiar także ze zdarzenia storage z innej ramki', () => {
@@ -94,17 +97,23 @@ describe('G27b — skok mówi reszcie aplikacji, że zmienił się pacjent', () 
 
   it('rozgłasza synchronicznie, przed setTimeout-em odświeżającym monitor', () => {
     const dispatch = MONITOR.indexOf('new window.CustomEvent("vilda:patient-loaded"');
-    const timeout = MONITOR.indexOf('typeof window.refreshGHTherapyMonitor=="function"&&window.refreshGHTherapyMonitor()}catch{}ghJumpLand(n,true)');
-    // ghJumpLand: skok do punktu GH kończy się jak dotąd na pe(ghPointId); zamiar otyłości — w monitorze otyłości.
-    expect(MONITOR).toMatch(/function ghJumpLand\(n,loaded\)\{\n  if\(ghJumpObesity\(n\)\)\{[^\n]*obesityTherapyMonitorSkok[^\n]*return\}\n  pe\(n\.ghPointId\);\n\}/);
+    const timeout = MONITOR.indexOf('typeof window.refreshGHTherapyMonitor==="function"&&window.refreshGHTherapyMonitor()}catch{}ghJumpLand(n,true)');
+    // Punkt GH zachowuje dotychczasowe pe() i opóźnienie. Nowa gałąź
+    // otyłości ma własną, zachowaną do zakończenia autoryzację odbioru.
+    expect(MONITOR).toContain('function ghJumpLand(n){\n  pe(n.ghPointId);\n}');
+    expect(MONITOR).toContain('if(ghJumpObesity(n)){if(!ghJumpLandOwned(claim,true))ghJumpFinish(claim)}\nelse setTimeout(');
+    expect(MONITOR).toContain('Object.assign({},claim.intent.obesity,{patientId:claim.intent.patientId,poWczytaniu:!!loaded})');
     // Bez tej asercji test byłby zielony także wtedy, gdy rozgłoszenia nie ma wcale (indexOf → −1).
     expect(dispatch, 'rozgłoszenie istnieje').toBeGreaterThan(0);
     expect(timeout).toBeGreaterThan(dispatch);
   });
 
-  it('nie rusza zapisu obu magazynów z raty 1', () => {
-    expect(MONITOR).toContain('window.sessionStorage.setItem("vildaCurrentPatientId",n.patientId)');
-    expect(MONITOR).toContain('window._vildaCurrentPatientId=n.patientId');
+  it('korzysta z istniejącego synchronicznego wydawcy obu kontekstów pacjenta', () => {
+    expect(MONITOR).not.toContain('window.sessionStorage.setItem("vildaCurrentPatientId"');
+    expect(MONITOR).not.toContain('window._vildaCurrentPatientId=n.patientId');
+    expect(FIXES).toContain('window._vildaCurrentPatientId=c;try{window.sessionStorage.setItem("vildaCurrentPatientId",c)}');
+    expect(MONITOR).toContain('publisher.isInitialized.call(publisher.init,"custom-fixes:sidebar-menu")===true');
+    expect(MONITOR).toContain('window._vildaCurrentPatientId!==recordPatientId||window.sessionStorage.getItem("vildaCurrentPatientId")!==recordPatientId');
   });
 });
 

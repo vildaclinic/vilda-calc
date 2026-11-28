@@ -38,13 +38,39 @@ function createE2eServiceWorker(source, wersja) {
   // Keep that exact block while trimming unrelated shell assets for these tests.
   const clinicalWorkspace = source.match(/  \/\/ BEGIN CLINICAL WORKSPACE PRECACHE V1[\s\S]*?  \/\/ END CLINICAL WORKSPACE PRECACHE V1/);
   if (!clinicalWorkspace) throw new Error('Test service worker requires the complete clinical workspace precache block.');
-  // The visit UI pack has the same production requirement: its six pinned
+  // The visit/home UI pack has the same production requirement: its pinned
   // URLs must stay in CORE even when this fixture trims unrelated assets.
   const visitPack = source.match(/const VISIT_UI_PRECACHE_PACK = Object\.freeze\((\{[\s\S]*?\})\);/);
   if (!visitPack) throw new Error('Test service worker requires the visit UI precache configuration.');
-  const visitUrls = JSON.parse(visitPack[1]).files.map(file => file.url);
-  if (visitUrls.length !== 6 || new Set(visitUrls).size !== 6)
-    throw new Error('Test service worker requires all six visit UI and ICD-10 catalogue resources.');
+  const expectedVisitPaths = new Set([
+    '/vilda_ui_intents.js',
+    '/vilda_docpro_visit_guard.js',
+    '/vilda_visit_context.js', '/vilda_visit_history_ui.js', '/vilda_visit_history_ui.css',
+    '/vilda_home_workspace.js', '/vilda_home_workspace.css',
+    '/vilda_home_perinatal.js', '/vilda_sga_birth_results.css',
+    '/vilda_home_growth.js', '/vilda_home_growth_views.js', '/vilda_home_growth_views.css', '/vilda_home_growth_charts.js',
+    '/vilda_home_diet.js', '/vilda_home_diet_bmi.css', '/vilda_home_diet.css',
+    '/vilda_home_dialog_history.js', '/vilda_home_patient_data.js', '/vilda_home_patient_note_host.js', '/vilda_home_patient_note_host.css', '/vilda_home_patient.js', '/vilda_home_patient.css',
+    '/vilda_home_patient_native.js', '/vilda_home_patient_native.css', '/vilda_home_patient_native_note.js',
+    '/vilda_patient_treatment_ui.js', '/vilda_patient_treatment_ui.css',
+    '/vilda_icd10_pl_data.js', '/vilda_icd10_search.js', '/vilda_icd10_favorites.js', '/vilda_icd10_picker.js', '/vilda_icd10_picker.css',
+    '/vilda_home_reminders.js', '/vilda_home_reminders.css', '/vilda_home_reminders_runtime.js',
+    '/vilda_home_gabinet.css', '/vilda_home_gabinet_start.css', '/vilda_home_gabinet_quick.js',
+    '/vilda_home_gabinet_start.js', '/vilda_home_encounter.js', '/vilda_home_gabinet.js',
+    '/vilda_home_visit_scene.css', '/vilda_home_visit_detail.css', '/vilda_home_visit_projection.js',
+    '/vilda_home_visit_scene.js', '/vilda_home_visit_detail.js', '/vilda_home_visit_history.js',
+    '/vilda_home_visit_comparison_model.js', '/vilda_home_comparison_clinical.js',
+    '/vilda_home_visit_comparison.js', '/vilda_home_visit_comparison.css',
+    '/vilda_home_tools.css', '/vilda_home_tools.js', '/vilda_home_tools_vitals.js',
+    '/vilda_home_tools_anthropometry.js', '/vilda_home_tools_nutrition.js', '/vilda_home_tools_intake.js',
+  ]);
+  const visitFiles = JSON.parse(visitPack[1]).files;
+  const visitUrls = Array.isArray(visitFiles) ? visitFiles.map(file => file?.url) : [];
+  const visitPaths = visitUrls.map(url => typeof url === 'string' && /^\/[A-Za-z0-9_]+\.(?:js|css)\?v=[1-9][0-9]*$/.test(url)
+    ? url.split('?')[0] : null);
+  if (visitUrls.length !== expectedVisitPaths.size || new Set(visitPaths).size !== expectedVisitPaths.size
+    || visitPaths.some(resource => !expectedVisitPaths.has(resource)))
+    throw new Error(`Test service worker requires exactly the ${expectedVisitPaths.size} versioned UI resources.`);
   const visitCore = visitUrls.map(url => '  ' + JSON.stringify(url) + ',').join('\n');
   const zWersja = wersja && /^[0-9A-Za-z.-]{1,32}$/.test(wersja)
     ? source.replace(/const SW_VERSION = '[^']*';/, `const SW_VERSION = '${wersja}';`)
@@ -104,12 +130,22 @@ const server = http.createServer((request, response) => {
         return;
       }
 
+      let fixture;
+      try {
+        fixture = createE2eServiceWorker(source, requestUrl.searchParams.get('wersja'));
+      } catch (error) {
+        // A fixture contract failure must fail this request, not terminate the
+        // shared E2E server and turn unrelated tests into connection failures.
+        response.writeHead(500, { 'Cache-Control': 'no-store', 'Content-Type': 'text/plain; charset=utf-8' });
+        response.end('Invalid service worker fixture: ' + error.message);
+        return;
+      }
       response.writeHead(200, {
         'Cache-Control': 'no-store',
         'Content-Type': 'text/javascript; charset=utf-8',
         'Service-Worker-Allowed': '/'
       });
-      response.end(createE2eServiceWorker(source, requestUrl.searchParams.get('wersja')));
+      response.end(fixture);
     });
     return;
   }

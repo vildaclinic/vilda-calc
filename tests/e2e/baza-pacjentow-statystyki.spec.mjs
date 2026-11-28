@@ -1,8 +1,9 @@
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import { expect, test } from '../support/test-czas.mjs';
-import { bezPrzewijaniaPoziomego } from '../support/baza-pacjentow-lista.mjs';
+import { BAZA, bezPrzewijaniaPoziomego } from '../support/baza-pacjentow-lista.mjs';
 import { OCZEKIWANE, otworzStatystyki, przygotujStatystyki } from '../support/baza-pacjentow-statystyki.mjs';
+import { shellFrame } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 
 // P-BAZA-STATYSTYKI, etap 1 (decyzja właściciela 2026-11-23): widok „Statystyki” w Bazie pacjentów.
@@ -87,6 +88,72 @@ test('kliknięcie przedziału i wiersza „Brakuje” otwiera listę tych pacjen
   await expect(database.locator('.pt-groupbar .lt')).toHaveText('Grupa ze statystyk: Dziewczęta · 3 osoby');
   expect(await database.locator('.pt-row').evaluateAll((rows) => rows.map((row) => row.dataset.patientId).sort()))
     .toEqual([ids.a, ids.d, ids.f].sort());
+});
+
+test('Gabinet: grupa ze Statystyk otwiera Przegląd, Analizę i Historię bez zmiany karty i pozwala wrócić do Bazy', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__VILDA_HOME_WORKSPACE_PREVIEW__ = true;
+    window.__VILDA_HOME_GABINET_PREVIEW__ = true;
+  });
+  let { frame, database, ids } = await przygotujStatystyki(page);
+  const records = () => frame.evaluate(async patientId => {
+    const visits = await window.VildaVault.getPatientVisits(patientId);
+    const patient = await window.VildaVault.getPatient(patientId);
+    return { visits, snapshots: patient.snapshots, profile: patient.profile || null };
+  }, ids.c);
+  const before = await records();
+  expect(before.visits).toHaveLength(1);
+  const visit = before.visits[0];
+  await otworzStatystyki(database);
+  await expect(kafel(frame, database, 'Pacjenci w bazie').locator('.pt-stat-value')).toHaveText('8');
+  await database.locator('.pt-stat-band[data-band="6-9"]').click();
+  const group = 'Grupa ze statystyk: 6–9 lat · 2 osoby';
+  await expect(database.locator('.pt-groupbar .lt')).toHaveText(group);
+  await database.locator(`.pt-row[data-patient-id="${ids.c}"] .pt-row-open`).click();
+  await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
+  frame = await shellFrame(page);
+  const header = frame.locator('#vhomeGabinetHeader');
+  await expect(header.getByRole('heading', { name: /Cezary/ })).toBeVisible({ timeout: 15_000 });
+  await expect(frame.locator('#vhomePatientOverview > .vilda-auth-card')).toBeVisible();
+  await expect(header.getByRole('tab', { name: 'Przegląd', exact: true })).toHaveAttribute('aria-selected', 'true');
+  expect(await frame.evaluate(id => ({ selected: sessionStorage.getItem('vildaCurrentPatientId'),
+    mode: window.VildaHomeEncounter.state(id).mode, visitId: window.VildaHomeEncounter.state(id).visitId }), ids.c))
+    .toEqual({ selected: ids.c, mode: 'browse', visitId: visit.visitId });
+
+  await header.getByRole('tab', { name: 'Analiza', exact: true }).click();
+  await expect(frame.locator('#height')).toHaveValue(String(visit.payload.user.height));
+  await expect(frame.locator('#weight')).toHaveValue(String(visit.payload.user.weight));
+  await expect(frame.locator('#height')).not.toBeEditable();
+  await expect(frame.locator('#weight')).not.toBeEditable();
+  await header.getByRole('tab', { name: 'Historia wizyt', exact: true }).click();
+  const history = frame.getByRole('tabpanel', { name: 'Historia wizyt', exact: true });
+  await expect(history).toBeVisible();
+  await history.getByRole('button', { name: 'Lista', exact: true }).click();
+  await history.locator(`.vhs-list button[data-visit-id="${visit.visitId}"]`).click();
+  const detail = frame.locator('#vhomeVisitDetail');
+  await expect(detail.locator('.vd-subtitle')).toContainText('Cezary');
+  await expect(detail.locator('.vd-access')).toContainText('Tylko odczyt');
+  await detail.locator('.vhome-dialog-close').click();
+  const analysis = header.getByRole('tab', { name: 'Analiza', exact: true });
+  await analysis.click();
+  await expect(analysis).toBeFocused();
+  await expect(analysis).toHaveAttribute('aria-selected', 'true');
+  expect(await records()).toEqual(before);
+
+  await header.getByRole('button', { name: 'Wróć do: Gabinet', exact: true }).click();
+  await (await visibleChromeMenu(page)).getByRole('button', { name: 'Baza pacjentów', exact: true }).click();
+  frame = await shellFrame(page);
+  database = frame.locator(BAZA);
+  await expect(database).toBeVisible();
+  await otworzStatystyki(database);
+  await database.locator('.pt-stat-band[data-band="6-9"]').click();
+  await expect(database.locator('.pt-groupbar .lt')).toHaveText(group);
+  expect(await database.locator('.pt-row').evaluateAll(rows => rows.map(row => row.dataset.patientId).sort()))
+    .toEqual([ids.c, ids.h].sort());
+  await database.locator('.pt-groupbar button', { hasText: 'Statystyki' }).click();
+  await expect(database).toHaveAttribute('data-view', 'stats');
+  await expect(kafel(frame, database, 'Pacjenci w bazie').locator('.pt-stat-value')).toHaveText('8');
+  expect(await records()).toEqual(before);
 });
 
 // P-BAZA-SZYBKIE (decyzja właściciela 2026-11-24): liczenie rusza samo przy wejściu w „Statystyki”
@@ -324,9 +391,22 @@ test('leczenie otyłości: zmiana masy po 12 tyg. i po 6 mies., progi redukcji, 
     await expect(lek(nazwa).locator('.pt-gh-n')).toHaveText(opis);
     await expect(lek(nazwa).locator('.pt-gh-figure')).toHaveText(liczby);
   }
-  const srodek = async (wiersz, klasa) => wiersz.locator(`line.${klasa}`).evaluate((node) => {
-    const box = node.getBoundingClientRect(); return box.left + box.width / 2;
-  });
+  // An asynchronous statistics refresh can replace an SVG after the locator
+  // resolves. Detached SVG nodes report a zero rectangle; measure its current
+  // rendered replacement rather than treating that transient node as a chart.
+  const srodek = async (wiersz, klasa) => {
+    let value;
+    await expect.poll(async () => {
+      value = await wiersz.locator(`line.${klasa}`).evaluate((node) => {
+        if (!node.isConnected) return null;
+        const plot = node.ownerSVGElement.getBoundingClientRect();
+        if (!plot.width || !plot.height) return null;
+        const box = node.getBoundingClientRect(); return box.left + box.width / 2;
+      });
+      return value;
+    }, { message: 'znacznik bieżącego, wyrenderowanego wykresu' }).not.toBeNull();
+    return value;
+  };
   const saxenda12 = await srodek(lek('Saxenda'), 'pt-gh-dot--before'), saxenda6 = await srodek(lek('Saxenda'), 'pt-gh-dot--first');
   const wegovy12 = await srodek(lek('Wegovy'), 'pt-gh-dot--before'), wegovy6 = await srodek(lek('Wegovy'), 'pt-gh-dot--first');
   expect(saxenda6).toBeGreaterThan(saxenda12);   // −1,0 za −0,5
@@ -336,18 +416,24 @@ test('leczenie otyłości: zmiana masy po 12 tyg. i po 6 mies., progi redukcji, 
 
   // Wykres „każdy pacjent”: h +3,0 (przyrost, nad zerem), d −5,0 i f −12,0 (pod zerem), od najmniejszej redukcji.
   await expect(ob.locator('.pt-ob-tick')).toHaveText(E.podzialka);
-  const wykres = await ob.locator('.pt-ob-fall').evaluate((fall) => {
-    const plot = fall.querySelector('.pt-ob-fall-plot');
-    const zero = plot.querySelector('.pt-ob-zero').getBoundingClientRect().top;
-    const etykieta = Array.from(fall.querySelectorAll('.pt-ob-tick')).find((node) => node.textContent === '0%').getBoundingClientRect();
-    return {
-      zero, zeroEtykieta: etykieta.top + etykieta.height / 2,
-      slupki: Array.from(plot.querySelectorAll('rect')).map((rect) => {
-        const box = rect.getBoundingClientRect();
-        return { przyrost: rect.classList.contains('pt-ob-bar--gain'), lewo: box.left, gora: box.top, dol: box.bottom, wysokosc: box.height };
-      }),
-    };
-  });
+  let wykres;
+  await expect.poll(async () => {
+    wykres = await ob.locator('.pt-ob-fall').evaluate((fall) => {
+      if (!fall.isConnected) return null;
+      const plot = fall.querySelector('.pt-ob-fall-plot'), box = plot.getBoundingClientRect();
+      if (!box.width || !box.height) return null;
+      const zero = plot.querySelector('.pt-ob-zero').getBoundingClientRect().top;
+      const etykieta = Array.from(fall.querySelectorAll('.pt-ob-tick')).find((node) => node.textContent === '0%').getBoundingClientRect();
+      return {
+        zero, zeroEtykieta: etykieta.top + etykieta.height / 2,
+        slupki: Array.from(plot.querySelectorAll('rect')).map((rect) => {
+          const rectBox = rect.getBoundingClientRect();
+          return { przyrost: rect.classList.contains('pt-ob-bar--gain'), lewo: rectBox.left, gora: rectBox.top, dol: rectBox.bottom, wysokosc: rectBox.height };
+        }),
+      };
+    });
+    return wykres;
+  }, { message: 'bieżący, wyrenderowany wykres zmian masy' }).not.toBeNull();
   expect(wykres.slupki.map((slupek) => slupek.przyrost)).toEqual([true, false, false]);
   expect(wykres.slupki[1].lewo).toBeGreaterThan(wykres.slupki[0].lewo);
   expect(wykres.slupki[2].lewo).toBeGreaterThan(wykres.slupki[1].lewo);

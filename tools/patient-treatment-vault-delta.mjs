@@ -4,7 +4,6 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { restoreDiagnosisMutationBaseline } from './diagnosis-mutation-vault-delta.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const BASE = 'efa04516546c0070d4b8240ba6b48baec40f804568360d785a8a059e11fe69cf';
@@ -49,8 +48,6 @@ export function applyPatientTreatmentDelta(source, repository = ROOT) {
   return source;
 }
 export function restorePatientTreatmentBaseline(source, repository = ROOT) {
-  // The diagnosis-removal layer wraps this one and is reduced first.
-  source = restoreDiagnosisMutationBaseline(source, repository);
   if (!source.includes(START)) return source;
   const { manifest, hooks } = definition(repository);
   if (digest(source) !== manifest.integratedVaultSHA256) fail('unexpected generated image');
@@ -61,7 +58,8 @@ export function restorePatientTreatmentBaseline(source, repository = ROOT) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
   if (!args.length) {
-    const source = restoreDiagnosisMutationBaseline(readFileSync(resolve(ROOT, 'vilda_vault.js'), 'utf8'));
+    const { restoreVisitTrashBaseline } = await import('./visit-trash-vault-delta.mjs');
+    const source = restoreVisitTrashBaseline(readFileSync(resolve(ROOT, 'vilda_vault.js'), 'utf8'));
     if (applyPatientTreatmentDelta(restorePatientTreatmentBaseline(source)) !== source) fail('round trip differs');
     process.stdout.write('Patient treatment: readable model, scoped actors and exact vault delta verified.\n');
   } else if (args.length === 3 && args[0] === '--rebuild') {

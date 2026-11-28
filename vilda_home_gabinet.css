@@ -1,0 +1,534 @@
+/* Shared header for the two tabs. Native form nodes stay in their original
+ * container so the clinical, persistence and chart owners keep their identity. */
+html:has([data-vhome-screen]) { scrollbar-gutter: stable; }
+html:not(.vilda-embedded):has(.main-content[data-vhome-screen]) {
+  --gb-brand-bottom: var(--chrome-layout-header-height,calc(var(--vilda-safe-top) + var(--chrome-strip-height) + var(--border-hairline)));
+}
+html:not(.vilda-embedded):has(.main-content[data-vhome-screen]) > body.liquid-ios26 {
+  padding-top: var(--gb-brand-bottom);
+}
+html:not(.vilda-embedded):has(.main-content[data-vhome-screen]) > body > header {
+  position: fixed !important;
+  top: var(--vilda-safe-top) !important;
+  inset-inline: var(--vilda-safe-left) var(--vilda-safe-right);
+}
+/* A solid masthead masks the scrolling patient record on standalone pages. */
+html:not(.vilda-embedded):has(.main-content:is([data-vhome-screen="overview"],[data-vhome-screen="analysis"],[data-vhome-screen="history"])) > body > header {
+  background: #fff !important;
+}
+@media (min-width: 992px) {
+  html:not(.vilda-embedded,.vilda-phone):has(.main-content[data-vhome-screen]) body.vilda-header-menu .chrome-chips {
+    right: var(--space-16px);
+  }
+}
+@media (min-width: 1400px) {
+  html.vilda-form-layout:not(.vilda-embedded,.vilda-shell-embedded,.vilda-phone):has(.main-content[data-vhome-screen]) body.has-sidebar > .desktop-layout {
+    grid-template-columns: var(--chrome-sidebar-width) minmax(0, 1fr);
+    padding-inline-end: var(--chrome-form-gap);
+  }
+  html:not(.vilda-embedded,.vilda-shell-embedded):has(.main-content[data-vhome-screen]) body > .desktop-layout > .decor-sidebar {
+    display: none;
+  }
+  html.vilda-form-layout:not(.vilda-embedded,.vilda-shell-embedded):has(.main-content[data-vhome-screen]) body.has-sidebar > footer.site-footer {
+    margin-inline-end: 0;
+  }
+}
+[data-vhome-screen="history"] #vhomePatientOverview,
+[data-vhome-screen] #vhomeGabinet[hidden],
+#vhomeGabinet [hidden],
+#gbWorkspaceHeader [hidden],
+[data-vhome-screen]:not([data-vhome-screen="analysis"],[data-vhome-screen="rapid"]) > #vhomeGabinetAnalysis,
+[data-vhome-screen] .vhome-visit-heading,
+[data-vhome-screen] #vhomeAnalysisHeading,
+[data-vhome-screen] #vhomePatientCard { display: none !important; }
+
+#vildaLoadChoiceModal[hidden] { display: none !important; }
+
+#vhomeGabinet, #gbWorkspaceHeader { color: #23444c; font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; min-width: 0; }
+#vhomeGabinetHeader, #vhomePatientOverview, #vhomeVisitHistory { width: 100%; min-width: 0; box-sizing: border-box; }
+.main-content[data-vhome-screen] {
+  --gb-inset-start: max(var(--mobile-dock-side-gap,.75rem),calc(env(safe-area-inset-left,0px) + .35rem));
+  --gb-inset-end: max(var(--mobile-dock-side-gap,.75rem),calc(env(safe-area-inset-right,0px) + .35rem));
+}
+[data-vhome-screen]:not([data-vhome-screen="start"]) > #vhomeGabinet,
+[data-vhome-screen] > #gbWorkspaceHeader {
+  box-sizing: border-box;
+  padding-inline: var(--gb-inset-start) var(--gb-inset-end);
+}
+#gbWorkspaceHeader { --gb-patient-header-surface: #f3f6f6; display: flow-root; }
+html.vilda-fixed-gabinet-header {
+  --gb-workspace-top: calc(var(--gb-brand-bottom,0px) + var(--chrome-form-gap,12px));
+  scroll-padding-top: calc(var(--gb-workspace-top) + var(--gb-workspace-header-height));
+  overscroll-behavior-y: none;
+}
+html.vilda-fixed-gabinet-header [data-vhome-screen] > #gbWorkspaceHeader {
+  position: fixed;
+  top: var(--gb-workspace-top);
+  left: var(--gb-workspace-left);
+  width: var(--gb-workspace-width);
+  z-index: var(--z-dropdown);
+  background: var(--vhome-workspace-background,var(--bg));
+  box-shadow: 0 calc(-1 * var(--chrome-form-gap,12px)) var(--vhome-workspace-background,var(--bg));
+}
+html.vilda-fixed-gabinet-header [data-vhome-screen] > #gbWorkspaceHeader:has(> #vhomeGabinetHeader:not([hidden])) {
+  background: var(--gb-patient-header-surface);
+}
+/* Keep content in flow even though the navigation belongs to the viewport. */
+html.vilda-fixed-gabinet-header .main-content[data-vhome-screen]::before {
+  content: '';
+  display: block;
+  block-size: calc(var(--gb-workspace-header-height) + var(--gb-compact-trail-gap,0px));
+}
+@media (min-width: 992px) {
+  html.vilda-form-layout:not(.vilda-embedded):not(.vilda-shell-embedded):not(.vilda-phone) .main-content[data-vhome-screen] {
+    --gb-inset-start: var(--space-4px);
+    --gb-inset-end: var(--space-4px);
+  }
+  html.vilda-form-layout:not(.vilda-embedded):not(.vilda-shell-embedded):not(.vilda-phone) .main-content[data-vhome-screen] > #vhomeGabinetAnalysis {
+    padding-inline: var(--gb-inset-start) var(--gb-inset-end);
+  }
+}
+/* The desktop shell already reserves the right gutter outside the frame. */
+html.vilda-form-host-desktop .main-content[data-vhome-screen] {
+  --gb-inset-start: calc(var(--chrome-form-gap) + var(--space-4px));
+  --gb-inset-end: var(--space-4px);
+}
+html.vilda-form-host-desktop .main-content[data-vhome-screen] > #vhomeGabinetAnalysis {
+  padding-inline: var(--gb-inset-start) var(--gb-inset-end) !important;
+}
+[data-vhome-screen] :is(#calcForm, #vhomeMainCards) { gap: var(--space-12px); }
+[data-vhome-screen] :is(#vhomeMainCards, #vhomeVisitComparison, #vhomeOtherTools) { margin-block: var(--space-12px); }
+/* The patient header has two native rows: navigation/actions, then identity/tabs. */
+:is(#vhomeGabinetHeader,#gbEntryHeader) { font: 1rem/1.52 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }
+#vhomeGabinetHeader {
+  --gb-patient-header-end: var(--space-0-75);
+  --gb-visit-ink: #214a54;
+  --gb-visit-muted: #49636a;
+  --gb-visit-teal: #007c84;
+  --gb-visit-border: #c9dcdf;
+  margin-bottom: var(--gb-patient-header-end);
+}
+#vhomeGabinetHeader :is(.gb-header-top,.gb-person-line,.gb-patient-tabs,button),
+:is(#vhomeGabinetHeader,#gbEntryHeader) .gb-breadcrumb { display: flex; align-items: center; }
+:is(#vhomeGabinetHeader .gb-header-top,#gbEntryHeader) {
+  justify-content: space-between; gap: var(--space-0-5); margin-bottom: var(--space-0-55);
+}
+#vhomeGabinetHeader .gb-header-top { margin-bottom: .12rem; }
+#gbEntryHeader { display: flex; align-items: center; min-height: var(--brand-logo-size); }
+#gbEntryHeader .gb-breadcrumb { width: 100%; min-height: var(--brand-logo-size); }
+:is(#gbEntryHeader,#vhomeGabinetHeader) .gb-breadcrumb { align-self: start; }
+:is(#vhomeGabinetHeader,#gbEntryHeader) .gb-breadcrumb { gap: var(--space-0-45); margin: 0; padding: 0; background: transparent; color: #557078; font-size: .91rem; }
+:is(#vhomeGabinetHeader,#gbEntryHeader) button {
+  box-sizing: border-box; width: auto; margin: 0; padding: var(--space-0-5) var(--space-1); gap: var(--space-0-45);
+  font: inherit; font-weight: 630; cursor: pointer;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  transition: none !important;
+}
+:is(#vhomeGabinetHeader,#gbEntryHeader) button svg { flex: 0 0 18px; }
+:is(#vhomeGabinetHeader,#gbEntryHeader) button:is(:hover,:active,._pressed) { transform: none !important; }
+#vhomeGabinetHeader button { transform: none !important; }
+:is(#vhomeGabinetHeader,#gbEntryHeader) :is(.gb-breadcrumb,.gb-patient-tabs) button {
+  background: transparent !important; border: 0 !important; border-radius: 0 !important;
+  box-shadow: none !important;
+}
+:is(#vhomeGabinetHeader,#gbEntryHeader) .gb-breadcrumb button {
+  display: inline-flex; align-items: center; min-height: var(--brand-logo-size);
+  padding: 0 .12rem; gap: var(--space-0-4); color: #006e75 !important; font-weight: 620;
+}
+:is(#vhomeGabinetHeader,#gbEntryHeader) .gb-breadcrumb button svg { width: 16px; height: 20px; flex-basis: 16px; }
+:is(#vhomeGabinetHeader,#gbEntryHeader) .gb-breadcrumb > svg, #gbEntryHeader [data-entry-separator] svg { width: 14px; height: 20px; flex-shrink: 0; }
+#gbEntryHeader [data-entry-separator] { display: inline-flex; align-items: center; }
+#gbEntryHeader .gb-breadcrumb [hidden] { display: none !important; }
+#vhomeGabinetHeader .gb-person-line {
+  display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center;
+  gap: var(--space-0-65) var(--space-1); border-bottom: var(--border-hairline) solid #cbdcde;
+}
+#vhomeGabinetHeader .gb-identity { min-width: 0; overflow-wrap: anywhere; }
+/* In an app pane, vw excludes the shell's rails. The title scales with the
+ * full window, just as it does on the standalone patient workspace. */
+html.vilda-embedded.vilda-form-host-desktop #vhomeGabinetHeader { --gb-shell-width: calc(100vw + var(--chrome-sidebar-width)); }
+#vhomeGabinetHeader h1 { margin: 0; color: #183f47; font-size: clamp(1.4rem,calc(var(--gb-shell-width,100vw) * .019),1.9rem); font-weight: 690; line-height: 1.15; letter-spacing: -.035em; text-align: start; }
+#vhomeGabinetHeader .gb-visit-summary {
+  display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-0-65); row-gap: .24rem;
+  margin-block: .28rem .12rem; color: var(--gb-visit-muted); font-size: .9375rem; line-height: 1.35;
+}
+#vhomeGabinetHeader .gb-identity-meta { margin: 0; font-size: inherit; line-height: inherit; color: inherit; }
+#vhomeGabinetHeader .gb-identity-meta:empty { display: none; }
+#vhomeGabinetHeader .gb-visit-context {
+  display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-0-5); row-gap: var(--space-0-35);
+  min-width: 0; margin: 0; color: var(--gb-visit-muted); font-size: inherit; line-height: inherit;
+}
+#vhomeGabinetHeader :is(.gb-visit-source,.gb-readonly-badge) { display: inline-flex; align-items: center; gap: .36rem; }
+#vhomeGabinetHeader .gb-visit-source { min-height: 0; white-space: nowrap; }
+#vhomeGabinetHeader .gb-visit-source time { color: var(--gb-visit-ink); font-weight: 680; font-variant-numeric: tabular-nums; }
+#vhomeGabinetHeader .gb-readonly-badge {
+  padding: .12rem var(--space-0-4); border: var(--border-hairline) solid #e6ca94; border-radius: .35rem;
+  background: #fff3db; color: #754806; font-size: .875rem; font-weight: 650; white-space: nowrap;
+}
+#userSection #vhomeVisitFields { display: contents; }
+#userSection #vhomeVisitFields:disabled :is(input, select) {
+  opacity: 1; color: var(--text); -webkit-text-fill-color: var(--text); background-color: var(--card);
+}
+#vhomeGabinetHeader .gb-card-actions {
+  --gb-action-icon-size: 1.05rem;
+  display: flex; align-items: center; justify-self: end; flex: 0 0 auto; gap: var(--space-0-5); width: auto; min-width: 0;
+}
+#vhomeGabinetHeader .gb-card-actions button {
+  min-width: 0; height: 44px; min-height: 44px; justify-content: center; padding: var(--space-0-45) .72rem; line-height: 1.25;
+  border: var(--border-hairline) solid var(--gb-visit-border) !important; border-radius: var(--radius-8) !important;
+  background: var(--bg) !important; color: #116971 !important; box-shadow: none !important;
+  font-size: .875rem; font-weight: 650; text-align: center; white-space: nowrap;
+}
+#vhomeGabinetHeader .gb-card-actions button svg { width: var(--gb-action-icon-size); height: var(--gb-action-icon-size); flex: 0 0 var(--gb-action-icon-size); }
+#vhomeGabinetHeader .gb-card-actions .gb-primary { display: grid; grid-template-columns: minmax(0,1fr); background: var(--gb-visit-teal) !important; color: #fff !important; border-color: var(--gb-visit-teal) !important; }
+/* Reserve the widest label so switching between New and Save keeps the row stable. */
+#vhomeGabinetHeader .gb-action-copy { grid-area: 1 / 1; display: flex; align-items: center; justify-content: center; min-width: 0; column-gap: inherit; }
+#vhomeGabinetHeader .gb-action-reserve { visibility: hidden; pointer-events: none; }
+#vhomeGabinetHeader .gb-action-reserve::before { content: ''; flex: 0 0 var(--gb-action-icon-size); }
+#vhomeGabinetHeader .gb-action-reserve::after { content: attr(data-longest); }
+#vhomeGabinetHeader .gb-card-actions button:hover:not(:disabled) { background: #edf5f5 !important; border-color: #a6c8cc !important; }
+#vhomeGabinetHeader .gb-card-actions .gb-primary:hover:not(:disabled) { background: #006a72 !important; border-color: #006a72 !important; }
+#vhomeGabinetHeader .gb-card-actions button:disabled { opacity: .58; cursor: default; }
+#vhomeGabinetHeader .gb-patient-nav { align-self: end; min-width: 0; margin-top: 0; border-bottom: 0; }
+#vhomeGabinetHeader .gb-patient-tabs { min-width: 0; gap: var(--space-0-5); }
+#vhomeGabinetHeader .gb-visit-actions { position: relative; }
+#vhomeGabinetHeader #gbVisitActions {
+  display: grid; gap: .15rem; position: absolute; inset-block-start: calc(100% + .38rem); inset-inline-end: 0;
+  z-index: var(--z-dropdown); width: max-content; max-width: calc(100vw - 2rem); padding: .32rem;
+  background: var(--bg); border: var(--border-hairline) solid var(--gb-visit-border); border-radius: .65rem;
+  box-shadow: 0 10px 22px #163f4927;
+}
+#vhomeGabinetHeader #gbVisitActions button { width: 100%; min-height: 44px; justify-content: flex-start; border-color: transparent !important; font-size: .9375rem; text-align: start; }
+#vhomeGabinetHeader #gbVisitActions .gb-patient-actions {
+  display: grid; gap: .15rem; margin-top: .2rem; padding-top: .28rem; border-top: var(--border-hairline) solid #dbe7e7;
+}
+#vhomeGabinetHeader #gbVisitActions .gb-action-group-label { padding: .2rem .72rem; color: #4a666e; font-size: .875rem; font-weight: 650; }
+#vhomeGabinetHeader #gbVisitActions [data-trash-visit] { color: var(--danger-strong) !important; }
+#vhomeGabinetHeader #gbVisitActions [data-trash-visit]:hover:not(:disabled) { background: var(--danger-bg) !important; }
+#vhomeGabinetHeader .gb-patient-tabs button { min-height: 44px; justify-content: center; color: #566f75 !important; border-bottom: var(--border-pro) solid transparent !important; white-space: nowrap; }
+#vhomeGabinetHeader .gb-patient-tabs button[aria-selected="true"] { color: #006b72 !important; border-bottom-color: #00838b !important; }
+:is(#vhomeGabinetHeader,#gbEntryHeader) button:focus-visible { outline: var(--border-pro) solid #00727b; outline-offset: 2px; }
+#vhomeGabinet .vhome-gabinet-message:empty { display: none; }
+#vhomeGabinet .vhome-gabinet-message { padding: var(--space-0-6); margin-block: var(--space-0-5); }
+.vvisit-gabinet .vvisit-body { display: flex; flex-direction: column; }
+.vvisit-gabinet .vvisit-list {
+  display: flex; align-items: center; flex: 0 0 auto; gap: 0; max-height: none;
+  padding: var(--space-1) 1.15rem var(--space-0-8); border: 0; border-bottom: var(--border-hairline) solid var(--vvisit-line);
+  isolation: isolate; overflow: auto hidden; scrollbar-width: thin;
+}
+.vvisit-dialog.vvisit-gabinet .vvisit-list .vvisit-visit {
+  position: relative; flex: 0 0 10.25rem; align-items: flex-start; justify-content: center;
+  min-height: 5.25rem; margin: 0 -.3rem 0 0; padding: var(--space-0-65) 1.05rem;
+  border: var(--border-hairline) solid #cadadc !important; border-radius: var(--radius-4) var(--radius-11) var(--radius-6) var(--radius-6) !important;
+  background: linear-gradient(105deg,#fff 70%,#f0f5f4) !important;
+  box-shadow: 1px 3px 5px #1a495019 !important;
+  transform: perspective(850px) rotateY(-10deg) scale(var(--paper-scale,.952));
+  transform-origin: left bottom;
+  transition: transform 300ms cubic-bezier(.2,.75,.22,1), box-shadow 300ms, border-color 300ms !important;
+}
+.vvisit-gabinet .vvisit-visit:first-child { --paper-scale: 1; }
+.vvisit-gabinet .vvisit-visit:nth-child(2) { --paper-scale: .988; }
+.vvisit-gabinet .vvisit-visit:nth-child(3) { --paper-scale: .976; }
+.vvisit-gabinet .vvisit-visit:nth-child(4) { --paper-scale: .964; }
+.vvisit-gabinet .vvisit-visit::after {
+  content: ''; position: absolute; inset: 0 0 auto auto; width: .8rem; height: .8rem;
+  border-radius: 0 var(--radius-9) 0 3px; background: linear-gradient(45deg,#d9e6e6 48%,#fff 52%);
+}
+.vvisit-dialog.vvisit-gabinet .vvisit-list .vvisit-visit[aria-pressed="true"] {
+  z-index: 2; transform: translateY(-3px); border-color: #5aa7aa !important;
+  box-shadow: inset 0 -2px #007c82,1px 4px 8px #1a495020 !important;
+}
+@media (hover: hover) {
+  .vvisit-dialog.vvisit-gabinet .vvisit-list .vvisit-visit:hover { z-index: var(--z-range-marker); transform: translateY(-5px); }
+}
+.vvisit-gabinet .vvisit-detail { flex: 1 1 auto; }
+.vvisit-gabinet .vvisit-documents { margin-block: var(--space-1-25); }
+.vvisit-gabinet .vvisit-documents h4 { margin: 0 0 var(--space-0-4); }
+.vvisit-gabinet .vvisit-documents ul { padding-inline-start: 1.35rem; margin: 0; }
+.vvisit-gabinet .vvisit-documents li { margin-block: var(--space-0-4); overflow-wrap: anywhere; }
+.vvisit-gabinet .vvisit-documents li p { white-space: pre-line; }
+@media (prefers-reduced-motion: reduce) {
+  .vvisit-dialog.vvisit-gabinet .vvisit-list .vvisit-visit { transition: none !important; }
+}
+@media (max-width: 700px), (max-height: 500px) {
+  #vhomeGabinetHeader .gb-person-line { grid-template-columns: minmax(0,1fr); row-gap: var(--space-0-3); }
+  #vhomeGabinetHeader .gb-card-actions { justify-content: end; gap: .32rem; }
+  #vhomeGabinetHeader .gb-header-top .gb-breadcrumb { min-width: 0; }
+  #vhomeGabinetHeader .gb-header-top .gb-breadcrumb > :not(button) { display: none; }
+  #vhomeGabinetHeader .gb-card-actions .gb-visit-actions > button { padding-inline: .48rem; }
+  #vhomeGabinetHeader #gbVisitActions { inset-inline-start: auto; inset-inline-end: -5.6rem; max-width: min(16rem,calc(100vw - 1.6rem)); }
+  #vhomeGabinetHeader .gb-visit-summary { font-size: .875rem; column-gap: var(--space-0-55); }
+  #vhomeGabinetHeader .gb-visit-context { column-gap: var(--space-0-4); }
+}
+@media (max-width: 640px) {
+  #gbEntryHeader { margin-bottom: var(--space-0-35); }
+}
+@media (max-width: 420px) {
+  #vhomeGabinetHeader .gb-card-actions button { gap: var(--space-0-3); padding-inline: .36rem; }
+}
+/* The same complete patient header stays pinned in all three patient views. */
+@media (max-width: 640px), (max-height: 500px) {
+  [data-vhome-screen]:has(> #gbWorkspaceHeader > #vhomeGabinetHeader:not([hidden])) {
+    --gb-compact-trail-gap: 0px;
+  }
+  #vhomeGabinetHeader .gb-patient-tabs { gap: 0; }
+  #vhomeGabinetHeader .gb-patient-tabs button { flex: 1; padding-inline: var(--space-0-25); }
+  #vhomeGabinetHeader .gb-patient-tabs button svg { display: none; }
+}
+@media (max-width: 380px) {
+  :is(#vhomeGabinetHeader .gb-header-top,#gbEntryHeader) { gap: var(--space-0-25); }
+  :is(#vhomeGabinetHeader,#gbEntryHeader) .gb-breadcrumb { gap: .2rem; }
+  :is(#vhomeGabinetHeader,#gbEntryHeader) .gb-breadcrumb button svg { display: none; }
+}
+@media (max-width: 340px) {
+  :is(#vhomeGabinetHeader .gb-header-top,#gbEntryHeader) { min-height: 2.8rem; }
+  #vhomeGabinetHeader .gb-header-top .gb-breadcrumb button { max-width: 100%; text-align: start; line-height: 1.25; white-space: normal; }
+  #vhomeGabinetHeader .gb-header-top .gb-breadcrumb button span { min-width: 0; overflow-wrap: anywhere; }
+  #vhomeGabinetHeader .gb-card-actions { --gb-action-icon-size: .875rem; }
+  #vhomeGabinetHeader .gb-card-actions button:is([data-home-encounter],[data-visit-actions]) {
+    gap: var(--space-0-25); padding-inline: var(--space-0-25);
+  }
+  #vhomeGabinetHeader .gb-patient-tabs button {
+    flex: 1 1 auto; min-width: 0; padding-inline: .12rem; line-height: 1.2;
+    white-space: normal; overflow-wrap: anywhere;
+  }
+}
+
+.vilda-home-workspace #vhomeVisitTrashConfirm { width: min(35rem, calc(100% - 1.25rem)); height: auto; max-height: calc(var(--vhome-dialog-viewport-height, 100dvh) - 1.5rem); }
+html.vilda-home-workspace #vhomeVisitTrashConfirm .vhome-dialog-apply { background: var(--danger-strong) !important; color: var(--bg) !important; }
+:is(#vhomeVisitTrashConfirm,#vhomeVisitTrash) .vhome-dialog-body { overflow-wrap: anywhere; }
+:is(#vhomeVisitTrashConfirm,#vhomeVisitTrash) .vhome-dialog-body h3 { margin: 0; color: var(--text-heading); }
+:is(#vhomeVisitTrashConfirm,#vhomeVisitTrash) .vht-meta { color: var(--text-muted); }
+#vhomeVisitTrashConfirm .vht-visit { margin: var(--space-4px) 0; font-weight: 600; }
+#vhomeVisitTrash .vht-list { margin: var(--space-16px) 0 0; padding: 0; list-style: none; }
+#vhomeVisitTrash .vht-list li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-12px); padding: var(--space-14px) 0; border-top: var(--border-hairline) solid var(--line); }
+#vhomeVisitTrash .vht-list li div { display: grid; gap: var(--space-4px); }
+#vhomeVisitTrash .vht-list span { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+#vhomeVisitTrash .vht-list button { width: auto; min-height: 44px; margin: 0; padding: var(--space-8px) var(--space-14px); color: var(--primary) !important; background: var(--bg) !important; border: var(--border-hairline) solid var(--line) !important; border-radius: var(--radius-8) !important; box-shadow: none !important; }
+
+/* Rapid intake uses the same clinical form and result cards as a saved visit. */
+#gbRapidHeader h1 { margin: var(--space-4px) 0 var(--space-16px); color: var(--text-heading); font: 680 clamp(1.5rem,2.1vw,2rem)/1.18 Inter,system-ui,sans-serif; text-align: start; }
+[data-rapid-save], [data-rapid-receipt][hidden], [data-vhome-screen="rapid"] #userSection :is(.vhome-form-actions, label:has(#dobInput), #dobClear),
+[data-vhome-screen="rapid"] #userSection label:has(#firstName,#lastName) > span[style],
+[data-vhome-screen="rapid"] #userSection .vhome-card-heading > span,
+[data-rapid-saved] #userSection .vhome-form-content,
+[data-rapid-saved] #vhomeGabinetAnalysis :is(.vhome-main-cards,#vhomeOtherTools) { display: none !important; }
+[data-vhome-screen="rapid"] #userSection [data-rapid-save] { display: block !important; width: 100%; margin-top: var(--space-16px); }
+.gb-rapid-button, #gbRapidMatches button {
+  min-height: 44px; width: auto; box-sizing: border-box; padding: var(--space-10px) var(--space-16px); margin: 0;
+  color: var(--primary) !important; background: var(--card) !important; border: var(--border-hairline) solid var(--line) !important;
+  border-radius: var(--radius-8) !important; font: 620 1rem/1.3 Inter,system-ui,sans-serif; box-shadow: none !important;
+}
+.gb-rapid-button.gb-rapid-primary { background: var(--primary) !important; border-color: var(--primary) !important; color: white !important; }
+.gb-rapid-button:focus-visible, #gbRapidMatches button:focus-visible { outline: var(--border-emphasis) solid var(--primary); outline-offset: 2px; }
+[data-rapid-receipt] { padding: var(--space-20px); color: var(--text); }
+[data-rapid-receipt] :is(h2,h3,dd) { margin: 0; color: var(--text-heading); text-align: start; }
+[data-rapid-receipt] h2 { font-size: 1.22rem; }
+[data-rapid-receipt] h3 { margin-top: var(--space-16px); font-size: 1.08rem; }
+[data-rapid-receipt] p { margin: var(--space-6px) 0; }
+[data-rapid-receipt] dl { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--space-12px); padding-block: var(--space-14px); border-block: var(--border-hairline) solid var(--line); }
+[data-rapid-receipt] dl > div:has([data-rapid-diagnosis]) { grid-column: 1 / -1; }
+[data-rapid-receipt] dt { color: var(--text-muted); }
+[data-rapid-receipt] dd { font-size: 1.13rem; font-weight: 650; }
+.gb-receipt-actions, .gb-match-actions { display: flex; flex-wrap: wrap; gap: var(--space-8px); }
+.gb-receipt-actions button { flex: 1 1 12rem; }
+#gbRapidMatches {
+  width: min(34rem,calc(100% - 2rem)); max-height: calc(100dvh - 2rem); box-sizing: border-box;
+  padding: var(--space-20px); border: var(--border-hairline) solid var(--line); border-radius: var(--radius-11);
+  background: var(--card); color: var(--text); box-shadow: var(--shadow); font: 1rem/1.5 Inter,system-ui,sans-serif;
+}
+#gbRapidMatches::backdrop { background: rgb(18 42 49 / 36%); }
+#gbRapidMatches h2 { margin: 0; color: var(--text-heading); font-size: 1.22rem; text-align: start; }
+#gbRapidMatches p { margin: var(--space-8px) 0 var(--space-16px); }
+.gb-match-list { display: grid; gap: var(--space-6px); margin-bottom: var(--space-18px); }
+#gbRapidMatches .gb-match-list button { width: 100%; text-align: start; overflow-wrap: anywhere; }
+.gb-match-list small { display: block; margin-top: var(--space-4px); color: var(--text-muted); font-weight: 440; }
+
+/* Registration uses the directory's form in the main workspace. */
+[data-vhome-screen="registration"] > #vhomeGabinet {
+  box-sizing: border-box;
+  padding-block: var(--space-4px) var(--space-2-5);
+}
+html.vilda-form-host-desktop [data-vhome-screen="registration"] > #vhomeGabinet {
+  padding-inline: clamp(var(--space-1-5),3.5vw,4rem);
+}
+#vhomeGabinetRegistration {
+  --gb-registration-ink: var(--hc-text,#1c4148);
+  --gb-registration-muted: var(--hc-muted,#516b72);
+  --gb-registration-line: var(--hc-border,#d4e2e4);
+  --gb-registration-brand: #007c84;
+  width: 100%;
+  max-width: 75rem;
+  min-width: 0;
+  margin-inline: auto;
+  color: var(--gb-registration-ink);
+  font: 1rem/1.52 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+html.vilda-embedded.vilda-form-host-desktop #vhomeGabinetRegistration {
+  --gb-registration-viewport: calc(100vw + var(--chrome-sidebar-width));
+}
+#vhomeGabinetRegistration *, #vhomeGabinetRegistration *::before, #vhomeGabinetRegistration *::after { box-sizing: border-box; }
+#vhomeGabinetRegistration .gb-registration-heading { margin-block-end: 1.15rem; }
+#vhomeGabinetRegistration .gb-registration-form button {
+  width: auto;
+  appearance: none;
+  color: var(--gb-registration-ink) !important;
+  background: var(--bg) !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  transform: none !important;
+  transition: none !important;
+  font: inherit;
+  font-weight: 600;
+}
+#gbRegistrationTitle {
+  margin: 0;
+  color: var(--text-heading);
+  font-size: clamp(1.5rem,calc(var(--gb-registration-viewport,100vw) * .021),2rem);
+  font-weight: 660;
+  line-height: 1.17;
+  letter-spacing: -.035em;
+  text-align: start;
+}
+#vhomeGabinetRegistration .gb-registration-form { display: grid; gap: var(--space-1); margin: 0; }
+#vhomeGabinetRegistration .gb-registration-type-line {
+  display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-0-6) var(--space-1-2);
+}
+#vhomeGabinetRegistration .gb-registration-choice {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+#vhomeGabinetRegistration :is(.gb-registration-label,.gb-registration-field > span) {
+  width: auto;
+  margin: 0 0 var(--space-0-4);
+  padding: 0;
+  color: var(--gb-registration-ink);
+  font-size: .9375rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+#vhomeGabinetRegistration .gb-registration-label { position: static; background: transparent; }
+#vhomeGabinetRegistration .gb-registration-options {
+  display: inline-flex; gap: .22rem; max-width: 100%; padding: .2rem;
+  border: var(--border-hairline) solid var(--gb-registration-line); border-radius: .65rem;
+  background: #edf4f4;
+}
+#vhomeGabinetRegistration .gb-registration-options button {
+  display: grid;
+  place-items: center;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  padding: var(--space-0-35) 1.05rem;
+  border: var(--border-hairline) solid transparent !important;
+  border-radius: .45rem !important;
+  background: transparent !important;
+  color: var(--gb-registration-muted) !important;
+  white-space: nowrap;
+}
+#vhomeGabinetRegistration .gb-registration-options button[aria-pressed="true"] {
+  border-color: var(--hc-module-btn-active-border,#b7d1d4) !important;
+  background: var(--bg) !important;
+  color: #006d73 !important;
+  box-shadow: 0 1px 3px #16394012 !important;
+}
+#vhomeGabinetRegistration .gb-registration-hint {
+  margin: var(--space-0-6) 0 0;
+  color: var(--gb-registration-muted);
+  font-size: .9375rem;
+  line-height: 1.5;
+}
+#vhomeGabinetRegistration .gb-registration-type-line > .gb-registration-hint {
+  margin: 0;
+  padding-block-end: var(--space-0-65);
+  font-size: 1rem;
+}
+#vhomeGabinetRegistration .gb-registration-grid {
+  display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--space-1);
+}
+#vhomeGabinetRegistration .gb-registration-card {
+  min-width: 0;
+  padding: clamp(var(--space-1),2.25vw,var(--space-1-5));
+  border: var(--hc-card-border-width,var(--border-hairline)) solid var(--gb-registration-line);
+  border-radius: var(--radius-16);
+  background: var(--bg);
+  box-shadow: 0 2px 8px #23484b06;
+}
+#vhomeGabinetRegistration .gb-registration-card h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .28rem var(--space-0-7);
+  margin: 0 0 var(--space-1);
+  color: var(--gb-registration-ink);
+  font-size: 1.22rem;
+  font-weight: 660;
+  line-height: 1.35;
+  letter-spacing: -.025em;
+}
+#vhomeGabinetRegistration .gb-registration-card h2 small {
+  color: var(--gb-registration-muted); font-size: .875rem; font-weight: 450; letter-spacing: normal;
+}
+#vhomeGabinetRegistration .gb-registration-fields {
+  display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--space-0-9);
+}
+#vhomeGabinetRegistration :is(.gb-registration-wide,[data-external="true"] .gb-registration-contact) {
+  grid-column: 1 / -1;
+}
+#vhomeGabinetRegistration .gb-registration-field { display: flex; flex-direction: column; min-width: 0; margin: 0; }
+#vhomeGabinetRegistration .gb-registration-field :is(input,textarea) {
+  width: 100%; min-width: 0; min-height: 44px; margin: 0; padding: .58rem .72rem;
+  border: var(--hc-card-border-width,var(--border-hairline)) solid var(--hc-input-border,#b9cdd1) !important;
+  border-radius: var(--radius-8) !important;
+  background: var(--bg) !important;
+  color: var(--gb-registration-ink) !important;
+  box-shadow: none !important;
+  font: inherit; line-height: 1.4;
+}
+#vhomeGabinetRegistration .gb-registration-field textarea { resize: vertical; }
+#vhomeGabinetRegistration .gb-registration-field [aria-invalid="true"] { border-color: #a43830 !important; }
+#vhomeGabinetRegistration :is(input,textarea,button):focus-visible {
+  outline: var(--hc-focus-width,var(--border-pro)) solid var(--hc-focus-color,#21878c);
+  outline-offset: 3px;
+}
+#vhomeGabinetRegistration .gb-registration-actions {
+  display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-0-65);
+}
+#vhomeGabinetRegistration .gb-registration-actions button {
+  min-width: 7rem; min-height: 2.8rem; margin: 0; padding: .57rem var(--space-1-1);
+  border: var(--border-hairline) solid var(--hc-module-btn-border,#c4d6d8) !important;
+  border-radius: var(--radius-10) !important;
+}
+#vhomeGabinetRegistration .gb-registration-actions button:hover:not(:disabled) { border-color: #41888b !important; }
+#vhomeGabinetRegistration .gb-registration-actions .gb-registration-primary {
+  border-color: var(--gb-registration-brand) !important;
+  background: var(--gb-registration-brand) !important;
+  color: var(--bg) !important;
+}
+#vhomeGabinetRegistration .gb-registration-actions .gb-registration-primary:hover:not(:disabled) {
+  background: #006a72 !important;
+}
+#vhomeGabinetRegistration .gb-registration-error { margin: 0; color: #9d342f; font-weight: 550; }
+#vhomeGabinetRegistration .gb-registration-error:empty { display: none; }
+@media (max-width: 760px) {
+  #vhomeGabinetRegistration .gb-registration-grid { grid-template-columns: 1fr; gap: var(--space-0-7); }
+  #vhomeGabinetRegistration .gb-registration-type-line { align-items: start; flex-direction: column; }
+  #vhomeGabinetRegistration .gb-registration-type-line > .gb-registration-hint { padding: 0; }
+}
+@media (max-width: 450px) {
+  #vhomeGabinetRegistration .gb-registration-fields { gap: var(--space-0-7) var(--space-0-55); }
+  #vhomeGabinetRegistration .gb-registration-contact .gb-registration-field { grid-column: 1 / -1; }
+  #vhomeGabinetRegistration .gb-registration-actions button { flex: 1 1 0; }
+  #vhomeGabinetRegistration .gb-registration-options { min-width: min(12rem,100%); }
+}
+@media (forced-colors: active) {
+  #vhomeGabinetRegistration .gb-registration-options button[aria-pressed="true"] { border-color: Highlight !important; }
+}

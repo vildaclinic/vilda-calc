@@ -116,6 +116,12 @@ async function wizytaPierwsza(page, punkty) {
 
 async function nowyPomiar(page, pid) {
   await page.evaluate(() => window.clearAllData());
+  // „Wyczyść” kończy pracę zadaniem odroczonym setTimeout(0): powiadamia pola o zmianie, a to czyści kartę
+  // spożycia (resetIntakeCard). W przeglądarce zadanie wykonuje się, zanim lekarz zdąży cokolwiek kliknąć.
+  // Zegar testowy (test-czas.mjs) pod obciążeniem opóźnia timery o sekundy; spóźnione czyszczenie kasowało
+  // wtedy wiersze historii w karcie spożycia już PO wczytaniu pacjenta (pełna regresja PR #1100, odłamek 6/8;
+  // na `audyt` to samo przy spowolnieniu procesora ×4). Kolejny timer 0 ms stoi w kolejce za tamtym.
+  await page.evaluate(() => new Promise((gotowe) => { setTimeout(gotowe, 0); }));
   await page.evaluate((id) => window.VildaAuthUI.showPatientCard(id, (r) => { if (r) window.applyLoadedData(r); }, null), pid);
   await expect.poll(() => page.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().ready)).toBe(true);
   await page.getByRole('button', { name: 'Wczytaj tego pacjenta' }).click();

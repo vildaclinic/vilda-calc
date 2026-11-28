@@ -286,10 +286,14 @@ describe('tabela czasów i ten zestaw e2e', () => {
     for (const s of wartosci) expect(Number.isFinite(s) && s >= 0).toBe(true);
   });
 
+  // Test sprawdza pełność i rozłączność podziału, nie jego szybkość. Poprawianie podziału to
+  // przeszukiwanie lokalne, którego czas rośnie z liczbą plików: przy 713 plikach podział na 3 odłamki
+  // trwał ok. 2 s, przy 747 (nowa strona główna) ok. 8 s — tuż pod domyślnym limitem 10 s, który
+  // wolniejszy runner CI przekraczał (przebieg PR #1100). Stąd jawny limit z zapasem.
   it.each([3, 4, 8])('podział wszystkich plików e2e z dysku na %i odłamki jest pełny i rozłączny', (n) => {
     const odlamki = podziel(szacujCzasy(naDysku.map((n) => ({ plik: n, testy: 1 })), czasy.pliki), { odlamki: n });
     expect(odlamki.flatMap((o) => o.pliki.map((p) => p.plik)).sort()).toEqual(naDysku);
-  });
+  }, 60_000);
 
   it('plik tabeli leży tam, gdzie go szuka skrypt', () => {
     expect(fs.existsSync(PLIK_CZASOW)).toBe(true);
@@ -322,6 +326,9 @@ describe('tabela czasów i ten zestaw e2e', () => {
       const baza = wybierzPlikiPR(widziane, 'HEAD', repo).map((p) => p.plik);
       expect(baza).toContain('application.spec.mjs');
       expect(baza).toContain('pwa.spec.mjs');
+      expect(baza).toContain('home-gabinet-rapid.spec.mjs');
+      expect(baza).toContain('home-gabinet-overview.spec.mjs');
+      expect(baza).toContain('home-gabinet-visit-trash.spec.mjs');
       expect(baza).not.toContain('pomin.spec.mjs');
       expect(wybierzPlikiPR(widziane, 'HEAD^', repo).map((p) => p.plik)).toEqual([...baza, ...nowe]);
       expect(() => wybierzPlikiPR(widziane.slice(0, -1), 'HEAD^', repo)).toThrow(/zmiana\.spec\.mjs/);
@@ -334,6 +341,25 @@ describe('tabela czasów i ten zestaw e2e', () => {
 describe('CI dzieli e2e tym podziałem', () => {
   const ci = fs.readFileSync(path.join(korzen, '.github/workflows/ci.yml'), 'utf8');
   const browser = ci.split('\n  browser:\n')[1]?.split('\n  lab_chart_webkit:\n')[0];
+  const webkit = ci.split('\n  lab_chart_webkit:\n')[1]?.split('\n  browser-summary:\n')[0];
+
+  it('obejmuje obie gałęzie docelowe i porównuje PR z jego rzeczywistym pierwszym rodzicem', () => {
+    expect(ci).toContain('pull_request:\n    branches: [audyt, agent/nowa-strona-glowna]');
+    expect(ci).toContain('          - audyt\n          - agent/nowa-strona-glowna');
+    expect(ci).toContain("BAZA: ${{ github.event_name == 'pull_request' && 'HEAD^1' || format('origin/{0}', inputs.baza_pr || 'audyt') }}");
+    expect(ci).toContain('run: node tests/scripts/prepare-published-precache-history.mjs');
+  });
+
+  it('zachowuje osobny WebKit Gabinetu i jego udział w wymaganym statusie przeglądarek', () => {
+    expect(webkit).toContain("BAZA_E2E: ${{ github.event_name == 'pull_request' && 'HEAD^1' || format('origin/{0}', inputs.baza_pr || 'audyt') }}");
+    expect(webkit).toContain('export BAZA_WEBKIT_PR="$BAZA_E2E"');
+    expect(webkit).toContain('npm run test:e2e -- --config playwright.lab-chart-webkit.config.mjs');
+    expect(ci).toContain('needs: [browser, lab_chart_webkit]');
+    expect(ci).toContain('test "${{ needs.lab_chart_webkit.result }}" = "success"');
+    const config = fs.readFileSync(path.join(korzen, 'playwright.lab-chart-webkit.config.mjs'), 'utf8');
+    expect(config).toContain("name: 'home-gabinet-webkit'");
+    expect(config).toContain('grep: /@gabinet-webkit\\b/');
+  });
 
   it('odłamki biorą listę plików z odlamki-e2e.mjs przez --test-list, nie z --shard', () => {
     expect(browser).not.toMatch(/--shard=/);
@@ -348,7 +374,7 @@ describe('CI dzieli e2e tym podziałem', () => {
       { shard: [1, 2, 3], pelny: [false] }
     ]);
     expect(browser).toContain('name: E2E odłamek ${{ matrix.shard }}/${{ strategy.job-total }}');
-    expect(browser).toContain("BAZA_E2E: ${{ github.event_name == 'pull_request' && 'HEAD^1' || 'origin/audyt' }}");
+    expect(browser).toContain("BAZA_E2E: ${{ github.event_name == 'pull_request' && 'HEAD^1' || format('origin/{0}', inputs.baza_pr || 'audyt') }}");
     expect(browser).toContain('if [ "$PELNY_E2E" = false ]; then\n            opcje+=(--baza="$BAZA_E2E")');
   });
 });

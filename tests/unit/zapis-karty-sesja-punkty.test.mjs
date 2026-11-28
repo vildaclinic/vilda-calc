@@ -28,6 +28,7 @@
 //   P0   po 1. listPatientsForUser — dwie karty „Testowy Jan7” bez daty urodzenia, zapis bez daty (okno „Który to
 //        pacjent?” ustawione).
 //   P1   po 1. decrypt w Bpz_zapis poza Bpz_sekcja (nagłówek karty z listy), jak P0.
+//   P2   po odczycie zapisanych rewizji kartotek, przed porównaniem imienników.
 //   P4   po 1. getPatientForUser (rekord karty, pierwszy krok pod blokadą karty) — zapis istniejącej karty.
 //   P7   po 3. decrypt w Bpz_sekcja (głowa karty) — formularz z baselinePayload bez wiersza dopisanego na innym
 //        urządzeniu (okno konfliktu ustawione).
@@ -44,6 +45,7 @@
 // Czerwone na audycie sprzed zmiany (sprawdzone na 2af9de53 i c209fa6b): P0, P1, P4, P7, P8, P10, P11, P12, P13 oraz S1 i S2.
 // Zielone na audycie sprzed zmiany: K (każdy punkt).
 import { afterEach, describe, expect, it } from 'vitest';
+import { restoreRapidVisitBaseline } from '../../tools/rapid-visit-vault-delta.mjs';
 import { naglowek, sprzatnij, urzadzenie, wynik, wytnijFunkcje, zrodlo } from './sesja-zapisu-uprzaz.mjs';
 
 afterEach(() => sprzatnij());
@@ -60,6 +62,7 @@ const SCENARIUSZE = {
   async imiennicy(d) {
     await d.v.savePatient(naglowek(7, { dob: null }), { dedup: false });
     await d.v.savePatient(naglowek(7, { dob: null, wzrost: 121 }), { dedup: false });
+    d.win.__VILDA_HOME_GABINET_PREVIEW__ = true;
     const okno = d.oknoTozsamosci({ odpowiedz: { akcja: 'nowy' } });
     return { pid: null, okno, zapisz: () => d.v.savePatient(naglowek(7, { dob: null, wzrost: 140 }), {}) };
   },
@@ -84,6 +87,7 @@ const SCENARIUSZE = {
 
 // Kroki magazynu konta A od wejścia do zapisu do wskazanego punktu (włącznie).
 const LISTA = ['listPatientsForUser(A)'];
+const LISTA_Z_KARTOTEKA = [...LISTA, 'listPatientNotesForUser(A)'];
 const REKORD = [...LISTA, 'getPatientForUser(A)'];
 const GLOWA = [...REKORD, 'getPatientForUser(A)', 'listSnapshotsForUser(A)'];
 const WERSJA = [...GLOWA, 'putSnapshotForUser(A)'];
@@ -98,7 +102,9 @@ const PUNKTY = [
   { id: 'P0', opis: 'po 1. odczycie listy kart (listPatientsForUser) przy imiennikach', scen: 'imiennicy', rodzaj: 'magazyn',
     dop: { metoda: 'listPatientsForUser', konto: 'A' }, kroki: LISTA, wA: 'bez-zmian', kontrola: { isNew: true, pytania: ['tozsamosc(A)'] } },
   { id: 'P1', opis: 'po 1. odszyfrowaniu nagłówka z listy (decrypt w Bpz_zapis poza Bpz_sekcja)', scen: 'imiennicy', rodzaj: 'krypto',
-    dop: { metoda: 'decrypt', wStosie: /Bpz_zapis/, bezStosu: /Bpz_sekcja/ }, kroki: LISTA, wA: 'bez-zmian', kontrola: { isNew: true, pytania: ['tozsamosc(A)'] } },
+    dop: { metoda: 'decrypt', wStosie: /Bpz_zapis/, bezStosu: /Bpz_sekcja/ }, kroki: LISTA_Z_KARTOTEKA, wA: 'bez-zmian', kontrola: { isNew: true, pytania: ['tozsamosc(A)'] } },
+  { id: 'P2', opis: 'po odczycie rewizji kartotek na potrzeby dopasowania imienników', scen: 'imiennicy', rodzaj: 'magazyn',
+    dop: { metoda: 'listPatientNotesForUser', konto: 'A' }, kroki: LISTA_Z_KARTOTEKA, wA: 'bez-zmian', kontrola: { isNew: true, pytania: ['tozsamosc(A)'] } },
   { id: 'P4', opis: 'po 1. odczycie rekordu karty (getPatientForUser) pod blokadą karty', scen: 'istniejaca', rodzaj: 'magazyn',
     dop: { metoda: 'getPatientForUser', konto: 'A', ktory: 1 }, kroki: REKORD, wA: 'bez-zmian', kontrola: { isNew: false, wersje: 2 } },
   { id: 'P7', opis: 'po 3. odszyfrowaniu w Bpz_sekcja (głowa karty) przy formularzu z obcym wierszem w karcie', scen: 'konflikt', rodzaj: 'krypto',
@@ -261,7 +267,9 @@ describe('P-SESJA-ZAPISU: strażnik źródła sejfu (vilda_vault.js)', () => {
 
   it('S2: rdzeń Bpz_zapisWSesji — Bpz_pilnuj(Bpz_s) przy każdym await I().put…, po Bz1 i nadaniu tożsamości wizyty, na początku Bpz_sekcja i przed Bcommit_remember → Bzu_zapamietaj; 12 wstawek', () => {
     expect(src.includes('async function Bpz_zapisWSesji('), 'rdzeń zapisu Bpz_zapisWSesji w vilda_vault.js').toBe(true);
-    const rdzen = wytnijFunkcje(src, 'Bpz_zapisWSesji');
+    // The ordinary save retains its original guard at every write. Reverse only
+    // the hash-verified rapid-intake hooks to check that branch independently.
+    const rdzen = wytnijFunkcje(restoreRapidVisitBaseline(src), 'Bpz_zapisWSesji');
 
     const zapisy = wszystkie(rdzen, /await\s+I\(\)\.(put\w*)\(\s*b\s*,\s*PatientClinicalWriteValue\(\s*b\s*,[^)]*\)\s*\)\s*;/);
     expect(zapisy.map((m) => m[1]), 'zapisy magazynu w rdzeniu').toEqual(expect.arrayContaining(['putSnapshotForUser', 'putPatientForUser']));
@@ -296,5 +304,19 @@ describe('P-SESJA-ZAPISU: strażnik źródła sejfu (vilda_vault.js)', () => {
     expect(rdzen, 'po asynchronicznym ustaleniu tożsamości wizyty ponownie sprawdzamy sesję przed szyfrowaniem i zapisem')
       .toContain('t=await Bvisit_save(t,s,Bc0,new Date().toISOString());Bpz_pilnuj(Bpz_s);');
     expect(wszystkie(rdzen, /Bpz_pilnuj\(\s*Bpz_s\s*\)\s*;/).length, 'liczba sprawdzeń sesji w rdzeniu').toBe(12);
+  });
+
+  it('S3: zapis z Szybkiej ścieżki jest otoczony tymi samymi strażnikami sesji', () => {
+    const rdzen = wytnijFunkcje(src, 'Bpz_zapisWSesji');
+    expect(rdzen).toContain(PILNUJ + 'if(!n.rapidVisit)await I().putSnapshotForUser(b,PatientClinicalWriteValue(b,w));' + PILNUJ);
+    const warunek = PILNUJ + 'if(n.rapidVisit){';
+    const poczatek = rdzen.indexOf(warunek);
+    expect(poczatek).toBeGreaterThan(-1);
+    const otwarcie = poczatek + warunek.length - 1;
+    const koniec = domknijKlamre(rdzen, otwarcie);
+    const transakcja = rdzen.slice(otwarcie + 1, koniec);
+    expect(wszystkie(transakcja, /\bawait\b/)).toHaveLength(1);
+    expect(transakcja.trimEnd()).toMatch(/await adapter\.commitRapidVisitForUser\(b,PatientClinicalWriteValue\(b,\{[^{}]*assertCurrent:n\.rapidVisit\.assertCurrent\}\)\);$/);
+    expect(rdzen.slice(koniec + 1)).toMatch(/^else await I\(\)\.putPatientForUser\(b,PatientClinicalWriteValue\(b,u\)\);Bpz_pilnuj\(Bpz_s\);/);
   });
 });

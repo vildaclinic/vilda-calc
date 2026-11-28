@@ -1,10 +1,11 @@
+import { restoreVisitTrashBaseline } from '../../tools/visit-trash-vault-delta.mjs';
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 import { existingNoteUpdateSource, existingNoteCommitAnchor, existingNoteCommitReplacement, existingNoteExportAnchor, existingNoteExportReplacement, existingNoteRemoveExportAnchor, existingNoteRemoveExportReplacement, existingNoteDeleteReplacement, unpatchExistingNoteDeleteWriter, patchVaultExistingNote } from '../../tools/patch-vault-existing-note.mjs';
 import { applyPatientTreatmentDelta, restorePatientTreatmentBaseline } from '../../tools/patient-treatment-vault-delta.mjs';
-import { applyDiagnosisMutationDelta } from '../../tools/diagnosis-mutation-vault-delta.mjs';
-import { applyTreatmentSyncHydrationDelta } from '../../tools/treatment-sync-hydration-vault-delta.mjs';
+import { applyDiagnosisMutationDelta, restoreDiagnosisMutationBaseline } from '../../tools/diagnosis-mutation-vault-delta.mjs';
+import { applyTreatmentSyncHydrationDelta, restoreTreatmentSyncHydrationBaseline } from '../../tools/treatment-sync-hydration-vault-delta.mjs';
 
 // The actual encrypted vault and its storage adapter, isolated in memory.
 // No existing account, browser storage, patient data, or remote service is used.
@@ -302,19 +303,17 @@ describe('Klirens — conditional update of one existing canonical note', () => 
 
   it('reproduces the narrow artifact addition and is idempotent', () => {
     const deployed = readFileSync(new URL('../../vilda_vault.js', import.meta.url), 'utf8');
-    // Treatment adds reviewed owner guards to these same actors. Its exact
-    // hash-pinned layer must round-trip before the original generator proves
-    // the unchanged historical note mutation; arbitrary changes still fail.
-    // The diagnosis-removal and sync-hydration layers wrap treatment and are reduced with it.
-    const artifact = restorePatientTreatmentBaseline(deployed);
+    const beforeDiagnosis = restoreDiagnosisMutationBaseline(restoreTreatmentSyncHydrationBaseline(deployed));
+    const treatmentImage = restoreVisitTrashBaseline(beforeDiagnosis);
+    const artifact = restorePatientTreatmentBaseline(treatmentImage);
     const removeStart = artifact.indexOf(existingNoteDeleteReplacement), removeEnd = artifact.indexOf('async function ts(', removeStart);
     const removeBlock = artifact.slice(removeStart, removeEnd);
     const prior = artifact.replace(existingNoteUpdateSource, '').replace(existingNoteExportReplacement, existingNoteExportAnchor).replace(existingNoteRemoveExportReplacement, existingNoteRemoveExportAnchor).replace(existingNoteCommitReplacement, existingNoteCommitAnchor).replace(removeBlock, unpatchExistingNoteDeleteWriter(removeBlock));
     expect(patchVaultExistingNote(prior)).toBe(artifact);
     expect(patchVaultExistingNote(artifact)).toBe(artifact);
-    const layers = image => applyTreatmentSyncHydrationDelta(applyDiagnosisMutationDelta(applyPatientTreatmentDelta(image)));
-    expect(layers(patchVaultExistingNote(prior))).toBe(deployed);
-    expect(layers(patchVaultExistingNote(artifact))).toBe(deployed);
+    expect(applyPatientTreatmentDelta(patchVaultExistingNote(prior))).toBe(treatmentImage);
+    expect(applyPatientTreatmentDelta(patchVaultExistingNote(artifact))).toBe(treatmentImage);
+    expect(applyTreatmentSyncHydrationDelta(applyDiagnosisMutationDelta(beforeDiagnosis))).toBe(deployed);
     expect(() => patchVaultExistingNote('unrelated artifact')).toThrow(/Expected one vault anchor/);
   });
 });
@@ -440,5 +439,30 @@ describe('Klirens — create-once acknowledgement without an unsafe upsert retry
     dev.vault.lock();
     await expect(dev.vault.savePatientNoteOnce(payload)).rejects.toThrow(/Zaloguj/);
     expect(await dev.adapter.getPatientNoteForUser(dev.uid, payload.id)).toBeUndefined();
+  });
+});
+
+describe('source visit of a clinical note or result', () => {
+  it('keeps the source visit encrypted, immutable and distinct from the sample date, including after transport', async () => {
+    const first = await device(), second = await device();
+    const legacy = await measurement(first);
+    const origin = {version:1,visitId:globalThis.crypto.randomUUID(),clinicalDateISO:'2026-11-03'};
+    const other = {...origin,visitId:globalThis.crypto.randomUUID()};
+    const payload = newOncePayload(legacy,{category:'wynik-badania',visitContext:origin});
+    const {id} = await first.vault.savePatientNoteOnce(payload);
+    expect((await first.vault.getPatientNote(id)).visitContext).toEqual(origin);
+    expect(JSON.stringify(await first.adapter.getPatientNoteForUser(first.uid,id))).not.toContain(origin.visitId);
+    expect(await first.vault.savePatientNoteOnce({...payload,visitContext:other})).toMatchObject({saved:false,reason:'conflict'});
+    await expect(first.vault.savePatientNote({...payload,visitContext:other})).rejects.toThrow(/wizyty/);
+    await expect(first.vault.savePatientNote({...legacy,visitContext:origin})).rejects.toThrow(/wizyty/);
+    await expect(first.vault.savePatientNoteOnce({...payload,id:id+'-other',visitContext:{...origin,clinicalDateISO:'2026-02-30'}})).rejects.toThrow(/powiązanie/);
+    await first.vault.savePatientNote({id,patientId:legacy.patientId,body:'Uzupełniono wynik.'});
+    await sync(second,first);
+    expect(await second.vault.getPatientNote(id)).toMatchObject({visitContext:origin,clinicalDateISO:payload.clinicalDateISO});
+    const portable = await first.vault.exportPatientEnvelope(legacy.patientId);
+    await first.vault.removePatientNote(id);
+    await first.vault.importPatientFromEnvelope(portable);
+    expect(await first.vault.getPatientNote(id)).toMatchObject({visitContext:origin,clinicalDateISO:payload.clinicalDateISO});
+    expect(await first.vault.getPatientNote(legacy.id)).not.toHaveProperty('visitContext');
   });
 });

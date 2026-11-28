@@ -1,0 +1,96 @@
+html:not([data-home-file-restore]) :is(#restoreStateBtn, #prevSummaryWrap) {
+  display: none !important;
+}
+
+.vilda-home-preview-badge {
+  display: block;
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: calc(100% - 24px);
+  margin: 12px;
+  padding: 8px 12px;
+  border: 1px solid #b5d9d7;
+  border-radius: 8px;
+  background: #f4fbfa;
+  color: #185f60;
+  font: 500 13px/1.4 system-ui, sans-serif;
+  text-decoration: none;
+}
+.vilda-home-preview-badge:focus-visible { outline: 3px solid #087f82; outline-offset: 3px; }
+
+#vildaHomePreviewExample {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin: 0 0 16px;
+  padding: 16px 20px;
+  border: 1px solid #b5d9d7;
+  border-radius: 12px;
+  background: #f4fbfa;
+  color: #233c40;
+  font: 16px/1.5 system-ui, sans-serif;
+}
+#vildaHomePreviewExample > div { min-width: 0; }
+#vildaHomePreviewExample strong { display: block; font-weight: 650; }
+#vildaHomePreviewExample p { margin: 6px 0 0; }
+#vildaHomePreviewExample [role="status"]:empty { display: none; }
+#vildaHomePreviewOpenExample {
+  flex: 0 0 auto;
+  width: auto;
+  min-height: 46px;
+  margin: 0;
+  padding: 10px 16px;
+  border: 1px solid #087f82;
+  border-radius: 9px;
+  background: #087f82;
+  color: white;
+  font: 600 16px/1.5 system-ui, sans-serif;
+  cursor: pointer;
+}
+#vildaHomePreviewOpenExample:focus-visible { outline: 3px solid #087f82; outline-offset: 3px; }
+#vildaHomePreviewOpenExample:disabled { opacity: .6; cursor: wait; }
+
+.vilda-preview-access {
+  width: min(820px, 100%);
+  margin-inline: auto;
+  padding: clamp(24px, 4vw, 44px);
+  font-size: 17px;
+  line-height: 1.65;
+}
+.vilda-preview-access h1 { margin: 4px 0 20px; font-size: clamp(26px, 4vw, 36px); }
+.vilda-preview-access__eyebrow { margin: 0; color: #526b70; font-size: 15px; }
+.vilda-preview-access__status { padding: 16px 20px; border: 1px solid #b5d9d7; border-radius: 12px; background: #f4fbfa; color: #185f60; font-weight: 600; }
+.vilda-preview-access__actions { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-block: 28px; }
+.vilda-preview-access__actions a { display: flex; align-items: center; justify-content: center; min-height: 54px; padding: 12px 18px; border: 1px solid #087f82; border-radius: 10px; background: #087f82; color: white; text-align: center; text-decoration: none; font-weight: 600; }
+.vilda-preview-access__actions a + a { background: white; color: #087f82; }
+.vilda-preview-access__actions a:focus-visible { outline: 3px solid #087f82; outline-offset: 3px; }
+.vilda-preview-access__note { color: #526b70; font-size: 15px; }
+
+#vildaHomePreviewBoot {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: #f5f8f8;
+  color: #233c40;
+  font: 16px/1.6 system-ui, sans-serif;
+}
+
+#vildaHomePreviewBoot > div {
+  width: min(480px, 100%);
+  padding: 28px;
+  border: 1px solid #d7e3e2;
+  border-radius: 18px;
+  background: white;
+}
+
+#vildaHomePreviewBoot strong { display: block; margin-bottom: 8px; font-size: 21px; }
+#vildaHomePreviewBoot p { margin: 0; }
+#vildaHomePreviewBoot button { margin-top: 18px; padding: 10px 16px; border: 0; border-radius: 8px; background: #087f82; color: white; font: inherit; cursor: pointer; }
+@media (max-width: 600px) {
+  #vildaHomePreviewExample { flex-direction: column; align-items: stretch; gap: 12px; padding: 14px; }
+  .vilda-preview-access__actions { grid-template-columns: 1fr; }
+}

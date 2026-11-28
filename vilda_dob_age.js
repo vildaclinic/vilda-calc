@@ -583,9 +583,16 @@
 
   /* Wiek pomiaru, gdy formularz pokazuje odtworzony zapis; inaczej null i działa wiek na dziś. */
   function pomiarOdtworzony(iso) {
-    if (!trybPomiaru()) return null;
     var rekord = rekordWczytany();
-    if (!pomiarNiezmieniony(rekord)) return null;
+    var encounter = w.VildaVisitContext?.homeEncounterState?.();
+    if (encounter) {
+      if (encounter.mode === 'new' || rekord?.visit?.visitId !== encounter.visitId) return null;
+      // Changing an old height or weight corrects that same measurement. Keep
+      // the recorded age; its technical save timestamp cannot establish age in days.
+      var user = Object.assign({}, rekord.user, {measuredAtISO: encounter.sourceMeasurementDate});
+      return wiekPomiaru({user: user}, iso);
+    }
+    if (!trybPomiaru() || !pomiarNiezmieniony(rekord)) return null;
     return wiekPomiaru(rekord, iso);
   }
 
@@ -612,12 +619,28 @@
        z konstrukcji). Wiek wpisany ręcznie daty nie dostaje — mógł opisywać inny dzień. */
   function readMeasuredAtISO(teraz) {
     var dzis = dzisLokalnie(teraz || null);
+    var encounter = w.VildaVisitContext?.homeEncounterState?.();
+    if (encounter) {
+      var hasMeasurement = ['weight', 'height', 'waistCm', 'hipCm'].some(function (id) {
+        return liczbaZZapisu(wartoscPola(id)) > 0;
+      });
+      if (!hasMeasurement) return null;
+      // Correcting an older visit cannot date a measurement with today's date.
+      // A previously undocumented day stays unknown, even with a known DOB.
+      if (encounter.mode !== 'new') return encounter.sourceMeasurementDate;
+      if (!ageFromDobISO(readISO(), dzis)) return null;
+      return doISO(dzis.getFullYear(), dzis.getMonth() + 1, dzis.getDate());
+    }
     var rekord = trybPomiaru() ? rekordWczytany() : null;
     if (rekord && pomiarNiezmieniony(rekord)) {
       var zrodlo = zrodloDobyPomiaru(rekord);
       if (!zrodlo || zrodlo.doba.getTime() > dzis.getTime()) return null;
       var dobaISO = doISO(zrodlo.doba.getFullYear(), zrodlo.doba.getMonth() + 1, zrodlo.doba.getDate());
       if (zrodlo.zMiary) return dobaISO;
+      // The visit already has its own clinical date. A save timestamp cannot
+      // date a measurement when neither height nor weight was recorded.
+      if (w.__VILDA_HOME_GABINET_PREVIEW__ === true &&
+          liczbaZZapisu(rekord.user.weight) === null && liczbaZZapisu(rekord.user.height) === null) return null;
       var dataRekordu = parseDobInput(rekord.user && rekord.user.dobISO, teraz || null);
       var dataUr = readISO() || (dataRekordu.status === 'ok' ? dataRekordu.iso : null);
       var pomiar = dataUr ? wiekPomiaru(rekord, dataUr, teraz) : null;

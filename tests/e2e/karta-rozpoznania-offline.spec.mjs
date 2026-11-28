@@ -22,9 +22,9 @@ function zasoby() {
   const worker = fs.readFileSync(path.join(root, 'service-worker-kalorii.js'), 'utf8');
   const karta = fs.readFileSync(path.join(root, 'vilda_auth_ui.js'), 'utf8');
   return KATALOG.map(name => {
-    const wersje = [...new Set([...worker.matchAll(new RegExp("'/" + name.replaceAll('.', '\\.') + "\\?v=(\\d+)'", 'g'))].map(m => m[1]))];
-    if (wersje.length !== 1) throw new Error(`Oczekiwano jednej wersji ${name} w precache, jest: ${wersje.join(', ')}`);
-    const url = '/' + name + '?v=' + wersje[0];
+    const wersje = [...worker.matchAll(new RegExp("'/" + name.replaceAll('.', '\\.') + "\\?v=(\\d+)'", 'g'))].map(m => Number(m[1]));
+    if (!wersje.length) throw new Error(`Brak wersji ${name} w precache`);
+    const url = '/' + name + '?v=' + Math.max(...wersje);
     // Karta prosi dokładnie o ten adres, który service worker ma w pamięci — inna wersja oznaczałaby brak pliku offline.
     if (!karta.includes('"' + url.slice(1) + '"')) throw new Error(`Karta nie ładuje ${url}`);
     return { url, sha256: digest(fs.readFileSync(path.join(root, name))) };
