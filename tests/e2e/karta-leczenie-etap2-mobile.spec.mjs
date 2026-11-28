@@ -94,7 +94,9 @@ test.describe('Karta pacjenta — karta leczenia otyłości (telefon)', () => {
     await karta(page, pid);
     await zakladki(page).filter({ hasText: 'Leczenie' }).click();
     const bmi = kartaOtylosci(page).locator('.vilda-ko-kafel').nth(3);
-    await expect(bmi.locator('.vilda-ko-sub')).toHaveText('brak wzrostu w ostatnim wpisie · ocena: −7,4% (z wpisu 01.08.2026) · próg ChPL ≥5%');
+    // P-STATUS-DZIENNIK (2026-11-28): BMI zmierzone z wpisu ze wzrostem (01.08) i „potrzebny pomiar wzrostu” — dotąd „—”.
+    await expect(bmi.locator('.vilda-ko-v')).toHaveText('34,4');
+    await expect(bmi.locator('.vilda-ko-sub')).toHaveText('z wpisu 01.08.2026 · potrzebny pomiar wzrostu · ocena: −7,4% · próg ChPL ≥5%');
     await expect(bmi.locator('.vilda-ko-sub')).toHaveClass(/vilda-ko-sub--stos/);
     const wylewa = await bmi.evaluate((t) => t.scrollWidth > t.clientWidth + 1 || [...t.querySelectorAll('.vilda-ko-cz')]
       .some((c) => c.getBoundingClientRect().right > t.getBoundingClientRect().right + 1));
