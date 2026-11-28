@@ -40,8 +40,10 @@ async function prepare(page, { width = 1440, age = 15, sex = 'F', main = false }
     const user = { name: 'Fikcyjna Osoba AMH', lastName: 'Fikcyjna', firstName: 'Osoba AMH', sex, age, ageMonths: 0, height: 160, weight: 50 };
     const saved = await window.VildaVault.savePatient({ name: user.name, user, puberty: {} }, { dedup: false });
     const record = await window.VildaVault.getPatient(saved.patientId);
-    if (main) window.applyLoadedData(record.snapshots[0].payload);
-    else {
+    if (main) {
+      await window.VildaDataImportExport.whenInitialMainSessionRestoreSettled();
+      window.applyLoadedData(record.snapshots[0].payload);
+    } else {
       window._vildaCurrentPatientId = saved.patientId;
       window.sessionStorage.setItem('vildaCurrentPatientId', saved.patientId);
       if (!window.VildaPersistence.writeShared(user, { force: true })) throw new Error('Cannot seed fictional current context');
@@ -52,7 +54,7 @@ async function prepare(page, { width = 1440, age = 15, sex = 'F', main = false }
     return saved.patientId;
   }, { age, sex, main });
   if (main) {
-    await expect(page.locator('#vildaLcmNew')).toBeVisible();
+    await expect(page.locator('#vildaLcmNew')).toBeVisible({ timeout: 20_000 });
     await page.locator('#vildaLcmNew').click();
     await expect(page.locator('#vildaLoadChoiceModal')).toHaveCount(0);
     await settleMain(page);

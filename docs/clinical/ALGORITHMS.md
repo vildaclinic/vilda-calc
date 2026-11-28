@@ -12214,6 +12214,8 @@ Dwa zgłoszenia domknięte jedną zmianą: **pytanie o KOWD** (gałąź kwartylo
 - **Odmowa też ma kafelek** — z nazwanym powodem, nie pustką.
 - *Strażnicy:* `tests/unit/tempo-hv-sds-karta.test.mjs` (15 → 29) i nowy `tests/e2e/hv-sds-trzy-miejsca.spec.mjs` (6). Kluczowe są trzy: kafelek musi stać w `.vtap-cards` **obok Wzrost/Waga/BMI** (odczyt z żywego DOM, nie z funkcji), zdanie w podsumowaniu musi stać **zaraz pod** tempem, a Karta pacjenta musi prosić o wersję rozwijalną, podczas gdy karta zaawansowana dostaje zwięzłą. Do tego jednostkowy strażnik pomyłki z 1.0.870: `buildPatientHtml` **musi** wołać `patientHvCardHtml` przed zamknięciem `.vtap-cards`.
 
+W Gabinecie PRO okno „Dane pokwitaniowe” pokazuje komunikat spójności także dla wartości roboczych. Po zatwierdzeniu komunikat pozostaje widoczny przy przycisku danych aż do usunięcia sprzeczności. Oba widoki używają reguł `VildaPubertalStatus.sprzecznosci`. Przykładowo aktualne G1 i początek pokwitania w wieku 10 lat u 12-letniego chłopca wywołują ostrzeżenie, a aktualne G3 przy tym samym wywiadzie je usuwa.
+
 ### GROWTH-PUB-TWO — objętość jąder w panelu pokwitaniowym; przelicznik jednostek czyta stadium i nazywa nadpisanie (SW 1.0.876, 2026-09-09, decyzja właściciela)
 
 Domknięcie reguły z GROWTH-PUB-ONE („panel jest jedynym miejscem wpisu, reszta aplikacji czyta") w dwóch miejscach, które zostały poza nią.

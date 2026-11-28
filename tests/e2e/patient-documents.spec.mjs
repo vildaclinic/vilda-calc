@@ -1,6 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { createFictionalVault, fictionalPatient, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
-import { openPatientDocuments, closePatientDocuments, DOCUMENTS_BUTTON, DOCUMENTS_DIALOG, DOCUMENTS_COPY } from '../support/patient-documents-ui.mjs';
+import { openPatientDocuments, closePatientDocuments, selectDocumentSection, DOCUMENTS_BUTTON, DOCUMENTS_DIALOG, DOCUMENTS_COPY } from '../support/patient-documents-ui.mjs';
 
 // Real forms, source data, native report availability and real patient switching.
 // Only the final download boundary is replaced in the menu-selection test; the
@@ -41,13 +41,21 @@ async function open(page, route = 'index', { shell = false } = {}) {
 }
 
 async function fillDraft(frame, { age = 12, height = 155, weight = 44 } = {}) {
+  const rapid = frame.locator('#vhomeGabinetStart [data-entry="rapid"]');
+  if (await rapid.isVisible()) await rapid.click();
   await frame.locator('#sex').selectOption('F');
   await frame.locator('#age').fill(String(age));
   await frame.locator('#ageMonths').fill('0');
   await frame.locator('#height').fill(String(height));
   await frame.locator('#weight').fill(String(weight));
   await frame.locator('#weight').blur();
-  await expect(frame.locator(CARD)).toBeVisible();
+  await frame.waitForFunction(() => window.VildaDataImportExport.getSaveReadiness().ready);
+  await expectResultPanel(frame);
+}
+
+async function expectResultPanel(frame) {
+  const current = await frame.evaluate(() => !!window.VildaHomeGabinet?.isAvailable());
+  await expect(frame.locator(current ? '#vhomeGrowthCard' : CARD)).toBeVisible();
 }
 
 async function restored(frame, { long = false } = {}) {
@@ -56,7 +64,8 @@ async function restored(frame, { long = false } = {}) {
   record.zscore.dataSource = 'PALCZEWSKA';
   const id = await frame.evaluate(async record => (await window.VildaVault.savePatient(record, { dedup: false })).patientId, record);
   await loadPatient(frame, id, 'restore');
-  await expect(frame.locator(CARD)).toBeVisible();
+  await expect(frame.locator('#height')).toHaveValue(String(record.user.height));
+  await expectResultPanel(frame);
   return id;
 }
 
@@ -70,6 +79,7 @@ async function expectAligned(frame) {
 }
 
 async function expectDocumentsCentered(page) {
+  await selectDocumentSection(page.locator(DOCUMENTS_DIALOG), 'package');
   const geometry = await page.locator(DOCUMENTS_DIALOG).evaluate(dialog => {
     const rect = dialog.getBoundingClientRect();
     const css = getComputedStyle(dialog);
@@ -115,7 +125,9 @@ for (const route of ['index', 'docpro']) {
     expect(native).toContain('centile');
     expect(native).toContain('growth');
     await expect(page.locator(`${CHOICES}[value="visit"]`)).toBeChecked();
+    await selectDocumentSection(page.locator(DOCUMENTS_DIALOG), 'description');
     await expect(page.locator(DOCUMENTS_COPY)).toBeEnabled();
+    await selectDocumentSection(page.locator(DOCUMENTS_DIALOG), 'package');
     await expect(frame.locator('.current-summary-actions')).toHaveCount(0);
     await page.screenshot({ path: test.info().outputPath(`${route}-documents-desktop.png`) });
 
@@ -171,9 +183,11 @@ test('pojedynczy pomiar: opis ma przyczynę niedostępności, raporty zachowują
   // report. Open the dialog only after this real fixture has finished updating.
   await expect.poll(() => page.evaluate(() => window.dietRecommendationsHasPdfAvailable?.())).toBe(true);
   await openPatientDocuments(page);
+  await selectDocumentSection(page.locator(DOCUMENTS_DIALOG), 'description');
   await expect(page.locator(DOCUMENTS_COPY)).toBeDisabled();
   await expect(page.locator('[data-patient-documents-copy-reason]')).toContainText('co najmniej dwóch pomiarów');
   const native = await page.evaluate(() => window.patientReportGetPdfChoiceOptions().map(option => option.value));
+  await selectDocumentSection(page.locator(DOCUMENTS_DIALOG), 'package');
   expect(await page.locator(`${CHOICES}:enabled`).evaluateAll(inputs => inputs.map(input => input.value))).toEqual(native);
   expect(await page.evaluate(() => window.__documentCopies)).toEqual([]);
   await closePatientDocuments(page);
@@ -304,6 +318,7 @@ for (const outcome of ['open', 'patient-switch', 'route-switch']) {
           // Native clipboard output also applies the existing HIS/Windows-1250 conversion.
           const expected = await start.evaluate(() => window.VildaSchowek.dlaSystemuSzpitalnego(window.VildaPatientNarrativeUI.describeCurrent().text));
           expect(expected).toBeTruthy();
+          await selectDocumentSection(page.locator(DOCUMENTS_DIALOG), 'description');
           await page.locator(DOCUMENTS_COPY).click();
           await expect.poll(() => start.evaluate(() => window.__documentCopies.at(-1))).toBe(expected);
           expect(await start.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(ids.b);
@@ -354,6 +369,7 @@ test('Start: nieudane pobranie raportu pozwala ponowić pierwszą akcję z menu'
   await expect(page.locator(DOCUMENTS_BUTTON)).toBeEnabled();
   allow = true;
   await openPatientDocuments(page);
+  await selectDocumentSection(page.locator(DOCUMENTS_DIALOG), 'package');
   await expect(page.locator(CHOICES)).toHaveCount(4);
   await page.screenshot({ path: test.info().outputPath('index-documents-desktop.png') });
 });
@@ -379,6 +395,7 @@ test('app.html: odmowa Clipboard API kopiuje natywny tekst przez pole wewnątrz 
     };
   });
   await openPatientDocuments(page);
+  await selectDocumentSection(page.locator(DOCUMENTS_DIALOG), 'description');
   await page.locator(DOCUMENTS_COPY).click();
   await expect(page.locator(`${DOCUMENTS_DIALOG} [data-patient-documents-status]`)).toContainText('skopiowano do schowka');
   expect(await page.evaluate(() => window.__fallbackCopies)).toEqual([

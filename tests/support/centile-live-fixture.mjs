@@ -93,7 +93,10 @@ export async function shellFrame(page, title = 'Start') {
   return handle.contentFrame();
 }
 
-export async function readyForPatient(frame) {
+export async function readyForPatient(frame, { pro } = {}) {
+  const page = typeof frame.page === 'function' ? frame.page() : frame;
+  if (pro === false) freeAccounts.add(page.context());
+  if (pro === true) freeAccounts.delete(page.context());
   await frame.waitForFunction(() => window.VildaVault?.isUnlocked()
     && window.VildaAuthUI?.isBootReady()
     && window.VildaPersistRuntime?.getSnapshot().initialized
@@ -104,7 +107,6 @@ export async function readyForPatient(frame) {
     && !document.documentElement.classList.contains('vilda-auth-locked'));
   await czekajNaOdtworzenieSesji(frame);
   await frame.waitForFunction(() => Boolean(window.VildaProAccess));
-  const page = typeof frame.page === 'function' ? frame.page() : frame;
   await frame.evaluate(pro => {
     if (pro) {
       window.VildaProAccess.__setTokenModeForTest(false);
@@ -224,7 +226,9 @@ export async function loadPatient(frame, patientId, choice = 'new', { clear = fa
   await frame.getByRole('button', { name: 'Wczytaj tego pacjenta' }).click();
   const choices = frame.locator('#vildaLoadChoiceModal');
   const guard = frame.getByRole('dialog', { name: /^Zapisać (wpisane dane|zmiany) przed wczytaniem\?$/ });
-  await expect(choices.or(guard)).toBeVisible();
+  // The native picker first reads the encrypted record and restores its age.
+  // The visit choice can appear after the ordinary assertion timeout.
+  await expect(choices.or(guard)).toBeVisible({ timeout: 20000 });
   if (await guard.isVisible()) {
     await guard.getByRole('button', { name: /^Odrzuć (dane|zmiany) i wczytaj$/ }).click();
     await expect(guard).toHaveCount(0);

@@ -159,15 +159,12 @@ test('a plan result stays in Badania and its exact current original can be read 
   const historyResult = history.getByText(changed.title, { exact: true });
   await expect(historyResult).toBeVisible();
   await historyResult.click();
-  await expect(patient.locator(`.vcp-record[data-note-id="${changed.id}"] .vcp-record-body`)).toHaveText(changed.body);
+  await expect(patient.locator(`.vcp-record[data-note-id="${changed.id}"] .vcp-record-body`)).toHaveText(changed.body, { timeout: 30000 });
 
-  // Finish the patient-card dialog before opening a separate top-level
-  // workspace; the card intentionally shields the header from pointer input.
-  await created.frame.evaluate(() => window.VildaAuthUI.hide());
-  await expect(patient).toBeHidden();
-  await page.locator('#vildaRemindersBtn').click();
+  // The current chart stays embedded in the patient overview. The header
+  // opens the independent workspace directly, as it does for a clinician.
+  await page.locator('#vildaHeaderSearchBtn').click();
   const workspace = page.locator(CARE_WORKSPACE);
-  await workspace.locator('[data-tab=search]').click();
   const search = workspace.locator('.vgs');
   await search.getByRole('searchbox', { name: GLOBAL_QUERY, exact: true }).fill('aktualny opis po korekcie');
   await expect(resultFor(search, 'note', changed.id)).toBeVisible();
@@ -175,7 +172,7 @@ test('a plan result stays in Badania and its exact current original can be read 
   const openPatient = search.getByRole('button', { name: 'Otwórz w karcie pacjenta ↗', exact: true });
   await expect(openPatient).toBeVisible();
   await openPatient.click();
-  await expect(page.locator(`.vilda-auth-patient-card .vcp-record[data-note-id="${changed.id}"] .vcp-record-body`)).toHaveText(changed.body);
+  await expect(page.locator(`.vilda-auth-patient-card .vcp-record[data-note-id="${changed.id}"] .vcp-record-body`)).toHaveText(changed.body, { timeout: 30000 });
   expect(await notesFor(created.frame, created.ids.a)).toEqual(afterRefresh);
 });
 

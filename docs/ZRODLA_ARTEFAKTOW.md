@@ -6,6 +6,9 @@ Stan na 2026-09-29 (`audyt` `d79d9d8`). Ustalenia z przeglądu pełnej historii 
 
 Odczyt katalogu w `vilda_vault.js` zachowuje nazwę ze starszego nagłówka wizyty
 obok nazwiska z kartoteki. Oba pola służą do prezentacji po odszyfrowaniu.
+Statystyki Bazy otrzymują również identyfikator rewizji oraz informację, czy
+kartoteka zawiera wzrost obojga rodziców i masę urodzeniową. Wartości z kartoteki
+nie są dopisywane do pomiaru z historycznej wizyty.
 Zapisane migawki, kopie i pakiety synchronizacji zachowują swój format.
 Dokładną, odwracalną podmianę w `VaultPatientHeaders` odtwarza
 `tools/visit-header-name-delta.mjs`. Wejście jest przypięte do sejfu z PR 1.

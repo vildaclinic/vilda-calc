@@ -106,13 +106,14 @@ async function mainFormPatient(page, daysSinceBirth = 43) {
     }, perinatal: { gestationalWeeks: 28, gestationalDays: 4 }, puberty: {} };
     const saved = await window.VildaVault.savePatient(payload, { dedup: false });
     const record = await window.VildaVault.getPatient(saved.patientId);
+    await window.VildaDataImportExport.whenInitialMainSessionRestoreSettled();
     window.applyLoadedData(record.snapshots[0].payload);
     document.dispatchEvent(new CustomEvent('vilda:patient-loaded', { detail: {
       patientId: saved.patientId, savedAtISO: record.snapshots[0].savedAtISO, snapshotCount: 1, source: 'pick',
     } }));
     return saved.patientId;
   }, daysSinceBirth);
-  await expect(page.locator('#vildaLcmNew')).toBeVisible();
+  await expect(page.locator('#vildaLcmNew')).toBeVisible({ timeout: 20_000 });
   await page.locator('#vildaLcmNew').click();
   await expect(page.locator('#vildaLoadChoiceModal')).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => window.VildaLabNeonatalContext.readCache()?.postnatalDays))

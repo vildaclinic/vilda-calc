@@ -733,6 +733,7 @@
     w.addEventListener('vilda:user-state-cleared', view.ownerChanged);
     if (w.VildaHomePatientNativeNote?.create) view.note = w.VildaHomePatientNativeNote.create({
       patientId: view.patientId, isCurrent: function () { return current(view); }, openNative: native.openNote,
+      registerBack: native.inline?.registerBack,
       compactPresentation: function () { return view.workspaceHeader && view.selected === 'notes'; },
       openPlan: function (destination) { if (current(view)) native.openPlan(destination); }, onDisposed: function () { resumeRefresh(view); }
     });

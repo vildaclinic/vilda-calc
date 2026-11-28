@@ -103,7 +103,7 @@ test('native home reminders retain card geometry, top-shell actions, history, re
   await dialog.getByRole('tab', {name:'Do wykonania', exact:true}).click();
   await expect(frame.locator(DIALOG)).toHaveCount(0); // Native routing belongs to app.html, not its Start iframe.
   await geometry(page, DIALOG);
-  await expect(dialog.getByRole('tab')).toHaveText(['Do wykonania', 'Historia', 'Plany']);
+  await expect(dialog.getByRole('tab')).toHaveText(['Do wykonania', 'Historia']);
   await expect(dialog.locator('.vhome-reminders-full-entry')).toHaveCount(3);
   await expect(dialog.locator('.vhome-reminders-full-entry .vb22-back:visible')).toHaveCount(0);
   await alignedEntryTitle(dialog);
@@ -162,8 +162,12 @@ test('native home reminders retain card geometry, top-shell actions, history, re
   await expect(dialog.locator('.vhome-reminders-full-entry')).toHaveCount(50);
   await dialog.getByRole('button', { name: 'Pokaż kolejne 2 spraw', exact: true }).click();
   await expect(dialog.locator('.vhome-reminders-full-entry')).toHaveCount(52);
-  await dialog.getByRole('tab', { name: 'Plany', exact: true }).click();
-  await expect(dialog.locator('.vb22-care-host')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Zamknij Przypomnienia', exact: true }).click();
+  const overview = frame.locator('#vhomePatientOverview');
+  await overview.getByRole('tab', { name: 'Plany opieki', exact: true }).click();
+  await expect(overview.locator('.vcp')).toBeVisible();
+  await overview.getByRole('tab', { name: 'Przypomnienia', exact: true }).click();
+  await card.getByRole('button', { name: 'Historia przypomnień', exact: true }).click();
   await dialog.getByRole('tab', { name: 'Do wykonania', exact: true }).click();
 
   await page.setViewportSize({ width: 390, height: 844 });

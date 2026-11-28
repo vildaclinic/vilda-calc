@@ -67,32 +67,45 @@
 
   // Sprzeczności liczy moduł statusu — tutaj tylko je pokazujemy. Nic nie jest kasowane
   // ani poprawiane za lekarza: dwa pola mówią co innego i to jego decyzja, które zmienić.
-  function pokazSprzecznosci() {
-    var slot = document.getElementById('pubertyConflicts');
-    if (!slot) return;
+  function conflictText(draftFields, editedAxes) {
     var S = window.VildaPubertalStatus;
-    if (!S || typeof S.sprzecznosci !== 'function') { slot.style.display = 'none'; return; }
-    var jadra = pole('advTesticularVolume');
+    if (!S || typeof S.sprzecznosci !== 'function') return '';
+    function field(id) {
+      return draftFields && Object.prototype.hasOwnProperty.call(draftFields, id) ? draftFields[id] : (pole(id) || {}).value;
+    }
     var context = window.VildaPubertyAssessmentContext;
     var gonadal = context && typeof context.gonadalForGrowth === 'function' ? context.gonadalForGrowth() : null;
+    // An axis explicitly entered in B.1 describes the current examination.
+    // Untouched axes retain the native qualification of the dated observation.
+    if (gonadal && editedAxes && Object.prototype.hasOwnProperty.call(editedAxes, gonadal.kind)) {
+      gonadal = { stage: editedAxes[gonadal.kind], current: editedAxes[gonadal.kind] !== null };
+    }
     var lista = S.sprzecznosci({
       etap: gonadal && gonadal.stage ? gonadal.stage : '',
       stageIsCurrent: !!(gonadal && gonadal.current === true),
       plec: plecFormularza(),
-      jadra: jadra ? jadra.value : '',
-      wiekStartuLat: (pole('pubertyOnsetAge') || {}).value,
-      wiekMenarcheLat: (pole('pubertyMenarcheAge') || {}).value,
-      wzrostPrzyMenarcheCm: (pole('pubertyMenarcheHeight') || {}).value,
-      wiekKostnyPrzyMenarcheLat: (pole('pubertyMenarcheBoneAge') || {}).value,
-      gnrhaStatus: (pole('pubertyGnrhaStatus') || {}).value,
-      gnrhaStartLat: (pole('pubertyGnrhaStartAge') || {}).value,
-      gnrhaStopLat: (pole('pubertyGnrhaStopAge') || {}).value,
+      jadra: field('advTesticularVolume'),
+      wiekStartuLat: field('pubertyOnsetAge'),
+      wiekMenarcheLat: field('pubertyMenarcheAge'),
+      wzrostPrzyMenarcheCm: field('pubertyMenarcheHeight'),
+      wiekKostnyPrzyMenarcheLat: field('pubertyMenarcheBoneAge'),
+      gnrhaStatus: field('pubertyGnrhaStatus'),
+      gnrhaStartLat: field('pubertyGnrhaStartAge'),
+      gnrhaStopLat: field('pubertyGnrhaStopAge'),
       wzrostCm: wzrostCmFormularza(),
       wiekLat: wiekLatFormularza()
     });
-    if (!lista.length) { slot.style.display = 'none'; slot.textContent = ''; return; }
-    slot.textContent = 'Do sprawdzenia: ' + lista.join(' ');
-    slot.style.display = '';
+    return lista.length ? 'Do sprawdzenia: ' + lista.join(' ') : '';
+  }
+
+  window.vildaPubertyConflictText = conflictText;
+
+  function pokazSprzecznosci() {
+    var slot = pole('pubertyConflicts');
+    if (!slot) return;
+    var text = conflictText();
+    slot.textContent = text;
+    slot.style.display = text ? '' : 'none';
   }
 
   // Objętość jąder dotyczy chłopców: u dziewczynki etykieta jest schowana i wyłączona —

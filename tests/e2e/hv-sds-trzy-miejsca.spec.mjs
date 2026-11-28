@@ -1,7 +1,7 @@
 import { expect, test } from '../support/test-czas.mjs';
-import { fixturePreferences } from '../support/centile-live-fixture.mjs';
-import { prepareDocProUserFlow } from '../support/clear-current-state-fixture.mjs';
-import { choosePatient } from '../support/gabinet-patient-fixture.mjs';
+import { fixturePreferences, readyForPatient } from '../support/centile-live-fixture.mjs';
+import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
+import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 
 // Identyfikator zapisanego pacjenta — czytany w JEDNYM kroku i z ponawianiem.
 //
@@ -40,9 +40,13 @@ test.use({ serviceWorkers: 'block' });
 
 const HASLO = 'E2e#HvTrzy!26aa';
 
-async function otworz(page, path = '/docpro.html') {
+// These physical positions and the former card entry are contractual in PR 1.
+// The current Gabinet analysis of the same longitudinal record is exercised below.
+const previousTest = test.extend({ baseURL: withPreviousHomeRelease });
+
+async function otworz(page) {
   await fixturePreferences(page);
-  await page.goto(path, { waitUntil: 'load' });
+  await page.goto('/index.html', { waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(
     async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000, deferServerContact: true }),
@@ -53,7 +57,7 @@ async function otworz(page, path = '/docpro.html') {
   await page.waitForFunction(
     () => !document.documentElement.classList.contains('vilda-auth-locked'),
   );
-  if (path === '/docpro.html') await prepareDocProUserFlow(page);
+  await readyForPatient(page);
   await page.waitForFunction(() => Boolean(window.VildaProAccess));
   // Sprawdzamy treść wyników profesjonalnych, więc przygotowujemy ten tryb
   // jawnie, zamiast polegać na chwilowym odblokowaniu przycisku karty.
@@ -112,8 +116,8 @@ async function policzPacjentke(page) {
   await page.waitForSelector('#advResults .vtap');
 }
 
-test.describe('Karta „Zaawansowane obliczenia wzrostowe”', () => {
-  test('kafelek SDS tempa stoi w tym samym rzędzie co wzrost, masa i BMI', async ({ page }) => {
+previousTest.describe('Karta „Zaawansowane obliczenia wzrostowe”', () => {
+  previousTest('kafelek SDS tempa stoi w tym samym rzędzie co wzrost, masa i BMI', async ({ page }) => {
     await otworz(page);
     await policzPacjentke(page);
 
@@ -129,7 +133,7 @@ test.describe('Karta „Zaawansowane obliczenia wzrostowe”', () => {
     await expect(hv, 'w karcie zaawansowanej kafelek jest zwięzły').not.toContainText('2,8 SD');
   });
 
-  test('werdykt tempa zostaje nietknięty obok kafelka', async ({ page }) => {
+  previousTest('werdykt tempa zostaje nietknięty obok kafelka', async ({ page }) => {
     await otworz(page);
     await policzPacjentke(page);
     await expect(page.locator('#advResults .vtap-tempo')).toContainText('cm/rok');
@@ -137,8 +141,8 @@ test.describe('Karta „Zaawansowane obliczenia wzrostowe”', () => {
   });
 });
 
-test.describe('Karta „Podsumowanie wyników”', () => {
-  test('jedno zdanie zaraz pod tempem wzrastania, bez HTML-a', async ({ page }) => {
+previousTest.describe('Karta „Podsumowanie wyników”', () => {
+  previousTest('jedno zdanie zaraz pod tempem wzrastania, bez HTML-a', async ({ page }) => {
     await otworz(page);
     await policzPacjentke(page);
 
@@ -159,7 +163,7 @@ test.describe('Karta „Podsumowanie wyników”', () => {
       .not.toMatch(/[<>]/);
   });
 
-  test('kontrola negatywna: bez pomiaru wcześniejszego nie ma ani tempa, ani SDS', async ({ page }) => {
+  previousTest('kontrola negatywna: bez pomiaru wcześniejszego nie ma ani tempa, ani SDS', async ({ page }) => {
     await otworz(page);
     await page.evaluate(() => {
       document.getElementById('age').value = '10';
@@ -173,10 +177,10 @@ test.describe('Karta „Podsumowanie wyników”', () => {
   });
 });
 
-test.describe('Karta pacjenta, zakładka „Siatki centylowe”', () => {
+previousTest.describe('Karta pacjenta, zakładka „Siatki centylowe”', () => {
   // Decyzja właściciela 2026-09-09: tu kafelek nie jest klikalny ani rozwijalny —
   // szczegóły są pod kafelkiem w zakładce „Status".
-  test('kafelek jest zwięzły: liczba, centyl, mediana i źródło — bez rozwijania', async ({ page }) => {
+  previousTest('kafelek jest zwięzły: liczba, centyl, mediana i źródło — bez rozwijania', async ({ page }) => {
     await otworz(page);
     const html = await page.evaluate(() => {
       const model = window.VildaTrajectoryAnalysis.analyze({
@@ -198,7 +202,7 @@ test.describe('Karta pacjenta, zakładka „Siatki centylowe”', () => {
     expect(html).toMatch(/wg Duran i wsp\., J Pediatr Endocrinol Metab 2025/);
   });
 
-  test('Karta pacjenta i karta zaawansowana dostają ten sam zwięzły kafelek', async ({ page }) => {
+  previousTest('Karta pacjenta i karta zaawansowana dostają ten sam zwięzły kafelek', async ({ page }) => {
     await otworz(page);
     const wynik = await page.evaluate(() => {
       const model = window.VildaTrajectoryAnalysis.analyze({
@@ -221,10 +225,10 @@ test.describe('Karta pacjenta, zakładka „Siatki centylowe”', () => {
   });
 });
 
-test.describe('Wynik przelicza się na żywo', () => {
+previousTest.describe('Wynik przelicza się na żywo', () => {
   // Zgłoszenie właściciela: „czy zaznaczę Tanner I czy Tanner V, to widzę ten sam wynik".
   // Przyczyna: pola pokwitaniowe nie były na liście wejść, których zmiana odświeża kartę.
-  test('zmiana stadium Tannera natychmiast zmienia werdykt tempa', async ({ page }) => {
+  previousTest('zmiana stadium Tannera natychmiast zmienia werdykt tempa', async ({ page }) => {
     await otworz(page);
     await policzPacjentke(page);
     await rozwinPanel(page);
@@ -238,7 +242,7 @@ test.describe('Wynik przelicza się na żywo', () => {
     await expect(tempo).not.toContainText('w normie');
   });
 
-  test('wpisanie wieku startu pokwitania dokłada podgrupę bez przeładowania', async ({ page }) => {
+  previousTest('wpisanie wieku startu pokwitania dokłada podgrupę bez przeładowania', async ({ page }) => {
     await otworz(page);
     await policzPacjentke(page);
     await rozwinPanel(page);
@@ -251,7 +255,7 @@ test.describe('Wynik przelicza się na żywo', () => {
     await expect(kafelek).toContainText('dzieci dojrzewające później');
   });
 
-  test('deklaracja KOWD dokłada gałąź do zdania w podsumowaniu', async ({ page }) => {
+  previousTest('deklaracja KOWD dokłada gałąź do zdania w podsumowaniu', async ({ page }) => {
     await otworz(page);
     await policzPacjentke(page);
     await rozwinPanel(page);
@@ -266,11 +270,11 @@ test.describe('Wynik przelicza się na żywo', () => {
   });
 });
 
-test.describe('Zdanie w podsumowaniu przeżywa niegotową globalną', () => {
+previousTest.describe('Zdanie w podsumowaniu przeżywa niegotową globalną', () => {
   // Zgłoszenie właściciela: po wczytaniu pacjenta zdanie o SDS tempa bywało nieobecne,
   // a pojawiało się dopiero po odświeżeniu strony. Zdanie wisiało na `advancedGrowthData`,
   // która tuż po wczytaniu bywa jeszcze niewypełniona.
-  test('brak wieku i pomiarów w globalnej nie kasuje zdania', async ({ page }) => {
+  previousTest('brak wieku i pomiarów w globalnej nie kasuje zdania', async ({ page }) => {
     await otworz(page);
     await policzPacjentke(page);
     const zdanie = () => page.evaluate(() => String(window.generateMetabolicSummary() || '')
@@ -291,11 +295,11 @@ test.describe('Zdanie w podsumowaniu przeżywa niegotową globalną', () => {
   });
 });
 
-test.describe('Karta pacjenta — kafelek w zakładce Status', () => {
+previousTest.describe('Karta pacjenta — kafelek w zakładce Status', () => {
   // Do SW 1.0.871 kafelek powstawał wyłącznie w panelu trajektorii, a ten mieszka
   // w INNEJ zakładce Karty pacjenta — więc w „Statusie" nie było go widać w ogóle.
   // Dlatego test patrzy na widoczną zakładkę, nie na obecność węzła w DOM.
-  test('kafelek stoi w siatce statystyk i daje się rozwinąć', async ({ page }) => {
+  previousTest('kafelek stoi w siatce statystyk i daje się rozwinąć', async ({ page }) => {
     await otworz(page);
     const patientId = await page.evaluate(async () => {
       const w = await window.VildaVault.savePatient({
@@ -359,7 +363,7 @@ test.describe('Karta pacjenta — kafelek w zakładce Status', () => {
   });
 });
 
-test.describe('Ten sam pacjent — ta sama liczba w każdym miejscu', () => {
+previousTest.describe('Ten sam pacjent — ta sama liczba w każdym miejscu', () => {
   // Zgłoszenie właściciela (SW 1.0.874): Karta pacjenta „+2,2 · 98,6 centyl" (dziś: 99), a „Podsumowanie
   // wyników" tego samego pacjenta „−2,5 (0,6 centyl)". Ujawnia się dopiero przy DWÓCH pomiarach
   // historycznych: zdanie podsumowania liczyło wtedy tempo z samej historii, bez pomiaru
@@ -425,7 +429,7 @@ test.describe('Ten sam pacjent — ta sama liczba w każdym miejscu', () => {
   const zdanie = (page) => page.evaluate(() => String(window.generateMetabolicSummary() || '')
     .split('\n').find((t) => /^SDS tempa/.test(t.trim())) || '');
 
-  test('przy dwóch pomiarach historycznych podsumowanie i kafelek karty mówią to samo', async ({ page }) => {
+  previousTest('przy dwóch pomiarach historycznych podsumowanie i kafelek karty mówią to samo', async ({ page }) => {
     await otworz(page);
     await policzChlopca(page);
     await expect(page.locator('#advResults .vtap-hvc')).toContainText('+2,2');
@@ -435,7 +439,7 @@ test.describe('Ten sam pacjent — ta sama liczba w każdym miejscu', () => {
     expect(z).not.toMatch(/nie policzono/);
   });
 
-  test('po „Wczytaj tego pacjenta” i wpisaniu dzisiejszych danych zdanie zgadza się z kafelkiem Statusu', async ({ page }) => {
+  previousTest('po „Wczytaj tego pacjenta” i wpisaniu dzisiejszych danych zdanie zgadza się z kafelkiem Statusu', async ({ page }) => {
     await otworz(page);
     await policzChlopca(page);
     await page.locator('#saveDataBtnSidebar').click();
@@ -472,7 +476,7 @@ test.describe('Ten sam pacjent — ta sama liczba w każdym miejscu', () => {
   // i zdanie o SDS tempa ma tam stać od razu, bez odświeżania strony, z tą samą liczbą
   // co w Karcie pacjenta. Przed poprawką na tej ścieżce stało „nie policzono" albo liczba
   // z niewłaściwej pary punktów, zależnie od odstępów w historii.
-  test('po „Wczytaj tego pacjenta” → „Odtwórz zapis” zdanie stoi od razu i zgadza się z kafelkiem', async ({ page }) => {
+  previousTest('po „Wczytaj tego pacjenta” → „Odtwórz zapis” zdanie stoi od razu i zgadza się z kafelkiem', async ({ page }) => {
     await otworz(page);
     await policzChlopca(page);
     await page.locator('#saveDataBtnSidebar').click();
@@ -500,7 +504,7 @@ test.describe('Ten sam pacjent — ta sama liczba w każdym miejscu', () => {
   });
 });
 
-test.describe('Zdanie stoi także pod drugą gałęzią wiersza tempa', () => {
+previousTest.describe('Zdanie stoi także pod drugą gałęzią wiersza tempa', () => {
   // Zgłoszenie właściciela (SW 1.0.877): u pacjenta „Monarcha Jan" Karta pacjenta pokazywała
   // kafelek „SDS tempa +0,5 · 69 centyl · mediana 5,46 cm/rok", a „Podsumowanie wyników" tego
   // samego pacjenta nie miało tego zdania — także po odświeżeniu strony. Rozstrzygający ślad:
@@ -560,7 +564,7 @@ test.describe('Zdanie stoi także pod drugą gałęzią wiersza tempa', () => {
   const linie = (page) => page.evaluate(() => String(window.generateMetabolicSummary() || '')
     .split('\n').map((t) => t.trim()).filter(Boolean));
 
-  test('odstęp 16 mies.: wiersz tempa idzie drugą gałęzią, a SDS tempa mimo to jest', async ({ page }) => {
+  previousTest('odstęp 16 mies.: wiersz tempa idzie drugą gałęzią, a SDS tempa mimo to jest', async ({ page }) => {
     await otworz(page);
     await policzJana(page);
 
@@ -583,7 +587,7 @@ test.describe('Zdanie stoi także pod drugą gałęzią wiersza tempa', () => {
     expect(l[iHv]).not.toMatch(/nie policzono/);
   });
 
-  test('kafelek karty zaawansowanej i zdanie podsumowania niosą tę samą liczbę', async ({ page }) => {
+  previousTest('kafelek karty zaawansowanej i zdanie podsumowania niosą tę samą liczbę', async ({ page }) => {
     await otworz(page);
     await policzJana(page);
     await expect(page.locator('#advResults .vtap-hvc')).toContainText('+0,5');
@@ -593,26 +597,74 @@ test.describe('Zdanie stoi także pod drugą gałęzią wiersza tempa', () => {
   });
 });
 
-test('Gabinet: ten sam chłopiec z dwoma pomiarami historycznymi ma +2,2 SDS tempa w analizie oraz w podsumowaniu', async ({ page }) => {
-  await otworz(page, '/index.html');
-  await page.evaluate(() => VildaVault.savePatient({
-    name: 'Próbny Jacek', user: { firstName: 'Jacek', lastName: 'Próbny', sex: 'M',
-      age: 9, ageMonths: 8, height: 129.5, weight: 27, measuredAtISO: '2026-06-17' },
-    advanced: { data: { measurements: [
-      { ageMonths: 92, ageYears: 92 / 12, height: 116, weight: 21 },
-      { ageMonths: 104, ageYears: 104 / 12, height: 122, weight: 24 },
-    ] } },
+const gabinetCases = [
+  { label: 'dwa pomiary historyczne', firstName: 'Jacek', dobISO: '2016-10-17',
+    age: 9, ageMonths: 8, height: 129.5, weight: 27.6,
+    measurements: [[92, 116, 22], [104, 122, 25]], period: 12,
+    velocity: '7,5', sds: '+2,2', centile: 99, median: '5,66' },
+  { label: 'odstęp poza oknem oceny normy', firstName: 'Jan', dobISO: '2014-08-17',
+    age: 11, ageMonths: 10, height: 143.2, weight: 33.3,
+    measurements: [[126, 135.05, 30]], period: 16,
+    velocity: '6,1', sds: '+0,5', centile: 68, median: '5,46' },
+];
+
+for (const fixture of gabinetCases) {
+  test(`Gabinet: ${fixture.label} — ten sam SDS tempa w analizie i podsumowaniu`, async ({ page }) => {
+    await otworz(page);
+    const { patientId } = await page.evaluate(data => window.VildaVault.savePatient({
+      name: 'Próbny ' + data.firstName, user: { firstName: data.firstName, lastName: 'Próbny', sex: 'M',
+        age: data.age, ageMonths: data.ageMonths, height: data.height, weight: data.weight,
+        dobISO: data.dobISO, measuredAtISO: '2026-06-17' },
+      advanced: { data: { measurements: data.measurements.map(([ageMonths, height, weight]) =>
+        ({ ageMonths, ageYears: ageMonths / 12, height, weight })) } },
+    }, { dedup: false }), fixture);
+    await openPatientOverview(page, patientId);
+    await page.locator('#vhomeGabinetAnalysisTab').click();
+    const summary = () => page.evaluate(() => String(window.generateMetabolicSummary() || '')
+      .split('\n').map(line => line.trim()));
+    await expect.poll(async () => (await summary()).find(line => /^SDS tempa/.test(line)) || '')
+      .toContain(fixture.centile + ' centyl');
+    const lines = await summary(), velocityIndex = lines.findIndex(line => /^Tempo wzrastania:/i.test(line));
+    expect(velocityIndex).toBeGreaterThan(-1);
+    expect(lines[velocityIndex]).toContain(fixture.velocity);
+    if (fixture.period === 16) expect(lines[velocityIndex]).toContain('z 16 mies., poza oknem oceny normy');
+    expect(lines[velocityIndex + 1]).toContain(fixture.sds);
+    expect(lines[velocityIndex + 1]).toContain(fixture.centile + ' centyl');
+    await page.locator('#vhomeGrowthExpand').click();
+    const pace = page.locator('#vhomeGrowthPanel-analysis .vhome-a2-growth-tempo');
+    await expect(pace).toBeVisible();
+    await expect(pace).toContainText(fixture.velocity + ' cm/rok');
+    await expect(pace).toContainText(fixture.sds + ' · ' + fixture.centile + ' c.');
+    await expect(pace).toContainText('mediana ' + fixture.median + ' cm/rok');
+    await expect(pace).toContainText('wg Duran i wsp., J Pediatr Endocrinol Metab 2025');
+  });
+}
+
+test('Gabinet: rzeczywista edycja Th V zmienia kwalifikację tempa przy tych samych pomiarach', async ({ page }) => {
+  await otworz(page);
+  const { patientId } = await page.evaluate(() => window.VildaVault.savePatient({
+    name: 'Próbna Maria', user: { firstName: 'Maria', lastName: 'Próbna', sex: 'F',
+      age: 10, ageMonths: 0, height: 135, weight: 30, dobISO: '2016-06-17', measuredAtISO: '2026-06-17' },
+    advanced: { data: { measurements: [{ ageYears: 9, ageMonths: 108, height: 128, weight: 27 }] } },
   }, { dedup: false }));
-  await choosePatient(page, 'Jacek');
-  await page.locator('#vhomeGabinetAnalysisTab').click();
-  await expect.poll(() => page.evaluate(() => String(window.generateMetabolicSummary() || '')
-    .split('\n').find(line => /^SDS tempa/.test(line.trim())) || '')).toMatch(/\+2,2.*99 centyl/);
-  await page.locator('#vhomeGrowthExpand').click();
-  const analysis = page.locator('#vhomeGrowthPanel-analysis');
-  await analysis.getByText('SDS tempa', { exact: true }).waitFor();
-  const pace = analysis.locator('.vhome-a2-growth-tempo');
-  await expect(pace).toContainText('7,5');
-  await expect(pace).toContainText('+2,2');
-  await expect(pace).toContainText('99 centyl');
-  await expect(pace).toContainText('Duran');
+  await openPatientOverview(page, patientId);
+  await openVisitAnalysis(page, 'restore');
+  const openGrowth = page.locator('#vhomeGrowthExpand');
+  await openGrowth.click();
+  const growth = page.locator('#vhomeGrowthDialog');
+  const pace = growth.locator('.vhome-a2-growth-tempo');
+  await expect(pace).toContainText('7,0 cm/rok');
+  await expect(pace).toContainText('w normie');
+  await growth.getByRole('button', { name: 'Anuluj', exact: true }).click();
+  await page.locator('#tannerToggleBtn').click();
+  const puberty = page.locator('#vhomePubertyDialog');
+  await puberty.locator('[data-puberty-select-axis="Th"]').selectOption('5');
+  await puberty.getByRole('button', { name: 'Zastosuj dane pokwitaniowe', exact: true }).click();
+  await expect(puberty).toBeHidden();
+  await expect(page.locator('#vhomePubertyShortcutStatus')).toHaveText('Th5');
+  await openGrowth.click();
+  await expect(pace).toContainText('7,0 cm/rok');
+  await expect(pace).toContainText('Th V');
+  await expect(pace).toContainText('nie potwierdza zakończenia');
+  await expect(pace).not.toContainText('w normie');
 });

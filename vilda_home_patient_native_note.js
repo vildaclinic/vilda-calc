@@ -65,6 +65,7 @@
       if (!view || view.disposed) return;
       view.disposed = true; view.awaiting = false;
       if (view.observer) view.observer.disconnect();
+      if (view.releaseBack) view.releaseBack();
       view.resizeStops.forEach(function (stop) { stop(); }); view.resizeStops = [];
       if (active === view) active = null;
       var root = view.root;
@@ -135,6 +136,11 @@
       actions.classList.add('vhome-b1-native-note-actions'); view.closeButton = close;
       syncCloseButton(view);
       fit(view);
+      // An embedded chart has no AuthUI screen entry. Back uses the same
+      // native Cancel button for both a clean note and a dirty confirmation.
+      if (!view.releaseBack && options.registerBack) {
+        view.releaseBack = options.registerBack(function () { return requestCloseView(view); });
+      }
       return true;
     }
     function fit(view) {

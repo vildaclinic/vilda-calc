@@ -891,6 +891,7 @@ test('home diet: Back closes the editor with its inline report, and reload disca
   await show(frame);
   await prepareReport(dialog);
   await page.reload({ waitUntil: 'load' }); await readyForPatient(page); await settled(page);
+  await showRestoredAnalysis(page);
   await page.evaluate(() => VildaPatientReportLoader.ensure());
   await expect(page.getByRole('dialog', { name: 'Zalecenia dietetyczne', exact: true })).toBeHidden();
   const restored = await show(page, 'report');

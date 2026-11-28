@@ -148,14 +148,14 @@ test('globalne Przypomnienia i odznaka pomijają miniony urlop', async ({page}) 
   await page.reload({waitUntil:'load'});
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady());
   const bell = page.locator('#vildaRemindersBtn');
-  await expect(bell).toHaveAttribute('data-count','1');
-  await expect(bell).toHaveAttribute('aria-label','1 przypomnienie do sprawdzenia');
   const workspace = await openReminders(page);
   await expect(workspace.locator('[data-filter=overdue] .vb22-count')).toHaveText('0');
   const rows = workspace.locator('.vilda-reminders-row');
   await expect(rows).toHaveCount(1);
   await expect(rows).toContainText('Jan Kontrolny');
   await expect(workspace).not.toContainText('Urlop');
+  await expect(bell).toHaveAttribute('data-count','1');
+  await expect(bell).toHaveAttribute('aria-label','1 przypomnienie do sprawdzenia');
 });
 
 test('panel „⚠ Zaległe" w Terminarzu nie traktuje minionego urlopu jak zaległości', async ({ page }) => {

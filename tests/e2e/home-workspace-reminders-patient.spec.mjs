@@ -143,7 +143,7 @@ test('selected patient: future matters, history, plans and new reminders stay sc
   await expect(dialog).toHaveAttribute('data-home-reminders-phase', 'ready');
   await boundedGeometry(page, DIALOG);
   await expect(frame.locator(DIALOG)).toHaveCount(0);
-  await expect(dialog.getByRole('tab')).toHaveText(['Do wykonania', 'Historia', 'Plany']);
+  await expect(dialog.getByRole('tab')).toHaveText(['Do wykonania', 'Historia']);
   await expect(dialog.locator('[data-home-reminders-context]')).toBeVisible();
   await expect(dialog.locator('[data-home-reminders-context]')).toContainText('Antoni');
   await expect(dialog.locator('.vhome-reminders-full-entry')).toHaveCount(4);
@@ -157,10 +157,13 @@ test('selected patient: future matters, history, plans and new reminders stay sc
   await expect(dialog.locator('.vhome-reminders-full-entry')).toHaveCount(1);
   await expect(dialog.locator(`[data-note-id="${notes.aDone}"]`)).toBeVisible();
   await expect(dialog.locator(`[data-note-id="${notes.bDone}"]`)).toHaveCount(0);
-  await dialog.getByRole('tab', { name: 'Plany', exact: true }).click();
-  await expect(dialog.locator(`.vcp [data-plan-id="${planIds.a}"]`)).toBeVisible();
-  await expect(dialog.locator(`.vcp [data-plan-id="${planIds.b}"]`)).toHaveCount(0);
-  await dialog.getByRole('tab', { name: 'Do wykonania', exact: true }).click();
+  await close(dialog);
+  const overview = frame.locator('#vhomePatientOverview');
+  await overview.getByRole('tab', { name: 'Plany opieki', exact: true }).click();
+  await expect(overview.locator(`.vcp [data-plan-id="${planIds.a}"]`)).toBeVisible();
+  await expect(overview.locator(`.vcp [data-plan-id="${planIds.b}"]`)).toHaveCount(0);
+  await overview.getByRole('tab', { name: 'Przypomnienia', exact: true }).click();
+  await open(page, card);
   const localQuery = dialog.getByRole('searchbox', { name: 'Szukaj przypomnienia', exact: true });
   await localQuery.fill('Fikcyjna A zaległa kontrola');
   await expect(dialog.locator('.vhome-reminders-full-entry')).toHaveCount(1);
@@ -443,5 +446,10 @@ test.describe('Poprzednia wersja z podglądem Workspace', () => {
     expect(Math.abs(compactGeometry.titleInset - 21)).toBeLessThanOrEqual(1);
     expect(Math.abs(compactGeometry.arrowInset - 21)).toBeLessThanOrEqual(1);
     await expect(card.getByRole('button', {name:'Wszystkie przypomnienia', exact:true})).toBeVisible();
+    await card.getByRole('button', {name:'Powiększ Przypomnienia', exact:true}).click();
+    const dialog = page.locator(DIALOG);
+    await expect(dialog.getByRole('tab')).toHaveText(['Do wykonania', 'Historia', 'Plany']);
+    await dialog.getByRole('tab', {name:'Plany', exact:true}).click();
+    await expect(dialog.locator('.vb22-care-host')).toBeVisible();
   });
 });

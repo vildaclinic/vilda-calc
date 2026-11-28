@@ -1,7 +1,8 @@
 import { expect } from '@playwright/test';
-import { loadPatient } from './centile-live-fixture.mjs';
+import { loadPatient, readyForPatient } from './centile-live-fixture.mjs';
 
 export async function wczytajWizyteWzrostowa(frame, payload) {
+  await readyForPatient(frame);
   const id = await frame.evaluate(async data => (await window.VildaVault.savePatient(data, { dedup: false })).patientId, payload);
   await loadPatient(frame, id, 'restore');
   await expect(frame.locator('#vhomeGrowthCard')).toBeVisible();

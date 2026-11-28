@@ -135,6 +135,20 @@ describe('Kompletność jednej karty (cardCompleteness)', () => {
     expect(cardCompleteness({ birth: { weeks: '39', weight: '' }, perinatal: {} }).birthWeight).toBe(false);
   });
 
+  it('pusta wartość w kartotece ma pierwszeństwo przed zapisem wizyty, a starszy zapis urodzenia pozostaje dostępny', () => {
+    const { cardCompleteness } = modul();
+    const old = { advanced: { motherHeight: 164, fatherHeight: 180 },
+      birth: { weight: '3 300' }, perinatal: { birthWeightG: 3300 } };
+    expect(cardCompleteness(old, { parents: false, birthWeight: false })).toEqual({
+      parents: false, birthWeight: false, measurements: false,
+    });
+    expect(cardCompleteness(old, { parents: false, birthWeight: null }).birthWeight).toBe(false);
+    expect(cardCompleteness({ birth: old.birth }, { parents: false, birthWeight: null }).birthWeight).toBe(true);
+    expect(cardCompleteness(null, { parents: true, birthWeight: true })).toEqual({
+      parents: true, birthWeight: true, measurements: false,
+    });
+  });
+
   it('pusty albo uszkodzony zapis daje trzy braki, nie wyjątek', () => {
     const { cardCompleteness } = modul();
     for (const zapis of [null, undefined, {}, 'tekst', { user: null, advanced: null, growthBasic: { data: null } }]) {

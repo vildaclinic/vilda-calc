@@ -20,6 +20,11 @@ odczytu. Przycisk „Edytuj wizytę” wskazuje datę edytowanej wizyty.
 Pierwsze otwarcie dawnej kartoteki odczytuje stałe dane z najnowszej klinicznie
 wizyty. Edycja kartoteki zapisuje osobną rewizję.
 
+Na koncie podstawowym i bez zalogowania Start otwiera dotychczasowy kalkulator.
+Jeśli dostęp PRO wygaśnie w trakcie wpisywania pomiaru, aplikacja zachowa
+wpisane wartości na ekranie. Lekarz sam wybierze moment przejścia do kalkulatora
+podstawowego.
+
 Jeśli lekarz korzysta z kilku urządzeń, na każdym przyjmuje aktualizację
 przez baner. W okresie przejściowym starsza aplikacja pokazuje nazwisko
 z zapisu wizyty. Gabinet wyświetla aktualną kartotekę, a przy różnicy
@@ -30,6 +35,14 @@ dane przed rozpoczęciem kolejnej wizyty. Kopia konta i plik pacjenta
 Wycofanie odbywa się przez opublikowanie poprzedniego widoku jako aktualizacji
 i przyjęcie jej w aplikacji. Pozostawienie lokalnego sejfu pozwala ponownie
 odczytać zapisane rewizje oraz odzyskać wizytę z kosza po powrocie do Gabinetu.
+
+W próbie między wydaniami 1.1.598 i 1.1.599 sprawdzono dwa urządzenia
+z fikcyjnym kontem. W obu kierunkach aktywne wizyty, ich dokumenty i rewizje
+kartoteki zachowały identyfikatory po synchronizacji, przeniesieniu pliku
+pacjenta oraz odtworzeniu kopii konta. W Chromium i WebKit osobno sprawdzono
+przyjęcie aktualizacji przez baner, otwarcie Gabinetu bez dostępu do serwera
+i wycofanie aktualizacji w tej samej przeglądarce. Po każdym kroku odczytano
+zapisy obu fikcyjnych pacjentów.
 
 ## Ustalony kierunek
 

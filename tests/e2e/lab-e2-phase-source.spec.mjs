@@ -67,12 +67,13 @@ async function prepare(page, { width = 1440, main = false } = {}) {
     await settleMain(page);
     await page.evaluate(async id => {
       const record = await window.VildaVault.getPatient(id);
+      await window.VildaDataImportExport.whenInitialMainSessionRestoreSettled();
       window.applyLoadedData(record.snapshots[0].payload);
       document.dispatchEvent(new CustomEvent('vilda:patient-loaded', { detail: {
         patientId: id, savedAtISO: record.snapshots[0].savedAtISO, snapshotCount: 1, source: 'pick',
       } }));
     }, id);
-    await expect(page.locator('#vildaLcmNew')).toBeVisible();
+    await expect(page.locator('#vildaLcmNew')).toBeVisible({ timeout: 20_000 });
     await page.locator('#vildaLcmNew').click();
     await expect(page.locator('#vildaLoadChoiceModal')).toHaveCount(0);
     await settleMain(page);

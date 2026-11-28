@@ -1,12 +1,13 @@
 import { expect, test } from '@playwright/test';
-import { prepareGabinet, startAnonymousMeasurement } from '../support/gabinet-patient-fixture.mjs';
+import { startAnonymousMeasurement } from '../support/gabinet-patient-fixture.mjs';
+import { createFictionalVault } from '../support/centile-live-fixture.mjs';
 
 for (const person of [{ age: 12, sex: 'F', height: 150, weight: 60 }, { age: 42, sex: 'M', height: 178, weight: 108 }]) {
   test('Gabinet pokazuje strategię i wskazówkę odpowiednią dla wieku ' + person.age, async ({page}) => {
     test.setTimeout(180_000);
-    const {frame} = await prepareGabinet(page);
+    const {frame} = await createFictionalVault(page, {waitForAccountReadyBeforeReload:true});
     await startAnonymousMeasurement(frame);
-    for (const [field, value] of Object.entries({firstName:'Fikcyjny', lastName:'Dietetyczny', age:person.age, ageMonths:0, height:person.height, weight:person.weight})) {
+    for (const [field, value] of Object.entries({age:person.age, ageMonths:0, height:person.height, weight:person.weight})) {
       await frame.locator('#' + field).fill(String(value));
     }
     await frame.locator('#sex').selectOption(person.sex);
@@ -17,6 +18,8 @@ for (const person of [{ age: 12, sex: 'F', height: 150, weight: 60 }, { age: 42,
     const hint = 'U dzieci stabilizacja masy może być właściwa tylko w wybranych sytuacjach klinicznych.';
     if (person.age === 12) {
       await expect(strategy.locator('option')).toHaveText(['Redukcja masy', 'Stabilizacja masy']);
+      await strategy.selectOption({label:'Stabilizacja masy'});
+      await expect(strategy.locator('option:checked')).toHaveText('Stabilizacja masy');
       await expect(dialog.getByText(hint, {exact:true})).toBeVisible();
       await expect(strategy).toHaveAccessibleDescription(hint);
     } else {

@@ -1861,7 +1861,7 @@ html.vilda-phone .chrome-drawer-body {
 }
 
 /* Reserve room for the full “Zapisz wizytę” caption in desktop fallback fonts. */
-.sidebar-inner .chrome-menu-action-buttons {
+.sidebar-inner .chrome-menu-action-buttons:has(.chrome-menu-save[data-save-visit="true"]) {
   grid-template-columns: minmax(max-content,1fr) minmax(0,1fr);
 }
 

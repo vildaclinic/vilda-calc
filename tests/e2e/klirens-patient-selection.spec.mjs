@@ -1,4 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
 import { czekajNaUstabilizowanyUklad } from '../support/uklad-czekanie.mjs';
 import { createFictionalVault, shellFrame as nativeShellFrame } from '../support/centile-live-fixture.mjs';
 import {
@@ -172,18 +173,9 @@ test('deleting the selected persisted card after lookup blocks direct save witho
 });
 
 
-test('saving a new patient from the same working form retains the pending ACR and unlocks its own Badania save', async ({ page }) => {
-  // On a free account Start still saves the same working form that owns the
-  // anonymous renal calculation. Exercise the full encrypted save and handoff.
-  const fixture = await createFictionalVault(page, { shell: true, pro: false });
-  const start = fixture.frame;
-  const existingIds = Object.values(fixture.ids);
-  const before = await start.evaluate(async ids => ({
-    patients: await Promise.all(ids.map(id => window.VildaVault.getPatient(id))),
-    notes: await Promise.all(ids.map(id => window.VildaVault.listPatientNotesForPatient(id))),
-  }), existingIds);
+async function wpiszAnonimowyAcr(page) {
   await goToCalculator(page);
-  let calculator = await nativeShellFrame(page, 'Kalkulator klirensu');
+  const calculator = await nativeShellFrame(page, 'Kalkulator klirensu');
   await calculator.waitForFunction(() => document.documentElement.classList.contains('clcr-workflow-ready')
     && window.ClcrUiWorkflow && window.ClcrVisitSave);
   await calculator.evaluate(() => window.VildaDataImportExport.whenInitialMainSessionRestoreSettled());
@@ -199,6 +191,57 @@ test('saving a new patient from the same working form retains the pending ACR an
   await calculator.locator('#age').fill('10');
   await expect(acr(calculator)).toHaveAttribute('data-clcr-category', 'A2');
   await expect(calculator.locator('#clcrVisitSaveBtn')).toBeDisabled();
+  return calculator;
+}
+
+test('Gabinet PRO: anulowanie utrzymuje anonimowe ACR, odrzucenie i wybór pacjentki nie zapisują cudzej próbki', async ({ page }) => {
+  test.setTimeout(240_000);
+  const { frame: start, ids } = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true });
+  const kartoteki = () => start.evaluate(async ids => Promise.all(Object.values(ids).map(async id => ({
+    patient: await window.VildaVault.getPatient(id), notes: await window.VildaVault.listPatientNotesForPatient(id),
+  }))), ids);
+  const przed = await kartoteki();
+  const calculator = await wpiszAnonimowyAcr(page);
+  await calculator.locator('#clcrChoosePatientBtn').click();
+  const katalog = calculator.locator('.vilda-patient-database');
+  await katalog.locator(`.pt-row[data-patient-id="${ids.b}"] .pt-row-open`).click();
+  const guard = calculator.getByRole('dialog', { name: /^Zapisać (wpisane dane|zmiany) przed wczytaniem/ });
+  await expect(guard).toContainText(/Klirens/i);
+  await guard.getByRole('button', { name: /^(Anuluj|Wróć do obliczenia)$/ }).click();
+  await expect(guard).toBeHidden();
+  await expect(calculator.locator('#U_Alb')).toHaveValue('45');
+  await expect(calculator.locator('#Ucr_spot')).toHaveValue('100');
+  await expect(acr(calculator)).toHaveAttribute('data-clcr-category', 'A2');
+  expect(await calculator.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBeNull();
+  expect(await kartoteki()).toEqual(przed);
+
+  if (!await katalog.isVisible()) await calculator.locator('#clcrChoosePatientBtn').click();
+  await openPatientOverview(start, ids.b, { directoryAlreadyOpen: true });
+  await expect(start.locator('#vhomeGabinetHeader')).toContainText('Beata');
+  await goToCalculator(page);
+  const wybrana = await nativeShellFrame(page, 'Kalkulator klirensu');
+  await expect(wybrana.locator('#clcrPatientContextName')).toContainText('Beata');
+  await wybrana.getByRole('combobox', { name: 'Wariant: ACR i PCR' }).selectOption('ACR');
+  await expect(wybrana.locator('#U_Alb')).toHaveValue('');
+  await expect(wybrana.locator('#Ucr_spot')).toHaveValue('');
+  await expect(wybrana.locator('#clcrVisitSaveBtn')).toBeHidden();
+  const pustaProbka = await wybrana.evaluate(() => window.ClcrVisitSave.saveActiveResultToCard({ clinicalDateISO: '2026-10-26' }));
+  expect(pustaProbka).toMatchObject({ ok: false, reason: 'no-data', saved: 0, total: 0 });
+  expect(await kartoteki()).toEqual(przed);
+});
+
+test('saving a new patient from the same working form retains the pending ACR and unlocks its own Badania save', async ({ page }) => {
+  test.setTimeout(240_000);
+  // On a free account Start still saves the same working form that owns the
+  // anonymous renal calculation. Exercise the full encrypted save and handoff.
+  const fixture = await createFictionalVault(page, { shell: true, pro: false });
+  const start = fixture.frame;
+  const existingIds = Object.values(fixture.ids);
+  const before = await start.evaluate(async ids => ({
+    patients: await Promise.all(ids.map(id => window.VildaVault.getPatient(id))),
+    notes: await Promise.all(ids.map(id => window.VildaVault.listPatientNotesForPatient(id))),
+  }), existingIds);
+  let calculator = await wpiszAnonimowyAcr(page);
   await page.evaluate(() => window.VildaShell.navigate('start', true));
   await start.locator('#lastName').fill('Fikcyjna');
   await start.locator('#firstName').fill('Pacjentka Nerkowa');

@@ -35,10 +35,10 @@ export async function openPatientOverview(frame, patientId, { beforeSelect, dire
       if (!visible('.vilda-patient-database') && visible('#vhomeGabinetHeader') &&
           win.sessionStorage.getItem('vildaCurrentPatientId') === id) return 'overview';
       return false;
-    }, patientId);
+    }, patientId, { timeout: 45000 });
     if (await result.jsonValue() === 'overview') break;
     const guard = (await foreground()).getByRole('dialog', { name: /^Zapisać (wpisane dane|zmiany) przed wczytaniem/ });
-    await guard.getByRole('button', { name: /^Odrzuć (wpisane dane|dane|zmiany) i wczytaj/ }).click();
+    await guard.getByRole('button', { name: /^Odrzuć ((wpisane dane|dane|zmiany) i wczytaj|dane i obliczenie, wczytaj)/ }).click();
   }
   await frame.waitForFunction(id =>
     !!document.querySelector('#vhomePatientOverview > .vilda-auth-card')?.getClientRects().length &&
@@ -55,6 +55,8 @@ export async function openPatientOverview(frame, patientId, { beforeSelect, dire
 
 export async function openVisitAnalysis(frame, choice, visitId) {
   const header = frame.locator('#vhomeGabinetHeader');
+  const patientId = await frame.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'));
+  let selectedVisitId;
   await frame.waitForFunction(() => {
     const id = sessionStorage.getItem('vildaCurrentPatientId');
     return id && !window.VildaHomeEncounter.state(id).busy &&
@@ -70,15 +72,35 @@ export async function openVisitAnalysis(frame, choice, visitId) {
     const visits = history.locator('.vhs-list button[data-visit-id]');
     // The list is ordered newest first, even when several visits share a date.
     const selected = visitId ? visits.and(history.locator(`[data-visit-id="${visitId}"]`)) : visits.first();
+    selectedVisitId = await selected.getAttribute('data-visit-id');
     await selected.click();
     await frame.locator('#vhomeVisitDetail').getByRole('button', { name: 'Edytuj wizytę', exact: true }).click();
   } else {
     throw new Error('Nieznany sposób otwarcia wizyty: ' + choice);
   }
-  await frame.waitForFunction(mode => {
-    const encounter = window.VildaHomeEncounter.state(sessionStorage.getItem('vildaCurrentPatientId'));
-    return encounter.mode === mode && !encounter.busy;
-  }, choice === 'new' ? 'new' : 'edit');
+  const requested = { patientId, mode: choice === 'new' ? 'new' : 'edit', visitId: selectedVisitId };
+  const ready = ({ patientId, mode, visitId }) => {
+    if (sessionStorage.getItem('vildaCurrentPatientId') !== patientId) return false;
+    if (document.querySelector('.vug-backdrop')?.getClientRects().length) return 'guard';
+    const encounter = window.VildaHomeEncounter.state(patientId);
+    return !encounter.busy && encounter.mode === mode && encounter.visitId &&
+      (!visitId || encounter.visitId === visitId) ? 'analysis' : false;
+  };
+  if (await (await frame.waitForFunction(ready, requested)).jsonValue() === 'guard') {
+    const guard = frame.getByRole('dialog', { name: 'Zapisać zmiany w otwartej wizycie?' });
+    const snapshots = () => frame.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots, patientId);
+    const before = await snapshots();
+    await guard.getByRole('button', { name: 'Odrzuć zmiany i przejdź dalej', exact: true }).click();
+    await expect(guard).toBeHidden();
+    await frame.waitForFunction(ready, requested);
+    expect(await snapshots()).toEqual(before);
+  }
   await header.getByRole('tab', { name: 'Analiza', exact: true }).click();
   await expect(header.getByRole('tab', { name: 'Analiza', exact: true })).toHaveAttribute('aria-selected', 'true');
+  // Analysis is painted before the native DOB and measurement pairing have
+  // finished. The clinical tools check those ownership and restore boundaries.
+  await frame.waitForFunction(id => window.VildaPanelPacjent.wlasciciel() === id &&
+    !window.VildaDataImportExport.isMainSessionRestorePending() &&
+    !window.VildaPersistence.isAutosaveSuppressed() && !window.VildaDobAge.restorePending() &&
+    !window.__vildaPersistRestoring && !window.__vildaLustroWpis, patientId);
 }

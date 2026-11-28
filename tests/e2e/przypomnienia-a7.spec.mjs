@@ -37,6 +37,13 @@ async function open(page) {
 }
 
 test('A7 patient-first typography, calendar-day color boundaries and due-only counters match the accepted card', async ({ page }) => {
+  // The typography reference was the primary input in the original calculator,
+  // still available in the basic edition. Read its real style before login.
+  await page.goto('/index.html', {waitUntil:'load'});
+  const form = await page.locator('#weight').evaluate(input => {
+    const style = getComputedStyle(input);
+    return {family:style.fontFamily, size:style.fontSize, weight:style.fontWeight};
+  });
   const { notes } = await fixture(page);
   await open(page);
   await expect(page.locator(WORKSPACE).locator('.vb22-row:not(.vgs-row)')).toHaveCount(6);
@@ -48,12 +55,11 @@ test('A7 patient-first typography, calendar-day color boundaries and due-only co
     return {
       children: Array.from(row.children).map(node => node.classList.contains('vb22-row-patient') ? 'patient' : node.classList.contains('vb22-row-meta') ? 'when' : node.classList.contains('vb22-row-title') ? 'task' : 'unexpected'),
       patient: style(row.querySelector('.vb22-row-patient')),
-      form: style(document.getElementById('weight')),
       task: style(row.querySelector('.vb22-row-title')),
     };
   });
   expect(css.children).toEqual(['patient', 'when', 'task']);
-  expect(css.patient).toEqual(css.form);
+  expect(css.patient).toEqual(form);
   expect(css.patient.size).toBe('16.8px'); expect(css.patient.weight).toBe('400');
   expect(css.task.size).toBe('16px'); expect(css.task.weight).toBe('400');
   const colors = {

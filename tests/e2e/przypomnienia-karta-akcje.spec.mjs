@@ -1,3 +1,4 @@
+import { fixturePreferences } from '../support/centile-live-fixture.mjs';
 import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { openReminders } from '../support/reminders-header-fixture.mjs';
 import { expect, test } from '../support/test-czas.mjs';
@@ -29,7 +30,8 @@ const dataWPrzegladarce = (page, przesuniecieDni) => page.evaluate((n) => {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }, przesuniecieDni);
 
-async function otworzZDanymi(page) {
+async function otworzZDanymi(page, previous = false) {
+  if (!previous) await fixturePreferences(page);
   await page.addInitScript(() => {
     try {
       window.localStorage.setItem(
@@ -76,7 +78,7 @@ async function otworzZDanymi(page) {
     await consentDecline.click();
   }
   if (await page.evaluate(() => window.__VILDA_HOME_GABINET_PREVIEW__ === true)) {
-    await expect(page.locator('#vildaRemindersBtn')).toHaveAttribute('data-count','2');
+    await page.waitForFunction(() => window.VildaAuthUI?.isBootReady() && window.VildaVault?.isUnlocked());
     await openReminders(page);
     await expect(page.locator('dialog.vb22-modal .vild-rem-row').first()).toBeVisible();
   } else {
@@ -124,8 +126,7 @@ test('B2.2: wykonanie zachowuje opis, a przełożenie zachowuje zadanie z nowym 
   await page.locator('dialog.vb22-outcome').getByRole('button',{name:'Zapisz wykonanie',exact:true}).click();
   await expect.poll(async()=>!!(await notatka(page,ids.obs)).completedAtISO).toBe(true);
   expect((await notatka(page,ids.obs)).body).toContain(DLUGA_TRESC); expect((await notatka(page,ids.obs)).body).toContain('Fikcyjny zapis wykonania');
-  await expect(wierszObs(page)).toHaveCount(0); await dialog.getByRole('button',{name:'Zamknij Przypomnienia',exact:true}).click();
-  await openReminders(page);
+  await expect(wierszObs(page)).toHaveCount(0);
   const control=page.locator('dialog.vb22-modal[open] .vild-rem-row',{hasText:'Wizyta kontrolna'}); await expect(control).toHaveCount(1); await control.click();
   await dialog.getByRole('button',{name:'Przełóż termin',exact:true}).click();
   const tomorrow=await dataWPrzegladarce(page,1); await page.locator('dialog.vb22-outcome').getByLabel('Nowy termin',{exact:true}).fill(tomorrow.slice(0,10));
@@ -134,9 +135,7 @@ test('B2.2: wykonanie zachowuje opis, a przełożenie zachowuje zadanie z nowym 
   await expect.poll(async()=>(await notatka(page,ids.kontrola)).dueDateISO).toBe(tomorrow);
   expect((await notatka(page,ids.kontrola)).completedAtISO).toBeNull(); expect((await notatka(page,ids.kontrola)).body).toContain('Fikcyjnie ustalony nowy termin.');
   await expect(control).toHaveCount(0); // Przyszły termin pozostaje przy pacjencie; aktywne przypomnienia obejmują dziś i zaległe.
-  await dialog.getByRole('button',{name:'Zamknij Przypomnienia',exact:true}).click();
-  await openReminders(page);
-  await page.locator('dialog.vb22-modal[open] [data-filter=today]').click(); await expect(control).toHaveCount(0);
+  await dialog.locator('[data-filter=today]').click(); await expect(control).toHaveCount(0);
 });
 
 // P-PRZYPOMNIENIA-ECHO (2026-10-13): po pierwszym renderze karta wysyła ping samonaprawy licznika
@@ -185,7 +184,7 @@ previousCardTest('własny ping licznika nie przebudowuje karty; ping z innej kar
       };
     });
   });
-  await otworzZDanymi(page);
+  await otworzZDanymi(page, true);
   // Daje każdemu nasłuchowi czas na odebranie komunikatu i czeka, aż skończą się pobrania wpisów.
   const ustal = () => page.evaluate(async () => {
     const klatka = () => new Promise((ok) => { requestAnimationFrame(() => ok()); });
@@ -210,5 +209,5 @@ previousCardTest('własny ping licznika nie przebudowuje karty; ping z innej kar
   });
   await expect.poll(()=>page.evaluate(()=>window.__echo.reads), {message:'ping z innej karty odświeża dane'}).toBe(readsBefore+1);
   expect((await ustal()).filter(z=>z.usuniete>0), 'B2.2 zachowuje korzeń karty').toEqual([]);
-  await expect(wierszObs(page)).toHaveCount(1);
+  await expect(wierszObs(page, true)).toHaveCount(1);
 });

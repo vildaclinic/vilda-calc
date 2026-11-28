@@ -133,7 +133,7 @@ test('home growth: explicit volume-only apply preserves Tanner and history, surv
   const reopened = await show(restored);
   await expect(field(await showClinical(reopened), 'advTesticularVolume')).toHaveValue('gt6');
   await restored.getByRole('button', { name: 'Anuluj', exact: true }).click();
-  await restored.locator('#vhomeGabinetHeader').getByRole('button', {name: 'Zapisz wizytę', exact: true}).click();
+  await restored.locator('#vhomeGabinetHeader').getByRole('button', {name: 'Zapisz zmiany', exact: true}).click();
   await expect.poll(() => restored.evaluate(patient => VildaVault.getPatient(patient).then(row => row.snapshots[0].payload.advanced.testicularVolume), id)).toBe('gt6');
 });
 
@@ -835,26 +835,28 @@ test('home A2: shows the distinct earlier BMI warning beside the summary', async
 });
 
 test('home growth: the saved patient trajectory plots its own points without current-form context', async ({ page }) => {
-  const { frame } = await setup(page);
+  const payload = fictionalPatient({age: 12, height: 149, weight: 42});
+  payload.advanced.data.measurements = [{ageMonths: 132, height: 144, weight: 39}];
+  const { frame } = await setup(page, {payload});
+  // Keep the working measurement distinct from the two saved measurements.
+  await frame.locator('#weight').fill('46');
+  await frame.locator('#weight').blur();
+  await frame.waitForFunction(() => VildaPersistence.readMainSession()?.user?.weight === 46);
+  await frame.locator('#vhomeGabinetHeader').getByRole('tab', {name: 'Przegląd', exact: true}).click();
+  const card = frame.locator('#vhomePatientOverview');
+  const mobile = card.locator('select.vhome-b1-mobile-select');
+  if (await mobile.isVisible()) await mobile.selectOption('traj');
+  else await card.getByRole('tab', {name: 'Siatki centylowe', exact: true}).click();
+  const charts = card.locator('[role="tabpanel"][data-tab="traj"]');
+  const open = charts.getByRole('button', {name: 'Otwórz analizę trajektorii', exact: true});
+  await expect(open).toBeVisible();
   const before = await snapshot(frame);
-  const saved = await frame.evaluate(() => {
-    // The standalone Start fixture has no embedded Overview. Supply the
-    // saved centile panel's mounting slot without changing the active visit.
-    const overview = document.createElement('div');
-    overview.id = 'vhomePatientOverview';
-    overview.hidden = true;
-    document.body.appendChild(overview);
-    const centiles = document.createElement('div');
-    centiles.className = 'vhome-b1-centile';
-    overview.appendChild(centiles);
-    const model = VildaTrajectoryAnalysis.renderPatientPanel(centiles, { sex: 'M', source: 'OLAF', measurements: [
-      { ageMonths: 132, height: 144, weight: 39 },
-      { ageMonths: 144, height: 149, weight: 42 },
-    ] });
-    return { opened: VildaHomeGrowth.openTrajectory(centiles.querySelector('.vtap')), weights: model.points.map(point => point.weight) };
-  });
-  expect(saved).toEqual({ opened: true, weights: [39, 42] });
+  const savedWeights = await charts.locator('.vtap[data-vhome-trajectory]').evaluate(panel =>
+    JSON.parse(panel.dataset.vhomeTrajectory).points.map(point => point.weight));
+  expect(savedWeights).toEqual([39, 42]);
+  await open.click();
   const dialog = frame.locator('#vhomeGrowthDialog');
+  await expect(dialog).toBeVisible();
   const analysis = dialog.locator('#vhomeGrowthPanel-analysis');
   await expect(analysis.getByText('Trajektoria z zapisanych pomiarów w Karcie pacjenta', { exact: true })).toBeVisible();
   await analysis.locator('[data-growth-metric="weight"]').click();
@@ -871,6 +873,7 @@ test('home growth: the saved patient trajectory plots its own points without cur
 // application modules, SSI validators, collectors and persistence remain real.
 async function anonymousGrowthBase(frame) {
   await frame.evaluate(() => clearAllData());
+  await startAnonymousMeasurement(frame);
   await expect(frame.locator('#vhomeGrowthExpand')).toBeEnabled();
   // Establish the existing native precondition before the controlled seed.
   // This read-only setup proof is not retained or substituted for OPEN's scope.

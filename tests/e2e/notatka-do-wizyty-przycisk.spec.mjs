@@ -118,6 +118,7 @@ async function dodajPrzyPomiarze(page) {
 
 for (const strona of ['/index.html', '/docpro.html']) {
   test(`G11/G8 — Karta → Historia → notatka przy pomiarze 66 mies. na ${strona}`, async ({ page }) => {
+    test.slow(strona === '/docpro.html', 'Powrót z Bazy prowadzi przez Stronę główną; ponowne otwarcie samodzielnego DocPro odtwarza sejf.');
     await przygotuj(page, strona);
     // Bez pacjenta wejście do dokumentacji prowadzi do Bazy, nie do edytora.
     await klikKarte(page);
@@ -132,7 +133,7 @@ for (const strona of ['/index.html', '/docpro.html']) {
     if (strona !== '/index.html') {
       await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady());
       await page.evaluate(() => window.VildaDataImportExport.whenInitialMainSessionRestoreSettled());
-      await page.goto(strona, {waitUntil:'load'});
+      await page.goto(strona, {waitUntil:'domcontentloaded'});
     }
     await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady()
       && window.VildaProAccess && !document.documentElement.classList.contains('vilda-auth-locked'));

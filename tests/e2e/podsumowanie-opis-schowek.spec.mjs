@@ -335,7 +335,7 @@ test.describe('Dane okołoporodowe z Karty Pacjenta zasilają opis', () => {
     test(`opis powstaje z zapisu bez sekcji birth i bez karty SGA na stronie — ${pro ? 'Gabinet' : 'konto podstawowe'}`, async ({ page }) => {
       test.setTimeout(180_000);
       await otworz(page);
-      if (pro) await readyForPatient(page);
+      await readyForPatient(page, { pro });
       await page.waitForFunction(() => Boolean(window.VildaPerinatalSource));
       const patientId = await page.evaluate(async record =>
         (await window.VildaVault.savePatient(record, { dedup: false })).patientId,

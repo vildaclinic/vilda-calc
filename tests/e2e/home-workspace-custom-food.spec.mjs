@@ -100,7 +100,7 @@ test('własne produkty zachowują dane z etykiety po zastosowaniu i odtworzeniu 
   expect(ownProducts[0].id).not.toBe(ownProducts[1].id);
   const savedFoods = { snacks: [{ key: 'snickers', qty: 1 }], meals: [], custom: ownProducts };
   await expect.poll(patientFood).toEqual(savedFoods);
-  await page.locator('aside.sidebar-v2 #saveDataBtnSidebar').click();
+  await frame.locator('#vhomeGabinetHeader').getByRole('button', {name: 'Zapisz zmiany', exact: true}).click();
   await expect.poll(() => frame.evaluate(async id => {
     const record = await VildaVault.getPatient(id);
     return record.snapshots.find(snapshot => snapshot.payload?.foods?.custom?.length)?.payload.foods;

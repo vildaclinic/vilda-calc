@@ -48,6 +48,8 @@ describe('immutable patient profiles through the real encrypted vault', () => {
     const [row] = await current.vault.listPatientDirectory();
     expect(row.patientId).toBe(current.patientId);
     expect(row.header).toMatchObject({ name: 'Kartoteka Fikcyjna Pacjent Profilu', visitHeaderName: payload.name });
+    expect(row.header.profileCard).toEqual({ revisionId: revision.revisionId, parents: true, birthWeight: true });
+    expect((await current.vault.listPatients())[0].header).not.toHaveProperty('profileCard');
     loadBrowserScript('vilda_global_search.js', current.win);
     const search = current.win.VildaGlobalSearch.create({vault:current.vault, document:current.win.document});
     try {
@@ -61,7 +63,9 @@ describe('immutable patient profiles through the real encrypted vault', () => {
     expect((await older.vault.listPatientDirectory())[0].header.name).toBe(payload.name);
     const stored = await current.vault.getLatestSnapshot(current.patientId);
     expect(stored.payload.user).toMatchObject({ lastName: payload.user.lastName, height: 145 });
-    expect(JSON.stringify(await current.vault.exportSyncPayload())).not.toContain('visitHeaderName');
+    const exported = JSON.stringify(await current.vault.exportSyncPayload());
+    expect(exported).not.toContain('visitHeaderName');
+    expect(exported).not.toContain('profileCard');
   });
   it('keeps non-preview patient reads and explicit visit saves free of profile lookups', async () => {
     const d = await device(), saved = await save(d, data => { data.user.lastName = 'Fikcyjny Profil Zmieniony'; });

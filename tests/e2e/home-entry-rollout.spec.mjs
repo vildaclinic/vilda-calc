@@ -33,6 +33,25 @@ async function records(owner, ids) {
   })), ids);
 }
 
+// The fixture stores an entitled synthetic account using the verifier's
+// existing local-plan mode. A new document restores the production verifier,
+// so select that fixture mode again once its real vault is open. The plan,
+// its expiry, the clinical records and the rollout flags remain owned by the app.
+async function useSavedFixturePlan(page, start) {
+  for (const owner of [page, start]) {
+    await owner.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady());
+    const active = await owner.evaluate(() => {
+      const access = window.VildaProAccess;
+      const plan = access.getSnapshot();
+      access.__setTokenModeForTest(false);
+      if (plan?.plan !== 'pro' || !access.hasAccess()) return false;
+      document.dispatchEvent(new CustomEvent('vildaProAccessChanged', { detail: plan }));
+      return true;
+    });
+    expect(active).toBe(true);
+  }
+}
+
 test('published PR1 → accepted Gabinet → offline → accepted rollback keeps both saved patients', async ({ browser }) => {
   const server = await homeRolloutServer();
   const context = await browser.newContext({ baseURL: server.url, serviceWorkers: 'allow' });
@@ -43,16 +62,19 @@ test('published PR1 → accepted Gabinet → offline → accepted rollback keeps
     const saved = await records(await expectMode(page, false), ids);
     await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 180_000 });
     await page.reload();
-    await expectMode(page, false);
+    const installed = await expectMode(page, false);
+    await useSavedFixturePlan(page, installed);
     server.deployCurrent();
     const upgraded = await acceptUpdate(page, false);
-    await expect(upgraded.locator('#vhomeGabinetStart')).toBeVisible();
+    await useSavedFixturePlan(page, upgraded);
     expect(await records(upgraded, ids)).toEqual(saved);
+    await expect(upgraded.locator('#vhomeGabinetStart [data-entry="office"]')).toBeVisible({ timeout: 30_000 });
     server.setOnline(false);
     await page.reload();
     const offline = await expectMode(page, true);
-    await expect(offline.locator('#vhomeGabinetStart')).toBeVisible();
+    await useSavedFixturePlan(page, offline);
     expect(await records(offline, ids)).toEqual(saved);
+    await expect(offline.locator('#vhomeGabinetStart [data-entry="office"]')).toBeVisible({ timeout: 30_000 });
     server.deployPrevious();
     server.setOnline(true);
     const previous = await acceptUpdate(page, true);

@@ -2112,6 +2112,7 @@ const CORE_SHELL_URLS = [
   '/vilda_home_workspace.css?v=9',
   '/vilda_home_workspace.css?v=10',
   '/vilda_home_workspace.css?v=11',
+  '/vilda_home_workspace.css?v=12',
   '/vilda_home_perinatal.js?v=1',
   '/vilda_home_perinatal.js?v=2',
   '/vilda_home_perinatal.js?v=3',
@@ -3392,6 +3393,7 @@ const CORE_SHELL_URLS = [
   '/vilda_home_patient_native.js?v=17',
   '/vilda_home_patient_native.js?v=18',
   '/vilda_home_patient_native.js?v=19',
+  '/vilda_home_patient_native.js?v=20',
   '/vilda_home_patient_native.css?v=1',
   '/vilda_home_patient_native.css?v=2',
   '/vilda_home_patient_native.css?v=3',
@@ -3420,6 +3422,7 @@ const CORE_SHELL_URLS = [
   '/vilda_patient_treatment_ui.css?v=4',
   '/vilda_home_patient_native_note.js?v=1',
   '/vilda_home_patient_native_note.js?v=2',
+  '/vilda_home_patient_native_note.js?v=3',
 ];
 
 // Dodatkowe strony i zasoby próbujemy dociągnąć w tle podczas instalacji,
@@ -5472,6 +5475,7 @@ const OPTIONAL_ASSETS = [
   '/inline_index_02.js?v=13',
   '/inline_index_02.js?v=14',
   '/inline_index_02.js?v=15',
+  '/inline_index_02.js?v=16',
   '/vilda_diet_plan_ui.js?v=13',
   '/vilda_diet_plan_ui.js?v=14',
   '/vilda_diet_plan_ui.js?v=15',
@@ -7456,8 +7460,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-a72594f8a906.json",
-  "sha256": "a72594f8a906053a82f1e9123646c258f6151397917650f7a57c830f5343d140",
+  "url": "/runtime/visit-ui-precache/precache-a1ebd3a4d8e2.json",
+  "sha256": "a1ebd3a4d8e25f2e207e48f5954864db9fe010e6aa9d1e55d8e5d05bb4cd4065",
   "files": [
     {
       "url": "/vilda_ui_intents.js?v=3",
@@ -7481,11 +7485,11 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
     },
     {
       "url": "/vilda_home_workspace.js?v=12",
-      "sha256": "7e08bc2fc77463e75a2db896aa4ee56ee3bfc6edd2a891182a6de5505955058b"
+      "sha256": "0d41648aa13e46e77ac5ad0d0b61f4ce4fa84bd1b1c5345aeedcd7850e960f5e"
     },
     {
-      "url": "/vilda_home_workspace.css?v=11",
-      "sha256": "1eca7132f86534b540a351d876913895481d8b21d622bb0e7b16bf5c07679332"
+      "url": "/vilda_home_workspace.css?v=12",
+      "sha256": "9c24fd7b60daf419e2943d19ed63dba240ec5a0ae276e2aad1c8e374910d4422"
     },
     {
       "url": "/vilda_home_perinatal.js?v=3",
@@ -7572,8 +7576,8 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
       "sha256": "4d53f179f8ae5629b88b21f4682b768881ee395a69b295777ad37d0e3f398a36"
     },
     {
-      "url": "/vilda_home_patient_native.js?v=19",
-      "sha256": "19289e7a6dcac482014ffed36d0c4438d7322886b0f01c039f2c1088a2279745"
+      "url": "/vilda_home_patient_native.js?v=20",
+      "sha256": "3c8bf2e7e2e6067f9f771705fe07e525e9f9d2f2e56df94ad79dc4e51dc364b5"
     },
     {
       "url": "/vilda_home_patient_native.css?v=13",
@@ -7588,8 +7592,8 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
       "sha256": "22ce9f454acac1f458b4e32a1f824142430590d319264352e76cf299591799f8"
     },
     {
-      "url": "/vilda_home_patient_native_note.js?v=2",
-      "sha256": "16f9c63beff27dc007aaa0883c655626550509e86899d92276b2ce17e9da1a37"
+      "url": "/vilda_home_patient_native_note.js?v=3",
+      "sha256": "6d300f953231efd812ffe12ff3c5575ff3b33f821e6ed6b4a07b4281dafcde98"
     },
     {
       "url": "/vilda_icd10_pl_data.js?v=1",

@@ -587,17 +587,6 @@ function Cm_menuNavigation(mobile){
   html+=Cm_menuRow("homa-ir.html",mobile)+Cm_menuRow("kalkulator-klirens.html",mobile)+Cm_menuRow("steroidy.html",mobile);
   return html+'</ul></div></li>'+Cm_menuRow("materialy-edukacyjne.html",mobile)+'</ul></div></nav>';
 }
-function Cm_hasGabinetAccess(){
-  try{return r.__VILDA_HOME_GABINET_PREVIEW__===true && !!Cm_menuOwner() && r.VildaProAccess?.hasAccess()===true}catch{return false}
-}
-function Cm_refreshSaveLabel(){
-  var active=Cm_hasGabinetAccess(),text=active?"Zapisz wizytę":"Zapisz dane";
-  o.querySelectorAll(".chrome-menu-save").forEach(function(button){
-    var label=button.lastElementChild;
-    if(label&&label.textContent!==text)label.textContent=text;
-    Ch_attr(button,"aria-label",active?text:"Zapisz dane bieżącego formularza");
-  });
-}
 function Cm_menuActions(mobile){
   var html='<div class="chrome-menu-actions">'+Cm_patientMarkup(mobile)+'<button type="button" class="chrome-menu-save-status" data-menu-save-status data-save-state="hidden" aria-haspopup="dialog" aria-expanded="false"><span class="chrome-menu-save-dot" aria-hidden="true"></span><span data-menu-save-label aria-live="polite">Brak danych</span></button><div class="chrome-menu-action-buttons">';
   [["saveDataBtnSidebar","Zapisz dane","save","chrome-menu-save","Zapisz dane bie\u017c\u0105cego formularza"],["patientDocumentsBtnSidebar","Dokumenty","files","chrome-menu-documents","Dokumenty pacjenta z bie\u017c\u0105cego formularza"]].forEach(function(item){
@@ -624,6 +613,18 @@ function Cm_menuOwner(){
     var user=typeof vault.getCurrentUser==="function"?vault.getCurrentUser():null;
     return {vault:vault,userId:user&&user.userId||null};
   }catch{return null}
+}
+function Cm_hasGabinetAccess(){
+  try{return r.__VILDA_HOME_GABINET_PREVIEW__===true && !!Cm_menuOwner() && r.VildaProAccess?.hasAccess()===true}catch{return false}
+}
+function Cm_refreshSaveLabel(){
+  var active=Cm_hasGabinetAccess(),text=active?"Zapisz wizyt\u0119":"Zapisz dane";
+  o.querySelectorAll(".chrome-menu-save").forEach(function(button){
+    var label=button.lastElementChild;
+    if(label&&label.textContent!==text)label.textContent=text;
+    Ch_attr(button,"data-save-visit",active);
+    Ch_attr(button,"aria-label",active?text:"Zapisz dane bie\u017c\u0105cego formularza");
+  });
 }
 function Cm_sameMenuOwner(owner){
   var current=Cm_menuOwner();return !!(owner&&current&&owner.vault===current.vault&&owner.userId===current.userId);

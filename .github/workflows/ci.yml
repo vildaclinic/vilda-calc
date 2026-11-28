@@ -144,7 +144,7 @@ jobs:
       - name: Pobierz repozytorium
         uses: actions/checkout@v4
         with:
-          # Sodium PWA tests install an actual archived previous application.
+          # Próby aktualizacji PWA pobierają poprzednie wydanie z historii repozytorium.
           fetch-depth: 0
       - name: Skonfiguruj Node.js
         uses: actions/setup-node@v4

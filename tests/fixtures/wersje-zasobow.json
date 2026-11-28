@@ -828,8 +828,8 @@
   "sha256": "ad284b7291f9dbc0462009850e5b8ca8b7130ef9bfe0f715fd2e7c590143f690"
  },
  "inline_index_02.js": {
-  "v": 15,
-  "sha256": "40b59494099c7468126e104e55b1c3bc18c994e3cf4e30f2e4dd19dac144a103"
+  "v": 16,
+  "sha256": "aef557d603161a8af0d422e4058a2ccfb036208e44e75e4e859902ed8e52407e"
  },
  "inline_index_03.js": {
   "v": 17,
@@ -1289,11 +1289,11 @@
  },
  "vilda_chrome.css": {
   "v": 61,
-  "sha256": "1ce1a44f3c79e1383a83148729142e0b84f7cfc5fd1f0cd1933878d29aa92e35"
+  "sha256": "bee3bce30c2be4a1e1621651d25b7c24a7cdbed02907345f42f6253e56e9e990"
  },
  "vilda_chrome.js": {
   "v": 344,
-  "sha256": "e8aec69ae957dd5479636f88f97b3dd4dd04d7db5d45820e60a7cba15f0942a0"
+  "sha256": "7cd76ba0afbc1d8db11216b57a333e78bda7b02dbb214c5c3dac253abece2bb1"
  },
  "vilda_clinical_crypto.js": {
   "v": 2,
@@ -1640,12 +1640,12 @@
   "sha256": "afaff604dafa980ee7a2884ae1870066cc96e09d51d2b6f3165605459c40337b"
  },
  "vilda_home_patient_native.js": {
-  "v": 19,
-  "sha256": "19289e7a6dcac482014ffed36d0c4438d7322886b0f01c039f2c1088a2279745"
+  "v": 20,
+  "sha256": "3c8bf2e7e2e6067f9f771705fe07e525e9f9d2f2e56df94ad79dc4e51dc364b5"
  },
  "vilda_home_patient_native_note.js": {
-  "v": 2,
-  "sha256": "16f9c63beff27dc007aaa0883c655626550509e86899d92276b2ce17e9da1a37"
+  "v": 3,
+  "sha256": "6d300f953231efd812ffe12ff3c5575ff3b33f821e6ed6b4a07b4281dafcde98"
  },
  "vilda_home_patient_note_host.css": {
   "v": 1,
@@ -1732,12 +1732,12 @@
   "sha256": "7491fdab089ace8791d1aa62093c83ee61a452d4806ea1e7d163e86bd77e09cb"
  },
  "vilda_home_workspace.css": {
-  "v": 11,
-  "sha256": "1eca7132f86534b540a351d876913895481d8b21d622bb0e7b16bf5c07679332"
+  "v": 12,
+  "sha256": "9c24fd7b60daf419e2943d19ed63dba240ec5a0ae276e2aad1c8e374910d4422"
  },
  "vilda_home_workspace.js": {
   "v": 12,
-  "sha256": "7e08bc2fc77463e75a2db896aa4ee56ee3bfc6edd2a891182a6de5505955058b"
+  "sha256": "0d41648aa13e46e77ac5ad0d0b61f4ce4fa84bd1b1c5345aeedcd7850e960f5e"
  },
  "vilda_hormone_lifespan.css": {
   "v": 7,
@@ -2021,7 +2021,7 @@
  },
  "vilda_patients_list.js": {
   "v": 17,
-  "sha256": "a7db09aeebf09b5ad44aeec1bdacfd4ed3ef22cadd589ef40059522d6b3c8390"
+  "sha256": "e647f70dcd2de8081a33d13fea95b1ec085eec4da7c5c5935f3afcfc1b4dab43"
  },
  "vilda_perinatal_source.js": {
   "v": 5,
@@ -2293,7 +2293,7 @@
  },
  "vilda_vault.js": {
   "v": 294,
-  "sha256": "54402928b0b4e82a21ca6ece3cb4ebf682fc653ba1ec6ef5d14542fd0fb1f904"
+  "sha256": "72b0687a2dd4a5ca17f763d9a2166d68a0da24bc83a32e1f5dc6cda6bc4b7080"
  },
  "vilda_vault_protocol.js": {
   "v": 1,

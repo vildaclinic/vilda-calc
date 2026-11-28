@@ -12,7 +12,7 @@ const TREATMENT = `${NATIVE} [data-treatment-root]`;
 const EDITOR = '#vhomePatientTreatmentDialog';
 const SECTIONS = ['antro', 'treatment', 'traj', 'notes', 'timeline', 'lab', 'care'];
 
-test.use({ serviceWorkers: 'block', reducedMotion: 'reduce', viewport: { width: 1440, height: 1000 } });
+test.use({ serviceWorkers: 'block', contextOptions: {reducedMotion: 'reduce'}, viewport: { width: 1440, height: 1000 } });
 test.setTimeout(240_000);
 
 async function settled(frame) {
@@ -112,6 +112,12 @@ async function closeCard(frame) {
   else await frame.locator(HEADER).getByRole('tab', { name: 'Analiza', exact: true }).click();
   await expect(frame.locator(NATIVE)).toBeHidden();
 }
+async function openIndependentCard(frame, id) {
+  await closeCard(frame);
+  await frame.evaluate(patientId => window.VildaAuthUI.showPatientCard(patientId, null,
+    {homePatientPresentation: true, homePatientOpenerId: 'vhomeGabinetAnalysisTab'}), id);
+  await expect(frame.locator(DIALOG)).toBeVisible();
+}
 async function geometry(frame, selector = DIALOG) {
   // Native sheets animate their own transform on opening, including the
   // compact treatment editor. Measure the final frame after that animation.
@@ -193,9 +199,7 @@ test('B1 native card: seven sections keep the accepted shared frame and do not m
   const before = { records: await records(frame, id), clinical: await clinical(frame) };
   await expect(frame.locator(`${CARD} button[data-tab="antro"]`)).toHaveAttribute('aria-selected', 'true');
   // Independent native cards and their child editors still use the shared sheet.
-  await closeCard(frame);
-  await frame.evaluate(id => window.VildaAuthUI.showPatientCard(id, null, {homePatientPresentation: true}), id);
-  await expect(frame.locator(DIALOG)).toBeVisible();
+  await openIndependentCard(frame, id);
   await expect(frame.locator(`${NATIVE} .vhome-b1-nav [data-tab]`)).toHaveCount(7);
   await frame.locator(`${NATIVE} .vhome-b1-menu-toggle`).click();
   const actions = frame.locator(`${NATIVE} [role="menu"]`); await expect(actions).toBeVisible();
@@ -278,11 +282,13 @@ test('B1 Leczenie: independent manual diagnoses, multiple therapies and completi
   expect(episode.context.diagnosisIds.slice().sort()).toEqual(diagnosisIds.slice().sort());
   await addFollowup(frame, episode.id, '2026-11-02', 'Fikcyjna najnowsza kontrola.');
   await addFollowup(frame, episode.id, '2026-10-15', 'Fikcyjna starsza kontrola dopisana później.');
-  await expect(frame.locator(`${TREATMENT} [data-treatment-therapy-id="${episode.id}"]`)).toContainText('02.11.2026');
+  const course = frame.locator(`${TREATMENT} [data-treatment-detail-id="${episode.id}"] .vpt-course`);
+  await expect(course.locator('time')).toHaveText(['02.11.2026', '15.10.2026']);
+  await expect(course.locator('time').first()).toHaveAttribute('datetime', '2026-11-02');
   state = await treatmentState(frame, fixture.id);
   expect(state.episodes.find(row => row.id === episode.id).context.followups.map(row => row.dateISO).sort())
     .toEqual(['2026-10-15', '2026-11-02']);
-  await frame.locator(`${TREATMENT} [data-treatment-therapy-id="${episode.id}"] [data-treatment-action="edit-therapy"]`).click();
+  await frame.locator(`${TREATMENT} [data-treatment-detail-id="${episode.id}"] [data-treatment-action="edit-therapy"]`).click();
   await frame.locator(`${EDITOR} [name="status"]`).selectOption('closed');
   await frame.locator(`${EDITOR} [name="endDateISO"]`).fill('2026-11-03'); await saveEditor(frame);
   const saved = await treatmentState(frame, fixture.id);
@@ -296,7 +302,7 @@ test('B1 Leczenie: independent manual diagnoses, multiple therapies and completi
   await selectSection(frame, 'treatment');
   expect(await clinical(frame)).toEqual(clinicalBefore); expect(await records(frame, fixture.ids.b)).toEqual(otherBefore);
   await closeCard(frame); await page.reload({ waitUntil: 'load' }); frame = await shellFrame(page);
-  await readyForPatient(frame); await settled(frame); await openTreatment(frame);
+  await readyForPatient(frame); await settled(frame); await openPatientOverview(frame, fixture.id); await openTreatment(frame);
   const restored = await treatmentState(frame, fixture.id);
   expect(restored.diagnoses).toEqual(saved.diagnoses); expect(restored.episodes).toEqual(saved.episodes);
   await expect(frame.locator(TREATMENT)).toContainText('I10'); await expect(frame.locator(TREATMENT)).toContainText('Fikcyjne rozpoznanie bez kodu');
@@ -471,7 +477,8 @@ test('B1 treatment: a delayed real pre-write read cannot save after closing the 
     finally { scope.dispose(); }
   }, id);
   await openTreatment(frame);
-  await frame.locator(`${TREATMENT} [data-treatment-therapy-id="${seeded.id}"] [data-treatment-action="edit-therapy"]`).click();
+  await frame.locator(`${TREATMENT} [data-treatment-therapy-id="${seeded.id}"] [data-treatment-action="show-therapy"]`).click();
+  await frame.locator(`${TREATMENT} [data-treatment-detail-id="${seeded.id}"] [data-treatment-action="edit-therapy"]`).click();
   await frame.locator(`${EDITOR} [name="title"]`).fill('Fikcyjna zmiana, której nie wolno zapisać po zmianie właściciela.');
   const beforeA = await records(frame, id), beforeB = await records(frame, ids.b);
   await frame.evaluate(patientId => {
@@ -518,7 +525,9 @@ test('B1 treatment: an already pending native background read cannot replace a s
       body: 'Fikcyjny początkowy zapis tła.', category: 'observation' });
     return window.VildaVault.getPatientNote(saved.id);
   }, id);
-  await openTreatment(frame);
+  // Gd9 refreshes the independent AuthUI sheet and retains its current tab.
+  await openIndependentCard(frame, id);
+  await selectSection(frame, 'treatment');
   const parent = await frame.locator(NATIVE).elementHandle(), clinicalBefore = await clinical(frame);
   await frame.evaluate(patientId => {
     const vault = window.VildaVault, original = vault.getPatient;
@@ -534,7 +543,7 @@ test('B1 treatment: an already pending native background read cannot replace a s
     // native Gd9. Its returned promise is the deterministic completion witness;
     // neither the read result nor any authority flag is fabricated by the test.
     const native = window.VildaAuthUI.showPatientCard(patientId, null,
-      { homePatientPresentation: true, homePatientOpenerId: 'vhomePatientExpand' },
+      { homePatientPresentation: true, homePatientOpenerId: 'vhomeGabinetAnalysisTab' },
       { activeTab: 'treatment', _navRestore: true, _syncRefresh: true });
     gate.pending = Promise.resolve(native).then(value => ({ ok: true, value }), error => ({ ok: false, error: String(error) }));
     gate.release = async () => { vault.getPatient = original; release(); return gate.pending; };

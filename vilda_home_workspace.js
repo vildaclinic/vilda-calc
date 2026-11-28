@@ -328,6 +328,12 @@
     if (button) { button.setAttribute('aria-expanded', 'false'); if (!force || restoreFocus) button.focus({ preventScroll: true }); }
     return true;
   }
+  function showDraftConflicts() {
+    if (!pubertyDraft || !pubertyDraft.warning || typeof w.vildaPubertyConflictText !== 'function') return;
+    var text = w.vildaPubertyConflictText(pubertyDraft.fields, pubertyDraft.axes);
+    pubertyDraft.warning.textContent = text;
+    pubertyDraft.warning.hidden = !text;
+  }
   function pubertyDraftEvent(event) {
     if (!pubertyDialog || !pubertyDialog.open || !pubertyDialog.contains(event.target)) return;
     // Temporary controls never reach document-level autosave/activity listeners.
@@ -344,6 +350,7 @@
     pubertyDraft.fields[id] = event.target.value;
     pubertyDraft.changedFields[id] = true;
     pubertyDraft.dirty = true;
+    showDraftConflicts();
   }
   function applyPuberty() {
     if (!pubertyDraft || !samePubertyOwner()) { closePuberty(true); return; }
@@ -462,7 +469,12 @@
     var editor = element('div', 'vhome-puberty-assessment'); assessment.appendChild(editor);
     var context = snapshot.context.visitContext;
     var error = element('p', 'vhome-dialog-error'); error.setAttribute('data-puberty-dialog-error', ''); error.setAttribute('role', 'alert');
-    body.append(assessment, error);
+    var warning = element('p', 'vhome-puberty-warning');
+    warning.id = 'vhomePubertyDraftConflicts';
+    warning.setAttribute('role', 'status');
+    pubertyDraft.warning = warning;
+    body.append(assessment, warning, error);
+    showDraftConflicts();
     pubertyDraft.editor = w.VildaPubertyAssessmentUI.mountEditor(editor, {
       idPrefix: 'vhomePubertyDraft', controlType: 'select', sex: function () { return pubertyDraft.sex; },
       read: function () { return pubertyDraft.context; },
@@ -486,6 +498,7 @@
         var view = model.readUser({ pubertyAssessment: raw });
         if (view.status !== 'ready') return { ok: false };
         pubertyDraft.context = view; pubertyDraft.axes[axis] = stage; pubertyDraft.dirty = true;
+        showDraftConflicts();
         return { ok: true };
       }
     });
@@ -645,7 +658,7 @@
     var shortcuts = element('div', 'vhome-data-shortcuts');
     appendExisting(shortcuts, ['tannerToggleBtn']);
     extras.appendChild(shortcuts);
-    appendExisting(extras, ['pubertyAssessmentSummary', 'tannerStageWrap']);
+    appendExisting(extras, ['pubertyAssessmentSummary', 'pubertyConflicts', 'tannerStageWrap']);
     var nativePubertySummary = byId('pubertyAssessmentSummary');
     if (nativePubertySummary) new w.MutationObserver(function () { refreshPubertyShortcut(); })
       .observe(nativePubertySummary, { childList: true, characterData: true, subtree: true });

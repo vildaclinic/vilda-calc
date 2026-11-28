@@ -396,7 +396,8 @@ test.describe('P10 — filtr pory doby: dyżur, który już się skończył, zni
   // gałęzi — świadomie tego nie robimy, więc jeden blok stoi tuż przed północą.
   test.use({ chwila: CHWILE.przed_polnoca });
 
-  test('dyżur o 23:55 przepada o 23:58, a wizyta pacjenta zostaje', async ({ page }) => {
+  test('dyżur o 23:55 przepada o 23:58, a wizyta pacjenta zostaje', async ({ page, chwila }) => {
+    await page.clock.setFixedTime(new Date(chwila));
     await otworz(page, [
       { name: 'Klara Wieczorna', title: 'Kontrola', dniTemu: 0 },
     ], { dyzur: true });

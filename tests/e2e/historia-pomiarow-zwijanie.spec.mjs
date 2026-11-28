@@ -1,4 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
+import { otworzPomiaryWzrostu, wczytajWizyteWzrostowa } from '../support/gabinet-gh-wzrost.mjs';
 
 // P-HISTORIA-ZWIJANA (decyzje właściciela 2026-09-29) — lista „Poprzednie pomiary” w karcie
 // „Zaawansowane obliczenia wzrostowe” zwija się przyciskiem z licznikiem; stan jest per
@@ -171,7 +173,8 @@ async function wczytaj(page, id) {
   // z atrybutów i stylów obliczonych, które od widoczności karty nie zależą.
 }
 
-test.describe('Poprzednie pomiary — zwijanie z licznikiem', () => {
+test.describe('Cofnięcie wydania — poprzednie pomiary ze zwijanym licznikiem', () => {
+  test.use({ baseURL: withPreviousHomeRelease });
   test('zwinięcie chowa wiersze, a zbiór pomiarów i wyniki karty zostają te same', async ({ page }) => {
     await otworz(page);
     await pacjent(page, { nazwisko: 'Testowa', imie: 'Anna', pomiary: SZESC });
@@ -342,8 +345,8 @@ test.describe('Poprzednie pomiary — zwijanie z licznikiem', () => {
   });
 });
 
-test.describe('Poprzednie pomiary — telefon', () => {
-  test.use({ viewport: { width: 390, height: 844 } });
+test.describe('Cofnięcie wydania — poprzednie pomiary na telefonie', () => {
+  test.use({ viewport: { width: 390, height: 844 }, baseURL: withPreviousHomeRelease });
 
   test('nagłówek mieści się w szerokości ekranu w obu stanach', async ({ page }) => {
     await otworz(page);
@@ -363,4 +366,93 @@ test.describe('Poprzednie pomiary — telefon', () => {
     expect(z).toMatchObject({ wEkranie: true, bezPrzewijania: true });
     expect(z.wysokosc, 'cel dotykowy').toBeGreaterThanOrEqual(44);
   });
+});
+
+const pomiaryGabinetu = SZESC.map(([lata, miesiace, wzrost, masa]) => ({
+  ageYears: Number(lata), ageMonths: Number(lata) * 12 + Number(miesiace), height: Number(wzrost), weight: Number(masa),
+}));
+
+async function wizytaZHistoria(page, measurements = pomiaryGabinetu) {
+  await otworz(page);
+  const name = 'Testowa Anna';
+  const measuredAtISO = await page.evaluate(() => new Date().toISOString().slice(0, 10));
+  return wczytajWizyteWzrostowa(page, {
+    name,
+    user: { lastName: 'Testowa', firstName: 'Anna', age: 10, ageMonths: 0, sex: 'F', height: 135, weight: 30, measuredAtISO },
+    advanced: { name, data: { name, sex: 'F', currentAgeMonths: 120, currentHeight: 135, currentWeight: 30, measurements } },
+  });
+}
+
+async function widocznePomiary(dialog) {
+  return dialog.locator('[data-growth-row]').evaluateAll(rows => rows.map(row => {
+    const values = Array.from(row.querySelectorAll('[data-growth-history-field]'), input => Number(input.value));
+    return { ageMonths: values[0] * 12 + values[1], height: values[2], weight: values[3] };
+  }).sort((a, b) => a.ageMonths - b.ageMonths));
+}
+
+const trio = ({ ageMonths, height, weight }) => ({ ageMonths, height, weight });
+
+for (const width of [390, 1440]) {
+  test(`Gabinet ${width} px: otwieranie historii zachowuje sześć pomiarów, stan zapisu i wyniki analizy`, async ({ page }) => {
+    test.setTimeout(180000);
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    const id = await wizytaZHistoria(page);
+    const read = () => page.evaluate(async patientId => ({
+      saved: await window.VildaVault.getPatient(patientId),
+      measurements: window.collectAdvancedMeasurements(),
+      status: window.VildaSaveStatusIndicator.getState(),
+    }), id);
+    const initial = await read();
+    const open = page.locator('[data-growth-open="data"]');
+    const dialog = await otworzPomiaryWzrostu(page);
+    const expected = pomiaryGabinetu.map(trio);
+    expect(await widocznePomiary(dialog)).toEqual(expected);
+    await expect(dialog.locator('#vhomeGrowthHistoryCount')).toContainText('Wcześniejsze pomiary: 6');
+    const geometry = await dialog.locator('#vhomeGrowthHistoryTitle').evaluate(node => {
+      const rect = node.getBoundingClientRect();
+      return rect.left >= 0 && rect.right <= window.innerWidth && document.documentElement.scrollWidth <= innerWidth;
+    });
+    expect(geometry).toBe(true);
+    await dialog.getByRole('tab', { name: 'Analiza', exact: true }).click();
+    const analysis = dialog.getByRole('tabpanel', { name: 'Analiza', exact: true });
+    const before = await analysis.innerText();
+    expect(before.length).toBeGreaterThan(50);
+    await dialog.getByRole('button', { name: 'Zamknij zaawansowane obliczenia wzrostowe' }).click();
+    await expect(open).toBeFocused();
+    await open.click();
+    expect(await widocznePomiary(dialog)).toEqual(expected);
+    await dialog.getByRole('tab', { name: 'Analiza', exact: true }).click();
+    expect(await analysis.innerText()).toBe(before);
+    expect(await read()).toEqual(initial);
+  });
+}
+
+test('Gabinet: niedozwolony wzrost pozostaje do poprawy, a po zatwierdzeniu rzeczywista wizyta przechowuje wszystkie wiersze', async ({ page }) => {
+  test.setTimeout(180000);
+  const id = await wizytaZHistoria(page, []);
+  const dialog = await otworzPomiaryWzrostu(page);
+  expect((await widocznePomiary(dialog)).filter(row => row.height)).toEqual([]);
+  await dialog.getByRole('button', { name: '+ Dodaj pomiar', exact: true }).click();
+  const row = dialog.locator('[data-growth-row^="new-"]').last();
+  const height = row.locator('[data-growth-history-field="2"]');
+  for (const [i, value] of ['9', '6', '-1', '28.5'].entries()) {
+    await row.locator(`[data-growth-history-field="${i}"]`).fill(value);
+  }
+  const apply = dialog.getByRole('button', { name: 'Zastosuj dane', exact: true });
+  await apply.click();
+  await expect(dialog).toBeVisible();
+  expect(await height.evaluate(el => el.validity.rangeUnderflow)).toBe(true);
+  await expect(height).toBeFocused();
+  await height.fill('132.2');
+  await apply.click();
+  await expect(dialog).toBeHidden();
+  const patient = () => page.evaluate(id => window.VildaVault.getPatient(id), id);
+  const before = await patient();
+  await page.locator('#vhomeGabinetHeader').getByRole('button', { name: 'Zapisz zmiany', exact: true }).click();
+  await expect.poll(async () => (await patient()).snapshots[0].rev, { timeout: 30000 }).toBe(before.snapshots[0].rev + 1);
+  const { snapshots } = await patient();
+  expect(snapshots).toHaveLength(1);
+  expect(snapshots[0].snapshotId).toBe(before.snapshots[0].snapshotId);
+  const measurements = snapshots[0].payload.advanced.data.measurements;
+  expect(measurements.filter(row => row.ageMonths === 114).map(trio)).toEqual([{ ageMonths: 114, height: 132.2, weight: 28.5 }]);
 });
