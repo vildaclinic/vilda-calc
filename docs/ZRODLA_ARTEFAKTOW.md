@@ -3482,3 +3482,42 @@ z repozytorium źródeł modułu musi więc być tym samym numerem (w 2c: `?v=3`
 i `node tools/visits-vault-delta.mjs` kończą się błędem — wtedy nowy fragment z tym numerem z repozytorium
 źródeł modułu, nie zmiana ręczna.
 
+
+## Łatka P-STATUS-DZIENNIK — Karta: „Status” i kafelek BMI „Przeglądu” z masą z dziennika leczenia (`vilda_auth_ui.js` 585 → 586, `vilda_auth_ui.css` 93 → 94, `vilda_cykle_leczenia.js` 14 → 15, 2026-11-28, makieta zaakceptowana przez właściciela)
+
+Opis reguły i przypadki: `docs/clinical/ALGORITHMS.md`, wpis P-STATUS-DZIENNIK. Czytelne części zmiany:
+`vilda_cykle_leczenia.js` (`REGULA_BMI_Z_OSTATNIEGO_WZROSTU`, `trybBmiZOstatniegoWzrostu`, `pomiarBiezacy`),
+`vilda_auth_ui.css` (klasy `.vilda-patient-stat-zr*`, `.vilda-zr-src*`, `.vilda-patient-stat--szac`, `.vilda-szac`,
+`.vilda-patient-stat-zm*`, `.vilda-ko-cz--mocne`) oraz w `vilda_auth_ui.js`:
+
+- **czytelny blok `Sp_*`** wstawiony przed komentarzem „P-OTYLOSC-DZIENNIK: dwie wersje wpisu (konflikt)…” (po
+  `Ob_dzSiatkiSluchaj`), zakończony znacznikiem `/* KONIEC P-STATUS-DZIENNIK */`: `Sp_dataPL`, `Sp_dataKrotka`,
+  `Sp_dzien`, `Sp_dataWizyty`, `Sp_wiekDokladny`, `Sp_model`, `Sp_kiedy`, `Sp_para`, `Sp_linia`, `Sp_liniaZr`,
+  `Sp_dodajZm`, `Sp_szac`, `Sp_kafelki`, `Sp_miesiecy`, `Sp_nota`, `Sp_sekcja`, `Sp_przegladBmi`;
+- **czytelne funkcje `Ko_kafel` i `Ko_kafelki`** (karta leczenia otyłości): `Ko_kafel` ma piąty argument `szac`
+  (znak „≈” przed wartością), `Ko_kafelki` składa kafelek BMI z `p.spBmi`, gdy `Ob_b` go poda.
+
+Zminifikowane miejsca zmienione kotwicami występującymi dokładnie raz (skrypt Python z licznikiem kotwicy, poza
+repozytorium; odtwarza wynik z `origin/audyt` `9d8aa36`); bez ponownej minifikacji.
+
+```
+// vilda_auth_ui.js — showPatientCard, sekcja „Pomiar” zakładki „Status”
+// 1. At.length>0&&(Nt.appendChild(e("p",{class:"vilda-patient-section-h",text:"Pomiar"})),
+//      Gb3&&Nt.appendChild(e("p",{class:"vilda-patient-age-note",text:Gb3})),
+//      Nt.appendChild(e("div",{class:"vilda-patient-stats-grid"},At)));
+//    → /* P-STATUS-DZIENNIK … */typeof Sp_sekcja=="function"&&Sp_sekcja({host:Nt,kafelki:At,nota:Gb3,patientId:t,
+//      rekord:s,migawka:c,user:m,notatki:GdNotatki,wiekMies:I,wiekDokladny:Gw0,masa:M,wzrost:D,plec:it,zrodlo:h,bmi:Tb,
+//      odniesienieDoroslego:SDo,vault:o,xt:xt,et:et,St:St,En:En})||At.length>0&&( …ta sama instrukcja co dotąd… );
+//    Sp_sekcja zwraca false bez kafelków wizyty, modułu dziennika albo silnika BMI — wtedy działa gałąź po „||”.
+// vilda_auth_ui.js — Ml → Ob_b, dane „Przeglądu” (Kl_out.przeglad)
+// 2. bmiBrak:v==null,ocena:Kl_out.redukcja,
+//    → bmiBrak:v==null,/* P-STATUS-DZIENNIK … */spBmi:v==null&&typeof Sp_przegladBmi=="function"
+//      ?Sp_przegladBmi(o,c,h,be):null,ocena:Kl_out.redukcja,
+//    (o — punkty cyklu, c — ostatni punkt, h — BMI punktu odniesienia, be — formater zmiany)
+```
+
+**Granice.** Bez nowego pliku ładowanego przez strony i bez nowego stylu na elemencie (P-STYLE krok 5b: nowe węzły
+mają klasy z arkusza). Kafelki wizyty powstają tym samym kodem co dotąd (`xt`); blok `Sp_*` dokłada do nich linie
+i wymienia zawartość siatki. Zapis pacjenta, sejf, synchronizacja, „Wpisy leczenia”, ocena wg ChPL, siatki, analiza
+trajektorii, podsumowanie i schowek — bez zmian. Wersje `?v=`, precache i `SW_VERSION` ustawił
+`npm run podbij-wersje`.
