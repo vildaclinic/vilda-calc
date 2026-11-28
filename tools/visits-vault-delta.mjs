@@ -6,7 +6,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const BASE = '50063edfbe97d1174c95e6be489c81ae5294749bff2fe0860ec426a7c20a31f8';
+const BASE = 'ea18085ff297dad8805cc9e2c574a2173d39835b5189ac3b481fa322a8a4b10f';
 const START = '/* BEGIN VILDA DURABLE VISITS V1 */\n';
 const END = '/* END VILDA DURABLE VISITS V1 */\n';
 const TOKEN = '{{VILDA_DURABLE_VISITS_FRAGMENT}}';
@@ -65,7 +65,10 @@ export function restoreDurableVisitsBaseline(source, repository = ROOT) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
   if (!args.length) {
-    const source = readFileSync(resolve(ROOT, 'vilda_vault.js'), 'utf8');
+    // Remove the exact visit and treatment extensions before checking this layer.
+    const { restoreVisitTrashBaseline } = await import('./visit-trash-vault-delta.mjs');
+    const { restorePatientTreatmentBaseline } = await import('./patient-treatment-vault-delta.mjs');
+    const source = restorePatientTreatmentBaseline(restoreVisitTrashBaseline(readFileSync(resolve(ROOT, 'vilda_vault.js'), 'utf8')));
     if (applyDurableVisitsDelta(restoreDurableVisitsBaseline(source)) !== source) fail('round trip differs');
     process.stdout.write('Durable visits: exact vault delta and readable source verified.\n');
   } else if (args.length === 3 && args[0] === '--rebuild') {

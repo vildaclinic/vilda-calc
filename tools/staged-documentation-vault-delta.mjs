@@ -7,7 +7,7 @@ import { parse } from 'acorn';
 import { restoreDiagnosisMutationBaseline } from './diagnosis-mutation-vault-delta.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const BASE = '1deef4e3ad53d4b3737adbb98688995f44c0c9675372a262a15d28fee35162de';
+const BASE = 'c66de0ffa18e33cfa6ffb2de3647c92f812757bb7a858a52070c347b47721701';
 const SOURCE = 'runtime/staged-documentation-v1/vault-fragment.js';
 const MANIFEST = 'runtime/staged-documentation-v1/manifest.json';
 const START = '/* BEGIN VILDA STAGED DOCUMENTATION V1 */\n';

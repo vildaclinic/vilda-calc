@@ -450,6 +450,9 @@ html.vilda-home-workspace .vhome-native-patient-card .vilda-patient-stat--alert 
   --vhome-b1-result: #b43b45;
   border-top-color: var(--vhome-b1-result);
 }
+html.vilda-home-workspace .vhome-native-patient-card .vilda-patient-stats-grid[data-pomiar] .vilda-patient-stat--szac {
+  border-style: dashed;
+}
 html.vilda-home-workspace .vhome-native-patient-card .vilda-patient-stat-label {
   margin: 0;
   color: var(--vhome-b1-muted);

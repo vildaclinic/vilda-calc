@@ -1164,12 +1164,12 @@
   "sha256": "e277d8f3787228ed7bad34ebc873873d7be0147cd43ee7dc3c8f393377c83c5d"
  },
  "vilda_auth_ui.css": {
-  "v": 92,
-  "sha256": "c96105ca210faca19b50a0d2218f9c2a43a91f4b180905401a239cb4b1284c37"
+  "v": 95,
+  "sha256": "8a81d8f2a73aa6e5144643dab13404e355bee2feb90f021b79eb7774233b9ee2"
  },
  "vilda_auth_ui.js": {
-  "v": 586,
-  "sha256": "0454ef3ceffe9e4c7450a7763ed797ba1455dc45c31f20c90a8cc7037bc6f2d7"
+  "v": 587,
+  "sha256": "acc666b0348ff4f405f4466aacad3f555ce2b10c47db30d5ccf424b0a9077241"
  },
  "vilda_b64_checklist.js": {
   "v": 2,
@@ -1292,8 +1292,8 @@
   "sha256": "68774729f33fe105e654d3490e4470aca49974fa6bb82c55add8ac33b98adb6a"
  },
  "vilda_chrome.js": {
-  "v": 338,
-  "sha256": "cdf69fc4cc5cadc15e45e2b643c6fd86ccdc93b1d69b4b6c0a5d0cb1ae28d0d7"
+  "v": 343,
+  "sha256": "f3187118319d10a7655bdd0ac8a7cf72afb32aa0dca25ee75e17d565581aaf29"
  },
  "vilda_clinical_crypto.js": {
   "v": 2,
@@ -1312,8 +1312,8 @@
   "sha256": "326ea4b7ce7710cc24181edcdff104a4d67d83ae56878a552448c30dff0b7e2b"
  },
  "vilda_cykle_leczenia.js": {
-  "v": 15,
-  "sha256": "d22a72be7e661e0c20350790ca7e82a4e7cc054c0a29b0c201695debb0304233"
+  "v": 16,
+  "sha256": "0e1b1dfb316b666b3ba12e22b232d3de08a770f14519dd3e23f8296bfddf2650"
  },
  "vilda_data_import_export.js": {
   "v": 133,
@@ -1592,8 +1592,8 @@
   "sha256": "efe2b0a964da55a11ec418d2d00fb060e6d0b5aca0780424b38214b819c692bd"
  },
  "vilda_home_gabinet.js": {
-  "v": 22,
-  "sha256": "e89d148f8cafd13c8e1ecac936744f40d8b0b035059e39850399e5472a4df6ac"
+  "v": 23,
+  "sha256": "ab94fad8aaf803fd32475d899450ff52c7036c6ee6c0eecde3fcaa2709ac9fda"
  },
  "vilda_home_gabinet_quick.js": {
   "v": 1,
@@ -1636,12 +1636,12 @@
   "sha256": "3c9fd01e39a396b42ac41874d3f30855139c1d1837a221d3571f9975b57556e4"
  },
  "vilda_home_patient_native.css": {
-  "v": 12,
-  "sha256": "b00e7b71f7f05015f4734ca581cc1f4c7bd644262141b9ce1543446d68bc1b9a"
+  "v": 13,
+  "sha256": "afaff604dafa980ee7a2884ae1870066cc96e09d51d2b6f3165605459c40337b"
  },
  "vilda_home_patient_native.js": {
-  "v": 18,
-  "sha256": "409a516c9738b155250b2be78ff0c2a6b7d3c47d07a8b129953e3f327505b951"
+  "v": 19,
+  "sha256": "19289e7a6dcac482014ffed36d0c4438d7322886b0f01c039f2c1088a2279745"
  },
  "vilda_home_patient_native_note.js": {
   "v": 2,
@@ -1784,8 +1784,8 @@
   "sha256": "801caf0b7f4436c2021e837714c67ce1fe16b4b97b5dc747555a6eaf9a15b0a4"
  },
  "vilda_icd10_picker.js": {
-  "v": 5,
-  "sha256": "ec08ddb0c2b66c55881743b18d895b030b7ee6f8ae26080f0ac959228e991117"
+  "v": 6,
+  "sha256": "7e8429dcc807e35be4f1887d4f3b93d0ec9a9227f9943649c6f9542ff12ce5b5"
  },
  "vilda_icd10_pl_data.js": {
   "v": 1,
@@ -2012,16 +2012,16 @@
   "sha256": "22ce9f454acac1f458b4e32a1f824142430590d319264352e76cf299591799f8"
  },
  "vilda_patient_treatment_ui.js": {
-  "v": 8,
-  "sha256": "b875cd7342b26d0f0ba54473c1e87510845910f5a118bb5d1e7c59d0b81b1801"
+  "v": 9,
+  "sha256": "0c62e46e46e2a693554eb57323cf0fb6d761c2f614fa1f8d8bc6c3c5759fbc8e"
  },
  "vilda_patients_list.css": {
-  "v": 10,
-  "sha256": "5cb4b0051f57b8b17352c50047a4efe8f26d8feaf734440315fb70eecfb63dfd"
+  "v": 15,
+  "sha256": "5c7c8d8bec53ce733c2833c98108730642fae8cc83899a589d2d45721d50fd17"
  },
  "vilda_patients_list.js": {
-  "v": 12,
-  "sha256": "c33f04342c8df051866bc1b70d5005f4d8d174e8a9f06aafd51292fa3872d161"
+  "v": 17,
+  "sha256": "e9c7f1ff367b7f2c8d3393f5e9a767a8d95cb523821c666359a21ebef274db25"
  },
  "vilda_perinatal_source.js": {
   "v": 4,
@@ -2192,8 +2192,8 @@
   "sha256": "59dfe0d72f1c56950e8bfa44036bd1d02bf6a6aea16ce6e77a2644921e1e45cf"
  },
  "vilda_session_bridge.js": {
-  "v": 252,
-  "sha256": "344ea0bb1bf6dfaaac18310aafe1d9a6d1a171b5c9fbf03b450bb1852a35cb2e"
+  "v": 259,
+  "sha256": "ca27ebb47d18b9ce3b69ebf927923caa48b07ac136a5c3550dd1b92862c6796a"
  },
  "vilda_sga_birth_results.css": {
   "v": 1,
@@ -2292,8 +2292,8 @@
   "sha256": "59ee39776162dde3f0f8beb5d779ae68323128e2d7bd4c4fa21ce897f56f942e"
  },
  "vilda_vault.js": {
-  "v": 291,
-  "sha256": "9f541616ca915b72a688cd50acf48c8b057b938bcea2afb9f4132db398e8dd54"
+  "v": 293,
+  "sha256": "abf127425b778c18cf66e3c322d31d8302ee3a13793004242d0576e0546a6702"
  },
  "vilda_vault_protocol.js": {
   "v": 1,

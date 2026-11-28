@@ -16,7 +16,7 @@ function native(source) {
 describe('exact active-visit document guard layer', () => {
   it('replays the declared narrow guard over the reviewed patient-profile image', () => {
     const base = restoreVisitDocumentBaseline(source);
-    expect(digest(base)).toBe('7871ecb983d9e3fbb12c0c05cf969083e048381df51c42e41e290b6ed9aee98a');
+    expect(digest(base)).toBe('01f99e46ea8e74a5c568656223bc32c8dd1f7c3d0909527e625c35f4ef12a830');
     expect(applyVisitDocumentDelta(base)).toBe(source);
     expect(digest(source)).toBe(manifest.integratedVaultSHA256);
   });

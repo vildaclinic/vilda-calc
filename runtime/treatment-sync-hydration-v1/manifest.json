@@ -1,10 +1,10 @@
 {
   "namespace": "vilda-treatment-sync-hydration-vault",
   "version": 1,
-  "baseVaultSHA256": "907660eb896d9c22677bcb9e5ddfaee1170ad333b5a1bb6b3307827fa8f7f44d",
+  "baseVaultSHA256": "965e1be0f51e833b51a04fce7c9b9599063a98c5aeaee5bdb4cfaa364fa1dbfb",
   "source": "runtime/treatment-sync-hydration-v1/vault-fragment.js",
   "sourceSHA256": "02960ba2fc86ef6eb03b1c4b0a1b9cfa3cb215bff47a15bc4eeb742fac0c9438",
-  "integratedVaultSHA256": "9f541616ca915b72a688cd50acf48c8b057b938bcea2afb9f4132db398e8dd54",
+  "integratedVaultSHA256": "abf127425b778c18cf66e3c322d31d8302ee3a13793004242d0576e0546a6702",
   "hooks": [
     {
       "name": "hydration-admit-pair",

@@ -8,6 +8,9 @@
     if (!catalogue && w.VildaICD10Search && w.VildaICD10PLData) catalogue = w.VildaICD10Search.create(w.VildaICD10PLData);
     return catalogue;
   }
+  function loadCatalogue() {
+    return getCatalogue() ? Promise.resolve(true) : w.VildaAuthUI?.loadICD10Catalogue?.() || Promise.resolve(false);
+  }
   function mount(options) {
     var host = options.host, d = host.ownerDocument, nameInput = options.nameInput, compact = options.compact === true;
     var abort = new w.AbortController(), disposed = false, working = false, rows = [], choices = [], active = -1, selectedEntry = null, catalogueChoice = null, lastAutomaticName = null;
@@ -134,6 +137,13 @@
       if (compact) query.focus({ preventScroll: true });
     }, { signal: abort.signal });
     showSelected(); validate();
+    if (!engine) void loadCatalogue().then(function (loaded) {
+      if (!loaded || disposed) return;
+      engine = getCatalogue();
+      if (!current()) return;
+      showSelected();
+      if (d.activeElement === query) render();
+    });
     return {
       handleInput: function (event) {
         if (disposed) return false;
@@ -169,6 +179,7 @@
     const catalogueOnly = options.catalogueOnly === true;
     const id = 'vpt-intake-diagnosis-' + (++serial);
     let selection = null, candidate = null, disposed = false, unsubscribe = null;
+    let opening = 0, loadingCatalogue = false;
     function node(tag, className, text) {
       const element = d.createElement(tag);
       if (className) element.className = className;
@@ -307,7 +318,8 @@
       listTitle.textContent = text ? 'Wyniki wyszukiwania' : 'Ulubione';
       clearSearch.hidden = back.hidden = !text;
       catalogueStatus.hidden = false;
-      if (!engine) catalogueStatus.textContent = 'Katalog ICD-10 jest chwilowo niedostępny.';
+      if (!engine) catalogueStatus.textContent = loadingCatalogue
+        ? 'Wczytywanie katalogu ICD-10…' : 'Katalog ICD-10 jest chwilowo niedostępny.';
       else if (entries.length) catalogueStatus.hidden = true;
       else if (text) catalogueStatus.textContent = 'Brak wyników. Spróbuj wpisać inny kod lub nazwę.';
       else catalogueStatus.textContent = available ? 'Brak ulubionych rozpoznań. Użyj gwiazdki przy kodzie w wynikach wyszukiwania.'
@@ -377,16 +389,25 @@
       const owner = catalogueOnly ? host.closest('dialog[open]') : null;
       const parentOwner = catalogueOnly ? options.ownerDialog?.() : null;
       if (!current() || Array.from(d.querySelectorAll('dialog[open]')).some(open => open !== owner && open !== parentOwner)) return;
+      const ticket = ++opening;
       unsubscribe?.(); unsubscribe = null;
       candidate = null;
       query.value = '';
+      loadingCatalogue = !getCatalogue();
       renderCatalogue(); renderEditor();
       dialog.showModal();
-      unsubscribe = w.VildaICD10Favorites?.subscribe(function () {
-        if (!dialog.open) return;
-        if (!current()) { close(); return; }
+      function ready() {
+        if (ticket !== opening || !dialog.open || !current()) return;
+        loadingCatalogue = false;
+        unsubscribe = w.VildaICD10Favorites?.subscribe(function () {
+          if (!dialog.open) return;
+          if (!current()) { close(); return; }
+          if (!candidate) renderCatalogue();
+        });
         if (!candidate) renderCatalogue();
-      });
+      }
+      if (loadingCatalogue) void loadCatalogue().then(ready);
+      else ready();
     };
     function handleInput(event) {
       if (event.target !== query || disposed) return false;

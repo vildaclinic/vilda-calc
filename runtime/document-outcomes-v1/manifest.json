@@ -1,8 +1,8 @@
 {
   "namespace": "vilda-document-outcomes-vault",
   "version": 1,
-  "baseVaultSHA256": "259c0804a7ac383383614adea0bf8a7b15bf682e3f5cdbcc05118a29858d3f36",
+  "baseVaultSHA256": "0748c8fbf1d0ee540c2994f89ed92e1c3ce02d20c30c44cee4b0ecc6f9c2b0aa",
   "source": "runtime/document-outcomes-v1/vault-fragment.js",
   "sourceSHA256": "20f4aaefdc27fdbd817058c86cf3b361cec787af86120651917865e87c8503e6",
-  "integratedVaultSHA256": "8ab490b5c984650f33813cb27ec6e72dcc4f4013223b1d46cda382c3f01e17da"
+  "integratedVaultSHA256": "c6913f1a9c665429ce9ac27f49b86d5ac80ac15bd14273dc329f3044943770f5"
 }

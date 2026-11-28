@@ -1,19 +1,22 @@
 // Reconstruct the reviewed AuthUI images across the Gabinet / audyt merge
-// and the subsequent focus and Zemel updates. Each offset is a UTF-8 byte
-// position in its layer's source image. The original tools still verify the
+// and the subsequent focus, Zemel and Home synchronization updates. Each
+// offset is a UTF-8 byte position in its layer's source image. The original tools still verify the
 // prior security baselines after these changes are reversed.
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 
 const delta = JSON.parse(readFileSync(new URL('../tests/fixtures/clinical-audit-auth-delta.json', import.meta.url), 'utf8'));
 const zemel = JSON.parse(readFileSync(new URL('../tests/fixtures/zemel-auth-delta.json', import.meta.url), 'utf8'));
+const syncHome = JSON.parse(readFileSync(new URL('../tests/fixtures/sync-home-auth-delta.json', import.meta.url), 'utf8'));
 const hash = value => createHash('sha256').update(value).digest('hex');
 const BASE = 'ddb115c8990ae53af311a4b322fef41e25d9fb5d0a9567c70e76ed8145516a39';
 const INTEGRATED = '27609864105b4e3295d09814283ef8cb38726f0e0f52648191c6e1ce9144b116';
 const FOCUS_CHECK = '41a284fe95f22849d5fb553109eb9446d175dc44280edf9aa0643d429ca95bb4';
 const ZEMEL = '0454ef3ceffe9e4c7450a7763ed797ba1455dc45c31f20c90a8cc7037bc6f2d7';
+const SYNC_HOME = 'acc666b0348ff4f405f4466aacad3f555ce2b10c47db30d5ccf424b0a9077241';
 if (delta.baseSHA256 !== BASE || delta.integratedSHA256 !== INTEGRATED) throw new Error('Unexpected clinical AuthUI checkpoint.');
 if (zemel.baseSHA256 !== FOCUS_CHECK || zemel.integratedSHA256 !== ZEMEL) throw new Error('Unexpected Zemel AuthUI checkpoint.');
+if (syncHome.baseSHA256 !== ZEMEL || syncHome.integratedSHA256 !== SYNC_HOME) throw new Error('Unexpected Home synchronization AuthUI checkpoint.');
 
 function transform(source, reverse, layer = delta) {
   const expected = reverse ? layer.integratedSHA256 : layer.baseSHA256;
@@ -59,6 +62,7 @@ function transformFocusCheck(source, reverse) {
   return result;
 }
 export function reverseClinicalAuditAuth(source) {
+  if (hash(source) === SYNC_HOME) source = transform(source, true, syncHome);
   const focused = hash(source) === ZEMEL ? transform(source, true, zemel) : source;
   return transform(hash(focused) === INTEGRATED ? focused : transformFocusCheck(focused, true), true);
 }
@@ -66,6 +70,11 @@ export function applyClinicalAuditAuth(source, original) {
   const integrated = transform(source, false);
   if (original === integrated) return integrated;
   const focused = transformFocusCheck(integrated, false);
-  return original === focused ? focused : transform(focused, false, zemel);
+  if (original === focused) return focused;
+  const withZemel = transform(focused, false, zemel);
+  if (original === withZemel) return withZemel;
+  const merged = transform(withZemel, false, syncHome);
+  if (original !== undefined && original !== merged) throw new Error('Requested AuthUI is outside the reviewed clinical audit checkpoints.');
+  return merged;
 }
 export function replayClinicalAuditIfBase(source) { return hash(source) === BASE ? applyClinicalAuditAuth(source) : source; }

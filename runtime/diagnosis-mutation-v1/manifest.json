@@ -1,10 +1,10 @@
 {
   "namespace": "vilda-diagnosis-mutation-vault",
   "version": 1,
-  "baseVaultSHA256": "e64bcc70d51fe290c4301db52207782c695f2502df6946f8be75c4d456457198",
+  "baseVaultSHA256": "e81664683e3ba5f1fce10fafa8b4927469076c0ade3e37970231f076b3eca9cc",
   "source": "runtime/diagnosis-mutation-v1/vault-fragment.js",
   "sourceSHA256": "ee6ab294d9be7f970a7f5fa1f3f562ade7626e3066ca4a69902c856fcb5a385b",
-  "integratedVaultSHA256": "907660eb896d9c22677bcb9e5ddfaee1170ad333b5a1bb6b3307827fa8f7f44d",
+  "integratedVaultSHA256": "965e1be0f51e833b51a04fce7c9b9599063a98c5aeaee5bdb4cfaa364fa1dbfb",
   "hooks": [
     {
       "name": "diagnosis-bind-origin",

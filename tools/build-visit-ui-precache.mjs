@@ -26,9 +26,13 @@ function fail(message) { throw new Error('Visit UI precache: ' + message); }
 
 export function buildVisitUIPrecache(repository = ROOT) {
   const worker = readFileSync(resolve(repository, 'service-worker-kalorii.js'), 'utf8');
+  const expression = /const VISIT_UI_PRECACHE_PACK = Object\.freeze\(\{[\s\S]*?\}\);/;
+  if (!expression.test(worker)) fail('missing worker configuration');
+  // The previous generated pack may still carry version numbers from the integration branch.
+  const inventory = worker.replace(expression, '');
   const files = FILES.map(path => {
     const pattern = new RegExp("['\"]/" + path.replaceAll('.', '\\.') + "\\?v=([1-9][0-9]*)['\"]", 'g');
-    const versions = [...worker.matchAll(pattern)].map(match => Number(match[1]));
+    const versions = [...inventory.matchAll(pattern)].map(match => Number(match[1]));
     if (!versions.length) fail('resource has no numeric precache version: ' + path);
     const source = readFileSync(resolve(repository, path), 'utf8');
     return { path: path + '?v=' + Math.max(...versions), sha256: hash(source), source };
@@ -50,8 +54,6 @@ export function buildVisitUIPrecache(repository = ROOT) {
     files: files.map(({ path, sha256 }) => ({ path, sha256 })), pack, historicalPacks };
   const config = { url: '/' + pack.path, sha256,
     files: manifest.files.map(file => ({ url: '/' + file.path, sha256: file.sha256 })) };
-  const expression = /const VISIT_UI_PRECACHE_PACK = Object\.freeze\(\{[\s\S]*?\}\);/;
-  if (!expression.test(worker)) fail('missing worker configuration');
   return { bytes, manifest, manifestBytes: JSON.stringify(manifest, null, 2) + '\n', config,
     worker: worker.replace(expression, 'const VISIT_UI_PRECACHE_PACK = Object.freeze(' + JSON.stringify(config, null, 2) + ');') };
 }

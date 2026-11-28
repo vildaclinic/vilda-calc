@@ -8,7 +8,7 @@ import { parse } from 'acorn';
 import { restoreDocumentOutcomesBaseline } from './document-outcomes-vault-delta.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const BASE = '004a86e996b2e4aaf50f40bdb96e6396e815b37bdd7dde0449b517d301033ee9';
+const BASE = 'd67d1e80bf987b13c1eee484da935ab9cfc5a6e5e0d9bfc13f7bb4952dd4f173';
 const PATH = 'runtime/profile-trash-v1/manifest.json';
 const SOURCES = ['runtime/profile-trash-v1/model.js', 'runtime/profile-trash-v1/vault-fragment.js'];
 const START = '/* BEGIN VILDA PROFILE TRASH V1 */\n';

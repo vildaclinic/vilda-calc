@@ -1,11 +1,11 @@
 {
   "namespace": "vilda-clinical-workspace-runtime",
   "version": 1,
-  "baseVaultSHA256": "d1b2bf2327ed118748782ecf761383e579652a98d340f9d48a6712e331058f1c",
+  "baseVaultSHA256": "1d2536b8d5d32e66b731bffd3d16f44d942601146366ab1d8eabefe69f2b4284",
   "sourceFragmentSHA256": "db44a488a8d1f83174479e73a479b7b3f258ee899a74ea11b7a1cd70f7fdcae1",
   "fragmentSHA256": "b21e0f30357267e97aa9948814d48717fe7ffa7b19c68078d6cdddbabeb100d9",
   "moduleTreeSHA256": "0278bf7106c27008499d80c14acf3e2d733cccb52f3b06debbd91c443874cb25",
-  "integratedVaultSHA256": "916382e1b0b0a5f4985b105d396f5c60a1f702ccf9298d7c0861aeabefa0d6d6",
+  "integratedVaultSHA256": "270ee6d787236622c312953f73e0e8c65eab35563c0dabdff67822f6033ddc8f",
   "nativeHooks": [
     {
       "before": "return PatientCheckpointRemoveUser(uid, '');",
@@ -1125,6 +1125,6 @@
     "sha256": "3689c59590e5528fe48488ac1b418cc1aedecd0362e8d25bc1c2552cbac4eb3f",
     "byteLength": 3267501
   },
-  "nativeIntegrationBaseVaultSHA256": "989fec00e7cbcb8478c972b666cb2a97479e5eb0decf9364bb2cae58b03143c6",
-  "publicVaultSHA256": "9f541616ca915b72a688cd50acf48c8b057b938bcea2afb9f4132db398e8dd54"
+  "nativeIntegrationBaseVaultSHA256": "732b860ff28846d8237a28a6f8d628c0224c4a7cacea8f3708c095d169b1aa07",
+  "publicVaultSHA256": "abf127425b778c18cf66e3c322d31d8302ee3a13793004242d0576e0546a6702"
 }

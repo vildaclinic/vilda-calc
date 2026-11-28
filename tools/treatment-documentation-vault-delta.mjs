@@ -8,7 +8,7 @@ import { parse } from 'acorn';
 import { restoreStagedDocumentationBaseline } from './staged-documentation-vault-delta.mjs';
 
 const ROOT=resolve(dirname(fileURLToPath(import.meta.url)),'..');
-const BASE = '8ab490b5c984650f33813cb27ec6e72dcc4f4013223b1d46cda382c3f01e17da';
+const BASE = 'c6913f1a9c665429ce9ac27f49b86d5ac80ac15bd14273dc329f3044943770f5';
 const SOURCE='runtime/treatment-documentation-v1/vault-fragment.js';
 const MANIFEST='runtime/treatment-documentation-v1/manifest.json';
 const START='/* BEGIN VILDA TREATMENT DOCUMENTATION V1 */\n';

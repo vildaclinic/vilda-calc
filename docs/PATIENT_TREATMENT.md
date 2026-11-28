@@ -2,8 +2,9 @@
 
 Zaakceptowany wariant B1 rozdziela zapisane rozpoznanie od epizodu leczenia.
 Jeden pacjent może mieć kilka rozpoznań i kilka metod leczenia jednego problemu.
-Kod ICD-10 jest opcjonalnym tekstem wpisanym przez lekarza. Aplikacja nie nadaje
-go z BMI, nazwy leku, programu GH ani wcześniejszych notatek.
+Kod ICD-10 jest opcjonalny. Lekarz wybiera go z katalogu albo jawnie zatwierdza
+kod ręczny. Aplikacja nie nadaje go z BMI, nazwy leku, programu GH ani
+wcześniejszych notatek.
 
 ## Dane i własność
 
@@ -63,8 +64,8 @@ przechwytuje bieżącą sesję sejfu i zwraca:
 - `read()` → `{ patientId, diagnoses, episodes, unsupported }`;
 - `createDiagnosis(values, binding)` / `updateDiagnosis(dto, values, binding)`;
 - `removeDiagnosis(dto, binding)` → `{ id, removed: true }`;
-- `createEpisode(values)` / `updateEpisode(dto, values)`;
-- `addFollowup(dto, values)` / `updateFollowup(dto, id, values)`;
+- `createEpisode(values, binding)` / `updateEpisode(dto, values)`;
+- `addFollowup(dto, values, binding)` / `updateFollowup(dto, id, values)`;
 - `dispose()`.
 
 DTO zawiera `id`, `patientId`, `rev`, `updatedAtISO`, odłączoną kopię `baseNote`
@@ -102,14 +103,119 @@ całego pacjenta zachowuje taki nieprzezroczysty dokument pod tym samym ID;
 import i synchronizacja przenoszą go bez interpretowania jego pól.
 
 Edytor rozpoznań i epizodów jest dostępny w nowej Karcie pacjenta na stronie
-głównej. Na ekranach bez tego modułu, np. w dotychczasowej karcie w DocPro,
-wybranie edycji wpisu leczenia pokazuje informację o miejscu edycji i zachowuje
-obecną kartę. Nie uruchamia zwykłego edytora tekstowej notatki ani pustej zakładki.
+głównej. Dotychczasowa Karta ma własny edytor rozpoznań ogólnych. Wpisy
+epizodów można w niej odczytać w „Notatkach”. Do edycji epizodu służy nowa
+Karta pacjenta.
 
 Bieżący formularz z niezapisanymi zmianami, trwającym zapisem lub niepewnym
 wynikiem zapisu korzysta z natywnej ochrony `beforeunload`. Odmowa odświeżenia
 zachowuje ten sam formularz. Zamknięcie, blokada i usunięcie widoku zwalniają
 handler; ochrona nie zapisuje szkicu automatycznie.
+
+## Rozpoznania w dotychczasowej Karcie pacjenta (`audyt`, P-ROZPOZNANIA rata 1)
+
+Decyzją właściciela z 24.11.2026 zapis rozpoznań wszedł do `audyt` przed nową
+stroną główną, żeby rozpoznania dało się wpisywać i liczyć od razu. W tamtym
+wydaniu trafiły do `audyt` model i magazyn (`runtime/patient-treatment-v1/model.js`,
+`store.js`), osiemnaście punktów włączenia w sejfie z fragmentem
+`vault-fragment.js` w stanie sprzed dokumentacji wizyt, katalog ICD-10 z
+wyszukiwarką i kontrolką wyboru kodu oraz testy tych części. Kształt zapisu,
+identyfikatory i transport są te same, więc rozpoznanie wpisane w dotychczasowej
+Karcie jest dla nowej Karty zwykłym, edytowalnym rozpoznaniem.
+
+Dotychczasowa Karta (`vilda_auth_ui.js`, blok `Kr_`) ma w zakładce „Leczenie”
+sekcję „Rozpoznania pacjenta” — pierwszy blok zakładki, nad kartami leczenia
+GH i otyłości. Zakładka jest przez to u każdego pacjenta, także bez leczenia.
+Sekcja pokazuje rozpoznania z notatek, które Karta i tak czyta, oraz przyciski
+„Dodaj rozpoznanie” i „Edytuj”. Formularz ma te same pola co w nowej Karcie:
+nazwę, kod ICD-10 (kontrolka `VildaICD10Picker`), stan i datę. Zapis i edycja
+idą przez `VildaPatientTreatmentStore.createScope(...)`. Epizodów leczenia
+w tej Karcie nie da się dodać ani zmienić; jeśli istnieją (z nowszej wersji
+aplikacji), sekcja mówi, ile ich jest, a ich treść jest w „Notatkach”.
+
+Na stronach bez wczytanego katalogu Karta doczytuje trzy pliki przy pierwszym
+otwarciu formularza. Gdy pliku nie ma, formularz pokazuje zwykłe pole kodu
+ręcznego (do 24 znaków). Do chwili, gdy pole kodu jest gotowe,
+przycisk „Zapisz” jest wyłączony, żeby edycja nie zapisała rozpoznania bez
+jego kodu. Pliki są w paczce precache interfejsu wizyt
+(`tools/build-visit-ui-precache.mjs`), więc pierwsze otwarcie działa też bez sieci.
+
+W dotychczasowej Karcie „Edytuj” w „Notatkach” otwiera dla rozpoznania
+dedykowany formularz (`ga` → `Kr_zNotatki`). Inny zapis leczenia jest tu tylko
+do odczytu. „Usuń” przy rozpoznaniu usuwa je tym samym mechanizmem co formularz
+(niżej), a przy innym zapisie leczenia pokazuje informację o trybie odczytu.
+Sekcja odświeża się po każdej zmianie notatki pacjenta zgłoszonej przez sejf
+(`onPatientNoteChanged`).
+Formularz znika przy zablokowaniu sejfu i przy zmianie pacjenta lub sesji;
+niezapisane zmiany chroni pytanie przy zamknięciu i `beforeunload`.
+
+Statystyki Bazy pacjentów (P-ROZPOZNANIA rata 2) czytają rozpoznania całej bazy
+jednym odczytem `listPatientNotesByCategory('treatment')` i dekodują je tym
+samym modelem (`VildaPatientTreatmentModel.decode`); zliczanie według kodu
+i nazwy opisuje wpis „P-ROZPOZNANIA, rata 2” w `docs/clinical/ALGORITHMS.md`.
+Statystyki niczego nie zapisują i nie zmieniają rozpoznań.
+
+### Usuwanie rozpoznania (`audyt`, P-ROZPOZNANIA rata 3)
+
+Prośba właściciela z 24.11.2026: w dotychczasowej Karcie rozpoznanie ma się dać
+usunąć, a mechanizm ma być zgodny z nową Kartą pacjenta, żeby późniejsze
+scalenie nowej strony głównej było proste.
+
+**Co widzi lekarz.** Formularz „Edytuj rozpoznanie” (otwarty z sekcji albo
+z „Notatek”) ma na końcu, pod „Anuluj”, przycisk „Usuń rozpoznanie”. Pytanie
+przed usunięciem: „Usunąć to rozpoznanie z kartoteki pacjenta?”, z dopiskiem
+o powiązanych zapisach leczenia (zostają bez zmian) i o odrzuceniu
+niezapisanych zmian formularza. Po usunięciu sekcja pokazuje „Usunięto
+rozpoznanie.”. Gdy rozpoznanie zmieniło się w innym miejscu, usunięcie odmawia
+(komunikat o zmianie zapisu), a formularz można już tylko zamknąć — jak po
+nieudanym zapisie. Formularz nowego rozpoznania nie ma przycisku. „Usuń” przy
+wpisie rozpoznania w „Notatkach” pyta tak samo i usuwa tą samą drogą
+(`CareDeleteCheckedNote` → `Kr_usunZNotatek`); zwykłe usuwanie notatki nie
+dotyka zapisów leczenia.
+
+**Mechanizm — ten sam, co w nowej Karcie.** Interfejs woła
+`removeDiagnosis(dto)` magazynu leczenia. Magazyn przekazuje przechwyconą
+rewizję i widoczną wersję aktorowi `removeExistingPatientNote` ze świadkiem
+`{ isCurrent, diagnosisMutation: { visitContext: null } }`. Aktor sprawdza
+sesję, nagrobek, pacjenta i rewizję jak przy każdej zmianie istniejącej
+notatki, potwierdza, że zapis jest obsługiwanym rozpoznaniem
+(`TREATMENT_UNSUPPORTED` w innym razie), i usuwa zapis razem z nagrobkiem
+`{ id, deletedAtISO, rev }` w jednym niepodzielnym kroku
+(`commitDiagnosisDeleteForUser`: jedna transakcja IndexedDB na sklepach notatek
+i nagrobków, podmiana obu map w pamięci albo etap chronionego workspace).
+Nieudane zatwierdzenie nie zostawia ani usuniętego zapisu, ani nagrobka, ani
+zdarzenia zmiany. Świadek jest utrwalany w chwili wywołania aktora
+(`DiagnosisMutationInstall`), zanim wywołanie trafi do kolejki — późniejsza
+zmiana obiektu opcji niczego nie zmienia. Zwykłe `removeExistingPatientNote`
+bez świadka działa jak dotąd.
+
+**Warstwa sejfu.** `VILDA DIAGNOSIS MUTATION V1` — te same ścieżki, nazwa
+i znaczniki co na gałęzi nowej strony głównej:
+`runtime/diagnosis-mutation-v1/vault-fragment.js`, `manifest.json`,
+`tools/diagnosis-mutation-vault-delta.mjs`. Rata 3 trafiła do `audyt` jako
+**wydanie bez dokumentów wizyt** (dziesięć punktów włączenia), nałożone
+bezpośrednio na obraz warstwy leczenia:
+
+| Część | `audyt` | Pełna warstwa (gałąź nowej strony głównej) |
+| --- | --- | --- |
+| `removeDiagnosis` w magazynie, eksport w zakresie | jest (bez bindingu wizyty) | jest, z bindingiem wizyty |
+| przekazanie opcji do aktora, kontrola rodzaju zapisu, niepodzielne usunięcie, most adaptera hybrydowego | ten sam tekst | ten sam tekst |
+| `commitDiagnosisDeleteForUser` w adapterach IndexedDB i pamięci | ta sama metoda, inne miejsce wstawienia | obok kosza wizyt |
+| funkcje fragmentu | te same poza `DiagnosisMutationOrigin` | — |
+| pochodzenie z wizyty (`visitContext`) | brak czytnika: zapis albo świadek, który nazywa wizytę, jest odrzucany (`TREATMENT_VISIT_READONLY`) | sprawdzane, edycja i usunięcie tylko z otwartej tej samej wizyty |
+| edycja rozpoznania przez świadka, blokada pacjenta wspólna z koszem wizyt | brak (edycja idzie jak w racie 1) | jest |
+
+**Scalona gałąź integracyjna.** Wspólny magazyn używa pełnej warstwy
+obsługującej dokumenty wizyt. Dotychczasowa Karta przekazuje
+`removeDiagnosis(dto)` bez bindingu i rozumie `TREATMENT_VISIT_READONLY`.
+Wpis ogólny można w niej zmienić lub usunąć. Do edycji i usunięcia wpisu
+z zachowanym `visitContext` służy źródłowa wizyta w nowym Gabinecie.
+
+**Ograniczenie wydania z ratą 3 w `audyt`.** Ten klient nie odczytywał
+pochodzenia zapisu z wizyty. Jeśli rozpoznanie z wizyty trafiało do niego
+przez synchronizację bez zachowanego `visitContext`, widział je jako ogólne
+rozpoznanie pacjenta. Mechanizm odzyskiwania brakującego kontekstu po
+aktualizacji opisano niżej.
 
 ## Wyszukiwanie kodu ICD-10
 
@@ -139,6 +245,11 @@ listę. Zapytanie nie trafia do sieci, historii, sejfu ani localStorage. Zamkni�
 blokada i utrata właściciela usuwają formularz oraz jego wyszukiwanie. Katalog
 i moduły wyszukiwania są częścią zweryfikowanego precache PWA i działają offline.
 
+W Gabinecie ten sam katalog jest dostępny w „Dodaj pacjenta”, „Szybkiej
+ścieżce” i „Leczeniu”. Ulubione kody są współdzieloną preferencją konta.
+Gwiazdka zmienia listę ulubionych, a wybrany kod trafia do szkicu dopiero po
+poleceniu „Dodaj do formularza”. Rozpoznanie zapisuje formularz danej ścieżki.
+
 ## Transport i zgodność
 
 `Ft` odczytuje opcjonalne pole, `Ad` zachowuje je przy pominięciu przez starszego
@@ -147,25 +258,43 @@ wywołującego, a porównanie treści, CAS oraz deduplikator uwzględniają kont
 rozszerzenia nie usuwa istniejącego kontekstu. Nie łączymy osobno pól dwóch
 równoległych epizodów.
 
-### Synchronizacja po aktualizacji starszego urządzenia
+### Urządzenie, które dostało zapis leczenia na starszej wersji aplikacji (P-ROZPOZNANIA rata 4)
 
 Starszy klient mógł odebrać rozpoznanie lub epizod jako zwykłą notatkę
-`treatment` i zapisać ją bez `treatmentContext`. Klient znający dokumentację
-leczenia, lecz bez modelu wizyt, mógł zachować ten kontekst i pominąć
-`visitContext`. Po aktualizacji pełna synchronizacja i zaszyfrowana delta
-notatki mogą uzupełnić brakujące pola z poprawnej kopii.
+`treatment` i zapisać ją bez `treatmentContext`. Po aktualizacji ta sama
+rewizja i chwila zapisu nie kwalifikowały się jako nowsza wersja. Wpis był
+widoczny w „Notatkach”, a sekcja rozpoznań i statystyki go pomijały.
+Takiego przypadku dotyczyło zgłoszenie właściciela z 24.11.2026. Klient
+znający dokumentację leczenia, lecz bez modelu wizyt, mógł zachować
+`treatmentContext` i pominąć `visitContext`.
+
+Pełna synchronizacja i zaszyfrowana delta notatki mogą uzupełnić brakujące
+pola z poprawnej kopii przez `TreatmentSyncHydrationCandidate` oraz
+`TreatmentHydrateSyncRecord`. Rata 4 w `audyt` odzyskiwała
+`treatmentContext`. Pełna warstwa w gałęzi integracyjnej może również
+odzyskać poprawny `visitContext`.
 
 Uzupełnienie wymaga zgodności identyfikatora notatki i pacjenta, rewizji,
 chwili zapisu oraz pól odczytu poza uzupełnianymi polami i znacznikami zmian
-treści i stanu. Dotyczy wyłącznie nieobecnych pól `treatmentContext` i
-`visitContext` we wpisach leczenia. Istniejące wartości muszą zgadzać się
-z ładunkiem. Powiązanie podlega walidacji formatu wizyty, a kontekst leczenia
-z nowszego formatu pozostaje nieprzezroczysty. Rewizje kartoteki mają odrębny
-model niezmiennych dokumentów i osobne zasady scalania `profileContext`.
+treści i stanu. Wersja z ładunku musi należeć do kategorii `treatment` i mieć
+`treatmentContext`. Odzyskać można brakujące `treatmentContext` i `visitContext`.
+Istniejące wartości muszą zgadzać się z ładunkiem.
+Powiązanie podlega walidacji formatu wizyty. Kontekst leczenia z nowszego
+formatu pozostaje nieprzezroczysty. Rewizje kartoteki mają odrębny model
+niezmiennych dokumentów i osobne zasady scalania `profileContext`.
 
-Sejf wykonuje uzupełnienie pod blokadą notatki po rozstrzygnięciu usunięć.
-Zapisuje nowy szyfrogram, zachowuje rewizję i czas zapisu i emituje pojedyncze
-zdarzenie `merge`. Kolejne pobranie tej samej kopii nie wymaga zapisu.
+Sejf wykonuje uzupełnienie po ponownym odczycie pod blokadą notatki i po
+rozstrzygnięciu usunięć. Zapisuje nowy szyfrogram, zachowuje rewizję i czas
+zapisu i emituje pojedyncze zdarzenie `merge`, po którym otwarta Karta
+odświeża sekcję. Kolejne pobranie tej samej kopii nie wymaga zapisu.
+Różnice rewizji lub treści podlegają zwykłym regułom scalania. Pełna
+synchronizacja może przekazać kompletną kopię innemu urządzeniu, które
+uzupełni brakujące dane po aktualizacji.
+
+Czytelne źródło warstwy `VILDA TREATMENT SYNC HYDRATION V1` znajduje się w
+`runtime/treatment-sync-hydration-v1/vault-fragment.js`. Jej manifest przypina
+trzy punkty włączenia, w tym odczyt kandydata przed blokadą i uzupełnienie po
+ponownym odczycie rekordu pod blokadą.
 
 Eksport pacjenta, kopia konta i delty korzystają z istniejących ścieżek notatek.
 Import pacjenta zachowuje ID notatek i zmienia wyłącznie zewnętrzny `patientId`
@@ -187,15 +316,32 @@ odwrócenie warstwy i odtworzenie jej bajtów; nie formatuje pozostałego sejfu.
 Chroniony blok natywnego clinical workspace pozostaje bez zmian. Aktualną bazę
 tego prywatnego składacza opisuje jego własny manifest granicy.
 
-Opcjonalną granicę edycji i usuwania rozpoznań odtwarza odrębna warstwa
-`runtime/diagnosis-mutation-v1/vault-fragment.js` oraz
-`tools/diagnosis-mutation-vault-delta.mjs`. Przypina ona dokładny wcześniejszy
-obraz staged-documentation i odwraca wyłącznie zadeklarowane hooki. Historyczne
-źródła wcześniejszych warstw i chroniony blok natywny pozostają identyczne.
+Warstwa leczenia używa obrazu wejściowego opisanego przez
+`baseVaultSHA256` w `runtime/patient-treatment-v1/manifest.json`. Odwracanie
+pozostałych warstw i bieżącego artefaktu weryfikuje polecenie kontrolne tego
+narzędzia. Opcja `--rebuild` odtwarza warstwę z przypiętej bazy.
 
-Nad warstwą edycji i usuwania leży warstwa uzupełniania synchronizacji
-`runtime/treatment-sync-hydration-v1`. Nakłada się ją za pomocą
-`node tools/treatment-sync-hydration-vault-delta.mjs --build BAZA.js WYNIK.js`
-na obraz po warstwie usuwania rozpoznania. Polecenie bez argumentów sprawdza
-dokładne odtworzenie warstwy i jej trzech punktów włączenia. Straż warstwy
-usuwania rozpoznania zdejmuje uzupełnianie przed sprawdzeniem własnego obrazu.
+```bash
+node tools/patient-treatment-vault-delta.mjs
+node tools/patient-treatment-vault-delta.mjs --rebuild BAZA.js LECZENIE.js
+```
+
+Między obrazem warstwy leczenia a pełną warstwą edycji i usuwania rozpoznań
+są warstwy dokumentacji wizyt. Bezpośrednią bazę edycji i usuwania przypina
+`runtime/diagnosis-mutation-v1/manifest.json`. Nad nią leży warstwa
+uzupełniania synchronizacji. Jej bezpośrednią bazą jest obraz po warstwie
+edycji i usuwania, wskazany w `runtime/treatment-sync-hydration-v1/manifest.json`.
+Polecenia odtwarzania przyjmują przypięte obrazy wejściowe.
+
+```bash
+node tools/diagnosis-mutation-vault-delta.mjs --build DOKUMENTACJA_WIZYT.js MUTACJA_ROZPOZNAN.js
+node tools/treatment-sync-hydration-vault-delta.mjs --build MUTACJA_ROZPOZNAN.js vilda_vault.js
+node tools/diagnosis-mutation-vault-delta.mjs
+node tools/treatment-sync-hydration-vault-delta.mjs
+```
+
+Straż edycji i usuwania zdejmuje uzupełnianie przed sprawdzeniem własnego
+obrazu. Przy zmianie wcześniejszej warstwy kolejne obrazy i przypięcia w
+manifestach oraz stałych `BASE` narzędzi odtwarza się od najniższej
+zmienionej warstwy. Aktualny skrót bazy składacza chronionego fragmentu
+pozostaje w `runtime/clinical-workspace-v1/manifest.json`.

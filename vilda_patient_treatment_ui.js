@@ -512,7 +512,19 @@
     choices.forEach(function (entry) { var choice = node('option', '', entry[1]); choice.value = entry[0]; control.appendChild(choice); }); control.value = value;
     wrap.append(node('span', '', label), control); return wrap;
   }
-  function diagnosisEditor(view, dto) {
+  async function diagnosisEditor(view, dto) {
+    if (!current(view)) return;
+    var catalogueError = 'Katalog ICD-10 jest chwilowo niedostępny. Spróbuj ponownie.';
+    if (!w.VildaICD10Picker?.mount) {
+      var opener = d.activeElement, previous = activeEditor;
+      await w.VildaAuthUI?.loadICD10Picker?.();
+      if (!current(view) || activeEditor !== previous || d.activeElement !== opener) return;
+      if (!w.VildaICD10Picker?.mount) {
+        status(view, catalogueError, true);
+        return;
+      }
+    }
+    if (view.status?.textContent === catalogueError) status(view, '');
     var context = dto && dto.context || {};
     openEditor(view, { kind: 'diagnosis', dto: dto, title: dto ? 'Edytuj rozpoznanie' : 'Dodaj rozpoznanie',
       build: function (form, editor) {

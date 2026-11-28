@@ -1103,7 +1103,8 @@ describe('E3-PR0b2b — luki modułu planów z etapami: dowód kroku według chw
       // odłączenie terminu z historii planu i odłączenie oryginału od planu: nowa chwila zapisu unieważnia kotwicę
       'Object.assign({}, parent, { bodyCipher, rev: (parent.rev || 0) + 1, updatedAtISO: new Date().toISOString() }',
       'Object.assign({}, original.stored, { bodyCipher, updatedAtISO: new Date().toISOString(), rev: (original.stored.rev || 0) + 1 }',
-      // Uzupełnienie brakującego kontekstu leczenia lub wizyty z tej samej wersji zapisu.
+      // Uzupełnienie brakującego kontekstu leczenia lub wizyty tylko przy równych polach odczytu,
+      // tej samej chwili i rewizji zapisu. Działanie sprawdza treatment-sync-hydration-vault.test.mjs.
       'Object.assign({}, stored, { bodyCipher }',
     ]);
     const h = wytnijFunkcje(sejfTekst, 'CareMvpHydrateSyncRecord');
