@@ -138,8 +138,13 @@ async function setup(page, { ended = false, deleted = false } = {}) {
   return f;
 }
 async function card(page, id) {
-  await page.evaluate(pid => window.VildaAuthUI.showPatientCard(pid), id);
+  // P-KARTA-LECZENIE (etapy 1 i 2, z audyt): wpisy leczenia stoją w zakładce „Leczenie”, w widoku „Wpisy”
+  // karty leczenia (domyślnie „Przegląd”). Karta otwiera się od razu na tej zakładce (opcja activeTab):
+  // przejście między zakładkami jest krokiem nawigacji Karty, więc po kliknięciu zakładki „wstecz”
+  // wracałoby do „Statusu”, zamiast zamknąć Kartę, a te testy badają właśnie zamknięcie.
+  await page.evaluate(pid => window.VildaAuthUI.showPatientCard(pid, null, null, { activeTab: 'leczenie' }), id);
   await expect(page.locator('.vilda-auth-patient-card')).toBeVisible();
+  await page.locator('.vilda-ko-seg').getByRole('tab', { name: /^Wpisy/ }).click();
   await expect(page.locator('.vdo')).toBeVisible();
   await page.waitForFunction(() => history.state?.vildaNavSentinel === true);
 }
