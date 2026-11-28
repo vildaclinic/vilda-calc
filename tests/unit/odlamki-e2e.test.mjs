@@ -286,10 +286,14 @@ describe('tabela czasów i ten zestaw e2e', () => {
     for (const s of wartosci) expect(Number.isFinite(s) && s >= 0).toBe(true);
   });
 
+  // Test sprawdza pełność i rozłączność podziału, nie jego szybkość. Poprawianie podziału to
+  // przeszukiwanie lokalne, którego czas rośnie z liczbą plików: przy 713 plikach podział na 3 odłamki
+  // trwał ok. 2 s, przy 747 (nowa strona główna) ok. 8 s — tuż pod domyślnym limitem 10 s, który
+  // wolniejszy runner CI przekraczał (przebieg PR #1100). Stąd jawny limit z zapasem.
   it.each([3, 4, 8])('podział wszystkich plików e2e z dysku na %i odłamki jest pełny i rozłączny', (n) => {
     const odlamki = podziel(szacujCzasy(naDysku.map((n) => ({ plik: n, testy: 1 })), czasy.pliki), { odlamki: n });
     expect(odlamki.flatMap((o) => o.pliki.map((p) => p.plik)).sort()).toEqual(naDysku);
-  });
+  }, 60_000);
 
   it('plik tabeli leży tam, gdzie go szuka skrypt', () => {
     expect(fs.existsSync(PLIK_CZASOW)).toBe(true);
