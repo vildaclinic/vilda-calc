@@ -329,6 +329,7 @@
     doc.addEventListener('vilda:auth-hidden', odswiez);
     doc.addEventListener('vilda:sync-status-changed', odswiez);
     doc.addEventListener('vilda:data-applied', function () { if (visitSource()) odswiez(); });
+    doc.addEventListener('vilda:main-session-restored', function () { if (visitSource()) odswiez(); });
     /* P-ZRODLA-PRZEJECIE: panel powłoki przejmuje pacjenta wczytanego w innej ramce w
      * vildaPersistRestoreAll (vilda_persist_runtime.js) — bez vilda:patient-loaded, które dostaje
      * tylko ramka wczytująca. Odtworzenie kończy się vilda:persist-restored, a zmiana pacjenta

@@ -2,9 +2,10 @@
 // Disposable fictional account; no guard/API/crypto/timer/lifetime replacement.
 import { expect, test } from '@playwright/test';
 import { createFictionalVault, fictionalPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
-import { loadPatient, prepareDocProUserFlow, readyClearPage } from '../support/clear-current-state-fixture.mjs';
+import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
+import { prepareDocProUserFlow, readyClearPage } from '../support/clear-current-state-fixture.mjs';
 
-const CARD = '#vhomePatientCard';
+const CARD = '#vhomePatientOverview';
 const NATIVE = '.vhome-native-patient-card';
 const DRUG = 'Wegovy (semaglutyd) – s.c. 1×/tydz.';
 const START = { id: 'fictional-home-b1-start', type: 'start', dateISO: '2026-04-14',
@@ -56,9 +57,6 @@ async function assertProfessionalAvailable(frame) {
 test('home B1 shell: selected patient Leczenie opens its existing obesity Włączenie in native DocPro without saving records', async ({ page }) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  await page.addInitScript(() => {
-    window.__VILDA_HOME_WORKSPACE_PREVIEW__ = true;
-  });
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
     return url.hostname === '127.0.0.1' || ['data:', 'blob:'].includes(url.protocol)
@@ -97,7 +95,7 @@ test('home B1 shell: selected patient Leczenie opens its existing obesity Włąc
   const id = await start.evaluate(async value => (await window.VildaVault.savePatient(value, { dedup: false })).patientId, payload);
   await start.evaluate(patientId => window.VildaVault.savePatientNote({ patientId,
     title: 'Fikcyjna niezależna notatka B1', body: 'Ta notatka nie należy do skoku ani punktu leczenia.', category: 'observation' }), id);
-  await loadPatient(start, id, 'restore');
+  await openPatientOverview(start, id);
   await settled(start);
   await start.waitForFunction(() => Boolean(window.VildaHomePatient));
   await expect(page).toHaveURL(/\/app\.html#\/start$/u);
@@ -106,8 +104,6 @@ test('home B1 shell: selected patient Leczenie opens its existing obesity Włąc
   expect(await start.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(id);
   const ids = { ...fixture.ids, selected: id }, before = await records(start, ids);
 
-  // Enter only through the actual compact homepage card, not showPatientCard().
-  await start.locator(CARD).getByRole('button', { name: 'Powiększ kartę pacjenta', exact: true }).click();
   const native = start.locator(NATIVE);
   await expect(native).toBeVisible();
   await expect(native).toHaveAttribute('data-home-patient-id', id);

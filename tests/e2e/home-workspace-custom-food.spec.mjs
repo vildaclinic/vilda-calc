@@ -36,7 +36,6 @@ test('przelicza posiłek w podglądzie bez zastosowania go w zapisanej wizycie',
 
 test('własne produkty zachowują dane z etykiety po zastosowaniu i odtworzeniu wizyty', async ({ page }) => {
   test.setTimeout(150_000);
-  await page.addInitScript(() => { window.__VILDA_HOME_WORKSPACE_PREVIEW__ = true; });
   await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1'
     ? route.continue() : route.abort());
   const fixture = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true });

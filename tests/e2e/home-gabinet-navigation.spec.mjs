@@ -8,8 +8,6 @@ test.setTimeout(180_000);
 
 async function prepareGabinet(page) {
   await page.addInitScript(() => {
-    window.__VILDA_HOME_WORKSPACE_PREVIEW__ = true;
-    window.__VILDA_HOME_GABINET_PREVIEW__ = true;
     window.nativeVisitChooserCount = 0;
     // A chooser can be added and dismissed between two Playwright assertions.
     new MutationObserver(records => {

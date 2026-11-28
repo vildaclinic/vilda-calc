@@ -1343,7 +1343,8 @@
       return rows.slice().sort((a, b) => String(a.header && a.header.name || '').localeCompare(String(b.header && b.header.name || ''), 'pl'));
     }
     function matchesName(patient, query) {
-      return !query || normalize(patient.header && patient.header.name || '').indexOf(normalize(query)) !== -1;
+      const header = patient.header || {}, term = normalize(query || '');
+      return !term || [header.name, header.visitHeaderName].some(name => name && normalize(name).includes(term));
     }
     function sourceMatches(patient, source) {
       return source !== 'base' && source !== 'ext' || (source === 'ext') === Boolean(patient.__ext);

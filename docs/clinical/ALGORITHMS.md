@@ -36212,6 +36212,10 @@ przejmuje identyfikatora, nie zapisuje stanu karty i przeładowuje się przy pok
 celują w jego własnego pacjenta — wpis P-POWLOKA-OBCY.)*
 ## Źródła DS i danych okołoporodowych nadążają za pacjentem przejętym z sesji karty (P-ZRODLA-PRZEJECIE, SW 1.1.168, `vilda_ds_source.js` 4, `vilda_perinatal_source.js` 3, 2026-10-06)
 
+**Gabinet, PR 2.** Po odświeżeniu strony oraz po przejściu do DocPro źródła DS, danych urodzeniowych i pokwitania odczytują dane konkretnej wizyty zastosowane przez natywny mechanizm odtwarzania formularza. Sejf, pacjent panelu i identyfikator wizyty muszą nadal odpowiadać zakończonej operacji. Dla historycznej wizyty obowiązuje jej zapis, a dla nowej wizyty dane przyjęte przy jej otwarciu. U dziecka z zespołem Downa zachowuje to odniesienie Zemel również po zmianie panelu. Dane urodzeniowe z tej samej wizyty trafiają do kryterium 1 programu B.64. Analiza wzrastania zachowuje rozróżnienie między odnotowanym wiekiem kostnym a datą badania, której dawny zapis może nie zawierać.
+
+Tryb rozpoczętej lub edytowanej konsultacji jest powiązany z szyfrowanym wskazaniem w sesji karty. Po F5 Gabinet sprawdza bieżące konto, pacjenta, identyfikator natywnie odtworzonej wizyty i odpowiednią rewizję w sejfie. Zapis po odświeżeniu dotyczy tego samego formularza. Zmiana lub usunięcie wskazanej wizyty wymaga ponownego otwarcia jej aktualnego stanu.
+
 **Zmiana kliniczna: NIE** — żaden wzór, próg, siatka, populacja ani interpretacja. Zmienia się to, **którego pacjenta**
 rekord czytają dwa moduły źródłowe po przejściu między panelami powłoki. Zlecenie właściciela 2026-10-06 („potwierdź
 punkt 2”): uwaga Codex P1 do #491 (P-POWLOKA-ID), dotąd bez odpowiedzi.
@@ -39414,6 +39418,12 @@ etapami”; flaga „Wzrost zakończony” zostaje w opcjach dodatkowych.
 
 **1. Podpowiedź o stabilizacji u dzieci i znaczek ℹ.** Tekst w karcie „Strategia” był statyczny, a znaczek
 sterowała logika dziecka. U dorosłego oba są ukryte (`vildaDietPodpowiedzDziecka`), u dziecka jak dotąd.
+
+Gabinet pobiera treść i widoczność tej samej wskazówki z modułu źródłowego
+i pokazuje ją przy strategii w Planie żywieniowym. Przypadek kontrolny obejmuje
+12-letnią pacjentkę (150 cm, 60 kg) z możliwością stabilizacji oraz 42-letniego
+mężczyznę (178 cm, 108 kg) z redukcją. Opis dotyczy prezentacji istniejącego
+zalecenia przy wyborze strategii.
 
 **2. Flagi niedostępne u dorosłego** (wit. D, płyny, wzrost zakończony, masa rówieśnika). Ukrywanie
 inline nie działało, bo styl `.diet-option-check` ma `display:grid !important`; zostawała wyszarzona,

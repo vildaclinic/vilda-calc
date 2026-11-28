@@ -175,7 +175,7 @@ test('care plans: real embedded inline heading, fixed search and patient plans r
   await created.frame.evaluate(id => window.VildaAuthUI.showPatientCard(id, null, null), created.ids.a);
   const patient = created.frame.locator('.vilda-auth-patient-card');
   await expect(patient).toBeVisible();
-  await patient.getByRole('button', { name: 'Plany opieki', exact: true }).click();
+  await patient.getByRole('tab', { name: 'Plany opieki', exact: true }).click();
   await expect(patient.locator('.vcp [data-plan-id]')).toHaveCount(plans.length);
   await page.goto('/app.html#/start'); const restored = await shellFrame(page); await readyForPatient(restored);
   expect((await restored.evaluate(() => window.VildaVault.listCarePlans())).map(plan => plan.id).sort()).toEqual(plans.sort());
@@ -278,14 +278,14 @@ test('care plans: direct patient-card navigation scopes records to that patient 
   await expect(patient).toBeVisible();
   const careSection = patient.locator('.vilda-patient-care-section');
   await expect(careSection).toBeHidden();
-  await patient.getByRole('button', { name: 'Plany opieki', exact: true }).click();
+  await patient.getByRole('tab', { name: 'Plany opieki', exact: true }).click();
   await expect(careSection).toBeVisible();
   const panel = patient.locator('.vcp'), list = panel.locator('.vcp-list'), search = panel.locator('.vcp-search');
   await expect(panel.locator('[data-plan-id]')).toHaveCount(12);
   await expect(panel.locator(`[data-plan-id="${other.planId}"]`)).toHaveCount(0);
   await expect(page.locator(CARE_WORKSPACE)).toHaveCount(0);
   const rowStyle = await list.locator('.vcp-row').first().evaluate(row => {
-    const rowStyle = getComputedStyle(row), nameStyle = getComputedStyle(row.querySelector('.vcp-patient'));
+    const rowStyle = getComputedStyle(row), nameStyle = getComputedStyle(row.querySelector('.vcp-row-title'));
     const list = row.closest('.vcp-list'), listStyle = getComputedStyle(list);
     return { fontSize: parseFloat(nameStyle.fontSize), fontWeight: nameStyle.fontWeight, shadow: rowStyle.boxShadow,
       rowWidth: row.getBoundingClientRect().width,
@@ -310,6 +310,6 @@ test('care plans: direct patient-card navigation scopes records to that patient 
   await selectPlan(panel, own[11]);
   await expect(panel.locator('.vcp-title')).toHaveText('Fikcyjny plan karty pacjenta 11');
   expect((await readPlan(created.frame, own[11])).patientId).toBe(created.ids.a);
-  await patient.getByRole('button', { name: 'Notatki', exact: true }).click();
+  await patient.getByRole('tab', { name: 'Notatki', exact: true }).click();
   await expect(careSection).toBeHidden();
 });

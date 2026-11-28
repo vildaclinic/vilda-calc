@@ -12,6 +12,25 @@ produkcji), potem osobny PR włączający nowy interfejs. Procedura i uzasadnien
 `GITHUB_WORKFLOW.md`, „Nowa strona główna”. Opisy przyrostów poniżej mówią
 o „podglądzie” w znaczeniu: z włączonymi przełącznikami.
 
+### Informacja o wydaniu PR 2
+
+Po odblokowaniu konta PRO Start prowadzi do Gabinetu, nowego pacjenta,
+Szybkiej ścieżki i Szybkiego obliczenia. Zapisana wizyta otwiera się do
+odczytu. Przycisk „Edytuj wizytę” wskazuje datę edytowanej wizyty.
+Pierwsze otwarcie dawnej kartoteki odczytuje stałe dane z najnowszej klinicznie
+wizyty. Edycja kartoteki zapisuje osobną rewizję.
+
+Jeśli lekarz korzysta z kilku urządzeń, na każdym przyjmuje aktualizację
+przez baner. W okresie przejściowym starsza aplikacja pokazuje nazwisko
+z zapisu wizyty. Gabinet wyświetla aktualną kartotekę, a przy różnicy
+umożliwia wyszukanie również po nazwisku z wizyty. Lekarz może porównać
+dane przed rozpoczęciem kolejnej wizyty. Kopia konta i plik pacjenta
+`.wiw` obejmują aktywne wizyty. Wizytę z kosza trzeba najpierw przywrócić.
+
+Wycofanie odbywa się przez opublikowanie poprzedniego widoku jako aktualizacji
+i przyjęcie jej w aplikacji. Pozostawienie lokalnego sejfu pozwala ponownie
+odczytać zapisane rewizje oraz odzyskać wizytę z kosza po powrocie do Gabinetu.
+
 ## Ustalony kierunek
 
 - Góra kontenera: wariant **Karta wizyty**; formularz **Dwie kolumny**.

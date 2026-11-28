@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
 import { createFictionalVault, fictionalPatient, loadPatient } from '../support/centile-live-fixture.mjs';
 import assert from 'node:assert/strict';
 
@@ -126,7 +127,6 @@ async function setupB1(page,width,{shell=false,oldNative=false}={}){
   const context=page.context();
   await page.setViewportSize({width,height:1000});page.setDefaultTimeout(30_000);
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
-  await page.addInitScript(()=>{window.__VILDA_HOME_WORKSPACE_PREVIEW__=true;});
   await page.route('**/*',r=>{const u=new URL(r.request().url());if(oldNative&&u.pathname==='/vilda_home_patient_native.js')return r.fulfill({contentType:'text/javascript',body:oldNativeSource});return u.hostname==='127.0.0.1'||/^(blob|data):/.test(r.request().url())?r.continue():r.abort();});
   const fixture=await createFictionalVault(page,{shell,waitForAccountReadyBeforeReload:true});
   const frame=fixture.frame;
@@ -134,9 +134,8 @@ async function setupB1(page,width,{shell=false,oldNative=false}={}){
   payload.obesityTherapyPoints=points;
   Object.assign(payload.user,{ageMonths:6,dobISO:'2013-04-11',measuredAtISO:'2026-10-13'});
   const id=await frame.evaluate(async p=>(await VildaVault.savePatient(p,{dedup:false})).patientId,payload);
-  await loadPatient(frame,id,'restore');
+  await openPatientOverview(frame,id);
   await frame.waitForFunction(()=>VildaHomePatient&&!window.__vildaPersistRestoring&&!window.__vildaLustroWpis&&!VildaDobAge.restorePending());
-  await frame.locator('#vhomePatientCard').getByRole('button',{name:'Powiększ kartę pacjenta',exact:true}).click();
   await expect(frame.locator(NATIVE)).toBeVisible();
   return{page,frame,context,id,bId:fixture.ids.b,errors};
 }
@@ -182,8 +181,9 @@ for(const width of [1440,390])test('actual B1 '+width+'px continuation, Notes ro
     await expect(page.locator(NATIVE+' [data-tab="treatment"]')).toHaveCount(2);
     await expect(page.locator('.vdo')).toBeVisible();
     const selected=await page.locator(NATIVE+' button[data-tab="treatment"]').getAttribute('aria-selected');assert.equal(selected,'true');
-    await page.evaluate(()=>VildaHomePatient.refresh());
-    await expect(page.locator('#vhomePatientPanel-notes')).toContainText('Brak zapisanych notatek.');
+    const generalNotes = await section(page,'notes');
+    await expect(generalNotes.locator('[data-note-id]')).toHaveCount(0);
+    await expect(generalNotes.locator('.vilda-ob-dz-notes-link')).toBeVisible();
     dialog=await openFormB1(page);await page.goBack();await expect(page.locator('.vdo-backdrop')).toHaveCount(0);
     await expect(page.locator(NATIVE)).toBeVisible();
     const noExtra=await snapshot(page,id);assert.equal(noExtra.notes.length,after.notes.length);
@@ -228,7 +228,7 @@ test('actual B1 lock removes the DIV actor and retained submit cannot write',asy
 test('actual B1 A to B native patient load disposes the old journal actor and refuses its retained submit',async({page})=>{
  const{id,bId}=await setupB1(page,1440);await openFormB1(page);
  const beforeA=await snapshot(page,id),beforeB=await snapshot(page,bId);
- await page.evaluate(()=>{window.oldDiaryForm=document.querySelector('.vdo-dialog form');VildaHomePatient.close(true,false);});
+ await page.evaluate(()=>{window.oldDiaryForm=document.querySelector('.vdo-dialog form');VildaHomePatient.closeInline(true);});
  await loadPatient(page,bId,'restore');
  await page.evaluate(()=>oldDiaryForm.dispatchEvent(new Event('submit',{cancelable:true,bubbles:true})));
  await expect(page.locator('.vdo-backdrop')).toHaveCount(0);

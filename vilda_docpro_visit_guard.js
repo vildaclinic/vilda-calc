@@ -51,6 +51,7 @@
           w.VildaPanelPacjent?.nieaktualny?.() ||
           w.VildaDobAge?.restorePending?.() || !w.VildaDocproStatePersistence?.isReady?.())
         return {readOnly: true, mode: 'preparing'};
+      if (shell.hasHomePatientNavigation?.() === false) return {readOnly: false, mode: 'calculator'};
       const patientId = w.sessionStorage.getItem('vildaCurrentPatientId');
       if (!patientId) return w.VildaPanelPacjent?.wlasciciel?.()
         ? {readOnly: true, mode: 'preparing'} : {readOnly: false, mode: 'calculator'};

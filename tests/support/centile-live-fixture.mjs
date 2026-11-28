@@ -1,3 +1,4 @@
+import { openPatientOverview, openVisitAnalysis } from './gabinet-visit-navigation.mjs';
 import { expect } from '@playwright/test';
 import { czekajNaOdtworzenieSesji } from './sesja-czekanie.mjs';
 
@@ -185,12 +186,24 @@ export async function loadPatient(frame, patientId, choice = 'new', { clear = fa
     const ready = !ui || typeof ui.isBootReady !== 'function' || ui.isBootReady();
     return !!(ready && vault && typeof vault.isUnlocked === 'function' && vault.isUnlocked());
   })).toBe(true);
-  await frame.evaluate(({ patientId, clear }) => {
-    if (clear) window.clearAllData();
+  if (clear) {
+    await frame.evaluate(() => window.clearAllData());
+    await frame.waitForFunction(() => !window.VildaPersistence.isClearInProgress());
+  }
+  if (await frame.evaluate(() => !!(window.VildaHomeGabinet && window.VildaProAccess?.hasAccess()))) {
+    await openPatientOverview(frame, patientId);
+    await openVisitAnalysis(frame, choice);
+    if (choice === 'new') {
+      await expect(frame.locator('#height')).toHaveValue('');
+      await expect(frame.locator('#weight')).toHaveValue('');
+    }
+    return;
+  }
+  await frame.evaluate(patientId => {
     window.VildaAuthUI.showPatientCard(patientId, record => {
       if (record) window.applyLoadedData(record);
     }, null);
-  }, { patientId, clear });
+  }, patientId);
   await expect.poll(() => frame.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().ready)).toBe(true);
   await frame.getByRole('button', { name: 'Wczytaj tego pacjenta' }).click();
   const choices = frame.locator('#vildaLoadChoiceModal');

@@ -48,7 +48,6 @@ async function alignedEntryTitle(dialog) {
 }
 
 test('native home reminders retain card geometry, top-shell actions, history, retry and the legacy bell', async ({ page }) => {
-  await page.addInitScript(() => { window.__VILDA_HOME_WORKSPACE_PREVIEW__ = true; });
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
     return url.hostname === '127.0.0.1' || ['data:', 'blob:'].includes(url.protocol) ? route.continue() : route.abort();

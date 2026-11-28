@@ -17,9 +17,10 @@ async function setup(page, id = 'fictional-imported-reminder-rng-2026') {
     if (!result.saved) throw Error('Fictional reminder setup failed');
     return window.VildaVault.getPatientNote(id);
   }, { patientId: created.ids.a, id });
-  await expect(page.locator('#remindersInline .vb22-row:not(.vgs-row)')).toHaveCount(1);
+  await expect(page.locator('#vildaRemindersBtn')).toHaveAttribute('data-count', '1');
   await page.locator('#vildaRemindersBtn').click();
   await expect(page.locator(WORKSPACE)).toBeVisible();
+  await expect(page.locator(WORKSPACE).locator('.vb22-row:not(.vgs-row)')).toHaveCount(1);
   await page.evaluate(() => {
     // Keep genuine browser WebCrypto; only exercise the supported UUID fallback.
     Object.defineProperty(window.crypto, 'randomUUID', { configurable: true, value: undefined });

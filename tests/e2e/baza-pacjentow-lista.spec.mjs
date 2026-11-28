@@ -2,6 +2,8 @@ import { expect, test } from '../support/test-czas.mjs';
 import {
   BAZA, PICKER, LISTA, DRUGA_LISTA, przygotujBaze, otworzListe, sortuj, bezPrzewijaniaPoziomego, ustawSzerokoscBazy,
 } from '../support/baza-pacjentow-lista.mjs';
+import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
+import { shellFrame } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 
 // Testujemy rzeczywisty renderer, karty i wspólny vault powłoki. Każdy test ma
@@ -44,7 +46,7 @@ test('desktop: źródła, wyszukiwanie i katalog Listy działają w jednym widok
   await bezPrzewijaniaPoziomego(page, frame);
 });
 
-test('katalog Listy zachowuje poziome wiersze po karcie PRO i anulowaniu edycji listy', async ({ page }, testInfo) => {
+async function sprawdzUkladKatalogu(page, testInfo, poprzednieWydanie) {
   const { frame, base, listId } = await przygotujBaze(page), measurements = [];
   const database = frame.locator(BAZA);
   const listBefore = await frame.evaluate(id => window.VildaVault.getPatientList(id), listId);
@@ -52,7 +54,9 @@ test('katalog Listy zachowuje poziome wiersze po karcie PRO i anulowaniu edycji 
     await database.locator('.pt-home').click();
     const menu = await visibleChromeMenu(page);
     await menu.locator('a[href="docpro.html"]').click();
-    await expect.poll(() => page.evaluate(() => window.VildaShell.getCurrentRoute())).toBe('docpro');
+    const docpro = await shellFrame(page, 'DocPro');
+    await docpro.waitForFunction(() => window.VildaVault.isUnlocked() && window.VildaAuthUI?.isBootReady()
+      && window.parent.VildaShell.captureSessionWriter(window));
     await menu.getByRole('button', { name: 'Baza pacjentów', exact: true }).click();
     await expect(database).toBeVisible();
     await database.locator('.pt-seg [data-filter="lists"]').click();
@@ -91,14 +95,24 @@ test('katalog Listy zachowuje poziome wiersze po karcie PRO i anulowaniu edycji 
     await database.locator('.pl-tile', { hasText: LISTA }).click();
     await expect(database.locator('.pt-row')).toHaveCount(18);
     await database.locator(`.pt-row[data-patient-id="${base[0]}"] .pt-row-open`).click();
-    const card = frame.locator('.vilda-auth-patient-card');
-    await expect(card).toBeVisible();
-    // The native PRO list chips mount the legacy editor stylesheet. Returning
-    // must preserve the current directory's own layout, including under hover.
-    await expect(card.locator('.vilda-pl-chip', { hasText: LISTA })).toBeVisible();
-    await frame.locator('[data-patients-return]').click();
-    await expect(database.locator('.pt-count')).toHaveText(`Lista: ${LISTA}`);
-    await database.locator('.pl-back').click();
+    if (poprzednieWydanie) {
+      const card = frame.locator('.vilda-auth-patient-card');
+      await expect(card).toBeVisible();
+      await expect(card.locator('.vilda-pl-chip', { hasText: LISTA })).toBeVisible();
+      await frame.locator('[data-patients-return]').click();
+      await expect(database.locator('.pt-count')).toHaveText(`Lista: ${LISTA}`);
+      await database.locator('.pl-back').click();
+    } else {
+      await expect(frame.locator('#vhomeGabinetHeader h1')).toContainText('Lista00');
+      await expect(frame.locator('#vhomePatientOverview > .vilda-auth-card')).toBeVisible();
+      await frame.getByRole('button', { name: 'Wróć do: DocPro', exact: true }).click();
+      const docpro = await shellFrame(page, 'DocPro');
+      await docpro.waitForFunction(() => window.parent.VildaShell.captureSessionWriter(window));
+      const menu = await visibleChromeMenu(page);
+      await menu.getByRole('button', { name: 'Baza pacjentów', exact: true }).click();
+      await expect(database).toBeVisible();
+      await database.locator('.pt-seg [data-filter="lists"]').click();
+    }
     await expectHorizontalRows('powrót z karty PRO do katalogu');
     await database.locator('.pl-row .pl-edit').first().click();
     const editor = frame.locator('.vilda-pl-modal');
@@ -114,6 +128,17 @@ test('katalog Listy zachowuje poziome wiersze po karcie PRO i anulowaniu edycji 
     await testInfo.attach('list-directory-layout.json', { contentType: 'application/json',
       body: JSON.stringify(measurements, null, 2) });
   }
+}
+
+test('katalog Listy zachowuje poziome wiersze po karcie PRO i anulowaniu edycji listy', async ({ page }, testInfo) => {
+  await sprawdzUkladKatalogu(page, testInfo, false);
+});
+
+test.describe('Wycofanie Gabinetu', () => {
+  test.use({ baseURL: withPreviousHomeRelease });
+  test('katalog po powrocie z klasycznej karty zachowuje przynależność pacjenta i poziome wiersze', async ({ page }, testInfo) => {
+    await sprawdzUkladKatalogu(page, testInfo, true);
+  });
 });
 
 test('powrót z kart bazowego i zewnętrznego pacjenta zachowuje listę, query, sortowanie i scroll', async ({ page }) => {

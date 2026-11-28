@@ -892,6 +892,14 @@
     }
     schedule();
   });
+  d.addEventListener('vilda:home-encounter-resumed', event => {
+    const pid = event.detail?.patientId;
+    if (!root || registration || selecting || isRapidIntake() || !pid || selected() !== pid ||
+        !w.VildaHomeEncounter.canSave(pid)) return;
+    render();
+    if (!account || (target && target !== pid)) return;
+    target = pid; screen = 'overview'; section = 'antro'; schedule();
+  });
   d.addEventListener('vilda:auth-hidden', () => clearRegistration(true));
   d.addEventListener('vilda:home-patient-inline-mounted', event => {
     if (event.detail?.patientId !== target || screen !== 'overview' || historyView) return;
@@ -907,6 +915,7 @@
   w.addEventListener('pageshow', schedule);
   w.addEventListener('pagehide', () => { dismissHistory(); clearRegistration(true); if (main) setScreen(null); sequence++; selecting = false; detach(true); if (picker) destroyPicker(); });
   w.VildaHomeGabinet = Object.freeze({
+    isAvailable: () => Boolean(access()),
     isRapidIntake, hasRapidDraft, leaveRapidIntake, saveRapid, rapidDiagnosis,
     capturePatientScreen,
     showStart, showAnalysis, selectPatient, openPatient, prepareLabEntry, visitMeasurementsReadOnly, openVisitHistory, openOverview: (key = 'antro') => showOverview(key),

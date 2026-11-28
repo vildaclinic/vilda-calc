@@ -70,6 +70,7 @@ async function prepare(page, { shell = false, docpro = false, pwa = false } = {}
     await expect(page.locator('html')).toHaveClass(/\bdisplay-mode-standalone\b/);
     await expect(page.locator('body')).toHaveClass(/\bdisplay-mode-standalone\b/);
   }
+  if (!docpro) await frame.locator('#vhomeGabinetStart [data-entry="rapid"]').click();
   await expect(frame.locator('#height')).toBeVisible();
   await frame.locator('#weight').fill('43');
   await frame.locator('#height').fill('156');

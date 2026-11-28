@@ -1,6 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { spozaWindows1250 } from '../support/windows1250.mjs';
-import { openPatientDocuments, closePatientDocuments, copyPatientDescription, DOCUMENTS_COPY, DOCUMENTS_DIALOG } from '../support/patient-documents-ui.mjs';
+import { openPatientDescription, closePatientDocuments, copyPatientDescription, DOCUMENTS_COPY, DOCUMENTS_DIALOG } from '../support/patient-documents-ui.mjs';
 
 // Opis nadal trafia wyłącznie do schowka, ale jego przycisk jest teraz w panelu
 // „Dokumenty pacjenta” otwieranym z menu. Wszystkie kliniczne oczekiwania poniżej
@@ -166,7 +166,7 @@ test.describe('„Kopiuj opis pacjenta" w Dokumentach pacjenta', () => {
   test('opis i PDF są razem w Dokumentach pacjenta, bez stopki i duplikowania po przeliczeniu', async ({ page }) => {
     await otworz(page);
     await wypelnij(page);
-    await openPatientDocuments(page);
+    await openPatientDescription(page);
 
     const porzadek = await page.locator(DOCUMENTS_DIALOG).evaluate(dialog => {
       const kopiuj = dialog.querySelector('[data-patient-documents-copy]');
@@ -187,7 +187,7 @@ test.describe('„Kopiuj opis pacjenta" w Dokumentach pacjenta', () => {
     await closePatientDocuments(page);
     await page.fill('#weight', '21');
     await page.locator('#weight').blur();
-    await openPatientDocuments(page);
+    await openPatientDescription(page);
     await expect(przycisk(page)).toBeVisible();
     await expect(przycisk(page)).toHaveCount(1);
     await expect(page.locator('.current-summary-actions')).toHaveCount(0);
@@ -196,7 +196,7 @@ test.describe('„Kopiuj opis pacjenta" w Dokumentach pacjenta', () => {
   test('kliknięcie kopiuje akapit do schowka i NIE pokazuje go na stronie', async ({ page }) => {
     await otworz(page);
     await wypelnij(page);
-    await openPatientDocuments(page);
+    await openPatientDescription(page);
     await expect(przycisk(page)).toBeVisible();
 
     await przycisk(page).click();
@@ -223,7 +223,7 @@ test.describe('„Kopiuj opis pacjenta" w Dokumentach pacjenta', () => {
   test('odmowa schowka nie jest cicha', async ({ page }) => {
     await otworz(page, { schowek: 'odmawia' });
     await wypelnij(page);
-    await openPatientDocuments(page);
+    await openPatientDescription(page);
     await expect(przycisk(page)).toBeVisible();
 
     await przycisk(page).click();
@@ -234,7 +234,7 @@ test.describe('„Kopiuj opis pacjenta" w Dokumentach pacjenta', () => {
   test('bez historii pomiarów przycisk mówi, czego brakuje, i niczego nie kopiuje', async ({ page }) => {
     await otworz(page);
     await wypelnij(page, { zHistoria: false });
-    await openPatientDocuments(page);
+    await openPatientDescription(page);
     await expect(przycisk(page)).toBeVisible();
 
     await expect(przycisk(page)).toBeDisabled();

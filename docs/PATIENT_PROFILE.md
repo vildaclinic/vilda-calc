@@ -52,11 +52,22 @@ W podglądzie kartoteka, katalog, wyszukiwanie i dopasowanie pacjenta używają
 aktualnej tożsamości. Otwarta historyczna wizyta utrzymuje własne dane.
 Rewizje kartoteki mają własną historię w edytorze pacjenta.
 
+Podczas pracy z wcześniejszą wersją aplikacji zapis wizyty może mieć inne
+nazwisko niż niezależna kartoteka. Katalog Gabinetu i wyszukiwanie globalne
+pozwalają wtedy znaleźć tę samą osobę pod obiema nazwami. Nazwa z zapisu
+wizyty ma osobną etykietę. Lekarz może zmienić aktualne dane w edycji kartoteki.
+Odczyt obu nazw zachowuje historię wizyt i rewizje.
+
 Kopie zapasowe, eksport, synchronizacja i odtwarzanie korzystają z pełnych
 zaszyfrowanych wpisów. Gdy starszy klient prześle rewizję bez `profileContext`,
 klient obsługujący kartotekę zachowa posiadany już kontekst. Dwie różne treści
 z tym samym identyfikatorem powodują konflikt. Przyszły format pozostaje
 zapisany. Jego edycja wymaga wersji aplikacji obsługującej ten format.
+
+Plik pacjenta `.wiw`, odtworzenie konta i scalanie kopii przenoszą aktywne
+wizyty. Kosz wizyt przechodzi przez synchronizację między urządzeniami.
+Aby przenieść wizytę z kosza przez plik, najpierw przywróć ją na urządzeniu
+źródłowym.
 
 Scalenie pacjentów przenosi rewizje z ich identyfikatorami i relacjami.
 Pojedyncze zdarzenia usunięcia rewizji są pomijane. Usunięcie całego pacjenta

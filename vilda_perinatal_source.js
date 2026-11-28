@@ -124,9 +124,11 @@
     if (!patientId) return null;
     try {
       var panel = w.VildaPanelPacjent, loaded = w.lastLoadedData;
-      if (!loaded || w.sessionStorage.getItem('vildaCurrentPatientId') !== patientId ||
+      if (w.sessionStorage.getItem('vildaCurrentPatientId') !== patientId ||
           !panel || panel.nieaktualny() || panel.wlasciciel() !== patientId) return null;
-      if (loaded.visit && loaded.visit.patientId && loaded.visit.patientId !== patientId) return null;
+      var restored = w.VildaDataImportExport?.getRestoredVisitReference?.(patientId);
+      if (restored) return restored;
+      if (!loaded || loaded.visit?.patientId && loaded.visit.patientId !== patientId) return null;
       return loaded;
     } catch (_) { return null; }
   }
@@ -232,7 +234,10 @@
      * sesji karty w innej ramce przychodzi tu jako zdarzenie storage. Bez tego panel po powrocie
      * przyciskiem „Wstecz” liczył dla nowego pacjenta z rekordu poprzedniego. */
     doc.addEventListener('vilda:persist-restored', odswiez);
-    if (w.__VILDA_HOME_GABINET_PREVIEW__ === true) doc.addEventListener('vilda:data-applied', odswiez);
+    if (w.__VILDA_HOME_GABINET_PREVIEW__ === true) {
+      doc.addEventListener('vilda:data-applied', odswiez);
+      doc.addEventListener('vilda:main-session-restored', odswiez);
+    }
     if (typeof w.addEventListener === 'function') {
       w.addEventListener('storage', function (ev) {
         if (!ev || ev.key == null || ev.key === 'vildaCurrentPatientId') odswiez();

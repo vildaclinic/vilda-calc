@@ -1,19 +1,21 @@
 // Native patient documentation flows in the opted-in home workspace.
 // All Vault records are created in the fixture's disposable fictional account.
 import { expect, test } from '@playwright/test';
+import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
 import { createFictionalVault, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { zapiszHistorie } from '../support/lab-historia-dane.mjs';
 
 // The compact entry opens the accepted native B1 card. These selectors contain
 // no synthetic rendering, copied clinical calculation or replacement writer.
-const CARD = '#vhomePatientCard';
+const CARD = ':is(#vhomePatientCard, #vhomePatientOverview):visible';
+const HEADER = '#vhomeGabinetHeader';
 const NATIVE = '.vhome-native-patient-card';
-const DETAIL = '.vilda-auth-card[role="dialog"]:has(.vhome-native-patient-card)';
+const DETAIL = ':is(.vilda-auth-card[role="dialog"], #vhomePatientOverview > .vilda-auth-card):has(.vhome-native-patient-card)';
 const NOTE = '.vilda-patient-note-editor-overlay';
 const nativeNote = frame => frame.locator(NOTE);
 const noteBody = frame => nativeNote(frame).locator('textarea').first();
 const tab = (frame, label) => frame.locator(CARD).getByRole('tab', { name: label });
-const currentPanel = frame => frame.locator(`${CARD} [role=tabpanel]:not([hidden])`);
+const currentPanel = frame => frame.locator(`${CARD} [role=tabpanel]:visible`).first();
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce', viewport: { width: 1440, height: 1000 } });
 test.setTimeout(240_000);
@@ -26,15 +28,23 @@ async function settled(frame) {
     && !window.VildaDataImportExport.isMainSessionRestorePending()
     && !window.VildaDobAge.restorePending());
 }
-async function setup(page, { shell = false } = {}) {
-  await page.addInitScript(() => { window.__VILDA_HOME_WORKSPACE_PREVIEW__ = true; });
+async function setup(page, { shell = false, formerCard = false } = {}) {
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
     return url.hostname === '127.0.0.1' || ['data:', 'blob:'].includes(url.protocol)
       ? route.continue() : route.abort();
   });
+  if (formerCard) {
+    // These three geometry cases describe the earlier four-card design.
+    // The current interface has its own responsive layout checks in home-gabinet-overview.
+    await page.addInitScript(() => {
+      window.__VILDA_HOME_WORKSPACE_PREVIEW__ = true;
+      Object.defineProperty(window, '__VILDA_HOME_GABINET_PREVIEW__', { value: false });
+    });
+  }
   const fixture = await createFictionalVault(page, { shell, waitForAccountReadyBeforeReload: true });
-  await loadPatient(fixture.frame, fixture.ids.a, 'restore');
+  if (formerCard) await loadPatient(fixture.frame, fixture.ids.a, 'restore');
+  else await openPatientOverview(fixture.frame, fixture.ids.a);
   await settled(fixture.frame);
   await fixture.frame.waitForFunction(() => Boolean(window.VildaHomePatient));
   await expect(fixture.frame.locator(CARD)).toBeVisible();
@@ -49,12 +59,25 @@ async function refresh(frame) {
   await expect(frame.locator(CARD)).not.toHaveAttribute('aria-busy', 'true');
 }
 async function show(frame) {
-  await frame.locator(CARD).getByRole('button', { name: 'Powiększ kartę pacjenta', exact: true }).click();
+  const header = frame.locator(HEADER);
+  if (await header.isVisible()) {
+    await header.getByRole('tab', {name: 'Przegląd', exact: true}).click();
+  } else {
+    await frame.locator(CARD).getByRole('button', { name: 'Powiększ kartę pacjenta', exact: true }).click();
+  }
   const dialog = frame.locator(DETAIL);
   await expect(dialog).toBeVisible();
   return dialog;
 }
 async function selectTab(frame, name) {
+  if (await frame.evaluate(() => Boolean(window.VildaHomeGabinet))) {
+    if (!await frame.locator(HEADER).isVisible()) {
+      const id = await frame.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'));
+      await openPatientOverview(frame, id);
+    }
+    await frame.locator(HEADER).getByRole('tab', {name: 'Przegląd', exact: true}).click();
+    return selectNativeTab(frame, name.test('Badania') ? 'lab' : name.test('Plany opieki') ? 'care' : 'notes');
+  }
   await tab(frame, name).click();
   await expect(tab(frame, name)).toHaveAttribute('aria-selected', 'true');
   return currentPanel(frame);
@@ -94,13 +117,14 @@ async function seedGeneral(frame, id, body = 'Fikcyjna ogólna notatka podglądu
 }
 async function openNewNote(frame) {
   const panel = await selectTab(frame, /^Notatki/);
-  await panel.getByRole('button', { name: 'Dodaj notatkę', exact: true }).click();
+  await panel.getByRole('button', { name: /^\+?\s*Dodaj notatkę$/ }).click();
   await expect(frame.locator(NOTE)).toBeVisible();
   await expect(nativeNote(frame)).toBeVisible();
   return nativeNote(frame);
 }
 async function closeDetail(frame) {
-  await frame.locator(DETAIL).getByRole('button', { name: 'Zamknij kartę', exact: true }).click();
+  if (await frame.locator(HEADER).isVisible()) await frame.locator(HEADER).getByRole('tab', {name: 'Analiza', exact: true}).click();
+  else await frame.locator(DETAIL).getByRole('button', { name: 'Zamknij kartę', exact: true }).click();
   await expect(frame.locator(DETAIL)).toBeHidden();
 }
 async function selectNativeTab(frame, key) {
@@ -119,7 +143,7 @@ async function openExpandedNote(frame) {
 // The mock's rows are Growth/Patient, then Diet/Reminders.
 // Tab interaction never resizes the compact desktop card or writes records.
 test('home patient: approved position, equal desktop cards, keyboard tabs and pure expansion', async ({ page }) => {
-  const { frame, id } = await setup(page);
+  const { frame, id } = await setup(page, { formerCard: true });
   await seedGeneral(frame, id); await refresh(frame);
   const before = { records: await records(frame, id), clinical: await clinical(frame) };
   await frame.locator(CARD).scrollIntoViewIfNeeded();
@@ -160,7 +184,7 @@ test('home patient: approved position, equal desktop cards, keyboard tabs and pu
 });
 
 test('home patient: tablet uses natural cards and phone preserves full labels without horizontal overflow', async ({ page }) => {
-  const { frame } = await setup(page);
+  const { frame } = await setup(page, { formerCard: true });
   for (const width of [1025, 1024, 851, 850, 820, 390, 320]) {
     await page.setViewportSize({ width, height: 1000 });
     for (const name of [/^Badania/, /^Plany/, /^Notatki/]) {
@@ -222,8 +246,7 @@ test('home patient: native general-note Cancel is pure and Save survives F5 with
 test('home patient: the shared care form preserves native Cancel and creates one patient-scoped plan', async ({ page }) => {
   const { frame, id } = await setup(page);
   const before = { records: await records(frame, id), clinical: await clinical(frame) };
-  const panel = await selectTab(frame, /^Plany/);
-  await panel.getByRole('button', { name: 'Otwórz plan opieki', exact: true }).click();
+  await selectTab(frame, /^Plany/);
   const native = frame.locator(`${DETAIL} [data-home-patient-view="care"] .vcp`);
   await expect(native).toBeVisible();
   await native.getByRole('button', { name: 'Nowy plan', exact: true }).click();
@@ -274,12 +297,12 @@ async function seedLabs(frame, id) {
 test('home patient: actual lab count and saved norms remain distinct from current-patient interpretation', async ({ page }) => {
   const { frame, id } = await setup(page); const seeded = await seedLabs(frame, id);
   await refresh(frame);
-  await expect(tab(frame, /^Badania/)).toContainText('2');
   const panel = await selectTab(frame, /^Badania/);
-  await expect(panel.locator('.vhome-patient-result').first()).toContainText('0,12');
-  await expect(panel.locator('.vhome-patient-unit').first()).toContainText('mIU/L');
+  await panel.getByRole('button', {name: 'Tabela', exact: true}).click();
+  await expect(panel.locator('.vilda-lab-hist-result-row')).toHaveCount(2);
+  await expect(panel.locator('.vilda-lab-hist-result-row[data-series="tsh"] .vilda-lab-hist-result-value').first()).toContainText('0,12');
+  await expect(panel.locator('.vilda-lab-hist-result-row[data-series="tsh"] .vilda-lab-hist-result-unit').first()).toContainText('mIU/L');
   const before = { records: await records(frame, id), clinical: await clinical(frame) };
-  await panel.getByRole('button', { name: 'Wszystkie badania', exact: true }).click();
   await expect(frame.locator(DETAIL)).toBeVisible();
   const row = frame.locator(`${DETAIL} .vilda-lab-hist-result-row[data-series="tsh"]`).first();
   await expect(row.locator('.vilda-lab-hist-result-norm')).toContainText('0,27–4,2 mIU/L');
@@ -306,12 +329,15 @@ test('home patient: failed lab read is not reported as an empty history and retr
   const panel = await selectTab(frame, /^Badania/);
   await expect(panel).toContainText(/Nie udało|niedostępne|Spróbuj/);
   await expect(panel).not.toContainText(/Brak wyników|Brak badań/);
-  await expect(tab(frame, /^Badania/)).not.toContainText('0');
+  await expect(panel.locator('.vilda-lab-hist-result-row')).toHaveCount(0);
   await frame.evaluate(() => {
     window.VildaVault.listPatientLabSeries = window.__patientRealLabReader;
     delete window.__patientRealLabReader; window.VildaHomePatient.refresh();
   });
-  await expect(tab(frame, /^Badania/)).toContainText('2');
+  await selectTab(frame, /^Notatki/);
+  const recovered = await selectTab(frame, /^Badania/);
+  await recovered.getByRole('button', {name: 'Tabela', exact: true}).click();
+  await expect(recovered.locator('.vilda-lab-hist-result-row')).toHaveCount(2);
   expect(await records(frame, id)).toEqual(before);
 });
 
@@ -340,7 +366,7 @@ test('home patient: a late real read cannot restore the previous patient or over
   const bodyB = 'Fikcyjna notatka tylko pacjentki B.';
   await seedGeneral(frame, ids.a, bodyA); await seedGeneral(frame, ids.b, bodyB); await refresh(frame);
   await holdNoteRead(frame, ids.a);
-  await loadPatient(frame, ids.b, 'restore'); await settled(frame);
+  await openPatientOverview(frame, ids.b); await settled(frame);
   await frame.evaluate(() => { window.__patientHeldRead.release(); delete window.__patientHeldRead; });
   await refresh(frame); await selectTab(frame, /^Notatki/);
   await expect(currentPanel(frame)).toContainText(bodyB);
@@ -375,7 +401,6 @@ async function seedPending(frame, id) {
 }
 async function openPendingDescription(frame, noteId) {
   await selectTab(frame, /^Badania/);
-  await frame.locator('#vhomePatientLabsOpen').click();
   const pending = frame.locator(`${DETAIL} .vilda-lab-hist-pending-row[data-note-id="${noteId}"]`);
   await expect(pending).toBeVisible();
   await pending.getByRole('button', { name: 'Opisz wynik', exact: true }).click();
@@ -458,7 +483,7 @@ test('home patient: a late native pending-order read cannot save after teardown 
   // chooser can receive input; no locked Vault or writer guard is bypassed.
   await frame.evaluate(() => window.VildaHomePatient.close(true, false));
   await expect(dialog).toHaveCount(0); await noPatientDialogHistory(frame);
-  await loadPatient(frame, ids.b, 'restore'); await settled(frame);
+  await openPatientOverview(frame, ids.b); await settled(frame);
   await frame.evaluate(async () => {
     const gate = window.__patientPendingRead; gate.release(); await gate.completed;
     await new Promise(resolve => { requestAnimationFrame(() => { requestAnimationFrame(resolve); }); });
@@ -522,13 +547,13 @@ test('home patient: a genuinely saved Clcr result belongs to Badania while a pla
   await expect(currentPanel(page)).toContainText(plain.title);
   await expect(currentPanel(page)).toContainText(plain.body);
   await expect(currentPanel(page)).not.toContainText(saved.title);
-  await selectTab(page, /^Badania/); await expect(tab(page, /^Badania/)).toContainText('1');
-  await page.locator('#vhomePatientLabsOpen').click();
+  await selectTab(page, /^Badania/);
   const history = page.locator(`${DETAIL} [data-home-patient-view="labs"] .vilda-lab-hist`);
   await expect(history).toHaveAttribute('aria-busy', 'false');
   await history.locator('.vilda-lab-hist-panel-select').selectOption('renal');
   await history.getByRole('button', { name: 'Tabela', exact: true }).click();
   await expect(history.getByRole('button', { name: 'Tabela', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(history.locator('.vilda-lab-hist-result-row')).toHaveCount(1);
   await expect(history.locator(`.vilda-lab-hist-result-row[data-source="clcr"][data-note-id="${saved.id}"]`)).toBeVisible();
   const stored = await notes(page, id);
   expect(stored.find(note => note.id === saved.id)).toEqual(saved);
@@ -556,7 +581,7 @@ test.describe('home patient: browser-local dates', () => {
 
 test('home patient: historical hormone assessment remains the saved native snapshot when opened from the new card', async ({ page }) => {
   const { frame, ids } = await setup(page);
-  const id = ids.b; await loadPatient(frame, id, 'restore'); await settled(frame);
+  const id = ids.b; await openPatientOverview(frame, id); await settled(frame);
   // The existing fixture evaluates the real production LH engine and records
   // its snapshot through the actual Vault writer. It contains no copied formula.
   const history = await zapiszHistorie(frame, id);
@@ -571,7 +596,6 @@ test('home patient: historical hormone assessment remains the saved native snaps
     if (window.VildaLabPuberty.evaluate === original.evaluate) throw Error('Cannot observe actual evaluation boundary');
   });
   await refresh(frame); await selectTab(frame, /^Badania/);
-  await frame.locator('#vhomePatientLabsOpen').click();
   const row = frame.locator(`${DETAIL} .vilda-lab-hist-result-row[data-note-id="${history.lh3}"]`);
   await expect(row).toBeVisible(); await row.click();
   const details = frame.locator('#labResultDetailsDialog'); await expect(details).toBeVisible();
@@ -648,7 +672,7 @@ test('home patient: APP Back from a direct dirty note declines without replacing
     await expect.poll(() => confirmations.length).toBe(2);
     await expect(frame.locator(NOTE)).toHaveCount(0); await noPatientDialogHistory(frame);
     await expect(page).toHaveURL(/\/app\.html#\/start$/);
-    await expect(frame.locator('#vhomePatientNoteAdd')).toBeFocused();
+    await expect(frame.locator(DETAIL).getByRole('button', {name: /^\+?\s*Dodaj notatkę$/})).toBeFocused();
     expect(await records(frame, id)).toEqual(before.records); expect(await clinical(frame)).toEqual(before.clinical);
   } finally {
     page.removeListener('dialog', handler);
@@ -659,7 +683,7 @@ test('home patient: APP Back from a direct dirty note declines without replacing
 test('home patient: APP Back from the native care form cancels only that child and preserves its expanded parent', async ({ page }) => {
   const { frame, id } = await setup(page, { shell: true });
   const before = { records: await records(frame, id), clinical: await clinical(frame) };
-  await selectTab(frame, /^Plany/); await frame.locator('#vhomePatientCareOpen').click();
+  await selectTab(frame, /^Plany/);
   const parent = frame.locator(DETAIL); await expect(parent).toBeVisible();
   const parentHistory = await nativeHistoryState(frame); expect(parentHistory.current).toBe(true);
   const native = parent.locator('[data-home-patient-view="care"] .vcp');
@@ -752,8 +776,8 @@ test('home patient: a delayed native conflict reload cannot resurrect an old not
   await expect.poll(() => frame.evaluate(() => window.__patientConflictRead.entered)).toBeGreaterThan(0);
   await frame.evaluate(() => window.VildaHomePatient.close(true, false));
   await expect(frame.locator(NOTE)).toHaveCount(0); await noPatientDialogHistory(frame);
-  await loadPatient(frame, ids.b, 'restore'); await settled(frame);
-  await loadPatient(frame, id, 'restore'); await settled(frame);
+  await openPatientOverview(frame, ids.b); await settled(frame);
+  await openPatientOverview(frame, id); await settled(frame);
   await frame.evaluate(async () => {
     const gate = window.__patientConflictRead; gate.release(); await gate.completed;
     await new Promise(resolve => { requestAnimationFrame(() => { requestAnimationFrame(resolve); }); });
@@ -787,7 +811,7 @@ async function exactSharedFrame(dialog, referenceBounds) {
   expect(actual.overflow).toBeLessThanOrEqual(1);
 }
 async function clcrTable(frame) {
-  await selectTab(frame, /^Badania/); await frame.locator('#vhomePatientLabsOpen').click();
+  await selectTab(frame, /^Badania/);
   const history = frame.locator(`${DETAIL} [data-home-patient-view="labs"] .vilda-lab-hist`);
   await expect(history).toHaveAttribute('aria-busy', 'false');
   await history.locator('.vilda-lab-hist-panel-select').selectOption('renal');
@@ -876,7 +900,7 @@ test('home patient: APP native Clcr details and edit/delete Cancel share the fra
   await expect.poll(() => frame.evaluate(() => window.__patientClcrRead.entered)).toBeGreaterThan(0);
   await frame.evaluate(() => window.VildaHomePatient.close(true, false));
   await expect(frame.locator('.clcr-result-dialogs')).toHaveCount(0); await noPatientDialogHistory(frame);
-  await loadPatient(frame, initial.ids.b, 'restore'); await settled(frame);
+  await openPatientOverview(frame, initial.ids.b); await settled(frame);
   await frame.evaluate(async () => {
     const gate = window.__patientClcrRead; gate.release(); await gate.completed;
     await new Promise(resolve => { requestAnimationFrame(() => { requestAnimationFrame(resolve); }); });
@@ -1019,7 +1043,7 @@ test('home patient: APP lock while a rejected Back has queued its native forward
 });
 
 test('home patient: APP desktop card heights follow the real device viewport while tablet and phone keep natural content', async ({ page }) => {
-  const { frame, id } = await setup(page, { shell: true });
+  const { frame, id } = await setup(page, { shell: true, formerCard: true });
   await seedGeneral(frame, id); await refresh(frame);
   const before = { records: await records(frame, id), clinical: await clinical(frame) };
   const selectors = ['#vhomeGrowthCard', CARD, '#vhomeDietCard'];

@@ -6,8 +6,8 @@
   if (!root || root.VildaUiIntents) return;
 
   var PURPOSE = 'vilda-ui-intent', VERSION = 1, GH_TTL = 60000, EPOCH = 'vilda:ui-intent-epoch:v1';
-  var KEYS = { 'gh-jump': 'vilda:gh-jump', 'pending-patient-load': 'vilda:pendingPatientLoad' };
-  var serial = { 'gh-jump': 0, 'pending-patient-load': 0 }, blocked = { 'gh-jump': false, 'pending-patient-load': false }, pageGeneration = 0;
+  var KEYS = { 'gh-jump': 'vilda:gh-jump', 'pending-patient-load': 'vilda:pendingPatientLoad', 'open-encounter': 'vilda:openEncounter' };
+  var serial = { 'gh-jump': 0, 'pending-patient-load': 0, 'open-encounter': 0 }, blocked = { 'gh-jump': false, 'pending-patient-load': false, 'open-encounter': false }, pageGeneration = 0;
   function error(code) {
     var failure = new Error('Nie udało się bezpiecznie przekazać zamiaru. Spróbuj ponownie.');
     failure.code = 'UI_INTENT_' + code; return failure;
@@ -87,6 +87,17 @@
   function cleanValue(kind, value) {
     key(kind);
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw error('INVALID');
+    if (kind === 'open-encounter') {
+      var id = function (item) { return typeof item === 'string' && item.length > 0; };
+      var revision = function (item) { return Number.isInteger(item) && item >= 0; };
+      if (!['new', 'edit'].includes(value.mode) || !id(value.patientId) || !id(value.visitId)
+        || !id(value.sourceSnapshotId) || !revision(value.sourceRevision)
+        || !(value.mode === 'new' && value.snapshotId === null && value.revision === null
+          || id(value.snapshotId) && revision(value.revision))) throw error('INVALID');
+      return { patientId: value.patientId, visitId: value.visitId, mode: value.mode,
+        snapshotId: value.snapshotId, revision: value.revision,
+        sourceSnapshotId: value.sourceSnapshotId, sourceRevision: value.sourceRevision };
+    }
     if (kind === 'pending-patient-load') {
       if (typeof value.patientId !== 'string' || !value.patientId) throw error('INVALID');
       return { patientId: value.patientId };

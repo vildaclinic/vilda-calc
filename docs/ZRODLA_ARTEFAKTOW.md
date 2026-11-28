@@ -2,6 +2,18 @@
 
 Stan na 2026-09-29 (`audyt` `d79d9d8`). Ustalenia z przeglądu pełnej historii `vilda-calc` (`audyt`, `main` i 73 gałęzie) oraz prywatnych repozytoriów właściciela dostępnych przez GitHub (P-ZRODLA, polecenie właściciela 2026-09-29).
 
+## Gabinet jako zwykłe wejście, PR 2
+
+Odczyt katalogu w `vilda_vault.js` zachowuje nazwę ze starszego nagłówka wizyty
+obok nazwiska z kartoteki. Oba pola służą do prezentacji po odszyfrowaniu.
+Zapisane migawki, kopie i pakiety synchronizacji zachowują swój format.
+Dokładną, odwracalną podmianę w `VaultPatientHeaders` odtwarza
+`tools/visit-header-name-delta.mjs`. Wejście jest przypięte do sejfu z PR 1.
+Po zmianie pliku `node tools/update-clinical-workspace-base.mjs --write`
+wylicza bazę wykorzystywaną przy następnej pracy w `vilda-source`.
+Zmiany widoku Karty w `vilda_auth_ui.js` obejmuje bieżąca warstwa dowodowa
+opisana w dalszej części dokumentu. Skrypt należy wykonać po przeliczeniu wersji.
+
 ## Najważniejsze
 
 - **Artefakty w tym repozytorium są dziś jedynym aktualnym stanem kodu.** Ostatnie wgranie plików zbudowanych poza GitHubem to `ad98909a` (2026-07-29, #22 „Add files via upload”; wcześniej `265e9812`, 2026-07-24, „release: wdrożenie zmian lokalnych z 24.07.2026”). Od tego czasu 59 zminifikowanych plików, które istniały w chwili tego wgrania, zmieniło się tu w 616 commitach, a 6 doszło (5 bibliotek zewnętrznych i `vilda_centile_charts.js`) — tabela niżej.

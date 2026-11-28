@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { createFictionalVault } from './centile-live-fixture.mjs';
+import { createFictionalVault, loadPatient } from './centile-live-fixture.mjs';
 
 // Wyłącznie fikcyjny sejf w nowym, efemerycznym profilu Playwrighta.
 // Nie zastępujemy zapisu, szyfrowania, kontekstu wizyty ani obliczeń produkcyjnych.
@@ -11,36 +11,7 @@ export async function prepareVisit(page, { shell = false } = {}) {
 }
 
 export async function chooseVisit(frame, patientId, choice, { clear = false } = {}) {
-  if (clear) {
-    await frame.evaluate(() => window.clearAllData());
-    await frame.waitForFunction(() => !window.VildaPersistence.isClearInProgress());
-  }
-  await frame.evaluate(id => window.VildaAuthUI.showPatientCard(id,
-    record => { if (record) window.applyLoadedData(record); }, null), patientId);
-  await expect.poll(() => frame.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().ready)).toBe(true);
-  await frame.getByRole('button', { name: 'Wczytaj tego pacjenta' }).click();
-  const choices = frame.locator('#vildaLoadChoiceModal');
-  const guard = frame.getByRole('dialog', { name: /^Zapisać (wpisane dane|zmiany) przed wczytaniem\?$/ });
-  await expect(choices.or(guard)).toBeVisible();
-  if (await guard.isVisible()) {
-    await guard.getByRole('button', { name: /^Odrzuć (dane|zmiany) i wczytaj$/ }).click();
-  }
-  await expect(choices).toBeVisible();
-  // Modal jest widoczny przed zakończeniem asynchronicznego odtwarzania DOB.
-  // Czekamy na jego rzeczywisty finalizer, nie przewijamy zegara ani nie zmieniamy guardów.
-  await frame.waitForFunction(() => !window.VildaDobAge.restorePending());
-  await frame.evaluate(() => new Promise(resolve => {
-    requestAnimationFrame(() => requestAnimationFrame(resolve));
-  }));
-  await frame.locator(choice === 'new' ? '#vildaLcmNew' : '#vildaLcmRestore').click();
-  await expect(choices).toHaveCount(0);
-  await expect.poll(() => frame.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(patientId);
-  await frame.waitForFunction(() => !window.VildaDobAge.restorePending()
-    && !window.__vildaPersistRestoring && !window.__vildaLustroWpis);
-  if (choice === 'new') {
-    await expect(frame.locator('#height')).toHaveValue('');
-    await expect(frame.locator('#weight')).toHaveValue('');
-  }
+  await loadPatient(frame, patientId, choice, { clear });
 }
 
 export async function fillMeasurement(frame, { height, weight }) {

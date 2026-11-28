@@ -767,7 +767,7 @@ function st(){
     var source=Sm_actionSource(id);
     if(!source){
       var reason=c==="start"||c==="docpro"?"Trwa przygotowywanie formularza.":"Zapis danych jest dostępny na stronie głównej i w DocPro.";
-      if(a.__VILDA_HOME_GABINET_PREVIEW__===true&&id==="saveDataBtnSidebar"&&c!=="start")reason="Zapis wizyty jest dostępny w Gabinecie.";
+      if(Sn_hasHomeNavigation()&&id==="saveDataBtnSidebar"&&c!=="start")reason="Zapis wizyty jest dostępny w Gabinecie.";
       button.setAttribute("aria-disabled","true");button.removeAttribute("disabled");
       button.setAttribute("data-tip",reason);button.setAttribute("title",reason);
       return;
@@ -1146,7 +1146,7 @@ function Sn_historyEvent(){
 // already requested path once on the matching pane, before its native boot.
 function Sn_initialPaneSrc(route){
   var normal=d[route].src;
-  if(!Sn_hasHomeNavigation())return normal;
+  if(a.__VILDA_HOME_GABINET_PREVIEW__!==true)return normal;
   try{
     var state=a.history.state;
     if(state?.shellView!==route||typeof state.homePreviewPaneTarget!=="string")return normal;
@@ -1159,8 +1159,8 @@ function Sn_initialPaneSrc(route){
   }catch{return normal}
 }
 function Sn_hasHomeNavigation(){
-  if(a.__VILDA_HOME_GABINET_PREVIEW__===true)return true;
-  try{return Gp_w("start")?.__VILDA_HOME_GABINET_PREVIEW__===true}catch{return false}
+  if(a.__VILDA_HOME_GABINET_PREVIEW__!==true)return false;
+  try{return !!(a.VildaProAccess?.hasAccess()||Gp_w("start")?.VildaHomeGabinet?.isAvailable?.())}catch{return false}
 }
 var Sn_homeDirectory=null,Sn_homeReturn=null;
 function Sn_forgetDirectory(){

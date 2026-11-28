@@ -63,8 +63,10 @@ w dwóch PR-ach.
 | 2 | włączenie nowego interfejsu | nowy widok; wymaga odbioru właściciela |
 
 Nowy interfejs uruchamiają dwa przełączniki: `window.__VILDA_HOME_WORKSPACE_PREVIEW__ === true`
-i `window.__VILDA_HOME_GABINET_PREVIEW__ === true`. Ustawiają je wyłącznie eksporter
-podglądu (`tools/home-preview/`) i testy. Samo scalenie kodu nie zmienia domyślnego widoku.
+i `window.__VILDA_HOME_GABINET_PREVIEW__ === true`. W PR 2 pierwszy skrypt
+w każdym z 22 dokumentów ustala wspólny tryb przed załadowaniem aplikacji.
+Pierwsze wejście otwiera nowy widok. Zainstalowana aplikacja używa wersji
+zaakceptowanej przez baner aktualizacji. Ramka zachowuje tryb otwartej powłoki.
 
 Kolejność ma powód. Zainstalowane aplikacje aktualizują się w różnym czasie, a nowy
 tryb zapisuje rekordy, które synchronizują się między urządzeniami (kartoteka,

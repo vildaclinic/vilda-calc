@@ -1,4 +1,39 @@
 import { expect, test } from '@playwright/test';
+import { prepareGabinet, choosePatient } from '../support/gabinet-patient-fixture.mjs';
+import { fictionalPatient } from '../support/centile-live-fixture.mjs';
+
+for (const person of [{ age: 12, sex: 'F', height: 150, weight: 60 }, { age: 42, sex: 'M', height: 178, weight: 108 }]) {
+  test('Gabinet pokazuje strategię i wskazówkę odpowiednią dla wieku ' + person.age, async ({page}) => {
+    test.setTimeout(180_000);
+    const {frame} = await prepareGabinet(page);
+    const data = fictionalPatient({firstName:'Fikcyjny Dietetyczny', ...person});
+    const id = await frame.evaluate(async payload => {
+      const patientId = crypto.randomUUID();
+      payload.visit = VildaVisitContext.create({patientId, clinicalDateISO:'2026-06-17'});
+      await VildaVault.savePatient(payload, {patientId, dedup:false});
+      return patientId;
+    }, data);
+    await choosePatient(frame, 'Dietetyczny');
+    const header = frame.locator('#vhomeGabinetHeader');
+    await header.getByRole('tab', {name:'Analiza', exact:true}).click();
+    await header.getByRole('button', {name:'Opcje', exact:true}).click();
+    await header.getByRole('button', {name:/^Edytuj wizytę z /}).click();
+    await expect.poll(() => frame.evaluate(id => VildaHomeEncounter.state(id).mode, id), {timeout:30_000}).toBe('edit');
+    await frame.locator('[data-home-diet-open="energy"]').click();
+    const dialog = frame.getByRole('dialog', {name:'Zalecenia dietetyczne', exact:true});
+    await dialog.getByRole('tab', {name:'Plan żywieniowy', exact:true}).click();
+    const strategy = dialog.getByRole('combobox', {name:'Strategia', exact:true});
+    const hint = 'U dzieci stabilizacja masy może być właściwa tylko w wybranych sytuacjach klinicznych.';
+    if (person.age === 12) {
+      await expect(strategy.locator('option')).toHaveText(['Redukcja masy', 'Stabilizacja masy']);
+      await expect(dialog.getByText(hint, {exact:true})).toBeVisible();
+      await expect(strategy).toHaveAccessibleDescription(hint);
+    } else {
+      await expect(strategy.locator('option')).toHaveText(['Redukcja masy']);
+      await expect(dialog.getByText(hint, {exact:true})).toHaveCount(0);
+    }
+  });
+}
 
 // P-DIETA-POPRAWKI rata J (2026-09-22) — siedem poprawek właściciela w karcie „Zalecenia dietetyczne”:
 //  1. u dorosłego nie ma podpowiedzi o stabilizacji u dzieci ani znaczka ℹ;

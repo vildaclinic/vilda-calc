@@ -71,7 +71,7 @@ test('patient Notes omit every readable-plan component, including linked existin
   const { notes } = await openNotes(created.frame, created.ids.a);
   await expect(notes.locator('.vilda-patient-note-card')).toHaveCount(3);
   expect((await notes.locator('.vilda-patient-note-card').evaluateAll(nodes => nodes.map(node => node.dataset.noteId))).sort()).toEqual(Object.values(independent).sort());
-  await expect(notes.locator('.vilda-patient-notes-general-section .vilda-patient-notes-subheader')).toHaveText('Notatki ogólne2');
+  await expect(notes.locator('.vilda-patient-notes-general-section .vilda-patient-notes-subheader')).toHaveText('Notatki ogólne2Notatki+ Dodaj notatkę');
   await expect(notes.locator('.vilda-patient-notes-clinical-section .vilda-patient-notes-subheader')).toHaveText('Notatki kliniczne1');
   await expect(notes.getByText('Fikcyjna treść dostępna mimo brakującego planu.', { exact: true })).toBeVisible();
   await expect(notes.locator(`[data-note-id="${created.event}"]`)).toHaveCount(0);
@@ -93,9 +93,9 @@ test('patient with only care documentation has the genuine empty Notes state and
   const { patient, notes } = await openNotes(created.frame, created.ids.a);
   await expect(notes.locator('.vilda-patient-empty-msg')).toContainText('Brak notatek dla tego pacjenta.');
   await expect(notes.locator('.vilda-patient-note-card, .vilda-patient-notes-subheader')).toHaveCount(0);
-  await patient.getByRole('button', { name: 'Plany opieki', exact: true }).click();
+  await patient.getByRole('tab', { name: 'Plany opieki', exact: true }).click();
   await expect(patient.locator(`[data-plan-id="${plan.planId}"]`)).toBeVisible();
-  await patient.getByRole('button', { name: 'Notatki', exact: true }).click();
+  await patient.getByRole('tab', { name: 'Notatki', exact: true }).click();
   await expect(notes.locator('.vilda-patient-empty-msg')).toContainText('Brak notatek dla tego pacjenta.');
   expect(await notesFor(created.frame, created.ids.a)).toEqual(before);
   expect(await created.frame.evaluate(id => window.VildaVault.getPatient(id), created.ids.a)).toEqual(patientBefore);
@@ -106,7 +106,7 @@ test('a plan result stays in Badania and its exact current original can be read 
   const before = await notesFor(created.frame, created.ids.a);
   const { patient, notes } = await openNotes(created.frame, created.ids.a);
   await expect(notes.locator(`[data-note-id="${created.result.id}"]`)).toHaveCount(0);
-  await patient.getByRole('button', { name: 'Badania', exact: true }).click();
+  await patient.getByRole('tab', { name: 'Badania', exact: true }).click();
   const lab = patient.locator('.vilda-patient-lab-section');
   await expect(lab.locator(`[data-note-id="${created.result.id}"]`)).toBeVisible();
   await lab.locator(`[data-note-id="${created.result.id}"]`).click();
@@ -130,7 +130,7 @@ test('a plan result stays in Badania and its exact current original can be read 
   const afterEdit = await notesFor(created.frame, created.ids.a);
   expect(afterEdit.filter(note => note.id !== changed.id)).toEqual(before.filter(note => note.id !== changed.id));
 
-  await patient.getByRole('button', { name: 'Plany opieki', exact: true }).click();
+  await patient.getByRole('tab', { name: 'Plany opieki', exact: true }).click();
   const panel = patient.locator('.vcp');
   await selectPlan(panel, created.plan.id);
   await panel.locator(`[data-step-id="${created.steps.awaiting}"]`).getByRole('button', { name: 'Otwórz wynik', exact: true }).click();
@@ -154,7 +154,7 @@ test('a plan result stays in Badania and its exact current original can be read 
   await back.click();
   await expect(panel.locator('.vcp-title')).toHaveText(created.plan.title);
 
-  await patient.getByRole('button', { name: 'Historia', exact: true }).click();
+  await patient.getByRole('tab', { name: 'Historia', exact: true }).click();
   const history = patient.locator('.vilda-patient-timeline-section');
   const historyResult = history.getByText(changed.title, { exact: true });
   await expect(historyResult).toBeVisible();
@@ -275,6 +275,8 @@ test('a background refresh captures the latest selected plan and original result
   }, created.ids.a);
   await created.frame.waitForFunction(() => window.__fictionalLateTimelineReadCount > 0);
   const before = await notesFor(created.frame, created.ids.a);
+  await panel.getByRole('button', { name: '← Wróć do planu', exact: true }).click();
+  await panel.getByRole('button', { name: '← Lista planów', exact: true }).click();
   await selectPlan(panel, nextPlan.id);
   await panel.locator(`[data-step-id="${step.stepId}"]`).getByRole('button', { name: 'Otwórz wynik', exact: true }).click();
   await expect(panel.locator(`.vcp-record[data-note-id="${nextResult.id}"] .vcp-record-body`)).toHaveText(nextResult.body);

@@ -8,6 +8,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'acorn';
+import { restoreVisitHeaderNameBaseline } from './visit-header-name-delta.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const BASE = '965e1be0f51e833b51a04fce7c9b9599063a98c5aeaee5bdb4cfaa364fa1dbfb';
@@ -55,6 +56,7 @@ export function applyTreatmentSyncHydrationDelta(base, root = ROOT) {
   verify(JSON.parse(readFileSync(resolve(root, MANIFEST), 'utf8')), built.manifest); return built.source;
 }
 export function restoreTreatmentSyncHydrationBaseline(source, root = ROOT) {
+  source = restoreVisitHeaderNameBaseline(source);
   if (!source.includes(START)) return source;
   if (hash(source) !== JSON.parse(readFileSync(resolve(root, MANIFEST), 'utf8')).integratedVaultSHA256) fail('unexpected integrated image');
   const integrated = source;
@@ -70,7 +72,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     writeFileSync(resolve(ROOT, MANIFEST), JSON.stringify(built.manifest, null, 2) + '\n');
     writeFileSync(resolve(output), built.source);
   } else if (command === undefined) {
-    const source = readFileSync(resolve(ROOT, 'vilda_vault.js'), 'utf8');
+    const source = restoreVisitHeaderNameBaseline(readFileSync(resolve(ROOT, 'vilda_vault.js'), 'utf8'));
     if (applyTreatmentSyncHydrationDelta(restoreTreatmentSyncHydrationBaseline(source)) !== source) fail('round trip differs');
     process.stdout.write('Treatment sync hydration: exact outer Vault layer verified.\n');
   } else fail('usage: node tools/treatment-sync-hydration-vault-delta.mjs [--build BASE_FILE OUTPUT_FILE]');

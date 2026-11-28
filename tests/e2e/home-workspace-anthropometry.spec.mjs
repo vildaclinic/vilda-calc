@@ -14,7 +14,6 @@ async function open(frame, tool) {
 }
 
 test('WHR, WFH, the DS tool and patient-specific DS analysis preserve native calculations and commits', async ({ page }) => {
-  await page.addInitScript(() => { window.__VILDA_HOME_WORKSPACE_PREVIEW__ = true; });
   await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
   const { frame, ids } = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true });
   const [infant, down, adult] = await frame.evaluate(async records => {

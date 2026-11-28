@@ -1,4 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { kliknij } from '../support/uklad-czekanie.mjs';
 
 // Fictional patients only. These are source phase-group summaries, not
 // laboratory reference ranges, exact-age medians or a new curve to plot.
@@ -206,7 +207,7 @@ test('E2 phase source uses the whole age and clears its facts for chart, reprodu
   await expectCard(page);
   const original = await geometry(page);
   for (const view of ['mini', 'puberty']) {
-    await chart(page).locator(`[data-view="${view}"]`).click();
+    await kliknij(chart(page).locator(`[data-view="${view}"]`));
     await expectCleared(page);
     await chart(page).locator('[data-view="life"]').click();
     await expectCard(page);

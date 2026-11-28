@@ -44,9 +44,14 @@ async function stableMaleGeometry(page) {
   const line = panel(page).locator('[data-stable-reference-line="fsh"]');
   await expect(line).toHaveCount(1);
   await expect(panel(page).locator('[data-reference-line="fsh"], [data-reference-background="fsh"]')).toHaveCount(0);
-  return line.evaluate(node => ({ path: node.getAttribute('d'),
-    divisor: Number(node.dataset.divisor), ceiling: Number(node.dataset.ceiling),
-    viewBox: node.ownerSVGElement.getAttribute('viewBox') }));
+  const geometry = await page.waitForFunction(() => {
+    const node = document.querySelector('.vilda-hormone-lifespan [data-stable-reference-line="fsh"]');
+    if (!node?.ownerSVGElement) return false;
+    return { path: node.getAttribute('d'), divisor: Number(node.dataset.divisor),
+      ceiling: Number(node.dataset.ceiling), viewBox: node.ownerSVGElement.getAttribute('viewBox') };
+  });
+  try { return await geometry.jsonValue(); }
+  finally { await geometry.dispose(); }
 }
 
 async function expectPoint(page, value, median, profile, view = 'life') {

@@ -33,6 +33,14 @@
     form-action 'self';
     object-src  'none';
   ">
+  <script data-vilda-home-entry>
+    if ((!navigator.serviceWorker?.controller || document.currentScript.hasAttribute('data-vilda-home-worker')) &&
+        (!window.frameElement?.matches('iframe.app-pane') ||
+         (parent.__VILDA_HOME_WORKSPACE_PREVIEW__ === true && parent.__VILDA_HOME_GABINET_PREVIEW__ === true))) {
+      window.__VILDA_HOME_WORKSPACE_PREVIEW__ = true;
+      window.__VILDA_HOME_GABINET_PREVIEW__ = true;
+    }
+  </script>
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta http-equiv="Permissions-Policy"
         content="geolocation=(), microphone=(), payment=(), usb=(), bluetooth=()">
@@ -721,6 +729,7 @@
                       </div>
                       <p class="settings-control-desc">
                         Zapisz pacjentów, dokumentację, Notatki i listy konta wraz z danymi potrzebnymi do ich odtworzenia do jednego pliku <code>.wiw</code>.
+                        Plik obejmuje aktywne wizyty. Aby zachować w nim wizytę przeniesioną do kosza, przywróć ją przed pobraniem kopii.
                       </p>
                       <div class="settings-card-toggle-row settings-backup-btn-row">
                         <button type="button" id="downloadVaultBackupBtn" class="vilda-auth-btn vilda-auth-btn-primary vilda-auth-btn-small settings-backup-btn">

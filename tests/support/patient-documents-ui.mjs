@@ -26,8 +26,16 @@ export async function closePatientDocuments(page) {
   await expect(page.locator(DOCUMENTS_DIALOG)).toBeHidden();
 }
 
+export async function openPatientDescription(page) {
+  const dialog = await openPatientDocuments(page);
+  const description = dialog.locator('[data-patient-documents-description]');
+  if (await description.isVisible()) await description.click();
+  await expect(dialog.locator('[data-patient-documents-copy]')).toBeVisible();
+  return dialog;
+}
+
 export async function copyPatientDescription(page) {
-  await openPatientDocuments(page);
+  await openPatientDescription(page);
   await expect(page.locator(DOCUMENTS_COPY)).toBeEnabled();
   await page.locator(DOCUMENTS_COPY).click();
 }

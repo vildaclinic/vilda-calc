@@ -248,7 +248,15 @@ async function VaultPatientHeaders(options, source) {
       header = { name: '(błąd odczytu)', timestampISO: patient.lastSavedAtISO || '' };
     }
     VaultStrictReadAssert(session);
-    if(profileIndex){header = await ProfileEffectiveHeader(patient.patientId, header, profileIndex);VaultStrictReadAssert(session);}
+    if (profileIndex) {
+      const visitName = header && header.name;
+      header = await ProfileEffectiveHeader(patient.patientId, header, profileIndex);
+      VaultStrictReadAssert(session);
+      if (header && header.profileStatus === 'ready' && typeof visitName === 'string'
+          && visitName.trim() && visitName.trim() !== header.name) {
+        header.visitHeaderName = visitName.trim();
+      }
+    }
     const isExternal = !!(header && header.external);
     if (source === 'external' ? !isExternal : source === 'base' && isExternal) continue;
     patients.push({ patientId: patient.patientId, header: header, snapshotCount: Math.max(0, (patient.snapshotCount || 0) - (identities.get(patient.patientId) || 0)),

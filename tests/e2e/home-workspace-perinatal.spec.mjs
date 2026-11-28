@@ -10,7 +10,6 @@ const PERINATAL = { gestationalWeeks: 34, gestationalDays: 2, birthWeightG: 1650
 const field = (dialog, key) => dialog.locator(`[data-home-birth-field="${key}"]`);
 const save = dialog => dialog.getByRole('button', { name: 'Zapisz dane i zamknij', exact: true });
 async function open(page, { shell = false, perinatal = PERINATAL, birth = null } = {}) {
-  await page.addInitScript(() => { window.__VILDA_HOME_WORKSPACE_PREVIEW__ = true; });
   await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
   const fixture = await createFictionalVault(page, { shell, waitForAccountReadyBeforeReload: true });
   const payload = { ...fictionalPatient(), birth, perinatal };

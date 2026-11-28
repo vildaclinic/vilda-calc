@@ -32,6 +32,11 @@ w `audyt` jak każda inna zmiana, a wersje liczymy względem `origin/audyt`.
 `agent/nowa-strona-glowna` nie przyjmuje nowych rat. Podgląd (`tools/home-preview/`)
 pozostaje narzędziem odbioru. Szczegóły: `docs/GITHUB_WORKFLOW.md`, „Nowa strona główna”.
 
+W PR 2 zwykłe wejście korzysta z obu przełączników. Sprawdzaj je w powłoce,
+ramkach i samodzielnych stronach. W zainstalowanej aplikacji wersję dokumentu
+wyznacza zaakceptowana aktualizacja. Próba wycofania obejmuje tę samą lokalną
+bazę z fikcyjną kartoteką, zapisaną wizytą i koszem.
+
 Decyzja właściciela z 2026-11-15: wdrożenie ma trzymać się zatwierdzonej makiety.
 Świadome odstępstwa wizualne lub w sposobie interakcji wymagają wcześniejszego
 uzgodnienia z właścicielem. Dotyczy to także rodzaju kontrolek: wybór siatek

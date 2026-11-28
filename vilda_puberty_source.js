@@ -468,7 +468,10 @@
     doc.addEventListener('vilda:auth-hidden', odswiez);
     doc.addEventListener('vilda:sync-status-changed', odswiez);
     doc.addEventListener('vilda:session-changed', odswiez);
-    if (w.__VILDA_HOME_GABINET_PREVIEW__ === true) doc.addEventListener('vilda:data-applied', odswiez);
+    if (w.__VILDA_HOME_GABINET_PREVIEW__ === true) {
+      doc.addEventListener('vilda:data-applied', odswiez);
+      doc.addEventListener('vilda:main-session-restored', odswiez);
+    }
     if (typeof w.addEventListener === 'function') {
       w.addEventListener('storage', function (ev) {
         if (!ev || ev.key == null || ev.key === 'vildaCurrentPatientId') odswiez();

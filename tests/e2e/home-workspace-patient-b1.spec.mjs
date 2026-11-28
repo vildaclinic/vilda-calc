@@ -1,9 +1,11 @@
 // Accepted B1, backed by real native Patient/Vault actors. All identities,
 // diagnoses, medications and records in this file are deliberately fictional.
 import { expect, test } from '@playwright/test';
-import { createFictionalVault, fictionalPatient, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
+import { createFictionalVault, fictionalPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 
-const CARD = '#vhomePatientCard';
+const CARD = '#vhomePatientOverview';
+const HEADER = '#vhomeGabinetHeader';
 const NATIVE = '.vhome-native-patient-card';
 const DIALOG = '.vilda-auth-card[role="dialog"]:has(.vhome-native-patient-card)';
 const TREATMENT = `${NATIVE} [data-treatment-root]`;
@@ -37,7 +39,6 @@ function statusPatient(mass = 30.2) {
   return patient;
 }
 async function setup(page, { shell = false, payload } = {}) {
-  await page.addInitScript(() => { window.__VILDA_HOME_WORKSPACE_PREVIEW__ = true; });
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
     return url.hostname === '127.0.0.1' || ['data:', 'blob:'].includes(url.protocol)
@@ -46,7 +47,7 @@ async function setup(page, { shell = false, payload } = {}) {
   const fixture = await createFictionalVault(page, { shell, waitForAccountReadyBeforeReload: true });
   let id = fixture.ids.a;
   if (payload) id = await fixture.frame.evaluate(async value => (await window.VildaVault.savePatient(value, { dedup: false })).patientId, payload);
-  await loadPatient(fixture.frame, id, 'restore'); await settled(fixture.frame);
+  await openPatientOverview(fixture.frame, id); await settled(fixture.frame);
   await fixture.frame.waitForFunction(() => Boolean(window.VildaHomePatient));
   await expect(fixture.frame.locator(CARD)).toBeVisible();
   await fixture.frame.evaluate(() => {
@@ -83,9 +84,14 @@ async function treatmentState(frame, id) {
   }, id);
 }
 async function openCard(frame) {
-  await frame.locator(CARD).getByRole('button', { name: 'Powiększ kartę pacjenta', exact: true }).click();
-  await expect(frame.locator(NATIVE)).toBeVisible(); await expect(frame.locator(DIALOG)).toBeVisible();
-  return frame.locator(DIALOG);
+  const header = frame.locator(HEADER);
+  if (!await header.isVisible()) {
+    const id = await frame.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'));
+    await openPatientOverview(frame, id);
+  }
+  await header.getByRole('tab', { name: 'Przegląd', exact: true }).click();
+  await expect(frame.locator(CARD).locator(NATIVE)).toBeVisible();
+  return frame.locator(CARD);
 }
 async function selectSection(frame, key) {
   const select = frame.locator(`${NATIVE} .vhome-b1-mobile-select`);
@@ -101,7 +107,9 @@ async function openTreatment(frame) {
   return frame.locator(TREATMENT);
 }
 async function closeCard(frame) {
-  await frame.locator(DIALOG).getByRole('button', { name: /^Zamknij(?: kartę)?$/ }).last().click();
+  const modal = frame.locator(DIALOG);
+  if (await modal.isVisible()) await modal.getByRole('button', { name: 'Zamknij kartę', exact: true }).click();
+  else await frame.locator(HEADER).getByRole('tab', { name: 'Analiza', exact: true }).click();
   await expect(frame.locator(NATIVE)).toBeHidden();
 }
 async function geometry(frame, selector = DIALOG) {
@@ -177,12 +185,15 @@ async function addFollowup(frame, episodeId, dateISO, body) {
 test('B1 native card: seven sections keep the accepted shared frame and do not mutate the patient', async ({ page }) => {
   const { frame, id } = await setup(page, { payload: statusPatient() });
   const before = { records: await records(frame, id), clinical: await clinical(frame) };
-  await expect(frame.locator(`${CARD} [role="tab"][aria-selected="true"]`)).toContainText('Notatki');
-  await openCard(frame);
+  await expect(frame.locator(`${CARD} button[data-tab="antro"]`)).toHaveAttribute('aria-selected', 'true');
+  // Independent native cards and their child editors still use the shared sheet.
+  await closeCard(frame);
+  await frame.evaluate(id => window.VildaAuthUI.showPatientCard(id, null, {homePatientPresentation: true}), id);
+  await expect(frame.locator(DIALOG)).toBeVisible();
   await expect(frame.locator(`${NATIVE} .vhome-b1-nav [data-tab]`)).toHaveCount(7);
   await frame.locator(`${NATIVE} .vhome-b1-menu-toggle`).click();
   const actions = frame.locator(`${NATIVE} [role="menu"]`); await expect(actions).toBeVisible();
-  for (const name of ['Edytuj pacjenta', 'Nowy pomiar', 'Historia wizyt', 'Historia wersji']) {
+  for (const name of ['Edytuj pacjenta', 'Rozpocznij nową wizytę', 'Historia wizyt', 'Historia wersji']) {
     await expect(actions.getByRole('menuitem', { name, exact: true })).toBeVisible();
   }
   await actions.press('Escape'); await expect(actions).toBeHidden(); await expect(frame.locator(DIALOG)).toBeVisible();
@@ -223,7 +234,7 @@ test('B1 Status: native results retain independent clinical colors for height, m
   const observedColors = new Map();
   for (const example of cases) {
     const id = await fixture.frame.evaluate(async payload => (await window.VildaVault.savePatient(payload, { dedup: false })).patientId, statusPatient(example.mass));
-    await loadPatient(fixture.frame, id, 'restore'); await settled(fixture.frame); await openCard(fixture.frame);
+    await openPatientOverview(fixture.frame, id); await settled(fixture.frame); await openCard(fixture.frame);
     const panel = await selectSection(fixture.frame, 'antro');
     for (const [index, key] of ['height', 'weight', 'bmi', 'cole'].entries()) {
       const metric = panel.locator(`[data-home-patient-metric="${key}"]`);
@@ -481,16 +492,16 @@ test('B1 treatment: a delayed real pre-write read cannot save after closing the 
   }, id);
   await frame.locator(`${EDITOR} button[type="submit"]`).click();
   await expect.poll(() => frame.evaluate(() => window.__treatmentPreWriteRead.entered)).toBeGreaterThan(0);
-  await frame.evaluate(() => window.VildaHomePatient.close(true, false));
+  await frame.evaluate(() => window.VildaHomePatient.closeInline(true));
   await expect(frame.locator(EDITOR)).toBeHidden(); await expect(frame.locator(NATIVE)).toBeHidden();
-  await loadPatient(frame, ids.b, 'restore'); await settled(frame);
+  await openPatientOverview(frame, ids.b); await settled(frame);
   await frame.evaluate(async () => {
     await window.__treatmentPreWriteRead.release();
     await new Promise(resolve => { requestAnimationFrame(() => requestAnimationFrame(resolve)); });
   });
   expect(await frame.evaluate(() => window.__treatmentPreWriteRead.writes)).toEqual([]);
   expect(await records(frame, id)).toEqual(beforeA); expect(await records(frame, ids.b)).toEqual(beforeB);
-  await expect(frame.locator(EDITOR)).toBeHidden(); await expect(frame.locator(NATIVE)).toBeHidden();
+  await expect(frame.locator(EDITOR)).toBeHidden(); await expect(frame.locator(NATIVE)).toHaveAttribute('data-home-patient-id', ids.b);
   await frame.evaluate(() => { window.__treatmentPreWriteRead.restore(); delete window.__treatmentPreWriteRead; });
 });
 

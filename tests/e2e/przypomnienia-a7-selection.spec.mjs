@@ -23,9 +23,10 @@ async function fixture(page) {
     const historical = await vault.savePatientNote({ patientId: ids.a, title: 'Fikcyjna zakończona sprawa C', body: 'Stary zakończony opis C.', category: 'reminder-task', dueDateISO: day(-3), completedAtISO: new Date().toISOString() });
     return { parentA: parentA.id, parentB: parentB.id, futureA: futureA.id, futureB: futureB.id, historical: historical.id, futureDayA: day(7), futureDayC: day(9) };
   }, created.ids);
-  await expect(page.locator('#remindersInline .vb22-row:not(.vgs-row)')).toHaveCount(2);
+  await expect(page.locator('#vildaRemindersBtn')).toHaveAttribute('data-count', '2');
   await page.locator('#vildaRemindersBtn').click();
   await expect(page.locator(WORKSPACE)).toBeVisible();
+  await expect(page.locator(WORKSPACE).locator('.vb22-row:not(.vgs-row)')).toHaveCount(2);
   return { ...created, ...records };
 }
 

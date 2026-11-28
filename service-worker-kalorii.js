@@ -5924,6 +5924,68 @@ function copyHeadersForSyntheticResponse(response) {
   return headers;
 }
 
+// The previous worker refreshes HTML before a waiting update is accepted. Keep the
+// stored HTML unmarked. Only the worker serving this navigation can authorize it.
+const HOME_ENTRY = '<script data-vilda-home-entry>';
+const ACTIVE_HOME_ENTRY = '<script data-vilda-home-entry data-vilda-home-worker>';
+
+// These are the published PR #1100 documents. Only these exact bytes have
+// the compatible vault and visit modules if a rollback replaces the origin
+// while this worker still owns an open shell. Foreign HTML is never patched.
+const PREVIOUS_HOME_DOCUMENTS = Object.freeze({
+  '/app.html': '94a76ed7aa80d6158c0a8dec40213a868b7d10fd9f6e283eee1529f9542b08bd',
+  '/cukrzyca.html': '9aa2fad7407ea8336f82f501c6517cfb51c3a81c2ec9d8317379309b86812b22',
+  '/docpro.html': '45c1d8b85f9cabde3aae156c6476b0b7e17ed5e10324df5646845720b00ac740',
+  '/genotropin-instrukcja.html': '984e9041491c4ab29031160a233514a08b5a482acb38e1f3ba4632d018946b7e',
+  '/homa-ir.html': '7f3200e1039f3c3949fff392492a569ab90e7334c32878b22e8dd1fd515ed2f6',
+  '/index.html': 'f48d2c81f67e6b8e2b25ef278cad79258fe5e44550085557be04d7b37fa34b57',
+  '/instrukcja.html': '2f5831d02069a5ef967de9871e474a9bc92c0f5a0d1caaddd9bf9b663f464153',
+  '/kalkulator-klirens.html': 'c2bd6fa44ac6a747444285c3cd1920716a05dd602cd434b6533e64cd2cf7ac54',
+  '/kontakt.html': '146f5634bcacfc632c143679fdc40634950b2032adfae0f26c60ebdd7c3dfa11',
+  '/materialy-edukacyjne.html': 'c94a388d911ce0468c38588d657c74d760f48666d07f552207cbf9b355782dd1',
+  '/ngenla-instrukcja.html': '74c016e1a6898ab8737ed18fe36ccc82d5d80d366bb9a84ead483607431588b9',
+  '/notatki.html': 'e6bd7c4e1087d3dc4bc93c5dbf3385eb72be2e6f9b0cbae63965946a256086fa',
+  '/o-aplikacji.html': 'a9c9fb0b1469205e6a5ad8ec6eb075e6bff4721018e4d63cafa1d4ffc4d64bd8',
+  '/omnitrope-instrukcja.html': '41f274bdd9be2bd9b564fdf8384e37c4e445ad3d38ad9c35c4b6c22a577cee84',
+  '/polityka-prywatnosci.html': 'aaf31088b80244c8d264d05ae440317c6627fd91e70370ea6a30e3f7cc3805f3',
+  '/przelicznik-doposilkowy-instrukcja.html': '801023cf5a2f3f6706bc0a9844c698e3c0c18931929ba09c049d65b2b5ac486b',
+  '/przelicznik-jednostek.html': '666fea33c0f036bc50466a26b860ede816bb9b4e0570794bfc90bab4018ea4a7',
+  '/regulamin.html': 'ca1873f3f2d9a0ec6d4856720d59afaa2bf129f4ff1e99b655754a119125969f',
+  '/steroidy.html': '6f499731113f8aafe1869c0b9be1d5aae13dcb957fc98e2cf67e2adc49f2943d',
+  '/subskrypcja.html': '8bcb3420a02d1eae43ec6714a2859dbb3ae8b125f10d6da38bede5f9f563b72f',
+  '/terminarz.html': 'b9fe96f762e73ef031783d92936a6df2570115b5498a8acff3aa1e08c8a437ef',
+  '/ustawienia.html': '93a507c8f13244782e1964498dc1a5b905625a6560e2101ab8062b7ffff23022',
+});
+
+function isHomeDocument(response, path) {
+  return Object.hasOwn(PREVIOUS_HOME_DOCUMENTS, path) && response?.status === 200 &&
+    /^text\/html\b/i.test(response.headers.get('content-type') || '');
+}
+
+async function homeNavigationResponse(response, path) {
+  if (!isHomeDocument(response, path)) return response;
+  const html = await response.clone().text();
+  let marked;
+  if (html.includes(HOME_ENTRY)) {
+    marked = html.replace(HOME_ENTRY, ACTIVE_HOME_ENTRY);
+  } else {
+    const bytes = await response.clone().arrayBuffer();
+    const digest = await self.crypto.subtle.digest('SHA-256', bytes);
+    const hex = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+    if (hex !== PREVIOUS_HOME_DOCUMENTS[path]) return response;
+    // The two legal documents, or an optional pane whose install fetch failed,
+    // may be coming from the old origin without a current cached copy.
+    const root = await readDocumentFromShell(ROOT_DOCUMENT);
+    const entry = root && (await root.text()).match(/<script data-vilda-home-entry>[\s\S]*?<\/script>/);
+    if (!entry) return response;
+    marked = html.replace(/<meta\b[^>]*http-equiv="Content-Security-Policy"[^>]*>/i,
+      meta => meta + entry[0].replace(HOME_ENTRY, ACTIVE_HOME_ENTRY));
+  }
+  return new Response(marked, {
+    status: response.status, statusText: response.statusText, headers: copyHeadersForSyntheticResponse(response)
+  });
+}
+
 async function makeNavigationResponseSafe(response) {
   if (!response) return response;
 
@@ -6240,6 +6302,12 @@ async function updateShellFromNetwork(request) {
     const safeResponse = await makeNavigationResponseSafe(networkResponse);
 
     if (cacheKey && isCacheableResponse(safeResponse)) {
+      // Keep the accepted document and its versioned scripts together until
+      // the user accepts a rollback. The previous worker owns its own cache.
+      if (isHomeDocument(safeResponse, cacheKey) && !(await safeResponse.clone().text()).includes(HOME_ENTRY)) {
+        const accepted = await readDocumentFromShell(cacheKey);
+        if (accepted && (await accepted.clone().text()).includes(HOME_ENTRY)) return accepted;
+      }
       await cacheResponse(SHELL_CACHE, cacheKey, safeResponse);
     }
 
@@ -7994,21 +8062,15 @@ self.addEventListener('fetch', (event) => {
 
         event.waitUntil(networkResponsePromise.catch(() => undefined));
 
-        if (cachedResponse) {
-          return cachedResponse;
-        }
+        if (cachedResponse) return homeNavigationResponse(cachedResponse, requestedPath);
 
+        let response;
         try {
-          return await networkResponsePromise;
+          response = await networkResponsePromise;
         } catch (_) {
-          return (
-            (await readDocumentFromShell(requestedPath)) ||
-            ((requestedPath === ROOT_DOCUMENT || getPathname(request) === '/')
-              ? await readDocumentFromShell(ROOT_DOCUMENT)
-              : undefined) ||
-            Response.error()
-          );
+          response = (await readDocumentFromShell(requestedPath)) || Response.error();
         }
+        return homeNavigationResponse(response, requestedPath);
       })()
     );
     return;

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { createFictionalVault, loadPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 
 // P-BADANIA-WEJSCIE (decyzja właściciela 2026-11-15): wyniki dodaje się tylko w Jednostkach lab., pacjentowi wczytanemu
@@ -7,7 +8,8 @@ import { createFictionalVault, loadPatient, shellFrame } from '../support/centil
 // stan”), a po wyborze wizyty przelicznik z tym pacjentem i jego wiekiem.
 // Wyłącznie fikcyjny sejf w efemerycznym profilu Playwrighta. Natywny zegar (jak patient-chip-navigation.spec.mjs):
 // sprawdzamy prawdziwe wczytanie, pauzę autozapisu i zapis sesji wspólnej.
-test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
+// Poprzedni protokół ładowania jest dostępny po wycofaniu Gabinetu do wydania PR 1.
+test.use({ baseURL: withPreviousHomeRelease, serviceWorkers: 'block', reducedMotion: 'reduce' });
 test.setTimeout(150_000);
 
 const sekcjaBadan = (owner) => owner.locator('.vilda-patient-lab-section');

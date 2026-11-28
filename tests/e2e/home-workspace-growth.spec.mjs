@@ -6,7 +6,6 @@ import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 test.setTimeout(240_000);
 async function setup(page, { shell = false, gh = false, payload = fictionalPatient() } = {}) {
-  await page.addInitScript(() => { window.__VILDA_HOME_WORKSPACE_PREVIEW__ = true; });
   await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
   const fixture = await createFictionalVault(page, { shell, waitForAccountReadyBeforeReload: true });
   payload.advanced.testicularVolume = '4to6';

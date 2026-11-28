@@ -48,7 +48,7 @@ async function probujZapisac(page, pola) {
       }
     });
   }, pola);
-  await page.waitForTimeout(600);
+  await expect.poll(() => page.evaluate(() => window.VildaDataImportExport.getSaveReadiness())).toEqual({ready:true, reason:null});
   await page.evaluate(async () => { await window.saveUserData(); });
   await page.waitForTimeout(600);
   return page.evaluate(() => {

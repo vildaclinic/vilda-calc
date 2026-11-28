@@ -53,8 +53,11 @@ async function layout(owner) {
 }
 
 async function footerAtBottom(owner) {
-  await owner.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
-  await settle(owner);
+  await expect.poll(async () => {
+    await owner.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
+    await settle(owner);
+    return owner.evaluate(() => document.documentElement.scrollHeight - innerHeight - scrollY);
+  }, { message: 'stopka jest na końcu dokumentu po zakończeniu układu' }).toBeLessThanOrEqual(1);
   await expect(owner.locator('footer.site-footer')).toBeInViewport();
 }
 

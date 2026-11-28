@@ -21,7 +21,7 @@ html.vilda-shell-host.vilda-gabinet-shell:has(.app-pane[data-vhome-patient]:not(
   background: #fff !important
 }
 @media(min-width:992px) {
-  html.vilda-gabinet-shell:not(.vilda-phone) body.vilda-header-menu .chrome-chips {
+  html.vilda-gabinet-shell.vilda-route-start:not(.vilda-phone):has(.app-pane[data-vhome-workspace]:not([hidden])) body.vilda-header-menu .chrome-chips {
     right: var(--space-16px)
   }
 }

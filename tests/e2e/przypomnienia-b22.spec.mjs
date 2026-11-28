@@ -20,7 +20,11 @@ async function setup(page) {
     for (const [title, category, date, patientId] of fixtures) records.push((await window.VildaVault.savePatientNote({ title, category, patientId, body: 'Pierwotna fikcyjna treść.', dueDateISO: ymd(date) })).id);
     return records;
   }, result.ids);
-  await expect(page.locator('#remindersInline .vb22-row:not(.vgs-row)')).toHaveCount(4);
+  await expect(page.locator('#vildaRemindersBtn')).toHaveAttribute('data-count', '4');
+  await open(page);
+  await expect(page.locator(DIALOG).locator('.vb22-row:not(.vgs-row)')).toHaveCount(4);
+  await page.getByRole('button', {name:'Zamknij Przypomnienia', exact:true}).click();
+  await expect(page.locator(DIALOG)).toHaveCount(0);
   return { ...result, notes };
 }
 async function open(page) { await page.locator('#vildaRemindersBtn').click(); await expect(page.locator(DIALOG)).toBeVisible(); }
