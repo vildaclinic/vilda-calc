@@ -8072,6 +8072,9 @@ self.addEventListener('fetch', (event) => {
 });
 
 self.addEventListener('message', (event) => {
+  // Wiadomości do service workera wysyłają wyłącznie strony z jego własnego originu;
+  // jawna kontrola odrzuca każdą inną wartość, gdyby przeglądarka ją podała.
+  if (event.origin && event.origin !== self.location.origin) return;
   if (event?.data?.type === 'SKIP_WAITING') {
     self.skipWaiting();
   } else if (event?.data?.type === 'VILDA_WERSJA' && event.ports && event.ports[0]) {

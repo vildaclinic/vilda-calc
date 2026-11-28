@@ -70,8 +70,14 @@ export function verifyVisitUIPrecache(repository = ROOT) {
 export function writeVisitUIPrecache(repository = ROOT) {
   const built = buildVisitUIPrecache(repository), path = resolve(repository, built.manifest.pack.path);
   mkdirSync(dirname(path), { recursive: true });
-  if (existsSync(path) && readFileSync(path, 'utf8') !== built.bytes) fail('immutable archive already exists');
-  writeFileSync(path, built.bytes);
+  // Create the archive exclusively: an existing file is never overwritten and
+  // must already hold the same bytes (no check-then-write window).
+  try {
+    writeFileSync(path, built.bytes, { flag: 'wx' });
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+    if (readFileSync(path, 'utf8') !== built.bytes) fail('immutable archive already exists');
+  }
   writeFileSync(resolve(repository, MANIFEST), built.manifestBytes);
   writeFileSync(resolve(repository, 'service-worker-kalorii.js'), built.worker);
   return built;
