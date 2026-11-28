@@ -78,6 +78,11 @@ function transformFocusCheck(source, reverse) {
   if (hash(result) !== (reverse ? INTEGRATED : FOCUS_CHECK)) throw new Error('Incorrect duplicate-dismissal focus replay.');
   return result;
 }
+// The single deployment layer sits above the reviewed Home sync image.
+// Historical editor checks replay it after verifying their original byte pins.
+export function reverseCurrentAuthLayer(source) { return transform(source, true, current); }
+export function applyCurrentAuthLayer(source) { return transform(source, false, current); }
+
 export function reverseClinicalAuditAuth(source) {
   const image = hash(source);
   if (image !== SYNC_HOME && image === current.integratedSHA256) source = transform(source, true, current);

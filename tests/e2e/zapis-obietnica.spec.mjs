@@ -33,6 +33,7 @@ async function otworzZKontem(page) {
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked()
     && typeof window.saveUserData === 'function');
+  await page.evaluate(() => window.VildaDataImportExport.whenInitialMainSessionRestoreSettled());
 }
 
 async function wpisz(page, pola) {
@@ -48,6 +49,7 @@ async function wpisz(page, pola) {
   // Programmatic bulk input can precede the actual startup/own-save DOB
   // restore boundary. Establish Save readiness before invoking the operation;
   // the assertions below still read Vault immediately after await, with no wait.
+  await page.waitForFunction(() => !window.vildaGetIntakeRestoreReadiness?.().pending);
   await expect.poll(() => page.evaluate(() => window.VildaDataImportExport.getSaveReadiness()), {
     message: 'jawny zapis po zakończeniu rzeczywistego odtwarzania formularza',
   }).toEqual({ ready: true, reason: null });

@@ -1,3 +1,4 @@
+import { loadPatient as loadSavedPatient } from '../support/centile-live-fixture.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { kliknij } from '../support/uklad-czekanie.mjs';
 
@@ -65,16 +66,7 @@ async function prepare(page, { width = 1440, main = false } = {}) {
     await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaDobAge
       && typeof window.applyLoadedData === 'function');
     await settleMain(page);
-    await page.evaluate(async id => {
-      const record = await window.VildaVault.getPatient(id);
-      window.applyLoadedData(record.snapshots[0].payload);
-      document.dispatchEvent(new CustomEvent('vilda:patient-loaded', { detail: {
-        patientId: id, savedAtISO: record.snapshots[0].savedAtISO, snapshotCount: 1, source: 'pick',
-      } }));
-    }, id);
-    await expect(page.locator('#vildaLcmNew')).toBeVisible();
-    await page.locator('#vildaLcmNew').click();
-    await expect(page.locator('#vildaLoadChoiceModal')).toHaveCount(0);
+    await loadSavedPatient(page, id, 'new');
     await settleMain(page);
     await expect(page.locator('#sex')).toHaveValue('F');
     await page.locator('#age').fill('30');

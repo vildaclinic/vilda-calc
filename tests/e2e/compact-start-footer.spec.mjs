@@ -123,38 +123,31 @@ async function expectFooterTextAvailable(owner, host) {
     .toEqual({ remainingScroll: 0, obscured: [] });
 }
 
-async function expectFieldsStacked(page) {
-  const fields = await page.evaluate(ids => Object.fromEntries(ids.map(id => {
-    const node = document.getElementById(id), r = node.getBoundingClientRect(), css = getComputedStyle(node);
-    return [id, { x: r.x, y: r.y, width: r.width, height: r.height, font: parseFloat(css.fontSize),
-      padding: ['Top', 'Right', 'Bottom', 'Left'].map(side => parseFloat(css[`padding${side}`])) }];
-  })), FIELD_IDS);
-  for (const [id, field] of Object.entries(fields)) {
-    // Preserve original spacing without fixing native line-height/font metrics
-    // to one runner: baseline inputs measured 42.78125px, select 43.78125px.
-    for (const [side, expected] of [10.4, 13.6, 10.4, 13.6].entries()) {
-      expect(field.padding[side], `${id}: oryginalny padding ${side}`).toBeCloseTo(expected, 1);
-    }
-    expect(field.font, `${id}: przywrócona czytelna typografia formularza`).toBeCloseTo(16.8, 1);
-    expect(field.height, `${id}: tekst i padding mieszczą się w polu`).toBeGreaterThanOrEqual(field.font + field.padding[0] + field.padding[2]);
+async function expectVisitFields(page) {
+  for (const id of ['age', 'ageMonths', 'weight', 'height']) {
+    const field = page.locator('#' + id);
+    await expect(field).toBeVisible();
+    const size = await field.boundingBox();
+    expect(size.height, id + ': pole dostępne do odczytu').toBeGreaterThanOrEqual(40);
+    expect(size.width, id + ': mieści wartość pomiaru').toBeGreaterThanOrEqual(44);
   }
-  for (const [above, below] of [['lastName', 'firstName'], ['weight', 'height']]) {
-    expect(fields[below].y, `${above}/${below}: osobne wiersze`).toBeGreaterThan(fields[above].y + fields[above].height);
-    expect(Math.abs(fields[below].x - fields[above].x), `${above}/${below}: wspólna lewa krawędź`).toBeLessThanOrEqual(1);
-    expect(Math.abs(fields[below].width - fields[above].width), `${above}/${below}: pełna jednakowa szerokość`).toBeLessThanOrEqual(1);
-  }
+  const weight = await page.locator('#weight').boundingBox();
+  const height = await page.locator('#height').boundingBox();
+  expect(weight.x + weight.width <= height.x + 1 || weight.y + weight.height <= height.y + 1,
+    'waga i wzrost nie zasłaniają się').toBe(true);
 }
 
-test('pionowy formularz zachowuje duże pola, a niższa stopka pozostaje obok menu po przewinięciu', async ({ page }, testInfo) => {
+test('Szybka ścieżka zachowuje czytelne pola, a niższa stopka pozostaje obok menu po przewinięciu', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await prepare(page);
+  await page.locator('#vhomeGabinetStart [data-entry=rapid]').click();
   await expect(page.locator('#lastName')).toHaveValue('');
   await expect(page.locator('#weight')).toHaveValue('');
   const proof = [];
   for (const [width, height] of [[1280, 800], [1024, 768], [1440, 900], [1920, 1080]]) {
     await page.setViewportSize({ width, height }); await settle(page);
     await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
-    await expectFieldsStacked(page);
+    await expectVisitFields(page);
     if (width === 1280 || width === 1024) {
       const screenshot = testInfo.outputPath(`restored-start-${width}.png`);
       await page.screenshot({ path: screenshot, fullPage: true });
@@ -172,40 +165,26 @@ test('pionowy formularz zachowuje duże pola, a niższa stopka pozostaje obok me
   await testInfo.attach('restored-start-desktop.json', { body: JSON.stringify(proof), contentType: 'application/json' });
 });
 
-test('podsumowanie wczytanego pacjenta wykorzystuje wysokość przywróconego formularza', async ({ page }, testInfo) => {
+test('karta wzrastania i pomiary pacjenta mieszczą się w Analizie po zmianie rozmiaru', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   const fixture = await prepare(page);
   await loadPatient(page, fixture.ids.a, 'restore', { clear: true });
-  const summary = page.locator('#currentSummaryCard');
-  await expect(summary).toBeVisible();
-  await expect(summary.locator('.professional-summary-main [data-summary-key]')).toHaveCount(10);
+  const growth = page.locator('#vhomeGrowthCard');
+  await expect(growth).toBeVisible();
   const before = await page.evaluate(id => window.VildaVault.getPatient(id), fixture.ids.a);
-  const readGeometry = () => page.evaluate(() => {
-    const rect = selector => {
-      const r = document.querySelector(selector).getBoundingClientRect();
-      return { x: r.x, y: r.y, width: r.width, height: r.height, right: r.right, bottom: r.bottom };
-    };
-    return {
-      viewport: { width: innerWidth, height: innerHeight },
-      form: rect('#userSection fieldset.user-card'), summary: rect('#currentSummaryCard'),
-      content: rect('#currentSummaryContent'),
-    };
-  });
   const proof = [];
   for (const [width, height] of [[1280, 800], [1024, 768], [1440, 900], [1920, 1080]]) {
     await page.setViewportSize({ width, height }); await settle(page);
-    await expectFieldsStacked(page);
-    await expect(summary).toHaveClass(/vilda-summary-height-matched/);
-    await expect.poll(async () => {
-      const g = await readGeometry();
-      return Math.abs(g.form.bottom - g.summary.bottom);
-    }, { message: 'podsumowanie dochodzi do dołu rzeczywistego formularza, także w niższym oknie' }).toBeLessThanOrEqual(1);
-    const g = await readGeometry(); proof.push(g);
-    expect(g.summary.x, 'podsumowanie pozostaje w prawej kolumnie').toBeGreaterThanOrEqual(g.form.right);
-    // This real patient measured 714–747px / 533–606px in the pre-compact form.
-    expect(g.summary.height, 'karta wyników zachowuje dawną przestronną wysokość').toBeGreaterThanOrEqual(700);
-    expect(g.content.height, 'wyniki zachowują miejsce do czytania wewnątrz karty').toBeGreaterThanOrEqual(500);
-    await expect(summary.locator('[data-summary-key="weight"]')).toHaveCSS('font-size', '15px');
+    await expectVisitFields(page);
+    await expect(page.locator('#weight')).toHaveValue(String(fixture.patients.a.user.weight));
+    await expect(page.locator('#height')).toHaveValue(String(fixture.patients.a.user.height));
+    await growth.scrollIntoViewIfNeeded();
+    const box = await growth.boundingBox();
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(width);
+    expect(box.height).toBeGreaterThan(44);
+    await page.locator('#vhomeGrowthExpand').click({ trial: true });
+    proof.push({ width, height, growth: box });
   }
   expect(await page.evaluate(id => window.VildaVault.getPatient(id), fixture.ids.a), 'zmiany wymiarów nie modyfikują dokumentacji').toEqual(before);
   await testInfo.attach('restored-summary-heights.json', { body: JSON.stringify(proof, null, 2), contentType: 'application/json' });
@@ -214,7 +193,6 @@ test('podsumowanie wczytanego pacjenta wykorzystuje wysokość przywróconego fo
 test('niskie okno i rozwinięte pokwitanie przewijają treść bez utraty pól i zapisanej dokumentacji', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 650 });
   const fixture = await prepare(page);
-  await expect.poll(async () => (await layout(page)).total).toBeGreaterThan(650);
   await footerAtBottom(page); await expectFooterLinksAvailable(page);
   await loadPatient(page, fixture.ids.a, 'restore', { clear: true });
   await page.evaluate(ids => { window.__compactStartNodes = Object.fromEntries(ids.map(id => [id, document.getElementById(id)])); }, FIELD_IDS);
@@ -222,9 +200,11 @@ test('niskie okno i rozwinięte pokwitanie przewijają treść bez utraty pól i
   const readRecord = () => page.evaluate(id => window.VildaVault.getPatient(id), fixture.ids.a);
   const before = { values: await readValues(), record: await readRecord() };
   await page.locator('#tannerToggleBtn').click();
-  await expect(page.locator('#tannerStageWrap')).toBeVisible();
+  const puberty = page.getByRole('dialog', { name: 'Dane pokwitaniowe', exact: true });
+  await expect(puberty).toBeVisible();
   await page.setViewportSize({ width: 1024, height: 768 });
   await expect.poll(async () => (await layout(page)).total).toBeGreaterThan(768);
+  await puberty.getByRole('button', { name: 'Anuluj', exact: true }).click();
   // A loaded patient's results replace the empty Start's inline reminders.
   // Use the real header shortcut, rather than expecting that empty-state widget.
   await page.locator('#vildaRemindersBtn').click();

@@ -1,3 +1,4 @@
+import { loadPatient } from '../support/centile-live-fixture.mjs';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, test } from '../support/test-czas.mjs';
@@ -444,16 +445,9 @@ test('current main-form DOB and patient-card term gestation supply infant contex
     const payload = { name, user: { name, lastName: 'Fikcyjne', firstName: 'Niemowlę', sex: 'M', age: 0, ageMonths: 2,
       weight: 5, height: 60, dobISO }, perinatal: { gestationalWeeks: 39, gestationalDays: 2 }, puberty: {} };
     const saved = await window.VildaVault.savePatient(payload, { dedup: false });
-    const record = await window.VildaVault.getPatient(saved.patientId);
-    window.applyLoadedData(record.snapshots[0].payload);
-    document.dispatchEvent(new CustomEvent('vilda:patient-loaded', { detail: {
-      patientId: saved.patientId, savedAtISO: record.snapshots[0].savedAtISO, snapshotCount: 1, source: 'pick',
-    } }));
     return saved.patientId;
   });
-  await expect(page.locator('#vildaLcmNew')).toBeVisible();
-  await page.locator('#vildaLcmNew').click();
-  await expect(page.locator('#vildaLoadChoiceModal')).toHaveCount(0);
+  await loadPatient(page, patientId, 'new');
   await expect.poll(() => page.evaluate((id) => window.VildaLabNeonatalContext.read(
     window.VildaPersistence.readShared(), id, window.VildaPubertySource.kontekstPacjenta(id),
   )?.postnatalDays, patientId)).toEqual({ lower: 89, upper: 90, source: 'main-calendar-dates' });

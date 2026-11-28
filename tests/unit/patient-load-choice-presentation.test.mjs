@@ -140,6 +140,7 @@ describe('actual native visit chooser presentation lifecycle', () => {
     const h = environment(options);
     const consumeChoice = vi.fn(() => true);
     h.win.__VILDA_HOME_GABINET_PREVIEW__ = true;
+    h.api.usesHomeVisitForm = () => true;
     h.win.VildaHomeEncounter = { consumeChoice };
     h.win.VildaVisitContext = { beginNew: vi.fn(({ patientId }) => ({ patientId, visitId: 'fictional-new', origin: 'explicit' })) };
     const appended = vi.spyOn(h.document.body, 'appendChild');

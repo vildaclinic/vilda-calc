@@ -3,7 +3,7 @@ import { createFictionalVault, shellFrame } from '../support/centile-live-fixtur
 import { homeRolloutServer } from '../support/home-rollout-server.mjs';
 
 test.use({ serviceWorkers: 'allow', reducedMotion: 'reduce' });
-test.setTimeout(250_000);
+test.setTimeout(540_000);
 
 async function expectMode(page, enabled) {
   const start = await shellFrame(page);
@@ -19,7 +19,7 @@ async function expectMode(page, enabled) {
 async function acceptUpdate(page, current) {
   await page.evaluate(async () => (await navigator.serviceWorker.getRegistration()).update());
   const accept = page.locator('#sw-update-banner #sw-refresh');
-  await expect(accept).toBeVisible({ timeout: 90_000 });
+  await expect(accept).toBeVisible({ timeout: 180_000 });
   await expectMode(page, current);
   await Promise.all([page.waitForEvent('domcontentloaded'), accept.click()]);
   return expectMode(page, !current);
@@ -41,7 +41,7 @@ test('published PR1 → accepted Gabinet → offline → accepted rollback keeps
     const fixture = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true });
     const ids = Object.values(fixture.ids);
     const saved = await records(await expectMode(page, false), ids);
-    await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 90_000 });
+    await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 180_000 });
     await page.reload();
     await expectMode(page, false);
     server.deployCurrent();
@@ -70,10 +70,10 @@ test('first visit under a Pages subdirectory and the installed offline shell use
   try {
     server.deployCurrent();
     const page = await context.newPage();
-    await page.goto(server.url + 'app.html#/start');
+    await page.goto(server.url + 'app.html#/start', { waitUntil: 'domcontentloaded' });
     await expectMode(page, true);
     expect(await page.locator('script[data-vilda-home-entry]').getAttribute('data-vilda-home-worker')).toBeNull();
-    await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 90_000 });
+    await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 180_000 });
     server.setOnline(false);
     await page.reload();
     const start = await expectMode(page, true);

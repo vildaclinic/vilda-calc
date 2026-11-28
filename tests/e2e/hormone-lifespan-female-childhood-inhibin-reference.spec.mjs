@@ -1,3 +1,4 @@
+import { loadPatient } from '../support/centile-live-fixture.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { quickFill, closePatientEditor } from '../support/lab-puberty-quick.mjs';
 
@@ -46,16 +47,9 @@ async function prepareMainPatient(page, age, months, width) {
     const user = { name: 'Fikcyjna Pacjentka dziecięcej inhibiny B', lastName: 'Fikcyjna', firstName: 'Pacjentka dziecięcej inhibiny B',
       sex: 'F', age, ageMonths: months, weight: 20, height: 115 };
     const saved = await window.VildaVault.savePatient({ name: user.name, user, puberty: {} }, { dedup: false });
-    const record = await window.VildaVault.getPatient(saved.patientId);
-    window.applyLoadedData(record.snapshots[0].payload);
-    document.dispatchEvent(new CustomEvent('vilda:patient-loaded', { detail: {
-      patientId: saved.patientId, savedAtISO: record.snapshots[0].savedAtISO, snapshotCount: 1, source: 'pick',
-    } }));
     return saved.patientId;
   }, { age, months });
-  await expect(page.locator('#vildaLcmNew')).toBeVisible();
-  await page.locator('#vildaLcmNew').click();
-  await expect(page.locator('#vildaLoadChoiceModal')).toHaveCount(0);
+  await loadPatient(page, id, 'new');
   await page.waitForFunction(() => {
     const state = window.vildaGetPersistAutosaveCoalescingSnapshot?.();
     return !window.__vildaPersistRestoring && (!state || !state.hasPendingSaveTimer &&

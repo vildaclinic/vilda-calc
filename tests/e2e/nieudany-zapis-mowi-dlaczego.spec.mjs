@@ -33,6 +33,7 @@ async function otworzZKontem(page) {
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
   await page.waitForFunction(() => typeof window.saveUserData === 'function'
     && typeof window.clearAllData === 'function');
+  await page.evaluate(() => window.VildaDataImportExport.whenInitialMainSessionRestoreSettled());
 }
 
 async function probujZapisac(page, pola) {
@@ -48,6 +49,7 @@ async function probujZapisac(page, pola) {
       }
     });
   }, pola);
+  await page.waitForFunction(() => !window.vildaGetIntakeRestoreReadiness?.().pending);
   await expect.poll(() => page.evaluate(() => window.VildaDataImportExport.getSaveReadiness())).toEqual({ready:true, reason:null});
   await page.evaluate(async () => { await window.saveUserData(); });
   await page.waitForTimeout(600);

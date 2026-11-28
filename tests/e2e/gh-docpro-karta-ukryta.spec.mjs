@@ -1,4 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { showRestoredAnalysis } from '../support/gabinet-patient-fixture.mjs';
+import { otworzPomiaryWzrostu, wczytajWizyteWzrostowa } from '../support/gabinet-gh-wzrost.mjs';
 
 // P-GH-DOCPRO (2026-09-30). Karta „Zaawansowane obliczenia wzrostowe” na DocPro jest ukryta, ale żyje:
 // dostaje wiersze ręczne ze wspólnego stanu pacjenta i wiersze punktów terapii z monitora GH.
@@ -76,56 +78,42 @@ async function naDocPro(page) {
 async function naStart(page) {
   await page.goto('/index.html', { waitUntil: 'load' });
   await naStartGotowy(page);
+  await showRestoredAnalysis(page);
   await page.waitForFunction((id) => Boolean(document.querySelector(`#advMeasurements .measure-row[data-gh-id="${id}"]`)), PUNKT.id);
 }
 
 async function dodajWierszRecznyNaStart(page, [lata, cm, kg]) {
-  await page.evaluate(([y, h, w]) => {
-    const rows = () => document.querySelectorAll('#advMeasurements .measure-row');
-    let r = Array.from(rows()).find((x) => !x.getAttribute('data-gh-id') && !x.querySelector('.adv-height').value);
-    if (!r) { window.addAdvMeasurementRow(); r = rows()[rows().length - 1]; }
-    const set = (sel, v) => {
-      const e = r.querySelector(sel);
-      e.value = v;
-      e.dispatchEvent(new Event('input', { bubbles: true }));
-      e.dispatchEvent(new Event('change', { bubbles: true }));
-    };
-    set('.adv-age-years', y); set('.adv-age-months', '0'); set('.adv-height', h); set('.adv-weight', w);
-    window.calculateGrowthAdvanced();
-  }, [lata, cm, kg]);
+  const dialog = await otworzPomiaryWzrostu(page);
+  await dialog.getByRole('button', { name: '+ Dodaj pomiar', exact: true }).click();
+  const row = dialog.locator('[data-growth-row^="new-"]').last();
+  for (const [index, value] of [lata, '0', cm, kg].entries()) {
+    await row.locator(`[data-growth-history-field="${index}"]`).fill(value);
+  }
+  await dialog.getByRole('button', { name: 'Zastosuj dane', exact: true }).click();
+  await expect(dialog).toBeHidden();
 }
 
 async function pacjentkaZPunktem(page, reczne) {
-  await page.fill('#lastName', 'Probna');
-  await page.fill('#firstName', 'Alicja');
-  await page.evaluate(() => {
-    const set = (id, v) => {
-      const e = document.getElementById(id);
-      e.value = v;
-      e.dispatchEvent(new Event('input', { bubbles: true }));
-      e.dispatchEvent(new Event('change', { bubbles: true }));
-    };
-    set('age', '14'); set('ageMonths', '0'); set('sex', 'F'); set('height', '148.5'); set('weight', '50.5');
-    if (typeof window.update === 'function') window.update();
+  const name = 'Probna Alicja';
+  const measurements = reczne.map(([years, height, weight]) => ({
+    ageMonths: Number(years) * 12, height: Number(height), weight: Number(weight),
+  }));
+  await wczytajWizyteWzrostowa(page, {
+    name, user: { lastName: 'Probna', firstName: 'Alicja', sex: 'F', age: 14, ageMonths: 0, height: 148.5, weight: 50.5 },
+    advanced: { name, data: { name, sex: 'F', currentAgeMonths: 168, currentHeight: 148.5, currentWeight: 50.5, measurements } },
+    ghTherapyPoints: [PUNKT],
   });
-  await page.waitForSelector('#toggleAdvancedGrowth[data-vilda-advanced-growth-toggle-attached="true"]', { state: 'attached' });
-  await expect(page.locator('#toggleAdvancedGrowth')).toBeEnabled();
-  await page.evaluate(() => {
-    const t = document.getElementById('toggleAdvancedGrowth');
-    const f = document.getElementById('advancedGrowthForm');
-    if (f && getComputedStyle(f).display !== 'none') return;
-    if (t) t.click();
-  });
-  await expect(page.locator('#advancedGrowthForm')).toBeVisible({ timeout: 10000 });
-  await page.waitForSelector('#advMeasurements .measure-row', { state: 'attached', timeout: 10000 });
-  for (const w of reczne) await dodajWierszRecznyNaStart(page, w);
-  // Punkt terapii wchodzi tak, jak wprowadza go monitor leczenia GH.
-  await page.evaluate((p) => {
-    window.VildaPersistence.writeModuleJSON('GH_THERAPY_POINTS', [p], { force: true });
-    window.ghTherapyPoints = [p];
-  }, PUNKT);
+  await expect.poll(() => punkty(page)).toEqual([PUNKT]);
   await page.evaluate(() => window.importTherapyPointsToAdvancedGrowth());
-  await page.waitForFunction((id) => Boolean(document.querySelector(`#advMeasurements .measure-row[data-gh-id="${id}"]`)), PUNKT.id);
+  await expect(page.locator(`#advMeasurements [data-gh-id="${PUNKT.id}"]`)).toHaveCount(1);
+  const dialog = await otworzPomiaryWzrostu(page);
+  const index = await page.locator('#advMeasurements .measure-row').evaluateAll((rows, id) =>
+    rows.findIndex(row => row.getAttribute('data-gh-id') === id), PUNKT.id);
+  const punkt = dialog.locator(`[data-growth-source-index="${index}"] [data-growth-history-field="2"]`);
+  await expect(punkt).toHaveValue('139.9');
+  await expect(punkt).toBeDisabled();
+  await dialog.getByRole('button', { name: 'Anuluj', exact: true }).click();
+  await expect(dialog).toBeHidden();
 }
 
 function punktBezZmian(lista) {
@@ -148,11 +136,13 @@ test('A: usunięcie wiersza ręcznego na Start między wizytami w DocPro nie zmi
   ]);
 
   await naStart(page);
-  await page.evaluate(() => {
-    const r = Array.from(document.querySelectorAll('#advMeasurements .measure-row'))
-      .find((x) => x.querySelector('.adv-age-years').value === '12' && !x.getAttribute('data-gh-id'));
-    r.querySelector('.remove-measure').click();
-  });
+  const dialog = await otworzPomiaryWzrostu(page);
+  const reczny = dialog.locator('[data-growth-source-index="1"]');
+  await expect(reczny.locator('[data-growth-history-field="0"]')).toHaveValue('12');
+  await expect(reczny.locator('[data-growth-history-field="2"]')).toHaveValue('131.3');
+  await reczny.getByRole('button', { name: 'Usuń pomiar', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Zastosuj dane', exact: true }).click();
+  await expect(dialog).toBeHidden();
   await expect.poll(() => wiersze(page)).toEqual([
     { y: '11', h: '123.9', w: '35', gh: '' },
     { y: '13', h: '139.9', w: '45', gh: PUNKT.id },

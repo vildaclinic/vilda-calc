@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
 const source = readFileSync(new URL('../../vilda_home_encounter.js', import.meta.url), 'utf8');
@@ -38,6 +38,21 @@ describe('Szybka ścieżka — zapis w sejfie', () => {
     expect(row.payload.user).not.toHaveProperty('dobISO');
     expect((await d.vault.listPatients())[0].snapshotCount).toBe(1);
   });
+  it('rejects a superseded anonymous import before its atomic write', async () => {
+    const d = await device(), form = d.win.VildaDataImportExport;
+    let sequence = 1;
+    form.isCurrentAnonymousFile = () => true;
+    form.getApplyLoadedDataSequence = () => sequence;
+    const list = d.vault.listPatientDirectory.bind(d.vault);
+    vi.spyOn(d.vault, 'listPatientDirectory').mockImplementation(async options => {
+      const rows = await list(options);
+      sequence++;
+      return rows;
+    });
+    await expect(d.save(d.begin())).rejects.toThrow('Wczytany plik zmienił się');
+    expect(await d.vault.listPatients()).toHaveLength(0);
+  });
+
   it('requires an explicit homonym choice, reconciles DOB and sex before attachment, and retains the previous visit', async () => {
     const d = await device();
     const patient = await d.vault.savePatient({name:'Testowa Osoba',user:{firstName:'Osoba',lastName:'Testowa',age:4,sex:'K',dobISO:'2014-10-22'},

@@ -6,6 +6,7 @@
   const d = w.document;
   let root, main, header, entryHeader, landing, overview, analysis, picker, historyHost, historyView;
   let account = null, screen = 'start', target = null, section = 'antro';
+  let resumedPatient = null;
   let sequence = 0, selecting = false, frame = 0, pendingNote = null, pendingOfficeRecord = null;
   let rapid = null, rapidHeader, rapidDiagnosisField, entryView = 'launch';
   let registration = null, registrationHost;
@@ -263,6 +264,13 @@
       setScreen(null);
       return;
     }
+    if (resumedPatient) {
+      if (!selecting && !registration && !isRapidIntake() && (!target || target === resumedPatient) &&
+          selected() === resumedPatient && w.VildaHomeEncounter.canSave(resumedPatient)) {
+        target = resumedPatient; screen = 'overview'; section = 'antro';
+      }
+      resumedPatient = null;
+    }
     if (target && !selecting && selected() !== target) {
       dismissHistory(); detach(true); target = null; screen = 'start';
     }
@@ -333,7 +341,7 @@
   }
   function showStart(view = 'launch') {
     if (!account || !leaveRapidIntake() || !detach(false)) return false;
-    clearRegistration();
+    clearRegistration(); resumedPatient = null;
     entryView = view === 'office' ? 'office' : 'launch';
     if (picker) picker.showView(entryView);
     dismissHistory();
@@ -512,7 +520,9 @@
     }
   }
   function isRapidIntake() { return screen === 'rapid' && !!rapid; }
-  function hasRapidDraft() { return isRapidIntake() && !rapid.receipt && rapid.dirty; }
+  function hasRapidDraft() {
+    return isRapidIntake() && !rapid.receipt && (rapid.dirty || w.VildaDataImportExport?.isCurrentAnonymousFile?.() === true);
+  }
   function currentRapid(item) {
     if (!item || rapid !== item || screen !== 'rapid' || selected() || account !== access() ||
         w.VildaPanelPacjent?.nieaktualny() || w.frameElement?.classList.contains('app-pane') && w.parent.VildaShell?.getCurrentRoute() !== 'start') return false;
@@ -893,12 +903,8 @@
     schedule();
   });
   d.addEventListener('vilda:home-encounter-resumed', event => {
-    const pid = event.detail?.patientId;
-    if (!root || registration || selecting || isRapidIntake() || !pid || selected() !== pid ||
-        !w.VildaHomeEncounter.canSave(pid)) return;
-    render();
-    if (!account || (target && target !== pid)) return;
-    target = pid; screen = 'overview'; section = 'antro'; schedule();
+    resumedPatient = event.detail?.patientId || null;
+    schedule();
   });
   d.addEventListener('vilda:auth-hidden', () => clearRegistration(true));
   d.addEventListener('vilda:home-patient-inline-mounted', event => {

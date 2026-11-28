@@ -1263,7 +1263,8 @@ test('anonymous UI/F5 first Save adopts intake before another calculation; manua
 });
 
 test('anonymous JSON import and confirmed Restore preserve first-Save history scope and native Add', async ({ page }) => {
-  const fixture = await createFictionalVault(page);
+  const fixture = await createFictionalVault(page, {pro:false});
+  expect(await page.evaluate(() => window.VildaProAccess.hasAccess())).toBe(false);
   const recordsBefore = await vaultRecords(page, fixture.ids);
   const imported = structuredClone(fixture.patients.a);
   imported.name = 'Fikcyjny Anonimowy Import'; imported.user.firstName = 'Anonimowy Import';

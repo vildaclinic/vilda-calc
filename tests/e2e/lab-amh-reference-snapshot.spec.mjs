@@ -1,3 +1,4 @@
+import { loadPatient } from '../support/centile-live-fixture.mjs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, test } from '../support/test-czas.mjs';
@@ -39,22 +40,19 @@ async function prepare(page, { width = 1440, age = 15, sex = 'F', main = false }
   const id = await page.evaluate(async ({ age, sex, main }) => {
     const user = { name: 'Fikcyjna Osoba AMH', lastName: 'Fikcyjna', firstName: 'Osoba AMH', sex, age, ageMonths: 0, height: 160, weight: 50 };
     const saved = await window.VildaVault.savePatient({ name: user.name, user, puberty: {} }, { dedup: false });
-    const record = await window.VildaVault.getPatient(saved.patientId);
-    if (main) window.applyLoadedData(record.snapshots[0].payload);
-    else {
+    if (!main) {
+      const record = await window.VildaVault.getPatient(saved.patientId);
       window._vildaCurrentPatientId = saved.patientId;
       window.sessionStorage.setItem('vildaCurrentPatientId', saved.patientId);
       if (!window.VildaPersistence.writeShared(user, { force: true })) throw new Error('Cannot seed fictional current context');
+      document.dispatchEvent(new CustomEvent('vilda:patient-loaded', { detail: {
+        patientId: saved.patientId, savedAtISO: record.snapshots[0].savedAtISO, snapshotCount: 1, source: 'pick',
+      } }));
     }
-    document.dispatchEvent(new CustomEvent('vilda:patient-loaded', { detail: {
-      patientId: saved.patientId, savedAtISO: record.snapshots[0].savedAtISO, snapshotCount: 1, source: 'pick',
-    } }));
     return saved.patientId;
   }, { age, sex, main });
   if (main) {
-    await expect(page.locator('#vildaLcmNew')).toBeVisible();
-    await page.locator('#vildaLcmNew').click();
-    await expect(page.locator('#vildaLoadChoiceModal')).toHaveCount(0);
+    await loadPatient(page, id, 'new');
     await settleMain(page);
     for (const [field, value] of Object.entries({ age, ageMonths: 0, height: 160, weight: 50 })) {
       await page.locator(`#${field}`).fill(String(value));

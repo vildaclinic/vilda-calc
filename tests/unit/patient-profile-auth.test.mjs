@@ -1,3 +1,4 @@
+import { applyCurrentAuthLayer, reverseCurrentAuthLayer } from '../../tools/clinical-audit-auth-delta.mjs';
 import { describe, expect, it, vi } from 'vitest';
 import { authProductionSource, authProductionFunction, authReturnEnvironment, authDeferred } from '../support/search-return-auth-harness.mjs';
 import { applyPatientProfileAuthHooks, reversePatientProfileAuthHooks } from '../../tools/patient-profile-auth-hooks.mjs';
@@ -61,9 +62,10 @@ function environment({integrated=true}={}) {
 
 describe('separate patient profile AuthUI',()=>{
   it('round-trips the exact optional layer and retains the original validated editor outside it',()=>{
-    const base=reversePatientProfileAuthHooks(source);
-    expect(applyPatientProfileAuthHooks(base)).toBe(source);
-    expect(applyPatientProfileAuthHooks(source)).toBe(source);
+    const reviewed=reverseCurrentAuthLayer(source);
+    const base=reversePatientProfileAuthHooks(reviewed);
+    expect(applyCurrentAuthLayer(applyPatientProfileAuthHooks(base))).toBe(source);
+    expect(applyPatientProfileAuthHooks(reviewed)).toBe(reviewed);
     expect(gabinetAuthLayers(source).replay(gabinetAuthLayers(source).base)).toBe(source);
     // The native form validation and legacy branch survive exact reversal.
     expect(authProductionFunction(base,'rt','fi')).toContain('await o.savePatient(At,');

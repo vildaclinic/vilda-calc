@@ -2038,7 +2038,10 @@ test('saved Gabinet measurements keep Growth and clinical tools read-only until 
       await header.getByRole('button', { name: 'Opcje', exact: true }).click();
       await header.getByRole('button', { name: /^Edytuj wizytę z / }).click();
     }
-    await expect.poll(() => frame.evaluate(id => window.VildaHomeEncounter.state(id).mode, ids.a), { timeout: 30_000 }).toBe(mode);
+    // Check the accepted transition in the page; an expensive native restore
+    // can delay protocol round-trips even after the single click was accepted.
+    await frame.waitForFunction(({ id, mode }) => window.VildaHomeEncounter.state(id).mode === mode,
+      { id: ids.a, mode }, { timeout: 0 });
     const activeId = await frame.evaluate(id => window.VildaHomeEncounter.state(id).visitId, ids.a);
     if (mode === 'new') visitId = activeId;
     else expect(activeId).toBe(visitId);

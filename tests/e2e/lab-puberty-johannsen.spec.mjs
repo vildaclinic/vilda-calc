@@ -1,3 +1,4 @@
+import { loadPatient } from '../support/centile-live-fixture.mjs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, test } from '../support/test-czas.mjs';
@@ -49,16 +50,9 @@ async function mainPatient(page, { sex = 'M', days = 90, months = 3, ga = 40 } =
       age: 0, ageMonths: months, weight: 5.5, height: 60 };
     const payload = { name: user.name, user, puberty: {}, ...(ga === null ? {} : { perinatal: { gestationalWeeks: ga, gestationalDays: 0 } }) };
     const saved = await window.VildaVault.savePatient(payload, { dedup: false });
-    const record = await window.VildaVault.getPatient(saved.patientId);
-    window.applyLoadedData(record.snapshots[0].payload);
-    document.dispatchEvent(new CustomEvent('vilda:patient-loaded', { detail: {
-      patientId: saved.patientId, savedAtISO: record.snapshots[0].savedAtISO, snapshotCount: 1, source: 'pick',
-    } }));
     return saved.patientId;
   }, { sex, months, ga });
-  await expect(page.locator('#vildaLcmNew')).toBeVisible();
-  await page.locator('#vildaLcmNew').click();
-  await expect(page.locator('#vildaLoadChoiceModal')).toHaveCount(0);
+  await loadPatient(page, id, 'new');
   if (days !== null) {
     const birth = await page.evaluate((days) => {
       const now = new Date();

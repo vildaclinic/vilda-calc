@@ -1,3 +1,4 @@
+import { showRestoredAnalysis } from '../support/gabinet-patient-fixture.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { createFictionalVault, fictionalPatient, loadPatient } from '../support/centile-live-fixture.mjs';
 
@@ -24,7 +25,11 @@ function withoutPresentationMode(payload) {
 
 async function installWorkspace(page, { enabled = true } = {}) {
   await page.addInitScript(({ enabled, ids }) => {
-    window.__VILDA_HOME_WORKSPACE_PREVIEW__ = enabled || sessionStorage.getItem('__homeE2eEnableWorkspace') === 'true';
+    if (!enabled && sessionStorage.getItem('__homeE2eEnableWorkspace') !== 'true') {
+      // The migration case starts from a saved form made by the former release.
+      Object.defineProperty(window, '__VILDA_HOME_WORKSPACE_PREVIEW__', {value: false});
+      Object.defineProperty(window, '__VILDA_HOME_GABINET_PREVIEW__', {value: false});
+    }
     window.__homeCopiedSummaries = [];
     window.__homeModeChanges = [];
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
@@ -353,6 +358,7 @@ test('preview workspace: reference select mirrors native radios, restore, fallba
   await page.evaluate(() => window.vildaPersistFlushNow({ force: true }));
   await page.reload({ waitUntil: 'load' });
   await settledRestore(page);
+  await showRestoredAnalysis(page);
   await expect(reference).toHaveValue('PALCZEWSKA');
   await expect(page.locator('#sourcePalczewska')).toBeChecked();
   await referenceMirror(page);

@@ -28,6 +28,21 @@ for (const shell of [false, true]) for (const route of LAYOUT_ROUTES) {
       await expectHeaderAlignment(page);
       await expectBell(page);
       await expectDesktopSearchControl(page);
+      if (route.route === 'start') {
+        const g = await headerLayout(page);
+        expect(g.home).toBe(true);
+        expect(g.workspace.x).toBeGreaterThanOrEqual(g.menu.right);
+        expect(g.workspace.right).toBeLessThanOrEqual(g.viewport.width);
+        expect(g.decor?.width || 0, 'Gabinet wykorzystuje miejsce dawnej dekoracji').toBe(0);
+        expect(g.hostOverflow).toBeLessThanOrEqual(1);
+        expect(g.contentOverflow).toBeLessThanOrEqual(1);
+        const tiles = owner.locator('#vhomeGabinetStart [data-entry]');
+        await expect(tiles).toHaveCount(4);
+        for (const tile of await tiles.all()) await tile.click({ trial: true });
+        await expectReachableFooter(page, owner);
+        proof.push(g);
+        continue;
+      }
       await expect.poll(async () => {
         const g = await headerLayout(page);
         return {
@@ -80,39 +95,24 @@ for (const shell of [false, true]) for (const route of LAYOUT_ROUTES) {
     if (route.route === 'start') {
       await page.setViewportSize({ width: 1440, height: 1000 });
       await loadPatient(owner, ids.a, 'restore', { clear: true });
-      await expect(owner.locator('#bmiCard')).toBeVisible();
-      await expect(owner.locator('html')).toHaveClass(/\bvilda-form-fit-viewport\b/);
-      const report = owner.locator('#openChartCreatorBtn');
-      await report.scrollIntoViewIfNeeded();
-      await expect(report).toBeVisible();
-      await expect.poll(() => report.evaluate(node => {
-        const r = node.getBoundingClientRect(); return node.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
-      }), { message: 'the calculated document action remains reachable below the stable first row' }).toBe(true);
+      await expect(owner.locator('#vhomeGabinetAnalysisTab')).toHaveAttribute('aria-selected', 'true');
+      await expect(owner.locator('#weight')).toHaveValue('46');
+      const growth = owner.locator('#vhomeGrowthExpand');
+      if (await growth.isVisible()) await growth.click();
+      const report = owner.getByRole('button', { name: 'Generuj siatki', exact: true });
+      await report.click();
+      await expect(owner.locator('#vhomeGrowthChartsDialog')).toBeVisible();
+      await owner.locator('#vhomeGrowthChartsDialog').getByRole('button', { name: /Anuluj|Zamknij/ }).first().click();
       await expectReachableFooter(page, owner);
-      await expect.poll(async () => {
-        const g = await headerLayout(page); return Math.round(g.footer.y - g.last.bottom);
-      }).toBe(12);
-      await owner.locator('#clearAllDataBtn').click();
-      await expect(owner.locator('#height')).toHaveValue('');
-      await expect(owner.locator('#bmiCard')).toBeHidden();
-      await expect(owner.locator('html')).toHaveClass(/\bvilda-form-fit-viewport\b/);
-      await expectReachableFooter(page, owner);
-      await expect.poll(async () => {
-        const g = await headerLayout(page); return Math.round(g.footer.y - g.last.bottom);
-      }).toBe(12);
     }
     if (shell) {
       await page.setViewportSize({ width: 1920, height: 1000 });
       await owner.evaluate(id => window.VildaAuthUI.showPatientCard(id, null, null), ids.a);
-      const patientCard = owner.locator('.vilda-auth-patient-card');
+      const patientOwner = await (await page.locator('iframe.app-pane[title="Start"]').elementHandle()).contentFrame();
+      const patientCard = patientOwner.locator('#vhomePatientOverview > .vilda-auth-card');
       await expect(patientCard).toBeVisible();
-      await expect(page.locator('html')).toHaveClass(/\bvilda-pane-auth-open\b/);
-      await expect.poll(() => page.locator('iframe.app-pane:not([hidden])').evaluate(node => {
-        const r = node.getBoundingClientRect();
-        return { left: Math.round(Math.abs(r.left)), right: Math.round(Math.abs(r.right - document.documentElement.clientWidth)) };
-      }), { message: 'a real embedded patient card expands the pane across the available shell viewport' }).toEqual({ left: 0, right: 0 });
-      // This is a read-only preview: the Notes tab exists without a load
-      // callback, whereas the optional patient-load action intentionally does not.
+      await expect(patientOwner.locator('#vhomeGabinetHeader')).toContainText('Antoni');
+      await expect.poll(() => patientOwner.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
       const notes = patientCard.getByRole('button', { name: 'Notatki', exact: true });
       await notes.scrollIntoViewIfNeeded();
       await expect.poll(() => notes.evaluate(node => {

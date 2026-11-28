@@ -869,7 +869,7 @@
   }
   function schedule() { if (!renderFrame) renderFrame = w.requestAnimationFrame(renderCard); }
   function start() {
-    if (started || !w.VildaHomeWorkspace || !byId('advancedGrowthSection') || !byId('advMeasurements')) return;
+    if (started || !d.documentElement.classList.contains('vilda-home-workspace') || !w.VildaHomeWorkspace || !byId('advancedGrowthSection') || !byId('advMeasurements')) return;
     started = true;
     historyTemplate = rows()[0]?.cloneNode(true);
     var native = byId('advancedGrowthSection'); native.classList.add('vhome-growth-native');
@@ -970,5 +970,6 @@
   }
   w.VildaHomeGrowth = Object.freeze({ open: function (tab) { return open(tab); }, openTrajectory: openTrajectory,
     openCharts: openCharts, canOpenCharts: canOpenCharts, refresh: schedule });
+  d.addEventListener('vilda:home-workspace-ready', start);
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', start, { once: true }); else start();
 })(typeof window !== 'undefined' ? window : globalThis);

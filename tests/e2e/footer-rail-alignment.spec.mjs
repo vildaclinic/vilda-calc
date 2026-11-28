@@ -69,9 +69,9 @@ async function expectFullBand(page, owner) {
 }
 
 for (const shell of [false, true]) {
-  test(`${shell ? 'shell' : 'standalone'}: footer paint follows the empty wide rail, scroll and breakpoint without covering links`, async ({ page, browser }, testInfo) => {
+  test(`${shell ? 'shell' : 'standalone'}: Klirens footer paint follows the empty wide rail, scroll and breakpoint without covering links`, async ({ page, browser }, testInfo) => {
     await page.setViewportSize({ width: 1920, height: 600 });
-    const { owner } = await prepareLayoutRoute(page, shell, LAYOUT_ROUTES[0]);
+    const { owner } = await prepareLayoutRoute(page, shell, LAYOUT_ROUTES[2]);
     const proof = [];
     for (const width of [1400, 1920, 2560]) {
       await page.setViewportSize({ width, height: 600 });
@@ -109,7 +109,7 @@ for (const shell of [false, true]) {
       serviceWorkers: 'block', reducedMotion: 'reduce' });
     try {
       const mobile = await phone.newPage();
-      const { owner: mobileOwner } = await prepareLayoutRoute(mobile, shell, LAYOUT_ROUTES[0]);
+      const { owner: mobileOwner } = await prepareLayoutRoute(mobile, shell, LAYOUT_ROUTES[2]);
       await expectReachableFooter(mobile, mobileOwner);
       await expect(mobile.locator(BAND)).toBeHidden();
       expect((await geometry(mobile)).overflow).toBeLessThanOrEqual(1);
@@ -123,13 +123,15 @@ for (const shell of [false, true]) {
 test('shell: rail footer follows the active route and disappears for Lab and Terminarz', async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 800 });
   const { owner: start } = await prepareLayoutRoute(page, true, LAYOUT_ROUTES[0]);
-  await expectFullBand(page, start);
+  await expectReachableFooter(page, start);
+  await expect(page.locator('#vildaShellDecor')).toBeHidden();
+  await expect(page.locator(BAND)).toBeHidden();
   for (const { route, file, painted } of [
     { route: 'lab', file: 'przelicznik-jednostek.html', painted: false },
     { route: 'klirens', file: 'kalkulator-klirens.html', painted: true },
     { route: 'terminarz', file: 'terminarz.html', painted: false },
     { route: 'docpro', file: 'docpro.html', painted: true },
-    { route: 'start', file: 'index.html', painted: true },
+    { route: 'start', file: 'index.html', painted: false },
   ]) {
     await page.evaluate(target => window.VildaShell.navigate(target), route);
     const active = page.locator('iframe.app-pane:not([hidden])');

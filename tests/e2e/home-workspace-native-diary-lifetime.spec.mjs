@@ -134,7 +134,17 @@ async function setupB1(page,width,{shell=false,oldNative=false}={}){
   payload.obesityTherapyPoints=points;
   Object.assign(payload.user,{ageMonths:6,dobISO:'2013-04-11',measuredAtISO:'2026-10-13'});
   const id=await frame.evaluate(async p=>(await VildaVault.savePatient(p,{dedup:false})).patientId,payload);
-  await openPatientOverview(frame,id);
+  if (oldNative) {
+    // This archived coordinator predates embedded charts. Select the patient
+    // in Gabinet, then open its independent native sheet, which it supports.
+    const start=frame.locator('#vhomeGabinetStart');
+    await start.locator('[data-entry="office"]').click();
+    await start.getByRole('searchbox').fill('Dziennik-A');
+    await start.locator('#vgs-results').getByRole('button',{name:/Dziennik-A/}).click();
+    await frame.waitForFunction(id=>VildaHomeEncounter.state(id).visitId && sessionStorage.getItem('vildaCurrentPatientId')===id,id);
+    await frame.locator('#vhomeGabinetHeader').getByRole('tab',{name:'Analiza',exact:true}).click();
+    await frame.evaluate(id=>VildaAuthUI.showPatientCard(id,null,{homePatientPresentation:true}),id);
+  } else await openPatientOverview(frame,id);
   await frame.waitForFunction(()=>VildaHomePatient&&!window.__vildaPersistRestoring&&!window.__vildaLustroWpis&&!VildaDobAge.restorePending());
   await expect(frame.locator(NATIVE)).toBeVisible();
   return{page,frame,context,id,bId:fixture.ids.b,errors};
@@ -280,12 +290,21 @@ for(const width of [1440,390])test('actual shell B1 diary fits the visible viewp
  expect((await snapshot(frame,id)).notes).toEqual(before.notes);expect(errors).toEqual([]);
 });
 
+// Standalone DocPro has the independent native card. A general card request
+// on Start now intentionally selects that patient for Gabinet instead.
+async function independentDocPro(page) {
+  const opened = page.waitForEvent('popup');
+  await page.evaluate(() => { window.open('docpro.html', '_blank'); });
+  const docpro = await opened;
+  await docpro.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady());
+  return docpro;
+}
 for(const variant of ['native public B with main A','B1 B with main A','B1 B with blank main'])test('independent '+variant+' saves B journal without loading B or changing main encounter',async({page})=>{
  const{ id:mainId }=await setupB1(page,1440);
  const id=await page.evaluate(async points=>{
   return (await VildaVault.savePatient({name:'Fikcyjna Niezależna B',user:{lastName:'Fikcyjna',firstName:'Niezależna B',sex:'F',age:13,ageMonths:6,height:162.9,weight:75.2,dobISO:'2013-04-11',measuredAtISO:'2026-10-13'},obesityTherapyPoints:points},{dedup:false})).patientId;
  },points);
- await page.evaluate(()=>VildaHomePatient.close(true,false));
+ await page.locator('#vhomeGabinetHeader').getByRole('tab',{name:'Analiza',exact:true}).click();
  if(variant.includes('blank')){
   await page.evaluate(()=>clearAllData());
   await expect.poll(()=>page.evaluate(()=>sessionStorage.getItem('vildaCurrentPatientId'))).toBe(null);
@@ -296,13 +315,16 @@ for(const variant of ['native public B with main A','B1 B with main A','B1 B wit
   return{payload,id,visit:VildaVisitContext.capture(payload,{patientId:id,readOnly:true})};
  });}
  const beforeMain=await mainFingerprint(),beforeB=await snapshot(page,id),beforeA=await snapshot(page,mainId);
- await page.evaluate(({id,b1})=>VildaAuthUI.showPatientCard(id,null,b1?{homePatientPresentation:true}:null),{id,b1:variant.startsWith('B1')});
- await openJournalEntries(page, variant.startsWith('B1'));
- await page.locator('.vdo-add').click();
- const dialog=page.locator('.vdo-dialog');await expect(dialog).toBeVisible();
+ const b1=variant.startsWith('B1');
+ const chart=b1 ? page : await independentDocPro(page);
+ await chart.evaluate(({id,b1})=>VildaAuthUI.showPatientCard(id,null,b1?{homePatientPresentation:true}:null),{id,b1});
+ await openJournalEntries(chart,b1);
+ await chart.locator('.vdo-add').click();
+ const dialog=chart.locator('.vdo-dialog');await expect(dialog).toBeVisible();
  await dialog.locator('#vdoDate').fill('2026-11-10');await dialog.locator('#vdoW').fill('74.6');
- await dialog.getByRole('button',{name:'Zapisz wpis',exact:true}).click();await expect(page.locator('.vdo-backdrop')).toHaveCount(0);
- await expect(page.locator('.vdo-list:not(.vdo-list-deleted)>.vdo-item')).toHaveCount(3);
+ await dialog.getByRole('button',{name:'Zapisz wpis',exact:true}).click();await expect(chart.locator('.vdo-backdrop')).toHaveCount(0);
+ await expect(chart.locator('.vdo-list:not(.vdo-list-deleted)>.vdo-item')).toHaveCount(3);
+ if (!b1) await chart.close();
  const afterB=await snapshot(page,id);expect(afterB.notes.filter(n=>n.category==='leczenie-otylosci')).toHaveLength(3);
  expect(afterB.patient.snapshots).toEqual(beforeB.patient.snapshots);expect((await snapshot(page,mainId)).patient.snapshots).toEqual(beforeA.patient.snapshots);expect(await mainFingerprint()).toEqual(beforeMain);
  if(!variant.includes('blank'))expect(beforeMain.id).toBe(mainId);
@@ -342,11 +364,13 @@ for(const transition of ['PRO','visit'])for(const action of ['delete','restore']
    const plan=D.planNowego(await D.wczytaj(id,p),id,data);await D.zapisz(id,plan.wersje);
    await D.zapisz(id,D.planUsuniecia(await D.wczytaj(id,p),id,plan.entryId).wersje);
   },id);
-  await page.evaluate(id=>VildaAuthUI.showPatientCard(id),id);
-  await expect(page.locator('.vilda-auth-patient-card:not(.vhome-native-patient-card)')).toBeVisible();
-  await openJournalEntries(page, false);
-  await page.getByRole('button',{name:/^Usunięte wpisy/}).click();
-  await expect(page.getByRole('button',{name:'Przywróć',exact:true})).toBeVisible();
+  const chart=await independentDocPro(page);
+  await chart.evaluate(id=>VildaAuthUI.showPatientCard(id),id);
+  await expect(chart.locator('.vilda-auth-patient-card:not(.vhome-native-patient-card)')).toBeVisible();
+  await openJournalEntries(chart, false);
+  await chart.getByRole('button',{name:/^Usunięte wpisy/}).click();
+  await expect(chart.getByRole('button',{name:'Przywróć',exact:true})).toBeVisible();
+  await chart.close();
   await page.evaluate(id=>VildaAuthUI.showPatientCard(id,null,{homePatientPresentation:true},{activeTab:'treatment'}),id);
   await openJournalEntries(page, true);
   await expect(page.getByRole('button',{name:'Przywróć',exact:true})).toBeVisible();

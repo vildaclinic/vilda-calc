@@ -42,7 +42,12 @@ async function mainObservation(page, sex, axis, stage) {
   await page.locator('#sex').selectOption(sex);
   await page.locator('#age').fill('2');
   await page.locator('#ageMonths').fill('9');
-  await page.locator('#tannerToggleBtn').click();
+  const toggle = page.getByRole('button', { name: 'Dane pokwitaniowe', exact: true });
+  await expect(toggle).toHaveAttribute('aria-controls', 'tannerStageWrap');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.locator('#tannerStageWrap')).toBeVisible();
   await page.locator(`#pubertyAssessmentEditor .vpa-segments [data-puberty-axis="${axis}"][data-puberty-stage="${stage}"]`).click();
   await expect.poll(() => page.evaluate(key => window.VildaPubertyAssessmentState.read().assessment?.observations?.[key]?.stage, axis)).toBe(Number(stage));
   await page.evaluate(() => {

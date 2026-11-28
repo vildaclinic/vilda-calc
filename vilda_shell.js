@@ -877,6 +877,7 @@ function Pw_koniec(d){
   try{
     if(!d||!d.documentElement)return;
     d.documentElement.classList.remove(Pw_KLASA);
+    d.documentElement.style.removeProperty("--vilda-return-scroll-height");
     if(typeof d.getAnimations!=="function")return;
     d.getAnimations().forEach(function(n){
       try{
@@ -918,7 +919,7 @@ function Pp_zapisz(e){
     var d=e.loaded&&!e.frame.hidden?e.frame.contentDocument:null,n=d&&e.frame.contentWindow;
     if(!n)return;
     var s=d.scrollingElement,y=Math.max(n.scrollY||n.pageYOffset||0,s&&s.scrollTop||0);
-    if(y>0)e.przewiniecie={doc:d,y:y};
+    if(y>0)e.przewiniecie={doc:d,y:y,home:!!d.querySelector('.main-content[data-vhome-screen="analysis"]')};
   }catch{}
 }
 function Pp_odtworz(t,e,restoreSource){
@@ -929,6 +930,10 @@ function Pp_odtworz(t,e,restoreSource){
     var h=a.history.state;
     if(!restoreSource&&h&&h.shellView===t&&Sn_href(t,h.shellHref))return;
     var n=e.frame.contentWindow;
+    // The same patient's Analysis temporarily hides its clinical sections
+    // while the vault restores ownership. A short loading page would clamp
+    // the restored scroll to zero before the sections are shown again.
+    if(s.home)s.doc.documentElement.style.setProperty("--vilda-return-scroll-height",(s.y+n.innerHeight)+"px");
     try{n.scrollTo({top:s.y,behavior:"instant"})}catch{n.scrollTo(0,s.y)}
   }catch{}
 }

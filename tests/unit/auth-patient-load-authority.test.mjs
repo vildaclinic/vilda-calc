@@ -261,7 +261,7 @@ describe('opted-in navigation from native patient surfaces', () => {
     const openPatient = vi.fn(() => result.promise);
     const claimHomeDirectory = vi.fn();
     e.win.__VILDA_HOME_GABINET_PREVIEW__ = true;
-    e.win.VildaHomeGabinet = { openPatient };
+    e.win.VildaHomeGabinet = { isAvailable: () => true, openPatient };
     e.win.parent = { VildaShell: { claimHomeDirectory } };
     const { visit, display } = e.openHome(root);
     display(true);

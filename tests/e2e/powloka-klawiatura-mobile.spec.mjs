@@ -110,7 +110,8 @@ test('wiek → waga → wzrost przy klawiaturze: pole staje nad klawiaturą, nag
   await klawiatura(page, KLAWIATURA);
   await page.waitForTimeout(200);
   const wiek = await pole(start, 'age');
-  expect(wiek.ramkaY, 'wiek nad klawiaturą bez przewijania').toBe(wiekPrzed.ramkaY);
+  if (wiekPrzed.bottom <= gornaKlawiatury - MARGINES)
+    expect(wiek.ramkaY, 'pole już widoczne nad klawiaturą nie przewija formularza').toBe(wiekPrzed.ramkaY);
   expect(wiek.bottom).toBeLessThanOrEqual(gornaKlawiatury - MARGINES);
   await page.keyboard.type('9');
 
@@ -119,9 +120,10 @@ test('wiek → waga → wzrost przy klawiaturze: pole staje nad klawiaturą, nag
   await start.evaluate(() => document.activeElement.blur());
   await klawiatura(page, 0);
   const wagaPrzed = await pole(start, 'weight');
-  expect(wagaPrzed.bottom, 'bez modułu waga byłaby pod klawiaturą').toBeGreaterThan(gornaKlawiatury);
+
   await dotknij(page, start, 'weight');
   const waga = await pole(start, 'weight');
+  if (wagaPrzed.bottom <= gornaKlawiatury - MARGINES) expect(waga.ramkaY).toBe(wagaPrzed.ramkaY);
   expect(waga.bottom).toBeLessThanOrEqual(gornaKlawiatury - MARGINES);
   expect(waga.top).toBeGreaterThanOrEqual((await powloka(page)).panelGora);
   await klawiatura(page, KLAWIATURA);

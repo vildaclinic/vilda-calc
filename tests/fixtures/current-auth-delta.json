@@ -1,6 +1,6 @@
 {
   "baseSHA256": "acc666b0348ff4f405f4466aacad3f555ce2b10c47db30d5ccf424b0a9077241",
-  "integratedSHA256": "ee0b53dc727cdfed1bef14da6155db718bb43ab21fbbe98bc8643bd522ccd5ab",
+  "integratedSHA256": "3cdc38584835e7b2a0f9fbec3f5a9d4ea26aecd7eb9846329206c5c3dd9b61e8",
   "changes": [
     {
       "offset": 116773,
@@ -8,9 +8,9 @@
       "after": "3\",\"lab_unit_converter.js?v=11"
     },
     {
-      "offset": 182633,
-      "before": "i.__VILDA_HOME_GABINET_PREVIEW__ === true",
-      "after": "!!homePatientRoute()"
+      "offset": 182674,
+      "before": "",
+      "after": " &&\n  (!!homePatientRoute() || (i.VildaVault?.isUnlocked?.() && i.VildaProAccess?.hasAccess?.()))"
     },
     {
       "offset": 183097,

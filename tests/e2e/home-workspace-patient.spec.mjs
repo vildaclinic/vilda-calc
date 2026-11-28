@@ -55,15 +55,21 @@ async function setup(page, { shell = false, formerCard = false } = {}) {
   return { ...fixture, id: fixture.ids.a };
 }
 async function refresh(frame) {
+  const header = frame.locator(HEADER);
+  if (await header.isVisible()) await header.getByRole('tab', {name: 'Przegląd', exact: true}).click();
   await frame.evaluate(() => window.VildaHomePatient.refresh());
   await expect(frame.locator(CARD)).not.toHaveAttribute('aria-busy', 'true');
 }
 async function show(frame) {
   const header = frame.locator(HEADER);
   if (await header.isVisible()) {
-    await header.getByRole('tab', {name: 'Przegląd', exact: true}).click();
+    // Independent native sheets have their own history entry and can be closed
+    // while the saved encounter remains in the analysis tab underneath.
+    await header.getByRole('tab', {name: 'Analiza', exact: true}).click();
+    await frame.evaluate(() => window.VildaAuthUI.showPatientCard(
+      sessionStorage.getItem('vildaCurrentPatientId'), null, {homePatientPresentation: true}));
   } else {
-    await frame.locator(CARD).getByRole('button', { name: 'Powiększ kartę pacjenta', exact: true }).click();
+    await frame.locator(CARD).getByRole('button', {name: 'Powiększ kartę pacjenta', exact: true}).click();
   }
   const dialog = frame.locator(DETAIL);
   await expect(dialog).toBeVisible();
@@ -123,8 +129,9 @@ async function openNewNote(frame) {
   return nativeNote(frame);
 }
 async function closeDetail(frame) {
-  if (await frame.locator(HEADER).isVisible()) await frame.locator(HEADER).getByRole('tab', {name: 'Analiza', exact: true}).click();
-  else await frame.locator(DETAIL).getByRole('button', { name: 'Zamknij kartę', exact: true }).click();
+  const close = frame.locator(DETAIL).getByRole('button', {name: 'Zamknij kartę', exact: true});
+  if (await close.isVisible()) await close.click();
+  else await frame.locator(HEADER).getByRole('tab', {name: 'Analiza', exact: true}).click();
   await expect(frame.locator(DETAIL)).toBeHidden();
 }
 async function selectNativeTab(frame, key) {
@@ -237,7 +244,8 @@ test('home patient: native general-note Cancel is pure and Save survives F5 with
   await expect(currentPanel(frame).locator('b')).toHaveCount(0);
   expect(await clinical(frame)).toEqual(before.clinical);
   await page.reload({ waitUntil: 'load' }); frame = await shellFrame(page); await readyForPatient(frame);
-  await settled(frame); await refresh(frame); await selectTab(frame, /^Notatki/);
+  await settled(frame); await openPatientOverview(frame, fixture.id);
+  await refresh(frame); await selectTab(frame, /^Notatki/);
   await expect(currentPanel(frame)).toContainText(title);
   await expect(currentPanel(frame)).toContainText(body);
   expect((await notes(frame, fixture.id)).find(note => note.id === saved.id)).toEqual(saved);
@@ -387,7 +395,7 @@ test('home patient: lock removes expanded content and an unsaved native note wit
   await expect(frame.locator(NOTE)).toHaveCount(0);
   await expect(frame.locator('.vilda-patient-note-editor-overlay')).toHaveCount(0);
   await expect(frame.locator(DETAIL)).toBeHidden();
-  await expect(frame.locator(CARD)).not.toContainText(privateText);
+  await expect(frame.locator('body')).not.toContainText(privateText);
   expect(before.some(note => note.body === 'Fikcyjny niezapisany tekst przed blokadą.')).toBe(false);
   // A separate native unlock/restore test is needed to compare post-lock Vault
   // records; this case does not bypass lock to inspect encrypted data.
@@ -481,7 +489,7 @@ test('home patient: a late native pending-order read cannot save after teardown 
   // The native detail is a busy top-layer dialog. Its owning workspace's
   // forced lifecycle teardown must release it before the ordinary patient
   // chooser can receive input; no locked Vault or writer guard is bypassed.
-  await frame.evaluate(() => window.VildaHomePatient.close(true, false));
+  await frame.evaluate(() => window.VildaHomePatient.closeInline(true));
   await expect(dialog).toHaveCount(0); await noPatientDialogHistory(frame);
   await openPatientOverview(frame, ids.b); await settled(frame);
   await frame.evaluate(async () => {
@@ -543,6 +551,7 @@ test('home patient: a genuinely saved Clcr result belongs to Badania while a pla
   }, id);
   await page.goto('/index.html', { waitUntil: 'load' }); await readyForPatient(page); await settled(page);
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(id);
+  await openPatientOverview(page, id);
   await refresh(page); await selectTab(page, /^Notatki/);
   await expect(currentPanel(page)).toContainText(plain.title);
   await expect(currentPanel(page)).toContainText(plain.body);
@@ -564,16 +573,17 @@ test.describe('home patient: browser-local dates', () => {
   test.use({ timezoneId: 'Europe/Warsaw' });
   test('a real note saved near UTC midnight uses the native local date without changing the timestamp', async ({ page }) => {
     const { frame, id } = await setup(page);
-    const realNow = new Date();
     await page.clock.setFixedTime(new Date('2026-11-17T23:30:00.000Z'));
     const saved = await seedGeneral(frame, id, 'Fikcyjna notatka zapisana po lokalnej północy.');
-    await page.clock.setFixedTime(realNow);
     expect(saved.updatedAtISO).toBe('2026-11-17T23:30:00.000Z');
+    // The native chart initially uses a relative label. Older notes display the
+    // original local calendar date, independently of the date of this test run.
+    await page.clock.setFixedTime(new Date('2027-01-15T12:00:00.000Z'));
     await refresh(frame); await selectTab(frame, /^Notatki/);
     const nativeDate = await frame.evaluate(iso => new Date(iso).toLocaleDateString('pl-PL'), saved.updatedAtISO);
     expect(nativeDate).toBe('18.11.2026');
-    const time = currentPanel(frame).locator('.vhome-patient-caption time');
-    await expect(time).toHaveText(nativeDate); await expect(time).toHaveAttribute('datetime', saved.updatedAtISO);
+    const written = currentPanel(frame).locator(`.vilda-patient-note-card[data-note-id="${saved.id}"] .vilda-patient-note-saved`);
+    await expect(written).toHaveText('Zapisano: ' + nativeDate);
     expect((await notes(frame, id)).find(note => note.id === saved.id).updatedAtISO).toBe(saved.updatedAtISO);
   });
 });
@@ -683,7 +693,7 @@ test('home patient: APP Back from a direct dirty note declines without replacing
 test('home patient: APP Back from the native care form cancels only that child and preserves its expanded parent', async ({ page }) => {
   const { frame, id } = await setup(page, { shell: true });
   const before = { records: await records(frame, id), clinical: await clinical(frame) };
-  await selectTab(frame, /^Plany/);
+  await show(frame); await selectNativeTab(frame, 'care');
   const parent = frame.locator(DETAIL); await expect(parent).toBeVisible();
   const parentHistory = await nativeHistoryState(frame); expect(parentHistory.current).toBe(true);
   const native = parent.locator('[data-home-patient-view="care"] .vcp');
@@ -811,7 +821,7 @@ async function exactSharedFrame(dialog, referenceBounds) {
   expect(actual.overflow).toBeLessThanOrEqual(1);
 }
 async function clcrTable(frame) {
-  await selectTab(frame, /^Badania/);
+  await show(frame); await selectNativeTab(frame, 'lab');
   const history = frame.locator(`${DETAIL} [data-home-patient-view="labs"] .vilda-lab-hist`);
   await expect(history).toHaveAttribute('aria-busy', 'false');
   await history.locator('.vilda-lab-hist-panel-select').selectOption('renal');
@@ -824,7 +834,8 @@ test('home patient: APP native Clcr details and edit/delete Cancel share the fra
   const initial = await setup(page, { shell: true });
   const saved = await createActualAcrNote(page, initial.id, initial.patients.a);
   await page.goto('/app.html#/start', { waitUntil: 'load' });
-  const frame = await shellFrame(page); await readyForPatient(frame); await settled(frame); await refresh(frame);
+  const frame = await shellFrame(page); await readyForPatient(frame); await settled(frame);
+  await openPatientOverview(frame, initial.id); await refresh(frame);
   await expect.poll(() => frame.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(initial.id);
   // The actual calculator owns its dedicated carrier. Native P-CHIP-KLIRENS
   // acknowledges it into MainSession; establish that canonical fixture before

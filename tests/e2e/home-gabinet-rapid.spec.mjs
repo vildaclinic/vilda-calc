@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { prepareGabinet, choosePatient } from '../support/gabinet-patient-fixture.mjs';
-import { readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { fictionalPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce', actionTimeout: 15_000 });
@@ -193,6 +193,36 @@ test('registration and rapid intake use the PESEL name suggestion on blur and pr
   await expect(sex).toHaveValue('F');
   await expect(note).toHaveText(automaticAnna);
   expect(await listPatients(frame)).toEqual(patientsBefore);
+});
+
+test('import dawnego JSON w Szybkiej ścieżce zachowuje datę urodzenia oraz niezależną historię pomiarów', async ({ page }) => {
+  const {frame} = await prepareGabinet(page);
+  await launch(frame).locator('[data-entry="rapid"]').click();
+  const before = await listPatients(frame);
+  const imported = fictionalPatient({firstName:'Importowana', sex:'F'});
+  imported.advanced.data.measurements = [{ageMonths:84, ageYears:7, height:123.6, weight:23.9,
+    boneAgeYears:6.5, arrowEnabled:true, arrowComment:'Pomiar archiwalny', ghSync:false, ghId:null, domIndex:0}];
+  await frame.evaluate(payload => new Promise((resolve, reject) => {
+    const file = new File([JSON.stringify(payload)], 'fikcyjny-stary-format.json', {type:'application/json'});
+    window.VildaDataImportExport.handleFile({target:{files:[file]}}, {
+      applyLoadedData:window.applyLoadedData, onLoaded:resolve, onError:reject,
+    });
+  }), imported);
+  page.once('dialog', dialog => dialog.accept());
+  await button(frame, 'Odtwórz zapisany stan').click();
+  await expect(frame.locator('#height')).toHaveValue(String(imported.user.height));
+  await readyForPatient(frame);
+  await frame.locator('[data-rapid-save]').click();
+  await expect(frame.locator('[data-rapid-receipt]')).toBeVisible();
+  const after = await listPatients(frame);
+  const created = after.filter(row => !before.some(previous => previous.id === row.id));
+  expect(created).toHaveLength(1);
+  const {payload} = await frame.evaluate(id => window.VildaVault.getLatestSnapshot(id), created[0].id);
+  expect(payload.user).toMatchObject({firstName:'Importowana', dobISO:imported.user.dobISO,
+    height:imported.user.height, weight:imported.user.weight, measuredAtISO:imported.user.measuredAtISO});
+  expect(payload.advanced.data.measurements).toEqual(imported.advanced.data.measurements);
+  expect(payload.visit.patientId).toBe(created[0].id);
+  expect(after).toEqual(expect.arrayContaining(before));
 });
 
 test('rapid intake stores one visit per save, starts the next patient clean and preserves homonyms across reload', async ({ page }) => {

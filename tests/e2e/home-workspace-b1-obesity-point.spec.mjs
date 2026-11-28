@@ -116,7 +116,9 @@ test('home B1 shell: selected patient Leczenie opens its existing obesity Włąc
   await expect(entries).toHaveAttribute('aria-selected', 'true');
   const entry = treatment.locator('.vdo-list:not(.vdo-list-deleted) > .vdo-item[data-date="2026-04-14"]');
   await expect(entry).toContainText('Od Włączenia zależą cykl, ocena wg ChPL i listy pacjentów.');
-  await expect.poll(() => page.evaluate(() => history.state?.shellAuthOwner)).toBe('start');
+  await expect(start.locator('#vhomeGabinetHeader').getByRole('tab', {name: 'Przegląd', exact: true}))
+    .toHaveAttribute('aria-selected', 'true');
+  expect(await start.evaluate(patientId => window.VildaHomeEncounter.state(patientId).mode, id)).toBe('browse');
   await entry.getByRole('button', { name: 'Edytuj w DocPro →', exact: true }).click();
 
   await expect(page).toHaveURL(/\/app\.html#\/docpro$/u);

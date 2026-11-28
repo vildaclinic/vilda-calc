@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test';
 import { createFictionalVault, loadPatient } from './centile-live-fixture.mjs';
+import { openPatientOverview } from './gabinet-visit-navigation.mjs';
 
 // Wyłącznie fikcyjny sejf w nowym, efemerycznym profilu Playwrighta.
 // Nie zastępujemy zapisu, szyfrowania, kontekstu wizyty ani obliczeń produkcyjnych.
@@ -34,6 +35,28 @@ export async function clickSave(page) {
 
 export async function saveVisit(page, frame, patientId, { sameAgeHistoryConflict = false } = {}) {
   const before = await patientRecord(frame, patientId);
+  const active = await frame.evaluate(id => {
+    const home = window.VildaHomeGabinet || window.parent?.document.querySelector('iframe.app-pane[title="Start"]')?.contentWindow?.VildaHomeGabinet;
+    const encounter = window.VildaHomeEncounter || window.parent?.document.querySelector('iframe.app-pane[title="Start"]')?.contentWindow?.VildaHomeEncounter;
+    return home?.isAvailable() ? encounter?.state(id) : null;
+  }, patientId);
+  if (active) {
+    expect(['new', 'edit']).toContain(active.mode);
+    await clickSave(page);
+    await frame.waitForFunction(async ({ id, visitId, mode, revision }) => {
+      const row = (await window.VildaVault.getPatientVisits(id)).find(item => item.visitId === visitId);
+      return !!row && (mode === 'new' || row.rev > revision);
+    }, { id: patientId, visitId: active.visitId, mode: active.mode, revision: active.revision }, { polling: 100 });
+    const record = await patientRecord(frame, patientId);
+    expect(record.snapshots.length).toBe(before.snapshots.length + (active.mode === 'new' ? 1 : 0));
+    const saved = record.snapshots.find(snapshot => snapshot.payload.visit?.visitId === active.visitId);
+    expect(saved.payload.visit.patientId).toBe(patientId);
+    if (active.mode === 'edit') {
+      expect(saved.snapshotId).toBe(active.snapshotId);
+      expect(saved.rev).toBe(active.revision + 1);
+    }
+    return saved;
+  }
   await clickSave(page);
   if (sameAgeHistoryConflict) {
     // Dwa pomiary tego samego dnia mają ten sam wiek w dotychczasowej tabeli
@@ -96,7 +119,9 @@ export async function exerciseReadOnlyHistory(page, { screenshotPath } = {}) {
     await save(sameDayId, '2026-06-17', 160);
     return { olderId, currentId, sameDayId, correctedSnapshotId: corrected.snapshotId };
   }, { patientId: ids.a, template: patients.a });
-  await chooseVisit(frame, ids.a, 'restore');
+  const gabinet = await frame.evaluate(() => !!window.VildaHomeGabinet?.isAvailable());
+  if (gabinet) await openPatientOverview(frame, ids.a);
+  else await chooseVisit(frame, ids.a, 'restore');
   await expect(frame.locator('#height')).toHaveValue('160');
   await frame.waitForFunction(() => window.VildaDataImportExport.getSaveReadiness().ready);
   const before = await currentClinicalState(frame);
@@ -112,6 +137,31 @@ export async function exerciseReadOnlyHistory(page, { screenshotPath } = {}) {
       document.addEventListener(type, event => window.__visitHistoryLoadEvents.push(event.type));
     }
   });
+
+  if (gabinet) {
+    const history = frame.locator('#vhomeVisitHistory');
+    await frame.locator('#vhomeGabinetHeader').getByRole('tab', { name: 'Historia wizyt', exact: true }).click();
+    await history.getByRole('button', { name: 'Lista', exact: true }).click();
+    const rows = history.locator('.vhs-list button[data-visit-id]');
+    await expect(rows).toHaveCount(visits.length);
+    const dialog = frame.locator('#vhomeVisitDetail');
+    for (const visit of visits) {
+      await history.locator(`.vhs-list button[data-visit-id="${visit.visitId}"]`).click();
+      await expect(dialog).toBeVisible();
+      if (visit.visitId === seeded.olderId) {
+        await expect(dialog.getByRole('tabpanel', { name: 'Wyniki' })).toContainText('141 cm');
+        await expect(dialog.getByRole('tabpanel', { name: 'Wyniki' })).not.toContainText('140 cm');
+        await expectNoHorizontalOverflow(page, dialog);
+        if (screenshotPath) await page.screenshot({ path: screenshotPath });
+      }
+      expect(await currentClinicalState(frame)).toEqual(before);
+      await dialog.getByRole('button', { name: 'Zamknij podgląd wizyty', exact: true }).click();
+      await expect(dialog).toHaveCount(0);
+    }
+    expect(await patientRecord(frame, ids.a)).toEqual(vaultBefore);
+    expect(await frame.evaluate(() => window.__visitHistoryLoadEvents)).toEqual([]);
+    return { frame, ids };
+  }
 
   await frame.evaluate(id => window.VildaAuthUI.showPatientCard(id,
     record => { if (record) window.applyLoadedData(record); }, null), ids.a);

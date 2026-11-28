@@ -39,8 +39,8 @@
       mode: scope.mode, patientId: scope.patientId, visitId: scope.visitId,
       snapshotId: scope.snapshotId, revision: scope.revision,
       sourceSnapshotId: scope.baseSnapshotId, sourceRevision: scope.baseRevision
-    }, () => working === scope && active(scope.patientId)).catch(() => {
-      if (working === scope && active(scope.patientId)) w.VildaDymek?.pokaz(
+    }, () => working === scope && active(scope.patientId)).catch(error => {
+      if (error.code !== 'UI_INTENT_SESSION_CHANGED' && working === scope && active(scope.patientId)) w.VildaDymek?.pokaz(
         'Nie udało się zabezpieczyć szkicu po odświeżeniu. Zapisz wizytę przed zamknięciem strony.', {ton: 'info'});
     });
   }
@@ -66,11 +66,14 @@
         (!rows.length && await identityRow(scope));
       if (!ticket.current()) return;
       const target = rows.find(row => row.visitId === value.visitId);
-      const editing = value.mode === 'edit', provisional = !!value.snapshotId;
+      const editing = value.mode === 'edit';
+      const patient = editing ? null : await scope.vault.getPatient(pid);
+      if (!ticket.current()) return;
+      const usableProfile = editing || ['ready', 'legacy'].includes(patient?.profile?.status);
       const sameTarget = !!target && target.patientId === pid && target.snapshotId === value.snapshotId &&
         target.rev === value.revision && target.payload?.visit?.patientId === pid;
       const sameSource = source?.snapshotId === value.sourceSnapshotId && (source.rev || 0) === value.sourceRevision;
-      if ((provisional ? !sameTarget : !!target) || (!editing && !provisional && !sameSource)) {
+      if (!usableProfile || (value.snapshotId ? !sameTarget : !!target || !sameSource)) {
         ticket.discardExact();
         w.sessionStorage.setItem(historicalFlag, '1');
         w.VildaDymek?.pokaz('Zapis wizyty uległ zmianie. Otwórz aktualną wersję z historii przed edycją.', {ton: 'info'});
@@ -777,9 +780,13 @@
     return complete(state, vault, assertCurrent);
   }
   function save(options) {
-    const vault = w.VildaVault, visit = options?.visit;
+    const vault = w.VildaVault, visit = options?.visit, form = w.VildaDataImportExport;
+    const importedSequence = form.isCurrentAnonymousFile?.() ? form.getApplyLoadedDataSequence() : null;
     const assertCurrent = () => {
       vault.assertSyncOperationSession(options.session);
+      if (importedSequence !== null && (!form.isCurrentAnonymousFile() || form.getApplyLoadedDataSequence() !== importedSequence)) {
+        throw new Error('Wczytany plik zmienił się. Sprawdź dane i zapisz ponownie.');
+      }
       if (!vault.isUnlocked() || !options.isCurrent() || w.sessionStorage.getItem('vildaCurrentPatientId') ||
         !visit || visit.origin !== 'explicit' || visit.patientId || !visit.visitId) throw new Error('Szybka ścieżka nie jest już aktywna.');
     };

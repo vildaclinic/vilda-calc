@@ -1,3 +1,4 @@
+import { loadPatient } from '../support/centile-live-fixture.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { openSavedAssessment } from '../support/lab-saved-assessment.mjs';
 import { quickSelect as select, quickFill as fill, expectAutomaticReference, closePatientEditor } from '../support/lab-puberty-quick.mjs';
@@ -105,16 +106,9 @@ async function mainFormPatient(page, daysSinceBirth = 43) {
       name: 'Fikcyjny Wcześniak', lastName: 'Fikcyjny', firstName: 'Wcześniak', sex: 'M', age: 0, ageMonths: days >= 31 ? 1 : 0, weight: 2.5, height: 45, dobISO,
     }, perinatal: { gestationalWeeks: 28, gestationalDays: 4 }, puberty: {} };
     const saved = await window.VildaVault.savePatient(payload, { dedup: false });
-    const record = await window.VildaVault.getPatient(saved.patientId);
-    window.applyLoadedData(record.snapshots[0].payload);
-    document.dispatchEvent(new CustomEvent('vilda:patient-loaded', { detail: {
-      patientId: saved.patientId, savedAtISO: record.snapshots[0].savedAtISO, snapshotCount: 1, source: 'pick',
-    } }));
     return saved.patientId;
   }, daysSinceBirth);
-  await expect(page.locator('#vildaLcmNew')).toBeVisible();
-  await page.locator('#vildaLcmNew').click();
-  await expect(page.locator('#vildaLoadChoiceModal')).toHaveCount(0);
+  await loadPatient(page, patientId, 'new');
   await expect.poll(() => page.evaluate(() => window.VildaLabNeonatalContext.readCache()?.postnatalDays))
     .toEqual({ lower: Math.max(0, daysSinceBirth - 1), upper: daysSinceBirth, source: 'main-calendar-dates' });
   const shared = await page.evaluate(() => window.VildaPersistence.readShared());

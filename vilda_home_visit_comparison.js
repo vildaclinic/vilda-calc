@@ -331,7 +331,7 @@
   }
   function start() {
     const form = d.getElementById('calcForm');
-    if (!form || card || !dates || !clinical) return;
+    if (!form || card || !dates || !clinical || !d.documentElement.classList.contains('vilda-home-workspace')) return;
     card = node('section', 'vcomp-card');
     card.id = 'vhomeVisitComparison';
     card.hidden = true;
@@ -371,5 +371,6 @@
     w.addEventListener('pagehide', reset);
     schedule();
   }
+  d.addEventListener('vilda:home-workspace-ready', start);
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', start, {once: true}); else start();
 })(window, document);

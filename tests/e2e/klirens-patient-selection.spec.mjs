@@ -173,10 +173,9 @@ test('deleting the selected persisted card after lookup blocks direct save witho
 
 
 test('saving a new patient from the same working form retains the pending ACR and unlocks its own Badania save', async ({ page }) => {
-  // The note-only facade's guest setup left this pending ACR unpersisted and
-  // committed clcr:null. An isolated synthetic encrypted account exercises the
-  // complete authenticated patient/session handoff instead.
-  const fixture = await createFictionalVault(page, { shell: true });
+  // On a free account Start still saves the same working form that owns the
+  // anonymous renal calculation. Exercise the full encrypted save and handoff.
+  const fixture = await createFictionalVault(page, { shell: true, pro: false });
   const start = fixture.frame;
   const existingIds = Object.values(fixture.ids);
   const before = await start.evaluate(async ids => ({

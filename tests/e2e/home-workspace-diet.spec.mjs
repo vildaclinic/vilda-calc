@@ -1,3 +1,4 @@
+import { showRestoredAnalysis } from '../support/gabinet-patient-fixture.mjs';
 import { expect, test } from '@playwright/test';
 import { createFictionalVault, fictionalPatient, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { prepareGabinet, choosePatient } from '../support/gabinet-patient-fixture.mjs';
@@ -378,6 +379,7 @@ test('home diet: explicit Apply updates original PAL and diet once, preserves th
   await close(dialog);
   await page.reload({ waitUntil: 'load' });
   const restored = await shellFrame(page); await readyForPatient(restored); await settled(restored);
+  await showRestoredAnalysis(restored);
   await restored.evaluate(() => VildaPatientReportLoader.ensure());
   await expect(restored.locator('#palFactor')).toHaveValue('1.8');
   await expect(restored.locator('#dietLevel')).toHaveValue('light');

@@ -1,7 +1,7 @@
+import { showRestoredAnalysis, startAnonymousMeasurement } from '../support/gabinet-patient-fixture.mjs';
 import { expect, test } from '@playwright/test';
 import { createFictionalVault, fictionalPatient, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { orientacja, wygenerujPdf } from '../support/siatka-poziomo.mjs';
-import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 test.setTimeout(240_000);
@@ -128,11 +128,12 @@ test('home growth: explicit volume-only apply preserves Tanner and history, surv
     && window.__growthVolumeNode.form === document.getElementById('calcForm'))).toBe(true);
   expect(await frame.evaluate(patient => VildaVault.getPatient(patient).then(row => row.snapshotCount), id)).toBe(count);
   await page.reload({ waitUntil: 'load' }); const restored = await shellFrame(page); await readyForPatient(restored);
+  await showRestoredAnalysis(restored);
   await expect(restored.locator('#advTesticularVolume')).toHaveValue('gt6');
   const reopened = await show(restored);
   await expect(field(await showClinical(reopened), 'advTesticularVolume')).toHaveValue('gt6');
   await restored.getByRole('button', { name: 'Anuluj', exact: true }).click();
-  await restored.evaluate(() => saveUserData());
+  await restored.locator('#vhomeGabinetHeader').getByRole('button', {name: 'Zapisz wizytę', exact: true}).click();
   await expect.poll(() => restored.evaluate(patient => VildaVault.getPatient(patient).then(row => row.snapshots[0].payload.advanced.testicularVolume), id)).toBe('gt6');
 });
 
@@ -298,21 +299,8 @@ test('home growth: reported patient measurements remain native read-only copies 
   await frame.evaluate(next => sessionStorage.setItem('vildaCurrentPatientId', next), ids.b);
   await expect(dialog).toBeHidden();
   await expect(dialog.locator('[data-growth-reported-history]')).toHaveCount(0);
-  const menu = await visibleChromeMenu(page);
-  await menu.getByRole('button', { name: 'Baza pacjentów', exact: true }).click();
-  await frame.locator(`.pt-row[data-patient-id="${ids.b}"] .pt-row-open`).click();
-  await expect.poll(() => frame.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().ready)).toBe(true);
-  await frame.getByRole('button', { name: 'Wczytaj tego pacjenta', exact: true }).click();
-  const confirmation = frame.getByRole('dialog', { name: 'Ten pacjent jest już wczytany', exact: true });
-  await expect(confirmation).toBeVisible();
-  await confirmation.getByRole('button', { name: 'Wczytaj ponownie', exact: true }).click();
-  await expect(confirmation).toBeHidden();
-  const choices = frame.locator('#vildaLoadChoiceModal');
-  await expect(choices).toBeVisible();
-  await frame.waitForFunction(() => !window.VildaDobAge.restorePending());
-  await frame.evaluate(() => new Promise(resolve => { requestAnimationFrame(() => { requestAnimationFrame(resolve); }); }));
-  await choices.locator('#vildaLcmRestore').click();
-  await expect(choices).toHaveCount(0);
+  await loadPatient(frame, ids.b, 'restore');
+  await expect(frame.locator('#vildaLoadChoiceModal')).toHaveCount(0);
   await expect.poll(() => frame.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(ids.b);
   await expect(frame.locator('#firstName')).toHaveValue('Beata');
   await frame.locator('[data-growth-open="data"]').click();
@@ -401,7 +389,8 @@ test('home growth: a synchronous owner change during fact authorization cannot w
 
 test('home growth: new anonymous measurement retains explicit advanced values after F5', async ({ page }) => {
   const { frame } = await setup(page);
-  await frame.evaluate(() => clearAllData()); await expect(frame.locator('#vhomeGrowthExpand')).toBeEnabled();
+  await frame.evaluate(() => clearAllData()); await startAnonymousMeasurement(frame);
+  await expect(frame.locator('#vhomeGrowthExpand')).toBeEnabled();
   for (const [id, value] of Object.entries({ age: '13', height: '158', weight: '46' })) await frame.locator('#' + id).fill(value);
   const dialog = await show(frame);
   await field(await showClinical(dialog), 'advTesticularVolume').selectOption('lt4');

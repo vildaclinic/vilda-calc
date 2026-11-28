@@ -1,5 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
+import { choosePatient } from '../support/gabinet-patient-fixture.mjs';
 
 // P-BA-WIZYTA: rzeczywiste zapisy sejfu i kolejne wizyty fikcyjnego pacjenta.
 // Ostatnie badanie pozostaje dostępne do prognoz, ale nie staje się badaniem
@@ -346,8 +347,8 @@ test('normy tempa używają ostatniego badania przy 12 miesiącach, pomijają je
 test('dawny zapis bez pochodzenia badania pozostaje legacy po Odtwórz zapis, F5 i przejściu do DocPro', async ({ page }) => {
   test.setTimeout(150_000);
   await otworzKonto(page);
-  const id = await page.evaluate(async () => {
-    const saved = await window.VildaVault.savePatient({
+  await page.evaluate(async () => {
+    await window.VildaVault.savePatient({
       name: 'Fikcyjna Dawna',
       user: { lastName: 'Fikcyjna', firstName: 'Dawna', sex: 'F', age: 10, ageMonths: 3, height: 141, weight: 34 },
       advanced: {
@@ -355,9 +356,9 @@ test('dawny zapis bez pochodzenia badania pozostaje legacy po Odtwórz zapis, F5
         data: { boneAgeMonths: 108, measurements: [{ ageMonths: 111, ageYears: 9.25, height: 135, weight: 31 }] },
       },
     }, { dedup: false });
-    return saved.patientId;
   });
-  await wczytaj(page, id, 'restore');
+  await choosePatient(page, 'Dawna');
+  await page.locator('#vhomeGabinetAnalysisTab').click();
   await expect(page.locator('#advBoneAge')).toHaveValue('9');
   const sprawdzLegacy = async () => {
     const wynik = await stan(page);
@@ -375,6 +376,8 @@ test('dawny zapis bez pochodzenia badania pozostaje legacy po Odtwórz zapis, F5
   await sprawdzLegacy();
   await page.goto('/docpro.html', { waitUntil: 'load' });
   await gotowaStrona(page);
+  const zgoda = page.locator('#professionalConfirmBtn');
+  if (await zgoda.isVisible()) await zgoda.click();
   await expect(page.locator('#advBoneAge')).toHaveValue('9');
   await sprawdzLegacy();
 });

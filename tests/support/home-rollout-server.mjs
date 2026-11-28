@@ -13,8 +13,8 @@ const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '
 
 // Use the complete published application, including its unchanged worker,
 // registration and clinical scripts. Both releases share the same origin.
-export async function homeRolloutServer(prefix = '/') {
-  const previous = mkdtempSync(path.join(tmpdir(), 'vilda-home-pr1-'));
+export async function homeRolloutServer(prefix = '/', browserName = 'browser') {
+  const previous = mkdtempSync(path.join(tmpdir(), 'vilda-home-pr1-' + browserName + '-'));
   const archive = path.join(previous, 'previous.tar');
   try {
     execFileSync('git', ['archive', '-o', archive, previousCommit], { cwd: current });
@@ -38,14 +38,14 @@ export async function homeRolloutServer(prefix = '/') {
       'Cache-Control': 'no-cache' });
     createReadStream(file).pipe(response);
   });
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  await new Promise(resolve => { server.listen(0, '127.0.0.1', resolve); });
   return {
     url: 'http://127.0.0.1:' + server.address().port + prefix,
     deployCurrent() { root = current; },
     deployPrevious() { root = previous; },
     setOnline(value) { online = value; },
     async close() {
-      const stopped = new Promise(resolve => server.close(resolve));
+      const stopped = new Promise(resolve => { server.close(resolve); });
       server.closeAllConnections();
       await stopped;
       rmSync(previous, { recursive: true, force: true });
@@ -53,7 +53,7 @@ export async function homeRolloutServer(prefix = '/') {
   };
 }
 
-export async function withPreviousHomeRelease({}, use) {
-  const server = await homeRolloutServer();
+export async function withPreviousHomeRelease({ browserName }, use) {
+  const server = await homeRolloutServer('/', browserName);
   try { await use(server.url); } finally { await server.close(); }
 }

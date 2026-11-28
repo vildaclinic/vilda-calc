@@ -4,7 +4,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 const shell = fs.readFileSync(new URL('../../vilda_shell.js', import.meta.url), 'utf8');
 const chrome = fs.readFileSync(new URL('../../vilda_chrome.js', import.meta.url), 'utf8');
-const shellBlock = shell.slice(shell.indexOf('/* P-DOKUMENTY-PACJENTA:'), shell.indexOf('function ft(){'));
+const shellBlock = shell.slice(shell.indexOf('/* P-DOKUMENTY-PACJENTA:'), shell.indexOf('function ft(){'))
+  + shell.slice(shell.indexOf('function Sn_hasHomeNavigation()'), shell.indexOf('var Sn_homeDirectory='));
 const chromeBlock = chrome.slice(chrome.indexOf('/* P-DOKUMENTY-PACJENTA:'), chrome.indexOf('function Bt(){'));
 // Include the actual startup helpers used by the menu projection, including
 // the patient selector; the isolated documents fixture starts without a PID.

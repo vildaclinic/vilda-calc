@@ -1164,7 +1164,8 @@ function ga(options) {
   });
 }
 function CareOpenLegacyNoteEditor(t){if(t&&t.note&&t.note.category==="wynik-klirens"){ClcrOpenNoteResult(t.note,t.patientId||t.note.patientId,jt(),t.onSaved,i.document.activeElement).catch(function(){try{i.alert("Nie udało się otworzyć szczegółów pomiaru. Spróbuj ponownie.")}catch{}});return}const a=jt();if(!a||typeof a.savePatientNote!="function"){try{i.alert("Notatki pacjenta s\u0105 niedost\u0119pne. Spr\xF3buj od\u015Bwie\u017Cy\u0107 stron\u0119 (Ctrl+Shift+R) \u2014 mo\u017Ce by\u0107 stary cache.")}catch{}return}const n=!!(t&&t.note&&t.note.id),r=t&&t.note||{};
-const EncounterEditor = !!homePatientRoute();
+const EncounterEditor = i.__VILDA_HOME_GABINET_PREVIEW__ === true &&
+  (!!homePatientRoute() || (i.VildaVault?.isUnlocked?.() && i.VildaProAccess?.hasAccess?.()));
 function EncounterCaptureDocumentation(patientId) {
   try {
     if (i.VildaHomeGabinet) {

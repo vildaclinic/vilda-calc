@@ -50,6 +50,7 @@
     const initial = control();
     return {
       label,
+      href: initial?.localName === 'a' ? initial.href : null,
       closeBefore: options.closeBefore,
       disabled: !initial || initial.disabled === true,
       run(isCurrent) {

@@ -23,6 +23,7 @@ describe('Gabinet: ramka właściciela i powrót do modułu', () => {
       captureSyncOperationSession: () => userId, assertSyncOperationSession: token => { if (token !== userId) throw Error(); } });
     h.win.__VILDA_HOME_GABINET_PREVIEW__ = true;
     h.win.VildaVault = account();
+    h.win.VildaProAccess = {hasAccess: () => true};
     const source = h.load('docpro').contentWindow;
     source.VildaVault = account();
     function start() {

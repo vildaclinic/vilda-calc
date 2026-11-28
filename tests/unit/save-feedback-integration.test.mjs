@@ -140,9 +140,19 @@ describe('main save feeds the approved overlay without changing its public retur
     expect(env.fallback).toEqual([]);
   });
 
+  it.each([false, true])('retains the native public Save when this page has no accessible Gabinet (home module: %s)', async hasHomeModule => {
+    const env = environment();
+    env.win.__VILDA_HOME_GABINET_PREVIEW__ = true;
+    if (hasHomeModule) env.win.VildaHomeGabinet = {isAvailable: () => false};
+    expect(env.win.VildaDataImportExport.getHomeVisitSaveAction()).toBeNull();
+    expect(await env.save()).toBe(env.payload);
+    expect(env.saveOperation).toHaveBeenCalledTimes(1);
+  });
+
   it('routes public Save to the open encounter, and refuses writes from browsing or a different form', async () => {
     const env = environment(), id = 'fictional-first', visitId = 'fictional-visit';
     env.win.__VILDA_HOME_GABINET_PREVIEW__ = true;
+    env.win.VildaHomeGabinet = {isAvailable: () => true};
     env.win.VildaVault.normalizePatientName = name => name.trim().toLowerCase();
     const receipt = () => env.win.VildaDataImportExport.saveUserDataWithReceipt({ collectUserData: () => env.payload });
     const api = env.win.VildaDataImportExport;
@@ -173,6 +183,7 @@ describe('main save feeds the approved overlay without changing its public retur
   it('the native receipt for an open visit accepts optional anthropometry and retains identity validation', async () => {
     const env = environment(), id = 'fictional-first', visit = {patientId: id, visitId: 'fictional-visit'};
     env.win.__VILDA_HOME_GABINET_PREVIEW__ = true;
+    env.win.VildaHomeGabinet = {isAvailable: () => true};
     env.win.VildaHomeEncounter = {
       canSave: patientId => patientId === id, state: () => ({visitId: visit.visitId, busy: true}),
       revisionTarget: () => null, optionalField: (_payload, field) => field === 'weight' || field === 'height',
