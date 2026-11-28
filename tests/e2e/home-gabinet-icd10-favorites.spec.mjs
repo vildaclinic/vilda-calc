@@ -30,6 +30,21 @@ async function expectFit(dialog, viewportWidth) {
   const bounds = await dialog.boundingBox();
   expect(bounds.x).toBeGreaterThanOrEqual(0);
   expect(bounds.x + bounds.width).toBeLessThanOrEqual(viewportWidth + 1);
+
+  const insets = await dialog.evaluate(node => {
+    const bounds = node.getBoundingClientRect();
+    const rect = selector => node.querySelector(selector).getBoundingClientRect();
+    return [
+      rect('.vpt-intake-diagnosis-heading h2').left - bounds.left - node.clientLeft,
+      rect('.vpt-intake-diagnosis-heading p').left - bounds.left - node.clientLeft,
+      rect('.vpt-intake-diagnosis-search label').left - bounds.left - node.clientLeft,
+      rect('.vpt-icd-favorites-heading h3').left - bounds.left - node.clientLeft,
+      bounds.right - node.clientLeft - rect('.vpt-intake-diagnosis-close').right,
+      bounds.right - node.clientLeft - rect('.vpt-intake-diagnosis-apply').right,
+    ];
+  });
+  const expected = viewportWidth <= 450 ? 16 : 24;
+  for (const inset of insets) expect(Math.abs(inset - expected)).toBeLessThanOrEqual(1);
 }
 
 async function expectRapidChart(frame, population, bmiCentile) {
@@ -84,6 +99,10 @@ test('ICD-10 favorites are shared across the three Gabinet entries independently
     await expectFavorites(dialog, []);
     await expect(dialog.getByText(/Brak ulubionych rozpoznań/u)).toBeVisible();
     await expect(dialog.locator('[data-icd10-code]')).toHaveCount(0);
+    await expectFit(dialog, 320);
+
+    await search.fill('R62.9');
+    await expect(option(dialog, 'R62.9')).toContainText('Brak oczekiwanego prawidłowego rozwoju fizjologicznego, nieokreślony');
     await expectFit(dialog, 320);
 
     await search.fill('zespół Downa');

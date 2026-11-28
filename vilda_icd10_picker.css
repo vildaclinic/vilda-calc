@@ -84,8 +84,7 @@ html.vilda-home-workspace .vhome-treatment-editor .vpt-icd10-use-name { justify-
 .vpt-optional-diagnosis [hidden],
 .vpt-intake-diagnosis-dialog [hidden] { display: none !important; }
 .vpt-optional-diagnosis-row,
-.vpt-intake-diagnosis-selected,
-.vpt-intake-diagnosis-heading {
+.vpt-intake-diagnosis-selected {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -147,6 +146,7 @@ html.vilda-home-workspace .vhome-treatment-editor .vpt-icd10-use-name { justify-
   outline-offset: 2px;
 }
 .vpt-intake-diagnosis-dialog {
+  --vpt-intake-inset: var(--space-24px);
   box-sizing: border-box;
   width: min(36rem, calc(100% - var(--space-24px)));
   max-width: none;
@@ -156,7 +156,8 @@ html.vilda-home-workspace .vhome-treatment-editor .vpt-icd10-use-name { justify-
   border: var(--border-hairline) solid var(--vpt-intake-line);
   border-radius: var(--radius-14);
   overflow: hidden;
-  box-shadow: 0 18px 56px #17383c36;
+  box-shadow: 0 10px 30px #14333b26;
+  text-align: start;
 }
 /* The iframe's viewport also includes the space behind the shell dock. */
 html.vilda-embedded .vpt-intake-diagnosis-dialog {
@@ -166,32 +167,44 @@ html.vilda-embedded .vpt-intake-diagnosis-dialog {
   max-height: min(37.25rem, calc(100dvh - var(--vpt-intake-dock-height) - var(--space-24px)));
 }
 .vpt-intake-diagnosis-dialog[open] { display: flex; flex-direction: column; }
-.vpt-intake-diagnosis-dialog::backdrop { background: #142f3880; }
+.vpt-intake-diagnosis-dialog::backdrop { background: #193a4452; }
+.vpt-intake-diagnosis-dialog button {
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
 .vpt-intake-diagnosis-heading,
-.vpt-intake-diagnosis-actions { flex: 0 0 auto; padding: var(--space-12px) var(--space-20px); }
+.vpt-intake-diagnosis-body,
+.vpt-intake-diagnosis-actions { min-width: 0; padding-inline: var(--vpt-intake-inset); }
 .vpt-intake-diagnosis-heading {
-  flex-wrap: nowrap;
-  align-items: start;
+  display: grid;
+  flex: 0 0 auto;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: var(--space-16px);
+  padding-block: var(--space-18px) var(--space-16px);
   border-bottom: var(--border-hairline) solid var(--vpt-intake-line);
 }
 .vpt-intake-diagnosis-heading h2 {
   margin: 0;
   color: var(--vpt-intake-ink);
-  font-size: clamp(1.075rem, 2.8vw, 1.25rem);
+  font-size: clamp(1.12rem, 2.75vw, 1.3rem);
   line-height: 1.25;
 }
+.vpt-intake-diagnosis-heading .vpt-optional-diagnosis-note { margin-top: 5px; }
 .vpt-intake-diagnosis-dialog button.vpt-intake-diagnosis-close {
-  flex: 0 0 44px;
   padding-inline: 0;
-  font-size: 1.375rem;
+  border-color: transparent !important;
+  font-size: 1.25rem;
+  outline-offset: -2px;
 }
 .vpt-intake-diagnosis-body {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
-  min-width: 0;
+  gap: var(--space-16px);
   min-height: 0;
-  padding: var(--space-12px) var(--space-20px);
+  padding-block: var(--space-16px);
   overflow: auto;
   overscroll-behavior: contain;
 }
@@ -199,11 +212,12 @@ html.vilda-embedded .vpt-intake-diagnosis-dialog {
 .vpt-icd-favorites {
   display: flex;
   flex-direction: column;
-  gap: var(--space-6px);
+  gap: var(--space-8px);
   min-width: 0;
   min-height: 0;
 }
-.vpt-intake-diagnosis-search { flex: 1 1 auto; gap: var(--space-8px); }
+.vpt-intake-diagnosis-search { flex: 1 1 auto; }
+.vpt-icd-favorites { margin-block-start: var(--space-8px); }
 .vpt-intake-diagnosis-search label {
   position: static;
   margin: 0;
@@ -211,14 +225,14 @@ html.vilda-embedded .vpt-intake-diagnosis-dialog {
   color: var(--vpt-intake-ink);
   background: none;
   font-size: .9rem;
-  font-weight: 600;
+  font-weight: 650;
   line-height: 1.35;
 }
 .vpt-intake-diagnosis-search input {
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
-  min-height: 44px;
+  min-height: 46px;
   margin: 0;
   padding: var(--space-8px) var(--space-12px);
   border: var(--border-hairline) solid var(--vpt-intake-line) !important;
@@ -236,8 +250,12 @@ html.vilda-embedded .vpt-intake-diagnosis-dialog {
   border-radius: var(--radius-8);
   background: var(--bg, #fff);
 }
-.vpt-icd-search-field:focus-within { border-color: var(--vpt-intake-brand); }
+.vpt-icd-search-field:focus-within {
+  border-color: var(--vpt-intake-brand);
+  outline: var(--border-hairline) solid var(--vpt-intake-brand);
+}
 .vpt-icd-search-field input { flex: 1 1 auto; border: 0 !important; }
+.vpt-intake-diagnosis-dialog .vpt-icd-search-field input:focus-visible { outline: none; }
 .vpt-icd-search-field input::-webkit-search-cancel-button { appearance: none; }
 .vpt-intake-diagnosis-dialog button.vpt-icd-search-clear {
   flex: 0 0 44px;
@@ -245,6 +263,7 @@ html.vilda-embedded .vpt-intake-diagnosis-dialog {
   padding: 0;
   border: 0 !important;
   font-size: 1.25rem;
+  outline-offset: -2px;
 }
 .vpt-icd-favorites-heading {
   display: flex;
@@ -252,7 +271,7 @@ html.vilda-embedded .vpt-intake-diagnosis-dialog {
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: var(--space-4px) var(--space-8px);
+  gap: var(--space-4px) var(--space-12px);
 }
 .vpt-icd-favorites-heading h3 {
   margin: 0;
@@ -263,13 +282,13 @@ html.vilda-embedded .vpt-intake-diagnosis-dialog {
   text-align: start;
 }
 .vpt-intake-diagnosis-dialog button.vpt-icd-favorites-back {
-  padding-inline: var(--space-4px);
+  padding-inline: var(--space-8px);
   border-color: transparent !important;
-  font-size: .8125rem;
+  font-size: .875rem;
 }
 .vpt-icd-favorites-empty {
   margin: 0;
-  padding: var(--space-12px);
+  padding: var(--space-14px);
   border: var(--border-hairline) solid var(--vpt-intake-line);
   border-radius: var(--radius-8);
   background: var(--vpt-intake-soft);
@@ -315,9 +334,9 @@ html.vilda-embedded .vpt-intake-diagnosis-dialog {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--space-4px);
-  min-height: 49px;
-  padding: 2px var(--space-4px);
+  gap: var(--space-10px);
+  min-height: 54px;
+  padding: var(--space-4px) var(--space-8px);
   background: var(--bg, #fff);
 }
 .vpt-icd-result-row + .vpt-icd-result-row { border-block-start: var(--border-hairline) solid var(--vpt-intake-line); }
@@ -329,12 +348,13 @@ html.vilda-embedded .vpt-intake-diagnosis-dialog {
 }
 .vpt-intake-diagnosis-dialog button.vpt-intake-diagnosis-option {
   display: grid;
-  grid-template-columns: minmax(3.6rem, max-content) minmax(0, 1fr);
+  grid-template-columns: minmax(3.75rem, max-content) minmax(0, 1fr);
   align-items: center;
-  gap: var(--space-8px);
+  gap: var(--space-12px);
   width: 100%;
-  padding: var(--space-6px) var(--space-8px);
+  padding: var(--space-8px);
   font-size: .875rem;
+  line-height: 1.4;
   text-align: start;
   overflow-wrap: anywhere;
 }
@@ -371,17 +391,21 @@ html.vilda-embedded .vpt-intake-diagnosis-dialog {
 .vpt-icd-favorite-toggle:is(:hover, :focus-visible) .vpt-icd-favorite-icon::after { background: var(--vpt-intake-soft); }
 .vpt-icd-favorite-toggle[aria-pressed="true"] .vpt-icd-favorite-icon::after { display: none; }
 .vpt-intake-diagnosis-selected {
-  padding: var(--space-12px);
+  padding: var(--space-14px);
   border: var(--border-hairline) solid var(--vpt-intake-line);
   border-radius: var(--radius-8);
+  background: #f2f6f6;
 }
 .vpt-intake-diagnosis-actions {
   display: flex;
+  flex: 0 0 auto;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: var(--space-8px);
+  gap: var(--space-10px);
+  padding-block: var(--space-14px) var(--space-16px);
   border-top: var(--border-hairline) solid var(--vpt-intake-line);
 }
+.vpt-intake-diagnosis-dialog .vpt-intake-diagnosis-actions > button { font-size: .875rem; }
 .vpt-intake-diagnosis-dialog button.vpt-intake-diagnosis-remove { margin-inline-end: auto; }
 .vpt-intake-diagnosis-dialog button.vpt-intake-diagnosis-apply,
 .vpt-intake-diagnosis-dialog button.vpt-intake-diagnosis-apply:hover:not(:disabled) {
@@ -389,26 +413,42 @@ html.vilda-embedded .vpt-intake-diagnosis-dialog {
   background: var(--vpt-intake-brand) !important;
   color: var(--bg, #fff) !important;
 }
-.vpt-intake-diagnosis-dialog button:disabled { opacity: .5; cursor: default; }
-@media (max-width: 420px) {
+.vpt-intake-diagnosis-dialog button.vpt-intake-diagnosis-apply:disabled {
+  border-color: var(--vpt-intake-line) !important;
+  background: #f2f6f6 !important;
+  color: var(--vpt-intake-muted) !important;
+  opacity: 1;
+  cursor: default;
+}
+@media (max-width: 450px) {
+  .vpt-intake-diagnosis-dialog { --vpt-intake-inset: var(--space-16px); }
   .vpt-intake-diagnosis-heading,
   .vpt-intake-diagnosis-body,
-  .vpt-intake-diagnosis-actions { padding: var(--space-10px) var(--space-12px); }
+  .vpt-intake-diagnosis-actions { padding-block: var(--space-12px); }
+  .vpt-intake-diagnosis-heading { gap: var(--space-10px); }
+  .vpt-intake-diagnosis-body { gap: var(--space-12px); }
+  .vpt-icd-favorites { margin-block-start: var(--space-4px); }
   .vpt-intake-diagnosis-heading .vpt-optional-diagnosis-note { font-size: .8125rem; }
   .vpt-optional-diagnosis-row > button { flex: 1 1 100%; }
-  .vpt-icd-favorites-heading h3 { font-size: .875rem; }
-  .vpt-icd-favorites-empty { padding-block: var(--space-8px); }
+  .vpt-icd-result-row { gap: var(--space-8px); padding-inline: var(--space-6px); }
   .vpt-intake-diagnosis-dialog button.vpt-intake-diagnosis-option {
     grid-template-columns: minmax(3.15rem, max-content) minmax(0, 1fr);
-    gap: var(--space-4px);
-    padding-inline: var(--space-4px);
+    gap: var(--space-8px);
+    padding-inline: 5px;
   }
-  .vpt-intake-diagnosis-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
-  .vpt-intake-diagnosis-dialog .vpt-intake-diagnosis-actions > button {
-    padding-inline: var(--space-6px);
-    font-size: .875rem;
-  }
+  .vpt-intake-diagnosis-actions { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.65fr); }
+  .vpt-intake-diagnosis-dialog .vpt-intake-diagnosis-actions > button { width: 100%; padding-inline: var(--space-6px); }
   .vpt-intake-diagnosis-dialog button.vpt-intake-diagnosis-remove { grid-column: 1 / -1; margin-inline-end: 0; }
+}
+@media (max-width: 360px) {
+  .vpt-icd-favorites-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max-content;
+    column-gap: var(--space-6px);
+  }
+  .vpt-icd-favorites-heading h3 { font-size: .89rem; }
+  .vpt-intake-diagnosis-dialog button.vpt-icd-favorites-back { padding-inline: var(--space-4px); font-size: .79rem; }
+  .vpt-intake-diagnosis-dialog button.vpt-intake-diagnosis-option { grid-template-columns: minmax(0, 1fr); gap: var(--space-4px); }
 }
 @media (forced-colors: active) {
   .vpt-icd-favorite-icon::before,
