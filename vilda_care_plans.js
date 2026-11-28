@@ -38,7 +38,7 @@
       .then(function () { return templateAsset('vilda_care_template_transfer.js?v=1', function () { return !!win.VildaCareTemplateTransfer; }); })
       .then(function () { return Promise.all([
       templateAsset('vilda_care_templates.css?v=4', null, true),
-      templateAsset('vilda_care_templates.js?v=8', function () { return !!win.VildaCareTemplates; })
+      templateAsset('vilda_care_templates.js?v=7', function () { return !!win.VildaCareTemplates; })
     ]); }).catch(function (error) { templateUiPromise = null; throw error; });
     return templateUiPromise;
   }
