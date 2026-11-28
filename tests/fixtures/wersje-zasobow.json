@@ -1293,7 +1293,7 @@
  },
  "vilda_chrome.js": {
   "v": 344,
-  "sha256": "b23b272fc1c4746c3fcea3b5cef7b5482069c80a53d5710d1a83122a3617d940"
+  "sha256": "e8aec69ae957dd5479636f88f97b3dd4dd04d7db5d45820e60a7cba15f0942a0"
  },
  "vilda_clinical_crypto.js": {
   "v": 2,
@@ -1589,11 +1589,11 @@
  },
  "vilda_home_gabinet.css": {
   "v": 15,
-  "sha256": "24f9f7304c8991c3edf5b17015b564630229bd3f71f91f39719202899f064423"
+  "sha256": "4d0c419873eb289aa040a17c72b2f632ebda27b3c224bc5c46f7c7ae384d17b6"
  },
  "vilda_home_gabinet.js": {
   "v": 24,
-  "sha256": "c6160cc92d7625b9fc1252755af89c601eaeeff20b769bb1ae4c9eb56b4505e2"
+  "sha256": "2dca8f78fb5253db633a905956a01b9b0e7d0509cfda3a7c73f2ec4ae6833f4a"
  },
  "vilda_home_gabinet_quick.js": {
   "v": 1,
@@ -1681,7 +1681,7 @@
  },
  "vilda_home_tools_anthropometry.js": {
   "v": 3,
-  "sha256": "a2d0b613d0aa975e69b705f19b5f927ad35437f9ca2fa9280fe57582c1f6caf7"
+  "sha256": "b56670ddaf64d4d9b412f6b6bac3aa6d7d8072c3f6826697b1dfd866a4cd5156"
  },
  "vilda_home_tools_intake.js": {
   "v": 1,
@@ -1737,7 +1737,7 @@
  },
  "vilda_home_workspace.js": {
   "v": 12,
-  "sha256": "30aae90e09f115bacb7a1d704cd349aee5e3f81a46961de471d709f72d04a71c"
+  "sha256": "7e08bc2fc77463e75a2db896aa4ee56ee3bfc6edd2a891182a6de5505955058b"
  },
  "vilda_hormone_lifespan.css": {
   "v": 7,
@@ -2021,11 +2021,11 @@
  },
  "vilda_patients_list.js": {
   "v": 17,
-  "sha256": "84f76b8bed4bf2655b0257b3b64cf2cd14e434fd03ca50a0db463dcec167814b"
+  "sha256": "a7db09aeebf09b5ad44aeec1bdacfd4ed3ef22cadd589ef40059522d6b3c8390"
  },
  "vilda_perinatal_source.js": {
   "v": 5,
-  "sha256": "a210e524fcd5fab75cf4119c9b402cbb7d77a02870cfd39b7cba9bfac9f2ecf0"
+  "sha256": "0c0a6f7d8f4308d8f49f48758f6ec655cb7ba1c848f2a331830a417e3c26c5c3"
  },
  "vilda_persist_runtime.js": {
   "v": 31,
@@ -2205,11 +2205,11 @@
  },
  "vilda_shell.css": {
   "v": 26,
-  "sha256": "cdd8a19e42a754db932de8d7ba5b7ba93300f9101f7efaa1c9d38f5ab7f01306"
+  "sha256": "4b7dd991e0c827f64d7637ed7f6a456edde9b2e1593f20eaebf7b47d6987aa97"
  },
  "vilda_shell.js": {
   "v": 86,
-  "sha256": "10f4f86c9bae917262d0d37a544eb1d840f3dc2e95f822ca5e4f0944d68cafd3"
+  "sha256": "de741fcd41805d1f1ef6dd3efd010c7678ba4dc1659976107b32cdfee7ce3293"
  },
  "vilda_spojnosc_zapisow.js": {
   "v": 3,

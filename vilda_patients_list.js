@@ -1704,11 +1704,15 @@
       const open = button('pt-row-open', null, () => {
         if (!busy && opts.onOpenPatient) opts.onOpenPatient(patient);
       });
-      open.title = 'Otwórz: ' + name; open.setAttribute('aria-label', 'Otwórz kartę: ' + name);
+      const visitName = data.visitHeaderName && data.visitHeaderName !== name
+        ? 'W zapisie wizyty: ' + data.visitHeaderName : '';
+      open.title = 'Otwórz: ' + name;
+      open.setAttribute('aria-label', 'Otwórz kartę: ' + name + (visitName ? '. ' + visitName : ''));
       const info = el('span', 'pt-info'); const nameLine = el('span', 'pt-name');
       nameLine.appendChild(el('span', 'pt-person-name', name));
       if (patient.__ext) nameLine.appendChild(el('span', 'pt-badge', 'spoza bazy'));
       info.appendChild(nameLine);
+      if (visitName) info.appendChild(el('span', 'pt-meta', visitName));
       const metadata = el('span', 'pt-meta');
       if (presentation.birth && presentation.birth !== '—') {
         metadata.appendChild(el('span', 'pt-mobile-birth', (presentation.birthHint === 'tylko rok' ? 'rok ur. ' : 'ur. ') + presentation.birth));

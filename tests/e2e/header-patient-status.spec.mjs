@@ -206,6 +206,10 @@ test('guest shell: Save and Documents keep one line inside 44px actions with fal
 
   const menu = page.locator('aside.sidebar-v2 .sidebar-inner');
   await expect(menu).toBeVisible();
+  await expect(menu.locator('.chrome-menu-save')).toHaveText('Zapisz dane');
+  await page.locator('#vildaHeaderSearchBtn').click();
+  await expect(page.locator('.vilda-tip').last()).toHaveText('Zaloguj się, aby wyszukiwać wpisy pacjentów.');
+  await expect(page.locator('.vgs')).toHaveCount(0);
   const actions = menu.locator('.chrome-menu-save, .chrome-menu-documents');
   await expect(actions).toHaveCount(2);
   const fonts = ['Arial, sans-serif', '"DejaVu Sans", sans-serif', 'system-ui'];

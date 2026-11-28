@@ -45,16 +45,13 @@
     }
     return isCurrent();
   }
-  function nativeAction(id, label, options = {}) {
-    const control = () => options.selector ? byId(id)?.querySelector(options.selector) : byId(id);
-    const initial = control();
+  function nativeAction(id, label) {
+    const initial = byId(id);
     return {
       label,
-      href: initial?.localName === 'a' ? initial.href : null,
-      closeBefore: options.closeBefore,
       disabled: !initial || initial.disabled === true,
       run(isCurrent) {
-        const node = control();
+        const node = byId(id);
         if (!node || node.disabled || !isCurrent()) return false;
         node.click();
         return true;
@@ -112,7 +109,9 @@
     view.input.appendChild(label);
   }
 
-  function renderWfh(draft, { document: doc }) {
+  function renderWfh(draft, view) {
+    const doc = view.document;
+    view.coleHref = null;
     const root = element(doc, 'div', 'vhome-tool-anthropometry');
     const result = wfhResult(draft);
     if (result.assessment && !result.severity) result.severity = 'normal';
@@ -135,7 +134,9 @@
       section.appendChild(info);
       if (cole.bannerHtml) {
         const banner = setResult(element(doc, 'div'), cole.bannerHtml, 'cole-diagnostics');
-        banner.querySelector('a')?.remove();
+        const link = banner.querySelector('a[href]');
+        view.coleHref = link?.getAttribute('href') || null;
+        link?.remove();
         section.appendChild(banner);
       }
     } else {
@@ -156,9 +157,18 @@
     status: draft => draft && (draft.weight && draft.height ? 'Dane z bieżącej wizyty' : 'Uzupełnij główny formularz'),
     apply: (draft, isCurrent) => wfhResult(draft).showSource && ['imid', 'who'].includes(draft.source)
       && applyValues([['wfhNormsSource', draft.source, 'change']], isCurrent),
-    actions: draft => coleResult(draft)?.bannerHtml ? [nativeAction('coleObesityKidsBanner', 'Otwórz panel diagnostyczny', {
-      selector: 'a[href]', closeBefore: true,
-    })] : [],
+    actions: (_draft, view) => {
+      const href = view.coleHref;
+      if (!href) return [];
+      return [{ label: 'Otwórz panel diagnostyczny', href: new URL(href, d.baseURI).href, closeBefore: true,
+        run(isCurrent) {
+          if (!isCurrent()) return;
+          const shell = w.parent !== w && w.parent.VildaShell;
+          if (shell) shell.navigate(shell.keyForHref(href), true, href);
+          else w.location.assign(href);
+        },
+      }];
+    },
   });
 
   function readWhr() {

@@ -1,24 +1,15 @@
 import { expect, test } from '@playwright/test';
-import { prepareGabinet, choosePatient } from '../support/gabinet-patient-fixture.mjs';
-import { fictionalPatient } from '../support/centile-live-fixture.mjs';
+import { prepareGabinet, startAnonymousMeasurement } from '../support/gabinet-patient-fixture.mjs';
 
 for (const person of [{ age: 12, sex: 'F', height: 150, weight: 60 }, { age: 42, sex: 'M', height: 178, weight: 108 }]) {
   test('Gabinet pokazuje strategię i wskazówkę odpowiednią dla wieku ' + person.age, async ({page}) => {
     test.setTimeout(180_000);
     const {frame} = await prepareGabinet(page);
-    const data = fictionalPatient({firstName:'Fikcyjny Dietetyczny', ...person});
-    const id = await frame.evaluate(async payload => {
-      const patientId = crypto.randomUUID();
-      payload.visit = VildaVisitContext.create({patientId, clinicalDateISO:'2026-06-17'});
-      await VildaVault.savePatient(payload, {patientId, dedup:false});
-      return patientId;
-    }, data);
-    await choosePatient(frame, 'Dietetyczny');
-    const header = frame.locator('#vhomeGabinetHeader');
-    await header.getByRole('tab', {name:'Analiza', exact:true}).click();
-    await header.getByRole('button', {name:'Opcje', exact:true}).click();
-    await header.getByRole('button', {name:/^Edytuj wizytę z /}).click();
-    await expect.poll(() => frame.evaluate(id => VildaHomeEncounter.state(id).mode, id), {timeout:30_000}).toBe('edit');
+    await startAnonymousMeasurement(frame);
+    for (const [field, value] of Object.entries({firstName:'Fikcyjny', lastName:'Dietetyczny', age:person.age, ageMonths:0, height:person.height, weight:person.weight})) {
+      await frame.locator('#' + field).fill(String(value));
+    }
+    await frame.locator('#sex').selectOption(person.sex);
     await frame.locator('[data-home-diet-open="energy"]').click();
     const dialog = frame.getByRole('dialog', {name:'Zalecenia dietetyczne', exact:true});
     await dialog.getByRole('tab', {name:'Plan żywieniowy', exact:true}).click();

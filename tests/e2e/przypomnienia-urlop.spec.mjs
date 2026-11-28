@@ -1,3 +1,6 @@
+import { fixturePreferences } from '../support/centile-live-fixture.mjs';
+import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
+import { openReminders } from '../support/reminders-header-fixture.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 
 // PR 11 (zgłoszenie właściciela 2026-09-03) — nieobecność lekarza („Urlop”) nie jest przypomnieniem.
@@ -12,6 +15,8 @@ import { expect, test } from '../support/test-czas.mjs';
 // Zmierzone przed poprawką: karta „Przypomnienia 3 · Zaległe 1 (Urlop wczoraj) · Dziś 2
 // (pacjent + Urlop dziś)”, odznaka data-count="3", Terminarz „⚠ Zaległe: 1 wydarzenie — Urlop”,
 // a modal pokazywał tylko jeden wiersz — czyli licznik i lista mówiły co innego.
+
+const previousCardTest = test.extend({baseURL:withPreviousHomeRelease});
 
 const HASLO = 'E2e#Urlop!2026guard';
 
@@ -75,7 +80,7 @@ async function zasiej(page) {
   });
 }
 
-test('karta „Przypomnienia” i odznaka dzwoneczka pomijają dni urlopu', async ({ page }) => {
+previousCardTest('karta „Przypomnienia” i odznaka dzwoneczka pomijają dni urlopu', async ({ page }) => {
   await otworz(page, '/index.html');
   await zasiej(page);
 
@@ -134,6 +139,23 @@ test('karta „Przypomnienia” i odznaka dzwoneczka pomijają dni urlopu', asyn
   ).map((r) => r.textContent.replace(/\s+/g, ' ').trim()));
   expect(wiersze.length, 'modal bez zmian: jeden wiersz').toBe(1);
   expect(wiersze[0]).toContain('Jan Kontrolny');
+});
+
+test('globalne Przypomnienia i odznaka pomijają miniony urlop', async ({page}) => {
+  await fixturePreferences(page);
+  await otworz(page, '/index.html');
+  await zasiej(page);
+  await page.reload({waitUntil:'load'});
+  await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady());
+  const bell = page.locator('#vildaRemindersBtn');
+  await expect(bell).toHaveAttribute('data-count','1');
+  await expect(bell).toHaveAttribute('aria-label','1 przypomnienie do sprawdzenia');
+  const workspace = await openReminders(page);
+  await expect(workspace.locator('[data-filter=overdue] .vb22-count')).toHaveText('0');
+  const rows = workspace.locator('.vilda-reminders-row');
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText('Jan Kontrolny');
+  await expect(workspace).not.toContainText('Urlop');
 });
 
 test('panel „⚠ Zaległe" w Terminarzu nie traktuje minionego urlopu jak zaległości', async ({ page }) => {

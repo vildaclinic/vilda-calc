@@ -1,7 +1,6 @@
-import { showRestoredAnalysis, startAnonymousMeasurement } from '../support/gabinet-patient-fixture.mjs';
 import { expect, test } from '@playwright/test';
 import { createFictionalVault, fictionalPatient, loadPatient, shellFrame, readyForPatient } from '../support/centile-live-fixture.mjs';
-import { prepareGabinet, choosePatient } from '../support/gabinet-patient-fixture.mjs';
+import { prepareGabinet, choosePatient, showRestoredAnalysis, startAnonymousMeasurement } from '../support/gabinet-patient-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' } });

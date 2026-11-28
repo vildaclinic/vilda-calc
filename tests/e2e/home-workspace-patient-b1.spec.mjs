@@ -113,6 +113,12 @@ async function closeCard(frame) {
   await expect(frame.locator(NATIVE)).toBeHidden();
 }
 async function geometry(frame, selector = DIALOG) {
+  // Native sheets animate their own transform on opening, including the
+  // compact treatment editor. Measure the final frame after that animation.
+  await frame.locator(selector).evaluate(async node => {
+    const opening = node.getAnimations().filter(animation => animation.animationName === 'vhome-window-open');
+    await Promise.all(opening.map(animation => animation.finished));
+  });
   const measure = () => frame.locator(selector).evaluate(node => {
     const box = node.getBoundingClientRect();
     // Overlay and classic scrollbars resolve 100vw differently while the

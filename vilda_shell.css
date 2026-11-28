@@ -273,11 +273,11 @@ html.vilda-pane-auth-open .desktop-layout>.sidebar {
   }
   /* The Gabinet Start pane uses all space beside the navigation. Other routes
      can still use the summary supplied by the Start pane. */
-  html.vilda-route-start:is(.vilda-gabinet-shell,:has(.app-pane[data-vhome-workspace]:not([hidden]))):not(.vilda-phone,.vilda-pane-auth-open) body.has-sidebar > .desktop-layout {
+  html.vilda-route-start:has(.app-pane[data-vhome-workspace]:not([hidden])):not(.vilda-phone,.vilda-pane-auth-open) body.has-sidebar > .desktop-layout {
     grid-template-columns: var(--chrome-sidebar-width) minmax(0, 1fr);
     padding-inline-end: var(--chrome-form-gap,var(--space-12px))
   }
-  html.vilda-route-start:is(.vilda-gabinet-shell,:has(.app-pane[data-vhome-workspace]:not([hidden]))) #vildaShellDecor {
+  html.vilda-route-start:has(.app-pane[data-vhome-workspace]:not([hidden])) #vildaShellDecor {
     display: none
   }
 }

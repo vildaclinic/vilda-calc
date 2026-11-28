@@ -129,7 +129,11 @@ for (const strona of ['/index.html', '/docpro.html']) {
     await page.waitForLoadState('load');
     // Returning from the standalone database intentionally opens Start. Keep
     // the DocPro variant exercising DocPro's own measurement/note integration.
-    if (strona !== '/index.html') await page.goto(strona, { waitUntil: 'load' });
+    if (strona !== '/index.html') {
+      await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady());
+      await page.evaluate(() => window.VildaDataImportExport.whenInitialMainSessionRestoreSettled());
+      await page.goto(strona, {waitUntil:'load'});
+    }
     await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady()
       && window.VildaProAccess && !document.documentElement.classList.contains('vilda-auth-locked'));
     await expect(page).toHaveURL(new RegExp(strona.replace('.', '\\.') + '(?:[?#]|$)'));

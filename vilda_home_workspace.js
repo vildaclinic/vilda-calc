@@ -263,6 +263,7 @@
     var status = button.querySelector('.vhome-shortcut-status');
     if (!status) {
       status = decorateShortcut(button, 'pokwitaniowe', 'vhomePubertyShortcutStatus');
+      button.setAttribute('aria-controls', 'vhomePubertyDialog');
     }
     // Reuse the native, date-aware wording: an earlier or incompatible exam
     // must never look like a current examination just to fit the shortcut.
@@ -270,11 +271,7 @@
     var summary = nativeSummary ? nativeSummary.textContent : '';
     status.textContent = summary && summary !== 'Nie oceniono stadium'
       ? summary : 'Nie uzupełniono';
-    var guest = w.VildaGuestMode === true;
-    button.setAttribute('aria-controls', guest ? 'tannerStageWrap' : 'vhomePubertyDialog');
-    if (guest) button.removeAttribute('aria-haspopup');
-    else button.setAttribute('aria-haspopup', 'dialog');
-    button.setAttribute('aria-expanded', String(guest ? byId('tannerStageWrap').style.display !== 'none' : !!(pubertyDialog && pubertyDialog.open)));
+    button.setAttribute('aria-expanded', String(!!(pubertyDialog && pubertyDialog.open)));
     return true;
   }
   var pubertyFields = [
@@ -448,8 +445,7 @@
     return dialog;
   }
   function openPuberty() {
-    // Guests edit the local assessment in the native panel, without a vault.
-    if (!started || w.VildaGuestMode === true) return false;
+    if (!started) return false;
     if (pubertyDialog && pubertyDialog.open) return true;
     var snapshot;
     try { snapshot = pubertySnapshot(); } catch (_) { snapshot = null; }
@@ -515,11 +511,13 @@
   // The accepted patient workspace belongs to an unlocked PRO account.
   // All editions use the same boot flags and Vault format. Keep the native
   // calculator in place until the account can actually enter the Gabinet.
-  let returningToCalculator = false;
+  let returningToCalculator = false, originalAccount = null, basicNotice = null;
   function accountChanged() {
     const auth = w.VildaAuthUI, vault = w.VildaVault;
-    if (w.__VILDA_HOME_GABINET_PREVIEW__ !== true || w.VildaHomeGabinet?.isAvailable()) {
+    if (w.__VILDA_HOME_GABINET_PREVIEW__ !== true || w.VildaHomeGabinet?.isAvailable?.()) {
       returningToCalculator = false;
+      basicNotice?.remove();
+      basicNotice = null;
       start();
       return;
     }
@@ -528,18 +526,35 @@
     // before rebuilding the document, including when the same user unlocks.
     const guest = auth.isGuestMode?.() || w.VildaGuestMode === true;
     const basic = vault?.isUnlocked?.() && w.VildaProAccess && !w.VildaProAccess.hasAccess();
-    if (guest || basic) {
+    if (!guest && !basic) return;
+    const newAccount = (vault?.getCurrentUser?.()?.userId || null) !== originalAccount;
+    const decision = w.VildaSaveStatusIndicator?.getCurrentDecision?.();
+    const idle = decision?.ready && decision.state === 'hidden' && !currentPatientId() &&
+      !d.querySelector('dialog[open], .vilda-patient-note-editor-overlay') &&
+      !w.VildaDataImportExport?.isSaveUserDataPending?.();
+    if (guest || newAccount || idle) {
       returningToCalculator = true;
-      // Native beforeunload retains its ordinary unsaved-work decision.
       w.location.reload();
+      return;
+    }
+    // Expiring an entitlement does not authorize discarding a measurement or
+    // interrupting its save. Let the clinician finish in this same document.
+    if (!basicNotice) {
+      basicNotice = element('p', 'vhome-basic-notice', 'Dostęp PRO wygasł. ');
+      const reopen = element('button', '', 'Otwórz kalkulator podstawowy');
+      reopen.type = 'button';
+      reopen.addEventListener('click', () => w.location.reload());
+      basicNotice.append(reopen);
+      byId('calcForm').before(basicNotice);
     }
   }
 
   function start() {
-    if (started || (w.__VILDA_HOME_GABINET_PREVIEW__ === true && !w.VildaHomeGabinet?.isAvailable())) return;
+    if (started || (w.__VILDA_HOME_GABINET_PREVIEW__ === true && !w.VildaHomeGabinet?.isAvailable?.())) return;
     var form = byId('calcForm'), card = d.querySelector('#userSection fieldset.user-card');
     if (!form || !card || !byId('clearAllDataBtn')) return;
     started = true;
+    originalAccount = w.VildaVault?.getCurrentUser?.()?.userId || null;
     setupUnspecifiedSex();
     d.documentElement.classList.add('vilda-home-workspace');
     refreshDeviceLayout();
@@ -634,7 +649,6 @@
     var nativePubertySummary = byId('pubertyAssessmentSummary');
     if (nativePubertySummary) new w.MutationObserver(function () { refreshPubertyShortcut(); })
       .observe(nativePubertySummary, { childList: true, characterData: true, subtree: true });
-    d.addEventListener('vilda:guest-mode-changed', refreshPubertyShortcut);
     content.appendChild(extras);
     appendExisting(content, ['loadDataMessage']);
     actions = element('div', 'vhome-form-actions');
@@ -676,7 +690,7 @@
     decorateShortcut: decorateShortcut, getDeviceViewportWidth: getDeviceViewportWidth });
   if (w.__VILDA_HOME_GABINET_PREVIEW__ === true) {
     for (const event of ['vilda:auth-boot-settled', 'vilda:auth-hidden', 'vilda:auth-loaded',
-      'vilda:guest-mode-changed', 'vilda:session-changed', 'vildaProAccessChanged',
+      'vilda:guest-mode-changed', 'vilda:session-changed', 'vilda:user-state-cleared', 'vildaProAccessChanged',
       'vilda:initial-main-session-restore-settled']) d.addEventListener(event, accountChanged);
   }
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', accountChanged, { once: true });

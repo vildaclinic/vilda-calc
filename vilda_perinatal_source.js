@@ -124,7 +124,7 @@
     if (!patientId) return null;
     try {
       var panel = w.VildaPanelPacjent, loaded = w.lastLoadedData;
-      if (w.sessionStorage.getItem('vildaCurrentPatientId') !== patientId ||
+      if (!w.VildaVault?.isUnlocked?.() || w.sessionStorage.getItem('vildaCurrentPatientId') !== patientId ||
           !panel || panel.nieaktualny() || panel.wlasciciel() !== patientId) return null;
       var restored = w.VildaDataImportExport?.getRestoredVisitReference?.(patientId);
       if (restored) return restored;

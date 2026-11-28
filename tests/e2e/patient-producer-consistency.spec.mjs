@@ -1,3 +1,4 @@
+import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { createFictionalVault, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { computeSga, reloadSavedSga, SGA_INPUT } from '../support/karta-pacjenta-sga.mjs';
@@ -1262,9 +1263,9 @@ test('anonymous UI/F5 first Save adopts intake before another calculation; manua
   expect(await vaultRecords(page, fixture.ids)).toEqual(recordsBefore);
 });
 
-test('anonymous JSON import and confirmed Restore preserve first-Save history scope and native Add', async ({ page }) => {
-  const fixture = await createFictionalVault(page, {pro:false});
-  expect(await page.evaluate(() => window.VildaProAccess.hasAccess())).toBe(false);
+async function importFirstSave(page, pro) {
+  const fixture = await createFictionalVault(page, {pro});
+  expect(await page.evaluate(() => window.VildaProAccess.hasAccess())).toBe(pro);
   const recordsBefore = await vaultRecords(page, fixture.ids);
   const imported = structuredClone(fixture.patients.a);
   imported.name = 'Fikcyjny Anonimowy Import'; imported.user.firstName = 'Anonimowy Import';
@@ -1280,8 +1281,11 @@ test('anonymous JSON import and confirmed Restore preserve first-Save history sc
       { applyLoadedData: window.applyLoadedData, onLoaded: resolve, onError: reject });
   }), imported);
   await readyForPatient(page);
-  page.once('dialog', dialog => dialog.accept());
-  await page.getByRole('button', { name: 'Odtwórz zapisany stan', exact: true }).click();
+  const [confirmation] = await Promise.all([
+    page.waitForEvent('dialog').then(async dialog => { const text = dialog.message(); await dialog.accept(); return text; }),
+    page.getByRole('button', { name: 'Odtwórz zapisany stan', exact:true }).press('Enter'),
+  ]);
+  expect(confirmation).toContain('przywrócić zapisany stan');
   await expect(page.locator('#height')).toHaveValue('158'); await readyForPatient(page);
   expect(await firstSaveProducerScope(page)).toMatchObject({ patientId: null, historyScope: true });
   const before = await currentHistories(page);
@@ -1300,12 +1304,28 @@ test('anonymous JSON import and confirmed Restore preserve first-Save history sc
   expect(saved.snapshot.payload.intake.history).toEqual(before.intake);
   const newRecord = await page.evaluate(id => window.VildaVault.getPatient(id), saved.receipt.patientId);
   const savedReference = await reference(page);
-  if (!await page.locator('#advMeasurements').isVisible()) await page.locator('#toggleAdvancedGrowth').click();
-  const count = await page.locator('#advMeasurements .measure-row').count();
-  await page.locator('#advAddMeasurementBtn').click();
-  await expect(page.locator('#advMeasurements .measure-row')).toHaveCount(count + 1);
+  return {saved, newRecord, savedReference, before, fixture, recordsBefore};
+}
+
+test('anonymous JSON import on the basic account preserves three independent histories and first-Save ownership', async ({page}) => {
+  const {saved, newRecord, savedReference, before, fixture, recordsBefore} = await importFirstSave(page, false);
   expect(await currentHistories(page)).toEqual(before);
   expect(await reference(page)).toBe(savedReference);
   expect(await page.evaluate(id => window.VildaVault.getPatient(id), saved.receipt.patientId)).toEqual(newRecord);
   expect(await vaultRecords(page, fixture.ids)).toEqual(recordsBefore);
+});
+
+test.describe('Natywny edytor wzrostu na dawnej stronie głównej PRO', () => {
+  test.use({baseURL:withPreviousHomeRelease});
+  test('anonymous JSON import and confirmed Restore preserve first-Save history scope and native Add', async ({page}) => {
+    const {saved, newRecord, savedReference, before, fixture, recordsBefore} = await importFirstSave(page, true);
+    if (!await page.locator('#advMeasurements').isVisible()) await page.locator('#toggleAdvancedGrowth').click();
+    const count = await page.locator('#advMeasurements .measure-row').count();
+    await page.locator('#advAddMeasurementBtn').click();
+    await expect(page.locator('#advMeasurements .measure-row')).toHaveCount(count + 1);
+    expect(await currentHistories(page)).toEqual(before);
+    expect(await reference(page)).toBe(savedReference);
+    expect(await page.evaluate(id => window.VildaVault.getPatient(id), saved.receipt.patientId)).toEqual(newRecord);
+    expect(await vaultRecords(page, fixture.ids)).toEqual(recordsBefore);
+  });
 });

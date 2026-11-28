@@ -1,3 +1,4 @@
+import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { expect, test } from '@playwright/test';
 import { createFictionalVault, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 
@@ -48,45 +49,48 @@ async function openFull(page) {
   const workspace = page.locator(WORKSPACE); await expect(workspace).toBeVisible(); return workspace;
 }
 
-test('A9 actual desktop inline headers survive embedded-page styles and Search finds completed matters beyond the first page', async ({ page }) => {
-  const created = await seed(page);
-  for (const embedded of [false, true]) {
-    let frame = page;
-    if (embedded) {
-      await page.goto('/app.html#/start'); frame = await shellFrame(page); await readyForPatient(frame);
-      await expect(page.locator('body > header')).toBeVisible();
-      expect((await page.locator('body > header').boundingBox()).height).toBeGreaterThan(40);
-      await expect(frame.locator('body > header')).toBeHidden();
+test.describe('Nagłówek globalnej karty w poprzedniej wersji', () => {
+  test.use({baseURL: withPreviousHomeRelease});
+  test('A9 actual desktop inline headers survive embedded-page styles and Search finds completed matters beyond the first page', async ({ page }) => {
+    const created = await seed(page);
+    for (const embedded of [false, true]) {
+      let frame = page;
+      if (embedded) {
+        await page.goto('/app.html#/start'); frame = await shellFrame(page); await readyForPatient(frame);
+        await expect(page.locator('body > header')).toBeVisible();
+        expect((await page.locator('body > header').boundingBox()).height).toBeGreaterThan(40);
+        await expect(frame.locator('body > header')).toBeHidden();
+      }
+      const card = frame.locator('#remindersInline');
+      await expect(card.locator('.vb22-row:not(.vgs-row)')).toHaveCount(created.notes.active.length);
+      const inputBox = await frame.locator('#userSection').boundingBox(), cardBox = await card.boundingBox();
+      expect(cardBox.x, 'the reminder card is in the real second column').toBeGreaterThan(inputBox.x + inputBox.width - 2);
+      const heading = card.locator('.vb22-head h2'), tabs = card.locator('.vb22-tabs');
+      await expect(heading).toHaveText('Przypomnienia'); await expect(heading).toBeVisible();
+      const headingBox = await heading.boundingBox(), tabsBox = await tabs.boundingBox();
+      expect(headingBox.height).toBeGreaterThan(15); expect(headingBox.y).toBeGreaterThanOrEqual(cardBox.y);
+      expect(headingBox.y + headingBox.height).toBeLessThanOrEqual(tabsBox.y + 1);
+      for (const name of ['Dodaj przypomnienie', 'Powiększ Przypomnienia']) {
+        const hit = await hittable(card.getByRole('button', { name, exact: true }));
+        expect(hit.inViewport).toBe(true); expect(hit.hit).toBe(true);
+      }
+      await card.locator('[data-tab=search]').click();
+      const global = card.locator('.vgs');
+      await global.getByRole('combobox', { name: 'Stan spraw', exact: true }).selectOption('completed');
+      await expect(global.locator('.vgs-row')).toHaveCount(50);
+      const visible = new Set(await global.locator('[data-search-id]').evaluateAll(nodes => nodes.map(node => node.dataset.searchId)));
+      const beyondFirstPage = created.notes.history.find(note => !visible.has('note:' + note.id)); expect(beyondFirstPage).toBeTruthy();
+      const search = global.getByRole('searchbox', { name: 'Szukaj we wszystkich pacjentach i sprawach', exact: true }); await expect(search).toBeVisible();
+      await search.fill(beyondFirstPage.title);
+      await expect(global.locator('.vgs-row')).toHaveCount(1);
+      await expect(global.locator(`[data-search-id="note:${beyondFirstPage.id}"]`)).toBeVisible();
+      await card.getByRole('button', { name: 'Powiększ Przypomnienia', exact: true }).click();
+      await expect(page.locator(WORKSPACE)).toBeVisible();
+      await expect(page.locator(WORKSPACE).locator('[data-tab=search]')).toHaveAttribute('aria-pressed', 'true');
+      await page.locator(WORKSPACE).getByRole('button', { name: 'Zamknij Przypomnienia', exact: true }).click();
+      await expect(heading).toBeVisible();
     }
-    const card = frame.locator('#remindersInline');
-    await expect(card.locator('.vb22-row:not(.vgs-row)')).toHaveCount(created.notes.active.length);
-    const inputBox = await frame.locator('#userSection').boundingBox(), cardBox = await card.boundingBox();
-    expect(cardBox.x, 'the reminder card is in the real second column').toBeGreaterThan(inputBox.x + inputBox.width - 2);
-    const heading = card.locator('.vb22-head h2'), tabs = card.locator('.vb22-tabs');
-    await expect(heading).toHaveText('Przypomnienia'); await expect(heading).toBeVisible();
-    const headingBox = await heading.boundingBox(), tabsBox = await tabs.boundingBox();
-    expect(headingBox.height).toBeGreaterThan(15); expect(headingBox.y).toBeGreaterThanOrEqual(cardBox.y);
-    expect(headingBox.y + headingBox.height).toBeLessThanOrEqual(tabsBox.y + 1);
-    for (const name of ['Dodaj przypomnienie', 'Powiększ Przypomnienia']) {
-      const hit = await hittable(card.getByRole('button', { name, exact: true }));
-      expect(hit.inViewport).toBe(true); expect(hit.hit).toBe(true);
-    }
-    await card.locator('[data-tab=search]').click();
-    const global = card.locator('.vgs');
-    await global.getByRole('combobox', { name: 'Stan spraw', exact: true }).selectOption('completed');
-    await expect(global.locator('.vgs-row')).toHaveCount(50);
-    const visible = new Set(await global.locator('[data-search-id]').evaluateAll(nodes => nodes.map(node => node.dataset.searchId)));
-    const beyondFirstPage = created.notes.history.find(note => !visible.has('note:' + note.id)); expect(beyondFirstPage).toBeTruthy();
-    const search = global.getByRole('searchbox', { name: 'Szukaj we wszystkich pacjentach i sprawach', exact: true }); await expect(search).toBeVisible();
-    await search.fill(beyondFirstPage.title);
-    await expect(global.locator('.vgs-row')).toHaveCount(1);
-    await expect(global.locator(`[data-search-id="note:${beyondFirstPage.id}"]`)).toBeVisible();
-    await card.getByRole('button', { name: 'Powiększ Przypomnienia', exact: true }).click();
-    await expect(page.locator(WORKSPACE)).toBeVisible();
-    await expect(page.locator(WORKSPACE).locator('[data-tab=search]')).toHaveAttribute('aria-pressed', 'true');
-    await page.locator(WORKSPACE).getByRole('button', { name: 'Zamknij Przypomnienia', exact: true }).click();
-    await expect(heading).toBeVisible();
-  }
+  });
 });
 
 test('A9 full desktop search stays fixed while the active and historical lists scroll in index, DocPro and the shell', async ({ page }) => {
@@ -185,5 +189,29 @@ test('A9 the add form has a reachable sticky cancel cross and both cancellation 
     await expect(workspace.locator('[data-filter=overdue]')).toHaveAttribute('aria-pressed', 'true');
     await expect(workspace.getByRole('searchbox', { name: SEARCH, exact: true })).toHaveValue(original.title);
     expect(await created.frame.evaluate(id => window.VildaVault.listPatientNotesForPatient(id), created.ids.a)).toEqual(before);
+  }
+});
+
+
+test('Gabinet odnajduje zakończoną sprawę spoza pierwszej strony w samodzielnej stronie i powłoce', async ({page}) => {
+  const created = await seed(page);
+  for (const route of ['/index.html', '/app.html#/start']) {
+    await page.goto(route);
+    const frame = route.startsWith('/app') ? await shellFrame(page) : page;
+    await readyForPatient(frame);
+    const workspace = await openFull(page);
+    await expect(workspace.locator('.vb22-row:not(.vgs-row)')).toHaveCount(created.notes.active.length);
+    await workspace.locator('[data-tab=search]').click();
+    const search = workspace.locator('.vgs');
+    await search.getByRole('combobox', {name: 'Stan spraw', exact: true}).selectOption('completed');
+    const rows = search.locator('.vgs-row');
+    await expect(rows).toHaveCount(50);
+    const firstPage = new Set(await rows.evaluateAll(nodes => nodes.map(node => node.dataset.searchId)));
+    const missing = created.notes.history.find(note => !firstPage.has('note:' + note.id));
+    expect(missing).toBeTruthy();
+    await search.getByRole('searchbox', {name: 'Szukaj we wszystkich pacjentach i sprawach', exact: true}).fill(missing.title);
+    await expect(rows).toHaveCount(1);
+    await expect(rows).toHaveAttribute('data-search-id', 'note:' + missing.id);
+    await workspace.getByRole('button', {name: 'Zamknij Przypomnienia', exact: true}).click();
   }
 });

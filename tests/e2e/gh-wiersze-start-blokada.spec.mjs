@@ -1,4 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { otworzPomiaryWzrostu, wczytajWizyteWzrostowa } from '../support/gabinet-gh-wzrost.mjs';
 
 // P-GH-BLOKADA (U1, 2026-09-30). Wiersz punktu terapii GH w karcie „Zaawansowane obliczenia wzrostowe”
 // i jego lustro w tabeli „Szacowane spożycie” (strona główna) są projekcją punktu z monitora leczenia GH.
@@ -55,44 +56,13 @@ async function gotowa(page) {
 }
 
 async function pacjentkaZPunktem(page) {
-  await page.fill('#lastName', 'Probna');
-  await page.fill('#firstName', 'Alicja');
-  await page.evaluate(() => {
-    const set = (id, v) => {
-      const e = document.getElementById(id);
-      e.value = v;
-      e.dispatchEvent(new Event('input', { bubbles: true }));
-      e.dispatchEvent(new Event('change', { bubbles: true }));
-    };
-    set('age', '14'); set('ageMonths', '0'); set('sex', 'F'); set('height', '148.5'); set('weight', '50.5');
-    if (typeof window.update === 'function') window.update();
+  const name = 'Probna Alicja';
+  await wczytajWizyteWzrostowa(page, {
+    name, user: { lastName: 'Probna', firstName: 'Alicja', age: 14, ageMonths: 0, sex: 'F', height: 148.5, weight: 50.5 },
+    advanced: { name, data: { name, sex: 'F', currentAgeMonths: 168, currentHeight: 148.5,
+      currentWeight: 50.5, measurements: [{ ageMonths: 132, height: 123.9, weight: 35 }] } },
+    ghTherapyPoints: [PUNKT],
   });
-  await page.waitForSelector('#toggleAdvancedGrowth[data-vilda-advanced-growth-toggle-attached="true"]', { state: 'attached' });
-  await expect(page.locator('#toggleAdvancedGrowth')).toBeEnabled();
-  await page.evaluate(() => {
-    const t = document.getElementById('toggleAdvancedGrowth');
-    const f = document.getElementById('advancedGrowthForm');
-    if (f && getComputedStyle(f).display !== 'none') return;
-    if (t) t.click();
-  });
-  await expect(page.locator('#advancedGrowthForm')).toBeVisible({ timeout: 10000 });
-  await page.waitForSelector('#advMeasurements .measure-row', { state: 'attached', timeout: 10000 });
-  await page.evaluate(() => {
-    const w = document.querySelector('#advMeasurements .measure-row');
-    const set = (sel, v) => {
-      const e = w.querySelector(sel);
-      e.value = v;
-      e.dispatchEvent(new Event('input', { bubbles: true }));
-      e.dispatchEvent(new Event('change', { bubbles: true }));
-    };
-    set('.adv-age-years', '11'); set('.adv-age-months', '0'); set('.adv-height', '123.9'); set('.adv-weight', '35');
-    window.calculateGrowthAdvanced();
-  });
-  // Punkt terapii wchodzi tak, jak wprowadza go monitor leczenia GH.
-  await page.evaluate((p) => {
-    window.VildaPersistence.writeModuleJSON('GH_THERAPY_POINTS', [p], { force: true });
-    window.ghTherapyPoints = [p];
-  }, PUNKT);
   await page.evaluate(() => window.importTherapyPointsToAdvancedGrowth());
   await expect(wierszGhKarty(page)).toHaveCount(1);
   await expect(lustroGh(page)).toHaveCount(1);
@@ -124,6 +94,15 @@ test('A: pola i × wiersza punktu GH w karcie zaawansowanej są zablokowane; wie
   test.setTimeout(120_000);
   await otworz(page);
   await pacjentkaZPunktem(page);
+  const dialog = await otworzPomiaryWzrostu(page);
+  const source = await page.locator('#advMeasurements .measure-row').evaluateAll((rows, id) =>
+    rows.findIndex(row => row.getAttribute('data-gh-id') === id), PUNKT.id);
+  const punkt = dialog.locator(`[data-growth-source-index="${source}"]`);
+  const pola = punkt.locator('[data-growth-history-field]');
+  await expect(pola).toHaveCount(5);
+  for (const pole of await pola.all()) await expect(pole).toBeDisabled();
+  await expect(punkt.getByRole('button', { name: 'Usuń pomiar', exact: true })).toBeDisabled();
+  await expect(dialog.getByRole('button', { name: 'Zobacz w DocPro', exact: true })).toBeVisible();
   const gh = wierszGhKarty(page);
   for (const s of POLA_KARTY) await expect(gh.locator(s), s).toBeDisabled();
   await expect(gh.locator('.remove-measure')).toBeDisabled();
@@ -140,6 +119,16 @@ test('B: lustro punktu GH w tabeli spożycia jest tylko do odczytu, × zablokowa
   test.setTimeout(120_000);
   await otworz(page);
   await pacjentkaZPunktem(page);
+  const toggle = page.locator('#vhomeOtherToolsToggle');
+  if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click();
+  await page.locator('[data-home-tool="intake"]').click();
+  const tabela = page.locator('#vhomeToolDialog').frameLocator('iframe[data-home-tool-draft]');
+  const punkt = tabela.locator('.vhome-tool-intake-row').filter({ hasText: 'Pomiar z leczenia GH' });
+  await expect(punkt).toHaveCount(1);
+  const pola = punkt.locator('input');
+  await expect(pola).toHaveCount(4);
+  for (const pole of await pola.all()) await expect(pole).toBeDisabled();
+  await expect(punkt.getByRole('button')).toHaveCount(0);
   const lustro = lustroGh(page);
   for (const s of POLA_TABELI) {
     await expect(lustro.locator(s), s).not.toBeEditable();

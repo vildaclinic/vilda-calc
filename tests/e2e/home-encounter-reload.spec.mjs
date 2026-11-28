@@ -42,7 +42,7 @@ test('F5 preserves the working measurements, visit and writable revision for a n
     await expect.poll(state).toMatchObject({ mode, busy: false, visitId: workingId,
       snapshotId: opened.snapshotId, revision: opened.revision });
     await expect(page.locator('#weight')).toHaveValue(String(kg));
-    const save = header.getByRole('button', { name: 'Zapisz wizytę', exact: true });
+    const save = header.getByRole('button', { name: mode === 'edit' ? 'Zapisz zmiany' : 'Zapisz wizytę', exact: true });
     await expect(save).toBeEnabled();
     await save.click();
     await expect.poll(async () => (await rows()).find(row => row.visitId === workingId)?.payload.user.weight).toBe(kg);

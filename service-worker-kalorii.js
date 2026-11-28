@@ -7456,8 +7456,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-4f3237464c65.json",
-  "sha256": "4f3237464c65ce02966e06963628c73e4d428b91d557c9eea8b49683ee84c4c1",
+  "url": "/runtime/visit-ui-precache/precache-a72594f8a906.json",
+  "sha256": "a72594f8a906053a82f1e9123646c258f6151397917650f7a57c830f5343d140",
   "files": [
     {
       "url": "/vilda_ui_intents.js?v=3",
@@ -7481,7 +7481,7 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
     },
     {
       "url": "/vilda_home_workspace.js?v=12",
-      "sha256": "30aae90e09f115bacb7a1d704cd349aee5e3f81a46961de471d709f72d04a71c"
+      "sha256": "7e08bc2fc77463e75a2db896aa4ee56ee3bfc6edd2a891182a6de5505955058b"
     },
     {
       "url": "/vilda_home_workspace.css?v=11",
@@ -7525,7 +7525,7 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
     },
     {
       "url": "/vilda_home_tools_anthropometry.js?v=3",
-      "sha256": "a2d0b613d0aa975e69b705f19b5f927ad35437f9ca2fa9280fe57582c1f6caf7"
+      "sha256": "b56670ddaf64d4d9b412f6b6bac3aa6d7d8072c3f6826697b1dfd866a4cd5156"
     },
     {
       "url": "/vilda_home_tools_nutrition.js?v=2",
@@ -7625,7 +7625,7 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
     },
     {
       "url": "/vilda_home_gabinet.css?v=15",
-      "sha256": "24f9f7304c8991c3edf5b17015b564630229bd3f71f91f39719202899f064423"
+      "sha256": "4d0c419873eb289aa040a17c72b2f632ebda27b3c224bc5c46f7c7ae384d17b6"
     },
     {
       "url": "/vilda_home_gabinet_start.css?v=7",
@@ -7645,7 +7645,7 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
     },
     {
       "url": "/vilda_home_gabinet.js?v=24",
-      "sha256": "c6160cc92d7625b9fc1252755af89c601eaeeff20b769bb1ae4c9eb56b4505e2"
+      "sha256": "2dca8f78fb5253db633a905956a01b9b0e7d0509cfda3a7c73f2ec4ae6833f4a"
     },
     {
       "url": "/vilda_home_visit_scene.css?v=3",

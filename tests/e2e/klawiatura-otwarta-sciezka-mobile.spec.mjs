@@ -1,4 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { prepareGabinet, choosePatient, startAnonymousMeasurement } from '../support/gabinet-patient-fixture.mjs';
+import { openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { otworzPowloke } from '../support/powloka-przewiniecie.mjs';
 
 // P-KLAWIATURA-2 (zgłoszenie właściciela 2026-10-17, po scaleniu P-KLAWIATURA): na iPhonie w PWA
@@ -103,13 +105,13 @@ test('ścieżka właściciela: wiek (lata) → miesiące → waga → wzrost prz
   const start = await przygotuj(page);
   const naglowek = await page.evaluate(() => Math.round(document.querySelector('header').getBoundingClientRect().top));
 
-  // Wysoko położone pole pozostaje na miejscu; pole pod paskiem iOS zostaje odsłonięte.
+  // Wiek: klawiatura się wysuwa, pole leży wysoko — nic się nie rusza.
   const wiekPrzed = await pole(page, start, 'age');
   await dotknij(page, start, 'age');
   await ios(page, { klawiatura: KLAWIATURA });
   await page.waitForTimeout(1000); // także kontrole po 350 i 900 ms
   const wiek = await pole(page, start, 'age');
-  if (nadKlawiatura(wiekPrzed)) expect(wiek, 'widoczny wiek pozostaje na miejscu').toEqual(wiekPrzed);
+  expect(wiek, 'wiek bez przewijania').toEqual(wiekPrzed);
   expect(nadKlawiatura(wiek)).toBe(true);
   await page.keyboard.type('9');
 
@@ -119,7 +121,10 @@ test('ścieżka właściciela: wiek (lata) → miesiące → waga → wzrost prz
   expect((await pole(page, start, 'ageMonths')).ramkaY).toBe(wiek.ramkaY);
   await page.keyboard.type('3');
 
-  // Waga i następne pole muszą pozostawać dostępne także w układzie dwukolumnowym.
+  // Waga leży pod klawiaturą (645–688 px). Dotknięcie przy otwartej klawiaturze stawia ją nad nią,
+  // a wiersz wzrostu pod nią też jest nad klawiaturą z marginesem — wersja 1 zostawiała wzrost 39 px nad
+  // linią visualViewport, czyli pod pływającym paskiem iOS 26.
+  expect((await pole(page, start, 'weight')).bottom, 'bez modułu waga byłaby pod klawiaturą').toBeGreaterThan(LINIA);
   await dotknij(page, start, 'weight');
   await page.waitForTimeout(1000);
   const waga = await pole(page, start, 'weight');
@@ -155,12 +160,6 @@ async function poFokusie(start, id, rodzaj) {
         if (r === 'cofnij-przesuniecie-powloki') {
           window.parent.__iosE2e.pan = 0;
           window.parent.visualViewport.dispatchEvent(new Event('scroll'));
-          // Place the field under the keyboard even when weight and height now
-          // fit side by side, so the recovery is still actually exercised.
-          const y = window.frameElement.getBoundingClientRect().top + el.getBoundingClientRect().bottom;
-          if (y <= window.parent.visualViewport.height) {
-            window.scrollBy({ top: y - window.parent.visualViewport.height - 24, behavior: 'instant' });
-          }
         } else {
           window.scrollTo({ top: window.scrollY - 250, behavior: 'instant' });
         }
@@ -235,12 +234,13 @@ test('innerHeight powłoki maleje razem z klawiaturą: moduł nadal widzi klawia
   await ios(page, { klawiatura: KLAWIATURA });
   expect(await page.evaluate(() => [window.innerHeight, Math.round(window.visualViewport.height)])).toEqual([LINIA, LINIA]);
 
-  // Dolne krawędzie obu aktualnych pól mieszczą się nad otwartą klawiaturą.
+  // Waga staje tak samo jak przy stałym innerHeight: dolna krawędź na linii − 40 − 96 (zapas na wzrost).
   // Bez wysokości bazowej moduł uznałby klawiaturę za schowaną i liczył pas z szacunku.
   await dotknij(page, start, 'weight');
   await page.waitForTimeout(400);
   const waga = await pole(page, start, 'weight');
-  expect(nadKlawiatura(waga), JSON.stringify(waga)).toBe(true);
+  expect(waga.bottom).toBeGreaterThanOrEqual(LINIA - MARGINES - 96 - 2);
+  expect(waga.bottom).toBeLessThanOrEqual(LINIA - MARGINES - 96 + 2);
   expect(nadKlawiatura(await pole(page, start, 'height'))).toBe(true);
 
   // Powłoka: przesunięcie przy otwartej klawiaturze zostaje (J() cofa je dopiero po schowaniu klawiatury).
@@ -280,3 +280,39 @@ test('dziennik diagnostyczny: klucz vilda-dockdiag pokazuje pomiary i decyzje mo
   await dotknij(page, start, 'height');
   await expect(panel).toHaveCount(0);
 });
+
+for (const path of ['Szybka ścieżka', 'Nowa wizyta']) {
+  test('Gabinet: ' + path + ' odsłania wszystkie pomiary przy stale otwartej klawiaturze', async ({ page }) => {
+    test.setTimeout(150_000);
+    await wciecia(page, 59, 34);
+    const { frame } = await prepareGabinet(page);
+    if (path === 'Szybka ścieżka') {
+      await startAnonymousMeasurement(frame);
+    } else {
+      await choosePatient(frame, 'Antoni');
+      await openVisitAnalysis(frame, 'new');
+    }
+    for (const [id, value] of [['age', '9'], ['ageMonths', '3'], ['weight', '40'], ['height', '135']]) {
+      const field = frame.locator('#' + id);
+      // Bring a field onto the physical screen before tapping. Keyboard
+      // visibility is asserted separately after the actual focus change.
+      const location = await pole(page, frame, id);
+      if (location.top < 150 || location.bottom > (id === 'age' ? 852 : LINIA)) {
+        await field.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+      }
+      await dotknij(page, frame, id);
+      if (id === 'age') await ios(page, { klawiatura: KLAWIATURA });
+      await expect.poll(async () => nadKlawiatura(await pole(page, frame, id))).toBe(true);
+      await page.keyboard.press('ControlOrMeta+A');
+      await page.keyboard.type(value);
+      await expect(field).toHaveValue(value);
+      expect(nadKlawiatura(await pole(page, frame, id))).toBe(true);
+    }
+    await frame.evaluate(() => document.activeElement.blur());
+    await ios(page, { klawiatura: 0 });
+    expect(await page.evaluate(() => scrollY)).toBe(0);
+    for (const [id, value] of [['age', '9'], ['ageMonths', '3'], ['weight', '40'], ['height', '135']]) {
+      await expect(frame.locator('#' + id)).toHaveValue(value);
+    }
+  });
+}

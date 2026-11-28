@@ -1,4 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { fixturePreferences } from '../support/centile-live-fixture.mjs';
+import { prepareDocProUserFlow } from '../support/clear-current-state-fixture.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
 
 // GROWTH-PUB-ONE / GROWTH-HV-KARTA — panel „Dojrzewanie płciowe" w formularzu głównym
@@ -12,18 +14,11 @@ test.use({ serviceWorkers: 'block' });
 const HASLO = 'E2e#PanelDojrz!26aa';
 
 async function otworz(page) {
-  await page.addInitScript(() => {
-    try {
-      window.localStorage.setItem(
-        'vilda-terms-accepted-v1',
-        JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() }),
-      );
-    } catch (_) { /* brak storage — pomiń */ }
-  });
-  await page.goto('/index.html', { waitUntil: 'load' });
+  await fixturePreferences(page);
+  await page.goto('/docpro.html', { waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(
-    async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }),
+    async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000, deferServerContact: true }),
     HASLO,
   );
   await page.reload({ waitUntil: 'load' });
@@ -31,6 +26,7 @@ async function otworz(page) {
   await page.waitForFunction(
     () => !document.documentElement.classList.contains('vilda-auth-locked'),
   );
+  await prepareDocProUserFlow(page);
   await czekajNaOdtworzenieSesji(page);
 }
 

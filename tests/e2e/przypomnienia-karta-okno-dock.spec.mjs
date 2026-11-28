@@ -1,3 +1,6 @@
+import { fixturePreferences } from '../support/centile-live-fixture.mjs';
+import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
+import { openReminders } from '../support/reminders-header-fixture.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 
 // Uwaga właściciela (2026-09-12) do okna zdarzenia z karty „Przypomnienia”: „uważaj na pasek
@@ -11,6 +14,8 @@ import { expect, test } from '../support/test-czas.mjs';
 // W dokumencie samodzielnym klasa `nav-ui-temporarily-hidden` chowa na czas okna strzałkę
 // `#scrollTopBtn` (istniejąca reguła style.css, ta sama co przy modalu hasła w Ustawieniach).
 test.use({ serviceWorkers: 'block', viewport: { width: 900, height: 600 } });
+
+const previousCardTest = test.extend({baseURL:withPreviousHomeRelease});
 
 const HASLO = 'E2e#RemDock!26aa';
 const DLUGA = Array.from({ length: 14 }, (_, k) => `Punkt ${k + 1}: skierowanie, wynik, omówić z rodzicami.`).join('\n');
@@ -51,7 +56,9 @@ async function otworzKarteWRamce(page) {
     window.VildaProAccess.hasAccess = () => true;
     window.dispatchEvent(new CustomEvent('vildaProAccessChanged', { detail: { plan: 'pro' } }));
   });
-  await f.waitForSelector('#remindersInline .vild-rem-row', { state: 'attached', timeout: 20000 });
+  await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady());
+  await f.evaluate(() => window.VildaDataImportExport.whenInitialMainSessionRestoreSettled());
+  await expect(page.locator('#vildaRemindersBtn')).toHaveAttribute('data-count','1');
   // Baner cookies powłoki podnosi dock w górę ekranu — odrzucamy go, żeby dock stał tam, gdzie
   // u lekarza (na samym dole), a pomiar dotyczył realnego układu.
   const cd = page.locator('#consent-decline');
@@ -63,12 +70,14 @@ async function otworzKarteWRamce(page) {
 }
 
 test('w powłoce z dockiem okno i jego przyciski leżą nad dockiem, nie pod nim', async ({ page }) => {
+  await fixturePreferences(page);
   await przygotujDane(page);
-  const f = await otworzKarteWRamce(page);
+  await otworzKarteWRamce(page);
   const dock = page.locator('#mobileBottomDock');
   await expect(dock, 'kontrola dodatnia: dock powłoki jest na ekranie przy 900 px').toBeVisible();
 
-  await f.locator('#remindersInline .vild-rem-row').first().click();
+  await openReminders(page);
+  await page.locator('dialog.vb22-modal .vild-rem-row').first().click();
   await page.waitForSelector('dialog.vb22', { state: 'visible' });
   await page.waitForTimeout(800); // drugi pomiar wcięcia (600 ms) — jak w pełnoekranowych Przypomnieniach
 
@@ -85,7 +94,7 @@ test('w powłoce z dockiem okno i jego przyciski leżą nad dockiem, nie pod nim
   expect(g.dlgBottom,'dialog pozostaje w widocznym viewport').toBeLessThanOrEqual(600);
 });
 
-test('w dokumencie samodzielnym strzałka „do góry” chowa się na czas okna i wraca po nim', async ({ page }) => {
+previousCardTest('w dokumencie samodzielnym strzałka „do góry” chowa się na czas okna i wraca po nim', async ({ page }) => {
   await przygotujDane(page);
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => window.VildaVault && window.VildaVault.isUnlocked() && window.VildaProAccess);

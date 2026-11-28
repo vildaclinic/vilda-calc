@@ -1,4 +1,7 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { fixturePreferences } from '../support/centile-live-fixture.mjs';
+import { prepareDocProUserFlow } from '../support/clear-current-state-fixture.mjs';
+import { choosePatient } from '../support/gabinet-patient-fixture.mjs';
 
 // Identyfikator zapisanego pacjenta — czytany w JEDNYM kroku i z ponawianiem.
 //
@@ -37,19 +40,12 @@ test.use({ serviceWorkers: 'block' });
 
 const HASLO = 'E2e#HvTrzy!26aa';
 
-async function otworz(page) {
-  await page.addInitScript(() => {
-    try {
-      window.localStorage.setItem(
-        'vilda-terms-accepted-v1',
-        JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() }),
-      );
-    } catch (_) { /* brak storage — pomiń */ }
-  });
-  await page.goto('/index.html', { waitUntil: 'load' });
+async function otworz(page, path = '/docpro.html') {
+  await fixturePreferences(page);
+  await page.goto(path, { waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(
-    async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }),
+    async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000, deferServerContact: true }),
     HASLO,
   );
   await page.reload({ waitUntil: 'load' });
@@ -57,12 +53,11 @@ async function otworz(page) {
   await page.waitForFunction(
     () => !document.documentElement.classList.contains('vilda-auth-locked'),
   );
+  if (path === '/docpro.html') await prepareDocProUserFlow(page);
   await page.waitForFunction(() => Boolean(window.VildaProAccess));
   // Sprawdzamy treść wyników profesjonalnych, więc przygotowujemy ten tryb
   // jawnie, zamiast polegać na chwilowym odblokowaniu przycisku karty.
   await page.evaluate(() => {
-    window.VildaProAccess.hasAccess = () => true;
-    document.dispatchEvent(new CustomEvent('vildaProAccessChanged', { detail: { plan: 'pro' } }));
     const tryb = document.getElementById('resultsModeToggle');
     if (tryb && !tryb.checked) {
       tryb.checked = true;
@@ -596,4 +591,28 @@ test.describe('Zdanie stoi także pod drugą gałęzią wiersza tempa', () => {
     const l = await linie(page);
     expect(l.find((t) => /^SDS tempa/.test(t))).toContain('+0,5');
   });
+});
+
+test('Gabinet: ten sam chłopiec z dwoma pomiarami historycznymi ma +2,2 SDS tempa w analizie oraz w podsumowaniu', async ({ page }) => {
+  await otworz(page, '/index.html');
+  await page.evaluate(() => VildaVault.savePatient({
+    name: 'Próbny Jacek', user: { firstName: 'Jacek', lastName: 'Próbny', sex: 'M',
+      age: 9, ageMonths: 8, height: 129.5, weight: 27, measuredAtISO: '2026-06-17' },
+    advanced: { data: { measurements: [
+      { ageMonths: 92, ageYears: 92 / 12, height: 116, weight: 21 },
+      { ageMonths: 104, ageYears: 104 / 12, height: 122, weight: 24 },
+    ] } },
+  }, { dedup: false }));
+  await choosePatient(page, 'Jacek');
+  await page.locator('#vhomeGabinetAnalysisTab').click();
+  await expect.poll(() => page.evaluate(() => String(window.generateMetabolicSummary() || '')
+    .split('\n').find(line => /^SDS tempa/.test(line.trim())) || '')).toMatch(/\+2,2.*99 centyl/);
+  await page.locator('#vhomeGrowthExpand').click();
+  const analysis = page.locator('#vhomeGrowthPanel-analysis');
+  await analysis.getByText('SDS tempa', { exact: true }).waitFor();
+  const pace = analysis.locator('.vhome-a2-growth-tempo');
+  await expect(pace).toContainText('7,5');
+  await expect(pace).toContainText('+2,2');
+  await expect(pace).toContainText('99 centyl');
+  await expect(pace).toContainText('Duran');
 });

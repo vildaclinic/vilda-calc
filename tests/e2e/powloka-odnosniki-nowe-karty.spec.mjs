@@ -197,7 +197,8 @@ for (const sposob of sposoby) {
     await expect(frame.locator('#height')).toHaveValue('150');
     await link.evaluate(a => { a.removeAttribute('target'); });
     await link.click();
-    await expect(page).toHaveURL(/#\/lab(?:\?|$)/);
+    // A newly opened visit is recorded before Lab takes over the shell.
+    await page.waitForURL(/#\/lab(?:\?|$)/);
     const lab = await ramka(page, 'Jednostki laboratoryjne');
     await expect(lab.locator('#labClinicalIndication')).toHaveValue('obesity_kids');
     await expect(lab.locator('#labSuggestResultsTitle')).toContainText('Otyłość u dzieci i młodzieży');

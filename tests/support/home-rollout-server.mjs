@@ -11,9 +11,11 @@ const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '
   '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml',
   '.jpg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon', '.woff2': 'font/woff2' };
 
-// Use the complete published application, including its unchanged worker,
-// registration and clinical scripts. Both releases share the same origin.
-export async function homeRolloutServer(prefix = '/', browserName = 'browser') {
+// Each test serves an independent origin. Its read-only release tree can be
+// shared within one Playwright worker, including between Chromium contexts.
+let previousTree;
+function readPreviousRelease(browserName) {
+  if (previousTree) return previousTree;
   const previous = mkdtempSync(path.join(tmpdir(), 'vilda-home-pr1-' + browserName + '-'));
   const archive = path.join(previous, 'previous.tar');
   try {
@@ -24,6 +26,14 @@ export async function homeRolloutServer(prefix = '/', browserName = 'browser') {
     rmSync(previous, { recursive: true, force: true });
     throw error;
   }
+  previousTree = previous;
+  process.once('exit', () => rmSync(previous, { recursive: true, force: true }));
+  return previous;
+}
+
+// Both complete applications use the same origin during an update.
+export async function homeRolloutServer(prefix = '/', browserName = 'browser') {
+  const previous = readPreviousRelease(browserName);
   let root = previous;
   let online = true;
   const server = createServer((request, response) => {
@@ -48,7 +58,6 @@ export async function homeRolloutServer(prefix = '/', browserName = 'browser') {
       const stopped = new Promise(resolve => { server.close(resolve); });
       server.closeAllConnections();
       await stopped;
-      rmSync(previous, { recursive: true, force: true });
     },
   };
 }

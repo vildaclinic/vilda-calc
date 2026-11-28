@@ -42,7 +42,7 @@ async function mainObservation(page, sex, axis, stage) {
   await page.locator('#sex').selectOption(sex);
   await page.locator('#age').fill('2');
   await page.locator('#ageMonths').fill('9');
-  const toggle = page.getByRole('button', { name: 'Dane pokwitaniowe', exact: true });
+  const toggle = page.locator('#tannerToggleBtn');
   await expect(toggle).toHaveAttribute('aria-controls', 'tannerStageWrap');
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   await toggle.click();

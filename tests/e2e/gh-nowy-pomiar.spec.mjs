@@ -1,4 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
+import { wczytajWizyteWzrostowa } from '../support/gabinet-gh-wzrost.mjs';
 
 // P-GH-NOWY-POMIAR (2026-10-01). Typowa wizyta: lekarz wpisuje bieżący pomiar i robi z niego punkt terapii GH,
 // zapisuje pacjenta, a na następnej wizycie wczytuje go i wybiera „Nowy pomiar”.
@@ -77,63 +79,28 @@ async function wizytaPierwsza(page, punkty) {
   });
   await expect(page.locator('#resultsModeToggle')).toBeChecked();
 
-  await page.fill('#lastName', 'Probna');
-  await page.fill('#firstName', 'Alicja');
-  await ustawPola(page, { age: '13', ageMonths: '1', sex: 'F', height: '139.9', weight: '45' });
-  await page.waitForSelector('#toggleAdvancedGrowth[data-vilda-advanced-growth-toggle-attached="true"]', { state: 'attached' });
-  await expect(page.locator('#toggleAdvancedGrowth')).toBeEnabled();
-  if (!await page.locator('#advancedGrowthForm').isVisible()) await page.locator('#toggleAdvancedGrowth').click();
-  await expect(page.locator('#advancedGrowthForm')).toBeVisible({ timeout: 10000 });
-  await page.waitForSelector('#advMeasurements .measure-row', { state: 'attached', timeout: 10000 });
-  await page.evaluate(() => {
-    const w = document.querySelector('#advMeasurements .measure-row');
-    const set = (sel, v) => {
-      const e = w.querySelector(sel);
-      e.value = v;
-      e.dispatchEvent(new Event('input', { bubbles: true }));
-      e.dispatchEvent(new Event('change', { bubbles: true }));
-    };
-    set('.adv-age-years', '11'); set('.adv-age-months', '0'); set('.adv-height', '123.9'); set('.adv-weight', '35');
-    window.calculateGrowthAdvanced();
+  const name = 'Probna Alicja';
+  const id = await wczytajWizyteWzrostowa(page, {
+    name, user: { lastName: 'Probna', firstName: 'Alicja', age: 13, ageMonths: 1, sex: 'F', height: 139.9, weight: 45 },
+    advanced: { name, data: { name, sex: 'F', currentAgeMonths: 157, currentHeight: 139.9, currentWeight: 45,
+      measurements: [{ ageMonths: 132, height: 123.9, weight: 35 }] } }, ghTherapyPoints: punkty,
   });
-  // Punkt terapii wchodzi tak, jak wprowadza go monitor leczenia GH.
-  await page.evaluate((p) => {
-    window.VildaPersistence.writeModuleJSON('GH_THERAPY_POINTS', p, { force: true });
-    window.ghTherapyPoints = p;
-  }, punkty);
-  await page.evaluate(() => window.importTherapyPointsToAdvancedGrowth());
-  await page.locator('#saveDataBtnSidebar').click();
-  let pid = null;
-  await expect.poll(async () => {
-    pid = await page.evaluate(async () => {
-      const l = await window.VildaVault.listPatients();
-      return Array.isArray(l) && l.length === 1 && l[0] ? l[0].patientId : null;
-    });
-    return Boolean(pid);
-  }, { message: 'sejf ma dokładnie jednego zapisanego pacjenta' }).toBe(true);
-  return pid;
+  expect(await page.evaluate(async () => (await window.VildaVault.listPatients()).map(p => p.patientId))).toEqual([id]);
+  return id;
 }
 
 async function nowyPomiar(page, pid) {
-  await page.evaluate(() => window.clearAllData());
-  // „Wyczyść” kończy pracę zadaniem odroczonym setTimeout(0): powiadamia pola o zmianie, a to czyści kartę
-  // spożycia (resetIntakeCard). W przeglądarce zadanie wykonuje się, zanim lekarz zdąży cokolwiek kliknąć.
-  // Zegar testowy (test-czas.mjs) pod obciążeniem opóźnia timery o sekundy; spóźnione czyszczenie kasowało
-  // wtedy wiersze historii w karcie spożycia już PO wczytaniu pacjenta (pełna regresja PR #1100, odłamek 6/8;
-  // na `audyt` to samo przy spowolnieniu procesora ×4). Kolejny timer 0 ms stoi w kolejce za tamtym.
-  await page.evaluate(() => new Promise((gotowe) => { setTimeout(gotowe, 0); }));
-  await page.evaluate((id) => window.VildaAuthUI.showPatientCard(id, (r) => { if (r) window.applyLoadedData(r); }, null), pid);
-  await expect.poll(() => page.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().ready)).toBe(true);
-  await page.getByRole('button', { name: 'Wczytaj tego pacjenta' }).click();
-  await expect(page.locator('#vildaLoadChoiceModal')).toBeVisible();
-  await page.locator('#vildaLcmNew').click();
-  await expect(page.locator('#vildaLoadChoiceModal')).toHaveCount(0);
+  expect(await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(pid);
+  await openVisitAnalysis(page, 'new');
+  await expect(page.locator('#height')).toHaveValue('');
+  await expect(page.locator('#weight')).toHaveValue('');
 }
 
 const historiaZapisu = (page, pid) => page.evaluate(async (id) => {
   const p = await window.VildaVault.getPatient(id);
   const pl = p && p.snapshots && p.snapshots[0] && p.snapshots[0].payload;
   return {
+    visitId: pl.visit?.visitId,
     advanced: (pl.advanced.data.measurements || []).map((m) => `${m.ageMonths}m ${m.height}`),
     punkty: (pl.ghTherapyPoints || []).map((q) => `${q.ageYears}/${q.ageMonths} ${q.height}`),
   };
@@ -153,7 +120,9 @@ test('A: „Nowy pomiar” po wizycie z punktem z bieżącego pomiaru — w hist
   // Wizyta 2: nowy bieżący pomiar; tempo liczy się z punktu sprzed 6 miesięcy.
   await ustawPola(page, { age: '13', ageMonths: '7', height: '144.7', weight: '47.2' });
   await expect.poll(() => page.evaluate(() => Number(window.advancedGrowthData && window.advancedGrowthData.growthVelocityGapM)), { timeout: 15000 }).toBe(6);
-  await page.locator('#saveDataBtnSidebar').click();
+  const visit = await page.evaluate(id => window.VildaHomeEncounter.state(id).visitId, pid);
+  await page.locator('#vhomeGabinetHeader').getByRole('button', { name: 'Zapisz wizytę', exact: true }).click();
+  await expect.poll(() => historiaZapisu(page, pid).then(h => h.visitId)).toBe(visit);
   await expect.poll(() => historiaZapisu(page, pid).then((h) => h.advanced), { timeout: 15000 }).toEqual(['132m 123.9']);
   expect((await historiaZapisu(page, pid)).punkty).toEqual(['13/1 139.9']);
 

@@ -141,7 +141,7 @@ async function setupB1(page,width,{shell=false,oldNative=false}={}){
     await start.locator('[data-entry="office"]').click();
     await start.getByRole('searchbox').fill('Dziennik-A');
     await start.locator('#vgs-results').getByRole('button',{name:/Dziennik-A/}).click();
-    await frame.waitForFunction(id=>VildaHomeEncounter.state(id).visitId && sessionStorage.getItem('vildaCurrentPatientId')===id,id);
+    await frame.waitForFunction(id=>VildaHomeEncounter.state(id).visitId && sessionStorage.getItem('vildaCurrentPatientId')===id,id,{timeout:0});
     await frame.locator('#vhomeGabinetHeader').getByRole('tab',{name:'Analiza',exact:true}).click();
     await frame.evaluate(id=>VildaAuthUI.showPatientCard(id,null,{homePatientPresentation:true}),id);
   } else await openPatientOverview(frame,id);
@@ -358,31 +358,37 @@ for(const version of ['missing',0,2])for(const action of ['delete','restore'])te
 for(const transition of ['PRO','visit'])for(const action of ['delete','restore'])test('actual old B1 coordinator with new journal refuses direct '+action+' after '+transition+' transition',async({page})=>{
  const{id}=await setupB1(page,1440,{oldNative:true});await section(page,'treatment');
  if(action==='restore'){
-  await page.evaluate(async id=>{
+  const noteId=await page.evaluate(async id=>{
    const D=VildaDziennikOtylosci,p=(await VildaVault.getPatient(id)).snapshots[0].payload.obesityTherapyPoints;
    const data={type:'continue',dateISO:'2026-11-10',ageYears:13,ageMonths:6,weight:74.6,weightSource:'pacjent',drug:'Wegovy (semaglutyd) – s.c. 1×/tydz.',dose:'2,4 mg / tydz.'};
    const plan=D.planNowego(await D.wczytaj(id,p),id,data);await D.zapisz(id,plan.wersje);
    await D.zapisz(id,D.planUsuniecia(await D.wczytaj(id,p),id,plan.entryId).wersje);
+   return (await VildaVault.listPatientNotesForPatient(id)).find(note=>note.category==='leczenie-otylosci').id;
   },id);
-  const chart=await independentDocPro(page);
-  await chart.evaluate(id=>VildaAuthUI.showPatientCard(id),id);
-  await expect(chart.locator('.vilda-auth-patient-card:not(.vhome-native-patient-card)')).toBeVisible();
-  await openJournalEntries(chart, false);
-  await chart.getByRole('button',{name:/^Usunięte wpisy/}).click();
-  await expect(chart.getByRole('button',{name:'Przywróć',exact:true})).toBeVisible();
-  await chart.close();
+  // The old coordinator rejects even local toggles. Open the real deleted
+  // list first through a native note link in this same document, exactly as
+  // when the physician returns to the sheet from a linked journal entry.
+  await page.evaluate(({id,noteId})=>VildaAuthUI.showPatientCard(id,null,null,{activeTab:'leczenie',treatmentFocusNoteId:noteId}),{id,noteId});
+  await expect(page.locator('.vilda-auth-patient-card:not(.vhome-native-patient-card)')).toBeVisible();
+  await openJournalEntries(page, false);
+  await page.getByRole('button',{name:/^Usunięte wpisy/}).click();
+  await expect(page.getByRole('button',{name:'Przywróć',exact:true})).toBeVisible();
   await page.evaluate(id=>VildaAuthUI.showPatientCard(id,null,{homePatientPresentation:true},{activeTab:'treatment'}),id);
   await openJournalEntries(page, true);
   await expect(page.getByRole('button',{name:'Przywróć',exact:true})).toBeVisible();
  }
- const writes=await page.evaluate(async({transition,action})=>{
-  const vault=VildaVault,real=vault.savePatientNoteOnce,writes=[];
-  vault.savePatientNoteOnce=function(payload){writes.push(payload.id);return Reflect.apply(real,this,arguments);};
+ const writes=[];
+ // Losing access can also retire the document holding the old coordinator.
+ // Observe its native writer in the test runner so navigation cannot erase it.
+ await page.exposeFunction('observeDiaryWrite',id=>writes.push(id));
+ await page.evaluate(({transition,action})=>{
+  const vault=VildaVault,real=vault.savePatientNoteOnce;
+  vault.savePatientNoteOnce=function(payload){void window.observeDiaryWrite(payload.id);return Reflect.apply(real,this,arguments);};
   const button=action==='delete'?document.querySelector('.vdo-list .vdo-row-actions button[aria-label^="Usuń"]'):[...document.querySelectorAll('.vdo button')].find(b=>b.textContent==='Przywróć');
   window.confirm=()=>true;
   if(transition==='PRO')VildaProAccess.setPlan('free');else VildaVisitContext.beginNew({patientId:sessionStorage.getItem('vildaCurrentPatientId')});
   button.dispatchEvent(new Event('click',{bubbles:true,cancelable:true}));
-  await new Promise(resolve=>{setTimeout(resolve,100);});return writes;
  },{transition,action});
+ await page.waitForTimeout(100);
  expect(writes).toEqual([]);
 });

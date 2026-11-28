@@ -1,4 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { otworzPomiaryWzrostu, wczytajWizyteWzrostowa } from '../support/gabinet-gh-wzrost.mjs';
 
 // P-GH-PUNKT-Z-WIERSZA (D8). Karta „Zaawansowane obliczenia wzrostowe” na prawdziwym Start: przy wierszu ręcznym
 // przycisk „Zapisz jako punkt leczenia GH” (tylko gdy jest punkt Włączenia), panel pod wierszem, zapis przez
@@ -74,6 +75,20 @@ async function pacjentka(page, punkty = [P1, P2]) {
   await expect(page.locator('#advMeasurements .measure-row[data-gh-id]')).toHaveCount(punkty.length);
 }
 
+// Dane zapisanej wizyty są takie same jak w przypadku ręcznego formularza.
+async function pomiaryWGabinecie(page, punkty = [P1, P2]) {
+  const name = 'Fikcyjna Zofia';
+  await wczytajWizyteWzrostowa(page, {
+    name,
+    user: { lastName: 'Fikcyjna', firstName: 'Zofia', age: 9, ageMonths: 6, sex: 'F', height: 131.2, weight: 30.4 },
+    advanced: { name, data: { name, sex: 'F', currentAgeMonths: 114, currentHeight: 131.2,
+      currentWeight: 30.4, measurements: [{ ageMonths: 108, height: 128.6, weight: 29.1 }] } },
+    ghTherapyPoints: punkty,
+  });
+  await page.waitForFunction(n => document.querySelectorAll('#advMeasurements .measure-row[data-gh-id]').length === n, punkty.length);
+  return otworzPomiaryWzrostu(page);
+}
+
 const reczny = (page) => page.locator('#advMeasurements .measure-row:not([data-gh-id])').first();
 const modul = (page) => page.evaluate(() => window.VildaPersistence.readModuleJSON('GH_THERAPY_POINTS', null));
 // Wiersze karty z danymi (pusty wiersz do wpisania pomiaru pomijamy), posortowane.
@@ -92,17 +107,19 @@ for (const [opis, rozmiar] of [['desktop', { width: 1280, height: 900 }], ['tele
     page.on('pageerror', (e) => bledy.push(String(e && e.message)));
     await zaloguj(page);
     await startGotowy(page);
-    await pacjentka(page);
+    const dialog = await pomiaryWGabinecie(page);
+    const dodajPunkt = dialog.getByRole('button', { name: 'Dodaj punkt GH', exact: true });
 
     // Przycisk tylko przy wierszu ręcznym; etykiety przy wierszach GH.
-    await expect(page.locator('.gh-z-wiersza-btn')).toHaveCount(1);
-    await expect(reczny(page).locator('.gh-z-wiersza-btn')).toHaveText('＋ Zapisz jako punkt leczenia GH');
+    await expect(dodajPunkt).toHaveCount(1);
+    await expect(dodajPunkt).toBeEnabled();
+    await expect(dialog.getByRole('button', { name: 'Zobacz w DocPro', exact: true })).toHaveCount(2);
     await expect(page.locator(`#advMeasurements .measure-row[data-gh-id="${P1.id}"] .gh-z-wiersza-etykieta`)).toHaveText(ETYKIETA.start);
     await expect(page.locator(`#advMeasurements .measure-row[data-gh-id="${P2.id}"] .gh-z-wiersza-etykieta`)).toHaveText(ETYKIETA.continue);
     expect(await lustra(page)).toEqual(['GH 8/0', 'GH 8/6', 'ręczny 9/0']);
 
     // Panel: pomiar z wiersza, rodzaje (Włączenie niedostępne), program i preparat z ostatniego punktu, dawka pusta.
-    await reczny(page).locator('.gh-z-wiersza-btn').click();
+    await dodajPunkt.click();
     const panel = page.locator('#ghZWierszaPanel');
     await expect(panel).toBeVisible();
     await expect(panel.locator('.gh-z-wiersza-pomiar')).toHaveText('Wiek 9 l. 0 mies. · wzrost 128,6 cm · masa 29,1 kg · wiek kostny —');
@@ -114,10 +131,10 @@ for (const [opis, rozmiar] of [['desktop', { width: 1280, height: 900 }], ['tele
     await expect(page.locator('#ghZWierszaDawka')).toHaveValue('');
     await expect(panel).toContainText('Dawka podawana (mg/dobę)');
     await expect(panel).toContainText('Program i preparat jak w ostatnim punkcie leczenia (8 l. 6 mies.) — można zmienić.');
-    await expect(reczny(page).locator('.gh-z-wiersza-btn')).toHaveCount(0);
+    await expect(dodajPunkt).toBeHidden();
 
     // Bez dawki: komunikat z VildaGhPunkty, nic się nie zapisuje.
-    await page.click('#ghZWierszaZapisz');
+    await dialog.getByRole('button', { name: 'Zapisz punkt leczenia', exact: true }).click();
     await expect(page.locator('#ghZWierszaBlad')).toHaveText(BEZ_DAWKI);
     expect(await modul(page)).toEqual([P1, P2]);
     expect(await wiersze(page)).toEqual(['GH 8/0', 'GH 8/6', 'ręczny 9/0']);
@@ -134,8 +151,9 @@ for (const [opis, rozmiar] of [['desktop', { width: 1280, height: 900 }], ['tele
       expect(uklad.prawo).toBeLessThanOrEqual(uklad.okno);
       expect(uklad.przewijanie).toBeLessThanOrEqual(0);
     }
-    await page.click('#ghZWierszaZapisz');
+    await dialog.getByRole('button', { name: 'Zapisz punkt leczenia', exact: true }).click();
 
+    await expect(dialog.getByRole('button', { name: 'Zobacz w DocPro', exact: true })).toHaveCount(3);
     await expect(page.locator('#ghZWierszaStatus')).toHaveText(ZAPISANO);
     await expect(page.locator('#ghZWierszaPanel')).toHaveCount(0);
     const lista = await modul(page);
@@ -144,7 +162,7 @@ for (const [opis, rozmiar] of [['desktop', { width: 1280, height: 900 }], ['tele
       dose: 0.9 / 29.1, doseUnit: 'mg/kg/d', drug: 'Omnitrope 10 mg', program: 'SNP', igf1: null, doseAbs: 0.9 });
     await expect.poll(() => wiersze(page)).toEqual(['GH 8/0', 'GH 8/6', 'GH 9/0']);
     await expect(page.locator(`#advMeasurements .measure-row[data-gh-id="${lista[2].id}"] .gh-z-wiersza-etykieta`)).toHaveText(ETYKIETA.continue);
-    await expect(page.locator('.gh-z-wiersza-btn')).toHaveCount(0);
+    await expect(dodajPunkt).toHaveCount(0);
     await expect.poll(() => lustra(page)).toEqual(['GH 8/0', 'GH 8/6', 'GH 9/0']);
     expect(bledy, `pageerror:\n${bledy.join('\n')}`).toEqual([]);
   });

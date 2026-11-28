@@ -1,3 +1,4 @@
+import { openPatientReminders } from '../support/gabinet-reminders-navigation.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { createFictionalVault, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu, closeChromeMenu } from '../support/chrome-menu-fixture.mjs';
@@ -213,8 +214,10 @@ test('Start i ponowne otwarcie zachowują miejsce w Bazie tylko w tej samej odbl
 
 test('desktop: nagłówki formularza pozostają pod Bazą, a pełne Przypomnienia nadal się otwierają', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await createFictionalVault(page);
-  const inlineHeader = page.locator('#remindersInline .vb22-head');
+  const {ids} = await createFictionalVault(page);
+  await openPatientReminders(page, ids.a);
+  const inlineHeader = page.locator('#vhomePatientRemindersSlot #remindersInline .vb22-head');
+  await inlineHeader.scrollIntoViewIfNeeded();
   await expect(inlineHeader).toBeVisible();
   const background = page.locator('body > .desktop-layout > .main-content');
   const originalIsolation = await background.evaluate(node => getComputedStyle(node).isolation);

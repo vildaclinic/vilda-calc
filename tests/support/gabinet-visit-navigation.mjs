@@ -3,10 +3,12 @@ import { visibleChromeMenu } from './chrome-menu-fixture.mjs';
 
 // Use the same directory on the landing page and in the shell. Two patients
 // can have the same name, so select the directory row by its stored identity.
-export async function openPatientOverview(frame, patientId, { beforeSelect } = {}) {
+export async function openPatientOverview(frame, patientId, { beforeSelect, directoryAlreadyOpen = false } = {}) {
   const page = typeof frame.page === 'function' ? frame.page() : frame;
-  const menu = await visibleChromeMenu(page);
-  await menu.getByRole('button', { name: 'Baza pacjentów', exact: true }).click();
+  if (!directoryAlreadyOpen) {
+    const menu = await visibleChromeMenu(page);
+    await menu.getByRole('button', { name: 'Baza pacjentów', exact: true }).click();
+  }
   const isShell = typeof frame.page === 'function' && frame.parentFrame() !== null;
   // A clean DocPro switches to Start when opening the directory. With dirty
   // fields the directory stays above DocPro until the clinician chooses a row.
@@ -53,6 +55,12 @@ export async function openPatientOverview(frame, patientId, { beforeSelect } = {
 
 export async function openVisitAnalysis(frame, choice, visitId) {
   const header = frame.locator('#vhomeGabinetHeader');
+  await frame.waitForFunction(() => {
+    const id = sessionStorage.getItem('vildaCurrentPatientId');
+    return id && !window.VildaHomeEncounter.state(id).busy &&
+      window.VildaSaveStatusIndicator.getCurrentDecision().ready &&
+      !window.VildaDataImportExport.getPatientLoadPresentation();
+  });
   if (choice === 'new') {
     await header.getByRole('button', { name: 'Nowa wizyta', exact: true }).click();
   } else if (choice === 'restore') {
@@ -67,9 +75,10 @@ export async function openVisitAnalysis(frame, choice, visitId) {
   } else {
     throw new Error('Nieznany sposób otwarcia wizyty: ' + choice);
   }
-  await frame.waitForFunction(mode =>
-    window.VildaHomeEncounter.state(sessionStorage.getItem('vildaCurrentPatientId')).mode === mode,
-    choice === 'new' ? 'new' : 'edit');
+  await frame.waitForFunction(mode => {
+    const encounter = window.VildaHomeEncounter.state(sessionStorage.getItem('vildaCurrentPatientId'));
+    return encounter.mode === mode && !encounter.busy;
+  }, choice === 'new' ? 'new' : 'edit');
   await header.getByRole('tab', { name: 'Analiza', exact: true }).click();
   await expect(header.getByRole('tab', { name: 'Analiza', exact: true })).toHaveAttribute('aria-selected', 'true');
 }

@@ -1,4 +1,3 @@
-import { loadPatient } from '../support/centile-live-fixture.mjs';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, test } from '../support/test-czas.mjs';
@@ -113,9 +112,16 @@ async function prepareMainPatient(page, width = 1440, age = 6, months = 0) {
     const user = { name: 'Fikcyjna Pacjentka inhibiny B', lastName: 'Fikcyjna', firstName: 'Pacjentka inhibiny B',
       sex: 'F', age, ageMonths: months, weight: 20, height: 115 };
     const saved = await window.VildaVault.savePatient({ name: user.name, user, puberty: {} }, { dedup: false });
+    const record = await window.VildaVault.getPatient(saved.patientId);
+    window.applyLoadedData(record.snapshots[0].payload);
+    document.dispatchEvent(new CustomEvent('vilda:patient-loaded', { detail: {
+      patientId: saved.patientId, savedAtISO: record.snapshots[0].savedAtISO, snapshotCount: 1, source: 'pick',
+    } }));
     return saved.patientId;
   }, { age, months });
-  await loadPatient(page, id, 'new');
+  await expect(page.locator('#vildaLcmNew')).toBeVisible();
+  await page.locator('#vildaLcmNew').click();
+  await expect(page.locator('#vildaLoadChoiceModal')).toHaveCount(0);
   await waitForMainSettled(page);
   await fillMainAge(page, age, months);
   await mainConverter(page, id);

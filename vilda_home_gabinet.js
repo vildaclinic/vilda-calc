@@ -237,6 +237,13 @@
     const patientView = Object.hasOwn(labels, view);
     // The patient workspace owns restoration when its History entry is released.
     if (defaultScrollRestoration) w.history.scrollRestoration = patientView ? 'manual' : defaultScrollRestoration;
+    // Keep the returning iframe's scroll range while the vault verifies its
+    // owner. An empty loading view can clamp scrollY before Analysis remounts.
+    const previous = main.dataset.vhomeScreen;
+    if (w.frameElement?.matches('iframe.app-pane:not([hidden])') &&
+        ((view === 'loading' && previous === 'analysis') || (previous === 'loading' && view !== previous))) {
+      w.VildaHeaderLayout?.reserveAnalysisScroll?.(view === 'loading');
+    }
     if (view) main.dataset.vhomeScreen = view;
     else delete main.dataset.vhomeScreen;
     renderEntryTrail(view);

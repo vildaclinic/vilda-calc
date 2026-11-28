@@ -43,10 +43,16 @@ export async function saveVisit(page, frame, patientId, { sameAgeHistoryConflict
   if (active) {
     expect(['new', 'edit']).toContain(active.mode);
     await clickSave(page);
-    await frame.waitForFunction(async ({ id, visitId, mode, revision }) => {
+    const expected = { id: patientId, visitId: active.visitId, mode: active.mode, revision: active.revision };
+    await expect.poll(() => frame.evaluate(async ({ id, visitId, mode, revision }) => {
       const row = (await window.VildaVault.getPatientVisits(id)).find(item => item.visitId === visitId);
       return !!row && (mode === 'new' || row.rev > revision);
-    }, { id: patientId, visitId: active.visitId, mode: active.mode, revision: active.revision }, { polling: 100 });
+    }, expected), { message: 'sejf potwierdził zapis tej wizyty lub jej nowej rewizji', timeout: 30_000 }).toBe(true);
+    await frame.waitForFunction(id => {
+      const start = window.parent?.document.querySelector('iframe.app-pane[title="Start"]')?.contentWindow || window;
+      const status = start.VildaHomeEncounter.state(id);
+      return !status.busy && status.mode === 'browse' && start.VildaSaveStatusIndicator.getCurrentDecision().ready;
+    }, patientId);
     const record = await patientRecord(frame, patientId);
     expect(record.snapshots.length).toBe(before.snapshots.length + (active.mode === 'new' ? 1 : 0));
     const saved = record.snapshots.find(snapshot => snapshot.payload.visit?.visitId === active.visitId);

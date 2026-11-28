@@ -71,15 +71,15 @@ async function prepare(page, { shell = false, docpro = false, pwa = false } = {}
     await expect(page.locator('body')).toHaveClass(/\bdisplay-mode-standalone\b/);
   }
   let hiddenDocpro;
-    if (shell && pwa) {
-      await page.locator('#mobileBottomDock a[href$="#/docpro"]').click();
-      hiddenDocpro = await shellFrame(page, 'DocPro');
-      await readyForPatient(hiddenDocpro);
-      const confirmation = hiddenDocpro.locator('#professionalConfirmBtn');
-      if (await confirmation.isVisible()) await confirmation.click();
-      await page.locator('#mobileBottomDock a[href$="#/start"]').click();
-      await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
-    }
+  if (shell && pwa) {
+    await page.locator('#mobileBottomDock a[href$="#/docpro"]').click();
+    hiddenDocpro = await shellFrame(page, 'DocPro');
+    await readyForPatient(hiddenDocpro);
+    const confirmation = hiddenDocpro.locator('#professionalConfirmBtn');
+    if (await confirmation.isVisible()) await confirmation.click();
+    await page.locator('#mobileBottomDock a[href$="#/start"]').click();
+    await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
+  }
   if (!docpro) await frame.locator('#vhomeGabinetStart [data-entry="rapid"]').click();
   await expect(frame.locator('#height')).toBeVisible();
   await frame.locator('#weight').fill('43');
@@ -148,7 +148,8 @@ async function startFrameTrace(page) {
         focus: document.activeElement?.id || document.activeElement?.tagName,
         form: form?.getBoundingClientRect().width,
         column: user?.getBoundingClientRect().width,
-        rapid: doc.querySelector('.main-content')?.dataset.vhomeScreen === 'rapid',
+        compactRapid: doc.querySelector('.main-content')?.dataset.vhomeScreen === 'rapid'
+          && doc.defaultView.matchMedia('(max-width: 850px)').matches,
         header: header?.getBoundingClientRect().height,
         headerOpacity: opacity(header),
         contentOpacity: opacity(content),
@@ -221,7 +222,7 @@ async function rotateSplit(page, cdp, { width, height, order, safeArea = width >
     for (const sample of samples) {
       // Two 62px safe edges, 6px form padding on each side, and the
       // approved 12px inter-column gutter leave equal real columns.
-      expect(sample.column).toBeCloseTo(sample.rapid ? finalWidth : (width - 148) / 2, 0);
+      expect(sample.column).toBeCloseTo(sample.compactRapid ? finalWidth : (width - 148) / 2, 0);
       expect(sample.header).toBe(52);
     }
   }

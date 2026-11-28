@@ -1,6 +1,7 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { choosePatient, prepareGabinet } from '../support/gabinet-patient-fixture.mjs';
 import { readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
 
 // P-ZRODLA-PRZEJECIE (2026-10-06, uwaga Codex P1 do #491): źródła pacjenta w panelu DocPro nadążają za pacjentem
 // przejętym z sesji karty.
@@ -103,8 +104,7 @@ test('powłoka: DocPro z A → Start, wczytanie C → „Wstecz” — populacja
 
   await page.evaluate(() => window.VildaShell.navigate('start'));
   start = await shellFrame(page, 'Start');
-  await start.locator('#vhomeGabinetHeader [data-start]').click();
-  await choosePatient(start, 'Cezary');
+  await openPatientOverview(start, idC);
 
   // P-POWLOKA-OBCY (2026-10-06): DocPro w tle trzyma formularz A, więc po wczytaniu C na Start jest nieaktualny
   // i bezczynny — nie przejmuje C w odświeżaniu paneli w tle (dotąd: vildaPersistRestoreAll na ping
@@ -116,7 +116,14 @@ test('powłoka: DocPro z A → Start, wczytanie C → „Wstecz” — populacja
   await docpro.evaluate(() => { window.__e2eDokument = 'docpro-a'; });
 
   // Powrót przyciskiem „Wstecz” (popstate) — bez zamykania panelu konta w ramce DocPro.
-  await page.evaluate(() => window.history.back());
+  // Baza może dodać własny wpis w historii powłoki przy otwieraniu karty.
+  for (let step = 0; step < 2; step++) {
+    const route = await page.evaluate(() => new Promise(resolve => {
+      window.addEventListener('popstate', () => resolve(location.hash), { once: true });
+      window.history.back();
+    }));
+    if (route === '#/docpro') break;
+  }
   await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#/docpro');
   await expect(docpro.locator('#lastName'), 'DocPro po „Wstecz” pokazuje C').toHaveValue('Probny', { timeout: 15000 });
   expect(await docpro.evaluate(() => window.__e2eDokument || null), 'DocPro przeładowany przy pokazaniu').toBe(null);

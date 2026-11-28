@@ -211,8 +211,10 @@ test('an agreed appointment date is kept at the patient separately from the remi
   const note = await page.evaluate(async id => (await window.VildaVault.listPatientNotesForPatient(id)).find(n => n.title === 'MR — potwierdzony fikcyjny termin'), ids.a);
   expect(note.dueDateISO).toContain('2027-01-26'); expect(note.body).toContain('02.02.2027');
   await page.locator(DIALOG).getByRole('button', { name: /[Oo]twórz Kartę pacjenta/ }).click();
-  await expect(page.locator('.vilda-auth-patient-card')).toContainText('MR — potwierdzony fikcyjny termin');
-  await expect(page.locator('.vilda-auth-patient-card')).toContainText('02.02.2027');
+  const patient = page.locator('#vhomePatientOverview .vhome-native-patient-card');
+  await expect(patient).toHaveAttribute('data-home-patient-id', ids.a, {timeout:30_000});
+  await expect(patient).toContainText('MR — potwierdzony fikcyjny termin');
+  await expect(patient).toContainText('02.02.2027');
 });
 
 test('a delayed Search index read cannot undo newer navigation or replace an add form', async ({ page }) => {

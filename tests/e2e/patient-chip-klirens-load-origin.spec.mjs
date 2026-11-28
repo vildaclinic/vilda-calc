@@ -1,6 +1,16 @@
-import { expect, test } from '@playwright/test';
+import { expect, test as base } from '@playwright/test';
 import { createFictionalVault, shellFrame } from '../support/centile-live-fixture.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
+import { homeRolloutServer } from '../support/home-rollout-server.mjs';
+import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
+
+const test = base.extend({
+  deployment: async ({ browserName }, use) => {
+    const site = await homeRolloutServer('/', browserName);
+    try { await use(site); } finally { await site.close(); }
+  },
+  baseURL: async ({ deployment }, use) => use(deployment.url),
+});
 
 // Fikcyjny sejf, rzeczywiste przyciski i natywny zegar. W powłoce picker
 // Klirensu należy do Startu; samodzielny Klirens ma własny picker i Restore.
@@ -211,11 +221,19 @@ async function saveFullPatientOnStart(start) {
   return result;
 }
 
-async function seed(page, { shell, full }) {
+async function seed(page, deployment, { shell, full }) {
+  if (!full) deployment.deployCurrent();
   const fixture = await createFictionalVault(page, { shell });
   let saved;
-  if (full) saved = await saveFullPatientOnStart(fixture.frame);
-  else {
+  if (full) {
+    // The previous release creates a complete clinical snapshot through its
+    // actual form. The same origin retains that encrypted vault on upgrade.
+    saved = await saveFullPatientOnStart(fixture.frame);
+    deployment.deployCurrent();
+    await page.reload({ waitUntil: 'load' });
+    fixture.frame = shell ? await shellFrame(page) : page;
+    await settled(fixture.frame);
+  } else {
     const legacy = JSON.parse(JSON.stringify(fixture.patients.a));
     legacy.name = 'Fikcyjny Cezary Klirens Legacy';
     legacy.user.firstName = 'Cezary Klirens Legacy';
@@ -234,23 +252,18 @@ async function seed(page, { shell, full }) {
   return { ...fixture, ...saved };
 }
 
-async function pickVisibleCard(owner, name, patientId, choice) {
+async function pickVisibleCard(owner, name, patientId) {
   await owner.locator('.pt-row').filter({ hasText: name }).first().locator('.pt-row-open').click();
   await expect.poll(() => owner.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().ready)).toBe(true);
   await owner.getByRole('button', { name: 'Wczytaj tego pacjenta', exact: true }).click();
-  await owner.waitForFunction(({ id, withChoice }) => Boolean(document.querySelector('.vug-backdrop'))
+  await owner.waitForFunction(id => Boolean(document.querySelector('.vug-backdrop'))
     || Boolean(document.getElementById('vildaLoadChoiceModal'))
-    || (!withChoice && sessionStorage.getItem('vildaCurrentPatientId') === id),
-  { id: patientId, withChoice: Boolean(choice) });
+    || sessionStorage.getItem('vildaCurrentPatientId') === id, patientId);
   const guard = owner.locator('.vug-backdrop');
   if (await guard.isVisible()) {
     const reload = guard.getByRole('button', { name: 'Wczytaj ponownie', exact: true });
     if (await reload.isVisible()) await reload.click();
     else await guard.getByRole('button', { name: /^Odrzuć .*wczytaj$/u }).click();
-  }
-  if (choice) {
-    await expect(owner.locator('#vildaLoadChoiceModal')).toBeVisible();
-    await owner.locator(choice === 'restore' ? '#vildaLcmRestore' : '#vildaLcmNew').click();
   }
   await expect.poll(() => owner.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(patientId);
   await settled(owner);
@@ -286,8 +299,8 @@ async function expectVaultUnchanged(owner, patientId, original, snapshotCount) {
 }
 
 for (const full of [true, false]) {
-  test(`powłoka, picker Klirensu na Starcie: ${full ? 'pełny C restore' : 'legacy C new'} zachowuje dane i status`, async ({ page }) => {
-    const fixture = await seed(page, { shell: true, full });
+  test(`powłoka, picker Klirensu na Starcie: ${full ? 'pełny C restore' : 'legacy C new'} zachowuje dane i status`, async ({ page, deployment }) => {
+    const fixture = await seed(page, deployment, { shell: true, full });
     const { patientId, original } = fixture;
     const choice = full ? 'restore' : 'new';
     const options = { patientId, original, full, choice, blank: !full, archive: !full };
@@ -295,10 +308,9 @@ for (const full of [true, false]) {
     let owner = await shellFrame(page, 'Kalkulator klirensu');
     await settled(owner);
     await owner.locator('#clcrChoosePatientBtn').click();
-    await expect(page).toHaveURL(/\/app\.html#\/start/u);
     owner = await shellFrame(page, 'Start');
-    await settled(owner);
-    await pickVisibleCard(owner, original.user.firstName, patientId, choice);
+    await openPatientOverview(owner, patientId, { directoryAlreadyOpen: true });
+    await openVisitAnalysis(owner, choice);
     await expect(page).toHaveURL(/\/app\.html#\/start/u);
     const baseline = await expectSaved(page, owner, { ...options, label: 'shell-picker-Start' });
     const reference = baseline.reference;
@@ -315,8 +327,8 @@ for (const full of [true, false]) {
     await expectVaultUnchanged(owner, patientId, original, fixture.snapshotCount);
   });
 
-  test(`samodzielny Klirens, ${full ? 'pełny C' : 'legacy C'}: domyślne wczytanie i istniejący Restore zachowują dane po Start/F5`, async ({ page }) => {
-    const fixture = await seed(page, { shell: false, full });
+  test(`samodzielny Klirens, ${full ? 'pełny C' : 'legacy C'}: domyślne wczytanie i istniejący Restore zachowują dane po Start/F5`, async ({ page, deployment }) => {
+    const fixture = await seed(page, deployment, { shell: false, full });
     const { patientId, original } = fixture;
     await page.goto('/kalkulator-klirens.html', { waitUntil: 'load' });
     await settled(page);

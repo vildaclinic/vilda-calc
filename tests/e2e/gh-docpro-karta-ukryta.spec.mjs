@@ -99,7 +99,7 @@ async function pacjentkaZPunktem(page, reczne) {
     ageMonths: Number(years) * 12, height: Number(height), weight: Number(weight),
   }));
   await wczytajWizyteWzrostowa(page, {
-    name, user: { lastName: 'Probna', firstName: 'Alicja', sex: 'F', age: 14, ageMonths: 0, height: 148.5, weight: 50.5 },
+    name, user: { lastName: 'Probna', firstName: 'Alicja', sex: 'F', age: 14, ageMonths: 0, height: 148.5, weight: 50.5, measuredAtISO: '2026-06-17' },
     advanced: { name, data: { name, sex: 'F', currentAgeMonths: 168, currentHeight: 148.5, currentWeight: 50.5, measurements } },
     ghTherapyPoints: [PUNKT],
   });

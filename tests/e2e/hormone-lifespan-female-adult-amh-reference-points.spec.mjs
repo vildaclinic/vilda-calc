@@ -1,4 +1,3 @@
-import { loadPatient } from '../support/centile-live-fixture.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 
 // Published serum group medians are separate from the illustrative plasma
@@ -48,9 +47,16 @@ async function prepareMainPatient(page, age, width) {
     const user = { name: 'Fikcyjna Pacjentka dorosłego AMH', lastName: 'Fikcyjna', firstName: 'Pacjentka dorosłego AMH',
       sex: 'F', age, ageMonths: 0, weight: 60, height: 165 };
     const saved = await window.VildaVault.savePatient({ name: user.name, user, puberty: {} }, { dedup: false });
+    const record = await window.VildaVault.getPatient(saved.patientId);
+    window.applyLoadedData(record.snapshots[0].payload);
+    document.dispatchEvent(new CustomEvent('vilda:patient-loaded', { detail: {
+      patientId: saved.patientId, savedAtISO: record.snapshots[0].savedAtISO, snapshotCount: 1, source: 'pick',
+    } }));
     return saved.patientId;
   }, age);
-  await loadPatient(page, id, 'new');
+  await expect(page.locator('#vildaLcmNew')).toBeVisible();
+  await page.locator('#vildaLcmNew').click();
+  await expect(page.locator('#vildaLoadChoiceModal')).toHaveCount(0);
   await page.waitForFunction(() => {
     const state = window.vildaGetPersistAutosaveCoalescingSnapshot?.();
     return !window.__vildaPersistRestoring && (!state || !state.hasPendingSaveTimer &&

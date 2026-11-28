@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { createFictionalVault, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
-import { choosePatient } from '../support/gabinet-patient-fixture.mjs';
+import { readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { choosePatient, prepareGabinet as prepareFictionalGabinet } from '../support/gabinet-patient-fixture.mjs';
 import { openMenuPatient, visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 
 test.use({ serviceWorkers: 'block' });
@@ -18,14 +18,7 @@ async function prepareGabinet(page) {
       }
     }).observe(document, { childList: true, subtree: true });
   });
-  await page.route('**/*', route => {
-    const url = new URL(route.request().url());
-    return url.hostname === '127.0.0.1' || ['data:', 'blob:'].includes(url.protocol) ? route.continue() : route.abort();
-  });
-  const { ids } = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true });
-  await page.reload({ waitUntil: 'load' });
-  const start = await shellFrame(page);
-  await readyForPatient(start);
+  const { frame: start, ids } = await prepareFictionalGabinet(page);
   await expect(start.locator('#vhomeGabinetStart')).toBeVisible();
   return { start, ids };
 }

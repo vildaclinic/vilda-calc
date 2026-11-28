@@ -1,3 +1,5 @@
+import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
+import { openReminders } from '../support/reminders-header-fixture.mjs';
 import { CHWILE } from '../support/czas.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 
@@ -14,6 +16,8 @@ import { expect, test } from '../support/test-czas.mjs';
 //      się z magazynu: wizyta 09:00 lądowała po czterech wpisach całodniowych. Karta sortuje teraz
 //      sama: data rosnąco, a w obrębie doby wpisy całodniowe przed godzinowymi (decyzja właściciela
 //      2026-09-03 — tak samo, jak siatka Terminarza rysuje żetony całodniowe nad siatką godzin).
+
+const previousCardTest = test.extend({baseURL:withPreviousHomeRelease});
 
 const HASLO = 'E2e#Karta!2026rem';
 
@@ -90,6 +94,11 @@ async function otworz(page, wpisy, opcje) {
     window.VildaProAccess.hasAccess = () => true;
     window.dispatchEvent(new CustomEvent('vildaProAccessChanged', { detail: { plan: 'pro' } }));
   });
+  if (await page.evaluate(() => window.__VILDA_HOME_GABINET_PREVIEW__ === true)) {
+    await openReminders(page);
+    await expect(page.locator('dialog.vb22-modal .vild-rem-row').first()).toBeVisible();
+    return;
+  }
   await page.waitForFunction(() => {
     const el = document.getElementById('remindersInline');
     return !!el && el.style.display !== 'none' && el.textContent.includes('Przypomnienia');
@@ -97,7 +106,7 @@ async function otworz(page, wpisy, opcje) {
 }
 
 const wiersze = (page) => page.evaluate(() => Array.from(
-  document.querySelectorAll('#remindersInline .vild-rem-row'),
+  document.querySelectorAll('dialog.vb22-modal[open] .vild-rem-row'),
 ).map((r) => ({
   nazwa: r.querySelector('.vild-rem-nm')?.textContent,
   kiedy: r.querySelector('.vild-rem-when')?.textContent,
@@ -239,7 +248,7 @@ test('P2 — licznik i etykieta dostępności odznaki liczą wszystkie notatki, 
   await expect(przycisk, 'stała podpowiedź opisuje działanie przycisku').toHaveAttribute('title', 'Otwórz przypomnienia');
 });
 
-test('P5 — chip, stopka i odznaka mówią tę samą liczbę: notatki, nie pacjentów', async ({ page }) => {
+previousCardTest('P5 — chip, stopka i odznaka mówią tę samą liczbę: notatki, nie pacjentów', async ({ page }) => {
   // Jeden pacjent z trzema notatkami: przed decyzją D2 chip pokazywał „1" nad trzema wierszami,
   // a stopka zapraszała „Pokaż wszystkie (1)", choć modal pokazywał trzy pozycje.
   await otworz(page, [
@@ -276,7 +285,7 @@ test('P4 — wpis aktywności bez miejsca pokazuje tytuł, nie „—" z awatare
   await otworz(page, [{ name: 'Jan Kontrolny', title: 'Kontrola', dniTemu: 0 }], { dyzur: true });
 
   const wiersz = await page.evaluate(() => {
-    const rows = Array.from(document.querySelectorAll('#remindersInline .vild-rem-row'));
+    const rows = Array.from(document.querySelectorAll('dialog.vb22-modal[open] .vild-rem-row'));
     const r = rows.find((x) => (x.querySelector('.vb22-row-title')?.textContent || '') === 'Dyżur nocny');
     return r ? {
       nazwa: r.querySelector('.vild-rem-nm')?.textContent,
@@ -288,11 +297,11 @@ test('P4 — wpis aktywności bez miejsca pokazuje tytuł, nie „—" z awatare
   expect(wiersz.nazwa, 'etykieta zamiast pustego nazwiska').toBe('Dyżur');
   expect(wiersz.nazwa).not.toBe('—');
   expect(wiersz.tytul, 'zwięzły wiersz nie gubi treści aktywności').not.toContain('?');
-  await page.locator('#remindersInline .vb22-row:not(.vgs-row)', { hasText: 'Dyżur nocny' }).click();
+  await page.locator('dialog.vb22-modal[open] .vb22-row:not(.vgs-row)', { hasText: 'Dyżur nocny' }).click();
   await expect(page.locator('dialog.vb22-modal .vb22-meta .vb22-category'), 'kategoria jest w szczegółach').toContainText('Dyżur');
 });
 
-test('P6 — karta ma nagłówek i etykietę regionu dla czytnika ekranu', async ({ page }) => {
+previousCardTest('P6 — karta ma nagłówek i etykietę regionu dla czytnika ekranu', async ({ page }) => {
   await otworz(page, [{ name: 'Jan Kontrolny', title: 'Kontrola', dniTemu: 0 }]);
   const a11y = await page.evaluate(() => {
     const el = document.getElementById('remindersInline');
@@ -333,7 +342,7 @@ async function detailsCategory(page, id) {
 
 const sharedRowFields = ['title','name','date','status','titleColor','nameColor','titleSize','nameSize','dateSize','nameWeight'];
 
-test('P8 — A7: patient-first card and full workspace preserve matching content and typography; categories remain in details', async ({ page }) => {
+previousCardTest('P8 — A7: patient-first card and full workspace preserve matching content and typography; categories remain in details', async ({ page }) => {
   await otworz(page, [
     { name: 'Anna Kontrola', title: 'Wpis kontrolny', dniTemu: 0, category: 'followup' },
     { name: 'Bartek Leczenie', title: 'Wpis leczenia', dniTemu: 0, category: 'treatment' },
@@ -359,7 +368,7 @@ test('P8 — A7: patient-first card and full workspace preserve matching content
   expect(new Set(categories).size).toBe(5);
 });
 
-test('P9 — A7 retains Polish procedure/reservation labels in details and the original activity title', async ({ page }) => {
+previousCardTest('P9 — A7 retains Polish procedure/reservation labels in details and the original activity title', async ({ page }) => {
   await otworz(page, [
     { name: 'Ewa Biopsja', title: 'Biopsja tarczycy (BACC)', dniTemu: 0, category: 'procedura' },
     { name: 'Filip Kontrola', title: 'Wpis kontrolny', dniTemu: 0, category: 'followup' },
@@ -399,7 +408,7 @@ test.describe('P10 — filtr pory doby: dyżur, który już się skończył, zni
     expect(pora, 'blok stoi tuż przed północą — inaczej nie sprawdza tej gałęzi').toBe('23:58');
 
     const wiersze = await page.evaluate(() => Array.from(
-      document.querySelectorAll('#remindersInline .vild-rem-nm'),
+      document.querySelectorAll('dialog.vb22-modal[open] .vild-rem-nm'),
     ).map((n) => n.textContent));
 
     expect(wiersze, 'wizyta pacjenta nadal czeka').toContain('Klara Wieczorna');
