@@ -205,7 +205,7 @@
     const dialog = node('dialog', 'vpt-intake-diagnosis-dialog');
     dialog.id = id + '-dialog';
     pick.setAttribute('aria-controls', dialog.id);
-    const heading = node('header', 'vpt-intake-diagnosis-heading');
+    const heading = node('div', 'vpt-intake-diagnosis-heading');
     const intro = node('div');
     const title = node('h2', '', 'Wybierz rozpoznanie');
     title.id = id + '-title';
