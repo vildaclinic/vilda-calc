@@ -956,6 +956,34 @@ test('independent histories: identical measurements remain independent after F5 
   // otherwise F5 aborts the setup instead of exercising the history roundtrip.
   await expect.poll(() => decision(page)).toEqual({ ready: true, state: 'saved' });
   expect(await reference(page)).toEqual(expect.any(String));
+  page.on('console', message => { if (message.text().startsWith('F5DIAG')) console.log(message.text()); });
+  await page.addInitScript(() => {
+    let release, kindSeen = false;
+    const gate = new Promise(resolve => { release = resolve; });
+    function watch(name, wrap) {
+      let value;
+      Object.defineProperty(window, name, {configurable:true, get:()=>value, set:original=>{ value = wrap(original); }});
+    }
+    const log = (step,extra) => {
+      const pid = sessionStorage.getItem('vildaCurrentPatientId');
+      console.log('F5DIAG '+JSON.stringify({step,pid,screen:document.querySelector('[data-vhome-screen]')?.dataset.vhomeScreen,
+        state:window.VildaHomeEncounter?.state(pid),directory:!!document.querySelector('.vilda-patient-database')?.getClientRects().length,
+        extra}));
+    };
+    watch('VildaUiIntents', original => ({...original, async open(kind,...args) {
+      if (kind==='open-encounter') {kindSeen=true; log('hold'); await gate; }
+      return original.open(kind,...args);
+    }}));
+    watch('VildaHomeGabinet', original => ({...original, async openPatient(pid,options) {
+      log('openPatient',{pid,valid:options.isCurrent()}); const ok=await original.openPatient(pid,options);
+      log('openPatient result',{ok,valid:options.isCurrent()});return ok;
+    }}));
+    document.addEventListener('click', event => {
+      if (event.target.closest('.pt-row-open')) { log('row-click',{kindSeen}); release(); }
+    },true);
+    document.addEventListener('vilda:home-encounter-resumed',()=>log('resumed'));
+    document.addEventListener('vilda:auth-hidden',()=>log('auth-hidden'));
+  });
   await page.reload({ waitUntil: 'load' });
   await readyForPatient(page);
   await expect.poll(() => decision(page)).toEqual({ ready: true, state: 'saved' });
