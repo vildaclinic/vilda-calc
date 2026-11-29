@@ -493,16 +493,41 @@ function normalizeStatusAutomaticDiet(value){
 }
 // collectAdvancedMeasurements/basic history dokładają pozycję w DOM.
 // Pomijamy wyłącznie indeks liczbowy dokładnie zgodny z pozycją w tablicy.
+function displayedManualGrowthRows(){
+  var container=n.document?.getElementById?.("advMeasurements");
+  if(!container||typeof container.querySelectorAll!=="function")return [];
+  var manual=[];
+  Array.from(container.querySelectorAll(".measure-row")).forEach(function(element,position){
+    if(!element.getAttribute("data-gh-id")&&element.getAttribute("data-gh-sync")!=="true")manual.push({element:element,position:position});
+  });
+  return manual;
+}
+function matchesDisplayedGrowthRow(row,displayed){
+  if(!displayed||displayed.position!==row.domIndex)return false;
+  var element=displayed.element;
+  var years=statusNumber(element.querySelector(".adv-age-years")?.value),months=statusNumber(element.querySelector(".adv-age-months")?.value);
+  if(years===null&&months===null)return false;
+  var key=statusMeasurementKey(row);
+  return key!==null&&key===statusMeasurementKey({ageMonths:(years||0)*12+(months||0),
+    height:element.querySelector(".adv-height")?.value,weight:element.querySelector(".adv-weight")?.value});
+}
 function normalizeStatusMeasurementUi(value){
   var core=value&&value.core,user=core&&core.user||{};
   var age=Number.isFinite(user.age)&&(user.ageMonths==null||Number.isFinite(user.ageMonths))?user.age*12+(user.ageMonths||0):null;
   var hasCurrent=age!==null&&Number.isFinite(user.height)&&user.height>0&&Number.isFinite(user.weight)&&user.weight>0;
+  var displayed;
   [core&&core.advanced,core&&core.growthBasic].forEach(function(section){
     var rows=section&&section.data&&section.data.measurements;
     if(!Array.isArray(rows))return;
     section.data.measurements=rows.filter(function(row,index){
       if(!row||typeof row!=="object"||Array.isArray(row))return true;
+      // The data collector omits GH projections from the saved list. Its DOM index
+      // still includes them. Only ignore that offset for the actual matching row.
       if(row.domIndex===index)delete row.domIndex;
+      else if(section===core.advanced&&Number.isSafeInteger(row.domIndex)&&row.domIndex>index){
+        if(!displayed)displayed=displayedManualGrowthRows();
+        if(matchesDisplayedGrowthRow(row,displayed[index]))delete row.domIndex;
+      }
       // The native save omits the current point from both growth histories.
       // Keep any independent measurement or meaningful annotation in the fingerprint.
       if(!hasCurrent||row.height!==user.height||row.weight!==user.weight||row.ageMonths!=null&&!Number.isFinite(row.ageMonths))return true;

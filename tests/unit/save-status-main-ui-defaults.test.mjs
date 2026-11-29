@@ -333,6 +333,32 @@ describe('P-CHIP-NAWIGACJA — tylko zgodny z pozycją indeks DOM wiersza', () =
     expect(env.indicator.getState()).toBe('saved');
   });
 
+  it('liczy dokładną pozycję wśród punktów GH bez zmiany zapisanych i bieżących danych', () => {
+    const original = { ...base(), advanced: { data: { measurements: rows() } } };
+    const env = environment(original);
+    const table = rows().map(row => ({
+      getAttribute: () => null,
+      querySelector: name => ({ value: String({ '.adv-age-years': Math.floor(row.ageMonths / 12),
+        '.adv-age-months': row.ageMonths % 12, '.adv-height': row.height, '.adv-weight': row.weight }[name]) }),
+    }));
+    table.splice(1, 0, { getAttribute: name => name === 'data-gh-id' ? 'fikcyjny-punkt' : null });
+    env.win.document.getElementById = id => id === 'advMeasurements' ? { querySelectorAll: () => table } : null;
+    const changed = clone(original);
+    const row = changed.advanced.data.measurements[1];
+    row.domIndex = 2;
+    const before = env.storage.get('vilda-save-ref-v1');
+    env.replace(changed); env.compare();
+    expect(env.indicator.getState()).toBe('saved');
+    expect(env.current()).toEqual(changed);
+    expect(env.storage.get('vilda-save-ref-v1')).toBe(before);
+    for (const edit of [{ domIndex: 3 }, { height: row.height + 1 }, { weight: row.weight + 1 }, { ageMonths: row.ageMonths + 1 }]) {
+      const edited = clone(changed);
+      Object.assign(edited.advanced.data.measurements[1], edit);
+      env.replace(edited); env.compare();
+      expect(env.indicator.getState()).toBe('dirty');
+    }
+  });
+
   it.each([9, -1, 0.5, '0'])('niezgodny lub nienumeryczny domIndex=%j pozostaje informacją do zapisania', index => {
     const env = environment({ ...base(), advanced: { data: { measurements: rows() } } });
     const changedRows = rows();
