@@ -1882,15 +1882,20 @@ test('a saved consultation without measurements stays read-only until a new visi
   const { frame, ids } = await prepare(page);
   await choosePatient(frame, 'Antoni');
   const header = frame.locator('#vhomeGabinetHeader');
+  const snapshots = () => frame.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots, ids.a);
+  const original = await snapshots();
   await header.getByRole('button', { name: 'Nowa wizyta' }).click();
   const save = header.getByRole('button', { name: 'Zapisz wizytę' });
   await expect(save).toBeDisabled();
+  expect(await frame.evaluate(id => window.VildaHomeEncounter.save(id), ids.a)).toBe(false);
+  expect(await snapshots()).toEqual(original);
   // A consultation can document a clinical assessment without an anthropometric
   // measurement. The empty draft becomes manually saveable after acceptance.
   await header.getByRole('tab', { name: 'Analiza', exact: true }).click();
   await recordTannerGenitalStage(frame, 3);
   await expect(frame.locator('#height')).toHaveValue('');
   await expect(frame.locator('#weight')).toHaveValue('');
+  await expect(save).toBeEnabled();
   await save.click();
   await expect(header.getByRole('button', { name: 'Nowa wizyta' })).toBeVisible();
   const decision = () => frame.evaluate(() => {
@@ -1905,6 +1910,9 @@ test('a saved consultation without measurements stays read-only until a new visi
   expect(persisted.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   expect(persisted.measured).toBeNull();
   expect(persisted.stage).toBe(3);
+  const afterSave = await snapshots();
+  expect(afterSave).toHaveLength(original.length + 1);
+  expect(afterSave.filter(row => original.some(previous => previous.snapshotId === row.snapshotId))).toEqual(original);
 
   await header.getByRole('tab', { name: 'Analiza', exact: true }).click();
   const weight = frame.locator('#weight');
