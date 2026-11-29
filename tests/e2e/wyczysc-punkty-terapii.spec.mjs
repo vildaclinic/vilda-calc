@@ -104,6 +104,7 @@ test('„Wyczyść” na Start przy DocPro z X: DocPro i magazyn karty bez punkt
   page.on('dialog', (d) => { natywne.push(d.message()); d.dismiss().catch(() => {}); });
   const start = await powlokaZKontem(page);
   const idX = await start.evaluate(async (x) => (await window.VildaVault.savePatient(x, { dedup: false })).patientId, X_PAY);
+  const archiwumX = await start.evaluate((id) => window.VildaVault.getPatient(id), idX);
   await wczytajZListy(page, start, 'Fikcyjny Pierwszy');
 
   await page.evaluate(() => window.VildaShell.navigate('docpro'));
@@ -116,10 +117,23 @@ test('„Wyczyść” na Start przy DocPro z X: DocPro i magazyn karty bez punkt
 
   await page.locator('a.sidebar-link[href="index.html"]').click();
   const s = await ramka(page, 'Start');
+  await expect(s.locator('#lastName')).toHaveValue('Fikcyjny');
+  await s.waitForFunction((id) => {
+    const wskaznik = window.VildaSaveStatusIndicator;
+    const decyzja = wskaznik.getCurrentDecision();
+    return window.VildaPanelPacjent.wlasciciel() === id
+      && decyzja.ready && wskaznik.isCurrentDecision(decyzja.scope);
+  }, idX);
   await s.click('#clearAllDataBtn');
-  const straznik = s.locator('.vug-btn.vug-danger');
-  if (await straznik.isVisible({ timeout: 2000 }).catch(() => false)) await straznik.click();
-  await expect(s.locator('#lastName')).toHaveValue('');
+  const nazwisko = s.locator('#lastName');
+  const straznik = s.getByRole('dialog', { name: 'Zapisać zmiany przed wyczyszczeniem?', exact: true });
+  await expect.poll(async () => await straznik.isVisible() || (await nazwisko.inputValue()) === '').toBe(true);
+  if (await straznik.isVisible()) {
+    await straznik.getByRole('button', { name: 'Odrzuć zmiany i wyczyść', exact: true }).click();
+    await expect(straznik).toHaveCount(0);
+  }
+  await expect(nazwisko).toHaveValue('');
+  await expect(docpro.locator('#lastName')).toHaveValue('');
   await page.waitForTimeout(3000); // dłużej niż zapasowy odczyt z sejfu w monitorach (350 ms) i odczyt rekordu
 
   expect(await punkty(docpro), 'DocPro po „Wyczyść” na Start: bez punktów X w pamięci i w magazynie karty').toEqual(BEZ_X);
@@ -148,6 +162,7 @@ test('„Wyczyść” na Start przy DocPro z X: DocPro i magazyn karty bez punkt
     return { name: pay.name, otylosc: ids(pay.obesityTherapyPoints), bisfosfoniany: ids(pay.bisphosTherapyPoints), gh: ids(pay.ghTherapyPoints) };
   }, idX);
   expect(zapis, 'rekord nowego dziecka bez punktów terapii X').toEqual({ name: 'Fikcyjny-Trzeci Trzeci', otylosc: [], bisfosfoniany: [], gh: [] });
+  expect(await d2.evaluate((id) => window.VildaVault.getPatient(id), idX), 'pełna archiwalna kartoteka X po zapisie innego dziecka').toEqual(archiwumX);
   // DocPro potwierdza zapis natywnym oknem („Zapisano nowego pacjenta…”) — inne natywne okna byłyby błędem.
   expect(natywne.filter((m) => !/^Zapisano nowego pacjenta/.test(m)), 'bez innych okien natywnych').toEqual([]);
 });
