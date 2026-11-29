@@ -418,16 +418,16 @@
     }
     return true;
   }
-  function clearDirectoryReturn(takenOverByShell = false) {
+  function clearDirectoryReturn(superseded = false) {
     const previous = directoryReturn;
     directoryReturn = null;
     if (!previous) return;
-    if (takenOverByShell) previous.history.retire();
+    if (superseded) previous.history.retire();
     else previous.history.release();
   }
   function attachDirectoryReturn(id, reopen) {
     if (target !== id || !owns(id) || typeof reopen !== 'function' || w.parent?.VildaShell?.peekPatientReturnRoute?.()) return;
-    clearDirectoryReturn();
+    clearDirectoryReturn(true);
     const entry = {reopen};
     directoryReturn = entry;
     // Nested note and treatment editors keep their own Back entries above
@@ -556,11 +556,11 @@
       }
       vault.assertSyncOperationSession(session);
       if (!current() || !owns(id)) return false;
-      const shellReturn = directoryReturn && w.parent?.VildaShell?.peekPatientReturnRoute?.();
-      if (!shellReturn) clearDirectoryReturn();
       if (!showOverview(key === 'visits' ? 'antro' : key, options.focusNoteId)) return false;
       if (key === 'visits' && !w.VildaHomeEncounter.history(id, patientName())) return false;
-      if (shellReturn) clearDirectoryReturn(true);
+      // The new chart supersedes the previous directory return. Traversing
+      // here can consume the shell's newer directory entry instead.
+      clearDirectoryReturn(true);
       return true;
     } catch (_) {
       if (current()) showMessage('Nie udało się otworzyć wizyty. Spróbuj ponownie.');
