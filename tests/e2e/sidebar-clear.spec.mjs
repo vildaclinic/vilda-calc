@@ -163,6 +163,19 @@ for (const mode of ['new', 'existing', 'homonymous']) test(`menu Save and Clear 
   if (stored) expect(await owner.evaluate(id => window.VildaVault.getPatientNote(id), stored.noteId)).toEqual(stored.note);
 });
 
+test('save and clear returns to the missing required field in the current rapid intake', async ({page, context}) => {
+  const {owner} = await openFictionalClearAccount(page, context);
+  await openAnonymousForm(owner);
+  await owner.locator('#lastName').fill('Fikcyjna');
+  await clearFromMenu(page);
+  const dialog = owner.getByRole('dialog', {name:CLEAR_DIALOG});
+  await dialog.getByRole('button', {name:'Zapisz nowego i wyczyść', exact:true}).click();
+  await expect(dialog).toBeHidden();
+  await expect(owner.locator('#firstName')).toBeFocused();
+  await expect(owner.locator('#lastName')).toHaveValue('Fikcyjna');
+  expect(await owner.evaluate(() => window.VildaVault.listPatients())).toHaveLength(0);
+});
+
 test('Baza, a patient preview and Notatnik never clear the retained Start form', async ({ page, context }) => {
   const { owner } = await openFictionalClearAccount(page, context, { shell: true });
   const stored = await storedRecordAndNote(owner);
