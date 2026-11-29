@@ -108,7 +108,7 @@ test('trwały mobilny WebKit zachowuje PR2 offline oraz obie kartoteki po pełny
   let context, page, trace, stage = 'start';
   async function startContext(name) {
     context = await webkit.launchPersistentContext(profile, { ...mobile, baseURL: server.url,
-      reducedMotion: 'reduce', serviceWorkers: 'allow',
+      headless: process.env.WEBKIT_VARIANT !== 'ubuntu-gtk', reducedMotion: 'reduce', serviceWorkers: 'allow',
       proxy: { server: 'http://127.0.0.1:9', bypass: 'localhost,127.0.0.1' } });
     trace = path.join(output, 'slad-' + name + '.zip');
     await context.tracing.start({ screenshots: false, snapshots: false, sources: false });
@@ -119,7 +119,7 @@ test('trwały mobilny WebKit zachowuje PR2 offline oraz obie kartoteki po pełny
         status: response.status(), fromServiceWorker: response.fromServiceWorker() });
     });
     page.on('requestfailed', request => evidence('blad-zadania', { stage, url: request.url(), cause: request.failure() }));
-    evidence('uruchomiono-profil', { stage, profile, executablePath: webkit.executablePath(), version: context.browser()?.version(), device: 'iPhone 15 Pro' });
+    evidence('uruchomiono-profil', { stage, profile, executablePath: webkit.executablePath(), version: context.browser()?.version(), device: 'iPhone 15 Pro', variant: process.env.WEBKIT_VARIANT });
   }
   async function finishContext() {
     if (!context) return;

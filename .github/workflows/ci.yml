@@ -1,11 +1,21 @@
 name: Odbiór trwałego profilu WebKit
-run-name: Trwały profil WebKit na ubuntu-latest · ee2c4396
+run-name: Trwały profil WebKit na macOS 15 i Ubuntu (WPE i GTK) · ee2c4396
 on: workflow_dispatch
 permissions:
   contents: read
 jobs:
   trwaly-webkit:
-    runs-on: ubuntu-latest
+    name: Trwały profil · ${{ matrix.variant }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: macos-15, variant: macos-webkit}
+          - {os: ubuntu-latest, variant: ubuntu-wpe}
+          - {os: ubuntu-latest, variant: ubuntu-gtk}
+    runs-on: ${{ matrix.os }}
+    env:
+      WEBKIT_VARIANT: ${{ matrix.variant }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -39,7 +49,12 @@ jobs:
           test "$(cat dowody/checkout-poprzedni.txt)" = b401713f8d66f9993b510f325614f47914f11618
           test "$(cat dowody/checkout-pomiar.txt)" = "$GITHUB_SHA"
           uname -a > dowody/system.txt
-          cat /etc/os-release >> dowody/system.txt
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            sw_vers >> dowody/system.txt
+          else
+            cat /etc/os-release >> dowody/system.txt
+          fi
+          echo "$WEBKIT_VARIANT" >> dowody/system.txt
           node --version >> dowody/system.txt
       - name: Przygotuj natywny WebKit Playwright
         working-directory: kandydat
@@ -53,12 +68,16 @@ jobs:
           DEBUG: pw:browser
         run: |
           ln -s "$GITHUB_WORKSPACE/kandydat/node_modules" pomiar/node_modules
-          node kandydat/node_modules/playwright/cli.js test -c "$GITHUB_WORKSPACE/pomiar/odbior-webkit/playwright.config.mjs" 2>&1 | tee dowody/przebieg.log
+          runner=(node kandydat/node_modules/playwright/cli.js test -c "$GITHUB_WORKSPACE/pomiar/odbior-webkit/playwright.config.mjs")
+          if [[ "$WEBKIT_VARIANT" == ubuntu-gtk ]]; then
+            runner=(xvfb-run -a "${runner[@]}")
+          fi
+          "${runner[@]}" 2>&1 | tee dowody/przebieg.log
       - name: Zachowaj ślady i pełne dowody fikcyjnych danych
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: trwaly-webkit-ee2c4396
+          name: trwaly-webkit-ee2c4396-${{ matrix.variant }}
           path: dowody
           retention-days: 7
           if-no-files-found: error
