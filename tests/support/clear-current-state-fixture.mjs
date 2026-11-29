@@ -132,6 +132,7 @@ export async function openFictionalClearAccount(page, context, { path = '/index.
   if (shell) {
     await page.goto(path === '/docpro.html' ? '/app.html#/docpro' : '/app.html#/start', { waitUntil: 'load' });
     owner = await shellFrame(page, path === '/docpro.html' ? 'DocPro' : 'Start');
+    if (path === '/index.html') await readyForPatient(owner);
     await readyClearPage(owner);
   } else if (path !== '/index.html') { await page.goto(path, { waitUntil: 'load' }); await readyClearPage(page); }
   if (path === '/docpro.html') await prepareDocProUserFlow(owner);
@@ -215,8 +216,10 @@ async function loadPatient(frame, patientId, choice = 'new', options = {}) {
         observed: value.completed.has(finalSequence), ready: decision.ready, state: decision.state };
     })).toEqual({ patientId, observed: true, ready: true, state: 'saved' });
   } finally {
-    try { await witness.evaluate(value => value.dispose()); }
-    finally { await witness.dispose(); }
+    // Playwright destroys the browser on timeout. Preserve the primary assertion
+    // when the owning document has already gone away.
+    await witness.evaluate(value => value.dispose()).catch(() => {});
+    await witness.dispose().catch(() => {});
   }
 }
 
