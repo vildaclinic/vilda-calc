@@ -161,11 +161,28 @@ test.describe('Szybkie obliczenie na telefonie', () => {
       body: await page.screenshot(), contentType: 'image/png',
     });
 
+    await quick.getByLabel('Wiek w latach').fill('12');
+    await expect(quick.getByLabel('Siatka referencyjna')).toBeVisible();
+    const footer = quick.locator('.vgs-dialog-footer');
+    await button(footer, 'Zamknij').focus();
+    const controls = quick.locator('input:visible, select:visible');
+    const fields = await controls.evaluateAll(controls =>
+      controls.map(control => ({ name: control.name, fontSize: parseFloat(getComputedStyle(control).fontSize) })));
+    expect(fields.map(field => field.name)).toEqual(expect.arrayContaining(['years', 'months', 'sex', 'reference', 'mass', 'height']));
+    for (const [index, field] of fields.entries()) {
+      const control = controls.nth(index);
+      expect(field.fontSize, `Rozmiar tekstu przed wejściem w pole ${field.name}`).toBeGreaterThanOrEqual(16);
+      if (index === 0) await control.tap();
+      else await page.keyboard.press('Tab');
+      await expect(control).toBeFocused();
+      const focusedSize = await control.evaluate(node => parseFloat(getComputedStyle(node).fontSize));
+      expect(focusedSize, `Rozmiar tekstu przy fokusie w polu ${field.name}`).toBeGreaterThanOrEqual(16);
+    }
+
     await quick.getByLabel('Wiek w latach').fill('40');
     await quick.getByLabel('Płeć').selectOption('F');
     await quick.getByLabel('Masa ciała').fill('65');
     await quick.getByLabel('Wzrost').fill('172');
-    const footer = quick.locator('.vgs-dialog-footer');
     await button(footer, 'Oblicz').tap();
     await expect(quick.locator('dl')).toContainText(/BMI.*22,0/);
     await button(footer, 'Zamknij').tap();
