@@ -536,18 +536,29 @@ for (const shell of [true, false]) {
       await expect(owner.locator('#weight')).toHaveValue(editedWeight);
       expect(await owner.evaluate(() => window.VildaSaveStatusIndicator.getReferenceFingerprint())).toBe(dirtyReference);
       expect(await recordFingerprint(owner, ids), 'native Dirty/Cancel preserves every stored record and note').toBe(fingerprint);
+      // A correction updates the historical visit in place. Start a separate
+      // consultation to check that an explicit offline Save appends one snapshot.
+      await loadPatient(owner, fixture.ids.a, 'new');
+      await settled(owner);
+      await owner.locator('#height').fill(expected.fields.height);
+      await owner.locator('#weight').fill(editedWeight);
+      await projectedState(page, owner, 'dirty');
+      expect(await recordFingerprint(owner, ids)).toBe(fingerprint);
       await owner.evaluate(() => {
         window.__offlineCommittedSavePublications = [];
         document.addEventListener('vilda:patient-loaded', event => {
-          if (event.detail?.source === 'save') window.__offlineCommittedSavePublications.push({ ...event.detail });
+          if (event.detail?.source === 'save') {
+            // The witness belongs to this publication and expires on the next accepted load.
+            const witness = window.VildaDataImportExport.getCommittedSaveWitness(event.detail);
+            window.__offlineCommittedSavePublications.push({ detail: { ...event.detail }, witness });
+          }
         });
       });
       const saveMenu = await visibleChromeMenu(page);
       await saveMenu.locator('#saveDataBtnSidebar,[data-drawer-btn="saveDataBtnSidebar"]').click();
       await projectedState(page, owner, 'saved');
       const offlineCommit = await owner.evaluate(async id => {
-        const detail = window.__offlineCommittedSavePublications.at(-1);
-        const witness = window.VildaDataImportExport.getCommittedSaveWitness(detail);
+        const { detail, witness } = window.__offlineCommittedSavePublications.at(-1);
         const patient = await window.VildaVault.getPatient(id);
         return { detail, witness, patient, notes: await window.VildaVault.listPatientNotesForPatient(id) };
       }, fixture.ids.a);
@@ -559,6 +570,8 @@ for (const shell of [true, false]) {
       expect(committedSnapshot.payload.user.weight).toBe(Number(editedWeight));
       expect(offlineCommit.witness.payload).toEqual(committedSnapshot.payload);
       expect(offlineCommit.patient.snapshotCount).toBe(beforeOfflineSave.patient.snapshotCount + 1);
+      expect(offlineCommit.patient.snapshots.filter(snapshot => snapshot.snapshotId !== committedSnapshot.snapshotId))
+        .toEqual(beforeOfflineSave.patient.snapshots);
       expect(offlineCommit.notes).toEqual(beforeOfflineSave.notes);
       expect(await owner.evaluate(id => window.VildaVault.getPatient(id), fixture.ids.b)).toEqual(untouchedPatient);
       fingerprint = await recordFingerprint(owner, ids);
