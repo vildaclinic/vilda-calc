@@ -134,12 +134,13 @@ describe('P-CHIP-NAWIGACJA — porównanie wejść po odtworzeniu', () => {
 
   it.each(['advanced', 'growthBasic'])('po rzeczywistym zapisie %s odróżnia kopię bieżącego pomiaru od edycji', section => {
     const env = environment();
-    const row = {ageMonths: 156, ageYears: 13, height: 158, weight: 46};
+    const row = {ageMonths: 156, ageYears: 13, height: 158, weight: 46, domIndex: 1,
+      arrowComment: '', arrowEnabled: false, boneAgeYears: null, ghId: null, ghSync: false};
     env.payload[section].data.measurements.push(row);
     env.compare();
     expect(env.indicator.getState()).toBe('saved');
     expect(env.payload[section].data.measurements.at(-1)).toEqual(row);
-    for (const change of [{weight: 46.01}, {height: 158.01}, {ageMonths: 155}, {ageYears: 12}, {note: 'Osobny pomiar'}]) {
+    for (const change of [{weight: 46.01}, {height: 158.01}, {ageMonths: 155}, {ageYears: 12}, {boneAgeYears: 12}, {ghId: 'fikcyjny'}, {domIndex: 3}, {note: 'Osobny pomiar'}]) {
       env.payload[section].data.measurements[1] = {...row, ...change};
       env.compare();
       expect(env.indicator.getState()).toBe('dirty');
