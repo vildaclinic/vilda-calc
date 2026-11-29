@@ -56,7 +56,7 @@ function installProbe() {
           mode: owner.sessionStorage.getItem('vildaLoadChoiceV1'),
           controller: Boolean(owner.VildaCentileLivePanel),
           pendingElapsed: typeof since === 'number' && since > 0 ? Date.now() - since : null,
-          controlledPendingElapsed: window.__revealViewportChangeAt ? Date.now() - window.__revealViewportChangeAt : null,
+          controlledPendingElapsed: window.__revealPendingAt == null ? null : Date.now() - window.__revealPendingAt,
           mount: box(mount), mountVisible: visible(mount, owner), fieldset: box(fieldset), card: box(card), opacity, fades: fades(card),
           native: owner.__readRevealAnimation?.(card) || null,
           message: visible(message, owner), title: visible(title, owner),
@@ -70,6 +70,7 @@ function installProbe() {
             && !owner.__vildaPersistRestoring && !owner.VildaDobAge?.restorePending?.()
             && !owner.VildaDataImportExport?.isMainSessionRestorePending?.()),
         });
+        window.__revealAfterFrame?.(result.frames.at(-1));
         if (result.frames.length > 10_000) result.frames.shift();
 
       }
@@ -216,6 +217,38 @@ function installReadGate() {
   };
 }
 
+// Model a fast delivery with the actual decrypted record already in hand. The
+// four cold-start cases keep the unmodified storage read and its latency.
+async function prepareFastPreview(patientId) {
+  const vault = window.VildaVault, original = vault.getPatient;
+  const record = await original.call(vault, patientId);
+  if (record?.patientId !== patientId) throw new Error('Brak rzeczywistego rekordu próby szybkiego podglądu');
+  const mount = document.getElementById('vildaCentileLiveMount');
+  const start = new MutationObserver(() => {
+    if (mount.dataset.centileLiveState !== 'pending') return;
+    window.__revealPendingAt = Date.now();
+    start.disconnect();
+  });
+  start.observe(mount, { attributes: true, attributeFilter: ['data-centile-live-state'] });
+  window.__revealPaint.frames = [];
+  let pendingFrames = 0;
+  const delivery = new Promise(resolve => {
+    window.__revealAfterFrame = frame => {
+      if (!frame.mountVisible || frame.slotStatus !== 'pending' || ++pendingFrames !== 3) return;
+      delete window.__revealAfterFrame;
+      resolve(record);
+    };
+  });
+  vault.getPatient = function (id, ...rest) {
+    if (id !== patientId || !String(new Error().stack).includes('/vilda_centile_live_data.js')) {
+      return original.call(this, id, ...rest);
+    }
+    vault.getPatient = original;
+    window.__revealFastReadPatient = id;
+    return delivery;
+  };
+}
+
 async function gateOnReload(page) {
   await page.route(/\/vilda_vault\.js(?:\?|$)/u, async request => {
     const response = await request.fetch();
@@ -226,7 +259,7 @@ async function gateOnReload(page) {
 function assertSilentInterval(frames, { controlled = false } = {}) {
   const neutral = frames.filter(frame => {
     const elapsed = controlled ? frame.controlledPendingElapsed : frame.pendingElapsed;
-    return elapsed !== null && elapsed < 1200 && frame.mount;
+    return elapsed !== null && elapsed < 1200 && frame.mount && (!controlled || frame.slotStatus === 'pending');
   });
   // Zimny start całej aplikacji może przekroczyć 1200 ms jeszcze przed pierwszą
   // klatką DOM. Wymagane klatki neutralne sprawdzamy osobno na gotowym formularzu.
@@ -302,17 +335,10 @@ for (const shell of [false, true]) for (const route of ['start', 'docpro']) {
 
 test('pierwszy szybki SVG nie pokazuje komunikatu ani fade, a powiększenie zachowuje animację hosta', async ({ page }) => {
   const { id } = await fixture(page, { narrow: true });
-  await page.evaluate(() => {
-    sessionStorage.setItem('__revealGatePath', location.pathname);
-    window.__revealPaint.frames = [];
-    window.__revealViewportChangeAt = Date.now();
-  });
-  await page.evaluate(installReadGate);
+  await page.evaluate(prepareFastPreview, id);
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.waitForFunction(() => window.__revealReadWaiting);
-  await painted(page, 3);
-  await page.evaluate(() => window.__revealReleaseRead());
   await ready(page, id);
+  expect(await page.evaluate(() => window.__revealFastReadPatient)).toBe(id);
   const inline = await capture(page, 'fast-inline-preview.json');
   assertSilentInterval(inline.frames, { controlled: true });
   expect(inline.frames.filter(frame => frame.message || frame.title), 'szybkie przejście nie pokazuje ładowania').toEqual([]);
@@ -337,7 +363,6 @@ test('reduced motion: edycja i błąd pokazują informację od razu, a ponowieni
   const { id } = await fixture(page, { narrow: true, measurement: false });
   await page.evaluate(() => {
     window.__revealPaint.frames = [];
-    window.__revealViewportChangeAt = Date.now();
     const original = window.VildaVault.getPatient;
     window.__revealRestoreRead = () => { window.VildaVault.getPatient = original; };
     window.VildaVault.getPatient = function (...args) {
