@@ -95,7 +95,11 @@ test('telefon: lista oczekujących wyników w oknie przypięcia i w pakiecie —
   await page.locator('#labSubstanceDropdown .lab-substance-option[data-id="tsh"]').tap();
   await page.locator('#labUnit').selectOption('mIU/L');
   await page.locator('#labValue').fill('2,5');
-  await page.locator('#labPinResultBtn').tap();
+  const przypnij = page.getByRole('button', { name: 'Przypnij do wizyty' });
+  await expect(przypnij).toBeVisible();
+  await przypnij.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await expect(przypnij).toBeInViewport({ ratio: 1 });
+  await przypnij.tap();
 
   const okno = page.locator('#labPinOverlay');
   const lista = okno.locator('#labPinPendingClose.lab-pending-list');
