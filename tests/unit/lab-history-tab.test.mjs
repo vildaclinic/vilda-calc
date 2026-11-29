@@ -421,14 +421,14 @@ describe('zakładka Badania: widok z zapisanych wyników', () => {
 });
 
 describe('zakładka Badania: przełączniki i preferencje', () => {
-  async function clampedViewport() {
+  async function clampedViewport(tableHeight = () => 550) {
     const env = srodowisko(), styles = new Map(), frames = [];
     const scroll = env.doc.body.appendChild(env.doc.createElement('div'));
     scroll.appendChild(env.host);
     let top = 0;
     Object.defineProperty(scroll, 'clientHeight', { value: 500 });
     Object.defineProperty(scroll, 'scrollHeight', { get: () => (
-      env.host.querySelector('.vilda-lab-hist-card') ? 1000 : 550
+      env.host.querySelector('.vilda-lab-hist-card') ? 1000 : tableHeight()
     ) + (parseFloat(styles.get('--vilda-lab-hist-scroll-reserve')) || 0) });
     Object.defineProperty(scroll, 'scrollTop', {
       get: () => Math.min(top, scroll.scrollHeight - scroll.clientHeight),
@@ -520,6 +520,24 @@ describe('zakładka Badania: przełączniki i preferencje', () => {
     przycisk(env, 'Wykresy').click(); env.flush();
     expect(env.styles.has('--vilda-lab-hist-scroll-reserve')).toBe(false);
     expect(env.scroll.scrollTop).toBe(240);
+  });
+
+  it('utrzymuje pozycję, gdy powłoka skróci obszar przewijania klatkę po przełączeniu na tabelę', async () => {
+    let tableHeight = 686;
+    const env = await clampedViewport(() => tableHeight);
+    przycisk(env, 'Wykresy').click();
+    env.flush();
+    env.flush();
+    env.scroll.scrollTop = 158;
+    przycisk(env, 'Tabela').click();
+    env.flush();
+    expect(env.scroll.scrollTop).toBe(158);
+    expect(env.styles.has('--vilda-lab-hist-scroll-reserve')).toBe(false);
+    tableHeight = 638;
+    expect(env.scroll.scrollTop).toBe(138);
+    env.flush();
+    expect(env.scroll.scrollTop).toBe(158);
+    expect(env.styles.get('--vilda-lab-hist-scroll-reserve')).toBe('20px');
   });
 
   it('zapytanie, filtr i odświeżenie usuwają rezerwę; spóźniona klatka przełącznika nie przywraca starego przewinięcia', async () => {
