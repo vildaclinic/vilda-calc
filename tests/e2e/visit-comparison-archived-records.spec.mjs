@@ -8,7 +8,9 @@ async function createVisitHistory(page, frame) {
     ['2026-09-15', 150, 45], ['2026-10-15', 150.6, 45.5], ['2026-11-15', 151.2, 46.4],
   ]) {
     // Old records contain measurements but only the vault's actual save timestamp.
-    await page.clock.setSystemTime(new Date(day + 'T12:30:00Z'));
+    // The September save is just after midnight in Warsaw, still September 14 in UTC.
+    const savedAt = day === '2026-09-15' ? '2026-09-14T22:30:00Z' : day + 'T12:30:00Z';
+    await page.clock.setSystemTime(new Date(savedAt));
     await frame.evaluate(async ({ patientId, day, height, weight }) => {
       const user = { firstName: 'Kalina', lastName: 'Fikcyjna', sex: 'F', dobISO: '2014-06-15',
         age: 12, ageMonths: Number(day.slice(5, 7)) - 6, height, weight };
@@ -91,7 +93,7 @@ for (const { label, width, touch } of [
       await selectRecord('15.09.2026', ['45', '46,4', '+1,4'], ['150', '151,2', '+1,2']);
       await details.click();
       const dialog = frame.locator('#vhomeVisitComparisonDialog');
-      await expect(dialog.locator('.vcomp-sources')).toContainText(/Data zapisu/i);
+      await expect(dialog.locator('.vcomp-sources')).toContainText(/Data zapisu 15\.09\.2026,?\s+00:30/);
       await expect(dialog.getByRole('columnheader', { name: 'Wybrany zapis' })).toBeVisible();
       await expect(dialog.getByRole('row', { name: /Masa ciała/ }).getByRole('cell')).toHaveText(['45', '46,4', '+1,4']);
       await expect(dialog).not.toContainText(rateOrInterval);

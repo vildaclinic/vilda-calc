@@ -15,6 +15,14 @@
     return row?.origin === 'explicit' ? day(row.clinicalDateISO) : null;
   }
 
+  function savedTimestamp(row) {
+    const stamp = row?.savedAtISO;
+    const parts = typeof stamp === 'string' && /^(\d{4}-\d\d-\d\d)T\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/i.exec(stamp);
+    if (!parts || !day(parts[1])) return null;
+    const time = Date.parse(stamp);
+    return Number.isFinite(time) ? time : null;
+  }
+
   function clinicalDate(row) {
     // A recorded measurement day can order a legacy record without confirming
     // when the consultation itself took place.
@@ -102,5 +110,5 @@
       undatedCount: undated.length, undatedMeasuredCount: undatedMeasured.length, manualCandidates, manualReference};
   }
 
-  w.VildaHomeVisitComparisonModel = Object.freeze({confirmedVisitDate, clinicalDate, measurementDate, latest, select});
+  w.VildaHomeVisitComparisonModel = Object.freeze({confirmedVisitDate, clinicalDate, measurementDate, savedTimestamp, latest, select});
 })(window);

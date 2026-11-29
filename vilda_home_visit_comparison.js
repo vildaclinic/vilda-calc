@@ -30,11 +30,8 @@
   function day(iso) { return iso ? iso.split('-').reverse().join('.') : ''; }
   function visitDay(row) { return day(dates.clinicalDate(row)) || 'data nieustalona'; }
   function savedLabel(row) {
-    const stamp = row?.savedAtISO;
-    if (typeof stamp !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/i.test(stamp)) return '';
-    const time = Date.parse(stamp), localDay = stamp.slice(0, 10);
-    if (!Number.isFinite(time) || new Date(localDay + 'T00:00:00Z').toISOString().slice(0, 10) !== localDay) return '';
-    return savedTime.format(time);
+    const time = dates.savedTimestamp(row);
+    return time === null ? '' : savedTime.format(time);
   }
   function countRecords(count) {
     const noun = {one: 'zapis', few: 'zapisy', many: 'zapisów'};

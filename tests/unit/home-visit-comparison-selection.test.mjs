@@ -21,6 +21,14 @@ const foreign = row('foreign', '2026-12-02', {height: 169}, {patientId: 'b'});
 const ordered = [foreign, dayOnly, latest, sameDay, early];
 
 describe('Visit comparison uses canonical visits and explicit clinical dates', () => {
+  it('validates the recorded calendar day and keeps the complete save instant and offset for display', () => {
+    const read = savedAtISO => model.savedTimestamp({savedAtISO});
+    expect(read('2026-09-15T00:30:00+02:00')).toBe(Date.UTC(2026, 8, 14, 22, 30));
+    expect(read('2024-02-29T12:00:00Z')).toBe(Date.UTC(2024, 1, 29, 12));
+    expect(read('2026-02-29T12:00:00Z')).toBeNull();
+    expect(read('2026-09-15T00:30:00')).toBeNull();
+    expect(read('2026-09-15')).toBeNull();
+  });
   it('selects the latest clinical record even when another save is newer or belongs to another patient', () => {
     expect(model.latest('a', ordered)).toBe(latest);
     expect(model.latest('a', [dayOnly])).toBe(dayOnly);
