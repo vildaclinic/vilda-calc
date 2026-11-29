@@ -11,8 +11,15 @@ test.setTimeout(150_000);
 const TOAST = '#vildaSaveFeedback';
 const CARD = '.vilda-centile-live-card';
 
-async function openMeasurement(page, { shell = false, route = 'start', source = 'OLAF' } = {}) {
-  const fixture = await createFictionalVault(page, { shell, pro: route === 'docpro' });
+async function openMeasurement(page, { shell = false, route = 'start', source = 'OLAF' } = {}, previousFixture) {
+  const fixture = previousFixture || await createFictionalVault(page, { shell, pro: route === 'docpro' });
+  if (previousFixture) {
+    // Saving closes the authenticated DocPro encounter. Start each subsequent
+    // submission from a new editable visit of this same saved patient.
+    await page.evaluate(() => window.VildaShell.navigate('start'));
+    await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
+    await loadPatient(fixture.frame, fixture.ids.a, 'new');
+  }
   let owner = fixture.frame;
   if (route === 'docpro') {
     if (shell) {
@@ -26,7 +33,7 @@ async function openMeasurement(page, { shell = false, route = 'start', source = 
     const confirmation = owner.locator('#professionalConfirmBtn');
     if (await confirmation.isVisible()) await confirmation.click();
   }
-  await loadPatient(owner, fixture.ids.a, 'new', { clear: route === 'docpro' });
+  if (!previousFixture) await loadPatient(owner, fixture.ids.a, 'new', { clear: route === 'docpro' });
   await owner.locator('#height').fill('159');
   await owner.locator('#weight').fill('47');
   await owner.locator('#weight').blur();
@@ -43,6 +50,7 @@ async function openMeasurement(page, { shell = false, route = 'start', source = 
   // begin with a saveable measurement, then observe the actual save lifecycle.
   await owner.waitForFunction(() => window.VildaDataImportExport?.getSaveReadiness?.().ready === true);
   await owner.evaluate(() => {
+    if (window.__feedbackRealSave) return;
     window.__feedbackSaveCalls = 0;
     window.__feedbackSaveSettled = 0;
     const original = window.VildaVault.savePatient;
@@ -53,7 +61,7 @@ async function openMeasurement(page, { shell = false, route = 'start', source = 
       return Promise.resolve(result).finally(() => { window.__feedbackSaveSettled++; });
     };
   });
-  return { owner, ids: fixture.ids };
+  return { owner, ids: fixture.ids, fixture };
 }
 
 async function readyPanel(owner, patientId, source) {
@@ -144,25 +152,30 @@ for (const scenario of [
 ]) {
   test(`${scenario.shell ? 'SPA' : 'samodzielnie'} ${scenario.route}: dwa zapisy bez mignięcia Przypomnień i zmiany siatki`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 1000 });
-    const { owner, ids } = await openMeasurement(page, scenario);
-    await readyPanel(owner, ids.a, scenario.source);
-    await owner.locator('[data-centile-live-metric="weight"]').click();
-    await owner.evaluate(() => scrollTo(0, 0));
-    await expect.poll(() => owner.evaluate(() => window.VildaCentileLivePanel.getState().metric)).toBe('weight');
+    let { owner, ids, fixture } = await openMeasurement(page, scenario);
+    const docproVisit = scenario.shell && scenario.route === 'docpro';
     for (let count = 1; count <= 2; count++) {
+      if (count === 2 && docproVisit) ({owner} = await openMeasurement(page, scenario, fixture));
+      await readyPanel(owner, ids.a, scenario.source);
+      await owner.locator('[data-centile-live-metric="weight"]').click();
+      await owner.evaluate(() => scrollTo(0, 0));
+      await expect.poll(() => owner.evaluate(() => window.VildaCentileLivePanel.getState().metric)).toBe('weight');
+      const beforeWrites = await owner.evaluate(() => window.__feedbackSaveCalls);
       await observeChart(owner);
       await clickSave(page, owner);
       if (count === 1) await page.screenshot({ path: test.info().outputPath('save-success.png') });
       await expectStableChart(owner);
       await expect(owner.locator('#vildaStatusSide')).toBeHidden();
-      expect(await owner.evaluate(() => window.__feedbackSaveCalls)).toBe(count);
+      expect(await owner.evaluate(() => window.__feedbackSaveCalls)).toBe(beforeWrites + 1);
     }
     await page.clock.fastForward(5100);
     await expect(page.locator(TOAST)).toBeHidden();
     await expect.poll(() => owner.evaluate(() => window.VildaSaveStatusIndicator.getState())).toBe('saved');
     await expect(page.locator('#vildaPatientChip')).toHaveClass(/vilda-save-state--saved/);
 
-    if (scenario.shell && scenario.route === 'docpro') {
+    if (docproVisit) {
+      ({owner} = await openMeasurement(page, scenario, fixture));
+      await readyPanel(owner, ids.a, scenario.source);
       await owner.locator('.vilda-centile-live-expand').click();
       await expect(page.locator('.vilda-centile-live-dialog')).toBeVisible();
       await page.locator('[data-centile-live-metric="both"]').click();
