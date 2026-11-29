@@ -50374,3 +50374,19 @@ własnego identyfikatora kopia bieżącej obserwacji. Oddzielny pomiar o tych
 samych liczbach, także kolejny wiersz starego zapisu bez ID, zachowuje
 swoje miejsce w historii. Obliczenie spożycia, jego jednostki i reguły
 zaokrąglania pozostają zgodne z dotychczasowym algorytmem.
+
+
+### Ręczne pomiary z różnych dni po korekcie w Karcie pacjenta
+
+„Popraw pomiar” w Karcie pacjenta zapisuje dzień i identyfikator obserwacji.
+Dwa ręczne pomiary mogą mieć identyczny wiek w pełnych miesiącach, wzrost w cm
+i masę w kg. Jeżeli pochodzą z osobnych obserwacji, historia zaawansowana zachowuje
+oba wpisy po wczytaniu, odświeżeniu i późniejszej korekcie tej samej wizyty.
+Odrębność potwierdzają zapisane identyfikatory lub dni pomiaru. Starsze kopie tej
+samej obserwacji bez tych danych nadal rozpoznaje się po dotychczasowych polach.
+Wiersz odtworzony z wcześniejszego wydania zachowuje obecność lub brak opcjonalnych
+pól. Fikcyjne dane kontrolne to pomiary wykonane 18 i 24 czerwca 2023 r.,
+w wieku 120 miesięcy, oba po 142 cm i 34 kg. Korekta obwodów talii i bioder
+w Gabinecie zachowuje obydwa identyfikatory, daty i komplet zapisanych danych
+obu wierszy. Historia wyliczeniowa szacowanego spożycia zachowuje dotychczasowe
+łączenie jednakowych wartości. Źródłem dat są wpisy w kartotece danej osoby.

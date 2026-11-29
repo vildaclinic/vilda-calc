@@ -4325,3 +4325,18 @@ podczas rozruchu formularza. W tej operacji identyfikację kopii opieramy
 na wieku zapisanym przy pomiarze. Regułę pokrywają
 `tests/unit/main-session-intake-history.test.mjs` i próba zapisanej
 trajektorii w `tests/e2e/home-workspace-growth.spec.mjs`.
+
+
+### Odtworzenie ręcznego pomiaru poprawionego w Karcie pacjenta
+
+Wspólne funkcje metadanych są w publikowanym `vilda_data_import_export.js`
+przy `sanitizeAdvancedMeasurementEntries`. Rekordy z UID lub datą zachowują
+te pola w tabeli zaawansowanej. Maska obecności opcjonalnych pól pozostaje
+przy wierszu interfejsu i w szkicu tej tabeli. Kalkulator może odczytać
+domyślne wartości techniczne i pozycję wiersza bez dodawania ich do danych
+starszego pomiaru podczas serializacji. `collectAdvancedMeasurements` oraz
+bezpośrednią aktualizację jego modelu zawiera `app.js`. Wspólny szkic
+wierszy pobiera `vilda_persist_runtime.js`, a przebudowę tabeli sterowaną
+historią podstawową wykonuje `growth-basic-module.js`.
+Sprawdzenie zapisu w obu fikcyjnych kartotekach wykonuje
+`tests/e2e/karta-dwie-korekty-historii.spec.mjs`.
