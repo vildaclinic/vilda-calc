@@ -339,6 +339,7 @@ test('shell: Zapisz zapisuje aktywny DocPro, Karta i Baza zachowują pacjenta, a
   else await card.getByRole('button', { name: 'Wróć do: DocPro', exact: true }).click();
   try {
     await expect(page).toHaveURL(/#\/docpro$/,{timeout:25000});
+    await expect(page.locator('iframe.app-pane[title="DocPro"]')).toBeVisible({timeout:25000});
     await expect(docpro.locator('#weight')).toHaveValue('47.2',{timeout:24000});
     await expect(docpro.locator('#height')).toHaveValue('158');
     expect(await created.frame.evaluate(id=>{

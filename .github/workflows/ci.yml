@@ -1,5 +1,5 @@
 name: Pomiar powrotu z Karty do DocPro
-run-name: Wstecz kończy odczyt z tym samym pacjentem i tą samą wizytą
+run-name: Widoczne DocPro po Wstecz i przełamaniu lub anulowaniu odczytu
 on: workflow_dispatch
 permissions:
   contents: read
@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        wariant: [opozniony, bez-poprawki-wstecz]
+        wariant: [opozniony, bez-poprawki-wstecz, stan, zwykly]
     steps:
       - uses: actions/checkout@v4
         with: {fetch-depth: 0}
