@@ -1330,6 +1330,18 @@ function prepareNewMeasurementBasicArchive(detail){
   r.basicGrowthData=JSON.parse(JSON.stringify(data));
   return true;
 }
+// The new visit has its final age here. Reuse the plan's normal selector so
+// an explicit setting is restored against that age's allowed options.
+function restoreNewVisitPlanPal(){
+  const plan=r.lastLoadedData?.plan, field=f("palFactor"), age=f("age");
+  if(!field||!age||age.value===""||!vildaPalZapisuWybrany(plan)||
+     typeof r.energyPopulatePlanPalSelect!=="function"||field.value===String(plan.palFactor))return false;
+  r.energyPopulatePlanPalSelect(field,{ageYears:Number(age.value),ageMonthsOpt:Number(f("ageMonths")?.value)||0,value:String(plan.palFactor)});
+  if(field.value!==String(plan.palFactor))return false;
+  r.__vildaPlanPalTouched=true;
+  r.__vildaPlanPalDefault=null;
+  return true;
+}
 function ownsNewMeasurementBasicArchive(current,previous){
   const marker=pendingNewMeasurementBasicArchive;
   return !!(marker&&!marker.consumed&&marker.sequence===vildaApplyLoadedDataSequence
@@ -1342,8 +1354,8 @@ if(r.document&&typeof r.document.addEventListener==="function")r.document.addEve
   const detail=event&&event.detail,marker=pendingSynthesizedMainPlanPal;
   if(!detail||detail.choice!=="new"||Number(detail.applySequence)!==vildaApplyLoadedDataSequence
     ||!detail.patientId||detail.patientId!==mainSessionPatientId()||mainSessionPanelIsStale())return;
-  let write=false;
-  try{write=prepareNewMeasurementBasicArchive(detail)}catch(error){l("vilda_data_import_export:new-measurement-basic-archive",error)}
+  let write=restoreNewVisitPlanPal();
+  try{write=prepareNewMeasurementBasicArchive(detail)||write}catch(error){l("vilda_data_import_export:new-measurement-basic-archive",error)}
   if(marker&&marker.sequence===vildaApplyLoadedDataSequence){marker.ready=true;write=true}
   if(write)oe({force:true});
 },true);

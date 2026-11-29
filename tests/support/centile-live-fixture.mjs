@@ -200,7 +200,7 @@ export async function loadPatient(frame, patientId, choice = 'new', { clear = fa
   })).toBe(true);
   // Clear can navigate to Start while the caller still holds the DocPro frame.
   // Open the chart in Start and return to the clinical tool that requested it.
-  const route = await frame.evaluate(() => window.parent !== window && window.parent.VildaShell?.hasHomePatientNavigation()
+  const route = await frame.evaluate(() => window.parent !== window && window.parent.VildaShell?.hasHomePatientNavigation?.()
     ? window.parent.VildaShell.keyForHref(window.location.pathname) : null);
   if (clear) {
     await frame.evaluate(() => window.clearAllData());

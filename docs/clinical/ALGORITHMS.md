@@ -41028,6 +41028,8 @@ Poprawka (test): `loadPatient` w `centile-live-fixture.mjs` przed kliknięciem w
 
 **Ryzyko produktu do decyzji właściciela (niezmienione).** Odtworzenie zapisuje PAL do opcji zbudowanych przez wcześniejsze, niezależne przeliczenie. Gdy te opcje nie zawierają zapisanego PAL, ręczny wybór jest zastępowany przez 1,4 przy zachowanym `palWybrany: true`, bez komunikatu. Dotyczy to opcji zbudowanych dla innego wieku albo „nie dotyczy”. Na ścieżce okna wczytania nie znaleziono drogi dla człowieka. Ochrona na wzór P-DIET-PENDING-RESTORE (pamiętanie odtworzonego PAL do pierwszej przebudowy opcji) zmieniłaby jednak, który PAL widzi lekarz, więc według § 3 AGENTS.md wymaga osobnej decyzji i akceptacji.
 
+**Gabinet, PR 2.** Rozpoczęcie wizyty z DocPro prowadzi przez formularz Start i pozwoliło odtworzyć tę usterkę. Po zastosowaniu wyboru „Nowa wizyta” formularz przywraca jawny PAL z planu pacjenta, korzystając z listy dopuszczalnych opcji dla ustalonego wieku. Reguły domyślnego PAL pozostają w silniku planu.
+
 ### Walidacja
 
 Lokalnie, 4 rdzenie, `desktop-chromium`, Chromium z `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` (lokalna rewizja różni się od przypiętej):
@@ -50249,3 +50251,7 @@ są wspólne z wcześniejszym wydaniem.
 ### Starszy import i nowa wizyta – źródło historii spożycia (29.11.2026)
 
 Plik zawierający pomiary wzrastania może nie zawierać osobnej historii kalkulatora spożycia. W nowej wizycie Gabinet zachowuje odtworzone historyczne wiersze tej osoby, kiedy lekarz wprowadza dzisiejszy wzrost i masę. W fikcyjnym przypadku źródło zawiera pomiar 153 cm i 40 kg oraz osobno 150 cm i 41 kg w tym samym wieku. Lekarz wpisuje dziś 157 cm i 46 kg, koryguje historyczny wzrost w kalkulatorze na 153,5 cm i potwierdza wybór w formularzu. Po odświeżeniu nowa wizyta ma 157 cm i 46 kg, a w jej historii spożycia jest 153,5 cm i 40 kg. Wcześniejsza wizyta i kartoteka drugiego pacjenta zachowują dotychczasowe zapisy. Źródłem reguł obliczeń są dotychczasowe funkcje kalkulatora spożycia. Zmiana dotyczy danych przekazywanych do obliczeń.
+
+### Parametry życiowe przy rozpoczęciu wizyty z DocPro w Gabinecie
+
+Gabinet otwiera nową wizytę na stronie Start. Ciśnienie tętnicze, tętno, częstość oddechów i temperatury wymagają pomiaru podczas tej wizyty. Formularz rozpoczyna ją z pustymi pomiarami oraz domyślnym kontekstem pomiaru u zdrowej osoby na jawie. Odtworzenie poprzedniej wizyty przywraca jej wartości i warunki pomiaru, również hospitalizację i sen. Ustawiony przez lekarza współczynnik aktywności fizycznej PAL pozostaje częścią planu zgodnie z P-PAL-ZAPIS. Otwieranie wizyty i powrót między panelami zachowują treść poprzedniej zapisanej wersji.
