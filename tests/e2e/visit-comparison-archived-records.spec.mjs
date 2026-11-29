@@ -3,7 +3,7 @@ import { createFictionalAccount, readyForPatient, shellFrame } from '../support/
 import { choosePatient } from '../support/gabinet-patient-fixture.mjs';
 
 async function createVisitHistory(page) {
-  // Set historical save times on the standalone page before the shell starts loading its iframes.
+  // Only the disposable standalone page writes these historical fixtures.
   await createFictionalAccount(page, { waitForAccountReadyBeforeReload: true });
   const patientId = await page.evaluate(() => crypto.randomUUID());
   for (const [day, height, weight, waist] of [
@@ -12,19 +12,26 @@ async function createVisitHistory(page) {
     // Old records contain measurements but only the vault's actual save timestamp.
     // The September save is just after midnight in Warsaw, still September 14 in UTC.
     const savedAt = day === '2026-09-15' ? '2026-09-14T22:30:00Z' : day + 'T12:30:00Z';
-    await page.clock.setSystemTime(new Date(savedAt));
-    await page.evaluate(async ({ patientId, day, height, weight, waist }) => {
+    await page.evaluate(async ({ patientId, day, savedAt, height, weight, waist }) => {
       const user = { firstName: 'Kalina', lastName: 'Fikcyjna', sex: 'F', dobISO: '2014-06-15',
         age: 12, ageMonths: Number(day.slice(5, 7)) - 6, height, weight, waist };
       const payload = { version: 1, name: 'Kalina Fikcyjna', user, zscore: { dataSource: 'OLAF' } };
-      if (day === '2026-11-15') {
-        user.measuredAtISO = day;
-        payload.visit = window.VildaVisitContext.create({ patientId, clinicalDateISO: day });
+      // The vault timestamps snapshots with new Date(). Keep timers, RAF and Date.now native.
+      const NativeDate = window.Date;
+      window.Date = new Proxy(NativeDate, {
+        construct: (target, args) => Reflect.construct(target, args.length ? args : [savedAt]),
+      });
+      try {
+        if (day === '2026-11-15') {
+          user.measuredAtISO = day;
+          payload.visit = window.VildaVisitContext.create({ patientId, clinicalDateISO: day });
+        }
+        await window.VildaVault.savePatient(payload, { patientId, dedup: false });
+      } finally {
+        window.Date = NativeDate;
       }
-      await window.VildaVault.savePatient(payload, { patientId, dedup: false });
-    }, { patientId, day, height, weight, waist });
+    }, { patientId, day, savedAt, height, weight, waist });
   }
-  await page.clock.setSystemTime(new Date('2026-11-29T12:30:00Z'));
   const visits = await page.evaluate(async id => (await window.VildaVault.getPatientVisits(id))
     .map(row => ({ id: row.visitId, origin: row.origin, dateSource: row.dateSource })), patientId);
   expect(visits.map(row => row.dateSource || row.origin)).toEqual(['explicit', 'savedAt', 'savedAt']);
