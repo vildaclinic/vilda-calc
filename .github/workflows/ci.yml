@@ -33,6 +33,8 @@ jobs:
     name: Polityka repozytorium, lint, składnia i wersje
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      chromium_matrix: ${{ steps.przydzial.outputs.macierz }}
     steps:
       - name: Pobierz repozytorium
         uses: actions/checkout@v4
@@ -47,6 +49,19 @@ jobs:
           cache: npm
       - name: Zainstaluj zależności
         run: npm ci
+      - name: Ustal liczbę odłamków Chromium
+        id: przydzial
+        if: github.event_name != 'push'
+        env:
+          PELNY_E2E: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/audyt' || inputs.pelny_e2e)) }}
+          BAZA_E2E: ${{ github.event_name == 'pull_request' && 'HEAD^1' || format('origin/{0}', inputs.baza_pr || 'audyt') }}
+        run: |
+          opcje=()
+          if [ "$PELNY_E2E" = false ]; then
+            opcje+=(--baza="$BAZA_E2E")
+          fi
+          macierz=$(node tests/scripts/odlamki-e2e.mjs --macierz "${opcje[@]}")
+          echo "macierz=$macierz" >> "$GITHUB_OUTPUT"
       - name: Przygotuj dowód opublikowanej historii precache
         run: node tests/scripts/prepare-published-precache-history.mjs
       - name: Sprawdź politykę repozytorium, lint, składnię i dostęp PRO
@@ -134,11 +149,11 @@ jobs:
   browser:
     name: E2E odłamek ${{ matrix.shard }}/${{ strategy.job-total }}
     runs-on: ubuntu-latest
-    if: github.event_name != 'push'
+    needs: unit
+    if: "!cancelled() && github.event_name != 'push' && needs.unit.outputs.chromium_matrix != ''"
     strategy:
       fail-fast: false
-      # Audyt w nocy lub na żądanie sprawdza całość. Dispatch z „Wyglądu” na gałęzi PR-a używa zestawu PR.
-      matrix: ${{ fromJSON((github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/audyt' || inputs.pelny_e2e))) && '{"shard":[1,2,3,4,5,6,7,8,9,10,11,12],"pelny":[true]}' || '{"shard":[1,2,3],"pelny":[false]}') }}
+      matrix: ${{ fromJSON(needs.unit.outputs.chromium_matrix) }}
     timeout-minutes: 60
     steps:
       - name: Pobierz repozytorium

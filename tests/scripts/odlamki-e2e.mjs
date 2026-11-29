@@ -9,6 +9,7 @@ import {
   WZGLEDNY_PLIK_CZASOW,
   czasyZRaportow,
   korzen,
+  liczbaOdlamkowPR,
   plikiZRaportu,
   podziel,
   porownajZPlaywrightem,
@@ -24,6 +25,7 @@ const POMOC = `Użycie: node tests/scripts/odlamki-e2e.mjs <tryb>
   --odlamek=<k>/<n> --zapisz=<plik>
                   zapisuje listę plików odłamka k z n (dla playwright test --test-list=<plik>)
                   i sprawdza, że Playwright z tą listą widzi dokładnie te pliki i tyle testów
+  --macierz       wypisuje pełną macierz Chromium CI lub dobiera jej rozmiar do planu z --baza
   --plan[=<n>]    pokazuje podział na n odłamków (domyślnie 3): pliki, testy, szacowany czas
   --baza=<ref>    w trybie --odlamek lub --plan wybiera podstawowe E2E i pliki testowe zmienione
                   między bazą PR-a a HEAD; bez tej opcji wybiera pełny zestaw
@@ -38,7 +40,7 @@ const POMOC = `Użycie: node tests/scripts/odlamki-e2e.mjs <tryb>
 const argumenty = process.argv.slice(2);
 const opcja = (nazwa) => argumenty.find((a) => a === `--${nazwa}` || a.startsWith(`--${nazwa}=`));
 const wartosc = (nazwa) => opcja(nazwa)?.split('=').slice(1).join('=');
-const znane = ['odlamek', 'zapisz', 'plan', 'baza', 'czasy-z', 'webkit', 'pomoc'];
+const znane = ['macierz', 'odlamek', 'zapisz', 'plan', 'baza', 'czasy-z', 'webkit', 'pomoc'];
 if (opcja('pomoc') || argumenty.includes('-h') || argumenty.includes('--help')) {
   console.log(POMOC);
   process.exit(0);
@@ -88,13 +90,17 @@ function listaPlaywrighta(dodatkowe = []) {
 
 const min = (s) => `${Math.floor(s / 60)} min ${String(Math.round(s % 60)).padStart(2, '0')} s`;
 
-function przydzial(liczba) {
+function wybranePliki() {
   const pliki = plikiZRaportu(listaPlaywrighta());
   if (!pliki.length) throw new Error('Playwright nie widzi żadnego pliku testów');
   const czasy = wczytajCzasy(path.join(korzen, tabela));
   const zCzasami = szacujCzasy(pliki, czasy.pliki);
-  const wybrane = opcja('baza') && !webkit ? wybierzPlikiPR(zCzasami, wartosc('baza')) : zCzasami;
-  return { odlamki: podziel(wybrane, { odlamki: liczba, workery }), zCzasami: wybrane };
+  return opcja('baza') && !webkit ? wybierzPlikiPR(zCzasami, wartosc('baza')) : zCzasami;
+}
+
+function przydzial(liczba) {
+  const zCzasami = wybranePliki();
+  return { odlamki: podziel(zCzasami, { odlamki: liczba, workery }), zCzasami };
 }
 
 try {
@@ -126,6 +132,11 @@ try {
     fs.writeFileSync(path.join(korzen, tabela), `${JSON.stringify(dane, null, 2)}\n`);
     const suma = Object.values(pliki).reduce((a, b) => a + b, 0);
     console.log(`Zapisano ${tabela}: ${liczba} plików, łącznie ${min(suma)} pracy workerów.`);
+  } else if (opcja('macierz')) {
+    if (webkit) throw new Error('--macierz dotyczy odłamków Chromium');
+    const pelny = !opcja('baza');
+    const liczba = pelny ? 12 : liczbaOdlamkowPR(wybranePliki());
+    console.log(JSON.stringify({ shard: Array.from({ length: liczba }, (_, i) => i + 1), pelny: [pelny] }));
   } else if (opcja('plan')) {
     const liczba = Number(wartosc('plan') || 3);
     const { odlamki, zCzasami } = przydzial(liczba);

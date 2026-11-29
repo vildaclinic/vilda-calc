@@ -354,6 +354,18 @@ export function podziel(pliki, { odlamki, workery = WORKERY_NA_ODLAMEK, maksKrok
   }));
 }
 
+// W pełnych raportach i standardowym CI te same testy miały różne koszty
+// powtórek i ponownego uruchomienia workera. Zostawiamy na to zapas w 60-minutowym
+// jobie. Więcej odłamków nie przyspieszy pojedynczego pliku dłuższego niż budżet.
+export function liczbaOdlamkowPR(pliki) {
+  const budzet = Math.max(20 * 60, ...pliki.map(plik => plik.sekundy));
+  for (const liczba of [3, 6]) {
+    const plan = podziel(pliki, { odlamki: liczba });
+    if (plan.every(odlamek => odlamek.czas <= budzet)) return liczba;
+  }
+  return 12;
+}
+
 /**
  * Różnica między odłamkiem z podziału a tym, co Playwright widzi z jego listą (`--list
  * --test-list`). Pusta (`zgodne`) — wtedy odłamek uruchomi dokładnie swoje pliki i testy.
