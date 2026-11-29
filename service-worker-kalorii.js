@@ -7488,8 +7488,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-cc9ff235e7b3.json",
-  "sha256": "cc9ff235e7b3094c04e067317c3331f7996d30d3c4ae5714bef6929424e677a9",
+  "url": "/runtime/visit-ui-precache/precache-9b7016d60c7f.json",
+  "sha256": "9b7016d60c7f3883df8c1e4ab6144e9358cb90631a913e3ee1a6e107a550a1f8",
   "files": [
     {
       "url": "/vilda_ui_intents.js?v=3",
@@ -7597,7 +7597,7 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
     },
     {
       "url": "/vilda_home_patient.js?v=12",
-      "sha256": "3b58cc9ee6f9065101257808cc9b502949f15c880cae057dfaf707c545b7adce"
+      "sha256": "d3a52095fd2be1fed2aa43581b31960f79de8d247f15538ca03ff68672ad1595"
     },
     {
       "url": "/vilda_home_patient.css?v=2",
@@ -7677,7 +7677,7 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
     },
     {
       "url": "/vilda_home_gabinet.js?v=24",
-      "sha256": "742ac410936d66275a7546fd2d31e298361fd0cd0d3d21ed06d24e19dbe4c8c7"
+      "sha256": "1cd7ef763dd75a02ef1fdfeba50e63d05e9b58ed836ff7b219daddf0c782646c"
     },
     {
       "url": "/vilda_home_visit_scene.css?v=3",
