@@ -220,7 +220,7 @@
     if (!view || view.disposed || !view.tabs.some(function (tab) { return tab.dataset.tab === key; })) return;
     hideMenu(view, false); view.selected = key;
     if (view.inline) {
-      if (view.inline.selected === 'lab' && key !== 'lab') view.inline.labView?.clearDescriptionNotice();
+      if (view.inline.selected === 'lab' && key !== 'lab') view.inline.labView?.clearDescriptionNotice?.();
       view.inline.selected = key;
       const retainedTab = view.inline.refreshOtherTabs === 'lab' ? 'lab' : 'notes';
       if (key !== retainedTab && view.inline.refreshOtherTabs) {

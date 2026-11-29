@@ -1,3 +1,4 @@
+import { wybierzZakladkeKarty } from '../support/karta-czekanie.mjs';
 import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
 import { czekajNaWynikOczekujacy, otworzBadaniaGabinetu } from '../support/oczekujacy-wynik-karta.mjs';
 import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
@@ -117,6 +118,14 @@ for (const poprzednia of [false, true]) {
         await expect(komunikat).toHaveCount(0);
         await otworzBadaniaGabinetu(page, fixture.ids.b);
         await expect(kolejne).toBeVisible();
+        await expect(komunikat).toHaveCount(0);
+        await kolejne.getByRole('button', {name:'Opisz wynik'}).click();
+        await okno.locator('#labPendingDescribeText').fill('Drugi fikcyjny wynik.');
+        await okno.getByRole('button', {name:'Zapisz opis'}).click();
+        await expect(komunikat).toHaveAttribute('data-note-id', kolejneId);
+        await wybierzZakladkeKarty(page, 'notes');
+        await wybierzZakladkeKarty(page, 'lab');
+        await expect(badania.locator('.vilda-lab-hist-heading')).toBeVisible();
         await expect(komunikat).toHaveCount(0);
       }
     });

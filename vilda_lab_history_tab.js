@@ -276,7 +276,7 @@
         },
         locked: function () {
           closeAllDetails(false);
-          state.gen++; state.data = null; state.selected = null; state.query = '';
+          state.gen++; state.data = null; state.selected = null; state.query = ''; state.notice = null;
           message('vilda-lab-hist-locked', 'Sejf jest zablokowany. Odblokuj go, aby zobaczyć wyniki badań.');
         }
       };
@@ -672,7 +672,7 @@
                 : 'Nie zapisano opisu. Wpis mógł zostać usunięty.');
             }
             if (!instance.alive()) return;
-            state.notice = { kind: 'described', noteId: item.noteId, title: text(item.title) };
+            state.notice = { kind: 'described', noteId: item.noteId, resultNoteId: result.resultNoteId, title: text(item.title) };
             if (describeDialog === opened) closeDescribe(true);
             schedule();
             if (typeof options.onChanged === 'function') options.onChanged();
@@ -1472,8 +1472,12 @@
       Promise.resolve().then(function () { if (initialPending) return load(); return null; });
       return {
         refresh: function () { return load(); },
-        describedNoteId: function () {
-          return instance.alive() && state.notice?.kind === 'described' ? state.notice.noteId : null;
+        confirmsDescription: function (notes) {
+          var receipt = state.notice;
+          return instance.alive() && receipt?.kind === 'described' && !!receipt.resultNoteId && Array.isArray(notes) &&
+            notes.some(note => note.patientId === patientId && note.id === receipt.noteId && note.completedAtISO &&
+              note.reminderContext?.resultNoteId === receipt.resultNoteId) &&
+            notes.some(note => note.patientId === patientId && note.id === receipt.resultNoteId);
         },
         clearDescriptionNotice: function () {
           if (state.notice?.kind !== 'described') return;

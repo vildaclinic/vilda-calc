@@ -5418,9 +5418,8 @@ if(HomeInlineFocus)HomeInline.selected=r.activeTab||"notes";GdOdcisk=GdOdciskKar
 if(HomeInline && r?._homeInlineRender && !HomeInlineFocus && !r.labFocusNoteId &&
    HomeInline.selected === 'lab' && r.activeTab === 'lab' && HomeInline.labView &&
    HomeInline.shell.firstElementChild === HomeInline.renderedCard) {
-  const described = HomeInline.labView.describedNoteId();
-  if(described && HomeInline.labRecordFingerprint !== null && HomeInline.labRecordFingerprint === GdOdciskKarty(l,[]) &&
-     GdNotatki?.some(note => note.id === described && note.patientId === t && note.completedAtISO)) {
+  if(HomeInline.labView.confirmsDescription?.(GdNotatki) && HomeInline.labRecordFingerprint !== null &&
+     HomeInline.labRecordFingerprint === GdOdciskKarty(l,[])) {
     HomeInline.refreshOtherTabs = 'lab';
     await HomeInline.labView.refresh();
     return;
