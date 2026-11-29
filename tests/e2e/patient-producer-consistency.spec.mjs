@@ -256,12 +256,12 @@ async function saveBisphosVisit(owner, start, patientId) {
   expect(['edit', 'new']).toContain(before.mode);
   expect(before.visitId).toBeTruthy();
   await expect.poll(() => owner.evaluate(() => window.VildaDataImportExport.getSaveReadiness().ready)).toBe(true);
+  const label = before.mode === 'edit' ? 'Zapisz zmiany' : 'Zapisz wizytę';
   if (owner === start) {
-    const label = before.mode === 'edit' ? 'Zapisz zmiany' : 'Zapisz wizytę';
     await start.locator('#vhomeGabinetHeader').getByRole('button', {name:label, exact:true}).click();
   } else {
     const menu = await visibleChromeMenu(start.page());
-    await menu.getByRole('button', {name:'Zapisz wizytę', exact:true}).click();
+    await menu.getByRole('button', {name:label, exact:true}).click();
   }
   await expect.poll(() => start.evaluate(async ({id, before}) => {
     const visits = await window.VildaVault.getPatientVisits(id);

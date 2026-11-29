@@ -25,10 +25,18 @@
     return /(?:^|\/)docpro\.html$/.test(w.location.pathname)
       || (typeof professionalMode !== 'undefined' ? !!professionalMode : w.professionalMode === true);
   }
+  function visibleContext() {
+    var data = w.VildaDataImportExport;
+    if (data?.getVisibleFormContext) return data.getVisibleFormContext({documents:true});
+    if (w.VildaHomeGabinet?.getVisibleFormContext) return w.VildaHomeGabinet.getVisibleFormContext();
+    if (w.__VILDA_HOME_GABINET_PREVIEW__ === true && d.querySelector('.main-content[data-vhome-screen]')) return 'preparing';
+    return null;
+  }
 
   function owner(allowInactive) {
     try {
       if (!handlesPage()) return null;
+      if (!allowInactive && ['separate','preparing'].includes(visibleContext())) return null;
       var frame = w.frameElement;
       if (!allowInactive && frame && (frame.hidden || frame.isConnected === false || frame.getAttribute('aria-hidden') === 'true')) return null;
       var shell = w.parent !== w && w.parent.VildaShell;
@@ -64,6 +72,7 @@
     var reason = '', phase = 'ready', current;
     if (!handlesPage()) { reason = 'Aby przygotować dokumenty, otwórz formularz pacjenta lub DocPro.'; phase = 'unavailable'; }
     else if (!professional()) { reason = 'Dokumenty pacjenta są dostępne w trybie PRO lub DocPro.'; phase = 'unavailable'; }
+    else if (visibleContext() === 'separate') { reason = 'Dokumenty są dostępne w widocznym formularzu pacjenta lub wizyty.'; phase = 'unavailable'; }
     else if (!(current = owner())) { reason = 'Poczekaj na wczytanie danych pacjenta.'; phase = 'preparing'; }
     else if (w.VildaHomeWorkspace?.hasUnspecifiedSex?.()) { reason = 'Wybierz płeć, aby przygotować dokumenty z wynikami.'; phase = 'unavailable'; }
     else if (!summary && !(w.VildaPatientReportLoader && typeof w.VildaPatientReportLoader.ensure === 'function')) { reason = 'Przygotowywanie dokumentów pacjenta…'; phase = 'preparing'; }
@@ -637,6 +646,13 @@
   }
 
   d.addEventListener('vilda:json-imported', importCompleted);
+  d.addEventListener('vilda:home-screen-changed', function () {
+    if (active || pendingRecord) invalidate(); else publish();
+  });
+  d.addEventListener('vilda:form-action-overlay-changed', function () {
+    var record = active || pendingRecord;
+    if (record && !current(record)) invalidate(); else publish();
+  });
   ['vilda:patient-loaded', 'vilda:user-state-cleared', 'vilda:state-restored',
     'vilda:persist-restored', 'vilda:main-session-restored', 'vilda:zrodlo-pacjenta-zmienione'].forEach(function (name) {
     d.addEventListener(name, invalidate);

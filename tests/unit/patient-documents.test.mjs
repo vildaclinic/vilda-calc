@@ -238,6 +238,31 @@ describe('Dokumenty pacjenta — native readiness and operation ownership', () =
     expect(api.getState().busy).toBe(false);
   });
 
+  it('does not revive a pending open after visiting a separate task and returning to the same visit', async () => {
+    const { api, w, d } = setup({ lazy: true });
+    let context = 'patient', finish;
+    w.VildaDataImportExport.getVisibleFormContext = () => context;
+    w.VildaPatientReportLoader.ensure.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+    w.updateProfessionalSummaryCard = vi.fn();
+    context = 'separate';
+    expect(api.getState()).toMatchObject({ disabled: true, reason: expect.stringContaining('widocznym formularzu') });
+    expect(await api.open()).toBe(false);
+    expect(w.VildaPatientReportLoader.ensure).not.toHaveBeenCalled();
+    context = 'patient';
+    const request = api.open();
+    await Promise.resolve();
+    context = 'separate';
+    d.dispatchEvent(new Event('vilda:home-screen-changed'));
+    expect(api.getState().disabled).toBe(true);
+    context = 'patient';
+    d.dispatchEvent(new Event('vilda:home-screen-changed'));
+    finish();
+    expect(await request).toBe(false);
+    expect(w.VildaPatientReportLoader.ensure).toHaveBeenCalledOnce();
+    expect(w.updateProfessionalSummaryCard).not.toHaveBeenCalled();
+    expect(api.getState().disabled).toBe(false);
+  });
+
   it('does not revive a pending open after a patient/source round trip', async () => {
     const { api, w, d, source } = setup({ lazy: true });
     let finish;

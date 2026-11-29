@@ -19,6 +19,43 @@ function fixture(save = async () => ({ patientId: 'fictional-saved', snapshotId:
     foreignAck() { savedListeners.forEach(fn => fn({ patientId: 'foreign', snapshotId: 'foreign-snapshot' })); } };
 }
 
+describe('manual actions belong to the visible form', () => {
+  it('retains an editable visit for the unsaved guard while blocking manual saves from another task', () => {
+    const { api, options, vault, win } = fixture();
+    let context = 'patient';
+    win.__VILDA_HOME_GABINET_PREVIEW__ = true;
+    win.sessionStorage.getItem = key => key === 'vildaCurrentPatientId' ? 'fictional-patient-a' : null;
+    win.VildaHomeGabinet = { isAvailable: () => true, getVisibleFormContext: () => context };
+    win.VildaHomeEncounter = {
+      canSave: id => id === 'fictional-patient-a',
+      state: () => ({ mode: 'edit', visitId: 'fictional-visit-a' }),
+      manualSaveReason: () => null,
+      save: vi.fn()
+    };
+    const visit = { label: 'Zapisz zmiany', patientId: 'fictional-patient-a', visitId: 'fictional-visit-a', reason: null };
+    expect(api.getHomeVisitSaveAction()).toEqual(visit);
+    context = 'separate';
+    expect(api.getWorkingVisitSaveAction()).toEqual(visit);
+    expect(api.getHomeVisitSaveAction().reason).toContain('Wróć do jej formularza');
+    expect(api.saveUserData(options)).toBeNull();
+    expect(win.VildaHomeEncounter.save).not.toHaveBeenCalled();
+    expect(vault.savePatient).not.toHaveBeenCalled();
+    context = 'patient';
+    api.saveUserData(options);
+    expect(win.VildaHomeEncounter.save).toHaveBeenCalledWith('fictional-patient-a');
+  });
+
+  it('keeps the standalone clearance calculator from using the classic patient writer', () => {
+    const { api, options, vault, win } = fixture();
+    win.__VILDA_HOME_GABINET_PREVIEW__ = true;
+    win.location.pathname = '/klirens.html';
+    win.document.getElementById = id => id === 'clcrForm' ? {} : null;
+    expect(api.getHomeVisitSaveAction().reason).toContain('Badaniach pacjenta');
+    expect(api.saveUserData(options)).toBeNull();
+    expect(vault.savePatient).not.toHaveBeenCalled();
+  });
+});
+
 describe('save receipt belongs to the actual save operation', () => {
   it('returns the own committed patient/snapshot while preserving the old payload return', async () => {
     const h = fixture(), receipt = await h.api.saveUserDataWithReceipt(h.options);

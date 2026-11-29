@@ -154,13 +154,15 @@ function Ch_bindSaveSource(context){
     var refresh=function(event){
       Ch_startupBoundary(event);
       if(type==="vilda:patient-profile-presentation-ready")Promise.resolve().then(C);
-      Promise.resolve().then(type==="vilda:patient-load-presentation"?Cm_refreshMenuActions:Ch_refreshSaveState);
+      Promise.resolve().then(["vilda:patient-load-presentation","vilda:home-screen-changed","vilda:home-encounter-changed"].includes(type)?Cm_refreshMenuActions:Ch_refreshSaveState);
       clearTimeout(Ch_saveRefreshTimer);Ch_saveRefreshTimer=setTimeout(Ch_refreshSaveState,220);
     };
     target.addEventListener(type,refresh);Ch_saveCleanup.push(function(){target.removeEventListener(type,refresh)});
   }
   ["vilda:patient-load-presentation","vilda:patient-profile-presentation-ready","vilda:patient-loaded","vilda:persist-restored","vilda:main-session-restored","vilda:initial-main-session-restore-settled","vilda:intake-restore-readiness","vilda:state-restored","vilda:json-imported","vilda:load-choice-applied","vilda:auth-loaded","vilda:auth-state-settled","vilda:auth-boot-settled","vilda:session-changed","vilda:guest-mode-changed","vilda:dob-restored","vilda:user-state-cleared"].forEach(function(type){listen(doc,type)});
   listen(context.win,"vilda:user-state-cleared");
+  listen(doc,"vilda:home-screen-changed");
+  listen(doc,"vilda:home-encounter-changed");
   ["input","change"].forEach(function(type){doc.addEventListener(type,Ch_startupBoundary,true);Ch_saveCleanup.push(function(){doc.removeEventListener(type,Ch_startupBoundary,true)})});
   if(chip&&typeof r.MutationObserver==="function"){
     Ch_saveObserver=new r.MutationObserver(Ch_refreshSaveState);
@@ -336,7 +338,7 @@ function Ch_bindVault(){
   if(typeof vault.onLock==="function")vault.onLock(function(){Ch_retireStartup();Ch_resetSearch();Ch_refreshHeader()});
   if(typeof vault.onUnlock==="function")vault.onUnlock(Ch_refreshHeader);
 }
-function Ch_refreshHeader(){Cm_refreshSaveLabel();Ch_bindVault();Ch_bindPrivacy();Ch_refreshSearch();Ch_refreshSaveState();Ch_refreshMenuPro();Ch_refreshSync()}
+function Ch_refreshHeader(){Cm_refreshSaveLabel();Cm_refreshVisitReturn();Ch_bindVault();Ch_bindPrivacy();Ch_refreshSearch();Ch_refreshSaveState();Ch_refreshMenuPro();Ch_refreshSync()}
 function Ch_saveShortcut(event){
   if(event.defaultPrevented||event.isComposing||event.altKey||event.shiftKey||
       (!event.ctrlKey&&!event.metaKey)||String(event.key).toLowerCase()!=="s")return;
@@ -357,6 +359,8 @@ function Ch_saveShortcut(event){
       F(button,"Doko\u0144cz lub zamknij otwarte okno przed zapisaniem wizyty.");return;
     }
   }
+  const visitAction=context?.win?.VildaDataImportExport?.getHomeVisitSaveAction?.();
+  if(visitAction?.reason){F(button,visitAction.reason);return}
   if(button.hasAttribute("disabled")||button.getAttribute("aria-disabled")==="true"){
     F(button,button.getAttribute("data-tip")||"Aby zapisa\u0107 dane, rozpocznij wizyt\u0119 lub otw\u00F3rz wizyt\u0119 do edycji.");return;
   }
@@ -365,6 +369,9 @@ function Ch_saveShortcut(event){
 function Ch_bindHeader(){
   if(Ch_bound){Ch_refreshHeader();return}Ch_bound=true;
   o.addEventListener("keydown",Ch_saveShortcut);
+  if(!r.frameElement&&typeof r.setInterval==="function")r.setInterval(function(){
+    if(o.visibilityState!=="hidden")Cm_refreshVisitReturn();
+  },1000);
   var button=o.getElementById("vildaHeaderSearchBtn");
   if(button)button.addEventListener("click",function(){Ch_openSearch(button)});
   o.addEventListener("click",function(event){
@@ -606,7 +613,7 @@ function Cm_menuActions(mobile){
     var attrs=mobile?'type="button" data-drawer-btn="'+item[0]+'"':'id="'+item[0]+'" href="#" role="button"';
     html+='<'+(mobile?'button':'a')+' '+attrs+' class="'+item[3]+' '+(mobile?'chrome-drawer-btn':'sidebar-link')+'" aria-label="'+item[4]+'" aria-disabled="true"><span class="'+(mobile?'chrome-drawer-icon':'sidebar-icon')+'" data-lucide="'+item[2]+'" aria-hidden="true"></span><span>'+item[1]+'</span></'+(mobile?'button':'a')+'>';
   });
-  return html+'</div><div class="chrome-menu-clear-row"><button type="button" class="chrome-menu-clear-button" data-menu-clear disabled aria-disabled="true"><span class="'+(mobile?'chrome-drawer-icon':'sidebar-icon')+'" data-lucide="eraser" aria-hidden="true"></span><span>Wyczy\u015b\u0107</span></button></div></div>';
+  return html+'</div><div class="chrome-menu-clear-row"><button type="button" class="chrome-menu-clear-button" data-menu-clear disabled aria-disabled="true"><span class="'+(mobile?'chrome-drawer-icon':'sidebar-icon')+'" data-lucide="eraser" aria-hidden="true"></span><span>Wyczy\u015b\u0107</span></button></div><button type="button" class="chrome-menu-visit-return" data-menu-visit-return hidden><strong>Wr\u00f3\u0107 do wizyty</strong><small></small></button></div>';
 }
 function Cm_menuFooter(){
   return '<div class="chrome-menu-footer" data-vilda-chrome-drawer-account><div class="chrome-menu-account-row"><button type="button" class="chrome-menu-account" data-menu-account aria-label="Konto"><span class="chrome-menu-avatar chrome-drawer-account-avatar" data-vilda-chrome-drawer-avatar aria-hidden="true">\u2026</span><span class="chrome-menu-account-copy"><span class="chrome-drawer-account-value" data-vilda-chrome-drawer-user-value>\u2026</span></span></button><a href="subskrypcja.html" class="chrome-menu-pro" data-menu-pro hidden aria-label="Subskrypcja PRO">PRO</a></div><div class="chrome-menu-account-tools"><a href="ustawienia.html#settings-section-sync" class="chrome-menu-sync" data-menu-sync><span data-lucide="cloud" aria-hidden="true"></span><span data-menu-sync-label>Synchronizacja</span></a><a class="chrome-menu-settings" href="ustawienia.html" aria-label="Ustawienia" title="Ustawienia"><span data-lucide="settings" aria-hidden="true"></span></a><button type="button" class="chrome-menu-logout" data-menu-logout data-vilda-chrome-drawer-user-action aria-label="Zaloguj si\u0119" title="Zaloguj si\u0119"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-vilda-chrome-drawer-action-icon><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path><path d="m10 17 5-5-5-5M15 12H3"></path></svg><span data-vilda-chrome-drawer-action-label hidden>Zaloguj si\u0119</span></button></div></div>';
@@ -631,12 +638,43 @@ function Cm_hasGabinetAccess(){
 }
 function Cm_refreshSaveLabel(){
   var active=Cm_hasGabinetAccess(),text=active?"Zapisz wizyt\u0119":"Zapisz dane";
+  var form=Ch_saveContext()?.win?.VildaDataImportExport;
+  if(typeof form?.getHomeVisitSaveAction==="function"){
+    var action=form.getHomeVisitSaveAction();
+    text=action?.label||"Zapisz dane";active=!!action&&text!=="Zapisz dane";
+  }
   o.querySelectorAll(".chrome-menu-save").forEach(function(button){
     var label=button.lastElementChild;
     if(label&&label.textContent!==text)label.textContent=text;
     Ch_attr(button,"data-save-visit",active);
     Ch_attr(button,"aria-label",active?text:"Zapisz dane bie\u017c\u0105cego formularza");
   });
+}
+function Cm_visitReturn(){
+  try{
+    if(r.frameElement||!Cm_hasGabinetAccess())return null;
+    if(r.VildaShell)return r.VildaShell.captureVisitReturn?.()||null;
+    return r.VildaHomeGabinet?.captureVisitReturn?.()||null;
+  }catch{return null}
+}
+const Cm_visitReturns=new WeakMap();
+function Cm_refreshVisitReturn(){
+  const buttons=o.querySelectorAll("[data-menu-visit-return]");
+  if(!buttons.length)return;
+  const visit=Cm_visitReturn();
+  for(const button of buttons){
+    if(visit)Cm_visitReturns.set(button,visit);else Cm_visitReturns.delete(button);
+    button.hidden=!visit;
+    const label=button.querySelector("small");
+    const text=visit?[visit.name,visit.date?visit.date.split("-").reverse().join("."):"Data nieustalona"].join(" \u00b7 "):"";
+    if(label.textContent!==text)label.textContent=text;
+  }
+}
+function Cm_returnToVisit(button){
+  const visit=Cm_visitReturns.get(button);
+  if(!visit||!visit.isCurrent()){Cm_refreshVisitReturn();return}
+  Cm_closeDrawer({reason:"handoff"});
+  Promise.resolve(visit.open()).finally(Cm_refreshVisitReturn);
 }
 function Cm_sameMenuOwner(owner){
   var current=Cm_menuOwner();return !!(owner&&current&&owner.vault===current.vault&&owner.userId===current.userId);
@@ -705,6 +743,7 @@ async function Cm_openMenuPatient(change,opener){
   }catch{if(Cm_sameMenuOwner(owner))F(opener,"Nie uda\u0142o si\u0119 otworzy\u0107 karty pacjenta. Spr\u00f3buj ponownie.");return false}
 }
 function Cm_refreshMenuActions(){
+  Cm_refreshSaveLabel();Cm_refreshVisitReturn();
   Qdm(o.querySelector("[data-vilda-chrome-drawer]"));
   Ch_refreshSaveState();
 }
@@ -721,7 +760,7 @@ function Cm_menuNameDrag(button,event,origin){
   }catch{return false}
 }
 function Cm_bindMenuControls(root){
-  var controls=root.querySelectorAll("[data-menu-patient-card],[data-menu-patient-change],.chrome-menu-calculators-toggle,[data-menu-account],[data-menu-logout],[data-menu-save-status],[data-menu-clear]");
+  var controls=root.querySelectorAll("[data-menu-patient-card],[data-menu-patient-change],.chrome-menu-calculators-toggle,[data-menu-account],[data-menu-logout],[data-menu-save-status],[data-menu-clear],[data-menu-visit-return]");
   for(var i=0;i<controls.length;i++)(function(button){
     if(button._vildaMenuBound)return;button._vildaMenuBound=true;
     var namePointer=null;
@@ -736,6 +775,7 @@ function Cm_bindMenuControls(root){
       var selected=Cm_menuNameDrag(button,event,namePointer);namePointer=null;
       event.preventDefault();
       if(selected){event.stopPropagation();return}
+      if(button.hasAttribute("data-menu-visit-return")){event.stopPropagation();Cm_returnToVisit(button);return}
       if(button.hasAttribute("data-menu-clear")){event.stopPropagation();Cm_clearCurrent(button);return}
       if(button.hasAttribute("data-menu-save-status")){event.stopPropagation();Ch_statusAnchor=button;_e();return}
       if(button.hasAttribute("data-menu-patient-card")||button.hasAttribute("data-menu-patient-change")){Cm_openMenuPatient(button.hasAttribute("data-menu-patient-change"),button);return}

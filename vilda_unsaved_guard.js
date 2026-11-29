@@ -125,7 +125,8 @@ function VildaGuardRunDecision(options, decision) {
     copy.discard = "Odrzuć zmiany i przejdź dalej";
   }
   if (mainDirty && !rapid && f.__VILDA_HOME_GABINET_PREVIEW__ === true) {
-    const action = f.VildaDataImportExport?.getHomeVisitSaveAction?.();
+    const data = f.VildaDataImportExport;
+    const action = (data?.getWorkingVisitSaveAction || data?.getHomeVisitSaveAction)?.();
     // Loading the next patient is pending while this guard runs. The current
     // working visit may still be saved using the guard's operation-bound receipt.
     // A null action belongs to the ordinary calculator. An unavailable action
