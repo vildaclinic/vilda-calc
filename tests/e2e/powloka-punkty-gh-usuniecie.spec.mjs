@@ -84,6 +84,10 @@ async function oczekujPustej(fr, opis) {
 }
 
 async function odtworzZPodpowiedzi(docpro, patientId) {
+  await docpro.getByRole('button', {name:'Wyczyść wszystkie pola', exact:true}).click();
+  await docpro.waitForFunction(() => !window.VildaPersistence.isClearInProgress()
+    && !window.VildaPersistence.isAutosaveSuppressed() && !window.VildaDobAge.restorePending()
+    && window.VildaSaveStatusIndicator.getCurrentDecision().ready);
   const nazwisko = docpro.locator('#lastName');
   await expect(nazwisko).toBeEditable();
   await nazwisko.fill('Fik');
