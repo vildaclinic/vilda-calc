@@ -110,7 +110,24 @@ async function openDriver(label) {
   const ps=execFileSync('/bin/ps',['-ww','-p',String(born.pid),'-o','command='],{encoding:'utf8'}).trim();
   emit('uruchomienie',{epoch,url,ps,...born});
   await until('Sterownik neutralny nowej sesji',()=>ready.has(epoch),50000);
-  emit('klik-sprzetowy',ax('klik','otworz-pomiar'));
+  const hasControl=current=>current.webArea&&current.url===url&&current.loaded!==false&&
+    current.controls?.some(button=>button.id==='otworz-pomiar'||button.labels?.includes('Otwórz pomiar'));
+  const axReady=await until('AX: dokument pomiaru, bieżący nonce i fizyczny przycisk',()=>{
+    try {const current=ax('odczyt');return hasControl(current)&&current;}catch{return false;}
+  },30000);
+  emit('gotowy-przycisk-AX',{url:axReady.url,controls:axReady.controls});
+  const physicalClick=await until('Zaufane kliknięcie w zidentyfikowanej karcie pomiaru',()=>{
+    try {
+      const current=ax('odczyt');
+      if(!hasControl(current))return null;
+      return ax('klik','otworz-pomiar');
+    } catch(e) {
+      // Ta odmowa występuje przed utworzeniem albo wysłaniem jakiegokolwiek zdarzenia myszy.
+      if(String(e).includes('Bieżąca karta nie wskazuje jednoznacznego lokalnego adresu próby'))return null;
+      throw e;
+    }
+  },18000);
+  emit('klik-sprzetowy',physicalClick);
   const opened=await command('otwarta');
   emit('prawdziwe-okno',opened);assert.equal(opened.topLevel,true);assert.equal(opened.opener,true);
   assert.equal(opened.opened.trusted,true);assert.equal(opened.opened.active,true);
