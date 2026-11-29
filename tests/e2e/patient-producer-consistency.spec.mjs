@@ -2,7 +2,7 @@ import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { choosePatient } from '../support/gabinet-patient-fixture.mjs';
 import { openPatientReminders } from '../support/gabinet-reminders-navigation.mjs';
-import { openAnonymousForm, openPatientOverview, openVisitAnalysis, showResumedVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
+import { openAnonymousForm, openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { otworzPomiaryWzrostu } from '../support/gabinet-gh-wzrost.mjs';
 import { saveVisit } from '../support/visit-identity-fixture.mjs';
@@ -955,15 +955,34 @@ test('independent histories: identical measurements remain independent after F5 
   // finalizer. Reload only after the actual restored save state is committed;
   // otherwise F5 aborts the setup instead of exercising the history roundtrip.
   await expect.poll(() => decision(page)).toEqual({ ready: true, state: 'saved' });
-  expect(await reference(page)).toEqual(expect.any(String));
+  const savedReference = await reference(page);
+  expect(savedReference).toEqual(expect.any(String));
+  const records = await vaultRecords(page, fixture.ids);
+  const archived = await currentHistories(page);
+  const identity = () => page.evaluate(() => {
+    const patientId = sessionStorage.getItem('vildaCurrentPatientId');
+    const { mode, visitId, snapshotId, revision } = window.VildaHomeEncounter.state(patientId);
+    return { patientId, mode, visitId, snapshotId, revision };
+  });
+  const editing = await identity();
+  expect(editing).toMatchObject({ patientId: fixture.ids.a, mode: 'edit',
+    visitId: expect.any(String), snapshotId: expect.any(String), revision: expect.any(Number) });
   await page.reload({ waitUntil: 'load' });
   await readyForPatient(page);
   await expect.poll(() => decision(page)).toEqual({ ready: true, state: 'saved' });
-  await showResumedVisitAnalysis(page, 'restore');
-  const before = await currentHistories(page), records = await vaultRecords(page, fixture.ids);
-  const savedReference = await reference(page);
+  // The saved form can appear before its encrypted edit is reopened. Wait for
+  // this very visit and let the clinician enter Analysis from its restored card.
+  await expect.poll(identity, { timeout: 90_000 }).toEqual(editing);
+  const analysis = page.locator('#vhomeGabinetHeader').getByRole('tab', { name: 'Analiza', exact: true });
+  await analysis.click();
+  await expect(analysis).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#weight')).toBeVisible();
+  const before = await currentHistories(page);
+  expect(before).toEqual(archived);
   expect(before.basic).toEqual(independentEqual);
   expect(before.advanced).toEqual(INDEPENDENT_ADVANCED_HISTORY);
+  expect(await reference(page)).toBe(savedReference);
+  expect(await vaultRecords(page, fixture.ids)).toEqual(records);
   await editFirstAdvancedHeight(page);
   const after = await currentHistories(page);
   expect(after.basic).toEqual(independentEqual);
