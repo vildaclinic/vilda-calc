@@ -2008,12 +2008,12 @@
   "sha256": "6c6301404ebc85daac4eafee80d5089bc048f5a67a1471b98f4263d8f3d90e16"
  },
  "vilda_patient_treatment_ui.css": {
-  "v": 4,
-  "sha256": "22ce9f454acac1f458b4e32a1f824142430590d319264352e76cf299591799f8"
+  "v": 5,
+  "sha256": "e8a595afe0e7c359ed217eeee705d15138fe62b10c468e1f4f18cfb523da3b3f"
  },
  "vilda_patient_treatment_ui.js": {
-  "v": 9,
-  "sha256": "0c62e46e46e2a693554eb57323cf0fb6d761c2f614fa1f8d8bc6c3c5759fbc8e"
+  "v": 10,
+  "sha256": "bab475e936d5799daecb911b124ff8bba61ac90f49abb18e74cea0e64b921a5b"
  },
  "vilda_patients_list.css": {
   "v": 15,
