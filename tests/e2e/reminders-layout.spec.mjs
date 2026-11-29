@@ -56,18 +56,25 @@ test('Karta przypomnienia mieści długi tytuł na komputerze i telefonie, a dia
   }, {id: ids.a, title});
   await openPatientReminders(frame, ids.a);
   const card = frame.locator('#vhomePatientRemindersSlot .vhome-reminders-card');
+  async function expectWidthFits(region) {
+    await expect(async () => {
+      const {width, content} = await region.evaluate(node => ({width: node.clientWidth, content: node.scrollWidth}));
+      expect(width).toBeGreaterThan(0);
+      expect(content - width).toBeLessThanOrEqual(1);
+    }).toPass({timeout: 5000});
+  }
   for (const width of [1440, 390]) {
     await page.setViewportSize({width, height: 1000});
     const label = card.getByText(title, {exact: true});
     await expect(label).toBeVisible();
-    expect(await label.evaluate(node => getComputedStyle(node).webkitLineClamp)).toBe('2');
+    await expect(label).toHaveCSS('-webkit-line-clamp', '2');
     for (const region of [card, card.locator('.vhome-reminders-entry').filter({hasText: title})]) {
-      expect(await region.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+      await expectWidthFits(region);
     }
     await label.click();
     const dialog = page.getByRole('dialog', {name: 'Przypomnienia', exact: true});
     await expect(dialog.getByText(title, {exact: true}).filter({visible: true})).toBeVisible();
-    expect(await dialog.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+    await expectWidthFits(dialog);
     await dialog.getByRole('button', {name: 'Zamknij Przypomnienia', exact: true}).click();
     await expect(dialog).toBeHidden();
   }
