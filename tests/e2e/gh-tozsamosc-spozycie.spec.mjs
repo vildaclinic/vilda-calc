@@ -1,6 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { createFictionalAccount, readyForPatient } from '../support/centile-live-fixture.mjs';
-import { openAnonymousForm } from '../support/gabinet-visit-navigation.mjs';
+import { openAnonymousForm, showResumedVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { otworzPomiaryWzrostu, wczytajHistorieGh } from '../support/gabinet-gh-wzrost.mjs';
 import { saveVisit } from '../support/visit-identity-fixture.mjs';
 
@@ -121,7 +121,7 @@ test('lustro punktu terapii niesie tożsamość: po F5 zostaje ze znacznikiem, p
   expect(await flagi(page), 'po odtworzeniu stanu flagi opadły').toEqual([false, false, false]);
 
   // The visible intake calculator must identify the same rows after a reload.
-  await page.locator('#vhomeGabinetHeader').getByRole('tab', { name: 'Analiza', exact: true }).click();
+  await showResumedVisitAnalysis(page, 'restore');
   const tools = page.locator('#vhomeOtherToolsToggle');
   if (await tools.getAttribute('aria-expanded') === 'false') await tools.click();
   await page.locator('[data-home-tool="intake"]').click();

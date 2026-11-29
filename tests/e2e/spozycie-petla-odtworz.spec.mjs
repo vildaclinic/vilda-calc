@@ -119,7 +119,10 @@ test.describe('„Odtwórz zapis” u pacjentki z punktem GH na bieżącej wizyc
       expect(await tabela(page), 'tabela po „Odtwórz zapis” jak przed zapisem').toEqual(przedZapisem);
       await expect(page.locator('#restoreStateBtn'), 'po odtworzeniu nie ma czego odtwarzać').toBeHidden();
 
-      // „Nowy pomiar” był szybki i taki zostaje.
+      // Finish the restored edit before measuring a new visit from the chart.
+      // Otherwise reopening the directory resumes that edit and also measures
+      // the clinician's navigation through the history and unsaved-data guard.
+      await saveVisit(page, page, pid);
       await openPatientOverview(page, pid);
       await wlaczLicznik(page);
       await openVisitAnalysis(page, 'new');
@@ -154,7 +157,9 @@ test.describe('Monitor GH w DocPro buduje lustro punktów jednym przeliczeniem',
   test('monitor GH w DocPro: odświeżenie monitora to jedno przeliczenie karty', async ({ page }) => {
     test.setTimeout(180_000);
     await createFictionalAccount(page);
-    await policzPacjentke(page, WARIANTY[0]);
+    const patientId = await policzPacjentke(page, WARIANTY[0]);
+    // The two standalone pages share a completed patient session.
+    await saveVisit(page, page, patientId);
     await page.goto('/docpro.html', { waitUntil: 'load' });
     await page.waitForFunction(() => typeof window.refreshGHTherapyMonitor === 'function', null, { timeout: 60000 });
     // Odtworzenie stanu DocPro biegnie w przebiegach do 1,5 s po starcie strony (+350 ms na zapis).
