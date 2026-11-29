@@ -6,8 +6,8 @@
   if (!root || root.VildaUiIntents) return;
 
   var PURPOSE = 'vilda-ui-intent', VERSION = 1, GH_TTL = 60000, EPOCH = 'vilda:ui-intent-epoch:v1';
-  var KEYS = { 'gh-jump': 'vilda:gh-jump', 'pending-patient-load': 'vilda:pendingPatientLoad', 'open-encounter': 'vilda:openEncounter' };
-  var serial = { 'gh-jump': 0, 'pending-patient-load': 0, 'open-encounter': 0 }, blocked = { 'gh-jump': false, 'pending-patient-load': false, 'open-encounter': false }, pageGeneration = 0;
+  var KEYS = { 'gh-jump': 'vilda:gh-jump', 'pending-patient-load': 'vilda:pendingPatientLoad', 'open-encounter': 'vilda:openEncounter', 'rapid-draft': 'vilda:rapidDraft' };
+  var serial = { 'gh-jump': 0, 'pending-patient-load': 0, 'open-encounter': 0, 'rapid-draft': 0 }, blocked = { 'gh-jump': false, 'pending-patient-load': false, 'open-encounter': false, 'rapid-draft': false }, pageGeneration = 0;
   function error(code) {
     var failure = new Error('Nie udało się bezpiecznie przekazać zamiaru. Spróbuj ponownie.');
     failure.code = 'UI_INTENT_' + code; return failure;
@@ -87,6 +87,13 @@
   function cleanValue(kind, value) {
     key(kind);
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw error('INVALID');
+    if (kind === 'rapid-draft') {
+      if (typeof value.visitId !== 'string' || !value.visitId || value.visitId.length > 64) throw error('INVALID');
+      var diagnosis = value.diagnosis;
+      if (diagnosis != null && (typeof diagnosis.code !== 'string' || !diagnosis.code || diagnosis.code.length > 32
+        || typeof diagnosis.name !== 'string' || !diagnosis.name || diagnosis.name.length > 1024)) throw error('INVALID');
+      return { visitId: value.visitId, diagnosis: diagnosis ? Object.freeze({ code: diagnosis.code, name: diagnosis.name }) : null };
+    }
     if (kind === 'open-encounter') {
       var id = function (item) { return typeof item === 'string' && item.length > 0; };
       var revision = function (item) { return Number.isInteger(item) && item >= 0; };

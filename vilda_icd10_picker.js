@@ -452,6 +452,7 @@
       element: field,
       getSelection: function () { return copy(selection); },
       handleInput: handleInput,
+      restoreSelection: function (choice) { selection = copy(choice); renderField(); },
       reset: function () { close(); if (selection) select(null); },
       setDisabled: function (value) { pick.disabled = !!value; if (value) close(); },
       isOpen: function () { return dialog.open; },
