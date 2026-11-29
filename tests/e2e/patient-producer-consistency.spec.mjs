@@ -1458,7 +1458,23 @@ test('Gabinet anonymous UI/F5: first rapid Save retains all three histories on t
   expect(await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBeNull();
   const before = await currentHistories(page);
   await expect(page.locator('#height')).toHaveValue('158');
-  await page.getByRole('button', { name: 'Zapisz pacjenta', exact: true }).click();
+  const save = page.getByRole('button', {name:'Zapisz pacjenta', exact:true});
+  // A storage failure during handoff retirement cannot leave a repeatable
+  // first save behind. Observe records before retrying through the same button.
+  await page.evaluate(() => {
+    const remove = Storage.prototype.removeItem;
+    Storage.prototype.removeItem = function (key) {
+      if (this === sessionStorage && key === 'vilda:rapidDraft') throw new Error('Fikcyjny błąd pamięci karty');
+      return remove.call(this, key);
+    };
+    window.__restoreRapidStorage = () => { Storage.prototype.removeItem = remove; };
+  });
+  try {
+    await save.click();
+    await expect(page.locator('.vhome-gabinet-message')).toContainText('Zapis nie rozpoczął się');
+    expect(await page.evaluate(async () => (await window.VildaVault.listPatients()).length)).toBe(recordsBefore.length);
+  } finally { await page.evaluate(() => window.__restoreRapidStorage()); }
+  await save.click();
   await expect(page.getByRole('button', { name: 'Następny pacjent', exact: true })).toBeVisible();
   await expect(page.locator('[data-rapid-diagnosis]')).toContainText('R51');
   const patientId = await page.evaluate(async () => (await window.VildaVault.listPatients()).find(person => person.header.firstName === 'Anonimowa Historia').patientId);
