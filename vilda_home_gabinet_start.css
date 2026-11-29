@@ -110,12 +110,17 @@ html.vilda-embedded.vilda-form-host-desktop [data-vhome-screen="office"] #vhomeG
     container: vgs-quick / size;
   }
   .vgs-dialog:not(.vgs-user-zoom) .vgs-dialog-body { overscroll-behavior-y: contain; }
+  .vgs-dialog.vgs-user-zoom { min-height: 3rem; overflow-y: auto; }
   /* iOS zooms in when a focused control uses text smaller than 16 CSS pixels. */
   .vgs-fields :is(input, select) { font-size: max(16px, 1rem); }
 }
 @container vgs-quick (max-height: 22rem) {
   .vgs-dialog-head, .vgs-dialog-footer { padding-block: var(--space-0-25); }
   .vgs-dialog-body { padding-block: var(--space-0-5); }
+}
+/* A magnified portrait keyboard may leave less room than the header and footer together. */
+@container vgs-quick (width < 32rem) and (max-height: 12rem) {
+  .vgs-user-zoom .vgs-quick-form { height: auto; }
 }
 /* A landscape keyboard can leave room for only one toolbar and one field. */
 @container vgs-quick (min-width: 32rem) and (max-height: 13rem) {
