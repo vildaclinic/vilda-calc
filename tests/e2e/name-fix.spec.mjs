@@ -531,6 +531,18 @@ test.describe('„Wyczyść wszystkie pola” zamyka pytanie i komunikat korekty
       .toBe('Testowa');
 
     const correctedRecord = await page.evaluate(pid => window.VildaVault.getPatient(pid), patientId);
+    // Nagłówek może jeszcze pokazywać stan sprzed korekty, a odtwarzanie
+    // sesji może unieważnić decyzję otwartą w trakcie aktualizacji formularza.
+    await expect.poll(() => page.evaluate(() => {
+      const decision = window.VildaSaveStatusIndicator.getCurrentDecision();
+      return {
+        patientId: sessionStorage.getItem('vildaCurrentPatientId'),
+        panelOwner: window.VildaPanelPacjent.wlasciciel(),
+        settling: window.VildaDataImportExport.isMainSessionAutosavePaused() || window.VildaPersistence.isAutosaveSuppressed(),
+        ready: decision.ready, state: decision.state,
+        header: document.getElementById('vildaHeaderSaveStatus').dataset.saveState,
+      };
+    })).toEqual({ patientId, panelOwner: patientId, settling: false, ready: true, state: 'dirty', header: 'dirty' });
     await page.locator('#clearAllDataBtn').click();
     // The live split-name fields differ from the measurement reference even
     // after their metadata-only update. Respect the native fresh guard; this
@@ -540,6 +552,10 @@ test.describe('„Wyczyść wszystkie pola” zamyka pytanie i komunikat korekty
     await guard.getByRole('button', { name: 'Odrzuć zmiany i wyczyść', exact: true }).click();
     await expect(guard).toHaveCount(0);
 
+    await expect.poll(() => page.evaluate(() => ({
+      patientId: sessionStorage.getItem('vildaCurrentPatientId'),
+      panelOwner: window.VildaPanelPacjent.wlasciciel(),
+    }))).toEqual({ patientId: null, panelOwner: null });
     expect(await polaTozsamosci(page)).toEqual({ name: '', lastName: '', firstName: '' });
     await expect(done, 'dotąd komunikat zostawał przy pustym formularzu').toBeHidden();
     await expect(fix).toBeHidden();
