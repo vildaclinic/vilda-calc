@@ -8,6 +8,7 @@ import {
   WORKERY_NA_ODLAMEK,
   czasyZRaportow,
   korzen,
+  liczbaOdlamkowPR,
   plikiZRaportu,
   podziel,
   porownajZPlaywrightem,
@@ -370,15 +371,29 @@ describe('CI dzieli e2e tym podziałem', () => {
     expect(browser).toMatch(/npm run test:e2e -- --test-list=/);
   });
 
-  it('pełny przebieg ma dwanaście odłamków, a PR ma trzy i podaje bazę selekcji', () => {
-    const macierze = [...browser.matchAll(/'(\{"shard":\[[\d,]+\],"pelny":\[(?:true|false)\]\})'/g)];
-    expect(macierze.map((m) => JSON.parse(m[1]))).toEqual([
-      { shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], pelny: [true] },
-      { shard: [1, 2, 3], pelny: [false] }
-    ]);
+  it('wyznacza macierz w jobie z zainstalowanymi zależnościami i przekazuje tę samą bazę do odłamków', () => {
+    expect(ci).toContain('node tests/scripts/odlamki-e2e.mjs --macierz "${opcje[@]}"');
+    expect(ci).toContain('chromium_matrix: ${{ steps.przydzial.outputs.macierz }}');
+    expect(browser).toContain('needs: unit');
+    expect(browser).toContain('matrix: ${{ fromJSON(needs.unit.outputs.chromium_matrix) }}');
     expect(browser).toContain('name: E2E odłamek ${{ matrix.shard }}/${{ strategy.job-total }}');
     expect(browser).toContain("BAZA_E2E: ${{ github.event_name == 'pull_request' && 'HEAD^1' || format('origin/{0}', inputs.baza_pr || 'audyt') }}");
     expect(browser).toContain('if [ "$PELNY_E2E" = false ]; then\n            opcje+=(--baza="$BAZA_E2E")');
+  });
+});
+
+describe('rozmiar macierzy Chromium', () => {
+  it('utrzymuje trzy odłamki dla małego PR i zwiększa przydział przy dłuższych kolejkach', () => {
+    const pr = liczba => Array.from({ length: liczba }, (_, i) => plik(`p${i}.spec.mjs`, 600, i));
+    expect(liczbaOdlamkowPR(pr(18))).toBe(3);
+    expect(liczbaOdlamkowPR(pr(36))).toBe(6);
+    expect(liczbaOdlamkowPR(pr(72))).toBe(12);
+    expect(liczbaOdlamkowPR([plik('dlugi.spec.mjs', 1500, 0)])).toBe(3);
+  });
+
+  it('na pełny przebieg planuje dwanaście odłamków bez selekcji PR', () => {
+    const wynik = execFileSync(process.execPath, ['tests/scripts/odlamki-e2e.mjs', '--macierz'], { cwd: korzen, encoding: 'utf8' });
+    expect(JSON.parse(wynik)).toEqual({ shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], pelny: [true] });
   });
 });
 
