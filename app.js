@@ -393,10 +393,19 @@ function wireAutosyncIntakeWithUserData(){
   vildaRememberIntakeUserResetBasis();
   const changed=function(event){
     const current=vildaReadIntakeUserResetBasis();
-    const unchanged=vildaSameIntakeUserResetBasis(vildaIntakeUserResetBasis,current);
+    const previous=vildaIntakeUserResetBasis;
+    const unchanged=vildaSameIntakeUserResetBasis(previous,current);
     // Suppressed restore events still move the observed input basis forward.
     vildaIntakeUserResetBasis=current;
     if(shouldSuspendIntakeUserReset()||unchanged)return;
+    // A registered new consultation carries the patient's previous observations.
+    // The existing input handler updates its current row and recalculates it.
+    if((event?.target?.id==="weight"||event?.target?.id==="height")&&current?.patientId&&current.unlocked&&previous){
+      const visit=window.VildaHomeEncounter?.state(current.patientId);
+      if(visit?.mode==="new"&&visit.sourceSnapshotId&&
+        vildaSameIntakeUserResetBasis({...previous,values:previous.values.slice(0,3)},
+          {...current,values:current.values.slice(0,3)}))return;
+    }
     resetIntakeCard(event);
   };
   ["age","ageMonths","sex","weight","height"].forEach(function(id){

@@ -139,6 +139,14 @@ if(direct&&visit&&statusChoiceCurrent()){
 }
 // P-WIEK-NOWY-POMIAR: pola nowej wizyty od razu w sesji wspólnej (opis przy publishNewVisitFields).
 publishNewVisitFields();
+// Older patient-card saves can contain growth measurements but no intake
+// history. Pairing has already populated the intake rows. Capture those rows
+// before marking the new encounter ready, just as the next calculation will.
+if(direct&&visit&&statusChoiceCurrent()&&Z?.advanced?.data?.measurements?.length&&
+   (!Object.hasOwn(Z,"intake")||Z.intake&&!Object.hasOwn(Z.intake,"history"))&&
+   typeof window.calcEstimatedIntake==="function"){
+  window.calcEstimatedIntake();
+}
 // A queued replay may have exposed Restore while the chooser was open.
 // New owns its final button state after all synchronous age/history updates.
 try{hideChoiceRestore()}catch{}
