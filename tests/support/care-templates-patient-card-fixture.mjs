@@ -1,11 +1,12 @@
 import { expect } from '@playwright/test';
 import { openPatientOverview } from './gabinet-visit-navigation.mjs';
+import { wybierzZakladkeKarty } from './karta-czekanie.mjs';
 import { noHorizontalOverflow } from './care-plans-fixture.mjs';
 import { TEMPLATE_ROOT, ensureTemplates, fillTemplateFirstStep, getTemplate, listTemplates,
   templateFixture, templateRow } from './care-templates-fixture.mjs';
 
-export async function saveTemplateThroughPatientCard(page, { previousRelease = false } = {}) {
-  const { frame, ids } = await templateFixture(page, { shell: true });
+export async function saveTemplateThroughPatientCard(page, { previousRelease = false, shell = true } = {}) {
+  const { frame, ids } = await templateFixture(page, { shell });
   await ensureTemplates(frame);
   const patient = frame.locator(previousRelease ? '.vilda-auth-patient-card' : '#vhomePatientOverview');
   if (previousRelease) {
@@ -13,9 +14,8 @@ export async function saveTemplateThroughPatientCard(page, { previousRelease = f
     await patient.getByRole('button', { name: 'Plany opieki', exact: true }).click();
   } else {
     await openPatientOverview(frame, ids.a);
-    const sections = patient.locator('select.vhome-b1-mobile-select');
-    if (await sections.isVisible()) await sections.selectOption('care');
-    else await patient.getByRole('tab', { name: 'Plany opieki', exact: true }).click();
+    await wybierzZakladkeKarty(frame, 'care');
+    await expect(patient.getByRole('tabpanel', { name: 'Plany opieki', exact: true })).toBeVisible();
   }
   await expect(patient).toBeVisible();
   const plansBefore = await frame.evaluate(() => window.VildaVault.listCarePlans());
@@ -45,7 +45,8 @@ export async function saveTemplateThroughPatientCard(page, { previousRelease = f
   const library = frame.locator(TEMPLATE_ROOT), footer = library.locator('.vct-footer');
   const backgroundFooter = frame.locator('body > footer.site-footer');
   await expect(library).toBeVisible();
-  await expect(frame.locator('html')).toHaveClass(/\bvilda-embedded\b/);
+  if (shell) await expect(frame.locator('html')).toHaveClass(/\bvilda-embedded\b/);
+  else await expect(frame.locator('html')).not.toHaveClass(/\bvilda-embedded\b/);
   if (previousRelease) await expect(frame.locator('body')).toHaveClass(/\bvilda-auth-embedded-open\b/);
   else await expect(patient).toBeVisible();
 
