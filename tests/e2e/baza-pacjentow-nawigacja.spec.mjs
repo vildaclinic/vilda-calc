@@ -213,7 +213,7 @@ test('Start i ponowne otwarcie zachowują miejsce w Bazie tylko w tej samej odbl
   expect(await reopened.locator('.pt-scroll').evaluate(node => node.scrollTop)).toBe(0);
 });
 
-test('desktop: nagłówki formularza pozostają pod Bazą, a pełne Przypomnienia nadal się otwierają', async ({ page }) => {
+for (let probe = 1; probe <= 12; probe++) test(`desktop: nagłówki formularza pozostają pod Bazą, próba ${probe}`, async ({ page }) => {
   // Each width repeats the full directory, search and patient-card handoff.
   test.setTimeout(240_000);
   await page.setViewportSize({ width: 1440, height: 1000 });
@@ -257,10 +257,21 @@ test('desktop: nagłówki formularza pozostają pod Bazą, a pełne Przypomnieni
     await page.locator('.pt-home').click();
     await expect(page.locator('.vilda-patient-database')).toHaveCount(0);
     await expect.poll(() => background.evaluate(node => getComputedStyle(node).isolation)).toBe(originalIsolation);
-    expect(await inlineHeader.evaluate(node => {
-      const box = node.getBoundingClientRect();
-      return node.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
-    }), 'po powrocie osadzona karta ponownie jest dostępna').toBe(true);
+    const samples = await inlineHeader.evaluate(async node => {
+      const results = [];
+      function snapshot() {
+        const rect=node.getBoundingClientRect(), x=rect.left+rect.width/2, y=rect.top+rect.height/2;
+        const hit=document.elementFromPoint(x,y);
+        results.push({width:innerWidth, t:Math.round(performance.now()), y:Math.round(y), x:Math.round(x), scroll:Math.round(scrollY),
+          connected:node.isConnected, rectWidth:Math.round(rect.width), rectHeight:Math.round(rect.height), under:document.elementsFromPoint(x,y).slice(0,4).map(e=>e.tagName+'.'+e.className), ok:node.contains(hit), foreground:hit?.tagName + '.' + hit?.className, region: node.closest('[role=tabpanel]')?.id,
+          db:!!document.querySelector('.vilda-patient-database'), reminders:!!document.querySelector('dialog.vb22-modal[open]'),
+          active:document.activeElement?.tagName+'.'+document.activeElement?.className});
+      }
+      snapshot(); if (!results[0].ok) for(let index=1;index<30;index++){await new Promise(resolve=>requestAnimationFrame(resolve));snapshot();}
+      return results.filter((row,i,list)=>!i || row.ok!==list[i-1].ok || row.y!==list[i-1].y || row.foreground!==list[i-1].foreground || i===list.length-1);
+    });
+    if (!samples[0].ok) console.log('HIT_PROBE', JSON.stringify(samples));
+    expect(samples[0].ok,'pierwotne sprawdzenie bez czekania').toBe(true);
   }
 });
 
