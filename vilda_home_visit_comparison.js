@@ -11,7 +11,7 @@
   const savedTime = new Intl.DateTimeFormat('pl-PL', {timeZone: 'Europe/Warsaw', day: '2-digit',
     month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'});
   let card, title, visitInterval, visitSources, stateText, metrics, velocity, fallback, expand, retry;
-  let picker, recordSelect, manualResults;
+  let picker, recordSelect, difference;
   let dialog, detailInterval, historyHandle, scope, earlierId, shown, renderFrame = 0;
 
   function node(tag, className, text) {
@@ -70,6 +70,10 @@
   }
   function currentLabel(mode) {
     return mode === 'browse' ? 'Oglądana wizyta' : mode === 'edit' ? 'Korekta w formularzu' : 'Nowa wizyta';
+  }
+  function differenceLabel(mode) {
+    const source = mode === 'browse' ? 'oglądanej wizycie' : mode === 'edit' ? 'korekcie w formularzu' : 'nowej wizycie';
+    return 'Różnica = wartość w ' + source + ' minus wartość w wybranym zapisie.';
   }
   function closeDetails(restoreFocus = true) {
     if (!dialog?.open) return true;
@@ -180,7 +184,7 @@
     metrics.replaceChildren();
     picker.hidden = true;
     recordSelect.replaceChildren();
-    manualResults.replaceChildren();
+    difference.hidden = true;
     velocity.replaceChildren();
   }
   function setClinicalTone(element, tone) {
@@ -190,22 +194,31 @@
   function deltaUnit(row) {
     return row.unit === '%' ? 'p.p.' : row.unit;
   }
-  function compactMetric(row) {
+  function compactMetric(row, manualMode) {
     const item = node('div', 'vcomp-metric');
     item.dataset.comparisonMetric = row.key;
     const delta = node('dd', 'vcomp-delta', formatted(row.delta, row.digits, true));
     const unit = deltaUnit(row);
     if (unit) delta.append(' ', node('span', 'vcomp-unit', unit));
     const values = node('dd', 'vcomp-values');
-    values.append(node('span', 'vcomp-before', formatted(row.before, row.digits)),
-      node('span', 'vcomp-arrow', ' → '), node('strong', '', formatted(row.after, row.digits)));
-    if (row.unit) values.append(' ' + row.unit);
+    if (manualMode) {
+      values.classList.add('vcomp-record-values');
+      for (const [label, value] of [['Wybrany zapis', row.before], [currentLabel(manualMode), row.after]]) {
+        const line = node('span', 'vcomp-record-value');
+        line.append(label + ' ', node('strong', '', [formatted(value, row.digits), row.unit].filter(Boolean).join(' ')));
+        values.append(line);
+      }
+    } else {
+      values.append(node('span', 'vcomp-before', formatted(row.before, row.digits)),
+        node('span', 'vcomp-arrow', ' → '), node('strong', '', formatted(row.after, row.digits)));
+      if (row.unit) values.append(' ' + row.unit);
+    }
     item.append(node('dt', '', row.label), delta, values);
-    if (row.interpretation?.text) {
+    if (!manualMode && row.interpretation?.text) {
       setClinicalTone(item, row.interpretation.tone);
       item.append(node('dd', 'vcomp-verdict', row.interpretation.text));
     }
-    if (row.patientWeights) {
+    if (!manualMode && row.patientWeights) {
       const latest = node('dd', 'vcomp-patient-weight', row.patientWeights.latest);
       const diamond = node('span', 'vilda-romb-pacjent');
       diamond.setAttribute('aria-hidden', 'true');
@@ -252,7 +265,7 @@
     const wrap = node('div', 'vcomp-table-wrap');
     const table = node('table', 'vcomp-table');
     table.setAttribute('aria-label', 'Porównanie pomiarów');
-    if (manualMode) table.createCaption().textContent = 'Różnica = wartość w bieżącej wizycie minus wartość w wybranym zapisie.';
+    if (manualMode) table.createCaption().textContent = differenceLabel(manualMode);
     const heading = table.createTHead().insertRow();
     const columns = manualMode ? ['Pomiar', 'Wybrany zapis', currentLabel(manualMode), 'Różnica'] : ['Pomiar', 'Poprzednio', 'Obecnie', 'Zmiana'];
     const shortLabels = manualMode ? {[columns[1]]: 'Zapis', [columns[2]]: 'Wizyta'} : {Poprzednio: 'Poprz.'};
@@ -274,7 +287,7 @@
       if (row.unit) label.append(' ', node('span', 'vcomp-table-unit', row.unit));
       const delta = formatted(row.delta, row.digits, true) + (row.unit === '%' ? ' p.p.' : '');
       const change = node('td', 'vcomp-table-delta', delta);
-      setClinicalTone(change, row.interpretation?.tone);
+      if (!manualMode) setClinicalTone(change, row.interpretation?.tone);
       line.append(label, node('td', '', formatted(row.before, row.digits)), node('td', '', formatted(row.after, row.digits)), change);
     }
     wrap.append(table);
@@ -325,7 +338,7 @@
     body.replaceChildren(content);
   }
   function openDetails() {
-    if (!shown || !matches(scope, active()) || d.querySelector('dialog[open]')) return;
+    if (!shown || expand.hidden || !matches(scope, active()) || d.querySelector('dialog[open]')) return;
     if (!dialog) {
       const close = () => closeDetails();
       dialog = w.VildaHomeWorkspace.createDialog({id: 'vhomeVisitComparisonDialog', titleId: 'vhomeVisitComparisonDialogTitle',
@@ -367,6 +380,16 @@
       'Porównanie z wcześniejszą wizytą' : 'Porównanie automatyczne';
     recordSelect.value = pair.manualReference?.visitId || '';
   }
+  function hasAdditionalDetails(result, tiles) {
+    if (!result.rows.length) return false;
+    if (result.rows.length > tiles.length || result.referenceNote || result.context?.length) return true;
+    if (tiles.some(row => Number.isFinite(row.deltaSds) ||
+      Number.isFinite(row.percentileBefore) && Number.isFinite(row.percentileAfter) || row.detail)) return true;
+    // The full tempo sentence may add a screening limit or other context.
+    // The engine and the compact card use different separators for the same facts.
+    const words = text => text.replace(/[\s:·—]+/g, ' ').trim();
+    return !!result.velocity?.text && words(result.velocity.text) !== words(velocity.textContent);
+  }
   function render(pair, result, mode) {
     const {current, previous, reference, earlierMeasured, manualReference} = pair;
     const changedBaseline = !manualReference && reference?.visitId !== previous?.visitId;
@@ -397,9 +420,11 @@
     stateText.textContent = [message, manualReference ? '' : undatedMessage(pair.undatedCount, pair.undatedMeasuredCount)].filter(Boolean).join(' ');
     updatePicker(pair);
     const primary = result.rows.filter(row => ['height', 'weight', 'bmi'].includes(row.key));
-    metrics.replaceChildren(...(manualReference ? [] : primary.length ? primary : result.rows.slice(0, 3)).map(compactMetric));
-    manualResults.replaceChildren();
-    if (manualReference && result.rows.length) manualResults.append(comparisonTable(result.rows, mode));
+    const tiles = primary.length ? primary : result.rows.slice(0, 3);
+    const manualMode = manualReference && mode;
+    difference.hidden = !manualMode || !tiles.length;
+    difference.textContent = difference.hidden ? '' : differenceLabel(mode);
+    metrics.replaceChildren(...tiles.map(row => compactMetric(row, manualMode)));
     velocity.replaceChildren();
     if (result.velocity?.value) {
       velocity.append('Tempo wzrastania · ', node('strong', '', result.velocity.value));
@@ -414,12 +439,12 @@
     fallback.hidden = !!manualReference || !offered && !changedBaseline;
     if (!fallback.hidden) fallback.textContent = changedBaseline ? (pair.undatedCount ? 'Wróć do automatycznego porównania' : 'Wróć do poprzedniej wizyty') :
       earlierDay ? 'Porównaj z pomiarem z ' + day(earlierDay) : 'Porównaj z wizytą z ' + visitDay(earlierMeasured);
-    expand.hidden = result.rows.length === 0;
+    expand.hidden = !hasAdditionalDetails(result, tiles);
     retry.hidden = true;
     card.hidden = false;
     shown = {pair, result, mode, signature};
     if (dialog?.open) {
-      if (result.rows.length) renderDetails(shown);
+      if (!expand.hidden) renderDetails(shown);
       else closeDetails(false);
     }
   }
@@ -479,8 +504,9 @@
       update();
     });
     picker.append(pickerLabel, recordSelect);
+    difference = node('p', 'vcomp-difference');
+    difference.hidden = true;
     metrics = node('dl', 'vcomp-metrics');
-    manualResults = node('div', 'vcomp-record-results');
     velocity = node('div', 'vcomp-velocity');
     fallback = button('', 'vhomeVisitComparisonEarlier', () => {
       if (!shown || !matches(scope, active())) return;
@@ -491,7 +517,7 @@
     retry.hidden = fallback.hidden = true;
     const actions = node('div', 'vcomp-actions');
     actions.append(velocity, fallback, retry, expand);
-    card.append(header, visitSources, stateText, picker, metrics, manualResults, actions);
+    card.append(header, visitSources, stateText, picker, difference, metrics, actions);
     form.after(card);
     const host = form.closest('.container')?.parentElement;
     if (host) new w.MutationObserver(schedule).observe(host, {attributes: true, attributeFilter: ['data-vhome-screen']});

@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.606';
+const SW_VERSION = '1.1.607';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -2106,10 +2106,12 @@ const CORE_SHELL_URLS = [
   '/vilda_home_visit_comparison.js?v=3',
   '/vilda_home_visit_comparison.js?v=4',
   '/vilda_home_visit_comparison.js?v=5',
+  '/vilda_home_visit_comparison.js?v=6',
   '/vilda_home_visit_comparison.css?v=1',
   '/vilda_home_visit_comparison.css?v=2',
   '/vilda_home_visit_comparison.css?v=3',
   '/vilda_home_visit_comparison.css?v=4',
+  '/vilda_home_visit_comparison.css?v=5',
   '/vilda_home_workspace.js?v=1',
   '/vilda_home_workspace.js?v=2',
   '/vilda_home_workspace.js?v=3',
@@ -7523,8 +7525,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-457c6c4d8e56.json",
-  "sha256": "457c6c4d8e56127dae04a683f5fa42af2532d223c3a048f3e5ce0edb9f7b32fb",
+  "url": "/runtime/visit-ui-precache/precache-85fda3a3c423.json",
+  "sha256": "85fda3a3c4236f2ab7592c137eb81bcbfd30d40f517b87e0f260066d4631795f",
   "files": [
     {
       "url": "/vilda_ui_intents.js?v=3",
@@ -7747,12 +7749,12 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
       "sha256": "e95146fb69043cfd1b03a5124b7a5546dee660c5c33e508de31a7de3ba815184"
     },
     {
-      "url": "/vilda_home_visit_comparison.js?v=5",
-      "sha256": "62aa08f3488b4eeaab0c683fec679e303ea4c96cdb83ef5af2249bef2ea47e9f"
+      "url": "/vilda_home_visit_comparison.js?v=6",
+      "sha256": "a7bb184b3676a6d4ebf98f7b05416d26476bfd1922d7193fb514254b329d6b2b"
     },
     {
-      "url": "/vilda_home_visit_comparison.css?v=4",
-      "sha256": "fc8d9dfdf0ad2d695237cf171adceb69881776c4a5e2b425f7fe42269037329b"
+      "url": "/vilda_home_visit_comparison.css?v=5",
+      "sha256": "224b04879a939d212b8bc2e22662eed2b74ad98bb3b8daebf9da1817be4798bb"
     }
   ]
 });
