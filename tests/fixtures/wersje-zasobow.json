@@ -1696,12 +1696,12 @@
   "sha256": "9560da8fe3130089914cc7cff33b03e5a48893b95938cf439ebe863c01a36cb1"
  },
  "vilda_home_visit_comparison.css": {
-  "v": 4,
-  "sha256": "fc8d9dfdf0ad2d695237cf171adceb69881776c4a5e2b425f7fe42269037329b"
+  "v": 5,
+  "sha256": "224b04879a939d212b8bc2e22662eed2b74ad98bb3b8daebf9da1817be4798bb"
  },
  "vilda_home_visit_comparison.js": {
-  "v": 5,
-  "sha256": "62aa08f3488b4eeaab0c683fec679e303ea4c96cdb83ef5af2249bef2ea47e9f"
+  "v": 6,
+  "sha256": "a7bb184b3676a6d4ebf98f7b05416d26476bfd1922d7193fb514254b329d6b2b"
  },
  "vilda_home_visit_comparison_model.js": {
   "v": 3,

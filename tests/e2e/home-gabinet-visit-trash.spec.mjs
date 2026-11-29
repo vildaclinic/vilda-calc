@@ -112,8 +112,9 @@ test('editing a historical visit can cancel, trash all its versions and restore 
 
   await editVisit(frame, latest.id);
   await (await openTrashConfirmation(frame)).getByRole('button', { name: 'Przenieś do kosza', exact: true }).click();
-  await expect.poll(() => activeVisits(frame, ids.a)).toEqual([target, earlier]);
+  await expect(confirmation).toBeHidden({ timeout: 15_000 });
   await expect(header.getByRole('tab', { name: 'Przegląd' })).toHaveAttribute('aria-selected', 'true', { timeout: 15_000 });
+  await expect.poll(() => activeVisits(frame, ids.a)).toEqual([target, earlier]);
   await analysis.click();
   await expect(weight).toHaveValue('50');
   await expect(comparison).toContainText('17.06.2026');
