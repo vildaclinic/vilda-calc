@@ -668,3 +668,33 @@ test('Gabinet: rzeczywista edycja Th V zmienia kwalifikację tempa przy tych sam
   await expect(pace).toContainText('nie potwierdza zakończenia');
   await expect(pace).not.toContainText('w normie');
 });
+
+test('Gabinet: wywiad pokwitaniowy zmienia podgrupę Kelly i interpretację KOWD przy stałym tempie', async ({ page }) => {
+  await otworz(page);
+  const { patientId } = await page.evaluate(() => window.VildaVault.savePatient({
+    name: 'Próbna Agata', user: { firstName: 'Agata', lastName: 'Próbna', sex: 'F',
+      age: 12, ageMonths: 0, height: 151, weight: 41, dobISO: '2014-06-17', measuredAtISO: '2026-06-17' },
+    advanced: { data: { measurements: [{ ageYears: 11, ageMonths: 132, height: 144, weight: 37 }] } },
+  }, { dedup: false }));
+  await openPatientOverview(page, patientId);
+  await openVisitAnalysis(page, 'restore');
+  const growth = page.locator('#vhomeGrowthDialog');
+  const pace = growth.locator('.vhome-a2-growth-tempo');
+  const summary = () => page.evaluate(() => String(window.generateMetabolicSummary() || '')
+    .split('\n').map(line => line.trim()).find(line => line.startsWith('SDS tempa:')) || '');
+  await page.locator('[data-growth-open="analysis"]').click();
+  await expect(pace).toContainText('7,0 cm/rok');
+  await expect.poll(summary).toMatch(/centyl/);
+  expect(await summary()).not.toMatch(/wg czasu pokwitania|KOWD/i);
+  await growth.getByRole('tab', { name: 'Prognozy', exact: true }).click();
+  const history = growth.locator('[data-growth-forecast-editor]');
+  await history.getByText('Dojrzewanie i wywiad', { exact: true }).click();
+  await history.locator('[data-growth-field="pubertyOnsetAge"]').fill('11.5');
+  await history.locator('[data-growth-field="pubertyCdgp"]').selectOption('tak');
+  await growth.getByRole('button', { name: 'Zastosuj dane', exact: true }).click();
+  await expect(growth).toBeHidden();
+  await expect.poll(summary).toMatch(/wg czasu pokwitania.*dzieci dojrzewające później.*KOWD — tempo .* dzieci z rozpoznanym KOWD/);
+  await page.locator('[data-growth-open="analysis"]').click();
+  await expect(pace).toContainText('7,0 cm/rok');
+  await expect(pace).toContainText('dzieci dojrzewające później');
+});
