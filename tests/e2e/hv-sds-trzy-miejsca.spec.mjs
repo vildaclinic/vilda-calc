@@ -675,7 +675,6 @@ test('Gabinet: wywiad pokwitaniowy zmienia podgrupę Kelly i interpretację KOWD
   const { patientId } = await page.evaluate(() => window.VildaVault.savePatient({
     name: 'Próbna Agata', user: { firstName: 'Agata', lastName: 'Próbna', sex: 'F',
       age: 12, ageMonths: 0, height: 151, weight: 41, dobISO: '2014-06-17', measuredAtISO: '2026-06-17' },
-    advanced: { data: { measurements: [{ ageYears: 11, ageMonths: 132, height: 144, weight: 37 }] } },
   }, { dedup: false }));
   await openPatientOverview(page, patientId);
   await openVisitAnalysis(page, 'restore');
@@ -683,10 +682,33 @@ test('Gabinet: wywiad pokwitaniowy zmienia podgrupę Kelly i interpretację KOWD
   const pace = growth.locator('.vhome-a2-growth-tempo');
   const summary = () => page.evaluate(() => String(window.generateMetabolicSummary() || '')
     .split('\n').map(line => line.trim()).find(line => line.startsWith('SDS tempa:')) || '');
+  await expect(page.locator('#height')).toHaveValue('151');
+  expect(await summary(), 'jeden pomiar nie wyznacza SDS tempa').toBe('');
+  await page.locator('[data-growth-open="data"]').click();
+  await growth.getByRole('button', { name: '+ Dodaj pomiar', exact: true }).click();
+  const row = growth.locator('[data-growth-row^="new-"]').last();
+  for (const [index, value] of ['11', '0', '144', '37'].entries()) {
+    await row.locator(`[data-growth-history-field="${index}"]`).fill(value);
+  }
+  await growth.getByRole('button', { name: 'Zastosuj dane', exact: true }).click();
+  await expect(growth).toBeHidden();
   await page.locator('[data-growth-open="analysis"]').click();
   await expect(pace).toContainText('7,0 cm/rok');
   await expect.poll(summary).toMatch(/centyl/);
-  expect(await summary()).not.toMatch(/wg czasu pokwitania|KOWD/i);
+  const fullSummary = await summary();
+  expect(fullSummary).not.toMatch(/wg czasu pokwitania|KOWD/i);
+  const duringRestore = await page.evaluate(() => {
+    const data = window.advancedGrowthData;
+    try {
+      // W trakcie wczytywania tempo bywa gotowe wcześniej niż wiek i historia w obiekcie wyników.
+      window.advancedGrowthData = { growthVelocity: data.growthVelocity, growthVelocityUsedLastYear: true,
+        growthVelocityGapM: data.growthVelocityGapM, sex: data.sex };
+      return window.generateMetabolicSummary().split('\n').map(line => line.trim()).find(line => line.startsWith('SDS tempa:'));
+    } finally {
+      window.advancedGrowthData = data;
+    }
+  });
+  expect(duringRestore, 'formularz zawiera już oba pomiary i daje ten sam wynik').toBe(fullSummary);
   await growth.getByRole('tab', { name: 'Prognozy', exact: true }).click();
   const history = growth.locator('[data-growth-forecast-editor]');
   await history.getByText('Dojrzewanie i wywiad', { exact: true }).click();
