@@ -1,7 +1,7 @@
 import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { choosePatient } from '../support/gabinet-patient-fixture.mjs';
-import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
+import { openAnonymousForm, openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { otworzPomiaryWzrostu } from '../support/gabinet-gh-wzrost.mjs';
 import { saveVisit } from '../support/visit-identity-fixture.mjs';
@@ -945,6 +945,28 @@ test('independent histories: identical measurements remain independent after F5 
   expect(snapshot.payload.advanced.data.measurements).toEqual(after.advanced);
 });
 
+async function openIntakeEditor(page) {
+  const tools = page.locator('#vhomeOtherToolsToggle');
+  if (await tools.getAttribute('aria-expanded') === 'false') await tools.click();
+  await page.locator('[data-home-tool="intake"]').click();
+  const dialog = page.locator('#vhomeToolDialog');
+  await expect(dialog).toBeVisible();
+  return { dialog, draft: dialog.frameLocator('iframe[data-home-tool-draft]') };
+}
+
+async function applyEditor(dialog) {
+  await dialog.getByRole('button', { name: 'Zastosuj dane', exact: true }).click();
+  await expect(dialog).toBeHidden();
+}
+
+async function intakeRowAt(draft, years) {
+  const rows = draft.getByRole('group', { name: 'Pomiar historyczny', exact: true });
+  const indices = await rows.evaluateAll((nodes, years) => nodes.flatMap((node, i) =>
+    node.querySelector('.intake-ageY').value === String(years) && node.querySelector('.intake-ageM').value === '6' ? [i] : []), years);
+  expect(indices).toHaveLength(1);
+  return rows.nth(indices[0]);
+}
+
 test('independent histories: native Add creates only its own editable pair and deletion preserves every entered archive', async ({ page }) => {
   const fixture = await createFictionalVault(page);
   await seedPal(page, fixture.ids.a, { independent: true });
@@ -953,23 +975,35 @@ test('independent histories: native Add creates only its own editable pair and d
   const before = await currentHistories(page), records = await vaultRecords(page, fixture.ids);
   const savedReference = await reference(page);
   const statusRoundtrip = [{ stage: 'before Add', decision: await decision(page) }];
-  if (!await page.locator('#advMeasurements').isVisible()) await page.locator('#toggleAdvancedGrowth').click();
-  if (!await page.locator('#intakeMeasurements').isVisible()) await page.getByRole('button', { name: 'Szacowane spożycie energii', exact: true }).click();
   for (const [source, years] of [['advanced', 9], ['intake', 11]]) {
-    const advancedCount = await page.locator('#advMeasurements .measure-row').count();
-    await page.locator(source === 'advanced' ? '#advAddMeasurementBtn' : '#intakeAddRow').click();
-    const advanced = page.locator('#advMeasurements .measure-row').last();
-    const intake = page.locator('#intakeMeasurements .measure-row-intake:not([data-locked="true"])').last();
     const ageMonths = years * 12 + 6;
-    for (const [selector, value] of [['.adv-age-years', String(years)], ['.adv-age-months', '6'],
-      ['.adv-height', '139'], ['.adv-weight', '31.2']]) await advanced.locator(selector).fill(value);
-    await advanced.locator('.adv-weight').blur();
-    await expect(intake.locator('.intake-ageY')).toHaveValue(String(years));
+    const advancedCount = await page.locator('#advMeasurements .measure-row').count();
+    if (source === 'advanced') {
+      const growth = await otworzPomiaryWzrostu(page);
+      await growth.getByRole('button', { name: '+ Dodaj pomiar', exact: true }).click();
+      const empty = growth.locator('[data-growth-row^="new-"]');
+      for (const [index, value] of [String(years), '6', '139', '31.2'].entries()) {
+        await empty.locator(`[data-growth-history-field="${index}"]`).fill(value);
+      }
+      await applyEditor(growth);
+    } else {
+      const { dialog, draft } = await openIntakeEditor(page);
+      await draft.getByRole('button', { name: 'Dodaj pomiar', exact: true }).click();
+      const empty = draft.getByRole('group', { name: 'Pomiar historyczny', exact: true }).last();
+      for (const [label, value] of [['Wiek · lata', String(years)], ['Wiek · miesiące', '6'], ['Wzrost · cm', '139'], ['Masa · kg', '31.2']]) {
+        await empty.getByLabel(label, { exact: true }).fill(value);
+      }
+      await applyEditor(dialog);
+    }
+    const { dialog, draft } = await openIntakeEditor(page);
+    const intake = await intakeRowAt(draft, years);
     await expect(intake.locator('.intake-ageM')).toHaveValue('6');
     await expect(intake.locator('.intake-ht')).toHaveValue('139');
     await expect(intake.locator('.intake-wt')).toHaveValue('31.2');
     await intake.locator('.intake-ht').fill('139.5');
-    await intake.locator('.intake-ht').blur();
+    await applyEditor(dialog);
+    const advanced = page.locator('#advMeasurements .measure-row').last();
+    await expect(advanced.locator('.adv-age-years')).toHaveValue(String(years));
     await expect(advanced.locator('.adv-height')).toHaveValue('139.5');
     const added = await currentHistories(page);
     expect(added.basic).toEqual(before.basic);
@@ -979,7 +1013,10 @@ test('independent histories: native Add creates only its own editable pair and d
     expect(added.intake.filter(row => row.ageMonths === ageMonths)).toEqual([
       { ageMonths, ageYears: years + 0.5, height: 139.5, weight: 31.2 },
     ]);
-    await intake.locator('.remove-intake-row').click();
+    const removal = await openIntakeEditor(page);
+    const same = await intakeRowAt(removal.draft, years);
+    await same.getByRole('button', { name: 'Usuń pomiar', exact: true }).click();
+    await applyEditor(removal.dialog);
     await expect(page.locator('#advMeasurements .measure-row')).toHaveCount(advancedCount);
     expect(await currentHistories(page)).toEqual({ ...before, advanced: ADVANCED_AFTER_NATIVE_DELETE });
     statusRoundtrip.push({ stage: 'after deleting ' + source + ' pair', decision: await decision(page) });
@@ -987,11 +1024,10 @@ test('independent histories: native Add creates only its own editable pair and d
   await test.info().attach('native-pairing-status-roundtrip', { contentType: 'application/json', body: JSON.stringify(statusRoundtrip) });
   expect(await reference(page)).toBe(savedReference);
   expect(await vaultRecords(page, fixture.ids)).toEqual(records);
-  await observeRealSave(page);
-  const committed = await saveNative(page);
-  expect(committed.snapshot.payload.growthBasic.data.measurements).toEqual(before.basic);
-  expect(committed.snapshot.payload.advanced.data.measurements).toEqual(ADVANCED_AFTER_NATIVE_DELETE);
-  expect(committed.snapshot.payload.intake.history).toEqual(before.intake);
+  const snapshot = await saveVisit(page, page, fixture.ids.a);
+  expect(snapshot.payload.growthBasic.data.measurements).toEqual(before.basic);
+  expect(snapshot.payload.advanced.data.measurements).toEqual(ADVANCED_AFTER_NATIVE_DELETE);
+  expect(snapshot.payload.intake.history).toEqual(before.intake);
 });
 
 nativeTabTest('Start and Reminders: returning from a real browser tab preserves saved SGA; a real edit still warns before Clear', async ({ page, context }) => {
@@ -1337,28 +1373,38 @@ test('DOB-only Restore keeps an independent intake archive through current-row c
 test('anonymous UI/F5 first Save adopts intake before another calculation; manual DOB still invalidates it', async ({ page }) => {
   const fixture = await createFictionalVault(page);
   const recordsBefore = await vaultRecords(page, fixture.ids);
+  await openAnonymousForm(page);
   for (const [id, value] of Object.entries({ lastName: 'Fikcyjny', firstName: 'Anonimowa Historia',
     age: '13', ageMonths: '0', height: '158', weight: '46' })) await page.locator('#' + id).fill(value);
-  await page.locator('#weight').blur(); await page.locator('#toggleAdvancedGrowth').click();
-  const row = page.locator('#advMeasurements .measure-row').first();
-  for (const [selector, value] of Object.entries({ '.adv-age-years': '10', '.adv-age-months': '0',
-    '.adv-height': '141', '.adv-weight': '33' })) await row.locator(selector).fill(value);
-  await row.locator('.adv-weight').blur();
+  await page.locator('#sex').selectOption('M');
+  await page.locator('#weight').blur();
+  const growth = await otworzPomiaryWzrostu(page);
+  await growth.getByRole('button', { name: '+ Dodaj pomiar', exact: true }).click();
+  const row = growth.locator('[data-growth-row^="new-"]');
+  for (const [i, value] of ['10', '0', '141', '33'].entries()) {
+    await row.locator(`[data-growth-history-field="${i}"]`).fill(value);
+  }
+  await applyEditor(growth);
   await expect.poll(() => page.evaluate(() => window.VildaPersistence.readMainSession()
     ?.advanced?.data?.measurements?.some(row => row.ageMonths === 120 && row.height === 141))).toBe(true);
   expect(await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBeNull();
   await page.reload({ waitUntil: 'load' }); await readyForPatient(page);
   expect(await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBeNull();
   const before = await currentHistories(page);
-  await observeRealSave(page);
-  const saved = await saveNative(page);
+  await expect(page.locator('#height')).toHaveValue('158');
+  await page.getByRole('button', { name: 'Zapisz pacjenta', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Następny pacjent', exact: true })).toBeVisible();
+  const patientId = await page.evaluate(async () => (await window.VildaVault.listPatients()).find(person => person.header.firstName === 'Anonimowa Historia').patientId);
+  const savedVisit = await page.evaluate(async id => (await window.VildaVault.getPatientVisits(id)).map(visit => ({ visitId: visit.visitId, patientId: visit.patientId, payload: visit.payload })), patientId);
+  expect(savedVisit).toHaveLength(1);
+  expect(savedVisit[0].patientId).toBe(patientId);
   // Read immediately, before Add or a new calculation could repair a stale memo.
-  expect(await firstSaveProducerScope(page)).toMatchObject({ patientId: saved.receipt.patientId, replayMatches: true });
-  expect(Object.values(fixture.ids)).not.toContain(saved.receipt.patientId);
-  expect(saved.snapshot.payload.advanced.data.measurements).toEqual(before.advanced);
-  expect(saved.snapshot.payload.growthBasic.data.measurements).toEqual(before.basic);
-  expect(saved.snapshot.payload.intake.history).toEqual(before.intake);
-  const newRecord = await page.evaluate(id => window.VildaVault.getPatient(id), saved.receipt.patientId);
+  expect(await firstSaveProducerScope(page)).toMatchObject({ patientId: patientId, replayMatches: true });
+  expect(Object.values(fixture.ids)).not.toContain(patientId);
+  expect(savedVisit[0].payload.advanced.data.measurements).toEqual(before.advanced);
+  expect(savedVisit[0].payload.growthBasic.data.measurements).toEqual(before.basic);
+  expect(savedVisit[0].payload.intake.history).toEqual(before.intake);
+  const newRecord = await page.evaluate(id => window.VildaVault.getPatient(id), patientId);
   const savedReference = await reference(page);
   expect(await vaultRecords(page, fixture.ids)).toEqual(recordsBefore);
   // Observe the real runtime clear without altering its timing, inputs or result.
@@ -1378,7 +1424,7 @@ test('anonymous UI/F5 first Save adopts intake before another calculation; manua
     .some(call => Array.isArray(call.before) && call.before.length > 0 && call.after === null && call.suspended === false))).toBe(true);
   expect(await decision(page)).toEqual({ ready: true, state: 'dirty' });
   expect(await reference(page)).toBe(savedReference);
-  expect(await page.evaluate(id => window.VildaVault.getPatient(id), saved.receipt.patientId)).toEqual(newRecord);
+  expect(await page.evaluate(id => window.VildaVault.getPatient(id), patientId)).toEqual(newRecord);
   expect(await vaultRecords(page, fixture.ids)).toEqual(recordsBefore);
 });
 
