@@ -48,18 +48,43 @@ function pomiaryReczne() {
   }));
 }
 
-async function policzPacjentke(page) {
+async function policzPacjentke(page, monitor = false) {
   const id = await wczytajHistorieGh(page, {
     lastName: 'Probna', firstName: 'Celina', age: 12, ageMonths: 0, sex: 'F', height: 140.5, weight: 33.5,
   }, pomiaryReczne(), []);
   // Najpierw istnieje historia ręczna, dopiero później monitor dopisuje punkty.
   // Odtworzenie obu list naraz już porządkuje je według wieku i omija regresję.
   await page.waitForFunction(() => Number(window.__vildaSuppressGhAdvancedImportUntil || 0) <= Date.now());
-  await page.evaluate(punkty => {
+  await page.evaluate(() => {
+    window.__obserwacja={t:performance.now(),hist:[]};
+    const src=()=>{const p=window.VildaPersistence.readModuleJSON('GH_THERAPY_POINTS',[]);return [p.length,window.ghTherapyPoints?.length,document.querySelectorAll('#advMeasurements [data-gh-id]').length,window.VildaSaveStatusIndicator.getCurrentDecision().status];};
+    let last=JSON.stringify(src());
+    const note=(why,stack='')=>{
+      const v=src(),now=Math.round(performance.now()-__obserwacja.t);if(why==='dom' && last===JSON.stringify(v))return;
+      last=JSON.stringify(v);if(__obserwacja.hist.length<300)__obserwacja.hist.push([now,why,v,stack]);
+    };
+    const watch=new MutationObserver(()=>note('dom'));watch.observe(document.querySelector('#advMeasurements'),{childList:true,subtree:true,attributes:true,attributeFilter:['data-gh-id']});
+    window.__readProbe=()=>{note('odczyt');return __obserwacja.hist;};
+    for(const [proto,key] of [[Element.prototype,'replaceChildren'],[Element.prototype,'remove'],[Node.prototype,'removeChild'],[Element.prototype,'removeAttribute']]){
+        const orig=proto[key];proto[key]=function(...args){const target=this,inside=target.closest?.('#advMeasurements');
+        if(inside && (target.id==='advMeasurements' || target.hasAttribute?.('data-gh-id') || args[0]?.hasAttribute?.('data-gh-id')) && document.querySelector('#advMeasurements [data-gh-id]'))note(key,new Error().stack.split('\n').slice(2,7).join(' '));return orig.apply(this,args);};
+    }
+    const descriptor=Object.getOwnPropertyDescriptor(Element.prototype,'innerHTML');
+    Object.defineProperty(Element.prototype,'innerHTML',{...descriptor,set(html){if(this.id==='advMeasurements' && this.querySelector('[data-gh-id]'))note('innerHTML',new Error().stack.split('\n').slice(2,9).join(' '));return descriptor.set.call(this,html);}});
+    for(const name of ['vilda:patient-loaded','vilda:main-session-restored','vilda:data-applied','vilda:home-encounter-changed','vilda:gh-points-changed','vilda:initial-main-session-restore-settled']){
+       document.addEventListener(name,()=>note(name));
+    }
+    note('przed');
+  });
+  await page.evaluate(({punkty, monitor}) => {
+    if (monitor) { window.VildaGhPunkty.zapisz(punkty); return window.importTherapyPointsToAdvancedGrowth(); }
     window.VildaPersistence.writeModuleJSON('GH_THERAPY_POINTS', punkty, {force: true});
     window.ghTherapyPoints = punkty;
     return window.importTherapyPointsToAdvancedGrowth();
-  }, PUNKTY_GH);
+  }, { punkty: PUNKTY_GH, monitor });
+  await page.waitForTimeout(1800);
+  const obs=await page.evaluate(()=>window.__readProbe());
+  console.log('KONCOWY_STAN_I_STOS '+JSON.stringify(obs));
   await expect(page.locator('#advMeasurements .measure-row[data-gh-id]')).toHaveCount(PUNKTY_GH.length);
   return id;
 }
@@ -287,4 +312,10 @@ test.describe('Pacjentka leczona GH: wczytanie nie przebudowuje historii w kół
     expect(licznik.przeliczenia, 'jedno przeliczenie po zbudowaniu tabeli').toBe(1);
     expect(await tabela(page), 'tabela po przebudowie jak przed nią').toEqual(przed);
   });
+});
+
+test('pomiar stosu po zapisie metodą monitora GH tej samej osoby', async ({ page }) => {
+  test.setTimeout(120_000);
+  await createFictionalAccount(page);
+  await policzPacjentke(page, true);
 });
