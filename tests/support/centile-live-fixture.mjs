@@ -198,10 +198,10 @@ export async function loadPatient(frame, patientId, choice = 'new', { clear = fa
     const ready = !ui || typeof ui.isBootReady !== 'function' || ui.isBootReady();
     return !!(ready && vault && typeof vault.isUnlocked === 'function' && vault.isUnlocked());
   })).toBe(true);
-  // Clear may redirect the shell to Start. Keep the requested receiver from before
-  // the clear so the editable visit and the chart are opened in their actual panes.
+  // Clear can navigate to Start while the caller still holds the DocPro frame.
+  // Open the chart in Start and return to the clinical tool that requested it.
   const route = await frame.evaluate(() => window.parent !== window && window.parent.VildaShell?.hasHomePatientNavigation()
-    ? window.parent.VildaShell.getCurrentRoute() : null);
+    ? window.parent.VildaShell.keyForHref(window.location.pathname) : null);
   if (clear) {
     await frame.evaluate(() => window.clearAllData());
     await frame.waitForFunction(() => !window.VildaPersistence.isClearInProgress());
