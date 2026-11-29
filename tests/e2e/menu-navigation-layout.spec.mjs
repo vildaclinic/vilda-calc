@@ -12,11 +12,8 @@ const TRIGGER = '[data-vilda-chrome-menu-btn]';
 const DESKTOP = 'aside.sidebar-v2 .sidebar-inner';
 
 async function prepare(page, { shell = false } = {}) {
-  await page.route('**/*', route => {
-    const url = new URL(route.request().url());
-    return url.hostname === '127.0.0.1' || /^(data|blob):$/.test(url.protocol)
-      ? route.continue() : route.abort();
-  });
+  // Keep local scripts, chart data and fonts on their normal request path.
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1(?:[:/]|$))/i, route => route.abort());
   const created = await createFictionalVault(page, { shell });
   const consent = page.locator('#consent-decline');
   if (await consent.isVisible()) await consent.click();
