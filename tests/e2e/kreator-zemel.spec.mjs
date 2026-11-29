@@ -71,6 +71,9 @@ test('rzeczywisty checkbox DS wybiera Zemel, a po wyłączeniu przywraca Palczew
     // An archived visit keeps the source selected when the measurements were taken.
     await expect.poll(() => page.evaluate(() => window.VildaPopulacjaPacjenta())).toBe(previous);
     await openVisitAnalysis(page, 'new');
+    // The fictional chart deliberately has no DOB. Record age at this measurement.
+    await page.locator('#age').fill('12');
+    await page.locator('#ageMonths').fill('0');
     await page.locator('#height').fill('130');
     await page.locator('#weight').fill('35');
     await page.locator('#weight').blur();
