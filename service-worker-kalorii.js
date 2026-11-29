@@ -1992,6 +1992,7 @@ const CORE_SHELL_URLS = [
   '/vilda_home_reminders_runtime.js?v=1',
   '/vilda_home_reminders_runtime.js?v=2',
   '/vilda_home_reminders_runtime.js?v=3',
+  '/vilda_home_reminders_runtime.js?v=4',
   '/vilda_home_gabinet.css?v=1',
   '/vilda_home_gabinet.css?v=2',
   '/vilda_home_gabinet.css?v=3',
@@ -4608,6 +4609,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_cykle_leczenia.js?v=14',
   '/vilda_cykle_leczenia.js?v=15',
   '/vilda_cykle_leczenia.js?v=16',
+  '/vilda_cykle_leczenia.js?v=17',
   '/growth-basic-module.js?v=14',
   '/vilda_advanced_growth.js?v=35',
   '/vilda_auth_ui.js?v=414',
@@ -7486,8 +7488,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-1ca3ad74a0d4.json",
-  "sha256": "1ca3ad74a0d45f724602796f6f2a2b068228711af9b4f592d15c70caacbf7a76",
+  "url": "/runtime/visit-ui-precache/precache-cc9ff235e7b3.json",
+  "sha256": "cc9ff235e7b3094c04e067317c3331f7996d30d3c4ae5714bef6929424e677a9",
   "files": [
     {
       "url": "/vilda_ui_intents.js?v=3",
@@ -7603,7 +7605,7 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
     },
     {
       "url": "/vilda_home_patient_native.js?v=20",
-      "sha256": "240522c6ce334296a649e385e722f005d47f3508d5760e5d7126638a637adf89"
+      "sha256": "1b1c3aba25e4a80a57c536cbdb94f2691705179fcdfe8408b1ae72aba72a1d32"
     },
     {
       "url": "/vilda_home_patient_native.css?v=13",
@@ -7650,8 +7652,8 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
       "sha256": "ff037c20c56ea08d6e740406168c5b1842dac021558495078d5dbaec04b282af"
     },
     {
-      "url": "/vilda_home_reminders_runtime.js?v=3",
-      "sha256": "d8edb1a8e4d1464adecbf383f9714a864def3de55bf15517787053ed1cde50b8"
+      "url": "/vilda_home_reminders_runtime.js?v=4",
+      "sha256": "9a664b25d18c8d6e27b758ca1a5655261b9991e6cebeb9265c000de361670569"
     },
     {
       "url": "/vilda_home_gabinet.css?v=15",

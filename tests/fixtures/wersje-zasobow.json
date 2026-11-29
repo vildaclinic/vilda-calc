@@ -1312,8 +1312,8 @@
   "sha256": "326ea4b7ce7710cc24181edcdff104a4d67d83ae56878a552448c30dff0b7e2b"
  },
  "vilda_cykle_leczenia.js": {
-  "v": 16,
-  "sha256": "0e1b1dfb316b666b3ba12e22b232d3de08a770f14519dd3e23f8296bfddf2650"
+  "v": 17,
+  "sha256": "cb8adee584adaf51961cf862dfa7790a6c8d058eba71ff0683c2b3fd1556346d"
  },
  "vilda_data_import_export.js": {
   "v": 127,
@@ -1641,7 +1641,7 @@
  },
  "vilda_home_patient_native.js": {
   "v": 20,
-  "sha256": "240522c6ce334296a649e385e722f005d47f3508d5760e5d7126638a637adf89"
+  "sha256": "1b1c3aba25e4a80a57c536cbdb94f2691705179fcdfe8408b1ae72aba72a1d32"
  },
  "vilda_home_patient_native_note.js": {
   "v": 3,
@@ -1668,8 +1668,8 @@
   "sha256": "bd829c811dfc43f2886ed763049b78c7f463c5e1f3705103a0c61a565dc01d4c"
  },
  "vilda_home_reminders_runtime.js": {
-  "v": 3,
-  "sha256": "d8edb1a8e4d1464adecbf383f9714a864def3de55bf15517787053ed1cde50b8"
+  "v": 4,
+  "sha256": "9a664b25d18c8d6e27b758ca1a5655261b9991e6cebeb9265c000de361670569"
  },
  "vilda_home_tools.css": {
   "v": 6,
@@ -2177,7 +2177,7 @@
  },
  "vilda_save_status_indicator.js": {
   "v": 52,
-  "sha256": "dc29d981ec3911ec765777a63c001b4e2da9ff8ca78bc53ecf6bcaf42b0125f6"
+  "sha256": "1c5586ad6161d8a3603aa97e9352e5f3eb891d354337c53dbd3d7c50c812a4d5"
  },
  "vilda_schowek.js": {
   "v": 5,
