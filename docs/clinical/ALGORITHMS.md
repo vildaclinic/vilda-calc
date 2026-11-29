@@ -50303,3 +50303,22 @@ i dorosłych. Źródłem jest zapisana rewizja wizyty, a wzory, jednostki
 i zasady doboru norm opisane w tym dokumencie obowiązują jak dotąd.
 
 Gabinet otwiera nową wizytę na stronie Start. Ciśnienie tętnicze, tętno, częstość oddechów i temperatury wymagają pomiaru podczas tej wizyty. Formularz rozpoczyna ją z pustymi pomiarami oraz domyślnym kontekstem pomiaru u zdrowej osoby na jawie. Odtworzenie poprzedniej wizyty przywraca jej wartości i warunki pomiaru, również hospitalizację i sen. Ustawiony przez lekarza współczynnik aktywności fizycznej PAL pozostaje częścią planu zgodnie z P-PAL-ZAPIS. Otwieranie wizyty i powrót między panelami zachowują treść poprzedniej zapisanej wersji.
+
+### Historia pomiarów po włączeniu wyników lekarskich u pacjenta leczonego GH
+
+Źródłami historii są ręczne pomiary danej osoby i jej zapisane punkty
+z monitora leczenia hormonem wzrostu. W Gabinecie 1.1.599 przy przejściu
+do wyników lekarskich aplikacja sprawdza identyfikator punktu, wiek
+w dniu pomiaru (miesiące), wzrost (cm) i masę (kg) w monitorze.
+Ręczny pomiar z takimi samymi wartościami zachowuje własny wpis.
+Osobno zapisane historie podstawowa i zaawansowana zachowują swój podział.
+
+W przypadku kontrolnym 12-letnia pacjentka ma siedem pomiarów ręcznych oraz
+12 punktów terapii wykonywanych co trzy miesiące od 8. roku życia. Po
+włączeniu wyników lekarskich, zapisie i ponownym otwarciu wizyty w tabeli
+zaawansowanej pozostaje 19 pomiarów, w tym 12 oznaczonych jako GH.
+Przed poprawką tabela mogła pokazywać tylko siedem pomiarów ręcznych,
+choć monitor nadal zawierał wszystkie punkty. Dla oceny przebiegu wzrastania
+znaczenie ma kompletna historia. Dawkowanie i przeliczenia stosują
+dotychczasowe zasady opisane w tym dokumencie. Przypadek odtwarza test
+`gh-odtworzenie-bez-przebudowy.spec.mjs`.
