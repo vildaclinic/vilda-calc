@@ -162,10 +162,14 @@ async function source(tree) {
   }
   emit('bajty-wydania',{result});return result;
 }
-async function verifyState(which,bytes) {
-  await command('aktywowany');
+async function verifyState(which,bytes,updateAccepted=false) {
+  // Przyjęcie banera wyprzedza czasem zdarzenie kończące activate. Nawigacje po odświeżeniu
+  // i pełnym restarcie wymagają już zakończonej aktywacji zarówno kontrolera, jak i rejestracji.
+  if(!updateAccepted)await command('aktywowany');
   const actual=await command('stan');emit('stan',actual);
-  assert.equal(actual.controller?.state,'activated');assert.equal(actual.registration?.active?.state,'activated');
+  const states=updateAccepted?['activating','activated']:['activated'];
+  assert.ok(states.includes(actual.controller?.state),'Stan aktualnego kontrolera: '+actual.controller?.state);
+  assert.ok(states.includes(actual.registration?.active?.state),'Stan zarejestrowanego workera: '+actual.registration?.active?.state);
   assert.equal(actual.topLevel,true);assert.equal(actual.version,expectedVersions[which]);
   const on=which==='pr2';assert.deepEqual(actual.shell,[on,on]);assert.deepEqual(actual.frame,[on,on]);
   const cache='pwa-kalorii-shell-v'+actual.version;
@@ -200,7 +204,7 @@ try {
   await verifyState('pr1',oldBytes);await cards(ids);
   stage='PR2 rzeczywista aktualizacja';served=candidate;const newBytes=await source(candidate);
   emit('baner-aktualizacji',{result:await command('zmiana',{nowa:true},190000)});
-  await command('gotowy',{userId});await verifyState('pr2',newBytes);await cards(ids);
+  await command('gotowy',{userId});await verifyState('pr2',newBytes,true);await cards(ids);
   assert.equal(await command('malutki-zapis'),marker);
   stage='PR2 rzeczywiste odświeżenie offline';await stop(service);await serverDown();
   emit('przed-odswiezeniem',await command('przed-f5'));
@@ -226,6 +230,10 @@ try {
   await command('gotowy',{userId});await cards(ids);
   stage='PR1 zaakceptowany rollback';served=previous;await start(service,port);await source(previous);
   emit('baner-rollbacku',{result:await command('zmiana',{nowa:false},190000)});
+  await command('gotowy',{userId});await verifyState('pr1',oldBytes,true);await cards(ids);
+  stage='PR1 po fizycznym odświeżeniu po rollbacku';
+  emit('przed-odswiezeniem',await command('przed-f5'));
+  emit('command-r',ax('odswiez'));emit('po-odswiezeniu',await command('po-f5'));
   await command('gotowy',{userId});await verifyState('pr1',oldBytes);await cards(ids);
   assert.equal(screenFailure,undefined,'Ścieżka ekranów offline: '+screenFailure);
   emit('wynik',{pass:true,userId,ids,firstPid,secondPid,traffic});

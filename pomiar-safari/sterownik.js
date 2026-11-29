@@ -37,7 +37,16 @@
     case 'czytaj': return await api.czytaj(app,args.ids);
     case 'ekrany': return await api.ekrany(app,args.ids);
     case 'stan': return await api.stan(app);
-    case 'zmiana': await api.modal(app,args.nowa);return await api.stan(app);
+    case 'zmiana': {
+      const previous=app.navigator.serviceWorker.controller;
+      const oldReg=await app.navigator.serviceWorker.getRegistration(app.location.href);
+      const describe=worker=>worker?{state:worker.state,scriptURL:worker.scriptURL}:null;
+      const before={previous:describe(previous),registered:describe(oldReg?.active)};
+      await api.modal(app,args.nowa);
+      const after=await api.stan(app);
+      return {...after,before,previousAfter:describe(previous),previousRegistrationAfter:describe(oldReg?.active),
+        neutralController:describe(navigator.serviceWorker.controller)};
+    }
     case 'aktywowany':
       await until('aktywny stan kontrolera dokumentu',()=>app.navigator.serviceWorker.controller?.state==='activated',30000);
       return true;
