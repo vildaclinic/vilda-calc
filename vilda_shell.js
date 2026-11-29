@@ -664,11 +664,15 @@ function Sp_target(entry){
 function Sp_presentation(){
   var entry=l[c];if(entry)Sp_bind(entry);
   var view=Sp_current();if(!view)return null;
-  var clinical=c==="start"||c==="docpro"||c==="klirens",form=c==="start"||c==="docpro",ready=false,documentsPending=false,savingHandoff=false,state=view.state,title=view.title;
+  var clinical=c==="start"||c==="docpro"||c==="klirens",form=c==="start"||c==="docpro",ready=false,documentsPending=false,clearPending=false,savingHandoff=false,state=view.state,title=view.title;
   try{
     var frame=entry&&entry.frame,win=frame&&frame.contentWindow,api=win&&win.VildaSaveStatusIndicator;
     ready=!!(entry&&entry.loaded&&!entry.stale&&frame&&!frame.hidden&&frame.contentDocument===win.document&&!Gp5_obcy(win)&&
       api&&typeof api.isReadyForSharedReference==="function"&&api.isReadyForSharedReference());
+    // The clinical save reference can settle one paint before Start's Analysis
+    // form returns from its explicit loading screen. Keep Clear's presentation
+    // until that screen finishes. Its native action still checks the live form.
+    clearPending=clinical&&(!ready||c==="start"&&win.document.querySelector('[data-vhome-screen="loading"]'));
     var documents=win&&win.VildaPatientDocuments;
     documentsPending=!view.clearOnly&&form&&(!ready||!documents||typeof documents.getReadinessPhase==="function"&&documents.getReadinessPhase()==="preparing");
     savingHandoff=Sp_saveHandoff(view,win,api);
@@ -680,9 +684,9 @@ function Sp_presentation(){
       if(sourceApi&&typeof sourceApi._buildTitleAttr==="function")title=sourceApi._buildTitleAttr(state);
     }
   }catch{}
-  if(view.clearOnly)return clinical&&!ready?{state:null,title:"",save:null,documents:null,clear:view.clear}:null;
+  if(view.clearOnly)return clearPending?{state:null,title:"",save:null,documents:null,clear:view.clear}:null;
   return {state:!view.statusRetired&&(!clinical||!ready||savingHandoff)?state:null,title:title,
-    save:form&&!ready?view.save:null,documents:documentsPending?view.documents:null,clear:clinical&&!ready?view.clear:null};
+    save:form&&!ready?view.save:null,documents:documentsPending?view.documents:null,clear:clearPending?view.clear:null};
 }
 /* Menu actions follow the visible, ready form. Never retain an enabled Save
    from the previous pane while the next one is loading or is a different tool. */

@@ -113,6 +113,8 @@ async function installPaintProbe(page) {
           if (!documents.has(doc)) documents.set(doc, nextDocument++);
           result.owner = { title: frame.title, document: documents.get(doc), href: win.location.href, scope: scope(win),
             readyState: doc.readyState, patientId: win.sessionStorage.getItem('vildaCurrentPatientId'),
+            workspace: doc.querySelector('[data-vhome-screen]')?.dataset.vhomeScreen ?? null,
+            nativeClearVisible: Boolean(doc.querySelector('#clearAllDataBtn')?.getClientRects().length),
             cachedStatus: win.VildaSaveStatusIndicator?.getState?.() ?? null,
             indicatorReady: win.VildaSaveStatusIndicator?.isReadyForSharedReference?.() ?? false,
             mainPending: win.VildaDataImportExport?.isMainSessionRestorePending?.() ?? true,
@@ -502,6 +504,11 @@ test('explicit same-patient New and native Clear invalidate the previous Saved p
   await expect(start.locator('#weight')).toHaveValue('');
   await expect.poll(() => start.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().ready)).toBe(true);
   const newState = await start.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().state);
+  console.log('EMPTY-VISIT',newState,await start.evaluate(() => ({
+    scope: VildaHomeEncounter.state(sessionStorage.getItem('vildaCurrentPatientId')).mode,
+    keys:Object.keys(VildaDataImportExport.captureCurrentUserDataReadOnly()),
+    reference: !!VildaSaveStatusIndicator.getReferenceFingerprint(),
+    status: VildaSaveStatusIndicator.getState(), flag:window.__vildaPersistRestoring})));
   const menu = await visibleChromeMenu(page);
   await expect(menu.locator('[data-menu-save-status]')).toHaveAttribute('data-save-state', newState);
   await expect(menu.locator('.chrome-menu-save')).toHaveAttribute('aria-disabled', 'true');
