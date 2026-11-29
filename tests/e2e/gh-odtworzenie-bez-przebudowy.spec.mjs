@@ -47,7 +47,15 @@ async function policzPacjentke(page) {
   }));
   const id = await wczytajHistorieGh(page, {
     lastName: 'Probna', firstName: 'Celina', age: 12, ageMonths: 0, sex: 'F', height: 140.5, weight: 33.5,
-  }, measurements, PUNKTY_GH);
+  }, measurements, []);
+  // Najpierw istnieje historia ręczna, dopiero później monitor dopisuje punkty.
+  // Odtworzenie obu list naraz już porządkuje je według wieku i omija regresję.
+  await page.waitForFunction(() => Number(window.__vildaSuppressGhAdvancedImportUntil || 0) <= Date.now());
+  await page.evaluate(punkty => {
+    window.VildaPersistence.writeModuleJSON('GH_THERAPY_POINTS', punkty, {force: true});
+    window.ghTherapyPoints = punkty;
+    return window.importTherapyPointsToAdvancedGrowth();
+  }, PUNKTY_GH);
   await expect(page.locator('#advMeasurements .measure-row[data-gh-id]')).toHaveCount(PUNKTY_GH.length);
   return id;
 }
@@ -65,9 +73,21 @@ const tabela = (page) => page.evaluate(() => Array.from(
 
 // Licznik pełnych przeliczeń karty zaawansowanej i dodań wierszy jej historii. Wywołania
 // wewnętrzne (app.js, moduły kart) idą przez globalne nazwy, więc obudowa je widzi.
-async function wlaczLicznik(page) {
-  await page.evaluate(() => {
+async function wlaczLicznik(page, patientId = null) {
+  await page.evaluate(id => {
     window.__liczPrzebudowy = { przeliczenia: 0, wiersze: 0 };
+    if (id) {
+      // W tym samym punkcie PR 1 wyświetlał przyciski „Odtwórz zapis” i „Nowy pomiar”.
+      // Gabinet sam przekazuje wybór po przygotowaniu danych tej osoby.
+      window.__liczPrzygotowanie = null;
+      function pacjentWczytany(event) {
+        if (event.detail?.patientId !== id) return;
+        document.removeEventListener('vilda:patient-loaded', pacjentWczytany, true);
+        window.__liczPrzygotowanie = window.__liczPrzebudowy;
+        window.__liczPrzebudowy = { przeliczenia: 0, wiersze: 0 };
+      }
+      document.addEventListener('vilda:patient-loaded', pacjentWczytany, true);
+    }
     if (window.__liczPrzebudowyZalozony) return;
     window.__liczPrzebudowyZalozony = true;
     const dodaj = window.addAdvMeasurementRow;
@@ -80,7 +100,17 @@ async function wlaczLicznik(page) {
       window.__liczPrzebudowy.przeliczenia += 1;
       return przelicz.apply(this, arguments);
     };
-  });
+  }, patientId);
+}
+
+async function odczytajWybor(page) {
+  const [przygotowanie, wybor] = await page.evaluate(() => [window.__liczPrzygotowanie, window.__liczPrzebudowy]);
+  expect(przygotowanie, 'natywny wybór dotyczył żądanej osoby').toBeTruthy();
+  expect(przygotowanie.przeliczenia, 'przygotowanie historii do wyboru').toBeLessThanOrEqual(6);
+  // Wczytanie danych wizyty najpierw odtwarza wiersze ręczne bez przeliczania, a po
+  // wczytaniu ustawień odświeża je i dołącza każdy punkt terapii tylko raz.
+  expect(przygotowanie.wiersze).toBeLessThanOrEqual(WIERSZY + RECZNE.length);
+  return wybor;
 }
 
 test.describe('Pacjentka leczona GH: wczytanie nie przebudowuje historii w kółko', () => {
@@ -97,13 +127,13 @@ test.describe('Pacjentka leczona GH: wczytanie nie przebudowuje historii w kół
 
     // --- „Odtwórz zapis" ---
     await openPatientOverview(page, pid);
-    await wlaczLicznik(page);
+    await wlaczLicznik(page, pid);
     await openVisitAnalysis(page, 'restore');
     await expect(page.locator('#height')).toHaveValue('140.5');
     // custom-fixes.js po „vilda:state-restored" odświeża pola po 3,2 s; to też przeliczenie
     // karty podstawowej, które dotąd przebudowywało tabelę. Czekamy, aż minie.
     await page.waitForTimeout(4500);
-    const odtworz = await page.evaluate(() => ({ ...window.__liczPrzebudowy }));
+    const odtworz = await odczytajWybor(page);
     // Dotąd (audyt d0c1bda): 163 przeliczenia i 159 dodanych wierszy dla 19 wierszy historii.
     expect(odtworz.przeliczenia, 'pełne przeliczenia karty zaawansowanej po „Odtwórz zapis"').toBeLessThanOrEqual(6);
     expect(odtworz.wiersze, 'tabela budowana raz, nie przy każdym przeliczeniu').toBeLessThanOrEqual(WIERSZY);
@@ -111,10 +141,10 @@ test.describe('Pacjentka leczona GH: wczytanie nie przebudowuje historii w kół
 
     // --- „Nowy pomiar" ---
     await openPatientOverview(page, pid);
-    await wlaczLicznik(page);
+    await wlaczLicznik(page, pid);
     await openVisitAnalysis(page, 'new');
     await page.waitForTimeout(4500);
-    const nowy = await page.evaluate(() => ({ ...window.__liczPrzebudowy }));
+    const nowy = await odczytajWybor(page);
     // Dotąd: 108 przeliczeń i 108 dodanych wierszy (bieżąca wizyta trafia do historii przed
     // punktami terapii, więc kolejność też nie jest chronologiczna).
     expect(nowy.przeliczenia, 'pełne przeliczenia karty zaawansowanej po „Nowy pomiar"').toBeLessThanOrEqual(6);
