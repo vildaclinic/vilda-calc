@@ -1,5 +1,5 @@
 name: Zwykłe systemowe Safari po ponownym uruchomieniu
-run-name: Pełny odbiór zwykłego Safari z zimnym startem · 6bc2265f
+run-name: Pełny odbiór zwykłego Safari z zimnym startem · f3d751c2
 on: workflow_dispatch
 permissions:
   contents: read
@@ -10,7 +10,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 6bc2265fb9acf7da2249e16ffab9809196cea77f
+          ref: f3d751c2ffd0e5ce99f152cf78308e96933bc44b
           path: kandydat
           persist-credentials: false
       - uses: actions/checkout@v4
@@ -30,7 +30,7 @@ jobs:
           git -C kandydat rev-parse HEAD | tee dowody/checkout-pr2.txt
           git -C poprzedni rev-parse HEAD | tee dowody/checkout-pr1.txt
           git -C pomiar rev-parse HEAD | tee dowody/checkout-pomiar.txt
-          test "$(cat dowody/checkout-pr2.txt)" = 6bc2265fb9acf7da2249e16ffab9809196cea77f
+          test "$(cat dowody/checkout-pr2.txt)" = f3d751c2ffd0e5ce99f152cf78308e96933bc44b
           test "$(cat dowody/checkout-pr1.txt)" = b401713f8d66f9993b510f325614f47914f11618
           test "$(cat dowody/checkout-pomiar.txt)" = "$GITHUB_SHA"
           sw_vers | tee dowody/system.txt
@@ -44,6 +44,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: pelny-zwykly-safari-6bc2265f
+          name: pelny-zwykly-safari-f3d751c2
           path: dowody
           retention-days: 7
