@@ -462,10 +462,6 @@
   }
   async function persistDiagnosis({ vault, patientId, diagnosis, id, dateISO, visitContext, isCurrent }) {
     const model = w.VildaPatientTreatmentModel;
-    const entry = getCatalogue()?.lookup(diagnosis?.code);
-    if (!model || !entry || entry.code !== diagnosis.code || entry.name !== diagnosis.name) {
-      throw new Error('Wybierz rozpoznanie z katalogu ICD-10.');
-    }
     const userId = vault.getCurrentUser()?.userId;
     const session = vault.captureSyncOperationSession();
     function current() {
@@ -476,6 +472,12 @@
       if (!current()) throw new Error('Kontekst pacjenta się zmienił. Otwórz kartę ponownie.');
     }
     check();
+    // After F5 the draft selection has been restored, while the catalogue is lazy.
+    if (!getCatalogue()) { await loadCatalogue(); check(); }
+    const entry = getCatalogue()?.lookup(diagnosis?.code);
+    if (!model || !entry || entry.code !== diagnosis.code || entry.name !== diagnosis.name) {
+      throw new Error('Wybierz rozpoznanie z katalogu ICD-10.');
+    }
     const patient = await vault.getPatient(patientId);
     check();
     if (patient?.patientId !== patientId) throw new Error('Nie można potwierdzić kartoteki pacjenta.');

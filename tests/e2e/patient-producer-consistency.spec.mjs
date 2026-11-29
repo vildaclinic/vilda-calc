@@ -728,7 +728,8 @@ async function loadSamePatient(owner, id, choice) {
   await expect(choices).toHaveCount(0);
 }
 
-test('SGA: accepted New on Start clears only old reset intent in the retained same-patient DocPro frame', async ({ page }) => {
+for (const [runner, legacy] of [[test, false], [previousDocPro, true]]) {
+runner((legacy ? 'PR 1: ' : '') + 'SGA: accepted New on Start clears only old reset intent in the retained same-patient DocPro frame', async ({ page }) => {
   const fixture = await createFictionalVault(page, { shell: true });
   await seedFullPerinatal(fixture.frame, fixture.ids.a);
   await page.evaluate(() => window.VildaShell.navigate('docpro'));
@@ -739,22 +740,28 @@ test('SGA: accepted New on Start clears only old reset intent in the retained sa
   await loadPatient(docpro, fixture.ids.a, 'restore');
   await computeSga(docpro);
   await observeRealSave(docpro);
-  await saveVisit(page, docpro, fixture.ids.a);
-  await openShellVisit(fixture.frame, fixture.ids.a, 'restore');
-  await page.locator('a.sidebar-link[href="docpro.html"]').click();
-  await readyForPatient(docpro);
+  if (legacy) await saveNative(docpro);
+  else {
+    await saveVisit(page, docpro, fixture.ids.a);
+    await openShellVisit(fixture.frame, fixture.ids.a, 'restore');
+    await page.locator('a.sidebar-link[href="docpro.html"]').click();
+    await readyForPatient(docpro);
+  }
   if (!await docpro.locator('#resetSgaBirth').isVisible()) await docpro.locator('#toggleSgaBirth').click();
   await docpro.locator('#resetSgaBirth').click();
-  await saveVisit(page, docpro, fixture.ids.a);
+  if (legacy) await saveNative(docpro);
   await prefillEvents(docpro);
-  await expect.poll(() => docpro.evaluate(() => Boolean(window.VildaPersistence
+  await expect.poll(() => docpro.evaluate(() => window.vildaSgaBirthPersistApi.captureUiState()))
+    .toMatchObject({prefillCleared:true, patientId:fixture.ids.a});
+  if (legacy) await expect.poll(() => docpro.evaluate(() => Boolean(window.VildaPersistence
     .readDocproUi()?.moduleStates?.sgaBirthUi))).toBe(true);
   const records = await vaultRecords(docpro, fixture.ids);
   await docpro.evaluate(() => { window.__producerWarmDocument = 'same-docpro-document'; });
   await page.evaluate(() => window.VildaShell.navigate('start'));
   const start = await shellFrame(page, 'Start');
   await readyForPatient(start);
-  await openShellVisit(start, fixture.ids.a, 'new');
+  if (legacy) await loadSamePatient(start, fixture.ids.a, 'new');
+  else await openVisitAnalysis(start, 'new');
   await expect.poll(() => docpro.evaluate(() => window.vildaSgaBirthPersistApi.captureUiState())).toBeNull();
   await page.evaluate(() => window.VildaShell.navigate('docpro'));
   await readyForPatient(docpro);
@@ -765,6 +772,7 @@ test('SGA: accepted New on Start clears only old reset intent in the retained sa
   } });
   expect(await vaultRecords(docpro, fixture.ids)).toEqual(records);
 });
+}
 
 test('SGA: canceling native Restore keeps the cleared draft; accepting restores the exact saved assessment', async ({ page }) => {
   const fixture = await createFictionalVault(page);
