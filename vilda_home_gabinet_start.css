@@ -126,7 +126,7 @@ html.vilda-embedded.vilda-form-host-desktop [data-vhome-screen="office"] #vhomeG
 }
 @media (prefers-reduced-motion: no-preference) {
   .vgs-dialog[open] { animation: vgs-open .3s ease-out; }
-  @keyframes vgs-open { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  @keyframes vgs-open { from { opacity: 0; } to { opacity: 1; } }
 }
 
 /* The launcher stays two columns even at phone width. */
