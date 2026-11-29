@@ -113,7 +113,7 @@ for (const reason of ['manual', 'user']) {
     }, reason);
     await navigated;
     await page.waitForFunction(() => window.VildaAuthUI?.isBootReady());
-    expect(await page.evaluate(() => sessionStorage.getItem('__e2eScrollAfterLock'))).toBe('1');
+    await page.waitForFunction(() => sessionStorage.getItem('__e2eScrollAfterLock') === '1');
     // Karta zostaje w powłoce z ekranem logowania: wszystkie dokumenty zablokowane, bez zapisu sesji.
     await expect.poll(() => tabState(page, patientId), { timeout: 20_000 }).toEqual(TAB_ENDED);
     expect(new URL(page.url()).pathname).toBe('/app.html');

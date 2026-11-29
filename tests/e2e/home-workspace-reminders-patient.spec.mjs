@@ -230,7 +230,14 @@ test('selected patient: future matters, history, plans and new reminders stay sc
   await expect(card).toContainText('Fikcyjna B zaległa kontrola'); await expect(card).not.toContainText('Fikcyjna A');
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await frame.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
-  expect((await card.boundingBox()).height).toBeLessThan(352);
+  const fullHeight = (await card.boundingBox()).height;
+  const entries = card.locator('.vhome-reminders-entry');
+  await expect(entries).toHaveCount(2);
+  for (const entry of await entries.all()) {
+    const box = await entry.boundingBox(), bounds = await card.boundingBox();
+    expect(box.y).toBeGreaterThanOrEqual(bounds.y);
+    expect(box.y + box.height).toBeLessThanOrEqual(bounds.y + bounds.height);
+  }
   await card.screenshot({ path: test.info().outputPath('home-reminders-patient-mobile-card.png') });
   await open(page, card); const mobile = await boundedGeometry(page, DIALOG);
   await chooseReminderAction(dialog, notes.bPast, 'Oznacz jako wykonane');
@@ -246,6 +253,10 @@ test('selected patient: future matters, history, plans and new reminders stay sc
   await browserBackInApp(page);
   await expect(dialog).toHaveCount(0); await expect(card).toBeVisible();
   await expect(page).toHaveURL(/\/app\.html#\/start$/);
+  // A chart with just the plan reminder contracts below the former 352px slot.
+  await frame.evaluate(id => window.VildaVault.completePatientNote(id), notes.bPast);
+  await expect(entries).toHaveCount(1);
+  expect((await card.boundingBox()).height).toBeLessThan(Math.min(352, fullHeight));
 });
 
 test('selected patient: stale actions cannot start a write and an already submitted result stays with its original patient', async ({ page }) => {

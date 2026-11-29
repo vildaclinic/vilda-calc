@@ -180,8 +180,10 @@ describe('koniec sesji karty (vildaEndTabSession)', () => {
     t.a.unlocked = false;
     t.a.api.end('manual');
     expect(resync).toBe(1);
-    expect(t.shell.calls).toEqual([]);
+    expect(t.shell.calls).toEqual(['lock:sync']);
+    expect(t.shell.unlocked).toBe(false);
     expect(t.b.calls).toEqual(['lock:manual']);
+    t.shell.unlocked = true; t.shell.calls.length = 0;
     t.b.unlocked = true; t.b.calls.length = 0;
     t.a.api.end('idle');
     expect(resync).toBe(1);

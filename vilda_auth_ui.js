@@ -7274,7 +7274,12 @@ function vildaEndTabSession(reason){
       const vault=view.VildaVault;
       if(!vault||typeof vault.isUnlocked!=="function"||!vault.isUnlocked())return;
       const sync=reason==="manual"&&view===i.top?view.VildaFrameSync:null;
-      if(sync&&typeof sync.resync==="function")sync.resync();else vault.lock(reason);
+      if(sync&&typeof sync.resync==="function"){
+        sync.resync();
+        // Reload is asynchronous. End the host's in-memory session before
+        // any later activity can refresh it while the login page is loading.
+        if(vault.isUnlocked()&&!view.sessionStorage.getItem("vilda-vault-session-v2"))vault.lock("sync");
+      }else vault.lock(reason);
     }catch{}
   });
 }
