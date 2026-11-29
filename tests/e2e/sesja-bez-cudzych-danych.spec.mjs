@@ -138,7 +138,8 @@ test('docpro: skok z notatki do punktu GH Beaty przy niezapisanej Celinie — po
   test.setTimeout(180_000);
   await otworzDocpro(page);
   const beata = await zapiszBeate(page);
-  expect(await wersje(page, beata.id)).toEqual([{ wiek: 40, masa: 65 }]);
+  const przed = await wersje(page, beata.id);
+  expect(przed).toEqual([{ wiek: 40, masa: 65 }]);
 
   await page.locator('#clearAllDataBtn').evaluate((b) => b.click());
   // „Wyczyść” uzbraja 2,5 s blokady zapisu sesji (ochrona przed wskrzeszeniem wyczyszczonych danych) — Celinę

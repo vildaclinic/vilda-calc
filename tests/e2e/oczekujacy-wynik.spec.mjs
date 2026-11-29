@@ -169,14 +169,14 @@ test('pakiet badań otwarty z oczekującego wyniku: znacznik przy zapisie, zapis
 
 test('wpis z badaniem z listy przelicznika otwiera to badanie; inny przypinany wynik — znacznik odznaczony z wyjaśnieniem', async ({ page }) => {
   const fixture = await createFictionalVault(page, { shell: false });
-  await loadPatient(page, fixture.ids.b, 'restore');
   // Tak nazywa wpis Terminarz po procedurze: „Wynik: ” + nazwa — tu dokładnie nazwa badania z listy.
   const id = await zalozOczekujacy(page, fixture.ids.b, 'Wynik: TSH (tyreotropina)');
-  await otworzKarte(page, page, false, fixture.ids.b);
+  await otworzBadaniaGabinetu(page, fixture.ids.b);
   const wejscie = sekcjaBadan(page).locator(`.vilda-lab-hist-pending-row[data-note-id="${id}"] a.vilda-lab-hist-pending-enter`);
   await expect(wejscie).toHaveAttribute('href', `przelicznik-jednostek.html?oczekujacy=${id}&badanie=tsh`);
   await wejscie.click();
   await expect(page).toHaveURL(/\/przelicznik-jednostek\.html\?oczekujacy=/);
+  await czekajNaWynikOczekujacy(page, fixture.ids.b);
   await expect(page.locator('#labPendingStrip')).toBeVisible();
   await expect(page.locator('#labSubstance')).toHaveValue('TSH (tyreotropina)');
 
