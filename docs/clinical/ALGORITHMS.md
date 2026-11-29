@@ -44744,6 +44744,8 @@ Implementacja w `vilda_home_comparison_clinical.js`. Regresje w `tests/unit/home
 
 Po przeniesieniu wizyty do kosza karta wybiera poprzednią dostępną wizytę według tej samej chronologii klinicznej. W przykładzie z trzema kolejnymi pomiarami 46, 50 i 54 kg usunięcie środkowej wizyty zmienia porównanie ostatniej z +4 kg na +8 kg. Przywrócenie wizyty odtwarza porównanie z pomiarem 50 kg. Regresja obejmuje również dwie wersje zapisu środkowej wizyty (`tests/e2e/home-gabinet-visit-trash.spec.mjs`).
 
+Dawny zapis może zawierać pomiary i techniczną datę zapisania danych, bez potwierdzonej daty konsultacji. W takiej sytuacji lekarz może ręcznie wybrać zapis tej samej osoby. Karta pokazuje wspólne wartości, a różnicę liczy jako wartość bieżącą minus wartość z wybranego zapisu. Dla zapisów 150,6 cm i 45,5 kg oraz 151,2 cm i 46,4 kg różnice wynoszą +0,6 cm i +0,9 kg. Oznaczenie „Data zapisu” opisuje pochodzenie daty. Odstęp wizyt wymaga potwierdzonych dat obydwu konsultacji. Tempo wzrastania zależy od potwierdzonych dat obydwu pomiarów i dotychczasowych kryteriów silnika. Sam ręczny wybór nie stanowi podstawy do oceny kierunku zmian klinicznych i nie powoduje zapisu wizyty.
+
 ## Dziennik zdarzeń: odsyłanie wpisów Kosza po zastosowaniu zmiany z innego urządzenia — uśpione (P-ZBIEZNOSC-ZDARZEN, E3-PR0d, SW 1.1.560, `vilda_vault.js` 282, 2026-11-19)
 
 **Zmiana kliniczna: NIE (uśpiona).** Wzory, progi, jednostki, interpretacje, reguły scalania (`Le`), format kopii,

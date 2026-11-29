@@ -11,8 +11,14 @@
     return Number.isFinite(time) && new Date(time).toISOString() === midnight ? value : null;
   }
 
+  function confirmedVisitDate(row) {
+    return row?.origin === 'explicit' ? day(row.clinicalDateISO) : null;
+  }
+
   function clinicalDate(row) {
-    return row && (row.origin === 'explicit' || row.dateSource === 'measuredAt') ? day(row.clinicalDateISO) : null;
+    // A recorded measurement day can order a legacy record without confirming
+    // when the consultation itself took place.
+    return row?.dateSource === 'measuredAt' ? day(row.clinicalDateISO) : confirmedVisitDate(row);
   }
 
   function measurementDate(row) {
@@ -33,11 +39,18 @@
     return own.find(row => clinicalDate(row)) || own[0] || null;
   }
 
-  function select(patientId, rows, encounter, currentPayload, earlierVisitId = null) {
+  function select(patientId, rows, encounter, currentPayload, earlierVisitId = null, manualVisit = null) {
     const empty = {current: null, previous: null, reference: null, earlierMeasured: null,
-      elapsedDays: null, hasCurrentMeasurements: false, hasReferenceMeasurements: false};
+      elapsedDays: null, hasCurrentMeasurements: false, hasReferenceMeasurements: false,
+      undatedCount: 0, undatedMeasuredCount: 0, manualCandidates: [], manualReference: null};
     if (!patientId || !Array.isArray(rows) || !encounter?.visitId) return empty;
-    const own = rows.filter(row => belongs(row, patientId));
+    const seen = new Set();
+    const own = rows.filter(row => {
+      if (!belongs(row, patientId) || seen.has(row.visitId) || row.deletedAtISO ||
+          row.payload._visitTrashGroup || row.payload._visitPatientIdentityOnly === true) return false;
+      seen.add(row.visitId);
+      return true;
+    });
     const index = own.findIndex(row => row.visitId === encounter.visitId);
     const saved = own[index] || null;
     const exact = saved && saved.snapshotId === encounter.snapshotId && saved.rev === encounter.revision;
@@ -69,12 +82,25 @@
     const previous = earlier[0] || null;
     const comparable = other => hasCurrentMeasurements ? clinical.sharesMeasurements(current, other) : clinical.hasMeasurements(other);
     const earlierMeasured = previous && !comparable(previous) ? earlier.slice(1).find(comparable) || null : null;
-    const reference = earlierMeasured && earlierVisitId === earlierMeasured.visitId ? earlierMeasured : previous;
-    const previousDay = clinicalDate(reference);
-    const elapsedDays = currentDay && previousDay ? (Date.parse(currentDay) - Date.parse(previousDay)) / 86400000 : null;
+    // An uncertain date on either side gives no chronological ordering. Look
+    // across all other visits, including those with a later technical save.
+    const others = own.filter(row => row.visitId !== current.visitId);
+    const undated = others.filter(row => !clinicalDate(row));
+    const undatedMeasured = undated.filter(clinical.hasMeasurements);
+    const manualCandidates = !hasCurrentMeasurements ? [] :
+      currentDay ? undatedMeasured : others.filter(clinical.hasMeasurements);
+    const manualReference = manualVisit && manualCandidates.find(row =>
+      row.visitId === manualVisit.visitId && row.snapshotId === manualVisit.snapshotId &&
+      Number.isSafeInteger(row.rev) && row.rev >= 0 && row.rev === manualVisit.rev) || null;
+    const datedReference = earlierMeasured && earlierVisitId === earlierMeasured.visitId ? earlierMeasured : previous;
+    const reference = manualReference || datedReference;
+    const visitDay = confirmedVisitDate(current);
+    const previousDay = manualReference ? null : confirmedVisitDate(datedReference);
+    const elapsedDays = visitDay && previousDay ? (Date.parse(visitDay) - Date.parse(previousDay)) / 86400000 : null;
     return {current, previous, reference, earlierMeasured, elapsedDays, hasCurrentMeasurements,
-      hasReferenceMeasurements: !!reference && clinical.hasMeasurements(reference)};
+      hasReferenceMeasurements: !!reference && clinical.hasMeasurements(reference),
+      undatedCount: undated.length, undatedMeasuredCount: undatedMeasured.length, manualCandidates, manualReference};
   }
 
-  w.VildaHomeVisitComparisonModel = Object.freeze({clinicalDate, measurementDate, latest, select});
+  w.VildaHomeVisitComparisonModel = Object.freeze({confirmedVisitDate, clinicalDate, measurementDate, latest, select});
 })(window);

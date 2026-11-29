@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.605';
+const SW_VERSION = '1.1.606';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -2095,17 +2095,21 @@ const CORE_SHELL_URLS = [
   '/vilda_home_visit_history.js?v=6',
   '/vilda_home_visit_comparison_model.js?v=1',
   '/vilda_home_visit_comparison_model.js?v=2',
+  '/vilda_home_visit_comparison_model.js?v=3',
   '/vilda_home_comparison_clinical.js?v=1',
   '/vilda_home_comparison_clinical.js?v=2',
   '/vilda_home_comparison_clinical.js?v=3',
   '/vilda_home_comparison_clinical.js?v=4',
+  '/vilda_home_comparison_clinical.js?v=5',
   '/vilda_home_visit_comparison.js?v=1',
   '/vilda_home_visit_comparison.js?v=2',
   '/vilda_home_visit_comparison.js?v=3',
   '/vilda_home_visit_comparison.js?v=4',
+  '/vilda_home_visit_comparison.js?v=5',
   '/vilda_home_visit_comparison.css?v=1',
   '/vilda_home_visit_comparison.css?v=2',
   '/vilda_home_visit_comparison.css?v=3',
+  '/vilda_home_visit_comparison.css?v=4',
   '/vilda_home_workspace.js?v=1',
   '/vilda_home_workspace.js?v=2',
   '/vilda_home_workspace.js?v=3',
@@ -7519,8 +7523,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-255b6e4eb572.json",
-  "sha256": "255b6e4eb5727b59135736f359a8a875823b1b68fd7c2eca43e0a0d81c6a3ae0",
+  "url": "/runtime/visit-ui-precache/precache-3ae7840ba5a3.json",
+  "sha256": "3ae7840ba5a3cdbcdf53baa9fd0d0fe6cbe5b137b40a4907de9a514f6ff1656d",
   "files": [
     {
       "url": "/vilda_ui_intents.js?v=3",
@@ -7735,20 +7739,20 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
       "sha256": "f64385eb89a4b96d7d30be227064f8a45d2c14b0c027fd070a795435f8d9466b"
     },
     {
-      "url": "/vilda_home_visit_comparison_model.js?v=2",
-      "sha256": "e2112fe0fdee8f6ca449332756960121c60e66a391ad8117133a77b2f9461c8d"
+      "url": "/vilda_home_visit_comparison_model.js?v=3",
+      "sha256": "d6de879f09a4083b4b19d0880d3d6b630e51670b7015e531a9f4930eb448ec30"
     },
     {
-      "url": "/vilda_home_comparison_clinical.js?v=4",
-      "sha256": "3f5863f0515fd24d4f7c2509a5996f3359e023c4af7196cf45f40ba0b2cda104"
+      "url": "/vilda_home_comparison_clinical.js?v=5",
+      "sha256": "e95146fb69043cfd1b03a5124b7a5546dee660c5c33e508de31a7de3ba815184"
     },
     {
-      "url": "/vilda_home_visit_comparison.js?v=4",
-      "sha256": "96f5d13c9aadc16ee273f431155d7162ed8b52f97ae6b1815c3d635aa12e00a9"
+      "url": "/vilda_home_visit_comparison.js?v=5",
+      "sha256": "b594ae8658297a74366fe1a955f0082ef0c2c21883939dfcb750caf6bf59650b"
     },
     {
-      "url": "/vilda_home_visit_comparison.css?v=3",
-      "sha256": "d90ecea262aca72e72830f7f12308c6f3a0454b68772457e7fceaa46521c2ccc"
+      "url": "/vilda_home_visit_comparison.css?v=4",
+      "sha256": "fc8d9dfdf0ad2d695237cf171adceb69881776c4a5e2b425f7fe42269037329b"
     }
   ]
 });

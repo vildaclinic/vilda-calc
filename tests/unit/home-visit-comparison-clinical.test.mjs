@@ -23,6 +23,32 @@ const last = { age: 8, ageMonths: 9, weight: 29.5, height: 129, waist: 61, hip: 
 const metric = (report, key) => report.rows.find(item => item.key === key);
 
 describe('zmiana od poprzedniej wizyty', () => {
+  it('zestawia zapis z techniczną datą bez przypisywania przebiegu klinicznego', () => {
+    const win = setup(), clinical = win.VildaHomeComparisonClinical;
+    const saved = {...visit('wrzesien', '2024-09-15', {...first, measuredAtISO: null}),
+      origin: 'legacy-inferred', dateSource: 'savedAt'};
+    const current = visit('listopad', '2026-11-15', last);
+    const pair = JSON.stringify([saved, current]);
+    const compared = clinical.compareUnordered(saved, current);
+    expect(compared.rows.map(row => row.key).sort()).toEqual(['bmi', 'height', 'hip', 'waist', 'weight', 'whr']);
+    expect(metric(compared, 'weight')).toMatchObject({before: 26, after: 29.5, delta: 3.5, detail: ''});
+    expect(compared.rows.every(row => row.interpretation === null && row.deltaSds === null)).toBe(true);
+    expect(compared).toMatchObject({velocity: null, context: [], referenceNote: ''});
+    expect(clinical.compareUnordered(saved, {...current, patientId: 'B'}).rows).toEqual([]);
+    expect(clinical.compareUnordered(current, current).rows).toEqual([]);
+    expect(JSON.stringify([saved, current])).toBe(pair);
+  });
+
+  it('przy ręcznym wyborze oblicza tempo wyłącznie z potwierdzonych dat pomiarów spełniających kryteria silnika', () => {
+    const clinical = setup().VildaHomeComparisonClinical;
+    const selected = {...visit('wybrany', '2026-12-20', {...first, measuredAtISO: '2025-01-10'}),
+      origin: 'legacy-inferred', dateSource: 'savedAt'};
+    const current = visit('otwarty', '2025-08-10', last);
+    expect(clinical.compareUnordered(selected, current).velocity?.value).toBe(clinical.compare(selected, current).velocity.value);
+    expect(clinical.compareUnordered(current, selected).velocity).toBeNull();
+    expect(clinical.compareUnordered(selected, visit('wczesny', '2025-02-10', last)).velocity).toBeNull();
+  });
+
   it('porównuje samą masę dorosłego bez zakładania wzrostu, BMI lub oceny kierunku', () => {
     const win = setup(), clinical = win.VildaHomeComparisonClinical;
     const a = visit('a', '2026-01-01', { age: 45, weight: '92,5' });

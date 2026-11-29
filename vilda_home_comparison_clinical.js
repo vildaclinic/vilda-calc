@@ -27,6 +27,18 @@
     return direct.some(key => positive(row?.payload?.user?.[key]) !== null);
   }
 
+  function recordMeasurements(row) {
+    const result = [];
+    for (const key of direct) {
+      const value = positive(row?.payload?.user?.[key]);
+      if (value !== null) {
+        const [label, unit, digits] = fields[key];
+        result.push({label, unit, digits, value});
+      }
+    }
+    return result;
+  }
+
   function sharesMeasurements(before, after) {
     return direct.some(key => positive(before?.payload?.user?.[key]) !== null &&
       positive(after?.payload?.user?.[key]) !== null);
@@ -121,11 +133,30 @@
     return context && {...context, mphReference: reference?.siatka};
   }
 
-  function compare(previous, current) {
+  function metricRow(key, before, after) {
+    const [label, unit, digits] = fields[key];
+    return {key, label, unit, digits, before, after, delta: after - before,
+      sdsBefore: null, sdsAfter: null, deltaSds: null, percentileBefore: null, percentileAfter: null,
+      reference: null, interpretation: null, detail: ''};
+  }
+
+  function comparePair(previous, current, measurementsOnly) {
     const result = {rows: [], velocity: null, context: [], referenceNote: ''};
     if (!previous?.visitId || !current?.visitId || !current.patientId || !previous.payload || !current.payload ||
         previous.patientId !== current.patientId || previous.visitId === current.visitId) return result;
-    const a = point(previous), b = point(current), trajectory = w.VildaTrajectoryAnalysis;
+    const a = point(previous), b = point(current);
+    if (measurementsOnly) {
+      // A manually chosen record may have only a save date. The two columns
+      // have an explicit order of subtraction, but imply no clinical sequence.
+      for (const key of Object.keys(a.values)) {
+        if (Number.isFinite(a.values[key]) && Number.isFinite(b.values[key]))
+          result.rows.push(metricRow(key, a.values[key], b.values[key]));
+      }
+      // The existing engine checks the measured days independently of visit days.
+      result.velocity = velocity(a, b);
+      return result;
+    }
+    const trajectory = w.VildaTrajectoryAnalysis;
     const children = a.adult === false && b.adult === false;
     const sameBasis = children && a.sex && a.sex === b.sex && references.includes(a.source) && a.source === b.source;
     const context = visitContext(b, sameBasis && b.population === 'OGOLNA');
@@ -139,7 +170,7 @@
       }
     }
     let differentSources = children && a.source && b.source && a.source !== b.source;
-    for (const [key, [label, unit, digits]] of Object.entries(fields)) {
+    for (const key of Object.keys(fields)) {
       let before = a.values[key], after = b.values[key];
       if (key === 'cole') {
         if (!sameBasis || !a.values.bmi || !b.values.bmi) continue;
@@ -151,9 +182,7 @@
         before = first.cole; after = last.cole;
       }
       if (!Number.isFinite(before) || !Number.isFinite(after)) continue;
-      const row = {key, label, unit, digits, before, after, delta: after - before,
-        sdsBefore: null, sdsAfter: null, deltaSds: null, percentileBefore: null, percentileAfter: null,
-        reference: null, interpretation: null, detail: ''};
+      const row = metricRow(key, before, after);
       if (key === 'weight') {
         const percent = row.delta / before * 100;
         row.detail = percentage.format(percent) + '% masy wyjściowej';
@@ -210,5 +239,9 @@
     return result;
   }
 
-  w.VildaHomeComparisonClinical = Object.freeze({compare, hasMeasurements, sharesMeasurements});
+  w.VildaHomeComparisonClinical = Object.freeze({
+    compare(previous, current) { return comparePair(previous, current, false); },
+    compareUnordered(selected, current) { return comparePair(selected, current, true); },
+    recordMeasurements, hasMeasurements, sharesMeasurements
+  });
 })(window);

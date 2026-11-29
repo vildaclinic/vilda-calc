@@ -7,7 +7,11 @@
   const clinical = w.VildaHomeComparisonClinical;
   const subscribed = new WeakSet();
   const defaultTitle = 'Zmiana od poprzedniej wizyty';
+  const plurals = new Intl.PluralRules('pl');
+  const savedTime = new Intl.DateTimeFormat('pl-PL', {timeZone: 'Europe/Warsaw', day: '2-digit',
+    month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'});
   let card, title, visitInterval, visitSources, stateText, metrics, velocity, fallback, expand, retry;
+  let picker, recordSelect, manualResults;
   let dialog, detailInterval, historyHandle, scope, earlierId, shown, renderFrame = 0;
 
   function node(tag, className, text) {
@@ -25,6 +29,33 @@
   }
   function day(iso) { return iso ? iso.split('-').reverse().join('.') : ''; }
   function visitDay(row) { return day(dates.clinicalDate(row)) || 'data nieustalona'; }
+  function savedLabel(row) {
+    const stamp = row?.savedAtISO;
+    if (typeof stamp !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/i.test(stamp)) return '';
+    const time = Date.parse(stamp), localDay = stamp.slice(0, 10);
+    if (!Number.isFinite(time) || new Date(localDay + 'T00:00:00Z').toISOString().slice(0, 10) !== localDay) return '';
+    return savedTime.format(time);
+  }
+  function countRecords(count) {
+    const noun = {one: 'zapis', few: 'zapisy', many: 'zapisów'};
+    return count + ' ' + noun[plurals.select(count)];
+  }
+  function undatedMessage(count, measured) {
+    if (!count) return '';
+    const verb = plurals.select(count) === 'few' ? 'są' : 'jest';
+    const summary = 'W historii ' + verb + ' ' + countRecords(count) + ' bez potwierdzonej daty wizyty. ';
+    if (!measured) return summary + (count === 1 ? 'Zapis nie zawiera pomiarów.' : 'Żaden z tych zapisów nie zawiera pomiarów.');
+    if (measured === count) return summary + (count === 1 ? 'Zapis zawiera pomiary.' : 'Każdy z tych zapisów zawiera pomiary.');
+    return summary + 'Pomiary ' + (plurals.select(measured) === 'few' ? 'zawierają ' : 'zawiera ') + countRecords(measured) + '.';
+  }
+  function recordLabel(row) {
+    const confirmedDay = dates.confirmedVisitDate(row), inferredMeasurement = dates.clinicalDate(row);
+    const saved = savedLabel(row);
+    const label = confirmedDay ? 'Data wizyty ' + day(confirmedDay) : inferredMeasurement ? 'Data pomiaru ' + day(inferredMeasurement) :
+      saved ? 'Data zapisu ' + saved : 'Data zapisu nieznana';
+    const samples = clinical.recordMeasurements(row).slice(0, 2).map(item => item.label + ' ' + formatted(item.value, item.digits) + ' ' + item.unit);
+    return [label, ...samples].join(' · ');
+  }
   function formatted(value, digits, signed = false) {
     if (!Number.isFinite(value)) return '—';
     return value.toLocaleString('pl-PL', {
@@ -85,12 +116,43 @@
     if (!renderFrame) renderFrame = w.requestAnimationFrame(() => { renderFrame = 0; update(); });
   }
   function invalidate() { reset(); schedule(); }
+  function refreshArchive() {
+    if (!scope) return;
+    if (!matches(scope, active())) { invalidate(); return; }
+    // Keep only the current owner's selection. Replacing the scope also
+    // invalidates an earlier read, even when two changes arrive out of order.
+    scope = {...scope, rows: null};
+    shown = null;
+    clearComparison();
+    fallback.hidden = expand.hidden = retry.hidden = true;
+    stateText.textContent = 'Odświeżanie porównania…';
+    if (dialog?.open) {
+      detailInterval.textContent = '';
+      dialog.querySelector('.vhome-dialog-body').textContent = stateText.textContent;
+    }
+    read(scope);
+  }
+  let lastChangeId;
+  function recordChanged(signal) {
+    if (!scope || signal?.type !== 'note-changed' || !['patient-saved', 'patient-deleted'].includes(signal.action)) return;
+    if (signal.changeId && signal.changeId === lastChangeId) return;
+    lastChangeId = signal.changeId;
+    // The cross-window notification contains no patient identity. Read only
+    // the unlocked owner's chart and recheck the exact reference revision.
+    refreshArchive();
+  }
+  function storageChanged(event) {
+    if (!scope || event.key !== 'vilda-note-changed-ping-v1' || !event.newValue) return;
+    try { recordChanged(JSON.parse(event.newValue)); } catch (_) { /* Ignore malformed signals. */ }
+  }
   function subscribe(vault) {
     if (subscribed.has(vault)) return;
     subscribed.add(vault);
     vault.onLock?.(() => { if (w.VildaVault === vault) reset(); });
-    function changed(event) {
-      if (scope?.vault === vault && (!event?.patientId || event.patientId === scope.patientId)) invalidate();
+    function changed(event, signal) {
+      if (scope?.vault !== vault || event?.patientId && event.patientId !== scope.patientId) return;
+      if (signal) recordChanged(signal);
+      else refreshArchive();
     }
     vault.onPatientSaved?.(changed);
     vault.onPatientDeleted?.(changed);
@@ -119,6 +181,9 @@
     visitInterval.textContent = '';
     visitSources.replaceChildren();
     metrics.replaceChildren();
+    picker.hidden = true;
+    recordSelect.replaceChildren();
+    manualResults.replaceChildren();
     velocity.replaceChildren();
   }
   function setClinicalTone(element, tone) {
@@ -157,13 +222,20 @@
     time.dateTime = iso;
     return time;
   }
-  function addSource(body, label, row) {
+  function addSource(body, label, row, manual) {
     const box = node('div', 'vcomp-source');
-    const clinicalDay = dates.clinicalDate(row), measuredDay = dates.measurementDate(row);
+    const visit = dates.confirmedVisitDate(row), inferredMeasurement = !visit && dates.clinicalDate(row), measuredDay = dates.measurementDate(row);
     const date = node('dd');
-    date.append(clinicalDay ? visitTime(clinicalDay) : visitDay(row));
+    const saved = !visit && !inferredMeasurement && manual && savedLabel(row);
+    if (visit) date.append(visitTime(visit));
+    else if (inferredMeasurement) date.append('Data pomiaru ', visitTime(inferredMeasurement));
+    else if (saved) {
+      const time = node('time', '', saved);
+      time.dateTime = row.savedAtISO;
+      date.append('Data zapisu ', time);
+    } else date.textContent = 'Data wizyty nieustalona';
     box.append(node('dt', '', label), date);
-    if (measuredDay && measuredDay !== clinicalDay) {
+    if (measuredDay && measuredDay !== inferredMeasurement && (manual || measuredDay !== visit)) {
       const measurement = node('dd', 'vcomp-muted', 'Pomiar · ');
       measurement.append(visitTime(measuredDay));
       box.append(measurement);
@@ -172,20 +244,27 @@
   }
   function renderSources(target, pair, mode) {
     target.replaceChildren();
-    if (pair.reference) addSource(target, pair.reference === pair.previous ? 'Poprzednia wizyta' : 'Wcześniejsza wizyta', pair.reference);
-    addSource(target, currentLabel(mode), pair.current);
+    if (pair.reference) {
+      const label = pair.manualReference ? 'Wybrany zapis' : pair.undatedCount ? 'Zapis porównawczy' :
+        pair.reference === pair.previous ? 'Poprzednia wizyta' : 'Wcześniejsza wizyta';
+      addSource(target, label, pair.reference, !!pair.manualReference);
+    }
+    addSource(target, currentLabel(mode), pair.current, !!pair.manualReference);
   }
-  function comparisonTable(rows) {
+  function comparisonTable(rows, manualMode) {
     const wrap = node('div', 'vcomp-table-wrap');
     const table = node('table', 'vcomp-table');
     table.setAttribute('aria-label', 'Porównanie pomiarów');
+    if (manualMode) table.createCaption().textContent = 'Różnica = wartość w bieżącej wizycie minus wartość w wybranym zapisie.';
     const heading = table.createTHead().insertRow();
-    for (const label of ['Pomiar', 'Poprzednio', 'Obecnie', 'Zmiana']) {
+    const columns = manualMode ? ['Pomiar', 'Wybrany zapis', currentLabel(manualMode), 'Różnica'] : ['Pomiar', 'Poprzednio', 'Obecnie', 'Zmiana'];
+    const shortLabels = manualMode ? {[columns[1]]: 'Zapis', [columns[2]]: 'Wizyta'} : {Poprzednio: 'Poprz.'};
+    for (const label of columns) {
       const cell = node('th', '', label);
       cell.scope = 'col';
-      if (label === 'Poprzednio') {
+      if (shortLabels[label]) {
         cell.setAttribute('aria-label', label);
-        cell.replaceChildren(node('span', 'vcomp-long-label', label), node('span', 'vcomp-short-label', 'Poprz.'));
+        cell.replaceChildren(node('span', 'vcomp-long-label', label), node('span', 'vcomp-short-label', shortLabels[label]));
       }
       heading.append(cell);
     }
@@ -232,7 +311,8 @@
     renderSources(sources, pair, mode);
     detailInterval.textContent = intervalLabel(pair.elapsedDays);
     const content = d.createDocumentFragment();
-    content.append(sources, comparisonTable(result.rows), ...result.rows.map(detailMetric).filter(Boolean));
+    content.append(sources, comparisonTable(result.rows, pair.manualReference && mode));
+    if (!pair.manualReference) content.append(...result.rows.map(detailMetric).filter(Boolean));
     const notes = node('div', 'vcomp-context');
     if (result.velocity?.text) {
       const tempo = node('p', 'vcomp-note', result.velocity.text);
@@ -267,32 +347,62 @@
     historyHandle.enter();
     dialog.querySelector('.vhome-dialog-close').focus({preventScroll: true});
   }
+  function updatePicker(pair) {
+    const candidates = pair.manualCandidates;
+    picker.hidden = !candidates.length;
+    const previous = shown?.pair.manualCandidates;
+    if (!previous || previous.length !== candidates.length || candidates.some((row, i) => row !== previous[i])) {
+      const auto = node('option');
+      auto.value = '';
+      const labels = candidates.map(recordLabel);
+      const counts = new Map(), positions = new Map();
+      for (const label of labels) counts.set(label, (counts.get(label) || 0) + 1);
+      const options = candidates.map((row, i) => {
+        const label = labels[i], number = (positions.get(label) || 0) + 1;
+        positions.set(label, number);
+        const option = node('option', '', counts.get(label) > 1 ? label + ' · zapis ' + number + ' z ' + counts.get(label) : label);
+        option.value = row.visitId;
+        return option;
+      });
+      recordSelect.replaceChildren(auto, ...options);
+    }
+    recordSelect.options[0].textContent = earlierId && pair.earlierMeasured?.visitId === earlierId ?
+      'Porównanie z wcześniejszą wizytą' : 'Porównanie automatyczne';
+    recordSelect.value = pair.manualReference?.visitId || '';
+  }
   function render(pair, result, mode) {
-    const {current, previous, reference, earlierMeasured} = pair;
-    const changedBaseline = reference?.visitId !== previous?.visitId;
+    const {current, previous, reference, earlierMeasured, manualReference} = pair;
+    const changedBaseline = !manualReference && reference?.visitId !== previous?.visitId;
     const sourceDates = [reference, current].map(row => [dates.clinicalDate(row), dates.measurementDate(row)]);
     const earlierDay = earlierMeasured && dates.measurementDate(earlierMeasured);
     const signature = JSON.stringify([sourceDates, pair.elapsedDays, mode, result, current.visitId, previous?.visitId, reference?.visitId,
       earlierMeasured?.visitId, earlierDay, earlierMeasured && visitDay(earlierMeasured),
-      pair.hasCurrentMeasurements, pair.hasReferenceMeasurements]);
+      pair.hasCurrentMeasurements, pair.hasReferenceMeasurements, !!manualReference, pair.undatedCount, pair.undatedMeasuredCount,
+      pair.manualCandidates.map(row => [row.visitId, row.snapshotId, row.rev])]);
     if (shown?.signature === signature) return;
-    title.textContent = changedBaseline ? 'Zmiana od wcześniejszej wizyty' : defaultTitle;
+    title.textContent = manualReference ? 'Porównanie z wybranym zapisem' : previous && pair.undatedCount ? 'Porównanie pomiarów' :
+      changedBaseline ? 'Zmiana od wcześniejszej wizyty' : defaultTitle;
     visitInterval.textContent = intervalLabel(pair.elapsedDays);
     renderSources(visitSources, pair, mode);
     let message = '';
-    if (!pair.hasCurrentMeasurements) {
+    if (manualReference) {
+      if (!result.rows.length) message = 'W tych zapisach zmierzono różne parametry.';
+    } else if (!pair.hasCurrentMeasurements) {
       message = mode === 'browse' ? 'Brak pomiarów na tej wizycie.' : 'Wpisz pomiar, aby zobaczyć zmianę.';
       const measured = pair.hasReferenceMeasurements ? reference : earlierMeasured;
       const measuredDay = measured && dates.measurementDate(measured);
       if (measuredDay) message += ' Ostatni pomiar · ' + day(measuredDay);
       else if (measured) message += ' Ostatnia wizyta z pomiarami · ' + visitDay(measured);
     } else if (!dates.clinicalDate(current)) message = 'Data wizyty nieustalona. Brak podstaw do wyboru poprzedniej wizyty.';
-    else if (!previous) message = 'Brak wcześniejszej wizyty do porównania.';
-    else if (!pair.hasReferenceMeasurements) message = 'Poprzednia wizyta bez pomiarów.';
+    else if (!previous) message = pair.undatedCount ? '' : 'Brak wcześniejszej wizyty do porównania.';
+    else if (!pair.hasReferenceMeasurements) message = pair.undatedCount ? 'Wizyta porównawcza nie zawiera pomiarów.' : 'Poprzednia wizyta bez pomiarów.';
     else if (!result.rows.length) message = 'Na tych wizytach zmierzono różne parametry.';
-    stateText.textContent = message;
+    stateText.textContent = [message, manualReference ? '' : undatedMessage(pair.undatedCount, pair.undatedMeasuredCount)].filter(Boolean).join(' ');
+    updatePicker(pair);
     const primary = result.rows.filter(row => ['height', 'weight', 'bmi'].includes(row.key));
-    metrics.replaceChildren(...(primary.length ? primary : result.rows.slice(0, 3)).map(compactMetric));
+    metrics.replaceChildren(...(manualReference ? [] : primary.length ? primary : result.rows.slice(0, 3)).map(compactMetric));
+    manualResults.replaceChildren();
+    if (manualReference && result.rows.length) manualResults.append(comparisonTable(result.rows, mode));
     velocity.replaceChildren();
     if (result.velocity?.value) {
       velocity.append('Tempo wzrastania · ', node('strong', '', result.velocity.value));
@@ -304,8 +414,8 @@
       }
     }
     const offered = pair.hasCurrentMeasurements && earlierMeasured && earlierMeasured.visitId !== previous?.visitId;
-    fallback.hidden = !offered && !changedBaseline;
-    if (!fallback.hidden) fallback.textContent = changedBaseline ? 'Wróć do poprzedniej wizyty' :
+    fallback.hidden = !!manualReference || !offered && !changedBaseline;
+    if (!fallback.hidden) fallback.textContent = changedBaseline ? (pair.undatedCount ? 'Wróć do automatycznego porównania' : 'Wróć do poprzedniej wizyty') :
       earlierDay ? 'Porównaj z pomiarem z ' + day(earlierDay) : 'Porównaj z wizytą z ' + visitDay(earlierMeasured);
     expand.hidden = result.rows.length === 0;
     retry.hidden = true;
@@ -329,9 +439,14 @@
     if (!scope.rows) return;
     try {
       const draft = now.encounter.mode !== 'browse' ? w.VildaDataImportExport.captureCurrentUserDataReadOnly() : null;
-      const pair = dates.select(now.patientId, scope.rows, now.encounter, draft, earlierId);
+      const pair = dates.select(now.patientId, scope.rows, now.encounter, draft, earlierId, scope.manualVisit);
+      if (scope.manualVisit && !pair.manualReference) {
+        scope.manualVisit = null;
+        closeDetails(false);
+      }
       if (!pair.current) { status('Nie można ustalić wizyty do porównania.', true); return; }
-      const result = pair.reference ? clinical.compare(pair.reference, pair.current) : {rows: []};
+      const result = pair.manualReference ? clinical.compareUnordered(pair.manualReference, pair.current) :
+        pair.reference ? clinical.compare(pair.reference, pair.current) : {rows: []};
       render(pair, result, now.encounter.mode);
     } catch (_) {
       status('Porównanie jest chwilowo niedostępne.', true);
@@ -354,7 +469,21 @@
     expand.setAttribute('aria-haspopup', 'dialog');
     header.append(title, visitInterval);
     stateText = node('p', 'vcomp-state');
+    picker = node('div', 'vcomp-picker');
+    picker.hidden = true;
+    const pickerLabel = node('label', '', 'Wybierz zapis do porównania');
+    recordSelect = node('select');
+    recordSelect.id = 'vhomeVisitComparisonRecord';
+    pickerLabel.htmlFor = recordSelect.id;
+    recordSelect.addEventListener('change', () => {
+      if (!shown || !matches(scope, active())) return;
+      const record = shown.pair.manualCandidates.find(row => row.visitId === recordSelect.value);
+      scope.manualVisit = record ? {visitId: record.visitId, snapshotId: record.snapshotId, rev: record.rev} : null;
+      update();
+    });
+    picker.append(pickerLabel, recordSelect);
     metrics = node('dl', 'vcomp-metrics');
+    manualResults = node('div', 'vcomp-record-results');
     velocity = node('div', 'vcomp-velocity');
     fallback = button('', 'vhomeVisitComparisonEarlier', () => {
       if (!shown || !matches(scope, active())) return;
@@ -365,7 +494,7 @@
     retry.hidden = fallback.hidden = true;
     const actions = node('div', 'vcomp-actions');
     actions.append(velocity, fallback, retry, expand);
-    card.append(header, visitSources, stateText, metrics, actions);
+    card.append(header, visitSources, stateText, picker, metrics, manualResults, actions);
     form.after(card);
     const host = form.closest('.container')?.parentElement;
     if (host) new w.MutationObserver(schedule).observe(host, {attributes: true, attributeFilter: ['data-vhome-screen']});
@@ -375,8 +504,27 @@
     ['input','change','vilda:home-encounter-changed','vilda:initial-main-session-restore-settled','vilda:professional-summary-updated',
       'vilda:therapy-points-changed','vilda:ds-source-state','vildaProAccessChanged'].forEach(name => d.addEventListener(name, schedule));
     ['vilda:patient-loaded','vilda:user-state-cleared','vilda:session-changed','vilda:data-applied'].forEach(name => d.addEventListener(name, invalidate));
+    d.addEventListener('vilda:sync-merged', refreshArchive);
+    w.addEventListener('storage', storageChanged);
+    const shellDocument = w.frameElement?.classList.contains('app-pane') ? w.parent.document : null;
+    let changes;
+    function connect() {
+      shellDocument?.addEventListener('vilda:sync-merged', refreshArchive);
+      if (!changes && typeof w.BroadcastChannel === 'function') {
+        try {
+          changes = new w.BroadcastChannel('vilda-notes');
+          changes.onmessage = event => recordChanged(event.data);
+        } catch (_) { /* Storage notifications remain available. */ }
+      }
+    }
+    connect();
+    w.addEventListener('pageshow', connect);
     w.addEventListener('pageshow', schedule);
-    w.addEventListener('pagehide', reset);
+    w.addEventListener('pagehide', () => {
+      shellDocument?.removeEventListener('vilda:sync-merged', refreshArchive);
+      changes?.close(); changes = null;
+      reset();
+    });
     schedule();
   }
   d.addEventListener('vilda:home-workspace-ready', start);
