@@ -62,6 +62,21 @@ describe('Gabinet: ramka właściciela i powrót do modułu', () => {
     await expect(opened).resolves.toBe(true);
     expect(target.VildaHomeGabinet.openPatient).toHaveBeenCalledOnce();
   });
+  it('otwiera bazę po zakończeniu odtworzenia poprzedniego formularza Start', () => {
+    const {h, start} = preview();
+    h.shell.openPatientsInStart();
+    const target = start();
+    target.__vildaPersistRestoring = true;
+    h.tick(150);
+    expect(target.VildaAuthUI.showPatientsList).not.toHaveBeenCalled();
+    target.__vildaPersistRestoring = false;
+    target.VildaDataImportExport = {isMainSessionRestorePending: () => true};
+    h.tick(150);
+    expect(target.VildaAuthUI.showPatientsList).not.toHaveBeenCalled();
+    target.VildaDataImportExport.isMainSessionRestorePending = () => false;
+    h.tick(150);
+    expect(target.VildaAuthUI.showPatientsList).toHaveBeenCalledTimes(1);
+  });
   it.each([false,true])('tylko udany wybór z Bazy zachowuje cel powrotu (wybrano=%s)', async selected => {
     const {h, start} = preview();
     const opened = h.shell.openPatientsInStart();
