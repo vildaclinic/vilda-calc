@@ -1517,6 +1517,10 @@ rozstrzyga, czy wynik będzie liczbowy, czy opisowy):
   („Wynik opisowy — pełna treść w notatce”), a wpis oczekujący zostaje
   wykonany. Aplikacja opisu nie ocenia i nie rysuje. Nie wymaga wczytania
   pacjenta. Bez „Cofnij” (jak w Przypomnieniach).
+  W Gabinecie po ponownym odczycie karty potwierdzenie zapisu opisu pozostaje
+  w zakładce „Badania”, gdy sejf tej osoby zawiera wykonane zlecenie i powiązany
+  z nim wynik opisowy. Po przejściu do innej osoby lub zakładki komunikat znika.
+  Te przejścia sprawdza `tests/e2e/oczekujacy-wynik-badania.spec.mjs`.
 - Ręcznego „Wpisz wynik” do edytora już nie ma; szablon „Wynik badania”
   zostaje tylko przy edycji zapisanego wyniku.
 
@@ -50237,7 +50241,7 @@ Zobacz [regułę w dokumentacji leczenia](../PATIENT_TREATMENT.md) i
 `tests/unit/treatment-sync-hydration-vault.test.mjs`.
 
 
-### Gabinet i dane okołoporodowe konta podstawowego
+### Źródła danych okołoporodowych i pokwitaniowych w Gabinecie i na koncie podstawowym
 
 Na klasycznym formularzu konta podstawowego źródłem danych okołoporodowych jest
 kartoteka wybranej osoby. Pierwsza zapisana korekta kartoteki ma pierwszeństwo
@@ -50247,6 +50251,21 @@ jej danych do DocPro. W teście pacjent urodzony w 34 tyg. + 2 dni miał zapisan
 1650 g, a następnie 1800 g w kartotece. Konto podstawowe odczytało 1800 g.
 Przejście do innej osoby bez wpisu wyczyściło źródło. Wzory SDS i kryteria B.64
 są wspólne z wcześniejszym wydaniem.
+
+Formularz SGA rozróżnia ręczne wyczyszczenie pola od odtwarzania pól w ukrytej
+ramce DocPro. Gdy po ukryciu ramki aplikacja odtworzy puste pole tygodnia
+ciąży, ponowne otwarcie formularza tej samej osoby pozwala wczytać jej zapisane
+34 tygodnie. Pole wyczyszczone przez lekarza w widocznym formularzu pozostaje
+puste. Oba przypadki sprawdza `tests/unit/sga-birth-producer-consistency.test.mjs`.
+
+Na koncie podstawowym źródłem wywiadu pokwitaniowego jest kartoteka. Stadium
+pokwitania i wiek jego oceny pochodzą z ostatniej zapisanej wizyty, gdy płeć
+zapisana w wizycie odpowiada płci w kartotece. W przypadku kontrolnym kartoteka
+zawiera informację o trwającym leczeniu analogiem GnRH, a wizyta zawiera
+stadium 2 odnotowane w wieku 168 miesięcy. Gdy po korekcie płeć w kartotece
+różni się od zapisanej w wizycie, aplikacja odczytuje wywiad z kartoteki
+i pomija dawną ocenę. Konflikt rewizji kartoteki wstrzymuje odczyt obu danych.
+Przypadki sprawdza `tests/unit/pokwitanie-zrodlo-pacjent.test.mjs`.
 
 ### Starszy import i nowa wizyta – źródło historii spożycia (29.11.2026)
 
