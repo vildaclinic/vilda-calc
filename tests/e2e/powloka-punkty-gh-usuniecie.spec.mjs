@@ -96,6 +96,8 @@ async function sprawdzUsuniecie(page, odDocPro, poprzednieWydanie = false) {
     await poczekajNaPanel(docpro);
     await otworzModulLekarski(docpro);
     startWTle = await shellFrame(page);
+    await startWTle.evaluate(() => window.VildaDataImportExport.whenInitialMainSessionRestoreSettled());
+    await poczekajNaPanel(startWTle);
     expect(await startWTle.evaluate(() => window._vildaCurrentPatientId || null)).toBeNull();
     // W Gabinecie baza otwiera kartę i lekarz wybiera edycję. W PR 1 lekarz
     // potwierdza „Odtwórz zapis” w samym DocPro, bez aktywnej karty na Start.
