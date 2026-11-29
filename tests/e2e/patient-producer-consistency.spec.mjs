@@ -1031,7 +1031,7 @@ test('F5: choosing the resumed patient once in the directory opens the same edit
   await expect(overview.getByRole('status')).toHaveText('Wczytywanie karty pacjenta…');
   await directory.locator(`.pt-row[data-patient-id="${fixture.ids.a}"] .pt-row-open`).click();
   await expect(directory).toBeHidden();
-  await expect(overview.locator('.vilda-auth-screen')).toBeVisible();
+  await expect(overview.locator(`.vhome-native-patient-card[data-home-patient-id="${fixture.ids.a}"]`)).toBeVisible();
   const encounter = await page.evaluate(id => ({
     patientId: sessionStorage.getItem('vildaCurrentPatientId'),
     state: window.VildaHomeEncounter.state(id),

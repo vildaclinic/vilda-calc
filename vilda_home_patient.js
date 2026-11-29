@@ -214,7 +214,7 @@
     shell.setAttribute('role', 'region'); shell.setAttribute('aria-label', 'Karta pacjenta');
     var waiting = el('p', 'vhome-patient-empty', 'Wczytywanie karty pacjenta…');
     waiting.setAttribute('role', 'status'); shell.appendChild(waiting); host.replaceChildren(shell);
-    inline = { host: host, shell: shell, owner: active, patientId: id, snapshotId: statusSnapshotId(id),
+    inline = { host: host, shell: shell, initialStatus: waiting, owner: active, patientId: id, snapshotId: statusSnapshotId(id),
       selected: options.activeTab || 'antro', focusNoteId: options.focusNoteId || null, needsRead: true, pending: false,
       workspaceHeader: options.workspaceHeader === true,
       onClose: options.onClose, onAnalysis: options.onAnalysis, showError: function () { inlineIssue(this); } };
@@ -245,7 +245,12 @@
   function selectInline(key) {
     if (!inline || !ownsInline(inline, inline.patientId)) return false;
     if (w.VildaHomePatientNative?.selectInline?.(key)) return true;
-    if (inline.pending) { inline.selected = key; return true; }
+    // A directory above the resumed chart defers its first read until the
+    // selection closes the directory. The initial status belongs to this mount.
+    if (inline.pending || inline.needsRead && inline.initialStatus.parentNode === inline.shell) {
+      inline.selected = key;
+      return true;
+    }
     return false;
   }
   function focusInlineNote(id) {
