@@ -103,8 +103,14 @@ test('home growth: volume belongs only to advanced data; drafts and tabs cancel 
 });
 
 test('home growth: explicit volume-only apply preserves Tanner and history, survives F5 and reaches the saved patient', async ({ page }) => {
-  const { frame, id } = await setup(page, { shell: true });
+  const payload = fictionalPatient();
+  const observedG = { stage: 2, ageMonths: 156, observedAtISO: payload.user.measuredAtISO, source: 'clinician-entry' };
+  payload.user.pubertyAssessment = { version: 1, sex: 'M', observations: { G: observedG, Th: null, P: null } };
+  const { frame, id } = await setup(page, { shell: true, payload });
   const before = await snapshot(frame);
+  expect(before.payload.user.pubertyAssessment.observations.G).toEqual(observedG);
+  const visit = await frame.evaluate(patient => VildaHomeEncounter.state(patient), id);
+  expect(visit).toMatchObject({ mode: 'edit', visitId: expect.any(String), snapshotId: expect.any(String), revision: expect.any(Number) });
   const count = await frame.evaluate(patient => VildaVault.getPatient(patient).then(row => row.snapshotCount), id);
   await frame.evaluate(() => { window.__growthVolumeNode = document.getElementById('advTesticularVolume'); });
   const dialog = await show(frame);
@@ -121,7 +127,7 @@ test('home growth: explicit volume-only apply preserves Tanner and history, surv
   await expect(dialog).toBeHidden();
   await expect.poll(() => frame.evaluate(() => VildaPersistence.readMainSession()?.advanced?.testicularVolume)).toBe('gt6');
   const after = await snapshot(frame);
-  expect(after.payload.pubertyAssessment).toEqual(before.payload.pubertyAssessment);
+  expect(after.payload.user.pubertyAssessment).toEqual(before.payload.user.pubertyAssessment);
   expect(after.payload.puberty).toEqual(before.payload.puberty);
   expect(after.payload.advanced.data.measurements).toEqual(before.payload.advanced.data.measurements);
   expect(after.payload.advanced.data.predictionProfile.testicularVolumeKey).toBe('gt6');
@@ -134,8 +140,24 @@ test('home growth: explicit volume-only apply preserves Tanner and history, surv
   const reopened = await show(restored);
   await expect(field(await showClinical(reopened), 'advTesticularVolume')).toHaveValue('gt6');
   await restored.getByRole('button', { name: 'Anuluj', exact: true }).click();
-  await restored.locator('#vhomeGabinetHeader').getByRole('button', {name: 'Zapisz zmiany', exact: true}).click();
-  await expect.poll(() => restored.evaluate(patient => VildaVault.getPatient(patient).then(row => row.snapshots[0].payload.advanced.testicularVolume), id)).toBe('gt6');
+  const restoredForm = await restored.evaluate(() => VildaDataImportExport.captureCurrentUserDataReadOnly());
+  expect(restoredForm.user.pubertyAssessment).toEqual(before.payload.user.pubertyAssessment);
+  expect(restoredForm.advanced.testicularVolume).toBe('gt6');
+  const header = restored.locator('#vhomeGabinetHeader');
+  await header.getByRole('button', { name: 'Zapisz zmiany', exact: true }).click();
+  // The native save reopens the committed visit in browse mode. A vault read
+  // racing that transition can still see the preceding revision.
+  await expect(header.getByRole('button', { name: 'Nowa wizyta', exact: true })).toBeEnabled({ timeout: 30_000 });
+  const saved = await restored.evaluate(patient => VildaVault.getPatient(patient), id);
+  expect(saved.snapshotCount).toBe(count);
+  const latest = saved.snapshots[0];
+  expect(latest).toMatchObject({ snapshotId: visit.snapshotId, rev: visit.revision + 1 });
+  expect(latest.payload.visit.visitId).toBe(visit.visitId);
+  expect(latest.payload.advanced.testicularVolume).toBe('gt6');
+  expect(latest.payload.advanced.data.predictionProfile.testicularVolumeKey).toBe('gt6');
+  expect(latest.payload.user.pubertyAssessment).toEqual(before.payload.user.pubertyAssessment);
+  expect(latest.payload.puberty).toEqual(before.payload.puberty);
+  expect(latest.payload.advanced.data.measurements).toEqual(before.payload.advanced.data.measurements);
 });
 
 test('home growth: history edits keep original nodes, metadata, annotations and GH locks; native results remain authoritative', async ({ page }) => {
