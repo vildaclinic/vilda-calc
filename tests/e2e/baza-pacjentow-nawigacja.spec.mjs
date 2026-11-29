@@ -257,10 +257,15 @@ test('desktop: nagłówki formularza pozostają pod Bazą, a pełne Przypomnieni
     await page.locator('.pt-home').click();
     await expect(page.locator('.vilda-patient-database')).toHaveCount(0);
     await expect.poll(() => background.evaluate(node => getComputedStyle(node).isolation)).toBe(originalIsolation);
-    expect(await inlineHeader.evaluate(node => {
+    // Closing the directory can remount the patient's inline card. Hit-test
+    // the currently mounted header, including its owner, after each return.
+    await expect.poll(() => inlineHeader.evaluate(node => {
       const box = node.getBoundingClientRect();
-      return node.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
-    }), 'po powrocie osadzona karta ponownie jest dostępna').toBe(true);
+      const target = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+      return { patientId: node.closest('#vhomePatientRemindersSlot')?.dataset.homePatientId,
+        accessible: node.isConnected && box.width > 0 && box.height > 0 && node.contains(target) };
+    }), { message: 'po powrocie osadzona karta tego pacjenta ponownie jest dostępna' })
+      .toEqual({ patientId: ids.a, accessible: true });
   }
 });
 
