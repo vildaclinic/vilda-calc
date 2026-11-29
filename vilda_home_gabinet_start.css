@@ -389,7 +389,7 @@ html.vilda-form-host-desktop body > .desktop-layout:has(> [data-vhome-screen="st
   line-height: 1.23;
   overflow-wrap: anywhere;
 }
-.vgs-office .vgs-section-link {
+:host > :where(.vgs-office) .vgs-section-link {
   justify-content: flex-start;
   gap: var(--space-0-4);
   width: 100%;
@@ -404,8 +404,8 @@ html.vilda-form-host-desktop body > .desktop-layout:has(> [data-vhome-screen="st
   text-align: start;
 }
 .vgs-office .vgs-section-link svg { flex: none; width: 1rem; height: 1rem; color: var(--vgs-link); }
-.vgs-office :is(.vgs-section-link,button.vgs-recent-row):is(:hover,:active) { background: var(--vgs-hover); color: var(--vgs-link); }
-.vgs-office button.vgs-recent-row:is(:hover,:active) { border-color: var(--vgs-link); }
+:host > :where(.vgs-office) :is(.vgs-section-link,button.vgs-recent-row):is(:hover,:active) { background: var(--vgs-hover); color: var(--vgs-link); }
+:host > :where(.vgs-office) button.vgs-recent-row:is(:hover,:active) { border-color: var(--vgs-link); }
 .vgs-office :is(.vgs-section-link,.vgs-recent-row):focus-visible { outline-offset: -3px; }
 .vgs-office .vgs-count {
   margin-inline-start: auto;
@@ -555,7 +555,7 @@ html.vilda-form-host-desktop body > .desktop-layout:has(> [data-vhome-screen="st
   color: var(--vgs-ink);
   font-weight: 400;
 }
-.vgs-office button.vgs-related-row:hover { background: var(--vgs-hover); }
+:host > :where(.vgs-office) button.vgs-related-row:hover { background: var(--vgs-hover); }
 .vgs-office :is(.vgs-related-row > *,.vgs-who) { min-width: 0; overflow-wrap: anywhere; }
 .vgs-office .vgs-row-top {
   display: flex;
