@@ -1,5 +1,5 @@
 name: Pomiar powrotu z Karty do DocPro
-run-name: Wstecz przeglądarki podczas odtwarzania tej samej wizyty
+run-name: Wstecz kończy odczyt z tym samym pacjentem i tą samą wizytą
 on: workflow_dispatch
 permissions:
   contents: read
@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        wariant: [opozniony]
+        wariant: [opozniony, bez-poprawki-wstecz]
     steps:
       - uses: actions/checkout@v4
         with: {fetch-depth: 0}
@@ -32,7 +32,11 @@ jobs:
         run: npx playwright test menu-navigation-layout.spec.mjs --grep 'shell. Zapisz' --workers=1 --retries=0 --reporter=list
       - if: matrix.wariant == 'zwykly'
         run: npx playwright test menu-navigation-layout.spec.mjs --grep 'shell. Zapisz' --workers=1 --repeat-each=2 --retries=0 --reporter=list
-      - if: matrix.wariant == 'opozniony'
+      - if: matrix.wariant == 'bez-poprawki-wstecz'
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git show 507e0ac1:vilda_shell.js > vilda_shell.js
+      - if: matrix.wariant == 'opozniony' || matrix.wariant == 'bez-poprawki-wstecz'
         env: {SLOW: 'yes', HISTORIA: 'yes'}
         run: npx playwright test pomiar-powrot-z-karty.spec.mjs --grep 'shell. Zapisz' --workers=1 --retries=0 --reporter=list
       - if: matrix.wariant == 'stan'
