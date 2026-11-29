@@ -39,13 +39,17 @@ test('Enter, Escape, przyciski i Wstecz zamykają szczegóły do tej samej karty
   await tile.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
   await tile.focus();
   const position = await scrollPosition(owner);
+  const historyTokens = () => owner.evaluate(() => history.state?.vildaHomeDialogStack?.tokens || []);
+  const originalTokens = await historyTokens();
   expect(position.some(value => value > 0), 'exercise a genuinely scrolled patient card').toBe(true);
   for (const close of ['escape', 'return', 'cross', 'back']) {
     await tile.press('Enter');
     await expect(dialog).toBeVisible();
     if (close === 'escape') await owner.locator(SGA_DIALOG).press('Escape');
     else if (close === 'back') {
-      await owner.waitForFunction(() => Boolean(history.state?.vildaNavSentinel));
+      // The inline Gabinet card gives its SGA dialog a separate native history entry.
+      await expect.poll(historyTokens).toHaveLength(originalTokens.length + 1);
+      expect((await historyTokens()).slice(0, -1)).toEqual(originalTokens);
       await page.goBack();
     } else await dialog.locator(close === 'return' ? '[data-sga-return]' : '[data-sga-close]').click();
     await expect(dialog).not.toBeVisible();
@@ -53,6 +57,7 @@ test('Enter, Escape, przyciski i Wstecz zamykają szczegóły do tej samej karty
     await expect(card).toHaveAttribute('data-home-patient-id', fixture.ids.a);
     await expect(tile).toBeFocused();
     await expect.poll(() => scrollPosition(owner)).toEqual(position);
+    await expect.poll(historyTokens).toEqual(originalTokens);
   }
 });
 
