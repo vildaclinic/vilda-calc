@@ -53,7 +53,7 @@ test('Gabinet na telefonie: wybór osoby i Dodaj wyniki otwierają przelicznik z
   const { frame, ids } = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true });
   await openPatientOverview(frame, ids.b);
   await wybierzZakladkeKarty(frame, 'lab');
-  const add = frame.locator('#vhomePatientOverview').getByRole('button', { name: 'Dodaj wyniki', exact: true });
+  const add = frame.locator('#vhomePatientOverview').getByRole('link', { name: 'Dodaj wyniki', exact: true });
   await expect(add).toBeVisible();
   expect(await bezPrzewijaniaWBok(frame)).toBe(true);
   await add.tap();
