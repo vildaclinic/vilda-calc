@@ -363,7 +363,8 @@ test('Gabinet A keeps its navigation fixed and opens the chosen patient record',
   }, { ids, reminderTitle, planTitle });
 
   const start = frame.locator('#vhomeGabinetStart');
-  await start.locator('[data-entry="office"]').click();
+  const officeEntry = start.locator('[data-entry="office"]');
+  await officeEntry.click();
   const office = start.locator('.vgs-office');
   const grid = start.locator('.vgs-office-grid');
   await expect(office.getByRole('heading', { level: 1 })).toHaveText('Gabinet');
@@ -491,10 +492,12 @@ test('Gabinet A keeps its navigation fixed and opens the chosen patient record',
   await expect(calendar.locator('.tz-title')).not.toHaveText(monthTitle);
   await expect(calendar.locator('[data-view="month"]')).toHaveClass(/is-active/);
   await (await visibleChromeMenu(page)).locator('a[href="index.html"]').click();
+  await officeEntry.click();
   await scheduleLink.click();
   await expect(calendar.locator('[data-view="day"]')).toHaveClass(/is-active/);
   await expect(calendar.getByText('Fikcyjna wizyta kontrolna', { exact: true }).first()).toBeVisible();
   await (await visibleChromeMenu(page)).locator('a[href="index.html"]').click();
+  await officeEntry.click();
 
   const before = await breadcrumbPosition(officeCrumb);
   const edges = await horizontalEdges(grid);

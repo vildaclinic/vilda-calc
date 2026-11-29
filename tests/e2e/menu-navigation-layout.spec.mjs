@@ -349,8 +349,9 @@ test('shell: Zapisz zapisuje aktywny DocPro, Karta i Baza zachowują pacjenta, a
   const list = created.frame.locator('#vilda-auth-ui-root');
   await expect(list.getByText(created.patients.a.name, { exact: true })).toBeVisible();
   await expect(list.getByText(created.patients.b.name, { exact: true })).toBeVisible();
-  await list.getByRole('button', { name: 'Wróć na ekran Start', exact: true }).click();
+  await list.getByRole('button', { name: 'Wróć do Karty pacjenta', exact: true }).click();
   await expect(list).toBeHidden();
+  await expect(created.frame.locator('#vhomeGabinetHeader')).toBeVisible();
   await menu.locator('a[href="docpro.html"]').click();
   await expect(page).toHaveURL(/#\/docpro$/);
   await expect(docpro.locator('#firstName')).toHaveValue('Antoni');

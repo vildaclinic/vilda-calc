@@ -1308,7 +1308,7 @@ function Mt(){try{o.addEventListener("click",Pt,!0)}catch{}}function jt(){try{le
     'homa-ir.html':'HOMA-IR','steroidy.html':'Steroidy','ustawienia.html':'Ustawienia',
     'materialy-edukacyjne.html':'Wiedza','cukrzyca.html':'Cukrzyca','instrukcja.html':'Instrukcja',
     'kontakt.html':'Kontakt','o-aplikacji.html':'O aplikacji','subskrypcja.html':'Vilda PRO',
-    'regulamin.html':'Regulamin','polityka-prywatnosci.html':'Polityka prywatności'
+    'regulamin.html':'Regulamin','polityka-prywatnosci.html':'Polityka prywatno\u015bci'
   };
   function trailIcon(owner,home){
     var svg=owner.createElementNS('http://www.w3.org/2000/svg','svg');
@@ -1319,7 +1319,7 @@ function Mt(){try{o.addEventListener("click",Pt,!0)}catch{}}function jt(){try{le
   }
   function createTrail(owner,segments){
     var nav=owner.createElement('nav');nav.className='chrome-workspace-trail';
-    nav.setAttribute('aria-label','Ścieżka nawigacji');
+    nav.setAttribute('aria-label','\u015acie\u017cka nawigacji');
     segments.forEach(function(segment,index){
       if(index)nav.appendChild(trailIcon(owner,false));
       var current=index===segments.length-1;
@@ -1339,7 +1339,24 @@ function Mt(){try{o.addEventListener("click",Pt,!0)}catch{}}function jt(){try{le
     return nav;
   }
   win.VildaWorkspaceTrail={create:createTrail};
-  var pageTrail=null,trailSpacer=null,trailPage='';
+  var pageTrail=null,trailSpacer=null,trailPage='',trailDestination=null;
+  function rememberTrailLink(event){
+    trailDestination=null;
+    if(!pageTrail||win.VildaShell||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+    var link=event.target.closest&&event.target.closest('a[href]');
+    if(link&&pageTrail.contains(link)&&(!link.target||link.target==='_self'))trailDestination=link.href;
+  }
+  function leaveTrailDocument(event){
+    var destination=trailDestination;
+    trailDestination=null;
+    var next=event.activation,transition=event.viewTransition;
+    if(!destination||!transition||next?.navigationType==='traverse'||next?.entry?.url!==destination)return;
+    // Do not carry the outgoing document's snapshot over the new workspace.
+    // Chromium can otherwise display the previous film even after the address
+    // and DOM change. The actual link and its browser history stay native.
+    transition.ready.catch(function(){}); // An explicitly skipped snapshot rejects ready.
+    transition.skipTransition();
+  }
   function workspaceTrailPage(owner){
     var url=owner.defaultView.location;
     if(!url||!url.pathname||url.protocol==='about:')return null;
@@ -1440,6 +1457,13 @@ function Mt(){try{o.addEventListener("click",Pt,!0)}catch{}}function jt(){try{le
   function refreshNow(){
     if(scheduled&&typeof win.cancelAnimationFrame==="function")win.cancelAnimationFrame(scheduled);
     update();
+  }
+  function pageRevealed(event){
+    // A cross-document view transition can suppress the initially scheduled
+    // frame, particularly when reduced motion cancels the transition.
+    refreshNow();
+    var finished=event.viewTransition&&event.viewTransition.finished;
+    if(finished)finished.then(refreshNow,refreshNow);
   }
   function property(name,value,owner){var html=(owner||doc).documentElement;if(html.style.getPropertyValue(name)!==value)html.style.setProperty(name,value)}
   function marker(html,name,enabled){if(html.classList.contains(name)!==enabled)html.classList.toggle(name,enabled)}
@@ -1675,8 +1699,11 @@ function Mt(){try{o.addEventListener("click",Pt,!0)}catch{}}function jt(){try{le
       var header=doc.querySelector("body>header");if(header)rootChanges.observe(header,{childList:true,subtree:true});
     }
     listen(win,"resize",schedule);listen(win,"scroll",schedule,{passive:true});
-    listen(win,"load",schedule);listen(doc,"vilda:phone-layout-changed",schedule);
-    schedule();
+    listen(doc,"click",rememberTrailLink);listen(win,"pageswap",leaveTrailDocument);
+    listen(win.navigation,"navigateerror",function(){trailDestination=null});
+    listen(win,"load",refreshNow);listen(win,"pageshow",refreshNow);listen(win,"pagereveal",pageRevealed);
+    listen(doc,"vilda:phone-layout-changed",schedule);
+    refreshNow();
   }
   // The embedded document needs its own route marker before the host's next
   // layout pass. The host controls desktop mode, even in a narrow iframe.

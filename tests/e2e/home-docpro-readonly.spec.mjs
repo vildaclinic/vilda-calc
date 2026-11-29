@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { prepareGabinet, choosePatient } from '../support/gabinet-patient-fixture.mjs';
 import { fictionalPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
-import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
+import { openMenuPatient, visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -51,8 +51,8 @@ test('DocPro assigns a medication from notes only in an explicitly opened visit'
   expect(await capturedDrug(pane)).toBe('');
   expect(await snapshots()).toEqual(before);
 
-  const menu = await visibleChromeMenu(page);
-  await menu.locator('a[href="index.html"]').click();
+  await openMenuPatient(page);
+  await expect(frame.locator('#vhomePatientOverview .vhome-native-patient-card')).toHaveAttribute('data-home-patient-id', id);
   const header = frame.locator('#vhomeGabinetHeader');
   await header.getByRole('tab', {name: 'Historia wizyt', exact: true}).click();
   const history = frame.locator('#vhomeVisitHistory');

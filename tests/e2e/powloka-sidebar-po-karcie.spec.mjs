@@ -137,7 +137,7 @@ previousHome('PR 1: powłoka: sidebar wraca po wejściu w kartę pacjenta z peł
   await page.evaluate(() => { window.__fictionalDatabaseHomeDocument = 'shell-document-before-home'; });
 
   // „Wróć do strony głównej” kończy widok Bazy. Sidebar wraca bez przeładowania.
-  await database.getByRole('button', { name: 'Wróć na ekran Start', exact: true }).click();
+  await database.getByRole('button', { name: 'Wróć do strony głównej', exact: true }).click();
   await expect(page).toHaveURL(/\/app\.html#\/start$/);
   expect(await page.evaluate(() => window.__fictionalDatabaseHomeDocument)).toBe('shell-document-before-home');
   await page.waitForFunction(() => {

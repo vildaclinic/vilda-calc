@@ -40,6 +40,8 @@ export async function prepareLabReset(page, { standalone = false } = {}) {
 export async function labResetFrame(page) {
   await expect(page.locator('iframe.app-pane[title="Jednostki laboratoryjne"]')).toBeVisible();
   const frame = page.frame({ url: /\/przelicznik-jednostek\.html/u });
+  // Lab reveals its form at DOMContentLoaded, after the shell has shown the iframe.
+  await frame.waitForLoadState('domcontentloaded');
   await expect(frame.locator('#labSubstance')).toBeVisible();
   await frame.waitForFunction(() => typeof window.LabUnitConverter?.find === 'function');
   return frame;

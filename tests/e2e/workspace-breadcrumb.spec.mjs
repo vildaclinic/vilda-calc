@@ -76,8 +76,14 @@ test('film otwarty bezpośrednio pokazuje jedną ścieżkę z działającym powr
   await expect(navigation.locator('[aria-current="page"]')).toHaveText('Omnitrope – instrukcja podawania');
   await navigation.getByRole('link', { name: 'Wiedza', exact: true }).click();
   await expect(navigation.locator('[aria-current="page"]')).toHaveText('Wiedza');
-  await navigation.getByRole('link', { name: 'Start', exact: true }).click();
-  await expect(page.locator('[data-entry="office"]')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Baza wiedzy', exact: true })).toBeVisible();
+  const returnLink = navigation.getByRole('link', { name: 'Start', exact: true });
+  await expect(returnLink).toBeVisible();
+  await returnLink.focus();
+  await expect(returnLink).toBeFocused();
+  await returnLink.click({ timeout: 15_000 });
+  await expect(page).toHaveURL(/\/index\.html$/);
+  await expect(page.locator('[data-entry="office"]')).toBeVisible({ timeout: 15_000 });
 });
 
 test.describe('telefon', () => {

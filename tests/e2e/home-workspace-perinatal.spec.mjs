@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { createFictionalVault, fictionalPatient, loadPatient, shellFrame, readyForPatient } from '../support/centile-live-fixture.mjs';
 import { prepareGabinet, choosePatient, showRestoredAnalysis, startAnonymousMeasurement } from '../support/gabinet-patient-fixture.mjs';
-import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
+import { openMenuPatient, visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' } });
 test.setTimeout(240_000);
@@ -72,7 +72,7 @@ test('home perinatal: Gabinet browse is read-only in Start and DocPro, and a new
   await expect(readonlyDocpro.locator('#weight')).not.toBeEditable();
   await expect(readonlyDocpro.locator('#sgaBirthWeight')).not.toBeEditable();
   await expect(readonlyDocpro.locator('#sgaBirthWeeks')).toBeDisabled();
-  await (await visibleChromeMenu(page)).locator('a[href="index.html"]').click();
+  await openMenuPatient(page);
   await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible({ timeout: 15_000 });
   frame = await shellFrame(page);
   header = frame.locator('#vhomeGabinetHeader');
