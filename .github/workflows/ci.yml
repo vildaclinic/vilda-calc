@@ -1,5 +1,5 @@
 name: Pomiar powrotu z Karty do DocPro
-run-name: Finał obu powrotów i obsługa anulowanych odczytów
+run-name: Wstecz przeglądarki podczas odtwarzania tej samej wizyty
 on: workflow_dispatch
 permissions:
   contents: read
@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        wariant: [przed, po, zwykly, opozniony, stan]
+        wariant: [opozniony]
     steps:
       - uses: actions/checkout@v4
         with: {fetch-depth: 0}
@@ -33,7 +33,7 @@ jobs:
       - if: matrix.wariant == 'zwykly'
         run: npx playwright test menu-navigation-layout.spec.mjs --grep 'shell. Zapisz' --workers=1 --repeat-each=2 --retries=0 --reporter=list
       - if: matrix.wariant == 'opozniony'
-        env: {SLOW: 'yes'}
+        env: {SLOW: 'yes', HISTORIA: 'yes'}
         run: npx playwright test pomiar-powrot-z-karty.spec.mjs --grep 'shell. Zapisz' --workers=1 --retries=0 --reporter=list
       - if: matrix.wariant == 'stan'
         run: npx vitest run tests/unit/powloka-intencja-historia.test.mjs tests/unit/home-gabinet-quick.test.mjs tests/unit/shell-session-writer-handoff.test.mjs tests/unit/shell-save-status-delegation.test.mjs tests/unit/chrome-menu-nawigacja-klawiatura.test.mjs tests/unit/shell-search-calendar-transfer.test.mjs tests/unit/shell-background-work.test.mjs
