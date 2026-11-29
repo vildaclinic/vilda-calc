@@ -132,6 +132,20 @@ describe('P-CHIP-NAWIGACJA — porównanie wejść po odtworzeniu', () => {
     expect(env.indicator.getState()).toBe('dirty');
   });
 
+  it.each(['advanced', 'growthBasic'])('po rzeczywistym zapisie %s odróżnia kopię bieżącego pomiaru od edycji', section => {
+    const env = environment();
+    const row = {ageMonths: 156, ageYears: 13, height: 158, weight: 46};
+    env.payload[section].data.measurements.push(row);
+    env.compare();
+    expect(env.indicator.getState()).toBe('saved');
+    expect(env.payload[section].data.measurements.at(-1)).toEqual(row);
+    for (const change of [{weight: 46.01}, {height: 158.01}, {ageMonths: 155}, {ageYears: 12}, {note: 'Osobny pomiar'}]) {
+      env.payload[section].data.measurements[1] = {...row, ...change};
+      env.compare();
+      expect(env.indicator.getState()).toBe('dirty');
+    }
+  });
+
   it.each(['advanced', 'growthBasic'])('usunięcie z %s nie ginie za wyliczoną kopią intake', section => {
     const initial = fictionalPayload();
     calculatedIntake(initial);

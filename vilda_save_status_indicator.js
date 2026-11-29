@@ -435,16 +435,29 @@ function statusMeasurementKey(row){
 }
 function normalizeStatusInputs(value){
   var core=value&&value.core,intake=core&&core.intake;
-  if(!intake||typeof intake!=="object")return;
-  delete intake.estKcalPerDay;
-  if(!Array.isArray(intake.history))return;
+  if(!core)return;
   var mirrors=new Set(),user=core.user||{},years=statusNumber(user.age),months=statusNumber(user.ageMonths);
   var current=years===null?null:statusMeasurementKey({ageMonths:years*12+(months===null?0:months),height:user.height,weight:user.weight});
   if(current!==null)mirrors.add(current);
   [core.advanced,core.growthBasic].forEach(function(section){
     var rows=section&&section.data&&section.data.measurements;
-    if(Array.isArray(rows))rows.forEach(function(row){var key=statusMeasurementKey(row);if(key!==null)mirrors.add(key)});
+    if(!Array.isArray(rows))return;
+    rows.forEach(function(row){var key=statusMeasurementKey(row);if(key!==null)mirrors.add(key)});
+    // The native save omits the current point from both growth histories. The
+    // live form may still display its mirror after returning from another pane.
+    // Compare only an exact, fully measured copy without additional row data.
+    if(current!==null)section.data.measurements=rows.filter(function(row){
+      if(!row||row.height!==user.height||row.weight!==user.weight||
+        !Number.isFinite(row.height)||!Number.isFinite(row.weight)||row.height<=0||row.weight<=0||
+        statusMeasurementKey(row)!==current)return true;
+      if(row.ageMonths!==undefined&&!Number.isFinite(row.ageMonths)||
+        row.ageYears!==undefined&&(!Number.isFinite(row.ageYears)||Math.round(row.ageYears*12)!==years*12+(months||0)))return true;
+      return Object.keys(row).some(function(key){return !["ageMonths","ageYears","height","weight"].includes(key)});
+    });
   });
+  if(!intake||typeof intake!=="object")return;
+  delete intake.estKcalPerDay;
+  if(!Array.isArray(intake.history))return;
   intake.history=intake.history.filter(function(row){
     var key=statusMeasurementKey(row);
     if(key===null||!mirrors.has(key))return true;
