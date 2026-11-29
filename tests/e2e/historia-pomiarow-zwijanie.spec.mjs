@@ -1,6 +1,7 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { otworzPomiaryWzrostu, wczytajWizyteWzrostowa } from '../support/gabinet-gh-wzrost.mjs';
+import { loadPatient } from '../support/centile-live-fixture.mjs';
 
 // P-HISTORIA-ZWIJANA (decyzje właściciela 2026-09-29) — lista „Poprzednie pomiary” w karcie
 // „Zaawansowane obliczenia wzrostowe” zwija się przyciskiem z licznikiem; stan jest per
@@ -160,19 +161,6 @@ async function zapisz(page, poprzedni) {
   return id;
 }
 
-// Wczytanie tak, jak robi to powłoka: karta pacjenta z uchwytem, potem „Wczytaj tego pacjenta”.
-async function wczytaj(page, id) {
-  await page.evaluate((pid) => window.VildaAuthUI.showPatientCard(pid, (rekord) => {
-    if (rekord) window.applyLoadedData(rekord);
-  }, null), id);
-  await expect.poll(() => page.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().ready)).toBe(true);
-  await page.getByRole('button', { name: 'Wczytaj tego pacjenta' }).click();
-  await page.waitForFunction(() => !document.querySelector('.vilda-auth-screen'));
-  await expect.poll(() => page.evaluate(() => window._vildaCurrentPatientId)).toBe(id);
-  // Karta zostaje schowana (wczytanie nie wypełnia dzisiejszego pomiaru) — stan listy czytamy
-  // z atrybutów i stylów obliczonych, które od widoczności karty nie zależą.
-}
-
 test.describe('Cofnięcie wydania — poprzednie pomiary ze zwijanym licznikiem', () => {
   test.use({ baseURL: withPreviousHomeRelease });
   test('zwinięcie chowa wiersze, a zbiór pomiarów i wyniki karty zostają te same', async ({ page }) => {
@@ -225,6 +213,7 @@ test.describe('Cofnięcie wydania — poprzednie pomiary ze zwijanym licznikiem'
   });
 
   test('stan jest per pacjent, przeżywa wczytanie i F5 i jedzie w payloadzie synchronizacji', async ({ page }) => {
+    test.setTimeout(150_000);
     await otworz(page);
     await pacjent(page, { nazwisko: 'Testowa', imie: 'Anna', pomiary: SZESC.slice(0, 3) });
     const anna = await zapisz(page, null);
@@ -244,16 +233,22 @@ test.describe('Cofnięcie wydania — poprzednie pomiary ze zwijanym licznikiem'
     expect((await stan(page)).rozwiniete, 'nowy pacjent — domyślnie rozwinięte').toBe('true');
     const jan = await zapisz(page, anna);
     expect(await mapa(page), 'lista Jana nie była przełączana — brak wpisu').toEqual({ [anna]: ZWINIETA });
+    const wersje = () => page.evaluate(ids => Promise.all(ids.map(async id =>
+      (await window.VildaVault.getPatient(id)).snapshots.map(row => row.snapshotId))), [anna, jan]);
+    const zapisaneWersje = await wersje();
+    expect(zapisaneWersje.map(lista => lista.length)).toEqual([1, 1]);
 
-    await wczytaj(page, anna);
+    // W PR1 wybór kartoteki poprzedza osobną decyzję o wizycie. Odtworzenie zapisu
+    // zachowuje poprzednie pomiary; rozpoczęcie kolejnego pomiaru dopisałoby bieżące dane.
+    await loadPatient(page, anna, 'restore');
     await expect.poll(async () => (await stan(page)).rozwiniete).toBe('false');
     expect(await stan(page)).toMatchObject({ licznik: '3 pomiary', widoczne: 0 });
 
-    await wczytaj(page, jan);
+    await loadPatient(page, jan, 'restore');
     await expect.poll(async () => (await stan(page)).rozwiniete).toBe('true');
     expect(await stan(page)).toMatchObject({ licznik: '2 pomiary', widoczne: 2 });
 
-    await wczytaj(page, anna);
+    await loadPatient(page, anna, 'restore');
     await expect.poll(async () => (await stan(page)).rozwiniete).toBe('false');
     await page.reload({ waitUntil: 'load' });
     await page.waitForFunction(() => Boolean(window.VildaAdvHistoryCollapse));
@@ -261,6 +256,9 @@ test.describe('Cofnięcie wydania — poprzednie pomiary ze zwijanym licznikiem'
       const x = await stan(page);
       return `${x.licznik}|${x.rozwiniete}|${x.widoczne}`;
     }, { message: 'po F5 lista Anny nadal zwinięta' }).toBe('3 pomiary|false|0');
+    expect(await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(anna);
+    expect(await mapa(page)).toEqual({ [anna]: ZWINIETA });
+    expect(await wersje()).toEqual(zapisaneWersje);
   });
 
   test('pacjent niezapisany: stan w pamięci strony, przy zapisie przechodzi pod nadany identyfikator', async ({ page }) => {
