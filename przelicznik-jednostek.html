@@ -68,7 +68,7 @@
   <link rel="stylesheet" href="ios26-v2.css?v=26" />
   <link rel="stylesheet" href="style.css?v=98" />
   <link rel="stylesheet" href="sidebar.css" />
-  <link href="vilda_chrome.css?v=62" rel="stylesheet">
+  <link href="vilda_chrome.css?v=63" rel="stylesheet">
   <link href="vilda_lab_assessment_ui.css?v=13" rel="stylesheet">
   <link href="vilda_lab_puberty_ui.css?v=7" rel="stylesheet">
   <link href="vilda_hormone_lifespan.css?v=7" rel="stylesheet">
@@ -88,7 +88,7 @@
   <script src="vilda_schowek.js?v=5"></script>
   <script src="vilda_persistence_adapter.js?v=41"></script>
 <script src="vilda_reminders_privacy.js?v=1"></script>
-  <script src="vilda_session_bridge.js?v=261"></script>
+  <script src="vilda_session_bridge.js?v=262"></script>
   <script src="vilda_init.js?v=5"></script>
   <script src="vilda_deps.js?v=98"></script>
   <script>
@@ -125,7 +125,7 @@
 
   <link href="inline_przelicznik_jednostek_00.css?v=18" rel="stylesheet">
 
-  <script src="vilda_chrome.js?v=346"></script>
+  <script src="vilda_chrome.js?v=347"></script>
   <script src="lucide.min.js?v=1" defer></script>
   <script defer src="vilda_frame_sync.js?v=3"></script>
   <link rel="stylesheet" href="vilda_phone_landscape.css?v=2">
@@ -490,7 +490,7 @@
     <i data-lucide="arrow-up"></i>
   </button>
 
-  <script src="ios26-ui.js?v=47" defer></script>
+  <script src="ios26-ui.js?v=48" defer></script>
 
   <!-- Dane + moduł logiki (dwa pliki przygotowane do reużycia w innych podstronach). -->
   <script src="lab_units_data.js?v=43"></script>
@@ -541,10 +541,10 @@
   <script src="vilda_female_tt_infant_upper_ui.js?v=1"></script>
   <script src="vilda_male_e2_age.js?v=2"></script>
   <script src="vilda_male_e2_age_ui.js?v=2"></script>
-  <script src="lab_pin_result.js?v=16"></script>
+  <script src="lab_pin_result.js?v=17"></script>
   <script src="vilda_lab_history.js?v=9"></script>
   <script src="lab_history_strip.js?v=6"></script>
-  <script src="vilda_lab_packages.js?v=12"></script>
+  <script src="vilda_lab_packages.js?v=13"></script>
   <!-- P2 (2026-06-07): 939 KB paneli klinicznych ładowane LENIWIE — strona startuje
        bez parsowania największego pliku w aplikacji. Konsument ma bezpieczny getter
        (global_LabClinicalPanels) z fallbackiem do zwykłego wyszukiwania, więc okno
@@ -2975,7 +2975,7 @@
      * pola (Tanner, faza cyklu) zaowocuje precyzyjniejszym zakresem normy.
      * Zwraca pusty string, gdy nic nie warto sugerować.
      */
-    var AGE_MISSING_HINT = 'Brak wieku pacjenta — zakres nie jest dobrany do wieku. Uzupełnij wiek albo datę urodzenia na stronie głównej albo wpisz wiek w „Zmień ▼".';
+    var AGE_MISSING_HINT = 'Brak wieku pacjenta — zakres nie jest dobrany do wieku. Uzupełnij wiek albo datę urodzenia w danych pacjenta albo wpisz wiek w „Zmień ▼".';
     function buildClinicalHint(patient) {
       if (!currentSubstance || !patient) return '';
       var hints = [];
@@ -3124,7 +3124,7 @@
         // Powód podaje silnik (not_qualified_reason); strona nie porównuje sama wieku menarche z granicą.
         note = reference.menarche_age_years == null
           ? 'Fazy cyklu działają poniżej ' + plainNumber(reference.adult_min_years) + ' lat dopiero po '
-            + plainNumber(reference.threshold_years) + ' latach od menarche. Wpisz „Wiek menarche” tutaj (tylko dla tego sprawdzenia) albo na stałe w „+ Dane pokwitaniowe” na stronie głównej.'
+            + plainNumber(reference.threshold_years) + ' latach od menarche. Wpisz „Wiek menarche” tutaj (tylko dla tego sprawdzenia) albo na stałe w sekcji „+ Dane pokwitaniowe” w danych pacjenta.'
           : reference.not_qualified_reason === 'menarche_before_min_age'
             // R9 (decyzja właściciela nr 5 z 2026-11-19): menarche przed granicą wieku nie uruchamia reguły.
             ? 'Fazy cyklu nie zmieniają zakresu estradiolu: menarche przed ukończeniem '

@@ -68,6 +68,7 @@ export async function headerLayout(page) {
       // Only a child scroll moves the card independently of the host header.
       embeddedScrollY: iframe ? doc.defaultView.scrollY : 0,
       header: box(document.querySelector('body > header')), menu: box(document.querySelector('aside.sidebar-v2 .sidebar-inner')),
+      trail: box(document.querySelector('#vildaWorkspaceTrail:not([hidden])')),
       search: box(document.getElementById('vildaHeaderSearch')), bell: box(document.getElementById('vildaRemindersBtn')),
       home: Boolean(home),
       patientHeader: box(doc.querySelector('.main-content:is([data-vhome-screen="overview"],[data-vhome-screen="analysis"],[data-vhome-screen="history"]) #vhomeGabinetHeader'), true),

@@ -14,13 +14,13 @@ for (const action of ['main', 'sidebar']) {
 
 test('local laboratory clear resets its complete draft without clearing the retained Start form', async ({ page }) => {
   const lab = await prepareLabReset(page);
-  const start = await navigateResetForm(page, 'Strona główna', 'start');
+  const start = await navigateResetForm(page, 'Start', 'start');
   await fillResetStart(start);
   await navigateResetForm(page, 'Jednostki lab.', 'lab');
   await fillLabResetForm(lab);
   await lab.locator('#labClearBtn').click();
   await expectLabReset(lab);
-  await navigateResetForm(page, 'Strona główna', 'start');
+  await navigateResetForm(page, 'Start', 'start');
   await expect(start.locator('#age')).toHaveValue('31');
   await expect(start.locator('#height')).toHaveValue('171');
   await expect(start.locator('#weight')).toHaveValue('71');
@@ -36,7 +36,7 @@ test('a clear in one shell tab leaves the other tab laboratory draft intact', as
     await second.locator('#labValue').fill('20');
     const firstTabId = await first.evaluate(() => window.VildaPersistence.getTabId());
     expect(await second.evaluate(() => window.VildaPersistence.getTabId())).not.toBe(firstTabId);
-    const start = await navigateResetForm(page, 'Strona główna', 'start');
+    const start = await navigateResetForm(page, 'Start', 'start');
     await fillResetStart(start);
     await clearStartForm(page, start, 'main');
     await expect.poll(() => first.evaluate(() => window.__labSessionResetEvents)).toContain('shell.clear-all');

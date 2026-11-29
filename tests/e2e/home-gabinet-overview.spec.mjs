@@ -97,7 +97,7 @@ async function scrollToVisibleFooter(frame, screen, requireOverflow = false) {
 test('the outer header stays visible and aligned while switching or scrolling Gabinet screens', async ({ page }) => {
   const { frame } = await prepare(page);
   const start = frame.locator('#vhomeGabinetStart');
-  const entryBack = frame.locator('#gbEntryHeader').getByRole('button', { name: 'Ekran startowy' });
+  const entryBack = frame.locator('#gbEntryHeader').getByRole('button', { name: 'Start' });
   const patientBack = frame.locator('#vhomeGabinetHeader [data-start]');
   const analysis = frame.locator('#vhomeGabinetAnalysisTab');
   async function expectReclaimedStartWidth(owner) {
@@ -150,7 +150,7 @@ test('the outer header stays visible and aligned while switching or scrolling Ga
     }
 
     await expect(start.locator('[data-entry="office"]')).toBeVisible();
-    await checkScroll('Ekran startowy');
+    await checkScroll('Start');
     await start.locator('[data-entry="rapid"]').click();
     await expect(frame.locator('#gbRapidTitle')).toBeVisible();
     await checkScroll('Szybka ścieżka', width < 500, entryBack);
@@ -240,7 +240,7 @@ test.describe('touch footer navigation', () => {
     await page.setViewportSize({ width: 390, height: 480 });
     const header = frame.locator('#vhomeGabinetHeader');
     if (await header.isVisible()) await header.locator('[data-start]').click();
-    const entryBack = frame.locator('#gbEntryHeader').getByRole('button', { name: 'Ekran startowy' });
+    const entryBack = frame.locator('#gbEntryHeader').getByRole('button', { name: 'Start' });
     if (await entryBack.isVisible()) await entryBack.click();
     await expect(frame.locator('#vhomeGabinetStart [data-entry="office"]')).toBeVisible();
     const inline = frame.locator('button[data-vilda-footer-scroll-top]');
@@ -368,9 +368,12 @@ test('Gabinet A keeps its navigation fixed and opens the chosen patient record',
   const grid = start.locator('.vgs-office-grid');
   await expect(office.getByRole('heading', { level: 1 })).toHaveText('Gabinet');
   await expect(grid.getByRole('heading', {level:2})).toHaveCount(4);
-  await expect(frame.locator('#gbEntryHeader .gb-breadcrumb').getByRole('button')).toHaveAccessibleName('Ekran startowy');
-  await expect(frame.locator('#gbEntryHeader [aria-current="page"]')).toBeHidden();
-  await expect(frame.locator('#gbEntryHeader [data-entry-separator]')).toBeHidden();
+  await expect(frame.locator('#gbEntryHeader .gb-breadcrumb').getByRole('button')).toHaveAccessibleName('Start');
+  const currentOffice = frame.locator('#gbEntryHeader [aria-current="page"]');
+  const officeSeparator = frame.locator('#gbEntryHeader [data-entry-separator]');
+  await expect(currentOffice).toHaveText('Gabinet');
+  await expect(currentOffice).toBeVisible();
+  await expect(officeSeparator).toBeVisible();
   await expect(office.locator('.vgs-heading .vgs-date time')).toHaveCount(1);
   await expect(office.locator('.vgs-date-long:visible, .vgs-date-short:visible')).toHaveCount(1);
   await expect(grid.locator('.vgs-schedule .vgs-appointment')).toHaveCount(1);
@@ -409,8 +412,10 @@ test('Gabinet A keeps its navigation fixed and opens the chosen patient record',
   const search = start.getByRole('searchbox');
   const results = start.locator('#vgs-results');
   const list = office.getByRole('button', { name: 'Lista pacjentów', exact: true });
-  for (const width of [1440, 390, 320]) {
+  for (const width of [1440, 600, 390, 320]) {
     await page.setViewportSize({ width, height: 844 });
+    await expect(currentOffice).toBeVisible({ visible: width >= 541 });
+    await expect(officeSeparator).toBeVisible({ visible: width >= 541 });
     // The shell updates the embedded document's host mode asynchronously.
     if (width >= 992) await expect(frame.locator('html')).toHaveClass(/vilda-form-host-desktop/);
     else await expect(frame.locator('html')).not.toHaveClass(/vilda-form-host-desktop/);
@@ -472,7 +477,7 @@ test('Gabinet A keeps its navigation fixed and opens the chosen patient record',
   await sectionLink('patients').press('Enter');
   const directory = frame.locator('.vilda-patient-database');
   await expect(directory.getByRole('heading', { name: 'Baza pacjentów', exact: true })).toBeVisible();
-  await directory.getByRole('button', { name: 'Wróć do strony głównej', exact: true }).click();
+  await directory.getByRole('button', { name: 'Wróć do Gabinetu', exact: true }).click();
   await expect(sectionLink('patients')).toBeVisible();
 
   const scheduleLink = sectionLink('schedule');
@@ -568,7 +573,7 @@ test.describe('ostatnio przyjęci w Gabinecie', () => {
     await emptyStart.locator('[data-entry="office"]').click();
     await expect(emptyStart.locator('li.vgs-recent-message')).toHaveText('Brak zapisanych wizyt.');
     await expect(emptyStart.locator('button.vgs-recent-row')).toHaveCount(0);
-    await empty.locator('#gbEntryHeader').getByRole('button', {name:'Ekran startowy'}).click();
+    await empty.locator('#gbEntryHeader').getByRole('button', {name:'Start'}).click();
     // Nowy dokument nie ma poprzedniego wyniku podglądu z pustej kartoteki.
     await page.reload({waitUntil:'load'});
     const frame = await shellFrame(page);

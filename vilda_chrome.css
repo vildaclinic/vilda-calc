@@ -3105,3 +3105,68 @@ html.vilda-phone body.vilda-header-menu .chrome-header-search {
 
 /* Pending local changes and a retained workspace conflict are distinct from a completed sync. */
 .vilda-header-menu [data-menu-sync][data-sync-state=conflict] {color:#a66a12!important}
+
+/* A pane may start at a different offset than the chart. Measure from the
+ * outer header and menu so the navigation stays on the same two edges. */
+.vilda-workspace-trail-device {
+  --chrome-trail-edge: max(var(--space-12px),calc(env(safe-area-inset-left,0px) + .35rem));
+  --chrome-trail-left: calc(var(--chrome-trail-edge) - var(--chrome-trail-pane-x,0px));
+  --chrome-trail-top: calc(var(--chrome-trail-header) + var(--space-12px) - var(--chrome-trail-pane-y,0px))
+}
+.vilda-workspace-trail-wide {
+  --chrome-trail-edge: calc(var(--chrome-sidebar-width) + var(--space-16px))
+}
+.chrome-workspace-trail {
+  display:flex;
+  align-items:center;
+  gap:var(--space-0-45);
+  min-height:var(--brand-logo-size,38px);
+  margin:0;
+  padding:0;
+  color:var(--text-muted,#557078);
+  font:.91rem/1.52 Inter,system-ui,sans-serif;
+  text-align:start
+}
+#vildaWorkspaceTrail {
+  position:fixed;
+  z-index:var(--z-dropdown);
+  top:var(--chrome-trail-top);
+  left:var(--chrome-trail-left);
+  right:max(var(--chrome-trail-right,var(--space-12px)),env(safe-area-inset-right,0px));
+  background:var(--vhome-workspace-background,var(--bg));
+  box-shadow:0 calc(-1 * var(--space-12px)) var(--vhome-workspace-background,var(--bg))
+}
+.chrome-workspace-trail a,
+.chrome-workspace-trail button {
+  display:inline-flex;
+  align-items:center;
+  gap:var(--space-0-4);
+  min-height:var(--brand-logo-size,38px);
+  padding:0 .12rem;
+  margin:0;
+  width:auto;
+  border:0;
+  border-radius:var(--space-4px);
+  font:inherit;
+  font-weight:620;
+  color:var(--primary-dark,#006e75);
+  background:transparent;
+  text-decoration:none;
+  cursor:pointer
+}
+.chrome-workspace-trail :is(a,button):is(:hover,:focus-visible) { text-decoration:underline }
+.chrome-workspace-trail :is(a,button):focus-visible { outline:var(--border-pro) solid currentColor;outline-offset:2px }
+.chrome-workspace-trail svg { flex:none;width:var(--space-14px);height:var(--space-20px);fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round }
+.chrome-workspace-trail :is(a,button) > svg { width:var(--space-16px) }
+.chrome-workspace-trail [aria-current] { min-width:0;overflow-wrap:anywhere }
+.vilda-workspace-trail-covered #gbWorkspaceHeader .gb-breadcrumb { visibility:hidden }
+.chrome-workspace-trail[hidden],
+.chrome-workspace-trail-space,
+.vilda-workspace-trail-replaced .edu-watch-page > .breadcrumbs,
+.vilda-workspace-trail-replaced .diab-back-to-wiedza { display:none!important }
+.vilda-workspace-trail-reserved .chrome-workspace-trail-space { display:block!important;height:var(--chrome-trail-reserve,0px) }
+html.vilda-shell-host.vilda-workspace-trail-reserved .app-shell-main { padding-block-start:var(--chrome-trail-reserve,0px) }
+.vilda-workspace-trail-reserved:not(.vilda-shell-host) { scroll-padding-top:var(--chrome-trail-occupied) }
+@media print {
+  #vildaWorkspaceTrail,.vilda-workspace-trail-reserved .chrome-workspace-trail-space { display:none!important }
+}

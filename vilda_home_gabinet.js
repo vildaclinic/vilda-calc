@@ -16,8 +16,8 @@
   const labels = {history: 'Historia wizyt', overview: 'Przegląd', analysis: 'Analiza'};
   const defaultScrollRestoration = w.history.scrollRestoration;
   const entryTrails = {
-    start: [null,'Ekran startowy'], office: ['Ekran startowy'],
-    registration: ['Ekran startowy','Dodaj pacjenta'], rapid: ['Ekran startowy','Szybka ścieżka']
+    start: [null,'Start'], office: ['Start','Gabinet'],
+    registration: ['Start','Dodaj pacjenta'], rapid: ['Start','Szybka ścieżka']
   };
   const paths = {
     home: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',

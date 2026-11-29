@@ -113,7 +113,7 @@ export async function globalLabReset(page, action) {
   const labMenu = await visibleChromeMenu(page);
   await expect(labMenu.getByRole('button', { name: 'Wyczyść', exact: true })).toBeDisabled();
   await closeChromeMenu(page);
-  const start = await navigateResetForm(page, 'Strona główna', 'start');
+  const start = await navigateResetForm(page, 'Start', 'start');
   await fillResetStart(start);
   await clearStartForm(page, start, action);
   // Observe the already loaded, hidden laboratory frame before navigating back.

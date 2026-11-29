@@ -47,12 +47,13 @@ for (const shell of [false, true]) for (const route of LAYOUT_ROUTES) {
         const g = await headerLayout(page);
         return {
           menuToCard: Math.round(g.first.x - g.menu.right),
-          top: Math.round(g.topCard.y + g.embeddedScrollY - g.header.bottom),
+          headerToTrail: g.trail && Math.round(g.trail.y - g.header.bottom),
+          trailToCard: g.trail && Math.round(g.topCard.y + g.embeddedScrollY - g.trail.bottom),
           decorWidth: Math.round(g.decor?.width || 0),
           ...(width >= 1400 ? { toDecor: Math.round(g.decor.x - g.workspace.right) } : {}),
         };
       }, { message: `${width}px: measured visible card edges have the agreed spacing` })
-        .toEqual({ menuToCard: 12, top: 12, decorWidth: width >= 1400 ? 230 : 0,
+        .toEqual({ menuToCard: 12, headerToTrail: 12, trailToCard: 12, decorWidth: width >= 1400 ? 230 : 0,
           ...(width >= 1400 ? { toDecor: 12 } : {}) });
       const geometry = await headerLayout(page);
       // Vertical clinical spacing is intentionally independent of the 12px

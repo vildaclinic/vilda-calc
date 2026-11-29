@@ -118,14 +118,14 @@ async function dodajPrzyPomiarze(page) {
 
 for (const strona of ['/index.html', '/docpro.html']) {
   test(`G11/G8 — Karta → Historia → notatka przy pomiarze 66 mies. na ${strona}`, async ({ page }) => {
-    test.slow(strona === '/docpro.html', 'Powrót z Bazy prowadzi przez Stronę główną; ponowne otwarcie samodzielnego DocPro odtwarza sejf.');
+    test.slow(strona === '/docpro.html', 'Powrót z Bazy prowadzi przez ekran Start; ponowne otwarcie samodzielnego DocPro odtwarza sejf.');
     await przygotuj(page, strona);
     // Bez pacjenta wejście do dokumentacji prowadzi do Bazy, nie do edytora.
     await klikKarte(page);
     const lista = page.locator('.vilda-auth-patients');
     await expect(lista).toBeVisible();
     await expect(page.locator('.vilda-patient-note-editor-overlay')).toHaveCount(0);
-    await lista.getByRole('button', { name: 'Wróć do strony głównej', exact: true }).click();
+    await lista.getByRole('button', { name: 'Wróć na ekran Start', exact: true }).click();
     await expect(page).toHaveURL(/\/index\.html(?:[?#]|$)/);
     await page.waitForLoadState('load');
     // Returning from the standalone database intentionally opens Start. Keep

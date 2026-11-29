@@ -252,7 +252,7 @@ test('widoczność: bez zapisu, Odtwórz, pełnoletność, telefon i blokada nie
   await expect(page.locator('#vildaCentileLiveMount')).toBeHidden();
 
   const confirmation = page.waitForEvent('dialog');
-  const leave = frame.locator('#gbEntryHeader').getByRole('button', {name: 'Ekran startowy'}).click();
+  const leave = frame.locator('#gbEntryHeader').getByRole('button', {name: 'Start'}).click();
   const dialog = await confirmation;
   expect(dialog.message()).toContain('odrzucić niezapisane dane');
   await dialog.accept();

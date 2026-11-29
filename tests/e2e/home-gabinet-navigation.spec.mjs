@@ -97,7 +97,10 @@ test.describe('standalone Gabinet headings', () => {
     await expect(directory.getByRole('heading', { name: 'Baza pacjentów', exact: true })).toBeVisible();
     await expect(directory.locator('.pt-row', { hasText: 'Fikcyjny Antoni' })).toBeVisible();
     await expect(directory.locator('.pt-row', { hasText: 'Fikcyjny Beata' })).toBeVisible();
-    await directory.getByRole('button', { name: 'Wróć do strony głównej', exact: true }).click();
+    const trail = page.getByRole('navigation', { name: 'Ścieżka nawigacji', exact: true });
+    await expect(trail).toHaveCount(1);
+    await expect(trail.locator('[aria-current="page"]')).toHaveText('Baza pacjentów');
+    await trail.getByRole('button', { name: 'Wróć do Gabinetu', exact: true }).click();
     await office.locator('[data-all="schedule"]').click();
     await expect(page).toHaveURL(/\/terminarz\.html#vilda-day=today$/);
     await expect(page.locator('[data-view="day"]')).toHaveClass(/is-active/);

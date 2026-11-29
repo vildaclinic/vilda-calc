@@ -154,7 +154,7 @@ test('ICD-10 favorites are shared across the three Gabinet entries independently
     await openPicker(frame, button(rapid, launch));
     await expectFavorites(dialog, codes);
     await button(dialog, 'Anuluj').click();
-    await withDiscardConfirmation(page, () => button(frame.locator('#gbEntryHeader'), 'Ekran startowy').click());
+    await withDiscardConfirmation(page, () => button(frame.locator('#gbEntryHeader'), 'Start').click());
     await expect(entry(frame, 'new')).toBeVisible();
   });
 

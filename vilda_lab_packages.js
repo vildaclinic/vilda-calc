@@ -902,7 +902,7 @@
       },
       'no-patient': {
         title: 'Nie wybrano pacjenta',
-        text: 'Wpisywanie wyników wymaga pacjenta: pakiet zapisuje je w jego karcie i dobiera normy do wieku i płci. Wybierz pacjenta w Bazie pacjentów albo zapisz nowego na stronie głównej. Pakiety możesz tworzyć i zmieniać bez pacjenta — należą do konta.',
+        text: 'Wpisywanie wyników wymaga pacjenta: pakiet zapisuje je w jego karcie i dobiera normy do wieku i płci. Wybierz kartotekę w Bazie pacjentów albo załóż nową. Pakiety możesz tworzyć i zmieniać bez pacjenta — należą do konta.',
         action: 'Wybierz pacjenta'
       },
       // Własny pakiet, z którego ta wersja przelicznika nie zna żadnego badania.

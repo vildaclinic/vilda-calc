@@ -356,7 +356,7 @@ test('edycja i usuwanie pakietu: nazwa i skład zmieniają się w miejscu, wpisa
 test('bez wybranego pacjenta: pakiety da się tworzyć i wybierać, pola wyników czekają na pacjenta', async ({ page }) => {
   const { patientId } = await otworzPakiet(page, { pacjent: false });
   const karta = kartaPakietu(page);
-  expect(await tekst(karta.locator('.lab-pkg-gate'))).toBe('Nie wybrano pacjenta Wpisywanie wyników wymaga pacjenta: pakiet zapisuje je w jego karcie i dobiera normy do wieku i płci. Wybierz pacjenta w Bazie pacjentów albo zapisz nowego na stronie głównej. Pakiety możesz tworzyć i zmieniać bez pacjenta — należą do konta. Wybierz pacjenta');
+  expect(await tekst(karta.locator('.lab-pkg-gate'))).toBe('Nie wybrano pacjenta Wpisywanie wyników wymaga pacjenta: pakiet zapisuje je w jego karcie i dobiera normy do wieku i płci. Wybierz kartotekę w Bazie pacjentów albo załóż nową. Pakiety możesz tworzyć i zmieniać bez pacjenta — należą do konta. Wybierz pacjenta');
   await utworzPakiet(page, 'Nadnercza', ['cortisol', 'acth', 'oh17_progesterone']);
   expect(await opcjeListy(page)).toEqual([['Wbudowane', ['Tarczyca']], ['Twoje pakiety', ['Nadnercza']]]);
   await expect(page.locator('#labPkgContents')).toHaveText('Kortyzol · ACTH · 17-OH-progesteron');

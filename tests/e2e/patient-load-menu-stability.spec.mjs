@@ -290,7 +290,7 @@ test('Gabinet: anulowanie wyboru innej osoby zachowuje niezapisany pomiar i toż
   await menu.getByRole('button', { name: 'Baza pacjentów', exact: true }).click();
   const directory = frame.locator('.vilda-patient-database');
   await expect(directory).toBeVisible();
-  await directory.getByRole('button', {name:'Wróć do strony głównej', exact:true}).click();
+  await directory.getByRole('button', {name:'Wróć do Karty pacjenta', exact:true}).click();
   await expect(directory).toBeHidden();
   expect((await capturePatientLoadState(frame)).patientId).toBe(ids.a);
   await openPatientOverview(frame, ids.b);

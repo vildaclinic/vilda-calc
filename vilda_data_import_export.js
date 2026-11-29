@@ -860,7 +860,7 @@ function getHomeVisitSaveAction(){
 }
 function homeVisitAction(writer, manual){
   const encounter=r.VildaHomeEncounter||writer?.encounter,patientId=mainSessionPatientId();
-  const action={label:"Zapisz wizytę",reason:"Wybierz „Strona główna” w menu, a następnie rozpocznij wizytę lub otwórz wizytę do edycji.",patientId,visitId:null};
+  const action={label:"Zapisz wizytę",reason:"Wybierz „Start” w menu, a następnie rozpocznij wizytę lub otwórz wizytę do edycji.",patientId,visitId:null};
   if(typeof encounter?.canSave!=="function"||typeof encounter.state!=="function")return action;
   action.reason="Aby zapisać dane, rozpocznij wizytę lub otwórz wizytę do edycji.";
   if(!patientId||!encounter.canSave(patientId))return action;
