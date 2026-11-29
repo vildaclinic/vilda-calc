@@ -70,7 +70,10 @@ test('care plans cold offline: native plan, narrative result and future step per
       const url = new URL(response.url());
       if (url.origin === server.origin) served.set(url.pathname + url.search, response.fromServiceWorker());
     });
-    await page.clock.setFixedTime(new Date('2026-10-29T10:00:00+01:00'));
+    // Start on the reminder day. The restored patient session also uses
+    // elapsed wall time before it can accept the next edit after a reload.
+    await page.clock.install({ time: new Date('2026-10-29T10:00:00+01:00') });
+    await page.clock.resume();
     const created = await createFictionalVault(page);
     expect(await page.evaluate(() => fetch(`/__care-offline-probe-${Date.now()}`).then(() => false, () => true))).toBe(true);
     const plan = await mutatePlan(page, created.ids.a, null, 'create', {
