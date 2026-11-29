@@ -1868,7 +1868,18 @@ test('a saved consultation without measurements stays read-only until a new visi
   await choosePatient(frame, 'Antoni');
   const header = frame.locator('#vhomeGabinetHeader');
   await header.getByRole('button', { name: 'Nowa wizyta' }).click();
-  await header.getByRole('button', { name: 'Zapisz wizytę' }).click();
+  const save = header.getByRole('button', { name: 'Zapisz wizytę' });
+  await expect(save).toBeDisabled();
+  // A consultation can document a clinical assessment without an anthropometric
+  // measurement. The empty draft becomes manually saveable after acceptance.
+  await header.getByRole('tab', { name: 'Analiza', exact: true }).click();
+  await frame.locator('#tannerToggleBtn').click();
+  const assessment = frame.getByRole('dialog', { name: 'Dane pokwitaniowe', exact: true });
+  await assessment.locator('[data-puberty-select-axis="G"]').selectOption('3');
+  await assessment.getByRole('button', { name: 'Zastosuj dane pokwitaniowe', exact: true }).click();
+  await expect(frame.locator('#height')).toHaveValue('');
+  await expect(frame.locator('#weight')).toHaveValue('');
+  await save.click();
   await expect(header.getByRole('button', { name: 'Nowa wizyta' })).toBeVisible();
   const decision = () => frame.evaluate(() => {
     const state = window.VildaSaveStatusIndicator.getCurrentDecision();
@@ -1877,10 +1888,11 @@ test('a saved consultation without measurements stays read-only until a new visi
   await expect.poll(decision).toBe('saved');
   const persisted = await frame.evaluate(async id => {
     const [latest] = await window.VildaVault.getPatientVisits(id);
-    return { date: latest.clinicalDateISO, measured: latest.payload.user.measuredAtISO || null };
+    return { date: latest.clinicalDateISO, measured: latest.payload.user.measuredAtISO || null, stage: latest.payload.user.pubertyAssessment?.observations.G?.stage };
   }, ids.a);
   expect(persisted.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   expect(persisted.measured).toBeNull();
+  expect(persisted.stage).toBe(3);
 
   await header.getByRole('tab', { name: 'Analiza', exact: true }).click();
   const weight = frame.locator('#weight');
