@@ -121,6 +121,17 @@ async function browserBackInApp(page) {
 }
 
 test('selected patient: future matters, history, plans and new reminders stay scoped while the bell stays global', async ({ page }) => {
+  page.on('console',msg=>{if(msg.text().startsWith('HIST '))console.log(msg.text())});
+  await page.route(/vilda_home_dialog_history\.js/,async route=>{
+    const ans=await route.fetch();let src=await ans.text();const trace="function T(k,e){console.log('HIST '+JSON.stringify({k,p:location.pathname,i:window.navigation?.currentEntry?.index,t:e?.token||e||null,g:e?.group?Object.keys(e.group).slice(0,4):[],dst:token(w.history.state),transition,top:top()?.token,pending:pending.map(e=>e.token),stack:new Error().stack.split('\\n').slice(2,7)}));}";
+    src=src.replace('  function commit(entry) {',trace+'\n  function commit(entry) { T("commit",entry);');
+    src=src.replace('  function release(entry, retire) {','  function release(entry, retire) { T(retire?"retire":"release",entry);');
+    src=src.replace('    w.history.go(-count);','    T("go-"+count); w.history.go(-count);');
+    src=src.replace('  function pop(event) {','  function pop(event) { T("pop");');
+    src=src.replace('    function enter()', '    function enter()');
+    src=src.replace('      enter: function () {','      enter: function () { T("enter",entry);');
+    await route.fulfill({response:ans,body:src});
+  });
   const { frame, ids, notes, planIds, planReminders, futureDate, card } = await setup(page, { plans: true });
   await expect(frame.locator('#remindersInline')).toHaveCount(1);
   await expect(frame.locator('#vhomePatientRemindersSlot #remindersInline')).toHaveAttribute('data-home-reminders-presentation', 'true');
