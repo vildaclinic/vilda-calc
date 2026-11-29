@@ -10,6 +10,13 @@ async function openHistoryFromHeader(header) {
   await header.getByRole('tab', { name: 'Historia wizyt', exact: true }).click();
 }
 
+async function recordTannerGenitalStage(frame, stage) {
+  await frame.locator('#tannerToggleBtn').click();
+  const assessment = frame.getByRole('dialog', { name: 'Dane pokwitaniowe', exact: true });
+  await assessment.locator('[data-puberty-select-axis="G"]').selectOption(String(stage));
+  await assessment.getByRole('button', { name: 'Zastosuj dane pokwitaniowe', exact: true }).click();
+}
+
 async function returnFromHistory(frame, header, name) {
   const tokens = await frame.evaluate(() => window.history.state?.vildaHomeDialogStack?.tokens || []);
   const tab = header.getByRole('tab', { name, exact: true });
@@ -1578,7 +1585,14 @@ test('browsing visit history from Analysis on a phone preserves the open visit a
   await expect(frame.locator('#height')).toBeEditable();
   await expect(frame.locator('#weight')).toBeEditable();
   expect(await savedVisits()).toEqual(archived);
-  await header.getByRole('button', { name: 'Zapisz wizytę', exact: true }).click();
+  const save = header.getByRole('button', { name: 'Zapisz wizytę', exact: true });
+  await expect(save).toBeDisabled();
+  expect(await frame.evaluate(id => window.VildaHomeEncounter.save(id), ids.a)).toBe(false);
+  expect(await savedVisits()).toEqual(archived);
+  await recordTannerGenitalStage(frame, 3);
+  await expect(save).toBeEnabled();
+  expect(await savedVisits()).toEqual(archived);
+  await save.click();
   await expect.poll(() => frame.evaluate(id => window.VildaHomeEncounter.state(id).mode, ids.a)).toBe('browse');
   const saved = await savedVisits();
   expect(saved.snapshots).toHaveLength(archived.snapshots.length + 1);
@@ -1589,6 +1603,7 @@ test('browsing visit history from Analysis on a phone preserves the open visit a
   expect(fresh[0].payload.user.height).toBeNull();
   expect(fresh[0].payload.user.weight).toBeNull();
   expect(fresh[0].payload.user.measuredAtISO ?? null).toBeNull();
+  expect(fresh[0].payload.user.pubertyAssessment.observations.G.stage).toBe(3);
 });
 
 test('a new note in Overview keeps the active encounter and an independent clinical date', async ({ page }) => {
@@ -1873,10 +1888,7 @@ test('a saved consultation without measurements stays read-only until a new visi
   // A consultation can document a clinical assessment without an anthropometric
   // measurement. The empty draft becomes manually saveable after acceptance.
   await header.getByRole('tab', { name: 'Analiza', exact: true }).click();
-  await frame.locator('#tannerToggleBtn').click();
-  const assessment = frame.getByRole('dialog', { name: 'Dane pokwitaniowe', exact: true });
-  await assessment.locator('[data-puberty-select-axis="G"]').selectOption('3');
-  await assessment.getByRole('button', { name: 'Zastosuj dane pokwitaniowe', exact: true }).click();
+  await recordTannerGenitalStage(frame, 3);
   await expect(frame.locator('#height')).toHaveValue('');
   await expect(frame.locator('#weight')).toHaveValue('');
   await save.click();
