@@ -156,17 +156,37 @@ test('D: wiersz, który przestaje być wierszem punktu, wraca do edycji; ręczne
   test.setTimeout(120_000);
   await otworz(page);
   await pacjentkaZPunktem(page);
-  // Zdjęcie tożsamości punktu z lustra (droga obronna: element wiersza użyty ponownie jako ręczny).
-  await page.evaluate((id) => {
-    const t = document.querySelector(`#intakeMeasurements .measure-row-intake[data-gh-id="${id}"]`);
-    t.setAttribute('data-gh-marker-test', '1');
-    t.removeAttribute('data-gh-id');
-    t.removeAttribute('data-gh-sync');
-  }, PUNKT.id);
-  const byly = page.locator('#intakeMeasurements .measure-row-intake[data-gh-marker-test="1"]');
-  for (const s of POLA_TABELI) await expect(byly.locator(s), s).toBeEditable();
-  await expect(byly.locator('.remove-intake-row')).toBeEnabled();
-  await expect(byly.locator('.intake-ht')).not.toHaveClass(/vild-pole-z-kartoteki/);
+  // U starszego lustra może zabraknąć znaczników mimo zgodności wartości z punktem.
+  // Parowanie rozpoznaje to samo źródło i blokuje ten sam element ponownie.
+  await lustroGh(page).evaluate(row => {
+    row.setAttribute('data-gh-marker-test', '1');
+    row.removeAttribute('data-gh-id');
+    row.removeAttribute('data-gh-sync');
+    window.vildaEnsureAdvancedIntakePairing();
+  });
+  const wiersz = page.locator('#intakeMeasurements [data-gh-marker-test="1"]');
+  await expect(wiersz).toHaveAttribute('data-gh-id', PUNKT.id);
+  for (const s of POLA_TABELI) await expect(wiersz.locator(s), s).toHaveJSProperty('readOnly', true);
+  await expect(wiersz.locator('.remove-intake-row')).toBeDisabled();
+
+  // Odtworzenie innego, ręcznego pomiaru w tym samym elemencie. Kolejne
+  // parowanie z istniejącym punktem GH musi zostawić te wartości i zdjąć blokadę.
+  const pomiarReczny = ['12', '3', '134.2', '39'];
+  await wiersz.evaluate((row, { pola, pomiar }) => {
+    pola.forEach((selektor, i) => { row.querySelector(selektor).value = pomiar[i]; });
+    row.removeAttribute('data-gh-id');
+    row.removeAttribute('data-gh-sync');
+    window.vildaEnsureAdvancedIntakePairing();
+  }, { pola: POLA_TABELI, pomiar: pomiarReczny });
+  await expect(wiersz).not.toHaveAttribute('data-gh-id');
+  for (const [i, s] of POLA_TABELI.entries()) {
+    await expect(wiersz.locator(s), s).toBeEditable();
+    await expect(wiersz.locator(s), s).toHaveValue(pomiarReczny[i]);
+  }
+  await expect(wiersz.locator('.remove-intake-row')).toBeEnabled();
+  await expect(wiersz.locator('.intake-ht')).not.toHaveClass(/vild-pole-z-kartoteki/);
+  await expect(wierszGhKarty(page).locator('.adv-height')).toHaveValue('139.9');
+  await expect(wierszGhKarty(page).locator('.adv-height')).toBeDisabled();
 
   // Usunięcie punktu w pamięci modułu (tak jak robi to monitor) i ponowny import: zostają tylko wiersze ręczne.
   await page.evaluate(() => {
@@ -176,5 +196,6 @@ test('D: wiersz, który przestaje być wierszem punktu, wraca do edycji; ręczne
   await page.evaluate(() => window.importTherapyPointsToAdvancedGrowth());
   await expect(wierszGhKarty(page)).toHaveCount(0);
   const reczny = wierszRecznyKarty(page);
+  await expect(reczny.locator('.adv-height')).toHaveValue('123.9');
   for (const s of POLA_KARTY) await expect(reczny.locator(s), s).toBeEditable();
 });
