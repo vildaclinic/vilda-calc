@@ -16393,6 +16393,25 @@ Akceptacja funkcjonalnego wpływu i publikacja pozostają decyzją właściciela
 
 ### P-DOB-WYNIK-ODTWORZENIE — główny wynik po zakończeniu odtwarzania dokładnego wieku, 2026-10-23
 
+**Uzupełnienie z 2026-11-29. Zapis analiz wzrostowych.** Na koncie podstawowym
+lekarz mógł odtworzyć pomiar, od razu zapisać wizytę i utrwalić w polu
+`advanced.data.blum.heightSds` wartość obliczoną jeszcze z pełnych miesięcy.
+Odczyt dnia pomiaru był już gotowy. Po końcowym zdarzeniu `vilda:dob-restored`
+główny kalkulator sprawdza, czy wynik analizy wzrastania odpowiada bieżącym
+polom pacjenta. W razie rozbieżności od razu uruchamia istniejące przeliczenie.
+Zmiana dotyczy kolejności aktualizacji oraz wartości dostępnej do zapisu
+i eksportu. Wzór SDS, tabele odniesienia i kryteria zastosowania metody
+Bluma pozostają takie jak w P-SDS-1 i w tej sekcji.
+
+Fikcyjny chłopiec o wzroście 158 cm, urodzony 17.06.2013 i zmierzony 17.06.2026,
+ma 4748 dób życia. Produkcyjny silnik OLAF dla 4748 / 30,4375 miesiąca daje
+SDS −0,2686797329492419. Drugi fikcyjny chłopiec bez daty urodzenia,
+z ręcznie podanym wiekiem 13 lat i 0 miesięcy oraz tym samym wzrostem i dniem
+pomiaru, otrzymuje dla 156 miesięcy SDS −0,26927439726082497. W obu przypadkach
+metoda Bluma zwraca `not-short-stature`. Test `compact-start-autocomplete.spec.mjs`
+sprawdza pełny odcisk dokumentacji przed zmianą szerokości i po niej oraz
+pierwszy rzeczywisty zapis do sejfu po wybraniu każdego z obu pacjentów.
+
 **Potwierdzone zgłoszenie, odrębne od audytu klirensu.** W dwóch nieudanych próbach
 R1/G4 w [CI 39855225607](https://github.com/vildaclinic/vilda-calc/actions/runs/39855225607)
 (artefakt 12460957294) przed F5 widoczny był 29. centyl wzrostu, po F5 — 30.,

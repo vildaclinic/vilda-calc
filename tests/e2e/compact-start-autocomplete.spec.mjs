@@ -2,7 +2,7 @@ import { test as gabinetTest } from '@playwright/test';
 import { expect, test } from '../support/test-czas.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
-import { clinicalFingerprint, createFictionalVault, readyForPatient } from '../support/centile-live-fixture.mjs';
+import { clinicalFingerprint, createFictionalVault, fictionalPatient, loadPatient, readyForPatient } from '../support/centile-live-fixture.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 test.setTimeout(150_000);
@@ -150,3 +150,49 @@ for (const width of [390, 1024]) {
     });
   }
 }
+
+test('konto podstawowe zapisuje SDS z wieku odtworzonej wizyty od razu po wyborze pacjenta', async ({ page }) => {
+  const a = fictionalPatient();
+  const b = fictionalPatient({ firstName: 'Bartosz' });
+  delete b.user.dobISO;
+  const { ids } = await createFictionalVault(page, { pro: false, waitForAccountReadyBeforeReload: true }, { a, b });
+  await page.reload({ waitUntil: 'load' });
+  await readyForPatient(page);
+  const snapshots = id => page.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots, id);
+  const originalA = await snapshots(ids.a), originalB = await snapshots(ids.b);
+
+  async function restoreAndSave(id, clear = false) {
+    await loadPatient(page, id, 'restore', { clear });
+    await page.waitForFunction(() => window.VildaDataImportExport.getSaveReadiness().ready);
+    return page.evaluate(async () => {
+      const exactAge = window.VildaDobAge.readExactAge();
+      const current = window.collectUserData();
+      const saved = await window.saveUserData();
+      return { exactAge, exported: current.advanced.data.blum, saved: saved?.advanced?.data?.blum };
+    });
+  }
+  const first = await restoreAndSave(ids.a);
+  expect(first.exactAge).toMatchObject({ totalMonths: 156, days: 4748 });
+  const dated = { reason: 'not-short-stature', heightSds: -0.2686797329492419 };
+  expect(first.exported).toMatchObject(dated);
+  expect(first.saved).toMatchObject(dated);
+  const savedA = await snapshots(ids.a);
+  expect(savedA.slice(1)).toEqual(originalA);
+  expect(savedA[0].payload).toMatchObject({ visit: { patientId: ids.a }, user: {
+    firstName: 'Antoni', age: 13, dobISO: '2013-06-17', measuredAtISO: '2026-06-17'
+  }, advanced: { data: { blum: dated } } });
+  expect(await snapshots(ids.b)).toEqual(originalB);
+
+  const second = await restoreAndSave(ids.b, true);
+  expect(second.exactAge).toBeNull();
+  const manual = { reason: 'not-short-stature', heightSds: -0.26927439726082497 };
+  expect(second.exported).toMatchObject(manual);
+  expect(second.saved).toMatchObject(manual);
+  const savedB = await snapshots(ids.b);
+  expect(savedB.slice(1)).toEqual(originalB);
+  expect(savedB[0].payload).toMatchObject({ visit: { patientId: ids.b }, user: {
+    firstName: 'Bartosz', age: 13, ageMonths: 0, measuredAtISO: '2026-06-17'
+  }, advanced: { data: { blum: manual } } });
+  expect(savedB[0].payload.user.dobISO).toBeFalsy();
+  expect(await snapshots(ids.a)).toEqual(savedA);
+});

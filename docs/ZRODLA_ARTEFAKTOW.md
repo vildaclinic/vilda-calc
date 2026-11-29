@@ -4,6 +4,14 @@ Stan na 2026-09-29 (`audyt` `d79d9d8`). Ustalenia z przeglądu pełnej historii 
 
 ## Gabinet jako zwykłe wejście, PR 2
 
+W `app.js` jawny nasłuch `vilda:dob-restored` należy do głównego kalkulatora.
+Po przyjęciu daty porównuje SDS z wynikiem `calcPercentileStats` dla aktualnych
+pól. Rozbieżność usuwa synchronicznie przez `calculateGrowthAdvanced`, zanim
+można wyeksportować lub zapisać wizytę. Uzupełnienie P-DOB-WYNIK-ODTWORZENIE
+w `docs/clinical/ALGORITHMS.md` zawiera wejścia datowe, wyniki i źródła wieku.
+Przypadki z datą urodzenia i z ręcznie podanym wiekiem są w
+`tests/e2e/compact-start-autocomplete.spec.mjs`.
+
 Prefill danych urodzeniowych w `sga_birth_module.js` korzysta z tego samego
 odczytu kartoteki albo wybranej wizyty co `vilda_perinatal_source.js`. Łatka
 obejmuje wybór źródła w funkcji `de`. Przypadki konta podstawowego, starszego

@@ -463,4 +463,14 @@ typeof window<"u"&&(window.VildaWzrostLMS=Object.freeze({LMS_INFANT_HEIGHT_BOYS,
  * To aktualizacja widoku, bez zdarzeń input/change oznaczających edycję pomiaru. */
 document.addEventListener('vilda:dob-restored', function () {
   update();
+  const growth = window.advancedGrowthData;
+  if (!growth?.blum) return;
+  const height = parseFloat(document.getElementById('height')?.value);
+  const age = getAgeDecimal(), sex = document.getElementById('sex')?.value;
+  if (!Number.isFinite(height) || !Number.isFinite(age) || !sex) return;
+  const reference = calcPercentileStats(height, sex, age, 'HT');
+  if (Number.isFinite(reference?.sd) && growth.blum.heightSds !== reference.sd) {
+    // Odświeżamy pochodny wynik bieżącej wizyty bez zlecania zapisu formularza.
+    calculateGrowthAdvanced({ vildaPersistScheduleSave: function () {} });
+  }
 });
