@@ -1,0 +1,168 @@
+{
+  "source": "ee2c439660d4911494e8f99da0052a5cd1508430, tests/support/centile-live-fixture.mjs and tests/e2e/home-entry-rollout.spec.mjs",
+  "password": "E2e#SiatkaNowyPomiar!2026",
+  "label": "Fikcyjny sejf testu panelu siatek",
+  "input": [
+    {
+      "version": 1,
+      "name": "Fikcyjny Antoni",
+      "user": {
+        "lastName": "Fikcyjny",
+        "firstName": "Antoni",
+        "sex": "M",
+        "age": 13,
+        "ageMonths": 0,
+        "height": 158,
+        "weight": 46,
+        "dobISO": "2013-06-17",
+        "measuredAtISO": "2026-06-17"
+      },
+      "advanced": {
+        "name": "Fikcyjny Antoni",
+        "motherHeight": 165,
+        "fatherHeight": 180,
+        "data": {
+          "name": "Fikcyjny Antoni",
+          "sex": "M",
+          "currentAgeMonths": 156,
+          "currentHeight": 158,
+          "currentWeight": 46,
+          "motherHeight": 165,
+          "fatherHeight": 180,
+          "measurements": [
+            {
+              "ageMonths": 84,
+              "height": 123.6,
+              "weight": 23.9
+            },
+            {
+              "ageMonths": 108,
+              "height": 135,
+              "weight": 29.9
+            },
+            {
+              "ageMonths": 120,
+              "height": 141,
+              "weight": 33
+            },
+            {
+              "ageMonths": 144,
+              "height": 153,
+              "weight": 40
+            }
+          ]
+        }
+      },
+      "zscore": {
+        "resultsMode": true,
+        "dataSource": "OLAF"
+      },
+      "chartCreator": {
+        "growth": {
+          "version": 1,
+          "shared": {},
+          "layout": {
+            "height": {},
+            "weight": {}
+          },
+          "free": {
+            "height": [
+              {
+                "id": 901,
+                "ageMonths": 108,
+                "value": 135,
+                "txt": "E2E-LIVE-A",
+                "arrow": false
+              }
+            ],
+            "weight": []
+          }
+        }
+      }
+    },
+    {
+      "version": 1,
+      "name": "Fikcyjny Beata",
+      "user": {
+        "lastName": "Fikcyjny",
+        "firstName": "Beata",
+        "sex": "F",
+        "age": 12,
+        "ageMonths": 0,
+        "height": 150,
+        "weight": 41,
+        "dobISO": "2014-06-17",
+        "measuredAtISO": "2026-06-17"
+      },
+      "advanced": {
+        "name": "Fikcyjny Beata",
+        "motherHeight": 165,
+        "fatherHeight": 180,
+        "data": {
+          "name": "Fikcyjny Beata",
+          "sex": "F",
+          "currentAgeMonths": 144,
+          "currentHeight": 150,
+          "currentWeight": 41,
+          "motherHeight": 165,
+          "fatherHeight": 180,
+          "measurements": [
+            {
+              "ageMonths": 84,
+              "height": 123.6,
+              "weight": 23.9
+            },
+            {
+              "ageMonths": 108,
+              "height": 135,
+              "weight": 29.9
+            },
+            {
+              "ageMonths": 120,
+              "height": 141,
+              "weight": 33
+            },
+            {
+              "ageMonths": 144,
+              "height": 153,
+              "weight": 40
+            }
+          ]
+        }
+      },
+      "zscore": {
+        "resultsMode": true,
+        "dataSource": "OLAF"
+      },
+      "chartCreator": {
+        "growth": {
+          "version": 1,
+          "shared": {},
+          "layout": {
+            "height": {},
+            "weight": {}
+          },
+          "free": {
+            "height": [
+              {
+                "id": 901,
+                "ageMonths": 108,
+                "value": 135,
+                "txt": "E2E-LIVE-B",
+                "arrow": false
+              }
+            ],
+            "weight": []
+          }
+        }
+      }
+    }
+  ],
+  "login_selectors": {
+    "root": "#vilda-auth-ui-root",
+    "account": ".vilda-auth-user-card",
+    "label": "Fikcyjny sejf testu panelu siatek",
+    "password": "input[type=password]",
+    "submit": "Zaloguj się"
+  }
+}

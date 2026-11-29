@@ -1,32 +1,49 @@
 name: Zwykłe systemowe Safari po ponownym uruchomieniu
-run-name: Systemowe Safari, LaunchServices, zimny start prywatnego profilu
+run-name: Pełny odbiór zwykłego Safari z zimnym startem · 90e0682e
 on: workflow_dispatch
 permissions:
   contents: read
 jobs:
-  proces:
+  kartoteki:
     runs-on: macos-15
-    timeout-minutes: 8
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: pomiar-safari
+          ref: 90e0682e6ef93586b0486c31a1a8cd8a311b8e27
+          path: kandydat
           persist-credentials: false
-      - name: Przygotuj identyfikację zwykłego procesu Safari
+      - uses: actions/checkout@v4
+        with:
+          ref: b401713f8d66f9993b510f325614f47914f11618
+          path: poprzedni
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: pomiar-safari
+          path: pomiar
+          persist-credentials: false
+      - name: Przygotuj identyfikację zwykłego procesu i natywne zdarzenia interfejsu
         shell: bash
         run: |
           mkdir -p dowody
-          git rev-parse HEAD > dowody/checkout-pomiar.txt
-          sw_vers > dowody/system.txt
-          xcrun swiftc pomiar-safari/proces.swift -o "$RUNNER_TEMP/safari-proces"
-      - name: Sprawdź odczyt 33 bajtów po wyłączeniu originu i ponownym uruchomieniu Safari
+          git -C kandydat rev-parse HEAD | tee dowody/checkout-pr2.txt
+          git -C poprzedni rev-parse HEAD | tee dowody/checkout-pr1.txt
+          git -C pomiar rev-parse HEAD | tee dowody/checkout-pomiar.txt
+          test "$(cat dowody/checkout-pr2.txt)" = 90e0682e6ef93586b0486c31a1a8cd8a311b8e27
+          test "$(cat dowody/checkout-pr1.txt)" = b401713f8d66f9993b510f325614f47914f11618
+          test "$(cat dowody/checkout-pomiar.txt)" = "$GITHUB_SHA"
+          sw_vers | tee dowody/system.txt
+          xcrun swiftc pomiar/pomiar-safari/proces.swift -o "$RUNNER_TEMP/safari-proces"
+          xcrun swiftc pomiar/pomiar-safari/interfejs.swift -o "$RUNNER_TEMP/safari-interfejs"
+      - name: Sprawdź prawdziwą kartę, systemowe odświeżenie, nowy proces, login i rollback
         shell: bash
         run: |
-          OUTPUT="$GITHUB_WORKSPACE/dowody" SAFARI_HELPER="$RUNNER_TEMP/safari-proces" node pomiar-safari/proba.mjs 2>&1 | tee dowody/przebieg.log
-      - name: Zachowaj wynik, PID, wersje oraz kontrole
+          SAFARI_HELPER="$RUNNER_TEMP/safari-proces" SAFARI_AX="$RUNNER_TEMP/safari-interfejs" node pomiar/pomiar-safari/pelny.mjs 2>&1 | tee dowody/przebieg.log
+      - name: Zachowaj oryginalne syntetyczne dane i stany systemowej przeglądarki
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: safari-zwykly-profil
+          name: pelny-zwykly-safari-90e0682e
           path: dowody
           retention-days: 7
