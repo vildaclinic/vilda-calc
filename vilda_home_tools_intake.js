@@ -25,8 +25,11 @@
     const locked = node.dataset.locked === 'true';
     const syncId = node.dataset.advIntakeSyncId || null;
     const advanced = syncId && w._findAdvRowBySyncId?.(syncId);
-    const ghId = node.getAttribute('data-gh-id') || advanced?.getAttribute('data-gh-id') || null;
-    const gh = !!ghId || node.getAttribute('data-gh-sync') === 'true' || advanced?.getAttribute('data-gh-sync') === 'true';
+    // A legacy positional syncId can temporarily refer to a different manual
+    // measurement. Only the native twin or a confirmed matching point owns GH.
+    const ghTwin = advanced && w.VildaAdvancedGrowth?.matchesAdvancedIntakeMeasurement?.(advanced, node) ? advanced : null;
+    const ghId = node.getAttribute('data-gh-id') || ghTwin?.getAttribute('data-gh-id') || null;
+    const gh = !!ghId || node.getAttribute('data-gh-sync') === 'true' || ghTwin?.getAttribute('data-gh-sync') === 'true';
     const values = Object.fromEntries(fields.map(([key, className]) => [key, fieldControl(node, className).value]));
     return { id: rowIds.get(node), locked, gh, ghId, syncId, values };
   }

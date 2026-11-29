@@ -396,10 +396,17 @@ async function punktWSzybkiejSciezce(page) {
   }
   await page.locator('#weight').blur();
   expect(await znacznik(page)).toBeNull();
-  await page.evaluate(points => {
-    window.VildaGhPunkty.zapisz(points);
+  // The blank rapid form completes an async clear. The synthetic points
+  // belong to the new form and must reach its live GH import, as in DocPro.
+  await page.waitForFunction(() => !window.isGhAdvancedImportSuppressed()
+    && !window.VildaPersistence.isAutosaveSuppressed());
+  const acknowledged = await page.evaluate(points => {
+    const receipt = window.VildaGhPunkty.zapisz(points);
     window.importTherapyPointsToAdvancedGrowth();
+    return receipt.modul;
   }, [P1, P2]);
+  expect(acknowledged).toBe(true);
+  await expect.poll(() => wiersze(page)).toEqual(['GH 8/0', 'GH 8/6']);
   let dialog = await otworzPomiaryWzrostu(page);
   await dialog.locator('[data-growth-add]').click();
   const row = dialog.locator('[data-growth-row^="new-"]').last();

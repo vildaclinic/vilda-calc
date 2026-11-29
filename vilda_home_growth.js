@@ -54,6 +54,9 @@
   }
   function rows() { return Array.from(byId('advMeasurements').querySelectorAll('.measure-row')); }
   function protectedRow(node) { return !!(node.getAttribute('data-gh-id') || node.getAttribute('data-gh-sync') === 'true'); }
+  function emptyHistoryValues(values) {
+    return values.every(function (v, i) { return v === '' || i === 1 && v === '0'; });
+  }
   function rowValues(node) {
     return historyFields.map(function (entry) { return node.querySelector(entry[0]).value; });
   }
@@ -560,8 +563,18 @@
     add.addEventListener('click', function () {
       if (measurementsReadOnly()) return;
       if (!stillOwned()) { close(true); return; }
-      var row = { key: 'new-' + (++sequence), node: null, values: ['', '0', '', '', ''], protected: false };
-      draft.rows.push(row); renderRows(); refreshFooter();
+      // The native table starts with an editable placeholder already paired
+      // with intake. Reuse that pair when the user adds their first measurement.
+      var row = draft.rows.find(function (entry) {
+        return entry.node && !entry.protected && entry.key === key(entry.node)
+          && emptyHistoryValues(entry.values) && emptyHistoryValues(rowValues(entry.node));
+      });
+      if (!row) {
+        row = { node: null, values: ['', '0', '', '', ''], protected: false };
+        draft.rows.push(row);
+      }
+      row.key = 'new-' + (++sequence);
+      renderRows(); refreshFooter();
       list.querySelector('[data-growth-row="' + row.key + '"] input').focus();
     });
     renderRows();

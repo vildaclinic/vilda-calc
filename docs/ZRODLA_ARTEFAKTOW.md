@@ -4169,3 +4169,10 @@ Przypadki Gabinetu w `tests/e2e/historia-pomiarow-zwijanie.spec.mjs` odtwarzają
 ## Gabinet, dziennik masy i otwarcie cyklu w DocPro
 
 W plikach `vilda_home_comparison_clinical.js` i `vilda_home_visit_comparison.js` źródłem opisów masy od pacjenta jest `VildaDziennikOtylosci` w `vilda_cykle_leczenia.js`, zgodnie z makietą z 20 listopada 2026 i przypadkiem ST-3. W `gh_therapy_monitor.js` przywrócono opisaną w SK-3 decyzję lekarza przy otwieraniu nowego cyklu z karty pacjenta w DocPro. Punktem wyjścia dla obu zmian jest kod publiczny PR 2 w rewizji `6c074aa6`.
+
+### Powiązania pomiarów GH i spożycia w Gabinecie (2026-11-29)
+
+Funkcja `retainManualMeasurementPairs` w wykonywanym bezpośrednio `vilda_advanced_growth.js`
+korzysta z natywnego identyfikatora synchronizacji `ee` oraz porównania pomiaru `Ggh2`.
+Czytelne źródła edytorów to `vilda_home_growth.js` i `vilda_home_tools_intake.js`.
+Przebieg częściowego importu sprawdzają `gh-tozsamosc-parowanie.test.mjs` i `gh-tozsamosc-spozycie.spec.mjs`.

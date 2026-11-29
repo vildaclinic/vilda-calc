@@ -106,6 +106,9 @@ test('lustro punktu terapii niesie tożsamość: po F5 zostaje ze znacznikiem, p
   // (2) zapis do sejfu i F5 — lustro wraca ze swoją tożsamością, punkt ze znacznikiem, żadnych bliźniaków
   const saved = await saveVisit(page, page, patientId);
   expect(saved.payload.ghTherapyPoints).toEqual([PUNKT_GH]);
+  expect(saved.payload.intake.history.map(({ ageMonths, height, weight }) => [ageMonths, height, weight])).toEqual([
+    [132, 123.9, 35], [157, 139.9, 45], [168, 148.5, 50.5],
+  ]);
   await expect.poll(() => page.evaluate(async () => (await window.VildaVault.listPatients()).length), { message: 'sejf ma zapisanego pacjenta' }).toBe(1);
   await page.waitForTimeout(2500);
   await page.reload({ waitUntil: 'load' });
@@ -116,6 +119,20 @@ test('lustro punktu terapii niesie tożsamość: po F5 zostaje ze znacznikiem, p
   expect(await wierszeAdv(page), 'po F5: wiersz ręczny i JEDEN punkt ze znacznikiem').toEqual([RECZNY_ADV, PUNKT_ADV]);
   expect((await wierszeSpozycia(page)).filter((r) => !r.locked), 'po F5: lustro ze znacznikiem, bez dubli').toEqual([RECZNY_SPOZ, LUSTRO_SPOZ]);
   expect(await flagi(page), 'po odtworzeniu stanu flagi opadły').toEqual([false, false, false]);
+
+  // The visible intake calculator must identify the same rows after a reload.
+  await page.locator('#vhomeGabinetHeader').getByRole('tab', { name: 'Analiza', exact: true }).click();
+  const tools = page.locator('#vhomeOtherToolsToggle');
+  if (await tools.getAttribute('aria-expanded') === 'false') await tools.click();
+  await page.locator('[data-home-tool="intake"]').click();
+  const calculator = page.locator('#vhomeToolDialog').frameLocator('iframe[data-home-tool-draft]');
+  const manualHeight = calculator.getByRole('group', { name: 'Pomiar historyczny', exact: true }).locator('.intake-ht');
+  const ghHeight = calculator.getByRole('group', { name: 'Pomiar z leczenia GH', exact: true }).locator('.intake-ht');
+  await expect(manualHeight).toHaveValue('123.9');
+  await expect(manualHeight).toBeEditable();
+  await expect(ghHeight).toHaveValue('139.9');
+  await expect(ghHeight).toBeDisabled();
+  await page.locator('#vhomeToolDialog .vhome-dialog-cancel').click();
 
   // (3) punkt usunięty w monitorze terapii: znika z tabeli zaawansowanej BEZ wiersza-ducha 139,9
   //     (dotąd parowanie dorabiało go z lustra jako wiersz „ręczny"), a lustro znika razem z nim

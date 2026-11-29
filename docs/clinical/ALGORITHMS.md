@@ -36874,6 +36874,14 @@ miało zdjąć flagi `__vildaSuspendAdvIntakeSync`, `__vildaSuspendGrowthHistory
 i dopiąć parowanie zaawansowane↔spożycie, ma działać; (2) wiersz spożycia będący lustrem punktu terapii GH ma nieść
 tożsamość punktu, żeby parowanie nie mogło z niego dorobić wiersza „ręcznego”.
 
+**Gabinet, import pojedynczej listy GH (2026-11-29).** Po usunięciu pustego wiersza tylko z jednej tabeli
+ręczny pomiar zachowuje swoje powiązanie, jeśli obie tabele potwierdzają unikatowy identyfikator synchronizacji
+i zgodne wartości pomiaru. Dodanie pierwszego pomiaru w Gabinecie wykorzystuje już przygotowany pusty wiersz.
+W kalkulatorze spożycia przyznanie etykiety leczenia na podstawie powiązania wymaga zgodności pomiaru.
+Przykład fikcyjny: ręczny pomiar 123,9 cm i 35 kg w wieku 11 lat oraz punkt GH 139,9 cm i 45 kg
+w wieku 13 lat i 1 miesiąca tworzą dwie pozycje w historii spożycia. Usunięcie punktu pozostawia
+ręczny pomiar 123,9 cm. Źródłem wieku, wzrostu i masy pozostają wprowadzone pomiary.
+
 **Co ustalono przed kodowaniem (haki na DOM, prawdziwa strona, dane fikcyjne).** Po włączeniu samego odroczenia (na
 racie 1) zestawy `gh-punkty-po-wczytaniu`, `gh-punkt-a-reczny-wiersz` i `gh-znacznik-po-f5` są zielone — rata 1 usunęła
 źródło bliźniaka na tych ścieżkach. Czerwieni się natomiast `odtworz-zapisany-stan-wyscig` („Odtwórz zapis” w trakcie

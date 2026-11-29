@@ -81,8 +81,27 @@ export async function openVisitAnalysis(frame, choice, visitId) {
       window.VildaSaveStatusIndicator.getCurrentDecision().ready &&
       !window.VildaDataImportExport.getPatientLoadPresentation();
   });
+  async function selectHistoryVisit(id) {
+    await header.getByRole('tab', { name: 'Historia wizyt', exact: true }).click();
+    const history = frame.locator('#vhomeVisitHistory');
+    await history.getByRole('button', { name: 'Lista', exact: true }).click();
+    const visits = history.locator('.vhs-list button[data-visit-id]');
+    // The list is ordered newest first, even when several visits share a date.
+    const selected = id ? visits.and(history.locator(`[data-visit-id="${id}"]`)) : visits.first();
+    const selectedId = await selected.getAttribute('data-visit-id');
+    await selected.click();
+    return selectedId;
+  }
   if (choice === 'new') {
-    await header.getByRole('button', { name: 'Nowa wizyta', exact: true }).click();
+    const editing = await frame.evaluate(id => window.VildaHomeEncounter.state(id).mode === 'edit', patientId);
+    if (editing) {
+      // Reopening an active edit from the directory preserves it. The history
+      // detail offers a new visit and presents the usual unsaved-data guard.
+      await selectHistoryVisit(visitId);
+      await frame.locator('#vhomeVisitDetail').getByRole('button', { name: 'Rozpocznij nową wizytę', exact: true }).click();
+    } else {
+      await header.getByRole('button', { name: 'Nowa wizyta', exact: true }).click();
+    }
   } else if (choice === 'restore') {
     // The directory normally opens the latest saved visit read-only. Its
     // versioned Edit action avoids rendering the same visit twice. An
@@ -99,14 +118,7 @@ export async function openVisitAnalysis(frame, choice, visitId) {
       await header.getByRole('button', { name: 'Opcje', exact: true }).click();
       await header.locator('[data-edit-visit]').click();
     } else {
-      await header.getByRole('tab', { name: 'Historia wizyt', exact: true }).click();
-      const history = frame.locator('#vhomeVisitHistory');
-      await history.getByRole('button', { name: 'Lista', exact: true }).click();
-      const visits = history.locator('.vhs-list button[data-visit-id]');
-      // The list is ordered newest first, even when several visits share a date.
-      const selected = visitId ? visits.and(history.locator(`[data-visit-id="${visitId}"]`)) : visits.first();
-      selectedVisitId = await selected.getAttribute('data-visit-id');
-      await selected.click();
+      selectedVisitId = await selectHistoryVisit(visitId);
       await frame.locator('#vhomeVisitDetail').getByRole('button', { name: 'Edytuj wizytę', exact: true }).click();
     }
   } else {

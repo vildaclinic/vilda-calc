@@ -137,6 +137,25 @@ describe('P-GH-TOZSAMOSC rata 2 — parowanie zaawansowane↔spożycie zna tożs
     expect(sync(env.advC.children[0])).not.toBe(sync(env.advC.children[1]));
   });
 
+  it('częściowy import zachowuje przypisany pomiar ręczny, gdy pusty wiersz spożycia poprzedza jego lustro', () => {
+    const env = zaladuj(srodowisko());
+    const manual = env.advC.appendChild(RECZNY());
+    const point = env.advC.appendChild(PUNKT());
+    const empty = env.intC.appendChild(pustyIntake());
+    const twin = env.intC.appendChild(intake(11, 0, 123.9, 35));
+    manual.dataset.advIntakeSyncId = twin.dataset.advIntakeSyncId = 'istniejaca-para';
+    empty.dataset.advIntakeSyncId = 'usuniety-pusty-wiersz';
+    paruj(env);
+    paruj(env);
+    expect(tabelaInt(env)).toEqual([O_LUSTRO_INT, O_RECZNY_INT]);
+    expect(sync(twin)).toBe('istniejaca-para');
+    expect(sync(empty)).toBe(sync(point));
+    point.remove();
+    paruj(env);
+    expect(tabelaInt(env)).toEqual([O_RECZNY_INT]);
+    expect(tabelaAdv(env)).toEqual([O_RECZNY_INT]);
+  });
+
   it('reguła 2: wiersz GH i jego lustro łączą się po identyfikatorze także przy odwróconej kolejności; nic nie jest dorabiane', () => {
     const env = zaladuj(srodowisko());
     env.advC.appendChild(RECZNY()); env.advC.appendChild(PUNKT());
