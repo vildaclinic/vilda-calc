@@ -592,7 +592,13 @@ for (const shell of [true, false]) {
       await page.reload({ waitUntil: 'load' });
       owner = shell ? await shellFrame(page) : page;
       await settled(owner);
-      await expectCleared(page, owner, ids, fingerprint, emptyMainSession);
+      // A fresh document can serialize the uninitialized chart editor as null.
+      // Native Clear initializes its empty annotation root as {}. Prove that the
+      // newly loaded form has no annotations and that any persisted session
+      // serializes that exact root, with every other baseline field intact.
+      const chartCreator = await owner.evaluate(() => window.VildaDataImportExport.captureCurrentUserDataReadOnly().chartCreator);
+      expect([null, {}]).toContainEqual(chartCreator);
+      await expectCleared(page, owner, ids, fingerprint, { ...emptyMainSession, chartCreator });
 
       for (const asset of site.newResources.filter(item => item.precached)) {
         const response = await page.evaluate(async url => {
