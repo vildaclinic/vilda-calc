@@ -1,0 +1,59 @@
+name: Dostępność oficjalnych serwerów Ubuntu z ubuntu-latest
+on:
+  push:
+    branches:
+      - agent/pomiar-pr2-lustra-apt
+permissions: {}
+jobs:
+  apt:
+    name: Pobierz i sprawdź cztery rzeczywiste pliki
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Sprawdź podpis InRelease oraz nazwę i wersję pełnego pakietu .deb
+        shell: bash
+        run: |
+          set -u
+          cd "$RUNNER_TEMP"
+          source /etc/os-release
+          printf 'Ubuntu %s, kod %s, image %s\n' "$VERSION_ID" "$VERSION_CODENAME" "$ImageVersion"
+          download() {
+            local host="$1" type="$2" suite="$3" suffix file url
+            if [[ "$type" == deb ]]; then
+              suffix='pool/universe/f/fonts-tlwg/fonts-tlwg-loma-otf_0.7.3-1build1_all.deb'
+            else
+              suffix="dists/$suite/InRelease"
+            fi
+            file="${host%%.*}-$type"
+            url="https://$host/ubuntu/$suffix"
+            curl --proto '=https' --location --silent --show-error --fail \
+              --connect-timeout 6 --max-time 18 --retry 0 \
+              --write-out "$host $type HTTP=%{http_code} B=%{size_download} IP=%{remote_ip} t=%{time_total}s\n" \
+              --output "$file" "$url" || return $?
+            if [[ "$type" == deb ]]; then
+              test "$(dpkg-deb -f "$file" Package)" = 'fonts-tlwg-loma-otf' || return 1
+              test "$(dpkg-deb -f "$file" Version)" = '1:0.7.3-1build1' || {
+                test "$(dpkg-deb -f "$file" Version)" = '0.7.3-1build1' || return 1
+              }
+              printf '%s package=%s version=%s\n' "$host" "$(dpkg-deb -f "$file" Package)" "$(dpkg-deb -f "$file" Version)"
+              sha256sum "$file"
+            else
+              gpgv --keyring /usr/share/keyrings/ubuntu-archive-keyring.gpg "$file" || return $?
+              grep -Fx "Suite: $suite" "$file" || return 1
+              grep -Fx "Codename: $VERSION_CODENAME" "$file"
+            fi
+          }
+          pids=()
+          for host in archive.ubuntu.com security.ubuntu.com; do
+            suite="$VERSION_CODENAME"
+            if [[ "$host" == security.ubuntu.com ]]; then suite="$VERSION_CODENAME-security"; fi
+            for type in deb release; do
+              download "$host" "$type" "$suite" > "$host-$type.log" 2>&1 &
+              pids+=("$!")
+            done
+          done
+          result=0
+          for p in "${pids[@]}"; do wait "$p" || result=1; done
+          cat archive.ubuntu.com-*.log security.ubuntu.com-*.log
+          if [[ "$result" == 0 ]]; then cmp archive-deb security-deb; fi
+          exit "$result"
