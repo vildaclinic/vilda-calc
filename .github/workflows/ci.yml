@@ -25,6 +25,12 @@ jobs:
   test:
     name: ${{ matrix.plik }}
     runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.61.1-noble@sha256:5b8f294aff9041b7191c34a4bab3ac270157a28774d4b0660e9743297b697e48
+      options: --shm-size=2g
+    defaults:
+      run:
+        shell: bash
     strategy:
       fail-fast: false
       matrix:
@@ -35,6 +41,7 @@ jobs:
         with:
           ref: ${{ inputs.commit }}
           fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -45,9 +52,16 @@ jobs:
           REV: ${{ inputs.commit }}
           ENGINE: ${{ inputs.silnik }}
         run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
           test "$(git rev-parse HEAD)" = "$REV"
           case "$ENGINE" in chromium|webkit) ;; *) exit 1 ;; esac
-          npx playwright install --with-deps "$ENGINE"
+          node <<'JS'
+          const { readFileSync } = require('node:fs');
+          const { driverVersion } = JSON.parse(readFileSync('/ms-playwright/.docker-info', 'utf8'));
+          const installed = require('playwright-core/package.json').version;
+          if (driverVersion !== installed) throw Error(`Obraz ${driverVersion}, projekt ${installed}`);
+          console.log(`Playwright ${installed}, obraz zgodny z projektem.`);
+          JS
       - name: Przypadki przeglądarkowe
         env:
           FILE: ${{ matrix.plik }}
