@@ -11,6 +11,7 @@ test.use({ serviceWorkers: 'block' });
 
 async function otworzPomiar(page, pro, {wiekLat, wzrost, hLat, hWzrost}) {
   await createFictionalAccount(page, {pro});
+  expect(await page.evaluate(() => window.VildaProAccess.hasAccess())).toBe(pro);
   const pomiar = {ageYears: hLat, ageMonths: 12 * hLat, height: hWzrost, weight: 27};
   const id = await page.evaluate(async record => (await window.VildaVault.savePatient(record, {dedup: false})).patientId, {
     name: 'Fikcyjna Anna',
@@ -80,6 +81,18 @@ test.describe('Tempo wzrastania — jedna liczba w całej aplikacji', () => {
     expect(o.basic.tempo, 'karta podstawowa niesie ten sam model').toEqual(o.adv.tempo);
     expect(o.basic.v).toBe(o.adv.v);
     expect(o.traj, 'trajektoria to to samo liczenie').toEqual(o.adv.tempo);
+  });
+
+  test('tempo 4,0 cm/rok: osobne konta otrzymują ocenę dla lekarza i wskazanie konsultacji dla rodzica', async ({ page, browser, baseURL }) => {
+    test.setTimeout(120_000);
+    const wyniki = await porownajKarty(page, browser, baseURL, { wiekLat: 9, wzrost: 135, hLat: 8, hWzrost: 131 });
+    expect(wyniki.wiersz).toContain('4,0 cm/rok');
+    expect(wyniki.wiersz).toContain('poniżej normy');
+    expect(wyniki.wiersz).not.toMatch(/umów wizytę|konsultacja endokrynologiczna/);
+    expect(wyniki.podstawowa).toContain('4,0 cm/rok');
+    expect(wyniki.podstawowa).toContain('Tempo wzrastania poniżej normy dla wieku, wskazana konsultacja endokrynologiczna, umów wizytę');
+    expect(wyniki.traj).toEqual({ v: 4, gap: 12, rodzaj: 'roczne' });
+    expect(wyniki.basic.tempo).toEqual(wyniki.traj);
   });
 
   test('ostatni odcinek: 3 lata wstecz → liczba opisowa, „poza oknem oceny normy", bez alarmu, bez „średniej"', async ({ page, browser, baseURL }) => {

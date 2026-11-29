@@ -671,6 +671,7 @@ test('Gabinet: rzeczywista edycja Th V zmienia kwalifikację tempa przy tych sam
 
 test('Gabinet: wywiad pokwitaniowy zmienia podgrupę Kelly i interpretację KOWD przy stałym tempie', async ({ page }) => {
   await otworz(page);
+  expect(await page.evaluate(() => window.VildaProAccess.hasAccess())).toBe(true);
   const { patientId } = await page.evaluate(() => window.VildaVault.savePatient({
     name: 'Próbna Agata', user: { firstName: 'Agata', lastName: 'Próbna', sex: 'F',
       age: 12, ageMonths: 0, height: 151, weight: 41, dobISO: '2014-06-17', measuredAtISO: '2026-06-17' },
@@ -696,5 +697,5 @@ test('Gabinet: wywiad pokwitaniowy zmienia podgrupę Kelly i interpretację KOWD
   await expect.poll(summary).toMatch(/wg czasu pokwitania.*dzieci dojrzewające później.*KOWD — tempo .* dzieci z rozpoznanym KOWD/);
   await page.locator('[data-growth-open="analysis"]').click();
   await expect(pace).toContainText('7,0 cm/rok');
-  await expect(pace).toContainText('dzieci dojrzewające później');
+  await expect(pace).toContainText(/Wg czasu pokwitania:.*Kelly, dzieci dojrzewające później/);
 });
