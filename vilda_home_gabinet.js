@@ -10,6 +10,8 @@
   let sequence = 0, selecting = false, frame = 0, pendingNote = null, pendingOfficeRecord = null;
   let rapid = null, rapidHeader, rapidDiagnosisField, entryView = 'launch';
   let registration = null, registrationHost;
+  const rapidDraftKind = 'rapid-draft';
+  let restoringRapid = false;
   let displayedVisit = null, measurementAge = null, pendingPatientAction = null;
   const labels = {history: 'Historia wizyt', overview: 'Przegląd', analysis: 'Analiza'};
   const defaultScrollRestoration = w.history.scrollRestoration;
@@ -273,6 +275,7 @@
       setScreen(null);
       return;
     }
+    if (!rapid && !target && !selecting && !registration && screen === 'start' && entryView === 'launch') resumeRapidDraft();
     if (resumedPatient) {
       if (!selecting && !registration && !isRapidIntake() && (!target || target === resumedPatient) &&
           selected() === resumedPatient && w.VildaHomeEncounter.canSave(resumedPatient)) {
@@ -590,8 +593,49 @@
     const save = analysis.querySelector('[data-rapid-save]');
     if (save) save.textContent = pending ? 'Ponów zapis rozpoznania' : 'Zapisz pacjenta';
   }
+  function rememberRapidDraft(item) {
+    if (!currentRapid(item) || !item.dirty || item.receipt || item.diagnosisPending) return;
+    w.VildaUiIntents?.prepare(rapidDraftKind, {visitId:item.visit.visitId, diagnosis:item.diagnosis},
+      () => currentRapid(item) && !item.busy && !item.receipt && !item.diagnosisPending).catch(error => {
+        if (currentRapid(item) && error.code !== 'UI_INTENT_SESSION_CHANGED') {
+          showMessage('Nie udało się zabezpieczyć szkicu po odświeżeniu. Zapisz wizytę przed zamknięciem strony.');
+        }
+      });
+  }
+  function openRapidForm(visit, session, dirty, diagnosis) {
+    rapid = {visit, session, busy:false, dirty, receipt:null, choice:null, diagnosis, diagnosisPending:false};
+    screen = 'rapid'; target = null; pendingNote = null; dismissHistory();
+    for (const id of ['firstName','lastName']) d.getElementById(id).setAttribute('aria-required', 'true');
+  }
+  async function resumeRapidDraft() {
+    const intents = w.VildaUiIntents, raw = intents?.peek(rapidDraftKind);
+    if (!raw || restoringRapid || selected() || w.__vildaPersistRestoring ||
+        w.VildaDataImportExport?.isMainSessionRestorePending()) return;
+    const liveVisit = () => w.VildaVisitContext?.capture(null, {patientId:null, readOnly:true});
+    const visit = liveVisit(), generation = sequence;
+    if (!visit || visit.patientId || visit.origin !== 'explicit') return;
+    const current = () => sequence === generation && account && account === access() && !target && !selected() &&
+      !rapid && !selecting && !registration && screen === 'start' && entryView === 'launch' &&
+      !w.VildaPanelPacjent?.nieaktualny() && liveVisit()?.visitId === visit.visitId &&
+      (!w.frameElement?.classList.contains('app-pane') || w.parent.VildaShell?.getCurrentRoute() === 'start');
+    restoringRapid = true;
+    try {
+      const ticket = await intents.open(rapidDraftKind, raw, current);
+      if (!ticket?.current() || ticket.value.visitId !== visit.visitId) return;
+      if (!w.VildaICD10Picker) await w.VildaAuthUI.loadICD10Picker?.();
+      if (!ticket.current()) return;
+      openRapidForm(visit, w.VildaVault.captureSyncOperationSession(), true, ticket.value.diagnosis);
+      render();
+      rapidDiagnosisField?.restoreSelection(ticket.value.diagnosis);
+      if (ticket.value.diagnosis) w.VildaDsSource?.draftChanged();
+      w.VildaHomeWorkspace.refresh();
+      d.dispatchEvent(new w.CustomEvent('vilda:home-encounter-changed'));
+    } catch (_) { /* The original form stays parked when its owner cannot be verified. */ }
+    finally { restoringRapid = false; }
+  }
   function clearRapidUI() {
     const hadDiagnosis = !!(rapid?.diagnosis || rapid?.receipt?.referenceCode);
+    if (rapid) w.VildaUiIntents?.clear(rapidDraftKind);
     if (rapid) for (const id of ['firstName','lastName','age','ageMonths','height','weight']) d.getElementById(id)?.setCustomValidity('');
     for (const id of ['firstName','lastName']) d.getElementById(id)?.removeAttribute('aria-required');
     rapid = null;
@@ -635,9 +679,7 @@
     if (!w.VildaDataImportExport.clearAllData() || selected() || w.VildaPanelPacjent?.nieaktualny()) return false;
     clearRapidUI(); w.VildaVault.assertSyncOperationSession(session);
     const visit = w.VildaVisitContext.beginNew({});
-    rapid = {visit, session, busy:false, dirty:false, receipt:null, choice:null, diagnosis:null, diagnosisPending:false};
-    screen = 'rapid'; target = null; pendingNote = null; dismissHistory();
-    for (const id of ['firstName','lastName']) d.getElementById(id).setAttribute('aria-required', 'true');
+    openRapidForm(visit, session, false, null);
     setValue('sex', '');
     w.VildaPolaTozsamosci?.odswiez?.();
     render();
@@ -706,6 +748,8 @@
         !item.diagnosisPending && !validateRapid()) return false;
     if (analysis.contains(d.activeElement)) d.activeElement.blur();
     const choice = item.choice;
+    // A reload during an unacknowledged write must not repeat a first save.
+    w.VildaUiIntents?.clear(rapidDraftKind);
     item.busy = true; analysis.inert = true; renderRapidDiagnosis(); showMessage('');
     let result;
     try {
@@ -719,7 +763,7 @@
       item.busy = false;
       if (rapid === item) { analysis.inert = false; renderRapidDiagnosis(); }
     }
-    if (result.status === 'choose') { item.choice = null; chooseRapid(item, result.candidates); return false; }
+    if (result.status === 'choose') { item.choice = null; rememberRapidDraft(item); chooseRapid(item, result.candidates); return false; }
     if (result.status === 'mismatch') {
       const candidate = result.candidate;
       if (candidate.dobISO && Number.isFinite(candidate.age)) {
@@ -727,6 +771,7 @@
       }
       if (candidate.sex) setValue('sex', candidate.sex);
       item.choice = {patientId:candidate.patientId,confirmMismatch:true};
+      rememberRapidDraft(item);
       showMessage('Wczytano dane dostępne w kartotece. Sprawdź wyniki i ponownie wybierz „Zapisz pacjenta”.');
       analysis.querySelector('[data-rapid-save]').focus();
       return false;
@@ -772,6 +817,7 @@
           if (!rapid.dirty) {
             rapid.dirty = true; d.dispatchEvent(new w.CustomEvent('vilda:home-encounter-changed'));
           }
+          rememberRapidDraft(rapid);
           w.VildaDsSource?.draftChanged();
         }
       });
@@ -850,7 +896,8 @@
       if (!event.isTrusted) return;
       if (analysis.contains(input) || input.closest?.('.vhome-detail-dialog')) {
         if (!rapid.dirty) {
-          rapid.dirty = true; d.dispatchEvent(new w.CustomEvent('vilda:home-encounter-changed'));
+          rapid.dirty = true; rememberRapidDraft(rapid);
+          d.dispatchEvent(new w.CustomEvent('vilda:home-encounter-changed'));
         }
         if (['firstName','lastName','age','ageMonths','sex','dobInput'].includes(input.id)) rapid.choice = null;
         if (analysis.contains(input) && input.validity?.customError) input.setCustomValidity('');

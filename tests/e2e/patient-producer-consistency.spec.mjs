@@ -1391,7 +1391,7 @@ test('DOB-only Restore keeps an independent intake archive through current-row c
   expect(await vaultRecords(page, fixture.ids)).toEqual(recordsAfterSave);
 });
 
-test('anonymous UI/F5 first Save adopts intake before another calculation; manual DOB still invalidates it', async ({ page }) => {
+test('Gabinet anonymous UI/F5: first rapid Save retains all three histories on the original visit', async ({ page }) => {
   const fixture = await createFictionalVault(page);
   const recordsBefore = await vaultRecords(page, fixture.ids);
   await openAnonymousForm(page);
@@ -1409,23 +1409,67 @@ test('anonymous UI/F5 first Save adopts intake before another calculation; manua
   await expect.poll(() => page.evaluate(() => window.VildaPersistence.readMainSession()
     ?.advanced?.data?.measurements?.some(row => row.ageMonths === 120 && row.height === 141))).toBe(true);
   expect(await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBeNull();
+  const diagnosis = page.locator('#vhomeGabinetAnalysis .vpt-optional-diagnosis');
+  await diagnosis.getByRole('button', {name:'Wybierz z ICD-10'}).click();
+  const picker = page.getByRole('dialog', {name:'Wybierz rozpoznanie', exact:true});
+  await picker.getByLabel('Kod ICD-10 lub nazwa', {exact:true}).fill('R51');
+  await picker.locator('[data-icd10-code="R51"]').click();
+  await picker.getByRole('button', {name:'Dodaj do formularza', exact:true}).click();
+  await expect(diagnosis).toContainText('R51');
+  const draftVisit = await page.evaluate(() => window.VildaVisitContext.capture(null, {patientId:null, readOnly:true}));
   await page.reload({ waitUntil: 'load' }); await readyForPatient(page);
+  await expect(page.locator('#gbRapidTitle')).toBeVisible();
+  await expect(diagnosis).toContainText('R51');
+  expect(await page.evaluate(() => window.VildaVisitContext.capture(null, {patientId:null, readOnly:true}))).toEqual(draftVisit);
   expect(await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBeNull();
   const before = await currentHistories(page);
   await expect(page.locator('#height')).toHaveValue('158');
   await page.getByRole('button', { name: 'Zapisz pacjenta', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Następny pacjent', exact: true })).toBeVisible();
+  await expect(page.locator('[data-rapid-diagnosis]')).toContainText('R51');
   const patientId = await page.evaluate(async () => (await window.VildaVault.listPatients()).find(person => person.header.firstName === 'Anonimowa Historia').patientId);
   const savedVisit = await page.evaluate(async id => (await window.VildaVault.getPatientVisits(id)).map(visit => ({ visitId: visit.visitId, patientId: visit.patientId, payload: visit.payload })), patientId);
   expect(savedVisit).toHaveLength(1);
   expect(savedVisit[0].patientId).toBe(patientId);
-  // Read immediately, before Add or a new calculation could repair a stale memo.
-  expect(await firstSaveProducerScope(page)).toMatchObject({ patientId: patientId, replayMatches: true });
+  expect(savedVisit[0].visitId).toBe(draftVisit.visitId);
   expect(Object.values(fixture.ids)).not.toContain(patientId);
   expect(savedVisit[0].payload.advanced.data.measurements).toEqual(before.advanced);
   expect(savedVisit[0].payload.growthBasic.data.measurements).toEqual(before.basic);
   expect(savedVisit[0].payload.intake.history).toEqual(before.intake);
-  const newRecord = await page.evaluate(id => window.VildaVault.getPatient(id), patientId);
+  const saved = await page.evaluate(id => window.VildaVault.getPatient(id), patientId);
+  expect(await vaultRecords(page, fixture.ids)).toEqual(recordsBefore);
+  await page.reload({waitUntil:'load'}); await readyForPatient(page);
+  await expect(page.locator('#vhomeGabinetStart [data-entry="rapid"]')).toBeVisible();
+  expect(await page.evaluate(() => window.VildaHomeGabinet.isRapidIntake())).toBe(false);
+  expect(await page.evaluate(id => window.VildaVault.getPatient(id), patientId)).toEqual(saved);
+  expect(await vaultRecords(page, fixture.ids)).toEqual(recordsBefore);
+});
+
+previousDocPro('PR 1: anonymous UI/F5 first Save adopts intake before another calculation; manual DOB still invalidates it', async ({ page }) => {
+  const fixture = await createFictionalVault(page);
+  const recordsBefore = await vaultRecords(page, fixture.ids);
+  for (const [id, value] of Object.entries({ lastName: 'Fikcyjny', firstName: 'Anonimowa Historia',
+    age: '13', ageMonths: '0', height: '158', weight: '46' })) await page.locator('#' + id).fill(value);
+  await page.locator('#weight').blur(); await page.locator('#toggleAdvancedGrowth').click();
+  const row = page.locator('#advMeasurements .measure-row').first();
+  for (const [selector, value] of Object.entries({ '.adv-age-years': '10', '.adv-age-months': '0',
+    '.adv-height': '141', '.adv-weight': '33' })) await row.locator(selector).fill(value);
+  await row.locator('.adv-weight').blur();
+  await expect.poll(() => page.evaluate(() => window.VildaPersistence.readMainSession()
+    ?.advanced?.data?.measurements?.some(row => row.ageMonths === 120 && row.height === 141))).toBe(true);
+  expect(await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBeNull();
+  await page.reload({ waitUntil: 'load' }); await readyForPatient(page);
+  expect(await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBeNull();
+  const before = await currentHistories(page);
+  await observeRealSave(page);
+  const saved = await saveNative(page);
+  // Read immediately, before Add or a new calculation could repair a stale memo.
+  expect(await firstSaveProducerScope(page)).toMatchObject({ patientId: saved.receipt.patientId, replayMatches: true });
+  expect(Object.values(fixture.ids)).not.toContain(saved.receipt.patientId);
+  expect(saved.snapshot.payload.advanced.data.measurements).toEqual(before.advanced);
+  expect(saved.snapshot.payload.growthBasic.data.measurements).toEqual(before.basic);
+  expect(saved.snapshot.payload.intake.history).toEqual(before.intake);
+  const newRecord = await page.evaluate(id => window.VildaVault.getPatient(id), saved.receipt.patientId);
   const savedReference = await reference(page);
   expect(await vaultRecords(page, fixture.ids)).toEqual(recordsBefore);
   // Observe the real runtime clear without altering its timing, inputs or result.
@@ -1445,7 +1489,7 @@ test('anonymous UI/F5 first Save adopts intake before another calculation; manua
     .some(call => Array.isArray(call.before) && call.before.length > 0 && call.after === null && call.suspended === false))).toBe(true);
   expect(await decision(page)).toEqual({ ready: true, state: 'dirty' });
   expect(await reference(page)).toBe(savedReference);
-  expect(await page.evaluate(id => window.VildaVault.getPatient(id), patientId)).toEqual(newRecord);
+  expect(await page.evaluate(id => window.VildaVault.getPatient(id), saved.receipt.patientId)).toEqual(newRecord);
   expect(await vaultRecords(page, fixture.ids)).toEqual(recordsBefore);
 });
 
