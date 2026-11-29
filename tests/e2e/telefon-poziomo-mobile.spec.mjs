@@ -131,7 +131,7 @@ test('powłoka: zapisany fikcyjny pacjent, Nowy pomiar, 956/844/1080 px i wszyst
   for (const [width, height] of [[956, 440], [844, 390], [1080, 480]]) {
     await emulatePhone(page, { width, height });
     await assertLandscapeGeometry(page, start, width, height);
-    // The dedicated chart occupies the second column. At 844 px the current
+    // The dedicated chart occupies the second column. At compact widths the
     // workspace stacks the form and retains its eligible source for the next rotation.
     const compact = (await layoutGeometry(page, start)).content.compactWorkspace;
     await expect.poll(() => start.evaluate(() => window.VildaCentileLiveData.getEligibility().status)).toBe('eligible');
@@ -168,21 +168,20 @@ test('powłoka: zapisany fikcyjny pacjent, Nowy pomiar, 956/844/1080 px i wszyst
   await expectSameInputNodes(start);
 
   // Actual parent-mounted fullscreen dialog still covers the phone and returns focus.
-  await expect.poll(() => start.evaluate(() => {
-    const chart = window.VildaCentileLivePanel.getState();
-    if (chart.status === 'ready') return 'ready';
-    return {status: chart.status, tabs: window.VildaSummaryTabs.getState(),
-      eligibility: window.VildaCentileLiveData.getEligibility(), route: window.parent.VildaShell.getCurrentRoute(),
-      choice: sessionStorage.getItem('vildaLoadChoiceV1'), width: innerWidth};
-  }), {timeout: 12_000}).toBe('ready');
+  // At 956 px the shell safe areas leave 832 px for Start, so its dedicated
+  // chart is intentionally collapsed. The two-column 1080 px layout exposes it.
+  await emulatePhone(page, { width: 1080, height: 480 });
+  await assertLandscapeGeometry(page, start, 1080, 480);
+  await expect.poll(() => start.evaluate(() => window.VildaCentileLivePanel.getState()))
+    .toMatchObject({status: 'ready', patientId: ids.a});
   const expand = start.locator('.vilda-centile-live-expand');
   await expand.click();
   const dialog = page.locator('.vilda-centile-live-dialog');
   await expect(dialog).toBeVisible();
   const box = await dialog.boundingBox();
   expect(box.x).toBeGreaterThanOrEqual(0);
-  expect(box.x + box.width).toBeLessThanOrEqual(956);
-  expect(box.y + box.height).toBeLessThanOrEqual(440);
+  expect(box.x + box.width).toBeLessThanOrEqual(1080);
+  expect(box.y + box.height).toBeLessThanOrEqual(480);
   await dialog.locator('.vilda-centile-live-close').click();
   await expect(dialog).toHaveCount(0);
   await expect(expand).toBeFocused();
