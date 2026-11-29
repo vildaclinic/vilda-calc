@@ -224,13 +224,14 @@ test.describe('Porównanie z poprzednim pomiarem — wpisy od pacjenta w odcinku
       }
       if (typeof window.update === 'function') window.update();
     });
-    const karta = page.locator('#prevSummaryCard');
+    const karta = page.locator('#vhomeVisitComparison');
     await expect(karta).toBeVisible({ timeout: 15000 });
-    await expect(page.locator('#porownaniePacjent')).toHaveText('w odcinku 2 pomiary od pacjenta', { timeout: 15000 });
-    const waga = karta.locator('tr[data-klucz="masa"]');
-    await expect(waga.locator('.pt-pacjent')).toHaveText('od pacjenta 15.12.2026: 74,1 kg');
-    await expect(waga.locator('.pt-zmiana .pt-d')).toHaveText('−1,7 kg');
-    await expect(karta.locator('.pt-pacjent'), 'tylko w wierszu Waga').toHaveCount(1);
+    const waga = karta.locator('[data-comparison-metric="weight"]');
+    await expect(waga.locator('.vcomp-patient-count')).toHaveText('w odcinku 2 pomiary od pacjenta');
+    await expect(waga.locator('.vcomp-patient-weight')).toHaveText('od pacjenta 15.12.2026: 74,1 kg');
+    await expect(waga.locator('.vcomp-values')).toHaveText('75,2 → 73,5 kg');
+    await expect(waga.locator('.vcomp-delta')).toHaveText(/^[−-]1,7\s+kg$/);
+    await expect(karta.locator('.vcomp-patient-weight'), 'tylko w wierszu Waga').toHaveCount(1);
   });
 });
 

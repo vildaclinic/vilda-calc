@@ -97,7 +97,12 @@ test('menu chrome is noneditable while real account and patient names remain sel
   await reminderCard.getByRole('button', { name: 'Historia przypomnień', exact: true }).click();
   const workspace = page.locator('dialog.vb22-modal'); await expect(workspace).toBeVisible();
   await workspace.getByRole('tab', { name: 'Do wykonania', exact: true }).click();
-  for (const selector of ['.vb22-head', '.vb22-tabs', '.vb22-filters']) await expectStaticChrome(workspace.locator(selector));
+  for (const selector of ['.vb22-head', '.vb22-tabs']) await expectStaticChrome(workspace.locator(selector));
+  await workspace.getByRole('button', { name: 'Zamknij Przypomnienia', exact: true }).click();
+  await expect(workspace).toHaveCount(0);
+  await page.locator('#vildaHeaderSearchBtn').click();
+  await workspace.locator('[data-tab="active"]').click();
+  await expectStaticChrome(workspace.locator('.vb22-filters'));
   // The compact ToDo list deliberately has no local query. Its native filters
   // and tabs must stay usable through the keyboard after selection is disabled.
   await expect(workspace.locator('.vb22-list-tools .vb22-search')).toBeHidden();

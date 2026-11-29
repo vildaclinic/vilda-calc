@@ -31,13 +31,15 @@ for (const width of [390, 1440]) {
     test.setTimeout(180_000);
     await page.setViewportSize({ width, height: 1000 });
     const { frame: entry, ids } = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true });
+    const initialIds = await entry.evaluate(async () => (await window.VildaVault.listPatients()).map(person => person.patientId));
     await importOlderVisit(page, entry);
     await page.reload();
     let frame = await shellFrame(page, 'Start');
     await readyForPatient(frame, { pro: true });
-    const id = await frame.evaluate(async () => (await window.VildaVault.listPatients())
-      .find(person => person.firstName === 'Celina' || person.name?.includes('Celina'))?.patientId);
-    expect(id).toBeTruthy();
+    const importedIds = await frame.evaluate(async existing => (await window.VildaVault.listPatients())
+      .map(person => person.patientId).filter(id => !existing.includes(id)), initialIds);
+    expect(importedIds).toHaveLength(1);
+    const [id] = importedIds;
     await openPatientOverview(frame, id);
     const before = await readRecords(frame, [ids.a, id]);
     await openVisitAnalysis(frame, 'new');

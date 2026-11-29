@@ -44640,6 +44640,8 @@ bieżący pomiar 13 l. 6 mies. 75,2 kg (13.10.2026); masy od pacjenta 10.07 (77,
 | reguła | odtworzenie wizyty 13 l. 2 mies. (jest pomiar 13 l. 6 mies.) | bez wpisów po 158 mies. |
 | reguła | wpis z tego samego miesiąca życia co dzisiejszy pomiar | pominięty (wizyta wygrywa) |
 
+W Gabinecie wiersz „Masa ciała” w Analizie pokazuje liczbę pomiarów od pacjenta w tym odcinku oraz datę i wartość ostatniego wpisu. Wiersz i jego szczegóły pobierają te opisy z tego samego dziennika i ograniczają odczyt do wybranego pacjenta i wieku na końcu porównania. Różnica masy nadal pochodzi z dwóch porównywanych wizyt.
+
 **Wpływ kliniczny.** Zmienia się analiza trajektorii w karcie „Zaawansowane obliczenia wzrostowe” na stronie głównej:
 do serii wchodzą wpisy z dziennika (masa ważona przez pacjenta bywa mniej dokładna) — jak w Karcie od tematu C;
 ostatni punkt, werdykt i „najpoważniejszy odcinek” wagi i BMI mogą się zmienić, a karta ma żeton „w tym N od pacjenta”

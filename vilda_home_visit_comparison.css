@@ -180,7 +180,9 @@
   white-space: nowrap;
 }
 
-#vhomeVisitComparison .vcomp-values {
+#vhomeVisitComparison .vcomp-values,
+#vhomeVisitComparison .vcomp-patient-weight,
+#vhomeVisitComparison .vcomp-patient-count {
   color: var(--vcomp-muted);
   font-size: .83rem;
   font-variant-numeric: tabular-nums;
@@ -452,6 +454,7 @@ html.vilda-home-workspace #vhomeVisitComparisonDialog .vhome-dialog-footer .vhom
     grid-row: 1 / 3;
     align-self: center;
   }
+  #vhomeVisitComparison :is(.vcomp-patient-weight, .vcomp-patient-count) { grid-column: 1 / -1; }
   #vhomeVisitComparison .vcomp-unit { font-size: .7em; }
   #vhomeVisitComparison .vcomp-metric .vcomp-verdict { justify-self: end; margin: 0; text-align: end; }
   #vhomeVisitComparison .vcomp-velocity { flex-basis: 100%; }
