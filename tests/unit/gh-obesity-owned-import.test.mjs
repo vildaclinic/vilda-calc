@@ -218,11 +218,12 @@ async function advance(ms) { await vi.advanceTimersByTimeAsync(ms); }
 afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); });
 
 describe('production GH receiver: the accepted obesity load owns one queued JSON notification', () => {
-  it.each([true, false])('keeps the obesity initiation landing and delegates visit choice only outside the Gabinet model (preview=%s)', async preview => {
+  it.each([[true, true], [true, false], [false, false]])('delegates the obesity initiation visit choice outside the Gabinet form (rollout=%s, visitForm=%s)', async (rollout, visitForm) => {
     const f = fixture({ obesityMode: 'wlaczenie' });
-    f.window.__VILDA_HOME_GABINET_PREVIEW__ = preview;
+    f.window.__VILDA_HOME_GABINET_PREVIEW__ = rollout;
+    f.window.VildaDataImportExport.usesHomeVisitForm = () => visitForm;
     await f.run();
-    expect(f.publicationObservers[0].event.detail).toMatchObject({ patientId: TARGET_PID, skipLoadChoice: preview });
+    expect(f.publicationObservers[0].event.detail).toMatchObject({ patientId: TARGET_PID, skipLoadChoice: visitForm });
     await advance(450);
     expect(f.monitor).toHaveBeenCalledOnce();
     expect(f.monitorCalls[0].target).toMatchObject({ tryb: 'wlaczenie', patientId: TARGET_PID, poWczytaniu: true });
