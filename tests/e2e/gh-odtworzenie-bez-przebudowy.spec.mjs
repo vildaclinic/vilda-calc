@@ -109,7 +109,7 @@ async function eksportPoprzedniejWersji(browser, adres, chwila, haslo) {
     await expect(old.locator('#advMeasurements [data-gh-id]')).toHaveCount(PUNKTY_GH.length);
     await old.locator('#saveDataBtnSidebar').click();
     await old.waitForFunction(async () => (await window.VildaVault.listPatients()).length === 1);
-    return old.evaluate(async () => {
+    return await old.evaluate(async () => {
       const [{ patientId }] = await window.VildaVault.listPatients();
       return JSON.stringify(await window.VildaVault.exportPatientEnvelope(patientId));
     });
