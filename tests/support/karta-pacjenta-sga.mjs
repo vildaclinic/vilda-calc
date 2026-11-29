@@ -149,8 +149,12 @@ export async function goToSgaCard(page, fixture, route) {
     owner = page;
     await readyForPatient(owner);
   }
-  // For app.html this is the DocPro iframe. Its AuthUI shares the shell's Back
-  // transport, while the standalone routes use native document history.
+  if (route === 'app') {
+    // DocPro saves the assessment. The shell opens the patient's card in Start.
+    await page.evaluate(() => window.VildaShell.navigate('start'));
+    owner = await shellFrame(page, 'Start');
+    await readyForPatient(owner);
+  }
   const card = await openStatusCard(owner, fixture.ids.a);
   return { owner, card };
 }

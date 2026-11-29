@@ -23,7 +23,8 @@ for (const width of [390, 320]) test(`${width}px: kafelek i szczegóły SGA mies
   await expect(dialog).not.toBeVisible();
   await expect(tile).toBeFocused();
   await expect.poll(() => scrollPosition(owner)).toEqual(position);
-  await expect(card.locator('.vilda-patient-hero-name')).toHaveText('Fikcyjny Antoni');
+  await expect(owner.locator('#vhomeGabinetHeader .gb-identity h1')).toHaveText('Antoni Fikcyjny');
+  await expect(card).toHaveAttribute('data-home-patient-id', fixture.ids.a);
   expect(await owner.evaluate(id => window.VildaVault.getPatient(id), fixture.ids.a)).toEqual(saved);
   await page.screenshot({ path: test.info().outputPath(`patient-sga-${width}.png`) });
 });
