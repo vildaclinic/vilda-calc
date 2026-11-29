@@ -1293,7 +1293,7 @@
  },
  "vilda_chrome.js": {
   "v": 347,
-  "sha256": "865b7968f8d4f63848eca274a0c0d5086966b06ed28276a69f919aecbfd1a6f0"
+  "sha256": "9b736164630385c76eae82c52c701764891b31c9d47983e3a1dd6dcae98909ab"
  },
  "vilda_clinical_crypto.js": {
   "v": 2,
@@ -1593,7 +1593,7 @@
  },
  "vilda_home_gabinet.js": {
   "v": 26,
-  "sha256": "26c3bad7b04c9057bc92ee1ae577b906fd13b9c50b11a6d18491367413017254"
+  "sha256": "a350c2a8d55ac4a3d425a56a7ef08efe38979d28631299bdfa9cff2f3a0d9986"
  },
  "vilda_home_gabinet_quick.js": {
   "v": 1,

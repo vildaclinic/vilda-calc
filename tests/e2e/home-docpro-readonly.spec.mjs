@@ -7,7 +7,7 @@ test.use({ serviceWorkers: 'block' });
 
 test('DocPro assigns a medication from notes only in an explicitly opened visit', { tag: '@gabinet-webkit' }, async ({ page }) => {
   test.setTimeout(150_000);
-  const { frame } = await prepareGabinet(page);
+  let { frame } = await prepareGabinet(page);
   const patient = {...fictionalPatient({firstName: 'Czytelny'}), obesityTherapyPoints: [{
     id: 'fictional-obesity-point', type: 'start', ageYears: 12, ageMonths: 0, weight: 70, height: 150,
     bmi: 31.1, dose: '0,25 mg', dateISO: '2026-01-10'
@@ -52,8 +52,13 @@ test('DocPro assigns a medication from notes only in an explicitly opened visit'
   expect(await snapshots()).toEqual(before);
 
   await openMenuPatient(page);
-  await expect(frame.locator('#vhomePatientOverview .vhome-native-patient-card')).toHaveAttribute('data-home-patient-id', id);
+  await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
+  frame = await shellFrame(page);
   const header = frame.locator('#vhomeGabinetHeader');
+  await expect(header).toContainText('Czytelny Fikcyjny');
+  await expect.poll(() => frame.evaluate(id => ({
+    patientId: sessionStorage.getItem('vildaCurrentPatientId'), visitId: VildaHomeEncounter.state(id).visitId,
+  }), id)).toEqual({ patientId: id, visitId });
   await header.getByRole('tab', {name: 'Historia wizyt', exact: true}).click();
   const history = frame.locator('#vhomeVisitHistory');
   await history.getByRole('button', {name: 'Lista', exact: true}).click();

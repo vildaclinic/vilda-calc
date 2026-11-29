@@ -1340,6 +1340,7 @@ function Mt(){try{o.addEventListener("click",Pt,!0)}catch{}}function jt(){try{le
   }
   win.VildaWorkspaceTrail={create:createTrail};
   var pageTrail=null,trailSpacer=null,trailPage='',trailDestination=null;
+  var trailHistoryKey='vilda-ui-trail-entries';
   function rememberTrailLink(event){
     trailDestination=null;
     if(!pageTrail||win.VildaShell||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
@@ -1350,12 +1351,47 @@ function Mt(){try{o.addEventListener("click",Pt,!0)}catch{}}function jt(){try{le
     var destination=trailDestination;
     trailDestination=null;
     var next=event.activation,transition=event.viewTransition;
-    if(!destination||!transition||next?.navigationType==='traverse'||next?.entry?.url!==destination)return;
+    var viaTrail=!!destination&&next?.navigationType==='push'&&next.entry?.url===destination;
+    var revisiting=matchTrailHistory(next,false,viaTrail);
+    if(!transition||(!viaTrail&&!revisiting))return;
     // Do not carry the outgoing document's snapshot over the new workspace.
     // Chromium can otherwise display the previous film even after the address
     // and DOM change. The actual link and its browser history stay native.
     transition.ready.catch(function(){}); // An explicitly skipped snapshot rejects ready.
     transition.skipTransition();
+  }
+  // The destination receives its final history key only after committing.
+  // An unfinished pair contains just the source. Only the matching arrival
+  // can complete it, and any other departure discards it.
+  function matchTrailHistory(activation,arriving,viaTrail){
+    if(!win.navigation||win.top!==win||!activation)return false;
+    var from=activation.from?.key;
+    var to=activation.entry?.key;
+    try{
+      var pairs=JSON.parse(win.sessionStorage.getItem(trailHistoryKey));
+      if(!Array.isArray(pairs))pairs=[];
+      var pending=pairs[pairs.length-1],changed=false;
+      if(Array.isArray(pending)&&pending.length===1){
+        pairs.pop();changed=true;
+        if(arriving&&pending[0]===from&&to&&from!==to&&to===win.navigation.currentEntry?.key&&activation.navigationType==='push'){
+          pairs.push([from,to]);
+        }
+      }
+      if(viaTrail&&from&&to){
+        pairs.push([from]);changed=true;
+      }
+      if(changed){
+        if(pairs.length)win.sessionStorage.setItem(trailHistoryKey,JSON.stringify(pairs.slice(-8)));
+        else win.sessionStorage.removeItem(trailHistoryKey);
+      }
+      return !arriving&&activation.navigationType==='traverse'&&!!from&&!!to&&pairs.some(function(pair){
+        return Array.isArray(pair)&&((pair[0]===from&&pair[1]===to)||(pair[1]===from&&pair[0]===to));
+      });
+    }catch{return false}
+  }
+  function enterTrailDocument(){
+    matchTrailHistory(win.navigation?.activation,true,false);
+    refreshNow();
   }
   function workspaceTrailPage(owner){
     var url=owner.defaultView.location;
@@ -1701,9 +1737,10 @@ function Mt(){try{o.addEventListener("click",Pt,!0)}catch{}}function jt(){try{le
     listen(win,"resize",schedule);listen(win,"scroll",schedule,{passive:true});
     listen(doc,"click",rememberTrailLink);listen(win,"pageswap",leaveTrailDocument);
     listen(win.navigation,"navigateerror",function(){trailDestination=null});
-    listen(win,"load",refreshNow);listen(win,"pageshow",refreshNow);listen(win,"pagereveal",pageRevealed);
+    listen(win,"load",refreshNow);listen(win,"pageshow",enterTrailDocument);listen(win,"pagereveal",pageRevealed);
     listen(doc,"vilda:phone-layout-changed",schedule);
-    refreshNow();
+    // The links are already usable before images finish loading and pageshow fires.
+    enterTrailDocument();
   }
   // The embedded document needs its own route marker before the host's next
   // layout pass. The host controls desktop mode, even in a narrow iframe.

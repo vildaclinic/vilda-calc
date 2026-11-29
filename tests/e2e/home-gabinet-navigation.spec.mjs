@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { createFictionalVault, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { choosePatient, prepareGabinet as prepareFictionalGabinet } from '../support/gabinet-patient-fixture.mjs';
+import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
 import { openMenuPatient, visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 
 test.use({ serviceWorkers: 'block' });
@@ -131,6 +132,41 @@ test('Gabinet opens the selected patient in Overview from the sidebar database o
   expect(await savedVisits(start, ids.a)).toEqual(beforeA);
   expect(await savedVisits(start, ids.b)).toEqual(beforeB);
   await expectNoLegacyChooser(page);
+});
+
+test('Start from Wiedza keeps the launch page and the draft opened through Baza pacjentów', async ({ page }) => {
+  const { start, ids } = await prepareGabinet(page);
+  const before = await savedVisits(start, ids.a);
+  await openPatientOverview(start, ids.a);
+  const header = start.locator('#vhomeGabinetHeader');
+  await header.getByRole('button', { name: 'Nowa wizyta', exact: true }).click();
+  await header.getByRole('tab', { name: 'Analiza', exact: true }).click();
+  await start.locator('#height').fill('159');
+  await start.locator('#weight').fill('47');
+  const visit = () => start.evaluate(() => window.VildaDataImportExport.captureCurrentUserDataReadOnly().visit);
+  const draft = await visit();
+  expect(draft).toMatchObject({ patientId: ids.a, origin: 'explicit' });
+  expect(draft.visitId).toBeTruthy();
+
+  const menu = await visibleChromeMenu(page);
+  await menu.locator('a[href="materialy-edukacyjne.html"]').click();
+  const trail = page.getByRole('navigation', { name: 'Ścieżka nawigacji', exact: true });
+  await expect(trail.locator('[aria-current="page"]')).toHaveText('Wiedza');
+  await trail.getByRole('link', { name: 'Start', exact: true }).click();
+  const office = start.locator('[data-entry="office"]');
+  await expect(office).toBeVisible({ timeout: 15_000 });
+  expect(await visit()).toEqual(draft);
+  await expect(start.locator('#height')).toHaveValue('159');
+  await expect(start.locator('#weight')).toHaveValue('47');
+  expect(await savedVisits(start, ids.a)).toEqual(before);
+  await office.click({ trial: true, timeout: 15_000 });
+  await expect(page).toHaveURL(/#\/start$/);
+
+  await page.goBack();
+  await expect(trail.locator('[aria-current="page"]')).toHaveText('Wiedza');
+  await page.goForward();
+  await office.click({ trial: true, timeout: 15_000 });
+  await expect(page).toHaveURL(/#\/start$/);
 });
 
 test('DocPro patient-card route keeps the active measurement-free visit and attaches its note without changing archived visits', async ({ page }) => {
