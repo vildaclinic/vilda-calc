@@ -5412,7 +5412,17 @@ if(r&&r.focusNoteId&&Array.isArray(GdNotatki)&&(!CareFocus||CareFocus.kind==="no
   var WbCel=GdNotatki.find(function(note){return note&&note.id===r.focusNoteId&&note.patientId===t});
   if(WbCel&&WbWBadaniach(WbCel))r=Object.assign({},r,{activeTab:"lab",labFocusNoteId:WbCel.id,focusNoteId:null});
 }
-if(HomeInlineFocus)HomeInline.selected=r.activeTab||"notes";GdOdcisk=GdOdciskKarty(l,GdNotatki);if(GdTlo&&GdOdcisk!==null&&xa&&xa.odcisk===GdOdcisk){HomeEndRead(GdBilet);return}var d=l&&Array.isArray(l.snapshots)?l.snapshots:[];
+if(HomeInlineFocus)HomeInline.selected=r.activeTab||"notes";GdOdcisk=GdOdciskKarty(l,GdNotatki);
+// A sync may re-read the same chart while the doctor is reading its notes.
+// Keep that DOM and focus when both the patient and all notes are identical.
+// Other tabs have independent stores and must re-read when selected.
+if(HomeInline && r?._homeInlineRender && HomeInline.selected === 'notes' && r.activeTab === 'notes' &&
+   !HomeInlineFocus && !r.carePlanId && GdOdcisk !== null && HomeInline.notesFingerprint === GdOdcisk &&
+   HomeInline.shell.firstElementChild === HomeInline.renderedCard) {
+  HomeInline.refreshOtherTabs = true;
+  return;
+}
+if(GdTlo&&GdOdcisk!==null&&xa&&xa.odcisk===GdOdcisk){HomeEndRead(GdBilet);return}var d=l&&Array.isArray(l.snapshots)?l.snapshots:[];
 // A patient may have only documents. The public vault omits the storage
 // identity marker; a missing specifically requested snapshot is still an error.
 var HomeIdentity=l&&l.patientId===t&&l.snapshotCount===0&&Array.isArray(l.snapshots)&&!d.length&&!(HomeInline&&HomeInline.snapshotId)?l.header:null;
@@ -5720,6 +5730,9 @@ if(HomePatientRequested&&i.VildaHomePatientNative&&typeof i.VildaHomePatientNati
 /* END HOME PATIENT B1 NATIVE PRESENTATION */
 HomeEndRead(GdBilet);if(HomeInline){
   if(!HomePatientPresentation){HomeInline.showError();return}
+  HomeInline.notesFingerprint = GdOdcisk;
+  HomeInline.renderedCard = Eo;
+  HomeInline.refreshOtherTabs = false;
   HomeInline.shell.replaceChildren(Eo);
   HomePatientPresentation.mounted();
   // A deep link may choose a different tab while the vault read is pending.

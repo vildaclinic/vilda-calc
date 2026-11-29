@@ -219,7 +219,13 @@
   function select(view, key) {
     if (!view || view.disposed || !view.tabs.some(function (tab) { return tab.dataset.tab === key; })) return;
     hideMenu(view, false); view.selected = key;
-    if (view.inline) view.inline.selected = key;
+    if (view.inline) {
+      view.inline.selected = key;
+      if (key !== 'notes' && view.inline.refreshOtherTabs) {
+        view.inline.refreshOtherTabs = false;
+        w.VildaHomePatient.refresh();
+      }
+    }
     view.tabs.forEach(function (tab) {
       var selected = tab.dataset.tab === key;
       tab.classList.toggle('vilda-patient-tab--active', selected);
