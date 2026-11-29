@@ -1,0 +1,203 @@
+name: Systemowe Safari – odczyt lokalnej pamięci po odświeżeniu
+on:
+  push:
+    branches: [agent/pomiar-pr2-system-safari]
+permissions:
+  contents: read
+jobs:
+  safari:
+    runs-on: macos-15
+    timeout-minutes: 8
+    steps:
+      - name: Zidentyfikuj systemową przeglądarkę i sterownik
+        shell: bash
+        run: |
+          sw_vers
+          test -x /usr/bin/safaridriver
+          /usr/bin/safaridriver --version
+          for info in /Applications/Safari.app/Contents/Info.plist /System/Volumes/Preboot/Cryptexes/App/System/Applications/Safari.app/Contents/Info.plist; do
+            if [ -r "$info" ]; then
+              /usr/bin/plutil -extract CFBundleShortVersionString raw "$info"
+              break
+            fi
+          done
+      - name: Odczytaj 33 bajty na obu lokalnych adresach przed i po odświeżeniu
+        shell: bash
+        run: |
+          python3 -u - <<'PY'
+          import http.server
+          import json
+          from pathlib import Path
+          import socket
+          import ssl
+          import subprocess
+          import sys
+          import tempfile
+          import threading
+          import time
+          import urllib.error
+          import urllib.request
+
+          body = b"System Safari local cache probe.\n"
+          assert len(body) == 33
+          paths = []
+          class Site(http.server.BaseHTTPRequestHandler):
+              def do_GET(self):
+                  paths.append(self.path)
+                  if self.path == "/":
+                      content = b"<!doctype html><html lang=en><meta charset=utf-8><title>Local cache test</title><p>Local cache test</p></html>"
+                      kind = "text/html"
+                  elif self.path == "/fixture.txt":
+                      content, kind = body, "text/plain"
+                  else:
+                      self.send_error(404)
+                      return
+                  self.send_response(200)
+                  self.send_header("Content-Type", kind)
+                  self.send_header("Content-Length", str(len(content)))
+                  self.send_header("Content-Security-Policy", "default-src 'none'; connect-src 'self'; base-uri 'none'; form-action 'none'")
+                  self.send_header("Cache-Control", "no-cache")
+                  self.end_headers()
+                  self.wfile.write(content)
+              def log_message(self, *args):
+                  pass
+
+          def start_site(tls=None):
+              site = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Site)
+              if tls:
+                  site.socket = tls.wrap_socket(site.socket, server_side=True)
+              threading.Thread(target=site.serve_forever, daemon=True).start()
+              return site
+
+          with socket.socket() as sock:
+              sock.bind(("127.0.0.1", 0))
+              driver_port = sock.getsockname()[1]
+          driver_origin = "http://127.0.0.1:" + str(driver_port)
+          opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+          def webdriver(method, path, args=None):
+              req = urllib.request.Request(driver_origin + path,
+                  data=None if args is None else json.dumps(args).encode(),
+                  headers={"Content-Type": "application/json"}, method=method)
+              try:
+                  with opener.open(req, timeout=25) as response:
+                      return json.load(response)["value"]
+              except urllib.error.HTTPError as error:
+                  raise RuntimeError(f"HTTP {error.code}: {error.read().decode('utf-8', 'replace')}") from None
+
+          def new_session(capabilities):
+              value = webdriver("POST", "/session", {"capabilities": {"alwaysMatch": capabilities}})
+              caps = value["capabilities"]
+              print("SESSION", json.dumps({key: caps.get(key) for key in ["browserName", "browserVersion", "platformName", "acceptInsecureCerts"]}), flush=True)
+              return "/session/" + value["sessionId"], caps
+
+          script = """
+          const write = arguments[0], done = arguments[arguments.length - 1];
+          const name = 'system-safari-local-33';
+          (async () => {
+            const result = {origin:location.origin, secure:isSecureContext, ua:navigator.userAgent,
+              cacheAPI:'caches' in window, serviceWorkerController:!!navigator.serviceWorker?.controller};
+            try {
+              const url = new URL('/fixture.txt', location.href).href;
+              if (write) {
+                const cache = await caches.open(name);
+                const response = await fetch(url, {cache:'no-store'});
+                result.fetchStatus = response.status;
+                await cache.put(url, response);
+              }
+              result.names = await caches.keys();
+              const has = await caches.has(name);
+              result.keys = has ? (await (await caches.open(name)).keys()).map(item => item.url) : [];
+              const hit = has ? await (await caches.open(name)).match(url) : undefined;
+              result.cacheMatch = hit ? await hit.text() : null;
+              const shared = await caches.match(url);
+              result.storageMatch = shared ? await shared.text() : null;
+            } catch (e) { result.error = e.name + ': ' + e.message; }
+            return result;
+          })().then(done, e=>done({error:String(e)}));
+          """
+
+          def measure(session, origin):
+              webdriver("POST", session + "/url", {"url": origin + "/"})
+              result = True
+              for phase in ["immediate", "refresh"]:
+                  if phase == "refresh":
+                      webdriver("POST", session + "/refresh", {})
+                  got = webdriver("POST", session + "/execute/async", {"script": script, "args": [phase == "immediate"]})
+                  print("MEASUREMENT", phase, json.dumps(got, ensure_ascii=False), flush=True)
+                  result = result and (got.get("origin") == origin and got.get("secure") is True and
+                      got.get("keys") == [origin + "/fixture.txt"] and got.get("names") == ["system-safari-local-33"] and
+                      got.get("cacheMatch") == body.decode() and got.get("storageMatch") == body.decode() and
+                      got.get("serviceWorkerController") is False)
+              return result
+
+          def main():
+              sites, failures = [], []
+              session = None
+              with tempfile.TemporaryDirectory() as tmp:
+                  log = Path(tmp, "driver.log")
+                  with log.open("wb") as output:
+                      driver = subprocess.Popen(["/usr/bin/safaridriver", "-p", str(driver_port)], stdout=output, stderr=output)
+                  try:
+                      for _ in range(60):
+                          if driver.poll() is not None:
+                              print("SAFARIDRIVER_EXIT", driver.returncode, log.read_text(errors="replace")[:1500], flush=True)
+                              return 2
+                          try:
+                              webdriver("GET", "/status")
+                              break
+                          except OSError:
+                              time.sleep(0.25)
+                      else:
+                          print("SAFARIDRIVER_NO_STATUS", log.read_text(errors="replace")[:1500], flush=True)
+                          return 2
+                      try:
+                          session, _ = new_session({"browserName": "safari"})
+                      except (OSError, RuntimeError) as e:
+                          print("SAFARIDRIVER_SESSION_UNAVAILABLE", str(e)[:2000], flush=True)
+                          return 2
+                      site = start_site()
+                      sites.append(site)
+                      for host in ["localhost", "127.0.0.1"]:
+                          origin = f"http://{host}:{site.server_port}"
+                          if not measure(session, origin):
+                              failures.append(origin)
+                      webdriver("DELETE", session)
+                      session = None
+                      try:
+                          session, caps = new_session({"browserName": "safari", "acceptInsecureCerts": True})
+                          if caps.get("acceptInsecureCerts") is not True:
+                              print("LOCAL_TLS_UNAVAILABLE: session did not grant acceptInsecureCerts", flush=True)
+                              return 3
+                          pem, key, cfg = [Path(tmp, name) for name in ["leaf.pem", "key.pem", "openssl.conf"]]
+                          cfg.write_text("[req]\ndistinguished_name=dn\nx509_extensions=ext\nprompt=no\n[dn]\nCN=localhost\n[ext]\nsubjectAltName=DNS:localhost,IP:127.0.0.1\n")
+                          subprocess.run(["openssl", "req", "-new", "-x509", "-nodes", "-newkey", "rsa:2048", "-days", "1",
+                              "-config", str(cfg), "-keyout", str(key), "-out", str(pem)], check=True, capture_output=True)
+                          tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+                          tls.load_cert_chain(pem, key)
+                          site = start_site(tls)
+                          sites.append(site)
+                          for host in ["localhost", "127.0.0.1"]:
+                              origin = f"https://{host}:{site.server_port}"
+                              if not measure(session, origin):
+                                  failures.append(origin)
+                      except (OSError, RuntimeError, subprocess.SubprocessError) as e:
+                          print("LOCAL_TLS_UNAVAILABLE", str(e)[:1800], flush=True)
+                          return 3
+                      print("LOCAL_REQUESTS", json.dumps(paths), flush=True)
+                      print("MISSING_CACHE_RESULT", json.dumps(failures), flush=True)
+                      return 1 if failures else 0
+                  finally:
+                      if session:
+                          try:
+                              webdriver("DELETE", session)
+                          except (OSError, RuntimeError) as e:
+                              print("SESSION_CLOSE", str(e)[:260], flush=True)
+                      for site in sites:
+                          site.shutdown()
+                          site.server_close()
+                      if driver.poll() is None:
+                          driver.terminate()
+                          driver.wait(timeout=5)
+
+          sys.exit(main())
+          PY
