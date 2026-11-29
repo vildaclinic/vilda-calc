@@ -157,7 +157,7 @@ for (const scenario of [
     for (let count = 1; count <= 2; count++) {
       if (count === 2 && docproVisit) ({owner} = await openMeasurement(page, scenario, fixture));
       await readyPanel(owner, ids.a, scenario.source);
-      await owner.locator('[data-centile-live-metric="weight"]').click();
+      await owner.getByRole('tab', {name: 'Waga', exact: true}).click();
       await owner.evaluate(() => scrollTo(0, 0));
       await expect.poll(() => owner.evaluate(() => window.VildaCentileLivePanel.getState().metric)).toBe('weight');
       const beforeWrites = await owner.evaluate(() => window.__feedbackSaveCalls);
@@ -206,7 +206,7 @@ test.describe('C1 na telefonie', () => {
       if (scenario.width > scenario.height) {
         await expectLandscape(page, true);
         await readyPanel(owner, ids.a, 'PALCZEWSKA');
-        await owner.locator('[data-centile-live-metric="weight"]').click();
+        await owner.getByRole('tab', {name: 'Waga', exact: true}).click();
       } else {
         await expect(owner.locator(CARD)).toHaveCount(0);
       }
