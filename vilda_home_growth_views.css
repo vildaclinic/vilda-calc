@@ -373,7 +373,26 @@ html.vilda-home-workspace #vhomeGrowthDialog .vhome-growth-remove { border: 0 !i
   #vhomeGrowthDialog .vhome-a2-panel { padding: var(--space-14px); }
   #vhomeGrowthDialog .vhome-a2-heading h3 { font-size: 20px; }
 }
-#vhomeGrowthChartsDialog .vhome-dialog-body { background: #f6f9fa; }
+html.vilda-home-workspace #vhomeGrowthChartsDialog {
+  --charts-dock: var(--vilda-shell-dock-h, var(--mobile-dock-visible-lift, 0px));
+  --charts-height: min(var(--vhome-dialog-viewport-height, 100dvh), calc(100dvh - var(--charts-dock)));
+  --charts-ink: var(--hc-text, #16383e);
+  --charts-muted: var(--hc-muted, #4e6970);
+  --charts-line: #d6e3e2;
+  --charts-accent: #006e72;
+  --charts-head: #113d42;
+  --charts-head-muted: #cae2e0;
+  --charts-paper: #41867c;
+  width: min(686px, calc(100% - 24px));
+  height: auto;
+  max-height: calc(var(--charts-height) - 24px);
+  top: calc(var(--charts-height) / 2);
+  border-radius: var(--radius-20);
+  background: white;
+  color: var(--charts-ink);
+}
+#vhomeGrowthChartsDialog .vhome-dialog-body { flex: 0 1 auto; background: #f6f9fa; }
+#vhomeGrowthChartsDialog [hidden] { display: none !important; }
 #vhomeGrowthChartsDialog .vhome-charts-context { margin: 0 0 var(--space-18px); }
 #vhomeGrowthChartsDialog .vhome-charts-context strong { color: var(--text); font-size: 18px; }
 #vhomeGrowthChartsDialog .vhome-charts-context p { margin: 0; }
@@ -398,7 +417,7 @@ html.vilda-home-workspace #vhomeGrowthChartsDialog .vhome-charts-tile {
   text-align: left; line-height: 1.35; white-space: normal;
 }
 #vhomeGrowthChartsDialog .vhome-charts-tile strong { font-size: 16px; }
-#vhomeGrowthChartsDialog .vhome-charts-tile span { color: var(--muted); font-size: 14px; }
+#vhomeGrowthChartsDialog .vhome-charts-tile:not(.vhome-charts-pdf) > span { color: var(--charts-muted); font-size: 14px; }
 html.vilda-home-workspace #vhomeGrowthChartsDialog .vhome-charts-tile:enabled:hover { border-color: var(--primary) !important; }
 html.vilda-home-workspace #vhomeGrowthChartsDialog .vhome-charts-back {
   min-height: 44px; margin: 0 0 var(--space-8px); padding: var(--space-4px) 0;
@@ -414,6 +433,118 @@ html.vilda-home-workspace #vhomeGrowthChartsDialog .vhome-charts-back {
 @media (max-width: 680px) {
   #vhomeGrowthChartsDialog :is(.vhome-charts-presets, .vhome-charts-fields, .vhome-charts-extra) { grid-template-columns: minmax(0, 1fr); }
   html.vilda-home-workspace #vhomeGrowthChartsDialog .vhome-charts-tile { min-height: 58px; }
+}
+/* The chooser uses the document itself as its single button and keeps the
+   editable settings in the same native dialog, with its original footer. */
+#vhomeGrowthChartsDialog[data-chart-stage="choose"] .vhome-dialog-heading {
+  display: block; position: relative; isolation: isolate; overflow: hidden;
+  padding: 21px 68px 23px 26px; border: 0; background: var(--charts-head); color: #fff;
+}
+#vhomeGrowthChartsDialog .vhome-charts-contours {
+  position: absolute; z-index: var(--z-behind); top: 0; right: 0; width: 44%; height: 100%;
+  pointer-events: none; color: var(--charts-head-muted); opacity: .26;
+}
+#vhomeGrowthChartsDialog[data-chart-stage="choose"] .vhome-dialog-heading h2 {
+  margin: 9px 0 var(--space-6px); color: #fff; font-size: 32px; font-weight: 680; line-height: 1.15; letter-spacing: -.045em;
+}
+#vhomeGrowthChartsDialog :is(.vhome-charts-mode, .vhome-charts-patient) {
+  display: flex; align-items: center; gap: 7px; margin: 0; color: var(--charts-head-muted); line-height: 1.42; overflow-wrap: anywhere;
+}
+#vhomeGrowthChartsDialog .vhome-charts-mode { font-size: 13px; font-weight: 550; }
+#vhomeGrowthChartsDialog .vhome-charts-patient { font-size: 14px; }
+#vhomeGrowthChartsDialog .vhome-charts-mode svg { width: 15px; height: 15px; flex: none; }
+html.vilda-home-workspace #vhomeGrowthChartsDialog[data-chart-stage="choose"] .vhome-dialog-close {
+  display: grid; place-items: center; position: absolute; top: 15px; right: 15px;
+  width: 44px; height: 44px; padding: 0; min-height: 44px;
+  border: var(--border-hairline) solid #719194 !important; border-radius: var(--radius-12) !important; background: var(--charts-head) !important; color: #fff !important;
+}
+#vhomeGrowthChartsDialog[data-chart-stage="choose"] .vhome-dialog-body { padding: 0; background: #fff; color: var(--charts-ink); }
+#vhomeGrowthChartsDialog[data-chart-stage="choose"] [data-chart-status]:not([hidden]) { margin: 0; padding: var(--space-12px) var(--space-24px); color: var(--charts-ink); }
+#vhomeGrowthChartsDialog[data-chart-stage="choose"] .vhome-dialog-footer { display: none; }
+#vhomeGrowthChartsDialog[data-chart-stage="choose"] .vhome-charts-back { margin: var(--space-4px) var(--space-24px) 0; color: var(--charts-accent) !important; }
+#vhomeGrowthChartsDialog .vhome-charts-ready { padding: 22px var(--space-24px) var(--space-24px); margin: 0; border: 0; border-radius: 0; background: transparent; }
+#vhomeGrowthChartsDialog .vhome-charts-ready h3 {
+  margin: 0; color: var(--charts-ink); font-size: 21px; line-height: 1.25; letter-spacing: -.035em; font-weight: 650;
+}
+#vhomeGrowthChartsDialog .vhome-charts-hint { margin: var(--space-4px) 0 0; color: var(--charts-muted); font-size: 14px; line-height: 1.42; }
+#vhomeGrowthChartsDialog .vhome-charts-ready .vhome-charts-presets { gap: var(--space-12px); margin-top: 17px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+html.vilda-home-workspace #vhomeGrowthChartsDialog .vhome-charts-pdf {
+  display: grid; grid-template-rows: auto 1fr auto; align-items: stretch; justify-content: normal;
+  gap: 0; width: 100%; min-width: 0; min-height: 0; margin: 0; padding: 0;
+  text-align: left; white-space: normal; text-transform: none; overflow-wrap: anywhere;
+  background: #fff !important; color: var(--charts-ink) !important;
+  border: var(--hc-card-border-width, 1px) solid var(--charts-line) !important; border-radius: var(--radius-13) !important; box-shadow: none !important;
+}
+html.vilda-home-workspace #vhomeGrowthChartsDialog .vhome-charts-pdf:enabled:hover { border-color: var(--charts-accent) !important; box-shadow: 0 4px 13px -4px #14393b26 !important; }
+#vhomeGrowthChartsDialog button:focus-visible { outline: var(--border-pro) solid var(--charts-accent); outline-offset: 2px; }
+#vhomeGrowthChartsDialog[data-chart-stage="choose"] .vhome-dialog-close:focus-visible { outline-color: #fff; }
+#vhomeGrowthChartsDialog .vhome-charts-art {
+  display: grid; place-items: center; position: relative; height: 96px; border-radius: var(--radius-12) var(--radius-12) 0 0; overflow: hidden;
+  background: radial-gradient(#41867c38 .8px, transparent .9px) 0 0 / 8px 8px, #e8f3ef;
+}
+#vhomeGrowthChartsDialog .vhome-charts-sheet {
+  display: flex; flex-direction: column; box-sizing: border-box; width: 49px; height: 68px; gap: var(--space-4px); padding: 7px 5px;
+  border: var(--border-hairline) solid #a8c6be; border-radius: 2px; background: #fff; color: var(--charts-paper); box-shadow: 2px 3px 0 #41867c1c;
+}
+#vhomeGrowthChartsDialog .vhome-charts-sheet:not([data-layer="0"]) { position: absolute; transform: translate(6px,-3px) rotate(6deg); }
+#vhomeGrowthChartsDialog .vhome-charts-sheet[data-layer="2"] { transform: translate(10px,-6px) rotate(11deg); }
+#vhomeGrowthChartsDialog .vhome-charts-sheet[data-layer="0"] { position: relative; }
+#vhomeGrowthChartsDialog :is([data-pages="2"], [data-pages="3"]) .vhome-charts-sheet[data-layer="0"] { transform: translate(-4px,2px); }
+#vhomeGrowthChartsDialog .vhome-charts-sheet-mark { width: 46%; height: 2.5px; flex: none; background: var(--charts-paper); }
+#vhomeGrowthChartsDialog .vhome-charts-plots { display: flex; flex-direction: column; flex: 1; min-height: 0; gap: 3px; color: var(--charts-paper); }
+#vhomeGrowthChartsDialog .vhome-charts-plots svg { width: 100%; height: 100%; min-width: 0; min-height: 0; color: inherit; }
+#vhomeGrowthChartsDialog [data-layout="landscape"] .vhome-charts-sheet[data-layer="0"] { width: 75px; height: 50px; }
+#vhomeGrowthChartsDialog [data-layout="landscape"] .vhome-charts-plots { flex-direction: row; }
+#vhomeGrowthChartsDialog .vhome-charts-copy { display: flex; flex-direction: column; min-width: 0; padding: var(--space-12px) 13px var(--space-10px); color: var(--charts-ink); }
+#vhomeGrowthChartsDialog .vhome-charts-copy strong { font-size: 18px; line-height: 1.3; font-weight: 680; letter-spacing: -.035em; }
+#vhomeGrowthChartsDialog .vhome-charts-copy .vhome-charts-age { margin-top: 2px; color: var(--charts-muted); font-size: 13px; line-height: 1.42; }
+#vhomeGrowthChartsDialog .vhome-charts-copy .vhome-charts-format { margin-top: var(--space-10px); color: var(--charts-ink); font-size: 13px; line-height: 1.3; font-weight: 600; }
+#vhomeGrowthChartsDialog .vhome-charts-pdf .vhome-charts-generate {
+  display: flex; gap: 7px; align-items: center; justify-content: center; min-height: 39px; margin: 0 var(--space-12px) var(--space-12px); padding: 2px var(--space-6px);
+  border-radius: var(--radius-8); background: var(--charts-accent); color: #fff; font-weight: 650; font-size: 14px; line-height: 1.3;
+}
+#vhomeGrowthChartsDialog .vhome-charts-generate svg { flex: none; width: 16px; height: 16px; }
+html.vilda-home-workspace #vhomeGrowthChartsDialog .vhome-charts-pdf:disabled { opacity: 1; }
+#vhomeGrowthChartsDialog .vhome-charts-pdf:disabled .vhome-charts-art { filter: grayscale(1); }
+#vhomeGrowthChartsDialog .vhome-charts-pdf:disabled .vhome-charts-generate { color: #46595b; background: #e8eded; }
+#vhomeGrowthChartsDialog .vhome-charts-note {
+  display: flex; align-items: center; gap: var(--space-10px); padding: var(--space-14px) var(--space-24px); margin: 0;
+  border-top: var(--border-hairline) solid var(--charts-line); background: #f2f7f6; color: var(--charts-muted); font-size: 13px; line-height: 1.42;
+}
+#vhomeGrowthChartsDialog .vhome-charts-note svg { flex: none; width: 16px; height: 16px; }
+#vhomeGrowthChartsDialog .vhome-charts-note p { margin: 0; }
+#vhomeGrowthChartsDialog[data-chart-stage="choose"] .vhome-charts-panel:not(.vhome-charts-ready) {
+  margin: 0; padding: var(--space-14px) var(--space-24px); border: 0; border-radius: 0; border-top: var(--border-hairline) solid var(--charts-line); background: #f2f7f6;
+}
+body:is(.high-contrast-level-1, .high-contrast-level-2, .high-contrast-level-3) #vhomeGrowthChartsDialog { --charts-line: #66817e; --charts-accent: #00585c; }
+@media (max-width: 520px) {
+  #vhomeGrowthChartsDialog[data-chart-stage="choose"] .vhome-dialog-heading { padding: 17px 64px var(--space-18px) 17px; }
+  #vhomeGrowthChartsDialog[data-chart-stage="choose"] .vhome-dialog-heading h2 { font-size: 27px; margin-top: 7px; }
+  #vhomeGrowthChartsDialog .vhome-charts-ready { padding: var(--space-18px) var(--space-16px); }
+  #vhomeGrowthChartsDialog .vhome-charts-ready .vhome-charts-presets { grid-template-columns: minmax(0,1fr); gap: 9px; margin-top: var(--space-14px); }
+  html.vilda-home-workspace #vhomeGrowthChartsDialog .vhome-charts-pdf {
+    grid-template: 'art copy' auto 'art action' auto / minmax(52px,71px) minmax(0,1fr);
+    column-gap: var(--space-12px); padding: var(--space-8px); border-radius: var(--radius-12) !important;
+  }
+  #vhomeGrowthChartsDialog .vhome-charts-art { grid-area: art; height: auto; min-height: 79px; border-radius: var(--radius-6); }
+  #vhomeGrowthChartsDialog .vhome-charts-sheet { scale: .78; }
+  #vhomeGrowthChartsDialog .vhome-charts-copy { grid-area: copy; flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 1px var(--space-6px); padding: 1px 0 5px; }
+  #vhomeGrowthChartsDialog .vhome-charts-copy strong { font-size: 16px; }
+  #vhomeGrowthChartsDialog .vhome-charts-copy .vhome-charts-age { margin: 0; font-size: 12px; }
+  #vhomeGrowthChartsDialog .vhome-charts-copy .vhome-charts-format { flex-basis: 100%; margin: 0; }
+  #vhomeGrowthChartsDialog .vhome-charts-pdf .vhome-charts-generate { grid-area: action; min-height: 29px; width: fit-content; margin: 0; padding: 2px 9px; border-radius: var(--radius-6); font-size: 12px; }
+  #vhomeGrowthChartsDialog .vhome-charts-generate svg { width: 14px; height: 14px; }
+  #vhomeGrowthChartsDialog .vhome-charts-note { align-items: flex-start; padding: var(--space-12px) var(--space-16px); }
+}
+@media (max-height: 420px) {
+  #vhomeGrowthChartsDialog[data-chart-stage="choose"] .vhome-dialog-heading { padding: var(--space-8px) 66px var(--space-8px) var(--space-16px); }
+  #vhomeGrowthChartsDialog[data-chart-stage="choose"] .vhome-dialog-heading h2 { font-size: 23px; margin: 1px 0; }
+  html.vilda-home-workspace #vhomeGrowthChartsDialog[data-chart-stage="choose"] .vhome-dialog-close { top: 8px; }
+}
+@media (forced-colors: active) {
+  #vhomeGrowthChartsDialog .vhome-charts-pdf .vhome-charts-generate { border: var(--border-hairline) solid ButtonText; }
+  #vhomeGrowthChartsDialog .vhome-charts-pdf:disabled .vhome-charts-generate { border-color: GrayText; color: GrayText; }
+  #vhomeGrowthChartsDialog .vhome-charts-plots { color: CanvasText; }
 }
 /* Same verdict palette as the native trajectory renderer, also for cards moved
    beside the raw plot. No second verdict or colour threshold is evaluated. */

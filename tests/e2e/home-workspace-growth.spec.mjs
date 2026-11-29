@@ -2,7 +2,7 @@ import { createWorkspacePatient, showRestoredAnalysis, startAnonymousMeasurement
 import { openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { expect, test } from '@playwright/test';
 import { createFictionalAccount, fictionalPatient, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
-import { orientacja, wygenerujPdf } from '../support/siatka-poziomo.mjs';
+import { orientacja, pdfZKafla } from '../support/siatka-poziomo.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 test.setTimeout(240_000);
@@ -670,7 +670,9 @@ test('home A2: Generuj siatki shares native generators and keeps annotation/layo
 });
 
 test('home charts: all three presets create native PDFs without changing the main reference or layout preference', async ({ page }) => {
-  const { frame } = await setup(page);
+  const { frame, id } = await setup(page);
+  const saved = () => frame.evaluate(id => VildaVault.getPatient(id).then(patient => patient.snapshots), id);
+  const storedBefore = await saved();
   const source = frame.getByRole('combobox', { name: 'Siatki referencyjne', exact: true });
   await source.selectOption('OLAF');
   await frame.waitForFunction(() => VildaAdvancedGrowth.advGrowthPredictionsMatchCurrentInput());
@@ -681,10 +683,11 @@ test('home charts: all three presets create native PDFs without changing the mai
   for (const [layout, expectedPages] of [['landscape', ['poziom']], ['portrait', ['pion', 'pion']]]) {
     await frame.evaluate(() => VildaHomeGrowth.openCharts());
     const chooser = frame.locator('#vhomeGrowthChartsDialog');
-    await chooser.locator(`[data-chart-preset="pal-${layout}"]`).click();
-    await expect(chooser.getByLabel('Układ PDF', { exact: true })).toHaveValue(layout);
+    const tile = chooser.locator(`[data-chart-preset="pal-${layout}"]`);
+    await expect(tile).toHaveAccessibleName(layout === 'landscape' ? /Generuj PDF.*poziom.*1 strona A4/i : /Generuj PDF.*pion.*2 strony A4/i);
     expect(await preferences()).toEqual(before);
-    const pages = await wygenerujPdf(frame, () => document.querySelector('#vhomeGrowthChartsDialog .vhome-dialog-apply').click());
+    const pages = await pdfZKafla(frame, tile);
+    await expect(chooser).toBeHidden();
     expect(pages.map(orientacja)).toEqual(expectedPages);
     expect(await preferences()).toEqual(before);
   }
@@ -700,11 +703,29 @@ test('home charts: all three presets create native PDFs without changing the mai
     };
     VildaHomeGrowth.openCharts();
   });
-  await frame.locator('#vhomeGrowthChartsDialog [data-chart-preset="olaf"]').click();
-  const pages = await wygenerujPdf(frame, () => document.querySelector('#vhomeGrowthChartsDialog .vhome-dialog-apply').click());
+  const chooser = frame.locator('#vhomeGrowthChartsDialog');
+  const pages = await pdfZKafla(frame, chooser.getByRole('button', { name: /Generuj PDF.*OLAF/i }));
+  await expect(chooser).toBeHidden();
   expect(pages.map(orientacja)).toEqual(['pion']);
   expect(await frame.evaluate(() => window.__renderedChartSources)).toEqual(['OLAF']);
   expect(await preferences()).toEqual(beforeOlaf);
+  expect(await saved()).toEqual(storedBefore);
+});
+
+test('home charts: Zemel opens its PDF in one click for a patient with Down syndrome', async ({ page }) => {
+  const payload = fictionalPatient();
+  payload.clinical = { downSyndrome: true };
+  const { frame, id } = await setup(page, { payload });
+  await frame.waitForFunction(id => {
+    const state = VildaDsSource.getState();
+    return state.patientId === id && state.population === 'DS' && state.status === 'ready';
+  }, id);
+  await frame.locator('#vhomeGenerateCharts').click();
+  const chooser = frame.getByRole('dialog', { name: 'Generuj siatki', exact: true });
+  await expect(chooser.locator('[data-chart-preset]')).toHaveCount(1);
+  const zemel = chooser.getByRole('button', { name: /Generuj PDF.*Zemel 2015/i });
+  expect((await pdfZKafla(frame, zemel)).map(orientacja)).toEqual(['pion']);
+  await expect(chooser).toBeHidden();
 });
 
 test('home A2: forecast graphics preserve native published values, clamps, exclusions and complete qualifications', async ({ page }) => {

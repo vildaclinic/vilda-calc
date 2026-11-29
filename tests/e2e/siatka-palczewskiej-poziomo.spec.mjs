@@ -3,7 +3,7 @@ import { readyForPatient } from '../support/centile-live-fixture.mjs';
 import { zapisanaWizytaSiatki, otworzZapisanaWizyte, ustawieniaSiatki, otworzWyborSiatki, pdfSiatki } from '../support/gabinet-siatki-pdf.mjs';
 import { createHash } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { czekajNaGenerator, czekajNaOdblokowanie, orientacja, otworzStrone, palczewskaPro, wygenerujPdf } from '../support/siatka-poziomo.mjs';
+import { czekajNaGenerator, czekajNaOdblokowanie, orientacja, otworzStrone, palczewskaPro, pdfZKafla, wygenerujPdf } from '../support/siatka-poziomo.mjs';
 
 // P-PAL-POZIOM (decyzja właściciela 2026-10-16): siatka Palczewskiej 1–18 lat do PDF na jednej
 // stronie A4 w poziomie (wzrost po lewej, waga po prawej, wspólny nagłówek i jedna stopka).
@@ -126,9 +126,18 @@ test.describe('Gabinet — ustawienia siatek i rzeczywisty plik PDF', () => {
     await settings.locator('.vhome-dialog-close').click();
     expect(await pdfSiatki(page, 'portrait')).toEqual(['pion', 'pion']);
     const charts = await otworzWyborSiatki(page);
-    await charts.locator('[data-chart-preset="olaf"]').click();
-    await expect(charts.getByLabel('Rodzina siatek', { exact: true })).toHaveValue('olaf');
     await expect(charts.getByLabel('Układ PDF', { exact: true })).toHaveCount(0);
+    const olaf = charts.getByRole('button', { name: /Generuj PDF.*OLAF.*1 strona A4/i });
+    await page.evaluate(() => {
+      window.__oryginalneOtwieranie = window.open;
+      window.open = () => null;
+    });
+    await olaf.click();
+    await expect(charts.getByRole('status')).toHaveText(/zablokowała nową kartę/);
+    await expect(olaf).toBeEnabled();
+    await page.evaluate(() => { window.open = window.__oryginalneOtwieranie; });
+    expect((await pdfZKafla(page, olaf)).map(orientacja)).toEqual(['pion']);
+    await expect(charts).toBeHidden();
   });
 
   test('wybrany układ poziomy przetrwa F5 i daje jedną stronę A4', async ({ page }) => {
@@ -147,7 +156,15 @@ test.describe('Gabinet — ustawienia siatek i rzeczywisty plik PDF', () => {
   test('historia od 6 do 120 miesięcy daje niemowlęcą stronę w pionie i starszą w poziomie', async ({ page }) => {
     await zapisanaWizytaSiatki(page, { historia: [{ ageMonths: 6, height: 67.5, weight: 7.8 }, { ageMonths: 60, height: 110.8, weight: 18.6 }] });
     expect(await page.evaluate(() => window.getCentileChartState().palPlan.mode)).toBe('BOTH_REQUIRED');
-    expect(await pdfSiatki(page, 'landscape')).toEqual(['pion', 'poziom']);
+    const charts = await otworzWyborSiatki(page);
+    await expect(charts.locator('[data-chart-preset="pal-portrait"]')).toContainText('3 strony A4');
+    const poziom = charts.locator('[data-chart-preset="pal-landscape"]');
+    await expect(poziom).toContainText('2 strony A4');
+    expect((await pdfZKafla(page, poziom)).map(orientacja)).toEqual(['pion', 'poziom']);
+    await otworzWyborSiatki(page);
+    const olaf = charts.locator('[data-chart-preset="olaf"]');
+    await expect(olaf).toContainText('2 strony A4');
+    expect((await pdfZKafla(page, olaf)).map(orientacja)).toEqual(['pion', 'pion']);
   });
 
   test('siatki do publikacji blokują wybór orientacji i generator utrzymuje dwie strony pionowe', async ({ page }) => {
@@ -159,6 +176,11 @@ test.describe('Gabinet — ustawienia siatek i rzeczywisty plik PDF', () => {
     await expect(layout).toBeDisabled();
     await expect(settings.getByText('Siatki do publikacji mają układ pionowy.')).toBeVisible();
     await settings.getByRole('button', { name: 'Zastosuj ustawienia', exact: true }).click();
+    const charts = await otworzWyborSiatki(page);
+    await expect(charts.locator('[data-chart-preset="pal-landscape"]')).toBeDisabled();
+    await expect(charts.locator('[data-chart-preset="pal-portrait"]')).toBeDisabled();
+    await expect(charts.locator('[data-chart-preset="olaf"]')).toBeEnabled();
+    await charts.getByRole('button', { name: 'Zamknij okno', exact: true }).click();
     expect((await wygenerujPdf(page)).map(orientacja)).toEqual(['pion', 'pion']);
   });
 
@@ -166,10 +188,14 @@ test.describe('Gabinet — ustawienia siatek i rzeczywisty plik PDF', () => {
     await zapisanaWizytaSiatki(page, { niemowle: true });
     expect(await page.evaluate(() => window.getCentileChartState().palPlan.mode)).toBe('INFANT_ONLY');
     const charts = await otworzWyborSiatki(page);
-    await expect(charts.locator('[data-chart-preset="pal-landscape"]')).toBeDisabled();
-    await charts.getByRole('button', { name: 'Palczewska · 0–3 lata', exact: true }).click();
+    await expect(charts.locator('[data-chart-preset="pal-landscape"]:enabled, [data-chart-preset="pal-portrait"]:enabled, [data-chart-preset="olaf"]:enabled')).toHaveCount(0);
     await expect(charts.getByLabel('Układ PDF', { exact: true })).toHaveCount(0);
-    await charts.locator('.vhome-dialog-close').click();
-
+    const pal = charts.getByRole('button', { name: /Generuj PDF.*Palczewska.*0–3 lata/i });
+    expect((await pdfZKafla(page, pal)).map(orientacja)).toEqual(['pion']);
+    await expect(charts).toBeHidden();
+    await otworzWyborSiatki(page);
+    const who = charts.getByRole('button', { name: /Generuj PDF.*WHO/i });
+    expect((await pdfZKafla(page, who)).map(orientacja)).toEqual(['pion']);
+    await expect(charts).toBeHidden();
   });
 });

@@ -32,6 +32,7 @@
     var record = active; if (!record) return true;
     if (!force && dirty(record) && !w.confirm('Odrzucić niezastosowane ustawienia i komentarze siatek?')) return false;
     active = null; w.clearInterval(record.timer); record.dialog.close(); record.dialog.querySelector('.vhome-dialog-body').replaceChildren();
+    record.dialog.querySelectorAll('[data-chart-heading]').forEach(function (node) { node.remove(); });
     if (!fromHistory && w.history.state?.vildaHomeDialog === record.historyToken) w.history.back();
     record.options.opener?.focus({ preventScroll: true }); return true;
   }
@@ -41,26 +42,27 @@
     var state = w.VildaDsSource.getState();
     return state.patientId === patient && state.status === 'ready' ? state.population : null;
   }
-  var families = {
-    olaf: { title: 'OLAF / OLA', source: 'OLAF' },
-    palRegular: { title: 'Palczewska · 1–18 lat', source: 'PALCZEWSKA', range: 'EXTENDED_ONLY' },
-    palInfant: { title: 'Palczewska · 0–3 lata', source: 'PALCZEWSKA', range: 'INFANT_ONLY' },
-    who: { title: 'WHO', source: 'WHO' }
-  };
   var presets = [
-    ['olaf', 'OLAF / OLA', '3–18 lat', 'olaf', 'portrait'],
-    ['pal-portrait', 'Palczewska · pion', '1–18 lat · 2 strony A4', 'palRegular', 'portrait'],
-    ['pal-landscape', 'Palczewska · poziom', '1–18 lat · 1 strona A4', 'palRegular', 'landscape']
+    { key: 'olaf', name: 'OLAF / OLA', age: '3–18 lat', source: 'OLAF', layout: 'portrait' },
+    { key: 'pal-portrait', name: 'Palczewska', age: '1–18 lat', source: 'PALCZEWSKA', range: 'EXTENDED_ONLY', layout: 'portrait' },
+    { key: 'pal-landscape', name: 'Palczewska', age: '1–18 lat', source: 'PALCZEWSKA', range: 'EXTENDED_ONLY', layout: 'landscape' },
+    { key: 'pal-infant', name: 'Palczewska', age: '0–3 lata', source: 'PALCZEWSKA', range: 'INFANT_ONLY', layout: 'portrait' },
+    { key: 'who', name: 'WHO', age: 'Poniżej 3 lat', source: 'WHO', layout: 'portrait' }
   ];
+  var zemel = { key: 'ds', name: 'Zemel 2015', age: '0–20 lat', source: 'DS', layout: 'portrait' };
   function state(source) { return w.getCentileChartState?.(source); }
+  function palPdfPlan() { return w.getPalczewskaPdfPlan?.() || state('PALCZEWSKA')?.palPlan; }
   function hasMeasurement() {
     return ['age', 'height', 'weight'].every(function (id) { return Number.isFinite(byId(id)?.valueAsNumber); });
   }
-  function familyAvailable(key) {
-    var family = families[key], native = family && state(family.source);
+  function presetAvailable(preset) {
+    if (preset.source === 'DS') return available(byId('generateDsCentileChart'));
+    var native = state(preset.source);
     if (!native?.supported) return false;
-    if (key === 'palRegular') return native.palPlan.mode !== 'INFANT_ONLY';
-    if (key === 'palInfant') return native.palPlan.mode === 'INFANT_ONLY' || native.palPlan.mode === 'CHOICE';
+    if (preset.range) {
+      var mode = palPdfPlan()?.mode;
+      return mode === preset.range || mode === 'CHOICE' || mode === 'BOTH_REQUIRED' && preset.range === 'EXTENDED_ONLY';
+    }
     return true;
   }
   function nativeId(mode) { return mode === 'creator' ? 'openChartCreatorBtn' : 'openPublicationCreatorBtn'; }
@@ -91,40 +93,53 @@
     if (canLaunch(mode, record)) { launchNative(record, nativeId(mode)); return; }
     showStage(record, mode);
   }
-  function familyBlock(record) {
-    if (!hasMeasurement()) return 'Uzupełnij wiek, masę i wzrost w formularzu wizyty.';
-    if (!familyAvailable(record.family)) return 'Ta siatka nie obejmuje wieku pacjenta i dostępnych pomiarów.';
-    if (families[record.family].source === 'PALCZEWSKA' && record.publication)
-      return record.exportOnly
-        ? 'Zwykły PDF wymaga wyłączenia ustawienia użytkownika „Siatki do publikacji”.'
-        : 'Zwykły PDF jest dostępny po wyłączeniu ustawienia „Siatki do publikacji”.';
-    return '';
-  }
-  function generate(record) {
+  async function generate(record, preset) {
+    if (active !== record) return;
     if (!current(record)) { close(true); return; }
-    if (dirty(record) || familyBlock(record)) return;
-    var family = families[record.family], generator = family.source === 'PALCZEWSKA'
-      ? w.generatePalczewskaCentileCharts : w.generateCentileChart;
-    if (typeof generator !== 'function') return;
-    close(true);
-    var request = { source: family.source, range: family.range, layout: record.pdfLayout,
-      isCurrent: function () { return ownerCurrent(record); } };
-    Promise.resolve(generator(request)).catch(function () {
-      if (ownerCurrent(record)) w.alert('Nie udało się wygenerować pliku PDF. Spróbuj ponownie.');
-    });
+    if (dirty(record) || !hasMeasurement() || !presetAvailable(preset) || preset.source === 'PALCZEWSKA' && record.publication) return;
+    var generator = preset.source === 'DS' ? w.VildaPublicationCreator?.generateDsChart :
+      preset.source === 'PALCZEWSKA' ? w.generatePalczewskaCentileCharts : w.generateCentileChart;
+    var status = record.dialog.querySelector('[data-chart-status]');
+    if (typeof generator !== 'function') {
+      status.textContent = 'Generator PDF jest niedostępny. Spróbuj ponownie.'; status.hidden = false;
+      return;
+    }
+    // Reserve exactly one tab while the trusted click still has user activation.
+    // After loading the PDF library, Safari may already reject a fresh window.open.
+    var tab = w.open('about:blank', '_blank');
+    if (!tab) {
+      status.textContent = 'Przeglądarka zablokowała nową kartę. Zezwól na otwieranie wyskakujących okien i spróbuj ponownie.';
+      status.hidden = false;
+      return;
+    }
+    var url, displayed = false;
+    try {
+      tab.opener = null;
+      close(true);
+      var request = { source: preset.source, range: preset.range, layout: preset.layout, returnBlob: true,
+        isCurrent: function () { return !tab.closed && ownerCurrent(record); } };
+      var blob = await generator(request);
+      if (!blob || !request.isCurrent()) return;
+      url = w.URL.createObjectURL(blob);
+      tab.location.replace(url);
+      displayed = true;
+    } catch (_) {
+      if (!tab.closed && ownerCurrent(record)) w.alert('Nie udało się wygenerować pliku PDF. Spróbuj ponownie.');
+    } finally {
+      if (!displayed) {
+        if (url) w.URL.revokeObjectURL(url);
+        if (!tab.closed) tab.close();
+      }
+    }
   }
   function refresh(record) {
     var changed = dirty(record), dialog = record.dialog;
     var submit = dialog.querySelector('.vhome-dialog-apply');
-    submit.hidden = record.stage === 'choose' || record.stage === 'creator' || record.stage === 'publication' && !record.settingsAvailable;
-    var submitLabel = record.stage === 'pdf' ? 'Generuj PDF' : 'Zastosuj ustawienia';
-    // WebKit commits a focused comment as the next mouse press begins.
-    // Keep the existing label node in place until that button click completes.
-    if (submit.textContent !== submitLabel) submit.textContent = submitLabel;
-    var message = record.stage === 'pdf' ? familyBlock(record) : '';
-    submit.disabled = record.stage === 'pdf' ? changed || !!message : !changed;
+    dialog.querySelector('.vhome-dialog-footer').hidden = record.stage === 'choose';
+    submit.hidden = record.stage !== 'publication' || !record.settingsAvailable;
+    submit.disabled = !changed;
     var status = dialog.querySelector('[data-chart-status]');
-    var text = changed ? 'Zastosuj zmiany przed generowaniem siatek.' : message;
+    var text = changed ? 'Zastosuj zmiany przed generowaniem siatek.' : '';
     status.hidden = !text; status.textContent = text;
     dialog.querySelectorAll('[data-chart-native]').forEach(function (button) {
       button.disabled = changed || !hasMeasurement() || !available(byId(button.dataset.chartNative));
@@ -170,46 +185,62 @@
     var button = action('', 'vhome-charts-tile', click);
     button.append(el('strong', '', label), el('span', '', desc)); return button;
   }
-  function pick(record, family, layout) {
-    record.family = family; record.pdfLayout = layout;
-    showStage(record, 'pdf');
+  function pdfTile(record, preset) {
+    var both = preset.range === 'EXTENDED_ONLY' && palPdfPlan()?.mode === 'BOTH_REQUIRED';
+    var pages = preset.source === 'OLAF' ? (hasMeasurement() ? w.getOlafCentilePdfPageCount?.() : null) :
+      preset.range === 'EXTENDED_ONLY' ? (preset.layout === 'landscape' ? 1 : 2) + Number(both) : 1;
+    var direction = preset.layout === 'landscape' ? (both ? 'Pion i poziom' : 'Poziom') : 'Pion';
+    var age = both ? '0–3 i 1–18 lat' : preset.age;
+    if (preset.source === 'OLAF' && pages === 2) age += ' + Palczewska poniżej 3 lat';
+    var format = direction + (pages ? ' · ' + pages + (pages === 1 ? ' strona A4' : ' strony A4') : '');
+    var button = action('', 'vhome-charts-tile vhome-charts-pdf', function () { generate(record, preset); });
+    button.dataset.chartPreset = preset.key;
+    button.dataset.layout = preset.layout;
+    if (pages) button.dataset.pages = pages;
+    if (preset.source === 'DS') button.dataset.chartNative = 'generateDsCentileChart';
+    button.disabled = !hasMeasurement() || !presetAvailable(preset) || preset.source === 'PALCZEWSKA' && record.publication;
+    button.setAttribute('aria-label', ['Generuj PDF', preset.name, age, format].join(', '));
+    var copy = el('span', 'vhome-charts-copy'), generateLabel = el('span', 'vhome-charts-generate', 'Generuj PDF');
+    copy.append(el('strong', '', preset.name), el('span', 'vhome-charts-age', age), el('span', 'vhome-charts-format', format));
+    generateLabel.appendChild(chartIcon('external-link'));
+    button.append(chartArt(preset.layout, pages || 1), copy, generateLabel);
+    return button;
   }
   function renderChoice(record, body) {
     var pdf = section(body, 'Gotowe siatki PDF'), grid = el('div', 'vhome-charts-presets'), ready = hasMeasurement();
-    if (record.population === 'DS') {
-      var ds = tile('Zemel 2015', 'Siatki dla dzieci z zespołem Downa', function () { launchNative(record, 'generateDsCentileChart'); });
-      ds.dataset.chartNative = 'generateDsCentileChart'; ds.disabled = !ready; grid.appendChild(ds);
-    } else {
-      presets.forEach(function (preset) {
-        var button = tile(preset[1], preset[2], function () { pick(record, preset[3], preset[4]); });
-        button.dataset.chartPreset = preset[0]; button.disabled = !ready || !familyAvailable(preset[3]);
-        grid.appendChild(button);
-      });
-    }
+    pdf.classList.add('vhome-charts-ready');
+    pdf.appendChild(el('p', 'vhome-charts-hint', 'Dokument uwzględni bieżącą wizytę i historię pomiarów.'));
+    var choices = record.population === 'DS' ? [zemel] : presets.filter(presetAvailable);
+    choices.forEach(function (preset) { grid.appendChild(pdfTile(record, preset)); });
     pdf.appendChild(grid);
     if (!ready) pdf.appendChild(el('p', 'vhome-growth-field-note', 'Uzupełnij wiek, masę i wzrost w formularzu wizyty.'));
-    else if (record.population !== 'DS') {
-      var extras = el('div', 'vhome-charts-extra');
-      ['palInfant', 'who'].filter(familyAvailable).forEach(function (key) {
-        extras.appendChild(action(families[key].title, 'vhome-growth-secondary', function () { pick(record, key, 'portrait'); }));
-      });
-      if (extras.childElementCount) pdf.appendChild(extras);
-      if (!familyAvailable('olaf') && !familyAvailable('palRegular') && !extras.childElementCount)
-        pdf.appendChild(el('p', 'vhome-growth-field-note', 'Brak dostępnych siatek dla wieku z bieżącego pomiaru.'));
+    else if (!choices.some(presetAvailable))
+      pdf.appendChild(el('p', 'vhome-growth-field-note', 'Brak dostępnych siatek dla wieku z bieżącego pomiaru.'));
+    if (record.publication && choices.some(function (preset) { return preset.source === 'PALCZEWSKA'; })) {
+      pdf.appendChild(el('p', 'vhome-growth-field-note', 'Zwykły PDF Palczewskiej wymaga wyłączenia ustawienia „Siatki do publikacji”.'));
+      if ((record.exportOnly || !record.settingsAvailable) && typeof w.setPublicationChartsPreference === 'function' && !byId('publicationChartsToggle').disabled) {
+        pdf.appendChild(action('Wyłącz „Siatki do publikacji” w ustawieniach użytkownika', 'vhome-growth-secondary', function () { useRegularPdf(record); }));
+      } else if (!record.settingsAvailable) {
+        pdf.appendChild(el('p', 'vhome-growth-field-note', 'W formularzu wybierz referencję Palczewskiej, aby otworzyć ustawienia publikacji.'));
+      }
+    }
+    if (record.exportOnly) {
+      var note = el('div', 'vhome-charts-note');
+      note.append(chartIcon('lock'), el('p', '', record.population === 'DS' ? 'Kreator siatek jest dostępny w nowej lub edytowanej wizycie.' :
+        'Kreator siatek i wersja do publikacji są dostępne w nowej lub edytowanej wizycie.'));
+      body.appendChild(note);
+      return;
     }
     var tools = section(body, 'Opracowanie siatek'), actions = el('div', 'vhome-charts-presets vhome-charts-tools');
     ['creator', 'publication'].filter(function (mode) { return mode !== 'publication' || record.population !== 'DS'; }).forEach(function (mode) {
       var item = mode === 'creator' ? ['Kreator siatek', 'Adnotacje i elementy wykresu'] : ['Siatki do publikacji', 'Palczewska · wersja czarno-biała'];
       var button = tile(item[0], item[1], function () { changeMode(record, mode); });
       button.dataset.chartMode = mode;
-      button.disabled = record.exportOnly;
       if (canLaunch(mode, record)) button.dataset.chartNative = nativeId(mode);
       actions.appendChild(button);
     });
     tools.appendChild(actions);
-    if (record.exportOnly) tools.appendChild(el('p', 'vhome-growth-field-note',
-      'W podglądzie wizyty można generować gotowe siatki PDF. Kreatory i edycja adnotacji są dostępne w nowej lub edytowanej wizycie.'));
-    if (record.settingsAvailable && !record.exportOnly) body.appendChild(action('Ustawienia publikacji i komentarze', 'vhome-charts-back', function () {
+    if (record.settingsAvailable) body.appendChild(action('Ustawienia publikacji i komentarze', 'vhome-charts-back', function () {
       showStage(record, 'publication');
     }));
   }
@@ -222,36 +253,19 @@
   var layouts = [['portrait', '2 strony A4 · pion'], ['landscape', '1 strona A4 · poziom']];
   function useRegularPdf(record) {
     if (!current(record)) { close(true); return; }
-    if (!record.exportOnly || !record.publication || families[record.family]?.source !== 'PALCZEWSKA'
-      || typeof w.setPublicationChartsPreference !== 'function' || !w.setPublicationChartsPreference(false)) return;
+    if (!record.publication || typeof w.setPublicationChartsPreference !== 'function') return;
+    if (!w.setPublicationChartsPreference(false)) {
+      var status = record.dialog.querySelector('[data-chart-status]');
+      status.textContent = 'Nie udało się zmienić ustawienia publikacji.'; status.hidden = false;
+      return;
+    }
     // This is a lasting change to the user's document preference, not a
     // temporary render flag or an Apply of the saved visit's clinical data.
     record.publication = record.originalPublication = false;
     record.initial = values(record);
     if (!current(record)) { close(true); return; }
     render(record);
-    record.dialog.querySelector('.vhome-dialog-apply')?.focus({ preventScroll: true });
-  }
-  function renderPdf(record, body) {
-    var panel = section(body, 'Ustawienia dokumentu'), fields = el('div', 'vhome-charts-fields');
-    var choices = Object.keys(families).filter(familyAvailable).map(function (key) { return [key, families[key].title]; });
-    selectField(fields, 'Rodzina siatek', choices, record.family, function (value) {
-      record.family = value; render(record);
-      record.dialog.querySelector('.vhome-charts-fields select')?.focus({ preventScroll: true });
-    });
-    if (record.family === 'palRegular') {
-      selectField(fields, 'Układ PDF', layouts, record.pdfLayout, function (value) { record.pdfLayout = value; refresh(record); });
-    }
-    panel.appendChild(fields);
-    if (record.exportOnly && families[record.family].source === 'PALCZEWSKA' && record.publication
-      && typeof w.setPublicationChartsPreference === 'function')
-      panel.appendChild(action('Wyłącz „Siatki do publikacji” w ustawieniach użytkownika', 'vhome-growth-secondary', function () {
-        useRegularPdf(record);
-      }));
-    if (record.family === 'palRegular' && state('PALCZEWSKA')?.palPlan.mode === 'BOTH_REQUIRED')
-      panel.appendChild(el('p', 'vhome-growth-field-note', 'Historia pomiarów wymaga obu zakresów. Plik obejmie również siatkę 0–3 lata.'));
-    if (families[record.family].source === 'PALCZEWSKA' && record.publication && record.settingsAvailable && !record.exportOnly)
-      panel.appendChild(action('Ustawienia publikacji', 'vhome-charts-back', function () { showStage(record, 'publication'); }));
+    record.dialog.querySelector('[data-chart-preset^="pal-"]:enabled')?.focus({ preventScroll: true });
   }
   function renderPublication(record, body) {
     var settings = section(body, 'Ustawienia siatek Palczewskiej'), publication = byId('publicationChartsToggle');
@@ -289,6 +303,9 @@
   }
   function render(record) {
     var body = record.dialog.querySelector('.vhome-dialog-body');
+    var heading = record.dialog.querySelector('.vhome-dialog-heading');
+    record.dialog.dataset.chartStage = record.stage;
+    heading.querySelectorAll('[data-chart-heading]').forEach(function (node) { node.remove(); });
     body.replaceChildren();
     body.scrollTop = 0;
     if (record.stage !== 'choose' || record.options.onBack) {
@@ -303,13 +320,23 @@
       });
       back.dataset.chartBack = ''; body.appendChild(back);
     }
-    var context = el('div', 'vhome-charts-context');
-    context.append(el('strong', 'vhome-dialog-context', record.name), el('p', 'vhome-growth-field-note', 'Dane pochodzą z bieżącej wizyty i historii pomiarów.'));
-    body.appendChild(context);
-    if (record.stage === 'choose') renderChoice(record, body);
-    else if (record.stage === 'pdf') renderPdf(record, body);
-    else if (record.stage === 'publication') renderPublication(record, body);
-    else section(body, 'Kreator siatek').appendChild(el('p', 'vhome-growth-field-note', 'Kreator jest dostępny, gdy wybrana w formularzu referencja obejmuje wiek pacjenta.'));
+    if (record.stage === 'choose') {
+      var art = chartHeaderArt(), badge = el('span', 'vhome-charts-mode'), patient = el('p', 'vhome-charts-patient');
+      var mode = record.patient && w.VildaHomeEncounter?.state(record.patient)?.mode;
+      var label = record.exportOnly ? 'Podgląd wizyty' : mode === 'edit' ? 'Edycja wizyty' : mode === 'new' ? 'Nowa wizyta' : 'Bieżący pomiar';
+      badge.append(chartIcon(record.exportOnly ? 'eye' : 'pencil'), d.createTextNode(label));
+      patient.textContent = [record.name, record.age].filter(Boolean).join(' · ');
+      [art, badge, patient].forEach(function (node) { node.dataset.chartHeading = ''; });
+      heading.prepend(art, badge);
+      heading.querySelector('h2').after(patient);
+      renderChoice(record, body);
+    } else {
+      var context = el('div', 'vhome-charts-context');
+      context.append(el('strong', 'vhome-dialog-context', record.name), el('p', 'vhome-growth-field-note', 'Dane pochodzą z bieżącej wizyty i historii pomiarów.'));
+      body.appendChild(context);
+      if (record.stage === 'publication') renderPublication(record, body);
+      else section(body, 'Kreator siatek').appendChild(el('p', 'vhome-growth-field-note', 'Kreator jest dostępny, gdy wybrana w formularzu referencja obejmuje wiek pacjenta.'));
+    }
     var status = el('p', 'vhome-growth-draft-status');
     status.dataset.chartStatus = ''; status.setAttribute('role', 'status'); body.appendChild(status);
     refresh(record);
@@ -327,17 +354,20 @@
       watchedVaults.add(w.VildaVault); w.VildaVault.onLock(function () { close(true); });
     }
     var publication = byId('publicationChartsToggle'), layout = d.querySelector('input[name="palPdfLayout"]:checked')?.value || 'portrait';
+    var years = byId('age').valueAsNumber, months = byId('ageMonths')?.valueAsNumber || 0;
+    var age = Number.isFinite(years) ? w.VildaDobAge?.describeAge({ years: years, ageMonths: months }) : '';
     var record = { options: options, stage: mode, patient: patient, population: sourcePopulation, exportOnly: readOnly, fingerprint: JSON.stringify(base),
       name: [byId('firstName').value, byId('lastName').value].filter(Boolean).join(' ') || 'Bieżący pomiar',
+      age: age && (years === 0 ? months + ' mies.' : age.replace(/ 0 mies\.$/, '')),
       publication: publication.checked, originalPublication: publication.checked, layout: layout, originalLayout: layout,
       settingsAvailable: sourcePopulation !== 'DS' && state()?.source === 'PALCZEWSKA',
       points: annotations().map(function (point) { return { node: point, checked: point.check.checked, text: point.comment.value, originalChecked: point.check.checked, originalText: point.comment.value }; }),
       historyToken: 'growth-charts-' + Date.now() + '-' + (++sequence) };
     var dialog = cachedDialog || w.VildaHomeWorkspace.createDialog({ id: 'vhomeGrowthChartsDialog', titleId: 'vhomeGrowthChartsTitle', title: 'Generuj siatki',
       applyLabel: 'Zastosuj ustawienia', onApply: function () {
-        if (active?.stage === 'pdf') generate(active);
-        else if (active?.stage === 'publication') apply(active);
+        if (active?.stage === 'publication') apply(active);
       }, onClose: function () { close(false); } });
+    dialog.querySelector('.vhome-dialog-close').setAttribute('aria-label', 'Zamknij okno');
     cachedDialog = dialog; record.dialog = dialog; record.initial = values(record); active = record; render(record);
     w.VildaHomeWorkspace.fitDialog(dialog); dialog.setAttribute('aria-modal', 'true'); dialog.showModal();
     w.history[options.replaceHistory ? 'replaceState' : 'pushState'](Object.assign({}, w.history.state, { vildaHomeDialog: record.historyToken }), '', w.location.href);
@@ -357,5 +387,47 @@
     if (active && w.history.state?.vildaHomeDialog !== active.historyToken && !close(false, true))
       w.history.pushState(Object.assign({}, w.history.state, { vildaHomeDialog: active.historyToken }), '', w.location.href);
   });
+  function chartIcon(name) {
+    var icons = { eye: 'Eye', pencil: 'Pencil', lock: 'LockKeyhole', 'external-link': 'ExternalLink' };
+    var icon = w.lucide?.icons?.[icons[name]];
+    if (icon) return w.lucide.createElement(icon, { width: 16, height: 16, 'aria-hidden': 'true', focusable: 'false' });
+    return d.createTextNode('');
+  }
+  function svgElement(tag, attributes) {
+    var node = d.createElementNS('http://www.w3.org/2000/svg', tag);
+    Object.keys(attributes).forEach(function (key) { node.setAttribute(key, attributes[key]); });
+    return node;
+  }
+  function chartHeaderArt() {
+    var svg = svgElement('svg', { class: 'vhome-charts-contours', viewBox: '0 0 270 140',
+      preserveAspectRatio: 'none', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.2', 'aria-hidden': 'true', focusable: 'false' });
+    [0, -10, -20, -30, -40].forEach(function (y) {
+      svg.appendChild(svgElement('path', { d: 'M0 152C61 139 75 116 110 98S174 89 196 61S229 26 272 16', transform: 'translate(0 ' + y + ')' }));
+    });
+    return svg;
+  }
+  // Decorative sheet outlines illustrate only the document layout. No patient or reference values are plotted here.
+  function chartArt(layout, pages) {
+    var art = el('span', 'vhome-charts-art');
+    art.setAttribute('aria-hidden', 'true');
+    for (var layer = pages - 1; layer >= 0; layer--) {
+      var sheet = el('span', 'vhome-charts-sheet');
+      sheet.dataset.layer = String(layer);
+      art.appendChild(sheet);
+      if (layer) continue;
+      var plots = el('span', 'vhome-charts-plots');
+      sheet.append(el('span', 'vhome-charts-sheet-mark'), plots);
+      var plotCount = layout === 'landscape' || pages === 1 ? 2 : 1;
+      for (var i = 0; i < plotCount; i++) {
+        var plot = svgElement('svg', { viewBox: '0 0 90 44', preserveAspectRatio: 'none', fill: 'none', stroke: 'currentColor', focusable: 'false' });
+        plot.appendChild(svgElement('path', { d: 'M9 0v44m9 0V0m9 0v44m9 0V0m9 0v44m9 0V0m9 0v44m9 0V0m9 0v44M0 6h90m0 6H0m0 6h90m0 6H0m0 6h90m0 6H0m0 6h90', opacity: '.32', 'stroke-width': '.55' }));
+        [0, 5, 10, 15].forEach(function (y) {
+          plot.appendChild(svgElement('path', { d: 'M0 32C14 28 21 20 36 17S51 15 60 10S75 5 90 3', transform: 'translate(0 ' + y + ')' }));
+        });
+        plots.appendChild(plot);
+      }
+    }
+    return art;
+  }
   w.VildaHomeGrowthCharts = Object.freeze({ open: open });
 })(typeof window !== 'undefined' ? window : globalThis);

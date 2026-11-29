@@ -2,6 +2,8 @@
 // (desktop: tests/e2e/siatka-palczewskiej-poziomo.spec.mjs, telefon: …-mobile.spec.mjs).
 // Dane FIKCYJNE: chłopiec 10 lat, 141 cm, 33 kg.
 
+import { expect } from '@playwright/test';
+
 const HASLO = 'E2e#SiatkaPoziom!26';
 
 export async function czekajNaGenerator(page) {
@@ -73,11 +75,56 @@ export async function wygenerujPdf(page, generuj = () => window.generatePalczews
   await page.evaluate(generuj);
   await page.waitForFunction(() => window.__pdfOtwarte > 0 && window.__pdfBloby.length > 0, null, { timeout: 60_000 });
   const tekst = await page.evaluate(() => window.__pdfBloby[0].text());
+  return stronyPdf(tekst);
+}
+
+function stronyPdf(tekst) {
   const strony = [...tekst.matchAll(/\/Type \/Page\b(?!s)[\s\S]*?\/MediaBox \[([^\]]+)\]/g)].map((m) => {
     const [, , szer, wys] = m[1].trim().split(/\s+/).map(Number);
     return { szer, wys };
   });
   return strony;
+}
+
+// Sprawdzamy plik faktycznie przekazany do nowej karty po jednym kliknięciu.
+export async function pdfZKafla(frame, kafel) {
+  await frame.evaluate(() => {
+    window.__oryginalneOpen = window.open;
+    window.__otwarciaSiatki = [];
+    window.__plikiSiatki = new Map();
+    window.__oryginalneCreateObjectURL = URL.createObjectURL;
+    URL.createObjectURL = blob => {
+      const url = window.__oryginalneCreateObjectURL(blob);
+      window.__plikiSiatki.set(url, blob);
+      return url;
+    };
+    window.open = (url, target) => {
+      const okno = { closed: false, opener: window, close() { this.closed = true; },
+        location: { replace(pdfUrl) { okno.pdfUrl = pdfUrl; } } };
+      window.__otwarciaSiatki.push({ url, target, okno });
+      return okno;
+    };
+  });
+  try {
+    await kafel.click();
+    await frame.waitForFunction(() => window.__otwarciaSiatki.some(({ okno }) => okno.pdfUrl), null, { timeout: 60_000 });
+    const { otwarcia, typ, tekst } = await frame.evaluate(async () => {
+      const otwarcia = window.__otwarciaSiatki.map(({ url, target, okno }) => ({
+        url, target, bezOpener: okno.opener === null, zamkniete: okno.closed,
+      }));
+      const pdf = window.__plikiSiatki.get(window.__otwarciaSiatki[0].okno.pdfUrl);
+      return { otwarcia, typ: pdf.type, tekst: await pdf.text() };
+    });
+    expect(otwarcia).toEqual([{ url: 'about:blank', target: '_blank', bezOpener: true, zamkniete: false }]);
+    expect(typ).toBe('application/pdf');
+    return stronyPdf(tekst);
+  } finally {
+    await frame.evaluate(() => {
+      window.open = window.__oryginalneOpen;
+      URL.createObjectURL = window.__oryginalneCreateObjectURL;
+      window.__plikiSiatki.clear();
+    });
+  }
 }
 
 export const A4_PION = { szer: 595.28, wys: 841.89 };

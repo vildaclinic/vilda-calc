@@ -246,7 +246,9 @@
     return page;
   }
 
-  async function generateDsChart() {
+  async function generateDsChart(options) {
+    var request = options?.returnBlob === true && typeof options.isCurrent === 'function' ? options : null;
+    if (request && !request.isCurrent()) return;
     var owner = w.chartCreatorData;
     var patientId = creatorPatientId();
     var population = dsPatient();
@@ -255,20 +257,22 @@
     try {
       if (typeof w.vildaEnsurePdfLibraries === 'function') await w.vildaEnsurePdfLibraries();
     } catch (_) {
-      if (owner === w.chartCreatorData && patientId === creatorPatientId()) {
+      if ((!request || request.isCurrent()) && owner === w.chartCreatorData && patientId === creatorPatientId()) {
         alert('Nie udało się wczytać bibliotek PDF. Spróbuj ponownie.');
       }
       return;
     }
     // A delayed library download must not publish another patient's page.
-    if (owner !== w.chartCreatorData || population !== dsPatient() ||
+    if ((request && !request.isCurrent()) || owner !== w.chartCreatorData || population !== dsPatient() ||
         patientId !== creatorPatientId()) return;
     var Pdf = typeof w.vildaRequireFunction === 'function'
       ? w.vildaRequireFunction('jspdf.jsPDF', { moduleName: 'inline-pdf-export' }) : w.jspdf && w.jspdf.jsPDF;
     if (typeof Pdf !== 'function') { alert('Brakuje biblioteki jsPDF potrzebnej do wygenerowania pliku PDF.'); return; }
     var pdf = new Pdf({ orientation: 'portrait', unit: 'mm', format: 'a4' });
     pdf.addImage(page.toDataURL('image/jpeg', 1), 'JPEG', 0, 0, 210, 297);
-    w.open(w.URL.createObjectURL(pdf.output('blob')), '_blank');
+    var blob = pdf.output('blob');
+    if (request) return blob;
+    w.open(w.URL.createObjectURL(blob), '_blank');
   }
 
   /* Konteksty inne niż publikacyjny (magazyn centralny per rodzaj siatki). */
