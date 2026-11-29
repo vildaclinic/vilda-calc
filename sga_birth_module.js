@@ -368,7 +368,11 @@ if(!window.__vildaSgaBirthPrefillBound){window.__vildaSgaBirthPrefillBound=!0,do
   if(birthResetIntent&&birthResetInputs===birthPrefillInputs())return;
   const previousIntent=birthResetIntent;
   birthEndUiIntent();
-  birthRememberClearedFields(previousIntent);
+  // The shell still replays controls in its parked DocPro document.
+  // Only the visible editor can attribute a cleared field to the clinician.
+  const pane=window.frameElement;
+  if(pane?.hidden&&pane.classList.contains("app-pane"))birthObserveInputs();
+  else birthRememberClearedFields(previousIntent);
   birthProducerGeneration+=1;
   birthAssessmentSnapshot=null;
   if(r.dataset.hasComputed==="1"){fe(!1);if(r.style.display==="none")r.dataset.hasComputed="0";}
