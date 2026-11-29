@@ -1,6 +1,7 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { choosePatient, prepareGabinet } from '../support/gabinet-patient-fixture.mjs';
 import { readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
 
 // P-ZRODLA-PRZEJECIE (2026-10-06, uwaga Codex P1 do #491): źródła pacjenta w panelu DocPro nadążają za pacjentem
@@ -90,7 +91,8 @@ test('powłoka: DocPro z A → Start, wczytanie C → „Wstecz” — populacja
   await choosePatient(start, 'Adam');
 
   // Kontrola pozytywna: DocPro (przejście z menu) zna A — inaczej reszta testu niczego by nie dowodziła.
-  await page.evaluate(() => window.VildaShell.navigate('docpro'));
+  const menu = await visibleChromeMenu(page);
+  await menu.locator('a[href="docpro.html"]').click();
   const docpro = await shellFrame(page, 'DocPro');
   await docpro.waitForFunction(() => window.VildaVault.isUnlocked() && Boolean(window.VildaPerinatalSource)
     && Boolean(window.VildaPubertySource) && typeof window.VildaPopulacjaPacjenta === 'function');
@@ -102,7 +104,8 @@ test('powłoka: DocPro z A → Start, wczytanie C → „Wstecz” — populacja
   // Karta SGA (pierwszeństwo przed rekordem) wypełniona z „Danych okołoporodowych” razem z dniami ciąży (P-SGA-DNI).
   expect(await b64Kryterium1(docpro)).toMatch(/SPEŁNIONE \| .*; 34\+2 tc;/);
 
-  await page.evaluate(() => window.VildaShell.navigate('start'));
+  const docproHistoryLength = await page.evaluate(() => history.length);
+  await menu.locator('a[href="index.html"]').click();
   start = await shellFrame(page, 'Start');
   await openPatientOverview(start, idC);
 
@@ -116,11 +119,19 @@ test('powłoka: DocPro z A → Start, wczytanie C → „Wstecz” — populacja
   await docpro.evaluate(() => { window.__e2eDokument = 'docpro-a'; });
 
   // Powrót przyciskiem „Wstecz” (popstate) — bez zamykania panelu konta w ramce DocPro.
-  // Baza może dodać własny wpis w historii powłoki przy otwieraniu karty.
-  for (let step = 0; step < 2; step++) {
+  // Historia przeglądarki obejmuje również wpis Bazy w ramce Start. Wstecz
+  // po tym wpisie wywołuje popstate w ramce, a dopiero kolejne w powłoce.
+  const steps = await page.evaluate(() => history.length) - docproHistoryLength;
+  expect(steps).toBeGreaterThan(0);
+  for (let step = 0; step < steps; step++) {
     const route = await page.evaluate(() => new Promise(resolve => {
-      window.addEventListener('popstate', () => resolve(location.hash), { once: true });
-      window.history.back();
+      const targets = [window, ...Array.from(document.querySelectorAll('iframe.app-pane'), frame => frame.contentWindow)];
+      const changed = () => {
+        for (const target of targets) target.removeEventListener('popstate', changed);
+        resolve(location.hash);
+      };
+      for (const target of targets) target.addEventListener('popstate', changed);
+      history.back();
     }));
     if (route === '#/docpro') break;
   }
