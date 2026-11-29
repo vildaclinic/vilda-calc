@@ -48,6 +48,13 @@ describe('P-STYLE krok 5b: stylów ustawianych wprost na elementach nie przybywa
     expect([...js.matchAll(/\.style\.setProperty\(\s*['"]([^'"]+)['"]/g)].map((match) => match[1])).toEqual(['--vhome-dialog-viewport-height']);
   });
 
+  it('Szybkie obliczenie przekazuje do CSS wyłącznie dwie zmierzone krawędzie widoku telefonu', () => {
+    const js = fs.readFileSync(path.join(korzen, 'vilda_home_gabinet_start.js'), 'utf8');
+    expect(miejscaJs(js)).toEqual({ wlasnosc: 0, cssText: 0, setProperty: 2, atrybut: 0, lancuch: 0, razem: 2 });
+    expect([...js.matchAll(/\.style\.setProperty\(\s*['"]([^'"]+)['"]/g)].map(match => match[1]))
+      .toEqual(['--vgs-visible-top', '--vgs-visible-bottom']);
+  });
+
   it('rezerwa historii badań ustawia wyłącznie jeden parametr mierzonej geometrii', () => {
     const js = fs.readFileSync(path.join(korzen, 'vilda_lab_history_tab.js'), 'utf8');
     expect(miejscaJs(js)).toEqual({ wlasnosc: 0, cssText: 0, setProperty: 1, atrybut: 0, lancuch: 0, razem: 1 });

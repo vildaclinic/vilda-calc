@@ -115,14 +115,18 @@
     let pending = 0;
     function fit() {
       pending = 0;
-      if (!dialog.open || viewport.scale !== 1) return;
+      if (!dialog.open) return;
       const frameTop = frame ? frame.getBoundingClientRect().top : 0;
+      const zoomed = viewport.scale !== 1;
+      dialog.classList.toggle('vgs-user-zoom', zoomed);
       // The shell header stays above the modal even when iOS pans the page to the caret.
       const pan = frame ? host.scrollY - scrollAtOpen : 0;
-      const top = Math.max(0, viewport.offsetTop + pan, viewport.offsetTop - frameTop);
-      const bottom = Math.min(w.innerHeight, viewport.offsetTop + viewport.height - frameTop);
+      // When the user pinches, size to the magnified view and let the browser pan it freely.
+      const top = zoomed ? 0 : Math.max(0, viewport.offsetTop + pan, viewport.offsetTop - frameTop);
+      const bottom = Math.min(w.innerHeight, viewport.height + (zoomed ? -Math.max(0, frameTop) : viewport.offsetTop - frameTop));
       dialog.style.setProperty('--vgs-visible-top', top + 'px');
       dialog.style.setProperty('--vgs-visible-bottom', bottom + 'px');
+      if (zoomed) return;
       const field = dialog.getRootNode().activeElement;
       if (!body.contains(field) || !field.matches('input, select')) return;
       const area = body.getBoundingClientRect(), rect = field.getBoundingClientRect();
@@ -135,6 +139,7 @@
     function stop() {
       listeners.abort();
       w.cancelAnimationFrame(pending);
+      dialog.classList.remove('vgs-user-zoom');
       dialog.style.removeProperty('--vgs-visible-top');
       dialog.style.removeProperty('--vgs-visible-bottom');
     }

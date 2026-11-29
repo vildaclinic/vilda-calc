@@ -109,7 +109,7 @@ html.vilda-embedded.vilda-form-host-desktop [data-vhome-screen="office"] #vhomeG
     overflow: hidden;
     container: vgs-quick / size;
   }
-  .vgs-dialog-body { overscroll-behavior-y: contain; }
+  .vgs-dialog:not(.vgs-user-zoom) .vgs-dialog-body { overscroll-behavior-y: contain; }
   /* iOS zooms in when a focused control uses text smaller than 16 CSS pixels. */
   .vgs-fields :is(input, select) { font-size: max(16px, 1rem); }
 }

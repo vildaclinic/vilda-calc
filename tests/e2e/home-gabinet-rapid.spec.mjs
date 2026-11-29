@@ -204,13 +204,15 @@ test.describe('Szybkie obliczenie na telefonie', () => {
 
     // Przeglądarki CI nie otwierają systemowej klawiatury iOS. Zmieniamy tylko
     // visualViewport powłoki; sama ramka, dialog, fokus i przewijanie są rzeczywiste.
-    const keyboard = offsetTop => page.evaluate(offset => {
+    const keyboard = (offsetTop, scale = 1) => page.evaluate(({ offsetTop, scale }) => {
       const viewport = window.visualViewport;
-      Object.defineProperty(viewport, 'height', { configurable: true, value: 320 });
-      Object.defineProperty(viewport, 'offsetTop', { configurable: true, value: offset });
+      const metrics = { height: 320 / scale, width: innerWidth / scale, offsetTop, scale };
+      for (const [key, value] of Object.entries(metrics)) {
+        Object.defineProperty(viewport, key, { configurable: true, value });
+      }
       viewport.dispatchEvent(new Event('resize'));
       viewport.dispatchEvent(new Event('scroll'));
-    }, offsetTop);
+    }, { offsetTop, scale });
     const geometry = () => dialog.evaluate(element => {
       const viewport = window.parent.visualViewport;
       const origin = window.frameElement.getBoundingClientRect().top - viewport.offsetTop;
@@ -237,6 +239,12 @@ test.describe('Szybkie obliczenie na telefonie', () => {
       await expect.poll(geometry, { message: `Całe pole ${name} nad klawiaturą, nieruchomy dialog i przyciski` })
         .toEqual({ bounds, onScreen: true, field: name, fieldVisible: true });
     }
+    await keyboard(24, 2);
+    await expect.poll(async () => (await dialog.boundingBox()).height, { message: 'Dialog mieści się w 160 CSS px przy powiększeniu 2×' })
+      .toBeLessThanOrEqual(160);
+    await expect(dialog.locator('.vgs-dialog-body')).toHaveCSS('overscroll-behavior-y', 'auto');
+    await keyboard(24);
+    await expect.poll(geometry).toEqual({ bounds, onScreen: true, field: 'height', fieldVisible: true });
     await button(footer, 'Oblicz').tap();
     await expect(dialog.locator('dl')).toContainText(/BMI.*22,0/);
     await button(footer, 'Zamknij').tap();
