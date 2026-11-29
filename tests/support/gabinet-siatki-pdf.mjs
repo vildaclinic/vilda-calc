@@ -2,7 +2,7 @@ import { expect } from '@playwright/test';
 import { readyForPatient } from './centile-live-fixture.mjs';
 import { openPatientOverview, openVisitAnalysis } from './gabinet-visit-navigation.mjs';
 import { openPatientDocuments } from './patient-documents-ui.mjs';
-import { otworzStrone, orientacja, wygenerujPdf } from './siatka-poziomo.mjs';
+import { otworzStrone, orientacja, pdfZKafla } from './siatka-poziomo.mjs';
 
 export async function zapisanaWizytaSiatki(page, { niemowle = false, historia = [] } = {}) {
   await otworzStrone(page);
@@ -43,8 +43,7 @@ export async function ustawieniaSiatki(page) {
 
 export async function pdfSiatki(page, layout) {
   const dialog = await otworzWyborSiatki(page);
-  await dialog.locator(`[data-chart-preset="pal-${layout}"]`).click();
-  await expect(dialog.getByRole('combobox', { name: 'Układ PDF', exact: true })).toHaveValue(layout);
-  const pages = await wygenerujPdf(page, () => document.querySelector('#vhomeGrowthChartsDialog .vhome-dialog-apply').click());
+  const pages = await pdfZKafla(page, dialog.locator(`[data-chart-preset="pal-${layout}"]`));
+  await expect(dialog).toBeHidden();
   return pages.map(orientacja);
 }

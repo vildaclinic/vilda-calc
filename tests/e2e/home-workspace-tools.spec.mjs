@@ -161,7 +161,7 @@ test('home documents: sidebar and summary open the same chart chooser and preser
   })).toBeLessThanOrEqual(1);
   await shortcut.click();
   await expectPresets();
-  await charts.getByRole('button', { name: 'Anuluj', exact: true }).click();
+  await charts.getByRole('button', { name: 'Zamknij okno', exact: true }).click();
   await expect(charts).toBeHidden();
   await expect(shortcut).toBeFocused();
 
