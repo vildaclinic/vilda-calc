@@ -11,10 +11,25 @@ function withBasicGrowthRowMetadata(row,measurement){
   return metadata?Object.assign(measurement,metadata):measurement;
 }
 // A repeated results-mode notification can arrive while the clinician edits
-// a growth history. Keep the native rows when reconciling would reproduce
-// the same entries in the same order, including every basic bone-age value.
+// a growth history. After restoring a visit, Basic can display the history
+// chronologically while Advanced appends identified GH rows after manual ones.
 function basicHistoryAlreadyDisplayed(basic, advanced) {
   if (!basic.length || basic.length !== advanced.length) return false;
+  const firstGH = advanced.findIndex(row => row.ghSync || row.ghId);
+  if (firstGH > 0) {
+    const therapy = advanced.slice(firstGH);
+    const sourceMonths = basic.map(row => I(row.ageMonths, row.ageYears));
+    const chronological = sourceMonths.every((month, i) => month !== null && (!i || month > sourceMonths[i - 1]));
+    if (chronological && therapy.every(row => row.ghSync && row.ghId)
+      && new Set(therapy.map(row => row.ghId)).size === therapy.length) {
+      const therapyMonths = new Set(therapy.map(row => (M(row.ageYears) || 0) * 12 + (M(row.ageMonthsPart) || 0)));
+      // Keep the order within both histories. The comparison below still
+      // verifies every clinical field and rejects ambiguous or dated matches.
+      const manual = [], points = [];
+      basic.forEach((row, i) => (therapyMonths.has(sourceMonths[i]) ? points : manual).push(row));
+      basic = manual.concat(points);
+    }
+  }
   const seenMonths = new Set();
   return basic.every((source, index) => {
     const target = advanced[index];

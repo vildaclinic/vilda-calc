@@ -4176,6 +4176,18 @@ Czytelny warunek `basicHistoryAlreadyDisplayed` w tym samym pliku porównuje kol
 
 Przypadki Gabinetu w `tests/e2e/historia-pomiarow-zwijanie.spec.mjs` odtwarzają powtórne zdarzenie na niezmienionej wizycie oraz zmianę wzrostu z 101,5 do 102,5 cm w historii źródłowej. Sprawdzają trwałość węzłów przy identycznych danych, zamknięcie edytora po rzeczywistej zmianie i niezmieniony zapis wizyty w sejfie.
 
+W śladzie wizyty z rewizji `22f606ba` karta podstawowa pokazywała punkty GH
+z wieku 8 lat i 8 lat 6 miesięcy przed ręcznym pomiarem z wieku 9 lat. Karta
+zaawansowana dołączyła oba punkty za pomiarem ręcznym. Ponowne uzgodnienie
+trybu wyników wymieniło te trzy wiersze i zamknęło otwarte okno. W tej
+sytuacji `basicHistoryAlreadyDisplayed` porównuje chronologiczną kartę
+podstawową w dwóch grupach, zachowując kolejność pomiarów ręcznych i kolejność
+punktów GH. Wymaga rozpoznanych, odrębnych identyfikatorów GH oraz zgodności
+wieku i wartości każdego pomiaru. Zachowane wiersze przechowują też swoje
+adnotacje. Przykłady zgodności, zmiany kolejności wewnątrz grupy, powtórzenia
+tego samego pomiaru w obu źródłach i zmiany metadanych sprawdza
+`tests/unit/growth-history-restore-intent.test.mjs`.
+
 ## Gabinet, dziennik masy i otwarcie cyklu w DocPro
 
 W plikach `vilda_home_comparison_clinical.js` i `vilda_home_visit_comparison.js` źródłem opisów masy od pacjenta jest `VildaDziennikOtylosci` w `vilda_cykle_leczenia.js`, zgodnie z makietą z 20 listopada 2026 i przypadkiem ST-3. W `gh_therapy_monitor.js` przywrócono opisaną w SK-3 decyzję lekarza przy otwieraniu nowego cyklu z karty pacjenta w samodzielnym DocPro. DocPro osadzony w powłoce korzysta z wybranej wizyty Gabinetu przez tę samą bramkę formularza co zapis. Punktem wyjścia dla obu zmian jest kod publiczny PR 2 w rewizji `6c074aa6`.
