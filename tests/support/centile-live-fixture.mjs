@@ -203,10 +203,13 @@ export async function loadPatient(frame, patientId, choice = 'new', { clear = fa
     await frame.evaluate(() => window.clearAllData());
     await frame.waitForFunction(() => !window.VildaPersistence.isClearInProgress());
   }
+  // A native action such as Clear can already have brought Start to the
+  // foreground while this caller still owns a DocPro frame handle. The chart
+  // is always rendered in Start; return to the caller's real clinical tool.
   const route = await frame.evaluate(() => window.parent !== window && window.parent.VildaShell?.hasHomePatientNavigation()
-    ? window.parent.VildaShell.getCurrentRoute() : null);
+    ? window.parent.VildaShell.keyForHref(window.location.pathname) : null);
   const page = typeof frame.page === 'function' ? frame.page() : frame;
-  const start = route && route !== 'start' ? await shellFrame(page) : frame;
+  const start = route ? await shellFrame(page) : frame;
   if (route || await start.evaluate(() => !!window.VildaHomeGabinet?.isAvailable())) {
     await openPatientOverview(start, patientId);
     await openVisitAnalysis(start, choice);
