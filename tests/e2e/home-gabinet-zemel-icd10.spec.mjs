@@ -106,7 +106,7 @@ test('Dodaj pacjenta writes the selected Q90 diagnosis only when registering the
   expect(registrationRows.every(row => row.payload.user.height == null && row.payload.user.weight == null
     && !row.payload.clinical?.growthReferenceIcd10)).toBe(true);
   await header(frame).getByRole('tab', { name: 'Przegląd', exact: true }).click();
-  await overview(frame).getByRole('tab', { name: 'Leczenie', exact: true }).click();
+  await overview(frame).getByRole('combobox', { name: 'Sekcja karty', exact: true }).selectOption({ label: 'Leczenie' });
   const upcoming = overview(frame).locator('[data-treatment-growth-reference]');
   await expect(upcoming.locator('p')).toHaveText([
     'Nowe wizyty będą korzystać z siatek Zemel 2015 na podstawie rozpoznania Q90.9.',
