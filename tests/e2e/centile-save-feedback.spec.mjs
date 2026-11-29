@@ -56,6 +56,7 @@ async function openMeasurement(page, { shell = false, route = 'start', source = 
     const original = window.VildaVault.savePatient;
     window.__feedbackRealSave = original;
     window.VildaVault.savePatient = function (...args) {
+      window.__probeSave = {atCall: args[0]?.advanced?.data?.measurements, options: Object.keys(args[1] || {})};
       window.__feedbackSaveCalls++;
       const result = original.apply(this, args);
       return Promise.resolve(result).finally(() => { window.__feedbackSaveSettled++; });
@@ -160,7 +161,10 @@ for (const scenario of [
       await owner.locator('[data-centile-live-metric="weight"]').click();
       await owner.evaluate(() => scrollTo(0, 0));
       await expect.poll(() => owner.evaluate(() => window.VildaCentileLivePanel.getState().metric)).toBe('weight');
-      const beforeWrites = await owner.evaluate(() => window.__feedbackSaveCalls);
+      const beforeWrites = await owner.evaluate(() => {
+        window.__probeBefore = JSON.parse(window.VildaSaveStatusIndicator._computeCanonicalFingerprint()).core.advanced.data.measurements;
+        return window.__feedbackSaveCalls;
+      });
       await observeChart(owner);
       await clickSave(page, owner);
       if (count === 1) await page.screenshot({ path: test.info().outputPath('save-success.png') });
@@ -180,7 +184,9 @@ for (const scenario of [
         for (const k of new Set([...Object.keys(a),...Object.keys(b)])) compare(a[k],b[k], key+'.'+k);
       }
       compare(JSON.parse(api.getReferenceFingerprint()),JSON.parse(api._computeCanonicalFingerprint()),'');
-      return {state:api.getState(),decision:api.getCurrentDecision().state,differences};
+      return {state:api.getState(),decision:api.getCurrentDecision().state,differences,
+        before:window.__probeBefore,save:window.__probeSave,live:window.advancedGrowthData?.measurements,
+        history:window.intakeHistory, rows:[...document.querySelectorAll('#advancedMeasurements .measure-row')].map(r=>[...r.querySelectorAll('input')].map(i=>i.value))};
     }), {timeout:10000}).toBe('saved');
     await expect(page.locator('#vildaPatientChip')).toHaveClass(/vilda-save-state--saved/);
 
