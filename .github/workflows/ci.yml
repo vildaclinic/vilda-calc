@@ -1,5 +1,5 @@
 name: Pomiar szybkiego powrotu do DocPro i fokusu menu
-run-name: Szybki powrót do zapisanej wizyty i menu dotykowe
+run-name: Właściwa wizyta po kliknięciu podczas rzeczywistego odczytu sejfu
 on:
   workflow_dispatch:
 permissions:
@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        wariant: [PR2-przed, PR2-po, menu-CPU2, menu-zwykle, DocPro-zwykle]
+        wariant: [PR2-przed, PR2-po, menu-CPU2, menu-zwykle]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -30,7 +30,7 @@ jobs:
         if: startsWith(matrix.wariant, 'PR2-')
         env:
           DELAY: 1
-        run: npx playwright test pomiar-docpro.spec.mjs --grep 'shell. Zapisz' --workers=1 --retries=0 --reporter=list
+        run: npx playwright test menu-navigation-layout.spec.mjs --grep 'shell. Zapisz' --workers=1 --retries=0 --reporter=list
       - name: Klawiatura oraz dotyk w obu orientacjach i dwukrotnie wolniejszy CPU
         if: matrix.wariant == 'menu-CPU2'
         run: npx playwright test pomiar-menu.spec.mjs --grep 'drawer. osiągalne' --workers=1 --retries=0 --repeat-each=2 --reporter=list
