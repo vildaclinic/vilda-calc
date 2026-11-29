@@ -62,7 +62,7 @@
 
   function readiness() {
     var reason = '', phase = 'ready', current;
-    if (!handlesPage()) { reason = 'Dokumenty pacjenta są dostępne na stronie głównej i DocPro.'; phase = 'unavailable'; }
+    if (!handlesPage()) { reason = 'Aby przygotować dokumenty, otwórz formularz pacjenta lub DocPro.'; phase = 'unavailable'; }
     else if (!professional()) { reason = 'Dokumenty pacjenta są dostępne w trybie PRO lub DocPro.'; phase = 'unavailable'; }
     else if (!(current = owner())) { reason = 'Poczekaj na wczytanie danych pacjenta.'; phase = 'preparing'; }
     else if (w.VildaHomeWorkspace?.hasUnspecifiedSex?.()) { reason = 'Wybierz płeć, aby przygotować dokumenty z wynikami.'; phase = 'unavailable'; }

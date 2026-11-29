@@ -483,7 +483,7 @@ for (const save of [false, true]) {
         expect(prompt.message()).toContain('odrzucić niezapisane dane');
         await prompt.accept();
       });
-      await page.locator('#gbEntryHeader').getByRole('button', { name: 'Ekran startowy' }).click();
+      await page.locator('#gbEntryHeader').getByRole('button', { name: 'Start' }).click();
       await expect(page.locator('#vhomeGabinetStart [data-entry="rapid"]')).toBeVisible();
       await expect(page.locator('#lastName')).toHaveValue('');
       await expect(page.locator('#ghZWierszaStatus')).toHaveCount(0);

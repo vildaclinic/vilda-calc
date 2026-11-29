@@ -142,6 +142,7 @@ html.vilda-form-host-desktop .main-content[data-vhome-screen] > #vhomeGabinetAna
 :is(#vhomeGabinetHeader,#gbEntryHeader) .gb-breadcrumb > svg, #gbEntryHeader [data-entry-separator] svg { width: 14px; height: 20px; flex-shrink: 0; }
 #gbEntryHeader [data-entry-separator] { display: inline-flex; align-items: center; }
 #gbEntryHeader .gb-breadcrumb [hidden] { display: none !important; }
+html:not(.vilda-workspace-trail-device) #gbEntryHeader[data-screen="office"] .gb-breadcrumb > :not(button) { display: none; }
 #vhomeGabinetHeader .gb-person-line {
   display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center;
   gap: var(--space-0-65) var(--space-1); border-bottom: var(--border-hairline) solid #cbdcde;
@@ -257,7 +258,7 @@ html.vilda-embedded.vilda-form-host-desktop #vhomeGabinetHeader { --gb-shell-wid
   #vhomeGabinetHeader .gb-person-line { grid-template-columns: minmax(0,1fr); row-gap: var(--space-0-3); }
   #vhomeGabinetHeader .gb-card-actions { justify-content: end; gap: .32rem; }
   #vhomeGabinetHeader .gb-header-top .gb-breadcrumb { min-width: 0; }
-  #vhomeGabinetHeader .gb-header-top .gb-breadcrumb > :not(button) { display: none; }
+  html:not(.vilda-workspace-trail-device) #vhomeGabinetHeader .gb-header-top .gb-breadcrumb > :not(button) { display: none; }
   #vhomeGabinetHeader .gb-card-actions .gb-visit-actions > button { padding-inline: .48rem; }
   #vhomeGabinetHeader #gbVisitActions { inset-inline-start: auto; inset-inline-end: -5.6rem; max-width: min(16rem,calc(100vw - 1.6rem)); }
   #vhomeGabinetHeader .gb-visit-summary { font-size: .875rem; column-gap: var(--space-0-55); }

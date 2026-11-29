@@ -40,6 +40,8 @@ export async function prepareLabReset(page, { standalone = false } = {}) {
 export async function labResetFrame(page) {
   await expect(page.locator('iframe.app-pane[title="Jednostki laboratoryjne"]')).toBeVisible();
   const frame = page.frame({ url: /\/przelicznik-jednostek\.html/u });
+  // Lab reveals its form at DOMContentLoaded, after the shell has shown the iframe.
+  await frame.waitForLoadState('domcontentloaded');
   await expect(frame.locator('#labSubstance')).toBeVisible();
   await frame.waitForFunction(() => typeof window.LabUnitConverter?.find === 'function');
   return frame;
@@ -113,7 +115,7 @@ export async function globalLabReset(page, action) {
   const labMenu = await visibleChromeMenu(page);
   await expect(labMenu.getByRole('button', { name: 'Wyczyść', exact: true })).toBeDisabled();
   await closeChromeMenu(page);
-  const start = await navigateResetForm(page, 'Strona główna', 'start');
+  const start = await navigateResetForm(page, 'Start', 'start');
   await fillResetStart(start);
   await clearStartForm(page, start, action);
   // Observe the already loaded, hidden laboratory frame before navigating back.

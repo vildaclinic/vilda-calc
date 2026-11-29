@@ -134,7 +134,7 @@ test('samodzielnie: wczytany pacjent bez wieku i bez daty urodzenia w żadnym ź
   await tsh(page);
   await expect(page.locator('#labPatientText')).toHaveText('Kobieta · brak wieku');
   await expect(page.locator('#labClinicalHint')).toBeVisible();
-  await expect(page.locator('#labClinicalHint')).toContainText('Brak wieku pacjenta — zakres nie jest dobrany do wieku. Uzupełnij wiek albo datę urodzenia na stronie głównej albo wpisz wiek w „Zmień ▼".');
+  await expect(page.locator('#labClinicalHint')).toContainText('Brak wieku pacjenta — zakres nie jest dobrany do wieku. Uzupełnij wiek albo datę urodzenia w danych pacjenta albo wpisz wiek w „Zmień ▼".');
   // Zakres dobrany bez wieku (etap życia „dorosły”) — dlatego komunikat jest konieczny.
   await expect(page.locator('#labResultStatus')).toHaveText('✓ w zakresie normy');
 

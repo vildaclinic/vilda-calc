@@ -132,6 +132,6 @@ describe('Jednostki lab.: wiek wczytanego pacjenta, gdy sesja wspólna go nie ni
     expect(html.split("p._age_missing = typeof p.age !== 'number' && !!currentPatientIdentity();").length - 1).toBe(2);
     expect(html).toContain("if (p.age == null && p._age_missing) bits.push('brak wieku');");
     expect(html).toContain('if (patient._age_missing) hints.push(AGE_MISSING_HINT);');
-    expect(html).toContain("var AGE_MISSING_HINT = 'Brak wieku pacjenta — zakres nie jest dobrany do wieku. Uzupełnij wiek albo datę urodzenia na stronie głównej albo wpisz wiek w „Zmień ▼\".';");
+    expect(html).toContain("var AGE_MISSING_HINT = 'Brak wieku pacjenta — zakres nie jest dobrany do wieku. Uzupełnij wiek albo datę urodzenia w danych pacjenta albo wpisz wiek w „Zmień ▼\".';");
   });
 });

@@ -1,6 +1,6 @@
 {
   "baseSHA256": "acc666b0348ff4f405f4466aacad3f555ce2b10c47db30d5ccf424b0a9077241",
-  "integratedSHA256": "9f2f7b096e840165b6fc204cc439b651260238c75dc955fcfea73fe4e7b327fe",
+  "integratedSHA256": "dfd21e53e6b39b40d467195bd1e13de902756805f902f59df191d18416518943",
   "changes": [
     {
       "offset": 116773,
@@ -11,6 +11,11 @@
       "offset": 178347,
       "before": "",
       "after": "i.VildaProAccess?.hasAccess?.()!==false&&"
+    },
+    {
+      "offset": 178808,
+      "before": "Dokumentację leczenia otworzysz na stronie głównej: Karta pacjenta →",
+      "after": "Otwórz Kartę pacjenta i wybierz"
     },
     {
       "offset": 182674,
@@ -38,6 +43,16 @@
       "after": "return { owner: remReadOwner(), state: view.read() };\n}\nfunction patientsRememberHome() {\n  const saved = patientsCaptureHome();\n  if (saved) patientsHomeState = saved"
     },
     {
+      "offset": 237313,
+      "before": "",
+      "after": "// On the Start document closing the directory reveals the same patient or\n// office view. Other standalone documents navigate back to the main page.\nfunction patientsReturnScreen() {\n  const shell = Sn_shellHistory() || i.VildaShell;\n  if (shell && shell.getCurrentRoute?.() !== 'start') return 'Start';\n  const owner = i.VildaShell ? i.document.querySelector('iframe.app-pane:not([hidden])')?.contentDocument : i.document;\n  const view = owner?.querySelector('.main-content[data-vhome-screen]')?.dataset.vhomeScreen;\n  const labels = {office:'Gabinet', overview:'Karta pacjenta', history:'Karta pacjenta', analysis:'Karta pacjenta', rapid:'Szybka ścieżka'};\n  return labels[view] || 'Start';\n}\n"
+    },
+    {
+      "offset": 237517,
+      "before": "",
+      "after": ", returnScreen: patientsReturnScreen()"
+    },
+    {
       "offset": 381626,
       "before": "i.__VILDA_HOME_GABINET_PREVIEW__ !== true",
       "after": "!homePatientRoute()"
@@ -61,6 +76,11 @@
       "offset": 666290,
       "before": "",
       "after": ",HomeInline&&HomeInline.shell"
+    },
+    {
+      "offset": 689867,
+      "before": "kart\\u0119 pacjenta na stronie g\\u0142\\xF3wnej aplikacji",
+      "after": "Kart\\u0119 pacjenta i wybierz Siatki centylowe"
     },
     {
       "offset": 699434,
@@ -93,9 +113,24 @@
       "after": "(er.code===\"PATIENT_DELETED\"||er.code===\"PATIENT_PROFILE_MISSING\")"
     },
     {
+      "offset": 915226,
+      "before": "",
+      "after": ", returnScreen: patientsReturnScreen()"
+    },
+    {
       "offset": 921030,
       "before": "",
       "after": ",U.visitHeaderName && \"W zapisie wizyty: \" + U.visitHeaderName"
+    },
+    {
+      "offset": 928593,
+      "before": "rona główna",
+      "after": "art"
+    },
+    {
+      "offset": 929307,
+      "before": "",
+      "after": " returnScreen: patientsReturnScreen(),"
     },
     {
       "offset": 991080,

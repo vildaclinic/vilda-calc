@@ -104,7 +104,7 @@ for (const item of [
   }
 });
 
-test('Wyczyść w DocPro po otwarciu karty z Bazy pozostawia lekarza w DocPro do kliknięcia Strona główna', async ({ page }) => {
+test('Wyczyść w DocPro po otwarciu karty z Bazy pozostawia lekarza w DocPro do kliknięcia „Start”', async ({ page }) => {
   test.setTimeout(240_000);
   const start = await createFictionalAccount(page, { shell: true, waitForAccountReadyBeforeReload: true });
   const stored = await storedRecordAndNote(start);
@@ -311,7 +311,7 @@ test('the unified patient actions keep the two existing widths and a separate fu
     const labels = menu.locator('.chrome-menu-patient-copy small,.chrome-menu-save,.chrome-menu-documents,[data-menu-clear]');
     await expect(labels).toHaveCount(4);
     for (const label of await labels.all()) await expect(label).toHaveCSS('font-size', '14px');
-    const nav = menu.getByRole('link', { name: 'Strona główna', exact: true });
+    const nav = menu.getByRole('link', { name: 'Start', exact: true });
     await expect(nav).toHaveCSS('font-size', '14px');
     const buttons = await menu.locator('.chrome-menu-save,.chrome-menu-documents,[data-menu-clear]').evaluateAll(nodes => nodes.map(node => {
       const r = node.getBoundingClientRect(), style = getComputedStyle(node);

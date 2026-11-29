@@ -145,7 +145,7 @@ test('Baza i Listy działają po zimnym restarcie offline, zachowując dane i pe
     await expect(database.locator('.pt-row')).toContainText('Fikcyjny Antoni');
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
     expect(await database.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
-    await database.getByRole('button', { name: 'Wróć do strony głównej', exact: true }).click();
+    await database.getByRole('button', { name: 'Wróć na ekran Start', exact: true }).click();
     await expect(database).toHaveCount(0);
     await expect(page.locator('html')).not.toHaveClass(/vilda-patient-database-open/);
     expect(await fingerprint(page, ids)).toBe(before);

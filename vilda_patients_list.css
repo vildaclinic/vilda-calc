@@ -70,7 +70,8 @@ body .vilda-pl-overlay .vilda-pl-modal .foot button.go:is(:hover,:focus-visible)
 .vilda-auth-root .vilda-patients2.vilda-patient-database .pt-head { flex: 0 0 auto; min-width: 0; }
 .vilda-auth-root .vilda-patients2.vilda-patient-database .pt-title-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-20px); margin-bottom: 23px; }
 .vilda-auth-root .vilda-patients2.vilda-patient-database .pt-titles { min-width: 0; }
-.vilda-auth-root .vilda-patients2.vilda-patient-database .pt-home,
+.vilda-auth-root .vilda-patients2.vilda-patient-database .pt-head > .pt-home,
+:where(html:not(.vilda-workspace-trail-device)) .vilda-auth-root .vilda-patients2.vilda-patient-database .pt-home,
 .vilda-auth-root .vilda-patients2.vilda-patient-database .pl-back {
   display: inline-flex; align-items: center; gap: 7px; min-height: 28px; padding: 2px 0 !important;
   margin: 0 0 var(--space-10px); border: 0 !important; background: transparent !important;
@@ -78,6 +79,22 @@ body .vilda-pl-overlay .vilda-pl-modal .foot button.go:is(:hover,:focus-visible)
 }
 .vilda-auth-root .vilda-patients2.vilda-patient-database .pt-home .pt-icon,
 .vilda-auth-root .vilda-patients2.vilda-patient-database .pl-back .pt-icon { width: 15px; height: 15px; flex-basis: 15px; }
+.pt-home-compact { display: none; }
+html.vilda-patient-database-open #gbWorkspaceHeader .gb-breadcrumb { visibility: hidden; }
+html.vilda-workspace-trail-device .pt-head:has(> .pt-directory-trail) { padding-block-start: var(--brand-logo-size); }
+html.vilda-workspace-trail-device .pt-directory-trail {
+  position: fixed;
+  top: var(--chrome-trail-top);
+  left: var(--chrome-trail-left);
+}
+html.vilda-workspace-trail-device .vilda-patient-database .pt-directory-trail button.pt-home {
+  padding: 0 .12rem !important; border: 0 !important; border-radius: 0 !important;
+  background: transparent !important; color: var(--pt-teal, #006e75) !important; font-weight: 620;
+}
+html:not(.vilda-workspace-trail-device) .pt-directory-trail { display: contents; }
+html:not(.vilda-workspace-trail-device) .pt-directory-trail > :not(button),
+html:not(.vilda-workspace-trail-device) .pt-directory-trail .pt-home > :not(.pt-home-compact) { display: none; }
+html:not(.vilda-workspace-trail-device) .pt-directory-trail .pt-home-compact { display: inline-flex; align-items: center; gap: var(--space-0-45); }
 .vilda-auth-root .vilda-patients2.vilda-patient-database .vilda-auth-title {
   font-size: 30px !important; line-height: 1.25; letter-spacing: -.6px;
   font-weight: 600 !important; text-align: left; margin: 0 0 7px !important;

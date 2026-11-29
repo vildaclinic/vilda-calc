@@ -784,7 +784,7 @@ function st(){
     var button=o.getElementById(id);if(!button)return;
     var source=Sm_actionSource(id);
     if(!source){
-      var reason=c==="start"||c==="docpro"?"Trwa przygotowywanie formularza.":"Zapis danych jest dostępny na stronie głównej i w DocPro.";
+      var reason=c==="start"||c==="docpro"?"Trwa przygotowywanie formularza.":"Otwórz formularz pacjenta lub DocPro, aby zapisać dane.";
       if(Sn_hasHomeNavigation()&&id==="saveDataBtnSidebar"&&c!=="start")reason="Zapis wizyty jest dostępny w Gabinecie.";
       button.setAttribute("aria-disabled","true");button.removeAttribute("disabled");
       button.setAttribute("data-tip",reason);button.setAttribute("title",reason);
@@ -1065,6 +1065,23 @@ function Sn_deliverTarget(){
     function isCurrent(){
       try{return Sn_target===target&&target.route===c&&l[target.route]===pane&&pane.loaded&&!pane.frame.hidden&&pane.frame.isConnected!==false&&pane.navigationGeneration===generation&&pane.frame.contentWindow===win&&pane.frame.contentDocument===doc&&win.document===doc}catch{return false}
     }
+    if(target.launch){
+      if(!Sp_sameAccount(a,target.owner)){Sn_target=null;return}
+      // A hidden Start pane may still contain a chart. Its own editor owns the
+      // leave decision, after the visible document has restored its session.
+      var screen=doc.querySelector("[data-vhome-screen]"),account=Sp_account(win);
+      if(account&&account.userId!==target.owner.userId){Sn_target=null;return}
+      if(!account||!screen||screen.dataset.vhomeScreen==="loading"||win.__vildaPersistRestoring||win.VildaDataImportExport?.isMainSessionRestorePending?.()){
+        if(Date.now()>=target.deadline)Sn_target=null;
+        else if(!target.timer)target.timer=a.setTimeout(function(){
+          target.timer=0;if(isCurrent())Sn_deliverTarget();
+        },C);
+        return;
+      }
+      Sn_target=null;
+      win.VildaHomeGabinet?.showStart();
+      return;
+    }
     target.delivered=true;
     win.dispatchEvent(new (win.CustomEvent||a.CustomEvent)("vilda:shell-navigate-target",{detail:{href:target.href,isCurrent:isCurrent}}));
   }catch{target.delivered=false}
@@ -1168,7 +1185,7 @@ function Sn_historyEvent(){
   }
   if(pending&&pending.navigation){
     var next=pending.navigation,focus=next.options&&next.options.focusPane&&next.options.focusGeneration===Sn_focusGeneration;
-    P(next.route,next.push,next.href,next.request,{focusPane:!!focus,searchCalendarTransfer:next.options&&next.options.searchCalendarTransfer,searchCalendarReturn:next.options&&next.options.searchCalendarReturn});
+    P(next.route,next.push,next.href,next.request,{focusPane:!!focus,launchOwner:next.options?.launchOwner,searchCalendarTransfer:next.options&&next.options.searchCalendarTransfer,searchCalendarReturn:next.options&&next.options.searchCalendarReturn});
   }else if(pending){Sn_cancelRequest();b=null}
   var current=a.history.state;
   if(current&&current.shellAuthId&&(!Sn_auth||!Sn_isAuthHistoryCurrent(Sn_auth.win))){
@@ -1395,7 +1412,7 @@ function P(t,e,href,request,options){
   var transfer=Sn_calendarNavigation(t,href,options),descriptor=transfer&&transfer.descriptor,returning=!!(transfer&&options&&options.searchCalendarReturn);
   Sn_target=null;
   var focusPane=!!(options&&options.focusPane);
-  var next={route:t,push:e,href:href,request:request,options:{focusPane:focusPane,focusGeneration:Sn_focusGeneration,searchCalendarTransfer:descriptor,searchCalendarReturn:returning}};
+  var next={route:t,push:e,href:href,request:request,options:{focusPane:focusPane,focusGeneration:Sn_focusGeneration,launchOwner:options?.launchOwner,searchCalendarTransfer:descriptor,searchCalendarReturn:returning}};
   if(Sn_pendingBack){Sn_pendingBack.navigation=next;return}
   var owned=Sn_auth&&Sn_isAuthHistoryCurrent(Sn_auth.win),same=c===t;
   if(owned&&same){
@@ -1417,6 +1434,12 @@ function P(t,e,href,request,options){
   w(t,request,descriptor);
   if(request&&Sn_request===request){request.activationReady=true;b=request.origin;if(request.homeSource)Sn_homeReturn=request.homeSource}
   Sn_setTarget(t,state,!!target,returning);
+  if(t==="start"&&options?.launchOwner){
+    // This request belongs only to this click. Back restores the live working
+    // pane, so never store a launch command in the browser's history entry.
+    Sn_target={route:t,launch:true,owner:options.launchOwner,deadline:Date.now()+ht,delivered:false};
+    Sn_deliverTarget();
+  }
   if(transfer&&Sn_calendarCurrent(transfer)){
     if(returning)Sn_calendarResume(transfer);else transfer.phase="calendar";
   }
@@ -1431,6 +1454,21 @@ function Ht(id,options){
     focusNoteId:options?.focusNoteId,sourceWindow:options?.sourceWindow});
   Sn_openPatient("card",id,null,options&&typeof options.activeTab==="string"&&options.activeTab?options.activeTab:null);
 }
+function Sn_openStart(options){
+  if(c==="start"&&Sn_request?.openingChart){
+    Sn_request.leaveAfterRestore=function(){Sn_openStart(options)};
+    return;
+  }
+  var active=c==="start"&&S(),win=active&&active.w;
+  if(win?.__VILDA_HOME_GABINET_PREVIEW__===true&&active.d?.querySelector("[data-vhome-screen]")&&win.VildaHomeGabinet){
+    if(win.VildaHomeGabinet.showStart()){
+      Sn_cancelRequest();Sn_target=null;Sn_homeReturn=null;b=null;Sn_forgetDirectory();
+      if(options?.focusPane)l.start.frame.focus({preventScroll:true});
+    }
+    return;
+  }
+  P("start",true,null,null,{focusPane:!!options?.focusPane,launchOwner:Sn_hasHomeNavigation()?Sp_account(a):null});
+}
 function Wt(t){
   var e=t.target,r=e&&e.closest?e.closest("#mobileBottomDock .mobile-bottom-dock__item[href], .sidebar-nav a[href], .chrome-drawer-nav a[href], .chrome-menu-footer a[href]"):null;
   if(!r||!Sn_plainClick(t,r))return;
@@ -1438,6 +1476,9 @@ function Wt(t){
   t.preventDefault();t.stopPropagation();
   var chrome=a.VildaChrome,wasOpen=false,drawer=!!r.closest(".chrome-drawer");
   if(chrome&&typeof chrome.closeDrawer==="function")wasOpen=chrome.closeDrawer({reason:"navigation"});
+  if(n==="start"&&!Sl_isPhone()&&!r.closest("#mobileBottomDock")){
+    Sn_openStart({focusPane:drawer&&wasOpen});return;
+  }
   if(n==="start"&&c==="start"){
     var active=S(),win=active&&active.w;
     if(win&&win.__VILDA_HOME_GABINET_PREVIEW__===true&&win.VildaHomeGabinet
@@ -1461,4 +1502,4 @@ function Ut(){
     b=null;Sn_homeReturn=null;Sn_forgetDirectory();
   }
   return b||null;
-}a.VildaShell={captureHomeVisitWriter:Sm_captureVisitWriter,captureDocumentationBinding:Sm_captureDocumentationBinding,captureActiveHomeDocumentationBinding:Sm_captureActiveHomeDocumentationBinding,getSidebarPresentation:Sp_presentation,canClearLockedSessionIdentity:Sw_identityCleanup,captureSessionWriter:Sw_capture,isSessionWriterCurrent:Sw_current,captureSessionWriterMessage:Sw_message,isSessionWriterMessageCurrent:Sw_messageCurrent,navigate:P,getCurrentRoute:function(){return c},returnFromSearchCalendar:Sn_returnFromSearchCalendar,reloadForAppUpdate:Su_reloadForAppUpdate,isAppUpdateReloadPending:Su_isAppUpdateReloadPending,isPatientDocumentsSourceCurrent:Dpd_isSourceCurrent,protokolPanelu:1,removeUserWaiting:Bkr_czekanieUsuwania,cancelPendingPaneFocus:Sn_cancelPaneFocus,show:w,reload:B,routes:d,claimHomeDirectory:Sn_claimHomeDirectory,hasHomePatientNavigation:Sn_hasHomeNavigation,openHomePatient:function(id,options){return Sn_homePatient("card",id,options)},openPatientsInStart:xt,openPatientCardInStart:Ht,keyForHref:O,returnFromPatientCard:Ft,deferPatientCardReturn:Sn_deferPatientCardReturn,peekPatientReturnRoute:Ut,ensureAuthHistory:Sn_ensureAuthHistory,releaseAuthHistory:Sn_releaseAuthHistory,isAuthHistoryCurrent:Sn_isAuthHistoryCurrent}})(window);
+}a.VildaShell={captureHomeVisitWriter:Sm_captureVisitWriter,captureDocumentationBinding:Sm_captureDocumentationBinding,captureActiveHomeDocumentationBinding:Sm_captureActiveHomeDocumentationBinding,getSidebarPresentation:Sp_presentation,canClearLockedSessionIdentity:Sw_identityCleanup,captureSessionWriter:Sw_capture,isSessionWriterCurrent:Sw_current,captureSessionWriterMessage:Sw_message,isSessionWriterMessageCurrent:Sw_messageCurrent,navigate:P,openStart:Sn_openStart,getCurrentRoute:function(){return c},returnFromSearchCalendar:Sn_returnFromSearchCalendar,reloadForAppUpdate:Su_reloadForAppUpdate,isAppUpdateReloadPending:Su_isAppUpdateReloadPending,isPatientDocumentsSourceCurrent:Dpd_isSourceCurrent,protokolPanelu:1,removeUserWaiting:Bkr_czekanieUsuwania,cancelPendingPaneFocus:Sn_cancelPaneFocus,show:w,reload:B,routes:d,claimHomeDirectory:Sn_claimHomeDirectory,hasHomePatientNavigation:Sn_hasHomeNavigation,openHomePatient:function(id,options){return Sn_homePatient("card",id,options)},openPatientsInStart:xt,openPatientCardInStart:Ht,keyForHref:O,returnFromPatientCard:Ft,deferPatientCardReturn:Sn_deferPatientCardReturn,peekPatientReturnRoute:Ut,ensureAuthHistory:Sn_ensureAuthHistory,releaseAuthHistory:Sn_releaseAuthHistory,isAuthHistoryCurrent:Sn_isAuthHistoryCurrent}})(window);

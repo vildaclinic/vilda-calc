@@ -1,4 +1,4 @@
-(function(r){"use strict";if(!r||r.VildaChrome&&r.VildaChrome.__vildaChrome)return;var q="1.0.0",b=[{title:"Pacjent",hideDrawerTitle:!0,items:[{id:"saveDataBtnSidebar",label:"Zapisz dane",icon:"save",role:"button",ariaDisabled:!0,tip:"Aby zapisa\u0107 dane, wprowad\u017A imi\u0119, wiek, wzrost i wag\u0119."},{id:"addVisitNoteBtnSidebar",label:"Dodaj notatk\u0119 do wizyty",icon:"sticky-note",role:"button",authOnly:!0,ariaDisabled:!0,tip:'Aby doda\u0107 notatk\u0119 do wizyty, najpierw wczytaj pacjenta z listy \u201EPacjenci\u201D lub zapisz nowego pacjenta (\u201EZapisz dane\u201D). Notatka kotwiczy si\u0119 do konkretnej osoby w bazie.'},{id:"patientDocumentsBtnSidebar",label:"Dokumenty pacjenta",icon:"files",role:"button",ariaDisabled:!0,tip:"Dokumenty pacjenta s\u0105 dost\u0119pne na stronie Start i DocPro."},{id:"patientsListBtnSidebar",label:"Pacjenci",icon:"users",role:"button",authOnly:!0,tip:"Zaloguj si\u0119, aby przegl\u0105da\u0107 baz\u0119 pacjent\xF3w."}]},{title:"Narz\u0119dzia",items:[{href:"index.html",label:"Strona g\u0142\xF3wna",icon:"home"},{href:"docpro.html",label:"DocPro",icon:"stethoscope",cls:"pro-link"},{href:"homa-ir.html",label:"HOMA-IR",icon:"calculator"},{href:"kalkulator-klirens.html",label:"Klirens",icon:"droplets"},{href:"steroidy.html",label:"Steroidy",icon:"pill"},{href:"przelicznik-jednostek.html",label:"Jednostki lab.",icon:"flask-conical"},{href:"materialy-edukacyjne.html",label:"Wiedza",icon:"book-open"}]},{title:"Konto",items:[{href:"notatki.html",label:"Notatki",icon:"file-text",cls:"pro-link"},{href:"terminarz.html",label:"Terminarz",icon:"calendar",cls:"pro-link"},{href:"ustawienia.html",label:"Ustawienia",icon:"settings"}]}],W=["ngenla-instrukcja.html","genotropin-instrukcja.html","omnitrope-instrukcja.html","przelicznik-doposilkowy-instrukcja.html","cukrzyca.html"],o=r.document;if(!o)return;var V="vilda-vt-dir";function U(){try{var e=r.sessionStorage&&r.sessionStorage.getItem(V);if(!e)return null;var t=JSON.parse(e);return!t||t.d!=="forward"&&t.d!=="back"||typeof t.t!="number"||Date.now()-t.t>4e3?null:t.d==="forward"?"vilda-forward":"vilda-back"}catch{return null}}function z(){try{r.sessionStorage&&r.sessionStorage.removeItem(V)}catch{}}function G(e,t){try{t&&e&&e.types&&typeof e.types.add=="function"&&e.types.add(t)}catch{}}try{r.addEventListener&&(r.addEventListener("pageswap",function(e){try{if(!e||!e.viewTransition)return;if(he()){typeof e.viewTransition.skipTransition=="function"&&e.viewTransition.skipTransition();return}G(e.viewTransition,U())}catch{}}),r.addEventListener("pagereveal",function(e){try{var t=U();if(!e||!e.viewTransition){z();return}if(he()){typeof e.viewTransition.skipTransition=="function"&&e.viewTransition.skipTransition(),z();return}o.body&&o.body.classList&&o.body.classList.remove("js-loading"),G(e.viewTransition,t),z()}catch{z()}}))}catch{}var Y=!1,K=!1,Z=!1,X="";function g(e){return e==null?"":String(e).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;")}function ge(){try{var e=r.location&&r.location.pathname||"",t=e.lastIndexOf("/"),a=t>=0?e.substring(t+1):e;return a||"index.html"}catch{return"index.html"}}function we(e){return e==="materialy-edukacyjne.html"?!0:W.indexOf(e)!==-1}function J(e){if(!e)return"?";for(var t=String(e).trim().split(/\s+/),a="",n=0;n<t.length&&a.length<2;n++)t[n].length&&(a+=t[n].charAt(0).toUpperCase());return a||"?"}var Se='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>',Fe='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="8.5" cy="10.5" r="1.9"/><path d="M5.6 15.5c.3-1.2 1.5-2 2.9-2s2.6.8 2.9 2"/><path d="M13.5 10.5h4"/><path d="M13.5 14h4"/></svg>';function B(e){try{if(r.lucide&&typeof r.lucide.createIcons=="function")return r.lucide.createIcons({root:e||o}),!0}catch{}return!1}function We(){var e=0,t=20;function a(){B()||e++>=t||setTimeout(a,150)}o.readyState==="loading"?o.addEventListener("DOMContentLoaded",a):a(),r.addEventListener&&r.addEventListener("load",function(){B()},{once:!0})}var be="vildaChromeAuthOnlyVisible";function $(){try{return r.sessionStorage&&r.sessionStorage.getItem(be)==="1"}catch{return!1}}var ie="vildaChromeUiSnapV1";function ke(){try{var e=r.sessionStorage&&r.sessionStorage.getItem(ie);return e?JSON.parse(e):null}catch{return null}}function Q(e){try{var t=ke()||{};for(var a in e)Object.prototype.hasOwnProperty.call(e,a)&&(t[a]=e[a]);r.sessionStorage.setItem(ie,JSON.stringify(t))}catch{}}function oe(){try{r.sessionStorage.removeItem(ie)}catch{}}var D=!1,xe=null;function Ge(){xe||(xe=setTimeout(function(){D||(D=!0,_())},4e3))}function Ee(){return o.querySelector("aside[data-vilda-chrome-sidebar]")||o.querySelector("aside.sidebar")}function Ye(e){var t=[];e.id&&t.push('id="'+g(e.id)+'"'),t.push('href="'+g(e.href||"#")+'"');var a=["sidebar-link"];e.cls&&a.push(e.cls),e.authOnly&&a.push("auth-only-item"),t.push('class="'+a.join(" ")+'"'),e.role&&t.push('role="'+g(e.role)+'"'),e.ariaDisabled&&t.push('aria-disabled="true"'),e.authOnly&&t.push('data-auth-only="true"'),e.authOnly&&!$()&&t.push('style="display:none"'),e.tip&&t.push('data-tip="'+g(e.tip)+'"');var n=["<li>","  <a "+t.join(" ")+">",'    <span class="sidebar-icon" data-lucide="'+g(e.icon||"circle")+'" aria-hidden="true"></span>','    <span class="sidebar-label">'+g(e.label)+"</span>","  </a>",e.extraHTML||"","</li>"].join("");return n}/* P-HEADER-MENU-SEARCH: the header opens the existing Reminders Search.
+(function(r){"use strict";if(!r||r.VildaChrome&&r.VildaChrome.__vildaChrome)return;var q="1.0.0",b=[{title:"Pacjent",hideDrawerTitle:!0,items:[{id:"saveDataBtnSidebar",label:"Zapisz dane",icon:"save",role:"button",ariaDisabled:!0,tip:"Aby zapisa\u0107 dane, wprowad\u017A imi\u0119, wiek, wzrost i wag\u0119."},{id:"addVisitNoteBtnSidebar",label:"Dodaj notatk\u0119 do wizyty",icon:"sticky-note",role:"button",authOnly:!0,ariaDisabled:!0,tip:'Aby doda\u0107 notatk\u0119 do wizyty, najpierw wczytaj pacjenta z listy \u201EPacjenci\u201D lub zapisz nowego pacjenta (\u201EZapisz dane\u201D). Notatka kotwiczy si\u0119 do konkretnej osoby w bazie.'},{id:"patientDocumentsBtnSidebar",label:"Dokumenty pacjenta",icon:"files",role:"button",ariaDisabled:!0,tip:"Dokumenty pacjenta s\u0105 dost\u0119pne na stronie Start i DocPro."},{id:"patientsListBtnSidebar",label:"Pacjenci",icon:"users",role:"button",authOnly:!0,tip:"Zaloguj si\u0119, aby przegl\u0105da\u0107 baz\u0119 pacjent\xF3w."}]},{title:"Narz\u0119dzia",items:[{href:"index.html",label:"Start",icon:"home"},{href:"docpro.html",label:"DocPro",icon:"stethoscope",cls:"pro-link"},{href:"homa-ir.html",label:"HOMA-IR",icon:"calculator"},{href:"kalkulator-klirens.html",label:"Klirens",icon:"droplets"},{href:"steroidy.html",label:"Steroidy",icon:"pill"},{href:"przelicznik-jednostek.html",label:"Jednostki lab.",icon:"flask-conical"},{href:"materialy-edukacyjne.html",label:"Wiedza",icon:"book-open"}]},{title:"Konto",items:[{href:"notatki.html",label:"Notatki",icon:"file-text",cls:"pro-link"},{href:"terminarz.html",label:"Terminarz",icon:"calendar",cls:"pro-link"},{href:"ustawienia.html",label:"Ustawienia",icon:"settings"}]}],W=["ngenla-instrukcja.html","genotropin-instrukcja.html","omnitrope-instrukcja.html","przelicznik-doposilkowy-instrukcja.html","cukrzyca.html"],o=r.document;if(!o)return;var V="vilda-vt-dir";function U(){try{var e=r.sessionStorage&&r.sessionStorage.getItem(V);if(!e)return null;var t=JSON.parse(e);return!t||t.d!=="forward"&&t.d!=="back"||typeof t.t!="number"||Date.now()-t.t>4e3?null:t.d==="forward"?"vilda-forward":"vilda-back"}catch{return null}}function z(){try{r.sessionStorage&&r.sessionStorage.removeItem(V)}catch{}}function G(e,t){try{t&&e&&e.types&&typeof e.types.add=="function"&&e.types.add(t)}catch{}}try{r.addEventListener&&(r.addEventListener("pageswap",function(e){try{if(!e||!e.viewTransition)return;if(he()){typeof e.viewTransition.skipTransition=="function"&&e.viewTransition.skipTransition();return}G(e.viewTransition,U())}catch{}}),r.addEventListener("pagereveal",function(e){try{var t=U();if(!e||!e.viewTransition){z();return}if(he()){typeof e.viewTransition.skipTransition=="function"&&e.viewTransition.skipTransition(),z();return}o.body&&o.body.classList&&o.body.classList.remove("js-loading"),G(e.viewTransition,t),z()}catch{z()}}))}catch{}var Y=!1,K=!1,Z=!1,X="";function g(e){return e==null?"":String(e).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;")}function ge(){try{var e=r.location&&r.location.pathname||"",t=e.lastIndexOf("/"),a=t>=0?e.substring(t+1):e;return a||"index.html"}catch{return"index.html"}}function we(e){return e==="materialy-edukacyjne.html"?!0:W.indexOf(e)!==-1}function J(e){if(!e)return"?";for(var t=String(e).trim().split(/\s+/),a="",n=0;n<t.length&&a.length<2;n++)t[n].length&&(a+=t[n].charAt(0).toUpperCase());return a||"?"}var Se='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>',Fe='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="8.5" cy="10.5" r="1.9"/><path d="M5.6 15.5c.3-1.2 1.5-2 2.9-2s2.6.8 2.9 2"/><path d="M13.5 10.5h4"/><path d="M13.5 14h4"/></svg>';function B(e){try{if(r.lucide&&typeof r.lucide.createIcons=="function")return r.lucide.createIcons({root:e||o}),!0}catch{}return!1}function We(){var e=0,t=20;function a(){B()||e++>=t||setTimeout(a,150)}o.readyState==="loading"?o.addEventListener("DOMContentLoaded",a):a(),r.addEventListener&&r.addEventListener("load",function(){B()},{once:!0})}var be="vildaChromeAuthOnlyVisible";function $(){try{return r.sessionStorage&&r.sessionStorage.getItem(be)==="1"}catch{return!1}}var ie="vildaChromeUiSnapV1";function ke(){try{var e=r.sessionStorage&&r.sessionStorage.getItem(ie);return e?JSON.parse(e):null}catch{return null}}function Q(e){try{var t=ke()||{};for(var a in e)Object.prototype.hasOwnProperty.call(e,a)&&(t[a]=e[a]);r.sessionStorage.setItem(ie,JSON.stringify(t))}catch{}}function oe(){try{r.sessionStorage.removeItem(ie)}catch{}}var D=!1,xe=null;function Ge(){xe||(xe=setTimeout(function(){D||(D=!0,_())},4e3))}function Ee(){return o.querySelector("aside[data-vilda-chrome-sidebar]")||o.querySelector("aside.sidebar")}function Ye(e){var t=[];e.id&&t.push('id="'+g(e.id)+'"'),t.push('href="'+g(e.href||"#")+'"');var a=["sidebar-link"];e.cls&&a.push(e.cls),e.authOnly&&a.push("auth-only-item"),t.push('class="'+a.join(" ")+'"'),e.role&&t.push('role="'+g(e.role)+'"'),e.ariaDisabled&&t.push('aria-disabled="true"'),e.authOnly&&t.push('data-auth-only="true"'),e.authOnly&&!$()&&t.push('style="display:none"'),e.tip&&t.push('data-tip="'+g(e.tip)+'"');var n=["<li>","  <a "+t.join(" ")+">",'    <span class="sidebar-icon" data-lucide="'+g(e.icon||"circle")+'" aria-hidden="true"></span>','    <span class="sidebar-label">'+g(e.label)+"</span>","  </a>",e.extraHTML||"","</li>"].join("");return n}/* P-HEADER-MENU-SEARCH: the header opens the existing Reminders Search.
    Drafts live only in memory, belong to one unlocked account, and follow the
    same privacy mask. Native chips remain hidden state carriers for the shell. */
 var Ch_statusAnchor=null,Ch_searchDraft="",Ch_searchOwner=null,Ch_searchSequence=0,Ch_searchPending=false,Ch_searchReturn=null;
@@ -797,7 +797,7 @@ function Ke(){return '<div class="sidebar-inner">'+Cm_menuActions(false)+'<div c
    0x0 w lewym gornym rogu ekranu, oderwany od tego, co lekarz dotknal. Teraz szuflada lustruje
    aria-disabled/data-tip i przy wylaczonym przycisku pokazuje dymek NA SOBIE, bez zamykania. */
 function Qdm(e){try{for(var t=e?e.querySelectorAll("[data-drawer-btn]"):[],a=0;a<t.length;a++){var n=t[a],s=o.getElementById(n.getAttribute("data-drawer-btn")||"");if(!s)continue;var i=s.getAttribute("aria-disabled")==="true"||s.hasAttribute("disabled");i?n.setAttribute("aria-disabled","true"):n.removeAttribute("aria-disabled");if(s.getAttribute("aria-busy")==="true")n.setAttribute("aria-busy","true");else n.removeAttribute("aria-busy");var d=s.getAttribute("data-tip");d?n.setAttribute("data-tip",d):n.removeAttribute("data-tip")}}catch{}}
-function et(e){for(var t=e?e.querySelectorAll("[data-drawer-btn]"):[],a=0;a<t.length;a++)(function(n){n.addEventListener("click",function(){var s=n.getAttribute("data-drawer-btn");if(s){var d=o.getElementById(s);if(d&&(d.getAttribute("aria-disabled")==="true"||d.hasAttribute("disabled"))){F(n,d.getAttribute("data-tip")||n.getAttribute("data-tip")||Cm_unavailable);return}if(!d||typeof d.click!=="function"){F(n,Cm_unavailable);return}var i=o.querySelector("[data-vilda-chrome-drawer]");i&&ee(i,{reason:"handoff"});if(s==="patientDocumentsBtnSidebar"){d._vildaDocumentsOpener=n;try{d.click()}finally{delete d._vildaDocumentsOpener}}else d.click()}})})(t[a])}function tt(e){if(K)return;K=!0;var t=e.querySelector(".chrome-brand");t&&t.addEventListener("click",function(f){try{if(!Cm_plainClick(f,t))return;var m=null,S=null;try{r.VildaShell&&typeof r.VildaShell.navigate=="function"?(m=r,S=r.VildaShell):r.parent&&r.parent!==r&&r.parent.VildaShell?(m=r.parent,S=r.parent.VildaShell):r.top&&r.top!==r&&r.top.VildaShell&&(m=r.top,S=r.top.VildaShell)}catch{m=null,S=null}if(!S||typeof S.navigate!="function")return;f.preventDefault();var A=!1;try{A=String(m.location.hash||"")==="#/start"}catch{A=!1}S.navigate("start",!A)}catch{}});var a=e.querySelector("[data-vilda-chrome-menu-btn]"),n=o.querySelector("[data-vilda-chrome-drawer]");if(a&&n){a.setAttribute("aria-expanded","false");a.addEventListener("click",function(){var drawer=o.querySelector("[data-vilda-chrome-drawer]");drawer&&nt(drawer,a)});n.addEventListener("click",function(event){var close=event.target&&event.target.closest?event.target.closest("[data-vilda-chrome-drawer-close]"):null;if(close&&n.contains(close))ee(n,{reason:"dismiss"})})}var d=[{type:"css",href:"vilda_auth_ui.css?v=94",test:function(){return!1}},{type:"script",href:"vilda_crypto.js?v=15",test:function(){return!!r.VildaCrypto}},{type:"script",href:"vilda_lab_testosterone_units.js?v=1",test:function(){return!!r.VildaLabTestosteroneUnits}},{type:"script",href:"vilda_lab_snapshot.js?v=10",test:function(){return!!r.VildaLabSnapshot}},{type:"script",href:"vilda_hormone_reference_snapshot.js?v=1",test:function(){return!!r.VildaHormoneReferenceSnapshot}},{type:"script",href:"vilda_lab_range_snapshot.js?v=2",test:function(){return!!r.VildaLabRangeSnapshot}},{type:"css",href:"vilda_lab_assessment_ui.css?v=13",test:function(){return!1}},{type:"script",href:"vilda_lab_assessment_ui.js?v=19",test:function(){return!!r.VildaLabAssessmentUI}},{type:"script",href:"vilda_hormone_reference_ui.js?v=1",test:function(){return!!r.VildaHormoneReferenceUI}},{type:"script",href:"vilda_lab_history.js?v=9",test:function(){return!!r.VildaLabHistory}},{type:"css",href:"vilda_lab_history_tab.css?v=14",test:function(){return!1}},{type:"script",href:"vilda_lab_result_presentation.js?v=5",test:function(){return!!r.VildaLabResultPresentation}},{type:"script",href:"vilda_lab_result_chart.js?v=4",test:function(){return!!r.VildaLabResultChart&&!!r.VildaResultDetailsDialog}},{type:"script",href:"vilda_lab_history_tab.js?v=44",test:function(){return!!r.VildaLabHistoryTab}},{type:"script",href:"vilda_care_plan_model.js?v=3",test:function(){return!!r.VildaCarePlanModel}},{type:"script",href:"vilda_clinical_crypto.js?v=2",test:function(){return!!r.VildaClinicalCrypto}},{type:"script",href:"vilda_patient_checkpoint_store.js?v=1",test:function(){return!!r.VildaPatientCheckpointStore}},{type:"script",href:"vilda_patient_checkpoint.js?v=1",test:function(){return!!r.VildaPatientCheckpoint}},{type:"script",href:"vilda_vault_protocol.js?v=1",test:function(){return!!r.VildaVaultProtocol}},{type:"script",href:"vilda_patient_identity_protocol.js?v=1",test:function(){return!!r.VildaPatientIdentityProtocol}},{type:"script",href:"vilda_patient_identity_transport.js?v=1",test:function(){return!!r.VildaPatientIdentityTransport}},{type:"script",href:"vilda_vault.js?v=295",test:function(){return!!r.VildaVault}},{type:"script",href:"vilda_puberty_assessment.js?v=3",test:function(){return!!r.VildaPubertyAssessment}},{type:"css",href:"vilda_care_plans.css?v=14",test:function(){return!1}},{type:"script",href:"vilda_care_plans.js?v=18",test:function(){return!!r.VildaCarePlans}},{type:"script",href:"vilda_reminders_privacy.js?v=1",test:function(){return!!r.VildaRemindersPrivacy}},{type:"css",href:"vilda_reminders.css?v=10",test:function(){return!1}},{type:"css",href:"vilda_global_search.css?v=2",test:function(){return!1}},{type:"script",href:"vilda_global_search.js?v=7",test:function(){return!!r.VildaGlobalSearch}},{type:"script",href:"vilda_global_search_view.js?v=7",test:function(){return!!r.VildaGlobalSearchView}},{type:"script",href:"vilda_search_navigation.js?v=1",test:function(){return!!r.VildaSearchNavigation}},{type:"script",href:"vilda_ui_intents.js?v=3",test:function(){return!!r.VildaUiIntents}},{type:"css",href:"vilda_patients_list.css?v=14",test:function(){return!1}},{type:"script",href:"vilda_patients_list.js?v=17",test:function(){return!!r.VildaPatientsList}},{type:"css",href:"vilda_patient_sga_ui.css?v=1",test:function(){return!1}},{type:"script",href:"vilda_birth_assessment.js?v=1",test:function(){return!!r.VildaBirthAssessment}},{type:"script",href:"vilda_patient_sga_model.js?v=2",test:function(){return!!r.VildaPatientSgaModel}},{type:"script",href:"vilda_patient_sga_ui.js?v=2",test:function(){return!!r.VildaPatientSgaUI}},{type:"script",href:"vilda_visit_context.js?v=2",test:function(){return!!r.VildaVisitContext}},{type:"css",href:"vilda_visit_history_ui.css?v=1"},{type:"script",href:"vilda_visit_history_ui.js?v=2",test:function(){return!!r.VildaVisitHistory}},{type:"script",href:"vilda_auth_ui.js?v=588",test:function(){return!!r.VildaAuthUI}},{type:"script",href:"vilda_pro_access.js?v=11",test:function(){return!!r.VildaProAccess}}];function c(f){return new Promise(function(m,S){try{if(f.test&&f.test()){m();return}var A=f.type==="css"?'link[rel="stylesheet"][href*="'+f.href.split("?")[0]+'"]':'script[src*="'+f.href.split("?")[0]+'"]',j=o.querySelector(A);if(j){if(f.type==="script"){if(f.test&&f.test()){m();return}j.addEventListener("load",function(){m()},{once:!0}),j.addEventListener("error",function(){S(new Error("load-error"))},{once:!0});return}m();return}var I;f.type==="css"?(I=o.createElement("link"),I.rel="stylesheet",I.href=f.href):(I=o.createElement("script"),I.src=f.href,I.async=!1),I.addEventListener("load",function(){m()},{once:!0}),I.addEventListener("error",function(){S(new Error("load-error"))},{once:!0}),o.head.appendChild(I)}catch(qt){S(qt)}})}function u(){return r.VildaLabSnapshot&&r.VildaLabTestosteroneUnits&&r.VildaLabAssessmentUI&&r.VildaHormoneReferenceSnapshot&&r.VildaLabRangeSnapshot&&r.VildaHormoneReferenceUI&&r.VildaLabHistory&&r.VildaLabResultPresentation&&r.VildaLabResultChart&&r.VildaResultDetailsDialog&&r.VildaLabHistoryTab&&r.VildaPubertyAssessment&&r.VildaCarePlans&&r.VildaRemindersPrivacy&&r.VildaGlobalSearch&&r.VildaGlobalSearchView&&r.VildaSearchNavigation&&r.VildaUiIntents&&r.VildaPatientsList&&r.VildaBirthAssessment&&r.VildaPatientSgaModel&&r.VildaPatientSgaUI&&r.VildaAuthUI&&r.VildaCarePlanModel&&r.VildaClinicalCrypto&&r.VildaPatientCheckpointStore&&r.VildaPatientCheckpoint&&r.VildaVaultProtocol&&r.VildaPatientIdentityProtocol&&r.VildaPatientIdentityTransport&&r.VildaVault?Promise.resolve():d.reduce(function(f,m){return f.then(function(){return c(m)})},Promise.resolve())}function l(){var f=r.VildaAuthUI;if(!f)return!1;try{if(typeof f.isGuestMode=="function"&&f.isGuestMode()&&typeof f.exitGuestMode=="function")return f.exitGuestMode(),!0;if(typeof f.showStartupScreen=="function")return f.showStartupScreen(),!0;if(typeof f.show=="function")return f.show(),!0;if(typeof f.setup=="function")return f.setup({force:!0}),!0}catch{}return!1}function v(){var f=r.VildaVault,m=f&&typeof f.isUnlocked=="function"&&f.isUnlocked();if(m){if(typeof f.lock=="function")try{f.lock("manual")}catch{}return}u().then(function(){var S=0;function A(){if(!l()){if(S++>=15){try{r.location.href="index.html"}catch{}return}setTimeout(A,100)}}A()}).catch(function(){try{r.location.href="index.html"}catch{}})}var p=e.querySelector("#vildaUserAction");p&&p.addEventListener("click",v);function y(){var f=r.VildaVault,m=r.VildaGuestMode===!0,S=f&&typeof f.getCurrentUser=="function"?f.getCurrentUser():null;if(S&&!m)try{Cm_account()}catch{}}var w=e.querySelector("#vildaPatientChip");w&&(w.addEventListener("click",function(f){f.stopPropagation(),_e()}),w.addEventListener("keydown",function(f){(f.key==="Enter"||f.key===" "||f.key==="Spacebar")&&(f.preventDefault(),_e())})),o.addEventListener("click",function(f){if(O&&!Cm_programmaticDownload(f)&&!(h&&h.contains(f.target))){var m=o.getElementById("vildaPatientChip");m&&m.contains(f.target)||te()}}),o.addEventListener("keydown",function(f){((f.key==="Escape"||f.key==="Esc")&&O)&&(f.preventDefault(),f.stopImmediatePropagation(),te(),Ch_statusAnchor&&Ch_statusAnchor.focus({preventScroll:true}))}),r.addEventListener("resize",function(){O&&le()}),r.addEventListener("scroll",function(){O&&le()},!0);var x=e.querySelector("#vildaUserAvatar"),k=e.querySelector("#vildaUserValue");x&&(x.addEventListener("click",y),x.addEventListener("keydown",function(f){(f.key==="Enter"||f.key===" "||f.key==="Spacebar")&&(f.preventDefault(),y())})),k&&(k.addEventListener("click",y),k.addEventListener("keydown",function(f){(f.key==="Enter"||f.key===" "||f.key==="Spacebar")&&(f.preventDefault(),y())}));Cm_bindMenuControls(o)}/* P-CHROME-MENU: jedna granica menu, klawiatury i tla. Kazdy snapshot
+function et(e){for(var t=e?e.querySelectorAll("[data-drawer-btn]"):[],a=0;a<t.length;a++)(function(n){n.addEventListener("click",function(){var s=n.getAttribute("data-drawer-btn");if(s){var d=o.getElementById(s);if(d&&(d.getAttribute("aria-disabled")==="true"||d.hasAttribute("disabled"))){F(n,d.getAttribute("data-tip")||n.getAttribute("data-tip")||Cm_unavailable);return}if(!d||typeof d.click!=="function"){F(n,Cm_unavailable);return}var i=o.querySelector("[data-vilda-chrome-drawer]");i&&ee(i,{reason:"handoff"});if(s==="patientDocumentsBtnSidebar"){d._vildaDocumentsOpener=n;try{d.click()}finally{delete d._vildaDocumentsOpener}}else d.click()}})})(t[a])}function tt(e){if(K)return;K=!0;var t=e.querySelector(".chrome-brand");t&&t.addEventListener("click",function(f){try{if(!Cm_plainClick(f,t))return;var m=null,S=null;try{r.VildaShell&&typeof r.VildaShell.navigate=="function"?(m=r,S=r.VildaShell):r.parent&&r.parent!==r&&r.parent.VildaShell?(m=r.parent,S=r.parent.VildaShell):r.top&&r.top!==r&&r.top.VildaShell&&(m=r.top,S=r.top.VildaShell)}catch{m=null,S=null}if(!S||typeof S.navigate!="function")return;f.preventDefault();var A=!1;try{A=String(m.location.hash||"")==="#/start"}catch{A=!1}S.navigate("start",!A)}catch{}});var a=e.querySelector("[data-vilda-chrome-menu-btn]"),n=o.querySelector("[data-vilda-chrome-drawer]");if(a&&n){a.setAttribute("aria-expanded","false");a.addEventListener("click",function(){var drawer=o.querySelector("[data-vilda-chrome-drawer]");drawer&&nt(drawer,a)});n.addEventListener("click",function(event){var close=event.target&&event.target.closest?event.target.closest("[data-vilda-chrome-drawer-close]"):null;if(close&&n.contains(close))ee(n,{reason:"dismiss"})})}var d=[{type:"css",href:"vilda_auth_ui.css?v=94",test:function(){return!1}},{type:"script",href:"vilda_crypto.js?v=15",test:function(){return!!r.VildaCrypto}},{type:"script",href:"vilda_lab_testosterone_units.js?v=1",test:function(){return!!r.VildaLabTestosteroneUnits}},{type:"script",href:"vilda_lab_snapshot.js?v=10",test:function(){return!!r.VildaLabSnapshot}},{type:"script",href:"vilda_hormone_reference_snapshot.js?v=1",test:function(){return!!r.VildaHormoneReferenceSnapshot}},{type:"script",href:"vilda_lab_range_snapshot.js?v=2",test:function(){return!!r.VildaLabRangeSnapshot}},{type:"css",href:"vilda_lab_assessment_ui.css?v=13",test:function(){return!1}},{type:"script",href:"vilda_lab_assessment_ui.js?v=19",test:function(){return!!r.VildaLabAssessmentUI}},{type:"script",href:"vilda_hormone_reference_ui.js?v=1",test:function(){return!!r.VildaHormoneReferenceUI}},{type:"script",href:"vilda_lab_history.js?v=9",test:function(){return!!r.VildaLabHistory}},{type:"css",href:"vilda_lab_history_tab.css?v=14",test:function(){return!1}},{type:"script",href:"vilda_lab_result_presentation.js?v=5",test:function(){return!!r.VildaLabResultPresentation}},{type:"script",href:"vilda_lab_result_chart.js?v=4",test:function(){return!!r.VildaLabResultChart&&!!r.VildaResultDetailsDialog}},{type:"script",href:"vilda_lab_history_tab.js?v=44",test:function(){return!!r.VildaLabHistoryTab}},{type:"script",href:"vilda_care_plan_model.js?v=3",test:function(){return!!r.VildaCarePlanModel}},{type:"script",href:"vilda_clinical_crypto.js?v=2",test:function(){return!!r.VildaClinicalCrypto}},{type:"script",href:"vilda_patient_checkpoint_store.js?v=1",test:function(){return!!r.VildaPatientCheckpointStore}},{type:"script",href:"vilda_patient_checkpoint.js?v=1",test:function(){return!!r.VildaPatientCheckpoint}},{type:"script",href:"vilda_vault_protocol.js?v=1",test:function(){return!!r.VildaVaultProtocol}},{type:"script",href:"vilda_patient_identity_protocol.js?v=1",test:function(){return!!r.VildaPatientIdentityProtocol}},{type:"script",href:"vilda_patient_identity_transport.js?v=1",test:function(){return!!r.VildaPatientIdentityTransport}},{type:"script",href:"vilda_vault.js?v=295",test:function(){return!!r.VildaVault}},{type:"script",href:"vilda_puberty_assessment.js?v=3",test:function(){return!!r.VildaPubertyAssessment}},{type:"css",href:"vilda_care_plans.css?v=14",test:function(){return!1}},{type:"script",href:"vilda_care_plans.js?v=18",test:function(){return!!r.VildaCarePlans}},{type:"script",href:"vilda_reminders_privacy.js?v=1",test:function(){return!!r.VildaRemindersPrivacy}},{type:"css",href:"vilda_reminders.css?v=10",test:function(){return!1}},{type:"css",href:"vilda_global_search.css?v=2",test:function(){return!1}},{type:"script",href:"vilda_global_search.js?v=7",test:function(){return!!r.VildaGlobalSearch}},{type:"script",href:"vilda_global_search_view.js?v=7",test:function(){return!!r.VildaGlobalSearchView}},{type:"script",href:"vilda_search_navigation.js?v=1",test:function(){return!!r.VildaSearchNavigation}},{type:"script",href:"vilda_ui_intents.js?v=3",test:function(){return!!r.VildaUiIntents}},{type:"css",href:"vilda_patients_list.css?v=15",test:function(){return!1}},{type:"script",href:"vilda_patients_list.js?v=18",test:function(){return!!r.VildaPatientsList}},{type:"css",href:"vilda_patient_sga_ui.css?v=1",test:function(){return!1}},{type:"script",href:"vilda_birth_assessment.js?v=1",test:function(){return!!r.VildaBirthAssessment}},{type:"script",href:"vilda_patient_sga_model.js?v=2",test:function(){return!!r.VildaPatientSgaModel}},{type:"script",href:"vilda_patient_sga_ui.js?v=2",test:function(){return!!r.VildaPatientSgaUI}},{type:"script",href:"vilda_visit_context.js?v=2",test:function(){return!!r.VildaVisitContext}},{type:"css",href:"vilda_visit_history_ui.css?v=1"},{type:"script",href:"vilda_visit_history_ui.js?v=2",test:function(){return!!r.VildaVisitHistory}},{type:"script",href:"vilda_auth_ui.js?v=589",test:function(){return!!r.VildaAuthUI}},{type:"script",href:"vilda_pro_access.js?v=11",test:function(){return!!r.VildaProAccess}}];function c(f){return new Promise(function(m,S){try{if(f.test&&f.test()){m();return}var A=f.type==="css"?'link[rel="stylesheet"][href*="'+f.href.split("?")[0]+'"]':'script[src*="'+f.href.split("?")[0]+'"]',j=o.querySelector(A);if(j){if(f.type==="script"){if(f.test&&f.test()){m();return}j.addEventListener("load",function(){m()},{once:!0}),j.addEventListener("error",function(){S(new Error("load-error"))},{once:!0});return}m();return}var I;f.type==="css"?(I=o.createElement("link"),I.rel="stylesheet",I.href=f.href):(I=o.createElement("script"),I.src=f.href,I.async=!1),I.addEventListener("load",function(){m()},{once:!0}),I.addEventListener("error",function(){S(new Error("load-error"))},{once:!0}),o.head.appendChild(I)}catch(qt){S(qt)}})}function u(){return r.VildaLabSnapshot&&r.VildaLabTestosteroneUnits&&r.VildaLabAssessmentUI&&r.VildaHormoneReferenceSnapshot&&r.VildaLabRangeSnapshot&&r.VildaHormoneReferenceUI&&r.VildaLabHistory&&r.VildaLabResultPresentation&&r.VildaLabResultChart&&r.VildaResultDetailsDialog&&r.VildaLabHistoryTab&&r.VildaPubertyAssessment&&r.VildaCarePlans&&r.VildaRemindersPrivacy&&r.VildaGlobalSearch&&r.VildaGlobalSearchView&&r.VildaSearchNavigation&&r.VildaUiIntents&&r.VildaPatientsList&&r.VildaBirthAssessment&&r.VildaPatientSgaModel&&r.VildaPatientSgaUI&&r.VildaAuthUI&&r.VildaCarePlanModel&&r.VildaClinicalCrypto&&r.VildaPatientCheckpointStore&&r.VildaPatientCheckpoint&&r.VildaVaultProtocol&&r.VildaPatientIdentityProtocol&&r.VildaPatientIdentityTransport&&r.VildaVault?Promise.resolve():d.reduce(function(f,m){return f.then(function(){return c(m)})},Promise.resolve())}function l(){var f=r.VildaAuthUI;if(!f)return!1;try{if(typeof f.isGuestMode=="function"&&f.isGuestMode()&&typeof f.exitGuestMode=="function")return f.exitGuestMode(),!0;if(typeof f.showStartupScreen=="function")return f.showStartupScreen(),!0;if(typeof f.show=="function")return f.show(),!0;if(typeof f.setup=="function")return f.setup({force:!0}),!0}catch{}return!1}function v(){var f=r.VildaVault,m=f&&typeof f.isUnlocked=="function"&&f.isUnlocked();if(m){if(typeof f.lock=="function")try{f.lock("manual")}catch{}return}u().then(function(){var S=0;function A(){if(!l()){if(S++>=15){try{r.location.href="index.html"}catch{}return}setTimeout(A,100)}}A()}).catch(function(){try{r.location.href="index.html"}catch{}})}var p=e.querySelector("#vildaUserAction");p&&p.addEventListener("click",v);function y(){var f=r.VildaVault,m=r.VildaGuestMode===!0,S=f&&typeof f.getCurrentUser=="function"?f.getCurrentUser():null;if(S&&!m)try{Cm_account()}catch{}}var w=e.querySelector("#vildaPatientChip");w&&(w.addEventListener("click",function(f){f.stopPropagation(),_e()}),w.addEventListener("keydown",function(f){(f.key==="Enter"||f.key===" "||f.key==="Spacebar")&&(f.preventDefault(),_e())})),o.addEventListener("click",function(f){if(O&&!Cm_programmaticDownload(f)&&!(h&&h.contains(f.target))){var m=o.getElementById("vildaPatientChip");m&&m.contains(f.target)||te()}}),o.addEventListener("keydown",function(f){((f.key==="Escape"||f.key==="Esc")&&O)&&(f.preventDefault(),f.stopImmediatePropagation(),te(),Ch_statusAnchor&&Ch_statusAnchor.focus({preventScroll:true}))}),r.addEventListener("resize",function(){O&&le()}),r.addEventListener("scroll",function(){O&&le()},!0);var x=e.querySelector("#vildaUserAvatar"),k=e.querySelector("#vildaUserValue");x&&(x.addEventListener("click",y),x.addEventListener("keydown",function(f){(f.key==="Enter"||f.key===" "||f.key==="Spacebar")&&(f.preventDefault(),y())})),k&&(k.addEventListener("click",y),k.addEventListener("keydown",function(f){(f.key==="Enter"||f.key===" "||f.key==="Spacebar")&&(f.preventDefault(),y())}));Cm_bindMenuControls(o)}/* P-CHROME-MENU: jedna granica menu, klawiatury i tla. Kazdy snapshot
    wraca przy zamknieciu; nawigacja oraz nowy modal zachowuja wlasny focus. */
 var Cm_drawer=null;
 var Cm_accountSwap=null;
@@ -1124,7 +1124,7 @@ function Cm_documentsBind(){
   o.addEventListener("vilda:patient-documents-state",Cm_documentsRefresh);
   Cm_documentsRefresh();
 }
-function Bt(){var e=o.getElementById("saveDataBtnSidebar");e&&e.addEventListener("click",function(n){if(n.preventDefault(),!e._cfBound){var s=r.VildaVault,i=!!(s&&typeof s.isUnlocked=="function"&&s.isUnlocked());F(e,Cm_hasGabinetAccess()?"Zapis wizyty jest dost\u0119pny w Gabinecie.":i?"Zapisywanie danych jest dost\u0119pne na stronie g\u0142\xF3wnej pacjenta.":"Zapisywanie danych jest zarezerwowane dla zalogowanych u\u017Cytkownik\xF3w.")}});/* P-NOTATKI-2 (G20, decyzja wlasciciela D11): custom-fixes.js (bramka notatki) jest wpiety tylko
+function Bt(){var e=o.getElementById("saveDataBtnSidebar");e&&e.addEventListener("click",function(n){if(n.preventDefault(),!e._cfBound){var s=r.VildaVault,i=!!(s&&typeof s.isUnlocked=="function"&&s.isUnlocked());F(e,Cm_hasGabinetAccess()?"Zapis wizyty jest dost\u0119pny w Gabinecie.":i?"Zapisywanie danych jest dost\u0119pne w formularzu pacjenta.":"Zapisywanie danych jest zarezerwowane dla zalogowanych u\u017Cytkownik\xF3w.")}});/* P-NOTATKI-2 (G20, decyzja wlasciciela D11): custom-fixes.js (bramka notatki) jest wpiety tylko
    na stronach z formularzem pacjenta. Na terminarzu, w ustawieniach czy w modulach wisial tam tekst
    o polach, ktorych na tej stronie nie ma. Pozycja menu zostaje, ale mowi, gdzie z niej skorzystac. */
 function Qvn(){var e=r.VildaSession&&r.VildaSession.TOOLTIPS&&r.VildaSession.TOOLTIPS.visitNote||{};return o.getElementById("age")||o.getElementById("ageMonths")?e.noPatient||'Aby doda\u0107 notatk\u0119 do wizyty, najpierw wczytaj pacjenta z listy \u201EPacjenci\u201D lub zapisz nowego pacjenta (\u201EZapisz dane\u201D).':e.notOnThisPage||"Dodawanie notatki do wizyty jest dost\u0119pne na stronie Start i DocPro."}
@@ -1156,7 +1156,7 @@ c.showPatientsList(patientPick)}var d=r.VildaShell;if(d&&typeof d.openPatientsIn
    przy najechaniu i przy fokusie - z tego samego tekstu, co klik, zadnych nowych napisow.
    Dla "Zapisz dane" na stronach bez bramki (custom-fixes.js jest tylko na Start i DocPro) statyczny
    data-tip z menu mowi o polach, ktorych tam nie ma - liczymy wiec ten sam tekst, co handler kliku. */
-function Qg32t(k){if(!k)return"";var d=k.id||"";if(!k._cfBound){if(d==="saveDataBtnSidebar"){var v=r.VildaVault,u=!!(v&&typeof v.isUnlocked=="function"&&v.isUnlocked());return Cm_hasGabinetAccess()?"Zapis wizyty jest dost\u0119pny w Gabinecie.":u?"Zapisywanie danych jest dost\u0119pne na stronie g\u0142\xF3wnej pacjenta.":"Zapisywanie danych jest zarezerwowane dla zalogowanych u\u017Cytkownik\xF3w."}if(d==="addVisitNoteBtnSidebar")return Qvn()}return k.getAttribute("data-tip")||""}
+function Qg32t(k){if(!k)return"";var d=k.id||"";if(!k._cfBound){if(d==="saveDataBtnSidebar"){var v=r.VildaVault,u=!!(v&&typeof v.isUnlocked=="function"&&v.isUnlocked());return Cm_hasGabinetAccess()?"Zapis wizyty jest dost\u0119pny w Gabinecie.":u?"Zapisywanie danych jest dost\u0119pne w formularzu pacjenta.":"Zapisywanie danych jest zarezerwowane dla zalogowanych u\u017Cytkownik\xF3w."}if(d==="addVisitNoteBtnSidebar")return Qvn()}return k.getAttribute("data-tip")||""}
 function Qg32h(k){if(k.getAttribute("aria-disabled")!=="true"&&!k.hasAttribute("disabled"))return;var q=Qg32t(k);q&&F(k,q)}
 try{["saveDataBtnSidebar","addVisitNoteBtnSidebar","patientDocumentsBtnSidebar","patientsListBtnSidebar"].forEach(function(id){var k=o.getElementById(id);if(!k||k._g32||k.getAttribute("role")!=="button")return;k._g32=!0;k.addEventListener("keydown",function(n){n.repeat||(n.key!==" "&&n.key!=="Spacebar"||(n.preventDefault(),k.click()))});k.addEventListener("mouseenter",function(){Qg32h(k)});k.addEventListener("focus",function(){Qg32h(k)})})}catch{}/* P-SWIEZE-WCZYTANIE (2026-10-05): zamiar wczytania pacjenta z innej strony (vilda:pendingPatientLoad) wykonujemy dopiero po zakonczeniu DOMContentLoaded. Wczesniej (wolne pobranie app.js, vilda:auth-hidden przed DCL) pacjent trafial do formularza, zanim strona zarejestrowala sluchacze vilda:patient-loaded i zanim inicjalizacja przy DCL odtworzyla identyfikator pacjenta z sessionStorage - formularz pokazywal nowego pacjenta, a identyfikator zostawal po poprzednim. Proby przed DCL nie zuzywaja limitu ponowien. Rejestr: docs/clinical/ALGORITHMS.md, P-SWIEZE-WCZYTANIE. */function Gv_dclDone(){try{var e=r.performance&&typeof r.performance.getEntriesByType=="function"?r.performance.getEntriesByType("navigation")[0]:null;if(e&&typeof e.domContentLoadedEventEnd=="number")return e.domContentLoadedEventEnd>0}catch{}try{return!o||o.readyState==="complete"}catch{return!0}}var re=!1,Gv_initialWait=null,Gv_initialSettledApi=null;
 // The cross-page intent is older than this document's startup restoration.
@@ -1299,6 +1299,184 @@ function Mt(){try{o.addEventListener("click",Pt,!0)}catch{}}function jt(){try{le
   var scheduled=0,sourceDoc=null,sourceFrame=null,sourceAuthRoot=null,sourceCleanup=[],trackedFrames=[],targets=[],sizeObserver=null,footerRail=null;
   function embedded(){return doc.documentElement.classList.contains("vilda-embedded")||doc.documentElement.classList.contains("vilda-shell-embedded")}
   function compact(){return win.innerWidth<992||doc.documentElement.classList.contains("vilda-phone")}
+  // Use the outer viewport for embedded pages. A desktop pane can be narrower
+  // than a tablet, and a landscape phone can be wider than either one.
+  function trailDevice(){return win.innerWidth>540&&!doc.documentElement.classList.contains("vilda-phone")}
+  var trailPages={
+    'index.html':'Start','docpro.html':'DocPro','terminarz.html':'Terminarz','notatki.html':'Notatnik',
+    'przelicznik-jednostek.html':'Jednostki laboratoryjne','kalkulator-klirens.html':'Klirens',
+    'homa-ir.html':'HOMA-IR','steroidy.html':'Steroidy','ustawienia.html':'Ustawienia',
+    'materialy-edukacyjne.html':'Wiedza','cukrzyca.html':'Cukrzyca','instrukcja.html':'Instrukcja',
+    'kontakt.html':'Kontakt','o-aplikacji.html':'O aplikacji','subskrypcja.html':'Vilda PRO',
+    'regulamin.html':'Regulamin','polityka-prywatnosci.html':'Polityka prywatno\u015bci'
+  };
+  function trailIcon(owner,home){
+    var svg=owner.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
+    var path=owner.createElementNS(svg.namespaceURI,'path');
+    path.setAttribute('d',home?'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z':'m9 5 7 7-7 7');
+    svg.appendChild(path);return svg;
+  }
+  function createTrail(owner,segments){
+    var nav=owner.createElement('nav');nav.className='chrome-workspace-trail';
+    nav.setAttribute('aria-label','\u015acie\u017cka nawigacji');
+    segments.forEach(function(segment,index){
+      if(index)nav.appendChild(trailIcon(owner,false));
+      var current=index===segments.length-1;
+      var item=owner.createElement(current?'span':segment.href?'a':'button');
+      if(current){item.setAttribute('aria-current','page');item.textContent=segment.label}
+      else{
+        if(segment.href)item.setAttribute('href',segment.href);else item.type='button';
+        if(segment.activate)item.addEventListener('click',function(event){
+          if(segment.href&&(event.defaultPrevented||event.button!==0||event.ctrlKey||event.altKey||event.shiftKey||event.metaKey))return;
+          event.preventDefault();segment.activate();
+        });
+        if(!index)item.appendChild(trailIcon(owner,true));
+        var label=owner.createElement('span');label.textContent=segment.label;item.appendChild(label);
+      }
+      nav.appendChild(item);
+    });
+    return nav;
+  }
+  win.VildaWorkspaceTrail={create:createTrail};
+  var pageTrail=null,trailSpacer=null,trailPage='',trailDestination=null;
+  var trailHistoryKey='vilda-ui-trail-entries';
+  function rememberTrailLink(event){
+    trailDestination=null;
+    if(!pageTrail||win.VildaShell||event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+    var link=event.target.closest&&event.target.closest('a[href]');
+    if(link&&pageTrail.contains(link)&&(!link.target||link.target==='_self'))trailDestination=link.href;
+  }
+  function leaveTrailDocument(event){
+    var destination=trailDestination;
+    trailDestination=null;
+    var next=event.activation,transition=event.viewTransition;
+    var viaTrail=!!destination&&next?.navigationType==='push'&&next.entry?.url===destination;
+    var revisiting=matchTrailHistory(next,false,viaTrail);
+    if(!transition||(!viaTrail&&!revisiting))return;
+    // Do not carry the outgoing document's snapshot over the new workspace.
+    // Chromium can otherwise display the previous film even after the address
+    // and DOM change. The actual link and its browser history stay native.
+    transition.ready.catch(function(){}); // An explicitly skipped snapshot rejects ready.
+    transition.skipTransition();
+  }
+  // The destination receives its final history key only after committing.
+  // An unfinished pair contains just the source. Only the matching arrival
+  // can complete it, and any other departure discards it.
+  function matchTrailHistory(activation,arriving,viaTrail){
+    if(!win.navigation||win.top!==win||!activation)return false;
+    var from=activation.from?.key;
+    var to=activation.entry?.key;
+    try{
+      var pairs=JSON.parse(win.sessionStorage.getItem(trailHistoryKey));
+      if(!Array.isArray(pairs))pairs=[];
+      var pending=pairs[pairs.length-1],changed=false;
+      if(Array.isArray(pending)&&pending.length===1){
+        pairs.pop();changed=true;
+        if(arriving&&pending[0]===from&&to&&from!==to&&to===win.navigation.currentEntry?.key&&activation.navigationType==='push'){
+          pairs.push([from,to]);
+        }
+      }
+      if(viaTrail&&from&&to){
+        pairs.push([from]);changed=true;
+      }
+      if(changed){
+        if(pairs.length)win.sessionStorage.setItem(trailHistoryKey,JSON.stringify(pairs.slice(-8)));
+        else win.sessionStorage.removeItem(trailHistoryKey);
+      }
+      return !arriving&&activation.navigationType==='traverse'&&!!from&&!!to&&pairs.some(function(pair){
+        return Array.isArray(pair)&&((pair[0]===from&&pair[1]===to)||(pair[1]===from&&pair[0]===to));
+      });
+    }catch{return false}
+  }
+  function enterTrailDocument(){
+    matchTrailHistory(win.navigation?.activation,true,false);
+    refreshNow();
+  }
+  function workspaceTrailPage(owner){
+    var url=owner.defaultView.location;
+    if(!url||!url.pathname||url.protocol==='about:')return null;
+    var file=url.pathname.split('/').pop()||'index.html';
+    if(Object.hasOwn(trailPages,file))return {file:file,label:trailPages[file],education:file==='cukrzyca.html'};
+    var original=owner.querySelector('.edu-watch-page .breadcrumbs');
+    var caption=original&&original.querySelector(':scope > span:last-child');
+    return caption?{file:file,label:caption.textContent.trim(),education:true,diabetes:!!original.querySelector('a[href="cukrzyca.html"]')}:null;
+  }
+  var workspaceLayers=[],layerChanges=null;
+  function workspaceModal(owner){
+    // These older DocPro and Notatnik panels are modal even though their
+    // markup predates <dialog>. Some are mounted outside the main content.
+    var selector='dialog, [aria-modal="true"], .vilda-auth-root, .ww-onboarding-overlay, #professionalOverlay, #rememberPwzOverlay, #zscoreLoadingOverlay, #noteEditorOverlay';
+    var windows=owner===doc?[doc]:[doc,owner];
+    var layers=windows.flatMap(function(scope){return Array.from(scope.querySelectorAll(selector))});
+    if(typeof win.MutationObserver==='function'&&(layers.length!==workspaceLayers.length||layers.some(function(node,i){return node!==workspaceLayers[i]}))){
+      if(!layerChanges)layerChanges=new win.MutationObserver(schedule);
+      layerChanges.disconnect();workspaceLayers=layers;
+      layers.forEach(function(node){layerChanges.observe(node,{attributes:true,attributeFilter:['class','hidden','open','style','aria-hidden','aria-modal']})});
+    }
+    return windows.some(function(scope){return scope.body.classList.contains('chrome-drawer-open')})||layers.some(function(node){
+      if(node.tagName==='DIALOG'&&!node.open)return false;
+      if(node.classList.contains('ww-onboarding-overlay')&&!node.classList.contains('is-open'))return false;
+      return !!rect(node)&&node.ownerDocument.defaultView.getComputedStyle(node).visibility!=='hidden';
+    });
+  }
+  function renderWorkspaceTrail(page){
+    if(pageTrail&&trailPage===page.file)return;
+    var path=[],shell=win.VildaShell;
+    if(page.file!=='index.html')path.push({label:'Start',href:'index.html',activate:shell?function(){shell.openStart({focusPane:true})}:null});
+    if(page.education)path.push({label:'Wiedza',href:'materialy-edukacyjne.html',activate:shell?function(){shell.navigate('edu',true,'materialy-edukacyjne.html',null,{focusPane:true})}:null});
+    if(page.diabetes)path.push({label:'Cukrzyca',href:'cukrzyca.html',activate:shell?function(){shell.navigate('cukrzyca',true,'cukrzyca.html',null,{focusPane:true})}:null});
+    path.push({label:page.label});
+    var next=createTrail(doc,path);next.id='vildaWorkspaceTrail';
+    if(pageTrail)pageTrail.replaceWith(next);else doc.body.appendChild(next);
+    pageTrail=next;trailPage=page.file;
+  }
+  function updateWorkspaceTrail(owner,frame,pinned,headerHeight){
+    var device=trailDevice();
+    var documents=owner===doc?[doc]:[doc,owner];
+    documents.forEach(function(scope){
+      marker(scope.documentElement,'vilda-workspace-trail-device',device);
+      marker(scope.documentElement,'vilda-workspace-trail-wide',device&&!compact());
+      property('--chrome-trail-header',pixels(headerHeight),scope);
+    });
+    marker(owner.documentElement,'vilda-workspace-trail-covered',device&&owner!==doc&&doc.documentElement.classList.contains('vilda-patient-database-open'));
+    if(frame&&owner!==doc){
+      var frameBox=frame.getBoundingClientRect();
+      property('--chrome-trail-pane-x',pixels(frameBox.left),owner);
+      property('--chrome-trail-pane-y',pixels(frameBox.top),owner);
+    }
+    var page=device&&!pinned&&workspaceTrailPage(owner);
+    var content=page&&(frame?doc.querySelector('.app-shell-main'):doc.querySelector('body > .desktop-layout > .main-content'));
+    marker(owner.documentElement,'vilda-workspace-trail-replaced',!!content);
+    if(!content){
+      if(pageTrail)pageTrail.hidden=true;
+      if(layerChanges&&workspaceLayers.length){layerChanges.disconnect();workspaceLayers=[]}
+      marker(doc.documentElement,'vilda-workspace-trail-reserved',false);
+      return;
+    }
+    renderWorkspaceTrail(page);
+    var blocked=workspaceModal(owner);
+    // Keep the page at its scroll position when a dialog takes over. Its own
+    // title and close control remain the active navigation until it closes.
+    pageTrail.hidden=blocked;
+    if(blocked)return;
+    marker(doc.documentElement,'vilda-workspace-trail-reserved',true);
+    var decor=rect(doc.querySelector('body > .desktop-layout > .decor-sidebar'));
+    property('--chrome-trail-right',pixels(decor&&decor.left>win.innerWidth/2?win.innerWidth-decor.left+12:12));
+    var anchor=content;
+    if(!frame){
+      if(!trailSpacer){trailSpacer=doc.createElement('div');trailSpacer.className='chrome-workspace-trail-space';trailSpacer.setAttribute('aria-hidden','true')}
+      if(trailSpacer.parentNode!==content)content.prepend(trailSpacer);
+      anchor=trailSpacer;
+    }
+    var trailBottom=pageTrail.getBoundingClientRect().bottom;
+    var anchorTop=anchor.getBoundingClientRect().top+(win.scrollY||0);
+    // DocPro and Klirens already provide their own 12px clearance inside a
+    // hosted pane. On a standalone page the spacer sits inside that gutter.
+    var gap=frame&&formDocument(owner)?0:12;
+    property('--chrome-trail-occupied',pixels(trailBottom+12));
+    property('--chrome-trail-reserve',pixels(Math.max(0,trailBottom+gap-anchorTop)));
+  }
   function formDocument(owner){
     var location=owner&&owner.defaultView&&owner.defaultView.location;
     var pathname=location&&location.pathname||"",file=pathname.slice(pathname.lastIndexOf("/")+1);
@@ -1315,6 +1493,13 @@ function Mt(){try{o.addEventListener("click",Pt,!0)}catch{}}function jt(){try{le
   function refreshNow(){
     if(scheduled&&typeof win.cancelAnimationFrame==="function")win.cancelAnimationFrame(scheduled);
     update();
+  }
+  function pageRevealed(event){
+    // A cross-document view transition can suppress the initially scheduled
+    // frame, particularly when reduced motion cancels the transition.
+    refreshNow();
+    var finished=event.viewTransition&&event.viewTransition.finished;
+    if(finished)finished.then(refreshNow,refreshNow);
   }
   function property(name,value,owner){var html=(owner||doc).documentElement;if(html.style.getPropertyValue(name)!==value)html.style.setProperty(name,value)}
   function marker(html,name,enabled){if(html.classList.contains(name)!==enabled)html.classList.toggle(name,enabled)}
@@ -1371,7 +1556,7 @@ function Mt(){try{o.addEventListener("click",Pt,!0)}catch{}}function jt(){try{le
     if(typeof win.MutationObserver==="function"){
       var changes=new win.MutationObserver(schedule);
       var content=owner.querySelector(".main-content")||owner.body;
-      if(content)changes.observe(content,{subtree:true,childList:true,attributes:true,attributeFilter:["hidden","class","style","data-vhome-screen"]});
+      if(content)changes.observe(content,{subtree:true,childList:true,attributes:true,attributeFilter:["hidden","open","class","style","data-vhome-screen"]});
       if(owner.documentElement)changes.observe(owner.documentElement,{attributes:true,attributeFilter:["class"]});
       if(owner.body)changes.observe(owner.body,{attributes:true,attributeFilter:["class"],childList:true});
       // Patient screens live outside .main-content. Their card can be replaced
@@ -1499,13 +1684,14 @@ function Mt(){try{o.addEventListener("click",Pt,!0)}catch{}}function jt(){try{le
       property("--gb-workspace-header-height",pixels(pinnedNavigation.getBoundingClientRect().height),owner);
     }
     marker(owner.documentElement,"vilda-fixed-gabinet-header",!!pinnedNavigation);
+    if(headerBox)updateWorkspaceTrail(owner,frame,pinnedNavigation,headerLayoutHeight(header,headerBox));
     var target=authTarget||firstVisible(owner,["#userSection fieldset.user-card","#clcrActivePanel","#clcrForm>.patient-card","#clcrForm","#userSection"]);
     var second=authTarget?null:firstVisible(owner,["#doctorSection","#clcrResultRail"]);
     var workspace=authTarget||firstVisible(owner,["#calcForm","#clcrWorkspace","#clcrForm"]);
     var fallback=firstVisible(owner,["#proGateBanner",".main-content>.container",".main-content","main"]);
     var footer=owner.querySelector("footer.site-footer"),footerInner=footer&&footer.querySelector(".site-footer__inner");
     var mobileFooterNavigation=syncGabinetFooterNavigation(owner,gabinet,footerInner);
-    watchSizes([workspaceHeader,gabinet,pinnedNavigation,target,second,workspace,fallback,footer,footerInner,frame,header,strip,actions]);
+    watchSizes([workspaceHeader,gabinet,pinnedNavigation,pageTrail,target,second,workspace,fallback,footer,footerInner,frame,header,strip,actions]);
     var footerBox=rect(footer),innerBox=rect(footerInner);
     syncFooterRail(owner,frame?frameBox:null,footer,footerBox,authVisible);
     if(footerBox&&!compact())property("--chrome-menu-footer-height",pixels(Math.max(96,footerBox.height)));
@@ -1549,8 +1735,12 @@ function Mt(){try{o.addEventListener("click",Pt,!0)}catch{}}function jt(){try{le
       var header=doc.querySelector("body>header");if(header)rootChanges.observe(header,{childList:true,subtree:true});
     }
     listen(win,"resize",schedule);listen(win,"scroll",schedule,{passive:true});
-    listen(win,"load",schedule);listen(doc,"vilda:phone-layout-changed",schedule);
-    schedule();
+    listen(doc,"click",rememberTrailLink);listen(win,"pageswap",leaveTrailDocument);
+    listen(win.navigation,"navigateerror",function(){trailDestination=null});
+    listen(win,"load",refreshNow);listen(win,"pageshow",enterTrailDocument);listen(win,"pagereveal",pageRevealed);
+    listen(doc,"vilda:phone-layout-changed",schedule);
+    // The links are already usable before images finish loading and pageshow fires.
+    enterTrailDocument();
   }
   // The embedded document needs its own route marker before the host's next
   // layout pass. The host controls desktop mode, even in a narrow iframe.

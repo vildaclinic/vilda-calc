@@ -641,7 +641,7 @@ test('B1 treatment: native DocPro Notes preserves its card when the treatment ed
   const editing = row.getByRole('button', { name: 'Edytuj', exact: true }).click();
   const alert = await question;
   expect(alert.type()).toBe('alert');
-  expect(alert.message()).toBe('Dokumentację leczenia otworzysz na stronie głównej: Karta pacjenta → Leczenie.');
+  expect(alert.message()).toBe('Otwórz Kartę pacjenta i wybierz Leczenie.');
   await alert.accept();
   await editing;
   expect(await page.evaluate(() => document.querySelector('.vilda-auth-patient-card') === window.__b1DocproGuard.root

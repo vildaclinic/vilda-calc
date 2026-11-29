@@ -996,8 +996,8 @@
   "sha256": "dc0927136f9be6aa28b74a6cc9e321e5ef27e0cec7329c5784c3a61ea9c84cb7"
  },
  "ios26-ui.js": {
-  "v": 47,
-  "sha256": "f9b25e8b8add47fd1d41545439447a26c584a9f6d728222d31ebeb05f811109d"
+  "v": 48,
+  "sha256": "4ad1025a5100a5f18847e979a3a67b6ab5bba245e917c2b16047e94e4bc24dfd"
  },
  "ios26-v2.css": {
   "v": 26,
@@ -1028,8 +1028,8 @@
   "sha256": "ae611c48fb7e309da61af03353df5a32021b2ecde1e945b26aad20f3af9e9a0e"
  },
  "lab_pin_result.js": {
-  "v": 16,
-  "sha256": "5e20d3eb23489604bde41172b0d5722f98e108faf3a84c3d9f920402fb65f343"
+  "v": 17,
+  "sha256": "2d218e40128a41137357b81e88ae1d203c10961526a25ceb97097c7ecd8fef53"
  },
  "lab_unit_converter.js": {
   "v": 11,
@@ -1100,8 +1100,8 @@
   "sha256": "f348b4a8a396692ed9cf26f7d33f5cd9f6f0b17a7c06adb9d5f51563b2b8130e"
  },
  "tutorial.js": {
-  "v": 8,
-  "sha256": "4f6365f2b7779b8eb46ac1fead0ec4619f22dcb2cd8d6d16a67ac25a21c5a4c1"
+  "v": 9,
+  "sha256": "6d3588f42f523712b36f0b2f4eae884fb81502f7eef7a575c1956a43e2a5e930"
  },
  "tw2_data.js": {
   "v": 4,
@@ -1168,8 +1168,8 @@
   "sha256": "8a81d8f2a73aa6e5144643dab13404e355bee2feb90f021b79eb7774233b9ee2"
  },
  "vilda_auth_ui.js": {
-  "v": 588,
-  "sha256": "9f2f7b096e840165b6fc204cc439b651260238c75dc955fcfea73fe4e7b327fe"
+  "v": 589,
+  "sha256": "dfd21e53e6b39b40d467195bd1e13de902756805f902f59df191d18416518943"
  },
  "vilda_b64_checklist.js": {
   "v": 2,
@@ -1288,12 +1288,12 @@
   "sha256": "f269efe0412b9a232d576f63f13d10c683e71f49325d72b2c6205c20278b08c2"
  },
  "vilda_chrome.css": {
-  "v": 62,
-  "sha256": "ef00dd7aeb7d523efbbbeda49058a4cb1b39aa8452a816d8ff6eb076d3417fb3"
+  "v": 63,
+  "sha256": "181403bfda0bb0faf1401fb6f7752a4ceb8d2eed2e1c31fb70c47ba51771e81b"
  },
  "vilda_chrome.js": {
-  "v": 346,
-  "sha256": "08dbab081656bd22b87eb86fc0f5ec27207d111df0b155ee97e69a0fe766a69f"
+  "v": 347,
+  "sha256": "9b736164630385c76eae82c52c701764891b31c9d47983e3a1dd6dcae98909ab"
  },
  "vilda_clinical_crypto.js": {
   "v": 2,
@@ -1316,8 +1316,8 @@
   "sha256": "cb8adee584adaf51961cf862dfa7790a6c8d058eba71ff0683c2b3fd1556346d"
  },
  "vilda_data_import_export.js": {
-  "v": 127,
-  "sha256": "9b11688e89759431efdc053d18a67dbd9be8781927c60a418d9e94a2277be8a1"
+  "v": 128,
+  "sha256": "629f35594a4b9b0377ec9dca243998f203d02848623d90e801484603e3e8bec5"
  },
  "vilda_data_safety_explainer.js": {
   "v": 5,
@@ -1520,8 +1520,8 @@
   "sha256": "7c0c3219853e1fba70d40b9866b163a4f226acc79ca8f86352a1648d9e28dab5"
  },
  "vilda_gh_therapy_resource_audit.js": {
-  "v": 37,
-  "sha256": "e3bdb3bf4ece2bd80433b313707b6dd5c9bcc4f58a0a9ce18303b352a3309880"
+  "v": 38,
+  "sha256": "259351e8abed5a450c414338c79d7ac8cf0ebe53c166ec9100928dcf2ada32d0"
  },
  "vilda_global_search.css": {
   "v": 2,
@@ -1588,12 +1588,12 @@
   "sha256": "3116ae704b16ef6524e63886f0ac940161365ead892c33a7da63381f32c7232f"
  },
  "vilda_home_gabinet.css": {
-  "v": 15,
-  "sha256": "4d0c419873eb289aa040a17c72b2f632ebda27b3c224bc5c46f7c7ae384d17b6"
+  "v": 16,
+  "sha256": "40d07e071850bd8c14294508c2bbcc870a5e09072c25bb86d890733bf53e2947"
  },
  "vilda_home_gabinet.js": {
-  "v": 25,
-  "sha256": "f785947a40fb9ef2764c859dcd38e09a24b22bac055acaaf07ef883207fc0b94"
+  "v": 26,
+  "sha256": "a350c2a8d55ac4a3d425a56a7ef08efe38979d28631299bdfa9cff2f3a0d9986"
  },
  "vilda_home_gabinet_quick.js": {
   "v": 1,
@@ -1852,8 +1852,8 @@
   "sha256": "5cc7f23b6c4e6f9f25331aeeded8fd5d58d64148bf8d9ab09177d7785963088c"
  },
  "vilda_lab_packages.js": {
-  "v": 12,
-  "sha256": "a4798a89abed694203c83052dd001cca39045a895bb951231a96edef0b8b78c7"
+  "v": 13,
+  "sha256": "7964bab7fb9c2d2faffb1e7789811bc993366ea1e93d235553e41c768bf6c645"
  },
  "vilda_lab_profile_preferences.js": {
   "v": 1,
@@ -1968,8 +1968,8 @@
   "sha256": "d5b492e7c5b7a713d8f98b1be44c1b40bfa26628aff6f48ca28769de97224faf"
  },
  "vilda_patient_documents.js": {
-  "v": 6,
-  "sha256": "3aa5becd439cfe27fb34e200fd264df24d364327fe5188af0dc10ed784807baa"
+  "v": 7,
+  "sha256": "818bfd39c28cf34fa37df9e253eb9ba67a8a3f1078d9d763648ba759fdec2a05"
  },
  "vilda_patient_identity_protocol.js": {
   "v": 1,
@@ -2016,12 +2016,12 @@
   "sha256": "0c62e46e46e2a693554eb57323cf0fb6d761c2f614fa1f8d8bc6c3c5759fbc8e"
  },
  "vilda_patients_list.css": {
-  "v": 14,
-  "sha256": "5c7c8d8bec53ce733c2833c98108730642fae8cc83899a589d2d45721d50fd17"
+  "v": 15,
+  "sha256": "fe01386b3840248418f7f4b02a167912200085b75b8d07ee7b8a1d9ab5d82b93"
  },
  "vilda_patients_list.js": {
-  "v": 17,
-  "sha256": "fef36612432e415fa97d7f0c121ffd1cff5451f5dee6ebc04c3a4b7ca0dea47a"
+  "v": 18,
+  "sha256": "2eb524b4e1b5e87e1d95b348dc1080459bc95e81b765524308665dff4ce16c0f"
  },
  "vilda_perinatal_source.js": {
   "v": 5,
@@ -2192,8 +2192,8 @@
   "sha256": "59dfe0d72f1c56950e8bfa44036bd1d02bf6a6aea16ce6e77a2644921e1e45cf"
  },
  "vilda_session_bridge.js": {
-  "v": 261,
-  "sha256": "dfbd925126cece6e93afd695d96637006b3729824bab6084425bca0a9c73c87b"
+  "v": 262,
+  "sha256": "de425bbac71bc91b7486322cd502309bd5d5ae4d6050df7054d1f118bee8bb00"
  },
  "vilda_sga_birth_results.css": {
   "v": 1,
@@ -2208,8 +2208,8 @@
   "sha256": "9fbbf6035d5809c3fc12300fac774bdc831c61d8c90e9959b018d323fc6eb270"
  },
  "vilda_shell.js": {
-  "v": 87,
-  "sha256": "44086eea26ad810661fefa329d0659347b2926fd833ad32b2f9ccd23c39457d2"
+  "v": 88,
+  "sha256": "9d95f8205bf2975aa732d08b52a46f9fe630cd1821f8828600faee2381656378"
  },
  "vilda_spojnosc_zapisow.js": {
   "v": 3,

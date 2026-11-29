@@ -138,7 +138,7 @@ test('cztery kafle Startu mieszczą się na laptopie, a po powrocie z tabletu ek
   await button(form, 'Anuluj').click();
   await button(home, 'Szybka ścieżka').click();
   await expect(frame.locator('#gbRapidTitle')).toBeVisible();
-  await button(frame.locator('#gbEntryHeader'), 'Ekran startowy').click();
+  await button(frame.locator('#gbEntryHeader'), 'Start').click();
   await office.click();
   await expect(home.getByRole('searchbox')).toBeVisible();
 });
@@ -297,7 +297,7 @@ test('returning from rapid intake reuses the already styled launcher', async ({ 
   await expect(grid).toHaveCount(0);
   expect(await stylesheet.evaluate(link => link.isConnected && Boolean(link.sheet))).toBe(true);
 
-  await button(frame.locator('#gbEntryHeader'), 'Ekran startowy').click();
+  await button(frame.locator('#gbEntryHeader'), 'Start').click();
   await expect(grid).toBeVisible();
   expect(await stylesheet.evaluate(link => link.isConnected && Boolean(link.sheet))).toBe(true);
   expect(await icons.evaluateAll(items => items.map(icon => icon.getBoundingClientRect().width))).toEqual(widths);
@@ -389,7 +389,7 @@ test('registration and rapid intake use the PESEL name suggestion on blur and pr
   await expect(note).toHaveText(manualEwa);
 
   const confirmation = page.waitForEvent('dialog');
-  const leave = button(frame.locator('#gbEntryHeader'), 'Ekran startowy').click();
+  const leave = button(frame.locator('#gbEntryHeader'), 'Start').click();
   const dialog = await confirmation;
   expect(dialog.type()).toBe('confirm');
   expect(dialog.message()).toContain('odrzucić niezapisane dane');

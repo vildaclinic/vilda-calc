@@ -1364,10 +1364,22 @@
     const header = el('div', 'pt-head');
     const titleRow = el('div', 'pt-title-row');
     const titles = el('div', 'pt-titles');
-    const home = textButton('pt-home', 'Wróć do strony głównej', () => { if ((!busy || opts.loading) && opts.onHome) opts.onHome(); }, 'back');
+    const goHome = () => { if ((!busy || opts.loading) && opts.onHome) opts.onHome(); };
+    const parent = opts.returnScreen || 'Start';
+    const homeLabel = parent === 'Gabinet' ? 'Wróć do Gabinetu' : parent === 'Karta pacjenta' ? 'Wróć do Karty pacjenta' : 'Wróć na ekran ' + parent;
+    const trail = win.VildaWorkspaceTrail?.create(doc, [{label:parent, activate:goHome}, {label:'Baza pacjentów'}]);
+    const home = trail ? trail.querySelector('button') : textButton('pt-home', homeLabel, goHome, 'back');
+    if (trail) {
+      trail.classList.add('pt-directory-trail');
+      home.classList.add('pt-home');
+      home.setAttribute('aria-label', homeLabel);
+      const compact = el('span', 'pt-home-compact');
+      compact.append(icon('back'), homeLabel);
+      home.appendChild(compact);
+    }
     const title = el('h2', 'vilda-auth-title', 'Baza pacjentów');
     const total = el('p', 'pt-total', peopleLabel(patients.length) + ' · ' + patients.filter((p) => !p.__ext).length + ' z bazy · ' + patients.filter((p) => p.__ext).length + ' spoza bazy');
-    header.appendChild(home); titles.appendChild(title); titles.appendChild(total);
+    header.appendChild(trail || home); titles.appendChild(title); titles.appendChild(total);
     const add = button('pt-add pt-primary', null, () => { if (!busy && opts.onAddPatient) opts.onAddPatient(); });
     add.setAttribute('aria-label', 'Dodaj pacjenta');
     add.appendChild(el('span', 'pt-plus', '+'));

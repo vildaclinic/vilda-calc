@@ -185,7 +185,7 @@ test('Gabinet: menu powłoki działa po przejściu z dzwonka na kartę pacjenta 
     frameRemindersOpen: false, frameNakladki: 0, nakladki: 0, natywnyModal: false,
   });
   await frame.locator('#vhomeGabinetHeader').getByRole('button', {name:/wróć do.*gabinet/i}).click();
-  const home = frame.getByRole('button', {name:'Ekran startowy', exact:true});
+  const home = frame.getByRole('button', {name:'Start', exact:true});
   if (await home.isVisible()) await home.click();
   await expect(frame.locator('#vhomeGabinetStart [data-entry="office"]')).toBeVisible();
   expect(await page.evaluate(() => window.__fictionalShellBeforeReminder)).toBe(true);

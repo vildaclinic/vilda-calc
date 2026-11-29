@@ -14,7 +14,7 @@ export const R1_ZMIEN = R1 + ' Jeśli faza cyklu jest znana, wybierz ją w „Zm
 export const NAGLOWEK_NIELETNIA = 'Zakres estradiolu zależy od fazy cyklu. Poniżej dostępne warianty odniesienia.';
 export const NAGLOWEK_DOROSLA = 'Zakres estradiolu zależy od fazy cyklu lub menopauzy. Poniżej dostępne warianty odniesienia.';
 export const WSKAZOWKA_DOROSLA = 'Jeśli faza cyklu lub menopauza jest znana, wybierz ją w „Zmień ▼".';
-export const R2_BRAK = 'Fazy cyklu działają poniżej 18 lat dopiero po 5 latach od menarche. Wpisz „Wiek menarche” tutaj (tylko dla tego sprawdzenia) albo na stałe w „+ Dane pokwitaniowe” na stronie głównej.';
+export const R2_BRAK = 'Fazy cyklu działają poniżej 18 lat dopiero po 5 latach od menarche. Wpisz „Wiek menarche” tutaj (tylko dla tego sprawdzenia) albo na stałe w sekcji „+ Dane pokwitaniowe” w danych pacjenta.';
 export const r2Ponizej = (lata) => `Fazy cyklu nie zmieniają zakresu estradiolu: od menarche minęło mniej niż 5 lat (${lata}).`;
 // R9 (decyzja właściciela nr 5 z 2026-11-19): menarche przed ukończeniem 8 lat nie uruchamia reguły.
 export const r9 = (wiekMenarche) => `Fazy cyklu nie zmieniają zakresu estradiolu: menarche przed ukończeniem 8 lat (${wiekMenarche}) — zostaje zakres dziecięcy.`;

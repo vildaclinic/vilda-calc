@@ -787,7 +787,7 @@ describe('strona: krok „Pacjent” — opis, selektor fazy, pole „Wiek menar
   const WSZYSTKIE = OPCJE.map(([value]) => value);
   const BEZ_POSTMENOPAUZY = WSZYSTKIE.filter((value) => value !== 'postmenopause');
   const FAZY_WYLACZONE = BEZ_POSTMENOPAUZY.map((value) => ['follicular', 'ovulation', 'luteal'].includes(value) ? value + '!' : value);
-  const R2_BRAK = 'Fazy cyklu działają poniżej 18 lat dopiero po 5 latach od menarche. Wpisz „Wiek menarche” tutaj (tylko dla tego sprawdzenia) albo na stałe w „+ Dane pokwitaniowe” na stronie głównej.';
+  const R2_BRAK = 'Fazy cyklu działają poniżej 18 lat dopiero po 5 latach od menarche. Wpisz „Wiek menarche” tutaj (tylko dla tego sprawdzenia) albo na stałe w sekcji „+ Dane pokwitaniowe” w danych pacjenta.';
   const ODRZUCONY = 'Wpisany wiek menarche nie jest brany pod uwagę: podaj liczbę od 2 do 20 lat (najwyżej dwa miejsca po przecinku), nie większą niż wiek pacjentki.';
   const ZMIEN = ' Jeśli faza cyklu jest znana, wybierz ją w „Zmień ▼".';
   const silnikWieku = loadBrowserScript('vilda_lab_puberty.js');

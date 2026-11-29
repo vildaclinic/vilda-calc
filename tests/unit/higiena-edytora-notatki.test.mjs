@@ -135,7 +135,7 @@ describe('G32 — pozycje menu bocznego pod klawiaturą', () => {
     // custom-fixes.js jest wpięty tylko na Start i DocPro; gdzie indziej statyczny data-tip
     // z menu mówi o polach, których na tej stronie nie ma.
     const tekstBramki = (odblokowany) => 'Cm_hasGabinetAccess()?"Zapis wizyty jest dost\\u0119pny w Gabinecie.":' +
-      odblokowany + '?"Zapisywanie danych jest dost\\u0119pne na stronie g\\u0142\\xF3wnej pacjenta.":' +
+      odblokowany + '?"Zapisywanie danych jest dost\\u0119pne w formularzu pacjenta.":' +
       '"Zapisywanie danych jest zarezerwowane dla zalogowanych u\\u017Cytkownik\\xF3w."';
     expect(chrom).toContain('if(d==="saveDataBtnSidebar"){var v=r.VildaVault,u=!!(v&&typeof v.isUnlocked=="function"&&v.isUnlocked());return ' + tekstBramki('u'));
     expect(chrom).toContain('var s=r.VildaVault,i=!!(s&&typeof s.isUnlocked=="function"&&s.isUnlocked());F(e,' + tekstBramki('i') + ')');
