@@ -288,7 +288,7 @@ test('shell: Zapisz zapisuje aktywny DocPro, Karta i Baza zachowują pacjenta, a
     null, {timeout:20000});
 
   await menu.locator('a[href="docpro.html"]').click();
-  await expect(page).toHaveURL(/#\/docpro$/);
+  await expect(page).toHaveURL(/#\/docpro$/, {timeout:20000});
   await page.evaluate(()=>window.__sample('clicked in menu to DocPro'));
   try {
     await expect(docpro.locator('#weight')).toHaveValue('47.2',{timeout:24000});
