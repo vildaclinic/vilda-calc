@@ -64,8 +64,9 @@ test('R1: praca w jednej ramce podtrzymuje wszystkie dokumenty karty; dopiero be
 });
 
 // Limit skrócony tylko w ukrytej ramce Terminarz: blokada zaczyna się w dokumencie bez formularza wizyty.
-async function idleLockFromHiddenFrame(page, visible) {
-  const { patientId } = await openShellWithPatient(page);
+async function idleLockFromHiddenFrame(page, visible, afterOpen) {
+  const { start, patientId } = await openShellWithPatient(page);
+  if (afterOpen) await afterOpen(start);
   if (visible === 'start') await page.evaluate(() => window.VildaShell.navigate('start'));
   await watchTabLocks(page, { idleMs: IDLE_MS, onlyFrame: 'Terminarz', patientId });
   await waitForTabLock(page, IDLE_MS * 4);
@@ -85,6 +86,27 @@ for (const visible of ['lab', 'start']) {
     await idleLockFromHiddenFrame(page, visible);
   });
 }
+
+test('wygaśnięcie konta w ukrytym Gabinecie zwalnia powrót do Bazy bez cofnięcia ekranu logowania', async ({ page }) => {
+  const receipt = '__e2eIdleDirectoryRetired';
+  await idleLockFromHiddenFrame(page, 'lab', async start => {
+    const hasDirectoryEntry = await start.evaluate(key => {
+      const entry = history.state?.vildaHomeDialog;
+      if (!entry || !history.state.vildaHomeDialogStack?.tokens.includes(entry)) return false;
+      window.VildaVault.onLock(reason => {
+        if (reason !== 'idle') return;
+        // Wymuś rzeczywisty render Gabinetu, zanim powłoka zakończy nawigację.
+        // Bezczynna ukryta ramka dostaje tę klatkę w różnym momencie zależnie od przeglądarki.
+        window.VildaHomeGabinet.refreshStart();
+        const retired = !history.state?.vildaHomeDialogStack?.tokens.includes(entry);
+        sessionStorage.setItem(key, String(retired));
+      });
+      return true;
+    }, receipt);
+    expect(hasDirectoryEntry).toBe(true);
+  });
+  expect(await page.evaluate(key => sessionStorage.getItem(key), receipt)).toBe('true');
+});
 
 test('R2: „Wyloguj się” w powłoce czyści stan roboczy karty przed ekranem logowania', async ({ page }) => {
   const { patientId } = await openShellWithPatient(page);
