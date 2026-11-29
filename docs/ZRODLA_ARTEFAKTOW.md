@@ -4180,3 +4180,11 @@ Przebieg częściowego importu sprawdzają `gh-tozsamosc-parowanie.test.mjs` i `
 ### Historia spożycia ze starszego pliku pacjenta
 
 Punktem wyjścia jest `6c074aa6`. W `custom-fixes.js` wywołanie po `publishNewVisitFields()` uwzględnia już odtworzoną historię podczas ustalania stanu nowej wizyty pacjenta zaimportowanego z pliku bez osobnej historii spożycia. W `app.js` nasłuch w `wireAutosyncIntakeWithUserData()` odróżnia edycję wzrostu lub masy w tej wizycie od zmiany osoby, wieku albo płci. Korzysta z istniejącej kontroli sesji, identyfikatora pacjenta i numeru zastosowanego odczytu. W `tests/e2e/legacy-import-intake.spec.mjs` pełny import, ponowne otwarcie, korekta osobnego wiersza i zapis obejmują zarówno 390, jak i 1440 px.
+
+### Wylogowanie z otwartego narzędzia w powłoce
+
+W `vilda_auth_ui.js` punktem odniesienia jest `vildaEndTabSession` z `6c074aa6`. Po wylogowaniu z ramki i usunięciu wspólnej sesji karta przeglądarki zamyka także otwarty sejf powłoki, podczas gdy `VildaFrameSync.resync()` wczytuje ekran logowania. Przypadki w `bezczynnosc-karta-drogi.spec.mjs` i `bezczynnosc-karta.test.mjs` sprawdzają wylogowanie, blokadę po bezczynności i stan otwartych dokumentów.
+
+### Wskaźnik zapisu po powrocie z DocPro
+
+Podstawą porównania w `vilda_save_status_indicator.js` jest sposób zapisu aktualnego pomiaru przez `vilda_data_import_export.js`. Formularz może pokazać aktualny punkt także w tabeli historii. Przy porównaniu ze stanem zapisanym `normalizeStatusInputs` rozpoznaje identyczny wiek, wzrost i masę. Wiersz z odrębną datą, identyfikatorem lub notatką zachowuje własne znaczenie. Przykłady obejmują drugi zapis osobnej wizyty w DocPro oraz zmianę wzrostu lub masy o 0,01.
