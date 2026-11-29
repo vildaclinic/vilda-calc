@@ -1830,11 +1830,27 @@ test('mobile DocPro saves its own changed form into the open visit', async ({ pa
   const { frame, ids } = await prepare(page);
   await choosePatient(frame, 'Antoni');
   const header = frame.locator('#vhomeGabinetHeader');
+  await frame.evaluate(id => {
+    const vault=window.VildaVault, get=vault.getPatient;
+    window.__docproReadWitness={entered:0,returned:0};
+    vault.getPatient=async function(pid,...rest) {
+      const record=await get.call(this,pid,...rest);
+      if(pid===id && !window.__docproReadWitness.entered && new Error().stack.includes('loadVisit') && window.VildaHomeEncounter.state(id).busy){
+        window.__docproReadWitness.entered=performance.now();
+        await new Promise(resolve=>setTimeout(resolve,6500));
+        window.__docproReadWitness.returned=performance.now();
+      }
+      return record;
+    };
+  }, ids.a);
   await header.getByRole('button', { name: 'Nowa wizyta' }).click();
   const visitId = await (await frame.waitForFunction(id => {
     const visit = window.VildaHomeEncounter.state(id);
     return sessionStorage.getItem('vildaCurrentPatientId') === id && !visit.busy && visit.mode === 'new' && visit.visitId;
   }, ids.a)).jsonValue();
+  const held=await frame.evaluate(() => window.__docproReadWitness.returned-window.__docproReadWitness.entered);
+  expect(held).toBeGreaterThanOrEqual(6000);
+  console.log('OPÓŹNIENIE ODCZYTU OTWARCIA',Math.round(held),'ms');
   await expect(header.getByRole('button', { name: 'Zapisz wizytę' })).toBeVisible();
   await header.getByRole('tab', { name: 'Analiza', exact: true }).click();
   await frame.locator('#height').fill('159');
