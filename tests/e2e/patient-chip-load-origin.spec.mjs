@@ -81,10 +81,12 @@ async function expectSaved(page, owner, { patientId, reference, original, choice
     if (reference) expect(state.reference, `${label}: ta sama baza po nawigacji`).toBe(reference);
     if (compareUnowned) {
       const expected = unownedInputs(original);
+      // Both editions have live blood pressure fields in DocPro.
+      if (choice === 'new') Object.assign(expected, {systolic:null, diastolic:null});
       if (currentOffice && choice === 'new') {
         // Start owns the new encounter. Prior vital signs still belong to the
         // saved snapshot. The activity factor remains the clinician's setting.
-        Object.assign(expected, {systolic:null, diastolic:null, heartRate:null, heartTemperature:null,
+        Object.assign(expected, {heartRate:null, heartTemperature:null,
           heartPopulation:'healthy', respiratory:{rate:null, temperature:null, state:'awake', population:'healthy'}});
       }
       expect(unownedInputs(state.main), `${label}: ustawienia planu i parametry właściwej wizyty`).toEqual(expected);

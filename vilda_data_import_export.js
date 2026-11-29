@@ -1,15 +1,7 @@
 (function(r){"use strict";if(!r||r.VildaDataImportExport&&r.VildaDataImportExport.__vildaDataImportExport)return;/* P-PAL-ZAPIS (decyzja wlasciciela 2026-09-29): zapis niesie plan.palWybrany (true = PAL wybrany przez lekarza, false = wartosc domyslna). Dotad kazdy zapisany PAL po wczytaniu byl traktowany jak wybor lekarza, wiec pacjent zapisany przy starej wartosci domyslnej (np. 1,6 przy nadwadze 10-18 lat przed P-DIETA-STAB rata 3) zostawal na niej na zawsze. Zapisy bez znacznika: 1,4 i 1,6 (jedyne wartosci, jakie kiedykolwiek byly domyslne) = domyslne, inne = wybor lekarza. */// P-IMPORT-STATUS: operation identity is RAM-only, never part of the patient payload.
 let vildaApplyLoadedDataSequence=0;
 function getApplyLoadedDataSequence(){return vildaApplyLoadedDataSequence}
-const PAL_DOMYSLNE_HISTORYCZNE=Object.freeze([1.4,1.6]);function vildaPalZapisuWybrany(p){if(!p||typeof p!="object")return!1;const v=Number(p.palFactor);if(!(p.palFactor!=null&&p.palFactor!==""&&isFinite(v)&&v>0))return!1;if(p.palWybrany===!0)return!0;if(p.palWybrany===!1)return!1;return!PAL_DOMYSLNE_HISTORYCZNE.some(d=>Math.abs(d-v)<1e-4)}function vildaPalPoWczytaniu(el,p){/* znacznik po ustawieniu selecta: wybor lekarza zostaje; wartosc domyslna jest zapamietana jako ostatnia domyslna, wiec przeliczenie podmieni ja na aktualna regule, a nie uzna za wybor */const wyb=vildaPalZapisuWybrany(p);
-  // The patient can be applied while this select still contains the previous
-  // age group's options. Restore an explicit choice using the normal plan UI.
-  if(wyb && el && el.value!==String(p.palFactor) && typeof r.energyPopulatePlanPalSelect==="function"){
-    const age=r.document.getElementById("age"),months=r.document.getElementById("ageMonths");
-    if(age && age.value!=="")r.energyPopulatePlanPalSelect(el,{ageYears:Number(age.value),
-      ageMonthsOpt:Number(months?.value)||0,value:String(p.palFactor)});
-  }
-  r.__vildaPlanPalTouched=wyb;r.__vildaPlanPalDefault=wyb?null:el&&el.value?String(el.value):null;/* P-SPOZYCIE-REE: PAL karty spozycia po wczytaniu znow idzie za PAL planu */r.__vildaIntakePalTouched=!1;r.__vildaIntakePalDefault=null;return wyb}r.vildaPalZapisuWybrany=vildaPalZapisuWybrany;/* P-CEL-WLASNY-ZAPIS (decyzja wlasciciela 2026-09-30): masa docelowa „celu wlasnego” (#customGoalKg, P-DIETA-CEL-WLASNY rata C i C-prim) jest wyborem lekarza jak PAL, wiec idzie w plan rekordu (plan.customGoalKg; null = bez celu). Wraca przy „Odtworz zapis”, a po F5 z autozapisu formularza jak dotad; zwykle wczytanie („Nowy pomiar”, skok do punktu GH, autouzupelnianie) zaczyna wizyte bez celu. Tu tylko liczba - pasmo BMI, minimum, tempo i blokade ryzyka liczy po wczytaniu silnik planu (energyCustomGoalAssess). */function vildaCelWlasnyZapisu(v){if(v==null)return null;const t=String(v).trim().replace(",",".");if(t==="")return null;const n=Number(t);return isFinite(n)&&n>0?n:null}function vildaCelWlasnyPoWczytaniu(p){let n=null;try{const d=r.document,el=d?d.getElementById("customGoalKg"):null;if(!el)return null;n=p&&typeof p=="object"?vildaCelWlasnyZapisu(p.customGoalKg):null;el.value=n==null?"":String(n);r.__vildaDietGoalChoice=n==null?null:"custom"}catch(e){}return n}/* P-DIET-PENDING-RESTORE: source tools/patch-diet-pending-session-restore.mjs */
+const PAL_DOMYSLNE_HISTORYCZNE=Object.freeze([1.4,1.6]);function vildaPalZapisuWybrany(p){if(!p||typeof p!="object")return!1;const v=Number(p.palFactor);if(!(p.palFactor!=null&&p.palFactor!==""&&isFinite(v)&&v>0))return!1;if(p.palWybrany===!0)return!0;if(p.palWybrany===!1)return!1;return!PAL_DOMYSLNE_HISTORYCZNE.some(d=>Math.abs(d-v)<1e-4)}function vildaPalPoWczytaniu(el,p){/* znacznik po ustawieniu selecta: wybor lekarza zostaje; wartosc domyslna jest zapamietana jako ostatnia domyslna, wiec przeliczenie podmieni ja na aktualna regule, a nie uzna za wybor */const wyb=vildaPalZapisuWybrany(p);r.__vildaPlanPalTouched=wyb;r.__vildaPlanPalDefault=wyb?null:el&&el.value?String(el.value):null;/* P-SPOZYCIE-REE: PAL karty spozycia po wczytaniu znow idzie za PAL planu */r.__vildaIntakePalTouched=!1;r.__vildaIntakePalDefault=null;return wyb}r.vildaPalZapisuWybrany=vildaPalZapisuWybrany;/* P-CEL-WLASNY-ZAPIS (decyzja wlasciciela 2026-09-30): masa docelowa „celu wlasnego” (#customGoalKg, P-DIETA-CEL-WLASNY rata C i C-prim) jest wyborem lekarza jak PAL, wiec idzie w plan rekordu (plan.customGoalKg; null = bez celu). Wraca przy „Odtworz zapis”, a po F5 z autozapisu formularza jak dotad; zwykle wczytanie („Nowy pomiar”, skok do punktu GH, autouzupelnianie) zaczyna wizyte bez celu. Tu tylko liczba - pasmo BMI, minimum, tempo i blokade ryzyka liczy po wczytaniu silnik planu (energyCustomGoalAssess). */function vildaCelWlasnyZapisu(v){if(v==null)return null;const t=String(v).trim().replace(",",".");if(t==="")return null;const n=Number(t);return isFinite(n)&&n>0?n:null}function vildaCelWlasnyPoWczytaniu(p){let n=null;try{const d=r.document,el=d?d.getElementById("customGoalKg"):null;if(!el)return null;n=p&&typeof p=="object"?vildaCelWlasnyZapisu(p.customGoalKg):null;el.value=n==null?"":String(n);r.__vildaDietGoalChoice=n==null?null:"custom"}catch(e){}return n}/* P-DIET-PENDING-RESTORE: source tools/patch-diet-pending-session-restore.mjs */
 let vildaPendingDietRestore = null;
 function vildaClearPendingDietRestore() {
   if (vildaPendingDietRestore && vildaPendingDietRestore.observer) vildaPendingDietRestore.observer.disconnect();
@@ -1338,6 +1330,18 @@ function prepareNewMeasurementBasicArchive(detail){
   r.basicGrowthData=JSON.parse(JSON.stringify(data));
   return true;
 }
+// The new visit has its final age here. Reuse the plan's normal selector so
+// an explicit setting is restored against that age's allowed options.
+function restoreNewVisitPlanPal(){
+  const plan=r.lastLoadedData?.plan, field=f("palFactor"), age=f("age");
+  if(!field||!age||age.value===""||!vildaPalZapisuWybrany(plan)||
+     typeof r.energyPopulatePlanPalSelect!=="function"||field.value===String(plan.palFactor))return false;
+  r.energyPopulatePlanPalSelect(field,{ageYears:Number(age.value),ageMonthsOpt:Number(f("ageMonths")?.value)||0,value:String(plan.palFactor)});
+  if(field.value!==String(plan.palFactor))return false;
+  r.__vildaPlanPalTouched=true;
+  r.__vildaPlanPalDefault=null;
+  return true;
+}
 function ownsNewMeasurementBasicArchive(current,previous){
   const marker=pendingNewMeasurementBasicArchive;
   return !!(marker&&!marker.consumed&&marker.sequence===vildaApplyLoadedDataSequence
@@ -1350,8 +1354,8 @@ if(r.document&&typeof r.document.addEventListener==="function")r.document.addEve
   const detail=event&&event.detail,marker=pendingSynthesizedMainPlanPal;
   if(!detail||detail.choice!=="new"||Number(detail.applySequence)!==vildaApplyLoadedDataSequence
     ||!detail.patientId||detail.patientId!==mainSessionPatientId()||mainSessionPanelIsStale())return;
-  let write=false;
-  try{write=prepareNewMeasurementBasicArchive(detail)}catch(error){l("vilda_data_import_export:new-measurement-basic-archive",error)}
+  let write=restoreNewVisitPlanPal();
+  try{write=prepareNewMeasurementBasicArchive(detail)||write}catch(error){l("vilda_data_import_export:new-measurement-basic-archive",error)}
   if(marker&&marker.sequence===vildaApplyLoadedDataSequence){marker.ready=true;write=true}
   if(write)oe({force:true});
 },true);
