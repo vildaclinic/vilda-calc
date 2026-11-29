@@ -499,7 +499,7 @@ function Cm_clearCurrent(opener){
   if(!Cm_sameClearContext(context)){Cm_refreshClear();return false}
   var request={context:context};Cm_clearCurrent.pending=request;Cm_refreshClear();
   var settled=false;
-  function finish(proceed,ownSave){
+  function finish(proceed,ownSave,keepFormFocus){
     if(settled)return;settled=true;
     if(Cm_clearCurrent.pending!==request)return;
     // Save-new may legitimately assign a patient ID. The unsaved guard owns
@@ -512,14 +512,14 @@ function Cm_clearCurrent(opener){
         else Cm_clearPatientClick(context.button);
       }
     }finally{Cm_refreshClear()}
-    if(!proceed&&current)Cm_focus(Cm_visible(opener)?opener:context.button);
+    if(!proceed&&current&&!keepFormFocus)Cm_focus(Cm_visible(opener)?opener:context.button);
   }
   try{
     // Every page, Klirens included (P-KLIRENS-WYCZYSC), asks through the explicit
     // guard: the synthetic patient-clear click skips its capture.
     context.guard.run({reason:"clear",rapidClear:context.rapid,onRapidSave:function(){
       if(!context.rapid||!Cm_sameClearContext(context)){finish(false);return}
-      context.rapid.save().then(function(receipt){finish(!!receipt,receipt)},function(){finish(false)});
+      context.rapid.save().then(function(receipt){finish(!!receipt,receipt,true)},function(){finish(false,null,true)});
     },onProceed:function(ownSave){finish(true,ownSave)},onCancel:function(){finish(false)}});
   }catch{finish(false)}
   return true;
