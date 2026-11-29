@@ -198,9 +198,12 @@
       display: style.display, visibility: style.visibility, rect: [box.x, box.y, box.width, box.height] };
   }
 
+  function launcherRoot(doc) {
+    return doc.querySelector('#vhomeGabinetStart .vhome-gabinet-start')?.shadowRoot ?? null;
+  }
+
   function entry(doc, name) {
-    const host = doc.getElementById('vhomeGabinetStart');
-    return host?.shadowRoot?.querySelector('[data-entry="' + name + '"]') || null;
+    return launcherRoot(doc)?.querySelector('[data-entry="' + name + '"]') || null;
   }
 
   function screenOf(owner) {
@@ -218,7 +221,7 @@
         tokenMode: access.__isTokenModeOn?.() ?? null, hasAccess: access.hasAccess() } : null,
       officeAvailable: owner.VildaHomeGabinet?.isAvailable() ?? null, rapid: owner.VildaHomeGabinet?.isRapidIntake() ?? null,
       viewport: [owner.innerWidth, owner.innerHeight], selectors: Object.fromEntries(selectors.map(s => [s, describe(doc.querySelector(s))])),
-      launcher: {shadow: !!doc.getElementById('vhomeGabinetStart')?.shadowRoot,
+      launcher: {shadow: !!launcherRoot(doc),
         office: describe(entry(doc, 'office')), rapid: describe(entry(doc, 'rapid'))},
       panes: Array.from(doc.querySelectorAll('iframe.app-pane'), pane => ({title: pane.title, ...describe(pane)})),
       headings: [...doc.querySelectorAll('h1,h2')].filter(visible).slice(0, 8).map(describe),
@@ -226,8 +229,11 @@
   }
 
   function screen(app) {
-    const panel = [...app.document.querySelectorAll('iframe.app-pane')].find(visible);
-    return { shell: screenOf(app), start: screenOf(start(app)), activeTitle: panel?.title ?? null };
+    function inspect(read) {
+      try { return read(); } catch (error) { return {error: String(error)}; }
+    }
+    return { shell: inspect(() => screenOf(app)), start: inspect(() => screenOf(start(app))),
+      activeTitle: inspect(() => [...app.document.querySelectorAll('iframe.app-pane')].find(visible)?.title ?? null) };
   }
 
   function workerInfo(worker) {
@@ -247,7 +253,12 @@
   }
 
   async function stan(app) {
-    const frame = start(app);
+    let frame;
+    try { frame = start(app); } catch (error) {
+      return {url: null, topLevel: app === app.top, ready: null, frameReady: null, shell: null, frame: null,
+        version: null, registration: null, controller: null, caches: {}, shellApp: {}, screen: screen(app),
+        errors: {document: String(error)}};
+    }
     const errors = {};
     async function read(name, fn) {
       try { return await bounded(fn(), 10000, name); } catch (error) { errors[name] = String(error); return null; }
