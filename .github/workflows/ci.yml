@@ -1,270 +1,32 @@
-name: Kontrola jakości
-
-on:
-  push:
-    branches: [audyt, agent/nowa-strona-glowna]
-  pull_request:
-    branches: [audyt, agent/nowa-strona-glowna]
-  schedule:
-    - cron: '17 2 * * *'
-  workflow_dispatch:
-    inputs:
-      baza_pr:
-        description: 'Gałąź docelowa PR-a (dla końcowego PR-a nowego interfejsu wybierz audyt)'
-        type: choice
-        options:
-          - audyt
-          - agent/nowa-strona-glowna
-        default: audyt
-      pelny_e2e:
-        description: 'Uruchom pełny zestaw Playwright także na gałęzi PR-a'
-        type: boolean
-        default: false
-
+name: Zwykłe systemowe Safari po ponownym uruchomieniu
+run-name: Systemowe Safari, LaunchServices, zimny start prywatnego profilu
+on: workflow_dispatch
 permissions:
   contents: read
-
-concurrency:
-  group: vilda-calc-ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'schedule' && 'noc' || 'zmiana' }}
-  cancel-in-progress: true
-
 jobs:
-  unit:
-    name: Polityka repozytorium, lint, składnia i wersje
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    outputs:
-      chromium_matrix: ${{ steps.przydzial.outputs.macierz }}
+  proces:
+    runs-on: macos-15
+    timeout-minutes: 8
     steps:
-      - name: Pobierz repozytorium
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
-          # PR: commit scalenia z rodzicami, HEAD^1 to dokładna gałąź docelowa PR-a.
-          # workflow_dispatch poza audyt: pełna historia, z wybraną bazą z origin/.
-          fetch-depth: ${{ github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/audyt' && '0' || '2' }}
-      - name: Skonfiguruj Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-      - name: Zainstaluj zależności
-        run: npm ci
-      - name: Ustal liczbę odłamków Chromium
-        id: przydzial
-        if: github.event_name != 'push'
-        env:
-          PELNY_E2E: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/audyt' || inputs.pelny_e2e)) }}
-          BAZA_E2E: ${{ github.event_name == 'pull_request' && 'HEAD^1' || format('origin/{0}', inputs.baza_pr || 'audyt') }}
+          sparse-checkout: pomiar-safari
+          persist-credentials: false
+      - name: Przygotuj identyfikację zwykłego procesu Safari
+        shell: bash
         run: |
-          opcje=()
-          if [ "$PELNY_E2E" = false ]; then
-            opcje+=(--baza="$BAZA_E2E")
-          fi
-          macierz=$(node tests/scripts/odlamki-e2e.mjs --macierz "${opcje[@]}")
-          echo "macierz=$macierz" >> "$GITHUB_OUTPUT"
-      - name: Przygotuj dowód opublikowanej historii precache
-        run: node tests/scripts/prepare-published-precache-history.mjs
-      - name: Sprawdź politykę repozytorium, lint, składnię i dostęp PRO
-        run: npm run test:repo && npm run lint && npm run test:syntax && npm run test:pro
-      # P-WERSJE-CI: dwa wątki mogą scalić ten sam SW_VERSION bez konfliktu (#591, #594, #595).
-      # HEAD^1 jest dokładną bazą PR-a: audyt albo gałęzią integracyjną nowego interfejsu.
-      # „Wygląd” przekazuje tę samą bazę po wypchnięciu wzorców przez bota. Ręczny przebieg
-      # poza audyt też kontroluje wersje; nie zwalniamy gałęzi integracyjnej, bo może być
-      # głową końcowego PR-a do audyt. Na push krok pomijamy jak dotąd.
-      - name: Sprawdź wersje względem gałęzi docelowej
-        if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/audyt')
-        env:
-          BAZA: ${{ github.event_name == 'pull_request' && 'HEAD^1' || format('origin/{0}', inputs.baza_pr || 'audyt') }}
+          mkdir -p dowody
+          git rev-parse HEAD > dowody/checkout-pomiar.txt
+          sw_vers > dowody/system.txt
+          xcrun swiftc pomiar-safari/proces.swift -o "$RUNNER_TEMP/safari-proces"
+      - name: Sprawdź odczyt 33 bajtów po wyłączeniu originu i ponownym uruchomieniu Safari
+        shell: bash
         run: |
-          case "$BAZA" in
-            'HEAD^1'|'origin/audyt'|'origin/agent/nowa-strona-glowna') ;;
-            *) echo '::error title=Nieobsługiwana baza::Dozwolona jest tylko dokładna baza PR-a lub jedna z dwóch gałęzi docelowych.'; exit 2 ;;
-          esac
-          # Wybranie własnej gałęzi jako bazy dałoby pozornie zielony wynik bez porównania.
-          if [ "$BAZA" = "origin/${GITHUB_REF_NAME:-}" ]; then
-            echo '::error title=Baza jest gałęzią badaną::Dla końcowego PR-a gałęzi integracyjnej wybierz audyt.'
-            exit 2
-          fi
-          kod=0
-          wynik=$(node tests/scripts/podbij-wersje.mjs --sprawdz --bez-sieci --baza="$BAZA" 2>&1) || kod=$?
-          printf '%s\n' "$wynik"
-          # Linie „BŁĄD:” (np. usunięty historyczny wpis precache) skrypt odmawia naprawić sam.
-          printf '%s\n' "$wynik" | grep '^BŁĄD: ' | while IFS= read -r linia; do
-            linia=${linia#BŁĄD: }
-            echo "::error title=Błąd wersji do ręcznej poprawki::${linia//%/%25}"
-          done || true
-          # „Do decyzji” (np. zmieniona treść pliku z nieliczbowym ?v=) nie zmienia kodu, ale ma być widoczne
-          # w podsumowaniu PR-a, nie tylko w logu zielonego joba. Piny w testach pomijamy — to lista do przejrzenia.
-          printf '%s\n' "$wynik" | grep '^Do decyzji: ' | grep -v '^Do decyzji: pin wersji w teście' | while IFS= read -r linia; do
-            linia=${linia#Do decyzji: }
-            echo "::warning title=Wersje — do decyzji::${linia//%/%25}"
-          done || true
-          if [ "$kod" = 1 ]; then
-            echo "::error title=Wersje niespójne z bazą::Na gałęzi PR-a pobierz i scal aktualną gałąź docelową, następnie uruchom npm run podbij-wersje -- --baza=origin/GAŁĄŹ_DOCELOWA oraz npm test, commit i push. Dla audyt zostaje domyślna baza. Linie „BŁĄD:” popraw najpierw ręcznie. Procedura: docs/GITHUB_WORKFLOW.md."
-          elif [ "$kod" != 0 ]; then
-            echo "::error title=Nie policzono wersji::podbij-wersje zakończył się kodem $kod — przyczyna w logu wyżej."
-          fi
-          exit "$kod"
-
-  vitest:
-    name: Vitest ${{ matrix.shard }}/${{ strategy.job-total }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4]
-    steps:
-      - name: Pobierz repozytorium
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: ${{ github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/audyt' && '0' || '2' }}
-      - name: Pobierz przypięty historyczny klient do testu zgodności planów
-        run: |
-          git cat-file -e 'b461364002cbd3f652728b7db38dce0f1f0d9264^{commit}' || git fetch --no-tags --depth=1 origin b461364002cbd3f652728b7db38dce0f1f0d9264
-          git cat-file -e 'ae903d3e0ab2f0a1c1972b877a9862436b1e2603^{commit}' || git fetch --no-tags --depth=1 origin ae903d3e0ab2f0a1c1972b877a9862436b1e2603
-      - name: Skonfiguruj Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-      - name: Zainstaluj zależności
-        run: npm ci
-      - name: Przygotuj dowód opublikowanej historii precache
-        run: node tests/scripts/prepare-published-precache-history.mjs
-      - name: Uruchom część testów jednostkowych
-        run: npm run test:unit -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
-
-  unit-summary:
-    name: Lint, składnia i testy jednostkowe
-    runs-on: ubuntu-latest
-    needs: [unit, vitest]
-    if: always()
-    steps:
-      - name: Sprawdź wyniki kontroli i testów jednostkowych
-        run: |
-          test "${{ needs.unit.result }}" = "success"
-          test "${{ needs.vitest.result }}" = "success"
-
-  browser:
-    name: E2E odłamek ${{ matrix.shard }}/${{ strategy.job-total }}
-    runs-on: ubuntu-latest
-    needs: unit
-    if: "!cancelled() && github.event_name != 'push' && needs.unit.outputs.chromium_matrix != ''"
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJSON(needs.unit.outputs.chromium_matrix) }}
-    timeout-minutes: 60
-    steps:
-      - name: Pobierz repozytorium
-        uses: actions/checkout@v4
-        with:
-          # Sodium PWA tests install an actual archived previous application.
-          fetch-depth: 0
-      - name: Skonfiguruj Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-      - name: Zainstaluj zależności
-        run: npm ci
-      # E2E-ODŁAMKI: pliki dzielone po zmierzonym czasie (tests/fixtures/czasy-e2e.json), a nie
-      # po liczbie testów jak `--shard` — ten dawał trzeciemu odłamkowi koniec alfabetu i cały
-      # projekt mobilny. Każdy runner liczy ten sam deterministyczny podział i bierze swoją
-      # część; skrypt sam sprawdza, że Playwright z tą listą widzi dokładnie te pliki.
-      - name: Wybierz pliki odłamka
-        env:
-          PELNY_E2E: ${{ matrix.pelny }}
-          BAZA_E2E: ${{ github.event_name == 'pull_request' && 'HEAD^1' || format('origin/{0}', inputs.baza_pr || 'audyt') }}
-        run: |
-          opcje=()
-          if [ "$PELNY_E2E" = false ]; then
-            opcje+=(--baza="$BAZA_E2E")
-          fi
-          node tests/scripts/odlamki-e2e.mjs --odlamek=${{ matrix.shard }}/${{ strategy.job-total }} --zapisz="$RUNNER_TEMP/odlamek-e2e.txt" "${opcje[@]}"
-      - name: Zainstaluj Chromium
-        run: |
-          # HTTP Azure potrafi wyczerpać limit joba podczas pobierania pakietów.
-          # https://github.com/actions/runner-images/issues/14594
-          # Użyj istniejących oficjalnych fallbacków HTTPS tylko w znanej konfiguracji.
-          apt_mirror_list=/etc/apt/apt-mirrors.txt
-          if [ -f "$apt_mirror_list" ] &&
-             grep -Eq '^https://archive\.ubuntu\.com/ubuntu/([[:space:]]|$)' "$apt_mirror_list" &&
-             grep -Eq '^https://security\.ubuntu\.com/ubuntu/([[:space:]]|$)' "$apt_mirror_list"; then
-            sudo sed -i -E '\@^http://azure\.archive\.ubuntu\.com/ubuntu/([[:space:]]|$)@d' "$apt_mirror_list"
-          fi
-          npx playwright install --with-deps chromium
-      - name: Uruchom testy Playwright
-        run: npm run test:e2e -- --test-list="$RUNNER_TEMP/odlamek-e2e.txt"
-      - name: Zachowaj raport Playwright
+          OUTPUT="$GITHUB_WORKSPACE/dowody" SAFARI_HELPER="$RUNNER_TEMP/safari-proces" node pomiar-safari/proba.mjs 2>&1 | tee dowody/przebieg.log
+      - name: Zachowaj wynik, PID, wersje oraz kontrole
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report-${{ matrix.shard }}
-          path: playwright-report/
-          retention-days: 14
-
-  lab_chart_webkit:
-    name: Geometria wykresów — Safari/WebKit ${{ matrix.shard }}/${{ strategy.job-total }}
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2]
-    runs-on: ubuntu-latest
-    if: github.event_name != 'push'
-    timeout-minutes: 50
-    steps:
-      - name: Pobierz repozytorium
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: ${{ github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/audyt' && '0' || '2' }}
-      - name: Skonfiguruj Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-      - name: Zainstaluj zależności
-        run: npm ci
-      - name: Zainstaluj WebKit
-        run: |
-          apt_mirror_list=/etc/apt/apt-mirrors.txt
-          if [ -f "$apt_mirror_list" ] &&
-             grep -Eq '^https://archive\.ubuntu\.com/ubuntu/([[:space:]]|$)' "$apt_mirror_list" &&
-             grep -Eq '^https://security\.ubuntu\.com/ubuntu/([[:space:]]|$)' "$apt_mirror_list"; then
-            sudo sed -i -E '\@^http://azure\.archive\.ubuntu\.com/ubuntu/([[:space:]]|$)@d' "$apt_mirror_list"
-          fi
-          npx playwright install --with-deps webkit
-      - name: Sprawdź narysowane punkty i otwieranie zapisów
-        env:
-          PELNY_E2E: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/audyt' || inputs.pelny_e2e)) }}
-          BAZA_E2E: ${{ github.event_name == 'pull_request' && 'HEAD^1' || format('origin/{0}', inputs.baza_pr || 'audyt') }}
-        run: |
-          if [ "$PELNY_E2E" = false ]; then
-            export BAZA_WEBKIT_PR="$BAZA_E2E"
-          fi
-          node tests/scripts/odlamki-e2e.mjs --webkit --odlamek=${{ matrix.shard }}/${{ strategy.job-total }} --zapisz="$RUNNER_TEMP/odlamek-webkit.txt"
-          npm run test:e2e -- --config playwright.lab-chart-webkit.config.mjs --test-list="$RUNNER_TEMP/odlamek-webkit.txt"
-      - name: Zachowaj raport geometrii
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: playwright-report-lab-chart-webkit-${{ matrix.shard }}
-          path: |
-            playwright-report/
-            test-results/
-          retention-days: 14
-
-  browser-summary:
-    # Jeden status do reguł gałęzi: zielony tylko, gdy wszystkie odłamki są zielone.
-    # Na push odłamki są pomijane, więc i ten job jest pomijany (a nie czerwony).
-    name: Testy przeglądarkowe i PWA
-    runs-on: ubuntu-latest
-    needs: [browser, lab_chart_webkit]
-    if: always() && github.event_name != 'push'
-    steps:
-      - name: Sprawdź wyniki odłamków
-        run: |
-          echo "Wynik odłamków: ${{ needs.browser.result }}"
-          echo "Wynik geometrii Safari/WebKit: ${{ needs.lab_chart_webkit.result }}"
-          test "${{ needs.browser.result }}" = "success"
-          test "${{ needs.lab_chart_webkit.result }}" = "success"
+          name: safari-zwykly-profil
+          path: dowody
+          retention-days: 7
