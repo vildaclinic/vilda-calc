@@ -149,6 +149,15 @@ for (const width of [1024, 1280, 1920]) {
   });
 }
 
+const drawerTest = test.extend({
+  // Creating the vault and restoring the saved visit have their own budget.
+  // Keep the standard timeout for keyboard navigation and focus after Enter.
+  preparedShell: [async ({ page }, use) => {
+    await prepare(page, { shell: true });
+    await use(page);
+  }, { timeout: 60_000 }],
+});
+
 for (const profile of [
   { name: 'telefon pionowo', width: 390, height: 852 },
   { name: 'telefon poziomo', width: 844, height: 390 },
@@ -162,8 +171,7 @@ for (const profile of [
       isMobile: phone.isMobile, hasTouch: phone.hasTouch,
     });
 
-    test('drawer: osiągalne akcje, przypięte konto, accordion z klawiatury i rzeczywiste przejście do kalkulatora', async ({ page }) => {
-      await prepare(page, { shell: true });
+    drawerTest('drawer: osiągalne akcje, przypięte konto, accordion z klawiatury i rzeczywiste przejście do kalkulatora', async ({ preparedShell: page }) => {
       const trigger = page.locator(TRIGGER);
       await trigger.focus(); await page.keyboard.press('Enter');
       const menu = page.locator(`${DRAWER} .chrome-drawer-body`);
