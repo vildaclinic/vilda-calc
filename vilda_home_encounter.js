@@ -85,6 +85,7 @@
       working = Object.assign(scope, {mode: value.mode, visitId: value.visitId, date: form.visit.clinicalDateISO,
         dateCertain: !editing || !!model.clinicalDate(target), snapshotId: value.snapshotId, revision: value.revision,
         baseSnapshotId: value.sourceSnapshotId, baseRevision: value.sourceRevision,
+        inheritedIntake: editing ? null : inheritedIntakeRows(source?.payload),
         sourceSnapshotId: basis?.visitId ? basis.snapshotId : null, sourceMeasurementDate: model.measurementDate(basis),
         sourceDownSyndrome: form.clinical?.downSyndrome === true, sourceDiagnosisCode: w.VildaDsSource?.diagnosisCode?.(form),
         savedAtISO: basis?.savedAtISO || null, patientName: [form.user?.firstName, form.user?.lastName].filter(Boolean).join(' ')});
@@ -103,6 +104,22 @@
       return loading.identityOnly && current(loading);
     }
     return working?.identityOnly === true && active(patientId);
+  }
+  function inheritedIntakeRows(payload) {
+    const advanced = payload?.advanced?.data?.measurements;
+    if (!advanced?.length || payload.intake === null || Object.hasOwn(payload.intake || {}, 'history')) return null;
+    const rows = [...advanced, ...(payload.growthBasic?.data?.measurements || [])];
+    const user = payload.user;
+    if (Number.isFinite(user?.age) && Number.isFinite(user.height) && Number.isFinite(user.weight)) {
+      rows.push({ageMonths:user.age * 12 + (user.ageMonths || 0), height:user.height, weight:user.weight});
+    }
+    return Object.freeze(rows.filter(row => row && typeof row === 'object').map(row => Object.freeze({
+      ageMonths:row.ageMonths ?? row.months, ageYears:row.ageYears, height:row.height, weight:row.weight
+    })));
+  }
+  function inheritedIntakeForVisit(visit) {
+    return visit && active(visit.patientId) && working.mode === 'new' && !working.snapshotId &&
+      working.visitId === visit.visitId ? working.inheritedIntake : null;
   }
   function state(patientId) {
     const item = active(patientId) ? working : {};
@@ -317,6 +334,7 @@
         sourceDownSyndrome: payload.clinical?.downSyndrome === true,
         sourceDiagnosisCode: w.VildaDsSource?.diagnosisCode?.(payload),
         baseSnapshotId: row.snapshotId, baseRevision: row.rev || 0,
+        inheritedIntake: choice === 'new' ? inheritedIntakeRows(row.payload) : null,
         revision: choice === 'new' || empty ? null : row.rev || 0});
       await rememberEncounter(working);
       return true;
@@ -635,7 +653,7 @@
   w.addEventListener('vilda:user-state-cleared', () => { w.VildaUiIntents?.clear(resumeKind); working = null; notify(); });
   d.addEventListener('vilda:user-state-cleared', () => { w.VildaUiIntents?.clear(resumeKind); working = null; notify(); });
   w.VildaHomeEncounter = Object.freeze({load, start, editDisplayedVisit, state, save, canSave, manualSaveReason, history, guardLeave, consumeChoice, optionalField, revisionTarget, saved, captureBinding, captureDocumentationBinding, ensureRecorded,
-    captureVisitTrash, restoreTrashedVisit, isIdentityOnly, profileDraft});
+    captureVisitTrash, restoreTrashedVisit, isIdentityOnly, profileDraft, inheritedIntakeForVisit});
 })(window, document);
 
 /* A blank rapid intake belongs to the open account and carries its own visit
