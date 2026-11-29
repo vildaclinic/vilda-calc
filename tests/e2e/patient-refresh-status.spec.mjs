@@ -9,9 +9,11 @@ test.use({ serviceWorkers: 'block', reducedMotion: 'no-preference',
   // screenshots and sources; per-paint JSON and failed requests are separate.
   trace: { mode: 'retain-on-failure', snapshots: false, screenshots: true, sources: true } });
 
-for (const width of [1440, 390]) {
-  for (const state of ['saved', 'dirty', 'empty']) {
-    test(`${width}px: F5 restores ${state} without a false no-data status`, async ({ page, context }, testInfo) => {
+function preparedRefreshCase(width, state) {
+  return test.extend({
+    // Registration and the initial visit have their own budget. The CPU4 reload
+    // and the following unsaved-data interaction keep the standard test timeout.
+    baseline: [async ({ page }, use) => {
       await page.setViewportSize({ width, height: 1000 });
       await installPatientRefreshProbe(page);
       const networkProblems = [], pageErrors = [];
@@ -23,7 +25,7 @@ for (const width of [1440, 390]) {
       page.on('pageerror', error => pageErrors.push(error.message));
       const fixture = state === 'empty'
         ? await createFictionalVault(page, { shell: true }) : await createPatientLoadMenuFixture(page);
-      let owner = await shellFrame(page, 'Start');
+      const owner = await shellFrame(page, 'Start');
       if (state === 'dirty') {
         await owner.locator('#height').fill('159');
         await owner.locator('#height').blur();
@@ -34,12 +36,22 @@ for (const width of [1440, 390]) {
       const before = await captureRefreshPatient(owner);
       expect(before.decision).toMatchObject({ ready: true, state: state === 'empty' ? 'hidden' : state });
       await page.evaluate(() => sessionStorage.setItem('e2e-patient-refresh-probe', '1'));
+      await use({ fixture, before, ids, records, networkProblems, pageErrors });
+    }, { timeout: 60_000 }],
+  });
+}
+
+for (const width of [1440, 390]) {
+  for (const state of ['saved', 'dirty', 'empty']) {
+    const refresh = preparedRefreshCase(width, state);
+    refresh(`${width}px: F5 restores ${state} without a false no-data status`, async ({ page, context, baseline }, testInfo) => {
+      const { fixture, before, ids, records, networkProblems, pageErrors } = baseline;
       const cdp = await context.newCDPSession(page);
       let samples, after, primaryError;
       try {
         await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
         await page.reload({ waitUntil: 'load' });
-        owner = await shellFrame(page, 'Start');
+        const owner = await shellFrame(page, 'Start');
         if (state === 'empty') {
           const result = await owner.evaluate(() => window.VildaDataImportExport.whenInitialMainSessionRestoreSettled());
           expect(result.ready).toBe(true);
