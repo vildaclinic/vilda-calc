@@ -5,7 +5,7 @@ import { CLEAR_DIALOG, fillValidPatient, finishOwnReceipt, holdRealSaveReturn, l
 } from '../support/clear-current-state-fixture.mjs';
 import { openAnonymousForm, openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
 import { closeChromeMenu, visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
-import { readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { createFictionalAccount, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { emulatePhone, LANDSCAPE_SAFE_AREA } from '../support/telefon-poziomo.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
@@ -102,6 +102,34 @@ for (const item of [
         panelOwner: window.VildaPanelPacjent.wlasciciel(), stale: window.VildaPanelPacjent.nieaktualny() };
     })).toEqual({ ready: true, state: 'hidden', reference: null, panelOwner: null, stale: false });
   }
+});
+
+test('Wyczyść w DocPro po otwarciu karty z Bazy pozostawia lekarza w DocPro do kliknięcia Strona główna', async ({ page }) => {
+  test.setTimeout(240_000);
+  const start = await createFictionalAccount(page, { shell: true, waitForAccountReadyBeforeReload: true });
+  const stored = await storedRecordAndNote(start);
+  await openPatientOverview(start, stored.patientId);
+  const marker = await start.evaluate(() => history.state?.vildaHomeDialog);
+  expect(marker).toBeTruthy();
+  const menu = await visibleChromeMenu(page);
+  await menu.locator('a[href="docpro.html"]:visible').click();
+  const docpro = await shellFrame(page, 'DocPro');
+  await prepareDocProUserFlow(docpro);
+  await expect(docpro.locator('#height')).toHaveValue('150');
+  await expect(page).toHaveURL(/#\/docpro$/u);
+  await clearFromMenu(page);
+  await expect(docpro.locator('#height')).toHaveValue('');
+  await docpro.waitForFunction(() => !sessionStorage.getItem('vildaCurrentPatientId') &&
+    !window.VildaPersistence.isClearInProgress());
+  await expect(page).toHaveURL(/#\/docpro$/u);
+  await expect(page.locator('iframe.app-pane[title="DocPro"]')).toBeVisible();
+  await menu.locator('a[href="index.html"]:visible').click();
+  // The newly visible frame must finish retiring the old chart without going Back.
+  await start.waitForFunction(token => !sessionStorage.getItem('vildaCurrentPatientId') &&
+    !history.state?.vildaHomeDialogStack?.tokens?.includes(token), marker);
+  await expectStoredIntact(start, stored);
+  await expect(page).toHaveURL(/#\/start$/u);
+  await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
 });
 
 for (const shell of [false, true]) test(`${shell ? 'shell phone' : 'standalone phone'}: the menu uses current live input before autosave, preserving Cancel and explicitly discarding new data`, async ({ page, context }) => {
