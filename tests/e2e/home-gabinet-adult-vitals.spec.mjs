@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { createFictionalVault, fictionalPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { choosePatient } from '../support/gabinet-patient-fixture.mjs';
 
 test.use({serviceWorkers: 'block', reducedMotion: 'reduce'});
@@ -55,10 +56,9 @@ test('adult analysis projects the native pressure and pulse and opens the same m
     await expect(save).toHaveAttribute('title', 'Uzupełnij dane nowej wizyty przed zapisem.');
     expect(await frame.evaluate(id => window.VildaHomeEncounter.save(id), patientId)).toBe(false);
   }
-  await startVisit.click();
+  await openVisitAnalysis(frame, 'new');
   await verifyEmptyVisit();
   expect(await visits()).toEqual(original);
-  await header.getByRole('tab', {name: 'Analiza', exact: true}).click();
   for (const id of ['height', 'weight', 'waistCm', 'hipCm']) {
     await expect(frame.locator('#' + id)).toHaveValue('');
   }
@@ -88,10 +88,9 @@ test('adult analysis projects the native pressure and pulse and opens the same m
   expect(measures(original[0].payload.user)).toEqual([165, 64, 82, 95, '2026-06-17']);
   expect(original[0].payload.adultVitals).toMatchObject({systolic:124, diastolic:79, heartRate:76});
 
-  await startVisit.click();
+  await openVisitAnalysis(frame, 'new');
   await verifyEmptyVisit();
   expect(await visits()).toEqual(saved);
-  await header.getByRole('tab', {name: 'Analiza', exact: true}).click();
   await card.getByRole('button', {name: 'Przejrzyj pomiary'}).click();
   const systolic = inputs.locator('[data-home-tool-field="sbpRaw"]');
   await expect(systolic).toBeEditable();
