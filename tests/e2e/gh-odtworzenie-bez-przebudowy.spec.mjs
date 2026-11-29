@@ -110,7 +110,8 @@ async function eksportPoprzedniejWersji(browser, adres, chwila, haslo) {
     }, { measurements: pomiaryReczne(), points: PUNKTY_GH });
     await expect(old.locator('#advMeasurements [data-gh-id]')).toHaveCount(PUNKTY_GH.length);
     await old.locator('#saveDataBtnSidebar').click();
-    await old.waitForFunction(async () => (await window.VildaVault.listPatients()).length === 1);
+    await expect.poll(() => old.evaluate(async () => (await window.VildaVault.listPatients()).length),
+      { timeout: 30_000, message: 'Starszy sejf potwierdził zapis jednej pacjentki przed eksportem' }).toBe(1);
     return await old.evaluate(async () => {
       const [{ patientId }] = await window.VildaVault.listPatients();
       return JSON.stringify(await window.VildaVault.exportPatientEnvelope(patientId));
