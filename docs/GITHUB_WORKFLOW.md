@@ -173,6 +173,12 @@ Lista podstawowa obejmuje również Szybką ścieżkę, korektę historycznej wi
 CI dobiera 3, 6 albo 12 runnerów Chromium do oszacowanego czasu wybranych testów.
 Przy tym obliczeniu uwzględnia czas pojedynczego długiego pliku i cztery równoległe procesy na runnerze.
 
+Chromium i WebKit działają w oficjalnym obrazie Microsoft Playwright z gotowymi
+przeglądarkami, bibliotekami i czcionkami. Obraz w `.github/workflows/ci.yml`
+jest przypięty do wersji z `package-lock.json` i skrótu SHA-256 z rejestru MCR.
+Przy aktualizacji Playwright sprawdź wersję i skrót obrazu. Po `npm ci` oba
+zadania porównują wersję obrazu z wersją zainstalowanego pakietu.
+
 Status `Testy przeglądarkowe i PWA` czeka również na dwa równoległe zadania Safari/WebKit. Sprawdzają one geometrię wykresów na komputerze i telefonie, podgląd nowego ekranu
 głównego oraz zmienione testy należące do projektu WebKit.
 Status `Lint, składnia i testy jednostkowe` czeka na cztery części Vitest oraz

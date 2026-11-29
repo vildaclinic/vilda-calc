@@ -149,6 +149,12 @@ jobs:
   browser:
     name: E2E odłamek ${{ matrix.shard }}/${{ strategy.job-total }}
     runs-on: ubuntu-latest
+    container: &playwright_container
+      image: mcr.microsoft.com/playwright:v1.61.1-noble@sha256:5b8f294aff9041b7191c34a4bab3ac270157a28774d4b0660e9743297b697e48
+      options: --shm-size=2g
+    defaults: &playwright_defaults
+      run:
+        shell: bash
     needs: unit
     if: "!cancelled() && github.event_name != 'push' && needs.unit.outputs.chromium_matrix != ''"
     strategy:
@@ -168,6 +174,18 @@ jobs:
           cache: npm
       - name: Zainstaluj zależności
         run: npm ci
+      - &playwright_image_check
+        name: Sprawdź wersję Playwright w obrazie
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          node <<'JS'
+          const { readFileSync } = require('node:fs');
+          const { driverVersion } = JSON.parse(readFileSync('/ms-playwright/.docker-info', 'utf8'));
+          const installed = require('playwright-core/package.json').version;
+          if (driverVersion !== installed) {
+            throw new Error(`Obraz Playwright ma wersję ${driverVersion}, a npm ci zainstalowało ${installed}. Wskaż oficjalny obraz zgodny z package-lock.json i zaktualizuj jego SHA-256.`);
+          }
+          JS
       # E2E-ODŁAMKI: pliki dzielone po zmierzonym czasie (tests/fixtures/czasy-e2e.json), a nie
       # po liczbie testów jak `--shard` — ten dawał trzeciemu odłamkowi koniec alfabetu i cały
       # projekt mobilny. Każdy runner liczy ten sam deterministyczny podział i bierze swoją
@@ -182,18 +200,6 @@ jobs:
             opcje+=(--baza="$BAZA_E2E")
           fi
           node tests/scripts/odlamki-e2e.mjs --odlamek=${{ matrix.shard }}/${{ strategy.job-total }} --zapisz="$RUNNER_TEMP/odlamek-e2e.txt" "${opcje[@]}"
-      - name: Zainstaluj Chromium
-        run: |
-          # HTTP Azure potrafi wyczerpać limit joba podczas pobierania pakietów.
-          # https://github.com/actions/runner-images/issues/14594
-          # Użyj istniejących oficjalnych fallbacków HTTPS tylko w znanej konfiguracji.
-          apt_mirror_list=/etc/apt/apt-mirrors.txt
-          if [ -f "$apt_mirror_list" ] &&
-             grep -Eq '^https://archive\.ubuntu\.com/ubuntu/([[:space:]]|$)' "$apt_mirror_list" &&
-             grep -Eq '^https://security\.ubuntu\.com/ubuntu/([[:space:]]|$)' "$apt_mirror_list"; then
-            sudo sed -i -E '\@^http://azure\.archive\.ubuntu\.com/ubuntu/([[:space:]]|$)@d' "$apt_mirror_list"
-          fi
-          npx playwright install --with-deps chromium
       - name: Uruchom testy Playwright
         run: npm run test:e2e -- --test-list="$RUNNER_TEMP/odlamek-e2e.txt"
       - name: Zachowaj raport Playwright
@@ -211,6 +217,8 @@ jobs:
       matrix:
         shard: [1, 2]
     runs-on: ubuntu-latest
+    container: *playwright_container
+    defaults: *playwright_defaults
     if: github.event_name != 'push'
     timeout-minutes: 50
     steps:
@@ -225,15 +233,7 @@ jobs:
           cache: npm
       - name: Zainstaluj zależności
         run: npm ci
-      - name: Zainstaluj WebKit
-        run: |
-          apt_mirror_list=/etc/apt/apt-mirrors.txt
-          if [ -f "$apt_mirror_list" ] &&
-             grep -Eq '^https://archive\.ubuntu\.com/ubuntu/([[:space:]]|$)' "$apt_mirror_list" &&
-             grep -Eq '^https://security\.ubuntu\.com/ubuntu/([[:space:]]|$)' "$apt_mirror_list"; then
-            sudo sed -i -E '\@^http://azure\.archive\.ubuntu\.com/ubuntu/([[:space:]]|$)@d' "$apt_mirror_list"
-          fi
-          npx playwright install --with-deps webkit
+      - *playwright_image_check
       - name: Sprawdź narysowane punkty i otwieranie zapisów
         env:
           PELNY_E2E: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/audyt' || inputs.pelny_e2e)) }}
