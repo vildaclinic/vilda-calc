@@ -138,7 +138,7 @@ jobs:
     strategy:
       fail-fast: false
       # Audyt w nocy lub na żądanie sprawdza całość. Dispatch z „Wyglądu” na gałęzi PR-a używa zestawu PR.
-      matrix: ${{ fromJSON((github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/audyt' || inputs.pelny_e2e))) && '{"shard":[1,2,3,4,5,6,7,8],"pelny":[true]}' || '{"shard":[1,2,3],"pelny":[false]}') }}
+      matrix: ${{ fromJSON((github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/audyt' || inputs.pelny_e2e))) && '{"shard":[1,2,3,4,5,6,7,8,9,10,11,12],"pelny":[true]}' || '{"shard":[1,2,3],"pelny":[false]}') }}
     timeout-minutes: 60
     steps:
       - name: Pobierz repozytorium
@@ -190,7 +190,11 @@ jobs:
           retention-days: 14
 
   lab_chart_webkit:
-    name: Geometria wykresów — Safari/WebKit
+    name: Geometria wykresów — Safari/WebKit ${{ matrix.shard }}/${{ strategy.job-total }}
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     runs-on: ubuntu-latest
     if: github.event_name != 'push'
     timeout-minutes: 50
@@ -223,12 +227,13 @@ jobs:
           if [ "$PELNY_E2E" = false ]; then
             export BAZA_WEBKIT_PR="$BAZA_E2E"
           fi
-          npm run test:e2e -- --config playwright.lab-chart-webkit.config.mjs
+          node tests/scripts/odlamki-e2e.mjs --webkit --odlamek=${{ matrix.shard }}/${{ strategy.job-total }} --zapisz="$RUNNER_TEMP/odlamek-webkit.txt"
+          npm run test:e2e -- --config playwright.lab-chart-webkit.config.mjs --test-list="$RUNNER_TEMP/odlamek-webkit.txt"
       - name: Zachowaj raport geometrii
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report-lab-chart-webkit
+          name: playwright-report-lab-chart-webkit-${{ matrix.shard }}
           path: |
             playwright-report/
             test-results/
