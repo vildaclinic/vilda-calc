@@ -114,6 +114,16 @@ async function openDriver(label) {
   const opened=await command('otwarta');
   emit('prawdziwe-okno',opened);assert.equal(opened.topLevel,true);assert.equal(opened.opener,true);
   assert.equal(opened.opened.trusted,true);assert.equal(opened.opened.active,true);
+  let visible=await command('widocznosc');
+  for(let i=0;i<6&&visible.document!=='visible';i++){
+    emit('przelaczenie-karty',ax('nastepna'));
+    await delay(450);
+    visible=await command('widocznosc');
+  }
+  const front=ax('odczyt');
+  emit('widoczna-karta-aplikacji',{web:visible,front});
+  assert.equal(visible.document,'visible');
+  assert.equal(new URL(front.url).pathname,'/app.html');
 }
 async function quit() {
   if(!born)return;
@@ -136,7 +146,9 @@ async function source(tree) {
   emit('bajty-wydania',{result});return result;
 }
 async function verifyState(which,bytes) {
+  await command('aktywowany');
   const actual=await command('stan');emit('stan',actual);
+  assert.equal(actual.controller?.state,'activated');assert.equal(actual.registration?.active?.state,'activated');
   assert.equal(actual.topLevel,true);assert.equal(actual.version,expectedVersions[which]);
   const on=which==='pr2';assert.deepEqual(actual.shell,[on,on]);assert.deepEqual(actual.frame,[on,on]);
   const cache='pwa-kalorii-shell-v'+actual.version;
@@ -144,7 +156,7 @@ async function verifyState(which,bytes) {
   assert.equal(actual.shellApp[cache]?.sha256,bytes['app.html'].fileHash);
   return actual;
 }
-let initial;
+let initial, screenFailure;
 async function cards(ids) {
   const pts=await command('czytaj',{ids});
   emit('kartoteki',{patients:pts,fingerprints:pts.map(row=>hash(JSON.stringify(row)))});
@@ -176,8 +188,17 @@ try {
   stage='PR2 rzeczywiste odświeżenie offline';await stop(service);await serverDown();
   emit('przed-odswiezeniem',await command('przed-f5'));
   emit('command-r',ax('odswiez'));emit('po-odswiezeniu',await command('po-f5'));
+  emit('aktywny-dokument-po-odswiezeniu',ax('odczyt'));
   await command('gotowy',{userId});await verifyState('pr2',newBytes);await cards(ids);
   assert.equal(await command('malutki-odczyt'),marker);
+  try {
+    const screens=await command('ekrany',{ids},200000);
+    emit('ekrany-po-f5-offline',{screens});
+  } catch(error) {
+    screenFailure=String(error);
+    emit('blad-ekranow-offline',{error:screenFailure});
+    try { emit('widoczny-stan-przy-bledzie',await command('stan')); } catch(e) { emit('stan-niedostepny',{error:String(e)}); }
+  }
   const firstPid=born.pid;
   await command('zamknij-karte');await quit();
   stage='PR2 nowe Safari offline';await serverDown();await openDriver('zimny');
@@ -189,6 +210,7 @@ try {
   stage='PR1 zaakceptowany rollback';served=previous;await start(service,port);await source(previous);
   emit('baner-rollbacku',{result:await command('zmiana',{nowa:false},190000)});
   await command('gotowy',{userId});await verifyState('pr1',oldBytes);await cards(ids);
+  assert.equal(screenFailure,undefined,'Ścieżka ekranów offline: '+screenFailure);
   emit('wynik',{pass:true,userId,ids,firstPid,secondPid,traffic});
 } catch(error) {
   emit('wynik',{pass:false,error:String(error),stack:error.stack,traffic});

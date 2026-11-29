@@ -84,17 +84,19 @@
     return wait('zakończenie odtwarzania powłoki i Start', () => ready(app, userId));
   }
 
+  function planFor(owner, userId, create) {
+    require(authReady(owner, userId), 'Zmienił się właściciel sejfu.');
+    const access = owner.VildaProAccess;
+    require(access, 'Brak weryfikatora dostępu w fikcyjnym sejfie.');
+    access.__setTokenModeForTest(false);
+    if (create) access.setPlan('pro', '2099-12-31T23:59:59.000Z');
+    const saved = access.getSnapshot();
+    require(saved?.plan === 'pro' && access.hasAccess(), 'Brak zapisanego planu fikcyjnego konta.');
+    if (!create) owner.document.dispatchEvent(new owner.CustomEvent('vildaProAccessChanged', { detail: saved }));
+  }
+
   function plan(app, frame, userId, create) {
-    for (const owner of [app, frame]) {
-      require(authReady(owner, userId), 'Zmienił się właściciel sejfu.');
-      const access = owner.VildaProAccess;
-      require(access, 'Brak weryfikatora dostępu w fikcyjnym sejfie.');
-      access.__setTokenModeForTest(false);
-      if (create) access.setPlan('pro', '2099-12-31T23:59:59.000Z');
-      const saved = access.getSnapshot();
-      require(saved?.plan === 'pro' && access.hasAccess(), 'Brak zapisanego planu fikcyjnego konta.');
-      if (!create) owner.document.dispatchEvent(new owner.CustomEvent('vildaProAccessChanged', { detail: saved }));
-    }
+    for (const owner of [app, frame]) planFor(owner, userId, create);
   }
 
   async function gotowy(app, userId) {
@@ -138,13 +140,15 @@
   }
 
   function visible(element) {
-    if (!element || !element.isConnected || element.disabled || !element.getClientRects().length) return false;
+    if (!element || !element.isConnected || !element.getClientRects().length) return false;
+    const box = element.getBoundingClientRect();
     const style = element.ownerDocument.defaultView.getComputedStyle(element);
-    return style.visibility !== 'hidden' && style.display !== 'none';
+    return box.width > 0 && box.height > 0 && style.visibility === 'visible' && style.display !== 'none';
   }
 
   function button(root, matches) {
-    return [...(root?.querySelectorAll('button,[role="button"]') || [])].find(el => visible(el) && matches(el.textContent.trim()));
+    return [...(root?.querySelectorAll('button,[role="button"]') || [])].find(el =>
+      visible(el) && !el.disabled && matches((el.getAttribute('aria-label') || el.innerText || el.textContent).trim()));
   }
 
   async function odblokuj(app, userId) {
@@ -166,9 +170,14 @@
   }
 
   async function czytaj(app, ids) {
-    require(Array.isArray(ids) && ids.length === 2 && new Set(ids).size === 2, 'Brak dwóch pierwotnych identyfikatorów.');
     const userId = expectedOwner.get(app);
     const frame = await stable(app, userId);
+    return readFrame(app, frame, userId, ids);
+  }
+
+  async function readFrame(app, frame, userId, ids) {
+    require(Array.isArray(ids) && ids.length === 2 && new Set(ids).size === 2, 'Brak dwóch pierwotnych identyfikatorów.');
+    require(authReady(app, userId) && authReady(frame, userId), 'Brak gotowości do odczytu obu kartotek.');
     const result = [];
     for (const patientId of ids) {
       const record = await frame.VildaVault.getPatient(patientId);
@@ -179,6 +188,46 @@
     }
     require(authReady(frame, userId) && authReady(app, userId), 'Zmiana konta podczas odczytu.');
     return result;
+  }
+
+  function describe(element) {
+    if (!element) return null;
+    const box = element.getBoundingClientRect(), style = element.ownerDocument.defaultView.getComputedStyle(element);
+    return { tag: element.tagName, id: element.id, text: (element.innerText || element.textContent || '').trim().slice(0, 100),
+      ariaLabel: element.getAttribute('aria-label'), hidden: element.hidden, visible: visible(element),
+      display: style.display, visibility: style.visibility, rect: [box.x, box.y, box.width, box.height] };
+  }
+
+  function entry(doc, name) {
+    const host = doc.getElementById('vhomeGabinetStart');
+    return host?.shadowRoot?.querySelector('[data-entry="' + name + '"]') || null;
+  }
+
+  function screenOf(owner) {
+    if (!owner) return null;
+    const doc = owner.document, access = owner.VildaProAccess, saved = access?.getSnapshot();
+    const selectors = ['#vhomeGabinetStart', '#vhomeGabinetHeader h1', '#vhomePatientOverview',
+      '.vilda-patient-database', '#professionalConfirmBtn', '#height', '#clcrActivePanel',
+      '#vilda-auth-ui-root', '[data-vilda-chrome-menu-btn]', 'aside.sidebar-v2 .sidebar-inner',
+      '[data-vilda-chrome-drawer]', '.vug-backdrop'];
+    return { url: owner.location.href, title: doc.title, ready: doc.readyState, flags: flags(owner),
+      opened: owner.VildaVault?.isUnlocked() ?? null, bootReady: owner.VildaAuthUI?.isBootReady() ?? null,
+      userId: uid(owner), patientId: owner.sessionStorage.getItem('vildaCurrentPatientId'),
+      plan: access ? { plan: saved?.plan ?? null, validUntil: saved?.validUntil ?? null,
+        activatedAt: saved?.activatedAt ?? null, userId: saved?.userId ?? null,
+        tokenMode: access.__isTokenModeOn?.() ?? null, hasAccess: access.hasAccess() } : null,
+      officeAvailable: owner.VildaHomeGabinet?.isAvailable() ?? null, rapid: owner.VildaHomeGabinet?.isRapidIntake() ?? null,
+      viewport: [owner.innerWidth, owner.innerHeight], selectors: Object.fromEntries(selectors.map(s => [s, describe(doc.querySelector(s))])),
+      launcher: {shadow: !!doc.getElementById('vhomeGabinetStart')?.shadowRoot,
+        office: describe(entry(doc, 'office')), rapid: describe(entry(doc, 'rapid'))},
+      panes: Array.from(doc.querySelectorAll('iframe.app-pane'), pane => ({title: pane.title, ...describe(pane)})),
+      headings: [...doc.querySelectorAll('h1,h2')].filter(visible).slice(0, 8).map(describe),
+      buttons: [...doc.querySelectorAll('button,[role="button"]')].filter(visible).slice(0, 16).map(describe) };
+  }
+
+  function screen(app) {
+    const panel = [...app.document.querySelectorAll('iframe.app-pane')].find(visible);
+    return { shell: screenOf(app), start: screenOf(start(app)), activeTitle: panel?.title ?? null };
   }
 
   function workerInfo(worker) {
@@ -227,7 +276,7 @@
       shell: flags(app), frame: flags(frame), registration: registration ? {scope: registration.scope,
         active: workerInfo(registration.active), waiting: workerInfo(registration.waiting),
         installing: workerInfo(registration.installing)} : null, controller: workerInfo(app.navigator.serviceWorker?.controller),
-      version, cacheNames, caches, shellApp, errors};
+      version, cacheNames, caches, shellApp, screen: screen(app), errors};
   }
 
   async function modal(app, nowa) {
@@ -243,7 +292,7 @@
     await bounded(registration.update(), 90000, 'sprawdzanie aktualizacji aplikacji');
     const accept = await wait('widoczny baner aktualizacji', () => {
       const candidate = app.document.querySelector('#sw-update-banner #sw-refresh');
-      return visible(candidate) && candidate;
+      return visible(candidate) && !candidate.disabled && candidate;
     }, 180000);
     require(app.document === before && mode(app, !nowa), 'Dokument zmienił się przed akceptacją aktualizacji.');
     accept.click();
@@ -252,5 +301,134 @@
     return stan(app);
   }
 
-  window.pomiarKliniczny = {utworz, gotowy, odblokuj, czytaj, stan, modal};
+  function shown(root, selector) {
+    return [...root.querySelectorAll(selector)].find(visible);
+  }
+
+  function activePane(app, title) {
+    const pane = [...app.document.querySelectorAll('iframe.app-pane')].find(el => visible(el) && (!title || el.title === title));
+    return pane?.contentWindow?.document.readyState === 'complete' ? pane.contentWindow : null;
+  }
+
+  async function menu(app) {
+    const doc = app.document;
+    const desktop = shown(doc, 'aside.sidebar-v2 .sidebar-inner');
+    if (desktop) return desktop;
+    if (!shown(doc, '[data-vilda-chrome-drawer]')) {
+      const open = await wait('przycisk menu w powłoce', () => shown(doc, '[data-vilda-chrome-menu-btn]'));
+      open.click();
+    }
+    return wait('otwarte menu telefonu', () => shown(doc, '[data-vilda-chrome-drawer] .chrome-drawer-body'));
+  }
+
+  async function selectTool(app, href, title) {
+    const nav = await menu(app);
+    const link = () => [...nav.querySelectorAll('a[href]')].find(el => el.getAttribute('href') === href && visible(el));
+    if (!link()) {
+      const toggle = await wait('lista kalkulatorów w menu', () => shown(nav, '.chrome-menu-calculators-toggle'));
+      toggle.click();
+    }
+    (await wait('odnośnik ' + title, link)).click();
+    const owner = await wait('widoczna ramka ' + title, () => activePane(app, title));
+    await wait('rzeczywisty dokument PR 2 w ' + title, () => flags(owner).every(Boolean)
+      && owner.document.querySelectorAll('script[data-vilda-home-worker]').length === 1
+      && authReady(owner, expectedOwner.get(app)));
+    return owner;
+  }
+
+  async function openOverview(app, patientId) {
+    const nav = await menu(app);
+    (await wait('Baza pacjentów w menu', () => button(nav, name => name === 'Baza pacjentów'))).click();
+    const rowButton = await wait('odtworzona baza i wiersz z pierwotnym ID', () => {
+      const frame = activePane(app);
+      if (!frame?.VildaSaveStatusIndicator?.getCurrentDecision().ready || frame.VildaDataImportExport?.isMainSessionRestorePending()
+        || frame.VildaDobAge?.restorePending() || frame.__vildaPersistRestoring) return null;
+      const directory = shown(frame.document, '.vilda-patient-database');
+      const row = [...(directory?.querySelectorAll('.pt-row[data-patient-id]') || [])].find(el => el.dataset.patientId === patientId);
+      return row && shown(row, '.pt-row-open');
+    });
+    rowButton.click();
+    let handledGuard;
+    return wait('Przegląd pierwszego pacjenta z jego prawdziwym ID', () => {
+      const frame = activePane(app, 'Start');
+      if (!frame) return null;
+      const guard = shown(frame.document, '.vug-backdrop');
+      if (guard) {
+        if (guard !== handledGuard) {
+          const title = guard.getAttribute('aria-label') || guard.innerText || '';
+          if (!/Zapisać (wpisane dane|zmiany) przed wczytaniem/.test(title)) return null;
+          const discard = button(guard, name => /^Odrzuć ((wpisane dane|dane|zmiany) i wczytaj|dane i obliczenie, wczytaj)/.test(name));
+          if (discard) { handledGuard = guard; discard.click(); }
+        }
+        return null;
+      }
+      return frame.sessionStorage.getItem('vildaCurrentPatientId') === patientId
+        && !shown(frame.document, '.vilda-patient-database')
+        && shown(frame.document, '#vhomeGabinetHeader h1') && shown(frame.document, '#vhomePatientOverview > .vilda-auth-card')
+        && !frame.VildaDataImportExport.getPatientLoadPresentation() && frame.VildaSaveStatusIndicator.getCurrentDecision().ready
+        && !frame.VildaDataImportExport.isMainSessionRestorePending() && !frame.__vildaPersistRestoring ? frame : null;
+    });
+  }
+
+  async function fingerprints(records) {
+    const result = [];
+    for (const record of records) {
+      const bytes = new TextEncoder().encode(JSON.stringify(record));
+      const digest = await crypto.subtle.digest('SHA-256', bytes);
+      result.push({patientId: record.patientId, snapshotIds: record.snapshots.map(s => s.snapshotId),
+        sha256: Array.from(new Uint8Array(digest), n => n.toString(16).padStart(2, '0')).join('')});
+    }
+    return result;
+  }
+
+  async function ekrany(app, ids) {
+    const userId = expectedOwner.get(app), steps = [];
+    let stage = 'Start', baseline;
+    async function check(frame, element) {
+      const records = await readFrame(app, frame, userId, ids);
+      const cards = await fingerprints(records);
+      require(!baseline || JSON.stringify(cards) === JSON.stringify(baseline), 'Zmiana kartotek lub migawek w ekranie ' + stage);
+      baseline ??= cards;
+      steps.push({stage, url: frame.location.href, selectedId: frame.sessionStorage.getItem('vildaCurrentPatientId'),
+        userId: uid(frame), flags: flags(frame), element: describe(element), cards});
+    }
+    try {
+      const home = await wait('aktywny Start z PR 2', () => activePane(app, 'Start') && mode(app, true) && start(app));
+      const office = await wait('widoczny kafel Gabinet na stronie Start', () => {
+        const tile = entry(home.document, 'office');
+        return visible(tile) && tile;
+      }, 30000);
+      await check(home, office);
+      stage = 'Karta pacjenta';
+      const overview = await openOverview(app, ids[0]);
+      const h1 = await wait('pełny widoczny nagłówek karty Antoniego', () => {
+        const heading = shown(overview.document, '#vhomeGabinetHeader h1');
+        const text = heading?.innerText || '';
+        return /Antoni/.test(text) && /Fikcyjny/.test(text) && heading;
+      });
+      await check(overview, h1);
+      steps.at(-1).heading = h1.innerText.trim();
+      stage = 'DocPro';
+      const docpro = await selectTool(app, 'docpro.html', 'DocPro');
+      planFor(docpro, userId, false);
+      const decision = await wait('potwierdzenie zawodowe albo widoczny wzrost w DocPro', () =>
+        shown(docpro.document, '#professionalConfirmBtn') || shown(docpro.document, '#height'));
+      if (decision.id === 'professionalConfirmBtn') decision.click();
+      const height = await wait('widoczne pole wzrostu w DocPro', () => shown(docpro.document, '#height'));
+      await check(docpro, height);
+      stage = 'Klirens';
+      const renal = await selectTool(app, 'kalkulator-klirens.html', 'Kalkulator klirensu');
+      const panel = await wait('widoczny panel klirensu', () => shown(renal.document, '#clcrActivePanel'));
+      await check(renal, panel);
+      stage = 'Powrót do Start';
+      const returned = await selectTool(app, 'index.html', 'Start');
+      require(returned === start(app), 'Powłoka nie wróciła do ramki Start.');
+      await check(returned, app.document.querySelector('iframe.app-pane[title="Start"]'));
+      return {userId, steps};
+    } catch (error) {
+      throw new Error(stage + ': ' + error.message + '; dowód ekranu: ' + JSON.stringify({ids, steps, screen: screen(app)}));
+    }
+  }
+
+  window.pomiarKliniczny = {utworz, gotowy, odblokuj, czytaj, stan, modal, ekrany};
 })();

@@ -100,9 +100,9 @@ func buttons(_ area: AXUIElement, limit: Int) -> [(element: AXUIElement, id: Str
     return result
 }
 let args = CommandLine.arguments
-guard args.count >= 3, let pid = Int32(args[2]), pid > 1 else { fail("Składnia: odczyt|odswiez|klik PID [ID lub etykieta]") }
+guard args.count >= 3, let pid = Int32(args[2]), pid > 1 else { fail("Składnia: odczyt|odswiez|nastepna|klik PID [ID lub etykieta]") }
 let action = args[1]
-guard (["odczyt","odswiez"].contains(action) && args.count == 3) ||
+guard (["odczyt","odswiez","nastepna"].contains(action) && args.count == 3) ||
       (action == "klik" && (args.count == 3 || args.count == 4)) else { fail("Nieprawidłowe polecenie.") }
 guard AXIsProcessTrusted() else { fail("Proces nie ma przyznanego dostępu AX.") }
 let safari = "com.apple.Safari"
@@ -153,6 +153,25 @@ func checkDocument() {
         guard frontURL.absoluteString == currentURL.absoluteString else { fail("Aktywny dokument zmienił się przed wysłaniem zdarzenia.") }
     }
 }
+func keyboard(_ key: CGKeyCode, _ modifier: CGEventFlags) {
+    guard let down = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: true),
+          let up = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: false) else { fail("Nie udało się utworzyć zdarzeń klawiatury.") }
+    down.flags = modifier
+    up.flags = modifier
+    checkDocument()
+    down.post(tap: .cghidEventTap)
+    Thread.sleep(forTimeInterval: 0.05)
+    up.post(tap: .cghidEventTap)
+}
+func appDocument(_ window: AXUIElement) -> URL? {
+    var owner: pid_t = 0
+    guard !CFEqual(current.window, window), AXUIElementGetPid(window, &owner) == .success, owner == pid,
+          string(window, "AXRole") == "AXWindow", string(window, "AXSubrole") == "AXStandardWindow",
+          let candidate = url(window, "AXDocument"), candidate.scheme == currentURL.scheme,
+          candidate.host == "127.0.0.1", candidate.port == currentURL.port,
+          candidate.user == nil, candidate.password == nil, candidate.path == "/app.html" else { return nil }
+    return candidate
+}
 let before = Date().timeIntervalSince1970
 if action == "klik" {
     guard currentURL.lastPathComponent != "app.html" else { fail("Kliknięcie należy do neutralnej strony pomiaru.") }
@@ -188,16 +207,30 @@ if action == "klik" {
     Thread.sleep(forTimeInterval: 0.05)
     up.post(tap: .cghidEventTap)
     report["point"] = ["x": position.x, "y": position.y]
+} else if action == "nastepna" {
+    guard host == "127.0.0.1", ["/app.html", "/_pomiar/sterownik.html"].contains(currentURL.path) else {
+        fail("Przełączenie wymaga otwartej karty aplikacji lub sterownika na 127.0.0.1.")
+    }
+    let windows = attr(root, "AXWindows") as? [AXUIElement] ?? []
+    let candidates = windows.filter { appDocument($0) != nil }
+    report["matchingOtherWindows"] = candidates.count
+    if candidates.count == 1, let other = candidates.first {
+        checkDocument()
+        guard let targetURL = appDocument(other) else { fail("Drugie okno aplikacji zmieniło adres.") }
+        let result = AXUIElementPerformAction(other, "AXRaise" as CFString)
+        guard result == .success else { fail("Safari odmówiło podniesienia okna aplikacji (AX \(result.rawValue)).") }
+        if (attr(other, "AXMain") as? NSNumber)?.boolValue != true {
+            report["setMainStatus"] = AXUIElementSetAttributeValue(other, "AXMain" as CFString, kCFBooleanTrue).rawValue
+        }
+        report["method"] = "AXRaise"
+        report["raisedURL"] = targetURL.absoluteString
+    } else {
+        keyboard(48, .maskControl)
+        report["method"] = "CGEvent-control-tab"
+    }
 } else {
     guard currentURL.lastPathComponent == "app.html" else { fail("Odświeżenie wymaga aktywnej karty lokalnego app.html.") }
-    guard let down = CGEvent(keyboardEventSource: source, virtualKey: 0x0f, keyDown: true),
-          let up = CGEvent(keyboardEventSource: source, virtualKey: 0x0f, keyDown: false) else { fail("Nie udało się utworzyć zdarzeń klawiatury.") }
-    down.flags = .maskCommand
-    up.flags = .maskCommand
-    checkDocument()
-    down.post(tap: .cghidEventTap)
-    Thread.sleep(forTimeInterval: 0.05)
-    up.post(tap: .cghidEventTap)
+    keyboard(0x0f, .maskCommand)
     report["method"] = "CGEvent-command-r"
 }
 report["beforeEventAt"] = before

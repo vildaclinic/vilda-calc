@@ -27,12 +27,20 @@
     case 'otwarta':
       await until('oryginalna karta app.html',()=>app&&!app.closed&&app.location.pathname==='/app.html'&&app.document.readyState==='complete',80000);
       return {opened, url:app.location.href, topLevel:app.top===app, opener:app.opener===window, ready:app.document.readyState, visibility:app.document.visibilityState};
+    case 'widocznosc':
+      return {url:app.location.href,document:app.document.visibilityState,
+        frame:app.document.querySelector('iframe.app-pane[title="Start"]')?.contentWindow?.document.visibilityState,
+        focus:app.document.hasFocus()};
     case 'utworz': return await api.utworz(app);
     case 'gotowy': await api.gotowy(app,args.userId);return true;
     case 'odblokuj': await api.odblokuj(app,args.userId);return true;
     case 'czytaj': return await api.czytaj(app,args.ids);
+    case 'ekrany': return await api.ekrany(app,args.ids);
     case 'stan': return await api.stan(app);
     case 'zmiana': await api.modal(app,args.nowa);return await api.stan(app);
+    case 'aktywowany':
+      await until('aktywny stan kontrolera dokumentu',()=>app.navigator.serviceWorker.controller?.state==='activated',30000);
+      return true;
     case 'kontroler-poczatkowy':
       await until('kontroler pierwszej wersji',()=>app.navigator.serviceWorker.controller,120000);
       return true;
