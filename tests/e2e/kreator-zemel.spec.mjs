@@ -57,7 +57,7 @@ test('Zemel: adnotacje, ręczne położenie, PDF oraz rzeczywisty zapis pacjenta
 });
 
 test('rzeczywisty checkbox DS wybiera Zemel, a po wyłączeniu przywraca Palczewską i wspólną adnotację', async ({ page }) => {
-  const id = await patient(page, { source: 'PALCZEWSKA', ds: false });
+  const id = await patient(page, { source: 'PALCZEWSKA', ds: false, openForEditing: false });
   async function nowaWizytaPoZmianieKartoteki(enabled, previous) {
     await openPatientOverview(page, id);
     const header = page.locator('#vhomeGabinetHeader');
@@ -74,7 +74,7 @@ test('rzeczywisty checkbox DS wybiera Zemel, a po wyłączeniu przywraca Palczew
     await page.locator('#height').fill('130');
     await page.locator('#weight').fill('35');
     await page.locator('#weight').blur();
-    await page.getByRole('combobox', {name: 'Siatki referencyjne', exact: true}).selectOption('PALCZEWSKA');
+    if (!enabled) await page.getByRole('combobox', {name: 'Siatki referencyjne', exact: true}).selectOption('PALCZEWSKA');
     await expect.poll(() => page.evaluate(() => window.VildaPopulacjaPacjenta())).toBe(enabled ? 'DS' : 'OGOLNA');
   }
   await nowaWizytaPoZmianieKartoteki(true, 'OGOLNA');
