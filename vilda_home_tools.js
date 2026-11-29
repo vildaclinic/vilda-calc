@@ -489,7 +489,11 @@
       summaryActions = element(d, 'div', 'vhome-summary-actions');
       summaryActions.hidden = true;
       chartButton = element(d, 'button');
-      chartButton.append(tileIcon('chart'), element(d, 'span', '', 'Generuj siatki'));
+      const chartIcon = w.lucide?.icons?.ChartNoAxesCombined;
+      const icon = chartIcon ? w.lucide.createElement(chartIcon, { 'aria-hidden': 'true', focusable: 'false' }) : tileIcon('chart');
+      const iconFrame = element(d, 'span', 'vhome-chart-icon');
+      iconFrame.append(icon);
+      chartButton.append(iconFrame, element(d, 'span', 'vhome-chart-label', 'Generuj siatki'));
       chartButton.id = 'vhomeGenerateCharts'; chartButton.type = 'button';
       chartButton.setAttribute('aria-haspopup', 'dialog');
       chartButton.addEventListener('click', () => w.VildaHomeGrowth.openCharts({ mode: 'pdf', opener: chartButton }));

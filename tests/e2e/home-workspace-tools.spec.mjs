@@ -150,6 +150,12 @@ test('home documents: sidebar and summary open the same chart chooser and preser
   };
   await expect(frame.locator('#userSection fieldset.user-card')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   await expect(summary).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(shortcut).toHaveCount(1);
+  await expect(shortcut).toHaveAttribute('aria-haspopup', 'dialog');
+  await expect(shortcut).toHaveCSS('background-color', 'rgb(16, 61, 65)');
+  await expect(shortcut.getByText('Generuj siatki', { exact: true })).toHaveCSS('color', 'rgb(255, 255, 255)');
+  await expect(shortcut).toHaveCSS('height', '54px');
+  await expect(shortcut.locator('svg')).toHaveAttribute('aria-hidden', 'true');
   await expect(shortcut).toHaveCSS('box-shadow', 'none');
   await summary.getByRole('tab', { name: 'Siatka centylowa', exact: true }).click();
   await shortcut.scrollIntoViewIfNeeded();
@@ -159,9 +165,14 @@ test('home documents: sidebar and summary open the same chart chooser and preser
     const tabs = button.closest('#currentSummaryCard').querySelector('.vilda-summary-tabs').getBoundingClientRect();
     return Math.max(Math.abs(action.left - tabs.left), Math.abs(action.right - tabs.right));
   })).toBeLessThanOrEqual(1);
+  await expect.poll(() => shortcut.evaluate(button => {
+    const chart = button.closest('#currentSummaryCard').querySelector('#vildaSummaryChartPanel');
+    return Math.round(button.getBoundingClientRect().top - chart.getBoundingClientRect().bottom);
+  })).toBeGreaterThanOrEqual(1);
   await shortcut.click();
   await expectPresets();
-  await charts.getByRole('button', { name: 'Zamknij okno', exact: true }).click();
+  await expect(frame.getByRole('dialog')).toHaveCount(1);
+  await page.keyboard.press('Escape');
   await expect(charts).toBeHidden();
   await expect(shortcut).toBeFocused();
 
@@ -186,4 +197,6 @@ test('home documents: sidebar and summary open the same chart chooser and preser
   await docs.locator('[data-patient-documents-charts]').click();
   await expect(docs).toBeHidden();
   await expectPresets();
+  await charts.getByRole('button', { name: 'Zamknij okno', exact: true }).click();
+  await expect(charts).toBeHidden();
 });

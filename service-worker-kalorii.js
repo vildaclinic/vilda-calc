@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.609';
+const SW_VERSION = '1.1.610';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -2207,6 +2207,7 @@ const CORE_SHELL_URLS = [
   '/vilda_home_tools.css?v=4',
   '/vilda_home_tools.css?v=5',
   '/vilda_home_tools.css?v=6',
+  '/vilda_home_tools.css?v=7',
   '/vilda_home_tools.js?v=1',
   '/vilda_home_tools.js?v=2',
   '/vilda_home_tools.js?v=3',
@@ -2215,6 +2216,7 @@ const CORE_SHELL_URLS = [
   '/vilda_home_tools.js?v=6',
   '/vilda_home_tools.js?v=7',
   '/vilda_home_tools.js?v=8',
+  '/vilda_home_tools.js?v=9',
   '/vilda_home_tools_vitals.js?v=1',
   '/vilda_home_tools_vitals.js?v=2',
   '/vilda_home_tools_vitals.js?v=3',
@@ -7532,8 +7534,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-a3049ac1b3b2.json",
-  "sha256": "a3049ac1b3b23bb5f18d55b61146bb741d006a64f12fa2844c60f21bc4076437",
+  "url": "/runtime/visit-ui-precache/precache-b2dea34ffca6.json",
+  "sha256": "b2dea34ffca6327d7418967d066209307952fb7d08b92deddf4a860ea4f7f2d2",
   "files": [
     {
       "url": "/vilda_ui_intents.js?v=3",
@@ -7588,12 +7590,12 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
       "sha256": "ab41b2712adf86274453c7584803ea4db619b0a893737ac04d678a4f5e4d5d6c"
     },
     {
-      "url": "/vilda_home_tools.css?v=6",
-      "sha256": "a1bb645eb2a1a716284255fd68bd7e231adc650c32758bdd9d8148500b558611"
+      "url": "/vilda_home_tools.css?v=7",
+      "sha256": "b78644994c89cc9dca102b43ef1cc5b9ccd98ae26190e1b46c0893200d504f66"
     },
     {
-      "url": "/vilda_home_tools.js?v=8",
-      "sha256": "9a8646a372588fe4df8f16c72d0d48e5ca4483d4d426c50baf694f7a9af1310b"
+      "url": "/vilda_home_tools.js?v=9",
+      "sha256": "20a12e1348c0c623da5297f528a103b80f1691bce74277b4cabe33135da7cfea"
     },
     {
       "url": "/vilda_home_tools_vitals.js?v=3",
