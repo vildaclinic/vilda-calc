@@ -239,18 +239,26 @@ test('selected patient: future matters, history, plans and new reminders stay sc
     expect(box.y + box.height).toBeLessThanOrEqual(bounds.y + bounds.height);
   }
   await card.screenshot({ path: test.info().outputPath('home-reminders-patient-mobile-card.png') });
+  const cdp=await page.context().newCDPSession(page);
+  async function traceState(tag){
+    const state=await cdp.send('Page.getNavigationHistory');
+    const live=await page.evaluate(()=>[window, ...Array.from(document.querySelectorAll('iframe.app-pane:not([hidden])'),el=>el.contentWindow)].map(w=>({path:w.location.pathname, state:w.history.state, entries:w.navigation?.entries().map(e=>({i:e.index,state:e.getState()})).slice(-6), dialogs:Array.from(w.document.querySelectorAll('dialog[open]'),d=>d.className), moves:w.traceRem})));
+    console.log('TRACE '+JSON.stringify({tag,current:state.currentIndex,list:state.entries.slice(-8).map(e=>[e.id,e.url.slice(-24),e.transitionType]),live}));
+  }
+  for(const fr of [page.mainFrame(),frame])await fr.evaluate(()=>{window.traceRem=[];for(const op of ['pushState','replaceState','go','back','forward']){const orig=window.history[op];window.history[op]=function(...args){window.traceRem.push([op,args[0],new Error().stack.split('\n')[2]]);return orig.apply(this,args);};}window.addEventListener('popstate',e=>window.traceRem.push(['pop',e.state,location.href]),true);});
+  await traceState('base');
   await open(page, card); const mobile = await boundedGeometry(page, DIALOG);
-  await chooseReminderAction(dialog, notes.bPast, 'Oznacz jako wykonane');
+  await traceState('main'); await chooseReminderAction(dialog, notes.bPast, 'Oznacz jako wykonane');
   const outcome = page.locator(OUTCOME); await expect(outcome).toBeVisible();
   const child = await boundedGeometry(page, OUTCOME);
   for (const key of ['x', 'y', 'width', 'height']) expect(child[key]).toBeCloseTo(mobile[key], 0);
   const evidence = test.info().outputPath('home-reminders-patient-mobile-geometry.json');
   writeFileSync(evidence, JSON.stringify({ main: mobile, outcome: child }, null, 2));
   await page.screenshot({ path: test.info().outputPath('home-reminders-patient-mobile-dialog.png') });
-  await browserBackInApp(page);
+  await traceState('before'); await browserBackInApp(page); await traceState('after');
   await expect(outcome).toHaveCount(0); await expect(dialog).toBeVisible();
   await expect(row(dialog, notes.bPast)).toBeVisible(); await expect(page).toHaveURL(/\/app\.html#\/start$/);
-  await browserBackInApp(page);
+  await traceState('before'); await browserBackInApp(page); await traceState('after');
   await expect(dialog).toHaveCount(0); await expect(card).toBeVisible();
   await expect(page).toHaveURL(/\/app\.html#\/start$/);
   // A chart with just the plan reminder contracts below the former 352px slot.
@@ -341,7 +349,7 @@ test('selected patient: late history, PRO revocation and lock dispose old patien
   await openPatientReminders(frame, ids.b);
   await expect(card).toBeVisible(); await expect(card.locator('.vhome-reminders-count')).toHaveText('1');
   dialog = await open(page, card);
-  await chooseReminderAction(dialog, notes.bPast, 'Oznacz jako wykonane');
+  await traceState('main'); await chooseReminderAction(dialog, notes.bPast, 'Oznacz jako wykonane');
   await expect(page.locator(OUTCOME)).toBeVisible();
   await frame.evaluate(() => window.VildaProAccess.setPlan('free'));
   await expect(page.locator(OUTCOME)).toHaveCount(0); await expect(dialog).toHaveCount(0); await expect(card).toBeHidden();
@@ -350,7 +358,7 @@ test('selected patient: late history, PRO revocation and lock dispose old patien
   await openPatientReminders(frame, ids.b);
   await expect(frame.locator('#vhomeGabinetHeader h1')).toContainText('Beata');
   await expect(card).toBeVisible(); dialog = await open(page, card);
-  await chooseReminderAction(dialog, notes.bPast, 'Oznacz jako wykonane');
+  await traceState('main'); await chooseReminderAction(dialog, notes.bPast, 'Oznacz jako wykonane');
   await expect(page.locator(OUTCOME)).toBeVisible();
   const lockReports = [], lockWrites = [];
   await page.exposeFunction('__homeReminderLockReport', report => { lockReports.push(report); });
