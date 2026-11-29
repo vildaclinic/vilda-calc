@@ -177,7 +177,7 @@ async function waitForActualOwner(page, title) {
   return frame;
 }
 
-async function savedMenuFixture(page, { coldDestination = false } = {}) {
+async function savedMenuFixture(page, { coldDestination = false, editSavedVisit = true } = {}) {
   const fixture = await createFictionalVault(page, { shell: true });
   // Acknowledge the real professional gate, then return through the native
   // Start hash route. This same-document navigation retains the shell; any
@@ -221,7 +221,7 @@ async function savedMenuFixture(page, { coldDestination = false } = {}) {
   expect(committed.receipt.patientId).toBe(selectedId);
   // A successful save closes the visit. The menu is writable only after the physician
   // reopens the committed visit for editing, exactly as on a normal return to work.
-  await openVisitAnalysis(start, 'restore');
+  if (editSavedVisit) await openVisitAnalysis(start, 'restore');
   await expect.poll(() => start.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().state)).toBe('saved');
   await expect(page.locator('aside.sidebar-v2 [data-menu-save-status]')).toHaveAttribute('data-save-state', 'saved');
   const recordIds = [...Object.values(fixture.ids), committed.receipt.patientId];
@@ -485,20 +485,19 @@ for (const width of [1440, 390]) {
 test('explicit same-patient New and native Clear invalidate the previous Saved presentation', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await installPaintProbe(page);
-  const fixture = await savedMenuFixture(page);
+  const fixture = await savedMenuFixture(page, { editSavedVisit: false });
   await navigateMenu(page, 'docpro.html');
   await waitForActualOwner(page, 'DocPro');
   await navigateMenu(page, 'index.html');
   const start = await waitForActualOwner(page, 'Start');
-  await start.evaluate(id => window.VildaAuthUI.showPatientCard(id,
-    record => record && window.applyLoadedData(record)), fixture.patientId);
-  await start.getByRole('button', { name: 'Wczytaj tego pacjenta', exact: true }).click();
-  const same = start.getByRole('dialog', { name: 'Ten pacjent jest już wczytany' });
-  await expect(same).toBeVisible();
-  await same.getByRole('button', { name: 'Wczytaj ponownie', exact: true }).click();
-  await expect(start.locator('#vildaLoadChoiceModal')).toBeVisible();
-  await start.locator('#vildaLcmNew').click();
-  await expect(start.locator('#vildaLoadChoiceModal')).toHaveCount(0);
+  const prior = await start.evaluate(id => window.VildaHomeEncounter.state(id).visitId, fixture.patientId);
+  await openVisitAnalysis(start, 'new');
+  const selected = await start.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'));
+  expect(selected).toBe(fixture.patientId);
+  const current = await start.evaluate(id => window.VildaHomeEncounter.state(id), selected);
+  expect(current.mode).toBe('new');
+  expect(current.visitId).toBeTruthy();
+  expect(current.visitId).not.toBe(prior);
   await expect(start.locator('#height')).toHaveValue('');
   await expect(start.locator('#weight')).toHaveValue('');
   await expect.poll(() => start.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().ready)).toBe(true);
@@ -551,7 +550,10 @@ test('a real account lock on a passive route removes the retained patient presen
 test('a real in-flight Save retains its status through native navigation and reaches the committed Saved state', async ({ page, context }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await installPaintProbe(page);
-  const fixture = await savedMenuFixture(page), start = fixture.frame;
+  const fixture = await savedMenuFixture(page, { editSavedVisit: false }), start = fixture.frame;
+  await openVisitAnalysis(start, 'new');
+  await start.locator('#height').fill('158');
+  await start.locator('#height').blur();
   // Exercise a genuinely retained same-patient destination. Its indicator can
   // become ready while the source is still awaiting the actual Save receipt.
   await navigateMenu(page, 'docpro.html');
