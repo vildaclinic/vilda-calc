@@ -4176,3 +4176,7 @@ Funkcja `retainManualMeasurementPairs` w wykonywanym bezpośrednio `vilda_advanc
 korzysta z natywnego identyfikatora synchronizacji `ee` oraz porównania pomiaru `Ggh2`.
 Czytelne źródła edytorów to `vilda_home_growth.js` i `vilda_home_tools_intake.js`.
 Przebieg częściowego importu sprawdzają `gh-tozsamosc-parowanie.test.mjs` i `gh-tozsamosc-spozycie.spec.mjs`.
+
+### Historia spożycia ze starszego pliku pacjenta
+
+Punktem wyjścia jest `6c074aa6`. W `custom-fixes.js` wywołanie po `publishNewVisitFields()` uwzględnia już odtworzoną historię podczas ustalania stanu nowej wizyty pacjenta zaimportowanego z pliku bez osobnej historii spożycia. W `app.js` nasłuch w `wireAutosyncIntakeWithUserData()` odróżnia edycję wzrostu lub masy w tej wizycie od zmiany osoby, wieku albo płci. Korzysta z istniejącej kontroli sesji, identyfikatora pacjenta i numeru zastosowanego odczytu. W `tests/e2e/legacy-import-intake.spec.mjs` pełny import, ponowne otwarcie, korekta osobnego wiersza i zapis obejmują zarówno 390, jak i 1440 px.

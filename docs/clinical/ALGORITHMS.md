@@ -50245,3 +50245,7 @@ jej danych do DocPro. W teście pacjent urodzony w 34 tyg. + 2 dni miał zapisan
 1650 g, a następnie 1800 g w kartotece. Konto podstawowe odczytało 1800 g.
 Przejście do innej osoby bez wpisu wyczyściło źródło. Wzory SDS i kryteria B.64
 są wspólne z wcześniejszym wydaniem.
+
+### Starszy import i nowa wizyta – źródło historii spożycia (29.11.2026)
+
+Plik zawierający pomiary wzrastania może nie zawierać osobnej historii kalkulatora spożycia. W nowej wizycie Gabinet zachowuje odtworzone historyczne wiersze tej osoby, kiedy lekarz wprowadza dzisiejszy wzrost i masę. W fikcyjnym przypadku źródło zawiera pomiar 153 cm i 40 kg oraz osobno 150 cm i 41 kg w tym samym wieku. Lekarz wpisuje dziś 157 cm i 46 kg, koryguje historyczny wzrost w kalkulatorze na 153,5 cm i potwierdza wybór w formularzu. Po odświeżeniu nowa wizyta ma 157 cm i 46 kg, a w jej historii spożycia jest 153,5 cm i 40 kg. Wcześniejsza wizyta i kartoteka drugiego pacjenta zachowują dotychczasowe zapisy. Źródłem reguł obliczeń są dotychczasowe funkcje kalkulatora spożycia. Zmiana dotyczy danych przekazywanych do obliczeń.
