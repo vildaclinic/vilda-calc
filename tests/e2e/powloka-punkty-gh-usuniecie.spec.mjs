@@ -1,6 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
 
-import { createFictionalAccount, fictionalPatient, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { createFictionalAccount, fictionalPatient, loadPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 
@@ -32,12 +32,18 @@ async function pacjentZPunktem(page) {
   return {start, id};
 }
 
+function poczekajNaPanel(frame) {
+  return frame.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady()
+    && window.VildaDataImportExport && !window.VildaDataImportExport.isMainSessionRestorePending()
+    && !window.__vildaPersistRestoring && !window.__vildaLustroWpis && !window.VildaDobAge?.restorePending());
+}
+
 async function przejdz(page, cel) {
   const menu = await visibleChromeMenu(page);
   await menu.locator(cel === 'DocPro' ? 'a[href="docpro.html"]' : 'a[href="index.html"]').click();
   await expect(page.locator(`iframe.app-pane[title="${cel}"]`)).toBeVisible();
   const frame = await shellFrame(page, cel);
-  await readyForPatient(frame);
+  await poczekajNaPanel(frame);
   // Odtworzenie wspólnej sesji po zmianie panelu jest opóźnione.
   await page.waitForTimeout(PO_PRZEJSCIU_MS);
   return frame;
@@ -87,7 +93,7 @@ async function sprawdzUsuniecie(page, odDocPro, poprzednieWydanie = false) {
     await page.reload({waitUntil:'load'});
     docpro = await shellFrame(page, 'DocPro');
     await expect(page.locator('iframe.app-pane[title="DocPro"]')).toBeVisible();
-    await readyForPatient(docpro);
+    await poczekajNaPanel(docpro);
     await otworzModulLekarski(docpro);
     startWTle = await shellFrame(page);
     expect(await startWTle.evaluate(() => window._vildaCurrentPatientId || null)).toBeNull();
