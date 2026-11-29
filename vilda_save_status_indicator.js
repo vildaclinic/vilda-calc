@@ -491,8 +491,8 @@ function normalizeStatusAutomaticDiet(value){
   var plan=value&&value.core&&value.core.plan;
   if(plan&&typeof plan==="object"&&!Array.isArray(plan)&&!(plan.dietaWybrana===true&&plan.dietLevel))delete plan.dietLevel;
 }
-// collectAdvancedMeasurements/basic history dokładają pozycję w DOM.
-// Pomijamy wyłącznie indeks liczbowy dokładnie zgodny z pozycją w tablicy.
+// Historia wzrostu przechowuje pozycje wierszy. W tabeli zaawansowanej
+// poprzedzające punkty GH przesuwają wyświetlaną pozycję ręcznego pomiaru.
 function displayedManualGrowthRows(){
   var container=n.document?.getElementById?.("advMeasurements");
   if(!container||typeof container.querySelectorAll!=="function")return [];
