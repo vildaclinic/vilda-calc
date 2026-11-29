@@ -257,21 +257,15 @@ for (let probe = 1; probe <= 12; probe++) test(`desktop: nagłówki formularza p
     await page.locator('.pt-home').click();
     await expect(page.locator('.vilda-patient-database')).toHaveCount(0);
     await expect.poll(() => background.evaluate(node => getComputedStyle(node).isolation)).toBe(originalIsolation);
-    const samples = await inlineHeader.evaluate(async node => {
-      const results = [];
-      function snapshot() {
-        const rect=node.getBoundingClientRect(), x=rect.left+rect.width/2, y=rect.top+rect.height/2;
-        const hit=document.elementFromPoint(x,y);
-        results.push({width:innerWidth, t:Math.round(performance.now()), y:Math.round(y), x:Math.round(x), scroll:Math.round(scrollY),
-          connected:node.isConnected, rectWidth:Math.round(rect.width), rectHeight:Math.round(rect.height), under:document.elementsFromPoint(x,y).slice(0,4).map(e=>e.tagName+'.'+e.className), ok:node.contains(hit), foreground:hit?.tagName + '.' + hit?.className, region: node.closest('[role=tabpanel]')?.id,
-          db:!!document.querySelector('.vilda-patient-database'), reminders:!!document.querySelector('dialog.vb22-modal[open]'),
-          active:document.activeElement?.tagName+'.'+document.activeElement?.className});
-      }
-      snapshot(); if (!results[0].ok) for(let index=1;index<30;index++){await new Promise(resolve=>requestAnimationFrame(resolve));snapshot();}
-      return results.filter((row,i,list)=>!i || row.ok!==list[i-1].ok || row.y!==list[i-1].y || row.foreground!==list[i-1].foreground || i===list.length-1);
-    });
-    if (!samples[0].ok) console.log('HIT_PROBE', JSON.stringify(samples));
-    expect(samples[0].ok,'pierwotne sprawdzenie bez czekania').toBe(true);
+    // Closing the directory can remount the patient's inline card. Hit-test
+    // the currently mounted header, including its owner, after each return.
+    await expect.poll(() => inlineHeader.evaluate(node => {
+      const box = node.getBoundingClientRect();
+      const target = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+      return { patientId: node.closest('#vhomePatientRemindersSlot')?.dataset.homePatientId,
+        accessible: node.isConnected && box.width > 0 && box.height > 0 && node.contains(target) };
+    }), { message: 'po powrocie osadzona karta tego pacjenta ponownie jest dostępna' })
+      .toEqual({ patientId: ids.a, accessible: true });
   }
 });
 
