@@ -811,9 +811,9 @@ function getHomeVisitSaveAction(){
   const home=r.VildaHomeGabinet;
   if(home?.isRapidIntake?.())return {label:"Zapisz pacjenta",patientId:null,visitId:null,
     reason:home.hasRapidDraft()?null:"Uzupełnij formularz Szybkiej ścieżki, aby zapisać pacjenta."};
-  return homeVisitAction(homeVisitWriter());
+  return homeVisitAction(homeVisitWriter(), true);
 }
-function homeVisitAction(writer){
+function homeVisitAction(writer, manual){
   const encounter=r.VildaHomeEncounter||writer?.encounter,patientId=mainSessionPatientId();
   const action={label:"Zapisz wizytę",reason:"Wybierz „Strona główna” w menu, a następnie rozpocznij wizytę lub otwórz wizytę do edycji.",patientId,visitId:null};
   if(typeof encounter?.canSave!=="function"||typeof encounter.state!=="function")return action;
@@ -821,13 +821,13 @@ function homeVisitAction(writer){
   if(!patientId||!encounter.canSave(patientId))return action;
   const state=encounter.state(patientId);
   action.visitId=state.visitId;
-  action.reason=state.busy?"Trwa aktualizacja wizyty.":null;
+  action.reason=state.busy?"Trwa aktualizacja wizyty.":manual&&encounter.manualSaveReason?encounter.manualSaveReason(patientId,r):null;
   return action;
 }
 function saveFormAction(options){
   if(!usesHomeVisitForm())return qe(options);
   if(r.VildaHomeGabinet?.isRapidIntake?.())return r.VildaHomeGabinet.saveRapid();
-  const writer=homeVisitWriter(),action=homeVisitAction(writer);
+  const writer=homeVisitWriter(),action=homeVisitAction(writer,true);
   if(action.reason){O(Bkotw(),action.reason,options||{},{ton:"uwaga"});return null}
   return writer?writer.encounter.save(action.patientId,r):r.VildaHomeEncounter.save(action.patientId);
 }

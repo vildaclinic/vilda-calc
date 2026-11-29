@@ -504,11 +504,6 @@ test('explicit same-patient New and native Clear invalidate the previous Saved p
   await expect(start.locator('#weight')).toHaveValue('');
   await expect.poll(() => start.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().ready)).toBe(true);
   const newState = await start.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().state);
-  console.log('EMPTY-VISIT',newState,await start.evaluate(() => ({
-    scope: VildaHomeEncounter.state(sessionStorage.getItem('vildaCurrentPatientId')).mode,
-    keys:Object.keys(VildaDataImportExport.captureCurrentUserDataReadOnly()),
-    reference: !!VildaSaveStatusIndicator.getReferenceFingerprint(),
-    status: VildaSaveStatusIndicator.getState(), flag:window.__vildaPersistRestoring})));
   const menu = await visibleChromeMenu(page);
   await expect(menu.locator('[data-menu-save-status]')).toHaveAttribute('data-save-state', newState);
   await expect(menu.locator('.chrome-menu-save')).toHaveAttribute('aria-disabled', 'true');
