@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
 import { createFictionalVault, loadPatient } from '../support/centile-live-fixture.mjs';
 import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
-import { openPatientReminders } from '../support/gabinet-reminders-navigation.mjs';
+import { openPatientReminders, openReminderDetail } from '../support/gabinet-reminders-navigation.mjs';
 import { mutatePlan } from '../support/care-plans-fixture.mjs';
 
 const CARD = '#vhomePatientRemindersSlot #remindersInline .vhome-reminders-card';
@@ -20,10 +20,7 @@ async function settled(frame) {
     && !window.VildaDataImportExport.isMainSessionRestorePending() && !window.VildaDobAge.restorePending());
 }
 async function setup(page, { plans = false } = {}) {
-  await page.route('**/*', route => {
-    const url = new URL(route.request().url());
-    return url.hostname === '127.0.0.1' || ['data:', 'blob:'].includes(url.protocol) ? route.continue() : route.abort();
-  });
+  await page.route(url => url.hostname !== '127.0.0.1' && !['data:', 'blob:'].includes(url.protocol), route => route.abort());
   const fixture = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true });
   const seeded = await fixture.frame.evaluate(async ids => {
     const vault = window.VildaVault, today = new Date();
@@ -82,6 +79,10 @@ async function close(dialog) {
   await expect(dialog).toHaveCount(0);
 }
 const row = (dialog, id) => dialog.locator('.vhome-reminders-full-entry').filter({ has: dialog.page().locator(`[data-note-id="${id}"]`) });
+async function chooseReminderAction(dialog, noteId, name) {
+  const detail = await openReminderDetail(dialog, noteId);
+  await detail.getByRole('button', {name, exact:true}).click();
+}
 const stored = (frame, id) => frame.evaluate(id => window.VildaVault.getPatientNote(id), id);
 async function failNextTopScopedRead(page) {
   await page.evaluate(() => {
@@ -168,7 +169,7 @@ test('selected patient: future matters, history, plans and new reminders stay sc
   await localQuery.fill('Fikcyjna A zaległa kontrola');
   await expect(dialog.locator('.vhome-reminders-full-entry')).toHaveCount(1);
   const beforeEdit = await stored(frame, notes.aPast);
-  await row(dialog, notes.aPast).getByRole('button', { name: 'Edytuj treść przypomnienia', exact: true }).click();
+  await chooseReminderAction(dialog, notes.aPast, 'Edytuj treść przypomnienia');
   await expect(dialog).toHaveCount(0);
   const editor = frame.locator('#vhomePatientNoteDialog'); await expect(editor).toBeVisible();
   await expect(editor.locator('.vilda-patient-note-editor-overlay')).toBeVisible();
@@ -192,8 +193,14 @@ test('selected patient: future matters, history, plans and new reminders stay sc
     .some(note => note.title === 'Fikcyjna nowa sprawa tylko A'), ids.b)).toBe(false);
   await close(dialog); await expect(card.locator('.vhome-reminders-count')).toHaveText('5');
 
+  // In a patient chart the bell selects that person's reminders. The header
+  // search opens the independent account-wide workspace and its due list.
   await page.locator('#vildaRemindersBtn').click();
+  await expect(card).toBeVisible();
+  await expect(page.locator(DIALOG)).toHaveCount(0);
+  await page.locator('#vildaHeaderSearchBtn').click();
   const legacy = page.locator('dialog.vb22-modal'); await expect(legacy).toBeVisible();
+  await legacy.locator('.vb22-tabs [data-tab="active"]').click();
   await expect(legacy).not.toHaveClass(/vhome-reminders-dialog/);
   await expect(legacy.locator('[data-filter="all"] .vb22-count')).toHaveText('5');
   await expect(legacy.locator('.vb22-row:not(.vgs-row)')).toHaveCount(5);
@@ -214,7 +221,7 @@ test('selected patient: future matters, history, plans and new reminders stay sc
   expect((await card.boundingBox()).height).toBeLessThan(352);
   await card.screenshot({ path: test.info().outputPath('home-reminders-patient-mobile-card.png') });
   await open(page, card); const mobile = await boundedGeometry(page, DIALOG);
-  await row(dialog, notes.bPast).getByRole('button', { name: 'Oznacz jako wykonane', exact: true }).click();
+  await chooseReminderAction(dialog, notes.bPast, 'Oznacz jako wykonane');
   const outcome = page.locator(OUTCOME); await expect(outcome).toBeVisible();
   const child = await boundedGeometry(page, OUTCOME);
   for (const key of ['x', 'y', 'width', 'height']) expect(child[key]).toBeCloseTo(mobile[key], 0);
@@ -233,7 +240,7 @@ test('selected patient: stale actions cannot start a write and an already submit
   const { frame, ids, notes, card } = await setup(page);
   const beforeA = await stored(frame, notes.aPast), beforeB = await stored(frame, notes.bPast);
   let dialog = await open(page, card);
-  await row(dialog, notes.aPast).getByRole('button', { name: 'Oznacz jako wykonane', exact: true }).click();
+  await chooseReminderAction(dialog, notes.aPast, 'Oznacz jako wykonane');
   const outcome = page.locator(OUTCOME); await expect(outcome).toBeVisible();
   await outcome.getByLabel('Co zostało zrobione? (opcjonalnie)', { exact: true }).fill('Fikcyjny odrzucony stary formularz.');
   // Change just the ownership pointer and invoke the retained real submit in
@@ -254,7 +261,7 @@ test('selected patient: stale actions cannot start a write and an already submit
   await frame.evaluate(original => { sessionStorage.setItem('vildaCurrentPatientId', original); window.VildaHomeRemindersRuntime.refresh(); }, ids.a);
   await expect(card).toBeVisible(); await expect(card.locator('.vhome-reminders-count')).toHaveText('3');
   dialog = await open(page, card);
-  await row(dialog, notes.aPast).getByRole('button', { name: 'Oznacz jako wykonane', exact: true }).click();
+  await chooseReminderAction(dialog, notes.aPast, 'Oznacz jako wykonane');
   await expect(outcome).toBeVisible();
   await outcome.getByLabel('Co zostało zrobione? (opcjonalnie)', { exact: true }).fill('Fikcyjny przyjęty zapis wyłącznie dla A.');
   await page.evaluate(() => {
@@ -308,13 +315,13 @@ test('selected patient: late history, PRO revocation and lock dispose old patien
   await frame.evaluate(original => { sessionStorage.setItem('vildaCurrentPatientId', original); window.VildaHomeRemindersRuntime.refresh(); }, ids.b);
   await expect(card).toBeVisible(); await expect(card.locator('.vhome-reminders-count')).toHaveText('1');
   dialog = await open(page, card);
-  await row(dialog, notes.bPast).getByRole('button', { name: 'Oznacz jako wykonane', exact: true }).click();
+  await chooseReminderAction(dialog, notes.bPast, 'Oznacz jako wykonane');
   await expect(page.locator(OUTCOME)).toBeVisible();
   await frame.evaluate(() => window.VildaProAccess.setPlan('free'));
   await expect(page.locator(OUTCOME)).toHaveCount(0); await expect(dialog).toHaveCount(0); await expect(card).toBeHidden();
   await frame.evaluate(() => window.VildaProAccess.setPlan('pro', '2099-12-31T23:59:59.000Z'));
   await expect(card).toBeVisible(); dialog = await open(page, card);
-  await row(dialog, notes.bPast).getByRole('button', { name: 'Oznacz jako wykonane', exact: true }).click();
+  await chooseReminderAction(dialog, notes.bPast, 'Oznacz jako wykonane');
   await expect(page.locator(OUTCOME)).toBeVisible();
   const lockReports = [], lockWrites = [];
   await page.exposeFunction('__homeReminderLockReport', report => { lockReports.push(report); });
@@ -347,7 +354,7 @@ test('selected patient: late history, PRO revocation and lock dispose old patien
 
 test('selected patient: replacing an account closes an active editor before its retained action can write', async ({ page }) => {
   const { frame, notes, card } = await setup(page), dialog = await open(page, card);
-  await row(dialog, notes.aPast).getByRole('button', { name: 'Oznacz jako wykonane', exact: true }).click();
+  await chooseReminderAction(dialog, notes.aPast, 'Oznacz jako wykonane');
   await expect(page.locator(OUTCOME)).toBeVisible();
   await page.evaluate(() => {
     window.__homeOldAccountSubmit = document.querySelector('dialog.vb22-outcome button[type="submit"]');
@@ -428,11 +435,14 @@ test.describe('Poprzednia wersja z podglądem Workspace', () => {
     await page.addInitScript(() => { window.__VILDA_HOME_WORKSPACE_PREVIEW__ = true; });
     const { frame, ids } = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true });
     await loadPatient(frame, ids.a, 'restore');
+    await settled(frame);
+    await expect(frame.locator('#vhomeMainCards #remindersInline')).toHaveAttribute('data-home-reminders-presentation', 'true');
     const slots = frame.locator('#vhomeMainCards > *');
     await expect(slots).toHaveCount(4);
     expect(await slots.evaluateAll(nodes => nodes.map(node => node.id))).toEqual(['vhomeGrowthCard', 'vhomePatientCard', 'vhomeDietCard', 'remindersInline']);
     for (const box of await slots.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().height))) expect(box).toBeCloseTo(352, 0);
     const card = frame.locator('#vhomeMainCards #remindersInline .vhome-reminders-card');
+    await expect(card).toBeVisible();
     expect((await card.boundingBox()).height).toBeCloseTo(352, 0);
     expect((await card.locator('.vb22-head').boundingBox()).height).toBeCloseTo(80, 0);
     await expect(card.locator('.vb22-head button:visible')).toHaveCount(1);
@@ -446,9 +456,15 @@ test.describe('Poprzednia wersja z podglądem Workspace', () => {
     expect(Math.abs(compactGeometry.titleInset - 21)).toBeLessThanOrEqual(1);
     expect(Math.abs(compactGeometry.arrowInset - 21)).toBeLessThanOrEqual(1);
     await expect(card.getByRole('button', {name:'Wszystkie przypomnienia', exact:true})).toBeVisible();
+    await frame.evaluate(id => window.VildaVault.savePatientNote({patientId:id, category:'reminder-contact',
+      title:'Fikcyjne sprawdzenie poprzedniego widoku', body:'Zapis do próby poprzedniego układu.',
+      dueDateISO:new Date().toLocaleDateString('sv-SE')}), ids.a);
     await card.getByRole('button', {name:'Powiększ Przypomnienia', exact:true}).click();
     const dialog = page.locator(DIALOG);
     await expect(dialog.getByRole('tab')).toHaveText(['Do wykonania', 'Historia', 'Plany']);
+    const row = dialog.locator('.vhome-reminders-full-entry > .vhome-reminders-entry-open').first();
+    await expect(row).toBeVisible();
+    expect(Math.abs((await row.locator('.vb22-row-title').boundingBox()).x - (await row.boundingBox()).x)).toBeLessThanOrEqual(1);
     await dialog.getByRole('tab', {name:'Plany', exact:true}).click();
     await expect(dialog.locator('.vb22-care-host')).toBeVisible();
   });

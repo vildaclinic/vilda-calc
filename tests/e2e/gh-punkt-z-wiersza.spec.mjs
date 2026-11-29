@@ -1,7 +1,9 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { readyForPatient } from '../support/centile-live-fixture.mjs';
-import { otworzPomiaryWzrostu, wczytajWizyteWzrostowa } from '../support/gabinet-gh-wzrost.mjs';
+import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
+import { patientRecord, saveVisit } from '../support/visit-identity-fixture.mjs';
+import { otworzPomiaryWzrostu, przyciskPunktuGh, wczytajWizyteWzrostowa } from '../support/gabinet-gh-wzrost.mjs';
 
 // P-GH-PUNKT-Z-WIERSZA (D8). Karta „Zaawansowane obliczenia wzrostowe” na prawdziwym Start: przy wierszu ręcznym
 // przycisk „Zapisz jako punkt leczenia GH” (tylko gdy jest punkt Włączenia), panel pod wierszem, zapis przez
@@ -80,9 +82,10 @@ async function pacjentka(page, punkty = [P1, P2]) {
 // Dane zapisanej wizyty są takie same jak w przypadku ręcznego formularza.
 async function pomiaryWGabinecie(page, punkty = [P1, P2]) {
   const name = 'Fikcyjna Zofia';
+  const measuredAtISO = await page.evaluate(() => new Date().toISOString().slice(0, 10));
   await wczytajWizyteWzrostowa(page, {
     name,
-    user: { lastName: 'Fikcyjna', firstName: 'Zofia', age: 9, ageMonths: 6, sex: 'F', height: 131.2, weight: 30.4 },
+    user: { lastName: 'Fikcyjna', firstName: 'Zofia', age: 9, ageMonths: 6, sex: 'F', height: 131.2, weight: 30.4, measuredAtISO },
     advanced: { name, data: { name, sex: 'F', currentAgeMonths: 114, currentHeight: 131.2,
       currentWeight: 30.4, measurements: [{ ageMonths: 108, height: 128.6, weight: 29.1 }] } },
     ghTherapyPoints: punkty,
@@ -110,9 +113,47 @@ const lustra = (page) => page.evaluate(() => Array.from(document.querySelectorAl
   .filter((r) => r.getAttribute('data-locked') !== 'true' && r.querySelector('.intake-ageY') && r.querySelector('.intake-ageY').value !== '')
   .map((r) => `${r.getAttribute('data-gh-id') ? 'GH' : 'ręczny'} ${r.querySelector('.intake-ageY').value}/${r.querySelector('.intake-ageM').value}`).sort());
 
+async function sprawdzTrwaloscPunktu(page, dialog, lista) {
+  const patientId = await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'));
+  const stan = () => page.evaluate(id => window.VildaHomeEncounter.state(id), patientId);
+  const przed = await stan();
+  expect(przed.mode).toBe('edit');
+  await dialog.getByRole('button', { name: 'Anuluj', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  const zapis = await saveVisit(page, page, patientId);
+  expect(zapis.payload.ghTherapyPoints).toEqual(lista);
+  const odpowiadaPomiarowi = row => row.ageMonths === 108 && row.height === 128.6 && row.weight === 29.1;
+  expect(zapis.payload.advanced.data.measurements.filter(odpowiadaPomiarowi)).toHaveLength(0);
+  expect(zapis.payload.intake.history.filter(odpowiadaPomiarowi)).toHaveLength(1);
+
+  await page.reload({ waitUntil: 'load' });
+  await readyForPatient(page);
+  await openPatientOverview(page, patientId);
+  await openVisitAnalysis(page, 'restore', przed.visitId);
+  expect(await stan()).toMatchObject({
+    mode: 'edit', visitId: przed.visitId, snapshotId: przed.snapshotId, revision: przed.revision + 1,
+  });
+  const zapisPoF5 = (await patientRecord(page, patientId)).snapshots.filter(s => s.payload.visit?.visitId === przed.visitId);
+  expect(zapisPoF5).toHaveLength(1);
+  expect(zapisPoF5[0].payload).toEqual(zapis.payload);
+  const historia = ['GH 8/0', 'GH 8/6', 'GH 9/0'];
+  await expect.poll(() => modul(page)).toEqual(lista);
+  await expect.poll(() => wiersze(page)).toEqual(historia);
+  await expect.poll(() => lustra(page)).toEqual(historia);
+  const id = lista[2].id;
+  const wzrost = page.locator(`#advMeasurements [data-gh-id="${id}"]`);
+  const spozycie = page.locator(`#intakeMeasurements [data-gh-id="${id}"]`);
+  await expect(wzrost).toHaveCount(1);
+  await expect(spozycie).toHaveCount(1);
+  await expect(wzrost.locator('.adv-height')).toHaveValue('128.6');
+  await expect(wzrost.locator('.adv-weight')).toHaveValue('29.1');
+  await expect(spozycie.locator('.intake-ht')).toHaveValue('128.6');
+  await expect(spozycie.locator('.intake-wt')).toHaveValue('29.1');
+}
+
 for (const [opis, rozmiar] of [['desktop', { width: 1280, height: 900 }], ['telefon (390 px)', { width: 390, height: 844 }]]) {
   test(`wiersz ręczny → punkt leczenia GH: przycisk, panel, odmowa bez dawki, zapis i wiersz GH — ${opis}`, async ({ page }) => {
-    test.setTimeout(180_000);
+    test.setTimeout(opis === 'desktop' ? 360_000 : 180_000);
     await page.setViewportSize(rozmiar);
     const bledy = [];
     page.on('pageerror', (e) => bledy.push(String(e && e.message)));
@@ -175,6 +216,7 @@ for (const [opis, rozmiar] of [['desktop', { width: 1280, height: 900 }], ['tele
     await expect(page.locator(`#advMeasurements .measure-row[data-gh-id="${lista[2].id}"] .gh-z-wiersza-etykieta`)).toHaveText(ETYKIETA.continue);
     await expect(dodajPunkt).toHaveCount(0);
     await expect.poll(() => lustra(page)).toEqual(['GH 8/0', 'GH 8/6', 'GH 9/0']);
+    if (opis === 'desktop') await sprawdzTrwaloscPunktu(page, dialog, lista);
     expect(bledy, `pageerror:\n${bledy.join('\n')}`).toEqual([]);
   });
 }
@@ -587,13 +629,16 @@ test('powłoka: punkt zapisany z wiersza na Start jest w tabeli monitora w DocPr
   await expect(start.locator('#ghZWierszaStatus')).toHaveText(ZAPISANO);
   const id = (await start.evaluate(() => window.VildaPersistence.readModuleJSON('GH_THERAPY_POINTS', []))).at(-1).id;
 
-  await page.evaluate(() => window.VildaShell.navigate('docpro'));
+  await expect(dialog.getByRole('button', { name: 'Zobacz w DocPro', exact: true })).toHaveCount(3);
+  const source = await start.locator('#advMeasurements .measure-row').evaluateAll((rows, pointId) =>
+    rows.findIndex(row => row.dataset.ghId === String(pointId)), id);
+  expect(source).toBeGreaterThanOrEqual(0);
+  await (await przyciskPunktuGh(dialog, source)).click();
+  await dialog.getByRole('button', { name: 'Przejdź do DocPro', exact: true }).click();
+  await expect(page).toHaveURL(/#\/docpro$/);
   const docpro = await ramka('DocPro');
-  await docpro.waitForFunction(() => typeof window.refreshGHTherapyMonitor === 'function', null, { timeout: 30000 });
-  await page.waitForTimeout(2600);
-  await docpro.evaluate(() => window.refreshGHTherapyMonitor());
   await expect.poll(() => docpro.evaluate(() => Array.from(document.querySelectorAll('#ghTherapyTbody .edit-gh-pt-btn'))
-    .map((b) => b.getAttribute('data-id')))).toEqual([P1.id, P2.id, String(id)]);
+    .map((b) => b.getAttribute('data-id'))), { timeout: 30000 }).toEqual([P1.id, P2.id, String(id)]);
 });
 
 // Prawdziwa ścieżka powłoki (uwaga recenzji do #590): panel otwarty na Start, w DocPro lekarz wczytuje innego pacjenta

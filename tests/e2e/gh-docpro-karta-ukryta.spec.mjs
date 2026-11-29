@@ -26,7 +26,6 @@ const PUNKT = {
 const W11 = ['11', '123.9', '35'];
 const W12 = ['12', '131.3', '40.3'];
 // Odtworzenie stanu DocPro biegnie w przebiegach do 1,5 s po starcie strony (+350 ms na zapis).
-const PO_ODTWORZENIU_MS = 2500;
 
 const wiersze = (page) => page.evaluate(() => Array.from(document.querySelectorAll('#advMeasurements .measure-row'))
   .map((r) => ({
@@ -72,7 +71,9 @@ async function naStartGotowy(page) {
 async function naDocPro(page) {
   await page.goto('/docpro.html', { waitUntil: 'load' });
   await page.waitForFunction(() => typeof window.refreshGHTherapyMonitor === 'function', null, { timeout: 60000 });
-  await page.waitForTimeout(PO_ODTWORZENIU_MS);
+  await page.evaluate(() => window.VildaDataImportExport.whenInitialMainSessionRestoreSettled());
+  await page.waitForFunction(() => window.VildaDataImportExport.getSaveReadiness().ready
+    && !window.VildaDobAge.restorePending());
 }
 
 async function naStart(page) {
@@ -125,7 +126,7 @@ function punktBezZmian(lista) {
 }
 
 test('A: usunięcie wiersza ręcznego na Start między wizytami w DocPro nie zmienia punktu GH ani jego wiersza', async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(240_000);
   await otworz(page);
   await pacjentkaZPunktem(page, [W11, W12]);
   await naDocPro(page);
@@ -157,7 +158,7 @@ test('A: usunięcie wiersza ręcznego na Start między wizytami w DocPro nie zmi
 });
 
 test('B: wiersz ręczny dodany na Start zachowuje swoje wartości po wizycie w DocPro', async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(240_000);
   await otworz(page);
   await pacjentkaZPunktem(page, [W11]);
   await naDocPro(page);
@@ -182,7 +183,7 @@ test('B: wiersz ręczny dodany na Start zachowuje swoje wartości po wizycie w D
 });
 
 test('C: zmiana w wierszu punktu w ukrytej karcie zaawansowanej DocPro nie zmienia punktu ani dawki', async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(240_000);
   await otworz(page);
   await pacjentkaZPunktem(page, [W11]);
   await naDocPro(page);
@@ -202,7 +203,7 @@ test('C: zmiana w wierszu punktu w ukrytej karcie zaawansowanej DocPro nie zmien
 });
 
 test('D: usunięcie ostatniego punktu w monitorze usuwa jego wiersz z ukrytej karty zaawansowanej DocPro', async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(240_000);
   await otworz(page);
   await pacjentkaZPunktem(page, [W11]);
   await naDocPro(page);

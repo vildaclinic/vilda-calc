@@ -1,5 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
-import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
+import { openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { wczytajWizyteWzrostowa } from '../support/gabinet-gh-wzrost.mjs';
 
 // GROWTH-HV-UI6 — punkty terapii GH a tempo wzrastania po wczytaniu pacjenta (2026-09-10).
@@ -40,22 +40,6 @@ async function otworz(page) {
     HASLO,
   );
   await page.reload({ waitUntil: 'load' });
-  await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
-  await page.waitForFunction(
-    () => !document.documentElement.classList.contains('vilda-auth-locked'),
-  );
-  await page.waitForFunction(() => Boolean(window.VildaProAccess));
-  // Scenariusz dotyczy danych terapii, nie zakupu PRO. Karta wymaga jawnego
-  // trybu profesjonalnego; odblokowanie samego przycisku nie spełnia warunku.
-  await page.evaluate(() => {
-    window.VildaProAccess.hasAccess = () => true;
-    document.dispatchEvent(new CustomEvent('vildaProAccessChanged', { detail: { plan: 'pro' } }));
-    const tryb = document.getElementById('resultsModeToggle');
-    if (tryb && !tryb.checked) {
-      tryb.checked = true;
-      tryb.dispatchEvent(new Event('change', { bubbles: true }));
-    }
-  });
 }
 
 // Dziewczynka, 14 lat, 148,5 cm.
@@ -66,8 +50,9 @@ const PUNKT_GH = { id: 'gh-e2e-1', ageYears: 13, ageMonths: 1, height: 139.9, we
 
 async function policzPacjentke(page) {
   const name = 'Probna Alicja';
+  const measuredAtISO = await page.evaluate(() => new Date().toISOString().slice(0, 10));
   await wczytajWizyteWzrostowa(page, {
-    name, user: { lastName: 'Probna', firstName: 'Alicja', age: 14, ageMonths: 0, sex: 'F', height: 148.5, weight: 50.5 },
+    name, user: { measuredAtISO, lastName: 'Probna', firstName: 'Alicja', age: 14, ageMonths: 0, sex: 'F', height: 148.5, weight: 50.5 },
     advanced: { name, data: { name, sex: 'F', currentAgeMonths: 168, currentHeight: 148.5, currentWeight: 50.5,
       measurements: [{ ageMonths: 132, height: 123.9, weight: 35 }] } }, ghTherapyPoints: [PUNKT_GH],
   });
@@ -111,13 +96,15 @@ async function zapiszIOtworzKarte(page) {
     const state = window.VildaHomeEncounter.state(id);
     return state.mode === 'browse' && !state.busy;
   }, pid);
-  await openPatientOverview(page, pid);
+  await page.locator('#vhomeGabinetHeader').getByRole('tab', { name: 'Przegląd', exact: true }).click();
+  expect(await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(pid);
   const kafelek = page.locator('#vhomePatientOverview .vhv-tile');
   await expect(kafelek).toBeVisible();
   await expect(kafelek, 'kafelek Karty pacjenta niesie liczbę z punktu terapii').toContainText('+2,5');
 }
 
 test.describe('Punkty terapii GH wracają do historii po wczytaniu pacjenta', () => {
+  test.setTimeout(180000);
   test('„Odtwórz zapis”: tempo liczy się z punktu terapii, a nie sprzed trzech lat', async ({ page }) => {
     await otworz(page);
     await policzPacjentke(page);

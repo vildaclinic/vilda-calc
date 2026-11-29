@@ -471,6 +471,7 @@
     var error = element('p', 'vhome-dialog-error'); error.setAttribute('data-puberty-dialog-error', ''); error.setAttribute('role', 'alert');
     var warning = element('p', 'vhome-puberty-warning');
     warning.id = 'vhomePubertyDraftConflicts';
+    warning.hidden = true;
     warning.setAttribute('role', 'status');
     pubertyDraft.warning = warning;
     body.append(assessment, warning, error);

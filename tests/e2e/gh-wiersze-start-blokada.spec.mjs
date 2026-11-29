@@ -1,4 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { readyForPatient } from '../support/centile-live-fixture.mjs';
 import { otworzPomiaryWzrostu, wczytajWizyteWzrostowa } from '../support/gabinet-gh-wzrost.mjs';
 
 // P-GH-BLOKADA (U1, 2026-09-30). Wiersz punktu terapii GH w karcie „Zaawansowane obliczenia wzrostowe”
@@ -34,38 +35,21 @@ async function otworz(page) {
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
   await page.reload({ waitUntil: 'load' });
-  await gotowa(page);
 }
 
-async function gotowa(page) {
-  await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
-  await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
-  await page.waitForFunction(() => Boolean(window.VildaProAccess));
-  // Karta wymaga trybu profesjonalnego także po F5. Wymuszenie disabled=false
-  // na przycisku nie spełniało tego warunku: następne update chowało kartę.
-  // Dostęp testowy jak w historia-pomiarow-zwijanie.spec.mjs, bez usługi zewnętrznej.
-  await page.evaluate(() => {
-    window.VildaProAccess.hasAccess = () => true;
-    document.dispatchEvent(new CustomEvent('vildaProAccessChanged', { detail: { plan: 'pro' } }));
-    const tryb = document.getElementById('resultsModeToggle');
-    if (tryb && !tryb.checked) {
-      tryb.checked = true;
-      tryb.dispatchEvent(new Event('change', { bubbles: true }));
-    }
-  });
-}
 
 async function pacjentkaZPunktem(page) {
   const name = 'Probna Alicja';
+  const measuredAtISO = await page.evaluate(() => new Date().toISOString().slice(0, 10));
   await wczytajWizyteWzrostowa(page, {
-    name, user: { lastName: 'Probna', firstName: 'Alicja', age: 14, ageMonths: 0, sex: 'F', height: 148.5, weight: 50.5 },
+    name, user: { measuredAtISO, lastName: 'Probna', firstName: 'Alicja', age: 14, ageMonths: 0, sex: 'F', height: 148.5, weight: 50.5 },
     advanced: { name, data: { name, sex: 'F', currentAgeMonths: 168, currentHeight: 148.5,
       currentWeight: 50.5, measurements: [{ ageMonths: 132, height: 123.9, weight: 35 }] } },
     ghTherapyPoints: [PUNKT],
   });
-  await page.evaluate(() => window.importTherapyPointsToAdvancedGrowth());
-  await expect(wierszGhKarty(page)).toHaveCount(1);
-  await expect(lustroGh(page)).toHaveCount(1);
+  // The native restore imports the saved therapy point into both histories.
+  await expect(wierszGhKarty(page)).toHaveCount(1, { timeout: 20000 });
+  await expect(lustroGh(page)).toHaveCount(1, { timeout: 20000 });
 }
 
 const wierszGhKarty = (page) => page.locator(`#advMeasurements .measure-row[data-gh-id="${PUNKT.id}"]`);
@@ -156,7 +140,7 @@ test('C: po F5 karta, lustro w tabeli spożycia i punkt mają ten sam pomiar, a 
   expect(await wartosci(page)).toEqual({ karta: ['139.9', '45'], tabela: ['139.9', '45'], punkt: ['139.9', '45'] });
 
   await page.reload({ waitUntil: 'load' });
-  await gotowa(page);
+  await readyForPatient(page);
   await expect(wierszGhKarty(page)).toHaveCount(1, { timeout: 15000 });
   await expect(lustroGh(page)).toHaveCount(1, { timeout: 15000 });
   expect(await wartosci(page)).toEqual({ karta: ['139.9', '45'], tabela: ['139.9', '45'], punkt: ['139.9', '45'] });

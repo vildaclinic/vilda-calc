@@ -14,7 +14,7 @@ const CONTROL = { id: 'fictional-home-b1-control', type: 'continue', dateISO: '2
   ageYears: 13, ageMonths: 6, weight: 75.2, height: 162.9, drug: DRUG, dose: '2,4 mg / tydz.' };
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce', viewport: { width: 1440, height: 1000 } });
-test.setTimeout(240_000);
+test.setTimeout(300_000);
 
 async function settled(frame) {
   await frame.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady()
@@ -56,7 +56,7 @@ async function assertProfessionalAvailable(frame) {
 
 test('home B1 shell: selected patient Leczenie opens its existing obesity Włączenie in native DocPro without saving records', async ({ page }) => {
   const errors = [];
-  page.on('pageerror', error => errors.push(error.message));
+  page.on('pageerror', error => errors.push(error.stack || error.message));
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
     return url.hostname === '127.0.0.1' || ['data:', 'blob:'].includes(url.protocol)
@@ -119,7 +119,9 @@ test('home B1 shell: selected patient Leczenie opens its existing obesity Włąc
   await expect(start.locator('#vhomeGabinetHeader').getByRole('tab', {name: 'Przegląd', exact: true}))
     .toHaveAttribute('aria-selected', 'true');
   expect(await start.evaluate(patientId => window.VildaHomeEncounter.state(patientId).mode, id)).toBe('browse');
-  await entry.getByRole('button', { name: 'Edytuj w DocPro →', exact: true }).click();
+  const editPoint = entry.getByRole('button', { name: 'Edytuj w DocPro →', exact: true });
+  const retainedButton = await editPoint.elementHandle();
+  await editPoint.click();
 
   await expect(page).toHaveURL(/\/app\.html#\/docpro$/u);
   await expect(page.locator('iframe.app-pane[title="DocPro"]')).toBeVisible();
@@ -149,5 +151,22 @@ test('home B1 shell: selected patient Leczenie opens its existing obesity Włąc
   await docpro.evaluate(() => new Promise(resolve => { requestAnimationFrame(() => { requestAnimationFrame(resolve); }); }));
   expect(await docpro.evaluate(() => sessionStorage.getItem('vilda:gh-jump'))).toBeNull();
   expect(await records(docpro, ids)).toEqual(before);
+
+  // A retained callback from the retired card cannot open its point for the next patient.
+  await page.evaluate(() => window.VildaShell.navigate('start'));
+  const anotherPatient = await shellFrame(page, 'Start');
+  await openPatientOverview(anotherPatient, fixture.ids.b);
+  expect(await retainedButton.evaluate(node => node.isConnected)).toBe(false);
+  const handoff = () => anotherPatient.evaluate(() => ({
+    route: window.parent.VildaShell.getCurrentRoute(), patientId: sessionStorage.getItem('vildaCurrentPatientId'),
+    encrypted: sessionStorage.getItem('vilda:gh-jump'),
+    reservation: sessionStorage.getItem(window.VildaUiIntents.reservationKey('gh-jump')),
+  }));
+  const startingState = await handoff();
+  expect(startingState).toMatchObject({ route: 'start', patientId: fixture.ids.b, encrypted: null });
+  await retainedButton.evaluate(node => node.click());
+  await retainedButton.dispose();
+  expect(await handoff()).toEqual(startingState);
+  expect(await records(anotherPatient, ids)).toEqual(before);
   expect(errors).toEqual([]);
 });

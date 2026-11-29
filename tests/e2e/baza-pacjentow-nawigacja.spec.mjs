@@ -15,9 +15,10 @@ async function openDatabase(page, frame) {
 
 async function navigationIsAccessible(page, frame) {
   await expect(frame.locator('.pt-home')).toBeVisible();
-  await expect(frame.locator('.vilda-auth-card')).toHaveAttribute('role', 'region');
-  await expect(frame.locator('.vilda-auth-card')).not.toHaveAttribute('aria-modal', 'true');
-  await expect(frame.locator('.vilda-auth-brand')).toBeHidden();
+  const database = frame.locator('.vilda-auth-database');
+  await expect(database.locator('.vilda-auth-card')).toHaveAttribute('role', 'region');
+  await expect(database.locator('.vilda-auth-card')).not.toHaveAttribute('aria-modal', 'true');
+  await expect(database.locator('.vilda-auth-brand')).toBeHidden();
   if (frame === page) {
     await expect(page.locator('#mobileBottomDock')).toBeHidden();
     await expect(page.locator('#scrollTopBtn')).toBeHidden();
@@ -213,6 +214,8 @@ test('Start i ponowne otwarcie zachowują miejsce w Bazie tylko w tej samej odbl
 });
 
 test('desktop: nagłówki formularza pozostają pod Bazą, a pełne Przypomnienia nadal się otwierają', async ({ page }) => {
+  // Each width repeats the full directory, search and patient-card handoff.
+  test.setTimeout(240_000);
   await page.setViewportSize({ width: 1440, height: 1000 });
   const {ids} = await createFictionalVault(page);
   await openPatientReminders(page, ids.a);

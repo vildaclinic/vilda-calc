@@ -1124,8 +1124,8 @@
   "sha256": "41b71165f880cf5a5810da5629a86a6aef5b77471306e3e0719ef5073b5595c4"
  },
  "vilda_advanced_growth.js": {
-  "v": 83,
-  "sha256": "cf652e8545e537b57464bfebeff1463abc14ee6bc6ab52ab00b3fe8ebc430ff2"
+  "v": 84,
+  "sha256": "c34f1d2f96181c81dac0d72af1b3cdba86c9de2b9921cc659adc17818e1c0933"
  },
  "vilda_amh_age_reference.js": {
   "v": 1,
@@ -1169,7 +1169,7 @@
  },
  "vilda_auth_ui.js": {
   "v": 588,
-  "sha256": "3cdc38584835e7b2a0f9fbec3f5a9d4ea26aecd7eb9846329206c5c3dd9b61e8"
+  "sha256": "3b1da3508535f7abf945f78dff3b26e78346d4865530951711ebe72e0982adfd"
  },
  "vilda_b64_checklist.js": {
   "v": 2,
@@ -1293,7 +1293,7 @@
  },
  "vilda_chrome.js": {
   "v": 344,
-  "sha256": "7cd76ba0afbc1d8db11216b57a333e78bda7b02dbb214c5c3dac253abece2bb1"
+  "sha256": "6354147058dfc7496351a2c1a73e619e2ba1b3e0e45034a4be009085afb90480"
  },
  "vilda_clinical_crypto.js": {
   "v": 2,
@@ -1508,8 +1508,8 @@
   "sha256": "a392d978cea2fc9ee92bd758a376cb0eb17f34365244972fb0fb3f5ceb84d4a9"
  },
  "vilda_gh_punkt_z_wiersza.js": {
-  "v": 5,
-  "sha256": "e66b000de82af2921123ddb2b4ed608071922182cea8d531b37d44b8231a82b6"
+  "v": 6,
+  "sha256": "8f68fc710ab46f5f63d9468d38cb2b8f3d760b2b8a2fabd47bdc6860a22ae53d"
  },
  "vilda_gh_punkty.js": {
   "v": 7,
@@ -1593,7 +1593,7 @@
  },
  "vilda_home_gabinet.js": {
   "v": 24,
-  "sha256": "2dca8f78fb5253db633a905956a01b9b0e7d0509cfda3a7c73f2ec4ae6833f4a"
+  "sha256": "e6dffe1ed78c3f8fa3c63e79a2f6cdf14551de6c91f440f9101ff1788e2d3367"
  },
  "vilda_home_gabinet_quick.js": {
   "v": 1,
@@ -1737,7 +1737,7 @@
  },
  "vilda_home_workspace.js": {
   "v": 12,
-  "sha256": "0d41648aa13e46e77ac5ad0d0b61f4ce4fa84bd1b1c5345aeedcd7850e960f5e"
+  "sha256": "5efbec072ee135906c98d5e479d849a692269cc157d7e9dd8c7f065ac7b8727b"
  },
  "vilda_hormone_lifespan.css": {
   "v": 7,
@@ -2021,7 +2021,7 @@
  },
  "vilda_patients_list.js": {
   "v": 17,
-  "sha256": "e647f70dcd2de8081a33d13fea95b1ec085eec4da7c5c5935f3afcfc1b4dab43"
+  "sha256": "fef36612432e415fa97d7f0c121ffd1cff5451f5dee6ebc04c3a4b7ca0dea47a"
  },
  "vilda_perinatal_source.js": {
   "v": 5,
@@ -2108,8 +2108,8 @@
   "sha256": "13d7ef957c8659cc1492d17066aaa239f9da5e9a2572d427d37285807ab943f9"
  },
  "vilda_puberty_assessment_state.js": {
-  "v": 6,
-  "sha256": "b2d82020371fa5c517516f9a85705e002d9a74fcb2665d39702e6231e8e43284"
+  "v": 7,
+  "sha256": "b06945f1137cbf93e8912893e732d04a999b83a5d5a9a2a83a8e32439fbd53af"
  },
  "vilda_puberty_assessment_ui.css": {
   "v": 1,

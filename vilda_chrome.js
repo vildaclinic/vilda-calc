@@ -121,6 +121,9 @@ function Ch_homeGabinet(action,patientId){
   var context=Ch_saveContext(),win=context&&context.win;
   var gabinet=win&&win.__VILDA_HOME_GABINET_PREVIEW__===true&&win.VildaHomeGabinet;
   if(!gabinet||typeof gabinet[action]!=="function"||patientId&&win.sessionStorage.getItem("vildaCurrentPatientId")!==patientId)return false;
+  // The directory is an account-wide screen above the previous patient.
+  // Its header bell must open the account's reminders.
+  if(action==="openReminders"&&context.doc.querySelector(".vilda-auth-root.vilda-auth-database")?.getClientRects().length)return false;
   if(gabinet[action]()===true)return true;
   // A native editor can refuse to leave. Keep its sheet and pending fields.
   if(action==="showStart")return !!context.doc.querySelector("[data-vhome-screen]");

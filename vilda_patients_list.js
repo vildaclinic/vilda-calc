@@ -3378,7 +3378,7 @@
       if (scroll.querySelector('.pt-loading')) return;
       restoreScroll = null; restoreAnchor = null; restoreRowFocus = null;
       const schedule = win.requestAnimationFrame || ((callback) => win.setTimeout(callback, 0));
-      schedule(() => {
+      function restore() {
         // A newer query, list selection or refresh owns the scroll position.
         // An older frame must not reset a position chosen after that render.
         if (!guardedRead(sequence)) return;
@@ -3390,7 +3390,12 @@
           const focus = controls && controls[Math.min(Number(savedFocus.control) || 0, controls.length - 1)];
           if (focus) focus.focus({ preventScroll: true });
         }
-      });
+      }
+      // A restored, fully laid-out list can take its saved position immediately,
+      // including when its first animation frame is deferred after browser Back.
+      if (position > 0 && !rowWindow && scroll.clientHeight > 0 &&
+          scroll.scrollHeight - scroll.clientHeight >= position) restore();
+      else schedule(restore);
     }
     function closePicker(restoreFocus, keepDeferredRefresh) {
       if (!picker) return;

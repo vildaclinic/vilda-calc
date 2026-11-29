@@ -6,7 +6,7 @@
   const d = w.document;
   let root, main, header, entryHeader, landing, overview, analysis, picker, historyHost, historyView;
   let account = null, screen = 'start', target = null, section = 'antro';
-  let resumedPatient = null;
+  let resumedPatient = null, directoryReturn = null;
   let sequence = 0, selecting = false, frame = 0, pendingNote = null, pendingOfficeRecord = null;
   let rapid = null, rapidHeader, rapidDiagnosisField, entryView = 'launch';
   let registration = null, registrationHost;
@@ -107,7 +107,7 @@
   function headerState() {
     const status = w.VildaHomeEncounter.state(target);
     const shell = w.parent?.VildaShell, route = shell?.peekPatientReturnRoute?.();
-    const parentLabel = shell?.routes?.[route]?.title || 'Gabinet';
+    const parentLabel = shell?.routes?.[route]?.title || (directoryReturn ? 'Baza pacjentów' : 'Gabinet');
     const breadcrumb = header.querySelector('[data-start]');
     breadcrumb.querySelector('span').textContent = parentLabel;
     breadcrumb.setAttribute('aria-label', 'Wróć do: ' + parentLabel);
@@ -258,7 +258,7 @@
     const nextAccount = access();
     if (account !== nextAccount) {
       sequence++; selecting = false; pendingNote = pendingOfficeRecord = null; dismissHistory(); detach(true); clearRegistration(true); destroyPicker(); clearRapidUI(); entryView = 'launch';
-      target = null; screen = 'start'; section = 'antro'; account = nextAccount;
+      clearDirectoryReturn(); target = null; screen = 'start'; section = 'antro'; account = nextAccount;
       header.querySelector('h1').textContent = '';
       header.querySelector('.gb-identity-meta').textContent = '';
       header.querySelector('.gb-visit-context').hidden = true;
@@ -279,7 +279,7 @@
       resumedPatient = null;
     }
     if (target && !selecting && selected() !== target) {
-      dismissHistory(); detach(true); target = null; screen = 'start';
+      dismissHistory(); detach(true); clearDirectoryReturn(); target = null; screen = 'start';
     }
     if (pendingPatientAction && (screen !== 'overview' || historyView || !pendingPatientAction.isCurrent())) pendingPatientAction = null;
     root.hidden = false;
@@ -348,7 +348,7 @@
   }
   function showStart(view = 'launch') {
     if (!account || !leaveRapidIntake() || !detach(false)) return false;
-    clearRegistration(); resumedPatient = null;
+    clearRegistration(); resumedPatient = null; clearDirectoryReturn();
     entryView = view === 'office' ? 'office' : 'launch';
     if (picker) picker.showView(entryView);
     dismissHistory();
@@ -413,10 +413,43 @@
     }
     return true;
   }
+  function clearDirectoryReturn() {
+    const previous = directoryReturn;
+    directoryReturn = null;
+    previous?.history?.release();
+  }
+  function attachDirectoryReturn(id, reopen) {
+    if (target !== id || !owns(id) || typeof reopen !== 'function' || w.parent?.VildaShell?.peekPatientReturnRoute?.()) return;
+    clearDirectoryReturn();
+    const entry = {reopen};
+    directoryReturn = entry;
+    // Nested note and treatment editors keep their own Back entries above
+    // the chart. Browser Back and the breadcrumb return to the same list.
+    entry.history = w.VildaHomeDialogHistory.create({
+      isOpen: () => directoryReturn === entry && owns(id),
+      requestClose: closePatientCard
+    });
+    entry.history.enter();
+    headerState();
+  }
   function closePatientCard() {
+    const directory = directoryReturn;
     if (!showStart('office')) return false;
     const shell = w.parent?.VildaShell;
     if (shell?.peekPatientReturnRoute?.()) shell.returnFromPatientCard();
+    else if (directory) {
+      const closedAt = sequence;
+      const reopen = () => {
+        if (sequence === closedAt && !registration && !isRapidIntake() && !target && screen === 'start' && account === access() &&
+            (!w.frameElement?.classList.contains('app-pane') || shell?.getCurrentRoute() === 'start')) directory.reopen();
+      };
+      // A breadcrumb releases the chart's history entry asynchronously. If the
+      // directory registers its own Back entry first, that traversal closes it.
+      // Browser Back has already reached its destination when it calls us.
+      if (w.history.state?.vildaHomeDialogStack?.tokens?.includes(directory.history.token))
+        w.addEventListener('popstate', () => queueMicrotask(reopen), {capture:true, once:true});
+      else reopen();
+    }
     return true;
   }
   function showAnalysis() {
@@ -516,6 +549,7 @@
       }
       vault.assertSyncOperationSession(session);
       if (!current() || !owns(id)) return false;
+      clearDirectoryReturn();
       if (!showOverview(key === 'visits' ? 'antro' : key, options.focusNoteId)) return false;
       if (key === 'visits') return w.VildaHomeEncounter.history(id, patientName());
       return true;
@@ -930,7 +964,7 @@
   w.VildaHomeGabinet = Object.freeze({
     isAvailable: () => Boolean(access()),
     isRapidIntake, hasRapidDraft, leaveRapidIntake, saveRapid, rapidDiagnosis,
-    capturePatientScreen,
+    capturePatientScreen, attachDirectoryReturn,
     showStart, showAnalysis, selectPatient, openPatient, prepareLabEntry, visitMeasurementsReadOnly, openVisitHistory, openOverview: (key = 'antro') => showOverview(key),
     openReminders: () => screen !== 'start' && showOverview('reminders'),
     captureVisitBinding: patientId => screen !== 'start' && target === patientId && owns(patientId)

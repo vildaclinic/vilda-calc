@@ -2,6 +2,7 @@
 // All Vault records are created in the fixture's disposable fictional account.
 import { expect, test } from '@playwright/test';
 import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
+import { choosePatient } from '../support/gabinet-patient-fixture.mjs';
 import { createFictionalVault, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { zapiszHistorie } from '../support/lab-historia-dane.mjs';
 
@@ -44,7 +45,7 @@ async function setup(page, { shell = false, formerCard = false } = {}) {
   }
   const fixture = await createFictionalVault(page, { shell, waitForAccountReadyBeforeReload: true });
   if (formerCard) await loadPatient(fixture.frame, fixture.ids.a, 'restore');
-  else await openPatientOverview(fixture.frame, fixture.ids.a);
+  else await choosePatient(fixture.frame, fixture.patients.a.user.firstName);
   await settled(fixture.frame);
   await fixture.frame.waitForFunction(() => Boolean(window.VildaHomePatient));
   await expect(fixture.frame.locator(CARD)).toBeVisible();
@@ -631,13 +632,13 @@ const nativeHistoryState = frame => frame.evaluate(() => {
     current: shell?.isAuthHistoryCurrent ? shell.isAuthHistoryCurrent(window) : history.state?.vildaNavSentinel === true,
     dialogs: document.querySelectorAll('.vhome-native-patient-card, .vilda-patient-note-editor-overlay').length };
 });
-async function noPatientDialogHistory(frame) {
+async function noPatientDialogHistory(frame, expectedNavigation = []) {
   await expect.poll(() => frame.evaluate(() => {
-    const home = history.state?.vildaHomeDialogStack?.tokens?.length || 0;
+    const home = history.state?.vildaHomeDialogStack?.tokens || [];
     const host = window.parent !== window ? window.parent : window;
     const native = host.VildaShell?.isAuthHistoryCurrent ? host.VildaShell.isAuthHistoryCurrent(window) : history.state?.vildaNavSentinel === true;
-    return home + (native ? 1 : 0);
-  })).toBe(0);
+    return {home, native};
+  })).toEqual({home: expectedNavigation, native: false});
 }
 
 // Chromium can traverse an iframe's joint-history entry without committing a
@@ -836,6 +837,7 @@ test('home patient: APP native Clcr details and edit/delete Cancel share the fra
   await page.goto('/app.html#/start', { waitUntil: 'load' });
   const frame = await shellFrame(page); await readyForPatient(frame); await settled(frame);
   await openPatientOverview(frame, initial.id); await refresh(frame);
+  const navigation = (await historyState(frame)).tokens;
   await expect.poll(() => frame.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(initial.id);
   // The actual calculator owns its dedicated carrier. Native P-CHIP-KLIRENS
   // acknowledges it into MainSession; establish that canonical fixture before
@@ -910,7 +912,7 @@ test('home patient: APP native Clcr details and edit/delete Cancel share the fra
   await table.locator(rowSelector).click();
   await expect.poll(() => frame.evaluate(() => window.__patientClcrRead.entered)).toBeGreaterThan(0);
   await frame.evaluate(() => window.VildaHomePatient.close(true, false));
-  await expect(frame.locator('.clcr-result-dialogs')).toHaveCount(0); await noPatientDialogHistory(frame);
+  await expect(frame.locator('.clcr-result-dialogs')).toHaveCount(0); await noPatientDialogHistory(frame, navigation);
   await openPatientOverview(frame, initial.ids.b); await settled(frame);
   await frame.evaluate(async () => {
     const gate = window.__patientClcrRead; gate.release(); await gate.completed;

@@ -1,7 +1,6 @@
-import { showRestoredAnalysis } from '../support/gabinet-patient-fixture.mjs';
 import { expect, test } from '@playwright/test';
 import { createFictionalVault, fictionalPatient, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
-import { prepareGabinet, choosePatient } from '../support/gabinet-patient-fixture.mjs';
+import { prepareGabinet, choosePatient, showRestoredAnalysis } from '../support/gabinet-patient-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { orientacja, wygenerujPdf } from '../support/siatka-poziomo.mjs';
 
@@ -499,7 +498,14 @@ test('home diet: restoring, changing the owner and locking invalidate stale assu
 });
 
 for (const { title, patient, ds } of [
-  { title: 'normal adult', patient: fictionalPatient({ firstName: 'Norma', age: 35, sex: 'F', height: 165, weight: 60 }), ds: false },
+  { title: 'normal adult', patient: (() => {
+    const patient = fictionalPatient({ firstName: 'Norma', age: 35, sex: 'F', height: 165, weight: 60 });
+    patient.intake = { history: [
+      {ageMonths: 408, ageYears: 34, height: 165, weight: 58},
+      {ageMonths: 414, ageYears: 34.5, height: 165, weight: 59},
+    ] };
+    return patient;
+  })(), ds: false },
   { title: 'DS patient at 19 years 3 months', patient: (() => {
     const p = fictionalPatient({ firstName: 'Daria', age: 19, sex: 'F', height: 150, weight: 68 });
     p.user.ageMonths = 3; p.user.measuredAtISO = '2026-09-17'; p.advanced.data.currentAgeMonths = 231;

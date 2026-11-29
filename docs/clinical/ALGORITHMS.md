@@ -22964,6 +22964,19 @@ wiersz ręczny 9 l. 0 mies., 128,6 cm, 29,1 kg):
   okno blokady mostka i F5; punkt w tabeli monitora w DocPro po przejściu w powłoce; `VildaGhProgramyDane` = pole
   „Program” karty i preparaty programu w formularzu wstecznym monitora.
 
+**Konwersja po ponownym otwarciu wizyty w Gabinecie (2026-11-29).** Przy zapisie punktu GH z ręcznego
+pomiaru moduł sprawdza identyfikator pary w tabelach wzrostu i spożycia. Gdy identyfikatora brakuje,
+wywołuje zwykłe parowanie tych tabel przed usunięciem wiersza źródłowego. Pozostawiony wcześniej wiersz
+tabeli spożycia mógł odtworzyć ręczny pomiar i zatrzymać dialog na potwierdzaniu zapisu. Parowanie
+zachowuje odrębność historii zapisanych niezależnie.
+
+W teście `gh-punkt-z-wiersza.spec.mjs` fikcyjna Zofia ma dwa wcześniejsze punkty leczenia.
+Z ręcznego pomiaru w wieku 9 lat (128,6 cm, 29,1 kg) lekarz zapisuje Kontynuację z dawką 0,9 mg/dobę.
+Panel pokazuje 0,031 mg/kg/dobę. Po zapisaniu wizyty i ponownym otwarciu tej samej rewizji po F5
+sejf zawiera jeden nowy punkt i oba wcześniejsze. Tabele wzrostu i spożycia pokazują po jednym
+punkcie z tym samym identyfikatorem, wiekiem, wzrostem i masą. W historii wzrostu nie powstaje
+drugi, ręczny wpis dla tego pomiaru.
+
 **Wersje.** Nowe pliki z `?v=1` w `index.html` i w precache (wpisane ręcznie, jak nowy plik w AGENTS § 6);
 `SW_VERSION` 1.1.193 → 1.1.194 (+ pin w `tests/unit/klirens-ui-model.test.mjs`) i `tests/fixtures/wersje-zasobow.json` —
 `npm run podbij-wersje` względem `audyt` `aa424f0` (po scaleniu #583, które zajęło 1.1.193).

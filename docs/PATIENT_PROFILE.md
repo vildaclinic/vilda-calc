@@ -1,6 +1,6 @@
 # Niezależna kartoteka pacjenta
 
-Edycja kartoteki w podglądzie nowego Gabinetu zapisuje niezmienną rewizję
+Edycja kartoteki w Gabinecie zapisuje niezmienną rewizję
 `prf-<UUID>` w magazynie `patientNotes`. Dane `profileContext` są częścią
 zaszyfrowanego `bodyCipher`. Zapisane wizyty zachowują bajty swoich danych,
 daty pomiarów, wyniki i identyfikatory.
@@ -17,7 +17,7 @@ i historia wzrastania należą do zapisanej wizyty.
 
 ## Odczyt i edycja
 
-W podglądzie `getPatient(id).profile` udostępnia stan `legacy`, `ready`,
+Przy włączonym Gabinecie `getPatient(id).profile` udostępnia stan `legacy`, `ready`,
 `conflict`, `unsupported` albo `incomplete`. Wynik obejmuje dane, identyfikator
 bieżącej rewizji, historię z datami utworzenia oraz informację o dostępności
 edycji. Pierwszy odczyt starszej kartoteki korzysta z najnowszej klinicznie

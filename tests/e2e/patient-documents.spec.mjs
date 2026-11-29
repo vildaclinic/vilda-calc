@@ -1,5 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { createFictionalVault, fictionalPatient, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { openAnonymousForm } from '../support/gabinet-visit-navigation.mjs';
 import { openPatientDocuments, closePatientDocuments, selectDocumentSection, DOCUMENTS_BUTTON, DOCUMENTS_DIALOG, DOCUMENTS_COPY } from '../support/patient-documents-ui.mjs';
 
 // Real forms, source data, native report availability and real patient switching.
@@ -41,8 +42,7 @@ async function open(page, route = 'index', { shell = false } = {}) {
 }
 
 async function fillDraft(frame, { age = 12, height = 155, weight = 44 } = {}) {
-  const rapid = frame.locator('#vhomeGabinetStart [data-entry="rapid"]');
-  if (await rapid.isVisible()) await rapid.click();
+  await openAnonymousForm(frame);
   await frame.locator('#sex').selectOption('F');
   await frame.locator('#age').fill(String(age));
   await frame.locator('#ageMonths').fill('0');

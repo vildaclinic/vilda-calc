@@ -418,7 +418,7 @@ for (const width of [390, 1440]) {
     const before = await analysis.innerText();
     expect(before.length).toBeGreaterThan(50);
     await dialog.getByRole('button', { name: 'Zamknij zaawansowane obliczenia wzrostowe' }).click();
-    await expect(open).toBeFocused();
+    await expect(page.locator('#vhomeGrowthExpand')).toBeFocused();
     await open.click();
     expect(await widocznePomiary(dialog)).toEqual(expected);
     await dialog.getByRole('tab', { name: 'Analiza', exact: true }).click();

@@ -98,8 +98,8 @@ for (const shell of [false, true]) for (const route of LAYOUT_ROUTES) {
       await expect(owner.locator('#vhomeGabinetAnalysisTab')).toHaveAttribute('aria-selected', 'true');
       await expect(owner.locator('#weight')).toHaveValue('46');
       const growth = owner.locator('#vhomeGrowthExpand');
-      if (await growth.isVisible()) await growth.click();
-      const report = owner.getByRole('button', { name: 'Generuj siatki', exact: true });
+      await growth.click();
+      const report = owner.getByRole('region', { name: 'Siatki i raport', exact: true }).getByRole('button', { name: 'Generuj siatki', exact: true });
       await report.click();
       await expect(owner.locator('#vhomeGrowthChartsDialog')).toBeVisible();
       await owner.locator('#vhomeGrowthChartsDialog').getByRole('button', { name: /Anuluj|Zamknij/ }).first().click();
@@ -113,7 +113,7 @@ for (const shell of [false, true]) for (const route of LAYOUT_ROUTES) {
       await expect(patientCard).toBeVisible();
       await expect(patientOwner.locator('#vhomeGabinetHeader')).toContainText('Antoni');
       await expect.poll(() => patientOwner.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
-      const notes = patientCard.getByRole('button', { name: 'Notatki', exact: true });
+      const notes = patientCard.getByRole('tab', { name: 'Notatki', exact: true });
       await notes.scrollIntoViewIfNeeded();
       await expect.poll(() => notes.evaluate(node => {
         const r = node.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;

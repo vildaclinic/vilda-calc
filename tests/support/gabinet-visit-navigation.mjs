@@ -1,6 +1,14 @@
 import { expect } from '@playwright/test';
 import { visibleChromeMenu } from './chrome-menu-fixture.mjs';
 
+export async function openAnonymousForm(frame) {
+  const needsEntry = await frame.evaluate(() =>
+    window.VildaHomeGabinet?.isAvailable() && !window.VildaHomeGabinet.isRapidIntake());
+  if (!needsEntry) return;
+  await frame.locator('#vhomeGabinetStart [data-entry="rapid"]').click();
+  await expect(frame.locator('#gbRapidTitle')).toBeVisible();
+}
+
 // Use the same directory on the landing page and in the shell. Two patients
 // can have the same name, so select the directory row by its stored identity.
 export async function openPatientOverview(frame, patientId, { beforeSelect, directoryAlreadyOpen = false } = {}) {
@@ -86,13 +94,13 @@ export async function openVisitAnalysis(frame, choice, visitId) {
     return !encounter.busy && encounter.mode === mode && encounter.visitId &&
       (!visitId || encounter.visitId === visitId) ? 'analysis' : false;
   };
-  if (await (await frame.waitForFunction(ready, requested)).jsonValue() === 'guard') {
+  if (await (await frame.waitForFunction(ready, requested, { timeout: 45000 })).jsonValue() === 'guard') {
     const guard = frame.getByRole('dialog', { name: 'Zapisać zmiany w otwartej wizycie?' });
     const snapshots = () => frame.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots, patientId);
     const before = await snapshots();
     await guard.getByRole('button', { name: 'Odrzuć zmiany i przejdź dalej', exact: true }).click();
     await expect(guard).toBeHidden();
-    await frame.waitForFunction(ready, requested);
+    await frame.waitForFunction(ready, requested, { timeout: 45000 });
     expect(await snapshots()).toEqual(before);
   }
   await header.getByRole('tab', { name: 'Analiza', exact: true }).click();

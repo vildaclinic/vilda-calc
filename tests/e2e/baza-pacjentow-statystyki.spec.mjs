@@ -140,13 +140,10 @@ test('Gabinet: grupa ze Statystyk otwiera Przegląd, Analizę i Historię bez zm
   await expect(analysis).toHaveAttribute('aria-selected', 'true');
   expect(await records()).toEqual(before);
 
-  await header.getByRole('button', { name: 'Wróć do: Gabinet', exact: true }).click();
-  await (await visibleChromeMenu(page)).getByRole('button', { name: 'Baza pacjentów', exact: true }).click();
+  await header.getByRole('button', { name: 'Wróć do: Baza pacjentów', exact: true }).click();
   frame = await shellFrame(page);
   database = frame.locator(BAZA);
   await expect(database).toBeVisible();
-  await otworzStatystyki(database);
-  await database.locator('.pt-stat-band[data-band="6-9"]').click();
   await expect(database.locator('.pt-groupbar .lt')).toHaveText(group);
   expect(await database.locator('.pt-row').evaluateAll(rows => rows.map(row => row.dataset.patientId).sort()))
     .toEqual([ids.c, ids.h].sort());

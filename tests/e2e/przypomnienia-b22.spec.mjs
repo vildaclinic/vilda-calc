@@ -201,6 +201,9 @@ test('an actual IndexedDB child-write failure rolls back the parent and permits 
 });
 
 test('an agreed appointment date is kept at the patient separately from the reminder date', async ({ page }) => {
+  // The current route opens the selected visit and decrypts its embedded
+  // patient chart after creating the appointment in the account-wide dialog.
+  test.setTimeout(180_000);
   const { ids } = await setup(page); await open(page); await page.locator(DIALOG).getByRole('button', { name: 'Dodaj przypomnienie', exact: true }).click();
   await choosePatient(page, ids.a);
   await page.locator(DIALOG).getByLabel('Rodzaj przypomnienia').selectOption('reminder-exam');

@@ -25,6 +25,11 @@ Jeśli dostęp PRO wygaśnie w trakcie wpisywania pomiaru, aplikacja zachowa
 wpisane wartości na ekranie. Lekarz sam wybierze moment przejścia do kalkulatora
 podstawowego.
 
+W Karcie pacjenta dzwonek otwiera przypomnienia wybranej osoby. Na ekranie
+Gabinetu i w Bazie pacjentów otwiera przypomnienia całego konta. Przycisk
+„Szukaj” w nagłówku pozwala przeszukać wszystkie kartoteki również podczas
+przeglądania pojedynczej osoby.
+
 Jeśli lekarz korzysta z kilku urządzeń, na każdym przyjmuje aktualizację
 przez baner. W okresie przejściowym starsza aplikacja pokazuje nazwisko
 z zapisu wizyty. Gabinet wyświetla aktualną kartotekę, a przy różnicy

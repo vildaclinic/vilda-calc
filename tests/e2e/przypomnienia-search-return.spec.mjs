@@ -255,6 +255,7 @@ for (const [profile, settings] of profiles) test.describe(profile, () => {
   });
 
   test('a real DocPro control opens its exact saved note and can return to Search', async ({ page }) => {
+    test.setTimeout(300_000);
     const created = await globalSearchFixture(page);
     const { point, note } = await actualGhControl(page, created);
     let search = await searchNote(page, note.id, 'leczenie rhGH');

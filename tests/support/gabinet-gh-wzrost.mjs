@@ -5,6 +5,15 @@ export async function wczytajWizyteWzrostowa(frame, payload) {
   await readyForPatient(frame);
   const id = await frame.evaluate(async data => (await window.VildaVault.savePatient(data, { dedup: false })).patientId, payload);
   await loadPatient(frame, id, 'restore');
+  await frame.waitForFunction(id => {
+    const encounter = window.VildaHomeEncounter.state(id);
+    return encounter.mode === 'edit' && !encounter.busy && sessionStorage.getItem('vildaCurrentPatientId') === id
+      && window.VildaSaveStatusIndicator.getCurrentDecision().ready
+      && !window.VildaDataImportExport.getPatientLoadPresentation()
+      && !window.VildaDataImportExport.isMainSessionRestorePending()
+      && !window.VildaPersistence.isAutosaveSuppressed() && !window.VildaDobAge.restorePending()
+      && !window.__vildaSuspendIntakeUserReset && Number(window.__vildaLoadInFlightUntil || 0) <= Date.now();
+  }, id);
   await expect(frame.locator('#vhomeGrowthCard')).toBeVisible();
   return id;
 }

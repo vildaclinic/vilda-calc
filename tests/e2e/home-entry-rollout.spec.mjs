@@ -1,19 +1,33 @@
 import { expect, test } from '@playwright/test';
 import { createFictionalVault, shellFrame } from '../support/centile-live-fixture.mjs';
 import { homeRolloutServer } from '../support/home-rollout-server.mjs';
+import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
+import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
 
 test.use({ serviceWorkers: 'allow', reducedMotion: 'reduce' });
 test.setTimeout(540_000);
 
+async function expectDocumentMode(owner, enabled) {
+  await expect.poll(() => owner.evaluate(() => [
+    window.__VILDA_HOME_WORKSPACE_PREVIEW__ === true,
+    window.__VILDA_HOME_GABINET_PREVIEW__ === true,
+  ])).toEqual([enabled, enabled]);
+}
+
 async function expectMode(page, enabled) {
   const start = await shellFrame(page);
-  for (const owner of [page, start]) {
-    await expect.poll(() => owner.evaluate(() => [
-      window.__VILDA_HOME_WORKSPACE_PREVIEW__ === true,
-      window.__VILDA_HOME_GABINET_PREVIEW__ === true,
-    ])).toEqual([enabled, enabled]);
-  }
+  await expectDocumentMode(page, enabled);
+  await expectDocumentMode(start, enabled);
   return start;
+}
+
+async function selectTool(page, href, title) {
+  const menu = await visibleChromeMenu(page);
+  const link = menu.locator(`a[href="${href}"]`);
+  if (!await link.isVisible()) await menu.locator('.chrome-menu-calculators-toggle').click();
+  await link.click();
+  await expect(page.locator(`iframe.app-pane[title="${title}"]`)).toBeVisible();
+  return shellFrame(page, title);
 }
 
 async function acceptUpdate(page, current) {
@@ -37,8 +51,8 @@ async function records(owner, ids) {
 // existing local-plan mode. A new document restores the production verifier,
 // so select that fixture mode again once its real vault is open. The plan,
 // its expiry, the clinical records and the rollout flags remain owned by the app.
-async function useSavedFixturePlan(page, start) {
-  for (const owner of [page, start]) {
+async function useSavedFixturePlan(...owners) {
+  for (const owner of owners) {
     await owner.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady());
     const active = await owner.evaluate(() => {
       const access = window.VildaProAccess;
@@ -75,6 +89,25 @@ test('published PR1 → accepted Gabinet → offline → accepted rollback keeps
     await useSavedFixturePlan(page, offline);
     expect(await records(offline, ids)).toEqual(saved);
     await expect(offline.locator('#vhomeGabinetStart [data-entry="office"]')).toBeVisible({ timeout: 30_000 });
+    await openPatientOverview(offline, fixture.ids.a);
+    await expect(offline.locator('#vhomeGabinetHeader h1')).toContainText('Antoni');
+    expect(await records(offline, ids)).toEqual(saved);
+
+    const docpro = await selectTool(page, 'docpro.html', 'DocPro');
+    await expectDocumentMode(docpro, true);
+    await expect(docpro.locator('script[data-vilda-home-worker]')).toHaveCount(1);
+    await useSavedFixturePlan(docpro);
+    await docpro.locator('#professionalConfirmBtn').click();
+    await expect(docpro.locator('#height')).toBeVisible();
+    expect(await records(docpro, ids)).toEqual(saved);
+
+    const renal = await selectTool(page, 'kalkulator-klirens.html', 'Kalkulator klirensu');
+    await expectDocumentMode(renal, true);
+    await expect(renal.locator('script[data-vilda-home-worker]')).toHaveCount(1);
+    await expect(renal.locator('#clcrActivePanel')).toBeVisible();
+    expect(await records(renal, ids)).toEqual(saved);
+    await selectTool(page, 'index.html', 'Start');
+    await expectMode(page, true);
     server.deployPrevious();
     server.setOnline(true);
     const previous = await acceptUpdate(page, true);

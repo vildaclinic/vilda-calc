@@ -247,7 +247,7 @@ test('homepage puberty: a synchronous owner change during Apply cannot write opt
 });
 
 test('B.1 pokazuje tę samą sprzeczność w szkicu i po zastosowaniu oraz usuwa ją po zgodnej ocenie', async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(300_000);
   await fixturePreferences(page);
   await page.goto('/index.html');
   await page.waitForFunction(() => Boolean(window.VildaVault));

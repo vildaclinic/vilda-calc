@@ -1,6 +1,7 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { writeFile } from 'node:fs/promises';
 import { createFictionalVault, fictionalPatient, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { openAnonymousForm } from '../support/gabinet-visit-navigation.mjs';
 
 // Real form, summary, reference models and chart controller. All records belong
 // to a new synthetic vault in this test's disposable browser profile.
@@ -82,6 +83,7 @@ async function chooseSource(page, source) {
 }
 
 async function fillDraft(page, { height = 155, weight = 44 } = {}) {
+  await openAnonymousForm(page);
   await page.locator('#sex').selectOption('F');
   await page.locator('#age').fill('12');
   await page.locator('#ageMonths').fill('0');

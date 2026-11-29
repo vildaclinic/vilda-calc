@@ -65,8 +65,10 @@ w dwóch PR-ach.
 Nowy interfejs uruchamiają dwa przełączniki: `window.__VILDA_HOME_WORKSPACE_PREVIEW__ === true`
 i `window.__VILDA_HOME_GABINET_PREVIEW__ === true`. W PR 2 pierwszy skrypt
 w każdym z 22 dokumentów ustala wspólny tryb przed załadowaniem aplikacji.
-Pierwsze wejście otwiera nowy widok. Zainstalowana aplikacja używa wersji
-zaakceptowanej przez baner aktualizacji. Ramka zachowuje tryb otwartej powłoki.
+Przy pierwszym wejściu odblokowane konto PRO udostępnia Gabinet. Gość i konto
+podstawowe korzystają z dotychczasowego kalkulatora. Zainstalowana aplikacja
+używa wersji zaakceptowanej przez baner aktualizacji. Ramka zachowuje tryb
+otwartej powłoki.
 
 Kolejność ma powód. Zainstalowane aplikacje aktualizują się w różnym czasie, a nowy
 tryb zapisuje rekordy, które synchronizują się między urządzeniami (kartoteka,

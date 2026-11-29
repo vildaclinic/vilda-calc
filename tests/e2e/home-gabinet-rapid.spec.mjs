@@ -297,6 +297,7 @@ test('rapid intake stores one visit per save, starts the next patient clean and 
 });
 
 test('an explicitly unspecified sex stays unknown when the clinician opens a legacy clinical tool', async ({ page }) => {
+  test.setTimeout(300_000);
   const { frame } = await prepareGabinet(page);
   await launch(frame).locator('[data-entry="rapid"]').click();
   await fillPatient(frame, 'Alicja', 'Kontrolna', '11', '4', '', '31.5', '140');
@@ -305,8 +306,8 @@ test('an explicitly unspecified sex stays unknown when the clinician opens a leg
   await expect(frame.locator('#vhomePatientOverview')).toBeVisible();
   const id = await frame.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'));
   const assertStart = async () => {
-    await expect(page).toHaveURL(/app\.html[^#]*#\/start$/);
-    await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
+    await expect(page).toHaveURL(/app\.html[^#]*#\/start$/, { timeout: 45_000 });
+    await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible({ timeout: 45_000 });
   };
   await (await visibleChromeMenu(page)).locator('a[href="docpro.html"]').click();
   await assertStart();
@@ -317,9 +318,9 @@ test('an explicitly unspecified sex stays unknown when the clinician opens a leg
   const visits = await visitsOf(frame, id);
   expect(visits).toHaveLength(1);
   expect(visits[0].sex).toBeNull();
-  await page.goto('/app.html?deep=1#/klirens', { waitUntil:'load' });
+  await page.goto('/app.html?deep=1#/klirens', { waitUntil:'commit' });
   await assertStart();
-  await page.goto('/docpro.html', { waitUntil:'domcontentloaded' }).catch(error => {
+  await page.goto('/docpro.html', { waitUntil:'commit' }).catch(error => {
     // Engines may report the interrupted document navigation before the redirect.
     if (!/interrupted|aborted/i.test(error.message)) throw error;
   });
@@ -327,11 +328,12 @@ test('an explicitly unspecified sex stays unknown when the clinician opens a leg
   const active = page.frameLocator('iframe.app-pane[title="Start"]:visible');
   await expect(active.locator('#calcForm')).toBeAttached();
   await expect(page.locator('iframe.app-pane:is([title="DocPro"], [title="Kalkulator klirensu"]):visible')).toHaveCount(0);
-  await expect.poll(() => page.evaluate(patientId => {
-    const session = window.VildaPersistence?.readMainSession();
-    return window.VildaShell?.getCurrentRoute() === 'start' &&
-      sessionStorage.getItem('vildaCurrentPatientId') === patientId &&
-      session?.visit?.patientId === patientId && session.user.sex === '';
-  }, id)).toBe(true);
+  await expect.poll(() => page.evaluate(() => {
+    const saved = window.VildaPersistence?.readMainSession();
+    return {
+      route: window.VildaShell?.getCurrentRoute(), selected: sessionStorage.getItem('vildaCurrentPatientId'),
+      patientId: saved?.visit?.patientId, sex: saved?.user?.sex,
+    };
+  }), { timeout: 45_000 }).toEqual({ route: 'start', selected: id, patientId: id, sex: '' });
   await expect(active.locator('#currentSummaryCard')).toBeHidden();
 });

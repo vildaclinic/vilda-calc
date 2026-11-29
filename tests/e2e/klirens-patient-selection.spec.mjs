@@ -241,7 +241,7 @@ test('saving a new patient from the same working form retains the pending ACR an
     patients: await Promise.all(ids.map(id => window.VildaVault.getPatient(id))),
     notes: await Promise.all(ids.map(id => window.VildaVault.listPatientNotesForPatient(id))),
   }), existingIds);
-  let calculator = await wpiszAnonimowyAcr(page);
+  await wpiszAnonimowyAcr(page);
   await page.evaluate(() => window.VildaShell.navigate('start', true));
   await start.locator('#lastName').fill('Fikcyjna');
   await start.locator('#firstName').fill('Pacjentka Nerkowa');
@@ -260,7 +260,7 @@ test('saving a new patient from the same working form retains the pending ACR an
   expect(existingIds).not.toContain(created.patientId);
   // No status-publication wait or extra flush before this immediate navigation.
   await goToCalculator(page);
-  calculator = await nativeShellFrame(page, 'Kalkulator klirensu');
+  const calculator = await nativeShellFrame(page, 'Kalkulator klirensu');
   await calculator.waitForFunction(() => Boolean(window.VildaVault && window.ClcrVisitSave)
     && document.readyState === 'complete');
   await expect(calculator.locator('#U_Alb')).toHaveValue('45');

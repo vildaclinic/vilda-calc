@@ -1,6 +1,7 @@
 import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { expect, test } from '@playwright/test';
-import { clinicalFingerprint, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { clinicalFingerprint, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
 import { GLOBAL_QUERY, SEARCH_WORKSPACE, globalSearchFixture, openGlobalSearch, queryGlobal, resultFor } from '../support/global-search-fixture.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
@@ -17,14 +18,19 @@ async function assertShield(surface) {
 
 test('Search covers all fictional patients, external people, future events, undated notes, descriptive results and care plans without changing the loaded patient', async ({ page }) => {
   const created = await globalSearchFixture(page);
-  await loadPatient(created.frame, created.ids.a, 'restore');
+  await openPatientOverview(created.frame, created.ids.a);
+  await expect.poll(() => created.frame.evaluate(id => ({
+    selected: sessionStorage.getItem('vildaCurrentPatientId'), mode: window.VildaHomeEncounter.state(id).mode,
+  }), created.ids.a)).toEqual({selected:created.ids.a, mode:'browse'});
   // Identity is ready before the legacy custom-fixes.js compatibility refresh:
   // its 3200 ms timer dispatches core-field changes even without interaction.
   // Finish that existing refresh before measuring read-only Search; compare the
   // complete raw fingerprint below, including derived intake and saved status.
   await page.waitForTimeout(4500);
   const before = await clinicalFingerprint(created.frame, created.ids.a);
-  const search = await openGlobalSearch(page);
+  await page.locator('#vildaHeaderSearchBtn').click();
+  const search = page.locator(SEARCH_WORKSPACE).locator('.vgs');
+  await expect(search).toBeVisible();
   await queryGlobal(search, 'NOWAK');
   await expect(search.locator('[data-search-id^="patient:"]')).toHaveCount(4);
   await expect(resultFor(search, 'patient', created.noMatters)).toBeVisible();

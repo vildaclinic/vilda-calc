@@ -1,5 +1,8 @@
 import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { expect, test } from '../support/test-czas.mjs';
+import { choosePatient } from '../support/gabinet-patient-fixture.mjs';
+import { openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
+import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { createFictionalVault, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { computeSga, reloadSavedSga, SGA_INPUT } from '../support/karta-pacjenta-sga.mjs';
 import { cancelNativeClear, lastCommit, observeRealSave, record, reference } from '../support/save-commit-reference-fixture.mjs';
@@ -131,28 +134,42 @@ async function bisphosState(owner) {
 const ENTERED_BISPHOS = { indication: 'osteoporoza', drug: 'zomikos', doseNumber: 'maintenance' };
 const OTHER_PATIENT_BISPHOS = { indication: 'crmo', drug: 'pamifos', doseNumber: 'subsequent' };
 
+async function prepareBisphosRecords(page, navigation) {
+  // Loading either real document and completing a patient restore in the
+  // other frame can outlast the limit for a single local form control.
+  page.setDefaultTimeout(60000);
+  await observeNativeMainWrites(page);
+  const fixture = await createFictionalVault(page, { shell: true });
+  if (navigation.startsWith('explicit')) await fixture.frame.evaluate(async ({ id, bisphos }) => {
+    const existing = await window.VildaVault.getPatient(id);
+    const payload = structuredClone(existing.snapshots[0].payload);
+    payload.bisphos = bisphos;
+    await window.VildaVault.savePatient(payload, { patientId: id, dedup: false });
+  }, { id: fixture.ids.b, bisphos: OTHER_PATIENT_BISPHOS });
+  const initialRecords = await vaultRecords(fixture.frame, fixture.ids);
+  return { fixture, initialRecords };
+}
+
+async function enterBisphosDraft(docpro) {
+  await docpro.locator('#toggleBisphos').click();
+  await docpro.locator('#bisphosIndication').selectOption(ENTERED_BISPHOS.indication);
+  await docpro.locator('#bisphosDrug').selectOption(ENTERED_BISPHOS.drug);
+  await docpro.locator('#bisphosDoseNumber').selectOption(ENTERED_BISPHOS.doseNumber);
+  await expect(docpro.locator('#bisphosResult')).toContainText('Zalecana dawka');
+}
+
+const previousDocPro = test.extend({ baseURL: withPreviousHomeRelease });
 for (const navigation of ['same patient', 'explicit Restore', 'explicit New', 'same patient immediate Save']) {
-  test(`DocPro selections: ${navigation} retains entered bisphosphonate settings in encrypted Start Save`, async ({ page }) => {
-    await observeNativeMainWrites(page);
-    const fixture = await createFictionalVault(page, { shell: true });
-    if (navigation.startsWith('explicit')) await fixture.frame.evaluate(async ({ id, bisphos }) => {
-      const existing = await window.VildaVault.getPatient(id);
-      const payload = structuredClone(existing.snapshots[0].payload);
-      payload.bisphos = bisphos;
-      await window.VildaVault.savePatient(payload, { patientId: id, dedup: false });
-    }, { id: fixture.ids.b, bisphos: OTHER_PATIENT_BISPHOS });
-    const initialRecords = await vaultRecords(fixture.frame, fixture.ids);
+  previousDocPro(`DocPro selections: ${navigation} retains entered bisphosphonate settings in encrypted Start Save`, async ({ page }) => {
+    test.slow(navigation.startsWith('explicit'), 'Obejmuje odczyty i zapis na dwóch pacjentach w obu dokumentach PR1.');
+    const {fixture, initialRecords} = await prepareBisphosRecords(page, navigation);
     await page.locator('a.sidebar-link[href="docpro.html"]').click();
     const docpro = await shellFrame(page, 'DocPro');
     await readyForPatient(docpro);
     const confirmation = docpro.locator('#professionalConfirmBtn');
     if (await confirmation.isVisible()) await confirmation.click();
     await loadPatient(docpro, fixture.ids.a, 'restore');
-    await docpro.locator('#toggleBisphos').click();
-    await docpro.locator('#bisphosIndication').selectOption(ENTERED_BISPHOS.indication);
-    await docpro.locator('#bisphosDrug').selectOption(ENTERED_BISPHOS.drug);
-    await docpro.locator('#bisphosDoseNumber').selectOption(ENTERED_BISPHOS.doseNumber);
-    await expect(docpro.locator('#bisphosResult')).toContainText('Zalecana dawka');
+    await enterBisphosDraft(docpro);
     await observeRealSave(docpro);
     const savedDocpro = await saveNative(docpro);
     expect(savedDocpro.snapshot.payload.bisphos).toEqual(ENTERED_BISPHOS);
@@ -225,6 +242,97 @@ for (const navigation of ['same patient', 'explicit Restore', 'explicit New', 's
       navigation, initialRecords, savedDocpro, savedRecords, beforeReference,
       writes: await start.evaluate(() => window.__producerMainWrites.writes), savedStart, finalRecords,
     }, null, 2) });
+  });
+}
+
+// In Gabinet, saving an edited consultation updates its selected revision.
+// Read back the real visit and vault record through the owning Start document,
+// including when DocPro handed the save to the history screen.
+async function saveBisphosVisit(owner, start, patientId) {
+  const before = await start.evaluate(id => window.VildaHomeEncounter.state(id), patientId);
+  expect(['edit', 'new']).toContain(before.mode);
+  expect(before.visitId).toBeTruthy();
+  await expect.poll(() => owner.evaluate(() => window.VildaDataImportExport.getSaveReadiness().ready)).toBe(true);
+  if (owner === start) {
+    const label = before.mode === 'edit' ? 'Zapisz zmiany' : 'Zapisz wizytę';
+    await start.locator('#vhomeGabinetHeader').getByRole('button', {name:label, exact:true}).click();
+  } else {
+    const menu = await visibleChromeMenu(start.page());
+    await menu.getByRole('button', {name:'Zapisz wizytę', exact:true}).click();
+  }
+  await expect.poll(() => start.evaluate(async ({id, before}) => {
+    const visits = await window.VildaVault.getPatientVisits(id);
+    const saved = visits.find(row => row.visitId === before.visitId);
+    return !!saved && (before.mode === 'new' || saved.rev === before.revision + 1);
+  }, {id:patientId, before}), {timeout:60000}).toBe(true);
+  const after = await start.evaluate(async ({patientId, visitId}) => {
+    const record = await window.VildaVault.getPatient(patientId);
+    const visits = await window.VildaVault.getPatientVisits(patientId);
+    const visit = visits.find(row => row.visitId === visitId);
+    return { record, visit, snapshot: record.snapshots.find(row => row.snapshotId === visit?.snapshotId) };
+  }, {patientId, visitId: before.visitId});
+  expect(after.visit).toBeTruthy();
+  if (before.mode === 'edit') {
+    expect(after.visit.snapshotId).toBe(before.snapshotId);
+    expect(after.visit.rev).toBe(before.revision + 1);
+  }
+  expect(after.snapshot.payload.bisphos).toEqual(ENTERED_BISPHOS);
+  expect(after.snapshot.payload.bisphosTherapyPoints).toEqual([]);
+  return after;
+}
+
+async function openBisphosVisit(start, firstName, choice) {
+  const menu = await visibleChromeMenu(start.page());
+  await menu.locator('a[href="index.html"]').click();
+  await choosePatient(start, firstName);
+  await openVisitAnalysis(start, choice);
+}
+
+for (const navigation of ['same patient', 'explicit Restore', 'explicit New', 'same patient immediate Save']) {
+  test(`Gabinet DocPro: ${navigation} preserves entered bisphosphonate settings on the exact visit`, async ({ page }) => {
+    test.slow(true, 'Runs two real saves and patient navigation between two encrypted browser documents.');
+    const {fixture, initialRecords: original} = await prepareBisphosRecords(page, navigation);
+    const {frame: start, ids} = fixture;
+    await choosePatient(start, 'Antoni');
+    await openVisitAnalysis(start, 'restore');
+    await page.locator('a.sidebar-link[href="docpro.html"]').click();
+    const docpro = await shellFrame(page, 'DocPro');
+    await readyForPatient(docpro);
+    const confirmation = docpro.locator('#professionalConfirmBtn');
+    if (await confirmation.isVisible()) await confirmation.click();
+    await enterBisphosDraft(docpro);
+    const first = await saveBisphosVisit(docpro, start, ids.a);
+    expect(first.record.snapshots).toHaveLength(original[0].snapshots.length);
+    await expect.poll(() => start.evaluate(id => window.VildaHomeEncounter.state(id).busy, ids.a), {timeout:60000}).toBe(false);
+    if (navigation.startsWith('explicit')) {
+      await openBisphosVisit(start, 'Beata', 'restore');
+      expect(await bisphosState(start)).toEqual({main:OTHER_PATIENT_BISPHOS, current:OTHER_PATIENT_BISPHOS});
+    }
+    await openBisphosVisit(start, 'Antoni', navigation === 'explicit New' ? 'new' : 'restore');
+    expect(await bisphosState(start)).toEqual({main:ENTERED_BISPHOS, current:ENTERED_BISPHOS});
+    await expectMainWriteObserver(start);
+    const initialWrites = await start.evaluate(() => window.__producerMainWrites.writes.length);
+    if (navigation === 'explicit New') await start.locator('#height').fill('159');
+    await start.locator('#weight').fill('47');
+    await start.locator('#weight').blur();
+    if (navigation !== 'same patient immediate Save') {
+      const writes = () => start.evaluate(({since, id}) => window.__producerMainWrites.writes.slice(since)
+        .filter(write => write.result === true && write.patientId === id).map(write => write.payload.bisphos),
+      {since: initialWrites, id: ids.a});
+      await expect.poll(async () => (await writes()).length).toBeGreaterThan(0);
+      for (const settings of await writes()) expect(settings).toEqual(ENTERED_BISPHOS);
+    }
+    const second = await saveBisphosVisit(start, start, ids.a);
+    expect(second.snapshot.payload.user.weight).toBe(47);
+    expect(second.record.snapshots).toHaveLength(first.record.snapshots.length + (navigation === 'explicit New' ? 1 : 0));
+    if (navigation === 'explicit New') {
+      expect(second.visit.visitId).not.toBe(first.visit.visitId);
+      expect(second.record.snapshots).toEqual(expect.arrayContaining(first.record.snapshots));
+    } else {
+      expect(second.visit.visitId).toBe(first.visit.visitId);
+      expect(second.visit.rev).toBe(first.visit.rev + 1);
+    }
+    expect(await record(start, ids.b)).toEqual(original[1]);
   });
 }
 

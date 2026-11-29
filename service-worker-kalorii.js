@@ -3230,6 +3230,7 @@ const CORE_SHELL_URLS = [
   '/vilda_gh_punkt_z_wiersza.js?v=3',
   '/vilda_gh_punkt_z_wiersza.js?v=4',
   '/vilda_gh_punkt_z_wiersza.js?v=5',
+  '/vilda_gh_punkt_z_wiersza.js?v=6',
   '/vilda_gh_punkt_z_wiersza.css?v=1',
   '/vilda_gh_punkt_z_wiersza.css?v=2',
   '/antibiotic_therapy.js',
@@ -3363,6 +3364,7 @@ const CORE_SHELL_URLS = [
   '/vilda_puberty_assessment_state.js?v=4',
   '/vilda_puberty_assessment_state.js?v=5',
   '/vilda_puberty_assessment_state.js?v=6',
+  '/vilda_puberty_assessment_state.js?v=7',
   '/vilda_puberty_assessment_context.js?v=1',
   '/vilda_puberty_assessment_context.js?v=2',
   '/vilda_puberty_assessment_ui.js?v=1',
@@ -5459,6 +5461,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_advanced_growth.js?v=81',
   '/vilda_advanced_growth.js?v=82',
   '/vilda_advanced_growth.js?v=83',
+  '/vilda_advanced_growth.js?v=84',
   '/vilda_adv_history_collapse.js?v=1',
   '/vilda_adv_history_collapse.js?v=2',
   '/vilda_adv_history_collapse.js?v=3',
@@ -7460,8 +7463,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-a1ebd3a4d8e2.json",
-  "sha256": "a1ebd3a4d8e25f2e207e48f5954864db9fe010e6aa9d1e55d8e5d05bb4cd4065",
+  "url": "/runtime/visit-ui-precache/precache-b098f581f8ef.json",
+  "sha256": "b098f581f8efa8d6e674f6cd7d553d752b399a78328899bfb18cc797a47fc52c",
   "files": [
     {
       "url": "/vilda_ui_intents.js?v=3",
@@ -7485,7 +7488,7 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
     },
     {
       "url": "/vilda_home_workspace.js?v=12",
-      "sha256": "0d41648aa13e46e77ac5ad0d0b61f4ce4fa84bd1b1c5345aeedcd7850e960f5e"
+      "sha256": "5efbec072ee135906c98d5e479d849a692269cc157d7e9dd8c7f065ac7b8727b"
     },
     {
       "url": "/vilda_home_workspace.css?v=12",
@@ -7649,7 +7652,7 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
     },
     {
       "url": "/vilda_home_gabinet.js?v=24",
-      "sha256": "2dca8f78fb5253db633a905956a01b9b0e7d0509cfda3a7c73f2ec4ae6833f4a"
+      "sha256": "e6dffe1ed78c3f8fa3c63e79a2f6cdf14551de6c91f440f9101ff1788e2d3367"
     },
     {
       "url": "/vilda_home_visit_scene.css?v=3",

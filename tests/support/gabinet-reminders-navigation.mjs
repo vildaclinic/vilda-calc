@@ -9,3 +9,12 @@ export async function openPatientReminders(frame, patientId) {
   else await overview.getByRole('tab', {name:'Przypomnienia', exact:true}).click();
   await expect(overview.locator('#vhomePatientRemindersSlot .vhome-reminders-card')).toBeVisible();
 }
+
+export async function openReminderDetail(dialog, noteId) {
+  const entry = dialog.locator(`.vhome-reminders-full-entry [data-note-id="${noteId}"]`);
+  await entry.click();
+  await expect(entry).toHaveAttribute('aria-current', 'true');
+  const detail = dialog.locator('.vb22-layout > .vb22-detail');
+  await expect(detail).toBeVisible();
+  return detail;
+}

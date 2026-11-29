@@ -57,7 +57,7 @@ async function footerAtBottom(owner) {
     await owner.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
     await settle(owner);
     return owner.evaluate(() => document.documentElement.scrollHeight - innerHeight - scrollY);
-  }, { message: 'stopka jest na końcu dokumentu po zakończeniu układu' }).toBeLessThanOrEqual(1);
+  }, { message: 'stopka jest na końcu dokumentu po zakończeniu układu', timeout: 20_000 }).toBeLessThanOrEqual(1);
   await expect(owner.locator('footer.site-footer')).toBeInViewport();
 }
 
@@ -191,6 +191,7 @@ test('karta wzrastania i pomiary pacjenta mieszczą się w Analizie po zmianie r
 });
 
 test('niskie okno i rozwinięte pokwitanie przewijają treść bez utraty pól i zapisanej dokumentacji', async ({ page }) => {
+  test.setTimeout(150_000);
   await page.setViewportSize({ width: 1280, height: 650 });
   const fixture = await prepare(page);
   await footerAtBottom(page); await expectFooterLinksAvailable(page);
@@ -202,18 +203,27 @@ test('niskie okno i rozwinięte pokwitanie przewijają treść bez utraty pól i
   await page.locator('#tannerToggleBtn').click();
   const puberty = page.getByRole('dialog', { name: 'Dane pokwitaniowe', exact: true });
   await expect(puberty).toBeVisible();
+  await page.setViewportSize({ width: 1024, height: 420 });
+  const body = puberty.locator('.vhome-dialog-body');
+  await expect.poll(() => body.evaluate(node => {
+    node.scrollTop = node.scrollHeight;
+    return node.scrollTop;
+  }), { message: 'w niskim oknie przewija się treść otwartego dialogu' }).toBeGreaterThan(0);
   await page.setViewportSize({ width: 1024, height: 768 });
-  await expect.poll(async () => (await layout(page)).total).toBeGreaterThan(768);
-  await puberty.getByRole('button', { name: 'Anuluj', exact: true }).click();
-  // A loaded patient's results replace the empty Start's inline reminders.
-  // Use the real header shortcut, rather than expecting that empty-state widget.
+  const cancel = puberty.getByRole('button', { name: 'Anuluj', exact: true });
+  await expect(cancel).toBeInViewport();
+  await cancel.click();
+  await expect(puberty).toBeHidden();
   await page.locator('#vildaRemindersBtn').click();
-  const reminders = page.locator('dialog.vb22-modal');
-  await expect(reminders).toBeVisible();
-  await reminders.locator('[data-tab="search"]').click();
-  await reminders.locator('[data-tab="active"]').click();
-  await reminders.locator('.vb22-exit').click();
+  const overview = page.locator('#vhomePatientOverview');
+  await expect(overview.getByRole('tab', { name: 'Przypomnienia', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await overview.getByRole('button', { name: 'Historia przypomnień', exact: true }).click();
+  const reminders = page.getByRole('dialog', { name: 'Przypomnienia', exact: true });
+  await expect(reminders.getByRole('tab', { name: 'Historia', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await reminders.getByRole('tab', { name: 'Do wykonania', exact: true }).click();
+  await reminders.getByRole('button', { name: 'Zamknij Przypomnienia', exact: true }).click();
   await expect(reminders).toBeHidden();
+  await page.locator('#vhomeGabinetHeader').getByRole('tab', { name: 'Analiza', exact: true }).click();
   await page.setViewportSize({ width: 1280, height: 650 });
   await footerAtBottom(page); await expectFooterLinksAvailable(page);
   const after = await layout(page);

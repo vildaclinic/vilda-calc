@@ -1,14 +1,14 @@
 import { test, expect } from '../support/test-czas.mjs';
 import { createFictionalVault, shellFrame } from '../support/centile-live-fixture.mjs';
-import { otworzBadania, sekcjaBadan } from '../support/lab-historia-dane.mjs';
+import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
+import { czekajNaBadania, sekcjaBadan, wybierzZakladkeKarty } from '../support/karta-czekanie.mjs';
 import { pointViewport, expectSameViewport, showCharts } from '../support/lab-chart-m1.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 
 async function labInShell(page, width) {
   await page.setViewportSize({ width, height: 844 });
-  await page.route('**/*', route => route.request().url().startsWith('http://127.0.0.1:')
-    ? route.continue() : route.abort());
+  await page.route(/^(?!http:\/\/127\.0\.0\.1:)/, route => route.abort());
   const { frame, ids: patients } = await createFictionalVault(page, { shell: true });
   const ids = await frame.evaluate(async patientId => {
     const ids = {};
@@ -27,7 +27,9 @@ async function labInShell(page, width) {
   const notes = () => frame.evaluate(async patientId => JSON.stringify(
     (await window.VildaVault.listPatientNotesForPatient(patientId)).sort((a, b) => a.id.localeCompare(b.id))), patients.a);
   const before = await notes();
-  await otworzBadania(frame, patients.a);
+  await openPatientOverview(frame, patients.a);
+  await wybierzZakladkeKarty(frame, 'lab');
+  await czekajNaBadania(frame);
   const section = sekcjaBadan(frame);
   await expect(section.locator('.vilda-lab-hist-result-row')).toHaveCount(3);
   await expect(page.locator('#mobileBottomDock')).toBeVisible();
@@ -52,12 +54,20 @@ async function controlViewport(control) {
 
 for (const width of [390, 320]) {
   test(`${width}px shell: M1 keeps the dock interactive; full Details still hides it and returns to the same chart`, async ({ page }) => {
+    test.setTimeout(240_000);
     const { frame, section, ids, before, notes } = await labInShell(page, width);
     await showCharts(section, { tap: true });
     const point = section.locator(`.vilda-lab-result-chart-point[data-note-id="${ids.tsh1}"]`);
-    await point.scrollIntoViewIfNeeded();
+    await point.evaluate(node => node.closest('article').scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }));
+    await painted(page, frame);
     const position = await pointViewport(point);
-    await point.tap();
+    const bounds = await point.boundingBox();
+    const x = bounds.x + bounds.width / 2;
+    const y = bounds.y + bounds.height / 2;
+    const frameReceivesTouch = await page.evaluate(([x, y]) =>
+      document.elementFromPoint(x, y)?.matches('iframe.app-pane'), [x, y]);
+    expect(frameReceivesTouch).toBe(true);
+    await page.touchscreen.tap(x, y);
     await expect(frame.locator('.vilda-lab-point-preview-bubble strong')).toHaveText('0,99');
     await expect(point).toHaveAttribute('aria-pressed', 'true');
     await expect(frame.locator('dialog.vilda-result-details-dialog[open]')).toHaveCount(0);
@@ -70,7 +80,8 @@ for (const width of [390, 320]) {
       return dock.contains(document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2));
     }), 'the native hit target at the dock is the dock, not the frame').toBe(true);
 
-    await point.locator('xpath=ancestor::article[1]').locator('.vilda-lab-hist-chart-details').tap();
+    const details = point.locator('xpath=ancestor::article[1]').locator('.vilda-lab-hist-chart-details');
+    await details.tap();
     await expect(frame.locator('#labResultDetailsDialog')).toBeVisible();
     await expect(page.locator('html')).toHaveClass(/vilda-pane-modal-open/);
     await expect(page.locator('#mobileBottomDock')).toBeHidden();
@@ -118,6 +129,7 @@ for (const width of [390, 320]) {
   });
 
   test(`${width}px shell: sparse results end next to their footer and table/chart switches keep the toolbar in place`, async ({ page }) => {
+    test.setTimeout(240_000);
     const { frame, section, before, notes } = await labInShell(page, width);
     const query = section.locator('.vilda-lab-hist-search-input');
     await query.fill('TSH');
@@ -141,14 +153,16 @@ for (const width of [390, 320]) {
     await query.evaluate(input => input.blur());
     await painted(page, frame);
     await expect(page.locator('#mobileBottomDock')).toBeVisible();
-    const tableRange = await toolbar.evaluate(element => {
-      const root = element.closest('.vilda-auth-root');
-      return root.scrollHeight - root.clientHeight;
+    const scrollRoot = await toolbar.evaluateHandle(element => {
+      for (let owner = element.parentElement; owner && owner !== document.body; owner = owner.parentElement) {
+        if (owner.clientHeight && /^(auto|scroll)$/.test(getComputedStyle(owner).overflowY)) return owner;
+      }
+      return document.scrollingElement;
     });
+    const tableRange = await scrollRoot.evaluate(root => root.scrollHeight - root.clientHeight);
     await charts.tap();
     await painted(page, frame);
-    const scrolled = await toolbar.evaluate((element, tableRange) => {
-      const root = element.closest('.vilda-auth-root');
+    const scrolled = await scrollRoot.evaluate((root, tableRange) => {
       const chartRange = root.scrollHeight - root.clientHeight;
       root.scrollTop = tableRange + Math.min(20, (chartRange - tableRange) / 2);
       return { chartRange, scrollTop: root.scrollTop };

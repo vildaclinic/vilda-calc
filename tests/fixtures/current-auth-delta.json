@@ -1,6 +1,6 @@
 {
   "baseSHA256": "acc666b0348ff4f405f4466aacad3f555ce2b10c47db30d5ccf424b0a9077241",
-  "integratedSHA256": "3cdc38584835e7b2a0f9fbec3f5a9d4ea26aecd7eb9846329206c5c3dd9b61e8",
+  "integratedSHA256": "3b1da3508535f7abf945f78dff3b26e78346d4865530951711ebe72e0982adfd",
   "changes": [
     {
       "offset": 116773,
@@ -18,6 +18,21 @@
       "after": "      if (typeof i.VildaShell?.captureActiveHomeDocumentationBinding === 'function')\n        return i.VildaShell.captureActiveHomeDocumentationBinding(patientId);\n"
     },
     {
+      "offset": 235407,
+      "before": "Remember",
+      "after": "Capture"
+    },
+    {
+      "offset": 235561,
+      "before": "",
+      "after": " null"
+    },
+    {
+      "offset": 235832,
+      "before": "patientsHomeState = { owner: remReadOwner(), state: view.read() }",
+      "after": "return { owner: remReadOwner(), state: view.read() };\n}\nfunction patientsRememberHome() {\n  const saved = patientsCaptureHome();\n  if (saved) patientsHomeState = saved"
+    },
+    {
       "offset": 381626,
       "before": "i.__VILDA_HOME_GABINET_PREVIEW__ !== true",
       "after": "!homePatientRoute()"
@@ -31,6 +46,11 @@
       "offset": 655318,
       "before": "if(GdTlo&&r&&r.activeTab===\"care\"&&carePatientMount&&typeof carePatientMount.getContext===\"function\"){\n  var CarePosition=carePatientMount",
       "after": "var CarePositionView = GdTlo && r?.activeTab === \"care\" ? carePatientMount : null;\nif (HomeInline?.selected === \"care\" && !r?.carePlanId && i.VildaHomePatient.ownsInline(HomeInline,t)) {\n  CarePositionView = HomeInline.careView;\n}\nif (CarePositionView) {\n  var CarePosition=CarePositionView"
+    },
+    {
+      "offset": 666290,
+      "before": "",
+      "after": ",HomeInline&&HomeInline.shell"
     },
     {
       "offset": 702372,
@@ -56,6 +76,36 @@
       "offset": 1038960,
       "before": "typeof i.VildaHomeGabinet?",
       "after": "i.VildaHomeGabinet?.isAvailable?.() && typeof i.VildaHomeGabinet"
+    },
+    {
+      "offset": 1039325,
+      "before": "",
+      "after": "function capturePatientDirectoryReturn() {\n  const saved = patientsCaptureHome(), pick = le.onPick, options = le.listOptions;\n  if (!saved) return null;\n  return function () {\n    if (!remReadCurrent(saved.owner)) return false;\n    patientsHomeState = saved;\n    Be(pick, options);\n    return true;\n  };\n}\n"
+    },
+    {
+      "offset": 1040729,
+      "before": "",
+      "after": "  const returnToDirectory = local && directory ? capturePatientDirectoryReturn() : null;\n"
+    },
+    {
+      "offset": 1041567,
+      "before": "",
+      "after": "    if (opened && returnToDirectory && current()) route.attachDirectoryReturn?.(patientId, returnToDirectory);\n"
+    },
+    {
+      "offset": 1046466,
+      "before": "",
+      "after": ",inlineHost"
+    },
+    {
+      "offset": 1046631,
+      "before": "if(disposed||!authority||!authority.isCurrent()||Rt!==root||!root||!root.isConnected||Pa!==history)return false;\n      if(phase===\"open\")return !!(sentinel===sentinelCurrent&&card&&card.isConnected&&roo",
+      "after": "// The embedded patient card has its own mounted host and no modal history entry.\n      // A different open modal must never authorize a click on the card beneath it.\n      var host=inlineHost||root;\n      if(disposed||!authority||!authority.isCurrent()||Rt!==root||!host||!host.isConnected||Pa!==history)return false;\n      if(phase===\"open\")return !!(sentinel===sentinelCurrent&&(!inlineHost||!sentinel)&&card&&card.isConnected&&hos"
+    },
+    {
+      "offset": 1047155,
+      "before": "",
+      "after": "inlineHost||"
     }
   ]
 }

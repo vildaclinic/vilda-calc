@@ -286,7 +286,12 @@ for(const width of [1440,390])test('actual shell B1 diary fits the visible viewp
  const before=await snapshot(frame,id),dialog=await openFormB1(frame),rect=await dialog.boundingBox();
  expect(rect.x).toBeGreaterThanOrEqual(0);expect(rect.y).toBeGreaterThanOrEqual(0);
  expect(rect.x+rect.width).toBeLessThanOrEqual(width+1);expect(rect.y+rect.height).toBeLessThanOrEqual(1001);
- await page.goBack();await expect(frame.locator('.vdo-backdrop')).toHaveCount(0);await expect(frame.locator(NATIVE)).toBeVisible();
+ // The iframe owns this entry in the browser's joint session history.
+ const parent=await frame.locator(NATIVE).elementHandle();
+ await page.evaluate(()=>history.back());
+ await expect(frame.locator('.vdo-backdrop')).toHaveCount(0);await expect(frame.locator(NATIVE)).toBeVisible();
+ expect(await parent.evaluate(root=>root===document.querySelector('.vhome-native-patient-card'))).toBe(true);
+ await expect(page).toHaveURL(/\/app\.html#\/start$/);
  expect((await snapshot(frame,id)).notes).toEqual(before.notes);expect(errors).toEqual([]);
 });
 

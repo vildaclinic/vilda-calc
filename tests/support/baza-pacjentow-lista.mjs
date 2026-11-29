@@ -9,7 +9,7 @@ export const DRUGA_LISTA = 'Fikcyjna druga lista E2E';
 
 // Prawdziwy szyfrowany vault w nowym kontekście Playwrighta. Dane są wyłącznie
 // fikcyjne; wspólne API powłoki i ramki pozostaje produkcyjne.
-export async function przygotujBaze(page) {
+export async function przygotujBaze(page, { pro = true } = {}) {
   await page.addInitScript(() => {
     const date = new Date();
     const day = [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
@@ -17,7 +17,7 @@ export async function przygotujBaze(page) {
       localStorage.setItem(key, `${day}|${Date.now()}`);
     }
   });
-  const created = await createFictionalVault(page, { shell: true });
+  const created = await createFictionalVault(page, { shell: true, pro });
   const frame = created.frame;
   const fixture = await frame.evaluate(async ({ existing, listName, otherListName }) => {
     const vault = window.VildaVault;
@@ -54,6 +54,16 @@ export async function przygotujBaze(page) {
   await expect(database).toBeVisible();
   await expect(database.locator('.pt-row')).toHaveCount(24);
   return { frame, database, ...fixture };
+}
+
+export async function aktywnaBaza(page) {
+  await page.waitForFunction(selector => {
+    const pane = document.querySelector('iframe.app-pane:not([hidden])');
+    return !!pane?.contentDocument?.querySelector(selector)?.getClientRects().length;
+  }, BAZA);
+  const pane = await page.locator('iframe.app-pane:not([hidden])').elementHandle();
+  const frame = await pane.contentFrame();
+  return { frame, database: frame.locator(BAZA) };
 }
 
 export async function otworzListe(frame, name = LISTA) {

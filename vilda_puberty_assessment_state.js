@@ -10,6 +10,7 @@
   if (!w || w.VildaPubertyAssessmentState) return;
 
   var state = null;
+  var notifyingClear = false;
   var initialized = false;
   var boundVault = null;
   var bootstrapConsumed = false;
@@ -195,7 +196,12 @@
     initialized = true;
     bootstrapSession = null;
     state = null;
-    notify('clear');
+    // Subscribers can synchronously re-check ownership across Start and DocPro
+    // and clear this carrier again. The original notification already reaches
+    // every subscriber, with the old patient's state revoked before dispatch.
+    if (notifyingClear) return;
+    notifyingClear = true;
+    try { notify('clear'); } finally { notifyingClear = false; }
   }
 
   function bindVault() {

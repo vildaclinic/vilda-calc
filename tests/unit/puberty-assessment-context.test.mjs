@@ -205,6 +205,23 @@ describe('shared puberty context — patient, sex and account boundaries', () =>
     expect(t.page().runtime.readActiveContext().gonadal.stage).toBeNull();
   });
 
+  it('publishes one clear when a subscriber rechecks and clears the expired owner in the same dispatch', () => {
+    const context = tab();
+    const main = context.page({ main: true });
+    main.edit('G', 3);
+    const observed = [];
+    main.state.subscribe(reason => {
+      if (reason !== 'clear') return;
+      observed.push(main.state.readReadOnly().assessment);
+      if (observed.length === 1) main.state.clear();
+    });
+    context.setPatient('synthetic-b');
+    expect(main.runtime.readActiveContext().available).toBe(false);
+    expect(observed).toEqual([null]);
+    main.state.clear();
+    expect(observed).toEqual([null, null]);
+  });
+
   it('requires a valid examination owner after the active account context changes', () => {
     const t = tab(); const main = t.page({ main: true }); main.edit('G', 3); main.save();
     const lab = t.page(); t.replaceAccountContext();
