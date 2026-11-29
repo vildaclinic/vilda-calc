@@ -104,7 +104,7 @@ test('powłoka: DocPro z A → Start, wczytanie C → „Wstecz” — populacja
   // Karta SGA (pierwszeństwo przed rekordem) wypełniona z „Danych okołoporodowych” razem z dniami ciąży (P-SGA-DNI).
   expect(await b64Kryterium1(docpro)).toMatch(/SPEŁNIONE \| .*; 34\+2 tc;/);
 
-  const docproHistoryLength = await page.evaluate(() => history.length);
+
   await menu.locator('a[href="index.html"]').click();
   start = await shellFrame(page, 'Start');
   await openPatientOverview(start, idC);
@@ -119,21 +119,21 @@ test('powłoka: DocPro z A → Start, wczytanie C → „Wstecz” — populacja
   await docpro.evaluate(() => { window.__e2eDokument = 'docpro-a'; });
 
   // Powrót przyciskiem „Wstecz” (popstate) — bez zamykania panelu konta w ramce DocPro.
-  // Historia przeglądarki obejmuje również wpis Bazy w ramce Start. Wstecz
-  // po tym wpisie wywołuje popstate w ramce, a dopiero kolejne w powłoce.
-  const steps = await page.evaluate(() => history.length) - docproHistoryLength;
-  expect(steps).toBeGreaterThan(0);
-  for (let step = 0; step < steps; step++) {
-    const route = await page.evaluate(() => new Promise(resolve => {
-      const targets = [window, ...Array.from(document.querySelectorAll('iframe.app-pane'), frame => frame.contentWindow)];
-      const changed = () => {
-        for (const target of targets) target.removeEventListener('popstate', changed);
-        resolve(location.hash);
-      };
-      for (const target of targets) target.addEventListener('popstate', changed);
-      history.back();
-    }));
-    if (route === '#/docpro') break;
+  // A card opened in an iframe has its own same-document history. Go back
+  // through actual browser entries, including iframe entries which dispatch
+  // no popstate in the top document.
+  const browserHistory = await page.context().newCDPSession(page);
+  try {
+    const { entries, currentIndex } = await browserHistory.send('Page.getNavigationHistory');
+    const previousDocPro = entries.slice(0, currentIndex).findLastIndex(entry => new URL(entry.url).hash === '#/docpro');
+    expect(previousDocPro, 'DocPro pacjenta A jest w historii przeglądarki').toBeGreaterThanOrEqual(0);
+    for (let index = currentIndex - 1; index >= previousDocPro; index--) {
+      await browserHistory.send('Page.navigateToHistoryEntry', { entryId: entries[index].id });
+      await expect.poll(async () => (await browserHistory.send('Page.getNavigationHistory')).currentIndex)
+        .toBe(index);
+    }
+  } finally {
+    await browserHistory.detach();
   }
   await expect.poll(() => page.evaluate(() => window.location.hash)).toBe('#/docpro');
   await expect(docpro.locator('#lastName'), 'DocPro po „Wstecz” pokazuje C').toHaveValue('Probny', { timeout: 15000 });
