@@ -107,8 +107,10 @@
   }
   function inheritedIntakeRows(payload) {
     const advanced = payload?.advanced?.data?.measurements;
-    if (!advanced?.length || payload.intake === null || Object.hasOwn(payload.intake || {}, 'history')) return null;
-    const rows = [...advanced, ...(payload.growthBasic?.data?.measurements || [])];
+    const basic = payload?.growthBasic?.data?.measurements;
+    if (!Array.isArray(advanced) || !advanced.length || basic != null && !Array.isArray(basic) ||
+        payload.intake === null || Object.hasOwn(payload.intake || {}, 'history')) return null;
+    const rows = [...advanced, ...(basic || [])];
     const user = payload.user;
     if (Number.isFinite(user?.age) && Number.isFinite(user.height) && Number.isFinite(user.weight)) {
       rows.push({ageMonths:user.age * 12 + (user.ageMonths || 0), height:user.height, weight:user.weight});
