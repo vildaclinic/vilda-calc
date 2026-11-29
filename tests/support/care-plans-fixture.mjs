@@ -77,9 +77,11 @@ export async function openCarePlans(page) {
   // The bell in an open visit belongs to that patient. Use the account
   // directory before opening the list of plans for all patients.
   const needsDirectory = await page.evaluate(() => {
-    const doc = document.querySelector('iframe.app-pane:not([hidden])')?.contentDocument || document;
-    const screen = doc.querySelector('[data-vhome-screen]')?.dataset.vhomeScreen;
-    return ['overview', 'analysis', 'history'].includes(screen) && !doc.querySelector('.vilda-auth-database')?.getClientRects().length;
+    const view = document.querySelector('iframe.app-pane:not([hidden])')?.contentWindow || window;
+    // F5 restores the patient UUID before the encrypted visit has reopened.
+    // The landing screen can change to that patient's Overview during a click.
+    return Boolean(view.VildaHomeGabinet && view.sessionStorage.getItem('vildaCurrentPatientId') &&
+      !view.document.querySelector('.vilda-auth-database')?.getClientRects().length);
   });
   if (needsDirectory) {
     const menu = await visibleChromeMenu(page);
