@@ -5413,6 +5413,19 @@ if(r&&r.focusNoteId&&Array.isArray(GdNotatki)&&(!CareFocus||CareFocus.kind==="no
   if(WbCel&&WbWBadaniach(WbCel))r=Object.assign({},r,{activeTab:"lab",labFocusNoteId:WbCel.id,focusNoteId:null});
 }
 if(HomeInlineFocus)HomeInline.selected=r.activeTab||"notes";GdOdcisk=GdOdciskKarty(l,GdNotatki);
+// The result controller owns its save acknowledgement. A background notes read may
+// retain it only for this mounted chart and an outcome still confirmed by its vault.
+if(HomeInline && r?._homeInlineRender && !HomeInlineFocus && !r.labFocusNoteId &&
+   HomeInline.selected === 'lab' && r.activeTab === 'lab' && HomeInline.labView &&
+   HomeInline.shell.firstElementChild === HomeInline.renderedCard) {
+  const described = HomeInline.labView.describedNoteId();
+  if(described && HomeInline.labRecordFingerprint !== null && HomeInline.labRecordFingerprint === GdOdciskKarty(l,[]) &&
+     GdNotatki?.some(note => note.id === described && note.patientId === t && note.completedAtISO)) {
+    HomeInline.refreshOtherTabs = 'lab';
+    await HomeInline.labView.refresh();
+    return;
+  }
+}
 // Keep the current reading position across equivalent background reads.
 if(HomeInline && r?._homeInlineRender && HomeInline.selected === r.activeTab &&
    !HomeInlineFocus && !r.carePlanId && GdOdcisk !== null && HomeInline.notesFingerprint === GdOdcisk &&
@@ -5654,7 +5667,11 @@ var BdLabWczytaj=typeof i.applyLoadedData=="function"?function(BdCel){
    wynikow badan. Render leniwy (GdLabOnce) jak Notatki i Historia; widok rysuje vilda_lab_history_tab.js.
    Edytor notatki (ga) otwiera sie z szablonem wyniku i data badania, a po zapisie odswieza Notatki,
    jesli byly juz narysowane (Historia narysuje sie od nowa przy nastepnym otwarciu). */
-var GdLabHost=e("div",{class:"vilda-patient-tab-content vilda-patient-tab-content--hidden vilda-patient-lab-section","data-tab":"lab"}),GdLabOnce=!1,HomePatientLabView=null;function GdLabRender(){if(HomePatientRequested&&HomePatientLabView){var HomePatientPreviousLab=HomePatientLabView;HomePatientLabView=null;if(typeof HomePatientPreviousLab.destroy==="function")try{HomePatientPreviousLab.destroy()}catch(error){Ot("home patient lab destroy",error)}}var GdModul=i.VildaLabHistoryTab;if(!GdModul||typeof GdModul.render!="function"){oe(GdLabHost),GdLabHost.appendChild(e("p",{class:"vilda-patient-empty-msg",text:"Zak\u0142adka Badania nie jest dost\u0119pna \u2014 od\u015Bwie\u017C stron\u0119."}));return}var WbWskazany=r&&r.labFocusNoteId||null;r&&(r.labFocusNoteId=null);try{HomePatientLabView=GdModul.render(GdLabHost,t,{onDialog:HomePatientRequested?HomePatientDialog:void 0,isCurrent:HomePatientRequested?HomePatientIsCurrent:void 0,focusNoteId:WbWskazany,deleteNote:function(WbZ){return CareDeleteCheckedNote(WbZ&&WbZ.note,t,null,function(){return GdLabHost.isConnected&&remReadCurrent(CareReadOwner)})},openEditor:async function(GdO){GdO=GdO||{};await HomePatientOpenNote({patientId:t,note:GdO.note||null,template:GdO.template,anchor:GdO.anchor,onSaved:function(){typeof GdO.onSaved=="function"&&GdO.onSaved()}});if(GdO.anchor==="date")try{var GdData=i.document.querySelector(".b3-clinical-date");GdData&&GdData.offsetParent!==null&&GdData.focus()}catch{}},openReminders:function(GdLista){Mr(GdLista,{})},onChanged:function(){ue?da():Ae=!1},loadPatient:BdLabWczytaj})}catch(ct){Ot("renderLabHistoryTab",ct)}}/* P-PLANY-OPIEKI: a patient view over the same encrypted plans as Reminders. */
+var GdLabHost=e("div",{class:"vilda-patient-tab-content vilda-patient-tab-content--hidden vilda-patient-lab-section","data-tab":"lab"}),GdLabOnce=!1,HomePatientLabView=null;function GdLabRender(){if(HomePatientRequested&&HomePatientLabView){var HomePatientPreviousLab=HomePatientLabView;HomePatientLabView=null;if(typeof HomePatientPreviousLab.destroy==="function")try{HomePatientPreviousLab.destroy()}catch(error){Ot("home patient lab destroy",error)}}var GdModul=i.VildaLabHistoryTab;if(!GdModul||typeof GdModul.render!="function"){oe(GdLabHost),GdLabHost.appendChild(e("p",{class:"vilda-patient-empty-msg",text:"Zak\u0142adka Badania nie jest dost\u0119pna \u2014 od\u015Bwie\u017C stron\u0119."}));return}var WbWskazany=r&&r.labFocusNoteId||null;r&&(r.labFocusNoteId=null);try{HomePatientLabView=GdModul.render(GdLabHost,t,{onDialog:HomePatientRequested?HomePatientDialog:void 0,isCurrent:HomePatientRequested?HomePatientIsCurrent:void 0,focusNoteId:WbWskazany,deleteNote:function(WbZ){return CareDeleteCheckedNote(WbZ&&WbZ.note,t,null,function(){return GdLabHost.isConnected&&remReadCurrent(CareReadOwner)})},openEditor:async function(GdO){GdO=GdO||{};await HomePatientOpenNote({patientId:t,note:GdO.note||null,template:GdO.template,anchor:GdO.anchor,onSaved:function(){typeof GdO.onSaved=="function"&&GdO.onSaved()}});if(GdO.anchor==="date")try{var GdData=i.document.querySelector(".b3-clinical-date");GdData&&GdData.offsetParent!==null&&GdData.focus()}catch{}},openReminders:function(GdLista){Mr(GdLista,{})},onChanged:function(){ue?da():Ae=!1},loadPatient:BdLabWczytaj});if(HomeInline && HomePatientLabView) {
+    HomeInline.labView=HomePatientLabView;
+    HomeInline.labRecordFingerprint=GdOdciskKarty(l,[]);
+  }
+}catch(ct){Ot("renderLabHistoryTab",ct)}}/* P-PLANY-OPIEKI: a patient view over the same encrypted plans as Reminders. */
 var CarePatientHost=e("div",{class:"vilda-patient-tab-content vilda-patient-tab-content--hidden vilda-patient-care-section","data-tab":"care"}),CarePatientView=null,CarePatientOwner=remReadOwner();
 function CarePatientRender(){
   var module=i.VildaCarePlans;
@@ -5722,6 +5739,7 @@ if(HomePatientRequested&&i.VildaHomePatientNative&&typeof i.VildaHomePatientNati
       var lab=HomePatientLabView,care=CarePatientView;
       HomePatientLabView=null;CarePatientView=null;
       if(carePatientMount===care)carePatientMount=null;
+      if (HomeInline && HomeInline.labView === lab) HomeInline.labView = null;
       if (HomeInline && HomeInline.careView === care) HomeInline.careView = null;
       if(lab&&typeof lab.destroy==="function")try{lab.destroy()}catch(error){Ot("home patient lab destroy",error)}
       if(care&&typeof care.destroy==="function")try{care.destroy()}catch(error){Ot("home patient care destroy",error)}

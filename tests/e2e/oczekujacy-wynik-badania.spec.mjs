@@ -101,6 +101,24 @@ for (const poprzednia of [false, true]) {
       expect(await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(poprzednia ? fixture.ids.a : fixture.ids.b);
       expect(await notatki(page, fixture.ids.a)).toEqual(beforeA);
       expect(await page.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots, fixture.ids.b)).toEqual(beforeVisitsB);
+      if (!poprzednia) {
+        const kolejneId = await zalozOczekujacy(page, fixture.ids.b, 'Kontrolne badanie');
+        const kolejne = badania.locator(`.vilda-lab-hist-pending-row[data-note-id="${kolejneId}"]`);
+        await expect(kolejne).toBeVisible();
+        await expect(komunikat).toHaveAttribute('data-note-id', id);
+        await kolejne.getByRole('button', {name:'Opisz wynik'}).click();
+        await okno.locator('#labPendingDescribeText').fill('Anulowany fikcyjny opis');
+        await okno.getByRole('button', {name:'Anuluj'}).click();
+        await expect(kolejne).toBeVisible();
+        expect((await notatki(page,fixture.ids.b)).find(note => note.id === kolejneId).completedAtISO ?? null).toBeNull();
+        await expect(komunikat).toHaveAttribute('data-note-id', id);
+        await otworzBadaniaGabinetu(page, fixture.ids.a);
+        await expect(badania.locator('.vilda-lab-hist-heading')).toBeVisible();
+        await expect(komunikat).toHaveCount(0);
+        await otworzBadaniaGabinetu(page, fixture.ids.b);
+        await expect(kolejne).toBeVisible();
+        await expect(komunikat).toHaveCount(0);
+      }
     });
 
     for (const shell of [true, false]) {
