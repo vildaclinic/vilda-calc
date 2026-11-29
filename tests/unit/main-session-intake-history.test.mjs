@@ -114,6 +114,32 @@ describe('Main-session intake history remains authoritative during restoration',
     expect(h.restore({ history: [...clone(HISTORY), { ...CURRENT }] })).toEqual([CURRENT, ...HISTORY]);
   });
 
+  it('classifies the working copy by the stored age, even while the DOB control uses today', () => {
+    const h = harness();
+    h.win._getUserBasics = () => ({ ...CURRENT, ageMonths: CURRENT.ageMonths + 5 });
+    expect(h.restore({ history: [...clone(HISTORY), CURRENT] })).toEqual([CURRENT, ...HISTORY]);
+    expect(h.rowOptions).toEqual([{ current: true }, undefined, undefined]);
+  });
+
+  it('preserves independent observations with the same values and the count of unmarked legacy rows', () => {
+    const h = harness(), archive = HISTORY[1];
+    const inputs = [
+      { ...CURRENT, uid: 'manual-visit', dateISO: '2026-06-12' },
+      { ...CURRENT, ghId: 'monitor-visit' },
+      { ...CURRENT }, // The generated current observation.
+      { ...CURRENT }, // A separate unmarked observation at that age.
+      { ...archive }, { ...archive },
+    ];
+    expect(h.restore({ history: inputs })).toEqual([CURRENT, archive, archive, CURRENT, CURRENT, CURRENT]);
+    expect(h.rowOptions).toEqual([{ current: true }, undefined, undefined, undefined, undefined, undefined]);
+  });
+
+  it('retains a nearby independent weight and an observation without weight at the same age', () => {
+    const h = harness(), nearby = { ...CURRENT, weight: CURRENT.weight + 0.04 };
+    const partial = { ...CURRENT, weight: null };
+    expect(h.restore({ history: [CURRENT, nearby, partial] })).toEqual([CURRENT, nearby, partial]);
+  });
+
   it.each([{}, undefined, { history: 'legacy-invalid-carrier' }])(
     'keeps the legacy global fallback when no supported history was supplied: %j', intake => {
       const h = harness();

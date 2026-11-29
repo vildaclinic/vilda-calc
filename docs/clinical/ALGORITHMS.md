@@ -50352,3 +50352,25 @@ choć monitor nadal zawierał wszystkie punkty. Dla oceny przebiegu wzrastania
 znaczenie ma kompletna historia. Dawkowanie i przeliczenia stosują
 dotychczasowe zasady opisane w tym dokumencie. Przypadek odtwarza test
 `gh-odtworzenie-bez-przebudowy.spec.mjs`.
+
+
+### Historia spożycia po odświeżeniu zapisanej sesji (29.11.2026)
+
+Bieżąca obserwacja w tabeli „Szacowane spożycie energii” pochodzi z wieku,
+wzrostu i masy w roboczym formularzu. Wyliczona lista zawiera już jej kopię.
+Po F5 źródłem do rozpoznania tej kopii są pola `user.age`, `user.ageMonths`,
+`user.height` i `user.weight` z tego samego zapisu sesji. Kontrolka wieku
+może przejściowo pokazywać wiek na dziś z daty urodzenia przed przywróceniem
+wieku z wizyty. Data urodzenia 17.06.2014 daje 12 lat w dniu pomiaru
+17.06.2026 i 12 lat 5 miesięcy w dniu 29.11.2026.
+
+W próbie kontrolnej wcześniejszy pomiar wynosi 144 cm i 39 kg w wieku 132
+miesięcy. Kartoteka ma zapisane 149 cm i 42 kg w wieku 144 miesięcy.
+Robocza korekta masy do 46 kg daje dwie obserwacje, o masach 39 i 46 kg,
+oraz 2332 kcal/d przy PAL 1,6. Odświeżenie odtwarza tę listę i zachowuje
+42 kg w kartotece do chwili jawnego zapisu. Przy pełnych danych sesji
+usuwana jest z listy do odtworzenia najwyżej jedna dokładna, pozbawiona
+własnego identyfikatora kopia bieżącej obserwacji. Oddzielny pomiar o tych
+samych liczbach, także kolejny wiersz starego zapisu bez ID, zachowuje
+swoje miejsce w historii. Obliczenie spożycia, jego jednostki i reguły
+zaokrąglania pozostają zgodne z dotychczasowym algorytmem.

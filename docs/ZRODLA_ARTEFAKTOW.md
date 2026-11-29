@@ -4310,3 +4310,18 @@ podpowiedzi `#formulaLive` sterują `renderSearchResults` i `closeSearch`
 w `clcr_ui_workflow.js`. W dotychczasowym formularzu podpowiedzi rysuje `c`.
 W `tests/e2e/klirens-ktv.spec.mjs` zdarzenie pola wieku przypada między
 wpisaniem „hemodializ” a wyborem Kt/V z otwartej listy.
+
+
+### Szacowane spożycie energii — odtworzenie bieżącego pomiaru po F5
+
+Źródło wykonawcze `vilda_data_import_export.js` odczytuje parametry bieżącej
+obserwacji z zapisanego `user`, a wyliczoną listę z `intake.history` tej
+samej sesji. Funkcje `sessionIntakeRestoreOptions` i
+`restoredSessionIntakeHistory` wyodrębniają z listy jedną kopię odpowiadającą
+bieżącemu wierszowi. Tabela zachowuje liczność pozostałych obserwacji.
+Odczyt nie modyfikuje źródłowych punktów GH ani zaawansowanej historii
+wzrastania. `VildaDobAge.ageFromDobISO` może obliczyć wiek na bieżącą datę
+podczas rozruchu formularza. W tej operacji identyfikację kopii opieramy
+na wieku zapisanym przy pomiarze. Regułę pokrywają
+`tests/unit/main-session-intake-history.test.mjs` i próba zapisanej
+trajektorii w `tests/e2e/home-workspace-growth.spec.mjs`.
