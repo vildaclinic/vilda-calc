@@ -73,6 +73,12 @@ for (const width of [390, 1440]) {
     await expect(status).toHaveAttribute('data-save-state', 'dirty');
     expect(await readRecords(frame, [ids.a, id])).toEqual(before);
     await header.getByRole('button', { name: 'Zapisz wizytę', exact: true }).click();
+    // The old file has two different observations at the same age. The
+    // advanced table asks the clinician which one belongs in the new form.
+    const conflict = frame.getByRole('alertdialog', { name: 'Ktoś inny zmienił ten rekord po wczytaniu danych' });
+    await expect(conflict).toContainText('wzrost 153 cm, masa 40 kg');
+    await expect(conflict).toContainText('wzrost 150 cm, masa 41 kg');
+    await conflict.getByRole('button', { name: 'Zapisz to, co w formularzu', exact: true }).click();
     await expect.poll(async () => (await readRecords(frame, [id]))[0].snapshots.length).toBe(before[1].snapshots.length + 1);
     await page.reload();
     frame = await shellFrame(page, 'Start');

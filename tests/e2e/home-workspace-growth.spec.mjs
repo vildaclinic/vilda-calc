@@ -841,7 +841,9 @@ test('home A2: shows the distinct earlier BMI warning beside the summary', async
 test('home growth: the saved patient trajectory plots its own points without current-form context', async ({ page }) => {
   const payload = fictionalPatient({age: 12, height: 149, weight: 42});
   payload.advanced.data.measurements = [{ageMonths: 132, height: 144, weight: 39}];
-  const { frame } = await setup(page, {payload});
+  const { frame, id } = await setup(page, {payload});
+  const savedPatient = () => frame.evaluate(id => window.VildaVault.getPatient(id), id);
+  const original = await savedPatient();
   // Keep the working measurement distinct from the two saved measurements.
   await frame.locator('#weight').fill('46');
   await frame.locator('#weight').blur();
@@ -854,6 +856,12 @@ test('home growth: the saved patient trajectory plots its own points without cur
   const charts = card.locator('[role="tabpanel"][data-tab="traj"]');
   const open = charts.getByRole('button', {name: 'Otwórz analizę trajektorii', exact: true});
   await expect(open).toBeVisible();
+  // The preceding 42 → 46 kg edit also recalculates intake asynchronously.
+  // Compare both full snapshots after the working session has that result.
+  await expect.poll(() => frame.evaluate(() => {
+    const intake = window.VildaPersistence.readMainSession()?.intake;
+    return { weights: intake?.history?.map(point => point.weight), energy: intake?.estKcalPerDay };
+  })).toEqual({ weights: [39, 46], energy: 2332 });
   const before = await snapshot(frame);
   const savedWeights = await charts.locator('.vtap[data-vhome-trajectory]').evaluate(panel =>
     JSON.parse(panel.dataset.vhomeTrajectory).points.map(point => point.weight));
@@ -871,6 +879,11 @@ test('home growth: the saved patient trajectory plots its own points without cur
   await expect(dialog.locator('[data-growth-document="report"]')).toBeDisabled();
   await dialog.getByRole('button', { name: /^(Anuluj|Zamknij)$/ }).click();
   expect(await snapshot(frame)).toEqual(before);
+  expect(await savedPatient()).toEqual(original);
+  await page.reload();
+  await readyForPatient(page, { pro: true });
+  await expect.poll(() => page.evaluate(() => window.VildaPersistence.readMainSession()?.intake)).toEqual(before.session.intake);
+  expect(await savedPatient()).toEqual(original);
 });
 
 // Exercise the component's first-allocation boundary directly after the
