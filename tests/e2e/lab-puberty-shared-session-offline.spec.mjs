@@ -121,9 +121,11 @@ async function offlineLabVisit(browser, previous) {
         available: window.VildaHomeGabinet.isAvailable(), encounter: window.VildaHomeEncounter.state(id),
       }), ids.a);
       expect(resumed.available).toBe(true);
-      expect(resumed.encounter).toMatchObject({ visitId, snapshotId: recorded[0].snapshotId, revision: 0 });
+      expect(resumed.encounter).toMatchObject({ mode: 'new', visitId, snapshotId: recorded[0].snapshotId, revision: 0 });
+      await restored.locator('#vhomeGabinetHeader').getByRole('button', { name: 'Zapisz wizytę', exact: true }).click();
+    } else {
+      await clickSave(page);
     }
-    await clickSave(page);
     await expect(badge).toHaveAttribute('data-save-state', 'saved');
     await expect.poll(async () => (await snapshots(restored, ids.a))[0]?.payload?.user?.pubertyAssessment?.observations?.P?.stage,
       { message: 'Jawny zapis utrwalił P2 w sejfie pacjenta', timeout: 30_000 }).toBe(2);
