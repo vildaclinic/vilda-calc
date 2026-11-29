@@ -321,6 +321,21 @@ test('shell: Zapisz zapisuje aktywny DocPro, Karta i Baza zachowują pacjenta, a
   await expect(page).toHaveURL(/#\/docpro$/);
   await expectSavedDocProVisit();
   expect(await docpro.evaluate(() => window.__menuNavigationSource)).toBe('fictional-docpro-document');
+  // Browser Back moves the history cursor immediately. The visible form
+  // remains on Start until the same patient and visit have finished restoring.
+  const browserRestore = await holdSavedVisit(created.frame, created.ids.a, savedVisit);
+  await menu.locator('.chrome-menu-patient-open').click();
+  await expect(page).toHaveURL(/#\/start$/);
+  try {
+    await browserRestore.evaluate(gate => gate.arrived);
+    await page.goBack({waitUntil:'commit'});
+    await expect(page).toHaveURL(/#\/docpro$/);
+    await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
+  } finally {
+    await browserRestore.evaluate(gate => gate.release());
+  }
+  await expect(page.locator('iframe.app-pane[title="DocPro"]')).toBeVisible({timeout:20_000});
+  await expectSavedDocProVisit();
   expect(await docpro.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots, created.ids.b)).toEqual(otherPatient);
 
   // The gateway keeps the directory above a clinical tool while its restore or

@@ -169,6 +169,15 @@ describe('Gabinet: ramka właściciela i powrót do modułu', () => {
     expect(h.shell.getCurrentRoute()).toBe('start');
     expect(h.win.location.hash).toBe('#/start');
   });
+  it('odrzucone odtworzenie po Wstecz zachowuje adres i widoczną Kartę', async () => {
+    const {h, opening, finish} = chartBeingRead();
+    h.history.back(); h.tick(30);
+    expect(h.win.location.hash).toBe('#/docpro');
+    finish(false);
+    await expect(opening).resolves.toBe(false);
+    expect(h.win.location.hash).toBe('#/start');
+    expect(h.shell.getCurrentRoute()).toBe('start');
+  });
   it('po zmianie konta odrzuca wyjście oczekujące na odczyt poprzedniej osoby', async () => {
     const {h, target, account, opening, finish} = chartBeingRead();
     const leave = vi.fn(() => h.shell.returnFromPatientCard());

@@ -1,5 +1,5 @@
 name: Pomiar powrotu z Karty do DocPro
-run-name: Widoczne DocPro po Wstecz i przełamaniu lub anulowaniu odczytu
+run-name: Końcowy pomiar trzech dróg do DocPro, Karty i historii przeglądarki
 on: workflow_dispatch
 permissions:
   contents: read
@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        wariant: [opozniony, bez-poprawki-wstecz, stan, zwykly]
+        wariant: [po, zwykly, opozniony, stan, bez-poprawki-wstecz]
     steps:
       - uses: actions/checkout@v4
         with: {fetch-depth: 0}
