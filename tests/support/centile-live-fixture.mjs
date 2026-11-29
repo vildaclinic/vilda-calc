@@ -199,14 +199,21 @@ export async function loadPatient(frame, patientId, choice = 'new', { clear = fa
     const ready = !ui || typeof ui.isBootReady !== 'function' || ui.isBootReady();
     return !!(ready && vault && typeof vault.isUnlocked === 'function' && vault.isUnlocked());
   })).toBe(true);
+  // Clear may redirect the shell to Start. Keep the requested receiver from before
+  // the clear so the editable visit and the chart are opened in their actual panes.
+  const route = await frame.evaluate(() => window.parent !== window && window.parent.VildaShell?.hasHomePatientNavigation()
+    ? window.parent.VildaShell.getCurrentRoute() : null);
   if (clear) {
     await frame.evaluate(() => window.clearAllData());
     await frame.waitForFunction(() => !window.VildaPersistence.isClearInProgress());
   }
-  const route = await frame.evaluate(() => window.parent !== window && window.parent.VildaShell?.hasHomePatientNavigation()
-    ? window.parent.VildaShell.getCurrentRoute() : null);
   const page = typeof frame.page === 'function' ? frame.page() : frame;
-  const start = route && route !== 'start' ? await shellFrame(page) : frame;
+  const start = route ? await shellFrame(page) : frame;
+  if (route === 'docpro' && clear) {
+    await page.evaluate(() => window.VildaShell.navigate('start'));
+    await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
+    await readyForPatient(start);
+  }
   if (route || await start.evaluate(() => !!window.VildaHomeGabinet?.isAvailable())) {
     await openPatientOverview(start, patientId);
     await openVisitAnalysis(start, choice);
