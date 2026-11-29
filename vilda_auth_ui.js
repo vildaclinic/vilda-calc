@@ -5413,14 +5413,17 @@ if(r&&r.focusNoteId&&Array.isArray(GdNotatki)&&(!CareFocus||CareFocus.kind==="no
   if(WbCel&&WbWBadaniach(WbCel))r=Object.assign({},r,{activeTab:"lab",labFocusNoteId:WbCel.id,focusNoteId:null});
 }
 if(HomeInlineFocus)HomeInline.selected=r.activeTab||"notes";GdOdcisk=GdOdciskKarty(l,GdNotatki);
-// A sync may re-read the same chart while the doctor is reading its notes.
-// Keep that DOM and focus when both the patient and all notes are identical.
-// Other tabs have independent stores and must re-read when selected.
-if(HomeInline && r?._homeInlineRender && HomeInline.selected === 'notes' && r.activeTab === 'notes' &&
+// Keep the current reading position across equivalent background reads.
+if(HomeInline && r?._homeInlineRender && HomeInline.selected === r.activeTab &&
    !HomeInlineFocus && !r.carePlanId && GdOdcisk !== null && HomeInline.notesFingerprint === GdOdcisk &&
    HomeInline.shell.firstElementChild === HomeInline.renderedCard) {
-  HomeInline.refreshOtherTabs = true;
-  return;
+  if(r.activeTab === 'notes' || r.activeTab === 'care' && HomeInline.careView) {
+    HomeInline.refreshOtherTabs = true;
+    // Plans have a separate store. The mounted controller rereads it while
+    // retaining the selection and validating the referenced record.
+    if(r.activeTab === 'care') await HomeInline.careView.refresh();
+    return;
+  }
 }
 if(GdTlo&&GdOdcisk!==null&&xa&&xa.odcisk===GdOdcisk){HomeEndRead(GdBilet);return}var d=l&&Array.isArray(l.snapshots)?l.snapshots:[];
 // A patient may have only documents. The public vault omits the storage

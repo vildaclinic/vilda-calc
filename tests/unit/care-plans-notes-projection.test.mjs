@@ -147,6 +147,15 @@ describe('Care plan preview reads exact current documentation with lifecycle gua
     expect(d.controller.getContext()).toEqual({ planId: d.parent.id, noteId: null, detail: false }); d.controller.destroy();
   });
 
+  it('retains the requested result while its first vault read is pending', async () => {
+    const noteId = 'fictional-child-result';
+    const d = mounted({ noteId });
+    expect(d.controller.getContext()).toEqual({ planId: d.parent.id, noteId, detail: true });
+    await vi.waitFor(() => expect(d.host.querySelector('.vcp-record-body')?.textContent).toBe(d.note.body));
+    expect(d.controller.getContext().noteId).toBe(noteId);
+    d.controller.destroy();
+  });
+
   it('restores a selected plan without forcing the mobile list into its detail screen', async () => {
     const d = mounted({ detail: false }); await settled();
     expect(d.controller.getContext()).toEqual({ planId: d.parent.id, noteId: null, detail: false });

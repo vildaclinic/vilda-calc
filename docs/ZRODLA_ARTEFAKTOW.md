@@ -4188,3 +4188,7 @@ W `vilda_auth_ui.js` punktem odniesienia jest `vildaEndTabSession` z `6c074aa6`.
 ### Wskaźnik zapisu po powrocie z DocPro
 
 Podstawą porównania w `vilda_save_status_indicator.js` jest sposób zapisu aktualnego pomiaru przez `vilda_data_import_export.js`. Formularz może pokazać aktualny punkt także w tabeli historii. Przy porównaniu ze stanem zapisanym `normalizeStatusInputs` rozpoznaje identyczny wiek, wzrost i masę. Wiersz z odrębną datą, identyfikatorem lub notatką zachowuje własne znaczenie. Przykłady obejmują drugi zapis osobnej wizyty w DocPro oraz zmianę wzrostu lub masy o 0,01.
+
+### Otwieranie wyniku przypisanego do planu opieki
+
+Punktem wejścia w `vilda_auth_ui.js` jest `showPatientCard` z parametrem `focusNoteId`. Odczyt sprawdza zgodność pacjenta, planu i dokumentu w sejfie. Kiedy ponowny odczyt tych samych danych zbiega się z otwieraniem wyniku, `vilda_care_plans.js` zachowuje identyfikator żądanego dokumentu do czasu jego wczytania. Zamontowana sekcja planów odświeża własny magazyn bez ponownego otwierania wizyty. Trwałość treści, powrót do właściwego kroku i brak zmiany zapisów sprawdza `care-plans-offline.spec.mjs` po wyłączeniu serwera.
