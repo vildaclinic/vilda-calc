@@ -11,6 +11,11 @@ const HISTORY = [
 
 test('rapid native Save keeps automatic PAL and calculated intake coherent through the delayed update', async ({ page }) => {
   await createFictionalVault(page);
+  const patientId = await page.evaluate(async () => (await window.VildaVault.savePatient({
+    name: 'Fikcyjny Kolejność PAL',
+    user: { lastName: 'Fikcyjny', firstName: 'Kolejność PAL', sex: 'M', dobISO: '2016-03-17' },
+  }, { dedup: false })).patientId);
+  await loadPatient(page, patientId, 'new');
   await expect.poll(() => page.evaluate(() => window.VildaDataImportExport.getSaveReadiness().ready)).toBe(true);
   const saved = await page.evaluate(async () => {
     const runBefore = window.VildaUpdatePrep.getLastRun()?.runId || 0;
@@ -47,7 +52,7 @@ test('rapid native Save keeps automatic PAL and calculated intake coherent throu
     const witness = window.VildaDataImportExport.getCommittedSaveWitness(selector);
     return { runBefore, computed, receipt, selector, witness, palEvents };
   });
-  expect(saved.receipt).toMatchObject({ saved: true, referenceVerified: true });
+  expect(saved.receipt).toMatchObject({ saved: true, patientId, referenceVerified: true });
   expect(saved.palEvents).toEqual([]);
   expect(saved.computed).toEqual({ history: HISTORY, kcal: 2007, pal: '1.6' });
   expect(saved.witness.payload.plan).toMatchObject({ palFactor: 1.6, palWybrany: false });
@@ -82,11 +87,19 @@ for (const manualPal of [1.6, 1.8]) {
     await loadPatient(page, fixture.ids.a, 'restore');
     await expect(page.locator('#palFactor')).toHaveValue(String(manualPal));
     if (manualPal === 1.6) {
-      if (!await page.locator('#intakePal').isVisible()) await page.locator('#toggleIntakeCard').click();
-      await page.locator('#intakePal').focus();
-      await page.locator('#intakePal').press('Home');
-      await page.locator('#intakePal').press('ArrowDown');
-      await page.locator('#intakePal').press('ArrowDown');
+      const tools = page.locator('#vhomeOtherToolsToggle');
+      if (await tools.getAttribute('aria-expanded') === 'false') await tools.click();
+      await page.locator('[data-home-tool="intake"]').click();
+      const dialog = page.locator('#vhomeToolDialog');
+      const draft = dialog.frameLocator('iframe[data-home-tool-draft]');
+      const activity = draft.getByRole('combobox', { name: 'Poziom aktywności (PAL)', exact: true });
+      await activity.focus();
+      await activity.press('Home');
+      await activity.press('ArrowDown');
+      await activity.press('ArrowDown');
+      await expect(activity).toHaveValue('1.8');
+      await dialog.getByRole('button', { name: 'Zastosuj dane', exact: true }).click();
+      await expect(dialog).toBeHidden();
       await expect(page.locator('#intakePal')).toHaveValue('1.8');
     }
     await page.locator('#weight').fill('47');

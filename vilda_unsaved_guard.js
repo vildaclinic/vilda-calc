@@ -126,8 +126,8 @@ function VildaGuardRunDecision(options, decision) {
     const action = f.VildaDataImportExport?.getHomeVisitSaveAction?.();
     // Loading the next patient is pending while this guard runs. The current
     // working visit may still be saved using the guard's operation-bound receipt.
-    if (!action?.visitId) copy = Object.assign({}, copy, {primary: "",
-      body: "Formularz zawiera zmiany. " + (action?.reason || "Zapis wizyty jest dostępny w Gabinecie.")});
+    if (action && !action.visitId) copy = Object.assign({}, copy, {primary: "",
+      body: "Formularz zawiera zmiany. " + (action.reason || "Zapis wizyty jest dostępny w Gabinecie.")});
   }
   var note = [options.extraNote, clcrPending && mainDirty ? VildaKlirensGuardNote(reason) : ""].filter(Boolean).join(" ");
   P(); b = true;
