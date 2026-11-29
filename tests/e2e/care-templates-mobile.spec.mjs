@@ -61,6 +61,8 @@ test('care templates mobile shell keeps a two-stage wizard usable, preserves foc
   const libraryBeforeReload = await rawTemplateStorage(frame, { includeMeta: false });
   expect(await rawCareStorage(frame)).toEqual(clinicalBefore);
   await page.setViewportSize(initialViewport);
+  const browserProfile = await page.context().newCDPSession(page);
+  await browserProfile.send('Emulation.setCPUThrottlingRate', {rate:4});
   await page.reload({ waitUntil: 'load' }); frame = await shellFrame(page);
   expect(await page.evaluate(() => localStorage.getItem('vilda-sync-enabled-v1'))).toBe('true');
   await readyForPatient(frame); await ensureTemplates(frame);
