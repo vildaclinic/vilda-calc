@@ -11,6 +11,10 @@ export async function openAnonymousForm(frame) {
   if (!needsEntry) return;
   await frame.locator('#vhomeGabinetStart [data-entry="rapid"]').click();
   await expect(frame.locator('#gbRapidTitle')).toBeVisible();
+  // Entering Rapid clears the previous patient. Wait until that real clear
+  // has released the native clinical controls and their autosave listeners.
+  await frame.waitForFunction(() => window.VildaPubertyAssessmentState?.canEdit()
+    && !window.VildaDataImportExport.isMainSessionAutosavePaused());
 }
 
 // Use the same directory on the landing page and in the shell. Two patients
