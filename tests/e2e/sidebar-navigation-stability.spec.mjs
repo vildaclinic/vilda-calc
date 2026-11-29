@@ -144,8 +144,8 @@ async function installPaintProbe(page) {
   });
 }
 
-async function navigateMenu(page, href) {
-  const menu = await visibleChromeMenu(page), link = menu.locator(`a[href="${href}"]`);
+async function navigateMenu(page, href, openedMenu) {
+  const menu = openedMenu || await visibleChromeMenu(page), link = menu.locator(`a[href="${href}"]`);
   if (!await link.isVisible()) await menu.locator('.chrome-menu-calculators-toggle').click();
   await link.click();
 }
@@ -177,6 +177,38 @@ async function waitForActualOwner(page, title) {
   }
   await frame.evaluate(() => new Promise(resolve => { requestAnimationFrame(() => requestAnimationFrame(resolve)); }));
   return frame;
+}
+
+async function finishPaintObservation(page, title, patientId) {
+  // Dereference the visible pane in the shell itself. Keep its two native frames
+  // and the entire paint probe under CPU throttling, up to this exact document.
+  const destination = await page.waitForFunction(title => {
+    const pane = document.querySelector('iframe.app-pane:not([hidden])');
+    const doc = pane?.contentDocument, owner = doc?.defaultView;
+    if (pane?.title !== title || doc?.readyState !== 'complete' || !owner?.VildaVault
+      || !owner.VildaAuthUI?.isBootReady() || doc.documentElement.classList.contains('vilda-auth-locked')) return false;
+    if (['Start', 'DocPro'].includes(title) && !(owner.VildaDataImportExport?.getSaveReadiness().ready
+      && !owner.VildaDataImportExport.isMainSessionRestorePending()
+      && owner.VildaSaveStatusIndicator?.isReadyForSharedReference())) return false;
+    return doc;
+  }, title);
+  try {
+    return await destination.evaluate(async (doc, patientId) => {
+      const owner = doc.defaultView;
+      await new Promise(resolve => owner.requestAnimationFrame(() => owner.requestAnimationFrame(resolve)));
+      const pane = owner.parent.document.querySelector('iframe.app-pane:not([hidden])');
+      if (pane?.contentDocument !== doc
+        || owner.sessionStorage.getItem('vildaCurrentPatientId') !== patientId) {
+        throw new Error('The active patient or destination document changed during the final paint frames');
+      }
+      const probe = window.__sidebarPaintProbe;
+      if (!probe.running) throw new Error('The shell lost its active paint observation');
+      probe.stop();
+      return owner.VildaSaveStatusIndicator?.getCurrentDecision?.() || null;
+    }, patientId);
+  } finally {
+    await destination.dispose();
+  }
 }
 
 async function savedMenuFixture(page, { coldDestination = false, editSavedVisit = true } = {}) {
@@ -302,12 +334,16 @@ for (const profile of [{ name: 'desktop normal', width: 1440, cpu: 1 },
         // evidence at normal speed, outside the observation interval.
         await session.send('Emulation.setCPUThrottlingRate', { rate: profile.cpu });
         const before = await page.evaluate(label => window.__sidebarPaintProbe.start(label), label);
-        await navigateMenu(page, href);
-        const owner = await waitForActualOwner(page, title);
-        const samples = await page.evaluate(() => window.__sidebarPaintProbe.stop());
+        await navigateMenu(page, href, initialMenu);
+        const finalDecision = await finishPaintObservation(page, title, fixture.patientId);
         await session.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-        const finalDecision = await owner.evaluate(() => window.VildaSaveStatusIndicator?.getCurrentDecision?.() || null);
+        // Transfer a single lossless JSON string at normal speed. Passing every
+        // nested style property through Playwright separately distorts the timing.
+        const samples = JSON.parse(await page.evaluate(() => JSON.stringify(window.__sidebarPaintProbe.stop())));
         transitions.push({ before, ...samples, finalDecision });
+        expect(samples.frames.length).toBeGreaterThan(0);
+        const otherPatients = samples.frames.filter(frame => frame.owner && frame.owner.patientId !== fixture.patientId);
+        if (otherPatients.length) failures.push({ label, otherPatientFrames: otherPatients.map(frame => frame.frame) });
         if (['Start', 'DocPro'].includes(title)) {
           expect(finalDecision?.ready).toBe(true);
           expect(finalDecision?.state).toBe('saved');
@@ -336,7 +372,9 @@ for (const profile of [{ name: 'desktop normal', width: 1440, cpu: 1 },
           }
         }
       }
-      const start = await shellFrame(page);
+      const start = fixture.frame;
+      expect(await start.evaluate(async () => (await window.VildaVault.listPatients()).map(record => record.patientId).sort()))
+        .toEqual([...fixture.recordIds].sort());
       expect(await start.evaluate(ids => Promise.all(ids.map(id => window.VildaVault.getPatient(id))), fixture.recordIds)).toEqual(fixture.savedRecords);
       expect(await reference(start)).toBe(fixture.savedReference);
       expect(failures, 'RAF-visible false Brak danych/hidden status during same-patient form navigation').toEqual([]);
