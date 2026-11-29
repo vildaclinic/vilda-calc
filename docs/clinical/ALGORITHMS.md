@@ -36880,7 +36880,9 @@ i zgodne wartości pomiaru. Dodanie pierwszego pomiaru w Gabinecie wykorzystuje 
 W kalkulatorze spożycia przyznanie etykiety leczenia na podstawie powiązania wymaga zgodności pomiaru.
 Przykład fikcyjny: ręczny pomiar 123,9 cm i 35 kg w wieku 11 lat oraz punkt GH 139,9 cm i 45 kg
 w wieku 13 lat i 1 miesiąca tworzą dwie pozycje w historii spożycia. Usunięcie punktu pozostawia
-ręczny pomiar 123,9 cm. Źródłem wieku, wzrostu i masy pozostają wprowadzone pomiary.
+ręczny pomiar 123,9 cm. Źródłem wieku, wzrostu i masy pozostają wprowadzone pomiary. Przy wczytaniu listy GH
+karta wzrostowa przelicza się po wstawieniu wartości wszystkich punktów. Warianty ze spadkiem
+masy i z nadwagą obejmuje test `spozycie-petla-odtworz.spec.mjs`.
 
 **Co ustalono przed kodowaniem (haki na DOM, prawdziwa strona, dane fikcyjne).** Po włączeniu samego odroczenia (na
 racie 1) zestawy `gh-punkty-po-wczytaniu`, `gh-punkt-a-reczny-wiersz` i `gh-znacznik-po-f5` są zielone — rata 1 usunęła

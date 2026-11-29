@@ -119,10 +119,7 @@ test.describe('„Odtwórz zapis” u pacjentki z punktem GH na bieżącej wizyc
       expect(await tabela(page), 'tabela po „Odtwórz zapis” jak przed zapisem').toEqual(przedZapisem);
       await expect(page.locator('#restoreStateBtn'), 'po odtworzeniu nie ma czego odtwarzać').toBeHidden();
 
-      // Finish the restored edit before measuring a new visit from the chart.
-      // Otherwise reopening the directory resumes that edit and also measures
-      // the clinician's navigation through the history and unsaved-data guard.
-      await saveVisit(page, page, pid);
+      // „Nowy pomiar” pozostaje szybki również przy przejściu z aktywnej edycji.
       await openPatientOverview(page, pid);
       await wlaczLicznik(page);
       await openVisitAnalysis(page, 'new');
