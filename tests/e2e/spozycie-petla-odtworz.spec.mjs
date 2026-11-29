@@ -159,6 +159,9 @@ test.describe('Monitor GH w DocPro buduje lustro punktów jednym przeliczeniem',
     await page.waitForFunction(() => typeof window.refreshGHTherapyMonitor === 'function', null, { timeout: 60000 });
     // Odtworzenie stanu DocPro biegnie w przebiegach do 1,5 s po starcie strony (+350 ms na zapis).
     await page.waitForTimeout(2500);
+    // Trajectory renders after the restored measurements have been analysed.
+    // Include the full baseline result in the comparison with the refreshed card.
+    await expect(page.locator('#advResults .vtap')).toBeAttached();
     const przed = await stanDocPro(page);
     expect(przed.lustro.length, 'lustro punktów GH w ukrytej karcie DocPro').toBeGreaterThanOrEqual(WIEK_PUNKTOW.length - 1);
     // Wiersze lustra niosą wartości punktów z monitora (pominięte przeliczenie pośrednie nie może
