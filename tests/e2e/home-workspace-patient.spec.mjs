@@ -5,6 +5,7 @@ import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
 import { choosePatient } from '../support/gabinet-patient-fixture.mjs';
 import { createFictionalVault, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { zapiszHistorie } from '../support/lab-historia-dane.mjs';
+import { kliknij, ustawNaMiejscu } from '../support/uklad-czekanie.mjs';
 
 // The compact entry opens the accepted native B1 card. These selectors contain
 // no synthetic rendering, copied clinical calculation or replacement writer.
@@ -505,45 +506,46 @@ test('home patient: a late native pending-order read cannot save after teardown 
   await frame.evaluate(() => { window.__patientOutcomeObserver.restore(); delete window.__patientOutcomeObserver; });
 });
 
-async function createActualAcrNote(page, patientId, payload) {
+async function createActualAcrNote(page, patientId, { touch = false } = {}) {
   await page.goto('/kalkulator-klirens.html', { waitUntil: 'load' });
-  await page.waitForFunction(() => window.VildaVault?.isUnlocked()
-    && window.VildaAuthUI?.isBootReady()
-    && document.documentElement.classList.contains('clcr-workflow-ready')
-    && typeof window.applyClcrSessionSnapshot === 'function'
-    && Boolean(window.ClcrVisitSave) && window.clcrIsResetting !== true);
+  await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady()
+    && document.documentElement.classList.contains('clcr-workflow-ready') && Boolean(window.ClcrVisitSave));
   await expect.poll(() => page.evaluate(() => window.ClcrVisitSave.resolveCurrentPatientId())).toBe(patientId);
   expect((await page.evaluate(() => window.ClcrVisitSave.ensurePersistedPatient())).ok).toBe(true);
-  expect(await page.evaluate(data => window.applyClcrSessionSnapshot({
-    version: 2, currentVersion: 'spot', selectedFormula: 'ACR', inputs: {
-      currentVersion: 'spot', formulaPicker: 'ACR', fullName: data.name,
-      age: String(data.user.age), ageMonths: String(data.user.ageMonths || 0), ageDays: '',
-      sex: data.user.sex, weight: String(data.user.weight), height: String(data.user.height),
-      U_Alb: '45', U_Alb_unit: 'mg/L', Ucr_spot: '100', Ucr_spot_unit: 'mg/dl',
-      ACR_entry_mode: 'concentration', ACR_reported: '', ACR_reported_unit: 'mg/g',
-      ACR_same_specimen: '', spotSampleKind: '', spotMenstruation: false,
-      spotHematuria: false, spotInfection: false, spotExercise: false, spotAcuteIllness: false,
-    },
-  }, { source: 'e2e-fictional-home-patient', update: true, dispatchEvents: false, preserveAcrossVersions: true }), payload)).toBe(true);
-  await expect(page.locator('#clcrResultReport .clcr-result-card[data-clcr-series="ACR"]')).toBeVisible();
+  const search = page.locator('#formulaSearch');
+  await kliknij(search);
+  await search.fill('ACR');
+  await page.locator('#formulaLive [data-formula-id="ACR"]').click();
+  await page.locator('#U_Alb_unit').selectOption('mg/L');
+  await page.locator('#U_Alb').fill('45');
+  await page.locator('#Ucr_spot_unit').selectOption('mg/dl');
+  await page.locator('#Ucr_spot').fill('100');
+  const card = page.locator('#clcrResultReport .clcr-result-card[data-clcr-series="ACR"]');
+  await expect(card).toBeVisible();
+  await expect(card).toHaveAttribute('data-clcr-value', '45');
+  await expect(card).toHaveAttribute('data-clcr-category', 'A2');
   await page.locator('#clcrVisitDate').fill('2026-06-17');
-  await expect(page.locator('#clcrVisitSaveBtn')).toBeEnabled();
-  await page.locator('#clcrVisitSaveBtn').click();
+  const save = page.locator('#clcrVisitSaveBtn');
+  await expect(save).toBeEnabled();
+  // WebKit can still be scrolling from the date input when the result becomes saveable.
+  await ustawNaMiejscu(save);
+  if (touch) await save.tap(); else await save.click();
   await expect(page.locator('#clcrVisitStatus')).toContainText('Zapisano');
   const saved = await page.evaluate(async id => (await window.VildaVault.listPatientNotesForPatient(id))
-    .filter(note => {
-      if (note.category !== 'wynik-klirens') return false;
-      const recorded = window.ClcrSavedCalculation.readSaved(note);
-      return recorded?.valid === true && recorded.snapshot.formulaId === 'ACR';
-    }), patientId);
-  expect(saved).toHaveLength(1); expect(saved[0].patientId).toBe(patientId);
+    .filter(note => note.category === 'wynik-klirens' && window.ClcrSavedCalculation.readSaved(note)?.snapshot?.formulaId === 'ACR'), patientId);
+  expect(saved).toHaveLength(1);
+  expect(saved[0]).toMatchObject({ patientId, clinicalDateISO: '2026-06-17', labResult: { valueNum: 45, unit: 'mg/g' } });
   expect(saved[0].body).toContain('[VILDA_CLCR_CALCULATION_V1]');
+  expect(await page.evaluate(note => window.ClcrSavedCalculation.readSaved(note), saved[0])).toMatchObject({
+    valid: true, formulaId: 'ACR', rawValue: 45, category: 'A2', inputs: { U_Alb: '45', Ucr_spot: '100' },
+  });
   return saved[0];
 }
 
 test('home patient: a genuinely saved Clcr result belongs to Badania while a plain Clcr-category note remains in Notes', async ({ page }) => {
-  const { id, patients } = await setup(page);
-  const saved = await createActualAcrNote(page, id, patients.a);
+  const { id, ids } = await setup(page);
+  const beforeOther = await notes(page, ids.b);
+  const saved = await createActualAcrNote(page, id);
   const plain = await page.evaluate(async patientId => {
     const receipt = await window.VildaVault.savePatientNote({
       patientId, title: 'Fikcyjna zwykła notatka Klirensu', body: 'Fikcyjna uwaga bez zapisanego obliczenia.', category: 'wynik-klirens',
@@ -568,6 +570,23 @@ test('home patient: a genuinely saved Clcr result belongs to Badania while a pla
   const stored = await notes(page, id);
   expect(stored.find(note => note.id === saved.id)).toEqual(saved);
   expect(stored.find(note => note.id === plain.id).labResult ?? null).toBeNull();
+  expect(await notes(page, ids.b)).toEqual(beforeOther);
+});
+
+test.describe('Gabinet na telefonie: zapis wyniku ACR', () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  test('lekarz dotyka zapisu po wpisaniu daty i odnajduje ten sam wynik ACR w Badaniach', async ({ page }) => {
+    const { id, ids } = await setup(page);
+    const beforeOther = await notes(page, ids.b);
+    const saved = await createActualAcrNote(page, id, { touch: true });
+    await page.goto('/index.html', { waitUntil: 'load' });
+    await readyForPatient(page);
+    await openPatientOverview(page, id);
+    const history = await selectTab(page, 'Badania');
+    await history.getByRole('button', { name: 'Tabela', exact: true }).click();
+    await expect(history.locator(`.vilda-lab-hist-result-row[data-source="clcr"][data-note-id="${saved.id}"]`)).toBeVisible();
+    expect(await notes(page, ids.b)).toEqual(beforeOther);
+  });
 });
 
 test.describe('home patient: browser-local dates', () => {
