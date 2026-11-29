@@ -116,6 +116,34 @@
   display: none;
 }
 
+#vhomeVisitComparison .vcomp-picker {
+  display: grid;
+  gap: var(--space-4px);
+  max-width: 100%;
+  margin-block-start: var(--space-14px);
+}
+
+#vhomeVisitComparison .vcomp-picker label {
+  margin: 0;
+  color: var(--vcomp-ink);
+  font-size: .9rem;
+  font-weight: 650;
+}
+
+#vhomeVisitComparison .vcomp-picker select {
+  box-sizing: border-box;
+  width: min(100%, 38rem);
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  font-size: max(16px, 1rem);
+}
+
+#vhomeVisitComparison .vcomp-picker select:focus-visible {
+  outline: var(--border-emphasis) solid var(--vcomp-accent);
+  outline-offset: 2px;
+}
+
 :is(#vhomeVisitComparison, #vhomeVisitComparisonDialog) [data-tone="ok"] {
   --vcomp-verdict-accent: var(--secondary);
   --vcomp-verdict-text: var(--text-heading);
@@ -323,7 +351,7 @@ html.vilda-home-workspace #vhomeVisitComparisonDialog .vhome-dialog-close {
   padding: 15px var(--space-16px);
 }
 
-#vhomeVisitComparisonDialog .vcomp-table-wrap {
+:is(#vhomeVisitComparison, #vhomeVisitComparisonDialog) .vcomp-table-wrap {
   min-width: 0;
   margin-top: var(--space-14px);
   border: var(--border-hairline) solid var(--vcomp-line);
@@ -331,7 +359,7 @@ html.vilda-home-workspace #vhomeVisitComparisonDialog .vhome-dialog-close {
   overflow: hidden;
 }
 
-#vhomeVisitComparisonDialog .vcomp-table {
+:is(#vhomeVisitComparison, #vhomeVisitComparisonDialog) .vcomp-table {
   width: 100%;
   margin: 0;
   border-collapse: collapse;
@@ -341,7 +369,15 @@ html.vilda-home-workspace #vhomeVisitComparisonDialog .vhome-dialog-close {
   font-variant-numeric: tabular-nums;
 }
 
-#vhomeVisitComparisonDialog .vcomp-table :is(th, td) {
+:is(#vhomeVisitComparison, #vhomeVisitComparisonDialog) .vcomp-table caption {
+  padding: var(--space-8px) var(--space-10px);
+  color: var(--vcomp-muted);
+  font-size: .84rem;
+  line-height: 1.35;
+  text-align: start;
+}
+
+:is(#vhomeVisitComparison, #vhomeVisitComparisonDialog) .vcomp-table :is(th, td) {
   padding: var(--space-10px) var(--space-12px);
   border: 0;
   border-bottom: var(--border-hairline) solid var(--vcomp-line);
@@ -353,39 +389,39 @@ html.vilda-home-workspace #vhomeVisitComparisonDialog .vhome-dialog-close {
   overflow-wrap: anywhere;
 }
 
-#vhomeVisitComparisonDialog .vcomp-table th:first-child {
+:is(#vhomeVisitComparison, #vhomeVisitComparisonDialog) .vcomp-table th:first-child {
   width: 32%;
   text-align: start;
 }
 
-#vhomeVisitComparisonDialog .vcomp-table th:last-child {
+:is(#vhomeVisitComparison, #vhomeVisitComparisonDialog) .vcomp-table th:last-child {
   width: 19%;
 }
 
-#vhomeVisitComparisonDialog .vcomp-table thead {
+:is(#vhomeVisitComparison, #vhomeVisitComparisonDialog) .vcomp-table thead {
   background: var(--vcomp-tile);
   color: var(--vcomp-muted);
 }
 
-#vhomeVisitComparisonDialog .vcomp-table thead th { font-weight: 660; }
-#vhomeVisitComparisonDialog .vcomp-table tbody th { font-weight: 635; }
-#vhomeVisitComparisonDialog .vcomp-table tbody tr { background: transparent; }
-#vhomeVisitComparisonDialog .vcomp-table tbody tr:last-child > * { border-bottom: 0; }
+:is(#vhomeVisitComparison, #vhomeVisitComparisonDialog) .vcomp-table thead th { font-weight: 660; }
+:is(#vhomeVisitComparison, #vhomeVisitComparisonDialog) .vcomp-table tbody th { font-weight: 635; }
+:is(#vhomeVisitComparison, #vhomeVisitComparisonDialog) .vcomp-table tbody tr { background: transparent; }
+:is(#vhomeVisitComparison, #vhomeVisitComparisonDialog) .vcomp-table tbody tr:last-child > * { border-bottom: 0; }
 
-#vhomeVisitComparisonDialog .vcomp-table .vcomp-table-delta {
+:is(#vhomeVisitComparison, #vhomeVisitComparisonDialog) .vcomp-table .vcomp-table-delta {
   background: var(--vcomp-verdict-fill, transparent);
   color: var(--vcomp-verdict-text, var(--vcomp-ink));
   font-weight: 700;
 }
 
-#vhomeVisitComparisonDialog .vcomp-table-unit {
+:is(#vhomeVisitComparison, #vhomeVisitComparisonDialog) .vcomp-table-unit {
   color: var(--vcomp-muted);
   font-size: .78em;
   font-weight: 500;
   white-space: nowrap;
 }
 
-#vhomeVisitComparisonDialog .vcomp-short-label { display: none; }
+:is(#vhomeVisitComparison, #vhomeVisitComparisonDialog) .vcomp-short-label { display: none; }
 
 #vhomeVisitComparisonDialog .vcomp-detail-metric {
   margin-top: 15px;
@@ -434,6 +470,10 @@ html.vilda-home-workspace #vhomeVisitComparisonDialog .vhome-dialog-footer .vhom
 }
 
 @container vcomp-card (max-width: 550px) {
+  #vhomeVisitComparison .vcomp-table :is(th, td) { padding: var(--space-8px) var(--space-4px); font-size: .79rem; }
+  #vhomeVisitComparison .vcomp-table th:last-child { width: 24%; }
+  #vhomeVisitComparison .vcomp-long-label { display: none; }
+  #vhomeVisitComparison .vcomp-short-label { display: inline; }
   #vhomeVisitComparison .vcomp-heading { margin-bottom: var(--space-12px); }
   #vhomeVisitComparison .vcomp-metrics { grid-template-columns: minmax(0, 1fr); gap: var(--space-6px); }
   #vhomeVisitComparison .vcomp-metric {
@@ -467,6 +507,7 @@ html.vilda-home-workspace #vhomeVisitComparisonDialog .vhome-dialog-footer .vhom
 @container vcomp-details (max-width: 550px) {
   #vhomeVisitComparisonDialog .vcomp-table :is(th, td) { padding: var(--space-8px) 5px; font-size: .79rem; }
   #vhomeVisitComparisonDialog .vcomp-table th:last-child { width: 22%; }
+  #vhomeVisitComparisonDialog .vcomp-table:has(caption) th:last-child { width: 24%; }
   #vhomeVisitComparisonDialog .vcomp-long-label { display: none; }
   #vhomeVisitComparisonDialog .vcomp-short-label { display: inline; }
 }

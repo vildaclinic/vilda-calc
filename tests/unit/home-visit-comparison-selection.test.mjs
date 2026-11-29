@@ -21,6 +21,14 @@ const foreign = row('foreign', '2026-12-02', {height: 169}, {patientId: 'b'});
 const ordered = [foreign, dayOnly, latest, sameDay, early];
 
 describe('Visit comparison uses canonical visits and explicit clinical dates', () => {
+  it('validates the recorded calendar day and keeps the complete save instant and offset for display', () => {
+    const read = savedAtISO => model.savedTimestamp({savedAtISO});
+    expect(read('2026-09-15T00:30:00+02:00')).toBe(Date.UTC(2026, 8, 14, 22, 30));
+    expect(read('2024-02-29T12:00:00Z')).toBe(Date.UTC(2024, 1, 29, 12));
+    expect(read('2026-02-29T12:00:00Z')).toBeNull();
+    expect(read('2026-09-15T00:30:00')).toBeNull();
+    expect(read('2026-09-15')).toBeNull();
+  });
   it('selects the latest clinical record even when another save is newer or belongs to another patient', () => {
     expect(model.latest('a', ordered)).toBe(latest);
     expect(model.latest('a', [dayOnly])).toBe(dayOnly);
@@ -33,6 +41,19 @@ describe('Visit comparison uses canonical visits and explicit clinical dates', (
     expect(result).toMatchObject({current: latest, previous: sameDay, reference: sameDay, earlierMeasured: null, elapsedDays: 0});
     expect(model.measurementDate(latest)).toBeNull();
     expect(model.measurementDate(sameDay)).toBe('2026-11-20');
+  });
+  it('orders a legacy visit by its measurement date without reporting a consultation interval on either side', () => {
+    const measured = row('measured', '2026-11-07', {weight: 83}, {origin: 'legacy-inferred', dateSource: 'measuredAt'});
+    const rows = [latest, measured, early];
+    expect(model.clinicalDate(measured)).toBe('2026-11-07');
+    expect(model.measurementDate(measured)).toBe('2026-11-07');
+    expect(model.confirmedVisitDate(measured)).toBeNull();
+    expect(model.confirmedVisitDate(latest)).toBe('2026-11-22');
+    expect(model.confirmedVisitDate(row('invalid', '2026-02-31'))).toBeNull();
+    expect(model.select('a', rows, state(latest), null)).toMatchObject({
+      previous: measured, reference: measured, manualReference: null, elapsedDays: null});
+    expect(model.select('a', rows, state(measured), null)).toMatchObject({
+      previous: early, reference: early, manualReference: null, elapsedDays: null});
   });
   it('an empty predecessor stays visible; an explicit selection uses a single eligible earlier visit', () => {
     const partial = row('partial', '2026-11-15', {height: 180});
@@ -68,5 +89,60 @@ describe('Visit comparison uses canonical visits and explicit clinical dates', (
     expect(unknown).toMatchObject({current: dayOnly, previous: null, elapsedDays: null});
     expect(model.measurementDate(row('empty', '2026-11-22', {measuredAtISO: '2026-11-22'}))).toBeNull();
     expect(model.measurementDate(row('x', '2026-11-22', {height: 176, measuredAtISO: '2026-02-31'}))).toBeNull();
+  });
+
+  it('counts distinct undated visits even if saved later and never automatically uses their measurements', () => {
+    const unmeasured = row('empty', null);
+    const noOverlap = row('hip-only', '2026-11-17', {hip: 94}, {origin: 'legacy-inferred', dateSource: 'timestamp'});
+    const oldRevision = {...dayOnly, snapshotId: 'older-revision', rev: 1};
+    const damaged = {...unmeasured, visitId: 'mismatched'};
+    const trashed = {...row('removed', null, {weight: 73}), deletedAtISO: '2026-11-22T12:00:00Z'};
+    const identity = row('directory-only', null);
+    identity.payload._visitPatientIdentityOnly = true;
+    const rows = [foreign, dayOnly, latest, noOverlap, unmeasured, oldRevision, damaged, trashed, identity];
+    const select = manual => model.select('a', rows, state(latest), null, null, manual);
+    expect(select(null)).toMatchObject({previous: null, reference: null, elapsedDays: null, undatedCount: 3,
+      undatedMeasuredCount: 2, manualCandidates: [dayOnly, noOverlap], manualReference: null});
+    expect(select(dayOnly)).toMatchObject({previous: null, reference: dayOnly, manualReference: dayOnly, elapsedDays: null});
+    expect(model.measurementDate(dayOnly)).toBeNull();
+    expect(select(noOverlap).manualReference).toBe(noOverlap);
+    expect(select(oldRevision).manualReference).toBeNull();
+    for (const invalid of [latest, foreign, unmeasured, trashed, {visitId: dayOnly.visitId},
+      {...dayOnly, rev: dayOnly.rev + 1}, {...dayOnly, snapshotId: 'other-snapshot'}]) {
+      expect(select(invalid).reference).toBeNull();
+    }
+  });
+
+  it('can explicitly compare an undated current visit with another measured record without ordering them', () => {
+    const undated = row('another', null, {height: 178});
+    const rows = [dayOnly, latest, undated, early];
+    const select = manual => model.select('a', rows, state(dayOnly), null, null, manual);
+    expect(select(null)).toMatchObject({current: dayOnly, previous: null, reference: null, undatedCount: 1,
+      undatedMeasuredCount: 1, manualCandidates: [latest, undated, early]});
+    for (const choice of [latest, undated]) {
+      expect(select(choice)).toMatchObject({manualReference: choice, reference: choice, elapsedDays: null});
+    }
+    expect(select(dayOnly).manualReference).toBeNull();
+  });
+
+  it('keeps both the dated predecessor and alternative when entering and leaving manual comparison', () => {
+    const empty = row('empty', '2026-11-18');
+    const rows = [dayOnly, latest, empty, early];
+    const select = manual => model.select('a', rows, state(latest, 'edit'), latest.payload, early.visitId, manual);
+    expect(select(dayOnly)).toMatchObject({current: {visitId: latest.visitId}, previous: empty, earlierMeasured: early,
+      manualReference: dayOnly, reference: dayOnly, elapsedDays: null});
+    expect(select(null)).toMatchObject({previous: empty, earlierMeasured: early, manualReference: null,
+      reference: early, elapsedDays: 62});
+    expect(select(early).manualReference).toBeNull();
+  });
+
+  it('requires a current measurement for manual selection and never counts a provisional save as another visit', () => {
+    const draft = row('draft', null);
+    const rows = [dayOnly, draft, early];
+    const select = user => model.select('a', rows, state(draft, 'new'), {...draft.payload, user}, null, dayOnly);
+    expect(select({})).toMatchObject({manualCandidates: [], manualReference: null, undatedCount: 1, undatedMeasuredCount: 1});
+    expect(select({weight: 75})).toMatchObject({manualCandidates: [dayOnly, early], manualReference: dayOnly, elapsedDays: null});
+    expect(model.select('a', rows, {...state(draft), revision: 0}, null, null, dayOnly)).toMatchObject({
+      current: null, undatedCount: 0, undatedMeasuredCount: 0, manualCandidates: [], manualReference: null});
   });
 });
