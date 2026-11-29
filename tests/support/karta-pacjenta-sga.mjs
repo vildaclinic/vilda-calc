@@ -10,7 +10,7 @@ export const SGA_INPUT = Object.freeze({ sex: 'male', weeks: '34', days: '2', we
 // grants PRO to its fictional account; SGA calculation, capture, save and UI run
 // their production code without substituting an engine or an assessment.
 export async function openSgaFixture(page, { shell = false } = {}) {
-  const created = await createFictionalVault(page, { shell });
+  const created = await createFictionalVault(page, { shell, waitForAccountReadyBeforeReload: true });
   let frame;
   if (shell) {
     await page.evaluate(() => window.VildaShell.navigate('docpro'));
@@ -62,13 +62,29 @@ export async function computeSga(frame, { inputs = SGA_INPUT, sources = ['niklas
 export async function saveSga(frame, patientId) {
   const expected = await frame.evaluate(() => window.collectUserData().birth);
   const before = await frame.evaluate(id => window.VildaVault.getPatient(id), patientId);
+  const edited = await frame.evaluate(id => {
+    const start = window.parent.document.querySelector('iframe.app-pane[title="Start"]')?.contentWindow || window;
+    const active = start.VildaHomeEncounter?.state(id);
+    return active?.mode === 'edit' ? { visitId: active.visitId, snapshotId: active.snapshotId, revision: active.revision } : null;
+  }, patientId);
   await frame.evaluate(async () => { await window.saveUserData(); });
   await expect.poll(async () => {
     const record = await frame.evaluate(id => window.VildaVault.getPatient(id), patientId);
     return record.snapshots[0].payload.birth;
   }, { message: 'global Save persists the actual captured SGA data' }).toEqual(expected);
   const after = await frame.evaluate(id => window.VildaVault.getPatient(id), patientId);
-  expect(after.snapshotCount, 'an explicit save produces a saved patient version').toBeGreaterThan(before.snapshotCount);
+  if (edited) {
+    // Editing a historical visit replaces its exact snapshot and increments its revision.
+    const visits = await frame.evaluate(id => window.VildaVault.getPatientVisits(id), patientId);
+    expect(visits.find(visit => visit.visitId === edited.visitId)).toMatchObject({
+      snapshotId: edited.snapshotId, rev: edited.revision + 1,
+    });
+    expect(after.snapshotCount).toBe(before.snapshotCount);
+    expect(after.snapshots.filter(row => row.snapshotId !== edited.snapshotId))
+      .toEqual(before.snapshots.filter(row => row.snapshotId !== edited.snapshotId));
+  } else {
+    expect(after.snapshotCount, 'an explicit save produces a saved patient version').toBeGreaterThan(before.snapshotCount);
+  }
   // Let the real success toast finish before measuring/photographing the UI;
   // in app.html its owner is the outer shell rather than the DocPro frame.
   await expect(frame.locator('#vildaDymek:visible, #vildaSaveFeedback:visible')).toHaveCount(0, { timeout: 10_000 });

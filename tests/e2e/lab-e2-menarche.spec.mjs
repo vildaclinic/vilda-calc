@@ -100,6 +100,8 @@ test('E: 16 lat, Th V, bez menarche, wybrana „Ciąża — I trymestr”, E2 30
 
 test('G: pacjentka D + wpis „11,0” w polu „Wiek menarche [lata]” → trzy warianty jak u dorosłej, opis „… · menarche 11,0 · nadpisanie lokalne”; wpis nie trafia do żadnych zapisanych danych', async ({ page }) => {
   const patientId = await start(page, D, 250);
+  // Wait for the toolbar to register the just-loaded patient before comparing both complete stores.
+  await expect.poll(() => page.evaluate(() => JSON.parse(sessionStorage.getItem('vildaChromeUiSnapV1'))?.hasPatient)).toBe(true);
   const przed = await zapisaneDane(page, patientId);
   const pole = page.locator('#labOverrideMenarcheAge');
   await pole.fill('11,0');

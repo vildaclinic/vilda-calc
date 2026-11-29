@@ -49,7 +49,8 @@ test('Enter, Escape, przyciski i Wstecz zamykają szczegóły do tej samej karty
       await page.goBack();
     } else await dialog.locator(close === 'return' ? '[data-sga-return]' : '[data-sga-close]').click();
     await expect(dialog).not.toBeVisible();
-    await expect(card.locator('.vilda-patient-hero-name')).toHaveText('Fikcyjny Antoni');
+    await expect(owner.locator('#vhomeGabinetHeader .gb-identity h1')).toHaveText('Antoni Fikcyjny');
+    await expect(card).toHaveAttribute('data-home-patient-id', fixture.ids.a);
     await expect(tile).toBeFocused();
     await expect.poll(() => scrollPosition(owner)).toEqual(position);
   }

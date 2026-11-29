@@ -219,6 +219,8 @@
     let activeStage = null,
       sectorFrame = 0,
       resizeFrame = 0,
+      renderedWidth = 0,
+      renderedDialogHeight = 0,
       destroyed = false,
       fullscreen = null;
     const selected = new Set();
@@ -364,7 +366,7 @@
       // Restore the saved positions after focus, before the next paint.
       for (const { view, left, top } of scrollPositions)
         view.scrollTo({ left, top, behavior: "instant" });
-      onResize();
+      if (restoreFocus && !destroyed && !panel.hidden) render();
     }
     function chartHeight(normal) {
       return fullscreen
@@ -689,6 +691,8 @@
       sectorFrame = 0;
       panel.hidden = !isSupported();
       if (!isSupported()) return;
+      renderedWidth = svg.clientWidth;
+      renderedDialogHeight = fullscreen?.dialog.clientHeight || 0;
       panel.dataset.sex = sex;
       const populationNote = byId("population-note");
       populationNote.hidden = !(
@@ -3855,7 +3859,9 @@
       cancelAnimationFrame(resizeFrame);
       resizeFrame = requestAnimationFrame(() => {
         resizeFrame = 0;
-        render();
+        // Opening stage notes also resizes the container vertically. Only the
+        // plot width and fullscreen height actually affect its SVG geometry.
+        if (svg.clientWidth !== renderedWidth || (fullscreen?.dialog.clientHeight || 0) !== renderedDialogHeight) render();
       });
     };
     const observer = window.ResizeObserver
