@@ -195,7 +195,9 @@ async function finishPaintObservation(page, title, patientId) {
   try {
     return await destination.evaluate(async (doc, patientId) => {
       const owner = doc.defaultView;
-      await new Promise(resolve => owner.requestAnimationFrame(() => owner.requestAnimationFrame(resolve)));
+      await new Promise(resolve => {
+        owner.requestAnimationFrame(() => owner.requestAnimationFrame(resolve));
+      });
       const pane = owner.parent.document.querySelector('iframe.app-pane:not([hidden])');
       if (pane?.contentDocument !== doc
         || owner.sessionStorage.getItem('vildaCurrentPatientId') !== patientId) {
