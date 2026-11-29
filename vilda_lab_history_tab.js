@@ -671,9 +671,10 @@
                 ? 'Ten wpis zmienił się w innej karcie lub na innym urządzeniu. Zachowaj wpisany opis i sprawdź wpis w Przypomnieniach.'
                 : 'Nie zapisano opisu. Wpis mógł zostać usunięty.');
             }
-            if (!instance.alive()) return;
-            state.notice = { kind: 'described', noteId: item.noteId, resultNoteId: result.resultNoteId, title: text(item.title) };
+            if (instance.alive()) state.notice = { kind: 'described', noteId: item.noteId,
+              resultNoteId: result.resultNoteId, title: text(item.title) };
             if (describeDialog === opened) closeDescribe(true);
+            if (!instance.alive()) return;
             schedule();
             if (typeof options.onChanged === 'function') options.onChanged();
           }).catch(function (problem) {
@@ -1475,9 +1476,9 @@
         confirmsDescription: function (notes) {
           var receipt = state.notice;
           return instance.alive() && receipt?.kind === 'described' && !!receipt.resultNoteId && Array.isArray(notes) &&
-            notes.some(note => note.patientId === patientId && note.id === receipt.noteId && note.completedAtISO &&
+            notes.some(note => note?.patientId === patientId && note.id === receipt.noteId && note.completedAtISO &&
               note.reminderContext?.resultNoteId === receipt.resultNoteId) &&
-            notes.some(note => note.patientId === patientId && note.id === receipt.resultNoteId);
+            notes.some(note => note?.patientId === patientId && note.id === receipt.resultNoteId);
         },
         clearDescriptionNotice: function () {
           if (state.notice?.kind !== 'described') return;
