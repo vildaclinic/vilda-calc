@@ -3,6 +3,8 @@ import { expect, test } from '../support/test-czas.mjs';
 import { choosePatient } from '../support/gabinet-patient-fixture.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
+import { otworzPomiaryWzrostu } from '../support/gabinet-gh-wzrost.mjs';
+import { saveVisit } from '../support/visit-identity-fixture.mjs';
 import { createFictionalVault, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { computeSga, reloadSavedSga, SGA_INPUT } from '../support/karta-pacjenta-sga.mjs';
 import { cancelNativeClear, lastCommit, observeRealSave, record, reference } from '../support/save-commit-reference-fixture.mjs';
@@ -281,7 +283,7 @@ async function saveBisphosVisit(owner, start, patientId) {
   return after;
 }
 
-async function openBisphosVisit(start, patientId, choice) {
+async function openShellVisit(start, patientId, choice) {
   const page = start.page();
   if (await page.evaluate(() => window.VildaShell.getCurrentRoute()) !== 'start') {
     const menu = await visibleChromeMenu(page);
@@ -310,10 +312,10 @@ for (const navigation of ['same patient', 'explicit Restore', 'explicit New', 's
     expect(first.record.snapshots).toHaveLength(original[0].snapshots.length);
     await expect.poll(() => start.evaluate(id => window.VildaHomeEncounter.state(id).busy, ids.a), {timeout:60000}).toBe(false);
     if (navigation.startsWith('explicit')) {
-      await openBisphosVisit(start, ids.b, 'restore');
+      await openShellVisit(start, ids.b, 'restore');
       expect(await bisphosState(start)).toEqual({main:OTHER_PATIENT_BISPHOS, current:OTHER_PATIENT_BISPHOS});
     }
-    await openBisphosVisit(start, ids.a, navigation === 'explicit New' ? 'new' : 'restore');
+    await openShellVisit(start, ids.a, navigation === 'explicit New' ? 'new' : 'restore');
     expect(await bisphosState(start)).toEqual({main:ENTERED_BISPHOS, current:ENTERED_BISPHOS});
     await expectMainWriteObserver(start);
     const initialWrites = await start.evaluate(() => window.__producerMainWrites.writes.length);
@@ -736,9 +738,12 @@ test('SGA: accepted New on Start clears only old reset intent in the retained sa
   await loadPatient(docpro, fixture.ids.a, 'restore');
   await computeSga(docpro);
   await observeRealSave(docpro);
-  await saveNative(docpro);
+  await saveVisit(page, docpro, fixture.ids.a);
+  await openShellVisit(fixture.frame, fixture.ids.a, 'restore');
+  await page.locator('a.sidebar-link[href="docpro.html"]').click();
+  await readyForPatient(docpro);
   await docpro.locator('#resetSgaBirth').click();
-  await saveNative(docpro);
+  await saveVisit(page, docpro, fixture.ids.a);
   await prefillEvents(docpro);
   await expect.poll(() => docpro.evaluate(() => Boolean(window.VildaPersistence
     .readDocproUi()?.moduleStates?.sgaBirthUi))).toBe(true);
@@ -747,7 +752,7 @@ test('SGA: accepted New on Start clears only old reset intent in the retained sa
   await page.evaluate(() => window.VildaShell.navigate('start'));
   const start = await shellFrame(page, 'Start');
   await readyForPatient(start);
-  await loadSamePatient(start, fixture.ids.a, 'new');
+  await openShellVisit(start, fixture.ids.a, 'new');
   await expect.poll(() => docpro.evaluate(() => window.vildaSgaBirthPersistApi.captureUiState())).toBeNull();
   await page.evaluate(() => window.VildaShell.navigate('docpro'));
   await readyForPatient(docpro);
@@ -818,9 +823,18 @@ test('SGA: verified first native Save adopts the anonymous reset intent without 
   expect(await vaultRecords(page, fixture.ids)).toEqual(records);
 });
 
+async function editFirstAdvancedHeight(page) {
+  const dialog = await otworzPomiaryWzrostu(page);
+  const row = dialog.locator('[data-growth-source-index="0"]');
+  await expect(row.locator('[data-growth-history-field="0"]')).toHaveValue('7');
+  await row.locator('[data-growth-history-field="2"]').fill('124.1');
+  await dialog.getByRole('button', { name: 'Zastosuj dane', exact: true }).click();
+  await expect(dialog).toBeHidden();
+}
+
 for (const action of ['edit advanced', 'clear basic']) {
   test(`independent histories: native ${action} preserves the other entered archives`, async ({ page }) => {
-    const fixture = await createFictionalVault(page);
+    const fixture = await createFictionalVault(page, { pro: action === 'edit advanced' });
     await seedPal(page, fixture.ids.a, { independent: true });
     const records = await page.evaluate(async ids => Promise.all(Object.values(ids)
       .map(id => window.VildaVault.getPatient(id))), fixture.ids);
@@ -835,11 +849,7 @@ for (const action of ['edit advanced', 'clear basic']) {
     expect(before.intake.filter(row => row.ageMonths === 150)).toEqual(INDEPENDENT_INTAKE_HISTORY);
 
     if (action === 'edit advanced') {
-      if (!await page.locator('#advMeasurements').isVisible()) await page.locator('#toggleAdvancedGrowth').click();
-      const row = page.locator('#advMeasurements .measure-row').first();
-      await expect(row.locator('.adv-age-years')).toHaveValue('7');
-      await row.locator('.adv-height').fill('124.1');
-      await row.locator('.adv-height').blur();
+      await editFirstAdvancedHeight(page);
       await expect.poll(() => currentHistories(page).then(value => value.advanced?.[0]?.height)).toBe(124.1);
     } else {
       if (!await page.locator('#basicGrowthMeasurements').isVisible()) await page.locator('#toggleGrowthCalculations').click();
@@ -870,11 +880,10 @@ for (const action of ['edit advanced', 'clear basic']) {
     expect(await page.evaluate(async ids => Promise.all(Object.values(ids)
       .map(id => window.VildaVault.getPatient(id))), fixture.ids)).toEqual(records);
 
-    await observeRealSave(page);
-    const committed = await saveNative(page);
-    expect(committed.snapshot.payload.growthBasic.data.measurements).toEqual(after.basic);
-    expect(committed.snapshot.payload.advanced.data.measurements).toEqual(after.advanced);
-    expect(committed.snapshot.payload.intake.history).toEqual(after.intake);
+    const snapshot = await saveVisit(page, page, fixture.ids.a);
+    expect(snapshot.payload.growthBasic.data.measurements).toEqual(after.basic);
+    expect(snapshot.payload.advanced.data.measurements).toEqual(after.advanced);
+    expect(snapshot.payload.intake.history).toEqual(after.intake);
   });
 }
 
@@ -923,10 +932,7 @@ test('independent histories: identical measurements remain independent after F5 
   const savedReference = await reference(page);
   expect(before.basic).toEqual(independentEqual);
   expect(before.advanced).toEqual(INDEPENDENT_ADVANCED_HISTORY);
-  if (!await page.locator('#advMeasurements').isVisible()) await page.locator('#toggleAdvancedGrowth').click();
-  const row = page.locator('#advMeasurements .measure-row').first();
-  await row.locator('.adv-height').fill('124.1');
-  await row.locator('.adv-height').blur();
+  await editFirstAdvancedHeight(page);
   const after = await currentHistories(page);
   expect(after.basic).toEqual(independentEqual);
   expect(after.intake.filter(row => row.ageMonths === 150)).toEqual(INDEPENDENT_INTAKE_HISTORY);
@@ -934,10 +940,9 @@ test('independent histories: identical measurements remain independent after F5 
   expect(await decision(page)).toEqual({ ready: true, state: 'dirty' });
   expect(await reference(page)).toBe(savedReference);
   expect(await vaultRecords(page, fixture.ids)).toEqual(records);
-  await observeRealSave(page);
-  const committed = await saveNative(page);
-  expect(committed.snapshot.payload.growthBasic.data.measurements).toEqual(independentEqual);
-  expect(committed.snapshot.payload.advanced.data.measurements).toEqual(after.advanced);
+  const snapshot = await saveVisit(page, page, fixture.ids.a);
+  expect(snapshot.payload.growthBasic.data.measurements).toEqual(independentEqual);
+  expect(snapshot.payload.advanced.data.measurements).toEqual(after.advanced);
 });
 
 test('independent histories: native Add creates only its own editable pair and deletion preserves every entered archive', async ({ page }) => {
@@ -1142,7 +1147,7 @@ test('basic metadata: native Restore, row edits, encrypted Save, F5 and removal 
   }
   const evidence = {};
   try {
-    const fixture = await createFictionalVault(page);
+    const fixture = await createFictionalVault(page, { pro: false });
     const seeded = await page.evaluate(async ({ id, basic, advanced, intake }) => {
       const vault = window.VildaVault, existing = await vault.getPatient(id);
       const payload = structuredClone(existing.snapshots[0].payload);
@@ -1313,15 +1318,15 @@ test('DOB-only Restore keeps an independent intake archive through current-row c
   expect(rows.filter(row => !row.locked)).toContainEqual({ locked: false,
     ageYears: '12', ageMonths: '6', height: '156.2', weight: '44.4' });
   expect(await vaultRecords(page, fixture.ids)).toEqual(recordsBefore);
-  await observeRealSave(page);
-  const saved = await saveNative(page);
-  expect(saved.receipt.patientId).toBe(fixture.ids.a);
-  expect(saved.snapshot.payload.intake.history).toEqual(before.intake);
-  expect(saved.snapshot.payload.advanced.data.measurements).toEqual(before.advanced);
-  expect(saved.snapshot.payload.growthBasic.data.measurements).toEqual(before.basic);
+  const saved = await saveVisit(page, page, fixture.ids.a);
+  expect(saved.payload.visit.patientId).toBe(fixture.ids.a);
+  expect(saved.payload.intake.history).toEqual(before.intake);
+  expect(saved.payload.advanced.data.measurements).toEqual(before.advanced);
+  expect(saved.payload.growthBasic.data.measurements).toEqual(before.basic);
   const recordsAfterSave = await vaultRecords(page, fixture.ids);
-  expect(recordsAfterSave[0].snapshots).toHaveLength(recordsBefore[0].snapshots.length + 1);
-  expect(recordsAfterSave[0].snapshots).toEqual(expect.arrayContaining(recordsBefore[0].snapshots));
+  const untouched = record => record.snapshots.filter(snapshot => snapshot.snapshotId !== saved.snapshotId);
+  expect(recordsAfterSave[0].snapshots).toHaveLength(recordsBefore[0].snapshots.length);
+  expect(untouched(recordsAfterSave[0])).toEqual(untouched(recordsBefore[0]));
   expect(recordsAfterSave[1]).toEqual(recordsBefore[1]);
   await page.reload({ waitUntil: 'load' }); await readyForPatient(page);
   expect(await currentHistories(page)).toEqual(before);
