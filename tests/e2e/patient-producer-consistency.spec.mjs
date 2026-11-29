@@ -1030,17 +1030,19 @@ test('independent histories: native Add creates only its own editable pair and d
   expect(snapshot.payload.intake.history).toEqual(before.intake);
 });
 
-nativeTabTest('Start and Reminders: returning from a real browser tab preserves saved SGA; a real edit still warns before Clear', async ({ page, context }) => {
+const previousTabTest = nativeTabTest.extend({ baseURL: withPreviousHomeRelease });
+for (const [runner, legacy] of [[nativeTabTest, false], [previousTabTest, true]]) {
+runner((legacy ? 'PR 1: ' : '') + 'Start and Reminders: returning from a real browser tab preserves saved SGA; a real edit still warns before Clear', async ({ page, context }) => {
   await observeNativeMainWrites(page);
   const fixture = await createFictionalVault(page);
-  await seedPal(page, fixture.ids.a, { perinatal: true, standardResults: true });
+  await seedPal(page, fixture.ids.a, { perinatal: true, standardResults: legacy });
   await openDocpro(page, fixture);
   const computed = await computeSga(page, { inputs: { ...SGA_INPUT, head: '' },
     sources: ['niklasson', 'intergrowth', 'malewski'] });
   await observeRealSave(page);
   const committed = await saveNative(page);
   expect(committed.snapshot.payload.birth).toEqual(computed);
-  expect(committed.snapshot.payload.zscore.resultsMode).toBe(false);
+  expect(committed.snapshot.payload.zscore.resultsMode).toBe(!legacy);
   const records = await page.evaluate(async ids => Promise.all(Object.values(ids)
     .map(id => window.VildaVault.getPatient(id))), fixture.ids);
   await page.goto('/app.html#/start', { waitUntil: 'load' });
@@ -1058,14 +1060,20 @@ nativeTabTest('Start and Reminders: returning from a real browser tab preserves 
   await expect(start.locator('#weight')).toHaveValue('46');
   await expect(start.locator('#resultsModeToggle')).toBeChecked();
   await expectMainWriteObserver(start);
-  const beforeWrite = await start.evaluate(() => window.__producerMainWrites.writes.length);
-  // PRO entitlement opens professional results. Return to the saved preference,
-  // then observe completion of its real debounced write before the checkpoint.
-  await start.locator('#resultsModeToggleContainer .switch').click();
-  await expect.poll(() => start.evaluate(since => window.__producerMainWrites.writes.slice(since)
-    .some(write => write.result === true && write.payload?.zscore?.resultsMode === false), beforeWrite)).toBe(true);
-  await expect(start.locator('#resultsModeToggle')).not.toBeChecked();
-  await expect(start.locator('#remindersInline')).toBeVisible();
+  if (legacy) {
+    const beforeWrite = await start.evaluate(() => window.__producerMainWrites.writes.length);
+    await start.locator('#resultsModeToggleContainer .switch').click();
+    await expect.poll(() => start.evaluate(since => window.__producerMainWrites.writes.slice(since)
+      .some(write => write.result === true && write.payload?.zscore?.resultsMode === false), beforeWrite)).toBe(true);
+    await expect(start.locator('#resultsModeToggle')).not.toBeChecked();
+    await expect(start.locator('#remindersInline')).toBeVisible();
+  } else {
+    // The current Gabinet keeps professional results on. Reminders belong to
+    // the selected patient's overview, together with their last saved visit.
+    await openPatientOverview(start, fixture.ids.a);
+    await expect(start.locator('#vhomePatientRemindersSlot #remindersInline')).toBeVisible();
+    await expect(start.locator('#resultsModeToggle')).toBeChecked();
+  }
   const savedReference = await reference(start);
   const capture = () => {
     const current = window.VildaDataImportExport.captureCurrentUserDataReadOnly({ base: window.VildaPersistence.readMainSession() });
@@ -1109,15 +1117,25 @@ nativeTabTest('Start and Reminders: returning from a real browser tab preserves 
   expect(await start.evaluate(async ids => Promise.all(Object.values(ids)
     .map(id => window.VildaVault.getPatient(id))), fixture.ids)).toEqual(records);
 
+  if (!legacy) await openVisitAnalysis(start, 'restore');
   await start.locator('#weight').fill('47');
   await start.locator('#weight').blur();
   expect(await decision(start)).toEqual({ ready: true, state: 'dirty' });
-  await cancelNativeClear(start);
+  if (legacy) await cancelNativeClear(start);
+  else {
+    const menu = await visibleChromeMenu(page);
+    await menu.locator('[data-menu-clear]').click();
+    const guard = start.getByRole('dialog', { name: /^Zapisać (wpisane dane|zmiany) przed wyczyszczeniem\?$/u });
+    await expect(guard).toBeVisible();
+    await guard.getByRole('button', { name:'Anuluj', exact: true }).click();
+    await expect(guard).toHaveCount(0);
+  }
   await expect(start.locator('#weight')).toHaveValue('47');
   expect(await reference(start)).toBe(savedReference);
   expect(await start.evaluate(async ids => Promise.all(Object.values(ids)
     .map(id => window.VildaVault.getPatient(id))), fixture.ids)).toEqual(records);
 });
+}
 
 test('Start: actual late mirror replay preserves computed intake history and result; a genuine edit invalidates them', async ({ page }) => {
   await observeNativeReplay(page);
