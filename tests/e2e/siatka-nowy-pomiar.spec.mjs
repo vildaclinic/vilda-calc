@@ -251,7 +251,14 @@ test('widoczność: bez zapisu, Odtwórz, pełnoletność, telefon i blokada nie
   await frame.evaluate(() => window.VildaCentileLivePanel.refresh());
   await expect(page.locator('#vildaCentileLiveMount')).toBeHidden();
 
-  await loadPatient(frame, ids.a, 'restore', { clear: true });
+  const confirmation = page.waitForEvent('dialog');
+  const leave = frame.locator('#gbEntryHeader').getByRole('button', {name: 'Ekran startowy'}).click();
+  const dialog = await confirmation;
+  expect(dialog.message()).toContain('odrzucić niezapisane dane');
+  await dialog.accept();
+  await leave;
+  await expect(frame.locator('#vhomeGabinetStart')).toBeVisible();
+  await loadPatient(frame, ids.a, 'restore');
   await frame.evaluate(() => window.VildaCentileLivePanel.refresh());
   await expect(page.locator('#vildaCentileLiveMount')).toBeHidden();
   expect((await frame.evaluate(() => window.VildaCentileLivePanel.getState())).eligible).toBe(false);
