@@ -262,7 +262,7 @@
     const nextAccount = access();
     if (account !== nextAccount) {
       sequence++; selecting = false; pendingNote = pendingOfficeRecord = null; dismissHistory(); detach(true); clearRegistration(true); destroyPicker(); clearRapidUI(); entryView = 'launch';
-      clearDirectoryReturn(); target = null; screen = 'start'; section = 'antro'; account = nextAccount;
+      clearDirectoryReturn(true); target = null; screen = 'start'; section = 'antro'; account = nextAccount;
       header.querySelector('h1').textContent = '';
       header.querySelector('.gb-identity-meta').textContent = '';
       header.querySelector('.gb-visit-context').hidden = true;
@@ -284,7 +284,7 @@
       resumedPatient = null;
     }
     if (target && !selecting && selected() !== target) {
-      dismissHistory(); detach(true); clearDirectoryReturn(); target = null; screen = 'start';
+      dismissHistory(); detach(true); clearDirectoryReturn(true); target = null; screen = 'start';
     }
     if (pendingPatientAction && (screen !== 'overview' || historyView || !pendingPatientAction.isCurrent())) pendingPatientAction = null;
     root.hidden = false;
@@ -424,6 +424,8 @@
     const previous = directoryReturn;
     directoryReturn = null;
     if (!previous) return;
+    // A different patient or account invalidates the old return destination.
+    // Traversing from this frame would also go Back in the shell's history.
     if (superseded) previous.history.retire();
     else previous.history.release();
   }
