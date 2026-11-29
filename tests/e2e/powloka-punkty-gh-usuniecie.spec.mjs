@@ -88,6 +88,15 @@ async function odtworzZPodpowiedzi(docpro, patientId) {
   await docpro.waitForFunction(() => !window.VildaPersistence.isClearInProgress()
     && !window.VildaPersistence.isAutosaveSuppressed() && !window.VildaDobAge.restorePending()
     && window.VildaSaveStatusIndicator.getCurrentDecision().ready);
+  // Lekarz rozpoczął pomiar przed odszukaniem karty. Potwierdzenie odrzucenia
+  // dotyczy już tej wizyty anonimowej, również gdy zapis pola jest odroczony.
+  await docpro.locator('#sex').selectOption('F');
+  await docpro.locator('#age').fill('12');
+  await docpro.locator('#height').fill('146');
+  await docpro.locator('#weight').fill('42');
+  await docpro.locator('#weight').blur();
+  await docpro.waitForFunction(() => window.VildaVisitContext.capture(null, {readOnly:true})?.visitId
+    && window.VildaSaveStatusIndicator.getCurrentDecision().ready);
   const nazwisko = docpro.locator('#lastName');
   await expect(nazwisko).toBeEditable();
   await nazwisko.fill('Fik');
