@@ -282,7 +282,10 @@ previousCardTest('P5 — chip, stopka i odznaka mówią tę samą liczbę: notat
 });
 
 test('P4 — wpis aktywności bez miejsca pokazuje tytuł, nie „—" z awatarem „?"', async ({ page }) => {
-  await otworz(page, [{ name: 'Jan Kontrolny', title: 'Kontrola', dniTemu: 0 }], { dyzur: true });
+  await otworz(page, [
+    { name: 'Jan Kontrolny', title: 'Kontrola', dniTemu: 0 },
+    { name: 'Ewa Biopsja', title: 'Biopsja tarczycy (BACC)', dniTemu: 0, category: 'procedura' },
+  ], { dyzur: true, rezerwacja: true });
 
   const wiersz = await page.evaluate(() => {
     const rows = Array.from(document.querySelectorAll('dialog.vb22-modal[open] .vild-rem-row'));
@@ -298,7 +301,17 @@ test('P4 — wpis aktywności bez miejsca pokazuje tytuł, nie „—" z awatare
   expect(wiersz.nazwa).not.toBe('—');
   expect(wiersz.tytul, 'zwięzły wiersz nie gubi treści aktywności').not.toContain('?');
   await page.locator('dialog.vb22-modal[open] .vb22-row:not(.vgs-row)', { hasText: 'Dyżur nocny' }).click();
-  await expect(page.locator('dialog.vb22-modal .vb22-meta .vb22-category'), 'kategoria jest w szczegółach').toContainText('Dyżur');
+  const modal = page.locator('dialog.vb22-modal[open]');
+  const category = modal.locator('.vb22-meta .vb22-category');
+  await expect(category, 'kategoria jest w szczegółach').toContainText('Dyżur');
+  const procedure = modal.locator('.vb22-row:not(.vgs-row)', { hasText: 'Ewa Biopsja' });
+  await expect(procedure.locator('.vb22-row-title')).toHaveText('Biopsja tarczycy (BACC)');
+  await procedure.click();
+  await expect(category).toContainText('Procedura');
+  const reservation = modal.locator('.vb22-row:not(.vgs-row)', { hasText: 'RTG klatki' });
+  await expect(reservation.locator('.vb22-row-title')).toHaveText('Rezerwacja');
+  await reservation.click();
+  await expect(category).toHaveText('Rezerwacja');
 });
 
 previousCardTest('P6 — karta ma nagłówek i etykietę regionu dla czytnika ekranu', async ({ page }) => {
