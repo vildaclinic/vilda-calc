@@ -19,6 +19,12 @@ lub sesji sejfu. Przebieg zapisu, anulowanie oraz zmianę pacjenta i zakładki
 sprawdza `tests/e2e/oczekujacy-wynik-badania.spec.mjs`. Zmianę w `vilda_auth_ui.js`
 odtwarza warstwa bieżąca opisana w sekcji „Łańcuch dowodowy”.
 
+Przełącznik „Tabela / Wykresy” w `vilda_lab_history_tab.js` mierzy brakujące
+miejsce pod wynikami po przeliczeniu stopki przez `VildaHeaderLayout.refreshNow`
+z `vilda_chrome.js`. Na telefonie krótka tabela chowa w stopce przycisk powrotu
+na górę. Pozycję paska badań i widoczność przycisku po obu przełączeniach
+sprawdza `tests/e2e/mobile-lab-layout-mobile.spec.mjs`.
+
 Odczyt katalogu w `vilda_vault.js` zachowuje nazwę ze starszego nagłówka wizyty
 obok nazwiska z kartoteki. Oba pola służą do prezentacji po odszyfrowaniu.
 Statystyki Bazy otrzymują również identyfikator rewizji oraz informację, czy

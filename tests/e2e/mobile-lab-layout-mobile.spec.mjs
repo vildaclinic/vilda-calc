@@ -173,8 +173,11 @@ for (const width of [390, 320]) {
       return document.scrollingElement;
     });
     const tableRange = await scrollRoot.evaluate(root => root.scrollHeight - root.clientHeight);
+    const footerArrow = frame.locator('footer.site-footer [data-vilda-footer-scroll-top]');
+    const tableArrowHidden = await footerArrow.evaluate(button => button.hidden);
     await charts.tap();
     await painted(page, frame);
+    const chartArrowHidden = await footerArrow.evaluate(button => button.hidden);
     const chartRange = await scrollRoot.evaluate((root, tableRange) => {
       const range = root.scrollHeight - root.clientHeight;
       root.scrollTo({ top: tableRange + Math.min(20, (range - tableRange) / 2), behavior: 'instant' });
@@ -187,6 +190,7 @@ for (const width of [390, 320]) {
     const position = await controlViewport(toolbar);
     await tapVisibleTab(page, table);
     await expect(table).toHaveAttribute('aria-pressed', 'true');
+    await expect(footerArrow).toHaveJSProperty('hidden', tableArrowHidden);
     await painted(page, frame);
     const finalViewport = await controlViewport(toolbar);
     expect(finalViewport, 'toolbar geometry and the complete ancestor scroll chain').toMatchObject({ scrolls: position.scrolls });
@@ -197,6 +201,7 @@ for (const width of [390, 320]) {
     }), 'the scroll reserve does not become a gap before the footer').toBeLessThanOrEqual(48);
     await tapVisibleTab(page, charts);
     await expect(charts).toHaveAttribute('aria-pressed', 'true');
+    await expect(footerArrow).toHaveJSProperty('hidden', chartArrowHidden);
     await painted(page, frame);
     expectSameViewport(position, await controlViewport(toolbar));
     expect(await notes()).toBe(before);

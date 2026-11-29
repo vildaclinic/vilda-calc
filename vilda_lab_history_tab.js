@@ -444,6 +444,14 @@
           }
         }
         update();
+        // On mobile the shell hides the footer's scroll-to-top row for a short
+        // table. Measure that footer before reserving space in the child page.
+        if (scrollY > 0 && doc.querySelector('[data-vilda-footer-scroll-top]')) {
+          try {
+            var layoutHost = win.parent?.VildaShell ? win.parent : win;
+            layoutHost.VildaHeaderLayout?.refreshNow?.();
+          } catch (_) { /* An external embedding can restrict access to its parent. */ }
+        }
         revision = viewportRevision;
         restore();
         // Redrawing the results first shrinks the card. The embedding shell then
