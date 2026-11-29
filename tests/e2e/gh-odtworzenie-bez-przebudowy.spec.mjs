@@ -48,18 +48,37 @@ function pomiaryReczne() {
   }));
 }
 
-async function policzPacjentke(page) {
+async function policzPacjentke(page, { pozneWlaczenieTrybuLekarza = false } = {}) {
   const id = await wczytajHistorieGh(page, {
     lastName: 'Probna', firstName: 'Celina', age: 12, ageMonths: 0, sex: 'F', height: 140.5, weight: 33.5,
   }, pomiaryReczne(), []);
   // Najpierw istnieje historia ręczna, dopiero później monitor dopisuje punkty.
   // Odtworzenie obu list naraz już porządkuje je według wieku i omija regresję.
   await page.waitForFunction(() => Number(window.__vildaSuppressGhAdvancedImportUntil || 0) <= Date.now());
-  await page.evaluate(punkty => {
-    window.VildaPersistence.writeModuleJSON('GH_THERAPY_POINTS', punkty, {force: true});
-    window.ghTherapyPoints = punkty;
-    return window.importTherapyPointsToAdvancedGrowth();
-  }, PUNKTY_GH);
+  const historia = await page.evaluate(async ({ punkty, opoznijTryb }) => {
+    const tryb = document.getElementById('resultsModeToggle');
+    if (opoznijTryb && tryb.checked) {
+      tryb.checked = false;
+      tryb.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    const zapis = window.VildaGhPunkty.zapisz(punkty);
+    if (!zapis.modul) throw new Error('Monitor GH nie zapisał listy punktów');
+    await window.importTherapyPointsToAdvancedGrowth();
+    const stan = { lekarski: window.professionalMode, podstawowe: document.querySelectorAll('#basicGrowthMeasurements .measure-row').length,
+      punkty: document.querySelectorAll('#advMeasurements .measure-row[data-gh-id]').length };
+    if (opoznijTryb) {
+      tryb.checked = true;
+      tryb.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    return { przed: stan, po: document.querySelectorAll('#advMeasurements .measure-row[data-gh-id]').length };
+  }, { punkty: PUNKTY_GH, opoznijTryb: pozneWlaczenieTrybuLekarza });
+  if (pozneWlaczenieTrybuLekarza) {
+    expect(historia.przed).toEqual({ lekarski: false, podstawowe: RECZNE.length, punkty: PUNKTY_GH.length });
+    expect(historia.po, 'Natywne włączenie wyników lekarskich zachowuje wszystkie wiersze GH').toBe(PUNKTY_GH.length);
+    // To samo natywne zdarzenie wysyła Gabinet po potwierdzeniu dostępu.
+    // Odczyt w tym samym wywołaniu rozróżnia utratę wierszy od późnego renderu.
+    await page.waitForFunction(() => window.professionalMode === true && document.getElementById('resultsModeToggle').checked);
+  }
   await expect(page.locator('#advMeasurements .measure-row[data-gh-id]')).toHaveCount(PUNKTY_GH.length);
   return id;
 }
@@ -176,13 +195,15 @@ test.describe('Pacjentka leczona GH: wczytanie nie przebudowuje historii w kół
   test('„Odtwórz zapis" i „Nowy pomiar": przeliczeń nie przybywa z liczbą wierszy, tabela bez zmian', async ({ page }) => {
     test.setTimeout(120_000);
     await createFictionalAccount(page);
-    const pid = await policzPacjentke(page);
+    const pid = await policzPacjentke(page, { pozneWlaczenieTrybuLekarza: true });
     const przedZapisem = await tabela(page);
     expect(przedZapisem.length).toBe(WIERSZY);
     expect(przedZapisem.map((w) => w[0]), 'punkty terapii stoją za pomiarami ręcznymi, kolejność nie jest chronologiczna')
       .toEqual([...RECZNE, ...PUNKTY_GH.map((p) => p.ageYears * 12 + p.ageMonths)]);
 
-    await saveVisit(page, page, pid);
+    const zapis = await saveVisit(page, page, pid);
+    expect(zapis.payload.ghTherapyPoints.map(p => p.id)).toEqual(PUNKTY_GH.map(p => p.id));
+    expect(zapis.payload.advanced.data.measurements.map(p => p.ageMonths)).toEqual(RECZNE);
 
     // --- „Odtwórz zapis" ---
     await openPatientOverview(page, pid);

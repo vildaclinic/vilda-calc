@@ -60,7 +60,7 @@ function harness() {
     addAdvMeasurementRow() {}, calculateGrowthAdvanced: vi.fn(),
   });
   const basicSource = zrodlo('growth-basic-module.js');
-  for (const name of ['oe', 'M', 'I', 'basicHistoryAlreadyDisplayed', 'J', 'K', 'Q']) {
+  for (const name of ['oe', 'M', 'I', 'basicHistoryWithTherapyRows', 'basicHistoryAlreadyDisplayed', 'J', 'K', 'Q']) {
     vm.runInContext(funkcjaZ(basicSource, name), context);
   }
   let nextId = 0;
@@ -441,6 +441,31 @@ describe('ponowny wybór trybu wyników przy mieszanej historii ręcznej i GH', 
     // Jawna synchronizacja z karty podstawowej nadal uruchamia pełny zapis tabeli.
     expect(win.J()).toBe(true);
     expect(win.Me).toHaveBeenCalledWith(basic, advanced);
+  });
+
+  it('uzupełnia tylko potwierdzony punkt obok identycznego ręcznego pomiaru z własną metryką', () => {
+    const { win, basic, advanced } = historia();
+    const manual = { ...basic[0], uid: 'pomiar-ręczny', dateISO: '2025-06-02', boneAgeYears: 7.5 };
+    basic.splice(0, basic.length, manual);
+    const point = advanced[2];
+    advanced.splice(0, advanced.length, { ...point, ghSync: false, ghId: '' }, point, { ...point });
+    win.VildaGhPunkty = { wczytaj: () => [{ id: point.ghId, ageYears: 8, ageMonths: 0, height: 122, weight: 25 }] };
+    win.O = vi.fn(row => basic.push(row));
+    expect(win.Q('basic')).toBe(true);
+    expect(basic).toEqual([manual, { ageMonths: 96, height: 122, weight: 25 }]);
+    expect(win.Q('basic')).toBe(true);
+    expect(win.O).toHaveBeenCalledTimes(1);
+  });
+
+  it('pomija usunięty punkt lub stare wartości pozostające w tabeli po zmianie źródła', () => {
+    const { win, basic, advanced } = historia();
+    basic.splice(0, 2);
+    const before = structuredClone(basic);
+    win.VildaGhPunkty = { wczytaj: () => [{ id: advanced[2].ghId, ageYears: 8, ageMonths: 0, height: 123, weight: 25 }] };
+    win.O = vi.fn();
+    expect(win.Q('basic')).toBe(true);
+    expect(win.O).not.toHaveBeenCalled();
+    expect(basic).toEqual(before);
   });
 
   it.each([

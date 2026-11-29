@@ -4196,6 +4196,10 @@ Czytelny warunek `basicHistoryAlreadyDisplayed` w tym samym pliku porównuje kol
 
 Przypadki Gabinetu w `tests/e2e/historia-pomiarow-zwijanie.spec.mjs` odtwarzają powtórne zdarzenie na niezmienionej wizycie oraz zmianę wzrostu z 101,5 do 102,5 cm w historii źródłowej. Sprawdzają trwałość węzłów przy identycznych danych, zamknięcie edytora po rzeczywistej zmianie i niezmieniony zapis wizyty w sejfie.
 
+Na rewizji `90e0682e` monitor GH mógł zapisać punkty, gdy Gabinet czekał jeszcze na włączenie wyników lekarskich. W śladzie z wolniejszego Chromium polecenie `doctorResults()` włączało natywny przełącznik, po czym `reconcileGrowthHistoryModules("basic")` zastępowało 19 wierszy historii zaawansowanej siedmioma ręcznymi pomiarami. Wszystkie 12 punktów pozostawało w module monitora i w tabeli spożycia.
+
+Łatka `basicHistoryWithTherapyRows` uzupełnia tabelę podstawową przed takim uzgodnieniem. Dołącza wyłącznie widoczne w historii zaawansowanej wiersze potwierdzone identyfikatorem, wiekiem, wzrostem i masą w bieżącym module monitora. Ręczny pomiar o tych samych wartościach zachowuje własny wiersz. Odrębne historie z zapisanej wizyty nadal chroni dotychczasowa kontrola źródła. Test `gh-odtworzenie-bez-przebudowy.spec.mjs` sprawdza zapis monitora przed zmianą trybu, zawartość wizyty w sejfie oraz odtworzenie tej wizyty przez Gabinet.
+
 W śladzie wizyty z rewizji `22f606ba` karta podstawowa pokazywała punkty GH
 z wieku 8 lat i 8 lat 6 miesięcy przed ręcznym pomiarem z wieku 9 lat. Karta
 zaawansowana dołączyła oba punkty za pomiarem ręcznym. Ponowne uzgodnienie
