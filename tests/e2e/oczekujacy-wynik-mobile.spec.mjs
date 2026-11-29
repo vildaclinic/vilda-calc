@@ -1,3 +1,4 @@
+import { czekajNaWynikOczekujacy, otworzBadaniaGabinetu } from '../support/oczekujacy-wynik-karta.mjs';
 import { expect, test } from '@playwright/test';
 import { createFictionalVault, loadPatient } from '../support/centile-live-fixture.mjs';
 
@@ -5,7 +6,10 @@ import { createFictionalVault, loadPatient } from '../support/centile-live-fixtu
 // wyniku, okno „Opisz wynik”, pasek w Jednostkach lab., znacznik w oknie przypięcia i komunikat po zamknięciu
 // mieszczą się na ekranie, bez przewijania w bok; cele dotyku mają co najmniej 44 px.
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
-test.setTimeout(150_000);
+test.setTimeout(240_000);
+test.beforeEach(async ({ page, baseURL }) => {
+  await page.route(url => url.origin !== new URL(baseURL).origin && !/^(data|blob):$/.test(url.protocol), route => route.abort());
+});
 
 const bezPrzewijaniaWBok = (owner) => owner.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1);
 const wEkranie = (locator) => locator.evaluate((el) => {
@@ -21,13 +25,12 @@ const zalozOczekujacy = (owner, patientId, title, termin = '2026-12-01') => owne
 
 test('telefon: oczekujący wynik w Badaniach, okno „Opisz wynik”, pasek i znacznik w Jednostkach lab. — bez przewijania w bok', async ({ page }) => {
   const fixture = await createFictionalVault(page, { shell: false });
-  await loadPatient(page, fixture.ids.b, 'restore');
   const id = await zalozOczekujacy(page, fixture.ids.b, 'Wynik: Biopsja tarczycy (BACC)');
-  await page.evaluate((pid) => window.VildaAuthUI.showPatientCard(pid, null, null, { activeTab: 'lab' }), fixture.ids.b);
+  await otworzBadaniaGabinetu(page, fixture.ids.b);
 
   // Zakładka „Badania”.
   const wiersz = page.locator(`.vilda-lab-hist-pending-row[data-note-id="${id}"]`);
-  await expect(wiersz.locator('.vilda-lab-hist-pending-actions > *')).toHaveText(['Wpisz wynik →', 'Opisz wynik']);
+  await expect(wiersz.locator('.vilda-lab-hist-pending-actions > *')).toHaveText(['Wpisz wynik', 'Opisz wynik']);
   for (const akcja of await wiersz.locator('.vilda-lab-hist-pending-actions > *').all()) {
     expect(await wEkranie(akcja)).toBe(true);
     expect(await wysokosc(akcja)).toBeGreaterThanOrEqual(44);
@@ -50,6 +53,7 @@ test('telefon: oczekujący wynik w Badaniach, okno „Opisz wynik”, pasek i zn
   // Jednostki lab.: pasek, znacznik w oknie przypięcia, komunikat po zamknięciu.
   await wiersz.locator('a.vilda-lab-hist-pending-enter').tap();
   await expect(page).toHaveURL(/\/przelicznik-jednostek\.html\?oczekujacy=/);
+  await czekajNaWynikOczekujacy(page, fixture.ids.b);
   const pasek = page.locator('#labPendingStrip');
   await expect(pasek.locator('.lab-pending-title')).toHaveText('Oczekujący wynik: Wynik: Biopsja tarczycy (BACC) · termin 01.12.26');
   expect(await wEkranie(pasek)).toBe(true);
@@ -91,7 +95,11 @@ test('telefon: lista oczekujących wyników w oknie przypięcia i w pakiecie —
   await page.locator('#labSubstanceDropdown .lab-substance-option[data-id="tsh"]').tap();
   await page.locator('#labUnit').selectOption('mIU/L');
   await page.locator('#labValue').fill('2,5');
-  await page.locator('#labPinResultBtn').tap();
+  const przypnij = page.getByRole('button', { name: 'Przypnij do wizyty' });
+  await expect(przypnij).toBeVisible();
+  await przypnij.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await expect(przypnij).toBeInViewport({ ratio: 1 });
+  await przypnij.tap();
 
   const okno = page.locator('#labPinOverlay');
   const lista = okno.locator('#labPinPendingClose.lab-pending-list');

@@ -1,4 +1,11 @@
+import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { expect, test } from '../support/test-czas.mjs';
+import { choosePatient } from '../support/gabinet-patient-fixture.mjs';
+import { openPatientReminders } from '../support/gabinet-reminders-navigation.mjs';
+import { openAnonymousForm, openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
+import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
+import { otworzPomiaryWzrostu } from '../support/gabinet-gh-wzrost.mjs';
+import { saveVisit } from '../support/visit-identity-fixture.mjs';
 import { createFictionalVault, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { computeSga, reloadSavedSga, SGA_INPUT } from '../support/karta-pacjenta-sga.mjs';
 import { cancelNativeClear, lastCommit, observeRealSave, record, reference } from '../support/save-commit-reference-fixture.mjs';
@@ -130,28 +137,42 @@ async function bisphosState(owner) {
 const ENTERED_BISPHOS = { indication: 'osteoporoza', drug: 'zomikos', doseNumber: 'maintenance' };
 const OTHER_PATIENT_BISPHOS = { indication: 'crmo', drug: 'pamifos', doseNumber: 'subsequent' };
 
+async function prepareBisphosRecords(page, navigation) {
+  // Loading either real document and completing a patient restore in the
+  // other frame can outlast the limit for a single local form control.
+  page.setDefaultTimeout(60000);
+  await observeNativeMainWrites(page);
+  const fixture = await createFictionalVault(page, { shell: true });
+  if (navigation.startsWith('explicit')) await fixture.frame.evaluate(async ({ id, bisphos }) => {
+    const existing = await window.VildaVault.getPatient(id);
+    const payload = structuredClone(existing.snapshots[0].payload);
+    payload.bisphos = bisphos;
+    await window.VildaVault.savePatient(payload, { patientId: id, dedup: false });
+  }, { id: fixture.ids.b, bisphos: OTHER_PATIENT_BISPHOS });
+  const initialRecords = await vaultRecords(fixture.frame, fixture.ids);
+  return { fixture, initialRecords };
+}
+
+async function enterBisphosDraft(docpro) {
+  await docpro.locator('#toggleBisphos').click();
+  await docpro.locator('#bisphosIndication').selectOption(ENTERED_BISPHOS.indication);
+  await docpro.locator('#bisphosDrug').selectOption(ENTERED_BISPHOS.drug);
+  await docpro.locator('#bisphosDoseNumber').selectOption(ENTERED_BISPHOS.doseNumber);
+  await expect(docpro.locator('#bisphosResult')).toContainText('Zalecana dawka');
+}
+
+const previousDocPro = test.extend({ baseURL: withPreviousHomeRelease });
 for (const navigation of ['same patient', 'explicit Restore', 'explicit New', 'same patient immediate Save']) {
-  test(`DocPro selections: ${navigation} retains entered bisphosphonate settings in encrypted Start Save`, async ({ page }) => {
-    await observeNativeMainWrites(page);
-    const fixture = await createFictionalVault(page, { shell: true });
-    if (navigation.startsWith('explicit')) await fixture.frame.evaluate(async ({ id, bisphos }) => {
-      const existing = await window.VildaVault.getPatient(id);
-      const payload = structuredClone(existing.snapshots[0].payload);
-      payload.bisphos = bisphos;
-      await window.VildaVault.savePatient(payload, { patientId: id, dedup: false });
-    }, { id: fixture.ids.b, bisphos: OTHER_PATIENT_BISPHOS });
-    const initialRecords = await vaultRecords(fixture.frame, fixture.ids);
+  previousDocPro(`DocPro selections: ${navigation} retains entered bisphosphonate settings in encrypted Start Save`, async ({ page }) => {
+    test.slow(navigation.startsWith('explicit'), 'Obejmuje odczyty i zapis na dwóch pacjentach w obu dokumentach PR1.');
+    const {fixture, initialRecords} = await prepareBisphosRecords(page, navigation);
     await page.locator('a.sidebar-link[href="docpro.html"]').click();
     const docpro = await shellFrame(page, 'DocPro');
     await readyForPatient(docpro);
     const confirmation = docpro.locator('#professionalConfirmBtn');
     if (await confirmation.isVisible()) await confirmation.click();
     await loadPatient(docpro, fixture.ids.a, 'restore');
-    await docpro.locator('#toggleBisphos').click();
-    await docpro.locator('#bisphosIndication').selectOption(ENTERED_BISPHOS.indication);
-    await docpro.locator('#bisphosDrug').selectOption(ENTERED_BISPHOS.drug);
-    await docpro.locator('#bisphosDoseNumber').selectOption(ENTERED_BISPHOS.doseNumber);
-    await expect(docpro.locator('#bisphosResult')).toContainText('Zalecana dawka');
+    await enterBisphosDraft(docpro);
     await observeRealSave(docpro);
     const savedDocpro = await saveNative(docpro);
     expect(savedDocpro.snapshot.payload.bisphos).toEqual(ENTERED_BISPHOS);
@@ -224,6 +245,103 @@ for (const navigation of ['same patient', 'explicit Restore', 'explicit New', 's
       navigation, initialRecords, savedDocpro, savedRecords, beforeReference,
       writes: await start.evaluate(() => window.__producerMainWrites.writes), savedStart, finalRecords,
     }, null, 2) });
+  });
+}
+
+// In Gabinet, saving an edited consultation updates its selected revision.
+// Read back the real visit and vault record through the owning Start document,
+// including when DocPro handed the save to the history screen.
+async function saveBisphosVisit(owner, start, patientId) {
+  const before = await start.evaluate(id => window.VildaHomeEncounter.state(id), patientId);
+  expect(['edit', 'new']).toContain(before.mode);
+  expect(before.visitId).toBeTruthy();
+  await expect.poll(() => owner.evaluate(() => window.VildaDataImportExport.getSaveReadiness().ready)).toBe(true);
+  if (owner === start) {
+    const label = before.mode === 'edit' ? 'Zapisz zmiany' : 'Zapisz wizytę';
+    await start.locator('#vhomeGabinetHeader').getByRole('button', {name:label, exact:true}).click();
+  } else {
+    const menu = await visibleChromeMenu(start.page());
+    await menu.getByRole('button', {name:'Zapisz wizytę', exact:true}).click();
+  }
+  await expect.poll(() => start.evaluate(async ({id, before}) => {
+    const visits = await window.VildaVault.getPatientVisits(id);
+    const saved = visits.find(row => row.visitId === before.visitId);
+    return !!saved && (before.mode === 'new' || saved.rev === before.revision + 1);
+  }, {id:patientId, before}), {timeout:60000}).toBe(true);
+  const after = await start.evaluate(async ({patientId, visitId}) => {
+    const record = await window.VildaVault.getPatient(patientId);
+    const visits = await window.VildaVault.getPatientVisits(patientId);
+    const visit = visits.find(row => row.visitId === visitId);
+    return { record, visit, snapshot: record.snapshots.find(row => row.snapshotId === visit?.snapshotId) };
+  }, {patientId, visitId: before.visitId});
+  expect(after.visit).toBeTruthy();
+  if (before.mode === 'edit') {
+    expect(after.visit.snapshotId).toBe(before.snapshotId);
+    expect(after.visit.rev).toBe(before.revision + 1);
+  }
+  expect(after.snapshot.payload.bisphos).toEqual(ENTERED_BISPHOS);
+  expect(after.snapshot.payload.bisphosTherapyPoints).toEqual([]);
+  return after;
+}
+
+async function openShellVisit(start, patientId, choice) {
+  const page = start.page();
+  if (await page.evaluate(() => window.VildaShell.getCurrentRoute()) !== 'start') {
+    const menu = await visibleChromeMenu(page);
+    await menu.locator('a[href="index.html"]').click();
+  }
+  const card = start.locator('#vhomePatientOverview .vhome-native-patient-card');
+  const sameCard = await card.isVisible() && await card.getAttribute('data-home-patient-id') === patientId;
+  if (!sameCard) await openPatientOverview(start, patientId);
+  await openVisitAnalysis(start, choice);
+}
+
+for (const navigation of ['same patient', 'explicit Restore', 'explicit New', 'same patient immediate Save']) {
+  test(`Gabinet DocPro: ${navigation} preserves entered bisphosphonate settings on the exact visit`, async ({ page }) => {
+    test.slow(true, 'Runs two real saves and patient navigation between two encrypted browser documents.');
+    const {fixture, initialRecords: original} = await prepareBisphosRecords(page, navigation);
+    const {frame: start, ids} = fixture;
+    await choosePatient(start, 'Antoni');
+    await openVisitAnalysis(start, 'restore');
+    await page.locator('a.sidebar-link[href="docpro.html"]').click();
+    const docpro = await shellFrame(page, 'DocPro');
+    await readyForPatient(docpro);
+    const confirmation = docpro.locator('#professionalConfirmBtn');
+    if (await confirmation.isVisible()) await confirmation.click();
+    await enterBisphosDraft(docpro);
+    const first = await saveBisphosVisit(docpro, start, ids.a);
+    expect(first.record.snapshots).toHaveLength(original[0].snapshots.length);
+    await expect.poll(() => start.evaluate(id => window.VildaHomeEncounter.state(id).busy, ids.a), {timeout:60000}).toBe(false);
+    if (navigation.startsWith('explicit')) {
+      await openShellVisit(start, ids.b, 'restore');
+      expect(await bisphosState(start)).toEqual({main:OTHER_PATIENT_BISPHOS, current:OTHER_PATIENT_BISPHOS});
+    }
+    await openShellVisit(start, ids.a, navigation === 'explicit New' ? 'new' : 'restore');
+    expect(await bisphosState(start)).toEqual({main:ENTERED_BISPHOS, current:ENTERED_BISPHOS});
+    await expectMainWriteObserver(start);
+    const initialWrites = await start.evaluate(() => window.__producerMainWrites.writes.length);
+    if (navigation === 'explicit New') await start.locator('#height').fill('159');
+    await start.locator('#weight').fill('47');
+    await start.locator('#weight').blur();
+    if (navigation !== 'same patient immediate Save') {
+      const writes = () => start.evaluate(({since, id}) => window.__producerMainWrites.writes.slice(since)
+        .filter(write => write.result === true && write.patientId === id).map(write => write.payload.bisphos),
+      {since: initialWrites, id: ids.a});
+      await expect.poll(() => start.evaluate(() => window.vildaSession.saveNow({force:true}))).toBe(true);
+      await expect.poll(async () => (await writes()).length).toBeGreaterThan(0);
+      for (const settings of await writes()) expect(settings).toEqual(ENTERED_BISPHOS);
+    }
+    const second = await saveBisphosVisit(start, start, ids.a);
+    expect(second.snapshot.payload.user.weight).toBe(47);
+    expect(second.record.snapshots).toHaveLength(first.record.snapshots.length + (navigation === 'explicit New' ? 1 : 0));
+    if (navigation === 'explicit New') {
+      expect(second.visit.visitId).not.toBe(first.visit.visitId);
+      expect(second.record.snapshots).toEqual(expect.arrayContaining(first.record.snapshots));
+    } else {
+      expect(second.visit.visitId).toBe(first.visit.visitId);
+      expect(second.visit.rev).toBe(first.visit.rev + 1);
+    }
+    expect(await record(start, ids.b)).toEqual(original[1]);
   });
 }
 
@@ -610,7 +728,8 @@ async function loadSamePatient(owner, id, choice) {
   await expect(choices).toHaveCount(0);
 }
 
-test('SGA: accepted New on Start clears only old reset intent in the retained same-patient DocPro frame', async ({ page }) => {
+for (const [runner, legacy] of [[test, false], [previousDocPro, true]]) {
+runner((legacy ? 'PR 1: ' : '') + 'SGA: accepted New on Start clears only old reset intent in the retained same-patient DocPro frame', async ({ page }) => {
   const fixture = await createFictionalVault(page, { shell: true });
   await seedFullPerinatal(fixture.frame, fixture.ids.a);
   await page.evaluate(() => window.VildaShell.navigate('docpro'));
@@ -621,18 +740,49 @@ test('SGA: accepted New on Start clears only old reset intent in the retained sa
   await loadPatient(docpro, fixture.ids.a, 'restore');
   await computeSga(docpro);
   await observeRealSave(docpro);
-  await saveNative(docpro);
+  if (legacy) await saveNative(docpro);
+  else {
+    await saveVisit(page, docpro, fixture.ids.a);
+    await openShellVisit(fixture.frame, fixture.ids.a, 'restore');
+    await page.locator('a.sidebar-link[href="docpro.html"]').click();
+    await readyForPatient(docpro);
+  }
+  if (!await docpro.locator('#resetSgaBirth').isVisible()) await docpro.locator('#toggleSgaBirth').click();
   await docpro.locator('#resetSgaBirth').click();
-  await saveNative(docpro);
+  if (legacy) await saveNative(docpro);
   await prefillEvents(docpro);
-  await expect.poll(() => docpro.evaluate(() => Boolean(window.VildaPersistence
+  await expect.poll(() => docpro.evaluate(() => window.vildaSgaBirthPersistApi.captureUiState()))
+    .toMatchObject({prefillCleared:true, patientId:fixture.ids.a});
+  if (legacy) await expect.poll(() => docpro.evaluate(() => Boolean(window.VildaPersistence
     .readDocproUi()?.moduleStates?.sgaBirthUi))).toBe(true);
   const records = await vaultRecords(docpro, fixture.ids);
   await docpro.evaluate(() => { window.__producerWarmDocument = 'same-docpro-document'; });
   await page.evaluate(() => window.VildaShell.navigate('start'));
   const start = await shellFrame(page, 'Start');
   await readyForPatient(start);
-  await loadSamePatient(start, fixture.ids.a, 'new');
+  if (legacy) await loadSamePatient(start, fixture.ids.a, 'new');
+  else {
+    // An active edit has a Save action in the header. The preview of its
+    // actual saved visit offers the clinician a separate New action.
+    const id = fixture.ids.a;
+    const edited = await start.evaluate(id => window.VildaHomeEncounter.state(id).visitId, id);
+    await start.locator('#vhomeGabinetHeader').getByRole('tab', {name:'Historia wizyt', exact:true}).click();
+    const history = start.locator('#vhomeVisitHistory');
+    await history.getByRole('button', {name:'Lista', exact:true}).click();
+    await history.locator(`.vhs-list button[data-visit-id="${edited}"]`).click();
+    await start.locator('#vhomeVisitDetail').getByRole('button', {name:'Rozpocznij nową wizytę', exact:true}).click();
+    const ready = ({id, edited}) => {
+      if (document.querySelector('.vug-backdrop')?.getClientRects().length) return 'guard';
+      const visit = window.VildaHomeEncounter.state(id);
+      return !visit.busy && visit.mode === 'new' && visit.visitId && visit.visitId !== edited ? 'new' : false;
+    };
+    while (await (await start.waitForFunction(ready, {id, edited})).jsonValue() === 'guard') {
+      const guard = start.getByRole('dialog', {name:/^Zapisać (zmiany w otwartej wizycie|(?:wpisane dane|zmiany) przed wczytaniem)\?$/});
+      const presented = await guard.elementHandle();
+      await guard.getByRole('button', {name:/^Odrzuć (zmiany i przejdź dalej|(?:wpisane dane|dane|zmiany) i wczytaj|dane i obliczenie, wczytaj)$/}).click();
+      await presented.waitForElementState('hidden');
+    }
+  }
   await expect.poll(() => docpro.evaluate(() => window.vildaSgaBirthPersistApi.captureUiState())).toBeNull();
   await page.evaluate(() => window.VildaShell.navigate('docpro'));
   await readyForPatient(docpro);
@@ -643,6 +793,7 @@ test('SGA: accepted New on Start clears only old reset intent in the retained sa
   } });
   expect(await vaultRecords(docpro, fixture.ids)).toEqual(records);
 });
+}
 
 test('SGA: canceling native Restore keeps the cleared draft; accepting restores the exact saved assessment', async ({ page }) => {
   const fixture = await createFictionalVault(page);
@@ -703,9 +854,18 @@ test('SGA: verified first native Save adopts the anonymous reset intent without 
   expect(await vaultRecords(page, fixture.ids)).toEqual(records);
 });
 
+async function editFirstAdvancedHeight(page) {
+  const dialog = await otworzPomiaryWzrostu(page);
+  const row = dialog.locator('[data-growth-source-index="0"]');
+  await expect(row.locator('[data-growth-history-field="0"]')).toHaveValue('7');
+  await row.locator('[data-growth-history-field="2"]').fill('124.1');
+  await dialog.getByRole('button', { name: 'Zastosuj dane', exact: true }).click();
+  await expect(dialog).toBeHidden();
+}
+
 for (const action of ['edit advanced', 'clear basic']) {
   test(`independent histories: native ${action} preserves the other entered archives`, async ({ page }) => {
-    const fixture = await createFictionalVault(page);
+    const fixture = await createFictionalVault(page, { pro: action === 'edit advanced' });
     await seedPal(page, fixture.ids.a, { independent: true });
     const records = await page.evaluate(async ids => Promise.all(Object.values(ids)
       .map(id => window.VildaVault.getPatient(id))), fixture.ids);
@@ -720,11 +880,7 @@ for (const action of ['edit advanced', 'clear basic']) {
     expect(before.intake.filter(row => row.ageMonths === 150)).toEqual(INDEPENDENT_INTAKE_HISTORY);
 
     if (action === 'edit advanced') {
-      if (!await page.locator('#advMeasurements').isVisible()) await page.locator('#toggleAdvancedGrowth').click();
-      const row = page.locator('#advMeasurements .measure-row').first();
-      await expect(row.locator('.adv-age-years')).toHaveValue('7');
-      await row.locator('.adv-height').fill('124.1');
-      await row.locator('.adv-height').blur();
+      await editFirstAdvancedHeight(page);
       await expect.poll(() => currentHistories(page).then(value => value.advanced?.[0]?.height)).toBe(124.1);
     } else {
       if (!await page.locator('#basicGrowthMeasurements').isVisible()) await page.locator('#toggleGrowthCalculations').click();
@@ -755,11 +911,10 @@ for (const action of ['edit advanced', 'clear basic']) {
     expect(await page.evaluate(async ids => Promise.all(Object.values(ids)
       .map(id => window.VildaVault.getPatient(id))), fixture.ids)).toEqual(records);
 
-    await observeRealSave(page);
-    const committed = await saveNative(page);
-    expect(committed.snapshot.payload.growthBasic.data.measurements).toEqual(after.basic);
-    expect(committed.snapshot.payload.advanced.data.measurements).toEqual(after.advanced);
-    expect(committed.snapshot.payload.intake.history).toEqual(after.intake);
+    const snapshot = await saveVisit(page, page, fixture.ids.a);
+    expect(snapshot.payload.growthBasic.data.measurements).toEqual(after.basic);
+    expect(snapshot.payload.advanced.data.measurements).toEqual(after.advanced);
+    expect(snapshot.payload.intake.history).toEqual(after.intake);
   });
 }
 
@@ -800,18 +955,35 @@ test('independent histories: identical measurements remain independent after F5 
   // finalizer. Reload only after the actual restored save state is committed;
   // otherwise F5 aborts the setup instead of exercising the history roundtrip.
   await expect.poll(() => decision(page)).toEqual({ ready: true, state: 'saved' });
-  expect(await reference(page)).toEqual(expect.any(String));
+  const savedReference = await reference(page);
+  expect(savedReference).toEqual(expect.any(String));
+  const records = await vaultRecords(page, fixture.ids);
+  const archived = await currentHistories(page);
+  const identity = () => page.evaluate(() => {
+    const patientId = sessionStorage.getItem('vildaCurrentPatientId');
+    const { mode, visitId, snapshotId, revision } = window.VildaHomeEncounter.state(patientId);
+    return { patientId, mode, visitId, snapshotId, revision };
+  });
+  const editing = await identity();
+  expect(editing).toMatchObject({ patientId: fixture.ids.a, mode: 'edit',
+    visitId: expect.any(String), snapshotId: expect.any(String), revision: expect.any(Number) });
   await page.reload({ waitUntil: 'load' });
   await readyForPatient(page);
   await expect.poll(() => decision(page)).toEqual({ ready: true, state: 'saved' });
-  const before = await currentHistories(page), records = await vaultRecords(page, fixture.ids);
-  const savedReference = await reference(page);
+  // The saved form can appear before its encrypted edit is reopened. Wait for
+  // this very visit and let the clinician enter Analysis from its restored card.
+  await expect.poll(identity, { timeout: 90_000 }).toEqual(editing);
+  const analysis = page.locator('#vhomeGabinetHeader').getByRole('tab', { name: 'Analiza', exact: true });
+  await analysis.click();
+  await expect(analysis).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#weight')).toBeVisible();
+  const before = await currentHistories(page);
+  expect(before).toEqual(archived);
   expect(before.basic).toEqual(independentEqual);
   expect(before.advanced).toEqual(INDEPENDENT_ADVANCED_HISTORY);
-  if (!await page.locator('#advMeasurements').isVisible()) await page.locator('#toggleAdvancedGrowth').click();
-  const row = page.locator('#advMeasurements .measure-row').first();
-  await row.locator('.adv-height').fill('124.1');
-  await row.locator('.adv-height').blur();
+  expect(await reference(page)).toBe(savedReference);
+  expect(await vaultRecords(page, fixture.ids)).toEqual(records);
+  await editFirstAdvancedHeight(page);
   const after = await currentHistories(page);
   expect(after.basic).toEqual(independentEqual);
   expect(after.intake.filter(row => row.ageMonths === 150)).toEqual(INDEPENDENT_INTAKE_HISTORY);
@@ -819,11 +991,78 @@ test('independent histories: identical measurements remain independent after F5 
   expect(await decision(page)).toEqual({ ready: true, state: 'dirty' });
   expect(await reference(page)).toBe(savedReference);
   expect(await vaultRecords(page, fixture.ids)).toEqual(records);
-  await observeRealSave(page);
-  const committed = await saveNative(page);
-  expect(committed.snapshot.payload.growthBasic.data.measurements).toEqual(independentEqual);
-  expect(committed.snapshot.payload.advanced.data.measurements).toEqual(after.advanced);
+  const snapshot = await saveVisit(page, page, fixture.ids.a);
+  expect(snapshot.payload.growthBasic.data.measurements).toEqual(independentEqual);
+  expect(snapshot.payload.advanced.data.measurements).toEqual(after.advanced);
 });
+
+test('F5: choosing the resumed patient once in the directory opens the same edit and archives', async ({ page }) => {
+  const fixture = await createFictionalVault(page);
+  await seedPal(page, fixture.ids.a, { independent: true });
+  await loadPatient(page, fixture.ids.a, 'restore');
+  const visit = await page.evaluate(id => window.VildaHomeEncounter.state(id), fixture.ids.a);
+  const histories = await currentHistories(page);
+  const records = await vaultRecords(page, fixture.ids);
+  expect(visit).toMatchObject({mode: 'edit', visitId: expect.any(String), snapshotId: expect.any(String)});
+  // The directory can open as the encrypted encounter is still being read.
+  // Resume the real read with that directory above the newly restored chart.
+  await page.addInitScript(() => {
+    let transport, release;
+    const waiting = new Promise(resolve => { release = resolve; });
+    window.__releaseEncounterRead = release;
+    Object.defineProperty(window, 'VildaUiIntents', {
+      configurable: true, get: () => transport,
+      set: original => {
+        transport = {...original, async open(kind, ...args) {
+          if (kind === 'open-encounter') { window.__encounterReadHeld = true; await waiting; }
+          return original.open(kind, ...args);
+        }};
+      },
+    });
+  });
+  await page.reload({waitUntil:'load'});
+  await readyForPatient(page);
+  await page.waitForFunction(() => window.__encounterReadHeld);
+  await page.getByRole('button', {name:'Baza pacjentów', exact:true}).filter({visible:true}).click();
+  const directory = page.locator('.vilda-patient-database');
+  await expect(directory).toBeVisible();
+  await page.evaluate(() => window.__releaseEncounterRead());
+  const overview = page.locator('#vhomePatientOverview');
+  await expect(overview.getByRole('status')).toHaveText('Wczytywanie karty pacjenta…');
+  await directory.locator(`.pt-row[data-patient-id="${fixture.ids.a}"] .pt-row-open`).click();
+  await expect(directory).toBeHidden();
+  await expect(overview.locator(`.vhome-native-patient-card[data-home-patient-id="${fixture.ids.a}"]`)).toBeVisible();
+  const encounter = await page.evaluate(id => ({
+    patientId: sessionStorage.getItem('vildaCurrentPatientId'),
+    state: window.VildaHomeEncounter.state(id),
+  }), fixture.ids.a);
+  expect(encounter.patientId).toBe(fixture.ids.a);
+  expect(encounter.state).toMatchObject({mode:'edit', visitId:visit.visitId, snapshotId:visit.snapshotId, revision:visit.revision});
+  expect(await currentHistories(page)).toEqual(histories);
+  expect(await vaultRecords(page, fixture.ids)).toEqual(records);
+});
+
+async function openIntakeEditor(page) {
+  const tools = page.locator('#vhomeOtherToolsToggle');
+  if (await tools.getAttribute('aria-expanded') === 'false') await tools.click();
+  await page.locator('[data-home-tool="intake"]').click();
+  const dialog = page.locator('#vhomeToolDialog');
+  await expect(dialog).toBeVisible();
+  return { dialog, draft: dialog.frameLocator('iframe[data-home-tool-draft]') };
+}
+
+async function applyEditor(dialog) {
+  await dialog.getByRole('button', { name: 'Zastosuj dane', exact: true }).click();
+  await expect(dialog).toBeHidden();
+}
+
+async function intakeRowAt(draft, years) {
+  const rows = draft.getByRole('group', { name: 'Pomiar historyczny', exact: true });
+  const indices = await rows.evaluateAll((nodes, years) => nodes.flatMap((node, i) =>
+    node.querySelector('.intake-ageY').value === String(years) && node.querySelector('.intake-ageM').value === '6' ? [i] : []), years);
+  expect(indices).toHaveLength(1);
+  return rows.nth(indices[0]);
+}
 
 test('independent histories: native Add creates only its own editable pair and deletion preserves every entered archive', async ({ page }) => {
   const fixture = await createFictionalVault(page);
@@ -833,23 +1072,35 @@ test('independent histories: native Add creates only its own editable pair and d
   const before = await currentHistories(page), records = await vaultRecords(page, fixture.ids);
   const savedReference = await reference(page);
   const statusRoundtrip = [{ stage: 'before Add', decision: await decision(page) }];
-  if (!await page.locator('#advMeasurements').isVisible()) await page.locator('#toggleAdvancedGrowth').click();
-  if (!await page.locator('#intakeMeasurements').isVisible()) await page.getByRole('button', { name: 'Szacowane spożycie energii', exact: true }).click();
   for (const [source, years] of [['advanced', 9], ['intake', 11]]) {
-    const advancedCount = await page.locator('#advMeasurements .measure-row').count();
-    await page.locator(source === 'advanced' ? '#advAddMeasurementBtn' : '#intakeAddRow').click();
-    const advanced = page.locator('#advMeasurements .measure-row').last();
-    const intake = page.locator('#intakeMeasurements .measure-row-intake:not([data-locked="true"])').last();
     const ageMonths = years * 12 + 6;
-    for (const [selector, value] of [['.adv-age-years', String(years)], ['.adv-age-months', '6'],
-      ['.adv-height', '139'], ['.adv-weight', '31.2']]) await advanced.locator(selector).fill(value);
-    await advanced.locator('.adv-weight').blur();
-    await expect(intake.locator('.intake-ageY')).toHaveValue(String(years));
+    const advancedCount = await page.locator('#advMeasurements .measure-row').count();
+    if (source === 'advanced') {
+      const growth = await otworzPomiaryWzrostu(page);
+      await growth.getByRole('button', { name: '+ Dodaj pomiar', exact: true }).click();
+      const empty = growth.locator('[data-growth-row^="new-"]');
+      for (const [index, value] of [String(years), '6', '139', '31.2'].entries()) {
+        await empty.locator(`[data-growth-history-field="${index}"]`).fill(value);
+      }
+      await applyEditor(growth);
+    } else {
+      const { dialog, draft } = await openIntakeEditor(page);
+      await draft.getByRole('button', { name: 'Dodaj pomiar', exact: true }).click();
+      const empty = draft.getByRole('group', { name: 'Pomiar historyczny', exact: true }).last();
+      for (const [label, value] of [['Wiek · lata', String(years)], ['Wiek · miesiące', '6'], ['Wzrost · cm', '139'], ['Masa · kg', '31.2']]) {
+        await empty.getByLabel(label, { exact: true }).fill(value);
+      }
+      await applyEditor(dialog);
+    }
+    const { dialog, draft } = await openIntakeEditor(page);
+    const intake = await intakeRowAt(draft, years);
     await expect(intake.locator('.intake-ageM')).toHaveValue('6');
     await expect(intake.locator('.intake-ht')).toHaveValue('139');
     await expect(intake.locator('.intake-wt')).toHaveValue('31.2');
     await intake.locator('.intake-ht').fill('139.5');
-    await intake.locator('.intake-ht').blur();
+    await applyEditor(dialog);
+    const advanced = page.locator('#advMeasurements .measure-row').last();
+    await expect(advanced.locator('.adv-age-years')).toHaveValue(String(years));
     await expect(advanced.locator('.adv-height')).toHaveValue('139.5');
     const added = await currentHistories(page);
     expect(added.basic).toEqual(before.basic);
@@ -859,7 +1110,10 @@ test('independent histories: native Add creates only its own editable pair and d
     expect(added.intake.filter(row => row.ageMonths === ageMonths)).toEqual([
       { ageMonths, ageYears: years + 0.5, height: 139.5, weight: 31.2 },
     ]);
-    await intake.locator('.remove-intake-row').click();
+    const removal = await openIntakeEditor(page);
+    const same = await intakeRowAt(removal.draft, years);
+    await same.getByRole('button', { name: 'Usuń pomiar', exact: true }).click();
+    await applyEditor(removal.dialog);
     await expect(page.locator('#advMeasurements .measure-row')).toHaveCount(advancedCount);
     expect(await currentHistories(page)).toEqual({ ...before, advanced: ADVANCED_AFTER_NATIVE_DELETE });
     statusRoundtrip.push({ stage: 'after deleting ' + source + ' pair', decision: await decision(page) });
@@ -867,24 +1121,25 @@ test('independent histories: native Add creates only its own editable pair and d
   await test.info().attach('native-pairing-status-roundtrip', { contentType: 'application/json', body: JSON.stringify(statusRoundtrip) });
   expect(await reference(page)).toBe(savedReference);
   expect(await vaultRecords(page, fixture.ids)).toEqual(records);
-  await observeRealSave(page);
-  const committed = await saveNative(page);
-  expect(committed.snapshot.payload.growthBasic.data.measurements).toEqual(before.basic);
-  expect(committed.snapshot.payload.advanced.data.measurements).toEqual(ADVANCED_AFTER_NATIVE_DELETE);
-  expect(committed.snapshot.payload.intake.history).toEqual(before.intake);
+  const snapshot = await saveVisit(page, page, fixture.ids.a);
+  expect(snapshot.payload.growthBasic.data.measurements).toEqual(before.basic);
+  expect(snapshot.payload.advanced.data.measurements).toEqual(ADVANCED_AFTER_NATIVE_DELETE);
+  expect(snapshot.payload.intake.history).toEqual(before.intake);
 });
 
-nativeTabTest('Start and Reminders: returning from a real browser tab preserves saved SGA; a real edit still warns before Clear', async ({ page, context }) => {
+const previousTabTest = nativeTabTest.extend({ baseURL: withPreviousHomeRelease });
+for (const [runner, legacy] of [[nativeTabTest, false], [previousTabTest, true]]) {
+runner((legacy ? 'PR 1: ' : '') + 'Start and Reminders: returning from a real browser tab preserves saved SGA; a real edit still warns before Clear', async ({ page, context }) => {
   await observeNativeMainWrites(page);
   const fixture = await createFictionalVault(page);
-  await seedPal(page, fixture.ids.a, { perinatal: true, standardResults: true });
+  await seedPal(page, fixture.ids.a, { perinatal: true, standardResults: legacy });
   await openDocpro(page, fixture);
   const computed = await computeSga(page, { inputs: { ...SGA_INPUT, head: '' },
     sources: ['niklasson', 'intergrowth', 'malewski'] });
   await observeRealSave(page);
   const committed = await saveNative(page);
   expect(committed.snapshot.payload.birth).toEqual(computed);
-  expect(committed.snapshot.payload.zscore.resultsMode).toBe(false);
+  expect(committed.snapshot.payload.zscore.resultsMode).toBe(!legacy);
   const records = await page.evaluate(async ids => Promise.all(Object.values(ids)
     .map(id => window.VildaVault.getPatient(id))), fixture.ids);
   await page.goto('/app.html#/start', { waitUntil: 'load' });
@@ -902,14 +1157,20 @@ nativeTabTest('Start and Reminders: returning from a real browser tab preserves 
   await expect(start.locator('#weight')).toHaveValue('46');
   await expect(start.locator('#resultsModeToggle')).toBeChecked();
   await expectMainWriteObserver(start);
-  const beforeWrite = await start.evaluate(() => window.__producerMainWrites.writes.length);
-  // PRO entitlement opens professional results. Return to the saved preference,
-  // then observe completion of its real debounced write before the checkpoint.
-  await start.locator('#resultsModeToggleContainer .switch').click();
-  await expect.poll(() => start.evaluate(since => window.__producerMainWrites.writes.slice(since)
-    .some(write => write.result === true && write.payload?.zscore?.resultsMode === false), beforeWrite)).toBe(true);
-  await expect(start.locator('#resultsModeToggle')).not.toBeChecked();
-  await expect(start.locator('#remindersInline')).toBeVisible();
+  if (legacy) {
+    const beforeWrite = await start.evaluate(() => window.__producerMainWrites.writes.length);
+    await start.locator('#resultsModeToggleContainer .switch').click();
+    await expect.poll(() => start.evaluate(since => window.__producerMainWrites.writes.slice(since)
+      .some(write => write.result === true && write.payload?.zscore?.resultsMode === false), beforeWrite)).toBe(true);
+    await expect(start.locator('#resultsModeToggle')).not.toBeChecked();
+    await expect(start.locator('#remindersInline')).toBeVisible();
+  } else {
+    // The current Gabinet keeps professional results on. Reminders belong to
+    // the selected patient's overview, together with their last saved visit.
+    await openPatientReminders(start, fixture.ids.a);
+    await expect(start.locator('#vhomePatientRemindersSlot #remindersInline')).toBeVisible();
+    await expect(start.locator('#resultsModeToggle')).toBeChecked();
+  }
   const savedReference = await reference(start);
   const capture = () => {
     const current = window.VildaDataImportExport.captureCurrentUserDataReadOnly({ base: window.VildaPersistence.readMainSession() });
@@ -953,15 +1214,30 @@ nativeTabTest('Start and Reminders: returning from a real browser tab preserves 
   expect(await start.evaluate(async ids => Promise.all(Object.values(ids)
     .map(id => window.VildaVault.getPatient(id))), fixture.ids)).toEqual(records);
 
+  if (!legacy) {
+    await openVisitAnalysis(start, 'restore');
+    await start.waitForFunction(() => !window.__vildaSuspendIntakeUserReset &&
+      !window.VildaDataImportExport.isMainSessionAutosavePaused() && Number(window.__vildaLoadInFlightUntil || 0) <= Date.now());
+  }
+  await expect(start.locator('#weight')).toHaveValue('46');
   await start.locator('#weight').fill('47');
   await start.locator('#weight').blur();
-  expect(await decision(start)).toEqual({ ready: true, state: 'dirty' });
-  await cancelNativeClear(start);
+  await expect.poll(() => decision(start)).toEqual({ ready: true, state: 'dirty' });
+  if (legacy) await cancelNativeClear(start);
+  else {
+    const menu = await visibleChromeMenu(page);
+    await menu.locator('[data-menu-clear]').click();
+    const guard = start.getByRole('dialog', { name: /^Zapisać (wpisane dane|zmiany) przed wyczyszczeniem\?$/u });
+    await expect(guard).toBeVisible();
+    await guard.getByRole('button', { name:'Anuluj', exact: true }).click();
+    await expect(guard).toHaveCount(0);
+  }
   await expect(start.locator('#weight')).toHaveValue('47');
   expect(await reference(start)).toBe(savedReference);
   expect(await start.evaluate(async ids => Promise.all(Object.values(ids)
     .map(id => window.VildaVault.getPatient(id))), fixture.ids)).toEqual(records);
 });
+}
 
 test('Start: actual late mirror replay preserves computed intake history and result; a genuine edit invalidates them', async ({ page }) => {
   await observeNativeReplay(page);
@@ -1027,7 +1303,7 @@ test('basic metadata: native Restore, row edits, encrypted Save, F5 and removal 
   }
   const evidence = {};
   try {
-    const fixture = await createFictionalVault(page);
+    const fixture = await createFictionalVault(page, { pro: false });
     const seeded = await page.evaluate(async ({ id, basic, advanced, intake }) => {
       const vault = window.VildaVault, existing = await vault.getPatient(id);
       const payload = structuredClone(existing.snapshots[0].payload);
@@ -1198,15 +1474,15 @@ test('DOB-only Restore keeps an independent intake archive through current-row c
   expect(rows.filter(row => !row.locked)).toContainEqual({ locked: false,
     ageYears: '12', ageMonths: '6', height: '156.2', weight: '44.4' });
   expect(await vaultRecords(page, fixture.ids)).toEqual(recordsBefore);
-  await observeRealSave(page);
-  const saved = await saveNative(page);
-  expect(saved.receipt.patientId).toBe(fixture.ids.a);
-  expect(saved.snapshot.payload.intake.history).toEqual(before.intake);
-  expect(saved.snapshot.payload.advanced.data.measurements).toEqual(before.advanced);
-  expect(saved.snapshot.payload.growthBasic.data.measurements).toEqual(before.basic);
+  const saved = await saveVisit(page, page, fixture.ids.a);
+  expect(saved.payload.visit.patientId).toBe(fixture.ids.a);
+  expect(saved.payload.intake.history).toEqual(before.intake);
+  expect(saved.payload.advanced.data.measurements).toEqual(before.advanced);
+  expect(saved.payload.growthBasic.data.measurements).toEqual(before.basic);
   const recordsAfterSave = await vaultRecords(page, fixture.ids);
-  expect(recordsAfterSave[0].snapshots).toHaveLength(recordsBefore[0].snapshots.length + 1);
-  expect(recordsAfterSave[0].snapshots).toEqual(expect.arrayContaining(recordsBefore[0].snapshots));
+  const untouched = record => record.snapshots.filter(snapshot => snapshot.snapshotId !== saved.snapshotId);
+  expect(recordsAfterSave[0].snapshots).toHaveLength(recordsBefore[0].snapshots.length);
+  expect(untouched(recordsAfterSave[0])).toEqual(untouched(recordsBefore[0]));
   expect(recordsAfterSave[1]).toEqual(recordsBefore[1]);
   await page.reload({ waitUntil: 'load' }); await readyForPatient(page);
   expect(await currentHistories(page)).toEqual(before);
@@ -1214,7 +1490,77 @@ test('DOB-only Restore keeps an independent intake archive through current-row c
   expect(await vaultRecords(page, fixture.ids)).toEqual(recordsAfterSave);
 });
 
-test('anonymous UI/F5 first Save adopts intake before another calculation; manual DOB still invalidates it', async ({ page }) => {
+test('Gabinet anonymous UI/F5: first rapid Save retains all three histories on the original visit', async ({ page }) => {
+  const fixture = await createFictionalVault(page);
+  const recordsBefore = await vaultRecords(page, fixture.ids);
+  await openAnonymousForm(page);
+  for (const [id, value] of Object.entries({ lastName: 'Fikcyjny', firstName: 'Anonimowa Historia',
+    age: '13', ageMonths: '0', height: '158', weight: '46' })) await page.locator('#' + id).fill(value);
+  await page.locator('#sex').selectOption('M');
+  await page.locator('#weight').blur();
+  const growth = await otworzPomiaryWzrostu(page);
+  await growth.getByRole('button', { name: '+ Dodaj pomiar', exact: true }).click();
+  const row = growth.locator('[data-growth-row^="new-"]');
+  for (const [i, value] of ['10', '0', '141', '33'].entries()) {
+    await row.locator(`[data-growth-history-field="${i}"]`).fill(value);
+  }
+  await applyEditor(growth);
+  await expect.poll(() => page.evaluate(() => window.VildaPersistence.readMainSession()
+    ?.advanced?.data?.measurements?.some(row => row.ageMonths === 120 && row.height === 141))).toBe(true);
+  expect(await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBeNull();
+  const diagnosis = page.locator('#vhomeGabinetAnalysis .vpt-optional-diagnosis');
+  await diagnosis.getByRole('button', {name:'Wybierz z ICD-10'}).click();
+  const picker = page.getByRole('dialog', {name:'Wybierz rozpoznanie', exact:true});
+  await picker.getByLabel('Kod ICD-10 lub nazwa', {exact:true}).fill('R51');
+  await picker.locator('[data-icd10-code="R51"]').click();
+  await picker.getByRole('button', {name:'Dodaj do formularza', exact:true}).click();
+  await expect(diagnosis).toContainText('R51');
+  const draftVisit = await page.evaluate(() => window.VildaVisitContext.capture(null, {patientId:null, readOnly:true}));
+  await page.reload({ waitUntil: 'load' }); await readyForPatient(page);
+  await expect(page.locator('#gbRapidTitle')).toBeVisible();
+  await expect(diagnosis).toContainText('R51');
+  expect(await page.evaluate(() => window.VildaVisitContext.capture(null, {patientId:null, readOnly:true}))).toEqual(draftVisit);
+  expect(await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBeNull();
+  const before = await currentHistories(page);
+  await expect(page.locator('#height')).toHaveValue('158');
+  const save = page.getByRole('button', {name:'Zapisz pacjenta', exact:true});
+  // A storage failure during handoff retirement cannot leave a repeatable
+  // first save behind. Observe records before retrying through the same button.
+  await page.evaluate(() => {
+    const remove = Storage.prototype.removeItem;
+    Storage.prototype.removeItem = function (key) {
+      if (this === sessionStorage && key === 'vilda:rapidDraft') throw new Error('Fikcyjny błąd pamięci karty');
+      return remove.call(this, key);
+    };
+    window.__restoreRapidStorage = () => { Storage.prototype.removeItem = remove; };
+  });
+  try {
+    await save.click();
+    await expect(page.locator('.vhome-gabinet-message')).toContainText('Zapis nie rozpoczął się');
+    expect(await page.evaluate(async () => (await window.VildaVault.listPatients()).length)).toBe(recordsBefore.length);
+  } finally { await page.evaluate(() => window.__restoreRapidStorage()); }
+  await save.click();
+  await expect(page.getByRole('button', { name: 'Następny pacjent', exact: true })).toBeVisible();
+  await expect(page.locator('[data-rapid-diagnosis]')).toContainText('R51');
+  const patientId = await page.evaluate(async () => (await window.VildaVault.listPatients()).find(person => person.header.firstName === 'Anonimowa Historia').patientId);
+  const savedVisit = await page.evaluate(async id => (await window.VildaVault.getPatientVisits(id)).map(visit => ({ visitId: visit.visitId, patientId: visit.patientId, payload: visit.payload })), patientId);
+  expect(savedVisit).toHaveLength(1);
+  expect(savedVisit[0].patientId).toBe(patientId);
+  expect(savedVisit[0].visitId).toBe(draftVisit.visitId);
+  expect(Object.values(fixture.ids)).not.toContain(patientId);
+  expect(savedVisit[0].payload.advanced.data.measurements).toEqual(before.advanced);
+  expect(savedVisit[0].payload.growthBasic.data.measurements).toEqual(before.basic);
+  expect(savedVisit[0].payload.intake.history).toEqual(before.intake);
+  const saved = await page.evaluate(id => window.VildaVault.getPatient(id), patientId);
+  expect(await vaultRecords(page, fixture.ids)).toEqual(recordsBefore);
+  await page.reload({waitUntil:'load'}); await readyForPatient(page);
+  await expect(page.locator('#vhomeGabinetStart [data-entry="rapid"]')).toBeVisible();
+  expect(await page.evaluate(() => window.VildaHomeGabinet.isRapidIntake())).toBe(false);
+  expect(await page.evaluate(id => window.VildaVault.getPatient(id), patientId)).toEqual(saved);
+  expect(await vaultRecords(page, fixture.ids)).toEqual(recordsBefore);
+});
+
+previousDocPro('PR 1: anonymous UI/F5 first Save adopts intake before another calculation; manual DOB still invalidates it', async ({ page }) => {
   const fixture = await createFictionalVault(page);
   const recordsBefore = await vaultRecords(page, fixture.ids);
   for (const [id, value] of Object.entries({ lastName: 'Fikcyjny', firstName: 'Anonimowa Historia',
@@ -1262,8 +1608,9 @@ test('anonymous UI/F5 first Save adopts intake before another calculation; manua
   expect(await vaultRecords(page, fixture.ids)).toEqual(recordsBefore);
 });
 
-test('anonymous JSON import and confirmed Restore preserve first-Save history scope and native Add', async ({ page }) => {
-  const fixture = await createFictionalVault(page);
+async function importFirstSave(page, pro) {
+  const fixture = await createFictionalVault(page, {pro});
+  expect(await page.evaluate(() => window.VildaProAccess.hasAccess())).toBe(pro);
   const recordsBefore = await vaultRecords(page, fixture.ids);
   const imported = structuredClone(fixture.patients.a);
   imported.name = 'Fikcyjny Anonimowy Import'; imported.user.firstName = 'Anonimowy Import';
@@ -1279,8 +1626,11 @@ test('anonymous JSON import and confirmed Restore preserve first-Save history sc
       { applyLoadedData: window.applyLoadedData, onLoaded: resolve, onError: reject });
   }), imported);
   await readyForPatient(page);
-  page.once('dialog', dialog => dialog.accept());
-  await page.getByRole('button', { name: 'Odtwórz zapisany stan', exact: true }).click();
+  const [confirmation] = await Promise.all([
+    page.waitForEvent('dialog').then(async dialog => { const text = dialog.message(); await dialog.accept(); return text; }),
+    page.getByRole('button', { name: 'Odtwórz zapisany stan', exact:true }).press('Enter'),
+  ]);
+  expect(confirmation).toContain('przywrócić zapisany stan');
   await expect(page.locator('#height')).toHaveValue('158'); await readyForPatient(page);
   expect(await firstSaveProducerScope(page)).toMatchObject({ patientId: null, historyScope: true });
   const before = await currentHistories(page);
@@ -1299,12 +1649,28 @@ test('anonymous JSON import and confirmed Restore preserve first-Save history sc
   expect(saved.snapshot.payload.intake.history).toEqual(before.intake);
   const newRecord = await page.evaluate(id => window.VildaVault.getPatient(id), saved.receipt.patientId);
   const savedReference = await reference(page);
-  if (!await page.locator('#advMeasurements').isVisible()) await page.locator('#toggleAdvancedGrowth').click();
-  const count = await page.locator('#advMeasurements .measure-row').count();
-  await page.locator('#advAddMeasurementBtn').click();
-  await expect(page.locator('#advMeasurements .measure-row')).toHaveCount(count + 1);
+  return {saved, newRecord, savedReference, before, fixture, recordsBefore};
+}
+
+test('anonymous JSON import on the basic account preserves three independent histories and first-Save ownership', async ({page}) => {
+  const {saved, newRecord, savedReference, before, fixture, recordsBefore} = await importFirstSave(page, false);
   expect(await currentHistories(page)).toEqual(before);
   expect(await reference(page)).toBe(savedReference);
   expect(await page.evaluate(id => window.VildaVault.getPatient(id), saved.receipt.patientId)).toEqual(newRecord);
   expect(await vaultRecords(page, fixture.ids)).toEqual(recordsBefore);
+});
+
+test.describe('Natywny edytor wzrostu na dawnej stronie głównej PRO', () => {
+  test.use({baseURL:withPreviousHomeRelease});
+  test('anonymous JSON import and confirmed Restore preserve first-Save history scope and native Add', async ({page}) => {
+    const {saved, newRecord, savedReference, before, fixture, recordsBefore} = await importFirstSave(page, true);
+    if (!await page.locator('#advMeasurements').isVisible()) await page.locator('#toggleAdvancedGrowth').click();
+    const count = await page.locator('#advMeasurements .measure-row').count();
+    await page.locator('#advAddMeasurementBtn').click();
+    await expect(page.locator('#advMeasurements .measure-row')).toHaveCount(count + 1);
+    expect(await currentHistories(page)).toEqual(before);
+    expect(await reference(page)).toBe(savedReference);
+    expect(await page.evaluate(id => window.VildaVault.getPatient(id), saved.receipt.patientId)).toEqual(newRecord);
+    expect(await vaultRecords(page, fixture.ids)).toEqual(recordsBefore);
+  });
 });

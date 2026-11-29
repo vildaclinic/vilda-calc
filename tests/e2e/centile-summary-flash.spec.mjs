@@ -1,3 +1,4 @@
+import { showRestoredAnalysis } from '../support/gabinet-patient-fixture.mjs';
 import { expect, test } from '@playwright/test';
 import { createFictionalVault, fictionalPatient, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 
@@ -100,7 +101,7 @@ function installSummaryProbe() {
           bootSettled: Boolean(owner.VildaAuthUI?.isBootReady?.() && owner.VildaVault?.isUnlocked()
             && !owner.__vildaPersistRestoring && !owner.VildaDobAge?.restorePending?.()
             && !owner.VildaDataImportExport?.isMainSessionRestorePending?.()),
-          comparison: visible(doc.getElementById('prevSummaryWrap'), owner),
+          comparison: visible(doc.getElementById('prevSummaryWrap'), owner) || visible(doc.getElementById('vhomeVisitComparison'), owner),
           comparisonLoaded: doc.getElementById('prevSummaryWrap')?.dataset.loaded || null,
           children: [...(doctor?.children || [])].map(el => el.id),
         });
@@ -228,6 +229,7 @@ for (const route of ['start', 'docpro']) {
       await page.evaluate(() => sessionStorage.setItem('__e2eHoldComparison', 'true'));
       await page.reload({ waitUntil: 'load' });
       const owner = shell ? await shellFrame(page, route === 'start' ? 'Start' : 'DocPro') : page;
+      if (route === 'start') await showRestoredAnalysis(owner);
       await owner.waitForFunction(() => window.__e2eComparisonWaiting);
       await expect.poll(() => owner.evaluate(() => window.VildaCentileLivePanel?.getState()), { timeout: 30_000 })
         .toMatchObject({ status: 'ready', eligible: true, patientId: id, presentation: 'dedicated' });
@@ -240,7 +242,8 @@ for (const route of ['start', 'docpro']) {
         'brak choćby jednej klatki wyników przed zakończeniem rzeczywistego odczytu porównania').toEqual([]);
       await owner.evaluate(() => { window.__e2eReservedChart = document.querySelector('.vilda-centile-live-card'); });
       await owner.evaluate(() => window.__e2eReleaseComparison());
-      await expect(owner.locator('#prevSummaryWrap')).toBeVisible();
+      const comparison = owner.locator(route === 'start' ? '#vhomeVisitComparison' : '#prevSummaryWrap');
+      await expect(comparison).toBeVisible();
       await expect(owner.locator('#currentSummaryWrap')).toBeHidden();
       await expect.poll(() => owner.evaluate(() => window.VildaSummaryComparison.getState().status)).toBe('ready');
       const after = await observations(page);

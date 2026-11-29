@@ -27,6 +27,14 @@
     form-action 'self';
     object-src  'none';
   ">
+  <script data-vilda-home-entry>
+    if ((!navigator.serviceWorker?.controller || document.currentScript.hasAttribute('data-vilda-home-worker')) &&
+        (!window.frameElement?.matches('iframe.app-pane') ||
+         (parent.__VILDA_HOME_WORKSPACE_PREVIEW__ === true && parent.__VILDA_HOME_GABINET_PREVIEW__ === true))) {
+      window.__VILDA_HOME_WORKSPACE_PREVIEW__ = true;
+      window.__VILDA_HOME_GABINET_PREVIEW__ = true;
+    }
+  </script>
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta http-equiv="Permissions-Policy"
         content="geolocation=(), camera=(), microphone=(), payment=(), usb=(), bluetooth=()">
@@ -60,7 +68,7 @@
   <link rel="stylesheet" href="ios26-v2.css?v=26" />
   <link rel="stylesheet" href="style.css?v=98" />
   <link rel="stylesheet" href="sidebar.css" />
-  <link href="vilda_chrome.css?v=60" rel="stylesheet">
+  <link href="vilda_chrome.css?v=61" rel="stylesheet">
   <link href="vilda_lab_assessment_ui.css?v=13" rel="stylesheet">
   <link href="vilda_lab_puberty_ui.css?v=7" rel="stylesheet">
   <link href="vilda_hormone_lifespan.css?v=7" rel="stylesheet">
@@ -80,7 +88,7 @@
   <script src="vilda_schowek.js?v=5"></script>
   <script src="vilda_persistence_adapter.js?v=41"></script>
 <script src="vilda_reminders_privacy.js?v=1"></script>
-  <script src="vilda_session_bridge.js?v=259"></script>
+  <script src="vilda_session_bridge.js?v=260"></script>
   <script src="vilda_init.js?v=5"></script>
   <script src="vilda_deps.js?v=98"></script>
   <script>
@@ -117,7 +125,7 @@
 
   <link href="inline_przelicznik_jednostek_00.css?v=18" rel="stylesheet">
 
-  <script src="vilda_chrome.js?v=343"></script>
+  <script src="vilda_chrome.js?v=344"></script>
   <script src="lucide.min.js?v=1" defer></script>
   <script defer src="vilda_frame_sync.js?v=3"></script>
   <link rel="stylesheet" href="vilda_phone_landscape.css?v=2">
@@ -506,14 +514,14 @@
   <script src="vilda_puberty_assessment_ui.js?v=2"></script>
   <script src="vilda_lab_puberty_ui.js?v=24"></script>
   <script src="vilda_zrodla_pacjenta.js?v=1"></script>
-  <script src="vilda_puberty_source.js?v=14"></script>
+  <script src="vilda_puberty_source.js?v=15"></script>
   <script src="vilda_lab_neonatal_context.js?v=5"></script>
   <script src="vilda_hormone_lifespan_data.js?v=49"></script>
   <script src="vilda_hormone_lifespan_reference.js?v=10"></script>
   <script src="vilda_hormone_lifespan_observations.js?v=1"></script>
   <script src="vilda_hormone_lifespan_display.js?v=16"></script>
   <script src="vilda_insl3_age_source.js?v=1"></script>
-  <script src="vilda_hormone_lifespan.js?v=47"></script>
+  <script src="vilda_hormone_lifespan.js?v=48"></script>
   <script src="vilda_amh_age_reference_data.js?v=1"></script>
   <script src="vilda_amh_age_reference.js?v=1"></script>
   <script src="vilda_amh_age_reference_ui.js?v=1"></script>

@@ -34,15 +34,25 @@ async function openNotebook(page, { shell, mobile }) {
     document.addEventListener('DOMContentLoaded', allowFictionalPro, { once: true });
     document.addEventListener('vilda:session-changed', allowFictionalPro);
   });
-  await page.goto(shell ? '/app.html#/notatki' : '/notatki.html', { waitUntil: 'load' });
-  const frame = shell ? await shellFrame(page, 'Notatnik') : page;
-  await frame.waitForFunction(() => Boolean(window.VildaVault));
-  await frame.evaluate(() => window.VildaVault.createUser('E2e#FikcyjnyNotatnik!2026', {
+  // Rejestracja w osadzonym Notatniku przeładowuje powłokę i wymienia ramkę.
+  // Do próby dotykowej wchodzimy już z odblokowanym kontem w tej samej karcie.
+  await page.goto('/notatki.html', { waitUntil: 'load' });
+  await page.waitForFunction(() => Boolean(window.VildaVault));
+  const { userId } = await page.evaluate(() => window.VildaVault.createUser('E2e#FikcyjnyNotatnik!2026', {
     label: 'Fikcyjny sejf podglądu Notatnika', iterations: 10000,
   }));
-  await frame.waitForFunction(() => window.VildaVault?.isUnlocked()
+  const accountReady = id => window.VildaVault?.isUnlocked()
+    && window.VildaVault.getCurrentUser()?.userId === id
     && window.VildaAuthUI?.isBootReady()
-    && !document.documentElement.classList.contains('vilda-auth-locked'));
+    && !document.documentElement.classList.contains('vilda-auth-locked');
+  await page.waitForFunction(accountReady, userId);
+  let frame = page;
+  if (shell) {
+    await page.goto('/app.html#/notatki', { waitUntil: 'load' });
+    await page.waitForFunction(accountReady, userId);
+    frame = await shellFrame(page, 'Notatnik');
+    await frame.waitForFunction(accountReady, userId);
+  }
   // The fixture creates its synthetic account through the real vault API;
   // dismiss the previous setup screen before using native pointer actions.
   await frame.evaluate(() => window.VildaAuthUI.hide());

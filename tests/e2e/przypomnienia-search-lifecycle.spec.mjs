@@ -1,3 +1,4 @@
+import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { devices, expect, test } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
 import { mutatePlan } from '../support/care-plans-fixture.mjs';
@@ -180,7 +181,9 @@ for (const [profile, settings] of profiles) test.describe(profile, () => {
       await choose(search, 'note', saved.find(note => note.key === entry.key).id);
       await expect(search.locator('.vb22-body')).toHaveText(entry.expected.summary);
     }
+    await created.writer.bringToFront();
     const gh = await actualGhControl(created.writer, { ...created, frame: created.writer });
+    await page.bringToFront();
     await queryGlobal(search, 'leczenie rhGH');
     await choose(search, 'note', gh.note.id);
     const beforeReads = await storedFingerprint(created.writer);
@@ -217,7 +220,8 @@ for (const [profile, settings] of profiles) test.describe(profile, () => {
   });
 });
 
-test.describe('desktop retained inline Search', () => {
+test.describe('PR 1 — desktop retained inline Search', () => {
+  test.use({ baseURL: withPreviousHomeRelease });
   // A shorter real window exercises document scrolling as well as the
   // independent result list, without spacer content.
   test.use({ viewport: { width: 1440, height: 600 }, serviceWorkers: 'block', reducedMotion: 'reduce', actionTimeout: 15000, navigationTimeout: 30000 });

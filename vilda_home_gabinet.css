@@ -1,6 +1,9 @@
 /* Shared header for the two tabs. Native form nodes stay in their original
  * container so the clinical, persistence and chart owners keep their identity. */
 html:has([data-vhome-screen]) { scrollbar-gutter: stable; }
+html.vilda-embedded .main-content[data-vhome-screen="loading"] {
+  min-height: var(--vilda-return-scroll-height, 0px) !important;
+}
 html:not(.vilda-embedded):has(.main-content[data-vhome-screen]) {
   --gb-brand-bottom: var(--chrome-layout-header-height,calc(var(--vilda-safe-top) + var(--chrome-strip-height) + var(--border-hairline)));
 }

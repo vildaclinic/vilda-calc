@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test';
 import { createFictionalVault, readyForPatient, shellFrame } from './centile-live-fixture.mjs';
 import { visibleChromeMenu } from './chrome-menu-fixture.mjs';
+import { openPatientOverview, openVisitAnalysis } from './gabinet-visit-navigation.mjs';
 
 // Read-only paint observation. The load itself always goes through the real
 // database, patient card and native New/Restore buttons.
@@ -53,6 +54,7 @@ export async function installPatientLoadMenuProbe(page) {
       controls['header:status'] = control(document.getElementById('vildaHeaderSaveStatus'), styleFor);
       return {
         at: performance.now(), route: location.hash, controls,
+        overlayHidesSidebar: document.documentElement.classList.contains('vilda-pane-auth-open'),
         viewportWidth: innerWidth, scrollWidth: document.documentElement.scrollWidth,
         owner: owner ? {
           patientId: owner.sessionStorage.getItem('vildaCurrentPatientId'),
@@ -176,8 +178,14 @@ export async function createPatientLoadMenuFixture(page, { entry = 'start' } = {
   const fixture = await createFictionalVault(page, { shell: true });
   const recordIds = Object.values(fixture.ids);
   const records = await fixture.frame.evaluate(ids => Promise.all(ids.map(id => window.VildaVault.getPatient(id))), recordIds);
-  const owner = await openPatientLoadChoice(page, 'Fikcyjny Antoni');
-  await choosePatientLoadMode(owner, 'restore');
+  const owner = fixture.frame;
+  if (await owner.evaluate(() => !!window.VildaHomeGabinet?.isAvailable())) {
+    await openPatientOverview(owner, fixture.ids.a);
+    await openVisitAnalysis(owner, 'restore');
+  } else {
+    await openPatientLoadChoice(page, 'Fikcyjny Antoni');
+    await choosePatientLoadMode(owner, 'restore');
+  }
   await waitForPatientLoadReady(owner, fixture.ids.a);
   expect((await capturePatientLoadState(owner)).decision.state).toBe('saved');
   if (entry === 'docpro') {

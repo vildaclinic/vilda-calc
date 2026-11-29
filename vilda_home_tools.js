@@ -181,15 +181,28 @@
     view.result.dataset.resultStatus = result?.status || '';
     view.actions.replaceChildren();
     (item.adapter.actions?.(item.values, view) || []).forEach(action => {
-      const button = element(view.document, 'button', 'vhome-tool-action', action.label);
-      button.type = 'button';
-      button.disabled = dirty(item) || !!action.disabled;
-      button.addEventListener('click', () => {
-        if (!current(item) || dirty(item)) return;
+      const disabled = dirty(item) || !!action.disabled;
+      const control = element(view.document, action.href ? 'a' : 'button', 'vhome-tool-action', action.label);
+      if (action.href) {
+        if (disabled) control.setAttribute('aria-disabled', 'true');
+        else control.href = action.href;
+        control.addEventListener('auxclick', event => {
+          if (!current(item) || dirty(item) || disabled) event.preventDefault();
+        });
+      } else {
+        control.type = 'button';
+        control.disabled = disabled;
+      }
+      control.addEventListener('click', event => {
+        if (!current(item) || dirty(item) || disabled) { event.preventDefault(); return; }
+        // Keep the browser's new-tab/window commands. A plain click uses the
+        // native clinical link so the shell can reuse the existing Lab form.
+        if (action.href && (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || control.target === '_blank')) return;
+        event.preventDefault();
         if (action.closeBefore) close(true);
         action.run(() => (action.closeBefore || active === item) && owned(item));
       });
-      view.actions.appendChild(button);
+      view.actions.appendChild(control);
     });
     dialog.querySelector('.vhome-dialog-apply').disabled = item.mode !== 'visit' || item.busy || !dirty(item) || !item.adapter.apply;
   }
@@ -532,6 +545,7 @@
     adapters.set(id, adapter);
     if (grid) { hideNative(entry); schedule(); }
   } });
+  d.addEventListener('vilda:home-workspace-ready', start);
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', start, { once: true });
   else start();
 })(typeof window !== 'undefined' ? window : globalThis);

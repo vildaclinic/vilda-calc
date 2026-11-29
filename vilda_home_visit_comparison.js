@@ -143,6 +143,13 @@
       setClinicalTone(item, row.interpretation.tone);
       item.append(node('dd', 'vcomp-verdict', row.interpretation.text));
     }
+    if (row.patientWeights) {
+      const latest = node('dd', 'vcomp-patient-weight', row.patientWeights.latest);
+      const diamond = node('span', 'vilda-romb-pacjent');
+      diamond.setAttribute('aria-hidden', 'true');
+      latest.prepend(diamond);
+      item.append(latest, node('dd', 'vcomp-patient-count', row.patientWeights.count));
+    }
     return item;
   }
   function visitTime(iso) {
@@ -208,6 +215,7 @@
       item.append(node('p', 'vcomp-note', 'Centyl ' + formatted(row.percentileBefore, 1) + ' → ' + formatted(row.percentileAfter, 1)));
     }
     if (row.detail) item.append(node('p', 'vcomp-note', row.detail));
+    if (row.patientWeights) item.append(node('p', 'vcomp-note', row.patientWeights.latest + ' · ' + row.patientWeights.count));
     if (row.interpretation?.text) {
       const label = node('p', 'vcomp-interpretation', row.interpretation.text);
       setClinicalTone(label, row.interpretation.tone);
@@ -331,7 +339,7 @@
   }
   function start() {
     const form = d.getElementById('calcForm');
-    if (!form || card || !dates || !clinical) return;
+    if (!form || card || !dates || !clinical || !d.documentElement.classList.contains('vilda-home-workspace')) return;
     card = node('section', 'vcomp-card');
     card.id = 'vhomeVisitComparison';
     card.hidden = true;
@@ -371,5 +379,6 @@
     w.addEventListener('pagehide', reset);
     schedule();
   }
+  d.addEventListener('vilda:home-workspace-ready', start);
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', start, {once: true}); else start();
 })(window, document);

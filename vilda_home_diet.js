@@ -374,7 +374,14 @@
     }
     var strategyValue = projection?.strategy ?? (draft.values.stabilizationToggle ? 'stabilization' : 'reduction');
     setChoices(strategy, strategies, strategyValue);
-    setText(strategy.nextElementSibling, strategies.find(entry => entry.disabled && entry.reason)?.reason || '');
+    var childHint = context.querySelector('[data-diet-strategy-child-hint]');
+    var strategyNote = strategy.nextElementSibling;
+    strategyNote.id = 'vhomeDietStrategyNote';
+    strategy.setAttribute('aria-describedby', strategyNote.id);
+    setText(strategyNote, [
+      strategies.find(entry => entry.disabled && entry.reason)?.reason,
+      strategies.some(entry => entry.key === 'stabilization') && withinVisible(childHint, context) && childHint.textContent.trim()
+    ].filter(Boolean).join(' '));
     var road = nativeRoad(), activePlan = sourceVisible(byId('planCard'));
     var palChoices = draft.nutrition || activePlan || road || projection?.diets.length ? Array.from(byId('palFactor').options).filter(entry => !entry.hidden)
       .map(entry => ({ key: entry.value, label: entry.textContent, disabled: entry.disabled })) : [];

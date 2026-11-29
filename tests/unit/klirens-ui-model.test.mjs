@@ -957,12 +957,12 @@ describe('Klirens — centralny model przepływu UI', () => {
 
     expect(html).toContain('clcr_ui_workflow.css?v=20');
     expect(html).toContain('clcr_ui_workflow.js?v=49');
-    expect(html).toContain('inline_kalkulator_klirens_02.js?v=41');
+    expect(html).toContain('inline_kalkulator_klirens_02.js?v=42');
     expect(html).toContain('inline_kalkulator_klirens_04.js?v=49');
     expect(html).toContain('inline_kalkulator_klirens_07.js?v=40');
     expect(html).toContain('clcr_result_reference_data.js?v=7');
     expect(html).toContain('clcr_result_presentation.js?v=8');
-    expect(serviceWorker).toContain("const SW_VERSION = '1.1.598'");
+    expect(serviceWorker).toContain("const SW_VERSION = '1.1.599'");
     expect(html).toContain('clcr_calculation_assumptions.js?v=2');
     expect(serviceWorker).toContain("'/clcr_calculation_assumptions.js?v=2'");
     expect(serviceWorker).toContain("'/clcr_clinical_safety.js?v=14'");
@@ -989,11 +989,11 @@ describe('Klirens — centralny model przepływu UI', () => {
     }
     expect(html).toContain('clcr_acr_ui.js?v=2');
     expect(serviceWorker).toContain("'/clcr_acr_ui.js?v=2'");
-    expect(html).toContain('vilda_unsaved_guard.js?v=11');
+    expect(html).toContain('vilda_unsaved_guard.js?v=12');
     expect(serviceWorker).toContain("'/vilda_unsaved_guard.js?v=7'");
     expect(serviceWorker).toContain("'/vilda_unsaved_guard.js?v=9'");
     expect(serviceWorker).toContain("'/vilda_unsaved_guard.js?v=10'");
-    expect(serviceWorker).toContain("'/vilda_unsaved_guard.js?v=11'");
+    expect(serviceWorker).toContain("'/vilda_unsaved_guard.js?v=12'");
     for (const file of [
       'clcr_measured_clearance_reference_data.js', 'clcr_measured_clearance_reference.js',
       'clcr_acr_reference_data.js', 'clcr_acr.js', 'clcr_acr_ui.css',

@@ -216,6 +216,8 @@
     if (meta) {
       var metaCopy = options.copy(meta);
       metaCopy.querySelectorAll('.vtap-mchip .k').forEach(function (label) {
+        // The native downward arrow identifies the course of weight-reduction treatment.
+        if (/^⬇️?\s/u.test(label.textContent)) label.parentElement.dataset.reductionCourse = '';
         label.textContent = label.textContent.replace(/^(?:🧬|💉|⬇️?)\s*/u, '');
       });
       root.appendChild(metaCopy);

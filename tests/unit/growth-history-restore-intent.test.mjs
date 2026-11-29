@@ -60,7 +60,9 @@ function harness() {
     addAdvMeasurementRow() {}, calculateGrowthAdvanced: vi.fn(),
   });
   const basicSource = zrodlo('growth-basic-module.js');
-  for (const name of ['J', 'K', 'Q']) vm.runInContext(funkcjaZ(basicSource, name), context);
+  for (const name of ['oe', 'M', 'I', 'basicHistoryWithTherapyRows', 'basicHistoryAlreadyDisplayed', 'J', 'K', 'Q']) {
+    vm.runInContext(funkcjaZ(basicSource, name), context);
+  }
   let nextId = 0;
   Object.assign(win, {
     _advRows: () => rows.advanced, _getIntakeHistoryRows: () => rows.intake.filter(row => row.dataset.locked !== 'true'),
@@ -406,5 +408,82 @@ describe('accepted restoration is not a cross-history edit', () => {
     const h = harness(), token = h.begin();
     h.scope[key] = typeof h.scope[key] === 'number' ? h.scope[key] + 1 : 'another-fictional-owner';
     expect(h.commit(token)).toBe(false);
+  });
+});
+
+describe('ponowny wybór trybu wyników przy mieszanej historii ręcznej i GH', () => {
+  function historia() {
+    const { win } = harness();
+    const basic = [
+      { ageMonths: 96, height: 122, weight: 25 },
+      { ageMonths: 102, height: 125.5, weight: 27 },
+      { ageMonths: 108, height: 128.6, weight: 29.1 },
+      { ageMonths: 114, height: 131.2, weight: 30.4 },
+    ];
+    const advanced = [2, 3, 0, 1].map(i => ({
+      ageYears: Math.floor(basic[i].ageMonths / 12), ageMonthsPart: basic[i].ageMonths % 12,
+      height: basic[i].height, weight: basic[i].weight,
+      ghSync: i < 2, ghId: ['punkt-wlaczenia', 'punkt-kontynuacji'][i] || '',
+      arrowEnabled: true, arrowComment: 'Adnotacja do pomiaru ' + i,
+    }));
+    win.$ = () => basic;
+    win.T = win.Se = () => advanced;
+    return { win, basic, advanced };
+  }
+
+  it('zachowuje oba wiersze ręczne, oba identyfikatory GH i adnotacje przy zgodnych pomiarach', () => {
+    const { win, basic, advanced } = historia();
+    const before = structuredClone(advanced);
+    expect(win.Q('basic')).toBe(true);
+    expect(win.Me).not.toHaveBeenCalled();
+    expect(win.calculateGrowthAdvanced).toHaveBeenCalledTimes(1);
+    expect(advanced).toEqual(before);
+    // Jawna synchronizacja z karty podstawowej nadal uruchamia pełny zapis tabeli.
+    expect(win.J()).toBe(true);
+    expect(win.Me).toHaveBeenCalledWith(basic, advanced);
+  });
+
+  it('uzupełnia tylko potwierdzony punkt obok identycznego ręcznego pomiaru z własną metryką', () => {
+    const { win, basic, advanced } = historia();
+    const manual = { ...basic[0], uid: 'pomiar-ręczny', dateISO: '2025-06-02', boneAgeYears: 7.5 };
+    basic.splice(0, basic.length, manual);
+    const point = advanced[2];
+    advanced.splice(0, advanced.length, { ...point, ghSync: false, ghId: '' }, point, { ...point });
+    win.VildaGhPunkty = { wczytaj: () => [{ id: point.ghId, ageYears: 8, ageMonths: 0, height: 122, weight: 25 }] };
+    win.O = vi.fn(row => basic.push(row));
+    expect(win.Q('basic')).toBe(true);
+    expect(basic).toEqual([manual, { ageMonths: 96, height: 122, weight: 25 }]);
+    expect(win.Q('basic')).toBe(true);
+    expect(win.O).toHaveBeenCalledTimes(1);
+  });
+
+  it('pomija usunięty punkt lub stare wartości pozostające w tabeli po zmianie źródła', () => {
+    const { win, basic, advanced } = historia();
+    basic.splice(0, 2);
+    const before = structuredClone(basic);
+    win.VildaGhPunkty = { wczytaj: () => [{ id: advanced[2].ghId, ageYears: 8, ageMonths: 0, height: 123, weight: 25 }] };
+    win.O = vi.fn();
+    expect(win.Q('basic')).toBe(true);
+    expect(win.O).not.toHaveBeenCalled();
+    expect(basic).toEqual(before);
+  });
+
+  it.each([
+    ['zmiana kolejności dwóch pomiarów ręcznych', (basic) => basic.push(basic.splice(2, 1)[0])],
+    ['zmiana kolejności dwóch punktów GH', (basic) => basic.unshift(basic.splice(1, 1)[0])],
+    ['identyczne wartości w pomiarze ręcznym i punkcie GH', (basic, advanced) => {
+      Object.assign(basic[2], basic[0]);
+      Object.assign(advanced[0], { ageYears: 8, ageMonthsPart: 0, height: 122, weight: 25 });
+    }],
+    ['nowy identyfikator źródłowy', (basic) => { basic[2].uid = 'drugi-pomiar'; }],
+    ['data pomiaru źródłowego', (basic) => { basic[2].dateISO = '2025-07-01'; }],
+    ['zmiana wieku kostnego', (basic) => { basic[2].boneAgeYears = 8.5; }],
+    ['zmiana wzrostu', (basic) => { basic[2].height = 129; }],
+    ['powtórzony identyfikator punktu GH', (_, advanced) => { advanced[3].ghId = advanced[2].ghId; }],
+  ])('uzgadnia pełne wiersze i ich metadane, gdy wystąpi %s', (_, mutate) => {
+    const { win, basic, advanced } = historia();
+    mutate(basic, advanced);
+    expect(win.Q('basic')).toBe(true);
+    expect(win.Me).toHaveBeenCalledWith(basic, advanced);
   });
 });

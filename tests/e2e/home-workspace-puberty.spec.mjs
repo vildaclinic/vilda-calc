@@ -1,11 +1,12 @@
+import { showRestoredAnalysis } from '../support/gabinet-patient-fixture.mjs';
+import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { expect, test } from '@playwright/test';
-import { createFictionalVault, loadPatient } from '../support/centile-live-fixture.mjs';
+import { createFictionalVault, fixturePreferences, loadPatient, readyForPatient } from '../support/centile-live-fixture.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 test.setTimeout(180_000);
 
-async function open(page, { shell = false, enabled = true } = {}) {
-  await page.addInitScript(enabled => { window.__VILDA_HOME_WORKSPACE_PREVIEW__ = enabled; }, enabled);
+async function open(page, { shell = false } = {}) {
   await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
   const fixture = await createFictionalVault(page, { shell, waitForAccountReadyBeforeReload: true });
   await loadPatient(fixture.frame, fixture.ids.a, 'restore');
@@ -107,6 +108,7 @@ test('homepage puberty: cancel is pure, both axes apply while the advanced volum
   await page.reload({ waitUntil: 'load' });
   await frame.waitForFunction(() => window.VildaVault?.isUnlocked() && !window.VildaDataImportExport?.isMainSessionRestorePending()
     && window.VildaPubertyAssessmentState?.readReadOnly().assessment?.observations.G?.stage === 3);
+  await showRestoredAnalysis(frame);
   await frame.locator('#tannerToggleBtn').click();
   await expect(dialog).toBeVisible();
   await expect(frame.locator('#advTesticularVolume')).toHaveValue('gt6');
@@ -154,7 +156,10 @@ test('homepage puberty: stale draft closes without edits and the native non-prev
   await expect(dialog).toBeHidden();
   expect(await frame.evaluate(() => window.VildaPubertyAssessmentState.readReadOnly().assessment)).toBeNull();
   // A fresh document without the opt-in retains its original inline interaction.
-  await page.addInitScript(() => { window.__VILDA_HOME_WORKSPACE_PREVIEW__ = false; });
+  await page.addInitScript(() => {
+    Object.defineProperty(window, '__VILDA_HOME_WORKSPACE_PREVIEW__', {value: false});
+    Object.defineProperty(window, '__VILDA_HOME_GABINET_PREVIEW__', {value: false});
+  });
   await page.goto('/index.html');
   await expect(page.locator('#vhomePubertyDialog')).toHaveCount(0);
   await expect(page.locator('html')).not.toHaveClass(/vilda-home-workspace/);
@@ -239,4 +244,51 @@ test('homepage puberty: a synchronous owner change during Apply cannot write opt
   await expect(dialog).toBeHidden();
   await expect(frame.locator('#advTesticularVolume')).toHaveValue('');
   expect(await frame.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(ids.b);
+});
+
+test('B.1 pokazuje tę samą sprzeczność w szkicu i po zastosowaniu oraz usuwa ją po zgodnej ocenie', async ({ page }) => {
+  test.setTimeout(300_000);
+  await fixturePreferences(page);
+  await page.goto('/index.html');
+  await page.waitForFunction(() => Boolean(window.VildaVault));
+  await page.evaluate(() => window.VildaVault.createUser('Fikcyjna#B1!29', {
+    label: 'Fikcyjne B1', iterations: 10000, deferServerContact: true,
+  }));
+  await page.reload();
+  await readyForPatient(page);
+  const patientId = await page.evaluate(async () => {
+    const saved = await window.VildaVault.savePatient({
+      name: 'Modelowy Jan',
+      user: { firstName: 'Jan', lastName: 'Modelowy', sex: 'M', age: 12, ageMonths: 0,
+        dobISO: '2014-06-10', height: 148, weight: 40, measuredAtISO: '2026-06-17' },
+      puberty: { onsetAgeYears: 10 },
+    }, { dedup: false });
+    return saved.patientId;
+  });
+  await openPatientOverview(page, patientId);
+  await openVisitAnalysis(page, 'restore');
+  await expect(page.locator('#pubertyOnsetAge')).toHaveValue('10');
+  const shortcut = page.locator('#tannerToggleBtn');
+  await shortcut.click();
+  const dialog = page.locator('#vhomePubertyDialog');
+  const draftNotice = dialog.locator('#vhomePubertyDraftConflicts');
+  const committedNotice = page.locator('#pubertyConflicts');
+  const stage = dialog.locator('[data-puberty-select-axis="G"]');
+  const notice = 'Do sprawdzenia: Wpisano start pokwitania w 10 r.ż., a etap to Tanner I — dziecko po starcie pokwitania nie jest przedpokwitaniowe.';
+  await expect(draftNotice).toBeHidden();
+  await stage.selectOption('1');
+  await expect(draftNotice).toBeVisible();
+  await expect(draftNotice).toHaveText(notice);
+  await apply(dialog).click();
+  await expect(dialog).toBeHidden();
+  await expect(committedNotice).toBeVisible();
+  await expect(committedNotice).toHaveText(notice);
+  await shortcut.click();
+  await expect(draftNotice).toBeVisible();
+  await stage.selectOption('3');
+  await expect(draftNotice).toBeHidden();
+  await apply(dialog).click();
+  await expect(dialog).toBeHidden();
+  await expect(committedNotice).toBeHidden();
+  await expect(committedNotice).toHaveText('');
 });

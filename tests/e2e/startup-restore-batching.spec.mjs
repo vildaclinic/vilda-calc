@@ -1,3 +1,4 @@
+import { showResumedVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { expect, test } from '@playwright/test';
 import { createFictionalVault, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
@@ -317,6 +318,7 @@ for (const { route, shell } of [
 
     // Po zakończeniu transakcji zwykła edycja nadal przelicza. Puste pole jest
     // rzeczywistą zmianą, a nie pretekstem do odzyskania starego wyniku/snapshotu.
+    if (route === 'start') await showResumedVisitAnalysis(owner);
     await owner.locator('#weight').fill('');
     await owner.locator('#weight').blur();
     await expect.poll(() => owner.evaluate(() => window.collectUserData().user.weight)).toBeNull();
@@ -334,6 +336,7 @@ for (const { route, shell } of [
     }
     await expect(owner.locator('#weight')).toHaveValue('');
     await expect(owner.locator('#height')).toHaveValue('159.4');
+    if (route === 'start') await showResumedVisitAnalysis(owner);
     await owner.locator('#weight').fill('48.6');
     await owner.locator('#weight').blur();
     await expect.poll(() => owner.evaluate(() => window.collectUserData().user.weight)).toBe(48.6);

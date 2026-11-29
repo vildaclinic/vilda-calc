@@ -44,13 +44,14 @@ async function prepareMainPatient(page, age, width, months = 0) {
       sex: 'F', age, ageMonths: months, weight: 60, height: 165 };
     const saved = await window.VildaVault.savePatient({ name: user.name, user, puberty: {} }, { dedup: false });
     const record = await window.VildaVault.getPatient(saved.patientId);
+    await window.VildaDataImportExport.whenInitialMainSessionRestoreSettled();
     window.applyLoadedData(record.snapshots[0].payload);
     document.dispatchEvent(new CustomEvent('vilda:patient-loaded', { detail: {
       patientId: saved.patientId, savedAtISO: record.snapshots[0].savedAtISO, snapshotCount: 1, source: 'pick',
     } }));
     return saved.patientId;
   }, { age, months });
-  await expect(page.locator('#vildaLcmNew')).toBeVisible();
+  await expect(page.locator('#vildaLcmNew')).toBeVisible({ timeout: 20_000 });
   await page.locator('#vildaLcmNew').click();
   await expect(page.locator('#vildaLoadChoiceModal')).toHaveCount(0);
   await page.waitForFunction(() => {

@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
+import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { bezPrzewijaniaPoziomego } from '../support/baza-pacjentow-lista.mjs';
 import { dodajRozpoznania, otworzStatystyki, przygotujStatystyki } from '../support/baza-pacjentow-statystyki.mjs';
@@ -21,8 +22,8 @@ const kafel = (frame, database, etykieta) => database.locator('.pt-stat-tile')
 const filtr = (database, klucz) => database.locator(`.pt-filter-select[data-filter-key="${klucz}"]`);
 const pacjenci = async (database) => (await database.locator('.pt-row').evaluateAll((rows) => rows.map((row) => row.getAttribute('data-patient-id')))).sort();
 const posortowane = (...ids) => ids.slice().sort();
-async function start(page, { rozpoznania = false } = {}) {
-  const baza = await przygotujStatystyki(page);
+async function start(page, { rozpoznania = false, proOnReload = true } = {}) {
+  const baza = await przygotujStatystyki(page, {proOnReload});
   if (rozpoznania) await dodajRozpoznania(baza.frame, baza.ids);
   baza.listaId = await baza.frame.evaluate(async ({ p, nazwa }) =>
     (await window.VildaVault.savePatientList({ name: nazwa, memberIds: [p.c, p.d, p.e, p.f] })).id, { p: baza.ids, nazwa: LISTA });
@@ -204,31 +205,16 @@ test('grupa ze statystyk: „Zapisz jako listę” zakłada listę ręczną z ty
 });
 
 test('bez dostępu do list pacjentów: nie ma filtra listy ani „Zapisz jako listę”; pozostałe filtry i plik grupy działają', async ({ page }) => {
-  const { frame, database, ids } = await start(page);
+  const { frame, database, ids } = await start(page, {proOnReload:false});
   await filtr(database, 'list').selectOption({ label: LISTA });
   await expect(database.locator('.pt-scope-count')).toHaveText('4 osoby w tym zakresie');
-  // Uprząż testu nadaje PRO w każdym oknie aplikacji (tests/support/centile-live-fixture.mjs): przy wczytaniu okna
-  // i przy każdej zmianie sesji, a plan jest wspólny dla wszystkich okien. Powłoka doczytuje kolejne moduły w tle,
-  // więc PRO wracałoby w połowie testu. Od tej chwili prośba o „pro” jest pomijana w oknach już otwartych
-  // i w każdym następnym — tam jeszcze przed uprzężą (faza przechwytywania zdarzeń).
-  const bezPro = () => {
-    const wylacz = () => {
-      const access = window.VildaProAccess;
-      if (!access || access.__e2eBezPro) return;
-      const setPlan = access.setPlan.bind(access);
-      access.__e2eBezPro = true;
-      access.__setTokenModeForTest(false);
-      access.setPlan = (plan, until) => (plan === 'pro' ? undefined : setPlan(plan, until));
-      setPlan('free');
-    };
-    wylacz();
-    // Oba zdarzenia, przy których uprząż nadaje PRO; okno jest na ich drodze przed dokumentem.
-    window.addEventListener('DOMContentLoaded', wylacz, true);
-    window.addEventListener('vilda:session-changed', wylacz, true);
-  };
-  await page.addInitScript(bezPro);
-  for (const okno of page.frames()) await okno.evaluate(bezPro);
-  await expect.poll(() => frame.evaluate(() => window.VildaProAccess.hasAccess())).toBe(false);
+  await frame.evaluate(() => VildaProAccess.setPlan('free'));
+  await frame.waitForFunction(() => window.VildaAuthUI?.isBootReady() && window.VildaProAccess?.hasAccess() === false);
+  if (!await database.isVisible()) {
+    await (await visibleChromeMenu(page)).getByRole('button', {name:'Baza pacjentów',exact:true}).click();
+    await expect(database).toBeVisible();
+  }
+  if (await database.getAttribute('data-view') !== 'stats') await otworzStatystyki(database);
   // Filtr listy przestaje zawężać i znika; statystyki wracają do całej bazy.
   await expect(filtr(database, 'list')).toHaveCount(0);
   await expect(database.locator('.pt-filters .pt-filter-label')).toHaveText(['Zakres', 'Leczenie', 'Płeć', 'Wiek']);

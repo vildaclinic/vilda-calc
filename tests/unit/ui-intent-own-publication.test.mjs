@@ -352,7 +352,7 @@ const cycleNavigation = ['aktualny', 'celSkoku', 'doDocPro'].map(name => {
   return cycles.slice(node.start, node.end);
 }).join('\n');
 
-async function obesityNavigation({ realAES = false, sameDocPro = true } = {}) {
+async function obesityNavigation({ realAES = false, sameDocPro = true, embedded = false } = {}) {
   const e = realAES ? await heldActualAES() : environment();
   if (sameDocPro) e.win.location.href = 'https://fictional.invalid/docpro.html';
   e.modal.isConnected = true; e.modal.firstChild = e.card;
@@ -361,7 +361,14 @@ async function obesityNavigation({ realAES = false, sameDocPro = true } = {}) {
   const owner = Object.freeze({ fictional: 'original-card-read-owner' });
   const authority = e.context.UiIntentPickAuthority();
   let careCurrent = true;
+  const inlineHost = embedded ? { isConnected: true, contains: node => node === e.card && node.isConnected } : null;
+  if (embedded) {
+    e.modal.contains = () => false;
+    e.context.ye = false;
+    e.context.ba = () => false;
+  }
   Object.assign(e.context, { w: e.win, CareReadOwner: owner, HomePatientRequested: true,
+    HomeInline: embedded ? { shell: inlineHost } : null,
     remReadCurrent: value => value === owner && careCurrent,
     HomePatientPresentation: { actorLifetimeVersion: 1, isCurrent: () => careCurrent && e.card.isConnected && authority.isCurrent() } });
   vm.runInContext(auth.slice(navigationCapability.start, navigationCapability.end)
@@ -373,7 +380,7 @@ async function obesityNavigation({ realAES = false, sameDocPro = true } = {}) {
     captureNavigation: e.context.navigationFactory, navigationError: errors };
   const consume = vi.fn();
   if (sameDocPro) e.win.vildaGhJumpConsumeSoon = consume;
-  return { ...e, ctx, consume, navigationErrors: errors,
+  return { ...e, ctx, consume, inlineHost, navigationErrors: errors,
     retireCare() { careCurrent = false; },
     run(mode = 'edytuj', entry = { entryId: 'fictional obesity point / Żółw' }) { return e.context.doDocPro(ctx, mode, entry); } };
 }
@@ -382,6 +389,18 @@ describe('original native patient-card obesity navigation authority', () => {
   it('passes the original card navigation callback through the treatment card to the obesity diary', () => {
     expect(obesityDiaryCall.arguments[8]).toMatchObject({ type: 'MemberExpression', computed: false,
       object: { type: 'Identifier', name: treatmentCard.params[0].name }, property: { type: 'Identifier', name: 'captureNavigation' } });
+  });
+
+  it('scopes an embedded treatment point to its original host and cannot close a different modal', async () => {
+    const e = await obesityNavigation({ embedded: true, sameDocPro: false });
+    const historyWrites = e.win.history.replaceState.mock.calls.length;
+    const capability = e.ctx.captureNavigation();
+    expect(capability?.isCurrent()).toBe(true);
+    expect(capability.closeForNavigation()).toBe(false);
+    e.inlineHost.contains = () => false;
+    expect(capability.isCurrent()).toBe(false);
+    expect(e.ctx.captureNavigation()).toBeNull();
+    expect(e.win.history.replaceState.mock.calls).toHaveLength(historyWrites);
   });
 
   it.each(['edytuj', 'ponownie', 'wlaczenie'])('encrypts the exact %s target before quietly closing only its own card', async mode => {

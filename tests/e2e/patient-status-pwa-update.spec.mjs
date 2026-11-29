@@ -1,3 +1,4 @@
+import { showResumedVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { expect, test as base } from '@playwright/test';
 import { createFictionalVault, loadPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
@@ -55,11 +56,35 @@ async function observed(page, owner) {
   return { clinical, host };
 }
 
+async function fillPressure(owner, systolic, diastolic) {
+  const native = owner.locator('#bpSystolic');
+  if (await native.isVisible()) {
+    await native.fill(String(systolic));
+    if (diastolic !== undefined) {
+      await owner.locator('#bpDiastolic').fill(String(diastolic));
+      await owner.locator('#bpDiastolic').blur();
+    } else await native.blur();
+    return;
+  }
+  await pressureToolAction(owner, systolic, diastolic, 'Zastosuj dane');
+  await expect(native).toHaveValue(String(systolic));
+}
+
+async function pressureToolAction(owner, systolic, diastolic, action) {
+  const tool = owner.locator('[data-home-tool="pressure"]');
+  if (!(await tool.isVisible())) await owner.locator('#vhomeOtherToolsToggle').click();
+  await tool.click();
+  const dialog = owner.locator('#vhomeToolDialog');
+  const draft = dialog.frameLocator('iframe[data-home-tool-draft]');
+  await draft.locator('[data-home-tool-field="sbpRaw"]').fill(String(systolic));
+  if (diastolic !== undefined) await draft.locator('[data-home-tool-field="dbpRaw"]').fill(String(diastolic));
+  await dialog.getByRole('button', { name: action, exact: true }).click();
+  await expect(dialog).toBeHidden();
+}
+
 async function saveInputs(owner, { weight, systolic }) {
   if (weight !== undefined) await owner.locator('#weight').fill(String(weight));
-  await owner.locator('#bpSystolic').fill(String(systolic));
-  await owner.locator('#bpDiastolic').fill('74');
-  await owner.locator('#bpDiastolic').blur();
+  await fillPressure(owner, systolic, 74);
   await expect.poll(() => owner.evaluate(() => window.VildaDataImportExport.getSaveReadiness().ready))
     .toBe(true);
   const receipt = await owner.evaluate(() => window.VildaDataImportExport.saveUserDataWithReceipt());
@@ -145,6 +170,7 @@ for (const { shell, trigger } of [
         }
         // Ukryte panele powstały dla wcześniejszego pomiaru. Aktywny Start
         // zapisuje nowy pomiar tego samego pacjenta i jego rzeczywistą datę.
+        await showResumedVisitAnalysis(owner, 'restore');
         await saveInputs(owner, { weight: 47, systolic: 120 });
         observations.saved = await observed(page, owner);
         const saved = observations.saved.clinical;
@@ -155,9 +181,22 @@ for (const { shell, trigger } of [
           await window.VildaVault.getPatient(id)
         ).snapshots, saved.patientId);
 
+        // The standalone Gabinet edits a draft in a dialog. DocPro's visible
+        // native field commits directly and has no separate Cancel action.
+        if (dirty && !shell) {
+          page.once('dialog', confirmation => confirmation.accept());
+          await pressureToolAction(owner, 122, undefined, 'Anuluj');
+          const cancelled = await observed(page, owner);
+          expect(cancelled.clinical.state).toBe('saved');
+          expect(cancelled.clinical.reference).toBe(saved.reference);
+          expect(cancelled.clinical.current).toBe(saved.current);
+          expect(cancelled.clinical.dom.bpSystolic).toBe('120');
+          expect(cancelled.clinical.main.bp).toEqual(saved.main.bp);
+          expect(await owner.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots, saved.patientId))
+            .toEqual(observations.savedVault);
+        }
         if (dirty) {
-          await owner.locator('#bpSystolic').fill('121');
-          await owner.locator('#bpSystolic').blur();
+          await fillPressure(owner, 121);
           await expect.poll(() => owner.evaluate(() => ({
             state: window.VildaSaveStatusIndicator?.getState(),
             systolic: window.VildaPersistence.readMainSession()?.bp?.systolic,

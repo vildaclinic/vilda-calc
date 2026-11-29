@@ -1,4 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { createFictionalVault } from '../support/centile-live-fixture.mjs';
+import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 
 // Punkt 8: prawdziwe kliknięcia przeglądarki, bez zastępowania routingu.
 // Konto i dane są fikcyjne; każdy przypadek korzysta z nowego kontekstu.
@@ -166,5 +168,39 @@ for (const sposob of sposoby) {
     expect.soft(await stanDokumentu(page), 'stara karta pozostaje na stronie samodzielnej bez dodatkowej historii').toEqual(przed);
     await sprawdzHoma(page, wynik);
     await sprawdzNowaKarte(popup, href);
+  });
+}
+
+for (const sposob of sposoby) {
+  test(`Gabinet: ${sposob.nazwa} otwiera wskazanie z modułu Cole w nowej karcie i pozostawia wizytę na ekranie`, async ({ page, context }) => {
+    test.setTimeout(180_000);
+    const { ids, frame } = await createFictionalVault(page, { shell: true });
+    await openPatientOverview(frame, ids.a);
+    await openVisitAnalysis(frame, 'new');
+    await frame.locator('#height').fill('150');
+    await frame.locator('#weight').fill('90');
+    await frame.locator('#weight').blur();
+    const toggle = frame.locator('#vhomeOtherToolsToggle');
+    if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click();
+    await frame.locator('[data-home-tool="wfh"]').click();
+    const dialog = frame.locator('#vhomeToolDialog');
+    const link = dialog.frameLocator('iframe[data-home-tool-draft]').getByRole('link', { name: 'Otwórz panel diagnostyczny', exact: true });
+    await expect(link).toHaveAttribute('href', /przelicznik-jednostek\.html\?wskazanie=obesity_kids$/);
+    const przed = await stanDokumentu(page);
+    const wizyta = await frame.evaluate(id => window.VildaHomeEncounter.state(id).visitId, ids.a);
+    const { popup, href } = await otworzNowaKarte(context, link, sposob);
+    await sprawdzNowaKarte(popup, href, true);
+    expect(await stanDokumentu(page)).toEqual(przed);
+    await expect(dialog).toBeVisible();
+    expect(await frame.evaluate(id => window.VildaHomeEncounter.state(id).visitId, ids.a)).toBe(wizyta);
+    await expect(frame.locator('#weight')).toHaveValue('90');
+    await expect(frame.locator('#height')).toHaveValue('150');
+    await link.evaluate(a => { a.removeAttribute('target'); });
+    await link.click();
+    // A newly opened visit is recorded before Lab takes over the shell.
+    await page.waitForURL(/#\/lab(?:\?|$)/);
+    const lab = await ramka(page, 'Jednostki laboratoryjne');
+    await expect(lab.locator('#labClinicalIndication')).toHaveValue('obesity_kids');
+    await expect(lab.locator('#labSuggestResultsTitle')).toContainText('Otyłość u dzieci i młodzieży');
   });
 }

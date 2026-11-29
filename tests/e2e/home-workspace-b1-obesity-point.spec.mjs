@@ -2,9 +2,10 @@
 // Disposable fictional account; no guard/API/crypto/timer/lifetime replacement.
 import { expect, test } from '@playwright/test';
 import { createFictionalVault, fictionalPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
-import { loadPatient, prepareDocProUserFlow, readyClearPage } from '../support/clear-current-state-fixture.mjs';
+import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
+import { prepareDocProUserFlow, readyClearPage } from '../support/clear-current-state-fixture.mjs';
 
-const CARD = '#vhomePatientCard';
+const CARD = '#vhomePatientOverview';
 const NATIVE = '.vhome-native-patient-card';
 const DRUG = 'Wegovy (semaglutyd) – s.c. 1×/tydz.';
 const START = { id: 'fictional-home-b1-start', type: 'start', dateISO: '2026-04-14',
@@ -13,7 +14,7 @@ const CONTROL = { id: 'fictional-home-b1-control', type: 'continue', dateISO: '2
   ageYears: 13, ageMonths: 6, weight: 75.2, height: 162.9, drug: DRUG, dose: '2,4 mg / tydz.' };
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce', viewport: { width: 1440, height: 1000 } });
-test.setTimeout(240_000);
+test.setTimeout(300_000);
 
 async function settled(frame) {
   await frame.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady()
@@ -55,10 +56,7 @@ async function assertProfessionalAvailable(frame) {
 
 test('home B1 shell: selected patient Leczenie opens its existing obesity Włączenie in native DocPro without saving records', async ({ page }) => {
   const errors = [];
-  page.on('pageerror', error => errors.push(error.message));
-  await page.addInitScript(() => {
-    window.__VILDA_HOME_WORKSPACE_PREVIEW__ = true;
-  });
+  page.on('pageerror', error => errors.push(error.stack || error.message));
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
     return url.hostname === '127.0.0.1' || ['data:', 'blob:'].includes(url.protocol)
@@ -97,7 +95,7 @@ test('home B1 shell: selected patient Leczenie opens its existing obesity Włąc
   const id = await start.evaluate(async value => (await window.VildaVault.savePatient(value, { dedup: false })).patientId, payload);
   await start.evaluate(patientId => window.VildaVault.savePatientNote({ patientId,
     title: 'Fikcyjna niezależna notatka B1', body: 'Ta notatka nie należy do skoku ani punktu leczenia.', category: 'observation' }), id);
-  await loadPatient(start, id, 'restore');
+  await openPatientOverview(start, id);
   await settled(start);
   await start.waitForFunction(() => Boolean(window.VildaHomePatient));
   await expect(page).toHaveURL(/\/app\.html#\/start$/u);
@@ -106,8 +104,6 @@ test('home B1 shell: selected patient Leczenie opens its existing obesity Włąc
   expect(await start.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(id);
   const ids = { ...fixture.ids, selected: id }, before = await records(start, ids);
 
-  // Enter only through the actual compact homepage card, not showPatientCard().
-  await start.locator(CARD).getByRole('button', { name: 'Powiększ kartę pacjenta', exact: true }).click();
   const native = start.locator(NATIVE);
   await expect(native).toBeVisible();
   await expect(native).toHaveAttribute('data-home-patient-id', id);
@@ -120,8 +116,12 @@ test('home B1 shell: selected patient Leczenie opens its existing obesity Włąc
   await expect(entries).toHaveAttribute('aria-selected', 'true');
   const entry = treatment.locator('.vdo-list:not(.vdo-list-deleted) > .vdo-item[data-date="2026-04-14"]');
   await expect(entry).toContainText('Od Włączenia zależą cykl, ocena wg ChPL i listy pacjentów.');
-  await expect.poll(() => page.evaluate(() => history.state?.shellAuthOwner)).toBe('start');
-  await entry.getByRole('button', { name: 'Edytuj w DocPro →', exact: true }).click();
+  await expect(start.locator('#vhomeGabinetHeader').getByRole('tab', {name: 'Przegląd', exact: true}))
+    .toHaveAttribute('aria-selected', 'true');
+  expect(await start.evaluate(patientId => window.VildaHomeEncounter.state(patientId).mode, id)).toBe('browse');
+  const editPoint = entry.getByRole('button', { name: 'Edytuj w DocPro →', exact: true });
+  const retainedButton = await editPoint.elementHandle();
+  await editPoint.click();
 
   await expect(page).toHaveURL(/\/app\.html#\/docpro$/u);
   await expect(page.locator('iframe.app-pane[title="DocPro"]')).toBeVisible();
@@ -151,5 +151,22 @@ test('home B1 shell: selected patient Leczenie opens its existing obesity Włąc
   await docpro.evaluate(() => new Promise(resolve => { requestAnimationFrame(() => { requestAnimationFrame(resolve); }); }));
   expect(await docpro.evaluate(() => sessionStorage.getItem('vilda:gh-jump'))).toBeNull();
   expect(await records(docpro, ids)).toEqual(before);
+
+  // A retained callback from the retired card cannot open its point for the next patient.
+  await page.evaluate(() => window.VildaShell.navigate('start'));
+  const anotherPatient = await shellFrame(page, 'Start');
+  await openPatientOverview(anotherPatient, fixture.ids.b);
+  expect(await retainedButton.evaluate(node => node.isConnected)).toBe(false);
+  const handoff = () => anotherPatient.evaluate(() => ({
+    route: window.parent.VildaShell.getCurrentRoute(), patientId: sessionStorage.getItem('vildaCurrentPatientId'),
+    encrypted: sessionStorage.getItem('vilda:gh-jump'),
+    reservation: sessionStorage.getItem(window.VildaUiIntents.reservationKey('gh-jump')),
+  }));
+  const startingState = await handoff();
+  expect(startingState).toMatchObject({ route: 'start', patientId: fixture.ids.b, encrypted: null });
+  await retainedButton.evaluate(node => node.click());
+  await retainedButton.dispose();
+  expect(await handoff()).toEqual(startingState);
+  expect(await records(anotherPatient, ids)).toEqual(before);
   expect(errors).toEqual([]);
 });

@@ -59,6 +59,22 @@ afterEach(() => {
 });
 
 describe('ciphertext-only native UI intents', () => {
+  it('opens a rapid draft for its original tab and vault session and forgets it on lock', async () => {
+    const e = await fixture(), visitId = globalThis.crypto.randomUUID();
+    const value = { visitId, diagnosis: { code: 'R51', name: 'Fikcyjne rozpoznanie' } };
+    const saved = await e.api.prepare('rapid-draft', {...value, firstName:'Dane poza znacznikiem'});
+    expect(saved.raw).not.toContain(visitId);
+    expect(saved.raw).not.toContain('Fikcyjne');
+    const read = await e.api.open('rapid-draft', saved.raw);
+    expect(read.value).toEqual(value);
+    expect(Object.isFrozen(read.value.diagnosis)).toBe(true);
+    const other = realm({local:e.local, adapter:e.adapter});
+    expect(other.api.peek('rapid-draft')).toBeNull();
+    e.vault.lock('fictional-test-lock');
+    expect(read.current()).toBe(false);
+    expect(await e.api.open('rapid-draft', saved.raw)).toBeNull();
+  });
+
   it('loading, pagehide and restore notification perform no account or storage work', () => {
     const addEventListener = vi.fn(), forbidden = vi.fn(() => { throw Error('startup must stay lazy'); });
     const win = { addEventListener };

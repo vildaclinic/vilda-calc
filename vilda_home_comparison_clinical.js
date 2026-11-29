@@ -157,6 +157,15 @@
       if (key === 'weight') {
         const percent = row.delta / before * 100;
         row.detail = percentage.format(percent) + '% masy wyjściowej';
+        const diary = w.VildaDziennikOtylosci;
+        if (diary && Number.isFinite(a.full) && Number.isFinite(b.full)) {
+          const visits = [{ageMonths: a.full, weight: before}, {ageMonths: b.full, weight: after}];
+          const reported = diary.pomiaryOdcinka(visits, a.full, b.full, {patientId: current.patientId, doWiekuMies: b.full});
+          if (reported.length) row.patientWeights = {
+            count: diary.opisOdcinka(reported.length),
+            latest: diary.opisMasyOdPacjenta(reported[reported.length - 1])
+          };
+        }
       } else if (key === 'bmi' && a.adult && b.adult) {
         const from = w.VildaBmi.kategoriaDorosly(before), to = w.VildaBmi.kategoriaDorosly(after);
         if (from?.etykieta && to?.etykieta) {

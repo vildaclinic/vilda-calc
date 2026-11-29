@@ -90,7 +90,7 @@
       bands, missingDob, missingSex
     };
   }
-  /* Kompletność jednej karty — z najnowszego zapisu (payload). Trzy pytania, od których zależy,
+  /* Kompletność jednej karty — pomiary z wizyty, dane stałe z aktualnej kartoteki. Trzy pytania, od których zależy,
    * czy pacjent wejdzie do kolejnych statystyk: czy da się policzyć tempo wzrastania (co najmniej
    * dwa pomiary wzrostu w różnym wieku), czy jest wzrost obojga rodziców i czy jest masa urodzeniowa. */
   function positive(value) {
@@ -99,7 +99,7 @@
     return Number.isFinite(parsed) && parsed > 0;
   }
   function finite(value) { return typeof value === 'number' && Number.isFinite(value) ? value : null; }
-  function cardCompleteness(payload) {
+  function cardCompleteness(payload, profileCard) {
     const data = payload && typeof payload === 'object' ? payload : {};
     const heights = new Set();
     // Wiersze historii niosą wiek łączny w miesiącach; punkty leczenia i formularz — lata + miesiące.
@@ -122,10 +122,14 @@
     const formAge = (value) => value == null || String(value).trim() === '' ? null : finite(Number(value));
     pointRow({ height: user.height, ageYears: formAge(user.age), ageMonths: formAge(user.ageMonths) });
     const advanced = data.advanced || {}, birth = data.birth || {}, perinatal = data.perinatal || {};
+    const visitBirth = positive(birth.weight) || positive(perinatal.birthWeightG);
+    // A historical birth.weight is usable when no profile ever recorded its
+    // perinatal counterpart. A removed or explicitly empty profile field stays empty.
+    const profileBirth = profileCard?.birthWeight ?? (!Object.hasOwn(perinatal, 'birthWeightG') && positive(birth.weight));
     return {
       measurements: heights.size >= 2,
-      parents: positive(advanced.motherHeight) && positive(advanced.fatherHeight),
-      birthWeight: positive(birth.weight) || positive(perinatal.birthWeightG)
+      parents: profileCard ? profileCard.parents : positive(advanced.motherHeight) && positive(advanced.fatherHeight),
+      birthWeight: profileCard ? profileBirth : visitBirth
     };
   }
   /* P-BAZA-STATYSTYKI, etap 2 (decyzja właściciela 2026-11-24): leczenie hormonem wzrostu.
@@ -468,11 +472,16 @@
       mark: (patientId) => (byPatient.get(patientId) || []).map((note) => String(note.id) + '@' + (note.updatedAtISO || note.createdAtISO || '')).sort().join('|')
     };
   }
+  function cardStamp(record) {
+    const saved = record.lastSavedAtISO || '';
+    const revision = record.header?.profileCard?.revisionId || record.header?.profileStatus;
+    return revision ? saved + '@' + revision : saved;
+  }
   function cardsPlan(base, cached, markOf) {
     const kept = {}, stale = [];
     (Array.isArray(base) ? base : []).forEach((record) => {
       const hit = cached && cached[record.patientId];
-      if (hit && hit.read === true && hit.stamp === (record.lastSavedAtISO || '') && hit.journal === markOf(record.patientId)) kept[record.patientId] = hit;
+      if (hit && hit.read === true && hit.stamp === cardStamp(record) && hit.journal === markOf(record.patientId)) kept[record.patientId] = hit;
       else stale.push(record);
     });
     return { kept, stale };
@@ -1343,7 +1352,8 @@
       return rows.slice().sort((a, b) => String(a.header && a.header.name || '').localeCompare(String(b.header && b.header.name || ''), 'pl'));
     }
     function matchesName(patient, query) {
-      return !query || normalize(patient.header && patient.header.name || '').indexOf(normalize(query)) !== -1;
+      const header = patient.header || {}, term = normalize(query || '');
+      return !term || [header.name, header.visitHeaderName].some(name => name && normalize(name).includes(term));
     }
     function sourceMatches(patient, source) {
       return source !== 'base' && source !== 'ext' || (source === 'ext') === Boolean(patient.__ext);
@@ -1703,11 +1713,15 @@
       const open = button('pt-row-open', null, () => {
         if (!busy && opts.onOpenPatient) opts.onOpenPatient(patient);
       });
-      open.title = 'Otwórz: ' + name; open.setAttribute('aria-label', 'Otwórz kartę: ' + name);
+      const visitName = data.visitHeaderName && data.visitHeaderName !== name
+        ? 'W zapisie wizyty: ' + data.visitHeaderName : '';
+      open.title = 'Otwórz: ' + name;
+      open.setAttribute('aria-label', 'Otwórz kartę: ' + name + (visitName ? '. ' + visitName : ''));
       const info = el('span', 'pt-info'); const nameLine = el('span', 'pt-name');
       nameLine.appendChild(el('span', 'pt-person-name', name));
       if (patient.__ext) nameLine.appendChild(el('span', 'pt-badge', 'spoza bazy'));
       info.appendChild(nameLine);
+      if (visitName) info.appendChild(el('span', 'pt-meta', visitName));
       const metadata = el('span', 'pt-meta');
       if (presentation.birth && presentation.birth !== '—') {
         metadata.appendChild(el('span', 'pt-mobile-birth', (presentation.birthHint === 'tylko rok' ? 'rok ur. ' : 'ur. ') + presentation.birth));
@@ -1955,7 +1969,7 @@
       }
       return monthsFromDob(dobISO, new Date());
     }
-    function cardsSignature(rows) { return rows.map((patient) => patient.patientId + '@' + (patient.lastSavedAtISO || '')).sort().join('|'); }
+    function cardsSignature(rows) { return rows.map((patient) => patient.patientId + '@' + cardStamp(patient)).sort().join('|'); }
     /* Słupki rysuje SVG z atrybutami geometrii (szerokości w jednostkach viewBox 0–1000),
      * więc widok nie ustawia żadnego stylu wprost na elemencie (P-STYLE krok 5b). */
     function statBar(className, segments) {
@@ -2431,7 +2445,7 @@
         while (queue.length) {
           if (run !== cardsRun || !alive()) return;
           const record = queue.shift();
-          const entry = { stamp: record.lastSavedAtISO || '', journal: markOf(record.patientId), read: false, card: null, gh: null, ob: null, partial: false };
+          const entry = { stamp: cardStamp(record), journal: markOf(record.patientId), read: false, card: null, gh: null, ob: null, partial: false };
           try {
             const snapshot = await readCard(record.patientId, session);
             if (run !== cardsRun) return;
@@ -2449,9 +2463,12 @@
                 points = therapy.points;
                 if (therapy.failed) { entry.partial = true; entry.journal = '!'; }
               }
-              entry.card = cardCompleteness(payload);
+              entry.card = cardCompleteness(payload, record.header?.profileCard);
               entry.gh = ghPatient(payload, deps);
               entry.ob = obesityPatient(payload, points, obDeps);
+              entry.read = true;
+            } else if (record.snapshotCount === 0 && record.header?.profileCard) {
+              entry.card = cardCompleteness(null, record.header.profileCard);
               entry.read = true;
             }
           } catch {
@@ -3361,7 +3378,7 @@
       if (scroll.querySelector('.pt-loading')) return;
       restoreScroll = null; restoreAnchor = null; restoreRowFocus = null;
       const schedule = win.requestAnimationFrame || ((callback) => win.setTimeout(callback, 0));
-      schedule(() => {
+      function restore() {
         // A newer query, list selection or refresh owns the scroll position.
         // An older frame must not reset a position chosen after that render.
         if (!guardedRead(sequence)) return;
@@ -3373,7 +3390,12 @@
           const focus = controls && controls[Math.min(Number(savedFocus.control) || 0, controls.length - 1)];
           if (focus) focus.focus({ preventScroll: true });
         }
-      });
+      }
+      // A restored, fully laid-out list can take its saved position immediately,
+      // including when its first animation frame is deferred after browser Back.
+      if (position > 0 && !rowWindow && scroll.clientHeight > 0 &&
+          scroll.scrollHeight - scroll.clientHeight >= position) restore();
+      else schedule(restore);
     }
     function closePicker(restoreFocus, keepDeferredRefresh) {
       if (!picker) return;

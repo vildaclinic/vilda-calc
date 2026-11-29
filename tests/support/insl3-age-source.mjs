@@ -109,7 +109,7 @@ export async function expectUnavailable(page) {
 }
 
 export async function geometry(page) {
-  return insl3Line(page).evaluateAll(paths => paths.map(path => ({
+  return page.evaluate(() => Array.from(document.querySelectorAll('.vilda-hormone-lifespan [data-line="insl3"]'), path => ({
     d: path.getAttribute('d'), dash: path.getAttribute('stroke-dasharray'),
     divisor: path.getAttribute('data-divisor'), ceiling: path.getAttribute('data-ceiling'),
     viewBox: path.ownerSVGElement.getAttribute('viewBox'),

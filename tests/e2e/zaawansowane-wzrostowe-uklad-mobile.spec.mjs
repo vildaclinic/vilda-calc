@@ -1,3 +1,5 @@
+import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
+import { createFictionalVault, loadPatient } from '../support/centile-live-fixture.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 
 // Karta „Zaawansowane obliczenia wzrostowe" z wynikami nie przewija dokumentu w poziomie.
@@ -145,7 +147,7 @@ async function sprawdzUklad(page) {
 }
 
 test.describe('telefon', () => {
-  test.use({ viewport: { width: 390, height: 844 } });
+  test.use({ baseURL: withPreviousHomeRelease, viewport: { width: 390, height: 844 } });
 
   test('karta z wynikami nie przewija dokumentu w poziomie przy 390 px', async ({ page }) => {
     await sprawdzUklad(page);
@@ -153,9 +155,32 @@ test.describe('telefon', () => {
 });
 
 test.describe('desktop', () => {
-  test.use({ viewport: { width: 1280, height: 900 }, isMobile: false, hasTouch: false, deviceScaleFactor: 1 });
+  test.use({ baseURL: withPreviousHomeRelease, viewport: { width: 1280, height: 900 }, isMobile: false, hasTouch: false, deviceScaleFactor: 1 });
 
   test('karta z wynikami nie przewija dokumentu w poziomie przy 1280 px', async ({ page }) => {
     await sprawdzUklad(page);
   });
+});
+
+for (const width of [390, 1280]) test(`Gabinet: tabela odcinków trajektorii ma własny obszar przewijania przy ${width} px`, async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width, height: 844 });
+  const { frame, ids } = await createFictionalVault(page);
+  await loadPatient(frame, ids.a, 'restore');
+  await frame.locator('[data-growth-open="analysis"]').click();
+  const dialog = frame.locator('#vhomeGrowthDialog');
+  await expect(dialog).toBeVisible();
+  const panel = dialog.locator('#vhomeGrowthPanel-analysis');
+  await panel.locator('summary').filter({ hasText: 'Odcinki i warunki oceny' }).click();
+  const table = panel.locator('.vtap-tb[role=region]');
+  await expect(table.locator('table')).toBeVisible();
+  await expect(table).toHaveCSS('overflow-x', 'auto');
+  const size = await table.evaluate(node => {
+    const box = node.getBoundingClientRect();
+    const modal = node.closest('dialog').getBoundingClientRect();
+    return { left: box.left - modal.left, right: modal.right - box.right, overflow: document.documentElement.scrollWidth - innerWidth };
+  });
+  expect(size.left).toBeGreaterThanOrEqual(0);
+  expect(size.right).toBeGreaterThanOrEqual(0);
+  expect(size.overflow).toBeLessThanOrEqual(0);
 });

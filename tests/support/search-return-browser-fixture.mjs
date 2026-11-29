@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
-import { loadPatient } from './centile-live-fixture.mjs';
-import { prepareDocProUserFlow } from './clear-current-state-fixture.mjs';
+import { readyForPatient } from './centile-live-fixture.mjs';
+import { openPatientOverview, openVisitAnalysis } from './gabinet-visit-navigation.mjs';
 import { GLOBAL_QUERY, globalSearchFixture, openGlobalSearch, queryGlobal, resultFor } from './global-search-fixture.mjs';
 
 export const RETURN_TO_SEARCH = '← Wróć do Szukaj';
@@ -98,29 +98,31 @@ export async function searchNote(page, noteId, query) {
 // The GH point and its control note come from the actual DocPro monitor and
 // scheduler. No invented ghPointId, replacement producer or intercepted writer.
 export async function actualGhControl(page, created) {
+  await page.goto('/index.html', { waitUntil: 'load' });
+  await readyForPatient(page);
+  await page.waitForFunction(() => window.VildaHomeGabinet?.isAvailable());
+  await openPatientOverview(page, created.ids.a);
+  await openVisitAnalysis(page, 'restore');
   await page.goto('/docpro.html', { waitUntil: 'load' });
-  await prepareDocProUserFlow(page);
-  await loadPatient(page, created.ids.a, 'restore', { clear: true });
+  await page.waitForFunction(id => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady()
+    && window.VildaInit?.isInitialized('app:professional-module') && window.VildaDocproStatePersistence?.isReady()
+    && !window.VildaDocproStatePersistence.isRestoring() && sessionStorage.getItem('vildaCurrentPatientId') === id
+    && window.VildaDataImportExport?.getRestoredVisitReference(id), created.ids.a, { timeout: 60000 });
+  const confirmation = page.locator('#professionalConfirmBtn');
+  if (await confirmation.isVisible()) await confirmation.click();
+  await expect(page.locator('#professionalOverlay')).toBeHidden();
   await page.waitForFunction(() => window.vildaGhIgfPersistApi && window.VildaGhDawka
     && typeof window.refreshGHTherapyMonitor === 'function', null, { timeout: 30000 });
-  await page.evaluate(() => {
-    window.vildaGhIgfPersistApi.ensureMounted();
-    const card = document.getElementById('ghIgfTherapyCard');
-    const surface = document.createElement('div');
-    surface.style.cssText = 'position:relative;z-index:99999;background:white;padding:8px';
-    document.body.prepend(surface); surface.appendChild(card); card.style.display = 'block';
-    for (const [id, value] of [['therProg', 'SNP'], ['therDrug', 'Omnitrope 10 mg']]) {
-      const control = document.getElementById(id); control.value = value;
-      control.dispatchEvent(new Event('input', { bubbles: true }));
-      control.dispatchEvent(new Event('change', { bubbles: true }));
-    }
-    window.ghActivateTab('mon');
-  });
+  await page.getByRole('button', { name: 'Leczenie hormonem wzrostu / IGF-1', exact: true }).click();
+  await expect(page.locator('#ghIgfTherapyCard')).toBeVisible();
+  await page.locator('#therProg').selectOption('SNP');
+  await page.locator('#therDrug').selectOption('Omnitrope 10 mg');
+  await page.locator('#ghTabMonBtn').click();
   await page.locator('#btnGhStart').click();
   const point = await page.evaluate(() => window.ghTherapyPoints.at(-1));
   expect(point?.id, 'the actual monitor created the saved point').toBeTruthy();
   await page.evaluate(() => window.VildaDataImportExport.saveUserData({}));
-  await page.evaluate(() => window.ghActivateTab('rec'));
+  await page.locator('#ghTabRecBtn').click();
   await page.locator('#tzAdd90').click();
   await expect(page.locator('#tzGhVisitOverlay')).toBeVisible();
   await page.locator('#tzGhConfirm').click();

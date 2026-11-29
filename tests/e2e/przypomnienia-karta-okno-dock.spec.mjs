@@ -1,3 +1,6 @@
+import { prepareGabinet } from '../support/gabinet-patient-fixture.mjs';
+import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
+import { openReminders } from '../support/reminders-header-fixture.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 
 // Uwaga właściciela (2026-09-12) do okna zdarzenia z karty „Przypomnienia”: „uważaj na pasek
@@ -12,9 +15,21 @@ import { expect, test } from '../support/test-czas.mjs';
 // `#scrollTopBtn` (istniejąca reguła style.css, ta sama co przy modalu hasła w Ustawieniach).
 test.use({ serviceWorkers: 'block', viewport: { width: 900, height: 600 } });
 
+const previousCardTest = test.extend({baseURL:withPreviousHomeRelease});
+
 const HASLO = 'E2e#RemDock!26aa';
 const DLUGA = Array.from({ length: 14 }, (_, k) => `Punkt ${k + 1}: skierowanie, wynik, omówić z rodzicami.`).join('\n');
-const ramkaStart = (page) => page.frames().find((f) => f.url().includes('index.html?embedded=1'));
+async function dodajPrzypomnienie(frame) {
+  return frame.evaluate(async body => {
+    const pad = n => String(n).padStart(2, '0');
+    const date = new Date();
+    date.setDate(date.getDate() - 2);
+    const dueDateISO = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+    const { patientId } = await window.VildaVault.savePatient({ name: 'Dokowa Daria', user: { age: 8, sex: 'F' } });
+    const { id } = await window.VildaVault.savePatientNote({ patientId, title: 'Długa obserwacja', body, category: 'observation', dueDateISO, dueTime: null });
+    return id;
+  }, DLUGA);
+}
 
 async function przygotujDane(page) {
   await page.addInitScript(() => {
@@ -32,48 +47,28 @@ async function przygotujDane(page) {
   });
   await page.goto('/index.html', { waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault));
-  await page.evaluate(async (a) => {
-    await window.VildaVault.createUser(a.pw, { label: 'e2e', iterations: 10000 });
-    const p = (n) => String(n).padStart(2, '0'); const d = new Date(); d.setDate(d.getDate() - 2);
-    const zal = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-    const pid = (await window.VildaVault.savePatient({ name: 'Dokowa Daria', user: { age: 8, sex: 'F' } })).patientId;
-    await window.VildaVault.savePatientNote({ patientId: pid, title: 'Długa obserwacja', body: a.body, category: 'observation', dueDateISO: zal, dueTime: null });
-  }, { pw: HASLO, body: DLUGA });
-}
-
-async function otworzKarteWRamce(page) {
-  await page.goto('/app.html#/start', { waitUntil: 'load' });
-  await page.waitForFunction(() => Array.from(document.querySelectorAll('iframe'))
-    .some((f) => (f.getAttribute('src') || '').includes('index.html?embedded=1')), null, { timeout: 20000 });
-  const f = ramkaStart(page);
-  await f.waitForFunction(() => Boolean(window.VildaVault && window.VildaVault.isUnlocked() && window.VildaProAccess), null, { timeout: 20000 });
-  await f.evaluate(() => {
-    window.VildaProAccess.hasAccess = () => true;
-    window.dispatchEvent(new CustomEvent('vildaProAccessChanged', { detail: { plan: 'pro' } }));
-  });
-  await f.waitForSelector('#remindersInline .vild-rem-row', { state: 'attached', timeout: 20000 });
-  // Baner cookies powłoki podnosi dock w górę ekranu — odrzucamy go, żeby dock stał tam, gdzie
-  // u lekarza (na samym dole), a pomiar dotyczył realnego układu.
-  const cd = page.locator('#consent-decline');
-  if (await cd.isVisible().catch(() => false)) {
-    await cd.click();
-    await page.waitForTimeout(400);
-  }
-  return f;
+  await page.evaluate(password => window.VildaVault.createUser(password, { label: 'e2e', iterations: 10000 }), HASLO);
+  await dodajPrzypomnienie(page);
 }
 
 test('w powłoce z dockiem okno i jego przyciski leżą nad dockiem, nie pod nim', async ({ page }) => {
-  await przygotujDane(page);
-  const f = await otworzKarteWRamce(page);
+  test.slow(true, 'Sprawdza układ pełnej powłoki z uwierzytelnionym kontem.');
+  const { frame } = await prepareGabinet(page);
+  const noteId = await dodajPrzypomnienie(frame);
+  await expect(page.locator('#vildaRemindersBtn')).toHaveAttribute('data-count', '1');
   const dock = page.locator('#mobileBottomDock');
   await expect(dock, 'kontrola dodatnia: dock powłoki jest na ekranie przy 900 px').toBeVisible();
 
-  await f.locator('#remindersInline .vild-rem-row').first().click();
-  await page.waitForSelector('dialog.vb22', { state: 'visible' });
-  await page.waitForTimeout(800); // drugi pomiar wcięcia (600 ms) — jak w pełnoekranowych Przypomnieniach
+  const workspace = await openReminders(page);
+  await workspace.locator(`[data-note-id="${noteId}"]`).click();
+  await expect(workspace.locator('.vb22-detail')).toContainText(DLUGA);
+  await expect(workspace.locator('.vb22-actions')).toBeVisible();
 
-  const dockTop = await page.evaluate(() => { const node=document.getElementById('mobileBottomDock'),r=node.getBoundingClientRect();return r.height>0&&getComputedStyle(node).display!=='none'?r.top:innerHeight; });
-  await page.locator('dialog.vb22 .vb22-actions').scrollIntoViewIfNeeded();
+  const dockTop = await dock.evaluate(node => {
+    const rect = node.getBoundingClientRect();
+    return rect.height > 0 && getComputedStyle(node).display !== 'none' ? rect.top : innerHeight;
+  });
+  await workspace.locator('.vb22-actions').scrollIntoViewIfNeeded();
   const g = await page.evaluate(() => {
     const d = document.querySelector('dialog.vb22');
     const acts = d.querySelector('.vb22-actions');
@@ -85,7 +80,7 @@ test('w powłoce z dockiem okno i jego przyciski leżą nad dockiem, nie pod nim
   expect(g.dlgBottom,'dialog pozostaje w widocznym viewport').toBeLessThanOrEqual(600);
 });
 
-test('w dokumencie samodzielnym strzałka „do góry” chowa się na czas okna i wraca po nim', async ({ page }) => {
+previousCardTest('w dokumencie samodzielnym strzałka „do góry” chowa się na czas okna i wraca po nim', async ({ page }) => {
   await przygotujDane(page);
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => window.VildaVault && window.VildaVault.isUnlocked() && window.VildaProAccess);

@@ -35,6 +35,14 @@
     form-action 'self';
     object-src  'none';
   ">
+  <script data-vilda-home-entry>
+    if ((!navigator.serviceWorker?.controller || document.currentScript.hasAttribute('data-vilda-home-worker')) &&
+        (!window.frameElement?.matches('iframe.app-pane') ||
+         (parent.__VILDA_HOME_WORKSPACE_PREVIEW__ === true && parent.__VILDA_HOME_GABINET_PREVIEW__ === true))) {
+      window.__VILDA_HOME_WORKSPACE_PREVIEW__ = true;
+      window.__VILDA_HOME_GABINET_PREVIEW__ = true;
+    }
+  </script>
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta http-equiv="Permissions-Policy"
         content="geolocation=(), camera=(), microphone=(), payment=(), usb=(), bluetooth=()">
@@ -138,7 +146,7 @@
 <link href="ios26-v2.css?v=26" rel="stylesheet">
 <link href="style.css?v=98" rel="stylesheet">
 <link href="sidebar.css" rel="stylesheet">
-<link href="vilda_chrome.css?v=60" rel="stylesheet">
+<link href="vilda_chrome.css?v=61" rel="stylesheet">
 <link href="vilda_auth_ui.css?v=94" rel="stylesheet">
 <link href="vilda_patient_sga_ui.css?v=1" rel="stylesheet">
 <link href="vilda_patients_list.css?v=14" rel="stylesheet">
@@ -184,7 +192,7 @@
 <script defer src="vilda_persistence_adapter.js?v=41"></script>
 <script src="vilda_reminders_privacy.js?v=1"></script>
 <script defer src="vilda_panel_pacjent.js?v=5"></script>
-<script defer src="vilda_session_bridge.js?v=259"></script>
+<script defer src="vilda_session_bridge.js?v=260"></script>
 <script defer src="vilda_init.js?v=5"></script>
 <script defer src="vilda_crypto.js?v=15"></script>
 <script defer src="vilda_retention.js?v=2"></script>
@@ -199,7 +207,7 @@
 <script defer src="vilda_lab_history.js?v=9"></script>
 <script defer src="vilda_lab_result_presentation.js?v=5"></script>
 <script defer src="vilda_lab_result_chart.js?v=4"></script>
-<script defer src="vilda_lab_history_tab.js?v=43"></script>
+<script defer src="vilda_lab_history_tab.js?v=44"></script>
 <script defer src="vilda_care_plan_model.js?v=3"></script>
 <script defer src="vilda_clinical_crypto.js?v=2"></script>
 <script defer src="vilda_patient_checkpoint_store.js?v=1"></script>
@@ -207,7 +215,7 @@
 <script defer src="vilda_vault_protocol.js?v=1"></script>
 <script defer src="vilda_patient_identity_protocol.js?v=1"></script>
 <script defer src="vilda_patient_identity_transport.js?v=1"></script>
-<script defer src="vilda_vault.js?v=293"></script>
+<script defer src="vilda_vault.js?v=294"></script>
 <script defer src="vilda_frame_sync.js?v=3"></script>
 <script defer src="vilda_sync.js?v=56"></script>
 <script defer src="vilda_sync_integration.js?v=59"></script>
@@ -224,7 +232,7 @@
 <script defer src="vilda_gh_dawka.js?v=3"></script>
 <script defer src="vilda_gh_punkty.js?v=7"></script>
 <script defer src="vilda_gh_programy_dane.js?v=1"></script>
-<script defer src="vilda_gh_punkt_z_wiersza.js?v=5"></script>
+<script defer src="vilda_gh_punkt_z_wiersza.js?v=6"></script>
 <script defer src="vilda_growth_prediction_lines.js?v=1"></script>
 <script defer src="vilda_birth_assessment.js?v=1"></script>
 <script defer src="vilda_patient_sga_model.js?v=2"></script>
@@ -238,20 +246,20 @@
 <script defer src="vilda_postepy_doroslego_wydruk.js?v=6"></script>
 <script defer src="vilda_werdykt.js?v=7"></script>
 <link rel="stylesheet" href="vilda_care_plans.css?v=14">
-<script defer src="vilda_care_plans.js?v=17"></script>
+<script defer src="vilda_care_plans.js?v=18"></script>
 <link rel="stylesheet" href="vilda_reminders.css?v=10" data-reminders-b22="true">
 <link rel="stylesheet" href="vilda_home_reminders.css?v=4">
 <script defer src="vilda_home_reminders.js?v=5"></script>
 <link rel="stylesheet" href="vilda_global_search.css?v=2">
-<script defer src="vilda_global_search.js?v=6"></script>
+<script defer src="vilda_global_search.js?v=7"></script>
 <script defer src="vilda_global_search_view.js?v=7"></script>
 <script defer src="vilda_search_navigation.js?v=1"></script>
-<script defer src="vilda_ui_intents.js?v=2"></script>
-<script defer src="vilda_patients_list.js?v=16"></script>
+<script defer src="vilda_ui_intents.js?v=3"></script>
+<script defer src="vilda_patients_list.js?v=17"></script>
 <script defer src="vilda_visit_context.js?v=2"></script>
-<script defer src="vilda_auth_ui.js?v=587"></script>
+<script defer src="vilda_auth_ui.js?v=588"></script>
 <script defer src="vilda_urodzeniowe_rozbieznosc.js?v=1"></script>
-<script defer src="vilda_cykle_leczenia.js?v=16"></script>
+<script defer src="vilda_cykle_leczenia.js?v=17"></script>
 <script defer src="vilda_name_fix.js?v=7"></script>
 <script defer src="vilda_reminders_collapse.js?v=2"></script>
 <script defer src="vilda_version_history_ui.js?v=17"></script>
@@ -278,11 +286,11 @@
 <script defer src="vilda_lab_neonatal_context.js?v=5"></script>
 <script defer src="vilda_status_bar.js?v=1"></script>
 <script defer src="vilda_puberty_assessment.js?v=3"></script>
-<script defer src="vilda_puberty_assessment_state.js?v=6"></script>
+<script defer src="vilda_puberty_assessment_state.js?v=7"></script>
 <script defer src="vilda_puberty_assessment_context.js?v=2"></script>
 <script defer src="vilda_puberty_assessment_ui.js?v=2"></script>
 <script defer src="vilda_save_feedback.js?v=1"></script>
-<script defer src="vilda_data_import_export.js?v=126"></script>
+<script defer src="vilda_data_import_export.js?v=127"></script>
 <script defer src="vilda_baseline_pacjenta.js?v=5"></script>
 <script defer src="vilda_pola_tozsamosci.js?v=4"></script>
 <script defer src="vilda_imiona_plec_dane.js?v=1"></script>
@@ -293,8 +301,8 @@
 <script defer src="clcr_sodium_dzm.js?v=1"></script>
 <script defer src="clcr_potassium_dzm.js?v=1"></script>
 <script defer src="clcr_urate_creatinine.js?v=1"></script>
-<script defer src="vilda_save_status_indicator.js?v=51"></script>
-<script defer src="vilda_unsaved_guard.js?v=11"></script>
+<script defer src="vilda_save_status_indicator.js?v=52"></script>
+<script defer src="vilda_unsaved_guard.js?v=12"></script>
 <script defer src="vilda_khamis_roche.js?v=2"></script>
 <script defer src="vilda_blum_iss.js?v=2"></script>
 <script defer src="tw2_data.js?v=4"></script>
@@ -311,14 +319,14 @@
 <script defer src="hv_cdgp_data.js?v=2"></script>
 <script defer src="vilda_height_velocity.js?v=4"></script>
 <script defer src="vilda_zrodla_pacjenta.js?v=1"></script>
-<script defer src="vilda_puberty_source.js?v=14"></script>
+<script defer src="vilda_puberty_source.js?v=15"></script>
 <script defer src="vilda_pubertal_status.js?v=6"></script>
-<script defer src="vilda_perinatal_source.js?v=4"></script>
-<script defer src="vilda_ds_source.js?v=6"></script>
+<script defer src="vilda_perinatal_source.js?v=5"></script>
+<script defer src="vilda_ds_source.js?v=7"></script>
 <script defer src="vilda_sga_catchup.js?v=2"></script>
 <script defer src="vilda_patient_narrative.js?v=22"></script>
 <script defer src="vilda_patient_narrative_ui.js?v=13"></script>
-<script defer src="vilda_advanced_growth.js?v=83"></script>
+<script defer src="vilda_advanced_growth.js?v=84"></script>
 <script defer src="vilda_adv_history_collapse.js?v=3"></script>
 <script defer src="vilda_growth_method_ledger.js?v=2"></script>
 <script defer src="vilda_growth_prediction_validation_model.js?v=4"></script>
@@ -454,7 +462,7 @@
         ]
       }
       </script>
-<script defer src="vilda_chrome.js?v=343"></script>
+<script defer src="vilda_chrome.js?v=344"></script>
 <link href="vilda_lab_assessment_ui.css?v=13" rel="stylesheet">
 <link href="vilda_lab_history_tab.css?v=14" rel="stylesheet">
   <link rel="stylesheet" href="vilda_centile_live_panel.css?v=8">
@@ -653,7 +661,7 @@
       </div>
         </details>
       </div>
-      <script defer src="inline_index_02.js?v=15"></script>
+      <script defer src="inline_index_02.js?v=16"></script>
       <label>Waga (kg):
         <!-- Dostosowujemy zakres do niemowląt: mniejsza waga i możliwość wpisywania wartości z dokładnością do 0.1 kg -->
         <input type="number" id="weight" min="2" max="300" step="0.1" oninput="if (typeof debouncedUpdate === 'function') debouncedUpdate()" required></label>
@@ -1784,12 +1792,12 @@
 <script src="adult_vitals.js?v=6" defer></script>
 <script defer src="vilda_growth_reference_data.js?v=1"></script>
 <script defer src="vilda_professional_module.js?v=14"></script>
-<script defer src="vilda_persist_runtime.js?v=31"></script>
+<script defer src="vilda_persist_runtime.js?v=32"></script>
 <script defer src="vilda_schowek.js?v=5"></script>
 <script defer src="vilda_raport_naglowek.js?v=10"></script>
 <script defer src="vilda_summary_cards.js?v=66"></script>
 <script defer src="vilda_professional_summary_rules.js?v=1"></script>
-<script defer src="vilda_professional_summary.js?v=4"></script>
+<script defer src="vilda_professional_summary.js?v=5"></script>
 <script defer src="vilda_ree_rownania_data.js?v=3"></script>
 <script defer src="vilda_diet_plan_ui.js?v=46"></script>
 <script defer src="vilda_bmi_journey.js?v=29"></script>
@@ -1798,7 +1806,7 @@
 <script defer src="vilda_estimated_intake_input_model.js?v=1"></script>
 <script defer src="vilda_estimated_intake_dom_mount.js?v=1"></script>
 <script defer src="vilda_terms_gate.js?v=1"></script>
-<script src="app.js?v=242" defer></script>
+<script src="app.js?v=243" defer></script>
 <!-- PERF-P2e2 cykl 5 (2026-06-07): zalecenia dietetyczne (197 KB) + raport
      pacjenta (190 KB) ładowane LENIWIE i SEKWENCYJNIE (dieta -> raport), bo
      reguła deps "diet-recommendations-before-patient-report" mówi, że raport
@@ -1980,7 +1988,7 @@
     <script src="userData.js?v=8" defer></script>
 
     <!-- Uproszczony moduł „Obliczenia wzrostowe” dla zwykłych użytkowników -->
-    <script src="growth-basic-module.js?v=25" defer></script>
+    <script src="growth-basic-module.js?v=26" defer></script>
 
     <!-- Skrypt stosujący ustawienia widoczności kart na stronie głównej.  
          Funkcja applyCardVisibilitySettings pobiera z localStorage obiekt
@@ -2203,7 +2211,7 @@
      efektu), ale wystawiane jest API window.VildaSgaBirth.compute() używane przez
      generator epikryzy do obliczenia SDS urodzeniowego wg wybranego źródła. -->
 <script src="sga_malewski_data.js" defer></script>
-<script src="sga_birth_module.js?v=15" defer></script>
+<script src="sga_birth_module.js?v=16" defer></script>
 
 <!-- Moduł obwodów głowy i klatki piersiowej.  
      Skrypt powinien być ładowany po module ciśnienia krwi oraz po danych INTERGROWTH-21st,
@@ -2259,7 +2267,7 @@
        przełączaniu trybu wyników na wąskich ekranach.
        Plik custom-fixes.js implementuje te funkcje poprzez
        obserwację DOM i modyfikację scrollIntoView. -->
-  <script defer src="vilda_tab_guard.js?v=5"></script><script src="custom-fixes.js?v=86" defer></script>
+  <script defer src="vilda_tab_guard.js?v=5"></script><script src="custom-fixes.js?v=87" defer></script>
 
   <!-- Dynamic repositioning of Cole and Advanced Growth cards on mobile/desktop
        views.  This script adjusts the DOM order of these elements only in
@@ -2287,9 +2295,9 @@
   <script defer src="vilda_centile_landscape.js?v=3"></script>
   <script defer src="vilda_centile_live_data.js?v=9"></script>
   <script defer src="vilda_centile_live_colors.js?v=3"></script>
-  <script defer src="vilda_patient_documents.js?v=5"></script>
+  <script defer src="vilda_patient_documents.js?v=6"></script>
   <script defer src="vilda_summary_layout.js?v=3"></script>
-  <script defer src="vilda_summary_tabs.js?v=3"></script>
+  <script defer src="vilda_summary_tabs.js?v=4"></script>
   <script defer src="vilda_centile_live_render.js?v=6"></script>
   <script defer src="vilda_centile_live_preview.js?v=4"></script>
   <script defer src="vilda_centile_live_view.js?v=6"></script>
@@ -2497,21 +2505,21 @@
 
   <script defer src="inline_index_09.js?v=1"></script>
   <!-- Inert unless the isolated preview explicitly enables the new workspace. -->
-  <link rel="stylesheet" href="vilda_home_workspace.css?v=11">
-  <script defer src="vilda_home_workspace.js?v=11"></script>
-  <script defer src="vilda_home_dialog_history.js?v=1"></script>
+  <link rel="stylesheet" href="vilda_home_workspace.css?v=12">
+  <script defer src="vilda_home_workspace.js?v=12"></script>
+  <script defer src="vilda_home_dialog_history.js?v=2"></script>
   <link rel="stylesheet" href="vilda_sga_birth_results.css?v=1">
   <script defer src="vilda_home_perinatal.js?v=3"></script>
-  <link rel="stylesheet" href="vilda_home_growth_views.css?v=10">
-  <script defer src="vilda_home_growth_views.js?v=7"></script>
+  <link rel="stylesheet" href="vilda_home_growth_views.css?v=11">
+  <script defer src="vilda_home_growth_views.js?v=8"></script>
   <script defer src="vilda_home_growth_charts.js?v=3"></script>
-  <script defer src="vilda_home_growth.js?v=11"></script>
-  <link rel="stylesheet" href="vilda_home_tools.css?v=5">
-  <script defer src="vilda_home_tools.js?v=7"></script>
-  <script defer src="vilda_home_tools_vitals.js?v=2"></script>
-  <script defer src="vilda_home_tools_anthropometry.js?v=2"></script>
+  <script defer src="vilda_home_growth.js?v=12"></script>
+  <link rel="stylesheet" href="vilda_home_tools.css?v=6">
+  <script defer src="vilda_home_tools.js?v=8"></script>
+  <script defer src="vilda_home_tools_vitals.js?v=3"></script>
+  <script defer src="vilda_home_tools_anthropometry.js?v=3"></script>
   <script defer src="vilda_home_tools_nutrition.js?v=2"></script>
-  <script defer src="vilda_home_tools_intake.js?v=1"></script>
+  <script defer src="vilda_home_tools_intake.js?v=2"></script>
   <link rel="stylesheet" href="vilda_home_patient.css?v=2">
   <link rel="stylesheet" href="vilda_home_patient_note_host.css?v=1">
   <script defer src="vilda_home_patient_data.js?v=4"></script>
@@ -2521,29 +2529,29 @@
   <link rel="stylesheet" href="vilda_icd10_picker.css?v=5">
   <script defer src="vilda_icd10_favorites.js?v=1"></script>
   <script defer src="vilda_patient_treatment_ui.js?v=9"></script>
-  <script defer src="vilda_home_patient_native_note.js?v=2"></script>
-  <script defer src="vilda_home_patient_native.js?v=19"></script>
-  <script defer src="vilda_home_patient.js?v=11"></script>
+  <script defer src="vilda_home_patient_native_note.js?v=3"></script>
+  <script defer src="vilda_home_patient_native.js?v=20"></script>
+  <script defer src="vilda_home_patient.js?v=12"></script>
   <link rel="stylesheet" href="vilda_home_diet_bmi.css?v=1">
   <link rel="stylesheet" href="vilda_home_diet.css?v=5">
-  <script defer src="vilda_home_diet.js?v=5"></script>
-  <script defer src="vilda_home_reminders_runtime.js?v=3"></script>
-  <link rel="stylesheet" href="vilda_home_gabinet.css?v=14">
+  <script defer src="vilda_home_diet.js?v=6"></script>
+  <script defer src="vilda_home_reminders_runtime.js?v=4"></script>
+  <link rel="stylesheet" href="vilda_home_gabinet.css?v=15">
   <link rel="stylesheet" href="vilda_home_gabinet_start.css?v=7">
   <link rel="stylesheet" href="vilda_home_visit_scene.css?v=3">
   <link rel="stylesheet" href="vilda_home_visit_detail.css?v=2">
   <script defer src="vilda_home_gabinet_quick.js?v=1"></script>
-  <script defer src="vilda_home_gabinet_start.js?v=8"></script>
-  <script defer src="vilda_home_encounter.js?v=11"></script>
+  <script defer src="vilda_home_gabinet_start.js?v=9"></script>
+  <script defer src="vilda_home_encounter.js?v=12"></script>
   <script defer src="vilda_home_visit_projection.js?v=3"></script>
   <script defer src="vilda_home_visit_scene.js?v=3"></script>
   <script defer src="vilda_home_visit_detail.js?v=5"></script>
   <script defer src="vilda_home_visit_history.js?v=6"></script>
-  <link rel="stylesheet" href="vilda_home_visit_comparison.css?v=2">
-  <script defer src="vilda_home_comparison_clinical.js?v=3"></script>
+  <link rel="stylesheet" href="vilda_home_visit_comparison.css?v=3">
+  <script defer src="vilda_home_comparison_clinical.js?v=4"></script>
   <script defer src="vilda_home_visit_comparison_model.js?v=2"></script>
-  <script defer src="vilda_home_visit_comparison.js?v=3"></script>
-  <script defer src="vilda_home_gabinet.js?v=23"></script>
+  <script defer src="vilda_home_visit_comparison.js?v=4"></script>
+  <script defer src="vilda_home_gabinet.js?v=24"></script>
 
   <!-- P-NOWE-URZADZENIE (2026-10-12): okno „Pobierz dane z serwera” po zalogowaniu na nowym urządzeniu.
        Obsługa: vilda_nowe_urzadzenie.js (na każdej stronie z logowaniem, także w powłoce app.html; na innych

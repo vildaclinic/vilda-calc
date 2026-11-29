@@ -154,7 +154,7 @@ async function assertSaved(page, owner, expected, where, { popover = false, snap
 }
 
 async function begin(page, shell) {
-  const fixture = await createFictionalVault(page, { shell });
+  const fixture = await createFictionalVault(page, { shell, pro: false });
   await loadPatient(fixture.frame, fixture.ids.a, 'restore');
   await settled(fixture.frame);
   return { ...fixture, expected: await baseline(page, fixture.frame, fixture.ids.a) };

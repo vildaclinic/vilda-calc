@@ -31,6 +31,9 @@ function proof(includeNotes = false) {
   const target = includeNotes ? after.records[0].patient : after.records[0];
   target.snapshots[0].payload.visit = structuredClone(visit);
   target.snapshots[0].payload._pinnedState.h = 'xg6adb.89';
+  target.profile = { status: 'legacy', data: { user: { firstName: '', lastName: 'Fictional' } },
+    revisionId: 'legacy:cf7ec5216b0fc8e718548dad65051cb341e47b26f2514fa17829bc25ef74ab2f',
+    history: [], heads: [], editable: true };
   after.fingerprint = hash(after.records);
   after.rawClinicalStorage.stores.meta[0][1].push(['clinicalScrubDoneV1', ['boolean', true]]);
   after.rawClinicalFingerprint = hash(after.rawClinicalStorage);
@@ -76,6 +79,17 @@ describe('exact public projection proof across an old-release cold upgrade', () 
     const { before, after } = proof(true);
     after.records[0].notes[0].body = 'Unintended change'; after.fingerprint = hash(after.records);
     expect(() => assertLegacyVisitUpgrade(before, after, { includeNotes: true })).toThrow();
+  });
+
+  it.each([
+    ['identity', profile => { profile.data.user.lastName = 'Other'; }],
+    ['revision token', profile => { profile.revisionId = 'legacy:' + '0'.repeat(64); }],
+    ['extra revision', profile => { profile.history.push({ id: 'unexpected' }); }],
+  ])('rejects a changed legacy profile %s even with a matching overall fingerprint', (_label, mutate) => {
+    const { before, after, target } = proof();
+    mutate(target.profile);
+    after.fingerprint = hash(after.records);
+    expect(() => assertLegacyVisitUpgrade(before, after)).toThrow();
   });
 
   it('rejects a changed IndexedDB key even with identical row values', () => {

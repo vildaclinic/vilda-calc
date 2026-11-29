@@ -1,3 +1,6 @@
+import { fixturePreferences } from '../support/centile-live-fixture.mjs';
+import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
+import { openReminders } from '../support/reminders-header-fixture.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 
 // Karta „Przypomnienia” obok głównego formularza (index.html, vilda_auth_ui.js) — życzenie
@@ -10,6 +13,8 @@ import { expect, test } from '../support/test-czas.mjs';
 // @media (max-width:699px), więc na komputerze okno lądowało nieostylowane na dole strony —
 // stąd asercje geometrii (rozmiar „⋮”, position:fixed, wyśrodkowanie) przy szerokości 1440 px.
 test.use({ serviceWorkers: 'block' });
+
+const previousCardTest = test.extend({baseURL:withPreviousHomeRelease});
 
 const HASLO = 'E2e#RemKarta!26aa';
 const DLUGA_TRESC =
@@ -25,7 +30,8 @@ const dataWPrzegladarce = (page, przesuniecieDni) => page.evaluate((n) => {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }, przesuniecieDni);
 
-async function otworzZDanymi(page) {
+async function otworzZDanymi(page, previous = false) {
+  if (!previous) await fixturePreferences(page);
   await page.addInitScript(() => {
     try {
       window.localStorage.setItem(
@@ -67,13 +73,19 @@ async function otworzZDanymi(page) {
     window.VildaProAccess.hasAccess = () => true;
     window.dispatchEvent(new CustomEvent('vildaProAccessChanged', { detail: { plan: 'pro' } }));
   });
-  await page.waitForSelector('#remindersInline .vild-rem-row', { state: 'attached', timeout: 20_000 });
-  // Baner cookies (fixed, u dołu) przykrywa dolne wiersze karty i menu — odrzucamy jak w innych
-  // specyfikacjach (klirens-ui-*.spec.mjs).
   const consentDecline = page.locator('#consent-decline');
   if (await consentDecline.isVisible().catch(() => false)) {
     await consentDecline.click();
   }
+  if (await page.evaluate(() => window.__VILDA_HOME_GABINET_PREVIEW__ === true)) {
+    await page.waitForFunction(() => window.VildaAuthUI?.isBootReady() && window.VildaVault?.isUnlocked());
+    await openReminders(page);
+    await expect(page.locator('dialog.vb22-modal .vild-rem-row').first()).toBeVisible();
+  } else {
+    await page.waitForSelector('#remindersInline .vild-rem-row', {state:'attached', timeout:20_000});
+  }
+  // Baner cookies (fixed, u dołu) przykrywa dolne wiersze karty i menu — odrzucamy jak w innych
+  // specyfikacjach (klirens-ui-*.spec.mjs).
   return ids;
 }
 
@@ -82,7 +94,7 @@ const notatka = (page, id) => page.evaluate(async (i) => {
   return { body: n.body, completedAtISO: n.completedAtISO || null, dueDateISO: String(n.dueDateISO || '').slice(0, 10) };
 }, id);
 
-const wierszObs = (page) => page.locator('#remindersInline .vild-rem-row', { hasText: 'Umówić densytometr' });
+const wierszObs = (page, previous = false) => page.locator((previous ? '#remindersInline' : 'dialog.vb22-modal[open]') + ' .vild-rem-row', { hasText:'Umówić densytometr' });
 const sprawdzAkcje = async dialog => {
   for (const name of ['Oznacz jako wykonane', 'Przełóż termin', 'Edytuj treść przypomnienia']) await expect(dialog.getByRole('button', { name, exact: true })).toBeVisible();
   const more = dialog.locator('.vb22-action-more');
@@ -114,8 +126,8 @@ test('B2.2: wykonanie zachowuje opis, a przełożenie zachowuje zadanie z nowym 
   await page.locator('dialog.vb22-outcome').getByRole('button',{name:'Zapisz wykonanie',exact:true}).click();
   await expect.poll(async()=>!!(await notatka(page,ids.obs)).completedAtISO).toBe(true);
   expect((await notatka(page,ids.obs)).body).toContain(DLUGA_TRESC); expect((await notatka(page,ids.obs)).body).toContain('Fikcyjny zapis wykonania');
-  await expect(wierszObs(page)).toHaveCount(0); await dialog.getByRole('button',{name:'Zamknij Przypomnienia',exact:true}).click();
-  const control=page.locator('#remindersInline .vild-rem-row',{hasText:'Wizyta kontrolna'}); await expect(control).toHaveCount(1); await control.click();
+  await expect(wierszObs(page)).toHaveCount(0);
+  const control=page.locator('dialog.vb22-modal[open] .vild-rem-row',{hasText:'Wizyta kontrolna'}); await expect(control).toHaveCount(1); await control.click();
   await dialog.getByRole('button',{name:'Przełóż termin',exact:true}).click();
   const tomorrow=await dataWPrzegladarce(page,1); await page.locator('dialog.vb22-outcome').getByLabel('Nowy termin',{exact:true}).fill(tomorrow.slice(0,10));
   await page.locator('dialog.vb22-outcome').getByLabel('Powód zmiany (opcjonalnie)',{exact:true}).fill('Fikcyjnie ustalony nowy termin.');
@@ -123,8 +135,7 @@ test('B2.2: wykonanie zachowuje opis, a przełożenie zachowuje zadanie z nowym 
   await expect.poll(async()=>(await notatka(page,ids.kontrola)).dueDateISO).toBe(tomorrow);
   expect((await notatka(page,ids.kontrola)).completedAtISO).toBeNull(); expect((await notatka(page,ids.kontrola)).body).toContain('Fikcyjnie ustalony nowy termin.');
   await expect(control).toHaveCount(0); // Przyszły termin pozostaje przy pacjencie; aktywne przypomnienia obejmują dziś i zaległe.
-  await dialog.getByRole('button',{name:'Zamknij Przypomnienia',exact:true}).click();
-  await page.locator('#remindersInline [data-filter=today]').click(); await expect(control).toHaveCount(0);
+  await dialog.locator('[data-filter=today]').click(); await expect(control).toHaveCount(0);
 });
 
 // P-PRZYPOMNIENIA-ECHO (2026-10-13): po pierwszym renderze karta wysyła ping samonaprawy licznika
@@ -132,7 +143,7 @@ test('B2.2: wykonanie zachowuje opis, a przełożenie zachowuje zadanie z nowym 
 // Nasłuchiwała jednak na drugim obiekcie tego kanału, więc dostawała własny ping i przebudowywała się
 // jeszcze raz z tą samą treścią. Test „⋮” wyżej mierzył przycisk w tej chwili i w CI dostawał null
 // (#652, #653). Tu karta wysyła ping za każdym razem: licznik paska nie trafia do sessionStorage.
-test('własny ping licznika nie przebudowuje karty; ping z innej karty lub ramki nadal ją odświeża', async ({ page }) => {
+previousCardTest('własny ping licznika nie przebudowuje karty; ping z innej karty lub ramki nadal ją odświeża', async ({ page }) => {
   await page.addInitScript(() => {
     const P = { pingi: [], zmiany: [], wToku: new Set(), reads:0 };
     window.__echo = P;
@@ -173,7 +184,7 @@ test('własny ping licznika nie przebudowuje karty; ping z innej karty lub ramki
       };
     });
   });
-  await otworzZDanymi(page);
+  await otworzZDanymi(page, true);
   // Daje każdemu nasłuchowi czas na odebranie komunikatu i czeka, aż skończą się pobrania wpisów.
   const ustal = () => page.evaluate(async () => {
     const klatka = () => new Promise((ok) => { requestAnimationFrame(() => ok()); });
@@ -186,7 +197,7 @@ test('własny ping licznika nie przebudowuje karty; ping z innej karty lub ramki
   const poPingu = await ustal();
   expect(poPingu.filter((z) => z.dodane > 0).length, 'karta wypełniła się raz').toBe(1);
   expect(poPingu.filter((z) => z.usuniete > 0), 'własny ping karty nie przebudowuje jej drugi raz').toEqual([]);
-  const box = await wierszObs(page).boundingBox();
+  const box = await wierszObs(page, true).boundingBox();
   expect(box, 'wiersz B2.2 jest mierzalny po pingu').toBeTruthy();
   const readsBefore = await page.evaluate(()=>window.__echo.reads);
 
@@ -198,5 +209,5 @@ test('własny ping licznika nie przebudowuje karty; ping z innej karty lub ramki
   });
   await expect.poll(()=>page.evaluate(()=>window.__echo.reads), {message:'ping z innej karty odświeża dane'}).toBe(readsBefore+1);
   expect((await ustal()).filter(z=>z.usuniete>0), 'B2.2 zachowuje korzeń karty').toEqual([]);
-  await expect(wierszObs(page)).toHaveCount(1);
+  await expect(wierszObs(page, true)).toHaveCount(1);
 });

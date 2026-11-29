@@ -531,15 +531,52 @@ test.describe('„Wyczyść wszystkie pola” zamyka pytanie i komunikat korekty
       .toBe('Testowa');
 
     const correctedRecord = await page.evaluate(pid => window.VildaVault.getPatient(pid), patientId);
+    const currentVisit = () => page.evaluate(pid => window.VildaVisitContext.capture(null, { patientId: pid, readOnly: true }), patientId);
+    const visit = await currentVisit();
+    expect(visit).toMatchObject({ patientId, origin: 'explicit', visitId: expect.any(String) });
+    // Stary pomiar pozostaje w historii; lekarz nie podał jeszcze wieku ani pomiaru nowej wizyty.
+    const archivedRow = page.locator('#basicGrowthMeasurements .measure-row');
+    await expect(archivedRow).toHaveCount(1);
+    await expect(archivedRow.locator('.bg-height')).toHaveValue('121');
+    await expect(archivedRow.locator('.bg-weight')).toHaveValue('23');
+    // Nagłówek może jeszcze pokazywać stan sprzed korekty, a odtwarzanie
+    // sesji może unieważnić decyzję otwartą w trakcie aktualizacji formularza.
+    await expect.poll(() => page.evaluate(() => {
+      const decision = window.VildaSaveStatusIndicator.getCurrentDecision();
+      return {
+        patientId: sessionStorage.getItem('vildaCurrentPatientId'),
+        panelOwner: window.VildaPanelPacjent.wlasciciel(),
+        settling: window.VildaDataImportExport.isMainSessionAutosavePaused() || window.VildaPersistence.isAutosaveSuppressed(),
+        ready: decision.ready, state: decision.state,
+        header: document.getElementById('vildaHeaderSaveStatus').dataset.saveState,
+      };
+    })).toEqual({ patientId, panelOwner: patientId, settling: false, ready: true, state: 'dirty', header: 'dirty' });
     await page.locator('#clearAllDataBtn').click();
     // The live split-name fields differ from the measurement reference even
     // after their metadata-only update. Respect the native fresh guard; this
     // case tests clearing the correction UI, not normalization of that producer.
     const guard = page.getByRole('dialog', { name: 'Zapisać zmiany przed wyczyszczeniem?', exact: true });
     await expect(guard).toBeVisible();
+    // Lustro rozsyła change również dla niezmienionego pola wieku. Przy otwartym
+    // pytaniu odtwórz to powiadomienie i sprawdź rzeczywisty model oraz właściciela.
+    const current = await page.evaluate(() => {
+      document.getElementById('age').dispatchEvent(new Event('change', { bubbles: true }));
+      return {
+        fields: ['age', 'ageMonths', 'height', 'weight'].map(id => document.getElementById(id).value),
+        history: window.basicGrowthData?.measurements,
+      };
+    });
+    expect(current.fields).toEqual(['', '', '', '']);
+    expect(current.history).toHaveLength(1);
+    expect(current.history[0]).toMatchObject({ ageMonths: 84, height: 121, weight: 23 });
+    expect(await currentVisit()).toEqual(visit);
     await guard.getByRole('button', { name: 'Odrzuć zmiany i wyczyść', exact: true }).click();
     await expect(guard).toHaveCount(0);
 
+    await expect.poll(() => page.evaluate(() => ({
+      patientId: sessionStorage.getItem('vildaCurrentPatientId'),
+      panelOwner: window.VildaPanelPacjent.wlasciciel(),
+    }))).toEqual({ patientId: null, panelOwner: null });
     expect(await polaTozsamosci(page)).toEqual({ name: '', lastName: '', firstName: '' });
     await expect(done, 'dotąd komunikat zostawał przy pustym formularzu').toBeHidden();
     await expect(fix).toBeHidden();
@@ -547,6 +584,9 @@ test.describe('„Wyczyść wszystkie pola” zamyka pytanie i komunikat korekty
     const po = await readHeader(page, patientId);
     expect([po.header.lastName, po.header.firstName]).toEqual(['Fikcyjna', 'Testowa']);
     expect(await page.evaluate(pid => window.VildaVault.getPatient(pid), patientId)).toEqual(correctedRecord);
+    expect(await currentVisit()).toBeNull();
+    expect(await archivedRow.locator('.bg-height, .bg-weight').evaluateAll(fields => fields.map(field => field.value).filter(Boolean))).toEqual([]);
+    expect(await page.evaluate(async () => (await window.VildaVault.listPatients()).map(record => record.patientId))).toEqual([patientId]);
   });
 
   test('pytanie otwarte: znika po „Wyczyść”, a ponowne wczytanie tego pacjenta pyta od nowa', async ({ page }) => {

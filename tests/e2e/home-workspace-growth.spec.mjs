@@ -1,18 +1,18 @@
+import { createWorkspacePatient, showRestoredAnalysis, startAnonymousMeasurement } from '../support/gabinet-patient-fixture.mjs';
+import { openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { expect, test } from '@playwright/test';
-import { createFictionalVault, fictionalPatient, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { createFictionalAccount, fictionalPatient, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { orientacja, wygenerujPdf } from '../support/siatka-poziomo.mjs';
-import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 test.setTimeout(240_000);
-async function setup(page, { shell = false, gh = false, payload = fictionalPatient() } = {}) {
-  await page.addInitScript(() => { window.__VILDA_HOME_WORKSPACE_PREVIEW__ = true; });
-  await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
-  const fixture = await createFictionalVault(page, { shell, waitForAccountReadyBeforeReload: true });
+async function setup(page, { shell = false, secondPatient = false, gh = false, payload = fictionalPatient() } = {}) {
+  await page.route(url => url.hostname !== '127.0.0.1', route => route.abort());
   payload.advanced.testicularVolume = '4to6';
   payload.puberty = { onsetAgeYears: 11.2, gnrhaStatus: 'zakonczone', gnrhaStartAgeYears: 8.5, gnrhaStopAgeYears: 10.5, cdgp: 'tak' };
   if (gh) payload.ghTherapyPoints = [{ ...ghStart }];
-  const id = await fixture.frame.evaluate(async data => (await VildaVault.savePatient(data, { dedup: false })).patientId, payload);
+  const fixture = await createWorkspacePatient(page, payload, { shell, secondPatient });
+  const { id } = fixture;
   await loadPatient(fixture.frame, id, 'restore');
   await fixture.frame.waitForFunction(() => !window.__vildaPersistRestoring && !window.__vildaLustroWpis
     && !VildaDataImportExport.isMainSessionRestorePending() && !VildaDobAge.restorePending());
@@ -20,7 +20,7 @@ async function setup(page, { shell = false, gh = false, payload = fictionalPatie
   await expect(fixture.frame.locator('#advTesticularVolume')).toHaveValue('4to6');
   await fixture.frame.evaluate(() => { calculateGrowthAdvanced(); vildaPersistFlushNow({ force: true }); });
   await fixture.frame.waitForFunction(() => VildaAdvancedGrowth.advGrowthPredictionsMatchCurrentInput());
-  return { ...fixture, id, payload };
+  return fixture;
 }
 async function show(frame, tab = 'data') {
   await frame.locator(`[data-growth-open="${tab}"]`).click();
@@ -103,8 +103,14 @@ test('home growth: volume belongs only to advanced data; drafts and tabs cancel 
 });
 
 test('home growth: explicit volume-only apply preserves Tanner and history, survives F5 and reaches the saved patient', async ({ page }) => {
-  const { frame, id } = await setup(page, { shell: true });
+  const payload = fictionalPatient();
+  const observedG = { stage: 2, ageMonths: 156, observedAtISO: payload.user.measuredAtISO, source: 'clinician-entry' };
+  payload.user.pubertyAssessment = { version: 1, sex: 'M', observations: { G: observedG, Th: null, P: null } };
+  const { frame, id } = await setup(page, { shell: true, payload });
   const before = await snapshot(frame);
+  expect(before.payload.user.pubertyAssessment.observations.G).toEqual(observedG);
+  const visit = await frame.evaluate(patient => VildaHomeEncounter.state(patient), id);
+  expect(visit).toMatchObject({ mode: 'edit', visitId: expect.any(String), snapshotId: expect.any(String), revision: expect.any(Number) });
   const count = await frame.evaluate(patient => VildaVault.getPatient(patient).then(row => row.snapshotCount), id);
   await frame.evaluate(() => { window.__growthVolumeNode = document.getElementById('advTesticularVolume'); });
   const dialog = await show(frame);
@@ -121,7 +127,7 @@ test('home growth: explicit volume-only apply preserves Tanner and history, surv
   await expect(dialog).toBeHidden();
   await expect.poll(() => frame.evaluate(() => VildaPersistence.readMainSession()?.advanced?.testicularVolume)).toBe('gt6');
   const after = await snapshot(frame);
-  expect(after.payload.pubertyAssessment).toEqual(before.payload.pubertyAssessment);
+  expect(after.payload.user.pubertyAssessment).toEqual(before.payload.user.pubertyAssessment);
   expect(after.payload.puberty).toEqual(before.payload.puberty);
   expect(after.payload.advanced.data.measurements).toEqual(before.payload.advanced.data.measurements);
   expect(after.payload.advanced.data.predictionProfile.testicularVolumeKey).toBe('gt6');
@@ -129,12 +135,29 @@ test('home growth: explicit volume-only apply preserves Tanner and history, surv
     && window.__growthVolumeNode.form === document.getElementById('calcForm'))).toBe(true);
   expect(await frame.evaluate(patient => VildaVault.getPatient(patient).then(row => row.snapshotCount), id)).toBe(count);
   await page.reload({ waitUntil: 'load' }); const restored = await shellFrame(page); await readyForPatient(restored);
+  await showRestoredAnalysis(restored);
   await expect(restored.locator('#advTesticularVolume')).toHaveValue('gt6');
   const reopened = await show(restored);
   await expect(field(await showClinical(reopened), 'advTesticularVolume')).toHaveValue('gt6');
   await restored.getByRole('button', { name: 'Anuluj', exact: true }).click();
-  await restored.evaluate(() => saveUserData());
-  await expect.poll(() => restored.evaluate(patient => VildaVault.getPatient(patient).then(row => row.snapshots[0].payload.advanced.testicularVolume), id)).toBe('gt6');
+  const restoredForm = await restored.evaluate(() => VildaDataImportExport.captureCurrentUserDataReadOnly());
+  expect(restoredForm.user.pubertyAssessment).toEqual(before.payload.user.pubertyAssessment);
+  expect(restoredForm.advanced.testicularVolume).toBe('gt6');
+  const header = restored.locator('#vhomeGabinetHeader');
+  await header.getByRole('button', { name: 'Zapisz zmiany', exact: true }).click();
+  // The native save reopens the committed visit in browse mode. A vault read
+  // racing that transition can still see the preceding revision.
+  await expect(header.getByRole('button', { name: 'Nowa wizyta', exact: true })).toBeEnabled({ timeout: 30_000 });
+  const saved = await restored.evaluate(patient => VildaVault.getPatient(patient), id);
+  expect(saved.snapshotCount).toBe(count);
+  const latest = saved.snapshots[0];
+  expect(latest).toMatchObject({ snapshotId: visit.snapshotId, rev: visit.revision + 1 });
+  expect(latest.payload.visit.visitId).toBe(visit.visitId);
+  expect(latest.payload.advanced.testicularVolume).toBe('gt6');
+  expect(latest.payload.advanced.data.predictionProfile.testicularVolumeKey).toBe('gt6');
+  expect(latest.payload.user.pubertyAssessment).toEqual(before.payload.user.pubertyAssessment);
+  expect(latest.payload.puberty).toEqual(before.payload.puberty);
+  expect(latest.payload.advanced.data.measurements).toEqual(before.payload.advanced.data.measurements);
 });
 
 test('home growth: history edits keep original nodes, metadata, annotations and GH locks; native results remain authoritative', async ({ page }) => {
@@ -231,7 +254,7 @@ test('home growth: historical point details use native applied data and close wh
 });
 
 test('home growth: reported patient measurements remain native read-only copies outside the editable history and patient save', async ({ page }) => {
-  const { frame, id, ids } = await setup(page, { gh: true });
+  const { frame, id, otherId } = await setup(page, { gh: true, secondPatient: true });
   await withGh(frame);
   await frame.evaluate(async patientId => {
     const journal = window.VildaDziennikOtylosci;
@@ -294,27 +317,15 @@ test('home growth: reported patient measurements remain native read-only copies 
   await canonical.dispose();
 
   await show(frame);
-  // An external patient selection invalidates the open modal before the native
-  // picker can load the replacement patient. Exercise the existing owner guard.
-  await frame.evaluate(next => sessionStorage.setItem('vildaCurrentPatientId', next), ids.b);
+  // Use the same incoming navigation as a selection from another pane while
+  // the previous patient's native modal is still open.
+  const switched = await frame.evaluate(next => VildaHomeGabinet.openPatient(next), otherId);
+  expect(switched).toBe(true);
   await expect(dialog).toBeHidden();
   await expect(dialog.locator('[data-growth-reported-history]')).toHaveCount(0);
-  const menu = await visibleChromeMenu(page);
-  await menu.getByRole('button', { name: 'Baza pacjentów', exact: true }).click();
-  await frame.locator(`.pt-row[data-patient-id="${ids.b}"] .pt-row-open`).click();
-  await expect.poll(() => frame.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().ready)).toBe(true);
-  await frame.getByRole('button', { name: 'Wczytaj tego pacjenta', exact: true }).click();
-  const confirmation = frame.getByRole('dialog', { name: 'Ten pacjent jest już wczytany', exact: true });
-  await expect(confirmation).toBeVisible();
-  await confirmation.getByRole('button', { name: 'Wczytaj ponownie', exact: true }).click();
-  await expect(confirmation).toBeHidden();
-  const choices = frame.locator('#vildaLoadChoiceModal');
-  await expect(choices).toBeVisible();
-  await frame.waitForFunction(() => !window.VildaDobAge.restorePending());
-  await frame.evaluate(() => new Promise(resolve => { requestAnimationFrame(() => { requestAnimationFrame(resolve); }); }));
-  await choices.locator('#vildaLcmRestore').click();
-  await expect(choices).toHaveCount(0);
-  await expect.poll(() => frame.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(ids.b);
+  await openVisitAnalysis(frame, 'restore');
+  await expect(frame.locator('#vildaLoadChoiceModal')).toHaveCount(0);
+  await expect.poll(() => frame.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(otherId);
   await expect(frame.locator('#firstName')).toHaveValue('Beata');
   await frame.locator('[data-growth-open="data"]').click();
   const replacement = frame.getByRole('dialog', { name: 'Zaawansowane obliczenia wzrostowe', exact: true });
@@ -327,7 +338,7 @@ test('home growth: reported patient measurements remain native read-only copies 
 });
 
 test('home growth: stale load, changed patient and locked vault cannot apply an old draft', async ({ page }) => {
-  const { frame, id, ids } = await setup(page);
+  const { frame, id, otherId } = await setup(page, { secondPatient: true });
   const dialog = await show(frame);
   await field(await showClinical(dialog), 'advTesticularVolume').selectOption('gt6');
   // Simulate an in-flight same-patient restore with the real importer. A user
@@ -337,7 +348,7 @@ test('home growth: stale load, changed patient and locked vault cannot apply an 
   await frame.waitForFunction(() => !VildaDataImportExport.isMainSessionRestorePending() && !VildaDobAge.restorePending());
   await expect(frame.locator('#advTesticularVolume')).toHaveValue('4to6');
   await show(frame); await field(dialog, 'advMotherHeight').fill('170');
-  await frame.evaluate(next => sessionStorage.setItem('vildaCurrentPatientId', next), ids.b);
+  await frame.evaluate(next => sessionStorage.setItem('vildaCurrentPatientId', next), otherId);
   await expect(dialog).toBeHidden(); await expect(frame.locator('#advMotherHeight')).toHaveValue('165');
   await loadPatient(frame, id, 'restore');
   await show(frame);
@@ -385,7 +396,7 @@ test('home growth: mobile uses shared geometry, readable fields, compact card an
 });
 
 test('home growth: a synchronous owner change during fact authorization cannot write the old draft', async ({ page }) => {
-  const { frame, ids } = await setup(page);
+  const { frame, otherId } = await setup(page, { secondPatient: true });
   const dialog = await show(frame);
   await field(await showClinical(dialog), 'advTesticularVolume').selectOption('gt6');
   await frame.evaluate(next => {
@@ -393,17 +404,20 @@ test('home growth: a synchronous owner change during fact authorization cannot w
       if (reason !== 'edit') return;
       unsubscribe(); sessionStorage.setItem('vildaCurrentPatientId', next);
     });
-  }, ids.b);
+  }, otherId);
   await apply(dialog).click(); await expect(dialog).toBeHidden();
   await expect(frame.locator('#advTesticularVolume')).toHaveValue('4to6');
-  expect(await frame.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(ids.b);
-  expect(await frame.evaluate(patient => VildaVault.getPatient(patient).then(row => row.snapshots[0].payload.advanced.testicularVolume), ids.b)).toBeUndefined();
+  expect(await frame.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(otherId);
+  expect(await frame.evaluate(patient => VildaVault.getPatient(patient).then(row => row.snapshots[0].payload.advanced.testicularVolume), otherId)).toBeUndefined();
 });
 
 test('home growth: new anonymous measurement retains explicit advanced values after F5', async ({ page }) => {
-  const { frame } = await setup(page);
-  await frame.evaluate(() => clearAllData()); await expect(frame.locator('#vhomeGrowthExpand')).toBeEnabled();
+  const frame = await createFictionalAccount(page);
+  await startAnonymousMeasurement(frame);
+  await frame.locator('#sex').selectOption('M');
   for (const [id, value] of Object.entries({ age: '13', height: '158', weight: '46' })) await frame.locator('#' + id).fill(value);
+  await frame.locator('#weight').blur();
+  await expect(frame.locator('#vhomeGrowthExpand')).toBeVisible();
   const dialog = await show(frame);
   await field(await showClinical(dialog), 'advTesticularVolume').selectOption('lt4');
   await dialog.getByRole('tab', { name: 'Dane i pomiary', exact: true }).click();
@@ -595,7 +609,7 @@ for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844
 }
 
 test('home A2: native GH refuses an unseen measurement and invalidates an old owner before saving', async ({ page }) => {
-  const { frame, ids } = await setup(page, { gh: true }); await withGh(frame);
+  const { frame, otherId } = await setup(page, { gh: true, secondPatient: true }); await withGh(frame);
   const dialog = await show(frame); await (await ghAction(dialog)).click();
   await dialog.locator('#ghZWierszaDawka').fill('.8');
   await frame.evaluate(() => {
@@ -608,7 +622,7 @@ test('home A2: native GH refuses an unseen measurement and invalidates an old ow
   await frame.evaluate(next => {
     sessionStorage.setItem('vildaCurrentPatientId', next);
     document.querySelector('#vhomeGrowthDialog .vhome-dialog-apply').click();
-  }, ids.b);
+  }, otherId);
   await expect(dialog).toBeHidden();
   expect(await frame.evaluate(() => VildaPersistence.readModuleJSON('GH_THERAPY_POINTS', []).length)).toBe(1);
 });
@@ -847,26 +861,36 @@ test('home A2: shows the distinct earlier BMI warning beside the summary', async
 });
 
 test('home growth: the saved patient trajectory plots its own points without current-form context', async ({ page }) => {
-  const { frame } = await setup(page);
+  const payload = fictionalPatient({age: 12, height: 149, weight: 42});
+  payload.advanced.data.measurements = [{ageMonths: 132, height: 144, weight: 39}];
+  const { frame, id } = await setup(page, {payload});
+  const savedPatient = () => frame.evaluate(id => window.VildaVault.getPatient(id), id);
+  const original = await savedPatient();
+  // Keep the working measurement distinct from the two saved measurements.
+  await frame.locator('#weight').fill('46');
+  await frame.locator('#weight').blur();
+  await frame.waitForFunction(() => VildaPersistence.readMainSession()?.user?.weight === 46);
+  await frame.locator('#vhomeGabinetHeader').getByRole('tab', {name: 'Przegląd', exact: true}).click();
+  const card = frame.locator('#vhomePatientOverview');
+  const mobile = card.locator('select.vhome-b1-mobile-select');
+  if (await mobile.isVisible()) await mobile.selectOption('traj');
+  else await card.getByRole('tab', {name: 'Siatki centylowe', exact: true}).click();
+  const charts = card.locator('[role="tabpanel"][data-tab="traj"]');
+  const open = charts.getByRole('button', {name: 'Otwórz analizę trajektorii', exact: true});
+  await expect(open).toBeVisible();
+  // The preceding 42 → 46 kg edit also recalculates intake asynchronously.
+  // Compare both full snapshots after the working session has that result.
+  await expect.poll(() => frame.evaluate(() => {
+    const intake = window.VildaPersistence.readMainSession()?.intake;
+    return { weights: intake?.history?.map(point => point.weight), energy: intake?.estKcalPerDay };
+  })).toEqual({ weights: [39, 46], energy: 2332 });
   const before = await snapshot(frame);
-  const saved = await frame.evaluate(() => {
-    // The standalone Start fixture has no embedded Overview. Supply the
-    // saved centile panel's mounting slot without changing the active visit.
-    const overview = document.createElement('div');
-    overview.id = 'vhomePatientOverview';
-    overview.hidden = true;
-    document.body.appendChild(overview);
-    const centiles = document.createElement('div');
-    centiles.className = 'vhome-b1-centile';
-    overview.appendChild(centiles);
-    const model = VildaTrajectoryAnalysis.renderPatientPanel(centiles, { sex: 'M', source: 'OLAF', measurements: [
-      { ageMonths: 132, height: 144, weight: 39 },
-      { ageMonths: 144, height: 149, weight: 42 },
-    ] });
-    return { opened: VildaHomeGrowth.openTrajectory(centiles.querySelector('.vtap')), weights: model.points.map(point => point.weight) };
-  });
-  expect(saved).toEqual({ opened: true, weights: [39, 42] });
+  const savedWeights = await charts.locator('.vtap[data-vhome-trajectory]').evaluate(panel =>
+    JSON.parse(panel.dataset.vhomeTrajectory).points.map(point => point.weight));
+  expect(savedWeights).toEqual([39, 42]);
+  await open.click();
   const dialog = frame.locator('#vhomeGrowthDialog');
+  await expect(dialog).toBeVisible();
   const analysis = dialog.locator('#vhomeGrowthPanel-analysis');
   await expect(analysis.getByText('Trajektoria z zapisanych pomiarów w Karcie pacjenta', { exact: true })).toBeVisible();
   await analysis.locator('[data-growth-metric="weight"]').click();
@@ -877,15 +901,19 @@ test('home growth: the saved patient trajectory plots its own points without cur
   await expect(dialog.locator('[data-growth-document="report"]')).toBeDisabled();
   await dialog.getByRole('button', { name: /^(Anuluj|Zamknij)$/ }).click();
   expect(await snapshot(frame)).toEqual(before);
+  expect(await savedPatient()).toEqual(original);
+  await page.reload();
+  await readyForPatient(page, { pro: true });
+  await expect.poll(() => page.evaluate(() => window.VildaPersistence.readMainSession()?.intake)).toEqual(before.session.intake);
+  expect(await savedPatient()).toEqual(original);
 });
 
-// Component regressions use only the fictional vault created by setup. All
-// application modules, SSI validators, collectors and persistence remain real.
+// Exercise the component's first-allocation boundary directly after the
+// native Clear. Rapid intake explicitly starts a visit before its first edit.
 async function anonymousGrowthBase(frame) {
   await frame.evaluate(() => clearAllData());
+  await expect(frame.locator('#vhomeGabinetStart')).toBeVisible();
   await expect(frame.locator('#vhomeGrowthExpand')).toBeEnabled();
-  // Establish the existing native precondition before the controlled seed.
-  // This read-only setup proof is not retained or substituted for OPEN's scope.
   await frame.waitForFunction(() => VildaDataImportExport.getSaveReadiness().ready
     && !VildaDataImportExport.isMainSessionAutosavePaused()
     && VildaSaveStatusIndicator.getCurrentDecision().ready);
@@ -893,7 +921,7 @@ async function anonymousGrowthBase(frame) {
 }
 
 test('home growth regression: first anonymous native allocation retains the draft and a second visit invalidates it', async ({ page }) => {
-  const { frame } = await setup(page); await anonymousGrowthBase(frame);
+  const frame = await createFictionalAccount(page); await anonymousGrowthBase(frame);
   const dialog = frame.getByRole('dialog', { name: 'Zaawansowane obliczenia wzrostowe', exact: true });
   // Keep original OPEN, the native producer and the first validation in one
   // task. No native queued writer can allocate the visit before this actor.
@@ -935,7 +963,7 @@ test('home growth regression: first anonymous native allocation retains the draf
 });
 
 test('home growth regression: blank family and history cancel purely; immediate anonymous Apply persists the complete draft', async ({ page }) => {
-  const { frame } = await setup(page); await anonymousGrowthBase(frame);
+  const frame = await createFictionalAccount(page); await anonymousGrowthBase(frame);
   page.once('dialog', confirmation => confirmation.accept());
   // Isolate the pure UI actor from unrelated queued native derivation/autosave.
   // Use the same complete snapshot projection as snapshot(frame), without
@@ -1037,7 +1065,7 @@ test('home growth regression: blank family and history cancel purely; immediate 
 });
 
 test('home growth regression: clinical changes and native restore, choice or account boundaries reject the original draft', async ({ page }) => {
-  const { frame } = await setup(page);
+  const frame = await createFictionalAccount(page);
   for (const boundary of ['clinical-diff', 'vilda:state-restored', 'vilda:load-choice-applied', 'account-session-loss']) {
     await test.step(boundary, async () => {
       await anonymousGrowthBase(frame);

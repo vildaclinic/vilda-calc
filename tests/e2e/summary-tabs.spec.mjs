@@ -1,6 +1,7 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { writeFile } from 'node:fs/promises';
 import { createFictionalVault, fictionalPatient, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { openAnonymousForm, openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 
 // Real form, summary, reference models and chart controller. All records belong
 // to a new synthetic vault in this test's disposable browser profile.
@@ -82,6 +83,7 @@ async function chooseSource(page, source) {
 }
 
 async function fillDraft(page, { height = 155, weight = 44 } = {}) {
+  await openAnonymousForm(page);
   await page.locator('#sex').selectOption('F');
   await page.locator('#age').fill('12');
   await page.locator('#ageMonths').fill('0');
@@ -389,7 +391,7 @@ test('zapisany pacjent z jednym pomiarem: jeden punkt i brak sztucznego tempa wz
   await page.locator('#weight').blur();
   expect(await page.evaluate(async () => Boolean(await window.saveUserData()))).toBe(true);
   await expect(page.getByRole('tab', { name: 'Siatka centylowa', exact: true })).toHaveAttribute('aria-selected', 'true');
-  await expect(page.locator(PREVIEW)).toBeVisible();
+  await expect(page.locator(PREVIEW)).toBeVisible({ timeout: 30_000 });
   await expect.poll(() => page.evaluate(() => window.VildaCentileLivePanel.getState().status)).toBe('ready');
 
   await page.evaluate(() => window.clearAllData());
@@ -417,16 +419,15 @@ test('odtworzony starszy zapis nie pobiera późniejszych punktów, rodziców an
   ] });
   Object.assign(latest.advanced, { motherHeight: 170, fatherHeight: 190 });
   Object.assign(latest.advanced.data, { motherHeight: 170, fatherHeight: 190 });
-  const id = await page.evaluate(async ({ old, latest }) => {
+  const { id, previousVisit } = await page.evaluate(async ({ old, latest }) => {
     const first = await window.VildaVault.savePatient(old, { dedup: false });
     await window.VildaVault.savePatient(latest, { patientId: first.patientId, dedup: false });
-    return first.patientId;
+    const visits = await window.VildaVault.getPatientVisits(first.patientId);
+    return { id: first.patientId, previousVisit: visits.find(visit => visit.payload.user.height === 132)?.visitId };
   }, { old, latest });
-  await loadPatient(page, id, 'restore');
-  // Public import + restore APIs apply the selected historical payload while
-  // the real vault deliberately retains a newer head for the same patient.
-  await page.evaluate(payload => window.applyLoadedData(payload), old);
-  await page.evaluate(() => { window.confirm = () => true; window.restoreLoadedState(); });
+  expect(previousVisit).toBeTruthy();
+  await openPatientOverview(page, id);
+  await openVisitAnalysis(page, 'restore', previousVisit);
   await expect(page.locator('#height')).toHaveValue('132');
   await expect(page.locator('#age')).toHaveValue('10');
   await chart(page);
@@ -460,10 +461,11 @@ test('wiek w dniu odtwarzanego pomiaru dopuszcza siatkę dziecięcą, a dorosły
   await page.locator('#height').fill('165');
   await page.locator('#weight').fill('55');
   await page.locator('#weight').blur();
-  await expect(page.locator('#prevSummaryWrap')).toBeVisible();
+  const comparison = page.locator('#vhomeVisitComparison');
+  await expect(comparison).toBeVisible();
   await expect(page.getByRole('tab', { name: 'Siatka centylowa', exact: true })).toBeHidden();
   await expect(page.locator('#vildaCentileLiveMount')).toBeHidden();
-  await expect(page.locator('#prevSummaryWrap')).toContainText('BMI');
+  await expect(comparison.locator('[data-comparison-metric="bmi"]')).toContainText('BMI');
 });
 
 test('powłoka SPA: nowy pacjent przechodzi ze Start do DocPro, a pełna siatka otwiera się nad ramkami', async ({ page }) => {
@@ -471,7 +473,11 @@ test('powłoka SPA: nowy pacjent przechodzi ze Start do DocPro, a pełna siatka 
   await start.waitForFunction(() => window.VildaSummaryTabs && window.VildaProfessionalSummary);
   await fillDraft(start);
   await chart(start);
-  await start.evaluate(() => window.vildaPersistFlushNow({ force: true }));
+  await start.locator('#firstName').fill('Anna');
+  await start.locator('#lastName').fill('Testowa');
+  await start.getByRole('button', { name: 'Zapisz pacjenta', exact: true }).click();
+  await start.getByRole('button', { name: 'Otwórz kartę pacjenta', exact: true }).click();
+  await expect(start.locator('#vhomeGabinetHeader h1')).toHaveText('Anna Testowa');
   await page.evaluate(() => window.VildaShell.navigate('docpro'));
   const docpro = await shellFrame(page, 'DocPro');
   await readyForPatient(docpro);

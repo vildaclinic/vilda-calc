@@ -219,7 +219,15 @@
   function select(view, key) {
     if (!view || view.disposed || !view.tabs.some(function (tab) { return tab.dataset.tab === key; })) return;
     hideMenu(view, false); view.selected = key;
-    if (view.inline) view.inline.selected = key;
+    if (view.inline) {
+      if (view.inline.selected === 'lab' && key !== 'lab') view.inline.labView?.clearDescriptionNotice?.();
+      view.inline.selected = key;
+      const retainedTab = view.inline.refreshOtherTabs === 'lab' ? 'lab' : 'notes';
+      if (key !== retainedTab && view.inline.refreshOtherTabs) {
+        view.inline.refreshOtherTabs = false;
+        w.VildaHomePatient.refresh();
+      }
+    }
     view.tabs.forEach(function (tab) {
       var selected = tab.dataset.tab === key;
       tab.classList.toggle('vilda-patient-tab--active', selected);
@@ -733,6 +741,7 @@
     w.addEventListener('vilda:user-state-cleared', view.ownerChanged);
     if (w.VildaHomePatientNativeNote?.create) view.note = w.VildaHomePatientNativeNote.create({
       patientId: view.patientId, isCurrent: function () { return current(view); }, openNative: native.openNote,
+      registerBack: native.inline?.registerBack,
       compactPresentation: function () { return view.workspaceHeader && view.selected === 'notes'; },
       openPlan: function (destination) { if (current(view)) native.openPlan(destination); }, onDisposed: function () { resumeRefresh(view); }
     });
@@ -801,6 +810,7 @@
       destroy(active); return true;
     },
     deferRefresh: function () { if (!active || !current(active) || !blocked(active)) return false; active.deferred = true; return true; },
+    resumeDeferredInlineRefresh: function () { if (active?.inline) resumeRefresh(active); },
     close: function (force) { if (!active) return true; if (force) { var view = active; destroy(view); view.close(); return true; } return close(active); },
     isOpen: function () { return !!(active && current(active)); }
   });

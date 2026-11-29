@@ -2,6 +2,7 @@ import { expect, test } from '../support/test-czas.mjs';
 import {
   K10, K8, KONTYNUACJA_PO_Z, KURS_2, W7, Z9, docPro, komunikat, punkty, wizyta, wsteczny, zaloguj, zamknijKomunikat,
 } from '../support/gh-wznowienie.mjs';
+import { otworzPomiaryWzrostu, przyciskPunktuGh, wczytajWizyteWzrostowa } from '../support/gabinet-gh-wzrost.mjs';
 import { karta, tresc } from '../support/karta-leczenie.mjs';
 
 // P-GH-WZNOWIENIE, część 2 (decyzje właściciela 2026-11-20, W2; docs/clinical/ALGORITHMS.md) — komputer. Wpis
@@ -118,36 +119,19 @@ test('GW-E3: panel wiersza na Start po Zakończeniu — tylko „Włączenie lec
     const b = document.getElementById('consent-banner');
     if (b) b.remove();
   });
-  await page.fill('#lastName', 'Fikcyjny');
-  await page.fill('#firstName', 'Wznowiony');
-  await page.evaluate(() => {
-    const set = (id, v) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); };
-    set('age', '10'); set('ageMonths', '6'); set('sex', 'M'); set('height', '133'); set('weight', '28');
-    if (typeof window.update === 'function') window.update();
+  const name = 'Fikcyjny Wznowiony';
+  await wczytajWizyteWzrostowa(page, {
+    name, user: { lastName: 'Fikcyjny', firstName: 'Wznowiony', sex: 'M', age: 10, ageMonths: 6, height: 133, weight: 28, measuredAtISO: '2026-06-17' },
+    advanced: { name, data: { name, sex: 'M', currentAgeMonths: 126, currentHeight: 133, currentWeight: 28,
+      measurements: [{ ageMonths: 120, height: 130, weight: 27 }] } },
+    ghTherapyPoints: [W7, K8, Z9],
   });
-  await page.waitForSelector('#toggleAdvancedGrowth[data-vilda-advanced-growth-toggle-attached="true"]', { state: 'attached' });
-  await page.evaluate(() => {
-    const t = document.getElementById('toggleAdvancedGrowth');
-    const f = document.getElementById('advancedGrowthForm');
-    if (!(f && getComputedStyle(f).display !== 'none')) t.click();
-  });
-  await expect(page.locator('#advancedGrowthForm')).toBeVisible({ timeout: 10000 });
-  await page.waitForSelector('#advMeasurements .measure-row', { state: 'attached', timeout: 10000 });
-  await page.evaluate(() => {
-    const w = document.querySelector('#advMeasurements .measure-row');
-    const set = (sel, v) => { const e = w.querySelector(sel); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); };
-    set('.adv-age-years', '10'); set('.adv-age-months', '0'); set('.adv-height', '130'); set('.adv-weight', '27');
-    window.calculateGrowthAdvanced();
-  });
-  await page.evaluate((pts) => {
-    window.VildaPersistence.writeModuleJSON('GH_THERAPY_POINTS', pts, { force: true });
-    window.ghTherapyPoints = pts;
-  }, [W7, K8, Z9]);
   await page.evaluate(() => window.importTherapyPointsToAdvancedGrowth());
   await expect(page.locator('#advMeasurements .measure-row[data-gh-id]')).toHaveCount(3);
-
-  const reczny = page.locator('#advMeasurements .measure-row:not([data-gh-id])').first();
-  await reczny.locator('.gh-z-wiersza-btn').click();
+  const manualIndex = await page.locator('#advMeasurements .measure-row').evaluateAll(rows =>
+    rows.findIndex(row => !row.getAttribute('data-gh-id') && row.querySelector('.adv-height').value === '130'));
+  const dialog = await otworzPomiaryWzrostu(page);
+  await (await przyciskPunktuGh(dialog, manualIndex)).click();
   const panel = page.locator('#ghZWierszaPanel');
   await expect(panel).toBeVisible();
   await expect(panel.locator('input[value="start"]')).toBeEnabled();
@@ -156,7 +140,7 @@ test('GW-E3: panel wiersza na Start po Zakończeniu — tylko „Włączenie lec
   await expect(panel.locator('input[value="end"]')).toBeDisabled();
   await expect(panel.locator('label:has(input[value="continue"])')).toHaveAttribute('title', KONTYNUACJA_PO_Z);
   await page.fill('#ghZWierszaDawka', '0.8');
-  await page.click('#ghZWierszaZapisz');
+  await dialog.getByRole('button', { name: 'Zapisz punkt leczenia', exact: true }).click();
   await expect(page.locator('#ghZWierszaStatus')).toContainText('Zapisano punkt leczenia GH: Włączenie leczenia, 10 l. 0 mies.');
   const modul = await page.evaluate(() => window.VildaPersistence.readModuleJSON('GH_THERAPY_POINTS', []).map((p) => [p.type, p.ageYears, p.ageMonths]));
   expect(modul).toEqual([['start', 7, 0], ['continue', 8, 0], ['end', 9, 0], ['start', 10, 0]]);

@@ -664,11 +664,15 @@ function Sp_target(entry){
 function Sp_presentation(){
   var entry=l[c];if(entry)Sp_bind(entry);
   var view=Sp_current();if(!view)return null;
-  var clinical=c==="start"||c==="docpro"||c==="klirens",form=c==="start"||c==="docpro",ready=false,documentsPending=false,savingHandoff=false,state=view.state,title=view.title;
+  var clinical=c==="start"||c==="docpro"||c==="klirens",form=c==="start"||c==="docpro",ready=false,documentsPending=false,clearPending=false,savingHandoff=false,state=view.state,title=view.title;
   try{
     var frame=entry&&entry.frame,win=frame&&frame.contentWindow,api=win&&win.VildaSaveStatusIndicator;
     ready=!!(entry&&entry.loaded&&!entry.stale&&frame&&!frame.hidden&&frame.contentDocument===win.document&&!Gp5_obcy(win)&&
       api&&typeof api.isReadyForSharedReference==="function"&&api.isReadyForSharedReference());
+    // The clinical save reference can settle one paint before Start's Analysis
+    // form returns from its explicit loading screen. Keep Clear's presentation
+    // until that screen finishes. Its native action still checks the live form.
+    clearPending=clinical&&(!ready||c==="start"&&win.document.querySelector('[data-vhome-screen="loading"]'));
     var documents=win&&win.VildaPatientDocuments;
     documentsPending=!view.clearOnly&&form&&(!ready||!documents||typeof documents.getReadinessPhase==="function"&&documents.getReadinessPhase()==="preparing");
     savingHandoff=Sp_saveHandoff(view,win,api);
@@ -680,9 +684,9 @@ function Sp_presentation(){
       if(sourceApi&&typeof sourceApi._buildTitleAttr==="function")title=sourceApi._buildTitleAttr(state);
     }
   }catch{}
-  if(view.clearOnly)return clinical&&!ready?{state:null,title:"",save:null,documents:null,clear:view.clear}:null;
+  if(view.clearOnly)return clearPending?{state:null,title:"",save:null,documents:null,clear:view.clear}:null;
   return {state:!view.statusRetired&&(!clinical||!ready||savingHandoff)?state:null,title:title,
-    save:form&&!ready?view.save:null,documents:documentsPending?view.documents:null,clear:clinical&&!ready?view.clear:null};
+    save:form&&!ready?view.save:null,documents:documentsPending?view.documents:null,clear:clearPending?view.clear:null};
 }
 /* Menu actions follow the visible, ready form. Never retain an enabled Save
    from the previous pane while the next one is loading or is a different tool. */
@@ -767,7 +771,7 @@ function st(){
     var source=Sm_actionSource(id);
     if(!source){
       var reason=c==="start"||c==="docpro"?"Trwa przygotowywanie formularza.":"Zapis danych jest dostępny na stronie głównej i w DocPro.";
-      if(a.__VILDA_HOME_GABINET_PREVIEW__===true&&id==="saveDataBtnSidebar"&&c!=="start")reason="Zapis wizyty jest dostępny w Gabinecie.";
+      if(Sn_hasHomeNavigation()&&id==="saveDataBtnSidebar"&&c!=="start")reason="Zapis wizyty jest dostępny w Gabinecie.";
       button.setAttribute("aria-disabled","true");button.removeAttribute("disabled");
       button.setAttribute("data-tip",reason);button.setAttribute("title",reason);
       return;
@@ -1006,9 +1010,14 @@ function Sn_plainClick(event,anchor){
   var target=String(anchor.getAttribute("target")||"").toLowerCase();
   return !event.defaultPrevented&&(event.button==null||event.button===0)&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&!event.altKey&&!anchor.hasAttribute("download")&&(!target||target==="_self");
 }
+function Sn_keepChartAddress(request){
+  if(c==="start"&&request?.historyExit===a.location.href&&W()!==c)
+    a.history.pushState({shellView:c,shellNavId:++Sn_navSerial},"","#/"+c);
+}
 function Sn_cancelRequest(keep){
   if(!Sn_request||Sn_request===keep)return;
   if(Sn_request.timer)a.clearTimeout(Sn_request.timer);
+  Sn_keepChartAddress(Sn_request);
   if(Sn_request.resolve)Sn_request.resolve(false);
   Sn_request=null;
 }
@@ -1113,6 +1122,16 @@ function Sn_leaveRapid(route){
 }
 function Sn_historyEvent(){
   var route=W();
+  if(c==="start"&&route!==c&&Sn_request?.openingChart){
+    // The browser has already moved its history cursor. Keep Start's form
+    // active until it has finished restoring, then show that same entry.
+    var href=a.location.href,entry=a.history.state?.shellNavId;
+    Sn_request.historyExit=href;
+    Sn_request.leaveAfterRestore=function(){
+      if(a.location.href===href&&a.history.state?.shellNavId===entry)Sn_historyEvent();
+    };
+    return;
+  }
   if(!Sn_leaveRapid(route)){
     // Back/hash already changed the address. Retain the active, unsaved form.
     a.history.pushState({shellView:c,shellNavId:++Sn_navSerial},"","#/"+c);
@@ -1146,7 +1165,7 @@ function Sn_historyEvent(){
 // already requested path once on the matching pane, before its native boot.
 function Sn_initialPaneSrc(route){
   var normal=d[route].src;
-  if(!Sn_hasHomeNavigation())return normal;
+  if(a.__VILDA_HOME_GABINET_PREVIEW__!==true)return normal;
   try{
     var state=a.history.state;
     if(state?.shellView!==route||typeof state.homePreviewPaneTarget!=="string")return normal;
@@ -1159,8 +1178,8 @@ function Sn_initialPaneSrc(route){
   }catch{return normal}
 }
 function Sn_hasHomeNavigation(){
-  if(a.__VILDA_HOME_GABINET_PREVIEW__===true)return true;
-  try{return Gp_w("start")?.__VILDA_HOME_GABINET_PREVIEW__===true}catch{return false}
+  if(a.__VILDA_HOME_GABINET_PREVIEW__!==true)return false;
+  try{return !!(a.VildaProAccess?.hasAccess()||Gp_w("start")?.VildaHomeGabinet?.isAvailable?.())}catch{return false}
 }
 var Sn_homeDirectory=null,Sn_homeReturn=null;
 function Sn_forgetDirectory(){
@@ -1186,6 +1205,12 @@ function Sn_watchHomeDirectory(win){
   }};
   Sn_homeDirectory=directory;
   directory.doc.addEventListener("vilda:auth-hidden",directory.close);
+}
+function Sn_deferPatientCardReturn(leave){
+  // Closing the chart itself cancels its active patient load. Hold the whole
+  // breadcrumb action, including that close, until the chart has finished.
+  if(c!=="start"||!Sn_request?.openingChart||!Ut()||typeof leave!=="function")return false;
+  Sn_request.leaveAfterRestore=leave;return true;
 }
 function Sn_homeNotice(text){
   var win=Gp_w(c);
@@ -1220,7 +1245,7 @@ function Sn_homePatient(kind,id,options,ownSaveCurrent){
   var origin=c==="start"?b:c;
   Sn_cancelRequest();
   return new Promise(function(resolve){
-    var request={origin:origin,timer:0,elapsed:0,activationReady:false,resolve:resolve,homeSource:sourceRoute!=="start"?{route:sourceRoute,owner:owner}:null};
+    var request={origin:origin,timer:0,elapsed:0,activationReady:false,resolve:resolve,openingChart:!!ownSaveCurrent,homeSource:sourceRoute!=="start"?{route:sourceRoute,owner:owner}:null};
     Sn_request=request;
     function current(){
       return Sn_request===request&&Sp_sameAccount(a,owner)&&sourceCurrent()&&
@@ -1229,11 +1254,15 @@ function Sn_homePatient(kind,id,options,ownSaveCurrent){
     function finish(ok){
       if(Sn_request!==request)return;
       if(request.timer)a.clearTimeout(request.timer);
+      if(!ok)Sn_keepChartAddress(request);
       Sn_request=null;
       if(!ok&&origin&&sourceRoute!=="start"&&request.activationReady&&c==="start"){
-        if(Sp_sameAccount(a,owner))Ft();else{b=null;Sn_homeReturn=null}
+        if(!Sp_sameAccount(a,owner)){b=null;Sn_homeReturn=null}
+        else if(request.leaveAfterRestore)Sn_homeNotice("Nie udało się odtworzyć wizyty. Otwórz Kartę ponownie.");
+        else Ft();
       }
       resolve(ok);
+      if(ok&&request.leaveAfterRestore&&c==="start"&&Sp_sameAccount(a,owner))request.leaveAfterRestore();
     }
     function arrive(){
       if(!current()){finish(false);return}
@@ -1241,16 +1270,18 @@ function Sn_homePatient(kind,id,options,ownSaveCurrent){
       var win=mt(),pane=win&&Sw_capture(win),scope=win&&Sp_account(win);
       if(win&&scope&&scope.userId!==owner.userId){finish(false);return}
       var screen=win&&win.document.querySelector("[data-vhome-screen]");
-      // Reactivation restores the warm frame asynchronously. Opening a patient
-      // during that restore can mistake an existing visit for a new selection.
+      // Restoring a warm frame may unwind its previous dialog history. Open
+      // the directory only after that restore, just as for the selected chart.
       if(!pane||!scope||typeof win.VildaHomeGabinet?.openPatient!=="function"||!screen||
-        kind!=="list"&&(win.__vildaPersistRestoring||win.VildaDataImportExport?.isMainSessionRestorePending?.())){wait();return}
+        win.__vildaPersistRestoring||win.VildaDataImportExport?.isMainSessionRestorePending?.()){wait();return}
       var isCurrent=function(){return current()&&Sw_current(pane,win)&&Sp_sameAccount(win,scope)};
       if(!isCurrent()){finish(false);return}
       if(kind==="list"){
         if(sourceRoute!=="start")Sn_watchHomeDirectory(win);
         win.VildaAuthUI.showPatientsList();finish(true);return;
       }
+      // Before the native read begins another navigation can still cancel it.
+      if(request.origin&&options.intent!=="new")request.openingChart=true;
       Promise.resolve(win.VildaHomeGabinet.openPatient(id,{intent:options.intent==="new"?"new":"browse",
         section:options.section,restoreLatest:options.restoreLatest===true,focusNoteId:options.focusNoteId,onApply:options.onApply,isCurrent:isCurrent})).then(function(ok){
           finish(ok===true&&isCurrent());
@@ -1318,6 +1349,16 @@ function Nt(t,descriptor){Sn_quietClose(y(t),descriptor)}
 var labNavigationSequence=0;
 function P(t,e,href,request,options){
   t=y(t);
+  // A chart opened from a tool or its own save reads the visit on Start. The
+  // native restore briefly clears measurements before applying that snapshot.
+  // Keep the latest menu choice until the chart owns its complete form.
+  if(!request&&c==="start"&&t!==c&&Sn_request?.openingChart){
+    var generation=Sn_focusGeneration;
+    Sn_request.leaveAfterRestore=function(){
+      P(t,e,href,null,Object.assign({},options,{focusPane:!!options?.focusPane&&Sn_focusGeneration===generation}));
+    };
+    return;
+  }
   if(!Sn_leaveRapid(t))return;
   var labRequest=++labNavigationSequence;
   if(t==="lab"&&c==="start"){
@@ -1406,4 +1447,4 @@ function Ut(){
     b=null;Sn_homeReturn=null;Sn_forgetDirectory();
   }
   return b||null;
-}a.VildaShell={captureHomeVisitWriter:Sm_captureVisitWriter,captureDocumentationBinding:Sm_captureDocumentationBinding,captureActiveHomeDocumentationBinding:Sm_captureActiveHomeDocumentationBinding,getSidebarPresentation:Sp_presentation,canClearLockedSessionIdentity:Sw_identityCleanup,captureSessionWriter:Sw_capture,isSessionWriterCurrent:Sw_current,captureSessionWriterMessage:Sw_message,isSessionWriterMessageCurrent:Sw_messageCurrent,navigate:P,getCurrentRoute:function(){return c},returnFromSearchCalendar:Sn_returnFromSearchCalendar,reloadForAppUpdate:Su_reloadForAppUpdate,isAppUpdateReloadPending:Su_isAppUpdateReloadPending,isPatientDocumentsSourceCurrent:Dpd_isSourceCurrent,protokolPanelu:1,removeUserWaiting:Bkr_czekanieUsuwania,cancelPendingPaneFocus:Sn_cancelPaneFocus,show:w,reload:B,routes:d,claimHomeDirectory:Sn_claimHomeDirectory,hasHomePatientNavigation:Sn_hasHomeNavigation,openHomePatient:function(id,options){return Sn_homePatient("card",id,options)},openPatientsInStart:xt,openPatientCardInStart:Ht,keyForHref:O,returnFromPatientCard:Ft,peekPatientReturnRoute:Ut,ensureAuthHistory:Sn_ensureAuthHistory,releaseAuthHistory:Sn_releaseAuthHistory,isAuthHistoryCurrent:Sn_isAuthHistoryCurrent}})(window);
+}a.VildaShell={captureHomeVisitWriter:Sm_captureVisitWriter,captureDocumentationBinding:Sm_captureDocumentationBinding,captureActiveHomeDocumentationBinding:Sm_captureActiveHomeDocumentationBinding,getSidebarPresentation:Sp_presentation,canClearLockedSessionIdentity:Sw_identityCleanup,captureSessionWriter:Sw_capture,isSessionWriterCurrent:Sw_current,captureSessionWriterMessage:Sw_message,isSessionWriterMessageCurrent:Sw_messageCurrent,navigate:P,getCurrentRoute:function(){return c},returnFromSearchCalendar:Sn_returnFromSearchCalendar,reloadForAppUpdate:Su_reloadForAppUpdate,isAppUpdateReloadPending:Su_isAppUpdateReloadPending,isPatientDocumentsSourceCurrent:Dpd_isSourceCurrent,protokolPanelu:1,removeUserWaiting:Bkr_czekanieUsuwania,cancelPendingPaneFocus:Sn_cancelPaneFocus,show:w,reload:B,routes:d,claimHomeDirectory:Sn_claimHomeDirectory,hasHomePatientNavigation:Sn_hasHomeNavigation,openHomePatient:function(id,options){return Sn_homePatient("card",id,options)},openPatientsInStart:xt,openPatientCardInStart:Ht,keyForHref:O,returnFromPatientCard:Ft,deferPatientCardReturn:Sn_deferPatientCardReturn,peekPatientReturnRoute:Ut,ensureAuthHistory:Sn_ensureAuthHistory,releaseAuthHistory:Sn_releaseAuthHistory,isAuthHistoryCurrent:Sn_isAuthHistoryCurrent}})(window);

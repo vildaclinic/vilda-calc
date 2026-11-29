@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { otworzWizyteZPlanem } from '../support/gabinet-plan-pal.mjs';
 
 // P-DIETA-B5 (decyzje właściciela 2026-09-30) — PRAWDZIWA strona, dane FIKCYJNE. Pacjent z zespołem Downa w wieku
 // 19,0–19,99: o nadmiarze masy decyduje silnik BMI z populacją pacjenta (siatka DS do 20 lat), tak jak w 18,99 —
@@ -18,12 +19,16 @@ async function otworz(page) {
   await page.evaluate(() => { document.documentElement.classList.remove('vilda-auth-locked'); });
 }
 
-function policz(page, s) {
+async function policz(page, s) {
+  if (s.ds) {
+    await otworzWizyteZPlanem(page, { sex: s.sex, age: s.age, ageMonths: s.months, height: s.h, weight: s.w }, { downSyndrome: true });
+    await page.waitForFunction(() => window.VildaDsSource.getState().status === 'ready' && window.VildaDsSource.populacja() === 'DS');
+  }
   return page.evaluate(async (s) => {
     const norm = (v) => String(v == null ? '' : v).replace(/[\u00A0\u202F]/g, ' ').replace(/\s+/g, ' ').trim();
     const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v == null ? '' : String(v); };
     const flag = (id, on) => { const el = document.getElementById(id); if (el) el.checked = !!on; };
-    if (s.ds) window.VildaDsSource.zapamietaj({ clinical: { downSyndrome: true } }); else window.VildaDsSource.zapomnij();
+    if (!s.ds) window.VildaDsSource.zapomnij();
     const tgl = document.getElementById('resultsModeToggle');
     if (tgl && !tgl.checked) { tgl.checked = true; tgl.dispatchEvent(new Event('change', { bubbles: true })); }
     window.professionalMode = true; window.__vildaPlanPalTouched = false; window.__vildaDietStrategyTouched = false; window.__vildaDietGoalChoice = null;
@@ -53,7 +58,7 @@ function policz(page, s) {
 
 test.describe('P-DIETA-B5 — zespół Downa 19,0–19,99: ocena BMI z siatki DS także na ścieżce dorosłej planu', () => {
   test('dz. z DS 19;3, 150 cm / 68 kg (BMI 30,2, ok. 50. centyla DS): bez planu redukcji, karta „Strategia” ukryta, zdanie o siatce DS', async ({ page }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(180_000);
     await otworz(page);
     const r = await policz(page, { ds: true, sex: 'F', age: 19, months: 3, w: 68, h: 150 });
     expect(r.text).toContain('BMI wynosi 30,2 i według siatki dla zespołu Downa (stosowanej do 20. roku życia) mieści się w zakresie prawidłowym.');
@@ -67,7 +72,7 @@ test.describe('P-DIETA-B5 — zespół Downa 19,0–19,99: ocena BMI z siatki DS
   });
 
   test('dz. z DS 19;3, 150 cm / 88 kg (nadwaga wg siatki DS): cel 85. centyl DS w zaleceniach, „Drodze do normy” i planie PDF — bez drabinki dorosłego', async ({ page }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(180_000);
     await otworz(page);
     const r = await policz(page, { ds: true, sex: 'F', age: 19, months: 3, w: 88, h: 150 });
     expect(r.text).toContain('BMI wynosi 39,1 (nadwaga wg siatki dla zespołu Downa). Do 20. roku życia BMI ocenia się według siatki dla zespołu Downa; do zejścia poniżej jej 85. centyla potrzebna byłaby redukcja masy ciała o ok. 1,8 kg – odpowiada to masie ok. 86,2 kg.');

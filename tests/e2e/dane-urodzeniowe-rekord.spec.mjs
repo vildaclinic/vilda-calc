@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { createFictionalVault, fictionalPatient, loadPatient } from '../support/centile-live-fixture.mjs';
 
 // Dane urodzeniowe w rekordzie pacjenta.
 //
@@ -125,4 +126,29 @@ test('docpro.html: „Wyczyść dane urodzeniowe" usuwa je z rekordu, resztę pa
   // Kontrola negatywna: przycisk nie jest „wyczyść wszystko".
   expect(po.wzrost, 'reszta rekordu nietknięta').toBe(86);
   expect(po.plec).toBe('M');
+});
+
+test('konto podstawowe odczytuje skorygowaną masę urodzeniową z kartoteki i zmienia źródło przy wyborze innej osoby', async ({page}) => {
+  test.setTimeout(180_000);
+  const {ids} = await createFictionalVault(page, {pro:false});
+  const payload = fictionalPatient({firstName:'FikcyjnaAda', sex:'F', age:12, height:145, weight:35});
+  payload.perinatal = {gestationalWeeks:34, gestationalDays:2, birthWeightG:1650};
+  const patientId = await page.evaluate(async data => {
+    const vault = window.VildaVault;
+    const {patientId} = await vault.savePatient(data, {dedup:false});
+    const {profile} = await vault.getPatient(patientId);
+    const corrected = structuredClone(profile.data);
+    corrected.perinatal.birthWeightG = 1800;
+    await vault.savePatientProfile({patientId, expectedRevisionId:profile.revisionId, data:corrected});
+    return patientId;
+  }, payload);
+  await loadPatient(page, patientId, 'restore');
+  await expect.poll(() => page.evaluate(() => window.VildaPerinatalSource.zKartyPacjenta())).toMatchObject({
+    weeks:'34', days:'2', weight:'1800', sex:'female',
+  });
+  await loadPatient(page, ids.b, 'restore');
+  await expect.poll(() => page.evaluate(() => window.VildaPerinatalSource.zKartyPacjenta())).toBeNull();
+  const saved = await page.evaluate(id => window.VildaVault.getPatient(id), patientId);
+  expect(saved.profile.data.perinatal.birthWeightG).toBe(1800);
+  expect(saved.snapshots.map(row => row.payload.perinatal.birthWeightG)).toEqual([1650]);
 });

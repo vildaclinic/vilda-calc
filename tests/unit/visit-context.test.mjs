@@ -288,6 +288,28 @@ describe('persistent working encounter context', () => {
     } finally { vi.useRealTimers(); }
   });
 
+  it('ties anonymous JSON Save to one real file, current document and unlocked vault', () => {
+    const h = environment({importer:true, homePreview:true});
+    const api = h.win.VildaDataImportExport;
+    const data = source();
+    data.visit = h.api.create({patientId, clinicalDateISO:data.user.measuredAtISO});
+    api.applyLoadedData(data);
+    expect(api.isCurrentAnonymousFile()).toBe(false);
+    importFile(h, data);
+    expect(api.isCurrentAnonymousFile()).toBe(true);
+    expect(h.win.lastLoadedData.visit.patientId).toBeNull();
+    expect(environment({importer:true, homePreview:true, storage:h.storage}).win.VildaDataImportExport.isCurrentAnonymousFile()).toBe(false);
+    h.storage.set('vildaCurrentPatientId', patientId);
+    expect(api.isCurrentAnonymousFile()).toBe(false);
+    h.storage.delete('vildaCurrentPatientId');
+    h.rotateSession();
+    expect(api.isCurrentAnonymousFile()).toBe(false);
+    importFile(h, data);
+    expect(api.isCurrentAnonymousFile()).toBe(true);
+    api.applyLoadedData(data);
+    expect(api.isCurrentAnonymousFile()).toBe(false);
+  });
+
   it('native blank form with default zero months does not allocate a phantom visit', () => {
     const h = environment({ importer: true });
     for (const field of h.fields.values()) field.value = '';

@@ -445,6 +445,19 @@ function normalizeStatusInputs(value){
     var rows=section&&section.data&&section.data.measurements;
     if(Array.isArray(rows))rows.forEach(function(row){var key=statusMeasurementKey(row);if(key!==null)mirrors.add(key)});
   });
+  // An adult form can omit both growth tables. The verified source visit still
+  // identifies the complete set paired into an intake archive it never had.
+  var history=intake.history;
+  if(history.length&&!mirrors.size&&core.visit&&n.VildaHomeEncounter?.inheritedIntakeForVisit){
+    var source=n.VildaHomeEncounter.inheritedIntakeForVisit(core.visit);
+    if(source){
+      var inherited=new Set(source.map(statusMeasurementKey).filter(Boolean));
+      var live=history.map(statusMeasurementKey);
+      if(live.length===inherited.size&&new Set(live).size===live.length&&live.every(key=>inherited.has(key))){
+        mirrors=inherited;
+      }
+    }
+  }
   intake.history=intake.history.filter(function(row){
     var key=statusMeasurementKey(row);
     if(key===null||!mirrors.has(key))return true;
@@ -478,15 +491,51 @@ function normalizeStatusAutomaticDiet(value){
   var plan=value&&value.core&&value.core.plan;
   if(plan&&typeof plan==="object"&&!Array.isArray(plan)&&!(plan.dietaWybrana===true&&plan.dietLevel))delete plan.dietLevel;
 }
-// collectAdvancedMeasurements/basic history dokładają pozycję w DOM.
-// Pomijamy wyłącznie indeks liczbowy dokładnie zgodny z pozycją w tablicy.
+// Historia wzrostu przechowuje pozycje wierszy. W tabeli zaawansowanej
+// poprzedzające punkty GH przesuwają wyświetlaną pozycję ręcznego pomiaru.
+function displayedManualGrowthRows(){
+  var container=n.document?.getElementById?.("advMeasurements");
+  if(!container||typeof container.querySelectorAll!=="function")return [];
+  var manual=[];
+  Array.from(container.querySelectorAll(".measure-row")).forEach(function(element,position){
+    if(!element.getAttribute("data-gh-id")&&element.getAttribute("data-gh-sync")!=="true")manual.push({element:element,position:position});
+  });
+  return manual;
+}
+function matchesDisplayedGrowthRow(row,displayed){
+  if(!displayed||displayed.position!==row.domIndex)return false;
+  var element=displayed.element;
+  var years=statusNumber(element.querySelector(".adv-age-years")?.value),months=statusNumber(element.querySelector(".adv-age-months")?.value);
+  if(years===null&&months===null)return false;
+  var key=statusMeasurementKey(row);
+  return key!==null&&key===statusMeasurementKey({ageMonths:(years||0)*12+(months||0),
+    height:element.querySelector(".adv-height")?.value,weight:element.querySelector(".adv-weight")?.value});
+}
 function normalizeStatusMeasurementUi(value){
-  var core=value&&value.core;
+  var core=value&&value.core,user=core&&core.user||{};
+  var age=Number.isFinite(user.age)&&(user.ageMonths==null||Number.isFinite(user.ageMonths))?user.age*12+(user.ageMonths||0):null;
+  var hasCurrent=age!==null&&Number.isFinite(user.height)&&user.height>0&&Number.isFinite(user.weight)&&user.weight>0;
+  var displayed;
   [core&&core.advanced,core&&core.growthBasic].forEach(function(section){
     var rows=section&&section.data&&section.data.measurements;
     if(!Array.isArray(rows))return;
-    rows.forEach(function(row,index){
-      if(row&&typeof row==="object"&&!Array.isArray(row)&&typeof row.domIndex==="number"&&row.domIndex===index)delete row.domIndex;
+    section.data.measurements=rows.filter(function(row,index){
+      if(!row||typeof row!=="object"||Array.isArray(row))return true;
+      // The data collector omits GH projections from the saved list. Its DOM index
+      // still includes them. Only ignore that offset for the actual matching row.
+      if(row.domIndex===index)delete row.domIndex;
+      else if(section===core.advanced&&Number.isSafeInteger(row.domIndex)&&row.domIndex>index){
+        if(!displayed)displayed=displayedManualGrowthRows();
+        if(matchesDisplayedGrowthRow(row,displayed[index]))delete row.domIndex;
+      }
+      // The native save omits the current point from both growth histories.
+      // Keep any independent measurement or meaningful annotation in the fingerprint.
+      if(!hasCurrent||row.height!==user.height||row.weight!==user.weight||row.ageMonths!=null&&!Number.isFinite(row.ageMonths))return true;
+      var months=Number.isFinite(row.ageMonths)?row.ageMonths:Number.isFinite(row.ageYears)?Math.round(row.ageYears*12):null;
+      if(months!==age||row.ageYears!=null&&(!Number.isFinite(row.ageYears)||Math.round(row.ageYears*12)!==age))return true;
+      return Object.keys(row).some(function(key){
+        return !["ageMonths","ageYears","height","weight"].includes(key)&&M(row[key])!==undefined;
+      });
     });
   });
 }

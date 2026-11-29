@@ -50,13 +50,14 @@ async function mainPatient(page, { sex = 'M', days = 90, months = 3, ga = 40 } =
     const payload = { name: user.name, user, puberty: {}, ...(ga === null ? {} : { perinatal: { gestationalWeeks: ga, gestationalDays: 0 } }) };
     const saved = await window.VildaVault.savePatient(payload, { dedup: false });
     const record = await window.VildaVault.getPatient(saved.patientId);
+    await window.VildaDataImportExport.whenInitialMainSessionRestoreSettled();
     window.applyLoadedData(record.snapshots[0].payload);
     document.dispatchEvent(new CustomEvent('vilda:patient-loaded', { detail: {
       patientId: saved.patientId, savedAtISO: record.snapshots[0].savedAtISO, snapshotCount: 1, source: 'pick',
     } }));
     return saved.patientId;
   }, { sex, months, ga });
-  await expect(page.locator('#vildaLcmNew')).toBeVisible();
+  await expect(page.locator('#vildaLcmNew')).toBeVisible({ timeout: 20_000 });
   await page.locator('#vildaLcmNew').click();
   await expect(page.locator('#vildaLoadChoiceModal')).toHaveCount(0);
   if (days !== null) {

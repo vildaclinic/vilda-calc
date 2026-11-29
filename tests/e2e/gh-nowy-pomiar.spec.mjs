@@ -1,4 +1,7 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { readyForPatient } from '../support/centile-live-fixture.mjs';
+import { openAnonymousForm, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
+import { otworzPomiaryWzrostu } from '../support/gabinet-gh-wzrost.mjs';
 
 // P-GH-NOWY-POMIAR (2026-10-01). Typowa wizyta: lekarz wpisuje bieżący pomiar i robi z niego punkt terapii GH,
 // zapisuje pacjenta, a na następnej wizycie wczytuje go i wybiera „Nowy pomiar”.
@@ -62,85 +65,56 @@ async function wizytaPierwsza(page, punkty) {
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
-  await page.waitForFunction(() => Boolean(window.VildaProAccess));
-  // Fikstura bada historię pomiarów w trybie profesjonalnym. Samo usunięcie
-  // disabled z przycisku nie włącza tego trybu: kolejna aktualizacja dostępu
-  // ponownie ukrywa formularz, powodując wyścig jeszcze przed pomiarem GH.
-  await page.evaluate(() => {
-    window.VildaProAccess.hasAccess = () => true;
-    document.dispatchEvent(new CustomEvent('vildaProAccessChanged', { detail: { plan: 'pro' } }));
-    const tryb = document.getElementById('resultsModeToggle');
-    if (!tryb.checked) {
-      tryb.checked = true;
-      tryb.dispatchEvent(new Event('change', { bubbles: true }));
-    }
-  });
-  await expect(page.locator('#resultsModeToggle')).toBeChecked();
-
-  await page.fill('#lastName', 'Probna');
-  await page.fill('#firstName', 'Alicja');
+  await readyForPatient(page);
+  await openAnonymousForm(page);
+  await page.locator('#lastName').fill('Probna');
+  await page.locator('#firstName').fill('Alicja');
   await ustawPola(page, { age: '13', ageMonths: '1', sex: 'F', height: '139.9', weight: '45' });
-  await page.waitForSelector('#toggleAdvancedGrowth[data-vilda-advanced-growth-toggle-attached="true"]', { state: 'attached' });
-  await expect(page.locator('#toggleAdvancedGrowth')).toBeEnabled();
-  if (!await page.locator('#advancedGrowthForm').isVisible()) await page.locator('#toggleAdvancedGrowth').click();
-  await expect(page.locator('#advancedGrowthForm')).toBeVisible({ timeout: 10000 });
-  await page.waitForSelector('#advMeasurements .measure-row', { state: 'attached', timeout: 10000 });
-  await page.evaluate(() => {
-    const w = document.querySelector('#advMeasurements .measure-row');
-    const set = (sel, v) => {
-      const e = w.querySelector(sel);
-      e.value = v;
-      e.dispatchEvent(new Event('input', { bubbles: true }));
-      e.dispatchEvent(new Event('change', { bubbles: true }));
-    };
-    set('.adv-age-years', '11'); set('.adv-age-months', '0'); set('.adv-height', '123.9'); set('.adv-weight', '35');
-    window.calculateGrowthAdvanced();
-  });
-  // Punkt terapii wchodzi tak, jak wprowadza go monitor leczenia GH.
-  await page.evaluate((p) => {
-    window.VildaPersistence.writeModuleJSON('GH_THERAPY_POINTS', p, { force: true });
-    window.ghTherapyPoints = p;
+  const dialog = await otworzPomiaryWzrostu(page);
+  await dialog.getByRole('button', { name: '+ Dodaj pomiar', exact: true }).click();
+  const row = dialog.locator('[data-growth-row^="new-"]').last();
+  for (const [i, value] of ['11', '0', '123.9', '35'].entries()) {
+    await row.locator(`[data-growth-history-field="${i}"]`).fill(value);
+  }
+  await dialog.getByRole('button', { name: 'Zastosuj dane', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await page.evaluate(points => {
+    window.VildaGhPunkty.zapisz(points);
+    return window.importTherapyPointsToAdvancedGrowth();
   }, punkty);
-  await page.evaluate(() => window.importTherapyPointsToAdvancedGrowth());
-  await page.locator('#saveDataBtnSidebar').click();
-  let pid = null;
-  await expect.poll(async () => {
-    pid = await page.evaluate(async () => {
-      const l = await window.VildaVault.listPatients();
-      return Array.isArray(l) && l.length === 1 && l[0] ? l[0].patientId : null;
-    });
-    return Boolean(pid);
-  }, { message: 'sejf ma dokładnie jednego zapisanego pacjenta' }).toBe(true);
-  return pid;
+  await page.getByRole('button', { name: 'Zapisz pacjenta', exact: true }).click();
+  const receipt = page.locator('[data-rapid-receipt]');
+  await expect(receipt).toContainText('Utworzono kartotekę i zapisano pierwszą wizytę.');
+  const patients = await page.evaluate(async () => (await window.VildaVault.listPatients()).map(p => p.patientId));
+  expect(patients).toHaveLength(1);
+  const [id] = patients;
+  await receipt.getByRole('button', { name: 'Otwórz kartę pacjenta', exact: true }).click();
+  await expect(page.locator('#vhomePatientOverview > .vilda-auth-card')).toBeVisible({ timeout: 45000 });
+  await expect(page.locator('#vhomeGabinetHeader')).toContainText('Alicja');
+  expect(await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(id);
+  expect(await page.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshotCount, id)).toBe(1);
+  return id;
 }
 
 async function nowyPomiar(page, pid) {
-  await page.evaluate(() => window.clearAllData());
-  // „Wyczyść” kończy pracę zadaniem odroczonym setTimeout(0): powiadamia pola o zmianie, a to czyści kartę
-  // spożycia (resetIntakeCard). W przeglądarce zadanie wykonuje się, zanim lekarz zdąży cokolwiek kliknąć.
-  // Zegar testowy (test-czas.mjs) pod obciążeniem opóźnia timery o sekundy; spóźnione czyszczenie kasowało
-  // wtedy wiersze historii w karcie spożycia już PO wczytaniu pacjenta (pełna regresja PR #1100, odłamek 6/8;
-  // na `audyt` to samo przy spowolnieniu procesora ×4). Kolejny timer 0 ms stoi w kolejce za tamtym.
-  await page.evaluate(() => new Promise((gotowe) => { setTimeout(gotowe, 0); }));
-  await page.evaluate((id) => window.VildaAuthUI.showPatientCard(id, (r) => { if (r) window.applyLoadedData(r); }, null), pid);
-  await expect.poll(() => page.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().ready)).toBe(true);
-  await page.getByRole('button', { name: 'Wczytaj tego pacjenta' }).click();
-  await expect(page.locator('#vildaLoadChoiceModal')).toBeVisible();
-  await page.locator('#vildaLcmNew').click();
-  await expect(page.locator('#vildaLoadChoiceModal')).toHaveCount(0);
+  expect(await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(pid);
+  await openVisitAnalysis(page, 'new');
+  await expect(page.locator('#height')).toHaveValue('');
+  await expect(page.locator('#weight')).toHaveValue('');
 }
 
 const historiaZapisu = (page, pid) => page.evaluate(async (id) => {
   const p = await window.VildaVault.getPatient(id);
   const pl = p && p.snapshots && p.snapshots[0] && p.snapshots[0].payload;
   return {
+    visitId: pl.visit?.visitId,
     advanced: (pl.advanced.data.measurements || []).map((m) => `${m.ageMonths}m ${m.height}`),
     punkty: (pl.ghTherapyPoints || []).map((q) => `${q.ageYears}/${q.ageMonths} ${q.height}`),
   };
 }, pid);
 
 test('A: „Nowy pomiar” po wizycie z punktem z bieżącego pomiaru — w historii jeden wiersz punktu, bez kopii ręcznej, także w zapisie i po F5', async ({ page }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(240_000);
   const pid = await wizytaPierwsza(page, [PUNKT]);
   await nowyPomiar(page, pid);
 
@@ -153,12 +127,15 @@ test('A: „Nowy pomiar” po wizycie z punktem z bieżącego pomiaru — w hist
   // Wizyta 2: nowy bieżący pomiar; tempo liczy się z punktu sprzed 6 miesięcy.
   await ustawPola(page, { age: '13', ageMonths: '7', height: '144.7', weight: '47.2' });
   await expect.poll(() => page.evaluate(() => Number(window.advancedGrowthData && window.advancedGrowthData.growthVelocityGapM)), { timeout: 15000 }).toBe(6);
-  await page.locator('#saveDataBtnSidebar').click();
+  const visit = await page.evaluate(id => window.VildaHomeEncounter.state(id).visitId, pid);
+  await page.locator('#vhomeGabinetHeader').getByRole('button', { name: 'Zapisz wizytę', exact: true }).click();
+  await expect.poll(() => historiaZapisu(page, pid).then(h => h.visitId)).toBe(visit);
   await expect.poll(() => historiaZapisu(page, pid).then((h) => h.advanced), { timeout: 15000 }).toEqual(['132m 123.9']);
   expect((await historiaZapisu(page, pid)).punkty).toEqual(['13/1 139.9']);
 
   await page.reload({ waitUntil: 'load' });
-  await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
+  await readyForPatient(page);
+  expect(await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(pid);
   await expect.poll(() => wiersze(page), { timeout: 20000 }).toEqual(historia);
 });
 

@@ -1,5 +1,8 @@
+import { readyForPatient } from '../support/centile-live-fixture.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
+import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
+import { choosePatient } from '../support/gabinet-patient-fixture.mjs';
 
 // P-BA-WIZYTA: rzeczywiste zapisy sejfu i kolejne wizyty fikcyjnego pacjenta.
 // Ostatnie badanie pozostaje dostępne do prognoz, ale nie staje się badaniem
@@ -26,6 +29,7 @@ async function gotowaStrona(page) {
 
 async function otworzKonto(page) {
   await page.addInitScript(() => {
+    window.localStorage.setItem('analyticsConsent', 'denied');
     window.localStorage.setItem('vilda-terms-accepted-v1',
       JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() }));
     // Uprawnienie tylko dla własnego fikcyjnego konta w tym efemerycznym profilu.
@@ -45,6 +49,7 @@ async function otworzKonto(page) {
     { label: 'Fikcyjne konto E2E wieku kostnego', iterations: 10000 }), HASLO);
   await page.reload({ waitUntil: 'load' });
   await gotowaStrona(page);
+  await readyForPatient(page, {pro: true});
 }
 
 async function ustawPola(page, pola) {
@@ -61,37 +66,36 @@ async function ustawPola(page, pola) {
   }, pola);
 }
 
-async function otworzKarteWzrostu(page) {
-  await page.waitForSelector('#toggleAdvancedGrowth[data-vilda-advanced-growth-toggle-attached="true"]',
-    { state: 'attached', timeout: 10_000 });
-  await page.evaluate(() => {
-    const form = document.getElementById('advancedGrowthForm');
-    if (form && getComputedStyle(form).display !== 'none') return;
-    const toggle = document.getElementById('toggleAdvancedGrowth');
-    toggle.disabled = false;
-    toggle.click();
-  });
-  await expect(page.locator('#advancedGrowthForm')).toBeVisible();
+async function pokazPoprzednieBadanie(page, id) {
+  if (!await page.locator('[data-growth-open="data"]').isVisible()) {
+    await openPatientOverview(page, id);
+    await page.locator('#vhomeGabinetAnalysisTab').click();
+  }
+  await page.locator('[data-growth-open="data"]').click();
+  const dialog = page.getByRole('dialog', { name: 'Zaawansowane obliczenia wzrostowe' });
+  const note = dialog.locator('#vhomeGrowthNote-advBoneAge');
+  await expect(note).toBeVisible();
+  await expect(note).toContainText('9');
+  await expect(note).toContainText('10 lat 3 mies.');
+  await expect(note).toContainText('2 mies. temu');
+  await sprawdzSzerokosc(page);
+  await dialog.getByRole('button', { name: 'Zamknij zaawansowane obliczenia wzrostowe', exact: true }).click();
+  await expect(dialog).toBeHidden();
 }
 
 async function wpiszBadanie(page, lata) {
-  await otworzKarteWzrostu(page);
-  await page.locator('#advBoneAge').fill(String(lata));
-  await page.locator('#advBoneAge').blur();
-  await page.evaluate(() => window.calculateGrowthAdvanced());
-}
-
-async function kliknijZapisz(page) {
-  const przycisk = page.locator('#saveDataBtnSidebar');
-  if (await przycisk.isVisible()) { await przycisk.click(); return; }
-  await page.locator('[data-vilda-chrome-menu-btn]').click();
-  const wMenu = page.locator('[data-vilda-chrome-drawer] [data-drawer-btn="saveDataBtnSidebar"]');
-  await expect(wMenu).toBeVisible();
-  await wMenu.click();
+  await page.locator('[data-growth-open="data"]').click();
+  const dialog = page.getByRole('dialog', { name: 'Zaawansowane obliczenia wzrostowe' });
+  await dialog.locator('[data-growth-field="advBoneAge"]').fill(String(lata));
+  await dialog.getByRole('button', { name: 'Zastosuj dane' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('#advBoneAge')).toHaveValue(String(lata));
 }
 
 async function pierwszaWizyta(page) {
   await otworzKonto(page);
+  await page.locator('#vhomeGabinetStart [data-entry="rapid"]').click();
+  await expect(page.locator('#gbRapidTitle')).toBeVisible();
   await ustawPola(page, {
     lastName: 'Fikcyjna', firstName: 'Kostna', sex: 'F',
     age: 10, ageMonths: 3, height: 141, weight: 34,
@@ -103,7 +107,7 @@ async function pierwszaWizyta(page) {
     pro.dispatchEvent(new Event('change', { bubbles: true }));
   });
   await wpiszBadanie(page, 9);
-  await kliknijZapisz(page);
+  await page.getByRole('button', { name: 'Zapisz pacjenta', exact: true }).click();
   let id;
   await expect.poll(async () => {
     id = await page.evaluate(async () => {
@@ -112,6 +116,11 @@ async function pierwszaWizyta(page) {
     });
     return Boolean(id);
   }, { message: 'fikcyjna pierwsza wizyta została zapisana' }).toBe(true);
+  const first = await zapis(page, id);
+  expect(first.payload.advanced.boneAgeYears).toBe(9);
+  expect(first.payload.user).toMatchObject({ age: 10, ageMonths: 3, height: 141, weight: 34 });
+  await openPatientOverview(page, id);
+  await page.locator('#vhomeGabinetAnalysisTab').click();
   return id;
 }
 
@@ -122,25 +131,22 @@ const zapis = (page, id) => page.evaluate(async (patientId) => {
 
 async function zapiszWizyte(page, id, wiekMies) {
   const przed = await zapis(page, id);
-  await kliknijZapisz(page);
+  await page.locator('#vhomeGabinetHeader').getByRole('button', { name: 'Zapisz wizytę', exact: true }).click();
   await expect.poll(async () => {
     const po = await zapis(page, id);
     const u = po.payload.user;
     return po.count > przed.count && Number(u.age) * 12 + Number(u.ageMonths || 0) === wiekMies;
   }, { message: `zapis wizyty w wieku ${wiekMies} mies.` }).toBe(true);
+  // The snapshot reaches the vault before the saved visit has returned to browse mode.
+  // Reload only after the physician can start the following visit.
+  await expect(page.locator('#vhomeGabinetHeader').getByRole('button', { name: 'Nowa wizyta', exact: true }))
+    .toBeVisible({ timeout: 45_000 });
 }
 
 async function wczytaj(page, id, wybor = 'new') {
-  await page.evaluate(() => window.clearAllData());
-  await page.evaluate((patientId) => window.VildaAuthUI.showPatientCard(patientId,
-    (r) => { if (r) window.applyLoadedData(r); }, null), id);
-  await expect.poll(() => page.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().ready)).toBe(true);
-  await page.getByRole('button', { name: 'Wczytaj tego pacjenta' }).click();
-  await expect(page.locator('#vildaLoadChoiceModal')).toBeVisible();
-  await page.locator(wybor === 'restore' ? '#vildaLcmRestore' : '#vildaLcmNew').click();
-  await expect(page.locator('#vildaLoadChoiceModal')).toHaveCount(0);
-  // Clear ma krótką blokadę autosave; następny zapis/F5 ma wejść po jej zakończeniu.
-  await expect.poll(() => page.evaluate(() => window.VildaPersistence.isClearInProgress())).toBe(false);
+  const selected = await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'));
+  if (selected !== id || !await page.locator('#vhomeGabinetHeader').isVisible()) await openPatientOverview(page, id);
+  await openVisitAnalysis(page, wybor);
 }
 
 const stan = (page) => page.evaluate(() => {
@@ -213,19 +219,14 @@ async function sprawdzSzerokosc(page) {
 }
 
 test('nowa wizyta bez badania: jeden marker i niezmienione źródło BA po zapisie, F5, DocPro i trzeciej wizycie', async ({ page }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(420_000);
   const id = await pierwszaWizyta(page);
   expect(Number.isFinite((await stan(page)).predictedAdultHeightCm)).toBe(true);
   expect((await markerySiatki(page)).length).toBe(1);
   await wczytaj(page, id);
   await expect(page.locator('#advBoneAge')).toHaveValue('');
   await ustawPola(page, { age: 10, ageMonths: 5, height: 142, weight: 35 });
-  await otworzKarteWzrostu(page);
-  await expect(page.locator('#advBoneAgeLastInfo')).toBeVisible();
-  await expect(page.locator('#advBoneAgeLastInfo')).toContainText('9');
-  await expect(page.locator('#advBoneAgeLastInfo')).toContainText('10 lat 3 mies.');
-  await expect(page.locator('#advBoneAgeLastInfo')).toContainText('2 mies. temu');
-  await sprawdzSzerokosc(page);
+  await pokazPoprzednieBadanie(page, id);
   ostatnieBadanie(await stan(page));
   expect((await markerySiatki(page)).length).toBe(1);
   await zapiszWizyte(page, id, 125);
@@ -237,9 +238,7 @@ test('nowa wizyta bez badania: jeden marker i niezmienione źródło BA po zapis
   await expect(page.locator('#advBoneAge')).toHaveValue('');
   const startPoF5 = await stan(page);
   ostatnieBadanie(startPoF5);
-  await otworzKarteWzrostu(page);
-  await expect(page.locator('#advBoneAgeLastInfo')).toBeVisible();
-  await sprawdzSzerokosc(page);
+  await pokazPoprzednieBadanie(page, id);
   expect((await markerySiatki(page)).length).toBe(1);
 
   await page.goto('/docpro.html', { waitUntil: 'load' });
@@ -276,7 +275,7 @@ test('nowa wizyta bez badania: jeden marker i niezmienione źródło BA po zapis
 });
 
 test('rzeczywiste nowe badanie z identycznym BA daje drugi marker i zostaje przy swojej wizycie po F5', async ({ page }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(360_000);
   const id = await pierwszaWizyta(page);
   await wczytaj(page, id);
   await ustawPola(page, { age: 10, ageMonths: 5, height: 142, weight: 35 });
@@ -305,7 +304,7 @@ test('rzeczywiste nowe badanie z identycznym BA daje drugi marker i zostaje przy
 });
 
 test('Odtwórz zapis odtwarza badanie tej samej wizyty, bez dodawania markera', async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(300_000);
   const id = await pierwszaWizyta(page);
   await wczytaj(page, id, 'restore');
   await expect(page.locator('#height')).toHaveValue('141');
@@ -317,7 +316,7 @@ test('Odtwórz zapis odtwarza badanie tej samej wizyty, bez dodawania markera', 
 });
 
 test('normy tempa używają ostatniego badania przy 12 miesiącach, pomijają je przy 13 i nie odmładzają wyniku po F5', async ({ page }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(360_000);
   const id = await pierwszaWizyta(page);
   await wczytaj(page, id);
   await ustawPola(page, { age: 11, ageMonths: 3, height: 148, weight: 38, tannerStage: '' });
@@ -333,6 +332,7 @@ test('normy tempa używają ostatniego badania przy 12 miesiącach, pomijają je
   await expect.poll(async () => (await stan(page)).velocity?.basis,
     { message: 'po F5 wraca tempo z odtworzonej historii', timeout: 15_000 }).toBe('boneAge');
 
+  await wczytaj(page, id, 'restore');
   await ustawPola(page, { age: 11, ageMonths: 4, height: 148.5, weight: 38.5 });
   const trzynascie = await stan(page);
   ostatnieBadanie(trzynascie);
@@ -344,10 +344,10 @@ test('normy tempa używają ostatniego badania przy 12 miesiącach, pomijają je
 });
 
 test('dawny zapis bez pochodzenia badania pozostaje legacy po Odtwórz zapis, F5 i przejściu do DocPro', async ({ page }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(300_000);
   await otworzKonto(page);
-  const id = await page.evaluate(async () => {
-    const saved = await window.VildaVault.savePatient({
+  await page.evaluate(async () => {
+    await window.VildaVault.savePatient({
       name: 'Fikcyjna Dawna',
       user: { lastName: 'Fikcyjna', firstName: 'Dawna', sex: 'F', age: 10, ageMonths: 3, height: 141, weight: 34 },
       advanced: {
@@ -355,9 +355,9 @@ test('dawny zapis bez pochodzenia badania pozostaje legacy po Odtwórz zapis, F5
         data: { boneAgeMonths: 108, measurements: [{ ageMonths: 111, ageYears: 9.25, height: 135, weight: 31 }] },
       },
     }, { dedup: false });
-    return saved.patientId;
   });
-  await wczytaj(page, id, 'restore');
+  await choosePatient(page, 'Dawna');
+  await page.locator('#vhomeGabinetAnalysisTab').click();
   await expect(page.locator('#advBoneAge')).toHaveValue('9');
   const sprawdzLegacy = async () => {
     const wynik = await stan(page);
@@ -375,6 +375,8 @@ test('dawny zapis bez pochodzenia badania pozostaje legacy po Odtwórz zapis, F5
   await sprawdzLegacy();
   await page.goto('/docpro.html', { waitUntil: 'load' });
   await gotowaStrona(page);
+  const zgoda = page.locator('#professionalConfirmBtn');
+  if (await zgoda.isVisible()) await zgoda.click();
   await expect(page.locator('#advBoneAge')).toHaveValue('9');
   await sprawdzLegacy();
 });

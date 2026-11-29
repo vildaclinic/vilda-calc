@@ -48,7 +48,8 @@ async function restoreVisit(frame, expectedDate) {
 
 function activeVisits(frame, patientId) {
   return frame.evaluate(async id => (await window.VildaVault.getPatientVisits(id)).map(
-    row => ({ id: row.visitId, date: row.clinicalDateISO, weight: row.payload.user.weight, records: row.revisionCount }),
+    row => ({ id: row.visitId, date: row.clinicalDateISO, weight: row.payload.user.weight,
+      height: row.payload.user.height, records: row.revisionCount }),
   ), patientId);
 }
 
@@ -155,6 +156,10 @@ test('trashing the sole visit leaves the patient available for a new consultatio
   await confirm.getByRole('button', { name: 'Przenieś do kosza', exact: true }).click();
   await expect(confirm).toBeHidden({ timeout: 15_000 });
   await expect.poll(() => activeVisits(frame, ids.b)).toEqual([]);
+  const trash = () => frame.evaluate(id => window.VildaVault.listTrashedVisits(id), ids.b);
+  const trashed = await trash();
+  expect(trashed).toHaveLength(1);
+  expect(trashed[0]).toMatchObject({ patientId: ids.b, visitId: all[0].id, revisionCount: original.snapshots.length });
   expect(await profile()).toEqual(original.profile.data);
   const header = headerOf(frame);
   await expect(frame.locator('#vhomePatientOverview')).toBeVisible({ timeout: 15_000 });
@@ -175,7 +180,14 @@ test('trashing the sole visit leaves the patient available for a new consultatio
   await expect(frame.locator('#vhomeVisitComparison [data-comparison-metric]')).toHaveCount(0);
   await start.click();
   const save = header.getByRole('button', { name: 'Zapisz wizytę', exact: true });
-  await expect(save).toBeEnabled({ timeout: 15_000 });
+  await expect(save).toHaveAttribute('title', 'Uzupełnij dane nowej wizyty przed zapisem.');
+  await expect(save).toBeDisabled();
+  const draftId = await frame.evaluate(id => window.VildaHomeEncounter.state(id).visitId, ids.b);
+  expect(draftId).toBeTruthy();
+  expect(draftId).not.toBe(all[0].id);
+  expect(await frame.evaluate(id => window.VildaHomeEncounter.save(id), ids.b)).toBe(false);
+  expect(await activeVisits(frame, ids.b)).toEqual([]);
+  expect(await trash()).toEqual(trashed);
   expect(await frame.evaluate(() => ({
     advanced: { motherHeight: window.lastLoadedData.advanced.motherHeight,
       fatherHeight: window.lastLoadedData.advanced.fatherHeight },
@@ -187,15 +199,19 @@ test('trashing the sole visit leaves the patient available for a new consultatio
   await expect(frame.locator('#advFatherHeight')).toHaveValue('183');
   await expect.poll(() => frame.evaluate(() => window.VildaDsSource.getState().population)).toBe('DS');
   await expectNoTrashAction(header);
+  await analysis.click();
+  await frame.locator('#height').fill('151');
+  await expect(save).toBeEnabled();
   await save.click();
   await expect(start).toBeEnabled({ timeout: 15_000 });
   const fresh = await activeVisits(frame, ids.b);
   expect(fresh).toHaveLength(1);
-  expect(fresh[0].id).not.toBe(all[0].id);
-  expect(fresh[0].weight).toBeNull();
+  expect(fresh[0]).toMatchObject({ id: draftId, weight: null, height: 151 });
+  expect(await trash()).toEqual(trashed);
   await restoreVisit(frame, '17.06.2026');
   await expect.poll(() => activeVisits(frame, ids.b)).toHaveLength(2);
   expect(await activeVisits(frame, ids.b)).toEqual(expect.arrayContaining([fresh[0], all[0]]));
+  expect(await trash()).toEqual([]);
   expect(await profile()).toEqual(original.profile.data);
   const restored = await frame.evaluate(async ({ patientId, snapshotIds }) =>
     (await window.VildaVault.getPatient(patientId)).snapshots.filter(row => snapshotIds.includes(row.snapshotId))

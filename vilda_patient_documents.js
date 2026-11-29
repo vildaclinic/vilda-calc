@@ -8,6 +8,7 @@
   var summary = null, summaryOwner = null, revision = 0;
   var queuedSummaryRefresh = null, activeSummaryRefresh = null;
   var pending = null, pendingRecord = null, active = null, busy = false, lastState = '';
+  var clearWakeAt = 0, clearWakeTimer = null;
   var watchedVaults = new WeakSet();
   var reportLabels = [
     ['visit', 'Raport po wizycie'],
@@ -80,6 +81,17 @@
     // A stale summary and a ready empty summary can have the same public
     // disabled reason. Their presentation phases must still notify the shell.
     var value = readiness(), state = { disabled: value.disabled, reason: value.reason, busy: value.busy }, signature = JSON.stringify(value);
+    // Clear ends a timed native guard without another user gesture. Notify the
+    // actual menu when it expires, including after entering Rapid intake.
+    var until = Number(w.__vildaPersistClearUntil || 0);
+    if (until > Date.now() && until !== clearWakeAt) {
+      if (clearWakeTimer !== null) w.clearTimeout(clearWakeTimer);
+      clearWakeAt = until;
+      clearWakeTimer = w.setTimeout(function () {
+        clearWakeAt = 0; clearWakeTimer = null;
+        refreshSummaryAfterIntake();
+      }, until - Date.now() + 1);
+    }
     if (signature === lastState) return;
     lastState = signature;
     d.dispatchEvent(new w.CustomEvent('vilda:patient-documents-state', { detail: state }));
@@ -633,7 +645,10 @@
     if (event.target && event.target.closest && event.target.closest('#calcForm')) invalidate();
   });
   d.addEventListener('vilda:professional-summary-updated', publish);
-  d.addEventListener('vilda:intake-restore-readiness', refreshSummaryAfterIntake);
+  ['vilda:intake-restore-readiness', 'vilda:dob-restored', 'vilda:initial-main-session-restore-settled',
+    'vilda:load-choice-applied', 'vilda:home-encounter-changed'].forEach(function (name) {
+    d.addEventListener(name, refreshSummaryAfterIntake);
+  });
   d.addEventListener('vildaResultsModeChanged', function () {
     if (active && !current(active)) invalidate(); else publish();
   });

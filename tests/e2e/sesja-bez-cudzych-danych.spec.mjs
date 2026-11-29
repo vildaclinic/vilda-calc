@@ -28,6 +28,7 @@ async function otworzStrone(page, url) {
       window.localStorage.setItem('vilda-terms-accepted-v1',
         JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() }));
       window.localStorage.setItem('analyticsConsent', 'denied');
+      window.localStorage.setItem('pwzNumber', '0000000');
     } catch { /* brak storage — pomiń */ }
   });
   await page.goto(url, { waitUntil: 'load' });
@@ -45,8 +46,10 @@ async function gotowa(page) {
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
   // Pola imienia i nazwiska na docpro są w trybie profesjonalnym (PRO) — wzorzec z testów notatki do wizyty.
   await page.evaluate(() => {
-    window.VildaProAccess.hasAccess = () => true;
-    document.dispatchEvent(new CustomEvent('vildaProAccessChanged', { detail: { plan: 'pro' } }));
+    if (location.pathname.endsWith('/docpro.html')) {
+      window.VildaProAccess.__setTokenModeForTest(false);
+      window.VildaProAccess.setPlan('pro', '2099-12-31T23:59:59.000Z');
+    }
     const tryb = document.getElementById('resultsModeToggle');
     if (tryb && !tryb.checked) { tryb.checked = true; tryb.dispatchEvent(new Event('change', { bubbles: true })); }
   });
@@ -135,7 +138,8 @@ test('docpro: skok z notatki do punktu GH Beaty przy niezapisanej Celinie — po
   test.setTimeout(180_000);
   await otworzDocpro(page);
   const beata = await zapiszBeate(page);
-  expect(await wersje(page, beata.id)).toEqual([{ wiek: 40, masa: 65 }]);
+  const przed = await wersje(page, beata.id);
+  expect(przed).toEqual([{ wiek: 40, masa: 65 }]);
 
   await page.locator('#clearAllDataBtn').evaluate((b) => b.click());
   // „Wyczyść” uzbraja 2,5 s blokady zapisu sesji (ochrona przed wskrzeszeniem wyczyszczonych danych) — Celinę
@@ -158,6 +162,7 @@ test('docpro: skok z notatki do punktu GH Beaty przy niezapisanej Celinie — po
   expect.soft(poF5, 'po F5 formularz Beaty pokazuje to, co przed F5 — nie wiek i masę Celiny').toEqual(przedF5);
   expect.soft(poF5.wiek, 'wiek Celiny nie przechodzi do Beaty').not.toBe('35');
   expect.soft(poF5.masa, 'masa Celiny nie przechodzi do Beaty').not.toBe('66');
+  expect(await wersje(page, beata.id)).toEqual(przed);
 
   // Lekarz zapisuje Beatę po drobnej zmianie. Rekord Beaty nie może dostać liczb Celiny.
   await page.evaluate(() => {
@@ -183,14 +188,16 @@ test('index: wczytanie Beaty z autouzupełniania nazwiska przy niezapisanej Celi
   await page.waitForTimeout(3000);
   await wpisz(page, { nazwisko: 'Testowa', imie: 'Celina', wiek: '35', wzrost: '164', masa: '66' });
 
-  await page.evaluate(async (id) => {
-    const r = await window.VildaVault.getPatient(id);
-    const o = r.snapshots[0];
-    window.applyLoadedData(o.payload);
-    document.dispatchEvent(new CustomEvent('vilda:patient-loaded', {
-      detail: { patientId: id, savedAtISO: o.savedAtISO || null, snapshotCount: r.snapshots.length, name: o.payload.name, source: 'pick' },
-    }));
-  }, beata.id);
+  const przed = await wersje(page, beata.id);
+  await expect.poll(() => sesja(page)).toMatchObject({ imie: 'Celina', wiek: 35, masa: 66 });
+  // The surname field searches both names. Keep the unsaved measurements
+  // on screen while using the real autocomplete to find the other person.
+  await page.locator('#firstName').fill('');
+  await page.locator('#lastName').fill('Fikcyjna');
+  await page.getByRole('option', { name: /Beata/ }).click();
+  const ochrona = page.getByRole('dialog', { name: /Zapisać .* przed wczytaniem/ });
+  await expect(ochrona).toBeVisible();
+  await ochrona.getByRole('button', { name: /^Odrzuć .* i wczytaj/ }).click();
   await expect(page.locator('#firstName')).toHaveValue('Beata');
   const nowy = page.locator('#vildaLcmNew');
   await expect(nowy, 'modal „Co chcesz zrobić?”').toBeVisible({ timeout: 10000 });
@@ -206,6 +213,7 @@ test('index: wczytanie Beaty z autouzupełniania nazwiska przy niezapisanej Celi
   expect.soft(poF5, 'po F5 formularz Beaty pokazuje to, co przed F5').toEqual(przedF5);
   expect.soft(poF5.wiek, 'wiek Celiny nie przechodzi do Beaty').not.toBe('35');
   expect.soft(poF5.masa, 'masa Celiny nie przechodzi do Beaty').not.toBe('66');
+  expect(await wersje(page, beata.id)).toEqual(przed);
 });
 
 test('kontrola: ponowne wczytanie rekordu TEJ SAMEJ osoby zachowuje w sesji pola innych stron (scalanie jak dotąd)', async ({ page }) => {

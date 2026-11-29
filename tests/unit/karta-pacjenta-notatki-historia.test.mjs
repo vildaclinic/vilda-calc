@@ -1,3 +1,4 @@
+import { applyCurrentAuthLayer, reverseCurrentAuthLayer } from '../../tools/clinical-audit-auth-delta.mjs';
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -34,9 +35,9 @@ describe('P5 — edytor notatki pacjenta reaguje na wskrzeszenie', () => {
     const wywolania = [...kod.matchAll(/(.)await a\.savePatientNote\(Vt\)/g)].map((m) => m[1]);
     expect(wywolania.length, 'jedno wywołanie zapisu w edytorze').toBe(1);
     expect(wywolania[0], 'wynik zapisu przypisany, nie porzucony').toBe('=');
-    const poprzedniEdytor = reverseEncounterNoteAuthHooks(source);
+    const poprzedniEdytor = reverseEncounterNoteAuthHooks(reverseCurrentAuthLayer(source));
     expect(poprzedniEdytor).toContain('var Gc3=await a.savePatientNote(Vt)');
-    expect(applyEncounterNoteAuthHooks(poprzedniEdytor)).toBe(source);
+    expect(applyCurrentAuthLayer(applyEncounterNoteAuthHooks(poprzedniEdytor))).toBe(source);
     // Zachowany wynik z obu ścieżek trafia do tego samego sprawdzenia konfliktu.
     expect(kod).toContain('Gc3=await a.savePatientNoteOnce(Vt,{isCurrent:EncounterEditorCurrent,requireActiveVisit:true})');
     expect(kod).toContain('}else Gc3=await a.savePatientNote(Vt);if(Gc3&&Gc3.conflict===!0)');

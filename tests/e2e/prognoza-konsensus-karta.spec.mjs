@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+import { createFictionalAccount } from '../support/centile-live-fixture.mjs';
+import { wczytajWizyteWzrostowa } from '../support/gabinet-gh-wzrost.mjs';
 
 // P-PROGNOZA-KONSENSUS (decyzja właściciela 2026-09-15). W karcie „Podsumowanie wyników"
 // jako prognoza wzrostu ostatecznego ma stać TYLKO konsensus metod; prognozy pojedynczych
@@ -11,36 +13,15 @@ import { expect, test } from '@playwright/test';
 // Dane wyłącznie FIKCYJNE.
 test.use({ serviceWorkers: 'block' });
 
-const HASLO = 'E2e#Prognoza!26aa';
-
-async function otworzPro(page) {
+async function otworzPodsumowaniePodstawowe(page) {
   await page.addInitScript(() => {
-    try {
-      window.localStorage.setItem(
-        'vilda-terms-accepted-v1',
-        JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() }),
-      );
-    } catch (_) { /* brak storage — pomiń */ }
     Object.defineProperty(navigator, 'clipboard', {
       value: { writeText: (t) => { window.__schowek = t; return Promise.resolve(); } },
       configurable: true,
     });
   });
-  await page.goto('/index.html', { waitUntil: 'load' });
-  await page.waitForFunction(() => Boolean(window.VildaVault));
-  await page.evaluate(
-    async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }),
-    HASLO,
-  );
-  await page.reload({ waitUntil: 'load' });
-  await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
-  await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
-  await page.waitForFunction(() => typeof window.calculateGrowthAdvanced === 'function');
-
-  await page.evaluate(() => {
-    const pro = document.getElementById('resultsModeToggle');
-    if (pro && !pro.checked) { pro.checked = true; pro.dispatchEvent(new Event('change', { bubbles: true })); }
-  });
+  await createFictionalAccount(page, { pro: false });
+  expect(await page.evaluate(() => window.VildaHomeGabinet.isAvailable())).toBe(false);
   if (await page.locator('#sex').isEnabled()) await page.selectOption('#sex', 'F');
   await page.fill('#age', '10');
   await page.fill('#ageMonths', '0');
@@ -97,7 +78,7 @@ const prognozyZModelu = (page) => page.evaluate(() => {
 test.describe('Karta „Podsumowanie wyników" — jedna prognoza, reszta pod przyciskiem', () => {
   test('w głównej części karty zostaje DOKŁADNIE jedna prognoza i jest to konsensus', async ({ page }) => {
     test.setTimeout(120_000);
-    await otworzPro(page);
+    await otworzPodsumowaniePodstawowe(page);
     await expect(blok(page)).toHaveCount(1, { timeout: 20000 });
 
     const widoczne = (await wierszeGlowne(page)).filter((t) => t.startsWith(PREFIKS));
@@ -110,7 +91,7 @@ test.describe('Karta „Podsumowanie wyników" — jedna prognoza, reszta pod pr
 
   test('prognozy pojedynczych metod są w karcie — w bloku do rozwinięcia', async ({ page }) => {
     test.setTimeout(120_000);
-    await otworzPro(page);
+    await otworzPodsumowaniePodstawowe(page);
     await expect(blok(page)).toHaveCount(1, { timeout: 20000 });
 
     const ukryte = await wierszeUkryte(page);
@@ -121,7 +102,7 @@ test.describe('Karta „Podsumowanie wyników" — jedna prognoza, reszta pod pr
 
   test('blok jest domyślnie zwinięty, a po kliknięciu pokazuje prognozy', async ({ page }) => {
     test.setTimeout(120_000);
-    await otworzPro(page);
+    await otworzPodsumowaniePodstawowe(page);
     await expect(blok(page)).toHaveCount(1, { timeout: 20000 });
 
     const pierwszy = blok(page).locator('[data-summary-key="prediction"]').first();
@@ -134,7 +115,7 @@ test.describe('Karta „Podsumowanie wyników" — jedna prognoza, reszta pod pr
   // blok zamykałby się lekarzowi pod palcami przy pierwszej poprawce wagi.
   test('rozwinięty blok zostaje rozwinięty po przeliczeniu karty', async ({ page }) => {
     test.setTimeout(120_000);
-    await otworzPro(page);
+    await otworzPodsumowaniePodstawowe(page);
     await expect(blok(page)).toHaveCount(1, { timeout: 20000 });
     await blok(page).locator('> summary').click();
     await expect(blok(page).locator('[data-summary-key="prediction"]').first()).toBeVisible();
@@ -151,7 +132,7 @@ test.describe('Karta „Podsumowanie wyników" — jedna prognoza, reszta pod pr
 
   test('do schowka idzie tylko konsensus', async ({ page }) => {
     test.setTimeout(120_000);
-    await otworzPro(page);
+    await otworzPodsumowaniePodstawowe(page);
     await expect(blok(page)).toHaveCount(1, { timeout: 20000 });
 
     await page.click('#metabolicSummaryBtn');
@@ -170,7 +151,7 @@ test.describe('Karta „Podsumowanie wyników" — jedna prognoza, reszta pod pr
   // arytmetycznie z wierszem konsensusu stojącym wyżej.
   test('rozwinięty blok mówi, dlaczego konsensus nie jest średnią metod', async ({ page }) => {
     test.setTimeout(120_000);
-    await otworzPro(page);
+    await otworzPodsumowaniePodstawowe(page);
     await expect(blok(page)).toHaveCount(1, { timeout: 20000 });
 
     const nota = blok(page).locator('.professional-summary-prediction-note');
@@ -182,7 +163,7 @@ test.describe('Karta „Podsumowanie wyników" — jedna prognoza, reszta pod pr
   // MPH to cel genetyczny, nie prognoza, i musi zostać w głównej części karty oraz w schowku.
   test('MPH zostaje widoczne w karcie i nadal się kopiuje', async ({ page }) => {
     test.setTimeout(120_000);
-    await otworzPro(page);
+    await otworzPodsumowaniePodstawowe(page);
     await expect(page.locator('#currentSummaryContent .professional-summary-main')).toBeVisible({ timeout: 20000 });
 
     const widoczne = await wierszeGlowne(page);
@@ -192,4 +173,45 @@ test.describe('Karta „Podsumowanie wyników" — jedna prognoza, reszta pod pr
     await expect.poll(() => page.evaluate(() => window.__schowek || ''), { timeout: 15000 })
       .toContain('MPH');
   });
+});
+
+test('Gabinet pokazuje konsensus i MPH, a wartości z publikacji udostępnia w zakładce Prognozy', async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', {
+    configurable: true, value: { writeText: async text => { window.__schowek = text; } },
+  }));
+  await createFictionalAccount(page);
+  const measuredAtISO = await page.evaluate(() => new Date().toISOString().slice(0, 10));
+  await wczytajWizyteWzrostowa(page, {
+    name: 'Testowa Arleta',
+    user: { firstName: 'Arleta', lastName: 'Testowa', sex: 'F', age: 10, ageMonths: 0, height: 145, weight: 38.5, measuredAtISO },
+    advanced: { motherHeight: 165, fatherHeight: 178, boneAgeYears: 9, data: { boneAgeMonths: 108, measurements: [] } },
+  });
+  await expect.poll(async () => (await prognozyZModelu(page)).pozostale.length).toBeGreaterThanOrEqual(2);
+  const expected = await prognozyZModelu(page);
+  const main = await wierszeGlowne(page);
+  expect(main.filter(line => line.startsWith(PREFIKS))).toEqual(expected.glowne);
+  expect(expected.glowne).toHaveLength(1);
+  expect(main.some(line => /^MPH\b/.test(line))).toBe(true);
+  await page.locator('#metabolicSummaryBtn').click();
+  await expect.poll(() => page.evaluate(() => window.__schowek || '')).toContain(PREFIKS);
+  const copied = await page.evaluate(() => window.__schowek);
+  expect(copied).toContain('MPH');
+  const predictions = copied.split('\n').filter(line => line.trim().startsWith(PREFIKS));
+  expect(predictions).toHaveLength(1);
+  expect(predictions[0]).not.toMatch(/Bayley-Pinneau|\(RWT\)/);
+
+  await page.locator('[data-growth-open="data"]').click();
+  const dialog = page.getByRole('dialog', { name: 'Zaawansowane obliczenia wzrostowe', exact: true });
+  const methods = dialog.getByRole('tabpanel', { name: 'Prognozy', exact: true });
+  await expect(methods).toBeHidden();
+  await dialog.getByRole('tab', { name: 'Prognozy', exact: true }).click();
+  await expect(methods).toBeVisible();
+  const rows = '.vgcc-row .vgcc-nm, .vgcc-row .vgcc-val';
+  const source = page.locator('#advResults .vgcc');
+  expect(await methods.locator(rows).allTextContents()).toEqual(await source.locator(rows).allTextContents());
+  expect(await methods.locator('.vgcc-row').count()).toBeGreaterThanOrEqual(2);
+  await expect(methods).toContainText('jak podają go autorzy');
+  const details = methods.locator('.vgcc-det-body');
+  expect(await details.allTextContents()).toEqual(await source.locator('.vgcc-det-body').allTextContents());
 });

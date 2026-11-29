@@ -751,8 +751,12 @@ lub tablicą ma pierwszeństwo przed przejściowym `window.intakeHistory`:
 `applyLoadedData` przekazuje je jawnie do `rehydrateIntakeFromState`.
 `null` i `[]` oznaczają brak zapisanej historii, więc pośrednie przeliczenie
 starszych wspólnych danych nie może dopisać ich jako pomiaru historycznego.
-Bieżący wiersz nadal powstaje z odtworzonych danych podstawowych, a niepusta
-historia przechodzi dotychczasową sanitację i usunięcie duplikatu tego pomiaru.
+Przy pełnych danych bieżący wiersz korzysta z wieku, wzrostu i masy
+z `user` tego samego zapisu. W trakcie F5 widoczny wiek z daty urodzenia może
+jeszcze odnosić się do dzisiaj. Lista zachowuje liczność wcześniejszych
+obserwacji. Na bieżący wiersz przeznacza najwyżej jedną identyczną kopię bez
+własnej tożsamości. Przy braku pełnych danych zapisanej osoby zachowuje
+wszystkie poprawne wiersze jawnej historii.
 Brak pola, nieobsługiwany typ, zwykły import i wywołanie bez opcji zachowują
 dotychczasowy fallback. Bez `intakeMeasurements` odtworzenie tabeli nie zmienia
 historii innych paneli. Pierwszeństwo dotyczy odczytu, bez wstępnego nadpisania

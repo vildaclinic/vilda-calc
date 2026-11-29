@@ -287,6 +287,10 @@ describe('Liczenie przyrostowe (journalIndex, cardsPlan, cardsResult)', () => {
     expect(Object.keys(plan.kept)).toEqual(['p1']);
     expect(plan.kept.p1).toBe(pamiec.p1);
     expect(plan.stale.map((record) => record.patientId)).toEqual(['p2', 'p3', 'p4', 'p5']);
+    const revised = { ...baza[0], header: { profileCard: { revisionId: 'prf-new' } } };
+    expect(cardsPlan([revised], pamiec, znacznik).stale).toEqual([revised]);
+    const fresh = wynik('s1@prf-new', '');
+    expect(cardsPlan([revised], { p1: fresh }, znacznik).kept.p1).toBe(fresh);
     // Bez pamięci (pierwsze liczenie albo „Policz ponownie”) czytane jest wszystko.
     expect(cardsPlan(baza, null, znacznik).stale).toHaveLength(5);
     // Pacjent usunięty z bazy znika z wyniku, choć jego wynik był w pamięci.

@@ -1,4 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { czekajNaUstabilizowanyUklad } from '../support/uklad-czekanie.mjs';
 import { otworzSejf } from '../support/lab-historia-dane.mjs';
 import { czekajNaBadania, sekcjaBadan } from '../support/karta-czekanie.mjs';
 import { PACJENTKA, kartaPakietu, otworzPakiet, tekst, wczytajPacjenta, wynikiBadan } from '../support/lab-pakiet-dane.mjs';
@@ -280,9 +281,12 @@ for (const [opis, szerokosc] of [['warsztat 1440 px', 1440], ['warsztat 1920 px'
         krok: widoczny(q('#labStep1')), wynik: widoczny(q('#labResultSection')), pakiet: widoczny(q('.lab-pkg-form')), ocena: widoczny(q('.lab-pkg-results')),
         kolumny: getComputedStyle(q('#labResultsCard')).gridTemplateColumns.split(' ').length };
     });
+    await page.evaluate(() => document.fonts.ready.then(() => true));
+    await czekajNaUstabilizowanyUklad(page);
     const pakiet = await miary();
     await page.locator('#labModeSingle').click();
     await expect(page.locator('#labFormPane')).toBeVisible();
+    await czekajNaUstabilizowanyUklad(page);
     const pojedyncze = await miary();
     // Karta, tytuł i zakładki stoją w tym samym miejscu w obu trybach.
     expect([pakiet.karta.l, pakiet.karta.p, pakiet.tytul, pakiet.pasek]).toEqual([pojedyncze.karta.l, pojedyncze.karta.p, pojedyncze.tytul, pojedyncze.pasek]);

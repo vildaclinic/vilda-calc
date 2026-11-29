@@ -1517,6 +1517,10 @@ rozstrzyga, czy wynik będzie liczbowy, czy opisowy):
   („Wynik opisowy — pełna treść w notatce”), a wpis oczekujący zostaje
   wykonany. Aplikacja opisu nie ocenia i nie rysuje. Nie wymaga wczytania
   pacjenta. Bez „Cofnij” (jak w Przypomnieniach).
+  W Gabinecie po ponownym odczycie karty potwierdzenie zapisu opisu pozostaje
+  w zakładce „Badania”, gdy sejf tej osoby zawiera wykonane zlecenie i powiązany
+  z nim wynik opisowy. Po przejściu do innej osoby lub zakładki komunikat znika.
+  Te przejścia sprawdza `tests/e2e/oczekujacy-wynik-badania.spec.mjs`.
 - Ręcznego „Wpisz wynik” do edytora już nie ma; szablon „Wynik badania”
   zostaje tylko przy edycji zapisanego wyniku.
 
@@ -12214,6 +12218,8 @@ Dwa zgłoszenia domknięte jedną zmianą: **pytanie o KOWD** (gałąź kwartylo
 - **Odmowa też ma kafelek** — z nazwanym powodem, nie pustką.
 - *Strażnicy:* `tests/unit/tempo-hv-sds-karta.test.mjs` (15 → 29) i nowy `tests/e2e/hv-sds-trzy-miejsca.spec.mjs` (6). Kluczowe są trzy: kafelek musi stać w `.vtap-cards` **obok Wzrost/Waga/BMI** (odczyt z żywego DOM, nie z funkcji), zdanie w podsumowaniu musi stać **zaraz pod** tempem, a Karta pacjenta musi prosić o wersję rozwijalną, podczas gdy karta zaawansowana dostaje zwięzłą. Do tego jednostkowy strażnik pomyłki z 1.0.870: `buildPatientHtml` **musi** wołać `patientHvCardHtml` przed zamknięciem `.vtap-cards`.
 
+W Gabinecie PRO okno „Dane pokwitaniowe” pokazuje komunikat spójności także dla wartości roboczych. Po zatwierdzeniu komunikat pozostaje widoczny przy przycisku danych aż do usunięcia sprzeczności. Oba widoki używają reguł `VildaPubertalStatus.sprzecznosci`. Przykładowo aktualne G1 i początek pokwitania w wieku 10 lat u 12-letniego chłopca wywołują ostrzeżenie, a aktualne G3 przy tym samym wywiadzie je usuwa.
+
 ### GROWTH-PUB-TWO — objętość jąder w panelu pokwitaniowym; przelicznik jednostek czyta stadium i nazywa nadpisanie (SW 1.0.876, 2026-09-09, decyzja właściciela)
 
 Domknięcie reguły z GROWTH-PUB-ONE („panel jest jedynym miejscem wpisu, reszta aplikacji czyta") w dwóch miejscach, które zostały poza nią.
@@ -14909,6 +14915,8 @@ Nigdy odwrotnie: rozwinięcie karty **nie dodaje** DS pacjentowi, który go w re
 
 **Przypadek syntetyczny.** Dziewczynka w wieku 144 mies., 137,855 cm i 39,053 kg, nowa wizyta z rozpoznaniem `Q90.9` → źródło Zemel 2015 i około 50. centyla wzrostu i masy według istniejącego silnika. Wcześniejsza wizyta zachowuje zapisane źródło. Wybór innego kodu, np. `J45.9`, bez osobnego wskazania DS zachowuje dotychczasowe reguły populacji ogólnej.
 
+**Ręczny wybór w kartotece.** W próbie `centile-live-zemel.spec.mjs` chłopiec w wieku 12 lat ma 140 cm wzrostu i waży 40 kg. Na siatce Palczewskiej daje to odpowiednio 3,67. i 37,65. centyl. Po zaznaczeniu zespołu Downa nowa wizyta korzysta z Zemel 2015 i daje 63,62. i 54,01. centyl. Po usunięciu zaznaczenia kolejna wizyta znów korzysta z Palczewskiej. Wcześniejsze wizyty zachowują swoje źródła. Drugi pacjent z takimi samymi pomiarami i bez rozpoznania pozostaje na siatce Palczewskiej.
+
 ### P-KREATOR-ZEMEL — adnotacje PRO na istniejących siatkach DS (2026-11-10)
 
 **Zakres zaakceptowany przez właściciela.** Checkbox `clinical.downSyndrome` w Karcie pacjenta wybiera dla Kreatora PRO istniejące siatki wzrostu i masy Zemel 2015. Tytuł wskazuje zespół Downa i źródło. Dostępne są dotychczasowe komentarze, strzałki, etykiety, klamry, edycja i przesuwanie ramek. Podgląd i PDF korzystają z jednego producenta strony. Po wyłączeniu rozpoznania wraca wybrane źródło populacji ogólnej; nie dodano pytania ani selektora norm.
@@ -16239,6 +16247,9 @@ Stąd kumulacja: pierwszy błąd tworzył warunki dla wszystkich następnych. Da
 
 ### P-ODTWORZ-WIEK — „Odtwórz zapis" liczył wiek i centyle na dziś zamiast na dzień pomiaru (SW 1.1.198, 2026-10-08, zgłoszenie właściciela)
 
+**Gabinet, PR 2.** Po wznowieniu korekty historycznej wizyty aplikacja odświeża wiek dopiero z potwierdzonym kontekstem jej pomiaru. Przykład kontrolny obejmuje chłopca urodzonego 17.06.2013 i pomiar z 17.06.2026. Po poprawieniu 158 cm na 159 cm i F5 wiek pomiaru wynosi 13 lat i 0 miesięcy. W listopadzie wiek w nowej wizycie wynosi 13 lat i 5 miesięcy. Źródłem jest zapisana data pomiaru oraz dotychczasowa reguła P-ODTWORZ-WIEK.
+
+
 **Zgłoszenie.** Pacjent z zapisaną datą urodzenia, wczytany przez „Odtwórz zapis": pod polem daty „Z kartoteki. Wiek na dzień dzisiejszej wizyty: 16 lat 11 mies.. Zmiana daty w Karcie Pacjenta.", w polach wieku 16 lat 11 mies., choć wizyta była w wieku 16 lat 10 mies. Karta Pacjenta tego samego pacjenta poprawnie: „Dane z wieku 16 lat 10 mies. (aktualnie pacjent ma 16 lat 11 mies.)". Centyle formularza głównego nie zgadzały się z Kartą.
 
 **Mechanizm (odtworzony na prawdziwej stronie przed zmianą, dane fikcyjne).** `restoreLoadedState()` wpisuje zapisany wiek do pól i od razu przelicza wyniki. Zaraz potem `vilda_dob_age.js` dostaje `vilda:state-restored`, przelicza wiek z daty urodzenia **na dziś**, nadpisuje pola zdarzeniami `input`/`change` i wymusza drugie przeliczenie — już w dzisiejszym wieku. Ta sama ścieżka działała po F5 (`setFromSession`), na DocPro i w panelach powłoki (`vilda:persist-restored`). `readExactAge()` i `readWeeks()` też liczyły na dziś, więc strażnik `totalMonths` w `lmsNiemowleWiek` przepuszczał dzisiejszy wiek ułamkowy (pola już go niosły), a karta zespołu Downa czyta `readExactAge()` bez strażnika. Ponowny zapis po odtworzeniu utrwaliłby stary wzrost i masę pod nowym wiekiem — zmyślony punkt pomiarowy, przed którym ostrzega Rata A (P13). Żaden test tego nie widział: wszystkie zapisywały i odtwarzały tego samego dnia.
@@ -16380,7 +16391,52 @@ Akceptacja funkcjonalnego wpływu i publikacja pozostają decyzją właściciela
 
 **Do decyzji właściciela.** (1) Akceptacja kliniczna. (2) Znacznik „wizyta zapisana w tej karcie": po zapisie „Nowego pomiaru" formularz zostaje tą wizytą także następnego dnia, aż do nowej masy lub wzrostu, nowego wczytania albo „Wyczyść" (wiek na dziś daje „Nowy pomiar"). (3) Moduł linii bazowej po raz pierwszy wpisuje do formularza pola wizyty (masa, wzrost, wiek) — wyłącznie przy poprawce w miejscu zapisanej, niezmienionej wizyty. (4) Moduł daty urodzenia ładowany na stronie klirensu (jako samo API; wcześniej ta strona go nie miała). (5) `timestampISO` ponownie zapisanej wizyty bez pewnej daty zostaje z pierwszego zapisu; „Data zapisu" ostatniego pomiaru klirensu z `clcr.savedAtISO`. *(Aktualizacja: P-ODTWORZ-WIEK-3 — punkt (3) obejmuje też usunięcie bieżącego pomiaru: formularz przechodzi wtedy na awansowaną, starszą wizytę.)*
 
+#### G4. Edycja masy lub wzrostu podczas odtwarzania głównego formularza po F5
+
+Dane z zapisu pacjenta określają wiek i dzień dawnego pomiaru. Gdy lekarz
+pozostaje przy zapisanej wizycie, upływ północy, ponowne wpisanie tej samej
+masy i F5 zachowują jej datę, wiek i centyle. W zwykłym głównym kalkulatorze
+w trybie „Nowy pomiar” faktyczna zmiana masy lub wzrostu rozpoczyna pomiar
+na aktualny dzień. Źródłem wieku jest zapisany dzień urodzenia pacjenta,
+a dniem pomiaru jest lokalny dzień wizyty.
+
+W przykładzie kontrolnym pacjent urodzony 20 lipca 2009 r. miał 19 lipca
+2026 r. 174 cm, 62 kg i 16 lat 11 miesięcy. Po północy lekarz odświeża
+formularz i wpisuje 63 kg. Pole jest już dostępne, chociaż pełna sesja może
+się jeszcze odtwarzać. Po jej odtworzeniu i kliknięciu „Zapisz” nowa migawka
+ma 174 cm, 63 kg, datę 20 lipca 2026 r. i wiek 17 lat 0 miesięcy. Po kolejnym
+F5 dane zgadzają się z nową migawką. Poprzednia zachowuje własny identyfikator
+i pełną treść z 19 lipca.
+
+Ochrona dotyczy edycji wykonanej przez użytkownika w tej samej odblokowanej
+kartotece podczas pierwszego odtwarzania formularza. Inne pola pobierają dane
+z pełnej sesji. Otwarcie innej kartoteki lub jawne przywrócenie innego zapisu
+korzysta z wartości tej kartoteki lub zapisu. Źródłem wdrożenia jest
+`vilda_data_import_export.js`. Przykład z urodzinami sprawdza scenariusz G4 w
+`tests/e2e/odtworzenie-wiek-pomiaru.spec.mjs`. Przełączenie między dwiema
+kartotekami i jawne odtworzenie sprawdza
+`tests/unit/main-session-blank-age-roundtrip.test.mjs`.
+
 ### P-DOB-WYNIK-ODTWORZENIE — główny wynik po zakończeniu odtwarzania dokładnego wieku, 2026-10-23
+
+**Uzupełnienie z 2026-11-29. Zapis analiz wzrostowych.** Na koncie podstawowym
+lekarz mógł odtworzyć pomiar, od razu zapisać wizytę i utrwalić w polu
+`advanced.data.blum.heightSds` wartość obliczoną jeszcze z pełnych miesięcy.
+Odczyt dnia pomiaru był już gotowy. Po końcowym zdarzeniu `vilda:dob-restored`
+główny kalkulator sprawdza, czy wynik analizy wzrastania odpowiada bieżącym
+polom pacjenta. W razie rozbieżności od razu uruchamia istniejące przeliczenie.
+Zmiana dotyczy kolejności aktualizacji oraz wartości dostępnej do zapisu
+i eksportu. Wzór SDS, tabele odniesienia i kryteria zastosowania metody
+Bluma pozostają takie jak w P-SDS-1 i w tej sekcji.
+
+Fikcyjny chłopiec o wzroście 158 cm, urodzony 17.06.2013 i zmierzony 17.06.2026,
+ma 4748 dób życia. Produkcyjny silnik OLAF dla 4748 / 30,4375 miesiąca daje
+SDS −0,2686797329492419. Drugi fikcyjny chłopiec bez daty urodzenia,
+z ręcznie podanym wiekiem 13 lat i 0 miesięcy oraz tym samym wzrostem i dniem
+pomiaru, otrzymuje dla 156 miesięcy SDS −0,26927439726082497. W obu przypadkach
+metoda Bluma zwraca `not-short-stature`. Test `compact-start-autocomplete.spec.mjs`
+sprawdza pełny odcisk dokumentacji przed zmianą szerokości i po niej oraz
+pierwszy rzeczywisty zapis do sejfu po wybraniu każdego z obu pacjentów.
 
 **Potwierdzone zgłoszenie, odrębne od audytu klirensu.** W dwóch nieudanych próbach
 R1/G4 w [CI 39855225607](https://github.com/vildaclinic/vilda-calc/actions/runs/39855225607)
@@ -22961,6 +23017,19 @@ wiersz ręczny 9 l. 0 mies., 128,6 cm, 29,1 kg):
   (390 px, bez poziomego przewijania); bez Włączenia brak przycisku, „Anuluj” bez zmian, wiersz niekompletny;
   okno blokady mostka i F5; punkt w tabeli monitora w DocPro po przejściu w powłoce; `VildaGhProgramyDane` = pole
   „Program” karty i preparaty programu w formularzu wstecznym monitora.
+
+**Konwersja po ponownym otwarciu wizyty w Gabinecie (2026-11-29).** Przy zapisie punktu GH z ręcznego
+pomiaru moduł sprawdza identyfikator pary w tabelach wzrostu i spożycia. Gdy identyfikatora brakuje,
+wywołuje zwykłe parowanie tych tabel przed usunięciem wiersza źródłowego. Pozostawiony wcześniej wiersz
+tabeli spożycia mógł odtworzyć ręczny pomiar i zatrzymać dialog na potwierdzaniu zapisu. Parowanie
+zachowuje odrębność historii zapisanych niezależnie.
+
+W teście `gh-punkt-z-wiersza.spec.mjs` fikcyjna Zofia ma dwa wcześniejsze punkty leczenia.
+Z ręcznego pomiaru w wieku 9 lat (128,6 cm, 29,1 kg) lekarz zapisuje Kontynuację z dawką 0,9 mg/dobę.
+Panel pokazuje 0,031 mg/kg/dobę. Po zapisaniu wizyty i ponownym otwarciu tej samej rewizji po F5
+sejf zawiera jeden nowy punkt i oba wcześniejsze. Tabele wzrostu i spożycia pokazują po jednym
+punkcie z tym samym identyfikatorem, wiekiem, wzrostem i masą. W historii wzrostu nie powstaje
+drugi, ręczny wpis dla tego pomiaru.
 
 **Wersje.** Nowe pliki z `?v=1` w `index.html` i w precache (wpisane ręcznie, jak nowy plik w AGENTS § 6);
 `SW_VERSION` 1.1.193 → 1.1.194 (+ pin w `tests/unit/klirens-ui-model.test.mjs`) i `tests/fixtures/wersje-zasobow.json` —
@@ -36212,6 +36281,10 @@ przejmuje identyfikatora, nie zapisuje stanu karty i przeładowuje się przy pok
 celują w jego własnego pacjenta — wpis P-POWLOKA-OBCY.)*
 ## Źródła DS i danych okołoporodowych nadążają za pacjentem przejętym z sesji karty (P-ZRODLA-PRZEJECIE, SW 1.1.168, `vilda_ds_source.js` 4, `vilda_perinatal_source.js` 3, 2026-10-06)
 
+**Gabinet, PR 2.** Po odświeżeniu strony oraz po przejściu do DocPro źródła DS, danych urodzeniowych i pokwitania odczytują dane konkretnej wizyty zastosowane przez natywny mechanizm odtwarzania formularza. Sejf, pacjent panelu i identyfikator wizyty muszą nadal odpowiadać zakończonej operacji. Dla historycznej wizyty obowiązuje jej zapis, a dla nowej wizyty dane przyjęte przy jej otwarciu. U dziecka z zespołem Downa zachowuje to odniesienie Zemel również po zmianie panelu. Dane urodzeniowe z tej samej wizyty trafiają do kryterium 1 programu B.64. Analiza wzrastania zachowuje rozróżnienie między odnotowanym wiekiem kostnym a datą badania, której dawny zapis może nie zawierać.
+
+Tryb rozpoczętej lub edytowanej konsultacji jest powiązany z szyfrowanym wskazaniem w sesji karty. Po F5 Gabinet sprawdza bieżące konto, pacjenta, identyfikator natywnie odtworzonej wizyty i odpowiednią rewizję w sejfie. Zapis po odświeżeniu dotyczy tego samego formularza. Zmiana lub usunięcie wskazanej wizyty wymaga ponownego otwarcia jej aktualnego stanu.
+
 **Zmiana kliniczna: NIE** — żaden wzór, próg, siatka, populacja ani interpretacja. Zmienia się to, **którego pacjenta**
 rekord czytają dwa moduły źródłowe po przejściu między panelami powłoki. Zlecenie właściciela 2026-10-06 („potwierdź
 punkt 2”): uwaga Codex P1 do #491 (P-POWLOKA-ID), dotąd bez odpowiedzi.
@@ -36326,6 +36399,8 @@ po wczytaniu C na Start) jest nieaktualny: w tle nie zapisuje stanu karty, a prz
 moduły startują od pacjenta karty — wpis niżej.)*
 
 ## Panel powłoki nie przejmuje po cichu innego pacjenta: dokument z poprzednim pacjentem jest bezczynny i przeładowuje się przy pokazaniu (P-POWLOKA-OBCY, SW 1.1.172, `vilda_panel_pacjent.js` 1, 2026-10-06)
+
+**Gabinet, 2026-11-29.** Podczas przełączenia między pacjentami panel sprawdza także, czy formularz zawiera wpisaną ocenę dojrzewania. Do tego wystarcza informacja o obecności danych. Dawniej pobranie oceny ponownie wywoływało kontrolę właściciela tego samego panelu, aż przeglądarka zgłaszała przepełnienie stosu. Panel zawierający wyłącznie ocenę dojrzewania poprzedniego pacjenta pozostaje nieaktualny. Wartości oceny odczytuje dopiero odbiorca mający dostęp do właściwego pacjenta. Sprawdzają to `tests/unit/puberty-assessment-context.test.mjs` oraz przejście z leczenia otyłości przez DocPro do innej osoby w `tests/e2e/home-workspace-b1-obesity-point.spec.mjs`.
 
 **Zmiana kliniczna: NIE w sensie wzorów** — żaden wzór, próg, siatka, populacja, jednostka ani interpretacja się nie
 zmienia. Zmienia się, **czyje dane** trafiają do formularza i do rekordu po przejściu między panelami powłoki, więc wynik
@@ -36848,6 +36923,16 @@ miało zdjąć flagi `__vildaSuspendAdvIntakeSync`, `__vildaSuspendGrowthHistory
 i dopiąć parowanie zaawansowane↔spożycie, ma działać; (2) wiersz spożycia będący lustrem punktu terapii GH ma nieść
 tożsamość punktu, żeby parowanie nie mogło z niego dorobić wiersza „ręcznego”.
 
+**Gabinet, import pojedynczej listy GH (2026-11-29).** Po usunięciu pustego wiersza tylko z jednej tabeli
+ręczny pomiar zachowuje swoje powiązanie, jeśli obie tabele potwierdzają unikatowy identyfikator synchronizacji
+i zgodne wartości pomiaru. Dodanie pierwszego pomiaru w Gabinecie wykorzystuje już przygotowany pusty wiersz.
+W kalkulatorze spożycia przyznanie etykiety leczenia na podstawie powiązania wymaga zgodności pomiaru.
+Przykład fikcyjny: ręczny pomiar 123,9 cm i 35 kg w wieku 11 lat oraz punkt GH 139,9 cm i 45 kg
+w wieku 13 lat i 1 miesiąca tworzą dwie pozycje w historii spożycia. Usunięcie punktu pozostawia
+ręczny pomiar 123,9 cm. Źródłem wieku, wzrostu i masy pozostają wprowadzone pomiary. Przy wczytaniu listy GH
+karta wzrostowa przelicza się po wstawieniu wartości wszystkich punktów. Warianty ze spadkiem
+masy i z nadwagą obejmuje test `spozycie-petla-odtworz.spec.mjs`.
+
 **Co ustalono przed kodowaniem (haki na DOM, prawdziwa strona, dane fikcyjne).** Po włączeniu samego odroczenia (na
 racie 1) zestawy `gh-punkty-po-wczytaniu`, `gh-punkt-a-reczny-wiersz` i `gh-znacznik-po-f5` są zielone — rata 1 usunęła
 źródło bliźniaka na tych ścieżkach. Czerwieni się natomiast `odtworz-zapisany-stan-wyscig` („Odtwórz zapis” w trakcie
@@ -37209,6 +37294,8 @@ brzmienie „brak istotnej odpowiedzi na leczenie — po N mies.”; próg −0,
 być także w epikryzie (dziś idzie jako ogon etykiety, więc tak).
 
 ### Kursy leczenia otyłości = cykle (P-OTYLOSC-CYKLE rata 4, obszar trajektorii; `vilda_trajectory_analysis.js` 32, 2026-10-01)
+
+**Mobilna Analiza w Gabinecie, 2026-11-29.** W istniejącym pasku trajektorii lekarz widzi lek oraz wiek początku i zakończenia każdego kursu leczenia otyłości także przy szerokości 390 px. Przykład CY-9 obejmuje zakończoną terapię lekiem Saxenda od 12 lat 1 mies. do 12 lat 10 mies. oraz trwającą terapię lekiem Wegovy od 12 lat 11 mies. Mobilny panel wcześniej ukrywał oba opisy również po rozwinięciu szczegółów. Nazwy i okresy dostarcza dotychczasowy model cykli. Przypadek sprawdza `tests/e2e/kursy-otylosci-cykle.spec.mjs`.
 
 **Decyzja właściciela.** Rekomendacje D1–D8 projektu „Cykle leczenia otyłości” przyjęte 2026-09-30 (D1: cykle wyliczane
 z punktów, granica = wyłącznie Zakończenie; D6: „karta porównania — dla otyłości granicą są Zakończenie i Włączenie,
@@ -39415,6 +39502,12 @@ etapami”; flaga „Wzrost zakończony” zostaje w opcjach dodatkowych.
 **1. Podpowiedź o stabilizacji u dzieci i znaczek ℹ.** Tekst w karcie „Strategia” był statyczny, a znaczek
 sterowała logika dziecka. U dorosłego oba są ukryte (`vildaDietPodpowiedzDziecka`), u dziecka jak dotąd.
 
+Gabinet pobiera treść i widoczność tej samej wskazówki z modułu źródłowego
+i pokazuje ją przy strategii w Planie żywieniowym. Przypadek kontrolny obejmuje
+12-letnią pacjentkę (150 cm, 60 kg) z możliwością stabilizacji oraz 42-letniego
+mężczyznę (178 cm, 108 kg) z redukcją. Opis dotyczy prezentacji istniejącego
+zalecenia przy wyborze strategii.
+
 **2. Flagi niedostępne u dorosłego** (wit. D, płyny, wzrost zakończony, masa rówieśnika). Ukrywanie
 inline nie działało, bo styl `.diet-option-check` ma `display:grid !important`; zostawała wyszarzona,
 a po zaznaczeniu u dziecka — fioletowa flaga. Teraz atrybut `hidden` z własną regułą `!important`;
@@ -40983,6 +41076,8 @@ Objaw: `#palFactor` = „1.4” przez 5 s po `loadPatient(…, 'restore')`. Na b
 Poprawka (test): `loadPatient` w `centile-live-fixture.mjs` przed kliknięciem wyboru czeka na `!VildaDobAge.restorePending()` i dwie klatki strony, czyli na stan, który człowiek ma zawsze przed kliknięciem. Fałszywe timery wykonują się w kolejności `callAt` i utworzenia, więc wcześniej zaplanowane przeliczenie idzie pierwsze. Z tą zmianą zapis z 16 przebiegów pokazuje przy „Odtwórz” zawsze opcje `1.4,1.6,1.8,2.0` i przypisanie, które się utrzymuje. Pomocnik jest wspólny, także dla `clear-current-state-fixture.mjs`.
 
 **Ryzyko produktu do decyzji właściciela (niezmienione).** Odtworzenie zapisuje PAL do opcji zbudowanych przez wcześniejsze, niezależne przeliczenie. Gdy te opcje nie zawierają zapisanego PAL, ręczny wybór jest zastępowany przez 1,4 przy zachowanym `palWybrany: true`, bez komunikatu. Dotyczy to opcji zbudowanych dla innego wieku albo „nie dotyczy”. Na ścieżce okna wczytania nie znaleziono drogi dla człowieka. Ochrona na wzór P-DIET-PENDING-RESTORE (pamiętanie odtworzonego PAL do pierwszej przebudowy opcji) zmieniłaby jednak, który PAL widzi lekarz, więc według § 3 AGENTS.md wymaga osobnej decyzji i akceptacji.
+
+**Gabinet, PR 2.** Rozpoczęcie wizyty z DocPro prowadzi przez formularz Start i pozwoliło odtworzyć tę usterkę. Po zastosowaniu wyboru „Nowa wizyta” formularz przywraca jawny PAL z planu pacjenta, korzystając z listy dopuszczalnych opcji dla ustalonego wieku. Reguły domyślnego PAL pozostają w silniku planu.
 
 ### Walidacja
 
@@ -44605,6 +44700,8 @@ bieżący pomiar 13 l. 6 mies. 75,2 kg (13.10.2026); masy od pacjenta 10.07 (77,
 | ST-5 | pacjent bez dziennika | wszystko jak dotąd („Przebieg pacjenta”, „Dziewczęta · 4 pomiary”) |
 | reguła | odtworzenie wizyty 13 l. 2 mies. (jest pomiar 13 l. 6 mies.) | bez wpisów po 158 mies. |
 | reguła | wpis z tego samego miesiąca życia co dzisiejszy pomiar | pominięty (wizyta wygrywa) |
+
+W Gabinecie wiersz „Masa ciała” w Analizie pokazuje liczbę pomiarów od pacjenta w tym odcinku oraz datę i wartość ostatniego wpisu. Wiersz i jego szczegóły pobierają te opisy z tego samego dziennika i ograniczają odczyt do wybranego pacjenta i wieku na końcu porównania. Różnica masy nadal pochodzi z dwóch porównywanych wizyt.
 
 **Wpływ kliniczny.** Zmienia się analiza trajektorii w karcie „Zaawansowane obliczenia wzrostowe” na stronie głównej:
 do serii wchodzą wpisy z dziennika (masa ważona przez pacjenta bywa mniej dokładna) — jak w Karcie od tematu C;
@@ -50187,3 +50284,115 @@ zaszyfrowaną deltę notatki, zachowanie przypisania zapisanego wcześniej,
 przebieg z odbiorcą znającym już leczenie oraz powtórną synchronizację.
 Zobacz [regułę w dokumentacji leczenia](../PATIENT_TREATMENT.md) i
 `tests/unit/treatment-sync-hydration-vault.test.mjs`.
+
+
+### Źródła danych okołoporodowych i pokwitaniowych w Gabinecie i na koncie podstawowym
+
+Na klasycznym formularzu konta podstawowego źródłem danych okołoporodowych jest
+kartoteka wybranej osoby. Pierwsza zapisana korekta kartoteki ma pierwszeństwo
+przed starszą migawką wizyty. Konflikt kartoteki pozostawia te dane nierozstrzygnięte.
+W Gabinecie PRO źródłem pozostaje wybrana wizyta. Dotyczy to także przekazania
+jej danych do DocPro. W teście pacjent urodzony w 34 tyg. + 2 dni miał zapisane
+1650 g, a następnie 1800 g w kartotece. Konto podstawowe odczytało 1800 g.
+Przejście do innej osoby bez wpisu wyczyściło źródło. Wzory SDS i kryteria B.64
+są wspólne z wcześniejszym wydaniem.
+
+Formularz SGA rozróżnia ręczne wyczyszczenie pola od odtwarzania pól w ukrytej
+ramce DocPro. Gdy po ukryciu ramki aplikacja odtworzy puste pole tygodnia
+ciąży, ponowne otwarcie formularza tej samej osoby pozwala wczytać jej zapisane
+34 tygodnie. Pole wyczyszczone przez lekarza w widocznym formularzu pozostaje
+puste. Oba przypadki sprawdza `tests/unit/sga-birth-producer-consistency.test.mjs`.
+
+Na koncie podstawowym źródłem wywiadu pokwitaniowego jest kartoteka. Stadium
+pokwitania i wiek jego oceny pochodzą z ostatniej zapisanej wizyty, gdy płeć
+zapisana w wizycie odpowiada płci w kartotece. W przypadku kontrolnym kartoteka
+zawiera informację o trwającym leczeniu analogiem GnRH, a wizyta zawiera
+stadium 2 odnotowane w wieku 168 miesięcy. Gdy po korekcie płeć w kartotece
+różni się od zapisanej w wizycie, aplikacja odczytuje wywiad z kartoteki
+i pomija dawną ocenę. Konflikt rewizji kartoteki wstrzymuje odczyt obu danych.
+Przypadki sprawdza `tests/unit/pokwitanie-zrodlo-pacjent.test.mjs`.
+
+### Starszy import i nowa wizyta – źródło historii spożycia (29.11.2026)
+
+Plik zawierający pomiary wzrastania może nie zawierać osobnej historii kalkulatora spożycia. W nowej wizycie Gabinet zachowuje odtworzone historyczne wiersze tej osoby, kiedy lekarz wprowadza dzisiejszy wzrost i masę. W fikcyjnym przypadku źródło zawiera pomiar 153 cm i 40 kg oraz osobno 150 cm i 41 kg w tym samym wieku. Lekarz wpisuje dziś 157 cm i 46 kg, koryguje historyczny wzrost w kalkulatorze na 153,5 cm i potwierdza wybór w formularzu. Po odświeżeniu nowa wizyta ma 157 cm i 46 kg, a w jej historii spożycia jest 153,5 cm i 40 kg. Wcześniejsza wizyta i kartoteka drugiego pacjenta zachowują dotychczasowe zapisy. Źródłem reguł obliczeń są dotychczasowe funkcje kalkulatora spożycia. Zmiana dotyczy danych przekazywanych do obliczeń.
+
+### Parametry życiowe przy rozpoczęciu wizyty z DocPro w Gabinecie
+
+Po zapisaniu zmiany w historycznej wizycie Gabinet ponownie odczytuje
+jej zapis z sejfu. Jeśli lekarz w tym czasie wybierze DocPro, powłoka
+otwiera formularz po zakończeniu odczytu. W przypadku kontrolnym lekarz
+zmienia masę z 46 na 47,2 kg przy wzroście 158 cm. Po jednym kliknięciu
+DocPro pokazuje 47,2 kg i 158 cm z zapisanej wizyty tej samej osoby.
+Lekarz może następnie otworzyć Kartę i od razu użyć przycisku „Wróć do:
+DocPro”. To drugie przejście również kończy odczyt wskazanej wizyty
+przed pokazaniem jej masy i wzrostu w DocPro.
+Tak samo działa przycisk „Wstecz” przeglądarki użyty do powrotu z Karty.
+Wcześniej tak szybki powrót mógł pokazać oba pola puste mimo prawidłowego
+zapisu w sejfie. Korekta dotyczy źródła prezentowanych pomiarów u dzieci
+i dorosłych. Źródłem jest zapisana rewizja wizyty, a wzory, jednostki
+i zasady doboru norm opisane w tym dokumencie obowiązują jak dotąd.
+
+Gabinet otwiera nową wizytę na stronie Start. Ciśnienie tętnicze, tętno, częstość oddechów i temperatury wymagają pomiaru podczas tej wizyty. Formularz rozpoczyna ją z pustymi pomiarami oraz domyślnym kontekstem pomiaru u zdrowej osoby na jawie. Odtworzenie poprzedniej wizyty przywraca jej wartości i warunki pomiaru, również hospitalizację i sen. Ustawiony przez lekarza współczynnik aktywności fizycznej PAL pozostaje częścią planu zgodnie z P-PAL-ZAPIS. Otwieranie wizyty i powrót między panelami zachowują treść poprzedniej zapisanej wersji.
+
+### Historia pomiarów po włączeniu wyników lekarskich u pacjenta leczonego GH
+
+Źródłami historii są ręczne pomiary danej osoby i jej zapisane punkty
+z monitora leczenia hormonem wzrostu. W Gabinecie 1.1.599 przy przejściu
+do wyników lekarskich aplikacja sprawdza identyfikator punktu, wiek
+w dniu pomiaru (miesiące), wzrost (cm) i masę (kg) w monitorze.
+Ręczny pomiar z takimi samymi wartościami zachowuje własny wpis.
+Osobno zapisane historie podstawowa i zaawansowana zachowują swój podział.
+
+W przypadku kontrolnym 12-letnia pacjentka ma siedem pomiarów ręcznych oraz
+12 punktów terapii wykonywanych co trzy miesiące od 8. roku życia. Po
+włączeniu wyników lekarskich, zapisie i ponownym otwarciu wizyty w tabeli
+zaawansowanej pozostaje 19 pomiarów, w tym 12 oznaczonych jako GH.
+Przed poprawką tabela mogła pokazywać tylko siedem pomiarów ręcznych,
+choć monitor nadal zawierał wszystkie punkty. Dla oceny przebiegu wzrastania
+znaczenie ma kompletna historia. Dawkowanie i przeliczenia stosują
+dotychczasowe zasady opisane w tym dokumencie. Przypadek odtwarza test
+`gh-odtworzenie-bez-przebudowy.spec.mjs`.
+
+
+### Historia spożycia po odświeżeniu zapisanej sesji (29.11.2026)
+
+Bieżąca obserwacja w tabeli „Szacowane spożycie energii” pochodzi z wieku,
+wzrostu i masy w roboczym formularzu. Wyliczona lista zawiera już jej kopię.
+Po F5 źródłem do rozpoznania tej kopii są pola `user.age`, `user.ageMonths`,
+`user.height` i `user.weight` z tego samego zapisu sesji. Kontrolka wieku
+może przejściowo pokazywać wiek na dziś z daty urodzenia przed przywróceniem
+wieku z wizyty. Data urodzenia 17.06.2014 daje 12 lat w dniu pomiaru
+17.06.2026 i 12 lat 5 miesięcy w dniu 29.11.2026.
+
+W próbie kontrolnej wcześniejszy pomiar wynosi 144 cm i 39 kg w wieku 132
+miesięcy. Kartoteka ma zapisane 149 cm i 42 kg w wieku 144 miesięcy.
+Robocza korekta masy do 46 kg daje dwie obserwacje, o masach 39 i 46 kg,
+oraz 2332 kcal/d przy PAL 1,6. Odświeżenie odtwarza tę listę i zachowuje
+42 kg w kartotece do chwili jawnego zapisu. Przy pełnych danych sesji
+usuwana jest z listy do odtworzenia najwyżej jedna dokładna, pozbawiona
+własnego identyfikatora kopia bieżącej obserwacji. Oddzielny pomiar o tych
+samych liczbach, także kolejny wiersz starego zapisu bez ID, zachowuje
+swoje miejsce w historii. Obliczenie spożycia, jego jednostki i reguły
+zaokrąglania pozostają zgodne z dotychczasowym algorytmem.
+
+
+### Ręczne pomiary z różnych dni po korekcie w Karcie pacjenta
+
+„Popraw pomiar” w Karcie pacjenta zapisuje dzień i identyfikator obserwacji.
+Dwa ręczne pomiary mogą mieć identyczny wiek w pełnych miesiącach, wzrost w cm
+i masę w kg. Jeżeli pochodzą z osobnych obserwacji, historia zaawansowana zachowuje
+oba wpisy po wczytaniu, odświeżeniu i późniejszej korekcie tej samej wizyty.
+Odrębność potwierdzają zapisane identyfikatory lub dni pomiaru. Starsze kopie tej
+samej obserwacji bez tych danych nadal rozpoznaje się po dotychczasowych polach.
+Wiersz odtworzony z wcześniejszego wydania zachowuje obecność lub brak opcjonalnych
+pól. Fikcyjne dane kontrolne to pomiary wykonane 18 i 24 czerwca 2023 r.,
+w wieku 120 miesięcy, oba po 142 cm i 34 kg. Korekta obwodów talii i bioder
+w Gabinecie zachowuje obydwa identyfikatory, daty i komplet zapisanych danych
+obu wierszy. Źródłem dat są wpisy w kartotece danej osoby.
+
+Przy odtwarzaniu kalkulator spożycia nadal łączy identyczne trójki wieku,
+wzrostu i masy w zapisanej projekcji. Po przeliczeniu bufor obejmuje oba
+ręczne wpisy w wieku 120 miesięcy oraz bieżący pomiar w wieku 156 miesięcy
+(158 cm i 46 kg). Dwa wpisy w tym samym wieku nie tworzą dodatkowego okresu.
+W tym przypadku przed poprawką i po niej kalkulator pokazuje jeden okres
+1096 dni, przyrost masy 12 kg i szacowane spożycie 2221 kcal/d przy PAL 1,6.

@@ -70,6 +70,17 @@ async function prepare(page, { shell = false, docpro = false, pwa = false } = {}
     await expect(page.locator('html')).toHaveClass(/\bdisplay-mode-standalone\b/);
     await expect(page.locator('body')).toHaveClass(/\bdisplay-mode-standalone\b/);
   }
+  let hiddenDocpro;
+  if (shell && pwa) {
+    await page.locator('#mobileBottomDock a[href$="#/docpro"]').click();
+    hiddenDocpro = await shellFrame(page, 'DocPro');
+    await readyForPatient(hiddenDocpro);
+    const confirmation = hiddenDocpro.locator('#professionalConfirmBtn');
+    if (await confirmation.isVisible()) await confirmation.click();
+    await page.locator('#mobileBottomDock a[href$="#/start"]').click();
+    await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
+  }
+  if (!docpro) await frame.locator('#vhomeGabinetStart [data-entry="rapid"]').click();
   await expect(frame.locator('#height')).toBeVisible();
   await frame.locator('#weight').fill('43');
   await frame.locator('#height').fill('156');
@@ -84,7 +95,7 @@ async function prepare(page, { shell = false, docpro = false, pwa = false } = {}
     Object.defineProperty(screen.orientation, 'type', { configurable: true, get: () => window.__physicalRotation });
     Object.defineProperty(window, 'orientation', { configurable: true, get: () => window.__physicalRotation.startsWith('landscape') ? 90 : 0 });
   });
-  return { frame, cdp };
+  return { frame, cdp, hiddenDocpro };
 }
 
 async function physicalSignal(page, landscape) {
@@ -137,6 +148,8 @@ async function startFrameTrace(page) {
         focus: document.activeElement?.id || document.activeElement?.tagName,
         form: form?.getBoundingClientRect().width,
         column: user?.getBoundingClientRect().width,
+        compactRapid: doc.querySelector('.main-content')?.dataset.vhomeScreen === 'rapid'
+          && doc.defaultView.matchMedia('(max-width: 850px)').matches,
         header: header?.getBoundingClientRect().height,
         headerOpacity: opacity(header),
         contentOpacity: opacity(content),
@@ -209,7 +222,7 @@ async function rotateSplit(page, cdp, { width, height, order, safeArea = width >
     for (const sample of samples) {
       // Two 62px safe edges, 6px form padding on each side, and the
       // approved 12px inter-column gutter leave equal real columns.
-      expect(sample.column).toBeCloseTo((width - 148) / 2, 0);
+      expect(sample.column).toBeCloseTo(sample.compactRapid ? finalWidth : (width - 148) / 2, 0);
       expect(sample.header).toBe(52);
     }
   }
@@ -225,7 +238,9 @@ async function assertMenu(page, { width, height, left, right, top, bottom, lands
   // The previous disabled-action explanation can leave the desktop test pointer
   // hovering Save. Measure the row after its native hover transition settles.
   await page.mouse.move(0, 0);
-  await expect(panel.locator('.chrome-menu-save')).toHaveCSS('transform', 'none');
+  for (const action of ['.chrome-menu-save', '.chrome-menu-documents', '[data-menu-clear]']) {
+    await expect(panel.locator(action)).toHaveCSS('transform', 'none');
+  }
   const calculators = panel.locator('.chrome-menu-calculators-items');
   await expect(toggle).toHaveAttribute('aria-expanded', String(expanded));
   await expect(toggle).toHaveAttribute('aria-controls', 'chrome-drawer-calculators');
@@ -363,18 +378,8 @@ for (const scenario of [
 ]) {
   test(`${scenario.label}: open B menu and final column widths survive both orientation event orders`, async ({ page }) => {
     test.setTimeout(150_000);
-    const { frame, cdp } = await prepare(page, scenario);
+    const { frame, cdp, hiddenDocpro } = await prepare(page, scenario);
     expect(await motion(page), 'the initial page does not fade as a rotation').toEqual([]);
-    let hiddenDocpro;
-    if (scenario.shell) {
-      await page.locator('#mobileBottomDock a[href$="#/docpro"]').click();
-      hiddenDocpro = await shellFrame(page, 'DocPro');
-      await readyForPatient(hiddenDocpro);
-      const confirmation = hiddenDocpro.locator('#professionalConfirmBtn');
-      if (await confirmation.isVisible()) await confirmation.click();
-      await page.locator('#mobileBottomDock a[href$="#/start"]').click();
-      await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
-    }
     await page.locator(TRIGGER).click();
     await page.locator(CLOSE).focus();
     await page.evaluate(selector => { window.__rotationMenu = document.querySelector(selector); }, PANEL);
@@ -470,9 +475,10 @@ test('smaller landscape, either safe edge, keyboard and reduced motion retain me
     await rotateSplit(page, cdp, { width: 844, height: 390, order: 'physical-first', safeArea });
     await assertMenu(page, { width: 844, height: 390, ...safeArea, landscape: true, expanded });
     expanded = true;
-    const disabledSave = page.locator(`${MENU} [data-drawer-btn="saveDataBtnSidebar"]`);
-    await disabledSave.scrollIntoViewIfNeeded();
-    await disabledSave.click({ force: true }); // aria-disabled deliberately exposes its explanation
+    const documents = page.locator(`${MENU} [data-drawer-btn="patientDocumentsBtnSidebar"]`);
+    await expect(documents).toHaveAttribute('aria-disabled', 'true');
+    await documents.scrollIntoViewIfNeeded();
+    await documents.click({ force: true }); // aria-disabled deliberately exposes its explanation
     const explanation = page.locator(`${MENU} > .vilda-tip`).last();
     await expect(explanation).toBeVisible();
     const tip = await explanation.boundingBox();

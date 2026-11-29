@@ -57,8 +57,13 @@ test('AG surowicy: wyszukiwarka wskazuje trzy wymagane pola i przewija do pierws
   await openCalculator(page, 390);
   await restore(page, { S_Na: '', S_Cl: '', S_HCO3: '' });
   await choose(page, 'ACR');
-  await page.evaluate(() => scrollTo(0, 0));
+  // Selecting ACR first schedules a focus change and a scroll in two animation frames.
+  await page.waitForFunction(() => window.ClcrUiWorkflow.state.selectionGuidance.lastFormula === 'ACR');
+  await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+  await czekajNaUstabilizowanyUklad(page);
   const search = page.locator('#formulaSearch'), list = page.locator('#formulaLive');
+  await kliknij(search);
+  await expect(search).toBeFocused();
   await search.fill('anionowa surowicy');
   await list.locator('[data-formula-id="AGs"]').click();
   await expect(list).toBeHidden();

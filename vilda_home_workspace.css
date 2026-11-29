@@ -504,6 +504,7 @@ html.vilda-home-workspace .vhome-detail-dialog .vhome-dialog-close { flex: 0 0 4
 .vilda-home-workspace .vhome-dialog-section[hidden] { display: none; }
 .vilda-home-workspace .vhome-dialog-section h3 { margin: var(--space-20px) 0 var(--space-12px); font-size: 17px; line-height: 1.45; text-align: left; }
 .vilda-home-workspace .vhome-dialog-section .vhome-assessment-heading { margin-top: 0; }
+.vilda-home-workspace .vhome-puberty-warning { color: var(--warning); }
 .vilda-home-workspace .vhome-dialog-error { color: var(--danger, #b3261e); }
 .vilda-home-workspace .vhome-dialog-error:empty { display: none; }
 .vilda-home-workspace .vhome-dialog-footer { display: grid; grid-template-columns: minmax(120px, 1fr) minmax(0, 2fr); flex: 0 0 auto; gap: var(--space-12px); padding: var(--space-16px) 25px; border-top: var(--border-hairline) solid var(--line); background: var(--bg); }

@@ -1,5 +1,7 @@
+import { applyCurrentAuthLayer, reverseCurrentAuthLayer } from '../../tools/clinical-audit-auth-delta.mjs';
 import { readFileSync } from 'node:fs';
 import { applyEncounterNoteEditorHooks, reverseEncounterNoteEditorHooks } from '../../tools/home-encounter-note-auth-hooks.mjs';
+import { authProductionFunction } from '../support/search-return-auth-harness.mjs';
 import { createHash } from 'node:crypto';
 import { parse } from 'espree';
 import { describe, expect, it, vi } from 'vitest';
@@ -88,9 +90,11 @@ function documentationEditor({ host = 'home', note = null, optIn = true, decisio
   const alert = vi.fn(), saved = vi.fn(), cancelled = vi.fn();
   const i = { __VILDA_HOME_GABINET_PREVIEW__: optIn, alert, crypto: globalThis.crypto, setTimeout: () => 0 };
   i.parent = i;
-  if (host === 'home') i.VildaHomeGabinet = { captureDocumentationBinding: capture };
+  if (host === 'home') i.VildaHomeGabinet = { isAvailable: () => optIn, openPatient() {}, captureDocumentationBinding: capture };
   if (host === 'local') i.VildaHomeEncounter = { captureDocumentationBinding: capture };
-  if (host === 'shell') i.parent = { VildaShell: { captureDocumentationBinding: capture } };
+  if (host === 'shell') i.parent = { VildaShell: { hasHomePatientNavigation: () => optIn, openHomePatient() {}, captureDocumentationBinding: capture } };
+  i.VildaVault = { isUnlocked: () => true };
+  i.VildaProAccess = { hasAccess: () => optIn };
   const a = { savePatientNote: vi.fn(async () => ({ id: note?.id || 'fictional-general-note' })),
     savePatientNoteOnce: vi.fn(async payload => ({ id: payload.id, saved: true })) };
   const d = { isConnected: true, remove: vi.fn(() => { d.isConnected = false; }) };
@@ -107,7 +111,7 @@ function documentationEditor({ host = 'home', note = null, optIn = true, decisio
   const initialization = source.slice(variable('EncounterEditor').range[0], declarations.get('EncounterEditorCurrent').range[1]);
   const ageStart = variable('Et').range[0], ageEnd = variable('Bt').range[0];
   const code = 'const {' + Object.keys(deps).join(',') + '}=deps;\n'
-    + source.slice(...variable('n').range) + '\n' + initialization + '\n'
+    + functionSource('homePatientRoute') + '\n' + source.slice(...variable('n').range) + '\n' + initialization + '\n'
     + source.slice(ageStart, ageEnd) + '\n'
     + ['Qbase', 'QbaseU', 'QbaseN'].map(name => source.slice(...variable(name).range)).join('\n')
     + '\nreturn {capture:EncounterCaptureDocumentation,current:EncounterEditorCurrent,binding:EncounterBinding,origin:EncounterOrigin,age:Et,'
@@ -246,7 +250,8 @@ describe('native note editor captures one documentation visit', () => {
 
 describe('native notes and staged evidence respect the same document boundary', () => {
   it('preserves the entire legacy editor body byte for byte behind the new access gate', () => {
-    const body = declarations.get('CareOpenLegacyNoteEditor').body;
+    const reviewed = reverseCurrentAuthLayer(source);
+    expect(applyCurrentAuthLayer(reviewed)).toBe(source);
     // Odświeżony świadomie 2026-11-12 (P-WYNIKI-BADAN-EDYTOR, prośba właściciela): opis kotwicy „Notatka ogólna”
     // zależy od kategorii — wynik badania trafia do Badań. Jedyna zmiana w treści edytora: x._wbOpis przy opisie,
     // odświeżenie opisu w Wt() i nasłuch zmiany kategorii; bramka dostępu i zapis bez zmian.
@@ -266,7 +271,8 @@ describe('native notes and staged evidence respect the same document boundary', 
     // „↗ Siatki / punkt GH” → „↗ Trend dawki / punkt GH”, a bez ghPointId otwiera Kartę opcją { activeTab: "leczenie",
     // widokGh: "trend" } (dotąd { activeTab: "traj" }). Jedyna zmiana w treści edytora: etykieta i opcja otwarcia Karty;
     // skok z ghPointId do DocPro (Gr), bramka dostępu i zapis bez zmian. Działanie: tests/e2e/karta-leczenie-etap3.spec.mjs.
-    const currentEditor = source.slice(...body.range);
+    const editor = authProductionFunction(reviewed, 'CareOpenLegacyNoteEditor');
+    const currentEditor = editor.slice(editor.indexOf('{'));
     const legacyEditor = reverseEncounterNoteEditorHooks(currentEditor);
     expect(applyEncounterNoteEditorHooks(legacyEditor)).toBe(currentEditor);
     expect(createHash('sha256').update(legacyEditor).digest('hex')).toBe('8a8ca474f7fda33a9ab7613fe19ff86beaa2733bca44c5050a4df33861b5b587');

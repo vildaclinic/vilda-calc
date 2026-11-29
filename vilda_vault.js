@@ -248,7 +248,15 @@ async function VaultPatientHeaders(options, source) {
       header = { name: '(błąd odczytu)', timestampISO: patient.lastSavedAtISO || '' };
     }
     VaultStrictReadAssert(session);
-    if(profileIndex){header = await ProfileEffectiveHeader(patient.patientId, header, profileIndex);VaultStrictReadAssert(session);}
+    if (profileIndex) {
+      const visitName = header && header.name;
+      header = await ProfileEffectiveHeader(patient.patientId, header, profileIndex, source === 'all');
+      VaultStrictReadAssert(session);
+      if (header && header.profileStatus === 'ready' && typeof visitName === 'string'
+          && visitName.trim() && visitName.trim() !== header.name) {
+        header.visitHeaderName = visitName.trim();
+      }
+    }
     const isExternal = !!(header && header.external);
     if (source === 'external' ? !isExternal : source === 'base' && isExternal) continue;
     patients.push({ patientId: patient.patientId, header: header, snapshotCount: Math.max(0, (patient.snapshotCount || 0) - (identities.get(patient.patientId) || 0)),
@@ -16671,7 +16679,7 @@ async function ProfileRead(patientId, options, suppliedRecord) {
   const result = ProfileModel().project(notes, { patientId: patientId, legacyData: legacyData, legacyToken: legacyToken });
   scope.check(); return result;
 }
-async function ProfileEffectiveHeader(patientId, header, index) {
+async function ProfileEffectiveHeader(patientId, header, index, directory) {
   if (!ProfileEnabled()) return header;
   const scope = ProfileCapture(), notes = await ProfileRawNotes(patientId, scope.check, index);
   if (!notes.length) return header;
@@ -16684,6 +16692,20 @@ async function ProfileEffectiveHeader(patientId, header, index) {
     if (Object.prototype.hasOwnProperty.call(user, key) && user[key] !== null && user[key] !== '') result[key] = user[key];
   });
   result.name = [user.lastName, user.firstName].filter(Boolean).join(' ');
+  if (directory) {
+    const facts = profile.data, positive = value => {
+      const number = Number(String(value ?? '').replace(/\s+/g, '').replace(',', '.'));
+      return Number.isFinite(number) && number > 0;
+    };
+    result.profileCard = {
+      revisionId: profile.revisionId,
+      parents: positive(facts.advanced?.motherHeight) && positive(facts.advanced?.fatherHeight),
+      // Older visits can carry birth.weight separately from the editable
+      // birthWeightG. Once the latter was recorded, clearing it is explicit.
+      birthWeight: profile.history.some(row => Object.hasOwn(row.data.perinatal || {}, 'birthWeightG'))
+        ? positive(facts.perinatal?.birthWeightG) : null
+    };
+  }
   result.profileStatus = profile.status;
   return result;
 }

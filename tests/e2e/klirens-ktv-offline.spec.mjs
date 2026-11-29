@@ -1,3 +1,4 @@
+import { expectedWorkerBytes } from '../support/worker-navigation-bytes.mjs';
 import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -10,7 +11,7 @@ import { enterGuest, prepareBrowser, installMemoryVault, saveVisible, memory, PA
 import { showClcrResults, clcrPoint, clcrValue, clcrNorm, expectClcrOutsideNotes, openClcrDetails } from '../support/badania-klirens.mjs';
 
 import { EMPTY, restore, expectResult, expectBlocked, installFictionalPatient } from '../support/klirens-ktv-browser.mjs';
-import { changedResources, upgradeResourceInventories } from '../support/pwa-changed-resource-inventory.mjs';
+import { changedResources, precacheUrls, upgradeResourceInventories } from '../support/pwa-changed-resource-inventory.mjs';
 
 test.use({ serviceWorkers: 'allow', actionTimeout: 15_000 });
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -42,8 +43,7 @@ const names = [
 ];
 
 function aliasResourcesFor() {
-  const source = fs.readFileSync(path.join(root, 'service-worker-kalorii.js'), 'utf8');
-  const urls = [...source.matchAll(/["'](\/[^"'\s]+)["']/g)].map(match => match[1]);
+  const urls = precacheUrls(root);
   return aliasNames.flatMap(name => {
     const candidates = [...new Set(urls.filter(url => url.split('?')[0] === '/' + name))];
     const versioned = candidates.filter(url => /\?v=\d+$/.test(url)).sort((a, b) => Number(b.split('?v=')[1]) - Number(a.split('?v=')[1]));
@@ -264,7 +264,7 @@ async function offlinePage(context, origin, resources) {
         if (/\.(?:js|css|html|json)$/.test(url.pathname)) {
           const file = path.resolve(root, '.' + url.pathname);
           if (!file.startsWith(root + path.sep)) throw new Error('Nieprawidłowa ścieżka zasobu ' + key);
-          const actual = sha256(await response.body()), expected = sha256(fs.readFileSync(file));
+          const actual = sha256(await response.body()), expected = sha256(expectedWorkerBytes(response, fs.readFileSync(file)));
           expect(actual, key + ' ma aktualne bajty produkcyjne').toBe(expected);
           assetHashes.push({ url: key, sha256: actual, fromServiceWorker: true, status: response.status() });
         }

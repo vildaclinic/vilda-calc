@@ -208,7 +208,7 @@
       if (header.external) externalIds.add(patient.patientId);
       names.set(patient.patientId, name);
       add({ id: 'patient:' + patient.patientId, kind: 'patient', label: externalIds.has(patient.patientId) ? 'Pacjent spoza bazy' : 'Pacjent',
-        title: name, body: '', patientId: patient.patientId, patientName: name, status: '', statusLabel: '',
+        title: name, body: header.visitHeaderName ? 'W zapisie wizyty: ' + header.visitHeaderName : '', patientId: patient.patientId, patientName: name, status: '', statusLabel: '',
         dueDateISO: null, eventDateISO: null, reminderDateISO: null, clinicalDateISO: null,
         completedAtISO: null, noShowAtISO: null, isExternal: externalIds.has(patient.patientId), canOpenPatient: true, dates: [], source: patient },
       [header.firstName, header.lastName, header.dobISO].filter(Boolean).join(' '));

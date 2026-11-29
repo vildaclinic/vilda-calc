@@ -36,7 +36,6 @@ test('przelicza posiłek w podglądzie bez zastosowania go w zapisanej wizycie',
 
 test('własne produkty zachowują dane z etykiety po zastosowaniu i odtworzeniu wizyty', async ({ page }) => {
   test.setTimeout(150_000);
-  await page.addInitScript(() => { window.__VILDA_HOME_WORKSPACE_PREVIEW__ = true; });
   await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1'
     ? route.continue() : route.abort());
   const fixture = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true });
@@ -101,11 +100,15 @@ test('własne produkty zachowują dane z etykiety po zastosowaniu i odtworzeniu 
   expect(ownProducts[0].id).not.toBe(ownProducts[1].id);
   const savedFoods = { snacks: [{ key: 'snickers', qty: 1 }], meals: [], custom: ownProducts };
   await expect.poll(patientFood).toEqual(savedFoods);
-  await page.locator('aside.sidebar-v2 #saveDataBtnSidebar').click();
-  await expect.poll(() => frame.evaluate(async id => {
-    const record = await VildaVault.getPatient(id);
-    return record.snapshots.find(snapshot => snapshot.payload?.foods?.custom?.length)?.payload.foods;
-  }, fixture.ids.a)).toEqual(savedFoods);
+  const visit = await frame.evaluate(id => VildaHomeEncounter.state(id), fixture.ids.a);
+  expect(visit).toMatchObject({ mode: 'edit', visitId: expect.any(String), snapshotId: expect.any(String), revision: expect.any(Number) });
+  const header = frame.locator('#vhomeGabinetHeader');
+  await header.getByRole('button', { name: 'Zapisz zmiany', exact: true }).click();
+  await expect(header.getByRole('button', { name: 'Nowa wizyta', exact: true })).toBeEnabled({ timeout: 30_000 });
+  const record = await frame.evaluate(id => VildaVault.getPatient(id), fixture.ids.a);
+  const saved = record.snapshots.find(snapshot => snapshot.snapshotId === visit.snapshotId);
+  expect(saved).toMatchObject({ rev: visit.revision + 1, payload: { visit: { patientId: fixture.ids.a, visitId: visit.visitId } } });
+  expect(saved.payload.foods).toEqual(savedFoods);
 
   await page.reload({ waitUntil: 'load' });
   frame = await shellFrame(page);

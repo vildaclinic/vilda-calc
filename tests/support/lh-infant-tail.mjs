@@ -82,10 +82,8 @@ export async function choose(page, raw = '0.4') {
 export async function start(page, { width = 1440, origin = '', offline = false } = {}) {
   await page.setViewportSize({ width, height: 1000 });
   await initializeStorage(page);
-  if (!offline) await page.route('**/*', route => {
-    const url = new URL(route.request().url());
-    return url.hostname === '127.0.0.1' || /^(data|blob):$/.test(url.protocol) ? route.continue() : route.abort();
-  });
+  if (!offline) await page.route(url => url.hostname !== '127.0.0.1' && !/^(data|blob):$/.test(url.protocol),
+    route => route.abort());
   await page.goto(`${origin}/przelicznik-jednostek.html`, { waitUntil: 'load' });
   await ready(page);
   await page.evaluate(() => window.VildaSession.ensureAuthLoaded());
@@ -155,10 +153,14 @@ export async function mainPatient(page, { days = 300, ga = 40, gnrhaStatus = '',
 }
 
 export async function geometry(page) {
-  return chart(page).locator('[data-stable-reference-line="lh"]').evaluate(line => ({
-    d: line.getAttribute('d'), viewBox: line.ownerSVGElement.getAttribute('viewBox'),
-    divisor: line.getAttribute('data-divisor'), ceiling: line.getAttribute('data-ceiling'),
-  }));
+  // Read the line and its owning SVG in the same frame as the readiness check.
+  const snapshot = await page.waitForFunction(() => {
+    const line = document.querySelector('.vilda-hormone-lifespan svg [data-stable-reference-line="lh"]');
+    if (!line?.ownerSVGElement) return false;
+    return { d: line.getAttribute('d'), viewBox: line.ownerSVGElement.getAttribute('viewBox'),
+      divisor: line.getAttribute('data-divisor'), ceiling: line.getAttribute('data-ceiling') };
+  });
+  return snapshot.jsonValue();
 }
 
 export async function expectNumeric(page, value, reference, { approximate = true } = {}) {

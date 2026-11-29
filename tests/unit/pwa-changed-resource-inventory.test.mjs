@@ -15,8 +15,8 @@ beforeEach(() => {
   directory = fs.mkdtempSync(path.join(os.tmpdir(), 'pwa-resource-inventory-test-'));
   baselineTree = path.join(directory, 'baseline'); currentTree = path.join(directory, 'current');
   fs.mkdirSync(baselineTree); fs.mkdirSync(currentTree);
-  write(baselineTree, 'service-worker-kalorii.js', "const cached = ['/old.js?v=1'];");
-  write(currentTree, 'service-worker-kalorii.js', "const cached = ['/old.js?v=1', '/old.js?v=2', '/new.js?v=1'];");
+  write(baselineTree, 'service-worker-kalorii.js', "const PRECACHE_URLS = ['/old.js?v=1'];");
+  write(currentTree, 'service-worker-kalorii.js', "const PRECACHE_URLS = ['/old.js?v=1', '/old.js?v=2', '/new.js?v=1'];");
   write(baselineTree, 'old.js', 'previous production bytes');
   write(currentTree, 'old.js', 'reviewed current bytes');
   write(currentTree, 'new.js', 'newly introduced production bytes');
@@ -44,17 +44,17 @@ describe('PWA upgrade inventory — changed existing files and genuine additions
   });
 
   it('requires every new current asset to have a real current precache entry', () => {
-    write(currentTree, 'service-worker-kalorii.js', "const cached = ['/old.js?v=2'];");
+    write(currentTree, 'service-worker-kalorii.js', "const PRECACHE_URLS = ['/old.js?v=2'];");
     expect(() => inventory()).toThrow('Changed production asset is missing from precache: new.js');
   });
 
   it('requires every existing archived asset to retain its actual old precache check', () => {
-    write(baselineTree, 'service-worker-kalorii.js', 'const cached = [];');
+    write(baselineTree, 'service-worker-kalorii.js', 'const PRECACHE_URLS = [];');
     expect(() => inventory()).toThrow('Changed production asset is missing from precache: old.js');
   });
 
   it('rejects a supposedly absent new asset already referenced by the archived worker', () => {
-    write(baselineTree, 'service-worker-kalorii.js', "const cached = ['/old.js?v=1', '/new.js?v=1'];");
+    write(baselineTree, 'service-worker-kalorii.js', "const PRECACHE_URLS = ['/old.js?v=1', '/new.js?v=1'];");
     expect(() => inventory()).toThrow('New production asset unexpectedly has an archived precache reference: new.js');
   });
 
@@ -65,6 +65,7 @@ describe('PWA upgrade inventory — changed existing files and genuine additions
 
   it('preserves explicitly documented non-precache documents with both source hashes', () => {
     write(baselineTree, 'policy.html', 'old legal document'); write(currentTree, 'policy.html', 'current legal document');
+    fs.appendFileSync(path.join(currentTree, 'service-worker-kalorii.js'), "\nconst previousDocuments = {'/policy.html': 'rollback hash'};");
     const result = inventory({ names: ['old.js', 'new.js', 'policy.html'], nonPrecacheDocuments: ['policy.html'] });
     expect(result.oldResources.at(-1)).toEqual({ url: '/policy.html', sha256: hash('old legal document'), precached: false });
     expect(result.newResources.at(-1)).toEqual({ url: '/policy.html', sha256: hash('current legal document'), precached: false });
@@ -75,7 +76,7 @@ describe('PWA upgrade inventory — changed existing files and genuine additions
   });
 
   it('continues to use the exact highest numeric current key for an unchanged path', () => {
-    write(currentTree, 'service-worker-kalorii.js', "const cached = ['/old.js?v=10', '/old.js', '/old.js?v=2'];");
+    write(currentTree, 'service-worker-kalorii.js', "const PRECACHE_URLS = ['/old.js?v=10', '/old.js', '/old.js?v=2'];");
     expect(changedResources(currentTree, ['old.js'])).toEqual([{ url: '/old.js?v=10', sha256: hash('reviewed current bytes'), precached: true }]);
   });
 });

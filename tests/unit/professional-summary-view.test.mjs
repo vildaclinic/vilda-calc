@@ -38,6 +38,7 @@ describe('Professional summary presentation uses existing results without changi
   it.each(['konsensus metod', 'metoda Khamis-Roche'])('home workspace keeps the native consensus including its single-method label: %s', label => {
     const { win, build, lines } = setup();
     win.__VILDA_HOME_WORKSPACE_PREVIEW__ = true;
+    win.document = { documentElement: { classList: { contains: name => name === 'vilda-home-workspace' } } };
     const consensus = `Prognoza wzrostu ostatecznego (${label}): 165,0 cm ±4,3 cm`;
     win.advancedGrowthData = { finalHeightPrediction: {} };
     win.VildaAdvancedGrowth = { advGrowthBuildConsensusSummaryLines: () => [consensus] };
@@ -52,15 +53,17 @@ describe('Professional summary presentation uses existing results without changi
   it('home workspace does not relabel an individual method as a missing consensus', () => {
     const { win, build } = setup();
     win.__VILDA_HOME_WORKSPACE_PREVIEW__ = true;
+    win.document = { documentElement: { classList: { contains: name => name === 'vilda-home-workspace' } } };
     const model = build();
     expect(model.main.find(row => row.key === 'prediction').availability).toBe('missing');
     expect(model.extra.some(row => row.key === 'prediction')).toBe(false);
   });
 
-  it('the shared preview bootstrap does not change DocPro presentation', () => {
+  it.each(['/docpro.html', '/index.html'])('the shared bootstrap preserves predictions outside the mounted workspace on %s', pathname => {
     const { win, build } = setup();
     win.__VILDA_HOME_WORKSPACE_PREVIEW__ = true;
-    win.location = { pathname: '/docpro.html' };
+    win.location = { pathname };
+    win.document = { documentElement: { classList: { contains: () => false } } };
     expect(build().main.find(row => row.key === 'prediction').original).toContain('Khamis-Roche');
   });
   it('orders all ten main rows and retains all other conditional content', () => {

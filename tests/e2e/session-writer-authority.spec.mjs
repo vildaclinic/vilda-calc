@@ -98,7 +98,7 @@ test(`${driver}: hidden same-patient DocPro cannot replace a newer Start visit o
     status: 404, headers: { 'access-control-allow-origin': '*' }, body: '{}',
   }));
   await context.routeWebSocket(/wss?:\/\/(?:[^/]+\.workers\.dev|sync\.vildasync\.com)(?:\/|$)/, socket => socket.close());
-  const fixture = await createFictionalVault(page, { shell: true });
+  const fixture = await createFictionalVault(page, { shell: true, pro: false });
   await page.evaluate(() => window.VildaShell.navigate('docpro'));
   const docpro = await shellFrame(page, 'DocPro');
   await readyForPatient(docpro);

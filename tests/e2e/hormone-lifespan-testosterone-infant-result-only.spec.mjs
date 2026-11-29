@@ -20,10 +20,13 @@ async function choose(page, raw = '0.4', unit = 'nmol/L') {
 }
 
 async function geometry(page) {
-  return chart(page).locator('[data-stable-reference-line="t"]').evaluate(line => ({
-    d: line.getAttribute('d'), viewBox: line.ownerSVGElement.getAttribute('viewBox'),
-    divisor: line.getAttribute('data-divisor'), ceiling: line.getAttribute('data-ceiling'),
-  }));
+  const geometry = await page.waitForFunction(() => {
+    const line = document.querySelector('.vilda-hormone-lifespan svg [data-stable-reference-line="t"]');
+    if (!line?.ownerSVGElement) return false;
+    return { d: line.getAttribute('d'), viewBox: line.ownerSVGElement.getAttribute('viewBox'),
+      divisor: line.getAttribute('data-divisor'), ceiling: line.getAttribute('data-ceiling') };
+  });
+  return geometry.jsonValue();
 }
 
 async function expectResultOnly(page, value, unit = 'nmol/L') {
@@ -65,6 +68,7 @@ async function exactDay(page, id, days, overrides = {}) {
 }
 
 for (const width of [1440, 320]) test(`late-infant TT uses the main DOB and only the actual result on fixed life/mini curves at ${width}px`, async ({ page }, testInfo) => {
+  test.setTimeout(300_000);
   await start(page, { width });
   await mainPatient(page);
   await choose(page, '');

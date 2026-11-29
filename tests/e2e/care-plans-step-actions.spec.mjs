@@ -184,7 +184,7 @@ test('care step links ordinary and another closed plan result by reference, requ
   await expect(page.locator(CARE_WORKSPACE)).toHaveCount(0);
   await frame.evaluate(id => window.VildaAuthUI.showPatientCard(id, null, null, { activeTab: 'notes' }), ids.a);
   const patient = frame.locator('.vilda-auth-patient-card');
-  await patient.getByRole('button', { name: 'Badania', exact: true }).click();
+  await patient.getByRole('tab', { name: 'Badania', exact: true }).click();
   await patient.locator(`.vilda-patient-lab-section [data-note-id="${ordinary.id}"]`).click();
   await frame.locator(`.vilda-lab-hist-result-details[data-note-id="${ordinary.id}"]`)
     .getByRole('button', { name: 'Edytuj wpis', exact: true }).click();
@@ -195,7 +195,7 @@ test('care step links ordinary and another closed plan result by reference, requ
   await expect(editor).toHaveCount(0);
   const changed = await getNote(frame, ordinary.id);
   expect(changed).toMatchObject({ id: ordinary.id, body: changedBody, clinicalDateISO: ordinary.clinicalDateISO, careContext: null });
-  await patient.getByRole('button', { name: 'Plany opieki', exact: true }).click();
+  await patient.getByRole('tab', { name: 'Plany opieki', exact: true }).click();
   const cardPanel = patient.locator('.vcp'); await selectPlan(cardPanel, seeded.planId);
   const beforeRead = await rawCareStorage(frame);
   await expectOriginalPreview(cardPanel, seeded.firstStepId, changed);

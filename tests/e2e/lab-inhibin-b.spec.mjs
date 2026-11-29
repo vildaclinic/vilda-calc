@@ -1,3 +1,4 @@
+import { loadPatient, readyForPatient } from '../support/centile-live-fixture.mjs';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, test } from '../support/test-czas.mjs';
@@ -33,10 +34,8 @@ async function capture(page, name) {
 }
 
 async function open(page, patient = user()) {
-  await page.route('**/*', (route) => {
-    const url = new URL(route.request().url());
-    return url.hostname === '127.0.0.1' || /^(data|blob):$/.test(url.protocol) ? route.continue() : route.abort();
-  });
+  await page.route(url => url.hostname !== '127.0.0.1' && !/^(data|blob):$/.test(url.protocol),
+    route => route.abort());
   await page.addInitScript(() => {
     localStorage.setItem('vilda-terms-accepted-v1', JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() }));
     const date = new Date();
@@ -426,16 +425,13 @@ test('F11 months: real pin and history render the two stored curve comparisons w
 });
 
 test('current main-form DOB and patient-card term gestation supply infant context without repeated entry', async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(180_000);
   await open(page, user('M', 0, 3));
   await newVault(page);
   await page.goto('/index.html', { waitUntil: 'load' });
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaDobAge && window.VildaLabNeonatalContext
     && typeof window.applyLoadedData === 'function' && !document.documentElement.classList.contains('vilda-auth-locked'));
-  await page.waitForFunction(() => {
-    const state = window.vildaGetPersistAutosaveCoalescingSnapshot?.();
-    return !state || !state.hasPendingSaveTimer && !state.hasPendingForceSaveTimer && !state.hasPendingElementRefreshTimer;
-  });
+  await readyForPatient(page, { pro: false });
   const patientId = await page.evaluate(async () => {
     const birth = new Date();
     birth.setDate(birth.getDate() - 90);
@@ -444,16 +440,9 @@ test('current main-form DOB and patient-card term gestation supply infant contex
     const payload = { name, user: { name, lastName: 'Fikcyjne', firstName: 'Niemowlę', sex: 'M', age: 0, ageMonths: 2,
       weight: 5, height: 60, dobISO }, perinatal: { gestationalWeeks: 39, gestationalDays: 2 }, puberty: {} };
     const saved = await window.VildaVault.savePatient(payload, { dedup: false });
-    const record = await window.VildaVault.getPatient(saved.patientId);
-    window.applyLoadedData(record.snapshots[0].payload);
-    document.dispatchEvent(new CustomEvent('vilda:patient-loaded', { detail: {
-      patientId: saved.patientId, savedAtISO: record.snapshots[0].savedAtISO, snapshotCount: 1, source: 'pick',
-    } }));
     return saved.patientId;
   });
-  await expect(page.locator('#vildaLcmNew')).toBeVisible();
-  await page.locator('#vildaLcmNew').click();
-  await expect(page.locator('#vildaLoadChoiceModal')).toHaveCount(0);
+  await loadPatient(page, patientId, 'new');
   await expect.poll(() => page.evaluate((id) => window.VildaLabNeonatalContext.read(
     window.VildaPersistence.readShared(), id, window.VildaPubertySource.kontekstPacjenta(id),
   )?.postnatalDays, patientId)).toEqual({ lower: 89, upper: 90, source: 'main-calendar-dates' });

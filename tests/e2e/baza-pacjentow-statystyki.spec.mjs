@@ -140,13 +140,10 @@ test('Gabinet: grupa ze Statystyk otwiera Przegląd, Analizę i Historię bez zm
   await expect(analysis).toHaveAttribute('aria-selected', 'true');
   expect(await records()).toEqual(before);
 
-  await header.getByRole('button', { name: 'Wróć do: Gabinet', exact: true }).click();
-  await (await visibleChromeMenu(page)).getByRole('button', { name: 'Baza pacjentów', exact: true }).click();
+  await header.getByRole('button', { name: 'Wróć do: Baza pacjentów', exact: true }).click();
   frame = await shellFrame(page);
   database = frame.locator(BAZA);
   await expect(database).toBeVisible();
-  await otworzStatystyki(database);
-  await database.locator('.pt-stat-band[data-band="6-9"]').click();
   await expect(database.locator('.pt-groupbar .lt')).toHaveText(group);
   expect(await database.locator('.pt-row').evaluateAll(rows => rows.map(row => row.dataset.patientId).sort()))
     .toEqual([ids.c, ids.h].sort());
@@ -154,6 +151,44 @@ test('Gabinet: grupa ze Statystyk otwiera Przegląd, Analizę i Historię bez zm
   await expect(database).toHaveAttribute('data-view', 'stats');
   await expect(kafel(frame, database, 'Pacjenci w bazie').locator('.pt-stat-value')).toHaveText('8');
   expect(await records()).toEqual(before);
+});
+
+test('kompletność po zmianie kartoteki przelicza wzrost rodziców i masę urodzeniową bez zmiany wizyt i terapii', async ({ page }) => {
+  const { frame, database, ids } = await przygotujStatystyki(page);
+  const meter = name => database.locator('.pt-stat-meter', { hasText: name }).locator('.pt-stat-meter-figure');
+  const charts = () => database.locator('.pt-gh, .pt-ob').allTextContents();
+  const snapshots = () => frame.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots, ids.d);
+  const update = (clear) => frame.evaluate(async ({ id, clear }) => {
+    const vault = window.VildaVault, { profile } = await vault.getPatient(id);
+    const data = structuredClone(profile.data);
+    data.advanced = { ...data.advanced, motherHeight: 164, fatherHeight: clear ? null : 180 };
+    if (clear) delete data.perinatal.birthWeightG;
+    await vault.savePatientProfile({ patientId: id, expectedRevisionId: profile.revisionId, data });
+  }, { id: ids.d, clear });
+  async function reopen() {
+    await database.locator('.pt-home').click();
+    const menu = await visibleChromeMenu(page);
+    await menu.getByRole('button', { name: 'Baza pacjentów', exact: true }).click();
+    await otworzStatystyki(database);
+    await expect(database.locator('.pt-stat-cardsbar')).toContainText('Karty policzone o');
+  }
+
+  await otworzStatystyki(database);
+  await expect(meter('Wzrost obojga rodziców')).toHaveText('1 / 8');
+  await expect(meter('Masa urodzeniowa')).toHaveText('2 / 8');
+  const history = await snapshots(), therapy = await charts();
+  await update(false);
+  await reopen();
+  await expect(meter('Wzrost obojga rodziców')).toHaveText('2 / 8');
+  await update(true);
+  await reopen();
+  await expect(meter('Wzrost obojga rodziców')).toHaveText('1 / 8');
+  await expect(meter('Masa urodzeniowa')).toHaveText('1 / 8');
+  await database.locator('.pt-stat-check').click();
+  await expect(database.locator('.pt-stat-check')).toBeEnabled();
+  await expect(meter('Masa urodzeniowa')).toHaveText('1 / 8');
+  expect(await snapshots()).toEqual(history);
+  expect(await charts()).toEqual(therapy);
 });
 
 // P-BAZA-SZYBKIE (decyzja właściciela 2026-11-24): liczenie rusza samo przy wejściu w „Statystyki”

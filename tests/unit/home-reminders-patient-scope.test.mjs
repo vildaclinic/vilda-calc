@@ -29,6 +29,40 @@ function scope(e) {
 }
 
 describe('selected-patient reminders reuse native data boundaries', () => {
+  it('keeps the card after read-only history and resumes a deferred read only after its last dialog closes', async () => {
+    const runtime = fs.readFileSync(new URL('../../vilda_home_reminders_runtime.js', import.meta.url), 'utf8');
+    const native = fs.readFileSync(new URL('../../vilda_home_patient_native.js', import.meta.url), 'utf8');
+    const refresh = vi.fn(), view = { dialogs: new Set(), deferred: false, resumeNativeRefresh: refresh };
+    let ownerCurrent = true;
+    const w = { VildaHomeDialogHistory: { watchNativeDialog: () => () => {} },
+      VildaHomePatient: { refresh }, VildaHomePatientNative: { resumeDeferredInlineRefresh: () => ctx.resumeRefresh(view) } };
+    const ctx = vm.createContext({ w, integrated: () => true, current: () => ownerCurrent, blocked: () => view.dialogs.size > 0 });
+    vm.runInContext(authProductionFunction(runtime, 'onDialog') + '\n' + authProductionFunction(native, 'resumeRefresh'), ctx);
+    const open = () => { const dialog = new EventTarget(); ctx.onDialog(view, dialog); return dialog; };
+    const close = dialog => dialog.dispatchEvent(new Event('close'));
+
+    close(open());
+    await Promise.resolve();
+    expect(refresh).not.toHaveBeenCalled();
+
+    const parent = open(), child = open();
+    view.deferred = true;
+    close(child);
+    await Promise.resolve();
+    expect(refresh).not.toHaveBeenCalled();
+    close(parent);
+    await Promise.resolve();
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(view.deferred).toBe(false);
+
+    const stale = open();
+    view.deferred = true;
+    close(stale);
+    ownerCurrent = false;
+    await Promise.resolve();
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
   it('shows only reminders recorded by the historical visit and keeps the patient boundary', () => {
     const e = base();
     e.options.encounter = { mode: 'edit', visitId: 'chosen', date: '2026-07-04' };

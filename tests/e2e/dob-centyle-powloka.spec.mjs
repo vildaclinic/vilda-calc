@@ -77,6 +77,7 @@ test('opóźnione DOB z rekordu: Start w powłoce i DocPro pokazują aktualne ce
   test.setTimeout(180_000);
   await page.addInitScript(prepareDobRestoreGate);
   await page.addInitScript(() => {
+    window.localStorage.setItem('analyticsConsent', 'denied');
     window.localStorage.setItem('vilda-terms-accepted-v1', JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() }));
   });
   await page.clock.setSystemTime(new Date('2026-07-19T21:55:00Z'));

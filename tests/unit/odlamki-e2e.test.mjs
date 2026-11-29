@@ -8,6 +8,7 @@ import {
   WORKERY_NA_ODLAMEK,
   czasyZRaportow,
   korzen,
+  liczbaOdlamkowPR,
   plikiZRaportu,
   podziel,
   porownajZPlaywrightem,
@@ -290,7 +291,7 @@ describe('tabela czasów i ten zestaw e2e', () => {
   // przeszukiwanie lokalne, którego czas rośnie z liczbą plików: przy 713 plikach podział na 3 odłamki
   // trwał ok. 2 s, przy 747 (nowa strona główna) ok. 8 s — tuż pod domyślnym limitem 10 s, który
   // wolniejszy runner CI przekraczał (przebieg PR #1100). Stąd jawny limit z zapasem.
-  it.each([3, 4, 8])('podział wszystkich plików e2e z dysku na %i odłamki jest pełny i rozłączny', (n) => {
+  it.each([3, 4, 8, 12])('podział wszystkich plików e2e z dysku na %i odłamki jest pełny i rozłączny', (n) => {
     const odlamki = podziel(szacujCzasy(naDysku.map((n) => ({ plik: n, testy: 1 })), czasy.pliki), { odlamki: n });
     expect(odlamki.flatMap((o) => o.pliki.map((p) => p.plik)).sort()).toEqual(naDysku);
   }, 60_000);
@@ -353,7 +354,10 @@ describe('CI dzieli e2e tym podziałem', () => {
   it('zachowuje osobny WebKit Gabinetu i jego udział w wymaganym statusie przeglądarek', () => {
     expect(webkit).toContain("BAZA_E2E: ${{ github.event_name == 'pull_request' && 'HEAD^1' || format('origin/{0}', inputs.baza_pr || 'audyt') }}");
     expect(webkit).toContain('export BAZA_WEBKIT_PR="$BAZA_E2E"');
-    expect(webkit).toContain('npm run test:e2e -- --config playwright.lab-chart-webkit.config.mjs');
+    expect(webkit).toContain('shard: [1, 2]');
+    expect(webkit).toContain('node tests/scripts/odlamki-e2e.mjs --webkit --odlamek=${{ matrix.shard }}/${{ strategy.job-total }}');
+    expect(webkit).toContain('npm run test:e2e -- --config playwright.lab-chart-webkit.config.mjs --test-list="$RUNNER_TEMP/odlamek-webkit.txt"');
+    expect(webkit).toContain('name: playwright-report-lab-chart-webkit-${{ matrix.shard }}');
     expect(ci).toContain('needs: [browser, lab_chart_webkit]');
     expect(ci).toContain('test "${{ needs.lab_chart_webkit.result }}" = "success"');
     const config = fs.readFileSync(path.join(korzen, 'playwright.lab-chart-webkit.config.mjs'), 'utf8');
@@ -367,33 +371,49 @@ describe('CI dzieli e2e tym podziałem', () => {
     expect(browser).toMatch(/npm run test:e2e -- --test-list=/);
   });
 
-  it('pełny przebieg ma osiem odłamków, a PR ma trzy i podaje bazę selekcji', () => {
-    const macierze = [...browser.matchAll(/'(\{"shard":\[[\d,]+\],"pelny":\[(?:true|false)\]\})'/g)];
-    expect(macierze.map((m) => JSON.parse(m[1]))).toEqual([
-      { shard: [1, 2, 3, 4, 5, 6, 7, 8], pelny: [true] },
-      { shard: [1, 2, 3], pelny: [false] }
-    ]);
+  it('wyznacza macierz w jobie z zainstalowanymi zależnościami i przekazuje tę samą bazę do odłamków', () => {
+    expect(ci).toContain('node tests/scripts/odlamki-e2e.mjs --macierz "${opcje[@]}"');
+    expect(ci).toContain('chromium_matrix: ${{ steps.przydzial.outputs.macierz }}');
+    expect(browser).toContain('needs: unit');
+    expect(browser).toContain('matrix: ${{ fromJSON(needs.unit.outputs.chromium_matrix) }}');
     expect(browser).toContain('name: E2E odłamek ${{ matrix.shard }}/${{ strategy.job-total }}');
     expect(browser).toContain("BAZA_E2E: ${{ github.event_name == 'pull_request' && 'HEAD^1' || format('origin/{0}', inputs.baza_pr || 'audyt') }}");
     expect(browser).toContain('if [ "$PELNY_E2E" = false ]; then\n            opcje+=(--baza="$BAZA_E2E")');
   });
 });
 
+describe('rozmiar macierzy Chromium', () => {
+  it('utrzymuje trzy odłamki dla małego PR i zwiększa przydział przy dłuższych kolejkach', () => {
+    const pr = liczba => Array.from({ length: liczba }, (_, i) => plik(`p${i}.spec.mjs`, 600, i));
+    expect(liczbaOdlamkowPR(pr(18))).toBe(3);
+    expect(liczbaOdlamkowPR(pr(36))).toBe(6);
+    expect(liczbaOdlamkowPR(pr(72))).toBe(12);
+    expect(liczbaOdlamkowPR([plik('dlugi.spec.mjs', 1500, 0)])).toBe(3);
+  });
+
+  it('na pełny przebieg planuje dwanaście odłamków bez selekcji PR', () => {
+    const wynik = execFileSync(process.execPath, ['tests/scripts/odlamki-e2e.mjs', '--macierz'], { cwd: korzen, encoding: 'utf8' });
+    expect(JSON.parse(wynik)).toEqual({ shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], pelny: [true] });
+  });
+});
+
 describe('skrypt z prawdziwym Playwrightem', () => {
-  // Pierwszy odłamek dla 3, 4 i 8 części przez CLI: liczy podział z `playwright test --list`, zapisuje listę i sam
+  // Pierwszy odłamek dla konfiguracji PR, pełnej i dodatkowego podziału przez CLI: liczy podział z `playwright test --list`, zapisuje listę i sam
   // sprawdza, że Playwright z `--test-list` widzi dokładnie te pliki. Łapie np. aktualizację
   // Playwrighta, która zmieni rozumienie ścieżek w liście — wtedy odłamek dostałby 0 testów.
-  it.each([3, 4, 8])('--odlamek=1/%i zapisuje listę, którą Playwright rozpoznaje w całości', (n) => {
+  it.each([[3, false], [4, false], [8, false], [12, false], [2, true]])('Playwright rozpoznaje całą listę 1/%i (WebKit=%s)', (n, webkit) => {
     const katalog = fs.mkdtempSync(path.join(os.tmpdir(), 'odlamki-test-'));
     try {
       const lista = path.join(katalog, 'odlamek.txt');
-      const wynik = spawnSync(process.execPath, ['tests/scripts/odlamki-e2e.mjs', `--odlamek=1/${n}`, `--zapisz=${lista}`], {
+      const wynik = spawnSync(process.execPath, ['tests/scripts/odlamki-e2e.mjs', ...(webkit ? ['--webkit'] : []), `--odlamek=1/${n}`, `--zapisz=${lista}`], {
         cwd: korzen,
         encoding: 'utf8'
       });
       expect(wynik.status, wynik.stderr).toBe(0);
       const pliki = fs.readFileSync(lista, 'utf8').split('\n').filter((l) => l && !l.startsWith('#'));
-      expect(pliki.length).toBeGreaterThan(10);
+      expect(pliki.length).toBeGreaterThan(webkit ? 0 : 10);
+      const pomiary = webkit ? wczytajCzasy(path.join(korzen, 'tests/fixtures/czasy-e2e-webkit.json')) : wczytajCzasy();
+      expect(pliki.some(plik => Object.hasOwn(pomiary.pliki, plik))).toBe(true);
       expect(wynik.stdout).toMatch(new RegExp(`Odłamek 1/${n}: \\d+ plików, \\d+ z \\d+ testów`));
     } finally {
       fs.rmSync(katalog, { recursive: true, force: true });

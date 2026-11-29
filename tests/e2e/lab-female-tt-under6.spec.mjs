@@ -1,4 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { kliknij } from '../support/uklad-czekanie.mjs';
 import { quickSelect, closePatientEditor } from '../support/lab-puberty-quick.mjs';
 import { expectNoInfantReference } from '../support/female-tt-infant-upper.mjs';
 import {
@@ -199,7 +200,7 @@ test('female TT under6 clears another patient, known treatment and historical co
   expect(saved.labResult).toMatchObject({ testKey: 'testosterone_total', valueNum: 1.5, unit: 'nmol/L' });
   expect(JSON.stringify(saved.labResult)).not.toMatch(/kushnir|femaleTtAge|female-tt-under6/i);
   await sources(page).locator(':scope > summary').click();
-  await card(page).getByRole('button', { name: /Powiększ|Pełny ekran/i }).click();
+  await kliknij(card(page).getByRole('button', { name: /Powiększ|Pełny ekran/i }));
   await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
   const second = await loadPatient(page, { age: 4, months: 0 });
   await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(false);

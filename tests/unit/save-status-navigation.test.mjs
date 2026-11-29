@@ -105,6 +105,25 @@ describe('P-CHIP-NAWIGACJA — porównanie wejść po odtworzeniu', () => {
     expect(env.indicator.getState()).toBe('saved');
   });
 
+  it('only the complete unchanged intake projection of the same adult consultation matches its empty reference', () => {
+    const initial = fictionalPayload();
+    initial.visit = {version:1, visitId:'fictional-adult-draft', patientId:PATIENT, origin:'explicit', clinicalDateISO:'2026-06-17'};
+    initial.user = {age:42, ageMonths:0}; delete initial.advanced; delete initial.growthBasic;
+    const env = environment({initial});
+    env.win.VildaHomeEncounter = {inheritedIntakeForVisit:visit =>
+      visit.patientId === PATIENT && visit.visitId === initial.visit.visitId ? [ADVANCED, BASIC] : null};
+    env.payload.intake.history = [clone(ADVANCED), clone(BASIC)]; env.compare();
+    expect(env.indicator.getState()).toBe('saved');
+    for (const rows of [[ADVANCED], [{...ADVANCED, height:123.61}, BASIC],
+      [{...ADVANCED, note:'Fikcyjna uwaga'}, BASIC], [ADVANCED, ADVANCED], [ADVANCED, BASIC, {...BASIC,weight:29.91}]]) {
+      env.payload.intake.history = clone(rows); env.compare();
+      expect(env.indicator.getState()).toBe('dirty');
+    }
+    env.payload.intake.history = [clone(ADVANCED), clone(BASIC)];
+    env.payload.visit.visitId = 'different-adult-consultation'; env.compare();
+    expect(env.indicator.getState()).toBe('dirty');
+  });
+
   it.each(['add', 'edit', 'delete'])('niezależna historia spożycia: %s pozostaje edycją', operation => {
     const initial = fictionalPayload();
     if (operation !== 'add') initial.intake.history = [clone(INDEPENDENT)];
@@ -130,6 +149,21 @@ describe('P-CHIP-NAWIGACJA — porównanie wejść po odtworzeniu', () => {
     else env.payload.user.weight = 47;
     env.compare();
     expect(env.indicator.getState()).toBe('dirty');
+  });
+
+  it.each(['advanced', 'growthBasic'])('po rzeczywistym zapisie %s odróżnia kopię bieżącego pomiaru od edycji', section => {
+    const env = environment();
+    const row = {ageMonths: 156, ageYears: 13, height: 158, weight: 46, domIndex: 1,
+      arrowComment: '', arrowEnabled: false, boneAgeYears: null, ghId: null, ghSync: false};
+    env.payload[section].data.measurements.push(row);
+    env.compare();
+    expect(env.indicator.getState()).toBe('saved');
+    expect(env.payload[section].data.measurements.at(-1)).toEqual(row);
+    for (const change of [{weight: 46.01}, {height: 158.01}, {ageMonths: 155}, {ageYears: 12}, {boneAgeYears: 12}, {ghId: 'fikcyjny'}, {domIndex: 3}, {note: 'Osobny pomiar'}]) {
+      env.payload[section].data.measurements[1] = {...row, ...change};
+      env.compare();
+      expect(env.indicator.getState()).toBe('dirty');
+    }
   });
 
   it.each(['advanced', 'growthBasic'])('usunięcie z %s nie ginie za wyliczoną kopią intake', section => {

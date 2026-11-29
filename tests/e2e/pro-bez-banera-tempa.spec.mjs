@@ -1,4 +1,9 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { fixturePreferences, readyForPatient } from '../support/centile-live-fixture.mjs';
+import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
+import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
+
+const previousTest = test.extend({ baseURL: withPreviousHomeRelease });
 
 // P-PRO-BEZ-BANEROW (decyzje właściciela 2026-10-20): w trybie profesjonalnym (PRO) karty
 // „Zaawansowane obliczenia wzrostowe" i „Obliczenia wzrostowe" nie pokazują banerów („Tempo wzrastania
@@ -104,7 +109,7 @@ async function odczyt(page) {
 }
 
 test.describe('Tryb PRO — karty wzrostowe bez banera tempa ze skierowaniem', () => {
-  test('PRO: obie karty bez banera i ramki alarmowej, werdykt tempa w wierszu, model z alarmem; tryb zwykły — baner jak dotąd', async ({ page }) => {
+  previousTest('PRO: obie karty bez banera i ramki alarmowej, werdykt tempa w wierszu, model z alarmem; tryb zwykły — baner jak dotąd', async ({ page }) => {
     test.setTimeout(120_000);
     await otworz(page);
     await policz(page);
@@ -139,4 +144,29 @@ test.describe('Tryb PRO — karty wzrostowe bez banera tempa ze skierowaniem', (
     expect(zwykly.podstawowa).toContain('Tempo wzrastania poniżej normy dla wieku, wskazana konsultacja endokrynologiczna, umów wizytę');
     expect(zwykly.ramkaPodstawowej).toBe('var(--danger)');
   });
+});
+
+test('Gabinet pokazuje lekarzowi 4,0 cm/rok z oceną poniżej normy dla wieku', async ({ page }) => {
+  test.setTimeout(240_000);
+  await fixturePreferences(page);
+  await otworz(page);
+  await readyForPatient(page);
+  const { patientId } = await page.evaluate(() => window.VildaVault.savePatient({
+    name: 'Próbna Anna', user: { firstName: 'Anna', lastName: 'Próbna', sex: 'F', age: 9,
+      ageMonths: 0, height: 135, weight: 30 },
+    zscore: { resultsMode: true, dataSource: 'OLAF' },
+    advanced: { data: { measurements: [{ ageMonths: 96, ageYears: 8, height: 131, weight: 27 }] } },
+  }, { dedup: false }));
+  await openPatientOverview(page, patientId);
+  await openVisitAnalysis(page, 'restore');
+  await readyForPatient(page);
+  expect(await page.evaluate(() => window.professionalMode)).toBe(true);
+  await page.locator('[data-growth-open="analysis"]').click();
+  const analysis = page.locator('#vhomeGrowthPanel-analysis');
+  await expect(analysis).toBeVisible();
+  await expect(analysis.locator('.vhome-a2-growth-tempo')).toContainText('4,0 cm/rok');
+  await expect(analysis.locator('.vhome-a2-growth-tempo')).toContainText('poniżej normy');
+  const visibleText = await analysis.innerText();
+  expect(visibleText).not.toMatch(/umów wizytę|konsultacja endokrynologiczna/);
+  expect(await page.evaluate(() => window.advancedGrowthTrajectory.velocity.alarm)).toBe(true);
 });

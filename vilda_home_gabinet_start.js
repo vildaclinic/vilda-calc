@@ -41,7 +41,8 @@
     const header = record.header || {};
     const name = header.name || [header.lastName, header.firstName].filter(Boolean).join(' ') || 'Pacjent bez nazwiska';
     const dob = header.dobISO || '';
-    return {id: record.patientId, name, dob, saved:record.lastSavedAtISO, count:record.snapshotCount, query: normalized([name, header.firstName, header.lastName, dob, dateLabel(dob)].filter(Boolean).join(' '))};
+    const visitName = header.visitHeaderName || '';
+    return {id: record.patientId, name, visitName, dob, saved:record.lastSavedAtISO, count:record.snapshotCount, query: normalized([name, header.firstName, header.lastName, visitName, dob, dateLabel(dob)].filter(Boolean).join(' '))};
   }
 
   function initials(name) {
@@ -359,6 +360,7 @@
     function identity(record, full) {
       const cell = element('div','vgs-person'), value = element('div');
       value.append(action(record,'overview',record.name));
+      if (record.visitName) value.append(element('small','','W zapisie wizyty: ' + record.visitName));
       const age = ageLabel(record.dob,day), dob = full && dateLabel(record.dob);
       if (age || dob) value.append(element('small','',[age,dob && 'ur. ' + dob].filter(Boolean).join(' · ')));
       cell.append(element('span','vgs-avatar',initials(record.name)),value);

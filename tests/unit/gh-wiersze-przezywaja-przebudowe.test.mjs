@@ -93,6 +93,33 @@ const MODEL = { measurements: [
 const WIERSZE_UI = [{ ageY: '11', ageM: '0', ht: '123.9', wt: '35', boneAge: '', arrowEnabled: false, arrowComment: '', ghSync: false, ghId: null }];
 
 describe('P-GH-TOZSAMOSC rata 1 — wiersze punktów terapii przeżywają przebudowę tabeli', () => {
+  it('rozpoznaje źródłowe ręczne pomiary i zachowuje dotychczasowe usuwanie kopii bez identyfikacji', () => {
+    const { win, adv } = atrapaOkna();
+    loadBrowserScript('vilda_data_import_export.js', win);
+    const api = win.VildaDataImportExport;
+    const values = { ageMonths: 120, ageYears: 10, height: 142, weight: 34 };
+    const one = { ...values, uid: 'm-syntetyczny-1', dateISO: '2023-06-18' };
+    const two = { ...values, uid: 'm-syntetyczny-2', dateISO: '2023-06-24' };
+    const model = rows => api.rehydrateAdvancedFromState({ advancedGrowthData: { measurements: rows },
+      addAdvMeasurementRow: dodajWiersz(adv), skipRecalc: true, skipPairing: true });
+    expect(model([values, { ...values }]).rows).toBe(1);
+    expect(model([one, { ...one }, two]).rows).toBe(2);
+    expect(adv.children.map(row => api.manualMeasurementMetadata(row))).toEqual([
+      { uid: one.uid, dateISO: one.dateISO }, { uid: two.uid, dateISO: two.dateISO },
+    ]);
+    const ui = api.manualMeasurementDraftMetadata(adv.children[0]);
+    expect(ui.archiveFields.split(',')).not.toContain('domIndex');
+    const unchanged = { ...one, ghSync: false, arrowComment: '', boneAgeYears: null, domIndex: 0 };
+    expect(JSON.parse(JSON.stringify(api.preserveMeasurementFields(unchanged, adv.children[0])))).toEqual(one);
+    const edited = { ...one, boneAgeYears: 8, arrowEnabled: true, arrowComment: 'Badanie kontrolne' };
+    expect(JSON.parse(JSON.stringify(api.preserveMeasurementFields({ ...edited }, adv.children[0])))).toEqual(edited);
+    const oldDefaults = { ...one, boneAgeYears: null, arrowEnabled: false, domIndex: 0 };
+    expect(JSON.parse(JSON.stringify(api.sanitizeAdvancedMeasurementEntries([oldDefaults])))).toEqual([oldDefaults]);
+    const older = { ageMonths: 120, height: 142, uid: 'm-syntetyczny-3' };
+    expect(JSON.parse(JSON.stringify(api.sanitizeAdvancedMeasurementEntries([older])))).toEqual([older]);
+    expect(api.sanitizeIntakeHistoryEntries([one, two])).toEqual([values]);
+  });
+
   it('rehydrateAdvancedFromState buduje wiersze ręczne z modelu i zachowuje wiersz GH', () => {
     const { win, adv } = atrapaOkna();
     loadBrowserScript('vilda_data_import_export.js', win);

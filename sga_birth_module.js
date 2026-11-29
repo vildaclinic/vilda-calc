@@ -318,12 +318,13 @@ function de(e){
   if(!e||!vault||typeof vault.isUnlocked!=="function"||!vault.isUnlocked()||typeof vault.getPatient!=="function")return;
   const scope=birthPrefillScope(e,vault);
   if(!scope)return;
-  const visitScoped=window.__VILDA_HOME_GABINET_PREVIEW__===true;
+  const source=window.VildaPerinatalSource;
+  const visitScoped=source?.usesVisitData ? source.usesVisitData() : window.__VILDA_HOME_GABINET_PREVIEW__===true;
   const candidate=visitScoped?Promise.resolve(null):vault.getPatient(e);
   candidate.then(function(record){
     if(!birthPrefillCurrent(scope))return;
     const latest=record&&Array.isArray(record.snapshots)&&record.snapshots.length?record.snapshots[0]:null;
-    const payload=visitScoped?window.VildaPerinatalSource?.visitPayload(e):latest&&latest.payload;
+    const payload=visitScoped?source?.visitPayload(e):source?.patientCardData?source.patientCardData(record):latest&&latest.payload;
     // A visit birth carry is a complete form state, including deliberately empty fields.
     if(!payload||visitScoped&&(window.vildaBirthData||payload.birth))return;
     const perinatal=payload.perinatal;
@@ -367,7 +368,11 @@ if(!window.__vildaSgaBirthPrefillBound){window.__vildaSgaBirthPrefillBound=!0,do
   if(birthResetIntent&&birthResetInputs===birthPrefillInputs())return;
   const previousIntent=birthResetIntent;
   birthEndUiIntent();
-  birthRememberClearedFields(previousIntent);
+  // The shell still replays controls in its parked DocPro document.
+  // Only the visible editor can attribute a cleared field to the clinician.
+  const pane=window.frameElement;
+  if(pane?.hidden&&pane.classList.contains("app-pane"))birthObserveInputs();
+  else birthRememberClearedFields(previousIntent);
   birthProducerGeneration+=1;
   birthAssessmentSnapshot=null;
   if(r.dataset.hasComputed==="1"){fe(!1);if(r.style.display==="none")r.dataset.hasComputed="0";}

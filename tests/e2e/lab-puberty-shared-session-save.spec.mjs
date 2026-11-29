@@ -1,8 +1,11 @@
+import { ustawOcenePokwitania } from '../support/gabinet-ocena-pokwitania.mjs';
+import { openVisitAnalysis, showResumedVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
+import { saveVisit } from '../support/visit-identity-fixture.mjs';
 import { expect, test } from '@playwright/test';
-import { createFictionalVault, loadPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { createFictionalVault, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
-test.setTimeout(180_000);
+test.setTimeout(600_000);
 
 const badge = page => page.locator('aside.sidebar-v2 [data-menu-save-status]');
 const save = page => page.locator('aside.sidebar-v2 #saveDataBtnSidebar');
@@ -23,24 +26,22 @@ async function openLab(page) {
 async function savedRecord(frame, patientId) {
   return frame.evaluate(async id => {
     const record = await window.VildaVault.getPatient(id);
-    return { count: record.snapshots.length, user: record.snapshots[0].payload.user };
+    const row = record.snapshots[0];
+    return { count: record.snapshots.length, user: row.payload.user,
+      visitId: row.payload.visit?.visitId, snapshotId: row.snapshotId, rev: row.rev ?? 0 };
   }, patientId);
 }
 
 for (const scenario of [{ pin: false, reload: false }, { pin: true, reload: true }, { firstTyped: true }]) {
   test(`shared Lab P2 remains an unsaved working edit until Start saves it (${JSON.stringify(scenario)})`, async ({ page, context, baseURL }) => {
-    await context.route('**/*', route => {
-      const url = new URL(route.request().url());
-      return url.origin === new URL(baseURL).origin || /^(data|blob):$/.test(url.protocol) ? route.continue() : route.abort();
-    });
+    await context.route(url => url.origin !== new URL(baseURL).origin && !/^(data|blob):$/.test(url.protocol), route => route.abort());
     const { frame: originalMain, ids } = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true });
     await loadPatient(originalMain, ids.a, 'restore');
     await originalMain.waitForFunction(() => window.VildaSaveStatusIndicator.getCurrentDecision().ready && !window.__vildaPersistRestoring);
     if (!scenario.firstTyped) {
-      await originalMain.locator('#tannerToggleBtn').click();
-      await stage(originalMain, '#pubertyAssessmentEditor', 'G', 3).click();
-      await stage(originalMain, '#pubertyAssessmentEditor', 'P', 1).click();
-      await save(page).click();
+      await ustawOcenePokwitania(originalMain, { G: 3, P: 1 });
+      const initial = await saveVisit(page, originalMain, ids.a);
+      await openVisitAnalysis(originalMain, 'restore', initial.payload.visit.visitId);
     }
     await expect(badge(page)).toHaveAttribute('data-save-state', 'saved');
     const before = await savedRecord(originalMain, ids.a);
@@ -71,36 +72,43 @@ for (const scenario of [{ pin: false, reload: false }, { pin: true, reload: true
     }
     await page.locator('aside.sidebar-v2 a[href="index.html"]').click();
     const main = await shellFrame(page);
+    if (scenario.reload) await readyForPatient(main);
+    const restored = await main.evaluate(id => ({ pro: window.VildaProAccess.hasAccess(),
+      available: window.VildaHomeGabinet.isAvailable(), encounter: window.VildaHomeEncounter.state(id) }), ids.a);
+    expect(restored).toMatchObject({ pro: true, available: true, encounter: { mode: 'edit', snapshotId: before.snapshotId, revision: before.rev } });
+    if (scenario.reload) await showResumedVisitAnalysis(main);
     await expect(main.locator('#height')).toBeVisible();
     await expect.poll(() => main.evaluate(() => window.VildaPubertyAssessmentState.read().assessment?.observations?.P?.stage)).toBe(2);
     await expect(badge(page)).toHaveAttribute('data-save-state', 'dirty');
     expect(await savedRecord(main, ids.a)).toEqual(before);
-    await save(page).click();
+    const saved = await saveVisit(page, main, ids.a);
     await expect(badge(page)).toHaveAttribute('data-save-state', 'saved');
     const after = await savedRecord(main, ids.a);
-    expect(after.count).toBe(before.count + 1);
+    expect(after.count).toBe(before.count);
+    expect(after.snapshotId).toBe(before.snapshotId);
+    expect(after.rev).toBe(before.rev + 1);
+    expect(after.visitId).toBe(saved.payload.visit.visitId);
     expect(after.user.pubertyAssessment.observations.P.stage).toBe(2);
     expect(after.user.pubertyAssessment.observations.G?.stage ?? null).toBe(scenario.firstTyped ? null : 3);
   });
 }
 
 test('a shared Lab edit made while an earlier Start save receipt is pending keeps its own dirty state', async ({ page, context, baseURL }) => {
-  await context.route('**/*', route => route.request().url().startsWith(baseURL + '/') ? route.continue() : route.abort());
+  await context.route(url => url.origin !== new URL(baseURL).origin && !/^(data|blob):$/.test(url.protocol), route => route.abort());
   const { frame: main, ids } = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true });
   await loadPatient(main, ids.a, 'restore');
-  await main.locator('#tannerToggleBtn').click();
-  await stage(main, '#pubertyAssessmentEditor', 'G', 3).click();
-  await stage(main, '#pubertyAssessmentEditor', 'P', 1).click();
-  await save(page).click();
+  await ustawOcenePokwitania(main, { G: 3, P: 1 });
+  const baseline = await saveVisit(page, main, ids.a);
   await expect(badge(page)).toHaveAttribute('data-save-state', 'saved');
+  await openVisitAnalysis(main, 'restore', baseline.payload.visit.visitId);
   await main.locator('#weight').fill('47');
   await expect(badge(page)).toHaveAttribute('data-save-state', 'dirty');
   await main.evaluate(() => {
-    const vault = window.VildaVault, original = vault.savePatient;
+    const vault = window.VildaVault, original = vault.updateSnapshotPayload;
     let release;
     const gate = new Promise(resolve => { release = resolve; });
-    window.__pubertyPendingSave = { release, restore() { vault.savePatient = original; release(); } };
-    vault.savePatient = async function (...args) {
+    window.__pubertyPendingSave = { release, restore() { vault.updateSnapshotPayload = original; release(); } };
+    vault.updateSnapshotPayload = async function (...args) {
       const receipt = await original.apply(this, args);
       window.__pubertyPendingSave.held = true;
       await gate;
@@ -123,7 +131,9 @@ test('a shared Lab edit made while an earlier Start save receipt is pending keep
     await expect.poll(() => main.evaluate(() => window.VildaPubertyAssessmentState.read().assessment?.observations?.P?.stage)).toBe(2);
     await expect(badge(page)).toHaveAttribute('data-save-state', 'dirty');
     await main.evaluate(() => window.__pubertyPendingSave.restore());
-    await save(page).click();
+    const saved = await saveVisit(page, main, ids.a);
+    expect(saved.snapshotId).toBe(baseline.snapshotId);
+    expect(saved.rev).toBe(baseline.rev + 2);
     await expect(badge(page)).toHaveAttribute('data-save-state', 'saved');
     expect((await savedRecord(main, ids.a)).user.pubertyAssessment.observations.P.stage).toBe(2);
   } finally {

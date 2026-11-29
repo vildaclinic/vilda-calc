@@ -135,6 +135,21 @@ export function assertLegacyVisitUpgrade(before, after, { clinicalDateISO = '202
   for (const record of expected) {
     const patient = includeNotes ? record.patient : record;
     assert.ok(patient.snapshots.length > 0, 'each synthetic patient has a stored snapshot');
+    assert.equal(Object.hasOwn(patient, 'profile'), false, 'the previous release exposes the original record');
+    // These fixtures carry identity, date of birth and parental heights in
+    // their latest visit. The new read projection derives a legacy profile
+    // from those exact source fields without creating a revision or a note.
+    const { advanced, user } = patient.snapshots[0].payload;
+    const data = {};
+    if (advanced) data.advanced = { fatherHeight: advanced.fatherHeight, motherHeight: advanced.motherHeight };
+    if (user.firstName || user.lastName) {
+      data.user = { dobISO: user.dobISO, firstName: user.firstName, lastName: user.lastName, sex: user.sex };
+    } else {
+      const [lastName, ...firstNames] = patient.header.name.trim().split(/\s+/);
+      data.user = { firstName: firstNames.join(' '), lastName };
+    }
+    const revisionId = 'legacy:' + createHash('sha256').update(canonical(data)).digest('hex');
+    patient.profile = { status: 'legacy', data, revisionId, history: [], heads: [], editable: true };
     for (const snapshot of patient.snapshots) {
       const payload = snapshot.payload;
       assert.equal(Object.hasOwn(payload, 'visit'), false, 'the pinned old release has no durable visit metadata');
@@ -145,6 +160,6 @@ export function assertLegacyVisitUpgrade(before, after, { clinicalDateISO = '202
       if (hasChecksum) payload._pinnedState.h = contentChecksum(payload);
     }
   }
-  assert.deepStrictEqual(after.records, expected, 'only the exact inferred visit and its W3 checksum extend the public projection');
+  assert.deepStrictEqual(after.records, expected, 'the public projection adds the exact inferred visit, W3 checksum and legacy profile');
   assert.equal(after.fingerprint, fingerprint(expected), 'the upgraded fingerprint includes all metadata and clinical content');
 }

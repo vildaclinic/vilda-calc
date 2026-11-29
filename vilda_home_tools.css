@@ -207,6 +207,7 @@ html.vilda-home-workspace .main-content #vhomeGenerateCharts:hover:not(:disabled
 .vhome-tool-actions { display: grid; gap: var(--space-8px); }
 .vhome-tool-actions:not(:empty) { margin-top: var(--space-14px); }
 .vhome-tool-draft-document .vhome-tool-action { min-height: 44px; margin: 0; font-size: 15px; }
+.vhome-tool-actions a.vhome-tool-action { display: inline-flex; align-items: center; justify-content: center; }
 .vhome-tool-error { color: var(--danger); font-size: 14px; }
 .vhome-tool-error:empty { display: none; }
 .vhome-tool-result { overflow-wrap: anywhere; }

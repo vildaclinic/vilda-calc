@@ -36,13 +36,13 @@ for (const outcome of ['success', 'failure']) {
     await start.locator('#weight').fill('47');
     await expect(badge).toHaveAttribute('data-save-state', 'dirty');
     await start.evaluate(result => {
-      const vault = window.VildaVault, original = vault.savePatient;
+      const vault = window.VildaVault, original = vault.updateSnapshotPayload;
       const probe = window.__lateSidebarSave = { calls: 0 };
       let resolve, reject;
       const gate = new Promise((yes, no) => { resolve = yes; reject = no; });
       probe.release = () => result === 'success' ? resolve() : reject(new Error('Fikcyjna odmowa zapisu'));
-      probe.restore = () => { vault.savePatient = original; resolve(); };
-      vault.savePatient = async function (...args) {
+      probe.restore = () => { vault.updateSnapshotPayload = original; resolve(); };
+      vault.updateSnapshotPayload = async function (...args) {
         probe.calls++;
         const receipt = result === 'success' ? await original.apply(this, args) : null;
         probe.held = true;
@@ -72,9 +72,9 @@ for (const outcome of ['success', 'failure']) {
       const after = await start.evaluate(id => window.VildaVault.getPatient(id), ids.a);
       if (outcome === 'failure') expect(after.snapshots).toEqual(before.snapshots);
       else {
-        const added = after.snapshots.filter(snapshot => !before.snapshots.some(old => old.snapshotId === snapshot.snapshotId));
-        expect(added).toHaveLength(1);
-        expect(added[0].payload.user.weight).toBe(47);
+        expect(after.snapshots.map(snapshot => snapshot.snapshotId)).toEqual(before.snapshots.map(snapshot => snapshot.snapshotId));
+        expect(after.snapshots[0].payload.user.weight).toBe(47);
+        expect(after.snapshots.slice(1)).toEqual(before.snapshots.slice(1));
       }
       await navigate('index.html');
       await expect(start.locator('#weight')).toHaveValue('47');

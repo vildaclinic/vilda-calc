@@ -20,7 +20,11 @@ async function setup(page) {
     for (const [title, category, date, patientId] of fixtures) records.push((await window.VildaVault.savePatientNote({ title, category, patientId, body: 'Pierwotna fikcyjna treść.', dueDateISO: ymd(date) })).id);
     return records;
   }, result.ids);
-  await expect(page.locator('#remindersInline .vb22-row:not(.vgs-row)')).toHaveCount(4);
+  await expect(page.locator('#vildaRemindersBtn')).toHaveAttribute('data-count', '4');
+  await open(page);
+  await expect(page.locator(DIALOG).locator('.vb22-row:not(.vgs-row)')).toHaveCount(4);
+  await page.getByRole('button', {name:'Zamknij Przypomnienia', exact:true}).click();
+  await expect(page.locator(DIALOG)).toHaveCount(0);
   return { ...result, notes };
 }
 async function open(page) { await page.locator('#vildaRemindersBtn').click(); await expect(page.locator(DIALOG)).toBeVisible(); }
@@ -197,6 +201,9 @@ test('an actual IndexedDB child-write failure rolls back the parent and permits 
 });
 
 test('an agreed appointment date is kept at the patient separately from the reminder date', async ({ page }) => {
+  // The current route opens the selected visit and decrypts its embedded
+  // patient chart after creating the appointment in the account-wide dialog.
+  test.setTimeout(180_000);
   const { ids } = await setup(page); await open(page); await page.locator(DIALOG).getByRole('button', { name: 'Dodaj przypomnienie', exact: true }).click();
   await choosePatient(page, ids.a);
   await page.locator(DIALOG).getByLabel('Rodzaj przypomnienia').selectOption('reminder-exam');
@@ -207,8 +214,10 @@ test('an agreed appointment date is kept at the patient separately from the remi
   const note = await page.evaluate(async id => (await window.VildaVault.listPatientNotesForPatient(id)).find(n => n.title === 'MR — potwierdzony fikcyjny termin'), ids.a);
   expect(note.dueDateISO).toContain('2027-01-26'); expect(note.body).toContain('02.02.2027');
   await page.locator(DIALOG).getByRole('button', { name: /[Oo]twórz Kartę pacjenta/ }).click();
-  await expect(page.locator('.vilda-auth-patient-card')).toContainText('MR — potwierdzony fikcyjny termin');
-  await expect(page.locator('.vilda-auth-patient-card')).toContainText('02.02.2027');
+  const patient = page.locator('#vhomePatientOverview .vhome-native-patient-card');
+  await expect(patient).toHaveAttribute('data-home-patient-id', ids.a, {timeout:30_000});
+  await expect(patient).toContainText('MR — potwierdzony fikcyjny termin');
+  await expect(patient).toContainText('02.02.2027');
 });
 
 test('a delayed Search index read cannot undo newer navigation or replace an add form', async ({ page }) => {

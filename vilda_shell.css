@@ -12,6 +12,14 @@ html.vilda-shell-host.vilda-gabinet-shell {
 html.vilda-shell-host.vilda-gabinet-shell body.liquid-ios26 {
   padding-top: var(--chrome-layout-header-height,calc(var(--vilda-safe-top) + var(--chrome-strip-height) + var(--border-hairline)))
 }
+/* A measured desktop header may still describe the previous phone orientation.
+ * The fixed phone strip and its safe-area inset change in the same CSS layout. */
+html.vilda-shell-host.vilda-gabinet-shell.vilda-phone body.liquid-ios26 {
+  padding-top: calc(var(--vilda-safe-top) + var(--chrome-strip-height) + 2 * var(--border-hairline))
+}
+html.vilda-shell-host.vilda-gabinet-shell.vilda-phone-landscape body.liquid-ios26 {
+  padding-top: calc(var(--vilda-safe-top) + var(--chrome-strip-height))
+}
 html.vilda-shell-host.vilda-gabinet-shell > body > header {
   position: fixed!important;
   top: var(--vilda-safe-top)!important;
@@ -21,8 +29,10 @@ html.vilda-shell-host.vilda-gabinet-shell:has(.app-pane[data-vhome-patient]:not(
   background: #fff !important
 }
 @media(min-width:992px) {
-  html.vilda-gabinet-shell:not(.vilda-phone) body.vilda-header-menu .chrome-chips {
-    right: var(--space-16px)
+  html.vilda-gabinet-shell.vilda-route-start:not(.vilda-phone):has(.app-pane[data-vhome-workspace]:not([data-vhome-patient], [hidden])) body.vilda-header-menu .chrome-chips {
+    /* The strip starts inside the shell's border. Keep the launcher on the
+     * same viewport edge as the measured patient and analysis headers. */
+    right: calc(var(--space-16px) - var(--border-hairline))
   }
 }
 
@@ -273,11 +283,11 @@ html.vilda-pane-auth-open .desktop-layout>.sidebar {
   }
   /* The Gabinet Start pane uses all space beside the navigation. Other routes
      can still use the summary supplied by the Start pane. */
-  html.vilda-route-start:is(.vilda-gabinet-shell,:has(.app-pane[data-vhome-workspace]:not([hidden]))):not(.vilda-phone,.vilda-pane-auth-open) body.has-sidebar > .desktop-layout {
+  html.vilda-route-start:has(.app-pane[data-vhome-workspace]:not([hidden])):not(.vilda-phone,.vilda-pane-auth-open) body.has-sidebar > .desktop-layout {
     grid-template-columns: var(--chrome-sidebar-width) minmax(0, 1fr);
     padding-inline-end: var(--chrome-form-gap,var(--space-12px))
   }
-  html.vilda-route-start:is(.vilda-gabinet-shell,:has(.app-pane[data-vhome-workspace]:not([hidden]))) #vildaShellDecor {
+  html.vilda-route-start:has(.app-pane[data-vhome-workspace]:not([hidden])) #vildaShellDecor {
     display: none
   }
 }

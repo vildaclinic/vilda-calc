@@ -1,15 +1,23 @@
 import { expect } from '@playwright/test';
+import { openPatientOverview } from './gabinet-visit-navigation.mjs';
+import { wybierzZakladkeKarty } from './karta-czekanie.mjs';
 import { noHorizontalOverflow } from './care-plans-fixture.mjs';
 import { TEMPLATE_ROOT, ensureTemplates, fillTemplateFirstStep, getTemplate, listTemplates,
   templateFixture, templateRow } from './care-templates-fixture.mjs';
 
-export async function saveTemplateThroughPatientCard(page) {
-  const { frame, ids } = await templateFixture(page, { shell: true });
+export async function saveTemplateThroughPatientCard(page, { previousRelease = false, shell = true } = {}) {
+  const { frame, ids } = await templateFixture(page, { shell });
   await ensureTemplates(frame);
-  await frame.evaluate(id => window.VildaAuthUI.showPatientCard(id, null, null), ids.a);
-  const patient = frame.locator('.vilda-auth-patient-card');
+  const patient = frame.locator(previousRelease ? '.vilda-auth-patient-card' : '#vhomePatientOverview');
+  if (previousRelease) {
+    await frame.evaluate(id => window.VildaAuthUI.showPatientCard(id, null, null), ids.a);
+    await patient.getByRole('button', { name: 'Plany opieki', exact: true }).click();
+  } else {
+    await openPatientOverview(frame, ids.a);
+    await wybierzZakladkeKarty(frame, 'care');
+    await expect(patient.getByRole('tabpanel', { name: 'Plany opieki', exact: true })).toBeVisible();
+  }
   await expect(patient).toBeVisible();
-  await patient.getByRole('button', { name: 'Plany opieki', exact: true }).click();
   const plansBefore = await frame.evaluate(() => window.VildaVault.listCarePlans());
   await patient.getByRole('button', { name: 'Nowy plan', exact: true }).click();
   const form = frame.locator('dialog.vcp-dialog');
@@ -21,8 +29,13 @@ export async function saveTemplateThroughPatientCard(page) {
     await expect(button).toBeEnabled();
     await button.scrollIntoViewIfNeeded();
     await expect(button).toBeInViewport();
+    expect(await button.evaluate(node => {
+      const box = node.getBoundingClientRect();
+      return node.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+    }), 'the wizard action receives the pointer').toBe(true);
   }
-  await expect(frame.locator('body > footer.site-footer')).toHaveCSS('visibility', 'hidden');
+  if (previousRelease) await expect(frame.locator('body > footer.site-footer')).toHaveCSS('visibility', 'hidden');
+  else expect(await form.evaluate(node => node.matches(':modal')), 'the wizard owns interaction above the page').toBe(true);
   await noHorizontalOverflow(page);
   await noHorizontalOverflow(frame);
   await formFooter.getByRole('button', { name: 'Anuluj', exact: true }).click();
@@ -32,19 +45,25 @@ export async function saveTemplateThroughPatientCard(page) {
   const library = frame.locator(TEMPLATE_ROOT), footer = library.locator('.vct-footer');
   const backgroundFooter = frame.locator('body > footer.site-footer');
   await expect(library).toBeVisible();
-  await expect(frame.locator('html')).toHaveClass(/\bvilda-embedded\b/);
-  await expect(frame.locator('body')).toHaveClass(/\bvilda-auth-embedded-open\b/);
+  if (shell) await expect(frame.locator('html')).toHaveClass(/\bvilda-embedded\b/);
+  else await expect(frame.locator('html')).not.toHaveClass(/\bvilda-embedded\b/);
+  if (previousRelease) await expect(frame.locator('body')).toHaveClass(/\bvilda-auth-embedded-open\b/);
+  else await expect(patient).toBeVisible();
 
   async function footerButton(name) {
     // The patient card hides its background. That rule must not hide a nested
     // semantic footer containing the template wizard's only save button.
-    await expect(backgroundFooter).toHaveCSS('visibility', 'hidden');
+    if (previousRelease) await expect(backgroundFooter).toHaveCSS('visibility', 'hidden');
     await expect(footer).toBeVisible();
     const button = footer.getByRole('button', { name, exact: true });
     await expect(button).toBeVisible();
     await expect(button).toBeEnabled();
     await button.scrollIntoViewIfNeeded();
     await expect(button).toBeInViewport();
+    expect(await button.evaluate(node => {
+      const box = node.getBoundingClientRect();
+      return node.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+    }), 'the wizard action receives the pointer').toBe(true);
     await noHorizontalOverflow(page);
     await noHorizontalOverflow(frame);
     return button;
@@ -89,7 +108,7 @@ export async function saveTemplateThroughPatientCard(page) {
     { stageId: stages[0].id, title: 'Fikcyjny pierwszy krok', taskKind: 'examination', requiredOutcome: 'resultReceipt' },
     { stageId: stages[1].id, title: 'Fikcyjny drugi krok', taskKind: 'documentation', requiredOutcome: 'decision' },
   ]);
-  await expect(backgroundFooter).toHaveCSS('visibility', 'hidden');
+  if (previousRelease) await expect(backgroundFooter).toHaveCSS('visibility', 'hidden');
   await noHorizontalOverflow(page);
   await noHorizontalOverflow(frame);
 }

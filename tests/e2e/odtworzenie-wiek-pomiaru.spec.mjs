@@ -563,8 +563,30 @@ test('R1/G4: wizyta „Nowy pomiar" zapisana przed północą — po północy i
     .toEqual([16, 11, '2026-07-19']);
 
   // F5 po północy: zapisana wizyta pokazuje wiek w dniu pomiaru.
+  const historyczna = await page.evaluate(async id => (await VildaVault.getPatient(id)).snapshots[0], pid);
+  await page.evaluate(() => sessionStorage.setItem('e2e-opoznij-glowna-sesje', '1'));
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem('e2e-opoznij-glowna-sesje')) return;
+    sessionStorage.removeItem('e2e-opoznij-glowna-sesje');
+    // Zatrzymaj wyłącznie start pełnej sesji. Zegar, uwierzytelnienie, zwykłe
+    // odtworzenie pól, RAF interfejsu i faktyczne callbacki aplikacji działają.
+    Object.defineProperty(window, 'vildaAppOnReady', {
+      configurable: true,
+      set(original) {
+        Object.defineProperty(window, 'vildaAppOnReady', {
+          configurable: true, writable: true,
+          value(name, callback, ...args) {
+            if (name !== 'app:main-session-restore-init') return original.call(this, name, callback, ...args);
+            return original.call(this, name, () => { window.__e2ePrzywrocSesje = callback; }, ...args);
+          },
+        });
+      },
+    });
+  });
   await page.reload({ waitUntil: 'load' });
   await gotowa(page);
+  await page.waitForFunction(() => typeof window.__e2ePrzywrocSesje === 'function');
+
   const poF5 = await stan(page, pomiar);
   expect([poF5.age, poF5.ageMonths], 'dotąd 17/0 — wiek z nowego dnia').toEqual(['16', '11']);
   expect(poF5.notka).toContain('Pomiar z 19-07-2026 — wiek w dniu pomiaru: 16 lat 11 mies. (aktualnie pacjent ma 17 lat 0 mies.)');
@@ -574,7 +596,29 @@ test('R1/G4: wizyta „Nowy pomiar" zapisana przed północą — po północy i
 
   // KONTROLA: nowe wartości to już nowy pomiar — wiek i data na dziś.
   await page.locator('#weight').fill('63');
-  await page.waitForTimeout(1000);
+  await page.evaluate(() => window.__e2ePrzywrocSesje());
+  await expect.poll(() => stanZapisu(page)).toBe('dirty');
+  await expect(page.locator('#weight')).toHaveValue('63');
+  expect(await page.evaluate(() => { const u = window.collectUserData().user; return [u.age, u.ageMonths, u.measuredAtISO]; }))
+    .toEqual([17, 0, '2026-07-20']);
+
+  // Drugi F5 przed zapisem ma odtworzyć edycję lekarza jako bieżący szkic.
+  await page.reload({ waitUntil: 'load' });
+  await gotowa(page);
+  await expect.poll(() => stanZapisu(page)).toBe('dirty');
+  await expect(page.locator('#weight')).toHaveValue('63');
+  await page.locator('aside.sidebar-v2 #saveDataBtnSidebar').click();
+  await expect.poll(() => glowa(page, pid)).toMatchObject({ age: 17, ageMonths: 0, measuredAtISO: '2026-07-20' });
+  const migawki = await page.evaluate(async id => (await VildaVault.getPatient(id)).snapshots, pid);
+  expect(migawki[0].snapshotId).not.toBe(historyczna.snapshotId);
+  expect(migawki[0].payload.user).toMatchObject({ height: 174, weight: 63 });
+  expect(migawki.find(m => m.snapshotId === historyczna.snapshotId)?.payload).toEqual(historyczna.payload);
+  expect(historyczna.payload.user).toMatchObject({ height: 174, weight: 62, age: 16, ageMonths: 11, measuredAtISO: '2026-07-19' });
+
+  await page.reload({ waitUntil: 'load' });
+  await gotowa(page);
+  await expect.poll(() => stanZapisu(page)).toBe('saved');
+  await expect(page.locator('#weight')).toHaveValue('63');
   expect(await page.evaluate(() => { const u = window.collectUserData().user; return [u.age, u.ageMonths, u.measuredAtISO]; }))
     .toEqual([17, 0, '2026-07-20']);
 });

@@ -1,4 +1,4 @@
-import { czekajNaBadania } from './karta-czekanie.mjs';
+import { czekajNaBadania, wybierzZakladkeKarty } from './karta-czekanie.mjs';
 
 export { czekajNaBadania, sekcjaBadan } from './karta-czekanie.mjs';
 
@@ -97,7 +97,7 @@ export async function zapiszHistorie(page, patientId) {
 
 export async function otworzBadania(page, patientId) {
   await page.evaluate((pid) => window.VildaAuthUI.showPatientCard(pid), patientId);
-  await page.locator('.vilda-patient-tab[data-tab="lab"]').click();
+  await wybierzZakladkeKarty(page, 'lab');
   await czekajNaBadania(page);
 }
 

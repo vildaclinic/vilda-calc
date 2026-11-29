@@ -50,8 +50,11 @@ test('telefon: „Wpisy leczenia” i okno „+ Kontynuacja” bez przewijania w
   const okno = page.locator('.vdo-dialog');
   await expect(okno).toBeVisible();
   expect(await wEkranie(okno)).toBe(true);
-  await okno.locator('#vdoDate').fill('2026-11-10');
-  await okno.locator('#vdoW').fill('74,6');
+  const data = okno.locator('#vdoDate'), masa = okno.locator('#vdoW');
+  await expect(data).toBeFocused();
+  await data.fill('2026-11-10');
+  await masa.fill('74,6');
+  await expect(masa).toHaveValue('74,6');
   const pacjent = okno.getByRole('radiogroup', { name: 'Kto zmierzył masę' }).getByRole('radio', { name: 'Pacjent' });
   expect(await wysokosc(pacjent)).toBeGreaterThanOrEqual(44);
   await expect(pacjent).toHaveAttribute('aria-checked', 'true');
@@ -63,6 +66,23 @@ test('telefon: „Wpisy leczenia” i okno „+ Kontynuacja” bez przewijania w
   expect(await wysokosc(zapisz)).toBeGreaterThanOrEqual(44);
   await zapisz.click();
   await expect(okno).toBeHidden();
-  await expect(page.locator('.vdo-list:not(.vdo-list-deleted) > .vdo-item').first()).toContainText('74,6 kg');
+  const wpis = page.locator('.vdo-list:not(.vdo-list-deleted) > .vdo-item').first();
+  await expect(wpis).toContainText('74,6 kg');
+  await expect(wpis).toContainText('10.11.2026');
+  await expect(wpis.locator('.vdo-src-pacjent')).toHaveCount(1);
   expect(await bezPrzewijaniaWBok(page)).toBe(true);
+
+  // Wybór pola w tej samej kolejce co otwarcie pozwala sprawdzić kolejność
+  // bez opóźniania przeglądarki i bez pomijania początkowego fokusu na dacie.
+  const wyborMasy = await dodaj.evaluate(async przycisk => {
+    przycisk.click();
+    const pole = document.querySelector('.vdo-dialog #vdoW');
+    pole.focus();
+    const przed = document.activeElement.id;
+    await new Promise(resolve => { setTimeout(resolve, 0); });
+    return [przed, document.activeElement.id];
+  });
+  expect(wyborMasy).toEqual(['vdoW', 'vdoW']);
+  await okno.getByRole('button', { name: 'Anuluj' }).click();
+  await expect(okno).toBeHidden();
 });

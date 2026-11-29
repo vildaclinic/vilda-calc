@@ -1,4 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
+import { wczytajWizyteWzrostowa } from '../support/gabinet-gh-wzrost.mjs';
 
 // GROWTH-HV-UI6 — punkty terapii GH a tempo wzrastania po wczytaniu pacjenta (2026-09-10).
 //
@@ -38,22 +40,6 @@ async function otworz(page) {
     HASLO,
   );
   await page.reload({ waitUntil: 'load' });
-  await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
-  await page.waitForFunction(
-    () => !document.documentElement.classList.contains('vilda-auth-locked'),
-  );
-  await page.waitForFunction(() => Boolean(window.VildaProAccess));
-  // Scenariusz dotyczy danych terapii, nie zakupu PRO. Karta wymaga jawnego
-  // trybu profesjonalnego; odblokowanie samego przycisku nie spełnia warunku.
-  await page.evaluate(() => {
-    window.VildaProAccess.hasAccess = () => true;
-    document.dispatchEvent(new CustomEvent('vildaProAccessChanged', { detail: { plan: 'pro' } }));
-    const tryb = document.getElementById('resultsModeToggle');
-    if (tryb && !tryb.checked) {
-      tryb.checked = true;
-      tryb.dispatchEvent(new Event('change', { bubbles: true }));
-    }
-  });
 }
 
 // Dziewczynka, 14 lat, 148,5 cm.
@@ -63,50 +49,13 @@ async function otworz(page) {
 const PUNKT_GH = { id: 'gh-e2e-1', ageYears: 13, ageMonths: 1, height: 139.9, weight: 45, type: 'gh' };
 
 async function policzPacjentke(page) {
-  await page.fill('#lastName', 'Probna');
-  await page.fill('#firstName', 'Alicja');
-  await page.evaluate(() => {
-    const set = (id, v) => {
-      const e = document.getElementById(id);
-      e.value = v;
-      e.dispatchEvent(new Event('input', { bubbles: true }));
-      e.dispatchEvent(new Event('change', { bubbles: true }));
-    };
-    set('age', '14'); set('ageMonths', '0'); set('sex', 'F');
-    set('height', '148.5'); set('weight', '50.5');
-    if (typeof window.update === 'function') window.update();
+  const name = 'Probna Alicja';
+  const measuredAtISO = await page.evaluate(() => new Date().toISOString().slice(0, 10));
+  await wczytajWizyteWzrostowa(page, {
+    name, user: { measuredAtISO, lastName: 'Probna', firstName: 'Alicja', age: 14, ageMonths: 0, sex: 'F', height: 148.5, weight: 50.5 },
+    advanced: { name, data: { name, sex: 'F', currentAgeMonths: 168, currentHeight: 148.5, currentWeight: 50.5,
+      measurements: [{ ageMonths: 132, height: 123.9, weight: 35 }] } }, ghTherapyPoints: [PUNKT_GH],
   });
-  await page.waitForSelector(
-    '#toggleAdvancedGrowth[data-vilda-advanced-growth-toggle-attached="true"]',
-    { state: 'attached' },
-  );
-  await expect(page.locator('#toggleAdvancedGrowth')).toBeEnabled();
-  await page.evaluate(() => {
-    const t = document.getElementById('toggleAdvancedGrowth');
-    const f = document.getElementById('advancedGrowthForm');
-    if (f && getComputedStyle(f).display !== 'none') return;
-    if (t) t.click();
-  });
-  // Wiersz pomiaru bywa chwilowo ukryty (zwinięta analiza) — wartości wpisujemy przez DOM,
-  // więc wystarczy, że istnieje; sama karta musi być widoczna (z dłuższym limitem).
-  await expect(page.locator('#advancedGrowthForm')).toBeVisible({ timeout: 10000 });
-  await page.waitForSelector('#advMeasurements .measure-row', { state: 'attached', timeout: 10000 });
-  await page.evaluate(() => {
-    const w = document.querySelector('#advMeasurements .measure-row');
-    const set = (sel, v) => {
-      const e = w.querySelector(sel);
-      if (e) { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }
-    };
-    set('.adv-age-years', '11'); set('.adv-age-months', '0');
-    set('.adv-height', '123.9'); set('.adv-weight', '35');
-    window.calculateGrowthAdvanced();
-  });
-  // Punkt terapii wchodzi tak, jak wprowadza go moduł monitorowania leczenia GH.
-  await page.evaluate((p) => {
-    window.VildaPersistence.writeModuleJSON('GH_THERAPY_POINTS', [p], { force: true });
-    window.ghTherapyPoints = [p];
-  }, PUNKT_GH);
-  await page.evaluate(() => window.importTherapyPointsToAdvancedGrowth());
   await page.waitForFunction(
     () => Number(window.advancedGrowthData && window.advancedGrowthData.growthVelocityGapM) === 11,
   );
@@ -140,28 +89,28 @@ async function idZapisanegoPacjenta(page) {
 }
 
 async function zapiszIOtworzKarte(page) {
-  await page.locator('#saveDataBtnSidebar').click();
   const pid = await idZapisanegoPacjenta(page);
-  await page.evaluate(() => window.clearAllData());
-  await page.evaluate((id) => window.VildaAuthUI.showPatientCard(id, (rekord) => {
-    if (rekord) window.applyLoadedData(rekord);
-  }, null), pid);
-  const kafelek = page.locator('.vhv-tile');
+  const zapis = page.locator('#vhomeGabinetHeader').getByRole('button', { name: 'Zapisz zmiany', exact: true });
+  await zapis.click();
+  await page.waitForFunction(id => {
+    const state = window.VildaHomeEncounter.state(id);
+    return state.mode === 'browse' && !state.busy;
+  }, pid);
+  await page.locator('#vhomeGabinetHeader').getByRole('tab', { name: 'Przegląd', exact: true }).click();
+  expect(await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(pid);
+  const kafelek = page.locator('#vhomePatientOverview .vhv-tile');
   await expect(kafelek).toBeVisible();
   await expect(kafelek, 'kafelek Karty pacjenta niesie liczbę z punktu terapii').toContainText('+2,5');
-  await expect.poll(() => page.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().ready)).toBe(true);
-  await page.getByRole('button', { name: 'Wczytaj tego pacjenta' }).click();
-  await expect(page.locator('#vildaLoadChoiceModal')).toBeVisible();
 }
 
 test.describe('Punkty terapii GH wracają do historii po wczytaniu pacjenta', () => {
+  test.setTimeout(180000);
   test('„Odtwórz zapis”: tempo liczy się z punktu terapii, a nie sprzed trzech lat', async ({ page }) => {
     await otworz(page);
     await policzPacjentke(page);
     await zapiszIOtworzKarte(page);
 
-    await page.locator('#vildaLcmRestore').click();
-    await expect(page.locator('#vildaLoadChoiceModal')).toHaveCount(0);
+    await openVisitAnalysis(page, 'restore');
     await expect(page.locator('#height'), 'odtworzenie przywraca ostatni pomiar').toHaveValue('148.5');
 
     await page.waitForFunction(
@@ -205,8 +154,7 @@ test.describe('Punkty terapii GH wracają do historii po wczytaniu pacjenta', ()
     // Druga gałąź modalu. Tu tempo policzy się z ostatniej wizyty (moduł dokłada ją do
     // historii), więc mierzymy to, co na tej ścieżce naprawdę ginęło: sam wiersz punktu
     // terapii. Bez niego wykres, trajektoria i prognozy widzą pacjentkę bez roku leczenia.
-    await page.locator('#vildaLcmNew').click();
-    await expect(page.locator('#vildaLoadChoiceModal')).toHaveCount(0);
+    await openVisitAnalysis(page, 'new');
     await expect
       .poll(() => page.evaluate(() => Array.from(
         document.querySelectorAll('#advMeasurements .measure-row[data-gh-sync="true"]'),

@@ -187,7 +187,7 @@
       if (released) return;
       released = true; target.removeEventListener('close', release);
       cleanup(); view.dialogs.delete(release);
-      if (integrated() && !view.dialogs.size && current(view)) w.VildaHomePatient?.refresh?.();
+      if (integrated() && !view.dialogs.size && current(view)) w.VildaHomePatientNative?.resumeDeferredInlineRefresh?.();
     }
     // The shared coordinator dispatches the native cancel event on Back.
     // It respects each actor's dirty/busy refusal and never calls .close().

@@ -1,4 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 
 // P-PRZYPOMNIENIA-B22: approved filters replace category folding.
 // Preserve checks for note counts, category labels, dates, reload and sync data.
@@ -7,7 +8,7 @@ import { expect, test } from '../support/test-czas.mjs';
 const HASLO = 'E2e#Zwijanie!2026rem';
 
 /** Zakłada użytkownika sejfu, zasiewa wpisy na dziś i pokazuje kartę. */
-async function otworz(page, wpisy) {
+async function otworz(page, wpisy, previous = false) {
   await page.addInitScript(()=>localStorage.setItem('vilda-terms-accepted-v1',JSON.stringify({version:1,acceptedAtISO:new Date().toISOString()})));
   await page.route('**/*', (route) => {
     const u = route.request().url();
@@ -41,24 +42,25 @@ async function otworz(page, wpisy) {
       });
     }
   }, wpisy);
-  await pokazKarte(page);
+  await pokazKarte(page, previous);
 }
 
 /** Przeładowanie strony z gotowymi danymi + otwarcie bramki PRO. */
-async function pokazKarte(page) {
+async function pokazKarte(page, previous = false) {
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => window.VildaVault && window.VildaVault.isUnlocked());
   await page.evaluate(() => {
-    const a = document.getElementById('vilda-auth-ui-root');
-    if (a) a.style.display = 'none';
-    // Karta jest za bramką PRO (podpisany token, którego w teście nie podrabiamy) — podmieniamy
-    // wyłącznie tę bramkę; cała reszta ścieżki renderowania jest prawdziwa.
-    window.VildaProAccess.hasAccess = () => true;
-    window.dispatchEvent(new CustomEvent('vildaProAccessChanged', { detail: { plan: 'pro' } }));
+    window.VildaProAccess.__setTokenModeForTest(false);
+    window.VildaProAccess.setPlan('pro', '2099-12-31T23:59:59.000Z');
   });
-  await page.waitForSelector('#remindersInline .vb22-row:not(.vgs-row)', {
-    state: 'attached', timeout: 20000,
-  });
+  if (previous) {
+    await expect(page.locator('#remindersInline .vb22-row:not(.vgs-row)').first()).toBeVisible();
+  } else {
+    const bell = page.locator('#vildaRemindersBtn');
+    await expect(bell).toHaveAttribute('data-count', '4');
+    await bell.click();
+    await expect(card(page)).toBeVisible();
+  }
 }
 
 const DATA = [
@@ -68,7 +70,7 @@ const DATA = [
   {name:'Fikcyjny Hubert',title:'Kontrola dzisiaj',category:'followup',offset:0},
   {name:'Fikcyjna Irena',title:'Przyszła kontrola',category:'followup',offset:7},
 ];
-const card=page=>page.locator('#remindersInline');
+const card = page => page.locator('dialog.vb22-modal');
 for (const [key,label,count] of [['all','Wszystkie',4],['overdue','Zaległe',2],['today','Dziś',2],['pending','Oczekujące wyniki',1]]) {
  test('A7 filtr '+label+' pokazuje właściwe sprawy bez zmiany pozostałych liczników',async({page})=>{
   await otworz(page,DATA); const root=card(page);
@@ -104,16 +106,19 @@ test('A7 zero oczekujących wyników jest odrębne od pustej całej listy',async
  await expect(card(page).locator('.vb22-row:not(.vgs-row)')).toHaveCount(3);await expect(page.locator('#vildaRemindersBtn')).toHaveAttribute('data-count','3');
 });
 
-test('A7 pełny i mały widok mają niezależne filtry nad tym samym zbiorem',async({page})=>{
- await otworz(page,DATA);await card(page).locator('[data-filter=pending]').click();await page.locator('#vildaRemindersBtn').click();const dialog=page.locator('dialog.vb22-modal');
- await expect(dialog.locator('.vb22-row:not(.vgs-row)')).toHaveCount(4);await expect(dialog.locator('.vb22-count')).toHaveText(['4','2','2','1']);
- await dialog.locator('[data-filter=overdue]').click();await expect(dialog.locator('.vb22-row:not(.vgs-row)')).toHaveCount(2);await expect(card(page).locator('.vb22-row:not(.vgs-row)')).toHaveCount(1);
- await dialog.getByRole('button',{name:'Zamknij Przypomnienia',exact:true}).click();await expect(dialog).toHaveCount(0);
- await expect(card(page).locator('[data-filter=pending]')).toHaveAttribute('aria-pressed','true');await expect(card(page).locator('.vb22-row:not(.vgs-row)')).toHaveCount(1);
+test.describe('Filtry karty w poprzedniej wersji', () => {
+  test.use({baseURL: withPreviousHomeRelease});
+  test('A7 pełny i mały widok mają niezależne filtry nad tym samym zbiorem',async({page})=>{
+   await otworz(page,DATA,true);await page.locator('#remindersInline').locator('[data-filter=pending]').click();await page.locator('#vildaRemindersBtn').click();const dialog=page.locator('dialog.vb22-modal');
+   await expect(dialog.locator('.vb22-row:not(.vgs-row)')).toHaveCount(4);await expect(dialog.locator('.vb22-count')).toHaveText(['4','2','2','1']);
+   await dialog.locator('[data-filter=overdue]').click();await expect(dialog.locator('.vb22-row:not(.vgs-row)')).toHaveCount(2);await expect(page.locator('#remindersInline').locator('.vb22-row:not(.vgs-row)')).toHaveCount(1);
+   await dialog.getByRole('button',{name:'Zamknij Przypomnienia',exact:true}).click();await expect(dialog).toHaveCount(0);
+   await expect(page.locator('#remindersInline').locator('[data-filter=pending]')).toHaveAttribute('aria-pressed','true');await expect(page.locator('#remindersInline').locator('.vb22-row:not(.vgs-row)')).toHaveCount(1);
+  });
 });
 
 test('A7 wyszukiwanie pacjenta aktualizuje licznik i nie miesza szczegółów innej osoby',async({page})=>{
- await otworz(page,DATA);await page.locator('#vildaRemindersBtn').click();const dialog=page.locator('dialog.vb22-modal');
+ await otworz(page,DATA);const dialog=card(page);
  await dialog.getByRole('searchbox',{name:'Szukaj pacjenta lub sprawy'}).fill('Gabriela');await expect(dialog.locator('.vb22-row:not(.vgs-row)')).toHaveCount(1);
  await expect(dialog.locator('.vb22-count')).toHaveText(['1','0','1','1']);await expect(dialog.locator('.vb22-detail-title')).toHaveText('Wynik oczekiwany dziś');
  await expect(dialog.locator('.vb22-detail')).toContainText('Fikcyjna Gabriela');await expect(dialog.locator('.vb22-detail')).not.toContainText('Filip');

@@ -11,10 +11,14 @@ test('a staged plan creates a visit document on the ordinary encrypted account a
     fictionalPatient({ firstName: 'Etapowy' }));
   await choosePatient(frame, 'Etapowy');
   await frame.locator('#vhomeGabinetHeader').getByRole('button', { name: 'Nowa wizyta', exact: true }).click();
-  await expect.poll(() => frame.evaluate(id => VildaHomeEncounter.state(id).mode, patientId)).toBe('new');
-  const result = await frame.evaluate(async patientId => {
+  const visitBinding = await frame.waitForFunction(id => {
+    const encounter = VildaHomeEncounter.state(id);
+    if (encounter.mode !== 'new' || !encounter.visitId || encounter.busy) return null;
+    const binding = VildaHomeEncounter.captureBinding(id);
+    return binding?.isCurrent() && binding.visitContext.visitId === encounter.visitId ? binding : null;
+  }, patientId);
+  const result = await frame.evaluate(async ({ patientId, binding }) => {
     const vault = VildaVault, id = () => crypto.randomUUID();
-    const binding = VildaHomeEncounter.captureBinding(patientId);
     await VildaCarePlans.ensureTemplateLibrary({ ui: false });
     const templateId = id();
     const definition = VildaCareTemplateModel.createDefinitionDraft({ stageId: 'source-stage', stepId: 'source-step' }).definition;
@@ -64,7 +68,8 @@ test('a staged plan creates a visit document on the ordinary encrypted account a
       ledger: after.careContext.log.find(entry => entry.operationId === operationId).visitContext,
       trashed: (await vault.listTrashedVisits(patientId)).some(row => row.visitId === visit.visitId),
       secondOutcome, secondExists: !!await vault.getPatientNote(secondId), oldRevision: after.rev, newRevision: (await vault.getCarePlan(planId)).rev };
-  }, patientId);
+  }, { patientId, binding: visitBinding });
+  await visitBinding.dispose();
   expect(result).toMatchObject({ saved: true, role: 'result', format: 'vilda-native-care-plan-v1', child: result.expected,
     ledger: result.expected, exported: result.expected, trashed: true, secondOutcome: { error: 'VISIT_DOCUMENT_STALE' },
     secondExists: false, newRevision: result.oldRevision });

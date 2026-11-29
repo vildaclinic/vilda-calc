@@ -1,3 +1,5 @@
+import { expectOfflineGrowthSummary } from '../support/offline-growth-summary.mjs';
+import { openPatientOverview, showResumedVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
@@ -21,8 +23,8 @@ const BASE = 'b72dd463';
 const PASSWORD = 'E2e#SiatkaNowyPomiar!2026';
 const PROBE = '/__header-status-offline-probe-';
 const NOTE = 'Fikcyjna sprawa testu nagłówka offline';
-// These legal pages already sit outside the production worker's document
-// promise in BASE. Their version-reference edits still receive source hashes.
+// Until the separate legal-document network-first change ships, their text
+// comes from the network. Verify absence from both installations and hash both sources.
 const NON_PRECACHE_DOCUMENTS = ['polityka-prywatnosci.html', 'regulamin.html'];
 // The official version bump also refreshes this diagnostic suite's dependency
 // list. It has no precache entry or HTML script loader in either deployment.
@@ -95,6 +97,9 @@ async function deployment() {
     const changedNonPrecacheResources = names.filter(name => NON_PRECACHE_RESOURCES.includes(name));
     expect(oldResources.filter(item => !item.precached).map(item => item.url)).toEqual(changedNonPrecacheResources.map(name => '/' + name));
     expect(newResources.filter(item => !item.precached).map(item => item.url)).toEqual(changedNonPrecacheResources.map(name => '/' + name));
+    for (const name of NON_PRECACHE_DOCUMENTS) {
+      expect(newResources).toContainEqual({ url: '/' + name, precached: false, sha256: sha256(fs.readFileSync(path.join(ROOT, name))) });
+    }
     for (const tree of [baseline, ROOT]) {
       for (const name of NON_PRECACHE_DIAGNOSTICS) {
         expect(workerSource(tree)).not.toContain(name);
@@ -162,12 +167,13 @@ async function activate(page, updating = false) {
 }
 
 async function cached(page, version, expected) {
-  const resources = expected.filter(item => item.precached).map(({ url, sha256 }) => ({ url, sha256 }));
+  const resources = expected.map(({ url, precached, sha256 }) => ({ url, sha256: precached ? sha256 : null }));
   const actual = await page.evaluate(async ({ version, urls }) => {
     const cache = await caches.open('pwa-kalorii-shell-v' + version);
     return Promise.all(urls.map(async url => {
       const response = await cache.match(url);
-      const bytes = response?.ok ? await crypto.subtle.digest('SHA-256', await response.arrayBuffer()) : null;
+      if (response && !response.ok) throw new Error(url + ' cached with HTTP ' + response.status);
+      const bytes = response ? await crypto.subtle.digest('SHA-256', await response.arrayBuffer()) : null;
       return { url, sha256: bytes && [...new Uint8Array(bytes)].map(byte => byte.toString(16).padStart(2, '0')).join('') };
     }));
   }, { version, urls: resources.map(item => item.url) });
@@ -420,7 +426,7 @@ for (const shell of [true, false]) {
       })).id, { patientId: fixture.ids.a, title: NOTE });
       const ids = Object.values(fixture.ids);
       const beforeUpgrade = await captureColdUpgradeRecords(installer, ids, { includeNotes: true });
-      const expected = await clinicalView(installer);
+      const previousPresentation = await clinicalView(installer);
       const userId = await installer.evaluate(() => window.VildaVault.getCurrentUser().userId);
       await installer.evaluate(() => { window.vildaPersistFlushNow({ force: true }); window.VildaVault.lock('manual'); });
       await installer.goto('/tests/fixtures/service-worker-runner.html');
@@ -463,7 +469,7 @@ for (const shell of [true, false]) {
       await loadPatient(owner, fixture.ids.a, 'restore', { clear: true });
       await settled(owner);
       await projectedState(page, owner, 'saved');
-      await expect.poll(() => clinicalView(owner)).toEqual(expected);
+      const expected = await expectOfflineGrowthSummary(owner, previousPresentation, clinicalView);
       const afterUpgrade = await captureColdUpgradeRecords(owner, ids, { includeNotes: true });
       assertLegacyVisitUpgrade(beforeUpgrade, afterUpgrade, { includeNotes: true });
       let fingerprint = afterUpgrade.fingerprint;
@@ -486,6 +492,7 @@ for (const shell of [true, false]) {
         await settled(owner);
         await projectedState(page, owner, 'saved');
       }
+      await showResumedVisitAnalysis(owner, 'restore');
       const editedWeight = String(Number(expected.fields.weight) + 1);
       await owner.locator('#weight').fill(editedWeight);
       await owner.locator('#weight').blur();
@@ -529,18 +536,31 @@ for (const shell of [true, false]) {
       await expect(owner.locator('#weight')).toHaveValue(editedWeight);
       expect(await owner.evaluate(() => window.VildaSaveStatusIndicator.getReferenceFingerprint())).toBe(dirtyReference);
       expect(await recordFingerprint(owner, ids), 'native Dirty/Cancel preserves every stored record and note').toBe(fingerprint);
+      // Reopening this same patient retains the unfinished correction. Select the
+      // other patient and discard it in the real navigation guard, then return
+      // to the saved chart to start a separate consultation and append one snapshot.
+      await openPatientOverview(owner, fixture.ids.b);
+      await loadPatient(owner, fixture.ids.a, 'new');
+      await settled(owner);
+      await owner.locator('#height').fill(expected.fields.height);
+      await owner.locator('#weight').fill(editedWeight);
+      await projectedState(page, owner, 'dirty');
+      expect(await recordFingerprint(owner, ids)).toBe(fingerprint);
       await owner.evaluate(() => {
         window.__offlineCommittedSavePublications = [];
         document.addEventListener('vilda:patient-loaded', event => {
-          if (event.detail?.source === 'save') window.__offlineCommittedSavePublications.push({ ...event.detail });
+          if (event.detail?.source === 'save') {
+            // The witness belongs to this publication and expires on the next accepted load.
+            const witness = window.VildaDataImportExport.getCommittedSaveWitness(event.detail);
+            window.__offlineCommittedSavePublications.push({ detail: { ...event.detail }, witness });
+          }
         });
       });
       const saveMenu = await visibleChromeMenu(page);
       await saveMenu.locator('#saveDataBtnSidebar,[data-drawer-btn="saveDataBtnSidebar"]').click();
       await projectedState(page, owner, 'saved');
       const offlineCommit = await owner.evaluate(async id => {
-        const detail = window.__offlineCommittedSavePublications.at(-1);
-        const witness = window.VildaDataImportExport.getCommittedSaveWitness(detail);
+        const { detail, witness } = window.__offlineCommittedSavePublications.at(-1);
         const patient = await window.VildaVault.getPatient(id);
         return { detail, witness, patient, notes: await window.VildaVault.listPatientNotesForPatient(id) };
       }, fixture.ids.a);
@@ -552,6 +572,8 @@ for (const shell of [true, false]) {
       expect(committedSnapshot.payload.user.weight).toBe(Number(editedWeight));
       expect(offlineCommit.witness.payload).toEqual(committedSnapshot.payload);
       expect(offlineCommit.patient.snapshotCount).toBe(beforeOfflineSave.patient.snapshotCount + 1);
+      expect(offlineCommit.patient.snapshots.filter(snapshot => snapshot.snapshotId !== committedSnapshot.snapshotId))
+        .toEqual(beforeOfflineSave.patient.snapshots);
       expect(offlineCommit.notes).toEqual(beforeOfflineSave.notes);
       expect(await owner.evaluate(id => window.VildaVault.getPatient(id), fixture.ids.b)).toEqual(untouchedPatient);
       fingerprint = await recordFingerprint(owner, ids);
@@ -570,7 +592,13 @@ for (const shell of [true, false]) {
       await page.reload({ waitUntil: 'load' });
       owner = shell ? await shellFrame(page) : page;
       await settled(owner);
-      await expectCleared(page, owner, ids, fingerprint, emptyMainSession);
+      // A fresh document can serialize the uninitialized chart editor as null.
+      // Native Clear initializes its empty annotation root as {}. Prove that the
+      // newly loaded form has no annotations and that any persisted session
+      // serializes that exact root, with every other baseline field intact.
+      const chartCreator = await owner.evaluate(() => window.VildaDataImportExport.captureCurrentUserDataReadOnly().chartCreator);
+      expect([null, {}]).toContainEqual(chartCreator);
+      await expectCleared(page, owner, ids, fingerprint, { ...emptyMainSession, chartCreator });
 
       for (const asset of site.newResources.filter(item => item.precached)) {
         const response = await page.evaluate(async url => {

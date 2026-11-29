@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+import { prepareGabinet } from '../support/gabinet-patient-fixture.mjs';
+import { openPatientReminders } from '../support/gabinet-reminders-navigation.mjs';
 
 // Regresja układu strony głównej (naprawa awaryjna 2026-08-11): długa,
 // niezawijana etykieta w kompaktowej karcie „Przypomnienia" (#remindersInline,
@@ -40,4 +42,40 @@ test('REM-LAYOUT: długa etykieta przypomnienia nie rozpycha kolumn formularza',
   // Formularz się nie przepełnia, a etykieta jest przycięta wielokropkiem:
   expect(out.formOverflow).toBeLessThanOrEqual(1);
   expect(out.catEllipsized).toBe(true);
+});
+
+
+test('Karta przypomnienia mieści długi tytuł na komputerze i telefonie, a dialog pokazuje pełny tekst', async ({ page }) => {
+  test.setTimeout(180_000);
+  const { frame, ids } = await prepareGabinet(page);
+  const title = 'Obserwacja — Testowska Przykładosława przyjdzie napisać wniosek testowy — wyniki były robione w Przykładowie 11:30';
+  await frame.evaluate(async ({ id, title }) => {
+    const today = new Date();
+    const dueDateISO = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, '0'), String(today.getDate()).padStart(2, '0')].join('-');
+    await window.VildaVault.savePatientNote({patientId: id, category: 'reminder-contact', title, dueDateISO});
+  }, {id: ids.a, title});
+  await openPatientReminders(frame, ids.a);
+  const card = frame.locator('#vhomePatientRemindersSlot .vhome-reminders-card');
+  async function expectWidthFits(region) {
+    await expect(async () => {
+      const {width, content} = await region.evaluate(node => ({width: node.clientWidth, content: node.scrollWidth}));
+      expect(width).toBeGreaterThan(0);
+      expect(content - width).toBeLessThanOrEqual(1);
+    }).toPass({timeout: 5000});
+  }
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({width, height: 1000});
+    const label = card.getByText(title, {exact: true});
+    await expect(label).toBeVisible();
+    await expect(label).toHaveCSS('-webkit-line-clamp', '2');
+    for (const region of [card, card.locator('.vhome-reminders-entry').filter({hasText: title})]) {
+      await expectWidthFits(region);
+    }
+    await label.click();
+    const dialog = page.getByRole('dialog', {name: 'Przypomnienia', exact: true});
+    await expect(dialog.getByText(title, {exact: true}).filter({visible: true})).toBeVisible();
+    await expectWidthFits(dialog);
+    await dialog.getByRole('button', {name: 'Zamknij Przypomnienia', exact: true}).click();
+    await expect(dialog).toBeHidden();
+  }
 });

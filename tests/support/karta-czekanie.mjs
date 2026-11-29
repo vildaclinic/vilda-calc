@@ -24,6 +24,15 @@ import { expect } from '@playwright/test';
  * dokładane przed listą wpisów, a ich obsługa kliknięcia sięga po listę, której jeszcze nie ma.
  */
 
+/** W Gabinecie na telefonie sekcję wybiera lista; w szerokiej i klasycznej Karcie robią to zakładki. */
+export async function wybierzZakladkeKarty(page, key) {
+  const lista = page.locator('#vhomePatientOverview select.vhome-b1-mobile-select:visible');
+  const zakladka = page.locator(`.vilda-patient-tab[data-tab="${key}"]:visible`);
+  await expect(lista.or(zakladka).first()).toBeVisible({ timeout: 30_000 });
+  if (await lista.isVisible()) await lista.selectOption(key);
+  else await zakladka.click();
+}
+
 /** Kontener zakładki „Historia" w otwartej Karcie Pacjenta. */
 export const sekcjaHistorii = (page) => page.locator('.vilda-patient-tab-content[data-tab="timeline"]');
 
@@ -47,6 +56,6 @@ export const sekcjaBadan = (page) => page.locator('.vilda-patient-tab-content[da
 export async function czekajNaBadania(page) {
   await expect(sekcjaBadan(page), 'zakładka Badania jest na wierzchu').toBeVisible();
   const widok = sekcjaBadan(page).locator('.vilda-lab-hist');
-  await expect(widok, 'Badania renderują się leniwie — widok jest gotowy po odczytach sejfu').toHaveClass(/vilda-lab-hist-ready/);
+  await expect(widok, 'Badania renderują się leniwie — widok jest gotowy po odczytach sejfu').toHaveClass(/vilda-lab-hist-ready/, { timeout: 20_000 });
   await expect(widok).toHaveAttribute('aria-busy', 'false');
 }

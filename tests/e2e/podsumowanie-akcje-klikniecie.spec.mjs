@@ -1,5 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
-import { openPatientDocuments, DOCUMENTS_BUTTON, DOCUMENTS_DIALOG, DOCUMENTS_COPY } from '../support/patient-documents-ui.mjs';
+import { openPatientDocuments, openPatientDescription, DOCUMENTS_BUTTON, DOCUMENTS_DIALOG, DOCUMENTS_COPY } from '../support/patient-documents-ui.mjs';
 
 // Regresja pierwszego kliknięcia po edycji formularza: mousedown → blur
 // przelicza podsumowanie. Nowe wejście „Dokumenty pacjenta” ma przeżyć ten cykl
@@ -84,7 +84,7 @@ test.describe('Dokumenty pacjenta — pierwsze kliknięcie po wpisaniu wartości
     await expect(menuBtn(page)).toBeVisible({ timeout: 20000 });
     await popawMaseIZostawFokus(page);
 
-    await openPatientDocuments(page);
+    await openPatientDescription(page);
     await expect(page.locator(DOCUMENTS_COPY)).toBeVisible();
     await expect(page.locator(DOCUMENTS_COPY)).toBeDisabled();
     await expect(modal(page).locator('[data-patient-documents-copy-reason]')).toContainText('co najmniej dwóch pomiarów');

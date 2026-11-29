@@ -1,0 +1,28 @@
+{
+  "opis": "Sekundy na plik (pierwsza próba każdego testu) z playwright.lab-chart-webkit.config.mjs. Odświeżenie: node tests/scripts/odlamki-e2e.mjs --pomoc.",
+  "zrodlo": "4 raport(y) JSON pełnego przebiegu, Playwright 1.61.1, 2026-11-29. 6c074aa685f6d6e89da6abd77288e5c6c3953f34 https://github.com/vildaclinic/vilda-calc/actions/runs/46217832781",
+  "pliki": {
+    "home-docpro-readonly.spec.mjs": 17.6,
+    "home-gabinet-lab-documentation.spec.mjs": 17,
+    "home-gabinet-overview.spec.mjs": 20.3,
+    "home-gabinet-reminder-outcome.spec.mjs": 10.4,
+    "home-gabinet-visit-trash.spec.mjs": 15.6,
+    "home-workspace-anthropometry.spec.mjs": 46.5,
+    "home-workspace-custom-food.spec.mjs": 47.9,
+    "home-workspace-diet.spec.mjs": 264,
+    "home-workspace-growth.spec.mjs": 391.2,
+    "home-workspace-intake.spec.mjs": 24.6,
+    "home-workspace-patient-b1.spec.mjs": 289.6,
+    "home-workspace-patient.spec.mjs": 386.4,
+    "home-workspace-perinatal.spec.mjs": 115.7,
+    "home-workspace-preview.spec.mjs": 83.1,
+    "home-workspace-puberty.spec.mjs": 70,
+    "home-workspace-tools.spec.mjs": 51.8,
+    "home-workspace-vitals.spec.mjs": 15.9,
+    "lab-chart-geometry-mobile.spec.mjs": 38.7,
+    "lab-chart-geometry.spec.mjs": 25.6,
+    "lab-chart-m1-mobile.spec.mjs": 16.3,
+    "lab-chart-m1.spec.mjs": 9.5,
+    "mobile-lab-layout-mobile.spec.mjs": 66.2
+  }
+}

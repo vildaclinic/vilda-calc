@@ -1,3 +1,4 @@
+import { showRestoredAnalysis } from '../support/gabinet-patient-fixture.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { createFictionalVault, fictionalPatient, loadPatient } from '../support/centile-live-fixture.mjs';
 
@@ -24,7 +25,11 @@ function withoutPresentationMode(payload) {
 
 async function installWorkspace(page, { enabled = true } = {}) {
   await page.addInitScript(({ enabled, ids }) => {
-    window.__VILDA_HOME_WORKSPACE_PREVIEW__ = enabled || sessionStorage.getItem('__homeE2eEnableWorkspace') === 'true';
+    if (!enabled && sessionStorage.getItem('__homeE2eEnableWorkspace') !== 'true') {
+      // The migration case starts from a saved form made by the former release.
+      Object.defineProperty(window, '__VILDA_HOME_WORKSPACE_PREVIEW__', {value: false});
+      Object.defineProperty(window, '__VILDA_HOME_GABINET_PREVIEW__', {value: false});
+    }
     window.__homeCopiedSummaries = [];
     window.__homeModeChanges = [];
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
@@ -246,11 +251,13 @@ test('preview workspace: native nodes, calculations, history, clipboard and guar
   await page.evaluate(() => { window.VildaHomeWorkspace.start(); window.VildaHomeWorkspace.refresh(); });
   expect(await collect(page)).toEqual(before);
   const saved = await page.evaluate(id => window.VildaVault.getPatient(id), fixture.ids.a);
-  await page.locator('.vhome-history-button').click();
-  const history = page.getByRole('dialog', { name: 'Historia wizyt', exact: true });
-  await expect(history.locator('.vvisit-visit')).toHaveCount(1);
-  await history.getByRole('button', { name: 'Zamknij', exact: true }).click();
-  await expect(history).toHaveCount(0);
+  const header = page.locator('#vhomeGabinetHeader');
+  await header.getByRole('tab', {name: 'Historia wizyt', exact: true}).click();
+  const history = page.getByRole('tabpanel', {name: 'Historia wizyt', exact: true});
+  await history.getByRole('button', {name: 'Lista', exact: true}).click();
+  await expect(history.locator('.vhs-list button[data-visit-id]')).toHaveCount(1);
+  await header.getByRole('tab', {name: 'Analiza', exact: true}).click();
+  await expect(history).toBeHidden();
   expect(await page.evaluate(id => window.VildaVault.getPatient(id), fixture.ids.a)).toEqual(saved);
   expect(await collect(page)).toEqual(before);
   await page.locator('#metabolicSummaryBtn').click();
@@ -272,7 +279,8 @@ test('preview workspace: native nodes, calculations, history, clipboard and guar
   await clear.getByRole('button', { name: /^Odrzuć (dane|zmiany) i wyczyść$/ }).click();
   await expect(page.locator('#height')).toHaveValue('');
   await expect(page.locator('#weight')).toHaveValue('');
-  await expect(page.locator('.vhome-history-button')).toBeDisabled();
+  await expect(page.locator('#vhomeGabinetStart')).toBeVisible();
+  await expect(header.getByRole('tab', { name: 'Historia wizyt', exact: true })).toBeHidden();
   await expect(page.locator('#metabolicSummaryBtn')).toBeDisabled();
   await expect(page.locator('.vhome-reference')).toBeHidden();
   await referenceMirror(page);
@@ -353,6 +361,7 @@ test('preview workspace: reference select mirrors native radios, restore, fallba
   await page.evaluate(() => window.vildaPersistFlushNow({ force: true }));
   await page.reload({ waitUntil: 'load' });
   await settledRestore(page);
+  await showRestoredAnalysis(page);
   await expect(reference).toHaveValue('PALCZEWSKA');
   await expect(page.locator('#sourcePalczewska')).toBeChecked();
   await referenceMirror(page);
@@ -382,15 +391,23 @@ test('preview workspace: reference select mirrors native radios, restore, fallba
   await expect(page.locator('#sourceWho')).toBeChecked();
   await referenceMirror(page);
   expect((await collect(page)).zscore.dataSource).toBe('WHO');
-  // The real New measurement lifecycle must still hide standalone Summary.
-  await loadPatient(page, fixture.ids.a, 'new');
+  // Give the comparison a distinct clinical date even when the clock is fixed.
+  const previous = fictionalPatient({ firstName: 'Filip', age: 12, height: 158, weight: 46,
+    note: 'E2E-LIVE-REFERENCE-COMPARISON' });
+  previous.user.measuredAtISO = '2025-12-17';
+  const comparisonId = await page.evaluate(async record =>
+    (await window.VildaVault.savePatient(record, { dedup: false })).patientId, previous);
+  await loadPatient(page, comparisonId, 'new');
   await settledRestore(page);
   await page.locator('#height').fill('159');
   await page.locator('#weight').fill('47');
   await page.locator('#weight').blur();
-  await expect(page.locator('#prevSummaryWrap')).toBeVisible();
+  const comparison = page.locator('#vhomeVisitComparison');
+  await expect(comparison.getByRole('heading', { name: 'Zmiana od poprzedniej wizyty' })).toBeVisible();
+  const weight = comparison.locator('[data-comparison-metric="weight"]');
+  await expect(weight).toContainText('46');
+  await expect(weight).toContainText('47');
   await expect(page.locator('#currentSummaryWrap')).toBeHidden();
-  await expect.poll(() => page.evaluate(() => window.VildaSummaryComparison.getState().status)).toBe('ready');
   expect(await page.evaluate(() => window.VildaSummaryTabs.getState().mode)).toBe('dedicated');
   await expect(page.locator('#vildaCentileLiveMount')).toHaveCount(1);
   await expect(page.locator('#vildaSummaryChartPanel #vildaCentileLiveMount')).toHaveCount(0);

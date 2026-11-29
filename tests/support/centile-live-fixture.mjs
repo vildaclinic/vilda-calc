@@ -1,3 +1,4 @@
+import { openPatientOverview, openVisitAnalysis } from './gabinet-visit-navigation.mjs';
 import { expect } from '@playwright/test';
 import { czekajNaOdtworzenieSesji } from './sesja-czekanie.mjs';
 
@@ -42,14 +43,17 @@ export function fictionalPatient({ firstName = 'Antoni', sex = 'M', age = 13, he
   };
 }
 
-export async function fixturePreferences(page, { pwzNumber = '0000000' } = {}) {
-  await page.addInitScript(fixturePwz => {
+const freeAccounts = new WeakSet();
+
+export async function fixturePreferences(page, { pwzNumber = '0000000', pro = true } = {}) {
+  if (!pro) freeAccounts.add(page.context());
+  await page.addInitScript(({pwzNumber:fixturePwz, pro}) => {
     localStorage.setItem('vilda-terms-accepted-v1', JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() }));
     localStorage.setItem('analyticsConsent', 'denied');
     localStorage.setItem('pwzNumber', fixturePwz);
     const proForFictionalAccount = () => {
       const access = window.VildaProAccess;
-      if (!access) return;
+      if (!pro || !access) return;
       access.__setTokenModeForTest(false);
       access.setPlan('pro', '2099-12-31T23:59:59.000Z');
     };
@@ -77,7 +81,7 @@ export async function fixturePreferences(page, { pwzNumber = '0000000' } = {}) {
       if (String(text).startsWith('E2E-LIVE-')) window.__siatkaE2eTexts.push(String(text));
       return fillText.call(this, text, ...args);
     };
-  }, pwzNumber);
+  }, {pwzNumber, pro});
 }
 
 export async function shellFrame(page, title = 'Start') {
@@ -89,7 +93,10 @@ export async function shellFrame(page, title = 'Start') {
   return handle.contentFrame();
 }
 
-export async function readyForPatient(frame) {
+export async function readyForPatient(frame, { pro } = {}) {
+  const page = typeof frame.page === 'function' ? frame.page() : frame;
+  if (pro === false) freeAccounts.add(page.context());
+  if (pro === true) freeAccounts.delete(page.context());
   await frame.waitForFunction(() => window.VildaVault?.isUnlocked()
     && window.VildaAuthUI?.isBootReady()
     && window.VildaPersistRuntime?.getSnapshot().initialized
@@ -100,15 +107,17 @@ export async function readyForPatient(frame) {
     && !document.documentElement.classList.contains('vilda-auth-locked'));
   await czekajNaOdtworzenieSesji(frame);
   await frame.waitForFunction(() => Boolean(window.VildaProAccess));
-  await frame.evaluate(() => {
-    window.VildaProAccess.__setTokenModeForTest(false);
-    window.VildaProAccess.setPlan('pro', '2099-12-31T23:59:59.000Z');
+  await frame.evaluate(pro => {
+    if (pro) {
+      window.VildaProAccess.__setTokenModeForTest(false);
+      window.VildaProAccess.setPlan('pro', '2099-12-31T23:59:59.000Z');
+    }
     const mode = document.getElementById('resultsModeToggle');
     if (mode && !mode.checked) {
       mode.checked = true;
       mode.dispatchEvent(new Event('change', { bubbles: true }));
     }
-  });
+  }, !freeAccounts.has(page.context()));
   // The restore finalizer uses another animation frame and setTimeout(0)
   // after the session helper's two frames. PRO setup can also queue work.
   // Load the patient only after these real startup guards have cleared.
@@ -120,8 +129,8 @@ export async function readyForPatient(frame) {
     && !window.VildaDobAge.restorePending());
 }
 
-export async function createFictionalVault(page, { shell = false, waitForAccountReadyBeforeReload = false, pwzNumber = '0000000' } = {}) {
-  await fixturePreferences(page, { pwzNumber });
+export async function createFictionalAccount(page, { shell = false, waitForAccountReadyBeforeReload = false, pwzNumber = '0000000', pro = true } = {}) {
+  await fixturePreferences(page, { pwzNumber, pro });
   await page.goto(shell ? '/app.html#/start' : '/index.html', { waitUntil: 'load' });
   let frame = shell ? await shellFrame(page) : page;
   await frame.waitForFunction(() => Boolean(window.VildaVault));
@@ -159,10 +168,14 @@ export async function createFictionalVault(page, { shell = false, waitForAccount
   await page.reload({ waitUntil: 'load' });
   frame = shell ? await shellFrame(page) : page;
   await readyForPatient(frame);
-  const patients = {
-    a: fictionalPatient(),
-    b: fictionalPatient({ firstName: 'Beata', sex: 'F', age: 12, height: 150, weight: 41, note: NOTE_B }),
-  };
+  return frame;
+}
+
+export async function createFictionalVault(page, options, patients = {
+  a: fictionalPatient(),
+  b: fictionalPatient({ firstName: 'Beata', sex: 'F', age: 12, height: 150, weight: 41, note: NOTE_B }),
+}) {
+  const frame = await createFictionalAccount(page, options);
   const ids = await frame.evaluate(async records => {
     const result = {};
     for (const [key, payload] of Object.entries(records)) {
@@ -185,17 +198,48 @@ export async function loadPatient(frame, patientId, choice = 'new', { clear = fa
     const ready = !ui || typeof ui.isBootReady !== 'function' || ui.isBootReady();
     return !!(ready && vault && typeof vault.isUnlocked === 'function' && vault.isUnlocked());
   })).toBe(true);
-  await frame.evaluate(({ patientId, clear }) => {
-    if (clear) window.clearAllData();
+  // Clear can navigate to Start while the caller still holds the DocPro frame.
+  // Open the chart in Start and return to the clinical tool that requested it.
+  const route = await frame.evaluate(() => window.parent !== window && window.parent.VildaShell?.hasHomePatientNavigation?.()
+    ? window.parent.VildaShell.keyForHref(window.location.pathname) : null);
+  if (clear) {
+    await frame.evaluate(() => window.clearAllData());
+    await frame.waitForFunction(() => !window.VildaPersistence.isClearInProgress());
+  }
+  const page = typeof frame.page === 'function' ? frame.page() : frame;
+  const start = route ? await shellFrame(page) : frame;
+  if (route === 'docpro' && clear) {
+    await page.evaluate(() => window.VildaShell.navigate('start'));
+    await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
+    await readyForPatient(start);
+  }
+  if (route || await start.evaluate(() => !!window.VildaHomeGabinet?.isAvailable())) {
+    await openPatientOverview(start, patientId);
+    await openVisitAnalysis(start, choice);
+    if (route && route !== 'start') {
+      await page.evaluate(key => window.VildaShell.navigate(key), route);
+      await frame.waitForFunction(id => sessionStorage.getItem('vildaCurrentPatientId') === id &&
+        !window.VildaPanelPacjent?.nieaktualny(), patientId);
+    }
+    if (choice === 'new') {
+      await expect(frame.locator('#height')).toHaveValue('');
+      await expect(frame.locator('#weight')).toHaveValue('');
+    }
+    return;
+  }
+  await frame.evaluate(patientId => {
     window.VildaAuthUI.showPatientCard(patientId, record => {
       if (record) window.applyLoadedData(record);
     }, null);
-  }, { patientId, clear });
-  await expect.poll(() => frame.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().ready)).toBe(true);
+  }, patientId);
+  await frame.evaluate(() => window.VildaDataImportExport.whenInitialMainSessionRestoreSettled());
+  await frame.waitForFunction(() => window.VildaSaveStatusIndicator.getCurrentDecision().ready);
   await frame.getByRole('button', { name: 'Wczytaj tego pacjenta' }).click();
   const choices = frame.locator('#vildaLoadChoiceModal');
   const guard = frame.getByRole('dialog', { name: /^Zapisać (wpisane dane|zmiany) przed wczytaniem\?$/ });
-  await expect(choices.or(guard)).toBeVisible();
+  // The native picker first reads the encrypted record and restores its age.
+  // The visit choice can appear after the ordinary assertion timeout.
+  await expect(choices.or(guard)).toBeVisible({ timeout: 20000 });
   if (await guard.isVisible()) {
     await guard.getByRole('button', { name: /^Odrzuć (dane|zmiany) i wczytaj$/ }).click();
     await expect(guard).toHaveCount(0);
@@ -215,7 +259,8 @@ export async function loadPatient(frame, patientId, choice = 'new', { clear = fa
   await frame.evaluate(() => new Promise(resolve => { requestAnimationFrame(() => { requestAnimationFrame(resolve); }); }));
   await frame.locator(choice === 'new' ? '#vildaLcmNew' : '#vildaLcmRestore').click();
   await expect(choices).toHaveCount(0);
-  await expect.poll(() => frame.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(patientId);
+  await frame.waitForFunction(id => sessionStorage.getItem('vildaCurrentPatientId') === id &&
+    !window.VildaDobAge.restorePending() && !window.__vildaPersistRestoring && !window.__vildaLustroWpis, patientId);
   if (choice === 'new') {
     await expect(frame.locator('#height')).toHaveValue('');
     await expect(frame.locator('#weight')).toHaveValue('');

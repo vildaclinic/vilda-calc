@@ -9,7 +9,7 @@ const record = (gnrhaStatus = 'brak', stage = '2') => ({
     puberty: { gnrhaStatus }, advanced: { testicularVolume: '4to6' } } }]
 });
 
-function harness({ lazyVault = false, preview = false } = {}) {
+function harness({ lazyVault = false, preview = false, pro = true } = {}) {
   const documentHandlers = {}, windowHandlers = {}, storage = new Map(), requests = [], notices = [];
   const lockHandlers = [], unlockHandlers = [];
   const emitDocument = (name, detail) => (documentHandlers[name] || []).forEach(handler => handler({ type: name, detail }));
@@ -29,6 +29,7 @@ function harness({ lazyVault = false, preview = false } = {}) {
   if (lazyVault) delete w.VildaVault;
   if (preview) {
     w.__VILDA_HOME_GABINET_PREVIEW__ = true;
+    w.VildaProAccess = { hasAccess: () => pro };
     loadBrowserScript('vilda_perinatal_source.js', w);
   }
   loadBrowserScript('vilda_puberty_source.js', w);
@@ -63,6 +64,39 @@ describe('Źródło pokwitania — tożsamość i generacja odczytu', () => {
     h.load(B);
     expect(h.source.kontekstPacjenta(B)).toMatchObject({ status: 'unavailable', puberty: null, state: null });
     expect(h.requests).toEqual([]);
+  });
+
+  it('Free uses the corrected chart history and retains observations at their original visit age', async () => {
+    const h = harness({ preview: true, pro: false });
+    const saved = record('brak', '2');
+    saved.profile = { status: 'ready', data: { user: { sex: 'M' }, puberty: { gnrhaStatus: 'w-trakcie' } } };
+    h.load(A);
+    expect(h.source.kontekstPacjenta(A).status).toBe('loading');
+    // The perinatal and puberty readers independently fetch this record.
+    for (const request of h.requests) request.resolve(saved);
+    await flush();
+    expect(h.source.kontekstPacjenta(A)).toMatchObject({ status: 'ready',
+      puberty: { gnrhaStatus: 'w-trakcie' }, state: { etap: '2', wiekWpisuMies: 168 } });
+
+    h.w.VildaProAccess.hasAccess = () => true;
+    h.emitDocument('vildaProAccessChanged');
+    expect(h.source.kontekstPacjenta(A)).toMatchObject({ status: 'unavailable', puberty: null, state: null });
+  });
+
+  it('never reinterprets a visit assessment after a sex correction or a conflicting chart update', async () => {
+    const h = harness({ preview: true, pro: false });
+    const saved = record('brak', '2');
+    saved.profile = { status: 'ready', data: { user: { sex: 'F' }, puberty: { menarcheAgeYears: 12 } } };
+    h.load(A);
+    for (const request of h.requests) request.resolve(saved);
+    await flush();
+    expect(h.source.kontekstPacjenta(A)).toMatchObject({ status: 'ready', sourceSex: 'F',
+      puberty: { wiekMenarcheLat: 12 }, state: null });
+    const readCount = h.requests.length;
+    h.emitDocument('vilda:patient-profile-changed', {patientId:A});
+    for (const request of h.requests.slice(readCount)) request.resolve({...saved, profile:{status:'conflict', data:null}});
+    await flush();
+    expect(h.source.kontekstPacjenta(A)).toMatchObject({ status: 'unavailable', sourceSex: null, puberty: null, state: null });
   });
 
   it('płeć źródła pozostaje częścią gotowego rekordu i nie wycieka do innej tożsamości ani loading', async () => {

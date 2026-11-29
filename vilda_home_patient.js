@@ -214,8 +214,8 @@
     shell.setAttribute('role', 'region'); shell.setAttribute('aria-label', 'Karta pacjenta');
     var waiting = el('p', 'vhome-patient-empty', 'Wczytywanie karty pacjenta…');
     waiting.setAttribute('role', 'status'); shell.appendChild(waiting); host.replaceChildren(shell);
-    inline = { host: host, shell: shell, owner: active, patientId: id, snapshotId: statusSnapshotId(id),
-      selected: options.activeTab || 'antro', needsRead: true, pending: false,
+    inline = { host: host, shell: shell, initialStatus: waiting, owner: active, patientId: id, snapshotId: statusSnapshotId(id),
+      selected: options.activeTab || 'antro', focusNoteId: options.focusNoteId || null, needsRead: true, pending: false,
       workspaceHeader: options.workspaceHeader === true,
       onClose: options.onClose, onAnalysis: options.onAnalysis, showError: function () { inlineIssue(this); } };
     var scope = inline;
@@ -245,7 +245,12 @@
   function selectInline(key) {
     if (!inline || !ownsInline(inline, inline.patientId)) return false;
     if (w.VildaHomePatientNative?.selectInline?.(key)) return true;
-    if (inline.pending) { inline.selected = key; return true; }
+    // A directory above the resumed chart defers its first read until the
+    // selection closes the directory. The initial status belongs to this mount.
+    if (inline.pending || inline.needsRead && inline.initialStatus.parentNode === inline.shell) {
+      inline.selected = key;
+      return true;
+    }
     return false;
   }
   function focusInlineNote(id) {
@@ -253,7 +258,8 @@
     if (typeof id !== 'string' || !id || !scope || !ownsInline(scope, scope.patientId)) return false;
     scope.focusNoteId = id;
     scope.selected = 'notes';
-    requestRead();
+    scope.needsRead = true;
+    refreshInline();
     return true;
   }
   function focusInlineCarePlan(id) {
@@ -752,6 +758,9 @@
     ['vilda:auth-boot-settled', 'vilda:auth-hidden', 'vilda:main-session-restored', 'vilda:initial-main-session-restore-settled',
       'vilda:state-restored', 'vildaProAccessChanged', 'vilda:sync-merged', 'vilda:clcr-results-changed'].forEach(function (name) { d.addEventListener(name, requestRead); });
     d.addEventListener('vilda:patient-profile-changed', function (event) { refreshPresentation(event.detail?.patientId); });
+    // A merged profile may change the chart heading independently of any visit,
+    // note or laboratory history. Re-read it under the same owner fence.
+    d.addEventListener('vilda:sync-merged', function () { refreshPresentation(patientId()); });
     ['input', 'change'].forEach(function (name) { d.addEventListener(name, function () { if (active && !current(active)) clearDecrypted(); schedule(); }); });
     w.addEventListener('pageshow', requestRead);
     // The native APIs have no generic account-change subscription. This small

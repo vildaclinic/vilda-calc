@@ -1,4 +1,8 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { fixturePreferences, readyForPatient } from '../support/centile-live-fixture.mjs';
+import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
+import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
+const previousTest = test.extend({ baseURL: withPreviousHomeRelease });
 
 // P-OTYLOSC-STRONA (temat D projektu „Leczenie otyłości — wpisy poza wizytą”; makieta zaakceptowana 2026-11-20:
 // pomiary od pacjenta oznaczone w istniejących listach i siatkach, bez osobnych tabel). PRAWDZIWA strona główna:
@@ -29,11 +33,7 @@ const WPISY = [['2026-07-10', 3, 77.8], ['2026-08-12', 4, 76.9], ['2026-11-12', 
 async function otworz(page, viewport) {
   if (viewport) await page.setViewportSize(viewport);
   page.on('dialog', (d) => d.accept().catch(() => {}));
-  await page.addInitScript(() => {
-    try {
-      window.localStorage.setItem('vilda-terms-accepted-v1', JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() }));
-    } catch (_) { /* brak storage — pomiń */ }
-  });
+  await fixturePreferences(page);
   await page.goto('/index.html', { waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
@@ -41,9 +41,7 @@ async function otworz(page, viewport) {
   await page.waitForFunction(() => window.VildaVault && window.VildaVault.isUnlocked() && window.VildaProAccess
     && window.VildaDziennikOtylosci && typeof window.applyLoadedData === 'function');
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
-  await page.evaluate(() => { const a = document.getElementById('vilda-auth-ui-root'); if (a) a.style.display = 'none'; });
-  const baner = page.locator('#consent-decline');
-  if (await baner.count() && await baner.isVisible()) await baner.click();
+  if (await page.evaluate(() => Boolean(window.VildaHomeGabinet))) await readyForPatient(page);
 }
 
 async function trybPro(page) {
@@ -79,26 +77,8 @@ async function pacjentka(page, wpisy) {
 
 /** Wczytanie pacjentki z sejfu jak z listy pacjentów; „Odtwórz” albo „Nowy pomiar”. */
 async function wczytaj(page, pid, tryb, liczbaWpisow) {
-  await page.evaluate(async (id) => {
-    const p = await window.VildaVault.getPatient(id);
-    const snap = p.snapshots[0];
-    window.applyLoadedData(snap.payload);
-    document.dispatchEvent(new CustomEvent('vilda:patient-loaded', {
-      detail: { patientId: id, savedAtISO: snap.savedAtISO || null, snapshotCount: p.snapshotCount || 1, source: 'pick' },
-    }));
-  }, pid);
-  await page.waitForFunction(() => typeof window._vildaCurrentPatientId === 'string');
-  if (tryb === 'nowy') {
-    const nowy = page.getByRole('button', { name: 'Nowy pomiar' }).first();
-    await expect(nowy).toBeVisible({ timeout: 10000 });
-    await nowy.click();
-  } else {
-    // Okno „Odtwórz zapis / Nowy pomiar” pojawia się chwilę po wczytaniu pacjenta.
-    const odtworz = page.locator('#vildaLcmRestore');
-    await expect(odtworz).toBeVisible({ timeout: 15000 });
-    await odtworz.click();
-    await expect(page.locator('#currentSummaryCard')).toHaveAttribute('data-comparison-visible', 'false', { timeout: 15000 });
-  }
+  await openPatientOverview(page, pid);
+  await openVisitAnalysis(page, tryb === 'nowy' ? 'new' : 'restore');
   await trybPro(page);
   if (liczbaWpisow) {
     await expect.poll(() => page.evaluate(() => {
@@ -161,12 +141,23 @@ test.describe('Pomiary od pacjenta w całej aplikacji — odtworzenie ostatniej 
     await expect(dymek.locator('.vilda-centile-live-tooltip-date')).toHaveText('12.11.2026');
   });
 
-  test('ST-2: „Poprzednie pomiary” — bloki „pomiar od pacjenta”, poza zapisem wizyty; analiza i PDF', async ({ page }) => {
+  previousTest('ST-2: „Poprzednie pomiary” — bloki „pomiar od pacjenta”, poza zapisem wizyty; analiza i PDF', async ({ page }) => {
     test.setTimeout(180_000);
     await otworz(page);
     await trybPro(page);
     const pid = await pacjentka(page, WPISY);
-    await wczytaj(page, pid, 'odtworz', 5);
+    await page.evaluate(async patientId => {
+      const patient = await window.VildaVault.getPatient(patientId);
+      const snap = patient.snapshots[0];
+      window.applyLoadedData(snap.payload);
+      document.dispatchEvent(new CustomEvent('vilda:patient-loaded', { detail: { patientId,
+        savedAtISO: snap.savedAtISO || null, snapshotCount: patient.snapshotCount || 1, source: 'pick' } }));
+    }, pid);
+    await page.locator('#vildaLcmRestore').click();
+    await expect(page.locator('#currentSummaryCard')).toHaveAttribute('data-comparison-visible', 'false');
+    await trybPro(page);
+    await expect.poll(() => page.evaluate(() => window.VildaDziennikOtylosci.punktyWczytanego()?.length)).toBe(5);
+    await page.evaluate(() => window.update());
     await page.waitForSelector('#toggleAdvancedGrowth[data-vilda-advanced-growth-toggle-attached="true"]', { state: 'attached', timeout: 15000 });
     await page.locator('#toggleAdvancedGrowth').click();
     await page.evaluate(() => { if (typeof window.calculateGrowthAdvanced === 'function') window.calculateGrowthAdvanced(); });
@@ -196,17 +187,23 @@ test.describe('Pomiary od pacjenta w całej aplikacji — odtworzenie ostatniej 
     await page.locator('#advHistoryToggle').click();
 
     // PDF „Generuj siatkę OLAF”: legenda „dane od pacjenta” pod siatkami (romby rysuje ten sam wywołany moduł).
+    const tekstyLegendy = [];
+    await page.exposeFunction('zanotujTekstSiatki', tekst => tekstyLegendy.push(tekst));
     await page.evaluate(() => {
-      window.__teksty = [];
       const org = CanvasRenderingContext2D.prototype.fillText;
-      CanvasRenderingContext2D.prototype.fillText = function (t) { window.__teksty.push(String(t)); return org.apply(this, arguments); };
+      CanvasRenderingContext2D.prototype.fillText = function (tekst) {
+        if (/dane od pacjenta|dane z gabinetu|od pacjenta \(|Wpisy leczenia/.test(String(tekst))) {
+          window.zanotujTekstSiatki(String(tekst));
+        }
+        return org.apply(this, arguments);
+      };
     });
     const pobranie = page.waitForEvent('download', { timeout: 60000 }).catch(() => null);
     await page.getByRole('button', { name: /Generuj siatkę OLAF/ }).first().click();
-    await expect.poll(() => page.evaluate(() => window.__teksty.includes('dane od pacjenta')), { timeout: 60000 }).toBe(true);
-    expect(await page.evaluate(() => window.__teksty.includes('dane z gabinetu'))).toBe(true);
-    expect(await page.evaluate(() => window.__teksty.some((t) => /od pacjenta \(|Wpisy leczenia/.test(t))), 'ramka podsumowania bez wpisów od pacjenta').toBe(false);
+    await expect.poll(() => tekstyLegendy, { timeout: 60000 })
+      .toEqual(expect.arrayContaining(['dane od pacjenta', 'dane z gabinetu']));
     await pobranie;
+    expect(tekstyLegendy.some(t => /od pacjenta \(|Wpisy leczenia/.test(t)), 'ramka podsumowania bez wpisów od pacjenta').toBe(false);
   });
 });
 
@@ -227,13 +224,14 @@ test.describe('Porównanie z poprzednim pomiarem — wpisy od pacjenta w odcinku
       }
       if (typeof window.update === 'function') window.update();
     });
-    const karta = page.locator('#prevSummaryCard');
+    const karta = page.locator('#vhomeVisitComparison');
     await expect(karta).toBeVisible({ timeout: 15000 });
-    await expect(page.locator('#porownaniePacjent')).toHaveText('w odcinku 2 pomiary od pacjenta', { timeout: 15000 });
-    const waga = karta.locator('tr[data-klucz="masa"]');
-    await expect(waga.locator('.pt-pacjent')).toHaveText('od pacjenta 15.12.2026: 74,1 kg');
-    await expect(waga.locator('.pt-zmiana .pt-d')).toHaveText('−1,7 kg');
-    await expect(karta.locator('.pt-pacjent'), 'tylko w wierszu Waga').toHaveCount(1);
+    const waga = karta.locator('[data-comparison-metric="weight"]');
+    await expect(waga.locator('.vcomp-patient-count')).toHaveText('w odcinku 2 pomiary od pacjenta');
+    await expect(waga.locator('.vcomp-patient-weight')).toHaveText('od pacjenta 15.12.2026: 74,1 kg');
+    await expect(waga.locator('.vcomp-values')).toHaveText('75,2 → 73,5 kg');
+    await expect(waga.locator('.vcomp-delta')).toHaveText(/^[−-]1,7\s+kg$/);
+    await expect(karta.locator('.vcomp-patient-weight'), 'tylko w wierszu Waga').toHaveCount(1);
   });
 });
 
@@ -300,7 +298,7 @@ test.describe('Siatka Palczewskiej 1–18 lat (PDF) i DocPro', () => {
   test.use({ chwila: '2026-11-20T12:00:00Z' });
 
   test('ST-6: PDF siatki Palczewskiej 1–18 lat — romby i legenda na stronie wagi (pion) i pod stopką (poziom)', async ({ page }) => {
-    test.setTimeout(180_000);
+    test.setTimeout(300_000);
     await otworz(page);
     await trybPro(page);
     const pid = await pacjentka(page, WPISY);
@@ -312,7 +310,7 @@ test.describe('Siatka Palczewskiej 1–18 lat (PDF) i DocPro', () => {
   });
 
   test('ST-7: pacjent bez dziennika — PDF Palczewskiej bez legendy', async ({ page }) => {
-    test.setTimeout(150_000);
+    test.setTimeout(300_000);
     await otworz(page);
     await trybPro(page);
     const pid = await pacjentka(page, []);

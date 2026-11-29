@@ -1,4 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 
 // P-MINI-WYCZYSC (zgłoszenie właściciela 2026-09-27) — powłoka app.html na szerokim ekranie
 // (≥ 1400 px) pokazuje na pasku ozdobnym po prawej mini-podsumowanie: wiek, masa, wzrost, BMI,
@@ -10,7 +11,9 @@ import { expect, test } from '../support/test-czas.mjs';
 //
 // Własne, fikcyjne konto sejfu w efemerycznym profilu; bramkę PRO podmieniamy jak inne testy
 // (podpisanego tokenu nie podrabiamy); reszta ścieżki — pasek, moduł, przycisk — jest prawdziwa.
-test.use({ serviceWorkers: 'block' });
+// The former desktop rail returns with the previous release. The active Gabinet
+// reclaims this space, which footer-rail-alignment.spec.mjs checks separately.
+test.use({ serviceWorkers: 'block', baseURL: withPreviousHomeRelease });
 
 const HASLO = 'E2e#MiniPodsumowanie!26';
 

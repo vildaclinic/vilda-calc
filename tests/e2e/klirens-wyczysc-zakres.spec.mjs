@@ -44,7 +44,7 @@ const status = (page, frame) => Promise.all([
 ]).then(([own, menu]) => ({ ...own, menu }));
 
 async function klirensWithPatientA(page, context) {
-  const { owner } = await openFictionalClearAccount(page, context);
+  const { owner } = await openFictionalClearAccount(page, context, { pro: false });
   const patientId = await savePatientA(owner);
   await loadPatient(owner, patientId, 'restore');
   await page.goto('/kalkulator-klirens.html', { waitUntil: 'load' });
@@ -154,7 +154,7 @@ test('po „Wyczyść” w menu Klirensu Start nie pokazuje „Nowy pacjent”, 
 });
 
 test('powłoka: przycisk Klirensu nie czyści Startu ani pacjenta', async ({ page, context }) => {
-  const { owner } = await openFictionalClearAccount(page, context, { shell: true, path: '/index.html' });
+  const { owner } = await openFictionalClearAccount(page, context, { shell: true, path: '/index.html', pro: false });
   const patientId = await savePatientA(owner);
   await loadPatient(owner, patientId, 'restore');
   await page.evaluate(() => window.VildaShell.navigate('klirens'));
@@ -176,7 +176,7 @@ test('powłoka: przycisk Klirensu nie czyści Startu ani pacjenta', async ({ pag
 test('powłoka: „Wyczyść” w menu na Starcie zeruje też ukrytą ramkę Klirensu; jej dane nie wracają po F5', async ({ page, context }) => {
   const dialogs = [];
   page.on('dialog', dialog => { dialogs.push(dialog.type()); dialog.accept(); });
-  const { owner } = await openFictionalClearAccount(page, context, { shell: true, path: '/index.html' });
+  const { owner } = await openFictionalClearAccount(page, context, { shell: true, path: '/index.html', pro: false });
   const patientA = await savePatientA(owner);
   await loadPatient(owner, patientA, 'restore');
   await page.evaluate(() => window.VildaShell.navigate('klirens'));

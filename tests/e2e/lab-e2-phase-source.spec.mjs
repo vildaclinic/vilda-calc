@@ -1,4 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { kliknij } from '../support/uklad-czekanie.mjs';
 
 // Fictional patients only. These are source phase-group summaries, not
 // laboratory reference ranges, exact-age medians or a new curve to plot.
@@ -66,12 +67,13 @@ async function prepare(page, { width = 1440, main = false } = {}) {
     await settleMain(page);
     await page.evaluate(async id => {
       const record = await window.VildaVault.getPatient(id);
+      await window.VildaDataImportExport.whenInitialMainSessionRestoreSettled();
       window.applyLoadedData(record.snapshots[0].payload);
       document.dispatchEvent(new CustomEvent('vilda:patient-loaded', { detail: {
         patientId: id, savedAtISO: record.snapshots[0].savedAtISO, snapshotCount: 1, source: 'pick',
       } }));
     }, id);
-    await expect(page.locator('#vildaLcmNew')).toBeVisible();
+    await expect(page.locator('#vildaLcmNew')).toBeVisible({ timeout: 20_000 });
     await page.locator('#vildaLcmNew').click();
     await expect(page.locator('#vildaLoadChoiceModal')).toHaveCount(0);
     await settleMain(page);
@@ -206,7 +208,7 @@ test('E2 phase source uses the whole age and clears its facts for chart, reprodu
   await expectCard(page);
   const original = await geometry(page);
   for (const view of ['mini', 'puberty']) {
-    await chart(page).locator(`[data-view="${view}"]`).click();
+    await kliknij(chart(page).locator(`[data-view="${view}"]`));
     await expectCleared(page);
     await chart(page).locator('[data-view="life"]').click();
     await expectCard(page);

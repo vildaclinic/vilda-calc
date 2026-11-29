@@ -18,7 +18,6 @@ async function state(frame) {
 }
 
 test('home tools: pressure and pulse tabs use an isolated draft and commit both together', async ({ page }) => {
-  await page.addInitScript(() => { window.__VILDA_HOME_WORKSPACE_PREVIEW__ = true; });
   await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1'
     ? route.continue() : route.abort());
   const { frame, ids } = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true });

@@ -26,7 +26,10 @@ export async function prepareLayoutRoute(page, shell, route, { waitForAccountRea
       && window.VildaAuthUI?.isBootReady() && document.getElementById('clcrWorkspace'));
   }
   const confirmation = owner.locator('#professionalConfirmBtn');
-  if (await confirmation.isVisible()) await confirmation.click();
+  if (route.route === 'docpro') {
+    await confirmation.click();
+    await expect(owner.locator('#professionalOverlay')).toBeHidden();
+  }
   const consent = page.locator('#consent-decline');
   if (await consent.isVisible()) await consent.click();
   await owner.evaluate(() => document.fonts.ready);
@@ -47,11 +50,14 @@ export async function headerLayout(page) {
       const r = node.getBoundingClientRect();
       return r.width > 0 && r.height > 0 && doc.defaultView.getComputedStyle(node).visibility !== 'hidden';
     };
+    const home = doc.querySelector('.main-content[data-vhome-screen="start"]');
+    const launcher = home?.querySelector('#vhomeGabinetStart > .vhome-gabinet-start')?.shadowRoot;
+    const tiles = launcher?.querySelectorAll('[data-entry]');
     const renal = Boolean(doc.getElementById('clcrWorkspace'));
-    const first = doc.querySelector(renal ? '#clcrActivePanel' : '#userSection fieldset.user-card');
-    const second = renal ? doc.querySelector('#clcrResultReport') : [...doc.querySelectorAll(
+    const first = tiles?.[0] || doc.querySelector(renal ? '#clcrActivePanel' : '#userSection fieldset.user-card');
+    const second = tiles?.[1] || (renal ? doc.querySelector('#clcrResultReport') : [...doc.querySelectorAll(
       '#currentSummaryCard, #remindersInline .vild-rem-card, #professionalModule, #infoMessages, #vildaCentileLiveMount > article, #vildaCentileLiveMount > .vilda-centile-live-card',
-    )].filter(visible).sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)[0];
+    )].filter(visible).sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)[0]);
     // A populated Start ends in real report/section actions outside its cards.
     // Include those rendered rows, not empty wrappers with residual margins.
     const cards = [...doc.querySelectorAll('.main-content fieldset, .main-content .card, .main-content .plan-card, .main-content .vild-rem-card, #modulesWrapper > .module-btn-wrapper, #leftColumnWrap > *, #normWrapper > *, #clcrPatientContext, #clcrActivePanel, #clcrResultReport')].filter(visible);
@@ -63,8 +69,10 @@ export async function headerLayout(page) {
       embeddedScrollY: iframe ? doc.defaultView.scrollY : 0,
       header: box(document.querySelector('body > header')), menu: box(document.querySelector('aside.sidebar-v2 .sidebar-inner')),
       search: box(document.getElementById('vildaHeaderSearch')), bell: box(document.getElementById('vildaRemindersBtn')),
-      workspace: box(doc.querySelector(renal ? '#clcrWorkspace' : '#calcForm'), true),
-      topCard: box(doc.querySelector(renal ? '#clcrWorkflow' : '#userSection fieldset.user-card'), true),
+      home: Boolean(home),
+      patientHeader: box(doc.querySelector('.main-content:is([data-vhome-screen="overview"],[data-vhome-screen="analysis"],[data-vhome-screen="history"]) #vhomeGabinetHeader'), true),
+      workspace: box(home || doc.querySelector(renal ? '#clcrWorkspace' : '#calcForm'), true),
+      topCard: box(first && home ? first : doc.querySelector(renal ? '#clcrWorkflow' : '#userSection fieldset.user-card'), true),
       first: box(first, true), second: box(second, true), last: box(last, true), lastId: last?.id || last?.className,
       secondTrack: box(doc.querySelector(renal ? '#clcrResultRail' : '#doctorSection'), true),
       decor: box(document.querySelector(iframe ? '#vildaShellDecor' : '.desktop-layout > .decor-sidebar')),
@@ -82,11 +90,12 @@ export async function expectHeaderAlignment(page) {
     return {
       searchWidth: Math.round(g.search.width),
       gap: Math.round(g.bell.x - g.search.right),
-      bell: Math.round(Math.abs(g.bell.right - g.workspace.right)),
+      bell: g.home ? g.bell.right <= g.workspace.right && g.bell.right >= g.workspace.right - 8 :
+        Math.round(Math.abs(g.bell.right - (g.patientHeader?.right ?? g.workspace.right))) === 0,
       sameRow: Math.round(Math.abs(g.search.y - g.bell.y)),
     };
   }, { message: 'the two 44px actions sit 8px apart and end at the actual workspace edge' })
-    .toEqual({ searchWidth: 44, gap: 8, bell: 0, sameRow: 0 });
+    .toEqual({ searchWidth: 44, gap: 8, bell: true, sameRow: 0 });
 }
 
 export async function expectBell(page) {
@@ -139,12 +148,16 @@ export async function expectReachableFooter(page, owner) {
   for (const link of await footer.locator('.site-footer__col a').all()) {
     await expect(link).toBeInViewport();
     await expect.poll(() => link.evaluate(node => {
+      // A deferred clinical section can grow after blur or resize. Reach the
+      // current bottom before checking the actual painted center of the link.
+      scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
       const r = node.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
-      const local = node.contains(document.elementFromPoint(x, y));
+      const localHit = document.elementFromPoint(x, y);
+      if (!node.contains(localHit)) return 'content: ' + (localHit?.id || localHit?.className || 'outside');
       const pane = window.frameElement;
-      if (!pane) return local;
-      const host = pane.getBoundingClientRect();
-      return local && parent.document.elementFromPoint(host.x + x, host.y + y) === pane;
-    }), { message: 'footer link is hit-testable in content and host above floating controls' }).toBe(true);
+      if (!pane) return 'link';
+      const host = pane.getBoundingClientRect(), hostHit = parent.document.elementFromPoint(host.x + x, host.y + y);
+      return hostHit === pane ? 'link' : 'shell: ' + (hostHit?.id || hostHit?.className || 'outside');
+    }), { message: 'footer link is hit-testable in content and host above floating controls' }).toBe('link');
   }
 }

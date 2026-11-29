@@ -72,8 +72,15 @@ async function assertLandscapeGeometry(page, frame, width, height) {
   }
   if (content.form) {
     expect(content.form.width).toBe(width - 136);
-    expect(content.user.width).toBeCloseTo((width - 148) / 2, 0);
-    expect(content.info.x - content.user.right).toBeCloseTo(12, 0);
+    if (content.compactWorkspace) {
+      expect(content.user.width).toBeCloseTo(content.form.width, 0);
+      expect(content.info.width).toBeCloseTo(content.form.width, 0);
+      expect(content.info.x).toBeCloseTo(content.user.x, 0);
+      expect(content.info.y).toBeGreaterThanOrEqual(content.user.bottom);
+    } else {
+      expect(content.user.width).toBeCloseTo((width - 148) / 2, 0);
+      expect(content.info.x - content.user.right).toBeCloseTo(12, 0);
+    }
   }
 }
 
@@ -124,7 +131,12 @@ test('powłoka: zapisany fikcyjny pacjent, Nowy pomiar, 956/844/1080 px i wszyst
   for (const [width, height] of [[956, 440], [844, 390], [1080, 480]]) {
     await emulatePhone(page, { width, height });
     await assertLandscapeGeometry(page, start, width, height);
-    await expect.poll(() => start.evaluate(() => window.VildaCentileLivePanel?.getState()), { timeout: 30_000 }).toMatchObject({ eligible: true, status: 'ready', patientId: ids.a });
+    // The dedicated chart occupies the second column. At compact widths the
+    // workspace stacks the form and retains its eligible source for the next rotation.
+    const compact = (await layoutGeometry(page, start)).content.compactWorkspace;
+    await expect.poll(() => start.evaluate(() => window.VildaCentileLiveData.getEligibility().status)).toBe('eligible');
+    const expectedChart = compact ? {status: 'hidden', patientId: null} : {eligible: true, status: 'ready', patientId: ids.a};
+    await expect.poll(() => start.evaluate(() => window.VildaCentileLivePanel.getState()), { timeout: 30_000, message: 'Siatka po obrocie, ' + width + ' px' }).toMatchObject(expectedChart);
     await expectLandscape(docpro, true);
     await expectSameInputNodes(start);
     expect(await clinicalFingerprint(start, ids.a), 'sam układ nie zmienia pól, historii sejfu, adnotacji ani stanu zapisu').toEqual(before);
@@ -156,14 +168,20 @@ test('powłoka: zapisany fikcyjny pacjent, Nowy pomiar, 956/844/1080 px i wszyst
   await expectSameInputNodes(start);
 
   // Actual parent-mounted fullscreen dialog still covers the phone and returns focus.
+  // At 956 px the shell safe areas leave 832 px for Start, so its dedicated
+  // chart is intentionally collapsed. The two-column 1080 px layout exposes it.
+  await emulatePhone(page, { width: 1080, height: 480 });
+  await assertLandscapeGeometry(page, start, 1080, 480);
+  await expect.poll(() => start.evaluate(() => window.VildaCentileLivePanel.getState()))
+    .toMatchObject({status: 'ready', patientId: ids.a});
   const expand = start.locator('.vilda-centile-live-expand');
   await expand.click();
   const dialog = page.locator('.vilda-centile-live-dialog');
   await expect(dialog).toBeVisible();
   const box = await dialog.boundingBox();
   expect(box.x).toBeGreaterThanOrEqual(0);
-  expect(box.x + box.width).toBeLessThanOrEqual(956);
-  expect(box.y + box.height).toBeLessThanOrEqual(440);
+  expect(box.x + box.width).toBeLessThanOrEqual(1080);
+  expect(box.y + box.height).toBeLessThanOrEqual(480);
   await dialog.locator('.vilda-centile-live-close').click();
   await expect(dialog).toHaveCount(0);
   await expect(expand).toBeFocused();

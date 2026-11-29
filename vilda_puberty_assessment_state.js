@@ -690,6 +690,9 @@
   bindVault();
 
   w.VildaPubertyAssessmentState = Object.freeze({ VERSION: '4', load: load,
+    // The panel needs only a presence bit to determine whether it can adopt a new owner.
+    // Looking up the qualified assessment here would ask the same panel about its owner.
+    hasFormData: function () { return !!(state && state.present); },
     capture: capture, captureForUserReadOnly: captureForUserReadOnly, applyToUser: applyToUser, clear: clear, mergeSession: mergeSession,
     read: read, readReadOnly: readReadOnly, subscribe: subscribe, editObservation: editObservation, editObservationToSession: editObservationToSession, editObservations: editObservations, markFactsEdited: markFactsEdited, canEdit: canEdit, visitContext: visitContext,
     getActivityRevision: getActivityRevision,

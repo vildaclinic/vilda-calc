@@ -1,5 +1,7 @@
+import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { expect, test } from '@playwright/test';
-import { clinicalFingerprint, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { clinicalFingerprint, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
 import { GLOBAL_QUERY, SEARCH_WORKSPACE, globalSearchFixture, openGlobalSearch, queryGlobal, resultFor } from '../support/global-search-fixture.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
@@ -16,14 +18,19 @@ async function assertShield(surface) {
 
 test('Search covers all fictional patients, external people, future events, undated notes, descriptive results and care plans without changing the loaded patient', async ({ page }) => {
   const created = await globalSearchFixture(page);
-  await loadPatient(created.frame, created.ids.a, 'restore');
+  await openPatientOverview(created.frame, created.ids.a);
+  await expect.poll(() => created.frame.evaluate(id => ({
+    selected: sessionStorage.getItem('vildaCurrentPatientId'), mode: window.VildaHomeEncounter.state(id).mode,
+  }), created.ids.a)).toEqual({selected:created.ids.a, mode:'browse'});
   // Identity is ready before the legacy custom-fixes.js compatibility refresh:
   // its 3200 ms timer dispatches core-field changes even without interaction.
   // Finish that existing refresh before measuring read-only Search; compare the
   // complete raw fingerprint below, including derived intake and saved status.
   await page.waitForTimeout(4500);
   const before = await clinicalFingerprint(created.frame, created.ids.a);
-  const search = await openGlobalSearch(page);
+  await page.locator('#vildaHeaderSearchBtn').click();
+  const search = page.locator(SEARCH_WORKSPACE).locator('.vgs');
+  await expect(search).toBeVisible();
   await queryGlobal(search, 'NOWAK');
   await expect(search.locator('[data-search-id^="patient:"]')).toHaveCount(4);
   await expect(resultFor(search, 'patient', created.noMatters)).toBeVisible();
@@ -86,7 +93,7 @@ test('Search uses the approved compact desktop toolbar and all three search fiel
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
 });
 
-test('the presentation eye masks inline and enlarged workspaces, survives rerender, refresh and shell navigation, and does not change patient state', async ({ page }) => {
+async function verifyPrivacyAcrossPages(page, previous) {
   await page.addInitScript(() => {
     window.__fictionalPrivacyPaintLeaks = [];
     const scan = () => {
@@ -100,19 +107,32 @@ test('the presentation eye masks inline and enlarged workspaces, survives rerend
     requestAnimationFrame(scan);
   });
   const created = await globalSearchFixture(page, { shell: true });
-  const frame = created.frame, card = frame.locator('#remindersInline .vb22-inline');
-  await expect(card).toBeVisible();
+  const frame = created.frame;
   const fingerprint = await clinicalFingerprint(frame, created.ids.a);
-  const geometry = await card.boundingBox();
-  await card.getByRole('button', { name: 'Ukryj treść Przypomnień', exact: true }).click();
-  await assertShield(card);
-  const hiddenGeometry = await card.boundingBox();
-  expect(hiddenGeometry.width).toBeCloseTo(geometry.width, 1); expect(hiddenGeometry.height).toBeCloseTo(geometry.height, 1);
-  await card.hover(); await assertShield(card);
-  await frame.evaluate(() => document.dispatchEvent(new CustomEvent('vilda:sync-merged')));
-  await assertShield(card);
-  await card.getByRole('button', { name: 'Powiększ Przypomnienia', exact: true }).click();
-  const workspace = page.locator(SEARCH_WORKSPACE); await assertShield(workspace);
+  const workspace = page.locator(SEARCH_WORKSPACE);
+  if (previous) {
+    const card = frame.locator('#remindersInline .vb22-inline');
+    await expect(card).toBeVisible();
+    const geometry = await card.boundingBox();
+    await card.getByRole('button', {name:'Ukryj treść Przypomnień', exact:true}).click();
+    await assertShield(card);
+    const hiddenGeometry = await card.boundingBox();
+    expect(hiddenGeometry.width).toBeCloseTo(geometry.width, 1);
+    expect(hiddenGeometry.height).toBeCloseTo(geometry.height, 1);
+    await card.hover(); await assertShield(card);
+    await frame.evaluate(() => document.dispatchEvent(new CustomEvent('vilda:sync-merged')));
+    await assertShield(card);
+    await card.getByRole('button', {name:'Powiększ Przypomnienia', exact:true}).click();
+  } else {
+    await frame.locator('#vhomeGabinetStart [data-entry="office"]').click();
+    await page.locator('#vildaRemindersBtn').click();
+    await workspace.getByRole('button', {name:'Ukryj treść Przypomnień', exact:true}).click();
+    for (const panel of ['reminders', 'care']) {
+      await expect(frame.locator('.vgs-' + panel + ' .vgs-related-body')).toHaveText('Treść jest ukryta.');
+    }
+    await frame.evaluate(() => document.dispatchEvent(new CustomEvent('vilda:sync-merged')));
+  }
+  await assertShield(workspace);
   await workspace.getByRole('button', { name: 'Pokaż treść Przypomnień', exact: true }).click();
   await workspace.locator('[data-tab=search]').click();
   const search = workspace.locator('.vgs'); await queryGlobal(search, 'Nowak');
@@ -125,7 +145,13 @@ test('the presentation eye masks inline and enlarged workspaces, survives rerend
   await workspace.getByRole('button', { name: 'Zamknij Przypomnienia', exact: true }).click();
   await page.reload({ waitUntil: 'load' });
   const restored = await shellFrame(page); await readyForPatient(restored);
-  await assertShield(restored.locator('#remindersInline .vb22-inline'));
+  if (previous) await assertShield(restored.locator('#remindersInline .vb22-inline'));
+  else {
+    await restored.locator('#vhomeGabinetStart [data-entry="office"]').click();
+    for (const panel of ['reminders', 'care']) {
+      await expect(restored.locator('.vgs-' + panel + ' .vgs-related-body')).toHaveText('Treść jest ukryta.');
+    }
+  }
   await page.evaluate(() => window.VildaShell.navigate('klirens'));
   await page.waitForFunction(() => [...document.querySelectorAll('iframe.app-pane')].some(node => node.contentWindow?.VildaRemindersPrivacy && /klirens/.test(node.src)));
   expect(await page.evaluate(() => [...document.querySelectorAll('iframe.app-pane')].filter(node => /klirens/.test(node.src)).every(node => node.contentDocument.documentElement.classList.contains('vilda-reminders-private')))).toBe(true);
@@ -133,6 +159,17 @@ test('the presentation eye masks inline and enlarged workspaces, survives rerend
   await assertShield(page.locator(SEARCH_WORKSPACE));
   const leaks = await page.evaluate(() => [window, ...[...document.querySelectorAll('iframe.app-pane')].map(node => node.contentWindow)].flatMap(owner => owner.__fictionalPrivacyPaintLeaks || []));
   expect(leaks).toEqual([]);
+}
+
+test('osłona prywatności Gabinetu i pełnego okna przetrwa odświeżenie oraz zmianę strony', async ({page}) => {
+  await verifyPrivacyAcrossPages(page, false);
+});
+
+test.describe('Przełącznik prywatności w poprzedniej wersji karty', () => {
+  test.use({baseURL: withPreviousHomeRelease});
+  test('osłona zachowuje geometrię oraz ukrywa treść w karcie i pełnym oknie', async ({page}) => {
+    await verifyPrivacyAcrossPages(page, true);
+  });
 });
 
 test('the eye protects independent outcome and care-plan dialogs while retaining their unsaved fictional drafts', async ({ page }) => {

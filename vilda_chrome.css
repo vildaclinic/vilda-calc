@@ -1887,6 +1887,12 @@ html.vilda-phone .chrome-drawer-body {
   cursor: pointer
 }
 
+/* Keep both patient actions equally wide even with the longer visit caption. */
+.has-vilda-chrome :is(.sidebar-inner,.chrome-drawer-body) .chrome-menu-action-buttons .chrome-menu-save[data-save-visit="true"] {
+  gap: 3px;
+  padding-inline: 2px;
+}
+
 .chrome-menu-actions .chrome-menu-action-buttons .chrome-menu-save,
 html.vilda-phone .chrome-drawer .chrome-menu-action-buttons .chrome-menu-save {
   background: var(--chrome-active-bg)!important;

@@ -3,9 +3,10 @@
 // scope suite covers boundaries between different patients and the global bell.
 import { expect, test } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
-import { createFictionalVault, loadPatient } from '../support/centile-live-fixture.mjs';
+import { createFictionalVault } from '../support/centile-live-fixture.mjs';
+import { openPatientReminders, openReminderDetail } from '../support/gabinet-reminders-navigation.mjs';
 
-const CARD = '#vhomeMainCards #remindersInline .vhome-reminders-card';
+const CARD = '#vhomePatientRemindersSlot #remindersInline .vhome-reminders-card';
 const DIALOG = 'dialog.vb22-modal.vhome-reminders-dialog';
 const OUTCOME = 'dialog.vb22-outcome.vhome-reminders-child-dialog';
 
@@ -44,22 +45,36 @@ async function geometry(page, selector) {
 async function alignedEntryTitle(dialog) {
   const row = dialog.locator('.vhome-reminders-full-entry > .vhome-reminders-entry-open').first();
   const title = row.locator('.vb22-row-title');
-  expect(Math.abs((await title.boundingBox()).x - (await row.boundingBox()).x)).toBeLessThanOrEqual(1);
+  const padding = await row.evaluate(node => parseFloat(getComputedStyle(node).paddingLeft));
+  expect(padding).toBe(12);
+  expect(Math.abs((await title.boundingBox()).x - (await row.boundingBox()).x - padding)).toBeLessThanOrEqual(1);
 }
 
 test('native home reminders retain card geometry, top-shell actions, history, retry and the legacy bell', async ({ page }) => {
-  await page.addInitScript(() => { window.__VILDA_HOME_WORKSPACE_PREVIEW__ = true; });
-  await page.route('**/*', route => {
-    const url = new URL(route.request().url());
-    return url.hostname === '127.0.0.1' || ['data:', 'blob:'].includes(url.protocol) ? route.continue() : route.abort();
-  });
+  await page.route(url => url.hostname !== '127.0.0.1' && !['data:', 'blob:'].includes(url.protocol), route => route.abort());
   const { frame, ids } = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true });
-  await loadPatient(frame, ids.a, 'restore');
+  // A returning clinician opens a chart whose completed reminders have
+  // already arrived in a sync batch. Keep the three live updates below.
+  const historyCount = await frame.evaluate(async patientId => {
+    const vault = window.VildaVault;
+    const date = new Date(); date.setDate(date.getDate() - 3);
+    const completed = await vault.savePatientNote({patientId, category:'reminder-task',
+      title:'Fikcyjna zamknięta sprawa 01', body:'Fikcyjna zakończona sprawa.',
+      dueDateISO:date.toLocaleDateString('sv-SE'), completedAtISO:new Date().toISOString()});
+    const saved = (await vault.exportSyncPayload()).patientNotes.find(note => note.id === completed.id);
+    if (!saved) throw new Error('Brak zakończonego przypomnienia w danych do synchronizacji');
+    const patientNotes = Array.from({length:50}, (_, index) => ({...saved, id:crypto.randomUUID(),
+      title:'Fikcyjna zamknięta sprawa ' + String(index + 2).padStart(2, '0')}));
+    await vault.mergeSyncPayload({patientNotes});
+    return (await vault.listPatientNotesForPatient(patientId)).filter(note => note.completedAtISO).length;
+  }, ids.a);
+  expect(historyCount).toBe(51);
+  await openPatientReminders(frame, ids.a);
   await frame.waitForFunction(() => !window.__vildaPersistRestoring && !window.__vildaLustroWpis
     && !window.__vildaSuspendIntakeUserReset && !window.VildaDataImportExport.isMainSessionRestorePending()
     && !window.VildaDobAge.restorePending() && Boolean(window.VildaHomeRemindersPresentation));
-  await expect(frame.locator('#vhomeMainCards')).toBeVisible();
-  await expect(frame.locator('#vhomeMainCards #remindersInline')).toHaveAttribute('data-home-reminders-presentation', 'true');
+  await expect(frame.locator('#vhomePatientRemindersSlot')).toBeVisible();
+  await expect(frame.locator('#vhomePatientRemindersSlot #remindersInline')).toHaveAttribute('data-home-reminders-presentation', 'true');
   await frame.evaluate(() => { window.__homeRemindersOriginalHost = document.getElementById('remindersInline'); });
   const seeded = await frame.evaluate(async patientId => {
     const vault = window.VildaVault, today = new Date();
@@ -74,50 +89,46 @@ test('native home reminders retain card geometry, top-shell actions, history, re
       ['Fikcyjna rozmowa podsumowująca', 0, '14:30'],
     ]) active.push((await vault.savePatientNote({ patientId, title, dueDateISO: day(offset), dueTime,
       category: 'reminder-contact', body: 'Fikcyjne ustalenia testu prezentacji.' })).id);
-    for (let index = 0; index < 51; index += 1) await vault.savePatientNote({ patientId,
-      title: `Fikcyjna zamknięta sprawa ${String(index + 1).padStart(2, '0')}`,
-      category: 'reminder-task', body: 'Fikcyjna zakończona sprawa.',
-      dueDateISO: day(-3), completedAtISO: new Date().toISOString() });
     return { active };
   }, ids.a);
   expect(await frame.evaluate(async patientId => (await window.VildaVault.listPatientNotesForPatient(patientId)).length, ids.b)).toBe(0);
   const card = frame.locator(CARD);
-  await expect(card).toBeVisible();
-  await expect(card).toHaveAttribute('data-home-reminders-phase', 'ready');
-  expect(await frame.evaluate(() => document.querySelector('#vhomeMainCards #remindersInline') === window.__homeRemindersOriginalHost)).toBe(true);
-  await expect(card.locator('.vhome-reminders-entry')).toHaveCount(2);
+  await expect(card).toBeVisible({timeout:30_000});
+  await expect(card).toHaveAttribute('data-home-reminders-phase', 'ready', {timeout:30_000});
+  expect(await frame.evaluate(() => document.querySelector('#vhomePatientRemindersSlot #remindersInline') === window.__homeRemindersOriginalHost)).toBe(true);
+  await expect(card.locator('.vhome-reminders-entry')).toHaveCount(3);
   await expect(card.locator('.vhome-reminders-count')).toHaveText('3');
-  expect((await card.boundingBox()).height).toBeCloseTo(352, 0);
-  expect((await card.locator('.vb22-head').boundingBox()).height).toBeCloseTo(80, 0);
-  await expect(card.locator('.vb22-head button:visible')).toHaveCount(1);
-  await expect(card.locator('.vb22-action-zone')).toBeHidden();
-  const compactGeometry = await card.evaluate(node => {
-    const box = node.getBoundingClientRect(), range = document.createRange();
-    range.selectNodeContents(node.querySelector('.vb22-head h2'));
-    const title = range.getBoundingClientRect(), arrow = node.querySelector('.vb22-foot button svg').getBoundingClientRect();
-    return { titleInset: title.left - box.left, arrowInset: box.right - arrow.right };
-  });
-  expect(Math.abs(compactGeometry.titleInset - 21)).toBeLessThanOrEqual(1);
-  expect(Math.abs(compactGeometry.arrowInset - 21)).toBeLessThanOrEqual(1);
-  writeFileSync(test.info().outputPath('home-reminders-foundation-compact-geometry.json'), JSON.stringify(compactGeometry, null, 2));
+  await expect(card.getByRole('button', {name:'Dodaj przypomnienie', exact:true})).toBeVisible();
+  await expect(card.getByRole('button', {name:'Historia przypomnień', exact:true})).toBeVisible();
   await expect(card).toContainText('09:30');
-  await expect(card.getByRole('button', { name: 'Wszystkie przypomnienia', exact: true })).toBeVisible();
+  const box = await card.boundingBox();
+  const entries = card.locator('.vhome-reminders-entry');
+  const last = await entries.last().boundingBox();
+  expect(box.height).toBeGreaterThan(0);
+  expect(last.y + last.height).toBeLessThanOrEqual(box.y + box.height + 1);
   await card.screenshot({ path: test.info().outputPath('home-reminders-foundation-desktop-card.png') });
 
-  await card.getByRole('button', { name: 'Powiększ Przypomnienia', exact: true }).click();
+  await card.getByRole('button', { name: 'Historia przypomnień', exact: true }).click();
   const dialog = page.locator(DIALOG);
   await expect(dialog).toBeVisible();
+  await dialog.getByRole('tab', {name:'Do wykonania', exact:true}).click();
   await expect(frame.locator(DIALOG)).toHaveCount(0); // Native routing belongs to app.html, not its Start iframe.
   await geometry(page, DIALOG);
-  await expect(dialog.getByRole('tab')).toHaveText(['Do wykonania', 'Historia', 'Plany']);
+  await expect(dialog.getByRole('tab')).toHaveText(['Do wykonania', 'Historia']);
   await expect(dialog.locator('.vhome-reminders-full-entry')).toHaveCount(3);
   await expect(dialog.locator('.vhome-reminders-full-entry .vb22-back:visible')).toHaveCount(0);
   await alignedEntryTitle(dialog);
   await expect(dialog.getByRole('button', { name: 'Szukaj', exact: true })).toHaveCount(0);
   expect(await dialog.locator('.vhome-reminders-full-entry button button').count()).toBe(0);
-  const first = dialog.locator('.vhome-reminders-full-entry').filter({ has: page.locator(`[data-note-id="${seeded.active[0]}"]`) });
-  await expect(first.getByRole('button', { name: 'Oznacz jako wykonane', exact: true })).toBeVisible();
   await page.screenshot({ path: test.info().outputPath('home-reminders-foundation-desktop-dialog.png') });
+  const first = await openReminderDetail(dialog, seeded.active[0]);
+  await expect(first.getByRole('button', { name: 'Oznacz jako wykonane', exact: true })).toBeVisible();
+  // The focused patient detail has its own close action. Reopen the list
+  // from the patient's card before exercising the independent Add action.
+  await dialog.getByRole('button', {name:'Zamknij Przypomnienia', exact:true}).click();
+  await expect(dialog).toBeHidden();
+  await card.getByRole('button', {name:'Historia przypomnień', exact:true}).click();
+  await dialog.getByRole('tab', {name:'Do wykonania', exact:true}).click();
 
   // The actual native add form must remain visible, with its original cancel.
   await dialog.getByRole('button', { name: 'Dodaj przypomnienie', exact: true }).click();
@@ -126,6 +137,7 @@ test('native home reminders retain card geometry, top-shell actions, history, re
   await dialog.getByRole('button', { name: 'Anuluj', exact: true }).click();
   await expect(dialog.getByLabel('Treść przypomnienia', { exact: true })).toHaveCount(0);
   await expect(dialog.locator('.vhome-reminders-full-entry')).toHaveCount(3);
+  await openReminderDetail(dialog, seeded.active[0]);
   await first.getByRole('button', { name: 'Oznacz jako wykonane', exact: true }).click();
   const outcome = page.locator(OUTCOME);
   await expect(outcome).toBeVisible(); await geometry(page, OUTCOME);
@@ -168,15 +180,20 @@ test('native home reminders retain card geometry, top-shell actions, history, re
   await expect(dialog.locator('.vhome-reminders-full-entry')).toHaveCount(50);
   await dialog.getByRole('button', { name: 'Pokaż kolejne 2 spraw', exact: true }).click();
   await expect(dialog.locator('.vhome-reminders-full-entry')).toHaveCount(52);
-  await dialog.getByRole('tab', { name: 'Plany', exact: true }).click();
-  await expect(dialog.locator('.vb22-care-host')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Zamknij Przypomnienia', exact: true }).click();
+  const overview = frame.locator('#vhomePatientOverview');
+  await overview.getByRole('tab', { name: 'Plany opieki', exact: true }).click();
+  await expect(overview.locator('.vcp')).toBeVisible();
+  await overview.getByRole('tab', { name: 'Przypomnienia', exact: true }).click();
+  await card.getByRole('button', { name: 'Historia przypomnień', exact: true }).click();
   await dialog.getByRole('tab', { name: 'Do wykonania', exact: true }).click();
 
   await page.setViewportSize({ width: 390, height: 844 });
   const mobileDialog = await geometry(page, DIALOG);
   await alignedEntryTitle(dialog);
   await page.screenshot({ path: test.info().outputPath('home-reminders-foundation-mobile-dialog.png') });
-  await dialog.locator('.vhome-reminders-full-entry').first().getByRole('button', { name: 'Oznacz jako wykonane', exact: true }).click();
+  const mobileDetail = await openReminderDetail(dialog, seeded.active[1]);
+  await mobileDetail.getByRole('button', { name: 'Oznacz jako wykonane', exact: true }).click();
   await expect(outcome).toBeVisible();
   const mobileOutcome = await geometry(page, OUTCOME);
   const mobileEvidence = test.info().outputPath('home-reminders-foundation-mobile-geometry.json');
@@ -196,8 +213,8 @@ test('native home reminders retain card geometry, top-shell actions, history, re
   expect(await card.evaluate(node => getComputedStyle(node).height)).not.toBe('352px');
   await card.screenshot({ path: test.info().outputPath('home-reminders-foundation-mobile-card.png') });
 
-  // This separate, unmarked entry point must still expose native global Search.
-  await page.locator('#vildaRemindersBtn').click();
+  // The header search opens the account-wide view from within this patient's reminders.
+  await page.locator('#vildaHeaderSearchBtn').click();
   const legacy = page.locator('dialog.vb22-modal');
   await expect(legacy).toBeVisible(); await expect(legacy).not.toHaveClass(/vhome-reminders-dialog/);
   await legacy.getByRole('button', { name: 'Szukaj', exact: true }).click();

@@ -51,6 +51,7 @@
           w.VildaPanelPacjent?.nieaktualny?.() ||
           w.VildaDobAge?.restorePending?.() || !w.VildaDocproStatePersistence?.isReady?.())
         return {readOnly: true, mode: 'preparing'};
+      if (shell.hasHomePatientNavigation?.() === false) return {readOnly: false, mode: 'calculator'};
       const patientId = w.sessionStorage.getItem('vildaCurrentPatientId');
       if (!patientId) return w.VildaPanelPacjent?.wlasciciel?.()
         ? {readOnly: true, mode: 'preparing'} : {readOnly: false, mode: 'calculator'};
@@ -175,7 +176,11 @@
   w.addEventListener('storage', event => {
     if (event.key === 'vildaCurrentPatientId' || event.key === null) refresh();
   });
-  w.VildaDocproVisitGuard = Object.freeze({refresh, isReadOnly: () => state().readOnly});
+  function nativeDisabled(control) {
+    const item = owned.get(control);
+    return item?.property === 'disabled' && !item.guardOnly ? item.native : !!control.disabled;
+  }
+  w.VildaDocproVisitGuard = Object.freeze({refresh, isReadOnly: () => state().readOnly, nativeDisabled});
   if (typeof w.MutationObserver === 'function') observer = new w.MutationObserver(schedule);
   refresh();
 })(window);

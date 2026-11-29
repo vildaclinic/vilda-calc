@@ -580,7 +580,16 @@ describe('P-WERSJE-CI: CI sprawdza wersje PR-a względem gałęzi docelowej', ()
   it('ci.yml: krok w jobie unit sprawdzanym przez wymagany status, na pull_request i workflow_dispatch poza audyt', () => {
     const unit = blokJoba(CI, 'unit');
     // Job bez własnego `if:` ani `continue-on-error` oraz podsumowanie odrzucające każdy wynik poza success.
-    expect(kluczeNaWcieciu(unit.split('\n'), 4)).toEqual(['name', 'runs-on', 'timeout-minutes', 'steps']);
+    expect(kluczeNaWcieciu(unit.split('\n'), 4)).toEqual(['name', 'runs-on', 'timeout-minutes', 'outputs', 'steps']);
+    const przedKrokami = unit.split('\n    steps:')[0].split('\n');
+    expect(kluczeNaWcieciu(przedKrokami, 6)).toEqual(['chromium_matrix']);
+    expect(wartosc(przedKrokami, 'chromium_matrix')).toBe('${{ steps.przydzial.outputs.macierz }}');
+    const przydzial = blokKroku(unit, 'Ustal liczbę odłamków Chromium');
+    expect(wartosc(przydzial.linie, 'id')).toBe('przydzial');
+    expect(poleceniaKroku(unit, 'Ustal liczbę odłamków Chromium')).toContain('echo "macierz=$macierz" >> "$GITHUB_OUTPUT"');
+    const przegladarki = blokJoba(CI, 'browser').split('\n');
+    expect(wartosc(przegladarki, 'needs')).toBe('unit');
+    expect(wartosc(przegladarki, 'matrix')).toBe('${{ fromJSON(needs.unit.outputs.chromium_matrix) }}');
     const podsumowanie = blokJoba(CI, 'unit-summary');
     const linie = podsumowanie.split('\n');
     expect(kluczeNaWcieciu(linie, 4)).toEqual(['name', 'runs-on', 'needs', 'if', 'steps']);

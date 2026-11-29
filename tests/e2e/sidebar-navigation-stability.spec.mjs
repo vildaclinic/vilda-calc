@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { createFictionalVault, fixturePreferences, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { observeRealSave, lastCommit, reference } from '../support/save-commit-reference-fixture.mjs';
 
@@ -112,6 +113,8 @@ async function installPaintProbe(page) {
           if (!documents.has(doc)) documents.set(doc, nextDocument++);
           result.owner = { title: frame.title, document: documents.get(doc), href: win.location.href, scope: scope(win),
             readyState: doc.readyState, patientId: win.sessionStorage.getItem('vildaCurrentPatientId'),
+            workspace: doc.querySelector('[data-vhome-screen]')?.dataset.vhomeScreen ?? null,
+            nativeClearVisible: Boolean(doc.querySelector('#clearAllDataBtn')?.getClientRects().length),
             cachedStatus: win.VildaSaveStatusIndicator?.getState?.() ?? null,
             indicatorReady: win.VildaSaveStatusIndicator?.isReadyForSharedReference?.() ?? false,
             mainPending: win.VildaDataImportExport?.isMainSessionRestorePending?.() ?? true,
@@ -141,8 +144,8 @@ async function installPaintProbe(page) {
   });
 }
 
-async function navigateMenu(page, href) {
-  const menu = await visibleChromeMenu(page), link = menu.locator(`a[href="${href}"]`);
+async function navigateMenu(page, href, openedMenu) {
+  const menu = openedMenu || await visibleChromeMenu(page), link = menu.locator(`a[href="${href}"]`);
   if (!await link.isVisible()) await menu.locator('.chrome-menu-calculators-toggle').click();
   await link.click();
 }
@@ -176,7 +179,41 @@ async function waitForActualOwner(page, title) {
   return frame;
 }
 
-async function savedMenuFixture(page, { coldDestination = false } = {}) {
+async function finishPaintObservation(page, title, patientId) {
+  // Dereference the visible pane in the shell itself. Keep its two native frames
+  // and the entire paint probe under CPU throttling, up to this exact document.
+  const destination = await page.waitForFunction(title => {
+    const pane = document.querySelector('iframe.app-pane:not([hidden])');
+    const doc = pane?.contentDocument, owner = doc?.defaultView;
+    if (pane?.title !== title || doc?.readyState !== 'complete' || !owner?.VildaVault
+      || !owner.VildaAuthUI?.isBootReady() || doc.documentElement.classList.contains('vilda-auth-locked')) return false;
+    if (['Start', 'DocPro'].includes(title) && !(owner.VildaDataImportExport?.getSaveReadiness().ready
+      && !owner.VildaDataImportExport.isMainSessionRestorePending()
+      && owner.VildaSaveStatusIndicator?.isReadyForSharedReference())) return false;
+    return doc;
+  }, title);
+  try {
+    return await destination.evaluate(async (doc, patientId) => {
+      const owner = doc.defaultView;
+      await new Promise(resolve => {
+        owner.requestAnimationFrame(() => owner.requestAnimationFrame(resolve));
+      });
+      const pane = owner.parent.document.querySelector('iframe.app-pane:not([hidden])');
+      if (pane?.contentDocument !== doc
+        || owner.sessionStorage.getItem('vildaCurrentPatientId') !== patientId) {
+        throw new Error('The active patient or destination document changed during the final paint frames');
+      }
+      const probe = window.__sidebarPaintProbe;
+      if (!probe.running) throw new Error('The shell lost its active paint observation');
+      probe.stop();
+      return owner.VildaSaveStatusIndicator?.getCurrentDecision?.() || null;
+    }, patientId);
+  } finally {
+    await destination.dispose();
+  }
+}
+
+async function savedMenuFixture(page, { coldDestination = false, editSavedVisit = true } = {}) {
   const fixture = await createFictionalVault(page, { shell: true });
   // Acknowledge the real professional gate, then return through the native
   // Start hash route. This same-document navigation retains the shell; any
@@ -192,14 +229,35 @@ async function savedMenuFixture(page, { coldDestination = false } = {}) {
   if (coldDestination) await page.reload({ waitUntil: 'load' });
   const start = await shellFrame(page);
   await readyForPatient(start);
-  for (const [id, value] of Object.entries({ lastName: 'Fikcyjny', firstName: 'Stabilny Panel',
-    age: '13', ageMonths: '0', height: '158', weight: '46' })) await start.locator('#' + id).fill(value);
+  await start.locator('#vhomeGabinetStart [data-entry="new"]').click();
+  const registration = start.getByRole('form', { name: 'Formularz dodawania pacjenta' });
+  await registration.getByLabel('Nazwisko', { exact: true }).fill('Fikcyjny');
+  await registration.getByLabel('Imię', { exact: true }).fill('Stabilny Panel');
+  await registration.getByRole('button', { name: 'Męska', exact: true }).click();
+  const birthDate = await start.evaluate(() => {
+    const today = new Date();
+    return ['01', String(today.getMonth() + 1).padStart(2, '0'), today.getFullYear() - 13].join('-');
+  });
+  await registration.getByLabel('Pełna data urodzenia', { exact: true }).fill(birthDate);
+  await registration.getByRole('button', { name: 'Dodaj pacjenta', exact: true }).click();
+  await expect(start.locator('#vhomeGabinetHeader')).toContainText('Stabilny Panel');
+  await openVisitAnalysis(start, 'new');
+  const selectedId = await start.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'));
+  expect(selectedId).toBeTruthy();
+  await expect(start.locator('#age')).toHaveValue('13');
+  await expect(start.locator('#ageMonths')).toHaveValue('0');
+  await start.locator('#height').fill('158');
+  await start.locator('#weight').fill('46');
   await start.locator('#weight').blur();
   await observeRealSave(start);
   await expect.poll(() => start.evaluate(() => window.VildaDataImportExport.getSaveReadiness().ready)).toBe(true);
   expect(await start.evaluate(async () => Boolean(await window.saveUserData()))).toBe(true);
   await expect.poll(() => start.evaluate(() => window.VildaDataImportExport.isSaveUserDataPending())).toBe(false);
   const committed = await lastCommit(start);
+  expect(committed.receipt.patientId).toBe(selectedId);
+  // A successful save closes the visit. The menu is writable only after the physician
+  // reopens the committed visit for editing, exactly as on a normal return to work.
+  if (editSavedVisit) await openVisitAnalysis(start, 'restore');
   await expect.poll(() => start.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().state)).toBe('saved');
   await expect(page.locator('aside.sidebar-v2 [data-menu-save-status]')).toHaveAttribute('data-save-state', 'saved');
   const recordIds = [...Object.values(fixture.ids), committed.receipt.patientId];
@@ -278,12 +336,16 @@ for (const profile of [{ name: 'desktop normal', width: 1440, cpu: 1 },
         // evidence at normal speed, outside the observation interval.
         await session.send('Emulation.setCPUThrottlingRate', { rate: profile.cpu });
         const before = await page.evaluate(label => window.__sidebarPaintProbe.start(label), label);
-        await navigateMenu(page, href);
-        const owner = await waitForActualOwner(page, title);
-        const samples = await page.evaluate(() => window.__sidebarPaintProbe.stop());
+        await navigateMenu(page, href, initialMenu);
+        const finalDecision = await finishPaintObservation(page, title, fixture.patientId);
         await session.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-        const finalDecision = await owner.evaluate(() => window.VildaSaveStatusIndicator?.getCurrentDecision?.() || null);
+        // Transfer a single lossless JSON string at normal speed. Passing every
+        // nested style property through Playwright separately distorts the timing.
+        const samples = JSON.parse(await page.evaluate(() => JSON.stringify(window.__sidebarPaintProbe.stop())));
         transitions.push({ before, ...samples, finalDecision });
+        expect(samples.frames.length).toBeGreaterThan(0);
+        const otherPatients = samples.frames.filter(frame => frame.owner && frame.owner.patientId !== fixture.patientId);
+        if (otherPatients.length) failures.push({ label, otherPatientFrames: otherPatients.map(frame => frame.frame) });
         if (['Start', 'DocPro'].includes(title)) {
           expect(finalDecision?.ready).toBe(true);
           expect(finalDecision?.state).toBe('saved');
@@ -312,7 +374,9 @@ for (const profile of [{ name: 'desktop normal', width: 1440, cpu: 1 },
           }
         }
       }
-      const start = await shellFrame(page);
+      const start = fixture.frame;
+      expect(await start.evaluate(async () => (await window.VildaVault.listPatients()).map(record => record.patientId).sort()))
+        .toEqual([...fixture.recordIds].sort());
       expect(await start.evaluate(ids => Promise.all(ids.map(id => window.VildaVault.getPatient(id))), fixture.recordIds)).toEqual(fixture.savedRecords);
       expect(await reference(start)).toBe(fixture.savedReference);
       expect(failures, 'RAF-visible false Brak danych/hidden status during same-patient form navigation').toEqual([]);
@@ -463,20 +527,19 @@ for (const width of [1440, 390]) {
 test('explicit same-patient New and native Clear invalidate the previous Saved presentation', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await installPaintProbe(page);
-  const fixture = await savedMenuFixture(page);
+  const fixture = await savedMenuFixture(page, { editSavedVisit: false });
   await navigateMenu(page, 'docpro.html');
   await waitForActualOwner(page, 'DocPro');
   await navigateMenu(page, 'index.html');
   const start = await waitForActualOwner(page, 'Start');
-  await start.evaluate(id => window.VildaAuthUI.showPatientCard(id,
-    record => record && window.applyLoadedData(record)), fixture.patientId);
-  await start.getByRole('button', { name: 'Wczytaj tego pacjenta', exact: true }).click();
-  const same = start.getByRole('dialog', { name: 'Ten pacjent jest już wczytany' });
-  await expect(same).toBeVisible();
-  await same.getByRole('button', { name: 'Wczytaj ponownie', exact: true }).click();
-  await expect(start.locator('#vildaLoadChoiceModal')).toBeVisible();
-  await start.locator('#vildaLcmNew').click();
-  await expect(start.locator('#vildaLoadChoiceModal')).toHaveCount(0);
+  const prior = await start.evaluate(id => window.VildaHomeEncounter.state(id).visitId, fixture.patientId);
+  await openVisitAnalysis(start, 'new');
+  const selected = await start.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'));
+  expect(selected).toBe(fixture.patientId);
+  const current = await start.evaluate(id => window.VildaHomeEncounter.state(id), selected);
+  expect(current.mode).toBe('new');
+  expect(current.visitId).toBeTruthy();
+  expect(current.visitId).not.toBe(prior);
   await expect(start.locator('#height')).toHaveValue('');
   await expect(start.locator('#weight')).toHaveValue('');
   await expect.poll(() => start.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().ready)).toBe(true);
@@ -529,7 +592,10 @@ test('a real account lock on a passive route removes the retained patient presen
 test('a real in-flight Save retains its status through native navigation and reaches the committed Saved state', async ({ page, context }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await installPaintProbe(page);
-  const fixture = await savedMenuFixture(page), start = fixture.frame;
+  const fixture = await savedMenuFixture(page, { editSavedVisit: false }), start = fixture.frame;
+  await openVisitAnalysis(start, 'new');
+  await start.locator('#height').fill('158');
+  await start.locator('#height').blur();
   // Exercise a genuinely retained same-patient destination. Its indicator can
   // become ready while the source is still awaiting the actual Save receipt.
   await navigateMenu(page, 'docpro.html');

@@ -1,5 +1,7 @@
+import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { expect, test } from '@playwright/test';
 import { clinicalFingerprint, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
 import { CARE_FORM, CARE_WORKSPACE, careFixture, mutatePlan, openCarePlans, readPlan, selectPlan } from '../support/care-plans-fixture.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
@@ -152,34 +154,51 @@ test('care plans: existing calendar record is linked once and manual closure rec
   expect(resumed.steps).toEqual(closed.steps);
 });
 
-test('care plans: real embedded inline heading, fixed search and patient plans read the same records', async ({ page }) => {
-  const created = await careFixture(page, { shell: true, seed: false });
-  const plans = [];
-  for (let index = 0; index < 9; index += 1) {
-    plans.push((await mutatePlan(created.frame, created.ids.a, null, 'create', {
-      title: 'Fikcyjny plan przewijania ' + index, goal: 'Fikcyjny cel przewijania.',
-    })).planId);
-  }
-  const inline = created.frame.locator('#remindersInline');
-  await inline.getByRole('button', { name: 'Plany opieki', exact: true }).click();
-  await expect(inline.locator('.vcp')).toBeVisible();
-  await expect(inline.locator('[data-plan-id]')).toHaveCount(plans.length);
-  await expect(inline.getByRole('button', { name: 'Nowy plan opieki', exact: true })).toBeVisible();
-  const panel = await openCarePlans(page);
-  const search = panel.locator('.vcp-search'), list = panel.locator('.vcp-list');
-  const before = await search.boundingBox();
-  await list.evaluate(node => { node.scrollTop = node.scrollHeight; });
-  expect(await list.evaluate(node => node.scrollTop)).toBeGreaterThan(0);
-  expect(Math.abs((await search.boundingBox()).y - before.y)).toBeLessThan(1);
-  await page.locator(CARE_WORKSPACE).getByRole('button', { name: 'Zamknij Przypomnienia', exact: true }).click();
-  await created.frame.evaluate(id => window.VildaAuthUI.showPatientCard(id, null, null), created.ids.a);
-  const patient = created.frame.locator('.vilda-auth-patient-card');
-  await expect(patient).toBeVisible();
-  await patient.getByRole('button', { name: 'Plany opieki', exact: true }).click();
-  await expect(patient.locator('.vcp [data-plan-id]')).toHaveCount(plans.length);
-  await page.goto('/app.html#/start'); const restored = await shellFrame(page); await readyForPatient(restored);
-  expect((await restored.evaluate(() => window.VildaVault.listCarePlans())).map(plan => plan.id).sort()).toEqual(plans.sort());
-});
+const previousHome = test.extend({ baseURL: withPreviousHomeRelease });
+
+for (const previous of [true, false]) {
+  const run = previous ? previousHome : test;
+  run(`${previous ? 'Cofnięcie wydania — panel osadzony' : 'Gabinet — przegląd planów'}: pełna lista i Karta pokazują te same plany opieki`, async ({ page }) => {
+    const created = await careFixture(page, { shell: true, seed: false });
+    const plans = [];
+    for (let index = 0; index < 9; index += 1) {
+      plans.push((await mutatePlan(created.frame, created.ids.a, null, 'create', {
+        title: 'Fikcyjny plan przewijania ' + index, goal: 'Fikcyjny cel przewijania.',
+      })).planId);
+    }
+    if (previous) {
+      const inline = created.frame.locator('#remindersInline');
+      await inline.getByRole('button', { name: 'Plany opieki', exact: true }).click();
+      await expect(inline.locator('.vcp')).toBeVisible();
+      await expect(inline.locator('[data-plan-id]')).toHaveCount(plans.length);
+      await expect(inline.getByRole('button', { name: 'Nowy plan opieki', exact: true })).toBeVisible();
+    } else {
+      const start = created.frame.locator('#vhomeGabinetStart');
+      await start.locator('[data-entry="office"]').click();
+      const care = start.getByRole('region', { name: 'Plany opieki', exact: true });
+      await expect(care.locator('.vgs-count')).toHaveText(String(plans.length));
+      await expect(care.locator('.vgs-related-body button')).toHaveCount(2);
+      await expect(care.getByRole('button', { name: 'Pokaż wszystkie plany opieki' })).toBeVisible();
+    }
+    const panel = await openCarePlans(page);
+    await expect(panel.locator('[data-plan-id]')).toHaveCount(plans.length);
+    await expect(page.locator(CARE_WORKSPACE).getByRole('button', { name: 'Nowy plan opieki', exact: true })).toBeVisible();
+    const search = panel.locator('.vcp-search'), list = panel.locator('.vcp-list');
+    const before = await search.boundingBox();
+    await list.evaluate(node => { node.scrollTop = node.scrollHeight; });
+    expect(await list.evaluate(node => node.scrollTop)).toBeGreaterThan(0);
+    expect(Math.abs((await search.boundingBox()).y - before.y)).toBeLessThan(1);
+    await page.locator(CARE_WORKSPACE).getByRole('button', { name: 'Zamknij Przypomnienia', exact: true }).click();
+    if (previous) await created.frame.evaluate(id => window.VildaAuthUI.showPatientCard(id, null, null), created.ids.a);
+    else await openPatientOverview(created.frame, created.ids.a);
+    const patient = created.frame.locator('.vilda-auth-patient-card');
+    await expect(patient).toBeVisible();
+    await patient.getByRole(previous ? 'button' : 'tab', { name: 'Plany opieki', exact: true }).click();
+    await expect(patient.locator('.vcp [data-plan-id]')).toHaveCount(plans.length);
+    await page.goto('/app.html#/start'); const restored = await shellFrame(page); await readyForPatient(restored);
+    expect((await restored.evaluate(() => window.VildaVault.listCarePlans())).map(plan => plan.id).sort()).toEqual(plans.sort());
+  });
+}
 
 test('care plans: native reminder form can add a timed step to the selected patient plan and still save a standalone reminder', async ({ page }) => {
   const created = await careFixture(page);
@@ -266,50 +285,91 @@ test('care plans: the linked calendar editor is hittable above reminders and cha
   expect(helper.dueDateISO.slice(0, 10)).toBe(step.reminderDateISO);
 });
 
-test('care plans: direct patient-card navigation scopes records to that patient and keeps search above a scrolling list', async ({ page }) => {
+async function plansForTwoPatients(page) {
   const created = await careFixture(page, { shell: true, seed: false });
   const own = [];
   for (let index = 0; index < 12; index += 1) own.push((await mutatePlan(created.frame, created.ids.a, null, 'create', {
     title: 'Fikcyjny plan karty pacjenta ' + String(index).padStart(2, '0'), goal: 'Fikcyjny cel tego pacjenta.',
   })).planId);
   const other = await mutatePlan(created.frame, created.ids.b, null, 'create', { title: 'Fikcyjny plan innego pacjenta' });
-  await created.frame.evaluate(id => window.VildaAuthUI.showPatientCard(id, null, null), created.ids.a);
-  const patient = created.frame.locator('.vilda-auth-patient-card');
-  await expect(patient).toBeVisible();
-  const careSection = patient.locator('.vilda-patient-care-section');
-  await expect(careSection).toBeHidden();
-  await patient.getByRole('button', { name: 'Plany opieki', exact: true }).click();
-  await expect(careSection).toBeVisible();
-  const panel = patient.locator('.vcp'), list = panel.locator('.vcp-list'), search = panel.locator('.vcp-search');
-  await expect(panel.locator('[data-plan-id]')).toHaveCount(12);
-  await expect(panel.locator(`[data-plan-id="${other.planId}"]`)).toHaveCount(0);
+  return { created, own, other };
+}
+
+test('Gabinet shows only the selected patient’s plans and opens the chosen plan from a long list', async ({ page }) => {
+  const { created, own, other } = await plansForTwoPatients(page);
+  await created.frame.evaluate(id => window.VildaAuthUI.showPatientCard(id), created.ids.a);
+  const patient = created.frame.locator('#vhomePatientOverview > .vilda-auth-card');
+  const section = patient.locator('.vilda-patient-care-section');
+  await expect(section).toBeHidden();
+  await patient.getByRole('tab', { name: 'Plany opieki', exact: true }).click();
+  await expect(section).toBeVisible();
+  const rows = section.locator('.vcp-list .vcp-row');
+  await expect(rows).toHaveCount(12);
+  await expect(section.locator(`[data-plan-id="${other.planId}"]`)).toHaveCount(0);
   await expect(page.locator(CARE_WORKSPACE)).toHaveCount(0);
-  const rowStyle = await list.locator('.vcp-row').first().evaluate(row => {
-    const rowStyle = getComputedStyle(row), nameStyle = getComputedStyle(row.querySelector('.vcp-patient'));
-    const list = row.closest('.vcp-list'), listStyle = getComputedStyle(list);
-    return { fontSize: parseFloat(nameStyle.fontSize), fontWeight: nameStyle.fontWeight, shadow: rowStyle.boxShadow,
-      rowWidth: row.getBoundingClientRect().width,
-      availableWidth: list.clientWidth - parseFloat(listStyle.paddingLeft) - parseFloat(listStyle.paddingRight) };
-  });
-  expect(rowStyle.fontSize, 'patient typography matches actual 16.8px input values').toBeCloseTo(16.8, 1);
-  expect(rowStyle.fontWeight).toBe('400'); expect(rowStyle.shadow).toBe('none');
-  expect(Math.abs(rowStyle.rowWidth - rowStyle.availableWidth), 'rows fill the list instead of inheriting compact global button dimensions').toBeLessThan(2);
-  // Hover first lets Playwright bring the partly clipped patient-card panel
-  // into view. Measure the wheel action after that browser-managed scroll.
-  await list.hover();
-  const before = await search.boundingBox();
-  await page.mouse.wheel(0, 1500);
-  await expect.poll(() => list.evaluate(node => node.scrollTop)).toBeGreaterThan(100);
-  expect(Math.abs((await search.boundingBox()).y - before.y)).toBeLessThan(1);
-  expect(await search.evaluate(node => {
-    const r = node.getBoundingClientRect(), target = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-    return target === node || node.contains(target);
-  })).toBe(true);
-  await search.fill('karty pacjenta 11');
-  await expect(panel.locator('[data-plan-id]')).toHaveCount(1);
-  await selectPlan(panel, own[11]);
-  await expect(panel.locator('.vcp-title')).toHaveText('Fikcyjny plan karty pacjenta 11');
+  await expect(rows.first().locator('.vcp-row-title')).toHaveCSS('font-size', '16px');
+  await expect(rows.first().locator('.vcp-row-title')).toHaveCSS('font-weight', '680');
+  const widths = await rows.first().evaluate(row => ({
+    item: row.getBoundingClientRect().width,
+    column: parseFloat(getComputedStyle(row.parentElement).gridTemplateColumns.split(' ')[0]),
+    overflow: row.parentElement.scrollWidth - row.parentElement.clientWidth,
+  }));
+  expect(widths.overflow).toBeLessThanOrEqual(1);
+  expect(Math.abs(widths.item - widths.column)).toBeLessThan(2);
+  const chosen = section.locator(`[data-plan-id="${own[11]}"]`);
+  await chosen.scrollIntoViewIfNeeded();
+  await chosen.click();
+  await expect(section.locator('.vcp-title')).toHaveText('Fikcyjny plan karty pacjenta 11');
   expect((await readPlan(created.frame, own[11])).patientId).toBe(created.ids.a);
-  await patient.getByRole('button', { name: 'Notatki', exact: true }).click();
-  await expect(careSection).toBeHidden();
+  await section.getByRole('button', { name: '← Lista planów', exact: true }).click();
+  await expect(chosen).toBeVisible();
+  await patient.getByRole('tab', { name: 'Notatki', exact: true }).click();
+  await expect(section).toBeHidden();
+});
+
+test.describe('Powrót do wcześniejszej Karty', () => {
+  test.use({ baseURL: withPreviousHomeRelease });
+
+  test('care plans: direct patient-card navigation scopes records to that patient and keeps search above a scrolling list', async ({ page }) => {
+    const { created, own, other } = await plansForTwoPatients(page);
+    await created.frame.evaluate(id => window.VildaAuthUI.showPatientCard(id, null, null), created.ids.a);
+    const patient = created.frame.locator('.vilda-auth-patient-card');
+    await expect(patient).toBeVisible();
+    const careSection = patient.locator('.vilda-patient-care-section');
+    await expect(careSection).toBeHidden();
+    await patient.getByRole('button', { name: 'Plany opieki', exact: true }).click();
+    await expect(careSection).toBeVisible();
+    const panel = patient.locator('.vcp'), list = panel.locator('.vcp-list'), search = panel.locator('.vcp-search');
+    await expect(panel.locator('[data-plan-id]')).toHaveCount(12);
+    await expect(panel.locator(`[data-plan-id="${other.planId}"]`)).toHaveCount(0);
+    await expect(page.locator(CARE_WORKSPACE)).toHaveCount(0);
+    const rowStyle = await list.locator('.vcp-row').first().evaluate(row => {
+      const rowStyle = getComputedStyle(row), nameStyle = getComputedStyle(row.querySelector('.vcp-patient'));
+      const list = row.closest('.vcp-list'), listStyle = getComputedStyle(list);
+      return { fontSize: parseFloat(nameStyle.fontSize), fontWeight: nameStyle.fontWeight, shadow: rowStyle.boxShadow,
+        rowWidth: row.getBoundingClientRect().width,
+        availableWidth: list.clientWidth - parseFloat(listStyle.paddingLeft) - parseFloat(listStyle.paddingRight) };
+    });
+    expect(rowStyle.fontSize, 'patient typography matches actual 16.8px input values').toBeCloseTo(16.8, 1);
+    expect(rowStyle.fontWeight).toBe('400'); expect(rowStyle.shadow).toBe('none');
+    expect(Math.abs(rowStyle.rowWidth - rowStyle.availableWidth), 'rows fill the list instead of inheriting compact global button dimensions').toBeLessThan(2);
+    // Hover first lets Playwright bring the partly clipped patient-card panel
+    // into view. Measure the wheel action after that browser-managed scroll.
+    await list.hover();
+    const before = await search.boundingBox();
+    await page.mouse.wheel(0, 1500);
+    await expect.poll(() => list.evaluate(node => node.scrollTop)).toBeGreaterThan(100);
+    expect(Math.abs((await search.boundingBox()).y - before.y)).toBeLessThan(1);
+    expect(await search.evaluate(node => {
+      const r = node.getBoundingClientRect(), target = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return target === node || node.contains(target);
+    })).toBe(true);
+    await search.fill('karty pacjenta 11');
+    await expect(panel.locator('[data-plan-id]')).toHaveCount(1);
+    await selectPlan(panel, own[11]);
+    await expect(panel.locator('.vcp-title')).toHaveText('Fikcyjny plan karty pacjenta 11');
+    expect((await readPlan(created.frame, own[11])).patientId).toBe(created.ids.a);
+    await patient.getByRole('button', { name: 'Notatki', exact: true }).click();
+    await expect(careSection).toBeHidden();
+  });
 });

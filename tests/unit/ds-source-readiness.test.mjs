@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
 // Native source with controlled vault replies. All identities are fictional.
-function setup({optIn = false, visitSource = false} = {}) {
+function setup({optIn = false, visitSource = false, isolateDs = false} = {}) {
   const requests = [], locks = [], signals = [];
   const values = new Map();
   let unlocked = true;
@@ -18,7 +18,14 @@ function setup({optIn = false, visitSource = false} = {}) {
   };
   win.document.addEventListener('vilda:ds-source-state', event => signals.push(event.detail));
   if (optIn) win.__VILDA_HOME_GABINET_PREVIEW__ = true;
-  if (visitSource) loadBrowserScript('vilda_perinatal_source.js', win);
+  if (visitSource) {
+    const document = win.document;
+    // Share the real guarded reader. An isolated DS test subscribes only DS
+    // to patient-loaded so its vault requests can be counted independently.
+    if (isolateDs) win.document = undefined;
+    loadBrowserScript('vilda_perinatal_source.js', win);
+    win.document = document;
+  }
   loadBrowserScript('vilda_ds_source.js', win);
   const source = win.VildaDsSource;
   return {
@@ -137,6 +144,29 @@ describe('DS source — owned asynchronous readiness', () => {
     e.requests[0].resolve(record('fictional-b', true)); await settle();
     expect(e.source.getState()).toMatchObject({ patientId: 'fictional-a', status: 'error' });
     expect(e.win.VildaPopulacjaPacjenta()).toBe('OGOLNA');
+  });
+
+  it('uses the selected record for a free account even when the rollout also loads the visit reader', async () => {
+    const e = setup({optIn:true, visitSource:true, isolateDs:true});
+    e.win.VildaProAccess = {hasAccess: () => false};
+    e.load('fictional-a');
+    expect(e.requests.map(request => request.id)).toEqual(['fictional-a']);
+    const patient = record('fictional-a', false);
+    patient.profile = {status:'ready', data:{clinical:{downSyndrome:true}}};
+    e.requests[0].resolve(patient);
+    await settle();
+    expect(e.source.getState()).toEqual({patientId:'fictional-a', status:'ready', population:'DS'});
+    e.win.document.dispatchEvent(new Event('vilda:patient-profile-changed'));
+    expect(e.requests.map(request => request.id)).toEqual(['fictional-a', 'fictional-a']);
+    e.requests[1].resolve({...patient, profile:{status:'conflict', data:null}});
+    await settle();
+    expect(e.source.getState()).toMatchObject({patientId:'fictional-a', status:'error'});
+    expect(e.source.maFlage()).toBe(false);
+    e.load('fictional-b');
+    expect(e.requests.map(request => request.id)).toEqual(['fictional-a', 'fictional-a', 'fictional-b']);
+    e.requests[2].resolve(record('fictional-b', false));
+    await settle();
+    expect(e.source.getState()).toEqual({patientId:'fictional-b', status:'ready', population:'OGOLNA'});
   });
 
   it.each([true, false])('keeps the active visit population (DS=%s) without reading the newest technical snapshot', ds => {

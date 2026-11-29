@@ -1810,7 +1810,7 @@
       lifecycleObserver = new win.MutationObserver(function () { if (!current()) destroy(); });
       lifecycleObserver.observe(doc.body, { childList: true, subtree: true });
     }
-    var controller = { refresh: refresh, refreshNavigation: refreshNavigation, destroy: destroy, create: create, select: select, openRecord: openRecord, openTemplates: openTemplateLibrary, isEditing: function () { return state.editing || state.busy; }, getSelected: function () { return state.selected; }, getContext: function () { return { planId: state.selected, noteId: recordNoteId, detail: state.detail }; } };
+    var controller = { refresh: refresh, refreshNavigation: refreshNavigation, destroy: destroy, create: create, select: select, openRecord: openRecord, openTemplates: openTemplateLibrary, isEditing: function () { return state.editing || state.busy; }, getSelected: function () { return state.selected; }, getContext: function () { return { planId: state.selected, noteId: recordNoteId || initialRecord, detail: state.detail }; } };
     refresh(); return controller;
   }
   win.VildaCarePlans = { mount: mount, describeSummary: describeSummary, projectPatientNotes: projectPatientNotes, resolveNoteDestination: resolveNoteDestination, ensureTemplateLibrary: ensureTemplateLibrary, openTemplates: openTemplates };

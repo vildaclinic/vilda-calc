@@ -1,3 +1,4 @@
+import { shellFrame } from '../support/centile-live-fixture.mjs';
 import { openMenuPatient } from '../support/chrome-menu-fixture.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 
@@ -52,6 +53,9 @@ async function zimnyStart(page) {
   await page.goto('/app.html#/docpro', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => Boolean(window.VildaShell));
   await expect(page.locator('iframe.app-pane[title="DocPro"]')).toBeVisible();
+  const docpro = await shellFrame(page, 'DocPro');
+  await docpro.waitForFunction(() => window.VildaVault.isUnlocked() && window.VildaAuthUI?.isBootReady()
+    && window.parent.VildaShell.captureSessionWriter(window));
   const baner = page.locator('#consent-decline');
   if (await baner.isVisible()) await baner.click();
   return zwolnij;

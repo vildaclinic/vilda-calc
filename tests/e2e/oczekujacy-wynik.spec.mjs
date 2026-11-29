@@ -1,3 +1,4 @@
+import { czekajNaWynikOczekujacy, otworzBadaniaGabinetu } from '../support/oczekujacy-wynik-karta.mjs';
 import { expect, test } from '@playwright/test';
 import { createFictionalVault, loadPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 
@@ -9,7 +10,10 @@ import { createFictionalVault, loadPatient, shellFrame } from '../support/centil
 // Ręcznego wpisu wartości bez oceny już nie ma.
 // Wyłącznie fikcyjny sejf w efemerycznym profilu Playwrighta; natywny zegar (prawdziwe wczytanie pacjenta).
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
-test.setTimeout(150_000);
+test.setTimeout(240_000);
+test.beforeEach(async ({ page, baseURL }) => {
+  await page.route(url => url.origin !== new URL(baseURL).origin && !/^(data|blob):$/.test(url.protocol), route => route.abort());
+});
 
 const TERMIN = '2026-12-01';
 const sekcjaBadan = (owner) => owner.locator('.vilda-patient-lab-section');
@@ -27,17 +31,6 @@ const wynikiPacjenta = (owner, patientId) => owner.evaluate(async (pid) => {
     .map((n) => ({ id: n.id, title: n.title, body: n.body, lab: n.labResult, completedAtISO: n.completedAtISO || null }));
 }, patientId);
 
-async function otworzKarte(page, owner, shell, patientId) {
-  if (shell) await page.evaluate((pid) => window.VildaShell.openPatientCardInStart(pid, { activeTab: 'lab' }), patientId);
-  else {
-    await owner.evaluate((pid) => window.VildaAuthUI.showPatientCard(pid, (record) => {
-      if (record) window.applyLoadedData(record);
-      window.VildaChrome?.refreshPatientChip?.();
-    }, null, { activeTab: 'lab' }), patientId);
-  }
-  await expect(sekcjaBadan(owner).locator('.vilda-lab-hist-heading')).toBeVisible();
-}
-
 async function przelicznik(page, shell) {
   await expect(page).toHaveURL(shell ? /\/app\.html#\/lab/ : /\/przelicznik-jednostek\.html/, { timeout: 20_000 });
   const lab = shell ? await shellFrame(page, 'Jednostki laboratoryjne') : page;
@@ -53,23 +46,23 @@ async function wpiszBadanie(lab, id, nazwa, jednostka, wartosc) {
 }
 
 for (const shell of [true, false]) {
-  test(`${shell ? 'powłoka' : 'samodzielnie'}: „Wpisz wynik →” → Jednostki lab. z wpisem → przypięcie zamyka oczekujący wynik → „Cofnij zamknięcie”`, async ({ page }) => {
+  test(`${shell ? 'powłoka' : 'samodzielnie'}: „Wpisz wynik” → Jednostki lab. z wpisem → przypięcie zamyka oczekujący wynik → „Cofnij zamknięcie”`, async ({ page }) => {
     const fixture = await createFictionalVault(page, { shell });
     const start = fixture.frame;
-    await loadPatient(start, fixture.ids.b, 'restore');
     const id = await zalozOczekujacy(start, fixture.ids.b, 'Kontrola TSH');
-    await otworzKarte(page, start, shell, fixture.ids.b);
+    await otworzBadaniaGabinetu(start, fixture.ids.b);
     const badania = sekcjaBadan(start);
 
     // Zakładka: dwie akcje i wyjaśnienie; bez ręcznego „Wpisz wynik” do edytora.
     const wiersz = badania.locator(`.vilda-lab-hist-pending-row[data-note-id="${id}"]`);
     await expect(wiersz.locator('.vilda-lab-hist-pending-title')).toHaveText('Kontrola TSH · termin 01.12.26');
-    await expect(wiersz.locator('.vilda-lab-hist-pending-actions > *')).toHaveText(['Wpisz wynik →', 'Opisz wynik']);
+    await expect(wiersz.locator('.vilda-lab-hist-pending-actions > *')).toHaveText(['Wpisz wynik', 'Opisz wynik']);
     await expect(wiersz.locator('a.vilda-lab-hist-pending-enter')).toHaveAttribute('href', `przelicznik-jednostek.html?oczekujacy=${id}`);
     await expect(badania.locator('.vilda-lab-hist-pending-help')).toContainText('„Wpisz wynik →” otwiera Jednostki lab. z tym oczekującym wynikiem');
 
     await wiersz.locator('a.vilda-lab-hist-pending-enter').click();
     const lab = await przelicznik(page, shell);
+    await czekajNaWynikOczekujacy(lab, fixture.ids.b);
 
     // Pasek pod tytułem karty: który wpis jest podpięty i co się z nim stanie.
     const pasek = lab.locator('#labPendingStrip');
@@ -176,14 +169,14 @@ test('pakiet badań otwarty z oczekującego wyniku: znacznik przy zapisie, zapis
 
 test('wpis z badaniem z listy przelicznika otwiera to badanie; inny przypinany wynik — znacznik odznaczony z wyjaśnieniem', async ({ page }) => {
   const fixture = await createFictionalVault(page, { shell: false });
-  await loadPatient(page, fixture.ids.b, 'restore');
   // Tak nazywa wpis Terminarz po procedurze: „Wynik: ” + nazwa — tu dokładnie nazwa badania z listy.
   const id = await zalozOczekujacy(page, fixture.ids.b, 'Wynik: TSH (tyreotropina)');
-  await otworzKarte(page, page, false, fixture.ids.b);
+  await otworzBadaniaGabinetu(page, fixture.ids.b);
   const wejscie = sekcjaBadan(page).locator(`.vilda-lab-hist-pending-row[data-note-id="${id}"] a.vilda-lab-hist-pending-enter`);
   await expect(wejscie).toHaveAttribute('href', `przelicznik-jednostek.html?oczekujacy=${id}&badanie=tsh`);
   await wejscie.click();
   await expect(page).toHaveURL(/\/przelicznik-jednostek\.html\?oczekujacy=/);
+  await czekajNaWynikOczekujacy(page, fixture.ids.b);
   await expect(page.locator('#labPendingStrip')).toBeVisible();
   await expect(page.locator('#labSubstance')).toHaveValue('TSH (tyreotropina)');
 

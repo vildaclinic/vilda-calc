@@ -1,4 +1,8 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { createFictionalAccount, readyForPatient } from '../support/centile-live-fixture.mjs';
+import { openAnonymousForm, showResumedVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
+import { otworzPomiaryWzrostu, wczytajHistorieGh } from '../support/gabinet-gh-wzrost.mjs';
+import { saveVisit } from '../support/visit-identity-fixture.mjs';
 
 // P-GH-TOZSAMOSC rata 2 (decyzja właściciela 2026-09-28, opcja (a) w dwóch ratach).
 //
@@ -13,7 +17,6 @@ import { expect, test } from '../support/test-czas.mjs';
 // Prawdziwa strona, sejf i F5. Dane wyłącznie FIKCYJNE.
 test.use({ serviceWorkers: 'block' });
 
-const HASLO = 'E2e#GhLustro!26a';
 const PUNKT_GH = { id: 'gh-e2e-lustro', ageYears: 13, ageMonths: 1, height: 139.9, weight: 45, type: 'gh' };
 
 const wierszeAdv = (page) => page.evaluate(() => Array.from(document.querySelectorAll('#advMeasurements .measure-row')).map((r) => ({
@@ -34,69 +37,28 @@ const PUNKT_ADV = { y: '13', m: '1', h: '139.9', gh: true, id: 'gh-e2e-lustro' }
 const RECZNY_SPOZ = { y: '11', m: '0', h: '123.9', gh: false, id: '', locked: false };
 const LUSTRO_SPOZ = { y: '13', m: '1', h: '139.9', gh: true, id: 'gh-e2e-lustro', locked: false };
 
-async function wlaczTrybProfesjonalny(page) {
-  await page.waitForFunction(() => Boolean(window.VildaProAccess));
-  // Test dotyczy synchronizacji wierszy, a karta wymaga trybu profesjonalnego.
-  // Samo disabled=false pozwalało kliknąć, lecz kolejne update chowało kartę.
-  // Taki sam fikcyjny dostęp stosuje historia-pomiarow-zwijanie.spec.mjs.
-  await page.evaluate(() => {
-    window.VildaProAccess.hasAccess = () => true;
-    document.dispatchEvent(new CustomEvent('vildaProAccessChanged', { detail: { plan: 'pro' } }));
-    const tryb = document.getElementById('resultsModeToggle');
-    if (tryb && !tryb.checked) {
-      tryb.checked = true;
-      tryb.dispatchEvent(new Event('change', { bubbles: true }));
-    }
-  });
-}
 
-async function otworz(page) {
-  await page.addInitScript(() => {
-    try {
-      window.localStorage.setItem('vilda-terms-accepted-v1', JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() }));
-    } catch (_) { /* brak storage — pomiń */ }
-  });
-  await page.goto('/index.html', { waitUntil: 'load' });
-  await page.waitForFunction(() => Boolean(window.VildaVault));
-  await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-  await page.reload({ waitUntil: 'load' });
-  await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
-  await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
-  await wlaczTrybProfesjonalny(page);
-}
+const PACJENTKA = { lastName: 'Probna', firstName: 'Alicja', age: 14, ageMonths: 0, sex: 'F', height: 148.5, weight: 50.5 };
 
 async function wpiszPodstawy(page) {
-  await page.fill('#lastName', 'Probna');
-  await page.fill('#firstName', 'Alicja');
-  await page.evaluate(() => {
-    const set = (id, v) => {
-      const e = document.getElementById(id);
-      e.value = v;
-      e.dispatchEvent(new Event('input', { bubbles: true }));
-      e.dispatchEvent(new Event('change', { bubbles: true }));
-    };
-    set('age', '14'); set('ageMonths', '0'); set('sex', 'F'); set('height', '148.5'); set('weight', '50.5');
-    if (typeof window.update === 'function') window.update();
-  });
-  await page.waitForSelector('#toggleAdvancedGrowth[data-vilda-advanced-growth-toggle-attached="true"]', { state: 'attached' });
-  await expect(page.locator('#toggleAdvancedGrowth')).toBeEnabled();
-  await page.evaluate(() => {
-    const t = document.getElementById('toggleAdvancedGrowth');
-    const f = document.getElementById('advancedGrowthForm');
-    if (f && getComputedStyle(f).display !== 'none') return;
-    if (t) t.click();
-  });
-  await expect(page.locator('#advancedGrowthForm')).toBeVisible({ timeout: 10000 });
-  await page.waitForSelector('#advMeasurements .measure-row', { state: 'attached', timeout: 10000 });
+  await openAnonymousForm(page);
+  await page.locator('#sex').selectOption(PACJENTKA.sex);
+  for (const id of ['lastName', 'firstName', 'age', 'ageMonths', 'height', 'weight']) {
+    await page.locator('#' + id).fill(String(PACJENTKA[id]));
+  }
+  await page.locator('#weight').blur();
 }
 
-// Wiersz ręczny wpisany jak przez lekarza — zdarzenia input z pól, bez wołania calculateGrowthAdvanced().
+// Pomiary są edytowane w widocznym formularzu lekarza. Jego zapis sam
+// uruchamia synchronizację historii i spożycia.
 async function wpiszWierszReczny(page) {
-  await page.evaluate(() => {
-    const w = document.querySelector('#advMeasurements .measure-row');
-    const set = (sel, v) => { const e = w.querySelector(sel); if (e) { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); } };
-    set('.adv-age-years', '11'); set('.adv-age-months', '0'); set('.adv-height', '123.9'); set('.adv-weight', '35');
-  });
+  const dialog = await otworzPomiaryWzrostu(page);
+  await dialog.locator('[data-growth-add]').click();
+  const row = dialog.locator('[data-growth-row^="new-"]').last();
+  for (const [index, value] of ['11', '0', '123.9', '35'].entries()) {
+    await row.locator(`[data-growth-history-field="${index}"]`).fill(value);
+  }
+  await dialog.getByRole('button', { name: 'Zastosuj dane', exact: true }).click();
 }
 
 async function wpiszPunktTerapii(page, punkty) {
@@ -108,7 +70,7 @@ async function wpiszPunktTerapii(page, punkty) {
 }
 
 test('po „Wyczyść wszystkie pola" flagi zawieszenia opadają, a nowy wiersz zaawansowany od razu ma lustro w tabeli spożycia', async ({ page }) => {
-  await otworz(page);
+  await createFictionalAccount(page);
   // Świeża karta po zalogowaniu: czyszczenie startowe też przechodzi przez ten sam krok.
   await expect.poll(() => flagi(page), { message: 'po starcie karty flagi nie wiszą' }).toEqual([false, false, false]);
   await wpiszPodstawy(page);
@@ -131,8 +93,8 @@ test('po „Wyczyść wszystkie pola" flagi zawieszenia opadają, a nowy wiersz 
 
 test('lustro punktu terapii niesie tożsamość: po F5 zostaje ze znacznikiem, po usunięciu punktu znika bez wiersza-ducha', async ({ page }) => {
   test.setTimeout(120_000);
-  await otworz(page);
-  await wpiszPodstawy(page);
+  await createFictionalAccount(page);
+  const patientId = await wczytajHistorieGh(page, PACJENTKA, [], []);
   await wpiszWierszReczny(page);
   await wpiszPunktTerapii(page, [PUNKT_GH]);
   await page.waitForFunction(() => Number(window.advancedGrowthData && window.advancedGrowthData.growthVelocityGapM) === 11);
@@ -142,18 +104,35 @@ test('lustro punktu terapii niesie tożsamość: po F5 zostaje ze znacznikiem, p
   await expect.poll(() => wierszeSpozycia(page).then((w) => w.filter((r) => !r.locked)), { timeout: 5000 }).toEqual([RECZNY_SPOZ, LUSTRO_SPOZ]);
 
   // (2) zapis do sejfu i F5 — lustro wraca ze swoją tożsamością, punkt ze znacznikiem, żadnych bliźniaków
-  await page.locator('#saveDataBtnSidebar').click();
+  const saved = await saveVisit(page, page, patientId);
+  expect(saved.payload.ghTherapyPoints).toEqual([PUNKT_GH]);
+  expect(saved.payload.intake.history.map(({ ageMonths, height, weight }) => [ageMonths, height, weight])).toEqual([
+    [132, 123.9, 35], [157, 139.9, 45], [168, 148.5, 50.5],
+  ]);
   await expect.poll(() => page.evaluate(async () => (await window.VildaVault.listPatients()).length), { message: 'sejf ma zapisanego pacjenta' }).toBe(1);
   await page.waitForTimeout(2500);
   await page.reload({ waitUntil: 'load' });
-  await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked() && typeof window.calculateGrowthAdvanced === 'function');
-  await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
-  await wlaczTrybProfesjonalny(page);
+  await readyForPatient(page);
+  expect(await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(patientId);
   await expect(page.locator('#height'), 'F5 odtwarza ostatni pomiar').toHaveValue('148.5', { timeout: 15000 });
   await page.waitForTimeout(3000);
   expect(await wierszeAdv(page), 'po F5: wiersz ręczny i JEDEN punkt ze znacznikiem').toEqual([RECZNY_ADV, PUNKT_ADV]);
   expect((await wierszeSpozycia(page)).filter((r) => !r.locked), 'po F5: lustro ze znacznikiem, bez dubli').toEqual([RECZNY_SPOZ, LUSTRO_SPOZ]);
   expect(await flagi(page), 'po odtworzeniu stanu flagi opadły').toEqual([false, false, false]);
+
+  // The visible intake calculator must identify the same rows after a reload.
+  await showResumedVisitAnalysis(page, 'restore');
+  const tools = page.locator('#vhomeOtherToolsToggle');
+  if (await tools.getAttribute('aria-expanded') === 'false') await tools.click();
+  await page.locator('[data-home-tool="intake"]').click();
+  const calculator = page.locator('#vhomeToolDialog').frameLocator('iframe[data-home-tool-draft]');
+  const manualHeight = calculator.getByRole('group', { name: 'Pomiar historyczny', exact: true }).locator('.intake-ht');
+  const ghHeight = calculator.getByRole('group', { name: 'Pomiar z leczenia GH', exact: true }).locator('.intake-ht');
+  await expect(manualHeight).toHaveValue('123.9');
+  await expect(manualHeight).toBeEditable();
+  await expect(ghHeight).toHaveValue('139.9');
+  await expect(ghHeight).toBeDisabled();
+  await page.locator('#vhomeToolDialog .vhome-dialog-cancel').click();
 
   // (3) punkt usunięty w monitorze terapii: znika z tabeli zaawansowanej BEZ wiersza-ducha 139,9
   //     (dotąd parowanie dorabiało go z lustra jako wiersz „ręczny"), a lustro znika razem z nim

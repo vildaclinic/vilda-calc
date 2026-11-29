@@ -35,6 +35,38 @@ async function save(d, changes, patientId = d.patientId) {
 }
 
 describe('immutable patient profiles through the real encrypted vault', () => {
+  it('retains the profile and exposes the visit name when another device saves under its former interface', async () => {
+    const current = await device(), older = await device({ seed: false, preview: false });
+    const revision = await save(current, data => { data.user.lastName = 'Kartoteka Fikcyjna'; });
+    await older.vault.mergeSyncPayload(await current.vault.exportSyncPayload());
+    const payload = clone(PATIENT);
+    payload.user.lastName = 'Wizyta Fikcyjna';
+    payload.name = payload.user.lastName + ' ' + payload.user.firstName;
+    payload.user.height = 145;
+    await older.vault.savePatient(payload, { patientId: current.patientId, dedup: false });
+    await current.vault.mergeSyncPayload(await older.vault.exportSyncPayload());
+    const [row] = await current.vault.listPatientDirectory();
+    expect(row.patientId).toBe(current.patientId);
+    expect(row.header).toMatchObject({ name: 'Kartoteka Fikcyjna Pacjent Profilu', visitHeaderName: payload.name });
+    expect(row.header.profileCard).toEqual({ revisionId: revision.revisionId, parents: true, birthWeight: true });
+    expect((await current.vault.listPatients())[0].header).not.toHaveProperty('profileCard');
+    loadBrowserScript('vilda_global_search.js', current.win);
+    const search = current.win.VildaGlobalSearch.create({vault:current.vault, document:current.win.document});
+    try {
+      for (const query of [row.header.name, payload.name]) {
+        const matches = await search.search(query);
+        expect(matches.map(match => match.patientId)).toEqual([current.patientId]);
+        expect(matches[0]).toMatchObject({kind:'patient', title:row.header.name, body:'W zapisie wizyty: ' + payload.name});
+      }
+    } finally { search.destroy(); }
+    expect((await profile(current)).revisionId).toBe(revision.revisionId);
+    expect((await older.vault.listPatientDirectory())[0].header.name).toBe(payload.name);
+    const stored = await current.vault.getLatestSnapshot(current.patientId);
+    expect(stored.payload.user).toMatchObject({ lastName: payload.user.lastName, height: 145 });
+    const exported = JSON.stringify(await current.vault.exportSyncPayload());
+    expect(exported).not.toContain('visitHeaderName');
+    expect(exported).not.toContain('profileCard');
+  });
   it('keeps non-preview patient reads and explicit visit saves free of profile lookups', async () => {
     const d = await device(), saved = await save(d, data => { data.user.lastName = 'Fikcyjny Profil Zmieniony'; });
     const original = d.adapter.listPatientNotesForUser.bind(d.adapter); let reads = 0;

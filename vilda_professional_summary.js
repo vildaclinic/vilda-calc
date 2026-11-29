@@ -138,8 +138,7 @@
       ? w.VildaGrowthPredictionLines.podziel(all) : { widoczne: all, pozostale: [] };
     var available = divided.widoczne.slice();
     var extra = divided.pozostale.slice();
-    var homeGrowth = w.__VILDA_HOME_WORKSPACE_PREVIEW__ === true
-      && (!w.location || /(?:\/|\/index\.html)$/.test(w.location.pathname || ''));
+    var homeGrowth = w.document?.documentElement?.classList.contains('vilda-home-workspace') === true;
     if (homeGrowth && context.isChild) {
       // Ask the native splitter for the actual consensus lines: with a single
       // method the label can be that method's name, not the word "consensus".

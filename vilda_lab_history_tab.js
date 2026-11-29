@@ -276,7 +276,7 @@
         },
         locked: function () {
           closeAllDetails(false);
-          state.gen++; state.data = null; state.selected = null; state.query = '';
+          state.gen++; state.data = null; state.selected = null; state.query = ''; state.notice = null;
           message('vilda-lab-hist-locked', 'Sejf jest zablokowany. Odblokuj go, aby zobaczyć wyniki badań.');
         }
       };
@@ -427,17 +427,43 @@
           });
           if (missing > 0) setViewportReserve(viewportReserve + missing);
           positions.forEach(function (position) {
-            position.element.scrollTop = position.top;
-            position.element.scrollLeft = position.left;
+            var owner = position.element;
+            if (owner.scrollTop === position.top && owner.scrollLeft === position.left) return;
+            if (typeof owner.scrollTo === 'function') {
+              owner.scrollTo({ left: position.left, top: position.top, behavior: 'instant' });
+            } else {
+              owner.scrollTop = position.top;
+              owner.scrollLeft = position.left;
+            }
           });
-          if (win && typeof win.scrollTo === 'function') win.scrollTo(scrollX, scrollY);
+          // The inline card scrolls the document, whose stylesheet enables smooth scrolling.
+          // Restore its position in the same layout, including when the shorter view clamped it.
+          if (win && typeof win.scrollTo === 'function' && (win.scrollX !== scrollX || win.scrollY !== scrollY)) {
+            if (doc.scrollingElement) win.scrollTo({ left: scrollX, top: scrollY, behavior: 'instant' });
+            else win.scrollTo(scrollX, scrollY);
+          }
         }
         update();
+        // On mobile the shell hides the footer's scroll-to-top row for a short
+        // table. Measure that footer before reserving space in the child page.
+        if (scrollY > 0 && doc.querySelector('[data-vilda-footer-scroll-top]')) {
+          try {
+            var layoutHost = win.parent?.VildaShell ? win.parent : win;
+            layoutHost.VildaHeaderLayout?.refreshNow?.();
+          } catch (_) { /* An external embedding can restrict access to its parent. */ }
+        }
         revision = viewportRevision;
         restore();
-        // A real browser may apply scroll anchoring during its next layout.
-        // The controls themselves stay connected, so their native focus stays too.
-        if (win && typeof win.requestAnimationFrame === 'function') win.requestAnimationFrame(restore);
+        // Redrawing the results first shrinks the card. The embedding shell then
+        // updates its layout in the following frame, which can clamp the document
+        // again after the first restoration. Recalculate the missing scroll range
+        // after both layout passes; a newer view invalidates these callbacks.
+        if (win && typeof win.requestAnimationFrame === 'function') {
+          win.requestAnimationFrame(function () {
+            restore();
+            win.requestAnimationFrame(restore);
+          });
+        }
       }
       function syncViewControls() {
         var mode = viewMode();
@@ -653,9 +679,10 @@
                 ? 'Ten wpis zmienił się w innej karcie lub na innym urządzeniu. Zachowaj wpisany opis i sprawdź wpis w Przypomnieniach.'
                 : 'Nie zapisano opisu. Wpis mógł zostać usunięty.');
             }
+            if (instance.alive()) state.notice = { kind: 'described', noteId: item.noteId,
+              resultNoteId: result.resultNoteId, title: text(item.title) };
             if (describeDialog === opened) closeDescribe(true);
             if (!instance.alive()) return;
-            state.notice = { kind: 'described', noteId: item.noteId, title: text(item.title) };
             schedule();
             if (typeof options.onChanged === 'function') options.onChanged();
           }).catch(function (problem) {
@@ -1454,6 +1481,18 @@
       Promise.resolve().then(function () { if (initialPending) return load(); return null; });
       return {
         refresh: function () { return load(); },
+        confirmsDescription: function (notes) {
+          var receipt = state.notice;
+          return instance.alive() && receipt?.kind === 'described' && !!receipt.resultNoteId && Array.isArray(notes) &&
+            notes.some(note => note?.patientId === patientId && note.id === receipt.noteId && note.completedAtISO &&
+              note.reminderContext?.resultNoteId === receipt.resultNoteId) &&
+            notes.some(note => note?.patientId === patientId && note.id === receipt.resultNoteId);
+        },
+        clearDescriptionNotice: function () {
+          if (state.notice?.kind !== 'described') return;
+          state.notice = null;
+          section.querySelector('.vilda-lab-hist-notice.is-described')?.remove();
+        },
         destroy: function () {
           closeAllDetails(false);
           resetViewportReserve();

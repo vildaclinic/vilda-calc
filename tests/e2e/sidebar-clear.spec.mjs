@@ -3,8 +3,9 @@ import { devices } from '@playwright/test';
 import { CLEAR_DIALOG, fillValidPatient, finishOwnReceipt, holdRealSaveReturn, loadPatient,
   openFictionalClearAccount, openPuberty, patientState, prepareDocProUserFlow, proveStaleDebounceWindow, readyClearPage, stage,
 } from '../support/clear-current-state-fixture.mjs';
+import { openAnonymousForm, openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
 import { closeChromeMenu, visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
-import { shellFrame } from '../support/centile-live-fixture.mjs';
+import { createFictionalAccount, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { emulatePhone, LANDSCAPE_SAFE_AREA } from '../support/telefon-poziomo.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
@@ -37,6 +38,15 @@ async function expectStoredIntact(owner, stored) {
 }
 
 async function loadSavedDocProForClear(page, owner, patientId) {
+  // The directory opens in Start, which was preloaded as a separate document
+  // while DocPro was active. Both must have restored the same fictional account.
+  const accountId = await owner.evaluate(() => window.VildaVault.getCurrentUser().userId);
+  const start = await shellFrame(page);
+  await readyForPatient(start, { pro: true });
+  await expect.poll(() => start.evaluate(() => ({
+    account: window.VildaVault.getCurrentUser()?.userId,
+    access: window.VildaProAccess.hasAccess(), gabinet: window.VildaHomeGabinet?.isAvailable(),
+  }))).toEqual({ account: accountId, access: true, gabinet: true });
   // Use the same patient-card -> load-choice -> Restore action as the doctor.
   // A nested restore inside the pick publication runs before the accepted
   // operation completes and is deliberately refused by the production guard.
@@ -46,45 +56,20 @@ async function loadSavedDocProForClear(page, owner, patientId) {
     await dialog.dismiss();
   };
   page.on('dialog', unexpectedDialog);
-  let witness, complete = false;
   try {
-    witness = await owner.evaluateHandle(id => {
-      const api = window.VildaDataImportExport, initial = api.getApplyLoadedDataSequence();
-      if (!Number.isSafeInteger(initial)) throw Error('Missing initial patient-load sequence');
-      let done;
-      const dispose = () => document.removeEventListener('vilda:state-restored', restored);
-      const promise = new Promise(resolve => { done = resolve; });
-      function restored(event) {
-        const detail = event.detail || {}, sequence = api.getApplyLoadedDataSequence();
-        if (detail.source !== 'restoreLoadedState' || sessionStorage.getItem('vildaCurrentPatientId') !== id
-          || !Number.isSafeInteger(sequence) || sequence <= initial
-          || detail.patientId !== undefined && detail.patientId !== id
-          || detail.applySequence !== undefined && detail.applySequence !== sequence) return;
-        dispose(); done({ patientId: id, applySequence: sequence });
-      }
-      document.addEventListener('vilda:state-restored', restored);
-      return { promise, dispose };
-    }, patientId);
     await loadPatient(owner, patientId, 'restore');
-    const restored = await witness.evaluate(value => value.promise);
     await expect.poll(() => owner.evaluate(() => {
-      const api = window.VildaDataImportExport, decision = window.VildaSaveStatusIndicator.getCurrentDecision();
-      return { patientId: sessionStorage.getItem('vildaCurrentPatientId'), applySequence: api.getApplyLoadedDataSequence(),
+      const decision = window.VildaSaveStatusIndicator.getCurrentDecision();
+      return { patientId: sessionStorage.getItem('vildaCurrentPatientId'), panelOwner: window.VildaPanelPacjent.wlasciciel(),
         ready: decision.ready, state: decision.state,
         model: Object.fromEntries(['height', 'weight', 'age', 'ageMonths', 'sex', 'name',
           'pubertyMenarcheAge', 'pubertyGnrhaStatus', 'pubertyCdgp'].map(id => [id, document.getElementById(id).value])) };
-    })).toEqual({ ...restored, ready: true, state: 'saved',
+    })).toEqual({ patientId, panelOwner: patientId, ready: true, state: 'saved',
       model: { height: '150', weight: '40', age: '12', ageMonths: '0', sex: 'F', name: 'Fikcyjna Alicja Menu',
         pubertyMenarcheAge: '11.5', pubertyGnrhaStatus: 'brak', pubertyCdgp: 'nie' } });
-    // Choosing Restore in the native modal is the confirmation itself.
     expect(dialogs).toEqual([]);
-    complete = true;
   } finally {
     page.off('dialog', unexpectedDialog);
-    if (witness) {
-      const cleanup = async () => { await witness.evaluate(value => value.dispose()); await witness.dispose(); };
-      if (complete) await cleanup(); else await cleanup().catch(() => {});
-    }
   }
 }
 
@@ -119,11 +104,44 @@ for (const item of [
   }
 });
 
+test('Wyczyść w DocPro po otwarciu karty z Bazy pozostawia lekarza w DocPro do kliknięcia Strona główna', async ({ page }) => {
+  test.setTimeout(240_000);
+  const start = await createFictionalAccount(page, { shell: true, waitForAccountReadyBeforeReload: true });
+  const stored = await storedRecordAndNote(start);
+  await openPatientOverview(start, stored.patientId);
+  const marker = await start.evaluate(() => history.state?.vildaHomeDialog);
+  expect(marker).toBeTruthy();
+  const menu = await visibleChromeMenu(page);
+  await menu.locator('a[href="docpro.html"]:visible').click();
+  const docpro = await shellFrame(page, 'DocPro');
+  await prepareDocProUserFlow(docpro);
+  await expect(docpro.locator('#height')).toHaveValue('150');
+  await expect(page).toHaveURL(/#\/docpro$/u);
+  await clearFromMenu(page);
+  await expect(docpro.locator('#height')).toHaveValue('');
+  await docpro.waitForFunction(() => !sessionStorage.getItem('vildaCurrentPatientId') &&
+    !window.VildaPersistence.isClearInProgress());
+  await expect(page).toHaveURL(/#\/docpro$/u);
+  await expect(page.locator('iframe.app-pane[title="DocPro"]')).toBeVisible();
+  await menu.locator('a[href="index.html"]:visible').click();
+  // The newly visible frame must finish retiring the old chart without going Back.
+  await start.waitForFunction(token => !sessionStorage.getItem('vildaCurrentPatientId') &&
+    !history.state?.vildaHomeDialogStack?.tokens?.includes(token), marker);
+  await expectStoredIntact(start, stored);
+  await expect(page).toHaveURL(/#\/start$/u);
+  await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
+});
+
 for (const shell of [false, true]) test(`${shell ? 'shell phone' : 'standalone phone'}: the menu uses current live input before autosave, preserving Cancel and explicitly discarding new data`, async ({ page, context }) => {
   const { owner } = await openFictionalClearAccount(page, context, { width: 390, shell });
+  await openAnonymousForm(owner);
   await openPuberty(owner, 'M');
+  const editor = owner.getByRole('dialog', { name: 'Dane pokwitaniowe', exact: true });
+  const workspace = await editor.isVisible();
+  if (workspace) await editor.locator('[data-puberty-select-axis="G"]').selectOption('3');
   await owner.evaluate(() => window.__clearDebounceProbe.arm());
-  await stage(owner, 'G', 3).click();
+  if (workspace) await editor.getByRole('button', { name: 'Zastosuj dane pokwitaniowe', exact: true }).click();
+  else await stage(owner, 'G', 3).click();
   await proveStaleDebounceWindow(owner, 'puberty300', shell ? 'current-shell' : 'stale');
   const before = await patientState(owner);
   await clearFromMenu(page);
@@ -140,31 +158,59 @@ for (const shell of [false, true]) test(`${shell ? 'shell phone' : 'standalone p
   await expect.poll(() => owner.evaluate(() => window.VildaSaveStatusIndicator.getState())).toBe('hidden');
 });
 
-for (const existing of [false, true]) test(`menu Save and Clear waits for its own durable save (${existing ? 'existing' : 'new'} patient)`, async ({ page, context }) => {
+for (const mode of ['new', 'existing', 'homonymous']) test(`menu Save and Clear waits for its own durable save (${mode} patient)`, async ({ page, context }) => {
+  const existing = mode === 'existing';
   const { owner } = await openFictionalClearAccount(page, context);
   let stored;
   if (existing) {
     stored = await storedRecordAndNote(owner);
     await loadPatient(owner, stored.patientId, 'restore');
     await owner.locator('#height').fill('151');
-  } else await fillValidPatient(owner, 'Alicja Menu Zapis');
+  } else {
+    if (mode === 'homonymous') stored = await storedRecordAndNote(owner);
+    await openAnonymousForm(owner);
+    await owner.locator('#sex').selectOption('F');
+    await fillValidPatient(owner, stored ? 'Alicja Menu' : 'Alicja Menu Zapis');
+  }
   await expect.poll(() => owner.evaluate(() => window.VildaSaveStatusIndicator.getState())).toBe(existing ? 'dirty' : 'new_patient');
   await holdRealSaveReturn(owner);
   await clearFromMenu(page);
   const dialog = owner.getByRole('dialog', { name: CLEAR_DIALOG });
   await expect(dialog).toBeVisible();
   await dialog.getByRole('button', { name: existing ? 'Zapisz i wyczyść' : 'Zapisz nowego i wyczyść', exact: true }).click();
+  if (mode === 'homonymous') {
+    const matches = owner.getByRole('dialog', { name: 'Pacjent o tym samym imieniu i nazwisku' });
+    await expect(matches).toBeVisible();
+    await matches.getByRole('button', { name: /Alicja Menu/u }).click();
+  }
   await owner.waitForFunction(() => window.__clearSaveProbe.pending);
   await expect(owner.locator('#height')).toHaveValue(existing ? '151' : '150');
   expect(await owner.evaluate(() => window.__clearSaveProbe.actualClears)).toBe(0);
   const id = await owner.evaluate(() => window.__clearSaveProbe.savedId);
   const record = await owner.evaluate(id => window.VildaVault.getPatient(id), id);
+  if (mode === 'homonymous') expect(id).toBe(stored.patientId);
+  const snapshot = await owner.evaluate(id => window.VildaVault.getLatestSnapshot(id), id);
+  expect(snapshot.snapshotId).toBe(await owner.evaluate(() => window.__clearSaveProbe.snapshotId));
+  expect(snapshot.payload.user).toMatchObject({height:existing ? 151 : 150, weight:40});
   await finishOwnReceipt(owner);
   await expect(dialog).toHaveCount(0);
   await expect(owner.locator('#height')).toHaveValue('');
   expect(await owner.evaluate(() => window.__clearSaveProbe.actualClears)).toBe(1);
   expect(await owner.evaluate(id => window.VildaVault.getPatient(id), id)).toEqual(record);
   if (stored) expect(await owner.evaluate(id => window.VildaVault.getPatientNote(id), stored.noteId)).toEqual(stored.note);
+});
+
+test('save and clear returns to the missing required field in the current rapid intake', async ({page, context}) => {
+  const {owner} = await openFictionalClearAccount(page, context);
+  await openAnonymousForm(owner);
+  await owner.locator('#lastName').fill('Fikcyjna');
+  await clearFromMenu(page);
+  const dialog = owner.getByRole('dialog', {name:CLEAR_DIALOG});
+  await dialog.getByRole('button', {name:'Zapisz nowego i wyczyść', exact:true}).click();
+  await expect(dialog).toBeHidden();
+  await expect(owner.locator('#firstName')).toBeFocused();
+  await expect(owner.locator('#lastName')).toHaveValue('Fikcyjna');
+  expect(await owner.evaluate(() => window.VildaVault.listPatients())).toHaveLength(0);
 });
 
 test('Baza, a patient preview and Notatnik never clear the retained Start form', async ({ page, context }) => {
@@ -180,14 +226,14 @@ test('Baza, a patient preview and Notatnik never clear the retained Start form',
   await expect(owner.locator('#height')).toHaveValue('150');
   await owner.locator('.pt-home').click();
   await expect(menu.locator('[data-menu-clear]')).toBeEnabled();
-  await owner.evaluate(id => window.VildaAuthUI.showPatientCard(id, null, null), stored.patientId);
-  const card = owner.locator('.vilda-auth-patient-card');
+  await openPatientOverview(owner, stored.patientId);
+  const card = owner.getByRole('tabpanel', { name: 'Przegląd', exact:true });
   await expect(card).toBeVisible();
   await expect(menu.locator('[data-menu-clear]')).toBeDisabled();
   await menu.locator('[data-menu-clear]').evaluate(button => button.click());
   await expect(owner.locator('#height')).toHaveValue('150');
-  await card.getByRole('button', { name: /Wróć do listy/u }).click();
-  await owner.locator('.pt-home').click();
+  await owner.getByRole('tab', {name:'Analiza', exact:true}).click();
+  await expect(card).toBeHidden();
   await expect(menu.locator('[data-menu-clear]')).toBeEnabled();
   await menu.getByRole('link', { name: 'Notatnik', exact: true }).click();
   await expect(page).toHaveURL(/\/app\.html#\/notatki$/u);
@@ -284,8 +330,11 @@ test('the unified patient actions keep the two existing widths and a separate fu
       expect(button.family).toBe(save.family);
       expect(button.radius).toBe(save.radius);
     }
-    const clips = await menu.locator('.chrome-menu-save,.chrome-menu-documents,[data-menu-clear]').evaluateAll(nodes => nodes.some(node => node.scrollWidth > node.clientWidth));
-    expect(clips, 'each actual action label fits inside its button').toBe(false);
+    const clipped = await menu.locator('.chrome-menu-save,.chrome-menu-documents,[data-menu-clear]').evaluateAll(nodes =>
+      nodes.filter(node => node.scrollWidth > node.clientWidth).map(node => ({
+        label: node.textContent.trim(), used: node.scrollWidth, available: node.clientWidth
+      })));
+    expect(clipped, `each actual action label fits at ${viewport.width}×${viewport.height}`).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
     if (viewport.width === 1440 || viewport.width === 390 || viewport.width === 760) {
       if (viewport.height < 500) {

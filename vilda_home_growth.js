@@ -54,6 +54,9 @@
   }
   function rows() { return Array.from(byId('advMeasurements').querySelectorAll('.measure-row')); }
   function protectedRow(node) { return !!(node.getAttribute('data-gh-id') || node.getAttribute('data-gh-sync') === 'true'); }
+  function emptyHistoryValues(values) {
+    return values.every(function (v, i) { return v === '' || i === 1 && v === '0'; });
+  }
   function rowValues(node) {
     return historyFields.map(function (entry) { return node.querySelector(entry[0]).value; });
   }
@@ -164,7 +167,18 @@
     var old = draft; draft = null;
     if (old) w.clearInterval(old.timer);
     dialog.close(); dialog.removeAttribute('aria-modal'); dialog.querySelector('.vhome-dialog-body').replaceChildren();
-    if (!fromHistory && old && w.history.state?.vildaHomeDialog === old.historyToken) w.history.back();
+    if (!fromHistory && old && w.history.state?.vildaHomeDialog === old.historyToken) {
+      if (force && !focus) {
+        // An identity/restore event can retire this editor after DocPro has
+        // opened. Traversing the joint iframe history would undo that route.
+        var state = Object.assign({}, w.history.state);
+        if (old.parentDialogToken) state.vildaHomeDialog = old.parentDialogToken;
+        else delete state.vildaHomeDialog;
+        w.history.replaceState(state, '', w.location.href);
+      } else {
+        w.history.back();
+      }
+    }
     if (focus || !force) {
       var opener = old?.opener?.isConnected ? old.opener : byId('vhomeGrowthExpand');
       opener.focus({ preventScroll: true });
@@ -560,8 +574,18 @@
     add.addEventListener('click', function () {
       if (measurementsReadOnly()) return;
       if (!stillOwned()) { close(true); return; }
-      var row = { key: 'new-' + (++sequence), node: null, values: ['', '0', '', '', ''], protected: false };
-      draft.rows.push(row); renderRows(); refreshFooter();
+      // The native table starts with an editable placeholder already paired
+      // with intake. Reuse that pair when the user adds their first measurement.
+      var row = draft.rows.find(function (entry) {
+        return entry.node && !entry.protected && entry.key === key(entry.node)
+          && emptyHistoryValues(entry.values) && emptyHistoryValues(rowValues(entry.node));
+      });
+      if (!row) {
+        row = { node: null, values: ['', '0', '', '', ''], protected: false };
+        draft.rows.push(row);
+      }
+      row.key = 'new-' + (++sequence);
+      renderRows(); refreshFooter();
       list.querySelector('[data-growth-row="' + row.key + '"] input').focus();
     });
     renderRows();
@@ -783,7 +807,7 @@
       trajectory: trajectory ? resultCopy(trajectory) : null, opener: opener || null,
       fingerprint: JSON.stringify(base), ownerKey: JSON.stringify(base.owner),
       decision: decision, visitContext: w.VildaVisitContext || null, visitContinued: false, boundary: ownerBoundary,
-      historyToken: 'growth-' + Date.now(), initial: JSON.stringify([values, history.map(function (r) { return [r.key, r.values]; })]) };
+      parentDialogToken: w.history.state?.vildaHomeDialog, historyToken: 'growth-' + Date.now(), initial: JSON.stringify([values, history.map(function (r) { return [r.key, r.values]; })]) };
     var body = dialog.querySelector('.vhome-dialog-body');
     body.appendChild(el('p', 'vhome-dialog-context', [value('firstName'), value('lastName')].filter(Boolean).join(' ') || 'Bieżący pomiar'));
     var bar = el('div', 'vhome-growth-tabs'); bar.setAttribute('role', 'tablist'); bar.setAttribute('aria-label', 'Zaawansowane obliczenia wzrostowe');
@@ -869,7 +893,7 @@
   }
   function schedule() { if (!renderFrame) renderFrame = w.requestAnimationFrame(renderCard); }
   function start() {
-    if (started || !w.VildaHomeWorkspace || !byId('advancedGrowthSection') || !byId('advMeasurements')) return;
+    if (started || !d.documentElement.classList.contains('vilda-home-workspace') || !w.VildaHomeWorkspace || !byId('advancedGrowthSection') || !byId('advMeasurements')) return;
     started = true;
     historyTemplate = rows()[0]?.cloneNode(true);
     var native = byId('advancedGrowthSection'); native.classList.add('vhome-growth-native');
@@ -970,5 +994,6 @@
   }
   w.VildaHomeGrowth = Object.freeze({ open: function (tab) { return open(tab); }, openTrajectory: openTrajectory,
     openCharts: openCharts, canOpenCharts: canOpenCharts, refresh: schedule });
+  d.addEventListener('vilda:home-workspace-ready', start);
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', start, { once: true }); else start();
 })(typeof window !== 'undefined' ? window : globalThis);

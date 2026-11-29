@@ -105,6 +105,7 @@ for (const { route, shell } of [
   { route: 'start', shell: true }, { route: 'docpro', shell: true },
 ]) {
   test(`${shell ? 'SPA' : 'samodzielnie'} ${route}: podgląd zatwierdza wzrost i wagę dopiero po blur lub Enter`, async ({ page }) => {
+    test.slow(true, 'Każda wpisana cyfra przechodzi osobny odczyt zaszyfrowanej historii oraz sprawdzenie renderera.');
     const { owner, ids } = await openMeasurement(page, route, shell);
     const height = owner.locator('#height'), weight = owner.locator('#weight');
     await settleDraft(page, owner, null, null);
@@ -157,7 +158,13 @@ for (const { route, shell } of [
       const olaf = owner.locator('#sourceOlaf');
       // A real click blurs the input before the radio's change event. The
       // committed snapshot must include both the finished value and new source.
-      await owner.locator('#dataToggleContainer label').filter({ has: olaf }).click();
+      const reference = owner.getByRole('combobox', { name: 'Siatki referencyjne', exact: true });
+      if (await reference.isVisible()) {
+        await reference.click();
+        await reference.selectOption('OLAF');
+      } else {
+        await owner.locator('#dataToggleContainer label').filter({ has: olaf }).click();
+      }
       await expect(olaf).toBeChecked();
       await expectCurrent(owner, 159, 48.5);
       await expect.poll(() => latest(owner)).toMatchObject({ source: 'OLAF' });

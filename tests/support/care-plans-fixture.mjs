@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test';
 import { createFictionalVault } from './centile-live-fixture.mjs';
+import { visibleChromeMenu } from './chrome-menu-fixture.mjs';
 
 export const CARE_WORKSPACE = 'dialog.vb22-modal';
 export const CARE_PANEL = `${CARE_WORKSPACE} .vcp`;
@@ -73,6 +74,23 @@ export async function careFixture(page, { shell = false, seed = true } = {}) {
 }
 
 export async function openCarePlans(page) {
+  // The bell in an open visit belongs to that patient. Use the account
+  // directory before opening the list of plans for all patients.
+  const needsDirectory = await page.evaluate(() => {
+    const view = document.querySelector('iframe.app-pane:not([hidden])')?.contentWindow || window;
+    // F5 restores the patient UUID before the encrypted visit has reopened.
+    // The landing screen can change to that patient's Overview during a click.
+    return Boolean(view.VildaHomeGabinet && view.sessionStorage.getItem('vildaCurrentPatientId') &&
+      !view.document.querySelector('.vilda-auth-database')?.getClientRects().length);
+  });
+  if (needsDirectory) {
+    const menu = await visibleChromeMenu(page);
+    await menu.getByRole('button', { name: 'Baza pacjentów', exact: true }).click();
+    await page.waitForFunction(() => {
+      const doc = document.querySelector('iframe.app-pane:not([hidden])')?.contentDocument || document;
+      return !!doc.querySelector('.vilda-auth-root.vilda-auth-database')?.getClientRects().length;
+    });
+  }
   await page.locator('#vildaRemindersBtn').click();
   const workspace = page.locator(CARE_WORKSPACE);
   await expect(workspace).toBeVisible();

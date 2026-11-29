@@ -640,8 +640,15 @@
     }
     if (otwarty && otwarty.p === p) zamknijPanel();
     else if (p.parentNode) p.parentNode.removeChild(p);
-    if (typeof w.vildaHandleAdvancedMeasurementRowRemove === 'function') w.vildaHandleAdvancedMeasurementRowRemove(r);
-    else if (r.parentNode) r.parentNode.removeChild(r);
+    if (typeof w.vildaHandleAdvancedMeasurementRowRemove === 'function') {
+      // Odtworzony wiersz może jeszcze nie mieć identyfikatora swojego lustra
+      // w Spożyciu. Natywne parowanie respektuje niezależnie zapisane historie.
+      // Bez niego usunięcie źródła odtwarza ręczny pomiar z pozostawionego lustra.
+      if (!r.dataset.advIntakeSyncId && typeof w.vildaEnsureAdvancedIntakePairing === 'function') {
+        w.vildaEnsureAdvancedIntakePairing();
+      }
+      w.vildaHandleAdvancedMeasurementRowRemove(r);
+    } else if (r.parentNode) r.parentNode.removeChild(r);
     importDoKarty();
     status(zapisanoTekst(NAZWY_RODZAJOW[wynik.punkt.type], wiekTekst(wynik.punkt.ageYears, wynik.punkt.ageMonths)));
     zaplanuj();

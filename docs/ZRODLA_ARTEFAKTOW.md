@@ -2,6 +2,59 @@
 
 Stan na 2026-09-29 (`audyt` `d79d9d8`). Ustalenia z przeglądu pełnej historii `vilda-calc` (`audyt`, `main` i 73 gałęzie) oraz prywatnych repozytoriów właściciela dostępnych przez GitHub (P-ZRODLA, polecenie właściciela 2026-09-29).
 
+## Gabinet jako zwykłe wejście, PR 2
+
+W `vilda_data_import_export.js` producent pierwszego odtworzenia sesji (`Fe`)
+odtwarza pełny formularz i uwzględnia wpisaną w międzyczasie masę lub wzrost.
+Źródłem wpisu jest zaufane zdarzenie pola pomiaru, a źródłem odwzorowania
+poprzedniej wizyty nadal jest jej oryginalna migawka z sejfu. Przed przyjęciem
+zmiany producent sprawdza konto, kartotekę, dokument i aktywny panel wraz
+z uprawnieniem do zapisu. Po zmianie kartoteki dane wczytuje jej własny
+producent. Przykład 62 → 63 kg w dniu urodzin i osobne daty obu zapisów opisuje
+G4 w `docs/clinical/ALGORITHMS.md`.
+
+W `app.js` jawny nasłuch `vilda:dob-restored` należy do głównego kalkulatora.
+Po przyjęciu daty porównuje SDS z wynikiem `calcPercentileStats` dla aktualnych
+pól. Rozbieżność usuwa synchronicznie przez `calculateGrowthAdvanced`, zanim
+można wyeksportować lub zapisać wizytę. Uzupełnienie P-DOB-WYNIK-ODTWORZENIE
+w `docs/clinical/ALGORITHMS.md` zawiera wejścia datowe, wyniki i źródła wieku.
+Przypadki z datą urodzenia i z ręcznie podanym wiekiem są w
+`tests/e2e/compact-start-autocomplete.spec.mjs`.
+
+Prefill danych urodzeniowych w `sga_birth_module.js` korzysta z tego samego
+odczytu kartoteki albo wybranej wizyty co `vilda_perinatal_source.js`. Łatka
+obejmuje wybór źródła w funkcji `de`. Przypadki konta podstawowego, starszego
+zapisu i konfliktu opisuje `tests/unit/zrodla-przejecie-pacjenta.test.mjs`.
+
+Po użyciu „Opisz wynik” w zakładce „Badania” moduł `vilda_lab_history_tab.js`
+przechowuje potwierdzenie w otwartym widoku po zakończeniu `saveReminderOutcome`.
+Przy ponownym odczycie karty `vilda_auth_ui.js` zachowuje ten widok, jeśli kartoteka
+i ustawienia są te same, a sejf nadal zwraca dla tego pacjenta zamknięte zlecenie
+powiązane z dokładnie tym zapisanym wynikiem. `vilda_home_patient_native.js` usuwa
+komunikat przy opuszczeniu „Badań” i zwalnia widok po zmianie pacjenta, wizyty
+lub sesji sejfu. Przebieg zapisu, anulowanie oraz zmianę pacjenta i zakładki
+sprawdza `tests/e2e/oczekujacy-wynik-badania.spec.mjs`. Zmianę w `vilda_auth_ui.js`
+odtwarza warstwa bieżąca opisana w sekcji „Łańcuch dowodowy”.
+
+Przełącznik „Tabela / Wykresy” w `vilda_lab_history_tab.js` mierzy brakujące
+miejsce pod wynikami po przeliczeniu stopki przez `VildaHeaderLayout.refreshNow`
+z `vilda_chrome.js`. Na telefonie krótka tabela chowa w stopce przycisk powrotu
+na górę. Pozycję paska badań i widoczność przycisku po obu przełączeniach
+sprawdza `tests/e2e/mobile-lab-layout-mobile.spec.mjs`.
+
+Odczyt katalogu w `vilda_vault.js` zachowuje nazwę ze starszego nagłówka wizyty
+obok nazwiska z kartoteki. Oba pola służą do prezentacji po odszyfrowaniu.
+Statystyki Bazy otrzymują również identyfikator rewizji oraz informację, czy
+kartoteka zawiera wzrost obojga rodziców i masę urodzeniową. Wartości z kartoteki
+nie są dopisywane do pomiaru z historycznej wizyty.
+Zapisane migawki, kopie i pakiety synchronizacji zachowują swój format.
+Dokładną, odwracalną podmianę w `VaultPatientHeaders` odtwarza
+`tools/visit-header-name-delta.mjs`. Wejście jest przypięte do sejfu z PR 1.
+Po zmianie pliku `node tools/update-clinical-workspace-base.mjs --write`
+wylicza bazę wykorzystywaną przy następnej pracy w `vilda-source`.
+Zmiany widoku Karty w `vilda_auth_ui.js` obejmuje bieżąca warstwa dowodowa
+opisana w dalszej części dokumentu. Skrypt należy wykonać po przeliczeniu wersji.
+
 ## Najważniejsze
 
 - **Artefakty w tym repozytorium są dziś jedynym aktualnym stanem kodu.** Ostatnie wgranie plików zbudowanych poza GitHubem to `ad98909a` (2026-07-29, #22 „Add files via upload”; wcześniej `265e9812`, 2026-07-24, „release: wdrożenie zmian lokalnych z 24.07.2026”). Od tego czasu 59 zminifikowanych plików, które istniały w chwili tego wgrania, zmieniło się tu w 616 commitach, a 6 doszło (5 bibliotek zewnętrznych i `vilda_centile_charts.js`) — tabela niżej.
@@ -3419,6 +3472,12 @@ i instalacji PWA pozostają niezmienione.
 źródłami wykonywanymi bez kompilacji. Wchodzą do tego samego transportu UI;
 nie dodają zasobów do chronionej przestrzeni klinicznej.
 
+Po F5 Baza może przykrywać Przegląd wznawianej wizyty przed pierwszym odczytem karty.
+Wtedy `selectInline` przyjmuje wybraną zakładkę dla bieżącego pacjenta i migawki,
+gdy w danym widoku nadal znajduje się jego początkowy komunikat ładowania.
+Po zamknięciu Bazy zwykły odczyt otwiera tę zakładkę. W zamontowanym edytorze
+decyzję o opuszczeniu zakładki nadal podejmuje jej natywny kontroler.
+
 Adapter odczytuje istniejące API sejfu, modele planów i zapisane prezentacje
 wyników badań. Nie wybiera dzisiejszej normy ani nie interpretuje wyniku
 ponownie. Rozróżnienie wyników Klirensu i notatek wykorzystuje te same natywne
@@ -4137,3 +4196,147 @@ z tym poleceniem. Pilnuje tego także `tests/unit/auth-current-delta.test.mjs`.
 
 Pierwsza warstwa bieżąca (gałąź wydania nowej strony głównej) ma dwie zmiany: numery `?v=` plików
 `lab_units_data.js`, `lab_unit_converter.js` i `vilda_icd10_picker.js` po przeliczeniu wersji względem `audyt`.
+
+## Gabinet — powtórne włączenie trybu wyników i otwarta historia wzrastania
+
+Punktem wyjścia dla tej zmiany jest publiczny `growth-basic-module.js` z rewizji `da087ff0`. Bezpośredni pomiar w Chromium na zapisanej wizycie wykazał, że ponowne zdarzenie `change` kontrolki `resultsModeToggle` wywołuje z `app.js` funkcję `reconcileGrowthHistoryModules('basic')`. W artefakcie jest to ścieżka `Q → J → Me`. Wymieniała sześć natywnych wierszy z identycznymi wartościami, przez co obserwator Gabinetu zamykał otwarty edytor.
+
+Czytelny warunek `basicHistoryAlreadyDisplayed` w tym samym pliku porównuje kolejno wiek w latach i miesiącach, wzrost, masę i przekazany wiek kostny. Niejednoznaczne pomiary z tego samego miesiąca oraz dane z własnym identyfikatorem lub datą przechodzą pełną synchronizację. `Q` przekazuje do `J` zgodę na zachowanie zgodnych wierszy przy uzgadnianiu trybu wyników. Jawne wywołanie `syncBasicGrowthRowsToAdvanced()` zachowuje pełną przebudowę, a obie ścieżki przeliczają kartę zaawansowaną.
+
+Przypadki Gabinetu w `tests/e2e/historia-pomiarow-zwijanie.spec.mjs` odtwarzają powtórne zdarzenie na niezmienionej wizycie oraz zmianę wzrostu z 101,5 do 102,5 cm w historii źródłowej. Sprawdzają trwałość węzłów przy identycznych danych, zamknięcie edytora po rzeczywistej zmianie i niezmieniony zapis wizyty w sejfie.
+
+Na rewizji `90e0682e` monitor GH mógł zapisać punkty, gdy Gabinet czekał jeszcze na włączenie wyników lekarskich. W śladzie z wolniejszego Chromium polecenie `doctorResults()` włączało natywny przełącznik, po czym `reconcileGrowthHistoryModules("basic")` zastępowało 19 wierszy historii zaawansowanej siedmioma ręcznymi pomiarami. Wszystkie 12 punktów pozostawało w module monitora i w tabeli spożycia.
+
+Łatka `basicHistoryWithTherapyRows` uzupełnia tabelę podstawową przed takim uzgodnieniem. Dołącza wyłącznie widoczne w historii zaawansowanej wiersze potwierdzone identyfikatorem, wiekiem, wzrostem i masą w bieżącym module monitora. Ręczny pomiar o tych samych wartościach zachowuje własny wiersz. Odrębne historie z zapisanej wizyty nadal chroni dotychczasowa kontrola źródła. Test `gh-odtworzenie-bez-przebudowy.spec.mjs` sprawdza zapis monitora przed zmianą trybu, zawartość wizyty w sejfie oraz odtworzenie tej wizyty przez Gabinet.
+
+W śladzie wizyty z rewizji `22f606ba` karta podstawowa pokazywała punkty GH
+z wieku 8 lat i 8 lat 6 miesięcy przed ręcznym pomiarem z wieku 9 lat. Karta
+zaawansowana dołączyła oba punkty za pomiarem ręcznym. Ponowne uzgodnienie
+trybu wyników wymieniło te trzy wiersze i zamknęło otwarte okno. W tej
+sytuacji `basicHistoryAlreadyDisplayed` porównuje chronologiczną kartę
+podstawową w dwóch grupach, zachowując kolejność pomiarów ręcznych i kolejność
+punktów GH. Wymaga rozpoznanych, odrębnych identyfikatorów GH oraz zgodności
+wieku i wartości każdego pomiaru. Zachowane wiersze przechowują też swoje
+adnotacje. Przykłady zgodności, zmiany kolejności wewnątrz grupy, powtórzenia
+tego samego pomiaru w obu źródłach i zmiany metadanych sprawdza
+`tests/unit/growth-history-restore-intent.test.mjs`.
+
+## Gabinet, dziennik masy i otwarcie cyklu w DocPro
+
+W plikach `vilda_home_comparison_clinical.js` i `vilda_home_visit_comparison.js` źródłem opisów masy od pacjenta jest `VildaDziennikOtylosci` w `vilda_cykle_leczenia.js`, zgodnie z makietą z 20 listopada 2026 i przypadkiem ST-3. W `gh_therapy_monitor.js` przywrócono opisaną w SK-3 decyzję lekarza przy otwieraniu nowego cyklu z karty pacjenta w samodzielnym DocPro. DocPro osadzony w powłoce korzysta z wybranej wizyty Gabinetu przez tę samą bramkę formularza co zapis. Punktem wyjścia dla obu zmian jest kod publiczny PR 2 w rewizji `6c074aa6`.
+
+W tym samym pliku `vilda_cykle_leczenia.js` funkcja `okno` ustawia początkowy
+fokus formularza „Kontynuacja” na polu daty. Jeżeli w chwili wykonania tego
+zadania lekarz wybrał już pole w otwartym oknie, fokus pozostaje na tym polu.
+Obie kolejności i zapis masy od pacjenta sprawdza `otylosc-dziennik-karta-mobile.spec.mjs`.
+
+### Powiązania pomiarów GH i spożycia w Gabinecie (2026-11-29)
+
+Funkcja `retainManualMeasurementPairs` w wykonywanym bezpośrednio `vilda_advanced_growth.js`
+korzysta z natywnego identyfikatora synchronizacji `ee` oraz porównania pomiaru `Ggh2`.
+Czytelne źródła edytorów to `vilda_home_growth.js` i `vilda_home_tools_intake.js`.
+Przebieg częściowego importu sprawdzają `gh-tozsamosc-parowanie.test.mjs` i `gh-tozsamosc-spozycie.spec.mjs`.
+
+### Historia wzrostu po wyborze „Nowy pomiar”
+
+W `custom-fixes.js` funkcja `newVisit` wywołuje `vildaRehydrateBasicGrowthFromState`
+po skopiowaniu pomiarów poprzedniej wizyty do modelu podstawowej historii wzrastania.
+Funkcja z `growth-basic-module.js` odtwarza wiersze tego edytora. Kolejne powiadomienie
+o zmianie wieku odczytuje z nich archiwalny wzrost i masę także w nowej wizycie
+z pustymi polami bieżącego pomiaru. `tests/e2e/name-fix.spec.mjs` sprawdza to podczas
+potwierdzania czyszczenia formularza po korekcie nazwiska.
+
+### Historia spożycia ze starszego pliku pacjenta
+
+Punktem wyjścia jest `6c074aa6`. W `custom-fixes.js` wywołanie po `publishNewVisitFields()` uwzględnia już odtworzoną historię podczas ustalania stanu nowej wizyty pacjenta zaimportowanego z pliku bez osobnej historii spożycia. W `app.js` nasłuch w `wireAutosyncIntakeWithUserData()` odróżnia edycję wzrostu lub masy w tej wizycie od zmiany osoby, wieku albo płci. Korzysta z istniejącej kontroli sesji, identyfikatora pacjenta i numeru zastosowanego odczytu. W `tests/e2e/legacy-import-intake.spec.mjs` pełny import, ponowne otwarcie, korekta osobnego wiersza i zapis obejmują zarówno 390, jak i 1440 px.
+
+### Wylogowanie z otwartego narzędzia w powłoce
+
+W `vilda_auth_ui.js` punktem odniesienia jest `vildaEndTabSession` z `6c074aa6`. Po wylogowaniu z ramki i usunięciu wspólnej sesji karta przeglądarki zamyka także otwarty sejf powłoki, podczas gdy `VildaFrameSync.resync()` wczytuje ekran logowania. Przypadki w `bezczynnosc-karta-drogi.spec.mjs` i `bezczynnosc-karta.test.mjs` sprawdzają wylogowanie, blokadę po bezczynności i stan otwartych dokumentów.
+
+### Wskaźnik zapisu po powrocie z DocPro
+
+Podstawą porównania w `vilda_save_status_indicator.js` jest sposób zapisu aktualnego pomiaru przez `vilda_data_import_export.js`. Formularz może pokazać aktualny punkt także w tabeli historii. Przy porównaniu ze stanem zapisanym `normalizeStatusInputs` rozpoznaje identyczny wiek, wzrost i masę. Wiersz z odrębną datą, identyfikatorem lub notatką zachowuje własne znaczenie. Przykłady obejmują drugi zapis osobnej wizyty w DocPro oraz zmianę wzrostu lub masy o 0,01.
+
+W `normalizeStatusMeasurementUi` pozycję ręcznego pomiaru w historii zaawansowanej potwierdzają
+kolejność wyświetlonych wierszy oraz odczytane z tego wiersza wiek, wzrost i masa.
+Punkty leczenia GH widoczne wcześniej w tej samej tabeli przesuwają numer jego wiersza.
+Dzięki temu starsza wizyta może zakończyć odtwarzanie i pokazać „Zapisano”.
+Przypadki w `save-status-main-ui-defaults.test.mjs` odróżniają to przesunięcie od błędnego indeksu oraz zmian wieku, wzrostu, masy i kolejności. Błędny indeks lub edycja danych nadal zmienia status.
+
+### Otwieranie wyniku przypisanego do planu opieki
+
+Punktem wejścia w `vilda_auth_ui.js` jest `showPatientCard` z parametrem `focusNoteId`. Odczyt sprawdza zgodność pacjenta, planu i dokumentu w sejfie. Kiedy ponowny odczyt tych samych danych zbiega się z otwieraniem wyniku, `vilda_care_plans.js` zachowuje identyfikator żądanego dokumentu do czasu jego wczytania. Zamontowana sekcja planów odświeża własny magazyn bez ponownego otwierania wizyty. Trwałość treści, powrót do właściwego kroku i brak zmiany zapisów sprawdza `care-plans-offline.spec.mjs` po wyłączeniu serwera.
+
+### PAL i pola przenoszone między dokumentami
+
+W publicznym `vilda_shell.js` funkcja `Sn_homePatient` prowadzi powrót
+do Karty po zapisie z DocPro. Na podstawie potwierdzenia własnego zapisu
+powłoka zachowuje wybór następnego ekranu wykonany w trakcie tego powrotu.
+Funkcja `P` przechodzi do wskazanego ekranu po odtworzeniu wizyty i ponownym
+sprawdzeniu konta. Odrzucony odczyt, zmiana konta lub wybór innej kartoteki
+unieważnia odroczone przejście. Kotwicami zmiany względem `90e0682e` są
+`Sn_homePatient`, jego zakończenie `finish` oraz początek funkcji `P`.
+Przypadek w `tests/e2e/menu-navigation-layout.spec.mjs` zachowuje rzeczywistą
+odpowiedź sejfu z masą 47,2 kg do chwili pojedynczego kliknięcia w DocPro.
+
+Osobną drogą lekarz otwiera Kartę z DocPro, a następnie wybiera „Wróć do:
+DocPro”. W `vilda_home_gabinet.js` funkcja `closePatientCard` pyta powłokę,
+czy trwa odtwarzanie Karty. W takim wypadku `Sn_deferPatientCardReturn`
+w `vilda_shell.js` zachowuje całą czynność powrotu. Przedwczesne zamknięcie
+Karty unieważniało odczyt jej pomiarów. Ten sam przypadek przeglądarkowy
+osobno wstrzymuje odczyt dla obu dróg i sprawdza zgodność pacjenta, wizyty
+oraz migawki po każdym z dwóch przejść. Po odmowie dokończenia odczytu
+powłoka pozostaje na Karcie. Nie przekazuje częściowego formularza do
+modułu. Osobne próby obejmują zastąpienie wyboru, zmianę pacjenta i konta.
+
+Przy „Wstecz” w przeglądarce `Sn_historyEvent` otrzymuje zdarzenie już
+po zmianie adresu. Do końca odczytu zachowuje widoczną Kartę, a następnie
+wyświetla zapisany cel o tym samym adresie i identyfikatorze historii.
+„Dalej” może zastąpić ten zamiar. `Sn_keepChartAddress` po niepowodzeniu
+lub przejęciu odczytu przez inną kartotekę przywraca adres widocznej Karty.
+
+W `vilda_data_import_export.js` punktem wejścia jest końcowe zdarzenie nowej wizyty, gdy formularz ma już wiek pacjenta. Funkcja `restoreNewVisitPlanPal` korzysta z istniejącego kontrolera planu. Jawny wybór lekarza i zachowanie historycznych parametrów życiowych sprawdza `patient-chip-load-origin.spec.mjs`. Odpowiednie zasady i ograniczenie wcześniejszego odtwarzania opcji przy zmianie wieku opisano w `docs/clinical/ALGORITHMS.md`.
+
+Przy nowej wizycie dorosłego formularz może pominąć tabele wzrostu, a kalkulator spożycia później odtworzyć ich treść. `inheritedIntakeForVisit` w `vilda_home_encounter.js` sprawdza bieżącego pacjenta oraz identyfikator nowej wizyty przed zwrotem liczb z jej wizyty źródłowej. Wskaźnik uznaje za automatycznie odtworzony tylko kompletny zestaw takich pomiarów, gdy źródło nie miało osobnej historii spożycia. Daty, własne opisy, inna wartość i korekta ręczna podlegają porównaniu. Przypadki graniczne zawierają `save-status-navigation.test.mjs`, `home-gabinet-adult-vitals.spec.mjs` oraz `legacy-import-intake.spec.mjs`.
+
+### Klirens — otwarta lista wyników wyszukiwania
+
+Czytelne źródło jest zarazem publikowanym plikiem `inline_kalkulator_klirens_02.js`.
+Kotwicą jest `function c(e = "")` bezpośrednio po `activeWorkflowFormula()`.
+Po zmianie wieku funkcja `S()` filtruje dostępne formuły i wywołuje `c("")`,
+żeby odświeżyć opcje `#formulaPicker`. Przy `data-clcr-workflow-ui="1"` listą
+podpowiedzi `#formulaLive` sterują `renderSearchResults` i `closeSearch`
+w `clcr_ui_workflow.js`. W dotychczasowym formularzu podpowiedzi rysuje `c`.
+W `tests/e2e/klirens-ktv.spec.mjs` zdarzenie pola wieku przypada między
+wpisaniem „hemodializ” a wyborem Kt/V z otwartej listy.
+
+
+### Szacowane spożycie energii — odtworzenie bieżącego pomiaru po F5
+
+Źródło wykonawcze `vilda_data_import_export.js` odczytuje parametry bieżącej
+obserwacji z zapisanego `user`, a wyliczoną listę z `intake.history` tej
+samej sesji. Funkcje `sessionIntakeRestoreOptions` i
+`restoredSessionIntakeHistory` wyodrębniają z listy jedną kopię odpowiadającą
+bieżącemu wierszowi. Tabela zachowuje liczność pozostałych obserwacji.
+Odczyt nie modyfikuje źródłowych punktów GH ani zaawansowanej historii
+wzrastania. `VildaDobAge.ageFromDobISO` może obliczyć wiek na bieżącą datę
+podczas rozruchu formularza. W tej operacji identyfikację kopii opieramy
+na wieku zapisanym przy pomiarze. Regułę pokrywają
+`tests/unit/main-session-intake-history.test.mjs` i próba zapisanej
+trajektorii w `tests/e2e/home-workspace-growth.spec.mjs`.
+
+
+### Odtworzenie ręcznego pomiaru poprawionego w Karcie pacjenta
+
+Wspólne funkcje metadanych są w publikowanym `vilda_data_import_export.js`
+przy `sanitizeAdvancedMeasurementEntries`. Rekordy z UID lub datą zachowują
+te pola w tabeli zaawansowanej. Maska obecności opcjonalnych pól pozostaje
+przy wierszu interfejsu i w szkicu tej tabeli. Kalkulator może odczytać
+domyślne wartości techniczne i pozycję wiersza bez dodawania ich do danych
+starszego pomiaru podczas serializacji. `collectAdvancedMeasurements` oraz
+bezpośrednią aktualizację jego modelu zawiera `app.js`. Wspólny szkic
+wierszy pobiera `vilda_persist_runtime.js`, a przebudowę tabeli sterowaną
+historią podstawową wykonuje `growth-basic-module.js`.
+Sprawdzenie zapisu w obu fikcyjnych kartotekach wykonuje
+`tests/e2e/karta-dwie-korekty-historii.spec.mjs`.

@@ -328,6 +328,12 @@
     if (button) { button.setAttribute('aria-expanded', 'false'); if (!force || restoreFocus) button.focus({ preventScroll: true }); }
     return true;
   }
+  function showDraftConflicts() {
+    if (!pubertyDraft || !pubertyDraft.warning || typeof w.vildaPubertyConflictText !== 'function') return;
+    var text = w.vildaPubertyConflictText(pubertyDraft.fields, pubertyDraft.axes);
+    pubertyDraft.warning.textContent = text;
+    pubertyDraft.warning.hidden = !text;
+  }
   function pubertyDraftEvent(event) {
     if (!pubertyDialog || !pubertyDialog.open || !pubertyDialog.contains(event.target)) return;
     // Temporary controls never reach document-level autosave/activity listeners.
@@ -344,6 +350,7 @@
     pubertyDraft.fields[id] = event.target.value;
     pubertyDraft.changedFields[id] = true;
     pubertyDraft.dirty = true;
+    showDraftConflicts();
   }
   function applyPuberty() {
     if (!pubertyDraft || !samePubertyOwner()) { closePuberty(true); return; }
@@ -462,7 +469,13 @@
     var editor = element('div', 'vhome-puberty-assessment'); assessment.appendChild(editor);
     var context = snapshot.context.visitContext;
     var error = element('p', 'vhome-dialog-error'); error.setAttribute('data-puberty-dialog-error', ''); error.setAttribute('role', 'alert');
-    body.append(assessment, error);
+    var warning = element('p', 'vhome-puberty-warning');
+    warning.id = 'vhomePubertyDraftConflicts';
+    warning.hidden = true;
+    warning.setAttribute('role', 'status');
+    pubertyDraft.warning = warning;
+    body.append(assessment, warning, error);
+    showDraftConflicts();
     pubertyDraft.editor = w.VildaPubertyAssessmentUI.mountEditor(editor, {
       idPrefix: 'vhomePubertyDraft', controlType: 'select', sex: function () { return pubertyDraft.sex; },
       read: function () { return pubertyDraft.context; },
@@ -486,6 +499,7 @@
         var view = model.readUser({ pubertyAssessment: raw });
         if (view.status !== 'ready') return { ok: false };
         pubertyDraft.context = view; pubertyDraft.axes[axis] = stage; pubertyDraft.dirty = true;
+        showDraftConflicts();
         return { ok: true };
       }
     });
@@ -508,11 +522,53 @@
     return true;
   }
 
+  // The accepted patient workspace belongs to an unlocked PRO account.
+  // All editions use the same boot flags and Vault format. Keep the native
+  // calculator in place until the account can actually enter the Gabinet.
+  let returningToCalculator = false, originalAccount = null, basicNotice = null;
+  function accountChanged() {
+    const auth = w.VildaAuthUI, vault = w.VildaVault;
+    if (w.__VILDA_HOME_GABINET_PREVIEW__ !== true || w.VildaHomeGabinet?.isAvailable?.()) {
+      returningToCalculator = false;
+      basicNotice?.remove();
+      basicNotice = null;
+      start();
+      return;
+    }
+    if (!started || returningToCalculator || !auth?.isBootReady?.()) return;
+    // A lock displays the account chooser. Wait for an actual destination
+    // before rebuilding the document, including when the same user unlocks.
+    const guest = auth.isGuestMode?.() || w.VildaGuestMode === true;
+    const basic = vault?.isUnlocked?.() && w.VildaProAccess && !w.VildaProAccess.hasAccess();
+    if (!guest && !basic) return;
+    const newAccount = (vault?.getCurrentUser?.()?.userId || null) !== originalAccount;
+    const decision = w.VildaSaveStatusIndicator?.getCurrentDecision?.();
+    const idle = decision?.ready && decision.state === 'hidden' && !currentPatientId() &&
+      !d.querySelector('dialog[open], .vilda-patient-note-editor-overlay') &&
+      !w.VildaDataImportExport?.isSaveUserDataPending?.();
+    if (guest || newAccount || idle) {
+      returningToCalculator = true;
+      w.location.reload();
+      return;
+    }
+    // Expiring an entitlement does not authorize discarding a measurement or
+    // interrupting its save. Let the clinician finish in this same document.
+    if (!basicNotice) {
+      basicNotice = element('p', 'vhome-basic-notice', 'Dostęp PRO wygasł. ');
+      const reopen = element('button', '', 'Otwórz kalkulator podstawowy');
+      reopen.type = 'button';
+      reopen.addEventListener('click', () => w.location.reload());
+      basicNotice.append(reopen);
+      byId('calcForm').before(basicNotice);
+    }
+  }
+
   function start() {
-    if (started) return;
+    if (started || (w.__VILDA_HOME_GABINET_PREVIEW__ === true && !w.VildaHomeGabinet?.isAvailable?.())) return;
     var form = byId('calcForm'), card = d.querySelector('#userSection fieldset.user-card');
     if (!form || !card || !byId('clearAllDataBtn')) return;
     started = true;
+    originalAccount = w.VildaVault?.getCurrentUser?.()?.userId || null;
     setupUnspecifiedSex();
     d.documentElement.classList.add('vilda-home-workspace');
     refreshDeviceLayout();
@@ -603,7 +659,7 @@
     var shortcuts = element('div', 'vhome-data-shortcuts');
     appendExisting(shortcuts, ['tannerToggleBtn']);
     extras.appendChild(shortcuts);
-    appendExisting(extras, ['pubertyAssessmentSummary', 'tannerStageWrap']);
+    appendExisting(extras, ['pubertyAssessmentSummary', 'pubertyConflicts', 'tannerStageWrap']);
     var nativePubertySummary = byId('pubertyAssessmentSummary');
     if (nativePubertySummary) new w.MutationObserver(function () { refreshPubertyShortcut(); })
       .observe(nativePubertySummary, { childList: true, characterData: true, subtree: true });
@@ -646,6 +702,11 @@
   w.VildaHomeWorkspace = Object.freeze({ start: start, refresh: refresh, hasUnspecifiedSex: hasUnspecifiedSex, openPuberty: openPuberty,
     refreshPubertyShortcut: refreshPubertyShortcut, createDialog: createDetailDialog, fitDialog: fitDetailDialog,
     decorateShortcut: decorateShortcut, getDeviceViewportWidth: getDeviceViewportWidth });
-  if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', start, { once: true });
-  else start();
+  if (w.__VILDA_HOME_GABINET_PREVIEW__ === true) {
+    for (const event of ['vilda:auth-boot-settled', 'vilda:auth-hidden', 'vilda:auth-loaded',
+      'vilda:guest-mode-changed', 'vilda:session-changed', 'vilda:user-state-cleared', 'vildaProAccessChanged',
+      'vilda:initial-main-session-restore-settled']) d.addEventListener(event, accountChanged);
+  }
+  if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', accountChanged, { once: true });
+  else accountChanged();
 })(typeof window !== 'undefined' ? window : globalThis);

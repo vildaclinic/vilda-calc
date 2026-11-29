@@ -1,3 +1,4 @@
+import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { expect, test } from '@playwright/test';
 import { createFictionalVault, loadPatient } from '../support/centile-live-fixture.mjs';
 
@@ -6,7 +7,9 @@ test.setTimeout(120_000);
 const CARD = '#remindersInline';
 const TITLE = 'Fikcyjna kontrola przypomnień';
 
-async function open(page) {
+const previousCardTest = test.extend({ baseURL: withPreviousHomeRelease });
+
+async function open(page, { inline = false } = {}) {
   await page.addInitScript(() => {
     const day = new Date().toLocaleDateString('sv');
     localStorage.setItem('vilda-reminders-shown-v1', day + '|' + Date.now());
@@ -20,14 +23,15 @@ async function open(page) {
     })).id);
     return result;
   }, { ids: created.ids, title: TITLE });
-  await expect(page.locator(`${CARD} .vild-rem-row`)).toHaveCount(2);
+  if (inline) await expect(page.locator(`${CARD} .vild-rem-row`)).toHaveCount(2);
   await expect(page.locator('#vildaRemindersBtn')).toHaveAttribute('data-count', '2');
   await page.evaluate(() => {
     const native = window.VildaVault.listPatientNotesDueByDate;
     const state = { fault: false, hold: false, holdSheet: false, calls: [], waiting: [], active: new Set(), paints: 0 };
     window.__reminderTest = state;
-    new MutationObserver(changes => { for (const change of changes) state.paints += [...change.addedNodes].filter(node => node.classList?.contains('vild-rem-card')).length; })
-      .observe(document.getElementById('remindersInline'), { childList: true });
+    const inlineCard = document.getElementById('remindersInline');
+    if (inlineCard) new MutationObserver(changes => { for (const change of changes) state.paints += [...change.addedNodes].filter(node => node.classList?.contains('vild-rem-card')).length; })
+      .observe(inlineCard, { childList: true });
     window.VildaVault.listPatientNotesDueByDate = function (...args) {
       const stack = new Error().stack || '';
       const inline = /\bBr\b/.test(stack);
@@ -54,8 +58,8 @@ async function settle(page) {
   });
 }
 
-test('błąd odczytu nie udaje pustej listy; ponowienie przywraca kartę i licznik', async ({ page }) => {
-  const { notes } = await open(page);
+previousCardTest('błąd odczytu nie udaje pustej listy; ponowienie przywraca kartę i licznik', async ({ page }) => {
+  const { notes } = await open(page, { inline: true });
   await page.evaluate(async () => {
     window.__reminderTest.fault = true;
     await window.VildaAuthUI.renderRemindersInline(document.getElementById('remindersInline'));
@@ -82,8 +86,8 @@ test('błąd odczytu nie udaje pustej listy; ponowienie przywraca kartę i liczn
   await expect(badge).toHaveAttribute('data-state', 'empty');
 });
 
-test('starsza odpowiedź i starszy błąd nie zastępują nowszych przypomnień', async ({ page }) => {
-  await open(page);
+previousCardTest('starsza odpowiedź i starszy błąd nie zastępują nowszych przypomnień', async ({ page }) => {
+  await open(page, { inline: true });
   for (const completion of ['resolve', 'reject']) {
     await page.evaluate(() => {
       const state = window.__reminderTest; state.hold = true; state.waiting = [];
@@ -109,8 +113,8 @@ test('starsza odpowiedź i starszy błąd nie zastępują nowszych przypomnień'
   }
 });
 
-test('jedna akcja wykonania daje jeden odczyt i jedną przebudowę karty', async ({ page }) => {
-  const { notes } = await open(page);
+previousCardTest('jedna akcja wykonania daje jeden odczyt i jedną przebudowę karty', async ({ page }) => {
+  const { notes } = await open(page, { inline: true });
   await page.locator(`${CARD} .vild-rem-row`).filter({ hasText: TITLE + ' 1' }).click();
   await page.evaluate(() => { window.__reminderTest.calls = []; window.__reminderTest.paints = 0; });
   await page.locator('dialog.vb22-modal').getByRole('button', { name: 'Oznacz jako wykonane', exact: true }).click();
@@ -123,8 +127,8 @@ test('jedna akcja wykonania daje jeden odczyt i jedną przebudowę karty', async
   expect(result).toEqual({ reads: 1, paints: 0 }); // B2.2 updates content without remounting the card root.
 });
 
-test('zmiana rozmiaru zachowuje wiersze i nie odczytuje ponownie notatek', async ({ page }) => {
-  await open(page);
+previousCardTest('zmiana rozmiaru zachowuje wiersze i nie odczytuje ponownie notatek', async ({ page }) => {
+  await open(page, { inline: true });
   await page.evaluate(() => { window.__reminderTest.calls = []; window.__reminderTest.paints = 0; });
   for (const width of [1320, 1440, 1280]) { await page.setViewportSize({ width, height: 1000 }); await settle(page); }
   const result = await page.evaluate(() => ({ reads: window.__reminderTest.calls.filter(call => call.inline).length, paints: window.__reminderTest.paints }));
@@ -132,8 +136,8 @@ test('zmiana rozmiaru zachowuje wiersze i nie odczytuje ponownie notatek', async
   await expect(page.locator(`${CARD} .vild-rem-row`)).toHaveCount(2);
 });
 
-test('widoczna siatka zatrzymuje odczyty ukrytej karty; po wyczyszczeniu formularza przypomnienia wracają', async ({ page }) => {
-  const { ids } = await open(page);
+previousCardTest('widoczna siatka zatrzymuje odczyty ukrytej karty; po wyczyszczeniu formularza przypomnienia wracają', async ({ page }) => {
+  const { ids } = await open(page, { inline: true });
   await loadPatient(page, ids.a, 'new');
   await expect(page.locator('svg.vilda-centile-live-preview')).toBeVisible({ timeout: 30_000 });
   await settle(page);

@@ -366,6 +366,18 @@ describe('SGA Reset through the actual DocPro UI persistence controller', () => 
 });
 
 describe('SGA: only explicitly cleared input fields are protected from prefill', () => {
+  it('does not turn a blank weeks replay in the parked DocPro frame into an explicit deletion', async () => {
+    const h = prepared({}, false), fetch = owned(h);
+    h.window.frameElement = { hidden:true, classList:{contains:name => name === 'app-pane'} };
+    const weeks = h.document.getElementById('sgaBirthWeeks');
+    weeks.value = '';
+    weeks.dispatch('change');
+    expect(h.api.captureUiState()).toBeNull();
+    h.window.frameElement.hidden = false;
+    fetch.request(); await fetch.finish();
+    expect(h.api.captureStateReadOnly().weeks).toBe('34');
+  });
+
   it.each([false, true])('keeps manually deleted measurements empty after sync and UI reload (computed=%s)', async computed => {
     const h = prepared({}, computed), fetch = owned(h);
     for (const id of ['sgaBirthWeight', 'sgaBirthLength', 'sgaBirthHead']) {

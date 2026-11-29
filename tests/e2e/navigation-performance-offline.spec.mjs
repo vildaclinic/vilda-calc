@@ -1,3 +1,4 @@
+import { expectOfflineGrowthSummary } from '../support/offline-growth-summary.mjs';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -165,7 +166,7 @@ test('navigation updates real cached assets and preserves the patient through a 
     await expect(installer.locator('#currentSummaryContent .professional-summary-main')).toBeVisible();
     const ids = Object.values(fixture.ids);
     const beforeUpgrade = await captureColdUpgradeRecords(installer, ids);
-    const expected = await clinicalView(installer);
+    const previousPresentation = await clinicalView(installer);
     const userId = await installer.evaluate(() => window.VildaVault.getCurrentUser().userId);
     await installer.evaluate(() => { window.vildaPersistFlushNow({ force: true }); window.VildaVault.lock('manual'); });
     await installer.goto('/tests/fixtures/service-worker-runner.html');
@@ -203,7 +204,7 @@ test('navigation updates real cached assets and preserves the patient through a 
     expect(await owner.evaluate(() => window.VildaVault.getCurrentUser().userId)).toBe(userId);
     await loadPatient(owner, fixture.ids.a, 'restore');
     await czekajNaOdtworzenieSesji(owner);
-    await expect.poll(() => clinicalView(owner)).toEqual(expected);
+    const expected = await expectOfflineGrowthSummary(owner, previousPresentation, clinicalView);
     expect(await page.evaluate(prefix => fetch(prefix + Date.now()).then(() => false, () => true), PROBE)).toBe(true);
 
     owner = await navigate(page, 'docpro', 'DocPro');

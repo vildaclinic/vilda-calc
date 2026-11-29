@@ -102,7 +102,7 @@ function installDebounceObserver() {
   };
 }
 
-export async function openFictionalClearAccount(page, context, { path = '/index.html', width = 1440, shell = false } = {}) {
+export async function openFictionalClearAccount(page, context, { path = '/index.html', width = 1440, shell = false, pro = true } = {}) {
   const network = [];
   await context.route(/https?:\/\/(?:[^/]+\.workers\.dev|sync\.vildasync\.com)(?:\/|$)/, route => {
     const request = route.request(), url = new URL(request.url());
@@ -120,7 +120,7 @@ export async function openFictionalClearAccount(page, context, { path = '/index.
   await page.addInitScript(installDebounceObserver);
   // The existing fictional-account preferences supply consent and DocPro access.
   // No restore/pause/dirty flags or patient/profile data are assigned by this test.
-  await fixturePreferences(page);
+  await fixturePreferences(page, {pro});
   await page.goto('/index.html', { waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(password => window.VildaVault.createUser(password, {
@@ -132,6 +132,7 @@ export async function openFictionalClearAccount(page, context, { path = '/index.
   if (shell) {
     await page.goto(path === '/docpro.html' ? '/app.html#/docpro' : '/app.html#/start', { waitUntil: 'load' });
     owner = await shellFrame(page, path === '/docpro.html' ? 'DocPro' : 'Start');
+    if (path === '/index.html') await readyForPatient(owner);
     await readyClearPage(owner);
   } else if (path !== '/index.html') { await page.goto(path, { waitUntil: 'load' }); await readyClearPage(page); }
   if (path === '/docpro.html') await prepareDocProUserFlow(owner);
@@ -177,17 +178,16 @@ async function waitForShellPanePreload(page) {
 async function loadPatient(frame, patientId, choice = 'new', options = {}) {
   // Arm before the click: the restore event is synchronous, whereas a cached
   // "saved" label can still belong to the initial, incomplete load state.
-  const witness = await frame.evaluateHandle(({ patientId, choice }) => {
+  // In the shell the directory and the native load choice belong to Start.
+  // DocPro subsequently restores the selected owner into its own document.
+  const source = await frame.evaluate(() => window.frameElement?.title === 'DocPro' &&
+    window.parent.VildaShell?.hasHomePatientNavigation()) ? await shellFrame(frame.page(), 'Start') : frame;
+  const witness = await source.evaluateHandle(({ patientId, choice }) => {
     const initialSequence = window.VildaDataImportExport.getApplyLoadedDataSequence();
     if (!Number.isSafeInteger(initialSequence)) throw Error('Missing initial patient-load sequence');
     const type = choice === 'new' ? 'vilda:load-choice-applied' : 'vilda:state-restored';
-    let listener, complete;
-    const dispose = () => {
-      if (listener) document.removeEventListener(type, listener);
-      listener = null;
-    };
-    const promise = new Promise(resolve => { complete = resolve; });
-    listener = event => {
+    const completed = new Set();
+    const listener = event => {
       const detail = event.detail || {};
       const currentPatient = sessionStorage.getItem('vildaCurrentPatientId');
       const sequence = window.VildaDataImportExport.getApplyLoadedDataSequence();
@@ -199,24 +199,27 @@ async function loadPatient(frame, patientId, choice = 'new', options = {}) {
         if (detail.patientId !== undefined && detail.patientId !== patientId) return;
         if (detail.applySequence !== undefined && detail.applySequence !== sequence) return;
       }
-      dispose();
-      complete({ patientId, applySequence: sequence });
+      completed.add(sequence);
     };
     document.addEventListener(type, listener);
-    return { promise, dispose };
+    return { completed, dispose: () => document.removeEventListener(type, listener) };
   }, { patientId, choice });
   try {
     await loadPatientBase(frame, patientId, choice, options);
-    const completed = await witness.evaluate(value => value.promise);
-    await expect.poll(() => frame.evaluate(() => {
+    // Overview loads the patient first. Editing a history item can apply a
+    // second snapshot for the same identity. The final sequence needs its own
+    // real completion event and a settled saved reference.
+    await expect.poll(() => witness.evaluate(value => {
       const decision = window.VildaSaveStatusIndicator.getCurrentDecision();
+      const finalSequence = window.VildaDataImportExport.getApplyLoadedDataSequence();
       return { patientId: sessionStorage.getItem('vildaCurrentPatientId'),
-        applySequence: window.VildaDataImportExport.getApplyLoadedDataSequence(),
-        ready: decision.ready, state: decision.state };
-    })).toEqual({ ...completed, ready: true, state: 'saved' });
+        observed: value.completed.has(finalSequence), ready: decision.ready, state: decision.state };
+    })).toEqual({ patientId, observed: true, ready: true, state: 'saved' });
   } finally {
-    try { await witness.evaluate(value => value.dispose()); }
-    finally { await witness.dispose(); }
+    // Playwright destroys the browser on timeout. Preserve the primary assertion
+    // when the owning document has already gone away.
+    await witness.evaluate(value => value.dispose()).catch(() => {});
+    await witness.dispose().catch(() => {});
   }
 }
 
@@ -442,23 +445,35 @@ export async function fillValidPatient(page, firstName = 'Alicja Wyczyść') {
 
 export async function holdRealSaveReturn(page) {
   await page.evaluate(() => {
-    const vault = window.VildaVault, original = vault.savePatient;
+    const vault = window.VildaVault;
     const probe = window.__clearSaveProbe = { holdNext: true, pending: false, savedId: null, returned: false, receiptFinished: false, clears: 0, actualClears: 0 };
     let release;
     window.addEventListener('vilda:user-state-cleared', () => { probe.clears++; });
-    vault.savePatient = async function (...args) {
-      const held = probe.holdNext;
-      if (held) probe.holdNext = false;
-      const result = await original.apply(vault, args);
-      if (held) {
-        probe.savedId = result.patientId; probe.pending = true;
-        await new Promise(resolve => { release = resolve; });
-        probe.returned = true;
-      }
-      return result;
-    };
+    // A new visit appends, while editing a stored visit versions its original
+    // snapshot. Hold the actual vault result after either write has committed.
+    for (const operation of ['savePatient', 'updateSnapshotPayload']) {
+      const original = vault[operation];
+      vault[operation] = async function (...args) {
+        const held = probe.holdNext;
+        if (held) probe.holdNext = false;
+        const result = await original.apply(this, args);
+        if (held) {
+          probe.savedId = operation === 'savePatient' ? result.patientId : args[0];
+          probe.snapshotId = result.snapshotId || args[1];
+          probe.pending = true;
+          await new Promise(resolve => { release = resolve; });
+          probe.returned = true;
+        }
+        return result;
+      };
+    }
     const importer = window.VildaDataImportExport, receipt = importer.saveUserDataWithReceipt;
     const clear = importer.clearAllData;
+    if (window.VildaHomeGabinet?.isRapidIntake()) {
+      document.addEventListener('vilda:home-encounter-changed', () => {
+        if (probe.returned && document.querySelector('[data-rapid-saved]')) probe.receiptFinished = true;
+      });
+    }
     // Legacy Clear listeners can emit multiple notifications after the adapter's
     // 150 ms deduplication window. Count the real public Clear entry separately.
     importer.clearAllData = function (...args) {

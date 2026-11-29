@@ -1,6 +1,6 @@
 {
   "baseSHA256": "acc666b0348ff4f405f4466aacad3f555ce2b10c47db30d5ccf424b0a9077241",
-  "integratedSHA256": "0bfde9f7653f6231772897d00f89cbbbde70765608608df6b980a33cc33ad43e",
+  "integratedSHA256": "9f2f7b096e840165b6fc204cc439b651260238c75dc955fcfea73fe4e7b327fe",
   "changes": [
     {
       "offset": 116773,
@@ -8,9 +8,134 @@
       "after": "3\",\"lab_unit_converter.js?v=11"
     },
     {
+      "offset": 178347,
+      "before": "",
+      "after": "i.VildaProAccess?.hasAccess?.()!==false&&"
+    },
+    {
+      "offset": 182674,
+      "before": "",
+      "after": " &&\n  (!!homePatientRoute() || (i.VildaVault?.isUnlocked?.() && i.VildaProAccess?.hasAccess?.()))"
+    },
+    {
+      "offset": 183097,
+      "before": "",
+      "after": "      if (typeof i.VildaShell?.captureActiveHomeDocumentationBinding === 'function')\n        return i.VildaShell.captureActiveHomeDocumentationBinding(patientId);\n"
+    },
+    {
+      "offset": 235407,
+      "before": "Remember",
+      "after": "Capture"
+    },
+    {
+      "offset": 235561,
+      "before": "",
+      "after": " null"
+    },
+    {
+      "offset": 235832,
+      "before": "patientsHomeState = { owner: remReadOwner(), state: view.read() }",
+      "after": "return { owner: remReadOwner(), state: view.read() };\n}\nfunction patientsRememberHome() {\n  const saved = patientsCaptureHome();\n  if (saved) patientsHomeState = saved"
+    },
+    {
+      "offset": 381626,
+      "before": "i.__VILDA_HOME_GABINET_PREVIEW__ !== true",
+      "after": "!homePatientRoute()"
+    },
+    {
       "offset": 580007,
       "before": "6",
-      "after": "2"
+      "after": "3"
+    },
+    {
+      "offset": 650468,
+      "before": "",
+      "after": "\n// The result controller owns its save acknowledgement. A background notes read may\n// retain it only for this mounted chart and an outcome still confirmed by its vault.\nif(HomeInline && r?._homeInlineRender && !HomeInlineFocus && !r.labFocusNoteId &&\n   HomeInline.selected === 'lab' && r.activeTab === 'lab' && HomeInline.labView &&\n   HomeInline.shell.firstElementChild === HomeInline.renderedCard) {\n  if(HomeInline.labView.confirmsDescription?.(GdNotatki) && HomeInline.labRecordFingerprint !== null &&\n     HomeInline.labRecordFingerprint === GdOdciskKarty(l,[])) {\n    HomeInline.refreshOtherTabs = 'lab';\n    await HomeInline.labView.refresh();\n    return;\n  }\n}\n// Keep the current reading position across equivalent background reads.\nif(HomeInline && r?._homeInlineRender && HomeInline.selected === r.activeTab &&\n   !HomeInlineFocus && !r.carePlanId && GdOdcisk !== null && HomeInline.notesFingerprint === GdOdcisk &&\n   HomeInline.shell.firstElementChild === HomeInline.renderedCard) {\n  if(r.activeTab === 'notes' || r.activeTab === 'care' && HomeInline.careView) {\n    HomeInline.refreshOtherTabs = true;\n    // Plans have a separate store. The mounted controller rereads it while\n    // retaining the selection and validating the referenced record.\n    if(r.activeTab === 'care') await HomeInline.careView.refresh();\n    return;\n  }\n}\n"
+    },
+    {
+      "offset": 655318,
+      "before": "if(GdTlo&&r&&r.activeTab===\"care\"&&carePatientMount&&typeof carePatientMount.getContext===\"function\"){\n  var CarePosition=carePatientMount",
+      "after": "var CarePositionView = GdTlo && r?.activeTab === \"care\" ? carePatientMount : null;\nif (HomeInline?.selected === \"care\" && !r?.carePlanId && i.VildaHomePatient.ownsInline(HomeInline,t)) {\n  CarePositionView = HomeInline.careView;\n}\nif (CarePositionView) {\n  var CarePosition=CarePositionView"
+    },
+    {
+      "offset": 666290,
+      "before": "",
+      "after": ",HomeInline&&HomeInline.shell"
+    },
+    {
+      "offset": 699434,
+      "before": "",
+      "after": ";if(HomeInline && HomePatientLabView) {\n    HomeInline.labView=HomePatientLabView;\n    HomeInline.labRecordFingerprint=GdOdciskKarty(l,[]);\n  }\n"
+    },
+    {
+      "offset": 702372,
+      "before": "",
+      "after": "  if (HomeInline) HomeInline.careView = CarePatientView;\n"
+    },
+    {
+      "offset": 709470,
+      "before": "",
+      "after": "      if (HomeInline && HomeInline.labView === lab) HomeInline.labView = null;\n      if (HomeInline && HomeInline.careView === care) HomeInline.careView = null;\n"
+    },
+    {
+      "offset": 710092,
+      "before": "",
+      "after": "  HomeInline.notesFingerprint = GdOdcisk;\n  HomeInline.renderedCard = Eo;\n  HomeInline.refreshOtherTabs = false;\n"
+    },
+    {
+      "offset": 788471,
+      "before": "onclick:async function(){var pt=i.VildaFileExport;if(!pt||typeof pt.exportPatient!=\"function\"){try{i.alert(\"Eksport plik\\xF3w niedost\\u0119pny \\u2014 od\\u015Bwie\\u017C stron\\u0119.\")}catch{}return}var kt=s&&s!==\"(bez imienia)\"?String(s):\"\",Ft=kt.trim().split(/\\s+/).filter(Boolean).slice(0,2).map(function(re){return re.charAt(0)}).join(\"\").replace(/ą/gi,\"a\").replace(/ć/gi,\"c\").replace(/ę/gi,\"e\").replace(/ł/gi,\"l\").replace(/ń/gi,\"n\").replace(/ó/gi,\"o\").replace(/ś/gi,\"s\").replace(/ź/gi,\"z\").replace(/ż/gi,\"z\").replace(/[^A-Za-z]/g,\"\").toUpperCase()||\"XX\",Nt=new Date,zt=Nt.getFullYear()+\"-\"+String(Nt.getMonth()+1).padStart(2,\"0\")+\"-\"+String(Nt.getDate()).padStart(2,\"0\"),At=\"wagaiwzrost_pacjent_\"+Ft+\"_\"+zt+\".wiw\",Dt=Mt.textContent;Mt.disabled=!0,Mt.textContent=\"Eksportuj\\u0119\\u2026\";try{var ne=await pt.exportPatient(t,{filename:At}),Jt=ne&&ne.method===\"fsa\"?\"do folderu kopii\":\"do Pobranych\";Mt.textContent=\"\\u2713 Zapisano \"+Jt,setTimeout(function(){try{Mt.textContent=Dt,Mt.disabled=!1}catch{}},2500)}catch(re){Mt.disabled=!1,Mt.textContent=Dt;try{i.alert(re&&re.message?re.message:\"Nie uda\\u0142o si\\u0119 wyeksportowa\\u0107 pacjenta.\")}catch{}}}}):null,Et=e(\"button\",{class:\"ve-del\",type:\"button\",title:\"Usu\\u0144 pacjenta\",\"aria-label\":\"Usu\\u0144 pacjenta\",html:'<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><polyline points=\"3 6 5 6 21 6\"/><path d=\"M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6m5 0V4a2 2 0 0 1 2-2h0a2 2 0 0 1 2 2v2\"/><line x1=\"10\" y1=\"11\" x2=\"10\" y2=\"17\"/><line x1=\"14\" y1=\"11\" x2=\"14\" y2=\"17\"/></svg>',onclick:vt}),Bt=e(\"div\",{class:\"vilda-auth-screen vilda-auth-patient-card vilda-edit2\"},[e(\"h2\",{class:\"vilda-auth-title\",text:\"Edycja pacjenta\"}),e(\"p\",{class:\"ve-sub\",text:homePatientRoute()?\"Dane stałe pacjenta. Wybierz „Rozpocznij nową wizytę”, aby w razie potrzeby wpisać pomiary w zakładce Analiza.\":'Dane sta\\u0142e pacjenta. Pomiary (wzrost, masa, wiek) dodajesz przez \\u201E+ Nowy pomiar\".'}),e(\"div\",{class:\"ve-id\"},[Wt,e(\"div\",{style:\"min-width:0;flex:1;\"},[G,nt]),Et]),g(\"Dane pacjenta\",null,[e(\"div\",{class:\"ve-grid\"},[E('Nazwisko <span class=\"ve-new\">nowe</span>',z),E('Imi\\u0119 <span class=\"ve-new\">nowe</span>',I),E(\"P\\u0142e\\u0107\",U),St])]),g(\"Opiekun / kontakt\",\"opcjonalne\",[e(\"div\",{class:\"ve-grid\"},[E(\"Imi\\u0119 i nazwisko opiekuna\",ot,!0),E(\"Relacja\",J),E(\"Telefon\",gt),E(\"E-mail\",yt,!0)]),e(\"div\",{class:\"ve-hint\",style:\"margin-top:8px;\",text:\"Pod przysz\\u0142\\u0105 komunikacj\\u0119 z pacjentem (przypomnienia o wizytach). Szyfrowane \\u2014 serwer nie widzi.\"})]),g(\"Wzrost rodzic\\xF3w\",\"do MPH\",[e(\"div\",{class:\"ve-grid\"},[E(\"Wzrost matki (cm)\",wt),E(\"Wzrost ojca (cm)\",bt)])]),It,Bp4,DsK,e(\"div\",{class:\"ve-note\"},[e(\"span\",{text:\"\\u2139\\uFE0F\"}),e(\"span\",{text:homePatientRoute()?\"Po wybraniu „Rozpocznij nową wizytę” możesz uzupełnić pomiary w zakładce Analiza. Wcześniejszą wizytę możesz edytować w Historii wizyt. Dane okołoporodowe zasilają moduł SGA i epikryzę. Wiek początku pokwitania i menarche służą do oceny tempa wzrastania.\":'Pomiary (wzrost, masa, wiek) dodajesz przez \\u201E+ Nowy pomiar\"; korekt\\u0119 ostatniego \\u2014 w zak\\u0142adce Historia. Dane oko\\u0142oporodowe zasilaj\\u0105 modu\\u0142 SGA i epikryz\\u0119. Wiek startu pokwitania i menarche zasilaj\\u0105 ocen\\u0119 tempa wzrastania.'})]),Ppf?HomeProfileHistory(Ppf.profile):null,L",
+      "after": "\"aria-describedby\":\"ve-export-scope\",onclick:async function(){var pt=i.VildaFileExport;if(!pt||typeof pt.exportPatient!=\"function\"){try{i.alert(\"Eksport plik\\xF3w niedost\\u0119pny \\u2014 od\\u015Bwie\\u017C stron\\u0119.\")}catch{}return}var kt=s&&s!==\"(bez imienia)\"?String(s):\"\",Ft=kt.trim().split(/\\s+/).filter(Boolean).slice(0,2).map(function(re){return re.charAt(0)}).join(\"\").replace(/ą/gi,\"a\").replace(/ć/gi,\"c\").replace(/ę/gi,\"e\").replace(/ł/gi,\"l\").replace(/ń/gi,\"n\").replace(/ó/gi,\"o\").replace(/ś/gi,\"s\").replace(/ź/gi,\"z\").replace(/ż/gi,\"z\").replace(/[^A-Za-z]/g,\"\").toUpperCase()||\"XX\",Nt=new Date,zt=Nt.getFullYear()+\"-\"+String(Nt.getMonth()+1).padStart(2,\"0\")+\"-\"+String(Nt.getDate()).padStart(2,\"0\"),At=\"wagaiwzrost_pacjent_\"+Ft+\"_\"+zt+\".wiw\",Dt=Mt.textContent;Mt.disabled=!0,Mt.textContent=\"Eksportuj\\u0119\\u2026\";try{var ne=await pt.exportPatient(t,{filename:At}),Jt=ne&&ne.method===\"fsa\"?\"do folderu kopii\":\"do Pobranych\";Mt.textContent=\"\\u2713 Zapisano \"+Jt,setTimeout(function(){try{Mt.textContent=Dt,Mt.disabled=!1}catch{}},2500)}catch(re){Mt.disabled=!1,Mt.textContent=Dt;try{i.alert(re&&re.message?re.message:\"Nie uda\\u0142o si\\u0119 wyeksportowa\\u0107 pacjenta.\")}catch{}}}}):null,Et=e(\"button\",{class:\"ve-del\",type:\"button\",title:\"Usu\\u0144 pacjenta\",\"aria-label\":\"Usu\\u0144 pacjenta\",html:'<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><polyline points=\"3 6 5 6 21 6\"/><path d=\"M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6m5 0V4a2 2 0 0 1 2-2h0a2 2 0 0 1 2 2v2\"/><line x1=\"10\" y1=\"11\" x2=\"10\" y2=\"17\"/><line x1=\"14\" y1=\"11\" x2=\"14\" y2=\"17\"/></svg>',onclick:vt}),Bt=e(\"div\",{class:\"vilda-auth-screen vilda-auth-patient-card vilda-edit2\"},[e(\"h2\",{class:\"vilda-auth-title\",text:\"Edycja pacjenta\"}),e(\"p\",{class:\"ve-sub\",text:homePatientRoute()?\"Dane stałe pacjenta. Wybierz „Rozpocznij nową wizytę”, aby w razie potrzeby wpisać pomiary w zakładce Analiza.\":'Dane sta\\u0142e pacjenta. Pomiary (wzrost, masa, wiek) dodajesz przez \\u201E+ Nowy pomiar\".'}),e(\"div\",{class:\"ve-id\"},[Wt,e(\"div\",{style:\"min-width:0;flex:1;\"},[G,nt]),Et]),g(\"Dane pacjenta\",null,[e(\"div\",{class:\"ve-grid\"},[E('Nazwisko <span class=\"ve-new\">nowe</span>',z),E('Imi\\u0119 <span class=\"ve-new\">nowe</span>',I),E(\"P\\u0142e\\u0107\",U),St])]),g(\"Opiekun / kontakt\",\"opcjonalne\",[e(\"div\",{class:\"ve-grid\"},[E(\"Imi\\u0119 i nazwisko opiekuna\",ot,!0),E(\"Relacja\",J),E(\"Telefon\",gt),E(\"E-mail\",yt,!0)]),e(\"div\",{class:\"ve-hint\",style:\"margin-top:8px;\",text:\"Pod przysz\\u0142\\u0105 komunikacj\\u0119 z pacjentem (przypomnienia o wizytach). Szyfrowane \\u2014 serwer nie widzi.\"})]),g(\"Wzrost rodzic\\xF3w\",\"do MPH\",[e(\"div\",{class:\"ve-grid\"},[E(\"Wzrost matki (cm)\",wt),E(\"Wzrost ojca (cm)\",bt)])]),It,Bp4,DsK,e(\"div\",{class:\"ve-note\"},[e(\"span\",{text:\"\\u2139\\uFE0F\"}),e(\"span\",{text:homePatientRoute()?\"Po wybraniu „Rozpocznij nową wizytę” możesz uzupełnić pomiary w zakładce Analiza. Wcześniejszą wizytę możesz edytować w Historii wizyt. Dane okołoporodowe zasilają moduł SGA i epikryzę. Wiek początku pokwitania i menarche służą do oceny tempa wzrastania.\":'Pomiary (wzrost, masa, wiek) dodajesz przez \\u201E+ Nowy pomiar\"; korekt\\u0119 ostatniego \\u2014 w zak\\u0142adce Historia. Dane oko\\u0142oporodowe zasilaj\\u0105 modu\\u0142 SGA i epikryz\\u0119. Wiek startu pokwitania i menarche zasilaj\\u0105 ocen\\u0119 tempa wzrastania.'})]),Ppf?HomeProfileHistory(Ppf.profile):null,L,Mt?e(\"p\",{id:\"ve-export-scope\",class:\"ve-sub\",text:\"Plik .wiw obejmuje aktywne wizyty. Aby dołączyć wizytę z kosza, przywróć ją przed eksportem.\"}):null"
+    },
+    {
+      "offset": 793633,
+      "before": "er.code===\"PATIENT_DELETED\"",
+      "after": "(er.code===\"PATIENT_DELETED\"||er.code===\"PATIENT_PROFILE_MISSING\")"
+    },
+    {
+      "offset": 921030,
+      "before": "",
+      "after": ",U.visitHeaderName && \"W zapisie wizyty: \" + U.visitHeaderName"
+    },
+    {
+      "offset": 991080,
+      "before": "sync.resync();",
+      "after": "{\n        sync.resync();\n        // Reload is asynchronous. End the host's in-memory session before\n        // any later activity can refresh it while the login page is loading.\n        if(vault.isUnlocked()&&!view.sessionStorage.getItem(\"vilda-vault-session-v2\"))vault.lock(\"sync\");\n      }"
+    },
+    {
+      "offset": 1038960,
+      "before": "typeof i.VildaHomeGabinet?",
+      "after": "i.VildaHomeGabinet?.isAvailable?.() && typeof i.VildaHomeGabinet"
+    },
+    {
+      "offset": 1039325,
+      "before": "",
+      "after": "function capturePatientDirectoryReturn() {\n  const saved = patientsCaptureHome(), pick = le.onPick, options = le.listOptions;\n  if (!saved) return null;\n  return function () {\n    if (!remReadCurrent(saved.owner)) return false;\n    patientsHomeState = saved;\n    Be(pick, options);\n    return true;\n  };\n}\n"
+    },
+    {
+      "offset": 1040729,
+      "before": "",
+      "after": "  const returnToDirectory = local && directory ? capturePatientDirectoryReturn() : null;\n"
+    },
+    {
+      "offset": 1041567,
+      "before": "",
+      "after": "    if (opened && returnToDirectory && current()) route.attachDirectoryReturn?.(patientId, returnToDirectory);\n"
+    },
+    {
+      "offset": 1046466,
+      "before": "",
+      "after": ",inlineHost"
+    },
+    {
+      "offset": 1046631,
+      "before": "if(disposed||!authority||!authority.isCurrent()||Rt!==root||!root||!root.isConnected||Pa!==history)return false;\n      if(phase===\"open\")return !!(sentinel===sentinelCurrent&&card&&card.isConnected&&roo",
+      "after": "// The embedded patient card has its own mounted host and no modal history entry.\n      // A different open modal must never authorize a click on the card beneath it.\n      var host=inlineHost||root;\n      if(disposed||!authority||!authority.isCurrent()||Rt!==root||!host||!host.isConnected||Pa!==history)return false;\n      if(phase===\"open\")return !!(sentinel===sentinelCurrent&&(!inlineHost||!sentinel)&&card&&card.isConnected&&hos"
+    },
+    {
+      "offset": 1047155,
+      "before": "",
+      "after": "inlineHost||"
     }
   ]
 }

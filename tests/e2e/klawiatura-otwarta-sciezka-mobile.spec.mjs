@@ -1,5 +1,7 @@
 import { expect, test } from '../support/test-czas.mjs';
-import { otworzPowloke } from '../support/powloka-przewiniecie.mjs';
+import { prepareGabinet, choosePatient, startAnonymousMeasurement } from '../support/gabinet-patient-fixture.mjs';
+import { openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
+import { otworzPowloke, ustawPozycjePrzedKlawiatura } from '../support/powloka-przewiniecie.mjs';
 
 // P-KLAWIATURA-2 (zgłoszenie właściciela 2026-10-17, po scaleniu P-KLAWIATURA): na iPhonie w PWA
 // ścieżka wiek (lata) → wiek (miesiące) → waga → wzrost, z klawiaturą otwartą CAŁY CZAS, nadal
@@ -30,27 +32,7 @@ async function przygotuj(page) {
   const zgoda = page.locator('#consent-decline');
   if (await zgoda.isVisible()) await zgoda.click();
   await expect(page.locator('#consent-banner')).toBeHidden();
-  // Ramka na 1 px: ios26-ui.js (primeMobileBrowserUiChrome) przesuwa stronę stojącą na samej górze o 1 px.
-  // To przygotowanie PO starcie, przed jakąkolwiek interakcją z klawiaturą. Pod obciążeniem
-  // końcowe kotwiczenie układu zmieniało 1 → 2 px po 109 ms. Ponawiamy wyłącznie ustawienie
-  // pozycji początkowej, aż pozostanie dokładnie na 1 px przez 200 ms i co najmniej 3 klatki.
-  await start.evaluate(() => {
-    window.__e2eKeyboardInitialScroll = { since: performance.now(), frames: 0 };
-    window.scrollTo({ top: 1, left: 0, behavior: 'instant' });
-  });
-  await start.waitForFunction(() => {
-    const probe = window.__e2eKeyboardInitialScroll;
-    if (window.scrollY !== 1) {
-      window.scrollTo({ top: 1, left: 0, behavior: 'instant' });
-      probe.since = performance.now();
-      probe.frames = 0;
-      return false;
-    }
-    probe.frames += 1;
-    return probe.frames >= 3 && performance.now() - probe.since >= 200;
-  }, null, { timeout: 4000 });
-  await expect.poll(() => start.evaluate(() => window.scrollY)).toBe(1);
-  await start.evaluate(() => { delete window.__e2eKeyboardInitialScroll; });
+  await ustawPozycjePrzedKlawiatura(start);
   return start;
 }
 
@@ -278,3 +260,49 @@ test('dziennik diagnostyczny: klucz vilda-dockdiag pokazuje pomiary i decyzje mo
   await dotknij(page, start, 'height');
   await expect(panel).toHaveCount(0);
 });
+
+for (const path of ['Szybka ścieżka', 'Nowa wizyta']) {
+  test('Gabinet: ' + path + ' odsłania wszystkie pomiary przy stale otwartej klawiaturze', async ({ page }) => {
+    test.setTimeout(150_000);
+    await wciecia(page, 59, 34);
+    const { frame } = await prepareGabinet(page);
+    if (path === 'Szybka ścieżka') {
+      await startAnonymousMeasurement(frame);
+    } else {
+      await choosePatient(frame, 'Antoni');
+      await openVisitAnalysis(frame, 'new');
+    }
+    const inputs = [['weight', '40'], ['height', '135']];
+    if (path === 'Szybka ścieżka') inputs.unshift(['age', '9'], ['ageMonths', '3']);
+    else {
+      // The existing patient has a DOB. The age on this visit is derived
+      // from it and these read-only controls cannot open a numeric keyboard.
+      await expect(frame.locator('#age')).toHaveJSProperty('readOnly', true);
+      await expect(frame.locator('#ageMonths')).toHaveJSProperty('readOnly', true);
+      await expect(frame.locator('#age')).not.toHaveValue('');
+    }
+    const firstInput = inputs[0][0];
+    for (const [id, value] of inputs) {
+      const field = frame.locator('#' + id);
+      // Bring a field onto the physical screen before tapping. Keyboard
+      // visibility is asserted separately after the actual focus change.
+      const location = await pole(page, frame, id);
+      if (location.top < 150 || location.bottom > (id === firstInput ? 852 : LINIA)) {
+        await field.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+      }
+      await dotknij(page, frame, id);
+      if (id === firstInput) await ios(page, { klawiatura: KLAWIATURA });
+      await expect.poll(async () => nadKlawiatura(await pole(page, frame, id))).toBe(true);
+      await page.keyboard.press('ControlOrMeta+A');
+      await page.keyboard.type(value);
+      await expect(field).toHaveValue(value);
+      expect(nadKlawiatura(await pole(page, frame, id))).toBe(true);
+    }
+    await frame.evaluate(() => document.activeElement.blur());
+    await ios(page, { klawiatura: 0 });
+    expect(await page.evaluate(() => scrollY)).toBe(0);
+    for (const [id, value] of inputs) {
+      await expect(frame.locator('#' + id)).toHaveValue(value);
+    }
+  });
+}

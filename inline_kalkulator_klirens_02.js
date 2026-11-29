@@ -477,9 +477,12 @@
     return l.find((formula) => formula.id === workflow.state.activeFormulaId) || null;
   }
   function c(e = "") {
-    const r = document.getElementById("formulaPicker"),
-      t = document.getElementById("formulaLive");
-    if (!r || !t) return;
+    const r = document.getElementById("formulaPicker");
+    if (!r) return;
+    // Refresh age-dependent picker options in both interfaces. The workflow
+    // owns its open search list while a clinician is choosing a formula.
+    const t = document.documentElement.dataset.clcrWorkflowUi === "1"
+      ? null : document.getElementById("formulaLive");
     const o = r.value;
     ([...r.options].slice(1).forEach((a) => a.remove()),
       r.querySelectorAll("optgroup").forEach((a) => a.remove()));
@@ -506,7 +509,7 @@
           r.appendChild(w),
           (i = i.concat(s)));
       }),
-      e && i.length)
+      t && e && i.length)
     ) {
       t.style.display = "";
       const a = i
@@ -517,7 +520,10 @@
         )
         .join("");
       clcrSetTrustedMarkup(t, a, "formula live list");
-    } else ((t.style.display = "none"), clcrClearElement(t));
+    } else if (t) {
+      t.style.display = "none";
+      clcrClearElement(t);
+    }
     const active = activeWorkflowFormula();
     if (active && ![...r.options].some((option) => option.value === active.id)) {
       const option = document.createElement("option");

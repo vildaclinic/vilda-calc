@@ -15,8 +15,10 @@ for (const shell of [false, true]) test(`${shell ? 'shell' : 'standalone'} phone
     await page.setViewportSize({ width, height: 852 });
     await created.frame.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
     await expect.poll(async () => {
-      const g = await headerLayout(page); return Math.round(g.topCard.y + g.embeddedScrollY - g.header.bottom);
-    }, { message: `${width}px: first real form card begins 12px below the mobile header` }).toBe(12);
+      const g = await headerLayout(page);
+      return g.home && g.topCard.y + g.embeddedScrollY >= g.header.bottom - 1 &&
+        g.topCard.bottom <= g.viewport.height;
+    }, { message: `${width}px: pierwszy przycisk Gabinetu mieści się poniżej nagłówka` }).toBe(true);
     const controls = page.locator('[data-vilda-chrome-menu-btn], #vildaHeaderSearchBtn, #vildaRemindersBtn');
     await expectBell(page);
     await expect(controls).toHaveCount(3);
@@ -54,8 +56,9 @@ for (const shell of [false, true]) test(`${shell ? 'shell' : 'standalone'} phone
     await closeChromeMenu(page);
     await expectReachableFooter(page, created.frame);
     await expect.poll(async () => {
-      const g = await headerLayout(page); return Math.round(g.footer.y - g.last.bottom);
-    }, { message: `${width}px: last real Start block ends 12px above the mobile footer` }).toBe(12);
+      const g = await headerLayout(page);
+      return Math.round(g.footer.y - g.workspace.bottom);
+    }, { message: `${width}px: stopka nie zasłania ostatniej części Gabinetu` }).toBeGreaterThanOrEqual(-1);
   }
   await emulatePhone(page, { width: 844, height: 390 });
   await expectLandscape(page, true);

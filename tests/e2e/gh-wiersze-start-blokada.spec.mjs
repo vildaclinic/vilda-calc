@@ -1,4 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { readyForPatient } from '../support/centile-live-fixture.mjs';
+import { otworzPomiaryWzrostu, wczytajWizyteWzrostowa } from '../support/gabinet-gh-wzrost.mjs';
 
 // P-GH-BLOKADA (U1, 2026-09-30). Wiersz punktu terapii GH w karcie „Zaawansowane obliczenia wzrostowe”
 // i jego lustro w tabeli „Szacowane spożycie” (strona główna) są projekcją punktu z monitora leczenia GH.
@@ -33,69 +35,21 @@ async function otworz(page) {
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
   await page.reload({ waitUntil: 'load' });
-  await gotowa(page);
 }
 
-async function gotowa(page) {
-  await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
-  await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
-  await page.waitForFunction(() => Boolean(window.VildaProAccess));
-  // Karta wymaga trybu profesjonalnego także po F5. Wymuszenie disabled=false
-  // na przycisku nie spełniało tego warunku: następne update chowało kartę.
-  // Dostęp testowy jak w historia-pomiarow-zwijanie.spec.mjs, bez usługi zewnętrznej.
-  await page.evaluate(() => {
-    window.VildaProAccess.hasAccess = () => true;
-    document.dispatchEvent(new CustomEvent('vildaProAccessChanged', { detail: { plan: 'pro' } }));
-    const tryb = document.getElementById('resultsModeToggle');
-    if (tryb && !tryb.checked) {
-      tryb.checked = true;
-      tryb.dispatchEvent(new Event('change', { bubbles: true }));
-    }
-  });
-}
 
 async function pacjentkaZPunktem(page) {
-  await page.fill('#lastName', 'Probna');
-  await page.fill('#firstName', 'Alicja');
-  await page.evaluate(() => {
-    const set = (id, v) => {
-      const e = document.getElementById(id);
-      e.value = v;
-      e.dispatchEvent(new Event('input', { bubbles: true }));
-      e.dispatchEvent(new Event('change', { bubbles: true }));
-    };
-    set('age', '14'); set('ageMonths', '0'); set('sex', 'F'); set('height', '148.5'); set('weight', '50.5');
-    if (typeof window.update === 'function') window.update();
+  const name = 'Probna Alicja';
+  const measuredAtISO = await page.evaluate(() => new Date().toISOString().slice(0, 10));
+  await wczytajWizyteWzrostowa(page, {
+    name, user: { measuredAtISO, lastName: 'Probna', firstName: 'Alicja', age: 14, ageMonths: 0, sex: 'F', height: 148.5, weight: 50.5 },
+    advanced: { name, data: { name, sex: 'F', currentAgeMonths: 168, currentHeight: 148.5,
+      currentWeight: 50.5, measurements: [{ ageMonths: 132, height: 123.9, weight: 35 }] } },
+    ghTherapyPoints: [PUNKT],
   });
-  await page.waitForSelector('#toggleAdvancedGrowth[data-vilda-advanced-growth-toggle-attached="true"]', { state: 'attached' });
-  await expect(page.locator('#toggleAdvancedGrowth')).toBeEnabled();
-  await page.evaluate(() => {
-    const t = document.getElementById('toggleAdvancedGrowth');
-    const f = document.getElementById('advancedGrowthForm');
-    if (f && getComputedStyle(f).display !== 'none') return;
-    if (t) t.click();
-  });
-  await expect(page.locator('#advancedGrowthForm')).toBeVisible({ timeout: 10000 });
-  await page.waitForSelector('#advMeasurements .measure-row', { state: 'attached', timeout: 10000 });
-  await page.evaluate(() => {
-    const w = document.querySelector('#advMeasurements .measure-row');
-    const set = (sel, v) => {
-      const e = w.querySelector(sel);
-      e.value = v;
-      e.dispatchEvent(new Event('input', { bubbles: true }));
-      e.dispatchEvent(new Event('change', { bubbles: true }));
-    };
-    set('.adv-age-years', '11'); set('.adv-age-months', '0'); set('.adv-height', '123.9'); set('.adv-weight', '35');
-    window.calculateGrowthAdvanced();
-  });
-  // Punkt terapii wchodzi tak, jak wprowadza go monitor leczenia GH.
-  await page.evaluate((p) => {
-    window.VildaPersistence.writeModuleJSON('GH_THERAPY_POINTS', [p], { force: true });
-    window.ghTherapyPoints = [p];
-  }, PUNKT);
-  await page.evaluate(() => window.importTherapyPointsToAdvancedGrowth());
-  await expect(wierszGhKarty(page)).toHaveCount(1);
-  await expect(lustroGh(page)).toHaveCount(1);
+  // The native restore imports the saved therapy point into both histories.
+  await expect(wierszGhKarty(page)).toHaveCount(1, { timeout: 20000 });
+  await expect(lustroGh(page)).toHaveCount(1, { timeout: 20000 });
 }
 
 const wierszGhKarty = (page) => page.locator(`#advMeasurements .measure-row[data-gh-id="${PUNKT.id}"]`);
@@ -124,6 +78,15 @@ test('A: pola i × wiersza punktu GH w karcie zaawansowanej są zablokowane; wie
   test.setTimeout(120_000);
   await otworz(page);
   await pacjentkaZPunktem(page);
+  const dialog = await otworzPomiaryWzrostu(page);
+  const source = await page.locator('#advMeasurements .measure-row').evaluateAll((rows, id) =>
+    rows.findIndex(row => row.getAttribute('data-gh-id') === id), PUNKT.id);
+  const punkt = dialog.locator(`[data-growth-source-index="${source}"]`);
+  const pola = punkt.locator('[data-growth-history-field]');
+  await expect(pola).toHaveCount(5);
+  for (const pole of await pola.all()) await expect(pole).toBeDisabled();
+  await expect(punkt.getByRole('button', { name: 'Usuń pomiar', exact: true })).toBeDisabled();
+  await expect(dialog.getByRole('button', { name: 'Zobacz w DocPro', exact: true })).toBeVisible();
   const gh = wierszGhKarty(page);
   for (const s of POLA_KARTY) await expect(gh.locator(s), s).toBeDisabled();
   await expect(gh.locator('.remove-measure')).toBeDisabled();
@@ -140,6 +103,16 @@ test('B: lustro punktu GH w tabeli spożycia jest tylko do odczytu, × zablokowa
   test.setTimeout(120_000);
   await otworz(page);
   await pacjentkaZPunktem(page);
+  const toggle = page.locator('#vhomeOtherToolsToggle');
+  if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click();
+  await page.locator('[data-home-tool="intake"]').click();
+  const tabela = page.locator('#vhomeToolDialog').frameLocator('iframe[data-home-tool-draft]');
+  const punkt = tabela.locator('.vhome-tool-intake-row').filter({ hasText: 'Pomiar z leczenia GH' });
+  await expect(punkt).toHaveCount(1);
+  const pola = punkt.locator('input');
+  await expect(pola).toHaveCount(4);
+  for (const pole of await pola.all()) await expect(pole).toBeDisabled();
+  await expect(punkt.getByRole('button')).toHaveCount(0);
   const lustro = lustroGh(page);
   for (const s of POLA_TABELI) {
     await expect(lustro.locator(s), s).not.toBeEditable();
@@ -167,7 +140,7 @@ test('C: po F5 karta, lustro w tabeli spożycia i punkt mają ten sam pomiar, a 
   expect(await wartosci(page)).toEqual({ karta: ['139.9', '45'], tabela: ['139.9', '45'], punkt: ['139.9', '45'] });
 
   await page.reload({ waitUntil: 'load' });
-  await gotowa(page);
+  await readyForPatient(page);
   await expect(wierszGhKarty(page)).toHaveCount(1, { timeout: 15000 });
   await expect(lustroGh(page)).toHaveCount(1, { timeout: 15000 });
   expect(await wartosci(page)).toEqual({ karta: ['139.9', '45'], tabela: ['139.9', '45'], punkt: ['139.9', '45'] });
@@ -183,17 +156,37 @@ test('D: wiersz, który przestaje być wierszem punktu, wraca do edycji; ręczne
   test.setTimeout(120_000);
   await otworz(page);
   await pacjentkaZPunktem(page);
-  // Zdjęcie tożsamości punktu z lustra (droga obronna: element wiersza użyty ponownie jako ręczny).
-  await page.evaluate((id) => {
-    const t = document.querySelector(`#intakeMeasurements .measure-row-intake[data-gh-id="${id}"]`);
-    t.setAttribute('data-gh-marker-test', '1');
-    t.removeAttribute('data-gh-id');
-    t.removeAttribute('data-gh-sync');
-  }, PUNKT.id);
-  const byly = page.locator('#intakeMeasurements .measure-row-intake[data-gh-marker-test="1"]');
-  for (const s of POLA_TABELI) await expect(byly.locator(s), s).toBeEditable();
-  await expect(byly.locator('.remove-intake-row')).toBeEnabled();
-  await expect(byly.locator('.intake-ht')).not.toHaveClass(/vild-pole-z-kartoteki/);
+  // U starszego lustra może zabraknąć znaczników mimo zgodności wartości z punktem.
+  // Parowanie rozpoznaje to samo źródło i blokuje ten sam element ponownie.
+  await lustroGh(page).evaluate(row => {
+    row.setAttribute('data-gh-marker-test', '1');
+    row.removeAttribute('data-gh-id');
+    row.removeAttribute('data-gh-sync');
+    window.vildaEnsureAdvancedIntakePairing();
+  });
+  const wiersz = page.locator('#intakeMeasurements [data-gh-marker-test="1"]');
+  await expect(wiersz).toHaveAttribute('data-gh-id', PUNKT.id);
+  for (const s of POLA_TABELI) await expect(wiersz.locator(s), s).toHaveJSProperty('readOnly', true);
+  await expect(wiersz.locator('.remove-intake-row')).toBeDisabled();
+
+  // Odtworzenie innego, ręcznego pomiaru w tym samym elemencie. Kolejne
+  // parowanie z istniejącym punktem GH musi zostawić te wartości i zdjąć blokadę.
+  const pomiarReczny = ['12', '3', '134.2', '39'];
+  await wiersz.evaluate((row, { pola, pomiar }) => {
+    pola.forEach((selektor, i) => { row.querySelector(selektor).value = pomiar[i]; });
+    row.removeAttribute('data-gh-id');
+    row.removeAttribute('data-gh-sync');
+    window.vildaEnsureAdvancedIntakePairing();
+  }, { pola: POLA_TABELI, pomiar: pomiarReczny });
+  await expect(wiersz).not.toHaveAttribute('data-gh-id');
+  for (const [i, s] of POLA_TABELI.entries()) {
+    await expect(wiersz.locator(s), s).toBeEditable();
+    await expect(wiersz.locator(s), s).toHaveValue(pomiarReczny[i]);
+  }
+  await expect(wiersz.locator('.remove-intake-row')).toBeEnabled();
+  await expect(wiersz.locator('.intake-ht')).not.toHaveClass(/vild-pole-z-kartoteki/);
+  await expect(wierszGhKarty(page).locator('.adv-height')).toHaveValue('139.9');
+  await expect(wierszGhKarty(page).locator('.adv-height')).toBeDisabled();
 
   // Usunięcie punktu w pamięci modułu (tak jak robi to monitor) i ponowny import: zostają tylko wiersze ręczne.
   await page.evaluate(() => {
@@ -203,5 +196,6 @@ test('D: wiersz, który przestaje być wierszem punktu, wraca do edycji; ręczne
   await page.evaluate(() => window.importTherapyPointsToAdvancedGrowth());
   await expect(wierszGhKarty(page)).toHaveCount(0);
   const reczny = wierszRecznyKarty(page);
+  await expect(reczny.locator('.adv-height')).toHaveValue('123.9');
   for (const s of POLA_KARTY) await expect(reczny.locator(s), s).toBeEditable();
 });

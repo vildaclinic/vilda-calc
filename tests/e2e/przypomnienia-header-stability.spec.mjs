@@ -1,3 +1,4 @@
+import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { GLOBAL_QUERY, SEARCH_WORKSPACE, queryGlobal, resultFor } from '../support/global-search-fixture.mjs';
 import {
@@ -98,22 +99,25 @@ test('full Reminders keep their real header slots through counts, loading and Se
   await expectNoOverflow(page, workspace);
 });
 
-test('real inline cards stay compact at actual desktop column widths and their plus opens a plan directly', async ({ page }) => {
-  await headerFixture(page);
-  const card = page.locator('#remindersInline .vb22-inline');
-  for (const width of [1024, 1440, 1920]) {
-    await page.setViewportSize({ width, height: 1000 });
-    await expect(card).toBeVisible(); await card.scrollIntoViewIfNeeded();
-    await card.evaluate(() => document.fonts.ready);
-    await selectHeaderTab(card, 'active'); const before = await headerGeometry(card);
-    await expectCompactTodo(card);
-    await selectHeaderTab(card, 'plans'); await expectCompactPlans(card); await expectHeaderGeometry(card, before);
-    await expectDirectNewPlan(page, card);
-    const expanded = page.locator(SEARCH_WORKSPACE);
-    await expect(expanded).toBeVisible();
-    await expanded.getByRole('button', { name: 'Zamknij Przypomnienia', exact: true }).click();
-    await expectHeaderGeometry(card, before);
-    await selectHeaderTab(card, 'search'); await expect(card.locator('.vgs-query')).toBeVisible();
-    await expectHeaderGeometry(card, before); await expectNoOverflow(page, card);
-  }
+test.describe('Nagłówek globalnej karty w poprzedniej wersji', () => {
+  test.use({baseURL: withPreviousHomeRelease});
+  test('real inline cards stay compact at actual desktop column widths and their plus opens a plan directly', async ({ page }) => {
+    await headerFixture(page);
+    const card = page.locator('#remindersInline .vb22-inline');
+    for (const width of [1024, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 1000 });
+      await expect(card).toBeVisible(); await card.scrollIntoViewIfNeeded();
+      await card.evaluate(() => document.fonts.ready);
+      await selectHeaderTab(card, 'active'); const before = await headerGeometry(card);
+      await expectCompactTodo(card);
+      await selectHeaderTab(card, 'plans'); await expectCompactPlans(card); await expectHeaderGeometry(card, before);
+      await expectDirectNewPlan(page, card);
+      const expanded = page.locator(SEARCH_WORKSPACE);
+      await expect(expanded).toBeVisible();
+      await expanded.getByRole('button', { name: 'Zamknij Przypomnienia', exact: true }).click();
+      await expectHeaderGeometry(card, before);
+      await selectHeaderTab(card, 'search'); await expect(card.locator('.vgs-query')).toBeVisible();
+      await expectHeaderGeometry(card, before); await expectNoOverflow(page, card);
+    }
+  });
 });

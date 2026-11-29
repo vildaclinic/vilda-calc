@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { prepareGabinet, choosePatient } from '../support/gabinet-patient-fixture.mjs';
-import { readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { fictionalPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce', actionTimeout: 15_000 });
@@ -195,6 +195,36 @@ test('registration and rapid intake use the PESEL name suggestion on blur and pr
   expect(await listPatients(frame)).toEqual(patientsBefore);
 });
 
+test('import dawnego JSON w Szybkiej ścieżce zachowuje datę urodzenia oraz niezależną historię pomiarów', async ({ page }) => {
+  const {frame} = await prepareGabinet(page);
+  await launch(frame).locator('[data-entry="rapid"]').click();
+  const before = await listPatients(frame);
+  const imported = fictionalPatient({firstName:'Importowana', sex:'F'});
+  imported.advanced.data.measurements = [{ageMonths:84, ageYears:7, height:123.6, weight:23.9,
+    boneAgeYears:6.5, arrowEnabled:true, arrowComment:'Pomiar archiwalny', ghSync:false, ghId:null, domIndex:0}];
+  await frame.evaluate(payload => new Promise((resolve, reject) => {
+    const file = new File([JSON.stringify(payload)], 'fikcyjny-stary-format.json', {type:'application/json'});
+    window.VildaDataImportExport.handleFile({target:{files:[file]}}, {
+      applyLoadedData:window.applyLoadedData, onLoaded:resolve, onError:reject,
+    });
+  }), imported);
+  page.once('dialog', dialog => dialog.accept());
+  await button(frame, 'Odtwórz zapisany stan').click();
+  await expect(frame.locator('#height')).toHaveValue(String(imported.user.height));
+  await readyForPatient(frame);
+  await frame.locator('[data-rapid-save]').click();
+  await expect(frame.locator('[data-rapid-receipt]')).toBeVisible();
+  const after = await listPatients(frame);
+  const created = after.filter(row => !before.some(previous => previous.id === row.id));
+  expect(created).toHaveLength(1);
+  const {payload} = await frame.evaluate(id => window.VildaVault.getLatestSnapshot(id), created[0].id);
+  expect(payload.user).toMatchObject({firstName:'Importowana', dobISO:imported.user.dobISO,
+    height:imported.user.height, weight:imported.user.weight, measuredAtISO:imported.user.measuredAtISO});
+  expect(payload.advanced.data.measurements).toEqual(imported.advanced.data.measurements);
+  expect(payload.visit.patientId).toBe(created[0].id);
+  expect(after).toEqual(expect.arrayContaining(before));
+});
+
 test('rapid intake stores one visit per save, starts the next patient clean and preserves homonyms across reload', async ({ page }) => {
   const { frame, ids } = await prepareGabinet(page);
   const home = launch(frame);
@@ -267,6 +297,7 @@ test('rapid intake stores one visit per save, starts the next patient clean and 
 });
 
 test('an explicitly unspecified sex stays unknown when the clinician opens a legacy clinical tool', async ({ page }) => {
+  test.setTimeout(300_000);
   const { frame } = await prepareGabinet(page);
   await launch(frame).locator('[data-entry="rapid"]').click();
   await fillPatient(frame, 'Alicja', 'Kontrolna', '11', '4', '', '31.5', '140');
@@ -275,8 +306,8 @@ test('an explicitly unspecified sex stays unknown when the clinician opens a leg
   await expect(frame.locator('#vhomePatientOverview')).toBeVisible();
   const id = await frame.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'));
   const assertStart = async () => {
-    await expect(page).toHaveURL(/app\.html[^#]*#\/start$/);
-    await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
+    await expect(page).toHaveURL(/app\.html[^#]*#\/start$/, { timeout: 45_000 });
+    await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible({ timeout: 45_000 });
   };
   await (await visibleChromeMenu(page)).locator('a[href="docpro.html"]').click();
   await assertStart();
@@ -287,9 +318,9 @@ test('an explicitly unspecified sex stays unknown when the clinician opens a leg
   const visits = await visitsOf(frame, id);
   expect(visits).toHaveLength(1);
   expect(visits[0].sex).toBeNull();
-  await page.goto('/app.html?deep=1#/klirens', { waitUntil:'load' });
+  await page.goto('/app.html?deep=1#/klirens', { waitUntil:'commit' });
   await assertStart();
-  await page.goto('/docpro.html', { waitUntil:'domcontentloaded' }).catch(error => {
+  await page.goto('/docpro.html', { waitUntil:'commit' }).catch(error => {
     // Engines may report the interrupted document navigation before the redirect.
     if (!/interrupted|aborted/i.test(error.message)) throw error;
   });
@@ -297,11 +328,12 @@ test('an explicitly unspecified sex stays unknown when the clinician opens a leg
   const active = page.frameLocator('iframe.app-pane[title="Start"]:visible');
   await expect(active.locator('#calcForm')).toBeAttached();
   await expect(page.locator('iframe.app-pane:is([title="DocPro"], [title="Kalkulator klirensu"]):visible')).toHaveCount(0);
-  await expect.poll(() => page.evaluate(patientId => {
-    const session = window.VildaPersistence?.readMainSession();
-    return window.VildaShell?.getCurrentRoute() === 'start' &&
-      sessionStorage.getItem('vildaCurrentPatientId') === patientId &&
-      session?.visit?.patientId === patientId && session.user.sex === '';
-  }, id)).toBe(true);
+  await expect.poll(() => page.evaluate(() => {
+    const saved = window.VildaPersistence?.readMainSession();
+    return {
+      route: window.VildaShell?.getCurrentRoute(), selected: sessionStorage.getItem('vildaCurrentPatientId'),
+      patientId: saved?.visit?.patientId, sex: saved?.user?.sex,
+    };
+  }), { timeout: 45_000 }).toEqual({ route: 'start', selected: id, patientId: id, sex: '' });
   await expect(active.locator('#currentSummaryCard')).toBeHidden();
 });

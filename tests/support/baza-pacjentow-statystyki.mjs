@@ -64,7 +64,7 @@ export const OCZEKIWANE = Object.freeze({
   },
 });
 
-export async function przygotujStatystyki(page) {
+export async function przygotujStatystyki(page, { proOnReload = true } = {}) {
   await page.addInitScript(() => {
     const date = new Date();
     const day = [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
@@ -72,7 +72,14 @@ export async function przygotujStatystyki(page) {
       localStorage.setItem(key, `${day}|${Date.now()}`);
     }
   });
-  const created = await createFictionalVault(page, { shell: true });
+  const created = await createFictionalVault(page, { shell: true, pro: proOnReload });
+  if (!proOnReload) {
+    await created.frame.evaluate(() => {
+      VildaProAccess.__setTokenModeForTest(false);
+      VildaProAccess.setPlan('pro', '2099-12-31T23:59:59.000Z');
+    });
+    await created.frame.waitForFunction(() => window.VildaAuthUI?.isBootReady() && window.VildaProAccess?.hasAccess() === true);
+  }
   const frame = created.frame;
   const ids = await frame.evaluate(async ({ existing }) => {
     const vault = window.VildaVault;

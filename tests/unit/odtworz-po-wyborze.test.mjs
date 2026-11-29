@@ -14,7 +14,10 @@ const korzen = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..
 const ZRODLO = fs.readFileSync(path.join(korzen, 'vilda_data_import_export.js'), 'utf8');
 
 function okno() {
-  const btn = { id: 'restoreStateBtn', style: { display: 'none' }, addEventListener() {}, setAttribute() {} };
+  const attributes = new Map([['aria-hidden','true']]);
+  const btn = { id:'restoreStateBtn', style:{display:'none'}, addEventListener() {},
+    setAttribute(key,value) { attributes.set(key,value); }, removeAttribute(key) { attributes.delete(key); },
+    hasAttribute: key => attributes.has(key) };
   const els = { restoreStateBtn: btn };
   const store = {};
   const win = {
@@ -40,6 +43,7 @@ describe('P-ODTWORZ: po dokonanym wyborze nikt nie pokazuje przycisku „Odtwór
     const { X, btn, store } = okno();
     X.showRestoreButton();
     expect(btn.style.display).toBe('inline-block');
+    expect(btn.hasAttribute('aria-hidden')).toBe(false);
     for (const wybor of ['restore', 'new']) {
       btn.style.display = 'none';
       store.vildaLoadChoiceV1 = wybor;
@@ -86,7 +90,7 @@ describe('P-ODTWORZ: po dokonanym wyborze nikt nie pokazuje przycisku „Odtwór
     // (P-ODTWORZ-WIEK-2: razem z wyborem znika znacznik wizyty zapisanej w tej karcie)
     expect(zr).toContain('if(!a.isSessionRestore)try{r.sessionStorage&&(r.sessionStorage.removeItem("vildaLoadChoiceV1"),r.sessionStorage.removeItem("vildaDobAgeZapisV1"))}catch{}a.isSessionRestore||(g?x("show-restore-button"');
     // strażnik w showRestoreButton i w mostku
-    expect(zr).toContain('if(wyborPoWczytaniu())return;s.style.display="inline-block"');
+    expect(zr).toMatch(/if\(!s\|\|wyborPoWczytaniu\(\)\)return;[^}]*?s\.style\.display="inline-block"/);
     expect(zr).toContain('!(d!=="none"&&wyborPoWczytaniu())&&(i.style.display=d)');
   });
 });

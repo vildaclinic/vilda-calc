@@ -48,7 +48,7 @@ for (const item of [
   { axis: 'P', sex: 'M', path: '/index.html', width: 1440, catchUpDebounce: true },
 ]) {
   test(`Clear protects live ${item.axis}-only input before autosave/status and honors Cancel then Discard (${item.path}, ${item.width}px)`, async ({ page, context }) => {
-    const { owner } = await openFictionalClearAccount(page, context, item);
+    const { owner } = await openFictionalClearAccount(page, context, { ...item, pro: false });
     await openPuberty(owner, item.sex);
     await owner.evaluate(() => window.__clearDebounceProbe.arm());
     await stage(owner, item.axis, 3).click();
@@ -71,7 +71,7 @@ for (const item of [
   { label: 'explicit negative GnRHa only', field: 'pubertyGnrhaStatus', value: 'brak', sex: 'M' },
 ]) {
   test(`Clear protects legacy ${item.label} without anthropometry or detailed assessment`, async ({ page, context }) => {
-    await openFictionalClearAccount(page, context);
+    await openFictionalClearAccount(page, context, { pro: false });
     await openPuberty(page, item.sex, true);
     await page.evaluate(() => window.__clearDebounceProbe.arm());
     if (item.field === 'pubertyGnrhaStatus') {
@@ -98,7 +98,7 @@ for (const item of [
 }
 
 test('Clear does not invent changes for a loaded legacy patient or defaults on Start, DocPro and Klirens', async ({ page, context }) => {
-  await openFictionalClearAccount(page, context);
+  await openFictionalClearAccount(page, context, { pro: false });
   const patientId = await page.evaluate(async () => (await window.VildaVault.savePatient({
     version: 1, name: 'Fikcyjna Legacy Nie Zmieniona', user: { firstName: 'Legacy Nie Zmieniona', lastName: 'Fikcyjna',
       sex: 'F', age: 12, ageMonths: 0, height: 150, weight: 40, tannerStage: '3' },
@@ -143,7 +143,7 @@ test('Clear does not invent changes for a loaded legacy patient or defaults on S
 });
 
 test('restoring the loaded record preserves a saved default PAL through Klirens and Clear', async ({ page, context }) => {
-  await openFictionalClearAccount(page, context);
+  await openFictionalClearAccount(page, context, { pro: false });
   const patientId = await page.evaluate(async () => (await window.VildaVault.savePatient({
     version: 1, name: 'Fikcyjna PAL Odtworzenie',
     user: { firstName: 'PAL Odtworzenie', lastName: 'Fikcyjna', sex: 'F', age: 12, height: 150, weight: 40 },
@@ -182,7 +182,7 @@ test('restoring the loaded record preserves a saved default PAL through Klirens 
 
 for (const existing of [false, true]) {
   test(`Save and Clear awaits its own real durable return and preserves puberty (${existing ? 'existing patient' : 'new patient'})`, async ({ page, context }) => {
-    await openFictionalClearAccount(page, context);
+    await openFictionalClearAccount(page, context, { pro: false });
     if (existing) {
       const id = await page.evaluate(async () => (await window.VildaVault.savePatient({ name: 'Fikcyjna Alicja Wyczyść',
         user: { lastName: 'Fikcyjna', firstName: 'Alicja Wyczyść', sex: 'F', age: 12, height: 150, weight: 40 },
@@ -224,7 +224,7 @@ for (const existing of [false, true]) {
 }
 
 test('a delayed real save return cannot replay Clear after a lock and a different fictional account', async ({ page, context }) => {
-  await openFictionalClearAccount(page, context);
+  await openFictionalClearAccount(page, context, { pro: false });
   await fillValidPatient(page);
   await openPuberty(page, 'F'); await stage(page, 'Th', 3).click();
   await expect.poll(() => page.evaluate(() => window.VildaSaveStatusIndicator.getState())).toBe('new_patient');

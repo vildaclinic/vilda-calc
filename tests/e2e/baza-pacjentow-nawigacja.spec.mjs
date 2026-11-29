@@ -1,3 +1,4 @@
+import { openPatientReminders } from '../support/gabinet-reminders-navigation.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { createFictionalVault, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu, closeChromeMenu } from '../support/chrome-menu-fixture.mjs';
@@ -14,9 +15,10 @@ async function openDatabase(page, frame) {
 
 async function navigationIsAccessible(page, frame) {
   await expect(frame.locator('.pt-home')).toBeVisible();
-  await expect(frame.locator('.vilda-auth-card')).toHaveAttribute('role', 'region');
-  await expect(frame.locator('.vilda-auth-card')).not.toHaveAttribute('aria-modal', 'true');
-  await expect(frame.locator('.vilda-auth-brand')).toBeHidden();
+  const database = frame.locator('.vilda-auth-database');
+  await expect(database.locator('.vilda-auth-card')).toHaveAttribute('role', 'region');
+  await expect(database.locator('.vilda-auth-card')).not.toHaveAttribute('aria-modal', 'true');
+  await expect(database.locator('.vilda-auth-brand')).toBeHidden();
   if (frame === page) {
     await expect(page.locator('#mobileBottomDock')).toBeHidden();
     await expect(page.locator('#scrollTopBtn')).toBeHidden();
@@ -212,9 +214,13 @@ test('Start i ponowne otwarcie zachowują miejsce w Bazie tylko w tej samej odbl
 });
 
 test('desktop: nagłówki formularza pozostają pod Bazą, a pełne Przypomnienia nadal się otwierają', async ({ page }) => {
+  // Each width repeats the full directory, search and patient-card handoff.
+  test.setTimeout(240_000);
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await createFictionalVault(page);
-  const inlineHeader = page.locator('#remindersInline .vb22-head');
+  const {ids} = await createFictionalVault(page);
+  await openPatientReminders(page, ids.a);
+  const inlineHeader = page.locator('#vhomePatientRemindersSlot #remindersInline .vb22-head');
+  await inlineHeader.scrollIntoViewIfNeeded();
   await expect(inlineHeader).toBeVisible();
   const background = page.locator('body > .desktop-layout > .main-content');
   const originalIsolation = await background.evaluate(node => getComputedStyle(node).isolation);
@@ -251,10 +257,15 @@ test('desktop: nagłówki formularza pozostają pod Bazą, a pełne Przypomnieni
     await page.locator('.pt-home').click();
     await expect(page.locator('.vilda-patient-database')).toHaveCount(0);
     await expect.poll(() => background.evaluate(node => getComputedStyle(node).isolation)).toBe(originalIsolation);
-    expect(await inlineHeader.evaluate(node => {
+    // Closing the directory can remount the patient's inline card. Hit-test
+    // the currently mounted header, including its owner, after each return.
+    await expect.poll(() => inlineHeader.evaluate(node => {
       const box = node.getBoundingClientRect();
-      return node.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
-    }), 'po powrocie osadzona karta ponownie jest dostępna').toBe(true);
+      const target = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+      return { patientId: node.closest('#vhomePatientRemindersSlot')?.dataset.homePatientId,
+        accessible: node.isConnected && box.width > 0 && box.height > 0 && node.contains(target) };
+    }), { message: 'po powrocie osadzona karta tego pacjenta ponownie jest dostępna' })
+      .toEqual({ patientId: ids.a, accessible: true });
   }
 });
 

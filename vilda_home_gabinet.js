@@ -6,9 +6,12 @@
   const d = w.document;
   let root, main, header, entryHeader, landing, overview, analysis, picker, historyHost, historyView;
   let account = null, screen = 'start', target = null, section = 'antro';
+  let resumedPatient = null, directoryReturn = null;
   let sequence = 0, selecting = false, frame = 0, pendingNote = null, pendingOfficeRecord = null;
   let rapid = null, rapidHeader, rapidDiagnosisField, entryView = 'launch';
   let registration = null, registrationHost;
+  const rapidDraftKind = 'rapid-draft';
+  let restoringRapid = false;
   let displayedVisit = null, measurementAge = null, pendingPatientAction = null;
   const labels = {history: 'Historia wizyt', overview: 'Przegląd', analysis: 'Analiza'};
   const defaultScrollRestoration = w.history.scrollRestoration;
@@ -106,7 +109,7 @@
   function headerState() {
     const status = w.VildaHomeEncounter.state(target);
     const shell = w.parent?.VildaShell, route = shell?.peekPatientReturnRoute?.();
-    const parentLabel = shell?.routes?.[route]?.title || 'Gabinet';
+    const parentLabel = shell?.routes?.[route]?.title || (directoryReturn ? 'Baza pacjentów' : 'Gabinet');
     const breadcrumb = header.querySelector('[data-start]');
     breadcrumb.querySelector('span').textContent = parentLabel;
     breadcrumb.setAttribute('aria-label', 'Wróć do: ' + parentLabel);
@@ -140,7 +143,9 @@
       caption.innerHTML = icon(action) + '<span>' + actionLabel + '</span>';
     }
     const busy = !!status.busy || selecting;
-    button.disabled = busy;
+    const reason = draft && w.VildaHomeEncounter.manualSaveReason?.(target);
+    button.disabled = busy || Boolean(reason);
+    button.title = reason || '';
     const edit = header.querySelector('[data-edit-visit]');
     const canEdit = readOnly && !!status.snapshotId;
     if (displayedVisit && (displayedVisit.patientId !== target || displayedVisit.visitId !== status.visitId ||
@@ -236,6 +241,13 @@
     const patientView = Object.hasOwn(labels, view);
     // The patient workspace owns restoration when its History entry is released.
     if (defaultScrollRestoration) w.history.scrollRestoration = patientView ? 'manual' : defaultScrollRestoration;
+    // Keep the returning iframe's scroll range while the vault verifies its
+    // owner. An empty loading view can clamp scrollY before Analysis remounts.
+    const previous = main.dataset.vhomeScreen;
+    if (w.frameElement?.matches('iframe.app-pane:not([hidden])') &&
+        ((view === 'loading' && previous === 'analysis') || (previous === 'loading' && view !== previous))) {
+      w.VildaHeaderLayout?.reserveAnalysisScroll?.(view === 'loading');
+    }
     if (view) main.dataset.vhomeScreen = view;
     else delete main.dataset.vhomeScreen;
     renderEntryTrail(view);
@@ -250,7 +262,7 @@
     const nextAccount = access();
     if (account !== nextAccount) {
       sequence++; selecting = false; pendingNote = pendingOfficeRecord = null; dismissHistory(); detach(true); clearRegistration(true); destroyPicker(); clearRapidUI(); entryView = 'launch';
-      target = null; screen = 'start'; section = 'antro'; account = nextAccount;
+      clearDirectoryReturn(true); target = null; screen = 'start'; section = 'antro'; account = nextAccount;
       header.querySelector('h1').textContent = '';
       header.querySelector('.gb-identity-meta').textContent = '';
       header.querySelector('.gb-visit-context').hidden = true;
@@ -263,8 +275,16 @@
       setScreen(null);
       return;
     }
+    if (!rapid && !target && !selecting && !registration && screen === 'start' && entryView === 'launch') resumeRapidDraft();
+    if (resumedPatient) {
+      if (!selecting && !registration && !isRapidIntake() && (!target || target === resumedPatient) &&
+          selected() === resumedPatient && w.VildaHomeEncounter.canSave(resumedPatient)) {
+        target = resumedPatient; screen = 'overview'; section = 'antro';
+      }
+      resumedPatient = null;
+    }
     if (target && !selecting && selected() !== target) {
-      dismissHistory(); detach(true); target = null; screen = 'start';
+      dismissHistory(); detach(true); clearDirectoryReturn(true); target = null; screen = 'start';
     }
     if (pendingPatientAction && (screen !== 'overview' || historyView || !pendingPatientAction.isCurrent())) pendingPatientAction = null;
     root.hidden = false;
@@ -314,11 +334,13 @@
     header.hidden = false; landing.hidden = true; overview.hidden = screen !== 'overview';
     headerState();
     if (screen === 'overview' && !w.VildaHomePatient.isInlineOpen()) {
-      w.VildaHomePatient.openInline(overview, {
-        activeTab: section, workspaceHeader: true,
+      const note = pendingNote?.patientId === target ? pendingNote : null;
+      const opened = w.VildaHomePatient.openInline(overview, {
+        activeTab: section, focusNoteId: note?.id, workspaceHeader: true,
         onClose: closePatientCard,
         onAnalysis: () => { if (showAnalysis()) w.VildaHomeGrowth?.open('analysis'); }
       });
+      if (opened && pendingNote === note) pendingNote = null;
     }
     if (screen === 'overview' && pendingNote && pendingNote.patientId === target &&
         w.VildaHomePatient.focusInlineNote(pendingNote.id)) pendingNote = null;
@@ -333,7 +355,7 @@
   }
   function showStart(view = 'launch') {
     if (!account || !leaveRapidIntake() || !detach(false)) return false;
-    clearRegistration();
+    clearRegistration(); resumedPatient = null; clearDirectoryReturn();
     entryView = view === 'office' ? 'office' : 'launch';
     if (picker) picker.showView(entryView);
     dismissHistory();
@@ -398,10 +420,48 @@
     }
     return true;
   }
+  function clearDirectoryReturn(superseded = false) {
+    const previous = directoryReturn;
+    directoryReturn = null;
+    if (!previous) return;
+    // A different patient or account invalidates the old return destination.
+    // Traversing from this frame would also go Back in the shell's history.
+    if (superseded) previous.history.retire();
+    else previous.history.release();
+  }
+  function attachDirectoryReturn(id, reopen) {
+    if (target !== id || !owns(id) || typeof reopen !== 'function' || w.parent?.VildaShell?.peekPatientReturnRoute?.()) return;
+    clearDirectoryReturn(true);
+    const entry = {reopen};
+    directoryReturn = entry;
+    // Nested note and treatment editors keep their own Back entries above
+    // the chart. Browser Back and the breadcrumb return to the same list.
+    entry.history = w.VildaHomeDialogHistory.create({
+      isOpen: () => directoryReturn === entry && owns(id),
+      requestClose: closePatientCard
+    });
+    entry.history.enter();
+    headerState();
+  }
   function closePatientCard() {
-    if (!showStart('office')) return false;
     const shell = w.parent?.VildaShell;
+    if (shell?.deferPatientCardReturn?.(closePatientCard)) return true;
+    const directory = directoryReturn;
+    if (!showStart('office')) return false;
     if (shell?.peekPatientReturnRoute?.()) shell.returnFromPatientCard();
+    else if (directory) {
+      const closedAt = sequence;
+      const reopen = () => {
+        if (sequence === closedAt && !registration && !isRapidIntake() && !target && screen === 'start' && account === access() &&
+            (!w.frameElement?.classList.contains('app-pane') || shell?.getCurrentRoute() === 'start')) directory.reopen();
+      };
+      // A breadcrumb releases the chart's history entry asynchronously. If the
+      // directory registers its own Back entry first, that traversal closes it.
+      // Browser Back has already reached its destination when it calls us.
+      if (w.history.state?.vildaHomeDialogStack?.tokens?.includes(directory.history.token))
+        w.addEventListener('popstate', () => queueMicrotask(reopen), {capture:true, once:true});
+      else reopen();
+    }
     return true;
   }
   function showAnalysis() {
@@ -489,7 +549,11 @@
     const encounter = w.VildaHomeEncounter.state(id);
     // A restored tab has no authority to present a historical form as the
     // latest visit. A normal directory pick reads the latest record again.
-    const load = !same || encounter.mode === 'browse' || options.restoreLatest === true;
+    // Following a document in the open chart keeps the visit the doctor is
+    // reading. Picking a patient from the directory still reloads the latest.
+    const inChartDocument = !!options.focusNoteId && same && target === id && screen === 'overview'
+      && w.VildaHomePatient.isInlineOpen();
+    const load = !same || options.restoreLatest === true || encounter.mode === 'browse' && !inChartDocument;
     if (load && !detach(false)) return false;
     const generation = ++sequence, vault = w.VildaVault, session = vault.captureSyncOperationSession();
     const current = () => generation === sequence && isCurrent() && account === access();
@@ -502,7 +566,10 @@
       vault.assertSyncOperationSession(session);
       if (!current() || !owns(id)) return false;
       if (!showOverview(key === 'visits' ? 'antro' : key, options.focusNoteId)) return false;
-      if (key === 'visits') return w.VildaHomeEncounter.history(id, patientName());
+      if (key === 'visits' && !w.VildaHomeEncounter.history(id, patientName())) return false;
+      // The new chart supersedes the previous directory return. Traversing
+      // here can consume the shell's newer directory entry instead.
+      clearDirectoryReturn(true);
       return true;
     } catch (_) {
       if (current()) showMessage('Nie udało się otworzyć wizyty. Spróbuj ponownie.');
@@ -512,11 +579,30 @@
     }
   }
   function isRapidIntake() { return screen === 'rapid' && !!rapid; }
-  function hasRapidDraft() { return isRapidIntake() && !rapid.receipt && rapid.dirty; }
+  function hasRapidDraft() {
+    return isRapidIntake() && !rapid.receipt && (rapid.dirty || w.VildaDataImportExport?.isCurrentAnonymousFile?.() === true);
+  }
   function currentRapid(item) {
     if (!item || rapid !== item || screen !== 'rapid' || selected() || account !== access() ||
         w.VildaPanelPacjent?.nieaktualny() || w.frameElement?.classList.contains('app-pane') && w.parent.VildaShell?.getCurrentRoute() !== 'start') return false;
     try { w.VildaVault.assertSyncOperationSession(item.session); return true; } catch (_) { return false; }
+  }
+  function captureRapidClear() {
+    const item = rapid;
+    if (!currentRapid(item) || item.busy || item.receipt || item.diagnosisPending) return null;
+    return {
+      current: () => currentRapid(item),
+      hasDraft: () => currentRapid(item) && hasRapidDraft(),
+      async save() {
+        if (!currentRapid(item) || !await saveRapid(true)) return null;
+        return currentRapid(item) ? item.receipt : null;
+      },
+      clear(receipt) {
+        if (!currentRapid(item) || item.busy || item.diagnosisPending ||
+            (receipt ? item.receipt !== receipt || !receipt.patientId || !receipt.snapshotId : !!item.receipt)) return false;
+        return resetRapidForm(item.session);
+      }
+    };
   }
   function rapidDiagnosis() {
     if (!currentRapid(rapid)) return null;
@@ -533,8 +619,53 @@
     const save = analysis.querySelector('[data-rapid-save]');
     if (save) save.textContent = pending ? 'Ponów zapis rozpoznania' : 'Zapisz pacjenta';
   }
+  async function rememberRapidDraft(item) {
+    if (!currentRapid(item) || !item.dirty || item.receipt || item.diagnosisPending) return;
+    try {
+      const receipt = await w.VildaUiIntents?.prepare(rapidDraftKind, {visitId:item.visit.visitId, diagnosis:item.diagnosis},
+        () => currentRapid(item) && !item.busy && !item.receipt && !item.diagnosisPending);
+      if (receipt?.current()) item.hasResumeIntent = true;
+    } catch (error) {
+      if (currentRapid(item) && error.code !== 'UI_INTENT_SESSION_CHANGED') {
+        showMessage('Nie udało się zabezpieczyć szkicu po odświeżeniu. Zapisz wizytę przed zamknięciem strony.');
+      }
+    }
+  }
+  function openRapidForm(visit, session, dirty, diagnosis) {
+    rapid = {visit, session, busy:false, dirty, hasResumeIntent:dirty, receipt:null, choice:null, diagnosis, diagnosisPending:false};
+    screen = 'rapid'; target = null; pendingNote = null; dismissHistory();
+    for (const id of ['firstName','lastName']) d.getElementById(id).setAttribute('aria-required', 'true');
+  }
+  async function resumeRapidDraft() {
+    const intents = w.VildaUiIntents, raw = intents?.peek(rapidDraftKind);
+    if (!raw || restoringRapid || selected() || w.__vildaPersistRestoring ||
+        w.VildaDataImportExport?.isMainSessionRestorePending()) return;
+    const liveVisit = () => w.VildaVisitContext?.capture(null, {patientId:null, readOnly:true});
+    const visit = liveVisit(), generation = sequence;
+    if (!visit || visit.patientId || visit.origin !== 'explicit') return;
+    const current = () => sequence === generation && account && account === access() && !target && !selected() &&
+      !rapid && !selecting && !registration && screen === 'start' && entryView === 'launch' &&
+      !w.VildaPanelPacjent?.nieaktualny() && liveVisit()?.visitId === visit.visitId &&
+      (!w.frameElement?.classList.contains('app-pane') || w.parent.VildaShell?.getCurrentRoute() === 'start');
+    restoringRapid = true;
+    try {
+      const ticket = await intents.open(rapidDraftKind, raw, current);
+      if (!ticket?.current()) return;
+      if (ticket.value.visitId !== visit.visitId) { ticket.discardExact(); return; }
+      if (!w.VildaICD10Picker) await w.VildaAuthUI.loadICD10Picker?.();
+      if (!ticket.current()) return;
+      openRapidForm(visit, w.VildaVault.captureSyncOperationSession(), true, ticket.value.diagnosis);
+      render();
+      rapidDiagnosisField?.restoreSelection(ticket.value.diagnosis);
+      if (ticket.value.diagnosis) w.VildaDsSource?.draftChanged();
+      w.VildaHomeWorkspace.refresh();
+      d.dispatchEvent(new w.CustomEvent('vilda:home-encounter-changed'));
+    } catch (_) { /* The original form stays parked when its owner cannot be verified. */ }
+    finally { restoringRapid = false; }
+  }
   function clearRapidUI() {
     const hadDiagnosis = !!(rapid?.diagnosis || rapid?.receipt?.referenceCode);
+    if (rapid) w.VildaUiIntents?.clear(rapidDraftKind);
     if (rapid) for (const id of ['firstName','lastName','age','ageMonths','height','weight']) d.getElementById(id)?.setCustomValidity('');
     for (const id of ['firstName','lastName']) d.getElementById(id)?.removeAttribute('aria-required');
     rapid = null;
@@ -578,9 +709,7 @@
     if (!w.VildaDataImportExport.clearAllData() || selected() || w.VildaPanelPacjent?.nieaktualny()) return false;
     clearRapidUI(); w.VildaVault.assertSyncOperationSession(session);
     const visit = w.VildaVisitContext.beginNew({});
-    rapid = {visit, session, busy:false, dirty:false, receipt:null, choice:null, diagnosis:null, diagnosisPending:false};
-    screen = 'rapid'; target = null; pendingNote = null; dismissHistory();
-    for (const id of ['firstName','lastName']) d.getElementById(id).setAttribute('aria-required', 'true');
+    openRapidForm(visit, session, false, null);
     setValue('sex', '');
     w.VildaPolaTozsamosci?.odswiez?.();
     render();
@@ -622,12 +751,18 @@
     button.onclick = action;
     return button;
   }
-  function chooseRapid(item, candidates) {
+  function chooseRapid(item, candidates, waitForChoice) {
     const dialog = d.getElementById('gbRapidMatches');
     dialog.innerHTML = '<h2 id="gbRapidMatchTitle">Pacjent o tym samym imieniu i nazwisku</h2><p>Wybierz kartotekę, do której chcesz dodać wizytę, lub utwórz osobną.</p><div class="gb-match-list"></div><div class="gb-match-actions"></div>';
+    let selected = false, complete;
+    const outcome = waitForChoice ? new Promise(resolve => { complete = resolve; }) : false;
+    if (waitForChoice) dialog.addEventListener('close', () => { if (!selected) complete(false); }, {once:true});
     const choose = choice => {
-      dialog.close();
-      if (currentRapid(item)) { item.choice = choice; saveRapid(); }
+      selected = true; dialog.close();
+      if (!currentRapid(item)) { if (complete) complete(false); return; }
+      item.choice = choice;
+      const saved = saveRapid(waitForChoice);
+      if (complete) complete(saved);
     };
     for (const candidate of candidates) {
       const option = rapidAction(candidate.name, () => choose({patientId:candidate.patientId}));
@@ -640,8 +775,9 @@
     const cancel = rapidAction('Anuluj', () => dialog.close());
     dialog.querySelector('.gb-match-actions').append(cancel, rapidAction('Utwórz osobną kartotekę', () => choose({newPatient:true})));
     dialog.showModal(); cancel.focus();
+    return outcome;
   }
-  async function saveRapid() {
+  async function saveRapid(waitForChoice = false) {
     const item = rapid;
     if (!currentRapid(item) || item.busy || item.receipt ||
         Array.from(d.querySelectorAll('dialog[open], .vug-backdrop, .vilda-auth-patients, .vilda-auth-screen'))
@@ -649,6 +785,13 @@
         !item.diagnosisPending && !validateRapid()) return false;
     if (analysis.contains(d.activeElement)) d.activeElement.blur();
     const choice = item.choice;
+    // A reload during an unacknowledged write must not repeat a first save.
+    const intents = w.VildaUiIntents, hasResumeIntent = item.hasResumeIntent || intents?.peek(rapidDraftKind);
+    if (intents && !intents.clear(rapidDraftKind) && hasResumeIntent) {
+      showMessage('Nie udało się zamknąć szkicu w tej karcie. Zapis nie rozpoczął się. Spróbuj ponownie.');
+      return false;
+    }
+    item.hasResumeIntent = false;
     item.busy = true; analysis.inert = true; renderRapidDiagnosis(); showMessage('');
     let result;
     try {
@@ -662,7 +805,11 @@
       item.busy = false;
       if (rapid === item) { analysis.inert = false; renderRapidDiagnosis(); }
     }
-    if (result.status === 'choose') { item.choice = null; chooseRapid(item, result.candidates); return false; }
+    if (result.status === 'choose') {
+      item.choice = null;
+      rememberRapidDraft(item);
+      return chooseRapid(item, result.candidates, waitForChoice === true);
+    }
     if (result.status === 'mismatch') {
       const candidate = result.candidate;
       if (candidate.dobISO && Number.isFinite(candidate.age)) {
@@ -670,6 +817,7 @@
       }
       if (candidate.sex) setValue('sex', candidate.sex);
       item.choice = {patientId:candidate.patientId,confirmMismatch:true};
+      rememberRapidDraft(item);
       showMessage('Wczytano dane dostępne w kartotece. Sprawdź wyniki i ponownie wybierz „Zapisz pacjenta”.');
       analysis.querySelector('[data-rapid-save]').focus();
       return false;
@@ -715,6 +863,7 @@
           if (!rapid.dirty) {
             rapid.dirty = true; d.dispatchEvent(new w.CustomEvent('vilda:home-encounter-changed'));
           }
+          rememberRapidDraft(rapid);
           w.VildaDsSource?.draftChanged();
         }
       });
@@ -793,7 +942,8 @@
       if (!event.isTrusted) return;
       if (analysis.contains(input) || input.closest?.('.vhome-detail-dialog')) {
         if (!rapid.dirty) {
-          rapid.dirty = true; d.dispatchEvent(new w.CustomEvent('vilda:home-encounter-changed'));
+          rapid.dirty = true; rememberRapidDraft(rapid);
+          d.dispatchEvent(new w.CustomEvent('vilda:home-encounter-changed'));
         }
         if (['firstName','lastName','age','ageMonths','sex','dobInput'].includes(input.id)) rapid.choice = null;
         if (analysis.contains(input) && input.validity?.customError) input.setCustomValidity('');
@@ -892,6 +1042,10 @@
     }
     schedule();
   });
+  d.addEventListener('vilda:home-encounter-resumed', event => {
+    resumedPatient = event.detail?.patientId || null;
+    schedule();
+  });
   d.addEventListener('vilda:auth-hidden', () => clearRegistration(true));
   d.addEventListener('vilda:home-patient-inline-mounted', event => {
     if (event.detail?.patientId !== target || screen !== 'overview' || historyView) return;
@@ -903,12 +1057,16 @@
   ['vilda:auth-boot-settled','vilda:auth-hidden','vilda:session-changed','vilda:auth-loaded','vildaProAccessChanged',
     'vilda:main-session-restored','vilda:initial-main-session-restore-settled','vilda:intake-restore-readiness','vilda:data-applied','vilda:home-patient-inline-ready',
     'vilda:home-encounter-changed','vilda:user-state-cleared','vilda:patient-profile-presentation-ready'].forEach(name => d.addEventListener(name, schedule));
+  ['input','change','vilda:puberty-assessment-changed'].forEach(name => d.addEventListener(name, () => {
+    if (target && w.VildaHomeEncounter.state(target).mode === 'new') schedule();
+  }));
   w.addEventListener('vilda:user-state-cleared', schedule);
   w.addEventListener('pageshow', schedule);
   w.addEventListener('pagehide', () => { dismissHistory(); clearRegistration(true); if (main) setScreen(null); sequence++; selecting = false; detach(true); if (picker) destroyPicker(); });
   w.VildaHomeGabinet = Object.freeze({
-    isRapidIntake, hasRapidDraft, leaveRapidIntake, saveRapid, rapidDiagnosis,
-    capturePatientScreen,
+    isAvailable: () => Boolean(access()),
+    isRapidIntake, hasRapidDraft, leaveRapidIntake, saveRapid, rapidDiagnosis, captureRapidClear,
+    capturePatientScreen, attachDirectoryReturn,
     showStart, showAnalysis, selectPatient, openPatient, prepareLabEntry, visitMeasurementsReadOnly, openVisitHistory, openOverview: (key = 'antro') => showOverview(key),
     openReminders: () => screen !== 'start' && showOverview('reminders'),
     captureVisitBinding: patientId => screen !== 'start' && target === patientId && owns(patientId)

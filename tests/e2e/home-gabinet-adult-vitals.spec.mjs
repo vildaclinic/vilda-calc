@@ -1,15 +1,12 @@
 import { expect, test } from '@playwright/test';
 import { createFictionalVault, fictionalPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { choosePatient } from '../support/gabinet-patient-fixture.mjs';
 
 test.use({serviceWorkers: 'block', reducedMotion: 'reduce'});
 test.setTimeout(180_000);
 
 test('adult analysis projects the native pressure and pulse and opens the same measurement editor', async ({page}) => {
-  await page.addInitScript(() => {
-    window.__VILDA_HOME_WORKSPACE_PREVIEW__ = true;
-    window.__VILDA_HOME_GABINET_PREVIEW__ = true;
-  });
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
     return url.hostname === '127.0.0.1' || ['data:', 'blob:'].includes(url.protocol) ? route.continue() : route.abort();
@@ -49,9 +46,19 @@ test('adult analysis projects the native pressure and pulse and opens the same m
   await expect(inputs.locator('[data-home-tool-field="sbpRaw"]')).toHaveValue('124');
   await expect(inputs.locator('[data-home-tool-field="sbpRaw"]')).not.toBeEditable();
   await dialog.locator('.vhome-dialog-close').click();
-  await header.getByRole('button', {name: 'Nowa wizyta'}).click();
-  await expect(header.getByRole('button', {name: 'Zapisz wizytę', exact: true})).toBeEnabled({timeout: 15_000});
-  await header.getByRole('tab', {name: 'Analiza', exact: true}).click();
+  const visits = () => frame.evaluate(id => window.VildaVault.getPatientVisits(id), patientId);
+  const original = await visits();
+  expect(original).toHaveLength(1);
+  const save = header.getByRole('button', {name:'Zapisz wizytę', exact:true});
+  const startVisit = header.getByRole('button', {name:'Nowa wizyta', exact:true});
+  async function verifyEmptyVisit() {
+    await expect(save).toBeDisabled();
+    await expect(save).toHaveAttribute('title', 'Uzupełnij dane nowej wizyty przed zapisem.');
+    expect(await frame.evaluate(id => window.VildaHomeEncounter.save(id), patientId)).toBe(false);
+  }
+  await openVisitAnalysis(frame, 'new');
+  await verifyEmptyVisit();
+  expect(await visits()).toEqual(original);
   for (const id of ['height', 'weight', 'waistCm', 'hipCm']) {
     await expect(frame.locator('#' + id)).toHaveValue('');
   }
@@ -62,20 +69,28 @@ test('adult analysis projects the native pressure and pulse and opens the same m
   await expect(card).toContainText('17.06.2026');
   await expect(card).toContainText('124/79');
   const visitId = await frame.evaluate(id => window.VildaHomeEncounter.state(id).visitId, patientId);
-  await header.getByRole('button', {name: 'Zapisz wizytę', exact: true}).click();
-  const startVisit = header.getByRole('button', {name: 'Nowa wizyta', exact: true});
-  await expect(startVisit).toBeEnabled({timeout: 15_000});
-  const saved = await frame.evaluate(async id => (await window.VildaVault.getPatientVisits(id)).map(row => ({
-    id: row.visitId, user: row.payload.user,
-  })), patientId);
+  await card.getByRole('button', {name:'Przejrzyj pomiary'}).click();
+  await inputs.getByRole('tab', {name:'Tętno', exact:true}).click();
+  const pulse = inputs.locator('[data-home-tool-field="pulseRaw"]');
+  await expect(pulse).toHaveValue('');
+  await pulse.fill('78');
+  await dialog.locator('.vhome-dialog-apply').click();
+  await expect(card).toContainText('78 ud./min');
+  await expect(save).toBeEnabled();
+  await save.click();
+  await expect(startVisit).toBeEnabled({timeout:15_000});
+  const saved = await visits();
   expect(saved).toHaveLength(2);
-  expect(saved[0].id).toBe(visitId);
-  expect(measures(saved[0].user)).toEqual([null, null, null, null, null]);
-  expect(measures(saved[1].user)).toEqual([165, 64, 82, 95, '2026-06-17']);
+  expect(saved.find(row => row.visitId === original[0].visitId)).toEqual(original[0]);
+  const pulseVisit = saved.find(row => row.visitId === visitId);
+  expect(pulseVisit.payload.adultVitals).toMatchObject({systolic:null, diastolic:null, heartRate:78});
+  expect(measures(pulseVisit.payload.user)).toEqual([null, null, null, null, null]);
+  expect(measures(original[0].payload.user)).toEqual([165, 64, 82, 95, '2026-06-17']);
+  expect(original[0].payload.adultVitals).toMatchObject({systolic:124, diastolic:79, heartRate:76});
 
-  await startVisit.click();
-  await expect(header.getByRole('button', {name: 'Zapisz wizytę', exact: true})).toBeEnabled({timeout: 15_000});
-  await header.getByRole('tab', {name: 'Analiza', exact: true}).click();
+  await openVisitAnalysis(frame, 'new');
+  await verifyEmptyVisit();
+  expect(await visits()).toEqual(saved);
   await card.getByRole('button', {name: 'Przejrzyj pomiary'}).click();
   const systolic = inputs.locator('[data-home-tool-field="sbpRaw"]');
   await expect(systolic).toBeEditable();
@@ -83,4 +98,18 @@ test('adult analysis projects the native pressure and pulse and opens the same m
   await inputs.locator('[data-home-tool-field="dbpRaw"]').fill('');
   await dialog.locator('.vhome-dialog-apply').click();
   await expect(card).toContainText('Niepełny pomiar ciśnienia.');
+  await card.getByRole('button', {name:'Przejrzyj pomiary'}).click();
+  await expect(systolic).toHaveValue('122');
+  await inputs.locator('[data-home-tool-field="dbpRaw"]').fill('78');
+  await dialog.locator('.vhome-dialog-apply').click();
+  await expect(card).toContainText('122/78');
+  const pressureId = await frame.evaluate(id => window.VildaHomeEncounter.state(id).visitId, patientId);
+  await expect(save).toBeEnabled();
+  await save.click();
+  await expect(startVisit).toBeEnabled({timeout:15_000});
+  const final = await visits();
+  expect(final).toHaveLength(3);
+  expect(final.find(row => row.visitId === pressureId).payload.adultVitals)
+    .toMatchObject({systolic:122, diastolic:78, heartRate:null});
+  expect(final.filter(row => row.visitId !== pressureId)).toEqual(saved);
 });

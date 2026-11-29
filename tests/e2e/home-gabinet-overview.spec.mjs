@@ -10,6 +10,13 @@ async function openHistoryFromHeader(header) {
   await header.getByRole('tab', { name: 'Historia wizyt', exact: true }).click();
 }
 
+async function recordTannerGenitalStage(frame, stage) {
+  await frame.locator('#tannerToggleBtn').click();
+  const assessment = frame.getByRole('dialog', { name: 'Dane pokwitaniowe', exact: true });
+  await assessment.locator('[data-puberty-select-axis="G"]').selectOption(String(stage));
+  await assessment.getByRole('button', { name: 'Zastosuj dane pokwitaniowe', exact: true }).click();
+}
+
 async function returnFromHistory(frame, header, name) {
   const tokens = await frame.evaluate(() => window.history.state?.vildaHomeDialogStack?.tokens || []);
   const tab = header.getByRole('tab', { name, exact: true });
@@ -1046,7 +1053,10 @@ test('Edytuj pacjenta saves identity and guardian independently and preserves th
   expect(await records()).toEqual(before);
 
   await header.getByRole('button', { name: 'Nowa wizyta', exact: true }).click();
-  await expect.poll(() => frame.evaluate(id => window.VildaHomeEncounter.state(id).mode, ids.a)).toBe('new');
+  await frame.waitForFunction(id => {
+    const visit = window.VildaHomeEncounter.state(id);
+    return !visit.busy && visit.mode === 'new' && !!visit.visitId && visit.snapshotId === null;
+  }, ids.a);
   expect(await frame.evaluate(() =>
     window.lastLoadedData.guardian.name)).toBe(guardian);
   expect(await frame.evaluate(() =>
@@ -1068,11 +1078,16 @@ test('Edytuj pacjenta saves identity and guardian independently and preserves th
   await expect(detail).toBeVisible();
   await expect(detail.locator('.vhome-dialog-heading').getByText(/12 lat 0 mies\./u)).toBeVisible();
   await expect(detail.locator('dl').filter({ has: frame.locator('dt', { hasText: /^Płeć$/ }) })).toContainText('Chłopiec / mężczyzna');
-  const original = before.visits.find(row => row.visitId === historical.visitId).payload.user;
+  const historicalVisit = before.visits.find(row => row.visitId === historical.visitId);
+  const original = historicalVisit.payload.user;
   expect(original).toMatchObject({ firstName: 'Antoni', age: 12, ageMonths: 0, dobISO: '2013-06-17', sex: 'M' });
   expect(await records()).toEqual(before);
   await detail.getByRole('button', { name: 'Edytuj wizytę', exact: true }).click();
-  await expect.poll(() => frame.evaluate(id => window.VildaHomeEncounter.state(id).mode, ids.a)).toBe('edit');
+  await frame.waitForFunction(({ patientId, visitId, snapshotId, revision }) => {
+    const visit = window.VildaHomeEncounter.state(patientId);
+    return !visit.busy && visit.mode === 'edit' && visit.visitId === visitId
+      && visit.snapshotId === snapshotId && visit.revision === revision;
+  }, { patientId: ids.a, visitId: historical.visitId, snapshotId: historical.snapshotId, revision: historicalVisit.rev });
   await header.getByRole('tab', { name: 'Analiza', exact: true }).click();
   await expect(frame.locator('#height')).toHaveValue('145');
   await expect(frame.locator('#weight')).toHaveValue('35');
@@ -1578,7 +1593,14 @@ test('browsing visit history from Analysis on a phone preserves the open visit a
   await expect(frame.locator('#height')).toBeEditable();
   await expect(frame.locator('#weight')).toBeEditable();
   expect(await savedVisits()).toEqual(archived);
-  await header.getByRole('button', { name: 'Zapisz wizytę', exact: true }).click();
+  const save = header.getByRole('button', { name: 'Zapisz wizytę', exact: true });
+  await expect(save).toBeDisabled();
+  expect(await frame.evaluate(id => window.VildaHomeEncounter.save(id), ids.a)).toBe(false);
+  expect(await savedVisits()).toEqual(archived);
+  await recordTannerGenitalStage(frame, 3);
+  await expect(save).toBeEnabled();
+  expect(await savedVisits()).toEqual(archived);
+  await save.click();
   await expect.poll(() => frame.evaluate(id => window.VildaHomeEncounter.state(id).mode, ids.a)).toBe('browse');
   const saved = await savedVisits();
   expect(saved.snapshots).toHaveLength(archived.snapshots.length + 1);
@@ -1589,6 +1611,7 @@ test('browsing visit history from Analysis on a phone preserves the open visit a
   expect(fresh[0].payload.user.height).toBeNull();
   expect(fresh[0].payload.user.weight).toBeNull();
   expect(fresh[0].payload.user.measuredAtISO ?? null).toBeNull();
+  expect(fresh[0].payload.user.pubertyAssessment.observations.G.stage).toBe(3);
 });
 
 test('a new note in Overview keeps the active encounter and an independent clinical date', async ({ page }) => {
@@ -1808,11 +1831,14 @@ test('mobile DocPro saves its own changed form into the open visit', async ({ pa
   await choosePatient(frame, 'Antoni');
   const header = frame.locator('#vhomeGabinetHeader');
   await header.getByRole('button', { name: 'Nowa wizyta' }).click();
+  const visitId = await (await frame.waitForFunction(id => {
+    const visit = window.VildaHomeEncounter.state(id);
+    return sessionStorage.getItem('vildaCurrentPatientId') === id && !visit.busy && visit.mode === 'new' && visit.visitId;
+  }, ids.a)).jsonValue();
   await expect(header.getByRole('button', { name: 'Zapisz wizytę' })).toBeVisible();
   await header.getByRole('tab', { name: 'Analiza', exact: true }).click();
   await frame.locator('#height').fill('159');
   await frame.locator('#weight').fill('43');
-  const visitId = await frame.evaluate(id => window.VildaHomeEncounter.state(id).visitId, ids.a);
   const before = await frame.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots.map(row => row.snapshotId), ids.a);
   await page.setViewportSize({ width: 390, height: 844 });
   const docpro = await openDocProForVisit(page);
@@ -1837,8 +1863,12 @@ test('DocPro corrects the chosen historical visit and returns to the current pat
     const next = structuredClone(earlier.payload);
     next.visit = window.VildaVisitContext.create({ patientId: id, clinicalDateISO: '2026-10-16' });
     next.user = { ...next.user, measuredAtISO: '2026-10-16', weight: 58, height: 160 };
-    await vault.savePatient(next, { patientId: id, dedup: false });
-    return { snapshotId: earlier.snapshotId, visitId: earlier.visitId, rev: earlier.rev };
+    const receipt = await vault.savePatient(next, { patientId: id, dedup: false });
+    const current = (await vault.getPatient(id)).snapshots.find(row => row.snapshotId === receipt.snapshotId);
+    return {
+      historical: { snapshotId: earlier.snapshotId, visitId: earlier.visitId, rev: earlier.rev },
+      current: { snapshotId: current.snapshotId, visitId: next.visit.visitId, rev: current.rev }
+    };
   }, ids.a);
   await choosePatient(frame, 'Antoni');
   const header = frame.locator('#vhomeGabinetHeader');
@@ -1853,22 +1883,38 @@ test('DocPro corrects the chosen historical visit and returns to the current pat
   const docpro = await openDocProForVisit(page);
   await docpro.locator('#weight').fill('47');
   await docpro.locator('#weight').press('Meta+s');
-  await expect.poll(() => docpro.evaluate(async ({ id, target }) => {
-    const rows = (await window.VildaVault.getPatient(id)).snapshots;
-    const corrected = rows.find(row => row.snapshotId === target.snapshotId);
-    return [rows[0].payload.user.weight, corrected.payload.user.weight, corrected.rev];
-  }, { id: ids.a, target })).toEqual([58, 47, target.rev + 1]);
   await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible({ timeout: 15_000 });
   await expect(frame.locator('#vhomeGabinetOverviewTab')).toHaveAttribute('aria-selected', 'true', { timeout: 15_000 });
   await expect(frame.locator('#weight')).toHaveValue('58', { timeout: 15_000 });
+  const snapshots = await frame.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots.map(row => ({
+    patientId: row.payload.visit.patientId, visitId: row.payload.visit.visitId, snapshotId: row.snapshotId,
+    weight: row.payload.user.weight, rev: row.rev
+  })), ids.a);
+  expect(snapshots).toEqual([
+    { ...target.current, patientId: ids.a, weight: 58 },
+    { ...target.historical, patientId: ids.a, weight: 47, rev: target.historical.rev + 1 }
+  ]);
 });
 
 test('a saved consultation without measurements stays read-only until a new visit is opened', async ({ page }) => {
   const { frame, ids } = await prepare(page);
   await choosePatient(frame, 'Antoni');
   const header = frame.locator('#vhomeGabinetHeader');
+  const snapshots = () => frame.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots, ids.a);
+  const original = await snapshots();
   await header.getByRole('button', { name: 'Nowa wizyta' }).click();
-  await header.getByRole('button', { name: 'Zapisz wizytę' }).click();
+  const save = header.getByRole('button', { name: 'Zapisz wizytę' });
+  await expect(save).toBeDisabled();
+  expect(await frame.evaluate(id => window.VildaHomeEncounter.save(id), ids.a)).toBe(false);
+  expect(await snapshots()).toEqual(original);
+  // A consultation can document a clinical assessment without an anthropometric
+  // measurement. The empty draft becomes manually saveable after acceptance.
+  await header.getByRole('tab', { name: 'Analiza', exact: true }).click();
+  await recordTannerGenitalStage(frame, 3);
+  await expect(frame.locator('#height')).toHaveValue('');
+  await expect(frame.locator('#weight')).toHaveValue('');
+  await expect(save).toBeEnabled();
+  await save.click();
   await expect(header.getByRole('button', { name: 'Nowa wizyta' })).toBeVisible();
   const decision = () => frame.evaluate(() => {
     const state = window.VildaSaveStatusIndicator.getCurrentDecision();
@@ -1877,10 +1923,14 @@ test('a saved consultation without measurements stays read-only until a new visi
   await expect.poll(decision).toBe('saved');
   const persisted = await frame.evaluate(async id => {
     const [latest] = await window.VildaVault.getPatientVisits(id);
-    return { date: latest.clinicalDateISO, measured: latest.payload.user.measuredAtISO || null };
+    return { date: latest.clinicalDateISO, measured: latest.payload.user.measuredAtISO || null, stage: latest.payload.user.pubertyAssessment?.observations.G?.stage };
   }, ids.a);
   expect(persisted.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   expect(persisted.measured).toBeNull();
+  expect(persisted.stage).toBe(3);
+  const afterSave = await snapshots();
+  expect(afterSave).toHaveLength(original.length + 1);
+  expect(afterSave.filter(row => original.some(previous => previous.snapshotId === row.snapshotId))).toEqual(original);
 
   await header.getByRole('tab', { name: 'Analiza', exact: true }).click();
   const weight = frame.locator('#weight');
@@ -2038,7 +2088,10 @@ test('saved Gabinet measurements keep Growth and clinical tools read-only until 
       await header.getByRole('button', { name: 'Opcje', exact: true }).click();
       await header.getByRole('button', { name: /^Edytuj wizytę z / }).click();
     }
-    await expect.poll(() => frame.evaluate(id => window.VildaHomeEncounter.state(id).mode, ids.a)).toBe(mode);
+    // Check the accepted transition in the page; an expensive native restore
+    // can delay protocol round-trips even after the single click was accepted.
+    await frame.waitForFunction(({ id, mode }) => window.VildaHomeEncounter.state(id).mode === mode,
+      { id: ids.a, mode }, { timeout: 0 });
     const activeId = await frame.evaluate(id => window.VildaHomeEncounter.state(id).visitId, ids.a);
     if (mode === 'new') visitId = activeId;
     else expect(activeId).toBe(visitId);

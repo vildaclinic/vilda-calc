@@ -2,15 +2,22 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { applyTreatmentSyncHydrationDelta, restoreTreatmentSyncHydrationBaseline } from '../../tools/treatment-sync-hydration-vault-delta.mjs';
+import { applyVisitHeaderNameDelta, restoreVisitHeaderNameBaseline } from '../../tools/visit-header-name-delta.mjs';
 
 const read = file => readFileSync(new URL('../../' + file, import.meta.url), 'utf8');
-const integrated = read('vilda_vault.js');
+const current = read('vilda_vault.js');
+const integrated = restoreVisitHeaderNameBaseline(current);
 const manifest = JSON.parse(read('runtime/treatment-sync-hydration-v1/manifest.json'));
 const hash = value => createHash('sha256').update(value).digest('hex');
 const native = value => value.slice(value.indexOf('/* BEGIN VILDA CLINICAL WORKSPACE NATIVE V1 */'),
   value.indexOf('/* END VILDA CLINICAL WORKSPACE NATIVE V1 */') + '/* END VILDA CLINICAL WORKSPACE NATIVE V1 */'.length);
 
 describe('treatment sync hydration exact outer Vault layer', () => {
+  it('replays the directory name projection over the unchanged hydration image', () => {
+    expect(applyVisitHeaderNameDelta(integrated)).toBe(current);
+    expect(native(current)).toBe(native(integrated));
+    expect(() => restoreVisitHeaderNameBaseline(current + '\n')).toThrow(/integrated image/);
+  });
   it('replays over the exact reviewed image without changing the sealed native block', () => {
     const base = restoreTreatmentSyncHydrationBaseline(integrated);
     expect(hash(integrated)).toBe(manifest.integratedVaultSHA256);

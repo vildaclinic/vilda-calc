@@ -12,6 +12,62 @@ produkcji), potem osobny PR włączający nowy interfejs. Procedura i uzasadnien
 `GITHUB_WORKFLOW.md`, „Nowa strona główna”. Opisy przyrostów poniżej mówią
 o „podglądzie” w znaczeniu: z włączonymi przełącznikami.
 
+### Informacja o wydaniu PR 2
+
+Po odblokowaniu konta PRO Start prowadzi do Gabinetu, nowego pacjenta,
+Szybkiej ścieżki i Szybkiego obliczenia. Zapisana wizyta otwiera się do
+odczytu. Przycisk „Edytuj wizytę” wskazuje datę edytowanej wizyty. Po odświeżeniu
+rozpoczętej korekty wiek odnosi się do dnia zapisanego pomiaru.
+Pierwsze otwarcie dawnej kartoteki odczytuje stałe dane z najnowszej klinicznie
+wizyty. Edycja kartoteki zapisuje osobną rewizję.
+
+Przy pierwszej wizycie lekarz wybiera pacjenta w Gabinecie albo zakłada
+kartotekę przez „Nowy pacjent”. W kartotece wybiera „Nowa wizyta”, wprowadza
+dane i wybiera „Zapisz wizytę”. Do zapisu w odblokowanym sejfie wraca przez
+zakładkę „Historia wizyt” i przycisk „Otwórz podgląd wizyty”.
+
+Nowa wizyta otwarta z DocPro ma puste pola bieżącego ciśnienia, tętna, oddechów i temperatury.
+Poprzednie pomiary są dostępne w zapisanej wizycie. Jawnie wybrany przez lekarza PAL
+pozostaje ustawieniem planu, jeżeli odpowiada wiekowi w nowej wizycie.
+Przy starszym pliku pacjenta Gabinet odtwarza wcześniejsze pomiary do historii spożycia.
+Lekarz może sprawdzić i skorygować taki pomiar przed zapisem nowej wizyty.
+
+Przejście z nowej wizyty do „Jednostek lab.” po raz pierwszy zapisuje tę
+wizytę z danymi wprowadzonymi do tej chwili. Dzięki temu lekarz może przypiąć
+wynik laboratoryjny do konkretnej wizyty, również gdy ma ona tę samą datę co
+inna wizyta pacjenta. Samo otwarcie przelicznika nie przypina wyniku badania.
+
+Na koncie podstawowym i bez zalogowania Start otwiera dotychczasowy kalkulator.
+Jeśli dostęp PRO wygaśnie w trakcie wpisywania pomiaru, aplikacja zachowa
+wpisane wartości na ekranie. Lekarz sam wybierze moment przejścia do kalkulatora
+podstawowego.
+
+W Karcie pacjenta dzwonek otwiera przypomnienia wybranej osoby. Na ekranie
+Gabinetu i w Bazie pacjentów otwiera przypomnienia całego konta. Przycisk
+„Szukaj” w nagłówku pozwala przeszukać wszystkie kartoteki również podczas
+przeglądania pojedynczej osoby.
+
+Jeśli lekarz korzysta z kilku urządzeń, na każdym przyjmuje aktualizację
+przez baner. W okresie przejściowym starsza aplikacja pokazuje nazwisko
+z zapisu wizyty. Gabinet wyświetla aktualną kartotekę, a przy różnicy
+umożliwia wyszukanie również po nazwisku z wizyty. Lekarz może porównać
+dane przed rozpoczęciem kolejnej wizyty. Kopia konta i plik pacjenta
+`.wiw` obejmują aktywne wizyty. Wizytę z kosza trzeba najpierw przywrócić.
+
+Wycofanie odbywa się przez opublikowanie poprzedniego widoku z PR 1 jako
+aktualizacji. Lekarz przyjmuje ją z banera na tym samym urządzeniu i odblokowuje
+dotychczasowy sejf. Aktywne wizyty i ich dokumenty pozostają w kartotece.
+Po ponownej aktualizacji do Gabinetu lekarz może przywrócić wizytę z kosza
+wraz z jej dokumentami i rewizjami.
+
+W próbie między wydaniami 1.1.598 i 1.1.599 sprawdzono dwa urządzenia
+z fikcyjnym kontem. W obu kierunkach aktywne wizyty, ich dokumenty i rewizje
+kartoteki zachowały identyfikatory po synchronizacji, przeniesieniu pliku
+pacjenta oraz odtworzeniu kopii konta. W Chromium i WebKit osobno sprawdzono
+przyjęcie aktualizacji przez baner, otwarcie Gabinetu bez dostępu do serwera
+i wycofanie aktualizacji w tej samej przeglądarce. Po każdym kroku odczytano
+zapisy obu fikcyjnych pacjentów.
+
 ## Ustalony kierunek
 
 - Góra kontenera: wariant **Karta wizyty**; formularz **Dwie kolumny**.

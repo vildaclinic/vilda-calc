@@ -565,7 +565,8 @@ html.vilda-home-workspace #vhomeGrowthDialog .vhome-a2-metric-trigger {
 #vhomeGrowthDialog .vhome-a2-growth-periods th { width: 50%; }
 #vhomeGrowthDialog .vhome-a2-growth-periods :is(th, td):last-child { text-align: end !important; font-variant-numeric: tabular-nums; }
 @media (max-width: 600px) {
-  #vhomeGrowthDialog .vhome-a2-analysis > .vtap-meta { display: none; }
+  #vhomeGrowthDialog .vhome-a2-analysis > .vtap-meta:not(:has([data-reduction-course])),
+  #vhomeGrowthDialog .vhome-a2-analysis > .vtap-meta > :not([data-reduction-course]) { display: none; }
   #vhomeGrowthDialog .vhome-a2-context-slots:has(> .vhome-a2-growth-tempo + .vhome-a2-growth-family) { grid-template-columns: minmax(0, 1fr); }
   #vhomeGrowthDialog .vhome-a2-growth-tempo:has(+ .vhome-a2-growth-family) { padding-inline-end: 0; }
   #vhomeGrowthDialog .vhome-a2-growth-tempo + .vhome-a2-growth-family { padding-inline-start: 0; border-inline-start: 0; }

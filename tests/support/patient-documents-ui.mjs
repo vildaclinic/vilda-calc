@@ -26,8 +26,25 @@ export async function closePatientDocuments(page) {
   await expect(page.locator(DOCUMENTS_DIALOG)).toBeHidden();
 }
 
+export async function openPatientDescription(page) {
+  const dialog = await openPatientDocuments(page);
+  await selectDocumentSection(dialog, 'description');
+  await expect(dialog.locator('[data-patient-documents-copy]')).toBeVisible();
+  return dialog;
+}
+
+export async function selectDocumentSection(dialog, section) {
+  if (await dialog.getAttribute('data-patient-documents-home') === null) return;
+  const back = dialog.locator(`[data-patient-documents-${section}-back]`);
+  if (await back.isVisible()) return;
+  const action = dialog.locator(`[data-patient-documents-${section}]`);
+  if (!await action.isVisible()) await dialog.getByRole('button', { name: 'Wróć do Dokumentów', exact: true }).click();
+  await action.click();
+  await expect(back).toBeVisible();
+}
+
 export async function copyPatientDescription(page) {
-  await openPatientDocuments(page);
+  await openPatientDescription(page);
   await expect(page.locator(DOCUMENTS_COPY)).toBeEnabled();
   await page.locator(DOCUMENTS_COPY).click();
 }

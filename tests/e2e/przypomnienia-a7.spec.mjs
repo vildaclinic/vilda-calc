@@ -27,7 +27,7 @@ async function fixture(page) {
     }
     return records;
   }, created.ids);
-  await expect(page.locator('#remindersInline .vb22-row:not(.vgs-row)')).toHaveCount(6);
+  await expect(page.locator('#vildaRemindersBtn')).toHaveAttribute('data-count', '6');
   return { ...created, notes };
 }
 
@@ -37,8 +37,17 @@ async function open(page) {
 }
 
 test('A7 patient-first typography, calendar-day color boundaries and due-only counters match the accepted card', async ({ page }) => {
+  // The typography reference was the primary input in the original calculator,
+  // still available in the basic edition. Read its real style before login.
+  await page.goto('/index.html', {waitUntil:'load'});
+  const form = await page.locator('#weight').evaluate(input => {
+    const style = getComputedStyle(input);
+    return {family:style.fontFamily, size:style.fontSize, weight:style.fontWeight};
+  });
   const { notes } = await fixture(page);
-  const css = await page.locator('#remindersInline .vb22-row:not(.vgs-row)').first().evaluate(row => {
+  await open(page);
+  await expect(page.locator(WORKSPACE).locator('.vb22-row:not(.vgs-row)')).toHaveCount(6);
+  const css = await page.locator(WORKSPACE).locator('.vb22-row:not(.vgs-row)').first().evaluate(row => {
     const style = node => {
       const value = getComputedStyle(node);
       return { family: value.fontFamily, size: value.fontSize, weight: value.fontWeight };
@@ -46,12 +55,11 @@ test('A7 patient-first typography, calendar-day color boundaries and due-only co
     return {
       children: Array.from(row.children).map(node => node.classList.contains('vb22-row-patient') ? 'patient' : node.classList.contains('vb22-row-meta') ? 'when' : node.classList.contains('vb22-row-title') ? 'task' : 'unexpected'),
       patient: style(row.querySelector('.vb22-row-patient')),
-      form: style(document.getElementById('weight')),
       task: style(row.querySelector('.vb22-row-title')),
     };
   });
   expect(css.children).toEqual(['patient', 'when', 'task']);
-  expect(css.patient).toEqual(css.form);
+  expect(css.patient).toEqual(form);
   expect(css.patient.size).toBe('16.8px'); expect(css.patient.weight).toBe('400');
   expect(css.task.size).toBe('16px'); expect(css.task.weight).toBe('400');
   const colors = {
@@ -60,15 +68,14 @@ test('A7 patient-first typography, calendar-day color boundaries and due-only co
     15: ['long', 'rgb(165, 63, 75)'],
   };
   for (const { id, days } of notes.filter(note => note.days > 0)) {
-    const label = page.locator(`#remindersInline [data-note-id="${id}"] .vb22-overdue`);
+    const label = page.locator(`${WORKSPACE} [data-note-id="${id}"] .vb22-overdue`);
     await expect(label).toHaveText(`${days} ${days === 1 ? 'dzień' : 'dni'} po terminie`);
     await expect(label).toHaveClass(new RegExp(`vb22-overdue-${colors[days][0]}`));
     expect(await label.evaluate(node => getComputedStyle(node).color)).toBe(colors[days][1]);
     expect(await label.evaluate(node => Math.abs(node.getBoundingClientRect().right - node.parentElement.getBoundingClientRect().right))).toBeLessThan(1);
   }
-  await expect(page.locator('#remindersInline .vb22-count')).toHaveText(['6', '5', '1', '1']);
+  await expect(page.locator(WORKSPACE).locator('.vb22-count')).toHaveText(['6', '5', '1', '1']);
   await expect(page.locator('#vildaRemindersBtn')).toHaveAttribute('data-count', '6');
-  await open(page);
   const selectedId = notes.find(note => note.days === 15).id;
   await page.locator(`${WORKSPACE} [data-note-id="${selectedId}"]`).click();
   await expect(page.locator(`${WORKSPACE} .vb22-row[aria-current=true]`)).toHaveCount(1);

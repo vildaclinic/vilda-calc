@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { createFictionalVault, fictionalPatient, loadPatient, shellFrame, readyForPatient } from '../support/centile-live-fixture.mjs';
-import { prepareGabinet, choosePatient } from '../support/gabinet-patient-fixture.mjs';
+import { prepareGabinet, choosePatient, showRestoredAnalysis, startAnonymousMeasurement } from '../support/gabinet-patient-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' } });
@@ -10,7 +10,6 @@ const PERINATAL = { gestationalWeeks: 34, gestationalDays: 2, birthWeightG: 1650
 const field = (dialog, key) => dialog.locator(`[data-home-birth-field="${key}"]`);
 const save = dialog => dialog.getByRole('button', { name: 'Zapisz dane i zamknij', exact: true });
 async function open(page, { shell = false, perinatal = PERINATAL, birth = null } = {}) {
-  await page.addInitScript(() => { window.__VILDA_HOME_WORKSPACE_PREVIEW__ = true; });
   await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
   const fixture = await createFictionalVault(page, { shell, waitForAccountReadyBeforeReload: true });
   const payload = { ...fictionalPatient(), birth, perinatal };
@@ -165,7 +164,8 @@ test('home perinatal: explicit save survives F5, reaches native DocPro and prese
   expect(await frame.evaluate(patient => window.VildaVault.getPatient(patient).then(value => value.snapshotCount), id)).toBe(count);
   await page.reload({ waitUntil: 'load' }); const main = await shellFrame(page); await readyForPatient(main);
   await expect.poll(() => main.evaluate(() => window.vildaBirthData)).toEqual(expected);
-  await main.evaluate(() => window.saveUserData());
+  await showRestoredAnalysis(main);
+  await main.locator('#vhomeGabinetHeader').getByRole('button', {name: 'Zapisz zmiany', exact: true}).click();
   await expect.poll(() => main.evaluate(patient => window.VildaVault.getPatient(patient).then(value => value.snapshots[0].payload.birth), id)).toEqual(expected);
   await page.evaluate(() => window.VildaShell.navigate('docpro'));
   const docpro = await shellFrame(page, 'DocPro'); await readyForPatient(docpro);
@@ -210,6 +210,7 @@ for (const withName of [true, false]) {
 test('home perinatal: a new measurement keeps its encounter and birth data before the first patient save — ' + (withName ? 'named' : 'anonymous'), async ({ page }) => {
   const { frame } = await open(page, { perinatal: null });
   await frame.evaluate(() => window.clearAllData());
+  await startAnonymousMeasurement(frame);
   await expect(frame.locator('#vhomePerinatalButton')).toBeEnabled();
   for (const [id, value] of Object.entries({ firstName: withName ? 'Fikcyjny' : '', lastName: withName ? 'Nowy' : '', age: '13', weight: '49', height: '158' }))
     await frame.locator('#' + id).fill(value);

@@ -1,3 +1,6 @@
+import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
+import { readyForPatient } from '../support/centile-live-fixture.mjs';
+import { zapisanaWizytaSiatki, otworzZapisanaWizyte, ustawieniaSiatki, otworzWyborSiatki, pdfSiatki } from '../support/gabinet-siatki-pdf.mjs';
 import { createHash } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { czekajNaGenerator, czekajNaOdblokowanie, orientacja, otworzStrone, palczewskaPro, wygenerujPdf } from '../support/siatka-poziomo.mjs';
@@ -7,8 +10,10 @@ import { czekajNaGenerator, czekajNaOdblokowanie, orientacja, otworzStrone, palc
 // Domyślnie zostają 2 strony w pionie; siatki do publikacji zawsze w pionie. Dane FIKCYJNE.
 test.use({ serviceWorkers: 'block' });
 
+const poprzednieWydanie = test.extend({ baseURL: withPreviousHomeRelease });
+
 test.describe('siatka Palczewskiej 1–18 lat — układ PDF', () => {
-  test('domyślnie: przełącznik widoczny, zaznaczone 2 strony, PDF ma 2 strony A4 w pionie', async ({ page }) => {
+  poprzednieWydanie('Cofnięcie wydania — domyślnie: przełącznik widoczny, zaznaczone 2 strony, PDF ma 2 strony A4 w pionie', async ({ page }) => {
     test.setTimeout(120_000);
     await otworzStrone(page);
     await palczewskaPro(page);
@@ -18,7 +23,7 @@ test.describe('siatka Palczewskiej 1–18 lat — układ PDF', () => {
     expect(strony.map(orientacja)).toEqual(['pion', 'pion']);
   });
 
-  test('wybór „1 strona A4 · poziom” zapisuje się i daje jedną stronę 297 × 210 mm', async ({ page }) => {
+  poprzednieWydanie('Cofnięcie wydania — wybór „1 strona A4 · poziom” zapisuje się i daje jedną stronę 297 × 210 mm', async ({ page }) => {
     test.setTimeout(120_000);
     await otworzStrone(page);
     await palczewskaPro(page);
@@ -36,7 +41,7 @@ test.describe('siatka Palczewskiej 1–18 lat — układ PDF', () => {
     await expect(page.locator('#palPdfLayoutLandscape')).toBeChecked();
   });
 
-  test('pomiary sprzed 1. i po 3. roku życia: strona 0–3 lata w pionie, siatka 1–18 lat w poziomie', async ({ page }) => {
+  poprzednieWydanie('Cofnięcie wydania — pomiary sprzed 1. i po 3. roku życia: strona 0–3 lata w pionie, siatka 1–18 lat w poziomie', async ({ page }) => {
     test.setTimeout(120_000);
     await otworzStrone(page);
     await palczewskaPro(page);
@@ -52,7 +57,7 @@ test.describe('siatka Palczewskiej 1–18 lat — układ PDF', () => {
     expect(strony.map(orientacja)).toEqual(['pion', 'poziom']);
   });
 
-  test('tryb publikacji: siatki zostają w pionie, a przełącznik znika', async ({ page }) => {
+  poprzednieWydanie('Cofnięcie wydania — tryb publikacji: siatki zostają w pionie, a przełącznik znika', async ({ page }) => {
     test.setTimeout(120_000);
     await otworzStrone(page);
     await palczewskaPro(page);
@@ -65,7 +70,7 @@ test.describe('siatka Palczewskiej 1–18 lat — układ PDF', () => {
 
   // Brak wyników PRO (state.supported === false) sprawdza test jednostkowy isToggleRelevant —
   // aplikacja sama przywraca tryb PRO, gdy dostęp jest aktywny, więc w e2e nie da się go wyłączyć wiernie.
-  test('przełącznika nie ma przy OLAF ani przy samej siatce 0–3 lata', async ({ page }) => {
+  poprzednieWydanie('Cofnięcie wydania — przełącznika nie ma przy OLAF ani przy samej siatce 0–3 lata', async ({ page }) => {
     test.setTimeout(120_000);
     await otworzStrone(page);
     await palczewskaPro(page);
@@ -107,5 +112,64 @@ test.describe('siatka Palczewskiej 1–18 lat — układ PDF', () => {
     const docpro = await render('/docpro.html');
     const sha = (u) => createHash('sha256').update(u).digest('hex');
     expect(sha(docpro.png)).toBe(sha(index.png));
+  });
+});
+
+
+test.describe('Gabinet — ustawienia siatek i rzeczywisty plik PDF', () => {
+  test.setTimeout(240_000);
+
+  test('domyślny układ to dwie strony A4 w pionie, a eksport OLAF nie udostępnia układu Palczewskiej', async ({ page }) => {
+    await zapisanaWizytaSiatki(page);
+    const settings = await ustawieniaSiatki(page);
+    await expect(settings.getByLabel('Układ PDF', { exact: true })).toHaveValue('portrait');
+    await settings.locator('.vhome-dialog-close').click();
+    expect(await pdfSiatki(page, 'portrait')).toEqual(['pion', 'pion']);
+    const charts = await otworzWyborSiatki(page);
+    await charts.locator('[data-chart-preset="olaf"]').click();
+    await expect(charts.getByLabel('Rodzina siatek', { exact: true })).toHaveValue('olaf');
+    await expect(charts.getByLabel('Układ PDF', { exact: true })).toHaveCount(0);
+  });
+
+  test('wybrany układ poziomy przetrwa F5 i daje jedną stronę A4', async ({ page }) => {
+    const id = await zapisanaWizytaSiatki(page);
+    const settings = await ustawieniaSiatki(page);
+    await settings.getByLabel('Układ PDF', { exact: true }).selectOption('landscape');
+    await settings.getByRole('button', { name: 'Zastosuj ustawienia', exact: true }).click();
+    expect(await page.evaluate(() => window.VildaPersistence.readPreferenceRaw('PAL_PDF_LAYOUT', null))).toBe('landscape');
+    expect(await pdfSiatki(page, 'landscape')).toEqual(['poziom']);
+    await page.reload({ waitUntil: 'load' });
+    await readyForPatient(page);
+    await otworzZapisanaWizyte(page, id);
+    await expect((await ustawieniaSiatki(page)).getByLabel('Układ PDF', { exact: true })).toHaveValue('landscape');
+  });
+
+  test('historia od 6 do 120 miesięcy daje niemowlęcą stronę w pionie i starszą w poziomie', async ({ page }) => {
+    await zapisanaWizytaSiatki(page, { historia: [{ ageMonths: 6, height: 67.5, weight: 7.8 }, { ageMonths: 60, height: 110.8, weight: 18.6 }] });
+    expect(await page.evaluate(() => window.getCentileChartState().palPlan.mode)).toBe('BOTH_REQUIRED');
+    expect(await pdfSiatki(page, 'landscape')).toEqual(['pion', 'poziom']);
+  });
+
+  test('siatki do publikacji blokują wybór orientacji i generator utrzymuje dwie strony pionowe', async ({ page }) => {
+    await zapisanaWizytaSiatki(page);
+    const settings = await ustawieniaSiatki(page);
+    const layout = settings.getByLabel('Układ PDF', { exact: true });
+    await layout.selectOption('landscape');
+    await settings.getByLabel('Siatki do publikacji', { exact: true }).check();
+    await expect(layout).toBeDisabled();
+    await expect(settings.getByText('Siatki do publikacji mają układ pionowy.')).toBeVisible();
+    await settings.getByRole('button', { name: 'Zastosuj ustawienia', exact: true }).click();
+    expect((await wygenerujPdf(page)).map(orientacja)).toEqual(['pion', 'pion']);
+  });
+
+  test('dla niemowlaka wybór układu Palczewskiej 1–18 lat jest niedostępny', async ({ page }) => {
+    await zapisanaWizytaSiatki(page, { niemowle: true });
+    expect(await page.evaluate(() => window.getCentileChartState().palPlan.mode)).toBe('INFANT_ONLY');
+    const charts = await otworzWyborSiatki(page);
+    await expect(charts.locator('[data-chart-preset="pal-landscape"]')).toBeDisabled();
+    await charts.getByRole('button', { name: 'Palczewska · 0–3 lata', exact: true }).click();
+    await expect(charts.getByLabel('Układ PDF', { exact: true })).toHaveCount(0);
+    await charts.locator('.vhome-dialog-close').click();
+
   });
 });

@@ -9,7 +9,7 @@ const STATUS = '#vildaHeaderSaveStatus';
 const LABELS = { saved: 'Zapisano', dirty: 'Niezapisane', new: 'Nowy pacjent', saving: 'Zapisywanie…', error: 'Błąd zapisu' };
 
 async function emptySyntheticAccount(page, shell) {
-  await fixturePreferences(page);
+  await fixturePreferences(page, { pro: false });
   await page.goto(shell ? '/app.html#/start' : '/index.html', { waitUntil: 'load' });
   let owner = shell ? await shellFrame(page) : page;
   await owner.waitForFunction(() => Boolean(window.VildaVault));
@@ -18,7 +18,7 @@ async function emptySyntheticAccount(page, shell) {
   }));
   await page.reload({ waitUntil: 'load' });
   owner = shell ? await shellFrame(page) : page;
-  await readyForPatient(owner);
+  await readyForPatient(owner, { pro: false });
   return owner;
 }
 
@@ -76,7 +76,7 @@ async function expectPopover(page, title) {
   await expect(status).toHaveAttribute('aria-expanded', 'false');
 }
 
-for (const shell of [false, true]) test(`${shell ? 'shell' : 'standalone'}: inline patient status follows real edits, save outcomes, clear and the 992px breakpoint`, async ({ page }) => {
+for (const shell of [false, true]) test(`${shell ? 'shell' : 'standalone'}: basic account: inline patient status follows real edits, save outcomes, clear and the 992px breakpoint`, async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 852 });
   const owner = await emptySyntheticAccount(page, shell);
   await expectState(page, 'hidden');
@@ -152,16 +152,41 @@ for (const shell of [false, true]) test(`${shell ? 'shell' : 'standalone'}: inli
   await expectStable(page, saved);
 });
 
-test('shell: a delayed failure in the hidden Start cannot overwrite active DocPro status or its popover', async ({ page }) => {
+test('Gabinet PRO: nagłówek Analizy wskazuje zapisaną wizytę i niezapisaną zmianę pacjenta', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 852 });
-  const { frame: start, ids } = await createFictionalVault(page, { shell: true });
+  const { frame, ids } = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true });
+  await expect(frame.locator('#vhomeGabinetStart [data-entry="office"]')).toBeVisible();
+  await loadPatient(frame, ids.a, 'restore', { clear: true });
+  await expect(frame.locator('#vhomeGabinetAnalysisTab')).toHaveAttribute('aria-selected', 'true');
+  const history = () => frame.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots, ids.a);
+  const saved = await history();
+  await expectState(page, 'saved');
+  await frame.locator('#height').fill('159');
+  await frame.locator('#height').blur();
+  await expectState(page, 'dirty');
+  await expectPopover(page, 'Niezapisane zmiany');
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expectState(page, 'dirty', false);
+  await expect(page.locator('aside.sidebar-v2 [data-menu-save-status]')).toHaveAttribute('data-save-state', 'dirty');
+  await frame.locator('#height').fill('158');
+  await frame.locator('#height').blur();
+  await expect(page.locator('aside.sidebar-v2 [data-menu-save-status]')).toHaveAttribute('data-save-state', 'saved');
+  expect(await history()).toEqual(saved);
+});
+
+test('Gabinet PRO shell: a delayed failure in the hidden Start cannot overwrite active DocPro status or its popover', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 852 });
+  const { frame: start, ids } = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true });
   await loadPatient(start, ids.a, 'restore', { clear: true });
   await start.locator('#height').fill('159');
+  await start.locator('#height').blur();
   await expectState(page, 'dirty');
   await start.evaluate(() => {
-    window.VildaVault.savePatient = () => new Promise((resolve, reject) => { window.__headerRejectHiddenSave = reject; });
+    // This action edits the selected visit and writes a new revision of that snapshot.
+    window.VildaVault.updateSnapshotPayload = () => new Promise((resolve, reject) => { window.__headerRejectHiddenSave = reject; });
   });
   await (await visibleChromeMenu(page)).locator('.chrome-menu-save').click();
+  await start.waitForFunction(() => typeof window.__headerRejectHiddenSave === 'function');
   await expect.poll(() => start.evaluate(() => window.VildaSaveStatusIndicator.getState())).toBe('saving');
   await expectState(page, 'saving');
   await page.evaluate(() => window.VildaShell.navigate('docpro'));
@@ -170,6 +195,7 @@ test('shell: a delayed failure in the hidden Start cannot overwrite active DocPr
   const confirmation = docpro.locator('#professionalConfirmBtn');
   if (await confirmation.isVisible()) await confirmation.click();
   await docpro.locator('#height').fill('160');
+  await docpro.locator('#height').blur();
   await expect.poll(() => docpro.evaluate(() => window.VildaSaveStatusIndicator.getState())).toBe('dirty');
   await expectState(page, 'dirty');
   const activeGeometry = await anchorGeometry(page);
@@ -206,6 +232,10 @@ test('guest shell: Save and Documents keep one line inside 44px actions with fal
 
   const menu = page.locator('aside.sidebar-v2 .sidebar-inner');
   await expect(menu).toBeVisible();
+  await expect(menu.locator('.chrome-menu-save')).toHaveText('Zapisz dane');
+  await page.locator('#vildaHeaderSearchBtn').click();
+  await expect(page.locator('.vilda-tip').last()).toHaveText('Zaloguj się, aby wyszukiwać wpisy pacjentów.');
+  await expect(page.locator('.vgs')).toHaveCount(0);
   const actions = menu.locator('.chrome-menu-save, .chrome-menu-documents');
   await expect(actions).toHaveCount(2);
   const fonts = ['Arial, sans-serif', '"DejaVu Sans", sans-serif', 'system-ui'];
@@ -258,7 +288,7 @@ test.describe('physical iPhone inline status', () => {
   test.use({ userAgent: phone.userAgent, deviceScaleFactor: phone.deviceScaleFactor,
     isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } });
 
-  test('shell: empty, first entry and clear keep the lupa and bell reachable on the real phone layout', async ({ page }) => {
+  test('basic account shell: empty, first entry and clear keep the lupa and bell reachable on the real phone layout', async ({ page }) => {
     const owner = await emptySyntheticAccount(page, true);
     await expect(page.locator('html')).toHaveClass(/\bvilda-phone\b/);
     await expectState(page, 'hidden');

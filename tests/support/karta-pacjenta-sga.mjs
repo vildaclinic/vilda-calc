@@ -1,4 +1,5 @@
 import { expect } from '@playwright/test';
+import { openPatientOverview } from './gabinet-visit-navigation.mjs';
 import { createFictionalVault, loadPatient, readyForPatient, shellFrame } from './centile-live-fixture.mjs';
 
 export const SGA_TILE = '[data-patient-sga-tile]';
@@ -9,7 +10,7 @@ export const SGA_INPUT = Object.freeze({ sex: 'male', weeks: '34', days: '2', we
 // grants PRO to its fictional account; SGA calculation, capture, save and UI run
 // their production code without substituting an engine or an assessment.
 export async function openSgaFixture(page, { shell = false } = {}) {
-  const created = await createFictionalVault(page, { shell });
+  const created = await createFictionalVault(page, { shell, waitForAccountReadyBeforeReload: true });
   let frame;
   if (shell) {
     await page.evaluate(() => window.VildaShell.navigate('docpro'));
@@ -61,13 +62,29 @@ export async function computeSga(frame, { inputs = SGA_INPUT, sources = ['niklas
 export async function saveSga(frame, patientId) {
   const expected = await frame.evaluate(() => window.collectUserData().birth);
   const before = await frame.evaluate(id => window.VildaVault.getPatient(id), patientId);
+  const edited = await frame.evaluate(id => {
+    const start = window.parent.document.querySelector('iframe.app-pane[title="Start"]')?.contentWindow || window;
+    const active = start.VildaHomeEncounter?.state(id);
+    return active?.mode === 'edit' ? { visitId: active.visitId, snapshotId: active.snapshotId, revision: active.revision } : null;
+  }, patientId);
   await frame.evaluate(async () => { await window.saveUserData(); });
   await expect.poll(async () => {
     const record = await frame.evaluate(id => window.VildaVault.getPatient(id), patientId);
     return record.snapshots[0].payload.birth;
   }, { message: 'global Save persists the actual captured SGA data' }).toEqual(expected);
   const after = await frame.evaluate(id => window.VildaVault.getPatient(id), patientId);
-  expect(after.snapshotCount, 'an explicit save produces a saved patient version').toBeGreaterThan(before.snapshotCount);
+  if (edited) {
+    // Editing a historical visit replaces its exact snapshot and increments its revision.
+    const visits = await frame.evaluate(id => window.VildaVault.getPatientVisits(id), patientId);
+    expect(visits.find(visit => visit.visitId === edited.visitId)).toMatchObject({
+      snapshotId: edited.snapshotId, rev: edited.revision + 1,
+    });
+    expect(after.snapshotCount).toBe(before.snapshotCount);
+    expect(after.snapshots.filter(row => row.snapshotId !== edited.snapshotId))
+      .toEqual(before.snapshots.filter(row => row.snapshotId !== edited.snapshotId));
+  } else {
+    expect(after.snapshotCount, 'an explicit save produces a saved patient version').toBeGreaterThan(before.snapshotCount);
+  }
   // Let the real success toast finish before measuring/photographing the UI;
   // in app.html its owner is the outer shell rather than the DocPro frame.
   await expect(frame.locator('#vildaDymek:visible, #vildaSaveFeedback:visible')).toHaveCount(0, { timeout: 10_000 });
@@ -112,6 +129,12 @@ export async function reloadSavedSga(frame, patientId) {
 }
 
 export async function openStatusCard(owner, patientId) {
+  if (await owner.evaluate(() => window.VildaHomeGabinet?.isAvailable() === true)) {
+    await openPatientOverview(owner, patientId);
+    const card = owner.locator('#vhomePatientOverview .vhome-native-patient-card');
+    await expect(card.locator(SGA_TILE)).toBeVisible();
+    return card;
+  }
   await owner.evaluate(id => window.VildaAuthUI.showPatientCard(id), patientId);
   const card = owner.locator('.vilda-auth-patient-card');
   await expect(card.locator('.vilda-patient-hero-name')).toBeVisible();
@@ -126,8 +149,12 @@ export async function goToSgaCard(page, fixture, route) {
     owner = page;
     await readyForPatient(owner);
   }
-  // For app.html this is the DocPro iframe. Its AuthUI shares the shell's Back
-  // transport, while the standalone routes use native document history.
+  if (route === 'app') {
+    // DocPro saves the assessment. The shell opens the patient's card in Start.
+    await page.evaluate(() => window.VildaShell.navigate('start'));
+    owner = await shellFrame(page, 'Start');
+    await readyForPatient(owner);
+  }
   const card = await openStatusCard(owner, fixture.ids.a);
   return { owner, card };
 }

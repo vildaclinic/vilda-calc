@@ -1,3 +1,4 @@
+import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { devices, expect, test } from '@playwright/test';
 import { mutatePlan } from '../support/care-plans-fixture.mjs';
 import { GLOBAL_QUERY, SEARCH_WORKSPACE, globalSearchFixture, openGlobalSearch, queryGlobal, resultFor } from '../support/global-search-fixture.mjs';
@@ -254,6 +255,7 @@ for (const [profile, settings] of profiles) test.describe(profile, () => {
   });
 
   test('a real DocPro control opens its exact saved note and can return to Search', async ({ page }) => {
+    test.setTimeout(300_000);
     const created = await globalSearchFixture(page);
     const { point, note } = await actualGhControl(page, created);
     let search = await searchNote(page, note.id, 'leczenie rhGH');
@@ -273,17 +275,18 @@ for (const [profile, settings] of profiles) test.describe(profile, () => {
     expect(await page.evaluate(id => window.VildaVault.getPatientNote(id), note.id)).toEqual(savedBefore);
   });
 
-  test('shell Search retains the 81st row through desktop inline expansion and a patient roundtrip', async ({ page }) => {
+  const previousTest = test.extend({ baseURL: withPreviousHomeRelease });
+  const entries = [[test, false, 'current header Search']];
+  if (profile.startsWith('desktop')) entries.push([previousTest, true, 'PR 1 desktop inline Search']);
+  for (const [entryTest, useInline, entry] of entries) entryTest(`shell Search retains the 81st row through ${entry} and a patient roundtrip`, async ({ page }) => {
     const created = await searchReturnFixture(page, { shell: true });
     let listScroll;
-    if (profile.startsWith('desktop')) {
+    if (useInline) {
       const inline = created.frame.locator('#remindersInline .vb22-inline');
       await inline.locator('[data-tab=search]').click();
       const inlineSearch = inline.locator('.vgs');
       ({ listScroll } = await openLongResult(page, created, { search: inlineSearch, inline: true }));
     } else {
-      // The production inline card intentionally requires a fine pointer and
-      // min-width:700px. Phone shell uses its actual header entry point.
       ({ listScroll } = await openLongResult(page, created));
     }
     let search = page.locator(`${SEARCH_WORKSPACE} .vgs`);

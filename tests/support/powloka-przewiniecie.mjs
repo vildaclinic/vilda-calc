@@ -32,6 +32,30 @@ export async function otworzPowloke(page, haslo) {
   return start;
 }
 
+// Ramka na 1 px: ios26-ui.js (primeMobileBrowserUiChrome) przesuwa stronę stojącą na samej górze o 1 px.
+// To przygotowanie PO starcie, przed jakąkolwiek interakcją z klawiaturą. Pod obciążeniem
+// końcowe kotwiczenie układu zmieniało 1 → 2 px po 109 ms. Ponawiamy wyłącznie ustawienie
+// pozycji początkowej, aż pozostanie dokładnie na 1 px przez 200 ms i co najmniej 3 klatki.
+export async function ustawPozycjePrzedKlawiatura(start) {
+  await start.evaluate(() => {
+    window.__e2eKeyboardInitialScroll = { since: performance.now(), frames: 0 };
+    window.scrollTo({ top: 1, left: 0, behavior: 'instant' });
+  });
+  await start.waitForFunction(() => {
+    const probe = window.__e2eKeyboardInitialScroll;
+    if (window.scrollY !== 1) {
+      window.scrollTo({ top: 1, left: 0, behavior: 'instant' });
+      probe.since = performance.now();
+      probe.frames = 0;
+      return false;
+    }
+    probe.frames += 1;
+    return probe.frames >= 3 && performance.now() - probe.since >= 200;
+  }, null, { timeout: 4000 });
+  await expect.poll(() => start.evaluate(() => window.scrollY)).toBe(1);
+  await start.evaluate(() => { delete window.__e2eKeyboardInitialScroll; });
+}
+
 const wpisz = (fr, pola) => fr.evaluate((p) => {
   Object.keys(p).forEach((id) => {
     const el = document.getElementById(id);
