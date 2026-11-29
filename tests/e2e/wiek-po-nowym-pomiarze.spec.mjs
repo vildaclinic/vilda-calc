@@ -85,18 +85,24 @@ for (const shell of [true, false]) {
     const fixture = await createFictionalVault(page, { shell });
     const start = fixture.frame;
     await loadPatient(start, fixture.ids.b, 'restore');
-    // Stan, który zostawiał błąd: pacjentka wczytana, a sesja wspólna bez wieku.
-    await start.evaluate(() => window.VildaPersistence.updateShared((s, p) => {
+    const lab = await przelicznik(page, shell);
+    // Przejście ze Start zapisuje formularz. Dopiero po nim odtwarzamy dawną sesję
+    // bez wieku i przeładowujemy sam przelicznik, aby sprawdzić jego pierwszy odczyt.
+    expect(await lab.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(fixture.ids.b);
+    await lab.evaluate(() => window.VildaPersistence.updateShared((s, p) => {
       delete s.age; delete s.ageMonths;
       if (p && p.byId) { delete p.byId.age; delete p.byId.ageMonths; }
     }, { force: true }));
-    const lab = await przelicznik(page, shell);
-    expect(await lab.evaluate(() => window.VildaSession.getPatient())).toMatchObject({ name: 'Fikcyjny Beata', age: null });
+    await lab.goto(lab.url(), { waitUntil: 'load' });
+    await expect.poll(() => lab.evaluate(() => ({
+      patientId: sessionStorage.getItem('vildaCurrentPatientId'), patient: window.VildaSession?.getPatient(),
+    }))).toMatchObject({ patientId: fixture.ids.b, patient: { name: 'Fikcyjny Beata', age: null, ageMonths: null } });
     // Powłoka: wiek z żywego formularza Start; strona samodzielna: z sesji formularza tej pacjentki.
     await expect(lab.locator('#labPatientText')).toHaveText('Kobieta · 12 lat · wiek dziecięcy/młodzieńczy');
     await tsh(lab);
     await expect(lab.locator('#labResultStatus')).toHaveText('↓ poniżej normy');
     await expect(lab.locator('#labClinicalHint')).not.toContainText('Brak wieku pacjenta');
+    expect(await lab.evaluate(() => window.VildaSession.getPatient())).toMatchObject({ name: 'Fikcyjny Beata', age: null, ageMonths: null });
   });
 }
 
