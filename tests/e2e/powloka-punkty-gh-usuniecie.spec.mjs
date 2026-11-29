@@ -1,6 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
 
-import { createFictionalAccount, fictionalPatient, loadPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { createFictionalAccount, fictionalPatient, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 
@@ -50,6 +50,7 @@ async function przejdz(page, cel) {
 }
 
 async function otworzModulLekarski(docpro) {
+  await readyForPatient(docpro);
   await docpro.waitForFunction(() => window.VildaInit?.isInitialized('app:professional-module')
     && window.VildaDocproStatePersistence?.isReady());
   const potwierdzenie = docpro.locator('#professionalConfirmBtn');
@@ -58,7 +59,6 @@ async function otworzModulLekarski(docpro) {
 }
 
 async function usunWDocPro(docpro, start) {
-  await otworzModulLekarski(docpro);
   const monitor = docpro.locator('#ghTabMonBtn');
   if (!await monitor.isVisible()) {
     await docpro.getByRole('button', {name:'Leczenie hormonem wzrostu / IGF-1', exact:true}).click();
@@ -109,6 +109,7 @@ async function sprawdzUsuniecie(page, odDocPro, poprzednieWydanie = false) {
     await loadPatient(start, id, 'restore');
     await expect.poll(() => kopie(start).then(k => k.modul)).toEqual([P0.id]);
     docpro = await przejdz(page, 'DocPro');
+    await otworzModulLekarski(docpro);
   }
   await expect(page.locator('iframe.app-pane[title="DocPro"]')).toBeVisible();
   await expect.poll(() => kopie(docpro).then(k => k.modul)).toEqual([P0.id]);
