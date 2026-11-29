@@ -420,9 +420,9 @@
     return annotationRoot(creatorContext !== 'pub' ? creatorContext : 'palRegular');
   }
 
-  function advForContext(adv, ctxId, snapshotOptions) {
+  function advForContext(adv, ctxId, options) {
     if (!STORE_CONTEXTS[ctxId] || !adv || typeof adv !== 'object') return adv;
-    var readOnly = snapshotOptions && snapshotOptions.readOnly === true;
+    var readOnly = options?.readOnly === true;
     /* OLAF może korzystać z historii podstawowej przy pustej zaawansowanej.
        Te same adnotacje muszą dostać te same pomiary w obu źródłach. Zmienia
        to wyłącznie wejście nakładki, nie dane ani generator krzywych. */
@@ -432,7 +432,7 @@
         if (effective && typeof effective === 'object') adv = effective;
       } catch (e) { /* ignore */ }
     }
-    var explicitRoot = readOnly ? snapshotOptions.root : undefined;
+    var explicitRoot = options?.root;
     var s = annotationRoot(ctxId, explicitRoot);
     var v = Object.create(adv);
     v.__ctxRegular = true;
@@ -443,12 +443,13 @@
     v.__sharedGrowth = sharesGrowth(ctxId);
     v.__growthRoot = v.__sharedGrowth ? s : null;
     /* położenia strony poziomej — czytane bez tworzenia magazynu */
-    var presentationRoot = readOnly ? explicitRoot : w.chartCreatorData;
+    var presentationRoot = explicitRoot === undefined ? w.chartCreatorData : explicitRoot;
     var presentation = presentationRoot && presentationRoot[ctxId];
     v.pubPosL = presentation && presentation.posL && typeof presentation.posL === 'object' ? presentation.posL : null;
+    v.__detachedAnnotations = explicitRoot !== undefined;
     if (readOnly) {
       v.__readOnlySnapshot = true;
-      v.__sourceGeometries = snapshotOptions.sourceGeometries || {};
+      v.__sourceGeometries = options.sourceGeometries || {};
     }
     return v;
   }
@@ -1038,7 +1039,7 @@
         item.moved = Math.abs(item.x - item.autoX) > 0.001 || Math.abs(item.y - item.autoY) > 0.001;
       }
     });
-    if (adv.__readOnlySnapshot) return;
+    if (adv.__detachedAnnotations) return;
     if (!geom.posScale && geom.source !== 'DS') {
       checkGeometryOwner();
       if (!geomByContext[adv.__creatorContext]) geomByContext[adv.__creatorContext] = {};
@@ -1253,9 +1254,12 @@
       geomByContext[renderCtx][geom.chartType] = plotGeom;
     }
     if (suppressPainting) return;
-    var adv = advForContext(geom.growthData || w.advancedGrowthData || null, renderCtx);
+    var adv = geom.growthData || w.advancedGrowthData;
     if (!adv) return;
-    var items = computeLayout(ctx, adv, geom.chartType, plotGeom);
+    // Resolving legacy positions can write to the annotation store. During
+    // export those writes belong to this render, with the usual PDF geometry.
+    var options = STORE_CONTEXTS[renderCtx] ? { root: copyData(w.chartCreatorData || {}) } : undefined;
+    var items = computeLayout(ctx, advForContext(adv, renderCtx, options), geom.chartType, plotGeom);
     drawItems(ctx, items);
   }
 
