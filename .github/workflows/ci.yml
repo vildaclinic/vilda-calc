@@ -1,4 +1,4 @@
-name: Odczyt syntetycznego śladu Tannera
+name: Odczyt syntetycznego śladu mobilnego punktu GH
 on:
   workflow_dispatch:
 permissions:
@@ -14,8 +14,8 @@ jobs:
         with:
           github-token: ${{ github.token }}
           repository: vildaclinic/vilda-calc
-          run-id: '46228288198'
-          artifact-ids: '15297479504'
+          run-id: '46228293019'
+          artifact-ids: '15298461219'
           path: source
       - name: Zachowaj wyłącznie wynik i ślady dwóch prób wskazanego testu
         shell: python
@@ -34,11 +34,11 @@ jobs:
           pattern = rb'data:application/zip;base64,([A-Za-z0-9+/=]+)'
           embedded = re.findall(pattern, (source/'index.html').read_bytes())
           assert len(embedded) == 1
-          title = 'home growth: explicit volume-only apply preserves Tanner and history, survives F5 and reaches the saved patient'
+          title = 'wiersz ręczny → punkt leczenia GH: przycisk, panel, odmowa bez dawki, zapis i wiersz GH — telefon (390 px)'
           with zipfile.ZipFile(io.BytesIO(base64.b64decode(embedded[0]))) as report:
               files = [json.loads(report.read(n)) for n in report.namelist() if n.endswith('.json') and n!='report.json']
-          cases = [t for f in files if f.get('fileName')=='home-workspace-growth.spec.mjs' for t in f['tests'] if t['title']==title]
-          assert len(cases) == 1 and len(cases[0]['results']) == 2
+          cases = [t for f in files if f.get('fileName')=='gh-punkt-z-wiersza.spec.mjs' for t in f['tests'] if t['title']==title]
+          assert len(cases) == 1 and len(cases[0]['results']) >= 1
           out = pathlib.Path('target')
           out.mkdir()
           (out/'przypadek.json').write_text(json.dumps(cases[0], ensure_ascii=False, indent=2))
@@ -60,12 +60,12 @@ jobs:
                               for n in full.namelist():
                                   if re.fullmatch(r'(test|[0-9]+-trace)\.(trace|stacks)',n):
                                       compact.writestr(n,full.read(n))
-          assert len(list(out.glob('proba-*.zip'))) == 2
+          assert len(list(out.glob('proba-*.zip'))) >= 1
           (out/'manifest.json').write_text(json.dumps(selected,ensure_ascii=False,indent=2))
       - name: Zapisz wybrany syntetyczny ślad
         uses: actions/upload-artifact@v4
         with:
-          name: tanner-22f606ba-shard4
+          name: otwarcie-gh-22f606ba-pr4
           path: target
           retention-days: 3
           if-no-files-found: error
