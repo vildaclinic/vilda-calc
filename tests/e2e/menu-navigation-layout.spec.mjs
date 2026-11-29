@@ -233,22 +233,24 @@ test('shell: Zapisz zapisuje aktywny DocPro, Karta i Baza zachowują pacjenta, a
   await expect(docpro.locator('#firstName')).toHaveValue('Antoni');
   await expect.poll(() => docpro.evaluate(() => window._vildaCurrentPatientId || sessionStorage.getItem('vildaCurrentPatientId'))).toBe(created.ids.a);
   await docpro.evaluate(() => { window.__menuNavigationSource = 'fictional-docpro-document'; });
-  const before = await docpro.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots.length, created.ids.a);
+  const before = await docpro.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots.map(row => row.snapshotId), created.ids.a);
   await docpro.locator('#weight').fill('47.2'); await docpro.locator('#weight').blur();
   await expect.poll(() => docpro.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().ready)).toBe(true);
   await expect(menu.locator('.chrome-menu-save')).not.toHaveAttribute('aria-disabled', 'true');
   await menu.locator('.chrome-menu-save').click();
   await expect.poll(() => docpro.evaluate(async id => {
     const patient = await window.VildaVault.getPatient(id);
-    return { count: patient.snapshots.length, weight: Number(patient.snapshots[0].payload.user.weight) };
-  }, created.ids.a)).toEqual({ count: before + 1, weight: 47.2 });
+    return { ids: patient.snapshots.map(row => row.snapshotId), weight: Number(patient.snapshots[0].payload.user.weight) };
+  }, created.ids.a)).toEqual({ ids: before, weight: 47.2 });
   await expect(page).toHaveURL(/#\/docpro$/);
 
   await menu.locator('.chrome-menu-patient-open').click();
   await expect(page).toHaveURL(/#\/start$/);
-  const card = created.frame.locator('.vilda-auth-patient-card');
-  await expect(card.locator('.vilda-patient-hero-name')).toHaveText(created.patients.a.name);
-  await created.frame.getByRole('button', { name: '← DocPro', exact: true }).click();
+  const card = created.frame.locator('#vhomeGabinetHeader');
+  await expect(card.locator('h1')).toContainText('Antoni');
+  await expect(card.locator('h1')).toContainText('Fikcyjny');
+  expect(await created.frame.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(created.ids.a);
+  await card.getByRole('button', { name: 'Wróć do: DocPro', exact: true }).click();
   await expect(page).toHaveURL(/#\/docpro$/);
   await expect(docpro.locator('#weight')).toHaveValue('47.2');
   expect(await docpro.evaluate(() => window.__menuNavigationSource)).toBe('fictional-docpro-document');

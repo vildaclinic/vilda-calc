@@ -1,4 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { fixturePreferences, readyForPatient } from '../support/centile-live-fixture.mjs';
+import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
 
 // P-OTYLOSC-CYKLE rata 4, obszar trajektorii (decyzje właściciela 2026-09-30, D1 i D6: dla otyłości granicą kursu są
 // Zakończenie i Włączenie, bez progu przerwy 3 mies.; GH bez zmian). PRAWDZIWE strony: karta „Zaawansowane obliczenia
@@ -164,45 +166,34 @@ test.describe('P-OTYLOSC-CYKLE rata 4 — kursy otyłości z cykli w analizie tr
   test('telefon (390 px): pasek meta z dwoma żetonami kursów bez poziomego przewijania', async ({ page }) => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width: 390, height: 844 });
+    await fixturePreferences(page);
     await otworzZKontem(page);
-    // Test mierzy układ karty PRO: fikcyjne konto musi mieć przygotowany dostęp,
-    // inaczej strażnik trybu ponownie ukrywa formularz lub wyniki po wymuszonym kliknięciu.
-    await page.waitForFunction(() => Boolean(window.VildaProAccess));
-    await page.evaluate(() => {
-      window.VildaProAccess.__setTokenModeForTest(false);
-      window.VildaProAccess.setPlan('pro', '2099-12-31T23:59:59.000Z');
-      const tryb = document.getElementById('resultsModeToggle');
-      if (tryb && !tryb.checked) {
-        tryb.checked = true;
-        tryb.dispatchEvent(new Event('change', { bubbles: true }));
-      }
-    });
-    await expect(page.locator('#resultsModeToggle')).toBeChecked();
-    await page.waitForFunction(() => window.professionalMode === true);
-    await page.evaluate((c) => {
-      document.getElementById('age').value = String(c.y);
-      document.getElementById('sex').value = 'F';
-      document.getElementById('height').value = String(c.h);
-      document.getElementById('weight').value = String(c.w);
-      if (typeof window.update === 'function') window.update();
-    }, CUR_CY9);
-    // Karta podpina przycisk leniwie (jak zaawansowane-wzrostowe-uklad-mobile.spec.mjs).
-    await page.waitForSelector('#toggleAdvancedGrowth[data-vilda-advanced-growth-toggle-attached="true"]', { state: 'attached' });
-    await expect(page.locator('#toggleAdvancedGrowth')).toBeEnabled();
-    await page.locator('#toggleAdvancedGrowth').click();
-    await expect(page.locator('#advancedGrowthForm')).toBeVisible();
-    const r = await kartaZaawansowana(page, { cur: CUR_CY9, hist: HIST_CY9, red: CY9_DZIECKO });
-    expect(r.zetony).toHaveLength(2);
-    const meta = page.locator('#advResults .vtap-meta').first();
+    await readyForPatient(page);
+    const { patientId } = await page.evaluate(({ measurements, current, points }) => window.VildaVault.savePatient({
+      name: 'Testowa Mobilna', user: { firstName: 'Mobilna', lastName: 'Testowa', sex: 'F',
+        age: current.y, ageMonths: current.m, weight: current.w, height: current.h, dobISO: '2011-11-15',
+        measuredAtISO: '2025-04-15' },
+      advanced: { data: { measurements: measurements.map(([years, months, weight, height]) => ({
+        ageYears: years + months / 12, ageMonths: years * 12 + months, weight, height,
+      })) } }, obesityTherapyPoints: points,
+    }, { dedup: false }), { measurements: HIST_CY9, current: CUR_CY9, points: CY9_DZIECKO });
+    await openPatientOverview(page, patientId);
+    await page.locator('#vhomeGabinetAnalysisTab').click();
+    await page.locator('[data-growth-open="analysis"]').click();
+    const meta = page.locator('#vhomeGrowthPanel-analysis .vtap-meta');
     await expect(meta).toBeVisible();
+    const courses = meta.locator('.vtap-mchip').filter({ hasText: 'redukcja' });
+    await expect(courses).toHaveCount(2);
+    await expect(courses.nth(0)).toContainText('Saxenda');
+    await expect(courses.nth(1)).toContainText('Wegovy');
     await meta.scrollIntoViewIfNeeded();
     const pomiar = await page.evaluate(() => {
-      const zetony = Array.from(document.querySelectorAll('#advResults .vtap-meta .vtap-mchip'));
+      const zetony = Array.from(document.querySelectorAll('#vhomeGrowthPanel-analysis .vtap-meta .vtap-mchip'));
       return {
         przewijanie: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         prawo: Math.max(...zetony.map((z) => z.getBoundingClientRect().right)),
         // .vtap ucina zawartość (overflow:hidden) — żeton dłuższy niż pasek byłby ucięty, a nie przewijany
-        prawoPaska: document.querySelector('#advResults .vtap-meta').getBoundingClientRect().right,
+        prawoPaska: document.querySelector('#vhomeGrowthPanel-analysis .vtap-meta').getBoundingClientRect().right,
         szerokoscOkna: window.innerWidth,
       };
     });

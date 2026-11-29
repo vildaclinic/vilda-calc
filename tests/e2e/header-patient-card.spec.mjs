@@ -1,10 +1,12 @@
 import { devices, expect, test } from '@playwright/test';
 import { createFictionalVault, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { openMenuPatient } from '../support/chrome-menu-fixture.mjs';
 import { expectHeaderAlignment } from '../support/header-layout-fixture.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 test.setTimeout(120_000);
+const previousCard = test.extend({ baseURL: withPreviousHomeRelease });
 
 async function openPatient(page, shell) {
   const created = await createFictionalVault(page, { shell });
@@ -65,7 +67,7 @@ async function expectPatientHeader(page) {
   expect((await headerCardGeometry(page)).overflow).toBeLessThanOrEqual(1);
 }
 
-test('shell: patient card owns header geometry through desktop resizing, tabs, card replacement and return', async ({ page }, testInfo) => {
+previousCard('shell: patient card owns header geometry through desktop resizing, tabs, card replacement and return', async ({ page }, testInfo) => {
   const { frame, source, ids, record } = await openPatient(page, true);
   const proof = [];
   for (const width of [1440, 1024, 992, 2560]) {
@@ -95,7 +97,7 @@ test('shell: patient card owns header geometry through desktop resizing, tabs, c
 test.describe('phone patient card', () => {
   const phone = devices['iPhone 15 Pro'];
   test.use({ userAgent: phone.userAgent, deviceScaleFactor: phone.deviceScaleFactor, isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } });
-  for (const shell of [false, true]) test(`${shell ? 'shell' : 'standalone'}: internal patient header and controls stay inside the card at 390px`, async ({ page }) => {
+  for (const shell of [false, true]) previousCard(`${shell ? 'shell' : 'standalone'}: internal patient header and controls stay inside the card at 390px`, async ({ page }) => {
     const { frame, source, ids, record } = await openPatient(page, shell);
     const card = frame.locator('.vilda-auth-patient-card');
     await expect(card.locator('.vilda-patient-hero-name')).toHaveText('Fikcyjny Antoni');
@@ -126,4 +128,41 @@ test.describe('phone patient card', () => {
     }
     expect(await source.evaluate(id => window.VildaVault.getPatient(id), ids.a)).toEqual(record);
   });
+});
+
+for (const shell of [false, true]) test(`Gabinet: nagłówek wybranego pacjenta, zakładki i powrót przy 390 i 1440 px (${shell ? 'powłoka' : 'samodzielnie'})`, async ({ page }) => {
+  const { frame, ids } = await createFictionalVault(page, { shell });
+  await loadPatient(frame, ids.a, 'restore');
+  const record = () => frame.evaluate(id => window.VildaVault.getPatient(id), ids.a);
+  const stored = await record();
+  if (shell) {
+    await page.evaluate(() => window.VildaShell.navigate('docpro'));
+    await readyForPatient(await shellFrame(page, 'DocPro'));
+  }
+  await openMenuPatient(page);
+  const header = frame.locator('#vhomeGabinetHeader');
+  const title = header.locator('h1');
+  await expect(title).toContainText('Antoni');
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const name of ['Historia wizyt', 'Analiza', 'Przegląd']) {
+      const tab = header.getByRole('tab', { name, exact: true });
+      await tab.click();
+      await expect(tab).toHaveAttribute('aria-selected', 'true');
+      await expect(title).toContainText('Fikcyjny');
+      const geometry = await header.evaluate(node => {
+        const edge = node.getBoundingClientRect();
+        return [...node.querySelectorAll('h1, [role=tab], button[data-start]')].every(item => {
+          const box = item.getBoundingClientRect();
+          return box.width > 0 && box.left >= edge.left - 1 && box.right <= edge.right + 1;
+        }) && document.documentElement.scrollWidth <= innerWidth + 1;
+      });
+      expect(geometry).toBe(true);
+    }
+  }
+  if (shell) {
+    await header.getByRole('button', { name: 'Wróć do: DocPro', exact: true }).click();
+    await expect(page.locator('iframe.app-pane[title="DocPro"]')).toBeVisible();
+  }
+  expect(await record()).toEqual(stored);
 });

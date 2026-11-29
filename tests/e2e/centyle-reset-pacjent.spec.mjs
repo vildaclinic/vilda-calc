@@ -39,14 +39,10 @@ async function otworz(page) {
       window.localStorage.setItem('vilda-terms-accepted-v1',
         JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() }));
     } catch (_) { /* brak storage — pomiń */ }
-    const planTestowy = () => {
-      const access = window.VildaProAccess;
-      if (!access) return;
-      access.__setTokenModeForTest(false);
-      access.setPlan('pro', '2099-12-31T23:59:59.000Z');
-    };
-    document.addEventListener('DOMContentLoaded', planTestowy, { once: true });
-    document.addEventListener('vilda:session-changed', planTestowy);
+    // This native calculator account can change the results presentation mode
+    // without opening a Gabinet consultation.
+    window.localStorage.setItem('pwzNumber', '0000000');
+    window.localStorage.setItem('analyticsConsent', 'denied');
   });
   page.on('dialog', (d) => { d.accept().catch(() => {}); });
   await page.goto('/index.html', { waitUntil: 'load' });
@@ -97,7 +93,8 @@ async function zapisz(page) {
 
 async function wczytajDoWyboru(page, pid) {
   await page.evaluate((id) => window.VildaAuthUI.showPatientCard(id, (r) => { if (r) window.applyLoadedData(r); }, null), pid);
-  await expect.poll(() => page.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().ready)).toBe(true);
+  await page.evaluate(() => window.VildaDataImportExport.whenInitialMainSessionRestoreSettled());
+  await page.waitForFunction(() => window.VildaSaveStatusIndicator.getCurrentDecision().ready && !window.VildaDobAge.restorePending());
   await page.getByRole('button', { name: 'Wczytaj tego pacjenta' }).click();
   const ponownie = page.getByRole('button', { name: 'Wczytaj ponownie' });
   const okno = page.locator('#vildaLoadChoiceModal');

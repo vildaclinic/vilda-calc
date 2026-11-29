@@ -462,10 +462,11 @@ test('wiek w dniu odtwarzanego pomiaru dopuszcza siatkę dziecięcą, a dorosły
   await page.locator('#height').fill('165');
   await page.locator('#weight').fill('55');
   await page.locator('#weight').blur();
-  await expect(page.locator('#prevSummaryWrap')).toBeVisible();
+  const comparison = page.locator('#vhomeVisitComparison');
+  await expect(comparison).toBeVisible();
   await expect(page.getByRole('tab', { name: 'Siatka centylowa', exact: true })).toBeHidden();
   await expect(page.locator('#vildaCentileLiveMount')).toBeHidden();
-  await expect(page.locator('#prevSummaryWrap')).toContainText('BMI');
+  await expect(comparison.locator('[data-comparison-metric="bmi"]')).toContainText('BMI');
 });
 
 test('powłoka SPA: nowy pacjent przechodzi ze Start do DocPro, a pełna siatka otwiera się nad ramkami', async ({ page }) => {

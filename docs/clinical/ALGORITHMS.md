@@ -36346,6 +36346,8 @@ moduły startują od pacjenta karty — wpis niżej.)*
 
 ## Panel powłoki nie przejmuje po cichu innego pacjenta: dokument z poprzednim pacjentem jest bezczynny i przeładowuje się przy pokazaniu (P-POWLOKA-OBCY, SW 1.1.172, `vilda_panel_pacjent.js` 1, 2026-10-06)
 
+**Gabinet, 2026-11-29.** Podczas przełączenia między pacjentami panel sprawdza także, czy formularz zawiera wpisaną ocenę dojrzewania. Do tego wystarcza informacja o obecności danych. Dawniej pobranie oceny ponownie wywoływało kontrolę właściciela tego samego panelu, aż przeglądarka zgłaszała przepełnienie stosu. Panel zawierający wyłącznie ocenę dojrzewania poprzedniego pacjenta pozostaje nieaktualny. Wartości oceny odczytuje dopiero odbiorca mający dostęp do właściwego pacjenta. Sprawdzają to `tests/unit/puberty-assessment-context.test.mjs` oraz przejście z leczenia otyłości przez DocPro do innej osoby w `tests/e2e/home-workspace-b1-obesity-point.spec.mjs`.
+
 **Zmiana kliniczna: NIE w sensie wzorów** — żaden wzór, próg, siatka, populacja, jednostka ani interpretacja się nie
 zmienia. Zmienia się, **czyje dane** trafiają do formularza i do rekordu po przejściu między panelami powłoki, więc wynik
 może się zmienić tam, gdzie dotąd był liczony z danych innego pacjenta (wzrost rodziców → wzrost docelowy, wiek kostny →
@@ -50212,3 +50214,15 @@ zaszyfrowaną deltę notatki, zachowanie przypisania zapisanego wcześniej,
 przebieg z odbiorcą znającym już leczenie oraz powtórną synchronizację.
 Zobacz [regułę w dokumentacji leczenia](../PATIENT_TREATMENT.md) i
 `tests/unit/treatment-sync-hydration-vault.test.mjs`.
+
+
+### Gabinet i dane okołoporodowe konta podstawowego
+
+Na klasycznym formularzu konta podstawowego źródłem danych okołoporodowych jest
+kartoteka wybranej osoby. Pierwsza zapisana korekta kartoteki ma pierwszeństwo
+przed starszą migawką wizyty. Konflikt kartoteki pozostawia te dane nierozstrzygnięte.
+W Gabinecie PRO źródłem pozostaje wybrana wizyta. Dotyczy to także przekazania
+jej danych do DocPro. W teście pacjent urodzony w 34 tyg. + 2 dni miał zapisane
+1650 g, a następnie 1800 g w kartotece. Konto podstawowe odczytało 1800 g.
+Przejście do innej osoby bez wpisu wyczyściło źródło. Wzory SDS i kryteria B.64
+są wspólne z wcześniejszym wydaniem.

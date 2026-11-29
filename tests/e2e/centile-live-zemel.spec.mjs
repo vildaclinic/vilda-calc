@@ -197,7 +197,7 @@ test('rzeczywisty checkbox w Karcie pacjenta przełącza siatkę w obie strony i
     const checkbox = frame.locator('#vePatientDownSyndrome');
     await expect(checkbox).toBeVisible();
     await checkbox.setChecked(enabled);
-    await frame.getByRole('button', { name: 'Zapisz zmiany', exact: true }).click();
+    await frame.locator('.vilda-edit2').getByRole('button', { name: 'Zapisz zmiany', exact: true }).click();
     await expect.poll(() => frame.evaluate(() => window.VildaCentileLivePanel.getState().source), { timeout: 30_000 })
       .toBe(enabled ? 'DS' : 'PALCZEWSKA');
     await expect(frame.locator(PREVIEW)).toHaveAttribute('data-source', enabled ? 'DS' : 'PALCZEWSKA');

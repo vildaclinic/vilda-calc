@@ -162,26 +162,31 @@ test('Gabinet PRO: nagłówek Analizy wskazuje zapisaną wizytę i niezapisaną 
   const saved = await history();
   await expectState(page, 'saved');
   await frame.locator('#height').fill('159');
+  await frame.locator('#height').blur();
   await expectState(page, 'dirty');
   await expectPopover(page, 'Niezapisane zmiany');
   await page.setViewportSize({ width: 1280, height: 900 });
   await expectState(page, 'dirty', false);
   await expect(page.locator('aside.sidebar-v2 [data-menu-save-status]')).toHaveAttribute('data-save-state', 'dirty');
   await frame.locator('#height').fill('158');
+  await frame.locator('#height').blur();
   await expect(page.locator('aside.sidebar-v2 [data-menu-save-status]')).toHaveAttribute('data-save-state', 'saved');
   expect(await history()).toEqual(saved);
 });
 
-test('basic account shell: a delayed failure in the hidden Start cannot overwrite active DocPro status or its popover', async ({ page }) => {
+test('Gabinet PRO shell: a delayed failure in the hidden Start cannot overwrite active DocPro status or its popover', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 852 });
-  const { frame: start, ids } = await createFictionalVault(page, { shell: true, pro: false, waitForAccountReadyBeforeReload: true });
+  const { frame: start, ids } = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true });
   await loadPatient(start, ids.a, 'restore', { clear: true });
   await start.locator('#height').fill('159');
+  await start.locator('#height').blur();
   await expectState(page, 'dirty');
   await start.evaluate(() => {
-    window.VildaVault.savePatient = () => new Promise((resolve, reject) => { window.__headerRejectHiddenSave = reject; });
+    // This action edits the selected visit and writes a new revision of that snapshot.
+    window.VildaVault.updateSnapshotPayload = () => new Promise((resolve, reject) => { window.__headerRejectHiddenSave = reject; });
   });
   await (await visibleChromeMenu(page)).locator('.chrome-menu-save').click();
+  await start.waitForFunction(() => typeof window.__headerRejectHiddenSave === 'function');
   await expect.poll(() => start.evaluate(() => window.VildaSaveStatusIndicator.getState())).toBe('saving');
   await expectState(page, 'saving');
   await page.evaluate(() => window.VildaShell.navigate('docpro'));
@@ -190,6 +195,7 @@ test('basic account shell: a delayed failure in the hidden Start cannot overwrit
   const confirmation = docpro.locator('#professionalConfirmBtn');
   if (await confirmation.isVisible()) await confirmation.click();
   await docpro.locator('#height').fill('160');
+  await docpro.locator('#height').blur();
   await expect.poll(() => docpro.evaluate(() => window.VildaSaveStatusIndicator.getState())).toBe('dirty');
   await expectState(page, 'dirty');
   const activeGeometry = await anchorGeometry(page);

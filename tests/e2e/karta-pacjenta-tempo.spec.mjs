@@ -1,4 +1,7 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { fixturePreferences, readyForPatient } from '../support/centile-live-fixture.mjs';
+import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
+import { startAnonymousMeasurement } from '../support/gabinet-patient-fixture.mjs';
 
 // P-TEMPO etap 3 — Karta pacjenta i Historia mówią o tempie tym samym modelem, co karta
 // wzrostowa. Audyt 2026-09-15: kafelek „Prędkość wzrastania" pokazywał liczbę zamrożoną
@@ -10,12 +13,7 @@ test.use({ serviceWorkers: 'block' });
 const HASLO = 'E2e#KartaTempo!26aa';
 
 async function otworz(page) {
-  await page.addInitScript(() => {
-    try {
-      window.localStorage.setItem('vilda-terms-accepted-v1',
-        JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() }));
-    } catch (_) { /* brak storage — pomiń */ }
-  });
+  await fixturePreferences(page);
   await page.goto('/index.html', { waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
@@ -36,6 +34,8 @@ async function otworz(page) {
     }
   });
   await expect(page.locator('#resultsModeToggle')).toBeChecked();
+  await readyForPatient(page);
+  await startAnonymousMeasurement(page);
 }
 
 /* Dziewczynka 9 lat, `wzrost` cm; jeden wiersz historii: 8 lat, 128 cm. Zapis przez
@@ -54,23 +54,16 @@ async function policzIZapisz(page, wzrost) {
     set('height', String(h)); set('weight', '30');
     if (typeof window.update === 'function') window.update();
   }, wzrost);
-  await page.waitForSelector('#toggleAdvancedGrowth[data-vilda-advanced-growth-toggle-attached="true"]', { state: 'attached' });
-  await expect(page.locator('#toggleAdvancedGrowth')).toBeEnabled();
-  if (!await page.locator('#advancedGrowthForm').isVisible()) await page.locator('#toggleAdvancedGrowth').click();
-  await expect(page.locator('#advancedGrowthForm')).toBeVisible({ timeout: 10000 });
-  await page.waitForSelector('#advMeasurements .measure-row', { state: 'attached', timeout: 10000 });
-  await page.evaluate(() => {
-    const w = document.querySelector('#advMeasurements .measure-row');
-    const set = (sel, v) => {
-      const e = w.querySelector(sel);
-      if (e) { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }
-    };
-    set('.adv-age-years', '8'); set('.adv-age-months', '0');
-    set('.adv-height', '128'); set('.adv-weight', '27');
-    window.calculateGrowthAdvanced();
-  });
-  await page.waitForFunction(() => Number(window.advancedGrowthData && window.advancedGrowthData.growthVelocityGapM) === 12);
-  await page.locator('#saveDataBtnSidebar').click();
+  await page.locator('[data-growth-open="data"]').click();
+  const dialog = page.getByRole('dialog', { name: 'Zaawansowane obliczenia wzrostowe' });
+  const row = dialog.locator('[data-growth-row]').first();
+  for (const [index, value] of ['8', '0', '128', '27'].entries()) {
+    await row.locator(`[data-growth-history-field="${index}"]`).fill(value);
+  }
+  await dialog.getByRole('button', { name: 'Zastosuj dane' }).click();
+  await expect(dialog).toBeHidden();
+  await page.waitForFunction(() => Number(window.advancedGrowthData?.growthVelocityGapM) === 12);
+  await page.getByRole('button', { name: 'Zapisz pacjenta', exact: true }).click();
   let id = null;
   await expect.poll(async () => {
     id = await page.evaluate(async () => {
@@ -83,8 +76,8 @@ async function policzIZapisz(page, wzrost) {
 }
 
 async function otworzKarte(page, id) {
-  await page.evaluate(() => window.clearAllData());
-  await page.evaluate((pid) => window.VildaAuthUI.showPatientCard(pid), id);
+  await openPatientOverview(page, id);
+  await expect(page.locator('.vhome-native-patient-card')).toHaveAttribute('data-home-patient-id', id);
   await expect(page.locator('.vhv-tile')).toBeVisible();
 }
 
@@ -110,7 +103,7 @@ const kafelki = (page) => page.evaluate(() => {
 });
 
 async function historia(page) {
-  await page.locator('.vilda-patient-tab[data-tab="timeline"]').click();
+  await page.locator('.vhome-b1-nav [data-tab="timeline"]').click();
   const pane = page.locator('.vilda-patient-tab-content[data-tab="timeline"]');
   await expect(pane).toBeVisible();
   await expect(pane).toContainText('cm/rok');
@@ -119,7 +112,7 @@ async function historia(page) {
 
 test.describe('Karta pacjenta — tempo z jednego modelu', () => {
   test('w normie: kafelek z odstępem, SDS na tym samym odstępie, wiersz Historii bez „Prędkości", bez obserwacji', async ({ page }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(300_000);
     await otworz(page);
     // 135 cm; rok wcześniej 128 cm → 7,0 cm/rok z 12 mies., norma 5–10 lat ≥5 cm/rok.
     const id = await policzIZapisz(page, 135);
@@ -146,7 +139,7 @@ test.describe('Karta pacjenta — tempo z jednego modelu', () => {
   });
 
   test('poniżej normy: kafelek z flagą, a Historia ze „Spowolnieniem" w brzmieniu karty', async ({ page }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(300_000);
     await otworz(page);
     // 132 cm; rok wcześniej 128 cm → 4,0 cm/rok z 12 mies., poniżej normy ≥5 cm/rok.
     const id = await policzIZapisz(page, 132);

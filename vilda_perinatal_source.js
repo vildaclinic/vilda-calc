@@ -92,7 +92,7 @@
   // obietnicą — więc sekcja jest zapamiętywana przy wczytaniu pacjenta. Ten sam wzorzec,
   // co w vilda_epicrisis_ui.js i w prefillu karty SGA.
 
-  var zapamietane = null;
+  var zapamietane = null, readingPatientId = null;
 
   /* Wspólny sygnał zmiany źródeł pacjenta (vilda_zrodla_pacjenta.js) — patrz opis w tamtym
    * pliku. Odczyt rekordu z sejfu jest asynchroniczny; bez ogłoszenia strona liczy dalej na
@@ -115,6 +115,7 @@
   }
 
   function zapomnij() {
+    generacjaOdczytu++; readingPatientId = null;
     zapamietane = null;
     oglos();
   }
@@ -133,8 +134,18 @@
     } catch (_) { return null; }
   }
 
+  function usesVisitData() {
+    return w.__VILDA_HOME_GABINET_PREVIEW__ === true && w.VildaProAccess?.hasAccess?.() !== false;
+  }
+
+  function patientCardData(record) {
+    var profile = w.__VILDA_HOME_GABINET_PREVIEW__ === true && record?.profile;
+    if (profile) return ['ready', 'legacy'].includes(profile.status) ? profile.data : null;
+    return record?.snapshots?.[0]?.payload || null;
+  }
+
   function zKartyPacjenta() {
-    if (w.__VILDA_HOME_GABINET_PREVIEW__ === true) {
+    if (usesVisitData()) {
       var id;
       try { id = w.sessionStorage.getItem('vildaCurrentPatientId'); } catch (_) { return null; }
       var visit = visitPayload(id);
@@ -145,7 +156,7 @@
 
   // Dane urodzeniowe, których w tej chwili ma używać reszta aplikacji.
   function biezace() {
-    var scoped = w.__VILDA_HOME_GABINET_PREVIEW__ === true, loaded = null;
+    var scoped = usesVisitData(), loaded = null;
     if (scoped) {
       var id;
       try { id = w.sessionStorage.getItem('vildaCurrentPatientId'); } catch (_) { return null; }
@@ -154,7 +165,7 @@
     var karta = null;
     try {
       var api = w.vildaSgaBirthPersistApi;
-      if (w.__VILDA_HOME_GABINET_PREVIEW__ === true && api && typeof api.captureStateReadOnly === 'function') karta = api.captureStateReadOnly();
+      if (scoped && api && typeof api.captureStateReadOnly === 'function') karta = api.captureStateReadOnly();
       else if (api && typeof api.captureState === 'function') karta = api.captureState();
     } catch (e) {
       karta = null;
@@ -181,17 +192,16 @@
     var V = w.VildaVault;
     if (!patientId || !V || typeof V.isUnlocked !== 'function' || !V.isUnlocked()
       || typeof V.getPatient !== 'function') return;
+    if (readingPatientId !== patientId) { zapomnij(); readingPatientId = patientId; }
     var generacja = ++generacjaOdczytu;
-    if (w.__VILDA_HOME_GABINET_PREVIEW__ === true) {
+    if (usesVisitData()) {
       zapamietaj(visitPayload(patientId));
       return;
     }
     try {
       V.getPatient(patientId).then(function (rec) {
         if (generacja !== generacjaOdczytu) return;
-        var snap = rec && Array.isArray(rec.snapshots) && rec.snapshots.length
-          ? rec.snapshots[0] : null;
-        zapamietaj(snap && snap.payload ? snap.payload : null);
+        zapamietaj(patientCardData(rec));
       }).catch(function () { /* rekord nieczytelny — zostaje to, co bylo */ });
     } catch (e) { /* vault odmowil — jak wyzej */ }
   }
@@ -235,6 +245,8 @@
      * przyciskiem „Wstecz” liczył dla nowego pacjenta z rekordu poprzedniego. */
     doc.addEventListener('vilda:persist-restored', odswiez);
     if (w.__VILDA_HOME_GABINET_PREVIEW__ === true) {
+      doc.addEventListener('vildaProAccessChanged', odswiez);
+      doc.addEventListener('vilda:patient-profile-changed', odswiez);
       doc.addEventListener('vilda:data-applied', odswiez);
       doc.addEventListener('vilda:main-session-restored', odswiez);
     }
@@ -256,6 +268,8 @@
     VERSION: VERSION,
     naKarte: naKarte,
     visitPayload: visitPayload,
+    usesVisitData: usesVisitData,
+    patientCardData: patientCardData,
     wybierz: wybierz,
     niesieDane: niesieDane,
     zapamietaj: zapamietaj,

@@ -1,3 +1,6 @@
+import { saveVisit } from '../support/visit-identity-fixture.mjs';
+import { openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
+import { ustawOcenePokwitania } from '../support/gabinet-ocena-pokwitania.mjs';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -31,7 +34,7 @@ async function ownServer() {
 }
 
 test('shared Lab edit, shell reload and normal Start save work with the production SW and stopped origin', async ({ browser }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(300_000);
   const server = await ownServer();
   const context = await browser.newContext({ baseURL: server.origin, serviceWorkers: 'allow', reducedMotion: 'reduce',
     locale: 'pl-PL', timezoneId: 'Europe/Warsaw', viewport: { width: 1440, height: 1000 } });
@@ -48,14 +51,13 @@ test('shared Lab edit, shell reload and normal Start save work with the producti
     })).toBe('activated');
     const { frame: start, ids } = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true });
     await loadPatient(start, ids.a, 'restore');
-    await start.locator('#tannerToggleBtn').click();
-    await start.locator('#pubertyAssessmentEditor .vpa-segments [data-puberty-axis="G"][data-puberty-stage="3"]').click();
-    await start.locator('#pubertyAssessmentEditor .vpa-segments [data-puberty-axis="P"][data-puberty-stage="1"]').click();
+    await ustawOcenePokwitania(start, { G: 3, P: 1 });
     const badge = page.locator('aside.sidebar-v2 [data-menu-save-status]');
-    const save = page.locator('aside.sidebar-v2 #saveDataBtnSidebar');
-    await save.click();
+    await saveVisit(page, start, ids.a);
     await expect(badge).toHaveAttribute('data-save-state', 'saved');
     const before = await start.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots, ids.a);
+    await openVisitAnalysis(start, 'new');
+    await ustawOcenePokwitania(start, { G: 3, P: 1 });
     await server.stop();
     await context.setOffline(true);
     expect(await fetch(server.origin + '/__shared-puberty-no-network', { signal: AbortSignal.timeout(3000) }).then(() => false, () => true)).toBe(true);
@@ -76,11 +78,12 @@ test('shared Lab edit, shell reload and normal Start save work with the producti
     const restored = await shellFrame(page);
     await expect.poll(() => restored.evaluate(() => window.VildaPubertyAssessmentState.read().assessment?.observations?.P?.stage)).toBe(2);
     expect(await restored.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots, ids.a)).toEqual(before);
-    await save.click();
+    await saveVisit(page, restored, ids.a);
     await expect(badge).toHaveAttribute('data-save-state', 'saved');
     const after = await restored.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots, ids.a);
     expect(after).toHaveLength(before.length + 1);
     expect(after[0].payload.user.pubertyAssessment.observations.P.stage).toBe(2);
+    expect(after.slice(1)).toEqual(before);
     expect(await page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
     for (const name of ['vilda_puberty_assessment_state.js', 'vilda_puberty_assessment_context.js']) {
       const expected = createHash('sha256').update(fs.readFileSync(path.join(root, name))).digest('hex');

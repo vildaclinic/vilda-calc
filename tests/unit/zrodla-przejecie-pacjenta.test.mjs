@@ -150,3 +150,30 @@ describe.each(ZRODLA)('$plik nadąża za pacjentem przejętym z sesji karty', ({
     expect(stan(w)).toBe(dlaC);
   });
 });
+
+it('po włączeniu Gabinetu konto podstawowe czyta bieżące dane urodzeniowe wybranej osoby', async () => {
+  const w = okno();
+  w.__VILDA_HOME_GABINET_PREVIEW__ = true;
+  w.VildaProAccess = { hasAccess: () => false };
+  const updated = { ...REKORDY[A], perinatal: { ...REKORDY[A].perinatal, birthWeightG: 1800 } };
+  let current = {status:'ready', data:updated};
+  w.VildaVault.getPatient = async id => ({
+    profile: current, snapshots:[{payload:REKORDY[id]}],
+  });
+  w.sessionStorage.setItem('vildaCurrentPatientId', A);
+  loadBrowserScript('vilda_perinatal_source.js', w);
+  const refresh = async () => {
+    w.document.dispatchEvent(new Event('vilda:persist-restored'));
+    await new Promise(resolve => { setTimeout(resolve, 0); });
+    return w.VildaPerinatalSource.zKartyPacjenta();
+  };
+  expect(await refresh()).toMatchObject({weeks:'34', days:'2', weight:'1800'});
+  current = {status:'conflict', data:null};
+  expect(await refresh()).toBeNull();
+  current = undefined;
+  expect(await refresh()).toMatchObject({weight:'1650'});
+  w.sessionStorage.setItem('vildaCurrentPatientId', C);
+  const nextRead = refresh();
+  expect(w.VildaPerinatalSource.zKartyPacjenta()).toBeNull();
+  expect(await nextRead).toBeNull();
+});

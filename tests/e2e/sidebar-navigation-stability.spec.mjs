@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { createFictionalVault, fixturePreferences, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { openAnonymousForm } from '../support/gabinet-visit-navigation.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { observeRealSave, lastCommit, reference } from '../support/save-commit-reference-fixture.mjs';
 
@@ -192,6 +193,7 @@ async function savedMenuFixture(page, { coldDestination = false } = {}) {
   if (coldDestination) await page.reload({ waitUntil: 'load' });
   const start = await shellFrame(page);
   await readyForPatient(start);
+  await openAnonymousForm(start);
   for (const [id, value] of Object.entries({ lastName: 'Fikcyjny', firstName: 'Stabilny Panel',
     age: '13', ageMonths: '0', height: '158', weight: '46' })) await start.locator('#' + id).fill(value);
   await start.locator('#weight').blur();

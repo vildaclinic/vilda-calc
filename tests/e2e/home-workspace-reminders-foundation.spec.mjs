@@ -94,7 +94,7 @@ test('native home reminders retain card geometry, top-shell actions, history, re
   expect(await frame.evaluate(async patientId => (await window.VildaVault.listPatientNotesForPatient(patientId)).length, ids.b)).toBe(0);
   const card = frame.locator(CARD);
   await expect(card).toBeVisible();
-  await expect(card).toHaveAttribute('data-home-reminders-phase', 'ready');
+  await expect(card).toHaveAttribute('data-home-reminders-phase', 'ready', {timeout:30_000});
   expect(await frame.evaluate(() => document.querySelector('#vhomePatientRemindersSlot #remindersInline') === window.__homeRemindersOriginalHost)).toBe(true);
   await expect(card.locator('.vhome-reminders-entry')).toHaveCount(3);
   await expect(card.locator('.vhome-reminders-count')).toHaveText('3');

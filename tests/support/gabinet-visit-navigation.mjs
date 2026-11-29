@@ -31,6 +31,12 @@ export async function openPatientOverview(frame, patientId, { beforeSelect, dire
   });
   const source = await foreground();
   const directory = source.locator('.vilda-patient-database');
+  // Returning from another tool may paint the directory before the native
+  // writer has completed its restore. It must be able to assess unsaved data
+  // for the visible source before the clinician selects another person.
+  await source.waitForFunction(() => window.VildaSaveStatusIndicator.getCurrentDecision().ready &&
+    !window.VildaDataImportExport.isMainSessionRestorePending() && !window.VildaDobAge?.restorePending() &&
+    !window.__vildaPersistRestoring, null, { timeout: 45000 });
   await beforeSelect?.();
   await directory.locator(`.pt-row[data-patient-id="${patientId}"] .pt-row-open`).click();
   // Wait for the requested UUID even if a previous patient's heading remains
@@ -111,4 +117,14 @@ export async function openVisitAnalysis(frame, choice, visitId) {
     !window.VildaDataImportExport.isMainSessionRestorePending() &&
     !window.VildaPersistence.isAutosaveSuppressed() && !window.VildaDobAge.restorePending() &&
     !window.__vildaPersistRestoring && !window.__vildaLustroWpis, patientId);
+}
+
+// A fresh Start presents the restored patient in Overview. Opening this tab
+// reveals the resumed visit without applying its saved payload over a draft.
+export async function showResumedVisitAnalysis(frame) {
+  if (await frame.locator('#weight').isVisible()) return;
+  const tab = frame.locator('#vhomeGabinetHeader').getByRole('tab', { name: 'Analiza', exact: true });
+  await tab.click();
+  await expect(tab).toHaveAttribute('aria-selected', 'true');
+  await expect(frame.locator('#weight')).toBeVisible();
 }

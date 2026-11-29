@@ -1,7 +1,7 @@
 import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { choosePatient } from '../support/gabinet-patient-fixture.mjs';
-import { openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
+import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { createFictionalVault, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { computeSga, reloadSavedSga, SGA_INPUT } from '../support/karta-pacjenta-sga.mjs';
@@ -281,10 +281,13 @@ async function saveBisphosVisit(owner, start, patientId) {
   return after;
 }
 
-async function openBisphosVisit(start, firstName, choice) {
+async function openBisphosVisit(start, patientId, choice) {
   const menu = await visibleChromeMenu(start.page());
   await menu.locator('a[href="index.html"]').click();
-  await choosePatient(start, firstName);
+  await start.evaluate(() => window.VildaDataImportExport.whenInitialMainSessionRestoreSettled());
+  await start.waitForFunction(() => window.VildaSaveStatusIndicator.getCurrentDecision().ready && !window.VildaDobAge.restorePending());
+  await openPatientOverview(start, patientId, {beforeSelect: async () => {
+  }});
   await openVisitAnalysis(start, choice);
 }
 
@@ -305,10 +308,10 @@ for (const navigation of ['same patient', 'explicit Restore', 'explicit New', 's
     expect(first.record.snapshots).toHaveLength(original[0].snapshots.length);
     await expect.poll(() => start.evaluate(id => window.VildaHomeEncounter.state(id).busy, ids.a), {timeout:60000}).toBe(false);
     if (navigation.startsWith('explicit')) {
-      await openBisphosVisit(start, 'Beata', 'restore');
+      await openBisphosVisit(start, ids.b, 'restore');
       expect(await bisphosState(start)).toEqual({main:OTHER_PATIENT_BISPHOS, current:OTHER_PATIENT_BISPHOS});
     }
-    await openBisphosVisit(start, 'Antoni', navigation === 'explicit New' ? 'new' : 'restore');
+    await openBisphosVisit(start, ids.a, navigation === 'explicit New' ? 'new' : 'restore');
     expect(await bisphosState(start)).toEqual({main:ENTERED_BISPHOS, current:ENTERED_BISPHOS});
     await expectMainWriteObserver(start);
     const initialWrites = await start.evaluate(() => window.__producerMainWrites.writes.length);
@@ -319,6 +322,7 @@ for (const navigation of ['same patient', 'explicit Restore', 'explicit New', 's
       const writes = () => start.evaluate(({since, id}) => window.__producerMainWrites.writes.slice(since)
         .filter(write => write.result === true && write.patientId === id).map(write => write.payload.bisphos),
       {since: initialWrites, id: ids.a});
+      await expect.poll(() => start.evaluate(() => window.vildaSession.saveNow({force:true}))).toBe(true);
       await expect.poll(async () => (await writes()).length).toBeGreaterThan(0);
       for (const settings of await writes()) expect(settings).toEqual(ENTERED_BISPHOS);
     }

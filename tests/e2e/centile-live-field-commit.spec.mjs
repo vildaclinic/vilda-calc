@@ -157,7 +157,13 @@ for (const { route, shell } of [
       const olaf = owner.locator('#sourceOlaf');
       // A real click blurs the input before the radio's change event. The
       // committed snapshot must include both the finished value and new source.
-      await owner.locator('#dataToggleContainer label').filter({ has: olaf }).click();
+      const reference = owner.getByRole('combobox', { name: 'Siatki referencyjne', exact: true });
+      if (await reference.isVisible()) {
+        await reference.click();
+        await reference.selectOption('OLAF');
+      } else {
+        await owner.locator('#dataToggleContainer label').filter({ has: olaf }).click();
+      }
       await expect(olaf).toBeChecked();
       await expectCurrent(owner, 159, 48.5);
       await expect.poll(() => latest(owner)).toMatchObject({ source: 'OLAF' });

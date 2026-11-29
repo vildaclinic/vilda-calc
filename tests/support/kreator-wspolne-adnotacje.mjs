@@ -1,11 +1,15 @@
 import { expect } from '@playwright/test';
-import { nakladka, otworzStrone, palczewskaPro, punktEkranu } from './siatka-poziomo.mjs';
+import { zapisanaWizytaSiatki } from './gabinet-siatki-pdf.mjs';
+import { openGrowthChartCreator } from './zemel-creator.mjs';
+import { nakladka, punktEkranu } from './siatka-poziomo.mjs';
 
 // Wyłącznie dane FIKCYJNE. Podmieniamy dostęp PRO i przeliczanie formularza jak
 // pozostałe testy Kreatora; pozycje, edycja, migracja i generatory są produkcyjne.
 export async function przygotujKreator(page, { legacy = false } = {}) {
-  await otworzStrone(page);
-  await palczewskaPro(page);
+  await zapisanaWizytaSiatki(page, {historia:[
+    {ageMonths:60, height:110.8, weight:18.6}, {ageMonths:84, height:123.6, weight:23.9},
+    {ageMonths:108, height:135, weight:29.9},
+  ]});
   await ustawDaneKreatora(page, { legacy });
 }
 
@@ -43,10 +47,11 @@ export const kreator = (page) => page.locator('#vilda-pub-creator-overlay');
 export async function otworzZrodlo(page, source) {
   if (await kreator(page).count()) await kreator(page).getByRole('button', { name: 'Zamknij kreator' }).click();
   const radio = page.locator(source === 'OLAF' ? '#sourceOlaf' : '#sourcePalczewska');
-  // Radio jest wizualnie ukrytym wejściem segmentu — użytkownik klika jego etykietę.
-  await page.locator('#dataToggleContainer label').filter({ has: radio }).click();
+  const selector = page.getByRole('combobox', {name:'Siatki referencyjne', exact:true});
+  if (await selector.isVisible()) await selector.selectOption(source);
+  else await page.locator('#dataToggleContainer label').filter({has:radio}).click();
   await expect(radio).toBeChecked();
-  await page.locator('#openChartCreatorBtn').click();
+  await openGrowthChartCreator(page);
   await expect(kreator(page)).toBeVisible();
   await expect(kreator(page)).toHaveAttribute('aria-label', new RegExp(source === 'OLAF' ? 'OLAF' : 'Palczewska'));
 }

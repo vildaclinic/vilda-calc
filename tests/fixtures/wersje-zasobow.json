@@ -1088,8 +1088,8 @@
   "sha256": "b94eb3e3a161ea55748b07af467b9491d9f8e9263c411671b5315a570cd806f9"
  },
  "sga_birth_module.js": {
-  "v": 15,
-  "sha256": "0b506f5ea66d179518b83d144191df6551edba1e824104f334f2bd5500b1cd08"
+  "v": 16,
+  "sha256": "aaf12779b5b63d9995b3419e634a725f39ba1b7fd4ba6cc66eba509fde35a849"
  },
  "style.css": {
   "v": 98,
@@ -1169,7 +1169,7 @@
  },
  "vilda_auth_ui.js": {
   "v": 588,
-  "sha256": "3b1da3508535f7abf945f78dff3b26e78346d4865530951711ebe72e0982adfd"
+  "sha256": "59820ffd754121f222f09ae571489770ba6d6497311dc981d2fed777b150ee95"
  },
  "vilda_b64_checklist.js": {
   "v": 2,
@@ -1317,7 +1317,7 @@
  },
  "vilda_data_import_export.js": {
   "v": 127,
-  "sha256": "80df9e5f95a13d46fafc71ed369cdc1ff10d6c95c1e723fefe9c8f9ad7018a32"
+  "sha256": "00030005740d4218b77148c46889b054478f13a202b002fdd4871adbd9830ee1"
  },
  "vilda_data_safety_explainer.js": {
   "v": 5,
@@ -1349,7 +1349,7 @@
  },
  "vilda_ds_source.js": {
   "v": 7,
-  "sha256": "354ce53200f6ff4f4a703120d4095d889d40e4571fdc9817cc43e73fc454de37"
+  "sha256": "7547385ff7c1661e07f1085dfb062cbd603de1ac526964535c3b62ac22732eb2"
  },
  "vilda_dymek.js": {
   "v": 1,
@@ -2025,7 +2025,7 @@
  },
  "vilda_perinatal_source.js": {
   "v": 5,
-  "sha256": "0c0a6f7d8f4308d8f49f48758f6ec655cb7ba1c848f2a331830a417e3c26c5c3"
+  "sha256": "cb10c50e8d6643fa2dc48b01acf84d346166862184285358a25a6bc15c4342e6"
  },
  "vilda_persist_runtime.js": {
   "v": 31,
@@ -2088,8 +2088,8 @@
   "sha256": "94f2203c73893b7d70fd63171d10120480844cba2ae85240c2ff8e90875dfda6"
  },
  "vilda_professional_summary.js": {
-  "v": 4,
-  "sha256": "fe00595e5064d6ab389ed8c6fe934a20d3bee823bfe590025f6f6e4ae76a3ec0"
+  "v": 5,
+  "sha256": "bd5528ee770df7f8cdd1a0f41aed7b3302b2a4c6f3b24d0f59c15f0ea2aa3ad2"
  },
  "vilda_professional_summary_rules.js": {
   "v": 1,
@@ -2109,7 +2109,7 @@
  },
  "vilda_puberty_assessment_state.js": {
   "v": 7,
-  "sha256": "b06945f1137cbf93e8912893e732d04a999b83a5d5a9a2a83a8e32439fbd53af"
+  "sha256": "ec6745884cc0f39405c9c2e6220aa9461c0a5e2783dc3d1a0584ac1bb173820d"
  },
  "vilda_puberty_assessment_ui.css": {
   "v": 1,
@@ -2205,7 +2205,7 @@
  },
  "vilda_shell.css": {
   "v": 26,
-  "sha256": "4b7dd991e0c827f64d7637ed7f6a456edde9b2e1593f20eaebf7b47d6987aa97"
+  "sha256": "1598902db4cf0c1356f772874a37231fe6a1f732c699c0b467f9772c9872fb83"
  },
  "vilda_shell.js": {
   "v": 86,

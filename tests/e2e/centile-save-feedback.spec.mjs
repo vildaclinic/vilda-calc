@@ -12,7 +12,7 @@ const TOAST = '#vildaSaveFeedback';
 const CARD = '.vilda-centile-live-card';
 
 async function openMeasurement(page, { shell = false, route = 'start', source = 'OLAF' } = {}) {
-  const fixture = await createFictionalVault(page, { shell });
+  const fixture = await createFictionalVault(page, { shell, pro: false });
   let owner = fixture.frame;
   if (route === 'docpro') {
     if (shell) {

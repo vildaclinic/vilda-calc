@@ -139,6 +139,22 @@ describe('DS source — owned asynchronous readiness', () => {
     expect(e.win.VildaPopulacjaPacjenta()).toBe('OGOLNA');
   });
 
+  it('uses the selected record for a free account even when the rollout also loads the visit reader', async () => {
+    const e = setup({optIn:true, visitSource:true});
+    e.win.VildaProAccess = {hasAccess: () => false};
+    e.load('fictional-a');
+    expect(e.requests.map(request => request.id)).toEqual(['fictional-a']);
+    const patient = record('fictional-a', false);
+    patient.profile = {status:'ready', data:{clinical:{downSyndrome:true}}};
+    e.requests[0].resolve(patient);
+    await settle();
+    expect(e.source.getState()).toEqual({patientId:'fictional-a', status:'ready', population:'DS'});
+    e.load('fictional-b');
+    e.requests[1].resolve(record('fictional-b', false));
+    await settle();
+    expect(e.source.getState()).toEqual({patientId:'fictional-b', status:'ready', population:'OGOLNA'});
+  });
+
   it.each([true, false])('keeps the active visit population (DS=%s) without reading the newest technical snapshot', ds => {
     const e = setup({optIn:true, visitSource:true});
     e.win.VildaPanelPacjent = {nieaktualny:() => false, wlasciciel:() => 'fictional-a'};

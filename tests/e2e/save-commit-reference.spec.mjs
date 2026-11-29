@@ -10,7 +10,7 @@ test.setTimeout(150_000);
 
 for (const shell of [false, true]) {
   test(`${shell ? 'shell' : 'standalone'}: immediate Save commits the current edit, then another edit warns without changing its reference`, async ({ page }) => {
-    const { owner, ids } = await openCommittedPatient(page, { shell });
+    const { owner, ids } = await openCommittedPatient(page, { shell, pro: false });
     const before = await record(owner, ids.a);
     await observeRealSave(owner);
     // Do not wait for the ordinary 300/400ms input debounces before Save.
@@ -78,7 +78,7 @@ test('an SGA producer changing the form after durable commit stays Dirty against
 });
 
 test('save publication is bound to its own patient, snapshot and apply sequence, not a foreign vault notification', async ({ page }) => {
-  const { owner, ids, patients } = await openCommittedPatient(page);
+  const { owner, ids, patients } = await openCommittedPatient(page, { pro: false });
   await observeRealSave(owner);
   await owner.locator('#height').fill('159');
   await saveByVisibleMenu(page, owner);
@@ -107,7 +107,7 @@ test('save publication is bound to its own patient, snapshot and apply sequence,
 });
 
 test('Save is rejected during a real restore without another version, while an immediate ordinary edit is saveable afterward', async ({ page }) => {
-  const { owner, ids } = await openCommittedPatient(page);
+  const { owner, ids } = await openCommittedPatient(page, { pro: false });
   const before = await record(owner, ids.a);
   await observeRealSave(owner);
   const attempt = await owner.evaluate(async () => {
@@ -139,7 +139,7 @@ test('Save is rejected during a real restore without another version, while an i
 });
 
 test('a patient handoff invalidates an old queued save before it can create a snapshot or publish a reference', async ({ page }) => {
-  const { owner, ids } = await openCommittedPatient(page);
+  const { owner, ids } = await openCommittedPatient(page, { pro: false });
   const beforeA = await record(owner, ids.a), beforeB = await record(owner, ids.b);
   await observeRealSave(owner);
   await owner.evaluate(id => {

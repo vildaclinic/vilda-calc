@@ -1,3 +1,6 @@
+import { createFictionalVault } from '../support/centile-live-fixture.mjs';
+import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
+import { openReminders } from '../support/reminders-header-fixture.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 
 // Zgłoszenie właściciela 2026-09-04: na stronie głównej serwisu (powłoka app.html) po ścieżce
@@ -46,7 +49,9 @@ const widokPowloki = async (page) => {
   return { ...gora, ...ramka };
 };
 
-test('powłoka: sidebar wraca po wejściu w kartę pacjenta z pełnoekranowych Przypomnień', async ({ page }) => {
+const previousHome = test.extend({ baseURL: withPreviousHomeRelease });
+
+previousHome('PR 1: powłoka: sidebar wraca po wejściu w kartę pacjenta z pełnoekranowych Przypomnień', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('vilda-terms-accepted-v1', JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() }));
     localStorage.setItem('analyticsConsent', 'denied');
@@ -144,4 +149,32 @@ test('powłoka: sidebar wraca po wejściu w kartę pacjenta z pełnoekranowych P
     sidebarWidoczny: true, sidebarZablokowany: false, paneAuthOpen: false, remindersOpen: false,
     frameRemindersOpen: false, frameNakladki: 0, nakladki: 0, natywnyModal: false,
   });
+});
+
+
+test('Gabinet: menu powłoki działa po przejściu z dzwonka na kartę pacjenta i stronę główną', async ({ page }) => {
+  const { frame, ids } = await createFictionalVault(page, { shell: true });
+  await frame.evaluate(async id => {
+    const now = new Date();
+    const local = new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+    await window.VildaVault.savePatientNote({ patientId: id, title: 'Kontrola po wypisie', category: 'followup', dueDateISO: local });
+  }, ids.a);
+  await page.evaluate(() => { window.__fictionalShellBeforeReminder = true; });
+  const dialog = await openReminders(page);
+  await dialog.getByText('Kontrola po wypisie', {exact:true}).click();
+  await expect.poll(() => widokPowloki(page)).toMatchObject({
+    sidebarZablokowany: true, remindersOpen: true, natywnyModal: true, frameNakladki: 0,
+  });
+  await dialog.getByRole('button', { name: /[Oo]twórz Kartę pacjenta/ }).click();
+  await expect(dialog).toHaveCount(0);
+  const card = frame.locator('#vhomePatientOverview .vhome-native-patient-card');
+  await expect(card).toHaveAttribute('data-home-patient-id', ids.a, {timeout:30000});
+  await expect(frame.locator('#vhomeGabinetHeader')).toContainText('Antoni');
+  await expect.poll(() => widokPowloki(page)).toMatchObject({
+    sidebarWidoczny: true, sidebarZablokowany: false, paneAuthOpen: false, remindersOpen: false,
+    frameRemindersOpen: false, frameNakladki: 0, nakladki: 0, natywnyModal: false,
+  });
+  await page.locator('aside.sidebar a[href="index.html"]').click();
+  await expect(frame.locator('#vhomeGabinetStart [data-entry="office"]')).toBeVisible();
+  expect(await page.evaluate(() => window.__fictionalShellBeforeReminder)).toBe(true);
 });

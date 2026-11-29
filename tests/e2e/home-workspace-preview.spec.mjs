@@ -251,11 +251,13 @@ test('preview workspace: native nodes, calculations, history, clipboard and guar
   await page.evaluate(() => { window.VildaHomeWorkspace.start(); window.VildaHomeWorkspace.refresh(); });
   expect(await collect(page)).toEqual(before);
   const saved = await page.evaluate(id => window.VildaVault.getPatient(id), fixture.ids.a);
-  await page.locator('.vhome-history-button').click();
-  const history = page.getByRole('dialog', { name: 'Historia wizyt', exact: true });
-  await expect(history.locator('.vvisit-visit')).toHaveCount(1);
-  await history.getByRole('button', { name: 'Zamknij', exact: true }).click();
-  await expect(history).toHaveCount(0);
+  const header = page.locator('#vhomeGabinetHeader');
+  await header.getByRole('tab', {name: 'Historia wizyt', exact: true}).click();
+  const history = page.getByRole('tabpanel', {name: 'Historia wizyt', exact: true});
+  await history.getByRole('button', {name: 'Lista', exact: true}).click();
+  await expect(history.locator('.vhs-list button[data-visit-id]')).toHaveCount(1);
+  await header.getByRole('tab', {name: 'Analiza', exact: true}).click();
+  await expect(history).toBeHidden();
   expect(await page.evaluate(id => window.VildaVault.getPatient(id), fixture.ids.a)).toEqual(saved);
   expect(await collect(page)).toEqual(before);
   await page.locator('#metabolicSummaryBtn').click();

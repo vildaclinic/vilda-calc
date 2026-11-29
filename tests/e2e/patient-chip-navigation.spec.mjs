@@ -1,3 +1,4 @@
+import { showResumedVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { expect, test } from '@playwright/test';
 import { createFictionalVault, loadPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
@@ -118,6 +119,7 @@ for (const shell of [false, true]) {
 
       // Kontrola: poprawka nie może ukrywać rzeczywistej edycji ani uznawać
       // niezapisanej sesji po F5 za nowy zapis pacjenta.
+      await showResumedVisitAnalysis(owner);
       const originalWeight = await owner.locator('#weight').inputValue();
       const editedWeight = String(Number(originalWeight || 46) + 1);
       await owner.locator('#weight').fill(editedWeight);
@@ -131,6 +133,7 @@ for (const shell of [false, true]) {
       await expectStatus(page, owner, 'dirty', 'niezapisana edycja po F5');
 
       if (choice === 'new') {
+        await showResumedVisitAnalysis(owner);
         await owner.locator('#weight').fill(originalWeight);
         await owner.locator('#weight').blur();
         await expectStatus(page, owner, 'saved', 'po cofnięciu rzeczywistej edycji');

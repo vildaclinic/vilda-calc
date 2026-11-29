@@ -138,7 +138,10 @@
   // A corrected directory profile must not replace a saved visit's population.
   function visitSource() {
     var source = w.VildaPerinatalSource;
-    return w.__VILDA_HOME_GABINET_PREVIEW__ === true && source && typeof source.visitPayload === 'function' ? source : null;
+    if (w.__VILDA_HOME_GABINET_PREVIEW__ !== true || !source || typeof source.visitPayload !== 'function') return null;
+    // Free accounts use the original patient form even in a release that also
+    // ships the Gabinet reader. Its clinical reference comes from the record.
+    return w.VildaProAccess?.hasAccess?.() === false ? null : source;
   }
 
   function activeVisitPayload(source, patientId) {
@@ -278,12 +281,15 @@
           || wybrany && wybrany !== patientId) return;
         var snap = rec && Array.isArray(rec.snapshots) && rec.snapshots.length
           ? rec.snapshots[0] : null;
-        if (!snap || !snap.payload || typeof snap.payload !== 'object'
-          || rec.patientId && rec.patientId !== patientId) {
+        // A correction to the chart is independent from its historical visits.
+        // Older vaults expose the same patient data through their last snapshot.
+        var profile = w.__VILDA_HOME_GABINET_PREVIEW__ === true && rec?.profile;
+        var payload = profile ? (['ready','legacy'].includes(profile.status) ? profile.data : null) : snap?.payload;
+        if (!payload || typeof payload !== 'object' || rec.patientId && rec.patientId !== patientId) {
           if (!zachowaj) ustawStan(patientId, 'error');
           return;
         }
-        zapamietaj(snap.payload);
+        zapamietaj(payload);
         potwierdzonyPacjent = patientId;
         ustawStan(patientId, 'ready');
       }).catch(function () {
@@ -326,6 +332,16 @@
       if (id) wczytaj(id);
       else if (visitSource()) zapomnij();
     };
+    var scoped = !!visitSource();
+    function planChanged() {
+      var next = !!visitSource();
+      if (next === scoped) return;
+      scoped = next;
+      zapomnij();
+      odswiez();
+    }
+    doc.addEventListener('vildaProAccessChanged', planChanged);
+    w.addEventListener?.('vildaProAccessChanged', planChanged);
     doc.addEventListener('vilda:auth-hidden', odswiez);
     doc.addEventListener('vilda:sync-status-changed', odswiez);
     doc.addEventListener('vilda:data-applied', function () { if (visitSource()) odswiez(); });

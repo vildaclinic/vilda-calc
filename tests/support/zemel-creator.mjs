@@ -18,3 +18,21 @@ export async function zemelPatient(page, { age = 12, source = 'OLAF', ds = true 
   }, id)).toBe(true);
   return id;
 }
+
+// Start opens the native creator from the Growth card. Standalone DocPro
+// still exposes the native button directly.
+export async function openGrowthChartCreator(frame) {
+  const native = frame.locator('#openChartCreatorBtn');
+  if (await native.isVisible()) {
+    await native.click();
+    return;
+  }
+  await frame.locator('[data-growth-open="data"]').click();
+  const growth = frame.getByRole('dialog', {name:'Zaawansowane obliczenia wzrostowe', exact:true});
+  await growth.locator('[data-growth-document="charts"]').click();
+  const charts = frame.getByRole('dialog', {name:'Generuj siatki', exact:true});
+  const creator = charts.locator('[data-chart-mode="creator"]');
+  await expect(creator).toBeEnabled();
+  await expect(creator).toHaveAttribute('data-chart-native', 'openChartCreatorBtn');
+  await creator.click();
+}

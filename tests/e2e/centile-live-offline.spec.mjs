@@ -1,3 +1,4 @@
+import { openGrowthChartCreator } from '../support/zemel-creator.mjs';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -193,7 +194,7 @@ async function assertZemelOffline(page, frame, patientId) {
   await expect(dialog.locator('.vilda-centile-live-mph:visible')).toHaveCount(0);
   await dialog.locator('.vilda-centile-live-close').click();
   if (await frame.locator('#openChartCreatorBtn').count()) {
-    await frame.locator('#openChartCreatorBtn').click();
+    await openGrowthChartCreator(frame);
     await expect(kreator(page)).toHaveAttribute('aria-label', /Zemel 2015/);
     await kreator(page).getByRole('button', { name: '+ Etykieta', exact: true }).click();
     await kliknijDane(page, 'height', 144, 130);

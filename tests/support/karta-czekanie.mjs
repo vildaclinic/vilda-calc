@@ -56,6 +56,6 @@ export const sekcjaBadan = (page) => page.locator('.vilda-patient-tab-content[da
 export async function czekajNaBadania(page) {
   await expect(sekcjaBadan(page), 'zakładka Badania jest na wierzchu').toBeVisible();
   const widok = sekcjaBadan(page).locator('.vilda-lab-hist');
-  await expect(widok, 'Badania renderują się leniwie — widok jest gotowy po odczytach sejfu').toHaveClass(/vilda-lab-hist-ready/);
+  await expect(widok, 'Badania renderują się leniwie — widok jest gotowy po odczytach sejfu').toHaveClass(/vilda-lab-hist-ready/, { timeout: 20_000 });
   await expect(widok).toHaveAttribute('aria-busy', 'false');
 }

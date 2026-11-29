@@ -1,4 +1,8 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { fixturePreferences, readyForPatient } from '../support/centile-live-fixture.mjs';
+import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
+import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
+const previousTest = test.extend({ baseURL: withPreviousHomeRelease });
 
 // P-OTYLOSC-STRONA (temat D projektu „Leczenie otyłości — wpisy poza wizytą”; makieta zaakceptowana 2026-11-20:
 // pomiary od pacjenta oznaczone w istniejących listach i siatkach, bez osobnych tabel). PRAWDZIWA strona główna:
@@ -29,11 +33,7 @@ const WPISY = [['2026-07-10', 3, 77.8], ['2026-08-12', 4, 76.9], ['2026-11-12', 
 async function otworz(page, viewport) {
   if (viewport) await page.setViewportSize(viewport);
   page.on('dialog', (d) => d.accept().catch(() => {}));
-  await page.addInitScript(() => {
-    try {
-      window.localStorage.setItem('vilda-terms-accepted-v1', JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() }));
-    } catch (_) { /* brak storage — pomiń */ }
-  });
+  await fixturePreferences(page);
   await page.goto('/index.html', { waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
@@ -41,9 +41,7 @@ async function otworz(page, viewport) {
   await page.waitForFunction(() => window.VildaVault && window.VildaVault.isUnlocked() && window.VildaProAccess
     && window.VildaDziennikOtylosci && typeof window.applyLoadedData === 'function');
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
-  await page.evaluate(() => { const a = document.getElementById('vilda-auth-ui-root'); if (a) a.style.display = 'none'; });
-  const baner = page.locator('#consent-decline');
-  if (await baner.count() && await baner.isVisible()) await baner.click();
+  if (await page.evaluate(() => Boolean(window.VildaHomeGabinet))) await readyForPatient(page);
 }
 
 async function trybPro(page) {
@@ -79,26 +77,8 @@ async function pacjentka(page, wpisy) {
 
 /** Wczytanie pacjentki z sejfu jak z listy pacjentów; „Odtwórz” albo „Nowy pomiar”. */
 async function wczytaj(page, pid, tryb, liczbaWpisow) {
-  await page.evaluate(async (id) => {
-    const p = await window.VildaVault.getPatient(id);
-    const snap = p.snapshots[0];
-    window.applyLoadedData(snap.payload);
-    document.dispatchEvent(new CustomEvent('vilda:patient-loaded', {
-      detail: { patientId: id, savedAtISO: snap.savedAtISO || null, snapshotCount: p.snapshotCount || 1, source: 'pick' },
-    }));
-  }, pid);
-  await page.waitForFunction(() => typeof window._vildaCurrentPatientId === 'string');
-  if (tryb === 'nowy') {
-    const nowy = page.getByRole('button', { name: 'Nowy pomiar' }).first();
-    await expect(nowy).toBeVisible({ timeout: 10000 });
-    await nowy.click();
-  } else {
-    // Okno „Odtwórz zapis / Nowy pomiar” pojawia się chwilę po wczytaniu pacjenta.
-    const odtworz = page.locator('#vildaLcmRestore');
-    await expect(odtworz).toBeVisible({ timeout: 15000 });
-    await odtworz.click();
-    await expect(page.locator('#currentSummaryCard')).toHaveAttribute('data-comparison-visible', 'false', { timeout: 15000 });
-  }
+  await openPatientOverview(page, pid);
+  await openVisitAnalysis(page, tryb === 'nowy' ? 'new' : 'restore');
   await trybPro(page);
   if (liczbaWpisow) {
     await expect.poll(() => page.evaluate(() => {
@@ -161,12 +141,23 @@ test.describe('Pomiary od pacjenta w całej aplikacji — odtworzenie ostatniej 
     await expect(dymek.locator('.vilda-centile-live-tooltip-date')).toHaveText('12.11.2026');
   });
 
-  test('ST-2: „Poprzednie pomiary” — bloki „pomiar od pacjenta”, poza zapisem wizyty; analiza i PDF', async ({ page }) => {
+  previousTest('ST-2: „Poprzednie pomiary” — bloki „pomiar od pacjenta”, poza zapisem wizyty; analiza i PDF', async ({ page }) => {
     test.setTimeout(180_000);
     await otworz(page);
     await trybPro(page);
     const pid = await pacjentka(page, WPISY);
-    await wczytaj(page, pid, 'odtworz', 5);
+    await page.evaluate(async patientId => {
+      const patient = await window.VildaVault.getPatient(patientId);
+      const snap = patient.snapshots[0];
+      window.applyLoadedData(snap.payload);
+      document.dispatchEvent(new CustomEvent('vilda:patient-loaded', { detail: { patientId,
+        savedAtISO: snap.savedAtISO || null, snapshotCount: patient.snapshotCount || 1, source: 'pick' } }));
+    }, pid);
+    await page.locator('#vildaLcmRestore').click();
+    await expect(page.locator('#currentSummaryCard')).toHaveAttribute('data-comparison-visible', 'false');
+    await trybPro(page);
+    await expect.poll(() => page.evaluate(() => window.VildaDziennikOtylosci.punktyWczytanego()?.length)).toBe(5);
+    await page.evaluate(() => window.update());
     await page.waitForSelector('#toggleAdvancedGrowth[data-vilda-advanced-growth-toggle-attached="true"]', { state: 'attached', timeout: 15000 });
     await page.locator('#toggleAdvancedGrowth').click();
     await page.evaluate(() => { if (typeof window.calculateGrowthAdvanced === 'function') window.calculateGrowthAdvanced(); });

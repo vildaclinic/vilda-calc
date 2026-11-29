@@ -1,5 +1,7 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { createFictionalVault, loadPatient, readyForPatient, shellFrame, clinicalFingerprint, fictionalPatient } from '../support/centile-live-fixture.mjs';
+import { openAnonymousForm } from '../support/gabinet-visit-navigation.mjs';
+import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { performance } from 'node:perf_hooks';
 export { fictionalPatient, fixturePreferences, createFictionalVault, loadPatient, readyForPatient, shellFrame, clinicalFingerprint } from '../support/centile-live-fixture.mjs';
 
@@ -184,6 +186,25 @@ test('Start: zapisany pacjent i Nowy pomiar pokazują prawdziwą historię i adn
 
   const collapsed = await card.boundingBox();
   await page.locator('#tannerToggleBtn').click();
+  const puberty = page.getByRole('dialog', {name:'Dane pokwitaniowe', exact:true});
+  await expect(puberty).toBeVisible();
+  expect(Math.abs((await card.boundingBox()).height - collapsed.height)).toBeLessThanOrEqual(1);
+  await page.setViewportSize({width:1000, height:1120});
+  const narrow = await card.boundingBox();
+  await puberty.getByRole('button', {name:'Zamknij dane pokwitaniowe', exact:true}).click();
+  await expect(puberty).toBeHidden();
+  await expect.poll(async () => Math.abs((await card.boundingBox()).height - narrow.height)).toBeLessThanOrEqual(1);
+});
+
+const previousFormTest = test.extend({baseURL:withPreviousHomeRelease});
+previousFormTest('Poprzedni formularz: rozwinięcie natywnego panelu Tannera zachowuje wysokość siatki', async ({page}) => {
+  await page.setViewportSize({width:1536, height:1120});
+  const {frame, ids} = await createFictionalVault(page);
+  await loadPatient(frame, ids.a);
+  await readyPanel(frame, ids.a);
+  const card = page.locator(CARD);
+  const collapsed = await card.boundingBox();
+  await page.locator('#tannerToggleBtn').click();
   await expect(page.locator('#tannerStageWrap')).toBeVisible();
   await expect.poll(async () => Math.abs((await card.boundingBox()).height - collapsed.height)).toBeLessThanOrEqual(1);
   await page.setViewportSize({ width: 1000, height: 1120 });
@@ -221,6 +242,7 @@ test('widoczność: bez zapisu, Odtwórz, pełnoletność, telefon i blokada nie
   test.setTimeout(150_000);
   await page.setViewportSize({ width: 1536, height: 1120 });
   const { frame, ids } = await createFictionalVault(page);
+  await openAnonymousForm(frame);
   await page.locator('#lastName').fill('Fikcyjny');
   await page.locator('#firstName').fill('Bez zapisu');
   await page.locator('#age').fill('13');
@@ -266,10 +288,10 @@ test('DocPro: Nowy pomiar dziedziczy wybraną na Start siatkę Palczewskiej, his
   const creatorBefore = await page.evaluate(() => JSON.parse(JSON.stringify(window.chartCreatorData)));
   await page.locator('#height').fill('158');
   await page.locator('#weight').fill('46');
-  await expect(page.locator('#dataToggleContainer')).toBeVisible();
-  const radio = page.locator('#sourcePalczewska');
-  await page.locator('#dataToggleContainer label').filter({ has: radio }).click();
-  await expect(radio).toBeChecked();
+  const selector = page.getByRole('combobox', {name:'Siatki referencyjne', exact:true});
+  await selector.selectOption('PALCZEWSKA');
+  await expect(selector).toHaveValue('PALCZEWSKA');
+  await expect(page.locator('#sourcePalczewska')).toBeChecked();
   await readyPanel(page, ids.a, 'PALCZEWSKA');
   await expect(page.locator(CARD).locator('.vilda-centile-live-source')).toContainText('Palczewska');
   expect(await page.evaluate(() => window.chartCreatorData)).toEqual(creatorBefore);

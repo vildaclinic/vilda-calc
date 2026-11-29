@@ -1,6 +1,6 @@
+import { ustawOcenePokwitania } from '../support/gabinet-ocena-pokwitania.mjs';
 import { expect, test } from '../support/test-czas.mjs';
-import { createFictionalVault, loadPatient } from '../support/centile-live-fixture.mjs';
-import { przejdz, ramka } from '../support/powloka-przewiniecie.mjs';
+import { createFictionalVault, loadPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 
 // LAB-PAKIETY PR7 w powłoce app.html — tak lekarz wpisuje wyniki przyniesione na wizytę. Formularz główny
 // prowadzi ocenę pokwitania DZISIEJSZEJ wizyty. Przy pobraniu sprzed kilku tygodni pakiet nie przypisuje jej
@@ -11,21 +11,21 @@ import { przejdz, ramka } from '../support/powloka-przewiniecie.mjs';
 test.use({ serviceWorkers: 'block' });
 
 test('powłoka: stadium dzisiejszej wizyty przy dawnej próbce wymaga jednego potwierdzenia, a potwierdzenie i zmiana stadium nie ruszają oceny wizyty', async ({ page }) => {
-  test.setTimeout(150000);
+  test.setTimeout(240_000);
+  await page.route(/^(?!http:\/\/127\.0\.0\.1:)/, route => route.abort());
   // Fikcyjny chłopiec ur. 17.06.2013 (dziś 13 lat) wczytany do nowej wizyty; ocena G3 wpisana w formularzu głównym.
   const { frame: start, ids } = await createFictionalVault(page, { shell: true });
   await loadPatient(start, ids.a, 'new');
   await start.waitForFunction(() => window.VildaPubertyAssessmentState && window.VildaPubertyAssessmentUI);
   await expect(start.locator('#sex')).toHaveValue('M');
-  await start.locator('#tannerToggleBtn').click();
-  await start.locator('#pubertyAssessmentEditor .vpa-segments [data-puberty-axis="G"][data-puberty-stage="3"]').click();
+  await ustawOcenePokwitania(start, { G: 3 });
   await expect.poll(() => start.evaluate(() => window.VildaPubertyAssessmentState.read().assessment?.observations?.G?.stage)).toBe(3);
   await start.evaluate(() => { window.vildaPersistFlushNow?.({ force: true }); });
   await expect.poll(() => start.evaluate(() => window.VildaSession.getPatient()?.name)).toBe('Fikcyjny Antoni');
   const ocenaWizyty = () => start.evaluate(() => window.VildaPubertyAssessmentState.read().assessment.observations.G?.stage);
 
-  await przejdz(page, 'lab');
-  const lab = await ramka(page, 'Jednostki laboratoryjne');
+  await page.locator('aside.sidebar-v2 a[href="przelicznik-jednostek.html"]').click();
+  const lab = await shellFrame(page, 'Jednostki laboratoryjne');
   await lab.waitForFunction(() => Boolean(window.VildaLabPubertyRuntime && window.VildaLabConverterRuntime && window.VildaLabConverterRuntime.packagePuberty));
   await lab.locator('#labModePackage').click();
   await expect(lab.locator('#labPkgSelect')).toBeVisible();

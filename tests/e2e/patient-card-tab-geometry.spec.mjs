@@ -71,7 +71,9 @@ async function readyTab(owner, tab) {
 async function fixture(page, context, baseURL, shell) {
   await context.route('**/*', route => route.request().url().startsWith(baseURL + '/')
     ? route.continue() : route.abort());
-  const created = await createFictionalVault(page, { shell, waitForAccountReadyBeforeReload: true });
+  // These are the seven tabs of the classic card still used by a free account.
+  // The Gabinet overview has an independent card/compact layout.
+  const created = await createFictionalVault(page, { shell, pro: false, waitForAccountReadyBeforeReload: true });
   const owner = created.frame;
   const patientId = await owner.evaluate(async record => {
     const vault = window.VildaVault;

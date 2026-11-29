@@ -146,7 +146,7 @@ async function watchClipboard(page) {
 
 async function setup(page, { shell = false, patient, ds = false } = {}) {
   await watchClipboard(page);
-  await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
+  await page.route(url => url.hostname !== '127.0.0.1', route => route.abort());
   const fixture = await createFictionalVault(page, { shell, waitForAccountReadyBeforeReload: true });
   const payload = patient || fictionalPatient({ firstName: 'Dietetyczny', age: 13, sex: 'M', height: 155, weight: 75 });
   if (ds) payload.clinical = { downSyndrome: true };

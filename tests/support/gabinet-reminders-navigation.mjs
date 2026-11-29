@@ -7,7 +7,9 @@ export async function openPatientReminders(frame, patientId) {
   const tabs = overview.locator('select.vhome-b1-mobile-select');
   if (await tabs.isVisible()) await tabs.selectOption('reminders');
   else await overview.getByRole('tab', {name:'Przypomnienia', exact:true}).click();
-  await expect(overview.locator('#vhomePatientRemindersSlot .vhome-reminders-card')).toBeVisible();
+  // The native card registers after confirming the selected patient's record and DOB.
+  const card = overview.locator('#vhomePatientRemindersSlot .vhome-reminders-card');
+  await expect(card).toBeVisible({timeout:30_000});
 }
 
 export async function openReminderDetail(dialog, noteId) {

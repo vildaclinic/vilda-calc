@@ -48,7 +48,7 @@ export async function headerLayout(page) {
       return r.width > 0 && r.height > 0 && doc.defaultView.getComputedStyle(node).visibility !== 'hidden';
     };
     const home = doc.querySelector('.main-content[data-vhome-screen="start"]');
-    const launcher = home?.querySelector('#vhomeGabinetStart')?.shadowRoot;
+    const launcher = home?.querySelector('#vhomeGabinetStart > .vhome-gabinet-start')?.shadowRoot;
     const tiles = launcher?.querySelectorAll('[data-entry]');
     const renal = Boolean(doc.getElementById('clcrWorkspace'));
     const first = tiles?.[0] || doc.querySelector(renal ? '#clcrActivePanel' : '#userSection fieldset.user-card');
@@ -67,6 +67,7 @@ export async function headerLayout(page) {
       header: box(document.querySelector('body > header')), menu: box(document.querySelector('aside.sidebar-v2 .sidebar-inner')),
       search: box(document.getElementById('vildaHeaderSearch')), bell: box(document.getElementById('vildaRemindersBtn')),
       home: Boolean(home),
+      patientHeader: box(doc.querySelector('.main-content:is([data-vhome-screen="overview"],[data-vhome-screen="analysis"],[data-vhome-screen="history"]) #vhomeGabinetHeader'), true),
       workspace: box(home || doc.querySelector(renal ? '#clcrWorkspace' : '#calcForm'), true),
       topCard: box(first && home ? first : doc.querySelector(renal ? '#clcrWorkflow' : '#userSection fieldset.user-card'), true),
       first: box(first, true), second: box(second, true), last: box(last, true), lastId: last?.id || last?.className,
@@ -87,7 +88,7 @@ export async function expectHeaderAlignment(page) {
       searchWidth: Math.round(g.search.width),
       gap: Math.round(g.bell.x - g.search.right),
       bell: g.home ? g.bell.right <= g.workspace.right && g.bell.right >= g.workspace.right - 8 :
-        Math.round(Math.abs(g.bell.right - g.workspace.right)) === 0,
+        Math.round(Math.abs(g.bell.right - (g.patientHeader?.right ?? g.workspace.right))) === 0,
       sameRow: Math.round(Math.abs(g.search.y - g.bell.y)),
     };
   }, { message: 'the two 44px actions sit 8px apart and end at the actual workspace edge' })

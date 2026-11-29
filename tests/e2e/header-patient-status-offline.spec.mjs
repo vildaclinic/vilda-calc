@@ -1,3 +1,5 @@
+import { expectOfflineGrowthSummary } from '../support/offline-growth-summary.mjs';
+import { showResumedVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
@@ -94,7 +96,11 @@ async function deployment() {
     });
     const changedNonPrecacheResources = names.filter(name => NON_PRECACHE_RESOURCES.includes(name));
     expect(oldResources.filter(item => !item.precached).map(item => item.url)).toEqual(changedNonPrecacheResources.map(name => '/' + name));
-    expect(newResources.filter(item => !item.precached).map(item => item.url)).toEqual(changedNonPrecacheResources.map(name => '/' + name));
+    expect(newResources.filter(item => !item.precached).map(item => item.url))
+      .toEqual(names.filter(name => NON_PRECACHE_DIAGNOSTICS.includes(name)).map(name => '/' + name));
+    for (const name of NON_PRECACHE_DOCUMENTS) {
+      expect(newResources).toContainEqual({ url: '/' + name, precached: true, sha256: sha256(fs.readFileSync(path.join(ROOT, name))) });
+    }
     for (const tree of [baseline, ROOT]) {
       for (const name of NON_PRECACHE_DIAGNOSTICS) {
         expect(workerSource(tree)).not.toContain(name);
@@ -420,7 +426,7 @@ for (const shell of [true, false]) {
       })).id, { patientId: fixture.ids.a, title: NOTE });
       const ids = Object.values(fixture.ids);
       const beforeUpgrade = await captureColdUpgradeRecords(installer, ids, { includeNotes: true });
-      const expected = await clinicalView(installer);
+      const previousPresentation = await clinicalView(installer);
       const userId = await installer.evaluate(() => window.VildaVault.getCurrentUser().userId);
       await installer.evaluate(() => { window.vildaPersistFlushNow({ force: true }); window.VildaVault.lock('manual'); });
       await installer.goto('/tests/fixtures/service-worker-runner.html');
@@ -463,7 +469,7 @@ for (const shell of [true, false]) {
       await loadPatient(owner, fixture.ids.a, 'restore', { clear: true });
       await settled(owner);
       await projectedState(page, owner, 'saved');
-      await expect.poll(() => clinicalView(owner)).toEqual(expected);
+      const expected = await expectOfflineGrowthSummary(owner, previousPresentation, clinicalView);
       const afterUpgrade = await captureColdUpgradeRecords(owner, ids, { includeNotes: true });
       assertLegacyVisitUpgrade(beforeUpgrade, afterUpgrade, { includeNotes: true });
       let fingerprint = afterUpgrade.fingerprint;
@@ -486,6 +492,7 @@ for (const shell of [true, false]) {
         await settled(owner);
         await projectedState(page, owner, 'saved');
       }
+      await showResumedVisitAnalysis(owner);
       const editedWeight = String(Number(expected.fields.weight) + 1);
       await owner.locator('#weight').fill(editedWeight);
       await owner.locator('#weight').blur();

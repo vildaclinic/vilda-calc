@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { otworzWizyteZPlanem } from '../support/gabinet-plan-pal.mjs';
 
 // P-DIETA-B5 (decyzje właściciela 2026-09-30) — PRAWDZIWA strona, dane FIKCYJNE. Pacjent z zespołem Downa w wieku
 // 19,0–19,99: o nadmiarze masy decyduje silnik BMI z populacją pacjenta (siatka DS do 20 lat), tak jak w 18,99 —
@@ -18,12 +19,16 @@ async function otworz(page) {
   await page.evaluate(() => { document.documentElement.classList.remove('vilda-auth-locked'); });
 }
 
-function policz(page, s) {
+async function policz(page, s) {
+  if (s.ds) {
+    await otworzWizyteZPlanem(page, { sex: s.sex, age: s.age, ageMonths: s.months, height: s.h, weight: s.w }, { downSyndrome: true });
+    await page.waitForFunction(() => window.VildaDsSource.getState().status === 'ready' && window.VildaDsSource.populacja() === 'DS');
+  }
   return page.evaluate(async (s) => {
     const norm = (v) => String(v == null ? '' : v).replace(/[\u00A0\u202F]/g, ' ').replace(/\s+/g, ' ').trim();
     const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v == null ? '' : String(v); };
     const flag = (id, on) => { const el = document.getElementById(id); if (el) el.checked = !!on; };
-    if (s.ds) window.VildaDsSource.zapamietaj({ clinical: { downSyndrome: true } }); else window.VildaDsSource.zapomnij();
+    if (!s.ds) window.VildaDsSource.zapomnij();
     const tgl = document.getElementById('resultsModeToggle');
     if (tgl && !tgl.checked) { tgl.checked = true; tgl.dispatchEvent(new Event('change', { bubbles: true })); }
     window.professionalMode = true; window.__vildaPlanPalTouched = false; window.__vildaDietStrategyTouched = false; window.__vildaDietGoalChoice = null;

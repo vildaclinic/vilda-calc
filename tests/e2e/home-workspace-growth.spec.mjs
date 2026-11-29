@@ -1,4 +1,5 @@
 import { showRestoredAnalysis, startAnonymousMeasurement } from '../support/gabinet-patient-fixture.mjs';
+import { openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { expect, test } from '@playwright/test';
 import { createFictionalVault, fictionalPatient, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { orientacja, wygenerujPdf } from '../support/siatka-poziomo.mjs';
@@ -6,7 +7,7 @@ import { orientacja, wygenerujPdf } from '../support/siatka-poziomo.mjs';
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 test.setTimeout(240_000);
 async function setup(page, { shell = false, gh = false, payload = fictionalPatient() } = {}) {
-  await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
+  await page.route(url => url.hostname !== '127.0.0.1', route => route.abort());
   const fixture = await createFictionalVault(page, { shell, waitForAccountReadyBeforeReload: true });
   payload.advanced.testicularVolume = '4to6';
   payload.puberty = { onsetAgeYears: 11.2, gnrhaStatus: 'zakonczone', gnrhaStartAgeYears: 8.5, gnrhaStopAgeYears: 10.5, cdgp: 'tak' };
@@ -294,12 +295,13 @@ test('home growth: reported patient measurements remain native read-only copies 
   await canonical.dispose();
 
   await show(frame);
-  // An external patient selection invalidates the open modal before the native
-  // picker can load the replacement patient. Exercise the existing owner guard.
-  await frame.evaluate(next => sessionStorage.setItem('vildaCurrentPatientId', next), ids.b);
+  // Use the same incoming navigation as a selection from another pane while
+  // the previous patient's native modal is still open.
+  const switched = await frame.evaluate(next => VildaHomeGabinet.openPatient(next), ids.b);
+  expect(switched).toBe(true);
   await expect(dialog).toBeHidden();
   await expect(dialog.locator('[data-growth-reported-history]')).toHaveCount(0);
-  await loadPatient(frame, ids.b, 'restore');
+  await openVisitAnalysis(frame, 'restore');
   await expect(frame.locator('#vildaLoadChoiceModal')).toHaveCount(0);
   await expect.poll(() => frame.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(ids.b);
   await expect(frame.locator('#firstName')).toHaveValue('Beata');

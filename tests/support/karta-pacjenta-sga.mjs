@@ -1,4 +1,5 @@
 import { expect } from '@playwright/test';
+import { openPatientOverview } from './gabinet-visit-navigation.mjs';
 import { createFictionalVault, loadPatient, readyForPatient, shellFrame } from './centile-live-fixture.mjs';
 
 export const SGA_TILE = '[data-patient-sga-tile]';
@@ -112,6 +113,12 @@ export async function reloadSavedSga(frame, patientId) {
 }
 
 export async function openStatusCard(owner, patientId) {
+  if (await owner.evaluate(() => window.VildaHomeGabinet?.isAvailable() === true)) {
+    await openPatientOverview(owner, patientId);
+    const card = owner.locator('#vhomePatientOverview .vhome-native-patient-card');
+    await expect(card.locator(SGA_TILE)).toBeVisible();
+    return card;
+  }
   await owner.evaluate(id => window.VildaAuthUI.showPatientCard(id), patientId);
   const card = owner.locator('.vilda-auth-patient-card');
   await expect(card.locator('.vilda-patient-hero-name')).toBeVisible();

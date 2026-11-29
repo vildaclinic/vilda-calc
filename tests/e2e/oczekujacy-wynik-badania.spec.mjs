@@ -1,3 +1,6 @@
+import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
+import { otworzBadaniaGabinetu } from '../support/oczekujacy-wynik-karta.mjs';
+import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { expect, test } from '@playwright/test';
 import { createFictionalVault, loadPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 
@@ -7,7 +10,10 @@ import { createFictionalVault, loadPatient, shellFrame } from '../support/centil
 // wczytuje go drogą karty i otwiera Jednostki lab. z tym wpisem.
 // Wyłącznie fikcyjny sejf w efemerycznym profilu Playwrighta; natywny zegar.
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
-test.setTimeout(150_000);
+test.setTimeout(240_000);
+test.beforeEach(async ({ page, baseURL }) => {
+  await page.route(url => url.origin !== new URL(baseURL).origin && !/^(data|blob):$/.test(url.protocol), route => route.abort());
+});
 
 const TERMIN = '2026-12-01';
 const sekcjaBadan = (owner) => owner.locator('.vilda-patient-lab-section');
@@ -39,83 +45,99 @@ async function wybierzWizyte(owner, choice) {
   await expect(okno).toHaveCount(0);
 }
 
-test('„Opisz wynik”: okno bez pól wartości i jednostki; zapis tworzy wynik opisowy w karcie i zamyka oczekujący wynik — bez wczytania pacjenta', async ({ page }) => {
-  const fixture = await createFictionalVault(page, { shell: false });
-  // W formularzu jest pacjent A; karta dotyczy pacjentki B (niewczytanej).
-  await loadPatient(page, fixture.ids.a, 'restore');
-  const id = await zalozOczekujacy(page, fixture.ids.b, 'Wynik: Biopsja tarczycy (BACC)');
-  await otworzKarte(page, page, false, fixture.ids.b);
-  const badania = sekcjaBadan(page);
-  const wiersz = badania.locator(`.vilda-lab-hist-pending-row[data-note-id="${id}"]`);
-  await expect(wiersz.locator('.vilda-lab-hist-pending-actions > *')).toHaveText(['Wczytaj pacjenta i wpisz wynik →', 'Opisz wynik']);
+for (const poprzednia of [false, true]) {
+  test.describe(poprzednia ? 'Poprzednie wydanie PRO' : 'Gabinet PRO', () => {
+    if (poprzednia) test.use({ baseURL: withPreviousHomeRelease });
 
-  await wiersz.getByRole('button', { name: 'Opisz wynik' }).click();
-  const okno = page.locator('#labPendingDescribeDialog');
-  await expect(okno).toBeVisible();
-  await expect(okno.locator('#labPendingDescribeTitle')).toHaveText('Opisz wynik');
-  await expect(okno.locator('.vilda-lab-hist-describe-context')).toHaveText('Wynik: Biopsja tarczycy (BACC) · termin 01.12.26');
-  // Wynik liczbowy idzie przez Jednostki lab.: tu nie ma pola wartości ani jednostki.
-  await expect(okno.locator('input:not([type="date"]), select')).toHaveCount(0);
-  await expect(okno.locator('#labPendingDescribeDate')).toHaveValue(await dzis(page));
+    test('„Opisz wynik”: właściwa kartoteka i zamknięcie przypomnienia bez utworzenia wizyty', async ({ page }) => {
+      const fixture = await createFictionalVault(page, { shell: false });
+      // W formularzu zaczynamy od A, a wynik opisujemy w kartotece B.
+      if (poprzednia) await loadPatient(page, fixture.ids.a, 'restore');
+      else await openPatientOverview(page, fixture.ids.a);
+      const id = await zalozOczekujacy(page, fixture.ids.b, 'Wynik: Biopsja tarczycy (BACC)');
+      const beforeA = await notatki(page, fixture.ids.a);
+      const beforeVisitsB = await page.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots, fixture.ids.b);
+      if (poprzednia) await otworzKarte(page, page, false, fixture.ids.b);
+      else await otworzBadaniaGabinetu(page, fixture.ids.b);
+      const badania = sekcjaBadan(page);
+      const wiersz = badania.locator(`.vilda-lab-hist-pending-row[data-note-id="${id}"]`);
+      await expect(wiersz.locator('.vilda-lab-hist-pending-actions > *')).toHaveText([poprzednia ? 'Wczytaj pacjenta i wpisz wynik →' : 'Wpisz wynik', 'Opisz wynik']);
 
-  // Bez opisu nic się nie zapisuje.
-  await okno.getByRole('button', { name: 'Zapisz opis' }).click();
-  await expect(okno.locator('.vilda-lab-hist-describe-error')).toHaveText('Wpisz opis otrzymanego wyniku.');
-  expect((await page.evaluate((noteId) => window.VildaVault.getPatientNote(noteId), id)).completedAtISO ?? null).toBeNull();
+      await wiersz.getByRole('button', { name: 'Opisz wynik' }).click();
+      const okno = page.locator('#labPendingDescribeDialog');
+      await expect(okno).toBeVisible();
+      await expect(okno.locator('#labPendingDescribeTitle')).toHaveText('Opisz wynik');
+      await expect(okno.locator('.vilda-lab-hist-describe-context')).toHaveText('Wynik: Biopsja tarczycy (BACC) · termin 01.12.26');
+      // Wynik liczbowy idzie przez Jednostki lab.: tu nie ma pola wartości ani jednostki.
+      await expect(okno.locator('input:not([type="date"]), select')).toHaveCount(0);
+      await expect(okno.locator('#labPendingDescribeDate')).toHaveValue(await dzis(page));
 
-  await okno.locator('#labPendingDescribeText').fill('Fikcyjny opis: obraz łagodny, bez cech atypii.');
-  await okno.getByRole('button', { name: 'Zapisz opis' }).click();
-  await expect(okno).toHaveCount(0);
+      // Bez opisu nic się nie zapisuje.
+      await okno.getByRole('button', { name: 'Zapisz opis' }).click();
+      await expect(okno.locator('.vilda-lab-hist-describe-error')).toHaveText('Wpisz opis otrzymanego wyniku.');
+      expect((await page.evaluate((noteId) => window.VildaVault.getPatientNote(noteId), id)).completedAtISO ?? null).toBeNull();
 
-  const komunikat = badania.locator('.vilda-lab-hist-notice');
-  await expect(komunikat).toHaveAttribute('role', 'status');
-  await expect(komunikat.locator('.vilda-lab-hist-notice-text')).toHaveText('Opis zapisany — oczekujący wynik „Wynik: Biopsja tarczycy (BACC)” oznaczony jako wykonany.');
-  await expect(badania.locator('.vilda-lab-hist-pending')).toHaveCount(0);
+      await okno.locator('#labPendingDescribeText').fill('Fikcyjny opis: obraz łagodny, bez cech atypii.');
+      await okno.getByRole('button', { name: 'Zapisz opis' }).click();
+      await expect(okno).toHaveCount(0);
 
-  // Sejf: wpis wykonany, a opis jest osobnym wynikiem opisowym (jak po „Dodaj wynik do kartoteki” w Przypomnieniach).
-  const wszystkie = await notatki(page, fixture.ids.b);
-  const zamkniety = wszystkie.find((n) => n.id === id);
-  expect(zamkniety.completedAtISO).toBeTruthy();
-  const opisowe = wszystkie.filter((n) => n.id !== id && n.category === 'wynik-badania' && n.labResult);
-  expect(opisowe).toHaveLength(1);
-  expect(opisowe[0].title).toBe('Wynik: Biopsja tarczycy (BACC)');
-  expect(opisowe[0].labResult).toMatchObject({ test: 'Biopsja tarczycy (BACC)', value: 'Wynik opisowy — pełna treść w notatce' });
-  expect(opisowe[0].labResult.valueNum ?? null).toBeNull();
-  expect(opisowe[0].body).toContain('Fikcyjny opis: obraz łagodny, bez cech atypii.');
-  // Wynik opisowy jest w Badaniach jako wiersz tekstowy.
-  await expect(badania.locator(`[data-note-id="${opisowe[0].id}"]`).first()).toBeVisible();
-  // Pacjent A w formularzu bez zmian: opis nie wczytuje pacjenta.
-  expect(await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(fixture.ids.a);
-});
+      const komunikat = badania.locator('.vilda-lab-hist-notice');
+      await expect(komunikat).toHaveAttribute('role', 'status');
+      await expect(komunikat.locator('.vilda-lab-hist-notice-text')).toHaveText('Opis zapisany — oczekujący wynik „Wynik: Biopsja tarczycy (BACC)” oznaczony jako wykonany.');
+      await expect(badania.locator('.vilda-lab-hist-pending')).toHaveCount(0);
 
-for (const shell of [true, false]) {
-  test(`${shell ? 'powłoka' : 'samodzielnie'}: pacjent niewczytany → „Wczytaj pacjenta i wpisz wynik →” → wybór wizyty → Jednostki lab. z tym wpisem`, async ({ page }) => {
-    const fixture = await createFictionalVault(page, { shell });
-    const start = fixture.frame;
-    await loadPatient(start, fixture.ids.a, 'restore');
-    const id = await zalozOczekujacy(start, fixture.ids.b, 'Kontrola TSH');
-    await otworzKarte(page, start, shell, fixture.ids.b);
-    const wiersz = sekcjaBadan(start).locator(`.vilda-lab-hist-pending-row[data-note-id="${id}"]`);
-    // Przycisk, nie odnośnik: w ramce powłoki odnośnik przełączyłby trasę bez wczytania pacjenta.
-    await expect(wiersz.locator('a')).toHaveCount(0);
-    await wiersz.getByRole('button', { name: 'Wczytaj pacjenta i wpisz wynik →' }).click();
-    await wybierzWizyte(start, 'new');
+      // Sejf: wpis wykonany, a opis jest osobnym wynikiem opisowym (jak po „Dodaj wynik do kartoteki” w Przypomnieniach).
+      const wszystkie = await notatki(page, fixture.ids.b);
+      const zamkniety = wszystkie.find((n) => n.id === id);
+      expect(zamkniety.completedAtISO).toBeTruthy();
+      const opisowe = wszystkie.filter((n) => n.id !== id && n.category === 'wynik-badania' && n.labResult);
+      expect(opisowe).toHaveLength(1);
+      expect(opisowe[0].title).toBe('Wynik: Biopsja tarczycy (BACC)');
+      expect(opisowe[0].labResult).toMatchObject({ test: 'Biopsja tarczycy (BACC)', value: 'Wynik opisowy — pełna treść w notatce' });
+      expect(opisowe[0].labResult.valueNum ?? null).toBeNull();
+      expect(opisowe[0].body).toContain('Fikcyjny opis: obraz łagodny, bez cech atypii.');
+      // Wynik opisowy jest w Badaniach jako wiersz tekstowy.
+      await expect(badania.locator(`[data-note-id="${opisowe[0].id}"]`).first()).toBeVisible();
+      expect(await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(poprzednia ? fixture.ids.a : fixture.ids.b);
+      expect(await notatki(page, fixture.ids.a)).toEqual(beforeA);
+      expect(await page.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots, fixture.ids.b)).toEqual(beforeVisitsB);
+    });
 
-    await expect(page).toHaveURL(shell ? /\/app\.html#\/lab/ : /\/przelicznik-jednostek\.html\?oczekujacy=/, { timeout: 20_000 });
-    const lab = shell ? await shellFrame(page, 'Jednostki laboratoryjne') : page;
-    await lab.waitForLoadState('load');
-    await expect(lab.locator('#labPendingStrip .lab-pending-title')).toHaveText('Oczekujący wynik: Kontrola TSH · termin 01.12.26', { timeout: 20_000 });
-    await expect.poll(() => lab.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId')).catch(() => null)).toBe(fixture.ids.b);
-    await expect(lab.locator('#labPatientText')).toContainText(/Kobieta · 12(\.\d)? lat/);
+    for (const shell of [true, false]) {
+      test(`${shell ? 'powłoka' : 'samodzielnie'}: przejście od pacjenta A do Karty B otwiera Jednostki lab. z wynikiem B`, async ({ page }) => {
+        const fixture = await createFictionalVault(page, { shell });
+        const start = fixture.frame;
+        if (poprzednia) await loadPatient(start, fixture.ids.a, 'restore');
+        else await openPatientOverview(start, fixture.ids.a);
+        const id = await zalozOczekujacy(start, fixture.ids.b, 'Kontrola TSH');
+        if (poprzednia) await otworzKarte(page, start, shell, fixture.ids.b);
+        else await otworzBadaniaGabinetu(start, fixture.ids.b);
+        const wiersz = sekcjaBadan(start).locator(`.vilda-lab-hist-pending-row[data-note-id="${id}"]`);
+        if (poprzednia) {
+          await expect(wiersz.locator('a')).toHaveCount(0);
+          await wiersz.getByRole('button', { name: 'Wczytaj pacjenta i wpisz wynik →' }).click();
+          await wybierzWizyte(start, 'new');
+        } else {
+          const otworz = wiersz.getByRole('link', { name: 'Wpisz wynik', exact: true });
+          await expect(otworz).toHaveAttribute('href', `przelicznik-jednostek.html?oczekujacy=${id}`);
+          await otworz.click();
+        }
+        await expect(page).toHaveURL(shell ? /\/app\.html#\/lab/ : /\/przelicznik-jednostek\.html\?oczekujacy=/, { timeout: 20_000 });
+        const lab = shell ? await shellFrame(page, 'Jednostki laboratoryjne') : page;
+        await lab.waitForLoadState('load');
+        await expect(lab.locator('#labPendingStrip .lab-pending-title')).toHaveText('Oczekujący wynik: Kontrola TSH · termin 01.12.26', { timeout: 20_000 });
+        await expect.poll(() => lab.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId')).catch(() => null)).toBe(fixture.ids.b);
+        await expect(lab.locator('#labPatientText')).toContainText(/Kobieta · 12(\.\d)? lat/);
+      });
+    }
   });
 }
 
 test('powłoka: po zamknięciu oczekującego wyniku „Otwórz Badania →” pokazuje wynik z oceną i brak wpisu w oczekujących', async ({ page }) => {
   const fixture = await createFictionalVault(page, { shell: true });
   const start = fixture.frame;
-  await loadPatient(start, fixture.ids.b, 'restore');
   const id = await zalozOczekujacy(start, fixture.ids.b, 'Kontrola TSH');
-  await otworzKarte(page, start, true, fixture.ids.b);
+  await otworzBadaniaGabinetu(start, fixture.ids.b);
   await sekcjaBadan(start).locator(`.vilda-lab-hist-pending-row[data-note-id="${id}"] a.vilda-lab-hist-pending-enter`).click();
   await expect(page).toHaveURL(/\/app\.html#\/lab/);
   const lab = await shellFrame(page, 'Jednostki laboratoryjne');

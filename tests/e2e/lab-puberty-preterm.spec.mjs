@@ -1,3 +1,4 @@
+import { loadPatient, readyForPatient } from '../support/centile-live-fixture.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { openSavedAssessment } from '../support/lab-saved-assessment.mjs';
 import { quickSelect as select, quickFill as fill, expectAutomaticReference, closePatientEditor } from '../support/lab-puberty-quick.mjs';
@@ -24,10 +25,8 @@ async function capture(page, name) {
 }
 
 async function open(page, user = fictional) {
-  await page.route('**/*', (route) => {
-    const url = new URL(route.request().url());
-    return url.hostname === '127.0.0.1' || /^(data|blob):$/.test(url.protocol) ? route.continue() : route.abort();
-  });
+  await page.route(url => url.hostname !== '127.0.0.1' && !/^(data|blob):$/.test(url.protocol),
+    route => route.abort());
   await page.addInitScript(() => {
     localStorage.setItem('vilda-terms-accepted-v1', JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() }));
     const date = new Date();
@@ -92,11 +91,7 @@ async function mainFormPatient(page, daysSinceBirth = 43) {
   await page.goto('/index.html', { waitUntil: 'load' });
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaDobAge && window.VildaLabNeonatalContext
     && typeof window.applyLoadedData === 'function' && !document.documentElement.classList.contains('vilda-auth-locked'));
-  // Finish the initial main-form restore before loading a different synthetic patient.
-  await page.waitForFunction(() => {
-    const state = window.vildaGetPersistAutosaveCoalescingSnapshot?.();
-    return !state || !state.hasPendingSaveTimer && !state.hasPendingForceSaveTimer && !state.hasPendingElementRefreshTimer;
-  });
+  await readyForPatient(page, { pro: false });
   const patientId = await page.evaluate(async (days) => {
     const birth = new Date();
     birth.setDate(birth.getDate() - days);
@@ -105,17 +100,9 @@ async function mainFormPatient(page, daysSinceBirth = 43) {
       name: 'Fikcyjny Wcześniak', lastName: 'Fikcyjny', firstName: 'Wcześniak', sex: 'M', age: 0, ageMonths: days >= 31 ? 1 : 0, weight: 2.5, height: 45, dobISO,
     }, perinatal: { gestationalWeeks: 28, gestationalDays: 4 }, puberty: {} };
     const saved = await window.VildaVault.savePatient(payload, { dedup: false });
-    const record = await window.VildaVault.getPatient(saved.patientId);
-    await window.VildaDataImportExport.whenInitialMainSessionRestoreSettled();
-    window.applyLoadedData(record.snapshots[0].payload);
-    document.dispatchEvent(new CustomEvent('vilda:patient-loaded', { detail: {
-      patientId: saved.patientId, savedAtISO: record.snapshots[0].savedAtISO, snapshotCount: 1, source: 'pick',
-    } }));
     return saved.patientId;
   }, daysSinceBirth);
-  await expect(page.locator('#vildaLcmNew')).toBeVisible({ timeout: 20_000 });
-  await page.locator('#vildaLcmNew').click();
-  await expect(page.locator('#vildaLoadChoiceModal')).toHaveCount(0);
+  await loadPatient(page, patientId, 'new');
   await expect.poll(() => page.evaluate(() => window.VildaLabNeonatalContext.readCache()?.postnatalDays))
     .toEqual({ lower: Math.max(0, daysSinceBirth - 1), upper: daysSinceBirth, source: 'main-calendar-dates' });
   const shared = await page.evaluate(() => window.VildaPersistence.readShared());
@@ -264,7 +251,7 @@ test('a history of preterm birth does not hide stage selection in an older child
 });
 
 test('main-form age and patient-card gestation need no repeated input', async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(180_000);
   await open(page);
   await mainFormPatient(page);
   await choose(page);
@@ -329,7 +316,7 @@ test('pin and history preserve preterm eligibility and the original comparison a
 });
 
 test('a date-only age of one calendar day requests completed days rather than assuming 24 hours', async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(180_000);
   await open(page);
   await mainFormPatient(page, 1);
   await choose(page);

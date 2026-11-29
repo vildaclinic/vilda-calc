@@ -205,21 +205,21 @@ describe('shared puberty context — patient, sex and account boundaries', () =>
     expect(t.page().runtime.readActiveContext().gonadal.stage).toBeNull();
   });
 
-  it('publishes one clear when a subscriber rechecks and clears the expired owner in the same dispatch', () => {
+  it('qualifies a panel with only a typed observation without consulting its owner recursively', () => {
     const context = tab();
-    const main = context.page({ main: true });
+    const main = context.page({ main: true, realPanel: true });
+    main.win.VildaDataImportExport.anyDataEntered = () => main.state.hasFormData();
+    expect(main.state.hasFormData()).toBe(false);
     main.edit('G', 3);
-    const observed = [];
-    main.state.subscribe(reason => {
-      if (reason !== 'clear') return;
-      observed.push(main.state.readReadOnly().assessment);
-      if (observed.length === 1) main.state.clear();
-    });
+    expect(main.state.hasFormData()).toBe(true);
     context.setPatient('synthetic-b');
-    expect(main.runtime.readActiveContext().available).toBe(false);
-    expect(observed).toEqual([null]);
-    main.state.clear();
-    expect(observed).toEqual([null, null]);
+    expect(main.win.VildaPanelPacjent.nieaktualny()).toBe(true);
+    expect(main.runtime.readActiveContext().gonadal.stage).toBeNull();
+    // An empty physical document, unlike the first one, can adopt another active patient.
+    const empty = context.page({ main: true, realPanel: true });
+    empty.win.VildaDataImportExport.anyDataEntered = () => empty.state.hasFormData();
+    context.setPatient('synthetic-c');
+    expect(empty.win.VildaPanelPacjent.nieaktualny()).toBe(false);
   });
 
   it('requires a valid examination owner after the active account context changes', () => {

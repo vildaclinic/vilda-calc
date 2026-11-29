@@ -11,8 +11,8 @@ export async function expectSaveState(owner, state) {
   })).toEqual({ displayed: state, ready: true, actual: state });
 }
 
-export async function openCommittedPatient(page, { shell = false } = {}) {
-  const fixture = await createFictionalVault(page, { shell });
+export async function openCommittedPatient(page, { shell = false, pro = true } = {}) {
+  const fixture = await createFictionalVault(page, { shell, pro });
   await loadPatient(fixture.frame, fixture.ids.a, 'restore');
   await expect(fixture.frame.locator('#height')).toHaveValue('158');
   await expectSaveState(fixture.frame, 'saved');

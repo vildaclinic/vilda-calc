@@ -1,4 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { fixturePreferences, readyForPatient } from '../support/centile-live-fixture.mjs';
+import { startAnonymousMeasurement } from '../support/gabinet-patient-fixture.mjs';
 
 // GROWTH-HV-UI8 — SDS tempa w opisie spod „Kopiuj opis pacjenta" (2026-09-10, zgłoszenie
 // właściciela).
@@ -15,14 +17,7 @@ test.use({ serviceWorkers: 'block' });
 const HASLO = 'E2e#OpisSds!26aa';
 
 async function otworz(page) {
-  await page.addInitScript(() => {
-    try {
-      window.localStorage.setItem(
-        'vilda-terms-accepted-v1',
-        JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() }),
-      );
-    } catch (_) { /* brak storage — pomiń */ }
-  });
+  await fixturePreferences(page);
   await page.goto('/index.html', { waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(
@@ -48,6 +43,8 @@ async function otworz(page) {
     }
   });
   await expect(page.locator('#resultsModeToggle')).toBeChecked();
+  await readyForPatient(page);
+  await startAnonymousMeasurement(page);
 }
 
 // Dziewczynka 14 lat, 148,5 cm. Jeden pomiar historyczny — jego wiek rozstrzyga o odstępie:
@@ -67,34 +64,16 @@ async function pacjentka(page, lata, miesiace, wzrost) {
     set('height', '148.5'); set('weight', '50.5');
     if (typeof window.update === 'function') window.update();
   });
-  await page.waitForSelector(
-    '#toggleAdvancedGrowth[data-vilda-advanced-growth-toggle-attached="true"]',
-    { state: 'attached' },
-  );
-  await expect(page.locator('#toggleAdvancedGrowth')).toBeEnabled();
-  if (!await page.locator('#advancedGrowthForm').isVisible()) await page.locator('#toggleAdvancedGrowth').click();
-  // Karta musi być widoczna po włączeniu właściwego trybu. Wiersz pomiaru może
-  // być zwinięty (`data-analysis-open="false"`); jego pola wypełniamy przez DOM.
-  await page.waitForSelector('#advancedGrowthForm', { state: 'attached', timeout: 10000 });
-  await expect(page.locator('#advancedGrowthForm')).toBeVisible({ timeout: 10000 });
-  await page.waitForSelector('#advMeasurements .measure-row', { state: 'attached', timeout: 10000 });
-  await page.evaluate(([l, m, h]) => {
-    const w = document.querySelector('#advMeasurements .measure-row');
-    const set = (sel, v) => {
-      const e = w.querySelector(sel);
-      if (e) { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }
-    };
-    set('.adv-age-years', l); set('.adv-age-months', m);
-    set('.adv-height', h); set('.adv-weight', '45');
-    window.calculateGrowthAdvanced();
-  }, [lata, miesiace, wzrost]);
-  // Czekamy na OBECNOŚĆ kafelka, nie na jego widoczność. Kafelek powstaje przy każdym
-  // przeliczeniu karty zaawansowanej, niezależnie od tego, czy karta jest akurat rozwinięta —
-  // a asercje niżej czytają jego tekst, do czego widoczność nie jest potrzebna. Domyślny
-  // `waitForSelector` czeka na WIDOCZNOŚĆ i na CI wywrócił się z komunikatem
-  // „113 × locator resolved to hidden <div class=\"vtap-card cs vtap-hvc\">": karta była
-  // zwinięta, choć wynik był już policzony i poprawny.
-  await page.waitForSelector('#advResults .vtap-hvc', { state: 'attached' });
+  await page.locator('[data-growth-open="data"]').click();
+  const dialog = page.getByRole('dialog', { name: 'Zaawansowane obliczenia wzrostowe' });
+  const row = dialog.locator('[data-growth-row]').first();
+  for (const [index, value] of [lata, miesiace, wzrost, '45'].entries()) {
+    await row.locator(`[data-growth-history-field="${index}"]`).fill(value);
+  }
+  await dialog.getByRole('button', { name: 'Zastosuj dane' }).click();
+  await expect(dialog).toBeHidden();
+  await page.locator('[data-growth-open="analysis"]').click();
+  await expect(page.locator('#vhomeGrowthPanel-analysis .vhome-a2-growth-tempo')).toBeVisible();
 }
 
 const opis = (page) => page.evaluate(
@@ -109,6 +88,7 @@ test.describe('Opis pacjenta niesie SDS tempa', () => {
     await expect(page.locator('#advResults .vtap-hvc'), 'punkt odniesienia — kafelek karty')
       .toContainText('+2,5');
 
+    await expect(page.locator('#vhomeGrowthPanel-analysis .vhome-a2-growth-tempo')).toContainText('+2,5');
     const o = await opis(page);
     expect(o.text, 'opis powstał').toBeTruthy();
     const zdanie = (o.sentences || []).find((z) => z.id === 'tempo-sds');

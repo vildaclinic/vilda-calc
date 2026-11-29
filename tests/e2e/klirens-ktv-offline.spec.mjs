@@ -1,3 +1,4 @@
+import { expectedWorkerBytes } from '../support/worker-navigation-bytes.mjs';
 import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -264,7 +265,7 @@ async function offlinePage(context, origin, resources) {
         if (/\.(?:js|css|html|json)$/.test(url.pathname)) {
           const file = path.resolve(root, '.' + url.pathname);
           if (!file.startsWith(root + path.sep)) throw new Error('Nieprawidłowa ścieżka zasobu ' + key);
-          const actual = sha256(await response.body()), expected = sha256(fs.readFileSync(file));
+          const actual = sha256(await response.body()), expected = sha256(expectedWorkerBytes(response, fs.readFileSync(file)));
           expect(actual, key + ' ma aktualne bajty produkcyjne').toBe(expected);
           assetHashes.push({ url: key, sha256: actual, fromServiceWorker: true, status: response.status() });
         }

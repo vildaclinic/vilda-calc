@@ -65,6 +65,7 @@ export async function layoutGeometry(page, frame = page) {
       viewport: { width: innerWidth, height: innerHeight },
       container: box('.main-content > .container'), form: box('#calcForm'),
       user: box('#userSection'), info: box('#doctorSection'),
+      compactWorkspace: document.documentElement.classList.contains('vilda-home-workspace') && matchMedia('(max-width: 850px)').matches,
       horizontalOverflow: document.documentElement.scrollWidth - innerWidth,
       dockSpacer: Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--vilda-shell-dock-h')) || 0,
       bottomSpace: Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--vilda-dol-wolny')) || 0,

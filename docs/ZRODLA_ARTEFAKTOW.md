@@ -4,6 +4,11 @@ Stan na 2026-09-29 (`audyt` `d79d9d8`). Ustalenia z przeglądu pełnej historii 
 
 ## Gabinet jako zwykłe wejście, PR 2
 
+Prefill danych urodzeniowych w `sga_birth_module.js` korzysta z tego samego
+odczytu kartoteki albo wybranej wizyty co `vilda_perinatal_source.js`. Łatka
+obejmuje wybór źródła w funkcji `de`. Przypadki konta podstawowego, starszego
+zapisu i konfliktu opisuje `tests/unit/zrodla-przejecie-pacjenta.test.mjs`.
+
 Odczyt katalogu w `vilda_vault.js` zachowuje nazwę ze starszego nagłówka wizyty
 obok nazwiska z kartoteki. Oba pola służą do prezentacji po odszyfrowaniu.
 Statystyki Bazy otrzymują również identyfikator rewizji oraz informację, czy

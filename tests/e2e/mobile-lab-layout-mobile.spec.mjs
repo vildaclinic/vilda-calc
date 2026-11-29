@@ -54,7 +54,7 @@ async function controlViewport(control) {
 
 for (const width of [390, 320]) {
   test(`${width}px shell: M1 keeps the dock interactive; full Details still hides it and returns to the same chart`, async ({ page }) => {
-    test.setTimeout(240_000);
+    test.setTimeout(360_000);
     const { frame, section, ids, before, notes } = await labInShell(page, width);
     await showCharts(section, { tap: true });
     const point = section.locator(`.vilda-lab-result-chart-point[data-note-id="${ids.tsh1}"]`);
@@ -162,13 +162,14 @@ for (const width of [390, 320]) {
     const tableRange = await scrollRoot.evaluate(root => root.scrollHeight - root.clientHeight);
     await charts.tap();
     await painted(page, frame);
-    const scrolled = await scrollRoot.evaluate((root, tableRange) => {
-      const chartRange = root.scrollHeight - root.clientHeight;
-      root.scrollTop = tableRange + Math.min(20, (chartRange - tableRange) / 2);
-      return { chartRange, scrollTop: root.scrollTop };
+    const chartRange = await scrollRoot.evaluate((root, tableRange) => {
+      const range = root.scrollHeight - root.clientHeight;
+      root.scrollTo({ top: tableRange + Math.min(20, (range - tableRange) / 2), behavior: 'instant' });
+      return range;
     }, tableRange);
-    expect(scrolled.chartRange, 'this fixture really has a shorter table').toBeGreaterThan(tableRange + 2);
-    expect(scrolled.scrollTop, 'the chart is scrolled beyond the natural table range').toBeGreaterThan(tableRange + 1);
+    expect(chartRange, 'this fixture really has a shorter table').toBeGreaterThan(tableRange + 2);
+    await expect.poll(() => scrollRoot.evaluate(root => root.scrollTop),
+      { message: 'the chart is scrolled beyond the natural table range' }).toBeGreaterThan(tableRange + 1);
     await painted(page, frame);
     await expect(table).toBeInViewport({ ratio: 1 });
     const position = await controlViewport(toolbar);

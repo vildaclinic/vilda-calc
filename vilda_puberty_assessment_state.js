@@ -10,7 +10,6 @@
   if (!w || w.VildaPubertyAssessmentState) return;
 
   var state = null;
-  var notifyingClear = false;
   var initialized = false;
   var boundVault = null;
   var bootstrapConsumed = false;
@@ -196,12 +195,7 @@
     initialized = true;
     bootstrapSession = null;
     state = null;
-    // Subscribers can synchronously re-check ownership across Start and DocPro
-    // and clear this carrier again. The original notification already reaches
-    // every subscriber, with the old patient's state revoked before dispatch.
-    if (notifyingClear) return;
-    notifyingClear = true;
-    try { notify('clear'); } finally { notifyingClear = false; }
+    notify('clear');
   }
 
   function bindVault() {
@@ -696,6 +690,9 @@
   bindVault();
 
   w.VildaPubertyAssessmentState = Object.freeze({ VERSION: '4', load: load,
+    // The panel needs only a presence bit to determine whether it can adopt a new owner.
+    // Looking up the qualified assessment here would ask the same panel about its owner.
+    hasFormData: function () { return !!(state && state.present); },
     capture: capture, captureForUserReadOnly: captureForUserReadOnly, applyToUser: applyToUser, clear: clear, mergeSession: mergeSession,
     read: read, readReadOnly: readReadOnly, subscribe: subscribe, editObservation: editObservation, editObservationToSession: editObservationToSession, editObservations: editObservations, markFactsEdited: markFactsEdited, canEdit: canEdit, visitContext: visitContext,
     getActivityRevision: getActivityRevision,

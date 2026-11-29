@@ -25,6 +25,7 @@ async function zaloguj(page, sciezka = '/index.html') {
   await page.addInitScript(() => {
     try {
       window.localStorage.setItem('vilda-terms-accepted-v1', JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() }));
+      window.localStorage.setItem('analyticsConsent', 'denied');
     } catch (_) { /* brak storage — pomiń */ }
   });
   await page.goto(sciezka, { waitUntil: 'load' });
@@ -43,8 +44,6 @@ async function startGotowy(page) {
     document.dispatchEvent(new CustomEvent('vildaProAccessChanged', { detail: { plan: 'pro' } }));
     const t = document.getElementById('resultsModeToggle');
     if (t && !t.checked) { t.checked = true; t.dispatchEvent(new Event('change', { bubbles: true })); }
-    const b = document.getElementById('consent-banner');
-    if (b) b.remove();
   });
 }
 

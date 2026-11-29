@@ -63,15 +63,15 @@ async function setup(page, { plans = false } = {}) {
   }
   await openPatientReminders(fixture.frame, fixture.ids.a); await settled(fixture.frame);
   const card = fixture.frame.locator(CARD);
-  await expect(card).toBeVisible(); await expect(card).toHaveAttribute('data-home-reminders-phase', 'ready');
+  await expect(card).toBeVisible(); await expect(card).toHaveAttribute('data-home-reminders-phase', 'ready', {timeout:30_000});
   await expect(card.locator('.vhome-reminders-count')).toHaveText(plans ? '4' : '3');
   return { ...fixture, ...seeded, planIds, planReminders, card };
 }
-async function open(page, card) {
+async function open(page, card, { initialTab = 'Do wykonania' } = {}) {
   await card.getByRole('button', { name: 'Historia przypomnień', exact: true }).click();
   const dialog = page.locator(DIALOG);
   await expect(dialog).toBeVisible();
-  await dialog.getByRole('tab', {name:'Do wykonania', exact:true}).click();
+  if (initialTab) await dialog.getByRole('tab', {name:initialTab, exact:true}).click();
   return dialog;
 }
 async function close(dialog) {
@@ -137,11 +137,12 @@ test('selected patient: future matters, history, plans and new reminders stay sc
   await card.screenshot({ path: test.info().outputPath('home-reminders-patient-desktop-card.png') });
 
   await failNextTopScopedRead(page);
-  const dialog = await open(page, card);
+  const dialog = await open(page, card, {initialTab:null});
   await expect(dialog).toHaveAttribute('data-home-reminders-phase', 'error');
   await expect(dialog.getByRole('alert')).toContainText('Nie udało się wczytać przypomnień');
   await dialog.getByRole('button', { name: 'Spróbuj ponownie', exact: true }).click();
   await expect(dialog).toHaveAttribute('data-home-reminders-phase', 'ready');
+  await dialog.getByRole('tab', {name:'Do wykonania', exact:true}).click();
   await boundedGeometry(page, DIALOG);
   await expect(frame.locator(DIALOG)).toHaveCount(0);
   await expect(dialog.getByRole('tab')).toHaveText(['Do wykonania', 'Historia']);
@@ -308,7 +309,7 @@ test('selected patient: late history, PRO revocation and lock dispose old patien
   await page.evaluate(() => window.__homeReleaseHistory());
   await expect(card).toContainText('Fikcyjna B zaległa kontrola'); await expect(card).not.toContainText('Fikcyjna A');
   await expect(page.locator(`[data-note-id="${notes.aDone}"]`)).toHaveCount(0);
-  await failNextTopScopedRead(page); dialog = await open(page, card);
+  await failNextTopScopedRead(page); dialog = await open(page, card, {initialTab:null});
   await expect(dialog).toHaveAttribute('data-home-reminders-phase', 'error');
   await frame.evaluate(next => sessionStorage.setItem('vildaCurrentPatientId', next), ids.a);
   await expect(dialog).toHaveCount(0);

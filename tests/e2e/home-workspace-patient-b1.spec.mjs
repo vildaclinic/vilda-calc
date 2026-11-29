@@ -1,7 +1,7 @@
 // Accepted B1, backed by real native Patient/Vault actors. All identities,
 // diagnoses, medications and records in this file are deliberately fictional.
 import { expect, test } from '@playwright/test';
-import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
+import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { createFictionalVault, fictionalPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 
 const CARD = '#vhomePatientOverview';
@@ -659,6 +659,7 @@ test('B1 treatment: native DocPro Notes preserves its card when the treatment ed
 
 test('B1 treatment: genuine reload veto retains an isolated dirty draft and releases protection after Cancel and Vault lock', async ({ page }) => {
   const { frame, id } = await setup(page);
+  await openVisitAnalysis(frame, 'restore');
   await frame.waitForFunction(() => window.VildaDataImportExport.getSaveReadiness().ready && !window.VildaPersistence.isAutosaveSuppressed());
   expect(await frame.evaluate(async () => Boolean(await window.saveUserData()))).toBe(true);
   await expect.poll(() => frame.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().state)).toBe('saved');
@@ -718,7 +719,10 @@ test('B1 treatment: genuine reload veto retains an isolated dirty draft and rele
 test('ICD-10: live catalogue narrowing and explicit keyboard choice preserve Polish source names, parent context and marked codes through F5', async ({ page }) => {
   const { frame, id, ids } = await setup(page);
   const before = { patient: await records(frame, id), other: await records(frame, ids.b), clinical: await clinical(frame) };
-  await openTreatment(frame);
+  // The independent editor includes the full catalogue citation; the compact
+  // chart has its own coverage for its abbreviated presentation.
+  await openIndependentCard(frame, id);
+  await selectSection(frame, 'treatment');
   await frame.locator(`${TREATMENT} [data-treatment-action="new-diagnosis"]`).click();
   const editor = frame.locator(EDITOR), query = editor.locator('.vpt-icd10-query');
   const popup = editor.getByRole('listbox', { name: 'Kody ICD-10', exact: true });

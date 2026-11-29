@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import { createFictionalVault, fixturePreferences, readyForPatient } from '../support/centile-live-fixture.mjs';
+import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
 import { startPwaUpdateServer } from '../support/pwa-update-server.mjs';
 
 // P-ROZPOZNANIA, rata 1: katalog ICD-10 (CeZ, 12 010 kodów, 845 kB) nie jest ładowany ze stroną — doczytuje się przy
@@ -93,13 +94,15 @@ test('katalog ICD-10 działa przy pierwszym otwarciu formularza rozpoznania po z
     await readyForPatient(page);
     expect(await page.evaluate(() => fetch('/__rozpoznania-offline-' + Date.now()).then(() => false, () => true))).toBe(true);
 
-    await page.evaluate(id => window.VildaAuthUI.showPatientCard(id, null, null, { activeTab: 'leczenie' }), pid);
-    const sekcja = page.locator('.vilda-patient-tab-content[data-tab="leczenie"] .vilda-kr');
-    await expect(sekcja.locator('.vilda-kr-pusto')).toHaveText('Rozpoznania nie uzupełniono.');
+    await openPatientOverview(page, pid);
+    const karta = page.locator('#vhomePatientOverview .vhome-native-patient-card');
+    await karta.locator('.vhome-b1-nav [data-tab="treatment"]').click();
+    const sekcja = karta.locator('[data-treatment-root] .vpt-diagnoses');
+    await expect(sekcja).toContainText('Brak rozpoznań.');
     await sekcja.getByRole('button', { name: 'Dodaj rozpoznanie' }).click();
-    const arkusz = page.locator('.vilda-kr-arkusz');
+    const arkusz = page.locator('#vhomePatientTreatmentDialog');
     await expect(arkusz.locator('.vpt-icd10-query')).toBeVisible({ timeout: 15000 });
-    await expect(arkusz.locator('.vilda-kr-kod')).not.toContainText('Katalog ICD-10 jest teraz niedostępny');
+    await expect(arkusz).not.toContainText('Katalog ICD-10 jest teraz niedostępny');
     for (const zasob of oczekiwane) expect(zWorkera.get(zasob.url), zasob.url + ' z pamięci service workera').toBe(true);
 
     await arkusz.locator('.vpt-icd10-query').fill('niedobór hormonu wzrostu');
@@ -107,9 +110,11 @@ test('katalog ICD-10 działa przy pierwszym otwarciu formularza rozpoznania po z
     await arkusz.locator('.vpt-icd10-query').fill('E23.0');
     await expect(arkusz.locator('.vpt-icd10-option').first()).toContainText('E23.0 — Niedoczynność przysadki');
     await arkusz.locator('.vpt-icd10-option').first().click();
-    await arkusz.getByRole('button', { name: 'Zapisz' }).click();
+    await expect(arkusz.locator('[name="code"]')).toHaveValue('E23.0');
+    await arkusz.locator('[name="name"]').fill('Niedoczynność przysadki');
+    await arkusz.locator('button[type="submit"]').click();
     await expect(arkusz).toHaveCount(0);
-    await expect(sekcja.locator('.vilda-kr-wiersz strong')).toHaveText('E23.0 — Niedoczynność przysadki');
+    await expect(sekcja.locator('[data-treatment-diagnosis-id] strong')).toHaveText('E23.0 — Niedoczynność przysadki');
     const zapisane = await page.evaluate(async id => (await window.VildaVault.listPatientNotesForPatient(id))
       .filter(n => n.treatmentContext).map(n => n.treatmentContext), pid);
     expect(zapisane).toEqual([{ schemaVersion: 1, kind: 'diagnosis', name: 'Niedoczynność przysadki', code: 'E23.0',

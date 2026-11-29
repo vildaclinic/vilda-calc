@@ -72,8 +72,15 @@ async function assertLandscapeGeometry(page, frame, width, height) {
   }
   if (content.form) {
     expect(content.form.width).toBe(width - 136);
-    expect(content.user.width).toBeCloseTo((width - 148) / 2, 0);
-    expect(content.info.x - content.user.right).toBeCloseTo(12, 0);
+    if (content.compactWorkspace) {
+      expect(content.user.width).toBeCloseTo(content.form.width, 0);
+      expect(content.info.width).toBeCloseTo(content.form.width, 0);
+      expect(content.info.x).toBeCloseTo(content.user.x, 0);
+      expect(content.info.y).toBeGreaterThanOrEqual(content.user.bottom);
+    } else {
+      expect(content.user.width).toBeCloseTo((width - 148) / 2, 0);
+      expect(content.info.x - content.user.right).toBeCloseTo(12, 0);
+    }
   }
 }
 
