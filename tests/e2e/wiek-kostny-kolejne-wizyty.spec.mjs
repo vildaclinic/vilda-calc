@@ -1,3 +1,4 @@
+import { readyForPatient } from '../support/centile-live-fixture.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
@@ -28,6 +29,7 @@ async function gotowaStrona(page) {
 
 async function otworzKonto(page) {
   await page.addInitScript(() => {
+    window.localStorage.setItem('analyticsConsent', 'denied');
     window.localStorage.setItem('vilda-terms-accepted-v1',
       JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() }));
     // Uprawnienie tylko dla własnego fikcyjnego konta w tym efemerycznym profilu.
@@ -47,6 +49,7 @@ async function otworzKonto(page) {
     { label: 'Fikcyjne konto E2E wieku kostnego', iterations: 10000 }), HASLO);
   await page.reload({ waitUntil: 'load' });
   await gotowaStrona(page);
+  await readyForPatient(page, {pro: true});
 }
 
 async function ustawPola(page, pola) {
@@ -92,6 +95,7 @@ async function wpiszBadanie(page, lata) {
 async function pierwszaWizyta(page) {
   await otworzKonto(page);
   await page.locator('#vhomeGabinetStart [data-entry="rapid"]').click();
+  await expect(page.locator('#gbRapidTitle')).toBeVisible();
   await ustawPola(page, {
     lastName: 'Fikcyjna', firstName: 'Kostna', sex: 'F',
     age: 10, ageMonths: 3, height: 141, weight: 34,

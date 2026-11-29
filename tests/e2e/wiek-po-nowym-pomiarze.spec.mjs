@@ -1,3 +1,4 @@
+import { navigateResetForm } from '../support/lab-session-reset.mjs';
 import { expect, test } from '@playwright/test';
 import { createFictionalVault, loadPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 
@@ -23,7 +24,7 @@ const sesjaWspolna = (owner) => owner.evaluate(() => {
 const pola = (owner) => owner.evaluate(() => Object.fromEntries(['age', 'ageMonths', 'weight', 'height'].map((id) => [id, document.getElementById(id).value])));
 
 async function przelicznik(page, shell) {
-  if (shell) await page.evaluate(() => window.VildaShell.navigate('lab'));
+  if (shell) await navigateResetForm(page, 'Jednostki lab.', 'lab');
   else await page.goto('/przelicznik-jednostek.html', { waitUntil: 'load' });
   const lab = shell ? await shellFrame(page, 'Jednostki laboratoryjne') : page;
   await lab.waitForLoadState('load');
