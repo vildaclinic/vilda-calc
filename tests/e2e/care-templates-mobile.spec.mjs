@@ -61,6 +61,18 @@ test('care templates mobile shell keeps a two-stage wizard usable, preserves foc
   const libraryBeforeReload = await rawTemplateStorage(frame, { includeMeta: false });
   expect(await rawCareStorage(frame)).toEqual(clinicalBefore);
   await page.setViewportSize(initialViewport);
+  await page.addInitScript(() => {
+    if (window.location.pathname !== '/index.html') return;
+    let release, transport;
+    const gate = new Promise(resolve=>{ release=resolve; });
+    window.__releaseCareEncounter = release;
+    Object.defineProperty(window,'VildaUiIntents',{configurable:true,get:()=>transport,set(original){
+      transport = {...original, async open(kind,...args) {
+        if(kind==='open-encounter'){window.__holdingCareEncounter=true;await gate;}
+        return original.open(kind,...args);
+      }};
+    }});
+  });
   await page.reload({ waitUntil: 'load' }); frame = await shellFrame(page);
   expect(await page.evaluate(() => localStorage.getItem('vilda-sync-enabled-v1'))).toBe('true');
   await readyForPatient(frame); await ensureTemplates(frame);
@@ -69,6 +81,7 @@ test('care templates mobile shell keeps a two-stage wizard usable, preserves foc
   expect((await getTemplate(frame, item.templateId)).definition).toEqual(stored.definition);
   expect(await rawTemplateStorage(frame, { includeMeta: false })).toEqual(libraryBeforeReload);
   expect(await rawCareStorage(frame)).toEqual(clinicalBefore);
+  await frame.waitForFunction(()=>window.__holdingCareEncounter);
   const reopened = await openTemplates(page); await openTemplate(reopened, item.templateId);
   await expect(reopened.getByText(longTitle + ' ABC', { exact: true })).toBeVisible();
   await noHorizontalOverflow(page);

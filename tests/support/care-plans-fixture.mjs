@@ -89,6 +89,24 @@ export async function openCarePlans(page) {
       return !!doc.querySelector('.vilda-auth-root.vilda-auth-database')?.getClientRects().length;
     });
   }
+  const resumed = await page.evaluate(()=>{
+    const doc=document.querySelector('iframe.app-pane:not([hidden])')?.contentWindow||window;
+    if(!doc.__releaseCareEncounter)return false;
+    doc.__releaseCareEncounter();return true;
+  });
+  if(resumed) {
+    await page.waitForFunction(()=>{
+      const w=document.querySelector('iframe.app-pane:not([hidden])')?.contentWindow||window;
+      const id=w.sessionStorage.getItem('vildaCurrentPatientId');
+      return id && w.VildaHomeEncounter?.state(id).mode==='edit' &&
+        w.document.querySelector('[data-vhome-screen]')?.dataset.vhomeScreen==='overview';
+    });
+    console.log('CARE-SCOPE', needsDirectory, await page.evaluate(()=>{
+      const w=document.querySelector('iframe.app-pane:not([hidden])')?.contentWindow||window;
+      return {screen:w.document.querySelector('[data-vhome-screen]')?.dataset.vhomeScreen,
+        directory:!!w.document.querySelector('.vilda-auth-database')?.getClientRects().length};
+    }));
+  }
   await page.locator('#vildaRemindersBtn').click();
   const workspace = page.locator(CARE_WORKSPACE);
   await expect(workspace).toBeVisible();
