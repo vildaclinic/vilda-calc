@@ -30,7 +30,9 @@ html.vilda-shell-host.vilda-gabinet-shell:has(.app-pane[data-vhome-patient]:not(
 }
 @media(min-width:992px) {
   html.vilda-gabinet-shell.vilda-route-start:not(.vilda-phone):has(.app-pane[data-vhome-workspace]:not([data-vhome-patient], [hidden])) body.vilda-header-menu .chrome-chips {
-    right: var(--space-16px)
+    /* The strip starts inside the shell's border. Keep the launcher on the
+     * same viewport edge as the measured patient and analysis headers. */
+    right: calc(var(--space-16px) - var(--border-hairline))
   }
 }
 
