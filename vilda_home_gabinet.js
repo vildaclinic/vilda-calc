@@ -444,9 +444,10 @@
     headerState();
   }
   function closePatientCard() {
+    const shell = w.parent?.VildaShell;
+    if (shell?.deferPatientCardReturn?.(closePatientCard)) return true;
     const directory = directoryReturn;
     if (!showStart('office')) return false;
-    const shell = w.parent?.VildaShell;
     if (shell?.peekPatientReturnRoute?.()) shell.returnFromPatientCard();
     else if (directory) {
       const closedAt = sequence;
