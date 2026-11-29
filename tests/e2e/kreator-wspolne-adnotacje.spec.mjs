@@ -1,3 +1,4 @@
+import { readyForPatient } from '../support/centile-live-fixture.mjs';
 import { otworzZapisanaWizyte } from '../support/gabinet-siatki-pdf.mjs';
 import { expect, test } from '@playwright/test';
 import { czekajNaGenerator, czekajNaOdblokowanie, orientacja, wygenerujPdf } from '../support/siatka-poziomo.mjs';
@@ -163,6 +164,7 @@ test('pierwsze otwarcie Palczewskiej po reloadzie odtwarza pikselowy układ OLAF
   await page.reload({ waitUntil: 'load' });
   await czekajNaOdblokowanie(page);
   await czekajNaGenerator(page);
+  await readyForPatient(page);
   await otworzZapisanaWizyte(page, patientId);
   await ustawDaneKreatora(page, { legacy: true });
   await page.evaluate(() => {
