@@ -445,6 +445,19 @@ function normalizeStatusInputs(value){
     var rows=section&&section.data&&section.data.measurements;
     if(Array.isArray(rows))rows.forEach(function(row){var key=statusMeasurementKey(row);if(key!==null)mirrors.add(key)});
   });
+  // An adult form can omit both growth tables. The verified source visit still
+  // identifies the complete set paired into an intake archive it never had.
+  var history=intake.history;
+  if(history.length&&!mirrors.size&&core.visit&&n.VildaHomeEncounter?.inheritedIntakeForVisit){
+    var source=n.VildaHomeEncounter.inheritedIntakeForVisit(core.visit);
+    if(source){
+      var inherited=new Set(source.map(statusMeasurementKey).filter(Boolean));
+      var live=history.map(statusMeasurementKey);
+      if(live.length===inherited.size&&new Set(live).size===live.length&&live.every(key=>inherited.has(key))){
+        mirrors=inherited;
+      }
+    }
+  }
   intake.history=intake.history.filter(function(row){
     var key=statusMeasurementKey(row);
     if(key===null||!mirrors.has(key))return true;
