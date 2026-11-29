@@ -225,12 +225,18 @@ describe('actual native visit chooser presentation lifecycle', () => {
 
   it('finishes New only after exact loaded-payload archiving, age update and the existing choice event', () => {
     const h = environment(); h.open();
+    const earlierBasic = { ageMonths: 140, height: 151, weight: 42 };
+    h.payload.growthBasic.data.measurements.push(earlierBasic);
+    const basicEditor = [];
+    h.win.vildaRehydrateBasicGrowthFromState = vi.fn(() => basicEditor.push(...h.win.basicGrowthData.measurements));
     h.restore.style.display = 'inline-block'; // a late replay while the choice is open
     h.click('vildaLcmNew');
     expect(h.restore.style.display).toBe('none');
     expect(h.api._ensureCurrentMeasurementInHistory).toHaveBeenCalledExactlyOnceWith(h.payload);
     expect(h.win.advancedGrowthData.measurements).toEqual([h.row]);
-    expect(h.win.basicGrowthData.measurements).toEqual([h.row]);
+    expect(h.win.basicGrowthData.measurements).toEqual([earlierBasic, h.row]);
+    expect(h.win.vildaRehydrateBasicGrowthFromState).toHaveBeenCalledExactlyOnceWith({ skipRecalc: true });
+    expect(basicEditor).toEqual([earlierBasic, h.row]);
     expect(h.win.advancedGrowthData.measurements[0]).not.toBe(h.payload.advanced.data.measurements[0]);
     expect(h.win.basicGrowthData.measurements[0]).not.toBe(h.payload.growthBasic.data.measurements[0]);
     expect(h.document.getElementById('age').value).toBe('13');
