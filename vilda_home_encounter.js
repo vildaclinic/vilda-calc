@@ -120,7 +120,9 @@
     })));
   }
   function inheritedIntakeForVisit(visit) {
-    return visit && active(visit.patientId) && working.mode === 'new' && !working.snapshotId &&
+    // An acknowledged first write still compares its submitted form until the
+    // consultation transitions to browse. The assigned snapshot does not change the source.
+    return visit && active(visit.patientId) && working.mode === 'new' &&
       working.visitId === visit.visitId ? working.inheritedIntake : null;
   }
   function state(patientId) {
