@@ -1120,10 +1120,15 @@ runner((legacy ? 'PR 1: ' : '') + 'Start and Reminders: returning from a real br
   expect(await start.evaluate(async ids => Promise.all(Object.values(ids)
     .map(id => window.VildaVault.getPatient(id))), fixture.ids)).toEqual(records);
 
-  if (!legacy) await openVisitAnalysis(start, 'restore');
+  if (!legacy) {
+    await openVisitAnalysis(start, 'restore');
+    await start.waitForFunction(() => !window.__vildaSuspendIntakeUserReset &&
+      !window.VildaDataImportExport.isMainSessionAutosavePaused() && Number(window.__vildaLoadInFlightUntil || 0) <= Date.now());
+  }
+  await expect(start.locator('#weight')).toHaveValue('46');
   await start.locator('#weight').fill('47');
   await start.locator('#weight').blur();
-  expect(await decision(start)).toEqual({ ready: true, state: 'dirty' });
+  await expect.poll(() => decision(start)).toEqual({ ready: true, state: 'dirty' });
   if (legacy) await cancelNativeClear(start);
   else {
     const menu = await visibleChromeMenu(page);
