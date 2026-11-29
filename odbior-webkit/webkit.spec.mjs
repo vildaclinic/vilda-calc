@@ -11,7 +11,11 @@ import { uruchomSerwer } from './serwer.mjs';
 
 const workspace = process.env.GITHUB_WORKSPACE;
 const output = path.join(workspace, 'dowody');
-const evidence = (type, data) => fs.appendFileSync(path.join(output, 'dowody.jsonl'), JSON.stringify({ at: new Date().toISOString(), type, ...data }) + '\n');
+const evidence = (type, data) => {
+  const event = { at: new Date().toISOString(), type, ...data };
+  fs.appendFileSync(path.join(output, 'dowody.jsonl'), JSON.stringify(event) + '\n');
+  if (['stan','wynik','etap','opublikowane-bajty','zapis-markera','niepowodzenie-etapu'].includes(type)) console.log(JSON.stringify(event));
+};
 const digest = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const marker = { status: 200, value: 'fikcyjny-odbior-profilu' };
 const { defaultBrowserType, ...mobile } = devices['iPhone 15 Pro'];
@@ -70,14 +74,15 @@ async function cards(owner, ids, step, baseline) {
 async function checkState(page, release, step, hasMarker) {
   const state = await observe(page);
   evidence('stan', { step, ...state });
-  expect(state.controller?.state).toBe('activated');
-  expect(state.registration?.active?.scriptURL).toBe(state.controller.scriptURL);
-  expect(new URL(state.controller.scriptURL).pathname).toBe('/service-worker-kalorii.js');
-  expect(state.version).toBe(release.version);
+  // Każda kontrola dowodowa pozostaje osobną asercją. Nie zatrzymuje próby realnych czynności użytkownika.
+  expect.soft(state.controller?.state, step + ' stan kontrolera').toBe('activated');
+  expect.soft(state.registration?.active?.scriptURL, step + ' rejestracja').toBe(state.controller?.scriptURL);
+  expect.soft(state.controller?.scriptURL && new URL(state.controller.scriptURL).pathname, step + ' adres kontrolera').toBe('/service-worker-kalorii.js');
+  expect.soft(state.version, step + ' wersja kontrolera').toBe(release.version);
   const shell = 'pwa-kalorii-shell-v' + release.version;
-  expect(state.caches[shell]).toBeGreaterThan(0);
-  expect(state.shellApp[shell]?.sha256).toBe(release.files['app.html'].expectedSha256);
-  if (hasMarker) expect(state.marker).toEqual(marker);
+  expect.soft(state.caches[shell], step + ' liczba wpisów powłoki').toBeGreaterThan(0);
+  expect.soft(state.shellApp[shell]?.sha256, step + ' SHA-256 zapisanego app.html').toBe(release.files['app.html'].expectedSha256);
+  if (hasMarker) expect.soft(state.marker, step + ' niezależny znacznik Cache API').toEqual(marker);
 }
 
 async function verifyRelease(server, root, step) {
@@ -123,6 +128,31 @@ test('trwały mobilny WebKit zachowuje PR2 offline oraz obie kartoteki po pełny
     try { await closing.tracing.stop({ path: trace }); } finally { await closing.close(); }
     evidence('przegladarka-zamknieta', { stage, profile });
   }
+  async function probeAfterError() {
+    if (page && !page.isClosed()) {
+      try { evidence('stan-po-niepowodzeniu', { stage, ...await observe(page) }); }
+      catch (error) { evidence('stan-niedostepny', { stage, message: String(error) }); }
+    }
+  }
+  async function independent(label, action) {
+    stage = label;
+    try {
+      await action();
+      evidence('etap', { stage, success: true });
+      return true;
+    } catch (error) {
+      evidence('niepowodzenie-etapu', { stage, error: String(error) });
+      await probeAfterError();
+      expect.soft(String(error), stage + ' powinien zakończyć się pomyślnie').toBe('');
+      return false;
+    }
+  }
+  async function login() {
+    const login = page.locator('#vilda-auth-ui-root');
+    await login.getByRole('button', { name: /Fikcyjny sejf testu panelu siatek/ }).click();
+    await login.locator('input[type=password]').fill('E2e#SiatkaNowyPomiar!2026');
+    await login.getByRole('button', { name: 'Zaloguj się', exact: true }).click();
+  }
   try {
     const original = await verifyRelease(server, previous, 'PR1');
     expect(original.version).toBe('1.1.598');
@@ -145,37 +175,52 @@ test('trwały mobilny WebKit zachowuje PR2 offline oraz obie kartoteki po pełny
     await allowSavedPlan(page, updated);
     await expect(updated.locator('#vhomeGabinetStart [data-entry="office"]')).toBeVisible({ timeout: 30_000 });
     await cards(updated, ids, stage, saved);
-    expect(await putMarker(page)).toEqual(marker);
+    const inserted = await putMarker(page);
+    evidence('zapis-markera', { step: stage, ...inserted });
+    for (const [probe, read] of Object.entries(inserted)) {
+      expect.soft(read, 'niezależny zapis PR2 / ' + probe).toEqual(marker);
+    }
     await checkState(page, candidate, stage, true);
-    stage = 'PR2 F5 offline';
     await server.stop();
-    await assertServerDown(server, stage);
-    const reloaded = await page.reload({ waitUntil: 'domcontentloaded', timeout: 35_000 });
-    expect(reloaded?.status()).toBe(200);
-    await checkState(page, candidate, stage, true);
-    const during = await mode(page, true);
-    await allowSavedPlan(page, during);
-    await expect(during.locator('#vhomeGabinetStart [data-entry="office"]')).toBeVisible({ timeout: 30_000 });
-    await openPatientOverview(during, ids[0]);
-    await expect(during.locator('#vhomeGabinetHeader h1')).toContainText('Antoni');
-    await cards(during, ids, stage, saved);
+    await independent('PR2 F5 offline', async () => {
+      await assertServerDown(server, stage);
+      const reloaded = await page.reload({ waitUntil: 'domcontentloaded', timeout: 35_000 });
+      expect(reloaded?.status()).toBe(200);
+      await checkState(page, candidate, stage, true);
+      const during = await mode(page, true);
+      await allowSavedPlan(page, during);
+      await expect(during.locator('#vhomeGabinetStart [data-entry="office"]')).toBeVisible({ timeout: 30_000 });
+      await openPatientOverview(during, ids[0]);
+      await expect(during.locator('#vhomeGabinetHeader h1')).toContainText('Antoni');
+      await cards(during, ids, stage, saved);
+    });
     await finishContext();
-    stage = 'PR2 zimny start offline';
-    await assertServerDown(server, stage);
-    await startContext('nowy-proces');
-    const reopened = await page.goto('/app.html#/start', { waitUntil: 'domcontentloaded', timeout: 35_000 });
-    expect(reopened?.status()).toBe(200);
-    await checkState(page, candidate, stage, true);
-    await page.waitForFunction(() => window.VildaVault && window.VildaAuthUI?.isBootReady());
-    expect(await page.evaluate(() => window.VildaVault.isUnlocked())).toBe(false);
-    const login = page.locator('#vilda-auth-ui-root');
-    await login.getByRole('button', { name: /Fikcyjny sejf testu panelu siatek/ }).click();
-    await login.locator('input[type=password]').fill('E2e#SiatkaNowyPomiar!2026');
-    await login.getByRole('button', { name: 'Zaloguj się', exact: true }).click();
-    const unlocked = await mode(page, true);
-    await allowSavedPlan(page, unlocked);
-    expect(await page.evaluate(() => window.VildaVault.getCurrentUser().userId)).toBe(userId);
-    await cards(unlocked, ids, stage, saved);
+    const coldPassed = await independent('PR2 zimny start offline', async () => {
+      await assertServerDown(server, stage);
+      await startContext('nowy-proces');
+      const reopened = await page.goto('/app.html#/start', { waitUntil: 'domcontentloaded', timeout: 35_000 });
+      expect(reopened?.status()).toBe(200);
+      await checkState(page, candidate, stage, true);
+      await page.waitForFunction(() => window.VildaVault && window.VildaAuthUI?.isBootReady());
+      expect(await page.evaluate(() => window.VildaVault.isUnlocked())).toBe(false);
+      await login();
+      const unlocked = await mode(page, true);
+      await allowSavedPlan(page, unlocked);
+      expect(await page.evaluate(() => window.VildaVault.getCurrentUser().userId)).toBe(userId);
+      await cards(unlocked, ids, stage, saved);
+    });
+    if (!coldPassed) {
+      // Niezależny rollback po jawnie utrwalonej odmowie offline. Ten przebieg pozostaje czerwony.
+      stage = 'odzyskanie PR2 online przed niezależnym rollbackiem';
+      await server.start();
+      await page.goto('/app.html#/start', { waitUntil: 'domcontentloaded', timeout: 45_000 });
+      await page.waitForFunction(() => window.VildaVault && window.VildaAuthUI?.isBootReady());
+      if (!await page.evaluate(() => window.VildaVault.isUnlocked())) await login();
+      const restored = await mode(page, true);
+      await allowSavedPlan(page, restored);
+      await cards(restored, ids, stage, saved);
+      evidence('etap', { stage, success: true });
+    }
     stage = 'rollback PR1';
     server.deployPrevious();
     await server.start();
@@ -185,13 +230,11 @@ test('trwały mobilny WebKit zachowuje PR2 offline oraz obie kartoteki po pełny
     await expect(reverted.locator('#vhomeGabinetStart')).toHaveCount(0);
     await checkState(page, original, stage, true);
     await cards(reverted, ids, stage, saved);
-    evidence('wynik', { success: true, patientIds: ids });
+    evidence('etap', { stage, success: true });
+    evidence('wynik', { success: test.info().errors.length === 0, failures: test.info().errors.length, patientIds: ids });
   } catch (error) {
     evidence('wynik', { success: false, stage, message: String(error) });
-    if (page && !page.isClosed()) {
-      try { evidence('stan-po-niepowodzeniu', { stage, ...await observe(page) }); }
-      catch (error) { evidence('stan-niedostepny', { stage, message: String(error) }); }
-    }
+    await probeAfterError();
     throw error;
   } finally {
     try { await finishContext(); } finally { await server.close(); }

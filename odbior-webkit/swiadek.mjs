@@ -13,8 +13,15 @@ export async function putMarker(page) {
     const key = new URL(pathname, location.origin).href;
     const cache = await caches.open(cacheName);
     await cache.put(key, new Response(value, { status: 200 }));
-    const stored = await caches.match(key, { cacheName });
-    return stored ? { status: stored.status, value: await stored.text() } : null;
+    async function read(responsePromise) {
+      const response = await responsePromise;
+      return response ? { status: response.status, value: await response.text() } : null;
+    }
+    return {
+      same: await read(cache.match(key)),
+      reopened: await read((await caches.open(cacheName)).match(key)),
+      storage: await read(caches.match(key, { cacheName })),
+    };
   }, marker);
 }
 
