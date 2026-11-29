@@ -72,6 +72,77 @@ test('the four equal launcher tiles open an isolated calculator for adults and c
   expect(await listPatients(frame)).toEqual(before);
 });
 
+test('cztery kafle Startu mieszczą się na laptopie, a po powrocie z tabletu ekran znów się nie przewija', { tag: '@gabinet-webkit' }, async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1366, height: 650 });
+  const { frame } = await prepareGabinet(page);
+  const home = launch(frame);
+  const tiles = home.locator('[data-entry]');
+  const shellHeader = page.locator('body > header');
+  const footer = frame.locator('footer.site-footer');
+  const footerTop = footer.locator('[data-vilda-footer-scroll-top]');
+  const scrollOffset = owner => owner.evaluate(() => document.scrollingElement.scrollTop);
+  const frameOverflow = () => frame.evaluate(() => document.scrollingElement.scrollHeight - document.scrollingElement.clientHeight);
+  async function wheelOver(element) {
+    await element.hover();
+    await page.mouse.wheel(0, 800);
+    await page.evaluate(() => new Promise(resolve => { requestAnimationFrame(() => requestAnimationFrame(resolve)); }));
+  }
+  async function expectDesktop() {
+    await expect(tiles).toHaveCount(4);
+    await expect.poll(frameOverflow, { message: 'Cały Start mieści się w ramce bez przewijania' }).toBeLessThanOrEqual(1);
+    await expect(home.getByRole('heading', { name: 'Rozpocznij pracę' })).toBeInViewport({ ratio: 1 });
+    await expect(home.locator('.vgs-launch time')).toBeInViewport({ ratio: 1 });
+    for (const tile of await tiles.all()) {
+      await expect(tile).toBeInViewport({ ratio: 1 });
+      await expect(tile.locator('.vgs-launch-detail')).toBeInViewport({ ratio: 1 });
+    }
+    const information = footer.getByRole('navigation', { name: 'Informacje' });
+    for (const name of ['O aplikacji', 'Kontakt', 'Polityka prywatności', 'Regulamin']) {
+      await expect(information.getByRole('link', { name, exact: true })).toBeInViewport({ ratio: 1 });
+    }
+    const quickTile = button(home, 'Szybkie obliczenie');
+    const beforeWheel = await quickTile.boundingBox();
+    await wheelOver(quickTile);
+    await wheelOver(shellHeader);
+    expect(await Promise.all([scrollOffset(page), scrollOffset(frame)])).toEqual([0, 0]);
+    expect(await quickTile.boundingBox()).toEqual(beforeWheel);
+    await expect(page.locator('#appShellScrollTop')).toBeHidden();
+    await expect(frame.locator('#scrollTopBtn')).toBeHidden();
+    await expect(footerTop).toBeAttached();
+    await expect(footerTop).toBeHidden();
+  }
+
+  await expectDesktop();
+  await testInfo.attach('Start na laptopie – 1366 × 650', { body: await page.screenshot(), contentType: 'image/png' });
+
+  await page.setViewportSize({ width: 991, height: 500 });
+  await expect.poll(frameOverflow, { message: 'Po zmianie na tablet treść jest dłuższa od ramki' }).toBeGreaterThan(1);
+  const office = button(home, 'Gabinet');
+  await office.focus();
+  const tabletOffset = await scrollOffset(frame);
+  await office.press('PageDown');
+  await expect.poll(() => scrollOffset(frame), { message: 'Na tablecie można przewinąć treść Startu' }).toBeGreaterThan(tabletOffset);
+  expect(await scrollOffset(page)).toBe(0);
+  await expect(page.locator('#appShellScrollTop')).toBeHidden();
+  await expect(footerTop).toBeHidden();
+  await page.setViewportSize({ width: 992, height: 650 });
+  await expectDesktop();
+
+  await button(home, 'Szybkie obliczenie').click();
+  const quick = frame.getByRole('dialog', { name: 'Szybkie obliczenie' });
+  await expect(quick).toBeVisible();
+  await button(quick.locator('.vgs-dialog-footer'), 'Zamknij').click();
+  await button(home, 'Nowy pacjent').click();
+  const form = frame.getByRole('form', { name: 'Formularz dodawania pacjenta' });
+  await expect(form).toBeVisible();
+  await button(form, 'Anuluj').click();
+  await button(home, 'Szybka ścieżka').click();
+  await expect(frame.locator('#gbRapidTitle')).toBeVisible();
+  await button(frame.locator('#gbEntryHeader'), 'Ekran startowy').click();
+  await office.click();
+  await expect(home.getByRole('searchbox')).toBeVisible();
+});
+
 test.describe('Szybkie obliczenie na telefonie', () => {
   test.use({ viewport: { width: 375, height: 568 }, isMobile: true, hasTouch: true });
 
