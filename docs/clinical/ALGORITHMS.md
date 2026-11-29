@@ -50388,5 +50388,11 @@ Wiersz odtworzony z wcześniejszego wydania zachowuje obecność lub brak opcjon
 pól. Fikcyjne dane kontrolne to pomiary wykonane 18 i 24 czerwca 2023 r.,
 w wieku 120 miesięcy, oba po 142 cm i 34 kg. Korekta obwodów talii i bioder
 w Gabinecie zachowuje obydwa identyfikatory, daty i komplet zapisanych danych
-obu wierszy. Historia wyliczeniowa szacowanego spożycia zachowuje dotychczasowe
-łączenie jednakowych wartości. Źródłem dat są wpisy w kartotece danej osoby.
+obu wierszy. Źródłem dat są wpisy w kartotece danej osoby.
+
+Przy odtwarzaniu kalkulator spożycia nadal łączy identyczne trójki wieku,
+wzrostu i masy w zapisanej projekcji. Po przeliczeniu bufor obejmuje oba
+ręczne wpisy w wieku 120 miesięcy oraz bieżący pomiar w wieku 156 miesięcy
+(158 cm i 46 kg). Dwa wpisy w tym samym wieku nie tworzą dodatkowego okresu.
+W tym przypadku przed poprawką i po niej kalkulator pokazuje jeden okres
+1096 dni, przyrost masy 12 kg i szacowane spożycie 2221 kcal/d przy PAL 1,6.
