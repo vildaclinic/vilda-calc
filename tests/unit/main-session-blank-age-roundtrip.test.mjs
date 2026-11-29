@@ -124,6 +124,72 @@ describe('native collection preserves an unknown age instead of manufacturing ze
   });
 });
 
+describe('a measurement edited before the first native session restore', () => {
+  it.each([
+    { title: 'same patient', nextPatient: 'A', explicit: false, trusted: true, expectedWeight: 63 },
+    { title: 'another patient', nextPatient: 'B', explicit: false, trusted: true, expectedWeight: 41 },
+    { title: 'explicitly requested restore', nextPatient: 'A', explicit: true, trusted: true, expectedWeight: 62 },
+    { title: 'programmatic input', nextPatient: 'A', explicit: false, trusted: false, expectedWeight: 62 },
+  ])('$title restores the correct owner and measurement', ({ nextPatient, explicit, trusted, expectedWeight }) => {
+    const patients = {
+      A: { version: 1, name: 'Fikcyjna Pacjentka A', user: { age: 16, ageMonths: 11, height: 174, weight: 62 } },
+      B: { version: 1, name: 'Fikcyjna Pacjentka B', user: { age: 11, ageMonths: 3, height: 147, weight: 41 } },
+    };
+    const h = documentHarness({ shared: { main: clone(patients.A) }, values: { weight: '62' } });
+    h.storage.set('vildaCurrentPatientId', 'A');
+    const weight = h.fields.get('weight');
+    weight.matches = selectors => selectors.split(',').some(selector => selector.trim() === 'input');
+    const document = h.win.document;
+    for (const target of [document, h.win]) {
+      const listeners = new Map();
+      target.addEventListener = (type, listener) => {
+        if (!listeners.has(type)) listeners.set(type, new Set());
+        listeners.get(type).add(listener);
+      };
+      target.removeEventListener = (type, listener) => listeners.get(type)?.delete(listener);
+      target.dispatchEvent = event => {
+        for (const listener of listeners.get(event.type) || []) listener(event);
+        return true;
+      };
+    }
+
+    let beginStartup;
+    h.api.initMainSessionPersistence({
+      vildaAppOnReady: (_name, callback) => { beginStartup = callback; },
+      applyLoadedData: h.apply, collectUserData: h.collect,
+    });
+    beginStartup(); // The two native animation frames are still queued.
+    weight.value = '63';
+    document.dispatchEvent({ type: 'input', target: weight, isTrusted: trusted });
+    expect(h.api.getInitialMainSessionRestoreState()).toBeNull();
+    expect(h.shared.main.user.weight).toBe(62);
+
+    h.storage.set('vildaCurrentPatientId', nextPatient);
+    h.shared.main = clone(patients[nextPatient]);
+    const writes = vi.spyOn(h.win.VildaPersistence, 'writeMainSession');
+    if (explicit) expect(h.win.vildaSession.restore()).toBe(true);
+    // Stop on the first settlement, before any later debounce can save the draft.
+    for (let turn = 0; turn < 12 && !h.api.getInitialMainSessionRestoreState(); turn++) {
+      vi.advanceTimersToNextTimer();
+    }
+
+    const expected = patients[nextPatient];
+    expect(h.api.getInitialMainSessionRestoreState()?.ready).toBe(true);
+    expect(weight.value).toBe(String(expectedWeight));
+    expect(h.fields.get('height').value).toBe(String(expected.user.height));
+    expect(h.collect()).toMatchObject({ name: expected.name, user: { ...expected.user, weight: expectedWeight } });
+    const beforeHide = writes.mock.calls.length;
+    h.win.dispatchEvent({ type: 'pagehide', persisted: false });
+    expect(writes).toHaveBeenCalledTimes(beforeHide + 1);
+    expect(h.shared.main).toMatchObject({ name: expected.name, user: { ...expected.user, weight: expectedWeight } });
+    if (nextPatient === 'B') {
+      for (const [payload] of writes.mock.calls) {
+        expect(payload).toMatchObject({ name: patients.B.name, user: patients.B.user });
+      }
+    }
+  });
+});
+
 describe('blank Start and DocPro session round trips', () => {
   it('keeps an entirely empty form empty through three actual collection/restore cycles', () => {
     const shared = { main: null };

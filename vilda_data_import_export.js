@@ -1120,6 +1120,26 @@ function Ye(e,t){const a=t&&typeof t=="object"?t:{},o=e&&e.target?e.target:null,
 // The first main-session restore includes app-ready and both queued frames.
 // Subscribers wait for the producer; this API never starts restore or reads data.
 let initialMainSessionRestoreResult=null,initialMainSessionRestoreAttempted=false,initialMainSessionFormEdited=false,resolveInitialMainSessionRestore;
+// Shared storage may already show an unlocked patient's measurements before the
+// complete form is restored. Keep actual edits for this initial restore only.
+let initialMeasurementEdits=null;
+function rememberInitialMeasurementEdit(field){
+  if(Ke||!["weight","height"].includes(field.id)||field!==f(field.id)||!mainSessionPatientId())return;
+  if(!nativeRestoreCarrySourceCurrent(initialMeasurementEdits?.source)){
+    const source=captureNativeRestoreCarrySource(Z());
+    initialMeasurementEdits=source?{source:source,fields:new Map()}:null;
+  }
+  initialMeasurementEdits?.fields.set(field,field.value);
+}
+function reapplyInitialMeasurementEdits(edits,owner){
+  if(!edits)return;
+  for(const [field,value] of edits.fields){
+    if(!nativeRestoreCarrySourceCurrent(edits.source,owner))return;
+    if(field!==f(field.id)||field.value===value)continue;
+    field.value=value;
+    field.dispatchEvent(new r.Event("input",{bubbles:true}));
+  }
+}
 const initialMainSessionRestorePromise=new Promise(function(resolve){resolveInitialMainSessionRestore=resolve});
 // Presentation reads the native startup outcome without reopening restoration
 // or treating a partially restored form as an empty patient.
@@ -1128,6 +1148,7 @@ function notifyInitialMainSessionRestoreSettled(){
   try{r.document.dispatchEvent(new r.CustomEvent("vilda:initial-main-session-restore-settled"))}catch(_){}
 }
 function settleInitialMainSessionRestore(ready,reason){
+  initialMeasurementEdits=null;
   const result=Object.freeze({ready:ready===true,reason:reason});
   if(initialMainSessionRestoreResult){
     // A later explicit successful action can recover a failed startup for NEW
@@ -1995,7 +2016,10 @@ function Fe(e){
       outcome={ready:true,reason:"kept-form"};return!1;
     }
     if(carrySource&&!nativeRestoreCarrySourceCurrent(carrySource))carrySource=null;
+    const edits=!explicit&&nativeRestoreCarrySourceCurrent(initialMeasurementEdits?.source)?initialMeasurementEdits:null;
+    initialMeasurementEdits=null;
     owner=beginMainSessionRestoreOwner();
+    if(edits)edits.source.owner=owner;
     if(clinicalScope?.patientId&&i.visit?.patientId===clinicalScope.patientId)
       owner.incomingVisit={before:clinicalScope,visitId:i.visit.visitId};
     if(carrySource)carrySource.owner=owner;
@@ -2004,7 +2028,8 @@ function Fe(e){
     try{r.__vildaPersistRestoring=!0}catch(p){l("vilda_data_import_export:restoreMainSessionIfAny:setFlag",p)}
     ve=!0;
     const applied=d(i,{isSessionRestore:!0});
-    // A synchronous clear/new load inside apply already superseded this owner.
+    if(applied===true)reapplyInitialMeasurementEdits(edits,owner);
+    // A synchronous clear/new load inside apply or a field listener supersedes this owner.
     if(mainSessionRestoreOwner!==owner){o=!0;return!1}
     if(applied===true&&clinicalScope)rememberRestoredVisitReference(owner,clinicalScope,n);
     if(applied===true&&carrySource&&typeof owner.nativeAppliedPayloadJSON==="string"&&nativeRestoreCarrySourceCurrent(carrySource,owner)){
@@ -2029,7 +2054,10 @@ const authority=captureMainSessionWriteAuthority();if(!authority||t&&t.isSession
   if(!a||typeof a.addEventListener!=="function"){settleInitialMainSessionRestore(false,"missing-document");return!1}
   try{
     ["input","change"].forEach(i=>{a.addEventListener(i,s=>{
-      if(!initialMainSessionRestoreResult&&s.isTrusted&&s.target?.matches?.("input, select, textarea"))initialMainSessionFormEdited=true;
+      if(!initialMainSessionRestoreResult&&s.isTrusted&&s.target?.matches?.("input, select, textarea")){
+        initialMainSessionFormEdited=true;
+        rememberInitialMeasurementEdit(s.target);
+      }
       Pe(s,t);
     },!0)});
     try{r&&typeof r.addEventListener==="function"&&r.addEventListener("pagehide",()=>oe(Object.assign({},t,{force:!0})),{capture:!0})}catch(i){l("vilda_data_import_export:initMainSessionPersistence:pagehide",i)}

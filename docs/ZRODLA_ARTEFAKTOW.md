@@ -4,6 +4,15 @@ Stan na 2026-09-29 (`audyt` `d79d9d8`). Ustalenia z przeglądu pełnej historii 
 
 ## Gabinet jako zwykłe wejście, PR 2
 
+W `vilda_data_import_export.js` producent pierwszego odtworzenia sesji (`Fe`)
+odtwarza pełny formularz i uwzględnia wpisaną w międzyczasie masę lub wzrost.
+Źródłem wpisu jest zaufane zdarzenie pola pomiaru, a źródłem odwzorowania
+poprzedniej wizyty nadal jest jej oryginalna migawka z sejfu. Przed przyjęciem
+zmiany producent sprawdza konto, kartotekę, dokument i aktywny panel wraz
+z uprawnieniem do zapisu. Po zmianie kartoteki dane wczytuje jej własny
+producent. Przykład 62 → 63 kg w dniu urodzin i osobne daty obu zapisów opisuje
+G4 w `docs/clinical/ALGORITHMS.md`.
+
 W `app.js` jawny nasłuch `vilda:dob-restored` należy do głównego kalkulatora.
 Po przyjęciu daty porównuje SDS z wynikiem `calcPercentileStats` dla aktualnych
 pól. Rozbieżność usuwa synchronicznie przez `calculateGrowthAdvanced`, zanim

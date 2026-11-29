@@ -16391,6 +16391,32 @@ Akceptacja funkcjonalnego wpływu i publikacja pozostają decyzją właściciela
 
 **Do decyzji właściciela.** (1) Akceptacja kliniczna. (2) Znacznik „wizyta zapisana w tej karcie": po zapisie „Nowego pomiaru" formularz zostaje tą wizytą także następnego dnia, aż do nowej masy lub wzrostu, nowego wczytania albo „Wyczyść" (wiek na dziś daje „Nowy pomiar"). (3) Moduł linii bazowej po raz pierwszy wpisuje do formularza pola wizyty (masa, wzrost, wiek) — wyłącznie przy poprawce w miejscu zapisanej, niezmienionej wizyty. (4) Moduł daty urodzenia ładowany na stronie klirensu (jako samo API; wcześniej ta strona go nie miała). (5) `timestampISO` ponownie zapisanej wizyty bez pewnej daty zostaje z pierwszego zapisu; „Data zapisu" ostatniego pomiaru klirensu z `clcr.savedAtISO`. *(Aktualizacja: P-ODTWORZ-WIEK-3 — punkt (3) obejmuje też usunięcie bieżącego pomiaru: formularz przechodzi wtedy na awansowaną, starszą wizytę.)*
 
+#### G4. Edycja masy lub wzrostu podczas odtwarzania głównego formularza po F5
+
+Dane z zapisu pacjenta określają wiek i dzień dawnego pomiaru. Gdy lekarz
+pozostaje przy zapisanej wizycie, upływ północy, ponowne wpisanie tej samej
+masy i F5 zachowują jej datę, wiek i centyle. W zwykłym głównym kalkulatorze
+w trybie „Nowy pomiar” faktyczna zmiana masy lub wzrostu rozpoczyna pomiar
+na aktualny dzień. Źródłem wieku jest zapisany dzień urodzenia pacjenta,
+a dniem pomiaru jest lokalny dzień wizyty.
+
+W przykładzie kontrolnym pacjent urodzony 20 lipca 2009 r. miał 19 lipca
+2026 r. 174 cm, 62 kg i 16 lat 11 miesięcy. Po północy lekarz odświeża
+formularz i wpisuje 63 kg. Pole jest już dostępne, chociaż pełna sesja może
+się jeszcze odtwarzać. Po jej odtworzeniu i kliknięciu „Zapisz” nowa migawka
+ma 174 cm, 63 kg, datę 20 lipca 2026 r. i wiek 17 lat 0 miesięcy. Po kolejnym
+F5 dane zgadzają się z nową migawką. Poprzednia zachowuje własny identyfikator
+i pełną treść z 19 lipca.
+
+Ochrona dotyczy edycji wykonanej przez użytkownika w tej samej odblokowanej
+kartotece podczas pierwszego odtwarzania formularza. Inne pola pobierają dane
+z pełnej sesji. Otwarcie innej kartoteki lub jawne przywrócenie innego zapisu
+korzysta z wartości tej kartoteki lub zapisu. Źródłem wdrożenia jest
+`vilda_data_import_export.js`. Przykład z urodzinami sprawdza scenariusz G4 w
+`tests/e2e/odtworzenie-wiek-pomiaru.spec.mjs`. Przełączenie między dwiema
+kartotekami i jawne odtworzenie sprawdza
+`tests/unit/main-session-blank-age-roundtrip.test.mjs`.
+
 ### P-DOB-WYNIK-ODTWORZENIE — główny wynik po zakończeniu odtwarzania dokładnego wieku, 2026-10-23
 
 **Uzupełnienie z 2026-11-29. Zapis analiz wzrostowych.** Na koncie podstawowym
