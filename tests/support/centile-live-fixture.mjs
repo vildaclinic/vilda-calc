@@ -129,7 +129,7 @@ export async function readyForPatient(frame, { pro } = {}) {
     && !window.VildaDobAge.restorePending());
 }
 
-export async function createFictionalVault(page, { shell = false, waitForAccountReadyBeforeReload = false, pwzNumber = '0000000', pro = true } = {}) {
+export async function createFictionalAccount(page, { shell = false, waitForAccountReadyBeforeReload = false, pwzNumber = '0000000', pro = true } = {}) {
   await fixturePreferences(page, { pwzNumber, pro });
   await page.goto(shell ? '/app.html#/start' : '/index.html', { waitUntil: 'load' });
   let frame = shell ? await shellFrame(page) : page;
@@ -168,6 +168,11 @@ export async function createFictionalVault(page, { shell = false, waitForAccount
   await page.reload({ waitUntil: 'load' });
   frame = shell ? await shellFrame(page) : page;
   await readyForPatient(frame);
+  return frame;
+}
+
+export async function createFictionalVault(page, options) {
+  const frame = await createFictionalAccount(page, options);
   const patients = {
     a: fictionalPatient(),
     b: fictionalPatient({ firstName: 'Beata', sex: 'F', age: 12, height: 150, weight: 41, note: NOTE_B }),

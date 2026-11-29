@@ -15,7 +15,7 @@ html.vilda-shell-host.vilda-gabinet-shell body.liquid-ios26 {
 /* A measured desktop header may still describe the previous phone orientation.
  * The fixed phone strip and its safe-area inset change in the same CSS layout. */
 html.vilda-shell-host.vilda-gabinet-shell.vilda-phone body.liquid-ios26 {
-  padding-top: calc(var(--vilda-safe-top) + var(--chrome-strip-height) + var(--border-hairline))
+  padding-top: calc(var(--vilda-safe-top) + var(--chrome-strip-height) + 2 * var(--border-hairline))
 }
 html.vilda-shell-host.vilda-gabinet-shell.vilda-phone-landscape body.liquid-ios26 {
   padding-top: calc(var(--vilda-safe-top) + var(--chrome-strip-height))

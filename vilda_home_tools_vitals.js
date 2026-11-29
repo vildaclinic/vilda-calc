@@ -246,7 +246,12 @@
       return validChanges(pressureChanges(draft));
     },
     apply(draft, isCurrent) {
-      return applyChanges(pressureChanges(draft), isCurrent);
+      const changed = pressureChanges(draft);
+      if (!applyChanges(changed, isCurrent)) return false;
+      // The draft iframe commits native fields with synthetic input events.
+      // Publish the live form decision only after the same visit accepts them.
+      if (changed.length) w.VildaSaveStatusIndicator?.reconcileFromSharedReference?.();
+      return true;
     }
   });
 })(window);

@@ -1,8 +1,8 @@
 import { expect } from '@playwright/test';
-import { createFictionalVault, loadPatient } from './centile-live-fixture.mjs';
+import { createFictionalAccount, loadPatient } from './centile-live-fixture.mjs';
 
 export async function otworzWizyteZPlanem(page, user, clinical = {}) {
-  await createFictionalVault(page);
+  await createFictionalAccount(page);
   const measuredAtISO = await page.evaluate(() => new Date().toISOString().slice(0, 10));
   const patientId = await page.evaluate(async ({ user, measuredAtISO, clinical }) => {
     const record = await window.VildaVault.savePatient({ version: 1, name: 'Testowy Fikcyjny', clinical,

@@ -119,7 +119,7 @@ for (const shell of [false, true]) {
 
       // Kontrola: poprawka nie może ukrywać rzeczywistej edycji ani uznawać
       // niezapisanej sesji po F5 za nowy zapis pacjenta.
-      await showResumedVisitAnalysis(owner);
+      await showResumedVisitAnalysis(owner, choice);
       const originalWeight = await owner.locator('#weight').inputValue();
       const editedWeight = String(Number(originalWeight || 46) + 1);
       await owner.locator('#weight').fill(editedWeight);

@@ -66,6 +66,11 @@ async function fillPressure(owner, systolic, diastolic) {
     } else await native.blur();
     return;
   }
+  await pressureToolAction(owner, systolic, diastolic, 'Zastosuj dane');
+  await expect(native).toHaveValue(String(systolic));
+}
+
+async function pressureToolAction(owner, systolic, diastolic, action) {
   const tool = owner.locator('[data-home-tool="pressure"]');
   if (!(await tool.isVisible())) await owner.locator('#vhomeOtherToolsToggle').click();
   await tool.click();
@@ -73,9 +78,8 @@ async function fillPressure(owner, systolic, diastolic) {
   const draft = dialog.frameLocator('iframe[data-home-tool-draft]');
   await draft.locator('[data-home-tool-field="sbpRaw"]').fill(String(systolic));
   if (diastolic !== undefined) await draft.locator('[data-home-tool-field="dbpRaw"]').fill(String(diastolic));
-  await dialog.getByRole('button', { name: 'Zastosuj dane', exact: true }).click();
+  await dialog.getByRole('button', { name: action, exact: true }).click();
   await expect(dialog).toBeHidden();
-  await expect(native).toHaveValue(String(systolic));
 }
 
 async function saveInputs(owner, { weight, systolic }) {
@@ -166,7 +170,7 @@ for (const { shell, trigger } of [
         }
         // Ukryte panele powstały dla wcześniejszego pomiaru. Aktywny Start
         // zapisuje nowy pomiar tego samego pacjenta i jego rzeczywistą datę.
-        await showResumedVisitAnalysis(owner);
+        await showResumedVisitAnalysis(owner, 'restore');
         await saveInputs(owner, { weight: 47, systolic: 120 });
         observations.saved = await observed(page, owner);
         const saved = observations.saved.clinical;
@@ -177,6 +181,20 @@ for (const { shell, trigger } of [
           await window.VildaVault.getPatient(id)
         ).snapshots, saved.patientId);
 
+        // The standalone Gabinet edits a draft in a dialog. DocPro's visible
+        // native field commits directly and has no separate Cancel action.
+        if (dirty && !shell) {
+          page.once('dialog', confirmation => confirmation.accept());
+          await pressureToolAction(owner, 122, undefined, 'Anuluj');
+          const cancelled = await observed(page, owner);
+          expect(cancelled.clinical.state).toBe('saved');
+          expect(cancelled.clinical.reference).toBe(saved.reference);
+          expect(cancelled.clinical.current).toBe(saved.current);
+          expect(cancelled.clinical.dom.bpSystolic).toBe('120');
+          expect(cancelled.clinical.main.bp).toEqual(saved.main.bp);
+          expect(await owner.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots, saved.patientId))
+            .toEqual(observations.savedVault);
+        }
         if (dirty) {
           await fillPressure(owner, 121);
           await expect.poll(() => owner.evaluate(() => ({

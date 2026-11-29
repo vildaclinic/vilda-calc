@@ -389,6 +389,31 @@
    * Dane innego pacjenta nie przechodzą żadną z tych dróg: zmiana pacjenta, wylogowanie,
    * `vilda:user-state-cleared` i blokada sejfu czyszczą pamięć od razu, a gettery sprawdzają
    * tożsamość i sejf przy każdym odczycie (`pamiecBiezaca`, `kontekstPacjenta`). */
+  function usesVisitData() {
+    var source = w.VildaPerinatalSource;
+    if (typeof source?.visitPayload !== 'function') return false;
+    return typeof source.usesVisitData === 'function' ? source.usesVisitData()
+      : w.__VILDA_HOME_GABINET_PREVIEW__ === true && w.VildaProAccess?.hasAccess?.() !== false;
+  }
+
+  function patientHistory(record) {
+    var visit = record?.snapshots?.[0]?.payload;
+    var profile = w.__VILDA_HOME_GABINET_PREVIEW__ === true && record?.profile;
+    if (!profile) return visit;
+    var chart = w.VildaPerinatalSource?.patientCardData ? w.VildaPerinatalSource.patientCardData(record)
+      : ['ready', 'legacy'].includes(profile.status) && profile.data;
+    if (!chart) return null;
+    // The longitudinal history and birth facts belong to the chart. Tanner
+    // observations and their measurement age still belong to the saved visit.
+    var sameSex = plec(chart.user?.sex) && plec(chart.user.sex) === plec(visit?.user?.sex);
+    return {
+      user: sameSex ? visit.user : { sex: chart.user?.sex },
+      advanced: sameSex ? visit?.advanced : null,
+      puberty: chart.puberty,
+      perinatal: chart.perinatal
+    };
+  }
+
   function wczytaj(patientId, wTle) {
     podepnijCyklSejfu();
     var id = identyfikator(patientId);
@@ -406,7 +431,7 @@
     try {
       if (!id || !V || typeof V.isUnlocked !== 'function' || !V.isUnlocked()
         || typeof V.getPatient !== 'function') { niedostepny(); return; }
-      if (w.__VILDA_HOME_GABINET_PREVIEW__ === true && typeof w.VildaPerinatalSource?.visitPayload === 'function') {
+      if (usesVisitData()) {
         // The form of a saved visit supplies its original puberty facts and
         // neonatal context. A new visit already incorporates the chart data.
         var visit = w.VildaPerinatalSource.visitPayload(id);
@@ -417,10 +442,9 @@
       V.getPatient(id).then(function (rec) {
         if (!nadalBiezacy()) return;
         if (w.VildaVault !== V || !V.isUnlocked() || !pasujeDoTozsamosci(id)) { niedostepny(); return; }
-        var snap = rec && Array.isArray(rec.snapshots) && rec.snapshots.length
-          ? rec.snapshots[0] : null;
-        if (!snap || !snap.payload || typeof snap.payload !== 'object') { niedostepny(); return; }
-        opublikuj(snap.payload, id, 'ready');
+        var payload = patientHistory(rec);
+        if (!payload || typeof payload !== 'object') { niedostepny(); return; }
+        opublikuj(payload, id, 'ready');
       }).catch(niedostepny);
     } catch (e) { niedostepny(); }
   }
@@ -469,8 +493,20 @@
     doc.addEventListener('vilda:sync-status-changed', odswiez);
     doc.addEventListener('vilda:session-changed', odswiez);
     if (w.__VILDA_HOME_GABINET_PREVIEW__ === true) {
-      doc.addEventListener('vilda:data-applied', odswiez);
-      doc.addEventListener('vilda:main-session-restored', odswiez);
+      var scoped = usesVisitData();
+      function planChanged() {
+        var next = usesVisitData();
+        if (next === scoped) return;
+        scoped = next;
+        zapomnij();
+        odswiez();
+      }
+      function visitChanged() { if (usesVisitData()) odswiez(); }
+      doc.addEventListener('vildaProAccessChanged', planChanged);
+      w.addEventListener?.('vildaProAccessChanged', planChanged);
+      doc.addEventListener('vilda:patient-profile-changed', function () { if (!usesVisitData()) odswiez(); });
+      doc.addEventListener('vilda:data-applied', visitChanged);
+      doc.addEventListener('vilda:main-session-restored', visitChanged);
     }
     if (typeof w.addEventListener === 'function') {
       w.addEventListener('storage', function (ev) {

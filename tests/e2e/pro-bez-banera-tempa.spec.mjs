@@ -1,6 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { fixturePreferences, readyForPatient } from '../support/centile-live-fixture.mjs';
-import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
+import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 
 const previousTest = test.extend({ baseURL: withPreviousHomeRelease });
@@ -147,16 +147,20 @@ test.describe('Tryb PRO — karty wzrostowe bez banera tempa ze skierowaniem', (
 });
 
 test('Gabinet pokazuje lekarzowi 4,0 cm/rok z oceną poniżej normy dla wieku', async ({ page }) => {
+  test.setTimeout(240_000);
   await fixturePreferences(page);
   await otworz(page);
   await readyForPatient(page);
   const { patientId } = await page.evaluate(() => window.VildaVault.savePatient({
     name: 'Próbna Anna', user: { firstName: 'Anna', lastName: 'Próbna', sex: 'F', age: 9,
       ageMonths: 0, height: 135, weight: 30 },
+    zscore: { resultsMode: true, dataSource: 'OLAF' },
     advanced: { data: { measurements: [{ ageMonths: 96, ageYears: 8, height: 131, weight: 27 }] } },
   }, { dedup: false }));
   await openPatientOverview(page, patientId);
-  await page.locator('#vhomeGabinetAnalysisTab').click();
+  await openVisitAnalysis(page, 'restore');
+  await readyForPatient(page);
+  expect(await page.evaluate(() => window.professionalMode)).toBe(true);
   await page.locator('[data-growth-open="analysis"]').click();
   const analysis = page.locator('#vhomeGrowthPanel-analysis');
   await expect(analysis).toBeVisible();

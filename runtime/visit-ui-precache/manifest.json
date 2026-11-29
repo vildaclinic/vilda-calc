@@ -43,12 +43,12 @@
       "sha256": "d4278284c05ca0f3b8c21c73124bea1b05f44b3347a86e5085bb16b3f6041be9"
     },
     {
-      "path": "vilda_home_growth_views.js?v=7",
-      "sha256": "93966c8a581a034a0829c9b938b3471a3370f3dc72ad1d6c1d76f8910c5499fc"
+      "path": "vilda_home_growth_views.js?v=8",
+      "sha256": "8a6ce4f98719bba3a4495c83c806ecf7681b839b3c7b2ac734f0f34bb07fbfbb"
     },
     {
-      "path": "vilda_home_growth_views.css?v=10",
-      "sha256": "0c7270b9510df70688ce21c0596bd3a06ef90539b2c12f3d0238a05339278915"
+      "path": "vilda_home_growth_views.css?v=11",
+      "sha256": "56df2aefe6f9b9040077fae5b025649b935bbd2d63ff6cf0f02ab06fdeb9a483"
     },
     {
       "path": "vilda_home_growth_charts.js?v=3",
@@ -63,8 +63,8 @@
       "sha256": "9a8646a372588fe4df8f16c72d0d48e5ca4483d4d426c50baf694f7a9af1310b"
     },
     {
-      "path": "vilda_home_tools_vitals.js?v=2",
-      "sha256": "387c52e57108e5feae1cdb4462f656ea4b27aa2b32f1a61627fff92bf1c50589"
+      "path": "vilda_home_tools_vitals.js?v=3",
+      "sha256": "9560da8fe3130089914cc7cff33b03e5a48893b95938cf439ebe863c01a36cb1"
     },
     {
       "path": "vilda_home_tools_anthropometry.js?v=3",
@@ -91,8 +91,8 @@
       "sha256": "643d268f7d40ed4db1f289924e2cbcf5e83884e27d8d967fdf3296905598f927"
     },
     {
-      "path": "vilda_home_dialog_history.js?v=1",
-      "sha256": "27ab28f4fa35dd32e129dbf737ddf801c40e27dd1b4bc045063fffd7ac9d6767"
+      "path": "vilda_home_dialog_history.js?v=2",
+      "sha256": "421eb53eb931a5f5ecc8282016a6dec275cee94db3615bedc63be70266126727"
     },
     {
       "path": "vilda_home_patient_data.js?v=4",
@@ -184,11 +184,11 @@
     },
     {
       "path": "vilda_home_encounter.js?v=12",
-      "sha256": "1e39659af3451ce06cfc696c447423a197a13d03cf166469ea6ace85679a1895"
+      "sha256": "0a12fcf5f5dfadf7c63de110941e0871436fef6d660648faa4815d1bd1651d29"
     },
     {
       "path": "vilda_home_gabinet.js?v=24",
-      "sha256": "e6dffe1ed78c3f8fa3c63e79a2f6cdf14551de6c91f440f9101ff1788e2d3367"
+      "sha256": "13ce80dc8b9b644aeb91e41c5c740451b4a1a8e16efa4e6d22be40a999ddfcb2"
     },
     {
       "path": "vilda_home_visit_scene.css?v=3",
@@ -232,9 +232,9 @@
     }
   ],
   "pack": {
-    "path": "runtime/visit-ui-precache/precache-b098f581f8ef.json",
-    "sha256": "b098f581f8efa8d6e674f6cd7d553d752b399a78328899bfb18cc797a47fc52c",
-    "byteLength": 2313265
+    "path": "runtime/visit-ui-precache/precache-dbd27dbb5b50.json",
+    "sha256": "dbd27dbb5b50f31bcd3078415c7c0ee04b236cdbf648c9d25247e1eb92655e95",
+    "byteLength": 2315622
   },
   "historicalPacks": [
     {

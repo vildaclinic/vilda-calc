@@ -238,7 +238,9 @@ async function assertMenu(page, { width, height, left, right, top, bottom, lands
   // The previous disabled-action explanation can leave the desktop test pointer
   // hovering Save. Measure the row after its native hover transition settles.
   await page.mouse.move(0, 0);
-  await expect(panel.locator('.chrome-menu-save')).toHaveCSS('transform', 'none');
+  for (const action of ['.chrome-menu-save', '.chrome-menu-documents', '[data-menu-clear]']) {
+    await expect(panel.locator(action)).toHaveCSS('transform', 'none');
+  }
   const calculators = panel.locator('.chrome-menu-calculators-items');
   await expect(toggle).toHaveAttribute('aria-expanded', String(expanded));
   await expect(toggle).toHaveAttribute('aria-controls', 'chrome-drawer-calculators');

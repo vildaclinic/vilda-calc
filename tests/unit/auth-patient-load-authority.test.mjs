@@ -4,7 +4,7 @@ import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
 const auth = fs.readFileSync(new URL('../../vilda_auth_ui.js', import.meta.url), 'utf8');
 const helpers = auth.slice(auth.indexOf('function patientLoadCapture('), auth.indexOf('var ws=', auth.indexOf('function patientLoadCapture(')));
-const directoryGeometry = auth.slice(auth.indexOf('let homeDirectorySession'), auth.indexOf('function patientsGoHome()'));
+const directoryGeometry = auth.slice(auth.indexOf('let patientsHomeState'), auth.indexOf('function patientsGoHome()'));
 const autocomplete = auth.slice(auth.indexOf('function ks('), auth.indexOf('function Bz0(', auth.indexOf('function ks(')));
 const quickMeasure = auth.slice(auth.indexOf('async function hi('), auth.indexOf('var Zr=', auth.indexOf('async function hi(')));
 const cardStart = auth.indexOf('onclick:function(){', auth.indexOf('text:"Wczytaj tego pacjenta"')) + 'onclick:'.length;
@@ -108,8 +108,11 @@ function environment({ guard = 'hold' } = {}) {
     make(cardLoader, 'function(){BdWczytajPacjenta(a,after)}', { ...cardBindings(target, apply), after });
   const quick = make(quickMeasure, 'hi'), pick = make(autocomplete, 'ks');
   const helperApi = make('', '({capture:patientLoadCapture,current:patientLoadCurrent,run:patientLoadRun})');
-  const openHome = root => make(directoryGeometry, '({ visit: openPatientInHome, display: patientsDatabaseGeometry })',
-    { Rt: root, Pa: 1, $t: hidden });
+  const directory = { listView: { read: () => ({query:'Fikcyjny',scrollTop:420}) } };
+  const reopen = vi.fn();
+  const openHome = root => make(directoryGeometry, '({ visit: openPatientInHome, display: patientsDatabaseGeometry, read: patientsReadHome })',
+    { Rt: root, Pa: 1, $t: hidden, le: directory, Be: reopen, remReadOwner: () => vault.captureSyncOperationSession(),
+      remReadCurrent: owner => { try { vault.assertSyncOperationSession(owner); return true; } catch { return false; } } });
   return { win, api, vault, read, save, trace, applied, published, runs, nodes, fields, restore, hidden, card, cardThen, quick, pick, helperApi, openHome,
     proceed: () => proceed?.(), main: () => clone(main), rotate: () => { generation++; }, lock: () => { unlocked = false; generation++; },
     setPatient(id) { values.set('vildaCurrentPatientId', id); win._vildaCurrentPatientId = id; },
@@ -261,11 +264,12 @@ describe('opted-in navigation from native patient surfaces', () => {
     const openPatient = vi.fn(() => result.promise);
     const claimHomeDirectory = vi.fn();
     e.win.__VILDA_HOME_GABINET_PREVIEW__ = true;
-    e.win.VildaHomeGabinet = { isAvailable: () => true, openPatient };
+    const attachDirectoryReturn = vi.fn();
+    e.win.VildaHomeGabinet = { isAvailable: () => true, openPatient, attachDirectoryReturn };
     e.win.parent = { VildaShell: { claimHomeDirectory } };
-    const { visit, display } = e.openHome(root);
+    const { visit, display, read } = e.openHome(root);
     display(true);
-    return { ...e, root, openPatient, claimHomeDirectory, result, visit, display };
+    return { ...e, root, openPatient, claimHomeDirectory, result, visit, display, read, attachDirectoryReturn };
   }
 
   it('retains a document destination and releases only the initiating directory on success', async () => {
@@ -280,6 +284,20 @@ describe('opted-in navigation from native patient surfaces', () => {
     expect(await opening).toBe(true);
     expect(e.claimHomeDirectory).toHaveBeenCalledWith(e.win);
     expect(e.hidden).toHaveBeenCalledWith({ shellNavigation: true });
+  });
+
+  it('restores the source list only in the account that opened the patient', async () => {
+    const e = prepare();
+    const opening = e.visit(NEXT, 'browse', 'antro');
+    e.result.resolve(true);
+    await opening;
+    const [[patientId, back]] = e.attachDirectoryReturn.mock.calls;
+    expect(patientId).toBe(NEXT);
+    expect(back()).toBe(true);
+    expect(e.read().read()).toEqual({query:'Fikcyjny',scrollTop:420});
+    e.lock();
+    expect(back()).toBe(false);
+    expect(e.read()).toBeNull();
   });
 
   it('keeps the pending row selection through a background remount of the same open directory', async () => {

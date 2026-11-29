@@ -407,6 +407,18 @@ for (const width of [390, 1440]) {
     const dialog = await otworzPomiaryWzrostu(page);
     const expected = pomiaryGabinetu.map(trio);
     expect(await widocznePomiary(dialog)).toEqual(expected);
+    // Restoring the visit can announce the active results mode again. The
+    // native source rows still belong to this open doctor's dialog.
+    const sourceRows = await page.evaluateHandle(() => [...document.querySelectorAll('#advMeasurements .measure-row')]);
+    await page.locator('#resultsModeToggle').evaluate(toggle => {
+      toggle.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await page.evaluate(() => new Promise(done => {
+      requestAnimationFrame(() => requestAnimationFrame(done));
+    }));
+    expect(await sourceRows.evaluate(rows => rows.length === 6 && rows.every(row => row.isConnected))).toBe(true);
+    await sourceRows.dispose();
+    await expect(dialog).toBeVisible();
     await expect(dialog.locator('#vhomeGrowthHistoryCount')).toContainText('Wcześniejsze pomiary: 6');
     const geometry = await dialog.locator('#vhomeGrowthHistoryTitle').evaluate(node => {
       const rect = node.getBoundingClientRect();
@@ -424,6 +436,19 @@ for (const width of [390, 1440]) {
     await dialog.getByRole('tab', { name: 'Analiza', exact: true }).click();
     expect(await analysis.innerText()).toBe(before);
     expect(await read()).toEqual(initial);
+
+    // A genuine edit of the source history is different: it must reach the
+    // advanced table and invalidate the open editor, without saving a visit.
+    const firstHeight = page.locator('#basicGrowthMeasurements .bg-height').first();
+    await expect(firstHeight).toHaveValue('101.5');
+    await firstHeight.evaluate(field => {
+      field.value = '102.5';
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      field.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await expect(page.locator('#advMeasurements .adv-height').first()).toHaveValue('102.5');
+    await expect(dialog).toBeHidden();
+    expect(await page.evaluate(patientId => window.VildaVault.getPatient(patientId), id)).toEqual(initial.saved);
   });
 }
 

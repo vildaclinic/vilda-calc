@@ -138,10 +138,10 @@
   // A corrected directory profile must not replace a saved visit's population.
   function visitSource() {
     var source = w.VildaPerinatalSource;
-    if (w.__VILDA_HOME_GABINET_PREVIEW__ !== true || !source || typeof source.visitPayload !== 'function') return null;
-    // Free accounts use the original patient form even in a release that also
-    // ships the Gabinet reader. Its clinical reference comes from the record.
-    return w.VildaProAccess?.hasAccess?.() === false ? null : source;
+    if (typeof source?.visitPayload !== 'function') return null;
+    var scoped = typeof source.usesVisitData === 'function' ? source.usesVisitData()
+      : w.__VILDA_HOME_GABINET_PREVIEW__ === true && w.VildaProAccess?.hasAccess?.() !== false;
+    return scoped ? source : null;
   }
 
   function activeVisitPayload(source, patientId) {
@@ -279,14 +279,17 @@
         var wybrany = wybranyPacjent();
         if (visitSource() || generacja !== generacjaOdczytu || podlaczonySejf !== V || !V.isUnlocked()
           || wybrany && wybrany !== patientId) return;
-        var snap = rec && Array.isArray(rec.snapshots) && rec.snapshots.length
-          ? rec.snapshots[0] : null;
-        // A correction to the chart is independent from its historical visits.
-        // Older vaults expose the same patient data through their last snapshot.
+        // The standalone clearance calculator has no perinatal reader.
         var profile = w.__VILDA_HOME_GABINET_PREVIEW__ === true && rec?.profile;
-        var payload = profile ? (['ready','legacy'].includes(profile.status) ? profile.data : null) : snap?.payload;
+        var source = w.VildaPerinatalSource;
+        var payload = source?.patientCardData ? source.patientCardData(rec)
+          : profile ? (['ready', 'legacy'].includes(profile.status) ? profile.data : null) : rec?.snapshots?.[0]?.payload;
         if (!payload || typeof payload !== 'object' || rec.patientId && rec.patientId !== patientId) {
-          if (!zachowaj) ustawStan(patientId, 'error');
+          if (profile) {
+            zapamietaj(null);
+            potwierdzonyPacjent = null;
+          }
+          if (profile || !zachowaj) ustawStan(patientId, 'error');
           return;
         }
         zapamietaj(payload);
@@ -342,6 +345,7 @@
     }
     doc.addEventListener('vildaProAccessChanged', planChanged);
     w.addEventListener?.('vildaProAccessChanged', planChanged);
+    doc.addEventListener('vilda:patient-profile-changed', function () { if (!visitSource()) odswiez(); });
     doc.addEventListener('vilda:auth-hidden', odswiez);
     doc.addEventListener('vilda:sync-status-changed', odswiez);
     doc.addEventListener('vilda:data-applied', function () { if (visitSource()) odswiez(); });

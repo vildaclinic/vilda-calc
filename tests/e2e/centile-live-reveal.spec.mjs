@@ -1,3 +1,4 @@
+import { showRestoredAnalysis } from '../support/gabinet-patient-fixture.mjs';
 import { expect, test } from '@playwright/test';
 import { createFictionalVault, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 
@@ -269,6 +270,7 @@ for (const shell of [false, true]) for (const route of ['start', 'docpro']) {
     releaseScript();
     await page.waitForLoadState('load');
     const owner = shell ? await shellFrame(page, route === 'docpro' ? 'DocPro' : 'Start') : page;
+    if (route === 'start') await showRestoredAnalysis(owner);
     await owner.waitForFunction(() => window.__revealReadWaiting && window.VildaAuthUI?.isBootReady?.()
       && !window.__vildaPersistRestoring && !window.VildaDobAge?.restorePending?.());
     await expect(owner.locator('#vildaCentileLiveLoadingMessage')).toBeVisible();

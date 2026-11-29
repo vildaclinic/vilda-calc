@@ -279,7 +279,8 @@ test('preview workspace: native nodes, calculations, history, clipboard and guar
   await clear.getByRole('button', { name: /^Odrzuć (dane|zmiany) i wyczyść$/ }).click();
   await expect(page.locator('#height')).toHaveValue('');
   await expect(page.locator('#weight')).toHaveValue('');
-  await expect(page.locator('.vhome-history-button')).toBeDisabled();
+  await expect(page.locator('#vhomeGabinetStart')).toBeVisible();
+  await expect(header.getByRole('tab', { name: 'Historia wizyt', exact: true })).toBeHidden();
   await expect(page.locator('#metabolicSummaryBtn')).toBeDisabled();
   await expect(page.locator('.vhome-reference')).toBeHidden();
   await referenceMirror(page);
@@ -390,15 +391,23 @@ test('preview workspace: reference select mirrors native radios, restore, fallba
   await expect(page.locator('#sourceWho')).toBeChecked();
   await referenceMirror(page);
   expect((await collect(page)).zscore.dataSource).toBe('WHO');
-  // The real New measurement lifecycle must still hide standalone Summary.
-  await loadPatient(page, fixture.ids.a, 'new');
+  // Give the comparison a distinct clinical date even when the clock is fixed.
+  const previous = fictionalPatient({ firstName: 'Filip', age: 12, height: 158, weight: 46,
+    note: 'E2E-LIVE-REFERENCE-COMPARISON' });
+  previous.user.measuredAtISO = '2025-12-17';
+  const comparisonId = await page.evaluate(async record =>
+    (await window.VildaVault.savePatient(record, { dedup: false })).patientId, previous);
+  await loadPatient(page, comparisonId, 'new');
   await settledRestore(page);
   await page.locator('#height').fill('159');
   await page.locator('#weight').fill('47');
   await page.locator('#weight').blur();
-  await expect(page.locator('#prevSummaryWrap')).toBeVisible();
+  const comparison = page.locator('#vhomeVisitComparison');
+  await expect(comparison.getByRole('heading', { name: 'Zmiana od poprzedniej wizyty' })).toBeVisible();
+  const weight = comparison.locator('[data-comparison-metric="weight"]');
+  await expect(weight).toContainText('46');
+  await expect(weight).toContainText('47');
   await expect(page.locator('#currentSummaryWrap')).toBeHidden();
-  await expect.poll(() => page.evaluate(() => window.VildaSummaryComparison.getState().status)).toBe('ready');
   expect(await page.evaluate(() => window.VildaSummaryTabs.getState().mode)).toBe('dedicated');
   await expect(page.locator('#vildaCentileLiveMount')).toHaveCount(1);
   await expect(page.locator('#vildaSummaryChartPanel #vildaCentileLiveMount')).toHaveCount(0);

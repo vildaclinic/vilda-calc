@@ -1,12 +1,21 @@
 import { expect } from '@playwright/test';
-import { createFictionalVault } from './centile-live-fixture.mjs';
+import { createFictionalAccount, createFictionalVault, fictionalPatient, NOTE_B } from './centile-live-fixture.mjs';
 
 export async function prepareGabinet(page) {
-  await page.route('**/*', route => {
-    const { hostname, protocol } = new URL(route.request().url());
-    return hostname === '127.0.0.1' || ['data:', 'blob:'].includes(protocol) ? route.continue() : route.abort();
-  });
+  await page.route(url => url.hostname !== '127.0.0.1' && !['data:', 'blob:'].includes(url.protocol), route => route.abort());
   return createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true });
+}
+
+export async function createWorkspacePatient(page, payload, { shell, secondPatient = false }) {
+  const frame = await createFictionalAccount(page, { shell, waitForAccountReadyBeforeReload: true });
+  const second = secondPatient && fictionalPatient({ firstName: 'Beata', sex: 'F', age: 12, height: 150, weight: 41, note: NOTE_B });
+  const { id, otherId } = await frame.evaluate(async ([patient, other]) => {
+    const save = async record => (await window.VildaVault.savePatient(record, { dedup: false })).patientId;
+    return { id: await save(patient), otherId: other ? await save(other) : null };
+  }, [payload, second]);
+  expect(id).toBeTruthy();
+  if (secondPatient) { expect(otherId).toBeTruthy(); expect(otherId).not.toBe(id); }
+  return { frame, id, otherId, payload };
 }
 
 export async function choosePatient(frame, firstName) {

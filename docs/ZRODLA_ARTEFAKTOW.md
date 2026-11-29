@@ -4157,3 +4157,11 @@ z tym poleceniem. Pilnuje tego także `tests/unit/auth-current-delta.test.mjs`.
 
 Pierwsza warstwa bieżąca (gałąź wydania nowej strony głównej) ma dwie zmiany: numery `?v=` plików
 `lab_units_data.js`, `lab_unit_converter.js` i `vilda_icd10_picker.js` po przeliczeniu wersji względem `audyt`.
+
+## Gabinet — powtórne włączenie trybu wyników i otwarta historia wzrastania
+
+Punktem wyjścia dla tej zmiany jest publiczny `growth-basic-module.js` z rewizji `da087ff0`. Bezpośredni pomiar w Chromium na zapisanej wizycie wykazał, że ponowne zdarzenie `change` kontrolki `resultsModeToggle` wywołuje z `app.js` funkcję `reconcileGrowthHistoryModules('basic')`. W artefakcie jest to ścieżka `Q → J → Me`. Wymieniała sześć natywnych wierszy z identycznymi wartościami, przez co obserwator Gabinetu zamykał otwarty edytor.
+
+Czytelny warunek `basicHistoryAlreadyDisplayed` w tym samym pliku porównuje kolejno wiek w latach i miesiącach, wzrost, masę i przekazany wiek kostny. Niejednoznaczne pomiary z tego samego miesiąca oraz dane z własnym identyfikatorem lub datą przechodzą pełną synchronizację. `Q` przekazuje do `J` zgodę na zachowanie zgodnych wierszy przy uzgadnianiu trybu wyników. Jawne wywołanie `syncBasicGrowthRowsToAdvanced()` zachowuje pełną przebudowę, a obie ścieżki przeliczają kartę zaawansowaną.
+
+Przypadki Gabinetu w `tests/e2e/historia-pomiarow-zwijanie.spec.mjs` odtwarzają powtórne zdarzenie na niezmienionej wizycie oraz zmianę wzrostu z 101,5 do 102,5 cm w historii źródłowej. Sprawdzają trwałość węzłów przy identycznych danych, zamknięcie edytora po rzeczywistej zmianie i niezmieniony zapis wizyty w sejfie.

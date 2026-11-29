@@ -4,6 +4,7 @@ import {
 } from '../support/baza-pacjentow-lista.mjs';
 import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { shellFrame } from '../support/centile-live-fixture.mjs';
+import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 
 // Testujemy rzeczywisty renderer, karty i wspólny vault powłoki. Każdy test ma
@@ -51,19 +52,37 @@ async function sprawdzUkladKatalogu(page, testInfo, poprzednieWydanie) {
   const { base, listId } = prepared;
   let { frame, database } = prepared;
   const listBefore = await frame.evaluate(id => window.VildaVault.getPatientList(id), listId);
+  async function potwierdzDocPro(docpro) {
+    if (poprzednieWydanie) return;
+    const dostep = await docpro.evaluate(() => {
+      const access = window.VildaProAccess, plan = access.getSnapshot();
+      const owner = window.VildaVault.getCurrentUser()?.userId;
+      if (!owner || plan?.userId !== owner || plan.plan !== 'pro') return false;
+      // Both documents use the same fictional account's local plan. Real
+      // subscriptions use a signed token, which the fixture does not issue.
+      access.__setTokenModeForTest(false);
+      return access.hasAccess();
+    });
+    expect(dostep).toBe(true);
+    const potwierdzenie = docpro.locator('#professionalConfirmBtn');
+    if (await potwierdzenie.isVisible()) await potwierdzenie.click();
+  }
   async function openFromDocPro() {
     await database.locator('.pt-home').click();
     const menu = await visibleChromeMenu(page);
     await menu.locator('a[href="docpro.html"]').click();
     const docpro = await shellFrame(page, 'DocPro');
     await docpro.waitForFunction(() => window.VildaVault.isUnlocked() && window.VildaAuthUI?.isBootReady()
-      && window.parent.VildaShell.captureSessionWriter(window));
+      && window.parent.VildaShell.captureSessionWriter(window)
+      && window.VildaSaveStatusIndicator.getCurrentDecision().ready && !window.VildaDataImportExport.isMainSessionRestorePending());
+    await potwierdzDocPro(docpro);
     await menu.getByRole('button', { name: 'Baza pacjentów', exact: true }).click();
     ({ frame, database } = await aktywnaBaza(page));
     await database.locator('.pt-seg [data-filter="lists"]').click();
   }
   async function expectHorizontalRows(stage) {
-    await expect(database.locator('.pl-row')).toHaveCount(2);
+    // The catalog decrypts both lists before populating the rows.
+    await expect(database.locator('.pl-row'), stage).toHaveCount(2, {timeout: 30_000});
     await expect(database.locator('.pl-num').first()).not.toHaveText('…');
     await database.locator('.pl-tile').first().hover();
     const rows = await database.locator('.pl-row').evaluateAll(nodes => nodes.map(row => {
@@ -95,8 +114,8 @@ async function sprawdzUkladKatalogu(page, testInfo, poprzednieWydanie) {
     await expectHorizontalRows('katalog otwarty z menu DocPro');
     await database.locator('.pl-tile', { hasText: LISTA }).click();
     await expect(database.locator('.pt-row')).toHaveCount(18);
-    await database.locator(`.pt-row[data-patient-id="${base[0]}"] .pt-row-open`).click();
     if (poprzednieWydanie) {
+      await database.locator(`.pt-row[data-patient-id="${base[0]}"] .pt-row-open`).click();
       const card = frame.locator('.vilda-auth-patient-card');
       await expect(card).toBeVisible();
       await expect(card.locator('.vilda-pl-chip', { hasText: LISTA })).toBeVisible();
@@ -105,11 +124,13 @@ async function sprawdzUkladKatalogu(page, testInfo, poprzednieWydanie) {
       await database.locator('.pl-back').click();
     } else {
       const start = await shellFrame(page);
+      await openPatientOverview(start, base[0], { directoryAlreadyOpen: true });
       await expect(start.locator('#vhomeGabinetHeader h1')).toContainText('Lista00');
       await expect(start.locator('#vhomePatientOverview > .vilda-auth-card')).toBeVisible();
       await start.getByRole('button', { name: 'Wróć do: DocPro', exact: true }).click();
       const docpro = await shellFrame(page, 'DocPro');
       await docpro.waitForFunction(() => window.parent.VildaShell.captureSessionWriter(window));
+      await potwierdzDocPro(docpro);
       const menu = await visibleChromeMenu(page);
       await menu.getByRole('button', { name: 'Baza pacjentów', exact: true }).click();
       ({ frame, database } = await aktywnaBaza(page));

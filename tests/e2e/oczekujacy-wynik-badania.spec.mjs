@@ -1,5 +1,5 @@
 import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
-import { otworzBadaniaGabinetu } from '../support/oczekujacy-wynik-karta.mjs';
+import { czekajNaWynikOczekujacy, otworzBadaniaGabinetu } from '../support/oczekujacy-wynik-karta.mjs';
 import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { expect, test } from '@playwright/test';
 import { createFictionalVault, loadPatient, shellFrame } from '../support/centile-live-fixture.mjs';
@@ -124,7 +124,7 @@ for (const poprzednia of [false, true]) {
         }
         await expect(page).toHaveURL(shell ? /\/app\.html#\/lab/ : /\/przelicznik-jednostek\.html\?oczekujacy=/, { timeout: 20_000 });
         const lab = shell ? await shellFrame(page, 'Jednostki laboratoryjne') : page;
-        await lab.waitForLoadState('load');
+        await czekajNaWynikOczekujacy(lab, fixture.ids.b);
         await expect(lab.locator('#labPendingStrip .lab-pending-title')).toHaveText('Oczekujący wynik: Kontrola TSH · termin 01.12.26', { timeout: 20_000 });
         await expect.poll(() => lab.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId')).catch(() => null)).toBe(fixture.ids.b);
         await expect(lab.locator('#labPatientText')).toContainText(/Kobieta · 12(\.\d)? lat/);
@@ -154,6 +154,8 @@ test('powłoka: po zamknięciu oczekującego wyniku „Otwórz Badania →” po
   await pasek.getByRole('button', { name: 'Otwórz Badania →' }).click();
   await expect(page).toHaveURL(/\/app\.html#\/start/);
   const badania = sekcjaBadan(start);
+  await expect(badania.locator('.vilda-lab-hist-ready[aria-busy="false"]')).toBeVisible({ timeout: 60_000 });
+  expect(await start.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(fixture.ids.b);
   await expect(badania.locator('.vilda-lab-hist-heading')).toBeVisible();
   await expect(badania.locator('.vilda-lab-hist-pending')).toHaveCount(0);
   await expect(badania.locator('.vilda-lab-hist-result-row .vilda-lab-hist-cell-value').first()).toHaveText('6,8');

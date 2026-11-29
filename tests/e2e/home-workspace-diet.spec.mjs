@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { createFictionalVault, fictionalPatient, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
-import { prepareGabinet, choosePatient, showRestoredAnalysis } from '../support/gabinet-patient-fixture.mjs';
+import { fictionalPatient, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { createWorkspacePatient, prepareGabinet, choosePatient, showRestoredAnalysis } from '../support/gabinet-patient-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { orientacja, wygenerujPdf } from '../support/siatka-poziomo.mjs';
 
@@ -144,13 +144,13 @@ async function watchClipboard(page) {
   });
 }
 
-async function setup(page, { shell = false, patient, ds = false } = {}) {
+async function setup(page, { shell = false, secondPatient = false, patient, ds = false } = {}) {
   await watchClipboard(page);
   await page.route(url => url.hostname !== '127.0.0.1', route => route.abort());
-  const fixture = await createFictionalVault(page, { shell, waitForAccountReadyBeforeReload: true });
   const payload = patient || fictionalPatient({ firstName: 'Dietetyczny', age: 13, sex: 'M', height: 155, weight: 75 });
   if (ds) payload.clinical = { downSyndrome: true };
-  const id = await fixture.frame.evaluate(async data => (await VildaVault.savePatient(data, { dedup: false })).patientId, payload);
+  const fixture = await createWorkspacePatient(page, payload, { shell, secondPatient });
+  const { id } = fixture;
   await loadPatient(fixture.frame, id, 'restore');
   await settled(fixture.frame);
   if (ds) await fixture.frame.waitForFunction(() => VildaDsSource.getState().status === 'ready' && VildaDsSource.populacja() === 'DS');
@@ -169,7 +169,7 @@ async function setup(page, { shell = false, patient, ds = false } = {}) {
     window.__homeDietClipboard = [];
     window.__homeDietNodes = Object.fromEntries(ids.map(id => [id, document.getElementById(id)]));
   }, IDS);
-  return { ...fixture, id, payload };
+  return fixture;
 }
 
 async function show(frame, mode = 'energy') {
@@ -466,7 +466,7 @@ test('home diet: native movement projection applies once and prepares an inline 
 });
 
 test('home diet: restoring, changing the owner and locking invalidate stale assumptions before Apply can write', async ({ page }) => {
-  const { frame, ids, id } = await setup(page), dialog = await show(frame);
+  const { frame, id, otherId } = await setup(page, { secondPatient: true }), dialog = await show(frame);
   const pal = await frame.locator('#palFactor').inputValue();
   await draft(dialog, 'palFactor').selectOption('1.8');
   await frame.evaluate(() => VildaDataImportExport.applyLoadedData(VildaPersistence.readMainSession(), { isSessionRestore: true }));
@@ -477,7 +477,7 @@ test('home diet: restoring, changing the owner and locking invalidate stale assu
     const oldApply = document.querySelector('#vhomeDietDialog .vhome-dialog-apply');
     sessionStorage.setItem('vildaCurrentPatientId', next);
     oldApply.click();
-  }, ids.b);
+  }, otherId);
   await expect(dialog).toBeHidden();
   await expect(frame.locator('#palFactor')).toHaveValue(pal);
   // Undo only the deliberate ID-only probe. The native patient panel and form
@@ -839,7 +839,7 @@ test('home diet: the existing card visibility preference closes and hides the ed
 });
 
 test('home diet: restore, owner changes and lock close the editor and discard the inline report', async ({ page }) => {
-  const { frame, id, ids } = await setup(page);
+  const { frame, id, otherId } = await setup(page, { secondPatient: true });
   const pal = await frame.locator('#palFactor').inputValue();
   for (const reason of ['restore', 'owner', 'lock']) {
     const dialog = await show(frame);
@@ -850,7 +850,7 @@ test('home diet: restore, owner changes and lock close the editor and discard th
     if (reason === 'restore') {
       await frame.evaluate(() => VildaDataImportExport.applyLoadedData(VildaPersistence.readMainSession(), { isSessionRestore: true }));
     } else if (reason === 'owner') {
-      await frame.evaluate(next => { sessionStorage.setItem('vildaCurrentPatientId', next); VildaHomeDiet.refresh(); }, ids.b);
+      await frame.evaluate(next => { sessionStorage.setItem('vildaCurrentPatientId', next); VildaHomeDiet.refresh(); }, otherId);
     } else {
       await frame.evaluate(() => VildaVault.lock());
     }

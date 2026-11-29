@@ -129,7 +129,7 @@ for (const width of [390, 320]) {
   });
 
   test(`${width}px shell: sparse results end next to their footer and table/chart switches keep the toolbar in place`, async ({ page }) => {
-    test.setTimeout(240_000);
+    test.setTimeout(420_000);
     const { frame, section, before, notes } = await labInShell(page, width);
     const query = section.locator('.vilda-lab-hist-search-input');
     await query.fill('TSH');

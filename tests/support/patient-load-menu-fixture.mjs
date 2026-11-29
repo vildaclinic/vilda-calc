@@ -54,6 +54,7 @@ export async function installPatientLoadMenuProbe(page) {
       controls['header:status'] = control(document.getElementById('vildaHeaderSaveStatus'), styleFor);
       return {
         at: performance.now(), route: location.hash, controls,
+        overlayHidesSidebar: document.documentElement.classList.contains('vilda-pane-auth-open'),
         viewportWidth: innerWidth, scrollWidth: document.documentElement.scrollWidth,
         owner: owner ? {
           patientId: owner.sessionStorage.getItem('vildaCurrentPatientId'),

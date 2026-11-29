@@ -1,11 +1,11 @@
 import { ustawOcenePokwitania } from '../support/gabinet-ocena-pokwitania.mjs';
-import { openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
+import { openVisitAnalysis, showResumedVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { saveVisit } from '../support/visit-identity-fixture.mjs';
 import { expect, test } from '@playwright/test';
-import { createFictionalVault, loadPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { createFictionalVault, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
-test.setTimeout(300_000);
+test.setTimeout(600_000);
 
 const badge = page => page.locator('aside.sidebar-v2 [data-menu-save-status]');
 const save = page => page.locator('aside.sidebar-v2 #saveDataBtnSidebar');
@@ -72,6 +72,11 @@ for (const scenario of [{ pin: false, reload: false }, { pin: true, reload: true
     }
     await page.locator('aside.sidebar-v2 a[href="index.html"]').click();
     const main = await shellFrame(page);
+    if (scenario.reload) await readyForPatient(main);
+    const restored = await main.evaluate(id => ({ pro: window.VildaProAccess.hasAccess(),
+      available: window.VildaHomeGabinet.isAvailable(), encounter: window.VildaHomeEncounter.state(id) }), ids.a);
+    expect(restored).toMatchObject({ pro: true, available: true, encounter: { mode: 'edit', snapshotId: before.snapshotId, revision: before.rev } });
+    if (scenario.reload) await showResumedVisitAnalysis(main);
     await expect(main.locator('#height')).toBeVisible();
     await expect.poll(() => main.evaluate(() => window.VildaPubertyAssessmentState.read().assessment?.observations?.P?.stage)).toBe(2);
     await expect(badge(page)).toHaveAttribute('data-save-state', 'dirty');

@@ -1,9 +1,9 @@
 import { test as currentTest } from '@playwright/test';
 import { expect, test } from '../support/test-czas.mjs';
 import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
-import { createFictionalVault, fictionalPatient, loadPatient, readyForPatient } from '../support/centile-live-fixture.mjs';
+import { createFictionalAccount, fictionalPatient, loadPatient } from '../support/centile-live-fixture.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
-import { patientRecord, saveVisit } from '../support/visit-identity-fixture.mjs';
+import { patientRecord } from '../support/visit-identity-fixture.mjs';
 
 const previousFormTest = test.extend({ baseURL: withPreviousHomeRelease });
 
@@ -330,12 +330,17 @@ test.describe('Cel własny w rekordzie pacjenta', () => {
 
 currentTest('Gabinet zapisuje uzgodniony cel tylko w wybranej wizycie i odtwarza go po F5', async ({page}) => {
   currentTest.setTimeout(240_000);
-  const {ids} = await createFictionalVault(page);
+  await createFictionalAccount(page);
   const payload = fictionalPatient({firstName:'Celina', sex:'F', age:35, height:164, weight:66});
-  const patientId = await page.evaluate(async data => (await window.VildaVault.savePatient(data, {dedup:false})).patientId, payload);
-  const other = await patientRecord(page, ids.b);
+  const control = fictionalPatient({firstName:'Beata', sex:'F', age:40, height:165, weight:64});
+  const [patientId, otherId] = await page.evaluate(async records => {
+    const ids = [];
+    for (const data of records) ids.push((await window.VildaVault.savePatient(data, {dedup:false})).patientId);
+    return ids;
+  }, [payload, control]);
+  const other = await patientRecord(page, otherId);
   await loadPatient(page, patientId, 'restore');
-  const visitId = await page.evaluate(id => window.VildaHomeEncounter.state(id).visitId, patientId);
+  const {visitId, snapshotId, revision} = await page.evaluate(id => window.VildaHomeEncounter.state(id), patientId);
   await page.locator('[data-home-diet-open="energy"]').click();
   const dialog = page.getByRole('dialog', {name:'Zalecenia dietetyczne', exact:true});
   await dialog.locator('[data-home-diet-field="goal"]').selectOption('custom');
@@ -343,16 +348,19 @@ currentTest('Gabinet zapisuje uzgodniony cel tylko w wybranej wizycie i odtwarza
   await dialog.getByRole('button', {name:/^(Zastosuj założenia|Zastosuj dane)$/}).click();
   await expect(page.locator('#customGoalKg')).toHaveValue('62');
   await dialog.locator('.vhome-dialog-close').click();
-  const saved = await saveVisit(page, page, patientId);
-  expect(saved.payload.plan.customGoalKg).toBe(62);
+  await page.locator('#vhomeGabinetHeader').getByRole('button', {name:'Zapisz zmiany', exact:true}).click();
+  await expect.poll(async () => (await patientRecord(page, patientId)).snapshots.map(row => ({
+    patient:row.payload.visit.patientId, visit:row.payload.visit.visitId, snapshot:row.snapshotId,
+    revision:row.rev, goal:row.payload.plan.customGoalKg,
+  })), {timeout:30_000}).toEqual([{patient:patientId, visit:visitId, snapshot:snapshotId, revision:revision + 1, goal:62}]);
   await page.reload({waitUntil:'load'});
-  await readyForPatient(page);
+  await expect(page.locator('#vhomeGabinetStart [data-entry="office"]')).toBeVisible({timeout:30_000});
   await openPatientOverview(page, patientId);
   await openVisitAnalysis(page, 'restore', visitId);
   await expect(page.locator('#customGoalKg')).toHaveValue('62');
-  await loadPatient(page, ids.b, 'restore');
+  await loadPatient(page, otherId, 'restore');
   await expect(page.locator('#customGoalKg')).toHaveValue('');
-  expect((await patientRecord(page, ids.b)).snapshots).toEqual(other.snapshots);
+  expect((await patientRecord(page, otherId)).snapshots).toEqual(other.snapshots);
   await loadPatient(page, patientId, 'new');
   await expect(page.locator('#customGoalKg')).toHaveValue('');
   await expect(page.locator('#weight')).toHaveValue('');

@@ -37231,6 +37231,8 @@ być także w epikryzie (dziś idzie jako ogon etykiety, więc tak).
 
 ### Kursy leczenia otyłości = cykle (P-OTYLOSC-CYKLE rata 4, obszar trajektorii; `vilda_trajectory_analysis.js` 32, 2026-10-01)
 
+**Mobilna Analiza w Gabinecie, 2026-11-29.** W istniejącym pasku trajektorii lekarz widzi lek oraz wiek początku i zakończenia każdego kursu leczenia otyłości także przy szerokości 390 px. Przykład CY-9 obejmuje zakończoną terapię lekiem Saxenda od 12 lat 1 mies. do 12 lat 10 mies. oraz trwającą terapię lekiem Wegovy od 12 lat 11 mies. Mobilny panel wcześniej ukrywał oba opisy również po rozwinięciu szczegółów. Nazwy i okresy dostarcza dotychczasowy model cykli. Przypadek sprawdza `tests/e2e/kursy-otylosci-cykle.spec.mjs`.
+
 **Decyzja właściciela.** Rekomendacje D1–D8 projektu „Cykle leczenia otyłości” przyjęte 2026-09-30 (D1: cykle wyliczane
 z punktów, granica = wyłącznie Zakończenie; D6: „karta porównania — dla otyłości granicą są Zakończenie i Włączenie,
 bez progu przerwy 3 mies., GH bez zmian”; „Kontynuacja po Zakończeniu w starym zapisie staje się cyklem bez Włączenia”);

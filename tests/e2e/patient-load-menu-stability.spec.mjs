@@ -37,6 +37,13 @@ function expectLoading(control, { visible = true } = {}) {
   expect(control.ariaDisabled).toBe('true');
 }
 
+function expectGabinetLoading(paint, key) {
+  const hiddenByDirectory = key === 'desktop:status' && paint.overlayHidesSidebar;
+  const control = paint.controls[key];
+  expectLoading(control, { visible: !hiddenByDirectory });
+  if (hiddenByDirectory) expect(control.visible).toBe(false);
+}
+
 function expectNeutralPending(control) {
   expect(control.loadPending).toBe('true');
   expect(control.opacity).toBe('1');
@@ -240,7 +247,7 @@ for (const width of [1440, 390]) {
         const loading = samples.frames.filter(paint => paint.controls[statusKey]?.state === 'loading');
         expect(loading.length, 'wczytanie z sejfu ma widoczny etap oczekiwania').toBeGreaterThan(0);
         for (const paint of loading) {
-          expectLoading(paint.controls[statusKey]);
+          expectGabinetLoading(paint, statusKey);
           for (const key of ['save', 'documents', 'clear']) {
             if (paint.controls[prefix + key].visible) expectNeutralPending(paint.controls[prefix + key]);
           }
@@ -251,7 +258,7 @@ for (const width of [1440, 390]) {
         expect(transitions[0]).toMatchObject({ patientId: ids.b, decision: { state: 'saved', ready: true }, presentation: null });
         for (const paint of [...samples.frames, samples.final].filter(paint => paint.at >= begin)) {
           expect(paint.scrollWidth - paint.viewportWidth).toBeLessThanOrEqual(1);
-          if (paint.at < transitions[0].at) expectLoading(paint.controls[statusKey]);
+          if (paint.at < transitions[0].at) expectGabinetLoading(paint, statusKey);
           else {
             expect(paint.controls[statusKey].state).toBe('saved');
             expect(paint.owner).toMatchObject({ patientId: ids.b, indicatorReady: true, cachedState: 'saved' });
@@ -265,11 +272,12 @@ for (const width of [1440, 390]) {
       }
       await openVisitAnalysis(frame, choice);
       await waitForPatientLoadReady(frame, ids.b);
-      const selected = await capturePatientLoadState(frame);
-      expect(selected).toMatchObject({ patientId: ids.b, decision: { ready: true, state: 'saved' },
-        presentation: null, fields: { lastName: 'Fikcyjny', firstName: 'Beata', sex: 'F',
-          height: choice === 'restore' ? '150' : '', weight: choice === 'restore' ? '41' : '' } });
-      expect(selected.reference).toBeTruthy();
+      await expect.poll(() => capturePatientLoadState(frame), {message:'stan po odtworzeniu wybranej wizyty'})
+        .toMatchObject({ patientId: ids.b, decision: { ready: true, state: 'saved' },
+          presentation: null, fields: { lastName: 'Fikcyjny', firstName: 'Beata', sex: 'F',
+            height: choice === 'restore' ? '150' : '', weight: choice === 'restore' ? '41' : '' },
+          reference: expect.any(String) });
+      expect((await capturePatientLoadState(frame)).reference).toBeTruthy();
       expect(await frame.evaluate(values => Promise.all(values.map(id => window.VildaVault.getPatient(id))), recordIds)).toEqual(records);
     });
   }
@@ -282,7 +290,7 @@ test('Gabinet: anulowanie wyboru innej osoby zachowuje niezapisany pomiar i toż
   await menu.getByRole('button', { name: 'Baza pacjentów', exact: true }).click();
   const directory = frame.locator('.vilda-patient-database');
   await expect(directory).toBeVisible();
-  await page.keyboard.press('Escape');
+  await directory.getByRole('button', {name:'Wróć do strony głównej', exact:true}).click();
   await expect(directory).toBeHidden();
   expect((await capturePatientLoadState(frame)).patientId).toBe(ids.a);
   await openPatientOverview(frame, ids.b);

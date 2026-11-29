@@ -926,6 +926,8 @@ test('home patient: APP native Clcr details and edit/delete Cancel share the fra
 });
 
 test('home patient: APP cross-document history jump veto preserves the native dirty child without another push', async ({ page }) => {
+  await page.goto('/robots.txt');
+  const previousLength = await page.evaluate(() => history.length);
   const { frame, id } = await setup(page, { shell: true });
   const before = { records: await records(frame, id), clinical: await clinical(frame) };
   await show(frame); await openExpandedNote(frame);
@@ -934,10 +936,11 @@ test('home patient: APP cross-document history jump veto preserves the native di
   await frame.evaluate(() => { window.__patientMenuJumpRoot = document.querySelector('.vilda-patient-note-editor-overlay'); });
   const opened = await nativeHistoryState(frame); expect(opened.current).toBe(true); expect(opened.dialogs).toBe(2);
   const question = page.waitForEvent('dialog');
-  // Native gr() owns the child within one auth history entry. A genuine -2
-  // jump crosses the document, so the native Qbu beforeunload veto is the
-  // authority; its message is browser-controlled rather than the local prompt.
-  await frame.evaluate(() => history.go(-2));
+  // The shell and its iframe share history. Target the actual previous
+  // document, including every intervening Gabinet and native sheet entry.
+  const delta = previousLength - await page.evaluate(() => history.length);
+  expect(delta).toBeLessThan(-1);
+  await page.evaluate(offset => history.go(offset), delta);
   const confirmation = await question;
   expect(confirmation.type()).toBe('beforeunload'); expect(confirmation.message()).toBe('');
   await confirmation.dismiss();

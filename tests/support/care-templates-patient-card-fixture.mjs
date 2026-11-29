@@ -34,7 +34,8 @@ export async function saveTemplateThroughPatientCard(page, { previousRelease = f
       return node.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
     }), 'the wizard action receives the pointer').toBe(true);
   }
-  await expect(frame.locator('body > footer.site-footer')).toHaveCSS('visibility', 'hidden');
+  if (previousRelease) await expect(frame.locator('body > footer.site-footer')).toHaveCSS('visibility', 'hidden');
+  else expect(await form.evaluate(node => node.matches(':modal')), 'the wizard owns interaction above the page').toBe(true);
   await noHorizontalOverflow(page);
   await noHorizontalOverflow(frame);
   await formFooter.getByRole('button', { name: 'Anuluj', exact: true }).click();

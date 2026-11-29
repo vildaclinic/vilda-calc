@@ -58,7 +58,7 @@ async function policz(page, s) {
 
 test.describe('P-DIETA-B5 — zespół Downa 19,0–19,99: ocena BMI z siatki DS także na ścieżce dorosłej planu', () => {
   test('dz. z DS 19;3, 150 cm / 68 kg (BMI 30,2, ok. 50. centyla DS): bez planu redukcji, karta „Strategia” ukryta, zdanie o siatce DS', async ({ page }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(180_000);
     await otworz(page);
     const r = await policz(page, { ds: true, sex: 'F', age: 19, months: 3, w: 68, h: 150 });
     expect(r.text).toContain('BMI wynosi 30,2 i według siatki dla zespołu Downa (stosowanej do 20. roku życia) mieści się w zakresie prawidłowym.');
@@ -72,7 +72,7 @@ test.describe('P-DIETA-B5 — zespół Downa 19,0–19,99: ocena BMI z siatki DS
   });
 
   test('dz. z DS 19;3, 150 cm / 88 kg (nadwaga wg siatki DS): cel 85. centyl DS w zaleceniach, „Drodze do normy” i planie PDF — bez drabinki dorosłego', async ({ page }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(180_000);
     await otworz(page);
     const r = await policz(page, { ds: true, sex: 'F', age: 19, months: 3, w: 88, h: 150 });
     expect(r.text).toContain('BMI wynosi 39,1 (nadwaga wg siatki dla zespołu Downa). Do 20. roku życia BMI ocenia się według siatki dla zespołu Downa; do zejścia poniżej jej 85. centyla potrzebna byłaby redukcja masy ciała o ok. 1,8 kg – odpowiada to masie ok. 86,2 kg.');

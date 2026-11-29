@@ -413,10 +413,12 @@
     }
     return true;
   }
-  function clearDirectoryReturn() {
+  function clearDirectoryReturn(takenOverByShell = false) {
     const previous = directoryReturn;
     directoryReturn = null;
-    previous?.history?.release();
+    if (!previous) return;
+    if (takenOverByShell) previous.history.retire();
+    else previous.history.release();
   }
   function attachDirectoryReturn(id, reopen) {
     if (target !== id || !owns(id) || typeof reopen !== 'function' || w.parent?.VildaShell?.peekPatientReturnRoute?.()) return;
@@ -549,9 +551,11 @@
       }
       vault.assertSyncOperationSession(session);
       if (!current() || !owns(id)) return false;
-      clearDirectoryReturn();
+      const shellReturn = directoryReturn && w.parent?.VildaShell?.peekPatientReturnRoute?.();
+      if (!shellReturn) clearDirectoryReturn();
       if (!showOverview(key === 'visits' ? 'antro' : key, options.focusNoteId)) return false;
-      if (key === 'visits') return w.VildaHomeEncounter.history(id, patientName());
+      if (key === 'visits' && !w.VildaHomeEncounter.history(id, patientName())) return false;
+      if (shellReturn) clearDirectoryReturn(true);
       return true;
     } catch (_) {
       if (current()) showMessage('Nie udało się otworzyć wizyty. Spróbuj ponownie.');

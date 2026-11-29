@@ -62,7 +62,11 @@ export async function homeRolloutServer(prefix = '/', browserName = 'browser') {
   };
 }
 
-export async function withPreviousHomeRelease({ browserName }, use) {
+export async function withHomeDeployment({ browserName }, use) {
   const server = await homeRolloutServer('/', browserName);
-  try { await use(server.url); } finally { await server.close(); }
+  try { await use(server); } finally { await server.close(); }
+}
+
+export async function withPreviousHomeRelease({ browserName }, use) {
+  await withHomeDeployment({ browserName }, server => use(server.url));
 }

@@ -292,16 +292,26 @@ for (const path of ['Szybka ścieżka', 'Nowa wizyta']) {
       await choosePatient(frame, 'Antoni');
       await openVisitAnalysis(frame, 'new');
     }
-    for (const [id, value] of [['age', '9'], ['ageMonths', '3'], ['weight', '40'], ['height', '135']]) {
+    const inputs = [['weight', '40'], ['height', '135']];
+    if (path === 'Szybka ścieżka') inputs.unshift(['age', '9'], ['ageMonths', '3']);
+    else {
+      // The existing patient has a DOB. The age on this visit is derived
+      // from it and these read-only controls cannot open a numeric keyboard.
+      await expect(frame.locator('#age')).toHaveJSProperty('readOnly', true);
+      await expect(frame.locator('#ageMonths')).toHaveJSProperty('readOnly', true);
+      await expect(frame.locator('#age')).not.toHaveValue('');
+    }
+    const firstInput = inputs[0][0];
+    for (const [id, value] of inputs) {
       const field = frame.locator('#' + id);
       // Bring a field onto the physical screen before tapping. Keyboard
       // visibility is asserted separately after the actual focus change.
       const location = await pole(page, frame, id);
-      if (location.top < 150 || location.bottom > (id === 'age' ? 852 : LINIA)) {
+      if (location.top < 150 || location.bottom > (id === firstInput ? 852 : LINIA)) {
         await field.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
       }
       await dotknij(page, frame, id);
-      if (id === 'age') await ios(page, { klawiatura: KLAWIATURA });
+      if (id === firstInput) await ios(page, { klawiatura: KLAWIATURA });
       await expect.poll(async () => nadKlawiatura(await pole(page, frame, id))).toBe(true);
       await page.keyboard.press('ControlOrMeta+A');
       await page.keyboard.type(value);
@@ -311,7 +321,7 @@ for (const path of ['Szybka ścieżka', 'Nowa wizyta']) {
     await frame.evaluate(() => document.activeElement.blur());
     await ios(page, { klawiatura: 0 });
     expect(await page.evaluate(() => scrollY)).toBe(0);
-    for (const [id, value] of [['age', '9'], ['ageMonths', '3'], ['weight', '40'], ['height', '135']]) {
+    for (const [id, value] of inputs) {
       await expect(frame.locator('#' + id)).toHaveValue(value);
     }
   });

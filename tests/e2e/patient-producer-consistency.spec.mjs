@@ -282,12 +282,14 @@ async function saveBisphosVisit(owner, start, patientId) {
 }
 
 async function openBisphosVisit(start, patientId, choice) {
-  const menu = await visibleChromeMenu(start.page());
-  await menu.locator('a[href="index.html"]').click();
-  await start.evaluate(() => window.VildaDataImportExport.whenInitialMainSessionRestoreSettled());
-  await start.waitForFunction(() => window.VildaSaveStatusIndicator.getCurrentDecision().ready && !window.VildaDobAge.restorePending());
-  await openPatientOverview(start, patientId, {beforeSelect: async () => {
-  }});
+  const page = start.page();
+  if (await page.evaluate(() => window.VildaShell.getCurrentRoute()) !== 'start') {
+    const menu = await visibleChromeMenu(page);
+    await menu.locator('a[href="index.html"]').click();
+  }
+  const card = start.locator('#vhomePatientOverview .vhome-native-patient-card');
+  const sameCard = await card.isVisible() && await card.getAttribute('data-home-patient-id') === patientId;
+  if (!sameCard) await openPatientOverview(start, patientId);
   await openVisitAnalysis(start, choice);
 }
 

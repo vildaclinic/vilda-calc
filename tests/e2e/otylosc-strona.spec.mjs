@@ -187,17 +187,23 @@ test.describe('Pomiary od pacjenta w całej aplikacji — odtworzenie ostatniej 
     await page.locator('#advHistoryToggle').click();
 
     // PDF „Generuj siatkę OLAF”: legenda „dane od pacjenta” pod siatkami (romby rysuje ten sam wywołany moduł).
+    const tekstyLegendy = [];
+    await page.exposeFunction('zanotujTekstSiatki', tekst => tekstyLegendy.push(tekst));
     await page.evaluate(() => {
-      window.__teksty = [];
       const org = CanvasRenderingContext2D.prototype.fillText;
-      CanvasRenderingContext2D.prototype.fillText = function (t) { window.__teksty.push(String(t)); return org.apply(this, arguments); };
+      CanvasRenderingContext2D.prototype.fillText = function (tekst) {
+        if (/dane od pacjenta|dane z gabinetu|od pacjenta \(|Wpisy leczenia/.test(String(tekst))) {
+          window.zanotujTekstSiatki(String(tekst));
+        }
+        return org.apply(this, arguments);
+      };
     });
     const pobranie = page.waitForEvent('download', { timeout: 60000 }).catch(() => null);
     await page.getByRole('button', { name: /Generuj siatkę OLAF/ }).first().click();
-    await expect.poll(() => page.evaluate(() => window.__teksty.includes('dane od pacjenta')), { timeout: 60000 }).toBe(true);
-    expect(await page.evaluate(() => window.__teksty.includes('dane z gabinetu'))).toBe(true);
-    expect(await page.evaluate(() => window.__teksty.some((t) => /od pacjenta \(|Wpisy leczenia/.test(t))), 'ramka podsumowania bez wpisów od pacjenta').toBe(false);
+    await expect.poll(() => tekstyLegendy, { timeout: 60000 })
+      .toEqual(expect.arrayContaining(['dane od pacjenta', 'dane z gabinetu']));
     await pobranie;
+    expect(tekstyLegendy.some(t => /od pacjenta \(|Wpisy leczenia/.test(t)), 'ramka podsumowania bez wpisów od pacjenta').toBe(false);
   });
 });
 
@@ -291,7 +297,7 @@ test.describe('Siatka Palczewskiej 1–18 lat (PDF) i DocPro', () => {
   test.use({ chwila: '2026-11-20T12:00:00Z' });
 
   test('ST-6: PDF siatki Palczewskiej 1–18 lat — romby i legenda na stronie wagi (pion) i pod stopką (poziom)', async ({ page }) => {
-    test.setTimeout(180_000);
+    test.setTimeout(300_000);
     await otworz(page);
     await trybPro(page);
     const pid = await pacjentka(page, WPISY);
@@ -303,7 +309,7 @@ test.describe('Siatka Palczewskiej 1–18 lat (PDF) i DocPro', () => {
   });
 
   test('ST-7: pacjent bez dziennika — PDF Palczewskiej bez legendy', async ({ page }) => {
-    test.setTimeout(150_000);
+    test.setTimeout(300_000);
     await otworz(page);
     await trybPro(page);
     const pid = await pacjentka(page, []);

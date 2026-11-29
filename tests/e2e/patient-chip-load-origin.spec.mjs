@@ -1,3 +1,4 @@
+import { withHomeDeployment } from '../support/home-rollout-server.mjs';
 import { expect, test } from '@playwright/test';
 import { createFictionalVault, loadPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
@@ -169,11 +170,20 @@ async function saveFullPatientOnStart(start) {
   return result;
 }
 
+const afterUpgrade = test.extend({
+  deployment: withHomeDeployment,
+  baseURL: async ({ deployment }, use) => use(deployment.url),
+});
+
 for (const choice of ['restore', 'new']) {
-  test(`zapis Start → DocPro B → C (${choice}) → Start → F5 zachowuje wejścia i stan zapisany`, async ({ page }) => {
+  afterUpgrade(`zapis Start w PR 1 → aktualizacja → DocPro B → C (${choice}) → Start → F5 zachowuje wejścia i stan zapisany`, async ({ page, deployment }) => {
+    test.slow(true, 'Zapis wszystkich modułów w PR 1, aktualizacja, kolejne dwie osoby, odtworzenie i F5.');
     const fixture = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true });
     const { patientId, original } = await saveFullPatientOnStart(fixture.frame);
     expect(patientId).not.toBe(fixture.ids.b);
+    deployment.deployCurrent();
+    await page.reload({waitUntil:'load'});
+    await settled(await shellFrame(page, 'Start'));
     await page.evaluate(() => window.VildaShell.navigate('docpro'));
     let owner = await shellFrame(page, 'DocPro');
     await settled(owner);

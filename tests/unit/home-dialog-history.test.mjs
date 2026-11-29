@@ -33,6 +33,7 @@ function fixture(baseEntries = 1) {
       pushState(state) {
         states.splice(index + 1); states.push(structuredClone(state)); index += 1; pushes += 1;
       },
+      replaceState(state) { states[index] = structuredClone(state); },
       go(delta) {
         const target = index + delta; goCalls.push(delta);
         if (target < 0 || target >= states.length) throw Error('Traversal escaped the owned/base entries.');
@@ -112,6 +113,48 @@ describe('Patient workspace: shared dialog history contract', () => {
     child.open = false; child.handle.release(); child.handle.release(); await f.settle();
     expect(f.goCalls).toEqual([-1]); expect(f.index).toBe(1);
     expect(parent.open).toBe(true); expect(parent.closes).toBe(0);
+  });
+
+  it('retires a directory after a shell handoff without traversing a newer route or replaying Back/Forward', async () => {
+    const f = fixture(), directory = f.item();
+    f.win.history.pushState({ ...f.state, route: 'returned-from-lab', shellNavId: 17 });
+    directory.handle.retire();
+    await f.settle();
+    expect(f.goCalls).toEqual([]);
+    expect(f.state).toEqual({ route: 'returned-from-lab', shellNavId: 17 });
+    expect(directory.handle.isReleased()).toBe(true);
+    expect(directory.handle.enter()).toBe(false);
+    f.win.history.go(-1); await f.settle();
+    expect(f.state).toEqual({ route: 'fictional-route-0' });
+    f.win.history.go(1); await f.settle();
+    expect(f.state).toEqual({ route: 'returned-from-lab', shellNavId: 17 });
+    expect(f.goCalls).toEqual([-1, 1]); expect(directory.closes).toBe(0);
+  });
+
+  it('keeps an independent dirty child and restores its exact entry when its directory is retired', async () => {
+    const f = fixture(), directory = f.item(), child = f.item(false);
+    directory.handle.retire(); await f.settle();
+    expect(f.goCalls).toEqual([]);
+    expect(f.state.vildaHomeDialogStack.tokens).toEqual([child.handle.token]);
+    f.win.history.go(-1); await f.settle();
+    expect(child.open).toBe(true); expect(f.state.vildaHomeDialog).toBe(child.handle.token);
+    expect(f.goCalls).toEqual([-1, 1]);
+    child.allow = true;
+    f.win.history.go(-1); await f.settle();
+    expect(child.open).toBe(false); expect(directory.closes).toBe(0);
+    expect(f.state).toEqual({ route: 'fictional-route-0' });
+  });
+
+  it('never edits a history state belonging to another dialog', async () => {
+    const f = fixture(), directory = f.item();
+    const foreign = { ...f.state, vildaHomeDialog: 'unrelated-owner', modalId: 'another-tool' };
+    f.win.history.pushState(foreign);
+    directory.handle.retire(); await f.settle();
+    expect(f.goCalls).toEqual([]); expect(f.state).toEqual(foreign);
+    f.win.history.go(-1); await f.settle();
+    expect(f.state.vildaHomeDialog).toBeUndefined();
+    f.win.history.go(1); await f.settle();
+    expect(f.state).toEqual(foreign); expect(directory.closes).toBe(0);
   });
 
   it('coalesces forced parent and child releases into one traversal', async () => {

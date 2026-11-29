@@ -57,6 +57,11 @@ async function openMeasurement(page, { shell = false, route = 'start', source = 
 }
 
 async function readyPanel(owner, patientId, source) {
+  // Set up a real rendered chart before observing the save. An unusually slow
+  // first vault read exposes the same retry action available to the clinician.
+  const retry = owner.locator('#vildaCentileLiveRetry');
+  await expect(owner.locator(CARD).or(retry).filter({ visible: true })).toBeVisible({timeout:30000});
+  if (await retry.isVisible()) await retry.click();
   await expect.poll(() => owner.evaluate(() => window.VildaCentileLivePanel?.getState()), { timeout: 30_000 })
     .toMatchObject({ eligible: true, status: 'ready', patientId, source });
 }

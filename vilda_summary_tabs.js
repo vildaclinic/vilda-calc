@@ -5,7 +5,7 @@
   if (!w || w.VildaSummaryTabs) return;
   var d = w.document, card, content, mount, home, tabs, chartPanel, empty;
   var summaryButton, chartButton, heading, started = false, controllerChecked = false, missingRetryBound = false;
-  var mode = 'dedicated', selected = 'summary';
+  var mode = 'dedicated', selected = 'summary', explicitChoices = 0;
   var information = { available: false, comparisonVisible: false, isChild: false };
 
   function state() { return { mode: mode, selected: selected }; }
@@ -57,6 +57,17 @@
     missingController();
     if (w.VildaSummaryLayout) w.VildaSummaryLayout.refresh();
     if (notify === true || notify !== false && previous !== selected) announce();
+  }
+  function choose(value, focus) {
+    explicitChoices++;
+    select(value, focus);
+  }
+  function captureChartSelection() {
+    if (mode !== 'summary' || selected !== 'chart') return null;
+    var choice = explicitChoices;
+    return function () {
+      if (mode === 'summary' && explicitChoices === choice) select('chart');
+    };
   }
   function awaitingComparison() {
     var id, choice;
@@ -141,8 +152,8 @@
     empty.textContent = 'Uzupełnij wiek, płeć oraz wagę lub wzrost, aby zobaczyć siatkę.';
     chartPanel.appendChild(empty);
     card.appendChild(chartPanel);
-    summaryButton.addEventListener('click', function () { select('summary'); });
-    chartButton.addEventListener('click', function () { select('chart'); });
+    summaryButton.addEventListener('click', function () { choose('summary'); });
+    chartButton.addEventListener('click', function () { choose('chart'); });
     tabs.addEventListener('keydown', function (event) {
       var value;
       if (event.key === 'Home') value = 'summary';
@@ -150,7 +161,7 @@
       else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') value = selected === 'chart' ? 'summary' : 'chart';
       else return;
       event.preventDefault();
-      select(value, true);
+      choose(value, true);
     });
     d.addEventListener('vilda:comparison-state', update);
     d.addEventListener('vilda:professional-summary-updated', function (event) {
@@ -175,7 +186,7 @@
     if (d.readyState === 'complete') checkController();
     else d.addEventListener('DOMContentLoaded', checkController, { once: true });
   }
-  w.VildaSummaryTabs = Object.freeze({ getState: state, refresh: update });
+  w.VildaSummaryTabs = Object.freeze({ getState: state, refresh: update, captureChartSelection: captureChartSelection });
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', start, { once: true });
   else start();
 })(typeof window !== 'undefined' ? window : undefined);

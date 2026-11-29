@@ -20,6 +20,11 @@ odczytu. Przycisk „Edytuj wizytę” wskazuje datę edytowanej wizyty.
 Pierwsze otwarcie dawnej kartoteki odczytuje stałe dane z najnowszej klinicznie
 wizyty. Edycja kartoteki zapisuje osobną rewizję.
 
+Przejście z nowej wizyty do „Jednostek lab.” po raz pierwszy zapisuje tę
+wizytę z danymi wprowadzonymi do tej chwili. Dzięki temu lekarz może przypiąć
+wynik laboratoryjny do konkretnej wizyty, również gdy ma ona tę samą datę co
+inna wizyta pacjenta. Samo otwarcie przelicznika nie przypina wyniku badania.
+
 Na koncie podstawowym i bez zalogowania Start otwiera dotychczasowy kalkulator.
 Jeśli dostęp PRO wygaśnie w trakcie wpisywania pomiaru, aplikacja zachowa
 wpisane wartości na ekranie. Lekarz sam wybierze moment przejścia do kalkulatora

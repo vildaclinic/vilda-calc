@@ -1,3 +1,4 @@
+import { fixturePreferences } from '../support/centile-live-fixture.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 
 // Wyłącznie fikcyjne dane i osobne, efemeryczne konto. Synchronizacja nie jest
@@ -17,6 +18,7 @@ async function ramkaStart(page) {
 }
 
 async function pacjenciWPowloce(page, liczba = 1) {
+  await fixturePreferences(page);
   await page.addInitScript(() => {
     localStorage.setItem('vilda-terms-accepted-v1', JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() }));
     const d = new Date();
@@ -33,10 +35,6 @@ async function pacjenciWPowloce(page, liczba = 1) {
   start = await ramkaStart(page);
   await start.waitForFunction(() => window.VildaVault.isUnlocked() && !document.documentElement.classList.contains('vilda-auth-locked'));
   const fixture = await start.evaluate(async ({ count, lista }) => {
-    // Ten sam sposób otwarcia funkcji PRO na fikcyjnym koncie co existing testy
-    // przypomnień; nie powstaje podpisany token ani połączenie z chmurą.
-    window.VildaProAccess.hasAccess = () => true;
-    window.dispatchEvent(new CustomEvent('vildaProAccessChanged', { detail: { plan: 'pro' } }));
     const ids = [];
     for (let n = 0; n < count; n += 1) {
       const nazwisko = `Fikcyjny${String(n).padStart(2, '0')}`;
@@ -66,6 +64,23 @@ const synchronizacja = (start) => start.evaluate(() => {
   document.dispatchEvent(new CustomEvent('vilda:sync-merged', { bubbles: false }));
 });
 
+
+async function zmienNazwisko(start, patientId, lastName) {
+  await start.evaluate(async ({ patientId, lastName }) => {
+    const { profile } = await window.VildaVault.getPatient(patientId);
+    const data = structuredClone(profile.data);
+    data.user.lastName = lastName;
+    await window.VildaVault.savePatientProfile({ patientId, expectedRevisionId: profile.revisionId, data });
+    document.dispatchEvent(new CustomEvent('vilda:sync-merged', { bubbles: false }));
+  }, { patientId, lastName });
+}
+
+async function oczekujKarty(start, id, lastName) {
+  const card = start.locator('#vhomePatientOverview .vhome-native-patient-card');
+  await expect(card).toHaveAttribute('data-home-patient-id', id, {timeout:30000});
+  await expect(start.locator('#vhomeGabinetHeader h1')).toHaveText('Jan ' + lastName);
+}
+
 test('synchronizacja pozostawia otwartą własną listę, wpisane wyszukiwanie i przewinięcie', async ({ page }) => {
   test.setTimeout(120_000);
   const { start, ids } = await pacjenciWPowloce(page, 12);
@@ -89,14 +104,7 @@ test('synchronizacja pozostawia otwartą własną listę, wpisane wyszukiwanie i
   expect.soft(po, 'odświeżenie nie przewija do początku').toBe(przed);
 
   // Rzeczywista zmiana nagłówka musi pojawić się także w otwartej liście.
-  await start.evaluate(async (pid) => {
-    const rekord = await window.VildaVault.getPatient(pid);
-    const payload = JSON.parse(JSON.stringify(rekord.snapshots[0].payload));
-    payload.name = 'Fikcyjny00 Zmieniony Jan';
-    payload.user.lastName = 'Fikcyjny00 Zmieniony';
-    await window.VildaVault.savePatient(payload, { patientId: pid, dedup: false });
-    document.dispatchEvent(new CustomEvent('vilda:sync-merged', { bubbles: false }));
-  }, ids[0]);
+  await zmienNazwisko(start, ids[0], 'Fikcyjny00 Zmieniony');
   await expect(start.locator('.pt-scroll .pt-row', { hasText: 'Fikcyjny00 Zmieniony Jan' }), 'nowe dane pacjenta są widoczne na wybranej liście').toHaveCount(1);
   await expect(start.locator('.pt-count')).toHaveText(`Lista: ${LISTA}`);
   await expect(start.locator('.pt-search input')).toHaveValue('Fikcyjny');
@@ -108,10 +116,10 @@ test('pusty sygnał synchronizacji nie odłącza karty pacjenta; rzeczywista zmi
   const { start, ids } = await pacjenciWPowloce(page);
   await otworzListe(start);
   await start.locator('.pt-row', { hasText: NAZWISKO }).locator('.pt-row-open').click();
-  await expect(start.locator('.vilda-patient-hero-name')).toHaveText(`${NAZWISKO} Jan`);
+  await oczekujKarty(start, ids[0], NAZWISKO);
   await start.locator('.vilda-patient-tab[data-tab="notes"]').click();
   await start.evaluate(() => {
-    const card = document.querySelector('.vilda-auth-patient-card');
+    const card = document.querySelector('#vhomePatientOverview .vhome-native-patient-card');
     window.__navOriginalCard = card;
     window.__navCardRemoved = false;
     const observer = new MutationObserver((changes) => {
@@ -130,21 +138,14 @@ test('pusty sygnał synchronizacji nie odłącza karty pacjenta; rzeczywista zmi
   await expect(start.locator('.vilda-patient-tab[data-tab="notes"]')).toHaveClass(/is-active|active/);
 
   // Kontrola: synchronizacja nowych danych nie może zostać wyłączona przez poprawkę.
-  await start.evaluate(async (pid) => {
-    const rekord = await window.VildaVault.getPatient(pid);
-    const payload = JSON.parse(JSON.stringify(rekord.snapshots[0].payload));
-    payload.name = 'Fikcyjny Zmieniony Jan';
-    payload.user.lastName = 'Fikcyjny Zmieniony';
-    await window.VildaVault.savePatient(payload, { patientId: pid, dedup: false });
-    document.dispatchEvent(new CustomEvent('vilda:sync-merged', { bubbles: false }));
-  }, ids[0]);
-  await expect(start.locator('.vilda-patient-hero-name'), 'nowe dane są widoczne').toHaveText('Fikcyjny Zmieniony Jan');
+  await zmienNazwisko(start, ids[0], 'Fikcyjny Zmieniony');
+  await oczekujKarty(start, ids[0], 'Fikcyjny Zmieniony');
   await expect(start.locator('.vilda-patient-tab[data-tab="notes"]')).toHaveClass(/is-active|active/);
 });
 
 test('odczyt listy rozpoczęty przed otwarciem karty nie może cofnąć użytkownika po zakończeniu', async ({ page }) => {
   test.setTimeout(120_000);
-  const { start } = await pacjenciWPowloce(page);
+  const { start, ids } = await pacjenciWPowloce(page);
   await otworzListe(start);
   await start.evaluate(() => {
     const vault = window.VildaVault;
@@ -170,9 +171,9 @@ test('odczyt listy rozpoczęty przed otwarciem karty nie może cofnąć użytkow
   await synchronizacja(start);
   await start.waitForFunction(() => window.__navReadStarted);
   await start.locator('.pt-row', { hasText: NAZWISKO }).locator('.pt-row-open').click();
-  await expect(start.locator('.vilda-patient-hero-name')).toHaveText(`${NAZWISKO} Jan`);
+  await oczekujKarty(start, ids[0], NAZWISKO);
   await start.evaluate(() => window.__navReleaseRead());
   await page.waitForTimeout(1200);
-  await expect(start.locator('.vilda-patient-hero-name'), 'spóźniony odczyt nie zastępuje nowszej nawigacji').toHaveText(`${NAZWISKO} Jan`);
+  await oczekujKarty(start, ids[0], NAZWISKO);
   await expect(start.locator('.vilda-auth-patients')).toHaveCount(0);
 });

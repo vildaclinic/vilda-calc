@@ -118,6 +118,20 @@ describe('professional summary tabs — stable DOM and chart ownership', () => {
     expect(e.changes).toHaveLength(2);
   });
 
+  it('restores an explicitly selected chart only while the same correction still owns the choice', () => {
+    const e = setup();
+    expect(e.win.VildaSummaryTabs.captureChartSelection()).toBeNull();
+    e.chart.fire('click');
+    const resumeAfterCorrection = e.win.VildaSummaryTabs.captureChartSelection();
+    e.signal({ identityChanged: true, reason: 'patient-loaded' });
+    expect(e.panel.hidden).toBe(true);
+    resumeAfterCorrection();
+    expect(e.panel.hidden).toBe(false);
+    e.summary.fire('click');
+    resumeAfterCorrection();
+    expect(e.panel.hidden).toBe(true);
+  });
+
   it('waits for deferred scripts before deciding that the controller failed', () => {
     const e = setup({ missingController: true, readyState: 'interactive' });
     expect(e.mount.attributes['data-centile-live-state']).toBeUndefined();

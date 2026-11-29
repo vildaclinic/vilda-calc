@@ -41,13 +41,35 @@
     var waiting = pending; pending = [];
     waiting.forEach(function (entry) { entry.pending = false; if (!entry.released) commit(entry); });
   }
-  function release(entry) {
+  // A shell handoff can place newer route entries above this frame. Remove
+  // a superseded directory marker in place, including from copies revisited
+  // with Back/Forward. Other dialogs and foreign state keep their ownership.
+  function removeRetired(state) {
+    var values = trail(state);
+    var remaining = values.filter(function (id) { return !entries.get(id)?.retired; });
+    if (remaining.length === values.length) return state;
+    var next = Object.assign({}, state);
+    if (remaining.length) {
+      next.vildaHomeDialog = remaining[remaining.length - 1];
+      next.vildaHomeDialogStack = Object.assign({}, state.vildaHomeDialogStack, { tokens: remaining });
+    } else {
+      delete next.vildaHomeDialog;
+      delete next.vildaHomeDialogStack;
+    }
+    try { w.history.replaceState(next, '', w.location.href); } catch (_) { /* The retired entry still cannot traverse. */ }
+    return w.history.state;
+  }
+  function release(entry, retire) {
     if (entry.released) return true;
     entry.released = true;
     // Keep a tiny opaque tombstone for forward/queued history states, but drop
     // all callbacks/groups so the coordinator cannot retain patient DOM/data.
     entry.requestClose = null; entry.isOpen = null; entry.group = null;
-    schedule(); return true;
+    if (retire) {
+      entry.retired = true;
+      seenState = removeRetired(w.history.state);
+    } else schedule();
+    return true;
   }
   function drain() {
     if (transition || processingPop || batchDepth) return;
@@ -55,7 +77,7 @@
     var values = trail(w.history.state), count = 0;
     for (var index = values.length - 1; index >= 0; index -= 1) {
       var entry = entries.get(values[index]);
-      if (!entry || !entry.released) break;
+      if (!entry || !entry.released || entry.retired) break;
       count += 1;
     }
     if (!count) return;
@@ -85,7 +107,7 @@
     return false;
   }
   function pop(event) {
-    var destination = w.history.state, before = trail(seenState), after = trail(destination);
+    var destination = removeRetired(w.history.state), before = trail(seenState), after = trail(destination);
     seenState = destination;
     if (transition) {
       if (top() || pending.some(function (entry) { return !entry.released; })) consume(event);
@@ -129,6 +151,7 @@
         return true;
       },
       release: function () { return release(entry); },
+      retire: function () { return release(entry, true); },
       isTop: function () { return top() === entry; },
       isReleased: function () { return entry.released; }
     });

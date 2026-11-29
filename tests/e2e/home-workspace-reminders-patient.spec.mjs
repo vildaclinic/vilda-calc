@@ -141,7 +141,7 @@ test('selected patient: future matters, history, plans and new reminders stay sc
   await expect(dialog).toHaveAttribute('data-home-reminders-phase', 'error');
   await expect(dialog.getByRole('alert')).toContainText('Nie udało się wczytać przypomnień');
   await dialog.getByRole('button', { name: 'Spróbuj ponownie', exact: true }).click();
-  await expect(dialog).toHaveAttribute('data-home-reminders-phase', 'ready');
+  await expect(dialog).toHaveAttribute('data-home-reminders-phase', 'ready', {timeout:30_000});
   await dialog.getByRole('tab', {name:'Do wykonania', exact:true}).click();
   await boundedGeometry(page, DIALOG);
   await expect(frame.locator(DIALOG)).toHaveCount(0);
@@ -259,7 +259,8 @@ test('selected patient: stale actions cannot start a write and an already submit
   expect(await page.evaluate(() => window.__homeRemindersWrites)).toEqual([]);
   expect(await stored(frame, notes.aPast)).toEqual(beforeA); expect(await stored(frame, notes.bPast)).toEqual(beforeB);
   // Restore only the ID-only probe, then let the actual runtime rebuild A.
-  await frame.evaluate(original => { sessionStorage.setItem('vildaCurrentPatientId', original); window.VildaHomeRemindersRuntime.refresh(); }, ids.a);
+  await frame.evaluate(original => sessionStorage.setItem('vildaCurrentPatientId', original), ids.a);
+  await openPatientReminders(frame, ids.a);
   await expect(card).toBeVisible(); await expect(card.locator('.vhome-reminders-count')).toHaveText('3');
   dialog = await open(page, card);
   await chooseReminderAction(dialog, notes.aPast, 'Oznacz jako wykonane');
@@ -291,7 +292,6 @@ test('selected patient: stale actions cannot start a write and an already submit
 
 test('selected patient: late history, PRO revocation and lock dispose old patient views', async ({ page }) => {
   const { frame, ids, notes, card } = await setup(page);
-  let dialog = await open(page, card);
   await page.evaluate(() => {
     const native = window.VildaVault.listReminderHistory;
     window.VildaVault.listReminderHistory = async function (...args) {
@@ -299,7 +299,9 @@ test('selected patient: late history, PRO revocation and lock dispose old patien
       return new Promise(resolve => { window.__homeReleaseHistory = () => resolve(result); });
     };
   });
-  await dialog.getByRole('tab', { name: 'Historia', exact: true }).click();
+  // The footer opens History and starts its first read. Install the gate
+  // before opening it so this case observes the uncached production read.
+  let dialog = await open(page, card, {initialTab:null});
   await page.waitForFunction(() => window.__homeHistoryReadStarted === true);
   await frame.evaluate(next => sessionStorage.setItem('vildaCurrentPatientId', next), ids.b);
   await expect(dialog).toHaveCount(0);
@@ -313,7 +315,8 @@ test('selected patient: late history, PRO revocation and lock dispose old patien
   await expect(dialog).toHaveAttribute('data-home-reminders-phase', 'error');
   await frame.evaluate(next => sessionStorage.setItem('vildaCurrentPatientId', next), ids.a);
   await expect(dialog).toHaveCount(0);
-  await frame.evaluate(original => { sessionStorage.setItem('vildaCurrentPatientId', original); window.VildaHomeRemindersRuntime.refresh(); }, ids.b);
+  await frame.evaluate(original => sessionStorage.setItem('vildaCurrentPatientId', original), ids.b);
+  await openPatientReminders(frame, ids.b);
   await expect(card).toBeVisible(); await expect(card.locator('.vhome-reminders-count')).toHaveText('1');
   dialog = await open(page, card);
   await chooseReminderAction(dialog, notes.bPast, 'Oznacz jako wykonane');
@@ -321,6 +324,9 @@ test('selected patient: late history, PRO revocation and lock dispose old patien
   await frame.evaluate(() => window.VildaProAccess.setPlan('free'));
   await expect(page.locator(OUTCOME)).toHaveCount(0); await expect(dialog).toHaveCount(0); await expect(card).toBeHidden();
   await frame.evaluate(() => window.VildaProAccess.setPlan('pro', '2099-12-31T23:59:59.000Z'));
+  const overview = frame.locator('#vhomePatientOverview');
+  await expect(frame.locator('#vhomeGabinetHeader')).toContainText('Beata');
+  await overview.getByRole('tab', {name:'Przypomnienia', exact:true}).click();
   await expect(card).toBeVisible(); dialog = await open(page, card);
   await chooseReminderAction(dialog, notes.bPast, 'Oznacz jako wykonane');
   await expect(page.locator(OUTCOME)).toBeVisible();

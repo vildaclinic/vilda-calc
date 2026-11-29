@@ -427,10 +427,21 @@
           });
           if (missing > 0) setViewportReserve(viewportReserve + missing);
           positions.forEach(function (position) {
-            position.element.scrollTop = position.top;
-            position.element.scrollLeft = position.left;
+            var owner = position.element;
+            if (owner.scrollTop === position.top && owner.scrollLeft === position.left) return;
+            if (typeof owner.scrollTo === 'function') {
+              owner.scrollTo({ left: position.left, top: position.top, behavior: 'instant' });
+            } else {
+              owner.scrollTop = position.top;
+              owner.scrollLeft = position.left;
+            }
           });
-          if (win && typeof win.scrollTo === 'function') win.scrollTo(scrollX, scrollY);
+          // The inline card scrolls the document, whose stylesheet enables smooth scrolling.
+          // Restore its position in the same layout, including when the shorter view clamped it.
+          if (win && typeof win.scrollTo === 'function' && (win.scrollX !== scrollX || win.scrollY !== scrollY)) {
+            if (doc.scrollingElement) win.scrollTo({ left: scrollX, top: scrollY, behavior: 'instant' });
+            else win.scrollTo(scrollX, scrollY);
+          }
         }
         update();
         revision = viewportRevision;

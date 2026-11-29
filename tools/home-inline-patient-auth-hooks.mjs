@@ -22,7 +22,6 @@ const bodyHooks = [
   ['function HomePatientOpenNote(options)', prelude + 'function HomePatientOpenNote(options)'],
   ['var SearchReturnToken=remSearchPatientReturn(', 'var SearchReturnToken=!HomeInline&&remSearchPatientReturn('],
   ['var GdTlo=!!(r&&r._syncRefresh', 'var GdTlo=!HomeInline&&!!(r&&r._syncRefresh'],
-  ['CareReadOwner===NavigationOwner&&remReadCurrent(NavigationOwner)&&NavigationCard&&NavigationCard.isConnected&&(!HomePatientRequested||HomePatientIsCurrent())})', 'CareReadOwner===NavigationOwner&&remReadCurrent(NavigationOwner)&&NavigationCard&&NavigationCard.isConnected&&(!HomePatientRequested||HomePatientIsCurrent())},HomeInline&&HomeInline.shell)'],
   ['if(!GdTlo)', 'if(!GdTlo&&!HomeInline)', 2],
   ['GdBilet=GdZacznijOdczyt()', 'GdBilet=HomeInline?(HomeInline.readSeq=(HomeInline.readSeq||0)+1):GdZacznijOdczyt()'],
   ['GdMoznaWyswietlic(GdBilet,HomePatientRequested&&GdTlo)', 'HomeMayDisplay(GdBilet)', 4],

@@ -18,13 +18,13 @@ import { expect, test } from '../support/test-czas.mjs';
 // wątku z Start. Teraz jedno przeliczenie na końcu, stan karty bez zmian.
 //
 // Strażnicy liczą wywołania, nie mierzą czasu. Dane wyłącznie FIKCYJNE.
+import { createFictionalAccount } from '../support/centile-live-fixture.mjs';
 import { wczytajHistorieGh } from '../support/gabinet-gh-wzrost.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { saveVisit } from '../support/visit-identity-fixture.mjs';
 
 test.use({ serviceWorkers: 'block' });
 
-const HASLO = 'E2e#SpozPetla!26';
 
 // Dziewczynka 12 l. 0 m., 150 cm. Pomiary ręczne przed terapią; punkty terapii GH co 6 mies.,
 // ostatni NA BIEŻĄCEJ WIZYCIE (wiek, wzrost i masa jak w formularzu).
@@ -37,23 +37,6 @@ const WARIANTY = [
   { nazwa: 'spadek masy (alert spożycia)', masa: 40, masyPunktow: [40, 43, 46, 49] },
 ];
 
-async function otworz(page) {
-  await page.addInitScript(() => {
-    try {
-      window.localStorage.setItem(
-        'vilda-terms-accepted-v1',
-        JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() }),
-      );
-    } catch (_) { /* brak storage — pomiń */ }
-  });
-  await page.goto('/index.html', { waitUntil: 'load' });
-  await page.waitForFunction(() => Boolean(window.VildaVault));
-  await page.evaluate(
-    async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }),
-    HASLO,
-  );
-  await page.reload({ waitUntil: 'load' });
-}
 
 const punktyGh = (wariant) => WIEK_PUNKTOW.map((m, k) => {
   const biezacy = k === WIEK_PUNKTOW.length - 1;
@@ -65,8 +48,14 @@ const punktyGh = (wariant) => WIEK_PUNKTOW.map((m, k) => {
 });
 
 async function policzPacjentke(page, wariant) {
-  return wczytajHistorieGh(page, { lastName: 'Probna', firstName: 'Dorota', sex: 'F', age: 12, ageMonths: 0,
-    height: 150, weight: wariant.masa }, RECZNE.map(([ageMonths, height, weight]) => ({ ageMonths, height, weight })), punktyGh(wariant));
+  const points = punktyGh(wariant);
+  const id = await wczytajHistorieGh(page, { lastName: 'Probna', firstName: 'Dorota', sex: 'F', age: 12, ageMonths: 0,
+    height: 150, weight: wariant.masa }, RECZNE.map(([ageMonths, height, weight]) => ({ ageMonths, height, weight })), points);
+  expect(await page.evaluate(() => window.ghTherapyPoints.map(point => point.id))).toEqual(points.map(point => point.id));
+  // The point at the current visit may already be represented by today's
+  // measurement; all four earlier therapy points must have a native mirror.
+  await expect.poll(() => page.locator('#advMeasurements .measure-row[data-gh-id]').count()).toBeGreaterThanOrEqual(points.length - 1);
+  return id;
 }
 
 // Tabela karty zaawansowanej: [miesiące, wzrost, masa, znacznik GH] w kolejności wierszy.
@@ -107,7 +96,7 @@ test.describe('„Odtwórz zapis” u pacjentki z punktem GH na bieżącej wizyc
       // Dotąd jedno „Odtwórz zapis” trwało tu kilkadziesiąt sekund — limit pozwala zmierzyć
       // czerwień na kodzie sprzed poprawki zamiast przerwać test w połowie pętli.
       test.setTimeout(240_000);
-      await otworz(page);
+      await createFictionalAccount(page);
       const pid = await policzPacjentke(page, wariant);
       const przedZapisem = await tabela(page);
       await saveVisit(page, page, pid);
@@ -164,7 +153,7 @@ test.describe('Monitor GH w DocPro buduje lustro punktów jednym przeliczeniem',
   // app.html robi to w tle przy każdym wczytaniu i odtworzeniu — na wspólnym wątku z Start.
   test('monitor GH w DocPro: odświeżenie monitora to jedno przeliczenie karty', async ({ page }) => {
     test.setTimeout(180_000);
-    await otworz(page);
+    await createFictionalAccount(page);
     await policzPacjentke(page, WARIANTY[0]);
     await page.goto('/docpro.html', { waitUntil: 'load' });
     await page.waitForFunction(() => typeof window.refreshGHTherapyMonitor === 'function', null, { timeout: 60000 });

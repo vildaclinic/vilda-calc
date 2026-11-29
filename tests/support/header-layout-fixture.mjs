@@ -26,7 +26,10 @@ export async function prepareLayoutRoute(page, shell, route, { waitForAccountRea
       && window.VildaAuthUI?.isBootReady() && document.getElementById('clcrWorkspace'));
   }
   const confirmation = owner.locator('#professionalConfirmBtn');
-  if (await confirmation.isVisible()) await confirmation.click();
+  if (route.route === 'docpro') {
+    await confirmation.click();
+    await expect(owner.locator('#professionalOverlay')).toBeHidden();
+  }
   const consent = page.locator('#consent-decline');
   if (await consent.isVisible()) await consent.click();
   await owner.evaluate(() => document.fonts.ready);
@@ -145,12 +148,16 @@ export async function expectReachableFooter(page, owner) {
   for (const link of await footer.locator('.site-footer__col a').all()) {
     await expect(link).toBeInViewport();
     await expect.poll(() => link.evaluate(node => {
+      // A deferred clinical section can grow after blur or resize. Reach the
+      // current bottom before checking the actual painted center of the link.
+      scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
       const r = node.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
-      const local = node.contains(document.elementFromPoint(x, y));
+      const localHit = document.elementFromPoint(x, y);
+      if (!node.contains(localHit)) return 'content: ' + (localHit?.id || localHit?.className || 'outside');
       const pane = window.frameElement;
-      if (!pane) return local;
-      const host = pane.getBoundingClientRect();
-      return local && parent.document.elementFromPoint(host.x + x, host.y + y) === pane;
-    }), { message: 'footer link is hit-testable in content and host above floating controls' }).toBe(true);
+      if (!pane) return 'link';
+      const host = pane.getBoundingClientRect(), hostHit = parent.document.elementFromPoint(host.x + x, host.y + y);
+      return hostHit === pane ? 'link' : 'shell: ' + (hostHit?.id || hostHit?.className || 'outside');
+    }), { message: 'footer link is hit-testable in content and host above floating controls' }).toBe('link');
   }
 }

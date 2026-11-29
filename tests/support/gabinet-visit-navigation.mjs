@@ -1,6 +1,10 @@
 import { expect } from '@playwright/test';
 import { visibleChromeMenu } from './chrome-menu-fixture.mjs';
 
+// Unlocking and restoring an encrypted chart can take over a minute on
+// mobile WebKit. Each caller's test budget still bounds the whole flow.
+const restoreTimeout = 90_000;
+
 export async function openAnonymousForm(frame) {
   const needsEntry = await frame.evaluate(() =>
     window.VildaHomeGabinet?.isAvailable() && !window.VildaHomeGabinet.isRapidIntake());
@@ -36,7 +40,7 @@ export async function openPatientOverview(frame, patientId, { beforeSelect, dire
   // for the visible source before the clinician selects another person.
   await source.waitForFunction(() => window.VildaSaveStatusIndicator.getCurrentDecision().ready &&
     !window.VildaDataImportExport.isMainSessionRestorePending() && !window.VildaDobAge?.restorePending() &&
-    !window.__vildaPersistRestoring, null, { timeout: 45000 });
+    !window.__vildaPersistRestoring, null, { timeout: restoreTimeout });
   await beforeSelect?.();
   await directory.locator(`.pt-row[data-patient-id="${patientId}"] .pt-row-open`).click();
   // Wait for the requested UUID even if a previous patient's heading remains
@@ -49,14 +53,14 @@ export async function openPatientOverview(frame, patientId, { beforeSelect, dire
       if (!visible('.vilda-patient-database') && visible('#vhomeGabinetHeader') &&
           win.sessionStorage.getItem('vildaCurrentPatientId') === id) return 'overview';
       return false;
-    }, patientId, { timeout: 45000 });
+    }, patientId, { timeout: restoreTimeout });
     if (await result.jsonValue() === 'overview') break;
     const guard = (await foreground()).getByRole('dialog', { name: /^Zapisać (wpisane dane|zmiany) przed wczytaniem/ });
     await guard.getByRole('button', { name: /^Odrzuć ((wpisane dane|dane|zmiany) i wczytaj|dane i obliczenie, wczytaj)/ }).click();
   }
   await frame.waitForFunction(id =>
     !!document.querySelector('#vhomePatientOverview > .vilda-auth-card')?.getClientRects().length &&
-    sessionStorage.getItem('vildaCurrentPatientId') === id, patientId);
+    sessionStorage.getItem('vildaCurrentPatientId') === id, patientId, { timeout: restoreTimeout });
   // The patient heading appears before the native restore and its saved
   // reference finish. The unsaved-data guard must be ready for the next action.
   await frame.waitForFunction(() =>
@@ -80,15 +84,31 @@ export async function openVisitAnalysis(frame, choice, visitId) {
   if (choice === 'new') {
     await header.getByRole('button', { name: 'Nowa wizyta', exact: true }).click();
   } else if (choice === 'restore') {
-    await header.getByRole('tab', { name: 'Historia wizyt', exact: true }).click();
-    const history = frame.locator('#vhomeVisitHistory');
-    await history.getByRole('button', { name: 'Lista', exact: true }).click();
-    const visits = history.locator('.vhs-list button[data-visit-id]');
-    // The list is ordered newest first, even when several visits share a date.
-    const selected = visitId ? visits.and(history.locator(`[data-visit-id="${visitId}"]`)) : visits.first();
-    selectedVisitId = await selected.getAttribute('data-visit-id');
-    await selected.click();
-    await frame.locator('#vhomeVisitDetail').getByRole('button', { name: 'Edytuj wizytę', exact: true }).click();
+    // The directory normally opens the latest saved visit read-only. Its
+    // versioned Edit action avoids rendering the same visit twice. An
+    // explicitly requested historical visit must still be selected by UUID.
+    const displayedLatest = !visitId && await frame.evaluate(async id => {
+      const displayed = window.VildaHomeEncounter.state(id);
+      if (displayed.mode !== 'browse' || !displayed.snapshotId) return null;
+      const [latest] = await window.VildaVault.getPatientVisits(id);
+      return latest?.patientId === id && latest.visitId === displayed.visitId &&
+        latest.snapshotId === displayed.snapshotId ? displayed.visitId : null;
+    }, patientId);
+    if (displayedLatest) {
+      selectedVisitId = displayedLatest;
+      await header.getByRole('button', { name: 'Opcje', exact: true }).click();
+      await header.locator('[data-edit-visit]').click();
+    } else {
+      await header.getByRole('tab', { name: 'Historia wizyt', exact: true }).click();
+      const history = frame.locator('#vhomeVisitHistory');
+      await history.getByRole('button', { name: 'Lista', exact: true }).click();
+      const visits = history.locator('.vhs-list button[data-visit-id]');
+      // The list is ordered newest first, even when several visits share a date.
+      const selected = visitId ? visits.and(history.locator(`[data-visit-id="${visitId}"]`)) : visits.first();
+      selectedVisitId = await selected.getAttribute('data-visit-id');
+      await selected.click();
+      await frame.locator('#vhomeVisitDetail').getByRole('button', { name: 'Edytuj wizytę', exact: true }).click();
+    }
   } else {
     throw new Error('Nieznany sposób otwarcia wizyty: ' + choice);
   }
@@ -100,15 +120,18 @@ export async function openVisitAnalysis(frame, choice, visitId) {
     return !encounter.busy && encounter.mode === mode && encounter.visitId &&
       (!visitId || encounter.visitId === visitId) ? 'analysis' : false;
   };
-  if (await (await frame.waitForFunction(ready, requested, { timeout: 45000 })).jsonValue() === 'guard') {
-    const guard = frame.getByRole('dialog', { name: 'Zapisać zmiany w otwartej wizycie?' });
-    const snapshots = () => frame.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots, patientId);
-    const before = await snapshots();
-    await guard.getByRole('button', { name: 'Odrzuć zmiany i przejdź dalej', exact: true }).click();
-    await expect(guard).toBeHidden();
-    await frame.waitForFunction(ready, requested, { timeout: 45000 });
-    expect(await snapshots()).toEqual(before);
+  const snapshots = () => frame.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots, patientId);
+  let beforeDiscard;
+  while (await (await frame.waitForFunction(ready, requested, { timeout: restoreTimeout })).jsonValue() === 'guard') {
+    // The native form and the open visit can each require a decision.
+    // Observe both prompts and verify that discarding never saved a revision.
+    const guard = frame.getByRole('dialog', { name: /^Zapisać (zmiany w otwartej wizycie|(?:wpisane dane|zmiany) przed wczytaniem)\?$/ });
+    const presented = await guard.elementHandle();
+    beforeDiscard ??= await snapshots();
+    await guard.getByRole('button', { name: /^Odrzuć (zmiany i przejdź dalej|(?:wpisane dane|dane|zmiany) i wczytaj|dane i obliczenie, wczytaj)$/ }).click();
+    await presented.waitForElementState('hidden');
   }
+  if (beforeDiscard) expect(await snapshots()).toEqual(beforeDiscard);
   await header.getByRole('tab', { name: 'Analiza', exact: true }).click();
   await expect(header.getByRole('tab', { name: 'Analiza', exact: true })).toHaveAttribute('aria-selected', 'true');
   // Analysis is painted before the native DOB and measurement pairing have
@@ -119,12 +142,24 @@ export async function openVisitAnalysis(frame, choice, visitId) {
     !window.__vildaPersistRestoring && !window.__vildaLustroWpis, patientId);
 }
 
-// A fresh Start presents the restored patient in Overview. Opening this tab
-// reveals the resumed visit without applying its saved payload over a draft.
-export async function showResumedVisitAnalysis(frame) {
+// A resumed draft opens in Overview. A completed saved encounter can instead
+// return to the launcher. Only a caller editing confirmed saved data may
+// explicitly reopen that same patient's visit from the directory.
+export async function showResumedVisitAnalysis(frame, savedChoice) {
   if (await frame.locator('#weight').isVisible()) return;
   const tab = frame.locator('#vhomeGabinetHeader').getByRole('tab', { name: 'Analiza', exact: true });
-  await tab.click();
-  await expect(tab).toHaveAttribute('aria-selected', 'true');
+  const landing = frame.locator('#vhomeGabinetStart [data-entry="office"]');
+  if (savedChoice) await expect(tab.or(landing).filter({ visible: true })).toBeVisible();
+  if (savedChoice && await landing.isVisible()) {
+    const state = await frame.evaluate(() => ({ id: sessionStorage.getItem('vildaCurrentPatientId'),
+      decision: window.VildaSaveStatusIndicator.getCurrentDecision() }));
+    expect(state.id).toBeTruthy();
+    expect(state.decision).toMatchObject({ ready: true, state: 'saved' });
+    await openPatientOverview(frame, state.id);
+    await openVisitAnalysis(frame, savedChoice);
+  } else {
+    await tab.click();
+    await expect(tab).toHaveAttribute('aria-selected', 'true');
+  }
   await expect(frame.locator('#weight')).toBeVisible();
 }

@@ -82,10 +82,8 @@ export async function choose(page, raw = '0.4') {
 export async function start(page, { width = 1440, origin = '', offline = false } = {}) {
   await page.setViewportSize({ width, height: 1000 });
   await initializeStorage(page);
-  if (!offline) await page.route('**/*', route => {
-    const url = new URL(route.request().url());
-    return url.hostname === '127.0.0.1' || /^(data|blob):$/.test(url.protocol) ? route.continue() : route.abort();
-  });
+  if (!offline) await page.route(url => url.hostname !== '127.0.0.1' && !/^(data|blob):$/.test(url.protocol),
+    route => route.abort());
   await page.goto(`${origin}/przelicznik-jednostek.html`, { waitUntil: 'load' });
   await ready(page);
   await page.evaluate(() => window.VildaSession.ensureAuthLoaded());

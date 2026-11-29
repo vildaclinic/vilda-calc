@@ -1,4 +1,4 @@
-import { otworzBadaniaGabinetu } from '../support/oczekujacy-wynik-karta.mjs';
+import { czekajNaWynikOczekujacy, otworzBadaniaGabinetu } from '../support/oczekujacy-wynik-karta.mjs';
 import { expect, test } from '@playwright/test';
 import { createFictionalVault, loadPatient } from '../support/centile-live-fixture.mjs';
 
@@ -53,6 +53,7 @@ test('telefon: oczekujący wynik w Badaniach, okno „Opisz wynik”, pasek i zn
   // Jednostki lab.: pasek, znacznik w oknie przypięcia, komunikat po zamknięciu.
   await wiersz.locator('a.vilda-lab-hist-pending-enter').tap();
   await expect(page).toHaveURL(/\/przelicznik-jednostek\.html\?oczekujacy=/);
+  await czekajNaWynikOczekujacy(page, fixture.ids.b);
   const pasek = page.locator('#labPendingStrip');
   await expect(pasek.locator('.lab-pending-title')).toHaveText('Oczekujący wynik: Wynik: Biopsja tarczycy (BACC) · termin 01.12.26');
   expect(await wEkranie(pasek)).toBe(true);

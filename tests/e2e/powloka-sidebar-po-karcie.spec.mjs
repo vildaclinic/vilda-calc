@@ -153,28 +153,41 @@ previousHome('PR 1: powłoka: sidebar wraca po wejściu w kartę pacjenta z peł
 
 
 test('Gabinet: menu powłoki działa po przejściu z dzwonka na kartę pacjenta i stronę główną', async ({ page }) => {
-  const { frame, ids } = await createFictionalVault(page, { shell: true });
+  test.setTimeout(180_000);
+  const { frame, ids } = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true });
   await frame.evaluate(async id => {
     const now = new Date();
     const local = new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
     await window.VildaVault.savePatientNote({ patientId: id, title: 'Kontrola po wypisie', category: 'followup', dueDateISO: local });
   }, ids.a);
+  await frame.evaluate(() => window.VildaDataImportExport.whenInitialMainSessionRestoreSettled());
+  await frame.waitForFunction(() => window.VildaSaveStatusIndicator.getCurrentDecision().ready);
+  const records = () => frame.evaluate(async ids => Promise.all(ids.map(id => window.VildaVault.getPatient(id))), Object.values(ids));
+  const before = await records();
   await page.evaluate(() => { window.__fictionalShellBeforeReminder = true; });
   const dialog = await openReminders(page);
-  await dialog.getByText('Kontrola po wypisie', {exact:true}).click();
+  await dialog.locator('.vilda-reminders-row').filter({hasText:'Kontrola po wypisie'}).click();
   await expect.poll(() => widokPowloki(page)).toMatchObject({
     sidebarZablokowany: true, remindersOpen: true, natywnyModal: true, frameNakladki: 0,
   });
   await dialog.getByRole('button', { name: /[Oo]twórz Kartę pacjenta/ }).click();
   await expect(dialog).toHaveCount(0);
   const card = frame.locator('#vhomePatientOverview .vhome-native-patient-card');
-  await expect(card).toHaveAttribute('data-home-patient-id', ids.a, {timeout:30000});
+  const guard = frame.locator('.vug-backdrop');
+  await expect(frame.locator('#vhomePatientOverview').or(guard).filter({visible:true})).toBeVisible({timeout:90000});
+  if (await guard.isVisible()) {
+    await guard.getByRole('button', {name:/^Odrzuć .* i wczytaj/}).click();
+  }
+  await expect(card).toHaveAttribute('data-home-patient-id', ids.a, {timeout:90000});
   await expect(frame.locator('#vhomeGabinetHeader')).toContainText('Antoni');
   await expect.poll(() => widokPowloki(page)).toMatchObject({
     sidebarWidoczny: true, sidebarZablokowany: false, paneAuthOpen: false, remindersOpen: false,
     frameRemindersOpen: false, frameNakladki: 0, nakladki: 0, natywnyModal: false,
   });
-  await page.locator('aside.sidebar a[href="index.html"]').click();
+  await frame.locator('#vhomeGabinetHeader').getByRole('button', {name:/wróć do.*gabinet/i}).click();
+  const home = frame.getByRole('button', {name:'Ekran startowy', exact:true});
+  if (await home.isVisible()) await home.click();
   await expect(frame.locator('#vhomeGabinetStart [data-entry="office"]')).toBeVisible();
   expect(await page.evaluate(() => window.__fictionalShellBeforeReminder)).toBe(true);
+  expect(await records()).toEqual(before);
 });

@@ -28,7 +28,7 @@ import { expect } from '@playwright/test';
 export async function wybierzZakladkeKarty(page, key) {
   const lista = page.locator('#vhomePatientOverview select.vhome-b1-mobile-select:visible');
   const zakladka = page.locator(`.vilda-patient-tab[data-tab="${key}"]:visible`);
-  await expect(lista.or(zakladka).first()).toBeVisible();
+  await expect(lista.or(zakladka).first()).toBeVisible({ timeout: 30_000 });
   if (await lista.isVisible()) await lista.selectOption(key);
   else await zakladka.click();
 }

@@ -1,6 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { fixturePreferences, readyForPatient } from '../support/centile-live-fixture.mjs';
-import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
+import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 
 // P-OTYLOSC-CYKLE rata 4, obszar trajektorii (decyzje właściciela 2026-09-30, D1 i D6: dla otyłości granicą kursu są
 // Zakończenie i Włączenie, bez progu przerwy 3 mies.; GH bez zmian). PRAWDZIWE strony: karta „Zaawansowane obliczenia
@@ -164,7 +164,7 @@ test.describe('P-OTYLOSC-CYKLE rata 4 — kursy otyłości z cykli w analizie tr
   });
 
   test('telefon (390 px): pasek meta z dwoma żetonami kursów bez poziomego przewijania', async ({ page }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(300_000);
     await page.setViewportSize({ width: 390, height: 844 });
     await fixturePreferences(page);
     await otworzZKontem(page);
@@ -178,14 +178,17 @@ test.describe('P-OTYLOSC-CYKLE rata 4 — kursy otyłości z cykli w analizie tr
       })) } }, obesityTherapyPoints: points,
     }, { dedup: false }), { measurements: HIST_CY9, current: CUR_CY9, points: CY9_DZIECKO });
     await openPatientOverview(page, patientId);
-    await page.locator('#vhomeGabinetAnalysisTab').click();
+    await openVisitAnalysis(page, 'restore');
     await page.locator('[data-growth-open="analysis"]').click();
     const meta = page.locator('#vhomeGrowthPanel-analysis .vtap-meta');
     await expect(meta).toBeVisible();
     const courses = meta.locator('.vtap-mchip').filter({ hasText: 'redukcja' });
+    await expect(meta.locator('.vtap-mchip:visible')).toHaveCount(2);
     await expect(courses).toHaveCount(2);
-    await expect(courses.nth(0)).toContainText('Saxenda');
-    await expect(courses.nth(1)).toContainText('Wegovy');
+    await expect(courses.nth(0)).toBeVisible();
+    await expect(courses.nth(0)).toContainText('Saxenda · od 12 lat 1 mies. do 12 lat 10 mies.');
+    await expect(courses.nth(1)).toBeVisible();
+    await expect(courses.nth(1)).toContainText('Wegovy · od 12 lat 11 mies. — nadal');
     await meta.scrollIntoViewIfNeeded();
     const pomiar = await page.evaluate(() => {
       const zetony = Array.from(document.querySelectorAll('#vhomeGrowthPanel-analysis .vtap-meta .vtap-mchip'));

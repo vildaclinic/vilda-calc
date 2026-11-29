@@ -1,14 +1,11 @@
 import { expect, test as base } from '@playwright/test';
 import { createFictionalVault, shellFrame } from '../support/centile-live-fixture.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
-import { homeRolloutServer } from '../support/home-rollout-server.mjs';
+import { withHomeDeployment } from '../support/home-rollout-server.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 
 const test = base.extend({
-  deployment: async ({ browserName }, use) => {
-    const site = await homeRolloutServer('/', browserName);
-    try { await use(site); } finally { await site.close(); }
-  },
+  deployment: withHomeDeployment,
   baseURL: async ({ deployment }, use) => use(deployment.url),
 });
 

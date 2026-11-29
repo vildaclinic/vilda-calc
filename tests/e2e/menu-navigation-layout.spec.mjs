@@ -169,6 +169,10 @@ for (const profile of [
       const menu = page.locator(`${DRAWER} .chrome-drawer-body`);
       await expect(page.locator(DRAWER)).toHaveAttribute('aria-hidden', 'false');
       await expect(page.locator(`${DRAWER} .chrome-drawer-panel`)).toHaveCSS('transform', 'none');
+      // Choosing the patient in the same drawer may have scrolled its body.
+      // Measure both ends of the round trip from the same visible top.
+      await menu.evaluate(node => { node.scrollTop = 0; });
+      await expect.poll(() => menu.evaluate(node => node.scrollTop)).toBe(0);
       const baseline = await geometry(menu);
       const toggle = await expandCalculators(menu, true);
       await expect(toggle).toBeFocused();

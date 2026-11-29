@@ -93,7 +93,7 @@ test('native home reminders retain card geometry, top-shell actions, history, re
   }, ids.a);
   expect(await frame.evaluate(async patientId => (await window.VildaVault.listPatientNotesForPatient(patientId)).length, ids.b)).toBe(0);
   const card = frame.locator(CARD);
-  await expect(card).toBeVisible();
+  await expect(card).toBeVisible({timeout:30_000});
   await expect(card).toHaveAttribute('data-home-reminders-phase', 'ready', {timeout:30_000});
   expect(await frame.evaluate(() => document.querySelector('#vhomePatientRemindersSlot #remindersInline') === window.__homeRemindersOriginalHost)).toBe(true);
   await expect(card.locator('.vhome-reminders-entry')).toHaveCount(3);
@@ -123,7 +123,12 @@ test('native home reminders retain card geometry, top-shell actions, history, re
   await page.screenshot({ path: test.info().outputPath('home-reminders-foundation-desktop-dialog.png') });
   const first = await openReminderDetail(dialog, seeded.active[0]);
   await expect(first.getByRole('button', { name: 'Oznacz jako wykonane', exact: true })).toBeVisible();
-  await first.getByRole('button', { name: '← Lista spraw', exact: true }).click();
+  // The focused patient detail has its own close action. Reopen the list
+  // from the patient's card before exercising the independent Add action.
+  await dialog.getByRole('button', {name:'Zamknij Przypomnienia', exact:true}).click();
+  await expect(dialog).toBeHidden();
+  await card.getByRole('button', {name:'Historia przypomnień', exact:true}).click();
+  await dialog.getByRole('tab', {name:'Do wykonania', exact:true}).click();
 
   // The actual native add form must remain visible, with its original cancel.
   await dialog.getByRole('button', { name: 'Dodaj przypomnienie', exact: true }).click();

@@ -105,6 +105,7 @@ for (const { route, shell } of [
   { route: 'start', shell: true }, { route: 'docpro', shell: true },
 ]) {
   test(`${shell ? 'SPA' : 'samodzielnie'} ${route}: podgląd zatwierdza wzrost i wagę dopiero po blur lub Enter`, async ({ page }) => {
+    test.slow(true, 'Każda wpisana cyfra przechodzi osobny odczyt zaszyfrowanej historii oraz sprawdzenie renderera.');
     const { owner, ids } = await openMeasurement(page, route, shell);
     const height = owner.locator('#height'), weight = owner.locator('#weight');
     await settleDraft(page, owner, null, null);

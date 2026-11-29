@@ -1,3 +1,4 @@
+import { showRestoredAnalysis } from '../support/gabinet-patient-fixture.mjs';
 import { expect, test } from '@playwright/test';
 import { createFictionalVault, fictionalPatient, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 
@@ -228,6 +229,7 @@ for (const route of ['start', 'docpro']) {
       await page.evaluate(() => sessionStorage.setItem('__e2eHoldComparison', 'true'));
       await page.reload({ waitUntil: 'load' });
       const owner = shell ? await shellFrame(page, route === 'start' ? 'Start' : 'DocPro') : page;
+      if (route === 'start') await showRestoredAnalysis(owner);
       await owner.waitForFunction(() => window.__e2eComparisonWaiting);
       await expect.poll(() => owner.evaluate(() => window.VildaCentileLivePanel?.getState()), { timeout: 30_000 })
         .toMatchObject({ status: 'ready', eligible: true, patientId: id, presentation: 'dedicated' });

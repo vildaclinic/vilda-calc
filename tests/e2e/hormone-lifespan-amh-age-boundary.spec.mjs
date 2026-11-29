@@ -121,10 +121,7 @@ for (const width of [1440, 320]) {
 
 async function openForm(page, width) {
   await page.setViewportSize({ width, height: 1000 });
-  await page.route('**/*', route => {
-    const url = new URL(route.request().url());
-    return url.hostname === '127.0.0.1' || /^(data|blob):$/.test(url.protocol) ? route.continue() : route.abort();
-  });
+  await page.route(url => url.hostname !== '127.0.0.1' && !/^(data|blob):$/.test(url.protocol), route => route.abort());
   await page.addInitScript(() => {
     localStorage.setItem('vilda-terms-accepted-v1', JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() }));
     const d = new Date();
@@ -157,6 +154,7 @@ async function openForm(page, width) {
 
 for (const width of [1440, 320]) {
   test(`the real AMH form retains eleven completed months and excludes the first birthday at ${width}px`, async ({ page }) => {
+    test.setTimeout(120_000);
     await openForm(page, width);
     const originalShared = await page.evaluate(() => window.VildaPersistence.readShared());
     for (const [sex, profile] of [['F', sourceIds.female], ['M', sourceIds.male]]) {

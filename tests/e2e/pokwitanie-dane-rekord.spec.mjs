@@ -1,5 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
-import { czekajNaSekcjePayloadu, czekajNaWersjeRekordu } from '../support/sejf-czekanie.mjs';
+import { createFictionalAccount } from '../support/centile-live-fixture.mjs';
 
 // GROWTH-PUB-REC — wiek startu pokwitania i wiek menarche jako dane rekordu pacjenta.
 //
@@ -61,8 +61,15 @@ async function otworzEdycje(page, patientId) {
 
 const sekcjaRekordu = (page, patientId) => page.evaluate(async (id) => {
   const rekord = await window.VildaVault.getPatient(id);
-  return rekord.snapshots[0].payload.puberty || null;
+  return rekord.profile.data.puberty || null;
 }, patientId);
+
+const zapisaneWizyty = (page, patientId) => page.evaluate(async id =>
+  (await window.VildaVault.getPatient(id)).snapshots, patientId);
+
+async function czekajNaWywiad(page, patientId) {
+  await expect.poll(() => sekcjaRekordu(page, patientId), { timeout: 15000 }).not.toBeNull();
+}
 
 test.describe('Dwie liczby wchodzą do rekordu i z niego wracają', () => {
   test('zapis, ponowne otwarcie i odczyt z rekordu', async ({ page }) => {
@@ -73,7 +80,7 @@ test.describe('Dwie liczby wchodzą do rekordu i z niego wracają', () => {
     await page.getByPlaceholder('lata, np. 11,5').fill('9,8');
     await page.getByPlaceholder('lata, np. 12,5').fill('12,25');
     await page.getByRole('button', { name: 'Zapisz zmiany' }).click();
-    await czekajNaSekcjePayloadu(page, patientId, 'puberty');
+    await czekajNaWywiad(page, patientId);
 
     expect(await sekcjaRekordu(page, patientId), 'liczby w rekordzie, nie tylko na ekranie')
       .toEqual({ onsetAgeYears: 9.8, menarcheAgeYears: 12.25 });
@@ -99,7 +106,7 @@ test.describe('Dwie liczby wchodzą do rekordu i z niego wracają', () => {
     await page.getByPlaceholder('lata, np. 12,5').fill('10,5');
     await page.getByPlaceholder('cm, np. 152,5').fill('147,3');
     await page.getByRole('button', { name: 'Zapisz zmiany' }).click();
-    await czekajNaSekcjePayloadu(page, patientId, 'puberty');
+    await czekajNaWywiad(page, patientId);
     expect(await sekcjaRekordu(page, patientId)).toEqual({ menarcheAgeYears: 10.5, heightAtMenarcheCm: 147.3 });
 
     await otworzEdycje(page, patientId);
@@ -123,7 +130,7 @@ test.describe('Dwie liczby wchodzą do rekordu i z niego wracają', () => {
 
     await page.getByPlaceholder('lata, np. 13,0').fill('12,5');
     await page.getByRole('button', { name: 'Zapisz zmiany' }).click();
-    await czekajNaSekcjePayloadu(page, patientId, 'puberty');
+    await czekajNaWywiad(page, patientId);
     expect(await sekcjaRekordu(page, patientId)).toEqual({ menarcheAgeYears: 10.5, boneAgeAtMenarcheYears: 12.5 });
 
     await otworzEdycje(page, patientId);
@@ -149,7 +156,7 @@ test.describe('Dwie liczby wchodzą do rekordu i z niego wracają', () => {
 
     await page.getByPlaceholder('lata, np. 11,0').fill('');
     await page.getByRole('button', { name: 'Zapisz zmiany' }).click();
-    await czekajNaSekcjePayloadu(page, patientId, 'puberty');
+    await czekajNaWywiad(page, patientId);
     expect(await sekcjaRekordu(page, patientId)).toEqual({ gnrhaStatus: 'w-trakcie', gnrhaStartAgeYears: 7.5 });
 
     await otworzEdycje(page, patientId);
@@ -163,17 +170,20 @@ test.describe('Dwie liczby wchodzą do rekordu i z niego wracają', () => {
     await otworzEdycje(page, patientId);
     await page.getByPlaceholder('lata, np. 12,5').fill('13');
     await page.getByRole('button', { name: 'Zapisz zmiany' }).click();
-    await czekajNaSekcjePayloadu(page, patientId, 'puberty');
+    await czekajNaWywiad(page, patientId);
     expect(await sekcjaRekordu(page, patientId)).toEqual({ menarcheAgeYears: 13 });
   });
 
   test('kontrola negatywna: pusta sekcja nie tworzy się w rekordzie', async ({ page }) => {
     await otworzZKontem(page);
     const patientId = await zalozPacjentke(page);
+    const wizyty = await zapisaneWizyty(page, patientId);
     await otworzEdycje(page, patientId);
-    await page.getByRole('button', { name: 'Zapisz zmiany' }).click();
-    await czekajNaWersjeRekordu(page, patientId, 2);
+    const zapisz = page.getByRole('button', { name: 'Zapisz zmiany', exact: true });
+    await zapisz.click();
+    await expect(zapisz).toBeHidden();
     expect(await sekcjaRekordu(page, patientId)).toBeNull();
+    expect(await zapisaneWizyty(page, patientId)).toEqual(wizyty);
   });
 });
 
@@ -205,24 +215,22 @@ test.describe('Błędny wpis zatrzymuje zapis z nazwanym powodem', () => {
 
 test.describe('Rekord przeżywa zapis z kalkulatora', () => {
   test('„Zapisz" z formularza nie gubi sekcji, której formularz nie pokazuje', async ({ page }) => {
-    await otworzZKontem(page);
+    await createFictionalAccount(page, { pro: true });
     const patientId = await zalozPacjentke(page);
+    const wizyty = await zapisaneWizyty(page, patientId);
     await otworzEdycje(page, patientId);
     await page.getByPlaceholder('lata, np. 11,5').fill('9,8');
     await page.getByRole('button', { name: 'Zapisz zmiany' }).click();
-    await czekajNaSekcjePayloadu(page, patientId, 'puberty');
+    await czekajNaWywiad(page, patientId);
 
-    // Kalkulator buduje snapshot wyłącznie z kolektora — bez przeniesienia sekcja
-    // zniknęłaby z najnowszej wersji rekordu przy pierwszym zapisie.
-    const zebrane = await page.evaluate(async (id) => {
-      const rekord = await window.VildaVault.getPatient(id);
-      window.vildaPubertyData = null;
-      const api = window.vildaDataImportExport || window;
-      if (typeof api.applyLoadedData === 'function') api.applyLoadedData(rekord.snapshots[0].payload);
-      const zebrany = typeof window.collectUserData === 'function' ? window.collectUserData() : null;
-      return zebrany ? zebrany.puberty : 'brak kolektora';
-    }, patientId);
-
+    // Nowy pomiar dziedziczy wywiad z bieżącej kartoteki. Otwarta ponownie
+    // zapisana wizyta nadal opisuje stan sprzed tej korekty.
+    await expect(page.getByRole('button', { name: 'Zapisz zmiany', exact: true })).toBeHidden();
+    const opened = await page.evaluate(id => window.VildaHomeGabinet.openPatient(id, {intent:'new'}), patientId);
+    expect(opened).toBe(true);
+    expect(await page.evaluate(id => window.VildaHomeEncounter.state(id).mode, patientId)).toBe('new');
+    const zebrane = await page.evaluate(() => window.collectUserData().puberty);
+    expect(await zapisaneWizyty(page, patientId)).toEqual(wizyty);
     expect(zebrane).toEqual({ onsetAgeYears: 9.8 });
   });
 });

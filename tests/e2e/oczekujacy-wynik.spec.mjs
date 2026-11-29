@@ -1,4 +1,4 @@
-import { otworzBadaniaGabinetu } from '../support/oczekujacy-wynik-karta.mjs';
+import { czekajNaWynikOczekujacy, otworzBadaniaGabinetu } from '../support/oczekujacy-wynik-karta.mjs';
 import { expect, test } from '@playwright/test';
 import { createFictionalVault, loadPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 
@@ -46,7 +46,7 @@ async function wpiszBadanie(lab, id, nazwa, jednostka, wartosc) {
 }
 
 for (const shell of [true, false]) {
-  test(`${shell ? 'powłoka' : 'samodzielnie'}: „Wpisz wynik →” → Jednostki lab. z wpisem → przypięcie zamyka oczekujący wynik → „Cofnij zamknięcie”`, async ({ page }) => {
+  test(`${shell ? 'powłoka' : 'samodzielnie'}: „Wpisz wynik” → Jednostki lab. z wpisem → przypięcie zamyka oczekujący wynik → „Cofnij zamknięcie”`, async ({ page }) => {
     const fixture = await createFictionalVault(page, { shell });
     const start = fixture.frame;
     const id = await zalozOczekujacy(start, fixture.ids.b, 'Kontrola TSH');
@@ -62,6 +62,7 @@ for (const shell of [true, false]) {
 
     await wiersz.locator('a.vilda-lab-hist-pending-enter').click();
     const lab = await przelicznik(page, shell);
+    await czekajNaWynikOczekujacy(lab, fixture.ids.b);
 
     // Pasek pod tytułem karty: który wpis jest podpięty i co się z nim stanie.
     const pasek = lab.locator('#labPendingStrip');

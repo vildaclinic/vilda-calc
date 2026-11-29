@@ -1,6 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { createFictionalVault, loadPatient, readyForPatient, shellFrame, clinicalFingerprint, fictionalPatient } from '../support/centile-live-fixture.mjs';
-import { openAnonymousForm } from '../support/gabinet-visit-navigation.mjs';
+import { openAnonymousForm, openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
 import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { performance } from 'node:perf_hooks';
 export { fictionalPatient, fixturePreferences, createFictionalVault, loadPatient, readyForPatient, shellFrame, clinicalFingerprint } from '../support/centile-live-fixture.mjs';
@@ -405,49 +405,58 @@ test('SPA: Start i DocPro przenoszą tę samą kartę do host fullscreen, zachow
   await expect(docpro.locator(CARD)).toHaveCount(0);
 });
 
-test('pending pacjent i blokada odrzucają spóźniony odczyt prawdziwego rekordu sejfu', async ({ page }) => {
-  test.setTimeout(150_000);
-  await page.setViewportSize({ width: 1536, height: 1120 });
-  const { frame, ids } = await createFictionalVault(page);
-  await loadPatient(frame, ids.a);
-  await readyPanel(frame, ids.a);
-  await frame.evaluate(patientId => {
-    const getPatient = window.VildaVault.getPatient;
-    window.__siatkaReadHeld = false;
-    window.__siatkaReleaseRead = null;
-    window.__siatkaE2eTexts = [];
-    window.VildaVault.getPatient = async function (...args) {
-      const record = await getPatient.apply(this, args);
-      if (args[0] === patientId && sessionStorage.getItem('vildaCurrentPatientId') === patientId
-        && sessionStorage.getItem('vildaLoadChoiceV1') === 'new') {
-        window.__siatkaReadHeld = true;
-        await new Promise(resolve => { window.__siatkaReleaseRead = resolve; });
-      }
-      return record;
-    };
-    window.__siatkaRestoreVaultMethod = () => { window.VildaVault.getPatient = getPatient; };
-  }, ids.b);
-  await frame.evaluate(patientId => window.VildaAuthUI.showPatientCard(patientId, record => {
-    if (record) window.applyLoadedData(record);
-  }, null), ids.b);
-  await expect.poll(() => page.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().ready)).toBe(true);
-  await page.getByRole('button', { name: 'Wczytaj tego pacjenta' }).click();
-  const choices = page.locator('#vildaLoadChoiceModal');
-  const guard = page.getByRole('dialog', { name: /^Zapisać (wpisane dane|zmiany) przed wczytaniem\?$/ });
-  await expect(choices.or(guard)).toBeVisible();
-  if (await guard.isVisible()) await guard.getByRole('button', { name: /^Odrzuć (dane|zmiany) i wczytaj$/ }).click();
-  await expect(choices).toBeVisible();
-  await expect(page.locator(CARD)).toHaveCount(0);
-  expect((await frame.evaluate(() => window.VildaCentileLivePanel.getState())).eligible).toBe(false);
-  await page.locator('#vildaLcmNew').click();
-  await frame.waitForFunction(() => window.__siatkaReadHeld && typeof window.__siatkaReleaseRead === 'function');
-  await frame.evaluate(() => window.VildaVault.lock());
-  await frame.evaluate(() => {
-    window.__siatkaRestoreVaultMethod();
-    window.__siatkaReleaseRead();
+for (const [release, verify] of [['Gabinet', test], ['Poprzedni formularz', previousFormTest]]) {
+  verify(release + ': pending pacjent i blokada odrzucają spóźniony odczyt prawdziwego rekordu sejfu', async ({ page }) => {
+    test.setTimeout(150_000);
+    await page.setViewportSize({ width: 1536, height: 1120 });
+    const { frame, ids } = await createFictionalVault(page);
+    await loadPatient(frame, ids.a);
+    await readyPanel(frame, ids.a);
+    await frame.evaluate(patientId => {
+      const getPatient = window.VildaVault.getPatient;
+      window.__siatkaReadHeld = false;
+      window.__siatkaReleaseRead = null;
+      window.__siatkaE2eTexts = [];
+      window.VildaVault.getPatient = async function (...args) {
+        const record = await getPatient.apply(this, args);
+        if (args[0] === patientId && sessionStorage.getItem('vildaCurrentPatientId') === patientId
+          && sessionStorage.getItem('vildaLoadChoiceV1') === 'new') {
+          window.__siatkaReadHeld = true;
+          await new Promise(resolve => { window.__siatkaReleaseRead = resolve; });
+        }
+        return record;
+      };
+      window.__siatkaRestoreVaultMethod = () => { window.VildaVault.getPatient = getPatient; };
+    }, ids.b);
+    if (release === 'Gabinet') {
+      await openPatientOverview(frame, ids.b);
+      await expect(page.locator(CARD)).toHaveCount(0);
+      expect((await frame.evaluate(() => window.VildaCentileLivePanel.getState())).eligible).toBe(false);
+      await frame.locator('#vhomeGabinetHeader').getByRole('button', {name:'Nowa wizyta', exact:true}).click();
+    } else {
+      await frame.evaluate(patientId => window.VildaAuthUI.showPatientCard(patientId, record => {
+        if (record) window.applyLoadedData(record);
+      }, null), ids.b);
+      await expect.poll(() => page.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().ready)).toBe(true);
+      await page.getByRole('button', { name: 'Wczytaj tego pacjenta' }).click();
+      const choices = page.locator('#vildaLoadChoiceModal');
+      const guard = page.getByRole('dialog', { name: /^Zapisać (wpisane dane|zmiany) przed wczytaniem\?$/ });
+      await expect(choices.or(guard)).toBeVisible();
+      if (await guard.isVisible()) await guard.getByRole('button', { name: /^Odrzuć (dane|zmiany) i wczytaj$/ }).click();
+      await expect(choices).toBeVisible();
+      await expect(page.locator(CARD)).toHaveCount(0);
+      expect((await frame.evaluate(() => window.VildaCentileLivePanel.getState())).eligible).toBe(false);
+      await page.locator('#vildaLcmNew').click();
+    }
+    await frame.waitForFunction(() => window.__siatkaReadHeld && typeof window.__siatkaReleaseRead === 'function');
+    await frame.evaluate(() => window.VildaVault.lock());
+    await frame.evaluate(() => {
+      window.__siatkaRestoreVaultMethod();
+      window.__siatkaReleaseRead();
+    });
+    await frame.evaluate(() => window.VildaCentileLivePanel.refresh());
+    await expect(page.locator(CARD)).toHaveCount(0);
+    expect(await frame.evaluate(() => window.VildaCentileLiveData.getSnapshot())).toBeNull();
+    expect(await frame.evaluate(() => window.__siatkaE2eTexts.includes('E2E-LIVE-B'))).toBe(false);
   });
-  await frame.evaluate(() => window.VildaCentileLivePanel.refresh());
-  await expect(page.locator(CARD)).toHaveCount(0);
-  expect(await frame.evaluate(() => window.VildaCentileLiveData.getSnapshot())).toBeNull();
-  expect(await frame.evaluate(() => window.__siatkaE2eTexts.includes('E2E-LIVE-B'))).toBe(false);
-});
+}

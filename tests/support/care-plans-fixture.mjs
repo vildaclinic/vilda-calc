@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test';
 import { createFictionalVault } from './centile-live-fixture.mjs';
+import { visibleChromeMenu } from './chrome-menu-fixture.mjs';
 
 export const CARE_WORKSPACE = 'dialog.vb22-modal';
 export const CARE_PANEL = `${CARE_WORKSPACE} .vcp`;
@@ -73,6 +74,21 @@ export async function careFixture(page, { shell = false, seed = true } = {}) {
 }
 
 export async function openCarePlans(page) {
+  // The bell in an open visit belongs to that patient. Use the account
+  // directory before opening the list of plans for all patients.
+  const needsDirectory = await page.evaluate(() => {
+    const doc = document.querySelector('iframe.app-pane:not([hidden])')?.contentDocument || document;
+    const screen = doc.querySelector('[data-vhome-screen]')?.dataset.vhomeScreen;
+    return ['overview', 'analysis', 'history'].includes(screen) && !doc.querySelector('.vilda-auth-database')?.getClientRects().length;
+  });
+  if (needsDirectory) {
+    const menu = await visibleChromeMenu(page);
+    await menu.getByRole('button', { name: 'Baza pacjentów', exact: true }).click();
+    await page.waitForFunction(() => {
+      const doc = document.querySelector('iframe.app-pane:not([hidden])')?.contentDocument || document;
+      return !!doc.querySelector('.vilda-auth-root.vilda-auth-database')?.getClientRects().length;
+    });
+  }
   await page.locator('#vildaRemindersBtn').click();
   const workspace = page.locator(CARE_WORKSPACE);
   await expect(workspace).toBeVisible();

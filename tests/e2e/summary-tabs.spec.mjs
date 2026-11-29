@@ -391,7 +391,7 @@ test('zapisany pacjent z jednym pomiarem: jeden punkt i brak sztucznego tempa wz
   await page.locator('#weight').blur();
   expect(await page.evaluate(async () => Boolean(await window.saveUserData()))).toBe(true);
   await expect(page.getByRole('tab', { name: 'Siatka centylowa', exact: true })).toHaveAttribute('aria-selected', 'true');
-  await expect(page.locator(PREVIEW)).toBeVisible();
+  await expect(page.locator(PREVIEW)).toBeVisible({ timeout: 30_000 });
   await expect.poll(() => page.evaluate(() => window.VildaCentileLivePanel.getState().status)).toBe('ready');
 
   await page.evaluate(() => window.clearAllData());

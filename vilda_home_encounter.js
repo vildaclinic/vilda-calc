@@ -503,7 +503,12 @@
       }
       saving = null;
       if (writer) await writer.showSavedHistory(result, submitted);
-      else await loadVisit(patientId, 'restore', null, unchanged);
+      else {
+        const restoreChart = w.VildaSummaryTabs?.captureChartSelection?.();
+        const restored = await loadVisit(patientId, 'restore', null, unchanged);
+        if (restored && current(scope) && active(patientId) && working.visitId === scope.visitId &&
+            working.snapshotId === scope.snapshotId) restoreChart?.();
+      }
       return true;
     } finally { if (saving === scope) saving = null; changed(); }
   }

@@ -139,6 +139,7 @@ test('Save is rejected during a real restore without another version, while an i
 });
 
 test('a patient handoff invalidates an old queued save before it can create a snapshot or publish a reference', async ({ page }) => {
+  test.slow(true, 'Includes two guarded patient loads and independent reads of both encrypted records.');
   const { owner, ids } = await openCommittedPatient(page, { pro: false });
   const beforeA = await record(owner, ids.a), beforeB = await record(owner, ids.b);
   await observeRealSave(owner);
@@ -150,16 +151,27 @@ test('a patient handoff invalidates an old queued save before it can create a sn
       window.applyLoadedData(payload);
     }, null);
   }, ids.b);
+  await owner.evaluate(() => window.VildaDataImportExport.whenInitialMainSessionRestoreSettled());
+  await owner.waitForFunction(() => window.VildaSaveStatusIndicator.getCurrentDecision().ready && !window.VildaDobAge.restorePending());
   await owner.getByRole('button', { name: 'Wczytaj tego pacjenta', exact: true }).click();
-  await expect(owner.locator('#vildaLoadChoiceModal')).toBeVisible();
+  const choices = owner.locator('#vildaLoadChoiceModal');
+  const guard = owner.getByRole('dialog', {name:/^Zapisać .* przed wczytaniem/});
+  await expect(choices.or(guard)).toBeVisible({timeout:45000});
+  if (await guard.isVisible()) await guard.getByRole('button', {name:/^Odrzuć .* i wczytaj/}).click();
+  await expect(choices).toBeVisible({timeout:45000});
   await owner.locator('#vildaLcmRestore').click();
   await expect(owner.locator('#vildaLoadChoiceModal')).toHaveCount(0);
   const receipt = await owner.evaluate(() => window.__handoffSave);
   expect(receipt.saved).toBe(false);
   expect(await owner.evaluate(() => window.__committedReferenceProbe.calls)).toBe(0);
   await expect(owner.locator('#height')).toHaveValue('150');
-  await expectSaveState(owner, 'saved');
   expect(await owner.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(ids.b);
   expect(await record(owner, ids.a)).toEqual(beforeA);
   expect(await record(owner, ids.b)).toEqual(beforeB);
+  // The rejected operation can settle before the accepted record has finished
+  // restoring DOB, intake and its save reference.
+  await owner.waitForFunction(() => window.VildaSaveStatusIndicator.getCurrentDecision().ready &&
+    !window.VildaDataImportExport.isMainSessionRestorePending() && !window.VildaDobAge.restorePending(),
+  null, {timeout:90000});
+  await expectSaveState(owner, 'saved');
 });

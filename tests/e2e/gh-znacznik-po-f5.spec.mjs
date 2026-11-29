@@ -14,13 +14,12 @@ import { expect, test } from '../support/test-czas.mjs';
 // REGUŁA po racie 1: przebudowa tabeli z modelu nigdy nie kasuje wierszy punktów terapii — są odłączane
 // przed czyszczeniem i doklejane po zbudowaniu wierszy ręcznych (obie funkcje przebudowujące).
 // Dane wyłącznie FIKCYJNE; własne konto sejfu w efemerycznym profilu.
-import { readyForPatient } from '../support/centile-live-fixture.mjs';
+import { createFictionalAccount, readyForPatient } from '../support/centile-live-fixture.mjs';
 import { wczytajHistorieGh } from '../support/gabinet-gh-wzrost.mjs';
 import { saveVisit } from '../support/visit-identity-fixture.mjs';
 
 test.use({ serviceWorkers: 'block' });
 
-const HASLO = 'E2e#GhF5!2026a';
 // Dziewczynka 14 lat, 148,5 cm; wiersz ręczny 11 lat / 123,9 cm; punkt terapii 13 lat 1 mies. / 139,9 cm.
 const PUNKT_GH = { id: 'gh-e2e-f5', ageYears: 13, ageMonths: 1, height: 139.9, weight: 45, type: 'gh' };
 
@@ -31,22 +30,10 @@ const wiersze = (page) => page.evaluate(() => Array.from(document.querySelectorA
   }))
   .filter((r) => r.h !== ''));
 
-async function otworz(page) {
-  await page.addInitScript(() => {
-    try {
-      window.localStorage.setItem('vilda-terms-accepted-v1',
-        JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() }));
-    } catch (_) { /* brak storage — pomiń */ }
-  });
-  await page.goto('/index.html', { waitUntil: 'load' });
-  await page.waitForFunction(() => Boolean(window.VildaVault));
-  await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-  await page.reload({ waitUntil: 'load' });
-}
 
 test('po F5 z pacjentem w formularzu punkt terapii GH wraca ZE znacznikiem, bez bliźniaka', async ({ page }) => {
   test.setTimeout(180_000);
-  await otworz(page);
+  await createFictionalAccount(page);
   const id = await wczytajHistorieGh(page, { lastName: 'Probna', firstName: 'Alicja', sex: 'F', age: 14,
     ageMonths: 0, height: 148.5, weight: 50.5 }, [{ ageMonths: 132, height: 123.9, weight: 35 }], [PUNKT_GH]);
   await expect.poll(() => wiersze(page), { message: 'przed F5: wiersz ręczny i oznaczony punkt terapii' }).toEqual([

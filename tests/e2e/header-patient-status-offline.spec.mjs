@@ -492,7 +492,7 @@ for (const shell of [true, false]) {
         await settled(owner);
         await projectedState(page, owner, 'saved');
       }
-      await showResumedVisitAnalysis(owner);
+      await showResumedVisitAnalysis(owner, 'restore');
       const editedWeight = String(Number(expected.fields.weight) + 1);
       await owner.locator('#weight').fill(editedWeight);
       await owner.locator('#weight').blur();

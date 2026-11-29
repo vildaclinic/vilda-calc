@@ -127,21 +127,18 @@ function Il(t,a,n){` },
     try{activate(closeForNavigation)}catch(error){Ot("patient navigation after publication",error)}
   }else closeNative();
 })}function Lt()` },
-  { label: "private original-card DocPro navigation capability", before: String.raw`const zs={__vildaAuthUI:!0,`, after: String.raw`function UiIntentCardNavigation(card,sourceIsCurrent,inlineHost){
+  { label: "private original-card DocPro navigation capability", before: String.raw`const zs={__vildaAuthUI:!0,`, after: String.raw`function UiIntentCardNavigation(card,sourceIsCurrent){
   var authority=UiIntentPickAuthority(),root=Rt,history=Pa,sentinel=!!ye,sentinelCurrent=!!ba(),phase="open",disposed=false;
   function current(){
     try{
-      // The embedded patient card has its own mounted host and no modal history entry.
-      // A different open modal must never authorize a click on the card beneath it.
-      var host=inlineHost||root;
-      if(disposed||!authority||!authority.isCurrent()||Rt!==root||!host||!host.isConnected||Pa!==history)return false;
-      if(phase==="open")return !!(sentinel===sentinelCurrent&&(!inlineHost||!sentinel)&&card&&card.isConnected&&host.contains(card)&&!!ye===sentinel&&!!ba()===sentinelCurrent
+      if(disposed||!authority||!authority.isCurrent()||Rt!==root||!root||!root.isConnected||Pa!==history)return false;
+      if(phase==="open")return !!(sentinel===sentinelCurrent&&card&&card.isConnected&&root.contains(card)&&!!ye===sentinel&&!!ba()===sentinelCurrent
         &&typeof sourceIsCurrent==="function"&&sourceIsCurrent()===true);
       return phase==="closedByMe"&&!ye&&!ba()&&root.style.display==="none"&&!root.contains(card)&&!root.firstChild;
     }catch(_){return false}
   }
   function closeForNavigation(){
-    if(inlineHost||phase!=="open"||!current())return false;
+    if(phase!=="open"||!current())return false;
     phase="closing";
     try{Qn({quiet:true});$t()}catch(_){disposed=true;return false}
     // Qn and the unchanged native $t each retire their own history generation.

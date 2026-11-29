@@ -1,6 +1,7 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
-import { readyForPatient } from '../support/centile-live-fixture.mjs';
+import { createFictionalAccount, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { patientRecord, saveVisit } from '../support/visit-identity-fixture.mjs';
 import { otworzPomiaryWzrostu, przyciskPunktuGh, wczytajWizyteWzrostowa } from '../support/gabinet-gh-wzrost.mjs';
@@ -610,17 +611,8 @@ test('okno blokady mostka: wiersz ręczny znika od razu, wiersz punktu GH pojawi
 });
 
 test('powłoka: punkt zapisany z wiersza na Start jest w tabeli monitora w DocPro', async ({ page }) => {
-  test.setTimeout(180_000);
-  await zaloguj(page, '/app.html#/start');
-  const ramka = async (tytul) => {
-    await page.waitForFunction((n) => {
-      const f = [...document.querySelectorAll('iframe.app-pane')].find((x) => x.title === n);
-      return Boolean(f && f.contentWindow && f.contentWindow.VildaPersistence);
-    }, tytul, { timeout: 30000 });
-    return (await page.$(`iframe.app-pane[title="${tytul}"]`)).contentFrame();
-  };
-  const start = await ramka('Start');
-  await startGotowy(start);
+  test.setTimeout(240_000);
+  const start = await createFictionalAccount(page, { shell: true, waitForAccountReadyBeforeReload: true });
   const dialog = await pomiaryWGabinecie(start);
   await dialog.getByRole('button', { name: 'Dodaj punkt GH', exact: true }).click();
   await start.fill('#ghZWierszaDawka', '0.9');
@@ -635,7 +627,7 @@ test('powłoka: punkt zapisany z wiersza na Start jest w tabeli monitora w DocPr
   await (await przyciskPunktuGh(dialog, source)).click();
   await dialog.getByRole('button', { name: 'Przejdź do DocPro', exact: true }).click();
   await expect(page).toHaveURL(/#\/docpro$/);
-  const docpro = await ramka('DocPro');
+  const docpro = await shellFrame(page, 'DocPro');
   await expect.poll(() => docpro.evaluate(() => Array.from(document.querySelectorAll('#ghTherapyTbody .edit-gh-pt-btn'))
     .map((b) => b.getAttribute('data-id'))), { timeout: 30000 }).toEqual([P1.id, P2.id, String(id)]);
 });
@@ -645,17 +637,8 @@ test('powłoka: punkt zapisany z wiersza na Start jest w tabeli monitora w DocPr
 // nowego pacjenta nie ma punktu z panelu. (Zamyka go przeładowanie nieaktualnej ramki przez powłokę albo kontrola
 // wspólnego znacznika w tym module — test sprawdza wynik widoczny dla lekarza.)
 test('powłoka: wczytanie innego pacjenta w DocPro przy otwartym panelu na Start — po powrocie panelu nie ma', async ({ page }) => {
-  test.setTimeout(180_000);
-  await zaloguj(page, '/app.html#/start');
-  const ramka = async (tytul) => {
-    await page.waitForFunction((n) => {
-      const f = [...document.querySelectorAll('iframe.app-pane')].find((x) => x.title === n);
-      return Boolean(f && f.contentWindow && f.contentWindow.VildaPersistence && typeof f.contentWindow.applyLoadedData === 'function');
-    }, tytul, { timeout: 30000 });
-    return (await page.$(`iframe.app-pane[title="${tytul}"]`)).contentFrame();
-  };
-  let start = await ramka('Start');
-  await startGotowy(start);
+  test.setTimeout(240_000);
+  const start = await createFictionalAccount(page, { shell: true, waitForAccountReadyBeforeReload: true });
   const idB = await start.evaluate(async () => (await window.VildaVault.savePatient({
     name: 'Fikcyjny Drugi', user: { lastName: 'Fikcyjny', firstName: 'Drugi', sex: 'M', age: 11, ageMonths: 0, height: 140, weight: 33 },
   }, { dedup: false })).patientId);
@@ -664,22 +647,18 @@ test('powłoka: wczytanie innego pacjenta w DocPro przy otwartym panelu na Start
   await start.fill('#ghZWierszaDawka', '0.9');
   await expect(start.locator('#ghZWierszaPanel')).toBeVisible();
 
-  await page.evaluate(() => window.VildaShell.navigate('docpro'));
-  const docpro = await ramka('DocPro');
-  await docpro.evaluate(async (pid) => {
-    const p = await window.VildaVault.getPatient(pid);
-    const snap = p.snapshots[0];
-    window.applyLoadedData(snap.payload);
-    document.dispatchEvent(new CustomEvent('vilda:patient-loaded', {
-      detail: { patientId: pid, savedAtISO: snap.savedAtISO || null, snapshotCount: p.snapshotCount || 1, source: 'pick' },
-    }));
-  }, idB);
-  const wybor = docpro.locator('#vildaLcmNew');
-  if (await wybor.isVisible({ timeout: 5000 }).catch(() => false)) await wybor.click();
-  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId')), { timeout: 15000 }).toBe(idB);
-
-  await page.evaluate(() => window.VildaShell.navigate('start'));
-  start = await ramka('Start');
+  const menu = await visibleChromeMenu(page);
+  await menu.getByRole('link', { name: 'DocPro', exact: true }).click();
+  await expect(page).toHaveURL(/#\/docpro$/);
+  const docpro = await shellFrame(page, 'DocPro');
+  await readyForPatient(docpro);
+  const confirmation = docpro.getByRole('button', { name: 'Potwierdzam', exact: true });
+  if (await confirmation.isVisible()) await confirmation.click();
+  // The directory invoked from DocPro presents the new patient's chart in
+  // Start. A pending GH dose from the previous visit may never follow it.
+  await openPatientOverview(start, idB);
+  await expect(page).toHaveURL(/#\/start$/);
+  expect(await start.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(idB);
   await expect.poll(() => start.evaluate(() => Boolean(document.getElementById('ghZWierszaPanel'))), { timeout: 20000 }).toBe(false);
   expect(await start.evaluate(() => (window.VildaPersistence.readModuleJSON('GH_THERAPY_POINTS', []) || []).length)).toBe(0);
 });
