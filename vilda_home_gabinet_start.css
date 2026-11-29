@@ -256,20 +256,20 @@ html.vilda-form-host-desktop body > .desktop-layout:has(> [data-vhome-screen="st
     .site-footer__inner {
       grid-template-columns: minmax(min-content,1fr) minmax(0,auto);
       min-height: 0;
-      gap: .75rem;
-      padding-block: .25rem;
+      gap: var(--space-0-75);
+      padding-block: var(--space-0-25);
     }
-    .site-footer__brand { display: flex; flex-wrap: wrap; gap: 0 .5rem; align-items: center; }
+    .site-footer__brand { display: flex; flex-wrap: wrap; gap: 0 var(--space-0-5); align-items: center; }
     .site-footer__brand-meta { flex: 1 1 12rem; }
-    .site-footer__col { display: flex; flex-wrap: wrap; gap: 0 .75rem; }
+    .site-footer__col { display: flex; flex-wrap: wrap; gap: 0 var(--space-0-75); }
   }
   @container vgs-panels (max-width: 55rem) {
     [data-vhome-screen="start"] #gbEntryHeader,
     [data-vhome-screen="start"] #gbEntryHeader .gb-breadcrumb { min-height: 1.5rem; margin-bottom: 0; }
-    [data-vhome-screen="start"] #vhomeGabinetStart { padding: .25rem clamp(.5rem,1.5cqi,1.25rem); }
-    .vgs-launch .vgs-heading { padding-block: 0; margin-bottom: .25rem; }
-    .vgs-launch-tiles { gap: .4rem; }
-    :host > .vgs-launch .vgs-launch-tile { column-gap: .5rem; padding: .1875rem .625rem; }
+    [data-vhome-screen="start"] #vhomeGabinetStart { padding: var(--space-0-25) clamp(.5rem,1.5cqi,1.25rem); }
+    .vgs-launch .vgs-heading { padding-block: 0; margin-bottom: var(--space-0-25); }
+    .vgs-launch-tiles { gap: var(--space-0-4); }
+    :host > .vgs-launch .vgs-launch-tile { column-gap: var(--space-0-5); padding: .1875rem .625rem; }
     .vgs-launch-name { font-size: 1.125rem; }
     .vgs-launch-detail { line-height: 1.28; }
   }
