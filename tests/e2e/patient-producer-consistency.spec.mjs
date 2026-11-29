@@ -996,6 +996,52 @@ test('independent histories: identical measurements remain independent after F5 
   expect(snapshot.payload.advanced.data.measurements).toEqual(after.advanced);
 });
 
+test('F5: choosing the resumed patient once in the directory opens the same edit and archives', async ({ page }) => {
+  const fixture = await createFictionalVault(page);
+  await seedPal(page, fixture.ids.a, { independent: true });
+  await loadPatient(page, fixture.ids.a, 'restore');
+  const visit = await page.evaluate(id => window.VildaHomeEncounter.state(id), fixture.ids.a);
+  const histories = await currentHistories(page);
+  const records = await vaultRecords(page, fixture.ids);
+  expect(visit).toMatchObject({mode: 'edit', visitId: expect.any(String), snapshotId: expect.any(String)});
+  // The directory can open as the encrypted encounter is still being read.
+  // Resume the real read with that directory above the newly restored chart.
+  await page.addInitScript(() => {
+    let transport, release;
+    const waiting = new Promise(resolve => { release = resolve; });
+    window.__releaseEncounterRead = release;
+    Object.defineProperty(window, 'VildaUiIntents', {
+      configurable: true, get: () => transport,
+      set: original => {
+        transport = {...original, async open(kind, ...args) {
+          if (kind === 'open-encounter') { window.__encounterReadHeld = true; await waiting; }
+          return original.open(kind, ...args);
+        }};
+      },
+    });
+  });
+  await page.reload({waitUntil:'load'});
+  await readyForPatient(page);
+  await page.waitForFunction(() => window.__encounterReadHeld);
+  await page.getByRole('button', {name:'Baza pacjentów', exact:true}).filter({visible:true}).click();
+  const directory = page.locator('.vilda-patient-database');
+  await expect(directory).toBeVisible();
+  await page.evaluate(() => window.__releaseEncounterRead());
+  const overview = page.locator('#vhomePatientOverview');
+  await expect(overview.getByRole('status')).toHaveText('Wczytywanie karty pacjenta…');
+  await directory.locator(`.pt-row[data-patient-id="${fixture.ids.a}"] .pt-row-open`).click();
+  await expect(directory).toBeHidden();
+  await expect(overview.locator(`.vhome-native-patient-card[data-home-patient-id="${fixture.ids.a}"]`)).toBeVisible();
+  const encounter = await page.evaluate(id => ({
+    patientId: sessionStorage.getItem('vildaCurrentPatientId'),
+    state: window.VildaHomeEncounter.state(id),
+  }), fixture.ids.a);
+  expect(encounter.patientId).toBe(fixture.ids.a);
+  expect(encounter.state).toMatchObject({mode:'edit', visitId:visit.visitId, snapshotId:visit.snapshotId, revision:visit.revision});
+  expect(await currentHistories(page)).toEqual(histories);
+  expect(await vaultRecords(page, fixture.ids)).toEqual(records);
+});
+
 async function openIntakeEditor(page) {
   const tools = page.locator('#vhomeOtherToolsToggle');
   if (await tools.getAttribute('aria-expanded') === 'false') await tools.click();
