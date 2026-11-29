@@ -9,6 +9,11 @@ test('care templates: patient-card wizard keeps footer navigation and save usabl
   await saveTemplateThroughPatientCard(page);
 });
 
+test('care templates: the standalone mobile patient card saves a two-stage template', async ({ page }) => {
+  test.setTimeout(180_000);
+  await saveTemplateThroughPatientCard(page, { shell: false });
+});
+
 const previousHome = test.extend({ baseURL: withPreviousHomeRelease });
 previousHome('rollback: mobile wizard footer remains operable while the old modal hides the page footer', async ({ page }) => {
   previousHome.setTimeout(180_000);
