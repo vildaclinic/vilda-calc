@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { createFictionalVault, fixturePreferences, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
-import { openAnonymousForm } from '../support/gabinet-visit-navigation.mjs';
+import { openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { observeRealSave, lastCommit, reference } from '../support/save-commit-reference-fixture.mjs';
 
@@ -193,15 +193,35 @@ async function savedMenuFixture(page, { coldDestination = false } = {}) {
   if (coldDestination) await page.reload({ waitUntil: 'load' });
   const start = await shellFrame(page);
   await readyForPatient(start);
-  await openAnonymousForm(start);
-  for (const [id, value] of Object.entries({ lastName: 'Fikcyjny', firstName: 'Stabilny Panel',
-    age: '13', ageMonths: '0', height: '158', weight: '46' })) await start.locator('#' + id).fill(value);
+  await start.locator('#vhomeGabinetStart [data-entry="new"]').click();
+  const registration = start.getByRole('form', { name: 'Formularz dodawania pacjenta' });
+  await registration.getByLabel('Nazwisko', { exact: true }).fill('Fikcyjny');
+  await registration.getByLabel('Imię', { exact: true }).fill('Stabilny Panel');
+  await registration.getByRole('button', { name: 'Męska', exact: true }).click();
+  const birthDate = await start.evaluate(() => {
+    const today = new Date();
+    return ['01', String(today.getMonth() + 1).padStart(2, '0'), today.getFullYear() - 13].join('-');
+  });
+  await registration.getByLabel('Pełna data urodzenia', { exact: true }).fill(birthDate);
+  await registration.getByRole('button', { name: 'Dodaj pacjenta', exact: true }).click();
+  await expect(start.locator('#vhomeGabinetHeader')).toContainText('Stabilny Panel');
+  await openVisitAnalysis(start, 'new');
+  const selectedId = await start.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'));
+  expect(selectedId).toBeTruthy();
+  await expect(start.locator('#age')).toHaveValue('13');
+  await expect(start.locator('#ageMonths')).toHaveValue('0');
+  await start.locator('#height').fill('158');
+  await start.locator('#weight').fill('46');
   await start.locator('#weight').blur();
   await observeRealSave(start);
   await expect.poll(() => start.evaluate(() => window.VildaDataImportExport.getSaveReadiness().ready)).toBe(true);
   expect(await start.evaluate(async () => Boolean(await window.saveUserData()))).toBe(true);
   await expect.poll(() => start.evaluate(() => window.VildaDataImportExport.isSaveUserDataPending())).toBe(false);
   const committed = await lastCommit(start);
+  expect(committed.receipt.patientId).toBe(selectedId);
+  // A successful save closes the visit. The menu is writable only after the physician
+  // reopens the committed visit for editing, exactly as on a normal return to work.
+  await openVisitAnalysis(start, 'restore');
   await expect.poll(() => start.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().state)).toBe('saved');
   await expect(page.locator('aside.sidebar-v2 [data-menu-save-status]')).toHaveAttribute('data-save-state', 'saved');
   const recordIds = [...Object.values(fixture.ids), committed.receipt.patientId];
