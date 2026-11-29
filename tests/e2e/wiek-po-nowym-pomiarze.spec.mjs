@@ -28,7 +28,13 @@ async function przelicznik(page, shell) {
     const menu = await visibleChromeMenu(page);
     await menu.getByRole('link', {name: 'Jednostki lab.', exact: true}).click();
     // The shell confirms the encrypted new-visit snapshot while Start still owns the writer.
-    await expect(page).toHaveURL(/\/app\.html#\/lab$/u, {timeout: 30_000});
+    await expect.poll(() => page.evaluate(() => {
+      if (window.VildaShell.getCurrentRoute() === 'lab') return 'lab';
+      const active = document.querySelector('iframe.app-pane:not([hidden])')?.contentDocument;
+      return [...(active?.querySelectorAll('[role="alertdialog"], [role="dialog"], dialog[open], [role="alert"]') || [])]
+        .filter(node => node.getClientRects().length).map(node => node.innerText).join(' / ') ||
+        active?.body.innerText.slice(-600);
+    }), {timeout: 20_000}).toBe('lab');
   }
   else await page.goto('/przelicznik-jednostek.html', { waitUntil: 'load' });
   const lab = shell ? await shellFrame(page, 'Jednostki laboratoryjne') : page;
