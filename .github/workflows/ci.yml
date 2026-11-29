@@ -1,70 +1,32 @@
-name: Próba wybranych plików PR 2
-run-name: Próba ${{ inputs.rodzina }} · ${{ inputs.commit }} · ${{ inputs.silnik }}
+name: Pełne npm test dla szkicu Gabinetu
+run-name: Pełne npm test · ${{ inputs.commit }}
 on:
   workflow_dispatch:
     inputs:
       commit:
         required: true
         type: string
-      rodzina:
-        required: true
-        type: string
-      pliki:
-        required: true
-        type: string
-      silnik:
-        required: true
-        type: choice
-        options: [chromium, webkit]
-      tytul:
-        required: false
-        type: string
 permissions:
   contents: read
 jobs:
   test:
-    name: ${{ matrix.plik }}
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        plik: ${{ fromJSON(inputs.pliki) }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.commit }}
           fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
-      - run: npm ci
-      - name: Sprawdź źródło i przeglądarkę
+      - name: Sprawdź commit gałęzi
         env:
           REV: ${{ inputs.commit }}
-          ENGINE: ${{ inputs.silnik }}
         run: |
           test "$(git rev-parse HEAD)" = "$REV"
-          case "$ENGINE" in chromium|webkit) ;; *) exit 1 ;; esac
-          npx playwright install --with-deps "$ENGINE"
-      - name: Przypadki przeglądarkowe
-        env:
-          FILE: ${{ matrix.plik }}
-          ENGINE: ${{ inputs.silnik }}
-          TITLE: ${{ inputs.tytul }}
-          PLAYWRIGHT_JSON_OUTPUT_NAME: wyniki.json
-        run: |
-          [[ "$FILE" =~ ^[a-zA-Z0-9_-]+\.spec\.mjs$ ]]
-          args=("tests/e2e/$FILE" --workers=1 --reporter=line,json --trace=retain-on-failure)
-          if [[ "$ENGINE" == webkit ]]; then args+=(--config=playwright.lab-chart-webkit.config.mjs); fi
-          if [[ -n "$TITLE" ]]; then args+=(--grep "$TITLE"); fi
-          npx playwright test "${args[@]}"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: ${{ matrix.plik }}-${{ inputs.silnik }}
-          path: |
-            wyniki.json
-            test-results/**/error-context.md
-          retention-days: 7
+          git merge-base --is-ancestor 6c074aa685f6d6e89da6abd77288e5c6c3953f34 HEAD
+      - run: npm ci
+      - run: npm test
