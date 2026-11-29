@@ -107,7 +107,7 @@
     'vilda_update_prep.js?v=101',
     'vilda_growth_reference_data.js?v=1',
     'vilda_professional_module.js?v=14',
-    'vilda_persist_runtime.js?v=31',
+    'vilda_persist_runtime.js?v=32',
     'vilda_growth_prediction_lines.js?v=1',
     'vilda_summary_cards.js?v=66',
     'tw2_data.js?v=4',
