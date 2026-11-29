@@ -1,5 +1,5 @@
 import { expectOfflineGrowthSummary } from '../support/offline-growth-summary.mjs';
-import { showResumedVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
+import { openPatientOverview, showResumedVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
@@ -536,8 +536,10 @@ for (const shell of [true, false]) {
       await expect(owner.locator('#weight')).toHaveValue(editedWeight);
       expect(await owner.evaluate(() => window.VildaSaveStatusIndicator.getReferenceFingerprint())).toBe(dirtyReference);
       expect(await recordFingerprint(owner, ids), 'native Dirty/Cancel preserves every stored record and note').toBe(fingerprint);
-      // A correction updates the historical visit in place. Start a separate
-      // consultation to check that an explicit offline Save appends one snapshot.
+      // Reopening this same patient retains the unfinished correction. Select the
+      // other patient and discard it in the real navigation guard, then return
+      // to the saved chart to start a separate consultation and append one snapshot.
+      await openPatientOverview(owner, fixture.ids.b);
       await loadPatient(owner, fixture.ids.a, 'new');
       await settled(owner);
       await owner.locator('#height').fill(expected.fields.height);
