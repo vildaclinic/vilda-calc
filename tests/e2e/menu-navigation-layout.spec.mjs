@@ -266,6 +266,7 @@ test('shell: Zapisz zapisuje aktywny DocPro, Karta i Baza zachowują pacjenta, a
   await expect.poll(() => docpro.evaluate(() => window._vildaCurrentPatientId || sessionStorage.getItem('vildaCurrentPatientId'))).toBe(created.ids.a);
   await docpro.evaluate(() => { window.__menuNavigationSource = 'fictional-docpro-document'; });
   const before = await docpro.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots.map(row => row.snapshotId), created.ids.a);
+  const otherPatient = await docpro.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots, created.ids.b);
   const savedVisit = await created.frame.evaluate(id => {
     const { visitId, snapshotId } = window.VildaHomeEncounter.state(id);
     return { visitId, snapshotId };
@@ -320,6 +321,7 @@ test('shell: Zapisz zapisuje aktywny DocPro, Karta i Baza zachowują pacjenta, a
   await expect(page).toHaveURL(/#\/docpro$/);
   await expectSavedDocProVisit();
   expect(await docpro.evaluate(() => window.__menuNavigationSource)).toBe('fictional-docpro-document');
+  expect(await docpro.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots, created.ids.b)).toEqual(otherPatient);
 
   // The gateway keeps the directory above a clinical tool while its restore or
   // a save is still pending. This case exercises the settled saved form.

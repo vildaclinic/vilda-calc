@@ -1,5 +1,5 @@
 name: Pomiar powrotu z Karty do DocPro
-run-name: Odbiór obu powrotów z tym samym identyfikatorem wizyty
+run-name: Finał obu powrotów i obsługa anulowanych odczytów
 on: workflow_dispatch
 permissions:
   contents: read
@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        wariant: [przed, po, zwykly]
+        wariant: [przed, po, zwykly, opozniony, stan]
     steps:
       - uses: actions/checkout@v4
         with: {fetch-depth: 0}
@@ -26,12 +26,17 @@ jobs:
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git show f1b1ca07eebc86a0228f899ab3b0f5614684d0c9:vilda_shell.js > vilda_shell.js
           git show f1b1ca07eebc86a0228f899ab3b0f5614684d0c9:vilda_home_gabinet.js > vilda_home_gabinet.js
-      - if: matrix.wariant != 'zwykly'
+      - if: matrix.wariant == 'przed' || matrix.wariant == 'po'
         env:
           SLOW: 'yes'
         run: npx playwright test menu-navigation-layout.spec.mjs --grep 'shell. Zapisz' --workers=1 --retries=0 --reporter=list
       - if: matrix.wariant == 'zwykly'
         run: npx playwright test menu-navigation-layout.spec.mjs --grep 'shell. Zapisz' --workers=1 --repeat-each=2 --retries=0 --reporter=list
+      - if: matrix.wariant == 'opozniony'
+        env: {SLOW: 'yes'}
+        run: npx playwright test pomiar-powrot-z-karty.spec.mjs --grep 'shell. Zapisz' --workers=1 --retries=0 --reporter=list
+      - if: matrix.wariant == 'stan'
+        run: npx vitest run tests/unit/powloka-intencja-historia.test.mjs tests/unit/home-gabinet-quick.test.mjs tests/unit/shell-session-writer-handoff.test.mjs tests/unit/shell-save-status-delegation.test.mjs tests/unit/chrome-menu-nawigacja-klawiatura.test.mjs tests/unit/shell-search-calendar-transfer.test.mjs tests/unit/shell-background-work.test.mjs
       - if: failure()
         uses: actions/upload-artifact@v4
         with:

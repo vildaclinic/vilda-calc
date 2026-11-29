@@ -1230,7 +1230,7 @@ function Sn_homePatient(kind,id,options,ownSaveCurrent){
   var origin=c==="start"?b:c;
   Sn_cancelRequest();
   return new Promise(function(resolve){
-    var request={origin:origin,timer:0,elapsed:0,activationReady:false,resolve:resolve,openingChart:kind==="card",homeSource:sourceRoute!=="start"?{route:sourceRoute,owner:owner}:null};
+    var request={origin:origin,timer:0,elapsed:0,activationReady:false,resolve:resolve,openingChart:!!ownSaveCurrent,homeSource:sourceRoute!=="start"?{route:sourceRoute,owner:owner}:null};
     Sn_request=request;
     function current(){
       return Sn_request===request&&Sp_sameAccount(a,owner)&&sourceCurrent()&&
@@ -1241,7 +1241,9 @@ function Sn_homePatient(kind,id,options,ownSaveCurrent){
       if(request.timer)a.clearTimeout(request.timer);
       Sn_request=null;
       if(!ok&&origin&&sourceRoute!=="start"&&request.activationReady&&c==="start"){
-        if(Sp_sameAccount(a,owner))Ft();else{b=null;Sn_homeReturn=null}
+        if(!Sp_sameAccount(a,owner)){b=null;Sn_homeReturn=null}
+        else if(request.leaveAfterRestore)Sn_homeNotice("Nie udało się odtworzyć wizyty. Otwórz Kartę ponownie.");
+        else Ft();
       }
       resolve(ok);
       if(ok&&request.leaveAfterRestore&&c==="start"&&Sp_sameAccount(a,owner))request.leaveAfterRestore();
@@ -1262,6 +1264,8 @@ function Sn_homePatient(kind,id,options,ownSaveCurrent){
         if(sourceRoute!=="start")Sn_watchHomeDirectory(win);
         win.VildaAuthUI.showPatientsList();finish(true);return;
       }
+      // Before the native read begins another navigation can still cancel it.
+      if(request.origin&&options.intent!=="new")request.openingChart=true;
       Promise.resolve(win.VildaHomeGabinet.openPatient(id,{intent:options.intent==="new"?"new":"browse",
         section:options.section,restoreLatest:options.restoreLatest===true,focusNoteId:options.focusNoteId,onApply:options.onApply,isCurrent:isCurrent})).then(function(ok){
           finish(ok===true&&isCurrent());
