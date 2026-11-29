@@ -50,6 +50,13 @@ nie są dopisywane do pomiaru z historycznej wizyty.
 Zapisane migawki, kopie i pakiety synchronizacji zachowują swój format.
 Dokładną, odwracalną podmianę w `VaultPatientHeaders` odtwarza
 `tools/visit-header-name-delta.mjs`. Wejście jest przypięte do sejfu z PR 1.
+Ten sam plik odtwarza kolejną zmianę przez `applyDirectoryVisitHistoryDelta`.
+Po odczytaniu katalogu w trybie ścisłym Gabinet wywołuje
+`getPatientVisits(id, {includeProfile:false, directoryEntry})`, aby pominąć ponowne
+odczytanie profilu. Sejf wykorzystuje potwierdzenie odszyfrowania nagłówka
+tylko dla tego samego wiersza, szyfrogramu, pacjenta i sesji.
+Sejf nadal grupuje wersje wizyt według tych samych zasad. Odczyt
+bez dodatkowej opcji zachowuje dotychczasowy przebieg.
 Po zmianie pliku `node tools/update-clinical-workspace-base.mjs --write`
 wylicza bazę wykorzystywaną przy następnej pracy w `vilda-source`.
 Zmiany widoku Karty w `vilda_auth_ui.js` obejmuje bieżąca warstwa dowodowa

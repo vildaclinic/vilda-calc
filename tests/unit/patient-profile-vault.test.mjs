@@ -14,14 +14,14 @@ function storage() {
   return { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, String(value)),
     removeItem: key => values.delete(key), key: index => [...values.keys()][index] ?? null, get length() { return values.size; } };
 }
-async function device({ seed = true, account = true, preview = true } = {}) {
+async function device({ seed = true, account = true, preview = true, ephemeral = true } = {}) {
   const win = { crypto: globalThis.crypto, TextEncoder, TextDecoder, btoa, atob, localStorage: storage(), sessionStorage: storage(),
     setTimeout, clearTimeout, addEventListener() {}, removeEventListener() {}, document: { hidden: false, addEventListener() {}, removeEventListener() {} } };
   win.window = win; win.self = win; win.top = win;
   win.__VILDA_HOME_GABINET_PREVIEW__ = preview;
   for (const file of ['vilda_crypto.js', 'vilda_vault.js']) loadBrowserScript(file, win);
   const vault = win.VildaVault, adapter = vault.createInMemoryAdapter();
-  vault.setEphemeralMode(true); vault.setStorageAdapter(adapter); devices.push(vault);
+  vault.setEphemeralMode(ephemeral); vault.setStorageAdapter(adapter); devices.push(vault);
   const password = 'Fictional#ProfileOnly!2026';
   if (account) await vault.createUser(password, { iterations: 1000, label: 'Fikcyjny sejf kartoteki', deferServerContact: true });
   const patientId = account && seed ? (await vault.savePatient(clone(PATIENT))).patientId : null;
@@ -82,6 +82,62 @@ describe('immutable patient profiles through the real encrypted vault', () => {
     await d.vault.savePatient(clone(PATIENT), { patientId: d.patientId, dedup: false });
     expect(reads).toBe(0);
     expect((await profile(d)).revisionId).toBe(saved.revisionId);
+  });
+  it('can read the same visit history after the directory check without repeating the profile lookup', async () => {
+    const d = await device();
+    await save(d, data => { data.user.lastName = 'Fikcyjna aktualna kartoteka'; });
+    const directory = await d.vault.listPatients({ strict: true });
+    expect(directory[0].header.lastName).toBe('Fikcyjna aktualna kartoteka');
+    const normal = await d.vault.getPatientVisits(d.patientId);
+    expect(normal).toHaveLength(1);
+
+    d.adapter.listPatientNotesForUser = async () => { throw new Error('Fikcyjny błąd odczytu profilu'); };
+    const historyOnly = { includeProfile: false };
+    expect(await d.vault.getPatientVisits(d.patientId, historyOnly)).toEqual(normal);
+    await expect(d.vault.getPatientVisits(d.patientId)).rejects.toThrow('Fikcyjny błąd odczytu profilu');
+    await expect(d.vault.listPatients({ strict: true })).rejects.toThrow('Fikcyjny błąd odczytu profilu');
+    expect(await d.vault.getPatientVisits('fikcyjna-nieistniejąca-kartoteka', historyOnly)).toEqual([]);
+
+    d.vault.lock('fictional-visit-history-test');
+    await expect(d.vault.getPatientVisits(d.patientId, historyOnly)).rejects.toThrow();
+  });
+  it('skips exactly the AES header read vouched for by this user’s strict directory', async () => {
+    const d = await device({ ephemeral: false });
+    const [entry] = await d.vault.listPatients({ strict: true });
+    const stored = await d.adapter.getPatientForUser(d.userId, d.patientId);
+    const decrypt = d.win.VildaCrypto.decryptString;
+    const calls = [];
+    d.win.VildaCrypto.decryptString = (...args) => { calls.push(args[2]); return decrypt(...args); };
+    const history = directoryEntry => d.vault.getPatientVisits(d.patientId, { includeProfile: false, directoryEntry });
+    const headerReads = () => calls.filter(data => data === stored.headerCipher.data).length;
+
+    const normal = await history();
+    expect(headerReads()).toBe(1);
+    const coldReads = calls.length;
+    calls.length = 0;
+    expect(await history(entry)).toEqual(normal);
+    expect(headerReads()).toBe(0);
+    expect(calls).toHaveLength(coldReads - 1);
+
+    expect((await d.vault.getPatient(d.patientId, {}, entry)).header.name).toBe(PATIENT.name);
+    const [nonStrict] = await d.vault.listPatients();
+    calls.length = 0;
+    for (const unverified of [clone(entry), {}, nonStrict]) expect(await history(unverified)).toEqual(normal);
+    expect(headerReads()).toBe(3);
+
+    d.vault.lock('fictional-relogin');
+    await d.vault.unlockUser(d.userId, d.password);
+    calls.length = 0;
+    expect(await history(entry)).toEqual(normal);
+    expect(headerReads()).toBe(1);
+
+    const [fresh] = await d.vault.listPatients({ strict: true });
+    const cipher = stored.headerCipher;
+    const corrupt = { iv: cipher.iv, data: (cipher.data[0] === 'A' ? 'B' : 'A') + cipher.data.slice(1) };
+    await d.adapter.putPatientForUser(d.userId, { ...stored, headerCipher: corrupt });
+    calls.length = 0;
+    await expect(history(fresh)).rejects.toThrow();
+    expect(calls).toContain(corrupt.data);
   });
   it('reads legacy facts without writing or copying visit assessments into the profile', async () => {
     const d = await device(), snapshots = clone(await d.adapter.listSnapshotsForUser(d.userId, d.patientId));

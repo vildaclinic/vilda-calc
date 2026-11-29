@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { createFictionalVault, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { choosePatient, prepareGabinet as prepareFictionalGabinet } from '../support/gabinet-patient-fixture.mjs';
 import { openMenuPatient, visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 
@@ -76,6 +76,36 @@ async function expectOverview(start, id, name, weight) {
     mode: window.VildaHomeEncounter.state(patientId).mode,
   }), id)).toEqual({ selected: id, mode: 'browse' });
 }
+
+test.describe('standalone Gabinet headings', () => {
+  test.use({ timezoneId: 'Pacific/Kiritimati' });
+
+  test('opens the account directory and today in a fresh standalone calendar', async ({ page }) => {
+    const { ids } = await createFictionalVault(page, { waitForAccountReadyBeforeReload: true });
+    const title = 'Fikcyjna kontrola z Gabinetu';
+    const date = await page.evaluate(async ({ patientId, title }) => {
+      const today = new Date();
+      const iso = today.toLocaleDateString('sv-SE');
+      await window.VildaVault.savePatientNote({ patientId, category: 'followup', title, dueDateISO: iso, dueTime: '09:15' });
+      localStorage.setItem('vilda-terminarz-view-v1', 'month');
+      return today.toLocaleDateString('pl-PL', { day: 'numeric', month: 'long', year: 'numeric' });
+    }, { patientId: ids.a, title });
+    const office = page.locator('.vgs-office');
+    await page.locator('[data-entry="office"]').click();
+    await office.locator('[data-all="patients"]').click();
+    const directory = page.locator('.vilda-patient-database');
+    await expect(directory.getByRole('heading', { name: 'Baza pacjentów', exact: true })).toBeVisible();
+    await expect(directory.locator('.pt-row', { hasText: 'Fikcyjny Antoni' })).toBeVisible();
+    await expect(directory.locator('.pt-row', { hasText: 'Fikcyjny Beata' })).toBeVisible();
+    await directory.getByRole('button', { name: 'Wróć do strony głównej', exact: true }).click();
+    await office.locator('[data-all="schedule"]').click();
+    await expect(page).toHaveURL(/\/terminarz\.html#vilda-day=today$/);
+    await expect(page.locator('[data-view="day"]')).toHaveClass(/is-active/);
+    await expect(page.locator('.tz-title')).toContainText(date);
+    await expect(page.getByText(title, { exact: true }).first()).toBeVisible();
+    expect(await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBeNull();
+  });
+});
 
 test('Gabinet opens the selected patient in Overview from the sidebar database on Start, DocPro and lab', async ({ page }) => {
   const { start, ids } = await prepareGabinet(page);

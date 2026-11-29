@@ -534,8 +534,24 @@
   }
   function openOfficeList(section, context = {}) {
     if (!account || account !== access() || main.dataset.vhomeScreen !== 'office') return false;
-    if (section === 'reminders') return w.VildaAuthUI.maybeShowReminders({force:true, noteId:context.noteId});
-    if (section === 'care') return w.VildaAuthUI.showCarePlans({planId:context.planId});
+    const embedded = w.frameElement?.classList.contains('app-pane');
+    const shell = embedded && w.parent.VildaShell;
+    if (embedded && shell?.getCurrentRoute() !== 'start') return false;
+    if (section === 'patients') {
+      return shell ? shell.openPatientsInStart(null, {sourceWindow:w}) : w.VildaAuthUI.showPatientsList();
+    }
+    if (section === 'schedule') {
+      const href = 'terminarz.html#vilda-day=today';
+      if (shell) shell.navigate('terminarz', true, href, null, {focusPane:true});
+      else w.location.assign(href);
+      return true;
+    }
+    // The header bell and account-wide plans share one native dialog in the shell.
+    const owner = embedded ? w.parent : w;
+    const ui = owner.VildaAuthUI;
+    if (embedded && (!ui?.isBootReady() || !owner.VildaVault?.isUnlocked() || owner.VildaVault.getCurrentUser()?.userId !== account)) return false;
+    if (section === 'reminders') return ui.maybeShowReminders({force:true, noteId:context.noteId});
+    if (section === 'care') return ui.showCarePlans({planId:context.planId});
     return false;
   }
   async function openPatient(id, options = {}) {
