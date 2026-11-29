@@ -4198,3 +4198,14 @@ Punktem wejścia w `vilda_auth_ui.js` jest `showPatientCard` z parametrem `focus
 W `vilda_data_import_export.js` punktem wejścia jest końcowe zdarzenie nowej wizyty, gdy formularz ma już wiek pacjenta. Funkcja `restoreNewVisitPlanPal` korzysta z istniejącego kontrolera planu. Jawny wybór lekarza i zachowanie historycznych parametrów życiowych sprawdza `patient-chip-load-origin.spec.mjs`. Odpowiednie zasady i ograniczenie wcześniejszego odtwarzania opcji przy zmianie wieku opisano w `docs/clinical/ALGORITHMS.md`.
 
 Przy nowej wizycie dorosłego formularz może pominąć tabele wzrostu, a kalkulator spożycia później odtworzyć ich treść. `inheritedIntakeForVisit` w `vilda_home_encounter.js` sprawdza bieżącego pacjenta oraz identyfikator nowej wizyty przed zwrotem liczb z jej wizyty źródłowej. Wskaźnik uznaje za automatycznie odtworzony tylko kompletny zestaw takich pomiarów, gdy źródło nie miało osobnej historii spożycia. Daty, własne opisy, inna wartość i korekta ręczna podlegają porównaniu. Przypadki graniczne zawierają `save-status-navigation.test.mjs`, `home-gabinet-adult-vitals.spec.mjs` oraz `legacy-import-intake.spec.mjs`.
+
+### Klirens — otwarta lista wyników wyszukiwania
+
+Czytelne źródło jest zarazem publikowanym plikiem `inline_kalkulator_klirens_02.js`.
+Kotwicą jest `function c(e = "")` bezpośrednio po `activeWorkflowFormula()`.
+Po zmianie wieku funkcja `S()` filtruje dostępne formuły i wywołuje `c("")`,
+żeby odświeżyć opcje `#formulaPicker`. Przy `data-clcr-workflow-ui="1"` listą
+podpowiedzi `#formulaLive` sterują `renderSearchResults` i `closeSearch`
+w `clcr_ui_workflow.js`. W dotychczasowym formularzu podpowiedzi rysuje `c`.
+W `tests/e2e/klirens-ktv.spec.mjs` zdarzenie pola wieku przypada między
+wpisaniem „hemodializ” a wyborem Kt/V z otwartej listy.

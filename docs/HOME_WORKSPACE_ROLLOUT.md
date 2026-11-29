@@ -21,6 +21,11 @@ rozpoczętej korekty wiek odnosi się do dnia zapisanego pomiaru.
 Pierwsze otwarcie dawnej kartoteki odczytuje stałe dane z najnowszej klinicznie
 wizyty. Edycja kartoteki zapisuje osobną rewizję.
 
+Przy pierwszej wizycie lekarz wybiera pacjenta w Gabinecie albo zakłada
+kartotekę przez „Nowy pacjent”. W kartotece wybiera „Nowa wizyta”, wprowadza
+dane i wybiera „Zapisz wizytę”. Do zapisu w odblokowanym sejfie wraca przez
+zakładkę „Historia wizyt” i przycisk „Otwórz podgląd wizyty”.
+
 Nowa wizyta otwarta z DocPro ma puste pola bieżącego ciśnienia, tętna, oddechów i temperatury.
 Poprzednie pomiary są dostępne w zapisanej wizycie. Jawnie wybrany przez lekarza PAL
 pozostaje ustawieniem planu, jeżeli odpowiada wiekowi w nowej wizycie.
@@ -49,9 +54,11 @@ umożliwia wyszukanie również po nazwisku z wizyty. Lekarz może porównać
 dane przed rozpoczęciem kolejnej wizyty. Kopia konta i plik pacjenta
 `.wiw` obejmują aktywne wizyty. Wizytę z kosza trzeba najpierw przywrócić.
 
-Wycofanie odbywa się przez opublikowanie poprzedniego widoku jako aktualizacji
-i przyjęcie jej w aplikacji. Pozostawienie lokalnego sejfu pozwala ponownie
-odczytać zapisane rewizje oraz odzyskać wizytę z kosza po powrocie do Gabinetu.
+Wycofanie odbywa się przez opublikowanie poprzedniego widoku z PR 1 jako
+aktualizacji. Lekarz przyjmuje ją z banera na tym samym urządzeniu i odblokowuje
+dotychczasowy sejf. Aktywne wizyty i ich dokumenty pozostają w kartotece.
+Po ponownej aktualizacji do Gabinetu lekarz może przywrócić wizytę z kosza
+wraz z jej dokumentami i rewizjami.
 
 W próbie między wydaniami 1.1.598 i 1.1.599 sprawdzono dwa urządzenia
 z fikcyjnym kontem. W obu kierunkach aktywne wizyty, ich dokumenty i rewizje
