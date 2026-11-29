@@ -50,7 +50,7 @@ const pacjentPrzelicznika = (lab) => lab.evaluate(() => ({
 for (const shell of [true, false]) {
   for (const choice of ['restore', 'new']) {
     test(`${shell ? 'powłoka' : 'samodzielnie'}, ${choice}: karta innego pacjenta → wczytanie → wybór wizyty → przelicznik z tym pacjentem i wiekiem`, async ({ page }) => {
-      const fixture = await createFictionalVault(page, { shell });
+      const fixture = await createFictionalVault(page, { shell, waitForAccountReadyBeforeReload: true });
       const start = fixture.frame;
       // W formularzu jest pacjent A; karta dotyczy pacjentki B.
       await loadPatient(start, fixture.ids.a, 'restore');
@@ -88,7 +88,7 @@ for (const shell of [true, false]) {
 }
 
 test('powłoka: odnośnik przy wykresie w karcie pacjenta niewczytanego wczytuje go i otwiera przelicznik z tym badaniem', async ({ page }) => {
-  const fixture = await createFictionalVault(page, { shell: true });
+  const fixture = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true });
   const start = fixture.frame;
   await start.evaluate(async (pid) => {
     await window.VildaVault.savePatientNote({
@@ -122,7 +122,7 @@ test('powłoka: odnośnik przy wykresie w karcie pacjenta niewczytanego wczytuje
 });
 
 test('powłoka: okno wyboru wizyty zamknięte bez wyboru kończy zamiar — przelicznik się nie otwiera, także po późniejszym „Odtwórz zapisany stan”', async ({ page }) => {
-  const fixture = await createFictionalVault(page, { shell: true });
+  const fixture = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true });
   const start = fixture.frame;
   await otworzKarte(page, start, true, fixture.ids.b);
   await sekcjaBadan(start).getByRole('button', { name: 'Wczytaj pacjenta i dodaj wyniki →' }).click();
@@ -140,7 +140,7 @@ test('powłoka: okno wyboru wizyty zamknięte bez wyboru kończy zamiar — prze
 });
 
 test('samodzielnie: niezapisane zmiany innego pacjenta — strażnik pyta przed wczytaniem; „Anuluj” zostawia kartę i formularz', async ({ page }) => {
-  const fixture = await createFictionalVault(page, { shell: false });
+  const fixture = await createFictionalVault(page, { shell: false, waitForAccountReadyBeforeReload: true });
   await loadPatient(page, fixture.ids.a, 'restore');
   // Rzeczywista edycja dopiero po zakończonym wczytaniu: wskaźnik ma bazę zapisu, a autozapis nie jest wstrzymany.
   await expect.poll(() => page.evaluate(() => {
