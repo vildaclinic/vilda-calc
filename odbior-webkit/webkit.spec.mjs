@@ -4,8 +4,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
+import { createServer } from 'node:http';
+import { once } from 'node:events';
 import { createFictionalVault, shellFrame } from '../../kandydat/tests/support/centile-live-fixture.mjs';
 import { openPatientOverview } from '../../kandydat/tests/support/gabinet-visit-navigation.mjs';
+import { czekajNaOdtworzenieSesji } from '../../kandydat/tests/support/sesja-czekanie.mjs';
 import { observe, putMarker, releaseProof } from './swiadek.mjs';
 import { uruchomSerwer } from './serwer.mjs';
 
@@ -14,7 +17,7 @@ const output = path.join(workspace, 'dowody');
 const evidence = (type, data) => {
   const event = { at: new Date().toISOString(), type, ...data };
   fs.appendFileSync(path.join(output, 'dowody.jsonl'), JSON.stringify(event) + '\n');
-  if (['stan','wynik','etap','opublikowane-bajty','zapis-markera','niepowodzenie-etapu'].includes(type)) console.log(JSON.stringify(event));
+  if (['stan','wynik','etap','opublikowane-bajty','zapis-markera','niepowodzenie-etapu','niezalezna-strona-bez-aplikacji'].includes(type)) console.log(JSON.stringify(event));
 };
 const digest = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const marker = { status: 200, value: 'fikcyjny-odbior-profilu' };
@@ -71,6 +74,58 @@ async function cards(owner, ids, step, baseline) {
   return patients;
 }
 
+async function settledAccount(page, userId) {
+  await page.waitForFunction(id => {
+    const opened = owner => owner?.document.readyState === 'complete' && owner.VildaVault?.isUnlocked()
+      && owner.VildaVault.getCurrentUser()?.userId === id && owner.VildaAuthUI?.isBootReady()
+      && !owner.document.documentElement.classList.contains('vilda-auth-locked');
+    const start = document.querySelector('iframe.app-pane[title="Start"]')?.contentWindow;
+    return opened(window) && opened(start) && start.VildaPersistRuntime?.getSnapshot().initialized
+      && ['app:main-session-restore-init', 'app:estimated-intake-init', 'app:intake-live-wiring']
+        .every(name => start.VildaInit?.isInitialized(name))
+      && start.VildaDataImportExport && !start.VildaDataImportExport.isMainSessionRestorePending()
+      && !start.VildaDataImportExport.isMainSessionAutosavePaused() && !start.__vildaPersistRestoring
+      && !start.__vildaLustroWpis && !start.__vildaSuspendIntakeUserReset
+      && start.VildaPersistence && !start.VildaPersistence.isAutosaveSuppressed()
+      && start.VildaDobAge && !start.VildaDobAge.restorePending();
+  }, userId, { timeout: 35_000 });
+  const current = await shellFrame(page);
+  await czekajNaOdtworzenieSesji(current);
+  await current.evaluate(() => window.VildaDataImportExport.whenInitialMainSessionRestoreSettled());
+}
+
+async function controlOrigin() {
+  const listener = createServer((_request, response) => {
+    response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+    response.end('<!doctype html><html lang="pl"><title>Próba Cache API</title><p>Pusta strona kontrolna</p></html>');
+  });
+  const listening = once(listener, 'listening');
+  listener.listen(0, '127.0.0.1');
+  await listening;
+  const url = 'http://127.0.0.1:' + listener.address().port + '/';
+  return {
+    async examine(context, stage, write) {
+      const page = await context.newPage();
+      try {
+        await page.goto(url);
+        const writes = write ? await putMarker(page) : null;
+        const state = await observe(page);
+        evidence('niezalezna-strona-bez-aplikacji', { stage, writes, ...state });
+        expect(state.controller).toBeNull();
+        expect(state.registration).toBeNull();
+        expect(await page.locator('script').count()).toBe(0);
+      } finally { await page.close(); }
+    },
+    async close() {
+      if (!listener.listening) return;
+      const closed = once(listener, 'close');
+      listener.close();
+      listener.closeAllConnections();
+      await closed;
+    },
+  };
+}
+
 async function checkState(page, release, step, hasMarker) {
   const state = await observe(page);
   evidence('stan', { step, ...state });
@@ -104,6 +159,7 @@ test('trwały mobilny WebKit zachowuje PR2 offline oraz obie kartoteki po pełny
   const previous = path.join(workspace, 'poprzedni');
   const current = path.join(workspace, 'kandydat');
   const server = await uruchomSerwer(previous, current);
+  const empty = await controlOrigin();
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'vilda-odbior-webkit-'));
   let context, page, trace, stage = 'start';
   async function startContext(name) {
@@ -157,6 +213,7 @@ test('trwały mobilny WebKit zachowuje PR2 offline oraz obie kartoteki po pełny
     const original = await verifyRelease(server, previous, 'PR1');
     expect(original.version).toBe('1.1.598');
     await startContext('pierwszy-proces');
+    await empty.examine(context, 'przed pierwszym kontaktem z PR1', true);
     const fixture = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true });
     const ids = [fixture.ids.a, fixture.ids.b];
     expect(new Set(ids).size).toBe(2);
@@ -181,6 +238,8 @@ test('trwały mobilny WebKit zachowuje PR2 offline oraz obie kartoteki po pełny
       expect.soft(read, 'niezależny zapis PR2 / ' + probe).toEqual(marker);
     }
     await checkState(page, candidate, stage, true);
+    await empty.examine(context, 'po przyjęciu PR2', false);
+    await empty.close();
     await server.stop();
     await independent('PR2 F5 offline', async () => {
       await assertServerDown(server, stage);
@@ -204,6 +263,7 @@ test('trwały mobilny WebKit zachowuje PR2 offline oraz obie kartoteki po pełny
       await page.waitForFunction(() => window.VildaVault && window.VildaAuthUI?.isBootReady());
       expect(await page.evaluate(() => window.VildaVault.isUnlocked())).toBe(false);
       await login();
+      await settledAccount(page, userId);
       const unlocked = await mode(page, true);
       await allowSavedPlan(page, unlocked);
       expect(await page.evaluate(() => window.VildaVault.getCurrentUser().userId)).toBe(userId);
@@ -211,15 +271,16 @@ test('trwały mobilny WebKit zachowuje PR2 offline oraz obie kartoteki po pełny
     });
     if (!coldPassed) {
       // Niezależny rollback po jawnie utrwalonej odmowie offline. Ten przebieg pozostaje czerwony.
-      stage = 'odzyskanie PR2 online przed niezależnym rollbackiem';
-      await server.start();
-      await page.goto('/app.html#/start', { waitUntil: 'domcontentloaded', timeout: 45_000 });
-      await page.waitForFunction(() => window.VildaVault && window.VildaAuthUI?.isBootReady());
-      if (!await page.evaluate(() => window.VildaVault.isUnlocked())) await login();
-      const restored = await mode(page, true);
-      await allowSavedPlan(page, restored);
-      await cards(restored, ids, stage, saved);
-      evidence('etap', { stage, success: true });
+      await independent('odzyskanie PR2 online przed niezależnym rollbackiem', async () => {
+        await server.start();
+        await page.goto('/app.html#/start', { waitUntil: 'domcontentloaded', timeout: 45_000 });
+        await page.waitForFunction(() => window.VildaVault && window.VildaAuthUI?.isBootReady());
+        if (!await page.evaluate(() => window.VildaVault.isUnlocked())) await login();
+        await settledAccount(page, userId);
+        const restored = await mode(page, true);
+        await allowSavedPlan(page, restored);
+        await cards(restored, ids, stage, saved);
+      });
     }
     stage = 'rollback PR1';
     server.deployPrevious();
@@ -237,6 +298,6 @@ test('trwały mobilny WebKit zachowuje PR2 offline oraz obie kartoteki po pełny
     await probeAfterError();
     throw error;
   } finally {
-    try { await finishContext(); } finally { await server.close(); }
+    try { await finishContext(); } finally { await Promise.all([empty.close(), server.close()]); }
   }
 });

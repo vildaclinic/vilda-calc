@@ -75,7 +75,8 @@ export async function observe(page) {
         return { status: response.status, sha256 };
       });
     }
-    return { url: location.href, registration, controller: workerInfo(worker), version, caches: counts,
+    const estimate = await read('estimate', () => navigator.storage.estimate());
+    return { url: location.href, estimate, registration, controller: workerInfo(worker), version, caches: counts,
       shellApp, marker: storedMarker, errors };
   }, marker);
 }
