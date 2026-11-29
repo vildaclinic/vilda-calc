@@ -72,6 +72,37 @@ test('the four equal launcher tiles open an isolated calculator for adults and c
   expect(await listPatients(frame)).toEqual(before);
 });
 
+test.describe('Szybkie obliczenie na telefonie', () => {
+  test.use({ viewport: { width: 375, height: 568 }, isMobile: true, hasTouch: true });
+
+  test('formularz zostawia 12 px nad dockiem, a dolne przyciski liczą i zamykają', { tag: '@gabinet-webkit' }, async ({ page }, testInfo) => {
+    const { frame } = await prepareGabinet(page);
+    const dock = page.locator('#mobileBottomDock');
+    const entry = launch(frame).locator('[data-entry="quick"]');
+    await entry.tap();
+    const quick = frame.getByRole('dialog', { name: 'Szybkie obliczenie' });
+    await expect(quick).toBeVisible();
+    await expect(dock).toBeInViewport();
+    // boundingBox mierzy także dialog w ramce względem głównego widoku app.html.
+    const [dialogBox, dockBox] = await Promise.all([quick.boundingBox(), dock.boundingBox()]);
+    expect(dockBox.y - (dialogBox.y + dialogBox.height)).toBeGreaterThanOrEqual(12);
+    await testInfo.attach('Szybkie obliczenie nad dockiem – 375 × 568', {
+      body: await page.screenshot(), contentType: 'image/png',
+    });
+
+    await quick.getByLabel('Wiek w latach').fill('40');
+    await quick.getByLabel('Płeć').selectOption('F');
+    await quick.getByLabel('Masa ciała').fill('65');
+    await quick.getByLabel('Wzrost').fill('172');
+    const footer = quick.locator('.vgs-dialog-footer');
+    await button(footer, 'Oblicz').tap();
+    await expect(quick.locator('dl')).toContainText(/BMI.*22,0/);
+    await button(footer, 'Zamknij').tap();
+    await expect(quick).toBeHidden();
+    await expect(entry).toBeFocused();
+  });
+});
+
 test('returning from rapid intake reuses the already styled launcher', async ({ page }) => {
   const { frame } = await prepareGabinet(page);
   const home = launch(frame);
