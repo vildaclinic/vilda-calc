@@ -1672,12 +1672,12 @@
   "sha256": "9a664b25d18c8d6e27b758ca1a5655261b9991e6cebeb9265c000de361670569"
  },
  "vilda_home_tools.css": {
-  "v": 6,
-  "sha256": "a1bb645eb2a1a716284255fd68bd7e231adc650c32758bdd9d8148500b558611"
+  "v": 7,
+  "sha256": "b78644994c89cc9dca102b43ef1cc5b9ccd98ae26190e1b46c0893200d504f66"
  },
  "vilda_home_tools.js": {
-  "v": 8,
-  "sha256": "9a8646a372588fe4df8f16c72d0d48e5ca4483d4d426c50baf694f7a9af1310b"
+  "v": 9,
+  "sha256": "20a12e1348c0c623da5297f528a103b80f1691bce74277b4cabe33135da7cfea"
  },
  "vilda_home_tools_anthropometry.js": {
   "v": 3,
