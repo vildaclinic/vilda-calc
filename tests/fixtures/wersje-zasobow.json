@@ -13,7 +13,7 @@
  },
  "app.js": {
   "v": 243,
-  "sha256": "e7b741c8f4e4a347a434fbe2d919b76d71cc83d353a2a9c08b8207c70bfcea4b"
+  "sha256": "ace818a8b21b3ae0ba67962c137b5d60d783882b9ffccf5df563dede73e28d42"
  },
  "bisphos_therapy.js": {
   "v": 8,
@@ -733,7 +733,7 @@
  },
  "custom-fixes.js": {
   "v": 87,
-  "sha256": "307778424a816faf64449028593eede2820881432eca469b0b40cb037dfab873"
+  "sha256": "157ada2330aaaf7336ac874e3ceab9cb7ffe67fcce3ec05a32e31ec4b02a1942"
  },
  "docpro_state_persist.js": {
   "v": 10,
