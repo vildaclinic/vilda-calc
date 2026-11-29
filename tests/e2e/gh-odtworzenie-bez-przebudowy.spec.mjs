@@ -78,13 +78,34 @@ async function eksportPoprzedniejWersji(browser, adres, chwila, haslo) {
     await old.evaluate(password => window.VildaVault.createUser(password, { label: 'E2E', iterations: 10000 }), haslo);
     await old.reload();
     await readyForPatient(old);
-    const name = 'Probna Celina';
-    await old.evaluate(payload => window.applyLoadedData(payload), {
-      version: 1, name, user: { lastName: 'Probna', firstName: 'Celina', age: 12, ageMonths: 0,
-        sex: 'F', height: 140.5, weight: 33.5, measuredAtISO: '2026-06-17' },
-      advanced: { name, data: { name, sex: 'F', currentAgeMonths: 144, currentHeight: 140.5,
-        currentWeight: 33.5, measurements: pomiaryReczne() } }, ghTherapyPoints: PUNKTY_GH,
-    });
+    await old.locator('#lastName').fill('Probna');
+    await old.locator('#firstName').fill('Celina');
+    await old.locator('#sex').selectOption('F');
+    await old.locator('#age').fill('12');
+    await old.locator('#ageMonths').fill('0');
+    await old.locator('#height').fill('140.5');
+    await old.locator('#weight').fill('33.5');
+    await old.locator('#weight').blur();
+    const zaawansowane = old.locator('#advancedGrowthForm');
+    if (!await zaawansowane.isVisible()) await old.locator('#toggleAdvancedGrowth').click();
+    await expect(zaawansowane).toBeVisible();
+    await old.evaluate(({ measurements, points }) => {
+      measurements.forEach((measurement, index) => {
+        if (index > 0) window.addAdvMeasurementRow();
+        const row = [...document.querySelectorAll('#advMeasurements .measure-row')].at(-1);
+        const values = { '.adv-age-years': Math.floor(measurement.ageMonths / 12),
+          '.adv-age-months': measurement.ageMonths % 12, '.adv-height': measurement.height, '.adv-weight': measurement.weight };
+        for (const [field, value] of Object.entries(values)) {
+          const input = row.querySelector(field);
+          input.value = String(value);
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+      });
+      window.calculateGrowthAdvanced();
+      window.VildaPersistence.writeModuleJSON('GH_THERAPY_POINTS', points, { force: true });
+      window.ghTherapyPoints = points;
+      window.importTherapyPointsToAdvancedGrowth();
+    }, { measurements: pomiaryReczne(), points: PUNKTY_GH });
     await expect(old.locator('#advMeasurements [data-gh-id]')).toHaveCount(PUNKTY_GH.length);
     await old.locator('#saveDataBtnSidebar').click();
     await old.waitForFunction(async () => (await window.VildaVault.listPatients()).length === 1);
@@ -209,8 +230,9 @@ test.describe('Pacjentka leczona GH: wczytanie nie przebudowuje historii w kół
     const original = (await rekord()).snapshots[0];
     expect(original.payload.advanced.data.measurements.map(row => row.ageMonths)).toEqual(RECZNE);
     expect(original.payload.ghTherapyPoints.map(row => row.id)).toEqual(PUNKTY_GH.map(row => row.id));
-    await importer.getByRole('button', { name: 'Wróć do listy pacjentów', exact: true }).click();
-    await openPatientOverview(page, id, { directoryAlreadyOpen: true });
+    await page.reload({ waitUntil: 'load' });
+    await readyForPatient(page);
+    await openPatientOverview(page, id);
     await openVisitAnalysis(page, 'restore');
     const status = page.locator('#vildaHeaderSaveStatus');
     await expect(status).toHaveAttribute('data-save-state', 'saved');
