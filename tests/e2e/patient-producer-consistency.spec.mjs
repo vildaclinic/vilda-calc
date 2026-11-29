@@ -761,7 +761,28 @@ runner((legacy ? 'PR 1: ' : '') + 'SGA: accepted New on Start clears only old re
   const start = await shellFrame(page, 'Start');
   await readyForPatient(start);
   if (legacy) await loadSamePatient(start, fixture.ids.a, 'new');
-  else await openVisitAnalysis(start, 'new');
+  else {
+    // An active edit has a Save action in the header. The preview of its
+    // actual saved visit offers the clinician a separate New action.
+    const id = fixture.ids.a;
+    const edited = await start.evaluate(id => window.VildaHomeEncounter.state(id).visitId, id);
+    await start.locator('#vhomeGabinetHeader').getByRole('tab', {name:'Historia wizyt', exact:true}).click();
+    const history = start.locator('#vhomeVisitHistory');
+    await history.getByRole('button', {name:'Lista', exact:true}).click();
+    await history.locator(`.vhs-list button[data-visit-id="${edited}"]`).click();
+    await start.locator('#vhomeVisitDetail').getByRole('button', {name:'Rozpocznij nową wizytę', exact:true}).click();
+    const ready = ({id, edited}) => {
+      if (document.querySelector('.vug-backdrop')?.getClientRects().length) return 'guard';
+      const visit = window.VildaHomeEncounter.state(id);
+      return !visit.busy && visit.mode === 'new' && visit.visitId && visit.visitId !== edited ? 'new' : false;
+    };
+    while (await (await start.waitForFunction(ready, {id, edited})).jsonValue() === 'guard') {
+      const guard = start.getByRole('dialog', {name:/^Zapisać (zmiany w otwartej wizycie|(?:wpisane dane|zmiany) przed wczytaniem)\?$/});
+      const presented = await guard.elementHandle();
+      await guard.getByRole('button', {name:/^Odrzuć (zmiany i przejdź dalej|(?:wpisane dane|dane|zmiany) i wczytaj|dane i obliczenie, wczytaj)$/}).click();
+      await presented.waitForElementState('hidden');
+    }
+  }
   await expect.poll(() => docpro.evaluate(() => window.vildaSgaBirthPersistApi.captureUiState())).toBeNull();
   await page.evaluate(() => window.VildaShell.navigate('docpro'));
   await readyForPatient(docpro);
