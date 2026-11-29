@@ -18,7 +18,24 @@ const wEkranie = (locator) => locator.evaluate((el) => {
 });
 const wysokosc = (locator) => locator.evaluate((el) => Math.round(el.getBoundingClientRect().height));
 
-test('telefon: „Wpisy leczenia” i okno „+ Kontynuacja” bez przewijania w bok; zapis wpisu od pacjenta', async ({ page }) => {
+test.afterEach(async ({ page }, testInfo) => {
+  if (testInfo.status !== testInfo.expectedStatus) {
+    console.log('DZIENNIK_EVENTS',JSON.stringify(await page.evaluate(()=>window.__diaryEvents||[])));
+  }
+});
+
+for (let probe = 1; probe <= 15; probe++) test(`telefon: Wpisy leczenia, próba ${probe}`, async ({ page }) => {
+  await page.addInitScript(() => {
+    const events=window.__diaryEvents=[];
+    const name=n=>n?.nodeType===1?[n.tagName,n.id,n.classList?.[0]].filter(Boolean).join(':') : '';
+    for (const type of ['focusin','focusout','beforeinput','input','submit','click']) {
+      document.addEventListener(type, e=>{
+        if (!document.querySelector('.vdo-dialog') && !e.target.closest?.('.vdo')) return;
+        const stack=(new Error().stack||'').split('\n').slice(2,7).map(l=>l.replace(/https?:\/\/[^/ ]+/g,'')).join(' ');
+        events.push([Math.round(performance.now()),type,name(e.target),name(document.activeElement),document.querySelector('#vdoW')?.value||'',stack]);
+      },true);
+    }
+  });
   await page.addInitScript(() => {
     try { window.localStorage.setItem('vilda-terms-accepted-v1', JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() })); } catch (_) { /* brak */ }
   });
