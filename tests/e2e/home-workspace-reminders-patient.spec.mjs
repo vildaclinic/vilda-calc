@@ -249,9 +249,14 @@ test('selected patient: future matters, history, plans and new reminders stay sc
   await page.screenshot({ path: test.info().outputPath('home-reminders-patient-mobile-dialog.png') });
   await browserBackInApp(page);
   await expect(outcome).toHaveCount(0); await expect(dialog).toBeVisible();
-  await expect(row(dialog, notes.bPast)).toBeVisible(); await expect(page).toHaveURL(/\/app\.html#\/start$/);
+  const detail = dialog.getByRole('region', {name:'Szczegóły przypomnienia', exact:true});
+  await expect(detail.getByText('Fikcyjna B zaległa kontrola', {exact:true})).toBeVisible();
+  await expect(dialog.locator(`[data-note-id="${notes.bPast}"]`)).toHaveAttribute('aria-current', 'true');
+  await expect(page).toHaveURL(/\/app\.html#\/start$/);
   await browserBackInApp(page);
   await expect(dialog).toHaveCount(0); await expect(card).toBeVisible();
+  await expect(card.getByText('Fikcyjna B zaległa kontrola', {exact:true})).toBeVisible();
+  expect((await stored(frame, notes.bPast)).completedAtISO).toBeFalsy();
   await expect(page).toHaveURL(/\/app\.html#\/start$/);
   // A chart with just the plan reminder contracts below the former 352px slot.
   await frame.evaluate(id => window.VildaVault.completePatientNote(id), notes.bPast);
