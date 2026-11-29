@@ -593,17 +593,20 @@
     const save = analysis.querySelector('[data-rapid-save]');
     if (save) save.textContent = pending ? 'Ponów zapis rozpoznania' : 'Zapisz pacjenta';
   }
-  function rememberRapidDraft(item) {
+  async function rememberRapidDraft(item) {
     if (!currentRapid(item) || !item.dirty || item.receipt || item.diagnosisPending) return;
-    w.VildaUiIntents?.prepare(rapidDraftKind, {visitId:item.visit.visitId, diagnosis:item.diagnosis},
-      () => currentRapid(item) && !item.busy && !item.receipt && !item.diagnosisPending).catch(error => {
-        if (currentRapid(item) && error.code !== 'UI_INTENT_SESSION_CHANGED') {
-          showMessage('Nie udało się zabezpieczyć szkicu po odświeżeniu. Zapisz wizytę przed zamknięciem strony.');
-        }
-      });
+    try {
+      const receipt = await w.VildaUiIntents?.prepare(rapidDraftKind, {visitId:item.visit.visitId, diagnosis:item.diagnosis},
+        () => currentRapid(item) && !item.busy && !item.receipt && !item.diagnosisPending);
+      if (receipt?.current()) item.hasResumeIntent = true;
+    } catch (error) {
+      if (currentRapid(item) && error.code !== 'UI_INTENT_SESSION_CHANGED') {
+        showMessage('Nie udało się zabezpieczyć szkicu po odświeżeniu. Zapisz wizytę przed zamknięciem strony.');
+      }
+    }
   }
   function openRapidForm(visit, session, dirty, diagnosis) {
-    rapid = {visit, session, busy:false, dirty, receipt:null, choice:null, diagnosis, diagnosisPending:false};
+    rapid = {visit, session, busy:false, dirty, hasResumeIntent:dirty, receipt:null, choice:null, diagnosis, diagnosisPending:false};
     screen = 'rapid'; target = null; pendingNote = null; dismissHistory();
     for (const id of ['firstName','lastName']) d.getElementById(id).setAttribute('aria-required', 'true');
   }
@@ -621,7 +624,8 @@
     restoringRapid = true;
     try {
       const ticket = await intents.open(rapidDraftKind, raw, current);
-      if (!ticket?.current() || ticket.value.visitId !== visit.visitId) return;
+      if (!ticket?.current()) return;
+      if (ticket.value.visitId !== visit.visitId) { ticket.discardExact(); return; }
       if (!w.VildaICD10Picker) await w.VildaAuthUI.loadICD10Picker?.();
       if (!ticket.current()) return;
       openRapidForm(visit, w.VildaVault.captureSyncOperationSession(), true, ticket.value.diagnosis);
@@ -749,7 +753,12 @@
     if (analysis.contains(d.activeElement)) d.activeElement.blur();
     const choice = item.choice;
     // A reload during an unacknowledged write must not repeat a first save.
-    w.VildaUiIntents?.clear(rapidDraftKind);
+    const intents = w.VildaUiIntents, hasResumeIntent = item.hasResumeIntent || intents?.peek(rapidDraftKind);
+    if (intents && !intents.clear(rapidDraftKind) && hasResumeIntent) {
+      showMessage('Nie udało się zamknąć szkicu w tej karcie. Zapis nie rozpoczął się. Spróbuj ponownie.');
+      return false;
+    }
+    item.hasResumeIntent = false;
     item.busy = true; analysis.inert = true; renderRapidDiagnosis(); showMessage('');
     let result;
     try {
