@@ -1010,9 +1010,14 @@ function Sn_plainClick(event,anchor){
   var target=String(anchor.getAttribute("target")||"").toLowerCase();
   return !event.defaultPrevented&&(event.button==null||event.button===0)&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&!event.altKey&&!anchor.hasAttribute("download")&&(!target||target==="_self");
 }
+function Sn_keepChartAddress(request){
+  if(c==="start"&&request?.historyExit===a.location.href&&W()!==c)
+    a.history.pushState({shellView:c,shellNavId:++Sn_navSerial},"","#/"+c);
+}
 function Sn_cancelRequest(keep){
   if(!Sn_request||Sn_request===keep)return;
   if(Sn_request.timer)a.clearTimeout(Sn_request.timer);
+  Sn_keepChartAddress(Sn_request);
   if(Sn_request.resolve)Sn_request.resolve(false);
   Sn_request=null;
 }
@@ -1117,6 +1122,16 @@ function Sn_leaveRapid(route){
 }
 function Sn_historyEvent(){
   var route=W();
+  if(c==="start"&&route!==c&&Sn_request?.openingChart){
+    // The browser has already moved its history cursor. Keep Start's form
+    // active until it has finished restoring, then show that same entry.
+    var href=a.location.href,entry=a.history.state?.shellNavId;
+    Sn_request.historyExit=href;
+    Sn_request.leaveAfterRestore=function(){
+      if(a.location.href===href&&a.history.state?.shellNavId===entry)Sn_historyEvent();
+    };
+    return;
+  }
   if(!Sn_leaveRapid(route)){
     // Back/hash already changed the address. Retain the active, unsaved form.
     a.history.pushState({shellView:c,shellNavId:++Sn_navSerial},"","#/"+c);
@@ -1239,6 +1254,7 @@ function Sn_homePatient(kind,id,options,ownSaveCurrent){
     function finish(ok){
       if(Sn_request!==request)return;
       if(request.timer)a.clearTimeout(request.timer);
+      if(!ok)Sn_keepChartAddress(request);
       Sn_request=null;
       if(!ok&&origin&&sourceRoute!=="start"&&request.activationReady&&c==="start"){
         if(!Sp_sameAccount(a,owner)){b=null;Sn_homeReturn=null}

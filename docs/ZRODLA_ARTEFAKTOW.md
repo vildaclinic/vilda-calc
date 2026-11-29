@@ -4281,6 +4281,12 @@ oraz migawki po każdym z dwóch przejść. Po odmowie dokończenia odczytu
 powłoka pozostaje na Karcie. Nie przekazuje częściowego formularza do
 modułu. Osobne próby obejmują zastąpienie wyboru, zmianę pacjenta i konta.
 
+Przy „Wstecz” w przeglądarce `Sn_historyEvent` otrzymuje zdarzenie już
+po zmianie adresu. Do końca odczytu zachowuje widoczną Kartę, a następnie
+wyświetla zapisany cel o tym samym adresie i identyfikatorze historii.
+„Dalej” może zastąpić ten zamiar. `Sn_keepChartAddress` po niepowodzeniu
+lub przejęciu odczytu przez inną kartotekę przywraca adres widocznej Karty.
+
 W `vilda_data_import_export.js` punktem wejścia jest końcowe zdarzenie nowej wizyty, gdy formularz ma już wiek pacjenta. Funkcja `restoreNewVisitPlanPal` korzysta z istniejącego kontrolera planu. Jawny wybór lekarza i zachowanie historycznych parametrów życiowych sprawdza `patient-chip-load-origin.spec.mjs`. Odpowiednie zasady i ograniczenie wcześniejszego odtwarzania opcji przy zmianie wieku opisano w `docs/clinical/ALGORITHMS.md`.
 
 Przy nowej wizycie dorosłego formularz może pominąć tabele wzrostu, a kalkulator spożycia później odtworzyć ich treść. `inheritedIntakeForVisit` w `vilda_home_encounter.js` sprawdza bieżącego pacjenta oraz identyfikator nowej wizyty przed zwrotem liczb z jej wizyty źródłowej. Wskaźnik uznaje za automatycznie odtworzony tylko kompletny zestaw takich pomiarów, gdy źródło nie miało osobnej historii spożycia. Daty, własne opisy, inna wartość i korekta ręczna podlegają porównaniu. Przypadki graniczne zawierają `save-status-navigation.test.mjs`, `home-gabinet-adult-vitals.spec.mjs` oraz `legacy-import-intake.spec.mjs`.

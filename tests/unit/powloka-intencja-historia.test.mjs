@@ -142,6 +142,42 @@ describe('Gabinet: ramka właściciela i powrót do modułu', () => {
     expect(h.shell.getCurrentRoute()).toBe('lab');
     expect(leave).not.toHaveBeenCalled();
   });
+  it.each([false, true])('Wstecz podczas odczytu zachowuje dane Karty, a Dalej może zastąpić powrót (%s)', async forward => {
+    const {h, opening, finish} = chartBeingRead();
+    h.history.back(); h.tick(30);
+    expect(h.win.location.hash).toBe('#/docpro');
+    expect(h.shell.getCurrentRoute()).toBe('start');
+    if (forward) {
+      h.history.forward(); h.tick(30);
+      expect(h.win.location.hash).toBe('#/start');
+    }
+    const pushes = h.history.pushState.mock.calls.length;
+    finish(true);
+    await expect(opening).resolves.toBe(true);
+    expect(h.shell.getCurrentRoute()).toBe(forward ? 'start' : 'docpro');
+    expect(h.history.pushState).toHaveBeenCalledTimes(pushes);
+  });
+  it('wybranie innej osoby podczas Wstecz zachowuje na ekranie i pod adresem jej Kartę', async () => {
+    const {h, target, opening, finish} = chartBeingRead();
+    h.history.back(); h.tick(30);
+    expect(h.win.location.hash).toBe('#/docpro');
+    const next = h.shell.openHomePatient('fikcyjny-B');
+    finish(true);
+    await expect(opening).resolves.toBe(false);
+    await expect(next).resolves.toBe(true);
+    expect(target.VildaHomeGabinet.openPatient.mock.calls.map(([id]) => id)).toEqual(['fikcyjny-A', 'fikcyjny-B']);
+    expect(h.shell.getCurrentRoute()).toBe('start');
+    expect(h.win.location.hash).toBe('#/start');
+  });
+  it('odrzucone odtworzenie po Wstecz zachowuje adres i widoczną Kartę', async () => {
+    const {h, opening, finish} = chartBeingRead();
+    h.history.back(); h.tick(30);
+    expect(h.win.location.hash).toBe('#/docpro');
+    finish(false);
+    await expect(opening).resolves.toBe(false);
+    expect(h.win.location.hash).toBe('#/start');
+    expect(h.shell.getCurrentRoute()).toBe('start');
+  });
   it('po zmianie konta odrzuca wyjście oczekujące na odczyt poprzedniej osoby', async () => {
     const {h, target, account, opening, finish} = chartBeingRead();
     const leave = vi.fn(() => h.shell.returnFromPatientCard());
