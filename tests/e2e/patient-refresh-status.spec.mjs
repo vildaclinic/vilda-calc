@@ -70,30 +70,36 @@ for (const width of [1440, 390]) {
         const frames = [...samples.frames, samples.final];
         expect(frames.length).toBeGreaterThan(0);
         let loading = 0, reachedFinal = false;
-        for (const frame of frames) {
-          expect(frame.scrollWidth - frame.viewportWidth).toBeLessThanOrEqual(1);
+        const mismatches = [];
+        for (const [index, frame] of frames.entries()) {
+          const check = (field, actual, expected) => {
+            if (actual !== expected) mismatches.push({ frame: index, field, actual, expected });
+          };
+          const overflow = frame.scrollWidth - frame.viewportWidth;
+          if (!(overflow <= 1)) mismatches.push({ frame: index, field: 'overflow', actual: overflow, maximum: 1 });
           const status = frame.controls[width < 992 ? 'header:status' : 'desktop:status'];
           if (!status) continue; // The control has not been created yet.
           if (state === 'empty') {
-            expect(status.state).toBe('hidden');
-            if (width < 992) expect(status.visible).toBe(false);
+            check('status.state', status.state, 'hidden');
+            if (width < 992) check('status.visible', status.visible, false);
           } else {
-            expect(status.visible, 'selected-patient status stays present from its first paint').toBe(true);
+            check('status.visible', status.visible, true);
             if (status.state === state) {
-              expect(frame.owner.patientId).toBe(fixture.ids.a);
-              expect(frame.owner.cached).toBe(state);
-              expect(frame.owner.ready).toBe(true);
+              check('owner.patientId', frame.owner.patientId, fixture.ids.a);
+              check('owner.cached', frame.owner.cached, state);
+              check('owner.ready', frame.owner.ready, true);
               reachedFinal = true;
             } else {
-              expect(reachedFinal, 'the terminal real status must not revert to Loading').toBe(false);
-              expect(status.state).toBe('loading');
-              expect(status.text).toBe('Wczytywanie…');
-              expect(status.busy).toBe('true');
-              expect(status.ariaDisabled).toBe('true');
+              check('terminal state already reached', reachedFinal, false);
+              check('status.state', status.state, 'loading');
+              check('status.text', status.text, 'Wczytywanie…');
+              check('status.busy', status.busy, 'true');
+              check('status.ariaDisabled', status.ariaDisabled, 'true');
               loading += 1;
             }
           }
         }
+        expect(mismatches, 'Every captured paint must match the active patient and the save status').toEqual([]);
         if (state === 'empty') {
           expect(after.patientId).toBeNull();
           expect(after.fields.age).toBe('');
