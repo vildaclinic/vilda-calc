@@ -234,9 +234,12 @@ async function prepareFastPreview(patientId) {
   let pendingFrames = 0;
   const delivery = new Promise(resolve => {
     window.__revealAfterFrame = frame => {
-      if (!frame.mountVisible || frame.slotStatus !== 'pending' || ++pendingFrames !== 3) return;
-      delete window.__revealAfterFrame;
-      resolve(record);
+      if (!frame.mountVisible || frame.slotStatus !== 'pending' || frame.controlledPendingElapsed === null) return;
+      pendingFrames++;
+      if (pendingFrames === 3) {
+        delete window.__revealAfterFrame;
+        resolve(record);
+      }
     };
   });
   vault.getPatient = function (id, ...rest) {
