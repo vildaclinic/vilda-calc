@@ -203,6 +203,7 @@ test('home diet: Gabinet browse preserves the stored plan and editing a saved vi
   await watchClipboard(page);
   const { frame } = await prepareGabinet(page);
   const payload = fictionalPatient({ firstName: 'Dietetyczny', age: 13, sex: 'M', height: 155, weight: 75 });
+  payload.zscore.dataSource = 'PALCZEWSKA';
   payload.plan = { palFactor: 1.4, palWybrany: true, dietLevel: 'light', dietaWybrana: true };
   const id = await frame.evaluate(async value => {
     const id = crypto.randomUUID();
