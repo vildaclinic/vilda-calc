@@ -48,7 +48,7 @@ function pomiaryReczne() {
   }));
 }
 
-async function policzPacjentke(page, monitor = false) {
+async function policzPacjentke(page, monitor = false, lag = 0) {
   const id = await wczytajHistorieGh(page, {
     lastName: 'Probna', firstName: 'Celina', age: 12, ageMonths: 0, sex: 'F', height: 140.5, weight: 33.5,
   }, pomiaryReczne(), []);
@@ -57,13 +57,15 @@ async function policzPacjentke(page, monitor = false) {
   await page.waitForFunction(() => Number(window.__vildaSuppressGhAdvancedImportUntil || 0) <= Date.now());
   await page.evaluate(() => {
     window.__obserwacja={t:performance.now(),hist:[]};
-    const src=()=>{const p=window.VildaPersistence.readModuleJSON('GH_THERAPY_POINTS',[]);return [p.length,window.ghTherapyPoints?.length,document.querySelectorAll('#advMeasurements [data-gh-id]').length,window.VildaSaveStatusIndicator.getCurrentDecision().status];};
+    const src=()=>{const p=window.VildaPersistence.readModuleJSON('GH_THERAPY_POINTS',[]);return [p.length,window.ghTherapyPoints?.length,document.querySelectorAll('#advMeasurements [data-gh-id]').length,document.querySelectorAll('#basicGrowthMeasurements .measure-row').length,document.querySelectorAll('#intakeMeasurements [data-gh-id]').length,window.vildaShouldPreserveRestoredGrowthSync('advanced','basic'),window.vildaShouldPreserveRestoredGrowthSync('basic','advanced'),window.__vildaSuspendGrowthHistoryCrossSync];};
     let last=JSON.stringify(src());
     const note=(why,stack='')=>{
       const v=src(),now=Math.round(performance.now()-__obserwacja.t);if(why==='dom' && last===JSON.stringify(v))return;
       last=JSON.stringify(v);if(__obserwacja.hist.length<300)__obserwacja.hist.push([now,why,v,stack]);
     };
     const watch=new MutationObserver(()=>note('dom'));watch.observe(document.querySelector('#advMeasurements'),{childList:true,subtree:true,attributes:true,attributeFilter:['data-gh-id']});
+    const originalText=Object.getOwnPropertyDescriptor(Node.prototype,'textContent');
+    Object.defineProperty(Node.prototype,'textContent',{...originalText,set(text){if(this.id==='advMeasurements' && this.querySelector('[data-gh-id]'))note('textContent',new Error().stack.split('\n').slice(2,11).join(' '));return originalText.set.call(this,text);}});
     window.__readProbe=()=>{note('odczyt');return __obserwacja.hist;};
     for(const [proto,key] of [[Element.prototype,'replaceChildren'],[Element.prototype,'remove'],[Node.prototype,'removeChild'],[Element.prototype,'removeAttribute']]){
         const orig=proto[key];proto[key]=function(...args){const target=this,inside=target.closest?.('#advMeasurements');
@@ -76,6 +78,7 @@ async function policzPacjentke(page, monitor = false) {
     }
     note('przed');
   });
+  if (lag) await page.waitForTimeout(lag);
   await page.evaluate(({punkty, monitor}) => {
     if (monitor) { window.VildaGhPunkty.zapisz(punkty); return window.importTherapyPointsToAdvancedGrowth(); }
     window.VildaPersistence.writeModuleJSON('GH_THERAPY_POINTS', punkty, {force: true});
@@ -319,3 +322,13 @@ test('pomiar stosu po zapisie metodą monitora GH tej samej osoby', async ({ pag
   await createFictionalAccount(page);
   await policzPacjentke(page, true);
 });
+
+for (const [rate, monitor, lag] of [[3,false,0],[5,true,0],[4,true,225],[3,false,350],[5,true,450]]) {
+  test('kontrolowane obciążenie '+rate+' monitor '+monitor+' etap '+lag, async ({page}) => {
+    test.setTimeout(210_000);
+    await createFictionalAccount(page);
+    const connection=await page.context().newCDPSession(page);
+    await connection.send('Emulation.setCPUThrottlingRate', {rate});
+    await policzPacjentke(page,monitor,lag);
+  });
+}
