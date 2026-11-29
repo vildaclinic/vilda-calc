@@ -21,6 +21,12 @@ rozpoczętej korekty wiek odnosi się do dnia zapisanego pomiaru.
 Pierwsze otwarcie dawnej kartoteki odczytuje stałe dane z najnowszej klinicznie
 wizyty. Edycja kartoteki zapisuje osobną rewizję.
 
+Nowa wizyta otwarta z DocPro ma puste pola bieżącego ciśnienia, tętna, oddechów i temperatury.
+Poprzednie pomiary są dostępne w zapisanej wizycie. Jawnie wybrany przez lekarza PAL
+pozostaje ustawieniem planu, jeżeli odpowiada wiekowi w nowej wizycie.
+Przy starszym pliku pacjenta Gabinet odtwarza wcześniejsze pomiary do historii spożycia.
+Lekarz może sprawdzić i skorygować taki pomiar przed zapisem nowej wizyty.
+
 Przejście z nowej wizyty do „Jednostek lab.” po raz pierwszy zapisuje tę
 wizytę z danymi wprowadzonymi do tej chwili. Dzięki temu lekarz może przypiąć
 wynik laboratoryjny do konkretnej wizyty, również gdy ma ona tę samą datę co

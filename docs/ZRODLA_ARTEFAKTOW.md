@@ -4192,3 +4192,7 @@ Podstawą porównania w `vilda_save_status_indicator.js` jest sposób zapisu akt
 ### Otwieranie wyniku przypisanego do planu opieki
 
 Punktem wejścia w `vilda_auth_ui.js` jest `showPatientCard` z parametrem `focusNoteId`. Odczyt sprawdza zgodność pacjenta, planu i dokumentu w sejfie. Kiedy ponowny odczyt tych samych danych zbiega się z otwieraniem wyniku, `vilda_care_plans.js` zachowuje identyfikator żądanego dokumentu do czasu jego wczytania. Zamontowana sekcja planów odświeża własny magazyn bez ponownego otwierania wizyty. Trwałość treści, powrót do właściwego kroku i brak zmiany zapisów sprawdza `care-plans-offline.spec.mjs` po wyłączeniu serwera.
+
+### PAL i pola przenoszone między dokumentami
+
+W `vilda_data_import_export.js` punktem wejścia jest końcowe zdarzenie nowej wizyty, gdy formularz ma już wiek pacjenta. Funkcja `restoreNewVisitPlanPal` korzysta z istniejącego kontrolera planu. Jawny wybór lekarza i zachowanie historycznych parametrów życiowych sprawdza `patient-chip-load-origin.spec.mjs`. Odpowiednie zasady i ograniczenie wcześniejszego odtwarzania opcji przy zmianie wieku opisano w `docs/clinical/ALGORITHMS.md`.
