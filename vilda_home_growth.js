@@ -167,7 +167,18 @@
     var old = draft; draft = null;
     if (old) w.clearInterval(old.timer);
     dialog.close(); dialog.removeAttribute('aria-modal'); dialog.querySelector('.vhome-dialog-body').replaceChildren();
-    if (!fromHistory && old && w.history.state?.vildaHomeDialog === old.historyToken) w.history.back();
+    if (!fromHistory && old && w.history.state?.vildaHomeDialog === old.historyToken) {
+      if (force && !focus) {
+        // An identity/restore event can retire this editor after DocPro has
+        // opened. Traversing the joint iframe history would undo that route.
+        var state = Object.assign({}, w.history.state);
+        if (old.parentDialogToken) state.vildaHomeDialog = old.parentDialogToken;
+        else delete state.vildaHomeDialog;
+        w.history.replaceState(state, '', w.location.href);
+      } else {
+        w.history.back();
+      }
+    }
     if (focus || !force) {
       var opener = old?.opener?.isConnected ? old.opener : byId('vhomeGrowthExpand');
       opener.focus({ preventScroll: true });
@@ -796,7 +807,7 @@
       trajectory: trajectory ? resultCopy(trajectory) : null, opener: opener || null,
       fingerprint: JSON.stringify(base), ownerKey: JSON.stringify(base.owner),
       decision: decision, visitContext: w.VildaVisitContext || null, visitContinued: false, boundary: ownerBoundary,
-      historyToken: 'growth-' + Date.now(), initial: JSON.stringify([values, history.map(function (r) { return [r.key, r.values]; })]) };
+      parentDialogToken: w.history.state?.vildaHomeDialog, historyToken: 'growth-' + Date.now(), initial: JSON.stringify([values, history.map(function (r) { return [r.key, r.values]; })]) };
     var body = dialog.querySelector('.vhome-dialog-body');
     body.appendChild(el('p', 'vhome-dialog-context', [value('firstName'), value('lastName')].filter(Boolean).join(' ') || 'Bieżący pomiar'));
     var bar = el('div', 'vhome-growth-tabs'); bar.setAttribute('role', 'tablist'); bar.setAttribute('aria-label', 'Zaawansowane obliczenia wzrostowe');
