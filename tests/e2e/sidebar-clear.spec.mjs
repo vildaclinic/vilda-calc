@@ -182,8 +182,8 @@ test('Baza, a patient preview and Notatnik never clear the retained Start form',
   await expect(menu.locator('[data-menu-clear]')).toBeDisabled();
   await menu.locator('[data-menu-clear]').evaluate(button => button.click());
   await expect(owner.locator('#height')).toHaveValue('150');
-  await card.getByRole('button', { name: /Wróć do listy/u }).click();
-  await owner.locator('.pt-home').click();
+  await card.getByRole('button', { name: 'Wróć do: Gabinet', exact: true }).click();
+  await expect(card).toBeHidden();
   await expect(menu.locator('[data-menu-clear]')).toBeEnabled();
   await menu.getByRole('link', { name: 'Notatnik', exact: true }).click();
   await expect(page).toHaveURL(/\/app\.html#\/notatki$/u);

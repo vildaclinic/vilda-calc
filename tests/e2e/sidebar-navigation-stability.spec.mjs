@@ -662,6 +662,17 @@ test('a real in-flight Save retains its status through native navigation and rea
 // Prepare the synthetic account and acknowledge DocPro before observing warm
 // transitions; a real PRO gate is allowed to disable its unavailable form.
 async function emptyMenuFixture(page, context, { coldDestination = false } = {}) {
+  await page.addInitScript(() => {
+    const field = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'disabled');
+    window.__emptySexTrace = [];
+    Object.defineProperty(HTMLSelectElement.prototype, 'disabled', {...field, set(value) {
+      if (this.id === 'sex') {
+        window.__emptySexTrace.push({value, stack:new Error().stack.split('\n').slice(2,6)});
+        if (window.__emptySexTrace.length > 14) window.__emptySexTrace.shift();
+      }
+      return field.set.call(this,value);
+    }});
+  });
   await fixturePreferences(page);
   await context.route(/https?:\/\/(?:[^/]+\.workers\.dev|sync\.vildasync\.com)(?:\/|$)/u, route => route.fulfill({
     status: 404, headers: { 'access-control-allow-origin': '*' }, body: '{}',
@@ -703,7 +714,12 @@ async function expectEmptyOwner(frame) {
   expect(state.patientId).toBeNull();
   expect(state.decision).toMatchObject({ ready: true, state: 'hidden' });
   expect(state.patients).toEqual([]);
-  await expect(frame.locator('#sex')).toBeEnabled();
+  try { await expect(frame.locator('#sex')).toBeEnabled(); }
+  catch (error) {
+    console.log('empty owner', JSON.stringify(await frame.evaluate(() => ({path:location.pathname,
+      guard:document.documentElement.dataset.docproVisitMode, trace:window.__emptySexTrace}))));
+    throw error;
+  }
 }
 
 function emptyClearPalette(control) {
