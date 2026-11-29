@@ -100,8 +100,44 @@ html.vilda-embedded.vilda-form-host-desktop [data-vhome-screen="office"] #vhomeG
 .vgs-fields small { color: var(--vgs-muted); font-size: .84rem; font-weight: 450; }
 .vgs-fields input, .vgs-fields select { display: block; color: var(--vgs-ink); width: 100%; padding: .52rem var(--space-0-65); min-height: 44px; margin-top: var(--space-0-25); border: var(--border-hairline) solid #b8cdcf; border-radius: var(--radius-8); background: #fff; }
 @media (max-width: 640px), (any-pointer: coarse) {
+  .vgs-dialog {
+    --vgs-visible-top: 0px;
+    --vgs-visible-bottom: 100dvh;
+    inset-block: calc(var(--vgs-visible-top) + .75rem) auto;
+    height: min(39rem,calc(min(var(--vgs-visible-bottom),100dvh - var(--vgs-dock)) - var(--vgs-visible-top) - 1.5rem));
+    margin-block: 0;
+    overflow: hidden;
+    container: vgs-quick / size;
+  }
+  .vgs-dialog:not(.vgs-user-zoom) .vgs-dialog-body { overscroll-behavior-y: contain; }
+  .vgs-dialog.vgs-user-zoom { min-height: 3rem; overflow-y: auto; }
   /* iOS zooms in when a focused control uses text smaller than 16 CSS pixels. */
   .vgs-fields :is(input, select) { font-size: max(16px, 1rem); }
+}
+@container vgs-quick (max-height: 22rem) {
+  .vgs-dialog-head, .vgs-dialog-footer { padding-block: var(--space-0-25); }
+  .vgs-dialog-body { padding-block: var(--space-0-5); }
+}
+/* A magnified portrait keyboard may leave less room than the header and footer together. */
+@container vgs-quick (width < 32rem) and (max-height: 12rem) {
+  .vgs-user-zoom .vgs-quick-form { height: auto; }
+}
+/* A landscape keyboard can leave room for only one toolbar and one field. */
+@container vgs-quick (min-width: 32rem) and (max-height: 13rem) {
+  .vgs-quick-form { display: grid; grid-template: auto minmax(0,1fr) / minmax(0,1fr) auto; }
+  .vgs-dialog-head { grid-area: 1 / 1; }
+  .vgs-dialog-footer { grid-area: 1 / 2; border-top: 0; border-bottom: var(--border-hairline) solid var(--vgs-line); }
+  .vgs-dialog-body { grid-area: 2 / 1 / 3 / -1; }
+}
+/* With less than two touch targets of height, put the controls alongside the fields. */
+@container vgs-quick (min-width: 32rem) and (max-height: 6rem) {
+  .vgs-quick-form { grid-template: minmax(0,1fr) / auto minmax(0,1fr) auto; }
+  .vgs-dialog-head, .vgs-dialog-footer { padding-inline: var(--space-0-5); border: 0; gap: var(--space-0-25); }
+  .vgs-dialog-head h2 { max-width: 6rem; font-size: 1rem; }
+  .vgs-dialog-head p { display: none; }
+  .vgs-dialog-body { grid-area: 1 / 2; padding-inline: var(--space-0-5); }
+  .vgs-dialog-footer { grid-area: 1 / 3; }
+  .vgs-dialog-footer button { min-width: 0; padding-inline: var(--space-0-5); }
 }
 .vgs-hint { color: var(--vgs-muted); }
 .vgs-dialog .vgs-hint:not(:empty), .vgs-output { margin-top: var(--space-1); }
