@@ -1831,11 +1831,14 @@ test('mobile DocPro saves its own changed form into the open visit', async ({ pa
   await choosePatient(frame, 'Antoni');
   const header = frame.locator('#vhomeGabinetHeader');
   await header.getByRole('button', { name: 'Nowa wizyta' }).click();
+  const visitId = await (await frame.waitForFunction(id => {
+    const visit = window.VildaHomeEncounter.state(id);
+    return sessionStorage.getItem('vildaCurrentPatientId') === id && !visit.busy && visit.mode === 'new' && visit.visitId;
+  }, ids.a)).jsonValue();
   await expect(header.getByRole('button', { name: 'Zapisz wizytę' })).toBeVisible();
   await header.getByRole('tab', { name: 'Analiza', exact: true }).click();
   await frame.locator('#height').fill('159');
   await frame.locator('#weight').fill('43');
-  const visitId = await frame.evaluate(id => window.VildaHomeEncounter.state(id).visitId, ids.a);
   const before = await frame.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots.map(row => row.snapshotId), ids.a);
   await page.setViewportSize({ width: 390, height: 844 });
   const docpro = await openDocProForVisit(page);
