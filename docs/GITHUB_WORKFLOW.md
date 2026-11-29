@@ -163,21 +163,22 @@ Zielone CI nie zatwierdza medycznie wzoru. Potwierdza jedynie to, co test zosta�
 
 ## Zakres i czas CI
 
-Przed scaleniem Chromium uruchamia na trzech runnerach podstawowe scenariusze
+Przed scaleniem Chromium uruchamia podstawowe scenariusze
 aplikacji, obliczeń klinicznych, zapisu, kopii, synchronizacji i PWA oraz wszystkie
 pliki `tests/e2e/*.spec.mjs` dodane lub zmienione w PR-ze. Stała lista jest w
 `tests/support/odlamki-e2e.mjs`. Selekcja porównuje testowane drzewo z pierwszym
 rodzicem commita scalenia (`HEAD^1`). Przy ręcznym uruchomieniu na gałęzi PR-a,
 w tym po odświeżeniu zrzutów przez „Wygląd”, wybór `baza_pr` wskazuje aktualną gałąź docelową.
 Lista podstawowa obejmuje również Szybką ścieżkę, korektę historycznej wizyty i kosz wizyt.
+CI dobiera 3, 6 albo 12 runnerów Chromium do oszacowanego czasu wybranych testów.
+Przy tym obliczeniu uwzględnia czas pojedynczego długiego pliku i cztery równoległe procesy na runnerze.
 
-Status `Testy przeglądarkowe i PWA` czeka również na Safari/WebKit. Ten job
-sprawdza geometrię wykresów na komputerze i telefonie, podgląd nowego ekranu
+Status `Testy przeglądarkowe i PWA` czeka również na dwa równoległe zadania Safari/WebKit. Sprawdzają one geometrię wykresów na komputerze i telefonie, podgląd nowego ekranu
 głównego oraz zmienione testy należące do projektu WebKit.
 Status `Lint, składnia i testy jednostkowe` czeka na cztery części Vitest oraz
 kontrole polityki repozytorium, lint, składnię, dostęp PRO i wersje zasobów.
 
-Pełna regresja Chromium na ośmiu runnerach jest uruchamiana codziennie na
+Pełna regresja Chromium na dwunastu runnerach jest uruchamiana codziennie na
 `audyt` o 02:17 UTC. Można ją też wywołać w **Actions → Kontrola jakości → Run
 workflow**. Na `audyt` uruchamia się automatycznie w tym trybie. Na gałęzi PR-a
 zaznacz `pelny_e2e`, aby sprawdzić pełną regresję Chromium i WebKit przed scaleniem.
