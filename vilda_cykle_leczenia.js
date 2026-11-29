@@ -2069,7 +2069,8 @@
       if (typeof zwolnij !== 'function' || zwolnij.actorLifetimeVersion !== 1) { koniec(); return null; }
     }
     setTimeout(function () {
-      if (o.homeContext && (zamkniete || !tlo.isConnected || !aktualny({ homeContext: o.homeContext }))) return;
+      if (zamkniete || !tlo.isConnected || panel.contains(doc().activeElement)) return;
+      if (o.homeContext && !aktualny({ homeContext: o.homeContext })) return;
       var f = o.fokus || panel.querySelector('input, textarea, button:not(.vdo-x)');
       try { if (f) f.focus(); } catch (_e) { /* brak fokusu */ }
     }, 0);
