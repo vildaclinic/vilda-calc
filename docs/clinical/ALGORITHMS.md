@@ -50233,3 +50233,7 @@ jej danych do DocPro. W teście pacjent urodzony w 34 tyg. + 2 dni miał zapisan
 1650 g, a następnie 1800 g w kartotece. Konto podstawowe odczytało 1800 g.
 Przejście do innej osoby bez wpisu wyczyściło źródło. Wzory SDS i kryteria B.64
 są wspólne z wcześniejszym wydaniem.
+
+### Parametry życiowe przy rozpoczęciu wizyty z DocPro w Gabinecie
+
+Gabinet otwiera nową wizytę na stronie Start. Ciśnienie tętnicze, tętno, częstość oddechów i temperatury wymagają pomiaru podczas tej wizyty. Formularz rozpoczyna ją z pustymi pomiarami oraz domyślnym kontekstem pomiaru u zdrowej osoby na jawie. Odtworzenie poprzedniej wizyty przywraca jej wartości i warunki pomiaru, również hospitalizację i sen. Ustawiony przez lekarza współczynnik aktywności fizycznej PAL pozostaje częścią planu zgodnie z P-PAL-ZAPIS. Otwieranie wizyty i powrót między panelami zachowują treść poprzedniej zapisanej wersji.

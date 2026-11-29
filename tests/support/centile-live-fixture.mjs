@@ -206,7 +206,7 @@ export async function loadPatient(frame, patientId, choice = 'new', { clear = fa
   // A native action such as Clear can already have brought Start to the
   // foreground while this caller still owns a DocPro frame handle. The chart
   // is always rendered in Start; return to the caller's real clinical tool.
-  const route = await frame.evaluate(() => window.parent !== window && window.parent.VildaShell?.hasHomePatientNavigation()
+  const route = await frame.evaluate(() => window.parent !== window && window.parent.VildaShell?.hasHomePatientNavigation?.()
     ? window.parent.VildaShell.keyForHref(window.location.pathname) : null);
   const page = typeof frame.page === 'function' ? frame.page() : frame;
   const start = route ? await shellFrame(page) : frame;

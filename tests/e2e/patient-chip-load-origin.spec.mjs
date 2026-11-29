@@ -50,6 +50,8 @@ function unownedInputs(payload) {
     intakePal: payload.intake?.pal,
     planPal: payload.plan?.palFactor,
     planPalSelected: payload.plan?.palWybrany,
+    systolic: payload.bp?.systolic,
+    diastolic: payload.bp?.diastolic,
     heartRate: payload.bp?.heartRate,
     heartTemperature: payload.bp?.temperature,
     heartPopulation: payload.bp?.population,
@@ -62,7 +64,7 @@ function measurementTuple(row) {
   return { ageMonths: Number(row.ageMonths), height: Number(row.height), weight: Number(row.weight) };
 }
 
-async function expectSaved(page, owner, { patientId, reference, original, choice, label, compareUnowned = true }) {
+async function expectSaved(page, owner, { patientId, reference, original, choice, label, compareUnowned = true, currentOffice = false }) {
   try {
     await expect.poll(async () => {
       const state = await observed(owner);
@@ -78,8 +80,14 @@ async function expectSaved(page, owner, { patientId, reference, original, choice
     expect(state.choice, `${label}: zachowany wybór wizyty`).toBe(choice);
     if (reference) expect(state.reference, `${label}: ta sama baza po nawigacji`).toBe(reference);
     if (compareUnowned) {
-      expect(unownedInputs(state.main), `${label}: zachowane wejścia spoza DocPro`)
-        .toEqual(unownedInputs(original));
+      const expected = unownedInputs(original);
+      if (currentOffice && choice === 'new') {
+        // Start owns the new encounter. Prior vital signs still belong to the
+        // saved snapshot. The activity factor remains the clinician's setting.
+        Object.assign(expected, {systolic:null, diastolic:null, heartRate:null, heartTemperature:null,
+          heartPopulation:'healthy', respiratory:{rate:null, temperature:null, state:'awake', population:'healthy'}});
+      }
+      expect(unownedInputs(state.main), `${label}: ustawienia planu i parametry właściwej wizyty`).toEqual(expected);
     }
     expect(state.main.user.dobISO, `${label}: DOB pacjenta C, nie wcześniejszego B`)
       .toBe(original.user.dobISO);
@@ -164,7 +172,7 @@ async function saveFullPatientOnStart(start) {
   });
   expect(unownedInputs(result.original)).toMatchObject({
     intakePal: '1.8', planPal: 1.8, planPalSelected: true,
-    heartRate: 82, heartTemperature: 37.2, heartPopulation: 'hospital',
+    systolic:118, diastolic:74, heartRate: 82, heartTemperature: 37.2, heartPopulation: 'hospital',
     respiratory: { rate: 18, temperature: 37.1, state: 'sleep', population: 'hospital' },
   });
   return result;
@@ -175,8 +183,10 @@ const afterUpgrade = test.extend({
   baseURL: async ({ deployment }, use) => use(deployment.url),
 });
 
-for (const choice of ['restore', 'new']) {
-  afterUpgrade(`zapis Start w PR 1 → aktualizacja → DocPro B → C (${choice}) → Start → F5 zachowuje wejścia i stan zapisany`, async ({ page, deployment }) => {
+for (const mode of ['restore', 'new', 'rollback']) {
+  const choice = mode === 'rollback' ? 'new' : mode;
+  const currentOffice = mode !== 'rollback';
+  afterUpgrade(`zapis Start w PR 1 → ${currentOffice ? 'aktualizacja' : 'aktualizacja i powrót do PR 1'} → DocPro B → C (${choice}) → Start → F5 zachowuje wejścia i stan zapisany`, async ({ page, deployment }) => {
     test.slow(true, 'Zapis wszystkich modułów w PR 1, aktualizacja, kolejne dwie osoby, odtworzenie i F5.');
     const fixture = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true });
     const { patientId, original } = await saveFullPatientOnStart(fixture.frame);
@@ -184,6 +194,13 @@ for (const choice of ['restore', 'new']) {
     deployment.deployCurrent();
     await page.reload({waitUntil:'load'});
     await readyForPatient(await shellFrame(page, 'Start'));
+    if (!currentOffice) {
+      deployment.deployPrevious();
+      await page.reload({waitUntil:'load'});
+      const rolledBack = await shellFrame(page, 'Start');
+      await readyForPatient(rolledBack);
+      await expect(rolledBack.locator('#vhomeGabinetStart')).toHaveCount(0);
+    }
     await page.evaluate(() => window.VildaShell.navigate('docpro'));
     let owner = await shellFrame(page, 'DocPro');
     await readyForPatient(owner);
@@ -194,20 +211,20 @@ for (const choice of ['restore', 'new']) {
     await loadPatient(owner, patientId, choice);
     await settled(owner);
     const reference = await expectSaved(page, owner, {
-      patientId, original, choice, label: `DocPro-${choice}`,
+      patientId, original, choice, currentOffice, label: `DocPro-${choice}`,
     });
 
     await page.evaluate(() => window.VildaShell.navigate('start'));
     owner = await shellFrame(page, 'Start');
     await settled(owner);
-    await expectSaved(page, owner, { patientId, original, choice, reference, label: `Start-${choice}` });
+    await expectSaved(page, owner, { patientId, original, choice, currentOffice, reference, label: `Start-${choice}` });
 
     // Żadne collectUserData/readyForPatient pomiędzy nawigacją a F5: odczyty
     // powyżej są bez efektów ubocznych, a reload uruchamia prawdziwy flush sesji.
     await page.reload({ waitUntil: 'load' });
     owner = await shellFrame(page, 'Start');
     await settled(owner);
-    await expectSaved(page, owner, { patientId, original, choice, reference, label: `F5-${choice}` });
+    await expectSaved(page, owner, { patientId, original, choice, currentOffice, reference, label: `F5-${choice}` });
     const saved = await owner.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots[0].payload, patientId);
     expect(saved, 'nawigacja i odtworzenie nie zapisują nowej migawki pacjenta').toEqual(original);
   });
