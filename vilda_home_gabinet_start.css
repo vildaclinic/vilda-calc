@@ -254,7 +254,7 @@ html.vilda-form-host-desktop body > .desktop-layout:has(> [data-vhome-screen="st
   html { --vgs-footer-min: 0px; }
   @container vgs-desktop-footer (max-width: 55rem) {
     .site-footer__inner {
-      grid-template-columns: minmax(0,1fr) auto;
+      grid-template-columns: minmax(min-content,1fr) minmax(0,auto);
       min-height: 0;
       gap: .75rem;
       padding-block: .25rem;
