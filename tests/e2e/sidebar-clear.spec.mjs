@@ -121,7 +121,8 @@ for (const shell of [false, true]) test(`${shell ? 'shell phone' : 'standalone p
   await expect.poll(() => owner.evaluate(() => window.VildaSaveStatusIndicator.getState())).toBe('hidden');
 });
 
-for (const existing of [false, true]) test(`menu Save and Clear waits for its own durable save (${existing ? 'existing' : 'new'} patient)`, async ({ page, context }) => {
+for (const mode of ['new', 'existing', 'homonymous']) test(`menu Save and Clear waits for its own durable save (${mode} patient)`, async ({ page, context }) => {
+  const existing = mode === 'existing';
   const { owner } = await openFictionalClearAccount(page, context);
   let stored;
   if (existing) {
@@ -129,9 +130,10 @@ for (const existing of [false, true]) test(`menu Save and Clear waits for its ow
     await loadPatient(owner, stored.patientId, 'restore');
     await owner.locator('#height').fill('151');
   } else {
+    if (mode === 'homonymous') stored = await storedRecordAndNote(owner);
     await openAnonymousForm(owner);
     await owner.locator('#sex').selectOption('F');
-    await fillValidPatient(owner, 'Alicja Menu Zapis');
+    await fillValidPatient(owner, stored ? 'Alicja Menu' : 'Alicja Menu Zapis');
   }
   await expect.poll(() => owner.evaluate(() => window.VildaSaveStatusIndicator.getState())).toBe(existing ? 'dirty' : 'new_patient');
   await holdRealSaveReturn(owner);
@@ -139,11 +141,20 @@ for (const existing of [false, true]) test(`menu Save and Clear waits for its ow
   const dialog = owner.getByRole('dialog', { name: CLEAR_DIALOG });
   await expect(dialog).toBeVisible();
   await dialog.getByRole('button', { name: existing ? 'Zapisz i wyczyść' : 'Zapisz nowego i wyczyść', exact: true }).click();
+  if (mode === 'homonymous') {
+    const matches = owner.getByRole('dialog', { name: 'Pacjent o tym samym imieniu i nazwisku' });
+    await expect(matches).toBeVisible();
+    await matches.getByRole('button', { name: /Alicja Menu/u }).click();
+  }
   await owner.waitForFunction(() => window.__clearSaveProbe.pending);
   await expect(owner.locator('#height')).toHaveValue(existing ? '151' : '150');
   expect(await owner.evaluate(() => window.__clearSaveProbe.actualClears)).toBe(0);
   const id = await owner.evaluate(() => window.__clearSaveProbe.savedId);
   const record = await owner.evaluate(id => window.VildaVault.getPatient(id), id);
+  if (mode === 'homonymous') expect(id).toBe(stored.patientId);
+  const snapshot = await owner.evaluate(id => window.VildaVault.getLatestSnapshot(id), id);
+  expect(snapshot.snapshotId).toBe(await owner.evaluate(() => window.__clearSaveProbe.snapshotId));
+  expect(snapshot.payload.user).toMatchObject({height:existing ? 151 : 150, weight:40});
   await finishOwnReceipt(owner);
   await expect(dialog).toHaveCount(0);
   await expect(owner.locator('#height')).toHaveValue('');

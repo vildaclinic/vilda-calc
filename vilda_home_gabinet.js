@@ -575,6 +575,23 @@
         w.VildaPanelPacjent?.nieaktualny() || w.frameElement?.classList.contains('app-pane') && w.parent.VildaShell?.getCurrentRoute() !== 'start') return false;
     try { w.VildaVault.assertSyncOperationSession(item.session); return true; } catch (_) { return false; }
   }
+  function captureRapidClear() {
+    const item = rapid;
+    if (!currentRapid(item) || item.busy || item.receipt || item.diagnosisPending) return null;
+    return {
+      current: () => currentRapid(item),
+      hasDraft: () => currentRapid(item) && hasRapidDraft(),
+      async save() {
+        if (!currentRapid(item) || !await saveRapid(true)) return null;
+        return currentRapid(item) ? item.receipt : null;
+      },
+      clear(receipt) {
+        if (!currentRapid(item) || item.busy || item.diagnosisPending ||
+            (receipt ? item.receipt !== receipt || !receipt.patientId || !receipt.snapshotId : !!item.receipt)) return false;
+        return resetRapidForm(item.session);
+      }
+    };
+  }
   function rapidDiagnosis() {
     if (!currentRapid(rapid)) return null;
     return rapid.receipt?.referenceCode ?? w.VildaDsSource?.canonicalDiagnosisCode(rapid.diagnosis?.code) ?? null;
@@ -679,12 +696,18 @@
     button.onclick = action;
     return button;
   }
-  function chooseRapid(item, candidates) {
+  function chooseRapid(item, candidates, waitForChoice) {
     const dialog = d.getElementById('gbRapidMatches');
     dialog.innerHTML = '<h2 id="gbRapidMatchTitle">Pacjent o tym samym imieniu i nazwisku</h2><p>Wybierz kartotekę, do której chcesz dodać wizytę, lub utwórz osobną.</p><div class="gb-match-list"></div><div class="gb-match-actions"></div>';
+    let selected = false, complete;
+    const outcome = waitForChoice ? new Promise(resolve => { complete = resolve; }) : false;
+    if (waitForChoice) dialog.addEventListener('close', () => { if (!selected) complete(false); }, {once:true});
     const choose = choice => {
-      dialog.close();
-      if (currentRapid(item)) { item.choice = choice; saveRapid(); }
+      selected = true; dialog.close();
+      if (!currentRapid(item)) { if (complete) complete(false); return; }
+      item.choice = choice;
+      const saved = saveRapid(waitForChoice);
+      if (complete) complete(saved);
     };
     for (const candidate of candidates) {
       const option = rapidAction(candidate.name, () => choose({patientId:candidate.patientId}));
@@ -697,8 +720,9 @@
     const cancel = rapidAction('Anuluj', () => dialog.close());
     dialog.querySelector('.gb-match-actions').append(cancel, rapidAction('Utwórz osobną kartotekę', () => choose({newPatient:true})));
     dialog.showModal(); cancel.focus();
+    return outcome;
   }
-  async function saveRapid() {
+  async function saveRapid(waitForChoice = false) {
     const item = rapid;
     if (!currentRapid(item) || item.busy || item.receipt ||
         Array.from(d.querySelectorAll('dialog[open], .vug-backdrop, .vilda-auth-patients, .vilda-auth-screen'))
@@ -719,7 +743,7 @@
       item.busy = false;
       if (rapid === item) { analysis.inert = false; renderRapidDiagnosis(); }
     }
-    if (result.status === 'choose') { item.choice = null; chooseRapid(item, result.candidates); return false; }
+    if (result.status === 'choose') { item.choice = null; return chooseRapid(item, result.candidates, waitForChoice === true); }
     if (result.status === 'mismatch') {
       const candidate = result.candidate;
       if (candidate.dobISO && Number.isFinite(candidate.age)) {
@@ -972,7 +996,7 @@
   w.addEventListener('pagehide', () => { dismissHistory(); clearRegistration(true); if (main) setScreen(null); sequence++; selecting = false; detach(true); if (picker) destroyPicker(); });
   w.VildaHomeGabinet = Object.freeze({
     isAvailable: () => Boolean(access()),
-    isRapidIntake, hasRapidDraft, leaveRapidIntake, saveRapid, rapidDiagnosis,
+    isRapidIntake, hasRapidDraft, leaveRapidIntake, saveRapid, rapidDiagnosis, captureRapidClear,
     capturePatientScreen, attachDirectoryReturn,
     showStart, showAnalysis, selectPatient, openPatient, prepareLabEntry, visitMeasurementsReadOnly, openVisitHistory, openOverview: (key = 'antro') => showOverview(key),
     openReminders: () => screen !== 'start' && showOverview('reminders'),

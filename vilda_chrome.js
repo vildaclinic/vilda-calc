@@ -437,10 +437,11 @@ function Cm_clearContext(ownSave){
   try{
     var win=source.win,doc=source.doc,clcr=!!doc.getElementById("clcrForm");
     var form=doc.getElementById(clcr?"clcrForm":"calcForm"),button=doc.getElementById(clcr?"clearBtn":"clearAllDataBtn");
+    var rapid=win.VildaHomeGabinet?.captureRapidClear?.();
     // P-KLIRENS-WYCZYSC: on Klirens the page button clears only Klirens data and hides
     // while no formula is active; the menu ends the work with the patient, so there it
     // needs the displayed Klirens form, not the visible page button.
-    if(!form||!button||doc.readyState==="loading"||button.disabled||button.getAttribute("aria-disabled")==="true"||button.getAttribute("aria-busy")==="true"||typeof button.click!=="function"||!Cm_clearDisplayed(clcr?form:button,win))return null;
+    if(!form||!button||doc.readyState==="loading"||button.disabled||button.getAttribute("aria-disabled")==="true"||button.getAttribute("aria-busy")==="true"||typeof button.click!=="function"||!Cm_clearDisplayed(rapid?doc.querySelector("[data-rapid-save]"):clcr?form:button,win))return null;
     var owner=Cm_clearOwner(win),host=Cm_clearOwner(r),panel=win.VildaPanelPacjent,guard=win.VildaUnsavedGuard;
     if(!owner||!host||owner.userId!==host.userId||owner.guest!==host.guest||owner.unlocked!==host.unlocked)return null;
     if(win.__vildaPersistRestoring===true||win.__vildaLustroWpis===true||panel&&typeof panel.nieaktualny==="function"&&panel.nieaktualny())return null;
@@ -463,16 +464,16 @@ function Cm_clearContext(ownSave){
         indicator.isCurrentDecisionAfterSave(ownSave.scope,receipt)===true);
       if(!ready&&!confirmed||data.isSaveUserDataPending()!==false)return null;
     }
-    return {win:win,doc:doc,button:button,clcr:clcr,guard:guard,owner:owner,host:host,href:String(win.location.href),hostHref:String(r.location.href)};
+    return {win:win,doc:doc,button:button,clcr:clcr,rapid:rapid,guard:guard,owner:owner,host:host,href:String(win.location.href),hostHref:String(r.location.href)};
   }catch{return null}
 }
 function Cm_sameClearContext(context,ownSave){
   var current=Cm_clearContext(ownSave);if(!context||!current)return false;
   function same(a,b){return a.vault===b.vault&&a.userId===b.userId&&a.guest===b.guest&&a.unlocked===b.unlocked}
-  return context.win===current.win&&context.doc===current.doc&&context.button===current.button&&context.guard===current.guard&&context.href===current.href&&context.hostHref===current.hostHref&&same(context.owner,current.owner)&&same(context.host,current.host);
+  return (!context.rapid||context.rapid.current())&&!!context.rapid===!!current.rapid&&context.win===current.win&&context.doc===current.doc&&context.button===current.button&&context.guard===current.guard&&context.href===current.href&&context.hostHref===current.hostHref&&same(context.owner,current.owner)&&same(context.host,current.host);
 }
 function Cm_clearPendingCurrent(context){
-  var source=Ch_saveContext();if(!source||source.win!==context.win||source.doc!==context.doc||context.button.isConnected===false)return false;
+  var source=Ch_saveContext();if(!source||source.win!==context.win||source.doc!==context.doc||context.button.isConnected===false||context.rapid&&!context.rapid.current())return false;
   try{
     var owner=Cm_clearOwner(source.win),host=Cm_clearOwner(r);
     function same(a,b){return !!(a&&b&&a.vault===b.vault&&a.userId===b.userId&&a.guest===b.guest&&a.unlocked===b.unlocked)}
@@ -503,15 +504,23 @@ function Cm_clearCurrent(opener){
     if(Cm_clearCurrent.pending!==request)return;
     // Save-new may legitimately assign a patient ID. The unsaved guard owns
     // that receipt; this check protects the window, route and account instead.
-    var current=Cm_sameClearContext(context,ownSave);
+    var current=context.rapid&&ownSave ? Cm_clearPendingCurrent(context) : Cm_sameClearContext(context,ownSave);
     Cm_clearCurrent.pending=false;
-    try{if(proceed&&current)Cm_clearPatientClick(context.button)}finally{Cm_refreshClear()}
+    try{
+      if(proceed&&current){
+        if(context.rapid)context.rapid.clear(ownSave);
+        else Cm_clearPatientClick(context.button);
+      }
+    }finally{Cm_refreshClear()}
     if(!proceed&&current)Cm_focus(Cm_visible(opener)?opener:context.button);
   }
   try{
     // Every page, Klirens included (P-KLIRENS-WYCZYSC), asks through the explicit
     // guard: the synthetic patient-clear click skips its capture.
-    context.guard.run({reason:"clear",onProceed:function(ownSave){finish(true,ownSave)},onCancel:function(){finish(false)}});
+    context.guard.run({reason:"clear",rapidClear:context.rapid,onRapidSave:function(){
+      if(!context.rapid||!Cm_sameClearContext(context)){finish(false);return}
+      context.rapid.save().then(function(receipt){finish(!!receipt,receipt)},function(){finish(false)});
+    },onProceed:function(ownSave){finish(true,ownSave)},onCancel:function(){finish(false)}});
   }catch{finish(false)}
   return true;
 }
@@ -526,7 +535,7 @@ function Cm_bindClear(source){
   previous.forEach(function(item){item.cleanup.forEach(function(remove){remove()})});
   Cm_bindClear.sources=docs.map(function(doc){
     var item={doc:doc,auth:doc.getElementById("vilda-auth-ui-root"),cleanup:[]};
-    ["DOMContentLoaded","vilda:auth-loaded","vilda:auth-state-settled","vilda:auth-boot-settled","vilda:session-changed","vilda:guest-mode-changed","vilda:patient-loaded","vilda:persist-restored","vilda:main-session-restored","vilda:dob-restored","vilda:user-state-cleared"].forEach(function(type){
+    ["DOMContentLoaded","vilda:auth-loaded","vilda:auth-state-settled","vilda:auth-boot-settled","vilda:session-changed","vilda:guest-mode-changed","vilda:patient-loaded","vilda:persist-restored","vilda:main-session-restored","vilda:dob-restored","vilda:user-state-cleared","vilda:home-encounter-changed"].forEach(function(type){
       doc.addEventListener(type,Cm_scheduleClear);item.cleanup.push(function(){doc.removeEventListener(type,Cm_scheduleClear)});
     });
     if(typeof r.MutationObserver==="function"){

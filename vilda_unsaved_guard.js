@@ -101,6 +101,8 @@ function VildaGuardRunDecision(options, decision) {
     cancel(); VildaGuardUnavailable(decision.ready); return;
   }
   var reason = options.reason || "load", state = decision.state;
+  var rapid = reason === "clear" && options.rapidClear && options.rapidClear.current() ? options.rapidClear : null;
+  if (rapid && rapid.hasDraft()) state = "new_patient";
   // P-KLIRENS-WYCZYSC: clcrOnly to „Wyczyść dane Klirensu” — pacjent zostaje, więc
   // okno pyta wyłącznie o niezapisane obliczenie, bez zapisu danych pacjenta.
   var clcrOnly = options.clcrOnly === true;
@@ -122,7 +124,7 @@ function VildaGuardRunDecision(options, decision) {
     copy.primary = "Zapisz i przejdź dalej";
     copy.discard = "Odrzuć zmiany i przejdź dalej";
   }
-  if (mainDirty && f.__VILDA_HOME_GABINET_PREVIEW__ === true) {
+  if (mainDirty && !rapid && f.__VILDA_HOME_GABINET_PREVIEW__ === true) {
     const action = f.VildaDataImportExport?.getHomeVisitSaveAction?.();
     // Loading the next patient is pending while this guard runs. The current
     // working visit may still be saved using the guard's operation-bound receipt.
@@ -252,7 +254,8 @@ function VildaGuardRunDecision(options, decision) {
   save.addEventListener("click", function () {
     if (save.disabled) return;
     if (!VildaGuardDecisionCurrent(decision)) { stale(); return; }
-    if (isNew && !G()) { finish(null); Y(); return; }
+    if (rapid) { finish(options.onRapidSave); return; }
+    if (isNew && !G()) { finish(cancel); Y(); return; }
     error.className = "vug-err"; saving(true);
     if (decision.legacy) Q(function () { finish(proceed); }, function (message) { saving(false); showError(message); });
     else startOwnSave();
