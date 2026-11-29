@@ -1,0 +1,271 @@
+name: Pomiar pomocniczy Chromium i WebKit w oficjalnym obrazie
+'on':
+  push:
+    branches:
+    - agent/pomiar-pr2-kontener-pw
+permissions:
+  contents: read
+  actions: read
+env:
+  PRODUCT_SHA: 3e7628763ed9e6d919b42f412245e7fdafc9a875
+jobs:
+  host:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: produkt
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        path: produkt
+        persist-credentials: false
+        ref: 3e7628763ed9e6d919b42f412245e7fdafc9a875
+        fetch-depth: 0
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 24
+        cache: npm
+        cache-dependency-path: produkt/package-lock.json
+    - name: Potwierdź dokładną rewizję i wersję zależności
+      run: |-
+        git config --global --add safe.directory "$PWD"
+        test "$(git rev-parse HEAD)" = "$PRODUCT_SHA"
+        node -e "const l=require('./package-lock.json'); for (const k of ['playwright','playwright-core','@playwright/test']) if(l.packages['node_modules/'+k].version !== '1.61.1') throw Error(k);"
+        npm ci
+    - name: Identyfikacja bazowego systemu
+      run: |-
+        cat /etc/os-release
+        printf "%s\n" "$ImageVersion"
+    - name: Oryginalny krok instalacji Chromium z ci.yml
+      run: |
+        # HTTP Azure potrafi wyczerpać limit joba podczas pobierania pakietów.
+        # https://github.com/actions/runner-images/issues/14594
+        # Użyj istniejących oficjalnych fallbacków HTTPS tylko w znanej konfiguracji.
+        apt_mirror_list=/etc/apt/apt-mirrors.txt
+        if [ -f "$apt_mirror_list" ] &&
+           grep -Eq '^https://archive\.ubuntu\.com/ubuntu/([[:space:]]|$)' "$apt_mirror_list" &&
+           grep -Eq '^https://security\.ubuntu\.com/ubuntu/([[:space:]]|$)' "$apt_mirror_list"; then
+          sudo sed -i -E '\@^http://azure\.archive\.ubuntu\.com/ubuntu/([[:space:]]|$)@d' "$apt_mirror_list"
+        fi
+        npx playwright install --with-deps chromium
+    name: Diagnostyka zwykłego ubuntu-latest i apt
+    timeout-minutes: 15
+  kontener:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: produkt
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        path: narzedzia
+        persist-credentials: false
+        sparse-checkout: .github/pomiar-kontenera
+    - uses: actions/checkout@v4
+      with:
+        path: produkt
+        persist-credentials: false
+        ref: 3e7628763ed9e6d919b42f412245e7fdafc9a875
+        fetch-depth: 0
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 24
+        cache: npm
+        cache-dependency-path: produkt/package-lock.json
+    - name: Potwierdź dokładną rewizję i wersję zależności
+      run: |-
+        git config --global --add safe.directory "$PWD"
+        test "$(git rev-parse HEAD)" = "$PRODUCT_SHA"
+        node -e "const l=require('./package-lock.json'); for (const k of ['playwright','playwright-core','@playwright/test']) if(l.packages['node_modules/'+k].version !== '1.61.1') throw Error(k);"
+        npm ci
+    - name: Uruchom Chromium oraz WebKit bez apt
+      run: |-
+        cat /etc/os-release
+        cat /ms-playwright/.docker-info
+        fc-list --format='%{family}\n' | sort -u > "$RUNNER_TEMP/fonty.txt"
+        test -s "$RUNNER_TEMP/fonty.txt"
+        wc -l "$RUNNER_TEMP/fonty.txt"
+        fc-match 'Liberation Sans'
+        fc-match 'Noto Color Emoji'
+        node - <<'JS'
+        const {chromium,webkit}=require('playwright');
+        (async()=>{for(const t of [chromium,webkit]){const b=await t.launch();try{const p=await b.newPage();await p.setContent('<svg width="200" height="64"><text x="2" y="30" font-family="Liberation Sans">Wzrost Łódź</text></svg>');const box=await p.locator('text').evaluate(t=>t.getBBox().width);if(!Number.isFinite(box)||box<10)throw Error('Geometria czcionki');console.log(t.name(),b.version(),t.executablePath(),box);}finally{await b.close();}}})().catch(e=>{console.error(e);process.exitCode=1;});
+        JS
+    - name: Zbierz pełne rejestry przypadków źródłowej rewizji
+      run: |-
+        for engine in chromium webkit; do
+          opts=()
+          if [[ "$engine" == webkit ]]; then opts+=(--config=playwright.lab-chart-webkit.config.mjs); fi
+          npx playwright test "${opts[@]}" --list --reporter=json > "$RUNNER_TEMP/lista-$engine.json"
+          node ../narzedzia/.github/pomiar-kontenera/rejestr.cjs extract "$RUNNER_TEMP/lista-$engine.json" "$RUNNER_TEMP/pelny-$engine.json"
+        done
+    - uses: actions/upload-artifact@v4
+      with:
+        name: spis-pelny
+        path: ${{ runner.temp }}/pelny-*.json
+        if-no-files-found: error
+        retention-days: 6
+    container:
+      image: mcr.microsoft.com/playwright:v1.61.1-noble@sha256:5b8f294aff9041b7191c34a4bab3ac270157a28774d4b0660e9743297b697e48
+      options: --ipc=host
+    name: Diagnostyka obrazu, czcionek i obu silników
+    timeout-minutes: 15
+  chromium:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: produkt
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        path: narzedzia
+        persist-credentials: false
+        sparse-checkout: .github/pomiar-kontenera
+    - uses: actions/checkout@v4
+      with:
+        path: produkt
+        persist-credentials: false
+        ref: 3e7628763ed9e6d919b42f412245e7fdafc9a875
+        fetch-depth: 0
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 24
+        cache: npm
+        cache-dependency-path: produkt/package-lock.json
+    - name: Potwierdź dokładną rewizję i wersję zależności
+      run: |-
+        git config --global --add safe.directory "$PWD"
+        test "$(git rev-parse HEAD)" = "$PRODUCT_SHA"
+        node -e "const l=require('./package-lock.json'); for (const k of ['playwright','playwright-core','@playwright/test']) if(l.packages['node_modules/'+k].version !== '1.61.1') throw Error(k);"
+        npm ci
+    - name: Użyj oryginalnego podziału i sprawdź jego wykryte przypadki
+      run: |
+        node tests/scripts/odlamki-e2e.mjs --odlamek=${{ matrix.shard }}/12 --zapisz="$RUNNER_TEMP/odlamek.txt"
+        npx playwright test --test-list="$RUNNER_TEMP/odlamek.txt" --list --reporter=json > "$RUNNER_TEMP/lista.json"
+        node ../narzedzia/.github/pomiar-kontenera/rejestr.cjs extract "$RUNNER_TEMP/lista.json" "$RUNNER_TEMP/chromium-${{ matrix.shard }}.json"
+    - uses: actions/upload-artifact@v4
+      with:
+        name: spis-chromium-${{ matrix.shard }}
+        path: ${{ runner.temp }}/chromium-${{ matrix.shard }}.json
+        if-no-files-found: error
+        retention-days: 6
+    - name: Uruchom przypadki źródłowej rewizji
+      run: npm run test:e2e -- --test-list="$RUNNER_TEMP/odlamek.txt"
+    - uses: actions/upload-artifact@v4
+      with:
+        name: raport-chromium-${{ matrix.shard }}
+        path: produkt/playwright-report/
+        if-no-files-found: error
+        retention-days: 6
+      if: always()
+    container:
+      image: mcr.microsoft.com/playwright:v1.61.1-noble@sha256:5b8f294aff9041b7191c34a4bab3ac270157a28774d4b0660e9743297b697e48
+      options: --ipc=host
+    needs: kontener
+    name: chromium ${{ matrix.shard }}/12
+    timeout-minutes: 110
+    strategy:
+      fail-fast: false
+      matrix:
+        shard:
+        - 1
+        - 2
+        - 3
+        - 4
+        - 5
+        - 6
+        - 7
+        - 8
+        - 9
+        - 10
+        - 11
+        - 12
+  webkit:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: produkt
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        path: narzedzia
+        persist-credentials: false
+        sparse-checkout: .github/pomiar-kontenera
+    - uses: actions/checkout@v4
+      with:
+        path: produkt
+        persist-credentials: false
+        ref: 3e7628763ed9e6d919b42f412245e7fdafc9a875
+        fetch-depth: 0
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 24
+        cache: npm
+        cache-dependency-path: produkt/package-lock.json
+    - name: Potwierdź dokładną rewizję i wersję zależności
+      run: |-
+        git config --global --add safe.directory "$PWD"
+        test "$(git rev-parse HEAD)" = "$PRODUCT_SHA"
+        node -e "const l=require('./package-lock.json'); for (const k of ['playwright','playwright-core','@playwright/test']) if(l.packages['node_modules/'+k].version !== '1.61.1') throw Error(k);"
+        npm ci
+    - name: Użyj oryginalnego podziału i sprawdź jego wykryte przypadki
+      run: |
+        node tests/scripts/odlamki-e2e.mjs --webkit --odlamek=${{ matrix.shard }}/2 --zapisz="$RUNNER_TEMP/odlamek.txt"
+        npx playwright test --config=playwright.lab-chart-webkit.config.mjs --test-list="$RUNNER_TEMP/odlamek.txt" --list --reporter=json > "$RUNNER_TEMP/lista.json"
+        node ../narzedzia/.github/pomiar-kontenera/rejestr.cjs extract "$RUNNER_TEMP/lista.json" "$RUNNER_TEMP/webkit-${{ matrix.shard }}.json"
+    - uses: actions/upload-artifact@v4
+      with:
+        name: spis-webkit-${{ matrix.shard }}
+        path: ${{ runner.temp }}/webkit-${{ matrix.shard }}.json
+        if-no-files-found: error
+        retention-days: 6
+    - name: Uruchom przypadki źródłowej rewizji
+      run: npm run test:e2e -- --config=playwright.lab-chart-webkit.config.mjs --test-list="$RUNNER_TEMP/odlamek.txt"
+    - uses: actions/upload-artifact@v4
+      with:
+        name: raport-webkit-${{ matrix.shard }}
+        path: produkt/playwright-report/
+        if-no-files-found: error
+        retention-days: 6
+      if: always()
+    container:
+      image: mcr.microsoft.com/playwright:v1.61.1-noble@sha256:5b8f294aff9041b7191c34a4bab3ac270157a28774d4b0660e9743297b697e48
+      options: --ipc=host
+    needs: kontener
+    name: webkit ${{ matrix.shard }}/2
+    timeout-minutes: 65
+    strategy:
+      fail-fast: false
+      matrix:
+        shard:
+        - 1
+        - 2
+  rejestr:
+    needs:
+    - chromium
+    - webkit
+    if: always() && !cancelled()
+    name: Porównanie pełnych rejestrów i wynik wszystkich grup
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        path: narzedzia
+        persist-credentials: false
+        sparse-checkout: .github/pomiar-kontenera
+    - uses: actions/download-artifact@v4
+      with:
+        pattern: spis-*
+        merge-multiple: true
+        path: rejestry
+    - name: Sprawdź oba zbiory i wynik macierzy
+      run: |-
+        node narzedzia/.github/pomiar-kontenera/rejestr.cjs compare rejestry chromium 12
+        node narzedzia/.github/pomiar-kontenera/rejestr.cjs compare rejestry webkit 2
+        test "${{ needs.chromium.result }}" = success
+        test "${{ needs.webkit.result }}" = success
