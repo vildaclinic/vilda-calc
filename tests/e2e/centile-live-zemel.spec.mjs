@@ -1,5 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { createFictionalVault, fictionalPatient, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 test.setTimeout(150_000);
@@ -187,24 +188,76 @@ test('niemowlę DS: Nowy pomiar rysuje Zemel zgodnie z wiekiem poniżej 3 lat', 
   await expect(page.locator(`${DIALOG} .vilda-centile-live-mph:visible`)).toHaveCount(0);
 });
 
-test('rzeczywisty checkbox w Karcie pacjenta przełącza siatkę w obie strony i zachowuje wybór Palczewskiej', async ({ page }) => {
+test('checkbox DS zmienia źródło nowych wizyt i zachowuje źródło zapisanych wizyt oraz drugiej osoby', async ({ page }) => {
+  test.setTimeout(360_000);
   const { frame } = await open(page);
-  const id = await save(frame, dsPatient({ source: 'PALCZEWSKA', ds: false }));
-  await showChart(frame, 'PALCZEWSKA');
+  const first = dsPatient({ source: 'PALCZEWSKA', ds: false });
+  const other = dsPatient({ source: 'PALCZEWSKA', ds: false });
+  other.user.firstName = 'Kontrolny';
+  other.name = other.advanced.name = other.advanced.data.name = 'Fikcyjny Kontrolny';
+  const [id, controlId] = await frame.evaluate(async records => {
+    const saved = [];
+    for (const record of records) saved.push((await window.VildaVault.savePatient(record, { dedup: false })).patientId);
+    return saved;
+  }, [first, other]);
+  const header = frame.locator('#vhomeGabinetHeader');
+  const records = () => frame.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots, id);
+  const archived = await records();
+
+  async function inspectChart(source) {
+    await header.getByRole('tab', { name: 'Analiza', exact: true }).click();
+    const dedicated = await frame.evaluate(() => window.VildaSummaryTabs.getState().mode === 'dedicated');
+    await showChart(frame, source, { dedicated });
+    const points = await frame.evaluate(() => Object.fromEntries(['height', 'weight'].map(metric => {
+      const model = window.__zemelPreview[metric];
+      const point = model.points.find(item => item.current);
+      return [metric, { value: point.value, age: point.clinicalAgeMonths, percentile: point.percentile }];
+    })));
+    expect(points.height).toMatchObject({ value: 140, age: 144 });
+    expect(points.weight).toMatchObject({ value: 40, age: 144 });
+    expect(points.height.percentile).toBeCloseTo(source === 'DS' ? 63.61669253 : 3.66792637, 6);
+    expect(points.weight.percentile).toBeCloseTo(source === 'DS' ? 54.00873149 : 37.64551386, 6);
+    expect(await frame.locator('#sourcePalczewska').isChecked()).toBe(true);
+  }
+  async function setProfileDs(enabled) {
+    await header.getByRole('button', { name: 'Opcje', exact: true }).click();
+    await header.getByRole('button', { name: 'Edytuj pacjenta', exact: true }).click();
+    const editor = frame.locator('.vilda-edit2');
+    await editor.locator('#vePatientDownSyndrome').setChecked(enabled);
+    await editor.getByRole('button', { name: 'Zapisz zmiany', exact: true }).click();
+    await expect(editor).toBeHidden();
+    await expect.poll(() => frame.evaluate(async id =>
+      (await window.VildaVault.getPatient(id)).profile.data.clinical?.downSyndrome === true, id)).toBe(enabled);
+  }
+
+  await openPatientOverview(frame, id);
+  await inspectChart('PALCZEWSKA');
   await frame.evaluate(async () => { window.__zemelOldSnapshot = await window.VildaCentileLiveData.getSnapshot({ mode: 'summary' }); });
   for (const enabled of [true, false]) {
-    await frame.evaluate(id => window.VildaAuthUI.showPatientEditScreen(id), id);
-    const checkbox = frame.locator('#vePatientDownSyndrome');
-    await expect(checkbox).toBeVisible();
-    await checkbox.setChecked(enabled);
-    await frame.locator('.vilda-edit2').getByRole('button', { name: 'Zapisz zmiany', exact: true }).click();
-    await expect.poll(() => frame.evaluate(() => window.VildaCentileLivePanel.getState().source), { timeout: 30_000 })
-      .toBe(enabled ? 'DS' : 'PALCZEWSKA');
-    await expect(frame.locator(PREVIEW)).toHaveAttribute('data-source', enabled ? 'DS' : 'PALCZEWSKA');
-    expect(await frame.locator('#sourcePalczewska').isChecked()).toBe(true);
+    await setProfileDs(enabled);
+    // Changing the directory entry must not recalculate the visit already on screen.
+    await inspectChart(enabled ? 'PALCZEWSKA' : 'DS');
+    const before = await records();
+    await openVisitAnalysis(frame, 'new');
+    for (const [field, value] of Object.entries({ age: '12', ageMonths: '0', height: '140', weight: '40' })) {
+      await frame.locator('#' + field).fill(value);
+    }
+    await frame.locator('#weight').blur();
+    await inspectChart(enabled ? 'DS' : 'PALCZEWSKA');
     expect(await frame.evaluate(() => window.VildaCentileLiveData.isCurrent(window.__zemelOldSnapshot))).toBe(false);
-    expect(await frame.evaluate(async id => !!(await window.VildaVault.getPatient(id)).snapshots[0].payload.clinical?.downSyndrome, id)).toBe(enabled);
+    await header.getByRole('button', { name: 'Zapisz wizytę', exact: true }).click();
+    await expect(header.getByRole('button', { name: 'Nowa wizyta', exact: true })).toBeVisible({ timeout: 45_000 });
+    const after = await records();
+    expect(after).toHaveLength(before.length + 1);
+    expect(after.slice(1)).toEqual(before);
+    expect(after[0].payload.clinical?.downSyndrome === true).toBe(enabled);
+    if (enabled) {
+      await openPatientOverview(frame, controlId);
+      await inspectChart('PALCZEWSKA');
+      await openPatientOverview(frame, id);
+    }
   }
+  expect((await records()).at(-1)).toEqual(archived[0]);
 });
 
 test('powłoka: zmiana pacjenta DS na populację ogólną usuwa Zemel i przywraca zwykłe MPH', async ({ page }) => {

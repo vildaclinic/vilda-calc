@@ -266,6 +266,10 @@ test('saving a new patient from the same working form retains the pending ACR an
   await expect(calculator.locator('#U_Alb')).toHaveValue('45');
   await expect(calculator.locator('#Ucr_spot')).toHaveValue('100');
   await expect(acr(calculator)).toHaveAttribute('data-clcr-category', 'A2');
+  // Po powrocie powłoka odtwarza pola i ukrytą kartę wyniku przed wyborem formuły.
+  await expect(acr(calculator)).toBeVisible();
+  await expect.poll(() => calculator.evaluate(() => window.ClcrUiWorkflow.getCalculationFieldSpec()?.formulaId))
+    .toBe('ACR');
   const saveProof = await calculator.evaluate(() => {
     const spec = window.ClcrUiWorkflow.getCalculationFieldSpec();
     const own = window.VildaClcrSessionRuntime?.collectCurrentSession?.();

@@ -88,8 +88,12 @@
         sourceSnapshotId: basis?.visitId ? basis.snapshotId : null, sourceMeasurementDate: model.measurementDate(basis),
         sourceDownSyndrome: form.clinical?.downSyndrome === true, sourceDiagnosisCode: w.VildaDsSource?.diagnosisCode?.(form),
         savedAtISO: basis?.savedAtISO || null, patientName: [form.user?.firstName, form.user?.lastName].filter(Boolean).join(' ')});
-      if (editing) w.sessionStorage.setItem(historicalFlag, '1');
-      else w.sessionStorage.removeItem(historicalFlag);
+      if (editing) {
+        w.sessionStorage.setItem(historicalFlag, '1');
+        // Startup can calculate today's age while the encrypted edit is still being opened.
+        // The verified visit now supplies the age at its original measurement.
+        if (form.user?.dobISO) w.VildaDobAge?.refresh?.();
+      } else w.sessionStorage.removeItem(historicalFlag);
       d.dispatchEvent(new w.CustomEvent('vilda:home-encounter-resumed', {detail: {patientId: pid}}));
     } catch (_) { /* Unavailable or changing vault: the form remains read-only. */ }
     finally { if (restoringIntent === scope) restoringIntent = null; notify(); }

@@ -40,9 +40,18 @@ export async function saveVisit(page, frame, patientId, { sameAgeHistoryConflict
     const encounter = window.VildaHomeEncounter || window.parent?.document.querySelector('iframe.app-pane[title="Start"]')?.contentWindow?.VildaHomeEncounter;
     return home?.isAvailable() ? encounter?.state(id) : null;
   }, patientId);
+  if (active) expect(['new', 'edit']).toContain(active.mode);
+  await clickSave(page);
+  if (sameAgeHistoryConflict) {
+    // Dwa pomiary tego samego dnia mają ten sam wiek w dotychczasowej tabeli
+    // wzrastania. Jej istniejąca brama wymaga jawnego wyboru poprawionego wiersza.
+    const conflict = frame.getByRole('alertdialog', { name: 'Ktoś inny zmienił ten rekord po wczytaniu danych' });
+    await expect(conflict).toBeVisible();
+    await expect(conflict).toContainText('w formularzu: wiek 13 lat, wzrost 159.5 cm, masa 47.5 kg');
+    await conflict.getByRole('button', { name: 'Zapisz to, co w formularzu', exact: true }).click();
+    await expect(conflict).toHaveCount(0);
+  }
   if (active) {
-    expect(['new', 'edit']).toContain(active.mode);
-    await clickSave(page);
     const expected = { id: patientId, visitId: active.visitId, mode: active.mode, revision: active.revision };
     await expect.poll(() => frame.evaluate(async ({ id, visitId, mode, revision }) => {
       const row = (await window.VildaVault.getPatientVisits(id)).find(item => item.visitId === visitId);
@@ -62,16 +71,6 @@ export async function saveVisit(page, frame, patientId, { sameAgeHistoryConflict
       expect(saved.rev).toBe(active.revision + 1);
     }
     return saved;
-  }
-  await clickSave(page);
-  if (sameAgeHistoryConflict) {
-    // Dwa pomiary tego samego dnia mają ten sam wiek w dotychczasowej tabeli
-    // wzrastania. Jej istniejąca brama wymaga jawnego wyboru poprawionego wiersza.
-    const conflict = frame.getByRole('alertdialog', { name: 'Ktoś inny zmienił ten rekord po wczytaniu danych' });
-    await expect(conflict).toBeVisible();
-    await expect(conflict).toContainText('w formularzu: wiek 13 lat, wzrost 159.5 cm, masa 47.5 kg');
-    await conflict.getByRole('button', { name: 'Zapisz to, co w formularzu', exact: true }).click();
-    await expect(conflict).toHaveCount(0);
   }
   await expect.poll(async () => (await patientRecord(frame, patientId)).snapshots.length,
     { message: 'rzeczywisty zapis dopisał wersję do szyfrowanego sejfu' }).toBe(before.snapshots.length + 1);

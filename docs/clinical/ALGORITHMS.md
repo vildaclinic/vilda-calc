@@ -14911,6 +14911,8 @@ Nigdy odwrotnie: rozwinięcie karty **nie dodaje** DS pacjentowi, który go w re
 
 **Przypadek syntetyczny.** Dziewczynka w wieku 144 mies., 137,855 cm i 39,053 kg, nowa wizyta z rozpoznaniem `Q90.9` → źródło Zemel 2015 i około 50. centyla wzrostu i masy według istniejącego silnika. Wcześniejsza wizyta zachowuje zapisane źródło. Wybór innego kodu, np. `J45.9`, bez osobnego wskazania DS zachowuje dotychczasowe reguły populacji ogólnej.
 
+**Ręczny wybór w kartotece.** W próbie `centile-live-zemel.spec.mjs` chłopiec w wieku 12 lat ma 140 cm wzrostu i waży 40 kg. Na siatce Palczewskiej daje to odpowiednio 3,67. i 37,65. centyl. Po zaznaczeniu zespołu Downa nowa wizyta korzysta z Zemel 2015 i daje 63,62. i 54,01. centyl. Po usunięciu zaznaczenia kolejna wizyta znów korzysta z Palczewskiej. Wcześniejsze wizyty zachowują swoje źródła. Drugi pacjent z takimi samymi pomiarami i bez rozpoznania pozostaje na siatce Palczewskiej.
+
 ### P-KREATOR-ZEMEL — adnotacje PRO na istniejących siatkach DS (2026-11-10)
 
 **Zakres zaakceptowany przez właściciela.** Checkbox `clinical.downSyndrome` w Karcie pacjenta wybiera dla Kreatora PRO istniejące siatki wzrostu i masy Zemel 2015. Tytuł wskazuje zespół Downa i źródło. Dostępne są dotychczasowe komentarze, strzałki, etykiety, klamry, edycja i przesuwanie ramek. Podgląd i PDF korzystają z jednego producenta strony. Po wyłączeniu rozpoznania wraca wybrane źródło populacji ogólnej; nie dodano pytania ani selektora norm.
@@ -16240,6 +16242,9 @@ Stąd kumulacja: pierwszy błąd tworzył warunki dla wszystkich następnych. Da
 *Uwaga o teście e2e:* prawdziwa ścieżka „Wczytaj tego pacjenta" siedzi w domknięciu `vilda_auth_ui.js` i nie da się jej wywołać z testu, więc wczytanie odtwarzamy przez `applyLoadedData` + zdarzenie `vilda:patient-loaded` — czyli te same funkcje produkcyjne, których używa aplikacja. Przy takim wywołaniu pola liczbowe formularza są zerowane asynchronicznie (zachowanie sprzed tej zmiany, sprawdzone na wersji z HEAD), dlatego test czeka na to zerowanie, zanim cokolwiek wpisze.
 
 ### P-ODTWORZ-WIEK — „Odtwórz zapis" liczył wiek i centyle na dziś zamiast na dzień pomiaru (SW 1.1.198, 2026-10-08, zgłoszenie właściciela)
+
+**Gabinet, PR 2.** Po wznowieniu korekty historycznej wizyty aplikacja odświeża wiek dopiero z potwierdzonym kontekstem jej pomiaru. Przykład kontrolny obejmuje chłopca urodzonego 17.06.2013 i pomiar z 17.06.2026. Po poprawieniu 158 cm na 159 cm i F5 wiek pomiaru wynosi 13 lat i 0 miesięcy. W listopadzie wiek w nowej wizycie wynosi 13 lat i 5 miesięcy. Źródłem jest zapisana data pomiaru oraz dotychczasowa reguła P-ODTWORZ-WIEK.
+
 
 **Zgłoszenie.** Pacjent z zapisaną datą urodzenia, wczytany przez „Odtwórz zapis": pod polem daty „Z kartoteki. Wiek na dzień dzisiejszej wizyty: 16 lat 11 mies.. Zmiana daty w Karcie Pacjenta.", w polach wieku 16 lat 11 mies., choć wizyta była w wieku 16 lat 10 mies. Karta Pacjenta tego samego pacjenta poprawnie: „Dane z wieku 16 lat 10 mies. (aktualnie pacjent ma 16 lat 11 mies.)". Centyle formularza głównego nie zgadzały się z Kartą.
 

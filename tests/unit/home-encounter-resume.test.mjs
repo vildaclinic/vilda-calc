@@ -19,6 +19,7 @@ async function resume(value, { rows = [original], profile = 'ready', selected = 
   let user = 'doctor';
   const visit = { patientId: selected, visitId: formVisit, clinicalDateISO: '2026-11-29' };
   const discardExact = vi.fn();
+  const refreshedAges = [];
   const win = { document, sessionStorage, addEventListener() {}, CustomEvent: class {}, __VILDA_HOME_GABINET_PREVIEW__: true,
     VildaVault: { isUnlocked: () => true, getCurrentUser: () => ({ userId: user }),
       captureSyncOperationSession: () => user, assertSyncOperationSession(token) { if (token !== user) throw Error(); },
@@ -29,17 +30,23 @@ async function resume(value, { rows = [original], profile = 'ready', selected = 
       },
       getLatestSnapshot: async () => null, getPatient: async () => ({ profile: { status: profile } }) },
     VildaUiIntents: { peek: () => 'cipher', open: async (_kind, _raw, current) => ({ value, current, discardExact }) },
-    VildaDataImportExport: { getRestoredVisitReference: () => ({ visit }) },
+    VildaDataImportExport: { getRestoredVisitReference: () => ({ visit, user: { dobISO: '2013-06-17' } }) },
+    VildaDobAge: { refresh() { refreshedAges.push(win.VildaHomeEncounter.state(selected).visitId); } },
     VildaVisitContext: { capture: () => visit }, VildaHomeVisitComparisonModel: {
       measurementDate: () => null, clinicalDate: () => visit.clinicalDateISO } };
   win.window = win;
   new Function('window', 'document', encounter)(win, document);
   await listeners.get('vilda:main-session-restored')();
   return { state: win.VildaHomeEncounter.state(selected), canSave: win.VildaHomeEncounter.canSave(selected),
-    revisionTarget: () => win.VildaHomeEncounter.revisionTarget({ visit }), discardExact };
+    revisionTarget: () => win.VildaHomeEncounter.revisionTarget({ visit }), discardExact, refreshedAges };
 }
 
 describe('reopening an encrypted encounter intent after a native restore', () => {
+  it('refreshes the age for the verified historical measurement when resuming its edit', async () => {
+    expect((await resume(edit)).refreshedAges).toEqual([edit.visitId]);
+    expect((await resume(draft)).refreshedAges).toEqual([]);
+  });
+
   it.each([
     ['deleted visit', edit, { rows: [] }],
     ['changed archived revision', edit, { rows: [{ ...original, rev: 3 }] }],
@@ -54,6 +61,7 @@ describe('reopening an encrypted encounter intent after a native restore', () =>
     const result = await resume(value, options);
     expect(result.state.mode).toBe('browse');
     expect(result.canSave).toBe(false);
+    expect(result.refreshedAges).toEqual([]);
   });
 
   it('requires the previously recorded revision when completing an independently recorded draft', async () => {

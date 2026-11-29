@@ -16,7 +16,8 @@ o „podglądzie” w znaczeniu: z włączonymi przełącznikami.
 
 Po odblokowaniu konta PRO Start prowadzi do Gabinetu, nowego pacjenta,
 Szybkiej ścieżki i Szybkiego obliczenia. Zapisana wizyta otwiera się do
-odczytu. Przycisk „Edytuj wizytę” wskazuje datę edytowanej wizyty.
+odczytu. Przycisk „Edytuj wizytę” wskazuje datę edytowanej wizyty. Po odświeżeniu
+rozpoczętej korekty wiek odnosi się do dnia zapisanego pomiaru.
 Pierwsze otwarcie dawnej kartoteki odczytuje stałe dane z najnowszej klinicznie
 wizyty. Edycja kartoteki zapisuje osobną rewizję.
 

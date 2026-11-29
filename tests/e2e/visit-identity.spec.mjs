@@ -175,8 +175,11 @@ test('Gabinet zachowuje identyfikator i rewizję przy korekcie oraz osobne wizyt
   expect(next.visitId).not.toBe(pending.visitId);
   expect(next.clinicalDateISO).toBe(pending.clinicalDateISO);
   await fillMeasurement(frame, { height: '160', weight: '48' });
-  const another = await saveVisit(page, frame, ids.a);
+  const another = await saveVisit(page, frame, ids.a, { sameAgeHistoryConflict: true });
   expect(another.payload.visit).toEqual(next);
+  expect(another.payload.advanced.data.measurements).toEqual(expect.arrayContaining([
+    expect.objectContaining({ ageMonths: 156, height: 159.5, weight: 47.5 }),
+  ]));
   await openVisitAnalysis(frame, 'restore', next.visitId);
   await expect(frame.locator('#height')).toHaveValue('160');
   await expect(frame.locator('#weight')).toHaveValue('48');

@@ -289,6 +289,7 @@ test('DocPro: Nowy pomiar dziedziczy wybraną na Start siatkę Palczewskiej, his
   await page.locator('#height').fill('158');
   await page.locator('#weight').fill('46');
   const selector = page.getByRole('combobox', {name:'Siatki referencyjne', exact:true});
+  await selector.focus(); // Opuszczenie pola masy zatwierdza pomiar przed zmianą siatki.
   await selector.selectOption('PALCZEWSKA');
   await expect(selector).toHaveValue('PALCZEWSKA');
   await expect(page.locator('#sourcePalczewska')).toBeChecked();
