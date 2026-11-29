@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
-import { fictionalPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { createFictionalAccount, fictionalPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { prepareGabinet as prepare, choosePatient } from '../support/gabinet-patient-fixture.mjs';
 
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' } });
@@ -367,7 +367,7 @@ test('Gabinet A keeps its navigation fixed and opens the chosen patient record',
   const office = start.locator('.vgs-office');
   const grid = start.locator('.vgs-office-grid');
   await expect(office.getByRole('heading', { level: 1 })).toHaveText('Gabinet');
-  await expect(grid.locator('h2')).toHaveText(['Pacjenci', 'Dzisiejsze wizyty', 'Przypomnienia', 'Plany opieki']);
+  await expect(grid.getByRole('heading', {level:2})).toHaveCount(4);
   await expect(frame.locator('#gbEntryHeader .gb-breadcrumb').getByRole('button')).toHaveAccessibleName('Ekran startowy');
   await expect(frame.locator('#gbEntryHeader [aria-current="page"]')).toBeHidden();
   await expect(frame.locator('#gbEntryHeader [data-entry-separator]')).toBeHidden();
@@ -377,10 +377,15 @@ test('Gabinet A keeps its navigation fixed and opens the chosen patient record',
   await expect(grid.locator('.vgs-schedule')).toContainText('09:00');
   await expect(grid.locator('.vgs-count:visible')).toHaveCount(0);
   await expect(office.getByRole('button', { name: 'Wszystkie przypomnienia', exact: true })).toHaveCount(0);
-  const allPlans = office.getByRole('button', { name: 'Pokaż wszystkie plany opieki', exact: true });
-  await expect(allPlans).toBeVisible();
-  expect(await allPlans.evaluate(node => node.getBoundingClientRect().top >=
-    node.parentElement.querySelector('.vgs-related-body').getBoundingClientRect().bottom - 1)).toBe(true);
+  const sectionLink = key => grid.locator('h2 .vgs-section-link[data-all="' + key + '"]');
+  const sections = [['patients', 'Pacjenci'], ['schedule', 'Dzisiejsze wizyty'],
+    ['reminders', 'Przypomnienia'], ['care', 'Plany opieki']];
+  for (const [index, [key, name]] of sections.entries()) {
+    await expect(grid.getByRole('heading', {level:2}).nth(index)).toHaveAccessibleName(name);
+    await expect(sectionLink(key)).toHaveRole('button');
+    await expect(sectionLink(key)).toHaveAccessibleName(name);
+  }
+  await expect(office.getByText('Pokaż wszystkie', {exact:true})).toHaveCount(0);
   const reminder = grid.locator('.vgs-reminders').getByRole('button', { name: new RegExp(reminderTitle) });
   const plan = grid.locator('.vgs-care').getByRole('button', { name: new RegExp(planTitle) });
   await expect(reminder).toBeVisible();
@@ -452,6 +457,40 @@ test('Gabinet A keeps its navigation fixed and opens the chosen patient record',
   await expect(remindersDialog).toBeVisible();
   await remindersDialog.getByRole('button', { name: /Zamknij/ }).first().click();
   await expect(remindersDialog).toBeHidden();
+  await sectionLink('reminders').click();
+  await expect(remindersDialog).toBeVisible();
+  await expect(remindersDialog).toContainText(reminderTitle);
+  await expect(frame.locator('dialog.vb22-modal[open]')).toHaveCount(0);
+  await remindersDialog.getByRole('button', { name: /Zamknij/ }).first().click();
+  await sectionLink('care').click();
+  await expect(remindersDialog.locator('.vcp-list')).toContainText(planTitle);
+  await expect(frame.locator('dialog.vb22-modal[open]')).toHaveCount(0);
+  await remindersDialog.getByRole('button', { name: 'Zamknij Przypomnienia', exact: true }).click();
+
+  await sectionLink('patients').focus();
+  await expect(sectionLink('patients')).toBeFocused();
+  await sectionLink('patients').press('Enter');
+  const directory = frame.locator('.vilda-patient-database');
+  await expect(directory.getByRole('heading', { name: 'Baza pacjentów', exact: true })).toBeVisible();
+  await directory.getByRole('button', { name: 'Wróć do strony głównej', exact: true }).click();
+  await expect(sectionLink('patients')).toBeVisible();
+
+  const scheduleLink = sectionLink('schedule');
+  const calendar = page.frameLocator('iframe.app-pane[title="Terminarz"]');
+  await scheduleLink.click();
+  await expect(calendar.locator('[data-view="day"]')).toHaveClass(/is-active/);
+  await expect(calendar.getByText('Fikcyjna wizyta kontrolna', { exact: true }).first()).toBeVisible();
+  await calendar.locator('[data-view="month"]').click();
+  const monthTitle = await calendar.locator('.tz-title').innerText();
+  await calendar.getByRole('button', {name:'Poprzedni miesiąc'}).click();
+  await expect(calendar.locator('.tz-title')).not.toHaveText(monthTitle);
+  await expect(calendar.locator('[data-view="month"]')).toHaveClass(/is-active/);
+  await (await visibleChromeMenu(page)).locator('a[href="index.html"]').click();
+  await scheduleLink.click();
+  await expect(calendar.locator('[data-view="day"]')).toHaveClass(/is-active/);
+  await expect(calendar.getByText('Fikcyjna wizyta kontrolna', { exact: true }).first()).toBeVisible();
+  await (await visibleChromeMenu(page)).locator('a[href="index.html"]').click();
+
   const before = await breadcrumbPosition(officeCrumb);
   const edges = await horizontalEdges(grid);
 
@@ -518,6 +557,121 @@ test('Gabinet A keeps its navigation fixed and opens the chosen patient record',
   await expect(frame.locator('#weight')).toHaveValue('');
   expect(await frame.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(ids.a);
   expect(await frame.evaluate(id => window.VildaVault.getPatient(id).then(record => record.snapshots), ids.a)).toEqual(archived);
+});
+
+test.describe('ostatnio przyjęci w Gabinecie', () => {
+  test.use({ hasTouch: true });
+
+  test('trzy kartoteki zachowują kolejność wizyt, miejsce i fokus po przesunięciu i powrocie', async ({ page, context }) => {
+    const empty = await createFictionalAccount(page, { shell: true, waitForAccountReadyBeforeReload: true });
+    const emptyStart = empty.locator('#vhomeGabinetStart');
+    await emptyStart.locator('[data-entry="office"]').click();
+    await expect(emptyStart.locator('li.vgs-recent-message')).toHaveText('Brak zapisanych wizyt.');
+    await expect(emptyStart.locator('button.vgs-recent-row')).toHaveCount(0);
+    await empty.locator('#gbEntryHeader').getByRole('button', {name:'Ekran startowy'}).click();
+    // Nowy dokument nie ma poprzedniego wyniku podglądu z pustej kartoteki.
+    await page.reload({waitUntil:'load'});
+    const frame = await shellFrame(page);
+    await readyForPatient(frame);
+    const start = frame.locator('#vhomeGabinetStart');
+    const open = start.locator('[data-entry="office"]');
+    const recent = start.locator('.vgs-recent ul');
+    const rows = recent.locator('button.vgs-recent-row');
+    const boxes = () => start.locator('.vgs-office-grid > section').evaluateAll(nodes => nodes.map(node => {
+      const { x, y, width, height } = node.getBoundingClientRect();
+      return { x: x + scrollX, y: y + scrollY, width, height };
+    }));
+    // Kolejność zapisu (w tym najstarsza wizyta zapisana jako ostatnia) różni się od kolejności klinicznej.
+    const visits = [
+      ['Celina', '2025-04-13'], ['Anna', '2025-02-08'], ['Borys', '2025-03-09'], ['Daniel', '2025-01-17'],
+    ];
+    await frame.evaluate(async visits => {
+      const vault = window.VildaVault;
+      for (const [firstName, clinicalDateISO] of visits) {
+        const patientId = crypto.randomUUID();
+        const visit = window.VildaVisitContext.create({patientId, clinicalDateISO});
+        await vault.savePatient({name: 'Fikcyjny ' + firstName, visit,
+          user: {firstName, lastName:'Fikcyjny', age:12, sex:'M', height:146, weight:39, measuredAtISO:clinicalDateISO}},
+        {patientId, dedup:false});
+      }
+      const original = vault.getPatientVisits;
+      const pending = new Promise(resolve => { window.finishOfficeRead = resolve; });
+      window.officeVisitReads = [];
+      vault.getPatientVisits = async function (patientId, options) {
+        if (document.querySelector('.main-content')?.dataset.vhomeScreen === 'office') {
+          window.officeVisitReads.push(patientId);
+        }
+        await pending;
+        return original.call(this, patientId, options);
+      };
+    }, visits);
+    await open.click();
+    await expect(recent.locator('span.vgs-skeleton')).toHaveCount(3);
+    await expect(recent.locator('button')).toHaveCount(0);
+    const reserved = await boxes();
+    await frame.evaluate(() => window.finishOfficeRead());
+    const names = ['Fikcyjny Celina', 'Fikcyjny Borys', 'Fikcyjny Anna'];
+    await expect(rows.locator('span')).toHaveText(names);
+    expect(await rows.locator('time').evaluateAll(times => times.map(time => time.dateTime))).toEqual([
+      '2025-04-13', '2025-03-09', '2025-02-08',
+    ]);
+    expect(await boxes()).toEqual(reserved);
+    expect(await frame.evaluate(() => new Set(window.officeVisitReads).size)).toBe(4);
+    const positions = await rows.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().x));
+    expect(positions[0]).toBeLessThan(positions[1]);
+    expect(positions[1]).toBeLessThan(positions[2]);
+    expect(await recent.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+
+    await page.setViewportSize({width:390, height:844});
+    await expect.poll(() => recent.evaluate(node => node.scrollWidth > node.clientWidth)).toBe(true);
+    const phoneBoxes = await boxes();
+    await recent.scrollIntoViewIfNeeded();
+    const rect = await recent.boundingBox();
+    const y = rect.y + rect.height / 2, startX = rect.x + rect.width * 0.8;
+    const touch = await context.newCDPSession(page);
+    await touch.send('Input.dispatchTouchEvent', {type:'touchStart', touchPoints:[{x:startX, y}]});
+    for (const part of [.15, .35, .55]) {
+      await touch.send('Input.dispatchTouchEvent', {type:'touchMove', touchPoints:[{x:startX - rect.width * part, y}]});
+    }
+    await touch.send('Input.dispatchTouchEvent', {type:'touchEnd', touchPoints:[]});
+    await touch.detach();
+    await expect.poll(() => recent.evaluate(node => node.scrollLeft)).toBeGreaterThan(0);
+    await expect(rows.last()).toBeInViewport({ratio:0.95});
+    await expect(frame.locator('.main-content')).toHaveAttribute('data-vhome-screen', 'office');
+    expect(await frame.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+    await rows.first().focus();
+    await page.keyboard.press('Tab');
+    await expect(rows.nth(1)).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(rows.last()).toBeFocused();
+    await expect(rows.last()).toHaveCSS('outline-style', 'solid');
+    await expect(rows.last()).toBeInViewport({ratio:0.95});
+    await page.keyboard.press('Enter');
+    const header = frame.locator('#vhomeGabinetHeader');
+    await expect(header).toContainText('Anna');
+    const reads = await frame.evaluate(() => {
+      const vault = window.VildaVault, original = vault.listPatients;
+      const pending = new Promise(resolve => { window.finishOfficeDirectory = resolve; });
+      vault.listPatients = async function (...args) {
+        if (args[0]?.strict && typeof args[0].isCurrent === 'function') {
+          window.officeDirectoryReading = true;
+          await pending;
+        }
+        return original.apply(this, args);
+      };
+      return window.officeVisitReads.slice();
+    });
+    await header.locator('[data-start]').click();
+    await frame.waitForFunction(() => window.officeDirectoryReading);
+    await expect(rows.locator('span')).toHaveText(names);
+    expect(await boxes()).toEqual(phoneBoxes);
+    // Widoczne kafelki wróciły już podczas rzeczywistego odczytu katalogu.
+    await frame.evaluate(() => window.finishOfficeDirectory());
+    await start.getByRole('button', {name:'Lista pacjentów', exact:true}).click();
+    await expect(start.locator('#vgs-results .vgs-found-row')).toHaveCount(4);
+    expect(await frame.evaluate(() => window.officeVisitReads)).toEqual(reads);
+  });
 });
 
 test('patient Overview reminders keep their complete actions and native dates at desktop and phone widths', async ({ page }) => {

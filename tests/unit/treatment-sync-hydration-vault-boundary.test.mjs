@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { applyTreatmentSyncHydrationDelta, restoreTreatmentSyncHydrationBaseline } from '../../tools/treatment-sync-hydration-vault-delta.mjs';
-import { applyVisitHeaderNameDelta, restoreVisitHeaderNameBaseline } from '../../tools/visit-header-name-delta.mjs';
+import { applyDirectoryVisitHistoryDelta, applyVisitHeaderNameDelta, restoreVisitHeaderNameBaseline } from '../../tools/visit-header-name-delta.mjs';
 
 const read = file => readFileSync(new URL('../../' + file, import.meta.url), 'utf8');
 const current = read('vilda_vault.js');
@@ -14,7 +14,9 @@ const native = value => value.slice(value.indexOf('/* BEGIN VILDA CLINICAL WORKS
 
 describe('treatment sync hydration exact outer Vault layer', () => {
   it('replays the directory name projection over the unchanged hydration image', () => {
-    expect(applyVisitHeaderNameDelta(integrated)).toBe(current);
+    const directory = applyVisitHeaderNameDelta(integrated);
+    expect(restoreVisitHeaderNameBaseline(directory)).toBe(integrated);
+    expect(applyDirectoryVisitHistoryDelta(directory)).toBe(current);
     expect(native(current)).toBe(native(integrated));
     expect(() => restoreVisitHeaderNameBaseline(current + '\n')).toThrow(/integrated image/);
   });

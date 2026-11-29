@@ -231,6 +231,15 @@ function VaultStrictReadAssert(session) {
   finally { CareTplAssertNetworkSession(session.token); }
   if (!current) { const error = new Error('Odczyt został przerwany.'); error.code = 'VAULT_READ_CANCELLED'; throw error; }
 }
+// An exact row returned by the strict directory may vouch for its unchanged encrypted
+// header. The proof is private to this session and expires with the directory row.
+const VisitDirectoryHeaders = new WeakMap();
+function VisitDirectoryHeaderVerified(entry, patient) {
+  const proof = entry && VisitDirectoryHeaders.get(entry);
+  if (!proof || proof.id !== patient.patientId || proof.iv !== patient.headerCipher?.iv
+      || proof.data !== patient.headerCipher?.data) return false;
+  try { return CareTplAssertNetworkSession(proof.session); } catch (_) { return false; }
+}
 async function VaultPatientHeaders(options, source) {
   if (!T()) throw new Error('Zaloguj się, by wyświetlić pacjentów.');
   const session = VaultStrictReadSession(options);
@@ -259,8 +268,12 @@ async function VaultPatientHeaders(options, source) {
     }
     const isExternal = !!(header && header.external);
     if (source === 'external' ? !isExternal : source === 'base' && isExternal) continue;
-    patients.push({ patientId: patient.patientId, header: header, snapshotCount: Math.max(0, (patient.snapshotCount || 0) - (identities.get(patient.patientId) || 0)),
-      createdAtISO: patient.createdAtISO, lastSavedAtISO: patient.lastSavedAtISO });
+    const entry = { patientId: patient.patientId, header: header, snapshotCount: Math.max(0, (patient.snapshotCount || 0) - (identities.get(patient.patientId) || 0)),
+      createdAtISO: patient.createdAtISO, lastSavedAtISO: patient.lastSavedAtISO };
+    if (session && source === 'base') VisitDirectoryHeaders.set(entry, {
+      id: patient.patientId, session: session.token, iv: patient.headerCipher.iv, data: patient.headerCipher.data
+    });
+    patients.push(entry);
   }
   VaultStrictReadAssert(session);
   patients.sort(function (left, right) { const a = left.lastSavedAtISO || left.createdAtISO || '', c = right.lastSavedAtISO || right.createdAtISO || ''; return c > a ? 1 : c < a ? -1 : 0; });
@@ -7136,9 +7149,11 @@ function RapidVisitBase(request, headerRows, newPatient, patientId, head, demogr
 }
 /* END VILDA RAPID VISIT COMMIT V1 */
 
-async function Bvisit_list(patientId) {
+async function Bvisit_list(patientId, options) {
   const session = Bses_opcje(null);
-  const patient = await ct(patientId);
+  // The office directory already resolved the profile before requesting visit history.
+  const patient = options?.includeProfile === false
+    ? await ct(patientId, ProfileRawHeaderToken, options.directoryEntry) : await ct(patientId);
   Bses_pilnuj(session);
   return patient ? Bvisit_groups(patient.snapshots, patientId) : [];
 }
@@ -11142,7 +11157,7 @@ function Bem_gotowe() {
   return Promise.all(t).then(function () { return Bem_gotowe(); });
 }
 /* P-DZIENNIK-ZDARZEN: koniec bloku */
-function yr(t,e){const n=t&&t.savedAtISO||"",r=e&&e.savedAtISO||"";if(n>r)return-1;if(n<r)return 1;const o=t&&t.updatedAtISO||"",a=e&&e.updatedAtISO||"";if(o>a)return-1;if(o<a)return 1;const s=t&&typeof t.rev=="number"?t.rev:0,i=e&&typeof e.rev=="number"?e.rev:0;if(s!==i)return i-s;const Bm2=t&&typeof t.seq=="number"&&isFinite(t.seq)?t.seq:null,Bm3=e&&typeof e.seq=="number"&&isFinite(e.seq)?e.seq:null;if(Bm2!==null&&Bm3!==null&&Bm2!==Bm3)return Bm3-Bm2;const c=t&&t.snapshotId||"",l=e&&e.snapshotId||"";return c>l?-1:c<l?1:0}async function ct(t){if(!T())throw new Error("Zaloguj si\u0119, by pobra\u0107 pacjenta.");const e=await I().getPatientForUser(b,t);if(!e)return null;const n=ProfileEnabled()&&arguments[1]!==ProfileRawHeaderToken?await ProfileEffectiveHeader(t,await G(e.headerCipher.iv,e.headerCipher.data)):await G(e.headerCipher.iv,e.headerCipher.data),r=await I().listSnapshotsForUser(b,t),o=[];for(let a=0;a<r.length;a+=1){const s=r[a];let i=null;try{i=await G(s.payloadCipher.iv,s.payloadCipher.data)}catch{i=null}i=await Bvisit_read(i,t,s);o.push(Object.assign({snapshotId:s.snapshotId,savedAtISO:s.savedAtISO,updatedAtISO:s.updatedAtISO||s.savedAtISO||null,rev:typeof s.rev=="number"?s.rev:0,payload:i,pinned:!!(i&&i._pinned)},Bm1(s)))}return Bzu_zapamietaj(e.patientId,o.map(function(Bzu_s){return Bzu_s.snapshotId})),o.sort(yr),{patientId:e.patientId,header:n,snapshots:o,createdAtISO:e.createdAtISO,lastSavedAtISO:e.lastSavedAtISO,snapshotCount:e.snapshotCount||o.length}}async function hr(t){const e=await ct(t,ProfileRawHeaderToken);return!e||!e.snapshots.length?null:e.snapshots[0]}
+function yr(t,e){const n=t&&t.savedAtISO||"",r=e&&e.savedAtISO||"";if(n>r)return-1;if(n<r)return 1;const o=t&&t.updatedAtISO||"",a=e&&e.updatedAtISO||"";if(o>a)return-1;if(o<a)return 1;const s=t&&typeof t.rev=="number"?t.rev:0,i=e&&typeof e.rev=="number"?e.rev:0;if(s!==i)return i-s;const Bm2=t&&typeof t.seq=="number"&&isFinite(t.seq)?t.seq:null,Bm3=e&&typeof e.seq=="number"&&isFinite(e.seq)?e.seq:null;if(Bm2!==null&&Bm3!==null&&Bm2!==Bm3)return Bm3-Bm2;const c=t&&t.snapshotId||"",l=e&&e.snapshotId||"";return c>l?-1:c<l?1:0}async function ct(t){if(!T())throw new Error("Zaloguj si\u0119, by pobra\u0107 pacjenta.");const e=await I().getPatientForUser(b,t);if(!e)return null;const n=arguments[1]===ProfileRawHeaderToken&&VisitDirectoryHeaderVerified(arguments[2],e)?null:ProfileEnabled()&&arguments[1]!==ProfileRawHeaderToken?await ProfileEffectiveHeader(t,await G(e.headerCipher.iv,e.headerCipher.data)):await G(e.headerCipher.iv,e.headerCipher.data),r=await I().listSnapshotsForUser(b,t),o=[];for(let a=0;a<r.length;a+=1){const s=r[a];let i=null;try{i=await G(s.payloadCipher.iv,s.payloadCipher.data)}catch{i=null}i=await Bvisit_read(i,t,s);o.push(Object.assign({snapshotId:s.snapshotId,savedAtISO:s.savedAtISO,updatedAtISO:s.updatedAtISO||s.savedAtISO||null,rev:typeof s.rev=="number"?s.rev:0,payload:i,pinned:!!(i&&i._pinned)},Bm1(s)))}return Bzu_zapamietaj(e.patientId,o.map(function(Bzu_s){return Bzu_s.snapshotId})),o.sort(yr),{patientId:e.patientId,header:n,snapshots:o,createdAtISO:e.createdAtISO,lastSavedAtISO:e.lastSavedAtISO,snapshotCount:e.snapshotCount||o.length}}async function hr(t){const e=await ct(t,ProfileRawHeaderToken);return!e||!e.snapshots.length?null:e.snapshots[0]}
 /* P-BAZA-SZYBKIE (decyzja wlasciciela 2026-11-24, „zrob A i B razem”): najnowsza wersja karty bez odszyfrowania
  * pozostalych. getLatestSnapshot (hr -> ct) odszyfrowuje naglowek i KAZDA wersje pacjenta (retencja trzyma ich do 40),
  * a dopiero potem wybiera pierwsza; statystyki Bazy pacjentow czytaly tak kazda karte. Porzadek wersji (yr) zalezy

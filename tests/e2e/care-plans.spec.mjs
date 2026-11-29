@@ -172,15 +172,19 @@ for (const previous of [true, false]) {
       await expect(inline.locator('.vcp')).toBeVisible();
       await expect(inline.locator('[data-plan-id]')).toHaveCount(plans.length);
       await expect(inline.getByRole('button', { name: 'Nowy plan opieki', exact: true })).toBeVisible();
+      await openCarePlans(page);
     } else {
       const start = created.frame.locator('#vhomeGabinetStart');
       await start.locator('[data-entry="office"]').click();
       const care = start.getByRole('region', { name: 'Plany opieki', exact: true });
       await expect(care.locator('.vgs-count')).toHaveText(String(plans.length));
       await expect(care.locator('.vgs-related-body button')).toHaveCount(2);
-      await expect(care.getByRole('button', { name: 'Pokaż wszystkie plany opieki' })).toBeVisible();
+      const open = care.getByRole('heading', { level: 2 }).getByRole('button', { name: 'Plany opieki', exact: true });
+      await expect(open).toHaveAccessibleDescription(String(plans.length));
+      await open.click();
+      await expect(created.frame.locator('dialog.vb22-modal[open]')).toHaveCount(0);
     }
-    const panel = await openCarePlans(page);
+    const panel = page.locator(CARE_WORKSPACE).locator('.vcp');
     await expect(panel.locator('[data-plan-id]')).toHaveCount(plans.length);
     await expect(page.locator(CARE_WORKSPACE).getByRole('button', { name: 'Nowy plan opieki', exact: true })).toBeVisible();
     const search = panel.locator('.vcp-search'), list = panel.locator('.vcp-list');

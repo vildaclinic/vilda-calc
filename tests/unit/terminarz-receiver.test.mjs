@@ -79,9 +79,18 @@ describe('the actual calendar receiver binds a URL target to its owning return t
 
   it('rejects a different origin and unexpected fragment fields before touching the bridge', async () => {
     const test = receiver();
-    for (const href of [target('fictional-a').replace('fictional.invalid', 'different.invalid'), target('fictional-a') + '&query=fictional-name']) {
+    for (const href of [target('fictional-a').replace('fictional.invalid', 'different.invalid'),
+      target('fictional-a') + '&query=fictional-name', target('a') + '&vilda-day=today',
+      'https://different.invalid/terminarz.html#vilda-day=today']) {
       expect(await test.receive(href, () => true)).toBe(false);
     }
+    expect(test.auth.resolveSearchCalendarTarget).not.toHaveBeenCalled();
+    expect(test.open).not.toHaveBeenCalled();
+  });
+
+  it('ignores today from a departed shell pane before changing the calendar', async () => {
+    const test = receiver();
+    expect(await test.receive('/terminarz.html#vilda-day=today', () => false)).toBe(false);
     expect(test.auth.resolveSearchCalendarTarget).not.toHaveBeenCalled();
     expect(test.open).not.toHaveBeenCalled();
   });
