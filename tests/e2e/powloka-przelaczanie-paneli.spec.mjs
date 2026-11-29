@@ -368,6 +368,9 @@ test('DocPro otwarty przy innym pacjencie, na Start „Odtwórz zapis” pacjent
   const PELNY = await pelny(start);
   await page.waitForTimeout(3500);
   await page.evaluate(() => window.VildaShell.navigate('docpro'));
+  // The foreground switch replaces A's document. A locator follows that reload
+  // and requires B's own identity before sampling the complete clinical form.
+  await expect(docpro.locator('#lastName')).toHaveValue('Probna');
   await expect.poll(() => stan(docpro), { timeout: 8000, message: 'DocPro: formularz B, podsumowanie z BMI, bez karty porównania' })
     .toMatchObject({ dob: PELNY.dob, sex: 'F', h: PELNY.h, w: PELNY.w, name: PELNY.name, podsumowanieBMI: true, baza: true, porownanie: false });
   expect(await docpro.evaluate(() => window._vildaCurrentPatientId), 'DocPro przejął pacjenta z sesji karty').toBe(pidB);
@@ -410,6 +413,9 @@ test('DocPro otwarty przy innym pacjencie, na Start „Nowy pomiar” pacjentki 
   expect(naStart[0], 'Start: poprzedni pomiar B').toContain('149,2');
   await page.waitForTimeout(3500);
   await page.evaluate(() => window.VildaShell.navigate('docpro'));
+  // The foreground switch replaces A's document. A locator follows that reload
+  // and requires B's own identity before sampling the complete clinical form.
+  await expect(docpro.locator('#lastName')).toHaveValue('Probna');
   await expect.poll(() => stan(docpro), { timeout: 8000 }).toMatchObject({ name: 'Probna Alicja', porownanie: true });
   await expect.poll(() => poprzednio(docpro), { timeout: 8000, message: 'DocPro: poprzedni pomiar B (149,2 cm), nie A (120/121 cm)' }).toEqual(naStart);
   expect(await docpro.evaluate(() => window._vildaCurrentPatientId)).toBe(pidB);
@@ -444,6 +450,9 @@ test('Zapis odtworzonej pacjentki B pozostaje dostępny po load tego samego doku
   const PELNY = await pelny(start);
   await page.waitForTimeout(3500);
   await page.evaluate(() => window.VildaShell.navigate('docpro'));
+  // The foreground switch replaces A's document. A locator follows that reload
+  // and requires B's own identity before sampling the complete clinical form.
+  await expect(docpro.locator('#lastName')).toHaveValue('Probna');
   await expect.poll(() => stan(docpro), { timeout: 8000, message: 'DocPro: formularz B, podsumowanie z BMI, bez karty porównania' })
     .toMatchObject({ dob: PELNY.dob, sex: 'F', h: PELNY.h, w: PELNY.w, name: PELNY.name, podsumowanieBMI: true, baza: true, porownanie: false });
   expect(await docpro.evaluate(() => window._vildaCurrentPatientId), 'DocPro przejął pacjenta z sesji karty').toBe(pidB);

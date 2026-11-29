@@ -1,39 +1,22 @@
-import { fixturePreferences } from '../support/centile-live-fixture.mjs';
+import { createFictionalAccount } from '../support/centile-live-fixture.mjs';
+import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 
 // Wyłącznie fikcyjne dane i osobne, efemeryczne konto. Synchronizacja nie jest
 // gestem „wstecz”: zachowuje wybraną listę i nie zastępuje nowszej nawigacji.
 test.use({ serviceWorkers: 'block' });
 
-const HASLO = 'E2e#ListyNawigacja!26';
 const LISTA = 'Ngenla — FIKCYJNA LISTA E2E';
 const NAZWISKO = 'Fikcyjny00';
 
-async function ramkaStart(page) {
-  await page.waitForFunction(() => {
-    const f = document.querySelector('iframe.app-pane[title="Start"]');
-    return Boolean(f && f.contentWindow && f.contentWindow.VildaVault && f.contentWindow.VildaAuthUI);
-  });
-  return (await page.$('iframe.app-pane[title="Start"]')).contentFrame();
-}
-
 async function pacjenciWPowloce(page, liczba = 1) {
-  await fixturePreferences(page);
   await page.addInitScript(() => {
-    localStorage.setItem('vilda-terms-accepted-v1', JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() }));
     const d = new Date();
     const ymd = [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
     localStorage.setItem('vilda-reminders-shown-v1', `${ymd}|${Date.now()}`);
     localStorage.setItem('vilda-reminders-closed-v1', `${ymd}|${Date.now()}`);
   });
-  await page.goto('/app.html', { waitUntil: 'load' });
-  if (await page.locator('#consent-decline').isVisible()) await page.locator('#consent-decline').click();
-  let start = await ramkaStart(page);
-  await start.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-  await page.reload({ waitUntil: 'load' });
-  if (await page.locator('#consent-decline').isVisible()) await page.locator('#consent-decline').click();
-  start = await ramkaStart(page);
-  await start.waitForFunction(() => window.VildaVault.isUnlocked() && !document.documentElement.classList.contains('vilda-auth-locked'));
+  const start = await createFictionalAccount(page, { shell: true, waitForAccountReadyBeforeReload: true });
   const fixture = await start.evaluate(async ({ count, lista }) => {
     const ids = [];
     for (let n = 0; n < count; n += 1) {
@@ -47,7 +30,8 @@ async function pacjenciWPowloce(page, liczba = 1) {
     await window.VildaVault.savePatientList({ name: lista, memberIds: ids });
     return { ids };
   }, { count: liczba, lista: LISTA });
-  await page.evaluate(() => window.VildaShell.openPatientsInStart());
+  const menu = await visibleChromeMenu(page);
+  await menu.getByRole('button', { name: 'Baza pacjentów', exact: true }).click();
   await expect(start.locator('.vilda-auth-patients')).toBeVisible();
   await expect(start.locator('.pt-count')).toContainText(String(liczba));
   return { start, ...fixture };
