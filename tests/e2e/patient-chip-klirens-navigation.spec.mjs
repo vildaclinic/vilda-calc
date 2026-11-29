@@ -84,7 +84,7 @@ for (const shell of [false, true]) {
   for (const choice of ['restore', 'new']) {
     test(`${shell ? 'shell' : 'standalone'} ${choice}: empty Klirens stays saved across navigation and F5; a real result input stays dirty`, async ({ page }) => {
       await page.setViewportSize(choice === 'new' ? { width: 390, height: 844 } : { width: 1440, height: 1000 });
-      const fixture = await createFictionalVault(page, { shell });
+      const fixture = await createFictionalVault(page, { shell, waitForAccountReadyBeforeReload: true });
       let owner = fixture.frame;
       await loadPatient(owner, fixture.ids.a, choice);
       await settled(owner);
