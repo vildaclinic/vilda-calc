@@ -3463,6 +3463,12 @@ i instalacji PWA pozostają niezmienione.
 źródłami wykonywanymi bez kompilacji. Wchodzą do tego samego transportu UI;
 nie dodają zasobów do chronionej przestrzeni klinicznej.
 
+Po F5 Baza może przykrywać Przegląd wznawianej wizyty przed pierwszym odczytem karty.
+Wtedy `selectInline` przyjmuje wybraną zakładkę dla bieżącego pacjenta i migawki,
+gdy w danym widoku nadal znajduje się jego początkowy komunikat ładowania.
+Po zamknięciu Bazy zwykły odczyt otwiera tę zakładkę. W zamontowanym edytorze
+decyzję o opuszczeniu zakładki nadal podejmuje jej natywny kontroler.
+
 Adapter odczytuje istniejące API sejfu, modele planów i zapisane prezentacje
 wyników badań. Nie wybiera dzisiejszej normy ani nie interpretuje wyniku
 ponownie. Rozróżnienie wyników Klirensu i notatek wykorzystuje te same natywne
