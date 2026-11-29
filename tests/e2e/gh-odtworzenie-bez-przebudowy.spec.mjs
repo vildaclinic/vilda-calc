@@ -70,7 +70,9 @@ async function eksportPoprzedniejWersji(browser, adres, chwila, haslo) {
   const context = await browser.newContext({ baseURL: adres, serviceWorkers: 'block' });
   try {
     const old = await context.newPage();
-    await old.clock.install({ time: new Date(chwila) });
+    const poprzedniaWizyta = new Date(chwila);
+    poprzedniaWizyta.setUTCMonth(poprzedniaWizyta.getUTCMonth() - 1);
+    await old.clock.install({ time: poprzedniaWizyta });
     await old.clock.resume();
     await fixturePreferences(old);
     await old.goto('/index.html');
@@ -258,9 +260,13 @@ test.describe('Pacjentka leczona GH: wczytanie nie przebudowuje historii w kół
     expect(korekta.payload.ghTherapyPoints).toEqual(original.payload.ghTherapyPoints);
     await openPatientOverview(page, id);
     await openVisitAnalysis(page, 'new');
+    await page.locator('#age').fill('12');
+    await page.locator('#ageMonths').fill('1');
     await wzrost.fill('142');
+    await page.locator('#weight').fill('34');
     const nowy = await saveVisit(page, page, id);
-    expect(nowy.payload.user.height).toBe(142);
+    expect(nowy.payload.user).toMatchObject({ age: 12, ageMonths: 1, height: 142, weight: 34 });
+    expect(nowy.payload.visit.clinicalDateISO).not.toBe(korekta.payload.visit.clinicalDateISO);
     expect(nowy.payload.visit.visitId).not.toBe(korekta.payload.visit.visitId);
     expect((await rekord()).snapshots.find(row => row.snapshotId === korekta.snapshotId)).toEqual(korekta);
   });
