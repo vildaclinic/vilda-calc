@@ -9,6 +9,16 @@ odczytu kartoteki albo wybranej wizyty co `vilda_perinatal_source.js`. Łatka
 obejmuje wybór źródła w funkcji `de`. Przypadki konta podstawowego, starszego
 zapisu i konfliktu opisuje `tests/unit/zrodla-przejecie-pacjenta.test.mjs`.
 
+Po użyciu „Opisz wynik” w zakładce „Badania” moduł `vilda_lab_history_tab.js`
+przechowuje potwierdzenie w otwartym widoku po zakończeniu `saveReminderOutcome`.
+Przy ponownym odczycie karty `vilda_auth_ui.js` zachowuje ten widok, jeśli kartoteka
+i ustawienia są te same, a sejf nadal zwraca dla tego pacjenta zamknięte zlecenie
+powiązane z dokładnie tym zapisanym wynikiem. `vilda_home_patient_native.js` usuwa
+komunikat przy opuszczeniu „Badań” i zwalnia widok po zmianie pacjenta, wizyty
+lub sesji sejfu. Przebieg zapisu, anulowanie oraz zmianę pacjenta i zakładki
+sprawdza `tests/e2e/oczekujacy-wynik-badania.spec.mjs`. Zmianę w `vilda_auth_ui.js`
+odtwarza warstwa bieżąca opisana w sekcji „Łańcuch dowodowy”.
+
 Odczyt katalogu w `vilda_vault.js` zachowuje nazwę ze starszego nagłówka wizyty
 obok nazwiska z kartoteki. Oba pola służą do prezentacji po odszyfrowaniu.
 Statystyki Bazy otrzymują również identyfikator rewizji oraz informację, czy
