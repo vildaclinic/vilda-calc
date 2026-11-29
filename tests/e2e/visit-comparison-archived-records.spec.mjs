@@ -1,9 +1,11 @@
 import { expect, test } from '@playwright/test';
-import { createFictionalAccount } from '../support/centile-live-fixture.mjs';
+import { createFictionalAccount, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { choosePatient } from '../support/gabinet-patient-fixture.mjs';
 
-async function createVisitHistory(page, frame) {
-  const patientId = await frame.evaluate(() => crypto.randomUUID());
+async function createVisitHistory(page) {
+  // Set historical save times on the standalone page before the shell starts loading its iframes.
+  await createFictionalAccount(page, { waitForAccountReadyBeforeReload: true });
+  const patientId = await page.evaluate(() => crypto.randomUUID());
   for (const [day, height, weight, waist] of [
     ['2026-09-15', 150, 45, null], ['2026-10-15', 150.6, 45.5, 62], ['2026-11-15', 151.2, 46.4, 63.5],
   ]) {
@@ -11,7 +13,7 @@ async function createVisitHistory(page, frame) {
     // The September save is just after midnight in Warsaw, still September 14 in UTC.
     const savedAt = day === '2026-09-15' ? '2026-09-14T22:30:00Z' : day + 'T12:30:00Z';
     await page.clock.setSystemTime(new Date(savedAt));
-    await frame.evaluate(async ({ patientId, day, height, weight, waist }) => {
+    await page.evaluate(async ({ patientId, day, height, weight, waist }) => {
       const user = { firstName: 'Kalina', lastName: 'Fikcyjna', sex: 'F', dobISO: '2014-06-15',
         age: 12, ageMonths: Number(day.slice(5, 7)) - 6, height, weight, waist };
       const payload = { version: 1, name: 'Kalina Fikcyjna', user, zscore: { dataSource: 'OLAF' } };
@@ -23,10 +25,13 @@ async function createVisitHistory(page, frame) {
     }, { patientId, day, height, weight, waist });
   }
   await page.clock.setSystemTime(new Date('2026-11-29T12:30:00Z'));
-  const visits = await frame.evaluate(async id => (await window.VildaVault.getPatientVisits(id))
+  const visits = await page.evaluate(async id => (await window.VildaVault.getPatientVisits(id))
     .map(row => ({ id: row.visitId, origin: row.origin, dateSource: row.dateSource })), patientId);
   expect(visits.map(row => row.dateSource || row.origin)).toEqual(['explicit', 'savedAt', 'savedAt']);
-  return { patientId, novemberVisitId: visits[0].id, octoberVisitId: visits[1].id };
+  await page.goto('/app.html#/start');
+  const frame = await shellFrame(page);
+  await readyForPatient(frame);
+  return { frame, patientId, novemberVisitId: visits[0].id, octoberVisitId: visits[1].id };
 }
 
 for (const { label, width, touch } of [
@@ -38,8 +43,7 @@ for (const { label, width, touch } of [
     test('wybiera archiwalny pomiar w listopadowej Analizie bez zmiany historii', async ({ page }) => {
       test.setTimeout(120_000);
       await page.route(url => url.hostname !== '127.0.0.1' && !['data:', 'blob:'].includes(url.protocol), route => route.abort());
-      const frame = await createFictionalAccount(page, { shell: true, waitForAccountReadyBeforeReload: true });
-      const { patientId, novemberVisitId, octoberVisitId } = await createVisitHistory(page, frame);
+      const { frame, patientId, novemberVisitId, octoberVisitId } = await createVisitHistory(page);
       const snapshots = () => frame.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots, patientId);
       const before = await snapshots();
       await choosePatient(frame, 'Kalina');
@@ -137,8 +141,7 @@ for (const { label, width, touch } of [
 test('zamyka nieaktualne porównanie po korekcie i usunięciu wybranego zapisu w drugiej karcie', async ({ page, context }) => {
   test.setTimeout(120_000);
   await context.route(url => url.hostname !== '127.0.0.1' && !['data:', 'blob:'].includes(url.protocol), route => route.abort());
-  const frame = await createFictionalAccount(page, { shell: true, waitForAccountReadyBeforeReload: true });
-  const { patientId, novemberVisitId, octoberVisitId } = await createVisitHistory(page, frame);
+  const { frame, patientId, novemberVisitId, octoberVisitId } = await createVisitHistory(page);
   await choosePatient(frame, 'Kalina');
   await frame.locator('#vhomeGabinetHeader').getByRole('tab', { name: 'Analiza', exact: true }).click();
   const [otherTab] = await Promise.all([
