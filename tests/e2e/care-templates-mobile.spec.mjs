@@ -14,6 +14,12 @@ test('care templates mobile shell keeps a two-stage wizard usable, preserves foc
   await ensureTemplates(frame); await loadPatient(frame, created.ids.a, 'restore');
   await frame.waitForFunction(() => window.VildaSaveStatusIndicator?.getState() === 'saved'
     && window.VildaSaveStatusIndicator?.isReadyForSharedReference?.());
+  const activeVisit = () => frame.evaluate(() => {
+    const patientId = sessionStorage.getItem('vildaCurrentPatientId');
+    return {patientId, visitId: window.VildaHomeEncounter.state(patientId).visitId};
+  });
+  const identity = await activeVisit();
+  expect(identity).toEqual({patientId: created.ids.a, visitId: expect.any(String)});
   const clinicalBefore = await rawCareStorage(frame);
   const library = await openTemplates(page), name = 'Fikcyjny mobilny schemat dwóch etapów';
   await beginTemplate(library, name);
@@ -83,6 +89,7 @@ test('care templates mobile shell keeps a two-stage wizard usable, preserves foc
   expect(await rawCareStorage(frame)).toEqual(clinicalBefore);
   await frame.waitForFunction(()=>window.__holdingCareEncounter);
   const reopened = await openTemplates(page); await openTemplate(reopened, item.templateId);
+  await expect.poll(activeVisit).toEqual(identity);
   await expect(reopened.getByText(longTitle + ' ABC', { exact: true })).toBeVisible();
   await noHorizontalOverflow(page);
   const remove = reopened.getByRole('button', { name: /^Usuń szablon:/ });
