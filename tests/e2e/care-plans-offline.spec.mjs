@@ -142,11 +142,13 @@ test('care plans cold offline: native plan, narrative result and future step per
     await editor.getByRole('button', { name: 'Anuluj', exact: true }).click();
     await expect(editor).toHaveCount(0);
 
+    const chartLoad = await page.evaluate(() => window.VildaDataImportExport.getApplyLoadedDataSequence());
     await page.evaluate(({ patientId, noteId }) => window.VildaAuthUI.showPatientCard(patientId, null, null, {
       activeTab: 'notes', focusNoteId: noteId,
     }), { patientId: created.ids.a, noteId: result.id });
     const preview = patient.locator(`.vcp-record[data-note-id="${result.id}"]`);
     await expect(preview).toBeVisible();
+    expect(await page.evaluate(() => window.VildaDataImportExport.getApplyLoadedDataSequence())).toBe(chartLoad);
     await expect(preview.locator('.vcp-record-body')).toHaveText(result.body);
     await expect(patient.locator('.vilda-patient-care-section')).toBeVisible();
     await preview.getByRole('button', { name: '← Wróć do planu', exact: true }).click();

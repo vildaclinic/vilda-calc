@@ -215,7 +215,7 @@
     var waiting = el('p', 'vhome-patient-empty', 'Wczytywanie karty pacjenta…');
     waiting.setAttribute('role', 'status'); shell.appendChild(waiting); host.replaceChildren(shell);
     inline = { host: host, shell: shell, owner: active, patientId: id, snapshotId: statusSnapshotId(id),
-      selected: options.activeTab || 'antro', needsRead: true, pending: false,
+      selected: options.activeTab || 'antro', focusNoteId: options.focusNoteId || null, needsRead: true, pending: false,
       workspaceHeader: options.workspaceHeader === true,
       onClose: options.onClose, onAnalysis: options.onAnalysis, showError: function () { inlineIssue(this); } };
     var scope = inline;
@@ -253,7 +253,8 @@
     if (typeof id !== 'string' || !id || !scope || !ownsInline(scope, scope.patientId)) return false;
     scope.focusNoteId = id;
     scope.selected = 'notes';
-    requestRead();
+    scope.needsRead = true;
+    refreshInline();
     return true;
   }
   function focusInlineCarePlan(id) {

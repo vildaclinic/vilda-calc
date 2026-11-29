@@ -334,11 +334,13 @@
     header.hidden = false; landing.hidden = true; overview.hidden = screen !== 'overview';
     headerState();
     if (screen === 'overview' && !w.VildaHomePatient.isInlineOpen()) {
-      w.VildaHomePatient.openInline(overview, {
-        activeTab: section, workspaceHeader: true,
+      const note = pendingNote?.patientId === target ? pendingNote : null;
+      const opened = w.VildaHomePatient.openInline(overview, {
+        activeTab: section, focusNoteId: note?.id, workspaceHeader: true,
         onClose: closePatientCard,
         onAnalysis: () => { if (showAnalysis()) w.VildaHomeGrowth?.open('analysis'); }
       });
+      if (opened && pendingNote === note) pendingNote = null;
     }
     if (screen === 'overview' && pendingNote && pendingNote.patientId === target &&
         w.VildaHomePatient.focusInlineNote(pendingNote.id)) pendingNote = null;
@@ -544,7 +546,11 @@
     const encounter = w.VildaHomeEncounter.state(id);
     // A restored tab has no authority to present a historical form as the
     // latest visit. A normal directory pick reads the latest record again.
-    const load = !same || encounter.mode === 'browse' || options.restoreLatest === true;
+    // Following a document in the open chart keeps the visit the doctor is
+    // reading. Picking a patient from the directory still reloads the latest.
+    const inChartDocument = !!options.focusNoteId && same && target === id && screen === 'overview'
+      && w.VildaHomePatient.isInlineOpen();
+    const load = !same || options.restoreLatest === true || encounter.mode === 'browse' && !inChartDocument;
     if (load && !detach(false)) return false;
     const generation = ++sequence, vault = w.VildaVault, session = vault.captureSyncOperationSession();
     const current = () => generation === sequence && isCurrent() && account === access();
