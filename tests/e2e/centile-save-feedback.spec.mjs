@@ -179,8 +179,8 @@ for (const scenario of [
         if (!a || !b || typeof a !== 'object' || typeof b !== 'object') { differences[key] = [a,b]; return; }
         for (const k of new Set([...Object.keys(a),...Object.keys(b)])) compare(a[k],b[k], key+'.'+k);
       }
-      compare(JSON.parse(api.getReferenceFingerprint()),JSON.parse(api._computeFormFingerprint()),'');
-      return {state:api.getState(),differences};
+      compare(JSON.parse(api.getReferenceFingerprint()),JSON.parse(api._computeCanonicalFingerprint()),'');
+      return {state:api.getState(),decision:api.getCurrentDecision().state,differences};
     }), {timeout:10000}).toBe('saved');
     await expect(page.locator('#vildaPatientChip')).toHaveClass(/vilda-save-state--saved/);
 
