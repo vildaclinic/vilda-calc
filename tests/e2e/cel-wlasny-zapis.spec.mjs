@@ -350,8 +350,8 @@ currentTest('Gabinet zapisuje uzgodniony cel tylko w wybranej wizycie i odtwarza
   await dialog.locator('.vhome-dialog-close').click();
   await page.locator('#vhomeGabinetHeader').getByRole('button', {name:'Zapisz zmiany', exact:true}).click();
   await expect.poll(async () => (await patientRecord(page, patientId)).snapshots.map(row => ({
-    patient:row.payload.visit.patientId, visit:row.payload.visit.visitId, snapshot:row.snapshotId,
-    revision:row.rev, goal:row.payload.plan.customGoalKg,
+    patient:row.payload.visit?.patientId, visit:row.payload.visit?.visitId, snapshot:row.snapshotId,
+    revision:row.rev, goal:row.payload.plan?.customGoalKg,
   })), {timeout:30_000}).toEqual([{patient:patientId, visit:visitId, snapshot:snapshotId, revision:revision + 1, goal:62}]);
   await page.reload({waitUntil:'load'});
   await expect(page.locator('#vhomeGabinetStart [data-entry="office"]')).toBeVisible({timeout:30_000});
