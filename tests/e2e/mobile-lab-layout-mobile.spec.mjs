@@ -184,12 +184,25 @@ for (const width of [390, 320]) {
     await expect.poll(() => scrollRoot.evaluate(root => root.scrollTop),
       { message: 'the chart is scrolled beyond the natural table range' }).toBeGreaterThan(tableRange + 1);
     await painted(page, frame);
+    await toolbar.evaluate(el=>{
+      const trace=window.__vildaLabProbe=[];
+      const section=el.closest('.vilda-lab-hist');
+      const dump=t=>trace.push([t,Math.round(el.getBoundingClientRect().y),window.scrollY,document.scrollingElement.clientHeight,document.scrollingElement.scrollHeight,section.offsetHeight,getComputedStyle(section).paddingBottom,section.style.cssText,Math.round(document.body.getBoundingClientRect().bottom),Math.round(section.getBoundingClientRect().bottom)]);
+      dump('before');
+      for(const event of ['pointerdown','pointerup','click']) window.addEventListener(event,e=>{
+        if(!el.contains(e.target))return;
+        dump(event);
+        if(event==='click'){queueMicrotask(()=>dump('micro'));requestAnimationFrame(()=>{dump('raf1');requestAnimationFrame(()=>dump('raf2'));});}
+      },true);
+      const obs=new MutationObserver(()=>dump('style'));
+      obs.observe(section,{attributes:true,attributeFilter:['style']});
+    });
     const position = await controlViewport(toolbar);
     await tapVisibleTab(page, table);
     await expect(table).toHaveAttribute('aria-pressed', 'true');
     await painted(page, frame);
     const finalViewport = await controlViewport(toolbar);
-    expect(finalViewport, 'toolbar geometry and the complete ancestor scroll chain').toMatchObject({ scrolls: position.scrolls });
+    expect(finalViewport, JSON.stringify(await toolbar.evaluate(() => window.__vildaLabProbe))).toMatchObject({ scrolls: position.scrolls });
     expectSameViewport(position, finalViewport);
     expect(await section.evaluate(section => {
       const group = section.querySelector('.vilda-lab-hist-date-group').getBoundingClientRect();
