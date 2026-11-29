@@ -1888,7 +1888,7 @@ html.vilda-phone .chrome-drawer-body {
 }
 
 /* Keep both patient actions equally wide even with the longer visit caption. */
-.has-vilda-chrome .sidebar-inner .chrome-menu-action-buttons .chrome-menu-save[data-save-visit="true"] {
+.has-vilda-chrome :is(.sidebar-inner,.chrome-drawer-body) .chrome-menu-action-buttons .chrome-menu-save[data-save-visit="true"] {
   gap: 3px;
   padding-inline: 2px;
 }

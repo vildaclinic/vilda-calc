@@ -269,8 +269,11 @@ test('the unified patient actions keep the two existing widths and a separate fu
       expect(button.family).toBe(save.family);
       expect(button.radius).toBe(save.radius);
     }
-    const clips = await menu.locator('.chrome-menu-save,.chrome-menu-documents,[data-menu-clear]').evaluateAll(nodes => nodes.some(node => node.scrollWidth > node.clientWidth));
-    expect(clips, 'each actual action label fits inside its button').toBe(false);
+    const clipped = await menu.locator('.chrome-menu-save,.chrome-menu-documents,[data-menu-clear]').evaluateAll(nodes =>
+      nodes.filter(node => node.scrollWidth > node.clientWidth).map(node => ({
+        label: node.textContent.trim(), used: node.scrollWidth, available: node.clientWidth
+      })));
+    expect(clipped, `each actual action label fits at ${viewport.width}×${viewport.height}`).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
     if (viewport.width === 1440 || viewport.width === 390 || viewport.width === 760) {
       if (viewport.height < 500) {
