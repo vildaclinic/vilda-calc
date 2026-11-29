@@ -3,7 +3,7 @@ import { devices } from '@playwright/test';
 import { CLEAR_DIALOG, fillValidPatient, finishOwnReceipt, holdRealSaveReturn, loadPatient,
   openFictionalClearAccount, openPuberty, patientState, prepareDocProUserFlow, proveStaleDebounceWindow, readyClearPage, stage,
 } from '../support/clear-current-state-fixture.mjs';
-import { openAnonymousForm } from '../support/gabinet-visit-navigation.mjs';
+import { openAnonymousForm, openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
 import { closeChromeMenu, visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { shellFrame } from '../support/centile-live-fixture.mjs';
 import { emulatePhone, LANDSCAPE_SAFE_AREA } from '../support/telefon-poziomo.mjs';
@@ -189,14 +189,14 @@ test('Baza, a patient preview and Notatnik never clear the retained Start form',
   await expect(owner.locator('#height')).toHaveValue('150');
   await owner.locator('.pt-home').click();
   await expect(menu.locator('[data-menu-clear]')).toBeEnabled();
-  await owner.evaluate(id => window.VildaAuthUI.showPatientCard(id, null, null), stored.patientId);
-  const card = owner.locator('.vilda-auth-patient-card');
+  await openPatientOverview(owner, stored.patientId);
+  const card = owner.getByRole('tabpanel', { name: 'Przegląd', exact:true });
   await expect(card).toBeVisible();
   await expect(menu.locator('[data-menu-clear]')).toBeDisabled();
   await menu.locator('[data-menu-clear]').evaluate(button => button.click());
   await expect(owner.locator('#height')).toHaveValue('150');
-  await card.getByRole('button', { name: /Wróć do listy/u }).click();
-  await owner.locator('.pt-home').click();
+  await owner.getByRole('tab', {name:'Analiza', exact:true}).click();
+  await expect(card).toBeHidden();
   await expect(menu.locator('[data-menu-clear]')).toBeEnabled();
   await menu.getByRole('link', { name: 'Notatnik', exact: true }).click();
   await expect(page).toHaveURL(/\/app\.html#\/notatki$/u);
