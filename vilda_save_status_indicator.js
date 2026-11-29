@@ -199,6 +199,18 @@ function isCurrentDecision(scope){
   var original=decisionScopes.get(scope);
   if(!original||!original.ready)return false;
   var latest=readCurrentDecision(false),current=decisionScopes.get(latest.scope);
+  n.__measuredNameGuardScope=scope;
+  function diff(a,b,path=[],out=[]) {
+    if (Object.is(a,b)) return out;
+    if(a&&b&&typeof a==='object'&&typeof b==='object'){
+      for(const k of new Set([...Object.keys(a),...Object.keys(b)]))diff(a[k],b[k],path.concat(k),out);
+    } else {out.push([path.join('.'),a,b]);}return out;
+  }
+  var staleFields=diff(JSON.parse(original.fingerprint||'null'),JSON.parse(current.fingerprint||'null'));
+  var diag=[latest.ready,sameDecisionOwner(original.owner,current.owner),original.generation,current.generation,
+    original.owner.generation,current.owner.generation,original.owner.patientId===current.owner.patientId,
+    original.owner.applySequence,current.owner.applySequence,original.reference===current.reference,staleFields.slice(0,18)];
+  if(JSON.stringify(diag)!==n.__lastMeasuredNameGuard){n.__lastMeasuredNameGuard=JSON.stringify(diag);console.log('WITNESS',n.__lastMeasuredNameGuard);}
   return latest.ready&&sameDecisionOwner(original.owner,current.owner)&&original.generation===current.generation&&
     original.reference===current.reference&&(original.fingerprint===current.fingerprint||decisionOnlyAllocatedVisit(original,current));
 }

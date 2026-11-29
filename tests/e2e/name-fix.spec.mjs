@@ -506,6 +506,7 @@ async function zwolnijZapisKorekty(page) {
 
 test.describe('„Wyczyść wszystkie pola” zamyka pytanie i komunikat korekty nazwiska', () => {
   test('po wyborze: komunikat „Zapisano. Nazwisko…, Imię…” znika razem z danymi pacjenta', async ({ page }) => {
+    page.on('console',msg=>{ if(msg.text().includes('WITNESS'))console.log(msg.text()); });
     await openIndexGuest(page);
     await createSyntheticVault(page);
     // Stary rekord jednopolowy w konwencji „Nazwisko Imię” — jak w zgłoszeniu.
@@ -549,6 +550,18 @@ test.describe('„Wyczyść wszystkie pola” zamyka pytanie i komunikat korekty
     // case tests clearing the correction UI, not normalization of that producer.
     const guard = page.getByRole('dialog', { name: 'Zapisać zmiany przed wyczyszczeniem?', exact: true });
     await expect(guard).toBeVisible();
+    // Pomiar osobno: poddaj cały cykl otwartego guardu rzeczywistym zdarzeniom formularza.
+    await page.evaluate(async () => {
+      const indicator=window.VildaSaveStatusIndicator, scope=window.__measuredNameGuardScope;
+      if(!scope)throw Error('No decision captured');
+      const from=performance.now();
+      window.addEventListener('change', e=>{ if(e.target?.id) console.log('WITNESS change '+e.target.id+' '+Math.round(performance.now()-from)); },true);
+      for(let i=0; i<80; i++){
+        await new Promise(resolve=>setTimeout(resolve,75));
+        if(!indicator.isCurrentDecision(scope)){console.log('WITNESS changed after '+Math.round(performance.now()-from));break;}
+      }
+    });
+
     await guard.getByRole('button', { name: 'Odrzuć zmiany i wyczyść', exact: true }).click();
     await expect(guard).toHaveCount(0);
 
