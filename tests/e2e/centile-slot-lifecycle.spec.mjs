@@ -1,4 +1,5 @@
 import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
+import { showRestoredAnalysis } from '../support/gabinet-patient-fixture.mjs';
 import { expect, test } from '@playwright/test';
 import { createFictionalVault, fictionalPatient, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 
@@ -67,7 +68,7 @@ function installPaintProbe() {
         if (result.frames.length < 10_000) result.frames.push({
           at: Math.round(now), path: owner.location.pathname, patientId,
           mode: owner.sessionStorage.getItem('vildaLoadChoiceV1'), columns,
-          form: visible(form, owner),
+          form: visible(form, owner), launcher: visible(doc.getElementById('vhomeGabinetStart'), owner),
           reminder, hittable, card: visible(card, owner), mount: visible(mount, owner), image,
           status: state?.status || 'uninitialized', slotStatus: state?.slotStatus || 'uninitialized',
           chartPatientId: state?.patientId || null,
@@ -219,6 +220,7 @@ for (const [slotTest, previous, release] of [[test, false, 'Gabinet'], [previous
     await ready(page, ids.a);
 
     await page.reload({ waitUntil: 'load' });
+    if (!previous) await showRestoredAnalysis(page);
     await ready(page, ids.a);
     await assertNoReminderFlash(page, 'przeladowanie-start.json', ids.a, { pending: true });
 
@@ -480,12 +482,14 @@ for (const shell of [false, true]) {
             body: JSON.stringify({ immediate, ...result }, null, 2), contentType: 'application/json',
           });
           expect(result.errors).toEqual([]);
-          const emptyFrames = result.frames.filter(frame => !frame.patientId && frame.form);
+          const launcher = route === 'start' && !previous;
+          if (launcher) await expect(owner.locator('#vhomeGabinetStart')).toBeVisible();
+          const emptyFrames = result.frames.filter(frame => !frame.patientId && (launcher ? frame.launcher : frame.form));
           expect(emptyFrames.length).toBeGreaterThan(30);
           expect(emptyFrames.filter(frame => frame.mount || frame.loading || frame.card
             || /vilda-centile-live-(?:reserved|booting)/u.test(frame.classes)),
           'żadna klatka nie pokazuje pustej siatki ani etykiety ładowania').toEqual([]);
-          if (route === 'start') expect(emptyFrames.some(frame => frame.reminder)).toBe(true);
+          if (route === 'start' && previous) expect(emptyFrames.some(frame => frame.reminder)).toBe(true);
           else expect(emptyFrames.filter(frame => frame.reminder)).toEqual([]);
         });
       }

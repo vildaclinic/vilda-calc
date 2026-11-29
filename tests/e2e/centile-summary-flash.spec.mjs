@@ -101,7 +101,7 @@ function installSummaryProbe() {
           bootSettled: Boolean(owner.VildaAuthUI?.isBootReady?.() && owner.VildaVault?.isUnlocked()
             && !owner.__vildaPersistRestoring && !owner.VildaDobAge?.restorePending?.()
             && !owner.VildaDataImportExport?.isMainSessionRestorePending?.()),
-          comparison: visible(doc.getElementById('prevSummaryWrap'), owner),
+          comparison: visible(doc.getElementById('prevSummaryWrap'), owner) || visible(doc.getElementById('vhomeVisitComparison'), owner),
           comparisonLoaded: doc.getElementById('prevSummaryWrap')?.dataset.loaded || null,
           children: [...(doctor?.children || [])].map(el => el.id),
         });
@@ -242,7 +242,8 @@ for (const route of ['start', 'docpro']) {
         'brak choćby jednej klatki wyników przed zakończeniem rzeczywistego odczytu porównania').toEqual([]);
       await owner.evaluate(() => { window.__e2eReservedChart = document.querySelector('.vilda-centile-live-card'); });
       await owner.evaluate(() => window.__e2eReleaseComparison());
-      await expect(owner.locator('#prevSummaryWrap')).toBeVisible();
+      const comparison = owner.locator(route === 'start' ? '#vhomeVisitComparison' : '#prevSummaryWrap');
+      await expect(comparison).toBeVisible();
       await expect(owner.locator('#currentSummaryWrap')).toBeHidden();
       await expect.poll(() => owner.evaluate(() => window.VildaSummaryComparison.getState().status)).toBe('ready');
       const after = await observations(page);

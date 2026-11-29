@@ -1,5 +1,6 @@
+import { otworzZapisanaWizyte } from '../support/gabinet-siatki-pdf.mjs';
 import { expect, test } from '@playwright/test';
-import { czekajNaGenerator, czekajNaOdblokowanie, orientacja, palczewskaPro, wygenerujPdf } from '../support/siatka-poziomo.mjs';
+import { czekajNaGenerator, czekajNaOdblokowanie, orientacja, wygenerujPdf } from '../support/siatka-poziomo.mjs';
 import {
   generujZKreatora, kliknijDane, kreator, magazynWspolny, nagrywajAdnotacje,
   odtworzJson, otworzZrodlo, przeciagnij, przygotujKreator, przesunRamke,
@@ -126,7 +127,7 @@ test('stary zapis OLAF migruje raz, a adnotacje podglądu obu źródeł trafiaj�
 
 test('pierwsze otwarcie Palczewskiej po reloadzie odtwarza pikselowy układ OLAF według geometrii źródła', async ({ page }) => {
   test.setTimeout(180_000);
-  await przygotujKreator(page, { legacy: true });
+  const patientId = await przygotujKreator(page, { legacy: true });
 
   // Niezależny wzorzec starego zapisu: prawdziwy generator OLAF i oryginalny
   // wrapper układu, bez __sharedGrowth i bez nowej migracji pozycji.
@@ -162,7 +163,7 @@ test('pierwsze otwarcie Palczewskiej po reloadzie odtwarza pikselowy układ OLAF
   await page.reload({ waitUntil: 'load' });
   await czekajNaOdblokowanie(page);
   await czekajNaGenerator(page);
-  await palczewskaPro(page);
+  await otworzZapisanaWizyte(page, patientId);
   await ustawDaneKreatora(page, { legacy: true });
   await page.evaluate(() => {
     window.chartCreatorData.olaf.options = { summary: true };

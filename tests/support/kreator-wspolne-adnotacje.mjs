@@ -6,11 +6,12 @@ import { nakladka, punktEkranu } from './siatka-poziomo.mjs';
 // Wyłącznie dane FIKCYJNE. Podmieniamy dostęp PRO i przeliczanie formularza jak
 // pozostałe testy Kreatora; pozycje, edycja, migracja i generatory są produkcyjne.
 export async function przygotujKreator(page, { legacy = false } = {}) {
-  await zapisanaWizytaSiatki(page, {historia:[
+  const id = await zapisanaWizytaSiatki(page, {historia:[
     {ageMonths:60, height:110.8, weight:18.6}, {ageMonths:84, height:123.6, weight:23.9},
     {ageMonths:108, height:135, weight:29.9},
   ]});
   await ustawDaneKreatora(page, { legacy });
+  return id;
 }
 
 /** Ponowne ustawienie tej samej fikcyjnej karty po przeładowaniu środowiska JS. */

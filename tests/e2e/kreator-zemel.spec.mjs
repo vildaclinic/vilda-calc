@@ -1,5 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
-import { fictionalPatient, loadPatient, readyForPatient } from '../support/centile-live-fixture.mjs';
+import { fictionalPatient, readyForPatient } from '../support/centile-live-fixture.mjs';
 import { openGrowthChartCreator, zemelPatient as patient } from '../support/zemel-creator.mjs';
 import { kreator, kliknijDane, zapiszKomentarz, magazynWspolny, przesunRamke, nagrywajAdnotacje,
   tekstyPodgladu, tekstyEksportu, wyczyscNagranie, generujZKreatora } from '../support/kreator-wspolne-adnotacje.mjs';
@@ -58,10 +58,26 @@ test('Zemel: adnotacje, ręczne położenie, PDF oraz rzeczywisty zapis pacjenta
 
 test('rzeczywisty checkbox DS wybiera Zemel, a po wyłączeniu przywraca Palczewską i wspólną adnotację', async ({ page }) => {
   const id = await patient(page, { source: 'PALCZEWSKA', ds: false });
-  await page.evaluate(id => window.VildaAuthUI.showPatientEditScreen(id), id);
-  await page.locator('#vePatientDownSyndrome').check();
-  await page.locator('.vilda-edit2').getByRole('button', { name: 'Zapisz zmiany', exact: true }).click();
-  await expect.poll(() => page.evaluate(() => window.VildaPopulacjaPacjenta())).toBe('DS');
+  async function nowaWizytaPoZmianieKartoteki(enabled, previous) {
+    await openPatientOverview(page, id);
+    const header = page.locator('#vhomeGabinetHeader');
+    await header.getByRole('button', { name: 'Opcje', exact: true }).click();
+    await header.getByRole('button', {name: 'Edytuj pacjenta', exact: true}).click();
+    await page.locator('#vePatientDownSyndrome').setChecked(enabled);
+    await page.locator('.vilda-edit2').getByRole('button', { name: 'Zapisz zmiany', exact: true }).click();
+    await expect(page.locator('.vilda-edit2')).toBeHidden();
+    await expect.poll(() => page.evaluate(id => window.VildaVault.getPatient(id)
+      .then(record => !!record.profile.data.clinical?.downSyndrome), id)).toBe(enabled);
+    // An archived visit keeps the source selected when the measurements were taken.
+    await expect.poll(() => page.evaluate(() => window.VildaPopulacjaPacjenta())).toBe(previous);
+    await openVisitAnalysis(page, 'new');
+    await page.locator('#height').fill('130');
+    await page.locator('#weight').fill('35');
+    await page.locator('#weight').blur();
+    await page.getByRole('combobox', {name: 'Siatki referencyjne', exact: true}).selectOption('PALCZEWSKA');
+    await expect.poll(() => page.evaluate(() => window.VildaPopulacjaPacjenta())).toBe(enabled ? 'DS' : 'OGOLNA');
+  }
+  await nowaWizytaPoZmianieKartoteki(true, 'OGOLNA');
   await openGrowthChartCreator(page);
   await expect(kreator(page)).toHaveAttribute('aria-label', /Zemel 2015/);
   await kreator(page).getByRole('button', { name: '+ Strzałka', exact: true }).click();
@@ -69,10 +85,9 @@ test('rzeczywisty checkbox DS wybiera Zemel, a po wyłączeniu przywraca Palczew
   await zapiszKomentarz(page, 'E2E-STRZ');
   const annotations = await magazynWspolny(page);
   await kreator(page).getByRole('button', { name: 'Zamknij kreator' }).click();
-  await page.evaluate(id => window.VildaAuthUI.showPatientEditScreen(id), id);
-  await page.locator('#vePatientDownSyndrome').uncheck();
-  await page.locator('.vilda-edit2').getByRole('button', { name: 'Zapisz zmiany', exact: true }).click();
-  await expect.poll(() => page.evaluate(() => window.VildaPopulacjaPacjenta())).toBe('OGOLNA');
+  const saved = await saveVisit(page, page, id);
+  expect(saved.payload.chartCreator.growth).toEqual(annotations);
+  await nowaWizytaPoZmianieKartoteki(false, 'DS');
   await openGrowthChartCreator(page);
   await expect(kreator(page)).toHaveAttribute('aria-label', /Palczewska/);
   expect(await magazynWspolny(page)).toEqual(annotations);
@@ -98,7 +113,14 @@ test('zmiana pacjenta porzuca niedokończoną etykietę DS bez zmiany adnotacji 
   const other = fictionalPatient({ firstName: 'InnaOsoba', note: 'E2E-INNY' });
   other.chartCreator.growth.free.height[0].id = fresh.id;
   const id = await page.evaluate(async record => (await window.VildaVault.savePatient(record, { dedup: false })).patientId, other);
-  await loadPatient(page, id, 'restore');
+  // A native creator occupies the document. The shell can still delegate a
+  // different patient's open request; a pointer cannot click the sidebar behind it.
+  const opening = page.evaluate(id => window.VildaHomeGabinet.openPatient(id, {intent: 'browse'}), id);
+  const guard = page.locator('.vug-backdrop');
+  await page.waitForFunction(() => document.querySelector('.vug-backdrop')?.getClientRects().length ||
+    !document.querySelector('#vilda-pub-creator-overlay'));
+  if (await guard.isVisible()) await guard.getByRole('button', {name: /^Odrzuć/}).click();
+  expect(await opening).toBe(true);
   await expect(kreator(page)).toHaveCount(0);
   expect((await magazynWspolny(page)).free.height).toEqual(other.chartCreator.growth.free.height);
   expect(await page.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots[0].payload.chartCreator.growth.free.height, id))

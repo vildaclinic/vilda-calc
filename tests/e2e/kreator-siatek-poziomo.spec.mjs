@@ -1,3 +1,4 @@
+import { readyForPatient } from '../support/centile-live-fixture.mjs';
 import { expect, test } from '@playwright/test';
 import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { nakladka, orientacja, otworzKreator, otworzStrone, palczewskaPro, punktEkranu, wygenerujPdf } from '../support/siatka-poziomo.mjs';
@@ -222,6 +223,7 @@ for (const [name, verify, path] of [
   verify(name + ' — przycisk „Kreator siatek” ma szerokość i położenie przycisku generowania siatki', async ({ page }) => {
     test.setTimeout(120_000);
     await otworzStrone(page, path);
+    if (path === '/docpro.html') await readyForPatient(page, {pro: true});
     const confirm = page.locator('#professionalConfirmBtn');
     if (await confirm.isVisible()) await confirm.click();
     for (const zrodlo of ['OLAF', 'PALCZEWSKA']) {

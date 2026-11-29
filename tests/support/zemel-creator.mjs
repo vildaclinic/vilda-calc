@@ -1,3 +1,4 @@
+import { openPatientDocuments } from './patient-documents-ui.mjs';
 import { expect } from '@playwright/test';
 import { createFictionalVault, fictionalPatient, loadPatient } from './centile-live-fixture.mjs';
 
@@ -19,20 +20,16 @@ export async function zemelPatient(page, { age = 12, source = 'OLAF', ds = true 
   return id;
 }
 
-// Start opens the native creator from the Growth card. Standalone DocPro
-// still exposes the native button directly.
+// The directory's Documents action also exposes the creator for adults
+// within the supported Zemel age range, after the growth card is hidden.
 export async function openGrowthChartCreator(frame) {
   const native = frame.locator('#openChartCreatorBtn');
   if (await native.isVisible()) {
     await native.click();
     return;
   }
-  await frame.locator('[data-growth-open="data"]').click();
-  const growth = frame.getByRole('dialog', {name:'Zaawansowane obliczenia wzrostowe', exact:true});
-  await growth.locator('[data-growth-document="charts"]').click();
-  const charts = frame.getByRole('dialog', {name:'Generuj siatki', exact:true});
-  const creator = charts.locator('[data-chart-mode="creator"]');
-  await expect(creator).toBeEnabled();
-  await expect(creator).toHaveAttribute('data-chart-native', 'openChartCreatorBtn');
-  await creator.click();
+  const page = typeof frame.page === 'function' ? frame.page() : frame;
+  const documents = await openPatientDocuments(page);
+  await documents.locator('[data-patient-documents-creator]').click();
+  await expect(frame.locator('#vilda-pub-creator-overlay')).toBeVisible();
 }
