@@ -1,6 +1,6 @@
 import { withHomeDeployment } from '../support/home-rollout-server.mjs';
 import { expect, test } from '@playwright/test';
-import { createFictionalVault, loadPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { createFictionalVault, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
 
 // Prawdziwy zapis ze Startu, fikcyjny sejf i natywny zegar. DocPro nie ma
@@ -183,10 +183,10 @@ for (const choice of ['restore', 'new']) {
     expect(patientId).not.toBe(fixture.ids.b);
     deployment.deployCurrent();
     await page.reload({waitUntil:'load'});
-    await settled(await shellFrame(page, 'Start'));
+    await readyForPatient(await shellFrame(page, 'Start'));
     await page.evaluate(() => window.VildaShell.navigate('docpro'));
     let owner = await shellFrame(page, 'DocPro');
-    await settled(owner);
+    await readyForPatient(owner);
     const professional = owner.locator('#professionalConfirmBtn');
     if (await professional.isVisible()) await professional.click();
     await loadPatient(owner, fixture.ids.b, 'restore', { clear: true });
