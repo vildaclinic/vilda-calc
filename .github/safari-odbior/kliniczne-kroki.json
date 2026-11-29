@@ -1,0 +1,182 @@
+{
+  "source": "ee2c439660d4911494e8f99da0052a5cd1508430, tests/support/centile-live-fixture.mjs and tests/e2e/home-entry-rollout.spec.mjs",
+  "password": "E2e#SiatkaNowyPomiar!2026",
+  "label": "Fikcyjny sejf testu panelu siatek",
+  "input": [
+    {
+      "version": 1,
+      "name": "Fikcyjny Antoni",
+      "user": {
+        "lastName": "Fikcyjny",
+        "firstName": "Antoni",
+        "sex": "M",
+        "age": 13,
+        "ageMonths": 0,
+        "height": 158,
+        "weight": 46,
+        "dobISO": "2013-06-17",
+        "measuredAtISO": "2026-06-17"
+      },
+      "advanced": {
+        "name": "Fikcyjny Antoni",
+        "motherHeight": 165,
+        "fatherHeight": 180,
+        "data": {
+          "name": "Fikcyjny Antoni",
+          "sex": "M",
+          "currentAgeMonths": 156,
+          "currentHeight": 158,
+          "currentWeight": 46,
+          "motherHeight": 165,
+          "fatherHeight": 180,
+          "measurements": [
+            {
+              "ageMonths": 84,
+              "height": 123.6,
+              "weight": 23.9
+            },
+            {
+              "ageMonths": 108,
+              "height": 135,
+              "weight": 29.9
+            },
+            {
+              "ageMonths": 120,
+              "height": 141,
+              "weight": 33
+            },
+            {
+              "ageMonths": 144,
+              "height": 153,
+              "weight": 40
+            }
+          ]
+        }
+      },
+      "zscore": {
+        "resultsMode": true,
+        "dataSource": "OLAF"
+      },
+      "chartCreator": {
+        "growth": {
+          "version": 1,
+          "shared": {},
+          "layout": {
+            "height": {},
+            "weight": {}
+          },
+          "free": {
+            "height": [
+              {
+                "id": 901,
+                "ageMonths": 108,
+                "value": 135,
+                "txt": "E2E-LIVE-A",
+                "arrow": false
+              }
+            ],
+            "weight": []
+          }
+        }
+      }
+    },
+    {
+      "version": 1,
+      "name": "Fikcyjny Beata",
+      "user": {
+        "lastName": "Fikcyjny",
+        "firstName": "Beata",
+        "sex": "F",
+        "age": 12,
+        "ageMonths": 0,
+        "height": 150,
+        "weight": 41,
+        "dobISO": "2014-06-17",
+        "measuredAtISO": "2026-06-17"
+      },
+      "advanced": {
+        "name": "Fikcyjny Beata",
+        "motherHeight": 165,
+        "fatherHeight": 180,
+        "data": {
+          "name": "Fikcyjny Beata",
+          "sex": "F",
+          "currentAgeMonths": 144,
+          "currentHeight": 150,
+          "currentWeight": 41,
+          "motherHeight": 165,
+          "fatherHeight": 180,
+          "measurements": [
+            {
+              "ageMonths": 84,
+              "height": 123.6,
+              "weight": 23.9
+            },
+            {
+              "ageMonths": 108,
+              "height": 135,
+              "weight": 29.9
+            },
+            {
+              "ageMonths": 120,
+              "height": 141,
+              "weight": 33
+            },
+            {
+              "ageMonths": 144,
+              "height": 153,
+              "weight": 40
+            }
+          ]
+        }
+      },
+      "zscore": {
+        "resultsMode": true,
+        "dataSource": "OLAF"
+      },
+      "chartCreator": {
+        "growth": {
+          "version": 1,
+          "shared": {},
+          "layout": {
+            "height": {},
+            "weight": {}
+          },
+          "free": {
+            "height": [
+              {
+                "id": 901,
+                "ageMonths": 108,
+                "value": 135,
+                "txt": "E2E-LIVE-B",
+                "arrow": false
+              }
+            ],
+            "weight": []
+          }
+        }
+      }
+    }
+  ],
+  "functions": {
+    "prepare": "() => { \n      localStorage.setItem('vilda-terms-accepted-v1',JSON.stringify({version:1,acceptedAtISO:new Date().toISOString()}));\n      localStorage.setItem('analyticsConsent','denied');\n      localStorage.setItem('pwzNumber','0000000');\n      return true;\n    }",
+    "ready_to_create": "()=>{const w=document.querySelector('iframe.app-pane[title=\"Start\"]')?.contentWindow;return !!(w?.document?.readyState==='complete' && typeof w.VildaVault?.createUser==='function' && typeof window.VildaVault?.listUsers==='function');}",
+    "create_once": "async(password,label)=>{const w=document.querySelector('iframe.app-pane[title=\"Start\"]')?.contentWindow;\n      if((await w.VildaVault.listUsers()).length)throw new Error('Profil testowy zawierał już konto.');\n      const account=await w.VildaVault.createUser(password,{label,iterations:10000});return account.userId;}",
+    "ready_both": "(uid)=>{const w=document.querySelector('iframe.app-pane[title=\"Start\"]')?.contentWindow;\n      const auth=t=>t?.document.readyState==='complete' && t.VildaVault?.isUnlocked() && t.VildaVault.getCurrentUser()?.userId===uid && t.VildaAuthUI?.isBootReady() && !t.document.documentElement.classList.contains('vilda-auth-locked');\n      return !!(auth(window) && auth(w) && w.VildaPersistRuntime?.getSnapshot().initialized\n        && ['app:main-session-restore-init','app:estimated-intake-init','app:intake-live-wiring'].every(x=>w.VildaInit?.isInitialized(x))\n        && typeof w.collectUserData==='function' && typeof w.applyLoadedData==='function' && typeof w.clearAllData==='function'\n        && !w.__vildaPersistRestoring && !w.__vildaLustroWpis && !w.__vildaSuspendIntakeUserReset\n        && w.VildaDataImportExport && !w.VildaDataImportExport.isMainSessionRestorePending() && !w.VildaDataImportExport.isMainSessionAutosavePaused()\n        && w.VildaPersistence && !w.VildaPersistence.isAutosaveSuppressed() && w.VildaDobAge && !w.VildaDobAge.restorePending());}",
+    "seed_fixture_plan": "(uid)=>{const w=document.querySelector('iframe.app-pane[title=\"Start\"]')?.contentWindow;\n      for(const t of [window,w]){if(t?.VildaVault?.getCurrentUser()?.userId!==uid||!t.VildaVault.isUnlocked()||!t.VildaAuthUI?.isBootReady())throw new Error('Właściciel sejfu nie jest gotowy');\n      const a=t.VildaProAccess;if(!a)throw new Error('Brak weryfikatora planu');a.__setTokenModeForTest(false);a.setPlan('pro','2099-12-31T23:59:59.000Z');\n      if(a.getSnapshot()?.plan!=='pro'||!a.hasAccess())throw new Error('Brak planu fikcyjnej kartoteki');}return true;}",
+    "use_saved_plan": "(uid)=>{const w=document.querySelector('iframe.app-pane[title=\"Start\"]')?.contentWindow;for(const t of [window,w]){if(t?.VildaVault?.getCurrentUser()?.userId!==uid||!t.VildaVault.isUnlocked()||!t.VildaAuthUI?.isBootReady())return false;\n      const a=t.VildaProAccess;if(!a)return false;const plan=a.getSnapshot();a.__setTokenModeForTest(false);if(plan?.plan!=='pro'||!a.hasAccess())return false;\n      t.document.dispatchEvent(new t.CustomEvent('vildaProAccessChanged',{detail:plan}));}return true;}",
+    "save_two_once": "async(uid,inputs)=>{const w=document.querySelector('iframe.app-pane[title=\"Start\"]')?.contentWindow;const vault=w.VildaVault;\n      if(!vault.isUnlocked()||vault.getCurrentUser()?.userId!==uid)throw new Error('Zmienił się właściciel.');\n      const ids=[];for(const payload of inputs){const row=await vault.savePatient(payload,{dedup:false});if(!row.patientId)throw new Error('Brak patientId');ids.push(row.patientId);}\n      if(ids.length!==2||ids[0]===ids[1])throw new Error('Brak dwóch oddzielnych kartotek');return ids;}",
+    "read_records": "async(uid,ids)=>{const w=document.querySelector('iframe.app-pane[title=\"Start\"]')?.contentWindow; const v=w.VildaVault;\n      if(!v?.isUnlocked()||v.getCurrentUser()?.userId!==uid || !w.VildaAuthUI?.isBootReady())throw new Error('Odczyt przed gotowością tego samego sejfu.');\n      const result=[];for(const patientId of ids){const row=await v.getPatient(patientId);if(!row?.snapshots?.length)throw new Error('Brak wizyty');\n        const snapshots=row.snapshots.map(({snapshotId,payload})=>({snapshotId,payload}));if(!snapshots.every(s=>s.snapshotId&&s.payload))throw new Error('Niekompletny zapis');\n        result.push({patientId,snapshots});}\n      if(v.getCurrentUser()?.userId!==uid)throw new Error('Zmiana sesji podczas odczytu');return result;}",
+    "startup_state": "()=>{const w=document.querySelector('iframe.app-pane[title=\"Start\"]')?.contentWindow;const s=t=>({ready:t?.document.readyState,opened:t?.VildaVault?.isUnlocked(),uid:t?.VildaVault?.getCurrentUser()?.userId,boot:t?.VildaAuthUI?.isBootReady(),locked:t?.document.documentElement.classList.contains('vilda-auth-locked')});return {shell:s(window),frame:s(w)};}",
+    "list_accounts": "async()=>{const w=document.querySelector('iframe.app-pane[title=\"Start\"]')?.contentWindow;const v=w?.VildaVault||window.VildaVault;if(!v)return null;return (await v.listUsers()).map(({userId,label})=>({userId,label}));}",
+    "is_new_mode": "(enabled)=>{const w=document.querySelector('iframe.app-pane[title=\"Start\"]')?.contentWindow;const mode=t=>(t.__VILDA_HOME_WORKSPACE_PREVIEW__===true)===enabled&&(t.__VILDA_HOME_GABINET_PREVIEW__===true)===enabled;return !!w?.VildaVault&&mode(window)&&mode(w);}",
+    "visible_office": "()=>{const w=document.querySelector('iframe.app-pane[title=\"Start\"]')?.contentWindow;const el=w?.document.querySelector('#vhomeGabinetStart [data-entry=\"office\"]');return !!el&&el.getBoundingClientRect().width>0;}"
+  },
+  "login_selectors": {
+    "root": "#vilda-auth-ui-root",
+    "account": ".vilda-auth-user-card",
+    "label": "Fikcyjny sejf testu panelu siatek",
+    "password": "input[type=password]",
+    "submit": "Zaloguj się"
+  }
+}
