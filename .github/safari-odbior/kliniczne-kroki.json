@@ -170,7 +170,7 @@
     "startup_state": "()=>{const w=document.querySelector('iframe.app-pane[title=\"Start\"]')?.contentWindow;const s=t=>({ready:t?.document.readyState,opened:t?.VildaVault?.isUnlocked(),uid:t?.VildaVault?.getCurrentUser()?.userId,boot:t?.VildaAuthUI?.isBootReady(),locked:t?.document.documentElement.classList.contains('vilda-auth-locked')});return {shell:s(window),frame:s(w)};}",
     "list_accounts": "async()=>{const w=document.querySelector('iframe.app-pane[title=\"Start\"]')?.contentWindow;const v=w?.VildaVault||window.VildaVault;if(!v)return null;return (await v.listUsers()).map(({userId,label})=>({userId,label}));}",
     "is_new_mode": "(enabled)=>{const w=document.querySelector('iframe.app-pane[title=\"Start\"]')?.contentWindow;const mode=t=>(t.__VILDA_HOME_WORKSPACE_PREVIEW__===true)===enabled&&(t.__VILDA_HOME_GABINET_PREVIEW__===true)===enabled;return !!w?.VildaVault&&mode(window)&&mode(w);}",
-    "visible_office": "()=>{const w=document.querySelector('iframe.app-pane[title=\"Start\"]')?.contentWindow;const el=w?.document.querySelector('#vhomeGabinetStart [data-entry=\"office\"]');return !!el&&el.getBoundingClientRect().width>0;}"
+    "visible_office": "()=>{const d=document.querySelector('iframe.app-pane[title=\"Start\"]')?.contentDocument;const host=d?.querySelector('#vhomeGabinetStart > .vhome-gabinet-start');const button=host?.shadowRoot?.querySelector('button[data-entry=\"office\"]');const r=button?.getBoundingClientRect();return !!(r?.width&&r.height&&button.innerText.includes('Gabinet')&&!button.disabled);}"
   },
   "login_selectors": {
     "root": "#vilda-auth-ui-root",

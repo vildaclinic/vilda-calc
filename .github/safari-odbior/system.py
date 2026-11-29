@@ -199,7 +199,7 @@ STATE = """async () => {
    c.port1.onmessage=e=>{clearTimeout(timer);c.port1.close();ok(e.data.wersja)};ctl.postMessage({type:'VILDA_WERSJA'},[c.port2]);});
  const cachesSeen={}; for(const name of await caches.keys()){const cache=await caches.open(name);cachesSeen[name]=(await cache.keys()).length;}
  return {location:location.pathname,hostMode:window.__VILDA_HOME_WORKSPACE_PREVIEW__===true,frameMode:f?.contentWindow?.__VILDA_HOME_WORKSPACE_PREVIEW__===true,
-   gabinet:!!f?.contentDocument?.querySelector('#vhomeGabinetStart [data-entry="office"]')?.getClientRects().length,
+   gabinet:!!f?.contentDocument?.querySelector('#vhomeGabinetStart > .vhome-gabinet-start')?.shadowRoot?.querySelector('[data-entry="office"]')?.getClientRects().length,
    version:ver||null,reg:reg?.active?.state,waiting:reg?.waiting?.state,script:ctl?.scriptURL,caches:cachesSeen,
    dbs:(await indexedDB.databases()).map(db=>db.name).sort(),authReady:f?.contentWindow?.VildaAuthUI?.isBootReady?.(),unlocked:f?.contentWindow?.VildaVault?.isUnlocked?.()};
 }"""
@@ -238,6 +238,24 @@ DETAIL = """()=>{const f=document.querySelector('iframe.app-pane[title="Start"]'
 ERRORS = """()=>{const w=document.querySelector('iframe.app-pane[title="Start"]')?.contentWindow;
  if(!w||w.__safariProbeErrors)return;w.__safariProbeErrors=[];w.addEventListener('error',e=>w.__safariProbeErrors.push(String(e.message||e.type).slice(0,150)));
  w.addEventListener('unhandledrejection',e=>w.__safariProbeErrors.push(String(e.reason).slice(0,150)));}"""
+
+def check_office_tile(driver, stage):
+    """Sprawdź zwykły fizyczny klik po przejściu z ramki do otwartego Shadow DOM."""
+    node=driver.call("POST","/element",{"using":"css selector","value":'iframe.app-pane[title="Start"]'})
+    driver.call("POST","/frame",{"id":node})
+    try:
+        scope="document.querySelector('#vhomeGabinetStart > .vhome-gabinet-start')?.shadowRoot"
+        tile=driver.call("POST","/execute/sync",{"script":"return "+scope+".querySelector('button[data-entry=office]')","args":[]})
+        key=tile["element-6066-11e4-a52e-4f735466cecf"]
+        driver.call("POST","/element/"+key+"/click",{})
+        def opened():
+            return driver.js("()=>{const root="+scope+";const t=root?.querySelector('.vgs-office h1'),q=root?.querySelector('#vgs-query');return t?.innerText==='Gabinet'&&!!t.getClientRects().length&&!!q?.getClientRects().length;}")
+        driver.wait(opened,"otwarty Gabinet i widoczne wyszukiwanie")
+        log("Widoczny kafel i fizyczne kliknięcie",{"stage":stage,"heading":"Gabinet","search":True})
+        driver.click("#gbEntryHeader button")
+        driver.wait(lambda:driver.js("()=>!!"+scope+"?.querySelector('button[data-entry=office]')?.getClientRects().length"),"powrót do kafli")
+    finally:
+        driver.call("POST","/frame",{"id":None})
 
 def offline_tools(driver, uid, ids, baseline, fixture):
     frame_sel = 'iframe.app-pane:not([hidden])'
@@ -384,7 +402,8 @@ def measure():
                     current_doc=when
                 return clinical("visible_office")
             try:
-                driver.wait(status,"widoczny start Gabinetu",12)
+                driver.wait(status,"widoczny start Gabinetu",20)
+                check_office_tile(driver,label)
                 return True
             except RuntimeError:
                 log("Widoczność przed "+label,driver.js(DETAIL))
