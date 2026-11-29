@@ -43,10 +43,16 @@ async function przejdz(page, cel) {
   return frame;
 }
 
-async function usunWDocPro(docpro, start) {
+async function otworzModulLekarski(docpro) {
+  await docpro.waitForFunction(() => window.VildaInit?.isInitialized('app:professional-module')
+    && window.VildaDocproStatePersistence?.isReady());
   const potwierdzenie = docpro.locator('#professionalConfirmBtn');
   if (await potwierdzenie.isVisible()) await potwierdzenie.click();
   await expect(docpro.locator('#professionalOverlay')).toBeHidden();
+}
+
+async function usunWDocPro(docpro, start) {
+  await otworzModulLekarski(docpro);
   const monitor = docpro.locator('#ghTabMonBtn');
   if (!await monitor.isVisible()) {
     await docpro.getByRole('button', {name:'Leczenie hormonem wzrostu / IGF-1', exact:true}).click();
@@ -82,6 +88,7 @@ async function sprawdzUsuniecie(page, odDocPro, poprzednieWydanie = false) {
     docpro = await shellFrame(page, 'DocPro');
     await expect(page.locator('iframe.app-pane[title="DocPro"]')).toBeVisible();
     await readyForPatient(docpro);
+    await otworzModulLekarski(docpro);
     startWTle = await shellFrame(page);
     expect(await startWTle.evaluate(() => window._vildaCurrentPatientId || null)).toBeNull();
     // W Gabinecie baza otwiera kartę i lekarz wybiera edycję. W PR 1 lekarz
