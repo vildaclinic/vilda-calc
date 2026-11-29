@@ -50297,6 +50297,9 @@ jej zapis z sejfu. Jeśli lekarz w tym czasie wybierze DocPro, powłoka
 otwiera formularz po zakończeniu odczytu. W przypadku kontrolnym lekarz
 zmienia masę z 46 na 47,2 kg przy wzroście 158 cm. Po jednym kliknięciu
 DocPro pokazuje 47,2 kg i 158 cm z zapisanej wizyty tej samej osoby.
+Lekarz może następnie otworzyć Kartę i od razu użyć przycisku „Wróć do:
+DocPro”. To drugie przejście również kończy odczyt wskazanej wizyty
+przed pokazaniem jej masy i wzrostu w DocPro.
 Wcześniej tak szybki powrót mógł pokazać oba pola puste mimo prawidłowego
 zapisu w sejfie. Korekta dotyczy źródła prezentowanych pomiarów u dzieci
 i dorosłych. Źródłem jest zapisana rewizja wizyty, a wzory, jednostki

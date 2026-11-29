@@ -4271,6 +4271,16 @@ unieważnia odroczone przejście. Kotwicami zmiany względem `90e0682e` są
 Przypadek w `tests/e2e/menu-navigation-layout.spec.mjs` zachowuje rzeczywistą
 odpowiedź sejfu z masą 47,2 kg do chwili pojedynczego kliknięcia w DocPro.
 
+Osobną drogą lekarz otwiera Kartę z DocPro, a następnie wybiera „Wróć do:
+DocPro”. W `vilda_home_gabinet.js` funkcja `closePatientCard` pyta powłokę,
+czy trwa odtwarzanie Karty. W takim wypadku `Sn_deferPatientCardReturn`
+w `vilda_shell.js` zachowuje całą czynność powrotu. Przedwczesne zamknięcie
+Karty unieważniało odczyt jej pomiarów. Ten sam przypadek przeglądarkowy
+osobno wstrzymuje odczyt dla obu dróg i sprawdza zgodność pacjenta, wizyty
+oraz migawki po każdym z dwóch przejść. Po odmowie dokończenia odczytu
+powłoka pozostaje na Karcie. Nie przekazuje częściowego formularza do
+modułu. Osobne próby obejmują zastąpienie wyboru, zmianę pacjenta i konta.
+
 W `vilda_data_import_export.js` punktem wejścia jest końcowe zdarzenie nowej wizyty, gdy formularz ma już wiek pacjenta. Funkcja `restoreNewVisitPlanPal` korzysta z istniejącego kontrolera planu. Jawny wybór lekarza i zachowanie historycznych parametrów życiowych sprawdza `patient-chip-load-origin.spec.mjs`. Odpowiednie zasady i ograniczenie wcześniejszego odtwarzania opcji przy zmianie wieku opisano w `docs/clinical/ALGORITHMS.md`.
 
 Przy nowej wizycie dorosłego formularz może pominąć tabele wzrostu, a kalkulator spożycia później odtworzyć ich treść. `inheritedIntakeForVisit` w `vilda_home_encounter.js` sprawdza bieżącego pacjenta oraz identyfikator nowej wizyty przed zwrotem liczb z jej wizyty źródłowej. Wskaźnik uznaje za automatycznie odtworzony tylko kompletny zestaw takich pomiarów, gdy źródło nie miało osobnej historii spożycia. Daty, własne opisy, inna wartość i korekta ręczna podlegają porównaniu. Przypadki graniczne zawierają `save-status-navigation.test.mjs`, `home-gabinet-adult-vitals.spec.mjs` oraz `legacy-import-intake.spec.mjs`.

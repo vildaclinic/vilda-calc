@@ -121,6 +121,61 @@ describe('Gabinet: ramka właściciela i powrót do modułu', () => {
     await expect(h.shell.openHomePatient('fikcyjny', {sourceWindow:lightweight})).resolves.toBe(false);
     expect(h.shell.getCurrentRoute()).toBe('homa');
   });
+  function chartBeingRead() {
+    const {h, start, account} = preview();
+    const opening = h.shell.openHomePatient('fikcyjny-A');
+    const target = start();
+    let finish;
+    target.VildaHomeGabinet.openPatient.mockImplementationOnce(() => new Promise(done => { finish = done; }));
+    h.tick(150);
+    expect(target.VildaHomeGabinet.openPatient).toHaveBeenCalledOnce();
+    return {h, target, account, opening, finish};
+  }
+  it('po odczycie Karty wykonuje wyłącznie ostatnie wybrane wyjście', async () => {
+    const {h, opening, finish} = chartBeingRead();
+    const leave = vi.fn(() => h.shell.returnFromPatientCard());
+    expect(h.shell.deferPatientCardReturn(leave)).toBe(true);
+    h.shell.navigate('lab');
+    expect(h.shell.getCurrentRoute()).toBe('start');
+    finish(true);
+    await expect(opening).resolves.toBe(true);
+    expect(h.shell.getCurrentRoute()).toBe('lab');
+    expect(leave).not.toHaveBeenCalled();
+  });
+  it('po zmianie konta odrzuca wyjście oczekujące na odczyt poprzedniej osoby', async () => {
+    const {h, target, account, opening, finish} = chartBeingRead();
+    const leave = vi.fn(() => h.shell.returnFromPatientCard());
+    expect(h.shell.deferPatientCardReturn(leave)).toBe(true);
+    h.win.VildaVault = target.VildaVault = account('fikcyjne-inne-konto');
+    finish(true);
+    await expect(opening).resolves.toBe(false);
+    expect(leave).not.toHaveBeenCalled();
+    expect(h.shell.peekPatientReturnRoute()).toBeNull();
+    expect(h.shell.getCurrentRoute()).toBe('start');
+  });
+  it('po nieudanym odczycie nie przekazuje częściowo odtworzonego formularza do modułu', async () => {
+    const {h, opening, finish} = chartBeingRead();
+    h.shell.navigate('lab');
+    const leave = vi.fn(() => h.shell.returnFromPatientCard());
+    expect(h.shell.deferPatientCardReturn(leave)).toBe(true);
+    finish(false);
+    await expect(opening).resolves.toBe(false);
+    expect(leave).not.toHaveBeenCalled();
+    expect(h.shell.getCurrentRoute()).toBe('start');
+    expect(h.shell.deferPatientCardReturn(leave)).toBe(false);
+  });
+  it('otwarcie Karty B unieważnia również zachowane wyjście z Karty A', async () => {
+    const {h, target, opening, finish} = chartBeingRead();
+    const leave = vi.fn(() => h.shell.returnFromPatientCard());
+    expect(h.shell.deferPatientCardReturn(leave)).toBe(true);
+    const next = h.shell.openHomePatient('fikcyjny-B');
+    finish(true);
+    await expect(opening).resolves.toBe(false);
+    await expect(next).resolves.toBe(true);
+    expect(target.VildaHomeGabinet.openPatient.mock.calls.map(([id]) => id)).toEqual(['fikcyjny-A', 'fikcyjny-B']);
+    expect(leave).not.toHaveBeenCalled();
+    expect(h.shell.getCurrentRoute()).toBe('start');
+  });
   it('kolejna nawigacja lub inne konto w docelowej ramce anuluje przekazanie', async () => {
     const {h, source, start, account} = preview();
     const stale = h.shell.openHomePatient('fikcyjny', {sourceWindow:source});
