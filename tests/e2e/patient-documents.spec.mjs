@@ -294,13 +294,7 @@ for (const outcome of ['open', 'patient-switch', 'route-switch']) {
       await readyForPatient(start);
       await start.waitForFunction(() => Boolean(window.VildaPatientDocuments));
       await loadPatient(start, ids.a, 'restore');
-      try { await expect(page.locator(DOCUMENTS_BUTTON)).toBeEnabled(); }
-      finally { console.log('DIAG', await start.evaluate(() => ({
-        owner: VildaPanelPacjent.wlasciciel(), id: sessionStorage.getItem('vildaCurrentPatientId'), stale: VildaPanelPacjent.nieaktualny(),
-        shell: parent.VildaShell.isPatientDocumentsSourceCurrent(window), pending: VildaDataImportExport.isMainSessionRestorePending(),
-        restore: window.__vildaPersistRestoring,mirror:window.__vildaLustroWpis,clear:window.__vildaPersistClearUntil,now:Date.now(),dob:VildaDobAge.restorePending(),
-        state:VildaPatientDocuments.getState(),host:parent.document.querySelector('#patientDocumentsBtnSidebar').outerHTML.slice(0,320),
-        professional:professionalMode,loaded:typeof patientReportGetPdfChoiceOptions}))); }
+      await expect(page.locator(DOCUMENTS_BUTTON)).toBeEnabled();
       await page.locator(DOCUMENTS_BUTTON).click();
       await expect.poll(() => requests).toBe(1);
       await expect.poll(() => start.evaluate(() => window.VildaPatientDocuments.getState().busy)).toBe(true);
