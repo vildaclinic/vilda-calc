@@ -1,5 +1,5 @@
 import { expect, test as base } from '@playwright/test';
-import { createFictionalVault, shellFrame } from '../support/centile-live-fixture.mjs';
+import { createFictionalVault, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
 import { withHomeDeployment } from '../support/home-rollout-server.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
@@ -229,7 +229,7 @@ async function seed(page, deployment, { shell, full }) {
     deployment.deployCurrent();
     await page.reload({ waitUntil: 'load' });
     fixture.frame = shell ? await shellFrame(page) : page;
-    await settled(fixture.frame);
+    await readyForPatient(fixture.frame);
   } else {
     const legacy = JSON.parse(JSON.stringify(fixture.patients.a));
     legacy.name = 'Fikcyjny Cezary Klirens Legacy';

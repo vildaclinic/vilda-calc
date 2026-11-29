@@ -339,6 +339,9 @@ test('Start: wyłączenie PRO blokuje wejście i zamyka dokumenty poprzedniego t
   await fillDraft(page);
   await openPatientDocuments(page);
   await page.evaluate(() => {
+    // With an active PRO plan the Gabinet deliberately restores the doctor's
+    // result mode. Remove this fictional account's access before switching off.
+    window.VildaProAccess.setPlan('free');
     const input = document.getElementById('resultsModeToggle');
     input.checked = false;
     input.dispatchEvent(new Event('change', { bubbles: true }));

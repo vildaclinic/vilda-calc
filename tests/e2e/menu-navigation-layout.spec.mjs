@@ -246,7 +246,13 @@ test('shell: Zapisz zapisuje aktywny DocPro, Karta i Baza zachowują pacjenta, a
     const patient = await window.VildaVault.getPatient(id);
     return { ids: patient.snapshots.map(row => row.snapshotId), weight: Number(patient.snapshots[0].payload.user.weight) };
   }, created.ids.a)).toEqual({ ids: before, weight: 47.2 });
+  // Saving the edited historical visit returns to the saved record on Start.
+  // Open the same warmed DocPro again for the explicit Card-return journey.
+  await expect(page).toHaveURL(/#\/start$/);
+  await expect(created.frame.locator('#vhomeGabinetHeader h1')).toContainText('Antoni');
+  await menu.locator('a[href="docpro.html"]').click();
   await expect(page).toHaveURL(/#\/docpro$/);
+  await expect(docpro.locator('#weight')).toHaveValue('47.2');
 
   await menu.locator('.chrome-menu-patient-open').click();
   await expect(page).toHaveURL(/#\/start$/);
