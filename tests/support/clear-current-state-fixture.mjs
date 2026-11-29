@@ -459,6 +459,7 @@ export async function holdRealSaveReturn(page) {
         const result = await original.apply(this, args);
         if (held) {
           probe.savedId = operation === 'savePatient' ? result.patientId : args[0];
+          probe.snapshotId = result.snapshotId || args[1];
           probe.pending = true;
           await new Promise(resolve => { release = resolve; });
           probe.returned = true;
@@ -468,6 +469,11 @@ export async function holdRealSaveReturn(page) {
     }
     const importer = window.VildaDataImportExport, receipt = importer.saveUserDataWithReceipt;
     const clear = importer.clearAllData;
+    if (window.VildaHomeGabinet?.isRapidIntake()) {
+      document.addEventListener('vilda:home-encounter-changed', () => {
+        if (probe.returned && document.querySelector('[data-rapid-saved]')) probe.receiptFinished = true;
+      });
+    }
     // Legacy Clear listeners can emit multiple notifications after the adapter's
     // 150 ms deduplication window. Count the real public Clear entry separately.
     importer.clearAllData = function (...args) {
