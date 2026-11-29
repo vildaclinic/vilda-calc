@@ -872,8 +872,8 @@
   "sha256": "1f7f4555b11c7bc28a7e1cb47e01a7c19dfe9184e706dbb462a5145543d29a19"
  },
  "inline_kalkulator_klirens_02.js": {
-  "v": 41,
-  "sha256": "45818f571a6f95c47d2f6dd639ea256f71d2584507e4acf9998fa7da0264a3c1"
+  "v": 42,
+  "sha256": "c9033038e5d1bbf0138d25ac1c6d7e9d5466b295587f93839bbba894e8544a3a"
  },
  "inline_kalkulator_klirens_03.js": {
   "v": 1,
@@ -1169,7 +1169,7 @@
  },
  "vilda_auth_ui.js": {
   "v": 588,
-  "sha256": "77141267390a833c9f1bae00f5599552eeb74b48c6071045d84d15c7ec4a688f"
+  "sha256": "9f2f7b096e840165b6fc204cc439b651260238c75dc955fcfea73fe4e7b327fe"
  },
  "vilda_b64_checklist.js": {
   "v": 2,
@@ -1641,7 +1641,7 @@
  },
  "vilda_home_patient_native.js": {
   "v": 20,
-  "sha256": "ecbe04ca93d24bf1377260078e534aa9ff837428333ba5b579613c121e85fd5f"
+  "sha256": "240522c6ce334296a649e385e722f005d47f3508d5760e5d7126638a637adf89"
  },
  "vilda_home_patient_native_note.js": {
   "v": 3,
@@ -1837,7 +1837,7 @@
  },
  "vilda_lab_history_tab.js": {
   "v": 44,
-  "sha256": "08fd30e4f57b8df7bfe53e11f8a996f316afb1c51c28897ecfc9d9b6f3eb35c9"
+  "sha256": "ad7bf7dadac6a3517aea4d14d3332dab7e54a312f20286e6abb640253c57cd16"
  },
  "vilda_lab_inhibin_b.js": {
   "v": 1,

@@ -1,6 +1,6 @@
 {
   "baseSHA256": "acc666b0348ff4f405f4466aacad3f555ce2b10c47db30d5ccf424b0a9077241",
-  "integratedSHA256": "77141267390a833c9f1bae00f5599552eeb74b48c6071045d84d15c7ec4a688f",
+  "integratedSHA256": "9f2f7b096e840165b6fc204cc439b651260238c75dc955fcfea73fe4e7b327fe",
   "changes": [
     {
       "offset": 116773,
@@ -50,7 +50,7 @@
     {
       "offset": 650468,
       "before": "",
-      "after": "\n// Keep the current reading position across equivalent background reads.\nif(HomeInline && r?._homeInlineRender && HomeInline.selected === r.activeTab &&\n   !HomeInlineFocus && !r.carePlanId && GdOdcisk !== null && HomeInline.notesFingerprint === GdOdcisk &&\n   HomeInline.shell.firstElementChild === HomeInline.renderedCard) {\n  if(r.activeTab === 'notes' || r.activeTab === 'care' && HomeInline.careView) {\n    HomeInline.refreshOtherTabs = true;\n    // Plans have a separate store. The mounted controller rereads it while\n    // retaining the selection and validating the referenced record.\n    if(r.activeTab === 'care') await HomeInline.careView.refresh();\n    return;\n  }\n}\n"
+      "after": "\n// The result controller owns its save acknowledgement. A background notes read may\n// retain it only for this mounted chart and an outcome still confirmed by its vault.\nif(HomeInline && r?._homeInlineRender && !HomeInlineFocus && !r.labFocusNoteId &&\n   HomeInline.selected === 'lab' && r.activeTab === 'lab' && HomeInline.labView &&\n   HomeInline.shell.firstElementChild === HomeInline.renderedCard) {\n  if(HomeInline.labView.confirmsDescription?.(GdNotatki) && HomeInline.labRecordFingerprint !== null &&\n     HomeInline.labRecordFingerprint === GdOdciskKarty(l,[])) {\n    HomeInline.refreshOtherTabs = 'lab';\n    await HomeInline.labView.refresh();\n    return;\n  }\n}\n// Keep the current reading position across equivalent background reads.\nif(HomeInline && r?._homeInlineRender && HomeInline.selected === r.activeTab &&\n   !HomeInlineFocus && !r.carePlanId && GdOdcisk !== null && HomeInline.notesFingerprint === GdOdcisk &&\n   HomeInline.shell.firstElementChild === HomeInline.renderedCard) {\n  if(r.activeTab === 'notes' || r.activeTab === 'care' && HomeInline.careView) {\n    HomeInline.refreshOtherTabs = true;\n    // Plans have a separate store. The mounted controller rereads it while\n    // retaining the selection and validating the referenced record.\n    if(r.activeTab === 'care') await HomeInline.careView.refresh();\n    return;\n  }\n}\n"
     },
     {
       "offset": 655318,
@@ -63,6 +63,11 @@
       "after": ",HomeInline&&HomeInline.shell"
     },
     {
+      "offset": 699434,
+      "before": "",
+      "after": ";if(HomeInline && HomePatientLabView) {\n    HomeInline.labView=HomePatientLabView;\n    HomeInline.labRecordFingerprint=GdOdciskKarty(l,[]);\n  }\n"
+    },
+    {
       "offset": 702372,
       "before": "",
       "after": "  if (HomeInline) HomeInline.careView = CarePatientView;\n"
@@ -70,7 +75,7 @@
     {
       "offset": 709470,
       "before": "",
-      "after": "      if (HomeInline && HomeInline.careView === care) HomeInline.careView = null;\n"
+      "after": "      if (HomeInline && HomeInline.labView === lab) HomeInline.labView = null;\n      if (HomeInline && HomeInline.careView === care) HomeInline.careView = null;\n"
     },
     {
       "offset": 710092,

@@ -957,7 +957,7 @@ describe('Klirens — centralny model przepływu UI', () => {
 
     expect(html).toContain('clcr_ui_workflow.css?v=20');
     expect(html).toContain('clcr_ui_workflow.js?v=49');
-    expect(html).toContain('inline_kalkulator_klirens_02.js?v=41');
+    expect(html).toContain('inline_kalkulator_klirens_02.js?v=42');
     expect(html).toContain('inline_kalkulator_klirens_04.js?v=49');
     expect(html).toContain('inline_kalkulator_klirens_07.js?v=40');
     expect(html).toContain('clcr_result_reference_data.js?v=7');
