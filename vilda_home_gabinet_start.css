@@ -99,6 +99,10 @@ html.vilda-embedded.vilda-form-host-desktop [data-vhome-screen="office"] #vhomeG
 .vgs-fields label:has(+ [data-reference][hidden]) { grid-column: 1 / -1; }
 .vgs-fields small { color: var(--vgs-muted); font-size: .84rem; font-weight: 450; }
 .vgs-fields input, .vgs-fields select { display: block; color: var(--vgs-ink); width: 100%; padding: .52rem var(--space-0-65); min-height: 44px; margin-top: var(--space-0-25); border: var(--border-hairline) solid #b8cdcf; border-radius: var(--radius-8); background: #fff; }
+@media (max-width: 640px), (any-pointer: coarse) {
+  /* iOS zooms in when a focused control uses text smaller than 16 CSS pixels. */
+  .vgs-fields :is(input, select) { font-size: max(16px, 1rem); }
+}
 .vgs-hint { color: var(--vgs-muted); }
 .vgs-dialog .vgs-hint:not(:empty), .vgs-output { margin-top: var(--space-1); }
 .vgs-output dl > div { display: grid; grid-template-columns: minmax(5rem,.7fr) minmax(0,1.4fr); gap: var(--space-0-75); padding: var(--space-0-75) 0; border-bottom: var(--border-hairline) solid var(--vgs-line); }
