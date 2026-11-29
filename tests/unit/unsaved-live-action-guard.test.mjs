@@ -65,6 +65,19 @@ afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); });
 
 describe('Trusted Clear reads current inputs before the header debounce', () => {
   it.each([
+    [() => null, true],
+    [() => ({ visitId: 'selected-visit' }), true],
+    [() => ({ visitId: null }), false],
+    [undefined, false],
+  ])('offers the native save action only for a writable context', (action, writable) => {
+    const h = environment();
+    h.win.__VILDA_HOME_GABINET_PREVIEW__ = true;
+    h.win.VildaDataImportExport.getHomeVisitSaveAction = action;
+    h.clickClear();
+    expect(Boolean(h.button('Zapisz nowego i wyczyść'))).toBe(writable);
+  });
+
+  it.each([
     ['hidden', 'new_patient', 'Zapisać wpisane dane przed wyczyszczeniem?'],
     ['saved', 'dirty', 'Zapisać zmiany przed wyczyszczeniem?'],
     ['error', 'dirty', 'Zapisać zmiany przed wyczyszczeniem?'],
