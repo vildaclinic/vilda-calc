@@ -249,8 +249,16 @@ test('Kt/V: błędny wpis usuwa poprzedni wynik, a nowa sesja nie dziedziczy war
 test('Kt/V: rzeczywisty wybór formuły przewija i wskazuje brakujące pola bez pytań o wiek', async ({ page }) => {
   await openCalculator(page, 390); await restore(page, EMPTY);
   const previous = await page.evaluate(() => window.ClcrUiWorkflow.state.selectionGuidance.navigationCount);
-  await page.locator('#formulaSearch').fill('hemodializ');
-  await page.locator('.clcr-search-result[data-formula-id="KTV"]').click();
+  const search = page.locator('#formulaSearch');
+  await kliknij(search);
+  await search.fill('hemodializ');
+  const option = page.locator('.clcr-search-result[data-formula-id="KTV"]');
+  await expect(option).toBeVisible();
+  // A late age update refreshes the native picker while this search is open.
+  await page.locator('#age').dispatchEvent('input');
+  await expect(search).toHaveAttribute('aria-expanded', 'true');
+  await expect(option).toBeVisible();
+  await option.click();
   await expect.poll(() => page.evaluate(() => window.ClcrUiWorkflow.state.selectionGuidance.navigationCount)).toBe(previous + 1);
   expect(await page.evaluate(() => window.ClcrUiWorkflow.state.selectionGuidance.lastTarget)).toBe('UreaPre');
   await expect(page.locator('#UreaPre')).toHaveClass(/clcr-missing-input/); await expect(page.locator('#age')).toBeHidden();

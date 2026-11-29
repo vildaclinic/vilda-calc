@@ -62,6 +62,8 @@ test('AG surowicy: wyszukiwarka wskazuje trzy wymagane pola i przewija do pierws
   await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
   await czekajNaUstabilizowanyUklad(page);
   const search = page.locator('#formulaSearch'), list = page.locator('#formulaLive');
+  await kliknij(search);
+  await expect(search).toBeFocused();
   await search.fill('anionowa surowicy');
   await list.locator('[data-formula-id="AGs"]').click();
   await expect(list).toBeHidden();
