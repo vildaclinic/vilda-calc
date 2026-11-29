@@ -220,6 +220,29 @@ for (const profile of [
   });
 }
 
+async function holdSavedVisit(frame, patientId, savedVisit) {
+  // Hold the real vault response for this saved visit while the doctor chooses
+  // DocPro. No field is cleared and no measurement or identity is invented here.
+  return frame.evaluateHandle(({ patientId, visit }) => {
+    const vault = window.VildaVault, original = vault.getPatientVisits;
+    let announce, release;
+    const arrived = new Promise(done => { announce = done; });
+    const resume = new Promise(done => { release = done; });
+    vault.getPatientVisits = async function (id, ...args) {
+      const returning = id === patientId && window.parent.VildaShell.getCurrentRoute() === 'start'
+        && window.VildaHomeEncounter.state(id).busy;
+      const rows = await original.call(this, id, ...args);
+      if (returning && rows.some(row => row.visitId === visit.visitId && row.snapshotId === visit.snapshotId
+        && Number(row.payload.user.weight) === 47.2)) {
+        announce();
+        await resume;
+      }
+      return rows;
+    };
+    return { arrived, release() { vault.getPatientVisits = original; release(); } };
+  }, { patientId, visit: savedVisit });
+}
+
 test('shell: Zapisz zapisuje aktywny DocPro, Karta i Baza zachowują pacjenta, a Notatnik otwiera szablony', async ({ page }) => {
   test.setTimeout(120_000);
   const created = await prepare(page, { shell: true });
@@ -249,26 +272,15 @@ test('shell: Zapisz zapisuje aktywny DocPro, Karta i Baza zachowują pacjenta, a
   }, created.ids.a);
   expect(savedVisit.visitId).toBeTruthy();
   expect(before).toContain(savedVisit.snapshotId);
-  // Hold the real vault response for this saved visit while the doctor chooses
-  // DocPro. No field is cleared and no measurement or identity is invented here.
-  const restore = await created.frame.evaluateHandle(({ patientId, visit }) => {
-    const vault = window.VildaVault, original = vault.getPatientVisits;
-    let announce, release;
-    const arrived = new Promise(done => { announce = done; });
-    const resume = new Promise(done => { release = done; });
-    vault.getPatientVisits = async function (id, ...args) {
-      const returning = id === patientId && window.parent.VildaShell.getCurrentRoute() === 'start'
-        && window.VildaHomeEncounter.state(id).busy;
-      const rows = await original.call(this, id, ...args);
-      if (returning && rows.some(row => row.visitId === visit.visitId && row.snapshotId === visit.snapshotId
-        && Number(row.payload.user.weight) === 47.2)) {
-        announce();
-        await resume;
-      }
-      return rows;
-    };
-    return { arrived, release() { vault.getPatientVisits = original; release(); } };
-  }, { patientId: created.ids.a, visit: savedVisit });
+  async function expectSavedDocProVisit() {
+    await expect(docpro.locator('#weight')).toHaveValue('47.2');
+    await expect(docpro.locator('#height')).toHaveValue('158');
+    expect(await created.frame.evaluate(id => {
+      const { mode, busy, visitId, snapshotId } = window.VildaHomeEncounter.state(id);
+      return { mode, busy, visitId, snapshotId };
+    }, created.ids.a)).toEqual({ mode: 'browse', busy: false, ...savedVisit });
+  }
+  const restore = await holdSavedVisit(created.frame, created.ids.a, savedVisit);
   await docpro.locator('#weight').fill('47.2'); await docpro.locator('#weight').blur();
   await expect.poll(() => docpro.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().ready)).toBe(true);
   await expect(menu.locator('.chrome-menu-save')).not.toHaveAttribute('aria-disabled', 'true');
@@ -289,22 +301,24 @@ test('shell: Zapisz zapisuje aktywny DocPro, Karta i Baza zachowują pacjenta, a
     await restore.evaluate(gate => gate.release());
   }
   await expect(page).toHaveURL(/#\/docpro$/);
-  await expect(docpro.locator('#weight')).toHaveValue('47.2');
-  await expect(docpro.locator('#height')).toHaveValue('158');
-  expect(await created.frame.evaluate(id => {
-    const { mode, busy, visitId, snapshotId } = window.VildaHomeEncounter.state(id);
-    return { mode, busy, visitId, snapshotId };
-  }, created.ids.a)).toEqual({ mode: 'browse', busy: false, ...savedVisit });
+  await expectSavedDocProVisit();
 
+  const cardRestore = await holdSavedVisit(created.frame, created.ids.a, savedVisit);
   await menu.locator('.chrome-menu-patient-open').click();
   await expect(page).toHaveURL(/#\/start$/);
   const card = created.frame.locator('#vhomeGabinetHeader');
   await expect(card.locator('h1')).toContainText('Antoni');
   await expect(card.locator('h1')).toContainText('Fikcyjny');
   expect(await created.frame.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(created.ids.a);
-  await card.getByRole('button', { name: 'Wróć do: DocPro', exact: true }).click();
+  try {
+    await cardRestore.evaluate(gate => gate.arrived);
+    await card.getByRole('button', { name: 'Wróć do: DocPro', exact: true }).click();
+    expect(new URL(page.url()).hash).toBe('#/start');
+  } finally {
+    await cardRestore.evaluate(gate => gate.release());
+  }
   await expect(page).toHaveURL(/#\/docpro$/);
-  await expect(docpro.locator('#weight')).toHaveValue('47.2');
+  await expectSavedDocProVisit();
   expect(await docpro.evaluate(() => window.__menuNavigationSource)).toBe('fictional-docpro-document');
 
   // The gateway keeps the directory above a clinical tool while its restore or

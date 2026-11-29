@@ -1,5 +1,5 @@
 name: Pomiar powrotu z Karty do DocPro
-run-name: Jeden powrót z Karty do DocPro podczas odtwarzania wizyty
+run-name: Odbiór obu powrotów z tym samym identyfikatorem wizyty
 on: workflow_dispatch
 permissions:
   contents: read
@@ -29,9 +29,9 @@ jobs:
       - if: matrix.wariant != 'zwykly'
         env:
           SLOW: 'yes'
-        run: npx playwright test pomiar-powrot-z-karty.spec.mjs --grep 'shell. Zapisz' --workers=1 --retries=0 --reporter=list
+        run: npx playwright test menu-navigation-layout.spec.mjs --grep 'shell. Zapisz' --workers=1 --retries=0 --reporter=list
       - if: matrix.wariant == 'zwykly'
-        run: npx playwright test pomiar-powrot-z-karty.spec.mjs --grep 'shell. Zapisz' --workers=1 --repeat-each=2 --retries=0 --reporter=list
+        run: npx playwright test menu-navigation-layout.spec.mjs --grep 'shell. Zapisz' --workers=1 --repeat-each=2 --retries=0 --reporter=list
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
