@@ -63,7 +63,22 @@ for (let probe = 1; probe <= 15; probe++) test(`telefon: Wpisy leczenia, próba 
   expect(await wysokosc(dodaj)).toBeGreaterThanOrEqual(44);
   expect(await bezPrzewijaniaWBok(page)).toBe(true);
 
+  await page.evaluate(() => {
+    window.__wczesnyFokusDziennika = new Promise(resolve => {
+      const observer = new MutationObserver(() => {
+        const field = document.querySelector('.vdo-dialog #vdoW');
+        if (!field) return;
+        observer.disconnect();
+        field.focus();
+        const selected = document.activeElement === field;
+        setTimeout(() => resolve({ selected, after: document.activeElement?.id }), 0);
+      });
+      observer.observe(document.body, { childList: true });
+    });
+  });
   await dodaj.click();
+  const early = await page.evaluate(() => window.__wczesnyFokusDziennika);
+  expect(early).toEqual({ selected: true, after: 'vdoW' });
   const okno = page.locator('.vdo-dialog');
   await expect(okno).toBeVisible();
   expect(await wEkranie(okno)).toBe(true);
