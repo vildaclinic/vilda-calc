@@ -52,6 +52,19 @@ async function controlViewport(control) {
   });
 }
 
+async function tapVisibleTab(page, tab) {
+  // A real touch does not scroll a visible toolbar before its click handler can preserve the viewport.
+  await expect(tab).toBeInViewport({ ratio: 1 });
+  const bounds = await tab.boundingBox();
+  const x = bounds.x + bounds.width / 2, y = bounds.y + bounds.height / 2;
+  expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.matches('iframe.app-pane'), [x, y])).toBe(true);
+  expect(await tab.evaluate(element => {
+    const rect = element.getBoundingClientRect();
+    return element.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+  })).toBe(true);
+  await page.touchscreen.tap(x, y);
+}
+
 for (const width of [390, 320]) {
   test(`${width}px shell: M1 keeps the dock interactive; full Details still hides it and returns to the same chart`, async ({ page }) => {
     test.setTimeout(360_000);
@@ -171,17 +184,18 @@ for (const width of [390, 320]) {
     await expect.poll(() => scrollRoot.evaluate(root => root.scrollTop),
       { message: 'the chart is scrolled beyond the natural table range' }).toBeGreaterThan(tableRange + 1);
     await painted(page, frame);
-    await expect(table).toBeInViewport({ ratio: 1 });
     const position = await controlViewport(toolbar);
-    await table.tap();
+    await tapVisibleTab(page, table);
     await expect(table).toHaveAttribute('aria-pressed', 'true');
     await painted(page, frame);
-    expectSameViewport(position, await controlViewport(toolbar));
+    const finalViewport = await controlViewport(toolbar);
+    expect(finalViewport, 'toolbar geometry and the complete ancestor scroll chain').toMatchObject({ scrolls: position.scrolls });
+    expectSameViewport(position, finalViewport);
     expect(await section.evaluate(section => {
       const group = section.querySelector('.vilda-lab-hist-date-group').getBoundingClientRect();
       return section.querySelector('.vilda-lab-hist-footer > summary').getBoundingClientRect().top - group.bottom;
     }), 'the scroll reserve does not become a gap before the footer').toBeLessThanOrEqual(48);
-    await charts.tap();
+    await tapVisibleTab(page, charts);
     await expect(charts).toHaveAttribute('aria-pressed', 'true');
     await painted(page, frame);
     expectSameViewport(position, await controlViewport(toolbar));
