@@ -1,5 +1,6 @@
+import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { expect, test } from '../support/test-czas.mjs';
-import { createFictionalAccount } from '../support/centile-live-fixture.mjs';
+import { createFictionalAccount, fixturePreferences, readyForPatient } from '../support/centile-live-fixture.mjs';
 import { wczytajHistorieGh } from '../support/gabinet-gh-wzrost.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { saveVisit } from '../support/visit-identity-fixture.mjs';
@@ -41,13 +42,16 @@ const PUNKTY_GH = Array.from({ length: 12 }, (_, k) => {
 const WIERSZY = RECZNE.length + PUNKTY_GH.length;
 
 
-async function policzPacjentke(page) {
-  const measurements = RECZNE.map(ageMonths => ({
+function pomiaryReczne() {
+  return RECZNE.map(ageMonths => ({
     ageMonths, height: Number((75 + ageMonths * 0.45).toFixed(1)), weight: Number((8 + ageMonths * 0.17).toFixed(1)),
   }));
+}
+
+async function policzPacjentke(page) {
   const id = await wczytajHistorieGh(page, {
     lastName: 'Probna', firstName: 'Celina', age: 12, ageMonths: 0, sex: 'F', height: 140.5, weight: 33.5,
-  }, measurements, []);
+  }, pomiaryReczne(), []);
   // Najpierw istnieje historia ręczna, dopiero później monitor dopisuje punkty.
   // Odtworzenie obu list naraz już porządkuje je według wieku i omija regresję.
   await page.waitForFunction(() => Number(window.__vildaSuppressGhAdvancedImportUntil || 0) <= Date.now());
@@ -58,6 +62,37 @@ async function policzPacjentke(page) {
   }, PUNKTY_GH);
   await expect(page.locator('#advMeasurements .measure-row[data-gh-id]')).toHaveCount(PUNKTY_GH.length);
   return id;
+}
+
+// Fikcyjne dane wchodzą do poprzedniej aplikacji, która oblicza tabelę,
+// zapisuje wizytę swoim przyciskiem i szyfruje ją swoim eksporterem.
+async function eksportPoprzedniejWersji(browser, adres, chwila, haslo) {
+  const context = await browser.newContext({ baseURL: adres, serviceWorkers: 'block' });
+  try {
+    const old = await context.newPage();
+    await old.clock.install({ time: new Date(chwila) });
+    await old.clock.resume();
+    await fixturePreferences(old);
+    await old.goto('/index.html');
+    await old.waitForFunction(() => Boolean(window.VildaVault));
+    await old.evaluate(password => window.VildaVault.createUser(password, { label: 'E2E', iterations: 10000 }), haslo);
+    await old.reload();
+    await readyForPatient(old);
+    const name = 'Probna Celina';
+    await old.evaluate(payload => window.applyLoadedData(payload), {
+      version: 1, name, user: { lastName: 'Probna', firstName: 'Celina', age: 12, ageMonths: 0,
+        sex: 'F', height: 140.5, weight: 33.5, measuredAtISO: '2026-06-17' },
+      advanced: { name, data: { name, sex: 'F', currentAgeMonths: 144, currentHeight: 140.5,
+        currentWeight: 33.5, measurements: pomiaryReczne() } }, ghTherapyPoints: PUNKTY_GH,
+    });
+    await expect(old.locator('#advMeasurements [data-gh-id]')).toHaveCount(PUNKTY_GH.length);
+    await old.locator('#saveDataBtnSidebar').click();
+    await old.waitForFunction(async () => (await window.VildaVault.listPatients()).length === 1);
+    return old.evaluate(async () => {
+      const [{ patientId }] = await window.VildaVault.listPatients();
+      return JSON.stringify(await window.VildaVault.exportPatientEnvelope(patientId));
+    });
+  } finally { await context.close(); }
 }
 
 // Tabela karty zaawansowanej: [miesiące, wzrost, masa, znacznik GH] w kolejności wierszy.
@@ -153,6 +188,59 @@ test.describe('Pacjentka leczona GH: wczytanie nie przebudowuje historii w kół
     expect(poNowym.filter((w) => w[3]).length, 'punkty terapii zostają oznaczone').toBe(PUNKTY_GH.length);
     expect(poNowym.map((w) => w[0]), 'bieżąca wizyta (144 mies.) przechodzi do historii')
       .toEqual([...RECZNE, 144, ...PUNKTY_GH.map((p) => p.ageYears * 12 + p.ageMonths)]);
+  });
+
+  const zeStarszaWersja = test.extend({ poprzedniaWersja: withPreviousHomeRelease });
+  zeStarszaWersja('migawka PR 1 z siedmioma pomiarami i dwunastoma punktami GH: odczyt, zapis korekty i nowy pomiar', async ({ page, browser, poprzedniaWersja, chwila }) => {
+    test.setTimeout(180_000);
+    const haslo = 'E2e#GhPrzeb!26a';
+    const plik = await eksportPoprzedniejWersji(browser, poprzedniaWersja, chwila, haslo);
+    await createFictionalAccount(page);
+    await page.evaluate(() => window.VildaAuthUI.showImportPatientsFlow());
+    const importer = page.locator('.vilda-auth-import');
+    await importer.locator('input[type=file]').setInputFiles({ name: 'celina.wiw',
+      mimeType: 'application/octet-stream', buffer: Buffer.from(plik) });
+    await importer.locator('input[type=password]').fill(haslo);
+    await importer.locator('input[type=checkbox]').first().check();
+    await importer.getByRole('button', { name: 'Importuj', exact: true }).click();
+    await expect(importer).toContainText('Nowych zapisów: 1');
+    const id = await page.evaluate(async () => (await window.VildaVault.listPatients())[0].patientId);
+    const rekord = () => page.evaluate(id => window.VildaVault.getPatient(id), id);
+    const original = (await rekord()).snapshots[0];
+    expect(original.payload.advanced.data.measurements.map(row => row.ageMonths)).toEqual(RECZNE);
+    expect(original.payload.ghTherapyPoints.map(row => row.id)).toEqual(PUNKTY_GH.map(row => row.id));
+    await importer.getByRole('button', { name: 'Wróć do listy pacjentów', exact: true }).click();
+    await openPatientOverview(page, id, { directoryAlreadyOpen: true });
+    await openVisitAnalysis(page, 'restore');
+    const status = page.locator('#vildaHeaderSaveStatus');
+    await expect(status).toHaveAttribute('data-save-state', 'saved');
+    const przed = await tabela(page);
+    expect(przed).toHaveLength(WIERSZY);
+    const odczyt = await page.evaluate(() => {
+      const dane = () => JSON.stringify([window.VildaPersistence.readMainSession(), window.advancedGrowthData,
+        sessionStorage.getItem('vilda-save-ref-v1')]);
+      const przed = dane();
+      const decyzja = window.VildaSaveStatusIndicator.getCurrentDecision();
+      return { gotowa: decyzja.ready, stan: decyzja.state, niezmienione: przed === dane() };
+    });
+    expect(odczyt).toEqual({ gotowa: true, stan: 'saved', niezmienione: true });
+    expect(await tabela(page)).toEqual(przed);
+    expect((await rekord()).snapshots).toEqual([original]);
+
+    const wzrost = page.locator('#height');
+    await expect(wzrost).toHaveValue('140.5');
+    await wzrost.fill('141');
+    await expect(status).toHaveAttribute('data-save-state', 'dirty');
+    const korekta = await saveVisit(page, page, id);
+    expect(korekta.payload.user.height).toBe(141);
+    expect(korekta.payload.ghTherapyPoints).toEqual(original.payload.ghTherapyPoints);
+    await openPatientOverview(page, id);
+    await openVisitAnalysis(page, 'new');
+    await wzrost.fill('142');
+    const nowy = await saveVisit(page, page, id);
+    expect(nowy.payload.user.height).toBe(142);
+    expect(nowy.payload.visit.visitId).not.toBe(korekta.payload.visit.visitId);
+    expect((await rekord()).snapshots.find(row => row.snapshotId === korekta.snapshotId)).toEqual(korekta);
   });
 
   // Przebudowa tabeli z karty podstawowej bywa potrzebna (lekarz zmienił historię w karcie
