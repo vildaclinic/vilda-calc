@@ -64,7 +64,12 @@ export async function wczytajOsobe(page, dane, { sesja = true } = {}) {
     return pid;
   }, { dane, dzis: DZIS, sesja });
   // Rekord pacjenta czyta się z sejfu asynchronicznie; strona liczy na nim dopiero, gdy jest gotowy.
-  await expect.poll(() => page.evaluate((pid) => window.VildaPubertySource.kontekstPacjenta(pid).status, patientId)).toBe('ready');
+  await expect.poll(() => page.evaluate(pid => {
+    const source = window.VildaPubertySource.kontekstPacjenta(pid);
+    return { current: sessionStorage.getItem('vildaCurrentPatientId'), patientId: source.patientId, status: source.status };
+  }, patientId)).toEqual({ current: patientId, patientId, status: 'ready' });
+  // Wczytanie rekordu odświeża źródło pokwitaniowe. Pasek narzędzi czyta dane osoby przy zmianie sesji.
+  await page.evaluate(() => window.VildaSession.notifySessionChanged());
   return patientId;
 }
 
