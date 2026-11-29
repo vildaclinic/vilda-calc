@@ -2707,7 +2707,7 @@ body.vilda-header-menu.has-mobile-bottom-dock:not(.user-hides-mobile-dock) #scro
 body.vilda-header-menu #appShellScrollTop {
   bottom: max(calc(var(--vilda-shell-dock-h,84px) + 14px),var(--chrome-footer-arrow-bottom,0px))
 }
-html.vilda-gabinet-mobile-footer :is(#scrollTopBtn,#appShellScrollTop),
+html:is(.vilda-gabinet-start,.vilda-gabinet-mobile-footer) :is(#scrollTopBtn,#appShellScrollTop),
 .site-footer [data-vilda-footer-scroll-top][hidden] {
   display: none!important
 }

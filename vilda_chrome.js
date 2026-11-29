@@ -1393,12 +1393,14 @@ function Mt(){try{o.addEventListener("click",Pt,!0)}catch{}}function jt(){try{le
   function syncGabinetFooterNavigation(owner,gabinet,footerInner){
     var html=doc.documentElement;
     var mobile=!!gabinet&&(win.innerWidth<700||html.classList.contains("vilda-phone"));
+    var start=!!gabinet&&gabinet.dataset.vhomeScreen==="start";
+    marker(html,"vilda-gabinet-start",start);
     marker(html,"vilda-gabinet-mobile-footer",mobile);
     var button=footerInner&&footerInner.querySelector("[data-vilda-footer-scroll-top]");
     if(!button)return mobile;
     var scroller=owner.scrollingElement;
     // Measure the workspace itself so adding a footer row cannot make a short view qualify.
-    var length=mobile&&gabinet.dataset.vhomeScreen!=="start"&&scroller
+    var length=mobile&&!start&&scroller
       ?gabinet.getBoundingClientRect().bottom+scroller.scrollTop
       :0;
     var hidden=!scroller||length<=scroller.clientHeight+1||doc.body.classList.contains("user-hides-nav-arrow");

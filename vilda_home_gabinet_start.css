@@ -181,6 +181,100 @@ html.vilda-embedded.vilda-form-host-desktop [data-vhome-screen="office"] #vhomeG
   :host > :where(.vgs-launch) .vgs-launch-tile { transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease; }
 }
 
+/* The outer window decides when the sidebar appears. The same flex column
+   then divides the real page height between content, footer and optional dock. */
+@media (min-width: 992px) {
+  html.vilda-form-layout:not(.vilda-embedded,.vilda-phone) body > .desktop-layout:has(> [data-vhome-screen="start"]) {
+    container: vgs-desktop / inline-size;
+    flex: 1 0 0px;
+    padding-bottom: clamp(2px,calc(10dvh - 3rem),var(--chrome-form-gap));
+  }
+  html.vilda-form-layout:not(.vilda-embedded,.vilda-phone) body:has([data-vhome-screen="start"]) > footer.site-footer {
+    container-name: site-footer vgs-desktop-footer;
+    min-height: var(--vgs-footer-min,96px);
+  }
+}
+html.vilda-form-host-desktop body:has([data-vhome-screen="start"]) > footer.site-footer {
+  container-name: site-footer vgs-desktop-footer;
+  min-height: var(--vgs-footer-min,96px);
+}
+html.vilda-form-host-desktop body > .desktop-layout:has(> [data-vhome-screen="start"]) {
+  container: vgs-desktop / inline-size;
+  flex: 1 0 0px;
+  padding-bottom: clamp(2px,calc(10dvh - 3rem),var(--chrome-form-gap));
+}
+@container vgs-desktop (min-width: 0px) {
+  .main-content[data-vhome-screen="start"] {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    container: vgs-panels / inline-size;
+  }
+  [data-vhome-screen="start"] #vhomeGabinet,
+  [data-vhome-screen="start"] #vhomeGabinetStart,
+  .vhome-gabinet-start {
+    flex: 1 0 auto;
+    display: grid;
+  }
+  [data-vhome-screen="start"] #vhomeGabinetStart {
+    padding-block: clamp(.25rem,calc(4dvh - 1rem),1rem);
+  }
+  .vgs-launch { grid-template-rows: auto 1fr; }
+  .vgs-launch .vgs-heading {
+    padding-block: 0 clamp(.375rem,1.5dvh,1.4rem);
+    margin-bottom: clamp(.375rem,2dvh,1.45rem);
+  }
+  .vgs-launch-tiles { gap: clamp(.5rem,2dvh,1.25rem); }
+  :host > .vgs-launch .vgs-launch-tile {
+    min-height: 0;
+    align-content: center;
+    grid-template-rows: auto auto auto;
+    padding-block: clamp(.25rem,calc(6dvh - 1.75rem),2rem);
+  }
+  .vgs-launch-symbol {
+    width: clamp(1.75rem,calc(12dvh - 2rem),3.3rem);
+    height: clamp(1.75rem,calc(12dvh - 2rem),3.3rem);
+    margin-bottom: clamp(.2rem,calc(5dvh - 1.4rem),1.3rem);
+  }
+  .vgs-launch-symbol svg { width: 60%; height: 60%; }
+}
+@media (max-height: 780px) {
+  @container vgs-panels (max-width: 55rem) {
+    :host > .vgs-launch .vgs-launch-tile {
+      grid-template-columns: auto minmax(0,1fr);
+      grid-template-rows: auto auto;
+      column-gap: clamp(.5rem,1.6cqi,1.25rem);
+    }
+    .vgs-launch-symbol { grid-row: span 2; margin: 0; }
+    .vgs-launch-detail { margin-top: .2rem; }
+  }
+}
+
+@media (max-height: 620px) {
+  html { --vgs-footer-min: 0px; }
+  @container vgs-desktop-footer (max-width: 55rem) {
+    .site-footer__inner {
+      grid-template-columns: minmax(0,1fr) auto;
+      min-height: 0;
+      gap: .75rem;
+      padding-block: .25rem;
+    }
+    .site-footer__brand { display: flex; flex-wrap: wrap; gap: 0 .5rem; align-items: center; }
+    .site-footer__brand-meta { flex: 1 1 12rem; }
+    .site-footer__col { display: flex; flex-wrap: wrap; gap: 0 .75rem; }
+  }
+  @container vgs-panels (max-width: 55rem) {
+    [data-vhome-screen="start"] #gbEntryHeader,
+    [data-vhome-screen="start"] #gbEntryHeader .gb-breadcrumb { min-height: 1.5rem; margin-bottom: 0; }
+    [data-vhome-screen="start"] #vhomeGabinetStart { padding: .25rem clamp(.5rem,1.5cqi,1.25rem); }
+    .vgs-launch .vgs-heading { padding-block: 0; margin-bottom: .25rem; }
+    .vgs-launch-tiles { gap: .4rem; }
+    :host > .vgs-launch .vgs-launch-tile { column-gap: .5rem; padding: .1875rem .625rem; }
+    .vgs-launch-name { font-size: 1.125rem; }
+    .vgs-launch-detail { line-height: 1.28; }
+  }
+}
+
 /* The office and the patient chart share their outer workspace width.
    Accepted A uses the native cards and keeps its responsive layout in this
    shadow stylesheet; the launcher and calculator retain their own rules. */
