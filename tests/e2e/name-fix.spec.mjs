@@ -510,6 +510,23 @@ test.describe('„Wyczyść wszystkie pola” zamyka pytanie i komunikat korekty
     await openIndexGuest(page);
     await createSyntheticVault(page);
     // Stary rekord jednopolowy w konwencji „Nazwisko Imię” — jak w zgłoszeniu.
+    await page.evaluate(() => {
+      const model=()=> ({
+        age:document.getElementById('age').value, months:document.getElementById('ageMonths').value,
+        prev:window.lastLoadedData?.user?.age,
+        basicRows:[...document.querySelectorAll('#basicGrowthMeasurements .bg-height')].map(n=>n.value),
+        basic:window.basicGrowthData?.measurements, advanced:window.advancedGrowthData?.measurements,
+        lastBasic:window.lastLoadedData?.growthBasic?.data?.measurements, history:window.VildaPersistence.readMainSession()?.growthBasic?.data?.measurements,
+      });
+      window.__showNameGuardModels = () => console.log('WITNESS form '+JSON.stringify(model()));
+      let value=window.basicGrowthData;
+      Object.defineProperty(window,'basicGrowthData',{configurable:true,get:()=>value,set:next=>{
+        const before=JSON.stringify(value?.measurements);
+        value=next;
+        if(before!==JSON.stringify(next?.measurements) || next===null && before!==undefined)console.log('WITNESS producer '+JSON.stringify(model()) + ' '+new Error().stack.split('\n').slice(1,5).join(' '));
+      }});
+      document.addEventListener('vilda:load-choice-applied',()=>window.__showNameGuardModels());
+    });
     const patientId = await wczytajJakLekarz(page, {
       name: 'Fikcyjna Testowa',
       user: { age: 7, sex: 'F', weight: 23, height: 121 },
@@ -554,7 +571,7 @@ test.describe('„Wyczyść wszystkie pola” zamyka pytanie i komunikat korekty
     await page.evaluate(async () => {
       const indicator=window.VildaSaveStatusIndicator, scope=window.__measuredNameGuardScope;
       if(!scope)throw Error('No decision captured');
-      const from=performance.now();
+      const from=performance.now();window.__showNameGuardModels();
       window.addEventListener('change', e=>{ if(e.target?.id) console.log('WITNESS change '+e.target.id+' '+Math.round(performance.now()-from)); },true);
       for(let i=0; i<80; i++){
         await new Promise(resolve=>setTimeout(resolve,75));
