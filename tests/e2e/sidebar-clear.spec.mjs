@@ -5,7 +5,7 @@ import { CLEAR_DIALOG, fillValidPatient, finishOwnReceipt, holdRealSaveReturn, l
 } from '../support/clear-current-state-fixture.mjs';
 import { openAnonymousForm, openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
 import { closeChromeMenu, visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
-import { shellFrame } from '../support/centile-live-fixture.mjs';
+import { readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { emulatePhone, LANDSCAPE_SAFE_AREA } from '../support/telefon-poziomo.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
@@ -38,6 +38,15 @@ async function expectStoredIntact(owner, stored) {
 }
 
 async function loadSavedDocProForClear(page, owner, patientId) {
+  // The directory opens in Start, which was preloaded as a separate document
+  // while DocPro was active. Both must have restored the same fictional account.
+  const accountId = await owner.evaluate(() => window.VildaVault.getCurrentUser().userId);
+  const start = await shellFrame(page);
+  await readyForPatient(start, { pro: true });
+  await expect.poll(() => start.evaluate(() => ({
+    account: window.VildaVault.getCurrentUser()?.userId,
+    access: window.VildaProAccess.hasAccess(), gabinet: window.VildaHomeGabinet?.isAvailable(),
+  }))).toEqual({ account: accountId, access: true, gabinet: true });
   // Use the same patient-card -> load-choice -> Restore action as the doctor.
   // A nested restore inside the pick publication runs before the accepted
   // operation completes and is deliberately refused by the production guard.
