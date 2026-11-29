@@ -967,11 +967,25 @@ test('independent histories: identical measurements remain independent after F5 
   const editing = await identity();
   expect(editing).toMatchObject({ patientId: fixture.ids.a, mode: 'edit',
     visitId: expect.any(String), snapshotId: expect.any(String), revision: expect.any(Number) });
+  await page.addInitScript(() => {
+    let api, release;
+    const gate = new Promise(resolve => {release=resolve});
+    window.__releaseF5Intent = release;
+    Object.defineProperty(window, 'VildaUiIntents', {configurable:true, get:()=>api, set:original=>{
+      api={...original, async open(kind,...args) {
+        if (kind==='open-encounter') {window.__holdingF5Intent=true; await gate;}
+        return original.open(kind,...args);
+      }};
+    }});
+  });
   await page.reload({ waitUntil: 'load' });
   await readyForPatient(page);
   await expect.poll(() => decision(page)).toEqual({ ready: true, state: 'saved' });
   // The saved form can appear before its encrypted edit is reopened. Wait for
   // this very visit and let the clinician enter Analysis from its restored card.
+  await page.waitForFunction(()=>window.__holdingF5Intent);
+  expect(await page.evaluate(()=>window.VildaHomeEncounter.state(sessionStorage.getItem('vildaCurrentPatientId')).busy)).toBe(true);
+  await page.evaluate(()=>window.__releaseF5Intent());
   await expect.poll(identity, { timeout: 90_000 }).toEqual(editing);
   const analysis = page.locator('#vhomeGabinetHeader').getByRole('tab', { name: 'Analiza', exact: true });
   await analysis.click();
