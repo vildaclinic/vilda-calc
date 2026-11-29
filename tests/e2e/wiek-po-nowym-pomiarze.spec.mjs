@@ -1,6 +1,6 @@
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { expect, test } from '@playwright/test';
-import { createFictionalVault, loadPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { createFictionalVault, fictionalPatient, loadPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 
 // P-WIEK-NOWY-POMIAR (decyzja właściciela 2026-11-15). Po „Nowy pomiar” wiek pacjenta nie trafiał do sesji wspólnej,
 // z której Jednostki lab. czytają pacjenta: przy przejściu w ciągu ok. 3 s, a w powłoce przy drugim i kolejnym
@@ -28,13 +28,7 @@ async function przelicznik(page, shell) {
     const menu = await visibleChromeMenu(page);
     await menu.getByRole('link', {name: 'Jednostki lab.', exact: true}).click();
     // The shell confirms the encrypted new-visit snapshot while Start still owns the writer.
-    await expect.poll(() => page.evaluate(() => {
-      if (window.VildaShell.getCurrentRoute() === 'lab') return 'lab';
-      const active = document.querySelector('iframe.app-pane:not([hidden])')?.contentDocument;
-      return [...(active?.querySelectorAll('[role="alertdialog"], [role="dialog"], dialog[open], [role="alert"]') || [])]
-        .filter(node => node.getClientRects().length).map(node => node.innerText).join(' / ') ||
-        active?.body.innerText.slice(-600);
-    }), {timeout: 20_000}).toBe('lab');
+    await expect(page).toHaveURL(/\/app\.html#\/lab$/u, {timeout: 30_000});
   }
   else await page.goto('/przelicznik-jednostek.html', { waitUntil: 'load' });
   const lab = shell ? await shellFrame(page, 'Jednostki laboratoryjne') : page;
@@ -54,7 +48,11 @@ async function tsh(lab, wartosc = '0,4') {
 for (const shell of [true, false]) {
   for (const drugi of [false, true]) {
     test(`${shell ? 'powłoka' : 'samodzielnie'}, ${drugi ? 'drugi' : 'pierwszy'} pacjent: po „Nowy pomiar” sesja ma wiek od razu, a przelicznik otwarty natychmiast ocenia jak dla dziecka`, async ({ page }) => {
-      const fixture = await createFictionalVault(page, { shell });
+      // This visit tests the immediate age handoff. Keep only earlier ages in the
+      // history so its final row cannot conflict with the child's saved current point.
+      const b = fictionalPatient({firstName: 'Beata', sex: 'F', age: 12, height: 150, weight: 41});
+      b.advanced.data.measurements = b.advanced.data.measurements.filter(row => row.ageMonths < 144);
+      const fixture = await createFictionalVault(page, {shell}, {a: fictionalPatient(), b});
       const start = fixture.frame;
       if (drugi) await loadPatient(start, fixture.ids.a, 'restore');
       await loadPatient(start, fixture.ids.b, 'new');

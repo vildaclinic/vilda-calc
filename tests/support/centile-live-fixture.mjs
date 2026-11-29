@@ -171,12 +171,11 @@ export async function createFictionalAccount(page, { shell = false, waitForAccou
   return frame;
 }
 
-export async function createFictionalVault(page, options) {
+export async function createFictionalVault(page, options, patients = {
+  a: fictionalPatient(),
+  b: fictionalPatient({ firstName: 'Beata', sex: 'F', age: 12, height: 150, weight: 41, note: NOTE_B }),
+}) {
   const frame = await createFictionalAccount(page, options);
-  const patients = {
-    a: fictionalPatient(),
-    b: fictionalPatient({ firstName: 'Beata', sex: 'F', age: 12, height: 150, weight: 41, note: NOTE_B }),
-  };
   const ids = await frame.evaluate(async records => {
     const result = {};
     for (const [key, payload] of Object.entries(records)) {
