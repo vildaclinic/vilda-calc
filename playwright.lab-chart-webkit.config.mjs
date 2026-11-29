@@ -26,6 +26,10 @@ export default defineConfig({
   timeout: 120_000,
   use,
   projects: [
+    { name: 'przypomnienia-safari', testMatch:/home-workspace-reminders-patient\.spec\.mjs$/,
+      use: { ...devices['Desktop Safari'], browserName:'webkit' } },
+    { name: 'przypomnienia-iphone', testMatch:/przypomnienia-wstecz-telefon\.spec\.mjs$/,
+      use: { ...devices['iPhone 15 Pro'], browserName:'webkit' } },
     {
       name: 'lab-chart-webkit-desktop',
       testMatch: /lab-chart-(?:geometry|m1)\.spec\.mjs/,
