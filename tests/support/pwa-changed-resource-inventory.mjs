@@ -1,18 +1,26 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { runInNewContext } from 'node:vm';
 
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 
-function referencesFor(source, name) {
-  return [...source.matchAll(/['"]([^'"\s]+\.(?:js|css|html)(?:\?v=\d+)?)['"]/gu)]
-    .map(match => match[1]).filter(url => url.split('?')[0] === '/' + name);
+// A URL in the rollback document hash table is not an installation key.
+// Read the same assembled array as the real worker; never dispatch its events.
+export function precacheUrls(tree) {
+  const source = fs.readFileSync(path.join(tree, 'service-worker-kalorii.js'), 'utf8');
+  const self = { location: new URL('http://localhost/service-worker-kalorii.js'), addEventListener() {} };
+  return runInNewContext(source + '\n;PRECACHE_URLS', { self, URL });
+}
+
+function referencesFor(urls, name) {
+  return urls.filter(url => url.split('?')[0] === '/' + name);
 }
 
 export function changedResources(tree, names, nonPrecacheDocuments = []) {
-  const source = fs.readFileSync(path.join(tree, 'service-worker-kalorii.js'), 'utf8');
+  const urls = precacheUrls(tree);
   return names.map(name => {
-    const references = referencesFor(source, name);
+    const references = referencesFor(urls, name);
     // Historical URLs stay append-only. Hash the highest current numeric key.
     references.sort((left, right) => Number(new URL(left, 'http://fixture').searchParams.get('v') || 0)
       - Number(new URL(right, 'http://fixture').searchParams.get('v') || 0));
@@ -29,13 +37,13 @@ export function upgradeResourceInventories({ baselineTree, currentTree, names, a
   if (new Set(names).size !== names.length) throw new Error('Changed asset inventory contains duplicate paths');
   const additions = new Set(addedNames);
   const previousNames = [], introducedNames = [];
-  const previousWorker = fs.readFileSync(path.join(baselineTree, 'service-worker-kalorii.js'), 'utf8');
+  const previousUrls = precacheUrls(baselineTree);
   for (const name of names) {
     const existed = fs.existsSync(path.join(baselineTree, name));
     if (existed && additions.has(name)) throw new Error('Git Added status conflicts with archived production file: ' + name);
     if (existed) { previousNames.push(name); continue; }
     if (!additions.has(name)) throw new Error('Missing archived production asset is not a Git addition: ' + name);
-    if (referencesFor(previousWorker, name).length) throw new Error('New production asset unexpectedly has an archived precache reference: ' + name);
+    if (referencesFor(previousUrls, name).length) throw new Error('New production asset unexpectedly has an archived precache reference: ' + name);
     introducedNames.push(name);
   }
   const oldResources = changedResources(baselineTree, previousNames, nonPrecacheDocuments);

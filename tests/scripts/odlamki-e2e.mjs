@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
-  PLIK_CZASOW,
+  WORKERY_NA_ODLAMEK,
   WZGLEDNY_PLIK_CZASOW,
   czasyZRaportow,
   korzen,
@@ -27,8 +27,9 @@ const POMOC = `Użycie: node tests/scripts/odlamki-e2e.mjs <tryb>
   --plan[=<n>]    pokazuje podział na n odłamków (domyślnie 3): pliki, testy, szacowany czas
   --baza=<ref>    w trybie --odlamek lub --plan wybiera podstawowe E2E i pliki testowe zmienione
                   między bazą PR-a a HEAD; bez tej opcji wybiera pełny zestaw
+  --webkit        używa katalogu testów z konfiguracji WebKit, jego czasów i jednego workera
   --czasy-z=<raport.json>[,<raport2.json>...]
-                  odświeża ${WZGLEDNY_PLIK_CZASOW} z raportów JSON PEŁNYCH przebiegów, np.:
+                  odświeża tabelę wybranej przeglądarki z raportów JSON pełnego zestawu, np.:
                     PLAYWRIGHT_WORKERS=4 PLAYWRIGHT_JSON_OUTPUT_NAME=raport.json \\
                       npx playwright test --reporter=json,dot
                   (4 workery jak na runnerze CI; kilka raportów = średnia)
@@ -37,7 +38,7 @@ const POMOC = `Użycie: node tests/scripts/odlamki-e2e.mjs <tryb>
 const argumenty = process.argv.slice(2);
 const opcja = (nazwa) => argumenty.find((a) => a === `--${nazwa}` || a.startsWith(`--${nazwa}=`));
 const wartosc = (nazwa) => opcja(nazwa)?.split('=').slice(1).join('=');
-const znane = ['odlamek', 'zapisz', 'plan', 'baza', 'czasy-z', 'pomoc'];
+const znane = ['odlamek', 'zapisz', 'plan', 'baza', 'czasy-z', 'webkit', 'pomoc'];
 if (opcja('pomoc') || argumenty.includes('-h') || argumenty.includes('--help')) {
   console.log(POMOC);
   process.exit(0);
@@ -48,6 +49,10 @@ if (nieznane.length || !argumenty.length) {
   process.exit(2);
 }
 
+const webkit = Boolean(opcja('webkit'));
+const konfiguracja = webkit ? 'playwright.lab-chart-webkit.config.mjs' : 'playwright.config.mjs';
+const tabela = webkit ? 'tests/fixtures/czasy-e2e-webkit.json' : WZGLEDNY_PLIK_CZASOW;
+const workery = webkit ? 1 : WORKERY_NA_ODLAMEK;
 const CLI_PLAYWRIGHTA = path.join(korzen, 'node_modules/@playwright/test/cli.js');
 
 /** `playwright test --list` z reporterem JSON zapisanym do pliku (raport ma kilkaset kB). */
@@ -57,9 +62,10 @@ function listaPlaywrighta(dodatkowe = []) {
   try {
     // PLAYWRIGHT_JSON_OUTPUT_FILE/DIR z otoczenia wygrałyby z naszym _NAME — raport poszedłby gdzie indziej.
     const env = { ...process.env, PLAYWRIGHT_JSON_OUTPUT_NAME: wyjscie };
+    if (webkit && wartosc('baza')) env.BAZA_WEBKIT_PR = wartosc('baza');
     delete env.PLAYWRIGHT_JSON_OUTPUT_FILE;
     delete env.PLAYWRIGHT_JSON_OUTPUT_DIR;
-    const wynik = spawnSync(process.execPath, [CLI_PLAYWRIGHTA, 'test', '--list', '--reporter=json', ...dodatkowe], {
+    const wynik = spawnSync(process.execPath, [CLI_PLAYWRIGHTA, 'test', '--list', '--reporter=json', `--config=${konfiguracja}`, ...dodatkowe], {
       cwd: korzen,
       env,
       encoding: 'utf8',
@@ -85,16 +91,19 @@ const min = (s) => `${Math.floor(s / 60)} min ${String(Math.round(s % 60)).padSt
 function przydzial(liczba) {
   const pliki = plikiZRaportu(listaPlaywrighta());
   if (!pliki.length) throw new Error('Playwright nie widzi żadnego pliku testów');
-  const czasy = wczytajCzasy();
+  const czasy = wczytajCzasy(path.join(korzen, tabela));
   const zCzasami = szacujCzasy(pliki, czasy.pliki);
-  const wybrane = opcja('baza') ? wybierzPlikiPR(zCzasami, wartosc('baza')) : zCzasami;
-  return { odlamki: podziel(wybrane, { odlamki: liczba }), zCzasami: wybrane };
+  const wybrane = opcja('baza') && !webkit ? wybierzPlikiPR(zCzasami, wartosc('baza')) : zCzasami;
+  return { odlamki: podziel(wybrane, { odlamki: liczba, workery }), zCzasami: wybrane };
 }
 
 try {
   if (opcja('baza') && !wartosc('baza')) throw new Error('--baza wymaga wskazania commita lub gałęzi');
   if (opcja('czasy-z')) {
     const raporty = wartosc('czasy-z').split(',').filter(Boolean).map((p) => JSON.parse(fs.readFileSync(path.resolve(p), 'utf8')));
+    if (raporty.some(raport => path.basename(raport.config?.configFile || '') !== konfiguracja)) {
+      throw new Error(`Oczekiwano wyłącznie raportów z ${konfiguracja}`);
+    }
     const { niepelne, nieudane } = uwagiDoRaportow(raporty);
     const opisz = (lista) => lista.slice(0, 10).map((t) => `  ${t.plik} › ${t.tytul} [${t.projekt}]: ${t.status}, ${t.sekundy} s`).join('\n') + (lista.length > 10 ? `\n  … i ${lista.length - 10} więcej` : '');
     if (niepelne.length) {
@@ -106,14 +115,17 @@ try {
     const pliki = czasyZRaportow(raporty);
     const liczba = Object.keys(pliki).length;
     if (!liczba) throw new Error('raporty nie zawierają żadnego wykonanego testu (czy to raport z --list?)');
+    const zrodla = [...new Set(raporty.map(({ config }) => [
+      config.metadata?.gitCommit?.hash, config.metadata?.ci?.buildHref
+    ].filter(Boolean).join(' ')).filter(Boolean))];
     const dane = {
-      opis: 'E2E-ODŁAMKI: sekundy na plik e2e (pierwsza próba każdego testu, wszystkie projekty razem). Źródło podziału na odłamki CI — tests/support/odlamki-e2e.mjs. Odświeżenie: node tests/scripts/odlamki-e2e.mjs --pomoc.',
-      zrodlo: `${raporty.length} raport(y) JSON pełnego przebiegu, Playwright ${raporty[0]?.config?.version || '?'}, ${new Date().toISOString().slice(0, 10)}`,
+      opis: `Sekundy na plik (pierwsza próba każdego testu) z ${konfiguracja}. Odświeżenie: node tests/scripts/odlamki-e2e.mjs --pomoc.`,
+      zrodlo: `${raporty.length} raport(y) JSON pełnego przebiegu, Playwright ${raporty[0]?.config?.version || '?'}, ${new Date().toISOString().slice(0, 10)}. ${zrodla.join(', ')}`,
       pliki
     };
-    fs.writeFileSync(PLIK_CZASOW, `${JSON.stringify(dane, null, 2)}\n`);
+    fs.writeFileSync(path.join(korzen, tabela), `${JSON.stringify(dane, null, 2)}\n`);
     const suma = Object.values(pliki).reduce((a, b) => a + b, 0);
-    console.log(`Zapisano ${WZGLEDNY_PLIK_CZASOW}: ${liczba} plików, łącznie ${min(suma)} pracy workerów.`);
+    console.log(`Zapisano ${tabela}: ${liczba} plików, łącznie ${min(suma)} pracy workerów.`);
   } else if (opcja('plan')) {
     const liczba = Number(wartosc('plan') || 3);
     const { odlamki, zCzasami } = przydzial(liczba);
@@ -148,7 +160,7 @@ try {
     console.log(`Odłamek ${k}/${n}: ${odlamek.pliki.length} plików, ${odlamek.testy} z ${wszystkie} testów, szacunek ${min(odlamek.czas)}.`);
     console.log(`Szacunki wszystkich odłamków: ${odlamki.map((o, i) => `${i + 1}/${n} ${min(o.czas)}`).join(', ')}.`);
     const bezPomiaru = zCzasami.filter((p) => !p.zmierzony).length;
-    if (bezPomiaru) console.log(`Pliki bez pomiaru w ${WZGLEDNY_PLIK_CZASOW}: ${bezPomiaru} (szacunek z liczby testów).`);
+    if (bezPomiaru) console.log(`Pliki bez pomiaru w ${tabela}: ${bezPomiaru} (szacunek z liczby testów).`);
     console.log(odlamek.pliki.map((p) => `  ${p.plik}`).join('\n'));
   } else {
     console.error(POMOC);

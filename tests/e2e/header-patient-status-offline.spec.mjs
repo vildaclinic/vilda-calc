@@ -23,8 +23,8 @@ const BASE = 'b72dd463';
 const PASSWORD = 'E2e#SiatkaNowyPomiar!2026';
 const PROBE = '/__header-status-offline-probe-';
 const NOTE = 'Fikcyjna sprawa testu nagłówka offline';
-// These legal pages already sit outside the production worker's document
-// promise in BASE. Their version-reference edits still receive source hashes.
+// Until the separate legal-document network-first change ships, their text
+// comes from the network. Verify absence from both installations and hash both sources.
 const NON_PRECACHE_DOCUMENTS = ['polityka-prywatnosci.html', 'regulamin.html'];
 // The official version bump also refreshes this diagnostic suite's dependency
 // list. It has no precache entry or HTML script loader in either deployment.
@@ -96,10 +96,9 @@ async function deployment() {
     });
     const changedNonPrecacheResources = names.filter(name => NON_PRECACHE_RESOURCES.includes(name));
     expect(oldResources.filter(item => !item.precached).map(item => item.url)).toEqual(changedNonPrecacheResources.map(name => '/' + name));
-    expect(newResources.filter(item => !item.precached).map(item => item.url))
-      .toEqual(names.filter(name => NON_PRECACHE_DIAGNOSTICS.includes(name)).map(name => '/' + name));
+    expect(newResources.filter(item => !item.precached).map(item => item.url)).toEqual(changedNonPrecacheResources.map(name => '/' + name));
     for (const name of NON_PRECACHE_DOCUMENTS) {
-      expect(newResources).toContainEqual({ url: '/' + name, precached: true, sha256: sha256(fs.readFileSync(path.join(ROOT, name))) });
+      expect(newResources).toContainEqual({ url: '/' + name, precached: false, sha256: sha256(fs.readFileSync(path.join(ROOT, name))) });
     }
     for (const tree of [baseline, ROOT]) {
       for (const name of NON_PRECACHE_DIAGNOSTICS) {
@@ -168,12 +167,13 @@ async function activate(page, updating = false) {
 }
 
 async function cached(page, version, expected) {
-  const resources = expected.filter(item => item.precached).map(({ url, sha256 }) => ({ url, sha256 }));
+  const resources = expected.map(({ url, precached, sha256 }) => ({ url, sha256: precached ? sha256 : null }));
   const actual = await page.evaluate(async ({ version, urls }) => {
     const cache = await caches.open('pwa-kalorii-shell-v' + version);
     return Promise.all(urls.map(async url => {
       const response = await cache.match(url);
-      const bytes = response?.ok ? await crypto.subtle.digest('SHA-256', await response.arrayBuffer()) : null;
+      if (response && !response.ok) throw new Error(url + ' cached with HTTP ' + response.status);
+      const bytes = response ? await crypto.subtle.digest('SHA-256', await response.arrayBuffer()) : null;
       return { url, sha256: bytes && [...new Uint8Array(bytes)].map(byte => byte.toString(16).padStart(2, '0')).join('') };
     }));
   }, { version, urls: resources.map(item => item.url) });
