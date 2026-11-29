@@ -99,15 +99,13 @@
       return entry.id !== exceptId;
     }).map(function (entry) { return entry.baseNote; }), view.patientId) || null;
   }
-  function renderGrowthReference(view) {
-    var code = growthDiagnosisCode(view), section = node('section', 'vpt-growth-reference');
-    section.dataset.treatmentGrowthReference = '';
-    if (code) section.dataset.zemel = '';
-    section.append(node('h5', '', 'Siatki referencyjne'), node('p', 'vpt-meta', 'Nowe wizyty'),
-      node('strong', '', code ? 'Zemel 2015' : 'Ustawienia kartoteki i gabinetu'));
-    if (code) section.appendChild(node('p', 'vpt-meta', 'Z rozpoznania ' + code));
-    section.appendChild(node('p', 'vpt-meta', 'Zapisane wizyty zachowają swoje siatki.'));
-    return section;
+  function renderGrowthReference(code) {
+    var notice = node('div', 'vpt-growth-reference');
+    var message = node('p', '', 'Nowe wizyty będą korzystać z siatek ');
+    message.append(node('strong', '', 'Zemel 2015'), ' na podstawie rozpoznania ' + code + '.');
+    notice.dataset.treatmentGrowthReference = '';
+    notice.append(message, node('p', 'vpt-meta', 'Zapisane wizyty zachowają swoje siatki.'));
+    return notice;
   }
   function indication(view, episode) {
     var ids = episode.context.diagnosisIds;
@@ -142,7 +140,8 @@
       });
       section.appendChild(list);
     }
-    if (growthReference()) section.appendChild(renderGrowthReference(view));
+    var growthCode = growthDiagnosisCode(view);
+    if (growthCode) section.appendChild(renderGrowthReference(growthCode));
     return section;
   }
   function renderEpisode(view, dto) {

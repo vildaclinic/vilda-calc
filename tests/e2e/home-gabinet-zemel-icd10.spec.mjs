@@ -105,6 +105,14 @@ test('Dodaj pacjenta writes the selected Q90 diagnosis only when registering the
   expect(registrationRows.filter(row => row.origin === 'explicit')).toEqual([]);
   expect(registrationRows.every(row => row.payload.user.height == null && row.payload.user.weight == null
     && !row.payload.clinical?.growthReferenceIcd10)).toBe(true);
+  await header(frame).getByRole('tab', { name: 'Przegląd', exact: true }).click();
+  await overview(frame).getByRole('tab', { name: 'Leczenie', exact: true }).click();
+  const upcoming = overview(frame).locator('[data-treatment-growth-reference]');
+  await expect(upcoming.locator('p')).toHaveText([
+    'Nowe wizyty będą korzystać z siatek Zemel 2015 na podstawie rozpoznania Q90.9.',
+    'Zapisane wizyty zachowają swoje siatki.',
+  ]);
+  await assertNoHorizontalOverflow(upcoming);
   await button(header(frame), 'Nowa wizyta').click();
   await expect(button(header(frame), 'Zapisz wizytę')).toBeVisible({ timeout: 20_000 });
   await analysis(frame).click();
@@ -133,6 +141,7 @@ test('Leczenie accepts the coded diagnosis for new visits while the archived OLA
   const editor = frame.locator('#vhomePatientTreatmentDialog');
   const query = editor.getByRole('combobox', { name: 'Kod ICD-10 · opcjonalnie', exact: true });
   const launcher = card.locator('[data-treatment-action="new-diagnosis"]');
+  const upcoming = card.locator('[data-treatment-growth-reference]');
   async function openTreatment() {
     await header(frame).getByRole('tab', { name: 'Przegląd', exact: true }).click();
     await treatment.click();
@@ -144,6 +153,8 @@ test('Leczenie accepts the coded diagnosis for new visits while the archived OLA
   await expect(editor.locator('[data-treatment-growth-reference-preview]')).toContainText('Po zapisie nowe wizyty będą korzystać z siatek Zemel 2015.');
   await discardTreatmentDraft(page, editor);
   expect(await diagnoses(frame, id)).toEqual([]);
+  await expect(card.getByText('Brak rozpoznań.', { exact: true })).toBeVisible();
+  await expect(upcoming).toHaveCount(0);
 
   await openTreatment();
   await editor.getByLabel('Nazwa rozpoznania').fill('Fikcyjna wzmianka Q90.9');
@@ -158,6 +169,8 @@ test('Leczenie accepts the coded diagnosis for new visits while the archived OLA
   await expect.poll(() => diagnoses(frame, id)).toHaveLength(1);
   const [freeText] = await diagnoses(frame, id);
   expect(freeText.treatmentContext.code || '').toBe('');
+  await expect(card.getByText('Fikcyjna wzmianka Q90.9', { exact: true })).toBeVisible();
+  await expect(upcoming).toHaveCount(0);
 
   await openTreatment();
   await chooseCode(editor, query, 'J45.9');
@@ -165,18 +178,18 @@ test('Leczenie accepts the coded diagnosis for new visits while the archived OLA
   await button(editor, 'Zapisz').click();
   await expect(editor).toBeHidden();
   await expect.poll(() => diagnoses(frame, id)).toHaveLength(2);
-  const upcoming = card.locator('[data-treatment-growth-reference]');
-  await expect(upcoming).toContainText('Nowe wizyty');
-  await expect(upcoming).not.toContainText('Zemel 2015');
+  await expect(card.getByText(/^J45\.9 — /)).toBeVisible();
+  await expect(upcoming).toHaveCount(0);
 
   await openTreatment();
   await chooseCode(editor, query, 'Q90.1');
   await editor.getByLabel('Status rozpoznania').selectOption('closed');
   await button(editor, 'Zapisz').click();
   await expect(editor).toBeHidden();
-  await expect(upcoming).toContainText('Nowe wizyty');
-  await expect(upcoming).toContainText('Zemel 2015');
-  await expect(upcoming).toContainText('Z rozpoznania Q90.1');
+  await expect(upcoming.locator('p')).toHaveText([
+    'Nowe wizyty będą korzystać z siatek Zemel 2015 na podstawie rozpoznania Q90.1.',
+    'Zapisane wizyty zachowają swoje siatki.',
+  ]);
   await expect.poll(() => diagnoses(frame, id)).toHaveLength(3);
   expect((await diagnoses(frame, id)).find(note => note.treatmentContext.code === 'Q90.1')?.treatmentContext.status).toBe('closed');
   expect(await visits(frame, id)).toEqual(archived);
