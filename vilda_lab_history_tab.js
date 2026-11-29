@@ -446,9 +446,16 @@
         update();
         revision = viewportRevision;
         restore();
-        // A real browser may apply scroll anchoring during its next layout.
-        // The controls themselves stay connected, so their native focus stays too.
-        if (win && typeof win.requestAnimationFrame === 'function') win.requestAnimationFrame(restore);
+        // Redrawing the results first shrinks the card. The embedding shell then
+        // updates its layout in the following frame, which can clamp the document
+        // again after the first restoration. Recalculate the missing scroll range
+        // after both layout passes; a newer view invalidates these callbacks.
+        if (win && typeof win.requestAnimationFrame === 'function') {
+          win.requestAnimationFrame(function () {
+            restore();
+            win.requestAnimationFrame(restore);
+          });
+        }
       }
       function syncViewControls() {
         var mode = viewMode();
