@@ -50292,4 +50292,14 @@ Plik zawierający pomiary wzrastania może nie zawierać osobnej historii kalkul
 
 ### Parametry życiowe przy rozpoczęciu wizyty z DocPro w Gabinecie
 
+Po zapisaniu zmiany w historycznej wizycie Gabinet ponownie odczytuje
+jej zapis z sejfu. Jeśli lekarz w tym czasie wybierze DocPro, powłoka
+otwiera formularz po zakończeniu odczytu. W przypadku kontrolnym lekarz
+zmienia masę z 46 na 47,2 kg przy wzroście 158 cm. Po jednym kliknięciu
+DocPro pokazuje 47,2 kg i 158 cm z zapisanej wizyty tej samej osoby.
+Wcześniej tak szybki powrót mógł pokazać oba pola puste mimo prawidłowego
+zapisu w sejfie. Korekta dotyczy źródła prezentowanych pomiarów u dzieci
+i dorosłych. Źródłem jest zapisana rewizja wizyty, a wzory, jednostki
+i zasady doboru norm opisane w tym dokumencie obowiązują jak dotąd.
+
 Gabinet otwiera nową wizytę na stronie Start. Ciśnienie tętnicze, tętno, częstość oddechów i temperatury wymagają pomiaru podczas tej wizyty. Formularz rozpoczyna ją z pustymi pomiarami oraz domyślnym kontekstem pomiaru u zdrowej osoby na jawie. Odtworzenie poprzedniej wizyty przywraca jej wartości i warunki pomiaru, również hospitalizację i sen. Ustawiony przez lekarza współczynnik aktywności fizycznej PAL pozostaje częścią planu zgodnie z P-PAL-ZAPIS. Otwieranie wizyty i powrót między panelami zachowują treść poprzedniej zapisanej wersji.

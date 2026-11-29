@@ -1224,7 +1224,7 @@ function Sn_homePatient(kind,id,options,ownSaveCurrent){
   var origin=c==="start"?b:c;
   Sn_cancelRequest();
   return new Promise(function(resolve){
-    var request={origin:origin,timer:0,elapsed:0,activationReady:false,resolve:resolve,homeSource:sourceRoute!=="start"?{route:sourceRoute,owner:owner}:null};
+    var request={origin:origin,timer:0,elapsed:0,activationReady:false,resolve:resolve,afterOwnSave:!!ownSaveCurrent,homeSource:sourceRoute!=="start"?{route:sourceRoute,owner:owner}:null};
     Sn_request=request;
     function current(){
       return Sn_request===request&&Sp_sameAccount(a,owner)&&sourceCurrent()&&
@@ -1238,6 +1238,7 @@ function Sn_homePatient(kind,id,options,ownSaveCurrent){
         if(Sp_sameAccount(a,owner))Ft();else{b=null;Sn_homeReturn=null}
       }
       resolve(ok);
+      if(ok&&request.leaveAfterRestore&&c==="start"&&Sp_sameAccount(a,owner))request.leaveAfterRestore();
     }
     function arrive(){
       if(!current()){finish(false);return}
@@ -1322,6 +1323,16 @@ function Nt(t,descriptor){Sn_quietClose(y(t),descriptor)}
 var labNavigationSequence=0;
 function P(t,e,href,request,options){
   t=y(t);
+  // Saving in DocPro first reopens the committed visit on Start. The native
+  // restore briefly clears measurements before applying that same snapshot.
+  // Keep the latest menu choice until the chart owns its complete form.
+  if(!request&&c==="start"&&t!==c&&Sn_request?.afterOwnSave){
+    var generation=Sn_focusGeneration;
+    Sn_request.leaveAfterRestore=function(){
+      P(t,e,href,null,Object.assign({},options,{focusPane:!!options?.focusPane&&Sn_focusGeneration===generation}));
+    };
+    return;
+  }
   if(!Sn_leaveRapid(t))return;
   var labRequest=++labNavigationSequence;
   if(t==="lab"&&c==="start"){
