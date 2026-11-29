@@ -1,7 +1,8 @@
 import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { choosePatient } from '../support/gabinet-patient-fixture.mjs';
-import { openAnonymousForm, openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
+import { openPatientReminders } from '../support/gabinet-reminders-navigation.mjs';
+import { openAnonymousForm, openPatientOverview, openVisitAnalysis, showResumedVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { otworzPomiaryWzrostu } from '../support/gabinet-gh-wzrost.mjs';
 import { saveVisit } from '../support/visit-identity-fixture.mjs';
@@ -742,6 +743,7 @@ test('SGA: accepted New on Start clears only old reset intent in the retained sa
   await openShellVisit(fixture.frame, fixture.ids.a, 'restore');
   await page.locator('a.sidebar-link[href="docpro.html"]').click();
   await readyForPatient(docpro);
+  if (!await docpro.locator('#resetSgaBirth').isVisible()) await docpro.locator('#toggleSgaBirth').click();
   await docpro.locator('#resetSgaBirth').click();
   await saveVisit(page, docpro, fixture.ids.a);
   await prefillEvents(docpro);
@@ -928,6 +930,7 @@ test('independent histories: identical measurements remain independent after F5 
   await page.reload({ waitUntil: 'load' });
   await readyForPatient(page);
   await expect.poll(() => decision(page)).toEqual({ ready: true, state: 'saved' });
+  await showResumedVisitAnalysis(page, 'restore');
   const before = await currentHistories(page), records = await vaultRecords(page, fixture.ids);
   const savedReference = await reference(page);
   expect(before.basic).toEqual(independentEqual);
@@ -1070,7 +1073,7 @@ runner((legacy ? 'PR 1: ' : '') + 'Start and Reminders: returning from a real br
   } else {
     // The current Gabinet keeps professional results on. Reminders belong to
     // the selected patient's overview, together with their last saved visit.
-    await openPatientOverview(start, fixture.ids.a);
+    await openPatientReminders(start, fixture.ids.a);
     await expect(start.locator('#vhomePatientRemindersSlot #remindersInline')).toBeVisible();
     await expect(start.locator('#resultsModeToggle')).toBeChecked();
   }
