@@ -810,6 +810,7 @@
       destroy(active); return true;
     },
     deferRefresh: function () { if (!active || !current(active) || !blocked(active)) return false; active.deferred = true; return true; },
+    resumeDeferredInlineRefresh: function () { if (active?.inline) resumeRefresh(active); },
     close: function (force) { if (!active) return true; if (force) { var view = active; destroy(view); view.close(); return true; } return close(active); },
     isOpen: function () { return !!(active && current(active)); }
   });

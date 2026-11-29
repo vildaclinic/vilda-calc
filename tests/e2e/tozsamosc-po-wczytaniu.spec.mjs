@@ -37,7 +37,7 @@ async function gotowe(page) {
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
   await page.waitForFunction(() => typeof window.saveUserData === 'function'
     && typeof window.collectUserData === 'function' && Boolean(window.VildaDobAge) && Boolean(window.VildaPolaTozsamosci));
-  await page.waitForTimeout(1500); // kaskady odtwarzania po starcie strony
+  await page.waitForFunction(() => window.VildaDataImportExport?.getSaveReadiness().ready === true);
 }
 
 function wpisz(page, pola) {
@@ -190,7 +190,12 @@ test.describe('Pola tożsamości po wczytaniu pacjenta', () => {
     // Zapis z tego stanu trafia do TEGO SAMEGO pacjenta (baza i nazwa zgodne).
     await wpisz(page, { weight: '30.9', height: '135' });
     expect(await page.evaluate(async () => Boolean(await window.saveUserData()))).toBe(true);
-    await page.waitForTimeout(600);
+    const zapis = await page.evaluate(async id => {
+      const pacjent = await window.VildaVault.getPatient(id);
+      const pomiar = pacjent.snapshots[0].payload.user;
+      return { masa: Number(pomiar.weight), wzrost: Number(pomiar.height) };
+    }, pid);
+    expect(zapis).toEqual({ masa: 30.9, wzrost: 135 });
     const lista = await pacjenci(page);
     expect(lista).toHaveLength(1);
     expect(lista[0]).toBe(pid);
