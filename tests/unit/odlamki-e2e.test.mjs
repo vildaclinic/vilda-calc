@@ -291,7 +291,7 @@ describe('tabela czasów i ten zestaw e2e', () => {
   // przeszukiwanie lokalne, którego czas rośnie z liczbą plików: przy 713 plikach podział na 3 odłamki
   // trwał ok. 2 s, przy 747 (nowa strona główna) ok. 8 s — tuż pod domyślnym limitem 10 s, który
   // wolniejszy runner CI przekraczał (przebieg PR #1100). Stąd jawny limit z zapasem.
-  it.each([3, 4, 12])('podział wszystkich plików e2e z dysku na %i odłamki jest pełny i rozłączny', (n) => {
+  it.each([3, 4, 8, 12])('podział wszystkich plików e2e z dysku na %i odłamki jest pełny i rozłączny', (n) => {
     const odlamki = podziel(szacujCzasy(naDysku.map((n) => ({ plik: n, testy: 1 })), czasy.pliki), { odlamki: n });
     expect(odlamki.flatMap((o) => o.pliki.map((p) => p.plik)).sort()).toEqual(naDysku);
   }, 60_000);
@@ -401,7 +401,7 @@ describe('skrypt z prawdziwym Playwrightem', () => {
   // Pierwszy odłamek dla konfiguracji PR, pełnej i dodatkowego podziału przez CLI: liczy podział z `playwright test --list`, zapisuje listę i sam
   // sprawdza, że Playwright z `--test-list` widzi dokładnie te pliki. Łapie np. aktualizację
   // Playwrighta, która zmieni rozumienie ścieżek w liście — wtedy odłamek dostałby 0 testów.
-  it.each([[3, false], [4, false], [12, false], [2, true]])('Playwright rozpoznaje całą listę 1/%i (WebKit=%s)', (n, webkit) => {
+  it.each([[3, false], [4, false], [8, false], [12, false], [2, true]])('Playwright rozpoznaje całą listę 1/%i (WebKit=%s)', (n, webkit) => {
     const katalog = fs.mkdtempSync(path.join(os.tmpdir(), 'odlamki-test-'));
     try {
       const lista = path.join(katalog, 'odlamek.txt');
