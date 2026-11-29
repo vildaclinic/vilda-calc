@@ -1868,10 +1868,6 @@ html.vilda-phone .chrome-drawer-body {
   min-height: 44px;
   margin-top: var(--space-8px);
   padding: var(--space-6px) var(--space-8px);
-  border: var(--border-hairline) solid var(--line);
-  border-radius: var(--radius-9);
-  background: var(--bg);
-  color: var(--primary);
   text-align: left;
   overflow-wrap: anywhere;
 }

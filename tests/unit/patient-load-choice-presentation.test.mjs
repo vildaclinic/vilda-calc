@@ -53,7 +53,10 @@ function environment({ controls = true, visible = true, presentation = true, tic
     getElementById(id) { return find(this.body, id); },
   };
   const restore = node('button', 'restoreStateBtn'); restore.style.display = visible ? 'inline-block' : 'none';
-  if (homeSave) document.body.appendChild(node('button', 'saveDataBtnSidebar'));
+  if (homeSave) {
+    document.body.appendChild(node('form', 'calcForm'));
+    document.body.appendChild(node('button', 'saveDataBtnSidebar'));
+  }
   if (controls) { document.body.appendChild(restore); document.body.appendChild(node('div', 'prevSummaryWrap')); }
   for (const id of ['age', 'ageMonths']) {
     const field = node('input', id); field.value = '13'; field.readOnly = true; field.disabled = true;
