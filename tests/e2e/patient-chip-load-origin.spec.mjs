@@ -39,6 +39,7 @@ async function observed(owner) {
       domUser: Object.fromEntries(['height', 'weight', 'dobInput', 'age', 'ageMonths']
         .map(id => [id, document.getElementById(id)?.value])),
       loadedUser: window.lastLoadedData?.user,
+      palTrace: window.top.__palNavigationTrace,
     };
   });
 }
@@ -190,6 +191,20 @@ for (const mode of ['restore', 'new', 'rollback']) {
   const currentOffice = mode !== 'rollback';
   afterUpgrade(`zapis Start w PR 1 → ${currentOffice ? 'aktualizacja' : 'aktualizacja i powrót do PR 1'} → DocPro B → C (${choice}) → Start → F5 zachowuje wejścia i stan zapisany`, async ({ page, deployment }) => {
     test.slow(true, 'Zapis wszystkich modułów w PR 1, aktualizacja, kolejne dwie osoby, odtworzenie i F5.');
+    await page.addInitScript(() => {
+      const capture = event => {
+        if (!window.frameElement || !location.pathname.endsWith('/index.html')) return;
+        const pal=document.getElementById('palFactor');
+        const rows=window.top.__palNavigationTrace ||= [];
+        rows.push({event:event.type, plan:window.lastLoadedData?.plan?.palFactor,
+          manual:window.lastLoadedData?.plan?.palWybrany, age:document.getElementById('age')?.value,
+          current:pal?.value, options:pal ? Array.from(pal.options).map(option=>option.value):[],
+          main:window.VildaPersistence?.readMainSession()?.plan?.palFactor});
+        if(rows.length>24)rows.shift();
+      };
+      ['vilda:data-applied','vilda:patient-loaded','vilda:state-restored','vilda:load-choice-applied','vilda:dob-restored',
+        'vilda:home-encounter-changed','vilda:main-session-restored'].forEach(type=>document.addEventListener(type,capture));
+    });
     const fixture = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true });
     const { patientId, original } = await saveFullPatientOnStart(fixture.frame);
     expect(patientId).not.toBe(fixture.ids.b);
