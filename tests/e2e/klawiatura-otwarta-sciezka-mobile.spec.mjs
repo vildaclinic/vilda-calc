@@ -1,7 +1,7 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { prepareGabinet, choosePatient, startAnonymousMeasurement } from '../support/gabinet-patient-fixture.mjs';
 import { openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
-import { otworzPowloke } from '../support/powloka-przewiniecie.mjs';
+import { otworzPowloke, ustawPozycjePrzedKlawiatura } from '../support/powloka-przewiniecie.mjs';
 
 // P-KLAWIATURA-2 (zgłoszenie właściciela 2026-10-17, po scaleniu P-KLAWIATURA): na iPhonie w PWA
 // ścieżka wiek (lata) → wiek (miesiące) → waga → wzrost, z klawiaturą otwartą CAŁY CZAS, nadal
@@ -32,27 +32,7 @@ async function przygotuj(page) {
   const zgoda = page.locator('#consent-decline');
   if (await zgoda.isVisible()) await zgoda.click();
   await expect(page.locator('#consent-banner')).toBeHidden();
-  // Ramka na 1 px: ios26-ui.js (primeMobileBrowserUiChrome) przesuwa stronę stojącą na samej górze o 1 px.
-  // To przygotowanie PO starcie, przed jakąkolwiek interakcją z klawiaturą. Pod obciążeniem
-  // końcowe kotwiczenie układu zmieniało 1 → 2 px po 109 ms. Ponawiamy wyłącznie ustawienie
-  // pozycji początkowej, aż pozostanie dokładnie na 1 px przez 200 ms i co najmniej 3 klatki.
-  await start.evaluate(() => {
-    window.__e2eKeyboardInitialScroll = { since: performance.now(), frames: 0 };
-    window.scrollTo({ top: 1, left: 0, behavior: 'instant' });
-  });
-  await start.waitForFunction(() => {
-    const probe = window.__e2eKeyboardInitialScroll;
-    if (window.scrollY !== 1) {
-      window.scrollTo({ top: 1, left: 0, behavior: 'instant' });
-      probe.since = performance.now();
-      probe.frames = 0;
-      return false;
-    }
-    probe.frames += 1;
-    return probe.frames >= 3 && performance.now() - probe.since >= 200;
-  }, null, { timeout: 4000 });
-  await expect.poll(() => start.evaluate(() => window.scrollY)).toBe(1);
-  await start.evaluate(() => { delete window.__e2eKeyboardInitialScroll; });
+  await ustawPozycjePrzedKlawiatura(start);
   return start;
 }
 
