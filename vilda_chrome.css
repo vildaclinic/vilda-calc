@@ -1860,11 +1860,6 @@ html.vilda-phone .chrome-drawer-body {
   gap: var(--space-6px)
 }
 
-/* Reserve room for the full “Zapisz wizytę” caption in desktop fallback fonts. */
-.sidebar-inner .chrome-menu-action-buttons:has(.chrome-menu-save[data-save-visit="true"]) {
-  grid-template-columns: minmax(max-content,1fr) minmax(0,1fr);
-}
-
 .has-vilda-chrome :is(.sidebar-inner,.chrome-drawer-body) .chrome-menu-action-buttons :where(a,button),
 .has-vilda-chrome :is(.sidebar-inner,.chrome-drawer-body) .chrome-menu-clear-button {
   display: flex;
@@ -1890,6 +1885,12 @@ html.vilda-phone .chrome-drawer-body {
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer
+}
+
+/* Keep both patient actions equally wide even with the longer visit caption. */
+.has-vilda-chrome .sidebar-inner .chrome-menu-action-buttons .chrome-menu-save[data-save-visit="true"] {
+  gap: 3px;
+  padding-inline: 2px;
 }
 
 .chrome-menu-actions .chrome-menu-action-buttons .chrome-menu-save,

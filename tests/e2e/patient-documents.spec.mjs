@@ -251,8 +251,10 @@ for (const shell of [false, true]) {
 }
 
 test('app.html: aktywna strona obsługuje dokumenty, ukryta ramka nie obsługuje obcych narzędzi', async ({ page }) => {
-  const { frame: start } = await open(page, 'index', { shell: true });
-  await fillDraft(start);
+  const { frame: start, ids } = await open(page, 'index', { shell: true });
+  // A draft in Rapid intake must be discarded to leave Start. Use a real
+  // patient's open visit so DocPro can take over the same documented measurements.
+  await loadPatient(start, ids.a, 'restore');
   await openPatientDocuments(page);
   await expectDocumentsCentered(page);
   await expect(start.locator(DOCUMENTS_DIALOG)).toHaveCount(0);

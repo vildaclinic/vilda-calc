@@ -356,6 +356,16 @@
     return !!visit && visit.patientId === patientId && visit.visitId === working.visitId;
   }
 
+  function manualSaveReason(patientId, source = w) {
+    if (!active(patientId) || working.mode !== 'new' || working.snapshotId) return null;
+    // Selecting New establishes the native reference for the empty form, with
+    // this patient's identity and prior history already present. Compare the
+    // complete live clinical form, so an edit can consist of more than measures.
+    const decision = source.VildaSaveStatusIndicator?.getCurrentDecision();
+    if (!decision?.ready) return 'Poczekaj na wczytanie danych wizyty.';
+    return decision.state === 'dirty' ? null : 'Uzupełnij dane nowej wizyty przed zapisem.';
+  }
+
   // Native validation still rejects malformed, negative or zero values. Only
   // an intentionally empty control is optional on a known visit of this owner.
   function optionalField(payload, id, formDocument = d) {
@@ -456,6 +466,7 @@
     const writer = sourceWindow && shell?.captureHomeVisitWriter(sourceWindow);
     if (sourceWindow && (!writer || writer.home !== w || !writer.isCurrent())) return false;
     const source = writer ? writer.win : w, sourceDocument = source.document;
+    if (manualSaveReason(patientId, source)) return false;
     const scope = working;
     const currentWriter = () => active(patientId) && working === scope && (!writer || writer.isCurrent());
     function changed() {
@@ -623,7 +634,7 @@
   d.addEventListener('vilda:initial-main-session-restore-settled', resumeEncounter);
   w.addEventListener('vilda:user-state-cleared', () => { w.VildaUiIntents?.clear(resumeKind); working = null; notify(); });
   d.addEventListener('vilda:user-state-cleared', () => { w.VildaUiIntents?.clear(resumeKind); working = null; notify(); });
-  w.VildaHomeEncounter = Object.freeze({load, start, editDisplayedVisit, state, save, canSave, history, guardLeave, consumeChoice, optionalField, revisionTarget, saved, captureBinding, captureDocumentationBinding, ensureRecorded,
+  w.VildaHomeEncounter = Object.freeze({load, start, editDisplayedVisit, state, save, canSave, manualSaveReason, history, guardLeave, consumeChoice, optionalField, revisionTarget, saved, captureBinding, captureDocumentationBinding, ensureRecorded,
     captureVisitTrash, restoreTrashedVisit, isIdentityOnly, profileDraft});
 })(window, document);
 

@@ -177,7 +177,11 @@ async function waitForShellPanePreload(page) {
 async function loadPatient(frame, patientId, choice = 'new', options = {}) {
   // Arm before the click: the restore event is synchronous, whereas a cached
   // "saved" label can still belong to the initial, incomplete load state.
-  const witness = await frame.evaluateHandle(({ patientId, choice }) => {
+  // In the shell the directory and the native load choice belong to Start.
+  // DocPro subsequently restores the selected owner into its own document.
+  const source = await frame.evaluate(() => window.frameElement?.title === 'DocPro' &&
+    window.parent.VildaShell?.hasHomePatientNavigation()) ? await shellFrame(frame.page(), 'Start') : frame;
+  const witness = await source.evaluateHandle(({ patientId, choice }) => {
     const initialSequence = window.VildaDataImportExport.getApplyLoadedDataSequence();
     if (!Number.isSafeInteger(initialSequence)) throw Error('Missing initial patient-load sequence');
     const type = choice === 'new' ? 'vilda:load-choice-applied' : 'vilda:state-restored';
@@ -438,21 +442,27 @@ export async function fillValidPatient(page, firstName = 'Alicja Wyczyść') {
 
 export async function holdRealSaveReturn(page) {
   await page.evaluate(() => {
-    const vault = window.VildaVault, original = vault.savePatient;
+    const vault = window.VildaVault;
     const probe = window.__clearSaveProbe = { holdNext: true, pending: false, savedId: null, returned: false, receiptFinished: false, clears: 0, actualClears: 0 };
     let release;
     window.addEventListener('vilda:user-state-cleared', () => { probe.clears++; });
-    vault.savePatient = async function (...args) {
-      const held = probe.holdNext;
-      if (held) probe.holdNext = false;
-      const result = await original.apply(vault, args);
-      if (held) {
-        probe.savedId = result.patientId; probe.pending = true;
-        await new Promise(resolve => { release = resolve; });
-        probe.returned = true;
-      }
-      return result;
-    };
+    // A new visit appends, while editing a stored visit versions its original
+    // snapshot. Hold the actual vault result after either write has committed.
+    for (const operation of ['savePatient', 'updateSnapshotPayload']) {
+      const original = vault[operation];
+      vault[operation] = async function (...args) {
+        const held = probe.holdNext;
+        if (held) probe.holdNext = false;
+        const result = await original.apply(this, args);
+        if (held) {
+          probe.savedId = operation === 'savePatient' ? result.patientId : args[0];
+          probe.pending = true;
+          await new Promise(resolve => { release = resolve; });
+          probe.returned = true;
+        }
+        return result;
+      };
+    }
     const importer = window.VildaDataImportExport, receipt = importer.saveUserDataWithReceipt;
     const clear = importer.clearAllData;
     // Legacy Clear listeners can emit multiple notifications after the adapter's

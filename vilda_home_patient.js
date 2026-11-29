@@ -752,6 +752,9 @@
     ['vilda:auth-boot-settled', 'vilda:auth-hidden', 'vilda:main-session-restored', 'vilda:initial-main-session-restore-settled',
       'vilda:state-restored', 'vildaProAccessChanged', 'vilda:sync-merged', 'vilda:clcr-results-changed'].forEach(function (name) { d.addEventListener(name, requestRead); });
     d.addEventListener('vilda:patient-profile-changed', function (event) { refreshPresentation(event.detail?.patientId); });
+    // A merged profile may change the chart heading independently of any visit,
+    // note or laboratory history. Re-read it under the same owner fence.
+    d.addEventListener('vilda:sync-merged', function () { refreshPresentation(patientId()); });
     ['input', 'change'].forEach(function (name) { d.addEventListener(name, function () { if (active && !current(active)) clearDecrypted(); schedule(); }); });
     w.addEventListener('pageshow', requestRead);
     // The native APIs have no generic account-change subscription. This small

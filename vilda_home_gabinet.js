@@ -141,7 +141,9 @@
       caption.innerHTML = icon(action) + '<span>' + actionLabel + '</span>';
     }
     const busy = !!status.busy || selecting;
-    button.disabled = busy;
+    const reason = draft && w.VildaHomeEncounter.manualSaveReason?.(target);
+    button.disabled = busy || Boolean(reason);
+    button.title = reason || '';
     const edit = header.querySelector('[data-edit-visit]');
     const canEdit = readOnly && !!status.snapshotId;
     if (displayedVisit && (displayedVisit.patientId !== target || displayedVisit.visitId !== status.visitId ||
@@ -962,6 +964,9 @@
   ['vilda:auth-boot-settled','vilda:auth-hidden','vilda:session-changed','vilda:auth-loaded','vildaProAccessChanged',
     'vilda:main-session-restored','vilda:initial-main-session-restore-settled','vilda:intake-restore-readiness','vilda:data-applied','vilda:home-patient-inline-ready',
     'vilda:home-encounter-changed','vilda:user-state-cleared','vilda:patient-profile-presentation-ready'].forEach(name => d.addEventListener(name, schedule));
+  ['input','change','vilda:puberty-assessment-changed'].forEach(name => d.addEventListener(name, () => {
+    if (target && w.VildaHomeEncounter.state(target).mode === 'new') schedule();
+  }));
   w.addEventListener('vilda:user-state-cleared', schedule);
   w.addEventListener('pageshow', schedule);
   w.addEventListener('pagehide', () => { dismissHistory(); clearRegistration(true); if (main) setScreen(null); sequence++; selecting = false; detach(true); if (picker) destroyPicker(); });

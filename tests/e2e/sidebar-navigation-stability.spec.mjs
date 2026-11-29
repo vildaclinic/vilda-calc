@@ -113,6 +113,8 @@ async function installPaintProbe(page) {
           if (!documents.has(doc)) documents.set(doc, nextDocument++);
           result.owner = { title: frame.title, document: documents.get(doc), href: win.location.href, scope: scope(win),
             readyState: doc.readyState, patientId: win.sessionStorage.getItem('vildaCurrentPatientId'),
+            workspace: doc.querySelector('[data-vhome-screen]')?.dataset.vhomeScreen ?? null,
+            nativeClearVisible: Boolean(doc.querySelector('#clearAllDataBtn')?.getClientRects().length),
             cachedStatus: win.VildaSaveStatusIndicator?.getState?.() ?? null,
             indicatorReady: win.VildaSaveStatusIndicator?.isReadyForSharedReference?.() ?? false,
             mainPending: win.VildaDataImportExport?.isMainSessionRestorePending?.() ?? true,

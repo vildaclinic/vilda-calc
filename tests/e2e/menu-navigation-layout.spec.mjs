@@ -259,6 +259,12 @@ test('shell: Zapisz zapisuje aktywny DocPro, Karta i Baza zachowują pacjenta, a
   await expect(docpro.locator('#weight')).toHaveValue('47.2');
   expect(await docpro.evaluate(() => window.__menuNavigationSource)).toBe('fictional-docpro-document');
 
+  // The gateway keeps the directory above a clinical tool while its restore or
+  // a save is still pending. This case exercises the settled saved form.
+  await expect.poll(() => docpro.evaluate(() => {
+    const decision = window.VildaSaveStatusIndicator.getCurrentDecision();
+    return { ready: decision.ready, state: decision.state };
+  })).toEqual({ ready: true, state: 'saved' });
   await menu.locator('#patientsListBtnSidebar').click();
   await expect(page).toHaveURL(/#\/start$/);
   const list = created.frame.locator('#vilda-auth-ui-root');
