@@ -168,6 +168,13 @@ test('powłoka: zapisany fikcyjny pacjent, Nowy pomiar, 956/844/1080 px i wszyst
   await expectSameInputNodes(start);
 
   // Actual parent-mounted fullscreen dialog still covers the phone and returns focus.
+  await expect.poll(() => start.evaluate(() => {
+    const chart = window.VildaCentileLivePanel.getState();
+    if (chart.status === 'ready') return 'ready';
+    return {status: chart.status, tabs: window.VildaSummaryTabs.getState(),
+      eligibility: window.VildaCentileLiveData.getEligibility(), route: window.parent.VildaShell.getCurrentRoute(),
+      choice: sessionStorage.getItem('vildaLoadChoiceV1'), width: innerWidth};
+  }), {timeout: 12_000}).toBe('ready');
   const expand = start.locator('.vilda-centile-live-expand');
   await expand.click();
   const dialog = page.locator('.vilda-centile-live-dialog');
