@@ -32,6 +32,11 @@ class HTTP(http.server.ThreadingHTTPServer):
     request_queue_size = 64
     daemon_threads = True
 
+    def handle_error(self, request, address):
+        import sys
+        if not isinstance(sys.exc_info()[1], (ConnectionResetError, BrokenPipeError)):
+            super().handle_error(request, address)
+
 class Origin:
     def __init__(self, root):
         self.root = root
@@ -74,6 +79,8 @@ class Origin:
                     self.end_headers()
                     self.wfile.write(page)
                     return
+                if "If-Modified-Since" in self.headers:
+                    del self.headers["If-Modified-Since"]
                 self.directory = str(origin.root)
                 super().do_GET()
         self.site = HTTP(("127.0.0.1", self.port), Files)
@@ -219,6 +226,84 @@ def update(driver, origin, old, new):
     driver.click("#sw-update-banner #sw-refresh")
     attest(driver,"Po przyjęciu aktualizacji",new)
 
+DETAIL = """()=>{const f=document.querySelector('iframe.app-pane[title="Start"]'),w=f?.contentWindow,d=w?.document;
+  if(!d)return {state:document.readyState};const el=s=>{const x=d.querySelector(s);if(!x)return null;
+   const r=x.getBoundingClientRect();return {hide:x.hidden,size:[r.width,r.height],display:w.getComputedStyle(x).display};};
+  return {viewport:[innerWidth,innerHeight],frame:[f.hidden,f.getBoundingClientRect().width,f.getBoundingClientRect().height],
+    doc:[document.visibilityState,d.visibilityState,document.readyState,d.readyState,w.performance.timeOrigin],screen:d.querySelector('[data-vhome-screen]')?.dataset.vhomeScreen,
+    root:el('#vhomeGabinet'),landing:el('#vhomeGabinetStart'),office:el('#vhomeGabinetStart [data-entry="office"]'),selected:w.sessionStorage.getItem('vildaCurrentPatientId'),
+    app:[!!w.VildaHomeGabinetStart,!!w.VildaHomeEncounter,!!w.VildaHomeGabinet,w.VildaHomeGabinet?.isAvailable(),!!w.VildaProAccess?.hasAccess(),w.VildaProAccess?.getSnapshot()?.plan],
+    scripts:[...d.scripts].map(s=>s.getAttribute('src')).filter(s=>s?.includes('vilda_home_gabinet')).slice(0,15),
+    errors:w.__safariProbeErrors??null};}"""
+ERRORS = """()=>{const w=document.querySelector('iframe.app-pane[title="Start"]')?.contentWindow;
+ if(!w||w.__safariProbeErrors)return;w.__safariProbeErrors=[];w.addEventListener('error',e=>w.__safariProbeErrors.push(String(e.message||e.type).slice(0,150)));
+ w.addEventListener('unhandledrejection',e=>w.__safariProbeErrors.push(String(e.reason).slice(0,150)));}"""
+
+def offline_tools(driver, uid, ids, baseline, fixture):
+    frame_sel = 'iframe.app-pane:not([hidden])'
+    def execute_frame(fn, *args):
+        return driver.js("args=>{const w=document.querySelector('"+frame_sel+"')?.contentWindow;return ("+fn+")(w,...args);}",list(args))
+    def visible(css):
+        return driver.js("s=>!!document.querySelector(s)?.getClientRects().length",css)
+    def frame_ready():
+        return execute_frame("(w,u)=>w?.document.readyState==='complete' && w.VildaVault?.getCurrentUser()?.userId===u && w.VildaVault?.isUnlocked() && w.VildaAuthUI?.isBootReady()",uid)
+    def click_in_frame(css):
+        node=driver.call("POST","/element",{"using":"css selector","value":frame_sel})
+        driver.call("POST","/frame",{"id":node})
+        try:
+            driver.click(css)
+        finally:
+            driver.call("POST","/frame",{"id":None})
+    def compare_here(title):
+        driver.wait(frame_ready,"sejf "+title)
+        rows=execute_frame("""async (w,ids)=>{const all=[];for(const patientId of ids){
+          const row=await w.VildaVault.getPatient(patientId);all.push({patientId,snapshots:row.snapshots.map(({snapshotId,payload})=>({snapshotId,payload}))});}return all;}""",ids)
+        assert rows==baseline, "Różnica dwóch kart z "+title
+        log("Dokument offline",{"title":title,"cards":[fingerprint(r) for r in rows]})
+    def menu():
+        desktop='aside.sidebar-v2 .sidebar-inner'
+        if visible(desktop):
+            return desktop
+        if not visible('[data-vilda-chrome-drawer]'):
+            driver.click('[data-vilda-chrome-menu-btn]')
+        driver.wait(lambda:visible('[data-vilda-chrome-drawer]'),"szuflada")
+        return '[data-vilda-chrome-drawer] .chrome-drawer-body'
+    def select(href,title):
+        root=menu()
+        link=root+' a[href="'+href+'"]'
+        if not visible(link):
+            driver.click(root+" .chrome-menu-calculators-toggle")
+        driver.click(link)
+        driver.wait(lambda:visible('iframe.app-pane[title="'+title+'"]'),"narzędzie "+title)
+        driver.wait(frame_ready,"otwarta ramka "+title)
+        assert execute_frame("w=>w.__VILDA_HOME_WORKSPACE_PREVIEW__===true && w.__VILDA_HOME_GABINET_PREVIEW__===true && w.document.querySelectorAll('script[data-vilda-home-worker]').length===1")
+    root=menu()
+    opener=root+(' #patientsListBtnSidebar' if root.startswith('aside') else ' [data-drawer-btn="patientsListBtnSidebar"]')
+    driver.click(opener)
+    driver.wait(lambda:execute_frame("w=>!!w?.document.querySelector('.vilda-patient-database')?.getClientRects().length && w.VildaSaveStatusIndicator?.getCurrentDecision().ready && !w.VildaDataImportExport.isMainSessionRestorePending() && !w.__vildaPersistRestoring"),"otwarcie bazy",90)
+    click_in_frame('.vilda-patient-database .pt-row[data-patient-id="'+ids[0]+'"] .pt-row-open')
+    def overview():
+        identified=execute_frame("""(w,id)=>!!w?.document.querySelector('#vhomePatientOverview > .vilda-auth-card')?.getClientRects().length
+            && w.sessionStorage.getItem('vildaCurrentPatientId')===id && w.document.querySelector('#vhomeGabinetHeader h1')?.textContent.includes('Antoni')""",ids[0])
+        if identified:
+            return True
+        return execute_frame("""w=>{const guard=[...w.document.querySelectorAll('[role=dialog]')].find(el=>el.getClientRects().length && /Zapisać (wpisane dane|zmiany) przed wczytaniem/.test(el.textContent));
+          if(guard){const b=[...guard.querySelectorAll('button')].find(el=>el.getClientRects().length && /^Odrzuć .*wczytaj/.test(el.innerText.trim()));if(b)b.click();}return false;}""")
+    driver.wait(overview,"otwarcie właściwej karty bez sieci",90)
+    compare_here("Karta pacjenta")
+    select("docpro.html","DocPro")
+    assert execute_frame("""w=>{const p=w.VildaProAccess,s=p.getSnapshot();p.__setTokenModeForTest(false);
+      if(s?.plan!=='pro'||!p.hasAccess())return false;w.document.dispatchEvent(new w.CustomEvent('vildaProAccessChanged',{detail:s}));return true;}""")
+    driver.wait(lambda:execute_frame("w=>!!w.document.querySelector('#professionalConfirmBtn')?.getClientRects().length"),"wejście specjalisty")
+    click_in_frame("#professionalConfirmBtn")
+    driver.wait(lambda:execute_frame("w=>!!w.document.querySelector('#height')?.getClientRects().length"),"formularz DocPro")
+    compare_here("DocPro")
+    select("kalkulator-klirens.html","Kalkulator klirensu")
+    driver.wait(lambda:execute_frame("w=>!!w.document.querySelector('#clcrActivePanel')?.getClientRects().length"),"formularz klirensu")
+    compare_here("Kalkulator klirensu")
+    select("index.html","Start")
+
+
 def measure():
     releases = {"1.1.598": os.environ["PREVIOUS_SHA"], "1.1.599": os.environ["CANDIDATE_SHA"]}
     for version, path in RELEASES.items():
@@ -240,6 +325,7 @@ def measure():
         driver.wait(lambda:clinical("ready_both", uid),"odblokowane konto w obu dokumentach",100)
     def verify(stage, version):
         ready()
+        driver.js(ERRORS)
         driver.wait(lambda:clinical("use_saved_plan", uid), "aktywny zapisany plan")
         records = clinical("read_records", uid, ids)
         assert records == baseline, "Różnica w pełnej treści wizyty przy " + stage
@@ -286,7 +372,24 @@ def measure():
         stage = "aktualizacja do PR2 przez baner"
         update(driver,origin,"1.1.598","1.1.599")
         verify("PR2 po banerze","1.1.599")
-        driver.wait(lambda:clinical("visible_office"),"widoczny start Gabinetu")
+        def office(label):
+            current_doc=driver.js("()=>document.querySelector('iframe.app-pane[title=Start]').contentWindow.performance.timeOrigin")
+            def status():
+                nonlocal current_doc
+                when=driver.js("()=>document.querySelector('iframe.app-pane[title=Start]').contentWindow.performance.timeOrigin")
+                if when!=current_doc:
+                    ready()
+                    driver.js(ERRORS)
+                    driver.wait(lambda:clinical("use_saved_plan",uid),"zapisany plan nowego dokumentu")
+                    current_doc=when
+                return clinical("visible_office")
+            try:
+                driver.wait(status,"widoczny start Gabinetu",12)
+                return True
+            except RuntimeError:
+                log("Widoczność przed "+label,driver.js(DETAIL))
+                return False
+        office_after_update=office("odłączeniem")
 
         stage = "F5 PR2 przy zamkniętym serwerze"
         origin.stop()
@@ -295,7 +398,14 @@ def measure():
         driver.refresh()
         attest(driver,"Gabinet po F5 offline","1.1.599")
         verify("PR2 po F5 offline","1.1.599")
-        assert clinical("visible_office")
+        office_after_offline=office("pracą narzędzi offline")
+        # Document the basic offline result independently of navigation.
+        extra_error=None
+        try:
+            offline_tools(driver,uid,ids,baseline,fixture)
+        except Exception as exc:
+            extra_error=exc
+            log("Szczegóły trasy Start–Karta–DocPro–Klirens",str(exc))
         assert count==origin.sent
 
         stage = "powrót do PR1 przez baner"
@@ -329,9 +439,13 @@ def measure():
             verify("PR1 po ponownym otwarciu i wycofaniu","1.1.598")
         else:
             log("Zimny start w tym samym profilu przez SafariDriver","Oddzielne sesje nie zachowują obu znaczników. Zwykły profil Safari wymaga oddzielnego pomiaru.")
+        if not office_after_update or not office_after_offline:
+            raise AssertionError(f"Widoczny Gabinet po aktualizacji: {office_after_update}, po F5 offline: {office_after_offline}")
+        if extra_error:
+            raise extra_error
     except Exception:
         log("Błąd etapu",stage)
-        for label, operation in [("Stan wydania",lambda:driver.js(STATE)),("Stan konta",lambda:clinical("startup_state")),("Bieżący dokument",lambda:driver.js("()=>({url:location.href,title:document.title,frame:document.querySelector('iframe.app-pane[title=Start]')?.getAttribute('src')})"))]:
+        for label, operation in [("Prezentacja Gabinetu",lambda:driver.js(DETAIL)),("Stan wydania",lambda:driver.js(STATE)),("Stan konta",lambda:clinical("startup_state")),("Bieżący dokument",lambda:driver.js("()=>({url:location.href,title:document.title,frame:document.querySelector('iframe.app-pane[title=Start]')?.getAttribute('src')})"))]:
             with contextlib.suppress(Exception):
                 log(label, operation())
         raise
