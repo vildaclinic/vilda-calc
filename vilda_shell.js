@@ -1241,10 +1241,10 @@ function Sn_homePatient(kind,id,options,ownSaveCurrent){
       var win=mt(),pane=win&&Sw_capture(win),scope=win&&Sp_account(win);
       if(win&&scope&&scope.userId!==owner.userId){finish(false);return}
       var screen=win&&win.document.querySelector("[data-vhome-screen]");
-      // Reactivation restores the warm frame asynchronously. Opening a patient
-      // during that restore can mistake an existing visit for a new selection.
+      // Restoring a warm frame may unwind its previous dialog history. Open
+      // the directory only after that restore, just as for the selected chart.
       if(!pane||!scope||typeof win.VildaHomeGabinet?.openPatient!=="function"||!screen||
-        kind!=="list"&&(win.__vildaPersistRestoring||win.VildaDataImportExport?.isMainSessionRestorePending?.())){wait();return}
+        win.__vildaPersistRestoring||win.VildaDataImportExport?.isMainSessionRestorePending?.()){wait();return}
       var isCurrent=function(){return current()&&Sw_current(pane,win)&&Sp_sameAccount(win,scope)};
       if(!isCurrent()){finish(false);return}
       if(kind==="list"){
