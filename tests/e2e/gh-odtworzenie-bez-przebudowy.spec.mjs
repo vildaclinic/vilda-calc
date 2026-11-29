@@ -47,7 +47,14 @@ async function policzPacjentke(page) {
   }));
   const id = await wczytajHistorieGh(page, {
     lastName: 'Probna', firstName: 'Celina', age: 12, ageMonths: 0, sex: 'F', height: 140.5, weight: 33.5,
-  }, measurements, PUNKTY_GH);
+  }, measurements, []);
+  // Najpierw istnieje historia ręczna, dopiero później monitor dopisuje punkty.
+  // Odtworzenie obu list naraz już porządkuje je według wieku i omija regresję.
+  await page.evaluate(punkty => {
+    window.VildaPersistence.writeModuleJSON('GH_THERAPY_POINTS', punkty, {force: true});
+    window.ghTherapyPoints = punkty;
+    window.importTherapyPointsToAdvancedGrowth();
+  }, PUNKTY_GH);
   await expect(page.locator('#advMeasurements .measure-row[data-gh-id]')).toHaveCount(PUNKTY_GH.length);
   return id;
 }
