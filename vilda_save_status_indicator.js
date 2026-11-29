@@ -435,29 +435,16 @@ function statusMeasurementKey(row){
 }
 function normalizeStatusInputs(value){
   var core=value&&value.core,intake=core&&core.intake;
-  if(!core)return;
+  if(!intake||typeof intake!=="object")return;
+  delete intake.estKcalPerDay;
+  if(!Array.isArray(intake.history))return;
   var mirrors=new Set(),user=core.user||{},years=statusNumber(user.age),months=statusNumber(user.ageMonths);
   var current=years===null?null:statusMeasurementKey({ageMonths:years*12+(months===null?0:months),height:user.height,weight:user.weight});
   if(current!==null)mirrors.add(current);
   [core.advanced,core.growthBasic].forEach(function(section){
     var rows=section&&section.data&&section.data.measurements;
-    if(!Array.isArray(rows))return;
-    rows.forEach(function(row){var key=statusMeasurementKey(row);if(key!==null)mirrors.add(key)});
-    // The native save omits the current point from both growth histories. The
-    // live form may still display its mirror after returning from another pane.
-    // Compare only an exact, fully measured copy without additional row data.
-    if(current!==null)section.data.measurements=rows.filter(function(row){
-      if(!row||row.height!==user.height||row.weight!==user.weight||
-        !Number.isFinite(row.height)||!Number.isFinite(row.weight)||row.height<=0||row.weight<=0||
-        statusMeasurementKey(row)!==current)return true;
-      if(row.ageMonths!==undefined&&!Number.isFinite(row.ageMonths)||
-        row.ageYears!==undefined&&(!Number.isFinite(row.ageYears)||Math.round(row.ageYears*12)!==years*12+(months||0)))return true;
-      return Object.keys(row).some(function(key){return !["ageMonths","ageYears","height","weight"].includes(key)});
-    });
+    if(Array.isArray(rows))rows.forEach(function(row){var key=statusMeasurementKey(row);if(key!==null)mirrors.add(key)});
   });
-  if(!intake||typeof intake!=="object")return;
-  delete intake.estKcalPerDay;
-  if(!Array.isArray(intake.history))return;
   intake.history=intake.history.filter(function(row){
     var key=statusMeasurementKey(row);
     if(key===null||!mirrors.has(key))return true;
@@ -494,12 +481,23 @@ function normalizeStatusAutomaticDiet(value){
 // collectAdvancedMeasurements/basic history dokładają pozycję w DOM.
 // Pomijamy wyłącznie indeks liczbowy dokładnie zgodny z pozycją w tablicy.
 function normalizeStatusMeasurementUi(value){
-  var core=value&&value.core;
+  var core=value&&value.core,user=core&&core.user||{};
+  var age=Number.isFinite(user.age)&&(user.ageMonths==null||Number.isFinite(user.ageMonths))?user.age*12+(user.ageMonths||0):null;
+  var hasCurrent=age!==null&&Number.isFinite(user.height)&&user.height>0&&Number.isFinite(user.weight)&&user.weight>0;
   [core&&core.advanced,core&&core.growthBasic].forEach(function(section){
     var rows=section&&section.data&&section.data.measurements;
     if(!Array.isArray(rows))return;
-    rows.forEach(function(row,index){
-      if(row&&typeof row==="object"&&!Array.isArray(row)&&typeof row.domIndex==="number"&&row.domIndex===index)delete row.domIndex;
+    section.data.measurements=rows.filter(function(row,index){
+      if(!row||typeof row!=="object"||Array.isArray(row))return true;
+      if(row.domIndex===index)delete row.domIndex;
+      // The native save omits the current point from both growth histories.
+      // Keep any independent measurement or meaningful annotation in the fingerprint.
+      if(!hasCurrent||row.height!==user.height||row.weight!==user.weight||row.ageMonths!=null&&!Number.isFinite(row.ageMonths))return true;
+      var months=Number.isFinite(row.ageMonths)?row.ageMonths:Number.isFinite(row.ageYears)?Math.round(row.ageYears*12):null;
+      if(months!==age||row.ageYears!=null&&(!Number.isFinite(row.ageYears)||Math.round(row.ageYears*12)!==age))return true;
+      return Object.keys(row).some(function(key){
+        return !["ageMonths","ageYears","height","weight"].includes(key)&&M(row[key])!==undefined;
+      });
     });
   });
 }
