@@ -131,7 +131,12 @@ test('powłoka: zapisany fikcyjny pacjent, Nowy pomiar, 956/844/1080 px i wszyst
   for (const [width, height] of [[956, 440], [844, 390], [1080, 480]]) {
     await emulatePhone(page, { width, height });
     await assertLandscapeGeometry(page, start, width, height);
-    await expect.poll(() => start.evaluate(() => window.VildaCentileLivePanel?.getState()), { timeout: 30_000 }).toMatchObject({ eligible: true, status: 'ready', patientId: ids.a });
+    // The dedicated chart occupies the second column. At 844 px the current
+    // workspace stacks the form and retains its eligible source for the next rotation.
+    const compact = (await layoutGeometry(page, start)).content.compactWorkspace;
+    await expect.poll(() => start.evaluate(() => window.VildaCentileLiveData.getEligibility().status)).toBe('eligible');
+    const expectedChart = compact ? {status: 'hidden', patientId: null} : {eligible: true, status: 'ready', patientId: ids.a};
+    await expect.poll(() => start.evaluate(() => window.VildaCentileLivePanel.getState()), { timeout: 30_000, message: 'Siatka po obrocie, ' + width + ' px' }).toMatchObject(expectedChart);
     await expectLandscape(docpro, true);
     await expectSameInputNodes(start);
     expect(await clinicalFingerprint(start, ids.a), 'sam układ nie zmienia pól, historii sejfu, adnotacji ani stanu zapisu').toEqual(before);

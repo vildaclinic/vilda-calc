@@ -1,4 +1,4 @@
-import { navigateResetForm } from '../support/lab-session-reset.mjs';
+import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { expect, test } from '@playwright/test';
 import { createFictionalVault, loadPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 
@@ -24,7 +24,12 @@ const sesjaWspolna = (owner) => owner.evaluate(() => {
 const pola = (owner) => owner.evaluate(() => Object.fromEntries(['age', 'ageMonths', 'weight', 'height'].map((id) => [id, document.getElementById(id).value])));
 
 async function przelicznik(page, shell) {
-  if (shell) await navigateResetForm(page, 'Jednostki lab.', 'lab');
+  if (shell) {
+    const menu = await visibleChromeMenu(page);
+    await menu.getByRole('link', {name: 'Jednostki lab.', exact: true}).click();
+    // The shell confirms the encrypted new-visit snapshot while Start still owns the writer.
+    await expect(page).toHaveURL(/\/app\.html#\/lab$/u, {timeout: 30_000});
+  }
   else await page.goto('/przelicznik-jednostek.html', { waitUntil: 'load' });
   const lab = shell ? await shellFrame(page, 'Jednostki laboratoryjne') : page;
   await lab.waitForLoadState('load');
