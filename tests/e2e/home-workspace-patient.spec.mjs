@@ -1094,3 +1094,55 @@ test('home patient: APP desktop card heights follow the real device viewport whi
   expect(await records(frame, id)).toEqual(before.records);
   expect(await clinical(frame)).toEqual(before.clinical);
 });
+
+for (const shell of [false, true]) {
+  test('WebKit measurement: one native care tab click during a real read ' + (shell ? 'in shell' : 'standalone'), async ({page}) => {
+    const {frame, id, ids} = await setup(page, {shell});
+    const title = 'Fikcyjny plan przy zmianie szerokości';
+    const other = 'Fikcyjny plan drugiej pacjentki';
+    await frame.evaluate(async ({id, otherId, title, other}) => {
+      for (const [patientId, label] of [[id,title],[otherId,other]]) {
+        const result=await window.VildaVault.mutateCarePlan({patientId,operationId:crypto.randomUUID(),action:'create',title:label});
+        if (!result.saved) throw new Error('Plan fixture not saved');
+      }
+    }, {id, otherId:ids.b,title,other});
+    await expect(frame.locator(HEADER)).toBeVisible();
+    expect(await frame.evaluate(()=>window.__VILDA_HOME_GABINET_PREVIEW__ && window.VildaHomeGabinet.isAvailable())).toBeTruthy();
+    await page.setViewportSize({width:1025,height:1000});
+    await selectNativeTab(frame,'lab');
+    const before=[await records(frame,id),await records(frame,ids.b)];
+    await frame.evaluate(() => {
+      const vault=window.VildaVault, list=vault.listCarePlans;
+      let release;
+      const gate = new Promise(resolve=>{release=resolve});
+      window.__finishPlanRead = release;
+      window.__planHits=[];
+      vault.listCarePlans = async function(...args) {
+        window.__waitingPlanRead=true;
+        const result = await list.apply(this,args);
+        await gate;return result;
+      };
+      document.addEventListener('click',event=>{
+        if (event.isTrusted)window.__planHits.push(event.target.closest('[data-tab]')?.dataset.tab||event.target.tagName);
+      },true);
+      window.VildaHomePatient.refresh();
+    });
+    await frame.waitForFunction(()=>window.__waitingPlanRead);
+    await page.setViewportSize({width:1024,height:1000});
+    const native=frame.locator(NATIVE);
+    const tab=native.locator('.vhome-b1-nav [data-tab="care"]');
+    await expect(tab).toBeVisible();
+    await tab.click();
+    const selected=async()=>({selected:await tab.getAttribute('aria-selected'),hits:await frame.evaluate(()=>window.__planHits)});
+    console.log('CARE-CLICK',shell,JSON.stringify(await selected()));
+    await expect(tab).toHaveAttribute('aria-selected','true');
+    await frame.evaluate(()=>window.__finishPlanRead());
+    const panel=native.locator('.vilda-patient-tab-content[data-tab="care"]');
+    await expect(panel).toBeVisible();
+    await expect(panel).toContainText(title);
+    await expect(panel).not.toContainText(other);
+    expect((await selected()).hits.filter(key=>key==='care')).toHaveLength(1);
+    expect(await frame.evaluate(()=>sessionStorage.getItem('vildaCurrentPatientId'))).toBe(id);
+    expect([await records(frame,id),await records(frame,ids.b)]).toEqual(before);
+  });
+}
