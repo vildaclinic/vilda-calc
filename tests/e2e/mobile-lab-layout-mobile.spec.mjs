@@ -173,8 +173,11 @@ for (const width of [390, 320]) {
       return document.scrollingElement;
     });
     const tableRange = await scrollRoot.evaluate(root => root.scrollHeight - root.clientHeight);
+    const footerArrow = frame.locator('footer.site-footer [data-vilda-footer-scroll-top]');
+    const tableArrowHidden = await footerArrow.evaluate(button => button.hidden);
     await charts.tap();
     await painted(page, frame);
+    const chartArrowHidden = await footerArrow.evaluate(button => button.hidden);
     const chartRange = await scrollRoot.evaluate((root, tableRange) => {
       const range = root.scrollHeight - root.clientHeight;
       root.scrollTo({ top: tableRange + Math.min(20, (range - tableRange) / 2), behavior: 'instant' });
@@ -185,8 +188,32 @@ for (const width of [390, 320]) {
       { message: 'the chart is scrolled beyond the natural table range' }).toBeGreaterThan(tableRange + 1);
     await painted(page, frame);
     const position = await controlViewport(toolbar);
+    // Próba pomiarowa: ta sama późna kolejność pracy prawdziwej powłoki co w trace WebKit.
+    await page.evaluate(() => {
+      const header = window.VildaHeaderLayout;
+      header.refreshNow();
+      const raf = window.requestAnimationFrame.bind(window), cancel = window.cancelAnimationFrame.bind(window);
+      const pending = new Map();
+      let count = 0;
+      window.requestAnimationFrame = callback => {
+        if (callback.name !== 'update') return raf(callback);
+        const id = raf(() => {});
+        pending.set(id, callback); count++;
+        return id;
+      };
+      window.cancelAnimationFrame = id => { pending.delete(id); cancel(id); };
+      window.__releaseMeasuredHeader = () => {
+        window.requestAnimationFrame = raf; window.cancelAnimationFrame = cancel;
+        for (const callback of pending.values()) raf(callback);
+        return count;
+      };
+      header.refresh();
+    });
     await tapVisibleTab(page, table);
     await expect(table).toHaveAttribute('aria-pressed', 'true');
+    await painted(page, frame);
+    expect(await page.evaluate(() => window.__releaseMeasuredHeader())).toBeGreaterThan(0);
+    await expect(footerArrow).toHaveJSProperty('hidden', tableArrowHidden);
     await painted(page, frame);
     const finalViewport = await controlViewport(toolbar);
     expect(finalViewport, 'toolbar geometry and the complete ancestor scroll chain').toMatchObject({ scrolls: position.scrolls });
@@ -197,6 +224,7 @@ for (const width of [390, 320]) {
     }), 'the scroll reserve does not become a gap before the footer').toBeLessThanOrEqual(48);
     await tapVisibleTab(page, charts);
     await expect(charts).toHaveAttribute('aria-pressed', 'true');
+    await expect(footerArrow).toHaveJSProperty('hidden', chartArrowHidden);
     await painted(page, frame);
     expectSameViewport(position, await controlViewport(toolbar));
     expect(await notes()).toBe(before);
