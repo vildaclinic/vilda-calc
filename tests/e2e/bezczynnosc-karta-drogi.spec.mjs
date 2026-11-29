@@ -85,7 +85,11 @@ for (const reason of ['manual', 'user']) {
   test(`blokada (${reason}) zaczęta w panelu Start: przewinięcie tego panelu przed przeładowaniem powłoki nie przedłuża sesji karty`, async ({ page, context }) => {
     const { start, patientId } = await openShellWithPatient(page);
     await page.evaluate(() => window.VildaShell.navigate('start'));
-    // Panel przewinięty w dół, jak przy pracy z dłuższym formularzem.
+    await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
+    await page.setViewportSize({ width: 1280, height: 640 });
+    await expect(start.locator('#vhomeGabinetHeader').getByRole('tab', { name: 'Analiza', exact: true })).toHaveAttribute('aria-selected', 'true');
+    // Poczekaj na wymiary widocznego formularza po przejściu z panelu badań.
+    await start.waitForFunction(() => document.scrollingElement.scrollHeight > innerHeight + 200);
     await start.evaluate(() => window.scrollTo(0, 200));
     await expect.poll(() => start.evaluate(() => window.scrollY)).toBeGreaterThan(0);
     // Powłoka sama nie miała wejścia dłużej, niż sejf odświeża zapis sesji karty (60 s).

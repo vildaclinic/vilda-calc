@@ -130,7 +130,7 @@ test('care plans cold offline: native plan, narrative result and future step per
     await expect(notes.locator('[data-note-id]')).toHaveCount(0);
     await expect(notes.locator('.vilda-patient-empty-msg')).toContainText('Brak notatek dla tego pacjenta.');
 
-    await patient.getByRole('button', { name: 'Badania', exact: true }).click();
+    await patient.getByRole('tab', { name: 'Badania', exact: true }).click();
     const lab = patient.locator('.vilda-patient-lab-section');
     const labEntry = lab.locator(`[data-note-id="${result.id}"]`);
     await expect(labEntry).toBeVisible();

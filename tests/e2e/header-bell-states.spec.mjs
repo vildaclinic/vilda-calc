@@ -1,12 +1,11 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../support/test-czas.mjs';
 import { createFictionalVault } from '../support/centile-live-fixture.mjs';
 import { expectBell } from '../support/header-layout-fixture.mjs';
 
-test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
+test.use({ chwila: '2026-10-29T10:00:00+01:00', serviceWorkers: 'block', reducedMotion: 'reduce' });
 test.setTimeout(150_000);
 
 for (const shell of [false, true]) test(`${shell ? 'shell' : 'standalone'}: neutral bell uses badges and accessible status without changing size`, async ({ page }) => {
-  await page.clock.setFixedTime(new Date('2026-10-29T10:00:00+01:00'));
   const created = await createFictionalVault(page, {shell, waitForAccountReadyBeforeReload:true});
   await expect(created.frame.locator('#vhomeGabinetStart [data-entry="office"]')).toBeVisible();
   await page.evaluate(() => document.fonts.ready);

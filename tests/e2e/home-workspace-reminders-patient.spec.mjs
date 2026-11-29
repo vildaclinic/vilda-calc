@@ -167,8 +167,18 @@ test('selected patient: future matters, history, plans and new reminders stay sc
   await overview.getByRole('tab', { name: 'Przypomnienia', exact: true }).click();
   await open(page, card);
   const localQuery = dialog.getByRole('searchbox', { name: 'Szukaj przypomnienia', exact: true });
-  await localQuery.fill('Fikcyjna A zaległa kontrola');
+  // Local search belongs to History. Active matters are grouped by due date.
+  const historyTab = dialog.getByRole('tab', { name: 'Historia', exact: true });
+  const pendingTab = dialog.getByRole('tab', { name: 'Do wykonania', exact: true });
+  await historyTab.click();
+  await localQuery.fill('Fikcyjna A wykonana sprawa');
   await expect(dialog.locator('.vhome-reminders-full-entry')).toHaveCount(1);
+  await expect(dialog.locator(`[data-note-id="${notes.aDone}"]`)).toBeVisible();
+  await localQuery.fill('Fikcyjna B');
+  await expect(dialog.locator('.vhome-reminders-full-entry')).toHaveCount(0);
+  await localQuery.fill('');
+  await pendingTab.click();
+  await expect(dialog.locator('.vhome-reminders-full-entry')).toHaveCount(4);
   const beforeEdit = await stored(frame, notes.aPast);
   await chooseReminderAction(dialog, notes.aPast, 'Edytuj treść przypomnienia');
   await expect(dialog).toHaveCount(0);
@@ -177,11 +187,12 @@ test('selected patient: future matters, history, plans and new reminders stay sc
   expect(await editor.locator('input').evaluateAll(nodes => nodes.map(node => node.value))).toContain('Fikcyjna A zaległa kontrola');
   await editor.getByRole('button', { name: 'Anuluj', exact: true }).click();
   await expect(editor).toBeHidden(); await expect(dialog).toBeVisible();
-  await expect(localQuery).toHaveValue('Fikcyjna A zaległa kontrola');
-  await expect(dialog.locator('.vhome-reminders-full-entry')).toHaveCount(1);
+  await expect(pendingTab).toHaveAttribute('aria-selected', 'true');
+  await expect(dialog.locator(`[data-note-id="${notes.aPast}"]`)).toHaveAttribute('aria-current', 'true');
+  await expect(dialog.locator('.vhome-reminders-full-entry')).toHaveCount(4);
   await expect(dialog.locator(`[data-note-id="${notes.bPast}"]`)).toHaveCount(0);
   expect(await stored(frame, notes.aPast)).toEqual(beforeEdit);
-  await localQuery.fill(''); await expect(dialog.locator('.vhome-reminders-full-entry')).toHaveCount(4);
+  await expect(localQuery).toBeHidden();
   await dialog.getByRole('button', { name: 'Dodaj przypomnienie', exact: true }).click();
   await expect(dialog.locator('.vb22-patient-selected')).toContainText('Fikcyjny Antoni');
   await expect(dialog.locator(`.vb22-patient-option[data-patient-id="${ids.b}"]`)).toHaveCount(0);
@@ -324,9 +335,9 @@ test('selected patient: late history, PRO revocation and lock dispose old patien
   await frame.evaluate(() => window.VildaProAccess.setPlan('free'));
   await expect(page.locator(OUTCOME)).toHaveCount(0); await expect(dialog).toHaveCount(0); await expect(card).toBeHidden();
   await frame.evaluate(() => window.VildaProAccess.setPlan('pro', '2099-12-31T23:59:59.000Z'));
-  const overview = frame.locator('#vhomePatientOverview');
-  await expect(frame.locator('#vhomeGabinetHeader')).toContainText('Beata');
-  await overview.getByRole('tab', {name:'Przypomnienia', exact:true}).click();
+  await expect(frame.locator('#vhomeGabinetStart [data-entry="office"]')).toBeVisible();
+  await openPatientReminders(frame, ids.b);
+  await expect(frame.locator('#vhomeGabinetHeader h1')).toContainText('Beata');
   await expect(card).toBeVisible(); dialog = await open(page, card);
   await chooseReminderAction(dialog, notes.bPast, 'Oznacz jako wykonane');
   await expect(page.locator(OUTCOME)).toBeVisible();
