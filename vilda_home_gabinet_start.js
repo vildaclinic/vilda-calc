@@ -103,6 +103,51 @@
       '<div class="vgs-output" tabindex="-1" hidden></div></div><div class="vgs-dialog-footer"><button type="button" data-dismiss>Zamknij</button><button class="vgs-primary" type="submit">Oblicz</button></div></form>';
   }
 
+  function fitQuickViewport(dialog) {
+    const frame = w.frameElement;
+    const host = frame ? w.parent : w;
+    const viewport = host.visualViewport;
+    if (!viewport) return;
+    const body = dialog.querySelector('.vgs-dialog-body');
+    const scrollAtOpen = host.scrollY;
+    const listeners = new AbortController();
+    const options = {passive:true, signal:listeners.signal};
+    let pending = 0;
+    function fit() {
+      pending = 0;
+      if (!dialog.open || viewport.scale !== 1) return;
+      const frameTop = frame ? frame.getBoundingClientRect().top : 0;
+      // The shell header stays above the modal even when iOS pans the page to the caret.
+      const pan = frame ? host.scrollY - scrollAtOpen : 0;
+      const top = Math.max(0, viewport.offsetTop + pan, viewport.offsetTop - frameTop);
+      const bottom = Math.min(w.innerHeight, viewport.offsetTop + viewport.height - frameTop);
+      dialog.style.setProperty('--vgs-visible-top', top + 'px');
+      dialog.style.setProperty('--vgs-visible-bottom', bottom + 'px');
+      const field = dialog.getRootNode().activeElement;
+      if (!body.contains(field) || !field.matches('input, select')) return;
+      const area = body.getBoundingClientRect(), rect = field.getBoundingClientRect();
+      if (rect.top < area.top) body.scrollTop += rect.top - area.top;
+      else if (rect.bottom > area.bottom) body.scrollTop += rect.bottom - area.bottom;
+    }
+    function schedule() {
+      if (!pending) pending = w.requestAnimationFrame(fit);
+    }
+    function stop() {
+      listeners.abort();
+      w.cancelAnimationFrame(pending);
+      dialog.style.removeProperty('--vgs-visible-top');
+      dialog.style.removeProperty('--vgs-visible-bottom');
+    }
+    viewport.addEventListener('resize', schedule, options);
+    viewport.addEventListener('scroll', schedule, options);
+    if (frame) host.addEventListener('scroll', schedule, options);
+    w.addEventListener('resize', schedule, options);
+    w.addEventListener('pagehide', event => { if (!event.persisted) stop(); }, options);
+    body.addEventListener('focusin', schedule, options);
+    fit();
+    return stop;
+  }
+
   function bindQuick(dialog, current) {
     const form = dialog.querySelector('form'), fields = form.elements;
     const output = form.querySelector('.vgs-output'), message = form.querySelector('[data-message]');
@@ -147,8 +192,19 @@
         if (request === generation && dialog.open && current()) message.textContent = 'Nie udało się wczytać kalkulatora. Spróbuj ponownie.';
       }
     };
-    dialog.onclose = () => { form.reset(); update(); output.replaceChildren(); };
+    let stopViewport;
+    dialog.onclose = () => {
+      if (dialog.open) return;
+      stopViewport?.();
+      form.reset(); update(); output.replaceChildren();
+    };
     update();
+    return () => {
+      stopViewport?.();
+      dialog.showModal();
+      dialog.querySelector('.vgs-dialog-body').scrollTop = 0;
+      if (w.matchMedia('(max-width: 640px), (any-pointer: coarse)').matches) stopViewport = fitQuickViewport(dialog);
+    };
   }
 
   // The Terminarz uses these five categories for patient appointments.
@@ -598,7 +654,7 @@
     function openQuick() {
       if (!current() || dialog.open) return;
       closeSearch();
-      dialog.showModal();
+      showQuick();
     }
     async function openEntry(handler) {
       if (busy || !current()) return;
@@ -615,7 +671,7 @@
     get('[data-entry="new"]').onclick = () => openEntry(options.onNewPatient);
     get('[data-entry="rapid"]').onclick = () => openEntry(options.onRapid);
     get('[data-entry="quick"]').onclick = openQuick;
-    bindQuick(dialog,current);
+    const showQuick = bindQuick(dialog,current);
     active = {scope,vault,destroy,refresh,showView,focusSearch() {
       if (view === 'office' && current()) query.focus({preventScroll:true});
     }};

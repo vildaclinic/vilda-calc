@@ -189,6 +189,60 @@ test.describe('Szybkie obliczenie na telefonie', () => {
     await expect(quick).toBeHidden();
     await expect(entry).toBeFocused();
   });
+
+  test('przy otwartej klawiaturze zmiana pola i przesunięcie visualViewport nie przesuwają formularza', { tag: '@gabinet-webkit' }, async ({ page }) => {
+    const { frame } = await prepareGabinet(page);
+    const entry = launch(frame).locator('[data-entry="quick"]');
+    await entry.tap();
+    const dialog = frame.getByRole('dialog', { name: 'Szybkie obliczenie' });
+    const footer = dialog.locator('.vgs-dialog-footer');
+    await dialog.getByLabel('Płeć').selectOption('F');
+    const age = dialog.getByLabel('Wiek w latach');
+    await age.tap();
+    await expect(age).toBeFocused();
+    await age.fill('40');
+
+    // Przeglądarki CI nie otwierają systemowej klawiatury iOS. Zmieniamy tylko
+    // visualViewport powłoki; sama ramka, dialog, fokus i przewijanie są rzeczywiste.
+    const keyboard = offsetTop => page.evaluate(offset => {
+      const viewport = window.visualViewport;
+      Object.defineProperty(viewport, 'height', { configurable: true, value: 320 });
+      Object.defineProperty(viewport, 'offsetTop', { configurable: true, value: offset });
+      viewport.dispatchEvent(new Event('resize'));
+      viewport.dispatchEvent(new Event('scroll'));
+    }, offsetTop);
+    const geometry = () => dialog.evaluate(element => {
+      const viewport = window.parent.visualViewport;
+      const origin = window.frameElement.getBoundingClientRect().top - viewport.offsetTop;
+      const edges = node => {
+        const rect = node.getBoundingClientRect();
+        return [Math.round(origin + rect.top), Math.round(origin + rect.bottom)];
+      };
+      const bounds = [element, element.querySelector('.vgs-dialog-head'), ...element.querySelectorAll('.vgs-dialog-footer button')].map(edges);
+      const field = element.getRootNode().activeElement;
+      const [top, bottom] = edges(field);
+      const [bodyTop, bodyBottom] = edges(element.querySelector('.vgs-dialog-body'));
+      return { bounds, onScreen: bounds.every(([a, b]) => a >= 0 && b > a && b <= viewport.height),
+        field: field.name, fieldVisible: top >= bodyTop && bottom <= bodyBottom && top >= 0 && bottom <= viewport.height };
+    });
+    await keyboard(0);
+    await expect.poll(geometry).toMatchObject({ onScreen: true, field: 'years', fieldVisible: true });
+    const { bounds } = await geometry();
+    for (const [name, value] of [['months', '0'], ['mass', '65'], ['height', '172']]) {
+      const field = dialog.locator(`[name="${name}"]`);
+      await field.tap();
+      await expect(field).toBeFocused();
+      await field.fill(value);
+      if (name === 'mass') await keyboard(24);
+      await expect.poll(geometry, { message: `Całe pole ${name} nad klawiaturą, nieruchomy dialog i przyciski` })
+        .toEqual({ bounds, onScreen: true, field: name, fieldVisible: true });
+    }
+    await button(footer, 'Oblicz').tap();
+    await expect(dialog.locator('dl')).toContainText(/BMI.*22,0/);
+    await button(footer, 'Zamknij').tap();
+    await expect(dialog).toBeHidden();
+    await expect(entry).toBeFocused();
+  });
 });
 
 test('returning from rapid intake reuses the already styled launcher', async ({ page }) => {
