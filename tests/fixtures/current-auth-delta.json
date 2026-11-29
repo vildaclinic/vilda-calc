@@ -1,6 +1,6 @@
 {
   "baseSHA256": "acc666b0348ff4f405f4466aacad3f555ce2b10c47db30d5ccf424b0a9077241",
-  "integratedSHA256": "59820ffd754121f222f09ae571489770ba6d6497311dc981d2fed777b150ee95",
+  "integratedSHA256": "fe9ae11eb75a911474e191828dbc805cc21743e993aafab81ac2c676c627601d",
   "changes": [
     {
       "offset": 116773,
@@ -45,7 +45,12 @@
     {
       "offset": 580007,
       "before": "6",
-      "after": "2"
+      "after": "3"
+    },
+    {
+      "offset": 650468,
+      "before": "",
+      "after": "\n// A sync may re-read the same chart while the doctor is reading its notes.\n// Keep that DOM and focus when both the patient and all notes are identical.\n// Other tabs have independent stores and must re-read when selected.\nif(HomeInline && r?._homeInlineRender && HomeInline.selected === 'notes' && r.activeTab === 'notes' &&\n   !HomeInlineFocus && !r.carePlanId && GdOdcisk !== null && HomeInline.notesFingerprint === GdOdcisk &&\n   HomeInline.shell.firstElementChild === HomeInline.renderedCard) {\n  HomeInline.refreshOtherTabs = true;\n  return;\n}\n"
     },
     {
       "offset": 655318,
@@ -66,6 +71,11 @@
       "offset": 709470,
       "before": "",
       "after": "      if (HomeInline && HomeInline.careView === care) HomeInline.careView = null;\n"
+    },
+    {
+      "offset": 710092,
+      "before": "",
+      "after": "  HomeInline.notesFingerprint = GdOdcisk;\n  HomeInline.renderedCard = Eo;\n  HomeInline.refreshOtherTabs = false;\n"
     },
     {
       "offset": 788471,

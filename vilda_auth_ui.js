@@ -4361,7 +4361,7 @@ function Kl_przewin(cel) {
 var Kr_KATALOG = [
   { adres: "vilda_icd10_pl_data.js?v=1", jest: function () { return !!i.VildaICD10PLData; } },
   { adres: "vilda_icd10_search.js?v=1", jest: function () { return !!i.VildaICD10Search; } },
-  { adres: "vilda_icd10_picker.js?v=2", jest: function () { return !!i.VildaICD10Picker; } }
+  { adres: "vilda_icd10_picker.js?v=3", jest: function () { return !!i.VildaICD10Picker; } }
 ], Kr_sekcje = [], Kr_sejfy = typeof WeakSet == "function" ? new WeakSet() : null;
 function Kr_data(iso) {
   return /^\d{4}-\d{2}-\d{2}$/.test(iso || "") ? iso.slice(8, 10) + "." + iso.slice(5, 7) + "." + iso.slice(0, 4) : "brak daty";

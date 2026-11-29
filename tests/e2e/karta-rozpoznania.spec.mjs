@@ -57,7 +57,7 @@ test.describe('Karta pacjenta — „Rozpoznania pacjenta” w zakładce „Lecz
     expect(await zapisy(page, pid)).toEqual([]);
 
     await nowe(page);
-    expect(katalog).toEqual(['/vilda_icd10_pl_data.js?v=1', '/vilda_icd10_search.js?v=1', '/vilda_icd10_picker.js?v=2']);
+    expect(katalog).toEqual(['/vilda_icd10_pl_data.js?v=1', '/vilda_icd10_search.js?v=1', '/vilda_icd10_picker.js?v=3']);
     await expect(arkusz(page).locator('.vilda-auth-sheet-title')).toHaveText('Dodaj rozpoznanie');
     await expect(arkusz(page).locator('.vilda-kr-pacjent')).toHaveText('Fikcyjny Bez Leczenia');
     await expect(arkusz(page).locator('input[name="dateISO"]')).toHaveValue('2026-11-24');
