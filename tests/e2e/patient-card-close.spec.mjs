@@ -14,17 +14,41 @@ for (const shell of [true, false]) {
     const patientId = () => frame.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'));
     const visits = () => frame.evaluate(id => window.VildaVault.getPatientVisits(id), ids.a);
     await choosePatient(frame, 'Antoni');
+    const options = header.getByRole('button', {name:'Opcje', exact:true});
+    const optionsMenu = header.locator('#gbVisitActions');
+    const menuClose = optionsMenu.getByRole('button', {name:'Zamknij kartę pacjenta', exact:true});
+    // The name leads the identity line; closing is a quiet card action before
+    // Options, and on a phone the last Options item.
+    await expect(header.locator('.gb-person-line').getByRole('button')).toHaveCount(0);
     if (shell) {
+      await expect(header.locator('.gb-card-actions > [data-close-patient]')).toBeHidden();
+      await options.click();
+      await expect(menuClose).toBeVisible();
       const layout = await header.evaluate(node => {
-        const bounds = element => element.getBoundingClientRect();
-        const heading = bounds(node.querySelector('h1')), close = bounds(node.querySelector('[data-close-patient]'));
+        const menu = node.querySelector('#gbVisitActions'), item = node.querySelector('[data-close-patient-menu]');
+        const target = item.getBoundingClientRect();
         return {overflow: node.ownerDocument.documentElement.scrollWidth - innerWidth,
-          targetWidth: close.width, targetHeight: close.height, besideName: close.left >= heading.right};
+          targetHeight: target.height, last: menu.lastElementChild.contains(item)};
       });
       expect(layout.overflow).toBeLessThanOrEqual(1);
-      expect(layout.targetWidth).toBeGreaterThanOrEqual(44);
       expect(layout.targetHeight).toBeGreaterThanOrEqual(44);
-      expect(layout.besideName).toBe(true);
+      expect(layout.last).toBe(true);
+      await page.keyboard.press('Escape');
+      await expect(options).toBeFocused();
+    } else {
+      const quiet = header.locator('.gb-card-actions > [data-close-patient]');
+      await expect(quiet).toBeVisible();
+      expect(await quiet.evaluate(node => node === node.parentElement.firstElementChild &&
+        node.nextElementSibling.matches('.gb-visit-actions'))).toBe(true);
+      await expect(quiet).toHaveText('Zamknij kartę');
+      await expect(quiet).toHaveAccessibleName('Zamknij kartę pacjenta');
+      await expect(quiet).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+      await expect(quiet).toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)');
+      await expect(quiet).toHaveCSS('height', '44px');
+      await options.click();
+      await expect(optionsMenu.getByRole('button', {name:'Edytuj pacjenta', exact:true})).toBeVisible();
+      await expect(menuClose).toBeHidden();
+      await page.keyboard.press('Escape');
     }
     const initial = await visits();
     await header.locator('[data-start]').click();
@@ -44,13 +68,23 @@ for (const shell of [true, false]) {
     const guard = frame.getByRole('dialog', {name:'Zamknąć kartę pacjenta?'});
     await expect(guard.getByRole('button', {name:'Zapisz i zamknij',exact:true})).toBeVisible();
     await guard.getByRole('button', {name:'Wróć do wizyty',exact:true}).click();
-    if (shell) await expect(close).toBeFocused();
+    if (shell) await expect(options).toBeFocused();
     await expect(frame.locator('#vhomeVisitHistory')).toBeVisible();
     expect(await patientId()).toBe(ids.a);
     expect(await visits()).toEqual(initial);
-    await close.click();
-    if (shell) await guard.getByRole('button', {name:'Odrzuć niezapisane zmiany i zamknij',exact:true}).click();
-    else {
+    if (shell) {
+      // The menu item closes Options before asking; a cancelled close returns to Options.
+      await options.click();
+      await menuClose.click();
+      await expect(optionsMenu).toBeHidden();
+      await guard.getByRole('button', {name:'Wróć do wizyty',exact:true}).click();
+      await expect(options).toBeFocused();
+      expect(await patientId()).toBe(ids.a);
+      await options.click();
+      await menuClose.click();
+      await guard.getByRole('button', {name:'Odrzuć niezapisane zmiany i zamknij',exact:true}).click();
+    } else {
+      await close.click();
       // Fail one actual vault write. The real save, receipt and guard still run.
       const draft = () => frame.evaluate(id => {
         const encounter = window.VildaHomeEncounter.state(id);

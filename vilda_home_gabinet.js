@@ -27,7 +27,8 @@
     edit: '<path d="m14 6 4 4M4 20l4.5-1 11-11a2 2 0 0 0-3-3l-11 11L4 20z"/>',
     trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7m4-7v7"/>',
     start: '<path d="M12 5v14M5 12h14"/>', finish: '<path d="m4 12 5 5L20 6"/>',
-    chevron: '<path d="m9 5 7 7-7 7"/>', down: '<path d="m6 9 6 6 6-6"/>'
+    chevron: '<path d="m9 5 7 7-7 7"/>', down: '<path d="m6 9 6 6 6-6"/>',
+    close: '<path d="m6 6 12 12M18 6 6 18"/>'
   };
   function icon(key) {
     return '<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.65">' + paths[key] + '</svg>';
@@ -201,7 +202,7 @@
       ? (archiveDate ? 'Edytuj zapis z ' : 'Edytuj wizytę z ') + formatted : 'Edytuj wizytę';
     header.querySelector('[data-trash-visit]').hidden = status.mode !== 'edit' || !status.snapshotId;
     header.querySelector('[data-visit-actions]').disabled = busy;
-    header.querySelector('[data-close-patient]').disabled = busy;
+    for (const close of header.querySelectorAll('[data-close-patient],[data-close-patient-menu]')) close.disabled = busy;
     if (busy) setVisitMenu(false);
     const visibleTab = historyView ? 'history' : screen;
     header.querySelectorAll('[role="tab"]').forEach(tab => {
@@ -1124,18 +1125,23 @@
     root.innerHTML = '<div id="vhomeGabinetStart"></div><div id="vhomeGabinetHeader" hidden>' +
       '<div class="gb-header-top"><nav class="gb-breadcrumb" aria-label="Ścieżka nawigacji"><button type="button" data-start>' + icon('home') +
       '<span>Gabinet</span></button>' + icon('chevron') + '<span aria-current="page">Karta pacjenta</span></nav>' +
-      '<div class="gb-card-actions" role="group" aria-label="Działania karty pacjenta"><div class="gb-visit-actions">' +
+      // Closing the card is a quiet card action beside Options; on a phone it is
+      // the last Options item, so the patient's name leads the identity line.
+      '<div class="gb-card-actions" role="group" aria-label="Działania karty pacjenta">' +
+      '<button type="button" data-close-patient aria-label="Zamknij kartę pacjenta" title="Zamknij kartę pacjenta">' +
+      icon('close') + '<span>Zamknij kartę</span></button><div class="gb-visit-actions">' +
       '<button type="button" data-visit-actions aria-expanded="false" aria-controls="gbVisitActions">Opcje ' + icon('down') + '</button>' +
       '<div id="gbVisitActions" role="group" aria-label="Opcje karty pacjenta" hidden>' +
       '<button type="button" data-edit-visit hidden>' + icon('edit') + '<span>Edytuj wizytę</span></button>' +
       '<button type="button" data-trash-visit hidden>' + icon('trash') + '<span>Przenieś wizytę do kosza</span></button>' +
       '<div class="gb-patient-actions" role="group" aria-label="Kartoteka"><span class="gb-action-group-label" aria-hidden="true">Kartoteka</span>' +
       '<button type="button" data-patient-action="edit">Edytuj pacjenta</button>' +
-      '<button type="button" data-patient-action="versions">Historia wersji</button></div></div></div>' +
+      '<button type="button" data-patient-action="versions">Historia wersji</button></div>' +
+      '<div class="gb-close-actions"><button type="button" data-close-patient-menu>' + icon('close') +
+      '<span>Zamknij kartę pacjenta</span></button></div></div></div>' +
       '<button type="button" class="gb-primary" data-home-encounter><span class="gb-action-copy" data-action-caption></span>' +
       '<span class="gb-action-copy gb-action-reserve" aria-hidden="true" data-longest="Zakończ wizytę"></span></button></div></div>' +
-      '<div class="gb-person-line"><div class="gb-identity"><div class="gb-identity-title"><h1></h1><button type="button" data-close-patient aria-label="Zamknij kartę pacjenta" title="Zamknij kartę pacjenta">' +
-      '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 6 12 12M18 6 6 18"/></svg><span>Zamknij kartę pacjenta</span></button></div><div class="gb-visit-summary"><span class="gb-identity-meta" hidden></span>' +
+      '<div class="gb-person-line"><div class="gb-identity"><h1></h1><div class="gb-visit-summary"><span class="gb-identity-meta" hidden></span>' +
       '<div class="gb-visit-context" hidden><span class="gb-visit-source"><span data-state-label></span> <time></time></span>' +
       '<span class="gb-readonly-badge" hidden><span>Tylko odczyt</span></span></div></div></div>' +
       '<div class="gb-patient-nav"><div class="gb-patient-tabs" role="tablist" aria-label="Karta pacjenta"></div></div></div></div>' +
@@ -1200,6 +1206,12 @@
       if (event.key === 'Escape' && toggle.getAttribute('aria-expanded') === 'true') {
         event.preventDefault(); event.stopPropagation(); setVisitMenu(false, true);
       }
+    };
+    // The menu closes first; Options is the request's opener, so a cancelled
+    // close returns focus to a control that is still visible.
+    header.querySelector('[data-close-patient-menu]').onclick = () => {
+      setVisitMenu(false, true);
+      requestPatientClose(toggle);
     };
     d.addEventListener('pointerdown', event => { if (!visitActions.contains(event.target)) setVisitMenu(false); });
     visitActions.onfocusout = event => { if (!visitActions.contains(event.relatedTarget)) setVisitMenu(false); };

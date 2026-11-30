@@ -152,14 +152,6 @@ html:not(.vilda-workspace-trail-device) #gbEntryHeader[data-screen="office"] .gb
  * full window, just as it does on the standalone patient workspace. */
 html.vilda-embedded.vilda-form-host-desktop #vhomeGabinetHeader { --gb-shell-width: calc(100vw + var(--chrome-sidebar-width)); }
 #vhomeGabinetHeader h1 { margin: 0; color: #183f47; font-size: clamp(1.4rem,calc(var(--gb-shell-width,100vw) * .019),1.9rem); font-weight: 690; line-height: 1.15; letter-spacing: -.035em; text-align: start; }
-#vhomeGabinetHeader .gb-identity-title { display: flex; align-items: center; gap: var(--space-0-5); }
-#vhomeGabinetHeader .gb-identity-title h1 { min-width: 0; }
-#vhomeGabinetHeader [data-close-patient] {
-  flex: 0 0 auto; justify-content: center; min-height: 44px; padding-inline: var(--space-0-65);
-  border: var(--border-hairline) solid var(--gb-visit-border) !important; border-radius: var(--radius-8) !important;
-  color: var(--gb-visit-teal) !important; background: var(--bg) !important; box-shadow: none !important; font-size: .875rem;
-}
-#vhomeGabinetHeader [data-close-patient] svg { width: 18px; height: 18px; }
 #vhomeGabinetHeader .gb-visit-summary {
   display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-0-65); row-gap: .24rem;
   margin-block: .28rem .12rem; color: var(--gb-visit-muted); font-size: .9375rem; line-height: 1.35;
@@ -200,6 +192,14 @@ html.vilda-embedded.vilda-form-host-desktop #vhomeGabinetHeader { --gb-shell-wid
 #vhomeGabinetHeader .gb-action-reserve::after { content: attr(data-longest); }
 #vhomeGabinetHeader .gb-card-actions button:hover:not(:disabled) { background: #edf5f5 !important; border-color: #a6c8cc !important; }
 #vhomeGabinetHeader .gb-card-actions .gb-primary:hover:not(:disabled) { background: #006a72 !important; border-color: #006a72 !important; }
+/* Closing the card is the quietest card action: no frame, muted ink, before Options. */
+#vhomeGabinetHeader .gb-card-actions [data-close-patient] {
+  padding-inline: var(--space-0-6); border-color: transparent !important; background: transparent !important;
+  color: var(--gb-visit-muted) !important; font-weight: 600;
+}
+#vhomeGabinetHeader .gb-card-actions [data-close-patient]:hover:not(:disabled) {
+  border-color: transparent !important; background: #edf5f5 !important; color: #116971 !important;
+}
 #vhomeGabinetHeader .gb-card-actions button:disabled { opacity: .58; cursor: default; }
 #vhomeGabinetHeader .gb-patient-nav { align-self: end; min-width: 0; margin-top: 0; border-bottom: 0; }
 #vhomeGabinetHeader .gb-patient-tabs { min-width: 0; gap: var(--space-0-5); }
@@ -215,6 +215,7 @@ html.vilda-embedded.vilda-form-host-desktop #vhomeGabinetHeader { --gb-shell-wid
   display: grid; gap: .15rem; margin-top: .2rem; padding-top: .28rem; border-top: var(--border-hairline) solid #dbe7e7;
 }
 #vhomeGabinetHeader #gbVisitActions .gb-action-group-label { padding: .2rem .72rem; color: #4a666e; font-size: .875rem; font-weight: 650; }
+#vhomeGabinetHeader #gbVisitActions .gb-close-actions { display: none; }
 #vhomeGabinetHeader #gbVisitActions [data-trash-visit] { color: var(--danger-strong) !important; }
 #vhomeGabinetHeader #gbVisitActions [data-trash-visit]:hover:not(:disabled) { background: var(--danger-bg) !important; }
 #vhomeGabinetHeader .gb-patient-tabs button { min-height: 44px; justify-content: center; color: #566f75 !important; border-bottom: var(--border-pro) solid transparent !important; white-space: nowrap; }
@@ -272,9 +273,12 @@ html.vilda-embedded.vilda-form-host-desktop #vhomeGabinetHeader { --gb-shell-wid
   #vhomeGabinetHeader .gb-visit-summary { font-size: .875rem; column-gap: var(--space-0-55); }
   #vhomeGabinetHeader .gb-visit-context { column-gap: var(--space-0-4); }
 }
-@media (max-width: 900px) {
-  #vhomeGabinetHeader [data-close-patient] span { display: none; }
-  #vhomeGabinetHeader [data-close-patient] { width: 44px; padding-inline: 0; }
+/* A phone has no room for a third action beside the breadcrumb: Options carries it. */
+@media (max-width: 700px) {
+  #vhomeGabinetHeader .gb-card-actions > [data-close-patient] { display: none; }
+  #vhomeGabinetHeader #gbVisitActions .gb-close-actions {
+    display: grid; margin-top: .2rem; padding-top: .28rem; border-top: var(--border-hairline) solid #dbe7e7;
+  }
 }
 @media (max-width: 640px) {
   #gbEntryHeader { margin-bottom: var(--space-0-35); }
