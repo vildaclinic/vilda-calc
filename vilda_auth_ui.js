@@ -3225,7 +3225,12 @@ function remInlineReserved() {
 }
 function remInlineAllowed(host) {
   if (!host || host.isConnected === false || Fr()) return false;
-  return host.id !== 'remindersInline' || dl() && !remInlineReserved();
+  if (host.id !== 'remindersInline') return true;
+  // A standalone patient close lands in the office before its workspace mounts.
+  // Only the patient overview may later claim this inline reminders host.
+  if (i.__VILDA_HOME_GABINET_PREVIEW__ === true && !i.frameElement && i.location?.hash === '#gabinet'
+    && !HomeRemindersInlineEnabled(host)) return false;
+  return dl() && !remInlineReserved();
 }
 function remInvalidateInline(host) {
   if (host) remInlineState(host).sequence += 1;

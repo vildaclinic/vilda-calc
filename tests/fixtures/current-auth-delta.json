@@ -1,6 +1,6 @@
 {
   "baseSHA256": "acc666b0348ff4f405f4466aacad3f555ce2b10c47db30d5ccf424b0a9077241",
-  "integratedSHA256": "a95ce1a6e4268ba5770c9688d896f2abb6127fccb71dbc74034114cb2bf13b8e",
+  "integratedSHA256": "3601795f85c09be410ae571591a52d608aa30dfd198a13d8f9226cbe9fb632ca",
   "changes": [
     {
       "offset": 116773,
@@ -56,6 +56,11 @@
       "offset": 381626,
       "before": "i.__VILDA_HOME_GABINET_PREVIEW__ !== true",
       "after": "!homePatientRoute()"
+    },
+    {
+      "offset": 421972,
+      "before": "return host.id !== 'remindersInline' ||",
+      "after": "if (host.id !== 'remindersInline') return true;\n  // A standalone patient close lands in the office before its workspace mounts.\n  // Only the patient overview may later claim this inline reminders host.\n  if (i.__VILDA_HOME_GABINET_PREVIEW__ === true && !i.frameElement && i.location?.hash === '#gabinet'\n    && !HomeRemindersInlineEnabled(host)) return false;\n  return"
     },
     {
       "offset": 580007,
