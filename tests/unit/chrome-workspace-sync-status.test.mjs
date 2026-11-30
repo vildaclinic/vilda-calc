@@ -123,8 +123,8 @@ it('shows the checked encounter date on Start and DocPro only when the visible s
 
 it('the native status does not promise durable storage for a session-only account or a new draft',()=>{
   const indicator=readFileSync(new URL('../../vilda_save_status_indicator.js',import.meta.url),'utf8');
-  const title=indicator.slice(indicator.indexOf('function H(state){'),indicator.indexOf('function c(e){',indicator.indexOf('function H(state){')));
-  const scope={mode:'edit',snapshotId:'fictional-snapshot'};
+  const title=indicator.slice(indicator.indexOf('function getSavedVisitPresentation('),indicator.indexOf('function c(e){',indicator.indexOf('function H(state){')));
+  const scope={mode:'edit',visitId:'fictional-visit',snapshotId:'fictional-snapshot'};
   const vault={isCloudOnlyMode:()=>false,isEphemeralMode:()=>false};
   const ctx=vm.createContext({i:{SAVED:'saved'},statusPatientId:()=>'fictional-patient',l:null,
     n:{VildaVault:vault,VildaHomeEncounter:{state:()=>scope}}});
@@ -134,4 +134,7 @@ it('the native status does not promise durable storage for a session-only accoun
   vault.isCloudOnlyMode=()=>false;vault.isEphemeralMode=()=>true;expect(ctx.H('saved')).toContain('zapisane w tej sesji');
   scope.mode='new';scope.snapshotId=null;expect(ctx.H('saved')).toContain('Szkic wizyty');
   scope.mode='browse';expect(ctx.H('saved')).toBe('Bez nowych zmian');
+  scope.snapshotId='fictional-snapshot';delete vault.isEphemeralMode;
+  expect(ctx.getSavedVisitPresentation()).toEqual({draft:false,hasRecord:true,sessionOnly:null});
+  expect(ctx.H('saved')).toBe('Dane pacjenta zapisane');
 });

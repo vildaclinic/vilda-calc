@@ -300,6 +300,23 @@ describe('sidebar presentation: actual production handoff, without action author
     expect(h.view().state).toBeNull();
   });
 
+  it.each([false, true, null])('projects the original account storage on a passive route (session only: %s)', sessionOnly => {
+    const h = fixture(), source = h.panes.start;
+    const savedVisit = { sessionOnly, draft: false, hasRecord: true };
+    source.api.getSavedVisitPresentation = vi.fn(() => savedVisit);
+    source.state.ready = false; source.state.cached = 'saving';
+    let pending = true;
+    source.win.VildaDataImportExport = { isSaveUserDataPending: () => pending };
+    h.navigate('lab');
+    expect(h.view().state).toBe('saving');
+    expect(source.api.getSavedVisitPresentation).not.toHaveBeenCalled();
+    pending = false; source.state.ready = true; source.state.cached = 'saved';
+    h.ctx.Sp_sourceStatus(source.doc);
+    expect(h.view()).toMatchObject({ state: 'saved', savedVisit });
+    h.hostAccount.state.key++;
+    expect(h.view()).toBeNull();
+  });
+
   it.each(['input', 'change'])('a trusted target %s immediately retires a still-pending source Save', type => {
     const h = fixture(), source = h.panes.start;
     source.state.ready = false; source.state.cached = 'saving';

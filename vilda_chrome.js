@@ -152,10 +152,8 @@ function Ch_saveSource(context){
         caption=visit.dateCertain&&/^\d{4}-\d{2}-\d{2}$/.test(visit.date)?"Wizyta \u00B7 "+visit.date.split("-").reverse().join("."):"Wizyta \u00B7 data nieustalona";
       }
     }
-    var sessionOnly=vault?.isCloudOnlyMode?.()||vault?.isEphemeralMode?.()?true:
-      typeof vault?.isCloudOnlyMode==="function"&&typeof vault?.isEphemeralMode==="function"?false:null;
-    return {win:win,doc:doc,api:api,chip:source.chip,ready:ready,caption:caption,draft:!!(visit?.mode==="new"&&visit.visitId&&!visit.snapshotId),
-      sessionOnly:sessionOnly,hasRecord:!!(visit?.snapshotId||patient&&api.getLastSavedAtISO?.())};
+    return {win:win,doc:doc,api:api,chip:source.chip,ready:ready,caption:caption,
+      ...api.getSavedVisitPresentation?.(visit)};
   }catch{return null}
 }
 function Ch_bindSaveSource(context){
@@ -308,9 +306,12 @@ function Ch_refreshSaveState(){
   }catch{}
   var presentation=Cm_navigationPresentation();
   if(presentation&&presentation.state){state=presentation.state==="new_patient"?"new":presentation.state;title=presentation.title}
-  if(state==="saved"&&source?.draft)state="draft";
-  var locationLabel=source?.sessionOnly===true?"Zapisano w tej sesji":source?.sessionOnly===false?"Zapisano na urz\u0105dzeniu":"Zapisano";
-  if(state==="saved"&&source?.hasRecord===false)locationLabel="Bez nowych zmian";
+  // A passive or still-loading pane can display the previous form's verified
+  // outcome. The storage location belongs to the same source as that outcome.
+  var statusSource=presentation?.state?presentation.savedVisit:source;
+  if(state==="saved"&&statusSource?.draft)state="draft";
+  var locationLabel=statusSource?.sessionOnly===true?"Zapisano w tej sesji":statusSource?.sessionOnly===false?"Zapisano na urz\u0105dzeniu":"Zapisano";
+  if(state==="saved"&&statusSource?.hasRecord===false)locationLabel="Bez nowych zmian";
   var labels={draft:"Szkic wizyty",saved:locationLabel,dirty:"Niezapisane zmiany",new:"Nowy pacjent",saving:"Zapisywanie\u2026",loading:"Wczytywanie\u2026",error:"B\u0142\u0105d zapisu",hidden:"Brak danych"};
   var controls=o.querySelectorAll("[data-menu-save-status]");
   for(var index=0;index<controls.length;index++){
@@ -331,7 +332,7 @@ function Ch_refreshSaveState(){
   Cm_refreshNavigationActions(presentation);
   if(state==="hidden"&&O&&Ch_statusAnchor&&Ch_statusAnchor.hasAttribute("data-header-save-status"))te();
   if(state==="loading"&&O)te();
-  else if(O&&h?.querySelector("[data-visit-hero]"))Ch_paintVisitDetail(source,state,labels[state]);
+  else if(O&&h?.querySelector("[data-visit-hero]"))Ch_paintVisitDetail(statusSource,state,labels[state]);
   Cm_refreshClear(presentation);
 }
 function Ch_refreshMenuPro(){
