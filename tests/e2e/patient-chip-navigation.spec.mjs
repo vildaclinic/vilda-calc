@@ -1,4 +1,4 @@
-import { showResumedVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
+import { expectPatientChipStatus, expectWorkingVisit, showResumedVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { expect, test } from '@playwright/test';
 import { createFictionalVault, loadPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
@@ -40,15 +40,13 @@ async function status(owner) {
   });
 }
 
-async function expectStatus(page, owner, state, label) {
+async function expectStatus(page, owner, presentation, label) {
+  const state = presentation === 'draft' ? 'saved' : presentation;
   try {
     await expect.poll(() => status(owner), { message: label, timeout: 15_000 }).toEqual({
       state, referenceReady: true, sameData: state === 'saved',
     });
-    await expect(page.locator('#vildaPatientChip'), `${label}: chip nagłówka`)
-      .toHaveClass(new RegExp(`vilda-save-state--${state}(?:\\s|$)`));
-    await expect(page.locator('#vildaPatientChip'))
-      .toHaveAttribute('title', state === 'saved' ? /Dane pacjenta zapisane/ : /Niezapisane zmiany/);
+    await expectPatientChipStatus(page, presentation);
   } catch (error) {
     const details = await owner.evaluate(() => ({
       path: location.pathname,
@@ -88,12 +86,14 @@ for (const shell of [false, true]) {
       let owner = fixture.frame;
       await loadPatient(owner, fixture.ids.a, choice);
       await settled(owner);
-      await expectStatus(page, owner, 'saved', 'po wczytaniu');
+      const startStatus = choice === 'new' ? 'draft' : 'saved';
+      const visitId = await expectWorkingVisit(owner, fixture.ids.a, choice);
+      await expectStatus(page, owner, startStatus, 'po wczytaniu');
 
       await page.reload({ waitUntil: 'load' });
       owner = shell ? await shellFrame(page, 'Start') : page;
       await settled(owner);
-      await expectStatus(page, owner, 'saved', 'po F5');
+      await expectStatus(page, owner, startStatus, 'po F5');
 
       if (shell) {
         await page.evaluate(() => window.VildaShell.navigate('docpro'));
@@ -104,7 +104,9 @@ for (const shell of [false, true]) {
       }
       await settled(owner);
       await confirmProfessional(owner);
-      await expectStatus(page, owner, 'saved', 'na DocPro');
+      // The shell shares the active visit writer with DocPro. The standalone
+      // document displays the patient's saved chart without owning that visit.
+      await expectStatus(page, owner, shell ? startStatus : 'saved', 'na DocPro');
 
       if (shell) {
         await page.evaluate(() => window.VildaShell.navigate('start'));
@@ -114,7 +116,8 @@ for (const shell of [false, true]) {
         await page.goto('/index.html', { waitUntil: 'load' });
       }
       await settled(owner);
-      await expectStatus(page, owner, 'saved', 'po powrocie na Start');
+      await expectStatus(page, owner, startStatus, 'po powrocie na Start');
+      expect(await expectWorkingVisit(owner, fixture.ids.a, choice)).toBe(visitId);
       await noOverflow(page);
 
       // Kontrola: poprawka nie może ukrywać rzeczywistej edycji ani uznawać
@@ -136,7 +139,8 @@ for (const shell of [false, true]) {
         await showResumedVisitAnalysis(owner);
         await owner.locator('#weight').fill(originalWeight);
         await owner.locator('#weight').blur();
-        await expectStatus(page, owner, 'saved', 'po cofnięciu rzeczywistej edycji');
+        await expectStatus(page, owner, 'draft', 'po cofnięciu rzeczywistej edycji');
+        expect(await expectWorkingVisit(owner, fixture.ids.a, choice)).toBe(visitId);
       }
       // Edycja odtworzonej, dawnej wizyty rozpoczyna nowy pomiar i archiwizuje
       // poprzedni w historii. Cofnięcie samej masy nie cofa tej zmiany danych;

@@ -699,8 +699,13 @@ function Sp_presentation(){
     }
   }catch{}
   if(view.clearOnly)return clearPending?{state:null,title:"",save:null,documents:null,clear:view.clear}:null;
-  return {state:!view.statusRetired&&(!clinical||!ready||savingHandoff)?state:null,title:title,
+  var result={state:!view.statusRetired&&(!clinical||!ready||savingHandoff)?state:null,title:title,
     save:form&&!ready?view.save:null,documents:documentsPending?view.documents:null,clear:clearPending?view.clear:null};
+  if(result.state==="saved"){
+    try{result.savedVisit=view.source.win.VildaSaveStatusIndicator?.getSavedVisitPresentation?.()}catch{}
+    if(Sp_current()!==view)return null;
+  }
+  return result;
 }
 /* Menu actions follow the visible, ready form. Never retain an enabled Save
    from the previous pane while the next one is loading or is a different tool. */

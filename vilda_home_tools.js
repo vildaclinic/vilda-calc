@@ -199,7 +199,12 @@
         // native clinical link so the shell can reuse the existing Lab form.
         if (action.href && (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || control.target === '_blank')) return;
         event.preventDefault();
-        if (action.closeBefore) close(true);
+        if (action.closeBefore) {
+          // The link adds a new navigation entry. Retire this dialog in place
+          // so its queued Back cannot undo the destination in the shell.
+          if (action.href) item.handle?.retire();
+          close(true);
+        }
         action.run(() => (action.closeBefore || active === item) && owned(item));
       });
       view.actions.appendChild(control);

@@ -970,7 +970,13 @@ function homeVisitAction(writer, manual){
 }
 function saveFormAction(options){
   const visibleAction=getHomeVisitSaveAction();
-  if(visibleAction?.reason){O(Bkotw(),visibleAction.reason,options||{},{ton:"uwaga"});return null}
+  if(visibleAction?.reason){
+    const {reason}=getSaveReadiness(EXPLICIT_SAVE_READINESS);
+    if(reason==="guest"||reason==="vault-locked"){
+      O(Bkotw(),saveReadinessMessage(reason),captureSaveFeedbackOptions(options),{ton:"uwaga"});
+    }else O(Bkotw(),visibleAction.reason,options||{},{ton:"uwaga"});
+    return null;
+  }
   if(!usesHomeVisitForm())return qe(options);
   if(r.VildaHomeGabinet?.isRapidIntake?.())return r.VildaHomeGabinet.saveRapid();
   const writer=homeVisitWriter();
@@ -1039,11 +1045,15 @@ function getOwnSaveBlankAgeComparison(){
     return committed?{patientId:committed.patientId,sourcePatientId:committed.sourcePatientId,payload:committed.payload}:null;
   }catch(_){return null}
 }
-function qe(e){
+function captureSaveFeedbackOptions(e){
 const t=Object.assign({},e&&typeof e==="object"?e:{});
 // Readiness refusals use the same explicit-Save feedback as accepted saves.
 // Capturing its UI scope does not collect or mutate patient data.
 try{const feedback=r.VildaSaveFeedback;if(feedback&&typeof feedback.capture==="function")t.__vildaSaveFeedbackScope=feedback.capture()}catch{}
+return t;
+}
+function qe(e){
+const t=captureSaveFeedbackOptions(e);
 const writer=homeVisitWriter();
 const labSubmission=t.documentSubmissionCurrent&&r.VildaHomeEncounter?.ownsLabDraft?.(t.collectUserData);
 const visitAction=(usesHomeVisitForm()||labSubmission)&&homeVisitAction(writer);
@@ -1317,7 +1327,10 @@ function whenInitialMainSessionRestoreSettled(){
 }
 function initialMainSessionRestoreQueued(){return bt&&!initialMainSessionRestoreAttempted&&Gp_k(Ce)}
 function Yt(e){return e&&typeof e=="object"&&(Ce=Object.assign({},Ce,e)),Ce}function pe(e){return Object.assign({},Ce,e&&typeof e=="object"?e:{})}function xe(e){const t=e&&typeof e=="object"?e:{},a=i=>{const s=f(i);return s?(s.value??"").trim().length>0:!1},o=i=>{const s=N(E(i));return s!==null&&s>0};let n=a("name")||a("advName")||a("basicGrowthName")||a("fullName")||o("age")||o("ageMonths")||o("weight")||o("height")||o("advBoneAge")||o("advMotherHeight")||o("advFatherHeight")||a("advTesticularVolume")||a("advFamilyDelayedPuberty")||a("advGrowthExclusion");/* P-POKWITANIE-EDYCJA: typed entries are form data even without other fields. */if(!n&&r.VildaPubertyAssessmentState){const typed=r.VildaPubertyAssessmentState;n=typeof typed.hasFormData==="function"?typed.hasFormData():true;}if(!n)n=readCustomFoodRows().length>0;if(!n)try{const i=f("clcrForm");if(i&&typeof i.querySelectorAll=="function"){const s=i.querySelectorAll("input, select, textarea");for(const d of s){const p=(d.type||"").toLowerCase(),h=(d.tagName||"").toUpperCase();if(!(p==="button"||p==="submit"||p==="reset"||p==="file")){if(h==="SELECT"||p==="select-one"||p==="select-multiple"){const S=(d.value||"").trim();if(d.id==="formulaPicker"&&S!==""){n=!0;break}continue}if(p==="checkbox"||p==="radio"){if(d.checked){n=!0;break}}else if((d.value||"").trim()!==""){n=!0;break}}}}}catch(i){l("vilda_data_import_export:anyDataEntered:clcrForm",i,{source:t.source||"unknown"})}return!!n}function ke(e){const t=[],a=f("loadDataBtn"),o=f("loadDataBtnSidebar");if(a&&t.push(a),o&&t.push(o),t.length===0)return!1;t.forEach(i=>le(i));const n=xe(e);return t.forEach(i=>{i&&(n?i.disabled||(i.disabled=!0,i.setAttribute("disabled","")):(i.disabled=!1,i.removeAttribute("disabled"),i.removeAttribute("aria-disabled")))}),n}function We(e){const t=e&&typeof e=="object"?e:{},o=f("saveDataBtnSidebar");if(!o)return ke(t),!1;let n;if(r.lastLoadedData)n=!!r.hasUserModifiedAfterLoad;else{const s=N(E("age")),d=N(E("ageMonths")),p=s??(d!=null?0:null),h=N(E("weight")),S=N(E("height")),g=(E("name")||E("advName")||E("fullName")).trim().length>0;n=(pt("age")||pt("ageMonths"))&&ut(p)&&_e(h)&&_e(S)&&g}const action=getHomeVisitSaveAction();if(action)n=!action.reason;
-const intake=intakeRestoreReadiness();if(intake.pending||intake.failed)n=false;const i=[];return o&&i.push(o),i.forEach(s=>{s&&(n?(s.disabled=!1,s.removeAttribute("disabled"),s.removeAttribute("aria-disabled")):(s.disabled=!0,s.setAttribute("disabled",""),s.setAttribute("aria-disabled","true")))}),ke(t),n}function Z(){return ue()}function ge(e){try{const t=e&&e.persistence||Z();return!!(t&&typeof t.getStorage=="function"&&t.getStorage("session"))}catch(t){return l("vilda_data_import_export:hasMainSessionStorage",t),!1}}function Be(e){const t=pe(e);if(ve||t&&t.restoreInProgress||initialMainSessionRestoreQueued())return!0;try{if(r.__vildaPersistRestoring||r.__vildaLustroWpis)return!0;const a=Number(r.__vildaPersistPauseUntil||0);if(a&&Date.now()<a)return!0}catch(a){l("vilda_data_import_export:isMainSessionAutosavePaused",a)}return!1}function re(e){pendingAcceptedPatientLoad=null;restoredVisitReference=null;nativeSaveCarryWitness=null;pendingIncomingMainSessionCarry=null;pendingSynthesizedMainPlanPal=null;automaticMainSessionPalProof=null;pendingNewMeasurementBasicArchive=null;const authCancelled=!!pendingAuthMainSession;cancelPendingMainSessionRestore();try{$&&(clearTimeout($),$=null),ae&&(clearTimeout(ae),ae=null)}catch(t){l("vilda_data_import_export:clearMainSessionStorage:timers",t)}const deferSettlement=arguments[1]===true,cancelled=cancelMainSessionRestoreFinalizer()||authCancelled;let cleared=false;
+const intake=intakeRestoreReadiness(),dob=r.VildaDobAge;
+try{if(intake.pending||intake.failed||(typeof dob?.restorePending==="function"&&dob.restorePending()))n=false}
+catch{n=false}
+const i=[];return o&&i.push(o),i.forEach(s=>{s&&(n?(s.disabled=!1,s.removeAttribute("disabled"),s.removeAttribute("aria-disabled")):(s.disabled=!0,s.setAttribute("disabled",""),s.setAttribute("aria-disabled","true")))}),ke(t),n}function Z(){return ue()}function ge(e){try{const t=e&&e.persistence||Z();return!!(t&&typeof t.getStorage=="function"&&t.getStorage("session"))}catch(t){return l("vilda_data_import_export:hasMainSessionStorage",t),!1}}function Be(e){const t=pe(e);if(ve||t&&t.restoreInProgress||initialMainSessionRestoreQueued())return!0;try{if(r.__vildaPersistRestoring||r.__vildaLustroWpis)return!0;const a=Number(r.__vildaPersistPauseUntil||0);if(a&&Date.now()<a)return!0}catch(a){l("vilda_data_import_export:isMainSessionAutosavePaused",a)}return!1}function re(e){pendingAcceptedPatientLoad=null;restoredVisitReference=null;nativeSaveCarryWitness=null;pendingIncomingMainSessionCarry=null;pendingSynthesizedMainPlanPal=null;automaticMainSessionPalProof=null;pendingNewMeasurementBasicArchive=null;const authCancelled=!!pendingAuthMainSession;cancelPendingMainSessionRestore();try{$&&(clearTimeout($),$=null),ae&&(clearTimeout(ae),ae=null)}catch(t){l("vilda_data_import_export:clearMainSessionStorage:timers",t)}const deferSettlement=arguments[1]===true,cancelled=cancelMainSessionRestoreFinalizer()||authCancelled;let cleared=false;
 try{
   if(!ge(e))return false;
   const adapter=Z();

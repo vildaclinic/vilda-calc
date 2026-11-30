@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { prepareGabinet, choosePatient } from '../support/gabinet-patient-fixture.mjs';
+import { openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { fictionalPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { openMenuPatient, visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 
@@ -22,6 +23,12 @@ test('DocPro assigns a medication from notes only in an explicitly opened visit'
   }, patient);
   const snapshots = () => frame.evaluate(async id => (await VildaVault.getPatient(id)).snapshots, id);
   const before = await snapshots();
+  expect(before).toHaveLength(1);
+  const reference = {visitId, snapshotId: before[0].snapshotId, revision: 0};
+  expect(reference.snapshotId).toBeTruthy();
+  const encounter = () => frame.evaluate(id => ({
+    ...VildaHomeEncounter.state(id), patientId: sessionStorage.getItem('vildaCurrentPatientId'),
+  }), id);
   await choosePatient(frame, 'Czytelny');
   const openMonitor = async () => {
     const menu = await visibleChromeMenu(page);
@@ -41,12 +48,15 @@ test('DocPro assigns a medication from notes only in an explicitly opened visit'
     VildaDataImportExport.captureCurrentUserDataReadOnly().obesityTherapyPoints?.[0]?.drug || '');
   await expect(suggest(pane)).toBeDisabled();
   await expect(pane.locator('#obesityMonDrugSuggest').getByRole('button', {name: 'Odrzuć'})).toBeEnabled();
-  let confirmations = 0;
-  page.on('dialog', dialog => { confirmations++; return dialog.accept(); });
+  const confirmations = [];
+  page.on('dialog', dialog => {
+    confirmations.push({type: dialog.type(), message: dialog.message()});
+    return dialog.accept();
+  });
   await suggest(pane).scrollIntoViewIfNeeded();
   const bounds = await suggest(pane).boundingBox();
   await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
-  expect(confirmations).toBe(0);
+  expect(confirmations).toHaveLength(0);
   await expect(pane.locator('#obesityMonDrug')).toHaveValue('');
   expect(await capturedDrug(pane)).toBe('');
   expect(await snapshots()).toEqual(before);
@@ -56,20 +66,16 @@ test('DocPro assigns a medication from notes only in an explicitly opened visit'
   frame = await shellFrame(page);
   const header = frame.locator('#vhomeGabinetHeader');
   await expect(header).toContainText('Czytelny Fikcyjny');
-  await expect.poll(() => frame.evaluate(id => ({
-    patientId: sessionStorage.getItem('vildaCurrentPatientId'), visitId: VildaHomeEncounter.state(id).visitId,
-  }), id)).toEqual({ patientId: id, visitId });
-  await header.getByRole('tab', {name: 'Historia wizyt', exact: true}).click();
-  const history = frame.locator('#vhomeVisitHistory');
-  await history.getByRole('button', {name: 'Lista', exact: true}).click();
-  await history.locator(`.vhs-list button[data-visit-id="${visitId}"]`).click();
-  await frame.locator('#vhomeVisitDetail').getByRole('button', {name: 'Edytuj wizytę', exact: true}).click();
-  await expect.poll(() => frame.evaluate(id => VildaHomeEncounter.state(id).mode, id)).toBe('edit');
+  await expect.poll(encounter).toMatchObject({...reference, patientId: id, mode: 'browse'});
+  await openVisitAnalysis(frame, 'restore', visitId);
+  expect(await encounter()).toMatchObject({...reference, patientId: id, mode: 'edit', busy: false});
   pane = await openMonitor();
   await expect(suggest(pane)).toBeEnabled();
+  expect(await pane.evaluate(id => VildaVisitContext.capture(null, {patientId: id, readOnly: true}), id))
+    .toMatchObject({patientId: id, visitId});
   await suggest(pane).click();
   await expect(pane.locator('#obesityMonDrug')).toHaveValue('wegovy');
   expect(await capturedDrug(pane)).toContain('Wegovy');
-  expect(confirmations).toBe(1);
+  expect(confirmations).toEqual([{type: 'confirm', message: expect.stringContaining('Wegovy')}]);
   expect(await snapshots()).toEqual(before);
 });

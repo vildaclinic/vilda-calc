@@ -71,59 +71,28 @@ async function wczytaj(page, pid) {
         { detail: { patientId: id, ...operationDetail } })),
     });
   }, pid), 'przyjęte wczytanie pacjenta').toBe(true);
-  // Wczytanie przestawia pola formularza ASYNCHRONICZNIE, kaskadą z opóźnieniami (zachowanie
-  // sprzed tej zmiany). Wartości wpisane zaraz potem bywały kasowane tuż po wpisaniu i zapis
-  // nie dochodził do skutku — stąd migotanie pierwszej wersji tego testu. Czekamy więc, aż
-  // formularz się wyciszy: dwa kolejne odczyty w odstępie muszą być identyczne. Nie zakładamy
-  // przy tym, JAK się wyciszy — zerowaniem czy wypełnieniem.
-  await page.waitForFunction(() => {
-    const stan = ['age', 'ageMonths', 'weight', 'height', 'name']
-      .map((id) => { const e = document.getElementById(id); return e ? e.value : ''; })
-      .join('|');
-    const poprzedni = window.__testStanFormularza;
-    window.__testStanFormularza = stan;
-    return poprzedni === stan;
-  }, null, { polling: 400 });
+  const wybor = page.getByRole('dialog', { name: 'Co chcesz zrobić z wczytanym pacjentem' });
+  await expect(wybor).toBeVisible();
+  const przed = await zSejfu(page, pid);
+  await expect(page.locator('#saveDataBtnSidebar')).toBeDisabled();
+  expect(await page.evaluate(() => window.saveUserData()), 'formularz zakryty wyborem nie może zapisać wizyty').toBeNull();
+  expect(await zSejfu(page, pid)).toEqual(przed);
+
+  await wybor.getByRole('button', { name: 'Odtwórz zapis' }).click();
+  await expect(wybor).toBeHidden();
+  await expect(page.locator('#weight')).toHaveValue('40');
+  await expect(page.locator('#height')).toHaveValue('150');
+  await expect.poll(() => page.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().ready)).toBe(true);
+  expect(await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(pid);
 }
 
-/* Zapis z formularza głównego, doprowadzony do skutku.
-
-   `saveUserData()` przy niekompletnym formularzu po cichu zwraca null i tylko pokazuje
-   komunikat przy przycisku — pierwsza wersja tego testu przechodziła przez to POZORNIE.
-   Do tego formularz po wczytaniu rekordu przestawia pola asynchronicznie, kaskadą
-   z opóźnieniami, więc wartości wpisane zaraz potem bywają kasowane tuż po wpisaniu —
-   czasem między sprawdzeniem a kliknięciem. Zamiast zgadywać ten moment, powtarzamy cykl
-   „wpisz → zapisz → sprawdź, czy rekord urósł", aż zapis naprawdę wejdzie. Tak samo
-   zachowałby się lekarz, który widzi, że nic się nie zapisało, i klika ponownie. */
 async function zapiszZFormularza(page, pid, waga) {
-  const ile = () => page.evaluate(
-    async (id) => (await window.VildaVault.getPatient(id)).snapshotCount, pid,
-  );
-  const przed = await ile();
-
-  for (let proba = 0; proba < 12; proba += 1) {
-    await page.evaluate((w) => {
-      const set = (id, v) => {
-        const e = document.getElementById(id);
-        if (e) {
-          e.value = v;
-          e.dispatchEvent(new Event('input', { bubbles: true }));
-          e.dispatchEvent(new Event('change', { bubbles: true }));
-        }
-      };
-      set('age', '12'); set('ageMonths', '0'); set('weight', w); set('height', '150');
-    }, waga);
-
-    const d = await page.evaluate(() => window.collectUserData() || {});
-    const komplet = d.user && d.user.weight === Number(waga) && d.user.age === 12
-      && String(d.name || '').trim() !== '';
-    if (komplet) {
-      await page.evaluate(async () => { await window.saveUserData(); });
-      if (await ile() > przed) return;
-    }
-    await page.waitForTimeout(250);
-  }
-  throw new Error('zapis z formularza nie doszedł do skutku mimo powtórzeń');
+  const przed = await zSejfu(page, pid);
+  await page.locator('#weight').fill(waga);
+  await page.getByRole('button', { name: 'Zapisz dane bieżącego formularza' }).click();
+  await expect.poll(() => zSejfu(page, pid)).toMatchObject({
+    snapshotCount: przed.snapshotCount + 1, waga: Number(waga),
+  });
 }
 
 function zSejfu(page, pid) {
@@ -164,9 +133,18 @@ test.describe('Dane okołoporodowe przeżywają zapis z formularza głównego', 
     test.setTimeout(150_000);
     await otworzZKontem(page);
 
-    const pid = await zapiszJakKarta(page, rekord(null));
+    const pierwszy = await zapiszJakKarta(page, rekord(OKOLOPORODOWE));
+    await wczytaj(page, pierwszy);
+    const przed = await zSejfu(page, pierwszy);
+
+    const druga = rekord(null);
+    druga.name = 'Fikcyjna Druga';
+    druga.user.firstName = 'Druga';
+    const pid = await zapiszJakKarta(page, druga);
+    expect(pid).not.toBe(pierwszy);
     await wczytaj(page, pid);
     await zapiszZFormularza(page, pid, '41');
+    expect(await zSejfu(page, pierwszy), 'zmiana masy drugiej osoby nie zmienia zapisu pierwszej').toEqual(przed);
 
     const po = await zSejfu(page, pid);
     expect(po.snapshotCount).toBeGreaterThan(1);

@@ -158,7 +158,9 @@ test('home documents: sidebar and summary open the same chart chooser and preser
   await expect(shortcut.locator('svg')).toHaveAttribute('aria-hidden', 'true');
   await expect(shortcut).toHaveCSS('box-shadow', 'none');
   await summary.getByRole('tab', { name: 'Siatka centylowa', exact: true }).click();
-  await shortcut.scrollIntoViewIfNeeded();
+  // Centring in the scrollable pane also exposes the focus outline. Chromium's
+  // minimum scroll can leave a fractional pixel below the iframe viewport.
+  await shortcut.evaluate(button => button.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }));
   await expect(shortcut).toBeInViewport({ ratio: 1 });
   await expect.poll(() => shortcut.evaluate(button => {
     const action = button.getBoundingClientRect();

@@ -78,6 +78,27 @@ describe('optional home reminders native presentation boundary', () => {
       e.win.__VILDA_HOME_WORKSPACE_PREVIEW__ = true; e.win.VildaHomeRemindersPresentation = { decorate() {} };
     }
   });
+  it('keeps the account-wide inline host closed on entry to the standalone Gabinet until the patient host takes over', () => {
+    const e = environment();
+    e.doc.documentElement.classList.contains = () => false;
+    Object.assign(e.context, { Fr: () => false, Lr: () => false, sl: () => true });
+    vm.runInContext(production('remInlineAllowed'), e.context);
+    e.win.__VILDA_HOME_GABINET_PREVIEW__ = true;
+    e.win.location = { hash: '#gabinet' };
+    e.state.moved = false;
+    expect(e.context.remInlineAllowed(e.host)).toBe(false);
+    e.state.moved = true;
+    expect(e.context.remInlineAllowed(e.host)).toBe(true);
+    e.state.moved = false;
+    e.win.frameElement = {};
+    expect(e.context.remInlineAllowed(e.host)).toBe(true);
+    e.win.frameElement = null;
+    e.win.location.hash = '';
+    expect(e.context.remInlineAllowed(e.host)).toBe(true);
+    e.win.location.hash = '#gabinet';
+    e.win.__VILDA_HOME_GABINET_PREVIEW__ = false;
+    expect(e.context.remInlineAllowed(e.host)).toBe(true);
+  });
   it('does not bypass account/PRO/reader requirements and releases only the legacy dimensions for the opted-in host', () => {
     const e = environment();
     for (const key of ['pro', 'unlocked', 'reader']) { e.state[key] = false; expect(e.context.dl()).toBe(false); e.state[key] = true; }

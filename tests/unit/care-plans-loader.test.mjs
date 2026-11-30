@@ -107,7 +107,7 @@ const menuDependencies = [
   ['function Ce(', 'function rt('],
   ['function Ae(', 'function dt('],
   ['function Qdm(', 'function et('],
-  ['var de=', 'function ce('],
+  ['var de=', 'function Ce('],
 ].map(([start, end]) => chromeSource.slice(chromeSource.indexOf(start), chromeSource.indexOf(end, chromeSource.indexOf(start)))).join('\n');
 const bindChrome = new Function('r', 'o', [
   chromeState,

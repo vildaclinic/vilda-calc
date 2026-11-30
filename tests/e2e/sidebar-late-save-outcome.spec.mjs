@@ -21,6 +21,8 @@ for (const outcome of ['success', 'failure']) {
     const navigate = href => page.locator(`aside.sidebar-v2 a[href="${href}"]`).click();
     await loadPatient(start, ids.a, 'restore');
     await expect(badge).toHaveAttribute('data-save-state', 'saved');
+    const visit = await start.evaluate(id => window.VildaHomeEncounter.state(id).visitId, ids.a);
+    const resume = page.locator('aside.sidebar-v2').getByRole('button', { name: /^Wróć do wizyty/ });
     const before = await start.evaluate(id => window.VildaVault.getPatient(id), ids.a);
 
     // Cover an already booted passive destination and one whose document is
@@ -30,7 +32,10 @@ for (const outcome of ['success', 'failure']) {
       await navigate('przelicznik-jednostek.html');
       const lab = await shellFrame(page, 'Jednostki laboratoryjne');
       await lab.waitForFunction(() => window.VildaAuthUI?.isBootReady());
-      await navigate('index.html');
+      await resume.click();
+      await expect(start.locator('#weight')).toBeVisible();
+      expect(await start.evaluate(id => [sessionStorage.getItem('vildaCurrentPatientId'),
+        window.VildaHomeEncounter.state(id).visitId], ids.a)).toEqual([ids.a, visit]);
       await expect(badge).toHaveAttribute('data-save-state', 'saved');
     }
     await start.locator('#weight').fill('47');
@@ -61,13 +66,15 @@ for (const outcome of ['success', 'failure']) {
       await start.evaluate(() => window.__lateSidebarSave.release());
       await expect.poll(() => start.evaluate(() => window.VildaDataImportExport.isSaveUserDataPending())).toBe(false);
       const expected = outcome === 'success' ? 'saved' : 'dirty';
+      const label = outcome === 'success' ? 'Zapisano na urządzeniu' : 'Niezapisane zmiany';
       await expect.poll(() => start.evaluate(() => window.VildaSaveStatusIndicator.getState())).toBe(expected);
       await expect(badge).toHaveAttribute('data-save-state', expected);
-      await expect(badge).toHaveText(outcome === 'success' ? 'Zapisano' : 'Niezapisane zmiany');
+      await expect(badge).toHaveText(label);
       releaseLab();
       const lab = await shellFrame(page, 'Jednostki laboratoryjne');
       await lab.waitForFunction(() => window.VildaAuthUI?.isBootReady());
       await expect(badge).toHaveAttribute('data-save-state', expected);
+      await expect(badge).toHaveText(label);
       expect(await start.evaluate(() => window.__lateSidebarSave.calls)).toBe(1);
       const after = await start.evaluate(id => window.VildaVault.getPatient(id), ids.a);
       if (outcome === 'failure') expect(after.snapshots).toEqual(before.snapshots);
@@ -76,7 +83,12 @@ for (const outcome of ['success', 'failure']) {
         expect(after.snapshots[0].payload.user.weight).toBe(47);
         expect(after.snapshots.slice(1)).toEqual(before.snapshots.slice(1));
       }
-      await navigate('index.html');
+      if (outcome === 'failure') {
+        await resume.click();
+        await expect(start.locator('#weight')).toBeVisible();
+      } else {
+        await navigate('index.html');
+      }
       await expect(start.locator('#weight')).toHaveValue('47');
       await expect(badge).toHaveAttribute('data-save-state', expected);
     } finally {

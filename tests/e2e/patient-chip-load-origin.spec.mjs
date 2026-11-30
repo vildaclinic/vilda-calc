@@ -1,6 +1,7 @@
 import { withHomeDeployment } from '../support/home-rollout-server.mjs';
 import { expect, test } from '@playwright/test';
-import { createFictionalVault, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { createFictionalVault, loadPatient, readyForPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
+import { expectPatientChipStatus, expectWorkingVisit } from '../support/gabinet-visit-navigation.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
 
 // Prawdziwy zapis ze Startu, fikcyjny sejf i natywny zegar. DocPro nie ma
@@ -113,8 +114,7 @@ async function expectSaved(page, owner, { patientId, reference, original, choice
         measuredAtISO: original.user.measuredAtISO,
       });
     }
-    await expect(page.locator('#vildaPatientChip')).toHaveClass(/vilda-save-state--saved(?:\s|$)/u);
-    await expect(page.locator('#vildaPatientChip')).toHaveAttribute('title', /Dane pacjenta zapisane/u);
+    await expectPatientChipStatus(page, currentOffice && choice === 'new' ? 'draft' : 'saved');
     return state.reference;
   } catch (error) {
     await test.info().attach(`origin-${label}`, {
@@ -170,7 +170,7 @@ async function saveFullPatientOnStart(start) {
   const result = await start.evaluate(async () => {
     const patientId = sessionStorage.getItem('vildaCurrentPatientId');
     const record = await window.VildaVault.getPatient(patientId);
-    return { patientId, original: record.snapshots[0].payload };
+    return { patientId, original: record.snapshots[0].payload, snapshotCount: record.snapshots.length };
   });
   expect(unownedInputs(result.original)).toMatchObject({
     intakePal: '1.8', planPal: 1.8, planPalSelected: true,
@@ -191,11 +191,13 @@ for (const mode of ['restore', 'new', 'rollback']) {
   afterUpgrade(`zapis Start w PR 1 → ${currentOffice ? 'aktualizacja' : 'aktualizacja i powrót do PR 1'} → DocPro B → C (${choice}) → Start → F5 zachowuje wejścia i stan zapisany`, async ({ page, deployment }) => {
     test.slow(true, 'Zapis wszystkich modułów w PR 1, aktualizacja, kolejne dwie osoby, odtworzenie i F5.');
     const fixture = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true });
-    const { patientId, original } = await saveFullPatientOnStart(fixture.frame);
+    const { patientId, original, snapshotCount } = await saveFullPatientOnStart(fixture.frame);
     expect(patientId).not.toBe(fixture.ids.b);
     deployment.deployCurrent();
     await page.reload({waitUntil:'load'});
-    await readyForPatient(await shellFrame(page, 'Start'));
+    const start = await shellFrame(page, 'Start');
+    await readyForPatient(start);
+    if (currentOffice) await useSavedFixturePlan(page, start);
     if (!currentOffice) {
       deployment.deployPrevious();
       await page.reload({waitUntil:'load'});
@@ -212,6 +214,7 @@ for (const mode of ['restore', 'new', 'rollback']) {
     await settled(owner);
     await loadPatient(owner, patientId, choice);
     await settled(owner);
+    const visitId = currentOffice && await expectWorkingVisit(start, patientId, choice);
     const reference = await expectSaved(page, owner, {
       patientId, original, choice, currentOffice, label: `DocPro-${choice}`,
     });
@@ -219,21 +222,25 @@ for (const mode of ['restore', 'new', 'rollback']) {
     await page.evaluate(() => window.VildaShell.navigate('start'));
     owner = await shellFrame(page, 'Start');
     await settled(owner);
+    if (currentOffice) expect(await expectWorkingVisit(owner, patientId, choice)).toBe(visitId);
     await expectSaved(page, owner, { patientId, original, choice, currentOffice, reference, label: `Start-${choice}` });
 
     // Żadne collectUserData/readyForPatient pomiędzy nawigacją a F5: odczyty
     // powyżej są bez efektów ubocznych, a reload uruchamia prawdziwy flush sesji.
     await page.reload({ waitUntil: 'load' });
     owner = await shellFrame(page, 'Start');
+    if (currentOffice) await useSavedFixturePlan(page, owner);
     await settled(owner);
     await expectSaved(page, owner, { patientId, original, choice, currentOffice, reference, label: `F5-${choice}` });
-    const saved = await owner.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots[0].payload, patientId);
-    expect(saved, 'nawigacja i odtworzenie nie zapisują nowej migawki pacjenta').toEqual(original);
+    if (currentOffice) expect(await expectWorkingVisit(owner, patientId, choice)).toBe(visitId);
+    const snapshots = await owner.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots, patientId);
+    expect(snapshots).toHaveLength(snapshotCount);
+    expect(snapshots[0].payload, 'nawigacja i odtworzenie nie zmieniają zapisu pacjenta').toEqual(original);
   });
 }
 
-test('stary zapis bez PAL: nowy pomiar z DocPro pozostaje zapisany po Start i F5', async ({ page }) => {
-  const fixture = await createFictionalVault(page, { shell: true });
+test('stary zapis bez PAL: nowy pomiar z DocPro pozostaje szkicem po Start i F5', async ({ page }) => {
+  const fixture = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true });
   const legacy = JSON.parse(JSON.stringify(fixture.patients.a));
   legacy.name = 'Fikcyjny Cezary Stary Zapis';
   legacy.advanced.name = legacy.name;
@@ -257,7 +264,8 @@ test('stary zapis bez PAL: nowy pomiar z DocPro pozostaje zapisany po Start i F5
   await settled(owner);
   await loadPatient(owner, patientId, 'new');
   await settled(owner);
-  const options = { patientId, original, choice: 'new', compareUnowned: false };
+  const visitId = await expectWorkingVisit(fixture.frame, patientId, 'new');
+  const options = { patientId, original, choice: 'new', compareUnowned: false, currentOffice: true };
   const reference = await expectSaved(page, owner, { ...options, label: 'legacy-DocPro-new' });
   const baseline = await observed(owner);
   expect(Number.isFinite(baseline.main.plan?.palFactor), 'domyślny PAL z rzeczywistego API aplikacji').toBe(true);
@@ -266,16 +274,20 @@ test('stary zapis bez PAL: nowy pomiar z DocPro pozostaje zapisany po Start i F5
   owner = await shellFrame(page, 'Start');
   await settled(owner);
   await expectSaved(page, owner, { ...options, reference, label: 'legacy-Start-new' });
+  expect(await expectWorkingVisit(owner, patientId, 'new')).toBe(visitId);
   await expect(owner.locator('#palFactor')).toHaveValue(String(baseline.main.plan.palFactor));
   await expect(owner.locator('#intakePal')).toHaveValue(String(baseline.main.intake.pal));
 
   await page.reload({ waitUntil: 'load' });
   owner = await shellFrame(page, 'Start');
+  await useSavedFixturePlan(page, owner);
   await settled(owner);
   await expectSaved(page, owner, { ...options, reference, label: 'legacy-F5-new' });
+  expect(await expectWorkingVisit(owner, patientId, 'new')).toBe(visitId);
   const after = await observed(owner);
   expect(after.main.plan.palFactor).toBe(baseline.main.plan.palFactor);
   expect(after.main.intake.pal).toBe(baseline.main.intake.pal);
-  const saved = await owner.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots[0].payload, patientId);
-  expect(saved, 'stary rekord pozostaje niezmieniony po odtworzeniu nowej wizyty').toEqual(original);
+  const snapshots = await owner.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots, patientId);
+  expect(snapshots).toHaveLength(1);
+  expect(snapshots[0].payload, 'stary rekord pozostaje niezmieniony po odtworzeniu nowej wizyty').toEqual(original);
 });

@@ -75,6 +75,40 @@ export async function openPatientOverview(frame, patientId, { beforeSelect, dire
   );
 }
 
+export async function expectPatientChipStatus(page, presentation) {
+  const titles = {
+    draft: 'Szkic wizyty czeka na pierwszy zapis w historii.',
+    saved: /Dane pacjenta zapisane/u,
+    dirty: /Niezapisane zmiany/u,
+  };
+  // A draft without edits still matches the native reference. Its title says
+  // that this visit has yet to appear in the history of the existing patient.
+  const state = presentation === 'draft' ? 'saved' : presentation;
+  const chip = page.locator('#vildaPatientChip');
+  await expect(chip).toHaveClass(new RegExp(`vilda-save-state--${state}(?:\\s|$)`, 'u'));
+  await expect(chip).toHaveAttribute('title', titles[presentation]);
+}
+
+export async function expectWorkingVisit(owner, patientId, choice) {
+  const { panelOwner, visit, history } = await owner.evaluate(async id => ({
+    panelOwner: window.VildaPanelPacjent.wlasciciel(),
+    visit: window.VildaHomeEncounter.state(id),
+    history: (await window.VildaVault.getPatientVisits(id)).map(({ visitId, snapshotId }) => ({ visitId, snapshotId })),
+  }), patientId);
+  expect(panelOwner).toBe(patientId);
+  expect(visit.visitId).toBeTruthy();
+  if (choice === 'new') {
+    expect(visit.mode).toBe('new');
+    expect(visit.snapshotId).toBeNull();
+    expect(history.map(row => row.snapshotId)).toContain(visit.sourceSnapshotId);
+    expect(history.map(row => row.visitId)).not.toContain(visit.visitId);
+  } else {
+    expect(visit.mode).toBe('edit');
+    expect(history).toContainEqual({ visitId: visit.visitId, snapshotId: visit.snapshotId });
+  }
+  return visit.visitId;
+}
+
 export async function openVisitAnalysis(frame, choice, visitId) {
   const header = frame.locator('#vhomeGabinetHeader');
   const patientId = await frame.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'));

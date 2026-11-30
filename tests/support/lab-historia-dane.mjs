@@ -15,8 +15,8 @@ export { czekajNaBadania, sekcjaBadan } from './karta-czekanie.mjs';
 export const URODZENIE = '2014-03-10';
 
 export async function otworzSejf(page, sciezka = '/index.html') {
-  await page.route('**/*', (route) => route.request().url().startsWith('http://127.0.0.1:')
-    ? route.continue() : route.abort());
+  // Podczas kolejnych logowań przechwytujemy jedynie ruch poza lokalnym serwerem testu.
+  await page.route(/^(?!http:\/\/127\.0\.0\.1:)/, route => route.abort());
   await page.addInitScript(() => {
     localStorage.setItem('vilda-terms-accepted-v1', JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() }));
     const d = new Date();

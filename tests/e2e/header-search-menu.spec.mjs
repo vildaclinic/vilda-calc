@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { fictionalCareCloud } from '../support/care-plans-sync-fixture.mjs';
 import { GLOBAL_QUERY, SEARCH_WORKSPACE, globalSearchFixture, queryGlobal, resultFor } from '../support/global-search-fixture.mjs';
 import { RETURN_TO_SEARCH, persistedSearchFingerprint } from '../support/search-return-browser-fixture.mjs';
 import { createFictionalVault, loadPatient } from '../support/centile-live-fixture.mjs';
@@ -87,12 +88,13 @@ for (const shell of [false, true]) {
   });
 }
 
-test('desktop and ultrawide: the lupa and bell follow the right card; save and cloud state remain separate', async ({ page }) => {
+test('desktop and ultrawide: the lupa and bell follow the right card; save and cloud state remain separate', async ({ page, context }) => {
+  await fictionalCareCloud().attach(context);
   const created = await createFictionalVault(page, { shell: true });
   await loadPatient(created.frame, created.ids.a, 'restore', { clear: true });
   const menu = page.locator(MENU), status = menu.locator('[data-menu-save-status]');
   await expect(status).toHaveAttribute('data-save-state', 'saved');
-  await expect(status).toHaveText('Zapisano');
+  await expect(status).toHaveText('Zapisano na urządzeniu');
   await expect(menu.locator('[data-menu-pro]')).toBeVisible();
   await expect(menu.locator('[data-menu-sync]')).toBeVisible();
   await expect(menu.locator('[data-menu-patient-change]')).toHaveCount(0);
@@ -123,13 +125,18 @@ test('desktop and ultrawide: the lupa and bell follow the right card; save and c
   }));
   const before = await geometry();
   const neutralBell = await expectBell(page);
-  await page.evaluate(() => document.dispatchEvent(new CustomEvent('vilda:sync-status-changed', { detail: { state: 'error' } })));
+  await page.evaluate(() => {
+    window.VildaSyncIntegration.setSyncEnabled(true);
+    document.dispatchEvent(new CustomEvent('vilda:sync-status-changed', { detail: { state: 'error' } }));
+  });
   await expect(page.locator('#vildaSyncBtn')).toBeVisible();
   await expect(status).toHaveAttribute('data-save-state', 'saved');
-  await expect(status).toHaveText('Zapisano');
+  await expect(status).toHaveText('Zapisano na urządzeniu');
   expect(await geometry()).toEqual(before);
   expect(await expectBell(page)).toEqual(neutralBell);
   await page.evaluate(() => document.dispatchEvent(new CustomEvent('vilda:sync-status-changed', { detail: { state: 'ok' } })));
+  await expect(page.locator('#vildaSyncBtn'), 'a bare startup success cannot clear a failed upload').toBeVisible();
+  await page.evaluate(() => window.VildaSyncIntegration.setSyncEnabled(false));
   await expect(page.locator('#vildaSyncBtn')).toBeHidden();
   expect(await geometry()).toEqual(before);
   expect(await expectBell(page)).toEqual(neutralBell);

@@ -63,6 +63,37 @@ function environment({ legacy = false, loggedIn = true, professional = false, va
 }
 
 describe('actual native Save button reflects producer readiness', () => {
+  it.each(['vilda:patient-loaded', 'vilda:state-restored', 'vilda:persist-restored'])(
+    'holds the sidebar Save until the DOB restore started by %s finishes', async type => {
+      const h = environment({ buttonTag: 'A' });
+      const { document, VildaDataImportExport: api } = h.win;
+      let pending = false;
+      h.win.VildaDobAge.restorePending = () => pending;
+      // The producer may be installed after the menu. Hold its completion
+      // until both native button writers and the actual Save have been checked.
+      document.addEventListener(type, () => { pending = true; });
+      expect(h.button.disabled).toBe(false);
+      document.dispatchEvent(new h.win.CustomEvent(type, {detail: {source: 'save', patientId: 'fictional-button-patient'}}));
+      await Promise.resolve();
+      expect(api.getSaveReadiness()).toEqual({ready: false, reason: 'dob-restore-pending'});
+      expect(h.button.disabled).toBe(true);
+      expect(h.button.getAttribute('aria-disabled')).toBe('true');
+      expect(h.button.getAttribute('data-tip')).toContain('Trwa przywracanie danych pacjenta');
+      expect(api.updateSaveBtnVisibility()).toBe(false);
+      expect(h.button.hasAttribute('disabled')).toBe(true);
+      expect(api.saveUserData()).toBeNull();
+      expect(h.win.collectUserData).not.toHaveBeenCalled();
+      expect(h.win.VildaVault.savePatient).not.toHaveBeenCalled();
+      pending = false;
+      document.dispatchEvent(new h.win.CustomEvent('vilda:dob-restored'));
+      expect(api.getSaveReadiness().ready).toBe(true);
+      expect(h.button.disabled).toBe(false);
+      expect(h.button.hasAttribute('disabled')).toBe(false);
+      expect(h.button.getAttribute('aria-disabled')).toBeNull();
+      expect(h.button.getAttribute('data-tip')).toBeNull();
+      expect(api.updateSaveBtnVisibility()).toBe(true);
+    });
+
   it.each(['pending', 'failed'])('clears the anchor property left by the DIX writer after %s completes', kind => {
     const h = environment({ buttonTag: 'A' });
     h.setState({ pending: kind === 'pending', failed: kind === 'failed' });

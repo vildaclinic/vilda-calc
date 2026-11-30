@@ -140,6 +140,58 @@ describe('Trusted Clear reads current inputs before the header debounce', () => 
   });
 });
 
+describe('Ponowne wczytanie bieżącego pacjenta', () => {
+  it('proponuje zapis świeżych zmian i zachowuje formularz po anulowaniu', () => {
+    const h = environment({ cached: 'saved', live: 'dirty' }), onProceed = vi.fn(), onCancel = vi.fn();
+    h.win.VildaUnsavedGuard.confirmSamePatientReload({ onProceed, onCancel });
+    expect(h.button('Zapisz i wczytaj')).toBeDefined();
+    h.button('Anuluj').click();
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(onProceed).not.toHaveBeenCalled();
+    expect(h.field.value).toBe('11');
+    expect(h.save).not.toHaveBeenCalled();
+  });
+
+  it('po cofnięciu edycji pokazuje zwykłe pytanie i sprawdza zakres przed wykonaniem', () => {
+    const h = environment({ cached: 'dirty', live: 'saved' }), onProceed = vi.fn(), onCancel = vi.fn();
+    h.win.VildaUnsavedGuard.confirmSamePatientReload({ onProceed, onCancel });
+    expect(h.button('Zapisz i wczytaj')).toBeUndefined();
+    h.invalidate();
+    h.button('Wczytaj ponownie').click();
+    expect(onProceed).not.toHaveBeenCalled();
+    expect(onCancel).toHaveBeenCalledOnce();
+    expect(h.win.alert).toHaveBeenCalledOnce();
+  });
+
+  it.each([['saved', 'Wczytaj ponownie'], ['dirty', 'Zapisz i wczytaj']])(
+    'zachowuje obsługę starszego wskaźnika podającego %s', (cached, label) => {
+      const h = environment({ cached }), onProceed = vi.fn();
+      delete h.indicator.getCurrentDecision;
+      h.win.VildaUnsavedGuard.confirmSamePatientReload({ onProceed });
+      expect(h.button(label)).toBeDefined();
+      h.button('Anuluj').click();
+      expect(onProceed).not.toHaveBeenCalled();
+    });
+
+  it.each(['not-ready', 'exception', 'legacy-exception', 'saving', 'error'])('zachowuje dane przy stanie %s', condition => {
+    const h = environment({ cached: 'saved', live: condition, ready: condition !== 'not-ready' });
+    if (condition === 'exception') h.indicator.getCurrentDecision.mockImplementation(() => { throw new Error(); });
+    if (condition === 'legacy-exception') {
+      delete h.indicator.getCurrentDecision;
+      h.indicator.getState.mockImplementation(() => { throw new Error(); });
+    }
+    const onProceed = vi.fn(), onCancel = vi.fn();
+    h.win.VildaUnsavedGuard.confirmSamePatientReload({ onProceed, onCancel });
+    expect(h.dialog()).toBeNull();
+    expect(onProceed).not.toHaveBeenCalled();
+    expect(onCancel).toHaveBeenCalledOnce();
+    const message = ['exception', 'legacy-exception', 'error'].includes(condition)
+      ? 'Nie udało się potwierdzić stanu zapisu' : 'Trwa przygotowanie lub zapis danych';
+    expect(h.win.alert).toHaveBeenCalledWith(expect.stringContaining(message));
+    expect(h.field.value).toBe('11');
+  });
+});
+
 describe('Explicit continuations belong to the captured current form', () => {
   it('cancel leaves the form intact and performs no persistence', () => {
     const h = environment(); h.clickClear(); h.button('Anuluj').click();

@@ -569,7 +569,7 @@ for (const width of [1440, 390]) {
   });
 }
 
-test('explicit same-patient New and native Clear invalidate the previous Saved presentation', async ({ page }) => {
+test('a new visit on the same patient shows Draft until the chart is closed', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await installPaintProbe(page);
   const fixture = await savedMenuFixture(page, { editSavedVisit: false });
@@ -587,21 +587,25 @@ test('explicit same-patient New and native Clear invalidate the previous Saved p
   expect(current.mode).toBe('new');
   expect(current.visitId).toBeTruthy();
   expect(current.visitId).not.toBe(prior);
+  expect(current.snapshotId).toBeNull();
   await expect(start.locator('#height')).toHaveValue('');
   await expect(start.locator('#weight')).toHaveValue('');
   await expect.poll(() => start.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().ready)).toBe(true);
-  const newState = await start.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().state);
   const menu = await visibleChromeMenu(page);
-  await expect(menu.locator('[data-menu-save-status]')).toHaveAttribute('data-save-state', newState);
+  const status = menu.locator('[data-menu-save-status]');
+  await expect(status).toHaveAttribute('data-save-state', 'draft');
+  await expect(status).toHaveText('Szkic wizyty');
+  await expect(page.locator('#vildaHeaderSaveStatus')).toHaveAttribute('data-save-state', 'draft');
   await expect(menu.locator('.chrome-menu-save')).toHaveAttribute('aria-disabled', 'true');
   expect(await page.evaluate(() => window.VildaShell.getSidebarPresentation())).toBeNull();
   expect(await start.evaluate(ids => Promise.all(ids.map(id => window.VildaVault.getPatient(id))), fixture.recordIds))
     .toEqual(fixture.savedRecords);
-  await menu.locator('[data-menu-clear]').click();
+  await menu.getByRole('button', { name: 'Zamknij kartę pacjenta', exact: true }).click();
   const warning = start.getByRole('dialog', { name: 'Zamknąć kartę pacjenta?' });
   if (await warning.isVisible()) await warning.getByRole('button', {name:'Odrzuć niezapisane zmiany i zamknij', exact:true}).click();
+  await expect(start.locator('[data-vhome-screen="office"]')).toBeVisible();
   await expect.poll(() => start.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBeNull();
-  await expect(menu.locator('[data-menu-save-status]')).toHaveAttribute('data-save-state', 'hidden');
+  await expect(status).toHaveAttribute('data-save-state', 'hidden');
   await navigateMenu(page, 'docpro.html');
   const docpro = await waitForActualOwner(page, 'DocPro');
   await expect(docpro.locator('#height')).toHaveValue('');
