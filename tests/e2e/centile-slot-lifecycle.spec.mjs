@@ -2,6 +2,9 @@ import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { showRestoredAnalysis } from '../support/gabinet-patient-fixture.mjs';
 import { expect, test } from '@playwright/test';
 import { createFictionalVault, fictionalPatient, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { CLEAR_CALCULATION, CLOSE_PATIENT, clearFromMenu } from '../support/clear-current-state-fixture.mjs';
+import { openAnonymousForm } from '../support/gabinet-visit-navigation.mjs';
+import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 
 // Badamy rzeczywiste klatki malowania, również przed DOMContentLoaded. Zegar
 // i requestAnimationFrame pozostają natywne. W SPA próbnik
@@ -66,7 +69,7 @@ function installPaintProbe() {
         const image = visible(card, owner) && [...card.querySelectorAll('svg.vilda-centile-live-preview')]
           .some(canvas => visible(canvas, owner));
         if (result.frames.length < 10_000) result.frames.push({
-          at: Math.round(now), path: owner.location.pathname, patientId,
+          at: Math.round(now), epoch: performance.timeOrigin + now, path: owner.location.pathname, patientId,
           mode: owner.sessionStorage.getItem('vildaLoadChoiceV1'), columns,
           form: visible(form, owner), launcher: visible(doc.getElementById('vhomeGabinetStart'), owner),
           reminder, hittable, card: visible(card, owner), mount: visible(mount, owner), image,
@@ -422,29 +425,89 @@ test('wyczyszczenie pacjenta lub blokada usuwa rysunek i fullscreen przed spóź
   await expect(page.locator('.vilda-centile-live-dialog')).toHaveCount(0);
 });
 
+// A standalone DocPro closes the chart by navigating to a new document. Keep
+// the outgoing form's measurements in this test tab across that navigation.
+async function observeClear(page, owner, navigating) {
+  await resetProbe(page);
+  await owner.evaluate(navigating => {
+    sessionStorage.removeItem('__slotClearReceipt');
+    sessionStorage.removeItem('__slotOutgoingPaint');
+    if (navigating) {
+      window.addEventListener('pagehide', () => {
+        sessionStorage.setItem('__slotOutgoingPaint', JSON.stringify(window.__centileSlotPaint));
+      }, { once: true });
+    }
+    window.addEventListener('vilda:user-state-cleared', event => {
+      const until = Number(window.__vildaPersistClearUntil);
+      const clearedAt = Date.parse(event.detail.clearedAtISO);
+      // Measure at dispatch. Earlier production listeners can synchronously
+      // repaint for hundreds of milliseconds before this observer runs.
+      sessionStorage.setItem('__slotClearReceipt', JSON.stringify({
+        clearedAt, until, fenceAtDispatch: until - clearedAt, writeBlocked: window.VildaPersistence.isClearInProgress(),
+        slot: window.VildaCentileLivePanel.getState().slotStatus,
+        dedicated: window.VildaCentileLiveData.getEligibility(),
+        summary: window.VildaCentileLiveData.getEligibility({ mode: 'summary' }),
+        mountHidden: document.getElementById('vildaCentileLiveMount').hidden,
+      }));
+    }, { once: true });
+  }, navigating);
+}
+
+async function assertClearedPaints(page, { office = false, previous = false, patientId = null } = {}) {
+  await page.waitForFunction(() => sessionStorage.getItem('__slotClearReceipt'));
+  const immediate = await page.evaluate(() => JSON.parse(sessionStorage.getItem('__slotClearReceipt')));
+  expect(immediate.fenceAtDispatch, 'kwarantanna zapisu nadal chroni pusty formularz').toBeGreaterThan(2000);
+  expect(immediate).toMatchObject({ writeBlocked: true, slot: 'ineligible', mountHidden: true,
+    dedicated: { status: 'ineligible', reason: 'cleared' },
+    summary: { status: 'ineligible', reason: 'cleared' } });
+  await page.waitForFunction(until => Date.now() > until, immediate.until);
+  await paintedFrames(page, 40);
+  const result = await page.evaluate(() => {
+    const outgoing = JSON.parse(sessionStorage.getItem('__slotOutgoingPaint')) || { frames: [], errors: [] };
+    return { frames: outgoing.frames.concat(window.__centileSlotPaint.frames),
+      errors: outgoing.errors.concat(window.__centileSlotPaint.errors) };
+  });
+  await test.info().attach('wyczyszczony-formularz-kazda-klatka.json', {
+    body: JSON.stringify({ immediate, ...result }, null, 2), contentType: 'application/json',
+  });
+  expect(result.errors).toEqual([]);
+  const after = result.frames.filter(frame => frame.epoch >= immediate.clearedAt);
+  if (patientId) expect(after.filter(frame => frame.image && frame.chartPatientId === patientId)).toEqual([]);
+  const empty = after.filter(frame => !frame.patientId);
+  expect(empty.filter(frame => office ? frame.launcher : frame.form).length).toBeGreaterThan(30);
+  expect(empty.filter(frame => frame.mount || frame.loading || frame.card
+    || /vilda-centile-live-(?:reserved|booting)/u.test(frame.classes)),
+  'żadna klatka nie pokazuje pustej siatki ani etykiety ładowania').toEqual([]);
+  if (previous) expect(empty.some(frame => frame.reminder)).toBe(true);
+  else expect(empty.filter(frame => frame.reminder)).toEqual([]);
+}
+
+async function openChartForm(page, fixture, route, shell) {
+  if (route === 'start') return fixture.frame;
+  let owner = page;
+  if (shell) {
+    const menu = await visibleChromeMenu(page);
+    await menu.locator('a[href="docpro.html"]').click();
+    owner = await shellFrame(page, 'DocPro');
+  } else await page.goto('/docpro.html', { waitUntil: 'load' });
+  await readyForPatient(owner);
+  const confirmation = owner.locator('#professionalConfirmBtn');
+  if (await confirmation.isVisible()) await confirmation.click();
+  return owner;
+}
+
 for (const shell of [false, true]) {
   for (const route of ['start', 'docpro']) {
     for (const choice of ['new', 'restore']) {
       const releases = [[test, false, 'Gabinet']];
       if (route === 'start') releases.push([previousHome, true, 'PR 1']);
       for (const [slotTest, previous, release] of releases) {
-        slotTest(`${release} / ${shell ? 'SPA' : 'Samodzielnie'} / ${route} / ${choice}: Wyczyść nie rezerwuje pustej siatki w oknie ochrony zapisu`, async ({ page }) => {
+        const actionName = previous ? 'Wyczyść' : 'Zamknięcie karty pacjenta';
+        slotTest(`${release} / ${shell ? 'SPA' : 'Samodzielnie'} / ${route} / ${choice}: ${actionName} nie rezerwuje pustej siatki w oknie ochrony zapisu`, async ({ page }) => {
           const fixture = await createFictionalVault(page, {
             shell, waitForAccountReadyBeforeReload: shell && route === 'start' && choice === 'restore',
           });
-          let owner = fixture.frame;
-          if (route === 'docpro') {
-            if (shell) {
-              await page.evaluate(() => window.VildaShell.navigate('docpro'));
-              owner = await shellFrame(page, 'DocPro');
-            } else {
-              await page.goto('/docpro.html', { waitUntil: 'load' });
-              owner = page;
-            }
-            await readyForPatient(owner);
-            const confirmation = owner.locator('#professionalConfirmBtn');
-            if (await confirmation.isVisible()) await confirmation.click();
-          }
+          const owner = await openChartForm(page, fixture, route, shell);
           await loadPatient(owner, fixture.ids.a, choice);
           if (choice === 'restore') {
             await expect(owner.locator('#vildaSummaryChartTab')).toBeVisible();
@@ -452,47 +515,49 @@ for (const shell of [false, true]) {
           }
           await ready(owner, fixture.ids.a);
           await expect(owner.locator(CARD)).toBeVisible();
-          await owner.evaluate(() => {
-            window.__terminalClearEvent = null;
-            window.addEventListener('vilda:user-state-cleared', () => {
-              window.__terminalClearEvent = {
-                fenceRemaining: Number(window.__vildaPersistClearUntil) - Date.now(),
-                slot: window.VildaCentileLivePanel.getState().slotStatus,
-                dedicated: window.VildaCentileLiveData.getEligibility(),
-                summary: window.VildaCentileLiveData.getEligibility({ mode: 'summary' }),
-                mountHidden: document.getElementById('vildaCentileLiveMount').hidden,
-              };
-            }, { once: true });
-          });
-          await resetProbe(page);
-          await owner.locator('#clearAllDataBtn').click();
-          const immediate = await owner.evaluate(() => window.__terminalClearEvent);
-          expect(immediate.fenceRemaining, 'kwarantanna zapisu nadal chroni pusty formularz').toBeGreaterThan(2000);
-          expect(immediate).toMatchObject({ slot: 'ineligible', mountHidden: true,
-            dedicated: { status: 'ineligible', reason: 'cleared' },
-            summary: { status: 'ineligible', reason: 'cleared' } });
-          await expect(owner.locator(MOUNT)).toBeHidden();
-          if (route === 'start') await expectRemindersOutsideChart(page, owner, previous);
-          // Observe real paints throughout the unchanged fence, including the
-          // old 1200 ms loading-label delay and the first paint after it expires.
-          await owner.waitForFunction(() => Date.now() > Number(window.__vildaPersistClearUntil || 0));
-          await paintedFrames(page, 40);
-          const result = await page.evaluate(() => window.__centileSlotPaint);
-          await test.info().attach('wyczyszczony-formularz-kazda-klatka.json', {
-            body: JSON.stringify({ immediate, ...result }, null, 2), contentType: 'application/json',
-          });
-          expect(result.errors).toEqual([]);
-          const launcher = route === 'start' && !previous;
-          if (launcher) await expect(owner.locator('#vhomeGabinetStart')).toBeVisible();
-          const emptyFrames = result.frames.filter(frame => !frame.patientId && (launcher ? frame.launcher : frame.form));
-          expect(emptyFrames.length).toBeGreaterThan(30);
-          expect(emptyFrames.filter(frame => frame.mount || frame.loading || frame.card
-            || /vilda-centile-live-(?:reserved|booting)/u.test(frame.classes)),
-          'żadna klatka nie pokazuje pustej siatki ani etykiety ładowania').toEqual([]);
-          if (route === 'start' && previous) expect(emptyFrames.some(frame => frame.reminder)).toBe(true);
-          else expect(emptyFrames.filter(frame => frame.reminder)).toEqual([]);
+          const id = fixture.ids.a;
+          const record = await owner.evaluate(id => window.VildaVault.getPatient(id), id);
+          const navigating = !previous && !shell && route === 'docpro';
+          await observeClear(page, owner, navigating);
+          const action = owner.locator('#clearAllDataBtn');
+          if (!previous) await expect(action).toHaveAccessibleName(CLOSE_PATIENT);
+          await action.click();
+          if (navigating) await page.waitForURL(/\/index\.html#gabinet$/u);
+          const destination = shell ? await shellFrame(page, 'Start') : page;
+          if (!previous) {
+            if (shell) await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
+            await expect(destination.locator('[data-vhome-screen="office"]')).toBeVisible();
+          }
+          await expect(owner.locator('#height')).toHaveValue('');
+          await expect(owner.locator('#weight')).toHaveValue('');
+          await expect(destination.locator(MOUNT)).toBeHidden();
+          await expectRemindersOutsideChart(page, destination, previous);
+          await assertClearedPaints(page, { office: !previous, previous, patientId: id });
+          expect(await destination.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBeNull();
+          expect(await destination.evaluate(id => window.VildaVault.getPatient(id), id)).toEqual(record);
         });
       }
     }
+
+    test(`Gabinet / ${shell ? 'SPA' : 'Samodzielnie'} / ${route}: wyczyszczenie anonimowego obliczenia pozostawia pustą siatkę ukrytą`, async ({ page }) => {
+      const fixture = await createFictionalVault(page, { shell, waitForAccountReadyBeforeReload: shell });
+      const owner = await openChartForm(page, fixture, route, shell);
+      if (route === 'start') await openAnonymousForm(owner);
+      expect(await owner.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBeNull();
+      const records = () => owner.evaluate(() => window.VildaVault.listPatients());
+      const before = await records();
+      await owner.locator('#sex').selectOption('M');
+      await filledMeasurement(owner);
+      await observeClear(page, owner, false);
+      await clearFromMenu(page, CLEAR_CALCULATION);
+      const discard = owner.getByRole('dialog').getByRole('button', { name: /^Odrzuć .*wyczyść$/u });
+      await discard.click();
+      await expect(owner.locator('#weight')).toHaveValue('');
+      await expect(owner.locator('#height')).toHaveValue('');
+      await expect(owner.locator(MOUNT)).toBeHidden();
+      await assertClearedPaints(page);
+      expect(await owner.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBeNull();
+      expect(await records()).toEqual(before);
+    });
   }
 }
