@@ -71,6 +71,43 @@ describe('Szybka ścieżka — zapis w sejfie', () => {
     expect(another.patientId).not.toBe(patient.patientId);
     expect(await d.vault.listPatients()).toHaveLength(2);
   });
+  it('saves a typed birth date and tells a homonym with the same age but another birth date apart', async () => {
+    const d = await device();
+    d.sex('M');
+    d.draft.user.dobISO = '2014-10-22';
+    const created = await d.save(d.begin());
+    expect(created.status).toBe('saved');
+    const [first] = await d.vault.getPatientVisits(created.patientId);
+    expect(first.payload.user).toMatchObject({dobISO:'2014-10-22', age:12, ageMonths:1, sex:'M', measuredAtISO:'2026-11-22'});
+    const [entry] = await d.vault.listPatientDirectory();
+    expect(entry.header).toMatchObject({dobISO:'2014-10-22'});
+
+    // 21.10.2014 gives the same 12 years 1 month on 22.11.2026, so only the dates differ.
+    d.draft.user.dobISO = '2014-10-21';
+    const input = d.begin(), select = {patientId:created.patientId};
+    expect(await d.save(input)).toMatchObject({status:'choose',
+      candidates:[{patientId:created.patientId, dobISO:'2014-10-22', age:12, ageMonths:1, mismatch:true}]});
+    expect(await d.save({...input, choice:select})).toMatchObject({status:'mismatch', candidate:{dobISO:'2014-10-22'}});
+    expect(await d.vault.getPatientVisits(created.patientId)).toHaveLength(1);
+
+    d.draft.user.dobISO = '2014-10-22';
+    expect(await d.save({...input, choice:select})).toMatchObject({status:'saved', patientId:created.patientId});
+    const visits = await d.vault.getPatientVisits(created.patientId);
+    expect(visits).toHaveLength(2);
+    expect(visits.find(row => row.visitId === input.visit.visitId).payload.user).toMatchObject({dobISO:'2014-10-22', age:12, ageMonths:1});
+    expect(await d.vault.listPatients()).toHaveLength(1);
+  });
+  it('accepts a typed birth date but refuses one that the form loaded from a chart', async () => {
+    const d = await device();
+    d.draft.user.dobISO = '2014-10-22';
+    const birthDate = {dataset:{dobSource:'record'}};
+    const lookup = d.win.document.getElementById;
+    d.win.document.getElementById = key => key === 'dobInput' ? birthDate : lookup(key);
+    await expect(d.save(d.begin())).rejects.toThrow('Otwórz pustą Szybką ścieżkę');
+    expect(await d.vault.listPatients()).toEqual([]);
+    delete birthDate.dataset.dobSource;
+    expect((await d.save(d.begin())).status).toBe('saved');
+  });
   it('aborts a stale commit before either encrypted row is visible and permits a clean retry', async () => {
     const d = await device(), options = d.begin();
     let active = true;
