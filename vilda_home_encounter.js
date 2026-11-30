@@ -1046,6 +1046,15 @@
       saveOptions.patientId = candidate.patientId;
       if (!referenceCode) referenceCode = await sourceResolver.readDiagnosisCode({vault, patientId:candidate.patientId,
         isCurrent:() => { assertCurrent(); return true; }});
+      // An edited chart owns its identity and does not follow the newest visit.
+      // A birth date typed for such a chart without one completes it first, as
+      // its own revision; a retry then finds the date and writes only the visit.
+      if (!candidate.dobISO && payload.user.dobISO && profile.status === 'ready') {
+        assertCurrent();
+        await vault.savePatientProfile({patientId:candidate.patientId, expectedRevisionId:profile.revisionId,
+          data:{...profile.data, user:{...profile.data.user, dobISO:payload.user.dobISO}}},
+        {isCurrent:() => { assertCurrent(); return true; }});
+      }
     }
     sourceResolver.applyDiagnosisToVisit(payload, referenceCode);
     assertCurrent();

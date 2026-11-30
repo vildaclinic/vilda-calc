@@ -997,6 +997,8 @@
           .some(element => element.getClientRects().length) ||
         !item.diagnosisPending && !validateRapid()) return false;
     if (analysis.contains(d.activeElement)) d.activeElement.blur();
+    // The status comparison uses the form exactly as it was before this write.
+    const status = w.VildaSaveStatusIndicator, submitted = status?.getCurrentDecision?.();
     const choice = item.choice;
     // A reload during an unacknowledged write must not repeat a first save.
     const intents = w.VildaUiIntents, hasResumeIntent = item.hasResumeIntent || intents?.peek(rapidDraftKind);
@@ -1057,6 +1059,8 @@
     receipt.hidden = false;
     render(); d.dispatchEvent(new w.CustomEvent('vilda:home-encounter-changed'));
     w.VildaDsSource?.draftChanged();
+    status?.notifyRapidVisitSaved?.({scope:submitted?.scope, patientId:result.patientId, name:patientName(),
+      isCurrent:() => currentRapid(item) && item.receipt === result});
     w.scrollTo(0,0); receipt.querySelector('[data-rapid-next]').focus({preventScroll:true});
     return true;
   }

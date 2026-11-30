@@ -97,6 +97,30 @@ describe('Szybka ścieżka — zapis w sejfie', () => {
     expect(visits.find(row => row.visitId === input.visit.visitId).payload.user).toMatchObject({dobISO:'2014-10-22', age:12, ageMonths:1});
     expect(await d.vault.listPatients()).toHaveLength(1);
   });
+  it('completes the birth date of an edited chart that has none, as one profile revision, and writes the visit once', async () => {
+    const d = await device();
+    const old = await d.vault.savePatient({name:'Testowa Osoba',user:{firstName:'Osoba',lastName:'Testowa',age:12,ageMonths:1,sex:'M',height:140,weight:30}}, {dedup:false});
+    const legacy = (await d.vault.getPatient(old.patientId)).profile;
+    const edited = await d.vault.savePatientProfile({patientId:old.patientId, expectedRevisionId:legacy.revisionId,
+      data:{...legacy.data, advanced:{...legacy.data.advanced, motherHeight:165}}});
+    expect(edited).toMatchObject({status:'ready', data:{user:{dobISO:null}}});
+    d.sex('M'); d.draft.user.dobISO = '2014-10-22';
+    const input = d.begin(), select = {patientId:old.patientId};
+    expect(await d.save(input)).toMatchObject({status:'choose', candidates:[{patientId:old.patientId, dobISO:'', mismatch:false}]});
+    expect(await d.save({...input, choice:select})).toMatchObject({status:'saved', patientId:old.patientId});
+    const profile = (await d.vault.getPatient(old.patientId)).profile;
+    expect(profile).toMatchObject({status:'ready', data:{user:{dobISO:'2014-10-22', sex:'M'}, advanced:{motherHeight:165}}});
+    expect(profile.history).toHaveLength(edited.history.length + 1);
+    const [entry] = await d.vault.listPatientDirectory();
+    expect(entry.header.dobISO).toBe('2014-10-22');
+    const visits = await d.vault.getPatientVisits(old.patientId);
+    expect(visits).toHaveLength(2);
+    expect(visits.find(row => row.visitId === input.visit.visitId).payload.user).toMatchObject({dobISO:'2014-10-22'});
+    // The next intake with the same date finds the completed chart and adds no revision.
+    const next = d.begin();
+    expect(await d.save({...next, choice:select})).toMatchObject({status:'saved', patientId:old.patientId});
+    expect((await d.vault.getPatient(old.patientId)).profile.history).toHaveLength(profile.history.length);
+  });
   it('accepts a typed birth date but refuses one that the form loaded from a chart', async () => {
     const d = await device();
     d.draft.user.dobISO = '2014-10-22';
