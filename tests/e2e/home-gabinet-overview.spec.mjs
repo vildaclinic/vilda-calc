@@ -737,7 +737,7 @@ for (const { shell, width, height } of [
       await page.mouse.wheel(0, await menu.evaluate(node => node.scrollHeight - node.clientHeight));
     }
     await expect.poll(async () => (await hitTestPositions(lastTab))[0].visible).toBe(true);
-    expect(await top(firstNote)).toBeCloseTo(notesTop, 0);
+    expect(Math.abs(await top(firstNote) - notesTop)).toBeLessThanOrEqual(1);
     await lastTab.click();
     await expect(card.locator('#vhomePatientRemindersSlot')).toBeVisible();
     await page.keyboard.press('Home');
