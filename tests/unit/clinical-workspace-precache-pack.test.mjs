@@ -19,12 +19,13 @@ const MODULE_FILES = RELEASED_TREES.flatMap(tree => HISTORICAL_FILES.filter(file
   .concat(MANIFEST.files);
 const MODULE_URLS = MODULE_FILES.map(file => '/' + file.path);
 const MODULES = new Set(MODULE_URLS);
+const PREVIOUS_SHELL = 'pwa-kalorii-shell-v1.1.488';
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 
 // Execute the production worker, including install.waitUntil and cache lookup.
 // Cache.put consumes its response just as the browser does. The network serves
-// the real built archive; a direct request for any packed module is an error.
-function worker({ scope = '/', packResponse, failPut = () => false } = {}) {
+// the real built archive; individual module responses are opt-in per test.
+function worker({ scope = '/', packResponse, moduleResponse, failPut = () => false } = {}) {
   const base = new URL(scope, 'https://vilda.test');
   const requests = [], writes = [], stores = new Map(), listeners = new Map();
   const key = value => {
@@ -61,7 +62,10 @@ function worker({ scope = '/', packResponse, failPut = () => false } = {}) {
     const relative = '/' + url.pathname.slice(base.pathname.length);
     if (relative === PACK_URL) return packResponse ? packResponse(request) : new Response(PACK_BYTES);
     if (relative === '/' + VISIT_PACK.path) return new Response(fs.readFileSync(path.join(ROOT, VISIT_PACK.path)));
-    if (MODULES.has(relative)) throw new Error('unexpected individual module fetch');
+    if (MODULES.has(relative)) {
+      if (moduleResponse) return moduleResponse(request, relative);
+      throw new Error('unexpected individual module fetch');
+    }
     return new Response('/* independent static resource */');
   };
   const self = {
@@ -78,6 +82,18 @@ function worker({ scope = '/', packResponse, failPut = () => false } = {}) {
     return pending;
   };
   return { sw, caches, requests, writes, installEvent };
+}
+
+async function seedPreviousShell(caches, overrides = new Map()) {
+  const previous = await caches.open(PREVIOUS_SHELL);
+  for (const file of MODULE_FILES) {
+    const url = '/' + file.path, override = overrides.get(url);
+    if (override === null) continue;
+    await previous.put(url, override ?? new Response(fs.readFileSync(path.join(ROOT, file.path)), {
+      headers: { 'Content-Type': 'text/plain' },
+    }));
+  }
+  return previous;
 }
 
 describe('clinical workspace immutable precache transport', () => {
@@ -124,13 +140,81 @@ describe('clinical workspace immutable precache transport', () => {
 
   it('fetches a fresh archive per install and never reuses unchecked module bodies from an older cache', async () => {
     const { sw, caches, requests, installEvent } = worker();
-    const previous = await caches.open('pwa-kalorii-shell-1.1.488');
+    const previous = await caches.open(PREVIOUS_SHELL);
     for (const url of MODULE_URLS) await previous.put(url, new Response('/* stale module */'));
     await installEvent();
     await installEvent();
     expect(requests.filter(request => request.url.endsWith(PACK_URL))).toHaveLength(2);
     const cached = await sw.readFromShellCache(new Request('https://vilda.test' + MODULE_URLS[0]));
     expect(Buffer.from(await cached.arrayBuffer())).toEqual(fs.readFileSync(path.join(ROOT, MODULE_FILES[0].path)));
+  });
+
+  it('reuses fully verified previous modules with canonical headers without fetching the archive', async () => {
+    const scope = '/vilda-calc/';
+    const { sw, caches, requests, writes, installEvent } = worker({ scope, packResponse: () => {
+      throw new Error('unexpected clinical archive fetch');
+    } });
+    await seedPreviousShell(caches);
+    writes.length = 0;
+    await installEvent();
+
+    expect(requests.some(request => request.url.endsWith(PACK_URL))).toBe(false);
+    expect(writes.filter(url => MODULES.has(url))).toEqual(MODULE_URLS);
+    const cached = await sw.readFromShellCache(new Request('https://vilda.test' + scope + MODULE_FILES[0].path));
+    expect(cached.headers.get('content-type')).toBe('text/javascript; charset=utf-8');
+    expect(digest(Buffer.from(await cached.arrayBuffer()))).toBe(MODULE_FILES[0].sha256);
+  });
+
+  it('repairs one corrupted previous module through its verified scoped URL', async () => {
+    const scope = '/vilda-calc/';
+    const file = MODULE_FILES.at(-1), url = '/' + file.path;
+    const { sw, caches, requests, writes, installEvent } = worker({
+      scope,
+      packResponse: () => { throw new Error('unexpected clinical archive fetch'); },
+      moduleResponse(request, relative) {
+        expect(relative).toBe(url);
+        expect(request.url).toBe('https://vilda.test' + scope + file.path);
+        expect(request.cache).toBe('reload');
+        expect(request.redirect).toBe('error');
+        expect(writes.filter(address => MODULES.has(address))).toEqual([]);
+        return new Response(fs.readFileSync(path.join(ROOT, file.path)), { headers: { 'Content-Type': 'text/plain' } });
+      },
+    });
+    const previous = await seedPreviousShell(caches, new Map([[url, new Response('wrong body')]]));
+    writes.length = 0;
+    await installEvent();
+
+    expect(requests.filter(request => request.url.endsWith(url))).toHaveLength(1);
+    expect(requests.some(request => request.url.endsWith(PACK_URL))).toBe(false);
+    expect(writes.filter(address => MODULES.has(address))).toEqual(MODULE_URLS);
+    expect(await (await previous.match(url)).text()).toBe('wrong body');
+    const cached = await sw.readFromShellCache(new Request('https://vilda.test' + scope + file.path));
+    expect(cached.headers.get('content-type')).toBe('text/javascript; charset=utf-8');
+    expect(digest(Buffer.from(await cached.arrayBuffer()))).toBe(file.sha256);
+  });
+
+  it.each([true, false])('uses full archive verification after a failed individual repair (valid archive: %s)', async valid => {
+    const file = MODULE_FILES.at(-1), url = '/' + file.path;
+    const { sw, caches, requests, writes, installEvent } = worker({
+      moduleResponse: () => new Response('wrong network body'),
+      packResponse() {
+        expect(writes.filter(address => MODULES.has(address))).toEqual([]);
+        return new Response(valid ? PACK_BYTES : 'wrong archive body');
+      },
+    });
+    await seedPreviousShell(caches, new Map([[url, null]]));
+    writes.length = 0;
+    if (!valid) {
+      await expect(installEvent()).rejects.toThrow('Verified precache pack digest mismatch');
+      expect(writes.filter(address => MODULES.has(address))).toEqual([]);
+    } else {
+      await installEvent();
+      expect(writes.filter(address => MODULES.has(address))).toEqual(MODULE_URLS);
+      const cached = await sw.readFromShellCache(new Request('https://vilda.test' + url));
+      expect(digest(Buffer.from(await cached.arrayBuffer()))).toBe(file.sha256);
+    }
+    expect(requests.filter(request => request.url.endsWith(url))).toHaveLength(1);
+    expect(requests.filter(request => request.url.endsWith(PACK_URL))).toHaveLength(1);
   });
 
   it.each(['network', '503', 'truncated', 'changed bytes', 'redirected'])('rejects install.waitUntil before the first module write on %s', async failure => {

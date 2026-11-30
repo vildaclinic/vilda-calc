@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.624';
+const SW_VERSION = '1.1.625';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -7942,10 +7942,9 @@ const FRESH_STATIC_ALIAS_PATHS = new Set([
   '/cukrzyca.js',
 ]);
 
-// The pack is only an installation transport: original module URLs and exact
-// UTF-8 bodies remain the cache entries. Authenticate the whole archive and
-// every member before allowing even the first module to reach Cache Storage.
-function createClinicalWorkspacePrecacheState(config = CLINICAL_WORKSPACE_PRECACHE_PACK) {
+// Original module URLs and exact UTF-8 bodies remain the cache entries.
+// Verify every member before allowing any of this pack into the new shell.
+function createClinicalWorkspacePrecacheState(config = CLINICAL_WORKSPACE_PRECACHE_PACK, previousShellCaches = []) {
   const expected = new Map(config.files.map(file => [file.url, file.sha256]));
   if (!expected.size || expected.size !== config.files.length
     || !/^[a-f0-9]{64}$/.test(config.sha256)
@@ -7954,10 +7953,10 @@ function createClinicalWorkspacePrecacheState(config = CLINICAL_WORKSPACE_PRECAC
       || !/^[a-f0-9]{64}$/.test(file.sha256))) {
     throw new Error('Invalid clinical workspace precache configuration');
   }
-  return createVerifiedPrecachePackState(config, expected, () => 'text/javascript; charset=utf-8');
+  return createVerifiedPrecachePackState(config, expected, () => 'text/javascript; charset=utf-8', previousShellCaches);
 }
 
-function createVisitUIPrecacheState(config = VISIT_UI_PRECACHE_PACK) {
+function createVisitUIPrecacheState(config = VISIT_UI_PRECACHE_PACK, previousShellCaches = []) {
   const types = new Map([
     ['/vilda_ui_intents.js', 'text/javascript; charset=utf-8'],
     ['/vilda_docpro_visit_guard.js', 'text/javascript; charset=utf-8'],
@@ -8031,22 +8030,66 @@ function createVisitUIPrecacheState(config = VISIT_UI_PRECACHE_PACK) {
     }
     seen.add(match[1]); expected.set(file.url, file.sha256);
   }
-  return createVerifiedPrecachePackState(config, expected, url => types.get(url.split('?')[0]));
+  return createVerifiedPrecachePackState(config, expected, url => types.get(url.split('?')[0]), previousShellCaches);
 }
 
+const VERIFIED_PACK_CACHE_BATCH = 8;
+const VERIFIED_PACK_MAX_INDIVIDUAL_FETCHES = 3;
+
 // Both callers validate their own fixed resource allowlist before using this
-// shared transport. An archive cannot add paths, change MIME or bypass hashes.
-function createVerifiedPrecachePackState(config, expected, contentTypeFor) {
+// shared transport. Every source must match the pinned bytes and MIME.
+function createVerifiedPrecachePackState(config, expected, contentTypeFor, previousShellCaches) {
   const digest = async bytes => Array.from(new Uint8Array(await self.crypto.subtle.digest('SHA-256', bytes)))
     .map(byte => byte.toString(16).padStart(2, '0')).join('');
   const exactKeys = (value, keys) => value !== null && typeof value === 'object' && !Array.isArray(value)
     && Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key));
-  let verifiedFiles;
-  const load = async () => {
-    const response = await fetch(new Request(scopeHref(config.url), { cache: 'reload', redirect: 'error' }));
-    if (response.status !== 200 || response.type === 'opaque' || response.redirected) {
-      throw new Error('Verified precache pack unavailable');
+  const canVerify = response => response?.status === 200 && response.type !== 'opaque' && !response.redirected;
+  const fetchVerifiedSource = url => fetch(new Request(scopeHref(url), { cache: 'reload', redirect: 'error' }));
+  async function verifiedMember(response, sha256) {
+    if (!canVerify(response)) return null;
+    const bytes = await response.arrayBuffer();
+    return await digest(bytes) === sha256 ? bytes : null;
+  }
+  async function previousMember({ url, sha256 }) {
+    const cacheKey = getShellCacheKeyFromStaticUrl(url);
+    for (const previous of previousShellCaches) {
+      try {
+        const bytes = await verifiedMember(await previous.match(cacheKey), sha256);
+        if (bytes) return bytes;
+      } catch (_) {
+        // An unavailable or unreadable cache entry can be recovered from the network.
+      }
     }
+    return null;
+  }
+  async function loadFromPreviousShells() {
+    const files = new Map(), missing = [];
+    for (let offset = 0; offset < config.files.length; offset += VERIFIED_PACK_CACHE_BATCH) {
+      const batch = config.files.slice(offset, offset + VERIFIED_PACK_CACHE_BATCH);
+      const sources = await Promise.all(batch.map(previousMember));
+      for (let i = 0; i < batch.length; i++) {
+        if (sources[i]) files.set(batch[i].url, sources[i]);
+        else missing.push(batch[i]);
+      }
+      if (missing.length > VERIFIED_PACK_MAX_INDIVIDUAL_FETCHES) return null;
+    }
+    // Keep requests bounded on older releases. A failed sparse update still
+    // has the immutable, fully verified archive as its transport.
+    for (const { url, sha256 } of missing) {
+      try {
+        const bytes = await verifiedMember(await fetchVerifiedSource(url), sha256);
+        if (!bytes) return null;
+        files.set(url, bytes);
+      } catch (_) {
+        return null;
+      }
+    }
+    return files;
+  }
+  let verifiedFiles;
+  const loadArchive = async () => {
+    const response = await fetchVerifiedSource(config.url);
+    if (!canVerify(response)) throw new Error('Verified precache pack unavailable');
     const bytes = await response.arrayBuffer();
     if (await digest(bytes) !== config.sha256) throw new Error('Verified precache pack digest mismatch');
     const pack = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
@@ -8066,12 +8109,16 @@ function createVerifiedPrecachePackState(config, expected, contentTypeFor) {
     }));
     return new Map(files);
   };
+  const load = async () => {
+    const reused = previousShellCaches.length ? await loadFromPreviousShells() : null;
+    return reused || loadArchive();
+  };
   return {
     has: url => expected.has(url),
     async responseFor(url) {
       if (!expected.has(url)) throw new Error('Unknown verified precache resource');
       // This promise belongs to one install, including failure. A retry starts
-      // a fresh install and fetch; no failed pack falls back to unchecked files.
+      // a fresh resolution; no failed pack falls back to unchecked files.
       if (!verifiedFiles) verifiedFiles = load();
       const source = (await verifiedFiles).get(url);
       return new Response(source, { status: 200, headers: {
@@ -8144,8 +8191,8 @@ async function installShell() {
   await pruneHistoryInPreviousShellCaches();
   const previousShellCaches = await openReusablePreviousShellCaches();
   const freshResponses = new Map();
-  const clinicalWorkspacePack = createClinicalWorkspacePrecacheState();
-  const visitUIPack = createVisitUIPrecacheState();
+  const clinicalWorkspacePack = createClinicalWorkspacePrecacheState(undefined, previousShellCaches);
+  const visitUIPack = createVisitUIPrecacheState(undefined, previousShellCaches);
 
   // Najpierw minimalny shell – jeśli to się nie uda, nowa wersja SW nie powinna wejść.
   // P-SW-PRECACHE: tylko wpisy bieżące rdzenia (INSTALL_CORE_URLS).

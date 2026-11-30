@@ -37,35 +37,47 @@ function resources(tree) {
   ];
 }
 
-async function deployment() {
-  const baseline = fs.mkdtempSync(path.join(os.tmpdir(), 'vilda-navigation-base-'));
-  try {
-    const archive = execFileSync('git', ['archive', '--format=tar', BASE], { cwd: ROOT, maxBuffer: 128 * 1024 * 1024 });
-    execFileSync('tar', ['-x', '-C', baseline], { input: archive });
-  } catch (error) {
-    fs.rmSync(baseline, { recursive: true, force: true });
-    throw error;
+async function deployment({ sameAssets = false, scope = '/' } = {}) {
+  const baseline = sameAssets ? null : fs.mkdtempSync(path.join(os.tmpdir(), 'vilda-navigation-base-'));
+  if (baseline) {
+    try {
+      const archive = execFileSync('git', ['archive', '--format=tar', BASE], { cwd: ROOT, maxBuffer: 128 * 1024 * 1024 });
+      execFileSync('tar', ['-x', '-C', baseline], { input: archive });
+    } catch (error) {
+      fs.rmSync(baseline, { recursive: true, force: true });
+      throw error;
+    }
   }
-  const previousVersion = workerVersion(baseline), currentVersion = workerVersion(ROOT);
+  const currentVersion = workerVersion(ROOT);
+  const previousVersion = sameAssets ? `${currentVersion}-warm-baseline` : workerVersion(baseline);
   if (previousVersion === currentVersion) {
-    fs.rmSync(baseline, { recursive: true, force: true });
+    if (baseline) fs.rmSync(baseline, { recursive: true, force: true });
     throw new Error('Run the official resource version bump before this update test');
   }
+  const warmWorker = sameAssets ? fs.readFileSync(path.join(ROOT, 'service-worker-kalorii.js'), 'utf8')
+    .replace(`const SW_VERSION = '${currentVersion}';`, `const SW_VERSION = '${previousVersion}';`) : null;
   let promoted = false;
   const responses = [];
   const types = { '.html': 'text/html', '.js': 'application/javascript', '.json': 'application/json',
     '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2' };
   const server = http.createServer((request, response) => {
-    const pathname = decodeURIComponent(new URL(request.url, 'http://127.0.0.1').pathname);
-    const tree = promoted ? ROOT : baseline;
+    const url = new URL(request.url, 'http://127.0.0.1');
+    if (!url.pathname.startsWith(scope)) { response.writeHead(404); response.end(); return; }
+    const pathname = '/' + decodeURIComponent(url.pathname.slice(scope.length));
+    const address = url.pathname + url.search;
+    const tree = baseline && !promoted ? baseline : ROOT;
     const file = path.resolve(tree, '.' + (pathname === '/' ? '/index.html' : pathname));
     if (!file.startsWith(tree + path.sep)) { response.writeHead(403); response.end(); return; }
     fs.stat(file, (error, stat) => {
-      if (error || !stat.isFile()) { responses.push({ pathname, status: 404 }); response.writeHead(404); response.end(); return; }
-      responses.push({ pathname, status: 200, type: types[path.extname(file)] || 'application/octet-stream' });
+      if (error || !stat.isFile()) { responses.push({ pathname, address, status: 404 }); response.writeHead(404); response.end(); return; }
+      responses.push({ pathname, address, status: 200, bytes: stat.size });
       response.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream',
         'Cache-Control': pathname === '/service-worker-kalorii.js' ? 'no-store' : 'no-cache',
-        ...(pathname === '/service-worker-kalorii.js' ? { 'Service-Worker-Allowed': '/' } : {}) });
+        ...(pathname === '/service-worker-kalorii.js' ? { 'Service-Worker-Allowed': scope } : {}) });
+      if (pathname === '/service-worker-kalorii.js' && warmWorker && !promoted) {
+        response.end(warmWorker);
+        return;
+      }
       fs.createReadStream(file).pipe(response);
     });
   });
@@ -73,21 +85,21 @@ async function deployment() {
   let stopped = false;
   return {
     origin: `http://127.0.0.1:${server.address().port}`, previousVersion, currentVersion, responses,
-    oldResources: resources(baseline), newResources: resources(ROOT),
+    oldResources: resources(baseline || ROOT), newResources: resources(ROOT),
     promote() { promoted = true; },
     async stop() {
       if (stopped) return;
       stopped = true;
       await new Promise((resolve, reject) => { server.close(error => error ? reject(error) : resolve()); server.closeIdleConnections(); });
     },
-    async cleanup() { await this.stop(); fs.rmSync(baseline, { recursive: true, force: true }); },
+    async cleanup() { await this.stop(); if (baseline) fs.rmSync(baseline, { recursive: true, force: true }); },
   };
 }
 
-async function activate(page, update = false) {
-  return page.evaluate(async updating => {
-    const registration = updating ? await navigator.serviceWorker.getRegistration('/')
-      : await navigator.serviceWorker.register('/service-worker-kalorii.js', { scope: '/' });
+async function activate(page, update = false, scope = '/') {
+  return page.evaluate(async ({ updating, scope }) => {
+    const registration = updating ? await navigator.serviceWorker.getRegistration(scope)
+      : await navigator.serviceWorker.register(scope + 'service-worker-kalorii.js', { scope });
     const previous = updating ? registration.active : null;
     if (updating) await registration.update();
     const worker = registration.installing || registration.waiting || registration.active;
@@ -100,7 +112,7 @@ async function activate(page, update = false) {
     if (worker.state === 'installed') worker.postMessage({ type: 'SKIP_WAITING' });
     await wait(['activated', 'redundant']);
     return worker.state;
-  }, update);
+  }, { updating: update, scope });
 }
 
 async function cached(page, version, expected) {
@@ -144,6 +156,56 @@ async function navigate(page, route, title) {
   await owner.waitForFunction(() => window.frameElement?.hidden === false);
   return owner;
 }
+
+test('aktualizacja PWA w podkatalogu pobiera jeden brakujący plik i uruchamia Start offline', async ({ page }) => {
+  test.setTimeout(180_000);
+  const scope = '/vilda-calc/';
+  const source = fs.readFileSync(path.join(ROOT, 'service-worker-kalorii.js'), 'utf8');
+  const packs = Array.from(source.matchAll(/const (?:CLINICAL_WORKSPACE|VISIT_UI)_PRECACHE_PACK = Object\.freeze\((\{[\s\S]*?\})\);/g),
+    match => JSON.parse(match[1]));
+  expect(packs).toHaveLength(2);
+  const files = packs.flatMap(pack => pack.files);
+  const missing = files.find(file => file.url.startsWith('/vilda_home_gabinet_start.js?v='));
+  expect(missing).toBeDefined();
+  const scoped = url => scope + url.slice(1);
+  const packAddresses = packs.map(pack => scoped(pack.url));
+  const coveredAddresses = new Set([...packAddresses, ...files.map(({ url }) => scoped(url))]);
+  const site = await deployment({ sameAssets: true, scope });
+  const packRequests = (from = 0) => site.responses.slice(from).filter(entry => coveredAddresses.has(entry.address));
+  try {
+    await page.goto(site.origin + scope + 'tests/fixtures/service-worker-runner.html');
+    expect(await activate(page, false, scope)).toBe('activated');
+    expect(packRequests().map(entry => entry.address).sort()).toEqual(packAddresses.sort());
+    await cached(page, site.previousVersion, files);
+    const removed = await page.evaluate(async ({ version, url }) => {
+      const cache = await caches.open('pwa-kalorii-shell-v' + version);
+      return cache.delete(url);
+    }, { version: site.previousVersion, url: missing.url });
+    expect(removed).toBe(true);
+
+    const beforeUpdate = site.responses.length;
+    site.promote();
+    expect(await activate(page, true, scope)).toBe('activated');
+    const bytes = fs.statSync(path.join(ROOT, missing.url.slice(1).split('?')[0])).size;
+    expect(packRequests(beforeUpdate)).toEqual([
+      { pathname: missing.url.split('?')[0], address: scoped(missing.url), status: 200, bytes },
+    ]);
+    await cached(page, site.currentVersion, files);
+    await expect.poll(() => page.evaluate(() => caches.keys())).not.toContain('pwa-kalorii-shell-v' + site.previousVersion);
+    await site.stop();
+    expect(await fetch(site.origin + scoped(missing.url)).then(() => false, () => true)).toBe(true);
+
+    const [script] = await Promise.all([
+      page.waitForResponse(response => response.url() === site.origin + scoped(missing.url)),
+      page.goto(site.origin + scope + 'app.html#/start', { waitUntil: 'load' }),
+    ]);
+    const owner = await shellFrame(page);
+    expect(await owner.evaluate(() => typeof window.VildaHomeGabinetStart?.mount)).toBe('function');
+    expect(script.fromServiceWorker()).toBe(true);
+    expect(script.headers()['content-type']).toBe('text/javascript; charset=utf-8');
+    expect(hash(await script.body())).toBe(missing.sha256);
+  } finally { await site.cleanup(); }
+});
 
 test('navigation updates real cached assets and preserves the patient through a cold offline route round trip', async ({ playwright, browserName, launchOptions }, info) => {
   test.setTimeout(240_000);

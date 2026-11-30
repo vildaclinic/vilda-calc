@@ -8,9 +8,10 @@ import { buildVisitUIPrecache, verifyVisitUIPrecache } from '../../tools/build-v
 const built = verifyVisitUIPrecache();
 const config = built.config, urls = config.files.map(file => file.url);
 const bytes = Buffer.from(built.bytes);
+const members = new Map(JSON.parse(bytes).files.map(({ path, source }) => ['/' + path, source]));
 const source = readFileSync(new URL('../../service-worker-kalorii.js', import.meta.url), 'utf8');
 const hash = value => createHash('sha256').update(value).digest('hex');
-function worker({ scope = '/', response, failPut = () => false } = {}) {
+function worker({ scope = '/', response, memberResponse, failPut = () => false } = {}) {
   const base = new URL(scope, 'https://vilda.test'), requests = [], writes = [], entries = new Map();
   const key = input => { const url = new URL(typeof input === 'string' ? input : input.url, base); return url.pathname + url.search; };
   const cache = {
@@ -24,9 +25,11 @@ function worker({ scope = '/', response, failPut = () => false } = {}) {
     registration: {}, clients: { claim: async () => {} }, skipWaiting() {}, addEventListener() {} };
   const fetch = async request => {
     requests.push(request);
-    const path = new URL(request.url).pathname;
-    if (!path.startsWith(base.pathname + 'runtime/visit-ui-precache/precache-')) throw new Error('unexpected individual resource fetch');
-    return response ? response(request) : new Response(bytes);
+    const url = new URL(request.url);
+    const relative = '/' + url.pathname.slice(base.pathname.length) + url.search;
+    if (relative.startsWith('/runtime/visit-ui-precache/precache-')) return response ? response(request) : new Response(bytes);
+    if (memberResponse && members.has(relative)) return memberResponse(relative);
+    throw new Error('unexpected individual resource fetch');
   };
   const execute = new Function('self', 'caches', 'fetch', source + '\nreturn { createVisitUIPrecacheState, createClinicalWorkspacePrecacheState, fetchAndStorePrecacheUrl, VISIT_UI_PRECACHE_PACK, readFromShellCache };');
   const api = execute(self, { open: async () => cache }, fetch);
@@ -34,6 +37,10 @@ function worker({ scope = '/', response, failPut = () => false } = {}) {
     for (const url of urls) await api.fetchAndStorePrecacheUrl(url, { required: true, visitUIPack: state });
   };
   return { api, cache, requests, writes, installUI };
+}
+
+function previousShell(entries = members) {
+  return { async match(url) { if (entries.has(url)) return new Response(entries.get(url)); } };
 }
 
 describe('independent visit UI resources in one verified transport', () => {
@@ -134,6 +141,61 @@ describe('independent visit UI resources in one verified transport', () => {
     await w.installUI(); await w.installUI();
     expect(w.requests).toHaveLength(2);
     for (const url of urls) expect(await (await w.cache.match(url)).text()).not.toBe('old');
+  });
+
+  it('reuses all exact previous bodies and emits canonical MIME without a network request', async () => {
+    const w = worker({ scope: '/vilda-calc/' });
+    const invalid = new Map([[urls[0], 'invalid cached bytes']]);
+    await w.installUI(w.api.createVisitUIPrecacheState(config, [previousShell(invalid), previousShell()]));
+    expect(w.requests).toEqual([]);
+    expect(w.writes).toEqual(urls);
+    for (const url of urls) {
+      const cached = await w.cache.match(url);
+      expect(await cached.text()).toBe(members.get(url));
+      expect(cached.headers.get('content-type')).toBe(url.includes('.css?') ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8');
+    }
+  });
+
+  it.each([1, 3])('fetches exactly %d missing members at their scoped, versioned URL', async count => {
+    const w = worker({ scope: '/vilda-calc/', memberResponse: url => new Response(members.get(url)) });
+    const entries = new Map(members), missing = urls.slice(-count);
+    for (const url of missing) {
+      entries.delete(url);
+      entries.set(url.replace(/\?v=\d+$/, '?v=0'), members.get(url));
+    }
+    await w.installUI(w.api.createVisitUIPrecacheState(config, [previousShell(entries)]));
+    expect(w.requests.map(request => request.url)).toEqual(missing.map(url => 'https://vilda.test/vilda-calc' + url));
+    for (const request of w.requests) {
+      expect(request.cache).toBe('reload');
+      expect(request.redirect).toBe('error');
+    }
+    expect(w.writes).toEqual(urls);
+  });
+
+  it('loads the checked archive directly when more than three entries need recovery', async () => {
+    const w = worker();
+    const entries = new Map(members);
+    for (const url of urls.slice(0, 4)) entries.delete(url);
+    await w.installUI(w.api.createVisitUIPrecacheState(config, [previousShell(entries)]));
+    expect(w.requests.map(request => new URL(request.url).pathname)).toEqual([config.url]);
+    expect(w.writes).toEqual(urls);
+  });
+
+  it.each([false, true])('rejects a wrong member and verifies the whole fallback before writing, bad archive %s', async corruptArchive => {
+    const missing = urls.slice(-2), entries = new Map(members);
+    for (const url of missing) entries.delete(url);
+    const w = worker({
+      memberResponse: url => new Response(url === missing[0] ? members.get(url) : 'wrong individual bytes'),
+      response: () => {
+        expect(w.writes).toEqual([]);
+        return new Response(corruptArchive ? 'wrong archive bytes' : bytes);
+      },
+    });
+    const install = w.installUI(w.api.createVisitUIPrecacheState(config, [previousShell(entries)]));
+    if (corruptArchive) await expect(install).rejects.toThrow('Verified precache pack digest mismatch');
+    else await install;
+    expect(w.requests.map(request => request.url)).toEqual([...missing, config.url].map(url => 'https://vilda.test' + url));
+    expect(w.writes).toEqual(corruptArchive ? [] : urls);
   });
 
   it.each(['network', '503', 'truncated', 'wrong digest', 'redirected'])('rejects %s before any member is cached', async failure => {
