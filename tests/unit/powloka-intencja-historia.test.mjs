@@ -424,8 +424,8 @@ describe('Powłoka: granice kolejki historii i życia dokumentu', () => {
     h.load('docpro'); runIdle(); // The production idle preloader creates Start.
     const f = h.ramki.get('index.html'); let ready = false;
     f.contentWindow.VildaAuthUI.isBootReady = () => ready;
-    h.load('start'); runIdle(); // Its load permits one background calendar.
-    const background = h.ramki.get('terminarz.html'); expect(background).toBeTruthy();
+    h.load('start'); runIdle(); // DocPro still owns the next idle slot.
+    const background = h.ramki.get('kalkulator-klirens.html'); expect(background).toBeTruthy();
     h.shell.openPatientCardInStart('fikcyjny-a');
     expect(f.contentWindow.VildaAuthUI.showPatientCard).not.toHaveBeenCalled();
     background.contentDocument.documentElement.classList.remove('vilda-embedded'); background.dispatchEvent({ type: 'load' });
