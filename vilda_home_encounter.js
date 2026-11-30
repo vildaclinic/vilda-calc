@@ -86,6 +86,7 @@
         dateCertain: !editing || !!model.clinicalDate(target), snapshotId: value.snapshotId, revision: value.revision,
         baseSnapshotId: value.sourceSnapshotId, baseRevision: value.sourceRevision,
         bisphos: (target || source)?.payload?.bisphos || null,
+        archivedIntake: JSON.stringify((target || source)?.payload?.intake?.history ?? null),
         inheritedIntake: editing ? null : inheritedIntakeRows(source?.payload),
         sourceSnapshotId: basis?.visitId ? basis.snapshotId : null, sourceMeasurementDate: model.measurementDate(basis),
         sourceDownSyndrome: form.clinical?.downSyndrome === true, sourceDiagnosisCode: w.VildaDsSource?.diagnosisCode?.(form),
@@ -176,6 +177,11 @@
     // consultation transitions to browse. The assigned snapshot does not change the source.
     return visit && active(visit.patientId) && working.mode === 'new' &&
       working.visitId === visit.visitId ? working.inheritedIntake : null;
+  }
+  function archivedIntakeForVisit(visit, snapshotId, revision) {
+    if (!visit || !active(visit.patientId) || working.mode === 'browse' || working.visitId !== visit.visitId ||
+        working.snapshotId !== snapshotId || working.revision !== revision) return null;
+    return JSON.parse(working.archivedIntake);
   }
   function state(patientId) {
     const item = active(patientId) ? working : {};
@@ -397,6 +403,7 @@
         sourceDownSyndrome: payload.clinical?.downSyndrome === true,
         sourceDiagnosisCode: w.VildaDsSource?.diagnosisCode?.(payload),
         bisphos: payload.bisphos || null,
+        archivedIntake: JSON.stringify(row.payload?.intake?.history ?? null),
         baseSnapshotId: row.snapshotId, baseRevision: row.rev || 0,
         inheritedIntake: choice === 'new' ? inheritedIntakeRows(row.payload) : null,
         revision: choice === 'new' || empty ? null : row.rev || 0});
@@ -483,7 +490,10 @@
   }
   function saved(patientId, snapshotId, visitId, revision, payload) {
     if (!active(patientId) || !snapshotId || working.visitId !== visitId) return;
-    if (payload?.visit?.visitId === visitId && payload.visit.patientId === patientId) working.bisphos = payload.bisphos || null;
+    if (payload?.visit?.visitId === visitId && payload.visit.patientId === patientId) {
+      working.bisphos = payload.bisphos || null;
+      working.archivedIntake = JSON.stringify(payload.intake?.history ?? null);
+    }
     working.snapshotId = snapshotId;
     delete working.labDraft;
     delete working.lastReceipt;
@@ -883,7 +893,7 @@
   w.addEventListener('vilda:user-state-cleared', () => { w.VildaUiIntents?.clear(resumeKind); working = null; notify(); });
   d.addEventListener('vilda:user-state-cleared', () => { w.VildaUiIntents?.clear(resumeKind); working = null; notify(); });
   w.VildaHomeEncounter = Object.freeze({load, start, editDisplayedVisit, state, save, finish, automaticDoctorResultsShown, canSave, manualSaveReason, history, guardLeave, consumeChoice, optionalField, revisionTarget, saved, getVisitBisphosBaseline, currentCorrectionMessage, prepareLabDraft, ownsLabDraft, hasResumedVisit, captureBinding, captureDocumentationBinding, ensureRecorded,
-    captureVisitTrash, restoreTrashedVisit, isIdentityOnly, profileDraft, inheritedIntakeForVisit});
+    captureVisitTrash, restoreTrashedVisit, isIdentityOnly, profileDraft, inheritedIntakeForVisit, archivedIntakeForVisit});
 })(window, document);
 
 /* A blank rapid intake belongs to the open account and carries its own visit

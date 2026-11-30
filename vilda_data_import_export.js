@@ -978,10 +978,47 @@ function retainIntakeObservations(calculated,source){
   }
   return result;
 }
+// The intake calculator projects observations to numbers. Keep the complete
+// archived observation only when this draft still contains that unique point.
+// No removed point is inserted, even if its age matches another observation.
+function archivedIntakeObservations(current,archive,working){
+  if(!Array.isArray(current)||!Array.isArray(archive)||!Array.isArray(working))return current;
+  const fields=["ageMonths","ageYears","months","height","weight"];
+  const pointKey=row=>JSON.stringify([ze(row?.ageMonths??row?.months,row?.ageYears),J(row?.height),J(row?.weight)]);
+  function indexRows(rows){
+    const groups=new Map();
+    for(const row of rows){
+      if(!row)continue;
+      const key=pointKey(row);
+      if(!groups.has(key))groups.set(key,[]);
+      groups.get(key).push(row);
+    }
+    return groups;
+  }
+  const extra=row=>Object.keys(row).filter(field=>!fields.includes(field));
+  const storedRows=indexRows(archive),draftRows=indexRows(working),currentRows=indexRows(current);
+  const result=[];
+  for(const row of current){
+    const key=pointKey(row),stored=storedRows.get(key)||[],draft=draftRows.get(key)||[];
+    if(!stored.length||!draft.length){result.push(row);continue}
+    if(stored.length!==1||draft.length!==1||currentRows.get(key).length!==1){
+      if(stored.some(item=>extra(item).length)||draft.some(item=>extra(item).length))return null;
+      result.push(row);continue;
+    }
+    const prior=stored[0],live=draft[0];
+    if(["uid","ghId","visitId","snapshotId"].some(id=>live[id]&&live[id]!==prior[id])){
+      result.push(de(live));continue;
+    }
+    const observation=de(prior);
+    for(const field of extra(live))observation[field]=live[field];
+    result.push(observation);
+  }
+  return result;
+}
 // Only the open chart has the full intake calculator, its PAL and its dated
 // observations. DocPro owns the edited basics. Compare both live documents
 // before borrowing the native calculator's result for their common visit.
-function docProIntakeForVisit(visit,user,flush){
+function docProIntakeForVisit(visit,user,flush,carried){
   if(!r.VildaDocproStatePersistence||!visit?.patientId||!visit.visitId)return;
   const writer=homeVisitWriter();
   if(!writer)return;
@@ -995,10 +1032,18 @@ function docProIntakeForVisit(visit,user,flush){
   const committed=committedSaveWitness&&saveReceiptScopeCurrent(committedSaveWitness.scope,committedSaveWitness)
     ?JSON.parse(committedSaveWitness.payloadJSON):null;
   const previous=committed&&sameIdentifiedVisit(committed.visit,visit)?committed:source;
+  if(baseline&&restoredVisitReference!==ref)return null;
+  const archive=writer.encounter.archivedIntakeForVisit(visit,opened.snapshotId,opened.revision);
   const newMeasurement=opened.mode==="new"&&!opened.snapshotId&&current[3]!==null&&current[4]!==null;
   if(!newMeasurement&&JSON.stringify(current)===JSON.stringify(intakeMeasurements(chartSource.user))&&
       JSON.stringify(current)===JSON.stringify(intakeMeasurements(previous.user))&&
-      JSON.stringify(current)===JSON.stringify(intakeMeasurements(source.user)))return;
+      JSON.stringify(current)===JSON.stringify(intakeMeasurements(source.user))){
+    if(!Array.isArray(archive)||!archive.some(row=>row&&(row.uid||row.dateISO||row.ghId||row.visitId||row.snapshotId)))return;
+    const live=(baseline?JSON.parse(ref.applied):source).intake?.history,history=carried?carried.history:live;
+    if(!Array.isArray(history))return live?.length?null:undefined;
+    const retained=archivedIntakeObservations(history,archive,live);
+    return retained?{history:retained}:null;
+  }
   const scoped=()=>{
     const state=writer.encounter.state(pid),other=home.VildaVisitContext?.capture(null,{patientId:pid,readOnly:true});
     return writer.isCurrent()&&sameIdentifiedVisit(visit,other)&&state.visitId===visit.visitId&&
@@ -1021,10 +1066,12 @@ function docProIntakeForVisit(visit,user,flush){
   const applied=baseline?JSON.parse(ref.applied):source;
   const kept=retainIntakeObservations(history,applied);
   if(kept===null&&applied.intake?.history?.length)return null;
-  return {history:kept??null,estKcalPerDay:estimate??null,pal:pal||null};
+  const retained=archivedIntakeObservations(kept,archive,applied.intake?.history);
+  if(kept&&retained===null)return null;
+  return {history:retained??null,estKcalPerDay:estimate??null,pal:pal||null};
 }
 function applyDocProVisitIntake(payload){
-  const intake=docProIntakeForVisit(payload.visit,payload.user,false);
+  const intake=docProIntakeForVisit(payload.visit,payload.user,false,payload.intake);
   if(intake)payload.intake=Object.assign({},payload.intake,intake);
   return intake!==null;
 }

@@ -100,8 +100,9 @@ test('DocPro zapisuje spożycie wybranej wizyty i zachowuje osobny pomiar z tego
   test.setTimeout(180_000);
   const older = fictionalPatient();
   const manual = {ageMonths: 156, ageYears: 13, height: 157, weight: 45};
+  const archivedManual = {...manual, uid: 'fictional-archive-observation', dateISO: '2026-03-25'};
+  older.intake = {pal: '1.8', history: [...older.advanced.data.measurements, archivedManual]};
   older.advanced.data.measurements.push(manual);
-  older.intake = {pal: '1.8', history: [...older.advanced.data.measurements]};
   older.plan = {palFactor: 1.4, palWybrany: true};
   const {frame: start, ids} = await createFictionalVault(page, {shell: true, waitForAccountReadyBeforeReload: true},
     {a: older, b: fictionalPatient({firstName: 'Beata'})});
@@ -110,6 +111,8 @@ test('DocPro zapisuje spożycie wybranej wizyty i zachowuje osobny pomiar z tego
   await start.evaluate(async ({pid, payload}) => {
     payload.visit.visitId = crypto.randomUUID();
     payload.user.weight = 60;
+    payload.intake.history.at(-1).uid = 'fictional-other-observation';
+    payload.intake.history.at(-1).dateISO = '2026-03-26';
     await window.VildaVault.savePatient(payload, {patientId: pid, dedup: false});
   }, {pid: ids.a, payload: original.payload});
   const other = (await records()).find(row => row.visitId !== original.visitId);
@@ -137,7 +140,10 @@ test('DocPro zapisuje spożycie wybranej wizyty i zachowuje osobny pomiar z tego
   expect(native.pal).toBe('1.8');
   expect(native.estKcalPerDay).toEqual(expect.any(Number));
   expect(native.estKcalPerDay).not.toBe(before);
-  expect(updated.payload.intake).toMatchObject(native);
+  const observations = rows => rows.map(row => [row.ageMonths ?? row.ageYears * 12, row.height, row.weight]);
+  expect(observations(updated.payload.intake.history)).toEqual(observations(native.history));
+  expect(updated.payload.intake).toMatchObject({pal: native.pal, estKcalPerDay: native.estKcalPerDay});
+  expect(updated.payload.intake.history.find(row => row.height === 157 && row.weight === 45)).toEqual(archivedManual);
   await closeChromeMenu(page);
   await doc.getByRole('button', {name: 'Zakończ wizytę', exact: true}).click();
   await expect.poll(() => start.evaluate(id => window.VildaHomeEncounter.state(id), ids.a), {timeout: 30_000})
