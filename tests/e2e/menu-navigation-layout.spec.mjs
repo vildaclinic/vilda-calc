@@ -273,6 +273,14 @@ test('shell: Zapisz zapisuje aktywny DocPro, Karta i Baza zachowują pacjenta, a
   }, created.ids.a);
   expect(savedVisit.visitId).toBeTruthy();
   expect(before).toContain(savedVisit.snapshotId);
+  // Releasing the vault response starts native restoration. The shell keeps
+  // the clinician on Start until the selected visit finishes loading.
+  async function waitForSavedVisitRestore() {
+    await created.frame.waitForFunction(({ patientId, visitId, snapshotId }) => {
+      const state = window.VildaHomeEncounter.state(patientId);
+      return !state.busy && state.visitId === visitId && state.snapshotId === snapshotId;
+    }, { patientId: created.ids.a, ...savedVisit });
+  }
   async function expectSavedDocProVisit() {
     await expect(docpro.locator('#weight')).toHaveValue('47.2');
     await expect(docpro.locator('#height')).toHaveValue('158');
@@ -301,6 +309,7 @@ test('shell: Zapisz zapisuje aktywny DocPro, Karta i Baza zachowują pacjenta, a
   } finally {
     await restore.evaluate(gate => gate.release());
   }
+  await waitForSavedVisitRestore();
   await expect(page).toHaveURL(/#\/docpro$/);
   await expectSavedDocProVisit();
 
@@ -318,6 +327,7 @@ test('shell: Zapisz zapisuje aktywny DocPro, Karta i Baza zachowują pacjenta, a
   } finally {
     await cardRestore.evaluate(gate => gate.release());
   }
+  await waitForSavedVisitRestore();
   await expect(page).toHaveURL(/#\/docpro$/);
   await expectSavedDocProVisit();
   expect(await docpro.evaluate(() => window.__menuNavigationSource)).toBe('fictional-docpro-document');
@@ -334,6 +344,7 @@ test('shell: Zapisz zapisuje aktywny DocPro, Karta i Baza zachowują pacjenta, a
   } finally {
     await browserRestore.evaluate(gate => gate.release());
   }
+  await waitForSavedVisitRestore();
   await expect(page.locator('iframe.app-pane[title="DocPro"]')).toBeVisible({timeout:20_000});
   await expectSavedDocProVisit();
   expect(await docpro.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots, created.ids.b)).toEqual(otherPatient);
