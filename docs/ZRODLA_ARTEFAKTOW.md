@@ -3408,19 +3408,25 @@ wyłącznie z odpowiadających wynikowi reguł `inline_docpro_00.css`.
 prezentacji A2, zaleceń i Karty pacjenta pozostają niezależnymi źródłami
 z oddzielnymi adresami offline z `?v=`. Pierwszy pakiet wizyt obejmował trzy
 adresy. Po dodaniu Karty pacjenta pakiet obejmował dwadzieścia adresów.
-Instalacja pobiera ich dokładne treści w jednym archiwum JSON.
+Pierwsza instalacja pobiera ich dokładne treści w jednym archiwum JSON.
 `tools/build-visit-ui-precache.mjs` odczytuje
 bajty źródeł i bieżące wersje precache, zapisuje archiwum pod adresem z hashem,
 manifest `runtime/visit-ui-precache/manifest.json` oraz konfigurację
 `VISIT_UI_PRECACHE_PACK` w SW. Nie łączy wykonywanego kodu ani arkuszy stylów.
 
-Worker najpierw sprawdza hash całego archiwum, pełną listę członków i hash
-każdej treści. Dopiero wtedy zapisuje odpowiedzi pod oryginalnymi
-kluczami. CSS ma typ `text/css`, skrypty `text/javascript`; archiwum nie może
-zmienić tych typów. Wspólny mechanizm weryfikacji transportu ma dwie oddzielne
-listy dozwolonych zasobów. Aktualną listę zasobów wizyt i strony głównej podaje
-manifest. Moduły przestrzeni klinicznej mają własną listę i własne archiwum.
-Nieudana weryfikacja przerywa wymaganą instalację.
+Przy aktualizacji worker szuka każdego zasobu w starszych pamięciach powłoki
+pod kluczem przypiętym do pakietu i sprawdza SHA-256 jego treści. Gdy znajdzie
+wszystkie, korzysta z tych kopii. Jeśli brakuje od jednego do trzech
+zweryfikowanych zasobów, pobiera je z tego samego originu pod przypiętymi
+adresami i sprawdza SHA-256 każdej odpowiedzi. Przy większej liczbie braków
+lub błędzie któregokolwiek z tych pobrań worker pobiera pełne archiwum.
+
+Worker weryfikuje pełne archiwum przez sprawdzenie jego SHA-256, listy członków
+i SHA-256 wszystkich treści. W każdej ścieżce zapisuje odpowiedzi pod
+oryginalnymi kluczami po zweryfikowaniu wszystkich zasobów pakietu, nadając
+CSS typ `text/css`, a skryptom `text/javascript`. Manifest wizyt i strony
+głównej oraz manifest przestrzeni klinicznej mają własne listy dozwolonych
+zasobów i własne archiwa. Błąd weryfikacji pełnego archiwum przerywa instalację.
 
 Po zmianie treści lub numeru `?v=` tych plików, **po** `npm run podbij-wersje`:
 
