@@ -7,7 +7,7 @@
   if (!w || w.__VILDA_HOME_WORKSPACE_PREVIEW__ !== true || w.VildaHomeRemindersRuntime) return;
   var d = w.document, started = false, suspended = false, host = null, origin = null;
   var originalMarker = null, originalHidden = false, registration = null, active = null, generation = 0;
-  var frame = 0, timer = null, readRequested = true, listeners = [], frameObserver = null;
+  var frame = 0, readRequested = true, listeners = [], frameObserver = null, removeParentStorage = null;
   var subscribed = new WeakSet();
   var overviewSlot = null, parking = null;
 
@@ -21,6 +21,7 @@
     try { return !suspended && (!w.frameElement || w.frameElement.isConnected && !w.frameElement.hidden); }
     catch (_) { return false; }
   }
+  function canRead() { return !d.hidden && pageCurrent(); }
   function captureDocumentationBinding(id) {
     var host = w.VildaHomeGabinet || w.VildaHomeEncounter, capture = host?.captureDocumentationBinding;
     return typeof capture === 'function' ? capture.call(host, id) : {blocked:true};
@@ -88,7 +89,10 @@
       if (started && w.VildaVault === vault) invalidated();
     });
     if (typeof vault.onUnlock === 'function') vault.onUnlock(function () {
-      if (started && w.VildaVault === vault) requestRead();
+      if (started && w.VildaVault === vault) {
+        checkOwner();
+        requestRead();
+      }
     });
     ['onPatientSaved', 'onPatientNoteChanged', 'onPatientDeleted'].forEach(function (name) {
       if (typeof vault[name] !== 'function') return;
@@ -233,7 +237,7 @@
         return settled && current(view);
       },
       contextLabel: view ? [value('firstName'), value('lastName')].filter(Boolean).join(' ') || value('name') || 'Wybrany pacjent' : '',
-      showPatientName: false, isCurrent: function () { return !!view && current(view); },
+      showPatientName: false, isCurrent: function () { return !!view && !d.hidden && current(view); },
       openPatient: function (id, noteId) { return openPatient(view, id, noteId); },
       openNote: function (request) { return openNote(view, request); },
       onDialog: function (target) { return onDialog(view, target); } });
@@ -246,6 +250,11 @@
     frame = 0; if (!started) return;
     subscribe(w.VildaVault);
     if (!placeHost()) { disposeRegistration(); return; }
+    if (!pageCurrent()) {
+      if (registration) disposeRegistration();
+      return;
+    }
+    if (d.hidden) return;
     var owner = !integrated() || ownsOverviewHost(host) ? ownerSnapshot() : null;
     if (registration && (registration.api !== w.VildaAuthUI || active && !current(active))) disposeRegistration();
     if (!registration || !active && owner) register(owner);
@@ -260,12 +269,52 @@
       registration.api.renderRemindersInline(host, registration.options);
     }
   }
-  function schedule() { if (started && !frame) frame = w.requestAnimationFrame(refresh); }
+  function schedule() { if (started && !frame && canRead()) frame = w.requestAnimationFrame(refresh); }
   function checkOwner() {
     if (!started) return;
     subscribe(w.VildaVault);
     if (active && !current(active)) invalidated();
     else if (!active && (!integrated() || validSlot(overviewSlot)) && ownerSnapshot()) schedule();
+  }
+  function patientStorageChanged(event) {
+    if (event.key !== 'vildaCurrentPatientId' && event.key !== null) return;
+    try {
+      if (event.storageArea ? event.storageArea !== event.currentTarget.sessionStorage : event.key === null) return;
+    } catch (_) { return; }
+    // The live key can already be back to A when the A → B event arrives.
+    // Retire the old scope even then, before it can accept another callback.
+    if (active && (event.key === null || event.newValue !== active.owner.patientId)) invalidated();
+    else checkOwner();
+  }
+  function connectEmbedding() {
+    // The storage event is delivered to other documents of this tab, not to
+    // the writer. The shell receives writes made from this Start frame.
+    try {
+      var ownedFrame = w.frameElement, parent = w.parent;
+      if (!ownedFrame) return;
+      if (parent.VildaShell && !removeParentStorage) {
+        parent.addEventListener('storage', patientStorageChanged);
+        removeParentStorage = function () {
+          parent.removeEventListener('storage', patientStorageChanged);
+          removeParentStorage = null;
+        };
+      }
+      if (!frameObserver && typeof w.MutationObserver === 'function') {
+        frameObserver = new w.MutationObserver(visibilityChanged);
+        frameObserver.observe(ownedFrame, { attributes: true, attributeFilter: ['hidden'] });
+      }
+    } catch (_) {}
+  }
+  function disconnectEmbedding() {
+    removeParentStorage?.();
+    frameObserver?.disconnect();
+    frameObserver = null;
+  }
+  function visibilityChanged() {
+    if (canRead()) { requestRead(); return; }
+    if (frame) w.cancelAnimationFrame(frame);
+    frame = 0;
+    if (registration && !pageCurrent()) disposeRegistration();
   }
   function start() {
     if (started || !w.VildaHomeWorkspace || !w.VildaHomeRemindersPresentation || !byId('vhomeMainCards')
@@ -284,35 +333,32 @@
         }
         invalidated();
       }); });
-    if (integrated()) {
-      listen(d, 'vilda:home-encounter-changed', checkOwner);
-      listen(d, 'vilda:dob-restored', function () {
-        if (active && !w.VildaDobAge?.restorePending?.()) { active.savedDobPending = false; requestRead(); }
-      });
-    }
+    if (integrated()) listen(d, 'vilda:home-encounter-changed', checkOwner);
+    listen(d, 'vilda:dob-restored', function () {
+      if (integrated() && active && !w.VildaDobAge?.restorePending?.()) { active.savedDobPending = false; requestRead(); }
+      checkOwner();
+    });
+    ['vilda:persist-restored', 'vilda:intake-restore-readiness', 'vilda:patient-load-presentation']
+      .forEach(function (name) { listen(d, name, checkOwner); });
     listen(w, 'vilda:user-state-cleared', invalidated);
-    ['vilda:auth-boot-settled', 'vilda:auth-hidden', 'vilda:main-session-restored', 'vilda:initial-main-session-restore-settled',
-      'vilda:state-restored', 'vildaProAccessChanged', 'vilda:sync-merged'].forEach(function (name) { listen(d, name, requestRead); });
+    ['vilda:auth-boot-settled', 'vilda:main-session-restored', 'vilda:initial-main-session-restore-settled',
+      'vilda:state-restored', 'vilda:sync-merged'].forEach(function (name) { listen(d, name, requestRead); });
+    ['vilda:auth-hidden', 'vildaProAccessChanged'].forEach(function (name) {
+      listen(d, name, function () { checkOwner(); requestRead(); });
+    });
     ['input', 'change'].forEach(function (name) { listen(d, name, function () { checkOwner(); schedule(); }); });
-    listen(w, 'pagehide', function () { suspended = true; disposeRegistration(); });
-    listen(w, 'pageshow', function () { suspended = false; requestRead(); });
-    var ownedFrame;
-    try { ownedFrame = w.frameElement; } catch (_) { ownedFrame = null; }
-    if (ownedFrame && typeof w.MutationObserver === 'function') {
-      frameObserver = new w.MutationObserver(function () { checkOwner(); schedule(); });
-      frameObserver.observe(ownedFrame, { attributes: true, attributeFilter: ['hidden'] });
-    }
-    // No native generic account/patient-context subscription exists. This
-    // read-only owner check also catches direct same-tab session changes.
-    timer = w.setInterval(checkOwner, 250);
+    listen(w, 'pagehide', function () { suspended = true; disconnectEmbedding(); visibilityChanged(); });
+    listen(w, 'pageshow', function () { suspended = false; connectEmbedding(); visibilityChanged(); });
+    listen(d, 'visibilitychange', visibilityChanged);
+    listen(w, 'storage', patientStorageChanged);
+    connectEmbedding();
     refresh();
   }
   function destroy() {
     if (!started) return;
     disposeRegistration(); started = false;
     if (frame) w.cancelAnimationFrame(frame); frame = 0;
-    if (timer) w.clearInterval(timer); timer = null;
-    if (frameObserver) frameObserver.disconnect(); frameObserver = null;
+    disconnectEmbedding();
     listeners.splice(0).forEach(function (remove) { remove(); });
     if (host) {
       if (originalMarker == null) host.removeAttribute('data-home-reminders-presentation');

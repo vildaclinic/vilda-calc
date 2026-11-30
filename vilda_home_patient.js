@@ -7,11 +7,12 @@
   if (!w || w.__VILDA_HOME_WORKSPACE_PREVIEW__ !== true || w.VildaHomePatient) return;
   var d = w.document, card = null, dialog = null, active = null, model = null;
   var started = false, frame = 0, refreshRequested = true, generation = 0, readGeneration = 0;
-  var nativeView = null, noteView = null, modal = null, selectedTab = 'notes';
+  var nativeView = null, nativeRefreshPending = false, noteView = null, modal = null, selectedTab = 'notes';
   var previewState = null;
   var inline = null;
   var subscribed = new WeakSet();
   var identityReadGeneration = 0;
+  var suspended = false, ownedFrame = null, shellParent = null, frameObserver = null;
   var tabNames = [['labs', 'Badania'], ['care', 'Plany'], ['notes', 'Notatki']];
   var lifecycle = ['vilda:user-state-cleared', 'vilda:data-applied', 'vilda:patient-loaded', 'vilda:auth-loaded', 'vilda:session-changed'];
 
@@ -29,6 +30,12 @@
   function patientId() {
     try { return w.sessionStorage.getItem('vildaCurrentPatientId') || null; }
     catch (_) { return null; }
+  }
+  function ownsFrameDocument() {
+    return ownedFrame && ownedFrame.isConnected && ownedFrame.contentDocument === d;
+  }
+  function pageVisible() {
+    return !suspended && d.visibilityState !== 'hidden' && (!ownedFrame || ownsFrameDocument() && !ownedFrame.hidden);
   }
   function documentationBinding(id) {
     if (w.__VILDA_HOME_GABINET_PREVIEW__ !== true) return null;
@@ -59,9 +66,10 @@
   function refreshPresentation(id) {
     var view = active;
     if (w.__VILDA_HOME_GABINET_PREVIEW__ !== true || !current(view) || id !== view.owner.patientId) return;
+    if (!pageVisible()) { requestRead(); return; }
     var ticket = ++identityReadGeneration;
-    Promise.resolve().then(function () { return current(view) ? view.vault.getPatient(id) : null; }).then(function (record) {
-      if (ticket === identityReadGeneration) publishPresentation(view, record);
+    Promise.resolve().then(function () { return pageVisible() && current(view) ? view.vault.getPatient(id) : null; }).then(function (record) {
+      if (pageVisible() && ticket === identityReadGeneration) publishPresentation(view, record);
     }).catch(function () { /* A profile read never substitutes an old visit or changes the active form. */ });
   }
   function dateLabel(value) {
@@ -92,7 +100,7 @@
     } catch (_) { return false; }
   }
   function destroyNative() {
-    var old = nativeView; nativeView = null;
+    var old = nativeView; nativeView = null; nativeRefreshPending = false;
     if (old && typeof old.destroy === 'function') old.destroy();
   }
   function announce(value) {
@@ -164,7 +172,7 @@
     return true;
   }
   function inlineIssue(scope) {
-    if (!ownsInline(scope, scope.patientId)) return;
+    if (!pageVisible() || !ownsInline(scope, scope.patientId)) return;
     var message = el('p', 'vhome-patient-empty', 'Nie udało się odczytać zapisanej karty tej wizyty.');
     var retry = button('Spróbuj ponownie', function () { if (ownsInline(scope, scope.patientId)) requestRead(); });
     scope.shell.replaceChildren(message, retry);
@@ -181,12 +189,12 @@
   }
   async function refreshInline() {
     var scope = inline;
-    if (!scope || !scope.needsRead || scope.pending || !ownsInline(scope, scope.patientId)) return;
+    if (!pageVisible() || !scope || !scope.needsRead || scope.pending || !ownsInline(scope, scope.patientId)) return;
     var auth = byId('vilda-auth-ui-root');
     if (auth?.getClientRects().length || w.VildaHomePatientNative?.deferRefresh?.()) return;
-    scope.needsRead = false; scope.pending = true;
+    var planId = scope.focusCarePlanId, noteId = scope.focusNoteId, selected = scope.selected;
+    scope.needsRead = false; scope.pending = true; scope.readInterrupted = false;
     try {
-      const planId = scope.focusCarePlanId;
       scope.focusCarePlanId = null;
       if (planId && scope.selected === 'care') {
         // An explicit directory link uses the same patient-scoped plan mount as
@@ -196,9 +204,19 @@
       } else {
         await w.VildaAuthUI.renderHomePatientInline(scope);
       }
-      if (ownsInline(scope, scope.patientId) && !scope.shell.querySelector('.vilda-auth-screen,button')) inlineIssue(scope);
-    } catch (_) { inlineIssue(scope); }
-    finally { scope.pending = false; if (inline === scope && scope.needsRead) schedule(); }
+      if (!scope.readInterrupted && !scope.shell.querySelector('.vilda-auth-screen,button')) inlineIssue(scope);
+    } catch (_) { if (!scope.readInterrupted) inlineIssue(scope); }
+    finally {
+      scope.pending = false;
+      if (inline === scope && scope.needsRead) {
+        // A hidden pane can interrupt an explicit note or plan destination.
+        if (scope.readInterrupted && scope.selected === selected && !scope.focusCarePlanId && !scope.focusNoteId) {
+          scope.focusCarePlanId = planId;
+          scope.focusNoteId = noteId;
+        }
+        schedule();
+      }
+    }
   }
   function openInline(host, options) {
     if (!host || host !== byId('vhomePatientOverview') || !host.isConnected || host.hidden) return false;
@@ -308,37 +326,38 @@
   }
   async function load(view, attempt) {
     var serial = ++readGeneration, identityTicket = identityReadGeneration;
-    if (!current(view)) return;
+    function readCurrent() { return pageVisible() && serial === readGeneration && current(view); }
+    if (!readCurrent()) return;
     card.setAttribute('aria-busy', 'true');
     try {
       // Shared native resource gate: no copied resource manifest, reference
       // selector or hidden native component is manufactured for this preview.
       var history = w.VildaLabHistoryTab;
       if (history && typeof history.ensureReaderDependencies === 'function') {
-        try { await history.ensureReaderDependencies({ includeClcr: false, isCurrent: function () { return current(view); } }); }
+        try { await history.ensureReaderDependencies({ includeClcr: false, isCurrent: readCurrent }); }
         catch (_) { /* Adapter reports the failed lab dependency; notes/care may still be readable. */ }
-        if (!current(view) || serial !== readGeneration) return;
+        if (!readCurrent()) return;
       }
       var next = await w.VildaHomePatientData.read({ vault: view.vault, patientId: view.owner.patientId,
-        isCurrent: function () { return current(view) && serial === readGeneration; } });
-      if (!current(view) || serial !== readGeneration) return;
+        isCurrent: readCurrent });
+      if (!readCurrent()) return;
       var clcrMissing = next.errors.some(function (error) { return error.code === 'HOME_PATIENT_CLCR_READER_UNAVAILABLE'; });
       if (attempt !== 1 && (clcrMissing || next.areas.labs === 'partial')) {
         if (clcrMissing && typeof history?.ensureReaderDependencies === 'function') {
-          try { await history.ensureReaderDependencies({ includeClcr: true, isCurrent: function () { return current(view); } }); }
+          try { await history.ensureReaderDependencies({ includeClcr: true, isCurrent: readCurrent }); }
           catch (_) { /* Retain a visible lab error while the other projections remain available. */ }
-          if (!current(view) || serial !== readGeneration) return;
+          if (!readCurrent()) return;
         }
         return load(view, 1);
       }
       model = next;
       if (identityTicket === identityReadGeneration) publishPresentation(view, next.patient);
     } catch (error) {
-      if (!current(view) || serial !== readGeneration) return;
+      if (!readCurrent()) return;
       // Failures never become zero counts or fictitious empty clinical lists.
       model = null;
     }
-    if (!current(view) || serial !== readGeneration) return;
+    if (!readCurrent()) return;
     card.removeAttribute('aria-busy'); renderPreview();
     if (dialog?.open && modal?.mode === 'overview') renderOverview();
   }
@@ -552,7 +571,9 @@
   function onSaved(view) {
     if (!current(view)) return;
     requestRead();
-    if (nativeView && typeof nativeView.refresh === 'function') nativeView.refresh();
+    if (typeof nativeView?.refresh !== 'function') return;
+    if (pageVisible()) nativeView.refresh();
+    else nativeRefreshPending = true;
   }
   function openNote(note, nativeOptions) {
     var view = active;
@@ -576,12 +597,12 @@
     return !!noteView;
   }
   async function nativeNoteById(view, id, callback) {
-    if (!current(view) || !id || typeof view.vault.getPatientNote !== 'function') return;
+    if (!pageVisible() || !current(view) || !id || typeof view.vault.getPatientNote !== 'function') return;
     try {
       var note = await view.vault.getPatientNote(id);
-      if (!current(view) || !note || note.id !== id || note.patientId !== view.owner.patientId) return;
+      if (!pageVisible() || !current(view) || !note || note.id !== id || note.patientId !== view.owner.patientId) return;
       callback(note);
-    } catch (_) { if (current(view)) announce('Nie udało się odczytać wpisu. Odśwież dokumentację.'); }
+    } catch (_) { if (pageVisible() && current(view)) announce('Nie udało się odczytać wpisu. Odśwież dokumentację.'); }
   }
   function renderNative(mode, options) {
     var view = active;
@@ -666,6 +687,7 @@
     }
   }
   function open(mode, options) {
+    if (!pageVisible()) return false;
     if (!current(active)) { requestRead(); return false; }
     mode = mode || 'overview'; options = options || {};
     if (nativeView?.isEditing?.()) { announce('Najpierw zakończ lub anuluj otwarty formularz planu.'); return false; }
@@ -700,7 +722,7 @@
   }
 
   function refresh() {
-    frame = 0; if (!started) return;
+    frame = 0; if (!started || !pageVisible()) return;
     subscribe(w.VildaVault);
     var owner = ownerSnapshot(), key = JSON.stringify(owner);
     if (active && !current(active)) clearDecrypted();
@@ -714,10 +736,48 @@
       d.dispatchEvent(new w.CustomEvent('vilda:home-patient-inline-ready'));
     }
     if (refreshRequested) { refreshRequested = false; load(active, 0); }
+    if (nativeRefreshPending) { nativeRefreshPending = false; nativeView?.refresh?.(); }
     renderPreview();
     refreshInline();
   }
-  function schedule() { if (!frame) frame = w.requestAnimationFrame(refresh); }
+  function schedule() { if (started && !frame && pageVisible()) frame = w.requestAnimationFrame(refresh); }
+  function checkOwner() {
+    if (active && !current(active)) clearDecrypted();
+    schedule();
+  }
+  function storageChanged(event) {
+    if (event.key !== 'vildaCurrentPatientId' && event.key !== null) return;
+    try { if (event.storageArea && event.storageArea !== event.currentTarget.sessionStorage) return; }
+    catch (_) { return; }
+    checkOwner();
+  }
+  function visibilityChanged() {
+    if (pageVisible()) { checkOwner(); return; }
+    if (frame) { w.cancelAnimationFrame(frame); frame = 0; }
+    // Retire in-flight reads without discarding a same-owner draft or dialog.
+    readGeneration++; identityReadGeneration++; refreshRequested = true;
+    if (inline?.pending) {
+      inline.readInterrupted = true;
+      inline.readSeq = (inline.readSeq || 0) + 1;
+      inline.needsRead = true;
+    }
+  }
+  function unbindFrame() {
+    shellParent?.removeEventListener('storage', storageChanged);
+    frameObserver?.disconnect(); frameObserver = null;
+  }
+  function bindFrame() {
+    if (!shellParent || !ownsFrameDocument()) return;
+    // Storage does not notify the writer; its shell also sees direct writes.
+    shellParent.addEventListener('storage', storageChanged);
+    if (frameObserver || typeof w.MutationObserver !== 'function') return;
+    frameObserver = new w.MutationObserver(function (records) {
+      if (!ownsFrameDocument()) { unbindFrame(); visibilityChanged(); }
+      else if (records.some(function (record) { return record.target === ownedFrame; })) visibilityChanged();
+    });
+    frameObserver.observe(ownedFrame, { attributes: true, attributeFilter: ['hidden'] });
+    if (ownedFrame.parentNode) frameObserver.observe(ownedFrame.parentNode, { childList: true });
+  }
   function start() {
     if (started || !w.VildaHomeWorkspace || !w.VildaHomePatientData || !w.VildaHomeDialogHistory || !byId('vhomeMainCards')) return;
     started = true; var grid = byId('vhomeMainCards');
@@ -761,19 +821,27 @@
     // A merged profile may change the chart heading independently of any visit,
     // note or laboratory history. Re-read it under the same owner fence.
     d.addEventListener('vilda:sync-merged', function () { refreshPresentation(patientId()); });
-    ['input', 'change'].forEach(function (name) { d.addEventListener(name, function () { if (active && !current(active)) clearDecrypted(); schedule(); }); });
-    w.addEventListener('pageshow', requestRead);
-    // The native APIs have no generic account-change subscription. This small
-    // owner check also covers direct same-tab session changes between events.
-    w.setInterval(function () {
-      if (active && !current(active)) { clearDecrypted(); schedule(); }
-      else if (!active) {
-        // A shell pane may finish restoring after its last data event. Resume
-        // a requested overview only when its owner can be verified again.
-        var host = byId('vhomePatientOverview');
-        if (host && !host.hidden && ownerSnapshot()) schedule();
-      }
-    }, 250);
+    ['input', 'change'].forEach(function (name) { d.addEventListener(name, checkOwner); });
+    d.addEventListener('vilda:patient-load-presentation', checkOwner);
+    ['vilda:persist-restored', 'vilda:intake-restore-readiness', 'vilda:dob-restored',
+      'vilda:home-encounter-changed'].forEach(function (name) { d.addEventListener(name, schedule); });
+    w.addEventListener('storage', storageChanged);
+    d.addEventListener('visibilitychange', visibilityChanged);
+    try {
+      ownedFrame = w.frameElement;
+      if (ownedFrame && ownedFrame.ownerDocument === w.parent.document) shellParent = w.parent;
+    } catch (_) { /* An external parent cannot observe this session. */ }
+    bindFrame();
+    w.addEventListener('pagehide', function () {
+      suspended = true; visibilityChanged();
+      unbindFrame();
+    });
+    w.addEventListener('pageshow', function () {
+      suspended = false;
+      bindFrame();
+      if (pageVisible()) requestRead();
+      visibilityChanged();
+    });
     refresh();
   }
   w.VildaHomePatient = Object.freeze({ open: open, close: close, refresh: requestRead,
