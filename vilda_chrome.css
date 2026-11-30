@@ -490,23 +490,12 @@
   color: var(--text-muted)
 }
 
-.vilda-save-popover .vsp-legend {
-  padding: 0 0 7px
-}
-
 .vilda-save-popover .vsp-row {
   display: flex;
   align-items: center;
   gap: 9px;
   padding: var(--space-6px) var(--space-14px);
   font-size: 12px
-}
-
-.vilda-save-popover .vsp-dot {
-  width: 12px;
-  height: 12px;
-  border-radius: var(--radius-circle);
-  flex-shrink: 0
 }
 
 .vilda-save-popover .vsp-name {
