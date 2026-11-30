@@ -581,6 +581,60 @@ test('Szybka ścieżka: data urodzenia obok płci wylicza wiek, trafia do kartot
   expect(await listPatients(frame)).toHaveLength(before.length + 1);
 });
 
+test('Szybka ścieżka: „Podsumowanie wyników” kopiuje wyniki, a „Zapisz pacjenta” zmienia status z „Nowy pacjent” na „Zapisano”', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true,
+      value: { writeText: text => { window.__schowek = text; return Promise.resolve(); } } });
+  });
+  const { frame } = await prepareGabinet(page);
+  const labels = () => page.locator('[data-menu-save-status] [data-menu-save-label]')
+    .evaluateAll(nodes => nodes.map(node => node.textContent));
+  const state = () => frame.evaluate(() => window.VildaSaveStatusIndicator.getState());
+  await launch(frame).locator('[data-entry="rapid"]').click();
+  await expect(frame.locator('.main-content')).toHaveAttribute('data-vhome-screen', 'rapid');
+  const copy = frame.locator('#metabolicSummaryBtn'), save = button(frame, 'Zapisz pacjenta');
+  // Without a sex there are no sex-specific results to copy and no empty action row.
+  await expect(frame.locator('#sex')).toHaveValue('');
+  await expect(frame.locator('#userSection .vhome-form-actions')).toBeHidden();
+
+  // Clearing the form for a new intake briefly quarantines status edits.
+  await frame.waitForFunction(() => Date.now() > Number(window.__vildaPersistClearUntil || 0));
+  await fillPatient(frame, 'Klara', 'Kopiowana', '', '', 'F', '34', '141');
+  await frame.locator('#dobInput').fill('15-03-2016');
+  await frame.locator('#dobInput').press('Tab');
+  await expect(copy).toBeVisible();
+  await expect(copy).toContainText('Podsumowanie wyników');
+  await expect(frame.locator('#clearAllDataBtn')).toBeHidden();
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const [copyBox, saveBox] = await Promise.all([copy.boundingBox(), save.boundingBox()]);
+    expect(Math.abs(copyBox.width - saveBox.width), `podsumowanie na całą szerokość formularza przy ${width} px`).toBeLessThanOrEqual(1);
+    expect(copyBox.y + copyBox.height).toBeLessThanOrEqual(saveBox.y);
+  }
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await expect.poll(state).toBe('new_patient');
+  await expect.poll(labels).toContain('Nowy pacjent');
+  await expect(copy).toBeEnabled();
+  await frame.evaluate(() => { window.__schowek = ''; });
+  await copy.click();
+  await frame.waitForFunction(() => typeof window.__schowek === 'string' && window.__schowek.includes('BMI'));
+  expect(await listPatients(frame)).toEqual(expect.not.arrayContaining([expect.objectContaining({ first: 'Klara' })]));
+
+  await save.click();
+  const next = button(frame, 'Następny pacjent');
+  await expect(next).toBeVisible({ timeout: 15_000 });
+  await expect.poll(state).toBe('saved');
+  await expect.poll(async () => (await labels()).every(label => label.startsWith('Zapisano'))).toBe(true);
+  expect(await frame.evaluate(() => window.VildaSaveStatusIndicator.getSavedVisitPresentation()))
+    .toMatchObject({ draft: false, hasRecord: true });
+  expect(await frame.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBeNull();
+
+  await next.click();
+  await expect(frame.locator('#firstName')).toHaveValue('');
+  await expect.poll(state).toBe('hidden');
+  await expect.poll(labels).not.toContain('Zapisano');
+});
+
 test('an explicitly unspecified sex stays unknown when the clinician opens a legacy clinical tool', async ({ page }) => {
   test.setTimeout(300_000);
   const { frame } = await prepareGabinet(page);

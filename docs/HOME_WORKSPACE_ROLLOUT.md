@@ -579,6 +579,22 @@ wiek: inna data przy tym samym wieku w miesiącach jest rozbieżnością. Po wyb
 takiej kartoteki pole dostaje datę z kartoteki, a lekarz sprawdza wyniki i zapisuje
 ponownie. Wizyta dopisana do kartoteki bez daty urodzenia zachowuje wpisaną datę
 i wyliczony z niej wiek. Kartoteka, której dane nie były jeszcze edytowane,
-pokazuje tę datę po zapisie; kartoteka po „Edytuj pacjenta” zostaje bez daty,
-dopóki lekarz nie uzupełni jej tam. Data wczytana z kartoteki nie może trafić
+pokazuje tę datę po zapisie. Decyzja właściciela z 2026-11-30: kartoteka po
+„Edytuj pacjenta” też ją przyjmuje — przed zapisem wizyty Szybka ścieżka dopisuje
+datę jako nową rewizję kartoteki (widoczną w „Historii wersji”). Kolejna wizyta
+z tą samą datą nie tworzy już rewizji. Data wczytana z kartoteki nie może trafić
 do nowej wizyty Szybkiej ścieżki; wyjątkiem pozostaje zaimportowany plik pacjenta.
+
+## Informacja do wydania: podsumowanie wyników i status zapisu w Szybkiej ścieżce
+
+Polecenie właściciela z 2026-11-30. Szybka ścieżka pokazuje pod danymi pacjenta
+przycisk „Podsumowanie wyników · Kliknij i skopiuj”, ten sam co w Analizie wizyty.
+Jak tam, przycisk pojawia się po wyborze płci; bez płci wiersz akcji jest ukryty.
+„Wyczyść formularz” pozostaje ukryte — szkic Szybkiej ścieżki czyści menu boczne.
+
+Po „Zapisz pacjenta” status w menu i nagłówku zmienia się z „Nowy pacjent” na
+„Zapisano na urządzeniu” (albo „w tej sesji”). Szybka ścieżka po zapisie nadal nie
+wybiera pacjenta w formularzu, więc wskaźnik zapisu porównuje bieżący formularz
+z odczytem sprzed zapisu i uznaje go za zapisany tylko dopóki Gabinet pokazuje to
+samo pokwitowanie. „Następny pacjent” wraca do „Brak danych”. Ostrzeżenie
+o niezapisanych danych nie pojawia się już po potwierdzonym zapisie.
