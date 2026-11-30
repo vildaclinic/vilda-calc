@@ -1,8 +1,9 @@
 import { expect, test } from '../support/test-czas.mjs';
 
-import { createFictionalAccount, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { createFictionalAccount, loadPatient, readyForPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
+import { saveVisit } from '../support/visit-identity-fixture.mjs';
 
 // P-GH-SESJA-LISTA (#562): po usunięciu w monitorze DocPro stara sesja nie może
 // wskrzesić punktu, nawet jeśli przez chwilę nie działa mostek do drugiego panelu.
@@ -13,6 +14,7 @@ const P0 = {
   dose: 0.033, doseUnit: 'mg/kg/d', drug: 'Genotropin 5,3 mg', program: 'SNP',
   igf1: null, igf1Unit: 'ng/mL', igf1DaysSinceDose: null, doseAbs: 1.32,
 };
+const KONTROLA = { ...P0, id: 'gh-e2e-usun-kontrola', type: 'continue', ageMonths: 1, height: 141.2 };
 
 // Identyfikatory punktów GH w każdej kopii ramki: lista okna, pamięć modułu i sesja główna karty.
 const kopie = (fr) => fr.evaluate(() => {
@@ -21,14 +23,12 @@ const kopie = (fr) => fr.evaluate(() => {
   const s = P.readMainSession();
   return { okno: ids(window.ghTherapyPoints), modul: ids(P.readModuleJSON('GH_THERAPY_POINTS', null)), sesja: s ? ids(s.ghTherapyPoints) : null };
 });
-const PUSTO = { okno: [], modul: [], sesja: [] };
-
-async function pacjentZPunktem(page) {
-  const start = await createFictionalAccount(page, {shell: true, waitForAccountReadyBeforeReload: true});
+async function przygotujPacjenta(page, punkty, shell) {
+  const start = await createFictionalAccount(page, {shell, waitForAccountReadyBeforeReload: true});
   const payload = {version: 1, name: 'Fikcyjna Ewa',
     user: {lastName: 'Fikcyjna', firstName: 'Ewa', sex: 'F', dobISO: '2014-05-05',
       measuredAtISO: '2026-06-17', age: 12, ageMonths: 1, height: 148.5, weight: 50.5},
-    ghTherapyPoints: [P0]};
+    ghTherapyPoints: punkty};
   const id = await start.evaluate(async payload => (await window.VildaVault.savePatient(payload, {dedup: false})).patientId, payload);
   await expect.poll(() => start.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBeNull();
   return {start, id};
@@ -60,13 +60,13 @@ async function otworzModulLekarski(docpro) {
   await expect(docpro.locator('#professionalOverlay')).toBeHidden();
 }
 
-async function usunWDocPro(docpro, start) {
+async function usunWDocPro(docpro, start, usuwany, pozostale) {
   const monitor = docpro.locator('#ghTabMonBtn');
   if (!await monitor.isVisible()) {
     await docpro.getByRole('button', {name:'Leczenie hormonem wzrostu / IGF-1', exact:true}).click();
   }
   await monitor.click();
-  const usun = docpro.locator(`.delete-gh-pt-btn[data-id="${P0.id}"]`);
+  const usun = docpro.locator(`.delete-gh-pt-btn[data-id="${usuwany.id}"]`);
   await expect(usun).toBeVisible();
   await expect(usun).toBeEnabled();
   await usun.click();
@@ -75,12 +75,12 @@ async function usunWDocPro(docpro, start) {
   await start.evaluate(() => { window.__vildaSuppressGhAdvancedImportUntil = Date.now() + 2500; });
   await zatwierdz.click();
   await expect(docpro.locator('#ghDeleteOverlay')).toHaveCount(0);
-  await expect.poll(() => docpro.evaluate(() => window.ghTherapyPoints?.length)).toBe(0);
+  await expect.poll(() => kopie(docpro).then(k => k.okno)).toEqual(pozostale);
   await start.waitForFunction(() => Number(window.__vildaSuppressGhAdvancedImportUntil || 0) <= Date.now());
 }
 
-async function oczekujPustej(fr, opis) {
-  await expect.poll(() => kopie(fr), { message: opis, timeout: 10000 }).toEqual(PUSTO);
+async function oczekujPunktow(fr, pozostale, opis) {
+  await expect.poll(() => kopie(fr), { message: opis, timeout: 10000 }).toEqual({ okno: pozostale, modul: pozostale, sesja: pozostale });
 }
 
 async function odtworzZPodpowiedzi(docpro, patientId) {
@@ -116,12 +116,18 @@ async function sprawdzUsuniecie(page, odDocPro, poprzednieWydanie = false) {
   test.setTimeout(180_000);
   const bledy = [];
   page.on('pageerror', e => bledy.push(e.stack || e.message));
-  const {start, id} = await pacjentZPunktem(page);
+  // Usunięcie ostatniego punktu oraz usunięcie wyłącznie kontroli to różne przypadki.
+  const edycjaGabinet = odDocPro && !poprzednieWydanie;
+  const punkty = edycjaGabinet ? [P0, KONTROLA] : [P0];
+  const usuwany = punkty.at(-1);
+  const pozostale = punkty.slice(0, -1).map(p => p.id);
+  // Dla wejścia do obecnego Gabinetu przygotuj sejf przed pierwszym otwarciem powłoki.
+  const {start, id} = await przygotujPacjenta(page, punkty, !edycjaGabinet);
   let docpro, startWTle = start;
   if (odDocPro) {
     // Nowe otwarcie powłoki zaczyna się w DocPro. Start ładuje się w tle bez pacjenta.
     await page.goto('/app.html#/docpro', {waitUntil:'load'});
-    await page.reload({waitUntil:'load'});
+    if (poprzednieWydanie) await page.reload({waitUntil:'load'});
     docpro = await shellFrame(page, 'DocPro');
     await expect(page.locator('iframe.app-pane[title="DocPro"]')).toBeVisible();
     await poczekajNaPanel(docpro);
@@ -135,23 +141,38 @@ async function sprawdzUsuniecie(page, odDocPro, poprzednieWydanie = false) {
     if (poprzednieWydanie) {
       await odtworzZPodpowiedzi(docpro, id);
       expect(await startWTle.evaluate(() => window._vildaCurrentPatientId || null)).toBeNull();
-    } else await loadPatient(docpro, id, 'restore');
+    } else {
+      await useSavedFixturePlan(page, startWTle, docpro);
+      await loadPatient(docpro, id, 'restore');
+    }
   } else {
     await loadPatient(start, id, 'restore');
-    await expect.poll(() => kopie(start).then(k => k.modul)).toEqual([P0.id]);
+    await expect.poll(() => kopie(start).then(k => k.modul)).toEqual(punkty.map(p => p.id));
     docpro = await przejdz(page, 'DocPro');
     await otworzModulLekarski(docpro);
   }
   await expect(page.locator('iframe.app-pane[title="DocPro"]')).toBeVisible();
-  await expect.poll(() => kopie(docpro).then(k => k.modul)).toEqual([P0.id]);
-  await usunWDocPro(docpro, startWTle);
-  await oczekujPustej(docpro, 'DocPro po usunięciu');
+  await expect.poll(() => kopie(docpro).then(k => k.modul)).toEqual(punkty.map(p => p.id));
+  await usunWDocPro(docpro, startWTle, usuwany, pozostale);
+  await oczekujPunktow(docpro, pozostale, 'DocPro po usunięciu');
   const startPo = await przejdz(page, 'Start');
-  await oczekujPustej(startPo, 'Start po przejściu');
-  await oczekujPustej(docpro, 'DocPro, gdy widoczny jest Start');
+  await oczekujPunktow(startPo, pozostale, 'Start po przejściu');
+  await oczekujPunktow(docpro, pozostale, 'DocPro, gdy widoczny jest Start');
   docpro = await przejdz(page, 'DocPro');
-  await oczekujPustej(docpro, 'DocPro po powrocie');
-  await oczekujPustej(startPo, 'Start po powrocie do DocPro');
+  await oczekujPunktow(docpro, pozostale, 'DocPro po powrocie');
+  await oczekujPunktow(startPo, pozostale, 'Start po powrocie do DocPro');
+  if (edycjaGabinet) {
+    const [przed] = await docpro.evaluate(async pid => (await window.VildaVault.getPatient(pid)).snapshots, id);
+    expect(przed.payload.ghTherapyPoints.map(p => p.id)).toEqual(punkty.map(p => p.id));
+    const zapis = await saveVisit(page, docpro, id);
+    expect(zapis.snapshotId).toBe(przed.snapshotId);
+    expect(zapis.payload.ghTherapyPoints).toEqual([przed.payload.ghTherapyPoints[0]]);
+    // Nowy dokument odczytuje korektę z sejfu po zamknięciu obu ramek.
+    await page.goto('/index.html', {waitUntil:'load'});
+    await useSavedFixturePlan(page);
+    await loadPatient(page, id, 'restore');
+    await oczekujPunktow(page, pozostale, 'Ponowne wczytanie zapisanej korekty');
+  }
   expect(bledy).toEqual([]);
 }
 
