@@ -686,7 +686,7 @@ for (const { shell, width, height } of [
   { shell: true, width: 1440, height: 900 },
   { shell: false, width: 820, height: 568 },
 ]) {
-  test(`menu sekcji Karty pacjenta pozostaje dostępne podczas przewijania · ${width} px`, async ({ page }) => {
+  test(`menu sekcji Karty pacjenta pozostaje dostępne podczas przewijania · ${width} px`, { tag: '@gabinet-webkit' }, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.route(url => url.hostname !== '127.0.0.1' && !['data:', 'blob:'].includes(url.protocol), route => route.abort());
     const frame = await createFictionalAccount(page, { shell, waitForAccountReadyBeforeReload: true });

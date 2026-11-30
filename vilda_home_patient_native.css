@@ -890,6 +890,11 @@ html.vilda-home-workspace #vhomePatientOverview .vhome-b1-heading {
   overflow: visible;
 }
 @media (min-width: 681px) {
+  /* WebKit needs native vertical scrolling on the document for a wheel over
+   * the patient record to move the content beside the pinned menu. */
+  html.vilda-home-workspace.vilda-fixed-gabinet-header:has(.main-content[data-vhome-screen="overview"]) {
+    overscroll-behavior-y: auto;
+  }
   /* The inline card scrolls with the document. Keep its rounded clipping
    * without trapping the sticky navigation inside a non-scrolling wrapper. */
   html.vilda-home-workspace #vhomePatientOverview > .vilda-auth-card,
