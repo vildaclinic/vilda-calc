@@ -98,7 +98,7 @@ test('przycisk na stronie czyści tylko dane Klirensu: pacjent, wzór i stan „
   for (const [id, value] of [['fullName', 'Fikcyjny Bartek Klirens'], ['age', '10'], ['sex', 'M'], ['height', '140'], ['weight', '32']]) {
     await expect(page.locator('#' + id)).toHaveValue(value);
   }
-  await expect.poll(() => status(page, page)).toEqual({ patientId, indicator: 'saved', decision: 'saved', menu: 'Zapisano' });
+  await expect.poll(() => status(page, page)).toEqual({ patientId, indicator: 'saved', decision: 'saved', menu: 'Zapisano na urządzeniu' });
 
   // F5 nie ostrzega o niezapisanych zmianach, a Start nadal ma tego samego pacjenta.
   await page.reload({ waitUntil: 'load' });
@@ -106,7 +106,7 @@ test('przycisk na stronie czyści tylko dane Klirensu: pacjent, wzór i stan „
   await page.goto('/index.html', { waitUntil: 'load' });
   await readyClearPage(page);
   await expect(page.locator('#name')).toHaveValue('Fikcyjny Bartek Klirens');
-  await expect.poll(() => status(page, page)).toEqual({ patientId, indicator: 'saved', decision: 'saved', menu: 'Zapisano' });
+  await expect.poll(() => status(page, page)).toEqual({ patientId, indicator: 'saved', decision: 'saved', menu: 'Zapisano na urządzeniu' });
   expect(dialogs).toEqual([]);
 });
 
@@ -166,7 +166,7 @@ test('powłoka: przycisk Klirensu nie czyści Startu ani pacjenta', async ({ pag
   await klirens.getByRole('dialog', { name: 'Odrzucić obliczenie Klirensu?' }).getByRole('button', { name: DISCARD_CALCULATION }).click();
   await expect(klirens.locator('#Scr')).toHaveValue('');
   await expect(klirens.locator('#height')).toHaveValue('140');
-  await expect.poll(() => status(page, klirens)).toEqual({ patientId, indicator: 'saved', decision: 'saved', menu: 'Zapisano' });
+  await expect.poll(() => status(page, klirens)).toEqual({ patientId, indicator: 'saved', decision: 'saved', menu: 'Zapisano na urządzeniu' });
   await expect(owner.locator('#name')).toHaveValue('Fikcyjny Bartek Klirens');
   await expect(owner.locator('#height')).toHaveValue('140');
   await expect.poll(() => owner.evaluate(() => ({ patientId: sessionStorage.getItem('vildaCurrentPatientId'),
