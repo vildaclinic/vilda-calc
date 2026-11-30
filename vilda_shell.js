@@ -1272,12 +1272,14 @@ function Sn_initialPaneSrc(route){
 // encrypted visit is restored do we push DocPro, so Back stays in this shell.
 function Sn_continueStandaloneVisit(reservation){
   const transport=a.VildaUiIntents,kind="docpro-visit",raw=transport?.peek(kind);
-  if(!raw||a.sessionStorage.getItem(transport.reservationKey(kind))!==reservation)return;
+  function ownsReservation(){
+    try{return a.sessionStorage.getItem(transport.reservationKey(kind))===reservation}catch{return false}
+  }
+  if(!raw||!ownsReservation())return;
   // A cold start unlocks the vault and restores the clinical form before it can
   // recover the visit. Mobile WebKit can take over a minute on this path.
   const entry=a.history.state?.shellNavId,deadline=Date.now()+90_000;
-  const current=()=>c==="start"&&W()==="start"&&a.history.state?.shellNavId===entry&&
-    a.sessionStorage.getItem(transport.reservationKey(kind))===reservation;
+  const current=()=>c==="start"&&W()==="start"&&a.history.state?.shellNavId===entry&&ownsReservation();
   let ticket;
   function notice(){
     ticket?.discardExact();
