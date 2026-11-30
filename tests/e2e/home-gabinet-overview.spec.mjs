@@ -718,17 +718,36 @@ for (const { shell, width, height } of [
     expect(Math.abs(await top(menu) - pinned)).toBeLessThanOrEqual(1);
     expect((await hitTestPositions(firstTab))[0].visible).toBe(true);
 
+    // At the end of a long card the footer enters the viewport. The menu
+    // should still begin below the fixed patient header and end above the footer.
+    await scrollToVisibleFooter(frame, 'Karta pacjenta · Notatki', true);
+    await expect.poll(() => menu.evaluate(node => {
+      const box = node.getBoundingClientRect();
+      const header = document.querySelector('#gbWorkspaceHeader').getBoundingClientRect();
+      const footer = document.querySelector('footer.site-footer').getBoundingClientRect();
+      return box.top >= header.bottom - 1 && box.bottom <= footer.top + 1;
+    })).toBe(true);
+    await expect.poll(async () => Math.abs(await top(menu) - pinned)).toBeLessThanOrEqual(1);
+
     // In a short window the section list can have its own scroll position.
     // Reach the last tab without moving the patient's notes.
     const notesTop = await top(firstNote);
     if (!(await hitTestPositions(lastTab))[0].visible) {
-      await firstTab.hover();
+      await menu.hover();
       await page.mouse.wheel(0, await menu.evaluate(node => node.scrollHeight - node.clientHeight));
     }
     await expect.poll(async () => (await hitTestPositions(lastTab))[0].visible).toBe(true);
     expect(await top(firstNote)).toBeCloseTo(notesTop, 0);
     await lastTab.click();
     await expect(card.locator('#vhomePatientRemindersSlot')).toBeVisible();
+    await page.keyboard.press('Home');
+    await expect(firstTab).toBeFocused();
+    await expect(firstTab).toHaveAttribute('aria-selected', 'true');
+    await expect.poll(async () => (await hitTestPositions(firstTab))[0].visible).toBe(true);
+    await page.keyboard.press('End');
+    await expect(lastTab).toBeFocused();
+    await expect(lastTab).toHaveAttribute('aria-selected', 'true');
+    await expect.poll(async () => (await hitTestPositions(lastTab))[0].visible).toBe(true);
   });
 }
 
