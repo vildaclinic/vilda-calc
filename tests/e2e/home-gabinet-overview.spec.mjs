@@ -608,15 +608,15 @@ test.describe('ostatnio przyjęci w Gabinecie', () => {
           user: {firstName, lastName:'Fikcyjny', age:12, sex:'M', height:146, weight:39, measuredAtISO:clinicalDateISO}},
         {patientId, dedup:false});
       }
-      const recentDay = vault.getRecentVisitDay, fullHistory = vault.getPatientVisits;
+      const recentVisit = vault.getRecentVisit, fullHistory = vault.getPatientVisits;
       const pending = new Promise(resolve => { window.finishOfficeRead = resolve; });
       window.officeVisitReads = [];
       window.officeFullVisitReads = [];
-      vault.getRecentVisitDay = async function (patientId, cutoff, options) {
+      vault.getRecentVisit = async function (patientId, cutoff, options) {
         window.officeVisitReads.push({patientId, cutoff,
           scoped: options?.directoryEntry?.patientId === patientId && options?.isCurrent?.() === true});
         await pending;
-        return recentDay.call(this, patientId, cutoff, options);
+        return recentVisit.call(this, patientId, cutoff, options);
       };
       vault.getPatientVisits = function (patientId, options) {
         if (options?.includeProfile === false || options?.directoryEntry) window.officeFullVisitReads.push(patientId);
@@ -696,6 +696,110 @@ test.describe('ostatnio przyjęci w Gabinecie', () => {
     await expect(start.locator('#vgs-results .vgs-found-row')).toHaveCount(4);
     expect(await frame.evaluate(() => window.officeVisitReads)).toEqual(reads);
     expect(await frame.evaluate(() => window.officeFullVisitReads)).toEqual([]);
+  });
+
+  test('Gabinet pokazuje trzy najpóźniej rozpoczęte wizyty z tej samej doby i zachowuje je przy powrocie', async ({ page }) => {
+    await page.route(url => url.hostname !== '127.0.0.1' && !['data:', 'blob:'].includes(url.protocol), route => route.abort());
+    const frame = await createFictionalAccount(page, { shell: true, waitForAccountReadyBeforeReload: true });
+    const start = frame.locator('#vhomeGabinetStart');
+    const recent = start.locator('.vgs-recent');
+    const rows = recent.locator('button.vgs-recent-row');
+    const names = ['Anna', 'Borys', 'Celina', 'Daria', 'Ewa'];
+    const expected = names.slice(-3).reverse().map(name => 'Fikcyjny ' + name);
+    const day = '2026-11-30';
+    const early = await frame.evaluate(async ({names, day}) => {
+      const vault = window.VildaVault;
+      let first;
+      // Celowo zapisujemy późniejsze klinicznie wizyty przed wcześniejszymi.
+      for (const [index, firstName] of [...names.entries()].reverse()) {
+        const patientId = crypto.randomUUID();
+        const visit = window.VildaVisitContext.create({patientId, clinicalDateISO:day});
+        visit.createdAtISO = `${day}T${String(6 + index).padStart(2,'0')}:00:00.000Z`;
+        await vault.savePatient({name:'Fikcyjny ' + firstName, visit,
+          user:{firstName,lastName:'Fikcyjny',age:12,sex:'F',height:146,weight:39,measuredAtISO:day}},
+        {patientId, dedup:false});
+        if (index === 0) first = {patientId, visitId:visit.visitId, registeredAt:visit.createdAtISO};
+      }
+      return first;
+    }, {names, day});
+    await page.clock.setFixedTime(new Date(day + 'T12:00:00Z'));
+    await start.locator('[data-entry="office"]').click();
+    await expect(rows.locator('span')).toHaveText(expected);
+    expect(await rows.locator('time').evaluateAll(times => times.map(time => time.dateTime))).toEqual([day, day, day]);
+
+    await frame.evaluate(() => {
+      const vault = window.VildaVault, list = vault.listPatients, summary = vault.getRecentVisit;
+      const probe = window.recentVisitReturn = {gate:null, verified:[], skeleton:false};
+      vault.listPatients = async function (options) {
+        const gate = probe.gate;
+        if (gate && options?.strict && typeof options.isCurrent === 'function') {
+          gate.started = true;
+          await gate.promise;
+        }
+        return list.call(this, options);
+      };
+      vault.getRecentVisit = async function (patientId, cutoff, options) {
+        const result = await summary.call(this, patientId, cutoff, options);
+        if (options?.isCurrent?.()) probe.verified.push(patientId);
+        return result;
+      };
+      const root = document.querySelector('#vhomeGabinetStart .vhome-gabinet-start').shadowRoot;
+      new MutationObserver(records => {
+        for (const record of records) for (const node of record.addedNodes) {
+          if (node.nodeType === Node.ELEMENT_NODE && (node.matches('.vgs-skeleton') || node.querySelector('.vgs-skeleton'))) {
+            probe.skeleton = true;
+          }
+        }
+      }).observe(root, {childList:true, subtree:true});
+    });
+
+    const holdVerification = () => frame.evaluate(() => {
+      const probe = window.recentVisitReturn;
+      const gate = {started:false};
+      gate.promise = new Promise(resolve => { gate.release = resolve; });
+      probe.gate = gate; probe.verified = [];
+      document.dispatchEvent(new CustomEvent('vilda:sync-merged'));
+    });
+    async function expectWarmReturn() {
+      await frame.waitForFunction(() => window.recentVisitReturn.gate.started);
+      await expect(recent).toBeVisible();
+      await expect(rows.locator('span')).toHaveText(expected);
+      await expect(recent.locator('.vgs-skeleton')).toHaveCount(0);
+      await frame.evaluate(() => {
+        const probe = window.recentVisitReturn, gate = probe.gate;
+        probe.gate = null; gate.release();
+      });
+      await expect.poll(() => frame.evaluate(() => new Set(window.recentVisitReturn.verified).size)).toBe(names.length);
+      await frame.evaluate(() => new Promise(resolve => { requestAnimationFrame(() => requestAnimationFrame(resolve)); }));
+      await expect(rows.locator('span')).toHaveText(expected);
+      expect(await frame.evaluate(() => window.recentVisitReturn.skeleton)).toBe(false);
+    }
+
+    await choosePatient(frame, names[0]);
+    const corrected = await frame.evaluate(async ({patientId}) => {
+      const vault = window.VildaVault;
+      const [before] = await vault.getPatientVisits(patientId);
+      const payload = structuredClone(before.payload);
+      payload.user.weight = 43;
+      await vault.updateSnapshotPayload(patientId, before.snapshotId, payload, {expectedVisit:{visitId:before.visitId,
+        revision:before.rev, isCurrent:() => sessionStorage.getItem('vildaCurrentPatientId') === patientId}});
+      const [after] = await vault.getPatientVisits(patientId);
+      return {visitId:after.visitId, registeredAt:after.createdAtISO, weight:after.payload.user.weight,
+        revisionIncreased:after.rev === before.rev + 1, updatedLater:after.updatedAtISO > before.updatedAtISO};
+    }, early);
+    expect(corrected).toEqual({visitId:early.visitId, registeredAt:early.registeredAt, weight:43,
+      revisionIncreased:true, updatedLater:true});
+    await holdVerification();
+    await frame.locator('#vhomeGabinetHeader [data-start]').click();
+    await expectWarmReturn();
+
+    await (await visibleChromeMenu(page)).locator('a[href="docpro.html"]').click();
+    await expect(page.locator('iframe.app-pane[title="DocPro"]')).toBeVisible();
+    await shellFrame(page, 'DocPro');
+    await holdVerification();
+    await page.goBack();
+    await expect(page).toHaveURL(/#\/start$/);
+    await expectWarmReturn();
   });
 });
 

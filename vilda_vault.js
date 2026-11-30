@@ -6693,6 +6693,14 @@ function RecentVisitIndexForSession() {
   return RecentVisitIndex = { session: CareTplCaptureNetworkSession(), patients: new Map(), bytes: 0 };
 }
 
+function RecentVisitTime(value) {
+  if (typeof value !== 'string'
+      || !/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/i.test(value)
+      || !Bvisit_date(value.slice(0, 10))) return null;
+  const time = Date.parse(value);
+  return Number.isFinite(time) ? new Date(time).toISOString() : null;
+}
+
 async function RecentVisitSnapshot(index, cache, row, patientId, check) {
   const { snapshotId, savedAtISO, payloadCipher } = row;
   const iv = payloadCipher?.iv, data = payloadCipher?.data;
@@ -6707,9 +6715,12 @@ async function RecentVisitSnapshot(index, cache, row, patientId, check) {
   payload = await Bvisit_read(payload, patientId, row);
   check();
   const metadata = payload?.visit;
-  const visit = metadata && !VisitTrashIdentity({ snapshotId, payload })
-    ? { id: metadata.visitId, day: metadata.origin === 'explicit' || metadata.dateSource === 'measuredAt'
-      ? Bvisit_date(metadata.clinicalDateISO) : null } : null;
+  const visit = metadata && !VisitTrashIdentity({ snapshotId, payload }) ? {
+    id: metadata.visitId,
+    day: metadata.origin === 'explicit' || metadata.dateSource === 'measuredAt' ? Bvisit_date(metadata.clinicalDateISO) : null,
+    registeredAt: metadata.origin === 'explicit' ? RecentVisitTime(metadata.createdAtISO) : null,
+    firstSaveCandidate: RecentVisitTime(savedAtISO),
+  } : null;
   const bytes = typeof iv === 'string' && typeof data === 'string'
     ? 256 + 2 * (iv.length + data.length + String(snapshotId).length) : Infinity;
   if (index.patients.get(patientId) === cache) {
@@ -6724,7 +6735,7 @@ async function RecentVisitSnapshot(index, cache, row, patientId, check) {
   return visit;
 }
 
-async function RecentVisitDay(patientId, cutoff, options) {
+async function RecentVisit(patientId, cutoff, options) {
   if (!T()) throw new Error('Zaloguj się, by pobrać pacjenta.');
   if (typeof patientId !== 'string' || !patientId || !Bvisit_date(cutoff)) {
     throw new TypeError('Wymagany jest pacjent i prawidłowa data.');
@@ -6750,7 +6761,7 @@ async function RecentVisitDay(patientId, cutoff, options) {
     cache = new Map();
     index.patients.set(patientId, cache);
   }
-  const heads = new Map();
+  const visits = new Map();
   for (const row of stored) {
     check();
     if (row.patientId !== patientId) continue;
@@ -6759,15 +6770,32 @@ async function RecentVisitDay(patientId, cutoff, options) {
     if (!visit) continue;
     const revision = { snapshotId: row.snapshotId, savedAtISO: row.savedAtISO,
       updatedAtISO: row.updatedAtISO || row.savedAtISO || null,
-      rev: typeof row.rev === 'number' ? row.rev : 0, ...Bm1(row), day: visit.day };
-    const head = heads.get(visit.id);
-    if (!head || Bvisit_compare(revision, head) < 0) heads.set(visit.id, revision);
+      rev: typeof row.rev === 'number' ? row.rev : 0, ...Bm1(row), day: visit.day, registeredAt: visit.registeredAt };
+    const group = visits.get(visit.id);
+    if (!group) {
+      visits.set(visit.id, { head: revision, firstSavedAt: visit.firstSaveCandidate });
+      continue;
+    }
+    if (Bvisit_compare(revision, group.head) < 0) group.head = revision;
+    if (visit.firstSaveCandidate && (!group.firstSavedAt || visit.firstSaveCandidate < group.firstSavedAt)) {
+      group.firstSavedAt = visit.firstSaveCandidate;
+    }
   }
   let latest = null;
-  for (const { day } of heads.values()) {
-    if (day && day <= cutoff && (!latest || day > latest)) latest = day;
+  for (const { head, firstSavedAt } of visits.values()) {
+    const { day } = head;
+    if (!day || day > cutoff) continue;
+    // Legacy visit identities have an inferred midnight, never a registration time.
+    const registeredAt = head.registeredAt || firstSavedAt;
+    if (!latest || day > latest.day || day === latest.day && (registeredAt || '') > (latest.registeredAt || '')) {
+      latest = { day, registeredAt };
+    }
   }
   return latest;
+}
+
+async function RecentVisitDay(patientId, cutoff, options) {
+  return (await RecentVisit(patientId, cutoff, options))?.day ?? null;
 }
 /* END VILDA RECENT VISIT DATE INDEX V1 */
 
@@ -17333,7 +17361,7 @@ async function TreatmentHydrateSyncRecord(stored, incoming, assertSession) {
 // Retain the canonical native install/publish sequence for the private builder.
 function EncounterPublishVault(api){
   const $s=api;PatientWorkspaceInstall($s);v.VildaVault=$s}
-const $s={__vildaVault:!0,VERSION:sa,STEP:ia,SCHEMA_VERSION:at,REGISTRY_DB_NAME:Wn,USER_DB_PREFIX:yn,DEFAULT_IDLE_LOCK_MS:Zn,CLOUD_ONLY_IDLE_LOCK_MS:da,MIN_PASSWORD_LENGTH:Yt,PASSWORD_REQUIRED_VARIETY_TYPES:Be,validatePasswordStrength:Ke,generateStrongPassword:fa,setStorageAdapter:te,createInMemoryAdapter:Ze,listUsers:Ee,isUnlocked:T,getCurrentUser:Ma,getStatus:Ua,getLoginThrottleStatus:ma,tryRestoreSession:_a,createUser:Ca,unlockUser:Fa,unlockUserWithRecoveryKey:ja,lock:kn,changePassword:Ra,resetPasswordWhileUnlocked:Da,regenerateRecoveryKey:La,rotateSyncIdentity:CareTplRotateIdentity,removeUser:PatientCheckpointRemoveUser,isRemovingCurrentUser:Buk_usuwaBiezace,onRemoveUserWaiting:Bkr_naCzekanie,isRemoveUserWaiting:Bkr_czeka,REMOVE_USER_WAITING_TEXT:Bkr_TEKST_CZEKANIA,onAccountRemovedElsewhere:Bkr_naUsuniecie,listPatients:Xe,listExternalPatients:Tn,listPatientDirectory:PatientDirectoryRead,createPatientListReader:PatientListReader,createCalendarReader:CalendarReadContext,findSameNamePatients:Ga,migratePatientNamesSplit:Ja,saveExternalPatient:pr,countLegacyExternalNotes:Qa,legacyExternalSummary:Xa,migrateExternalNotesToRegistry:qa,mergeExternalIntoPatient:$a,mergePatients:Bsc0,promoteExternalToBase:to,savePatient:_e,getCommittedSavePayload:Bcommit_get,setSaveConflictResolver:Bb8,setPatientIdentityResolver:Bz2,getPatient:ProfilePublicPatient,savePatientProfile:ProfileSave,resolvePatientProfile:ProfileResolve,getPatientVisits:Bvisit_list,getRecentVisitDay:RecentVisitDay,getLatestSnapshot:VisitTrashLatest,
+const $s={__vildaVault:!0,VERSION:sa,STEP:ia,SCHEMA_VERSION:at,REGISTRY_DB_NAME:Wn,USER_DB_PREFIX:yn,DEFAULT_IDLE_LOCK_MS:Zn,CLOUD_ONLY_IDLE_LOCK_MS:da,MIN_PASSWORD_LENGTH:Yt,PASSWORD_REQUIRED_VARIETY_TYPES:Be,validatePasswordStrength:Ke,generateStrongPassword:fa,setStorageAdapter:te,createInMemoryAdapter:Ze,listUsers:Ee,isUnlocked:T,getCurrentUser:Ma,getStatus:Ua,getLoginThrottleStatus:ma,tryRestoreSession:_a,createUser:Ca,unlockUser:Fa,unlockUserWithRecoveryKey:ja,lock:kn,changePassword:Ra,resetPasswordWhileUnlocked:Da,regenerateRecoveryKey:La,rotateSyncIdentity:CareTplRotateIdentity,removeUser:PatientCheckpointRemoveUser,isRemovingCurrentUser:Buk_usuwaBiezace,onRemoveUserWaiting:Bkr_naCzekanie,isRemoveUserWaiting:Bkr_czeka,REMOVE_USER_WAITING_TEXT:Bkr_TEKST_CZEKANIA,onAccountRemovedElsewhere:Bkr_naUsuniecie,listPatients:Xe,listExternalPatients:Tn,listPatientDirectory:PatientDirectoryRead,createPatientListReader:PatientListReader,createCalendarReader:CalendarReadContext,findSameNamePatients:Ga,migratePatientNamesSplit:Ja,saveExternalPatient:pr,countLegacyExternalNotes:Qa,legacyExternalSummary:Xa,migrateExternalNotesToRegistry:qa,mergeExternalIntoPatient:$a,mergePatients:Bsc0,promoteExternalToBase:to,savePatient:_e,getCommittedSavePayload:Bcommit_get,setSaveConflictResolver:Bb8,setPatientIdentityResolver:Bz2,getPatient:ProfilePublicPatient,savePatientProfile:ProfileSave,resolvePatientProfile:ProfileResolve,getPatientVisits:Bvisit_list,getRecentVisit:RecentVisit,getRecentVisitDay:RecentVisitDay,getLatestSnapshot:VisitTrashLatest,
 isPatientIdentitySnapshot:VisitTrashIdentity,
 moveVisitToTrash:(patientId,visitId,options)=>VisitTrashChange(patientId,visitId,options,false),
 listTrashedVisits:VisitTrashList,

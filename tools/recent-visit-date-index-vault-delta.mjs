@@ -6,13 +6,13 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const BASE = 'c0cc449e9806a15d536a5ad8a60e860b4866af2b8a709c553f9297db34e07d6f';
-const INTEGRATED = '57a30dd68d9d80445a520c99003892d398df9df81305492270fb30d0c6802c7b';
-const FRAGMENT_SHA256 = '96f625c5ba0923bb0ea479deb359651ed2a0faae1a3954126495a786b0407846';
+const INTEGRATED = '0e441afe3860d4b15aa95751c41c3ef74285c27c381dd4ea59115748d0021ffd';
+const FRAGMENT_SHA256 = '06096582d122ea528712a841f450ba37c651c3330c7bca72f4a632ecc35f003c';
 const START = '/* BEGIN VILDA RECENT VISIT DATE INDEX V1 */';
 const END = '/* END VILDA RECENT VISIT DATE INDEX V1 */';
 const DECLARATION = '/* BEGIN VILDA DURABLE VISITS V1 */\n';
 const API = 'getPatientVisits:Bvisit_list,getLatestSnapshot:VisitTrashLatest,';
-const API_WITH_INDEX = 'getPatientVisits:Bvisit_list,getRecentVisitDay:RecentVisitDay,getLatestSnapshot:VisitTrashLatest,';
+const API_WITH_INDEX = 'getPatientVisits:Bvisit_list,getRecentVisit:RecentVisit,getRecentVisitDay:RecentVisitDay,getLatestSnapshot:VisitTrashLatest,';
 const SOURCE = new URL('./recent-visit-date-index-vault-fragment.txt', import.meta.url);
 const digest = value => createHash('sha256').update(value).digest('hex');
 
@@ -38,7 +38,8 @@ export function applyRecentVisitDateIndexDelta(source) {
 }
 
 export function restoreRecentVisitDateIndexBaseline(source) {
-  if (!source.includes(START) && !source.includes(END) && !source.includes('getRecentVisitDay:')) return source;
+  if (!source.includes(START) && !source.includes(END) && !source.includes('getRecentVisitDay:')
+      && !source.includes('getRecentVisit:')) return source;
   if (digest(source) !== INTEGRATED) fail('unexpected integrated image');
   const withoutExport = replaceOnce(source, API_WITH_INDEX, API, 'public export');
   const previous = replaceOnce(withoutExport, declarationWithIndex(), DECLARATION, 'reviewed fragment');
