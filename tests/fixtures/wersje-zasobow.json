@@ -1293,7 +1293,7 @@
  },
  "vilda_chrome.js": {
   "v": 351,
-  "sha256": "6e5e3333f288f7c3b461012d1410f01a5d98d995dbac2e2eb28c37b6650abcb1"
+  "sha256": "91b7d654fa27901ee2a8edb9091a64e07a05186ebeccce8420d9a30e89abaacb"
  },
  "vilda_clinical_crypto.js": {
   "v": 2,
@@ -2177,7 +2177,7 @@
  },
  "vilda_save_status_indicator.js": {
   "v": 54,
-  "sha256": "bbd39ff35a9d649e7eb4bcd6cdd1f7f256089622d38440f3ca4ca00dc1922678"
+  "sha256": "be3e12178bcaf98124637e18c12757efbb4f5970d510b5aa352b7717a66abbee"
  },
  "vilda_schowek.js": {
   "v": 5,
@@ -2208,8 +2208,8 @@
   "sha256": "9fbbf6035d5809c3fc12300fac774bdc831c61d8c90e9959b018d323fc6eb270"
  },
  "vilda_shell.js": {
-  "v": 91,
-  "sha256": "2f7e6506f668c8a92b7aea50f8e0338c2eac2dee9f3e134912e27da6626bf7d9"
+  "v": 92,
+  "sha256": "07b768e785270a839f35485fc851200ee3dbf252d4530afda2cac71b93e0fe2c"
  },
  "vilda_spojnosc_zapisow.js": {
   "v": 3,
