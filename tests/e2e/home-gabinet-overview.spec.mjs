@@ -682,6 +682,75 @@ test.describe('ostatnio przyjęci w Gabinecie', () => {
   });
 });
 
+for (const { shell, width, height } of [
+  { shell: true, width: 1440, height: 900 },
+  { shell: false, width: 820, height: 568 },
+]) {
+  test(`menu sekcji Karty pacjenta pozostaje dostępne podczas przewijania · ${width} px`, { tag: '@gabinet-webkit' }, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.route(url => url.hostname !== '127.0.0.1' && !['data:', 'blob:'].includes(url.protocol), route => route.abort());
+    const frame = await createFictionalAccount(page, { shell, waitForAccountReadyBeforeReload: true });
+    await frame.evaluate(async patient => {
+      const { patientId } = await window.VildaVault.savePatient(patient, { dedup: false });
+      for (let i = 1; i <= 18; i++) {
+        await window.VildaVault.savePatientNote({ patientId, category: 'observation', title: `Fikcyjna notatka ${i}`, body: 'Fikcyjna obserwacja z wizyty.' });
+      }
+    }, fictionalPatient());
+    await choosePatient(frame, 'Antoni');
+    const card = frame.locator('#vhomePatientOverview');
+    const menu = card.getByRole('tablist', { name: 'Sekcje karty pacjenta' });
+    const firstTab = menu.getByRole('tab', { name: 'Status', exact: true });
+    const lastTab = menu.getByRole('tab', { name: 'Przypomnienia', exact: true });
+    await menu.getByRole('tab', { name: 'Notatki', exact: true }).click();
+    const notes = card.locator('.vilda-patient-note-card');
+    await expect(notes).toHaveCount(18);
+    const firstNote = notes.first();
+    await firstNote.hover();
+    const top = locator => locator.evaluate(node => node.getBoundingClientRect().top);
+    async function scrollNotes() {
+      const previous = await top(firstNote);
+      await page.mouse.wheel(0, 260);
+      await expect.poll(() => top(firstNote)).toBeLessThan(previous - 200);
+    }
+    await scrollNotes();
+    const pinned = await top(menu);
+    await scrollNotes();
+    expect(Math.abs(await top(menu) - pinned)).toBeLessThanOrEqual(1);
+    expect((await hitTestPositions(firstTab))[0].visible).toBe(true);
+
+    // At the end of a long card the footer enters the viewport. The menu
+    // should still begin below the fixed patient header and end above the footer.
+    await scrollToVisibleFooter(frame, 'Karta pacjenta · Notatki', true);
+    await expect.poll(() => menu.evaluate(node => {
+      const box = node.getBoundingClientRect();
+      const header = document.querySelector('#gbWorkspaceHeader').getBoundingClientRect();
+      const footer = document.querySelector('footer.site-footer').getBoundingClientRect();
+      return box.top >= header.bottom - 1 && box.bottom <= footer.top + 1;
+    })).toBe(true);
+    await expect.poll(async () => Math.abs(await top(menu) - pinned)).toBeLessThanOrEqual(1);
+
+    // In a short window the section list can have its own scroll position.
+    // Reach the last tab without moving the patient's notes.
+    const notesTop = await top(firstNote);
+    if (!(await hitTestPositions(lastTab))[0].visible) {
+      await menu.hover();
+      await page.mouse.wheel(0, await menu.evaluate(node => node.scrollHeight - node.clientHeight));
+    }
+    await expect.poll(async () => (await hitTestPositions(lastTab))[0].visible).toBe(true);
+    expect(Math.abs(await top(firstNote) - notesTop)).toBeLessThanOrEqual(1);
+    await lastTab.click();
+    await expect(card.locator('#vhomePatientRemindersSlot')).toBeVisible();
+    await page.keyboard.press('Home');
+    await expect(firstTab).toBeFocused();
+    await expect(firstTab).toHaveAttribute('aria-selected', 'true');
+    await expect.poll(async () => (await hitTestPositions(firstTab))[0].visible).toBe(true);
+    await page.keyboard.press('End');
+    await expect(lastTab).toBeFocused();
+    await expect(lastTab).toHaveAttribute('aria-selected', 'true');
+    await expect.poll(async () => (await hitTestPositions(lastTab))[0].visible).toBe(true);
+  });
+}
+
 test('patient Overview reminders keep their complete actions and native dates at desktop and phone widths', async ({ page }) => {
   const { frame, ids } = await prepare(page);
   const notes = await frame.evaluate(async ids => {
