@@ -709,6 +709,22 @@ async function trackOverviewMenu(menu, which = 'first') {
   }, which);
 }
 
+// Reversing a gesture before the element settles can combine consecutive
+// wheels in WebKit, including a wheel over the list of tabs itself.
+async function waitForWheelToSettle(target) {
+  await target.evaluate(node => new Promise(resolve => {
+    let previousY = node.getBoundingClientRect().top, still = 0;
+    function sample() {
+      const y = node.getBoundingClientRect().top;
+      still = y === previousY ? still + 1 : 0;
+      previousY = y;
+      if (still >= 3) resolve();
+      else requestAnimationFrame(sample);
+    }
+    requestAnimationFrame(sample);
+  }));
+}
+
 async function expectMenuStayedPinned(motion, width) {
   const frames = await motion.evaluate(recorder => recorder.stop());
   await motion.dispose();
@@ -765,19 +781,7 @@ for (const { shell, width, height } of [
       // The note may move inside its own scroller or with the document.
       await expect.poll(async () => Math.sign(delta) * (previous - await top(firstNote)),
         { message: `Ruch notatki w kierunku rolki (${delta} px)` }).toBeGreaterThan(delta === 260 ? 200 : 1);
-      // Reversing a wheel gesture before the previous one settles can combine
-      // both deltas in WebKit. Wait for consecutive still frames before reversing.
-      await firstNote.evaluate(node => new Promise(resolve => {
-        let previousY = node.getBoundingClientRect().top, still = 0;
-        function sample() {
-          const y = node.getBoundingClientRect().top;
-          still = y === previousY ? still + 1 : 0;
-          previousY = y;
-          if (still >= 3) resolve();
-          else requestAnimationFrame(sample);
-        }
-        requestAnimationFrame(sample);
-      }));
+      await waitForWheelToSettle(firstNote);
     }
 
     await frame.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
@@ -797,9 +801,13 @@ for (const { shell, width, height } of [
     // In a short window the section list can have its own scroll position.
     // Reach the last tab without moving the patient's notes.
     const notesTop = await top(firstNote);
-    if (!(await hitTestPositions(lastTab))[0].visible) {
+    const remainingMenuScroll = () => menu.evaluate(node => node.scrollHeight - node.clientHeight - node.scrollTop);
+    const remaining = await remainingMenuScroll();
+    if (remaining > 1) {
       await menu.hover();
-      await page.mouse.wheel(0, await menu.evaluate(node => node.scrollHeight - node.clientHeight));
+      await page.mouse.wheel(0, Math.ceil(remaining));
+      await expect.poll(remainingMenuScroll).toBeLessThanOrEqual(1);
+      await waitForWheelToSettle(lastTab);
     }
     await expect.poll(async () => (await hitTestPositions(lastTab))[0].visible).toBe(true);
     expect(Math.abs(await top(firstNote) - notesTop)).toBeLessThanOrEqual(1);
