@@ -11,6 +11,15 @@ var decisionOwnerGeneration=0,decisionScopes=new WeakMap();
 // A save is acknowledged by its committed snapshot, never by a later form flush.
 // This selector contains no patient payload and is useful only in its own DIX scope.
 var committedStatusSelector=null;
+// Szybka ścieżka zapisuje wizytę, nie wybierając pacjenta w formularzu. Jej potwierdzony
+// zapis jest bazą porównania tylko dla odczytu formularza sprzed zapisu, tylko dla tego
+// samego właściciela i tylko dopóki Gabinet pokazuje to samo pokwitowanie.
+var rapidSaved=null;
+function rapidSavedReference(owner){
+  var item=rapidSaved;
+  if(!item||!owner||owner.patientId!==null)return null;
+  try{return sameDecisionOwner(item.owner,owner)&&item.isCurrent()===true?item.fingerprint:null}catch{return null}
+}
 function decisionOwnerBoundary(){decisionOwnerGeneration+=1}
 function decisionOwner(){
   var vault=n.VildaVault,unlocked=!!(vault&&typeof vault.isUnlocked==="function"&&vault.isUnlocked()),user=null;
@@ -190,6 +199,8 @@ function readCurrentDecision(afterSave){
         reference=withVisitBisphos(reference,bisphos);
         fingerprint=withVisitBisphos(fingerprint,value.bisphos);
       }
+      // Unchanged since a confirmed rapid intake save: this unbound form is its saved copy.
+      if(reference===null&&fingerprint!==null&&fingerprint===rapidSavedReference(owner))reference=fingerprint;
       state=reference!==null?(fingerprint===reference?i.SAVED:i.DIRTY):(decisionHasData(value)?i.NEW_PATIENT:i.HIDDEN);
       ready=sameDecisionOwner(owner,decisionOwner())&&generation===statusGeneration&&decisionReady(owner,afterSave);
     }
@@ -221,6 +232,18 @@ function decisionOnlyAllocatedVisit(original,current){
     delete after.core.visit;
     return JSON.stringify(te(after))===JSON.stringify(te(before));
   }catch{return false}
+}
+function notifyRapidVisitSaved(detail){
+  rapidSaved=null;
+  var original=detail&&detail.scope&&decisionScopes.get(detail.scope);
+  if(statusReadOnly||!original||!original.ready||original.state!==i.NEW_PATIENT||!original.owner||original.owner.patientId!==null||
+    typeof original.fingerprint!=="string"||typeof detail.isCurrent!=="function"||typeof detail.patientId!=="string"||!detail.patientId)return false;
+  rapidSaved={owner:original.owner,fingerprint:original.fingerprint,isCurrent:detail.isCurrent};
+  l=typeof detail.savedAtISO==="string"&&detail.savedAtISO?detail.savedAtISO:new Date().toISOString();
+  d=null;v=typeof detail.name==="string"&&detail.name?detail.name:null;h=null;
+  if(o){clearTimeout(o);o=null}
+  if(!renderCurrentStatusDecision(true))j();
+  return s===i.SAVED;
 }
 function getCurrentDecision(){return readCurrentDecision(false)}
 function isCurrentDecision(scope){
@@ -1135,7 +1158,8 @@ function _(){var e=n.VildaPersistence;try{if(e&&typeof e.readMainSession==="func
   }
   var sessionOnly=vault?.isCloudOnlyMode?.()||vault?.isEphemeralMode?.()?true:
     typeof vault?.isCloudOnlyMode==="function"&&typeof vault?.isEphemeralMode==="function"?false:null;
-  return {draft:!!(patient&&visit?.mode==="new"&&visit.visitId&&!visit.snapshotId),hasRecord:!!(patient&&(visit?.snapshotId||l)),sessionOnly:sessionOnly};
+  var rapid=!patient&&s===i.SAVED&&rapidSavedReference(decisionOwner())!==null;
+  return {draft:!!(patient&&visit?.mode==="new"&&visit.visitId&&!visit.snapshotId),hasRecord:!!(patient&&(visit?.snapshotId||l))||rapid,sessionOnly:sessionOnly};
 }
 function H(state){
   if(state===i.SAVED){
@@ -1187,7 +1211,7 @@ function w(e){
   if(f===null){c(i.NEW_PATIENT);return}
   c(p?i.DIRTY:i.SAVED);
 }
-function V(){decisionOwnerBoundary();invalidateStatusPublication(),D=!0,j()}function Y(){decisionOwnerBoundary();invalidateStatusPublication(),confirmApplySequence(),D=!1,N(),l=null,d=null,v=null,S=null,h=null,c(i.HIDDEN)}function W(e){
+function V(){decisionOwnerBoundary();invalidateStatusPublication(),D=!0,j()}function Y(){rapidSaved=null;decisionOwnerBoundary();invalidateStatusPublication(),confirmApplySequence(),D=!1,N(),l=null,d=null,v=null,S=null,h=null,c(i.HIDDEN)}function W(e){
   // A vault notification may come from another form or precede this save's
   // receipt. Only the matching committed DIX witness can establish a baseline.
   var savedPatient=e&&typeof e.patientId==="string"&&e.patientId?e.patientId:null;
@@ -1238,7 +1262,7 @@ function G(e){
   decisionOwnerBoundary();invalidateStatusPublication(),l=null,d=null,v=e&&e.name||null,h=null,N();
   o&&(clearTimeout(o),o=null);
   publishStatusLater(function(){if(_()){c(i.HIDDEN);return}c(i.NEW_PATIENT)},statusPatientId());
-}function Z(){decisionOwnerBoundary();if(statusReadOnly){scheduleSharedStatusReconcile();return}invalidateStatusPublication(),confirmApplySequence(),h=null,o&&(clearTimeout(o),o=null),publishStatusLater(function(){C(),f=E(),p=!1,I(),markStatusReferenceReady(),c(i.SAVED)},statusPatientId())}function K(){decisionOwnerBoundary();invalidateStatusPublication(),confirmApplySequence(),N(),l=null,d=null,v=null,S=null,h=null,o&&(clearTimeout(o),o=null),c(i.HIDDEN),setTimeout(function(){s!==i.HIDDEN&&_()&&c(i.HIDDEN)},300)}function cancelUnconfirmedSaveStatus(){
+}function Z(){decisionOwnerBoundary();if(statusReadOnly){scheduleSharedStatusReconcile();return}invalidateStatusPublication(),confirmApplySequence(),h=null,o&&(clearTimeout(o),o=null),publishStatusLater(function(){C(),f=E(),p=!1,I(),markStatusReferenceReady(),c(i.SAVED)},statusPatientId())}function K(){rapidSaved=null;decisionOwnerBoundary();invalidateStatusPublication(),confirmApplySequence(),N(),l=null,d=null,v=null,S=null,h=null,o&&(clearTimeout(o),o=null),c(i.HIDDEN),setTimeout(function(){s!==i.HIDDEN&&_()&&c(i.HIDDEN)},300)}function cancelUnconfirmedSaveStatus(){
   if(s!==i.SAVING)return;
   var decision=readCurrentDecision(true);
   if(!decision.ready)return;
@@ -1279,4 +1303,4 @@ function F(){
   if(s===i.SAVED)g();
 }),n.document.addEventListener("vilda:session-changed",function(){
   if(typeof n.collectUserData!=="function")try{scheduleSharedStatusReconcile()}catch{}
-}),typeof n.addEventListener==="function"&&n.addEventListener("storage",sharedStatusStorageChanged),n.document.addEventListener("vilda:json-imported",function(r){try{x(r&&r.detail||{})}catch{}}),n.document.addEventListener("vilda:state-restored",function(r){try{Z(r&&r.detail||{})}catch{}}),n.document.addEventListener("vilda:load-choice-applied",function(r){try{statusLoadChoiceApplied(r&&r.detail)}catch{}}),/* P-POKWITANIE-WIZYTA (2026-10-15): przyciski G/Th/P nie generuja input/change, wiec chip zostawal „zapisane" po zmianie stadium, a straznik niezapisanych zmian (czyta ten stan) nie pytal o zapis. Swiadoma edycja oceny przelicza odcisk ta sama droga, co pole formularza. */n.document.addEventListener("vilda:puberty-assessment-changed",function(r){try{r&&r.detail&&r.detail.reason==="edit"&&w({isTrusted:!0})}catch{}}),typeof n.addEventListener=="function"&&n.addEventListener("vilda:user-state-cleared",function(){try{K()}catch{}});var e=0,t=setInterval(function(){var r=!1;["saveDataBtnSidebar"].forEach(function(a){var u=n.document.getElementById(a);u&&!u.__vildaSSIBound&&(u.addEventListener("click",F),u.__vildaSSIBound=!0,r=!0)}),e++,(r||e>50)&&clearInterval(t)},100)}}function ce(){z||(z=setInterval(function(){(s===i.SAVED||s===i.DIRTY)&&g()},3e4))}function q(){if(typeof n.document>"u"){$();return}if(n.document.readyState==="loading"){n.document.addEventListener("DOMContentLoaded",q,{once:!0});return}$(),se(),ce();var e=n.VildaVault;e&&typeof e.isUnlocked=="function"&&e.isUnlocked()&&V(),typeof n.addEventListener=="function"&&n.addEventListener("load",function(){try{var t=n.VildaVault;t&&typeof t.isUnlocked=="function"&&t.isUnlocked()&&!D?V():g()}catch{}},{once:!0})}n.VildaSaveStatusIndicator={STATES:i,getCurrentDecision:getCurrentDecision,isCurrentDecision:isCurrentDecision,isCurrentDecisionOwner:isCurrentDecisionOwner,getUnchangedDecisionAfterSaveError:getUnchangedDecisionAfterSaveError,isCurrentDecisionAfterSave:isCurrentDecisionAfterSave,isSubmittedFormCurrent:isSubmittedFormCurrent,reconcileFromSharedReference:reconcileFromSharedReference,isReadyForSharedReference:isReadyForSharedReference,notifySaveStarted:F,notifySaveCancelled:cancelUnconfirmedSaveStatus,notifySaveFailed:function(e){h=e?String(e):null;c(i.ERROR)},getState:function(){return s},getReferenceFingerprint:function(){return f},getSavedVisitPresentation:getSavedVisitPresentation,getLastSavedAtISO:function(){return l},getLastSnapshotCount:function(){return d},getLastPatientName:function(){return v},notifyExternalChange:function(t){try{if(n.__vildaPersistRestoring===!0)return}catch{}o&&clearTimeout(o),o=setTimeout(ue,400)},_onFormChange:J,_debouncedOnFormChange:w,_onUnlock:V,_onLock:Y,_onPatientSaved:W,_onPatientLoaded:G,_onJsonImported:x,_onStateRestored:Z,_onUserStateCleared:K,_onSaveClicked:F,_computeFormFingerprint:Q,_computeCanonicalFingerprint:E,_reconcileState:j,_readPersistedRef:k,_writePersistedRef:U,_clearPersistedRef:N,_setReferenceFingerprint:function(e){f=e},_forceTransition:function(e){c(e)},_relativeTime:R,_buildTitleAttr:H,_setLastSavedAtISO:function(e){l=e},_setLastSnapshotCount:function(e){d=e},_setLastPatientName:function(e){v=e},_setDirtyStartedAt:function(e){S=e},_setLastError:function(e){h=e}},typeof n<"u"&&(n.__vildaSaveStatusDebug=function(){var e=n.VildaVault,t=n.document&&n.document.getElementById("vildaPatientChip"),r={state:s,vaultUnlocked:!!(e&&typeof e.isUnlocked=="function"&&e.isUnlocked()),myVaultUnlockedFlag:D,referenceFingerprint:f?"["+f.length+" znak\xF3w]":null,lastSavedAtISO:l,lastSnapshotCount:d,lastPatientName:v,chipExists:!!t,chipClasses:t?t.className:null,chipTitle:t?t.getAttribute("title"):null,collectUserDataExists:typeof n.collectUserData,formMostlyEmpty:null};try{if(typeof n.collectUserData=="function"){var a=n.collectUserData({source:"debug"});r.formData=a?{name:a.name,user:a.user}:null,r.formMostlyEmpty=_()}}catch(u){r.formDataError=String(u)}return console.table(r),r}),q()})(typeof window<"u"?window:globalThis);
+}),typeof n.addEventListener==="function"&&n.addEventListener("storage",sharedStatusStorageChanged),n.document.addEventListener("vilda:json-imported",function(r){try{x(r&&r.detail||{})}catch{}}),n.document.addEventListener("vilda:state-restored",function(r){try{Z(r&&r.detail||{})}catch{}}),n.document.addEventListener("vilda:load-choice-applied",function(r){try{statusLoadChoiceApplied(r&&r.detail)}catch{}}),/* P-POKWITANIE-WIZYTA (2026-10-15): przyciski G/Th/P nie generuja input/change, wiec chip zostawal „zapisane" po zmianie stadium, a straznik niezapisanych zmian (czyta ten stan) nie pytal o zapis. Swiadoma edycja oceny przelicza odcisk ta sama droga, co pole formularza. */n.document.addEventListener("vilda:puberty-assessment-changed",function(r){try{r&&r.detail&&r.detail.reason==="edit"&&w({isTrusted:!0})}catch{}}),typeof n.addEventListener=="function"&&n.addEventListener("vilda:user-state-cleared",function(){try{K()}catch{}});var e=0,t=setInterval(function(){var r=!1;["saveDataBtnSidebar"].forEach(function(a){var u=n.document.getElementById(a);u&&!u.__vildaSSIBound&&(u.addEventListener("click",F),u.__vildaSSIBound=!0,r=!0)}),e++,(r||e>50)&&clearInterval(t)},100)}}function ce(){z||(z=setInterval(function(){(s===i.SAVED||s===i.DIRTY)&&g()},3e4))}function q(){if(typeof n.document>"u"){$();return}if(n.document.readyState==="loading"){n.document.addEventListener("DOMContentLoaded",q,{once:!0});return}$(),se(),ce();var e=n.VildaVault;e&&typeof e.isUnlocked=="function"&&e.isUnlocked()&&V(),typeof n.addEventListener=="function"&&n.addEventListener("load",function(){try{var t=n.VildaVault;t&&typeof t.isUnlocked=="function"&&t.isUnlocked()&&!D?V():g()}catch{}},{once:!0})}n.VildaSaveStatusIndicator={STATES:i,getCurrentDecision:getCurrentDecision,isCurrentDecision:isCurrentDecision,isCurrentDecisionOwner:isCurrentDecisionOwner,getUnchangedDecisionAfterSaveError:getUnchangedDecisionAfterSaveError,isCurrentDecisionAfterSave:isCurrentDecisionAfterSave,isSubmittedFormCurrent:isSubmittedFormCurrent,reconcileFromSharedReference:reconcileFromSharedReference,isReadyForSharedReference:isReadyForSharedReference,notifySaveStarted:F,notifySaveCancelled:cancelUnconfirmedSaveStatus,notifyRapidVisitSaved:notifyRapidVisitSaved,notifySaveFailed:function(e){h=e?String(e):null;c(i.ERROR)},getState:function(){return s},getReferenceFingerprint:function(){return f},getSavedVisitPresentation:getSavedVisitPresentation,getLastSavedAtISO:function(){return l},getLastSnapshotCount:function(){return d},getLastPatientName:function(){return v},notifyExternalChange:function(t){try{if(n.__vildaPersistRestoring===!0)return}catch{}o&&clearTimeout(o),o=setTimeout(ue,400)},_onFormChange:J,_debouncedOnFormChange:w,_onUnlock:V,_onLock:Y,_onPatientSaved:W,_onPatientLoaded:G,_onJsonImported:x,_onStateRestored:Z,_onUserStateCleared:K,_onSaveClicked:F,_computeFormFingerprint:Q,_computeCanonicalFingerprint:E,_reconcileState:j,_readPersistedRef:k,_writePersistedRef:U,_clearPersistedRef:N,_setReferenceFingerprint:function(e){f=e},_forceTransition:function(e){c(e)},_relativeTime:R,_buildTitleAttr:H,_setLastSavedAtISO:function(e){l=e},_setLastSnapshotCount:function(e){d=e},_setLastPatientName:function(e){v=e},_setDirtyStartedAt:function(e){S=e},_setLastError:function(e){h=e}},typeof n<"u"&&(n.__vildaSaveStatusDebug=function(){var e=n.VildaVault,t=n.document&&n.document.getElementById("vildaPatientChip"),r={state:s,vaultUnlocked:!!(e&&typeof e.isUnlocked=="function"&&e.isUnlocked()),myVaultUnlockedFlag:D,referenceFingerprint:f?"["+f.length+" znak\xF3w]":null,lastSavedAtISO:l,lastSnapshotCount:d,lastPatientName:v,chipExists:!!t,chipClasses:t?t.className:null,chipTitle:t?t.getAttribute("title"):null,collectUserDataExists:typeof n.collectUserData,formMostlyEmpty:null};try{if(typeof n.collectUserData=="function"){var a=n.collectUserData({source:"debug"});r.formData=a?{name:a.name,user:a.user}:null,r.formMostlyEmpty=_()}}catch(u){r.formDataError=String(u)}return console.table(r),r}),q()})(typeof window<"u"?window:globalThis);

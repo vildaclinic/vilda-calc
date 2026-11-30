@@ -324,12 +324,16 @@ html.vilda-home-workspace #vhomeVisitTrashConfirm .vhome-dialog-apply { backgrou
 
 /* Rapid intake uses the same clinical form and result cards as a saved visit. */
 #gbRapidHeader h1 { margin: var(--space-4px) 0 var(--space-16px); color: var(--text-heading); font: 680 clamp(1.5rem,2.1vw,2rem)/1.18 Inter,system-ui,sans-serif; text-align: start; }
-[data-rapid-save], [data-rapid-receipt][hidden], [data-vhome-screen="rapid"] #userSection .vhome-form-actions,
+/* The sidebar owns clearing a rapid draft; the result summary stays available here. */
+[data-rapid-save], [data-rapid-receipt][hidden], [data-vhome-screen="rapid"] #userSection .vhome-form-actions #clearAllDataBtn,
 [data-vhome-screen="rapid"] #userSection label:has(#firstName,#lastName) > span[style],
 [data-vhome-screen="rapid"] #userSection .vhome-card-heading > span,
 [data-rapid-saved] #userSection .vhome-form-content,
 [data-rapid-saved] #vhomeGabinetAnalysis :is(.vhome-main-cards,#vhomeOtherTools) { display: none !important; }
 [data-vhome-screen="rapid"] #userSection [data-rapid-save] { display: block !important; width: 100%; margin-top: var(--space-16px); }
+[data-vhome-screen="rapid"] #userSection .vhome-form-actions { grid-template-columns: minmax(0,1fr); }
+/* Without a sex the summary action is hidden; no empty action row remains. */
+[data-vhome-screen="rapid"]:has(#sex option[data-vhome-unspecified-sex]:checked) #userSection .vhome-form-actions { display: none; }
 .gb-rapid-button, #gbRapidMatches button {
   min-height: 44px; width: auto; box-sizing: border-box; padding: var(--space-10px) var(--space-16px); margin: 0;
   color: var(--primary) !important; background: var(--card) !important; border: var(--border-hairline) solid var(--line) !important;
