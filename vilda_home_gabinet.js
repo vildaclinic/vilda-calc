@@ -290,7 +290,7 @@
     if (defaultScrollRestoration) w.history.scrollRestoration = patientView ? 'manual' : defaultScrollRestoration;
     // Keep the returning iframe's scroll range while the vault verifies its
     // owner. An empty loading view can clamp scrollY before Analysis remounts.
-    const previous = main.dataset.vhomeScreen;
+    const previous = main.dataset.vhomeScreen ?? null;
     if (w.frameElement?.matches('iframe.app-pane:not([hidden])') &&
         ((view === 'loading' && previous === 'analysis') || (previous === 'loading' && view !== previous))) {
       w.VildaHeaderLayout?.reserveAnalysisScroll?.(view === 'loading');
@@ -600,13 +600,17 @@
   }
   function openStandaloneVisitInDocpro() {
     const view = main?.dataset.vhomeScreen, id = target;
-    if (w.top !== w || !id || !['overview', 'analysis'].includes(view)) return false;
+    if (w.top !== w || !id || !['overview', 'analysis', 'loading'].includes(view)) return false;
     const encounter = w.VildaHomeEncounter, visit = encounter.state(id);
-    if (!visit.visitId) return false;
     const notice = message => w.VildaDymek?.pokaz(message, {ton:'uwaga'});
+    if (visit.busy || view === 'loading') {
+      notice('Trwa przygotowywanie wizyty. Otwórz DocPro po wczytaniu karty.');
+      return true;
+    }
+    if (!visit.visitId) return false;
     if (w.VildaHomeLegacyClinical?.blocked('docpro', w)) { w.VildaHomeLegacyClinical.explain(w); return true; }
     if (preparingDocpro) return true;
-    if (getVisibleFormContext() !== 'patient' || visit.busy || historyView ||
+    if (getVisibleFormContext() !== 'patient' || historyView ||
         Array.from(d.querySelectorAll('dialog[open], [aria-modal="true"], [data-pne-dirty="1"]'))
           .some(node => !node.closest('[data-vilda-chrome-drawer]') && node.getClientRects().length)) {
       notice('Dokończ lub zamknij otwarte okno przed przejściem do DocPro.'); return true;

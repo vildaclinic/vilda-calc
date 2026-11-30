@@ -40,7 +40,7 @@ function harness() {
   win.commitEstimatedIntakeCalcModelWindowState = model => win.VildaEstimatedIntakeRuntime.commitEstimatedIntakeCalcModelWindowState(model);
   for (const name of ['vildaHasIntakeCalculationDom', 'vildaGetIntakeRestoreReadiness', 'vildaNotifyIntakeRestoreReadiness',
     'vildaCancelIntakeRestoreCalculation', 'vildaBeginIntakeRestoreCalculation', 'vildaFinishIntakeRestoreCalculation',
-    'vildaIntakeRestoreCalculationCommitted', 'vildaRunIntakeCalculationJob', 'debouncedIntakeCalc', 'calcEstimatedIntake',
+    'vildaIntakeRestoreCalculationCommitted', 'vildaRunIntakeCalculationJob', 'vildaFlushPendingIntakeForVisit', 'debouncedIntakeCalc', 'calcEstimatedIntake',
     'resetIntakeCard', 'vildaBeginGrowthHistoryRestore']) {
     vm.runInContext(funkcjaZ(appSrc, name), context, { filename: `app.js:${name}` });
   }
@@ -68,6 +68,35 @@ describe('native intake restore calculation readiness', () => {
     const h = harness(); h.win.debouncedIntakeCalc();
     expect(h.readiness()).toEqual({ pending: false, failed: false }); h.run();
     expect(h.win.document.dispatchEvent).not.toHaveBeenCalled();
+  });
+
+  it('submits the latest ordinary calculation exactly once and leaves a restore under its own barrier', () => {
+    const h = harness();
+    h.win.debouncedIntakeCalc();
+    h.data.rows = [HISTORY, { ...CURRENT, height: 159, weight: 47 }];
+    h.win.debouncedIntakeCalc();
+    expect(h.win.vildaFlushPendingIntakeForVisit()).toBe(true);
+    expect(h.win.intakeHistory).toEqual(h.data.rows);
+    expect(h.win.intakeEstimatedKcalPerDay).toBe(1900);
+    h.run(0); h.run(1);
+    expect(h.win.vildaRememberIntakeUserResetBasis).toHaveBeenCalledTimes(1);
+    h.restore();
+    expect(h.win.vildaFlushPendingIntakeForVisit()).toBe(false);
+    expect(h.readiness().pending).toBe(true);
+    h.run();
+    expect(h.readiness().pending).toBe(false);
+  });
+
+  it('keeps the queued calculation when the model cannot confirm the latest inputs', () => {
+    const h = harness();
+    h.win.debouncedIntakeCalc();
+    h.data.throwModel = true;
+    expect(h.win.vildaFlushPendingIntakeForVisit()).toBe(false);
+    expect(h.timers[0].cancelled).toBe(false);
+    expect(h.win.intakeHistory).toEqual([CURRENT]);
+    h.data.throwModel = false;
+    h.run();
+    expect(h.win.intakeHistory).toEqual([HISTORY, CURRENT]);
   });
 
   it('finishes an unchanged replay whose complete model is already current', () => {

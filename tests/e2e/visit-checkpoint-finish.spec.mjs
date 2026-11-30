@@ -67,12 +67,40 @@ test('kolejne zapisy i zakończenie dotyczą jednej wizyty, a późniejsza edycj
   expect(await record()).toMatchObject({rev: 1, payload: {user: {weight: 52}}});
   await expect(weight).toHaveValue('53');
   await expect(weight).toBeEditable();
-  await checkpoint.click();
-  await waitForState({mode: 'new', snapshotId, revision: 2, busy: false});
-  const last = await record();
-  expect(last).toMatchObject({rev: 2, payload: {user: {weight: 53}}});
-
-  await finish.click();
+  await frame.waitForFunction(() => window.VildaDataImportExport.getSaveReadiness().ready);
+  // The real post-checkpoint DOB reader is scheduled after the vault commits.
+  // Hold delivery of that callback alone so both user actions land in its
+  // normal pending state. All reads, writes and readiness events stay native.
+  await frame.evaluate(() => {
+    const original = window.setTimeout;
+    const schedule = original.bind(window);
+    let release;
+    const gate = new Promise(resolve => { release = resolve; });
+    window.setTimeout = (fn, delay, ...args) => {
+      if (fn?.name === 'przyjmijIOglos' && delay === 0) {
+        return schedule(() => gate.then(() => fn(...args)), delay);
+      }
+      return schedule(fn, delay, ...args);
+    };
+    window.releaseCheckpointDate = () => { window.setTimeout = original; release(); };
+  });
+  let last;
+  try {
+    await checkpoint.click();
+    await waitForState({mode: 'new', snapshotId, revision: 2, busy: false});
+    last = await record();
+    expect(last).toMatchObject({rev: 2, payload: {user: {weight: 53}}});
+    await frame.waitForFunction(() => window.VildaDataImportExport.getSaveReadiness().reason === 'dob-restore-pending');
+    await finish.click();
+    await waitForState({busy: true});
+    await weight.press('ArrowLeft');
+    await waitForState({mode: 'new', snapshotId, revision: 2, busy: false});
+    expect(await record()).toEqual(last);
+    await finish.click();
+    await waitForState({busy: true});
+  } finally {
+    await frame.evaluate(() => window.releaseCheckpointDate());
+  }
   await waitForState({mode: 'browse', visitId, snapshotId, revision: 2, busy: false});
   await expect(header.getByText('Tylko odczyt', {exact: true})).toBeVisible();
   expect(await record()).toEqual(last);

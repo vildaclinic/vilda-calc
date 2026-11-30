@@ -48,6 +48,8 @@ Ponowne wybranie pacjenta z listy otwiera jego ostatnią wizytę.
 
 W Karcie pacjenta i DocPro „Zapisz zmiany” oraz skrót Ctrl+S lub Cmd+S zapisują bieżące dane i pozwalają kontynuować pracę. Kolejny zapis aktualizuje tę samą wizytę. „Zakończ wizytę” zapisuje ostatnie zmiany i otwiera podgląd tej wizyty. Dwie wizyty tego samego dnia rozróżnia `visitId`. Po przejściu do rejestracji nowej osoby można wrócić do rozpoczętej wizyty przyciskiem z nazwą pacjenta i dostępną datą.
 
+Po zmianie masy lub wzrostu zapis korzysta z wyniku szacowanego spożycia energii przeliczonego dla aktualnych pomiarów. Otwarcie archiwalnej wizyty i wybranie „Zakończ wizytę” bez edycji zachowuje jej dotychczasową rewizję.
+
 Potwierdzenie korekty podaje datę wizyty. Przy dawnym wpisie znanym jedynie z czasu zapisu komunikat podaje dzień zapisu i informuje, że data wizyty jest nieustalona.
 
 Przejście z Analizy do DocPro i powrót zachowują szkic. W kalkulatorze leczenia hormonem wzrostu lekarz widzi wynik przygotowany do zapisu. „Zapisz zmiany” utrwala w wizycie ostatnie prawidłowe obliczenie wybrane przez lekarza. Samo otwarcie kalkulatora zachowuje dotychczasowe dane. Zdarzenia włączenia, kontynuacji i zakończenia leczenia lekarz dokumentuje w zakładce monitorowania.

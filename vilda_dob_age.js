@@ -609,11 +609,11 @@
     return el ? el.value : '';
   }
 
-  // DocPro and Klirens can restore a visit without loading its chart again.
+  // Start, DocPro and Klirens can restore a visit without loading its chart again.
   // Only that restored visit can supply its explicit measurement date.
   function pomiarOdtworzonejSesji() {
-    var docpro = !!w.VildaDocproStatePersistence;
-    if (!docpro && (!pole('clcrForm') || pole('dobInput'))) return null;
+    var formularzWizyty = !!pole('dobInput');
+    if (!formularzWizyty && !pole('clcrForm')) return null;
     try {
       var id = w.sessionStorage.getItem('vildaCurrentPatientId');
       var panel = w.VildaPanelPacjent, vault = w.VildaVault;
@@ -621,7 +621,7 @@
           panel?.wlasciciel() !== id || panel.nieaktualny()) return null;
       var visit = w.VildaVisitContext?.capture(null, {patientId: id, readOnly: true});
       if (!visit?.visitId || visit.patientId !== id) return null;
-      var zapis = docpro
+      var zapis = formularzWizyty
         ? w.VildaDataImportExport?.getRestoredVisitReference?.(id)
         : w.VildaPersistence?.readMainSession();
       if (zapis?.visit?.visitId !== visit.visitId || zapis.visit.patientId !== id ||

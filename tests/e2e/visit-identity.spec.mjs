@@ -251,6 +251,10 @@ test('Historia wizyt pokazuje ostatnią wersję każdej wizyty bez wczytywania i
 test('samodzielny przelicznik: dynamiczny loader udostępnia Kartę pacjenta i historię bez zmiany zapisanej wizyty', async ({ page }) => {
   const { frame, ids } = await prepareVisit(page);
   const saved = await saveVisit(page, frame, ids.a);
+  expect(saved).toMatchObject({ rev: 0, payload: { user: { height: 159, weight: 47 }, intake: { estKcalPerDay: 2398 } } });
+  expect(saved.payload.intake.history).toEqual([
+    [84, 123.6, 23.9], [108, 135, 29.9], [120, 141, 33], [144, 153, 40], [156, 159, 47], [156, 158, 46],
+  ].map(([ageMonths, height, weight]) => ({ ageMonths, ageYears: ageMonths / 12, height, weight })));
   const html = await (await page.request.get('/przelicznik-jednostek.html')).text();
   expect(html, 'strona rzeczywiście korzysta z loadera, nie ze statycznego AuthUI')
     .not.toMatch(/<script\b[^>]*\bsrc=["'][^"']*vilda_(?:auth_ui|visit_context|visit_history_ui)\.js/u);

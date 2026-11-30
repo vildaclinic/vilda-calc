@@ -230,8 +230,8 @@ const zapisanaWizyta = () => ({
   user: { sex: 'M', dobISO: '2009-07-20', age: 16, ageMonths: 11, height: 174, weight: 62, measuredAtISO: '2026-07-19' },
 });
 
-describe('Samodzielny DocPro po przywróceniu zakończonej wizyty', () => {
-  function odtworzDocpro() {
+describe('Formularz po przywróceniu zakończonej wizyty', () => {
+  function odtworzFormularz(strona = 'DocPro') {
     const f = formularz({ wybor: 'restore', pomiar: { weight: 52, height: 150 } });
     const rekord = {
       visit: { patientId: 'p1', visitId: 'w1' },
@@ -239,7 +239,7 @@ describe('Samodzielny DocPro po przywróceniu zakończonej wizyty', () => {
       timestampISO: '2026-06-18T12:00:00Z',
     };
     f.sesja.set('vildaCurrentPatientId', 'p1');
-    f.win.VildaDocproStatePersistence = { isReady: () => true };
+    if (strona === 'DocPro') f.win.VildaDocproStatePersistence = { isReady: () => true };
     f.win.VildaVault = { isUnlocked: () => true, getCurrentUser: () => ({ userId: 'lekarz' }) };
     f.win.VildaVisitContext = { capture: () => ({ patientId: 'p1', visitId: 'w1' }) };
     f.win.VildaPanelPacjent = { wlasciciel: () => 'p1', nieaktualny: () => false };
@@ -247,8 +247,8 @@ describe('Samodzielny DocPro po przywróceniu zakończonej wizyty', () => {
     return { ...f, rekord, data: () => f.D.readMeasuredAtISO(new Date(2026, 5, 19)) };
   }
 
-  it('utrzymuje zapisaną datę pomiaru przy ręcznym wieku i bez ponownego wczytywania kartoteki', () => {
-    expect(odtworzDocpro().data()).toBe('2026-06-17');
+  it.each(['Start', 'DocPro'])('%s utrzymuje zapisaną datę pomiaru przy ręcznym wieku i bez ponownego wczytywania kartoteki', strona => {
+    expect(odtworzFormularz(strona).data()).toBe('2026-06-17');
   });
 
   it.each([
@@ -259,7 +259,7 @@ describe('Samodzielny DocPro po przywróceniu zakończonej wizyty', () => {
     ['sama data zapisu', f => { delete f.rekord.user.measuredAtISO; }],
     ['nowa wizyta', f => { f.sesja.set('vildaLoadChoiceV1', 'new'); }],
   ])('pomija odtworzoną datę, gdy występuje %s', (_, zmien) => {
-    const f = odtworzDocpro();
+    const f = odtworzFormularz();
     zmien(f);
     expect(f.data()).toBeNull();
   });

@@ -171,8 +171,9 @@ test.describe('Monitor GH w DocPro buduje lustro punktów jednym przeliczeniem',
     await page.getByRole('button', { name: 'Zakończ wizytę', exact: true }).click();
     await expect.poll(() => page.evaluate(id => {
       const stan = window.VildaHomeEncounter.state(id);
-      return !stan.busy && stan.mode;
-    }, patientId), { timeout: 30_000 }).toBe('browse');
+      const zapis = window.VildaSaveStatusIndicator.getCurrentDecision();
+      return !stan.busy && zapis.ready && { tryb: stan.mode, zapis: zapis.state };
+    }, patientId), { timeout: 30_000 }).toEqual({ tryb: 'browse', zapis: 'saved' });
     expect(await patientRecord(page, patientId), 'Samo zakończenie zachowuje cały archiwalny rekord pacjenta')
       .toEqual(rekordPrzedZakonczeniem);
     await page.goto('/docpro.html', { waitUntil: 'load' });

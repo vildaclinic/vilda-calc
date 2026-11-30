@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createFictionalVault, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
+import { createFictionalVault, fictionalPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { visibleChromeMenu, closeChromeMenu } from '../support/chrome-menu-fixture.mjs';
 
@@ -59,6 +59,13 @@ test('obliczenie GH i pomiary zapisują się w otwartej wizycie z DocPro i Anali
     ghCalculation: { ...result, perDayMg: expect.closeTo(1.2, 9) }, ghTherapyPoints: [],
   } });
   const first = await saved();
+  const expectedIntake = await start.evaluate(() => ({
+    history: window.intakeHistory,
+    estKcalPerDay: window.intakeEstimatedKcalPerDay,
+  }));
+  expect(expectedIntake.history).toContainEqual(expect.objectContaining({height: 160.1, weight: 47.3}));
+  expect(Number.isFinite(expectedIntake.estKcalPerDay)).toBe(true);
+  expect(first.payload.intake).toMatchObject(expectedIntake);
   await expect.poll(state).toMatchObject({ mode: 'new', visitId, busy: false });
   await closeChromeMenu(page);
   await expect(doc.locator('[data-gh-visit-label]')).toHaveText('Obliczenie zapisane w tej wizycie');
@@ -87,4 +94,54 @@ test('obliczenie GH i pomiary zapisują się w otwartej wizycie z DocPro i Anali
   expect((await visits(start, ids.a)).filter(row => row.visitId !== visitId)).toEqual(previous);
   expect(await visits(start, ids.b)).toEqual(otherPatient);
   expect(prompts).toEqual([]);
+});
+
+test('DocPro zapisuje spożycie wybranej wizyty i zachowuje osobny pomiar z tego samego wieku', async ({ page }) => {
+  test.setTimeout(180_000);
+  const older = fictionalPatient();
+  const manual = {ageMonths: 156, ageYears: 13, height: 157, weight: 45};
+  older.advanced.data.measurements.push(manual);
+  older.intake = {pal: '1.8', history: [...older.advanced.data.measurements]};
+  older.plan = {palFactor: 1.4, palWybrany: true};
+  const {frame: start, ids} = await createFictionalVault(page, {shell: true, waitForAccountReadyBeforeReload: true},
+    {a: older, b: fictionalPatient({firstName: 'Beata'})});
+  const records = () => start.evaluate(id => window.VildaVault.getPatientVisits(id), ids.a);
+  const [original] = await records();
+  await start.evaluate(async ({pid, payload}) => {
+    payload.visit.visitId = crypto.randomUUID();
+    payload.user.weight = 60;
+    await window.VildaVault.savePatient(payload, {patientId: pid, dedup: false});
+  }, {pid: ids.a, payload: original.payload});
+  const other = (await records()).find(row => row.visitId !== original.visitId);
+  expect(other.clinicalDateISO).toBe(original.clinicalDateISO);
+  await openPatientOverview(start, ids.a);
+  await openVisitAnalysis(start, 'restore', original.visitId);
+  const before = await start.evaluate(() => window.intakeEstimatedKcalPerDay);
+  await (await visibleChromeMenu(page)).getByRole('link', {name: 'DocPro', exact: true}).click();
+  const doc = await shellFrame(page, 'DocPro');
+  await useSavedFixturePlan(doc);
+  const consent = doc.locator('#professionalConfirmBtn');
+  if (await consent.isVisible()) await consent.click();
+  await expect(doc.locator('#weight')).toHaveValue('46');
+  await doc.locator('#height').fill('159');
+  await doc.locator('#weight').fill('47');
+  await doc.locator('#weight').blur();
+  const save = (await visibleChromeMenu(page)).getByRole('button', {name: 'Zapisz zmiany', exact: true});
+  await save.click();
+  const saved = async () => (await records()).find(row => row.visitId === original.visitId);
+  await expect.poll(saved, {timeout: 30_000}).toMatchObject({rev: original.rev + 1, payload: {user: {height: 159, weight: 47}}});
+  const updated = await saved();
+  const native = await start.evaluate(() => ({history: window.intakeHistory, estKcalPerDay: window.intakeEstimatedKcalPerDay,
+    pal: document.getElementById('intakePal').value}));
+  expect(native.history).toEqual(expect.arrayContaining([manual, {ageYears: 13, ageMonths: 156, height: 159, weight: 47}]));
+  expect(native.pal).toBe('1.8');
+  expect(native.estKcalPerDay).toEqual(expect.any(Number));
+  expect(native.estKcalPerDay).not.toBe(before);
+  expect(updated.payload.intake).toMatchObject(native);
+  await closeChromeMenu(page);
+  await doc.getByRole('button', {name: 'Zakończ wizytę', exact: true}).click();
+  await expect.poll(() => start.evaluate(id => window.VildaHomeEncounter.state(id), ids.a), {timeout: 30_000})
+    .toMatchObject({mode: 'browse', visitId: original.visitId, busy: false});
+  expect(await saved()).toEqual(updated);
+  expect((await records()).find(row => row.visitId === other.visitId)).toEqual(other);
 });

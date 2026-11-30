@@ -276,7 +276,16 @@ async function savedMenuFixture(page, { coldDestination = false, editSavedVisit 
     await expect.poll(() => start.evaluate(() => window.VildaDataImportExport.getSaveReadiness().ready)).toBe(true);
     expect(await start.evaluate(async () => Boolean(await window.saveUserData()))).toBe(true);
     await expect.poll(() => start.evaluate(() => window.VildaDataImportExport.isSaveUserDataPending())).toBe(false);
-    expect((await lastCommit(start)).receipt.patientId).toBe(selectedId);
+    const { receipt, snapshot } = await lastCommit(start);
+    expect(receipt.patientId).toBe(selectedId);
+    if (!editSavedVisit) {
+      // Saving leaves this visit open. Finish the unchanged visit before the
+      // scenarios that start another one on the same patient's chart.
+      await start.locator('#vhomeGabinetHeader').getByRole('button', { name: 'Zakończ wizytę', exact: true }).click();
+      await expect.poll(() => start.evaluate(id => window.VildaHomeEncounter.state(id), selectedId)).toMatchObject({
+        mode: 'browse', visitId: snapshot.payload.visit.visitId, snapshotId: receipt.snapshotId, revision: snapshot.rev, busy: false,
+      });
+    }
   }
   if (editSavedVisit) await openVisitAnalysis(start, 'restore');
   await expect.poll(() => start.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().state)).toBe('saved');

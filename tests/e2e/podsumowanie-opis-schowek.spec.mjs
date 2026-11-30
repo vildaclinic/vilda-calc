@@ -238,6 +238,12 @@ test.describe('„Kopiuj opis pacjenta" w Dokumentach pacjenta', () => {
     await openPatientDescription(page);
     await expect(przycisk(page)).toBeVisible();
 
+    // Po otwarciu dokumentów gotowość pomiarów może jeszcze odświeżyć
+    // Gabinet w tle. Lekarz pozostaje w tym samym samodzielnym formularzu.
+    await page.evaluate(() => {
+      window.vildaNotifyIntakeRestoreReadiness();
+      return new Promise(resolve => { requestAnimationFrame(resolve); });
+    });
     await expect(przycisk(page)).toBeDisabled();
     await expect(page.locator('[data-patient-documents-copy-reason]')).toContainText('co najmniej dwóch pomiarów');
     expect(await page.evaluate(() => window.__schowek)).toBeUndefined();

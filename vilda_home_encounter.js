@@ -488,6 +488,7 @@
     delete working.labDraft;
     delete working.lastReceipt;
     delete working.lastSubmission;
+    delete working.lastArchive;
     delete working.openedForm;
     delete working.opening;
     // A new native save inserts a fresh snapshot at revision zero. Conditional
@@ -607,6 +608,30 @@
       if (docProFinish === handoff) docProFinish = null;
     }
   }
+  const pendingTimeline = reason => reason === 'dob-restore-pending' || reason === 'intake-restore-pending';
+  function waitForCheckpointTimeline(source, current) {
+    const doc = source.document;
+    return new Promise(resolve => {
+      const readinessEvents = ['vilda:dob-restored','vilda:intake-restore-readiness'];
+      const interactions = ['pointerdown','keydown','beforeinput','input','change'];
+      const timeout = w.setTimeout(() => done(false), 5000);
+      function done(ready) {
+        w.clearTimeout(timeout);
+        for (const name of readinessEvents) doc.removeEventListener(name, check);
+        for (const name of interactions) doc.removeEventListener(name, interrupt, true);
+        resolve(ready);
+      }
+      function check() {
+        const state = source.VildaDataImportExport.getSaveReadiness();
+        if (!current()) done(false);
+        else if (!pendingTimeline(state.reason)) done(state.ready);
+      }
+      function interrupt(event) { if (event.isTrusted) done(false); }
+      for (const name of readinessEvents) doc.addEventListener(name, check);
+      for (const name of interactions) doc.addEventListener(name, interrupt, true);
+      check();
+    });
+  }
   function save(patientId, sourceWindow) { return submitVisit(patientId, sourceWindow, false); }
   function finish(patientId, sourceWindow) { return submitVisit(patientId, sourceWindow, true); }
   async function submitVisit(patientId, sourceWindow, finishVisit) {
@@ -638,8 +663,28 @@
       if (focused?.matches('input, select, textarea') && sourceDocument.getElementById('calcForm')?.contains(focused)) focused.blur();
       if (!currentWriter()) return false;
       const status = source.VildaSaveStatusIndicator;
-      const archive = source.VildaDataImportExport.captureVisitArchiveSubmission(patientId, scope.visitId);
-      if (!archive) return false;
+      const api = source.VildaDataImportExport;
+      const previousArchive = scope.lastArchive;
+      let waited = false;
+      if (finishVisit && previousArchive && verified(scope, scope.lastReceipt) && pendingTimeline(api.getSaveReadiness().reason)) {
+        const {snapshotId, revision} = scope;
+        const sameCheckpoint = () => currentWriter() && scope.snapshotId === snapshotId && scope.revision === revision;
+        if (!(await waitForCheckpointTimeline(source, sameCheckpoint)) || !sameCheckpoint()) {
+          if (currentWriter()) source.VildaDymek?.pokaz('Wizyta pozostaje otwarta. Sprawdź aktualne dane przed zakończeniem.', {ton:'info'});
+          return false;
+        }
+        waited = true;
+      }
+      if (api.getSaveReadiness().ready && api.prepareWorkingVisitIntake(patientId, scope.visitId) === false) {
+        source.VildaDymek?.pokaz('Trwa obliczanie spożycia. Poczekaj na aktualny wynik przed zapisem wizyty.', {ton:'info'});
+        return false;
+      }
+      if (!currentWriter()) return false;
+      const archive = api.captureVisitArchiveSubmission(patientId, scope.visitId);
+      if (!archive) {
+        source.VildaDymek?.pokaz('Nie można potwierdzić danych tej wizyty. Sprawdź formularz przed kolejną próbą.', {ton:'info'});
+        return false;
+      }
       let decision = status.getCurrentDecision();
       let receipt = verified(scope, scope.lastReceipt) && status.isSubmittedFormCurrent(scope.lastSubmission) ? scope.lastReceipt : null;
       // Own-save publication can still display Saving after the vault returned
@@ -665,7 +710,12 @@
           source.VildaDymek?.pokaz('Zapis wizyty uległ zmianie. Otwórz aktualną wersję z historii przed edycją.', {ton: 'info'});
           return false;
         }
-        alreadySaved = archive.matches(row.payload) ||
+        const matchesSaved = archive.matches(row.payload);
+        if (waited && !matchesSaved && !archive.sameSubmission(previousArchive)) {
+          source.VildaDymek?.pokaz('Dane formularza zmieniły się. Sprawdź je przed zakończeniem wizyty.', {ton:'info'});
+          return false;
+        }
+        alreadySaved = matchesSaved ||
           (decision.state === 'saved' && (finishVisit || scope.resumed) && archive.sameSubmission(scope.openedForm));
       }
       if (!alreadySaved) {
@@ -673,6 +723,7 @@
         if (!currentWriter() || !verified(scope, receipt)) return false;
         scope.lastReceipt = receipt;
         scope.lastSubmission = submitted;
+        scope.lastArchive = archive;
         await scope.pendingIntent;
         if (!currentWriter()) return false;
         if (!finishVisit) return true;

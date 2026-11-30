@@ -105,6 +105,20 @@ describe('estimated intake: replay is not a patient edit', () => {
     expect(h.state()).toEqual(recalculated);
   });
 
+  it.each(['current', 'other patient', 'other visit', 'other source snapshot'])(
+    'retains intake rows for a weight correction only in its bound visit: %s', kind => {
+      const h = harness(), before = h.state();
+      h.win.VildaHomeEncounter = {state: () => ({mode: 'edit', visitId: 'visit-A',
+        snapshotId: 'record-A', sourceSnapshotId: kind === 'other source snapshot' ? 'record-B' : 'record-A'})};
+      h.win.VildaVisitContext = {capture: () => ({
+        patientId: kind === 'other patient' ? 'fictional-other' : h.scope.patientId,
+        visitId: kind === 'other visit' ? 'visit-B' : 'visit-A',
+      })};
+      h.event('weight', 'input', '43');
+      expect(h.state().history).toEqual(kind === 'current' ? before.history : null);
+    },
+  );
+
   it('treats equivalent accepted numeric formatting as unchanged, without accepting invalid prefixes', () => {
     const h = harness(), before = h.state();
     h.event('height', 'change', '151.00');
