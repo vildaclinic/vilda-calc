@@ -116,16 +116,21 @@ Każdy etap to osobny PR (albo kilka) do `audyt`, z własną makietą tam, gdzie
 
 ### Etap 1 — wybór rodzaju leczenia
 
-Zakres (makieta: 8 plansz — komputer i telefon, dwa warianty wyboru, pacjent leczony i nieleczony):
+Zakres (makieta: 9 plansz — komputer i telefon, dwa warianty wyboru, pacjent leczony i nieleczony):
 
 - „Dodaj leczenie” otwiera wybór: **„Leczenie hormonem wzrostu / IGF-1”** albo **„Inne leczenie”**. Wariant A — lista
   pod przyciskiem (jak dzisiejsze „Opcje”); wariant B — okno z opisami. Do decyzji (D1); wykonawca proponuje A.
 - „Inne leczenie” otwiera dzisiejszy formularz bez zmian.
-- Wybór GH u pacjenta **leczonego** pokazuje sekcję „Leczenie hormonem wzrostu / IGF-1”: dzisiejszy panel („Przegląd
-  | Trend dawki | Analiza”) pod nagłówkiem w stylu pozostałych sekcji „Leczenia” i z przyciskiem „Otwórz w DocPro”.
-  Leczenie GH jest też pozycją na liście leczeń, obok leczeń wpisanych ręcznie.
-- Wybór GH u pacjenta **bez punktów leczenia** pokazuje tę samą sekcję w stanie początkowym: informacja, że Włączenie
-  wpisuje się na razie w DocPro, i przycisk „Otwórz w DocPro”.
+- Pacjent **z punktami leczenia**: sekcja GH jest widoczna od wejścia w „Leczenie”, jak dziś — dzisiejszy panel
+  („Przegląd | Trend dawki | Analiza”) pod nagłówkiem w stylu pozostałych sekcji „Leczenia” i ze stopką „Przejdź
+  do DocPro”. Leczenie GH jest też pozycją na liście leczeń, obok leczeń wpisanych ręcznie. Pozycja GH na liście wyboru
+  ma wtedy opis ze stanem („Aktywne · pokaż przebieg leczenia” albo „Zakończone · pokaż przebieg leczenia”) i prowadzi
+  do sekcji.
+- Pacjent **bez punktów leczenia**: wybór GH pokazuje sekcję w stanie początkowym — informacja, że punkt „Włączenie
+  leczenia” dodaje się w DocPro, przyciski „Przejdź do DocPro” i „Anuluj”.
+- Nazwy: na liście wyboru i w stanie początkowym nazwa modułu („Leczenie hormonem wzrostu / IGF-1”); u pacjenta
+  z punktami — nazwa prowadzonej terapii, jak w dzisiejszym panelu („Leczenie hormonem wzrostu (rhGH)” albo „Leczenie
+  IGF-1 (mekasermina)”). Teksty bezosobowe, jak w pozostałych sekcjach Karty.
 - Rejestr modułów leczenia: wpis ma identyfikator, nazwę, opis, warunek „pacjent ma to leczenie” i funkcję otwarcia.
   W etapie 1 są dwa wpisy.
 
@@ -145,11 +150,22 @@ i oczekuje formularza — po etapie 1 dochodzi jeden krok wyboru. Analiza wstęp
 sprawdzają skład sekcji „Leczenie”; czy każdy z nich wymaga zmiany, okaże się przy kodowaniu. Nowe testy: wybór
 z klawiatury, powrót fokusu, oba stany pacjenta, telefon.
 
+Obsługa z klawiatury i czytnika ekranu (wymagania do kodu i testów):
+
+- lista wyboru działa jak dzisiejsze „Opcje”: przycisk z `aria-expanded`, panel ze zwykłymi przyciskami; po otwarciu
+  fokus jest na pierwszej pozycji, Esc zamyka listę i wraca na „Dodaj leczenie”, nie zamykając otaczającego okna;
+- po wyborze „Inne leczenie” formularz otwiera się tak, jakby wywołał go przycisk „Dodaj leczenie” — po zamknięciu
+  formularza fokus wraca na ten przycisk;
+- po wyborze GH ekran przewija się do sekcji GH i fokus przechodzi na nią (także po kliknięciu i dotknięciu);
+  „Anuluj” w stanie początkowym zamyka sekcję i wraca na „Dodaj leczenie”;
+- na telefonie lista nie może wejść pod dolne menu.
+
 Do potwierdzenia przy kodowaniu:
 
-- skąd sekcja bierze stan „aktywne / zakończone” i program (z danych, nie z tekstu starego panelu);
-- jakie przejście do DocPro wykorzystać (istniejący skok z pacjentem);
-- co robi „Otwórz w DocPro” w trybie „Tylko odczyt”: DocPro blokuje wtedy przyciski punktów GH, dopóki lekarz nie
+- skąd sekcja bierze stan („Aktywne”, „Zakończone”, punkty bez Włączenia), program i datę początku — z danych, nie
+  z tekstu starego panelu;
+- jakie przejście do DocPro wykorzystać (istniejący skok z pacjentem i jego komunikaty);
+- co robi „Przejdź do DocPro” w trybie „Tylko odczyt”: DocPro blokuje wtedy przyciski punktów GH, dopóki lekarz nie
   rozpocznie wizyty, więc sekcja mówi to wprost albo przycisk działa dopiero w rozpoczętej wizycie.
 
 ### Etap 2 — testy kalkulatora, czytelne źródło, wyjęcie obliczeń
@@ -424,7 +440,9 @@ Zmienił 90 plików (+2306 / −392; poza testami i HTML 23 pliki, +1097 / −14
 - Etap 1 obejmuje wyłącznie czytelny moduł Karty w Gabinecie; klasyczna Karta zostaje bez zmian.
 - Leczenie GH jest na liście leczeń pozycją wyprowadzoną z punktów wizyty — bez nowego zapisu w rejestrze leczeń.
 - Sekcja GH dostaje nagłówek o nazwie z wyboru („Leczenie hormonem wzrostu / IGF-1”).
-- W makiecie etykiety kafli GH są ciemniejsze niż dziś (dzisiejszy kontrast to ok. 3,7:1).
+- W makiecie trzy elementy dzisiejszego wyglądu są ciemniejsze, bo dziś mają za słaby kontrast: etykiety kafli GH
+  (ok. 3,7:1), wybrany przełącznik „Przegląd” (ok. 2,7:1 u góry gradientu) i tekst przycisku na jasnym tle (4,2:1).
+  Poprawa tych miejsc w aplikacji to osobna, mała zmiana wyglądu.
 - Numeracja etapów 0–6 jak w analizie przekazanej właścicielowi w rozmowie 2026-11-30; etap 2 rozbity na trzy kroki,
   etap 4 na trzy części.
 
