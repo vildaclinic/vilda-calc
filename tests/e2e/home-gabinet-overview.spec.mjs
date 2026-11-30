@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { expectReachableFooter } from '../support/header-layout-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { createFictionalAccount, fictionalPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { prepareGabinet as prepare, choosePatient } from '../support/gabinet-patient-fixture.mjs';
@@ -682,8 +683,49 @@ test.describe('ostatnio przyjęci w Gabinecie', () => {
   });
 });
 
+// Measure every painted frame, including the first one after each change of
+// direction. Two settled bounding boxes miss a menu that jumps and snaps back.
+async function trackOverviewMenu(menu, which = 'first') {
+  return menu.evaluateHandle((nav, which) => {
+    const tabs = nav.querySelectorAll('[role="tab"]'), tab = which === 'first' ? tabs[0] : tabs[tabs.length - 1];
+    const header = document.querySelector('#gbWorkspaceHeader');
+    const footer = document.querySelector('footer.site-footer');
+    const samples = [];
+    let raf;
+    function sample() {
+      const rail = nav.getBoundingClientRect(), link = tab.getBoundingClientRect(), foot = footer.getBoundingClientRect();
+      // The menu belongs to the Start frame in the shell. Its local y alone
+      // cannot detect movement of the whole frame against the browser window.
+      const frame = window.frameElement?.getBoundingClientRect();
+      const across = Math.min(rail.right, foot.right) - Math.max(rail.left, foot.left);
+      const overlap = across > 1 ? Math.min(rail.bottom, foot.bottom, innerHeight) - Math.max(rail.top, foot.top, 0) : 0;
+      samples.push({ left: (frame?.left || 0) + rail.left, top: (frame?.top || 0) + rail.top,
+        bottom: (frame?.top || 0) + rail.bottom, tab: (frame?.top || 0) + link.top,
+        headerGap: rail.top - header.getBoundingClientRect().bottom, overlap: Math.max(0, overlap) });
+      raf = requestAnimationFrame(sample);
+    }
+    sample();
+    return { stop() { cancelAnimationFrame(raf); return samples; } };
+  }, which);
+}
+
+async function expectMenuStayedPinned(motion, width) {
+  const frames = await motion.evaluate(recorder => recorder.stop());
+  await motion.dispose();
+  expect(frames.length).toBeGreaterThan(2);
+  for (const key of ['left', 'top', 'bottom', 'tab']) {
+    const values = frames.map(sample => sample[key]);
+    const min = Math.min(...values), max = Math.max(...values);
+    expect(max - min, `${width} px · ${key} menu na ekranie: ${min}–${max} px w ${frames.length} klatkach`).toBeLessThanOrEqual(1);
+  }
+  const deviation = Math.max(...frames.map(sample => Math.abs(sample.headerGap - 1)));
+  expect(deviation, 'Menu przylega do nagłówka Karty z uwzględnieniem ramki 1 px').toBeLessThanOrEqual(1);
+  expect(Math.max(...frames.map(sample => sample.overlap)), 'Stopka nie zasłania menu w żadnej klatce przewijania').toBeLessThanOrEqual(1);
+}
+
 for (const { shell, width, height } of [
   { shell: true, width: 1440, height: 900 },
+  { shell: true, width: 1024, height: 600 },
   { shell: false, width: 820, height: 568 },
 ]) {
   test(`menu sekcji Karty pacjenta pozostaje dostępne podczas przewijania · ${width} px`, { tag: '@gabinet-webkit' }, async ({ page }) => {
@@ -705,29 +747,52 @@ for (const { shell, width, height } of [
     const notes = card.locator('.vilda-patient-note-card');
     await expect(notes).toHaveCount(18);
     const firstNote = notes.first();
-    await firstNote.hover();
     const top = locator => locator.evaluate(node => node.getBoundingClientRect().top);
-    async function scrollNotes() {
-      const previous = await top(firstNote);
-      await page.mouse.wheel(0, 260);
-      await expect.poll(() => top(firstNote)).toBeLessThan(previous - 200);
+    async function pointAtNotes() {
+      const point = await card.locator('.vhome-b1-panels').evaluate(panel => {
+        const rect = panel.getBoundingClientRect(), pane = window.frameElement?.getBoundingClientRect();
+        const from = Math.max(rect.top, document.querySelector('#gbWorkspaceHeader').getBoundingClientRect().bottom);
+        const to = Math.min(rect.bottom, document.querySelector('footer.site-footer').getBoundingClientRect().top, innerHeight);
+        const x = rect.left + rect.width / 2, y = (from + to) / 2;
+        return { x: x + (pane?.left || 0), y: y + (pane?.top || 0), hitsPanel: panel.contains(document.elementFromPoint(x, y)) };
+      });
+      expect(point.hitsPanel, 'Rolki nad treścią notatek odbiera panel pacjenta').toBe(true);
+      await page.mouse.move(point.x, point.y);
     }
-    await scrollNotes();
-    const pinned = await top(menu);
-    await scrollNotes();
-    expect(Math.abs(await top(menu) - pinned)).toBeLessThanOrEqual(1);
+    async function scrollNotes(delta) {
+      const previous = await top(firstNote);
+      await page.mouse.wheel(0, delta);
+      // The note may move inside its own scroller or with the document.
+      await expect.poll(async () => Math.sign(delta) * (previous - await top(firstNote)),
+        { message: `Ruch notatki w kierunku rolki (${delta} px)` }).toBeGreaterThan(delta === 260 ? 200 : 1);
+      // Reversing a wheel gesture before the previous one settles can combine
+      // both deltas in WebKit. Wait for consecutive still frames before reversing.
+      await firstNote.evaluate(node => new Promise(resolve => {
+        let previousY = node.getBoundingClientRect().top, still = 0;
+        function sample() {
+          const y = node.getBoundingClientRect().top;
+          still = y === previousY ? still + 1 : 0;
+          previousY = y;
+          if (still >= 3) resolve();
+          else requestAnimationFrame(sample);
+        }
+        requestAnimationFrame(sample);
+      }));
+    }
+
+    await frame.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    await pointAtNotes();
+    const motion = await trackOverviewMenu(menu);
+    for (const delta of [24, -12, 32, -16, 260, 260]) await scrollNotes(delta);
     expect((await hitTestPositions(firstTab))[0].visible).toBe(true);
 
-    // At the end of a long card the footer enters the viewport. The menu
-    // should still begin below the fixed patient header and end above the footer.
-    await scrollToVisibleFooter(frame, 'Karta pacjenta · Notatki', true);
-    await expect.poll(() => menu.evaluate(node => {
-      const box = node.getBoundingClientRect();
-      const header = document.querySelector('#gbWorkspaceHeader').getBoundingClientRect();
-      const footer = document.querySelector('footer.site-footer').getBoundingClientRect();
-      return box.top >= header.bottom - 1 && box.bottom <= footer.top + 1;
-    })).toBe(true);
-    await expect.poll(async () => Math.abs(await top(menu) - pinned)).toBeLessThanOrEqual(1);
+    await notes.last().scrollIntoViewIfNeeded();
+    await expectReachableFooter(page, frame);
+    await pointAtNotes();
+    const footerHeight = await frame.locator('footer.site-footer').evaluate(node => Math.ceil(node.getBoundingClientRect().height));
+    for (const delta of [-footerHeight - 16, 24, -12, footerHeight, -24, 12, -32, 16]) await scrollNotes(delta);
+    await expectReachableFooter(page, frame);
+    await expectMenuStayedPinned(motion, width);
 
     // In a short window the section list can have its own scroll position.
     // Reach the last tab without moving the patient's notes.
@@ -738,6 +803,12 @@ for (const { shell, width, height } of [
     }
     await expect.poll(async () => (await hitTestPositions(lastTab))[0].visible).toBe(true);
     expect(Math.abs(await top(firstNote) - notesTop)).toBeLessThanOrEqual(1);
+    const lastTabMotion = await trackOverviewMenu(menu, 'last');
+    await pointAtNotes();
+    for (const delta of [-32, 16]) await scrollNotes(delta);
+    await expectReachableFooter(page, frame);
+    await expectMenuStayedPinned(lastTabMotion, width);
+    expect((await hitTestPositions(lastTab))[0].visible).toBe(true);
     await lastTab.click();
     await expect(card.locator('#vhomePatientRemindersSlot')).toBeVisible();
     await page.keyboard.press('Home');
