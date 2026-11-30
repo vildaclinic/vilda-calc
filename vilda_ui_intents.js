@@ -6,8 +6,8 @@
   if (!root || root.VildaUiIntents) return;
 
   var PURPOSE = 'vilda-ui-intent', VERSION = 1, GH_TTL = 60000, EPOCH = 'vilda:ui-intent-epoch:v1';
-  var KEYS = { 'gh-jump': 'vilda:gh-jump', 'pending-patient-load': 'vilda:pendingPatientLoad', 'open-encounter': 'vilda:openEncounter', 'rapid-draft': 'vilda:rapidDraft' };
-  var serial = { 'gh-jump': 0, 'pending-patient-load': 0, 'open-encounter': 0, 'rapid-draft': 0 }, blocked = { 'gh-jump': false, 'pending-patient-load': false, 'open-encounter': false, 'rapid-draft': false }, pageGeneration = 0;
+  var KEYS = { 'gh-jump': 'vilda:gh-jump', 'pending-patient-load': 'vilda:pendingPatientLoad', 'open-encounter': 'vilda:openEncounter', 'rapid-draft': 'vilda:rapidDraft', 'docpro-visit': 'vilda:docproVisit' };
+  var serial = { 'gh-jump': 0, 'pending-patient-load': 0, 'open-encounter': 0, 'rapid-draft': 0, 'docpro-visit': 0 }, blocked = { 'gh-jump': false, 'pending-patient-load': false, 'open-encounter': false, 'rapid-draft': false, 'docpro-visit': false }, pageGeneration = 0;
   function error(code) {
     var failure = new Error('Nie udało się bezpiecznie przekazać zamiaru. Spróbuj ponownie.');
     failure.code = 'UI_INTENT_' + code; return failure;
@@ -93,6 +93,14 @@
       if (diagnosis != null && (typeof diagnosis.code !== 'string' || !diagnosis.code || diagnosis.code.length > 32
         || typeof diagnosis.name !== 'string' || !diagnosis.name || diagnosis.name.length > 1024)) throw error('INVALID');
       return { visitId: value.visitId, diagnosis: diagnosis ? Object.freeze({ code: diagnosis.code, name: diagnosis.name }) : null };
+    }
+    if (kind === 'docpro-visit') {
+      if (!['overview', 'analysis'].includes(value.screen) || !['browse', 'edit', 'new'].includes(value.mode) ||
+          typeof value.patientId !== 'string' || !value.patientId || typeof value.visitId !== 'string' || !value.visitId ||
+          !(value.snapshotId === null && value.revision === null && value.mode === 'new' ||
+            typeof value.snapshotId === 'string' && value.snapshotId && Number.isInteger(value.revision) && value.revision >= 0)) throw error('INVALID');
+      return {screen: value.screen, mode: value.mode, patientId: value.patientId, visitId: value.visitId,
+        snapshotId: value.snapshotId, revision: value.revision};
     }
     if (kind === 'open-encounter') {
       var id = function (item) { return typeof item === 'string' && item.length > 0; };

@@ -166,7 +166,7 @@ test('korekta dawnego wpisu pozostaje przy wybranej migawce i odróżnia datę z
   await weight.fill('45.8');
   await Promise.all([
     expect(frame.locator('#vildaDymek')).toContainText('Zapisano korektę zapisu z 15.10.2026 (data wizyty nieustalona)', { timeout: 30_000 }),
-    header.getByRole('button', {name:'Zapisz zmiany'}).click(),
+    header.getByRole('button', {name:'Zakończ wizytę'}).click(),
   ]);
   await frame.waitForFunction(({id, visitId, snapshotId, revision}) => {
     const restored = VildaHomeEncounter.state(id);

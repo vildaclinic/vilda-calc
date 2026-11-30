@@ -93,15 +93,15 @@ async function saveLoaded(frame, patientId) {
   expect(editing.mode).toBe('edit');
   expect(editing.visitId).toBeTruthy();
   expect(editing.snapshotId).toBeTruthy();
-  await frame.locator('#vhomeGabinetHeader').getByRole('button', {name:'Zapisz zmiany', exact:true}).click();
-  // Reopening the committed encrypted row is asynchronous, including the
-  // restore of the clinical fields and the confirmed revision for this visit.
+  await frame.locator('#vhomeGabinetHeader').getByRole('button', {name:'Zakończ wizytę', exact:true}).click();
+  // Closing the unmodified visit restores the saved predictions without
+  // creating another revision of the encrypted record.
   await frame.waitForFunction(id => {
     const visit = window.VildaHomeEncounter.state(id);
     return visit.mode === 'browse' && visit.snapshotId && !visit.busy;
   }, patientId);
   expect(await frame.evaluate(id => window.VildaHomeEncounter.state(id), patientId)).toMatchObject({
-    mode:'browse', visitId:editing.visitId, snapshotId:editing.snapshotId, revision:editing.revision + 1, busy:false
+    mode:'browse', visitId:editing.visitId, snapshotId:editing.snapshotId, revision:editing.revision, busy:false
   });
   await expect.poll(() => frame.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().state)).toBe('saved');
   return editing.visitId;

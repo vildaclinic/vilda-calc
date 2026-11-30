@@ -90,8 +90,8 @@ async function idZapisanegoPacjenta(page) {
 
 async function zapiszIOtworzKarte(page) {
   const pid = await idZapisanegoPacjenta(page);
-  const zapis = page.locator('#vhomeGabinetHeader').getByRole('button', { name: 'Zapisz zmiany', exact: true });
-  await zapis.click();
+  const zakoncz = page.locator('#vhomeGabinetHeader').getByRole('button', { name: 'Zakończ wizytę', exact: true });
+  await zakoncz.click();
   await page.waitForFunction(id => {
     const state = window.VildaHomeEncounter.state(id);
     return state.mode === 'browse' && !state.busy;

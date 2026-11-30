@@ -114,7 +114,7 @@ test('Dodaj pacjenta writes the selected Q90 diagnosis only when registering the
   ]);
   await assertNoHorizontalOverflow(upcoming);
   await button(header(frame), 'Nowa wizyta').click();
-  await expect(button(header(frame), 'Zapisz wizytę')).toBeVisible({ timeout: 20_000 });
+  await expect(button(header(frame), 'Zakończ wizytę')).toBeVisible({ timeout: 20_000 });
   await analysis(frame).click();
   await expectPopulation(frame, 'DS');
   await expect(reference(frame)).toContainText('Z rozpoznania Q90.9');
@@ -197,13 +197,13 @@ test('Leczenie accepts the coded diagnosis for new visits while the archived OLA
   await expectPopulation(frame, 'OGOLNA');
 
   await button(header(frame), 'Nowa wizyta').click();
-  await expect(button(header(frame), 'Zapisz wizytę')).toBeVisible({ timeout: 20_000 });
+  await expect(button(header(frame), 'Zakończ wizytę')).toBeVisible({ timeout: 20_000 });
   await analysis(frame).click();
   await expectPopulation(frame, 'DS');
   await expect(reference(frame)).toContainText('Z rozpoznania Q90.1');
   await frame.locator('#height').fill('129');
   await frame.locator('#weight').fill('31');
-  await button(header(frame), 'Zapisz wizytę').click();
+  await button(header(frame), 'Zakończ wizytę').click();
   await expect.poll(() => visits(frame, id)).toHaveLength(2);
   const records = await visits(frame, id);
   const created = records.find(row => row.visitId !== archived[0].visitId);

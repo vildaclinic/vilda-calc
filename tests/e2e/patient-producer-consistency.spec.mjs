@@ -249,20 +249,24 @@ for (const navigation of ['same patient', 'explicit Restore', 'explicit New', 's
 }
 
 // In Gabinet, saving an edited consultation updates its selected revision.
-// Read back the real visit and vault record through the owning Start document,
-// including when DocPro handed the save to the history screen.
+// Finish the exact visit before the next patient or visit is opened.
 async function saveBisphosVisit(owner, start, patientId) {
   const before = await start.evaluate(id => window.VildaHomeEncounter.state(id), patientId);
   expect(['edit', 'new']).toContain(before.mode);
   expect(before.visitId).toBeTruthy();
   await expect.poll(() => owner.evaluate(() => window.VildaDataImportExport.getSaveReadiness().ready)).toBe(true);
-  const label = before.mode === 'edit' ? 'Zapisz zmiany' : 'Zapisz wizytę';
-  if (owner === start) {
-    await start.locator('#vhomeGabinetHeader').getByRole('button', {name:label, exact:true}).click();
-  } else {
+  if (owner !== start) {
     const menu = await visibleChromeMenu(start.page());
-    await menu.getByRole('button', {name:label, exact:true}).click();
+    await menu.getByRole('button', {name:'Zapisz zmiany', exact:true}).click();
+    await expect.poll(() => start.evaluate(id => window.VildaHomeEncounter.state(id), patientId), {timeout:30_000}).toMatchObject({
+      mode:before.mode, visitId:before.visitId, revision:before.snapshotId ? before.revision + 1 : 0, busy:false,
+    });
+    await expect(owner.locator('#weight')).toBeEditable();
   }
+  const header = owner === start ? start.locator('#vhomeGabinetHeader') : owner;
+  await header.getByRole('button', {name:'Zakończ wizytę', exact:true}).click();
+  await expect.poll(() => start.evaluate(id => window.VildaHomeEncounter.state(id), patientId), {timeout:60_000})
+    .toMatchObject({mode:'browse', visitId:before.visitId, busy:false});
   await expect.poll(() => start.evaluate(async ({id, before}) => {
     const visits = await window.VildaVault.getPatientVisits(id);
     const saved = visits.find(row => row.visitId === before.visitId);

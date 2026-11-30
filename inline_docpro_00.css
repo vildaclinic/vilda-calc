@@ -6,6 +6,32 @@ html.vilda-pro-inactive .main-content > .container { display: none !important; }
 html.vilda-pro-inactive #proGateBanner { display: flex; }
 html.vilda-pro-active   #proGateBanner { display: none; }
 
+#docproVisitActions:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-0-5);
+  margin-bottom: var(--space-1);
+  padding-bottom: var(--space-0-75);
+  border-bottom: var(--border-hairline) solid var(--lg-border);
+  color: var(--text-soft);
+}
+#docproFinishVisit {
+  min-height: 44px;
+  padding: var(--space-0-5) var(--space-1);
+  border: var(--border-hairline) solid var(--primary);
+  border-radius: var(--radius-8);
+  color: var(--primary);
+  background: var(--card-bg);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+#docproFinishVisit:disabled { opacity: .55; cursor: default; }
+#docproFinishFeedback:not(:empty) { flex-basis: 100%; }
+#docproFinishFeedback:empty { display: none; }
+
 /* Styl banera */
 #proGateBanner {
   flex-direction: column;

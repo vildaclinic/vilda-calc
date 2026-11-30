@@ -1,7 +1,5 @@
-/* DocPro presentation follows the explicitly opened encounter in the shell.
- * This adapter changes only control availability: no values, events, clinical
- * calculations, session buffers or patient records are written here.
- */
+/* DocPro follows the explicitly opened encounter. Visit actions are delegated
+ * to the same patient- and visit-scoped writer as the sidebar. */
 (function (w) {
   'use strict';
   const d = w.document;
@@ -106,11 +104,53 @@
     vault.onLock?.(refresh);
     vault.onUnlock?.(refresh);
   }
+  let finishing = false, finishFeedbackVisit = null;
+  function refreshFinish(mode) {
+    const bar = d.getElementById('docproVisitActions');
+    if (!bar) return;
+    const action = mode === 'edit' && w.VildaDataImportExport?.getWorkingVisitFinishAction?.();
+    if (bar.hidden !== !action) bar.hidden = !action;
+    const button = d.getElementById('docproFinishVisit');
+    const feedback = d.getElementById('docproFinishFeedback');
+    if (finishFeedbackVisit && (!action || finishFeedbackVisit.patientId !== action.patientId ||
+        finishFeedbackVisit.visitId !== action.visitId)) {
+      feedback.textContent = '';
+      finishFeedbackVisit = null;
+    }
+    if (!action) return;
+    const disabled = finishing || !!action.reason;
+    if (button.disabled !== disabled) button.disabled = disabled;
+    const title = action.reason || 'Zapisz zmiany i przejdź do podglądu tej wizyty.';
+    if (button.title !== title) button.title = title;
+  }
+  async function finishVisit(event) {
+    if (event.target?.id !== 'docproFinishVisit' || finishing || state().mode !== 'edit') return;
+    const api = w.VildaDataImportExport;
+    const action = api?.getWorkingVisitFinishAction?.();
+    if (!action || action.reason) return;
+    const feedback = d.getElementById('docproFinishFeedback');
+    feedback.textContent = '';
+    finishing = true;
+    refreshFinish('edit');
+    let finished = false;
+    try { finished = await api.finishWorkingVisit(); }
+    catch (_) { /* Report a failed write only while this visit is still open. */ }
+    finally {
+      finishing = false;
+      const current = api.getWorkingVisitFinishAction();
+      if (!finished && current?.visitId === action.visitId && current.patientId === action.patientId) {
+        finishFeedbackVisit = action;
+        feedback.textContent = current.reason || 'Wizyta nadal jest otwarta. Sprawdź stan zapisu przed jej zakończeniem.';
+      }
+      refresh();
+    }
+  }
   function refresh() {
     if (applying) return;
     bindVault();
     readNativeChanges(observer?.takeRecords());
     const next = state();
+    refreshFinish(next.mode);
     // Invocation still validates the current native writer. Repainting every
     // field on each key/click is unnecessary when no native control changed.
     if (!dirty && paintedMode === next.mode && readOnly === next.readOnly) return;
@@ -168,6 +208,7 @@
 
   ['beforeinput', 'input', 'change', 'paste', 'cut', 'drop', 'keydown', 'pointerdown', 'click'].forEach(type =>
     d.addEventListener(type, preventEdit, true));
+  d.addEventListener('click', finishVisit);
   ['DOMContentLoaded', 'vilda:auth-loaded', 'vilda:auth-boot-settled', 'vilda:session-changed',
     'vilda:patient-loaded', 'vilda:user-state-cleared', 'vilda:persist-restored', 'vilda:main-session-restored',
     'vilda:state-restored', 'vilda:docpro-state-ready', 'vilda:dob-restored', 'vilda:home-encounter-changed']

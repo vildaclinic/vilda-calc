@@ -128,7 +128,7 @@ test('A: „Nowy pomiar” po wizycie z punktem z bieżącego pomiaru — w hist
   await ustawPola(page, { age: '13', ageMonths: '7', height: '144.7', weight: '47.2' });
   await expect.poll(() => page.evaluate(() => Number(window.advancedGrowthData && window.advancedGrowthData.growthVelocityGapM)), { timeout: 15000 }).toBe(6);
   const visit = await page.evaluate(id => window.VildaHomeEncounter.state(id).visitId, pid);
-  await page.locator('#vhomeGabinetHeader').getByRole('button', { name: 'Zapisz wizytę', exact: true }).click();
+  await page.locator('#vhomeGabinetHeader').getByRole('button', { name: 'Zakończ wizytę', exact: true }).click();
   await expect.poll(() => historiaZapisu(page, pid).then(h => h.visitId)).toBe(visit);
   await expect.poll(() => historiaZapisu(page, pid).then((h) => h.advanced), { timeout: 15000 }).toEqual(['132m 123.9']);
   expect((await historiaZapisu(page, pid)).punkty).toEqual(['13/1 139.9']);

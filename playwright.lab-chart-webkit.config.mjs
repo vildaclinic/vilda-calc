@@ -46,7 +46,11 @@ export default defineConfig({
     },
     {
       name: 'home-gabinet-webkit',
-      testMatch: /home-(?:gabinet-[a-z-]+|docpro-readonly)\.spec\.mjs$/,
+      testMatch: [
+        /home-(?:gabinet-[a-z-]+|docpro-readonly)\.spec\.mjs$/,
+        '**/standalone-docpro-visit-navigation.spec.mjs',
+        '**/docpro-visit-gh-checkpoint.spec.mjs',
+      ],
       grep: /@gabinet-webkit\b/,
       use: { ...devices['Desktop Safari'], browserName: 'webkit', viewport: { width: 1440, height: 1000 } },
     },

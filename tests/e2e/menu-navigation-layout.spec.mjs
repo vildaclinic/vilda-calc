@@ -244,7 +244,7 @@ async function holdSavedVisit(frame, patientId, savedVisit) {
 }
 
 test('shell: Zapisz zapisuje aktywny DocPro, Karta i Baza zachowują pacjenta, a Notatnik otwiera szablony', async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(180_000);
   const created = await prepare(page, { shell: true });
   const menu = page.locator(DESKTOP);
   await menu.locator('a[href="docpro.html"]').click();
@@ -298,8 +298,13 @@ test('shell: Zapisz zapisuje aktywny DocPro, Karta i Baza zachowują pacjenta, a
     const patient = await window.VildaVault.getPatient(id);
     return { ids: patient.snapshots.map(row => row.snapshotId), weight: Number(patient.snapshots[0].payload.user.weight) };
   }, created.ids.a)).toEqual({ ids: before, weight: 47.2 });
-  // Saving the edited historical visit returns to the saved record on Start.
-  // Open the same warmed DocPro again for the explicit Card-return journey.
+  await expect(page).toHaveURL(/#\/docpro$/);
+  await expect.poll(() => created.frame.evaluate(id => window.VildaHomeEncounter.state(id), created.ids.a))
+    .toMatchObject({ mode: 'edit', busy: false, ...savedVisit });
+  await expect(docpro.locator('#weight')).toBeEditable();
+  await docpro.getByRole('button', {name: 'Zakończ wizytę', exact: true}).click();
+  // Finishing reopens the saved record on Start. Defer a return to DocPro
+  // until the selected visit has finished restoring.
   await expect(page).toHaveURL(/#\/start$/);
   await expect(created.frame.locator('#vhomeGabinetHeader h1')).toContainText('Antoni');
   try {

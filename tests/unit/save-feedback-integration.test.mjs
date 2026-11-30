@@ -184,7 +184,7 @@ describe('main save feeds the approved overlay without changing its public retur
     const save = vi.fn().mockResolvedValue(true);
     env.win.VildaHomeEncounter = { canSave: patientId => active && patientId === id,
       state: () => ({visitId}), save, revisionTarget: () => null, optionalField: () => false };
-    expect(api.getHomeVisitSaveAction()).toMatchObject({label: 'Zapisz wizytę', patientId: id, visitId, reason: null});
+    expect(api.getHomeVisitSaveAction()).toMatchObject({label: 'Zapisz zmiany', patientId: id, visitId, reason: null});
     expect(await env.save()).toBe(true);
     expect(save).toHaveBeenCalledExactlyOnceWith(id);
     expect((await receipt()).saved).toBe(false);

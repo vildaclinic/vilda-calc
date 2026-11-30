@@ -383,6 +383,7 @@ function X(e){e=e||{};var t=typeof e.onProceed=="function"?e.onProceed:function(
     } }, decision);
   } catch (_) { /* A failed interception cannot authorize a destructive replay. */ }
 }function D(e){try{/* P-POWLOKA-OBCY (2026-10-06): dokument nieaktualny (inna ramka powloki wczytala innego pacjenta) nie zapisze juz zmian, a powloka przeladowuje go przy pokazaniu - natywne okno "Opuscic strone?" zatrzymaloby panel na "Ladowanie". Rejestr: docs/clinical/ALGORITHMS.md, P-POWLOKA-OBCY. */var Gq5v=f.VildaPanelPacjent;if(Gq5v&&typeof Gq5v.nieaktualny=="function"&&Gq5v.nieaktualny())return}catch{}try{
+  if(f.VildaHomeGabinet?.takeDocproDeparture?.(e) && !VildaKlirensGuardHasPending()) return;
   var decision=VildaGuardCurrentDecision(),cached=_(),api=f.VildaDataImportExport;
   var pending=!!(api&&typeof api.isSaveUserDataPending==="function"&&api.isSaveUserDataPending());
   var unsaved=decision.ready?k(decision.state):k(cached)||cached==="saving"||pending;

@@ -245,7 +245,7 @@ test('checkbox DS zmienia źródło nowych wizyt i zachowuje źródło zapisanyc
     await frame.locator('#weight').blur();
     await inspectChart(enabled ? 'DS' : 'PALCZEWSKA');
     expect(await frame.evaluate(() => window.VildaCentileLiveData.isCurrent(window.__zemelOldSnapshot))).toBe(false);
-    await header.getByRole('button', { name: 'Zapisz wizytę', exact: true }).click();
+    await header.getByRole('button', { name: 'Zakończ wizytę', exact: true }).click();
     await expect(header.getByRole('button', { name: 'Nowa wizyta', exact: true })).toBeVisible({ timeout: 45_000 });
     const after = await records();
     expect(after).toHaveLength(before.length + 1);

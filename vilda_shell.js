@@ -733,10 +733,19 @@ function Sm_captureVisitWriter(win){
     // Only this pane's committed receipt and unchanged form cover that interval.
     function showSavedHistory(receipt,submitted,savedRow){
       function stillSubmitted(){
-        if(!isCurrent()||receipt?.referenceVerified!==true||receipt.patientId!==id||!status.isSubmittedFormCurrent(submitted))return false;
+        var state=encounter.state(id);
+        if(!isCurrent()||savedRow?.visitId!==visitId||!savedRow.snapshotId||savedRow.snapshotId!==state.snapshotId||
+            savedRow.rev!==state.revision||!status.isSubmittedFormCurrent(submitted))return false;
+        // A prior checkpoint can belong to Start or to the document before F5.
+        // It has no own-save witness in this pane. Require its live clean reference;
+        // the home encounter validates the requested revision against the vault.
+        if(!receipt){
+          var decision=status.getCurrentDecision();
+          return decision.ready&&decision.state==="saved";
+        }
+        if(receipt.referenceVerified!==true||receipt.patientId!==id||receipt.snapshotId!==savedRow.snapshotId)return false;
         var witness=api.getCommittedSaveWitness({patientId:id,snapshotId:receipt.snapshotId,applySequence:api.getApplyLoadedDataSequence()});
-        return witness?.payload?.visit?.visitId===visitId&&savedRow?.visitId===visitId&&
-          savedRow.snapshotId===receipt.snapshotId&&savedRow.rev===encounter.state(id).revision;
+        return witness?.payload?.visit?.visitId===visitId;
       }
       return stillSubmitted()&&Sn_homePatient("card",id,{sourceWindow:win,savedRow:savedRow},stillSubmitted);
     }
@@ -836,7 +845,7 @@ function st(){
     var source=Sm_actionSource(id);
     if(!source){
       var reason=c==="start"||c==="docpro"?"Trwa przygotowywanie formularza.":"Otwórz formularz pacjenta lub DocPro, aby zapisać dane.";
-      if(Sn_hasHomeNavigation()&&id==="saveDataBtnSidebar"&&c!=="start")reason="Zapis wizyty jest dostępny w Gabinecie.";
+      if(Sn_hasHomeNavigation()&&id==="saveDataBtnSidebar"&&c!=="start"&&c!=="docpro")reason="Aby zapisać zmiany, wróć do otwartej wizyty w Karcie pacjenta lub DocPro.";
       button.setAttribute("aria-disabled","true");button.removeAttribute("disabled");
       button.setAttribute("data-tip",reason);button.setAttribute("title",reason);
       return;
@@ -1259,6 +1268,43 @@ function Sn_initialPaneSrc(route){
     return url.pathname+url.search+url.hash;
   }catch{return normal}
 }
+// A standalone chart replaces its entry with Start. Only after the same
+// encrypted visit is restored do we push DocPro, so Back stays in this shell.
+function Sn_continueStandaloneVisit(reservation){
+  const transport=a.VildaUiIntents,kind="docpro-visit",raw=transport?.peek(kind);
+  if(!raw||a.sessionStorage.getItem(transport.reservationKey(kind))!==reservation)return;
+  // A cold start unlocks the vault and restores the clinical form before it can
+  // recover the visit. Mobile WebKit can take over a minute on this path.
+  const entry=a.history.state?.shellNavId,deadline=Date.now()+90_000;
+  const current=()=>c==="start"&&W()==="start"&&a.history.state?.shellNavId===entry&&
+    a.sessionStorage.getItem(transport.reservationKey(kind))===reservation;
+  let ticket;
+  function notice(){
+    ticket?.discardExact();
+    Sn_homeNotice("Nie udało się otworzyć DocPro dla tej wizyty. Sprawdź stan Karty pacjenta.");
+  }
+  async function resume(){
+    if(!current())return;
+    const win=Gp_w("start"),home=win?.VildaHomeGabinet;
+    if(Date.now()>=deadline){notice();return}
+    if(!win?.VildaAuthUI?.isBootReady()||!win.VildaVault?.isUnlocked()||!home?.isAvailable()||
+        win.VildaDataImportExport?.isMainSessionRestorePending()||win.__vildaPersistRestoring){
+      a.setTimeout(resume,C);return;
+    }
+    try{
+      ticket??=await win.VildaUiIntents.open(kind,raw,current);
+      if(!current())return;
+      if(!ticket?.current()||Ss_patientId()!==ticket.value.patientId){notice();return}
+      const visit=ticket.value,encounter=win.VildaHomeEncounter;
+      if(visit.mode!=="browse"&&!encounter?.canSave(visit.patientId)){
+        a.setTimeout(resume,C);return;
+      }
+      if(!await home.restoreDocproSource(visit,()=>current()&&ticket.current())||!current()){if(current())notice();return}
+      if(ticket.consumeExact())P("docpro",true);
+    }catch{if(current())notice()}
+  }
+  void resume();
+}
 function Sn_hasHomeNavigation(){
   if(a.__VILDA_HOME_GABINET_PREVIEW__!==true)return false;
   try{return !!(a.VildaProAccess?.hasAccess()||Gp_w("start")?.VildaHomeGabinet?.isAvailable?.())}catch{return false}
@@ -1560,11 +1606,13 @@ function Wt(t){
   }
   P(n,true,r.getAttribute("href"),null,{focusPane:drawer&&wasOpen});
 }function pt(){o.documentElement.classList.add("vilda-shell-host");if(a.__VILDA_HOME_GABINET_PREVIEW__===true)o.documentElement.classList.add("vilda-gabinet-shell");try{a.history&&"scrollRestoration"in a.history&&(a.history.scrollRestoration="manual")}catch{}J(),o.addEventListener("scroll",function(){j(80)},{passive:!0,capture:!0}),a.addEventListener("pageshow",function(){j(40)});try{o.body&&o.body.classList.remove("js-loading")}catch{}Rt();var t=/^#\//.test(String(a.location.hash||"")),e=t?W():"start";
+var continuingDocpro=/^#\/start\/continue-docpro\/([a-f0-9-]{32,36})$/.exec(a.location.hash);
+if(continuingDocpro){t=false;e="start"}
 if(a.VildaHomeLegacyClinical?.blocked(e,null)){
   e="start";t=false;
   a.setTimeout(function(){a.VildaHomeLegacyClinical.explain()},0);
 }
-if(!t)try{a.history.replaceState({shellView:e},"","#/"+e)}catch{}w(e),Sn_setTarget(e,Sn_entryState(e)),v();Sl_noteMode();Sl_watchGeometry();o.addEventListener("vilda:phone-layout-changed",Sl_phoneLayout);a.addEventListener("pointerdown",Sn_cancelPaneFocus,!0),a.addEventListener("keydown",Sn_cancelPaneFocus,!0),o.addEventListener("click",Wt,!0),a.addEventListener("popstate",Sn_historyEvent),a.addEventListener("hashchange",function(){var i=String(a.location.hash||"").match(/^#\/([a-z]+)/);i&&Object.prototype.hasOwnProperty.call(d,i[1])&&Sn_historyEvent()}),a.addEventListener("vilda:ga-ready",function(){c&&ot(c)});try{typeof a.Proxy=="function"&&!a.VildaSaveStatusIndicator&&(a.VildaSaveStatusIndicator=new a.Proxy({},{get:function(i,u){var s=Dt();if(s!=null){var f=s[u];return typeof f=="function"?f.bind(s):f}if(u==="getState")return function(){return"hidden"}}}))}catch{}a.addEventListener("resize",Sl_resize),a.addEventListener("resize",Mz),a.addEventListener("orientationchange",Sl_orientation),a.visualViewport&&a.visualViewport.addEventListener&&a.visualViewport.addEventListener("resize",Sl_viewportResize),a.addEventListener("pageshow",function(){v(),c&&w(c)}),o.addEventListener("visibilitychange",function(){o.hidden||(v(),Y(),ft(),Pl_schedule())}),a.addEventListener("storage",function(i){try{if(i&&(i.key==="vildaCurrentPatientId"||i.key==="vilda:sharedLoadSeq"))Sm_dirty();if(!i||i.key!=="vilda:sharedLoadSeq")return;var u=String(i.newValue||""),s=u.lastIndexOf(":");if(s<=0)return;var f=u.slice(0,s),h="";try{var L=a.VildaPersistence;L&&typeof L.getTabId=="function"&&(h=L.getTabId()),!h&&a.sessionStorage&&(h=a.sessionStorage.getItem("vildaTabIdV1")||"")}catch{h=""}if(!h||f!==h)return;It()}catch{}});var r=0,n=a.setInterval(function(){et(c),Sl_watchGeometry(),v(),r+=1,r>12&&a.clearInterval(n)},150)}o.readyState==="loading"?o.addEventListener("DOMContentLoaded",pt):pt();function Ft(fallback){
+if(!t)try{a.history.replaceState({shellView:e},"","#/"+e)}catch{}w(e),Sn_setTarget(e,Sn_entryState(e)),v();if(continuingDocpro)Sn_continueStandaloneVisit(continuingDocpro[1]);Sl_noteMode();Sl_watchGeometry();o.addEventListener("vilda:phone-layout-changed",Sl_phoneLayout);a.addEventListener("pointerdown",Sn_cancelPaneFocus,!0),a.addEventListener("keydown",Sn_cancelPaneFocus,!0),o.addEventListener("click",Wt,!0),a.addEventListener("popstate",Sn_historyEvent),a.addEventListener("hashchange",function(){var i=String(a.location.hash||"").match(/^#\/([a-z]+)/);i&&Object.prototype.hasOwnProperty.call(d,i[1])&&Sn_historyEvent()}),a.addEventListener("vilda:ga-ready",function(){c&&ot(c)});try{typeof a.Proxy=="function"&&!a.VildaSaveStatusIndicator&&(a.VildaSaveStatusIndicator=new a.Proxy({},{get:function(i,u){var s=Dt();if(s!=null){var f=s[u];return typeof f=="function"?f.bind(s):f}if(u==="getState")return function(){return"hidden"}}}))}catch{}a.addEventListener("resize",Sl_resize),a.addEventListener("resize",Mz),a.addEventListener("orientationchange",Sl_orientation),a.visualViewport&&a.visualViewport.addEventListener&&a.visualViewport.addEventListener("resize",Sl_viewportResize),a.addEventListener("pageshow",function(){v(),c&&w(c)}),o.addEventListener("visibilitychange",function(){o.hidden||(v(),Y(),ft(),Pl_schedule())}),a.addEventListener("storage",function(i){try{if(i&&(i.key==="vildaCurrentPatientId"||i.key==="vilda:sharedLoadSeq"))Sm_dirty();if(!i||i.key!=="vilda:sharedLoadSeq")return;var u=String(i.newValue||""),s=u.lastIndexOf(":");if(s<=0)return;var f=u.slice(0,s),h="";try{var L=a.VildaPersistence;L&&typeof L.getTabId=="function"&&(h=L.getTabId()),!h&&a.sessionStorage&&(h=a.sessionStorage.getItem("vildaTabIdV1")||"")}catch{h=""}if(!h||f!==h)return;It()}catch{}});var r=0,n=a.setInterval(function(){et(c),Sl_watchGeometry(),v(),r+=1,r>12&&a.clearInterval(n)},150)}o.readyState==="loading"?o.addEventListener("DOMContentLoaded",pt):pt();function Ft(fallback){
   var route=Ut(),wasHome=!!Sn_homeReturn;
   b=null;Sn_homeReturn=null;Sn_forgetDirectory();
   if(route&&route!=="start"&&Object.hasOwn(d,route)){P(route,!wasHome);return true}

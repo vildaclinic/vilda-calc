@@ -371,6 +371,34 @@ describe('first visit allocated while the unsaved-changes decision is open', () 
     vi.advanceTimersByTime(700); value.visit = nowaWizyta('fictional-current-patient'); h.setForm(value);
     expect(h.api.isCurrentDecision(decision.scope)).toBe(false);
   });
+  it('compares dose number, indication and drug with the selected visit even if the old tab reference omitted its calculator settings', () => {
+    const visit = nowaWizyta('fictional-current-patient');
+    const therapyPoint = {id: 'fictional-point', type: 'continue', dosePerKg: 0.4};
+    const initial = {...patient(), visit, bisphosTherapyPoints: [therapyPoint]};
+    const h = environment({loaded: true, initial});
+    let baseline = null;
+    h.win.VildaHomeEncounter = {getVisitBisphosBaseline: (pid, vid) =>
+      pid === visit.patientId && vid === visit.visitId ? baseline : undefined};
+    const defaults = {indication: 'oi', drug: null, doseNumber: 'first'};
+    const chosen = {indication: 'osteoporoza', drug: 'zomikos', doseNumber: 'maintenance'};
+    h.setForm({...initial, bisphos: defaults});
+    expect(h.api.getCurrentDecision().state).toBe('saved');
+    for (const key of Object.keys(chosen)) {
+      h.setForm({...initial, bisphos: {...defaults, [key]: chosen[key]}});
+      expect(h.api.getCurrentDecision().state, key).toBe('dirty');
+    }
+    h.setForm({...initial, bisphos: chosen});
+    const pending = h.api.getCurrentDecision();
+    baseline = {...chosen};
+    expect(h.api.getCurrentDecision().state).toBe('saved');
+    expect(h.api.isSubmittedFormCurrent(pending.scope)).toBe(true);
+    h.setForm({...initial, bisphos: {...chosen, doseNumber: 'subsequent'}});
+    expect(h.api.isSubmittedFormCurrent(pending.scope)).toBe(false);
+    h.setForm({...initial, bisphos: defaults});
+    expect(h.api.getCurrentDecision().state).toBe('dirty');
+    h.setForm({...initial, bisphos: chosen, bisphosTherapyPoints: [{...therapyPoint, dosePerKg: 0.5}]});
+    expect(h.api.getCurrentDecision().state).toBe('dirty');
+  });
   it('a new patient form accepts its own first visit (no patient id yet)', () => {
     const h = environment(); h.setForm(patient());
     const decision = h.api.getCurrentDecision(); expect(decision).toMatchObject({ ready: true, state: 'new_patient' });

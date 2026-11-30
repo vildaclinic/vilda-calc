@@ -58,13 +58,13 @@ describe('independent visit UI resources in one verified transport', () => {
     const w = worker({ scope }); await w.installUI();
     expect(w.api.VISIT_UI_PRECACHE_PACK).toEqual(config);
     expect(urls).toHaveLength(57);
-    expect(urls).toContain('/vilda_docpro_visit_guard.js?v=3');
+    expect(urls).toContain('/vilda_docpro_visit_guard.js?v=4');
     expect(urls).toContain('/vilda_home_gabinet.css?v=17');
     expect(urls).toContain('/vilda_home_gabinet_start.css?v=12');
     expect(urls).toContain('/vilda_home_gabinet_quick.js?v=1');
     expect(urls).toContain('/vilda_home_gabinet_start.js?v=11');
-    expect(urls).toContain('/vilda_home_encounter.js?v=13');
-    expect(urls).toContain('/vilda_home_gabinet.js?v=29');
+    expect(urls).toContain('/vilda_home_encounter.js?v=14');
+    expect(urls).toContain('/vilda_home_gabinet.js?v=30');
     expect(urls).toContain('/vilda_home_visit_scene.css?v=3');
     expect(urls).toContain('/vilda_home_visit_detail.css?v=2');
     expect(urls).toContain('/vilda_home_visit_projection.js?v=3');
@@ -75,7 +75,7 @@ describe('independent visit UI resources in one verified transport', () => {
     expect(urls).toContain('/vilda_home_comparison_clinical.js?v=5');
     expect(urls).toContain('/vilda_home_visit_comparison.js?v=6');
     expect(urls).toContain('/vilda_home_visit_comparison.css?v=5');
-    expect(urls).toContain('/vilda_ui_intents.js?v=3');
+    expect(urls).toContain('/vilda_ui_intents.js?v=4');
     expect(urls).toContain('/vilda_home_perinatal.js?v=3');
     expect(urls).toContain('/vilda_home_growth.js?v=12');
     expect(urls).toContain('/vilda_sga_birth_results.css?v=1');

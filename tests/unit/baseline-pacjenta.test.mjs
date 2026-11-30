@@ -98,6 +98,32 @@ describe('Linia bazowa podąża za rekordem', () => {
     expect(s.win.flushe).toBe(0);
   });
 
+  it.each([['edit', '2026-06-17'], ['new', '2026-10-16']])('DocPro zachowuje pomiar własnej otwartej wizyty (%s)', async (mode, date) => {
+    const saved = {name: 'Fikcyjna Ola', user: {weight: 47}, visit: {visitId: 'poranna', clinicalDateISO: date}};
+    const latest = {name: 'Fikcyjna Ola', user: {weight: 58}, visit: {visitId: 'popoludniowa', clinicalDateISO: '2026-10-16'}};
+    const s = srodowisko({pid: 'p1', baza: saved, rekordy: {p1: REKORD(latest)}});
+    s.win.__VILDA_HOME_GABINET_PREVIEW__ = true;
+    s.win.frameElement = {title: 'DocPro'};
+    s.win.parent = {VildaShell: {captureHomeVisitWriter: () => ({encounter: {
+      state: () => ({mode, visitId: 'poranna', snapshotId: 's1', revision: 1}),
+    }})}};
+    expect(await s.win.VildaBaselinePacjenta.refreshFromHead('p1', {isUpdate: true})).toBe(false);
+    expect(s.win.lastLoadedData).toBe(saved);
+    expect(s.win.flushe).toBe(0);
+  });
+
+  it('potwierdzenie własnej rewizji i podgląd starszej wizyty nie wczytują nowszej do formularza', async () => {
+    const corrected = {name: 'Fikcyjna Ola', user: {weight: 47}, visit: {visitId: 'poranna'}};
+    const latest = {name: 'Fikcyjna Ola', user: {weight: 58}, visit: {visitId: 'popoludniowa'}};
+    const s = srodowisko({pid: 'p1', baza: corrected, rekordy: {p1: REKORD(latest)}});
+    expect(await s.win.VildaBaselinePacjenta.refreshFromHead('p1', {isUpdate: true, snapshotId: 's1', visitRevision: 1})).toBe(false);
+    s.win.__VILDA_HOME_GABINET_PREVIEW__ = true;
+    s.win.VildaHomeEncounter = {state: () => ({mode: 'browse', snapshotId: 's1', revision: 1})};
+    expect(await s.win.VildaBaselinePacjenta.refreshFromHead('p1', {isUpdate: true})).toBe(false);
+    expect(s.win.lastLoadedData).toBe(corrected);
+    expect(s.win.flushe).toBe(0);
+  });
+
   it('nie reaguje na zmianę INNEGO pacjenta niż wczytany', async () => {
     const s = srodowisko({ pid: 'p1', baza: { name: 'A' }, rekordy: { p2: REKORD({ name: 'B', user: { dobISO: '2020-01-01' } }) } });
     await s.powiadom({ patientId: 'p2', snapshotId: 's2', isUpdate: true });

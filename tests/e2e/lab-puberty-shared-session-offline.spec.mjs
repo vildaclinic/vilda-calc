@@ -130,7 +130,7 @@ async function offlineLabVisit(browser, previous) {
       }), ids.a);
       expect(resumed.available).toBe(true);
       expect(resumed.encounter).toMatchObject({ mode: 'new', visitId, snapshotId: null, revision: null });
-      await restored.locator('#vhomeGabinetHeader').getByRole('button', { name: 'Zapisz wizytę', exact: true }).click();
+      await restored.locator('#vhomeGabinetHeader').getByRole('button', { name: 'Zakończ wizytę', exact: true }).click();
     } else {
       await clickSave(page);
     }
