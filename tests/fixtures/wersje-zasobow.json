@@ -732,8 +732,8 @@
   "sha256": "e4858029b2edec7d28658533f7a2ddb38dabb66d593a32781eb84747cdff347a"
  },
  "custom-fixes.js": {
-  "v": 88,
-  "sha256": "2e0ebca26851941b326eda873fc2f9c60dd940954f1e3fa1b759cd64b67e3634"
+  "v": 89,
+  "sha256": "609b264a0b19f1c9bd56b90a4aeaadd3813f3f2efe4491324b39b6f78b694df4"
  },
  "docpro_state_persist.js": {
   "v": 10,
@@ -1293,7 +1293,7 @@
  },
  "vilda_chrome.js": {
   "v": 351,
-  "sha256": "91b7d654fa27901ee2a8edb9091a64e07a05186ebeccce8420d9a30e89abaacb"
+  "sha256": "480fcb3a96254b8fffb23660d171a0f5f7437525209cd5c8974bee5fe773c93e"
  },
  "vilda_clinical_crypto.js": {
   "v": 2,
@@ -1317,7 +1317,7 @@
  },
  "vilda_data_import_export.js": {
   "v": 131,
-  "sha256": "23eca265bb659e4e42d264cf27a9ea909e5f76169e6dc09b9f1a2ccc726c56bc"
+  "sha256": "707a24da2cc8dcf99cc9f49a49212934152d54698831f85e2f82ff644dd2a383"
  },
  "vilda_data_safety_explainer.js": {
   "v": 5,
@@ -1676,8 +1676,8 @@
   "sha256": "b78644994c89cc9dca102b43ef1cc5b9ccd98ae26190e1b46c0893200d504f66"
  },
  "vilda_home_tools.js": {
-  "v": 9,
-  "sha256": "20a12e1348c0c623da5297f528a103b80f1691bce74277b4cabe33135da7cfea"
+  "v": 10,
+  "sha256": "0df6e0bbf20ba511d2e88e44fcac932317975fc22c32c1a9fad4ca4d2cccdfeb"
  },
  "vilda_home_tools_anthropometry.js": {
   "v": 3,

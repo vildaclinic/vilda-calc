@@ -2223,6 +2223,7 @@ const CORE_SHELL_URLS = [
   '/vilda_home_tools.js?v=7',
   '/vilda_home_tools.js?v=8',
   '/vilda_home_tools.js?v=9',
+  '/vilda_home_tools.js?v=10',
   '/vilda_home_tools_vitals.js?v=1',
   '/vilda_home_tools_vitals.js?v=2',
   '/vilda_home_tools_vitals.js?v=3',
@@ -4594,6 +4595,7 @@ const OPTIONAL_ASSETS = [
   '/custom-fixes.js?v=86',
   '/custom-fixes.js?v=87',
   '/custom-fixes.js?v=88',
+  '/custom-fixes.js?v=89',
   '/reposition.js?v=7',
   '/vilda_klawiatura.js?v=1',
   '/vilda_klawiatura.js?v=2',
@@ -7570,8 +7572,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-e2dcffd3c67a.json",
-  "sha256": "e2dcffd3c67a74bea25fc6c2d69498964cd4b407fb23ad099e7d5e5039ed3b6f",
+  "url": "/runtime/visit-ui-precache/precache-ac01df35484d.json",
+  "sha256": "ac01df35484df58fc396f7570c0e613178b75d2c31990cf736e5a28a86d0e4a8",
   "files": [
     {
       "url": "/vilda_ui_intents.js?v=3",
@@ -7630,8 +7632,8 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
       "sha256": "b78644994c89cc9dca102b43ef1cc5b9ccd98ae26190e1b46c0893200d504f66"
     },
     {
-      "url": "/vilda_home_tools.js?v=9",
-      "sha256": "20a12e1348c0c623da5297f528a103b80f1691bce74277b4cabe33135da7cfea"
+      "url": "/vilda_home_tools.js?v=10",
+      "sha256": "0df6e0bbf20ba511d2e88e44fcac932317975fc22c32c1a9fad4ca4d2cccdfeb"
     },
     {
       "url": "/vilda_home_tools_vitals.js?v=3",
