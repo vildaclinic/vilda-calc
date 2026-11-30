@@ -609,6 +609,26 @@
     return el ? el.value : '';
   }
 
+  // A cold Klirens pane restores the shared visit without loading a second
+  // patient chart. Only its own visit can supply an explicit measurement date.
+  function pomiarSesjiKlirensu() {
+    if (!pole('clcrForm') || pole('dobInput')) return null;
+    try {
+      var id = w.sessionStorage.getItem('vildaCurrentPatientId');
+      var panel = w.VildaPanelPacjent, vault = w.VildaVault;
+      if (!id || !vault?.isUnlocked() || !vault.getCurrentUser()?.userId ||
+          panel?.wlasciciel() !== id || panel.nieaktualny()) return null;
+      var visit = w.VildaVisitContext?.capture(null, {patientId: id, readOnly: true});
+      if (!visit?.visitId || visit.patientId !== id) return null;
+      var zapis = w.VildaPersistence?.readMainSession();
+      if (zapis?.visit?.visitId !== visit.visitId || zapis.visit.patientId !== id ||
+          !/^\d{4}-\d{2}-\d{2}$/.test(zapis.user?.measuredAtISO || '')) return null;
+      // The save timestamp cannot date a measurement. The caller checks the
+      // actual calendar day and the current height and weight before reuse.
+      return {user: zapis.user};
+    } catch (_) { return null; }
+  }
+
   /* Data pomiaru do zapisu (`user.measuredAtISO`) albo null — TYLKO gdy jest pewna:
      • odtworzona, niezmieniona wizyta: data pomiaru z rekordu, a gdy jej nie ma, dzień zapisu
        (`timestampISO`), jeśli data urodzenia go potwierdza (doba daje dokładnie zapisany wiek).
@@ -631,7 +651,7 @@
       if (!ageFromDobISO(readISO(), dzis)) return null;
       return doISO(dzis.getFullYear(), dzis.getMonth() + 1, dzis.getDate());
     }
-    var rekord = trybPomiaru() ? rekordWczytany() : null;
+    var rekord = trybPomiaru() ? rekordWczytany() || pomiarSesjiKlirensu() : null;
     if (rekord && pomiarNiezmieniony(rekord)) {
       var zrodlo = zrodloDobyPomiaru(rekord);
       if (!zrodlo || zrodlo.doba.getTime() > dzis.getTime()) return null;

@@ -230,7 +230,7 @@ async function finishPaintObservation(page, title, patientId) {
 }
 
 async function savedMenuFixture(page, { coldDestination = false, editSavedVisit = true, archivedVisit = false } = {}) {
-  const fixture = await createFictionalVault(page, { shell: true });
+  const fixture = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true });
   // The physician acknowledges DocPro once, then returns through the Start
   // menu so the shell finishes its normal navigation before opening the chart.
   await navigateMenu(page, 'docpro.html');
