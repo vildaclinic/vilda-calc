@@ -56,7 +56,7 @@ Przejście z Analizy do DocPro i powrót zachowują szkic. W kalkulatorze leczen
 
 Przejście do Lab zachowuje szkic. Zatwierdzenie pierwszego wyniku przypisanego do nowej wizyty może ją utrwalić także wtedy, gdy lekarz nie wprowadził pomiarów.
 
-Przejście do Gabinetu zachowuje kontekst pracy. „Zamknij kartę pacjenta” odłącza pacjenta. Przy niezapisanej zmianie lekarz może wrócić do wizyty, zapisać ją i zamknąć kartę albo wyraźnie odrzucić niezapisane zmiany. Zapisane wizyty, wyniki i notatki pozostają w kartotece.
+Przejście do Gabinetu zachowuje kontekst pracy. „Zamknij kartę pacjenta” odłącza pacjenta. W nagłówku karty jest to ciche działanie „Zamknij kartę” obok „Opcje”, a na telefonie ostatnia pozycja menu „Opcje”. Przy niezapisanej zmianie lekarz może wrócić do wizyty, zapisać ją i zamknąć kartę albo wyraźnie odrzucić niezapisane zmiany. Zapisane wizyty, wyniki i notatki pozostają w kartotece.
 
 W Karcie pacjenta ponowne wybranie „Wczytaj tego pacjenta” sprawdza aktualnie wpisane dane. Przy niezapisanych zmianach lekarz może je zapisać, odrzucić albo anulować wczytywanie. Przy czystym formularzu wystarczy potwierdzić „Wczytaj ponownie”.
 

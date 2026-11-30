@@ -697,7 +697,8 @@ function Cm_clearCurrent(opener,patientOnly){
       }
     }finally{Cm_refreshClear()}
     if(!proceed&&current&&!keepFormFocus){
-      var cardButton=context.card&&context.doc.querySelector("#vhomeGabinetHeader [data-close-patient]");
+      // On a phone the card's close action sits in Options: return to whichever is visible.
+      var cardButton=context.card&&Array.prototype.find.call(context.doc.querySelectorAll("#vhomeGabinetHeader [data-close-patient], #vhomeGabinetHeader [data-visit-actions]"),Cm_visible);
       Cm_focus(Cm_visible(opener)?opener:cardButton||context.button);
     }
   }
