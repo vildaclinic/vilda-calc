@@ -1,5 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { prepareDobRestoreGate } from '../support/dob-restore-gate.mjs';
+import { odrzucZgodeAnalityki } from '../support/atrapa-synchronizacji.mjs';
 
 // P-ODTWORZ-WIEK (zgłoszenie właściciela 2026-10-08). Pacjent z datą urodzenia zapisany w wieku
 // 16 lat 10 mies. i wczytany miesiąc później przez „Odtwórz zapis": formularz główny pokazywał
@@ -431,6 +432,7 @@ test('powłoka: „Odtwórz zapis" na Start i przejście na DocPro — DocPro te
   await start.evaluate(() => window.clearAllData());
 
   start = await zalogujPoSkokuZegara(page);
+  await odrzucZgodeAnalityki(page);
   await wczytaj(start, pid, 'odtworz');
   await expect.poll(() => start.evaluate(() => [document.getElementById('age').value, document.getElementById('ageMonths').value])).toEqual(['16', '10']);
 
@@ -821,6 +823,7 @@ test('P-ODTWORZ-WIEK-3: powłoka — poprawka w Karcie na Start dochodzi do DocP
   await start.evaluate(() => window.clearAllData());
 
   start = await zalogujPoSkokuZegara(page);
+  await odrzucZgodeAnalityki(page);
   await wczytaj(start, pid, 'odtworz');
   // DocPro otwarty przed poprawką i widoczny dłużej niż ok. 3,2 s — wtedy custom-fixes.js rozsyła
   // jego pola i własne lustro DocPro trzyma stare wartości. Dopiero w takim tempie (realnym dla
@@ -910,6 +913,7 @@ test('P-ODTWORZ-WIEK-4: powłoka — poprawka w Karcie na Start, DocPro nieodwie
   await start.evaluate(() => window.clearAllData());
 
   start = await zalogujPoSkokuZegara(page);
+  await odrzucZgodeAnalityki(page);
   await wczytaj(start, pid, 'odtworz');
   // DocPro otwarty na chwilę (jego ramka zostaje w tle ze swoją bazą), potem powrót na Start.
   await page.evaluate(() => window.VildaShell.navigate('docpro'));
@@ -928,9 +932,10 @@ test('P-ODTWORZ-WIEK-4: powłoka — poprawka w Karcie na Start, DocPro nieodwie
   await okno.getByRole('textbox', { name: '60', exact: true }).fill('60');
   await okno.getByRole('button', { name: 'Zapisz korektę' }).click();
   await expect(okno).toHaveCount(0, { timeout: 15000 });
-  await page.waitForTimeout(3000);
 
   // Ukryty DocPro: nowa baza i wiek pomiaru (dotąd 172,5 przy starej bazie → 16/11 i dzisiejsza data).
+  // Lustro wzrostu może wyprzedzić odszyfrowanie poprawionej migawki przez ukrytą ramkę.
+  await docpro.waitForFunction(() => window.lastLoadedData?.user?.height === 172.5 && !window.VildaDobAge.restorePending());
   expect(await docpro.evaluate(() => [
     document.getElementById('height').value, document.getElementById('ageMonths').value,
     window.lastLoadedData && window.lastLoadedData.user && window.lastLoadedData.user.height, window.collectUserData().user.measuredAtISO,
@@ -946,7 +951,7 @@ test('P-ODTWORZ-WIEK-4: powłoka — poprawka w Karcie na Start, DocPro nieodwie
   expect(await start.evaluate(() => document.getElementById('dobNote').textContent)).toContain('Pomiar z 17-06-2026');
   // Pola mogą być już odtworzone, gdy końcowy etap przywracania nadal trwa.
   // Zapis uruchamiamy po tej samej publicznej bramce, której używa aplikacja.
-  await expect.poll(() => start.evaluate(() => window.VildaDataImportExport.getSaveReadiness().ready)).toBe(true);
+  await start.waitForFunction(() => window.VildaDataImportExport.getSaveReadiness().ready);
   expect(await start.evaluate(async () => Boolean(await window.saveUserData()))).toBe(true);
   await page.waitForTimeout(1500);
   expect(await start.evaluate(async (id) => { const u = (await window.VildaVault.getPatient(id)).snapshots[0].payload.user; return [u.height, u.age, u.ageMonths, u.measuredAtISO]; }, pid),

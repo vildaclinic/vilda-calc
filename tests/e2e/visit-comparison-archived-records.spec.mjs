@@ -145,6 +145,46 @@ for (const { label, width, touch } of [
   });
 }
 
+test('korekta dawnego wpisu pozostaje przy wybranej migawce i odróżnia datę zapisu od daty wizyty', async ({page}) => {
+  test.setTimeout(120_000);
+  const { frame, patientId, octoberVisitId } = await createVisitHistory(page);
+  const rows = () => frame.evaluate(id => VildaVault.getPatientVisits(id), patientId);
+  const before = await rows();
+  const target = before.find(row => row.visitId === octoberVisitId);
+  await choosePatient(frame, 'Kalina');
+  const header = frame.locator('#vhomeGabinetHeader');
+  await header.getByRole('tab', {name:'Historia wizyt'}).click();
+  const history = frame.locator('#vhomeVisitHistory');
+  await history.getByRole('button', {name:'Lista', exact:true}).click();
+  await history.locator('.vhs-list button[data-visit-id="' + octoberVisitId + '"]').click();
+  const sheet = frame.locator('#vhomeVisitDetail');
+  await expect(sheet.getByRole('heading', {name:'Zapis z 15.10.2026', exact:true})).toBeVisible();
+  await sheet.getByRole('button', {name:'Edytuj wizytę'}).click();
+  await header.getByRole('tab', {name:'Analiza', exact:true}).click();
+  const weight = frame.locator('#weight');
+  await expect(weight).toHaveValue('45.5');
+  await weight.fill('45.8');
+  await Promise.all([
+    expect(frame.locator('#vildaDymek')).toContainText('Zapisano korektę zapisu z 15.10.2026 (data wizyty nieustalona)', { timeout: 30_000 }),
+    header.getByRole('button', {name:'Zapisz zmiany'}).click(),
+  ]);
+  await frame.waitForFunction(({id, visitId, snapshotId, revision}) => {
+    const restored = VildaHomeEncounter.state(id);
+    return !restored.busy && restored.mode === 'browse' && restored.visitId === visitId &&
+      restored.snapshotId === snapshotId && restored.revision === revision;
+  }, {id:patientId, visitId:octoberVisitId, snapshotId:target.snapshotId, revision:target.rev + 1});
+  await expect(header.getByText('Tylko odczyt', {exact:true})).toBeVisible();
+  await expect(header.locator('.gb-visit-context [data-state-label]')).toHaveText('Zapis z');
+  await expect(header.locator('.gb-visit-context time')).toHaveAttribute('datetime', '2026-10-15');
+  await expect(weight).toHaveValue('45.8');
+  await expect(weight).not.toBeEditable();
+  const after = await rows();
+  expect(after.filter(row => row.visitId !== target.visitId)).toEqual(before.filter(row => row.visitId !== target.visitId));
+  expect(after.find(row => row.visitId === target.visitId)).toMatchObject({snapshotId:target.snapshotId,
+    rev:target.rev + 1, savedAtISO:target.savedAtISO, dateSource:'savedAt', origin:'legacy-inferred',
+    payload:{user:{weight:45.8}}});
+});
+
 test('zamyka nieaktualne porównanie po korekcie i usunięciu wybranego zapisu w drugiej karcie', async ({ page, context }) => {
   test.setTimeout(120_000);
   await context.route(url => url.hostname !== '127.0.0.1' && !['data:', 'blob:'].includes(url.protocol), route => route.abort());

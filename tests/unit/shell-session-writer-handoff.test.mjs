@@ -54,20 +54,51 @@ describe('shell authorizes the actual restored document on handoff', () => {
     expect(p.shell.captureDocumentationBinding(lab, patientId)?.blocked).toBe(true);
   });
 
-  it.each([true, false])('keeps Start active until the first lab visit snapshot is confirmed (%s)', async confirmed => {
+  it.each(['patient', 'visit'])('refuses to attach a pending laboratory order to a different %s after reload', async difference => {
+    const patientId = 'fikcyjna-karta', visitId = 'fikcyjna-wizyta';
+    const vault = {isUnlocked: () => true, getCurrentUser: () => ({userId:'fikcyjne-konto'}),
+      captureSyncOperationSession: () => 1, assertSyncOperationSession: () => {}};
+    const p = powloka(null, win => {
+      win.__VILDA_HOME_GABINET_PREVIEW__ = true;
+      win.sessionStorage = {getItem:key => key === 'vildaCurrentPatientId' ? patientId : null};
+      win.VildaVault = vault;
+    });
+    p.shell.navigate('start');
+    const start = p.load('start'), home = start.contentWindow;
+    start.isConnected = true; home.VildaVault = vault;
+    home.VildaHomeGabinet = {captureDocumentationBinding: () => null};
+    p.shell.navigate('lab');
+    const lab = p.load('lab').contentWindow;
+    lab.VildaVault = vault;
+    expect(p.shell.captureDocumentationBinding(lab, patientId)).toBeNull();
+    const ensureRecorded = vi.fn();
+    home.VildaHomeEncounter = {canSave: () => true,
+      captureDocumentationBinding: () => ({visitContext:{visitId:difference === 'visit' ? 'inna-wizyta' : visitId},
+        isCurrent:() => true, ensureRecorded})};
+    const ticket = {current: () => true,
+      value:{patientId:difference === 'patient' ? 'inna-karta' : patientId, visitId}};
+    p.win.VildaUiIntents = {peek:() => 'zaszyfrowany-zamiar', open:async () => ticket};
+    const pending = p.shell.captureDocumentationBinding(lab, patientId);
+    expect(pending).toBeTruthy();
+    expect(pending.isCurrent()).toBe(true);
+    expect(await pending.ensureRecorded()).toBe(false);
+    expect(ensureRecorded).not.toHaveBeenCalled();
+  });
+
+  it.each([true, false])('captures the active draft before lab navigation without committing a visit (%s)', ready => {
     const p = powloka();
     p.shell.navigate('start');
     const frame = p.load('start'), home = frame.contentWindow;
-    let finish;
-    const pending = new Promise(resolve => { finish = resolve; });
+    const prepareLabEntry = vi.fn(source => {
+      expect(source).toBe(home);
+      expect(p.shell.captureSessionWriter(home)).toBeTruthy();
+      return ready;
+    });
     home.__VILDA_HOME_GABINET_PREVIEW__ = true;
-    home.VildaHomeGabinet = {prepareLabEntry: vi.fn().mockReturnValueOnce(pending).mockReturnValue(null)};
+    home.VildaHomeGabinet = {prepareLabEntry};
     p.shell.navigate('lab', true);
-    expect(p.shell.getCurrentRoute()).toBe('start');
-    expect(p.shell.captureSessionWriter(home)).toBeTruthy();
-    finish(confirmed);
-    await pending;
-    await vi.waitFor(() => expect(p.shell.getCurrentRoute()).toBe(confirmed ? 'lab' : 'start'));
+    expect(prepareLabEntry).toHaveBeenCalledTimes(1);
+    expect(p.shell.getCurrentRoute()).toBe(ready ? 'lab' : 'start');
   });
 
   it('restores the latest visit after a hidden frame finishes loading an older same-patient visit', () => {

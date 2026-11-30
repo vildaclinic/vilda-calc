@@ -25,7 +25,7 @@
 //           blokada sejfu i odpowiedź „nadpisz”.
 //   K1      kontrola E1: inny błąd sejfu — „Nie udało się zapisać pacjenta: …” (ton blad) i notifySaveFailed.
 //   K2      kontrola E1: zapis anulowany (vildaSaveAborted) — „Zapis anulowany — nic nie zmieniono.” (ton info).
-//   K3      kontrola E2: ten sam przebieg bez zmiany sesji, odpowiedź „nadpisz” — „Zapisano (snapshot 3) dla Testowy
+//   K3      kontrola E2: ten sam przebieg bez zmiany sesji, odpowiedź „nadpisz” — „Zapisano dane pacjenta Testowy
 //           Jan.”, vilda:patient-loaded z id karty, baza formularza = zapisany payload, nowa wersja karty A.
 //   W1      wskaźnik zapisu (prawdziwy vilda_save_status_indicator.js, przegląd 4): stan „zapisywanie” po kliknięciu
 //           „Zapisz” czyści blokada sejfu zdarzeniem onLock, które wskaźnik rejestruje w sejfie — cicha gałąź
@@ -272,7 +272,7 @@ describe('P-SESJA-ZAPISU: „Zapisz dane” z prawdziwym sejfem — okno konflik
     const r = await k.zapis;
 
     expect((await k.F.wywolania[0].wynik).ok).toBe(true);
-    expect(k.F.kom).toEqual([{ tekst: 'Zapisano (snapshot 3) dla Testowy Jan.', ton: 'ok' }]);
+    expect(k.F.kom).toEqual([{ tekst: 'Zapisano dane pacjenta Testowy Jan.', ton: 'ok' }]);
     expect(k.F.wskaznik).toEqual([]);
     expect(wczytania(k.F).map((e) => e.detail)).toMatchObject([{ patientId: k.pid, source: 'save', name: 'Testowy Jan' }]);
     expect(k.F.w.lastLoadedData, 'baza formularza = zapisany payload').not.toBe(k.przed.lastLoadedData);

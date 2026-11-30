@@ -1,4 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { odrzucZgodeAnalityki } from '../support/atrapa-synchronizacji.mjs';
 
 // P-POWLOKA-PANELE (zgłoszenie właściciela 2026-09-28): po wczytaniu pacjenta na Start i przejściu na
 // DocPro w powłoce app.html formularz główny DocPro był pusty albo tylko częściowo wypełniony (raz tylko
@@ -76,6 +77,7 @@ async function otworzPowloke(page) {
   start = await ramka(page, 'Start');
   await gotowa(start);
   await page.waitForTimeout(1500);
+  await odrzucZgodeAnalityki(page);
   return start;
 }
 

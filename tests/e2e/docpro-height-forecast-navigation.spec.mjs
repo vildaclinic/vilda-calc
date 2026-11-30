@@ -34,13 +34,17 @@ async function settled(frame) {
     && window.VildaSaveStatusIndicator?.isReadyForSharedReference());
 }
 
-async function menuRoute(page, href, title, { summary = true } = {}) {
-  const menu = await visibleChromeMenu(page);
-  await menu.locator(`a[href="${href}"]`).click();
+async function showVisitPane(page, title) {
+  if (title === 'Start') {
+    // Back returns to the open chart. The Start menu link opens the launcher.
+    await page.goBack();
+  } else {
+    const menu = await visibleChromeMenu(page);
+    await menu.locator('a[href="docpro.html"]').click();
+  }
   const frame = await shellFrame(page, title);
-  await settled(frame);
   await expect(page.locator(`iframe.app-pane[title="${title}"]`)).toBeVisible();
-  if (summary) await expect(frame.locator(CARD)).toBeVisible();
+  await settled(frame);
   return frame;
 }
 
@@ -64,8 +68,10 @@ async function open(page) {
 async function capture(frame) {
   return frame.evaluate(() => {
     const data = window.advancedGrowthData || null;
+    const patientId = sessionStorage.getItem('vildaCurrentPatientId');
     return JSON.parse(JSON.stringify({
-      patientId: sessionStorage.getItem('vildaCurrentPatientId'),
+      patientId,
+      visitId: patientId && window.VildaVisitContext.capture(null, {patientId, readOnly:true})?.visitId,
       state: window.VildaSaveStatusIndicator.getCurrentDecision(),
       reference: window.VildaSaveStatusIndicator.getReferenceFingerprint(),
       prediction: data?.finalHeightPrediction || null,
@@ -83,8 +89,22 @@ async function saveLoaded(frame, patientId) {
   await settled(frame);
   await expect(frame.locator(CARD)).toBeVisible();
   await expect.poll(() => frame.evaluate(() => window.VildaDataImportExport.getSaveReadiness().ready)).toBe(true);
-  expect(await frame.evaluate(async () => Boolean(await window.saveUserData()))).toBe(true);
+  const editing = await frame.evaluate(id => window.VildaHomeEncounter.state(id), patientId);
+  expect(editing.mode).toBe('edit');
+  expect(editing.visitId).toBeTruthy();
+  expect(editing.snapshotId).toBeTruthy();
+  await frame.locator('#vhomeGabinetHeader').getByRole('button', {name:'Zapisz zmiany', exact:true}).click();
+  // Reopening the committed encrypted row is asynchronous, including the
+  // restore of the clinical fields and the confirmed revision for this visit.
+  await frame.waitForFunction(id => {
+    const visit = window.VildaHomeEncounter.state(id);
+    return visit.mode === 'browse' && visit.snapshotId && !visit.busy;
+  }, patientId);
+  expect(await frame.evaluate(id => window.VildaHomeEncounter.state(id), patientId)).toMatchObject({
+    mode:'browse', visitId:editing.visitId, snapshotId:editing.snapshotId, revision:editing.revision + 1, busy:false
+  });
   await expect.poll(() => frame.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().state)).toBe('saved');
+  return editing.visitId;
 }
 
 const records = (frame, ids) => frame.evaluate(ids => Promise.all(ids.map(id => window.VildaVault.getPatient(id))), ids);
@@ -94,10 +114,11 @@ for (const kind of ['BP', 'consensus', 'CDGP']) {
     const fixture = await open(page);
     const patient = forecastPatient(kind);
     const id = await fixture.frame.evaluate(async data => (await window.VildaVault.savePatient(data, { dedup: false })).patientId, patient);
-    await saveLoaded(fixture.frame, id);
+    const visitId = await saveLoaded(fixture.frame, id);
     const ids = [...Object.values(fixture.ids), id];
     const before = await records(fixture.frame, ids);
     const initial = await capture(fixture.frame), checkpoints = [initial];
+    expect(initial.visitId).toBe(visitId);
     expect(initial.prediction).not.toBeNull();
     expect(initial.fingerprintMatches).toBe(true);
     expect(initial.methods.bayleyPinneau.available).toBe(true);
@@ -110,12 +131,14 @@ for (const kind of ['BP', 'consensus', 'CDGP']) {
     }
     if (kind === 'CDGP') expect(initial.methods.reinehr.available).toBe(true);
     try {
-      for (const [href, title] of [['docpro.html', 'DocPro'], ['index.html', 'Start']]) {
-        const frame = await menuRoute(page, href, title);
+      for (const title of ['DocPro', 'Start']) {
+        const frame = await showVisitPane(page, title);
+        await expect(frame.locator(CARD)).toBeVisible();
         await expect(frame.locator(PREDICTION)).toBeVisible();
         const current = await capture(frame);
         checkpoints.push(current);
         expect(current.patientId).toBe(id);
+        expect(current.visitId).toBe(visitId);
         expect(current.source).toBe(initial.source);
         expect(current.fingerprintMatches).toBe(true);
         expect(current.prediction).toEqual(initial.prediction);
@@ -148,7 +171,8 @@ test('native Clear and another patient without forecast inputs never reuse the p
   const tracked = [...Object.values(fixture.ids), ...ids];
   const before = await records(fixture.frame, tracked);
   const oldReference = await reference(fixture.frame);
-  const docpro = await menuRoute(page, 'docpro.html', 'DocPro');
+  const docpro = await showVisitPane(page, 'DocPro');
+  await expect(docpro.locator(CARD)).toBeVisible();
   await expect(docpro.locator(PREDICTION)).toContainText('176,9 cm');
   const menu = await visibleChromeMenu(page);
   await menu.locator('[data-menu-clear]').click();
@@ -160,19 +184,29 @@ test('native Clear and another patient without forecast inputs never reuse the p
   expect(cleared.prediction).toBeNull();
   await expect(docpro.locator(PREDICTION)).toBeHidden();
   expect(cleared.reference).not.toBe(oldReference);
-  await loadPatient(docpro, ids[1], 'new');
+  // Choose the next patient in the visible Start directory after ending
+  // work with the first patient. DocPro then receives the new visit.
+  const homeMenu = await visibleChromeMenu(page);
+  await homeMenu.locator('a[href="index.html"]').click();
+  await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
+  await loadPatient(fixture.frame, ids[1], 'new');
+  await showVisitPane(page, 'DocPro');
   await docpro.locator('#height').fill('158');
   await docpro.locator('#weight').fill('46');
   await docpro.locator('#weight').blur();
   await expect(docpro.locator(PREDICTION)).toBeVisible();
   await expect(docpro.locator(PREDICTION)).toContainText('Brak danych do obliczenia');
   const checkpoints = [cleared, await capture(docpro)];
-  for (const [href, title] of [['index.html', 'Start'], ['docpro.html', 'DocPro']]) {
-    const frame = await menuRoute(page, href, title);
+  const visitId = checkpoints[1].visitId;
+  expect(visitId).toBeTruthy();
+  for (const title of ['Start', 'DocPro']) {
+    const frame = await showVisitPane(page, title);
+    await expect(frame.locator(CARD)).toBeVisible();
     await expect(frame.locator(PREDICTION)).toContainText('Brak danych do obliczenia');
     const current = await capture(frame);
     checkpoints.push(current);
     expect(current.patientId).toBe(ids[1]);
+    expect(current.visitId).toBe(visitId);
     expect(current.prediction).toBeNull();
     expect(await records(frame, tracked)).toEqual(before);
   }

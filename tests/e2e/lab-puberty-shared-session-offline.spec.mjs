@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
-import { createFictionalVault, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { createFictionalVault, loadPatient, readyForPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 
 test.use({ serviceWorkers: 'allow', reducedMotion: 'reduce' });
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -92,13 +92,16 @@ async function offlineLabVisit(browser, previous) {
     const lab = await shellFrame(page, 'Jednostki laboratoryjne');
     await lab.waitForFunction(() => window.VildaLabPubertyRuntime && window.VildaAuthUI?.isBootReady());
     const recorded = await snapshots(start, ids.a);
-    if (previous) {
-      expect(recorded).toEqual(before);
-    } else {
-      expect(recorded).toHaveLength(before.length + 1);
-      expect(recorded.slice(1)).toEqual(before);
-      expect(recorded[0]).toMatchObject({ rev: 0, payload: { visit: { patientId: ids.a, visitId },
-        user: { pubertyAssessment: { observations: { G: { stage: 3 }, P: { stage: 1 } } } } } });
+    expect(recorded).toEqual(before);
+    if (!previous) {
+      const working = await start.evaluate(id => ({
+        encounter: window.VildaHomeEncounter.state(id),
+        observations: window.VildaPersistence.readMainSession()?.user?.pubertyAssessment?.observations,
+      }), ids.a);
+      expect(working).toMatchObject({
+        encounter: { mode: 'new', visitId, snapshotId: null, revision: null },
+        observations: { G: { stage: 3 }, P: { stage: 1 } },
+      });
     }
     await lab.locator('#labSubstance').fill('LH');
     await lab.locator('#labSubstanceDropdown [data-id="lh"]').click();
@@ -111,7 +114,12 @@ async function offlineLabVisit(browser, previous) {
     await page.reload({ waitUntil: 'load' });
     await shellFrame(page, 'Jednostki laboratoryjne');
     await expect(badge).toHaveAttribute('data-save-state', 'dirty');
-    await page.locator('aside.sidebar-v2 a[href="index.html"]').click();
+    const menu = page.locator('aside.sidebar-v2');
+    if (previous) await menu.locator('a[href="index.html"]').click();
+    else {
+      await useSavedFixturePlan(page, await shellFrame(page));
+      await menu.getByRole('button', { name: /^Wróć do wizyty/ }).click();
+    }
     const restored = await shellFrame(page);
     if (!previous) await readyForPatient(restored);
     await expect.poll(() => restored.evaluate(() => window.VildaPubertyAssessmentState.read().assessment?.observations?.P?.stage)).toBe(2);
@@ -121,7 +129,7 @@ async function offlineLabVisit(browser, previous) {
         available: window.VildaHomeGabinet.isAvailable(), encounter: window.VildaHomeEncounter.state(id),
       }), ids.a);
       expect(resumed.available).toBe(true);
-      expect(resumed.encounter).toMatchObject({ mode: 'new', visitId, snapshotId: recorded[0].snapshotId, revision: 0 });
+      expect(resumed.encounter).toMatchObject({ mode: 'new', visitId, snapshotId: null, revision: null });
       await restored.locator('#vhomeGabinetHeader').getByRole('button', { name: 'Zapisz wizytę', exact: true }).click();
     } else {
       await clickSave(page);
@@ -134,7 +142,9 @@ async function offlineLabVisit(browser, previous) {
     expect(after.slice(1)).toEqual(before);
     expect(after[0].payload.user.pubertyAssessment.observations.P.stage).toBe(2);
     if (!previous) {
-      expect(after[0]).toMatchObject({ snapshotId: recorded[0].snapshotId, rev: 1, payload: {
+      expect(after[0].snapshotId).toBeTruthy();
+      expect(before.map(row => row.snapshotId)).not.toContain(after[0].snapshotId);
+      expect(after[0]).toMatchObject({ rev: 0, payload: {
         visit: { patientId: ids.a, visitId },
         user: { pubertyAssessment: { observations: { G: { stage: 3 }, P: { stage: 2 } } } },
       } });

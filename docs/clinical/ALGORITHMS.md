@@ -41109,6 +41109,25 @@ Przykłady kontraktu: zapis → poprawka masy = ten sam `visitId`, nowy `snapsho
 
 Podgląd pokazuje zapisane dane, bez nowego obliczenia BMI, SDS ani kwalifikacji klinicznej. Data badania laboratoryjnego, notatka ogólna i znacznik oceny pokwitania nie stają się automatycznie identyfikatorem wizyty. Kontrakt i ograniczenia: [PATIENT_VISITS.md](../PATIENT_VISITS.md). Testy korzystają wyłącznie z syntetycznych pacjentów i wykonują produkcyjne API sejfu, retencji oraz rzeczywistą ścieżkę formularza.
 
+### Zapis badania i korekta z historii Gabinetu
+
+Pierwszy zapis wyniku lub notatki powiązanej z nową wizytą utrwala dane
+tej wizyty. Otwieranie narzędzia i anulowanie formularza pozostawiają liczbę
+wizyt bez zmian. Po przejściu przez Notatnik i F5 w Jednostkach lab. fikcyjna
+masa 37,1 kg pozostaje w tej samej wizycie. Zatwierdzenie pakietu FT4 i TSH
+tworzy jedną migawkę, a obydwa wyniki zachowują jej `visitId` oraz własne
+daty pobrania. Zmiana pacjenta lub utrata zgodności wizyty unieważnia
+pierwotny formularz. Próba obejmuje rzeczywisty sejf i formularze w
+`tests/e2e/home-gabinet-lab-documentation.spec.mjs`.
+
+Korekta otwarta z historii aktualizuje wskazaną migawkę i podnosi jej
+`rev`. Zapis z Karty i DocPro wraca do podglądu skorygowanej wizyty.
+Dwa spotkania tego samego dnia rozróżniają ich identyfikatory. Dla dawnych
+wpisów z samym czasem zapisu nagłówek „Zapis z” i potwierdzenie odróżniają
+dzień zapisu od nieustalonej daty wizyty. Wzory i normy pozostają takie same.
+Regresje obejmują `tests/e2e/home-gabinet-overview.spec.mjs` i
+`tests/e2e/visit-comparison-archived-records.spec.mjs`.
+
 ## Wyrocznia „nie zginęła ostatnia zmiana” i tryb ścisły w teście A ≡ B — tylko testy (P-ZBIEZNOSC-ZDARZEN, E3-PR0a, bez zmiany wersji aplikacji, 2026-11-15)
 
 **Zmiana kliniczna: NIE** — wzory, progi, jednostki, interpretacje, zapis danych pacjentów, reguły scalania, format
