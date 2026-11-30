@@ -82,7 +82,7 @@ async function wizytaPierwsza(page, punkty) {
     window.VildaGhPunkty.zapisz(points);
     return window.importTherapyPointsToAdvancedGrowth();
   }, punkty);
-  await page.getByRole('button', { name: 'Zapisz pacjenta', exact: true }).click();
+  await page.locator('#vhomeGabinetAnalysis').getByRole('button', { name: 'Zapisz pacjenta', exact: true }).click();
   const receipt = page.locator('[data-rapid-receipt]');
   await expect(receipt).toContainText('Utworzono kartotekę i zapisano pierwszą wizytę.');
   const patients = await page.evaluate(async () => (await window.VildaVault.listPatients()).map(p => p.patientId));

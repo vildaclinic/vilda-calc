@@ -1523,7 +1523,7 @@ test('Gabinet anonymous UI/F5: first rapid Save retains all three histories on t
   expect(await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBeNull();
   const before = await currentHistories(page);
   await expect(page.locator('#height')).toHaveValue('158');
-  const save = page.getByRole('button', {name:'Zapisz pacjenta', exact:true});
+  const save = page.locator('#vhomeGabinetAnalysis').getByRole('button', {name:'Zapisz pacjenta', exact:true});
   // A storage failure during handoff retirement cannot leave a repeatable
   // first save behind. Observe records before retrying through the same button.
   await page.evaluate(() => {

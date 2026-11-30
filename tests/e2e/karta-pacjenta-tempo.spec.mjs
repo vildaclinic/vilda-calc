@@ -63,7 +63,7 @@ async function policzIZapisz(page, wzrost) {
   await dialog.getByRole('button', { name: 'Zastosuj dane' }).click();
   await expect(dialog).toBeHidden();
   await page.waitForFunction(() => Number(window.advancedGrowthData?.growthVelocityGapM) === 12);
-  await page.getByRole('button', { name: 'Zapisz pacjenta', exact: true }).click();
+  await page.locator('#vhomeGabinetAnalysis').getByRole('button', { name: 'Zapisz pacjenta', exact: true }).click();
   let id = null;
   await expect.poll(async () => {
     id = await page.evaluate(async () => {

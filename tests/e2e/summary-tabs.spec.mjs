@@ -475,7 +475,7 @@ test('powłoka SPA: nowy pacjent przechodzi ze Start do DocPro, a pełna siatka 
   await chart(start);
   await start.locator('#firstName').fill('Anna');
   await start.locator('#lastName').fill('Testowa');
-  await start.getByRole('button', { name: 'Zapisz pacjenta', exact: true }).click();
+  await start.locator('#vhomeGabinetAnalysis').getByRole('button', { name: 'Zapisz pacjenta', exact: true }).click();
   await start.getByRole('button', { name: 'Otwórz kartę pacjenta', exact: true }).click();
   await expect(start.locator('#vhomeGabinetHeader h1')).toHaveText('Anna Testowa');
   await page.evaluate(() => window.VildaShell.navigate('docpro'));
