@@ -1710,7 +1710,10 @@ function Mt(){try{o.addEventListener("click",Pt,!0)}catch{}}function jt(){try{le
       property('--chrome-trail-pane-x',pixels(frameBox.left),owner);
       property('--chrome-trail-pane-y',pixels(frameBox.top),owner);
     }
-    var page=device&&!pinned&&workspaceTrailPage(owner);
+    // The embedded patient directory supplies its own fixed breadcrumb. A
+    // spacer left by the previous tool would put that link above its iframe.
+    var directoryTrail=frame&&owner.documentElement.classList.contains('vilda-patient-database-open');
+    var page=device&&!pinned&&!directoryTrail&&workspaceTrailPage(owner);
     var content=page&&(frame?doc.querySelector('.app-shell-main'):doc.querySelector('body > .desktop-layout > .main-content'));
     marker(owner.documentElement,'vilda-workspace-trail-replaced',!!content);
     if(!content){
