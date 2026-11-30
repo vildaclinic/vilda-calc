@@ -1256,19 +1256,48 @@ function Sn_keepDirectoryHere(win){
   var decision=indicator.getCurrentDecision();
   return !decision?.ready||!["saved","hidden"].includes(decision.state)||win.ClcrVisitSave?.hasUnsavedMeasurement?.()===true;
 }
+function Sn_patientSourceAccount(source,route,owner){
+  const account=source&&Sp_account(source);
+  if(account)return ()=>account.userId===owner?.userId&&Sp_sameAccount(source,account);
+  // Embedded reference tools can be authenticated through the session bridge.
+  const bridge=!source?.VildaVault&&["homa","steroidy","edu","cukrzyca"].includes(route)&&source?.VildaSession;
+  return ()=>!!(owner&&bridge&&source.VildaSession===bridge&&!source.VildaVault&&
+    bridge.hasSessionKey?.()&&bridge.isLoggedIn?.()&&!Sp_sessionUnavailable(source));
+}
+function Sn_captureVisitReturn(){
+  if(!Sn_hasHomeNavigation())return null;
+  const entry=l.start,home=entry?.frame?.contentWindow,doc=entry?.frame?.contentDocument;
+  const source=Gp_w(c),pane=source&&Sw_capture(source),host=Sp_account(a),owner=home&&Sp_account(home);
+  if(!entry?.loaded||entry.stale||!pane||!host||!owner||host.userId!==owner.userId||Gp5_obcy(home))return null;
+  const sourceCurrent=Sn_patientSourceAccount(source,c,host);
+  if(!sourceCurrent())return null;
+  if(c==="docpro"&&Sm_captureVisitWriter(source))return null;
+  const visit=home.VildaHomeGabinet?.captureVisitReturn?.({fromTool:c!=="start"});
+  if(!visit||visit.patientId!==Ss_patientId())return null;
+  function isCurrent(){
+    return entry===l.start&&entry.loaded&&!entry.stale&&entry.frame.isConnected&&
+      entry.frame.contentWindow===home&&entry.frame.contentDocument===doc&&
+      Sw_current(pane,source)&&sourceCurrent()&&Sp_sameAccount(a,host)&&Sp_sameAccount(home,owner)&&
+      visit.patientId===Ss_patientId()&&visit.isCurrent();
+  }
+  function open(){
+    if(!isCurrent())return false;
+    // Clinical dialogs own their drafts. Route navigation would close them.
+    for(const document of new Set([o,source.document])){
+      const dialogs=document.querySelectorAll('dialog[open],[aria-modal="true"],[data-pne-dirty="1"]');
+      if(Array.from(dialogs).some(node=>!node.closest("[data-vilda-chrome-drawer]")&&node.getClientRects().length)){
+        Sn_homeNotice("Dokończ lub zamknij otwarte okno przed powrotem do wizyty.");return false;
+      }
+    }
+    return c==="start"?visit.open():Sn_homePatient("return",visit.patientId,{sourceWindow:source,visitReturn:visit});
+  }
+  return {patientId:visit.patientId,visitId:visit.visitId,name:visit.name,date:visit.date,isCurrent,open};
+}
 function Sn_homePatient(kind,id,options,ownSaveCurrent){
   options=options||{};
   if(!Sn_hasHomeNavigation()||kind!=="list"&&(typeof id!=="string"||!id))return Promise.resolve(false);
-  var sourceRoute=c,source=Gp_w(c),owner=Sp_account(a),sourceAccount=source&&Sp_account(source),writer=source&&Sw_capture(source);
-  // These four embedded tools use the session bridge without a native vault.
-  // Only the authenticated host may navigate; Start verifies its own account
-  // before opening any record. A present, locked or foreign vault never falls back.
-  var bridge=!source?.VildaVault&&["homa","steroidy","edu","cukrzyca"].includes(sourceRoute)&&source?.VildaSession;
-  function sourceCurrent(){
-    if(sourceAccount)return sourceAccount.userId===owner.userId&&Sp_sameAccount(source,sourceAccount);
-    return !!(bridge&&source.VildaSession===bridge&&!source.VildaVault&&bridge.hasSessionKey?.()&&
-      bridge.isLoggedIn?.()&&!Sp_sessionUnavailable(source));
-  }
+  var sourceRoute=c,source=Gp_w(c),owner=Sp_account(a),writer=source&&Sw_capture(source);
+  var sourceCurrent=Sn_patientSourceAccount(source,sourceRoute,owner);
   if(!writer||!owner||!sourceCurrent()||options.sourceWindow&&options.sourceWindow!==a&&options.sourceWindow!==source){
     Sn_homeNotice("Nie można potwierdzić aktywnego konta i formularza.");
     return Promise.resolve(false);
@@ -1310,6 +1339,10 @@ function Sn_homePatient(kind,id,options,ownSaveCurrent){
       if(kind==="list"){
         if(sourceRoute!=="start")Sn_watchHomeDirectory(win);
         win.VildaAuthUI.showPatientsList();finish(true);return;
+      }
+      if(kind==="return"){
+        const visit=options.visitReturn;
+        finish(visit.isCurrent()&&visit.open()===true);return;
       }
       // Before the native read begins another navigation can still cancel it.
       if(request.origin&&options.intent!=="new")request.openingChart=true;
@@ -1502,4 +1535,4 @@ function Ut(){
     b=null;Sn_homeReturn=null;Sn_forgetDirectory();
   }
   return b||null;
-}a.VildaShell={captureHomeVisitWriter:Sm_captureVisitWriter,captureDocumentationBinding:Sm_captureDocumentationBinding,captureActiveHomeDocumentationBinding:Sm_captureActiveHomeDocumentationBinding,getSidebarPresentation:Sp_presentation,canClearLockedSessionIdentity:Sw_identityCleanup,captureSessionWriter:Sw_capture,isSessionWriterCurrent:Sw_current,captureSessionWriterMessage:Sw_message,isSessionWriterMessageCurrent:Sw_messageCurrent,navigate:P,openStart:Sn_openStart,getCurrentRoute:function(){return c},returnFromSearchCalendar:Sn_returnFromSearchCalendar,reloadForAppUpdate:Su_reloadForAppUpdate,isAppUpdateReloadPending:Su_isAppUpdateReloadPending,isPatientDocumentsSourceCurrent:Dpd_isSourceCurrent,protokolPanelu:1,removeUserWaiting:Bkr_czekanieUsuwania,cancelPendingPaneFocus:Sn_cancelPaneFocus,show:w,reload:B,routes:d,claimHomeDirectory:Sn_claimHomeDirectory,hasHomePatientNavigation:Sn_hasHomeNavigation,openHomePatient:function(id,options){return Sn_homePatient("card",id,options)},openPatientsInStart:xt,openPatientCardInStart:Ht,keyForHref:O,returnFromPatientCard:Ft,deferPatientCardReturn:Sn_deferPatientCardReturn,peekPatientReturnRoute:Ut,ensureAuthHistory:Sn_ensureAuthHistory,releaseAuthHistory:Sn_releaseAuthHistory,isAuthHistoryCurrent:Sn_isAuthHistoryCurrent}})(window);
+}a.VildaShell={captureVisitReturn:Sn_captureVisitReturn,captureHomeVisitWriter:Sm_captureVisitWriter,captureDocumentationBinding:Sm_captureDocumentationBinding,captureActiveHomeDocumentationBinding:Sm_captureActiveHomeDocumentationBinding,getSidebarPresentation:Sp_presentation,canClearLockedSessionIdentity:Sw_identityCleanup,captureSessionWriter:Sw_capture,isSessionWriterCurrent:Sw_current,captureSessionWriterMessage:Sw_message,isSessionWriterMessageCurrent:Sw_messageCurrent,navigate:P,openStart:Sn_openStart,getCurrentRoute:function(){return c},returnFromSearchCalendar:Sn_returnFromSearchCalendar,reloadForAppUpdate:Su_reloadForAppUpdate,isAppUpdateReloadPending:Su_isAppUpdateReloadPending,isPatientDocumentsSourceCurrent:Dpd_isSourceCurrent,protokolPanelu:1,removeUserWaiting:Bkr_czekanieUsuwania,cancelPendingPaneFocus:Sn_cancelPaneFocus,show:w,reload:B,routes:d,claimHomeDirectory:Sn_claimHomeDirectory,hasHomePatientNavigation:Sn_hasHomeNavigation,openHomePatient:function(id,options){return Sn_homePatient("card",id,options)},openPatientsInStart:xt,openPatientCardInStart:Ht,keyForHref:O,returnFromPatientCard:Ft,deferPatientCardReturn:Sn_deferPatientCardReturn,peekPatientReturnRoute:Ut,ensureAuthHistory:Sn_ensureAuthHistory,releaseAuthHistory:Sn_releaseAuthHistory,isAuthHistoryCurrent:Sn_isAuthHistoryCurrent}})(window);

@@ -804,6 +804,7 @@
       return view?.workspaceHeader && view.inline && view.mounted && view.patientId === patientId && current(view) ? view.measurementContext : null;
     },
     selectInline: function (key) { return !!active?.inline && choose(active, key); },
+    hasOpenInlineEditor: function () { return !!(active?.inline && blocked(active)); },
     releaseInline: function (force) {
       if (!active?.inline) return true;
       if (!force && blocked(active)) return false;

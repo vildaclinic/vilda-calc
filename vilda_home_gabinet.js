@@ -45,6 +45,50 @@
       w.VildaPanelPacjent?.wlasciciel() === id && !w.__vildaPersistRestoring &&
       !w.VildaDataImportExport?.isMainSessionRestorePending();
   }
+  function getVisibleFormContext() {
+    const view = main?.dataset.vhomeScreen;
+    if (!view && !access()) return null;
+    if (!view || !account || account !== access() || selecting || view === 'loading') return 'preparing';
+    if (registration || historyView || screen === 'start') return 'separate';
+    if (isRapidIntake()) return currentRapid(rapid) ? 'rapid' : 'preparing';
+    if (w.VildaHomePatientNative?.hasOpenInlineEditor?.()) return 'separate';
+    return owns(target) && (view === 'analysis' || view === 'overview') ? 'patient' : 'preparing';
+  }
+  function captureVisitReturn(options = {}) {
+    const patientId = selected(), encounter = w.VildaHomeEncounter;
+    if (!owns(patientId) || !encounter?.canSave(patientId) || isRapidIntake()) return null;
+    if (!options.fromTool && getVisibleFormContext() !== 'separate') return null;
+    const visit = encounter.state(patientId), vault = w.VildaVault, session = vault.captureSyncOperationSession();
+    if (!visit.visitId || visit.busy) return null;
+    const identity = w.VildaHomePatient?.getPatientPresentation?.(patientId);
+    const name = identity?.displayName || [field('firstName'), field('lastName')].filter(Boolean).join(' ') || field('name');
+    if (!name) return null;
+    function isCurrent() {
+      try {
+        if (vault !== w.VildaVault || !owns(patientId) || !encounter.canSave(patientId)) return false;
+        vault.assertSyncOperationSession(session);
+        const current = encounter.state(patientId);
+        return !current.busy && current.visitId === visit.visitId && current.mode === visit.mode &&
+          current.snapshotId === visit.snapshotId && current.revision === visit.revision &&
+          current.date === visit.date && current.dateCertain === visit.dateCertain;
+      } catch (_) { return false; }
+    }
+    function open() {
+      if (!isCurrent() || isRapidIntake() || (w.frameElement?.matches('iframe.app-pane') &&
+          w.parent.VildaShell?.getCurrentRoute() !== 'start')) return false;
+      if (registration) {
+        if (!registration.dispose || registrationHost.querySelector('[inert], .gb-registration-primary:disabled')) return false;
+        if (registration.initial !== registrationValues() &&
+            !w.confirm('Opuścić formularz nowego pacjenta i wrócić do otwartej wizyty?')) return false;
+        if (!isCurrent()) return false;
+        clearRegistration();
+      }
+      if (!detach(false)) return false;
+      target = patientId;
+      return showAnalysis();
+    }
+    return {patientId, visitId:visit.visitId, name, date:visit.dateCertain ? visit.date : '', isCurrent, open};
+  }
   function capturePatientScreen(id) {
     if (!owns(id)) return () => false;
     const ticket = sequence;
@@ -256,6 +300,7 @@
       pane.toggleAttribute('data-vhome-workspace', Boolean(value));
       pane.toggleAttribute('data-vhome-patient', patientView);
     }
+    if (view !== previous) d.dispatchEvent(new w.CustomEvent('vilda:home-screen-changed'));
   }
   function render() {
     if (!root) return;
@@ -371,6 +416,11 @@
     item.dispose?.();
     item.releaseHistory?.(quiet);
   }
+  function registrationValues() {
+    return JSON.stringify(Array.from(registrationHost.querySelectorAll('input, textarea, select, [aria-pressed]'), field =>
+      field.hasAttribute('aria-pressed') ? field.getAttribute('aria-pressed') :
+        field.type === 'checkbox' || field.type === 'radio' ? field.checked : field.value));
+  }
   function closeRegistration(launch = false) {
     const item = registration;
     if (!item) return;
@@ -401,6 +451,7 @@
       onReturn() { closeRegistration(); }
     });
     if (!item.dispose) { closeRegistration(); return false; }
+    item.initial = registrationValues();
 
     function shellBack() {
       if (!current()) return;
@@ -1084,6 +1135,7 @@
   w.addEventListener('pagehide', () => { dismissHistory(); clearRegistration(true); if (main) setScreen(null); sequence++; selecting = false; detach(true); if (picker) destroyPicker(); });
   w.VildaHomeGabinet = Object.freeze({
     isAvailable: () => Boolean(access()),
+    getVisibleFormContext, captureVisitReturn,
     isRapidIntake, hasRapidDraft, leaveRapidIntake, saveRapid, rapidDiagnosis, captureRapidClear,
     capturePatientScreen, attachDirectoryReturn,
     showStart, showAnalysis, selectPatient, openPatient, prepareLabEntry, visitMeasurementsReadOnly, openVisitHistory, openOverview: (key = 'antro') => showOverview(key),

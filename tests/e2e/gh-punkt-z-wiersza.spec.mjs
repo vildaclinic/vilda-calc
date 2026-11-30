@@ -467,7 +467,7 @@ for (const save of [false, true]) {
     await dialog.getByRole('button', { name: 'Zamknij zaawansowane obliczenia wzrostowe' }).click();
     expect(await znacznik(page)).toBeNull();
     if (save) {
-      await page.getByRole('button', { name: 'Zapisz pacjenta', exact: true }).click();
+      await page.locator('#vhomeGabinetAnalysis').getByRole('button', { name: 'Zapisz pacjenta', exact: true }).click();
       const receipt = page.locator('[data-rapid-receipt]');
       await expect(receipt).toContainText('Utworzono kartotekę i zapisano pierwszą wizytę.');
       await receipt.getByRole('button', { name: 'Otwórz kartę pacjenta' }).click();

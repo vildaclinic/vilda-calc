@@ -131,7 +131,7 @@ test('Szybka ścieżka wiąże pierwszą wizytę z nową kartoteką i zapisuje p
   const pending = await currentVisit(frame);
   expect(pending).toMatchObject({ version: 1, patientId: null, origin: 'explicit' });
   expect(await frame.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBeNull();
-  const save = frame.getByRole('button', { name: 'Zapisz pacjenta', exact: true });
+  const save = frame.locator('#vhomeGabinetAnalysis').getByRole('button', { name: 'Zapisz pacjenta', exact: true });
   await save.click();
   const receipt = frame.locator('[data-rapid-receipt]');
   await expect(receipt).toContainText('Utworzono kartotekę i zapisano pierwszą wizytę.');

@@ -107,7 +107,7 @@ async function pierwszaWizyta(page) {
     pro.dispatchEvent(new Event('change', { bubbles: true }));
   });
   await wpiszBadanie(page, 9);
-  await page.getByRole('button', { name: 'Zapisz pacjenta', exact: true }).click();
+  await page.locator('#vhomeGabinetAnalysis').getByRole('button', { name: 'Zapisz pacjenta', exact: true }).click();
   let id;
   await expect.poll(async () => {
     id = await page.evaluate(async () => {
