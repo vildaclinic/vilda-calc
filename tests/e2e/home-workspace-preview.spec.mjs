@@ -181,14 +181,14 @@ test('preview workspace: equal fields, centered actions and native summary geome
     }
     if (width <= 600) {
       await expect(page.locator('.vhome-visit-title')).toBeHidden();
-      await expect(page.locator('#clearAllDataBtn .vhome-action-compact')).toHaveText('Wyczyść');
+      await expect(page.locator('#clearAllDataBtn .vhome-action-compact')).toHaveText('Zamknij kartę');
       await expect(page.locator('#metabolicSummaryBtn .vhome-action-compact')).toHaveText('Skopiuj wyniki');
       await expect(page.locator('#clearAllDataBtn .vhome-action-full')).toBeHidden();
     } else {
-      await expect(page.locator('#clearAllDataBtn .vhome-action-full')).toHaveText('Wyczyść formularz');
+      await expect(page.locator('#clearAllDataBtn .vhome-action-full')).toHaveText('Zamknij kartę pacjenta');
       await expect(page.locator('#metabolicSummaryBtn .vhome-action-full')).toHaveText('Podsumowanie wyników');
     }
-    await expect(page.locator('#clearAllDataBtn')).toHaveAccessibleName('Wyczyść formularz');
+    await expect(page.locator('#clearAllDataBtn')).toHaveAccessibleName('Zamknij kartę pacjenta');
     await expect(page.locator('#metabolicSummaryBtn')).toHaveAccessibleName('Podsumowanie wyników');
     await expect(page.locator('.vhome-reference-select')).toBeVisible();
     expect(await page.locator('.vhome-reference-select').evaluate(select => select.getBoundingClientRect().height))
@@ -274,9 +274,9 @@ test('preview workspace: native nodes, calculations, history, clipboard and guar
   await page.locator('#height').blur();
   await expect.poll(() => page.evaluate(() => Number(window.collectUserData().user.height))).toBe(160);
   await page.locator('#clearAllDataBtn').click();
-  const clear = page.getByRole('dialog', { name: /^Zapisać (wpisane dane|zmiany) przed wyczyszczeniem\?$/ });
+  const clear = page.getByRole('dialog', { name: 'Zamknąć kartę pacjenta?' });
   await expect(clear).toBeVisible();
-  await clear.getByRole('button', { name: /^Odrzuć (dane|zmiany) i wyczyść$/ }).click();
+  await clear.getByRole('button', { name: 'Odrzuć niezapisane zmiany i zamknij' }).click();
   await expect(page.locator('#height')).toHaveValue('');
   await expect(page.locator('#weight')).toHaveValue('');
   await expect(page.locator('#vhomeGabinetStart')).toBeVisible();

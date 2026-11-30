@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { createFictionalVault, fixturePreferences, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
-import { openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
-import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
+import { openAnonymousForm, openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
+import { closeChromeMenu, visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { observeRealSave, lastCommit, reference } from '../support/save-commit-reference-fixture.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'no-preference' });
@@ -179,6 +179,21 @@ async function waitForActualOwner(page, title) {
   return frame;
 }
 
+async function expectStartTiles(start) {
+  await expect(start.locator('#vhomeGabinetStart [data-entry="office"]')).toBeVisible();
+  await expect(start.locator('#height')).toBeHidden();
+}
+
+async function resumeVisit(page, start, patientId, visitId) {
+  await expectStartTiles(start);
+  const button = (await visibleChromeMenu(page)).getByRole('button', { name: /^Wróć do wizyty/ });
+  await button.click();
+  await expect(start.locator('#height')).toBeVisible();
+  expect(await start.evaluate(id => ({
+    patientId: sessionStorage.getItem('vildaCurrentPatientId'), visitId: window.VildaHomeEncounter.state(id).visitId,
+  }), patientId)).toEqual({ patientId, visitId });
+}
+
 async function finishPaintObservation(page, title, patientId) {
   // Dereference the visible pane in the shell itself. Keep its two native frames
   // and the entire paint probe under CPU throttling, up to this exact document.
@@ -190,6 +205,7 @@ async function finishPaintObservation(page, title, patientId) {
     if (['Start', 'DocPro'].includes(title) && !(owner.VildaDataImportExport?.getSaveReadiness().ready
       && !owner.VildaDataImportExport.isMainSessionRestorePending()
       && owner.VildaSaveStatusIndicator?.isReadyForSharedReference())) return false;
+    if (title === 'Start' && doc.querySelector('.main-content')?.dataset.vhomeScreen !== 'start') return false;
     return doc;
   }, title);
   try {
@@ -215,35 +231,33 @@ async function finishPaintObservation(page, title, patientId) {
 
 async function savedMenuFixture(page, { coldDestination = false, editSavedVisit = true } = {}) {
   const fixture = await createFictionalVault(page, { shell: true });
-  // Acknowledge the real professional gate, then return through the native
-  // Start hash route. This same-document navigation retains the shell; any
-  // destination refresh is performed by the shell's ordinary lifecycle.
+  // The physician acknowledges DocPro once, then returns through the Start
+  // menu so the shell finishes its normal navigation before opening the chart.
   await navigateMenu(page, 'docpro.html');
   const docpro = await shellFrame(page, 'DocPro');
   await readyForPatient(docpro);
   const confirmation = docpro.locator('#professionalConfirmBtn');
   if (await confirmation.isVisible()) await confirmation.click();
-  await page.goto('/app.html#/start', { waitUntil: 'load' });
+  await navigateMenu(page, 'index.html');
+  await expectStartTiles(await waitForActualOwner(page, 'Start'));
   // Only the held-network cases require a fresh destination. A real full
   // reload removes the acknowledged DocPro frame before entering patient data.
   if (coldDestination) await page.reload({ waitUntil: 'load' });
   const start = await shellFrame(page);
   await readyForPatient(start);
-  await start.locator('#vhomeGabinetStart [data-entry="new"]').click();
-  const registration = start.getByRole('form', { name: 'Formularz dodawania pacjenta' });
-  await registration.getByLabel('Nazwisko', { exact: true }).fill('Fikcyjny');
-  await registration.getByLabel('Imię', { exact: true }).fill('Stabilny Panel');
-  await registration.getByRole('button', { name: 'Męska', exact: true }).click();
-  const birthDate = await start.evaluate(() => {
+  const selectedId = await start.evaluate(async () => {
     const today = new Date();
-    return ['01', String(today.getMonth() + 1).padStart(2, '0'), today.getFullYear() - 13].join('-');
+    const dobISO = [today.getFullYear() - 13, String(today.getMonth() + 1).padStart(2, '0'), '01'].join('-');
+    const { patientId } = await window.VildaVault.savePatient({
+      name: 'Fikcyjny Stabilny Panel', timestampISO: today.toISOString(),
+      user: { firstName: 'Stabilny Panel', lastName: 'Fikcyjny', sex: 'M', dobISO },
+    }, { dedup: false });
+    return patientId;
   });
-  await registration.getByLabel('Pełna data urodzenia', { exact: true }).fill(birthDate);
-  await registration.getByRole('button', { name: 'Dodaj pacjenta', exact: true }).click();
+  expect(selectedId).toBeTruthy();
+  await openPatientOverview(start, selectedId);
   await expect(start.locator('#vhomeGabinetHeader')).toContainText('Stabilny Panel');
   await openVisitAnalysis(start, 'new');
-  const selectedId = await start.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'));
-  expect(selectedId).toBeTruthy();
   await expect(start.locator('#age')).toHaveValue('13');
   await expect(start.locator('#ageMonths')).toHaveValue('0');
   await start.locator('#height').fill('158');
@@ -262,6 +276,7 @@ async function savedMenuFixture(page, { coldDestination = false, editSavedVisit 
   await expect(page.locator('aside.sidebar-v2 [data-menu-save-status]')).toHaveAttribute('data-save-state', 'saved');
   const recordIds = [...Object.values(fixture.ids), committed.receipt.patientId];
   return { ...fixture, frame: start, patientId: committed.receipt.patientId, recordIds,
+    visitId: await start.evaluate(id => window.VildaHomeEncounter.state(id).visitId, selectedId),
     savedRecords: await start.evaluate(ids => Promise.all(ids.map(id => window.VildaVault.getPatient(id))), recordIds),
     savedReference: await reference(start) };
 }
@@ -273,14 +288,14 @@ function visibleEmptyFrames(samples, mobile) {
   });
 }
 
-function presentationChanges(before, samples, mobile) {
+function presentationChanges(before, samples, mobile, names) {
   const changes = [];
   const prefix = mobile ? 'drawer:' : 'desktop:';
   const palette = node => Object.fromEntries(['text', 'color', 'background', 'image', 'border', 'iconColor', 'opacity', 'filter', 'boxShadow',
       'textFill', 'transitionProperty', 'transitionDuration', 'transitionDelay', 'transitionTimingFunction',
       ...(!mobile ? ['ancestorOpacity', 'effectiveOpacity'] : [])]
     .map(key => [key, node[key]]));
-  for (const key of ['save', 'documents', 'clear', 'status'].map(name => prefix + name)) {
+  for (const key of names.map(name => prefix + name)) {
     const initial = before.controls[key];
     if (!initial?.visible || initial.disabled) {
       changes.push({ key, kind: 'initial-control-not-ready', actual: initial });
@@ -292,7 +307,13 @@ function presentationChanges(before, samples, mobile) {
         if (!mobile) changes.push({ key, frame: frame.frame, kind: 'visible-control-disappeared', actual: current });
         continue; // A mobile navigation intentionally closes the drawer.
       }
-      if (JSON.stringify(palette(current)) !== JSON.stringify(palette(initial))) {
+      const baseline = palette(initial), actual = palette(current);
+      // Until an owner is known the disabled button can show the generic action.
+      if (current.disabled && current.preparing === 'true') {
+        delete actual.text;
+        delete baseline.text;
+      }
+      if (JSON.stringify(actual) !== JSON.stringify(baseline)) {
         changes.push({ key, frame: frame.frame, kind: 'palette', initial: palette(initial), actual: palette(current) });
       }
       if (Object.keys(initial.box).some(name => Math.abs(initial.box[name] - current.box[name]) > 0.5)) {
@@ -358,19 +379,31 @@ for (const profile of [{ name: 'desktop normal', width: 1440, cpu: 1 },
         const wrongState = samples.frames.filter(frame => frame.controls[statusKey]?.state !== 'saved');
         if (wrongState.length) failures.push({ label, wrongStateFrames: wrongState.map(frame => frame.frame) });
         if (['Start', 'DocPro'].includes(title) && /#\/(start|docpro)$/.test(before.route)) {
-          const changes = presentationChanges(before, samples, profile.width < 992);
+          const controls = title === 'Start' ? ['status'] : ['save','documents','clear','status'];
+          const changes = presentationChanges(before, samples, profile.width < 992, controls);
           if (changes.length) failures.push({ label, changes });
           if (profile.width < 992) {
             // The closed drawer has no visible action palette to inspect.
-            // Reopen it normally and assert all four final controls instead.
-            const finalMenu = await visibleChromeMenu(page);
-            for (const selector of ['.chrome-menu-save', '.chrome-menu-documents', '[data-menu-clear]']) {
-              await expect(finalMenu.locator(selector)).not.toHaveAttribute('aria-disabled', 'true');
-            }
+            // Reopen it normally to inspect the controls shared by both views.
+            await visibleChromeMenu(page);
             await expect(page.locator('.chrome-drawer-panel')).toHaveCSS('transform', 'none');
             const reopened = await page.evaluate(() => window.__sidebarPaintProbe.current());
-            const finalChanges = presentationChanges(before, { frames: [reopened] }, true);
+            const finalChanges = presentationChanges(before, { frames: [reopened] }, true, controls);
             if (finalChanges.length) failures.push({ label, reopenedChanges: finalChanges });
+          }
+        }
+        if (title === 'Start') {
+          await expectStartTiles(fixture.frame);
+          const landingMenu = await visibleChromeMenu(page);
+          await expect(landingMenu.locator('[data-menu-clear]')).toBeDisabled();
+          await expect(landingMenu.locator('.chrome-menu-save')).toHaveAttribute('aria-disabled', 'true');
+          await resumeVisit(page, fixture.frame, fixture.patientId, fixture.visitId);
+          await expect(fixture.frame.locator('#height')).toHaveValue('158');
+          await expect(fixture.frame.locator('#weight')).toHaveValue('46');
+        } else if (title === 'DocPro') {
+          const formMenu = await visibleChromeMenu(page);
+          for (const selector of ['.chrome-menu-save', '.chrome-menu-documents', '[data-menu-clear]']) {
+            await expect(formMenu.locator(selector)).not.toHaveAttribute('aria-disabled', 'true');
           }
         }
       }
@@ -437,6 +470,7 @@ for (const width of [1440, 390]) {
     await waitForActualOwner(page, 'DocPro');
     await navigateMenu(page, 'index.html');
     const start = await waitForActualOwner(page, 'Start');
+    await resumeVisit(page, start, fixture.patientId, fixture.visitId);
     let destination;
     if (width > 992) destination = await (await visibleChromeMenu(page)).locator('a[href="docpro.html"]').boundingBox();
     await page.evaluate(() => window.__sidebarPaintProbe.start('actual edit immediately before navigation'));
@@ -455,9 +489,9 @@ for (const width of [1440, 390]) {
     await expectOriginalRecords(docpro, fixture);
     const menu = await visibleChromeMenu(page);
     await menu.locator('[data-menu-clear]').click();
-    const warning = docpro.getByRole('dialog', { name: /^Zapisać (wpisane dane|zmiany) przed wyczyszczeniem\?$/u });
+    const warning = docpro.getByRole('dialog', { name: 'Zamknąć kartę pacjenta?' });
     await expect(warning).toBeVisible();
-    await warning.getByRole('button', { name: 'Anuluj', exact: true }).click();
+    await warning.getByRole('button', {name:'Wróć do wizyty', exact:true}).click();
     await expect(docpro.locator('#height')).toHaveValue('159');
     expect(await docpro.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().state)).toBe('dirty');
     await expectOriginalRecords(docpro, fixture);
@@ -532,7 +566,9 @@ test('explicit same-patient New and native Clear invalidate the previous Saved p
   await waitForActualOwner(page, 'DocPro');
   await navigateMenu(page, 'index.html');
   const start = await waitForActualOwner(page, 'Start');
-  const prior = await start.evaluate(id => window.VildaHomeEncounter.state(id).visitId, fixture.patientId);
+  await expectStartTiles(start);
+  await openPatientOverview(start, fixture.patientId);
+  const prior = fixture.visitId;
   await openVisitAnalysis(start, 'new');
   const selected = await start.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'));
   expect(selected).toBe(fixture.patientId);
@@ -551,8 +587,8 @@ test('explicit same-patient New and native Clear invalidate the previous Saved p
   expect(await start.evaluate(ids => Promise.all(ids.map(id => window.VildaVault.getPatient(id))), fixture.recordIds))
     .toEqual(fixture.savedRecords);
   await menu.locator('[data-menu-clear]').click();
-  const warning = start.getByRole('dialog', { name: /^Zapisać (wpisane dane|zmiany) przed wyczyszczeniem\?$/u });
-  if (await warning.isVisible()) await warning.getByRole('button', { name: 'Odrzuć dane i wyczyść', exact: true }).click();
+  const warning = start.getByRole('dialog', { name: 'Zamknąć kartę pacjenta?' });
+  if (await warning.isVisible()) await warning.getByRole('button', {name:'Odrzuć niezapisane zmiany i zamknij', exact:true}).click();
   await expect.poll(() => start.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBeNull();
   await expect(menu.locator('[data-menu-save-status]')).toHaveAttribute('data-save-state', 'hidden');
   await navigateMenu(page, 'docpro.html');
@@ -594,6 +630,7 @@ test('a real in-flight Save retains its status through native navigation and rea
   await installPaintProbe(page);
   const fixture = await savedMenuFixture(page, { editSavedVisit: false }), start = fixture.frame;
   await openVisitAnalysis(start, 'new');
+  const draftVisitId = await start.evaluate(id => window.VildaHomeEncounter.state(id).visitId, fixture.patientId);
   await start.locator('#height').fill('158');
   await start.locator('#height').blur();
   // Exercise a genuinely retained same-patient destination. Its indicator can
@@ -603,6 +640,7 @@ test('a real in-flight Save retains its status through native navigation and rea
   const warmDocument = await page.evaluate(() => window.__sidebarPaintProbe.current().owner.document);
   await navigateMenu(page, 'index.html');
   await waitForActualOwner(page, 'Start');
+  await resumeVisit(page, start, fixture.patientId, draftVisitId);
   // Unmodified native two-click feasibility is recorded separately. For this
   // repeatable regression, hold only delivery of the original receipt AFTER
   // its real encrypted commit; never change readiness, Save results, or data.
@@ -726,6 +764,9 @@ async function emptyMenuFixture(page, context, { coldDestination = false } = {})
   await waitForActualOwner(page, 'Start');
   if (coldDestination) await page.reload({ waitUntil: 'load' });
   start = await waitForActualOwner(page, 'Start');
+  await expectStartTiles(start);
+  await expect(page.locator('aside.sidebar-v2 [data-menu-clear]')).toBeDisabled();
+  await openAnonymousForm(start);
   await expectEmptyOwner(start);
   await expect(page.locator('aside.sidebar-v2 [data-menu-clear]')).toBeEnabled();
   return start;
@@ -743,11 +784,10 @@ async function expectEmptyOwner(frame) {
   expect(state.patientId).toBeNull();
   expect(state.decision).toMatchObject({ ready: true, state: 'hidden' });
   expect(state.patients).toEqual([]);
-  await expect(frame.locator('#sex')).toBeEnabled();
 }
 
 function emptyClearPalette(control) {
-  return Object.fromEntries(['text', 'color', 'background', 'image', 'border', 'iconColor', 'opacity', 'filter',
+  return Object.fromEntries(['color', 'background', 'image', 'border', 'iconColor', 'opacity', 'filter',
     'boxShadow', 'textFill'].map(key => [key, control[key]]));
 }
 
@@ -768,19 +808,34 @@ for (const width of [1440, 390]) {
       const before = await page.evaluate(label => window.__sidebarPaintProbe.start(label), `empty → ${title}`);
       await menu.locator(`a[href="${href}"]`).click();
       const owner = await waitForActualOwner(page, title);
-      await expect(owner.locator('#calcForm')).toBeVisible();
+      if (title === 'Start') await expectStartTiles(owner);
+      else {
+        await expect(owner.locator('#calcForm')).toBeVisible();
+        await expect(owner.locator('#sex')).toBeEnabled();
+      }
       await expect(owner.locator('#proGateBanner')).toBeHidden();
       await expect(owner.locator('#professionalOverlay')).toBeHidden();
-      await expect(page.locator('aside.sidebar-v2 [data-menu-clear]')).toBeEnabled();
-      await expect(page.locator('aside.sidebar-v2 [data-menu-clear]')).toHaveCSS('opacity', '1');
-      await expect(page.locator('aside.sidebar-v2 [data-menu-clear]')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+      const available = title === 'DocPro';
+      const clear = page.locator('aside.sidebar-v2 [data-menu-clear]');
+      await expect(clear).toBeDisabled({ disabled: !available });
+      if (available) {
+        await expect(clear).toHaveCSS('opacity', '1');
+        await expect(clear).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+      }
       await expectEmptyOwner(owner);
       const samples = await page.evaluate(() => window.__sidebarPaintProbe.stop());
       const readyMenu = await visibleChromeMenu(page);
-      await expect(readyMenu.locator('[data-menu-clear]')).toBeEnabled();
+      const finalClear = readyMenu.locator('[data-menu-clear]');
+      await expect(finalClear).toBeDisabled({ disabled: !available });
+      await expect(finalClear).toHaveText(available ? 'Wyczyść obliczenie' : 'Wyczyść');
       await page.mouse.move(width - 4, 4);
       const final = await page.evaluate(() => window.__sidebarPaintProbe.current());
       transitions.push({ title, before, ...samples, final });
+      if (title === 'Start') {
+        await closeChromeMenu(page);
+        await openAnonymousForm(owner);
+        await expect(owner.locator('#sex')).toBeEnabled();
+      }
     }
     await testInfo.attach('empty-clear-painted-frames', { contentType: 'application/json', body: JSON.stringify(transitions) });
     for (const transition of transitions) {
@@ -790,10 +845,14 @@ for (const width of [1440, 390]) {
       const visible = transition.frames.filter(frame => frame.controls[key]?.visible);
       expect(visible.length).toBeGreaterThan(0);
       if (width >= 992) expect(visible.length).toBe(transition.frames.length);
-      for (const frame of visible) expect(emptyClearPalette(frame.controls[key]), `${transition.title}, frame ${frame.frame}`)
-        .toEqual(emptyClearPalette(before));
-      expect(emptyClearPalette(transition.final.controls[key])).toEqual(emptyClearPalette(before));
-      expect(transition.final.controls[key].disabled).toBe(false);
+      for (const frame of visible) {
+        expect(frame.owner?.patientId ?? null).toBeNull();
+        if (transition.title === 'DocPro' || !frame.controls[key].disabled) {
+          expect(emptyClearPalette(frame.controls[key]), `${transition.title}, frame ${frame.frame}`).toEqual(emptyClearPalette(before));
+        }
+      }
+      if (transition.title === 'DocPro') expect(emptyClearPalette(transition.final.controls[key])).toEqual(emptyClearPalette(before));
+      expect(transition.final.controls[key].disabled).toBe(transition.title === 'Start');
     }
   });
 

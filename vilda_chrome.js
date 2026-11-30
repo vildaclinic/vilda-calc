@@ -439,16 +439,29 @@ function Cm_clearBlocked(doc,win){
     return false;
   }catch{return true}
 }
+// The native decision verifies a first automatic visit allocation. An already
+// identified encounter must stay the same through every handoff.
+function Cm_closeVisitId(win,patientId){
+  return win.VildaVisitContext?.capture?.(null,{patientId:patientId,readOnly:true})?.visitId||null;
+}
 function Cm_clearContext(ownSave){
   var source=Ch_saveContext();if(!source)return null;
   try{
     var win=source.win,doc=source.doc,clcr=!!doc.getElementById("clcrForm");
     var form=doc.getElementById(clcr?"clcrForm":"calcForm"),button=doc.getElementById(clcr?"clearBtn":"clearAllDataBtn");
     var rapid=win.VildaHomeGabinet?.captureRapidClear?.();
+    var patientId=win.sessionStorage?.getItem("vildaCurrentPatientId")||null;
+    var workspace=doc.querySelector("[data-vhome-screen]"),card=win.VildaHomeGabinet?.capturePatientClose?.();
+    var closePatient=!!(patientId&&win.__VILDA_HOME_GABINET_PREVIEW__===true&&win.VildaProAccess?.hasAccess());
+    // Start, the office and registration can cover an entirely different
+    // working patient. Only a visible owned chart or the rapid form can act.
+    if(workspace&&!card&&!rapid)return null;
+    if(closePatient&&(rapid||win.VildaPanelPacjent?.wlasciciel?.()!==patientId||!win.VildaSaveStatusIndicator?.getCurrentDecision))return null;
+    var surface=card?doc.getElementById("vhomeGabinetHeader"):rapid?doc.querySelector("[data-rapid-save]"):clcr?form:button;
     // P-KLIRENS-WYCZYSC: on Klirens the page button clears only Klirens data and hides
     // while no formula is active; the menu ends the work with the patient, so there it
     // needs the displayed Klirens form, not the visible page button.
-    if(!form||!button||doc.readyState==="loading"||button.disabled||button.getAttribute("aria-disabled")==="true"||button.getAttribute("aria-busy")==="true"||typeof button.click!=="function"||!Cm_clearDisplayed(rapid?doc.querySelector("[data-rapid-save]"):clcr?form:button,win))return null;
+    if(!form||!button||doc.readyState==="loading"||button.disabled||button.getAttribute("aria-disabled")==="true"||button.getAttribute("aria-busy")==="true"||typeof button.click!=="function"||!Cm_clearDisplayed(surface,win))return null;
     var owner=Cm_clearOwner(win),host=Cm_clearOwner(r),panel=win.VildaPanelPacjent,guard=win.VildaUnsavedGuard;
     if(!owner||!host||owner.userId!==host.userId||owner.guest!==host.guest||owner.unlocked!==host.unlocked)return null;
     if(win.__vildaPersistRestoring===true||win.__vildaLustroWpis===true||panel&&typeof panel.nieaktualny==="function"&&panel.nieaktualny())return null;
@@ -471,19 +484,22 @@ function Cm_clearContext(ownSave){
         indicator.isCurrentDecisionAfterSave(ownSave.scope,receipt)===true);
       if(!ready&&!confirmed||data.isSaveUserDataPending()!==false)return null;
     }
-    return {win:win,doc:doc,button:button,clcr:clcr,rapid:rapid,guard:guard,owner:owner,host:host,href:String(win.location.href),hostHref:String(r.location.href)};
+    return {win:win,doc:doc,button:button,clcr:clcr,rapid:rapid,card:card,closePatient:closePatient,patientId:patientId,visitId:closePatient?Cm_closeVisitId(win,patientId):null,guard:guard,owner:owner,host:host,href:String(win.location.href),hostHref:String(r.location.href)};
   }catch{return null}
 }
 function Cm_sameClearContext(context,ownSave){
   var current=Cm_clearContext(ownSave);if(!context||!current)return false;
   function same(a,b){return a.vault===b.vault&&a.userId===b.userId&&a.guest===b.guest&&a.unlocked===b.unlocked}
-  return (!context.rapid||context.rapid.current())&&!!context.rapid===!!current.rapid&&context.win===current.win&&context.doc===current.doc&&context.button===current.button&&context.guard===current.guard&&context.href===current.href&&context.hostHref===current.hostHref&&same(context.owner,current.owner)&&same(context.host,current.host);
+  return (!context.closePatient||current.closePatient&&context.patientId===current.patientId&&(!context.visitId||context.visitId===current.visitId)&&
+    (!context.card||context.card.current(ownSave?.receipt)))&&(!context.rapid||context.rapid.current())&&!!context.rapid===!!current.rapid&&context.win===current.win&&context.doc===current.doc&&context.button===current.button&&context.guard===current.guard&&context.href===current.href&&context.hostHref===current.hostHref&&same(context.owner,current.owner)&&same(context.host,current.host);
 }
 function Cm_clearPendingCurrent(context){
   var source=Ch_saveContext();if(!source||source.win!==context.win||source.doc!==context.doc||context.button.isConnected===false||context.rapid&&!context.rapid.current())return false;
   try{
     var owner=Cm_clearOwner(source.win),host=Cm_clearOwner(r);
     function same(a,b){return !!(a&&b&&a.vault===b.vault&&a.userId===b.userId&&a.guest===b.guest&&a.unlocked===b.unlocked)}
+    if(context.closePatient&&(source.win.sessionStorage?.getItem("vildaCurrentPatientId")!==context.patientId||
+        source.win.VildaPanelPacjent?.wlasciciel?.()!==context.patientId||context.visitId&&Cm_closeVisitId(source.win,context.patientId)!==context.visitId))return false;
     return context.href===String(source.win.location.href)&&context.hostHref===String(r.location.href)&&same(context.owner,owner)&&same(context.host,host);
   }catch{return false}
 }
@@ -499,9 +515,10 @@ function Cm_clearPatientClick(button){
   }
   button.click();
 }
-function Cm_clearCurrent(opener){
+function Cm_requestPatientClose(opener){return Cm_clearCurrent(opener,true)}
+function Cm_clearCurrent(opener,patientOnly){
   if(Cm_clearCurrent.pending)return false;
-  var context=Cm_clearContext();if(!context){Cm_refreshClear();return false}
+  var context=Cm_clearContext();if(!context||patientOnly&&(!context.closePatient||opener?.ownerDocument!==context.doc)){Cm_refreshClear();return false}
   Cm_closeDrawer({reason:"handoff"});
   if(!Cm_sameClearContext(context)){Cm_refreshClear();return false}
   var request={context:context};Cm_clearCurrent.pending=request;Cm_refreshClear();
@@ -516,15 +533,28 @@ function Cm_clearCurrent(opener){
     try{
       if(proceed&&current){
         if(context.rapid)context.rapid.clear(ownSave);
-        else Cm_clearPatientClick(context.button);
+        else {
+          Cm_clearPatientClick(context.button);
+          if(context.closePatient&&!context.win.sessionStorage.getItem("vildaCurrentPatientId")){
+            var shell=Cm_shell();
+            if(shell)shell.shell.openStart({office:true});
+            else if(context.card)context.win.VildaHomeGabinet.showStart("office",true);
+            else context.win.location.assign("index.html#gabinet");
+          }
+        }
       }
     }finally{Cm_refreshClear()}
-    if(!proceed&&current&&!keepFormFocus)Cm_focus(Cm_visible(opener)?opener:context.button);
+    if(!proceed&&current&&!keepFormFocus){
+      var cardButton=context.card&&context.doc.querySelector("#vhomeGabinetHeader [data-close-patient]");
+      Cm_focus(Cm_visible(opener)?opener:cardButton||context.button);
+    }
   }
   try{
     // Every page, Klirens included (P-KLIRENS-WYCZYSC), asks through the explicit
     // guard: the synthetic patient-clear click skips its capture.
-    context.guard.run({reason:"clear",rapidClear:context.rapid,onRapidSave:function(){
+    context.guard.run({reason:context.closePatient?"closePatient":"clear",patientLabel:context.card?.patientLabel,
+      isCurrent:function(){return Cm_clearPendingCurrent(context)&&(!context.card||context.card.current())},
+      rapidClear:context.rapid,onRapidSave:function(){
       if(!context.rapid||!Cm_sameClearContext(context)){finish(false);return}
       context.rapid.save().then(function(receipt){finish(!!receipt,receipt,true)},function(){finish(false,null,true)});
     },onProceed:function(ownSave){finish(true,ownSave)},onCancel:function(){finish(false)}});
@@ -564,7 +594,15 @@ function Cm_refreshClear(){
   var source=Ch_saveContext();Cm_bindClear(source);
   var pending=Cm_clearCurrent.pending;
   if(pending&&!Cm_clearPendingCurrent(pending.context))Cm_clearCurrent.pending=false;
-  var available=!!Cm_clearContext(),busy=!!Cm_clearCurrent.pending,presentation=arguments[0];
+  var context=Cm_clearContext(),available=!!context,busy=!!Cm_clearCurrent.pending,presentation=arguments[0];
+  var nativeLabel=source?.doc.querySelector?.("[data-docpro-clear-label]");
+  if(nativeLabel){
+    var docpro=source.win,assigned=Ce();
+    var nativeClose=!!(assigned&&docpro.__VILDA_HOME_GABINET_PREVIEW__===true&&docpro.VildaProAccess?.hasAccess());
+    var localLabel=nativeClose?"Zamknij kart\u0119 pacjenta":assigned?"Wyczy\u015b\u0107 wszystkie pola":"Wyczy\u015b\u0107 obliczenie";
+    nativeLabel.parentElement.toggleAttribute("data-close-patient",nativeClose);
+    if(nativeLabel.textContent!==localLabel)nativeLabel.textContent=localLabel;
+  }
   var controls=o.querySelectorAll("[data-menu-clear]");
   for(var index=0;index<controls.length;index++){
     var button=controls[index],disabled=!available||busy||!!(presentation&&presentation.loading);
@@ -572,7 +610,12 @@ function Cm_refreshClear(){
     Cm_paintPreparation(button,presentation?presentation.clear:null,presentation&&presentation.loading);
     if(button.disabled!==disabled)button.disabled=disabled;
     Ch_attr(button,"aria-disabled",disabled);Ch_attr(button,"aria-busy",busy||preparing);
-    Ch_attr(button,"title",preparing?"Trwa wczytywanie formularza\u2026":available?"Wyczy\u015b\u0107 wszystkie pola bie\u017c\u0105cego formularza":"Wyczy\u015b\u0107 jest dost\u0119pne w aktywnym formularzu pacjenta.");
+    var label=button.querySelector("[data-menu-clear-label]");
+    var closing=(pending?.context||context)?.closePatient;
+    var anonymous=!!(context&&!context.patientId&&(context.rapid||context.win.__VILDA_HOME_GABINET_PREVIEW__===true));
+    var caption=closing?"Zamknij kart\u0119 pacjenta":anonymous?"Wyczy\u015b\u0107 obliczenie":"Wyczy\u015b\u0107";
+    if(label&&label.textContent!==caption)label.textContent=caption;
+    Ch_attr(button,"title",closing&&!preparing?"Zako\u0144cz prac\u0119 z tym pacjentem i wr\u00f3\u0107 do Gabinetu":preparing?"Trwa wczytywanie formularza\u2026":available?"Wyczy\u015b\u0107 wszystkie pola bie\u017c\u0105cego formularza":"Wyczy\u015b\u0107 jest dost\u0119pne w aktywnym formularzu pacjenta.");
   }
 }
 function Cm_menuItem(key){
@@ -613,7 +656,7 @@ function Cm_menuActions(mobile){
     var attrs=mobile?'type="button" data-drawer-btn="'+item[0]+'"':'id="'+item[0]+'" href="#" role="button"';
     html+='<'+(mobile?'button':'a')+' '+attrs+' class="'+item[3]+' '+(mobile?'chrome-drawer-btn':'sidebar-link')+'" aria-label="'+item[4]+'" aria-disabled="true"><span class="'+(mobile?'chrome-drawer-icon':'sidebar-icon')+'" data-lucide="'+item[2]+'" aria-hidden="true"></span><span>'+item[1]+'</span></'+(mobile?'button':'a')+'>';
   });
-  return html+'</div><div class="chrome-menu-clear-row"><button type="button" class="chrome-menu-clear-button" data-menu-clear disabled aria-disabled="true"><span class="'+(mobile?'chrome-drawer-icon':'sidebar-icon')+'" data-lucide="eraser" aria-hidden="true"></span><span>Wyczy\u015b\u0107</span></button></div><button type="button" class="chrome-menu-visit-return" data-menu-visit-return hidden><strong>Wr\u00f3\u0107 do wizyty</strong><small></small></button></div>';
+  return html+'</div><div class="chrome-menu-clear-row"><button type="button" class="chrome-menu-clear-button" data-menu-clear disabled aria-disabled="true"><span class="'+(mobile?'chrome-drawer-icon':'sidebar-icon')+'" data-lucide="eraser" aria-hidden="true"></span><span data-menu-clear-label>Wyczy\u015b\u0107</span></button></div><button type="button" class="chrome-menu-visit-return" data-menu-visit-return hidden><strong>Wr\u00f3\u0107 do wizyty</strong><small></small></button></div>';
 }
 function Cm_menuFooter(){
   return '<div class="chrome-menu-footer" data-vilda-chrome-drawer-account><div class="chrome-menu-account-row"><button type="button" class="chrome-menu-account" data-menu-account aria-label="Konto"><span class="chrome-menu-avatar chrome-drawer-account-avatar" data-vilda-chrome-drawer-avatar aria-hidden="true">\u2026</span><span class="chrome-menu-account-copy"><span class="chrome-drawer-account-value" data-vilda-chrome-drawer-user-value>\u2026</span></span></button><a href="subskrypcja.html" class="chrome-menu-pro" data-menu-pro hidden aria-label="Subskrypcja PRO">PRO</a></div><div class="chrome-menu-account-tools"><a href="ustawienia.html#settings-section-sync" class="chrome-menu-sync" data-menu-sync><span data-lucide="cloud" aria-hidden="true"></span><span data-menu-sync-label>Synchronizacja</span></a><a class="chrome-menu-settings" href="ustawienia.html" aria-label="Ustawienia" title="Ustawienia"><span data-lucide="settings" aria-hidden="true"></span></a><button type="button" class="chrome-menu-logout" data-menu-logout data-vilda-chrome-drawer-user-action aria-label="Zaloguj si\u0119" title="Zaloguj si\u0119"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-vilda-chrome-drawer-action-icon><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path><path d="m10 17 5-5-5-5M15 12H3"></path></svg><span data-vilda-chrome-drawer-action-label hidden>Zaloguj si\u0119</span></button></div></div>';
@@ -1328,7 +1371,7 @@ function Ot(){
   if(!zt())return;
   e.preventDefault();r.location.href="app.html#/"+l;
 }catch{}}
-function Mt(){try{o.addEventListener("click",Pt,!0)}catch{}}function jt(){try{let s=function(){try{var c=r.VildaPersistence;if(c&&typeof c.getTabId=="function")return c.getTabId()}catch{}try{return r.sessionStorage.getItem("vildaTabIdV1")||""}catch{return""}},i=function(){return o.getElementById("clearAllDataBtn")||o.getElementById("clearBtn")||o.getElementById("labClearBtn")},d=function(c){try{if(!c||c.type!=="clear-all"||c.sender&&c.sender===a||!c.tabId||c.tabId!==s())return;var u=i();if(!u)return;n=!0;try{if(u.id==="labClearBtn"){/* Full patient clear also resets laboratory packages and patient context. Local lab clear never broadcasts. */var h=r.VildaPersistence;if(h&&typeof h.dispatchUserStateCleared==="function")h.dispatchUserStateCleared({source:"shell.clear-all"});else r.dispatchEvent(new r.CustomEvent("vilda:user-state-cleared",{detail:{source:"shell.clear-all"}}))}else Cm_clearPatientClick(u)}finally{n=!1}}catch{}};if(!o.documentElement.classList.contains("vilda-embedded"))return;var e;try{e=new r.BroadcastChannel("vilda-shell-clear")}catch{e=null}var t="vilda-shell-clear-ping-v1",a=String(Date.now())+"-"+Math.random().toString(36).slice(2),n=!1;o.addEventListener("click",function(c){try{if(n)return;var u=c.target,l=u&&u.closest?u.closest("#clearAllDataBtn, #clearBtn"):null;if(!l||l.id==="clearBtn"&&c.clcrClearPatient!==!0)return;/* P-KLIRENS-WYCZYSC: clearing only the Klirens data does not clear other frames. */var v={type:"clear-all",sender:a,tabId:s(),ts:Date.now()};if(e)try{e.postMessage(v)}catch{}try{r.localStorage.setItem(t,JSON.stringify(v))}catch{}}catch{}},!1),e&&e.addEventListener("message",function(c){d(c&&c.data)}),r.addEventListener("storage",function(c){if(!(!c||c.key!==t||!c.newValue)){var u=null;try{u=JSON.parse(c.newValue)}catch{u=null}d(u)}})}catch{}}function ye(){if(!Y){Y=!0,Qe();try{var e=o.getElementById("vildaProBadge");e&&typeof MutationObserver=="function"&&new MutationObserver(function(){var t=e.getAttribute("data-pro-state"),a=e.style&&e.style.display!=="none";Q({pro:a&&(t==="active"||t==="upgrade")?t:null})}).observe(e,{attributes:!0,attributeFilter:["data-pro-state","style"]})}catch{}o.addEventListener("vilda:user-state-cleared",oe),Ze(),Bt(),Cm_documentsBind(),At(),It(),_(),C(),pt(),B(),We(),Tt(),me(),Mt(),jt()}}var N={EDGE_PX:28,MIN_RATIO:2,MAX_MS:600,MIN_FRAC:.12,MIN_PX:64};function Re(){for(var e=null,t=0;t<b.length;t++)if(b[t]&&b[t].title==="Narz\u0119dzia"){e=b[t].items;break}var a=[];if(e)for(var n=0;n<e.length;n++)e[n]&&e[n].href&&a.push(e[n].href);return a}function He(e){if(!e)return null;var t=e.dx,a=e.dy,n=e.dt,s=e.startX,i=e.viewportW||0;if(typeof t!="number"||typeof a!="number"||typeof n!="number"||!isFinite(t)||!isFinite(a)||!isFinite(n)||n>N.MAX_MS||s<N.EDGE_PX||s>i-N.EDGE_PX)return null;var d=Math.abs(t),c=Math.abs(a),u=Math.max(N.MIN_PX,i*N.MIN_FRAC);return d<u||d<c*N.MIN_RATIO?null:t<0?"next":"prev"}function Vt(e){for(var t=e,a=0;t&&t.nodeType===1&&a<40;){var n=(t.tagName||"").toLowerCase();if(n==="input"||n==="select"||n==="textarea"||n==="button"||n==="a"||n==="canvas"||n==="svg"||n==="video"||n==="iframe")return!0;try{if(t.getAttribute&&(t.getAttribute("role")==="slider"||t.getAttribute("contenteditable")==="true"||t.hasAttribute("data-no-swipe")))return!0}catch{}try{if(t.scrollWidth-t.clientWidth>4&&r.getComputedStyle){var s=r.getComputedStyle(t).overflowX||"";if(s==="auto"||s==="scroll")return!0}}catch{}t=t.parentNode,a++}return!1}function he(){try{var e=o.documentElement,t=o.body;if(e&&e.classList&&e.classList.contains("vilda-auth-locked")||t&&t.classList&&t.classList.contains("chrome-drawer-open"))return!0;var a=o.getElementById("vilda-auth-ui-root");if(a){var n="";try{n=a.style&&a.style.display||""}catch{}if(!n&&r.getComputedStyle)try{n=r.getComputedStyle(a).display||""}catch{}if(n&&n!=="none")return!0}if(o.querySelector('.vilda-logout-overlay, .ww-onboarding-overlay.is-open, [aria-modal="true"]'))return!0}catch{}return!1}function Dt(e){var t=Re();if(t.length){var a=ge(),n=t.indexOf(a);if(!(n<0)){var s=e==="next"?t[n+1]:t[n-1];if(!(!s||s===a)){try{r.sessionStorage&&r.sessionStorage.setItem(V,JSON.stringify({d:e==="next"?"forward":"back",t:Date.now()}))}catch{}try{r.location.assign(s)}catch{}}}}}function me(){if(me._bound)return;me._bound=!0;var e=0,t=0,a=0,n=!1;function s(d,c,u){if(Vt(u)||he()){n=!1;return}e=d,t=c,a=Date.now(),n=!0}function i(d,c){if(n){n=!1;var u=He({dx:d-e,dy:c-t,dt:Date.now()-a,startX:e,viewportW:r.innerWidth||o.documentElement&&o.documentElement.clientWidth||0});u&&Dt(u)}}r.PointerEvent?(o.addEventListener("pointerdown",function(d){if(d.pointerType!=="touch"||d.isPrimary===!1){n=!1;return}s(d.clientX,d.clientY,d.target)},{passive:!0}),o.addEventListener("pointerup",function(d){d.pointerType==="touch"&&i(d.clientX,d.clientY)},{passive:!0}),o.addEventListener("pointercancel",function(){n=!1},{passive:!0})):(o.addEventListener("touchstart",function(d){if(!d.touches||d.touches.length!==1){n=!1;return}var c=d.touches[0];s(c.clientX,c.clientY,d.target)},{passive:!0}),o.addEventListener("touchend",function(d){if(n){var c=d.changedTouches&&d.changedTouches[0]||null;if(!c){n=!1;return}i(c.clientX,c.clientY)}},{passive:!0}),o.addEventListener("touchcancel",function(){n=!1},{passive:!0}))}function Nt(){o.readyState==="loading"?o.addEventListener("DOMContentLoaded",ye):ye()}r.VildaChrome={__vildaChrome:!0,VERSION:q,init:ye,refreshUserChip:_,refreshPatientChip:C,refreshPatientDocumentsAction:Cm_documentsRefresh,refreshMenuActions:Cm_refreshMenuActions,refreshSyncBtn:Oe,refreshRemindersBtn:E,highlightActiveLink:function(){se()},isPlainNavigationClick:Cm_plainClick,closeDrawer:Cm_closeDrawer,showTip:F,MENU:b,decideSwipe:He,swipeOrder:Re,getCloudOnlySyncPhase:lt,isCloudOnlySyncInProgress:H,waitForCloudOnlySync:ut,showCloudOnlySyncOverlay:function(){var e=o.getElementById("vildaCloudOnlyLoading");e&&typeof e._showLoading=="function"&&e._showLoading()},hideCloudOnlySyncOverlay:function(){var e=o.getElementById("vildaCloudOnlyLoading");e&&typeof e._hide=="function"&&e._hide()}},Nt()})(typeof window<"u"?window:null),(function(r){"use strict";r.vildaScrollTo=function(q,b,W){if(q){var o=typeof W=="number"?W:100,V=b&&b.behavior?b.behavior:"smooth",U=b&&b.block?b.block:"start";setTimeout(function(){try{if(r.innerWidth>=992&&U==="start"){var z=document.querySelector("header"),G=z?z.getBoundingClientRect().height:64,Y=12,K=q.getBoundingClientRect(),Z=Math.round(K.top+r.pageYOffset-G-Y);r.scrollTo({top:Z,behavior:V})}else q.scrollIntoView({behavior:V,block:U})}catch{}},o)}}})(typeof window<"u"?window:{});
+function Mt(){try{o.addEventListener("click",Pt,!0)}catch{}}function jt(){try{let s=function(){try{var c=r.VildaPersistence;if(c&&typeof c.getTabId=="function")return c.getTabId()}catch{}try{return r.sessionStorage.getItem("vildaTabIdV1")||""}catch{return""}},i=function(){return o.getElementById("clearAllDataBtn")||o.getElementById("clearBtn")||o.getElementById("labClearBtn")},d=function(c){try{if(!c||c.type!=="clear-all"||c.sender&&c.sender===a||!c.tabId||c.tabId!==s())return;var u=i();if(!u)return;n=!0;try{if(u.id==="labClearBtn"){/* Full patient clear also resets laboratory packages and patient context. Local lab clear never broadcasts. */var h=r.VildaPersistence;if(h&&typeof h.dispatchUserStateCleared==="function")h.dispatchUserStateCleared({source:"shell.clear-all"});else r.dispatchEvent(new r.CustomEvent("vilda:user-state-cleared",{detail:{source:"shell.clear-all"}}))}else Cm_clearPatientClick(u)}finally{n=!1}}catch{}};if(!o.documentElement.classList.contains("vilda-embedded"))return;var e;try{e=new r.BroadcastChannel("vilda-shell-clear")}catch{e=null}var t="vilda-shell-clear-ping-v1",a=String(Date.now())+"-"+Math.random().toString(36).slice(2),n=!1;o.addEventListener("click",function(c){try{if(n)return;var u=c.target,l=u&&u.closest?u.closest("#clearAllDataBtn, #clearBtn"):null;if(!l||l.id==="clearBtn"&&c.clcrClearPatient!==!0)return;/* P-KLIRENS-WYCZYSC: clearing only the Klirens data does not clear other frames. */var v={type:"clear-all",sender:a,tabId:s(),ts:Date.now()};if(e)try{e.postMessage(v)}catch{}try{r.localStorage.setItem(t,JSON.stringify(v))}catch{}}catch{}},!1),e&&e.addEventListener("message",function(c){d(c&&c.data)}),r.addEventListener("storage",function(c){if(!(!c||c.key!==t||!c.newValue)){var u=null;try{u=JSON.parse(c.newValue)}catch{u=null}d(u)}})}catch{}}function ye(){if(!Y){Y=!0,Qe();try{var e=o.getElementById("vildaProBadge");e&&typeof MutationObserver=="function"&&new MutationObserver(function(){var t=e.getAttribute("data-pro-state"),a=e.style&&e.style.display!=="none";Q({pro:a&&(t==="active"||t==="upgrade")?t:null})}).observe(e,{attributes:!0,attributeFilter:["data-pro-state","style"]})}catch{}o.addEventListener("vilda:user-state-cleared",oe),Ze(),Bt(),Cm_documentsBind(),At(),It(),_(),C(),pt(),B(),We(),Tt(),me(),Mt(),jt()}}var N={EDGE_PX:28,MIN_RATIO:2,MAX_MS:600,MIN_FRAC:.12,MIN_PX:64};function Re(){for(var e=null,t=0;t<b.length;t++)if(b[t]&&b[t].title==="Narz\u0119dzia"){e=b[t].items;break}var a=[];if(e)for(var n=0;n<e.length;n++)e[n]&&e[n].href&&a.push(e[n].href);return a}function He(e){if(!e)return null;var t=e.dx,a=e.dy,n=e.dt,s=e.startX,i=e.viewportW||0;if(typeof t!="number"||typeof a!="number"||typeof n!="number"||!isFinite(t)||!isFinite(a)||!isFinite(n)||n>N.MAX_MS||s<N.EDGE_PX||s>i-N.EDGE_PX)return null;var d=Math.abs(t),c=Math.abs(a),u=Math.max(N.MIN_PX,i*N.MIN_FRAC);return d<u||d<c*N.MIN_RATIO?null:t<0?"next":"prev"}function Vt(e){for(var t=e,a=0;t&&t.nodeType===1&&a<40;){var n=(t.tagName||"").toLowerCase();if(n==="input"||n==="select"||n==="textarea"||n==="button"||n==="a"||n==="canvas"||n==="svg"||n==="video"||n==="iframe")return!0;try{if(t.getAttribute&&(t.getAttribute("role")==="slider"||t.getAttribute("contenteditable")==="true"||t.hasAttribute("data-no-swipe")))return!0}catch{}try{if(t.scrollWidth-t.clientWidth>4&&r.getComputedStyle){var s=r.getComputedStyle(t).overflowX||"";if(s==="auto"||s==="scroll")return!0}}catch{}t=t.parentNode,a++}return!1}function he(){try{var e=o.documentElement,t=o.body;if(e&&e.classList&&e.classList.contains("vilda-auth-locked")||t&&t.classList&&t.classList.contains("chrome-drawer-open"))return!0;var a=o.getElementById("vilda-auth-ui-root");if(a){var n="";try{n=a.style&&a.style.display||""}catch{}if(!n&&r.getComputedStyle)try{n=r.getComputedStyle(a).display||""}catch{}if(n&&n!=="none")return!0}if(o.querySelector('.vilda-logout-overlay, .ww-onboarding-overlay.is-open, [aria-modal="true"]'))return!0}catch{}return!1}function Dt(e){var t=Re();if(t.length){var a=ge(),n=t.indexOf(a);if(!(n<0)){var s=e==="next"?t[n+1]:t[n-1];if(!(!s||s===a)){try{r.sessionStorage&&r.sessionStorage.setItem(V,JSON.stringify({d:e==="next"?"forward":"back",t:Date.now()}))}catch{}try{r.location.assign(s)}catch{}}}}}function me(){if(me._bound)return;me._bound=!0;var e=0,t=0,a=0,n=!1;function s(d,c,u){if(Vt(u)||he()){n=!1;return}e=d,t=c,a=Date.now(),n=!0}function i(d,c){if(n){n=!1;var u=He({dx:d-e,dy:c-t,dt:Date.now()-a,startX:e,viewportW:r.innerWidth||o.documentElement&&o.documentElement.clientWidth||0});u&&Dt(u)}}r.PointerEvent?(o.addEventListener("pointerdown",function(d){if(d.pointerType!=="touch"||d.isPrimary===!1){n=!1;return}s(d.clientX,d.clientY,d.target)},{passive:!0}),o.addEventListener("pointerup",function(d){d.pointerType==="touch"&&i(d.clientX,d.clientY)},{passive:!0}),o.addEventListener("pointercancel",function(){n=!1},{passive:!0})):(o.addEventListener("touchstart",function(d){if(!d.touches||d.touches.length!==1){n=!1;return}var c=d.touches[0];s(c.clientX,c.clientY,d.target)},{passive:!0}),o.addEventListener("touchend",function(d){if(n){var c=d.changedTouches&&d.changedTouches[0]||null;if(!c){n=!1;return}i(c.clientX,c.clientY)}},{passive:!0}),o.addEventListener("touchcancel",function(){n=!1},{passive:!0}))}function Nt(){o.readyState==="loading"?o.addEventListener("DOMContentLoaded",ye):ye()}r.VildaChrome={__vildaChrome:!0,VERSION:q,init:ye,refreshUserChip:_,refreshPatientChip:C,refreshPatientDocumentsAction:Cm_documentsRefresh,refreshMenuActions:Cm_refreshMenuActions,requestPatientClose:Cm_requestPatientClose,refreshSyncBtn:Oe,refreshRemindersBtn:E,highlightActiveLink:function(){se()},isPlainNavigationClick:Cm_plainClick,closeDrawer:Cm_closeDrawer,showTip:F,MENU:b,decideSwipe:He,swipeOrder:Re,getCloudOnlySyncPhase:lt,isCloudOnlySyncInProgress:H,waitForCloudOnlySync:ut,showCloudOnlySyncOverlay:function(){var e=o.getElementById("vildaCloudOnlyLoading");e&&typeof e._showLoading=="function"&&e._showLoading()},hideCloudOnlySyncOverlay:function(){var e=o.getElementById("vildaCloudOnlyLoading");e&&typeof e._hide=="function"&&e._hide()}},Nt()})(typeof window<"u"?window:null),(function(r){"use strict";r.vildaScrollTo=function(q,b,W){if(q){var o=typeof W=="number"?W:100,V=b&&b.behavior?b.behavior:"smooth",U=b&&b.block?b.block:"start";setTimeout(function(){try{if(r.innerWidth>=992&&U==="start"){var z=document.querySelector("header"),G=z?z.getBoundingClientRect().height:64,Y=12,K=q.getBoundingClientRect(),Z=Math.round(K.top+r.pageYOffset-G-Y);r.scrollTo({top:Z,behavior:V})}else q.scrollIntoView({behavior:V,block:U})}catch{}},o)}}})(typeof window<"u"?window:{});
 
 /* P-HEADER-GEOMETRY: layout reads the rendered active form, independently of
  * the save-state owner. It never changes form values, vault data or routes. */

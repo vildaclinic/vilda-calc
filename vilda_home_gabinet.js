@@ -199,6 +199,7 @@
     edit.querySelector('span').textContent = formatted ? 'Edytuj wizytę z ' + formatted : 'Edytuj wizytę';
     header.querySelector('[data-trash-visit]').hidden = status.mode !== 'edit' || !status.snapshotId;
     header.querySelector('[data-visit-actions]').disabled = busy;
+    header.querySelector('[data-close-patient]').disabled = busy;
     if (busy) setVisitMenu(false);
     const visibleTab = historyView ? 'history' : screen;
     header.querySelectorAll('[role="tab"]').forEach(tab => {
@@ -306,7 +307,7 @@
     if (!root) return;
     const nextAccount = access();
     if (account !== nextAccount) {
-      sequence++; selecting = false; pendingNote = pendingOfficeRecord = null; dismissHistory(); detach(true); clearRegistration(true); destroyPicker(); clearRapidUI(); entryView = 'launch';
+      sequence++; selecting = false; pendingNote = pendingOfficeRecord = null; dismissHistory(); detach(true); clearRegistration(true); destroyPicker(); clearRapidUI(); entryView = w.location.hash === '#gabinet' && !w.frameElement ? 'office' : 'launch';
       clearDirectoryReturn(true); target = null; screen = 'start'; section = 'antro'; account = nextAccount;
       header.querySelector('h1').textContent = '';
       header.querySelector('.gb-identity-meta').textContent = '';
@@ -398,9 +399,9 @@
   function schedule() {
     if (!frame) frame = w.requestAnimationFrame(() => { frame = 0; render(); });
   }
-  function showStart(view = 'launch') {
+  function showStart(view = 'launch', endedPatient = false) {
     if (!account || !leaveRapidIntake() || !detach(false)) return false;
-    clearRegistration(); resumedPatient = null; clearDirectoryReturn();
+    clearRegistration(); resumedPatient = null; clearDirectoryReturn(endedPatient && !selected());
     entryView = view === 'office' ? 'office' : 'launch';
     if (picker) picker.showView(entryView);
     dismissHistory();
@@ -496,6 +497,29 @@
     });
     entry.history.enter();
     headerState();
+  }
+  // The breadcrumb is navigation. Ending work with a patient is a separate,
+  // explicit action shared by the card header, Analysis and the side panel.
+  function capturePatientClose() {
+    const patientId = target;
+    if (!root || !owns(patientId) || !Object.hasOwn(labels, screen) || selecting ||
+        w.VildaHomePatientNative?.hasOpenInlineEditor() || w.VildaHomeEncounter.state(patientId).busy) return null;
+    const inScreen = capturePatientScreen(patientId), visit = w.VildaHomeEncounter.state(patientId);
+    function current(receipt) {
+      if (!inScreen() || !owns(patientId) || selecting || w.VildaHomePatientNative?.hasOpenInlineEditor()) return false;
+      const now = w.VildaHomeEncounter.state(patientId);
+      return !now.busy && now.visitId === visit.visitId && (now.snapshotId === visit.snapshotId && now.revision === visit.revision ||
+        receipt?.patientId === patientId && receipt.snapshotId === now.snapshotId);
+    }
+    return {patientId, current, get patientLabel() { return patientName(); }};
+  }
+  function requestPatientClose(button) {
+    if (w.VildaHomePatientNative?.hasOpenInlineEditor()) {
+      showMessage('Zakończ edycję otwartego formularza, aby zamknąć kartę pacjenta.');
+      return false;
+    }
+    const chrome = w.frameElement?.classList.contains('app-pane') ? w.parent.VildaChrome : w.VildaChrome;
+    return chrome?.requestPatientClose(button) === true;
   }
   function closePatientCard() {
     const shell = w.parent?.VildaShell;
@@ -988,7 +1012,8 @@
       '<button type="button" data-patient-action="versions">Historia wersji</button></div></div></div>' +
       '<button type="button" class="gb-primary" data-home-encounter><span class="gb-action-copy" data-action-caption></span>' +
       '<span class="gb-action-copy gb-action-reserve" aria-hidden="true" data-longest="Zapisz zmiany"></span></button></div></div>' +
-      '<div class="gb-person-line"><div class="gb-identity"><h1></h1><div class="gb-visit-summary"><span class="gb-identity-meta" hidden></span>' +
+      '<div class="gb-person-line"><div class="gb-identity"><div class="gb-identity-title"><h1></h1><button type="button" data-close-patient aria-label="Zamknij kartę pacjenta" title="Zamknij kartę pacjenta">' +
+      '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 6 12 12M18 6 6 18"/></svg><span>Zamknij kartę pacjenta</span></button></div><div class="gb-visit-summary"><span class="gb-identity-meta" hidden></span>' +
       '<div class="gb-visit-context" hidden><span class="gb-visit-source"><span data-state-label></span> <time></time></span>' +
       '<span class="gb-readonly-badge" hidden><span>Tylko odczyt</span></span></div></div></div>' +
       '<div class="gb-patient-nav"><div class="gb-patient-tabs" role="tablist" aria-label="Karta pacjenta"></div></div></div></div>' +
@@ -1027,6 +1052,7 @@
       }
     });
     header.querySelector('[data-start]').onclick = closePatientCard;
+    header.querySelector('[data-close-patient]').onclick = event => requestPatientClose(event.currentTarget);
     for (const action of header.querySelectorAll('[data-patient-action]')) {
       action.onclick = () => openPatientAction(action.dataset.patientAction);
     }
@@ -1137,7 +1163,7 @@
     isAvailable: () => Boolean(access()),
     getVisibleFormContext, captureVisitReturn,
     isRapidIntake, hasRapidDraft, leaveRapidIntake, saveRapid, rapidDiagnosis, captureRapidClear,
-    capturePatientScreen, attachDirectoryReturn,
+    capturePatientScreen, capturePatientClose, requestPatientClose, attachDirectoryReturn,
     showStart, showAnalysis, selectPatient, openPatient, prepareLabEntry, visitMeasurementsReadOnly, openVisitHistory, openOverview: (key = 'antro') => showOverview(key),
     openReminders: () => screen !== 'start' && showOverview('reminders'),
     captureVisitBinding: patientId => screen !== 'start' && target === patientId && owns(patientId)

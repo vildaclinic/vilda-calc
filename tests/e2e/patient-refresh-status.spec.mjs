@@ -129,9 +129,9 @@ for (const width of [1440, 390]) {
           // The presentation must leave the real unsaved-data guard intact.
           const menu = await visibleChromeMenu(page);
           await menu.locator('[data-menu-clear]').click();
-          const warning = owner.getByRole('dialog', { name: /^Zapisać (wpisane dane|zmiany) przed wyczyszczeniem\?$/u });
+          const warning = owner.getByRole('dialog', { name: 'Zamknąć kartę pacjenta?' });
           await expect(warning).toBeVisible();
-          await warning.getByRole('button', { name: 'Anuluj', exact: true }).click();
+          await warning.getByRole('button', {name:'Wróć do wizyty',exact:true}).click();
           expect((await captureRefreshPatient(owner)).fields).toEqual(after.fields);
         }
       } catch (error) {

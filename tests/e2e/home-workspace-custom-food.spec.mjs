@@ -124,9 +124,9 @@ test('własne produkty zachowują dane z etykiety po zastosowaniu i odtworzeniu 
   await expect(frame.locator('#foodTotalKcal')).toContainText(/395\s*kcal/);
 
   await frame.locator('#clearAllDataBtn').click();
-  const clearWarning = frame.getByRole('dialog', { name: /^Zapisać (wpisane dane|zmiany) przed wyczyszczeniem\?$/ });
+  const clearWarning = frame.getByRole('dialog', { name: 'Zamknąć kartę pacjenta?' });
   await expect.poll(async () => await clearWarning.isVisible() || (await liveRows()).length === 0).toBe(true);
-  if (await clearWarning.isVisible()) await clearWarning.getByRole('button', { name: /^Odrzuć (dane|zmiany) i wyczyść$/ }).click();
+  if (await clearWarning.isVisible()) await clearWarning.getByRole('button', { name: 'Odrzuć niezapisane zmiany i zamknij' }).click();
   await expect.poll(liveRows).toEqual([]);
   await expect.poll(async () => (await patientFood()).custom).toBeUndefined();
 });

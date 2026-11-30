@@ -274,7 +274,7 @@ test('guest shell: Save and Documents keep one line inside 44px actions with fal
   // account-dependent save actions must not make this separate action inert.
   await owner.locator('#firstName').fill('Fikcyjny gość Wyczyść');
   await owner.locator('#height').fill('150');
-  const clear = menu.getByRole('button', { name: 'Wyczyść', exact: true });
+  const clear = menu.getByRole('button', {name:'Wyczyść obliczenie',exact:true});
   await expect(clear).toBeEnabled();
   await expect(clear).toHaveCSS('font-size', '14px');
   await clear.click();

@@ -1227,9 +1227,9 @@ runner((legacy ? 'PR 1: ' : '') + 'Start and Reminders: returning from a real br
   else {
     const menu = await visibleChromeMenu(page);
     await menu.locator('[data-menu-clear]').click();
-    const guard = start.getByRole('dialog', { name: /^Zapisać (wpisane dane|zmiany) przed wyczyszczeniem\?$/u });
+    const guard = start.getByRole('dialog', { name: 'Zamknąć kartę pacjenta?' });
     await expect(guard).toBeVisible();
-    await guard.getByRole('button', { name:'Anuluj', exact: true }).click();
+    await guard.getByRole('button', {name:'Wróć do wizyty', exact:true}).click();
     await expect(guard).toHaveCount(0);
   }
   await expect(start.locator('#weight')).toHaveValue('47');
