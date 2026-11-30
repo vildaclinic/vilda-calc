@@ -360,7 +360,28 @@ async function przejdz(page, url) {
   if (zablokowany) await page.reload({ waitUntil: 'load' });
 }
 
-test('zapis z kalkulatora klirensu przenosi datę pomiaru odtworzonej wizyty', async ({ page }) => {
+async function zapiszPoPowrocieZKlirensu(page, pid) {
+  const przed = await glowa(page, pid);
+  expect(await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(pid);
+  expect(await page.evaluate(() => window.saveUserData()), 'samodzielny Klirens nie zapisuje wizyty').toBeNull();
+  expect(await glowa(page, pid), 'odmowa zapisu zachowuje migawkę pacjenta').toEqual(przed);
+
+  await przejdz(page, '/index.html');
+  await gotowa(page);
+  await expect(page.locator('#height')).toBeVisible();
+  expect(await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(pid);
+  expect(await page.evaluate(() => window.collectUserData().user.measuredAtISO)).toBe('2026-06-03');
+  await expect.poll(() => page.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().ready)).toBe(true);
+  await page.locator('#heartRate').fill('120');
+  await page.getByRole('button', { name: 'Zapisz dane bieżącego formularza' }).click();
+  await expect.poll(() => glowa(page, pid)).toMatchObject({
+    savedAtISO: expect.stringMatching(/^2026-06-28T/), measuredAtISO: '2026-06-03', age: 0, ageMonths: 4,
+  });
+  const rekord = await page.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots[0].payload.bp.heartRate, pid);
+  expect(Number(rekord), 'ten sam pacjent ma również nowo wpisane tętno').toBe(120);
+}
+
+test('po odtworzeniu w Klirensie formularz wizyty zapisuje pierwotną datę pomiaru', async ({ page }) => {
   test.setTimeout(300_000);
   // Chłopiec ur. 01-02-2026, pomiar 03-06-2026 (122. doba, 4 mies.).
   await page.clock.setSystemTime(new Date('2026-06-03T10:00:00Z'));
@@ -371,7 +392,7 @@ test('zapis z kalkulatora klirensu przenosi datę pomiaru odtworzonej wizyty', a
   expect(wizyta.dokladny.days).toBe(122);
   await page.evaluate(() => window.clearAllData());
 
-  // 28-06: ta sama wizyta na stronie klirensu („Odtwórz zapisany stan" i zapis).
+  // 28-06: ta sama wizyta odtworzona na stronie klirensu, zapisana po powrocie do formularza.
   await page.clock.setSystemTime(new Date('2026-06-28T10:00:00Z'));
   await przejdz(page, '/kalkulator-klirens.html');
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked()
@@ -390,11 +411,9 @@ test('zapis z kalkulatora klirensu przenosi datę pomiaru odtworzonej wizyty', a
   await page.waitForTimeout(1500);
   expect(await page.evaluate(() => window.sessionStorage.getItem('vildaLoadChoiceV1'))).toBe('restore');
   expect(await page.evaluate(() => window.collectUserData().user.measuredAtISO), 'dotąd zapis z klirensu gubił datę').toBe('2026-06-03');
-  expect(await page.evaluate(async () => Boolean(await window.saveUserData()))).toBe(true);
-  await page.waitForTimeout(1500);
-  expect(await glowa(page, pid)).toMatchObject({ measuredAtISO: '2026-06-03' });
+  await zapiszPoPowrocieZKlirensu(page, pid);
 
-  // 20-07: ta sama wizyta w formularzu głównym — doba pomiaru 03-06, nie dzień zapisu z klirensu.
+  // 20-07: ta sama wizyta w formularzu głównym — doba pomiaru 03-06, nie dzień ponownego zapisu.
   await page.clock.setSystemTime(new Date('2026-07-20T10:00:00Z'));
   await przejdz(page, '/index.html');
   await gotowa(page);
@@ -709,7 +728,7 @@ test('G2: ponowny zapis odtworzonej wizyty bez daty urodzenia nie przesuwa dnia 
   expect(zapasowa[1].slice(0, 10), 'nowa masa: świeży timestampISO').toBe('2026-07-20');
 });
 
-test('G5: wizyta sprzed wdrożenia (bez measuredAtISO) zapisana ponownie z kalkulatora klirensu zachowuje dzień pomiaru', async ({ page }) => {
+test('G5: wizyta sprzed wdrożenia (bez measuredAtISO) zachowuje dzień pomiaru po odtworzeniu w Klirensie i zapisie w formularzu wizyty', async ({ page }) => {
   test.setTimeout(300_000);
   // 03-06-2026: zapis jak przed #589 — rekord bez user.measuredAtISO.
   await page.clock.setSystemTime(new Date('2026-06-03T10:00:00Z'));
@@ -722,7 +741,7 @@ test('G5: wizyta sprzed wdrożenia (bez measuredAtISO) zapisana ponownie z kalku
   expect(await glowa(page, pid)).toMatchObject({ age: 0, ageMonths: 4, measuredAtISO: undefined });
   await page.evaluate(() => window.clearAllData());
 
-  // 28-06: strona klirensu, „Odtwórz zapisany stan" i zapis.
+  // 28-06: stary zapis odtworzony w Klirensie, następnie zapisany w formularzu wizyty.
   await page.clock.setSystemTime(new Date('2026-06-28T10:00:00Z'));
   await przejdz(page, '/kalkulator-klirens.html');
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked()
@@ -737,9 +756,7 @@ test('G5: wizyta sprzed wdrożenia (bez measuredAtISO) zapisana ponownie z kalku
   await page.evaluate(() => { window.confirm = () => true; window.restoreLoadedState(); });
   await page.waitForTimeout(1500);
   expect(await page.evaluate(() => window.collectUserData().user.measuredAtISO), 'dotąd brak daty i świeży timestampISO').toBe('2026-06-03');
-  expect(await page.evaluate(async () => Boolean(await window.saveUserData()))).toBe(true);
-  await page.waitForTimeout(1500);
-  expect(await glowa(page, pid)).toMatchObject({ measuredAtISO: '2026-06-03' });
+  await zapiszPoPowrocieZKlirensu(page, pid);
 
   // 20-07: formularz główny — doba pomiaru 03-06 (122.), nie 28-06 (147.).
   await page.clock.setSystemTime(new Date('2026-07-20T10:00:00Z'));
