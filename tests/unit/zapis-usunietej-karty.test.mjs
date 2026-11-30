@@ -481,7 +481,7 @@ describe('A13 — główny „Zapisz dane” w oknie z kartą scaloną albo usun
       ton: 'blad',
     });
     expect(F.w.lastLoadedData, 'baza formularza bez zmian').toBe(baza);
-    expect(F.zd, 'bez zdarzenia wczytania').toHaveLength(0);
+    expect(F.zd.map(({ type }) => type)).toEqual(['vilda:patient-load-presentation']);
     expect(F.w._vildaCurrentPatientId, 'okno nie celuje już w X').toBeNull();
     expect(F.ses.getItem('vildaCurrentPatientId')).toBeNull();
     expect(await stan(d, x)).toEqual({ rekord: false, wersje: 0, nagrobek: true });
