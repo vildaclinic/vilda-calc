@@ -22,7 +22,7 @@
     if (patientId) recentSession.dates.delete(patientId);
     else recentSession.dates.clear();
     recentSession.preview = null;
-    active?.refresh();
+    active?.requestRefresh();
   }
   doc.addEventListener('vilda:sync-merged', () => invalidateRecents());
   doc.addEventListener('vildaProAccessChanged', () => {
@@ -32,7 +32,7 @@
     if (!recentSession || event.key !== 'vilda-note-changed-ping-v1') return;
     let signal;
     try { signal = JSON.parse(event.newValue); } catch (_) {}
-    if (signal?.type === 'note-changed' && ['save','delete'].includes(signal.action)) active?.refresh();
+    if (signal?.type === 'note-changed' && ['save','delete'].includes(signal.action)) active?.requestRefresh();
     else invalidateRecents();
   });
 
@@ -254,6 +254,7 @@
   const relatedPreviewRows = 2;
   const visibleAppointmentRows = 3;
   const visibleRecentPatients = 3;
+  const refreshDelay = 75;
 
   function sectionHeading(key, name, id, showCount = true) {
     const label = id + '-label';
@@ -353,7 +354,9 @@
     const recentCache = sessionRecents(vault,session);
     let displayedRecents, directoryReady;
     const events = new AbortController(), listen = {signal:events.signal};
+    const pane = w.frameElement?.matches('iframe.app-pane') ? w.frameElement : null;
     let sequence = 0, busy = false, destroyed = false, patients = new Map(), reader = null, midnight;
+    let reading = false, refreshTask = null, refreshPending = false, refreshTimer = 0, suspended = false;
     let directoryError = false;
     let view = options.initialView === 'office' ? 'office' : 'launch';
     const launchStatus = get('.vgs-launch-status');
@@ -361,6 +364,8 @@
       if (destroyed || !scope.isConnected || w.VildaVault !== vault || !w.VildaProAccess?.hasAccess() || !w.VildaAuthUI?.isBootReady()) return false;
       try { vault.assertSyncOperationSession(session); return true; } catch (_) { return false; }
     }
+    function visible() { return !suspended && !doc.hidden && !host.hidden && (!pane || pane.isConnected && !pane.hidden); }
+    function officeVisible() { return view === 'office' && visible(); }
     function closeSearch() {
       results.hidden = true;
       toggle.setAttribute('aria-expanded','false');
@@ -438,8 +443,7 @@
       recent.setAttribute('aria-busy','false');
       recentList.replaceChildren(recentMessage(retryMessage(message)));
     }
-    let recentTask = Promise.resolve();
-    function recentVisits(valid) {
+    async function recentVisits(valid) {
       recent.hidden = !get('.vgs-working').hidden;
       if (recent.hidden) return;
       const model = w.VildaHomeVisitComparisonModel;
@@ -448,39 +452,37 @@
       for (const id of recentCache.dates.keys()) if (!patients.has(id)) recentCache.dates.delete(id);
       // Directory save times validate cached readings. Only clinical visit dates determine the order.
       const records = [...patients.values()].filter(person => person.count !== 0);
-      recentTask = recentTask.then(async () => {
-        const dated = [];
-        let index = 0, failed = false;
-        async function read() {
-          while (valid() && index < records.length) {
-            const person = records[index++];
-            let cached = recentCache.dates.get(person.id);
-            if (!person.saved || !cached || cached.saved !== person.saved || cached.count !== person.count) {
-              try {
-                const visits = await vault.getPatientVisits(person.id,{includeProfile:false,directoryEntry:person.directoryEntry});
-                if (!valid()) return;
-                let latest = '';
-                for (const visit of visits) {
-                  if (visit.patientId !== person.id) continue;
-                  const date = model.clinicalDate(visit);
-                  if (date && date <= day && date > latest) latest = date;
-                }
-                cached = {saved:person.saved,count:person.count,latest};
-                recentCache.dates.set(person.id,cached);
-              } catch (_) { failed = true; continue; }
-            }
-            if (cached.latest) dated.push({id:person.id,name:person.name,date:cached.latest});
+      const dated = [];
+      let index = 0, failed = false;
+      async function read() {
+        while (valid() && index < records.length) {
+          const person = records[index++];
+          let cached = recentCache.dates.get(person.id);
+          if (!person.saved || !cached || cached.saved !== person.saved || cached.count !== person.count) {
+            try {
+              const visits = await vault.getPatientVisits(person.id,{includeProfile:false,directoryEntry:person.directoryEntry});
+              if (!valid()) return;
+              let latest = '';
+              for (const visit of visits) {
+                if (visit.patientId !== person.id) continue;
+                const date = model.clinicalDate(visit);
+                if (date && date <= day && date > latest) latest = date;
+              }
+              cached = {saved:person.saved,count:person.count,latest};
+              recentCache.dates.set(person.id,cached);
+            } catch (_) { failed = true; continue; }
           }
+          if (cached.latest) dated.push({id:person.id,name:person.name,date:cached.latest});
         }
-        await Promise.all([read(),read()]);
-        if (!valid()) return;
-        if (failed) { recentError('Nie udało się wczytać ostatnich wizyt.'); return; }
-        dated.sort((a,b) => b.date.localeCompare(a.date) || a.name.localeCompare(b.name,'pl'));
-        const rows = dated.slice(0,visibleRecentPatients), previous = recentCache.preview;
-        if (previous?.length !== rows.length || rows.some((row,i) =>
-          row.id !== previous[i].id || row.date !== previous[i].date || row.name !== previous[i].name)) recentCache.preview = rows;
-        renderRecents(recentCache.preview);
-      });
+      }
+      await Promise.all([read(),read()]);
+      if (!valid()) return;
+      if (failed) { recentError('Nie udało się wczytać ostatnich wizyt.'); return; }
+      dated.sort((a,b) => b.date.localeCompare(a.date) || a.name.localeCompare(b.name,'pl'));
+      const rows = dated.slice(0,visibleRecentPatients), previous = recentCache.preview;
+      if (previous?.length !== rows.length || rows.some((row,i) =>
+        row.id !== previous[i].id || row.date !== previous[i].date || row.name !== previous[i].name)) recentCache.preview = rows;
+      renderRecents(recentCache.preview);
     }
     function identity(record, full) {
       const cell = element('div','vgs-person'), value = element('div');
@@ -603,10 +605,7 @@
         schedule.append(row);
       }
     }
-    async function refresh() {
-      if (!current()) { destroy(); return; }
-      const request = ++sequence;
-      const valid = () => current() && request === sequence;
+    function updateDate() {
       const now = new Date(), nextDay = new Date(now.getFullYear(),now.getMonth(),now.getDate()+1);
       day = civilDay(now);
       if (recentCache.day !== day) {
@@ -622,15 +621,10 @@
       }
       clearTimeout(midnight);
       midnight = w.setTimeout(refresh, nextDay.getTime() - now.getTime() + 100);
-      reader?.dispose();
-      reader = null;
-      if (view !== 'office') {
-        patients.clear(); recentList.replaceChildren(); recent.hidden = true; displayedRecents = undefined;
-        results.replaceChildren(); get('.vgs-working').replaceChildren(); get('.vgs-working').hidden = true;
-        schedule.replaceChildren(); feedback.replaceChildren(); query.value = '';
-        for (const key of Object.keys(sections)) { get('.vgs-' + key + ' .vgs-related-body').replaceChildren(); showCount(key,null); }
-        showScheduleCount(null); return;
-      }
+    }
+    async function readOffice(request) {
+      const valid = () => request === sequence && officeVisible() && current();
+      updateDate();
       recent.hidden = !get('.vgs-working').hidden;
       if (!recent.hidden) renderRecents(recentCache.preview);
       const dateForRead = day;
@@ -652,10 +646,10 @@
         directoryError = result.status !== 'fulfilled';
         patients = new Map((directoryError ? [] : result.value).map(patientRow).sort((a,b)=>a.name.localeCompare(b.name,'pl')).map(record=>[record.id,record]));
         workingVisit();
-        recentVisits(valid);
         feedback.replaceChildren();
         if (!results.hidden) search();
       });
+      const recentRead = directoryReady.then(() => { if (valid()) return recentVisits(valid); });
       const scheduleRead = Promise.allSettled([directoryReady,appointments]).then(([,result]) => {
         if (!valid()) return;
         if (result.status === 'fulfilled') renderSchedule(result.value);
@@ -664,19 +658,86 @@
       const related = (key, promise) => Promise.allSettled([directoryReady,promise]).then(([,result]) => {
         if (valid()) renderRelated(key,result);
       });
-      try { await Promise.all([scheduleRead,related('reminders',reminders),related('care',plans)]); }
-      finally { ownReader?.dispose(); if (reader === ownReader) reader = null; }
+      try { await Promise.allSettled([recentRead,scheduleRead,related('reminders',reminders),related('care',plans)]); }
+      finally { if (reader === ownReader) { ownReader?.dispose(); reader = null; } }
     }
+    function scheduleRefresh() {
+      if (reading || refreshTimer || !refreshPending || !officeVisible()) return;
+      refreshTimer = w.setTimeout(runRefresh, refreshDelay);
+    }
+    function runRefresh() {
+      if (reading) return refreshTask;
+      clearTimeout(refreshTimer); refreshTimer = 0;
+      if (!refreshPending || !officeVisible()) return;
+      if (!current()) { destroy(); return; }
+      refreshPending = false;
+      reading = true;
+      refreshTask = readOffice(sequence).finally(() => {
+        reading = false; refreshTask = null;
+        scheduleRefresh();
+      });
+      return refreshTask;
+    }
+    function markRefresh() {
+      if (!current()) { destroy(); return false; }
+      if (view !== 'office') return false;
+      // Invalidate the snapshot immediately. One pending flag represents all
+      // changes until the next read can start, including while hidden.
+      sequence++; refreshPending = true;
+      return true;
+    }
+    function requestRefresh() { if (markRefresh()) scheduleRefresh(); }
+    function cancelRefresh(retry = false) {
+      sequence++; refreshPending = retry;
+      clearTimeout(refreshTimer); refreshTimer = 0;
+      reader?.dispose(); reader = null;
+    }
+    async function refresh() {
+      if (view === 'office') {
+        if (!markRefresh()) return;
+        if (reading) await refreshTask;
+        return runRefresh();
+      }
+      if (!current()) { destroy(); return; }
+      cancelRefresh(); updateDate();
+      patients.clear(); recentList.replaceChildren(); recent.hidden = true; displayedRecents = undefined;
+      results.replaceChildren(); get('.vgs-working').replaceChildren(); get('.vgs-working').hidden = true;
+      schedule.replaceChildren(); feedback.replaceChildren(); query.value = '';
+      for (const key of Object.keys(sections)) { get('.vgs-' + key + ' .vgs-related-body').replaceChildren(); showCount(key,null); }
+      showScheduleCount(null);
+    }
+    function visibilityChanged() {
+      if (!current()) { destroy(); return; }
+      if (!visible()) {
+        if (view === 'office' && (reading || refreshPending)) cancelRefresh(true);
+        return;
+      }
+      if (day !== civilDay(new Date())) { updateDate(); requestRefresh(); }
+      else scheduleRefresh();
+    }
+    const visibilityObserver = new w.MutationObserver(visibilityChanged);
+    function observeVisibility() {
+      visibilityObserver.observe(host,{attributeFilter:['hidden']});
+      if (pane) visibilityObserver.observe(pane,{attributeFilter:['hidden']});
+    }
+    observeVisibility();
+    doc.addEventListener('visibilitychange',visibilityChanged,listen);
+    w.addEventListener('pagehide',() => {
+      suspended = true; visibilityObserver.disconnect(); visibilityChanged();
+    },listen);
+    w.addEventListener('pageshow',() => {
+      suspended = false; observeVisibility(); visibilityChanged();
+    },listen);
     const unsubscribePrivacy = w.VildaRemindersPrivacy?.subscribe(hidden => {
       if (!current() || view !== 'office') return;
       if (hidden) for (const key of Object.keys(sections)) renderRelated(key,{status:'fulfilled',value:[]});
-      refresh();
+      requestRefresh();
     });
     function destroy() {
       if (destroyed) return;
-      destroyed = true; sequence++; events.abort(); clearTimeout(midnight);
+      destroyed = true; cancelRefresh(); events.abort(); clearTimeout(midnight); visibilityObserver.disconnect();
       unsubscribePrivacy?.();
-      reader?.dispose(); reader = null; patients.clear(); if (dialog.open) dialog.close();
+      patients.clear(); if (dialog.open) dialog.close();
       // Keep the stylesheet attached across views and discard the session DOM.
       launcher.remove(); page.remove(); dialog.remove();
       if (active?.scope === scope) active = null;
@@ -704,7 +765,7 @@
     }
     doc.addEventListener('pointerdown',offSearch,listen);
     doc.addEventListener('focusin',offSearch,listen);
-    doc.addEventListener('vilda:home-encounter-changed',refresh,listen);
+    doc.addEventListener('vilda:home-encounter-changed',requestRefresh,listen);
     function showView(next, focus = false) {
       if (!current()) return;
       view = next === 'office' ? 'office' : 'launch';
@@ -746,7 +807,7 @@
     get('[data-entry="rapid"]').onclick = () => openEntry(options.onRapid);
     get('[data-entry="quick"]').onclick = openQuick;
     const showQuick = bindQuick(dialog,current);
-    active = {scope,vault,destroy,refresh,showView,focusSearch() {
+    active = {scope,vault,destroy,refresh,requestRefresh,showView,focusSearch() {
       if (view === 'office' && current()) query.focus({preventScroll:true});
     }};
     if (!watched.has(vault)) {
@@ -760,7 +821,7 @@
       }
       vault.onPatientNoteChanged?.(() => {
         if (recentSession?.vault !== vault) return;
-        active?.refresh();
+        active?.requestRefresh();
       });
     }
     showView(view);
