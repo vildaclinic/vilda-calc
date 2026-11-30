@@ -87,6 +87,26 @@ describe('Zapis trafia w ten sam rekord, gdy formularz opisuje tę samą osobę'
     expect(silnik()({ name: PACJENT }, okno())).toBe('pat_fikcyjny_1');
   });
 
+  it('rozpoznaje historyczną kolejność pełnej nazwy po odtworzeniu obu zapisanych części', () => {
+    const patientId = 'pat_fikcyjny_1';
+    const user = { firstName: 'Kalina', lastName: 'Fikcyjna Wieloczłonowa', dobISO: '2014-06-15' };
+    const saved = { name: 'Kalina Fikcyjna Wieloczłonowa', user, visit: { patientId } };
+    const current = { name: 'Fikcyjna Wieloczłonowa Kalina', user: { ...user } };
+    const resolve = silnik(), w = okno({ wczytane: saved });
+    expect(resolve(current, w)).toBe(patientId);
+    for (const different of [
+      { ...current, name: 'Inna Kalina' },
+      { ...current, user: { ...user, lastName: 'Inna' } },
+      { ...current, user: { ...user, firstName: 'Fikcyjna Wieloczłonowa', lastName: 'Kalina' } },
+      { ...current, user: { firstName: 'Kalina' } },
+      { ...current, user: { ...user, dobISO: '2012-01-12' } },
+      { ...current, visit: { patientId: 'pat_fikcyjny_2' } },
+    ]) expect(resolve(different, w)).toBeNull();
+    expect(resolve(current, okno({ wczytane: { ...saved, visit: { patientId: 'pat_fikcyjny_2' } } }))).toBeNull();
+    expect(resolve(current, okno({ wczytane: { ...saved, name: 'Inna Kalina' } }))).toBeNull();
+    expect(resolve(current, okno({ wczytane: { name: saved.name } }))).toBeNull();
+  });
+
   it('id z sessionStorage, gdy zmienna okna przepadła po odświeżeniu karty', () => {
     const w = okno({ pid: null, sesja: 'pat_fikcyjny_2' });
     expect(silnik()({ name: PACJENT }, w)).toBe('pat_fikcyjny_2');
@@ -122,6 +142,21 @@ describe('Bramka: nigdy nie nadpisuj rekordu innej osoby', () => {
     const w = okno({ pid: null });
     expect(silnik()({ name: PACJENT }, w)).toBeNull();
   });
+});
+
+it('podczas wczytania ustala tę samą nazwę w powiązanych polach, zachowując odrębny wpis formularza wzrastania', () => {
+  const restore = wytnij(src, 'restoreExplicitNameParts');
+  const fields = Object.fromEntries(Object.entries({
+    name: 'Kalina Fikcyjna', firstName: 'Fikcyjna', lastName: 'Kalina',
+    advName: 'Kalina Fikcyjna', basicGrowthName: 'Odrębna etykieta testowa',
+  }).map(([id, value]) => [id, { value }]));
+  const apply = new Function('f', restore + '\nreturn restoreExplicitNameParts;')(id => fields[id]);
+  apply({ name: 'Kalina Fikcyjna', user: { firstName: 'Kalina', lastName: 'Fikcyjna' } }, true);
+  expect(fields.name.value).toBe('Fikcyjna Kalina');
+  expect(fields.firstName.value).toBe('Kalina');
+  expect(fields.lastName.value).toBe('Fikcyjna');
+  expect(fields.advName.value).toBe('Fikcyjna Kalina');
+  expect(fields.basicGrowthName.value).toBe('Odrębna etykieta testowa');
 });
 
 describe('Awaria otoczenia nie wywraca zapisu', () => {
