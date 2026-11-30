@@ -164,17 +164,18 @@
     age.textContent = ageInHeader(status, date);
     age.hidden = !age.textContent;
     const stateLabel = draft ? (status.mode === 'edit' ? 'Edycja wizyty' : 'Nowa wizyta') :
-      status.visitId ? 'Ostatnia wizyta' : 'Karta pacjenta';
+      status.visitId ? 'Podgląd wizyty' : 'Karta pacjenta';
     const context = header.querySelector('.gb-visit-context');
     const readOnly = !draft && !!status.visitId;
     context.hidden = !draft && !readOnly;
     const contextLabel = context.querySelector('[data-state-label]');
-    contextLabel.textContent = readOnly ? 'Wizyta' : stateLabel;
-    contextLabel.hidden = readOnly && !date;
+    const archiveDate = !date && status.date;
+    contextLabel.textContent = archiveDate ? (draft ? 'Edycja zapisu z' : 'Zapis z') : readOnly ? 'Wizyta' : stateLabel;
+    contextLabel.hidden = readOnly && !status.date;
     context.querySelector('.gb-readonly-badge').hidden = !readOnly;
-    const formatted = date.split('-').reverse().join('.');
+    const formatted = (date || archiveDate || '').split('-').reverse().join('.');
     const time = context.querySelector('time');
-    if (date) time.dateTime = date; else time.removeAttribute('datetime');
+    if (status.date) time.dateTime = status.date; else time.removeAttribute('datetime');
     time.textContent = formatted || 'Data nieustalona';
     const formLabel = analysis.querySelector('.vhome-card-heading > span');
     if (formLabel) formLabel.textContent = stateLabel;
@@ -196,7 +197,8 @@
       displayedVisit.snapshotId !== status.snapshotId || displayedVisit.revision !== status.revision || !canEdit)) setVisitMenu(false, true);
     displayedVisit = canEdit ? {patientId: target, visitId: status.visitId, snapshotId: status.snapshotId, revision: status.revision} : null;
     edit.hidden = !canEdit;
-    edit.querySelector('span').textContent = formatted ? 'Edytuj wizytę z ' + formatted : 'Edytuj wizytę';
+    edit.querySelector('span').textContent = formatted
+      ? (archiveDate ? 'Edytuj zapis z ' : 'Edytuj wizytę z ') + formatted : 'Edytuj wizytę';
     header.querySelector('[data-trash-visit]').hidden = status.mode !== 'edit' || !status.snapshotId;
     header.querySelector('[data-visit-actions]').disabled = busy;
     header.querySelector('[data-close-patient]').disabled = busy;
@@ -557,22 +559,11 @@
     if (opened) header.querySelector('[role="tab"][aria-selected="true"]')?.focus({preventScroll: true});
     return opened;
   }
-  let labEntry = null;
-  function prepareLabEntry() {
-    if (screen === 'start' || !owns(target)) return null;
-    if (labEntry) return labEntry;
-    const id = target, encounter = w.VildaHomeEncounter.state(id);
-    if (encounter.mode !== 'new' || encounter.snapshotId) return null;
-    const binding = w.VildaHomeEncounter.captureBinding(id);
-    async function record() {
-      try {
-        if (binding && await binding.ensureRecorded() && binding.isCurrent()) return true;
-      } catch (_) { /* Keep the active editor while the snapshot is unconfirmed. */ }
-      if (target === id && owns(id)) showMessage('Nie udało się zapisać wizyty przed przejściem do Jednostek lab. Spróbuj ponownie.');
-      return false;
-    }
-    labEntry = record().finally(() => { labEntry = null; });
-    return labEntry;
+  function prepareLabEntry(source = w, enteringLab = true) {
+    if (screen === 'start' || !owns(target)) return true;
+    const ready = w.VildaHomeEncounter.prepareLabDraft(target, source);
+    if (!ready && enteringLab) (source.VildaDymek || w.VildaDymek)?.pokaz('Poczekaj na przygotowanie danych wizyty i ponownie otwórz Jednostki lab.', {ton:'info'});
+    return ready;
   }
   function showOverview(key, focusNoteId) {
     const id = selected();
@@ -647,14 +638,14 @@
     // reading. Picking a patient from the directory still reloads the latest.
     const inChartDocument = !!options.focusNoteId && same && target === id && screen === 'overview'
       && w.VildaHomePatient.isInlineOpen();
-    const load = !same || options.restoreLatest === true || encounter.mode === 'browse' && !inChartDocument;
+    const load = !same || !!options.savedRow || options.restoreLatest === true || encounter.mode === 'browse' && !inChartDocument;
     if (load && !detach(false)) return false;
     const generation = ++sequence, vault = w.VildaVault, session = vault.captureSyncOperationSession();
     const current = () => generation === sequence && isCurrent() && account === access();
     selecting = true; showMessage('');
     try {
       if (load) {
-        const loaded = await w.VildaHomeEncounter.load(id, intent === 'new' ? 'new' : 'restore', null, current, options.onApply);
+        const loaded = await w.VildaHomeEncounter.load(id, intent === 'new' ? 'new' : 'restore', options.savedRow || null, current, options.onApply);
         if (!loaded) return false;
       }
       vault.assertSyncOperationSession(session);

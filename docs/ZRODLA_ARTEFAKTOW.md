@@ -2,6 +2,18 @@
 
 Stan na 2026-09-29 (`audyt` `d79d9d8`). Ustalenia z przeglądu pełnej historii `vilda-calc` (`audyt`, `main` i 73 gałęzie) oraz prywatnych repozytoriów właściciela dostępnych przez GitHub (P-ZRODLA, polecenie właściciela 2026-09-29).
 
+## Formularz wizyty przekazywany do Jednostek lab.
+
+Czytelna część `vilda_data_import_export.js` udostępnia `captureLabVisitDraft`
+dla aktualnego formularza oraz `restoredLabVisitDraft` dla kopii przyjętej
+przez natywne odtworzenie po F5. `vilda_home_encounter.js` wiąże odczyt z
+kontem, pacjentem i wizytą. W `vilda_shell.js` funkcje
+`Sm_captureDocumentationBinding` i `Sm_pendingLabBinding` weryfikują aktywną
+ramkę Lab oraz tożsamość otwartej wizyty przed zleceniem zapisu.
+`vilda_home_gabinet.js` przygotowuje ten odczyt przed opuszczeniem
+aktywnej Karty albo DocPro. Wariant F5 korzysta z istniejącego natywnego szkicu
+sesji i szyfrowanego zamiaru wznowienia w tej samej karcie.
+
 ## Gabinet jako zwykłe wejście, PR 2
 
 W `vilda_data_import_export.js` producent pierwszego odtworzenia sesji (`Fe`)

@@ -1,5 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { prepareDobRestoreGate } from '../support/dob-restore-gate.mjs';
+import { odrzucZgodeAnalityki } from '../support/atrapa-synchronizacji.mjs';
 
 // P-ODTWORZ-WIEK (zgłoszenie właściciela 2026-10-08). Pacjent z datą urodzenia zapisany w wieku
 // 16 lat 10 mies. i wczytany miesiąc później przez „Odtwórz zapis": formularz główny pokazywał
@@ -359,7 +360,28 @@ async function przejdz(page, url) {
   if (zablokowany) await page.reload({ waitUntil: 'load' });
 }
 
-test('zapis z kalkulatora klirensu przenosi datę pomiaru odtworzonej wizyty', async ({ page }) => {
+async function zapiszPoPowrocieZKlirensu(page, pid) {
+  const przed = await glowa(page, pid);
+  expect(await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(pid);
+  expect(await page.evaluate(() => window.saveUserData()), 'samodzielny Klirens nie zapisuje wizyty').toBeNull();
+  expect(await glowa(page, pid), 'odmowa zapisu zachowuje migawkę pacjenta').toEqual(przed);
+
+  await przejdz(page, '/index.html');
+  await gotowa(page);
+  await expect(page.locator('#height')).toBeVisible();
+  expect(await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(pid);
+  expect(await page.evaluate(() => window.collectUserData().user.measuredAtISO)).toBe('2026-06-03');
+  await expect.poll(() => page.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().ready)).toBe(true);
+  await page.locator('#heartRate').fill('120');
+  await page.getByRole('button', { name: 'Zapisz dane bieżącego formularza' }).click();
+  await expect.poll(() => glowa(page, pid)).toMatchObject({
+    savedAtISO: expect.stringMatching(/^2026-06-28T/), measuredAtISO: '2026-06-03', age: 0, ageMonths: 4,
+  });
+  const rekord = await page.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots[0].payload.bp.heartRate, pid);
+  expect(Number(rekord), 'ten sam pacjent ma również nowo wpisane tętno').toBe(120);
+}
+
+test('po odtworzeniu w Klirensie formularz wizyty zapisuje pierwotną datę pomiaru', async ({ page }) => {
   test.setTimeout(300_000);
   // Chłopiec ur. 01-02-2026, pomiar 03-06-2026 (122. doba, 4 mies.).
   await page.clock.setSystemTime(new Date('2026-06-03T10:00:00Z'));
@@ -370,7 +392,7 @@ test('zapis z kalkulatora klirensu przenosi datę pomiaru odtworzonej wizyty', a
   expect(wizyta.dokladny.days).toBe(122);
   await page.evaluate(() => window.clearAllData());
 
-  // 28-06: ta sama wizyta na stronie klirensu („Odtwórz zapisany stan" i zapis).
+  // 28-06: ta sama wizyta odtworzona na stronie klirensu, zapisana po powrocie do formularza.
   await page.clock.setSystemTime(new Date('2026-06-28T10:00:00Z'));
   await przejdz(page, '/kalkulator-klirens.html');
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked()
@@ -389,11 +411,9 @@ test('zapis z kalkulatora klirensu przenosi datę pomiaru odtworzonej wizyty', a
   await page.waitForTimeout(1500);
   expect(await page.evaluate(() => window.sessionStorage.getItem('vildaLoadChoiceV1'))).toBe('restore');
   expect(await page.evaluate(() => window.collectUserData().user.measuredAtISO), 'dotąd zapis z klirensu gubił datę').toBe('2026-06-03');
-  expect(await page.evaluate(async () => Boolean(await window.saveUserData()))).toBe(true);
-  await page.waitForTimeout(1500);
-  expect(await glowa(page, pid)).toMatchObject({ measuredAtISO: '2026-06-03' });
+  await zapiszPoPowrocieZKlirensu(page, pid);
 
-  // 20-07: ta sama wizyta w formularzu głównym — doba pomiaru 03-06, nie dzień zapisu z klirensu.
+  // 20-07: ta sama wizyta w formularzu głównym — doba pomiaru 03-06, nie dzień ponownego zapisu.
   await page.clock.setSystemTime(new Date('2026-07-20T10:00:00Z'));
   await przejdz(page, '/index.html');
   await gotowa(page);
@@ -431,6 +451,7 @@ test('powłoka: „Odtwórz zapis" na Start i przejście na DocPro — DocPro te
   await start.evaluate(() => window.clearAllData());
 
   start = await zalogujPoSkokuZegara(page);
+  await odrzucZgodeAnalityki(page);
   await wczytaj(start, pid, 'odtworz');
   await expect.poll(() => start.evaluate(() => [document.getElementById('age').value, document.getElementById('ageMonths').value])).toEqual(['16', '10']);
 
@@ -707,7 +728,7 @@ test('G2: ponowny zapis odtworzonej wizyty bez daty urodzenia nie przesuwa dnia 
   expect(zapasowa[1].slice(0, 10), 'nowa masa: świeży timestampISO').toBe('2026-07-20');
 });
 
-test('G5: wizyta sprzed wdrożenia (bez measuredAtISO) zapisana ponownie z kalkulatora klirensu zachowuje dzień pomiaru', async ({ page }) => {
+test('G5: wizyta sprzed wdrożenia (bez measuredAtISO) zachowuje dzień pomiaru po odtworzeniu w Klirensie i zapisie w formularzu wizyty', async ({ page }) => {
   test.setTimeout(300_000);
   // 03-06-2026: zapis jak przed #589 — rekord bez user.measuredAtISO.
   await page.clock.setSystemTime(new Date('2026-06-03T10:00:00Z'));
@@ -720,7 +741,7 @@ test('G5: wizyta sprzed wdrożenia (bez measuredAtISO) zapisana ponownie z kalku
   expect(await glowa(page, pid)).toMatchObject({ age: 0, ageMonths: 4, measuredAtISO: undefined });
   await page.evaluate(() => window.clearAllData());
 
-  // 28-06: strona klirensu, „Odtwórz zapisany stan" i zapis.
+  // 28-06: stary zapis odtworzony w Klirensie, następnie zapisany w formularzu wizyty.
   await page.clock.setSystemTime(new Date('2026-06-28T10:00:00Z'));
   await przejdz(page, '/kalkulator-klirens.html');
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked()
@@ -735,9 +756,7 @@ test('G5: wizyta sprzed wdrożenia (bez measuredAtISO) zapisana ponownie z kalku
   await page.evaluate(() => { window.confirm = () => true; window.restoreLoadedState(); });
   await page.waitForTimeout(1500);
   expect(await page.evaluate(() => window.collectUserData().user.measuredAtISO), 'dotąd brak daty i świeży timestampISO').toBe('2026-06-03');
-  expect(await page.evaluate(async () => Boolean(await window.saveUserData()))).toBe(true);
-  await page.waitForTimeout(1500);
-  expect(await glowa(page, pid)).toMatchObject({ measuredAtISO: '2026-06-03' });
+  await zapiszPoPowrocieZKlirensu(page, pid);
 
   // 20-07: formularz główny — doba pomiaru 03-06 (122.), nie 28-06 (147.).
   await page.clock.setSystemTime(new Date('2026-07-20T10:00:00Z'));
@@ -821,6 +840,7 @@ test('P-ODTWORZ-WIEK-3: powłoka — poprawka w Karcie na Start dochodzi do DocP
   await start.evaluate(() => window.clearAllData());
 
   start = await zalogujPoSkokuZegara(page);
+  await odrzucZgodeAnalityki(page);
   await wczytaj(start, pid, 'odtworz');
   // DocPro otwarty przed poprawką i widoczny dłużej niż ok. 3,2 s — wtedy custom-fixes.js rozsyła
   // jego pola i własne lustro DocPro trzyma stare wartości. Dopiero w takim tempie (realnym dla
@@ -910,6 +930,7 @@ test('P-ODTWORZ-WIEK-4: powłoka — poprawka w Karcie na Start, DocPro nieodwie
   await start.evaluate(() => window.clearAllData());
 
   start = await zalogujPoSkokuZegara(page);
+  await odrzucZgodeAnalityki(page);
   await wczytaj(start, pid, 'odtworz');
   // DocPro otwarty na chwilę (jego ramka zostaje w tle ze swoją bazą), potem powrót na Start.
   await page.evaluate(() => window.VildaShell.navigate('docpro'));
@@ -928,9 +949,10 @@ test('P-ODTWORZ-WIEK-4: powłoka — poprawka w Karcie na Start, DocPro nieodwie
   await okno.getByRole('textbox', { name: '60', exact: true }).fill('60');
   await okno.getByRole('button', { name: 'Zapisz korektę' }).click();
   await expect(okno).toHaveCount(0, { timeout: 15000 });
-  await page.waitForTimeout(3000);
 
   // Ukryty DocPro: nowa baza i wiek pomiaru (dotąd 172,5 przy starej bazie → 16/11 i dzisiejsza data).
+  // Lustro wzrostu może wyprzedzić odszyfrowanie poprawionej migawki przez ukrytą ramkę.
+  await docpro.waitForFunction(() => window.lastLoadedData?.user?.height === 172.5 && !window.VildaDobAge.restorePending());
   expect(await docpro.evaluate(() => [
     document.getElementById('height').value, document.getElementById('ageMonths').value,
     window.lastLoadedData && window.lastLoadedData.user && window.lastLoadedData.user.height, window.collectUserData().user.measuredAtISO,
@@ -946,7 +968,7 @@ test('P-ODTWORZ-WIEK-4: powłoka — poprawka w Karcie na Start, DocPro nieodwie
   expect(await start.evaluate(() => document.getElementById('dobNote').textContent)).toContain('Pomiar z 17-06-2026');
   // Pola mogą być już odtworzone, gdy końcowy etap przywracania nadal trwa.
   // Zapis uruchamiamy po tej samej publicznej bramce, której używa aplikacja.
-  await expect.poll(() => start.evaluate(() => window.VildaDataImportExport.getSaveReadiness().ready)).toBe(true);
+  await start.waitForFunction(() => window.VildaDataImportExport.getSaveReadiness().ready);
   expect(await start.evaluate(async () => Boolean(await window.saveUserData()))).toBe(true);
   await page.waitForTimeout(1500);
   expect(await start.evaluate(async (id) => { const u = (await window.VildaVault.getPatient(id)).snapshots[0].payload.user; return [u.height, u.age, u.ageMonths, u.measuredAtISO]; }, pid),

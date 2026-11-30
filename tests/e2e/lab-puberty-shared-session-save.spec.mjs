@@ -2,7 +2,7 @@ import { ustawOcenePokwitania } from '../support/gabinet-ocena-pokwitania.mjs';
 import { openVisitAnalysis, showResumedVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { saveVisit } from '../support/visit-identity-fixture.mjs';
 import { expect, test } from '@playwright/test';
-import { createFictionalVault, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { createFictionalVault, loadPatient, readyForPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 test.setTimeout(600_000);
@@ -68,9 +68,10 @@ for (const scenario of [{ pin: false, reload: false }, { pin: true, reload: true
     if (scenario.reload) {
       await page.reload({ waitUntil: 'load' });
       await shellFrame(page, 'Jednostki laboratoryjne');
+      await useSavedFixturePlan(page, await shellFrame(page));
       await expect(badge(page)).toHaveAttribute('data-save-state', 'dirty');
     }
-    await page.locator('aside.sidebar-v2 a[href="index.html"]').click();
+    await page.locator('aside.sidebar-v2').getByRole('button', { name: /^Wróć do wizyty/ }).click();
     const main = await shellFrame(page);
     if (scenario.reload) await readyForPatient(main);
     const restored = await main.evaluate(id => ({ pro: window.VildaProAccess.hasAccess(),
@@ -126,7 +127,7 @@ test('a shared Lab edit made while an earlier Start save receipt is pending keep
     await expect.poll(() => main.evaluate(() => window.VildaDataImportExport.isSaveUserDataPending())).toBe(false);
     await expect(badge(page)).toHaveAttribute('data-save-state', 'dirty');
     expect((await savedRecord(main, ids.a)).user.pubertyAssessment.observations.P.stage).toBe(1);
-    await page.locator('aside.sidebar-v2 a[href="index.html"]').click();
+    await page.locator('aside.sidebar-v2').getByRole('button', { name: /^Wróć do wizyty/ }).click();
     await expect(main.locator('#weight')).toHaveValue('47');
     await expect.poll(() => main.evaluate(() => window.VildaPubertyAssessmentState.read().assessment?.observations?.P?.stage)).toBe(2);
     await expect(badge(page)).toHaveAttribute('data-save-state', 'dirty');

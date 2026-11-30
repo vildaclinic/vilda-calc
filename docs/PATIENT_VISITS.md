@@ -43,7 +43,11 @@ Po wybraniu pacjenta Gabinet pokazuje ostatni zapis w trybie odczytu. W Analizie
 i osadzonym DocPro można obejrzeć zapisane pomiary, dane pokwitaniowe, dane
 okołoporodowe i zastosowane ustawienia obliczeń. Dane wizyty można zmieniać po
 wybraniu „Rozpocznij nową wizytę” lub „Edytuj wizytę” w szczegółach konkretnej
-wizyty. Samo otwarcie Historii wizyt zachowuje bieżący formularz.
+wizyty. Samo otwarcie Historii wizyt zachowuje bieżący formularz. Po zapisaniu
+korekty w Karcie lub DocPro lekarz widzi skorygowaną wizytę w trybie odczytu.
+Potwierdzenie podaje jej datę. Przy dawnym wpisie znanym jedynie z czasu zapisu
+komunikat podaje dzień zapisu i informuje, że data wizyty jest nieustalona.
+Ponowne wybranie pacjenta z listy otwiera jego ostatnią wizytę.
 
 „Edytuj pacjenta” zapisuje dane stałe w [kartotece](PATIENT_PROFILE.md).
 Ogólne notatki i pozostała dokumentacja pacjenta mają własny zapis. Kalkulatory
@@ -58,7 +62,13 @@ trafia automatycznie do tej wizyty. Obejmuje to m.in. notatki z Karty pacjenta,
 wyniki z Jednostek lab. i przypomnienia dodawane do planu. Formularz zachowuje
 `visitId` przechwycony przy otwarciu. Wybór innej wizyty, pacjenta lub konta
 unieważnia ten formularz. Notatka z rozpoczętej wizyty może być pierwszym
-zapisem wizyty bez pomiarów. Wspólna blokada zapisu nowego dokumentu
+zapisem wizyty bez pomiarów. Wejście do Jednostek lab., przeliczenie wyniku
+i wypełnianie formularza zachowują szkic. Dopiero zatwierdzenie wyniku lub
+pakietu badań dołącza wpis do wizyty. Kolejne badania korzystają z tego
+samego identyfikatora. Po F5 w Jednostkach lab. o powiązaniu rozstrzyga
+odtworzony formularz i zaszyfrowany kontekst tej samej wizyty w tej karcie.
+Gdy nie można potwierdzić pacjenta lub wizyty, wynik pozostaje w formularzu
+do ponownej próby. Wspólna blokada zapisu nowego dokumentu
 i przeniesienia wizyty do kosza rozstrzyga, która operacja nastąpiła wcześniej.
 
 Data pobrania próbki, data zdarzenia i termin przypomnienia zachowują odrębne

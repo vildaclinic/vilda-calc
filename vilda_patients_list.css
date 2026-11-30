@@ -498,6 +498,20 @@ html:not(.vilda-workspace-trail-device) .pt-directory-trail .pt-home-compact { d
   .vilda-patients-list-picker .pt-picker-body { padding: 0 var(--space-16px); }
   .vilda-patients-list-picker .pt-picker-actions { padding: var(--space-12px) var(--space-16px); }
 }
+/* In a short landscape viewport the filters can be taller than the panel.
+   Keep a scrollable window for the virtualized rows and let the filters scroll away. */
+html.vilda-phone-landscape .vilda-auth-root .vilda-patients2.vilda-patient-database {
+  overflow-y: auto;
+}
+html.vilda-phone-landscape .vilda-auth-root .vilda-patients2.vilda-patient-database :is(.pt-title-row, .pt-toolbar) {
+  margin-bottom: var(--space-6px);
+  row-gap: var(--space-6px);
+}
+html.vilda-phone-landscape .vilda-auth-root .vilda-patients2.vilda-patient-database .pt-scroll {
+  min-height: min(8rem, 100%);
+  overscroll-behavior-y: auto;
+}
+
 @media (max-width: 360px) {
   .vilda-auth-root:is(.vilda-auth-database, :has(.vilda-patient-database)) > .vilda-auth-overlay { padding-left: var(--space-10px) !important; padding-right: var(--space-10px) !important; }
   .vilda-auth-root .vilda-patients2.vilda-patient-database .vilda-auth-title { font-size: 22px !important; }

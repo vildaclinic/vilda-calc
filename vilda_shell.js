@@ -726,13 +726,14 @@ function Sm_captureVisitWriter(win){
     }
     // A just-submitted native save can still be publishing the sidebar state.
     // Only this pane's committed receipt and unchanged form cover that interval.
-    function showSavedHistory(receipt,submitted){
+    function showSavedHistory(receipt,submitted,savedRow){
       function stillSubmitted(){
         if(!isCurrent()||receipt?.referenceVerified!==true||receipt.patientId!==id||!status.isSubmittedFormCurrent(submitted))return false;
         var witness=api.getCommittedSaveWitness({patientId:id,snapshotId:receipt.snapshotId,applySequence:api.getApplyLoadedDataSequence()});
-        return witness?.payload?.visit?.visitId===visitId;
+        return witness?.payload?.visit?.visitId===visitId&&savedRow?.visitId===visitId&&
+          savedRow.snapshotId===receipt.snapshotId&&savedRow.rev===encounter.state(id).revision;
       }
-      return stillSubmitted()&&Sn_homePatient("card",id,{sourceWindow:win,restoreLatest:true},stillSubmitted);
+      return stillSubmitted()&&Sn_homePatient("card",id,{sourceWindow:win,savedRow:savedRow},stillSubmitted);
     }
     return isCurrent()?{win,home,encounter,status,isCurrent,showSavedHistory}:null;
   }catch{return null}
@@ -745,7 +746,44 @@ function Sm_actionSource(id){
 // A shared patient ID alone cannot give an inactive pane authority to write.
 var Sm_blockedDocumentation=Object.freeze({blocked:true,
   message:"Nie można teraz potwierdzić otwartej wizyty. Otwórz formularz ponownie."});
+// Lab can be restored before Start has authenticated and resumed the encrypted
+// encounter. Keep the original pane and intent for the whole open result form.
+function Sm_pendingLabBinding(win,patientId,raw){
+  var pane=Sw_capture(win),host=Sp_account(a),source=Sp_account(win),intents=a.VildaUiIntents,binding=null;
+  function current(){return pane&&Sw_current(pane,win)&&Ss_patientId()===patientId&&Sp_sameAccount(a,host)&&
+    Sp_sameAccount(win,source)&&host.userId===source.userId;}
+  function waiting(){return current()&&intents.peek("open-encounter")===raw;}
+  return Object.freeze({
+    get visitContext(){return binding?.visitContext},
+    isCurrent:function(){return !!(binding?binding.isCurrent():waiting())},
+    ensureRecorded:async function(){
+      if(binding)return binding.isCurrent()&&binding.ensureRecorded();
+      if(!waiting())return false;
+      var ticket=await intents.open("open-encounter",raw,waiting);
+      if(!ticket?.current()||ticket.value.patientId!==patientId)return false;
+      var deadline=Date.now()+10000;
+      do{
+        if(!ticket.current())return false;
+        var next=Sm_readyDocumentationBinding(win,patientId,ticket);
+        if(next?.visitContext){
+          if(next.visitContext.visitId!==ticket.value.visitId||!next.isCurrent())return false;
+          binding=next;
+          return binding.ensureRecorded();
+        }
+        await new Promise(resolve=>{a.setTimeout(resolve,100);});
+      }while(Date.now()<deadline);
+      return false;
+    }
+  });
+}
 function Sm_captureDocumentationBinding(win,patientId){
+  var ready=Sm_readyDocumentationBinding(win,patientId,null);
+  if(ready?.visitContext||c!=="lab"||!patientId||patientId!==Ss_patientId()||
+    a.__VILDA_HOME_GABINET_PREVIEW__!==true||!Sw_capture(win))return ready;
+  var raw=a.VildaUiIntents?.peek("open-encounter");
+  return raw?Sm_pendingLabBinding(win,patientId,raw):ready;
+}
+function Sm_readyDocumentationBinding(win,patientId,resumeTicket){
   if(a.__VILDA_HOME_GABINET_PREVIEW__!==true||!patientId||patientId!==Ss_patientId()
     ||!["start","docpro","lab"].includes(c))return null;
   try{
@@ -762,7 +800,15 @@ function Sm_captureDocumentationBinding(win,patientId){
         home.VildaHomeGabinet===gabinet&&!Gp5_obcy(home)&&!Gp5_obcy(win)&&Ss_patientId()===patientId&&
         Sp_sameAccount(a,hostOwner)&&Sp_sameAccount(home,homeOwner)&&Sp_sameAccount(win,sourceOwner));
     }
-    return gabinet.captureDocumentationBinding(patientId,{isCurrent,sourceWindow:c==="docpro"?win:null});
+    var encounter=home.VildaHomeEncounter;
+    if(c==="lab"&&encounter?.state?.(patientId).requiresLatest)return Sm_blockedDocumentation;
+    if(c==="lab"&&(resumeTicket||encounter?.hasResumedVisit?.(patientId))){
+      if(!encounter?.canSave(patientId)||resumeTicket&&(!resumeTicket.current()||resumeTicket.value.patientId!==patientId))return Sm_blockedDocumentation;
+      // Start's clinical reader can restore the signed visit without mounting
+      // its hidden overview. Only the foreground lab form submits the result.
+      return encounter.captureDocumentationBinding(patientId,{isCurrent,lab:true});
+    }
+    return gabinet.captureDocumentationBinding(patientId,{isCurrent,lab:c==="lab",sourceWindow:c==="docpro"?win:null});
   }catch{return Sm_blockedDocumentation}
 }
 // Shell-hosted patient dialogs write through the active Start document.
@@ -1347,7 +1393,7 @@ function Sn_homePatient(kind,id,options,ownSaveCurrent){
       // Before the native read begins another navigation can still cancel it.
       if(request.origin&&options.intent!=="new")request.openingChart=true;
       Promise.resolve(win.VildaHomeGabinet.openPatient(id,{intent:options.intent==="new"?"new":"browse",
-        section:options.section,restoreLatest:options.restoreLatest===true,focusNoteId:options.focusNoteId,onApply:options.onApply,isCurrent:isCurrent})).then(function(ok){
+        section:options.section,restoreLatest:options.restoreLatest===true,savedRow:ownSaveCurrent&&options.savedRow,focusNoteId:options.focusNoteId,onApply:options.onApply,isCurrent:isCurrent})).then(function(ok){
           finish(ok===true&&isCurrent());
         }).catch(function(){finish(false)});
     }
@@ -1410,7 +1456,6 @@ function Sn_openPatient(kind,id,onTimeout,tab){
 }
 
 function Nt(t,descriptor){Sn_quietClose(y(t),descriptor)}
-var labNavigationSequence=0;
 function P(t,e,href,request,options){
   t=y(t);
   // A chart opened from a tool or its own save reads the visit on Start. The
@@ -1424,20 +1469,11 @@ function P(t,e,href,request,options){
     return;
   }
   if(!Sn_leaveRapid(t))return;
-  var labRequest=++labNavigationSequence;
-  if(t==="lab"&&c==="start"){
-    var source=Gp_w("start"),home=source&&source.__VILDA_HOME_GABINET_PREVIEW__===true&&source.VildaHomeGabinet;
-    if(home&&typeof home.prepareLabEntry==="function"){
-      // An inactive frame cannot write the visit snapshot. Complete it while
-      // Start still owns the authoring session, then honor the same navigation.
-      var writer=Sw_capture(source),prepared=home.prepareLabEntry();
-      if(prepared){
-        Promise.resolve(prepared).then(function(ok){
-          if(ok===true&&labRequest===labNavigationSequence&&Sw_current(writer,source))P(t,e,href,request,options);
-        }).catch(function(){ /* The unconfirmed visit stays in the active editor. */ });
-        return;
-      }
-    }
+  // A clinician may reach Lab through another tool. Preserve the last active
+  // clinical form while its pane still owns it, including edits made in DocPro.
+  if(t!==c&&(c==="start"||c==="docpro")){
+    var source=Gp_w(c),home=l.start?.frame?.contentWindow?.VildaHomeGabinet;
+    if(source&&home?.prepareLabEntry&&home.prepareLabEntry(source,t==="lab")===false&&t==="lab")return;
   }
   Sn_cancelRequest(request);Sn_cancelPaneFocus();
   Sn_forgetDirectory();

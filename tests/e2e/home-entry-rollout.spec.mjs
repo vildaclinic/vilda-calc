@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createFictionalVault, shellFrame } from '../support/centile-live-fixture.mjs';
+import { createFictionalVault, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { homeRolloutServer } from '../support/home-rollout-server.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
@@ -45,25 +45,6 @@ async function records(owner, ids) {
     const patient = await window.VildaVault.getPatient(id);
     return patient.snapshots.map(({ snapshotId, payload }) => ({ snapshotId, payload }));
   })), ids);
-}
-
-// The fixture stores an entitled synthetic account using the verifier's
-// existing local-plan mode. A new document restores the production verifier,
-// so select that fixture mode again once its real vault is open. The plan,
-// its expiry, the clinical records and the rollout flags remain owned by the app.
-async function useSavedFixturePlan(...owners) {
-  for (const owner of owners) {
-    await owner.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady());
-    const active = await owner.evaluate(() => {
-      const access = window.VildaProAccess;
-      const plan = access.getSnapshot();
-      access.__setTokenModeForTest(false);
-      if (plan?.plan !== 'pro' || !access.hasAccess()) return false;
-      document.dispatchEvent(new CustomEvent('vildaProAccessChanged', { detail: plan }));
-      return true;
-    });
-    expect(active).toBe(true);
-  }
 }
 
 test('published PR1 → accepted Gabinet → offline → accepted rollback keeps both saved patients', async ({ browser }) => {

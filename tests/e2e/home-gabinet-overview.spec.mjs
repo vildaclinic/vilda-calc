@@ -1264,7 +1264,7 @@ test('Edytuj pacjenta saves identity and guardian independently and preserves th
   expect(await records()).toEqual(before);
 });
 
-test('Edytuj wizytę corrects only the chosen historical record and returns to the latest patient overview', async ({ page }) => {
+test('Edytuj wizytę corrects only the chosen historical record and returns to the corrected visit in read-only mode', async ({ page }) => {
   const { frame, ids } = await prepare(page);
   const seed = await frame.evaluate(async patientId => {
     const vault = window.VildaVault;
@@ -1355,8 +1355,11 @@ test('Edytuj wizytę corrects only the chosen historical record and returns to t
   await header.getByRole('tab', { name: 'Analiza', exact: true }).click();
   await expect(frame.locator('#weight')).toHaveValue('54');
   await frame.locator('#weight').fill('44');
-  await frame.locator('#weight').press('Control+s');
-  // Browse mode returns after the native save and reload of the latest visit.
+  await Promise.all([
+    expect(frame.locator('#vildaDymek')).toContainText('Zapisano korektę wizyty z 21.11.2026', { timeout: 30_000 }),
+    frame.locator('#weight').press('Control+s'),
+  ]);
+  // The receipt identifies the exact consultation, including two visits on one day.
   await expect(header.getByRole('button', { name: 'Nowa wizyta', exact: true })).toBeVisible({ timeout: 30_000 });
   const saved = await frame.evaluate(async ({ pid, snapshotId }) => {
     const patient = await window.VildaVault.getPatient(pid);
@@ -1364,15 +1367,17 @@ test('Edytuj wizytę corrects only the chosen historical record and returns to t
     return [patient.snapshots[0].snapshotId, edited.rev, edited.payload.user.weight];
   }, { pid: ids.a, snapshotId: seed.targetSnapshot });
   expect(saved).toEqual([seed.latestSnapshot, seed.revision + 1, 44]);
-  await expect(frame.locator('#weight')).toHaveValue('55');
+  await expect(frame.locator('#weight')).toHaveValue('44');
 
+  await expect(frame.locator('#weight')).not.toBeEditable();
+  expect(await readEncounter()).toEqual({mode:'browse', visitId:seed.targetId, snapshotId:seed.targetSnapshot, revision:seed.revision + 1});
   await trigger.click();
   await header.getByRole('button', { name: 'Edytuj wizytę z 21.11.2026', exact: true }).click();
   await expect(header.getByRole('tab', { name: 'Analiza', exact: true })).toHaveAttribute('aria-selected', 'true');
   await expect(frame.locator('#weight')).toBeEditable();
-  await expect(frame.locator('#weight')).toHaveValue('55');
+  await expect(frame.locator('#weight')).toHaveValue('44');
   const directEdit = await frame.evaluate(id => window.VildaHomeEncounter.state(id), ids.a);
-  expect(directEdit).toMatchObject({mode:'edit', visitId:seed.latestId, snapshotId:seed.latestSnapshot, revision:seed.latestRevision});
+  expect(directEdit).toMatchObject({mode:'edit', visitId:seed.targetId, snapshotId:seed.targetSnapshot, revision:seed.revision + 1});
   await trigger.click();
   for (const name of ['Edytuj pacjenta', 'Historia wersji', 'Przenieś wizytę do kosza']) {
     await expect(header.locator('#gbVisitActions').getByRole('button', { name, exact: true })).toBeVisible();
@@ -1460,12 +1465,13 @@ test('comparison follows clinical visit dates, offers an explicit measured basel
   await expect(metric).toContainText(/[-−]\s*1,5/);
   await header.getByRole('button', { name: 'Zapisz zmiany', exact: true }).click();
   await expect(date).toBeVisible();
-  await expect(weight).toHaveValue('91.5');
+  await expect(weight).toHaveValue('92.5');
   await analysis.click();
   await expect(weight).not.toBeEditable();
-  await expect(card).toContainText('12.10.2025');
-  await expect(metric).toContainText('92,5');
-  await expect(metric).toContainText(/[-−]\s*1(?:,0)?(?:\s|$)/);
+  await expect(date).toHaveAttribute('datetime', '2025-10-12');
+  await expect(card).toContainText('18.09.2025');
+  await expect(metric).toContainText('94');
+  await expect(metric).toContainText(/[-−]\s*1,5/);
   const values = await frame.evaluate(async patientId =>
     (await window.VildaVault.getPatientVisits(patientId)).map(row =>
       ({ visitId: row.visitId, weight: row.payload.user.weight, revision: row.rev, measured: row.payload.user.measuredAtISO || null })), seed.patientId);
@@ -1783,6 +1789,9 @@ test('a new note in Overview keeps the active encounter and an independent clini
   await header.getByRole('button',{name:'Nowa wizyta',exact:true}).click();
   await expect(header.getByRole('button',{name:'Zapisz wizytę',exact:true})).toBeVisible();
   const visit = await frame.evaluate(() => window.collectUserData().visit);
+  const visits = () => frame.evaluate(id => VildaVault.getPatientVisits(id), ids.a);
+  const before = await visits();
+  expect(before.some(row => row.visitId === visit.visitId)).toBe(false);
   const overview = frame.locator('#vhomePatientOverview');
   await overview.getByRole('tab',{name:'Notatki',exact:true}).click();
   await overview.getByRole('button',{name:/Dodaj notatkę/}).click();
@@ -1793,8 +1802,12 @@ test('a new note in Overview keeps the active encounter and an independent clini
   await editor.getByPlaceholder('np. Wprowadzono Euthyrox').fill(title);
   await editor.locator('textarea').first().fill('Treść kontrolna end-to-end.');
   await editor.getByLabel('Data badania lub zdarzenia (opcjonalnie)').fill('2025-12-19');
+  expect(await visits()).toEqual(before);
   await editor.getByRole('button',{name:'Dodaj notatkę',exact:true}).click();
   await expect(editor).toHaveCount(0);
+  const recorded = await visits();
+  expect(recorded.filter(row => row.visitId !== visit.visitId)).toEqual(before);
+  expect(recorded.find(row => row.visitId === visit.visitId)).toMatchObject({patientId:ids.a, rev:0, revisionCount:1});
   const saved = await frame.evaluate(async ({patientId,title}) =>
     (await window.VildaVault.listPatientNotesForPatient(patientId)).find(note => note.title === title), {patientId:ids.a,title});
   expect(saved).toMatchObject({clinicalDateISO:'2025-12-19',visitContext:{
@@ -2018,7 +2031,7 @@ test('mobile DocPro saves its own changed form into the open visit', async ({ pa
   expect(preserved).toEqual(before);
 });
 
-test('DocPro corrects the chosen historical visit and returns to the current patient overview', async ({ page }) => {
+test('DocPro corrects the chosen historical visit and returns to that same visit in the patient overview', async ({ page }) => {
   const { frame, ids } = await prepare(page);
   const target = await frame.evaluate(async id => {
     const vault = window.VildaVault, [earlier] = await vault.getPatientVisits(id);
@@ -2044,10 +2057,17 @@ test('DocPro corrects the chosen historical visit and returns to the current pat
   await expect(header.getByRole('button', { name: 'Zapisz zmiany', exact: true })).toBeEnabled({ timeout: 15_000 });
   const docpro = await openDocProForVisit(page);
   await docpro.locator('#weight').fill('47');
-  await docpro.locator('#weight').press('Meta+s');
+  await Promise.all([
+    expect(frame.locator('#vildaDymek')).toContainText('Zapisano korektę wizyty z 17.06.2026', { timeout: 30_000 }),
+    docpro.locator('#weight').press('Meta+s'),
+  ]);
   await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible({ timeout: 15_000 });
   await expect(frame.locator('#vhomeGabinetOverviewTab')).toHaveAttribute('aria-selected', 'true', { timeout: 15_000 });
-  await expect(frame.locator('#weight')).toHaveValue('58', { timeout: 15_000 });
+  await expect(frame.locator('#weight')).toHaveValue('47', { timeout: 15_000 });
+  await expect(header.locator('.gb-visit-context time')).toHaveAttribute('datetime', '2026-06-17');
+  await expect.poll(() => frame.evaluate(id => VildaHomeEncounter.state(id), ids.a)).toMatchObject({
+    mode:'browse', visitId:target.historical.visitId, snapshotId:target.historical.snapshotId, revision:target.historical.rev + 1
+  });
   const snapshots = await frame.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots.map(row => ({
     patientId: row.payload.visit.patientId, visitId: row.payload.visit.visitId, snapshotId: row.snapshotId,
     weight: row.payload.user.weight, rev: row.rev

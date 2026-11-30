@@ -31,11 +31,18 @@ for (const shell of [false, true]) for (const route of LAYOUT_ROUTES.slice(1)) {
         await expect(control.locator('svg')).toHaveCSS('height', iconSize);
       }
       await expect(page.locator('#vildaHeaderSearchInput')).toBeHidden();
+      const tablet = Math.min(width, height) > 540;
       await expect.poll(async () => {
-        // Rotation may legitimately restore a small prior scroll offset. Measure
-        // the document's gutter independently of that preserved viewport state.
-        const g = await headerLayout(page); return Math.round(g.topCard.y + g.embeddedScrollY - g.header.bottom);
-      }, { message: 'the first actual content block starts 12px below the mobile header' }).toBe(12);
+        const g = await headerLayout(page);
+        const cardTop = g.topCard.y + g.embeddedScrollY;
+        if (!g.trail) return { trail: false, gutter: Math.round(cardTop - g.header.bottom) };
+        const above = g.trail.y - g.header.bottom, below = cardTop - g.trail.bottom;
+        // The header border may distribute one pixel between the two 12px gaps.
+        return { trail: true, above: Math.abs(above - 12) <= 1, below: Math.abs(below - 12) <= 1,
+          gutter: Math.round(above + below) };
+      }, { message: `${width}px: first card clears the header and the tablet breadcrumb` }).toEqual(
+        tablet ? { trail: true, above: true, below: true, gutter: 24 } : { trail: false, gutter: 12 },
+      );
       const g = await headerLayout(page); proof.push(g);
       expect(g.hostOverflow).toBeLessThanOrEqual(1);
       expect(g.contentOverflow).toBeLessThanOrEqual(1);
