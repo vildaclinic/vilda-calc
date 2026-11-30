@@ -17,23 +17,31 @@
     return recentSession;
   }
 
-  function invalidateRecents(patientId) {
+  function invalidateRecents(patientId, removed = false) {
     if (!recentSession) return;
     if (patientId) recentSession.dates.delete(patientId);
     else recentSession.dates.clear();
-    recentSession.preview = null;
+    if (removed) {
+      recentSession.preview = patientId ? recentSession.preview?.filter(row => row.id !== patientId) ?? null : null;
+      active?.showRecentPreview();
+    }
     active?.requestRefresh();
   }
   doc.addEventListener('vilda:sync-merged', () => invalidateRecents());
   doc.addEventListener('vildaProAccessChanged', () => {
-    if (recentSession && !w.VildaProAccess?.hasAccess()) invalidateRecents();
+    if (w.VildaProAccess?.hasAccess()) return;
+    recentSession = null;
+    active?.destroy();
   });
   w.addEventListener('storage', event => {
     if (!recentSession || event.key !== 'vilda-note-changed-ping-v1') return;
     let signal;
     try { signal = JSON.parse(event.newValue); } catch (_) {}
-    if (signal?.type === 'note-changed' && ['save','delete'].includes(signal.action)) active?.requestRefresh();
-    else invalidateRecents();
+    if (signal?.type === 'note-changed') {
+      if (signal.action === 'recount') { active?.requestReminderRefresh(); return; }
+      if (['save','delete'].includes(signal.action)) { active?.requestRefresh(); return; }
+    }
+    invalidateRecents(undefined, signal?.action === 'patient-deleted');
   });
 
   function element(tag, className, text) {
@@ -356,7 +364,7 @@
     const events = new AbortController(), listen = {signal:events.signal};
     const pane = w.frameElement?.matches('iframe.app-pane') ? w.frameElement : null;
     let sequence = 0, busy = false, destroyed = false, patients = new Map(), reader = null, midnight;
-    let reading = false, refreshTask = null, refreshPending = false, refreshTimer = 0, suspended = false;
+    let reading = null, refreshTask = null, refreshPending = null, refreshTimer = 0, suspended = false;
     let directoryError = false;
     let view = options.initialView === 'office' ? 'office' : 'launch';
     const launchStatus = get('.vgs-launch-status');
@@ -438,7 +446,11 @@
       recentList.replaceChildren(fragment);
     }
     function recentError(message) {
-      recentCache.preview = null;
+      if (recentCache.preview !== null) {
+        renderRecents(recentCache.preview);
+        feedback.replaceChildren(retryMessage(message));
+        return;
+      }
       displayedRecents = undefined;
       recent.setAttribute('aria-busy','false');
       recentList.replaceChildren(recentMessage(retryMessage(message)));
@@ -447,16 +459,22 @@
       recent.hidden = !get('.vgs-working').hidden;
       if (recent.hidden) return;
       const model = w.VildaHomeVisitComparisonModel;
+      const readVisit = typeof vault.getRecentVisit === 'function';
       const readDate = typeof vault.getRecentVisitDay === 'function';
       if (directoryError) { recentError('Nie udało się wczytać kartoteki.'); return; }
-      if (!readDate && (!vault.getPatientVisits || !model?.clinicalDate)) { recentError('Nie udało się wczytać ostatnich wizyt.'); return; }
+      if (!readVisit && !readDate && (!vault.getPatientVisits || !model?.clinicalDate)) { recentError('Nie udało się wczytać ostatnich wizyt.'); return; }
       for (const id of recentCache.dates.keys()) if (!patients.has(id)) recentCache.dates.delete(id);
-      // Directory save times validate cached readings. Only clinical visit dates determine the order.
+      // Directory save times validate cached readings; visit registration breaks ties within a clinical day.
       const records = [...patients.values()].filter(person => person.count !== 0);
       const dated = [], cutoff = day;
-      async function latestDate(person) {
+      async function latestVisit(person) {
         const directoryEntry = person.directoryEntry;
-        if (readDate) return vault.getRecentVisitDay(person.id,cutoff,{directoryEntry,isCurrent:valid});
+        const options = {directoryEntry,isCurrent:valid};
+        if (readVisit) return vault.getRecentVisit(person.id,cutoff,options);
+        if (readDate) {
+          const day = await vault.getRecentVisitDay(person.id,cutoff,options);
+          return day ? {day,registeredAt:null} : null;
+        }
         // An older cached Vault script can still supply the same dates.
         const visits = await vault.getPatientVisits(person.id,{includeProfile:false,directoryEntry});
         let latest = null;
@@ -465,7 +483,7 @@
           const date = model.clinicalDate(visit);
           if (date && date <= cutoff && (!latest || date > latest)) latest = date;
         }
-        return latest;
+        return latest ? {day:latest,registeredAt:null} : null;
       }
       let index = 0, failed = false;
       async function read() {
@@ -474,19 +492,21 @@
           let cached = recentCache.dates.get(person.id);
           if (!person.saved || !cached || cached.saved !== person.saved || cached.count !== person.count) {
             try {
-              const latest = await latestDate(person);
+              const latest = await latestVisit(person);
               if (!valid()) return;
               cached = {saved:person.saved,count:person.count,latest};
               recentCache.dates.set(person.id,cached);
             } catch (_) { failed = true; continue; }
           }
-          if (cached.latest) dated.push({id:person.id,name:person.name,date:cached.latest});
+          if (cached.latest) dated.push({id:person.id,name:person.name,date:cached.latest.day,registeredAt:cached.latest.registeredAt});
         }
       }
       await Promise.all([read(),read()]);
       if (!valid()) return;
       if (failed) { recentError('Nie udało się wczytać ostatnich wizyt.'); return; }
-      dated.sort((a,b) => b.date.localeCompare(a.date) || a.name.localeCompare(b.name,'pl'));
+      dated.sort((a,b) => b.date.localeCompare(a.date)
+        || (b.registeredAt || '').localeCompare(a.registeredAt || '')
+        || a.name.localeCompare(b.name,'pl') || a.id.localeCompare(b.id));
       const rows = dated.slice(0,visibleRecentPatients), previous = recentCache.preview;
       if (previous?.length !== rows.length || rows.some((row,i) =>
         row.id !== previous[i].id || row.date !== previous[i].date || row.name !== previous[i].name)) recentCache.preview = rows;
@@ -617,7 +637,10 @@
       const now = new Date(), nextDay = new Date(now.getFullYear(),now.getMonth(),now.getDate()+1);
       day = civilDay(now);
       if (recentCache.day !== day) {
-        recentCache.day = day; recentCache.dates.clear(); recentCache.preview = null;
+        recentCache.day = day; recentCache.dates.clear();
+        if (recentCache.preview?.some(row => row.date > day)) {
+          recentCache.preview = recentCache.preview.filter(row => row.date <= day);
+        }
       }
       const label = now.toLocaleDateString('pl-PL',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
       for (const date of root.querySelectorAll('.vgs-date time')) {
@@ -630,44 +653,59 @@
       clearTimeout(midnight);
       midnight = w.setTimeout(refresh, nextDay.getTime() - now.getTime() + 100);
     }
-    async function readOffice(request) {
+    async function readOffice(request, area) {
       const valid = () => request === sequence && officeVisible() && current();
-      updateDate();
-      recent.hidden = !get('.vgs-working').hidden;
-      if (!recent.hidden) renderRecents(recentCache.preview);
+      if (area === 'office') {
+        updateDate();
+        recent.hidden = !get('.vgs-working').hidden;
+        if (!recent.hidden) renderRecents(recentCache.preview);
+      } else if (w.VildaRemindersPrivacy?.isHidden()) return;
       const dateForRead = day;
       let ownReader;
-      const directory = (async () => vault.listPatients({strict:true,isCurrent:valid}))();
       const calendar = Promise.resolve().then(() => {
         if (!valid()) return null;
         reader = ownReader = vault.createCalendarReader({isCurrent:valid});
         return reader;
       });
       const until = dateForRead + 'T23:59:59.999Z';
-      const appointments = calendar.then(source => source && source.listPatientNotesInRange(dateForRead,until));
       const reminders = calendar.then(source => source && !w.VildaRemindersPrivacy?.isHidden()
         ? source.listPatientNotesDueByDate(until) : []);
-      const plans = Promise.resolve().then(() => valid() && !w.VildaRemindersPrivacy?.isHidden() ?
-        vault.listCarePlans({strict:true,isCurrent:valid}) : []);
-      directoryReady = Promise.allSettled([directory]).then(([result]) => {
-        if (!valid()) return;
-        directoryError = result.status !== 'fulfilled';
-        patients = new Map((directoryError ? [] : result.value).map(patientRow).sort((a,b)=>a.name.localeCompare(b.name,'pl')).map(record=>[record.id,record]));
-        workingVisit();
-        feedback.replaceChildren();
-        if (!results.hidden) search();
-      });
-      const recentRead = directoryReady.then(() => { if (valid()) return recentVisits(valid); });
-      const scheduleRead = Promise.allSettled([directoryReady,appointments]).then(([,result]) => {
-        if (!valid()) return;
-        if (result.status === 'fulfilled') renderSchedule(result.value);
-        else { showScheduleCount(null); schedule.replaceChildren(retryMessage('Nie udało się wczytać dzisiejszych wizyt.')); }
-      });
-      const related = (key, promise) => Promise.allSettled([directoryReady,promise]).then(([,result]) => {
-        if (valid()) renderRelated(key,result);
-      });
-      try { await Promise.allSettled([recentRead,scheduleRead,related('reminders',reminders),related('care',plans)]); }
-      finally { if (reader === ownReader) { ownReader?.dispose(); reader = null; } }
+      try {
+        if (area === 'reminders') {
+          const [result] = await Promise.allSettled([reminders]);
+          if (valid()) renderRelated('reminders',result);
+          return;
+        }
+        const directory = (async () => vault.listPatients({strict:true,isCurrent:valid}))();
+        const appointments = calendar.then(source => source && source.listPatientNotesInRange(dateForRead,until));
+        const plans = Promise.resolve().then(() => valid() && !w.VildaRemindersPrivacy?.isHidden() ?
+          vault.listCarePlans({strict:true,isCurrent:valid}) : []);
+        directoryReady = Promise.allSettled([directory]).then(([result]) => {
+          if (!valid()) return;
+          directoryError = result.status !== 'fulfilled';
+          patients = new Map((directoryError ? [] : result.value).map(patientRow).sort((a,b)=>a.name.localeCompare(b.name,'pl')).map(record=>[record.id,record]));
+          if (!directoryError && recentCache.preview?.length) {
+            const available = recentCache.preview.filter(row => patients.has(row.id) && patients.get(row.id).count !== 0);
+            if (available.length !== recentCache.preview.length) {
+              recentCache.preview = available;
+              if (!recent.hidden) renderRecents(available);
+            }
+          }
+          workingVisit();
+          feedback.replaceChildren();
+          if (!results.hidden) search();
+        });
+        const recentRead = directoryReady.then(() => { if (valid()) return recentVisits(valid); });
+        const scheduleRead = Promise.allSettled([directoryReady,appointments]).then(([,result]) => {
+          if (!valid()) return;
+          if (result.status === 'fulfilled') renderSchedule(result.value);
+          else { showScheduleCount(null); schedule.replaceChildren(retryMessage('Nie udało się wczytać dzisiejszych wizyt.')); }
+        });
+        const related = (key, promise) => Promise.allSettled([directoryReady,promise]).then(([,result]) => {
+          if (valid()) renderRelated(key,result);
+        });
+        await Promise.allSettled([recentRead,scheduleRead,related('reminders',reminders),related('care',plans)]);
+      } finally { if (reader === ownReader) { ownReader?.dispose(); reader = null; } }
     }
     function scheduleRefresh() {
       if (reading || refreshTimer || !refreshPending || !officeVisible()) return;
@@ -678,31 +716,33 @@
       clearTimeout(refreshTimer); refreshTimer = 0;
       if (!refreshPending || !officeVisible()) return;
       if (!current()) { destroy(); return; }
-      refreshPending = false;
-      reading = true;
-      refreshTask = readOffice(sequence).finally(() => {
-        reading = false; refreshTask = null;
+      reading = refreshPending;
+      refreshPending = null;
+      refreshTask = readOffice(sequence,reading).finally(() => {
+        reading = null; refreshTask = null;
         scheduleRefresh();
       });
       return refreshTask;
     }
-    function markRefresh() {
+    function markRefresh(area) {
       if (!current()) { destroy(); return false; }
       if (view !== 'office') return false;
-      // Invalidate the snapshot immediately. One pending flag represents all
-      // changes until the next read can start, including while hidden.
-      sequence++; refreshPending = true;
+      // A recount can wait for an office read in progress. Office changes
+      // invalidate the snapshot and take priority over a pending recount.
+      if (area === 'office' || reading !== 'office') sequence++;
+      if (area === 'office' || refreshPending !== 'office') refreshPending = area;
       return true;
     }
-    function requestRefresh() { if (markRefresh()) scheduleRefresh(); }
-    function cancelRefresh(retry = false) {
+    function requestRefresh() { if (markRefresh('office')) scheduleRefresh(); }
+    function requestReminderRefresh() { if (markRefresh('reminders')) scheduleRefresh(); }
+    function cancelRefresh(retry = null) {
       sequence++; refreshPending = retry;
       clearTimeout(refreshTimer); refreshTimer = 0;
       reader?.dispose(); reader = null;
     }
     async function refresh() {
       if (view === 'office') {
-        if (!markRefresh()) return;
+        if (!markRefresh('office')) return;
         if (reading) await refreshTask;
         return runRefresh();
       }
@@ -717,7 +757,9 @@
     function visibilityChanged() {
       if (!current()) { destroy(); return; }
       if (!visible()) {
-        if (view === 'office' && (reading || refreshPending)) cancelRefresh(true);
+        if (view === 'office' && (reading || refreshPending)) {
+          cancelRefresh(reading === 'office' || refreshPending === 'office' ? 'office' : 'reminders');
+        }
         return;
       }
       if (day !== civilDay(new Date())) { updateDate(); requestRefresh(); }
@@ -815,7 +857,9 @@
     get('[data-entry="rapid"]').onclick = () => openEntry(options.onRapid);
     get('[data-entry="quick"]').onclick = openQuick;
     const showQuick = bindQuick(dialog,current);
-    active = {scope,vault,destroy,refresh,requestRefresh,showView,focusSearch() {
+    active = {scope,vault,destroy,refresh,requestRefresh,requestReminderRefresh,showView,showRecentPreview() {
+      if (officeVisible() && current() && !recent.hidden) renderRecents(recentCache.preview);
+    },focusSearch() {
       if (view === 'office' && current()) query.focus({preventScroll:true});
     }};
     if (!watched.has(vault)) {
@@ -825,7 +869,9 @@
         if (active?.vault === vault) active.destroy();
       });
       for (const key of ['onPatientSaved','onPatientDeleted']) {
-        vault[key]?.(event => { if (recentSession?.vault === vault) invalidateRecents(event?.patientId); });
+        vault[key]?.(event => {
+          if (recentSession?.vault === vault) invalidateRecents(event?.patientId, key === 'onPatientDeleted');
+        });
       }
       vault.onPatientNoteChanged?.(() => {
         if (recentSession?.vault !== vault) return;

@@ -58,6 +58,48 @@ describe('ostatnia kliniczna data wizyty', () => {
     expect(await vault.getRecentVisitDay(patientId, '2026-03-01')).toBe('2026-03-01');
   });
 
+  it('wybiera później utworzoną wizytę tego samego dnia mimo późniejszej poprawki porannej wizyty', async () => {
+    clock('2026-01-20T08:00:00Z');
+    const { vault } = await device();
+    const morning = visit('2026-01-20');
+    const { patientId } = await save(vault, morning);
+    next('2026-01-20T12:15:00Z');
+    const afternoon = { ...visit('2026-01-20'), createdAtISO: '2026-01-20T13:00:00+01:00' };
+    await save(vault, afternoon, patientId, 131);
+    next('2026-01-20T16:00:00Z');
+    await save(vault, morning, patientId, 132);
+    await save(vault, visit('2026-01-21'), patientId, 133);
+
+    expect(await vault.getRecentVisit(patientId, '2026-01-19')).toBeNull();
+    expect(await vault.getRecentVisit(patientId, '2026-01-20')).toEqual({
+      day: '2026-01-20', registeredAt: '2026-01-20T12:00:00.000Z',
+    });
+    expect(await vault.getRecentVisit(patientId, '2026-01-21')).toEqual({
+      day: '2026-01-21', registeredAt: '2026-01-20T16:00:00.000Z',
+    });
+  });
+
+  it('dla starszej wizyty używa pierwszego zachowanego prawidłowego zapisu zamiast wyliczonej północy', async () => {
+    clock('2026-01-01T08:30:00Z');
+    const { vault, adapter } = await device();
+    const first = await save(vault, null);
+    next('2026-01-01T14:00:00Z');
+    const second = await save(vault, null, first.patientId, 131);
+    const read = () => vault.getRecentVisit(first.patientId, '2026-01-01');
+
+    expect(await read()).toEqual({ day: '2026-01-01', registeredAt: '2026-01-01T08:30:00.000Z' });
+
+    const userId = vault.getCurrentUser().userId;
+    const replaceSaveTime = async (snapshotId, savedAtISO) => {
+      const row = await adapter.getSnapshotForUser(userId, snapshotId);
+      await adapter.putSnapshotForUser(userId, { ...row, savedAtISO });
+    };
+    await replaceSaveTime(first.snapshotId, '2025-11-31T12:15:00Z');
+    expect(await read()).toEqual({ day: '2026-01-01', registeredAt: '2026-01-01T14:00:00.000Z' });
+    await replaceSaveTime(second.snapshotId, '2025-12-31T24:00:00Z');
+    expect(await read()).toEqual({ day: '2026-01-01', registeredAt: null });
+  });
+
   it('odszyfrowuje ponownie wyłącznie zmienioną wersję nawet przy niezmienionym czasie zapisu karty', async () => {
     clock('2026-03-01T10:00:00Z');
     const { vault, adapter, win } = await device();
