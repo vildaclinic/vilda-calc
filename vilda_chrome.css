@@ -709,6 +709,8 @@
   --chrome-drawer-enter-x: -100%;
   position: relative;
   width: var(--drawer-width);
+  /* Room for both patient actions and the full visit label on narrow screens. */
+  min-width: min(280px, calc(100% - var(--vilda-safe-left) - var(--vilda-safe-right) - var(--space-16px)));
   background: #fff;
   height: 100%;
   margin-left: 0;

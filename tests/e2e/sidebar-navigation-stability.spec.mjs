@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createFictionalVault, fixturePreferences, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { createFictionalVault, fixturePreferences, readyForPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { openAnonymousForm, openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { closeChromeMenu, visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { observeRealSave, lastCommit, reference } from '../support/save-commit-reference-fixture.mjs';
@@ -229,7 +229,7 @@ async function finishPaintObservation(page, title, patientId) {
   }
 }
 
-async function savedMenuFixture(page, { coldDestination = false, editSavedVisit = true } = {}) {
+async function savedMenuFixture(page, { coldDestination = false, editSavedVisit = true, archivedVisit = false } = {}) {
   const fixture = await createFictionalVault(page, { shell: true });
   // The physician acknowledges DocPro once, then returns through the Start
   // menu so the shell finishes its normal navigation before opening the chart.
@@ -245,37 +245,44 @@ async function savedMenuFixture(page, { coldDestination = false, editSavedVisit 
   if (coldDestination) await page.reload({ waitUntil: 'load' });
   const start = await shellFrame(page);
   await readyForPatient(start);
-  const selectedId = await start.evaluate(async () => {
+  const selectedId = await start.evaluate(async archived => {
     const today = new Date();
-    const dobISO = [today.getFullYear() - 13, String(today.getMonth() + 1).padStart(2, '0'), '01'].join('-');
-    const { patientId } = await window.VildaVault.savePatient({
+    const month = String(today.getMonth() + 1).padStart(2, '0');
+    const dobISO = [today.getFullYear() - 13, month, '01'].join('-');
+    const payload = {
       name: 'Fikcyjny Stabilny Panel', timestampISO: today.toISOString(),
       user: { firstName: 'Stabilny Panel', lastName: 'Fikcyjny', sex: 'M', dobISO },
-    }, { dedup: false });
+    };
+    if (archived) {
+      const day = [today.getFullYear(), month, String(today.getDate()).padStart(2, '0')].join('-');
+      Object.assign(payload.user, { age: 13, ageMonths: 0, height: 158, weight: 46, measuredAtISO: day });
+      payload.visit = { version: 1, origin: 'explicit', visitId: crypto.randomUUID(),
+        clinicalDateISO: day, createdAtISO: today.toISOString() };
+    }
+    const { patientId } = await window.VildaVault.savePatient(payload, { dedup: false });
     return patientId;
-  });
+  }, archivedVisit);
   expect(selectedId).toBeTruthy();
   await openPatientOverview(start, selectedId);
   await expect(start.locator('#vhomeGabinetHeader')).toContainText('Stabilny Panel');
-  await openVisitAnalysis(start, 'new');
-  await expect(start.locator('#age')).toHaveValue('13');
-  await expect(start.locator('#ageMonths')).toHaveValue('0');
-  await start.locator('#height').fill('158');
-  await start.locator('#weight').fill('46');
-  await start.locator('#weight').blur();
-  await observeRealSave(start);
-  await expect.poll(() => start.evaluate(() => window.VildaDataImportExport.getSaveReadiness().ready)).toBe(true);
-  expect(await start.evaluate(async () => Boolean(await window.saveUserData()))).toBe(true);
-  await expect.poll(() => start.evaluate(() => window.VildaDataImportExport.isSaveUserDataPending())).toBe(false);
-  const committed = await lastCommit(start);
-  expect(committed.receipt.patientId).toBe(selectedId);
-  // A successful save closes the visit. The menu is writable only after the physician
-  // reopens the committed visit for editing, exactly as on a normal return to work.
+  if (!archivedVisit) {
+    await openVisitAnalysis(start, 'new');
+    await expect(start.locator('#age')).toHaveValue('13');
+    await expect(start.locator('#ageMonths')).toHaveValue('0');
+    await start.locator('#height').fill('158');
+    await start.locator('#weight').fill('46');
+    await start.locator('#weight').blur();
+    await observeRealSave(start);
+    await expect.poll(() => start.evaluate(() => window.VildaDataImportExport.getSaveReadiness().ready)).toBe(true);
+    expect(await start.evaluate(async () => Boolean(await window.saveUserData()))).toBe(true);
+    await expect.poll(() => start.evaluate(() => window.VildaDataImportExport.isSaveUserDataPending())).toBe(false);
+    expect((await lastCommit(start)).receipt.patientId).toBe(selectedId);
+  }
   if (editSavedVisit) await openVisitAnalysis(start, 'restore');
   await expect.poll(() => start.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().state)).toBe('saved');
   await expect(page.locator('aside.sidebar-v2 [data-menu-save-status]')).toHaveAttribute('data-save-state', 'saved');
-  const recordIds = [...Object.values(fixture.ids), committed.receipt.patientId];
-  return { ...fixture, frame: start, patientId: committed.receipt.patientId, recordIds,
+  const recordIds = [...Object.values(fixture.ids), selectedId];
+  return { ...fixture, frame: start, patientId: selectedId, recordIds,
     visitId: await start.evaluate(id => window.VildaHomeEncounter.state(id).visitId, selectedId),
     savedRecords: await start.evaluate(ids => Promise.all(ids.map(id => window.VildaVault.getPatient(id))), recordIds),
     savedReference: await reference(start) };
@@ -338,7 +345,11 @@ for (const profile of [{ name: 'desktop normal', width: 1440, cpu: 1 },
   test(`${profile.name}, ${journey.name}: same-patient navigation preserves the painted sidebar presentation`, async ({ page, context }, testInfo) => {
     await page.setViewportSize({ width: profile.width, height: 1000 });
     await installPaintProbe(page);
-    const fixture = await savedMenuFixture(page);
+    // These roundtrips measure a visit reopened from the vault. The separate
+    // Save tests exercise entering and committing the measurements in the UI.
+    const fixture = await savedMenuFixture(page, { archivedVisit: true });
+    await expect(fixture.frame.locator('#height')).toHaveValue('158');
+    await expect(fixture.frame.locator('#weight')).toHaveValue('46');
     const session = await context.newCDPSession(page);
     const transitions = [], failures = [];
     let primaryError, observationError, cleanupError, attachmentError;
@@ -736,11 +747,10 @@ test('a real in-flight Save retains its status through native navigation and rea
   if (secondaryErrors.length) throw secondaryErrors[0].error;
 });
 
-// A blank form has no patient status to retain, but Clear is still available.
-// Prepare the synthetic account and acknowledge DocPro before observing warm
-// transitions; a real PRO gate is allowed to disable its unavailable form.
-async function emptyMenuFixture(page, context, { coldDestination = false } = {}) {
-  await fixturePreferences(page);
+// On a basic account the classic, empty Start form shares its owner with the
+// calculators. In the PRO workspace Rapid intake instead ends on navigation.
+async function emptyMenuFixture(page, context, { rapid = false, warm = false } = {}) {
+  await fixturePreferences(page, { pro: rapid });
   await context.route(/https?:\/\/(?:[^/]+\.workers\.dev|sync\.vildasync\.com)(?:\/|$)/u, route => route.fulfill({
     status: 404, headers: { 'access-control-allow-origin': '*' }, body: '{}',
   }));
@@ -752,35 +762,38 @@ async function emptyMenuFixture(page, context, { coldDestination = false } = {})
     label: 'Fikcyjny lekarz', iterations: 10000,
   }));
   await page.reload({ waitUntil: 'load' });
-  await waitForActualOwner(page, 'Start');
-  await navigateMenu(page, 'docpro.html');
-  const docpro = await shellFrame(page, 'DocPro');
-  await readyForPatient(docpro);
-  const confirmation = docpro.locator('#professionalConfirmBtn');
-  if (await confirmation.isVisible()) await confirmation.click();
-  await expect(docpro.locator('#calcForm')).toBeVisible();
-  await expect(docpro.locator('#professionalOverlay')).toBeHidden();
-  await navigateMenu(page, 'index.html');
-  await waitForActualOwner(page, 'Start');
-  if (coldDestination) await page.reload({ waitUntil: 'load' });
   start = await waitForActualOwner(page, 'Start');
-  await expectStartTiles(start);
-  await expect(page.locator('aside.sidebar-v2 [data-menu-clear]')).toBeDisabled();
-  await openAnonymousForm(start);
+  if (rapid) {
+    await useSavedFixturePlan(page, start);
+    await expectStartTiles(start);
+    await expect(page.locator('aside.sidebar-v2 [data-menu-clear]')).toBeDisabled();
+    await openAnonymousForm(start);
+  } else {
+    expect(await start.evaluate(() => window.VildaProAccess.hasAccess())).toBe(false);
+    await expect(start.locator('#calcForm')).toBeVisible();
+    await expect(start.locator('#height')).toBeVisible();
+  }
+  if (warm) {
+    await navigateMenu(page, 'kalkulator-klirens.html');
+    const clcr = await waitForActualOwner(page, 'Kalkulator klirensu');
+    await expect(clcr.locator('#clcrForm')).toBeVisible();
+    await navigateMenu(page, 'index.html');
+    start = await waitForActualOwner(page, 'Start');
+  }
   await expectEmptyOwner(start);
   await expect(page.locator('aside.sidebar-v2 [data-menu-clear]')).toBeEnabled();
   return start;
 }
 
-async function expectEmptyOwner(frame) {
-  const state = await frame.evaluate(async () => ({
-    fields: Object.fromEntries(['lastName', 'firstName', 'age', 'ageMonths', 'height', 'weight']
-      .map(id => [id, document.getElementById(id)?.value])),
+async function expectEmptyOwner(frame, clcr = false) {
+  const fields = [...(clcr ? ['fullName'] : ['lastName', 'firstName']), 'age', 'ageMonths', 'height', 'weight'];
+  const state = await frame.evaluate(async fields => ({
+    fields: fields.map(id => document.getElementById(id)?.value),
     patientId: sessionStorage.getItem('vildaCurrentPatientId'),
     decision: window.VildaSaveStatusIndicator.getCurrentDecision(),
     patients: await window.VildaVault.listPatients(),
-  }));
-  expect(state.fields).toEqual({ lastName: '', firstName: '', age: '', ageMonths: '', height: '', weight: '' });
+  }), fields);
+  expect(state.fields).toEqual(fields.map(() => ''));
   expect(state.patientId).toBeNull();
   expect(state.decision).toMatchObject({ ready: true, state: 'hidden' });
   expect(state.patients).toEqual([]);
@@ -792,50 +805,42 @@ function emptyClearPalette(control) {
 }
 
 for (const width of [1440, 390]) {
-  test(`${width}px: empty form keeps Clear paint through warm Start–DocPro navigation at CPU4`, async ({ page, context }, testInfo) => {
+  test(`${width}px: empty form keeps Clear paint through warm Start–Klirens navigation at CPU4`, async ({ page, context }, testInfo) => {
     await page.setViewportSize({ width, height: 1000 });
+    await installPaintProbe(page);
+    await emptyMenuFixture(page, context, { warm: true });
     const cdp = await context.newCDPSession(page);
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-    await installPaintProbe(page);
-    await emptyMenuFixture(page, context);
     const key = width < 992 ? 'drawer:clear' : 'desktop:clear', transitions = [];
-    for (const [title, href] of [['DocPro', 'docpro.html'], ['Start', 'index.html'],
-      ['DocPro', 'docpro.html'], ['Start', 'index.html']]) {
+    for (const [title, href] of [['Kalkulator klirensu', 'kalkulator-klirens.html'], ['Start', 'index.html'],
+      ['Kalkulator klirensu', 'kalkulator-klirens.html'], ['Start', 'index.html']]) {
       const menu = await visibleChromeMenu(page);
       await expect(menu.locator('[data-menu-clear]')).toBeEnabled();
       await page.mouse.move(width - 4, 4);
       await waitForInitialMenuPaint(menu);
       const before = await page.evaluate(label => window.__sidebarPaintProbe.start(label), `empty → ${title}`);
-      await menu.locator(`a[href="${href}"]`).click();
+      await navigateMenu(page, href, menu);
       const owner = await waitForActualOwner(page, title);
-      if (title === 'Start') await expectStartTiles(owner);
-      else {
-        await expect(owner.locator('#calcForm')).toBeVisible();
-        await expect(owner.locator('#sex')).toBeEnabled();
-      }
+      const clcr = title === 'Kalkulator klirensu';
+      await expect(owner.locator(clcr ? '#clcrForm' : '#calcForm')).toBeVisible();
+      await expect(owner.locator('#sex')).toBeEnabled();
       await expect(owner.locator('#proGateBanner')).toBeHidden();
       await expect(owner.locator('#professionalOverlay')).toBeHidden();
-      const available = title === 'DocPro';
       const clear = page.locator('aside.sidebar-v2 [data-menu-clear]');
-      await expect(clear).toBeDisabled({ disabled: !available });
-      if (available) {
-        await expect(clear).toHaveCSS('opacity', '1');
-        await expect(clear).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-      }
-      await expectEmptyOwner(owner);
-      const samples = await page.evaluate(() => window.__sidebarPaintProbe.stop());
+      await expect(clear).toBeEnabled();
+      await expect(clear).toHaveCSS('opacity', '1');
+      await expect(clear).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+      await expectEmptyOwner(owner, clcr);
+      // Keep every RAF sample at CPU4. Send the full evidence as a single
+      // string instead of marshalling every nested style through Playwright.
+      const samples = JSON.parse(await page.evaluate(() => JSON.stringify(window.__sidebarPaintProbe.stop())));
       const readyMenu = await visibleChromeMenu(page);
       const finalClear = readyMenu.locator('[data-menu-clear]');
-      await expect(finalClear).toBeDisabled({ disabled: !available });
-      await expect(finalClear).toHaveText(available ? 'Wyczyść obliczenie' : 'Wyczyść');
+      await expect(finalClear).toBeEnabled();
+      await expect(finalClear).toHaveText('Wyczyść obliczenie');
       await page.mouse.move(width - 4, 4);
       const final = await page.evaluate(() => window.__sidebarPaintProbe.current());
       transitions.push({ title, before, ...samples, final });
-      if (title === 'Start') {
-        await closeChromeMenu(page);
-        await openAnonymousForm(owner);
-        await expect(owner.locator('#sex')).toBeEnabled();
-      }
     }
     await testInfo.attach('empty-clear-painted-frames', { contentType: 'application/json', body: JSON.stringify(transitions) });
     for (const transition of transitions) {
@@ -847,73 +852,86 @@ for (const width of [1440, 390]) {
       if (width >= 992) expect(visible.length).toBe(transition.frames.length);
       for (const frame of visible) {
         expect(frame.owner?.patientId ?? null).toBeNull();
-        if (transition.title === 'DocPro' || !frame.controls[key].disabled) {
-          expect(emptyClearPalette(frame.controls[key]), `${transition.title}, frame ${frame.frame}`).toEqual(emptyClearPalette(before));
-        }
+        expect(emptyClearPalette(frame.controls[key]), `${transition.title}, frame ${frame.frame}`).toEqual(emptyClearPalette(before));
       }
-      if (transition.title === 'DocPro') expect(emptyClearPalette(transition.final.controls[key])).toEqual(emptyClearPalette(before));
-      expect(transition.final.controls[key].disabled).toBe(transition.title === 'Start');
+      expect(emptyClearPalette(transition.final.controls[key])).toEqual(emptyClearPalette(before));
+      expect(transition.final.controls[key].disabled).toBe(false);
     }
   });
 
-  test(`${width}px: empty Clear keeps its paint but rejects a real click during a cold request`, async ({ page, context }, testInfo) => {
-    await page.setViewportSize({ width, height: 1000 });
-    await installPaintProbe(page);
-    const start = await emptyMenuFixture(page, context, { coldDestination: true });
-    const menuBefore = await visibleChromeMenu(page);
-    await expect(menuBefore.locator('[data-menu-clear]')).toBeEnabled();
-    await page.mouse.move(width - 4, 4);
-    await waitForInitialMenuPaint(menuBefore);
-    const before = await page.evaluate(() => window.__sidebarPaintProbe.current());
-    const originalActions = await start.evaluate(() => [...window.__sidebarNativeActions]);
-    let release, held = false;
-    const gate = new Promise(resolve => { release = resolve; });
-    const pattern = /\/docpro\.html(?:\?|$)/u;
-    await page.route(pattern, async route => {
-      const response = await route.fetch();
-      held = true;
-      await gate;
-      await route.fulfill({ response });
-    });
-    try {
-      await expect(page.locator('iframe.app-pane[title="DocPro"]')).toHaveCount(0);
-      await navigateMenu(page, 'docpro.html');
-      await expect.poll(() => held).toBe(true);
-      const menu = await visibleChromeMenu(page), clear = menu.locator('[data-menu-clear]');
-      if (width < 992) await expect(page.locator('.chrome-drawer-panel')).toHaveCSS('transform', 'none');
-      await expect(clear).toBeDisabled();
-      await expect(clear).toHaveAttribute('aria-disabled', 'true');
-      await expect(clear).toHaveAttribute('data-menu-preparing', 'true');
-      await expect(clear).toHaveCSS('opacity', '1');
-      await expect(menu.locator('.chrome-menu-save')).toHaveAttribute('aria-disabled', 'true');
-      await expect(menu.locator('.chrome-menu-documents')).toHaveAttribute('aria-disabled', 'true');
-      await page.evaluate(() => window.__sidebarPaintProbe.start('empty cold pending click'));
-      const box = await clear.boundingBox();
-      expect(box).not.toBeNull();
-      expect(await clear.evaluate(node => {
-        const rect = node.getBoundingClientRect();
-        return node.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
-      })).toBe(true);
-      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-      await page.mouse.move(width - 4, 4);
-      expect(await start.evaluate(() => window.__sidebarNativeActions)).toEqual(originalActions);
-      await expectEmptyOwner(start);
-      const samples = await page.evaluate(() => window.__sidebarPaintProbe.stop());
-      await testInfo.attach('empty-cold-click', { contentType: 'application/json', body: JSON.stringify({ before, ...samples }) });
-      const key = width < 992 ? 'drawer:clear' : 'desktop:clear';
-      expect(samples.frames.length).toBeGreaterThan(0);
-      for (const frame of samples.frames) {
-        expect(frame.controls[key].visible).toBe(true);
-        expect(frame.controls[key].nativeDisabled).toBe(true);
-        expect(emptyClearPalette(frame.controls[key])).toEqual(emptyClearPalette(before.controls[key]));
-      }
-      // Once the cold document arrives its real PRO gate may disable Clear.
-      // Only the actual pending interval above promises retained presentation.
-      release();
-      await waitForActualOwner(page, 'DocPro');
-    } finally {
-      release();
-      await page.unroute(pattern);
-    }
+  test(`${width}px: empty Clear keeps its paint and rejects a real click during a cold request`, async ({ page, context }, testInfo) => {
+    await checkColdClear(page, context, testInfo, width, false);
   });
+
+  test(`${width}px: leaving rapid intake retires its paint and rejects a real click during a cold request`, async ({ page, context }, testInfo) => {
+    await checkColdClear(page, context, testInfo, width, true);
+  });
+}
+
+async function checkColdClear(page, context, testInfo, width, rapid) {
+  await page.setViewportSize({ width, height: 1000 });
+  await installPaintProbe(page);
+  const start = await emptyMenuFixture(page, context, { rapid });
+  const menuBefore = await visibleChromeMenu(page);
+  await expect(menuBefore.locator('[data-menu-clear]')).toBeEnabled();
+  await page.mouse.move(width - 4, 4);
+  await waitForInitialMenuPaint(menuBefore);
+  const before = await page.evaluate(() => window.__sidebarPaintProbe.current());
+  const actionsBeforeExit = await start.evaluate(() => [...window.__sidebarNativeActions]);
+  let release, held = false;
+  const gate = new Promise(resolve => { release = resolve; });
+  const pattern = /\/docpro\.html(?:\?|$)/u;
+  await page.route(pattern, async route => {
+    const response = await route.fetch();
+    held = true;
+    await gate;
+    await route.fulfill({ response });
+  });
+  try {
+    await expect(page.locator('iframe.app-pane[title="DocPro"]')).toHaveCount(0);
+    await navigateMenu(page, 'docpro.html');
+    await expect.poll(() => held).toBe(true);
+    const menu = await visibleChromeMenu(page), clear = menu.locator('[data-menu-clear]');
+    if (width < 992) await expect(page.locator('.chrome-drawer-panel')).toHaveCSS('transform', 'none');
+    await expect(clear).toBeDisabled();
+    await expect(clear).toHaveAttribute('aria-disabled', 'true');
+    await expect(clear).toHaveAttribute('data-menu-preparing', 'true');
+    await expect(clear).toHaveAttribute('data-menu-was-enabled', String(!rapid));
+    await expect(clear).toHaveCSS('opacity', rapid ? '0.45' : '1');
+    await expect(menu.locator('.chrome-menu-save')).toHaveAttribute('aria-disabled', 'true');
+    await expect(menu.locator('.chrome-menu-documents')).toHaveAttribute('aria-disabled', 'true');
+    if (rapid) expect(await start.evaluate(() => window.VildaHomeGabinet.isRapidIntake())).toBe(false);
+    const originalActions = await start.evaluate(() => [...window.__sidebarNativeActions]);
+    if (!rapid) expect(originalActions).toEqual(actionsBeforeExit);
+    const pending = await page.evaluate(() => window.__sidebarPaintProbe.current());
+    await page.evaluate(() => window.__sidebarPaintProbe.start('empty cold pending click'));
+    const box = await clear.boundingBox();
+    expect(box).not.toBeNull();
+    expect(await clear.evaluate(node => {
+      const rect = node.getBoundingClientRect();
+      return node.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+    })).toBe(true);
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.move(width - 4, 4);
+    expect(await start.evaluate(() => window.__sidebarNativeActions)).toEqual(originalActions);
+    await expectEmptyOwner(start);
+    const samples = await page.evaluate(() => window.__sidebarPaintProbe.stop());
+    await testInfo.attach('empty-cold-click', { contentType: 'application/json', body: JSON.stringify({ before, ...samples }) });
+    const key = width < 992 ? 'drawer:clear' : 'desktop:clear';
+    expect(samples.frames.length).toBeGreaterThan(0);
+    for (const frame of samples.frames) {
+      expect(frame.controls[key].visible).toBe(true);
+      expect(frame.controls[key].nativeDisabled).toBe(true);
+      expect(emptyClearPalette(frame.controls[key])).toEqual(emptyClearPalette((rapid ? pending : before).controls[key]));
+    }
+    // Once the cold document arrives its real PRO gate may disable Clear.
+    // Only the actual pending interval above promises retained presentation.
+    release();
+    const docpro = await waitForActualOwner(page, 'DocPro');
+    await expectEmptyOwner(docpro);
+    expect(await docpro.evaluate(() => window.__sidebarNativeActions.filter(event => event.type === 'click'))).toEqual([]);
+  } finally {
+    release();
+    await page.unroute(pattern);
+  }
 }

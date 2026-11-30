@@ -1288,12 +1288,12 @@
   "sha256": "f269efe0412b9a232d576f63f13d10c683e71f49325d72b2c6205c20278b08c2"
  },
  "vilda_chrome.css": {
-  "v": 64,
-  "sha256": "7e1171b3b84f1176c76dcf9e27b8989b3c6ad753d987ec38df2e428dddd38381"
+  "v": 65,
+  "sha256": "d8b64b030fb96c056a4b2c99849951919813a00c6655b43952274a1ea2b75221"
  },
  "vilda_chrome.js": {
   "v": 349,
-  "sha256": "80a82f588c01678eb30df5ce09ff2159ae00d70a65959e39b6a6ebb8109d66a6"
+  "sha256": "f39b9536738d59062b2965a69892223c10aed699cfdc680db0872d77fb503fc0"
  },
  "vilda_clinical_crypto.js": {
   "v": 2,
@@ -1968,8 +1968,8 @@
   "sha256": "d5b492e7c5b7a713d8f98b1be44c1b40bfa26628aff6f48ca28769de97224faf"
  },
  "vilda_patient_documents.js": {
-  "v": 8,
-  "sha256": "aff40ee5d2b5c57ea0afb5241d2a8cc891b6923c23b49f23c15a98c347591157"
+  "v": 9,
+  "sha256": "5a5eb3cddc7a790d383735ab99e977f16c40c7da3d5335c3c10246f8b55cf665"
  },
  "vilda_patient_identity_protocol.js": {
   "v": 1,

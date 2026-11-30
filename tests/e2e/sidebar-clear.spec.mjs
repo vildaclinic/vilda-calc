@@ -1,11 +1,11 @@
 import { expect, test } from '../support/test-czas.mjs';
-import { devices } from '@playwright/test';
+import { devices, test as nativeTimersTest } from '@playwright/test';
 import { CLEAR_CALCULATION, CLEAR_DIALOG, CLOSE_DIALOG, CLOSE_PATIENT, clearFromMenu,
   fillValidPatient, finishOwnReceipt, holdRealSaveReturn, loadPatient, openFictionalClearAccount, openPuberty, patientState, prepareDocProUserFlow, proveStaleDebounceWindow, readyClearPage, stage,
 } from '../support/clear-current-state-fixture.mjs';
 import { openAnonymousForm, openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
 import { closeChromeMenu, visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
-import { createFictionalAccount, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { createFictionalAccount, readyForPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { emulatePhone, LANDSCAPE_SAFE_AREA } from '../support/telefon-poziomo.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
@@ -266,7 +266,9 @@ test('a delayed Save and Clear cannot clear a different active clinical pane', a
   await expect(docpro.locator('#height')).toHaveValue('161');
 });
 
-test('Klirens menu asks like Start/DocPro before clearing the patient and retains saved documentation', async ({ page, context }) => {
+nativeTimersTest('Klirens menu asks like Start/DocPro before clearing the patient and retains saved documentation', async ({ page, context }) => {
+  // Closing standalone Klirens loads another physical document. Its restoration
+  // and the next patient selection must run on the new page's native frames.
   const { owner } = await openFictionalClearAccount(page, context);
   const stored = await storedRecordAndNote(owner);
   await loadPatient(owner, stored.patientId, 'restore');
@@ -275,7 +277,9 @@ test('Klirens menu asks like Start/DocPro before clearing the patient and retain
   await expect(page.locator('#height')).toHaveValue('150');
   await page.evaluate(() => window.ClcrUiWorkflow.selectFormula('ckid_u25'));
   await expect(page.locator('#formulaPicker')).toHaveValue('ckid_u25');
-  await page.locator('#clcrIdentityBar [data-ident-act="toggle"]').click();
+  const height = page.locator('#height');
+  if (!await height.isVisible()) await page.locator('#clcrIdentityBar [data-ident-act="toggle"]').click();
+  await expect(height).toBeVisible();
   // P-KLIRENS-WYCZYSC (owner decision 2026-11-12): the menu ends the work with the
   // patient on every page, so an unsaved general field and an unsaved Klirens
   // calculation now meet the same guard as Start/DocPro.
@@ -294,14 +298,22 @@ test('Klirens menu asks like Start/DocPro before clearing the patient and retain
   await expect(guard).toHaveCount(1);
   await guard.getByRole('button', { name: 'Odrzuć niezapisane zmiany i zamknij', exact: true }).click();
   await page.waitForURL(/\/index\.html#gabinet$/u, {waitUntil:'load'});
-  await readyClearPage(page);
+  await useSavedFixturePlan(page);
   await expect(page.locator('[data-vhome-screen="office"]')).toBeVisible();
+  await readyClearPage(page);
   const closed = await page.evaluate(() => JSON.parse(sessionStorage.getItem('testClosedKlirens')));
   expect(closed.height).toBe('');
   expect(closed.creatinine).toBe('');
   expect(closed.clicks).toContainEqual({ id: 'clearBtn', trusted: false });
   await expect(page.locator('#height')).toHaveValue('');
   expect(await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBeNull();
+  await expectStoredIntact(page, stored);
+  const office = page.locator('#vhomeGabinetStart');
+  await office.getByRole('searchbox').fill('Alicja');
+  await office.getByRole('button', {name:'Fikcyjna Alicja Menu', exact:true}).click();
+  await expect(page.locator('#vhomeGabinetHeader')).toContainText('Alicja');
+  await expect(page.locator('#height')).toHaveValue('150');
+  expect(await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(stored.patientId);
   await expectStoredIntact(page, stored);
 });
 

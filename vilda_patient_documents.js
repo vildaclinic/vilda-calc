@@ -647,7 +647,10 @@
 
   d.addEventListener('vilda:json-imported', importCompleted);
   d.addEventListener('vilda:home-screen-changed', function () {
-    if (active || pendingRecord) invalidate(); else publish();
+    if (active || pendingRecord) invalidate();
+    // Restore may finish on the Start tiles, while the visit cannot own a
+    // summary. Recalculate from the visible form when the physician returns.
+    refreshSummaryAfterIntake();
   });
   d.addEventListener('vilda:form-action-overlay-changed', function () {
     var record = active || pendingRecord;
