@@ -507,6 +507,80 @@ test('rapid intake stores one visit per save, starts the next patient clean and 
   expect(await visitsOf(reloaded, adult.id)).toEqual(adultVisits);
 });
 
+test('Szybka ścieżka: data urodzenia obok płci wylicza wiek, trafia do kartoteki i rozróżnia osoby o tym samym nazwisku', async ({ page }) => {
+  const { frame } = await prepareGabinet(page);
+  const home = launch(frame);
+  const before = await listPatients(frame);
+  const dob = frame.locator('#dobInput'), sex = frame.locator('#sex');
+  const age = frame.locator('#age'), months = frame.locator('#ageMonths');
+  await home.locator('[data-entry="rapid"]').click();
+  await expect(frame.locator('.main-content')).toHaveAttribute('data-vhome-screen', 'rapid');
+
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(frame.getByLabel('Data urodzenia')).toBeVisible();
+    const [birthBox, sexBox] = await Promise.all([dob.boundingBox(), sex.boundingBox()]);
+    expect(Math.abs(birthBox.y - sexBox.y), `Data urodzenia i płeć w jednym wierszu przy ${width} px`).toBeLessThanOrEqual(1);
+    expect(birthBox.x + birthBox.width).toBeLessThanOrEqual(sexBox.x);
+    expect(await frame.evaluate(() => document.scrollingElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+  await page.setViewportSize({ width: 1440, height: 1000 });
+
+  // An unreadable date blocks the save instead of being dropped next to a typed age.
+  await fillPatient(frame, 'Daria', 'Datowa', '', '', 'F', '31', '138');
+  await dob.fill('31-02-2016');
+  await expect(frame.locator('#dobError')).toHaveText('Taki dzień nie istnieje w kalendarzu.');
+  await age.fill('9');
+  await button(frame, 'Zapisz pacjenta').click();
+  await expect(dob).toBeFocused();
+  expect(await dob.evaluate(input => input.validationMessage)).toBe('Taki dzień nie istnieje w kalendarzu.');
+  expect(await listPatients(frame)).toEqual(before);
+
+  await dob.fill('15032016');
+  await dob.press('Tab');
+  await expect(dob).toHaveValue('15-03-2016');
+  const expected = await frame.evaluate(() => window.VildaDobAge.ageFromDobISO('2016-03-15'));
+  await expect(age).toHaveValue(String(expected.years));
+  await expect(months).toHaveValue(String(expected.ageMonths));
+  expect(await age.evaluate(input => input.readOnly)).toBe(true);
+  await expect(frame.locator('#dobClear')).toBeVisible();
+  await button(frame, 'Zapisz pacjenta').click();
+  const next = button(frame, 'Następny pacjent');
+  await expect(next).toBeVisible({ timeout: 15_000 });
+  const created = (await listPatients(frame)).filter(row => !before.some(previous => previous.id === row.id));
+  expect(created).toHaveLength(1);
+  const saved = await visitsOf(frame, created[0].id);
+  expect(saved).toEqual([expect.objectContaining({ dob: '2016-03-15', age: expected.years, months: expected.ageMonths,
+    sex: 'F', mass: 31, height: 138 })]);
+  expect(await frame.evaluate(async id => (await window.VildaVault.listPatientDirectory())
+    .find(row => row.patientId === id).header.dobISO, created[0].id)).toBe('2016-03-15');
+
+  await next.click();
+  await expect(dob).toHaveValue('');
+  for (const id of ['dobInput', 'age', 'ageMonths']) {
+    expect(await frame.locator('#' + id).evaluate(input => input.readOnly), id).toBe(false);
+  }
+
+  // The same name with another birth date: the chart's date replaces it before the clinician saves again.
+  await fillPatient(frame, 'Daria', 'Datowa', '', '', 'F', '32', '139');
+  await dob.fill('16-03-2016');
+  await button(frame, 'Zapisz pacjenta').click();
+  const match = frame.locator('#gbRapidMatches');
+  await expect(match).toBeVisible();
+  await expect(match).toContainText('ur. 15.03.2016');
+  await match.getByRole('button', { name: /Daria/ }).click();
+  await expect(frame.locator('.vhome-gabinet-message')).toContainText('Wczytano dane dostępne w kartotece');
+  await expect(dob).toHaveValue('15-03-2016');
+  expect(await visitsOf(frame, created[0].id)).toEqual(saved);
+  await button(frame, 'Zapisz pacjenta').click();
+  await expect(next).toBeVisible({ timeout: 15_000 });
+  const followups = await visitsOf(frame, created[0].id);
+  expect(followups).toHaveLength(2);
+  expect(followups.map(visit => visit.dob)).toEqual(['2016-03-15', '2016-03-15']);
+  expect(followups.map(visit => visit.mass).sort()).toEqual([31, 32]);
+  expect(await listPatients(frame)).toHaveLength(before.length + 1);
+});
+
 test('an explicitly unspecified sex stays unknown when the clinician opens a legacy clinical tool', async ({ page }) => {
   test.setTimeout(300_000);
   const { frame } = await prepareGabinet(page);

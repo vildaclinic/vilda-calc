@@ -871,7 +871,7 @@
   function clearRapidUI() {
     const hadDiagnosis = !!(rapid?.diagnosis || rapid?.receipt?.referenceCode);
     if (rapid) w.VildaUiIntents?.clear(rapidDraftKind);
-    if (rapid) for (const id of ['firstName','lastName','age','ageMonths','height','weight']) d.getElementById(id)?.setCustomValidity('');
+    if (rapid) for (const id of ['firstName','lastName','dobInput','age','ageMonths','height','weight']) d.getElementById(id)?.setCustomValidity('');
     for (const id of ['firstName','lastName']) d.getElementById(id)?.removeAttribute('aria-required');
     rapid = null;
     rapidDiagnosisField?.reset();
@@ -940,12 +940,20 @@
     w.VildaVault.assertSyncOperationSession(session);
     return allowed() && resetRapidForm(session);
   }
+  // An unreadable birth date is never dropped silently: the age beside it
+  // would otherwise be saved as if the clinician had typed it.
+  function rapidBirthDateError() {
+    const dob = w.VildaDobAge, status = dob?.parseDobInput(field('dobInput')).status;
+    return status && status !== 'empty' && status !== 'ok' ? dob.messages[status] || dob.messages.format : '';
+  }
   function validateRapid() {
     const required = {firstName:'Wpisz imię pacjenta.', lastName:'Wpisz nazwisko pacjenta.',
-      age:'Wpisz wiek pacjenta.', weight:'Wpisz masę ciała pacjenta.', height:'Wpisz wzrost pacjenta.'};
-    for (const id of ['firstName','lastName','age','ageMonths','weight','height']) {
+      dobInput:rapidBirthDateError(), age:'Wpisz datę urodzenia albo wiek pacjenta.',
+      weight:'Wpisz masę ciała pacjenta.', height:'Wpisz wzrost pacjenta.'};
+    for (const id of ['firstName','lastName','dobInput','age','ageMonths','weight','height']) {
       const input = d.getElementById(id);
-      input.setCustomValidity(required[id] && !field(id) ? required[id] : '');
+      if (!input) continue;
+      input.setCustomValidity(id === 'dobInput' ? required.dobInput : required[id] && !field(id) ? required[id] : '');
       if (!input.reportValidity()) { input.focus(); return false; }
     }
     return true;
@@ -1017,9 +1025,8 @@
     }
     if (result.status === 'mismatch') {
       const candidate = result.candidate;
-      if (candidate.dobISO && Number.isFinite(candidate.age)) {
-        setValue('age', candidate.age); setValue('ageMonths', candidate.ageMonths || 0);
-      }
+      // The chart's birth date fills the visible field, which then derives the age.
+      if (candidate.dobISO) setValue('dobInput', w.VildaDobAge.formatDobDisplay(candidate.dobISO));
       if (candidate.sex) setValue('sex', candidate.sex);
       item.choice = {patientId:candidate.patientId,confirmMismatch:true};
       rememberRapidDraft(item);

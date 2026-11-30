@@ -559,3 +559,26 @@ przypisane do konta, więc zostały wyzerowane i można ponownie wybrać
 notatki, obliczenia, interpretacje kliniczne i pliki PDF pozostają bez zmian.
 Należy odświeżyć wszystkie otwarte karty aplikacji; karta ze starszą wersją
 może odtworzyć dawny wpis, gdy nie działa już żadna zaktualizowana karta.
+
+## Informacja do wydania: data urodzenia w Szybkiej ścieżce
+
+Decyzja właściciela z 2026-11-30: Szybka ścieżka pokazuje pole „Data urodzenia”
+obok „Płci”, w tym samym układzie co Analiza wizyty pacjenta. Pole jest
+opcjonalne. Wpisana data wylicza wiek w latach i miesiącach tą samą funkcją co
+dotąd w formularzu głównym (DOB-AGE-1, bez zmiany wzoru), a pola wieku stają się
+tylko do odczytu. „Wyczyść datę, aby wpisać wiek ręcznie” przywraca ręczny wpis.
+Bez daty Szybka ścieżka działa jak dotąd.
+
+Nieprawidłowa data zatrzymuje „Zapisz pacjenta” z komunikatem przy polu, zamiast
+zostać pominięta obok wpisanego wieku. Zapisana wizyta i nowa kartoteka niosą
+`user.dobISO`. „Następny pacjent” czyści datę razem z pozostałymi polami.
+
+Przy osobie o tym samym imieniu i nazwisku lista do wyboru nadal pokazuje datę
+urodzenia z kartoteki. Gdy obie strony mają datę, porównuje się daty, a nie
+wiek: inna data przy tym samym wieku w miesiącach jest rozbieżnością. Po wyborze
+takiej kartoteki pole dostaje datę z kartoteki, a lekarz sprawdza wyniki i zapisuje
+ponownie. Wizyta dopisana do kartoteki bez daty urodzenia zachowuje wpisaną datę
+i wyliczony z niej wiek. Kartoteka, której dane nie były jeszcze edytowane,
+pokazuje tę datę po zapisie; kartoteka po „Edytuj pacjenta” zostaje bez daty,
+dopóki lekarz nie uzupełni jej tam. Data wczytana z kartoteki nie może trafić
+do nowej wizyty Szybkiej ścieżki; wyjątkiem pozostaje zaimportowany plik pacjenta.
