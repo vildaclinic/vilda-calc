@@ -28,7 +28,8 @@
     trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7m4-7v7"/>',
     start: '<path d="M12 5v14M5 12h14"/>', finish: '<path d="m4 12 5 5L20 6"/>',
     chevron: '<path d="m9 5 7 7-7 7"/>', down: '<path d="m6 9 6 6 6-6"/>',
-    close: '<path d="m6 6 12 12M18 6 6 18"/>'
+    close: '<path d="m6 6 12 12M18 6 6 18"/>',
+    lab: '<path d="M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2M6.453 15h11.094M8.5 2h7"/>'
   };
   function icon(key) {
     return '<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.65">' + paths[key] + '</svg>';
@@ -747,7 +748,9 @@
   async function openPatient(id, options = {}) {
     const intent = options.intent || 'browse', key = options.section || 'antro';
     const isCurrent = options.isCurrent || (() => true);
-    if (!id || selecting || !account || !['browse','new'].includes(intent) || !isCurrent()) return false;
+    // Editing opens one exact saved row, never whichever visit is latest.
+    if (!id || selecting || !account || !['browse','new','edit'].includes(intent) ||
+        intent === 'edit' && !options.savedRow || !isCurrent()) return false;
     if (!leaveRapidIntake()) return false;
     pendingOfficeRecord = null;
     clearRegistration();
@@ -766,13 +769,14 @@
     selecting = true; showMessage('');
     try {
       if (load) {
-        const loaded = await w.VildaHomeEncounter.load(id, intent === 'new' ? 'new' : 'restore', options.savedRow || null, current, options.onApply);
+        const loaded = await w.VildaHomeEncounter.load(id, intent === 'browse' ? 'restore' : intent, options.savedRow || null, current, options.onApply);
         if (!loaded) return false;
       }
       vault.assertSyncOperationSession(session);
       if (!current() || !owns(id)) return false;
       if (!showOverview(key === 'visits' ? 'antro' : key, options.focusNoteId)) return false;
       if (key === 'visits' && !w.VildaHomeEncounter.history(id, patientName())) return false;
+      if (intent === 'edit' && !showAnalysis()) return false;
       // The new chart supersedes the previous directory return. Traversing
       // here can consume the shell's newer directory entry instead.
       clearDirectoryReturn(true);
@@ -959,6 +963,42 @@
     }
     return true;
   }
+  // Decyzja właściciela z 2026-12-01: wyniki przyniesione na wizytę Szybkiej
+  // ścieżki dodaje się z pokwitowania (przycisk albo „Jednostki lab.” w menu).
+  // Zapisana wizyta otwiera się do uzupełnienia, jak po „Edytuj wizytę”, więc
+  // Jednostki lab. dopinają wyniki właśnie do niej; pakiet badań otwiera się
+  // z ostatnio używanym pakietem. Zwraca true, gdy przejęło przejście. Tylko
+  // w powłoce: na samodzielnej stronie otwarta wizyta nie przechodzi do
+  // przelicznika, więc wynik nie byłby dopięty do wizyty.
+  const RAPID_LAB_HREF = 'przelicznik-jednostek.html?tryb=pakiet';
+  let openingRapidLab = false;
+  function rapidLabShell() {
+    return w.frameElement?.classList.contains('app-pane') ? w.parent.VildaShell || null : null;
+  }
+  function addRapidLabResults() {
+    if (openingRapidLab) return true;
+    const item = rapid, receipt = item?.receipt;
+    if (!rapidLabShell() || !currentRapid(item) || !receipt || item.busy) return false;
+    openingRapidLab = true;
+    const failed = 'Wizyta została zapisana. Aby dodać wyniki, wybierz pacjenta w Gabinecie, w „Opcjach” wybierz „Edytuj wizytę”, a potem Jednostki lab.';
+    void (async () => {
+      let opened = false;
+      try {
+        const id = receipt.patientId, rows = await w.VildaVault.getPatientVisits(id);
+        if (!currentRapid(item) || item.receipt !== receipt) return;
+        const row = rows.find(entry => entry.patientId === id && entry.snapshotId === receipt.snapshotId);
+        opened = !!row && await openPatient(id, {intent:'edit', savedRow:{visitId:row.visitId, snapshotId:row.snapshotId, rev:row.rev}});
+        if (!opened) return;
+        rapidLabShell()?.navigate('lab', true, RAPID_LAB_HREF);
+      } catch (_) { opened = false; }
+      finally {
+        openingRapidLab = false;
+        // A clinician who moved on keeps the screen they chose.
+        if (!opened && (currentRapid(item) || !rapid && screen === 'start')) showMessage(failed);
+      }
+    })();
+    return true;
+  }
   function rapidAction(text, action, primary = false) {
     const button = d.createElement('button');
     button.type = 'button'; button.textContent = text; button.className = primary ? 'gb-rapid-button gb-rapid-primary' : 'gb-rapid-button';
@@ -1097,13 +1137,16 @@
       showMessage(''); resetRapidForm(rapid.session);
     }, true);
     next.dataset.rapidNext = '';
+    const lab = rapidAction('Dodaj wyniki badań', addRapidLabResults);
+    lab.dataset.rapidLab = ''; lab.innerHTML = icon('lab') + '<span>Dodaj wyniki badań</span>';
+    lab.hidden = !rapidLabShell();
     const open = rapidAction('Otwórz kartę pacjenta', async () => {
       if (!currentRapid(rapid) || !rapid.receipt) return;
       const id = rapid.receipt.patientId;
       if (!leaveRapidIntake()) return;
       if (!await openPatient(id)) { showMessage('Wizyta została zapisana. Otwórz kartotekę, wybierając pacjenta w Gabinecie.'); }
     });
-    receipt.querySelector('.gb-receipt-actions').append(next,open);
+    receipt.querySelector('.gb-receipt-actions').append(next,lab,open);
     content.after(receipt);
   }
   function install() {
@@ -1296,7 +1339,7 @@
   w.VildaHomeGabinet = Object.freeze({
     isAvailable: () => Boolean(access()),
     getVisibleFormContext, captureVisitReturn,
-    isRapidIntake, hasRapidDraft, leaveRapidIntake, saveRapid, rapidDiagnosis, captureRapidClear,
+    isRapidIntake, hasRapidDraft, leaveRapidIntake, saveRapid, rapidDiagnosis, captureRapidClear, addRapidLabResults,
     capturePatientScreen, capturePatientClose, requestPatientClose, attachDirectoryReturn,
     openStandaloneVisitInDocpro, restoreDocproSource, takeDocproDeparture,
     showStart, showAnalysis, selectPatient, openPatient, prepareLabEntry, visitMeasurementsReadOnly, openVisitHistory, openOverview: (key = 'antro') => showOverview(key),

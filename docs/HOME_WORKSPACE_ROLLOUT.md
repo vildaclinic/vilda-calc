@@ -598,3 +598,23 @@ wybiera pacjenta w formularzu, więc wskaźnik zapisu porównuje bieżący formu
 z odczytem sprzed zapisu i uznaje go za zapisany tylko dopóki Gabinet pokazuje to
 samo pokwitowanie. „Następny pacjent” wraca do „Brak danych”. Ostrzeżenie
 o niezapisanych danych nie pojawia się już po potwierdzonym zapisie.
+
+## Informacja do wydania: wyniki badań z pokwitowania Szybkiej ścieżki
+
+Decyzja właściciela z 2026-12-01 (zgłoszenie z gabinetu: pacjent przyniósł TSH, fT4
+i fT3, a po „Zapisz pacjenta” nie dało się ich dodać, bo Szybka ścieżka nie wybiera
+pacjenta, a „Jednostki lab.” pokazywały „Nie wybrano pacjenta”).
+
+Pokwitowanie „Zapisano wizytę” ma przycisk „Dodaj wyniki badań” między „Następny
+pacjent” a „Otwórz kartę pacjenta”. Otwiera on zapisaną wizytę do uzupełnienia, tak
+jak „Edytuj wizytę z …”, a potem Jednostki lab. na zakładce „Pakiet badań” z pakietem
+wybranym ostatnio (`?tryb=pakiet`; domyślnie Tarczyca). Zapisane wyniki trafiają do
+Badań i są dopięte do tej wizyty (`visitContext`). Samo otwarcie nie tworzy nowej
+rewizji wizyty. Kliknięcie „Jednostki lab.” w menu, gdy widać pokwitowanie, działa
+tak samo. Do wizyty wraca się przez „Wróć do wizyty” w menu, do następnego pacjenta
+przez Start → Szybka ścieżka.
+
+Przed „Zapisz pacjenta” przejście do Jednostek lab. nadal pyta o odrzucenie danych.
+Przycisk działa w powłoce aplikacji (`app.html`). Na samodzielnej stronie przy
+wyłączonej powłoce jest ukryty, bo otwarta wizyta nie przechodzi tam do przelicznika
+i wynik nie byłby dopięty do wizyty. Wyniki obliczeń i normy bez zmian.

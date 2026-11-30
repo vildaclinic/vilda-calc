@@ -355,7 +355,14 @@ html.vilda-home-workspace #vhomeVisitTrashConfirm .vhome-dialog-apply { backgrou
 [data-rapid-receipt] dt { color: var(--text-muted); }
 [data-rapid-receipt] dd { font-size: 1.13rem; font-weight: 650; }
 .gb-receipt-actions, .gb-match-actions { display: flex; flex-wrap: wrap; gap: var(--space-8px); }
-.gb-receipt-actions button { flex: 1 1 12rem; }
+/* Next patient spans the row; adding results and opening the chart share the row below. */
+.gb-receipt-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+.gb-receipt-actions > [data-rapid-next] { grid-column: 1 / -1; }
+.gb-receipt-actions button { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-8px); }
+.gb-receipt-actions button svg { flex: 0 0 18px; }
+.gb-receipt-actions button[hidden] { display: none; }
+.gb-receipt-actions > [data-rapid-lab][hidden] + button { grid-column: 1 / -1; }
+@media (max-width: 420px) { .gb-receipt-actions { grid-template-columns: minmax(0,1fr); } }
 #gbRapidMatches {
   width: min(34rem,calc(100% - 2rem)); max-height: calc(100dvh - 2rem); box-sizing: border-box;
   padding: var(--space-20px); border: var(--border-hairline) solid var(--line); border-radius: var(--radius-11);
