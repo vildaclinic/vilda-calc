@@ -1,0 +1,117 @@
+/* BEGIN VILDA RECENT VISIT DATE INDEX V1 */
+// Keep dates and their exact encrypted source only during the unlocked session.
+// The byte limit bounds retained ciphertext even for unusually large charts.
+const RecentVisitIndexLimit = 16 * 1024 * 1024;
+let RecentVisitIndex = null, RecentVisitIndexListening = false;
+
+function RecentVisitIndexClear() {
+  if (!RecentVisitIndex) return;
+  for (const cache of RecentVisitIndex.patients.values()) cache.clear();
+  RecentVisitIndex.patients.clear();
+  RecentVisitIndex = null;
+}
+
+function RecentVisitForget(index, cache, snapshotId) {
+  const cached = cache.get(snapshotId);
+  if (!cached) return;
+  cache.delete(snapshotId);
+  index.bytes -= cached.bytes;
+}
+
+function RecentVisitForgetPatient(index, patientId) {
+  const cache = index?.patients.get(patientId);
+  if (!cache) return;
+  for (const id of cache.keys()) RecentVisitForget(index, cache, id);
+  index.patients.delete(patientId);
+}
+
+function RecentVisitIndexForSession() {
+  if (!RecentVisitIndexListening) {
+    Ns(RecentVisitIndexClear); Es(RecentVisitIndexClear);
+    hs(function (event) { RecentVisitForgetPatient(RecentVisitIndex, event?.patientId); });
+    RecentVisitIndexListening = true;
+  }
+  if (RecentVisitIndex) {
+    try { CareTplAssertNetworkSession(RecentVisitIndex.session); return RecentVisitIndex; }
+    catch (_) { RecentVisitIndexClear(); }
+  }
+  return RecentVisitIndex = { session: CareTplCaptureNetworkSession(), patients: new Map(), bytes: 0 };
+}
+
+async function RecentVisitSnapshot(index, cache, row, patientId, check) {
+  const { snapshotId, savedAtISO, payloadCipher } = row;
+  const iv = payloadCipher?.iv, data = payloadCipher?.data;
+  const cached = cache.get(snapshotId);
+  if (cached && cached.savedAtISO === savedAtISO && cached.iv === iv && cached.data === data) return cached.visit;
+  RecentVisitForget(index, cache, snapshotId);
+  let payload;
+  // Match the history reader's handling of unreadable encrypted snapshots.
+  try { payload = await G(iv, data); }
+  catch (_) { check(); return null; }
+  check();
+  payload = await Bvisit_read(payload, patientId, row);
+  check();
+  const metadata = payload?.visit;
+  const visit = metadata && !VisitTrashIdentity({ snapshotId, payload })
+    ? { id: metadata.visitId, day: metadata.origin === 'explicit' || metadata.dateSource === 'measuredAt'
+      ? Bvisit_date(metadata.clinicalDateISO) : null } : null;
+  const bytes = typeof iv === 'string' && typeof data === 'string'
+    ? 256 + 2 * (iv.length + data.length + String(snapshotId).length) : Infinity;
+  if (index.patients.get(patientId) === cache) {
+    // Keep existing entries when full so a scan larger than the limit can
+    // still reuse the cached part on its next pass.
+    RecentVisitForget(index, cache, snapshotId);
+    if (index.bytes + bytes <= RecentVisitIndexLimit) {
+      cache.set(snapshotId, { savedAtISO, iv, data, visit, bytes });
+      index.bytes += bytes;
+    }
+  }
+  return visit;
+}
+
+async function RecentVisitDay(patientId, cutoff, options) {
+  if (!T()) throw new Error('Zaloguj się, by pobrać pacjenta.');
+  if (typeof patientId !== 'string' || !patientId || !Bvisit_date(cutoff)) {
+    throw new TypeError('Wymagany jest pacjent i prawidłowa data.');
+  }
+  const session = VaultStrictReadSession({ strict: true, isCurrent: options?.isCurrent });
+  const check = () => VaultStrictReadAssert(session);
+  check();
+  const account = b, adapter = I(), index = RecentVisitIndexForSession();
+  const patient = await adapter.getPatientForUser(account, patientId);
+  check();
+  if (!patient) { RecentVisitForgetPatient(index, patientId); return null; }
+  if (!VisitDirectoryHeaderVerified(options?.directoryEntry, patient)) {
+    await G(patient.headerCipher.iv, patient.headerCipher.data);
+    check();
+  }
+  const stored = await adapter.listSnapshotsForUser(account, patientId);
+  check();
+  let cache = index.patients.get(patientId);
+  if (cache) {
+    const storedIds = new Set(stored.map(row => row.snapshotId));
+    for (const id of cache.keys()) if (!storedIds.has(id)) RecentVisitForget(index, cache, id);
+  } else {
+    cache = new Map();
+    index.patients.set(patientId, cache);
+  }
+  const heads = new Map();
+  for (const row of stored) {
+    check();
+    if (row.patientId !== patientId) continue;
+    const visit = await RecentVisitSnapshot(index, cache, row, patientId, check);
+    check();
+    if (!visit) continue;
+    const revision = { snapshotId: row.snapshotId, savedAtISO: row.savedAtISO,
+      updatedAtISO: row.updatedAtISO || row.savedAtISO || null,
+      rev: typeof row.rev === 'number' ? row.rev : 0, ...Bm1(row), day: visit.day };
+    const head = heads.get(visit.id);
+    if (!head || Bvisit_compare(revision, head) < 0) heads.set(visit.id, revision);
+  }
+  let latest = null;
+  for (const { day } of heads.values()) {
+    if (day && day <= cutoff && (!latest || day > latest)) latest = day;
+  }
+  return latest;
+}
+/* END VILDA RECENT VISIT DATE INDEX V1 */

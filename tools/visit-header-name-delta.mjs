@@ -1,6 +1,7 @@
 // Exact reversible change to the decrypted directory projection. The stored
 // patient header and the encrypted sync / backup representation stay independent.
 import { createHash } from 'node:crypto';
+import { restoreRecentVisitDateIndexBaseline } from './recent-visit-date-index-vault-delta.mjs';
 
 const previousHash = 'abf127425b778c18cf66e3c322d31d8302ee3a13793004242d0576e0546a6702';
 const currentHash = '72b0687a2dd4a5ca17f763d9a2166d68a0da24bc83a32e1f5dc6cda6bc4b7080';
@@ -93,6 +94,7 @@ export function applyDirectoryVisitHistoryDelta(source) {
 }
 
 export function restoreVisitHeaderNameBaseline(source) {
+  source = restoreRecentVisitDateIndexBaseline(source);
   if (source.includes(visitHistoryChange[0][1])) {
     source = replaceExact(source, false, visitHistoryHash, currentHash, visitHistoryChange);
   }

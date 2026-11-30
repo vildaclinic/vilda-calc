@@ -27,6 +27,137 @@ async function stripMetadata(vault, adapter, patientId) {
 }
 afterEach(() => vi.useRealTimers());
 
+describe('ostatnia kliniczna data wizyty', () => {
+  it('wybiera datę aktualnej wersji wizyty i pomija przyszłe oraz techniczne daty zapisu', async () => {
+    clock();
+    const { vault, adapter } = await device();
+    const superseded = visit('2026-01-20');
+    const { patientId } = await save(vault, superseded);
+    next('2026-01-02T10:00:00Z');
+    await save(vault, { ...superseded, clinicalDateISO: '2026-01-10' }, patientId);
+
+    next('2026-01-03T10:00:00Z');
+    const legacy = payload();
+    legacy.user.measuredAtISO = '2026-01-15';
+    const measured = await vault.savePatient(legacy, { patientId, dedup: false });
+    await save(vault, visit('2026-03-01'), patientId);
+    next('2026-01-25T10:00:00Z');
+    delete legacy.user.measuredAtISO;
+    const technical = await vault.savePatient(legacy, { patientId, dedup: false });
+    const userId = vault.getCurrentUser().userId;
+    for (const { snapshotId } of [measured, technical]) {
+      const row = await adapter.getSnapshotForUser(userId, snapshotId);
+      const plain = await vault.decryptPayloadForCurrentUser(row.payloadCipher.iv, row.payloadCipher.data);
+      delete plain.visit;
+      await adapter.putSnapshotForUser(userId, { ...row, payloadCipher: await vault.encryptPayloadForCurrentUser(plain) });
+    }
+
+    expect(await vault.getRecentVisitDay(patientId, '2026-01-09')).toBeNull();
+    expect(await vault.getRecentVisitDay(patientId, '2026-01-10')).toBe('2026-01-10');
+    expect(await vault.getRecentVisitDay(patientId, '2026-02-28')).toBe('2026-01-15');
+    expect(await vault.getRecentVisitDay(patientId, '2026-03-01')).toBe('2026-03-01');
+  });
+
+  it('odszyfrowuje ponownie wyłącznie zmienioną wersję nawet przy niezmienionym czasie zapisu karty', async () => {
+    clock('2026-03-01T10:00:00Z');
+    const { vault, adapter, win } = await device();
+    const latestClinical = visit('2026-01-19');
+    const { patientId, snapshotId } = await save(vault, latestClinical);
+    next('2026-03-02T10:00:00Z');
+    await save(vault, visit('2026-01-14'), patientId);
+    const userId = vault.getCurrentUser().userId;
+    const stored = await adapter.listSnapshotsForUser(userId, patientId);
+    const [directoryEntry] = await vault.listPatients({ strict: true });
+    const decrypt = vi.spyOn(win.VildaCrypto, 'decryptString');
+    const put = vi.spyOn(adapter, 'putSnapshotForUser');
+    const readDay = (entry = directoryEntry) => vault.getRecentVisitDay(patientId, '2026-03-02', { directoryEntry: entry });
+    const decryptedSnapshots = rows => {
+      const ciphertexts = new Set(rows.map(row => row.payloadCipher.data));
+      return decrypt.mock.calls.map(([, , data]) => data).filter(data => ciphertexts.has(data));
+    };
+
+    expect(await readDay()).toBe('2026-01-19');
+    expect(decryptedSnapshots(stored)).toHaveLength(2);
+    decrypt.mockClear();
+    expect(await readDay()).toBe('2026-01-19');
+    expect(decryptedSnapshots(stored)).toEqual([]);
+    expect(put).not.toHaveBeenCalled();
+
+    next('2026-03-01T12:00:00Z');
+    await vault.updateSnapshotPayload(patientId, snapshotId, payload({ ...latestClinical, clinicalDateISO: '2026-01-10' }),
+      { preserveSavedAt: true });
+    const changed = await adapter.listSnapshotsForUser(userId, patientId);
+    const changedRow = changed.find(row => row.snapshotId === snapshotId);
+    const [nextEntry] = await vault.listPatients({ strict: true });
+    expect(changedRow.savedAtISO).toBe(stored.find(row => row.snapshotId === snapshotId).savedAtISO);
+    expect(nextEntry.lastSavedAtISO).toBe(directoryEntry.lastSavedAtISO);
+    expect(nextEntry.snapshotCount).toBe(directoryEntry.snapshotCount);
+
+    decrypt.mockClear();
+    put.mockClear();
+    expect(await readDay(nextEntry)).toBe('2026-01-14');
+    expect(decryptedSnapshots(changed)).toEqual([changedRow.payloadCipher.data]);
+    expect(put).not.toHaveBeenCalled();
+
+    // Same IV and technical metadata do not authorize reuse of a different ciphertext.
+    const competing = changed.find(row => row.snapshotId !== snapshotId);
+    const { data } = competing.payloadCipher;
+    const corrupted = { ...competing, payloadCipher: { ...competing.payloadCipher,
+      data: (data.startsWith('A') ? 'B' : 'A') + data.slice(1) } };
+    await adapter.putSnapshotForUser(userId, corrupted);
+    decrypt.mockClear();
+    put.mockClear();
+    expect(await readDay(nextEntry)).toBe('2026-01-10');
+    expect(decryptedSnapshots([changedRow, corrupted])).toEqual([corrupted.payloadCipher.data]);
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['zmiana widoku', 'VAULT_READ_CANCELLED'],
+    ['blokada sejfu', 'SESSION_CHANGED'],
+  ])('przerywa odczyt daty w trakcie odszyfrowania po zmianie kontekstu: %s', async (reason, code) => {
+    clock();
+    const { vault, adapter, win } = await device();
+    const first = await save(vault, visit());
+    const { patientId } = first;
+    expect(await vault.getRecentVisitDay(patientId, '2026-02-01')).toBe('2026-01-01');
+    next('2026-01-02T10:00:00Z');
+    const { snapshotId } = await save(vault, visit('2026-01-02'), patientId);
+    const userId = vault.getCurrentUser().userId;
+    const older = await adapter.getSnapshotForUser(userId, first.snapshotId);
+    const snapshot = await adapter.getSnapshotForUser(userId, snapshotId);
+    let active = true;
+    let startDecryption, releaseDecryption;
+    const started = new Promise(resolve => { startDecryption = resolve; });
+    const ready = new Promise(resolve => { releaseDecryption = resolve; });
+    const original = win.VildaCrypto.decryptString;
+    const decrypt = vi.spyOn(win.VildaCrypto, 'decryptString').mockImplementation(async (...args) => {
+      if (args[2] === snapshot.payloadCipher.data) {
+        startDecryption();
+        await ready;
+      }
+      return original(...args);
+    });
+    const readDay = () => vault.getRecentVisitDay(patientId, '2026-02-01', { isCurrent: () => active });
+    const pending = readDay();
+    const denied = expect(pending).rejects.toMatchObject({ code });
+    await started;
+    active = false;
+    if (reason === 'blokada sejfu') vault.lock();
+    releaseDecryption();
+    await denied;
+
+    if (reason === 'blokada sejfu') await vault.unlockUser(userId, PASSWORD);
+    active = true;
+    decrypt.mockClear();
+    expect(await readDay()).toBe('2026-01-02');
+    expect(decrypt.mock.calls.some(([, , data]) => data === snapshot.payloadCipher.data)).toBe(true);
+    if (reason === 'blokada sejfu') {
+      expect(decrypt.mock.calls.some(([, , data]) => data === older.payloadCipher.data)).toBe(true);
+    }
+  });
+});
+
 describe('durable encrypted visit identity', () => {
   it('groups revisions but keeps two explicit visits on one day distinct; corrections do not change UUID or date', async () => {
     clock(); const { vault, adapter } = await device(); const firstVisit = visit(), secondVisit = visit();
