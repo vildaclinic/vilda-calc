@@ -52,7 +52,8 @@ for (const width of [390, 1440]) {
       return state.mode === 'new' && state.visitId === visitId && !state.busy;
     }, { id, visitId });
     const status = page.locator(width < 992 ? '#vildaHeaderSaveStatus' : 'aside.sidebar-v2 .sidebar-inner [data-menu-save-status]');
-    await expect(status).toHaveAttribute('data-save-state', 'saved');
+    await expect(status).toHaveAttribute('data-save-state', 'draft');
+    expect(await readRecords(frame, [ids.a, id])).toEqual(before);
     const header = frame.locator('#vhomeGabinetHeader');
     await header.getByRole('tab', { name: 'Analiza', exact: true }).click();
     await frame.locator('#height').fill('157');
