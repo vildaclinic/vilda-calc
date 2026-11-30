@@ -4,6 +4,7 @@ import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { saveVisit } from '../support/visit-identity-fixture.mjs';
 import { createFictionalAccount, fictionalPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { prepareGabinet as prepare, choosePatient } from '../support/gabinet-patient-fixture.mjs';
+import { expectWorkingVisit } from '../support/gabinet-visit-navigation.mjs';
 
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' } });
 test.setTimeout(180_000);
@@ -2251,9 +2252,17 @@ test('a saved consultation without measurements stays read-only until a new visi
   const { frame, ids } = await prepare(page);
   await choosePatient(frame, 'Antoni');
   const header = frame.locator('#vhomeGabinetHeader');
+  async function openNewVisit() {
+    await header.getByRole('button', { name: 'Nowa wizyta', exact: true }).click();
+    await frame.waitForFunction(id => {
+      const visit = window.VildaHomeEncounter.state(id);
+      return visit.mode === 'new' && !visit.busy;
+    }, ids.a, { timeout: 30_000 });
+    return expectWorkingVisit(frame, ids.a, 'new');
+  }
   const snapshots = () => frame.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots, ids.a);
   const original = await snapshots();
-  await header.getByRole('button', { name: 'Nowa wizyta' }).click();
+  const consultationId = await openNewVisit();
   const finish = header.getByRole('button', { name: 'Zakończ wizytę' });
   await expect(finish).toBeDisabled();
   expect(await frame.evaluate(id => window.VildaHomeEncounter.save(id), ids.a)).toBe(false);
@@ -2266,6 +2275,10 @@ test('a saved consultation without measurements stays read-only until a new visi
   await expect(frame.locator('#weight')).toHaveValue('');
   await expect(finish).toBeEnabled();
   await finish.click();
+  await frame.waitForFunction(({ patientId, visitId }) => {
+    const visit = window.VildaHomeEncounter.state(patientId);
+    return visit.mode === 'browse' && !visit.busy && visit.visitId === visitId && !!visit.snapshotId;
+  }, { patientId: ids.a, visitId: consultationId }, { timeout: 30_000 });
   await expect(header.getByRole('button', { name: 'Nowa wizyta' })).toBeVisible();
   const decision = () => frame.evaluate(() => {
     const state = window.VildaSaveStatusIndicator.getCurrentDecision();
@@ -2307,7 +2320,7 @@ test('a saved consultation without measurements stays read-only until a new visi
   await page.keyboard.press('Escape');
   await expect(puberty).toBeHidden();
 
-  await header.getByRole('button', { name: 'Nowa wizyta', exact: true }).click();
+  await openNewVisit();
   await expect(header).toContainText('Nowa wizyta');
   await expect(weight).toBeEditable();
   await weight.fill('43');

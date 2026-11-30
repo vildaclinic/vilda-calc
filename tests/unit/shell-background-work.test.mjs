@@ -11,9 +11,10 @@ function open(p, route, refresh) {
   p.load(route);
   return frame;
 }
-function idleShell() {
+function idleShell(initialRoute = 'docpro') {
   const callbacks = new Map(); let id = 0;
   const p = powloka(null, win => {
+    win.history.replaceState(null, '', `#/${initialRoute}`);
     win.requestIdleCallback = vi.fn(fn => { callbacks.set(++id, fn); return id; });
     win.cancelIdleCallback = vi.fn(key => callbacks.delete(key));
   });
@@ -92,6 +93,24 @@ describe('production shell refreshes only the current calendar generation', () =
 });
 
 describe('production shell postpones speculative panes to cancellable idle slots', () => {
+  it('loads only Start at launch and reuses the calendar and converter after first opening', () => {
+    const p = idleShell('start');
+    p.load('start');
+    expect(p.callbacks.size).toBe(0);
+    expect([...p.ramki.keys()]).toEqual(['index.html']);
+
+    const calendar = open(p, 'terminarz');
+    p.shell.navigate('start');
+    expect(p.callbacks.size).toBe(0);
+    expect(frameFor(p, 'lab')).toBeUndefined();
+    const converter = open(p, 'lab');
+
+    p.shell.navigate('terminarz');
+    expect(frameFor(p, 'terminarz')).toBe(calendar);
+    p.shell.navigate('lab');
+    expect(frameFor(p, 'lab')).toBe(converter);
+  });
+
   it('does not preload before the active frame is ready, then starts one pane per load', () => {
     const p = idleShell();
     expect(p.callbacks.size).toBe(0);
@@ -103,8 +122,10 @@ describe('production shell postpones speculative panes to cancellable idle slots
     expect(frameFor(p, 'terminarz')).toBeUndefined();
     expect(p.callbacks.size).toBe(0);
     p.load('start'); p.idle();
-    expect(frameFor(p, 'terminarz')).toBeTruthy();
-    p.load('terminarz');
+    expect(frameFor(p, 'terminarz')).toBeUndefined();
+    expect(frameFor(p, 'lab')).toBeUndefined();
+    expect(frameFor(p, 'klirens')).toBeTruthy();
+    p.load('klirens');
     expect(p.callbacks.size).toBe(0);
   });
 
