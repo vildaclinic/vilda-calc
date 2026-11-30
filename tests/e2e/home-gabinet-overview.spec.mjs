@@ -592,30 +592,39 @@ test.describe('ostatnio przyjęci w Gabinecie', () => {
       const { x, y, width, height } = node.getBoundingClientRect();
       return { x: x + scrollX, y: y + scrollY, width, height };
     }));
-    // Kolejność zapisu (w tym najstarsza wizyta zapisana jako ostatnia) różni się od kolejności klinicznej.
+    const today = '2026-11-30', tomorrow = '2026-12-01';
+    // Najstarszą wizytę Celiny zapisujemy na końcu. Borys ma starszy format z datą pomiaru.
     const visits = [
-      ['Celina', '2025-04-13'], ['Anna', '2025-02-08'], ['Borys', '2025-03-09'], ['Daniel', '2025-01-17'],
+      ['Celina', today], ['Anna', '2025-02-08'], ['Borys', '2025-03-09', true],
+      ['Daniel', tomorrow], ['Celina', tomorrow], ['Celina', '2025-01-17'],
     ];
     await frame.evaluate(async visits => {
-      const vault = window.VildaVault;
-      for (const [firstName, clinicalDateISO] of visits) {
-        const patientId = crypto.randomUUID();
-        const visit = window.VildaVisitContext.create({patientId, clinicalDateISO});
-        await vault.savePatient({name: 'Fikcyjny ' + firstName, visit,
+      const vault = window.VildaVault, patients = new Map();
+      for (const [firstName, clinicalDateISO, legacy] of visits) {
+        const patientId = patients.get(firstName) || crypto.randomUUID();
+        patients.set(firstName, patientId);
+        const visit = legacy ? {} : {visit: window.VildaVisitContext.create({patientId, clinicalDateISO})};
+        await vault.savePatient({name: 'Fikcyjny ' + firstName, ...visit,
           user: {firstName, lastName:'Fikcyjny', age:12, sex:'M', height:146, weight:39, measuredAtISO:clinicalDateISO}},
         {patientId, dedup:false});
       }
-      const original = vault.getPatientVisits;
+      const recentDay = vault.getRecentVisitDay, fullHistory = vault.getPatientVisits;
       const pending = new Promise(resolve => { window.finishOfficeRead = resolve; });
       window.officeVisitReads = [];
-      vault.getPatientVisits = async function (patientId, options) {
-        if (document.querySelector('.main-content')?.dataset.vhomeScreen === 'office') {
-          window.officeVisitReads.push(patientId);
-        }
+      window.officeFullVisitReads = [];
+      vault.getRecentVisitDay = async function (patientId, cutoff, options) {
+        window.officeVisitReads.push({patientId, cutoff,
+          scoped: options?.directoryEntry?.patientId === patientId && options?.isCurrent?.() === true});
         await pending;
-        return original.call(this, patientId, options);
+        return recentDay.call(this, patientId, cutoff, options);
+      };
+      vault.getPatientVisits = function (patientId, options) {
+        if (options?.includeProfile === false || options?.directoryEntry) window.officeFullVisitReads.push(patientId);
+        return fullHistory.call(this, patientId, options);
       };
     }, visits);
+    // W Warszawie trwa już 30 listopada, choć w UTC nadal jest 29 listopada.
+    await page.clock.setFixedTime(new Date('2026-11-29T23:15:00Z'));
     await open.click();
     await expect(recent.locator('span.vgs-skeleton')).toHaveCount(3);
     await expect(recent.locator('button')).toHaveCount(0);
@@ -624,10 +633,14 @@ test.describe('ostatnio przyjęci w Gabinecie', () => {
     const names = ['Fikcyjny Celina', 'Fikcyjny Borys', 'Fikcyjny Anna'];
     await expect(rows.locator('span')).toHaveText(names);
     expect(await rows.locator('time').evaluateAll(times => times.map(time => time.dateTime))).toEqual([
-      '2025-04-13', '2025-03-09', '2025-02-08',
+      today, '2025-03-09', '2025-02-08',
     ]);
     expect(await boxes()).toEqual(reserved);
-    expect(await frame.evaluate(() => new Set(window.officeVisitReads).size)).toBe(4);
+    const firstReads = await frame.evaluate(() => window.officeVisitReads);
+    expect(firstReads).toHaveLength(4);
+    expect(new Set(firstReads.map(({patientId}) => patientId)).size).toBe(4);
+    expect(firstReads.every(({cutoff, scoped}) => cutoff === today && scoped)).toBe(true);
+    expect(await frame.evaluate(() => window.officeFullVisitReads)).toEqual([]);
     const positions = await rows.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().x));
     expect(positions[0]).toBeLessThan(positions[1]);
     expect(positions[1]).toBeLessThan(positions[2]);
@@ -682,6 +695,7 @@ test.describe('ostatnio przyjęci w Gabinecie', () => {
     await start.getByRole('button', {name:'Lista pacjentów', exact:true}).click();
     await expect(start.locator('#vgs-results .vgs-found-row')).toHaveCount(4);
     expect(await frame.evaluate(() => window.officeVisitReads)).toEqual(reads);
+    expect(await frame.evaluate(() => window.officeFullVisitReads)).toEqual([]);
   });
 });
 

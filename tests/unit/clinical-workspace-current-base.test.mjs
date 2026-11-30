@@ -50,6 +50,7 @@ describe('current public Vault base for the next private workspace build', () =>
     expect(result.baseSource).toContain('/* BEGIN VILDA STAGED DOCUMENTATION V1 */');
     expect(result.baseSource).toContain('/* BEGIN VILDA DIAGNOSIS MUTATION V1 */');
     expect(result.baseSource).toContain('/* BEGIN VILDA TREATMENT SYNC HYDRATION V1 */');
+    expect(result.baseSource).toContain('/* BEGIN VILDA RECENT VISIT DATE INDEX V1 */');
     expect(result.baseSource).not.toContain('/* BEGIN VILDA CLINICAL WORKSPACE NATIVE V1 */');
   });
   it('rejects a stale current base even when the historical native proof still matches', () => {

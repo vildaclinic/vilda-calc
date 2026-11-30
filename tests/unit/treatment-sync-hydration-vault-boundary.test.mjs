@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { applyTreatmentSyncHydrationDelta, restoreTreatmentSyncHydrationBaseline } from '../../tools/treatment-sync-hydration-vault-delta.mjs';
 import { applyDirectoryVisitHistoryDelta, applyVisitHeaderNameDelta, restoreVisitHeaderNameBaseline } from '../../tools/visit-header-name-delta.mjs';
+import { applyRecentVisitDateIndexDelta, restoreRecentVisitDateIndexBaseline } from '../../tools/recent-visit-date-index-vault-delta.mjs';
 
 const read = file => readFileSync(new URL('../../' + file, import.meta.url), 'utf8');
 const current = read('vilda_vault.js');
@@ -16,9 +17,19 @@ describe('treatment sync hydration exact outer Vault layer', () => {
   it('replays the directory name projection over the unchanged hydration image', () => {
     const directory = applyVisitHeaderNameDelta(integrated);
     expect(restoreVisitHeaderNameBaseline(directory)).toBe(integrated);
-    expect(applyDirectoryVisitHistoryDelta(directory)).toBe(current);
+    expect(applyDirectoryVisitHistoryDelta(directory)).toBe(restoreRecentVisitDateIndexBaseline(current));
     expect(native(current)).toBe(native(integrated));
     expect(() => restoreVisitHeaderNameBaseline(current + '\n')).toThrow(/integrated image/);
+  });
+  it('replays the recent visit projection over the exact published directory image', () => {
+    const directory = restoreRecentVisitDateIndexBaseline(current);
+    expect(applyRecentVisitDateIndexDelta(directory)).toBe(current);
+    expect(restoreRecentVisitDateIndexBaseline(directory)).toBe(directory);
+    expect(native(current)).toBe(native(directory));
+    expect(() => restoreRecentVisitDateIndexBaseline(current.replace(
+      'getRecentVisitDay:RecentVisitDay,', 'getRecentVisitDay:Bvisit_list,'
+    ))).toThrow(/integrated image/);
+    expect(() => applyRecentVisitDateIndexDelta(directory + '\n')).toThrow(/input image/);
   });
   it('replays over the exact reviewed image without changing the sealed native block', () => {
     const base = restoreTreatmentSyncHydrationBaseline(integrated);

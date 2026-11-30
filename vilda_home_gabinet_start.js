@@ -447,12 +447,26 @@
       recent.hidden = !get('.vgs-working').hidden;
       if (recent.hidden) return;
       const model = w.VildaHomeVisitComparisonModel;
+      const readDate = typeof vault.getRecentVisitDay === 'function';
       if (directoryError) { recentError('Nie udało się wczytać kartoteki.'); return; }
-      if (!vault.getPatientVisits || !model?.clinicalDate) { recentError('Nie udało się wczytać ostatnich wizyt.'); return; }
+      if (!readDate && (!vault.getPatientVisits || !model?.clinicalDate)) { recentError('Nie udało się wczytać ostatnich wizyt.'); return; }
       for (const id of recentCache.dates.keys()) if (!patients.has(id)) recentCache.dates.delete(id);
       // Directory save times validate cached readings. Only clinical visit dates determine the order.
       const records = [...patients.values()].filter(person => person.count !== 0);
-      const dated = [];
+      const dated = [], cutoff = day;
+      async function latestDate(person) {
+        const directoryEntry = person.directoryEntry;
+        if (readDate) return vault.getRecentVisitDay(person.id,cutoff,{directoryEntry,isCurrent:valid});
+        // An older cached Vault script can still supply the same dates.
+        const visits = await vault.getPatientVisits(person.id,{includeProfile:false,directoryEntry});
+        let latest = null;
+        for (const visit of visits) {
+          if (visit.patientId !== person.id) continue;
+          const date = model.clinicalDate(visit);
+          if (date && date <= cutoff && (!latest || date > latest)) latest = date;
+        }
+        return latest;
+      }
       let index = 0, failed = false;
       async function read() {
         while (valid() && index < records.length) {
@@ -460,14 +474,8 @@
           let cached = recentCache.dates.get(person.id);
           if (!person.saved || !cached || cached.saved !== person.saved || cached.count !== person.count) {
             try {
-              const visits = await vault.getPatientVisits(person.id,{includeProfile:false,directoryEntry:person.directoryEntry});
+              const latest = await latestDate(person);
               if (!valid()) return;
-              let latest = '';
-              for (const visit of visits) {
-                if (visit.patientId !== person.id) continue;
-                const date = model.clinicalDate(visit);
-                if (date && date <= day && date > latest) latest = date;
-              }
               cached = {saved:person.saved,count:person.count,latest};
               recentCache.dates.set(person.id,cached);
             } catch (_) { failed = true; continue; }
