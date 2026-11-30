@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { authProductionFunction } from '../support/search-return-auth-harness.mjs';
 
 const source = fs.readFileSync(new URL('../../vilda_auth_ui.js', import.meta.url), 'utf8');
+const runtime = fs.readFileSync(new URL('../../vilda_home_reminders_runtime.js', import.meta.url), 'utf8');
 const production = (name, parent) => authProductionFunction(source, name, parent);
 const globals = ['HomeRemindersPresentationRequested', 'remInlineHide', 'HomeRemindersContextCurrent', 'HomeRemindersInlineContext', 'HomeRemindersInlineViewOptions', 'HomeRemindersDisposeEditors', 'HomeRemindersDisposeScope'];
 const own = ['HomeRemindersOwnNote', 'HomeRemindersOwnRow', 'HomeRemindersRows', 'HomeRemindersCurrent', 'HomeRemindersReadGroups'];
@@ -29,8 +30,73 @@ function scope(e) {
 }
 
 describe('selected-patient reminders reuse native data boundaries', () => {
+  it('retires the patient scope on queued session changes and ignores unrelated storage', () => {
+    const sessionStorage = {}, localStorage = {}, checkOwner = vi.fn(), invalidated = vi.fn();
+    const ctx = vm.createContext({ checkOwner, invalidated, active: {owner: {patientId: 'A'}} });
+    vm.runInContext(authProductionFunction(runtime, 'patientStorageChanged'), ctx);
+    const send = (key, newValue, storageArea = sessionStorage) => {
+      ctx.patientStorageChanged({ key, newValue, storageArea, currentTarget: {sessionStorage} });
+    };
+
+    send('vildaCurrentPatientId', 'B', localStorage);
+    send('another-key', 'B');
+    send(null, null, localStorage);
+    expect(invalidated).not.toHaveBeenCalled();
+    expect(checkOwner).not.toHaveBeenCalled();
+
+    send('vildaCurrentPatientId', 'B');
+    expect(invalidated).toHaveBeenCalledOnce();
+    send(null, null);
+    expect(invalidated).toHaveBeenCalledTimes(2);
+    send('vildaCurrentPatientId', 'A');
+    expect(checkOwner).toHaveBeenCalledOnce();
+  });
+
+  it('pauses scoped reads in a background tab and retires the registration when its pane is hidden', () => {
+    const frameElement = {isConnected: true, hidden: false};
+    const w = { frameElement, requestAnimationFrame: vi.fn(() => 2), cancelAnimationFrame: vi.fn() };
+    const d = {hidden: true}, requestRead = vi.fn(), disposeRegistration = vi.fn();
+    const ctx = vm.createContext({ w, d, requestRead, disposeRegistration, refresh: vi.fn(),
+      frame: 1, started: true, suspended: false, registration: {} });
+    vm.runInContext(['pageCurrent', 'canRead', 'schedule', 'visibilityChanged']
+      .map(name => authProductionFunction(runtime, name)).join('\n'), ctx);
+
+    ctx.visibilityChanged(); ctx.schedule();
+    expect(w.cancelAnimationFrame).toHaveBeenCalledWith(1);
+    expect(w.requestAnimationFrame).not.toHaveBeenCalled();
+    expect(disposeRegistration).not.toHaveBeenCalled();
+
+    d.hidden = false; ctx.visibilityChanged(); ctx.schedule();
+    expect(requestRead).toHaveBeenCalledOnce();
+    expect(w.requestAnimationFrame).toHaveBeenCalledOnce();
+
+    frameElement.hidden = true; ctx.visibilityChanged(); ctx.schedule();
+    expect(w.cancelAnimationFrame).toHaveBeenCalledWith(2);
+    expect(disposeRegistration).toHaveBeenCalledOnce();
+    expect(w.requestAnimationFrame).toHaveBeenCalledOnce();
+  });
+
+  it('releases and reattaches the shell hooks without retaining duplicate listeners', () => {
+    const parent = {VildaShell: {}, addEventListener: vi.fn(), removeEventListener: vi.fn()};
+    const observer = { observe: vi.fn(), disconnect: vi.fn() }, frameElement = {};
+    const w = { parent, frameElement, MutationObserver: function () { return observer; } };
+    const patientStorageChanged = vi.fn();
+    const ctx = vm.createContext({ w, patientStorageChanged, visibilityChanged: vi.fn(), frameObserver: null, removeParentStorage: null });
+    vm.runInContext(['connectEmbedding', 'disconnectEmbedding']
+      .map(name => authProductionFunction(runtime, name)).join('\n'), ctx);
+
+    ctx.connectEmbedding(); ctx.connectEmbedding();
+    expect(parent.addEventListener).toHaveBeenCalledExactlyOnceWith('storage', patientStorageChanged);
+    expect(observer.observe).toHaveBeenCalledOnce();
+    ctx.disconnectEmbedding(); ctx.disconnectEmbedding();
+    expect(parent.removeEventListener).toHaveBeenCalledExactlyOnceWith('storage', patientStorageChanged);
+    expect(observer.disconnect).toHaveBeenCalledOnce();
+    ctx.connectEmbedding();
+    expect(parent.addEventListener).toHaveBeenCalledTimes(2);
+    expect(observer.observe).toHaveBeenCalledTimes(2);
+  });
+
   it('keeps the card after read-only history and resumes a deferred read only after its last dialog closes', async () => {
-    const runtime = fs.readFileSync(new URL('../../vilda_home_reminders_runtime.js', import.meta.url), 'utf8');
     const native = fs.readFileSync(new URL('../../vilda_home_patient_native.js', import.meta.url), 'utf8');
     const refresh = vi.fn(), view = { dialogs: new Set(), deferred: false, resumeNativeRefresh: refresh };
     let ownerCurrent = true;

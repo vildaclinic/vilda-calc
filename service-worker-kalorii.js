@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.620';
+const SW_VERSION = '1.1.621';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -1994,6 +1994,7 @@ const CORE_SHELL_URLS = [
   '/vilda_home_reminders_runtime.js?v=2',
   '/vilda_home_reminders_runtime.js?v=3',
   '/vilda_home_reminders_runtime.js?v=4',
+  '/vilda_home_reminders_runtime.js?v=5',
   '/vilda_home_gabinet.css?v=1',
   '/vilda_home_gabinet.css?v=2',
   '/vilda_home_gabinet.css?v=3',
@@ -2189,6 +2190,7 @@ const CORE_SHELL_URLS = [
   '/vilda_home_patient.js?v=10',
   '/vilda_home_patient.js?v=11',
   '/vilda_home_patient.js?v=12',
+  '/vilda_home_patient.js?v=13',
   '/vilda_home_patient.css?v=1',
   '/vilda_home_patient.css?v=2',
   '/vilda_home_growth_views.js?v=1',
@@ -2248,6 +2250,7 @@ const CORE_SHELL_URLS = [
   '/vilda_home_diet.js?v=4',
   '/vilda_home_diet.js?v=5',
   '/vilda_home_diet.js?v=6',
+  '/vilda_home_diet.js?v=7',
   '/vilda_home_diet_bmi.css?v=1',
   '/vilda_home_diet.css?v=1',
   '/vilda_home_diet.css?v=2',
@@ -5002,6 +5005,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_data_import_export.js?v=130',
   '/vilda_data_import_export.js?v=131',
   '/vilda_data_import_export.js?v=132',
+  '/vilda_data_import_export.js?v=133',
   '/vilda_baseline_pacjenta.js?v=1',
   '/vilda_baseline_pacjenta.js?v=2',
   '/vilda_baseline_pacjenta.js?v=3',
@@ -7598,8 +7602,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-8b50c135d024.json",
-  "sha256": "8b50c135d02480b0ea5fde6dc4e7a0ff5e380ad2a1cb2b0f3139c83676b8195e",
+  "url": "/runtime/visit-ui-precache/precache-97359c9d149e.json",
+  "sha256": "97359c9d149eebbbe10431c6fc91812dd8265b46c903380479d9a8008577106a",
   "files": [
     {
       "url": "/vilda_ui_intents.js?v=4",
@@ -7678,8 +7682,8 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
       "sha256": "0e66e276a003a539d77f2c1faa6931f12acb268a076c4a209a21c6d2c931f10c"
     },
     {
-      "url": "/vilda_home_diet.js?v=6",
-      "sha256": "02beb93c59b5f86027bb435871418649b4d370a296d25b5b6b2dc402a1ea3f30"
+      "url": "/vilda_home_diet.js?v=7",
+      "sha256": "077908f8526d0ea1ea524dca59ea514c3a51bf00d92c0bccf9e2a22b6c3efc87"
     },
     {
       "url": "/vilda_home_diet_bmi.css?v=1",
@@ -7706,8 +7710,8 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
       "sha256": "0280464c2496960fc20568b398fd0bb3f2dd7d57429cd70e6aa9452cab97b56b"
     },
     {
-      "url": "/vilda_home_patient.js?v=12",
-      "sha256": "d3a52095fd2be1fed2aa43581b31960f79de8d247f15538ca03ff68672ad1595"
+      "url": "/vilda_home_patient.js?v=13",
+      "sha256": "e09f7f3df7df17e91e8c493793e428a1ba1dc5a6f98160474c7b5f889670ca40"
     },
     {
       "url": "/vilda_home_patient.css?v=2",
@@ -7762,8 +7766,8 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
       "sha256": "ff037c20c56ea08d6e740406168c5b1842dac021558495078d5dbaec04b282af"
     },
     {
-      "url": "/vilda_home_reminders_runtime.js?v=4",
-      "sha256": "9a664b25d18c8d6e27b758ca1a5655261b9991e6cebeb9265c000de361670569"
+      "url": "/vilda_home_reminders_runtime.js?v=5",
+      "sha256": "b7b406d18613b8207ea56fb4e2a2e8f975f337c2b2523a967bf7655a874c469f"
     },
     {
       "url": "/vilda_home_gabinet.css?v=18",

@@ -1316,8 +1316,8 @@
   "sha256": "cb8adee584adaf51961cf862dfa7790a6c8d058eba71ff0683c2b3fd1556346d"
  },
  "vilda_data_import_export.js": {
-  "v": 132,
-  "sha256": "5e1484476caa922c0a752386c69cf3a0ce88475116c8146106f6942398844ea7"
+  "v": 133,
+  "sha256": "3e8744de57ed8c81546708e5b209e40bc55bb53e9109e67328b5a4b36a49443b"
  },
  "vilda_data_safety_explainer.js": {
   "v": 5,
@@ -1576,8 +1576,8 @@
   "sha256": "643d268f7d40ed4db1f289924e2cbcf5e83884e27d8d967fdf3296905598f927"
  },
  "vilda_home_diet.js": {
-  "v": 6,
-  "sha256": "02beb93c59b5f86027bb435871418649b4d370a296d25b5b6b2dc402a1ea3f30"
+  "v": 7,
+  "sha256": "077908f8526d0ea1ea524dca59ea514c3a51bf00d92c0bccf9e2a22b6c3efc87"
  },
  "vilda_home_diet_bmi.css": {
   "v": 1,
@@ -1628,8 +1628,8 @@
   "sha256": "4d53f179f8ae5629b88b21f4682b768881ee395a69b295777ad37d0e3f398a36"
  },
  "vilda_home_patient.js": {
-  "v": 12,
-  "sha256": "d3a52095fd2be1fed2aa43581b31960f79de8d247f15538ca03ff68672ad1595"
+  "v": 13,
+  "sha256": "e09f7f3df7df17e91e8c493793e428a1ba1dc5a6f98160474c7b5f889670ca40"
  },
  "vilda_home_patient_data.js": {
   "v": 4,
@@ -1668,8 +1668,8 @@
   "sha256": "bd829c811dfc43f2886ed763049b78c7f463c5e1f3705103a0c61a565dc01d4c"
  },
  "vilda_home_reminders_runtime.js": {
-  "v": 4,
-  "sha256": "9a664b25d18c8d6e27b758ca1a5655261b9991e6cebeb9265c000de361670569"
+  "v": 5,
+  "sha256": "b7b406d18613b8207ea56fb4e2a2e8f975f337c2b2523a967bf7655a874c469f"
  },
  "vilda_home_tools.css": {
   "v": 7,
