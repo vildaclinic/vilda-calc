@@ -1293,6 +1293,11 @@ test('Start: actual late mirror replay preserves computed intake history and res
   await page.locator('#height').fill('159');
   expect(await page.evaluate(() => window.__genuineIntakeEdit)).toEqual({ trusted: true, history: null, kcal: null });
   expect(await decision(page)).toEqual({ ready: true, state: 'dirty' });
+  await expect.poll(() => page.evaluate(() => ({
+    updated: window.intakeHistory?.some(row => row.height === 159 && row.weight === 46),
+    historical: window.intakeHistory?.some(row => row.height === 123.6 && row.weight === 23.9),
+    calculated: Number.isFinite(window.intakeEstimatedKcalPerDay),
+  }))).toEqual({updated: true, historical: true, calculated: true});
   expect(await reference(page)).toBe(savedReference);
   expect(await page.evaluate(id => window.VildaVault.getPatient(id), fixture.ids.a)).toEqual(beforeRecord);
 });

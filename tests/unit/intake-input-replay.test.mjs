@@ -42,6 +42,7 @@ function harness() {
     VildaDataImportExport: { getApplyLoadedDataSequence: () => scope.sequence },
     vildaAppClearHtml: el => { el.html = ''; },
     clearIntakeResultsAlertState: vi.fn(),
+    debouncedIntakeCalc: vi.fn(),
     vildaCancelIntakeRestoreCalculation: vi.fn(),
     vildaIntakeRestoreCalculationCommitted: vi.fn(),
     vildaLogSwallowedCatch: vi.fn(),
@@ -115,7 +116,8 @@ describe('estimated intake: replay is not a patient edit', () => {
         visitId: kind === 'other visit' ? 'visit-B' : 'visit-A',
       })};
       h.event('weight', 'input', '43');
-      expect(h.state().history).toEqual(kind === 'current' ? before.history : null);
+      expect(h.state()).toEqual({ history: null, kcal: null, rows: kind === 'current' ? before.rows : '', result: '' });
+      expect(h.win.debouncedIntakeCalc).toHaveBeenCalledTimes(kind === 'current' ? 1 : 0);
     },
   );
 

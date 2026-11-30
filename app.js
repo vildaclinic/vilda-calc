@@ -424,7 +424,18 @@ function wireAutosyncIntakeWithUserData(){
         sourceVisit?.patientId===current.patientId&&sourceVisit.visitId===visit.visitId;
       if((visit?.mode==="new"||sameCorrection)&&visit.sourceSnapshotId&&
         vildaSameIntakeUserResetBasis({...previous,values:previous.values.slice(0,3)},
-          {...current,values:current.values.slice(0,3)}))return;
+          {...current,values:current.values.slice(0,3)})){
+        // Keep the dated input rows in their form; their computed projection
+        // and the visible estimate belong to the previous height and weight.
+        clearEstimatedIntakeWindowState();
+        const result=document.getElementById("intakeResults");
+        if(result){
+          vildaAppClearHtml(result);
+          clearIntakeResultsAlertState("intakeResults");
+          debouncedIntakeCalc();
+        }
+        return;
+      }
     }
     resetIntakeCard(event);
   };
