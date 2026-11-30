@@ -4,9 +4,16 @@ Stan na 2026-11-30: **plan, bez zmian w kodzie**. Dokument utrwala analizę, pom
 i inne wątki nie odtwarzały ich z rozmowy. Decyzji właściciela jeszcze nie ma — lista jest w sekcji „Decyzje do podjęcia”.
 Makieta etapu 1 (komputer i telefon, poza repozytorium, prywatna): <https://claude.ai/artifact/K7Voyd1ewFaCL32QoNk7MG>.
 
-Rozpoznanie wykonano na `03b4ec97` (przed scaleniem #1120). Liczby w sekcji „Stan dzisiejszy” przeliczono na `d2b75884`
-(po scaleniu #1120, PWA 1.1.620). Wyniki eksperymentów w przeglądarce i odtwarzania źródeł dotyczą `03b4ec97`
-i trzeba je powtórzyć na bieżącym kodzie przed kodowaniem danego etapu.
+Analizę wstępną wykonano na `03b4ec97` (przed scaleniem #1120). Liczby w sekcji „Stan dzisiejszy” przeliczono na
+`d2b75884` (po scaleniu #1120, PWA 1.1.620); po późniejszych scaleniach `audyt` nie były przeliczane. Pomiary
+w przeglądarce dotyczą `03b4ec97`, chyba że przy pomiarze zaznaczono `d2b75884`; przed kodowaniem danego etapu trzeba je
+powtórzyć na bieżącym kodzie.
+
+Powiązane dokumenty: `docs/PATIENT_TREATMENT.md` (sekcja „Leczenie” i jej zapis — etap 1 zmienia „Dodaj leczenie”
+i wymaga aktualizacji tego dokumentu), `docs/KARTA_LECZENIE_PLAN.md` (dzisiejszy panel GH; jego etap 4 dotyczy tych samych
+kart w Karcie Gabinetu — do rozstrzygnięcia, czy ten plan go przejmuje), `docs/AUDYT-PRZEPLYW-GH.md` (kopie pomiaru
+i reguły „ten sam pomiar”), `docs/PATIENT_VISITS.md` (#1120), `docs/ZRODLA_ARTEFAKTOW.md` (łatki artefaktów; tabela
+commitów po ostatnim wgraniu podaje dla plików GH 3 i 7, a było ich 10 i 37 — do poprawienia w etapie 2).
 
 ## Po co
 
@@ -18,60 +25,74 @@ Powód: jedna wizyta żyje dziś w dwóch osobnych dokumentach — Karta i Anali
 w `docpro.html` — które muszą się nawzajem odtwarzać. Przechodzenie między nimi jest źródłem błędów zapisu.
 
 Wniosek z analizy: kierunek jest dobry, ale to nie jest „przeniesienie” gotowego ekranu, tylko budowa modułu GH
-w Karcie etapami. Docelowo liczba miejsc, w których może powstać błąd zapisu, wyraźnie spada. W okresie przejściowym
-ryzyko rośnie, bo przez pewien czas istnieją dwa miejsca wpisywania punktów leczenia.
+w Karcie etapami. Docelowo jest jedno miejsce wpisu zamiast dwóch stron, więc liczba miejsc, w których może powstać błąd
+zapisu, spada (wniosek z budowy kodu, nie z pomiaru). W okresie przejściowym ryzyko rośnie: dziś poza DocPro da się dodać
+tylko kolejny punkt przy pomiarze („Dodaj punkt GH”), a między etapem 4 i 5 wszystkie rodzaje wpisu będą dostępne
+i w Karcie, i w DocPro.
 
 ## Stan dzisiejszy (zmierzony)
 
 | Co | Wartość | Jak policzono |
 |---|---|---|
-| Skrypty `docpro.html` | 213 plików, ok. 10,96 MB | lokalne `<script src>` i rozmiary plików |
-| Skrypty `index.html` | 245 plików, ok. 11,11 MB | jw. |
-| Wspólne dla obu stron | 192 pliki, ok. 9,79 MB | część wspólna obu list |
-| Tylko w DocPro | 21 plików, ok. 1,17 MB | różnica list |
+| Skrypty `docpro.html` | 213 plików, ok. 11,2 MB | lokalne `<script src>` i rozmiary plików |
+| Skrypty `index.html` | 245 plików, ok. 11,4 MB | jw. |
+| Wspólne dla obu stron | 192 pliki, ok. 10,0 MB | część wspólna obu list |
+| Znacznik tylko w `docpro.html` | 21 plików, ok. 1,2 MB | różnica list |
 | Commity `audyt` wspominające DocPro | 157 z 3095 (w samym tytule: 61) | `git log -i --grep=docpro` |
-| To samo od 2026-09-01 | 132 z 1352 (w tytule: 52) | jw. z `--since` |
+| To samo od 2026-09-01 | 134 z 1359 (w tytule: 52) | jw. z `--since=2026-09-01T00:00` |
 | Pliki testów | 1010 jednostkowych, 766 przeglądarkowych | `tests/unit/*.test.mjs`, `tests/e2e/*.spec.mjs` |
-| Testy wspominające DocPro | 170 przeglądarkowych, 133 jednostkowe | `grep -rli docpro` |
-| Testy odwołujące się do `gh_igf_therapy` lub `gh_therapy_monitor` | 42 pliki | `grep -rlE` w `tests/` |
+| Pliki testów wspominające DocPro | 170 przeglądarkowych, 133 jednostkowe | `grep -rli docpro` |
+| Pliki testów odwołujące się do `gh_igf_therapy` lub `gh_therapy_monitor` | 39 (34 jednostkowe, 5 przeglądarkowych); z plikami pomocniczymi i wzorcami 46 | `grep -rlE` w `tests/` |
 
-DocPro to w praktyce druga kopia aplikacji: 192 z 213 skryptów to te same pliki co na stronie głównej. Tylko 21 plików
-jest własnych; wśród nich antybiotyki, grypa, nadciśnienie, rak tarczycy, otyłość, bisfosfoniany i oba pliki GH.
+MB = 1 000 000 bajtów. DocPro to w praktyce druga kopia aplikacji: 192 z 213 skryptów to te same pliki co na stronie
+głównej. Z 21 plików, które mają znacznik tylko w `docpro.html`, cztery strona główna i tak doładowuje na żądanie
+(`gh_igf_therapy.js`, `antibiotic_therapy.js`, `vilda_diet_recommendations.js`, `vilda_patient_report.js`, razem
+ok. 0,7 MB). Naprawdę własnych plików DocPro jest 17 (ok. 0,5 MB): grypa, nadciśnienie, rak tarczycy, otyłość,
+bisfosfoniany, monitor GH, lista B.64 i pliki stanu DocPro.
+
+Nazwy w tym dokumencie: **Karta** — zawsze Karta pacjenta; **strona główna** — `index.html` (w menu „Start”);
+**kalkulator** — okno obliczania dawki (`#ghIgfTherapyCard`); **monitor** — tabela punktów leczenia i wskaźniki w DocPro;
+**sekcja GH** — nowa część „Leczenia” w Karcie; **gospodarz** — czytelny kod Karty, który osadza kalkulator: pokazuje go,
+chowa, podaje pomiary i odbiera wynik.
 
 Stan modułu GH:
 
-- **Kalkulator** (`gh_igf_therapy.js`, 91,7 KB) — karta `#ghIgfTherapyCard`. Czyta `#weight`, `#height`, `#age`,
-  `#ageMonths` z formularza. Jest już ładowany leniwie także na `index.html` (`gh_igf_therapy.js?v=35`), ale jego wejście
-  (`#igfButtonWrapper`) jest tam ukryte: pokazuje je `vilda_professional_module.js`, który bez pola `#isDoctor` kończy
-  pracę, a `index.html` tego pola nie ma.
-- **Monitor punktów** (`gh_therapy_monitor.js`, 133 KB) — tabela punktów, wskaźniki, edycja i usuwanie. Ładowany tylko
+- **Kalkulator** (`gh_igf_therapy.js`, 91,7 KB). Czyta masę z pola `#weight` formularza (dla wizyty kontrolnej także
+  `#height`, `#age`, `#ageMonths`). Jest już ładowany na żądanie także na `index.html` (`gh_igf_therapy.js?v=35`), ale
+  jego wejście (`#igfButtonWrapper`) jest tam ukryte: pokazuje je `vilda_professional_module.js`, który bez pola
+  `#isDoctor` kończy pracę, a `index.html` tego pola nie ma.
+- **Monitor** (`gh_therapy_monitor.js`, 133 KB) — tabela punktów, wskaźniki, edycja i usuwanie. Ładowany tylko
   na `docpro.html`. Zawiera też odbiornik skoku `vilda:gh-jump`, z którego korzysta również skok do monitora otyłości.
 - **Odcinki dawki** (`gh_therapy_segments.js`, 4,9 KB) — dawki odniesienia i „% dawki zalecanej” na wykresie.
 - **Czytelne moduły już wydzielone:** `vilda_gh_punkty.js` (reguły i zapis punktów, jedyna kopia reguł),
   `vilda_gh_dawka.js`, `vilda_gh_opakowania.js`, `vilda_gh_programy_dane.js`, `vilda_gh_response_b64.js`,
   `vilda_gh_punkt_z_wiersza.js`.
 - **GH w Karcie dziś:** tylko odczyt („Przegląd | Trend dawki | Analiza”, P-KARTA-LECZENIE). Jedyny wpis poza DocPro
-  to „Dodaj punkt GH” przy wierszu pomiaru w „Analiza › Wzrastanie” (`vilda_home_growth.js` i
-  `vilda_gh_punkt_z_wiersza.js`) — tylko gdy pacjent ma już punkt „Włączenie leczenia”; edycja i usuwanie są w DocPro.
+  to „Dodaj punkt GH” przy wierszu pomiaru w oknie „Zaawansowane obliczenia wzrostowe” (Analiza › „Pomiary
+  i obliczenia”; `vilda_home_growth.js` i `vilda_gh_punkt_z_wiersza.js`) — tylko gdy pacjent ma już punkt „Włączenie
+  leczenia” (decyzja właściciela z 2026-10-07); edycja i usuwanie są w DocPro.
 - **Dane:** `ghTherapyPoints` to pole zapisu wizyty. Kształt danych się nie zmienia, więc nie trzeba migracji ani zmian
   synchronizacji.
 
-Sekcja „Leczenie” ma dwie prezentacje tego samego czytelnego modułu `vilda_patient_treatment_ui.js`: kartę osadzoną
-w Gabinecie („Przegląd › Leczenie”, tryb zwarty; to ją pokazuje zwykły przepływ) i kartę w oknie. „Dodaj leczenie”
-otwiera dziś od razu formularz dowolnego leczenia. Klasyczna Karta w zminifikowanym `vilda_auth_ui.js` ma osobną
-zakładkę „Leczenie” i nie jest objęta etapem 1.
+Sekcja „Leczenie” ma dwie prezentacje tego samego czytelnego modułu `vilda_patient_treatment_ui.js`: Kartę osadzoną
+w Gabinecie („Przegląd › Leczenie”, tryb zwarty; to ją pokazuje zwykły przepływ) i Kartę w oknie. „Dodaj leczenie”
+otwiera dziś od razu formularz dowolnego leczenia. Dzisiejszy panel GH trafia do sekcji gotowy, drogą `legacyPanels`
+(blok „Monitorowanie leczenia”). Klasyczna Karta w zminifikowanym `vilda_auth_ui.js` ma osobną zakładkę „Leczenie”
+i nie jest objęta etapem 1.
 
 ## Zasady docelowe
 
 1. **Jedno miejsce zapisu:** otwarta wizyta w Karcie i jej „Zapisz zmiany” / „Zakończ wizytę”.
 2. **Bez zmiany kształtu danych:** punkty zostają w `ghTherapyPoints` zapisu wizyty.
-3. **Bez drugiego magazynu.** Nie powielamy wzoru z otyłości, gdzie wpisy z Karty są osobnymi notatkami scalanymi
+3. **Bez drugiego magazynu.** Nie powielamy rozwiązania z otyłości, gdzie wpisy z Karty są osobnymi notatkami scalanymi
    z punktami wizyty.
 4. **Jedna droga zapisu punktu:** `VildaGhPunkty` (sprawdzenie rodzaju → pola → punkt → zapis).
-5. **Jawne wejścia zamiast lustra pól:** moduł dostaje pomiary z otwartej wizyty, a nie z ukrytych kopii formularza.
+5. **Jawne wejścia zamiast kopii pól:** moduł dostaje pomiary z otwartej wizyty, a nie z ukrytych pól formularza.
+   Jeśli kalkulator wejdzie do Karty na dzisiejszym pliku (D7), ta zasada jest spełniona dopiero po etapie 2.
 6. **Rejestr modułów leczenia:** „Dodaj leczenie” pyta rejestr; GH jest pierwszym wpisem, „Inne leczenie” — dzisiejszym
    formularzem. Otyłość i bisfosfoniany dojdą jako kolejne wpisy.
-7. **Ładowanie na żądanie:** kod modułu ładuje się dopiero po jego otwarciu.
+7. **Ładowanie na żądanie:** kod modułu ładuje się dopiero po jego otwarciu (każdy plik i tak ma wpis w pamięci offline —
+   patrz budżet instalacji PWA).
 8. **Punkty zmienia się tylko w rozpoczętej lub edytowanej wizycie.** W trybie „Tylko odczyt” moduł pokazuje dane
    i co najwyżej podgląd obliczenia bez zapisu (do decyzji — D4).
 9. **Żadnego wzoru z domysłu.** Obliczenia przenosi się 1:1 z testem porównującym wynik z obecnym kodem
@@ -79,14 +100,16 @@ zakładkę „Leczenie” i nie jest objęta etapem 1.
 
 ## Etapy
 
-| Etap | Zakres | Ryzyko kliniczne | Stan |
+| Etap | Zakres | Klasyfikacja zmiany | Zależności i stan |
 |---|---|---|---|
-| 0 | Warunki wstępne: scalenie #1120, makieta etapu 1, spis obliczeń bez czytelnego źródła, decyzje właściciela | brak | #1120 scalony 2026-11-30; makieta i spis gotowe; decyzje otwarte |
-| 1 | „Dodaj leczenie” otwiera wybór rodzaju leczenia; rejestr modułów; sekcja GH w „Leczeniu” z dzisiejszą analizą i przejściem do DocPro | brak — bez zmiany zapisu i obliczeń | czeka na akceptację makiety |
-| 2 | Czytelne źródło obu plików GH odtworzone z historii z dowodem maszynowym; zestaw testów kalkulatora; wyjęcie pozostałych obliczeń do czytelnych modułów | bez zmiany zachowania; wymaga akceptacji właściciela | czeka na decyzje D5–D8 |
-| 3 | Kalkulator dawki i wydania leku w sekcji GH Karty; wynik zapisany w otwartej wizycie | wymaga akceptacji | po etapie 1; kolejność względem etapu 2 — D7 |
-| 4 | Punkty leczenia w Karcie: pierwsze Włączenie, Kontynuacja, Zakończenie, punkt wsteczny, edycja, usuwanie; czytelna tabela i wskaźniki | wymaga akceptacji | po etapie 3 |
-| 5 | Odnośniki z Karty przestają prowadzić do DocPro; GH w DocPro tylko do odczytu, potem usunięte razem z mostem Karta → DocPro | brak | po etapie 4 |
+| 0 | Warunki wstępne: scalenie #1120, makieta etapu 1, spis obliczeń bez czytelnego źródła, decyzje właściciela | brak | #1120 scalony 2026-11-30; makieta gotowa; spis obliczeń i lista testów gotowe poza repozytorium; decyzje otwarte |
+| 1 | „Dodaj leczenie” otwiera wybór rodzaju leczenia; rejestr modułów; sekcja GH w „Leczeniu” z dzisiejszym panelem i przejściem do DocPro | brak — bez zmiany zapisu i obliczeń | czeka na D1, D9 i akceptację makiety |
+| 2 | Zestaw testów kalkulatora; czytelne źródło obu plików GH; wyjęcie obliczeń do czytelnych modułów (także `gh_therapy_segments.js`) | refaktoryzacja: wyniki bez zmian, wykazane testem różnicowym; bez takiego dowodu zmiana kliniczna (§3) | zestaw testów od razu; reszta czeka na D5, D6, D8 |
+| 3 | Kalkulator dawki i wydania leku w sekcji GH; wynik zapisany w otwartej wizycie | funkcjonalna: ten sam kod obliczeń, nowe miejsce i zapis w wizycie; makieta | po etapie 1; czeka na D2, D4, D7, D10 |
+| 4a | Wpis w Karcie: pierwsze Włączenie i punkt z pomiaru bieżącej wizyty | funkcjonalna: te same reguły `VildaGhPunkty`; makieta | po etapie 1; czeka na D11 |
+| 4b | Edycja, usuwanie i punkt wsteczny w Karcie | funkcjonalna | po 4a |
+| 4c | Czytelna tabela punktów i wskaźniki | refaktoryzacja z testem różnicowym (§3) | po etapie 2 |
+| 5 | Odnośniki z Karty przestają prowadzić do DocPro; GH w DocPro najpierw tylko do odczytu, potem wyłączone. Z przekazania wizyty Karta → DocPro (#1120) znika tylko część GH | brak | po etapie 4 |
 | 6 | Ten sam wzorzec dla leczenia otyłości, potem bisfosfonianów | osobna ocena | po etapie 5 |
 
 Każdy etap to osobny PR (albo kilka) do `audyt`, z własną makietą tam, gdzie zmienia się układ (`AGENTS.md` §5).
@@ -98,125 +121,171 @@ Zakres (makieta: 8 plansz — komputer i telefon, dwa warianty wyboru, pacjent l
 - „Dodaj leczenie” otwiera wybór: **„Leczenie hormonem wzrostu / IGF-1”** albo **„Inne leczenie”**. Wariant A — lista
   pod przyciskiem (jak dzisiejsze „Opcje”); wariant B — okno z opisami. Do decyzji (D1); wykonawca proponuje A.
 - „Inne leczenie” otwiera dzisiejszy formularz bez zmian.
-- Wybór GH u pacjenta **leczonego** pokazuje sekcję „Leczenie hormonem wzrostu / IGF-1”: dzisiejsza analiza („Przegląd
-  | Trend dawki | Analiza”) z natywnym nagłówkiem i przyciskiem „Otwórz w DocPro”. Leczenie GH jest też kartą na liście
-  leczeń, obok leczeń wpisanych ręcznie.
+- Wybór GH u pacjenta **leczonego** pokazuje sekcję „Leczenie hormonem wzrostu / IGF-1”: dzisiejszy panel („Przegląd
+  | Trend dawki | Analiza”) pod nagłówkiem w stylu pozostałych sekcji „Leczenia” i z przyciskiem „Otwórz w DocPro”.
+  Leczenie GH jest też pozycją na liście leczeń, obok leczeń wpisanych ręcznie.
 - Wybór GH u pacjenta **bez punktów leczenia** pokazuje tę samą sekcję w stanie początkowym: informacja, że Włączenie
   wpisuje się na razie w DocPro, i przycisk „Otwórz w DocPro”.
 - Rejestr modułów leczenia: wpis ma identyfikator, nazwę, opis, warunek „pacjent ma to leczenie” i funkcję otwarcia.
   W etapie 1 są dwa wpisy.
 
 Czego etap 1 nie robi: nie zapisuje niczego inaczej niż dziś, nie zmienia obliczeń, nie dotyka plików GH ani
-`vilda_auth_ui.js`, nie dodaje nowego pliku JS (budżet instalacji PWA — patrz „Testy i ograniczenia”).
+`vilda_auth_ui.js`, nie dodaje nowego pliku JS.
+
+Koszt, który trzeba znać: w obu wariantach każde „Inne leczenie” wymaga o jedno kliknięcie więcej niż dziś, a pozycja GH
+do etapów 3–4 prowadzi tylko do DocPro.
 
 Pliki: `vilda_patient_treatment_ui.js`, `vilda_patient_treatment_ui.css`; ewentualnie miejsce montażu
-w `vilda_home_patient_native.js`. Nagłówek dzisiejszej karty GH (budowanej w `vilda_auth_ui.js`) ukrywa styl gospodarza.
+w `vilda_home_patient_native.js`. Etap 1 wyjmuje panel GH z bloku „Monitorowanie leczenia” do nowej sekcji; panel
+otyłości zostaje. Nagłówek dzisiejszego panelu GH (budowanego w `vilda_auth_ui.js`) ukrywa się stylem sekcji „Leczenie”,
+bez zmiany `vilda_auth_ui.js`.
 
 Testy: `tests/e2e/home-workspace-patient-b1.spec.mjs` klika `[data-treatment-action="new-therapy"]` w trzech miejscach
-i oczekuje formularza — po etapie 1 dochodzi jeden krok wyboru. Rozpoznanie oznaczyło 14 plików testów, które sprawdzają
-skład sekcji „Leczenie”; czy każdy z nich wymaga zmiany, okaże się przy kodowaniu. Nowe testy: wybór z klawiatury,
-powrót fokusu, oba stany pacjenta, telefon.
+i oczekuje formularza — po etapie 1 dochodzi jeden krok wyboru. Analiza wstępna oznaczyła 14 plików testów, które
+sprawdzają skład sekcji „Leczenie”; czy każdy z nich wymaga zmiany, okaże się przy kodowaniu. Nowe testy: wybór
+z klawiatury, powrót fokusu, oba stany pacjenta, telefon.
 
-Do potwierdzenia przy kodowaniu: skąd sekcja bierze stan „aktywne / zakończone” i program (z danych, nie z tekstu starej
-karty); jakie przejście do DocPro wykorzystać (istniejący skok z pacjentem).
+Do potwierdzenia przy kodowaniu:
 
-### Etap 2 — czytelne źródło i testy kalkulatora
+- skąd sekcja bierze stan „aktywne / zakończone” i program (z danych, nie z tekstu starego panelu);
+- jakie przejście do DocPro wykorzystać (istniejący skok z pacjentem);
+- co robi „Otwórz w DocPro” w trybie „Tylko odczyt”: DocPro blokuje wtedy przyciski punktów GH, dopóki lekarz nie
+  rozpocznie wizyty, więc sekcja mówi to wprost albo przycisk działa dopiero w rozpoczętej wizycie.
+
+### Etap 2 — testy kalkulatora, czytelne źródło, wyjęcie obliczeń
 
 Trzy kroki, każdy bez zmiany zachowania aplikacji:
 
-1. **Czytelne źródło** `gh_igf_therapy.js` i `gh_therapy_monitor.js` — sekcja „Czytelne źródło plików GH”.
-2. **Zestaw testów kalkulatora.** Monitor ma atrapę strony, zamrożony wzorzec i siatkę 10 255 przypadków. Kalkulator
-   nie ma niczego takiego: wykonują go wyłącznie testy przeglądarkowe. Najpierw powstaje siatka przypadków
-   (program × preparat × masa × dawka × liczba dni × data) z zamrożonym wynikiem obecnego kodu, w tym gałęzie dziś
-   niesprawdzane (lista niżej).
-3. **Wyjęcie obliczeń** do czytelnych modułów, po jednym obszarze: tabela programów, przeliczenia jednostek,
-   ostrzeżenia zakresu, teksty zaleceń, daty kontroli. Każde z testem porównującym wynik z kodem sprzed zmiany.
+1. **Zestaw testów kalkulatora** — nie czeka na decyzje i chroni też etap 3. Monitor ma atrapę strony, zamrożony wzorzec
+   i siatkę 10 255 przypadków. Kalkulator nie ma niczego takiego: jego obliczenia wykonują wyłącznie testy przeglądarkowe
+   (jedyny test jednostkowy ładujący plik, dodany w #1120, sprawdza tylko blok zapisu obliczenia). Powstaje siatka
+   przypadków (program × preparat × masa × dawka × liczba dni × data) z zamrożonym wynikiem obecnego kodu, w tym gałęzie
+   dziś niesprawdzane (lista niżej). Siatka zamraża także zawartość `payload.ghCalculation`.
+2. **Czytelne źródło** `gh_igf_therapy.js` i `gh_therapy_monitor.js` — sekcja „Czytelne źródło plików GH”.
+3. **Wyjęcie obliczeń** do czytelnych modułów, z danymi w osobnych plikach, po jednym obszarze: tabela programów,
+   przeliczenia jednostek, ostrzeżenia zakresu, teksty zaleceń, daty kontroli, dawki odniesienia z
+   `gh_therapy_segments.js`. Każde z testem porównującym wynik z kodem sprzed zmiany.
 
 ### Etap 3 — kalkulator w Karcie
 
-Rozpoznanie sprawdziło w przeglądarce, że obecny plik kalkulatora działa osadzony na `index.html` bez żadnej zmiany
-w nim samym (dawka, zapotrzebowanie na 90 i 180 dni i na własną liczbę dni, kopiowanie, wizyta w Terminarzu).
-Potrzebna jest czytelna warstwa gospodarza. Wymagania z pomiarów:
+Analiza wstępna sprawdziła w przeglądarce, że zminifikowana część obecnego pliku kalkulatora działa osadzona
+na `index.html` bez zmian: liczy dawkę, zapotrzebowanie na 90 i 180 dni i na własną liczbę dni, kopiuje zalecenia,
+dodaje wizytę w Terminarzu. Do zrobienia jest czytelny gospodarz i zmiana w czytelnym bloku z #1120. Wymagania
+z pomiarów:
 
-- **Montaż:** `vildaGhIgfPersistApi.ensureMounted()`. Karta przeniesiona do panelu „Leczenie” wygląda i liczy
+- **Montaż:** `vildaGhIgfPersistApi.ensureMounted()`. Kalkulator przeniesiony do panelu „Leczenie” wygląda i liczy
   poprawnie na komputerze i telefonie (style i zachowanie są oparte na identyfikatorach).
-- **Cykl życia:** natywna Karta czyści swoje poddrzewo przy odświeżeniu, po scaleniu synchronizacji, przy zmianie
-  zakładki, zamknięciu i po zapisie wizyty w Terminarzu z osadzonej karty. Karta kalkulatora wtedy znika. Ponowne
-  `ensureMounted()` ją odtwarza, ale traci wpisane wartości i dokłada kolejne nasłuchy pola masy. Gospodarz musi więc
-  albo trzymać kartę poza czyszczonym poddrzewem, albo świadomie ją odtwarzać.
-- **Tryb „Tylko odczyt”:** osadzona karta GH nie ma dziś na `index.html` własnej blokady. Gospodarz korzysta
+- **Cykl życia:** Karta w Gabinecie usuwa całą swoją zawartość i czyści wpisane wartości m.in. przy odświeżeniu,
+  po synchronizacji w tle, przy przejściu z „Przeglądu” do „Analizy”, przy zamknięciu, po wczytaniu innego pacjenta
+  i po zapisie wizyty w Terminarzu z osadzonego kalkulatora (przełączanie sekcji wewnątrz Karty go nie usuwa).
+  Kalkulator wtedy znika, a każda zmiana pola masy kończy się nieobsłużonym błędem skryptu, dopóki nie zostanie
+  odtworzony. Ponowne `ensureMounted()` odtwarza go w dawnym miejscu pod formularzem, nie w Karcie, i bez wpisanych
+  wartości; nasłuchów pola masy przy tym nie przybywa (zmierzone na `d2b75884`). Propozycja: gospodarz odtwarza
+  kalkulator po każdej przebudowie Karty i przywraca wartości z otwartej wizyty. Trzymanie kalkulatora poza czyszczoną
+  częścią zostawiałoby element z wartościami pacjenta poza czyszczeniem, które ma je usuwać (element umieszczony obok
+  Karty też jest usuwany) — to byłaby decyzja właściciela. Kryterium: brak błędów strony po każdym z tych zdarzeń.
+- **Zakładka „Monitorowanie” w kalkulatorze:** bez monitora jest martwa — pokazuje „Monitorowanie 0” także u pacjenta
+  z punktami leczenia, a jej panel jest pusty. Gospodarz ją ukrywa.
+- **Program i preparat pacjenta:** w DocPro program bieżącego kursu ustawia i blokuje monitor. Bez monitora kalkulator
+  zawsze startuje od „SNP / Omnitrope 10 mg” i pozwala policzyć dawkę w innym programie niż leczenie pacjenta.
+  Gospodarz ustawia program i preparat z bieżącego kursu tą samą regułą co DocPro; bez tego etap 3 nie wchodzi.
+- **Źródło masy:** kalkulator czyta masę z formularza na ekranie „Analiza”, niewidocznego z „Przeglądu”. Sekcja GH
+  pokazuje masę i datę pomiaru, z których liczy dawkę, a komunikat o braku masy wskazuje właściwe miejsce (dziś odsyła
+  do „Dane użytkownika”).
+- **Widoczność:** kalkulator sam chowa się i zeruje przy wczytaniu pacjenta, „Nowej wizycie” i wyczyszczeniu danych;
+  gospodarz pokazuje go ponownie.
+- **Tryb „Tylko odczyt”:** osadzony kalkulator nie ma dziś na `index.html` własnej blokady. Gospodarz korzysta
   z `VildaHomeGabinet.visitMeasurementsReadOnly()`; w trybie odczytu formularz zawiera pomiary ostatniej zapisanej
   wizyty, więc wynik może być najwyżej podglądem.
-- **Zapis obliczenia w wizycie** (`payload.ghCalculation` z #1120): pisarz wizyty jest dziś związany z ramką DocPro —
-  `VildaShell.captureHomeVisitWriter` zwraca `null` dla dokumentu Start. Karta osadzona w Karcie niczego by nie
-  zapisała. Trzeba dopuścić własną wizytę dokumentu Start jako pisarza.
-- **Warstwy:** Karta w oknie ma `z-index` 999999, a okna komunikatów monitora 10000 — w Karcie w oknie byłyby
-  niewidoczne. Okno wizyty w Terminarzu jest wyżej i działa.
-- **Dotyk:** najmniejsza kontrolka osadzonej karty na telefonie ma 32 px; Karta wymaga 44 px.
-- **Stan roboczy pól** nie może przechodzić między pacjentami; gospodarz nie używa odtwarzania stanu bez wskazania
-  pacjenta. Szczegóły jednego spostrzeżenia z tego obszaru przekazano właścicielowi poza repozytorium (`SECURITY.md`).
+- **Zapis obliczenia w wizycie** (`payload.ghCalculation` z #1120) działa dziś tylko wtedy, gdy kalkulator jest otwarty
+  w DocPro: funkcja wskazująca wizytę do zapisu (`VildaShell.captureHomeVisitWriter`) dla strony głównej zwraca `null`
+  (sprawdzone w kodzie i pomiarem na `d2b75884`), a samodzielnie otwarty `index.html` nie ma powłoki. Kalkulator osadzony
+  w Karcie niczego by nie zapisał. Trzeba to rozszerzyć o wizytę otwartą na stronie głównej.
+- **Dotyk:** najmniejsza kontrolka osadzonego kalkulatora na telefonie ma 32 px; Karta wymaga 44 px.
+- **Stan roboczy pól:** wpisane wartości kalkulatora należą do otwartej wizyty jednego pacjenta; sposób ich
+  przechowywania i odtwarzania ustala się z właścicielem przed kodowaniem etapu 3. Jedno spostrzeżenie z tego obszaru
+  wykonawca przekazał właścicielowi poza repozytorium (`SECURITY.md`).
 
 ### Etap 4 — punkty leczenia w Karcie
 
-- **Nie ładujemy obecnego monitora na `index.html`.** Jego lustro wierszy i most strony Start stosują różne reguły
-  deduplikacji na tych samych wierszach pomiarów. W eksperymencie samo dołączenie skryptu usunęło dwa wiersze GH
-  z historii pomiarów i oznaczyło wizytę jako zmienioną. Konflikt zależy od danych (punkt GH i wiersz ręczny w tym samym
-  miesiącu wieku z różnymi wartościami); jak często występuje w prawdziwych kartotekach — nie sprawdzono.
-- **Droga:** rozbudowa istniejącego czytelnego wpisu (`vilda_gh_punkt_z_wiersza.js`, „Dodaj punkt GH”) o pierwsze
-  Włączenie i punkt z pomiaru bieżącej wizyty, potem edycja i usuwanie, wszystko przez `VildaGhPunkty`. Tabela
-  i wskaźniki monitora powstają jako czytelny moduł na podstawie odtworzonego źródła (etap 2).
-- W tym czasie DocPro zachowuje edycję i usuwanie; dwie kopie listy punktów synchronizują się w obie strony
-  (sprawdzone dla dwóch instancji monitora).
-- Przed usunięciem monitora z DocPro trzeba przenieść odbiornik `vilda:gh-jump`, bo korzysta z niego skok do monitora
-  otyłości.
-- `tests/e2e/gh-punkty-api-start.spec.mjs` sprawdza dziś, że `index.html` nie ma funkcji monitora — do aktualizacji.
+- **Nie ładujemy obecnego monitora na `index.html`.** Jego kopia wierszy pomiarów i mostek punktów na stronie głównej
+  stosują różne reguły deduplikacji na tych samych wierszach. W eksperymencie samo dołączenie skryptu usunęło dwa wiersze
+  GH z historii pomiarów i oznaczyło wizytę jako zmienioną. Konflikt zależy od danych (punkt GH i wiersz ręczny w tym
+  samym miesiącu wieku z różnymi wartościami); jak często występuje w prawdziwych kartotekach — nie sprawdzono.
+- **4a — wpis:** rozbudowa istniejącego czytelnego wpisu (`vilda_gh_punkt_z_wiersza.js`, „Dodaj punkt GH”) o wejście
+  z sekcji GH, pierwsze Włączenie i punkt z pomiaru bieżącej wizyty, wszystko przez `VildaGhPunkty`. Pierwsze Włączenie
+  poza DocPro zmienia decyzję właściciela z 2026-10-07 — D11.
+- **4b — edycja, usuwanie, punkt wsteczny** w Karcie.
+- **4c — tabela i wskaźniki** jako czytelny moduł na podstawie odtworzonego źródła (etap 2).
+- **Warstwy:** Karta w oknie ma `z-index` 999999. Okna komunikatów nowego modułu muszą być nad nią; dzisiejsze okna
+  monitora mają 10000 i w Karcie w oknie byłyby niewidoczne. (Okna samego kalkulatora są wyżej i działają.) Którą drogą
+  użytkownik otwiera Kartę w oknie w Gabinecie, nie ustalono — w pomiarach otwierano ją programowo.
+- W okresie przejściowym DocPro zachowuje edycję i usuwanie. Zgodność listy punktów w obie strony zmierzono raz, dla
+  dwóch instancji monitora w powłoce; dla pary „wpis w Karcie — monitor w DocPro” etap 4 dodaje test w obu kierunkach.
+- `tests/e2e/gh-punkty-api-start.spec.mjs` sprawdza dziś, że `index.html` nie ma funkcji monitora
+  (`refreshGHTherapyMonitor`, `ghAddTherapyPoint`). Nowy moduł nie powinien wystawiać tych nazw — woła je sześć
+  istniejących plików.
 
 ### Etap 5 — wygaszenie GH w DocPro
 
-Odnośniki („Zobacz w DocPro”, skok do punktu GH, Terminarz) prowadzą do Karty. Karta GH w DocPro najpierw tylko do
-odczytu ze wskazaniem Karty, potem usunięta. Z mostu Karta → DocPro wprowadzonego w #1120 usuwa się część dotyczącą GH;
-los ogólnej drogi „DocPro zapisuje do otwartej wizyty” zależy od tego, które moduły zostają w DocPro (D3).
+- Odnośniki („Zobacz w DocPro”, skok do punktu GH, Terminarz) prowadzą do Karty. Powstają m.in. w zminifikowanym
+  `vilda_auth_ui.js`; ich zmiana to udokumentowana łatka artefaktu (`docs/ZRODLA_ARTEFAKTOW.md`).
+- Kalkulator i monitor GH w DocPro najpierw tylko do odczytu ze wskazaniem Karty, potem wyłączone — poza tym, co zostaje
+  według D2. Wyłączenie oznacza zdjęcie skryptów GH ze strony DocPro; historyczne adresy w pamięci offline zostają
+  (`AGENTS.md` §6).
+- Przed wyłączeniem monitora odbiornik skoku `vilda:gh-jump` przechodzi do osobnego czytelnego pliku — korzysta z niego
+  skok do monitora otyłości.
+- Z rozwiązań #1120 znika tylko część GH (patrz sekcja o #1120).
 
 ### Etap 6 — kolejne moduły
 
 Leczenie otyłości i bisfosfoniany wchodzą przez ten sam rejestr. Otyłość ma dziś dwa magazyny (punkty wizyty i notatki
-z Karty) — przed przeniesieniem trzeba osobno zdecydować, jak je scalić.
+z Karty) — przed przeniesieniem trzeba osobno zdecydować, jak je scalić. Ogólna droga „DocPro zapisuje do otwartej
+wizyty” z #1120 jest potrzebna do końca tego etapu.
 
 ## Czytelne źródło plików GH
 
 Problem: `gh_igf_therapy.js` i `gh_therapy_monitor.js` są zminifikowane, a `AGENTS.md` §2 zabrania większych zmian bez
 czytelnego źródła. `docs/ZRODLA_ARTEFAKTOW.md` stwierdza, że w żadnym repozytorium nie ma aktualnego źródła.
 
-**Dostęp do `vilda-source` nie jest przeszkodą i nie pomoże.** Repozytorium jest dostępne dla wykonawcy. We wszystkich
-48 gałęziach (213 commitów) pliki GH występują w jednej wersji, identycznej z artefaktami z `ad98909a` (2026-07-29).
-Nie ma tam źródeł, map źródłowych ani narzędzia budującego.
+**`vilda-source` tu nie pomoże.** Wykonawca ma do niego dostęp. We wszystkich 48 gałęziach (213 commitów) pliki GH
+występują w jednej wersji, identycznej z artefaktami z `ad98909a` (2026-07-29). Nie ma tam źródeł tych plików, map
+źródłowych ani narzędzia, które je buduje.
 
-Ustalenia rozpoznania (każde potwierdzone niezależnym, drugim sprawdzeniem):
+Ustalenia analizy wstępnej (każde potwierdzone niezależnym, drugim sprawdzeniem; dowód powtórzono na `d2b75884`):
 
 - **Czytelne wersje są w historii `vilda-calc`:** `gh_igf_therapy.js` do `bca2a0fd` (2026-05-11),
   `gh_therapy_monitor.js` do `8552c1af` (2026-05-22).
 - **Minifikator to `esbuild --minify`** uruchamiany na pojedynczym pliku. Zastosowany do tych czytelnych wersji daje
   bajt w bajt pierwsze zminifikowane wgranie `f639cd2d` (2026-06-02), dla obu plików, w wersjach esbuild od 0.25.7
   do 0.28.2. Czyli majowe pliki **są** źródłem pierwszego artefaktu.
-- **Dla każdej późniejszej wersji da się automatycznie zbudować czytelny plik z dowodem równoważności.** Sprawdzono
-  17 wgranych wersji (6 kalkulatora, 11 monitora) oraz stan z `03b4ec97`. Dowód ma dwie postaci: po minifikacji oba
-  programy są identyczne z dokładnością do nazw zmiennych; po podstawieniu tabeli nazw wynik ma tę samą sumę SHA-256 co
-  artefakt. Sprawdzian wykrywa celowo wprowadzone błędy (zmieniona stała, operator, zamienione instrukcje).
-  W 79 testach przeglądarkowych GH czytelny plik zachowuje się jak artefakt (75 zalicza, 4 nie zaliczają w obu
-  przypadkach z powodu środowiska testu).
-- **Dowód gwarantuje zachowanie, nie czytelność.** Część napisana po maju jest po automatycznym odtworzeniu sformatowana,
-  ale ma krótkie nazwy: ok. 45 tys. znaków kodu w kalkulatorze i ok. 42 tys. w monitorze (szacunek), ok. 700 nazw do
-  nadania. Komentarze z dzisiejszych plików (17 w kalkulatorze, 87 w monitorze, w tym znaczniki prac) trzeba przenieść
-  osobno — automat je pomija, a sprawdzian tego nie widzi. Nazwy i komentarze przy regułach dawkowania wymagają
-  przeglądu właściciela.
-- **Ograniczenia:** esbuild nie jest zależnością repozytorium (potrzebny tylko do sprawdzania — decyzja D5).
-  18 z 33 plików testów jednostkowych przypina się do tekstu artefaktu; jeśli wdrażany plik stanie się czytelny,
-  trzeba je przepiąć. Jeśli źródło leży obok artefaktu, ESLint zgłasza w nim 60 błędów (głównie twarde spacje
-  z majowych plików) — do poprawienia w źródle, bo `AGENTS.md` §7 nie pozwala rozszerzać listy wyjątków.
-  Na czas odtwarzania oba pliki trzeba zamrozić (w listopadzie zmieniło je 14 commitów). #1120 dodał do kalkulatora
-  drugi, czytelny blok — narzędzie trzeba o to rozszerzyć i sprawdzian powtórzyć.
+- **Dla późniejszych wgrań da się automatycznie zbudować czytelny plik z dowodem równoważności.** Sprawdzono
+  17 wgranych wersji (6 kalkulatora, 11 monitora): po minifikacji odtworzony plik i artefakt są tym samym programem
+  z dokładnością do nazw zmiennych, a po podstawieniu tabeli nazw wynik ma tę samą sumę SHA-256 co artefakt. Zachodzi to
+  wprost dla 16 z 17 wersji; dla wersji kalkulatora `dc388a1f` dopiero po znormalizowaniu obu stron (jedno miejsce,
+  w którym minifikator nie jest idempotentny).
+- **Plik bieżący** jest od sierpnia poprawiany ręcznie i nie jest już wynikiem minifikatora. Dowodem jest tu
+  równoważność obu plików — odtworzonego i wdrażanego — po przepuszczeniu przez ten sam minifikator (także zgodność
+  SHA-256 po tabeli nazw). Samego wdrażanego pliku nie da się z odtworzonego źródła zbudować bajt w bajt. Dowód zachodzi
+  dla stanu `03b4ec97` i, po scaleniu #1120, dla `d2b75884` (oba pliki, dwa niezależne sprawdziany).
+- **Sprawdzian wykrywa błędy:** na `d2b75884` wykrył 12 z 12 celowo wprowadzonych zmian (stała, operator, kolejność
+  instrukcji, także w bloku z #1120). W 74 testach z 19 plików testów przeglądarkowych GH czytelny plik zachowuje się
+  jak wdrażany (74 z 74 w obu przypadkach).
+- **Dowód gwarantuje zachowanie, nie czytelność.** Funkcje przeniesione dosłownie z majowych plików są czytelne.
+  Pozostały kod (funkcje nowe i zmienione) jest po automatycznym odtworzeniu sformatowany, ale ma krótkie nazwy:
+  ok. 45 tys. znaków w kalkulatorze i ok. 42 tys. w monitorze (szacunek, niepotwierdzony co do tysiąca), ok. 700 nazw
+  do nadania. Komentarzy dopisanych po maju automat nie przenosi: z 22 komentarzy dzisiejszego kalkulatora zostaje 5
+  (blok z #1120), z 87 komentarzy monitora — żaden; znaczniki prac giną, a sprawdzian tego nie widzi. Nazwy
+  i komentarze przy regułach dawkowania wymagają przeglądu właściciela.
+- **Ograniczenia:** esbuild nie jest zależnością repozytorium (potrzebny tylko do sprawdzania — D5). Część testów
+  jednostkowych sprawdza dosłowny tekst zminifikowanego pliku: po podmianie padają testy w 18 z 33 plików, gdy wdrażany
+  plik jest ponownie zminifikowany, i w 16 z 33, gdy jest czytelny (razem 19 różnych plików; po #1120 takich plików
+  jest 34). Jeśli źródło leży obok artefaktu, ESLint zgłasza w nim 60 błędów (głównie twarde spacje z majowych plików) —
+  do poprawienia w źródle, bo `AGENTS.md` §7 nie pozwala rozszerzać listy wyjątków. Na czas odtwarzania oba pliki trzeba
+  zamrozić (w listopadzie zmieniło je 16 commitów, w tym 2 scalenia). Narzędzie z analizy wstępnej nie obsługiwało pliku
+  z drugim blokiem z #1120; rozszerzenie jest małe i zostało sprawdzone.
 - **`gh_therapy_segments.js`** nie ma czytelnego przodka (od pierwszego commita jest jedną zminifikowaną linią).
-  Jest mały; wymaga osobnej charakteryzacji testami i przepisania.
+  Jest mały; trzeba opisać jego obecne zachowanie testami i przepisać.
 
 Możliwe drogi:
 
@@ -224,9 +293,10 @@ Możliwe drogi:
 |---|---|---|
 | W1 — lokalny folder źródeł właściciela z czerwca–lipca 2026 | prawdziwe nazwy i komentarze dla wersji sprzed sierpnia | właściciel odnajduje folder lub kopię zapasową; każdą znalezioną wersję da się rozpoznać, minifikując ją i porównując z 17 wersjami w historii |
 | W2 — odtworzenie z historii z dowodem maszynowym | czytelne źródło stanu bieżącego bez plików właściciela | decyzje D5; praca nad nazwami i komentarzami; przegląd właściciela |
-| W3 — bez odtwarzania | etap 3 na niezmienionym pliku kalkulatora | nie znosi zakazu większych zmian; etap 4 i tak potrzebuje czytelnej tabeli |
+| W3 — bez odtwarzania | etap 3 na dzisiejszym pliku kalkulatora (zmiana tylko w czytelnym bloku z #1120) | nie znosi zakazu większych zmian; etap 4c i tak potrzebuje czytelnej tabeli |
 
-Wykonawca proponuje W2, uzupełnione o W1, jeśli folder się znajdzie.
+Wykonawca proponuje W2, uzupełnione o W1, jeśli folder się znajdzie. Szacunek pracy dla W2 z analizy wstępnej
+(niesprawdzony): łącznie ok. 7–14 dni pracy wykonawcy i przegląd właściciela.
 
 ## Obliczenia istniejące tylko w zminifikowanym kodzie
 
@@ -242,31 +312,42 @@ pozycje jest porządkowy, nie mierzy rozmiaru). Najważniejsze grupy bez czyteln
 - w monitorze: odczyt i składanie dawki, komórka dawki, znacznik okna 3–5 dni dla IGF-1, punkty odniesienia wskaźników;
 - w `gh_therapy_segments.js`: dawki odniesienia i „% dawki zalecanej”.
 
-Spostrzeżenia do decyzji właściciela (nie oceniano ich merytorycznie):
+Spostrzeżenia (nie oceniano ich merytorycznie; te, które wymagają decyzji, mają numer D):
 
 - Zakresy i dawki programów występują w trzech miejscach: w kalkulatorze, w `gh_therapy_segments.js` i w zminifikowanym
   `vilda_auth_ui.js` (pasmo typowej dawki na wykresie w Karcie). Dla SNP kalkulator ma dawkę domyślną 0,025 mg/kg/d,
-  a odcinki dawkę odniesienia 0,034 mg/kg/d. Tabele pełnią różne role; żadna nie ma wpisu źródła w `ALGORITHMS.md`.
-- Zaokrąglanie do kroku wstrzykiwacza jest zdublowane: kalkulator ma własną tabelę i nie woła `VildaGhDawka.zaokraglij`;
-  zgodność obu kopii pilnują tylko testy czytające tekst artefaktu.
-- Żaden test nie sprawdza daty kontroli. Reguła dnia roboczego kalkulatora daje te same wyniki co Terminarz
-  dla każdego dnia z lat 2020–2040 (0 różnic), więc można ją później oprzeć na jednej implementacji.
+  a odcinki dawkę odniesienia 0,034 mg/kg/d. Tabele pełnią różne role. Dla programów somatotropiny (SNP, PNN, ZT, PWS,
+  SGA) żadna nie ma wpisu źródła w `ALGORITHMS.md`; część IGF-1 / Increlex ma (P-GH-INCRELEX-PODANIE). — D12.
+- Zaokrąglanie do kroku wstrzykiwacza jest zdublowane: główne przeliczenie dawki w kalkulatorze ma własną tabelę kroków
+  i własne zaokrąglanie, a `VildaGhDawka.zaokraglij` kalkulator woła tylko w obsłudze pól dawki i w ostrzeżeniach.
+  Zgodność obu tabel pilnują tylko testy czytające tekst artefaktu. Kopie nie są identyczne co do ostatniego bitu
+  wyniku, więc zastąpienie tabeli kalkulatora wywołaniem modułu nie jest przeniesieniem 1:1: wymaga wykazania równości
+  na siatce przypadków albo jest zmianą reguły zaokrąglania (`AGENTS.md` §3).
+- Żaden test nie sprawdza daty kontroli. Reguła dnia roboczego kalkulatora daje te same wyniki co Terminarz dla każdego
+  dnia z lat 2020–2040 (0 różnic na 7671 dniach) — przy pustej liście nieobecności lekarza. Terminarz omija także dni
+  nieobecności, kalkulator nie; oparcie obu na jednej implementacji zmieni daty u lekarza z wpisanymi nieobecnościami
+  i wymaga decyzji.
 - Gałęzie niewykonywane przez zmierzone testy: ostrzeżenie zakresu dla GH (osiągalne przy dawce domyślnej: PNN, 15 kg,
   Omnitrope 10 mg), krok Omnitrope 5 mg, tekst Increlexu na 90 i 180 dni, zapasowe daty dla Ngenli, tygodniowa dawka
   odniesienia w odcinkach.
-- Zmierzone pokrycie instrukcji: kalkulator 73,9%, monitor 80,8%, odcinki 94,3% (66 testów przeglądarkowych GH
-  i testy jednostkowe; pozostałych ok. 700 testów przeglądarkowych nie uruchamiano z pomiarem).
+- Zmierzone pokrycie instrukcji: kalkulator 73,9%, monitor 80,8%, odcinki 94,3% (66 plików testów przeglądarkowych GH
+  i testy jednostkowe; pozostałych ok. 700 plików testów przeglądarkowych nie uruchamiano z pomiarem).
 
 ## Testy i ograniczenia
 
-- Rozpoznanie sklasyfikowało 119 plików testów GH i DocPro (65 przeglądarkowych, 54 jednostkowe) według etapu, który
-  wymusza ich przeniesienie albo wycofanie: etap 2 — 30, etap 3 — 3, etap 4 — 2, etap 5 — 33, bez zmian — 51.
-  Testy przenosi się na Kartę, nie kasuje.
-- **CI dla PR nie uruchamia testów przeglądarkowych GH**, jeśli PR nie zmienia ich plików: wybiera 19 testów
-  podstawowych i testy zmienione. Każdy PR migracji musi więc przed scaleniem przejść pełną regresję (ręczne
-  uruchomienie z `pelny_e2e`).
-- **Budżet instalacji PWA** (≤ 600 żądań, < 40 MB) był 2026-11-13 opisany jako wyczerpany; bieżącego zapasu nie
-  sprawdzono. Nowy plik JS od etapu 3 wymaga decyzji właściciela (D10).
+- Analiza wstępna sklasyfikowała 119 plików testów GH i DocPro (65 przeglądarkowych, 54 jednostkowe) według
+  najwcześniejszego etapu, w którym plik trzeba ruszyć (zmienić sprawdzany tekst, przenieść albo wycofać): etap 2 — 30,
+  etap 3 — 3, etap 4 — 2, etap 5 — 33, bez zmian — 51. Lista powstała przed #1120; trzeba do niej dopisać co najmniej
+  `tests/e2e/docpro-visit-gh-checkpoint.spec.mjs` i `tests/unit/gh-visit-calculation-ui.test.mjs`. Testy przenosi się
+  na Kartę, nie kasuje.
+- **CI dla PR prawie nie uruchamia testów przeglądarkowych GH**, jeśli PR nie zmienia ich plików: w Chromium wybiera
+  19 plików podstawowych i pliki zmienione; w WebKit stale idzie jeden scenariusz GH (zapis obliczenia w wizycie
+  z DocPro). Każdy PR migracji musi więc przed scaleniem przejść pełną regresję (ręczne uruchomienie z `pelny_e2e`).
+- **Budżet instalacji PWA** (≤ 600 żądań, < 40 MB): w przeglądzie tego planu zmierzono 600 z 600 żądań i 37,1 MB.
+  Wolnych żądań nie ma; ładowanie na żądanie tego nie zmienia, bo każdy plik ma wpis w pamięci offline. Nowy plik JS
+  (już od kroku 3 etapu 2) wchodzi jedną z dróg: do paczki interfejsu wizyt (cała paczka to jedno żądanie; tak weszły
+  pliki ICD-10 i jest w niej `vilda_patient_treatment_ui.js`), jako kod dopisany do istniejącego pliku albo
+  po podniesieniu limitu — D10.
 - Plik testu o nazwie `karta-pacjenta-*` musi mieć wpis w `ALGORITHMS.md`.
 - Pomiary w przeglądarce wykonano w Chromium; telefon to emulacja, nie WebKit.
 
@@ -275,59 +356,100 @@ Spostrzeżenia do decyzji właściciela (nie oceniano ich merytorycznie):
 Zmienił 90 plików (+2306 / −392; poza testami i HTML 23 pliki, +1097 / −145). Względem tego planu:
 
 - **Zostaje na stałe:** osobne „Zapisz zmiany” i „Zakończ wizytę”; obliczenie GH zapisane w wizycie
-  (`payload.ghCalculation`, wersja 1); blok `VildaGhVisitCalculationUI` w kalkulatorze.
-- **Most do usunięcia w etapie 5 (część GH):** przekazanie rozpoczętej wizyty z Karty do DocPro (szyfrowany wpis
-  `docpro-visit`, oczekiwanie na zimny start, obejście dla WebKit), pożyczanie wyniku spożycia energii z ramki Start,
-  pasek działań wizyty w DocPro.
-- **Do rozszerzenia w etapie 3:** pisarz wizyty dla dokumentu Start (dziś tylko ramka DocPro).
+  (`payload.ghCalculation`, wersja 1); blok `VildaGhVisitCalculationUI` w kalkulatorze. Ten blok zapisuje w wizycie
+  nie tylko liczby, ale i tekst odczytany z okna kalkulatora (`doseText` z pola wyniku, `supplyText` z wiersza
+  zapotrzebowania). Treść tych pól jest więc częścią zapisu wizyty; wyjęcie obliczeń i gospodarz z etapu 3 nie zmieniają
+  jej bez zmiany wersji zapisu.
+- **Do rozszerzenia w etapie 3:** zapis obliczenia w wizycie otwartej na stronie głównej (dziś tylko z ramki DocPro).
+- **Do usunięcia w etapie 5 (tylko GH):** zapis obliczenia GH z ramki DocPro i pozycje GH na liście blokad
+  `vilda_docpro_visit_guard.js`.
+- **Zostaje do etapu 6 (zależnie od D3):** przekazanie otwartej wizyty z samodzielnie otwartej strony głównej do DocPro
+  w powłoce (szyfrowany wpis `docpro-visit`, oczekiwanie na zimny start do 90 s, obejście dla WebKit), pasek działań
+  wizyty w DocPro, pożyczanie wyniku spożycia energii — korzystają z nich także otyłość, bisfosfoniany i spożycie.
 
 ## Ryzyka
 
 | Ryzyko | Ograniczenie |
 |---|---|
-| Dwa miejsca wpisu punktów w okresie przejściowym | jedna droga zapisu (`VildaGhPunkty`); etapy 3–5 możliwie blisko siebie |
+| Wszystkie rodzaje wpisu punktów w dwóch miejscach między etapem 4 i 5 | jedna droga zapisu (`VildaGhPunkty`); test zgodności w obu kierunkach; etapy 4–5 możliwie blisko siebie |
 | Zmiana wyniku dawki przy wyjmowaniu obliczeń | siatka przypadków z zamrożonym wynikiem przed pierwszą zmianą; akceptacja kliniczna właściciela (§3) |
+| Kalkulator w Karcie liczy w innym programie niż leczenie pacjenta | gospodarz ustawia program i preparat z bieżącego kursu; warunek wejścia etapu 3 |
 | Nazwa lub komentarz w odtworzonym źródle wprowadzający w błąd | przegląd właściciela fragmentów przy regułach dawkowania |
 | Regresja niewidoczna w CI | pełna regresja przed scaleniem każdego PR migracji |
-| Konflikt lustra monitora z historią pomiarów | monitor nie jest ładowany na `index.html` |
+| Konflikt kopii wierszy monitora z historią pomiarów | monitor nie jest ładowany na `index.html` |
 | Utrata testów DocPro | przenoszenie testów razem z funkcją; lista 119 plików |
 | Ruchomy cel (pliki GH często zmieniane) | zamrożenie plików na czas odtwarzania źródła; jeden wątek na obszar (§9) |
 
 ## Decyzje do podjęcia przez właściciela
 
 - **D1** — wybór rodzaju leczenia: wariant A (lista pod przyciskiem) czy B (okno).
-- **D2** — kalkulator bez wczytanego pacjenta: propozycja — zostaje jako osobne narzędzie na tym samym silniku, bez
-  zapisu.
+- **D2** — praca bez wczytanego pacjenta. Dziś DocPro bez pacjenta (także samodzielny `docpro.html`) działa jak
+  kalkulator: liczy dawkę i pozwala wpisywać punkty leczenia, których nie zapisuje w żadnej wizycie. Propozycja: po
+  etapie 5 zostaje sam kalkulator dawki, bez zapisu i bez punktów; do wyboru miejsce — „Narzędzia kliniczne” na stronie
+  głównej albo okrojone okno w DocPro. Punkty leczenia tylko w Karcie.
 - **D3** — zakres rezygnacji z DocPro: propozycja — do Karty przechodzą terapie prowadzone w czasie (GH, otyłość,
   bisfosfoniany); kalkulatory bez zapisu (antybiotyki, grypa, nadciśnienie, rak tarczycy) zostają jako narzędzia.
 - **D4** — tryb „Tylko odczyt”: czy wolno w nim policzyć dawkę jako podgląd bez zapisu i czy wolno zaplanować wizytę
   kontrolną w Terminarzu. Punkty leczenia — tylko w rozpoczętej lub edytowanej wizycie.
-- **D5** — czytelne źródło: (a) czy równoważność po minifikacji i zgodność SHA-256 po tabeli nazw jest „jednoznacznym
-  sposobem odtworzenia artefaktu” w rozumieniu `AGENTS.md` §2; (b) czy esbuild może być narzędziem deweloperskim
-  wyłącznie do tego sprawdzania; (c) czy wdrażany plik zostaje artefaktem ze źródłem obok, czy staje się plikiem
-  czytelnym.
+- **D5** — czytelne źródło: (a) czy opisany dowód równoważności wystarcza jako „jednoznaczny sposób odtworzenia
+  artefaktu” (`AGENTS.md` §2), mimo że bieżącego pliku nie da się odbudować bajt w bajt; (b) czy esbuild może być
+  narzędziem deweloperskim wyłącznie do tego sprawdzania; (c) artefakt ze źródłem obok (każdą późniejszą zmianę
+  wprowadza się w obu plikach, automat pilnuje zgodności, w źródle do poprawienia 60 błędów ESLint) czy plik czytelny
+  wdrażany wprost (testy w 16–18 z 33 plików trzeba przepiąć z tekstu artefaktu na zachowanie; pliki rosną z ok. 92
+  i 133 KB do ok. 150–170 KB).
 - **D6** — czy istnieje lokalny folder źródeł z czerwca–lipca 2026 (albo jego kopia zapasowa).
-- **D7** — kolejność: kalkulator w Karcie na niezmienionym pliku (szybciej) czy dopiero po wyjęciu obliczeń.
+- **D7** — kolejność: kalkulator w Karcie na dzisiejszym pliku (szybciej; zminifikowana część bez zmian, zmienia się
+  tylko czytelny blok z #1120; kalkulator nadal czyta masę z pól formularza) czy dopiero po wyjęciu obliczeń.
 - **D8** — czy przeniesienie 1:1 stałych bez zapisanego źródła medycznego (tabela programów, przeliczenia, teksty
   zaleceń, daty kontroli) wystarczy opisać jako „przeniesione bez zmian” z testem różnicowym, czy każda tabela
-  potrzebuje najpierw źródła i wpisu w `ALGORITHMS.md`.
-- **D9** — wygląd sekcji GH: dzisiejszy wygląd karty GH czy wygląd natywnych sekcji „Leczenia”.
-- **D10** — zgoda na nowe pliki JS w instalacji PWA od etapu 3.
+  potrzebuje najpierw źródła i wpisu w `ALGORITHMS.md`. `AGENTS.md` §3 i `docs/ARCHITECTURE.md` wymagają przy
+  modyfikacji modułu referencyjnego, żeby normy były w osobnym pliku danych z nazwanym źródłem. Propozycja: tabela
+  programów przechodzi 1:1 do pliku danych (jak `vilda_gh_dawka_dane.js`) z polem źródła do uzupełnienia przez
+  właściciela.
+- **D9** — wygląd sekcji GH. Etap 1 pokazuje dzisiejszy panel GH (kafle i przełącznik „Przegląd | Trend dawki |
+  Analiza”) pod nagłówkiem w stylu pozostałych sekcji „Leczenia”, bez zmiany `vilda_auth_ui.js`. Pełne przerysowanie
+  panelu w stylu nowych sekcji wymaga napisania go od nowa w czytelnym kodzie i jest możliwe najwcześniej w etapie 4c.
+  Do decyzji: czy takie przerysowanie robić.
+- **D10** — nowe pliki JS od etapu 2: paczka interfejsu wizyt (propozycja), dopisywanie do istniejących plików czy
+  podniesienie limitu 600 żądań.
+- **D11** — pierwsze „Włączenie leczenia” poza DocPro. Decyzja z 2026-10-07 (P-GH-PUNKT-Z-WIERSZA) pozwala dodać punkt GH
+  poza DocPro tylko wtedy, gdy pacjent ma już punkt Włączenia. Etap 4a to zmienia: Włączenie wpisuje się w Karcie.
+  Potrzebne potwierdzenie i makieta.
+- **D12** — trzy tabele dawek programów (kalkulator, `gh_therapy_segments.js`, pasmo w `vilda_auth_ui.js`): czy różnica
+  dla SNP (0,025 i 0,034 mg/kg/d) jest zamierzona, która tabela jest wzorcem i jakie ma źródło. Do tej decyzji tabele
+  przenosi się osobno, bez scalania.
 
 ## Rozstrzygnięcia wykonawcy (do przeglądu właściciela)
 
 - Etap 1 obejmuje wyłącznie czytelny moduł Karty w Gabinecie; klasyczna Karta zostaje bez zmian.
-- Leczenie GH jest na liście leczeń kartą wyprowadzoną z punktów wizyty — bez nowego zapisu w rejestrze leczeń.
-- Sekcja GH dostaje natywny nagłówek o nazwie z wyboru („Leczenie hormonem wzrostu / IGF-1”).
+- Leczenie GH jest na liście leczeń pozycją wyprowadzoną z punktów wizyty — bez nowego zapisu w rejestrze leczeń.
+- Sekcja GH dostaje nagłówek o nazwie z wyboru („Leczenie hormonem wzrostu / IGF-1”).
 - W makiecie etykiety kafli GH są ciemniejsze niż dziś (dzisiejszy kontrast to ok. 3,7:1).
-- Numeracja etapów 0–6 jak w analizie z 2026-11-30; etap 2 rozbity na trzy kroki.
+- Numeracja etapów 0–6 jak w analizie przekazanej właścicielowi w rozmowie 2026-11-30; etap 2 rozbity na trzy kroki,
+  etap 4 na trzy części.
+
+## Odrzucone warianty
+
+1. Dzisiejszy monitor załadowany na stronie głównej — konflikt z historią pomiarów, brak blokady w „Tylko odczyt”, okna
+   komunikatów pod Kartą w oknie, brak ponownego montażu po przebudowie Karty.
+2. Kalkulator zostawiony pod formularzem na ekranie „Analiza” z samym przyciskiem wejścia — najtańsze, ale nie jest
+   „w Karcie”.
+3. W3 (bez odtwarzania źródeł) jako stan docelowy — nie pozwala bezpiecznie wyjąć obliczeń ani zbudować tabeli punktów.
+
+## Materiały analizy wstępnej
+
+Spis 98 obliczeń, lista 119 plików testów z przypisaniem do etapów, narzędzie odtwarzające czytelne źródło z jego
+sprawdzianami oraz skrypty pomiarów w przeglądarce powstały w sesji roboczej i **nie są w repozytorium**. Wykonawca
+przekazał je właścicielowi jako archiwum. Przed etapem 2 wchodzą do repozytorium w uporządkowanej postaci: spis i lista
+jako załączniki tego planu, narzędzie w `tools/` z własnym testem.
 
 ## Czego nie sprawdzono
 
-- Czasów ładowania i działania — wniosek o szybszej pracy z GH wynika z budowy kodu, nie z pomiaru.
+- Czasów ładowania i działania. Plan nie obiecuje przyspieszenia; spodziewany zysk to mniej miejsc zapisu.
 - Zachowania na prawdziwym iPhonie (WebKit) i Karty wewnątrz powłoki `app.html`.
-- Stanu po scaleniu #1120 dla eksperymentów osadzenia i odtwarzania źródeł.
+- Większości pomiarów osadzenia po scaleniu #1120 — na `d2b75884` powtórzono tylko część (zapis obliczenia w wizycie, odświeżenie
+  Karty, przejście „Przegląd” → „Analiza”, nasłuchy pola masy, dotyk, dowód równoważności źródeł).
 - Poprawności samego #1120 — oceniano zakres, nie kod.
-- Częstości konfliktu lustra monitora w prawdziwych danych.
-- Bieżącego zapasu budżetu instalacji PWA.
+- Częstości konfliktu kopii wierszy monitora w prawdziwych danych.
 - Klasycznej Karty (`vilda_auth_ui.js`) jako miejsca dla kalkulatora.
+- Co pokazuje DocPro otwarty z Karty w trybie „Tylko odczyt” (ustalono z kodu, nie w przeglądarce).
