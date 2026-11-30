@@ -20,15 +20,11 @@ html.vilda-pro-active   #proGateBanner { display: none; }
 #docproFinishVisit {
   min-height: 44px;
   padding: var(--space-0-5) var(--space-1);
-  border: var(--border-hairline) solid var(--primary);
-  border-radius: var(--radius-8);
-  color: var(--primary);
-  background: var(--card-bg);
   font: inherit;
   font-weight: 600;
   cursor: pointer;
 }
-#docproFinishVisit:disabled { opacity: .55; cursor: default; }
+#docproFinishVisit:disabled { opacity: var(--opacity-disabled-label); cursor: default; }
 #docproFinishFeedback:not(:empty) { flex-basis: 100%; }
 #docproFinishFeedback:empty { display: none; }
 

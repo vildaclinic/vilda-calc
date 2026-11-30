@@ -54,8 +54,10 @@ test('kolejne zapisy i zakończenie dotyczą jednej wizyty, a późniejsza edycj
   try {
     await weight.fill('52');
     await finish.click();
-    await frame.waitForFunction(async pid =>
-      (await navigator.locks.query()).pending.some(lock => lock.name === 'vilda-save-pat:' + pid), id);
+    await expect.poll(() => frame.evaluate(async pid => {
+      const { pending } = await navigator.locks.query();
+      return pending.some(lock => lock.name === 'vilda-save-pat:' + pid);
+    }, id), { timeout: 30_000 }).toBe(true);
     await weight.fill('53');
     await weight.blur();
   } finally {
