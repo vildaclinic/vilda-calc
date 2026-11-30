@@ -43,13 +43,16 @@ Po wybraniu pacjenta Gabinet pokazuje ostatni zapis w trybie odczytu. W Analizie
 i osadzonym DocPro można obejrzeć zapisane pomiary, dane pokwitaniowe, dane
 okołoporodowe i zastosowane ustawienia obliczeń. Dane wizyty można zmieniać po
 wybraniu „Rozpocznij nową wizytę” lub „Edytuj wizytę” w szczegółach konkretnej
-wizyty. Samo otwarcie Historii wizyt zachowuje bieżący formularz. Po zapisaniu
-korekty w Karcie lub DocPro lekarz widzi skorygowaną wizytę w trybie odczytu.
-Potwierdzenie podaje jej datę. Przy dawnym wpisie znanym jedynie z czasu zapisu
-komunikat podaje dzień zapisu i informuje, że data wizyty jest nieustalona.
+wizyty. Samo otwarcie Historii wizyt zachowuje bieżący formularz.
 Ponowne wybranie pacjenta z listy otwiera jego ostatnią wizytę.
 
-Podczas edycji panel boczny i skrót Ctrl+S lub Cmd+S zapisują wizytę z widocznego formularza. Po przejściu do rejestracji nowej osoby można wrócić do rozpoczętej wizyty przyciskiem z nazwą pacjenta i dostępną datą. Po zapisaniu korekty lekarz ogląda poprawioną wizytę. Dwie wizyty tego samego dnia nadal rozróżnia `visitId`.
+W Karcie pacjenta i DocPro „Zapisz zmiany” oraz skrót Ctrl+S lub Cmd+S zapisują bieżące dane i pozwalają kontynuować pracę. Kolejny zapis aktualizuje tę samą wizytę. „Zakończ wizytę” zapisuje ostatnie zmiany i otwiera podgląd tej wizyty. Dwie wizyty tego samego dnia rozróżnia `visitId`. Po przejściu do rejestracji nowej osoby można wrócić do rozpoczętej wizyty przyciskiem z nazwą pacjenta i dostępną datą.
+
+Po zmianie masy lub wzrostu zapis korzysta z wyniku szacowanego spożycia energii przeliczonego dla aktualnych pomiarów. Otwarcie archiwalnej wizyty i wybranie „Zakończ wizytę” bez edycji zachowuje jej dotychczasową rewizję.
+
+Potwierdzenie korekty podaje datę wizyty. Przy dawnym wpisie znanym jedynie z czasu zapisu komunikat podaje dzień zapisu i informuje, że data wizyty jest nieustalona.
+
+Przejście z Analizy do DocPro i powrót zachowują szkic. W kalkulatorze leczenia hormonem wzrostu lekarz widzi wynik przygotowany do zapisu. „Zapisz zmiany” utrwala w wizycie ostatnie prawidłowe obliczenie wybrane przez lekarza. Samo otwarcie kalkulatora zachowuje dotychczasowe dane. Zdarzenia włączenia, kontynuacji i zakończenia leczenia lekarz dokumentuje w zakładce monitorowania.
 
 Przejście do Lab zachowuje szkic. Zatwierdzenie pierwszego wyniku przypisanego do nowej wizyty może ją utrwalić także wtedy, gdy lekarz nie wprowadził pomiarów.
 

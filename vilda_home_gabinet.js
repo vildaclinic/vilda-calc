@@ -26,7 +26,7 @@
     history: '<path d="M3 11a9 9 0 1 1 2 7M2 4v7h7m3-4v5l4 2"/>',
     edit: '<path d="m14 6 4 4M4 20l4.5-1 11-11a2 2 0 0 0-3-3l-11 11L4 20z"/>',
     trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7m4-7v7"/>',
-    start: '<path d="M12 5v14M5 12h14"/>', save: '<path d="m4 12 5 5L20 6"/>',
+    start: '<path d="M12 5v14M5 12h14"/>', finish: '<path d="m4 12 5 5L20 6"/>',
     chevron: '<path d="m9 5 7 7-7 7"/>', down: '<path d="m6 9 6 6 6-6"/>'
   };
   function icon(key) {
@@ -180,8 +180,8 @@
     const formLabel = analysis.querySelector('.vhome-card-heading > span');
     if (formLabel) formLabel.textContent = stateLabel;
     const button = header.querySelector('[data-home-encounter]');
-    const action = draft ? 'save' : 'start';
-    const actionLabel = status.mode === 'edit' ? 'Zapisz zmiany' : draft ? 'Zapisz wizytę' : 'Nowa wizyta';
+    const action = draft ? 'finish' : 'start';
+    const actionLabel = draft ? 'Zakończ wizytę' : 'Nowa wizyta';
     const caption = button.querySelector('[data-action-caption]');
     if (caption.textContent !== actionLabel) {
       button.dataset.homeEncounter = action;
@@ -290,7 +290,7 @@
     if (defaultScrollRestoration) w.history.scrollRestoration = patientView ? 'manual' : defaultScrollRestoration;
     // Keep the returning iframe's scroll range while the vault verifies its
     // owner. An empty loading view can clamp scrollY before Analysis remounts.
-    const previous = main.dataset.vhomeScreen;
+    const previous = main.dataset.vhomeScreen ?? null;
     if (w.frameElement?.matches('iframe.app-pane:not([hidden])') &&
         ((view === 'loading' && previous === 'analysis') || (previous === 'loading' && view !== previous))) {
       w.VildaHeaderLayout?.reserveAnalysisScroll?.(view === 'loading');
@@ -559,6 +559,126 @@
     if (opened) header.querySelector('[role="tab"][aria-selected="true"]')?.focus({preventScroll: true});
     return opened;
   }
+  const docproNavigation = 'docpro-visit';
+  let docproDeparture = null, preparingDocpro = false;
+  function takeDocproDeparture(event) {
+    if (!event?.isTrusted || !docproDeparture) return false;
+    const allow = docproDeparture;
+    docproDeparture = null;
+    try { return allow() === true; } catch (_) { return false; }
+  }
+  function replaceLegacyDocpro(url, handoff, caller, currentForm) {
+    // Older WebKit dispatches beforeunload after Location.replace returns.
+    // Only the first native event may use the verified draft. Another gesture
+    // or a stale form cancels the handoff before a different exit can use it.
+    const changes = ['pointerdown', 'mousedown', 'touchstart', 'keydown', 'click', 'input', 'change', 'wheel', 'hashchange', 'popstate'];
+    function dispose() {
+      if (docproDeparture === allow) docproDeparture = null;
+      w.clearTimeout(timer);
+      for (const type of changes) w.removeEventListener(type, cancel, true);
+      w.removeEventListener('blur', blur); w.removeEventListener('pagehide', dispose);
+      caller.dispose();
+    }
+    function cancel() { dispose(); handoff.discardExact(); }
+    function blur() { if (docproDeparture === allow) cancel(); }
+    function allow() {
+      if (!handoff.current() || !currentForm()) { cancel(); return false; }
+      w.clearTimeout(timer); caller.dispose();
+      // After another guard cancels the exit, the next interaction also removes
+      // its encrypted ticket. A successful pagehide leaves it for the new page.
+      return true;
+    }
+    const timer = w.setTimeout(cancel, 5000);
+    for (const type of changes) w.addEventListener(type, cancel, true);
+    w.addEventListener('blur', blur); w.addEventListener('pagehide', dispose, {once:true});
+    docproDeparture = allow;
+    try { w.location.replace(url); } catch (err) { cancel(); throw err; }
+  }
+  function sameVisit(left, right) {
+    return left.mode === right.mode && left.visitId === right.visitId &&
+      left.snapshotId === right.snapshotId && left.revision === right.revision;
+  }
+  function openStandaloneVisitInDocpro() {
+    const view = main?.dataset.vhomeScreen, id = target;
+    if (w.top !== w || !id || !['overview', 'analysis', 'loading'].includes(view)) return false;
+    const encounter = w.VildaHomeEncounter, visit = encounter.state(id);
+    const notice = message => w.VildaDymek?.pokaz(message, {ton:'uwaga'});
+    if (visit.busy || view === 'loading') {
+      notice('Trwa przygotowywanie wizyty. Otwórz DocPro po wczytaniu karty.');
+      return true;
+    }
+    if (!visit.visitId) return false;
+    if (w.VildaHomeLegacyClinical?.blocked('docpro', w)) { w.VildaHomeLegacyClinical.explain(w); return true; }
+    if (preparingDocpro) return true;
+    if (getVisibleFormContext() !== 'patient' || historyView ||
+        Array.from(d.querySelectorAll('dialog[open], [aria-modal="true"], [data-pne-dirty="1"]'))
+          .some(node => !node.closest('[data-vilda-chrome-drawer]') && node.getClientRects().length)) {
+      notice('Dokończ lub zamknij otwarte okno przed przejściem do DocPro.'); return true;
+    }
+    preparingDocpro = true;
+    async function leave() {
+      const transport = w.VildaUiIntents, status = w.VildaSaveStatusIndicator;
+      let handoff, caller, legacyOwnsCaller = false;
+      try {
+        const decision = status?.getCurrentDecision();
+        if (!decision?.ready || visit.mode === 'browse' && decision.state !== 'saved') throw Error();
+        caller = transport.captureCallerScope();
+        const current = () => caller.isCurrent() && getVisibleFormContext() === 'patient' && screen === view &&
+          owns(id) && !encounter.state(id).busy && sameVisit(visit, encounter.state(id));
+        // The destination can resume an edit only from the existing encrypted
+        // encounter. Never turn the selected patient's ID into write authority.
+        if (visit.mode !== 'browse') {
+          const existing = await transport.open('open-encounter', transport.peek('open-encounter'), current);
+          if (!existing?.current() || existing.value.patientId !== id || !sameVisit(existing.value, visit)) throw Error();
+        }
+        handoff = await transport.prepare(docproNavigation, {screen:view, patientId:id, mode:visit.mode,
+          visitId:visit.visitId, snapshotId:visit.snapshotId, revision:visit.revision}, current);
+        if (!handoff.current()) throw Error();
+        w.vildaPersistFlushNow?.({force:true});
+        if (!handoff.current() || !status.isSubmittedFormCurrent(decision.scope) || !w.vildaSession?.saveNow({force:true})) throw Error();
+        const stored = w.VildaPersistence.readMainSession()?.visit;
+        const reservation = w.sessionStorage.getItem(transport.reservationKey(docproNavigation));
+        if (!reservation || stored?.patientId !== id || stored.visitId !== visit.visitId || !handoff.current() || !status.isSubmittedFormCurrent(decision.scope)) throw Error();
+        // In WebKit Location.replace defers beforeunload. Navigation.navigate
+        // checks the guards inside this call, so cancellation never leaves an
+        // exemption for a later Back, reload, tab close or external link.
+        const url = 'app.html#/start/continue-docpro/' + encodeURIComponent(reservation);
+        if (w.navigation?.navigate) {
+          docproDeparture = () => true;
+          try {
+            const navigation = w.navigation.navigate(url, {history:'replace'});
+            navigation.committed.catch(() => handoff.discardExact());
+            navigation.finished.catch(() => {});
+          } finally { docproDeparture = null; }
+        } else {
+          replaceLegacyDocpro(url, handoff, caller, () => status.isSubmittedFormCurrent(decision.scope));
+          legacyOwnsCaller = true;
+        }
+      } catch (_) {
+        handoff?.discardExact();
+        notice('Nie udało się przekazać bieżącej wizyty. Formularz pozostaje otwarty.');
+      } finally { if (!legacyOwnsCaller) caller?.dispose(); preparingDocpro = false; }
+    }
+    void leave();
+    return true;
+  }
+  async function restoreDocproSource(visit, isCurrent) {
+    if (!isCurrent() || !owns(visit.patientId)) return false;
+    const restored = w.VildaDataImportExport?.getRestoredVisitReference?.(visit.patientId);
+    if (restored?.visit?.visitId !== visit.visitId) return false;
+    const current = w.VildaHomeEncounter.state(visit.patientId);
+    if (visit.mode === 'browse') {
+      if (current.mode !== 'browse' || current.visitId && !sameVisit(visit, current)) return false;
+      // The chosen historical row can differ from the latest saved visit.
+      const row = {visitId:visit.visitId, snapshotId:visit.snapshotId, rev:visit.revision};
+      if (!await openPatient(visit.patientId, {savedRow:row, isCurrent})) return false;
+    } else {
+      if (!sameVisit(visit, w.VildaHomeEncounter.state(visit.patientId)) ||
+          !await openPatient(visit.patientId, {isCurrent})) return false;
+    }
+    return isCurrent() && sameVisit(visit, w.VildaHomeEncounter.state(visit.patientId)) &&
+      (visit.screen === 'overview' || showAnalysis());
+  }
   function prepareLabEntry(source = w, enteringLab = true) {
     if (screen === 'start' || !owns(target)) return true;
     const ready = w.VildaHomeEncounter.prepareLabDraft(target, source);
@@ -712,7 +832,7 @@
       if (receipt?.current()) item.hasResumeIntent = true;
     } catch (error) {
       if (currentRapid(item) && error.code !== 'UI_INTENT_SESSION_CHANGED') {
-        showMessage('Nie udało się zabezpieczyć szkicu po odświeżeniu. Zapisz wizytę przed zamknięciem strony.');
+        showMessage('Nie udało się zabezpieczyć szkicu po odświeżeniu. Zapisz pacjenta przed zamknięciem strony.');
       }
     }
   }
@@ -1002,7 +1122,7 @@
       '<button type="button" data-patient-action="edit">Edytuj pacjenta</button>' +
       '<button type="button" data-patient-action="versions">Historia wersji</button></div></div></div>' +
       '<button type="button" class="gb-primary" data-home-encounter><span class="gb-action-copy" data-action-caption></span>' +
-      '<span class="gb-action-copy gb-action-reserve" aria-hidden="true" data-longest="Zapisz zmiany"></span></button></div></div>' +
+      '<span class="gb-action-copy gb-action-reserve" aria-hidden="true" data-longest="Zakończ wizytę"></span></button></div></div>' +
       '<div class="gb-person-line"><div class="gb-identity"><div class="gb-identity-title"><h1></h1><button type="button" data-close-patient aria-label="Zamknij kartę pacjenta" title="Zamknij kartę pacjenta">' +
       '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 6 12 12M18 6 6 18"/></svg><span>Zamknij kartę pacjenta</span></button></div><div class="gb-visit-summary"><span class="gb-identity-meta" hidden></span>' +
       '<div class="gb-visit-context" hidden><span class="gb-visit-source"><span data-state-label></span> <time></time></span>' +
@@ -1155,6 +1275,7 @@
     getVisibleFormContext, captureVisitReturn,
     isRapidIntake, hasRapidDraft, leaveRapidIntake, saveRapid, rapidDiagnosis, captureRapidClear,
     capturePatientScreen, capturePatientClose, requestPatientClose, attachDirectoryReturn,
+    openStandaloneVisitInDocpro, restoreDocproSource, takeDocproDeparture,
     showStart, showAnalysis, selectPatient, openPatient, prepareLabEntry, visitMeasurementsReadOnly, openVisitHistory, openOverview: (key = 'antro') => showOverview(key),
     openReminders: () => screen !== 'start' && showOverview('reminders'),
     captureVisitBinding: patientId => screen !== 'start' && target === patientId && owns(patientId)

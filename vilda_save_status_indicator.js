@@ -142,6 +142,29 @@ function decisionOwnSaveAutomaticPalReference(value,owner,reference,rawReference
     return JSON.stringify(te(copy));
   }catch{return reference}
 }
+// Generic calculator preferences have never belonged to the stored status
+// fingerprint. In an open encounter compare the actual documentable choices
+// to the exact vault revision, including on reload of an older tab. An
+// untouched select and the native default mean the same thing on partial pages.
+function withVisitBisphos(fingerprint, selection){
+  if(!fingerprint||!selection)return fingerprint;
+  const choices={};
+  if(selection.indication&&selection.indication!=="oi")choices.indication=selection.indication;
+  if(selection.drug)choices.drug=selection.drug;
+  if(selection.doseNumber&&selection.doseNumber!=="first")choices.doseNumber=selection.doseNumber;
+  if(!Object.keys(choices).length)return fingerprint;
+  const value=JSON.parse(fingerprint);
+  if(!value.core)return fingerprint;
+  value.core.bisphos=choices;
+  return JSON.stringify(te(value));
+}
+function visitBisphosBaseline(visit){
+  if(!visit?.patientId||!visit.visitId)return undefined;
+  try{
+    const encounter=n.VildaHomeEncounter||n.parent?.VildaShell?.captureHomeVisitWriter?.(n)?.encounter;
+    return encounter?.getVisitBisphosBaseline?.(visit.patientId,visit.visitId);
+  }catch{return undefined}
+}
 function readCurrentDecision(afterSave){
   var owner,generation=statusGeneration,state=i.HIDDEN,reference=null,fingerprint=null,ready=false,readAt=Date.now();
   try{
@@ -162,6 +185,11 @@ function readCurrentDecision(afterSave){
       reference=decisionOwnSaveReference(value,owner,reference,api);
       reference=decisionOwnSaveAutomaticPalReference(value,owner,reference,rawReference,api);
       fingerprint=decisionFingerprint(value);
+      const bisphos=visitBisphosBaseline(value.visit);
+      if(bisphos!==undefined){
+        reference=withVisitBisphos(reference,bisphos);
+        fingerprint=withVisitBisphos(fingerprint,value.bisphos);
+      }
       state=reference!==null?(fingerprint===reference?i.SAVED:i.DIRTY):(decisionHasData(value)?i.NEW_PATIENT:i.HIDDEN);
       ready=sameDecisionOwner(owner,decisionOwner())&&generation===statusGeneration&&decisionReady(owner,afterSave);
     }

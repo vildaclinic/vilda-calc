@@ -471,7 +471,7 @@ test('Gabinet: niedozwolony wzrost pozostaje do poprawy, a po zatwierdzeniu rzec
   await expect(dialog).toBeHidden();
   const patient = () => page.evaluate(id => window.VildaVault.getPatient(id), id);
   const before = await patient();
-  await page.locator('#vhomeGabinetHeader').getByRole('button', { name: 'Zapisz zmiany', exact: true }).click();
+  await page.locator('#vhomeGabinetHeader').getByRole('button', { name: 'Zakończ wizytę', exact: true }).click();
   await expect.poll(async () => (await patient()).snapshots[0].rev, { timeout: 30000 }).toBe(before.snapshots[0].rev + 1);
   const { snapshots } = await patient();
   expect(snapshots).toHaveLength(1);

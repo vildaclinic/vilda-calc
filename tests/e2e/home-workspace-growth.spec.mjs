@@ -144,7 +144,7 @@ test('home growth: explicit volume-only apply preserves Tanner and history, surv
   expect(restoredForm.user.pubertyAssessment).toEqual(before.payload.user.pubertyAssessment);
   expect(restoredForm.advanced.testicularVolume).toBe('gt6');
   const header = restored.locator('#vhomeGabinetHeader');
-  await header.getByRole('button', { name: 'Zapisz zmiany', exact: true }).click();
+  await header.getByRole('button', { name: 'Zakończ wizytę', exact: true }).click();
   // The native save reopens the committed visit in browse mode. A vault read
   // racing that transition can still see the preceding revision.
   await expect(header.getByRole('button', { name: 'Nowa wizyta', exact: true })).toBeEnabled({ timeout: 30_000 });

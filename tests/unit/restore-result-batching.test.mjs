@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
+import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
 function load(win = {}, files = ['vilda_html.js']) {
   const context = vm.createContext({ ...win, window: win, globalThis: win, document: win.document });
@@ -142,10 +143,10 @@ function growthFixture() {
     elements.set(id, node);
     return node;
   }
-  const doc = {
-    readyState: 'loading', addEventListener() {}, querySelector() { return null; },
+  const doc = Object.assign(new EventTarget(), {
+    readyState: 'loading', querySelector() { return null; },
     querySelectorAll() { return []; }, getElementById(id) { return elements.get(id) || null; },
-  };
+  });
   for (const [id, value] of Object.entries({ age: '13', ageMonths: '0', height: '159', weight: '47', sex: 'M', name: 'FIKCYJNY TEST' })) element(id, value);
   element('advResults'); element('basicGrowthResults');
   const win = { document: doc, vildaOnReady() {}, getAgeDecimal() { return Number(elements.get('age').value); } };
@@ -154,6 +155,56 @@ function growthFixture() {
 }
 
 describe('Production growth modules retain synchronous models and last result presentation', () => {
+  it('renders the deferred trajectory once for the current patient and reference population', () => {
+    const { win, elements } = growthFixture();
+    const results = elements.get('advResults');
+    const first = { patientId: 'fictional-a', status: 'ready', population: 'OGOLNA' };
+    const second = { patientId: 'fictional-b', status: 'ready', population: 'DS' };
+    const announce = detail => win.document.dispatchEvent(new CustomEvent('vilda:ds-source-state', { detail }));
+    let source = { ...first, status: 'pending' };
+    win.__VILDA_HOME_GABINET_PREVIEW__ = win.__VILDA_HOME_WORKSPACE_PREVIEW__ = true;
+    win.VildaDsSource = { getState: () => source };
+    win.bmiSource = 'OLAF';
+    // Fixed reference points isolate the population choice and native card rendering.
+    win.advHistoryResolveMetric = (_key, _value, _sex, _age, selected) =>
+      ({ result: { percentile: 50, sd: 0 }, source: selected });
+    loadBrowserScript('vilda_tempo_wzrastania.js', win);
+    loadBrowserScript('vilda_trajectory_analysis.js', win);
+    let calls = 0;
+    win.calculateGrowthAdvanced = () => {
+      calls++;
+      win.VildaAdvancedGrowth.calculateGrowthAdvanced({
+        document: win.document, getAgeDecimal: win.getAgeDecimal,
+        collectAdvancedMeasurements: () => [{ ageMonths: 144, ageYears: 12, height: 152, weight: 43 }],
+      });
+    };
+
+    win.calculateGrowthAdvanced();
+    expect(results.innerHTML).not.toContain('class="vtap"');
+    source = { ...second, status: 'pending' };
+    announce(first); // The old owner's delayed notification arrives after the change.
+    expect(calls).toBe(1);
+    win.calculateGrowthAdvanced();
+    announce(first);
+    announce(second); // The event alone cannot confirm a still-pending live source.
+    expect(calls).toBe(2);
+    expect(results.innerHTML).not.toContain('class="vtap"');
+
+    source = second;
+    announce(second);
+    expect(results.innerHTML).toContain('&quot;source&quot;:&quot;DS&quot;');
+    announce(second);
+    expect(calls).toBe(3);
+    source = { ...first, status: 'pending' };
+    win.calculateGrowthAdvanced();
+    expect(results.innerHTML).not.toContain('class="vtap"');
+    source = first;
+    announce(first);
+    expect(results.innerHTML).toContain('&quot;source&quot;:&quot;OLAF&quot;');
+    announce(first);
+    expect(calls).toBe(5);
+  });
+
   for (const kind of ['basic', 'advanced']) {
     function calculate(fixture) {
       if (kind === 'basic') fixture.win.calculateBasicGrowth();

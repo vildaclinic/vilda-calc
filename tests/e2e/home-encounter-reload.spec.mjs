@@ -29,7 +29,7 @@ test('F5 preserves the working measurements, visit and writable revision for a n
       await header.getByRole('button', { name: 'Opcje', exact: true }).click();
       await header.getByRole('button', { name: /^Edytuj wizytę z / }).click();
     }
-    await expect.poll(state).toMatchObject({ mode, busy: false });
+    await expect.poll(state, { timeout: 30_000 }).toMatchObject({ mode, busy: false });
     const opened = await state();
     if (mode === 'new') workingId = opened.visitId;
     else expect(opened.visitId).toBe(workingId);
@@ -39,14 +39,14 @@ test('F5 preserves the working measurements, visit and writable revision for a n
     await page.locator('#weight').blur();
     await page.reload();
     await readyForPatient(page);
-    await expect.poll(state).toMatchObject({ mode, busy: false, visitId: workingId,
+    await expect.poll(state, { timeout: 30_000 }).toMatchObject({ mode, busy: false, visitId: workingId,
       snapshotId: opened.snapshotId, revision: opened.revision });
     await expect(page.locator('#weight')).toHaveValue(String(kg));
-    const save = header.getByRole('button', { name: mode === 'edit' ? 'Zapisz zmiany' : 'Zapisz wizytę', exact: true });
-    await expect(save).toBeEnabled();
-    await save.click();
+    const finish = header.getByRole('button', { name: 'Zakończ wizytę', exact: true });
+    await expect(finish).toBeEnabled();
+    await finish.click();
     await expect.poll(async () => (await rows()).find(row => row.visitId === workingId)?.payload.user.weight).toBe(kg);
-    await expect.poll(state).toMatchObject({ mode: 'browse', busy: false });
+    await expect.poll(state, { timeout: 30_000 }).toMatchObject({ mode: 'browse', busy: false });
     const visits = await rows();
     expect(visits).toHaveLength(archived.length + 1);
     expect(visits.find(row => row.visitId === archived[0].visitId)).toEqual(archived[0]);

@@ -259,7 +259,9 @@ describe('podgląd siatki „Podsumowania wyników” — pomiary z dziennika ob
 describe('źródła łatek w artefaktach zminifikowanych (temat D)', () => {
   const plik = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
   it('karta zaawansowana, porównanie i PDF wołają dziennik strony jawnie', () => {
-    expect(plik('vilda_advanced_growth.js')).toContain('TJ9=window.VildaTrajectoryAnalysis.analyze({dziennikStrony:!0,measurements:or,');
+    const karta = plik('vilda_advanced_growth.js');
+    expect(karta).toContain('TJ9=analyzeCardTrajectory({dziennikStrony:!0,measurements:or,');
+    expect(karta).toMatch(/function analyzeCardTrajectory\(input\)\s*\{\s*const trajectory = i\.VildaTrajectoryAnalysis\.analyze\(input\)/);
     const karty = plik('vilda_summary_cards.js');
     expect(karty).toContain('<span id="porownaniePacjent" class="porownanie-chip porownanie-chip--pacjent" hidden></span>');
     expect(karty).toContain('Dz.pomiaryOdcinka([{ageMonths:t.ageMonths,weight:t.weightKg},{ageMonths:A*12,weight:s}],t.ageMonths,A*12)');

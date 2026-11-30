@@ -103,7 +103,7 @@ test('własne produkty zachowują dane z etykiety po zastosowaniu i odtworzeniu 
   const visit = await frame.evaluate(id => VildaHomeEncounter.state(id), fixture.ids.a);
   expect(visit).toMatchObject({ mode: 'edit', visitId: expect.any(String), snapshotId: expect.any(String), revision: expect.any(Number) });
   const header = frame.locator('#vhomeGabinetHeader');
-  await header.getByRole('button', { name: 'Zapisz zmiany', exact: true }).click();
+  await header.getByRole('button', { name: 'Zakończ wizytę', exact: true }).click();
   await expect(header.getByRole('button', { name: 'Nowa wizyta', exact: true })).toBeEnabled({ timeout: 30_000 });
   const record = await frame.evaluate(id => VildaVault.getPatient(id), fixture.ids.a);
   const saved = record.snapshots.find(snapshot => snapshot.snapshotId === visit.snapshotId);

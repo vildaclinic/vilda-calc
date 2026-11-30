@@ -131,7 +131,7 @@ const zapis = (page, id) => page.evaluate(async (patientId) => {
 
 async function zapiszWizyte(page, id, wiekMies) {
   const przed = await zapis(page, id);
-  await page.locator('#vhomeGabinetHeader').getByRole('button', { name: 'Zapisz wizytę', exact: true }).click();
+  await page.locator('#vhomeGabinetHeader').getByRole('button', { name: 'Zakończ wizytę', exact: true }).click();
   await expect.poll(async () => {
     const po = await zapis(page, id);
     const u = po.payload.user;

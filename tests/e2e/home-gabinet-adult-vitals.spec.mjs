@@ -49,12 +49,13 @@ test('adult analysis projects the native pressure and pulse and opens the same m
   const visits = () => frame.evaluate(id => window.VildaVault.getPatientVisits(id), patientId);
   const original = await visits();
   expect(original).toHaveLength(1);
-  const save = header.getByRole('button', {name:'Zapisz wizytę', exact:true});
+  const finish = header.getByRole('button', {name:'Zakończ wizytę', exact:true});
   const startVisit = header.getByRole('button', {name:'Nowa wizyta', exact:true});
   async function verifyEmptyVisit() {
-    await expect(save).toBeDisabled();
-    await expect(save).toHaveAttribute('title', 'Uzupełnij dane nowej wizyty przed zapisem.');
+    await expect(finish).toBeDisabled();
+    await expect(finish).toHaveAttribute('title', 'Uzupełnij dane nowej wizyty przed zapisem.');
     expect(await frame.evaluate(id => window.VildaHomeEncounter.save(id), patientId)).toBe(false);
+    expect(await frame.evaluate(id => window.VildaHomeEncounter.finish(id), patientId)).toBe(false);
   }
   await openVisitAnalysis(frame, 'new');
   await verifyEmptyVisit();
@@ -76,8 +77,8 @@ test('adult analysis projects the native pressure and pulse and opens the same m
   await pulse.fill('78');
   await dialog.locator('.vhome-dialog-apply').click();
   await expect(card).toContainText('78 ud./min');
-  await expect(save).toBeEnabled();
-  await save.click();
+  await expect(finish).toBeEnabled();
+  await finish.click();
   await expect(startVisit).toBeEnabled({timeout:15_000});
   const saved = await visits();
   expect(saved).toHaveLength(2);
@@ -104,8 +105,8 @@ test('adult analysis projects the native pressure and pulse and opens the same m
   await dialog.locator('.vhome-dialog-apply').click();
   await expect(card).toContainText('122/78');
   const pressureId = await frame.evaluate(id => window.VildaHomeEncounter.state(id).visitId, patientId);
-  await expect(save).toBeEnabled();
-  await save.click();
+  await expect(finish).toBeEnabled();
+  await finish.click();
   await expect(startVisit).toBeEnabled({timeout:15_000});
   const final = await visits();
   expect(final).toHaveLength(3);

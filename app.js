@@ -302,12 +302,13 @@ function vildaFinishIntakeRestoreCalculation(token,failed){
 }
 function vildaIntakeRestoreCalculationCommitted(basis){
   const state=vildaIntakeRestoreCalculation,run=vildaIntakeRunningCalculation;
-  if(!state)return;
+  if(!state&&!run)return;
   const current=vildaReadIntakeUserResetBasis();
   // Both may be unavailable during the same locked bootstrap. This signal
   // releases no account authority; Save still checks its own current owner.
   if(!(basis===null&&current===null)&&!vildaSameIntakeUserResetBasis(basis,current))return;
-  if(run&&run.token===state.token&&run.job===state.job){run.committed=true;return}
+  if(run&&(state?run.token===state.token&&run.job===state.job:!run.token)){run.committed=true;return}
+  if(!state)return;
   // A direct, successful native recalculation can recover a previous failure.
   if(state.failed&&!state.arming&&!vildaIntakeCalculationJob)vildaCancelIntakeRestoreCalculation();
 }
@@ -327,6 +328,23 @@ function vildaRunIntakeCalculationJob(job){
       else{current.failed=true;vildaNotifyIntakeRestoreReadiness()}
     }
   }
+  return run.committed;
+}
+function vildaFlushPendingIntakeForVisit(){
+  const job=vildaIntakeCalculationJob,timer=intakeTimer;
+  if(!vildaHasIntakeCalculationDom())return true;
+  if(vildaIntakeRestoreCalculation||vildaIntakeRunningCalculation)return false;
+  if(!job)return true;
+  // The timer still belongs to this job. On success it can be cancelled;
+  // on failure leave the original queued calculation available for retry.
+  let committed=false;
+  try{committed=vildaRunIntakeCalculationJob(job)}
+  catch(error){globalThis.vildaLogSwallowedCatch?.("app.js",error,{feature:"visit-intake-calculation"})}
+  finally{
+    if(committed)clearTimeout(timer);
+    else if(!vildaIntakeCalculationJob){vildaIntakeCalculationJob=job;intakeTimer=timer}
+  }
+  return committed&&!vildaIntakeCalculationJob;
 }
 function debouncedIntakeCalc(){
   clearTimeout(intakeTimer);
@@ -398,13 +416,26 @@ function wireAutosyncIntakeWithUserData(){
     // Suppressed restore events still move the observed input basis forward.
     vildaIntakeUserResetBasis=current;
     if(shouldSuspendIntakeUserReset()||unchanged)return;
-    // A registered new consultation carries the patient's previous observations.
-    // The existing input handler updates its current row and recalculates it.
+    // A registered consultation keeps its own history while the current row changes.
     if((event?.target?.id==="weight"||event?.target?.id==="height")&&current?.patientId&&current.unlocked&&previous){
       const visit=window.VildaHomeEncounter?.state(current.patientId);
-      if(visit?.mode==="new"&&visit.sourceSnapshotId&&
+      const sourceVisit=window.VildaVisitContext?.capture?.(null,{patientId:current.patientId,readOnly:true});
+      const sameCorrection=visit?.mode==="edit"&&visit.snapshotId&&visit.snapshotId===visit.sourceSnapshotId&&
+        sourceVisit?.patientId===current.patientId&&sourceVisit.visitId===visit.visitId;
+      if((visit?.mode==="new"||sameCorrection)&&visit.sourceSnapshotId&&
         vildaSameIntakeUserResetBasis({...previous,values:previous.values.slice(0,3)},
-          {...current,values:current.values.slice(0,3)}))return;
+          {...current,values:current.values.slice(0,3)})){
+        // Keep the dated input rows in their form; their computed projection
+        // and the visible estimate belong to the previous height and weight.
+        clearEstimatedIntakeWindowState();
+        const result=document.getElementById("intakeResults");
+        if(result){
+          vildaAppClearHtml(result);
+          clearIntakeResultsAlertState("intakeResults");
+          debouncedIntakeCalc();
+        }
+        return;
+      }
     }
     resetIntakeCard(event);
   };

@@ -348,7 +348,7 @@ currentTest('Gabinet zapisuje uzgodniony cel tylko w wybranej wizycie i odtwarza
   await dialog.getByRole('button', {name:/^(Zastosuj założenia|Zastosuj dane)$/}).click();
   await expect(page.locator('#customGoalKg')).toHaveValue('62');
   await dialog.locator('.vhome-dialog-close').click();
-  await page.locator('#vhomeGabinetHeader').getByRole('button', {name:'Zapisz zmiany', exact:true}).click();
+  await page.locator('#vhomeGabinetHeader').getByRole('button', {name:'Zakończ wizytę', exact:true}).click();
   await expect.poll(async () => (await patientRecord(page, patientId)).snapshots.map(row => ({
     patient:row.payload.visit?.patientId, visit:row.payload.visit?.visitId, snapshot:row.snapshotId,
     revision:row.rev, goal:row.payload.plan?.customGoalKg,

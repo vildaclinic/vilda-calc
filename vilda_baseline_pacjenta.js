@@ -366,21 +366,28 @@
     return pola.slice();
   }
 
-  function trwaObslugaWizyty(patientId) {
-    if (w.__VILDA_HOME_GABINET_PREVIEW__ !== true || !w.VildaHomeEncounter) return false;
-    var wizyta = w.VildaHomeEncounter.state(patientId);
-    return wizyta.mode === 'edit' || wizyta.busy;
+  function trwaObslugaWizyty(patientId, snapshotId) {
+    if (w.__VILDA_HOME_GABINET_PREVIEW__ !== true) return false;
+    var encounter = w.VildaHomeEncounter;
+    if (!encounter && w.frameElement?.title === 'DocPro') encounter = w.parent?.VildaShell?.captureHomeVisitWriter?.(w)?.encounter;
+    var wizyta = encounter?.state(patientId);
+    // Start i DocPro zapisują konkretną wizytę. Najnowsza w kartotece może
+    // pochodzić z innego dnia lub z innej konsultacji tego samego dnia.
+    return !!(wizyta && (wizyta.busy || wizyta.mode === 'edit' || wizyta.mode === 'new' ||
+      snapshotId && wizyta.snapshotId && wizyta.snapshotId !== snapshotId));
   }
 
   function odswiezZGlowy(patientId, info) {
     var v = w.VildaVault;
-    // Zapis korekty i otwarcie kolejnej wizyty same ustalają własną bazę.
+    // Sejf potwierdził zapis konkretnej rewizji. Jego producent publikuje
+    // utrwaloną treść tej wizyty także wtedy, gdy to starszy zapis kartoteki.
+    if (info?.isUpdate && Number.isInteger(info.visitRevision)) return Promise.resolve(false);
     if (!v || typeof v.getPatient !== 'function' || !patientId || trwaObslugaWizyty(patientId)) return Promise.resolve(false);
     return Promise.resolve(v.getPatient(patientId)).then(function (rec) {
       var snap = rec && Array.isArray(rec.snapshots) && rec.snapshots.length ? rec.snapshots[0] : null;
       var payload = snap && snap.payload;
       if (!payload || typeof payload !== 'object') return false;
-      if (biezacyPacjent() !== patientId || trwaObslugaWizyty(patientId)) return false;
+      if (biezacyPacjent() !== patientId || trwaObslugaWizyty(patientId, snap.snapshotId)) return false;
 
       var stara = w.lastLoadedData;
       var tenSam = formularzOpisujeTegoPacjenta(stara);

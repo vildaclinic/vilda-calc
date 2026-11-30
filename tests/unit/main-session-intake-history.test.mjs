@@ -54,8 +54,12 @@ function harness({ intakeDom = true } = {}) {
     intakeHistory: [{ ...STALE }],
   };
   for (const file of ['vilda_estimated_intake_runtime.js', 'vilda_data_import_export.js']) {
+    // Keep the archive matcher private in production while exercising it with
+    // the same normalizers and helpers that its DocPro caller uses.
+    const source = fs.readFileSync(file, 'utf8').replace('function archivedIntakeObservations(',
+      'window.archivedIntakeObservations = archivedIntakeObservations; function archivedIntakeObservations(');
     new Function('window', 'globalThis', 'setTimeout', 'clearTimeout',
-      fs.readFileSync(file, 'utf8'))(win, win, win.setTimeout, win.clearTimeout);
+      source)(win, win, win.setTimeout, win.clearTimeout);
   }
   const api = win.VildaDataImportExport;
   let intermediateCalculations = 0;
@@ -85,6 +89,32 @@ function harness({ intakeDom = true } = {}) {
   }
   return { win, api, rows, rowOptions, restore };
 }
+
+describe('DocPro preserves the identity of retained manual intake measurements', () => {
+  const point = { ageMonths: 156, ageYears: 13, height: 157, weight: 45 };
+  const archived = { ...point, uid: 'fictional-manual', dateISO: '2026-03-25', snapshotId: 'fictional-origin' };
+
+  it('restores the whole archived observation only for a point still present in the working history', () => {
+    const { archivedIntakeObservations: merge } = harness().win;
+    const removed = { ...point, height: 150, uid: 'fictional-removed' };
+    const newPoint = { ...point, weight: 46 };
+    expect(merge([point, newPoint], [archived, removed], [point, newPoint])).toEqual([archived, newPoint]);
+    // A point added again at the same coordinates after deletion has no established archive identity.
+    expect(merge([point], [archived], [])).toEqual([point]);
+  });
+
+  it('keeps an explicit replacement from the working history at identical age, height and weight', () => {
+    const { archivedIntakeObservations: merge } = harness().win;
+    const replacement = { ...point, uid: 'fictional-replacement', dateISO: '2026-04-01' };
+    expect(merge([point], [archived], [replacement])).toEqual([replacement]);
+  });
+
+  it('declines an ambiguous match between separate archived observations with identical measurements', () => {
+    const { archivedIntakeObservations: merge } = harness().win;
+    const another = { ...point, uid: 'fictional-second', dateISO: '2026-04-01' };
+    expect(merge([point], [archived, another], [point])).toBeNull();
+  });
+});
 
 describe('Main-session intake history remains authoritative during restoration', () => {
   it.each([null, []])('explicit %j cannot harvest an older shared current measurement', history => {

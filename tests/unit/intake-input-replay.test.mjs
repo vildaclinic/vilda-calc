@@ -42,6 +42,7 @@ function harness() {
     VildaDataImportExport: { getApplyLoadedDataSequence: () => scope.sequence },
     vildaAppClearHtml: el => { el.html = ''; },
     clearIntakeResultsAlertState: vi.fn(),
+    debouncedIntakeCalc: vi.fn(),
     vildaCancelIntakeRestoreCalculation: vi.fn(),
     vildaIntakeRestoreCalculationCommitted: vi.fn(),
     vildaLogSwallowedCatch: vi.fn(),
@@ -104,6 +105,21 @@ describe('estimated intake: replay is not a patient edit', () => {
     h.event(id, 'change');
     expect(h.state()).toEqual(recalculated);
   });
+
+  it.each(['current', 'other patient', 'other visit', 'other source snapshot'])(
+    'retains intake rows for a weight correction only in its bound visit: %s', kind => {
+      const h = harness(), before = h.state();
+      h.win.VildaHomeEncounter = {state: () => ({mode: 'edit', visitId: 'visit-A',
+        snapshotId: 'record-A', sourceSnapshotId: kind === 'other source snapshot' ? 'record-B' : 'record-A'})};
+      h.win.VildaVisitContext = {capture: () => ({
+        patientId: kind === 'other patient' ? 'fictional-other' : h.scope.patientId,
+        visitId: kind === 'other visit' ? 'visit-B' : 'visit-A',
+      })};
+      h.event('weight', 'input', '43');
+      expect(h.state()).toEqual({ history: null, kcal: null, rows: kind === 'current' ? before.rows : '', result: '' });
+      expect(h.win.debouncedIntakeCalc).toHaveBeenCalledTimes(kind === 'current' ? 1 : 0);
+    },
+  );
 
   it('treats equivalent accepted numeric formatting as unchanged, without accepting invalid prefixes', () => {
     const h = harness(), before = h.state();

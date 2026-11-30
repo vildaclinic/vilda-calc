@@ -24,7 +24,7 @@ async function editVisit(frame, visitId) {
   await history.locator(`.vhs-list button[data-visit-id="${visitId}"]`).click();
   const detail = frame.locator('#vhomeVisitDetail');
   await detail.getByRole('button', { name: 'Edytuj wizytę', exact: true }).click();
-  await expect(header.getByRole('button', { name: 'Zapisz zmiany', exact: true })).toBeEnabled({ timeout: 15_000 });
+  await expect(header.getByRole('button', { name: 'Zakończ wizytę', exact: true })).toBeEnabled({ timeout: 15_000 });
 }
 
 async function openTrashConfirmation(frame) {
@@ -180,9 +180,9 @@ test('trashing the sole visit leaves the patient available for a new consultatio
   await expect(frame.locator('#height')).toHaveValue('');
   await expect(frame.locator('#vhomeVisitComparison [data-comparison-metric]')).toHaveCount(0);
   await start.click();
-  const save = header.getByRole('button', { name: 'Zapisz wizytę', exact: true });
-  await expect(save).toHaveAttribute('title', 'Uzupełnij dane nowej wizyty przed zapisem.');
-  await expect(save).toBeDisabled();
+  const finish = header.getByRole('button', { name: 'Zakończ wizytę', exact: true });
+  await expect(finish).toHaveAttribute('title', 'Uzupełnij dane nowej wizyty przed zapisem.');
+  await expect(finish).toBeDisabled();
   const draftId = await frame.evaluate(id => window.VildaHomeEncounter.state(id).visitId, ids.b);
   expect(draftId).toBeTruthy();
   expect(draftId).not.toBe(all[0].id);
@@ -202,8 +202,8 @@ test('trashing the sole visit leaves the patient available for a new consultatio
   await expectNoTrashAction(header);
   await analysis.click();
   await frame.locator('#height').fill('151');
-  await expect(save).toBeEnabled();
-  await save.click();
+  await expect(finish).toBeEnabled();
+  await finish.click();
   await expect(start).toBeEnabled({ timeout: 15_000 });
   const fresh = await activeVisits(frame, ids.b);
   expect(fresh).toHaveLength(1);

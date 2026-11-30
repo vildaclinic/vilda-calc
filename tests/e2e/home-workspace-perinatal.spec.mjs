@@ -174,7 +174,7 @@ test('home perinatal: explicit save survives F5, reaches native DocPro and prese
   await page.reload({ waitUntil: 'load' }); const main = await shellFrame(page); await readyForPatient(main);
   await expect.poll(() => main.evaluate(() => window.vildaBirthData)).toEqual(expected);
   await showRestoredAnalysis(main);
-  await main.locator('#vhomeGabinetHeader').getByRole('button', {name: 'Zapisz zmiany', exact: true}).click();
+  await main.locator('#vhomeGabinetHeader').getByRole('button', {name: 'Zakończ wizytę', exact: true}).click();
   await expect.poll(() => main.evaluate(patient => window.VildaVault.getPatient(patient).then(value => value.snapshots[0].payload.birth), id)).toEqual(expected);
   await page.evaluate(() => window.VildaShell.navigate('docpro'));
   const docpro = await shellFrame(page, 'DocPro'); await readyForPatient(docpro);

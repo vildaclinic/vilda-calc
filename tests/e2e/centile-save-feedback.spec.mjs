@@ -1,5 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { createFictionalVault, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { emulatePhone, expectLandscape } from '../support/telefon-poziomo.mjs';
 
 // Rzeczywisty zapis fikcyjnego pacjenta; nie zastępujemy adaptera ani rysowania
@@ -14,11 +15,13 @@ const CARD = '.vilda-centile-live-card';
 async function openMeasurement(page, { shell = false, route = 'start', source = 'OLAF' } = {}, previousFixture) {
   const fixture = previousFixture || await createFictionalVault(page, { shell, pro: route === 'docpro' });
   if (previousFixture) {
-    // Saving closes the authenticated DocPro encounter. Start each subsequent
-    // submission from a new editable visit of this same saved patient.
-    await page.evaluate(() => window.VildaShell.navigate('start'));
+    // Start each monitored submission on a new visit of the same patient.
+    const docpro = await shellFrame(page, 'DocPro');
+    await docpro.getByRole('button', { name: 'Zakończ wizytę', exact: true }).click();
     await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
-    await loadPatient(fixture.frame, fixture.ids.a, 'new');
+    await expect.poll(() => fixture.frame.evaluate(id => window.VildaHomeEncounter.state(id), fixture.ids.a),
+      { timeout: 30_000 }).toMatchObject({ mode: 'browse', busy: false });
+    await openVisitAnalysis(fixture.frame, 'new');
   }
   let owner = fixture.frame;
   if (route === 'docpro') {
@@ -151,9 +154,10 @@ for (const scenario of [
   { shell: true, route: 'docpro', source: 'OLAF' },
 ]) {
   test(`${scenario.shell ? 'SPA' : 'samodzielnie'} ${scenario.route}: dwa zapisy bez mignięcia Przypomnień i zmiany siatki`, async ({ page }) => {
+    const docproVisit = scenario.shell && scenario.route === 'docpro';
+    if (docproVisit) test.setTimeout(240_000); // Three visits, including two confirmed returns to the chart.
     await page.setViewportSize({ width: 1440, height: 1000 });
     let { owner, ids, fixture } = await openMeasurement(page, scenario);
-    const docproVisit = scenario.shell && scenario.route === 'docpro';
     for (let count = 1; count <= 2; count++) {
       if (count === 2 && docproVisit) ({owner} = await openMeasurement(page, scenario, fixture));
       await readyPanel(owner, ids.a, scenario.source);
