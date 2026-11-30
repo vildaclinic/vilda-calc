@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { createFictionalVault, fictionalPatient, loadPatient, shellFrame, readyForPatient } from '../support/centile-live-fixture.mjs';
 import { prepareGabinet, choosePatient, showRestoredAnalysis, startAnonymousMeasurement } from '../support/gabinet-patient-fixture.mjs';
 import { openMenuPatient, visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
+import { openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' } });
 test.setTimeout(240_000);
@@ -45,17 +46,20 @@ test('home perinatal: Gabinet browse is read-only in Start and DocPro, and a new
   const payload = { ...fictionalPatient({ firstName: 'Perinatalny' }), perinatal: PERINATAL,
     birth: { sourceChoice: 'niklasson', sourceKeys: ['niklasson'], sex: 'male', weeks: '34', days: '2',
       weight: '1650', length: '41', head: '29', hasComputed: false } };
-  const id = await frame.evaluate(async value => {
+  const {id, storedVisitId} = await frame.evaluate(async value => {
     const id = crypto.randomUUID();
     value.visit = VildaVisitContext.create({ patientId: id, clinicalDateISO: '2026-06-17' });
     await VildaVault.savePatient(value, { patientId: id, dedup: false });
-    return id;
+    return {id, storedVisitId: value.visit.visitId};
   }, payload);
   await readyForPatient(frame);
   await choosePatient(frame, 'Perinatalny');
   let header = frame.locator('#vhomeGabinetHeader');
   await header.getByRole('tab', { name: 'Analiza', exact: true }).click();
-  await expect.poll(() => frame.evaluate(id => VildaHomeEncounter.state(id).mode, id)).toBe('browse');
+  const encounter = () => frame.evaluate(id => ({
+    ...VildaHomeEncounter.state(id), patientId: sessionStorage.getItem('vildaCurrentPatientId'),
+  }), id);
+  await expect.poll(encounter).toMatchObject({mode: 'browse', patientId: id, visitId: storedVisitId});
   const saved = () => frame.evaluate(id => VildaVault.getPatient(id).then(patient => patient.snapshots), id);
   const storedBefore = await saved();
   async function docpro() {
@@ -78,7 +82,7 @@ test('home perinatal: Gabinet browse is read-only in Start and DocPro, and a new
   header = frame.locator('#vhomeGabinetHeader');
   await expect(header.getByRole('tab', { name: 'Analiza', exact: true })).toBeVisible({ timeout: 15_000 });
   expect(await frame.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(id);
-  await expect.poll(() => frame.evaluate(id => VildaHomeEncounter.state(id).mode, id)).toBe('browse');
+  await expect.poll(encounter).toMatchObject({mode: 'browse', patientId: id, visitId: storedVisitId});
   await header.getByRole('tab', { name: 'Analiza', exact: true }).click();
   await expect(frame.locator('#vhomePerinatalButton')).toBeEnabled();
 
@@ -96,8 +100,11 @@ test('home perinatal: Gabinet browse is read-only in Start and DocPro, and a new
   expect(await snapshot(frame)).toEqual(before);
   expect(await saved()).toEqual(storedBefore);
 
-  await header.getByRole('button', { name: 'Nowa wizyta', exact: true }).click();
-  await expect.poll(() => frame.evaluate(id => VildaHomeEncounter.state(id).mode, id)).toBe('new');
+  await openVisitAnalysis(frame, 'new');
+  const started = await encounter();
+  expect(started).toMatchObject({mode: 'new', patientId: id, busy: false, snapshotId: null});
+  expect(started.visitId).toBeTruthy();
+  expect(started.visitId).not.toBe(storedVisitId);
   const editable = await show(frame);
   await expect(field(editable, 'weight')).toBeEditable();
   await expect(field(editable, 'weeks')).toBeEnabled();
@@ -117,6 +124,8 @@ test('home perinatal: Gabinet browse is read-only in Start and DocPro, and a new
   expect(await saved()).toEqual(storedBefore);
 
   const editableDocpro = await docpro();
+  expect(await editableDocpro.evaluate(id => VildaVisitContext.capture(null, {patientId: id, readOnly: true}), id))
+    .toMatchObject({patientId: id, visitId: started.visitId});
   await expect(editableDocpro.locator('#height')).toBeEditable();
   await expect(editableDocpro.locator('#weight')).toBeEditable();
   await expect(editableDocpro.locator('#sgaBirthWeight')).toHaveValue('1700');

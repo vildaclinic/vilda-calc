@@ -1098,7 +1098,21 @@ function Q(){if(typeof n.collectUserData!="function")return null;try{var e=n.col
   var user=value.user||{},name=value.name&&String(value.name).trim();
   return !!(name||user.weight||user.height||user.age!=null&&user.age!=="");
 }
-function _(){var e=n.VildaPersistence;try{if(e&&typeof e.readMainSession==="function"){var t=e.readMainSession();if(t&&(typeof n.hasMeaningfulMainSessionData==="function"?ae(t):statusSharedSessionHasPatient(t)))return!1}}catch{}if(typeof n.collectUserData!="function")return!0;try{var r=n.collectUserData({source:"save-status-indicator-empty-check"});if(!r)return!0;var a=r.name&&String(r.name).trim(),u=r.user||{},m=!!a,y=!!(u.weight||u.height||u.age!=null&&u.age!=="");return!(m||y)}catch{return!0}}function R(e){if(!e)return"";try{var t=new Date(e).getTime();if(!isFinite(t))return"";var r=Date.now()-t,a=Math.round(r/6e4);if(a<1)return"przed chwil\u0105";if(a<60)return a+" min temu";var u=Math.round(a/60);if(u<24)return u+" godz. temu";var m=Math.round(u/24);return m<7?m+(m===1?" dzie\u0144 temu":" dni temu"):new Date(e).toLocaleDateString("pl-PL")}catch{return""}}function H(e){if(e===i.SAVED){var t=["\u2713 Dane pacjenta zapisane"];return l&&t.push(R(l)),d&&t.push("Snapshot #"+d),t.join(" \xB7 ")}if(e===i.DIRTY){var r=["\u25CF Niezapisane zmiany"];if(S){var a=R(new Date(S).toISOString()).replace(" temu","");r.push("od "+a)}return r.push('Kliknij \u201EZapisz dane" w menu po lewej'),r.join(" \xB7 ")}return e===i.SAVING?"\u27F3 Zapisywanie snapshotu\u2026":e===i.ERROR?"\u26A0 B\u0142\u0105d ostatniego zapisu"+(h?": "+h:"")+" \u2014 kliknij Zapisz, by ponowi\u0107":e===i.NEW_PATIENT?'\uFF0B Nowy pacjent \u2014 kliknij \u201EZapisz dane", aby utworzy\u0107 kart\u0119 pacjenta':""}function c(e){if(e!==s){var t=s;s=e,e===i.DIRTY&&(S=Date.now()),e===i.SAVED&&(S=null),e===i.HIDDEN&&(S=null);try{n.console&&typeof n.console.debug=="function"&&n.console.debug("[vilda-save-status] "+t+" \u2192 "+e)}catch{}}g()}function B(){
+function _(){var e=n.VildaPersistence;try{if(e&&typeof e.readMainSession==="function"){var t=e.readMainSession();if(t&&(typeof n.hasMeaningfulMainSessionData==="function"?ae(t):statusSharedSessionHasPatient(t)))return!1}}catch{}if(typeof n.collectUserData!="function")return!0;try{var r=n.collectUserData({source:"save-status-indicator-empty-check"});if(!r)return!0;var a=r.name&&String(r.name).trim(),u=r.user||{},m=!!a,y=!!(u.weight||u.height||u.age!=null&&u.age!=="");return!(m||y)}catch{return!0}}function R(e){if(!e)return"";try{var t=new Date(e).getTime();if(!isFinite(t))return"";var r=Date.now()-t,a=Math.round(r/6e4);if(a<1)return"przed chwil\u0105";if(a<60)return a+" min temu";var u=Math.round(a/60);if(u<24)return u+" godz. temu";var m=Math.round(u/24);return m<7?m+(m===1?" dzie\u0144 temu":" dni temu"):new Date(e).toLocaleDateString("pl-PL")}catch{return""}}function H(state){
+  if(state===i.SAVED){
+    var patient=statusPatientId(),visit=patient&&n.VildaHomeEncounter?.state?.(patient);
+    if(visit?.mode==="new"&&!visit.snapshotId)return "Szkic wizyty czeka na pierwszy zapis w historii.";
+    if(!patient||!l&&!visit?.snapshotId)return "Bez nowych zmian";
+    var sessionOnly=n.VildaVault?.isCloudOnlyMode?.()||n.VildaVault?.isEphemeralMode?.();
+    var known=typeof n.VildaVault?.isCloudOnlyMode==="function"&&typeof n.VildaVault?.isEphemeralMode==="function";
+    return "Dane pacjenta zapisane"+(sessionOnly?" w tej sesji":known?" na urządzeniu":"")+(l?" · "+R(l):"");
+  }
+  if(state===i.DIRTY)return "Niezapisane zmiany. Zapisz bieżące dane pacjenta.";
+  if(state===i.SAVING)return "Trwa zapisywanie danych pacjenta.";
+  if(state===i.ERROR)return h||"Nie udało się potwierdzić zapisu danych pacjenta.";
+  if(state===i.NEW_PATIENT)return "Nowy pacjent. Zapisz dane, aby utworzyć kartotekę.";
+  return "";
+}function c(e){if(e!==s){var t=s;s=e,e===i.DIRTY&&(S=Date.now()),e===i.SAVED&&(S=null),e===i.HIDDEN&&(S=null);try{n.console&&typeof n.console.debug=="function"&&n.console.debug("[vilda-save-status] "+t+" \u2192 "+e)}catch{}}g()}function B(){
   if(statusReadOnly){reconcileFromSharedReference();return}
   if(s===i.SAVING||!isReadyForSharedReference())return;
   // Lokalny stan hidden nie świadczy o braku zapisu: późna ramka może już

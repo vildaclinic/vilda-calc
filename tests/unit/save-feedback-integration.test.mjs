@@ -126,6 +126,27 @@ beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date('2026-10-24T12:
 afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); });
 
 describe('main save feeds the approved overlay without changing its public return contract', () => {
+  it.each(['guest', 'locked', 'other patient'])('reports the actual refusal when the form is behind another view (%s)', state => {
+    const env = environment();
+    env.win.__VILDA_HOME_GABINET_PREVIEW__ = true;
+    env.win.VildaHomeGabinet = {isAvailable: () => true, getVisibleFormContext: () => 'separate'};
+    if (state === 'guest') env.win.VildaGuestMode = true;
+    if (state === 'locked') env.invalidate('lock');
+    if (state === 'other patient') env.invalidate('patient');
+
+    const collectUserData = vi.fn();
+    expect(env.win.saveUserData({collectUserData})).toBeNull();
+    expect(collectUserData).not.toHaveBeenCalled();
+    expect(env.win.VildaVault.savePatient).not.toHaveBeenCalled();
+    if (state === 'other patient') {
+      expect(env.messages).toEqual([]);
+      expect(env.fallback).toEqual([expect.objectContaining({ton: 'uwaga', tekst: expect.stringContaining('Wróć do jej formularza')})]);
+    } else {
+      expect(env.fallback).toEqual([]);
+      expect(env.messages).toEqual([expect.objectContaining({ton: 'uwaga', tekst: 'Zaloguj się, aby zapisać dane pacjentów.'})]);
+    }
+  });
+
   it('validation still returns null synchronously, names the missing fields and focuses the first one', () => {
     const env = environment();
     env.setPayload({ name: 'Fikcyjny Integracyjny', user: { height: 136 } });

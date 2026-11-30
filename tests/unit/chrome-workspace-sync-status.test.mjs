@@ -4,14 +4,20 @@ import { describe, expect, it } from 'vitest';
 import { atrapaDokumentu } from '../support/atrapa-dom-lekka.mjs';
 const source = readFileSync(new URL('../../vilda_chrome.js', import.meta.url), 'utf8');
 const refresh = source.slice(source.indexOf('function Ch_refreshSync('), source.indexOf('function Ch_bindVault('));
-function render(state, { owner = true, offline = false } = {}) {
+const sameOwner = source.slice(source.indexOf('function Ch_sameOwner('), source.indexOf('function Ch_resetSearch('));
+function render(state, { owner = true, offline = false, channel = true, showDetail = false } = {}) {
   const doc = atrapaDokumentu(), button = doc.createElement('button'), menu = doc.createElement('button'), label = doc.createElement('span');
   doc.querySelectorAll = selector => doc.body.querySelectorAll(selector);
   button.id = 'vildaSyncBtn'; button.classList.add('is-enabled'); button.setAttribute('data-sync-state', 'idle');
   menu.setAttribute('data-menu-sync', ''); label.setAttribute('data-menu-sync-label', ''); menu.appendChild(label); doc.body.appendChild(button); doc.body.appendChild(menu);
-  vm.runInNewContext(refresh + '\nCh_refreshSync();', { o: doc, r: { navigator: { onLine: !offline } },
-    Cm_menuOwner: () => owner, Ch_syncStatus: state, Ch_attr: (element, key, value) => element.setAttribute(key, String(value)) });
-  return { label: label.textContent, warning: button.getAttribute('data-header-sync-warning'), state: menu.getAttribute('data-sync-state') };
+  const detail = doc.createElement('div');
+  detail.setAttribute('data-visit-sync-detail', '');
+  doc.body.appendChild(detail);
+  const account = { vault: {}, userId: 'fictional-account' };
+  vm.runInNewContext(sameOwner + refresh + '\nCh_refreshSync();', { o: doc, r: { navigator: { onLine: !offline } },
+    O:showDetail, h:doc.body, Ch_deliveryChannel:channel ? {} : null, Ch_deliveryAt:new Date(2026, 8, 3, 11, 41),
+    Cm_menuOwner: () => owner && account, Ch_deliveryOwner: account, Ch_deliveryState: state, Ch_deliveryStale:false, Ch_attr: (element, key, value) => element.setAttribute(key, String(value)) });
+  return { label: label.textContent, warning: button.getAttribute('data-header-sync-warning'), state: menu.getAttribute('data-sync-state'), ...(showDetail ? { detail: detail.textContent } : {}) };
 }
 describe('workspace sync presentation', () => {
   it('never presents locally pending changes as synchronized', () => {
@@ -21,7 +27,111 @@ describe('workspace sync presentation', () => {
     expect(render('conflict')).toEqual({ label: 'Zmiany wymagają uzgodnienia', warning: 'true', state: 'conflict' });
     expect(render('conflict', { offline: true }).state).toBe('offline');
   });
+  it('keeps only a dated receipt when the browser cannot observe later writes in another tab', () => {
+    const receipt = render('ok', { channel: false, showDetail: true });
+    expect(receipt).toMatchObject({ state: 'history', label: 'Ostatnia wysyłka · 11:41', warning: 'false' });
+    expect(receipt.detail).toContain('11:41');
+    expect(receipt.detail).toContain('Brak informacji o późniejszych zmianach w innych kartach.');
+    expect(render('ok').state).toBe('ok');
+  });
   it('clears private status after lock', () => {
     expect(render('conflict', { owner: false })).toEqual({ label: 'Synchronizacja wyłączona', warning: 'false', state: 'disabled' });
   });
+});
+
+const tracker = source.slice(source.indexOf('var Ch_deliveryOwner='), source.indexOf('function Ch_refreshSync('));
+function transfers() {
+  let userId = 'fictional A', generation = 1;
+  const callbacks = {}, doc = { addEventListener: () => {} };
+  const vault = { isUnlocked: () => true, getCurrentUser: () => ({userId}),
+    captureSyncOperationSession: () => generation, assertSyncOperationSession(value) { if(value !== generation) throw Error('old account'); },
+    onPatientSaved(fn) { callbacks.write = fn; } };
+  const sync = Object.fromEntries(['onSyncStart', 'onSyncComplete', 'onSyncError'].map(key => [key, fn => { callbacks[key] = fn; }]));
+  const win = { VildaVault:vault, VildaSync:sync, document:doc };
+  const ctx = vm.createContext({ r:win, Cm_menuOwner:() => ({userId, vault}), Ch_refreshSync:() => {} });
+  vm.runInContext(sameOwner + tracker + '\nCh_observeDelivery(r);', ctx);
+  return { callbacks, state:() => ctx.Ch_deliveryState, switchAccount() { generation++; userId='fictional B'; ctx.Ch_deliveryAccount(win); } };
+}
+const upload = { operation:'push', result:{ action:'uploaded', etag:'fictional etag' } };
+it('requires a receipt for a transfer which began after the most recent local write', () => {
+  const { callbacks, state } = transfers();
+  callbacks.onSyncComplete(upload);
+  callbacks.onSyncStart({operation:'pull'});
+  callbacks.onSyncComplete({operation:'pull', result:{action:'up-to-date', etag:'older'}});
+  expect(state()).toBe('idle');
+  callbacks.onSyncStart({operation:'push'});
+  callbacks.write({});
+  callbacks.onSyncComplete(upload);
+  expect(state()).toBe('pending');
+  callbacks.onSyncStart({operation:'push'});
+  callbacks.onSyncComplete(upload);
+  expect(state()).toBe('ok');
+  callbacks.write({});
+  expect(state()).toBe('pending');
+});
+it('requires the acknowledged workspace to have no pending changes or conflict', () => {
+  const { callbacks, state } = transfers();
+  const start={operation:'full', patientWorkspace:true};
+  const status={status:'synced', pendingCount:0, conflictCount:0, remoteHeadSeq:1, bootstrapRequired:false};
+  function complete(extra) { callbacks.onSyncStart(start); callbacks.onSyncComplete({...start, result:{patientWorkspace:true,status:{...status,...extra}}}); }
+  complete({remoteHeadSeq:0}); expect(state()).toBe('idle');
+  complete({pendingCount:1}); expect(state()).toBe('pending');
+  complete({conflictCount:1}); expect(state()).toBe('conflict');
+  callbacks.write({}); expect(state()).toBe('conflict');
+  callbacks.onSyncStart(start); expect(state()).toBe('conflict');
+  callbacks.onSyncError({...start,error:{code:'WORKSPACE_CLIENT_NETWORK'}}); expect(state()).toBe('conflict');
+  complete({}); expect(state()).toBe('ok');
+});
+it('a transfer started before a reported conflict cannot clear it', () => {
+  const {callbacks,state}=transfers();
+  callbacks.onSyncStart({operation:'push'});
+  const concurrent={operation:'full',patientWorkspace:true};
+  callbacks.onSyncStart(concurrent);
+  callbacks.onSyncError({...concurrent,error:{code:'CLINICAL_WORKSPACE_CONFLICT'}});
+  callbacks.onSyncComplete(upload);
+  expect(state()).toBe('conflict');
+  callbacks.onSyncStart({operation:'push'});
+  callbacks.onSyncComplete(upload);
+  expect(state()).toBe('ok');
+});
+it('drops a delayed receipt from the previous owner', () => {
+  const { callbacks, state, switchAccount }=transfers();
+  callbacks.onSyncStart({operation:'push'});
+  switchAccount(); callbacks.onSyncComplete(upload);
+  expect(state()).toBe('idle');
+});
+
+const saveSource = source.slice(source.indexOf('function Ch_saveSource('),source.indexOf('function Ch_bindSaveSource('));
+it('shows the checked encounter date on Start and DocPro only when the visible save target matches',()=>{
+  let dateCertain=true, visible=true, currentWriter=true;
+  const patientId='fictional-patient',visitId='fictional-visit';
+  const vault={isUnlocked:()=>true,getCurrentUser:()=>({userId:'fictional-account'})};
+  const encounter={state:()=>({mode:'edit',visitId,snapshotId:'fictional-snapshot',date:'2026-09-17',dateCertain})};
+  const win={VildaVault:vault,sessionStorage:{getItem:()=>patientId},VildaSaveStatusIndicator:{getState:()=>'saved'},
+    VildaHomeEncounter:encounter,VildaDataImportExport:{getHomeVisitSaveAction:()=>visible?{patientId,visitId}:{}}};
+  const ctx=vm.createContext({Cm_menuOwner:()=>({vault,userId:'fictional-account'}),
+    r:{VildaShell:{captureHomeVisitWriter:()=>({encounter,isCurrent:()=>currentWriter})}}});
+  vm.runInContext(saveSource,ctx);
+  const caption=()=>ctx.Ch_saveSource({win,doc:{}}).caption;
+  expect(caption()).toBe('Wizyta · 17.09.2026');
+  delete win.VildaHomeEncounter;win.frameElement={title:'DocPro'};
+  expect(caption()).toBe('Wizyta · 17.09.2026');
+  dateCertain=false;expect(caption()).toBe('Wizyta · data nieustalona');
+  currentWriter=false;expect(caption()).toBeNull();
+  currentWriter=true;visible=false;expect(caption()).toBeNull();
+});
+
+it('the native status does not promise durable storage for a session-only account or a new draft',()=>{
+  const indicator=readFileSync(new URL('../../vilda_save_status_indicator.js',import.meta.url),'utf8');
+  const title=indicator.slice(indicator.indexOf('function H(state){'),indicator.indexOf('function c(e){',indicator.indexOf('function H(state){')));
+  const scope={mode:'edit',snapshotId:'fictional-snapshot'};
+  const vault={isCloudOnlyMode:()=>false,isEphemeralMode:()=>false};
+  const ctx=vm.createContext({i:{SAVED:'saved'},statusPatientId:()=>'fictional-patient',l:null,
+    n:{VildaVault:vault,VildaHomeEncounter:{state:()=>scope}}});
+  vm.runInContext(title,ctx);
+  expect(ctx.H('saved')).toContain('zapisane na urządzeniu');
+  vault.isCloudOnlyMode=()=>true;expect(ctx.H('saved')).toContain('zapisane w tej sesji');
+  vault.isCloudOnlyMode=()=>false;vault.isEphemeralMode=()=>true;expect(ctx.H('saved')).toContain('zapisane w tej sesji');
+  scope.mode='new';scope.snapshotId=null;expect(ctx.H('saved')).toContain('Szkic wizyty');
+  scope.mode='browse';expect(ctx.H('saved')).toBe('Bez nowych zmian');
 });

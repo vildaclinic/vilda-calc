@@ -1,5 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
+import { choosePatientLoadMode } from '../support/patient-load-menu-fixture.mjs';
 
 // P-ODSWIEZENIE (zgłoszenie właściciela 2026-09-15) — odtworzenie zgłoszonych przebiegów na PRAWDZIWEJ
 // stronie: wczytany pacjent + data urodzenia + odświeżenie strony / przejście na docpro / edycja w
@@ -138,7 +139,9 @@ async function wczytaj(page, patientId) {
     });
   }, patientId), 'przyjęte wczytanie pacjenta').toBe(true);
   await page.waitForFunction((pid) => window._vildaCurrentPatientId === pid, patientId);
-  await page.waitForTimeout(1500); // kaskada zerowania pól wizyty
+  // Lekarz wraca do zapisanych danych. Dopiero wybór w oknie udostępnia formularz.
+  await choosePatientLoadMode(page, 'restore');
+  await czekajNaGotowoscZapisu(page);
 }
 
 const dataUr = (lat) => {
@@ -280,6 +283,8 @@ test.describe('Wczytany pacjent po odświeżeniu strony i między stronami', () 
     await zapisz(page);
     const lista = await pacjenci(page);
     expect(lista).toHaveLength(1);
+    expect(lista[0].patientId).toBe(p.patientId);
+    expect(lista[0].snapshotCount).toBe(4);
     expect(lista[0].rows, 'wiersz z poprzedniego zapisu przeżył F5 i kolejny zapis').toEqual([100, 106, 112]);
     expect((await stan(page)).okna).toEqual([]);
   });

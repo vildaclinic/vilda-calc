@@ -133,7 +133,7 @@ async function assertSaved(page, owner, expected, where, { popover = false, snap
       await openMenuSaveStatus(page);
       const dialog = page.locator('.vilda-save-popover');
       await expect(dialog).toBeVisible();
-      await expect(dialog.locator('.vsp-hero-title')).toHaveText('Zapisano');
+      await expect(dialog.locator('.vsp-hero-title')).toHaveText('Zapisano na urządzeniu');
       await expect(dialog).not.toContainText('Brak danych pacjenta');
       await page.keyboard.press('Escape');
       await expect(dialog).toBeHidden();

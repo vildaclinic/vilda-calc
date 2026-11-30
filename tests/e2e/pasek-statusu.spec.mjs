@@ -129,8 +129,7 @@ test.describe('Powiadomienie o wyniku zapisu', () => {
 
   test('brak zalogowania to ostrzeżenie, a nie błąd', async ({ page }) => {
     test.setTimeout(120_000);
-    // Ten jeden test MUSI stać przed bramą logowania, bo tylko tam ta ścieżka istnieje.
-    // Cała strona jest wtedy pod `visibility:hidden`, więc mierzymy treść i ton, nie widoczność.
+    // Formularz pod bramą jest ukryty. Dostępność wizualną sprawdzamy po wejściu jako gość.
     await otworz(page, DESKTOP);
     await page.evaluate(() => {
       const ustaw = (id, v) => {
@@ -143,11 +142,21 @@ test.describe('Powiadomienie o wyniku zapisu', () => {
       ustaw('lastName', 'Testowa'); ustaw('firstName', 'Zofia');
       ustaw('age', '9'); ustaw('weight', '30'); ustaw('height', '130');
     });
-    await page.evaluate(() => window.saveUserData());
+    expect(await page.evaluate(() => window.VildaVault.isUnlocked())).toBe(false);
+    expect(await page.evaluate(() => window.saveUserData())).toBeNull();
 
     const pasek = widoczny(page, 'vildaSaveFeedback');
     await expect(pasek).toContainText('Zaloguj się');
+    await expect(page.locator('#vildaSaveFeedbackLive')).toHaveAttribute('role', 'status');
     expect(await pasek.getAttribute('data-tone'), 'to nie jest awaria, tylko brak sesji').toBe('uwaga');
+    const komunikatSprzedWejscia = await pasek.elementHandle();
+    await page.getByRole('button', {name: 'Korzystaj bez logowania', exact: true}).click();
+    await page.waitForFunction(() => window.VildaGuestMode === true && !document.documentElement.classList.contains('vilda-auth-locked'));
+    expect(await page.evaluate(() => window.saveUserData())).toBeNull();
+    expect(await komunikatSprzedWejscia.evaluate(element => element.isConnected)).toBe(false);
+    await expect(pasek).toBeVisible();
+    await expect(pasek).toContainText('Zaloguj się');
+    await expect(pasek).toHaveAttribute('data-tone', 'uwaga');
   });
 
   test('nieudany zapis oznacza komunikat i chip jako błąd', async ({ page }) => {

@@ -120,7 +120,7 @@ for (const shell of [false, true]) test(`${shell ? 'shell' : 'standalone'}: basi
 
   await page.setViewportSize({ width: 390, height: 852 });
   await expectState(page, 'saved');
-  await expectPopover(page, 'Zapisano');
+  await expectPopover(page, 'Zapisano na urządzeniu');
   const saved = await anchorGeometry(page);
   await owner.locator('#height').fill('159');
   await expectState(page, 'dirty');

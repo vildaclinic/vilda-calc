@@ -1,5 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { czekajNaPacjentow, czekajNaZnikniecieRekordu } from '../support/sejf-czekanie.mjs';
+import { shellFrame } from '../support/centile-live-fixture.mjs';
 
 // P-SCALANIE-SEKCJE (przegląd „trzy wady”, wada 3; przypadek T17 krytyka) — prawdziwy formularz index.html.
 //
@@ -137,7 +138,7 @@ test.describe('P-SCALANIE-SEKCJE — „Scal pacjentów” z prawdziwym zapisem 
 
 // Recenzja końcowa P-SCALANIE-SEKCJE (uwaga U1) — prawdziwy kalkulator-klirens.html. Lekarz ma w karcie przeglądarki
 // wczytaną starą kartę X z sesją klirensu (Scr 0,9 wpisana z jednostką µmol/L — pomyłka) i poprawia jednostkę na mg/dl;
-// w drugiej karcie X zostaje scalona z Y. „Zapisz” daje odmowę, drugi zapis idzie jako ponowienie do Y. Poprawiona
+// w drugiej karcie X zostaje scalona z Y. Po powrocie na Start „Zapisz” daje odmowę, drugi zapis idzie do Y. Poprawiona
 // jednostka ma trafić do głowy Y (strona przy 'umol' liczy h/88,4). Test sprawdza też przesłankę reguły porównania:
 // odtworzenie zapisanej sesji na stronie zmienia w inputs tylko antropometrię karty pacjenta, a zmiana jednostki —
 // tylko ScrUnit.
@@ -163,6 +164,56 @@ const rozneKlucze = (a, b) => [...new Set(Object.keys(a).concat(Object.keys(b)))
   .filter((k) => JSON.stringify(a[k] === undefined ? null : a[k]) !== JSON.stringify(b[k] === undefined ? null : b[k]))
   .filter((k) => !ANTROPOMETRIA_KLIRENSU.includes(k))
   .sort();
+
+async function otworzFormularzWizyty(karta, x, y, sesjaX) {
+  await karta.bringToFront();
+  const przed = await karta.evaluate(async id => window.VildaVault.getPatient(id), y);
+  const sprawdzany = await karta.evaluate(() => {
+    const { Scr, ScrUnit, height, weight } = window.collectUserData().clcr.inputs;
+    return { Scr, ScrUnit, height, weight };
+  });
+  // Zwykły zapis wizyty w Klirensie jest niedostępny. Zapis Badania także
+  // nie może przypisać wyniku z otwartego formularza X nowemu właścicielowi.
+  expect(await karta.evaluate(() => window.saveUserData())).toBeNull();
+  expect(await karta.evaluate(id => window.ClcrVisitSave.saveActiveResultToCard({ patientId: id }), y))
+    .toMatchObject({ ok: false, reason: 'patient-mismatch', saved: 0 });
+  expect(await karta.evaluate(id => window.VildaVault.getPatient(id), y)).toEqual(przed);
+
+  await karta.locator('aside a[href="index.html"]').click();
+  await karta.waitForURL('**/app.html#/start');
+  const start = await shellFrame(karta, 'Start');
+  await expect.poll(() => start.evaluate(() => ({
+    gotowy: window.VildaAuthUI?.isBootReady(), odblokowany: window.VildaVault?.isUnlocked(),
+    pacjent: sessionStorage.getItem('vildaCurrentPatientId'), zapis: window.VildaDataImportExport?.getSaveReadiness(),
+  })), { message: 'odtworzony formularz Start należy do X i może przyjąć próbę zapisu', timeout: 20_000 })
+    .toMatchObject({ gotowy: true, odblokowany: true, pacjent: x, zapis: { ready: true } });
+  await expect(start.locator('#height')).toHaveValue(sprawdzany.height);
+  const zrodla = await start.evaluate(() => [
+    window.VildaPersistence.readClcrSession(), window.VildaPersistence.readMainSession().clcr,
+    window.collectUserData().clcr,
+  ].map(sesja => sesja?.inputs));
+  for (const pola of zrodla) expect(pola).toMatchObject(sprawdzany);
+  // Sejf rozpoznaje cel scalenia po wcześniej odczytanym identyfikatorze wersji.
+  // Sprawdzamy oryginalny pomiar X, kiedy rekord nadal należy do X.
+  const rekordX = await start.evaluate(id => window.VildaVault.getPatient(id), x);
+  expect(rekordX.snapshots[0].payload.clcr).toEqual(sesjaX);
+  return start;
+}
+
+async function ponowZapisWizytyNaStarcie(karta, start, y) {
+  const przed = await start.evaluate(id => window.VildaVault.getPatient(id), y);
+  expect(przed.snapshots).toHaveLength(3);
+  const zapisz = karta.locator('aside .chrome-menu-save');
+  await expect(zapisz).toBeVisible();
+  await expect(zapisz).toBeEnabled();
+  await zapisz.press('Enter');
+  await expect(karta.locator('#vildaSaveFeedback')).toContainText('tego pacjenta scalono z kartą „Testowy Jan”');
+  expect(await start.evaluate(id => window.VildaVault.getPatient(id), y)).toEqual(przed);
+  await zapisz.press('Enter');
+  await expect(karta.locator('#vildaSaveFeedback')).toHaveAttribute('data-state', 'saved');
+  await expect.poll(() => start.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots.length, y),
+    { message: 'ponowienie dopisało wersję do Y' }).toBe(4);
+}
 
 test.describe('P-SCALANIE-SEKCJE — kalkulator klirensu: ponowienie zapisu po scaleniu', () => {
   test('poprawiona jednostka Scr w formularzu starej karty trafia do karty docelowej przy ponowieniu (U1)', async ({ page, context }) => {
@@ -227,21 +278,13 @@ test.describe('P-SCALANIE-SEKCJE — kalkulator klirensu: ponowienie zapisu po s
     expect(rozneKlucze(poPoprawie, sesjaX.inputs), 'zmiana jednostki zmienia w sesji tylko ScrUnit').toEqual(['ScrUnit']);
     expect([poPoprawie.Scr, poPoprawie.ScrUnit]).toEqual(['0.9', 'mg/dl']);
 
+    const start = await otworzFormularzWizyty(A, x, y, sesjaX);
     // Karta B: X scalona z Y — głowa Y dostaje sesję X (Y nie miała klirensu; tak samo na audyt).
     await page.evaluate(async (ids) => window.VildaVault.mergePatients(ids.x, ids.y), { x, y });
     expect((await page.evaluate(async (id) => (await window.VildaVault.getPatient(id)).snapshots[0].payload.clcr, y)).inputs.ScrUnit,
       'kontrola: głowa Y po scaleniu').toBe('umol');
 
-    // Karta A: „Zapisz” (odmowa — karta X scalona), drugi zapis (ponowienie do Y).
-    await A.bringToFront();
-    const zapisz = () => A.evaluate(async () => {
-      try { await window.saveUserData(); return true; } catch (_) { return false; }
-    });
-    await zapisz();
-    await A.waitForTimeout(1500);
-    await zapisz();
-    await expect.poll(() => A.evaluate(async (id) => (await window.VildaVault.getPatient(id)).snapshots.length, y),
-      { message: 'ponowienie dopisało wersję do Y', timeout: 15000 }).toBe(4);
+    await ponowZapisWizytyNaStarcie(A, start, y);
     const wynik = await A.evaluate(async (id) => {
       const V = window.VildaVault;
       const c = (await V.getPatient(id)).snapshots[0].payload.clcr;
@@ -351,21 +394,13 @@ test.describe('P-SCALANIE-SEKCJE — kalkulator klirensu: ponowienie, gdy głowa
     expect(tekstySummary(formularz), 'poprawka wzrostu zachowuje metodę CKiD U25 w Szczegółach').toContainEqual(expect.stringContaining(EGFR_METHOD));
     expect(rozneKlucze(formularz.inputs, sesjaX.inputs), 'sesja formularza różni się od zapisanej tylko antropometrią').toEqual([]);
 
+    const start = await otworzFormularzWizyty(A, x, y, sesjaX);
     // Karta B: X scalona z Y — głowa Y ma dokładnie sesję X.
     await page.evaluate(async (ids) => window.VildaVault.mergePatients(ids.x, ids.y), { x, y });
     expect(await page.evaluate(async (id) => (await window.VildaVault.getPatient(id)).snapshots[0].payload.clcr, y),
       'kontrola: głowa Y po scaleniu = sesja X').toEqual(sesjaX);
 
-    // Karta A: „Zapisz” (odmowa — karta X scalona), drugi zapis (ponowienie do Y).
-    await A.bringToFront();
-    const zapisz = () => A.evaluate(async () => {
-      try { await window.saveUserData(); return true; } catch (_) { return false; }
-    });
-    await zapisz();
-    await A.waitForTimeout(1500);
-    await zapisz();
-    await expect.poll(() => A.evaluate(async (id) => (await window.VildaVault.getPatient(id)).snapshots.length, y),
-      { message: 'ponowienie dopisało wersję do Y', timeout: 15000 }).toBe(4);
+    await ponowZapisWizytyNaStarcie(A, start, y);
     const glowaY = await A.evaluate(async (id) => {
       const V = window.VildaVault;
       const p = (await V.getPatient(id)).snapshots[0].payload;
@@ -401,5 +436,19 @@ test.describe('P-SCALANIE-SEKCJE — kalkulator klirensu: ponowienie, gdy głowa
     await expect(wynikU25).toHaveAttribute('data-clcr-display-label', 'CKiD U25 eGFRcr (2021)');
     await expect(C.locator('.clcr-result-details[data-clcr-formula="ckid_u25"]'), '„Odtwórz”: metoda w Szczegółach').toContainText(EGFR_METHOD);
     await expect(C.locator('.clcr-result-card[data-clcr-series="ckid_u25"][data-clcr-display-value="129"]'), '„Odtwórz”: brak starego wyniku').toHaveCount(0);
+
+    const przedBadaniem = await C.evaluate(id => window.VildaVault.getPatient(id), y);
+    await C.locator('#clcrVisitDate').fill('2026-10-14');
+    await C.locator('#clcrVisitSaveBtn').click();
+    await expect(C.locator('#clcrVisitStatus')).toContainText('Zapisano');
+    const badania = await C.evaluate(id => window.VildaVault.listPatientNotesForPatient(id), y);
+    expect(badania).toHaveLength(1);
+    expect(badania[0]).toMatchObject({ patientId: y, clinicalDateISO: '2026-10-14', category: 'wynik-klirens',
+      labResult: { test: 'eGFR — dzieci i młodzież 1–25 lat (kreatynina)', unit: 'mL/min/1,73 m²' } });
+    expect(Math.round(badania[0].labResult.valueNum)).toBe(96);
+    const zapisane = await C.evaluate(note => window.ClcrSavedCalculation.readSaved(note), badania[0]);
+    expect(zapisane).toMatchObject({ valid: true, snapshot: { formulaId: 'ckid_u25', binding: { patientId: y },
+      values: { height: '104', Scr: '0.4', ScrUnit: 'mg/dl' } } });
+    expect(await C.evaluate(id => window.VildaVault.getPatient(id), y)).toEqual(przedBadaniem);
   });
 });

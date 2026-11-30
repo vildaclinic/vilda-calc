@@ -63,7 +63,7 @@ for (const outcome of ['success', 'failure']) {
       const expected = outcome === 'success' ? 'saved' : 'dirty';
       await expect.poll(() => start.evaluate(() => window.VildaSaveStatusIndicator.getState())).toBe(expected);
       await expect(badge).toHaveAttribute('data-save-state', expected);
-      await expect(badge).toHaveText(outcome === 'success' ? 'Zapisano' : 'Niezapisane zmiany');
+      await expect(badge).toHaveText(outcome === 'success' ? 'Zapisano na urządzeniu' : 'Niezapisane zmiany');
       releaseLab();
       const lab = await shellFrame(page, 'Jednostki laboratoryjne');
       await lab.waitForFunction(() => window.VildaAuthUI?.isBootReady());

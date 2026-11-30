@@ -58,13 +58,16 @@ var b=!1;
  * flushes autosave, publishes a new saved reference, or waits for debounce. */
 function VildaGuardCurrentDecision() {
   var indicator = L();
-  if (!indicator || typeof indicator.getCurrentDecision !== "function")
-    return { ready: true, state: _(), legacy: true };
+  if (!indicator || typeof indicator.getCurrentDecision !== "function") {
+    try {
+      return { ready: true, state: typeof indicator?.getState === "function" ? indicator.getState() : null, legacy: true };
+    } catch (_) { return { ready: false, state: "error", legacy: true }; }
+  }
   try {
     var decision = indicator.getCurrentDecision();
     return { ready: !!(decision && decision.ready === true), state: decision && decision.state,
       scope: decision && decision.scope, indicator: indicator, legacy: false };
-  } catch (_) { return { ready: false, legacy: false }; }
+  } catch (_) { return { ready: false, state: "error", legacy: false }; }
 }
 function VildaGuardDecisionCurrent(decision, receipt) {
   if (decision.legacy) return true;
@@ -85,11 +88,12 @@ function VildaGuardDecisionOwner(decision) {
       decision.indicator.isCurrentDecisionOwner(decision.scope) === true;
   } catch (_) { return false; }
 }
-function VildaGuardUnavailable(changed) {
+function VildaGuardUnavailable(changed, state) {
   try {
-    if (typeof f.alert === "function") f.alert(changed
-      ? "Formularz zmienił się. Wykonaj tę czynność ponownie."
-      : "Trwa przygotowanie lub zapis danych. Spróbuj ponownie za chwilę.");
+    var message = changed ? "Formularz zmienił się. Wykonaj tę czynność ponownie."
+      : "Trwa przygotowanie lub zapis danych. Spróbuj ponownie za chwilę.";
+    if (state === "error") message = "Nie udało się potwierdzić stanu zapisu. Dane pozostają w formularzu.";
+    if (typeof f.alert === "function") f.alert(message);
   } catch (_) { /* The action remains cancelled if a notification is unavailable. */ }
 }
 function I(options) { return VildaGuardRunDecision(options, VildaGuardCurrentDecision()); }
@@ -320,6 +324,23 @@ function VildaGuardRunDecision(options, decision) {
     else if (!event.shiftKey && active === last) { event.preventDefault(); first.focus(); }
   });
 }
+function VildaGuardSamePatientReload(options) {
+  options = options || {};
+  var decision = VildaGuardCurrentDecision();
+  if (k(decision.state)) {
+    return VildaGuardRunDecision(Object.assign({}, options, { reason: "load" }), decision);
+  }
+  function cancel(changed) {
+    if (typeof options.onCancel === "function") options.onCancel();
+    VildaGuardUnavailable(changed, decision.state);
+  }
+  if (!decision.ready || decision.state === "error" || decision.state === "saving") return cancel(false);
+  if (!VildaGuardDecisionCurrent(decision)) return cancel(true);
+  return X(Object.assign({}, options, { onProceed: function () {
+    if (!VildaGuardDecisionCurrent(decision)) return cancel(true);
+    if (typeof options.onProceed === "function") return options.onProceed();
+  } }));
+}
 function X(e){e=e||{};var t=typeof e.onProceed=="function"?e.onProceed:function(){},a=typeof e.onCancel=="function"?e.onCancel:function(){},i=p();if(!i||!i.body){t();return}if(b)return;P(),b=!0;var clcrPending=VildaKlirensGuardHasPending(),s=e.patientLabel&&String(e.patientLabel).trim()||"",o=n("button",{class:"vug-btn vug-primary",type:"button",text:clcrPending?"Odrzuć obliczenie i wczytaj ponownie":"Wczytaj ponownie"}),d=n("button",{class:"vug-btn vug-ghost",type:"button",text:clcrPending?"Wróć do obliczenia":"Anuluj"}),u=n("div",{class:"vug"+(clcrPending?" vug--klirens":""),role:"dialog","aria-modal":"true","aria-label":"Ten pacjent jest ju\u017C wczytany"},[n("div",{class:"vug-head"},[n("div",{class:"vug-ic same","aria-hidden":"true",text:"\u2139"}),n("div",{},[n("div",{class:"vug-kicker same",text:"Pacjent ju\u017C wczytany"}),n("div",{class:"vug-ttl",text:"Ten pacjent jest ju\u017C wczytany"})])]),n("p",{class:"vug-body",text:"Wybrany pacjent jest ju\u017C wczytany w tej karcie. Ponowne wczytanie przywr\xF3ci ostatni zapis z karty pacjenta (np. zmiany zapisane w innej karcie)."}),clcrPending?n("p",{class:"vug-body vug-note",text:"Ponowne wczytanie odrzuci niezapisane oznaczenia i wynik Klirensu. Wróć do obliczenia, aby je zachować."}):null,s?n("div",{class:"vug-who"},[n("span",{class:"dot same"}),n("span",{},[n("span",{text:"Pacjent: "}),n("b",{text:s})])]):null,n("div",{class:"vug-actions"},[o,d])]),y=n("div",{class:"vug-backdrop"},u);i.body.appendChild(y);function m(){b=!1;try{y.parentNode&&y.parentNode.removeChild(y)}catch{}try{i.removeEventListener("keydown",g,!0)}catch{}}function l(c){if(m(),typeof c=="function")try{c()}catch{}}o.addEventListener("click",function(){l(t)}),d.addEventListener("click",function(){l(a)});function g(c){c&&c.key==="Escape"&&(c.stopPropagation(),l(a))}i.addEventListener("keydown",g,!0),y.addEventListener("click",function(c){c.target===y&&l(a)});try{d.focus()}catch{}}function $(e){var t=e&&e.target;if(!t)return null;if(typeof t.closest=="function")try{return t.closest("#clearAllDataBtn, #clearBtn")}catch{return null}var a=t.id;return a==="clearAllDataBtn"||a==="clearBtn"?t:null}function T(event) {
   try {
     var button = $(event);
@@ -370,4 +391,4 @@ function X(e){e=e||{};var t=typeof e.onProceed=="function"?e.onProceed:function(
     if(e)e.returnValue="";
     return "";
   }
-}catch{}}var A=!1;function C(){if(!A){var e=p();if(!(!e||typeof e.addEventListener!="function")){A=!0,e.addEventListener("click",T,!0);try{typeof f.addEventListener=="function"&&f.addEventListener("beforeunload",D)}catch{}}}}try{var z=p();z&&typeof z.addEventListener=="function"&&(z.readyState==="loading"?z.addEventListener("DOMContentLoaded",C,{once:!0}):C())}catch{}var W={run:I,confirmSamePatientReload:X,STYLE_ID:j,install:C,_decide:S,_hasPendingKlirens:VildaKlirensGuardHasPending,_hasUnsaved:k,_copy:N,_onClearCaptureClick:T,_onBeforeUnload:D};try{f&&(f.VildaUnsavedGuard=W)}catch{}typeof module<"u"&&module.exports&&(module.exports=W)})(typeof window<"u"?window:typeof globalThis<"u"?globalThis:this);
+}catch{}}var A=!1;function C(){if(!A){var e=p();if(!(!e||typeof e.addEventListener!="function")){A=!0,e.addEventListener("click",T,!0);try{typeof f.addEventListener=="function"&&f.addEventListener("beforeunload",D)}catch{}}}}try{var z=p();z&&typeof z.addEventListener=="function"&&(z.readyState==="loading"?z.addEventListener("DOMContentLoaded",C,{once:!0}):C())}catch{}var W={run:I,confirmSamePatientReload:VildaGuardSamePatientReload,STYLE_ID:j,install:C,_decide:S,_hasPendingKlirens:VildaKlirensGuardHasPending,_hasUnsaved:k,_copy:N,_onClearCaptureClick:T,_onBeforeUnload:D};try{f&&(f.VildaUnsavedGuard=W)}catch{}typeof module<"u"&&module.exports&&(module.exports=W)})(typeof window<"u"?window:typeof globalThis<"u"?globalThis:this);

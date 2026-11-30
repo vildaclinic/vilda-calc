@@ -129,7 +129,7 @@ async function pacjenci(page) {
 
 /* Protokół zakładki Pacjenci: zamiar przed odczytem, natywne applyLoadedData i powiązane
    zdarzenie z identyfikatorem, z którego custom-fixes.js ustawia bieżącego pacjenta. */
-async function wczytaj(page, patientId) {
+async function rozpocznijKolejnyPomiar(page, patientId) {
   expect(await page.evaluate(async (pid) => {
     const api = window.VildaDataImportExport;
     const load = api.captureAcceptedPatientLoad({ patientId: pid });
@@ -144,8 +144,11 @@ async function wczytaj(page, patientId) {
       })),
     });
   }, patientId), 'przyjęte wczytanie pacjenta').toBe(true);
-  await page.waitForFunction(() => typeof window._vildaCurrentPatientId === 'string');
-  return true;
+  const wybor = page.getByRole('dialog', { name: 'Co chcesz zrobić z wczytanym pacjentem' });
+  await wybor.getByRole('button', { name: 'Nowy pomiar', exact: true }).click();
+  await expect(wybor).toHaveCount(0);
+  await page.waitForFunction(pid => window._vildaCurrentPatientId === pid
+    && window.VildaSaveStatusIndicator.getCurrentDecision().ready, patientId);
 }
 
 /* Pierwsza wizyta: komplet danych, zapis i oczekiwanie, aż rekord naprawdę pojawi się w bazie. */
@@ -174,7 +177,7 @@ test.describe('Dopisanie daty urodzenia nie tworzy drugiego pacjenta', () => {
     const pid = pierwszy.patientId;
 
     // 2. Kolejna wizyta: wczytujemy tego pacjenta, dopisujemy datę urodzenia i nowe pomiary.
-    await wczytaj(page, pid);
+    await rozpocznijKolejnyPomiar(page, pid);
     const dataUr = await page.evaluate(() => {
       const d = new Date();
       const ur = new Date(d.getFullYear() - 4, d.getMonth() - 3, d.getDate());
@@ -187,13 +190,14 @@ test.describe('Dopisanie daty urodzenia nie tworzy drugiego pacjenta', () => {
       (s) => Boolean(s.user.dobISO) && s.user.weight === 18.2 && s.user.height === 106,
       'data urodzenia i nowe pomiary',
     );
-    await zapiszPewnie(page, (l) => l.length === 1 && Boolean(l[0].dobISO));
+    const oczekiwanaDataISO = dataUr.split('.').reverse().join('-');
+    await zapiszPewnie(page, (l) => l.length === 1 && l[0].dobISO === oczekiwanaDataISO);
 
     // 3. NADAL jeden pacjent — i to ten sam, wzbogacony o datę urodzenia.
     const lista = await pacjenci(page);
     expect(lista).toHaveLength(1);
     expect(lista[0].patientId).toBe(pid);
-    expect(lista[0].dobISO).toBeTruthy();
+    expect(lista[0].dobISO).toBe(oczekiwanaDataISO);
     expect(lista[0].snapshotCount).toBeGreaterThan(1);
   });
 
@@ -205,7 +209,7 @@ test.describe('Dopisanie daty urodzenia nie tworzy drugiego pacjenta', () => {
     const wizyty = [['4', '6', '18.0', '105'], ['4', '9', '18.4', '106'], ['5', '0', '18.9', '107']];
     for (const [wiek, mies, waga, wzrost] of wizyty) {
       const wersjiPrzed = (await pacjenci(page))[0].snapshotCount;
-      await wczytaj(page, pid);
+      await rozpocznijKolejnyPomiar(page, pid);
       await wpiszIPotwierdz(
         page,
         { age: wiek, ageMonths: mies, weight: waga, height: wzrost },
@@ -235,15 +239,10 @@ test.describe('Dopisanie daty urodzenia nie tworzy drugiego pacjenta', () => {
     // Dawna próba el.value = inne nazwisko omijała UI i ścigała się z jego przywracaniem.
     // Kończymy wybór wizyty, sprawdzamy blokadę, a dla innego dziecka korzystamy
     // z prawdziwego przycisku „Wyczyść wszystkie pola”.
-    await wczytaj(page, pid);
-    await page.locator('#vildaLcmNew').click();
-    await expect(page.locator('#vildaLoadChoiceModal')).toHaveCount(0);
+    await rozpocznijKolejnyPomiar(page, pid);
     await expect(page.locator('#lastName')).toHaveValue(NAZWISKO);
     await expect(page.locator('#lastName')).toHaveJSProperty('readOnly', true);
     await expect(page.locator('#firstName')).toHaveJSProperty('readOnly', true);
-    // Closing the native chooser precedes the load operation's final settled signal.
-    // Destructive actions must wait for the real decision boundary, not bypass it.
-    await expect.poll(() => page.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().ready)).toBe(true);
     // An untouched New visit can legitimately clear without a warning. Make
     // this an explicit unsaved visit so the guard's expected branch is fixed.
     await page.locator('#height').fill('105');

@@ -970,7 +970,13 @@ function homeVisitAction(writer, manual){
 }
 function saveFormAction(options){
   const visibleAction=getHomeVisitSaveAction();
-  if(visibleAction?.reason){O(Bkotw(),visibleAction.reason,options||{},{ton:"uwaga"});return null}
+  if(visibleAction?.reason){
+    const {reason}=getSaveReadiness(EXPLICIT_SAVE_READINESS);
+    if(reason==="guest"||reason==="vault-locked"){
+      O(Bkotw(),saveReadinessMessage(reason),captureSaveFeedbackOptions(options),{ton:"uwaga"});
+    }else O(Bkotw(),visibleAction.reason,options||{},{ton:"uwaga"});
+    return null;
+  }
   if(!usesHomeVisitForm())return qe(options);
   if(r.VildaHomeGabinet?.isRapidIntake?.())return r.VildaHomeGabinet.saveRapid();
   const writer=homeVisitWriter();
@@ -1039,11 +1045,15 @@ function getOwnSaveBlankAgeComparison(){
     return committed?{patientId:committed.patientId,sourcePatientId:committed.sourcePatientId,payload:committed.payload}:null;
   }catch(_){return null}
 }
-function qe(e){
+function captureSaveFeedbackOptions(e){
 const t=Object.assign({},e&&typeof e==="object"?e:{});
 // Readiness refusals use the same explicit-Save feedback as accepted saves.
 // Capturing its UI scope does not collect or mutate patient data.
 try{const feedback=r.VildaSaveFeedback;if(feedback&&typeof feedback.capture==="function")t.__vildaSaveFeedbackScope=feedback.capture()}catch{}
+return t;
+}
+function qe(e){
+const t=captureSaveFeedbackOptions(e);
 const writer=homeVisitWriter();
 const labSubmission=t.documentSubmissionCurrent&&r.VildaHomeEncounter?.ownsLabDraft?.(t.collectUserData);
 const visitAction=(usesHomeVisitForm()||labSubmission)&&homeVisitAction(writer);

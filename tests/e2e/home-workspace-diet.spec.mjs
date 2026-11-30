@@ -256,13 +256,26 @@ test('home diet: Gabinet browse preserves the stored plan and editing a saved vi
   expect(await snapshot(frame, id)).toEqual(before);
   expect(await saved()).toEqual(storedBefore);
 
-  // The launcher retains the patient used by the sidebar Documents dialog.
+  // The directory can remember the selection, but has no visible patient form.
   await header.locator('[data-start]').click();
   await expect(frame.locator('#vhomeGabinetStart')).toBeVisible();
+  const menu = await visibleChromeMenu(page);
+  const documents = menu.locator('#patientDocumentsBtnSidebar, [data-drawer-btn="patientDocumentsBtnSidebar"]').filter({ visible: true }).first();
+  await expect(documents).toBeDisabled();
+  await expect(documents).toHaveAttribute('title', 'Dokumenty są dostępne w widocznym formularzu pacjenta lub wizyty.');
+  await expect(page.locator('#patientDocumentsDialog')).toBeHidden();
+
+  await menu.getByRole('button', { name: 'Karta pacjenta — Fikcyjny Dietetyczny', exact: true }).click();
+  await expect(frame.locator('#vhomePatientOverview .vhome-native-patient-card')).toHaveAttribute('data-home-patient-id', id);
+  await header.getByRole('tab', { name: 'Analiza', exact: true }).click();
+  await expect.poll(() => frame.evaluate(id => VildaHomeEncounter.state(id), id)).toMatchObject({
+    mode: 'browse', visitId: storedBefore[0].payload.visit.visitId, snapshotId: storedBefore[0].snapshotId,
+  });
   async function openDocument(selector) {
-    const menu = await visibleChromeMenu(page);
-    await menu.locator('#patientDocumentsBtnSidebar, [data-drawer-btn="patientDocumentsBtnSidebar"]').filter({ visible: true }).first().click();
-    await page.locator('#patientDocumentsDialog').locator(selector).click();
+    await documents.click();
+    const dialog = page.locator('#patientDocumentsDialog');
+    await expect(dialog.locator('.vilda-patient-documents-home-context strong')).toHaveText('Dietetyczny Fikcyjny');
+    await dialog.locator(selector).click();
   }
   await openDocument('[data-patient-documents-diet]');
   await expect(readonly).toBeVisible();
@@ -298,8 +311,6 @@ test('home diet: Gabinet browse preserves the stored plan and editing a saved vi
   expect(afterDocuments.session.plan).toEqual(before.session.plan);
   expect(await saved()).toEqual(storedBefore);
 
-  await choosePatient(frame, 'Dietetyczny');
-  await header.getByRole('tab', { name: 'Analiza', exact: true }).click();
   await header.getByRole('button', { name: 'Opcje', exact: true }).click();
   await header.getByRole('button', { name: /^Edytuj wizytę z / }).click();
   await frame.waitForFunction(id => {

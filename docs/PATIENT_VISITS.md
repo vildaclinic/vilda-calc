@@ -49,6 +49,16 @@ Potwierdzenie podaje jej datę. Przy dawnym wpisie znanym jedynie z czasu zapisu
 komunikat podaje dzień zapisu i informuje, że data wizyty jest nieustalona.
 Ponowne wybranie pacjenta z listy otwiera jego ostatnią wizytę.
 
+Podczas edycji panel boczny i skrót Ctrl+S lub Cmd+S zapisują wizytę z widocznego formularza. Po przejściu do rejestracji nowej osoby można wrócić do rozpoczętej wizyty przyciskiem z nazwą pacjenta i dostępną datą. Po zapisaniu korekty lekarz ogląda poprawioną wizytę. Dwie wizyty tego samego dnia nadal rozróżnia `visitId`.
+
+Przejście do Lab zachowuje szkic. Zatwierdzenie pierwszego wyniku przypisanego do nowej wizyty może ją utrwalić także wtedy, gdy lekarz nie wprowadził pomiarów.
+
+Przejście do Gabinetu zachowuje kontekst pracy. „Zamknij kartę pacjenta” odłącza pacjenta. Przy niezapisanej zmianie lekarz może wrócić do wizyty, zapisać ją i zamknąć kartę albo wyraźnie odrzucić niezapisane zmiany. Zapisane wizyty, wyniki i notatki pozostają w kartotece.
+
+W Karcie pacjenta ponowne wybranie „Wczytaj tego pacjenta” sprawdza aktualnie wpisane dane. Przy niezapisanych zmianach lekarz może je zapisać, odrzucić albo anulować wczytywanie. Przy czystym formularzu wystarczy potwierdzić „Wczytaj ponownie”.
+
+Stan formularza i stan synchronizacji są prezentowane oddzielnie. Zapis na urządzeniu pozwala ponownie otworzyć wizytę lokalnie. Potwierdzenie synchronizacji pochodzi z transportu danych dla aktywnego konta.
+
 „Edytuj pacjenta” zapisuje dane stałe w [kartotece](PATIENT_PROFILE.md).
 Ogólne notatki i pozostała dokumentacja pacjenta mają własny zapis. Kalkulatory
 pomocnicze oraz wybór wersji dokumentu PDF mogą być dostępne także przy

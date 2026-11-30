@@ -3063,6 +3063,10 @@ html.vilda-phone body.vilda-header-menu .chrome-header-search {
   width: 23px;
   height: 23px
 }
+.vilda-header-menu :is(.chrome-menu-save-status,.chrome-header-save-status)[data-save-state=draft] {
+  background: #edf4f7!important;
+  color: #365d73!important
+}
 .vilda-header-menu :is(.chrome-menu-save-status,.chrome-header-save-status)[data-save-state=saved] {
   background: #e9f5f2!important;
   color: #087b7d!important
