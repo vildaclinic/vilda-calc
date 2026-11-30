@@ -324,7 +324,7 @@ html.vilda-home-workspace #vhomeVisitTrashConfirm .vhome-dialog-apply { backgrou
 
 /* Rapid intake uses the same clinical form and result cards as a saved visit. */
 #gbRapidHeader h1 { margin: var(--space-4px) 0 var(--space-16px); color: var(--text-heading); font: 680 clamp(1.5rem,2.1vw,2rem)/1.18 Inter,system-ui,sans-serif; text-align: start; }
-[data-rapid-save], [data-rapid-receipt][hidden], [data-vhome-screen="rapid"] #userSection :is(.vhome-form-actions, label:has(#dobInput), #dobClear),
+[data-rapid-save], [data-rapid-receipt][hidden], [data-vhome-screen="rapid"] #userSection .vhome-form-actions,
 [data-vhome-screen="rapid"] #userSection label:has(#firstName,#lastName) > span[style],
 [data-vhome-screen="rapid"] #userSection .vhome-card-heading > span,
 [data-rapid-saved] #userSection .vhome-form-content,

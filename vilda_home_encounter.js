@@ -908,7 +908,9 @@
     if (!form.getSaveReadiness().ready) throw new Error('Poczekaj na zakończenie wczytywania formularza.');
     const payload = form.captureCurrentUserDataReadOnly();
     const imported = form.isCurrentAnonymousFile?.() === true;
-    if (payload.patientId || payload.visit?.patientId || !imported && (payload.visit && payload.visit.visitId !== visit.visitId || payload.user?.dobISO)) {
+    // A typed birth date belongs to this intake; one loaded from a chart does not.
+    const chartBirthDate = d.getElementById('dobInput')?.dataset.dobSource === 'record';
+    if (payload.patientId || payload.visit?.patientId || !imported && (payload.visit && payload.visit.visitId !== visit.visitId || chartBirthDate)) {
       throw new Error('Otwórz pustą Szybką ścieżkę, aby zapisać nową wizytę.');
     }
     const user = payload.user;
@@ -934,7 +936,8 @@
       const dobISO = header.dobISO || '', known = dobISO && vault.calcAgeFromDOB(dobISO, payload.visit.clinicalDateISO);
       const sex = sexCode(header.sex), age = known ? known.years : header.age ?? null;
       const ageMonths = known ? known.ageMonths : header.ageMonths ?? null;
-      const mismatch = Boolean((sex && user.sex !== sex) || (known && (age !== user.age ||
+      // Two birth dates are compared directly; a typed age is compared with the chart's age.
+      const mismatch = Boolean((sex && user.sex !== sex) || (known && (user.dobISO ? user.dobISO !== dobISO : age !== user.age ||
         (age < 18 || user.ageMonths > 0) && ageMonths !== (user.ageMonths || 0))));
       return {patientId, name: header.name, dobISO, age, ageMonths, sex, mismatch,
         shortId: vault.shortHashOfPatientId(patientId), lastSavedAtISO};
