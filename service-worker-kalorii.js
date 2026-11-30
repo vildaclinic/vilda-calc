@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.615';
+const SW_VERSION = '1.1.616';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -2587,6 +2587,7 @@ const CORE_SHELL_URLS = [
   '/vilda_chrome.js?v=349',
   '/vilda_chrome.js?v=350',
   '/vilda_chrome.js?v=351',
+  '/vilda_chrome.js?v=352',
   '/vilda_realtime.js?v=1',
   '/vilda_realtime.js?v=2',
   '/vilda_realtime.js?v=3',
@@ -3461,6 +3462,7 @@ const CORE_SHELL_URLS = [
   '/vilda_home_patient_native.js?v=19',
   '/vilda_home_patient_native.js?v=20',
   '/vilda_home_patient_native.js?v=21',
+  '/vilda_home_patient_native.js?v=22',
   '/vilda_home_patient_native.css?v=1',
   '/vilda_home_patient_native.css?v=2',
   '/vilda_home_patient_native.css?v=3',
@@ -3474,6 +3476,7 @@ const CORE_SHELL_URLS = [
   '/vilda_home_patient_native.css?v=11',
   '/vilda_home_patient_native.css?v=12',
   '/vilda_home_patient_native.css?v=13',
+  '/vilda_home_patient_native.css?v=14',
   '/vilda_patient_treatment_ui.js?v=1',
   '/vilda_patient_treatment_ui.js?v=2',
   '/vilda_patient_treatment_ui.js?v=3',
@@ -7572,8 +7575,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-ac01df35484d.json",
-  "sha256": "ac01df35484df58fc396f7570c0e613178b75d2c31990cf736e5a28a86d0e4a8",
+  "url": "/runtime/visit-ui-precache/precache-6b4711ab7487.json",
+  "sha256": "6b4711ab74873a8ecc2f96a86933668ad2f28ac0e9077d6117d0cdbfaf6e3bdf",
   "files": [
     {
       "url": "/vilda_ui_intents.js?v=3",
@@ -7688,12 +7691,12 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
       "sha256": "4d53f179f8ae5629b88b21f4682b768881ee395a69b295777ad37d0e3f398a36"
     },
     {
-      "url": "/vilda_home_patient_native.js?v=21",
-      "sha256": "ccc76054593da0a3d371745320adba8cf212e363d297555d19c8becc9ac1b3e7"
+      "url": "/vilda_home_patient_native.js?v=22",
+      "sha256": "a9cc32d199288e35b1f05df4276412fc82f7e928cfa550c868111e3ed75ece5e"
     },
     {
-      "url": "/vilda_home_patient_native.css?v=13",
-      "sha256": "afaff604dafa980ee7a2884ae1870066cc96e09d51d2b6f3165605459c40337b"
+      "url": "/vilda_home_patient_native.css?v=14",
+      "sha256": "5f49dfb1dcc413d7fad6c33f60fab3a0609f8d617207f5a6b3b5d2679d8ed829"
     },
     {
       "url": "/vilda_patient_treatment_ui.js?v=10",

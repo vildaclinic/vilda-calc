@@ -889,6 +889,27 @@ html.vilda-home-workspace #vhomePatientOverview .vhome-b1-heading {
   position: relative;
   overflow: visible;
 }
+@media (min-width: 681px) {
+  /* The inline card scrolls with the document. Keep its rounded clipping
+   * without trapping the sticky navigation inside a non-scrolling wrapper. */
+  html.vilda-home-workspace #vhomePatientOverview > .vilda-auth-card,
+  html.vilda-home-workspace #vhomePatientOverview :is(.vhome-native-patient-card, .vhome-b1-workspace) {
+    overflow: clip;
+  }
+  html.vilda-home-workspace #vhomePatientOverview .vhome-b1-workspace {
+    --vhome-nav-top: calc(var(--gb-workspace-top, 0px) + var(--gb-workspace-header-height, 0px));
+    --vhome-nav-bottom: calc(var(--vilda-shell-dock-h, var(--mobile-dock-visible-lift, 0px)) + var(--space-8px));
+    /* Keep the card's natural footprint when the footer reduces the visible
+     * portion of its menu, even on a tab with very little content. */
+    min-height: min(var(--vhome-nav-content-height, 0px), calc(100dvh - var(--vhome-nav-top) - var(--vhome-nav-bottom)));
+  }
+  html.vilda-home-workspace #vhomePatientOverview .vhome-b1-nav {
+    position: sticky;
+    top: var(--vhome-nav-top);
+    align-self: start;
+    max-height: calc(100dvh - var(--vhome-nav-top) - max(var(--vhome-nav-bottom), var(--vhome-nav-below-card, 0px)));
+  }
+}
 html.vilda-home-workspace #vhomePatientOverview .vhome-b1-nav > [data-tab="reminders"] {
   gap: var(--space-6px);
   padding-inline-end: 2px;

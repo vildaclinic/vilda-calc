@@ -1953,13 +1953,19 @@ function Mt(){try{o.addEventListener("click",Pt,!0)}catch{}}function jt(){try{le
     }
     marker(owner.documentElement,"vilda-fixed-gabinet-header",!!pinnedNavigation);
     if(headerBox)updateWorkspaceTrail(owner,frame,pinnedNavigation,headerLayoutHeight(header,headerBox));
+    var sectionNav=gabinet&&owner.querySelector("#vhomePatientOverview .vhome-b1-nav");
+    if(rect(sectionNav)){
+      property("--vhome-nav-content-height",pixels(sectionNav.scrollHeight),owner);
+      var cardBottom=sectionNav.parentElement.getBoundingClientRect().bottom;
+      property("--vhome-nav-below-card",pixels(Math.max(0,owner.defaultView.innerHeight-cardBottom)),owner);
+    }
     var target=authTarget||firstVisible(owner,["#userSection fieldset.user-card","#clcrActivePanel","#clcrForm>.patient-card","#clcrForm","#userSection"]);
     var second=authTarget?null:firstVisible(owner,["#doctorSection","#clcrResultRail"]);
     var workspace=authTarget||firstVisible(owner,["#calcForm","#clcrWorkspace","#clcrForm"]);
     var fallback=firstVisible(owner,["#proGateBanner",".main-content>.container",".main-content","main"]);
     var footer=owner.querySelector("footer.site-footer"),footerInner=footer&&footer.querySelector(".site-footer__inner");
     var mobileFooterNavigation=syncGabinetFooterNavigation(owner,gabinet,footerInner);
-    watchSizes([workspaceHeader,gabinet,pinnedNavigation,pageTrail,target,second,workspace,fallback,footer,footerInner,frame,header,strip,actions]);
+    watchSizes([workspaceHeader,gabinet,pinnedNavigation,sectionNav,pageTrail,target,second,workspace,fallback,footer,footerInner,frame,header,strip,actions]);
     var footerBox=rect(footer),innerBox=rect(footerInner);
     syncFooterRail(owner,frame?frameBox:null,footer,footerBox,authVisible);
     if(footerBox&&!compact())property("--chrome-menu-footer-height",pixels(Math.max(96,footerBox.height)));

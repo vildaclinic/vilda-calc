@@ -133,6 +133,7 @@
     if (view.observer) view.observer.disconnect();
     view.notesObserver?.disconnect();
     view.timelineObserver?.disconnect();
+    view.navObserver?.disconnect();
     view.labObserver?.disconnect();
     if (view.centileObserver) view.centileObserver.disconnect();
     view.statusObserver?.disconnect();
@@ -705,6 +706,17 @@
       nav.appendChild(tab); view.scroller.appendChild(panel); view.tabs.push(tab); view.panels.push(panel);
     });
     view.mobile.addEventListener('change', function () { choose(view, view.mobile.value); });
+    function revealFocusedSection() {
+      var tab = d.activeElement;
+      if (tab?.parentElement !== nav || !tab.matches(':focus-visible')) return;
+      var item = tab.getBoundingClientRect(), list = nav.getBoundingClientRect();
+      if (item.top < list.top) nav.scrollTop += item.top - list.top;
+      else if (item.bottom > list.bottom) nav.scrollTop += item.bottom - list.bottom;
+    }
+    if (view.inline && w.ResizeObserver) {
+      view.navObserver = new w.ResizeObserver(revealFocusedSection);
+      view.navObserver.observe(nav);
+    }
     nav.addEventListener('click', function (event) {
       if (!view.treatment?.isEditing?.() && !view.note?.isEditing?.()) return;
       var target = event.target.closest('button[data-tab]');
@@ -717,7 +729,11 @@
       var index = Math.max(0, view.tabs.indexOf(d.activeElement));
       index = event.key === 'Home' ? 0 : event.key === 'End' ? view.tabs.length - 1
         : (index + (['ArrowDown','ArrowRight'].indexOf(event.key) !== -1 ? 1 : -1) + view.tabs.length) % view.tabs.length;
-      event.preventDefault(); view.tabs[index].focus({ preventScroll: true }); choose(view, view.tabs[index].dataset.tab);
+      event.preventDefault();
+      var next = view.tabs[index];
+      next.focus({ preventScroll: true });
+      choose(view, next.dataset.tab);
+      if (view.inline) revealFocusedSection();
     });
     workspace.append(nav, view.scroller);
     var children = [mobile, workspace];
