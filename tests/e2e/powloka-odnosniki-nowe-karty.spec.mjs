@@ -188,6 +188,9 @@ for (const sposob of sposoby) {
     await expect(link).toHaveAttribute('href', /przelicznik-jednostek\.html\?wskazanie=obesity_kids$/);
     const przed = await stanDokumentu(page);
     const wizyta = await frame.evaluate(id => window.VildaHomeEncounter.state(id).visitId, ids.a);
+    const historiaWizyt = () => frame.evaluate(id => window.VildaVault.getPatientVisits(id), ids.a);
+    const zapisane = await historiaWizyt();
+    expect(zapisane.length).toBeGreaterThan(0);
     const { popup, href } = await otworzNowaKarte(context, link, sposob);
     await sprawdzNowaKarte(popup, href, true);
     expect(await stanDokumentu(page)).toEqual(przed);
@@ -197,10 +200,21 @@ for (const sposob of sposoby) {
     await expect(frame.locator('#height')).toHaveValue('150');
     await link.evaluate(a => { a.removeAttribute('target'); });
     await link.click();
-    // A newly opened visit is recorded before Lab takes over the shell.
+    // Zwykłe wejście do Lab przekazuje kontekst szkicu. Samo otwarcie panelu
+    // diagnostycznego nie zapisuje kolejnej wizyty.
     await page.waitForURL(/#\/lab(?:\?|$)/);
     const lab = await ramka(page, 'Jednostki laboratoryjne');
     await expect(lab.locator('#labClinicalIndication')).toHaveValue('obesity_kids');
     await expect(lab.locator('#labSuggestResultsTitle')).toContainText('Otyłość u dzieci i młodzieży');
+    expect(await lab.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(ids.a);
+    expect(await historiaWizyt()).toEqual(zapisane);
+    await page.goBack();
+    await expect(page).toHaveURL(przed.url);
+    await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
+    await expect(dialog).toBeHidden();
+    expect(await frame.evaluate(id => window.VildaHomeEncounter.state(id).visitId, ids.a)).toBe(wizyta);
+    await expect(frame.locator('#weight')).toHaveValue('90');
+    await expect(frame.locator('#height')).toHaveValue('150');
+    expect(await historiaWizyt()).toEqual(zapisane);
   });
 }
