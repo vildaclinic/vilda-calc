@@ -731,17 +731,17 @@ function Sm_captureVisitWriter(win){
     }
     // A just-submitted native save can still be publishing the sidebar state.
     // Only this pane's committed receipt and unchanged form cover that interval.
-    function showSavedHistory(receipt,submitted,savedRow){
+    function showSavedHistory(receipt,submitted,savedRow,archiveCurrent,matchesSaved){
       function stillSubmitted(){
         var state=encounter.state(id);
         if(!isCurrent()||savedRow?.visitId!==visitId||!savedRow.snapshotId||savedRow.snapshotId!==state.snapshotId||
-            savedRow.rev!==state.revision||!status.isSubmittedFormCurrent(submitted))return false;
+            savedRow.rev!==state.revision||!status.isSubmittedFormCurrent(submitted)||!archiveCurrent())return false;
         // A prior checkpoint can belong to Start or to the document before F5.
         // It has no own-save witness in this pane. Require its live clean reference;
         // the home encounter validates the requested revision against the vault.
         if(!receipt){
           var decision=status.getCurrentDecision();
-          return decision.ready&&decision.state==="saved";
+          return decision.ready&&(decision.state==="saved"||matchesSaved===true);
         }
         if(receipt.referenceVerified!==true||receipt.patientId!==id||receipt.snapshotId!==savedRow.snapshotId)return false;
         var witness=api.getCommittedSaveWitness({patientId:id,snapshotId:receipt.snapshotId,applySequence:api.getApplyLoadedDataSequence()});

@@ -284,7 +284,7 @@
 <script defer src="vilda_macro_practice.js?v=3"></script>
 <script defer src="vilda_activity_burn.js?v=1"></script>
 <script defer src="vilda_food_summary.js?v=3"></script>
-<script defer src="vilda_dob_age.js?v=14"></script>
+<script defer src="vilda_dob_age.js?v=15"></script>
 <script defer src="vilda_lab_neonatal_context.js?v=5"></script>
 <script defer src="vilda_puberty_assessment.js?v=3"></script>
 <script defer src="vilda_puberty_assessment_state.js?v=7"></script>
@@ -330,7 +330,7 @@
 <script defer src="vilda_sga_catchup.js?v=2"></script>
 <script defer src="vilda_patient_narrative.js?v=22"></script>
 <script defer src="vilda_patient_narrative_ui.js?v=13"></script>
-<script defer src="vilda_advanced_growth.js?v=84"></script>
+<script defer src="vilda_advanced_growth.js?v=85"></script>
 <script defer src="vilda_growth_method_ledger.js?v=2"></script>
 <script defer src="vilda_growth_prediction_validation_model.js?v=4"></script>
 <script defer src="vilda_growth_prediction_validation.js?v=16"></script>
@@ -495,11 +495,6 @@
       </div>
     </div>
     <div class="container">
-      <div id="docproVisitActions" hidden>
-        <span>Wizyta w toku</span>
-        <button type="button" id="docproFinishVisit">Zakończ wizytę</button>
-        <span id="docproFinishFeedback" role="status"></span>
-      </div>
 <form id="calcForm" onsubmit="return false;">
   <!-- Sekcja danych użytkownika: w module DocPro karta powinna zajmować lewą kolumnę
        w układzie dwukolumnowym, identycznie jak na stronie głównej. -->
@@ -508,6 +503,11 @@
          Zachowujemy legendę i pole na imię i nazwisko oraz używamy tych samych identyfikatorów,
          aby dane były synchronizowane pomiędzy stronami. -->
     <fieldset class="user-card">
+      <div id="docproVisitActions" hidden>
+        <span>Wizyta w toku</span>
+        <button type="button" id="docproFinishVisit">Zakończ wizytę</button>
+        <span id="docproFinishFeedback" role="status"></span>
+      </div>
       <!-- Zmodyfikowane pole wieku: lata oraz opcjonalnie miesiące -->
       <!-- P-SPLIT na docpro (zlecenie właściciela 2026-09-15): tak jak na stronie głównej —
            widoczne Nazwisko/Imię, ukryte #name jako kanon „Nazwisko Imię" (czyta je kolektor,

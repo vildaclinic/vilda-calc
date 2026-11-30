@@ -789,7 +789,7 @@
  },
  "inline_docpro_00.css": {
   "v": 3,
-  "sha256": "dc44f244771af0a429f8f0518c807de0926da472dc955fb428d3f0b75d00b789"
+  "sha256": "b5011a65d51ae9b31655b87e2d4837d3a4d08d67bae350db2e42a7fd7e3e43ed"
  },
  "inline_docpro_00.js": {
   "v": 1,
@@ -1124,8 +1124,8 @@
   "sha256": "41b71165f880cf5a5810da5629a86a6aef5b77471306e3e0719ef5073b5595c4"
  },
  "vilda_advanced_growth.js": {
-  "v": 84,
-  "sha256": "248b6a222855efddcef22b9c9df5ff312725999943adac1ab26fb7ea30f22f53"
+  "v": 85,
+  "sha256": "324ea793c1584cdea0c719c2608e83bf831e5c646fbabdcf895fa68e03cabb68"
  },
  "vilda_amh_age_reference.js": {
   "v": 1,
@@ -1317,7 +1317,7 @@
  },
  "vilda_data_import_export.js": {
   "v": 132,
-  "sha256": "2c98756b921856e2078a18a57bcc72fc105ce509a2c4874fa69ff46d11f52ff7"
+  "sha256": "f6dd03749d36548eeda74231210bc381cc5757fe36bd83e0df6ef7b1b271c780"
  },
  "vilda_data_safety_explainer.js": {
   "v": 5,
@@ -1336,8 +1336,8 @@
   "sha256": "7dab5de444b39167a8568fce1e5274a403b1b967f83e3c31cc717a44500dfe34"
  },
  "vilda_dob_age.js": {
-  "v": 14,
-  "sha256": "289e60e2e12f0c35319e60e02e1952514f4cf3568fc7e26de4cf4195603b3939"
+  "v": 15,
+  "sha256": "18328fb2a629a94e439fbaeedc80b5ea7b51a6f7e3f6f0df3beefc1ded1dcb0a"
  },
  "vilda_docpro_visit_guard.js": {
   "v": 4,
@@ -1585,7 +1585,7 @@
  },
  "vilda_home_encounter.js": {
   "v": 14,
-  "sha256": "83d5870bd26a8a9adf03eef9ccb9e58bafe0cbca48461918cb3d433499473fdd"
+  "sha256": "51b92e50d1c73b8ecea583621455d3ddc239a30e00115474a812af4cd2598cf8"
  },
  "vilda_home_gabinet.css": {
   "v": 17,
@@ -1736,8 +1736,8 @@
   "sha256": "9c24fd7b60daf419e2943d19ed63dba240ec5a0ae276e2aad1c8e374910d4422"
  },
  "vilda_home_workspace.js": {
-  "v": 13,
-  "sha256": "df0b7029a896276fbbb4bea0638709257b1f81ea3d228a6cebbdfd2072a1c338"
+  "v": 14,
+  "sha256": "6a0b90e3f0abaa06472fd9e5e902b4a153fed2975974feda7e3ddd0ce601c740"
  },
  "vilda_hormone_lifespan.css": {
   "v": 7,
@@ -2209,7 +2209,7 @@
  },
  "vilda_shell.js": {
   "v": 93,
-  "sha256": "ea19ab3211cde308481823ae10d25da6df915846eaaddaf5307f03a062b538cf"
+  "sha256": "90dffa24960646c152f3de9d0ece0e03a3c2b805e8adba7bd28c73c33a7f06de"
  },
  "vilda_spojnosc_zapisow.js": {
   "v": 3,

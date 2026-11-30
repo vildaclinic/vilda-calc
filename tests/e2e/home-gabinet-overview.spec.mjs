@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { expectReachableFooter } from '../support/header-layout-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
+import { saveVisit } from '../support/visit-identity-fixture.mjs';
 import { createFictionalAccount, fictionalPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { prepareGabinet as prepare, choosePatient } from '../support/gabinet-patient-fixture.mjs';
 
@@ -1242,19 +1243,15 @@ async function saveReminderOnly(page) {
     return patient.snapshots.filter(snapshot => snapshot.payload?.visit?.visitId === visitId).length;
   }, { id: ids.a, visitId: visit.visitId });
   await expect.poll(revisions).toBe(1);
-  return { frame, ids, before, finish, text, visit, revisions };
+  return { frame, ids, before, text, visit, revisions };
 }
 
 test('a consultation containing only a reminder saves its own visit and leaves the previous measurements intact', async ({ page }) => {
-  const { frame, ids, before, finish, text, visit, revisions } = await saveReminderOnly(page);
-  const state = () => frame.evaluate(id => window.VildaHomeEncounter.state(id), ids.a);
-  const recorded = await state();
+  const { frame, ids, before, text, visit, revisions } = await saveReminderOnly(page);
+  const recorded = await frame.evaluate(id => window.VildaHomeEncounter.state(id), ids.a);
   expect(recorded).toMatchObject({ mode: 'new', visitId: visit.visitId, snapshotId: expect.any(String), revision: 0 });
-  const save = page.locator('#saveDataBtnSidebar');
-  await expect(save).toHaveAccessibleName('Zapisz zmiany');
-  await save.click();
-  await expect.poll(state).toMatchObject({ mode: 'new', visitId: visit.visitId, snapshotId: recorded.snapshotId, revision: 0, busy: false });
-  await finish.click();
+  await expect(page.locator('#saveDataBtnSidebar')).toHaveAccessibleName('Zapisz zmiany');
+  await saveVisit(page, frame, ids.a, { expectUnchanged: true });
   await expect(frame.locator('#vhomeGabinetHeader').getByRole('button', { name: 'Nowa wizyta', exact: true })).toBeVisible();
   expect(await revisions()).toBe(1);
 

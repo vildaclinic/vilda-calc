@@ -33,18 +33,17 @@ export async function clickSave(page) {
   }
 }
 
-export async function saveVisit(page, frame, patientId, { sameAgeHistoryConflict = false } = {}) {
+export async function saveVisit(page, frame, patientId, { sameAgeHistoryConflict = false, expectUnchanged = false } = {}) {
   const before = await patientRecord(frame, patientId);
   const active = await frame.evaluate(id => {
     const home = window.VildaHomeGabinet || window.parent?.document.querySelector('iframe.app-pane[title="Start"]')?.contentWindow?.VildaHomeGabinet;
     const encounter = window.VildaHomeEncounter || window.parent?.document.querySelector('iframe.app-pane[title="Start"]')?.contentWindow?.VildaHomeEncounter;
     const state = home?.isAvailable() && encounter?.state(id);
     if (!state) return null;
-    const separateFinish = typeof encounter.finish === 'function';
-    const decision = window.VildaSaveStatusIndicator.getCurrentDecision();
-    return { ...state, separateFinish, unchanged: separateFinish && !!state.snapshotId && decision.ready && decision.state === 'saved' };
+    return { ...state, separateFinish: typeof encounter.finish === 'function' };
   }, patientId);
   if (active) expect(['new', 'edit']).toContain(active.mode);
+  if (expectUnchanged) expect(active?.snapshotId).toBeTruthy();
   await clickSave(page);
   if (sameAgeHistoryConflict) {
     // Dwa pomiary tego samego dnia mają ten sam wiek w dotychczasowej tabeli
@@ -56,13 +55,19 @@ export async function saveVisit(page, frame, patientId, { sameAgeHistoryConflict
     await expect(conflict).toHaveCount(0);
   }
   if (active) {
-    const revision = active.snapshotId ? active.revision + (active.unchanged ? 0 : 1) : 0;
+    const revision = active.snapshotId ? active.revision + (expectUnchanged ? 0 : 1) : 0;
     const expected = { id: patientId, visitId: active.visitId };
     await expect.poll(() => frame.evaluate(async ({ id, visitId }) => {
       const row = (await window.VildaVault.getPatientVisits(id)).find(item => item.visitId === visitId);
       return row?.rev;
     }, expected), { message: 'sejf potwierdził dokładną rewizję tej wizyty', timeout: 30_000 }).toBe(revision);
     if (active.separateFinish) {
+      await expect.poll(() => frame.evaluate(id => {
+        const start = window.parent?.document.querySelector('iframe.app-pane[title="Start"]')?.contentWindow || window;
+        return start.VildaHomeEncounter.state(id);
+      }, patientId), { timeout: 30_000 }).toMatchObject({
+        mode: active.mode, visitId: active.visitId, revision, busy: false,
+      });
       await frame.getByRole('button', { name: 'Zakończ wizytę', exact: true }).click();
     }
     await frame.waitForFunction(({ id, visitId }) => {
@@ -77,7 +82,7 @@ export async function saveVisit(page, frame, patientId, { sameAgeHistoryConflict
     expect(saved.payload.visit.patientId).toBe(patientId);
     expect(saved.rev).toBe(revision);
     if (active.snapshotId) expect(saved.snapshotId).toBe(active.snapshotId);
-    if (active.unchanged) expect(saved).toEqual(before.snapshots.find(row => row.snapshotId === active.snapshotId));
+    if (expectUnchanged) expect(saved).toEqual(before.snapshots.find(row => row.snapshotId === active.snapshotId));
     return saved;
   }
   await expect.poll(async () => (await patientRecord(frame, patientId)).snapshots.length,

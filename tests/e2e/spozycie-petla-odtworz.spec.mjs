@@ -19,9 +19,9 @@ import { expect, test } from '../support/test-czas.mjs';
 //
 // Strażnicy liczą wywołania, nie mierzą czasu. Dane wyłącznie FIKCYJNE.
 import { createFictionalAccount } from '../support/centile-live-fixture.mjs';
-import { wczytajHistorieGh } from '../support/gabinet-gh-wzrost.mjs';
+import { otworzPomiaryWzrostu, wczytajHistorieGh } from '../support/gabinet-gh-wzrost.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
-import { saveVisit } from '../support/visit-identity-fixture.mjs';
+import { patientRecord, saveVisit } from '../support/visit-identity-fixture.mjs';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -47,10 +47,21 @@ const punktyGh = (wariant) => WIEK_PUNKTOW.map((m, k) => {
   };
 });
 
-async function policzPacjentke(page, wariant) {
+async function policzPacjentke(page, wariant, { skorygujWzrost = false } = {}) {
   const points = punktyGh(wariant);
+  const pomiary = RECZNE.map(([ageMonths, height, weight]) => ({ ageMonths, height, weight }));
+  const poprawionyWzrost = pomiary[0].height;
+  if (skorygujWzrost) pomiary[0].height -= 0.5;
   const id = await wczytajHistorieGh(page, { lastName: 'Probna', firstName: 'Dorota', sex: 'F', age: 12, ageMonths: 0,
-    height: 150, weight: wariant.masa }, RECZNE.map(([ageMonths, height, weight]) => ({ ageMonths, height, weight })), points);
+    height: 150, weight: wariant.masa }, pomiary, points);
+  if (skorygujWzrost) {
+    const dialog = await otworzPomiaryWzrostu(page);
+    const wzrost = dialog.locator('[data-growth-source-index="0"] [data-growth-history-field="2"]');
+    await expect(wzrost).toHaveValue(String(pomiary[0].height));
+    await wzrost.fill(String(poprawionyWzrost));
+    await dialog.getByRole('button', { name: 'Zastosuj dane', exact: true }).click();
+    await expect(dialog).toBeHidden();
+  }
   expect(await page.evaluate(() => window.ghTherapyPoints.map(point => point.id))).toEqual(points.map(point => point.id));
   // The point at the current visit may already be represented by today's
   // measurement; all four earlier therapy points must have a native mirror.
@@ -97,9 +108,10 @@ test.describe('„Odtwórz zapis” u pacjentki z punktem GH na bieżącej wizyc
       // czerwień na kodzie sprzed poprawki zamiast przerwać test w połowie pętli.
       test.setTimeout(240_000);
       await createFictionalAccount(page);
-      const pid = await policzPacjentke(page, wariant);
+      const pid = await policzPacjentke(page, wariant, { skorygujWzrost: true });
       const przedZapisem = await tabela(page);
-      await saveVisit(page, page, pid);
+      const zapis = await saveVisit(page, page, pid);
+      expect(zapis.payload.advanced.data.measurements[0].height).toBe(RECZNE[0][1]);
 
       await openPatientOverview(page, pid);
       await wlaczLicznik(page);
@@ -155,8 +167,14 @@ test.describe('Monitor GH w DocPro buduje lustro punktów jednym przeliczeniem',
     test.setTimeout(180_000);
     await createFictionalAccount(page);
     const patientId = await policzPacjentke(page, WARIANTY[0]);
-    // The two standalone pages share a completed patient session.
-    await saveVisit(page, page, patientId);
+    const rekordPrzedZakonczeniem = await patientRecord(page, patientId);
+    await page.getByRole('button', { name: 'Zakończ wizytę', exact: true }).click();
+    await expect.poll(() => page.evaluate(id => {
+      const stan = window.VildaHomeEncounter.state(id);
+      return !stan.busy && stan.mode;
+    }, patientId), { timeout: 30_000 }).toBe('browse');
+    expect(await patientRecord(page, patientId), 'Samo zakończenie zachowuje cały archiwalny rekord pacjenta')
+      .toEqual(rekordPrzedZakonczeniem);
     await page.goto('/docpro.html', { waitUntil: 'load' });
     await page.waitForFunction(() => typeof window.refreshGHTherapyMonitor === 'function', null, { timeout: 60000 });
     // Odtworzenie stanu DocPro biegnie w przebiegach do 1,5 s po starcie strony (+350 ms na zapis).
@@ -164,6 +182,10 @@ test.describe('Monitor GH w DocPro buduje lustro punktów jednym przeliczeniem',
     // Trajectory renders after the restored measurements have been analysed.
     // Include the full baseline result in the comparison with the refreshed card.
     await expect(page.locator('#advResults .vtap')).toBeAttached();
+    await expect.poll(() => page.evaluate(() => {
+      const { ready, state } = window.VildaSaveStatusIndicator.getCurrentDecision();
+      return ready && state;
+    }), { message: 'Po zakończeniu wizyty odtworzenie jej w DocPro zachowuje stan zapisany' }).toBe('saved');
     const przed = await stanDocPro(page);
     expect(przed.lustro.length, 'lustro punktów GH w ukrytej karcie DocPro').toBeGreaterThanOrEqual(WIEK_PUNKTOW.length - 1);
     // Wiersze lustra niosą wartości punktów z monitora (pominięte przeliczenie pośrednie nie może

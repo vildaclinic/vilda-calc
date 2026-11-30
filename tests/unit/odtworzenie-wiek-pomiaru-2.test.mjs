@@ -230,6 +230,41 @@ const zapisanaWizyta = () => ({
   user: { sex: 'M', dobISO: '2009-07-20', age: 16, ageMonths: 11, height: 174, weight: 62, measuredAtISO: '2026-07-19' },
 });
 
+describe('Samodzielny DocPro po przywróceniu zakończonej wizyty', () => {
+  function odtworzDocpro() {
+    const f = formularz({ wybor: 'restore', pomiar: { weight: 52, height: 150 } });
+    const rekord = {
+      visit: { patientId: 'p1', visitId: 'w1' },
+      user: { weight: 52, height: 150, age: 12, measuredAtISO: '2026-06-17' },
+      timestampISO: '2026-06-18T12:00:00Z',
+    };
+    f.sesja.set('vildaCurrentPatientId', 'p1');
+    f.win.VildaDocproStatePersistence = { isReady: () => true };
+    f.win.VildaVault = { isUnlocked: () => true, getCurrentUser: () => ({ userId: 'lekarz' }) };
+    f.win.VildaVisitContext = { capture: () => ({ patientId: 'p1', visitId: 'w1' }) };
+    f.win.VildaPanelPacjent = { wlasciciel: () => 'p1', nieaktualny: () => false };
+    f.win.VildaDataImportExport = { getRestoredVisitReference: id => id === 'p1' ? rekord : null };
+    return { ...f, rekord, data: () => f.D.readMeasuredAtISO(new Date(2026, 5, 19)) };
+  }
+
+  it('utrzymuje zapisaną datę pomiaru przy ręcznym wieku i bez ponownego wczytywania kartoteki', () => {
+    expect(odtworzDocpro().data()).toBe('2026-06-17');
+  });
+
+  it.each([
+    ['zmiana pomiaru', f => { f.pola.weight.value = '53'; }],
+    ['inna wizyta tej samej osoby', f => { f.rekord.visit.visitId = 'w2'; }],
+    ['inny pacjent', f => { f.rekord.visit.patientId = 'p2'; }],
+    ['niepotwierdzony odczyt', f => { f.win.VildaDataImportExport.getRestoredVisitReference = () => null; }],
+    ['sama data zapisu', f => { delete f.rekord.user.measuredAtISO; }],
+    ['nowa wizyta', f => { f.sesja.set('vildaLoadChoiceV1', 'new'); }],
+  ])('pomija odtworzoną datę, gdy występuje %s', (_, zmien) => {
+    const f = odtworzDocpro();
+    zmien(f);
+    expect(f.data()).toBeNull();
+  });
+});
+
 describe('P-ODTWORZ-WIEK-2 (R1/G4) — wizyta zapisana po „Nowym pomiarze" zostaje pomiarem ze swoim dniem', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });

@@ -609,10 +609,11 @@
     return el ? el.value : '';
   }
 
-  // A cold Klirens pane restores the shared visit without loading a second
-  // patient chart. Only its own visit can supply an explicit measurement date.
-  function pomiarSesjiKlirensu() {
-    if (!pole('clcrForm') || pole('dobInput')) return null;
+  // DocPro and Klirens can restore a visit without loading its chart again.
+  // Only that restored visit can supply its explicit measurement date.
+  function pomiarOdtworzonejSesji() {
+    var docpro = !!w.VildaDocproStatePersistence;
+    if (!docpro && (!pole('clcrForm') || pole('dobInput'))) return null;
     try {
       var id = w.sessionStorage.getItem('vildaCurrentPatientId');
       var panel = w.VildaPanelPacjent, vault = w.VildaVault;
@@ -620,7 +621,9 @@
           panel?.wlasciciel() !== id || panel.nieaktualny()) return null;
       var visit = w.VildaVisitContext?.capture(null, {patientId: id, readOnly: true});
       if (!visit?.visitId || visit.patientId !== id) return null;
-      var zapis = w.VildaPersistence?.readMainSession();
+      var zapis = docpro
+        ? w.VildaDataImportExport?.getRestoredVisitReference?.(id)
+        : w.VildaPersistence?.readMainSession();
       if (zapis?.visit?.visitId !== visit.visitId || zapis.visit.patientId !== id ||
           !/^\d{4}-\d{2}-\d{2}$/.test(zapis.user?.measuredAtISO || '')) return null;
       // The save timestamp cannot date a measurement. The caller checks the
@@ -651,7 +654,7 @@
       if (!ageFromDobISO(readISO(), dzis)) return null;
       return doISO(dzis.getFullYear(), dzis.getMonth() + 1, dzis.getDate());
     }
-    var rekord = trybPomiaru() ? rekordWczytany() || pomiarSesjiKlirensu() : null;
+    var rekord = trybPomiaru() ? rekordWczytany() || pomiarOdtworzonejSesji() : null;
     if (rekord && pomiarNiezmieniony(rekord)) {
       var zrodlo = zrodloDobyPomiaru(rekord);
       if (!zrodlo || zrodlo.doba.getTime() > dzis.getTime()) return null;

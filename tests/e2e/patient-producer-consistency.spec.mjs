@@ -1073,7 +1073,18 @@ test('independent histories: native Add creates only its own editable pair and d
   await seedPal(page, fixture.ids.a, { independent: true });
   await loadPatient(page, fixture.ids.a, 'restore');
   await readyForPatient(page);
-  const before = await currentHistories(page), records = await vaultRecords(page, fixture.ids);
+  const before = await currentHistories(page);
+  const encounter = () => page.evaluate(id => window.VildaHomeEncounter.state(id), fixture.ids.a);
+  const opened = await encounter();
+  await page.locator('#saveDataBtnSidebar').click();
+  await expect.poll(encounter, { timeout: 30_000 }).toMatchObject({
+    mode: 'edit', snapshotId: opened.snapshotId, revision: opened.revision + 1, busy: false,
+  });
+  const records = await vaultRecords(page, fixture.ids);
+  const checkpoint = records.flatMap(patient => patient.snapshots).find(row => row.snapshotId === opened.snapshotId);
+  expect(checkpoint.rev).toBe(opened.revision + 1);
+  expect(checkpoint.payload.advanced.data.measurements).toEqual(INDEPENDENT_ADVANCED_HISTORY);
+  expect(checkpoint.payload.intake.history).toEqual(before.intake);
   const savedReference = await reference(page);
   const statusRoundtrip = [{ stage: 'before Add', decision: await decision(page) }];
   for (const [source, years] of [['advanced', 9], ['intake', 11]]) {
@@ -1125,7 +1136,11 @@ test('independent histories: native Add creates only its own editable pair and d
   await test.info().attach('native-pairing-status-roundtrip', { contentType: 'application/json', body: JSON.stringify(statusRoundtrip) });
   expect(await reference(page)).toBe(savedReference);
   expect(await vaultRecords(page, fixture.ids)).toEqual(records);
+  // The status fingerprint treats neutral editor defaults as equivalent.
+  // The next explicit save must still commit the rebuilt native archive.
+  expect(await decision(page)).toEqual({ ready: true, state: 'saved' });
   const snapshot = await saveVisit(page, page, fixture.ids.a);
+  expect(snapshot.rev).toBe(checkpoint.rev + 1);
   expect(snapshot.payload.growthBasic.data.measurements).toEqual(before.basic);
   expect(snapshot.payload.advanced.data.measurements).toEqual(ADVANCED_AFTER_NATIVE_DELETE);
   expect(snapshot.payload.intake.history).toEqual(before.intake);

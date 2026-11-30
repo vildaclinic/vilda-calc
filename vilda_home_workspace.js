@@ -139,6 +139,7 @@
       && w.VildaAuthUI && w.VildaAuthUI.isBootReady()) {
       toggle.checked = true;
       toggle.dispatchEvent(new w.Event('change', { bubbles: true }));
+      w.VildaHomeEncounter?.automaticDoctorResultsShown?.();
     }
     d.documentElement.classList.toggle('vhome-doctor-results', !!(available && toggle && toggle.checked && w.professionalMode));
   }
