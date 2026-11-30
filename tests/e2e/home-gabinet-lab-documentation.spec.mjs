@@ -3,6 +3,8 @@ import { prepareGabinet, choosePatient } from '../support/gabinet-patient-fixtur
 import { shellFrame } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { wybierzBadanie } from '../support/lab-historia-dane.mjs';
+import { expectLabReset } from '../support/lab-session-reset.mjs';
+import { CLOSE_PATIENT, clearFromMenu } from '../support/clear-current-state-fixture.mjs';
 
 test.use({ serviceWorkers: 'block' });
 test.setTimeout(120_000);
@@ -87,6 +89,21 @@ test('Gabinet preserves the open visit and specimen dates for single and package
   expect(new Set(notes.map(n => n.id)).size).toBe(3);
   expect(await visits(frame, patientId)).toEqual(afterPackage);
   checkOrigin(notes, patientId, visit);
+
+  // A second, unsaved laboratory calculation is local to this patient.
+  await lab.locator('#labValue').fill('5,6');
+  await expect(lab.locator('#labResultSection')).not.toHaveClass(/is-empty/);
+  await page.goBack();
+  await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
+  await expect.poll(() => frame.evaluate(() => window.VildaPanelPacjent.wlasciciel())).toBe(patientId);
+  await clearFromMenu(page, CLOSE_PATIENT);
+  await expect(frame.locator('[data-vhome-screen="office"]')).toBeVisible();
+  expect(await frame.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBeNull();
+  await expectLabReset(lab);
+  await openLab(page);
+  await expectLabReset(lab);
+  expect(await results(frame, patientId, [sampleDate, singleDate])).toEqual(notes);
+  expect(await visits(frame, patientId)).toEqual(afterPackage);
 });
 
 test('F5 w Lab po przejściu przez Notatnik zachowuje szkic i przypisuje oba wyniki do pierwotnej wizyty', {tag:'@gabinet-webkit'}, async ({page}) => {

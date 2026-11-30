@@ -1,4 +1,5 @@
 import { expect } from '@playwright/test';
+import { CLEAR_CALCULATION, clearFromMenu } from './clear-current-state-fixture.mjs';
 import { closeChromeMenu, visibleChromeMenu } from './chrome-menu-fixture.mjs';
 import { bezBaneraZgody, wybierzBadanie } from './lab-historia-dane.mjs';
 
@@ -52,9 +53,16 @@ export async function navigateResetForm(page, label, route) {
   await menu.getByRole('link', { name: label, exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/app\\.html#/${route}$`, 'u'));
   await closeChromeMenu(page);
-  const iframe = page.locator('iframe.app-pane:not([hidden])');
+  if (route === 'lab') return labResetFrame(page);
+  const iframe = page.locator('iframe.app-pane[title="Start"]');
   await expect(iframe).toBeVisible();
-  return (await iframe.elementHandle()).contentFrame();
+  const start = await (await iframe.elementHandle()).contentFrame();
+  await start.waitForFunction(() => window.VildaAuthUI?.isBootReady());
+  const guest = start.getByRole('button', { name: 'Korzystaj bez logowania', exact: true });
+  if (await guest.isVisible()) await guest.click();
+  await start.waitForFunction(() => window.VildaGuestMode === true && !document.documentElement.classList.contains('vilda-auth-locked')
+    && window.VildaDataImportExport && !window.VildaDataImportExport.isMainSessionRestorePending());
+  return start;
 }
 
 export async function fillLabResetForm(frame) {
@@ -91,7 +99,6 @@ export async function expectLabReset(frame) {
 }
 
 export async function fillResetStart(frame) {
-  await expect(frame.locator('#clearAllDataBtn')).toBeVisible();
   await frame.locator('#age').fill('31');
   await frame.locator('#height').fill('171');
   await frame.locator('#weight').fill('71');
@@ -99,12 +106,7 @@ export async function fillResetStart(frame) {
 
 export async function clearStartForm(page, frame, action) {
   if (action === 'main') await frame.locator('#clearAllDataBtn').click();
-  else {
-    const menu = await visibleChromeMenu(page);
-    const clear = menu.getByRole('button', { name: 'Wyczyść', exact: true });
-    await expect(clear).toBeEnabled();
-    await clear.click();
-  }
+  else await clearFromMenu(page, CLEAR_CALCULATION);
   await expect(frame.locator('#age')).toHaveValue('');
   await expect(frame.locator('#height')).toHaveValue('');
 }
@@ -117,6 +119,7 @@ export async function globalLabReset(page, action) {
   await closeChromeMenu(page);
   const start = await navigateResetForm(page, 'Start', 'start');
   await fillResetStart(start);
+  expect(await start.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBeNull();
   await clearStartForm(page, start, action);
   // Observe the already loaded, hidden laboratory frame before navigating back.
   // The event must also reach packages, pinning and other patient-context listeners.
