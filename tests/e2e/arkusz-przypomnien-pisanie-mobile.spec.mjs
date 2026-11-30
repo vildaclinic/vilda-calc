@@ -25,7 +25,7 @@ async function ramkaStart(page) {
 // Konto z dwiema fikcyjnymi pacjentkami i jedną zaległą kontrolą. Przy każdym wczytaniu strony znaczniki
 // „pokazano/zamknięto dziś” są ustawione, więc zegar arkusza (3 s po odblokowaniu) sam go nie pokaże —
 // test nie ściga się z nim pod obciążeniem. Nowy dzień zaczyna `nowyDzien()`: od tej chwili znaczniki
-// nie wracają, także w panelu wczytywanym później (Terminarz w tle).
+// nie wracają, także w otwartym wcześniej Terminarzu.
 async function przygotuj(page) {
   await page.addInitScript(() => {
     try {
@@ -72,7 +72,7 @@ const nowyDzien = (page) => page.evaluate(() => {
   return wywolane;
 });
 
-// Arkusze w powłoce i we WSZYSTKICH ramkach, także ukrytych (Terminarz wczytuje się w tle).
+// Arkusze w powłoce i we wszystkich ramkach, w tym w ukrytym Terminarzu.
 const arkusze = (page) => page.evaluate((sel) => {
   const wynik = [];
   if (document.querySelector(sel)) wynik.push('powłoka');
@@ -101,14 +101,17 @@ async function dotknijNazwiska(page, start) {
 test('pierwsze uruchomienie dnia: arkusz nie otwiera się po pisaniu; dzwonek otwiera jeden arkusz w powłoce', async ({ page }) => {
   test.setTimeout(150_000);
   const start = await przygotuj(page);
-  // Terminarz wczytuje się w tle ok. 1–1,5 s po starcie; to on pokazywał arkusz niewidocznie.
-  await page.waitForFunction(() => [...document.querySelectorAll('iframe')].some((f) => f.hidden && f.title === 'Terminarz'
-    && f.contentWindow && f.contentWindow.VildaAuthUI && f.contentWindow.VildaVault && f.contentWindow.VildaVault.isUnlocked()), null, { timeout: 30000 });
+  // Otwórz Terminarz i zostaw go w tle, bo to jego ukryta ramka pokazywała arkusz.
+  await page.evaluate(() => window.VildaShell.navigate('terminarz'));
+  await page.waitForFunction(() => [...document.querySelectorAll('iframe')].some((f) => !f.hidden && f.title === 'Terminarz'
+    && typeof f.contentWindow?.VildaAuthUI?.maybeShowReminders === 'function' && f.contentWindow?.VildaVault?.isUnlocked()), null, { timeout: 30000 });
+  await page.evaluate(() => window.VildaShell.navigate('start'));
+  await expect(page.locator('iframe.app-pane[title="Terminarz"][hidden]')).toBeAttached();
   await dotknijNazwiska(page, start);
   await page.keyboard.type('Fik');
   await expect.poll(async () => (await stanPola(start)).lista).toBe('block');
   // Arkusz próbuje wejść w trakcie pisania — przed zmianą wchodził od razu.
-  expect(await nowyDzien(page), 'powłoka, Start i panele w tle').toBeGreaterThanOrEqual(3);
+  expect(await nowyDzien(page), 'powłoka, Start i ukryty Terminarz').toBeGreaterThanOrEqual(3);
 
   // Lekarz pisze dalej przez 7 s.
   for (const znak of 'cyjna') {
