@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createFictionalVault, shellFrame } from '../support/centile-live-fixture.mjs';
+import { createFictionalVault, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { createPatientLoadMenuFixture } from '../support/patient-load-menu-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { installPatientRefreshProbe, captureRefreshPatient } from '../support/patient-refresh-status-fixture.mjs';
@@ -126,12 +126,14 @@ for (const width of [1440, 390]) {
             decision: { ready: true, state } });
         }
         if (state === 'dirty') {
-          // The presentation must leave the real unsaved-data guard intact.
+          // The paint trace is complete. Reuse this account's saved test plan
+          // in both new documents before exercising the PRO patient-card guard.
+          await useSavedFixturePlan(page, owner);
           const menu = await visibleChromeMenu(page);
-          await menu.locator('[data-menu-clear]').click();
-          const warning = owner.getByRole('dialog', { name: /^Zapisać (wpisane dane|zmiany) przed wyczyszczeniem\?$/u });
+          await menu.getByRole('button', {name:'Zamknij kartę pacjenta',exact:true}).click();
+          const warning = owner.getByRole('dialog', { name: 'Zamknąć kartę pacjenta?' });
           await expect(warning).toBeVisible();
-          await warning.getByRole('button', { name: 'Anuluj', exact: true }).click();
+          await warning.getByRole('button', {name:'Wróć do wizyty',exact:true}).click();
           expect((await captureRefreshPatient(owner)).fields).toEqual(after.fields);
         }
       } catch (error) {

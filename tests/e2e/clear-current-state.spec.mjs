@@ -1,16 +1,9 @@
 import { expect, test } from '../support/test-czas.mjs';
-import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
-import { CLEAR_DIALOG, cancelThenDiscard, expectPubertyCleared, fillValidPatient,
+import { fixturePreferences } from '../support/centile-live-fixture.mjs';
+import { CLEAR_DIALOG, CLOSE_DIALOG, CLOSE_PATIENT, cancelThenDiscard, clearFromMenu, expectPubertyCleared, fillValidPatient,
   finishOwnReceipt, holdRealSaveReturn, loadPatient, openFictionalClearAccount,
   openPuberty, patientState, prepareDocProUserFlow, proveStaleDebounceWindow, readyClearPage, stage,
 } from '../support/clear-current-state-fixture.mjs';
-
-const clearFromMenu = async page => {
-  const menu = await visibleChromeMenu(page);
-  const clear = menu.getByRole('button', { name: 'Wyczyść', exact: true });
-  await expect(clear).toBeEnabled();
-  await clear.click();
-};
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 test.setTimeout(150_000);
@@ -108,12 +101,16 @@ test('Clear does not invent changes for a loaded legacy patient or defaults on S
     intake: { history: [{ ageMonths: 120, height: 140, weight: 32 }], pal: '1.4' },
   }, { dedup: false })).patientId);
   const original = await page.evaluate(id => window.VildaVault.getPatient(id), patientId);
-  for (const path of ['/index.html', '/docpro.html', '/kalkulator-klirens.html']) {
+  // DocPro grants the fictional account its required PRO access. Exercise
+  // both free calculators first, then the local DocPro close on a saved card.
+  for (const path of ['/index.html', '/kalkulator-klirens.html', '/docpro.html']) {
     if (!page.url().endsWith('/index.html')) { await page.goto('/index.html', { waitUntil: 'load' }); await readyClearPage(page); }
     await readyClearPage(page);
     await loadPatient(page, patientId, 'restore');
     await expect.poll(() => page.evaluate(() => window.VildaSaveStatusIndicator.getState())).toBe('saved');
     if (path !== '/index.html') {
+      // The real entitlement survives the standalone DocPro → Gabinet navigation.
+      if (path === '/docpro.html') await fixturePreferences(page, {pro: true});
       await page.goto(path, { waitUntil: 'load' }); await readyClearPage(page);
       if (path === '/docpro.html') await prepareDocProUserFlow(page);
     }
@@ -134,7 +131,15 @@ test('Clear does not invent changes for a loaded legacy patient or defaults on S
       await expect(page.getByRole('dialog')).toHaveCount(0);
       await expect(page.locator('#height')).toHaveValue('150');
       await expect.poll(() => page.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().state)).toBe('saved');
-      await clearFromMenu(page);
+      await clearFromMenu(page, 'Wyczyść');
+    } else if (path === '/docpro.html') {
+      const close = page.locator('#clearAllDataBtn');
+      await expect(close).toHaveAccessibleName(CLOSE_PATIENT);
+      await close.click();
+      await page.waitForURL(/\/index\.html#gabinet$/u, { waitUntil: 'load' });
+      await readyClearPage(page);
+      await expect(page.locator('[data-vhome-screen="office"]')).toBeVisible();
+      await expect(page.getByRole('dialog', { name: CLOSE_DIALOG })).toHaveCount(0);
     } else await page.locator('#clearAllDataBtn').click();
     await expect(page.getByRole('dialog', { name: CLEAR_DIALOG })).toHaveCount(0);
     await expect(page.locator('#height')).toHaveValue('');
@@ -174,7 +179,7 @@ test('restoring the loaded record preserves a saved default PAL through Klirens 
   await readyClearPage(page);
   await expect.poll(() => page.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().state)).toBe('saved');
   // P-KLIRENS-WYCZYSC: pacjenta w Klirensie czyści „Wyczyść” w menu (przycisk na stronie zostawia pacjenta).
-  await clearFromMenu(page);
+  await clearFromMenu(page, 'Wyczyść');
   await expect(page.getByRole('dialog', { name: CLEAR_DIALOG })).toHaveCount(0);
   await expect(page.locator('#height')).toHaveValue('');
   expect(await page.evaluate(id => window.VildaVault.getPatient(id), patientId)).toEqual(original);

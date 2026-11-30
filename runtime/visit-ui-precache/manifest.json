@@ -23,8 +23,8 @@
       "sha256": "8fa665869cd8b76952ae0c0be97ccf401cead9b874be22c1e91f7e6419c84f88"
     },
     {
-      "path": "vilda_home_workspace.js?v=12",
-      "sha256": "5efbec072ee135906c98d5e479d849a692269cc157d7e9dd8c7f065ac7b8727b"
+      "path": "vilda_home_workspace.js?v=13",
+      "sha256": "df0b7029a896276fbbb4bea0638709257b1f81ea3d228a6cebbdfd2072a1c338"
     },
     {
       "path": "vilda_home_workspace.css?v=12",
@@ -167,8 +167,8 @@
       "sha256": "9a664b25d18c8d6e27b758ca1a5655261b9991e6cebeb9265c000de361670569"
     },
     {
-      "path": "vilda_home_gabinet.css?v=16",
-      "sha256": "40d07e071850bd8c14294508c2bbcc870a5e09072c25bb86d890733bf53e2947"
+      "path": "vilda_home_gabinet.css?v=17",
+      "sha256": "abf531d16fca25dc4602bbfe6a59fa83e3a440002ae2e8992bd5e7b654c1359b"
     },
     {
       "path": "vilda_home_gabinet_start.css?v=12",
@@ -187,8 +187,8 @@
       "sha256": "3116ae704b16ef6524e63886f0ac940161365ead892c33a7da63381f32c7232f"
     },
     {
-      "path": "vilda_home_gabinet.js?v=27",
-      "sha256": "d79c39838e92c39a0b79a85e02ec60f9a07a854051adaac568a5af5f8eb43576"
+      "path": "vilda_home_gabinet.js?v=28",
+      "sha256": "cd7ed9c162b6c56732396cbd814204a50243e24c54cf5578b16a12d3d8a9d23b"
     },
     {
       "path": "vilda_home_visit_scene.css?v=3",
@@ -232,9 +232,9 @@
     }
   ],
   "pack": {
-    "path": "runtime/visit-ui-precache/precache-7ea899fd785a.json",
-    "sha256": "7ea899fd785a962e29d1a1d8026e222aceca2e2885e8472d27fec3e6e573e63e",
-    "byteLength": 2379851
+    "path": "runtime/visit-ui-precache/precache-f1f5d914f14e.json",
+    "sha256": "f1f5d914f14ea87a55c0898b170a746166d7926aa51251e3f9edfc18cb32872a",
+    "byteLength": 2383196
   },
   "historicalPacks": [
     {
@@ -311,6 +311,11 @@
       "path": "runtime/visit-ui-precache/precache-b2dea34ffca6.json",
       "sha256": "b2dea34ffca6327d7418967d066209307952fb7d08b92deddf4a860ea4f7f2d2",
       "byteLength": 2376573
+    },
+    {
+      "path": "runtime/visit-ui-precache/precache-7ea899fd785a.json",
+      "sha256": "7ea899fd785a962e29d1a1d8026e222aceca2e2885e8472d27fec3e6e573e63e",
+      "byteLength": 2379851
     }
   ]
 }

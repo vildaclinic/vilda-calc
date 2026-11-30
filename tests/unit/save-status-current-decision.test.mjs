@@ -156,6 +156,22 @@ describe('current destructive-action save decision is synchronous and read-only'
     const h = environment({ loaded: true }), value = patient(); value.user.weight = 44; h.setForm(value); h.api.notifySaveFailed('Fikcyjny błąd zapisu.');
     expect(h.api.getState()).toBe('error'); expect(h.api.getCurrentDecision()).toMatchObject({ ready: true, state: 'dirty' }); h.api._forceTransition('saving'); expect(h.api.getCurrentDecision().ready).toBe(false);
   });
+  it.each(['unchanged','form','account','load','reference'])('a rejected save can renew only an identical open draft: %s', change => {
+    const h = environment({loaded:true}), value = patient();
+    value.user.weight = 44; h.setForm(value);
+    const original = h.api.getCurrentDecision();
+    expect(h.api.getUnchangedDecisionAfterSaveError(original.scope)).toBeNull();
+    h.api.notifySaveFailed('Fikcyjny błąd zapisu.');
+    if (change === 'form') { value.user.weight = 45; h.setForm(value); }
+    if (change === 'account') h.account();
+    if (change === 'load') h.sequence();
+    if (change === 'reference') h.storage.delete('vilda-save-ref-v1');
+    const renewed = h.api.getUnchangedDecisionAfterSaveError(original.scope);
+    if (change === 'unchanged') {
+      expect(renewed).toMatchObject({ready:true, state:'dirty'});
+      expect(h.api.isCurrentDecision(renewed.scope)).toBe(true);
+    } else expect(renewed).toBeNull();
+  });
   it('stops a real pending main-save operation even before the cached header has entered SAVING', () => {
     const h = environment(); h.setForm(patient()); h.win.VildaDataImportExport.isSaveUserDataPending = () => true;
     expect(h.api.getState()).toBe('hidden'); expect(h.api.getCurrentDecision().ready).toBe(false); expect(h.pure).not.toHaveBeenCalled(); expect(h.writes).not.toHaveBeenCalled();

@@ -58,6 +58,24 @@ describe('Dokumenty — fresh summary after the native intake restore completes'
     expect(h.w.updateProfessionalSummaryCard).toHaveBeenCalledOnce();
   });
 
+  it('waits for the same visit to become visible again when intake finishes on a separate screen', async () => {
+    const h = restoring();
+    h.values.set('vildaCurrentPatientId', 'patient-a');
+    let context = 'separate';
+    h.w.VildaDataImportExport.getVisibleFormContext = () => context;
+    h.complete();
+    await Promise.resolve();
+    expect(h.w.updateProfessionalSummaryCard).not.toHaveBeenCalled();
+    expect(h.api.getState().disabled).toBe(true);
+
+    context = 'patient';
+    h.d.dispatchEvent(new Event('vilda:home-screen-changed'));
+    expect(h.api.getState().disabled).toBe(true);
+    await Promise.resolve();
+    expect(h.w.updateProfessionalSummaryCard).toHaveBeenCalledOnce();
+    expect(h.api.getReadinessPhase()).toBe('ready');
+  });
+
   it('uses the actual empty result after completion instead of the previous available summary', async () => {
     const h = restoring();
     h.rendered.shouldShow = false;

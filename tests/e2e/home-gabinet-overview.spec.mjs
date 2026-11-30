@@ -1721,10 +1721,10 @@ test('browsing visit history from Analysis on a phone preserves the open visit a
   expect(await patientState()).toEqual(before);
 
   const clear = frame.locator('#clearAllDataBtn');
-  await expect(clear).toContainText('Wróć do Gabinetu');
+  await expect(clear).toHaveAccessibleName('Zamknij kartę pacjenta');
   await clear.click();
   const warning = frame.locator('.vug[role="dialog"]');
-  await warning.getByRole('button', { name: /^Odrzuć (dane|zmiany) i wyczyść$/ }).click();
+  await warning.getByRole('button', { name: 'Odrzuć niezapisane zmiany i zamknij' }).click();
   await expect(frame.locator('#vhomeGabinetStart')).toBeVisible();
   expect((await patientState()).snapshots).toEqual(before.snapshots);
 
@@ -2126,7 +2126,7 @@ test('a saved consultation without measurements stays read-only until a new visi
   await frame.locator('#clearAllDataBtn').click();
   const guard = frame.locator('.vug[role="dialog"]');
   await expect(guard).toBeVisible();
-  await guard.getByRole('button', { name: 'Anuluj', exact: true }).click();
+  await guard.getByRole('button', {name:'Wróć do wizyty', exact:true}).click();
   await expect(weight).toHaveValue('43');
   const after = await frame.evaluate(id => window.VildaVault.getPatientVisits(id), ids.a);
   expect(after[0].clinicalDateISO).toBe(persisted.date);

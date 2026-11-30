@@ -2,7 +2,10 @@ import { expect, test } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 
 test('Gabinet isolates search and quick inputs, and drops delayed records on vault lock', async ({ page }) => {
-  await page.setContent('<main id="home"></main>');
+  await page.route('**/test-gabinet.html', route => route.fulfill({
+    contentType: 'text/html', body: '<main id="home"></main>',
+  }));
+  await page.goto('/test-gabinet.html');
   await page.evaluate(() => {
     window.__VILDA_HOME_WORKSPACE_PREVIEW__ = true;
     window.__VILDA_HOME_GABINET_PREVIEW__ = true;
@@ -36,7 +39,10 @@ test('Gabinet isolates search and quick inputs, and drops delayed records on vau
   });
   await page.addScriptTag({path:fileURLToPath(new URL('../../vilda_home_gabinet_start.js',import.meta.url))});
   await page.evaluate(() => {
-    window.landing = window.VildaHomeGabinetStart.mount(document.querySelector('main'), {onSelect:(id,mode)=>{ window.picked = [id,mode]; }});
+    window.landing = window.VildaHomeGabinetStart.mount(document.querySelector('main'), {onSelect:(id,mode)=>{
+      sessionStorage.setItem('vildaCurrentPatientId', id);
+      window.picked = [id,mode];
+    }});
   });
   const entries = page.locator('[data-entry]');
   await expect(entries).toHaveCount(4);
@@ -51,7 +57,7 @@ test('Gabinet isolates search and quick inputs, and drops delayed records on vau
   await results.getByRole('button',{name:'Nowa wizyta',exact:true}).click();
   expect(await page.evaluate(()=>window.picked)).toEqual(['fictional-patient','start']);
   await page.evaluate(async () => {
-    window.VildaHomeEncounter = {state:()=>({mode:'new'})};
+    window.VildaHomeEncounter = {state:id=>id === window.picked[0] ? {mode:'new'} : null};
     await window.landing.refresh();
   });
   const draft = page.getByRole('region',{name:'Rozpoczęta wizyta'});

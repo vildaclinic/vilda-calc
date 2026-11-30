@@ -67,6 +67,41 @@ function rekordNastolatka(over = {}) {
 describe('P-ODTWORZ-WIEK — wiek pomiaru zapisanego rekordu (czyste funkcje)', () => {
   const { D } = srodowisko();
 
+  it('Klirens zachowuje jawną datę pomiaru tylko dla niezmienionego pomiaru swojej otwartej wizyty', () => {
+    const { win, pola, sesja, D } = srodowisko({ wybor: 'restore', pomiar: { weight: 60, height: 172 } });
+    delete pola.dobInput;
+    pola.clcrForm = atrapa('clcrForm');
+    const teraz = new Date(2026, 9, 8, 12);
+    const visit = { visitId: 'wizyta-a', patientId: 'pacjent-a' };
+    const zapis = { ...rekordNastolatka({ measuredAtISO: '2026-06-17' }), visit: { ...visit } };
+    sesja.set('vildaCurrentPatientId', visit.patientId);
+    win.VildaPanelPacjent = { wlasciciel: () => visit.patientId, nieaktualny: () => false };
+    win.VildaVault = { isUnlocked: () => true, getCurrentUser: () => ({ userId: 'konto-a' }) };
+    win.VildaPersistence = { readMainSession: () => zapis };
+    win.VildaVisitContext = { capture: (_value, options) =>
+      options.readOnly && options.patientId === visit.patientId ? visit : null };
+    expect(D.readMeasuredAtISO(teraz)).toBe('2026-06-17');
+    pola.height.value = '173';
+    expect(D.readMeasuredAtISO(teraz)).toBeNull();
+    pola.height.value = '172';
+    delete zapis.user.measuredAtISO;
+    expect(D.readMeasuredAtISO(teraz)).toBeNull();
+    zapis.user.measuredAtISO = '2026-02-31';
+    expect(D.readMeasuredAtISO(teraz)).toBeNull();
+    zapis.user.measuredAtISO = '2026-06-17';
+    zapis.visit.visitId = 'wizyta-b';
+    expect(D.readMeasuredAtISO(teraz)).toBeNull();
+    zapis.visit.visitId = visit.visitId;
+    zapis.visit.patientId = 'pacjent-b';
+    expect(D.readMeasuredAtISO(teraz)).toBeNull();
+    zapis.visit.patientId = visit.patientId;
+    sesja.set('vildaLoadChoiceV1', 'new');
+    expect(D.readMeasuredAtISO(teraz)).toBeNull();
+    sesja.set('vildaLoadChoiceV1', 'restore');
+    win.VildaVault.isUnlocked = () => false;
+    expect(D.readMeasuredAtISO(teraz)).toBeNull();
+  });
+
   it('doba pomiaru: najpierw user.measuredAtISO (bez godziny, czytana lokalnie), potem timestampISO', () => {
     const zMiary = D.measurementDay({ timestampISO: '2026-07-01T10:00:00.000Z', user: { measuredAtISO: '2026-06-17' } });
     expect([zMiary.getFullYear(), zMiary.getMonth(), zMiary.getDate()]).toEqual([2026, 5, 17]);

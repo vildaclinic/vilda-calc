@@ -224,6 +224,13 @@
     var id = currentPatientId(), available;
     try { available = !!(id && w.VildaVisitHistory && w.VildaVault && w.VildaVault.isUnlocked()); }
     catch (_) { available = false; }
+    if (w.__VILDA_HOME_GABINET_PREVIEW__ === true) {
+      var clear = byId('clearAllDataBtn');
+      var closing = !!id && !!clear?.closest('[data-vhome-screen="analysis"]');
+      var label = closing ? 'Zamknij kartę pacjenta' : 'Wyczyść obliczenie';
+      if (clear && clear.getAttribute('aria-label') !== label)
+        buttonLabel(clear, label, closing ? 'Zakończ pracę z pacjentem' : 'Usuń wpisane dane', closing ? 'Zamknij kartę' : label);
+    }
     historyButton.disabled = !available;
     historyButton.title = available ? 'Otwórz zapisane wizyty pacjenta' : 'Wczytaj zapisanego pacjenta, aby zobaczyć jego wizyty';
     refreshActions();
@@ -667,7 +674,7 @@
     appendExisting(content, ['loadDataMessage']);
     actions = element('div', 'vhome-form-actions');
     var clear = byId('clearAllDataBtn'), oldActions = clear.parentElement;
-    buttonLabel(clear, 'Wyczyść formularz', w.__VILDA_HOME_GABINET_PREVIEW__ === true ? 'Wróć do Gabinetu' : 'Rozpocznij nowy pomiar', 'Wyczyść');
+    buttonLabel(clear, 'Wyczyść formularz', 'Rozpocznij nowy pomiar', 'Wyczyść');
     actions.appendChild(clear);
     copyButton = byId('metabolicSummaryBtn');
     copySource = byId('metabolicSummarySection');

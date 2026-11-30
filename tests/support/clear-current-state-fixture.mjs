@@ -1,8 +1,20 @@
 import { expect, test } from './test-czas.mjs';
+import { visibleChromeMenu } from './chrome-menu-fixture.mjs';
 import { fixturePreferences, loadPatient as loadPatientBase, readyForPatient, shellFrame } from './centile-live-fixture.mjs';
 
 const PASSWORD = 'Fikcyjny#ClearCurrent2026!aA';
 export const CLEAR_DIALOG = /^Zapisać (wpisane dane|zmiany) przed wyczyszczeniem\?$/u;
+
+export const CLOSE_PATIENT = 'Zamknij kartę pacjenta';
+export const CLOSE_DIALOG = 'Zamknąć kartę pacjenta?';
+export const CLEAR_CALCULATION = 'Wyczyść obliczenie';
+
+export async function clearFromMenu(page, name) {
+  const menu = await visibleChromeMenu(page);
+  const action = menu.getByRole('button', { name, exact: true });
+  await expect(action).toBeEnabled();
+  await action.click();
+}
 
 // Only these existing debounce callbacks are delayed. In particular, the clock,
 // animation frames, shared-persistence250/120ms, and all other timers keep running.

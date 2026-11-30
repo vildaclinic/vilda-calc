@@ -529,9 +529,9 @@ for (const shell of [true, false]) {
       await projectedState(page, owner, 'dirty');
       const dirtyReference = await owner.evaluate(() => window.VildaSaveStatusIndicator.getReferenceFingerprint());
       await owner.locator('#clearAllDataBtn').click();
-      const clearWarning = owner.getByRole('dialog', { name: /^Zapisać (wpisane dane|zmiany) przed wyczyszczeniem\?$/u });
+      const clearWarning = owner.getByRole('dialog', { name: 'Zamknąć kartę pacjenta?' });
       await expect(clearWarning).toBeVisible();
-      await clearWarning.getByRole('button', { name: 'Anuluj', exact: true }).click();
+      await clearWarning.getByRole('button', {name:'Wróć do wizyty',exact:true}).click();
       await expect(clearWarning).toHaveCount(0);
       await expect(owner.locator('#weight')).toHaveValue(editedWeight);
       expect(await owner.evaluate(() => window.VildaSaveStatusIndicator.getReferenceFingerprint())).toBe(dirtyReference);
@@ -583,7 +583,7 @@ for (const shell of [true, false]) {
       // patient is saved, also after a genuine upgrade and cold offline start.
       await page.setViewportSize({ width: shell ? 390 : 1440, height: 1000 });
       const menu = await visibleChromeMenu(page), clear = menu.locator('[data-menu-clear]');
-      await expect(clear).toHaveText('Wyczyść');
+      await expect(clear).toHaveText('Zamknij kartę pacjenta');
       await expect(clear).toBeEnabled();
       await clear.click();
       await expect(owner.locator('.vug-backdrop')).toHaveCount(0);

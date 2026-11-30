@@ -1079,7 +1079,7 @@ function Sn_deliverTarget(){
         return;
       }
       Sn_target=null;
-      win.VildaHomeGabinet?.showStart();
+      if (!target.office || !Ss_patientId()) win.VildaHomeGabinet?.showStart(target.office ? 'office' : 'launch', target.office);
       return;
     }
     target.delivered=true;
@@ -1185,7 +1185,7 @@ function Sn_historyEvent(){
   }
   if(pending&&pending.navigation){
     var next=pending.navigation,focus=next.options&&next.options.focusPane&&next.options.focusGeneration===Sn_focusGeneration;
-    P(next.route,next.push,next.href,next.request,{focusPane:!!focus,launchOwner:next.options?.launchOwner,searchCalendarTransfer:next.options&&next.options.searchCalendarTransfer,searchCalendarReturn:next.options&&next.options.searchCalendarReturn});
+    P(next.route,next.push,next.href,next.request,{focusPane:!!focus,launchOwner:next.options?.launchOwner,office:next.options?.office,searchCalendarTransfer:next.options&&next.options.searchCalendarTransfer,searchCalendarReturn:next.options&&next.options.searchCalendarReturn});
   }else if(pending){Sn_cancelRequest();b=null}
   var current=a.history.state;
   if(current&&current.shellAuthId&&(!Sn_auth||!Sn_isAuthHistoryCurrent(Sn_auth.win))){
@@ -1445,7 +1445,7 @@ function P(t,e,href,request,options){
   var transfer=Sn_calendarNavigation(t,href,options),descriptor=transfer&&transfer.descriptor,returning=!!(transfer&&options&&options.searchCalendarReturn);
   Sn_target=null;
   var focusPane=!!(options&&options.focusPane);
-  var next={route:t,push:e,href:href,request:request,options:{focusPane:focusPane,focusGeneration:Sn_focusGeneration,launchOwner:options?.launchOwner,searchCalendarTransfer:descriptor,searchCalendarReturn:returning}};
+  var next={route:t,push:e,href:href,request:request,options:{focusPane:focusPane,focusGeneration:Sn_focusGeneration,launchOwner:options?.launchOwner,office:options?.office,searchCalendarTransfer:descriptor,searchCalendarReturn:returning}};
   if(Sn_pendingBack){Sn_pendingBack.navigation=next;return}
   var owned=Sn_auth&&Sn_isAuthHistoryCurrent(Sn_auth.win),same=c===t;
   if(owned&&same){
@@ -1470,7 +1470,7 @@ function P(t,e,href,request,options){
   if(t==="start"&&options?.launchOwner){
     // This request belongs only to this click. Back restores the live working
     // pane, so never store a launch command in the browser's history entry.
-    Sn_target={route:t,launch:true,owner:options.launchOwner,deadline:Date.now()+ht,delivered:false};
+    Sn_target={route:t,launch:true,office:options.office===true,owner:options.launchOwner,deadline:Date.now()+ht,delivered:false};
     Sn_deliverTarget();
   }
   if(transfer&&Sn_calendarCurrent(transfer)){
@@ -1494,13 +1494,13 @@ function Sn_openStart(options){
   }
   var active=c==="start"&&S(),win=active&&active.w;
   if(win?.__VILDA_HOME_GABINET_PREVIEW__===true&&active.d?.querySelector("[data-vhome-screen]")&&win.VildaHomeGabinet){
-    if(win.VildaHomeGabinet.showStart()){
+    if((!options?.office||!Ss_patientId())&&win.VildaHomeGabinet.showStart(options?.office?"office":"launch",options?.office)){
       Sn_cancelRequest();Sn_target=null;Sn_homeReturn=null;b=null;Sn_forgetDirectory();
       if(options?.focusPane)l.start.frame.focus({preventScroll:true});
     }
     return;
   }
-  P("start",true,null,null,{focusPane:!!options?.focusPane,launchOwner:Sn_hasHomeNavigation()?Sp_account(a):null});
+  P("start",true,null,null,{focusPane:!!options?.focusPane,launchOwner:Sn_hasHomeNavigation()?Sp_account(a):null,office:options?.office});
 }
 function Wt(t){
   var e=t.target,r=e&&e.closest?e.closest("#mobileBottomDock .mobile-bottom-dock__item[href], .sidebar-nav a[href], .chrome-drawer-nav a[href], .chrome-menu-footer a[href]"):null;

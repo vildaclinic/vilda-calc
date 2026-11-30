@@ -49,7 +49,7 @@ function VildaKlirensGuardCopy(reason, mainDirty, original) {
 }
 function VildaKlirensGuardNote(reason) {
   return "Zapis danych pacjenta nie zapisuje wyniku Klirensu w Badaniach. " +
-    (reason === "clear" ? "Wyczyszczenie" : "Wczytanie") +
+    (reason === "closePatient" ? "Zamknięcie karty" : reason === "clear" ? "Wyczyszczenie" : "Wczytanie") +
     " odrzuci obliczenie także po zapisie danych pacjenta. Wróć do obliczenia, aby je zachować.";
 }
 
@@ -106,16 +106,17 @@ function VildaGuardRunDecision(options, decision) {
   // P-KLIRENS-WYCZYSC: clcrOnly to „Wyczyść dane Klirensu” — pacjent zostaje, więc
   // okno pyta wyłącznie o niezapisane obliczenie, bez zapisu danych pacjenta.
   var clcrOnly = options.clcrOnly === true;
-  var clcrPending = (clcrOnly || reason === "load" || reason === "clear") && VildaKlirensGuardHasPending();
+  var closing = reason === "closePatient";
+  var clcrPending = (clcrOnly || closing || reason === "load" || reason === "clear") && VildaKlirensGuardHasPending();
   if ((clcrOnly || S(state) === "proceed") && !clcrPending) { proceed(); return; }
   if (decision.legacy) B();
   var doc = p();
-  if (!doc || !doc.body) { proceed(); return; }
-  if (b) return;
+  if (!doc || !doc.body) { if (closing) cancel(); else proceed(); return; }
+  if (b) { if (closing) cancel(); return; }
   var modalOwner = options.modalOwner;
   if (modalOwner && (modalOwner.ownerDocument !== doc || modalOwner.localName !== "dialog" ||
       !modalOwner.open || !modalOwner.isConnected)) { cancel(); return; }
-  var isNew = !clcrOnly && state === "new_patient", copy = N(reason, isNew), patient = J(options.patientLabel);
+  var isNew = !closing && !clcrOnly && state === "new_patient", copy = N(reason, isNew), patient = J(options.patientLabel);
   var mainDirty = !clcrOnly && k(state);
   if (clcrPending) copy = VildaKlirensGuardCopy(reason, mainDirty, copy);
   if (modalOwner && mainDirty && !clcrPending) {
@@ -133,6 +134,22 @@ function VildaGuardRunDecision(options, decision) {
     // provider or a Gabinet without an editable visit must still fail closed.
     if (action !== null && !action?.visitId) copy = Object.assign({}, copy, {primary: "",
       body: "Formularz zawiera zmiany. " + (action?.reason || "Zapis wizyty jest dostępny w Gabinecie.")});
+  }
+  if (closing && mainDirty && doc.getElementById("clcrForm")) {
+    // Klirens stores its own measured result in Badania. Its form does not
+    // hold the authority to commit a particular revision of the open visit.
+    copy = Object.assign({}, copy, {primary: "",
+      body: "Aby zapisać zmiany wizyty, wróć do jej formularza. Wynik Klirensu możesz zapisać w Badaniach."});
+  }
+  var saveBlocked = closing && mainDirty && !copy.primary;
+  if (closing) {
+    copy = Object.assign({}, copy, {
+      title: "Zamknąć kartę pacjenta?",
+      body: saveBlocked ? copy.body : mainDirty ? "W otwartej wizycie są niezapisane zmiany." :
+        "Zamknięcie karty odrzuci niezapisane oznaczenia i wynik Klirensu.",
+      primary: mainDirty ? "Zapisz i zamknij" : "",
+      discard: "Odrzuć niezapisane zmiany i zamknij", cancel: "Wróć do wizyty"
+    });
   }
   var note = [options.extraNote, clcrPending && mainDirty ? VildaKlirensGuardNote(reason) : ""].filter(Boolean).join(" ");
   P(); b = true;
@@ -154,8 +171,9 @@ function VildaGuardRunDecision(options, decision) {
   var backdrop = modalOwner
     ? n("dialog", { class: "vug-backdrop vug-native", "aria-label": copy.title }, dialog)
     : n("div", { class: "vug-backdrop" }, dialog);
-  var pending = null, closed = false;
+  var pending = null, closed = false, failedCloseSave = false;
   save.hidden = !copy.primary;
+  save.disabled = saveBlocked;
   doc.body.appendChild(backdrop);
   if (modalOwner) {
     modalOwner.addEventListener("close", ownerClosed, { once: true });
@@ -185,6 +203,20 @@ function VildaGuardRunDecision(options, decision) {
   function stale() { finish(cancel); VildaGuardUnavailable(true); }
   function showError(message) { error.textContent = message; error.className = "vug-err show"; }
   function saving(value) { save.disabled = value; discard.disabled = value; back.disabled = value; save.textContent = value ? "Zapisywanie…" : copy.primary; }
+  function currentAction() {
+    if (options.isCurrent && !options.isCurrent()) return false;
+    if (VildaGuardDecisionCurrent(decision)) return true;
+    if (!failedCloseSave || !VildaGuardDecisionOwner(decision)) return false;
+    const fresh = decision.indicator.getUnchangedDecisionAfterSaveError?.(decision.scope);
+    if (!fresh) return false;
+    failedCloseSave = false;
+    decision.scope = fresh.scope;
+    return true;
+  }
+  function failedWrite(message) {
+    failedCloseSave = closing;
+    saving(false); showError(message);
+  }
   function startOwnSave() {
     var api = f.VildaDataImportExport;
     if (!api || typeof api.saveUserDataWithReceipt !== "function") {
@@ -234,7 +266,7 @@ function VildaGuardRunDecision(options, decision) {
     catch (failure) {
       if (settled()) {
         if (!VildaGuardDecisionOwner(decision)) { stale(); return; }
-        saving(false); showError(failure && failure.message || "Nie udało się zapisać danych. Spróbuj ponownie.");
+        failedWrite(failure && failure.message || "Nie udało się zapisać danych. Spróbuj ponownie.");
       }
       return;
     }
@@ -243,29 +275,29 @@ function VildaGuardRunDecision(options, decision) {
       if (!receipt || receipt.saved !== true || typeof receipt.patientId !== "string" || !receipt.patientId) {
         if (!settled()) return;
         if (!VildaGuardDecisionOwner(decision)) { stale(); return; }
-        saving(false); showError("Nie potwierdzono zapisu danych. Sprawdź formularz i spróbuj ponownie."); return;
+        failedWrite("Nie potwierdzono zapisu danych. Sprawdź formularz i spróbuj ponownie."); return;
       }
       request.receipt = receipt;
       continueAfterSave();
     }, function (failure) {
       if (settled()) {
         if (!VildaGuardDecisionOwner(decision)) { stale(); return; }
-        saving(false); showError(failure && failure.message || "Nie udało się zapisać danych. Spróbuj ponownie.");
+        failedWrite(failure && failure.message || "Nie udało się zapisać danych. Spróbuj ponownie.");
       }
     });
   }
   save.addEventListener("click", function () {
     if (save.disabled) return;
-    if (!VildaGuardDecisionCurrent(decision)) { stale(); return; }
+    if (!currentAction()) { stale(); return; }
     if (rapid) { finish(options.onRapidSave); return; }
     if (isNew && !G()) { finish(cancel); Y(); return; }
-    error.className = "vug-err"; saving(true);
+    error.className = "vug-err"; failedCloseSave = false; saving(true);
     if (decision.legacy) Q(function () { finish(proceed); }, function (message) { saving(false); showError(message); });
     else startOwnSave();
   });
   discard.addEventListener("click", function () {
     if (discard.disabled) return;
-    if (!VildaGuardDecisionCurrent(decision)) { stale(); return; }
+    if (!currentAction()) { stale(); return; }
     finish(proceed);
   });
   back.addEventListener("click", function () { if (!back.disabled) finish(cancel); });
@@ -278,7 +310,7 @@ function VildaGuardRunDecision(options, decision) {
   }
   doc.addEventListener("keydown", escape, true);
   backdrop.addEventListener("click", function (event) { if (event.target === backdrop && !back.disabled) finish(cancel); });
-  try { (save.hidden ? discard : save).focus(); } catch (_) {}
+  try { (saveBlocked ? back : save.hidden ? discard : save).focus(); } catch (_) {}
   dialog.addEventListener("keydown", function (event) {
     if (event.key !== "Tab") return;
     var buttons = [save, discard, back].filter(function (button) { return !button.disabled && !button.hidden; });
@@ -314,6 +346,12 @@ function X(e){e=e||{};var t=typeof e.onProceed=="function"?e.onProceed:function(
     }
     if (button.__vugClearBypass) { button.__vugClearBypass = false; return; }
     if (event && event.isTrusted === false) return;
+    if (button.id === "clearAllDataBtn" && (button.closest?.('[data-vhome-screen="analysis"]') || button.hasAttribute?.("data-close-patient"))) {
+      event.preventDefault(); event.stopImmediatePropagation();
+      var chrome = f.frameElement?.classList.contains("app-pane") ? f.parent.VildaChrome : f.VildaChrome;
+      chrome?.requestPatientClose(button);
+      return;
+    }
     var decision = VildaGuardCurrentDecision();
     if (decision.ready && !k(decision.state) && !VildaKlirensGuardHasPending()) return;
     if (typeof event.preventDefault === "function") event.preventDefault();

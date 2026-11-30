@@ -642,6 +642,58 @@ describe('Chrome: Wyczyść działa przez istniejący formularz i rzeczywisty un
   });
 });
 
+describe('Jawne zamknięcie karty pacjenta', () => {
+  function ownedCard(options) {
+    const h = clearMenuEnvironment(options);
+    h.state.patientId = 'fictional-close-patient';
+    h.state.visitId = 'fictional-close-visit';
+    h.win.VildaVisitContext = {capture: () => ({visitId: h.state.visitId})};
+    h.win.__VILDA_HOME_GABINET_PREVIEW__ = true;
+    h.win.VildaProAccess = {hasAccess: () => true};
+    h.win.VildaPanelPacjent.wlasciciel = () => h.state.patientId;
+    h.win.sessionStorage = {getItem: key => key === 'vildaCurrentPatientId' ? h.state.patientId : null};
+    h.win.VildaDataImportExport.getHomeVisitSaveAction = () => ({visitId:h.state.visitId});
+    h.win.VildaDataImportExport.saveUserDataWithReceipt = vi.fn().mockRejectedValue(Error('Nie zapisano fikcyjnej wizyty.'));
+    h.api.bindMenu(h.panel);
+    h.menuClear.click();
+    expect(h.dialog()?.getAttribute('aria-label')).toBe('Zamknąć kartę pacjenta?');
+    return h;
+  }
+  it('błąd zapisu utrzymuje otwartą kartę, dane i możliwość ponowienia', async () => {
+    const h = ownedCard(), save = h.button('Zapisz i zamknij');
+    save.click();
+    await vi.waitFor(() => expect(h.doc.querySelector('[role="alert"]').textContent).toBe('Nie zapisano fikcyjnej wizyty.'));
+    expect(save.disabled).toBe(false);
+    expect(h.reset).not.toHaveBeenCalled();
+    expect(h.state.patientId).toBe('fictional-close-patient');
+    h.button('Wróć do wizyty').click();
+    expect(h.dialog()).toBeNull();
+    expect(h.name.value).toBe('Fikcyjny wpis Clear');
+  });
+  it('Klirens nie zapisuje formularza wizyty bez uprawnień do jej rewizji', () => {
+    const h = ownedCard({clcr: true});
+    expect(h.button('Zapisz i zamknij').disabled).toBe(true);
+    expect(h.dialog().querySelector('.vug-body').textContent).toContain('wróć do jej formularza');
+    h.button('Zapisz i zamknij').click();
+    expect(h.win.VildaDataImportExport.saveUserDataWithReceipt).not.toHaveBeenCalled();
+    h.button('Wróć do wizyty').click();
+    expect(h.state.patientId).toBe('fictional-close-patient');
+    expect(h.reset).not.toHaveBeenCalled();
+  });
+  it.each([
+    ['Zapisz i zamknij','patientId'], ['Odrzuć niezapisane zmiany i zamknij','patientId'],
+    ['Zapisz i zamknij','visitId'], ['Odrzuć niezapisane zmiany i zamknij','visitId'],
+  ])('%s nie działa po zmianie %s', (label, changed) => {
+    const h = ownedCard();
+    h.state[changed] = 'fictional-different-id';
+    h.button(label).click();
+    expect(h.win.VildaDataImportExport.saveUserDataWithReceipt).not.toHaveBeenCalled();
+    expect(h.reset).not.toHaveBeenCalled();
+    expect(h.dialog()).toBeNull();
+    expect(h.name.value).toBe('Fikcyjny wpis Clear');
+  });
+});
+
 describe('Chrome: kopiowanie nazwy w przycisku menu', () => {
   for (const kind of ['patient', 'account']) {
     it(`${kind}: przeciągnięcie zaznacza nazwę, a zwykły i klawiaturowy klik nadal nawigują`, () => {

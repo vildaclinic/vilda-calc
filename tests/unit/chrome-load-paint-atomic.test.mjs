@@ -9,14 +9,17 @@ it('paints status and all patient actions from one native load snapshot, without
     setAttribute: (key, value) => attrs.set(key, String(value)), removeAttribute: key => attrs.delete(key),
     hasAttribute: key => attrs.has(key), getAttribute: key => attrs.get(key) ?? null, querySelector: () => null }; };
   const status = node(), save = node(), documents = node(), clear = node(), doc = {};
+  const win = { document: doc, __VILDA_HOME_GABINET_PREVIEW__: true };
+  const owner = { doc, win };
   const loading = { state: 'loading', loading: true, save: null, documents: null, clear: null };
   const read = vi.fn().mockReturnValueOnce(loading).mockReturnValue(null);
   const ctx = vm.createContext({ o: { querySelectorAll: selector => selector === '[data-menu-save-status]' ? [status]
     : selector === '[data-menu-clear]' ? [clear] : selector.includes('saveDataBtnSidebar') ? [save] : [documents] },
-    O: false, Ch_saveDocument: doc, Ch_saveContext: () => ({ doc }), Ch_bindSaveSource: () => {},
+    O: false, Ch_saveDocument: doc, Ch_saveContext: () => owner, Ch_bindSaveSource: () => {},
     Ch_saveSource: () => ({ ready: true, api: { getState: () => 'saved' } }),
     Cm_navigationPresentation: read, Cm_bindClear: () => {}, Cm_clearCurrent: { pending: false },
-    Cm_clearContext: () => ({}), Ch_attr: (button, name, value) => button.setAttribute(name, value) });
+    Cm_clearContext: () => ({ ...owner, patientId: 'patient-a', closePatient: true }),
+    Ch_attr: (button, name, value) => button.setAttribute(name, value) });
   vm.runInContext(['Ch_refreshSaveState', 'Cm_refreshClear', 'Cm_refreshNavigationActions', 'Cm_paintPreparation']
     .map(name => funkcjaZ(source, name)).join('\n'), ctx);
   vm.runInContext('Cm_refreshClear()', ctx, { timeout: 1000 });

@@ -1,6 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { computeSga, openSgaFixture, SGA_INPUT } from '../support/karta-pacjenta-sga.mjs';
-import { prepareDocProUserFlow } from '../support/clear-current-state-fixture.mjs';
+import { CLOSE_DIALOG, CLOSE_PATIENT, prepareDocProUserFlow } from '../support/clear-current-state-fixture.mjs';
 import { cancelNativeClear, expectSaveState, lastCommit, observeRealSave,
   openCommittedPatient, record, reference, saveByVisibleMenu,
 } from '../support/save-commit-reference-fixture.mjs';
@@ -72,7 +72,13 @@ test('an SGA producer changing the form after durable commit stays Dirty against
   await expectSaveState(owner, 'dirty');
   await expect(page.locator('aside.sidebar-v2 [data-menu-save-status]')).toHaveAttribute('data-save-state', 'dirty');
   const stored = await record(owner, fixture.ids.a);
-  await cancelNativeClear(owner);
+  const close = owner.locator('#clearAllDataBtn');
+  await expect(close).toHaveAccessibleName(CLOSE_PATIENT);
+  await close.click();
+  const dialog = owner.getByRole('dialog', { name: CLOSE_DIALOG, exact: true });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Wróć do wizyty', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
   expect(await record(owner, fixture.ids.a)).toEqual(stored);
   expect(await owner.evaluate(() => window.vildaSgaBirthPersistApi.captureStateReadOnly())).toEqual(changed);
 });
