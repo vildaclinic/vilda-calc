@@ -1954,10 +1954,11 @@ function Mt(){try{o.addEventListener("click",Pt,!0)}catch{}}function jt(){try{le
     marker(owner.documentElement,"vilda-fixed-gabinet-header",!!pinnedNavigation);
     if(headerBox)updateWorkspaceTrail(owner,frame,pinnedNavigation,headerLayoutHeight(header,headerBox));
     var sectionNav=gabinet&&owner.querySelector("#vhomePatientOverview .vhome-b1-nav");
-    if(rect(sectionNav)){
+    var sectionNavBox=rect(sectionNav);
+    if(sectionNavBox){
       property("--vhome-nav-content-height",pixels(sectionNav.scrollHeight),owner);
-      var cardBottom=sectionNav.parentElement.getBoundingClientRect().bottom;
-      property("--vhome-nav-below-card",pixels(Math.max(0,owner.defaultView.innerHeight-cardBottom)),owner);
+      // The site footer belongs to the scrolling column next to the fixed menu.
+      property("--vhome-panel-left",pixels(sectionNavBox.right),owner);
     }
     var target=authTarget||firstVisible(owner,["#userSection fieldset.user-card","#clcrActivePanel","#clcrForm>.patient-card","#clcrForm","#userSection"]);
     var second=authTarget?null:firstVisible(owner,["#doctorSection","#clcrResultRail"]);
