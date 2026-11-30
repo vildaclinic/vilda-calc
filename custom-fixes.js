@@ -57,21 +57,27 @@ var form=window.VildaDataImportExport,action=form?.getHomeVisitSaveAction?.();
 if(action)d=action.reason;
 else if(w && window.__VILDA_HOME_GABINET_PREVIEW__===true && typeof form?.getHomeVisitSaveAction!=="function")
   d=document.getElementById("calcForm")?"Trwa przygotowywanie wizyty.":"Wizytę możesz zapisać w jej formularzu.";
-// Both native button writers also check the intake restore producer.
-// Actual Save retains its complete account, visit and restoration checks.
+// DOB and intake are restored asynchronously. Either producer can still own
+// the form after the vault has already published the saved snapshot.
 if(!d)try{
-  if(typeof window.vildaGetIntakeRestoreReadiness==="function"){
-    var intakeReady=window.vildaGetIntakeRestoreReadiness();
-    if(intakeReady&&intakeReady.failed===true)d="Nie udało się odtworzyć obliczeń do zapisu. Sprawdź dane formularza.";
-    else if(intakeReady&&intakeReady.pending===true)d="Trwa przywracanie danych pacjenta. Poczekaj chwilę i zapisz ponownie.";
-  }
+  var intakeReady=typeof window.vildaGetIntakeRestoreReadiness==="function"?window.vildaGetIntakeRestoreReadiness():null;
+  var dob=window.VildaDobAge;
+  if(intakeReady?.failed===true)d="Nie udało się odtworzyć obliczeń do zapisu. Sprawdź dane formularza.";
+  else if(intakeReady?.pending===true||(typeof dob?.restorePending==="function"&&dob.restorePending()))d="Trwa przywracanie danych pacjenta. Poczekaj chwilę i zapisz ponownie.";
 }catch{d="Nie można potwierdzić gotowości formularza do zapisu."}
 if(h)h.disabled=!!d;
 if(h&&(d?(h.setAttribute("disabled",""),h.setAttribute("aria-disabled","true"),h.setAttribute("data-tip",d)):(h.removeAttribute("disabled"),h.removeAttribute("aria-disabled"),h.removeAttribute("data-tip"))),u){var n=(function(Gq5d){/* P-POWLOKA-OBCY: dokument nieaktualny celuje w pacjenta, ktorego dane trzyma */try{var Gq5v=window.VildaPanelPacjent;return Gq5v&&typeof Gq5v.cel=="function"?Gq5v.cel(Gq5d):Gq5d}catch{return Gq5d}})((function(){try{return window.sessionStorage&&window.sessionStorage.getItem("vildaCurrentPatientId")||null}catch{return null}})()||window._vildaCurrentPatientId/* P-POWLOKA-ID: sesja karty przed zmienna panelu */),c=document.getElementById("age"),z=document.getElementById("ageMonths"),H=document.getElementById("height"),T=document.getElementById("weight"),D=!!(c&&c.value||z&&z.value),$=!!(H&&parseFloat(H.value)>0||T&&parseFloat(T.value)>0),oe=w&&!!n&&D&&$;/* P-NOTATKI-2 (G20, decyzja wlasciciela D11): podpowiedz wylaczonego przycisku mowi, czego brakuje,
    i pochodzi z jednego zrodla (VildaSession.TOOLTIPS.visitNote). Do SW 1.0.985 bramka nigdy nie
    ustawiala data-tip, wiec na kazdej stronie — takze bez formularza — wisial jeden staly tekst. */
 var Qt0=(window.VildaSession&&window.VildaSession.TOOLTIPS&&window.VildaSession.TOOLTIPS.visitNote||{}),Qt1=null;if(!oe)if(!c&&!z)Qt1=Qt0.notOnThisPage||"Dodawanie notatki do wizyty jest dost\u0119pne na stronie Start i DocPro.";else if(!w)Qt1=Qt0.notLoggedIn||"Zaloguj si\u0119, aby dodawa\u0107 notatki do wizyt.";else if(!n)Qt1=Qt0.noPatient||'Aby doda\u0107 notatk\u0119 do wizyty, najpierw wczytaj pacjenta z listy \u201EPacjenci\u201D lub zapisz nowego pacjenta (\u201EZapisz dane\u201D). Notatka kotwiczy si\u0119 do konkretnej osoby w bazie.';else if(!D)Qt1=Qt0.noAge||"Wpisz wiek pacjenta, aby zakotwiczy\u0107 notatk\u0119 do tej wizyty.";else Qt1=Qt0.noMeasure||"Wpisz wzrost lub mas\u0119 cia\u0142a, aby zakotwiczy\u0107 notatk\u0119 do tej wizyty.";oe?(u.removeAttribute("disabled"),u.removeAttribute("aria-disabled"),u.removeAttribute("data-tip")):(u.setAttribute("disabled",""),u.setAttribute("aria-disabled","true"),u.setAttribute("data-tip",Qt1))}}function S(){var i=document.getElementById("saveDataBtnSidebar"),h=document.getElementById("patientsListBtnSidebar"),u=document.getElementById("addVisitNoteBtnSidebar");i&&(i._cfBound=!0),h&&(h._cfBound=!0),u&&(u._cfBound=!0);/* Styl .vilda-save-soft-disabled dokladany byl wylacznie do usunietego wyzej #saveDataBtn,
-   wiec razem z nim znika. */a(),i&&i.addEventListener("click",function(n){if(n.preventDefault(),!A()){var c=window.VildaSession&&window.VildaSession.TOOLTIPS.saveData.notLoggedIn||"Zapisywanie danych jest zarezerwowane dla zalogowanych u\u017Cytkownik\xF3w.";s(i,c);return}if(i.hasAttribute("disabled")){var z=i.getAttribute("data-tip")||"Aby zapisa\u0107 dane, uzupe\u0142nij wymagane pola.";s(i,z);return}if(window.vildaExport&&typeof window.vildaExport.saveUserData=="function"){/* P-ZAPIS-SIATKA: the overlay does not consume showTooltip. Avoid leaving
+   wiec razem z nim znika. */
+  // The DOB listener may be registered after this menu. Read its pending
+  // counter after the load event has reached all listeners, before next paint.
+  ["vilda:patient-loaded","vilda:state-restored","vilda:persist-restored"].forEach(function(type){
+    document.addEventListener(type,function(){Promise.resolve().then(a)});
+  });
+  document.addEventListener("vilda:dob-restored",a);
+  a(),i&&i.addEventListener("click",function(n){if(n.preventDefault(),!A()){var c=window.VildaSession&&window.VildaSession.TOOLTIPS.saveData.notLoggedIn||"Zapisywanie danych jest zarezerwowane dla zalogowanych u\u017Cytkownik\xF3w.";s(i,c);return}if(i.hasAttribute("disabled")){var z=i.getAttribute("data-tip")||"Aby zapisa\u0107 dane, uzupe\u0142nij wymagane pola.";s(i,z);return}if(window.vildaExport&&typeof window.vildaExport.saveUserData=="function"){/* P-ZAPIS-SIATKA: the overlay does not consume showTooltip. Avoid leaving
    the legacy one-shot tooltip wrapper installed after a successful save. */
 if(window.VildaSaveFeedback&&typeof window.VildaSaveFeedback.capture==="function"){
   window.vildaExport.saveUserData();a();return;
