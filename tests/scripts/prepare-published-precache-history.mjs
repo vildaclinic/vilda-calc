@@ -27,7 +27,9 @@ export function preparePublishedPrecacheHistory({ katalog = process.cwd() } = {}
       }
       if (error.code === 'PUBLISHED_HISTORY_PUBLICATION' && !fetchedPublication) {
         fetchedPublication = true;
-        git(katalog, ['fetch', '--no-tags', '--depth=2', 'origin', '+refs/heads/audyt:refs/remotes/origin/audyt']);
+        // The PR merge may already reach the pin through its audyt parent.
+        // An absolute --depth here would make that proven path shallow again.
+        git(katalog, ['fetch', '--no-tags', '--deepen=2', 'origin', '+refs/heads/audyt:refs/remotes/origin/audyt']);
         publishedHead = git(katalog, ['rev-parse', '--verify', 'refs/remotes/origin/audyt^{commit}']);
         continue;
       }
