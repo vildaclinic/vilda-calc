@@ -1,6 +1,4 @@
-import { test as konta } from '@playwright/test';
 import { expect, test } from '../support/test-czas.mjs';
-import { CHWILA } from '../support/czas.mjs';
 import { kartaPakietu, opcjeListy, otworzPakiet, pakietyKonta, pakietyUrzadzenia, tekst, utworzPakiet } from '../support/lab-pakiet-dane.mjs';
 import { otworzZalogowany, wyloguj, zalogujKonto, zalozKonto } from '../support/konta-urzadzenia.mjs';
 
@@ -27,80 +25,71 @@ const zaloguj = async (page, userId, haslo) => {
 };
 const kopie = (page) => page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('labCustomPackages')).sort());
 
-konta.describe('dwa konta na jednym urządzeniu', () => {
-  // Jedna karta przez obie fazy. Ponowienie grupy zakłada nowy profil i powtarza wszystkie rzeczywiste zapisy.
-  konta.describe.configure({ mode: 'serial' });
-  let page;
-  let kontoA;
-  let kontoB;
-
-  konta.beforeAll(async ({ browser }) => {
-    page = await browser.newPage();
-    await page.clock.install({ time: new Date(CHWILA) });
-    await page.clock.resume();
+// Oba konta powstają od nowa w przeglądarce tego testu. Osobny budżet obejmuje
+// przygotowanie zaszyfrowanego konta A z pakietem i pierwsze logowanie konta B.
+const testDwochKont = test.extend({
+  kontaLab: [async ({ page }, use) => {
     await otworzPakiet(page, { pacjent: false });
-    kontoA = await page.evaluate(() => window.VildaVault.getCurrentUser().userId);
-  });
-
-  konta.afterAll(async () => { await page?.context().close(); });
-
-  konta('lekarz B nie widzi pakietu A i zapisuje własne pakiety', async () => {
+    const kontoA = await page.evaluate(() => window.VildaVault.getCurrentUser().userId);
     await utworzPakiet(page, 'Dojrzewanie', ['lh', 'fsh', 'estradiol']);
     expect(await opcjeListy(page)).toEqual([['Wbudowane', ['Tarczyca']], ['Twoje pakiety', ['Dojrzewanie']]]);
     await expect.poll(() => pakietyKonta(page)).toEqual([['Dojrzewanie', ['lh', 'fsh', 'estradiol']]]);
 
     // Lekarz A wylogowuje się, na tym samym urządzeniu loguje się lekarz B: lista bez pakietów A.
     await zalogujNowego(page);
-    kontoB = await page.evaluate(() => window.VildaVault.getCurrentUser().userId);
-    expect(kontoB).not.toBe(kontoA);
-    expect(await opcjeListy(page)).toEqual([['Wbudowane', ['Tarczyca']]]);
-    await expect(page.locator('#labPkgSelect')).toHaveValue('thyroid');
-    await expect(page.locator('#labPkgEdit')).toBeHidden();
-    expect(await pakietyUrzadzenia(page)).toEqual([]);
-    expect(await pakietyKonta(page)).toBeNull();
-    // Adres z identyfikatorem cudzego pakietu niczego nie otwiera.
-    const idPakietuA = await page.evaluate((id) => JSON.parse(localStorage.getItem(`labCustomPackages::${id}`)).packages[0].id, kontoA);
-    await page.evaluate((id) => window.dispatchEvent(new CustomEvent('vilda:shell-navigate-target', { detail: { href: `${location.pathname}?pakiet=${id}` } })), idPakietuA);
-    await expect(page.locator('#labPkgSelect')).toHaveValue('thyroid');
-    // B może nazwać swój pakiet tak samo jak A — nazwy innych kont nie są „zajęte”.
-    await expect(page.locator('#labPkgNew')).toBeEnabled();
-    await utworzPakiet(page, 'Dojrzewanie', ['testosterone_total', 'lh']);
-    await utworzPakiet(page, 'Nadnercza', ['cortisol', 'acth']);
-    expect(await opcjeListy(page)).toEqual([['Wbudowane', ['Tarczyca']], ['Twoje pakiety', ['Dojrzewanie', 'Nadnercza']]]);
-    await expect.poll(() => pakietyKonta(page)).toEqual([['Dojrzewanie', ['testosterone_total', 'lh']], ['Nadnercza', ['cortisol', 'acth']]]);
-  });
+    const kontoB = await page.evaluate(() => window.VildaVault.getCurrentUser().userId);
+    await use({ kontoA, kontoB });
+  }, { timeout: 60_000 }],
+});
 
-  konta('usunięcie pakietu A nie zmienia pakietów B, a gość nie widzi żadnych', async () => {
-    // Wraca lekarz A: jego pakiet jest nietknięty, pakietów B nie ma — na liście, na urządzeniu ani na koncie.
-    await zaloguj(page, kontoA, HASLO_A);
-    expect(await page.evaluate(() => window.VildaVault.getCurrentUser()?.userId)).toBe(kontoA);
-    expect(await opcjeListy(page)).toEqual([['Wbudowane', ['Tarczyca']], ['Twoje pakiety', ['Dojrzewanie']]]);
-    expect(await pakietyUrzadzenia(page)).toEqual([['Dojrzewanie', ['lh', 'fsh', 'estradiol']]]);
-    expect(await pakietyKonta(page)).toEqual([['Dojrzewanie', ['lh', 'fsh', 'estradiol']]]);
-    await page.locator('#labPkgSelect').selectOption({ label: 'Dojrzewanie' });
-    await expect(page.locator('#labPkgContents')).toHaveText('LH · FSH · Estradiol');
-    // Usunięcie pakietu przez A nie rusza pakietów B.
-    await page.locator('#labPkgEdit').click();
-    await page.locator('#labPkgCreatorDelete').click();
-    await page.locator('#labPkgCreatorDeleteConfirm').click();
-    await expect(page.locator('#labPkgCreator')).toBeHidden();
-    expect(await opcjeListy(page)).toEqual([['Wbudowane', ['Tarczyca']]]);
-    await zaloguj(page, kontoB, HASLO_B);
-    expect(await page.evaluate(() => window.VildaVault.getCurrentUser()?.userId)).toBe(kontoB);
-    expect(await opcjeListy(page)).toEqual([['Wbudowane', ['Tarczyca']], ['Twoje pakiety', ['Dojrzewanie', 'Nadnercza']]]);
-    expect(await pakietyUrzadzenia(page)).toEqual([['Dojrzewanie', ['testosterone_total', 'lh']], ['Nadnercza', ['cortisol', 'acth']]]);
-    expect(await pakietyKonta(page)).toEqual([['Dojrzewanie', ['testosterone_total', 'lh']], ['Nadnercza', ['cortisol', 'acth']]]);
-    // Na urządzeniu są dwie osobne kopie, po jednej na konto.
-    expect(await kopie(page)).toEqual([`labCustomPackages::${kontoA}`, `labCustomPackages::${kontoB}`].sort());
+testDwochKont('dwa konta na jednym urządzeniu: każdy lekarz widzi i zmienia tylko swoje pakiety', async ({ page, kontaLab }) => {
+  const { kontoA, kontoB } = kontaLab;
+  expect(kontoB).not.toBe(kontoA);
+  expect(await opcjeListy(page)).toEqual([['Wbudowane', ['Tarczyca']]]);
+  await expect(page.locator('#labPkgSelect')).toHaveValue('thyroid');
+  await expect(page.locator('#labPkgEdit')).toBeHidden();
+  expect(await pakietyUrzadzenia(page)).toEqual([]);
+  expect(await pakietyKonta(page)).toBeNull();
+  // Adres z identyfikatorem cudzego pakietu niczego nie otwiera.
+  const idPakietuA = await page.evaluate((id) => JSON.parse(localStorage.getItem(`labCustomPackages::${id}`)).packages[0].id, kontoA);
+  await page.evaluate((id) => window.dispatchEvent(new CustomEvent('vilda:shell-navigate-target', { detail: { href: `${location.pathname}?pakiet=${id}` } })), idPakietuA);
+  await expect(page.locator('#labPkgSelect')).toHaveValue('thyroid');
+  // B może nazwać swój pakiet tak samo jak A — nazwy innych kont nie są „zajęte”.
+  await expect(page.locator('#labPkgNew')).toBeEnabled();
+  await utworzPakiet(page, 'Dojrzewanie', ['testosterone_total', 'lh']);
+  await utworzPakiet(page, 'Nadnercza', ['cortisol', 'acth']);
+  expect(await opcjeListy(page)).toEqual([['Wbudowane', ['Tarczyca']], ['Twoje pakiety', ['Dojrzewanie', 'Nadnercza']]]);
+  await expect.poll(() => pakietyKonta(page)).toEqual([['Dojrzewanie', ['testosterone_total', 'lh']], ['Nadnercza', ['cortisol', 'acth']]]);
 
-    // Po wylogowaniu zakładka pakietu nie pokazuje niczyich pakietów.
-    await wyloguj(page);
-    await page.goto('/przelicznik-jednostek.html', { waitUntil: 'load' });
-    await page.locator('#labModePackage').click();
-    await expect(kartaPakietu(page).locator('.lab-pkg-gate-title')).toHaveText('Pakiety badań są dostępne po zalogowaniu');
-    await expect(page.locator('#labPkgSelect')).toHaveCount(0);
-    expect(await pakietyUrzadzenia(page)).toEqual([]);
-  });
+  // Wraca lekarz A: jego pakiet jest nietknięty, pakietów B nie ma — na liście, na urządzeniu ani na koncie.
+  await zaloguj(page, kontoA, HASLO_A);
+  expect(await page.evaluate(() => window.VildaVault.getCurrentUser()?.userId)).toBe(kontoA);
+  expect(await opcjeListy(page)).toEqual([['Wbudowane', ['Tarczyca']], ['Twoje pakiety', ['Dojrzewanie']]]);
+  expect(await pakietyUrzadzenia(page)).toEqual([['Dojrzewanie', ['lh', 'fsh', 'estradiol']]]);
+  expect(await pakietyKonta(page)).toEqual([['Dojrzewanie', ['lh', 'fsh', 'estradiol']]]);
+  await page.locator('#labPkgSelect').selectOption({ label: 'Dojrzewanie' });
+  await expect(page.locator('#labPkgContents')).toHaveText('LH · FSH · Estradiol');
+  // Usunięcie pakietu przez A nie rusza pakietów B.
+  await page.locator('#labPkgEdit').click();
+  await page.locator('#labPkgCreatorDelete').click();
+  await page.locator('#labPkgCreatorDeleteConfirm').click();
+  await expect(page.locator('#labPkgCreator')).toBeHidden();
+  expect(await opcjeListy(page)).toEqual([['Wbudowane', ['Tarczyca']]]);
+  await zaloguj(page, kontoB, HASLO_B);
+  expect(await page.evaluate(() => window.VildaVault.getCurrentUser()?.userId)).toBe(kontoB);
+  expect(await opcjeListy(page)).toEqual([['Wbudowane', ['Tarczyca']], ['Twoje pakiety', ['Dojrzewanie', 'Nadnercza']]]);
+  expect(await pakietyUrzadzenia(page)).toEqual([['Dojrzewanie', ['testosterone_total', 'lh']], ['Nadnercza', ['cortisol', 'acth']]]);
+  expect(await pakietyKonta(page)).toEqual([['Dojrzewanie', ['testosterone_total', 'lh']], ['Nadnercza', ['cortisol', 'acth']]]);
+  // Na urządzeniu są dwie osobne kopie, po jednej na konto.
+  expect(await kopie(page)).toEqual([`labCustomPackages::${kontoA}`, `labCustomPackages::${kontoB}`].sort());
+
+  // Po wylogowaniu zakładka pakietu nie pokazuje niczyich pakietów.
+  await wyloguj(page);
+  await page.goto('/przelicznik-jednostek.html', { waitUntil: 'load' });
+  await page.locator('#labModePackage').click();
+  await expect(kartaPakietu(page).locator('.lab-pkg-gate-title')).toHaveText('Pakiety badań są dostępne po zalogowaniu');
+  await expect(page.locator('#labPkgSelect')).toHaveCount(0);
+  expect(await pakietyUrzadzenia(page)).toEqual([]);
 });
 
 test('stara wspólna kopia pakietów (sprzed poprawki): właściciel dostaje swoje pakiety z konta, inne konto ich nie widzi', async ({ page }) => {
