@@ -2,7 +2,7 @@ import { expect, test as base } from '@playwright/test';
 import { createFictionalVault, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
 import { withHomeDeployment } from '../support/home-rollout-server.mjs';
-import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
+import { expectPatientChipStatus, expectWorkingVisit, openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 
 const test = base.extend({
   deployment: withHomeDeployment,
@@ -63,7 +63,7 @@ function measurementTuple(row) {
   return { ageMonths: Number(row.ageMonths), height: Number(row.height), weight: Number(row.weight) };
 }
 
-async function expectSaved(page, owner, { original, patientId, choice, reference, full, blank, archive, label, snapshotCount }) {
+async function expectSaved(page, owner, { original, patientId, choice, reference, full, blank, archive, label, snapshotCount, draft = false }) {
   // After F5, the owned intake table must retain the full saved history,
   // including the previous measurement archived by the default renal load.
   const checkIntakeArchive = full && label === 'native-default-F5';
@@ -147,13 +147,9 @@ async function expectSaved(page, owner, { original, patientId, choice, reference
       expect(live.global.filter(row => JSON.stringify(row) === JSON.stringify(previous)),
         `${label}: poprzedni pomiar zachowany dokładnie raz`).toHaveLength(1);
       expect(live.decision).toEqual({ ready: true, state: 'saved' });
-      await expect(page.locator('#vildaPatientChip')).toHaveClass(/vilda-save-state--saved(?:\s|$)/u);
-      await expect(page.locator('#vildaPatientChip')).toHaveAttribute('title', /Dane pacjenta zapisane/u);
       await expectVaultUnchanged(owner, patientId, original, snapshotCount);
-    } else {
-      await expect(page.locator('#vildaPatientChip')).toHaveClass(/vilda-save-state--saved(?:\s|$)/u);
-      await expect(page.locator('#vildaPatientChip')).toHaveAttribute('title', /Dane pacjenta zapisane/u);
     }
+    await expectPatientChipStatus(page, draft ? 'draft' : 'saved');
     return state;
   } catch (error) {
     await test.info().attach(`klirens-origin-${label}`, {
@@ -309,18 +305,27 @@ for (const full of [true, false]) {
     await openPatientOverview(owner, patientId, { directoryAlreadyOpen: true });
     await openVisitAnalysis(owner, choice);
     await expect(page).toHaveURL(/\/app\.html#\/start/u);
-    const baseline = await expectSaved(page, owner, { ...options, label: 'shell-picker-Start' });
+    const startOptions = { ...options, draft: choice === 'new' };
+    const visitId = await expectWorkingVisit(owner, patientId, choice);
+    const baseline = await expectSaved(page, owner, { ...startOptions, label: 'shell-picker-Start' });
     const reference = baseline.reference;
 
     // Wybór pozostawia użytkownika na Starcie; powrót do Klirensu jest jawny.
     await page.evaluate(() => window.VildaShell.navigate('klirens'));
     owner = await shellFrame(page, 'Kalkulator klirensu');
     await expectSaved(page, owner, { ...options, reference, label: 'shell-return-Klirens' });
-    await page.evaluate(() => window.VildaShell.navigate('start'));
+    const menu = page.locator('aside.sidebar-v2');
+    await expect(menu.locator('#saveDataBtnSidebar')).toBeDisabled();
+    await menu.locator('[data-menu-save-status]').click();
+    await expect(page.locator('.vsp-hero-title:visible')).toHaveText('Zapisano na urządzeniu');
+    await expect(page.locator('.vsp-hero-sub:visible')).toHaveText('Dane znajdują się w historii pacjenta na tym urządzeniu.');
+    await page.keyboard.press('Escape');
+    await menu.getByRole('button', { name: /^Wróć do wizyty/ }).click();
     owner = await shellFrame(page, 'Start');
-    await expectSaved(page, owner, { ...options, reference, label: 'shell-return-Start' });
+    await expectSaved(page, owner, { ...startOptions, reference, label: 'shell-return-Start' });
     owner = await reloadStart(page, true);
-    await expectSaved(page, owner, { ...options, reference, label: 'shell-F5' });
+    await expectSaved(page, owner, { ...startOptions, reference, label: 'shell-F5' });
+    expect(await expectWorkingVisit(owner, patientId, choice)).toBe(visitId);
     await expectVaultUnchanged(owner, patientId, original, fixture.snapshotCount);
   });
 

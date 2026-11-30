@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { createFictionalVault, loadPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { expectPatientChipStatus, expectWorkingVisit } from '../support/gabinet-visit-navigation.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
@@ -31,15 +32,13 @@ async function status(owner) {
   });
 }
 
-async function expectStatus(page, owner, expected, label) {
+async function expectStatus(page, owner, presentation, label) {
+  const expected = presentation === 'draft' ? 'saved' : presentation;
   try {
     await expect.poll(() => status(owner), { message: label, timeout: 15_000 }).toEqual({
       state: expected, referenceReady: true, sameData: expected === 'saved',
     });
-    await expect(page.locator('#vildaPatientChip'), `${label}: header chip`)
-      .toHaveClass(new RegExp(`vilda-save-state--${expected}(?:\\s|$)`));
-    await expect(page.locator('#vildaPatientChip')).toHaveAttribute('title',
-      expected === 'saved' ? /Dane pacjenta zapisane/ : /Niezapisane zmiany/);
+    await expectPatientChipStatus(page, presentation);
   } catch (error) {
     const data = await owner.evaluate(() => ({
       path: location.pathname, state: window.__vildaSaveStatusState,
@@ -88,9 +87,11 @@ for (const shell of [false, true]) {
       let owner = fixture.frame;
       await loadPatient(owner, fixture.ids.a, choice);
       await settled(owner);
-      await expectStatus(page, owner, 'saved', 'load on Start');
+      const startStatus = choice === 'new' ? 'draft' : 'saved';
+      const visitId = await expectWorkingVisit(owner, fixture.ids.a, choice);
+      await expectStatus(page, owner, startStatus, 'load on Start');
       owner = await reload(page, shell, 'start');
-      await expectStatus(page, owner, 'saved', 'Start F5');
+      await expectStatus(page, owner, startStatus, 'Start F5');
 
       owner = await route(page, shell, 'klirens');
       await expectStatus(page, owner, 'saved', 'first Klirens visit');
@@ -100,9 +101,9 @@ for (const shell of [false, true]) {
       owner = await reload(page, shell, 'klirens');
       await expectStatus(page, owner, 'saved', 'Klirens F5');
       owner = await route(page, shell, 'start');
-      await expectStatus(page, owner, 'saved', 'Start after Klirens');
+      await expectStatus(page, owner, startStatus, 'Start after Klirens');
       owner = await reload(page, shell, 'start');
-      await expectStatus(page, owner, 'saved', 'Start F5 after Klirens');
+      await expectStatus(page, owner, startStatus, 'Start F5 after Klirens');
 
       owner = await route(page, shell, 'klirens');
       await owner.evaluate(() => window.ClcrUiWorkflow.selectFormula('ckid_u25'));
@@ -123,7 +124,8 @@ for (const shell of [false, true]) {
       await owner.locator('#Scr').blur();
       await expectStatus(page, owner, 'saved', 'creatinine edit reverted');
       owner = await route(page, shell, 'start');
-      await expectStatus(page, owner, 'saved', 'Start after reverting creatinine');
+      await expectStatus(page, owner, startStatus, 'Start after reverting creatinine');
+      expect(await expectWorkingVisit(owner, fixture.ids.a, choice)).toBe(visitId);
     });
   }
 }
