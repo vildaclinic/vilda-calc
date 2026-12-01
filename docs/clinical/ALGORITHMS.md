@@ -368,6 +368,109 @@ Przypadki `wejście → oczekiwany wynik`:
 
 Testy nie stanowią walidacji klinicznej.
 
+### KLIRENS / P-KLIRENS-WCZYTANIE — wczytanie rekordu z wynikiem klirensu przełącza całego pacjenta; ostatni wynik jest podglądem (2026-12-01, decyzja właściciela)
+
+**Zakres.** Strona Klirensu (`kalkulator-klirens.html`, samodzielna i w ramce). Rekord, który ma sekcję
+`clcr`, wczytany tam z „Bazy pacjentów”, zleceniem z innej strony albo z historii wersji. Dotąd znacznik podglądu Klirensu obejmował całe wczytanie, a identyfikator pacjenta
+karty i tak zmieniał się na wczytanego pacjenta.
+
+**Reguła (decyzja właściciela 2026-12-01).**
+- Wczytanie przełącza pacjenta karty jak każde inne wczytanie, a więc tak, jak dotąd wczytanie rekordu bez
+  sekcji `clcr` na tej samej stronie. Obejmuje to reset tożsamości, dane wczytanego pacjenta (nazwisko i data
+  urodzenia w sesji, wiek, płeć) i nowy pomiar bez masy i wzrostu. Do tego kopię roboczą bez pól kart DocPro
+  (P-DOCPRO-PACJENT), punkty terapii, adnotacje kreatora wykresów, historię wzrastania i spożycia.
+- Podglądem zostaje wyłącznie ostatni wynik klirensu: karta „Ostatni pomiar (klirens/eGFR)” i przycisk
+  „Odtwórz”. Wejścia tego wyniku nie wchodzą do pól jako bieżący pomiar. Pola Klirensu po poprzednim
+  pacjencie są czyszczone jak przy rekordzie bez sekcji `clcr`.
+- „Odtwórz” odtwarza zapisany stan wczytanego pacjenta, także jego ostatni pomiar klirensu.
+- Odtworzenie sesji (F5, panel powłoki) zostaje bez zmian i zachowuje pacjenta karty.
+
+**Pozostałe drogi wczytania (przegląd kodu i test).** Każde jawne wczytanie woła `applyLoadedData` bez
+`isSessionRestore` i przechodzi przez reset tożsamości: „Baza pacjentów” i karta pacjenta, podpowiedź
+nazwiska, zlecenie wczytania z innej strony (`vilda:pendingPatientLoad`), historia wersji, skok do
+punktu GH, import pliku, „Zapisz i wczytaj” w oknie niezapisanych zmian. Jedynym wyjątkiem był
+znacznik podglądu Klirensu; po zmianie nie ma go już żadna z tych dróg. Strona Klirensu ma z nich
+„Bazę pacjentów” (także przez wybór pacjenta Klirensu), zlecenie z innej strony i historię wersji.
+Test e2e obejmuje „Bazę pacjentów”, a pozostałe drogi wołają ten sam `applyLoadedData`.
+
+**Wpływ kliniczny.** Zmiana funkcjonalna (integralność danych pacjenta, AGENTS.md § 2 i § 3, ostatni
+punkt). Wzory, współczynniki, progi, jednostki, normy i interpretacje Klirensu bez zmian; zapisane rekordy
+i wyniki w sejfie bez zmian. Zmienia się, z jakich danych pacjenta Klirens liczy po wczytaniu. Wiek i płeć
+pochodzą z wczytanego rekordu, a masę i wzrost wpisuje się jako nowy pomiar. Zapis z Klirensu i z DocPro
+trafia do wczytanego pacjenta, a jego wartości pochodzą z tego pacjenta.
+
+**Przypadki (dane fikcyjne, strony samodzielne).** A: Fikcyjny Antoni, 13 lat, 158 cm, 46 kg, bez klirensu.
+B: Fikcyjna Beata, ur. 17-06-2014, 150 cm, 41 kg, ostatni wynik klirensu „eGFR 95”.
+
+| Wejście | Oczekiwany wynik | Na bazie `22a66ca` |
+|---|---|---|
+| A wczytany; w DocPro karta nadciśnienia: skurczowe 131; Klirens → „Baza pacjentów” → B → „Wczytaj tego pacjenta” | pacjent karty B; sesja główna: Fikcyjny Beata, 17-06-2014, bez 46 kg i 158 cm; Klirens: wiek 12, płeć K, masa, wzrost i kreatynina puste; kopia robocza bez 131; karta „Ostatni pomiar” z 95 | pada (sesja główna z nazwiskiem i masą A) |
+| to samo, F5 na Klirensie | pacjent karty B, wiek 12, płeć K; kreatynina pusta; bez masy i wzrostu A | — |
+| to samo, przejście do DocPro | nazwisko, imię i data urodzenia B; bez masy, wzrostu i wartości karty nadciśnienia A | — |
+| DocPro: masa 42, wzrost 151 → zapis | nowa wizyta w karcie B (Fikcyjna Beata, 42 kg, 151 cm); liczba pacjentów i wizyt A bez zmian | — |
+| B z ostatnim pomiarem (CKiD U25, kreatynina 0,6) wczytany w Klirensie → „Odtwórz” | pacjent karty B; kreatynina 0,6; wiek 12, 150 cm, 41 kg; sesja główna B | przechodzi |
+
+**Granice.** Szybkie F5 po wczytaniu z nowym pomiarem mogło wpisać do pustych pól ostatnią masę i wzrost
+tego samego pacjenta ze wspólnego stanu karty (`userData.js`) — także po wczytaniu rekordu bez klirensu.
+Rozwiązane osobno: P-KLIRENS-F5 (niżej).
+
+**Testy.** E2E `tests/e2e/klirens-podglad-pacjent.spec.mjs` (rzeczywiste przyciski, sejf i strony;
+dane fikcyjne). Zmienione oczekiwania istniejących testów jednostkowych (dotąd utrwalały podgląd całego
+wczytania); każdy pada na bazie bez zmiany:
+- `tests/unit/creator-patient-isolation.test.mjs` — wczytany rekord przejmuje adnotacje kreatora wczytanego
+  pacjenta (albo pusty magazyn), jak na każdej stronie;
+- `tests/unit/native-save-owned-carry.test.mjs` — przyjęte wczytanie na Klirensie: pola masy i wzrostu oraz
+  sesja to nowy pomiar wczytanego pacjenta, ostatni wynik klirensu nie wchodzi do sesji; zmiana klucza
+  w trakcie wczytania odrzuca je jak na każdej stronie;
+- `tests/unit/main-session-clinical-fields-restore.test.mjs` — świeże wczytanie na Klirensie nie zostawia
+  pól poprzedniego pacjenta i nie odtwarza pól zapisanej wizyty.
+
+Szczegóły łatki: `docs/ZRODLA_ARTEFAKTOW.md`,
+P-KLIRENS-WCZYTANIE. Testy nie stanowią walidacji klinicznej.
+
+### KLIRENS / P-KLIRENS-F5 — po wczytaniu z nowym pomiarem F5 nie wpisuje ostatniej masy i wzrostu (2026-12-01, zlecenie właściciela)
+
+**Objaw** (zmierzone na `audyt` 2aea2f4, Chromium, dane fikcyjne; dziewczynka 12 lat, ostatni zapis 41 kg,
+150 cm). Wczytanie pacjentki na stronie Klirensu zaczyna nowy pomiar: masa i wzrost puste. F5 w ciągu ok. 3 s
+od wczytania, w części przebiegów, wpisywało do tych pól 41 i 150, a stamtąd wracały one do stanu wspólnego,
+więc każde kolejne F5 zachowywało je dalej. Klirens liczył wtedy na ostatnim zapisanym pomiarze tak, jakby był
+bieżący. Problem dotyczy tej samej pacjentki (nie danych innego pacjenta) i tak samo rekordów z wynikiem
+klirensu i bez niego.
+
+**Przyczyna.** Wczytanie wpisuje do korzenia stanu wspólnego karty (`sharedUserData`) masę i wzrost z rekordu
+(`syncSharedUserDataFromLoadedData`), a potem czyści te pola w formularzu jako nowy pomiar, bez zmiany korzenia.
+Korzeń poprawia dopiero lustro pól (zdarzenie `change` ok. 3,2 s po wczytaniu). Przy starcie strony Klirensu trzy
+miejsca wpisują masę i wzrost z korzenia do pól: `userData.js` (puste pola), autozapis Klirensu
+(`inline_kalkulator_klirens_07.js`, `setTimeout 0`) i blok Klirensu w `custom-fixes.js` (50 ms). Odtworzenie sesji
+(dwie klatki animacji) wpisuje puste pola nowego pomiaru; wynik zależał od kolejności zegarów. Na Starcie
+i w DocPro „Nowy pomiar” w oknie wyboru wizyty od razu publikuje pola nowej wizyty do korzenia
+(`publishNewVisitFields`, P-WIEK-NOWY-POMIAR); Klirens nie pokazuje tego okna, więc publikacji nie było.
+
+**Reguła.** Gdy wczytanie czyści masę lub wzrost jako nowy pomiar, ten sam pusty stan trafia od razu do
+korzenia stanu wspólnego (i do kopii `byId`, gdy ma ten klucz) — jak przy „Nowy pomiar”. Dotyczy każdej
+strony, na której wczytanie czyści te pola (Klirens, Start, DocPro). U dorosłego wzrost z rekordu zostaje
+w formularzu i w korzeniu (jak dotąd), czyszczona jest tylko masa. Wiek i miesiące bez zmian (z rekordu i daty
+urodzenia, P-WIEK-NOWY-POMIAR). „Odtwórz” wpisuje zapisany pomiar do pól i do korzenia jak dotąd.
+
+**Wpływ kliniczny.** Zmiana funkcjonalna (integralność danych wejściowych, AGENTS.md § 3, ostatni punkt).
+Wzory, progi, jednostki i normy bez zmian. Zmienia się to, że po F5 nowy pomiar zostaje pusty, więc Klirens nie
+liczy na ostatnim zapisanym wzroście i masie przedstawionych jako bieżące; zgodnie z istniejącą regułą
+P-ODSWIEZENIE (odświeżenie strony nie zmienia pól). Ostatni pomiar wraca tylko przez „Odtwórz”.
+
+**Przypadki (dane fikcyjne, strona samodzielna Klirensu).**
+
+| Wejście | Oczekiwany wynik | Na bazie `2aea2f4` |
+|---|---|---|
+| Dziewczynka 12 lat (ostatni zapis 41 kg, 150 cm) wczytana w Klirensie | w chwili wczytania stan wspólny bez masy i wzrostu; pola puste | pada (stan wspólny 41/150) |
+| to samo, trzy kolejne F5 | pola i stan wspólny bez masy i wzrostu | — |
+| Kobieta 30 lat (ostatni zapis 62 kg, 168 cm) wczytana w Klirensie, potem F5 | masa pusta; wzrost 168 w polu i w stanie wspólnym | pada (stan wspólny z masą 62) |
+| Dziewczynka wczytana → „Odtwórz” → F5 | 41 kg i 150 cm w polach i w stanie wspólnym, także po F5 | przechodzi |
+
+**Testy.** E2E `tests/e2e/klirens-f5-nowy-pomiar.spec.mjs` (rzeczywiste wczytanie, sejf i strona; stan
+wspólny odczytany w chwili publikacji wczytania, więc wynik nie zależy od zegarów).
+`tests/e2e/klirens-podglad-pacjent.spec.mjs`: po F5 i w DocPro znów ścisłe puste masa i wzrost.
+Szczegóły łatki: `docs/ZRODLA_ARTEFAKTOW.md`, P-KLIRENS-F5. Testy nie stanowią walidacji klinicznej.
+
 ### P-LAB-RESET — czyszczenie wyboru substancji i otwartej ramki lab (2026-11-17)
 
 **Zgłoszenie i odtworzenie.** W pustej sesji: Kortyzol, wynik 10, lokalnie
@@ -17340,6 +17443,53 @@ Stan końcowy kodu (po przywróceniu):
 3. **Proces**: zmiany wartości klinicznych wymagają pełnego źródła medycznego (AGENTS.md §2) — PDF norm jest teraz w repozytorium i przyszłe weryfikacje modułu odbywają się wyłącznie względem niego, nie względem omówień.
 
 Testy: NORM-U2-INFANT-MACROS (przedziały i gramy z TEE, planningReference), NORM-U2-INFANT-RENDER (kafle bez „około 40%", bez AI), NORM-U2-REPORT (karta raportu i linie podsumowania na produkcyjnych `patientReportBuild*`; robustność formaterów na zdegenerowanych parach), NORM-U2-RANGES-INTACT (dzieci/dorośli bez regresji) w `tests/e2e/nutrition-norms-logic.spec.mjs`.
+
+### NUTRITION / P-NORMY-PACJENT — ustawienia narzędzia „Normy żywieniowe” nie przechodzą na następnego pacjenta (SW 1.1.630, `nutrition_norms.js` 52, `nutrition_micros.js` 30, `vilda_data_import_export.js` 135, 2026-12-01, polecenie właściciela)
+
+**Objaw.** Zmierzone przez właściciela na `audyt` cfcf45a9 (Chromium, powłoka, pacjenci fikcyjni). Pacjent A wybiera w narzędziu Start „Normy żywieniowe” masę referencyjną, „Aktywność (PAL)” 1,4 i włącza podsumowanie. Potem wczytuje się pacjenta B (Baza pacjentów → nowa wizyta) bez odświeżania strony. U B narzędzie nadal ma PAL 1,4 i włączone podsumowanie, a energię liczy z PAL 1,4. Na świeżej stronie B ma „Jak w planie (PAL 1,6)” i podsumowanie wyłączone. Wybór masy wracał do domyślnego. Po F5 wszystko jest domyślne.
+
+**Przyczyna.** Ustawienia żyją tylko w stanie modułów i w DOM ich kart:
+- `window.nutritionNormsUiState` (`palSelector`, `bodyMode`, `includeInSummary`) w `nutrition_norms.js` oraz kontrolki `#nutritionNormsMount`;
+- wariant żelaza dla wieku 10–12 lat (`ironVariant` w `nutrition_micros.js`) oraz select `#microsIronVariant`, z którego czyta `readProfileFromDom`.
+
+Nie ma ich w rekordzie ani w kopii roboczej (`_vildaPersist.byId`), dlatego F5 je zeruje. Reset tożsamości przy wczytaniu rekordu (`sa` → `xt`) i „Wyczyść” (`clearAllData` → `xt`) ich nie ruszały. Narzędzie Start czyta je przez `VildaNutritionNorms.readUiState()` i `VildaNutritionMicros.readProfileFromDom()`, a „Zastosuj dane” zapisuje przez `commitUiState` i `applyIronVariant`. Masa do obliczeń wracała sama, bo `Ot()` przy zmianie wieku, płci, masy lub wzrostu ustawia `bodyMode` na `actual`. PAL, podsumowanie i wariant żelaza zostawały.
+
+Zmierzone na `audyt` d069b2d (Chromium, powłoka, pacjentki fikcyjne z `tests/support/centile-live-fixture.mjs`, zegar rzeczywisty 2026-12-01):
+- A: 11 l. 5 mies., 146 cm, 38 kg. Domyślnie 1911 kcal/d, po wyborze PAL 1,4 1672 kcal/d. Dodatkowo wariant żelaza „Przed wystąpieniem miesiączki”.
+- B po A, nowa wizyta, 12 l. 5 mies., 150 cm, 41 kg: PAL 1,4, podsumowanie włączone, wariant żelaza A, 1726 kcal/d.
+- Ta sama wizyta B po F5: „Jak w planie (PAL 1,6)”, podsumowanie wyłączone, bez wariantu, 1973 kcal/d.
+
+Wyczytane z kodu (bez osobnego pomiaru przed poprawką): przy włączonym podsumowaniu karta „Podsumowanie wyników” (`vilda_summary_cards.js` → `patientReportBuildNutritionSummaryLines`) dopisuje zdania o zapotrzebowaniu na energię i makroskładnikach. Liczy je ze stanu `nutritionNormsUiState`. U B pojawiały się więc normy z PAL wybranym u A, także w tekście do skopiowania.
+
+**Zmiana.**
+1. `nutrition_norms.js`: funkcja `nutritionNormsResetUiState()` (global `vildaNutritionNormsZerujUstawienia`, API `VildaNutritionNorms.resetUiState`). Ustawia stan domyślny (`palSelector: inherit`, `bodyMode: actual`, `includeInSummary: false`), zeruje podpis danych podstawowych i czyści kartę przez `clearNutritionNormsCard` (kontrolki, `nutritionNormsLastModel`, zapamiętany widok Prep).
+2. `nutrition_micros.js`: funkcja `nutritionMicrosResetUiState()` (global `vildaNutritionMicrosZerujUstawienia`, API `VildaNutritionMicros.resetUiState`). Zeruje wariant żelaza i czyści kartę przez `clearNutritionMicrosCard`, żeby `readProfileFromDom` nie czytał selecta poprzedniego pacjenta.
+3. `vilda_data_import_export.js`: `xt()` woła obie funkcje, tak jak `vildaUpdatePrepZerujPochodneBmi` (P-COLE-RESET). `xt()` biegnie synchronicznie w `clearAllData` („Wyczyść”, blokada sejfu, logowanie, tryb gościa) i w `identityReset` (wczytanie rekordu inne niż odtworzenie sesji). Strona bez tych modułów (DocPro, klirens) pomija wywołania.
+
+Karty rysują się od nowa przy najbliższym przeliczeniu, czyli po wpisaniu danych wczytanego pacjenta. Niezmiennik: ustawienia są wyborem dokonanym dla bieżącego pacjenta w tej sesji albo domyślnymi ustawieniami świeżej strony. Bez zerowania zostaje odtworzenie sesji (F5), które i tak zaczyna od stanu domyślnego.
+
+**Wpływ kliniczny.** Klasyfikacja: zmiana funkcjonalna (AGENTS.md § 2 i § 3, ostatni punkt). Wzory, normy, tabele PAL, progi i jednostki zostają bez zmian. Zmienia się:
+- (a) energia i przedziały makroskładników w narzędziu i w karcie następnego pacjenta. Liczy się je z PAL „Jak w planie”, a nie z PAL wybranego u poprzedniego pacjenta (w przypadku wyżej 1973 zamiast 1726 kcal/d);
+- (b) „Podsumowanie wyników” następnego pacjenta nie zawiera norm włączonych u poprzedniego;
+- (c) u dziewczynki 10–12 lat normy żelaza nie biorą wariantu wybranego u poprzedniej pacjentki;
+- (d) ponowne wczytanie tego samego pacjenta („Wczytaj ponownie”, „Odtwórz zapis”, „Nowy pomiar”) także wraca do ustawień domyślnych, tak jak dotąd F5. Wybór nigdy nie był zapisywany z wizytą.
+
+**Przypadek syntetyczny (wejście → oczekiwany wynik, dane fikcyjne, zegar testów 2026-06-17).**
+- A: dziewczynka 11 l., 146 cm, 38 kg, „Odtwórz zapis”. W narzędziu domyślnie 1911 kcal/d. Po wyborze PAL 1,4, podsumowania i wariantu „Przed wystąpieniem miesiączki” → „Zastosuj dane” → 1672 kcal/d.
+- B: dziewczynka 12 l., „Nowy pomiar”, 150 cm, 41 kg. Zaraz po wczytaniu `getUiState()` = `{inherit, actual, false}`. W narzędziu „Jak w planie (PAL 1,6)”, podsumowanie wyłączone, bez wariantu żelaza, 1973 kcal/d; „Podsumowanie wyników” bez norm. Po F5 te same wartości. Dotąd: PAL 1,4, podsumowanie włączone, wariant A, 1726 kcal/d (zmierzone na `audyt` d069b2d).
+- „Wyczyść” po A: w tym samym zadaniu stan domyślny, karta norm bez kontrolek, `nutritionNormsLastModel` = `null`, brak selecta wariantu żelaza.
+- Kontrola: A po wyborze zmienia masę na 40 kg i zapisuje wizytę („Zapisz zmiany”). Zostają PAL 1,4, podsumowanie i wariant żelaza. Energia 1699 kcal/d jest taka sama w narzędziu i w karcie dokumentu Start, a „Podsumowanie wyników” ma dwie linie norm, pierwsza: „… przy małej aktywności fizycznej: 1699 kcal/d.”
+
+**Strażnicy.** `tests/e2e/normy-zywieniowe-pacjent.spec.mjs` (nowy, 3 testy): nowa wizyta innej pacjentki z porównaniem po F5; „Wyczyść”; kontrola tej samej pacjentki. **Zmierzone czerwone** na `audyt` d069b2d: 2 z 3 (nowa wizyta B i „Wyczyść”). Kontrola jest zielona po obu stronach.
+
+**Znaczniki zaleceń diety na Start — sprawdzone, bez zmiany kodu.** Zmierzone w powłoce na `audyt` d069b2d, przy obu pacjentach z nadmiarem masy (dopiero wtedy okno pokazuje znaczniki):
+- `#nutritionNormsFlag`, `#vitDSuppFlag`, `#hydrationFlag`, `#journeyFlag`, `#peerMassFlag`, `#alcoholFlag`. Klasyczne kontrolki diety leżą na Start w niedostępnym kontenerze (`inert`, `vhome-diet-native`). Okno „Zalecenia dietetyczne” trzyma znaczniki dokumentu tylko w szkicu (`draft.scope`), odczytanym z kontrolek przy każdym otwarciu. A przestawia pięć znaczników i zamyka okno → kontrolki bez zmian. Ponowne otwarcie u A → domyślne. B → domyślne, to samo co po F5. Przeniesienia nie ma.
+- `#reduceToggle`, `#stabilizationToggle`. A stosuje w oknie „stabilizację” → B ma własną strategię domyślną (redukcja), to samo co po F5. Znacznik wyboru lekarza zeruje `Bt` (P-DIETA-WYCZYSC).
+- Wyczytane z kodu, poza zwykłym wejściem: w klasycznym widoku `index.html` (bez przełączników nowej strony głównej) znaczniki dokumentu są zwykłymi polami. `sa` i `Bt` ich nie zerują, a po kliknięciu trafiają do `_vildaPersist.byId`. Takie pole przeszłoby na następnego pacjenta. W zwykłym wejściu aplikacji ten widok jest niedostępny, więc zmiana tego nie rusza.
+
+**Do decyzji właściciela.**
+- Akceptacja zmiany, scalenie i wdrożenie.
+- Czy wybór PAL, podsumowania i wariantu żelaza ma być zapisywany z wizytą. Dziś ginie przy F5 i ponownym wczytaniu tego samego pacjenta. Zapis z wizytą to osobna zmiana rekordu i synchronizacji.
 
 ### BMI-TONORM-S1 — „Droga do normy BMI": klasyfikacja od urodzenia i język bez redukcji u najmłodszych (2026-08-12, etap 1 przeglądu)
 
