@@ -22351,10 +22351,10 @@ punktów w sejfie (`vilda_auth_ui.js`, `vilda_vault.js` — tam „Aktualna dawk
 (zmiana 100% dotyczy też historii); czy „Aktualna dawka” w Karcie pacjenta i historia z sejfu mają pokazywać dawkę na
 podanie; scalenie i wdrożenie.
 
-## Kalkulator GH: dawka domyślna zależy tylko od masy, programu i preparatu (P-GH-DAWKA-DOMYSLNA, SW 1.1.632 i 1.1.634, `gh_igf_therapy.js` 36 i 37, `gh_therapy_monitor.js` 70, 2026-12-01)
+## Kalkulator GH: dawka domyślna zależy tylko od masy, programu i preparatu (P-GH-DAWKA-DOMYSLNA, SW 1.1.632 i 1.1.635, `gh_igf_therapy.js` 36 i 37, `gh_therapy_monitor.js` 70, 2026-12-01)
 
 **Dwie części.** Część 1 (vildaclinic/vilda-calc#1137, SW 1.1.632, `gh_igf_therapy.js` 36) scalona 2026-12-01 bez
-wpisu w rejestrze i bez testów. Część 2 (SW 1.1.634) dokłada: propozycję dla programu kursu, który monitor ustawia
+wpisu w rejestrze i bez testów. Część 2 (SW 1.1.635) dokłada: propozycję dla programu kursu, który monitor ustawia
 w DocPro (od otwarcia karty), zapis stanu karty bez modułu dawki, pole dawki na kg po wyczyszczeniu dawki podawanej,
 testy i ten wpis.
 
@@ -22490,9 +22490,9 @@ na części 2 i na `275d13f` (porażki pod obciążeniem 4 workerów); ICD-10 w 
 końcowym — w toku (uzupełnienie w tym PR).
 
 **Wersje.** Część 1: `gh_igf_therapy.js` 35 → 36, `SW_VERSION` 1.1.631 → 1.1.632. Część 2: `gh_igf_therapy.js` 36 → 37 i `gh_therapy_monitor.js` 69 → 70 (`docpro.html`; karta także
-`index.html`), precache (append-only), `SW_VERSION` 1.1.633 → 1.1.634 (+ pin w
+`index.html`), precache (append-only), `SW_VERSION` 1.1.634 → 1.1.635 (+ pin w
 `tests/unit/klirens-ui-model.test.mjs`), `tests/fixtures/wersje-zasobow.json` — z `npm run podbij-wersje` względem
-`audyt` `ef8475f`.
+`audyt` `909ec63`.
 
 ## Karta pacjenta: „Aktualna dawka” Increlex w dawce na podanie (P-GH-INCRELEX-KARTA, SW 1.1.163, `vilda_auth_ui.js` 477, 2026-10-05)
 
