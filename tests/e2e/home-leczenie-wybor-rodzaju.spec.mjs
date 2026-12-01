@@ -76,7 +76,7 @@ test('wybór z klawiatury: okno z nazwą, fokus na pierwszej pozycji, fokus w ok
   const chooser = frame.getByRole('dialog', { name: 'Wybierz rodzaj leczenia' });
   await expect(chooser).toBeVisible();
   await expect(chooser).toHaveAttribute('aria-modal', 'true');
-  await expect(chooser.locator('.vpt-chooser-owner')).toContainText('Jan');
+  await expect(chooser.locator('.vpt-chooser-owner')).toHaveText(/Fikcyjn/);
   const gh = chooser.getByRole('button', { name: 'Leczenie hormonem wzrostu / IGF-1' });
   await expect(gh).toBeFocused();
   await expect(gh).toHaveAccessibleDescription('Program lekowy · punkty leczenia dodaje się w DocPro');
