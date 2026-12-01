@@ -182,7 +182,6 @@ test('import kilku plików w starszym sejfie unieważnia kartotekę raz, także 
   await screen.locator('input[type="file"]').setInputFiles(files.map((file, index) => ({
     name: `pacjent-${index}.wiw`, mimeType: 'application/json', buffer: Buffer.from(file),
   })));
-  await screen.getByText('Zaznacz wszystkie', { exact: true }).click();
   await screen.getByRole('button', { name: /Importuj wszystko \(2\)/ }).click();
   await expect(screen.locator('.vilda-auth-info')).toContainText('Błędy: 1');
   await expect.poll(() => page.evaluate(() => window.__legacyImport.signals.length)).toBe(1);
