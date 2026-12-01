@@ -4402,3 +4402,33 @@ Testy: `tests/unit/docpro-karty-reset-tozsamosci.test.mjs` (prawdziwe
 (cały kontroler ze sterowanymi zegarami), `tests/e2e/gh-kalkulator-zmiana-pacjenta.spec.mjs`,
 `tests/e2e/docpro-karty-zmiana-pacjenta.spec.mjs`.
 Reguły, przypadki i granice: `docs/clinical/ALGORITHMS.md`, P-DOCPRO-PACJENT.
+
+
+### Klirens — wczytanie rekordu z wynikiem klirensu (P-KLIRENS-WCZYTANIE)
+
+Zmiana jest wprowadzona bezpośrednio w publikowanym `vilda_data_import_export.js`,
+w `applyLoadedDataImmediately`, trzema kotwicami występującymi dokładnie raz,
+bez ponownej minifikacji. Decyzja właściciela z 2026-12-01.
+
+- Dotychczasowe wyrażenie znacznika podglądu (`#clcrForm`, sekcja `clcr`
+  w rekordzie, `clcrPreviewOnly!==false`, bez `restoreInProgress` i bez
+  odtwarzania sesji `ve`) przypisuje się teraz do nowej stałej `Bkp`.
+  Dotychczasowa stała `m` ma wartość `false`. Wszystkie jej warunki (`!m`,
+  `m||…`, `!m?…:null`) wykonują się jak na każdej stronie, a kod sekcji poza
+  klirensem nie zmienia się ani o znak.
+- Reset sekcji klirensu przy zmianie pacjenta (`clcr-identity-reset`) czyści
+  sesję Klirensu i odświeża jego pola także wtedy, gdy `Bkp` jest prawdziwe
+  (`!Bkp&&e.clcr&&…||(clearClcrSession…)`), tak samo jak dla rekordu bez
+  sekcji `clcr`.
+- Zapis sekcji `clcr` rekordu do sesji Klirensu i do pól
+  (`write-clcr-session`, `clcr-apply-import-runtime`) jest pominięty, gdy
+  `Bkp` jest prawdziwe (`if(!Bkp&&e.clcr&&…)`). Ostatni wynik pokazuje
+  dotychczasowe `render-prev-clcr-summary`, a „Odtwórz” odtwarza go z
+  `lastLoadedData`.
+
+Testy: `tests/e2e/klirens-podglad-pacjent.spec.mjs` (strony samodzielne,
+„Baza pacjentów”, DocPro, F5, zapis i „Odtwórz”),
+`tests/unit/creator-patient-isolation.test.mjs` (adnotacje kreatora),
+`tests/unit/native-save-owned-carry.test.mjs` (przyjęte wczytanie i sesja główna),
+`tests/unit/main-session-clinical-fields-restore.test.mjs` (świeże wczytanie).
+Reguły, przypadki i granice: `docs/clinical/ALGORITHMS.md`, P-KLIRENS-WCZYTANIE.

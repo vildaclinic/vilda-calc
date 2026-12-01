@@ -368,6 +368,66 @@ Przypadki `wejście → oczekiwany wynik`:
 
 Testy nie stanowią walidacji klinicznej.
 
+### KLIRENS / P-KLIRENS-WCZYTANIE — wczytanie rekordu z wynikiem klirensu przełącza całego pacjenta; ostatni wynik jest podglądem (2026-12-01, decyzja właściciela)
+
+**Zakres.** Strona Klirensu (`kalkulator-klirens.html`, samodzielna i w ramce). Rekord, który ma sekcję
+`clcr`, wczytany tam z „Bazy pacjentów”, zleceniem z innej strony albo z historii wersji. Dotąd znacznik podglądu Klirensu obejmował całe wczytanie, a identyfikator pacjenta
+karty i tak zmieniał się na wczytanego pacjenta.
+
+**Reguła (decyzja właściciela 2026-12-01).**
+- Wczytanie przełącza pacjenta karty jak każde inne wczytanie, a więc tak, jak dotąd wczytanie rekordu bez
+  sekcji `clcr` na tej samej stronie. Obejmuje to reset tożsamości, dane wczytanego pacjenta (nazwisko i data
+  urodzenia w sesji, wiek, płeć) i nowy pomiar bez masy i wzrostu. Do tego kopię roboczą bez pól kart DocPro
+  (P-DOCPRO-PACJENT), punkty terapii, adnotacje kreatora wykresów, historię wzrastania i spożycia.
+- Podglądem zostaje wyłącznie ostatni wynik klirensu: karta „Ostatni pomiar (klirens/eGFR)” i przycisk
+  „Odtwórz”. Wejścia tego wyniku nie wchodzą do pól jako bieżący pomiar. Pola Klirensu po poprzednim
+  pacjencie są czyszczone jak przy rekordzie bez sekcji `clcr`.
+- „Odtwórz” odtwarza zapisany stan wczytanego pacjenta, także jego ostatni pomiar klirensu.
+- Odtworzenie sesji (F5, panel powłoki) zostaje bez zmian i zachowuje pacjenta karty.
+
+**Pozostałe drogi wczytania (przegląd kodu i test).** Każde jawne wczytanie woła `applyLoadedData` bez
+`isSessionRestore` i przechodzi przez reset tożsamości: „Baza pacjentów” i karta pacjenta, podpowiedź
+nazwiska, zlecenie wczytania z innej strony (`vilda:pendingPatientLoad`), historia wersji, skok do
+punktu GH, import pliku, „Zapisz i wczytaj” w oknie niezapisanych zmian. Jedynym wyjątkiem był
+znacznik podglądu Klirensu; po zmianie nie ma go już żadna z tych dróg. Strona Klirensu ma z nich
+„Bazę pacjentów” (także przez wybór pacjenta Klirensu), zlecenie z innej strony i historię wersji.
+Test e2e obejmuje „Bazę pacjentów”, a pozostałe drogi wołają ten sam `applyLoadedData`.
+
+**Wpływ kliniczny.** Zmiana funkcjonalna (integralność danych pacjenta, AGENTS.md § 2 i § 3, ostatni
+punkt). Wzory, współczynniki, progi, jednostki, normy i interpretacje Klirensu bez zmian; zapisane rekordy
+i wyniki w sejfie bez zmian. Zmienia się, z jakich danych pacjenta Klirens liczy po wczytaniu. Wiek i płeć
+pochodzą z wczytanego rekordu, a masę i wzrost wpisuje się jako nowy pomiar. Zapis z Klirensu i z DocPro
+trafia do wczytanego pacjenta, a jego wartości pochodzą z tego pacjenta.
+
+**Przypadki (dane fikcyjne, strony samodzielne).** A: Fikcyjny Antoni, 13 lat, 158 cm, 46 kg, bez klirensu.
+B: Fikcyjna Beata, ur. 17-06-2014, 150 cm, 41 kg, ostatni wynik klirensu „eGFR 95”.
+
+| Wejście | Oczekiwany wynik | Na bazie `22a66ca` |
+|---|---|---|
+| A wczytany; w DocPro karta nadciśnienia: skurczowe 131; Klirens → „Baza pacjentów” → B → „Wczytaj tego pacjenta” | pacjent karty B; sesja główna: Fikcyjny Beata, 17-06-2014, bez 46 kg i 158 cm; Klirens: wiek 12, płeć K, masa, wzrost i kreatynina puste; kopia robocza bez 131; karta „Ostatni pomiar” z 95 | pada (sesja główna z nazwiskiem i masą A) |
+| to samo, F5 na Klirensie | pacjent karty B, wiek 12, płeć K; kreatynina pusta; bez masy i wzrostu A | — |
+| to samo, przejście do DocPro | nazwisko, imię i data urodzenia B; bez masy, wzrostu i wartości karty nadciśnienia A | — |
+| DocPro: masa 42, wzrost 151 → zapis | nowa wizyta w karcie B (Fikcyjna Beata, 42 kg, 151 cm); liczba pacjentów i wizyt A bez zmian | — |
+| B z ostatnim pomiarem (CKiD U25, kreatynina 0,6) wczytany w Klirensie → „Odtwórz” | pacjent karty B; kreatynina 0,6; wiek 12, 150 cm, 41 kg; sesja główna B | przechodzi |
+
+**Granice.** Szybkie F5 po wczytaniu z nowym pomiarem może wpisać do pustych pól ostatnią masę i wzrost
+tego samego pacjenta ze wspólnego stanu karty (`userData.js`). Tak samo dzieje się po wczytaniu rekordu bez
+klirensu, więc ta zmiana tego nie dotyczy; osobne zgłoszenie do decyzji właściciela.
+
+**Testy.** E2E `tests/e2e/klirens-podglad-pacjent.spec.mjs` (rzeczywiste przyciski, sejf i strony;
+dane fikcyjne). Zmienione oczekiwania istniejących testów jednostkowych (dotąd utrwalały podgląd całego
+wczytania); każdy pada na bazie bez zmiany:
+- `tests/unit/creator-patient-isolation.test.mjs` — wczytany rekord przejmuje adnotacje kreatora wczytanego
+  pacjenta (albo pusty magazyn), jak na każdej stronie;
+- `tests/unit/native-save-owned-carry.test.mjs` — przyjęte wczytanie na Klirensie: pola masy i wzrostu oraz
+  sesja to nowy pomiar wczytanego pacjenta, ostatni wynik klirensu nie wchodzi do sesji; zmiana klucza
+  w trakcie wczytania odrzuca je jak na każdej stronie;
+- `tests/unit/main-session-clinical-fields-restore.test.mjs` — świeże wczytanie na Klirensie nie zostawia
+  pól poprzedniego pacjenta i nie odtwarza pól zapisanej wizyty.
+
+Szczegóły łatki: `docs/ZRODLA_ARTEFAKTOW.md`,
+P-KLIRENS-WCZYTANIE. Testy nie stanowią walidacji klinicznej.
+
 ### P-LAB-RESET — czyszczenie wyboru substancji i otwartej ramki lab (2026-11-17)
 
 **Zgłoszenie i odtworzenie.** W pustej sesji: Kortyzol, wynik 10, lokalnie
