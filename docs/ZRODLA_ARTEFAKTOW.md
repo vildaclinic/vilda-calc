@@ -4365,3 +4365,40 @@ wierszy pobiera `vilda_persist_runtime.js`, a przebudowę tabeli sterowaną
 historią podstawową wykonuje `growth-basic-module.js`.
 Sprawdzenie zapisu w obu fikcyjnych kartotekach wykonuje
 `tests/e2e/karta-dwie-korekty-historii.spec.mjs`.
+
+
+### DocPro — pola robocze kart i układ strony po zmianie pacjenta (P-DOCPRO-PACJENT)
+
+Zmiana jest wprowadzona bezpośrednio w dwóch publikowanych artefaktach,
+kotwicami występującymi dokładnie raz, bez ponownej minifikacji.
+
+W `vilda_data_import_export.js` lista `na` (jedyne użycie: `Pt(a,na)` w resecie
+tożsamości `sa`) dostała identyfikatory pól roboczych kart modułów. Obok `Pt`
+biegnie nowa funkcja `Tn_czysc` dla grup pól bez identyfikatora (`radio`,
+`byName` kopii roboczej). `Bt()` — wspólny krok `clearAllData` i `sa` — kończy
+się wywołaniem `Tk_karty()`, które woła `window.vildaDocproKartyApi.resetFields()`,
+gdy strona je wystawia.
+
+W `docpro_state_persist.js` funkcja `Tf` (filtr stanu przy starcie strony)
+zwraca brak stanu i usuwa zapis, gdy znacznik pacjenta jest inny albo go nie
+ma. `Tg` strzeże przebiegów odtwarzania w `F` (dwie pętle zegarów, końcowe
+oczekiwanie na kartę SGA) i obserwatora `Y`. Przed `S` dodane są: `Tw`
+(wartość domyślna jednego pola przez istniejące `W`), `Tr` (reset pól kart),
+`Tv` (test otwarcia karty), `Tz` (reset układu), `Tu` z listą `Tq`
+(przełączniki z chwili startu strony i ich odroczone ponowienie), `Ty` (dane
+w formularzu głównym) oraz zamrożone `window.vildaDocproKartyApi`. W `S`
+doszły: stan wyjściowy `Tb`, pacjent dokumentu `Tc`, nasłuch
+`vilda:patient-loaded` na dokumencie i `vilda:user-state-cleared` na oknie,
+ponowienie odroczonych przełączników w nasłuchu `click` oraz rozszerzona
+obsługa zdarzenia `storage`.
+
+Plik nie zyskał zapisów stylu elementów (strażnik `css-style-elementow`):
+sekcję gotowych zaleceń antybiotyku reset usuwa z dokumentu, a moduł tworzy
+ją na nowo w `setupRecommendationUI`; karty zamyka kliknięcie ich własnych
+przycisków.
+
+Testy: `tests/unit/docpro-karty-reset-tozsamosci.test.mjs` (prawdziwe
+`applyLoadedData` i `clearAllData`), `tests/unit/docpro-karty-zmiana-pacjenta.test.mjs`
+(cały kontroler ze sterowanymi zegarami), `tests/e2e/gh-kalkulator-zmiana-pacjenta.spec.mjs`,
+`tests/e2e/docpro-karty-zmiana-pacjenta.spec.mjs`.
+Reguły, przypadki i granice: `docs/clinical/ALGORITHMS.md`, P-DOCPRO-PACJENT.

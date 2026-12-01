@@ -70,8 +70,9 @@ function harness({ saved = null, persistence = true, existingApi, domReady = fal
 }
 
 function fictionalSavedUi() {
+  // P-DOCPRO-PACJENT: the controller restores only a state saved for the current patient.
   return Object.freeze({
-    version: 2,
+    version: 2, patientId: 'fictional-docpro-owner',
     details: Object.freeze({ 'details:0': true }),
     controls: Object.freeze({}), buttonStates: Object.freeze({}),
     ui: Object.freeze({}), moduleStates: Object.freeze({}),
@@ -99,7 +100,7 @@ describe('DocPro exposes its actual UI-restoration boundary without changing res
     expect(h.api.isRestoring()).toBe(false);
     expect(h.api.isReady()).toBe(true);
     expect(h.documentEvents.map(event => event.type)).toEqual([
-      'input', 'change', 'toggle', 'click', 'visibilitychange',
+      'vilda:patient-loaded', 'input', 'change', 'toggle', 'click', 'visibilitychange',
     ]);
     expect(h.tasks).toHaveLength(0);
     expect(h.writes).toEqual([]);
