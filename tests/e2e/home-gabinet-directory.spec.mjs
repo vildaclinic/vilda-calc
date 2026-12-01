@@ -3,9 +3,9 @@ import { fileURLToPath } from 'node:url';
 
 const landingScript = fileURLToPath(new URL('../../vilda_home_gabinet_start.js',import.meta.url));
 
-async function openHarness(page) {
+async function openHarness(page, officeStyles = false) {
   await page.route('**/test-gabinet.html', route => route.fulfill({
-    contentType: 'text/html', body: '<main id="home"></main>',
+    contentType: 'text/html', body: (officeStyles ? '<link rel="stylesheet" href="/vilda_home_gabinet_start.css">' : '') + '<main id="home"></main>',
   }));
   await page.goto('/test-gabinet.html');
 }
@@ -204,10 +204,10 @@ test('Gabinet łączy sygnały odświeżenia i pokazuje wyłącznie najnowszy wy
   expect(await reads()).toEqual([3,3]);
 });
 
-async function openOfficeRefreshHarness(page, patientCount = 1, {missingHook, embedded = false, recentReader = false} = {}) {
+async function openOfficeRefreshHarness(page, patientCount = 1, {missingHook, embedded = false, recentReader = false, directory} = {}) {
   await page.clock.install({time:new Date('2026-11-30T10:00:00Z')});
   await page.clock.pauseAt(new Date('2026-11-30T10:01:00Z'));
-  await openHarness(page);
+  await openHarness(page, Boolean(directory));
   let owner = page;
   if (embedded) {
     await page.evaluate(async () => {
@@ -220,12 +220,12 @@ async function openOfficeRefreshHarness(page, patientCount = 1, {missingHook, em
     });
     owner = page.frame({name:'Start'});
   }
-  await owner.evaluate(({count,missingHook,recentReader}) => {
+  await owner.evaluate(({count,missingHook,recentReader,directory}) => {
     window.__VILDA_HOME_WORKSPACE_PREVIEW__ = true;
     window.__VILDA_HOME_GABINET_PREVIEW__ = true;
     window.VildaAuthUI = {isBootReady:() => true};
     window.VildaProAccess = {hasAccess:() => true};
-    const records = [
+    const records = directory ?? [
       ['fictional-patient','Anna Fikcyjna','2026-11-14'], ['second-patient','Beata Fikcyjna','2026-11-12'],
       ['third-patient','Celina Fikcyjna','2026-11-10'], ['fourth-patient','Dorota Fikcyjna','2026-11-08'],
     ].slice(0,count).map(([id,name,day]) => ({id,name,day}));
@@ -335,7 +335,7 @@ async function openOfficeRefreshHarness(page, patientCount = 1, {missingHook, em
       };
     }
     if (missingHook) delete window.VildaVault[missingHook];
-  }, {count:patientCount,missingHook,recentReader});
+  }, {count:patientCount,missingHook,recentReader,directory});
   await owner.addScriptTag({path:landingScript});
   await owner.evaluate(() => {
     window.officeLanding = window.VildaHomeGabinetStart.mount(document.querySelector('main'), {
@@ -345,6 +345,131 @@ async function openOfficeRefreshHarness(page, patientCount = 1, {missingHook, em
   await page.clock.runFor(100);
   return owner;
 }
+
+async function openSearchWith900Patients(page) {
+  const directory = Array.from({length:900}, (_, index) => {
+    const number = String(index + 1).padStart(4,'0');
+    return {id:'patient-' + number, name:'Żuraw Fikcyjny ' + number, count:0};
+  });
+  await openOfficeRefreshHarness(page, directory.length, {directory});
+  await page.clock.resume();
+  return {
+    query:page.getByRole('searchbox'),
+    results:page.getByRole('region',{name:'Wyniki wyszukiwania pacjentów'}),
+    list:page.getByRole('button',{name:'Lista pacjentów',exact:true}),
+  };
+}
+
+test('Gabinet renderuje część 900 dopasowań, doczytuje wyniki po przewinięciu i resetuje listę po zmianie zapytania', async ({page}) => {
+  const {query,results,list} = await openSearchWith900Patients(page);
+  await list.click();
+  await expect(list).toHaveAttribute('aria-expanded','true');
+  await expect(results.getByRole('button',{name:'Żuraw Fikcyjny 0001',exact:true})).toBeVisible();
+  const rows = results.getByRole('listitem');
+  const initial = await rows.count();
+  expect(initial).toBeGreaterThan(0);
+  expect(initial, 'koszt otwarcia listy ma być mniejszy niż 10% pełnych 900 wierszy').toBeLessThan(90);
+  await expect(rows.first()).toHaveAttribute('aria-posinset','1');
+  await expect(rows.first()).toHaveAttribute('aria-setsize','900');
+  await expect(rows.last()).toHaveAttribute('aria-posinset',String(initial));
+  const openingRows = await results.evaluateHandle(node => [...node.querySelectorAll('[role=listitem]')]);
+  await query.pressSequentially('zuraw');
+  // Wszystkie wpisy wciąż pasują. Pisanie nie powinno tworzyć od nowa przycisków tych samych osób.
+  expect(await openingRows.evaluate(items => items.filter(item => item.isConnected).length)).toBe(initial);
+  await openingRows.dispose();
+  await results.evaluate(node => node.scrollTo({top:node.scrollHeight,behavior:'instant'}));
+  const next = results.getByRole('button',{name:'Żuraw Fikcyjny ' + String(initial + 1).padStart(4,'0'),exact:true});
+  await expect(next).toBeAttached();
+  expect(await rows.count()).toBeLessThan(900);
+
+  // Zmiana tekstu przy dole listy może zbiec się z oczekującym zdarzeniem scroll.
+  await results.evaluate(node => node.scrollTo({top:node.scrollHeight,behavior:'instant'}));
+  await query.fill('0900 zuraw');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toHaveAttribute('aria-posinset','1');
+  await expect(rows.first()).toHaveAttribute('aria-setsize','1');
+  await expect(rows.getByRole('button',{name:'Żuraw Fikcyjny 0900',exact:true})).toBeVisible();
+  await expect.poll(() => results.evaluate(node => node.scrollTop)).toBe(0);
+  await rows.getByRole('button',{name:'Nowa wizyta',exact:true}).click();
+  expect(await page.evaluate(() => window.officeRefresh.selected)).toEqual(['patient-0900']);
+  await expect(list).toHaveAttribute('aria-expanded','false');
+  expect(await page.evaluate(() => window.officeRefresh.reads.directory)).toBe(1);
+});
+
+test('Gabinet prowadzi strzałkami przez wszystkie 900 kart i wybiera ostatniego pacjenta raz', async ({page}) => {
+  const {query,results,list} = await openSearchWith900Patients(page);
+  await query.fill('zuraw');
+  const more = results.getByRole('button',{name:'Pokaż więcej wyników'});
+  const initial = await results.getByRole('listitem').count();
+  await more.evaluate(button => button.focus({preventScroll:true}));
+  await page.keyboard.press('Enter');
+  const firstNew = results.getByRole('button',{name:'Żuraw Fikcyjny ' + String(initial + 1).padStart(4,'0'),exact:true});
+  await expect(firstNew).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(query).toBeFocused();
+  await expect(list).toHaveAttribute('aria-expanded','false');
+  await query.press('ArrowDown');
+  const first = results.getByRole('button',{name:'Żuraw Fikcyjny 0001',exact:true});
+  await expect(first).toBeFocused();
+  await first.press('ArrowUp');
+  await expect(query).toBeFocused();
+  await query.press('ArrowDown');
+  // Każdy krok trafia do faktycznie sfokusowanego przycisku w otwartym Shadow DOM.
+  // Seria zdarzeń w stronie unika 899 osobnych podróży do procesu Playwrighta.
+  const positions = await results.evaluate(region => {
+    const root = region.getRootNode();
+    const visited = [];
+    for (let i = 0; i < 900; i++) {
+      const focused = root.activeElement;
+      if (!region.contains(focused)) break;
+      visited.push(Number(focused.closest('[aria-posinset]')?.getAttribute('aria-posinset')));
+      focused.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true,composed:true,cancelable:true}));
+      if (root.activeElement === focused) break;
+    }
+    return visited;
+  });
+  expect(positions).toEqual(Array.from({length:900}, (_, i) => i + 1));
+  const last = results.getByRole('button',{name:'Żuraw Fikcyjny 0900',exact:true});
+  await expect(last).toBeFocused();
+  await last.press('ArrowUp');
+  await expect(results.getByRole('button',{name:'Żuraw Fikcyjny 0899',exact:true})).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await last.press('Enter');
+  expect(await page.evaluate(() => window.officeRefresh.selected)).toEqual(['patient-0900']);
+});
+
+test('Gabinet odświeża otwarte wyniki po zmianie pacjenta i usuwa je przy blokadzie konta', async ({page}) => {
+  const {query,results,list} = await openSearchWith900Patients(page);
+  await query.fill('Żuraw');
+  await expect(results.getByRole('listitem').first()).toHaveAttribute('aria-setsize','900');
+  const first = results.getByRole('button',{name:'Żuraw Fikcyjny 0002',exact:true});
+  await first.focus();
+  await page.evaluate(() => {
+    window.officeRefresh.deletePatient(window.officeRefresh.records[0]);
+  });
+  await expect(first).toBeFocused();
+  await expect(results.getByRole('button',{name:'Żuraw Fikcyjny 0001',exact:true})).toHaveCount(0);
+  await expect(results.getByRole('listitem').first()).toHaveAttribute('aria-setsize','899');
+  await results.evaluate(node => node.scrollTo({top:node.scrollHeight,behavior:'instant'}));
+  await page.evaluate(() => {
+    window.officeRefresh.hold('directory');
+    document.dispatchEvent(new CustomEvent('vilda:sync-merged'));
+  });
+  await expect.poll(() => page.evaluate(() => window.officeRefresh.reads.directory)).toBe(3);
+  await page.evaluate(() => {
+    window.officeRefresh.lock();
+    window.officeRefresh.release('directory');
+  });
+  await expect(page.locator('#vgs-results')).toHaveCount(0);
+  await page.evaluate(() => {
+    window.officeRefresh.switchAccount();
+    window.VildaHomeGabinetStart.mount(document.querySelector('main'),{initialView:'office'});
+  });
+  await list.click();
+  await expect(results.getByRole('button',{name:'Ewa Fikcyjna',exact:true})).toBeVisible();
+  await expect(results.getByRole('listitem')).toHaveCount(1);
+  await expect(results).not.toContainText('Żuraw');
+});
 
 test('Gabinet pokazuje trójkę przed zapisem indeksu i zachowuje ją po błędzie zapisu', async ({page}) => {
   await openOfficeRefreshHarness(page,4,{recentReader:true});
