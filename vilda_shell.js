@@ -1214,7 +1214,11 @@ function Sn_leaveRapid(route){
   }
   if(c!=="start"||route===c)return true;
   var win=Gp_w("start"),home=win?.__VILDA_HOME_GABINET_PREVIEW__===true&&win.VildaHomeGabinet;
-  return !home?.isRapidIntake?.()||home.leaveRapidIntake()===true;
+  if(!home?.isRapidIntake?.())return true;
+  // From the rapid receipt, Lab adds results to the visit just saved: Start
+  // opens that visit for completion and then navigates to Lab itself.
+  if(route==="lab"&&home.addRapidLabResults?.()===true)return false;
+  return home.leaveRapidIntake()===true;
 }
 function Sn_historyEvent(){
   var route=W();

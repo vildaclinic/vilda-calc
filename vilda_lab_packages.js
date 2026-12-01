@@ -2774,15 +2774,17 @@
         }
       }
       // ?pakiet=<slug> otwiera pakiet (np. ze skrótu w zakładce „Badania”; własny pakiet — po identyfikatorze);
-      // ?badanie=<id> wraca do pojedynczego badania.
+      // ?tryb=pakiet otwiera zakładkę „Pakiet badań” z pakietem wybranym ostatnio (pokwitowanie Szybkiej
+      // ścieżki, decyzja właściciela 2026-12-01); ?badanie=<id> wraca do pojedynczego badania.
       function applyDeepLink(target) {
-        var m = model(), wanted, single;
+        var m = model(), wanted, single, packageTab;
         try {
           var search = new URLSearchParams(target.search || '');
           var hash = new URLSearchParams(String(target.hash || '').replace(/^#/, ''));
           wanted = search.get('pakiet') || hash.get('pakiet');
           single = search.get('badanie') || hash.get('badanie');
-        } catch (_) { wanted = null; single = null; }
+          packageTab = (search.get('tryb') || hash.get('tryb')) === 'pakiet';
+        } catch (_) { wanted = null; single = null; packageTab = false; }
         if (wanted && m) {
           loadPackages();
           var pkg = m.findPackage(state.packages, wanted);
@@ -2793,6 +2795,11 @@
             setMode('package', true);
             return;
           }
+        }
+        if (packageTab && !single) {
+          if (state.view === 'creator') closeCreator();
+          setMode('package', true);
+          return;
         }
         if (single && state.mode === 'package') setMode('single');
       }
