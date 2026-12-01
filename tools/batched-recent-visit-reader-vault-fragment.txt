@@ -1,0 +1,57 @@
+/* BEGIN VILDA BATCHED RECENT VISIT READER V1 */
+const RecentVisitBatchLimit = 32;
+const RecentVisitBatchBudgetMs = 96;
+
+function RecentVisitBatchSize(requests, cutoff) {
+  const length = Array.isArray(requests) ? requests.length : 0;
+  if (!Number.isInteger(length) || length < 1 || length > RecentVisitBatchLimit || !Bvisit_date(cutoff)) {
+    throw new TypeError('Nieprawidłowa partia kart.');
+  }
+  return length;
+}
+function RecentVisitBatchRequests(requests, cutoff) {
+  // Capture only the validated numeric slots before the shared operation is queued.
+  const length = RecentVisitBatchSize(requests, cutoff), slots = [];
+  for (let index = 0; index < length; index++) {
+    const request = requests[index], id = request?.patientId;
+    if (typeof id !== 'string' || !id) throw new TypeError('Nieprawidłowy identyfikator karty.');
+    slots.push({ id, directoryEntry: request.directoryEntry });
+  }
+  return slots;
+}
+async function RecentVisitReadBatch(ticket, state, requests, cutoff) {
+  const reader = state.reader;
+  // The wrapped dispatcher has already checked the authoritative marker under
+  // its shared lease. Other providers keep the existing single-card operation.
+  if (!reader.canBatch()) return null;
+
+  function check() {
+    if (RecentVisitReaderTickets.get(ticket) !== state) throw RecentVisitReaderClosed();
+    PatientWorkspaceCheck(state.owner);
+    reader.check();
+  }
+  const length = RecentVisitBatchSize(requests, cutoff);
+  const started = v.performance.now();
+  const results = [];
+  let next = 0;
+  async function read() {
+    while (next < length && (next < 2 || v.performance.now() - started < RecentVisitBatchBudgetMs)) {
+      check();
+      const position = next++;
+      const { id, directoryEntry } = requests[position];
+      try {
+        results[position] = { latest: await reader.getRecentVisit(id, cutoff, { directoryEntry }) };
+      } catch (_) {
+        results[position] = { failed: true };
+      }
+      check(); // A cancelled read invalidates the whole batch, including successful siblings.
+    }
+  }
+  // Drain both in-flight reads before yielding the lease, including on cancellation.
+  const workers = await Promise.allSettled([read(), read()]);
+  const failure = workers.find(worker => worker.status === 'rejected');
+  if (failure) throw failure.reason;
+  check();
+  return results;
+}
+/* END VILDA BATCHED RECENT VISIT READER V1 */

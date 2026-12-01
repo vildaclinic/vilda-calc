@@ -140,8 +140,8 @@ describe('strażnik: każdy konsument mpSDS woła vildaMpSdsStats (zapas tylko b
     expect(zrodlo('vilda_summary_cards.js')).toContain('vildaMpSdsStats(C.targetHeight,o,null)');
     expect(zrodlo('vilda_epicrisis_ui.js')).toContain('s.vildaMpSdsStats(m,n,u)');
     const gh = zrodlo('gh_therapy_monitor.js');
-    expect(gh).toContain('vildaMpSdsStats(h.targetHeight,t,null)');
-    expect(gh).toContain('vildaMpSdsStats(b,t,null)');
+    expect(gh).toContain('vildaMpSdsStats(agd.targetHeight, sex, null)');
+    expect(gh).toContain('vildaMpSdsStats(targetHeight, sex, null)');
     expect(zrodlo('vilda_patient_summary_copy.js')).toContain('t.vildaMpSdsStats(M(n.targetHeight),p,u)');
     const traj = zrodlo('vilda_trajectory_analysis.js');
     expect(traj).toContain("try { st = w.vildaMpSdsStats(v, g, src, population); } catch (e) { st = null; }");

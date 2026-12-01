@@ -183,7 +183,7 @@ if(e&&(!focused||Sl_allowFocusedResize||Sl_isPhone()&&Sl_focusedViewport>0)){
     // pozostaje zamrożona aż do blur lub następnego rzeczywistego obrotu.
     e=Sl_focusedViewport;
   }
-  Sl_allowFocusedResize=false;var r=0;try{var n=o.querySelector("header");/* P-KLAWIATURA: dolna krawedz naglowka liczona od gory dokumentu (offsetTop + wysokosc), nie sama wysokosc — body ma padding-top: env(safe-area-inset-top), wiec na iPhonie z wycieciem panel wystawal 59 px pod ekran, a cala powloka dawala sie przesunac. offsetTop nie zalezy od przewiniecia ani od transformacji naglowka. */n&&(r=Math.round((n.offsetTop||0)+n.getBoundingClientRect().height)||0)}catch{r=0}var i=F(e),u=Math.round(Math.max(e-r,240)),s=tt();if(!(u===$&&i===V&&s===K)){$=u,V=i,K=s,t.style.height=u+"px",q(i);try{o.documentElement.style.setProperty("--vilda-shell-dock-h",i+"px")}catch{}}}}}function Y(){var t=o.getElementById("mobileBottomDock");if(!(!t||t.hidden)&&!(t.classList.contains("is-hidden")||t.classList.contains("is-keyboard-hidden")))try{t.style.transform="translateZ(0)",a.requestAnimationFrame(function(){a.requestAnimationFrame(function(){t.style.transform=""})})}catch{}}var M=[".desktop-layout",".main-content",".app-shell-main","#appPanes"];/* P-KLAWIATURA-2: klawiatura liczona od najwiekszej wysokosci okna widzianej przy tej szerokosci (Kb_podstawa), nie od biezacego innerHeight. Gdyby iOS w PWA skracal przy klawiaturze takze innerHeight, St() uznawalby ja za schowana, a J() cofalby przesuniecie powloki, ktorym iOS odslonil pole — pole wracaloby pod klawiature. visualViewport podnosi podstawe tylko bez aktywnego pola; obrot ekranu (zmiana szerokosci o >4 px) liczy ja od nowa. Ten sam wzorzec co w vilda_klawiatura.js (nowaPodstawa) i ios26-ui.js. */var Kb_szer=-1,Kb_wys=0;function Kb_podstawa(t){var e=a.innerHeight||o.documentElement&&o.documentElement.clientHeight||0,r=a.innerWidth||0;Math.abs(r-Kb_szer)>4&&(Kb_szer=r,Kb_wys=0);Kb_wys=Math.max(Kb_wys,e,!U()&&t&&t.height||0);return Kb_wys}function St(){var t=null;try{t=a.visualViewport,Kb_podstawa(t)}catch{}if(!U())return!1;try{if(!t||!t.height)return!0;var e=Kb_podstawa(t);return e>0&&e-t.height>100}catch{return!0}}function wt(){var t=[0];try{t.push(a.scrollY||a.pageYOffset||0)}catch{}try{t.push(o.scrollingElement&&o.scrollingElement.scrollTop||0)}catch{}try{t.push(o.documentElement&&o.documentElement.scrollTop||0)}catch{}try{t.push(o.body&&o.body.scrollTop||0)}catch{}for(var e=0;e<M.length;e+=1)try{var r=o.querySelector(M[e]);r&&t.push(r.scrollTop||0,r.scrollLeft||0)}catch{}return Math.max.apply(null,t)}var G=0;function J(){if(!St()&&!(wt()<=0)){try{a.scrollTo({top:0,left:0,behavior:"instant"})}catch{try{a.scrollTo(0,0)}catch{}}[o.scrollingElement,o.documentElement,o.body].forEach(function(t){if(t)try{t.scrollTop&&(t.scrollTop=0),t.scrollLeft&&(t.scrollLeft=0)}catch{}}),M.forEach(function(t){try{var e=o.querySelector(t);e&&(e.scrollTop&&(e.scrollTop=0),e.scrollLeft&&(e.scrollLeft=0))}catch{}}),v()}}function j(t){a.clearTimeout(G),G=a.setTimeout(J,t||80)}function N(){return o.getElementById("appShellSkeleton")}function X(){var t=N();t&&(t.hidden=!0)}function z(){var t=N();t&&(t.hidden=!1,t.className="app-shell-skeleton",t.textContent="\u0141adowanie\u2026")}function Lt(t){var e=N();if(e){e.hidden=!1,e.className="app-shell-skeleton is-error",e.innerHTML='<div class="app-shell-error"><p class="app-shell-error__msg">Nie uda\u0142o si\u0119 za\u0142adowa\u0107 panelu. Najpewniej trwa aktualizacja aplikacji.</p><div class="app-shell-error__btns"><button type="button" id="appShellRetry">Spr\xF3buj ponownie</button><button type="button" id="appShellOpen">Otw\xF3rz bezpo\u015Brednio</button></div></div>';var r=o.getElementById("appShellRetry"),n=o.getElementById("appShellOpen");r&&r.addEventListener("click",function(){B(c)}),n&&n.addEventListener("click",function(){try{a.location.href=d[y(c)].dockPath}catch{}})}}function g(t){var e=l[t];e&&(e.timer&&a.clearTimeout(e.timer),e.timer=a.setTimeout(function(){c===t&&!e.loaded&&Lt(t)},Et))}function Sw_embeddedDocument(frame){try{var doc=frame.contentDocument;return doc&&doc.documentElement&&doc.documentElement.classList.contains("vilda-embedded")?doc:null}catch{return null}}var Z=!1;function kt(){if(!Z){Z=!0;var t=a.navigator;if(!(!t||!t.serviceWorker||!t.serviceWorker.getRegistration)){var e=function(r){if(r&&typeof r.postMessage=="function")try{r.postMessage({type:"SKIP_WAITING"})}catch{}};try{t.serviceWorker.getRegistration().then(function(r){if(r){r.waiting&&e(r.waiting);try{r.update&&r.update()}catch{}typeof r.addEventListener=="function"&&r.addEventListener("updatefound",function(){var n=r.installing;!n||typeof n.addEventListener!="function"||n.addEventListener("statechange",function(){n.state==="installed"&&t.serviceWorker.controller&&e(r.waiting||n)})})}}).catch(function(){})}catch{}}}}function Tt(t,e){if(t===c)Sp_invalidate();Sw_blockDocument(e);if(Sn_focusTarget&&Sn_focusTarget.route===t)Sn_cancelPaneFocus();if(t===c||t==="start")Sn_cancelRequest();Sn_quietClose(t);e.navigationGeneration+=1;e.loaded=!1,kt(),c===t&&(z(),e.retried||(e.retried=!0,a.setTimeout(function(){c===t&&!e.loaded&&B(t)},1500)),g(t))}function _(t){if(t=y(t),l[t])return l[t];var e=o.getElementById("appPanes");if(!e)return null;var r=o.createElement("iframe");r.className="app-pane",r.title=d[t].title,r.setAttribute("loading","eager"),r.setAttribute("referrerpolicy","same-origin"),r.hidden=!0;var n={frame:r,loaded:!1,timer:0,retried:!1,navigationGeneration:0,loadedDocument:null};return r.addEventListener("load",function(){n.przewiniecie=null;var doc=Sw_embeddedDocument(r);if(!doc){Tt(t,n);return}if(doc===n.writerBlockedDocument)return;n.navigationGeneration=Sw_documentGeneration(n,doc),n.loadedDocument=doc,n.writerBlockedDocument=null,n.loaded=!0,Sm_bind(n),Sp_bind(n),c===t&&Dpd_invalidate(),n.sessionStamp=c===t?Gp_s():null,n.retried=!1,n.timer&&(a.clearTimeout(n.timer),n.timer=0),n._dockSpacerH=null,q(V>=0?V:F());try{doc.addEventListener("focusout",Sl_focusOut)}catch{}c===t&&(X(),Sl_syncRouteGeometry(),at(),ut(),dt(),vt()),Sn_tryFocusPane(),Sn_deliverTarget(),c===t&&Sf_arm(),Pt()}),r.src=Sn_initialPaneSrc(t),e.appendChild(r),l[t]=n,n}var At=3,Pl_task=null,Pl_generation=0;
+  Sl_allowFocusedResize=false;var r=0;try{var n=o.querySelector("header");/* P-KLAWIATURA: dolna krawedz naglowka liczona od gory dokumentu (offsetTop + wysokosc), nie sama wysokosc — body ma padding-top: env(safe-area-inset-top), wiec na iPhonie z wycieciem panel wystawal 59 px pod ekran, a cala powloka dawala sie przesunac. offsetTop nie zalezy od przewiniecia ani od transformacji naglowka. */n&&(r=Math.round((n.offsetTop||0)+n.getBoundingClientRect().height)||0)}catch{r=0}var i=F(e),u=Math.round(Math.max(e-r,240)),s=tt();if(!(u===$&&i===V&&s===K)){$=u,V=i,K=s,t.style.height=u+"px",q(i);try{o.documentElement.style.setProperty("--vilda-shell-dock-h",i+"px")}catch{}}}}}function Y(){var t=o.getElementById("mobileBottomDock");if(!(!t||t.hidden)&&!(t.classList.contains("is-hidden")||t.classList.contains("is-keyboard-hidden")))try{t.style.transform="translateZ(0)",a.requestAnimationFrame(function(){a.requestAnimationFrame(function(){t.style.transform=""})})}catch{}}var M=[".desktop-layout",".main-content",".app-shell-main","#appPanes"];/* P-KLAWIATURA-2: klawiatura liczona od najwiekszej wysokosci okna widzianej przy tej szerokosci (Kb_podstawa), nie od biezacego innerHeight. Gdyby iOS w PWA skracal przy klawiaturze takze innerHeight, St() uznawalby ja za schowana, a J() cofalby przesuniecie powloki, ktorym iOS odslonil pole — pole wracaloby pod klawiature. visualViewport podnosi podstawe tylko bez aktywnego pola; obrot ekranu (zmiana szerokosci o >4 px) liczy ja od nowa. Ten sam wzorzec co w vilda_klawiatura.js (nowaPodstawa) i ios26-ui.js. */var Kb_szer=-1,Kb_wys=0;function Kb_podstawa(t){var e=a.innerHeight||o.documentElement&&o.documentElement.clientHeight||0,r=a.innerWidth||0;Math.abs(r-Kb_szer)>4&&(Kb_szer=r,Kb_wys=0);Kb_wys=Math.max(Kb_wys,e,!U()&&t&&t.height||0);return Kb_wys}function St(){var t=null;try{t=a.visualViewport,Kb_podstawa(t)}catch{}if(!U())return!1;try{if(!t||!t.height)return!0;var e=Kb_podstawa(t);return e>0&&e-t.height>100}catch{return!0}}function wt(){var t=[0];try{t.push(a.scrollY||a.pageYOffset||0)}catch{}try{t.push(o.scrollingElement&&o.scrollingElement.scrollTop||0)}catch{}try{t.push(o.documentElement&&o.documentElement.scrollTop||0)}catch{}try{t.push(o.body&&o.body.scrollTop||0)}catch{}for(var e=0;e<M.length;e+=1)try{var r=o.querySelector(M[e]);r&&t.push(r.scrollTop||0,r.scrollLeft||0)}catch{}return Math.max.apply(null,t)}var G=0;function J(){if(!St()&&!(wt()<=0)){try{a.scrollTo({top:0,left:0,behavior:"instant"})}catch{try{a.scrollTo(0,0)}catch{}}[o.scrollingElement,o.documentElement,o.body].forEach(function(t){if(t)try{t.scrollTop&&(t.scrollTop=0),t.scrollLeft&&(t.scrollLeft=0)}catch{}}),M.forEach(function(t){try{var e=o.querySelector(t);e&&(e.scrollTop&&(e.scrollTop=0),e.scrollLeft&&(e.scrollLeft=0))}catch{}}),v()}}function j(t){a.clearTimeout(G),G=a.setTimeout(J,t||80)}function N(){return o.getElementById("appShellSkeleton")}function X(){var t=N();if(t&&(!Sn_target?.cover||Sn_target.cover!==l[c]))t.hidden=!0}function z(){var t=N();t&&(t.hidden=!1,t.className="app-shell-skeleton",t.textContent="\u0141adowanie\u2026")}function Lt(t,retry){var e=N();if(e){e.hidden=!1,e.className="app-shell-skeleton is-error",e.innerHTML='<div class="app-shell-error"><p class="app-shell-error__msg">Nie uda\u0142o si\u0119 za\u0142adowa\u0107 panelu. Najpewniej trwa aktualizacja aplikacji.</p><div class="app-shell-error__btns"><button type="button" id="appShellRetry">Spr\xF3buj ponownie</button><button type="button" id="appShellOpen">Otw\xF3rz bezpo\u015Brednio</button></div></div>';var r=o.getElementById("appShellRetry"),n=o.getElementById("appShellOpen");r&&r.addEventListener("click",retry||function(){B(c)}),n&&n.addEventListener("click",function(){try{a.location.href=d[y(c)].dockPath}catch{}})}}function g(t){var e=l[t];e&&(e.timer&&a.clearTimeout(e.timer),e.timer=a.setTimeout(function(){c===t&&!e.loaded&&Lt(t)},Et))}function Sw_embeddedDocument(frame){try{var doc=frame.contentDocument;return doc&&doc.documentElement&&doc.documentElement.classList.contains("vilda-embedded")?doc:null}catch{return null}}var Z=!1;function kt(){if(!Z){Z=!0;var t=a.navigator;if(!(!t||!t.serviceWorker||!t.serviceWorker.getRegistration)){var e=function(r){if(r&&typeof r.postMessage=="function")try{r.postMessage({type:"SKIP_WAITING"})}catch{}};try{t.serviceWorker.getRegistration().then(function(r){if(r){r.waiting&&e(r.waiting);try{r.update&&r.update()}catch{}typeof r.addEventListener=="function"&&r.addEventListener("updatefound",function(){var n=r.installing;!n||typeof n.addEventListener!="function"||n.addEventListener("statechange",function(){n.state==="installed"&&t.serviceWorker.controller&&e(r.waiting||n)})})}}).catch(function(){})}catch{}}}}function Tt(t,e){if(t===c)Sp_invalidate();Sw_blockDocument(e);if(Sn_focusTarget&&Sn_focusTarget.route===t)Sn_cancelPaneFocus();if(t===c||t==="start")Sn_cancelRequest();Sn_quietClose(t);e.navigationGeneration+=1;e.loaded=!1,kt(),c===t&&(z(),e.retried||(e.retried=!0,a.setTimeout(function(){c===t&&!e.loaded&&B(t)},1500)),g(t))}function _(t){if(t=y(t),l[t])return l[t];var e=o.getElementById("appPanes");if(!e)return null;var r=o.createElement("iframe");r.className="app-pane",r.title=d[t].title,r.setAttribute("loading","eager"),r.setAttribute("referrerpolicy","same-origin"),r.hidden=!0;var n={frame:r,loaded:!1,timer:0,retried:!1,navigationGeneration:0,loadedDocument:null};return r.addEventListener("load",function(){n.przewiniecie=null;var doc=Sw_embeddedDocument(r);if(!doc){Tt(t,n);return}if(doc===n.writerBlockedDocument)return;n.navigationGeneration=Sw_documentGeneration(n,doc),n.loadedDocument=doc,n.writerBlockedDocument=null,n.loaded=!0,Sm_bind(n),Sp_bind(n),c===t&&Dpd_invalidate(),n.sessionStamp=c===t?Gp_s():null,n.retried=!1,n.timer&&(a.clearTimeout(n.timer),n.timer=0),n._dockSpacerH=null,q(V>=0?V:F());try{doc.addEventListener("focusout",Sl_focusOut)}catch{}c===t&&(X(),Sl_syncRouteGeometry(),at(),ut(),dt(),vt()),Sn_tryFocusPane(),Sn_deliverTarget(),c===t&&Sf_arm(),Pt()}),r.src=Sn_initialPaneSrc(t),e.appendChild(r),l[t]=n,n}var At=3,Pl_task=null,Pl_generation=0;
 function tt(){return Object.keys(l).length}
 /* Start loads only its own pane. Calendar and the unit converter open on
    demand. Other tools may still warm companion panes once the active pane
@@ -1015,7 +1015,7 @@ function Pp_odtworz(t,e,restoreSource){
     try{n.scrollTo({top:s.y,behavior:"instant"})}catch{n.scrollTo(0,s.y)}
   }catch{}
 }
-function w(t,Sn_keepRequest,Sn_searchCalendarTransfer){Pl_cancel();t=y(t);var Sn_restoreSource=Sn_calendarPreserve(Sn_searchCalendarTransfer);Sn_restoreSource=!!(Sn_restoreSource&&Sn_restoreSource.sourceRoute===t&&Sn_restoreSource.phase!=="forward");if(Sn_focusTarget&&Sn_focusTarget.route!==t)Sn_cancelPaneFocus();var Gp_c=c;if(c&&c!==t)Dpd_invalidate();if(c&&c!==t){Sn_cancelRequest(Sn_keepRequest);Sn_target=null;Sn_quietClose(c,Sn_searchCalendarTransfer);b=null}if(c&&c!==t){Gp_f(c);Sp_begin(t);if(l[c])l[c].sessionRestoreRequired=true}c!==t&&Sw_invalidate();var e=_(t);if(e){e.stale&&(e.stale=!1,B(t)),c&&c!==t&&l[c]&&(Pp_zapisz(l[c]),l[c].frame.hidden=!0),c&&c!==t&&Pw_start(e),Sn_closeFormulaSearch(t,"shell-route-entry"),e.frame.hidden=!1,c=t;Gp_c!==t&&Sp_target(e);try{var r=o.documentElement;r.className=r.className.replace(/\bvilda-route-[a-z]+\b/g,"").replace(/\s{2,}/g," ").trim(),r.classList.add("vilda-route-"+t)}catch{}Sl_syncRouteGeometry();Gp_c&&Gp_c!==t&&Pp_odtworz(t,e,Sn_restoreSource);if(t==="start")try{var u=e.frame?e.frame.contentWindow:null;u&&typeof u.__vildaRemindersResync=="function"&&u.__vildaRemindersResync()}catch{}e.loaded?X():(z(),g(t));var Sm_previous=e.sessionStamp;Gp_c!==t&&Gp_p(t,e);Sm_previous!==e.sessionStamp&&Sm_dirty();Sm_refresh(t==="start");try{o.title=d[t].title+" \u2013 Waga i wzrost"}catch{}et(t),Ct(t),ot(t),at(),ut(),dt(),vt(),Bt(),Y(),ft(),Pl_schedule();try{a.performance&&a.performance.mark&&a.performance.mark("vilda-shell-show-"+t)}catch{}Sn_tryFocusPane()}}function jt(){try{return/iPhone|iPad|iPod/i.test(a.navigator.userAgent||"")?!!(a.matchMedia&&a.matchMedia("(display-mode: standalone)").matches||a.navigator.standalone===!0):!1}catch{return!1}}var A=null;/* P-MODALE (2026-09-17): modal otwarty WEWNATRZ iframe'a nie moze zaslonic docka ani przyciskow powloki — to elementy dokumentu-rodzica, zaden z-index w iframie ich nie przebije. Zmierzone na iPhonie: stopka epikryzy („Anuluj / Dalej") i dol paneli „Jak chronimy dane?" / „Sila szyfrowania" ladowaly pod dockiem. Rozwiazanie w JEDNYM miejscu: powloka patrzy na aktywny panel i gdy widoczna nakladka position:fixed (>=90% szerokosci, >=60% wysokosci okna) siega PONIZEJ gornej krawedzi docka, dodaje sobie klase vilda-pane-modal-open (CSS: dock, FAB i strzalka visibility:hidden — pudelko docka zostaje, wiec pomiary --vilda-shell-dock-h / --vilda-dol-wolny sie nie zmieniaja i nic nie skacze). Arkusze terminarza i ekrany auth koncza sie DOKLADNIE na krawedzi docka (same go mierza), wiec warunek ich nie lapie — ich dock zostaje widoczny, jak dotad. */var Mo=null,Mr=0;function Mw(){var n=!1;try{var t=c&&l[c],e=t&&t.frame?t.frame.contentDocument:null,w=t&&t.frame?t.frame.contentWindow:null,d=o.getElementById("mobileBottomDock");if(e&&e.body&&w&&d){var dr=d.getBoundingClientRect(),fr=t.frame.getBoundingClientRect();if(dr.height>0&&dr.top<fr.bottom){var W=w.innerWidth||0,H=w.innerHeight||0,els=e.querySelectorAll("body > *, body > * > *, dialog[open]");for(var i=0;i<els.length&&!n;i++){var el=els[i];
+function w(t,Sn_keepRequest,Sn_searchCalendarTransfer){Pl_cancel();t=y(t);var Sn_restoreSource=Sn_calendarPreserve(Sn_searchCalendarTransfer);Sn_restoreSource=!!(Sn_restoreSource&&Sn_restoreSource.sourceRoute===t&&Sn_restoreSource.phase!=="forward");if(Sn_focusTarget&&Sn_focusTarget.route!==t)Sn_cancelPaneFocus();var Gp_c=c;if(c&&c!==t)Dpd_invalidate();if(c&&c!==t){Sn_cancelRequest(Sn_keepRequest);Sn_clearTarget();Sn_quietClose(c,Sn_searchCalendarTransfer);b=null}if(c&&c!==t){Gp_f(c);Sp_begin(t);if(l[c])l[c].sessionRestoreRequired=true}c!==t&&Sw_invalidate();var e=_(t);if(e){e.stale&&(e.stale=!1,B(t)),c&&c!==t&&l[c]&&(Pp_zapisz(l[c]),l[c].frame.hidden=!0),c&&c!==t&&Pw_start(e),Sn_closeFormulaSearch(t,"shell-route-entry"),e.frame.hidden=!1,c=t;Gp_c!==t&&Sp_target(e);try{var r=o.documentElement;r.className=r.className.replace(/\bvilda-route-[a-z]+\b/g,"").replace(/\s{2,}/g," ").trim(),r.classList.add("vilda-route-"+t)}catch{}Sl_syncRouteGeometry();Gp_c&&Gp_c!==t&&Pp_odtworz(t,e,Sn_restoreSource);if(t==="start")try{var u=e.frame?e.frame.contentWindow:null;u&&typeof u.__vildaRemindersResync=="function"&&u.__vildaRemindersResync()}catch{}e.loaded?X():(z(),g(t));var Sm_previous=e.sessionStamp;Gp_c!==t&&Gp_p(t,e);Sm_previous!==e.sessionStamp&&Sm_dirty();Sm_refresh(t==="start");try{o.title=d[t].title+" \u2013 Waga i wzrost"}catch{}et(t),Ct(t),ot(t),at(),ut(),dt(),vt(),Bt(),Y(),ft(),Pl_schedule();try{a.performance&&a.performance.mark&&a.performance.mark("vilda-shell-show-"+t)}catch{}Sn_tryFocusPane()}}function jt(){try{return/iPhone|iPad|iPod/i.test(a.navigator.userAgent||"")?!!(a.matchMedia&&a.matchMedia("(display-mode: standalone)").matches||a.navigator.standalone===!0):!1}catch{return!1}}var A=null;/* P-MODALE (2026-09-17): modal otwarty WEWNATRZ iframe'a nie moze zaslonic docka ani przyciskow powloki — to elementy dokumentu-rodzica, zaden z-index w iframie ich nie przebije. Zmierzone na iPhonie: stopka epikryzy („Anuluj / Dalej") i dol paneli „Jak chronimy dane?" / „Sila szyfrowania" ladowaly pod dockiem. Rozwiazanie w JEDNYM miejscu: powloka patrzy na aktywny panel i gdy widoczna nakladka position:fixed (>=90% szerokosci, >=60% wysokosci okna) siega PONIZEJ gornej krawedzi docka, dodaje sobie klase vilda-pane-modal-open (CSS: dock, FAB i strzalka visibility:hidden — pudelko docka zostaje, wiec pomiary --vilda-shell-dock-h / --vilda-dol-wolny sie nie zmieniaja i nic nie skacze). Arkusze terminarza i ekrany auth koncza sie DOKLADNIE na krawedzi docka (same go mierza), wiec warunek ich nie lapie — ich dock zostaje widoczny, jak dotad. */var Mo=null,Mr=0;function Mw(){var n=!1;try{var t=c&&l[c],e=t&&t.frame?t.frame.contentDocument:null,w=t&&t.frame?t.frame.contentWindow:null,d=o.getElementById("mobileBottomDock");if(e&&e.body&&w&&d){var dr=d.getBoundingClientRect(),fr=t.frame.getBoundingClientRect();if(dr.height>0&&dr.top<fr.bottom){var W=w.innerWidth||0,H=w.innerHeight||0,els=e.querySelectorAll("body > *, body > * > *, dialog[open]");for(var i=0;i<els.length&&!n;i++){var el=els[i];
 // M1 is a non-modal tooltip on a full-size transparent canvas. Its bounds
 // must not hide shell navigation; real overlays still use the geometry check.
 if(el.closest&&el.closest(".vilda-lab-point-preview"))continue;
@@ -1078,7 +1078,7 @@ var Sn_focusTarget=null,Sn_focusGeneration=0;
 function Sn_cancelPaneFocus(){Sn_focusTarget=null;Sn_focusGeneration+=1}
 function Sn_tryFocusPane(){
   var target=Sn_focusTarget,pane=target&&l[target.route];
-  if(!target||target.route!==c||!pane||!pane.loaded||pane.frame.hidden)return;
+  if(!target||target.route!==c||!pane||!pane.loaded||pane.frame.hidden||Sn_target?.launch&&Sn_target.route===c)return;
   if(o.body&&o.body.classList.contains("chrome-drawer-open")){Sn_cancelPaneFocus();return}
   Sn_focusTarget=null;
   try{pane.frame.focus({preventScroll:true})}catch{}
@@ -1123,43 +1123,118 @@ function Sn_href(route,href){
     return url.pathname+url.search+url.hash;
   }catch{return null}
 }
+// The active Start iframe must retain layout and animation frames during restore.
+// The opaque shell loader owns presentation and the covered iframe cannot take input.
+function Sn_coverHome(target,pane,doc){
+  if(target.cover!==pane){
+    target.cover=pane;
+    pane.frame.inert=true;
+    z();
+  }
+  if(!doc||target.coverDocument===doc)return;
+  target.coverListeners?.abort();
+  target.coverDocument=doc;
+  target.coverListeners=new a.AbortController();
+  function ready(){
+    // Rendering the home screen can itself announce a screen change.
+    a.queueMicrotask(function(){if(Sn_target===target&&pane.frame.contentDocument===doc)Sn_deliverTarget()});
+  }
+  for(var event of ["vilda:home-screen-changed","vilda:main-session-restored","vilda:initial-main-session-restore-settled",
+                    "vilda:auth-boot-settled","vilda:auth-hidden","vildaProAccessChanged","vilda:guest-mode-changed"]){
+    doc.addEventListener(event,ready,{signal:target.coverListeners.signal});
+  }
+}
+function Sn_retryHome(target){
+  if(Sn_target!==target||c!==target.route)return;
+  var owner=Sn_hasHomeNavigation()?Sp_account(a):null;
+  if(owner)target.owner=owner;
+  else Sn_clearTarget();
+  B(target.route);
+}
+function Sn_failHome(target,pane,doc){
+  if(target.failedDocument===doc&&target.cover===pane)return;
+  Sn_coverHome(target,pane,doc);
+  target.failedDocument=doc;
+  Lt(target.route,function(){Sn_retryHome(target)});
+  var message=N()?.querySelector(".app-shell-error__msg");
+  if(message)message.textContent="Nie udało się przygotować ekranu Start.";
+}
+function Sn_revealHome(target){
+  var pane=target.cover;
+  if(!pane)return;
+  target.cover=null;target.coverDocument=null;
+  target.coverListeners?.abort();
+  pane.frame.inert=false;
+  if(l[c]===pane&&pane.loaded)X();
+}
+function Sn_clearTarget(){
+  var previous=Sn_target;
+  Sn_target=null;
+  if(!previous)return;
+  if(previous.timer)a.clearTimeout(previous.timer);
+  Sn_revealHome(previous);
+}
 function Sn_deliverTarget(){
   var target=Sn_target,pane=target&&l[target.route];
-  if(!target||target.delivered||target.route!==c||!pane||!pane.loaded||pane.frame.hidden)return;
+  if(!target||target.delivered||target.route!==c||!pane||pane.frame.hidden)return;
+  if(!pane.loaded){if(target.launch)Sn_coverHome(target,pane,null);return}
   try{var win=pane.frame.contentWindow,doc=pane.frame.contentDocument,generation=pane.navigationGeneration;
     function isCurrent(){
       try{return Sn_target===target&&target.route===c&&l[target.route]===pane&&pane.loaded&&!pane.frame.hidden&&pane.frame.isConnected!==false&&pane.navigationGeneration===generation&&pane.frame.contentWindow===win&&pane.frame.contentDocument===doc&&win.document===doc}catch{return false}
     }
     if(target.launch){
-      if(!Sp_sameAccount(a,target.owner)){Sn_target=null;return}
-      // A hidden Start pane may still contain a chart. Its own editor owns the
-      // leave decision, after the visible document has restored its session.
-      var screen=doc.querySelector("[data-vhome-screen]"),account=Sp_account(win);
-      if(account&&account.userId!==target.owner.userId){Sn_target=null;return}
-      if(!account||!screen||screen.dataset.vhomeScreen==="loading"||win.__vildaPersistRestoring||win.VildaDataImportExport?.isMainSessionRestorePending?.()){
-        if(Date.now()>=target.deadline)Sn_target=null;
-        else if(!target.timer)target.timer=a.setTimeout(function(){
-          target.timer=0;if(isCurrent())Sn_deliverTarget();
+      var view=doc.querySelector("[data-vhome-screen]")?.dataset.vhomeScreen;
+      var account=Sp_account(win),booted=win.VildaAuthUI?.isBootReady?.();
+      var shellOwnsClick=Sp_sameAccount(a,target.owner);
+      var sameOwner=shellOwnsClick&&(!account||account.userId===target.owner.userId);
+      var authVisible=doc.body?.classList.contains("vilda-auth-embedded-open")&&
+        (doc.documentElement.classList.contains("vilda-auth-locked")||sameOwner&&account);
+      // hasAccess() can be false while a cold pane still verifies a Pro token.
+      // A settled free account agrees in both documents, or sign-out ended the click.
+      var freeAccount=sameOwner&&account&&win.VildaProAccess?.getDisplayState?.()==="free"&&
+        a.VildaProAccess?.getDisplayState?.()==="free";
+      var signedOut=!shellOwnsClick&&!Sp_account(a)&&(Sp_sessionUnavailable(win)||win.VildaVault?.isUnlocked?.()===false);
+      if(authVisible||!view&&booted&&(signedOut||freeAccount)){
+        Sn_clearTarget();Sn_tryFocusPane();return;
+      }
+      if(target.failedDocument&&target.failedDocument!==doc){target.failedDocument=null;target.deadline=Date.now()+ht}
+      if(!sameOwner){
+        // A delayed click from a previous account cannot reveal its old chart.
+        Sn_failHome(target,pane,doc);return;
+      }
+      // Switching from the directory to the launcher only changes the two
+      // landing panels. A chart or draft still needs its restored editor to
+      // decide whether the user can leave it.
+      var landingOnly=account&&!target.office&&(view==="office"||view==="start");
+      if(!landingOnly&&(!account||!view||view==="loading"||win.__vildaPersistRestoring||win.VildaDataImportExport?.isMainSessionRestorePending?.())){
+        if(Date.now()>=target.deadline){Sn_failHome(target,pane,doc);return}
+        Sn_coverHome(target,pane,doc);
+        if(!target.timer)target.timer=a.setTimeout(function(){
+          target.timer=0;if(Sn_target===target)Sn_deliverTarget();
         },C);
         return;
       }
-      Sn_target=null;
-      if (!target.office || !Ss_patientId()) win.VildaHomeGabinet?.showStart(target.office ? 'office' : 'launch', target.office);
-      return;
+      // The editor may ask the user to keep its draft. Let that dialog own the
+      // visible document; otherwise showStart commits the landing screen synchronously.
+      Sn_revealHome(target);
+      if(!target.office||!Ss_patientId())win.VildaHomeGabinet?.showStart(target.office?"office":"launch",target.office);
+      if(Sn_target===target)Sn_clearTarget();
+      Sn_tryFocusPane();return;
     }
     target.delivered=true;
     win.dispatchEvent(new (win.CustomEvent||a.CustomEvent)("vilda:shell-navigate-target",{detail:{href:target.href,isCurrent:isCurrent}}));
-  }catch{target.delivered=false}
+  }catch{if(target.launch&&Sn_target===target)Sn_failHome(target,pane,pane.loadedDocument);else target.delivered=false}
 }
 function Sn_setTarget(route,state,force,preservePane){
   var key=state?String(state.shellNavId)+"|"+route+"|"+(state.shellHref||""):null;
   // Returning to an activated source restores its live pane, not the old link
   // that originally opened it. Keep only its history key; no target is replayed.
-  if(preservePane){Sn_entry=key;Sn_target=null;return}
+  if(preservePane){Sn_entry=key;Sn_clearTarget();return}
   if(key===Sn_entry&&!force)return;
   Sn_entry=key;
   var href=state&&state.shellView===route?Sn_href(route,state.shellHref):null;
-  Sn_target=href?{route:route,href:href,delivered:false}:null;
+  Sn_clearTarget();
+  if(href)Sn_target={route:route,href:href,delivered:false};
   Sn_deliverTarget();
 }
 function Sn_entryState(route){
@@ -1541,7 +1616,7 @@ function P(t,e,href,request,options){
   Sn_forgetDirectory();
   if(!request&&Sn_homeReturn){Sn_homeReturn=null;b=null}
   var transfer=Sn_calendarNavigation(t,href,options),descriptor=transfer&&transfer.descriptor,returning=!!(transfer&&options&&options.searchCalendarReturn);
-  Sn_target=null;
+  Sn_clearTarget();
   var focusPane=!!(options&&options.focusPane);
   var next={route:t,push:e,href:href,request:request,options:{focusPane:focusPane,focusGeneration:Sn_focusGeneration,launchOwner:options?.launchOwner,office:options?.office,searchCalendarTransfer:descriptor,searchCalendarReturn:returning}};
   if(Sn_pendingBack){Sn_pendingBack.navigation=next;return}
@@ -1561,7 +1636,7 @@ function P(t,e,href,request,options){
   // A same-route calendar transfer still needs its own Back boundary.
   var replaceEntry=e===false||owned||!transfer&&(same||jt());
   try{replaceEntry?a.history.replaceState(state,"","#/"+t):a.history.pushState(state,"","#/"+t)}catch{}
-  if(focusPane)Sn_focusTarget={route:t};
+  if(focusPane&&!options?.launchOwner)Sn_focusTarget={route:t};
   w(t,request,descriptor);
   if(request&&Sn_request===request){request.activationReady=true;b=request.origin;if(request.homeSource)Sn_homeReturn=request.homeSource}
   Sn_setTarget(t,state,!!target,returning);
@@ -1569,6 +1644,7 @@ function P(t,e,href,request,options){
     // This request belongs only to this click. Back restores the live working
     // pane, so never store a launch command in the browser's history entry.
     Sn_target={route:t,launch:true,office:options.office===true,owner:options.launchOwner,deadline:Date.now()+ht,delivered:false};
+    if(focusPane)Sn_focusTarget={route:t};
     Sn_deliverTarget();
   }
   if(transfer&&Sn_calendarCurrent(transfer)){
@@ -1586,6 +1662,13 @@ function Ht(id,options){
   Sn_openPatient("card",id,null,options&&typeof options.activeTab==="string"&&options.activeTab?options.activeTab:null);
 }
 function Sn_openStart(options){
+  if(c==="start"&&Sn_target?.launch){
+    Sn_target.office=options?.office===true;
+    if(options?.focusPane)Sn_focusTarget={route:"start"};
+    if(Sn_target.failedDocument)Sn_retryHome(Sn_target);
+    else Sn_deliverTarget();
+    return;
+  }
   if(c==="start"&&Sn_request?.openingChart){
     Sn_request.leaveAfterRestore=function(){Sn_openStart(options)};
     return;
@@ -1593,7 +1676,7 @@ function Sn_openStart(options){
   var active=c==="start"&&S(),win=active&&active.w;
   if(win?.__VILDA_HOME_GABINET_PREVIEW__===true&&active.d?.querySelector("[data-vhome-screen]")&&win.VildaHomeGabinet){
     if((!options?.office||!Ss_patientId())&&win.VildaHomeGabinet.showStart(options?.office?"office":"launch",options?.office)){
-      Sn_cancelRequest();Sn_target=null;Sn_homeReturn=null;b=null;Sn_forgetDirectory();
+      Sn_cancelRequest();Sn_clearTarget();Sn_homeReturn=null;b=null;Sn_forgetDirectory();
       if(options?.focusPane)l.start.frame.focus({preventScroll:true});
     }
     return;
@@ -1607,7 +1690,7 @@ function Wt(t){
   t.preventDefault();t.stopPropagation();
   var chrome=a.VildaChrome,wasOpen=false,drawer=!!r.closest(".chrome-drawer");
   if(chrome&&typeof chrome.closeDrawer==="function")wasOpen=chrome.closeDrawer({reason:"navigation"});
-  if(n==="start"&&!Sl_isPhone()&&!r.closest("#mobileBottomDock")){
+  if(n==="start"&&(c==="start"&&Sn_target?.launch||!Sl_isPhone()&&!r.closest("#mobileBottomDock"))){
     Sn_openStart({focusPane:drawer&&wasOpen});return;
   }
   if(n==="start"&&c==="start"){

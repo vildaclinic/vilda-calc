@@ -16,6 +16,46 @@ sesji i szyfrowanego zamiaru wznowienia w tej samej karcie.
 
 ## Gabinet jako zwykłe wejście, PR 2
 
+W `vilda_home_gabinet_start.js` odblokowana sesja Gabinetu przechowuje w pamięci
+pola potrzebne do wyświetlenia kartoteki i gotową listę trzech ostatnich pacjentów.
+Zakres tego wyniku wyznaczają konto, instancja sejfu, dokument i dzień.
+Sekcje planów i terminarza mają odrębne odczyty. Zmiany kartotek, wizyt i import
+unieważniają odpowiedni wynik. Zachowanie przy powrocie i przy bezpośrednim
+imporcie sprawdzają `tests/e2e/home-gabinet-directory.spec.mjs` oraz
+`tests/e2e/home-gabinet-overview.spec.mjs`.
+
+W `vilda_vault.js` import zaszyfrowanej koperty pacjenta i migracja nazwisk
+powiadamiają odbiorców przez `onPatientDirectoryChanged`, również po częściowym
+zapisie. Sygnał nie zawiera danych pacjenta. Odtworzenie tej zmiany względem
+poprzedniego artefaktu sprawdza `node tools/patient-directory-change-vault-delta.mjs`.
+Testy udanego zapisu, błędu i operacji bez zmian są w `tests/unit/blokada-importu.test.mjs`.
+
+Przy ustalaniu ostatnich pacjentów Gabinet może korzystać z lokalnego,
+zaszyfrowanego indeksu dat wizyt. Czytelny kod projekcji i obsługi magazynu
+znajduje się w `tools/recent-visit-persistent-index-vault-fragment.txt` oraz
+`tools/recent-visit-index-storage-vault-fragment.txt`. Odtworzenie tej warstwy
+sprawdza `node tools/persistent-recent-visit-index-vault-delta.mjs`.
+Indeks powstaje podczas pełnego odczytu kartoteki w obsługiwanym lokalnym
+sejfie. Po następnym odblokowaniu sejf porównuje skrót całego szyfrogramu
+oraz metadane zapisanej wersji ze źródłem. Dla brakującego lub nieaktualnego
+wpisu korzysta bezpośrednio z zapisu wizyty. Wersja schematu indeksu
+identyfikuje także reguły wyprowadzania dat i tożsamości wizyty. Zmiana
+tych reguł wymaga odrzucenia wpisów z poprzednią interpretacją.
+
+Indeks ma własną lokalną bazę IndexedDB dla danego konta, tworzoną przy
+pierwszym zapisie gotowego indeksu. Zwykła synchronizacja, eksport pacjenta
+i konta oraz punkt odzyskiwania bazy klinicznej pomijają dane pochodne.
+Usunięcie lokalnego konta obejmuje też jego indeks. Tryb chmurowy, sejf
+sesyjny i chroniony obszar kliniczny korzystają z odczytu dostępnego w danym
+trybie.
+
+W lokalnym sejfie Gabinet odczytuje do 32 kart w ramach jednej blokady
+współdzielonej. Czytnik sprawdza jednocześnie najwyżej dwie karty. Po 96 ms
+kończy rozpoczęte odczyty i oddaje blokadę, aby dopuścić oczekujące operacje.
+Każda następna partia ponownie sprawdza, który magazyn aktualnie obsługuje konto.
+Czytelne źródło jest w `tools/batched-recent-visit-reader-vault-fragment.txt`.
+Zgodność z obrazem sejfu sprawdza `node tools/batched-recent-visit-reader-vault-delta.mjs`.
+
 W `vilda_data_import_export.js` producent pierwszego odtworzenia sesji (`Fe`)
 odtwarza pełny formularz i uwzględnia wpisaną w międzyczasie masę lub wzrost.
 Źródłem wpisu jest zaufane zdarzenie pola pomiaru, a źródłem odwzorowania
@@ -32,6 +72,14 @@ można wyeksportować lub zapisać wizytę. Uzupełnienie P-DOB-WYNIK-ODTWORZENI
 w `docs/clinical/ALGORITHMS.md` zawiera wejścia datowe, wyniki i źródła wieku.
 Przypadki z datą urodzenia i z ręcznie podanym wiekiem są w
 `tests/e2e/compact-start-autocomplete.spec.mjs`.
+
+Podpowiedzi pacjentów w polach imienia i nazwiska obsługuje
+`showPatientSuggestions` w `vilda_auth_ui.js`. Pierwsze wyszukiwanie odczytuje
+kartotekę, a kolejne zapytania korzystają z wyniku w pamięci otwartej strony.
+`clearPatientSuggestions` usuwa wynik przy zmianie danych lub sesji.
+Warstwę bieżącą odtwarza `node tools/clinical-audit-auth-delta.mjs --write`
+po nadaniu wersji zasobów. Zachowanie listy przy blokadzie i zmianie pacjenta
+sprawdza też `tests/e2e/podpowiedz-pacjenta-zablokowane-pole.spec.mjs`.
 
 Prefill danych urodzeniowych w `sga_birth_module.js` korzysta z tego samego
 odczytu kartoteki albo wybranej wizyty co `vilda_perinatal_source.js`. Łatka
@@ -78,6 +126,7 @@ opisana w dalszej części dokumentu. Skrypt należy wykonać po przeliczeniu we
 
 - **Artefakty w tym repozytorium są dziś jedynym aktualnym stanem kodu.** Ostatnie wgranie plików zbudowanych poza GitHubem to `ad98909a` (2026-07-29, #22 „Add files via upload”; wcześniej `265e9812`, 2026-07-24, „release: wdrożenie zmian lokalnych z 24.07.2026”). Od tego czasu 59 zminifikowanych plików, które istniały w chwili tego wgrania, zmieniło się tu w 616 commitach, a 6 doszło (5 bibliotek zewnętrznych i `vilda_centile_charts.js`) — tabela niżej.
 - **Lokalne czytelne źródła, jeżeli istnieją, są nieaktualne.** Zbudowanie z nich artefaktów i wgranie cofnęłoby zmiany z tabeli, także kliniczne. Przed takim buildem każdą zmianę trzeba najpierw przenieść do źródła.
+- **Wyjątek: `gh_therapy_monitor.js` (monitor GH) jest od 2026-12-01 czytelnym źródłem publikowanym wprost** — sekcja „`gh_therapy_monitor.js` — czytelne źródło zamiast artefaktu” na końcu dokumentu.
 - **Wyjątek: `gh_igf_therapy.js` (kalkulator GH/IGF-1) jest od 2026-12-01 czytelnym źródłem publikowanym wprost** — odtworzenie i jego sprawdzenie: sekcja „`gh_igf_therapy.js` — czytelne źródło zamiast artefaktu” na końcu tego dokumentu.
 - **W żadnym dostępnym repozytorium GitHub nie ma aktualnego czytelnego źródła.** `vilda-calc`: czytelne wersje tylko w dawnej historii (np. `ios26-ui.js` do 2026-05-29). Prywatne `vilda-source`: kopia artefaktów, nie źródło (jego `ios26-ui.js` to bajt w bajt wersja z `f73cae2a`, 2026-06-29). Prywatne `vildaclinic`: puste.
 
@@ -848,12 +897,15 @@ natywny renderer wierszy/kategorii. `Rr`, `xe` i `remOdswiez` pozostają punktem
 montowania i harmonogramem. Nasłuchy geometrii w `Wr` wywołują
 `remInlineLayout`, a zdarzenia danych nadal wywołują `xe`.
 
-W `vilda_chrome.js` licznik `RemBadgeSequence` jest obok `kt`; `E` unieważnia
-poprzedni odczyt przy samym planowaniu odświeżenia. `kt` sprawdza numer żądania,
-tożsamość konta i sejfu przed zmianą DOM albo licznika pamięci sesji. Brak nowego
-bundlera, zależności aplikacji i pliku ładowanego w runtime. Testy
-`reminders-read-state.test.mjs` wycinają funkcje przez AST i wykonują ten kod,
-bez odrębnej kopii algorytmu. Szczegóły: P-PRZYPOMNIENIA-STAN w ALGORITHMS.md.
+W `vilda_chrome.js` powłoka odczytuje przypomnienia dla dzwonka przez
+`createCalendarReader` w funkcji `kt`. Strona otwarta samodzielnie wykonuje
+ten sam odczyt. Osadzony panel pobiera od powłoki stan i liczbę przypomnień
+dla bieżącego konta przez `getReminderBadgePresentation`. `RemCancelRead`
+unieważnia żądanie i zwalnia czytnik, a `kt` sprawdza numer żądania, konto
+i sejf przed publikacją wyniku. Testy `reminders-read-state.test.mjs` wykonują
+te funkcje z artefaktu. Test `header-bell-states.spec.mjs` sprawdza współpracę
+powłoki i panelu w przeglądarce. Powiązany wpis w ALGORITHMS.md nosi nazwę
+P-PRZYPOMNIENIA-STAN.
 
 ## Łatka P-PRZYPOMNIENIA-ECHO (`vilda_auth_ui.js` 485 → 486, 2026-10-13)
 
@@ -4720,3 +4772,143 @@ i `restoreGhIgfPersistState`; zerują `applyGivenDoseDefaults`, puste pole dawki
 Testy: `tests/unit/gh-increlex-masa.test.mjs` (atrapa karty z prawdziwymi plikami, wspólna z `gh-dawka-domyslna` —
 `tests/support/gh-karta-atrapa.mjs`) i `tests/e2e/gh-increlex-masa.spec.mjs` (DocPro, F5). Reguły, przypadki i granice:
 `docs/clinical/ALGORITHMS.md`, P-GH-INCRELEX-MASA.
+
+## `gh_therapy_monitor.js` — czytelne źródło zamiast artefaktu (P-GH-DO-KARTY, etap 2, krok 2; 2026-12-01)
+
+Decyzja właściciela z 2026-12-01 (D5 c: „czytelny wprost”), ta sama co dla kalkulatora (sekcja wyżej). Od tej zmiany
+`gh_therapy_monitor.js` w `audyt` jest źródłem — zmienia się go jak każdy czytelny plik.
+
+**Pochodzenie.** Punkt wyjścia: czytelne źródło z 2026-07-07 dostarczone przez właściciela (po `esbuild --minify`
+równoważne artefaktowi `202a3154`). Od tego dnia monitor zmienił się w 45 commitach `audyt` (6 wgrań z 2026-07-08–14
+przebudowanych przez właściciela i 39 łatek w artefakcie, ostatnia #1146). Zamiast przenosić je po kolei, czytelny plik
+złożono w jednym przejściu względem artefaktu z `audyt` `1f84b28f` (bez zmian do `65c5eba2`):
+
+1. Artefakt i źródło z 2026-07-07 przeszły przez `esbuild --minify-syntax` (bez skracania nazw; komentarze artefaktu
+   zachowane), a ich drzewa składni dopasowano. Wiązania o krótkiej nazwie z minifikacji dostały nazwę ze źródła z
+   2026-07-07, gdy dopasowanie było jednoznaczne; nazwy opisowe nadane w łatkach (`ghKursyMonitora`, `ghJumpCapture` …)
+   zostały.
+2. Idiomy minifikacji odwrócono mechanicznie (`a && b()` → `if`, sekwencje z przecinkami → osobne instrukcje,
+   `!0` → `true`, `typeof x < "u"` → `!== 'undefined'`, `6e4` → `60000`), a kod sformatowano.
+3. 46 deklaracji modułu niezmienionych od 2026-07-07 (np. `openTherapyDB`, `formatAge`, `computeDoseAbs`) wzięto
+   dosłownie ze źródła z 2026-07-07, z jego komentarzami. Zmienionym deklaracjom dołożono ich komentarz nagłówkowy z
+   lipca. Komentarze łatek (`P-…`) z artefaktu zostały przy kodzie; cztery zgubione przez minifikator wewnątrz wyrażeń
+   wstawiono ręcznie, a odwołania w nich do dawnych krótkich nazw (np. „`O()` wpisuje…”) zamieniono na czytelne.
+4. Pozostałym krótkim nazwom (np. `Gpb`, `Gmcalc`, `Ae`, `Ne`, zmienne lokalne `A2`, `pk`, `wr`) nadano nazwy ręcznie
+   po przeczytaniu kodu; zostały zwyczajowe skróty (`pt`, `tr`, `td`, `el`, `ev`, `id`) i parametry funkcji porównujących.
+
+**Sprawdzenie.** Jak dla kalkulatora: oba pliki przez ten sam `esbuild --minify` i porównanie drzew składni ze
+strukturą, literałami i wiązaniami identyfikatorów (skrypt `alfa.cjs` wyżej, z regułą `!!!x = !x` — starsze esbuild nie
+skracało potrójnej negacji). Wynik: czytelny plik jest równoważny artefaktowi z `audyt` (48 572 węzły); sprawdzane po
+każdym kroku przemianowania i po każdej ręcznej poprawce. Ponieważ nazwy pochodzą z dopasowania, a nie z kodu,
+dwie nazwy ze źródła z lipca trafiły do innych funkcji niż w lipcu (`renderTherapyTable` dostała funkcja powiadamiająca
+o zmianie zapisu, `pts` — program kursu) — poprawione na `notifyGhPointsChanged`, `renderTherapyTable`
+i `ghProgramKursu`; podobnie `deltaBaseG`/`deltaPrevG`/`tempoModule` w `computeTherapyMetrics` (dziś okno tempa
+w latach, flaga krótkiego odstępu i wynik odcinka) → `gvWindowYears`, `gvShortGap`, `tempoSegment`. Osobno
+złota siatka punktów (`tests/unit/gh-punkty-siatka.test.mjs`) i testy e2e GH przechodzą na czytelnym pliku bez zmiany
+wzorca.
+
+**Nazwy.** Opisy łatek wyżej i wpisy w `docs/clinical/ALGORITHMS.md` sprzed tej zmiany używają nazw z artefaktu.
+Odpowiedniki w czytelnym pliku (wszystkie nazwane deklaracje funkcji; `a / b` — ta sama krótka nazwa w kilku miejscach):
+
+| Artefakt | Czytelny plik |
+| --- | --- |
+| `fe` | `ghMonitorSetTrustedHtml` |
+| `Z` | `ghMonitorClearHtml` |
+| `Ke` | `logGhMonitorError` |
+| `p` | `logGhMonitorWarn` |
+| `P` | `getGhPersistenceAdapter` |
+| `be` | `readGhTherapyPointsFromStorage` |
+| `ze` | `clearGhTherapyPointsStorage` |
+| `Ee` | `openTherapyDB` |
+| `Ie` | `attachTherapyDBVersionChangeHandler` |
+| `te` | `closeTherapyDBConnection` |
+| `ne` | `saveTherapyPointsToDB` |
+| `Se` | `isGHTherapyBroadcastChannelOpen` |
+| `xe` | `closeGHTherapyBroadcastChannel` |
+| `Y` | `postGHTherapyBroadcastMessage` |
+| `Te` | `registerGHTherapyBroadcastChannelLifecycleCleanup` |
+| `e` | `cleanup` |
+| `$` | `attachOverlayA11y` |
+| `i` | `onKey` / `_ghRetroSyncTypeOptions` |
+| `a` | `close` |
+| `B` | `showInfoOverlay` |
+| `Ce` | `showDeleteConfirmOverlay` |
+| `y` | `closeOverlay` / `ageText` |
+| `Fe` | `showEditInfoOverlay` |
+| `oe` | `highlightTherapyButton` |
+| `Be` | `showEditNotice` |
+| `q` | `hideEditNotice` |
+| `Gpfp` | `pointFingerprint` |
+| `Gpb` | `ghPointsApi` |
+| `Gpa` | `ghPointsApiForSave` |
+| `Gpv` | `editFieldValue` |
+| `Gph` | `saveEditedPointWithApi` |
+| `Gpn` | `showAppNotLoadedNotice` |
+| `Gpo` | `validTherapyPoints` |
+| `Gpg` | `blockIfDamagedPoints` |
+| `Gpz` | `showDamagedPointsDialog` |
+| `Gpx` | `removeDamagedPoints` |
+| `Gpu` | `updateDamagedPointsNote` |
+| `Gpid` | `currentSessionPatientId` |
+| `Gea` | `editStillValid` |
+| `Gsch` | `hideEditContainer` |
+| `Gek` | `endPointEdit` |
+| `Me` | `_ghLockRowAge` |
+| `D` | `loadTherapyPoints` |
+| `L` | `saveTherapyPoints` |
+| `J` | `notifyGhPointsChanged` |
+| `re` | `removeTherapyPoint` |
+| `O` | `editTherapyPoint` |
+| `ke` | `translateType` |
+| `T` | `fmtNum` |
+| `Sd` | `fmtSdsValue` |
+| `De` | `readSharedPersistSnapshot` |
+| `Gmdw` | `ghDoseModule` |
+| `Gmpod` | `isPerDoseDrug` |
+| `Gma` | `editDoseFieldValue` |
+| `Gmi` | `updateDoseInfo` |
+| `Gmwpis` | `onDoseFieldInput` |
+| `Gmsch` | `setEditDoseSchedule` |
+| `Gmcalc` | `applyCardCalculation` |
+| `Gmtyg` | `formatWeeklyDose` |
+| `Ge` | `formatDoseForDisplay` |
+| `G` | `computeDoseAbs` |
+| `ie` | `doseDecimals` |
+| `Je` | `formatAge` |
+| `Ae` | `igf1CellInfo` |
+| `F` | `renderTherapyTable` |
+| `h` | `appendTextCell` / `addCell` |
+| `ae` | `computeTherapyMetrics` |
+| `Pe` | `computeDrugSegments` |
+| `Ne` | `renderDrugSegments` |
+| `Bg1` | `renderB64ResponseNote` |
+| `de` | `renderTherapyMetrics` |
+| `le` | `updateTherapyMetricsDisplay` |
+| `He` | `addTherapyPoint` |
+| `se` | `getCurrentUserMeasurementBasics` |
+| `ce` | `approxEqualMeasurement` |
+| `_e` | `isTherapyPointCurrentMeasurement` |
+| `ue` | `syncTherapyToAdvancedGrowth` |
+| `g` | `setVal` |
+| `Re` | `createCard` |
+| `je` | `placeCard` |
+| `ge` | `repositionCardIfNeeded` |
+| `Qe` | `injectMonitorToggleButton` |
+| `Le` | `getGHTherapyMonitorMutationObserverRoot` |
+| `ye` | `disconnectGHTherapyMonitorDomObserver` |
+| `Oe` | `registerGHTherapyMonitorMutationObserverLifecycleCleanup` |
+| `We` | `scheduleGHTherapyMonitorRepositionFromObserver` |
+| `Ze` | `startGHTherapyMonitorDomObserver` |
+| `Ve` | `captureGhMonitorPersistState` |
+| `t` | `getValue` / `setValue` / `_ghRetroUpdateDoseLabel` |
+| `Ue` | `restoreGhMonitorPersistState` |
+| `Q` | `resetGhMonitorPersistState` |
+| `Ye` | `handleGhMonitorUserStateCleared` |
+| `$e` | `handleGhMonitorModuleStateCleared` |
+| `pe` | `_scrollToGhPoint` |
+| `N` | `_consumeGhJump` |
+| `o` | `proceed` |
+| `X` | `init` |
+| `n` | `_ghRetroFillDrugs` |
+| `r` | `updateEditDoseLabel` |
+| `qe` | `bootGhTherapyMonitorModule` |

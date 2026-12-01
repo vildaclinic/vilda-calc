@@ -5,8 +5,17 @@ import { applyTreatmentSyncHydrationDelta, restoreTreatmentSyncHydrationBaseline
 import { applyDirectoryVisitHistoryDelta, applyVisitHeaderNameDelta, restoreVisitHeaderNameBaseline } from '../../tools/visit-header-name-delta.mjs';
 import { applyRecentVisitDateIndexDelta, restoreRecentVisitDateIndexBaseline } from '../../tools/recent-visit-date-index-vault-delta.mjs';
 
+import { applyPatientDirectoryChangeDelta, restorePatientDirectoryChangeBaseline } from '../../tools/patient-directory-change-vault-delta.mjs';
+
+import { applyPersistentRecentVisitIndexDelta, restorePersistentRecentVisitIndexBaseline } from '../../tools/persistent-recent-visit-index-vault-delta.mjs';
+
+import { applyBatchedRecentVisitReaderDelta, restoreBatchedRecentVisitReaderBaseline } from '../../tools/batched-recent-visit-reader-vault-delta.mjs';
+
 const read = file => readFileSync(new URL('../../' + file, import.meta.url), 'utf8');
-const current = read('vilda_vault.js');
+const published = read('vilda_vault.js');
+const indexed = restoreBatchedRecentVisitReaderBaseline(published);
+const deployed = restorePersistentRecentVisitIndexBaseline(indexed);
+const current = restorePatientDirectoryChangeBaseline(deployed);
 const integrated = restoreVisitHeaderNameBaseline(current);
 const manifest = JSON.parse(read('runtime/treatment-sync-hydration-v1/manifest.json'));
 const hash = value => createHash('sha256').update(value).digest('hex');
@@ -14,6 +23,33 @@ const native = value => value.slice(value.indexOf('/* BEGIN VILDA CLINICAL WORKS
   value.indexOf('/* END VILDA CLINICAL WORKSPACE NATIVE V1 */') + '/* END VILDA CLINICAL WORKSPACE NATIVE V1 */'.length);
 
 describe('treatment sync hydration exact outer Vault layer', () => {
+  it('replays the bounded reader over the exact encrypted-index image and preserves the sealed native block', () => {
+    expect(hash(indexed)).toBe('563ebc2a3e8cf14adbe3434fc325d961e372c1aa4f940164ea25b4ee496ac543');
+    expect(applyBatchedRecentVisitReaderDelta(indexed)).toBe(published);
+    expect(applyBatchedRecentVisitReaderDelta(published)).toBe(published);
+    expect(restoreBatchedRecentVisitReaderBaseline(indexed)).toBe(indexed);
+    expect(native(published)).toBe(native(indexed));
+    expect(() => restoreBatchedRecentVisitReaderBaseline(published + '\n')).toThrow(/input image/);
+    expect(() => applyBatchedRecentVisitReaderDelta(indexed + '\n')).toThrow(/input image/);
+  });
+  it('replays the persistent recent visit index over the exact directory change revision', () => {
+    expect(hash(deployed)).toBe('612c83324e8b3ec5eeaa0a310c0d26374d2da4b94831550b492be188a7578704');
+    expect(applyPersistentRecentVisitIndexDelta(deployed)).toBe(indexed);
+    expect(applyPersistentRecentVisitIndexDelta(indexed)).toBe(indexed);
+    expect(restorePersistentRecentVisitIndexBaseline(deployed)).toBe(deployed);
+    expect(native(indexed)).toBe(native(deployed));
+    expect(() => restorePersistentRecentVisitIndexBaseline(indexed + '\n')).toThrow(/integrated image/);
+    expect(() => applyPersistentRecentVisitIndexDelta(deployed + '\n')).toThrow(/input/);
+  });
+  it('reproduces the native directory signal without altering its predecessor or private workspace bytes', () => {
+    expect(hash(current)).toBe('0e441afe3860d4b15aa95751c41c3ef74285c27c381dd4ea59115748d0021ffd');
+    expect(applyPatientDirectoryChangeDelta(current)).toBe(deployed);
+    expect(applyPatientDirectoryChangeDelta(deployed)).toBe(deployed);
+    expect(restorePatientDirectoryChangeBaseline(current)).toBe(current);
+    expect(native(deployed)).toBe(native(current));
+    expect(() => restorePatientDirectoryChangeBaseline(deployed + '\n')).toThrow(/integrated image/);
+    expect(() => applyPatientDirectoryChangeDelta(current + '\n')).toThrow(/input/);
+  });
   it('replays the directory name projection over the unchanged hydration image', () => {
     const directory = applyVisitHeaderNameDelta(integrated);
     expect(restoreVisitHeaderNameBaseline(directory)).toBe(integrated);

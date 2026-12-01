@@ -22,6 +22,8 @@ const korzen = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..
 const zrodlo = (n) => fs.readFileSync(path.join(korzen, n), 'utf8');
 
 const MONITOR = zrodlo('gh_therapy_monitor.js');
+// Czytelny monitor (od 2026-12-01): kotwice porównujemy na tekście ze zwiniętymi odstępami — łamanie linii ich nie zmienia.
+const MONITOR_ZWARTY = MONITOR.replace(/\s+/g, ' ');
 const AUTH_UI = zrodlo('vilda_auth_ui.js');
 const FIXES = zrodlo('custom-fixes.js');
 
@@ -63,25 +65,25 @@ describe('G27c — skok dociera tam, gdzie miał', () => {
   });
 
   it('monitor konsumuje zamiar także ze zdarzenia storage z innej ramki', () => {
-    expect(MONITOR).toContain('if(o==="vilda:gh-jump"){setTimeout(N,700);return}');
+    expect(MONITOR_ZWARTY).toContain("if (key === 'vilda:gh-jump') { setTimeout(_consumeGhJump, 700); return; }");
     // Kontrola pozytywna: dotychczasowa gałąź punktów GH zostaje nietknięta.
-    expect(MONITOR).toContain('/ghTherapyPoints/.test(String(o))');
+    expect(MONITOR).toContain('/ghTherapyPoints/.test(String(key))');
   });
 });
 
 describe('G27b — skok mówi reszcie aplikacji, że zmienił się pacjent', () => {
   const rozgloszenie = () => {
-    const i = MONITOR.indexOf('new window.CustomEvent("vilda:patient-loaded"');
+    const i = MONITOR_ZWARTY.indexOf("new window.CustomEvent('vilda:patient-loaded'");
     expect(i, 'rozgłoszenie w gh_therapy_monitor.js').toBeGreaterThan(0);
-    return MONITOR.slice(i - 200, i + 420);
+    return MONITOR_ZWARTY.slice(i - 200, i + 600);
   };
 
   it('rozgłasza vilda:patient-loaded ze znacznikiem skipLoadChoice', () => {
     // P-OTYLOSC-SKOK: znacznik liczony z zamiaru — skok do punktu GH wycisza modal jak dotąd; nie wycisza go tylko
     // skok „Włączenie w DocPro” z Karty (nowy cykl leczenia otyłości zwykle zaczyna się na nowej wizycie).
-    expect(rozgloszenie()).toContain('source:"pick",skipLoadChoice:!ghJumpAsksLoadChoice(n)');
-    expect(MONITOR).toContain('function ghJumpAsksLoadChoice(n){return ghJumpObesity(n)&&n.obesity.tryb==="wlaczenie"}');
-    expect(MONITOR).toContain('function ghJumpObesity(n){const o=n&&n.obesity;return !!(o&&typeof o==="object"&&(o.tryb==="edytuj"||o.tryb==="ponownie"||o.tryb==="wlaczenie"))}');
+    expect(rozgloszenie()).toContain("source: 'pick', skipLoadChoice: !ghJumpAsksLoadChoice(intent)");
+    expect(MONITOR_ZWARTY).toContain("function ghJumpAsksLoadChoice(n) { return ghJumpObesity(n) && n.obesity.tryb === 'wlaczenie'; }");
+    expect(MONITOR_ZWARTY).toContain("function ghJumpObesity(n) { const o = n && n.obesity; return !!( o && typeof o === 'object' && (o.tryb === 'edytuj' || o.tryb === 'ponownie' || o.tryb === 'wlaczenie') ); }");
   });
 
   it('detal ma ten sam kształt, co istniejące ścieżki source:"pick"', () => {
@@ -96,24 +98,24 @@ describe('G27b — skok mówi reszcie aplikacji, że zmienił się pacjent', () 
   });
 
   it('rozgłasza synchronicznie, przed setTimeout-em odświeżającym monitor', () => {
-    const dispatch = MONITOR.indexOf('new window.CustomEvent("vilda:patient-loaded"');
-    const timeout = MONITOR.indexOf('typeof window.refreshGHTherapyMonitor==="function"&&window.refreshGHTherapyMonitor()}catch{}ghJumpLand(n,true)');
-    // Punkt GH zachowuje dotychczasowe pe() i opóźnienie. Nowa gałąź
+    const dispatch = MONITOR_ZWARTY.indexOf("new window.CustomEvent('vilda:patient-loaded'");
+    const timeout = MONITOR_ZWARTY.indexOf("if (typeof window.refreshGHTherapyMonitor === 'function') { window.refreshGHTherapyMonitor(); } } catch {} ghJumpLand(intent, true);");
+    // Punkt GH zachowuje dotychczasowe _scrollToGhPoint() (w artefakcie pe()) i opóźnienie. Nowa gałąź
     // otyłości ma własną, zachowaną do zakończenia autoryzację odbioru.
-    expect(MONITOR).toContain('function ghJumpLand(n){\n  pe(n.ghPointId);\n}');
-    expect(MONITOR).toContain('if(ghJumpObesity(n)){if(!ghJumpLandOwned(claim,true))ghJumpFinish(claim)}\nelse setTimeout(');
-    expect(MONITOR).toContain('Object.assign({},claim.intent.obesity,{patientId:claim.intent.patientId,poWczytaniu:!!loaded})');
+    expect(MONITOR_ZWARTY).toContain('function ghJumpLand(n) { _scrollToGhPoint(n.ghPointId); }');
+    expect(MONITOR_ZWARTY).toContain('if (ghJumpObesity(intent)) { if (!ghJumpLandOwned(claim, true)) { ghJumpFinish(claim); } } else { setTimeout(');
+    expect(MONITOR_ZWARTY).toContain('Object.assign({}, claim.intent.obesity, { patientId: claim.intent.patientId, poWczytaniu: !!loaded, })');
     // Bez tej asercji test byłby zielony także wtedy, gdy rozgłoszenia nie ma wcale (indexOf → −1).
     expect(dispatch, 'rozgłoszenie istnieje').toBeGreaterThan(0);
     expect(timeout).toBeGreaterThan(dispatch);
   });
 
   it('korzysta z istniejącego synchronicznego wydawcy obu kontekstów pacjenta', () => {
-    expect(MONITOR).not.toContain('window.sessionStorage.setItem("vildaCurrentPatientId"');
-    expect(MONITOR).not.toContain('window._vildaCurrentPatientId=n.patientId');
+    expect(MONITOR).not.toMatch(/window\.sessionStorage\.setItem\(['"]vildaCurrentPatientId['"]/);
+    expect(MONITOR).not.toMatch(/window\._vildaCurrentPatientId = [A-Za-z]+\.patientId/);
     expect(FIXES).toContain('window._vildaCurrentPatientId=c;try{window.sessionStorage.setItem("vildaCurrentPatientId",c)}');
-    expect(MONITOR).toContain('publisher.isInitialized.call(publisher.init,"custom-fixes:sidebar-menu")===true');
-    expect(MONITOR).toContain('window._vildaCurrentPatientId!==recordPatientId||window.sessionStorage.getItem("vildaCurrentPatientId")!==recordPatientId');
+    expect(MONITOR_ZWARTY).toContain("publisher.isInitialized.call(publisher.init, 'custom-fixes:sidebar-menu') === true");
+    expect(MONITOR_ZWARTY).toContain("window._vildaCurrentPatientId !== recordPatientId || window.sessionStorage.getItem('vildaCurrentPatientId') !== recordPatientId");
   });
 });
 

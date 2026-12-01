@@ -70,9 +70,9 @@ function environment({session=X,sourcePatient=ID_X,initialPid=null,publisher=tru
  const initialApply=vi.fn(()=>{win._vildaCurrentPatientId=sourcePatient;return true});
  const options={persistence,collectUserData:()=>clone(current||X),anyDataEntered:()=>false,applyLoadedData:initialApply,vildaAppOnReady:(_name,fn)=>appReady.push(fn)};
  const applied=vi.fn(value=>api.applyLoadedData(value)),highlight=vi.fn();win.applyLoadedData=applied;
- const start=consumerSource.indexOf('// A GH navigation intent waits for the FIRST restore'),end=consumerSource.indexOf('function X(){',start);
+ const start=consumerSource.indexOf('// A GH navigation intent waits for the FIRST restore'),end=consumerSource.indexOf('function init() {',start);
  if(start<0||end<0)throw new Error('Actual consumer source missing');
- const N=new Function('window','document','pe','setTimeout',consumerSource.slice(start,end)+';return N;')(win,doc,highlight,setTimeout);
+ const N=new Function('window','document','_scrollToGhPoint','setTimeout',consumerSource.slice(start,end)+';return _consumeGhJump;')(win,doc,highlight,setTimeout);
  const calls=[];let guardMode='cancel';
  win.VildaUnsavedGuard={run:vi.fn(opt=>{calls.push(opt);if(guardMode==='cancel')opt.onCancel();else if(guardMode==='proceed')opt.onProceed();else showModal()})};
  function showModal(){modal={isConnected:true,parentNode:body};mutate(body);return modal}

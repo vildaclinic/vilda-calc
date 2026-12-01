@@ -505,7 +505,7 @@ describe('Monitor GH: łatka P-GH-PUNKTY-API rata 3 (D5) w artefakcie', () => {
       expect(tekst.split(z).length - 1, id).toBe(0);
     }
     // P-GH-EDYCJA-KARTA: program punktu O() wpisuje dalej (tuż przed miejscem usuniętego fragmentu w wyroczni).
-    expect(tekst.split('y&&n.program&&(y.value=n.program,y.disabled=!0);/* P-GH-EDYCJA-KARTA').length - 1, 'P-GH-EDYCJA-KARTA: O() wpisuje program punktu').toBe(1);
+    expect(tekst.split('progSel.value = pt.program;\n          progSel.disabled = true;\n        }\n        /* P-GH-EDYCJA-KARTA').length - 1, 'P-GH-EDYCJA-KARTA: editTherapyPoint (dawne O()) wpisuje program punktu').toBe(1);
   });
 
   it('stary kod reguł punktu jest usunięty (był w monitorze sprzed API), a każdy zapis i usunięcie przechodzi przez bramkę', () => {
@@ -515,16 +515,19 @@ describe('Monitor GH: łatka P-GH-PUNKTY-API rata 3 (D5) w artefakcie', () => {
       expect(przedApi.split(fragment).length - 1, fragment).toBe(1);
       expect(tekst.split(fragment).length - 1, fragment).toBe(0);
     }
-    expect(tekst.split('if(!Gpk){Gpn();return}').length - 1).toBe(3);
+    const bramka = /\/\* P-GH-PUNKTY-API rata 3 \(D5\) \*\/\s*(const|var) pointsApi = ghPointsApiForSave\(\);\s*if \(!pointsApi\) \{\s*showAppNotLoadedNotice\(\);\s*return;\s*\}/g;
+    expect(tekst.match(bramka)?.length).toBe(3);
     // P-GH-PUNKTY-USZKODZONE: zaraz za bramką modułu (zapis W/K/Z i edycja, punkt wsteczny, usunięcie) bramka uszkodzonych wpisów.
-    expect(tekst.split('if(!Gpk){Gpn();return}/* P-GH-PUNKTY-USZKODZONE */if(Gpg(Gpk))return;').length - 1).toBe(3);
+    expect(tekst.match(/if \(!pointsApi\) \{\s*showAppNotLoadedNotice\(\);\s*return;\s*\}\s*\/\* P-GH-PUNKTY-USZKODZONE \*\/\s*if \(blockIfDamagedPoints\(pointsApi\)\) \{\s*return;\s*\}/g)?.length).toBe(3);
   });
 
   it('sprawdzenie edycji spoza listy stoi przed bramką modułu, a klej nie łapie wyjątków reguł API', () => {
-    const he = tekst.slice(tekst.indexOf('function He(e){'), tekst.indexOf('function se('));
-    expect(he.indexOf('if(D(),Geb&&x==null){')).toBeGreaterThan(-1);
-    expect(he.indexOf('if(D(),Geb&&x==null){')).toBeLessThan(he.indexOf('Gpa()'));
-    const gph = tekst.slice(tekst.indexOf('function Gph('), tekst.indexOf('function Gph(') + 1200);
-    expect(gph.slice(0, gph.indexOf('.zmienWMiejscu(') + 1)).not.toMatch(/try\{[^}]*polaZPodawanej/);
+    const he = tekst.slice(tekst.indexOf('function addTherapyPoint(type) {'), tekst.indexOf('function getCurrentUserMeasurementBasics('));
+    const sprawdzenie = 'loadTherapyPoints();\n    if (wasEditing && currentEditingId == null) {';
+    expect(he.indexOf(sprawdzenie)).toBeGreaterThan(-1);
+    expect(he.indexOf(sprawdzenie)).toBeLessThan(he.indexOf('ghPointsApiForSave()'));
+    const gph = tekst.slice(tekst.indexOf('function saveEditedPointWithApi('), tekst.indexOf('function saveEditedPointWithApi(') + 1600);
+    expect(gph.indexOf('.zmienWMiejscu(')).toBeGreaterThan(-1);
+    expect(gph.slice(0, gph.indexOf('.zmienWMiejscu(') + 1)).not.toMatch(/try \{[^}]*polaZPodawanej/);
   });
 });

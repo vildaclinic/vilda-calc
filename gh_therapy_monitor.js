@@ -1,104 +1,1432 @@
-(function(){function fe(e,n,t){if(!e)return!1;const r=n==null?"":String(n);try{return typeof window<"u"&&window.VildaHtml&&typeof window.VildaHtml.setTrustedHtml=="function"?window.VildaHtml.setTrustedHtml(e,r,{context:t||"gh-therapy-monitor"}):(e.textContent=r,!0)}catch(i){return p("Nie uda\u0142o si\u0119 ustawi\u0107 kontrolowanego HTML.",i,{context:t||"gh-monitor:html"}),!1}}function Z(e){if(!e)return!1;try{return typeof window<"u"&&window.VildaHtml&&typeof window.VildaHtml.clearHtml=="function"?window.VildaHtml.clearHtml(e):(e.textContent="",!0)}catch(n){return p("Nie uda\u0142o si\u0119 wyczy\u015Bci\u0107 elementu.",n,{context:"gh-monitor:html"}),!1}}function Ke(e,n,t){try{const r=window.VildaLogger||window.vildaLogger||null;r&&typeof r.error=="function"&&r.error("gh-therapy-monitor",e||"B\u0142\u0105d monitora terapii GH/IGF-1",n||null,t||null)}catch(r){typeof window<"u"&&window.__VILDA_DEBUG&&window.console&&typeof window.console.warn=="function"&&window.console.warn("[VildaLogger][gh-therapy-monitor] Nie uda\u0142o si\u0119 zapisa\u0107 logu diagnostycznego",r)}}function p(e,n,t){try{const r=window.VildaLogger||window.vildaLogger||null;r&&typeof r.warn=="function"&&r.warn("gh-therapy-monitor",e||"Ostrze\u017Cenie monitora terapii GH/IGF-1",n||null,t||null)}catch(r){typeof window<"u"&&window.__VILDA_DEBUG&&window.console&&typeof window.console.warn=="function"&&window.console.warn("[VildaLogger][gh-therapy-monitor] Nie uda\u0142o si\u0119 zapisa\u0107 logu diagnostycznego",r)}}const M=["Omnitrope 5 mg","Omnitrope 10 mg","Genotropin 5,3 mg","Genotropin 12 mg","Ngenla 24 mg","Ngenla 60 mg"],V=["Increlex 40 mg"],R={SNP:M,PNN:M,SGA:M,ZT:M,PWS:M,"IGF-1":V},we="ghTherapyDB",j="ghTherapyPoints";function P(){try{if(typeof window<"u"&&window.VildaPersistence)return window.VildaPersistence}catch(e){p("Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1",e)}return null}function be(){try{const e=P();if(e&&typeof e.readModuleJSON=="function"){const n=e.readModuleJSON("GH_THERAPY_POINTS",[]);return Array.isArray(n)?n:[]}}catch(e){p("Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1",e)}return[]}function ze(){try{const e=P();if(e&&typeof e.removeModuleKey=="function")return e.removeModuleKey("GH_THERAPY_POINTS")}catch(e){p("Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1",e)}return!1}function Ee(){return new Promise((e,n)=>{try{if(typeof indexedDB>"u")return n(new Error("IndexedDB not available"));const t=indexedDB.open(we,1);t.onupgradeneeded=function(r){const i=r.target.result;i.objectStoreNames.contains(j)||i.createObjectStore(j,{keyPath:"id"})},t.onsuccess=function(r){const i=r.target.result;Ie(i,"openTherapyDB"),e(i)},t.onerror=function(r){n(r.target.error)}}catch(t){n(t)}})}function Ie(e,n){try{if(!e)return e;e.onversionchange=function(){te(e,(n||"openTherapyDB")+":onversionchange")}}catch(t){p("Nie uda\u0142o si\u0119 pod\u0142\u0105czy\u0107 obs\u0142ugi onversionchange IndexedDB terapii GH/IGF-1",t,{step:"8O-11a-c",context:n||"gh-therapy-indexeddb-onversionchange"})}return e}function te(e,n){try{e&&typeof e.close=="function"&&e.close()}catch(t){p("Nie uda\u0142o si\u0119 zamkn\u0105\u0107 po\u0142\u0105czenia IndexedDB terapii GH/IGF-1",t,{step:"8O-11a-c",context:n||"gh-therapy-indexeddb-close"})}}async function ne(e){let n=null;try{n=await Ee();const t=n.transaction(j,"readwrite"),r=t.objectStore(j);if(await new Promise((i,a)=>{const o=r.clear();o.onsuccess=()=>i(),o.onerror=()=>a(o.error)}),Array.isArray(e))for(const i of e)await new Promise((a,o)=>{const d=r.put(i);d.onsuccess=()=>a(),d.onerror=()=>o(d.error)});await new Promise((i,a)=>{t.oncomplete=()=>i(),t.onerror=()=>a(t.error),t.onabort=()=>a(t.error||new Error("IndexedDB transaction aborted"))})}catch(t){p("Nie uda\u0142o si\u0119 zsynchronizowa\u0107 punkt\xF3w terapii GH z IndexedDB",t)}finally{te(n,"saveTherapyPointsToDB")}}function usunDawnaBazeGh(e){try{if(typeof indexedDB>"u"||!indexedDB||typeof indexedDB.deleteDatabase!="function")return!1;const n=indexedDB.deleteDatabase(we);return n&&(n.onerror=function(){p("Nie uda\u0142o si\u0119 usun\u0105\u0107 dawnej kopii punkt\xF3w terapii GH z IndexedDB",n.error,{context:e||"gh-therapy-indexeddb-delete"})}),!0}catch(n){return p("Nie uda\u0142o si\u0119 usun\u0105\u0107 dawnej kopii punkt\xF3w terapii GH z IndexedDB",n,{context:e||"gh-therapy-indexeddb-delete"}),!1}}const k=typeof BroadcastChannel<"u"?new BroadcastChannel("gh-therapy-sync"):null;let U=!1;function Se(){return!!(k&&U!==!0)}function xe(e){if(!k||U)return!1;U=!0;try{return typeof k.close=="function"&&k.close(),!0}catch(n){p("Nie uda\u0142o si\u0119 zamkn\u0105\u0107 BroadcastChannel terapii GH/IGF-1",n,{step:"8O-11b",context:e||"gh-therapy-broadcast-channel-close"})}return!1}function Y(e,n){if(!Se()||typeof k.postMessage!="function")return!1;try{if(e&&typeof e=="object"&&!e.tabId)try{const t=typeof window<"u"?window.VildaPersistence:null;t&&typeof t.getTabId=="function"?e.tabId=t.getTabId():typeof window<"u"&&window.sessionStorage&&(e.tabId=window.sessionStorage.getItem("vildaTabIdV1")||"")}catch{}return k.postMessage(e),!0}catch(t){p("Nie uda\u0142o si\u0119 wys\u0142a\u0107 komunikatu BroadcastChannel terapii GH/IGF-1",t,{step:"8O-11b",context:n||"gh-therapy-broadcast-channel-post"})}return!1}function Te(){try{if(!k||typeof window>"u"||typeof window.addEventListener!="function")return!1;const e=function(){xe("gh-therapy-broadcast-channel-page-lifecycle")};return window.addEventListener("pagehide",e,{once:!0}),window.addEventListener("beforeunload",e,{once:!0}),!0}catch(e){p("Nie uda\u0142o si\u0119 podpi\u0105\u0107 lifecycle cleanup BroadcastChannel terapii GH/IGF-1",e,{step:"8O-11b",context:"gh-therapy-broadcast-channel-lifecycle-bind"})}return!1}Te();function $(e,n,t){const r=t||{};try{n.setAttribute("role","dialog"),n.setAttribute("aria-modal","true"),r.labelledBy&&r.labelledBy.id?n.setAttribute("aria-labelledby",r.labelledBy.id):r.label&&n.setAttribute("aria-label",r.label)}catch(o){p("Nie uda\u0142o si\u0119 ustawi\u0107 atrybut\xF3w a11y overlaya GH",o)}function i(o){o&&(o.key==="Escape"||o.keyCode===27)&&(typeof o.preventDefault=="function"&&o.preventDefault(),a())}function a(){try{document.removeEventListener("keydown",i,!0)}catch(o){p("Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1",o)}if(e&&e.parentNode&&e.parentNode.removeChild(e),typeof r.onClose=="function")try{r.onClose()}catch(o){p("Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1",o)}}try{document.addEventListener("keydown",i,!0)}catch(o){p("Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1",o)}try{e.addEventListener("click",function(o){o&&o.target===e&&a()}),n.addEventListener("click",function(o){o&&typeof o.stopPropagation=="function"&&o.stopPropagation()})}catch(o){p("Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1",o)}try{r.primaryBtn&&typeof r.primaryBtn.focus=="function"&&r.primaryBtn.focus()}catch(o){p("Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1",o)}return a}function B(e,n){const t=document.getElementById("ghInfoOverlay");t&&t.parentNode&&t.parentNode.removeChild(t);const r=document.createElement("div");r.id="ghInfoOverlay",r.style.position="fixed",r.style.top="0",r.style.left="0",r.style.width="100%",r.style.height="100%",r.style.background="rgba(0,0,0,0.5)",r.style.display="flex",r.style.alignItems="center",r.style.justifyContent="center",r.style.zIndex="10000";const i=document.createElement("div");i.style.background="#fff",i.style.color="#111",i.style.padding="1.5rem",i.style.borderRadius="12px",i.style.boxShadow="0 4px 12px rgba(0,0,0,0.25)",i.style.maxWidth="90%",i.style.width="360px",i.style.textAlign="center";const a=document.createElement("strong");a.id="ghInfoOverlayHeader",a.textContent=n||"Informacja",a.style.display="block",a.style.fontSize="1.1rem",a.style.marginBottom="0.6rem";const o=document.createElement("p");o.textContent=e==null?"":String(e),o.style.fontSize="1rem",o.style.margin="0 0 1rem",o.style.lineHeight="1.4";const d=document.createElement("button");d.type="button",d.textContent="OK",d.classList.add("btn-accent"),d.style.padding="0.5rem 1rem",d.style.borderRadius="8px",d.style.border="none",d.style.cursor="pointer",i.appendChild(a),i.appendChild(o),i.appendChild(d),r.appendChild(i),document.body.appendChild(r);const l=$(r,i,{labelledBy:a,primaryBtn:d});d.addEventListener("click",function(){l()})}function Ce(e){const n=document.getElementById("ghDeleteOverlay");n&&n.parentNode&&n.parentNode.removeChild(n);const t=document.createElement("div");t.id="ghDeleteOverlay",t.style.position="fixed",t.style.top="0",t.style.left="0",t.style.width="100%",t.style.height="100%",t.style.background="rgba(0,0,0,0.5)",t.style.display="flex",t.style.alignItems="center",t.style.justifyContent="center",t.style.zIndex="10000";const r=document.createElement("div");r.style.background=getComputedStyle(document.documentElement).getPropertyValue("--card")||"#fff";const i=getComputedStyle(document.documentElement).getPropertyValue("--text").trim()||"#111";r.style.color=i,r.style.padding="1.5rem",r.style.borderRadius="12px",r.style.boxShadow="0 4px 12px rgba(0,0,0,0.25)",r.style.maxWidth="90%",r.style.width="360px",r.style.textAlign="center";const a=document.createElement("strong");a.textContent="Czy na pewno usun\u0105\u0107 punkt?",a.style.display="block",a.style.fontSize="1.1rem",a.style.marginBottom="0.6rem",a.style.color=getComputedStyle(document.documentElement).getPropertyValue("--danger").trim()||"#c62828";const o=document.createElement("p");o.textContent="Usuni\u0119ty punkt zostanie trwale usuni\u0119ty z listy. Tego dzia\u0142ania nie mo\u017Cna cofn\u0105\u0107.",o.style.fontSize="1rem",o.style.margin="0 0 1.2rem",o.style.lineHeight="1.4";const d=document.createElement("div");d.style.display="flex",d.style.gap="0.5rem",d.style.justifyContent="center";const l=document.createElement("button");l.type="button",l.textContent="Anuluj",l.style.padding="0.5rem 1rem",l.style.borderRadius="8px",l.style.cursor="pointer";const s=getComputedStyle(document.documentElement).getPropertyValue("--card").trim()||"#fff";l.style.background=s,l.style.border="1px solid #ccc",l.style.color=i;let y=function(){t&&t.parentNode&&t.parentNode.removeChild(t)};l.addEventListener("click",()=>{y()});const g=document.createElement("button");g.type="button",g.textContent="Usu\u0144",g.style.padding="0.5rem 1rem",g.style.borderRadius="8px",g.style.border="none",g.style.cursor="pointer";const v=getComputedStyle(document.documentElement).getPropertyValue("--danger").trim()||"#c62828";g.style.background=v,g.style.color="#fff",g.addEventListener("click",()=>{try{re(e)}catch(h){p("Nie uda\u0142o si\u0119 usun\u0105\u0107 punktu terapii GH z overlaya potwierdzenia",h,{id:e})}y()}),d.appendChild(l),d.appendChild(g),a.id="ghDeleteOverlayHeader",r.appendChild(a),r.appendChild(o),r.appendChild(d),t.appendChild(r),document.body.appendChild(t),y=$(t,r,{labelledBy:a,primaryBtn:l})}function Fe(){const e=document.getElementById("ghEditOverlay");e&&e.parentNode&&e.parentNode.removeChild(e);const n=document.createElement("div");n.id="ghEditOverlay",n.style.position="fixed",n.style.top="0",n.style.left="0",n.style.width="100%",n.style.height="100%",n.style.background="rgba(0, 0, 0, 0.5)",n.style.display="flex",n.style.alignItems="center",n.style.justifyContent="center",n.style.zIndex="10000";const t=document.createElement("div");t.style.background="#fff",t.style.color="#111",t.style.padding="1.5rem",t.style.borderRadius="12px",t.style.boxShadow="0 4px 12px rgba(0,0,0,0.25)",t.style.maxWidth="90%",t.style.width="360px",t.style.textAlign="center";const r=document.createElement("strong");r.textContent="Edytujesz punkt leczenia",r.id="ghEditOverlayHeader",r.style.display="block",r.style.fontSize="1.1rem",r.style.marginBottom="0.6rem";const i=document.createElement("p");i.textContent="Dane z wybranego punktu zosta\u0142y wczytane do formularza. Wprowad\u017A potrzebne zmiany, a nast\u0119pnie zapisz je, klikaj\u0105c odpowiedni przycisk okre\u015Blaj\u0105cy rodzaj wizyty: W\u0142\u0105czenie, Kontynuacja lub Zako\u0144czenie.",i.style.fontSize="1rem",i.style.margin="0 0 1rem",i.style.lineHeight="1.4";const a=document.createElement("button");a.type="button",a.textContent="Rozumiem",a.classList.add("btn-accent"),a.style.padding="0.5rem 1rem",a.style.borderRadius="8px",a.style.border="none",a.style.cursor="pointer",t.appendChild(r),t.appendChild(i),t.appendChild(a),n.appendChild(t),document.body.appendChild(n);const o=$(n,t,{labelledBy:r,primaryBtn:a});a.addEventListener("click",()=>{o()})}function oe(e){const n={start:"btnGhStart",continue:"btnGhContinue",end:"btnGhEnd"};if(["btnGhStart","btnGhContinue","btnGhEnd"].forEach(t=>{const r=document.getElementById(t);r&&r.classList.remove("gh-selected")}),e&&n[e]){const t=document.getElementById(n[e]);t&&t.classList.add("gh-selected")}}function Be(){const e=document.getElementById("ghTherapyBtnBar");if(!e)return;let n=document.getElementById("ghEditNotice");n||(n=document.createElement("div"),n.id="ghEditNotice",n.style.textAlign="center",n.style.color="#c62828",n.style.marginBottom="0.5rem",n.style.fontSize="0.9rem",n.style.fontWeight="500",n.textContent="Edycja punktu: po wprowadzeniu zmian wybierz odpowiedni rodzaj wizyty (W\u0142\u0105czenie, Kontynuacja lub Zako\u0144czenie), aby zapisa\u0107 zmodyfikowany punkt.",e.parentNode.insertBefore(n,e))}function q(){const e=document.getElementById("ghEditNotice");e&&e.parentNode&&e.parentNode.removeChild(e),oe(null)}let x=null;/* P-GH-EDYCJA-LISTA (2026-10-06): edycja punktu GH dotyczy wylacznie punktu z biezacej listy pacjenta sesji karty, przy ktorym ja otwarto. Gdy punktu nie ma na liscie (inna lista, usuniecie) albo pacjent sesji karty jest inny niz przy otwarciu edycji (oba znaczniki niepuste), edycja konczy sie bez zmiany danych: Gek() zeruje tylko stan edycji i chowa formularz - nie dotyka listy, modulu, kanalu ani bazy (to nie jest reset Q()). Zapis edycji takiego punktu konczy sie komunikatem, bez zapisu. Odswiezenie strony u tego samego pacjenta (ta sama lista) zachowuje edycje. */let Gep=null;/* P-GH-EDYCJA-ODCISK (2026-10-07): odcisk edytowanego punktu z chwili otwarcia edycji (Gpfp: JSON z kluczami posortowanymi). Gdy znacznik pacjenta jest pusty przy otwarciu albo przy wczytaniu listy, P-GH-EDYCJA-LISTA nie moze porownac pacjentow; wtedy edycja trwa tylko, gdy punkt o tym id na biezacej liscie jest taki sam jak przy otwarciu. Oba znaczniki niepuste - regula jak dotad. Rejestr: docs/clinical/ALGORITHMS.md, P-GH-EDYCJA-ODCISK. */let Gefp=null;function Gpfp(t){try{return t&&typeof t=="object"?JSON.stringify(t,function(k,v){return v&&typeof v=="object"&&!Array.isArray(v)?Object.keys(v).sort().reduce(function(o,K){o[K]=v[K];return o},{}):v}):null}catch{return null}}/* P-GH-PUNKTY-API rata 2 (2026-10-07): regula punktu (rodzaj, wiek, wartosci, dawka z dawki podawanej, edycja w miejscu, zapis listy) pochodzi z VildaGhPunkty (vilda_gh_punkty.js); bez modulu, przy innej wersji API (np. plik rata 1 z pamieci przegladarki) albo przy module dawki bez funkcji preparat monitor nie zapisuje i prosi o odswiezenie strony (rata 3, D5: stary kod regul punktu usuniety). Kolejnosc, komunikaty, zapis i sygnaly bez zmian; sprawdzenie edycji spoza listy i zmiany pacjenta (P-GH-EDYCJA-LISTA, P-GH-EDYCJA-PACJENT) zostaje w monitorze i idzie pierwsze. Rejestr: docs/clinical/ALGORITHMS.md, P-GH-PUNKTY-API. *//* P-GH-DAWKA-BEZ-MODULU (D6, 2026-10-07): bez modulu dawki (VildaGhDawka z funkcja preparat) monitor nie zapisuje zadnego punktu i prosi o odswiezenie strony (Gpn) - dotad zapisywal Increlex z polowa dawki (bez x 2), a nowy punkt Ngenla z karty z dawka tygodniowa jako dobowa. Ostrzezenie o uszkodzonych wpisach nad tabela (Gpu) nie zapisuje i korzysta z bramki sprzed D6 (Gpb). Rejestr: docs/clinical/ALGORITHMS.md, P-GH-DAWKA-BEZ-MODULU. */function Gpb(){try{const A=window.VildaGhPunkty,E=window.VildaGhDawka;return A&&A.wersja===4&&!(E&&typeof E.preparat!="function")?A:null}catch{return null}}function Gpa(){try{const A=Gpb(),E=window.VildaGhDawka;return A&&E&&typeof E.preparat=="function"?A:null}catch{return null}}function Gpv(e,n){const t=document.getElementById(e);return t?t.value:n}function Gph(e,A){const n=A.polaZPodawanej({typ:e,lata:Gpv("ghEditAge"),miesiace:Gpv("ghEditAgeMonths"),masa:Gpv("ghEditWeight"),wzrost:Gpv("ghEditHeight"),wiekKostny:Gpv("ghEditBoneAge",""),podawana:Gpv("ghEditDose"),preparat:Gpv("ghEditDrug",null),program:Gpv("therProg",null),igf1:Gpv("ghEditIgf1"),dniIgf:Gpv("ghEditIgfDays")},"karta");if(!n.ok){B(n.komunikat);return}if(!A.zmienWMiejscu(window.ghTherapyPoints,x,n.pola).ok){/* P-GH-EDYCJA-LISTA */Gek();try{F()}catch(c){p("Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1",c)}B("Nie zapisano zmian: edytowany punkt nie nale\u017Cy do bie\u017C\u0105cej listy punkt\u00F3w. Otw\u00F3rz edycj\u0119 ponownie.");return}x=null;try{q()}catch(c){p("Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1",c)}Gsch(),L(),F(),J("gh-point-saved")}function Gpn(){B("Nie zapisano: aplikacja nie wczyta\u0142a si\u0119 w ca\u0142o\u015Bci. Od\u015Bwie\u017C stron\u0119 i spr\u00F3buj ponownie.")}/* P-GH-PUNKTY-USZKODZONE (rata 4, 2026-10-07): uszkodzony wpis listy punktow (nie obiekt: null, liczba, napis) nie niesie danych punktu. Tabela, licznik, wyniki monitorowania, lustro w karcie zaawansowanej i otwarcie edycji pomijaja go (Gpo, to samo kryterium co API); lista w oknie i w pamieci modulu zostaje bez zmian (zapis stanu DocPro odtwarza ja z okna). Nad tabela ostrzezenie (Gpu). Zapis z karty, edycja, punkt wsteczny i usuniecie sa wstrzymane z komunikatem (Gpg, Gpz); dane zmienia wylacznie klikniecie przycisku naprawy w komunikacie (Gpx): lista bez uszkodzonych wpisow, ta sama kolejnosc punktow. Kryterium i teksty: VildaGhPunkty.uszkodzone, bezUszkodzonych, komunikatyUszkodzonych. Rejestr: docs/clinical/ALGORITHMS.md, P-GH-PUNKTY-USZKODZONE. */function Gpo(){return Array.isArray(window.ghTherapyPoints)?window.ghTherapyPoints.filter(c=>Object(c)===c):[]}function Gpg(A){const n=A.uszkodzone(window.ghTherapyPoints).length;return n?(Gpz(A,n),!0):!1}function Gpz(A,n){const k=A.komunikatyUszkodzonych(n);B(k.tresc,k.naglowek);const o=document.getElementById("ghInfoOverlay"),l=o&&o.querySelector("button");if(!l)return;l.textContent="Anuluj",l.classList.remove("btn-accent");const g=document.createElement("button");g.type="button",g.id="ghDamagedRemoveBtn",g.className="gh-uszkodzone-napraw",g.textContent=k.przycisk,l.parentNode.appendChild(g),g.addEventListener("click",()=>{l.click();try{Gpx()}catch(c){p("Nie uda\u0142o si\u0119 usun\u0105\u0107 uszkodzonych wpis\u00F3w listy punkt\u00F3w GH",c)}})}function Gpx(){const A=Gpa();if(!A){Gpn();return}try{D()}catch(c){p("Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1",c)}window.ghTherapyPoints=A.bezUszkodzonych(window.ghTherapyPoints),L(),F(),J("gh-damaged-entries-removed")}function Gpu(t){const n=Array.isArray(window.ghTherapyPoints)?window.ghTherapyPoints.length-Gpo().length:0,A=n?Gpb():null;let e=document.getElementById("ghTherapyDamagedNote");if(!A){e&&e.parentNode&&e.parentNode.removeChild(e);return}const w=t.parentNode&&t.parentNode.parentNode;if(!e){if(!w||!w.parentNode)return;e=document.createElement("div"),e.id="ghTherapyDamagedNote",e.className="gh-uszkodzone-ostrzezenie",e.setAttribute("role","status"),w.parentNode.insertBefore(e,w)}e.textContent="\u26A0 "+A.komunikatyUszkodzonych(n).ostrzezenie}function Gpid(){try{return window.sessionStorage&&window.sessionStorage.getItem("vildaCurrentPatientId")||window._vildaCurrentPatientId||null}catch{return window._vildaCurrentPatientId||null}}function Gea(){if(x==null)return!0;const e=Array.isArray(window.ghTherapyPoints)?window.ghTherapyPoints:[];if(!e.some(t=>t&&String(t.id)===String(x)))return!1;const n=Gpid();if(Gep&&n)return String(Gep)===String(n);/* P-GH-EDYCJA-ODCISK */if(Gefp==null)return!0;const Gpt=e.find(t=>t&&String(t.id)===String(x));return Gpfp(Gpt)===Gefp}function Gsch(){try{const e=document.getElementById("ghTherapyEditContainer");e&&(e.style.display="none")}catch(e){p("Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1",e)}}function Gek(){x=null,Gep=null,Gefp=null;try{q()}catch(e){p("Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1",e)}Gsch();try{const e=document.getElementById("ghEditOverlay");if(e){const n=e.querySelector("button");n&&n.click(),e.parentNode&&e.parentNode.removeChild(e)}}catch(e){p("Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1",e)}}function Me(e){e&&[".adv-age-years",".adv-age-months"].forEach(function(n){var t=e.querySelector(n);t&&(t.disabled=!0,t.setAttribute("title","Wiek punktu terapii \u2014 edytuj w module \u201EMonitorowanie leczenia hormonem wzrostu\u201D"))})}function D(){try{window.ghTherapyPoints=be(),Array.isArray(window.ghTherapyPoints)||(window.ghTherapyPoints=[])}catch{window.ghTherapyPoints=[]}/* P-GH-EDYCJA-LISTA */try{Gea()||Gek()}catch(e){p("Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1",e)}/* P-WERDYKT rata 7: konsumenci kontekstu (karta porownania) odswiezaja sie po wczytaniu punktow */try{document.dispatchEvent(new CustomEvent("vilda:therapy-points-changed",{detail:{source:"gh"}}))}catch{}}function L(){/* P-GH-PUNKTY-API rata 3 (D5): zapis listy wylacznie przez VildaGhPunkty.zapisz (pamiec modulu GH_THERAPY_POINTS, bez kopii w IndexedDB ghTherapyDB - P-GH-DOCPRO); bez modulu wolajacy odmawia wczesniej (Gpn) */const Gpk=Gpa();Gpk&&Gpk.zapisz(window.ghTherapyPoints,{nadaj:c=>Y(c,"saveTherapyPoints:update"),blad:c=>p("Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1",c)})}function J(e){try{window.VildaSaveStatusIndicator&&typeof window.VildaSaveStatusIndicator.notifyExternalChange=="function"&&window.VildaSaveStatusIndicator.notifyExternalChange(e)}catch(n){p("Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1",n)}}function re(e){if(Array.isArray(window.ghTherapyPoints)){/* P-GH-PUNKTY-API rata 3 (D5) */const Gpk=Gpa();if(!Gpk){Gpn();return}/* P-GH-PUNKTY-USZKODZONE */if(Gpg(Gpk))return;window.ghTherapyPoints=window.ghTherapyPoints.filter(n=>String(n.id)!==String(e)),L(),F(),J("gh-point-deleted");/* P-GH-EDYCJA-LISTA */try{Gea()||Gek()}catch(n){p("Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1",n)}try{q()}catch(n){p("Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1",n)}}}function O(e){if(!Array.isArray(window.ghTherapyPoints))return;const n=Gpo().find(t=>String(t.id)===String(e));if(n){x=e,Gep=Gpid(),Gefp=Gpfp(n);try{const t=document.getElementById("toggleIgfTests"),r=document.getElementById("ghIgfTherapyCard");t&&(!r||r.style.display==="none")&&t.click()}catch(t){p("Nie uda\u0142o si\u0119 wykona\u0107 pomocniczej operacji monitora GH",t)}try{const t=document.getElementById("ghTherapyEditContainer");t&&(t.style.display="");const r=document.getElementById("ghEditAge");r&&(r.value=n.ageYears!=null?n.ageYears:"");const i=document.getElementById("ghEditAgeMonths");i&&(i.value=n.ageMonths!=null?n.ageMonths:"");const a=document.getElementById("ghEditWeight");a&&(a.value=n.weight!=null?n.weight:"");const o=document.getElementById("ghEditHeight");o&&(o.value=n.height!=null?n.height:"");const d=document.getElementById("ghEditBoneAge");d&&(d.value=n.boneAge!=null?n.boneAge:"");const l=document.getElementById("ghEditDose");l&&(l.value=Gma(n),l.dataset.schemat="");{const Gq=document.getElementById("ghEditDoseInfo");Gq&&delete Gq.dataset.komunikat}const s=document.getElementById("ghEditDrug");if(s){for(;s.firstChild;)s.removeChild(s.firstChild);let u=[];n.program&&R[n.program]?u=R[n.program]:u=M.concat(V),u.forEach(c=>{const f=document.createElement("option");f.value=c,f.textContent=c,s.appendChild(f)}),n.drug&&(s.value=n.drug)}try{const u=document.getElementById("ghEditIgf1");u&&(u.value=n.igf1!=null&&isFinite(n.igf1)?n.igf1:"");const c=document.getElementById("ghEditIgfDays");c&&(c.value=n.igf1DaysSinceDose!=null&&isFinite(n.igf1DaysSinceDose)?n.igf1DaysSinceDose:"")}catch(u){p("Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1",u)}try{typeof window.ghEditDoseLabelUpdate=="function"&&window.ghEditDoseLabelUpdate()}catch{}const y=document.getElementById("therProg");y&&n.program&&(y.value=n.program,y.disabled=!0);/* P-GH-EDYCJA-KARTA (2026-12-01): otwarcie edycji punktu wpisuje do karty terapii tylko program punktu (zapis edycji Gph bierze go z #therProg, P-GH-PROGRAM-EDYCJA). Dotad O() wpisywalo tez lek, dawke na kg i dawke podawana punktu (kotwica "podawana" jak wpis lekarza), a nic ich nie przywracalo po koncu edycji: nastepny punkt z karty ("Kontynuacja leczenia"), obliczenie w wizycie i wizyta kontrolna braly lek i dawke edytowanego punktu. Edycja nie zmienia danych, ktorych lekarz nie dotknal. Rejestr: docs/clinical/ALGORITHMS.md, P-GH-EDYCJA-KARTA. */}catch(t){p("Nie uda\u0142o si\u0119 zaktualizowa\u0107 widoczno\u015Bci powiadomienia edycji GH",t)}F();try{Fe()}catch(t){p("Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1",t)}try{oe(n.type),Be()}catch(t){p("Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1",t)}}}function ke(e){switch(e){case"start":return"W";case"continue":return"K";case"end":return"Z";default:return e}}function T(e,n){return e==null||isNaN(e)?"\u2014":Number(e).toFixed(n).replace(".",",")}/* P-SDS-2 (decyzja 4): SDS zawsze 2 miejsca, znak, przecinek — przez silnik. */function Sd(e){const Ts=typeof window<"u"?window.VildaSdsWzrostu:null;if(Ts&&typeof Ts.fmtSds=="function")return Ts.fmtSds(e);if(e==null||isNaN(e))return"\u2014";const v=Math.round(e*100)/100,a=Math.abs(v).toFixed(2).replace(".",",");return v===0?a:(v<0?"\u2212":"+")+a}function De(){try{const e=typeof window<"u"&&window.VildaPersistence&&typeof window.VildaPersistence.readSharedPersist=="function"?window.VildaPersistence:null;return e?e.readSharedPersist({ensurePersist:!1}):null}catch{return null}}/* P-GH-DAWKA-PODAWANA (2026-10-05): edycja punktu i punkt wsteczny przyjmuja dawke podawana (mg/dobe; Ngenla mg/tydzien), a dawka na kg = podawana / masa ciala, wiec zmiana masy nie zmienia dawki podawanej. Punkt historyczny zapisujemy tak, jak wpisano (bez zaokraglania), z ostrzezeniem, gdy wartosc nie pasuje do kroku wstrzykiwacza. Nowy punkt z karty bierze dawke z wyniku karty (po zaokragleniu do kroku). Stare punkty: dawka podawana z doseAbs (Ngenla x 7), bez przepisywania zapisu. Teksty: vilda_gh_dawka.js. Rejestr: docs/clinical/ALGORITHMS.md, P-GH-DAWKA-PODAWANA. */function Gmdw(){return typeof window<"u"&&window.VildaGhDawka?window.VildaGhDawka:null}/* P-GH-INCRELEX-PODANIE (2026-10-05): Increlex - edycja i punkt wsteczny przyjmuja dawke NA PODANIE (2x na dobe); zapis punktu bez zmian formatu: dose = mg/kg/d (2 x podanie / masa), doseAbs = mg/d (2 x podanie). Tabela: 2 x podanie i mg/kg na podanie. Rejestr: docs/clinical/ALGORITHMS.md, P-GH-INCRELEX-PODANIE. */function Gmpod(d){const E=Gmdw(),P=E&&d?E.preparat(d):null;return!!(P&&P.schemat==="naPodanie")}function Gma(n){if(!n)return"";const W=!!(n.doseUnit&&/tydz/i.test(n.doseUnit)),a=n.doseAbs!=null&&isFinite(n.doseAbs)?parseFloat(n.doseAbs):G(n.dose,n.weight,n.doseUnit);return a==null||!isFinite(a)?"":String(Number((W?a*7:Gmpod(n.drug)?a/2:a).toFixed(3)))}function Gmi(x){const el=document.getElementById(x+"DoseInfo");if(!el)return;const E=Gmdw(),dr=(document.getElementById(x+"Drug")||{}).value||"",v=parseFloat((document.getElementById(x+"Dose")||{}).value),w=parseFloat((document.getElementById(x+"Weight")||{}).value);if(el.dataset.komunikat){el.textContent=el.dataset.komunikat,el.classList.add("gh-dawka-info--uwaga");return}if(!E||!(v>0)){el.textContent="",el.classList.remove("gh-dawka-info--uwaga");return}const o=E.opisPola(dr,v,w,/^Ngenla/.test(dr)?"tygodniowy":"dobowy");el.textContent=o.ostrzezenie?o.naKg+" \u2014 "+o.ostrzezenie:o.naKg,el.classList.toggle("gh-dawka-info--uwaga",!!o.ostrzezenie)}function Gmwpis(x){const el=document.getElementById(x+"DoseInfo");el&&delete el.dataset.komunikat,Gmi(x)}function Gmsch(S){const f=document.getElementById("ghEditDose"),el=document.getElementById("ghEditDoseInfo");if(!f)return;const N={t:"tygodniowy",p:"naPodanie",d:"dobowy"},P=f.dataset.schemat||"";if(P&&P!==S){const E=Gmdw(),v=parseFloat(f.value);f.value="",el&&E&&(el.dataset.komunikat=E.komunikatZmianySchematu(N[P]||"dobowy",N[S]||"dobowy",v))}f.dataset.schemat=S,Gmi("ghEdit")}function Gmcalc(u){const E=Gmdw(),c=typeof window<"u"?window.ghTherapyCalc:null;if(!E||!E.preparat(u.drug))return!1;const W=/tydz/.test(u.doseUnit);return c&&c.drug===u.drug&&isFinite(c.perDayMg)&&c.perDayMg>0&&isFinite(c.weight)&&Math.abs(c.weight-u.weight)<1e-9?(u.dose=(W?c.perWeekMg:c.perDayMg)/u.weight,u.doseAbs=c.perDayMg,!0):W||Gmpod(u.drug)?(u.doseAbs=G(u.dose,u.weight,u.doseUnit),!0):!1}function Gmtyg(dr,s,l){const E=Gmdw();if(!E)return`${T(s,ie(dr))} mg/tydz
-${l} mg/kg/tydz`;const n=E.preparat(dr)?E.podzial(dr,s).wstrzykniec:0;return`${E.fmt(s)} mg/tydz`+(n>1?` \xB7 ${E.wstrzykniecia(n)}`:"")+`
-${l} mg/kg/tydz`}function Ge(e){if(!e||e.dose==null||e.weight==null)return"\u2014";let n;const t=parseFloat(e.dose);if(!isFinite(t))return"\u2014";const r=!!(e.doseUnit&&e.doseUnit.toLowerCase().includes("tydz"));n=t;const i=parseFloat(e.weight);if(!isFinite(i))return"\u2014";let a;e&&e.doseAbs!=null&&isFinite(e.doseAbs)?a=parseFloat(e.doseAbs):a=n*i;const o=ie(e.drug),d=T(a,o),l=T(n,3);if(r){const s=e.doseAbs!=null&&isFinite(e.doseAbs)?parseFloat(e.doseAbs)*7:t*i;return Gmtyg(e.drug,s,l)}if(Gmpod(e.drug)){const E=Gmdw();return`2 \xD7 ${E.fmt(a/2)} mg
-${T(n/2,3)} mg/kg na podanie`}return`${d} mg/d
-${l} mg/kg/d`}function G(e,n,t){const r=parseFloat(e),i=parseFloat(n);if(!isFinite(r)||!isFinite(i))return;let a=r;t&&String(t).toLowerCase().includes("tydz")&&(a=r/7);const o=a*i;return isFinite(o)?o:void 0}function ie(e){switch(String(e??"").trim()){case"Omnitrope 10 mg":return 1;case"Genotropin 12 mg":case"Omnitrope 5 mg":case"Genotropin 5,3 mg":return 2;default:return 3}}function Je(e,n){const t=Math.floor(e||0);let r;if(typeof n=="number"&&!isNaN(n))r=Math.round(n);else{const i=(e||0)-t;r=Math.round(i*12)}return`${t}\xA0l. i ${r}\xA0m.`}function Ae(e){const n=e?parseFloat(e.igf1):NaN;if(e==null||e.igf1==null||!isFinite(n))return null;const t=!!(e.doseUnit&&String(e.doseUnit).toLowerCase().includes("tydz"));let r=null;e.igf1DaysSinceDose!=null&&isFinite(parseFloat(e.igf1DaysSinceDose))&&(r=Math.round(parseFloat(e.igf1DaysSinceDose)));let i=T(n,1);r!=null&&(i+=` (d${r})`);let a=!1;return t&&(a=r==null||r<3||r>5),{text:i,warn:a,weekly:t}}/* P-GH-WZNOWIENIE, czesc 2 (decyzje wlasciciela 2026-11-20, W2 i W4; opis: docs/clinical/ALGORITHMS.md, latka:
-   docs/ZRODLA_ARTEFAKTOW.md). Leczenie GH wznowione po Zakonczeniu w monitorze DocPro. Kursy z JEDNEGO zrodla —
-   VildaTrajectoryAnalysis.ghKursy (vilda_trajectory_analysis.js, ladowany na docpro.html): punkty wg wieku, przy
-   rownym wieku Kontynuacja -> Zakonczenie -> Wlaczenie, kurs zamyka Zakonczenie. Tabela punktow wg tej kolejnosci
-   (dotad wg rodzaju, potem wieku) z wierszem „Kurs k — …” przed kazdym kursem od drugiego; zmiana preparatu tylko
-   w obrebie kursu; program (wiersz i blokada #therProg) z Wlaczenia biezacego kursu (przy edycji — kursu edytowanego
-   punktu) [od P-GH-PROGRAM-BIEZACY (2026-11-23): wiersz i #therProg poza edycja — program biezacy biezacego kursu,
-   jak Karta; przy edycji bez zmian] [od P-GH-PROGRAM-EDYCJA (2026-11-23): przy edycji — program edytowanego punktu,
-   bez niego program biezacy jego kursu z chwili punktu; Wlaczenie kursu edytowanego punktu tylko jako zapas].
-   Metryki (hSDS, tempo, hSDS−mpSDS, „od wlaczenia” i „vs poprzednia”) liczone osobno w kazdym kursie: baza =
-   Wlaczenie kursu (albo jego pierwszy punkt), para nie laczy punktow z roznych kursow. Ocena B.64 tylko z wierszy
-   biezacego kursu (przerwa Zakonczenie -> Wlaczenie nie jest „tempem w trakcie leczenia”). Odcinki lekow dzieli kurs
-   (gh_therapy_segments.js). Jeden kurs albo brak modulu kursow — metryki, B.64 i odcinki liczone dokladnie jak dotad;
-   bez modulu kursow tabela jak dotad (wg rodzaju), a zapis punktu odmawia (VildaGhPunkty prosi o odswiezenie strony). */
-const GH_PODPOWIEDZ_BEZ_STARTU = "Brak punktu włączenia leczenia. Dodaj go (także wstecznie), aby trend i zmiany liczyły się od startu. Punkty można dodawać w dowolnej kolejności.";
-const GH_PODPOWIEDZ_WZNOWIENIE = "Aby wznowić leczenie, dodaj „Włączenie leczenia”.";
-/** Kursy GH listy i wiersze tabeli w kolejnosci kursow; null bez modulu kursow. Wpis spoza kursow (wiek 0, inny
-    rodzaj) idzie w miejsce wg wieku i nalezy do kursu poprzedniego wiersza (przed pierwszym kursem — do kursu 1). */
-function ghKursyMonitora(lista) {
-  try {
-    const G = typeof window < "u" ? window.VildaTrajectoryAnalysis : null;
-    if (!G || typeof G.ghKursy != "function") return null;
-    const punkty = Array.isArray(lista) ? lista : [];
-    const kursy = G.ghKursy(punkty);
-    if (!Array.isArray(kursy)) return null;
-    const kursPunktu = new Map();
-    kursy.forEach((k) => k.punkty.forEach((pk) => kursPunktu.set(pk, k)));
-    const wiek = (pk) => (pk.ageYears || 0) * 12 + (pk.ageMonths || 0);
-    const poza = punkty.map((pk, j) => ({ pk, j, m: wiek(pk) })).filter((q) => !kursPunktu.has(q.pk)).sort((q, r) => q.m - r.m || q.j - r.j);
-    const wiersze = [];
-    let z = 0, biezacy = kursy[0] || null;
-    kursy.forEach((k) => k.punkty.forEach((pk) => {
-      for (; z < poza.length && poza[z].m < wiek(pk); z++) wiersze.push({ p: poza[z].pk, kurs: biezacy });
-      biezacy = k;
-      wiersze.push({ p: pk, kurs: k });
-    }));
-    for (; z < poza.length; z++) wiersze.push({ p: poza[z].pk, kurs: biezacy });
-    const wgPunktu = new Map();
-    let poprzedni = null;
-    wiersze.forEach((wr) => {
-      wr.nowyKurs = !!wr.kurs && wr.kurs !== poprzedni && wr.kurs.numer > 1;
-      wr.kurs && (poprzedni = wr.kurs);
-      wgPunktu.has(wr.p) || wgPunktu.set(wr.p, wr);
-    });
-    return { kursy, wiersze, wgPunktu, wiele: kursy.length > 1, biezacy: kursy.length ? kursy[kursy.length - 1] : null };
-  } catch (e) {
-    p("Zignorowany błąd pomocniczy w monitorze terapii GH/IGF-1", e);
+(function () {
+  function ghMonitorSetTrustedHtml(element, markup, context) {
+    if (!element) return false;
+    const html = markup == null ? '' : String(markup);
+    try {
+      if (typeof window !== 'undefined' && window.VildaHtml && typeof window.VildaHtml.setTrustedHtml === 'function') {
+        return window.VildaHtml.setTrustedHtml(element, html, { context: context || 'gh-therapy-monitor' });
+      }
+      element.textContent = html;
+      return true;
+    } catch (error) {
+      logGhMonitorWarn('Nie udało się ustawić kontrolowanego HTML.', error, { context: context || 'gh-monitor:html' });
+      return false;
+    }
+  }
+  function ghMonitorClearHtml(element) {
+    if (!element) return false;
+    try {
+      if (typeof window !== 'undefined' && window.VildaHtml && typeof window.VildaHtml.clearHtml === 'function') return window.VildaHtml.clearHtml(element);
+      element.textContent = '';
+      return true;
+    } catch (error) {
+      logGhMonitorWarn('Nie udało się wyczyścić elementu.', error, { context: 'gh-monitor:html' });
+      return false;
+    }
+  }
+  function logGhMonitorError(message, error, meta) {
+    try {
+      const logger = window.VildaLogger || window.vildaLogger || null;
+      if (logger && typeof logger.error === 'function') {
+        logger.error('gh-therapy-monitor', message || 'Błąd monitora terapii GH/IGF-1', error || null, meta || null);
+      }
+    } catch (loggingError) {
+      if (typeof window !== 'undefined' && window.__VILDA_DEBUG && window.console && typeof window.console.warn === 'function') {
+        window.console.warn('[VildaLogger][gh-therapy-monitor] Nie udało się zapisać logu diagnostycznego', loggingError);
+      }
+    }
+  }
+  function logGhMonitorWarn(message, error, meta) {
+    try {
+      const logger = window.VildaLogger || window.vildaLogger || null;
+      if (logger && typeof logger.warn === 'function') {
+        logger.warn('gh-therapy-monitor', message || 'Ostrzeżenie monitora terapii GH/IGF-1', error || null, meta || null);
+      }
+    } catch (loggingError) {
+      if (typeof window !== 'undefined' && window.__VILDA_DEBUG && window.console && typeof window.console.warn === 'function') {
+        window.console.warn('[VildaLogger][gh-therapy-monitor] Nie udało się zapisać logu diagnostycznego', loggingError);
+      }
+    }
+  }
+  const GH_DRUGS_EDIT = [
+      'Omnitrope 5 mg',
+      'Omnitrope 10 mg',
+      'Genotropin 5,3 mg',
+      'Genotropin 12 mg',
+      'Ngenla 24 mg',
+      'Ngenla 60 mg',
+    ],
+    IGF_DRUGS_EDIT = ['Increlex 40 mg'],
+    DRUGS_BY_PROGRAM_EDIT = {
+      SNP: GH_DRUGS_EDIT,
+      PNN: GH_DRUGS_EDIT,
+      SGA: GH_DRUGS_EDIT,
+      ZT: GH_DRUGS_EDIT,
+      PWS: GH_DRUGS_EDIT,
+      'IGF-1': IGF_DRUGS_EDIT,
+    },
+    GH_DB_NAME = 'ghTherapyDB',
+    GH_STORE_NAME = 'ghTherapyPoints';
+  function getGhPersistenceAdapter(){
+    try {
+      if (typeof window !== 'undefined' && window.VildaPersistence) return window.VildaPersistence;
+    } catch (error) { logGhMonitorWarn('Zignorowany błąd pomocniczy w monitorze terapii GH/IGF-1', error); }
     return null;
   }
-}
-/** Wiek punktu jako „10 l. 0 mies.” (pelne miesiace). */
-function ghWiekKursuTekst(pk) {
-  const m = Math.round(((pk && pk.ageYears) || 0) * 12 + ((pk && pk.ageMonths) || 0));
-  return Math.floor(m / 12) + " l. " + (m % 12) + " mies.";
-}
-/** Tekst wiersza-separatora kursu k >= 2. */
-function ghOpisKursu(k) {
-  return k.wlaczenie
-    ? "Kurs " + k.numer + " — wznowienie w wieku " + ghWiekKursuTekst(k.wlaczenie)
-    : "Kurs " + k.numer + " — bez Włączenia (pierwszy punkt w wieku " + ghWiekKursuTekst(k.punkty[0]) + ")";
-}
-function ghWierszKursu(tbody, kolumny, tekst) {
-  const tr = document.createElement("tr");
-  tr.classList.add("gh-kurs-row");
-  const td = document.createElement("td");
-  td.colSpan = kolumny;
-  td.textContent = tekst;
-  tr.appendChild(td);
-  tbody.appendChild(tr);
-}
-/** Tabela punktow: separator przed pierwszym wierszem kursu k >= 2; true — separator dodany (zmiana preparatu nie
+  function readGhTherapyPointsFromStorage(){
+    try {
+      const persistence = getGhPersistenceAdapter();
+      if (persistence && typeof persistence.readModuleJSON === 'function') {
+        const value = persistence.readModuleJSON('GH_THERAPY_POINTS', []);
+        return Array.isArray(value) ? value : [];
+      }
+    } catch (error) { logGhMonitorWarn('Zignorowany błąd pomocniczy w monitorze terapii GH/IGF-1', error); }
+    return [];
+  }
+  function clearGhTherapyPointsStorage(){
+    try {
+      const persistence = getGhPersistenceAdapter();
+      if (persistence && typeof persistence.removeModuleKey === 'function') {
+        return persistence.removeModuleKey('GH_THERAPY_POINTS');
+      }
+    } catch (error) { logGhMonitorWarn('Zignorowany błąd pomocniczy w monitorze terapii GH/IGF-1', error); }
+    return false;
+  }
+  function openTherapyDB(){
+    return new Promise((resolve, reject) => {
+      try {
+        if (typeof indexedDB === 'undefined') {
+          return reject(new Error('IndexedDB not available'));
+        }
+        const req = indexedDB.open(GH_DB_NAME, 1);
+        req.onupgradeneeded = function(ev){
+          const db = ev.target.result;
+          // Utwórz sklep, jeśli nie istnieje
+          if (!db.objectStoreNames.contains(GH_STORE_NAME)) {
+            db.createObjectStore(GH_STORE_NAME, { keyPath: 'id' });
+          }
+        };
+        req.onsuccess = function(ev){
+          const db = ev.target.result;
+          attachTherapyDBVersionChangeHandler(db, 'openTherapyDB');
+          resolve(db);
+        };
+        req.onerror = function(ev){
+          reject(ev.target.error);
+        };
+      } catch(error) {
+        reject(error);
+      }
+    });
+  }
+  function attachTherapyDBVersionChangeHandler(db, contextLabel){
+    try {
+      if (!db) return db;
+      db.onversionchange = function(){
+        closeTherapyDBConnection(db, (contextLabel || 'openTherapyDB') + ':onversionchange');
+      };
+    } catch (error) {
+      logGhMonitorWarn('Nie udało się podłączyć obsługi onversionchange IndexedDB terapii GH/IGF-1', error, { step: '8O-11a-c', context: contextLabel || 'gh-therapy-indexeddb-onversionchange' });
+    }
+    return db;
+  }
+  function closeTherapyDBConnection(db, contextLabel){
+    try {
+      if (db && typeof db.close === 'function') db.close();
+    } catch (error) {
+      logGhMonitorWarn('Nie udało się zamknąć połączenia IndexedDB terapii GH/IGF-1', error, { step: '8O-11a-c', context: contextLabel || 'gh-therapy-indexeddb-close' });
+    }
+  }
+  async function saveTherapyPointsToDB(pts){
+    let db = null;
+    try {
+      db = await openTherapyDB();
+      const tx = db.transaction(GH_STORE_NAME, 'readwrite');
+      const store = tx.objectStore(GH_STORE_NAME);
+      // Wyczyść istniejące dane
+      await new Promise((res, rej) => {
+        const clearReq = store.clear();
+        clearReq.onsuccess = () => res();
+        clearReq.onerror = () => rej(clearReq.error);
+      });
+      if (Array.isArray(pts)) {
+        for (const pt of pts) {
+          // Używamy put, aby zastąpić istniejące rekordy o tym samym id
+          await new Promise((res, rej) => {
+            const putReq = store.put(pt);
+            putReq.onsuccess = () => res();
+            putReq.onerror = () => rej(putReq.error);
+          });
+        }
+      }
+      // Zakończ transakcję
+      await new Promise((res, rej) => {
+        tx.oncomplete = () => res();
+        tx.onerror = () => rej(tx.error);
+        tx.onabort = () => rej(tx.error || new Error('IndexedDB transaction aborted'));
+      });
+    } catch(error) {
+      logGhMonitorWarn('Nie udało się zsynchronizować punktów terapii GH z IndexedDB', error);
+    } finally {
+      closeTherapyDBConnection(db, 'saveTherapyPointsToDB');
+    }
+  }
+  function usunDawnaBazeGh(e) {
+    try {
+      if (typeof indexedDB === 'undefined' || !indexedDB || typeof indexedDB.deleteDatabase !== 'function') {
+        return false;
+      }
+      const n = indexedDB.deleteDatabase(GH_DB_NAME);
+      if (n) {
+        n.onerror = function () {
+          logGhMonitorWarn(
+            'Nie uda\u0142o si\u0119 usun\u0105\u0107 dawnej kopii punkt\xF3w terapii GH z IndexedDB',
+            n.error,
+            {
+              context: e || 'gh-therapy-indexeddb-delete',
+            },
+          );
+        };
+      }
+      return true;
+    } catch (error) {
+      logGhMonitorWarn(
+        'Nie uda\u0142o si\u0119 usun\u0105\u0107 dawnej kopii punkt\xF3w terapii GH z IndexedDB',
+        error,
+        {
+          context: e || 'gh-therapy-indexeddb-delete',
+        },
+      );
+      return false;
+    }
+  }
+  const ghTherapyBroadcastChannel = (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel('gh-therapy-sync') : null;
+  let ghTherapyBroadcastChannelClosed = false;
+  function isGHTherapyBroadcastChannelOpen(){
+    return !!(ghTherapyBroadcastChannel && ghTherapyBroadcastChannelClosed !== true);
+  }
+  function closeGHTherapyBroadcastChannel(contextLabel){
+    if (!ghTherapyBroadcastChannel || ghTherapyBroadcastChannelClosed) return false;
+    ghTherapyBroadcastChannelClosed = true;
+    try {
+      if (typeof ghTherapyBroadcastChannel.close === 'function') ghTherapyBroadcastChannel.close();
+      return true;
+    } catch (error) {
+      logGhMonitorWarn('Nie udało się zamknąć BroadcastChannel terapii GH/IGF-1', error, { step: '8O-11b', context: contextLabel || 'gh-therapy-broadcast-channel-close' });
+    }
+    return false;
+  }
+  function postGHTherapyBroadcastMessage(message, contextLabel) {
+    if (!isGHTherapyBroadcastChannelOpen() || typeof ghTherapyBroadcastChannel.postMessage !== 'function') {
+      return false;
+    }
+    try {
+      if (message && typeof message === 'object' && !message.tabId) {
+        try {
+          const t = typeof window !== 'undefined' ? window.VildaPersistence : null;
+          if (t && typeof t.getTabId === 'function') {
+            message.tabId = t.getTabId();
+          } else {
+            if (typeof window !== 'undefined' && window.sessionStorage) {
+              message.tabId = window.sessionStorage.getItem('vildaTabIdV1') || '';
+            }
+          }
+        } catch {}
+      }
+      ghTherapyBroadcastChannel.postMessage(message);
+      return true;
+    } catch (error) {
+      logGhMonitorWarn('Nie uda\u0142o si\u0119 wys\u0142a\u0107 komunikatu BroadcastChannel terapii GH/IGF-1', error, {
+        step: '8O-11b',
+        context: contextLabel || 'gh-therapy-broadcast-channel-post',
+      });
+    }
+    return false;
+  }
+  function registerGHTherapyBroadcastChannelLifecycleCleanup(){
+    try {
+      if (!ghTherapyBroadcastChannel || typeof window === 'undefined' || typeof window.addEventListener !== 'function') return false;
+      const cleanup = function(){ closeGHTherapyBroadcastChannel('gh-therapy-broadcast-channel-page-lifecycle'); };
+      window.addEventListener('pagehide', cleanup, { once: true });
+      window.addEventListener('beforeunload', cleanup, { once: true });
+      return true;
+    } catch (error) {
+      logGhMonitorWarn('Nie udało się podpiąć lifecycle cleanup BroadcastChannel terapii GH/IGF-1', error, { step: '8O-11b', context: 'gh-therapy-broadcast-channel-lifecycle-bind' });
+    }
+    return false;
+  }
+  registerGHTherapyBroadcastChannelLifecycleCleanup();
+  function attachOverlayA11y(overlay, modal, opts){
+    const o = opts || {};
+    try {
+      modal.setAttribute('role', 'dialog');
+      modal.setAttribute('aria-modal', 'true');
+      if (o.labelledBy && o.labelledBy.id) {
+        modal.setAttribute('aria-labelledby', o.labelledBy.id);
+      } else if (o.label) {
+        modal.setAttribute('aria-label', o.label);
+      }
+    } catch (error) { logGhMonitorWarn('Nie udało się ustawić atrybutów a11y overlaya GH', error); }
+    function onKey(ev){
+      if (ev && (ev.key === 'Escape' || ev.keyCode === 27)) {
+        if (typeof ev.preventDefault === 'function') ev.preventDefault();
+        close();
+      }
+    }
+    function close(){
+      try { document.removeEventListener('keydown', onKey, true); } catch (error) { logGhMonitorWarn('Zignorowany błąd pomocniczy w monitorze terapii GH/IGF-1', error); }
+      if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
+      if (typeof o.onClose === 'function') { try { o.onClose(); } catch (error) { logGhMonitorWarn('Zignorowany błąd pomocniczy w monitorze terapii GH/IGF-1', error); } }
+    }
+    try { document.addEventListener('keydown', onKey, true); } catch (error) { logGhMonitorWarn('Zignorowany błąd pomocniczy w monitorze terapii GH/IGF-1', error); }
+    try {
+      overlay.addEventListener('click', function(ev){ if (ev && ev.target === overlay) close(); });
+      modal.addEventListener('click', function(ev){ if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation(); });
+    } catch (error) { logGhMonitorWarn('Zignorowany błąd pomocniczy w monitorze terapii GH/IGF-1', error); }
+    try { if (o.primaryBtn && typeof o.primaryBtn.focus === 'function') o.primaryBtn.focus(); } catch (error) { logGhMonitorWarn('Zignorowany błąd pomocniczy w monitorze terapii GH/IGF-1', error); }
+    return close;
+  }
+  function showInfoOverlay(message, header){
+    const existing = document.getElementById('ghInfoOverlay');
+    if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+    const overlay = document.createElement('div');
+    overlay.id = 'ghInfoOverlay';
+    overlay.style.position = 'fixed';
+    overlay.style.top = '0';
+    overlay.style.left = '0';
+    overlay.style.width = '100%';
+    overlay.style.height = '100%';
+    overlay.style.background = 'rgba(0,0,0,0.5)';
+    overlay.style.display = 'flex';
+    overlay.style.alignItems = 'center';
+    overlay.style.justifyContent = 'center';
+    overlay.style.zIndex = '10000';
+    const modal = document.createElement('div');
+    modal.style.background = '#fff';
+    modal.style.color = '#111';
+    modal.style.padding = '1.5rem';
+    modal.style.borderRadius = '12px';
+    modal.style.boxShadow = '0 4px 12px rgba(0,0,0,0.25)';
+    modal.style.maxWidth = '90%';
+    modal.style.width = '360px';
+    modal.style.textAlign = 'center';
+    const hdr = document.createElement('strong');
+    hdr.id = 'ghInfoOverlayHeader';
+    hdr.textContent = header || 'Informacja';
+    hdr.style.display = 'block';
+    hdr.style.fontSize = '1.1rem';
+    hdr.style.marginBottom = '0.6rem';
+    const msg = document.createElement('p');
+    msg.textContent = message == null ? '' : String(message);
+    msg.style.fontSize = '1rem';
+    msg.style.margin = '0 0 1rem';
+    msg.style.lineHeight = '1.4';
+    const okBtn = document.createElement('button');
+    okBtn.type = 'button';
+    okBtn.textContent = 'OK';
+    okBtn.classList.add('btn-accent');
+    okBtn.style.padding = '0.5rem 1rem';
+    okBtn.style.borderRadius = '8px';
+    okBtn.style.border = 'none';
+    okBtn.style.cursor = 'pointer';
+    modal.appendChild(hdr);
+    modal.appendChild(msg);
+    modal.appendChild(okBtn);
+    overlay.appendChild(modal);
+    document.body.appendChild(overlay);
+    const close = attachOverlayA11y(overlay, modal, { labelledBy: hdr, primaryBtn: okBtn });
+    okBtn.addEventListener('click', function(){ close(); });
+  }
+  function showDeleteConfirmOverlay(id){
+    // Jeżeli istnieje już overlay usuwania, usuń go przed utworzeniem nowego
+    const existing = document.getElementById('ghDeleteOverlay');
+    if (existing && existing.parentNode) {
+      existing.parentNode.removeChild(existing);
+    }
+    // Utwórz kontener overlay – przykrywa całą stronę lekko przyciemnionym tłem
+    const overlay = document.createElement('div');
+    overlay.id = 'ghDeleteOverlay';
+    overlay.style.position = 'fixed';
+    overlay.style.top = '0';
+    overlay.style.left = '0';
+    overlay.style.width = '100%';
+    overlay.style.height = '100%';
+    // Półprzezroczyste tło zaciemniające – wykorzystujemy czarny z przezroczystością
+    overlay.style.background = 'rgba(0,0,0,0.5)';
+    overlay.style.display = 'flex';
+    overlay.style.alignItems = 'center';
+    overlay.style.justifyContent = 'center';
+    overlay.style.zIndex = '10000';
+    // Utwórz okno modalne z komunikatem
+    const modal = document.createElement('div');
+    // Tło modalu zależy od aktywnego motywu – jeżeli istnieją zmienne CSS, użyj ich, inaczej kolor biały
+    modal.style.background = getComputedStyle(document.documentElement).getPropertyValue('--card') || '#fff';
+    // Kolor tekstu z motywu lub ciemny
+    const textColor = getComputedStyle(document.documentElement).getPropertyValue('--text').trim() || '#111';
+    modal.style.color = textColor;
+    modal.style.padding = '1.5rem';
+    modal.style.borderRadius = '12px';
+    modal.style.boxShadow = '0 4px 12px rgba(0,0,0,0.25)';
+    modal.style.maxWidth = '90%';
+    modal.style.width = '360px';
+    modal.style.textAlign = 'center';
+    // Nagłówek ostrzeżenia
+    const header = document.createElement('strong');
+    header.textContent = 'Czy na pewno usunąć punkt?';
+    header.style.display = 'block';
+    header.style.fontSize = '1.1rem';
+    header.style.marginBottom = '0.6rem';
+    header.style.color = getComputedStyle(document.documentElement).getPropertyValue('--danger').trim() || '#c62828';
+    // Treść ostrzeżenia
+    const msg = document.createElement('p');
+    msg.textContent = 'Usunięty punkt zostanie trwale usunięty z listy. Tego działania nie można cofnąć.';
+    msg.style.fontSize = '1rem';
+    msg.style.margin = '0 0 1.2rem';
+    msg.style.lineHeight = '1.4';
+    // Kontener na przyciski – rozmieszcza je obok siebie
+    const btnWrap = document.createElement('div');
+    btnWrap.style.display = 'flex';
+    btnWrap.style.gap = '0.5rem';
+    btnWrap.style.justifyContent = 'center';
+    // Przycisk anulowania
+    const cancelBtn = document.createElement('button');
+    cancelBtn.type = 'button';
+    cancelBtn.textContent = 'Anuluj';
+    /*
+     * Nie używamy klasy `.btn-accent` dla przycisku anulowania.  Zamiast tego
+     * stylujemy go neutralnie: jasne tło, delikatna ramka i kolor tekstu
+     * zgodny z motywem.  Dzięki temu przycisk „Anuluj” nie wygląda jak
+     * główny przycisk akcji i jest wyraźnie odróżniony od czerwonego
+     * przycisku potwierdzającego.
+     */
+    cancelBtn.style.padding = '0.5rem 1rem';
+    cancelBtn.style.borderRadius = '8px';
+    cancelBtn.style.cursor = 'pointer';
+    // Jasne tło – użyj koloru karty lub domyślnego białego, co zapewnia
+    // kontrast na przyciemnionym overlayu.
+    const cardBg = getComputedStyle(document.documentElement).getPropertyValue('--card').trim() || '#fff';
+    cancelBtn.style.background = cardBg;
+    // Delikatna ramka, aby przycisk był widoczny na różnych tłach
+    cancelBtn.style.border = '1px solid #ccc';
+    // Kolor tekstu zgodny z motywem; tekstColor został obliczony wcześniej
+    cancelBtn.style.color = textColor;
+    let closeOverlay = function(){ if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay); };
+    cancelBtn.addEventListener('click', () => { closeOverlay(); });
+    // Przycisk potwierdzający usunięcie
+    const confirmBtn = document.createElement('button');
+    confirmBtn.type = 'button';
+    confirmBtn.textContent = 'Usuń';
+    confirmBtn.style.padding = '0.5rem 1rem';
+    confirmBtn.style.borderRadius = '8px';
+    confirmBtn.style.border = 'none';
+    confirmBtn.style.cursor = 'pointer';
+    // Kolor tła: użyj zmiennej --danger (czerwony) jeśli dostępna, w innym wypadku domyślna wartość
+    const dangerColor = getComputedStyle(document.documentElement).getPropertyValue('--danger').trim() || '#c62828';
+    confirmBtn.style.background = dangerColor;
+    confirmBtn.style.color = '#fff';
+    confirmBtn.addEventListener('click', () => {
+      // Usuń punkt leczenia i zamknij overlay
+      try {
+        removeTherapyPoint(id);
+      } catch(error) {
+        logGhMonitorWarn('Nie udało się usunąć punktu terapii GH z overlaya potwierdzenia', error, { id });
+      }
+      closeOverlay();
+    });
+    // Dodaj przyciski do kontenera
+    btnWrap.appendChild(cancelBtn);
+    btnWrap.appendChild(confirmBtn);
+    // Złóż elementy modalu
+    header.id = 'ghDeleteOverlayHeader';
+    modal.appendChild(header);
+    modal.appendChild(msg);
+    modal.appendChild(btnWrap);
+    overlay.appendChild(modal);
+    // Dodaj overlay do dokumentu
+    document.body.appendChild(overlay);
+    // a11y + zamykanie Esc/tło; fokus na przycisku Anuluj (bezpieczny domyślny).
+    closeOverlay = attachOverlayA11y(overlay, modal, { labelledBy: header, primaryBtn: cancelBtn });
+  }
+  function showEditInfoOverlay(){
+    // Usuń istniejący overlay, jeśli występuje
+    const existing = document.getElementById('ghEditOverlay');
+    if (existing && existing.parentNode) {
+      existing.parentNode.removeChild(existing);
+    }
+    // Utwórz kontener overlay
+    const overlay = document.createElement('div');
+    overlay.id = 'ghEditOverlay';
+    overlay.style.position = 'fixed';
+    overlay.style.top = '0';
+    overlay.style.left = '0';
+    overlay.style.width = '100%';
+    overlay.style.height = '100%';
+    overlay.style.background = 'rgba(0, 0, 0, 0.5)';
+    overlay.style.display = 'flex';
+    overlay.style.alignItems = 'center';
+    overlay.style.justifyContent = 'center';
+    overlay.style.zIndex = '10000';
+    // Stwórz okno modalne
+    const modal = document.createElement('div');
+    modal.style.background = '#fff';
+    modal.style.color = '#111';
+    modal.style.padding = '1.5rem';
+    modal.style.borderRadius = '12px';
+    modal.style.boxShadow = '0 4px 12px rgba(0,0,0,0.25)';
+    modal.style.maxWidth = '90%';
+    modal.style.width = '360px';
+    modal.style.textAlign = 'center';
+    // Nagłówek komunikatu
+    const header = document.createElement('strong');
+    // W trybie edycji chcemy zakomunikować użytkownikowi, że pracuje
+    // nad istniejącym punktem, a nie wczytuje nowe dane. Nadajemy
+    // bardziej profesjonalny tytuł.
+    header.textContent = 'Edytujesz punkt leczenia';
+    header.id = 'ghEditOverlayHeader';
+    header.style.display = 'block';
+    header.style.fontSize = '1.1rem';
+    header.style.marginBottom = '0.6rem';
+    // Treść komunikatu
+    const msg = document.createElement('p');
+    // Wskazujemy użytkownikowi, jak zakończyć edycję – należy wybrać
+    // odpowiedni rodzaj wizyty, aby zapisać zmodyfikowane dane. Używamy
+    // prostej, profesjonalnej formy.
+    msg.textContent = 'Dane z wybranego punktu zostały wczytane do formularza. Wprowadź potrzebne zmiany, a następnie zapisz je, klikając odpowiedni przycisk określający rodzaj wizyty: Włączenie, Kontynuacja lub Zakończenie.';
+    msg.style.fontSize = '1rem';
+    msg.style.margin = '0 0 1rem';
+    msg.style.lineHeight = '1.4';
+    // Przycisk zamykający
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.textContent = 'Rozumiem';
+    // Dodaj klasę akcentową, jeśli istnieje stylizacja Liquid Glass
+    closeBtn.classList.add('btn-accent');
+    closeBtn.style.padding = '0.5rem 1rem';
+    closeBtn.style.borderRadius = '8px';
+    closeBtn.style.border = 'none';
+    closeBtn.style.cursor = 'pointer';
+    // Złóż elementy
+    modal.appendChild(header);
+    modal.appendChild(msg);
+    modal.appendChild(closeBtn);
+    overlay.appendChild(modal);
+    // Dodaj overlay do dokumentu
+    document.body.appendChild(overlay);
+    // a11y + zamykanie Esc/tło; fokus na przycisku „Rozumiem".
+    const closeEditInfo = attachOverlayA11y(overlay, modal, { labelledBy: header, primaryBtn: closeBtn });
+    closeBtn.addEventListener('click', () => { closeEditInfo(); });
+  }
+  function highlightTherapyButton(type){
+    const ids = { start: 'btnGhStart', continue: 'btnGhContinue', end: 'btnGhEnd' };
+    ['btnGhStart', 'btnGhContinue', 'btnGhEnd'].forEach((id) => {
+      const b = document.getElementById(id);
+      if (b) {
+        b.classList.remove('gh-selected');
+      }
+    });
+    if (type && ids[type]){
+      const btn = document.getElementById(ids[type]);
+      if (btn) {
+        btn.classList.add('gh-selected');
+      }
+    }
+  }
+  function showEditNotice(){
+    const bar = document.getElementById('ghTherapyBtnBar');
+    if (!bar) return;
+    let notice = document.getElementById('ghEditNotice');
+    if (!notice){
+      notice = document.createElement('div');
+      notice.id = 'ghEditNotice';
+      notice.style.textAlign = 'center';
+      // Używamy czerwonego koloru zbliżonego do tonu ostrzeżenia; var(--danger)
+      // może nie być dostępne w stylu inline, dlatego wskazujemy konkretną wartość.
+      notice.style.color = '#c62828';
+      notice.style.marginBottom = '0.5rem';
+      notice.style.fontSize = '0.9rem';
+      notice.style.fontWeight = '500';
+      // Profesjonalny komunikat dla użytkownika, opisujący krok końcowy w edycji.
+      notice.textContent = 'Edycja punktu: po wprowadzeniu zmian wybierz odpowiedni rodzaj wizyty (Włączenie, Kontynuacja lub Zakończenie), aby zapisać zmodyfikowany punkt.';
+      bar.parentNode.insertBefore(notice, bar);
+    }
+  }
+  function hideEditNotice(){
+    const notice = document.getElementById('ghEditNotice');
+    if (notice && notice.parentNode){
+      notice.parentNode.removeChild(notice);
+    }
+    // Usuń podświetlenie z przycisków
+    highlightTherapyButton(null);
+  }
+  let currentEditingId = null;
+  /* P-GH-EDYCJA-LISTA (2026-10-06): edycja punktu GH dotyczy wylacznie punktu z biezacej listy pacjenta sesji karty, przy ktorym ja otwarto. Gdy punktu nie ma na liscie (inna lista, usuniecie) albo pacjent sesji karty jest inny niz przy otwarciu edycji (oba znaczniki niepuste), edycja konczy sie bez zmiany danych: endPointEdit() zeruje tylko stan edycji i chowa formularz - nie dotyka listy, modulu, kanalu ani bazy (to nie jest reset resetGhMonitorPersistState()). Zapis edycji takiego punktu konczy sie komunikatem, bez zapisu. Odswiezenie strony u tego samego pacjenta (ta sama lista) zachowuje edycje. */
+  let editPatientId = null;
+  /* P-GH-EDYCJA-ODCISK (2026-10-07): odcisk edytowanego punktu z chwili otwarcia edycji (pointFingerprint: JSON z kluczami posortowanymi). Gdy znacznik pacjenta jest pusty przy otwarciu albo przy wczytaniu listy, P-GH-EDYCJA-LISTA nie moze porownac pacjentow; wtedy edycja trwa tylko, gdy punkt o tym id na biezacej liscie jest taki sam jak przy otwarciu. Oba znaczniki niepuste - regula jak dotad. Rejestr: docs/clinical/ALGORITHMS.md, P-GH-EDYCJA-ODCISK. */
+  let editPointFingerprint = null;
+  function pointFingerprint(t) {
+    try {
+      return t && typeof t === 'object'
+        ? JSON.stringify(t, function (key, v) {
+            return v && typeof v === 'object' && !Array.isArray(v)
+              ? Object.keys(v)
+                  .sort()
+                  .reduce(function (o, K) {
+                    o[K] = v[K];
+                    return o;
+                  }, {})
+              : v;
+          })
+        : null;
+    } catch {
+      return null;
+    }
+  }
+  /* P-GH-PUNKTY-API rata 2 (2026-10-07): regula punktu (rodzaj, wiek, wartosci, dawka z dawki podawanej, edycja w miejscu, zapis listy) pochodzi z VildaGhPunkty (vilda_gh_punkty.js); bez modulu, przy innej wersji API (np. plik rata 1 z pamieci przegladarki) albo przy module dawki bez funkcji preparat monitor nie zapisuje i prosi o odswiezenie strony (rata 3, D5: stary kod regul punktu usuniety). Kolejnosc, komunikaty, zapis i sygnaly bez zmian; sprawdzenie edycji spoza listy i zmiany pacjenta (P-GH-EDYCJA-LISTA, P-GH-EDYCJA-PACJENT) zostaje w monitorze i idzie pierwsze. Rejestr: docs/clinical/ALGORITHMS.md, P-GH-PUNKTY-API. */
+  /* P-GH-DAWKA-BEZ-MODULU (D6, 2026-10-07): bez modulu dawki (VildaGhDawka z funkcja preparat) monitor nie zapisuje zadnego punktu i prosi o odswiezenie strony (showAppNotLoadedNotice) - dotad zapisywal Increlex z polowa dawki (bez x 2), a nowy punkt Ngenla z karty z dawka tygodniowa jako dobowa. Ostrzezenie o uszkodzonych wpisach nad tabela (updateDamagedPointsNote) nie zapisuje i korzysta z bramki sprzed D6 (ghPointsApi). Rejestr: docs/clinical/ALGORITHMS.md, P-GH-DAWKA-BEZ-MODULU. */
+  function ghPointsApi() {
+    try {
+      const pointsApi = window.VildaGhPunkty,
+        doseModule = window.VildaGhDawka;
+      return pointsApi && pointsApi.wersja === 4 && !(doseModule && typeof doseModule.preparat !== 'function') ? pointsApi : null;
+    } catch {
+      return null;
+    }
+  }
+  function ghPointsApiForSave() {
+    try {
+      const pointsApi = ghPointsApi(),
+        doseModule = window.VildaGhDawka;
+      return pointsApi && doseModule && typeof doseModule.preparat === 'function' ? pointsApi : null;
+    } catch {
+      return null;
+    }
+  }
+  function editFieldValue(e, n) {
+    const t = document.getElementById(e);
+    return t ? t.value : n;
+  }
+  function saveEditedPointWithApi(e, pointsApi) {
+    const n = pointsApi.polaZPodawanej(
+      {
+        typ: e,
+        lata: editFieldValue('ghEditAge'),
+        miesiace: editFieldValue('ghEditAgeMonths'),
+        masa: editFieldValue('ghEditWeight'),
+        wzrost: editFieldValue('ghEditHeight'),
+        wiekKostny: editFieldValue('ghEditBoneAge', ''),
+        podawana: editFieldValue('ghEditDose'),
+        preparat: editFieldValue('ghEditDrug', null),
+        program: editFieldValue('therProg', null),
+        igf1: editFieldValue('ghEditIgf1'),
+        dniIgf: editFieldValue('ghEditIgfDays'),
+      },
+      'karta',
+    );
+    if (!n.ok) {
+      showInfoOverlay(n.komunikat);
+      return;
+    }
+    if (!pointsApi.zmienWMiejscu(window.ghTherapyPoints, currentEditingId, n.pola).ok) {
+      /* P-GH-EDYCJA-LISTA */
+      endPointEdit();
+      try {
+        renderTherapyTable();
+      } catch (error) {
+        logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', error);
+      }
+      showInfoOverlay(
+        'Nie zapisano zmian: edytowany punkt nie nale\u017Cy do bie\u017C\u0105cej listy punkt\xF3w. Otw\xF3rz edycj\u0119 ponownie.',
+      );
+      return;
+    }
+    currentEditingId = null;
+    try {
+      hideEditNotice();
+    } catch (error) {
+      logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', error);
+    }
+    hideEditContainer();
+    saveTherapyPoints();
+    renderTherapyTable();
+    notifyGhPointsChanged('gh-point-saved');
+  }
+  function showAppNotLoadedNotice() {
+    showInfoOverlay(
+      'Nie zapisano: aplikacja nie wczyta\u0142a si\u0119 w ca\u0142o\u015Bci. Od\u015Bwie\u017C stron\u0119 i spr\xF3buj ponownie.',
+    );
+  }
+  /* P-GH-PUNKTY-USZKODZONE (rata 4, 2026-10-07): uszkodzony wpis listy punktow (nie obiekt: null, liczba, napis) nie niesie danych punktu. Tabela, licznik, wyniki monitorowania, lustro w karcie zaawansowanej i otwarcie edycji pomijaja go (validTherapyPoints, to samo kryterium co API); lista w oknie i w pamieci modulu zostaje bez zmian (zapis stanu DocPro odtwarza ja z okna). Nad tabela ostrzezenie (updateDamagedPointsNote). Zapis z karty, edycja, punkt wsteczny i usuniecie sa wstrzymane z komunikatem (blockIfDamagedPoints, showDamagedPointsDialog); dane zmienia wylacznie klikniecie przycisku naprawy w komunikacie (removeDamagedPoints): lista bez uszkodzonych wpisow, ta sama kolejnosc punktow. Kryterium i teksty: VildaGhPunkty.uszkodzone, bezUszkodzonych, komunikatyUszkodzonych. Rejestr: docs/clinical/ALGORITHMS.md, P-GH-PUNKTY-USZKODZONE. */
+  function validTherapyPoints() {
+    return Array.isArray(window.ghTherapyPoints)
+      ? window.ghTherapyPoints.filter((c) => Object(c) === c)
+      : [];
+  }
+  function blockIfDamagedPoints(pointsApi) {
+    const n = pointsApi.uszkodzone(window.ghTherapyPoints).length;
+    if (!n) {
+      return false;
+    }
+    showDamagedPointsDialog(pointsApi, n);
+    return true;
+  }
+  function showDamagedPointsDialog(pointsApi, count) {
+    const texts = pointsApi.komunikatyUszkodzonych(count);
+    showInfoOverlay(texts.tresc, texts.naglowek);
+    const overlay = document.getElementById('ghInfoOverlay'),
+      cancelBtn = overlay && overlay.querySelector('button');
+    if (!cancelBtn) {
+      return;
+    }
+    cancelBtn.textContent = 'Anuluj';
+    cancelBtn.classList.remove('btn-accent');
+    const removeBtn = document.createElement('button');
+    removeBtn.type = 'button';
+    removeBtn.id = 'ghDamagedRemoveBtn';
+    removeBtn.className = 'gh-uszkodzone-napraw';
+    removeBtn.textContent = texts.przycisk;
+    cancelBtn.parentNode.appendChild(removeBtn);
+    removeBtn.addEventListener('click', () => {
+      cancelBtn.click();
+      try {
+        removeDamagedPoints();
+      } catch (error) {
+        logGhMonitorWarn('Nie uda\u0142o si\u0119 usun\u0105\u0107 uszkodzonych wpis\xF3w listy punkt\xF3w GH', error);
+      }
+    });
+  }
+  function removeDamagedPoints() {
+    const pointsApi = ghPointsApiForSave();
+    if (!pointsApi) {
+      showAppNotLoadedNotice();
+      return;
+    }
+    try {
+      loadTherapyPoints();
+    } catch (error) {
+      logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', error);
+    }
+    window.ghTherapyPoints = pointsApi.bezUszkodzonych(window.ghTherapyPoints);
+    saveTherapyPoints();
+    renderTherapyTable();
+    notifyGhPointsChanged('gh-damaged-entries-removed');
+  }
+  function updateDamagedPointsNote(table) {
+    const damagedCount = Array.isArray(window.ghTherapyPoints) ? window.ghTherapyPoints.length - validTherapyPoints().length : 0,
+      pointsApi = damagedCount ? ghPointsApi() : null;
+    let note = document.getElementById('ghTherapyDamagedNote');
+    if (!pointsApi) {
+      if (note && note.parentNode) {
+        note.parentNode.removeChild(note);
+      }
+      return;
+    }
+    const tableWrap = table.parentNode && table.parentNode.parentNode;
+    if (!note) {
+      if (!tableWrap || !tableWrap.parentNode) {
+        return;
+      }
+      note = document.createElement('div');
+      note.id = 'ghTherapyDamagedNote';
+      note.className = 'gh-uszkodzone-ostrzezenie';
+      note.setAttribute('role', 'status');
+      tableWrap.parentNode.insertBefore(note, tableWrap);
+    }
+    note.textContent = '\u26A0 ' + pointsApi.komunikatyUszkodzonych(damagedCount).ostrzezenie;
+  }
+  function currentSessionPatientId() {
+    try {
+      return (
+        (window.sessionStorage && window.sessionStorage.getItem('vildaCurrentPatientId')) ||
+        window._vildaCurrentPatientId ||
+        null
+      );
+    } catch {
+      return window._vildaCurrentPatientId || null;
+    }
+  }
+  function editStillValid() {
+    if (currentEditingId == null) {
+      return true;
+    }
+    const e = Array.isArray(window.ghTherapyPoints) ? window.ghTherapyPoints : [];
+    if (!e.some((t) => t && String(t.id) === String(currentEditingId))) {
+      return false;
+    }
+    const n = currentSessionPatientId();
+    if (editPatientId && n) {
+      return String(editPatientId) === String(n);
+    }
+    /* P-GH-EDYCJA-ODCISK */
+    if (editPointFingerprint == null) {
+      return true;
+    }
+    const editedPoint = e.find((t) => t && String(t.id) === String(currentEditingId));
+    return pointFingerprint(editedPoint) === editPointFingerprint;
+  }
+  function hideEditContainer() {
+    try {
+      const e = document.getElementById('ghTherapyEditContainer');
+      if (e) {
+        e.style.display = 'none';
+      }
+    } catch (error) {
+      logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', error);
+    }
+  }
+  function endPointEdit() {
+    currentEditingId = null;
+    editPatientId = null;
+    editPointFingerprint = null;
+    try {
+      hideEditNotice();
+    } catch (error) {
+      logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', error);
+    }
+    hideEditContainer();
+    try {
+      const overlay = document.getElementById('ghEditOverlay');
+      if (overlay) {
+        const closeBtn = overlay.querySelector('button');
+        if (closeBtn) {
+          closeBtn.click();
+        }
+        if (overlay.parentNode) {
+          overlay.parentNode.removeChild(overlay);
+        }
+      }
+    } catch (error) {
+      logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', error);
+    }
+  }
+  function _ghLockRowAge(row){
+    if (!row) return;
+    ['.adv-age-years', '.adv-age-months'].forEach(function(sel){
+      var el = row.querySelector(sel);
+      if (el) { el.disabled = true; el.setAttribute('title', 'Wiek punktu terapii — edytuj w module „Monitorowanie leczenia hormonem wzrostu”'); }
+    });
+  }
+  /**
+   * Ładuje zapisane punkty leczenia z localStorage do zmiennej globalnej.
+   * Jeżeli rekord nie istnieje lub wystąpi błąd parsowania, inicjuje pustą tablicę.
+   */
+  function loadTherapyPoints() {
+    try {
+      window.ghTherapyPoints = readGhTherapyPointsFromStorage();
+      if (!Array.isArray(window.ghTherapyPoints)) {
+        window.ghTherapyPoints = [];
+      }
+    } catch {
+      window.ghTherapyPoints = [];
+    }
+    /* P-GH-EDYCJA-LISTA */
+    try {
+      if (!editStillValid()) {
+        endPointEdit();
+      }
+    } catch (error) {
+      logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', error);
+    }
+    /* P-WERDYKT rata 7: konsumenci kontekstu (karta porownania) odswiezaja sie po wczytaniu punktow */
+    try {
+      document.dispatchEvent(
+        new CustomEvent('vilda:therapy-points-changed', {
+          detail: {
+            source: 'gh',
+          },
+        }),
+      );
+    } catch {}
+  }
+  /**
+   * Zapisuje aktualną tablicę `ghTherapyPoints` do localStorage.
+   */
+  function saveTherapyPoints() {
+    /* P-GH-PUNKTY-API rata 3 (D5): zapis listy wylacznie przez VildaGhPunkty.zapisz (pamiec modulu GH_THERAPY_POINTS, bez kopii w IndexedDB ghTherapyDB - P-GH-DOCPRO); bez modulu wolajacy odmawia wczesniej (showAppNotLoadedNotice) */
+    const pointsApi =
+      ghPointsApiForSave();
+    if (pointsApi) {
+      pointsApi.zapisz(window.ghTherapyPoints, {
+        nadaj: (c) => postGHTherapyBroadcastMessage(c, 'saveTherapyPoints:update'),
+        blad: (c) =>
+          logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', c),
+      });
+    }
+  }
+  /**
+   * Renderuje tabelę punktów leczenia w UI.  Odczytuje globalną tablicę
+   * `ghTherapyPoints`, sortuje ją i wstawia wiersze do <tbody>.
+   */
+  function notifyGhPointsChanged(e) {
+    try {
+      if (
+        window.VildaSaveStatusIndicator &&
+        typeof window.VildaSaveStatusIndicator.notifyExternalChange === 'function'
+      ) {
+        window.VildaSaveStatusIndicator.notifyExternalChange(e);
+      }
+    } catch (error) {
+      logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', error);
+    }
+  }
+  /**
+   * Usuwa punkt leczenia o podanym identyfikatorze, aktualizuje zapis
+   * i renderuje tabelę ponownie.
+   * @param {string} id
+   */
+  function removeTherapyPoint(id) {
+    if (Array.isArray(window.ghTherapyPoints)) {
+      /* P-GH-PUNKTY-API rata 3 (D5) */
+      const pointsApi = ghPointsApiForSave();
+      if (!pointsApi) {
+        showAppNotLoadedNotice();
+        return;
+      }
+      /* P-GH-PUNKTY-USZKODZONE */
+      if (blockIfDamagedPoints(pointsApi)) {
+        return;
+      }
+      window.ghTherapyPoints = window.ghTherapyPoints.filter((pt) => String(pt.id) !== String(id));
+      saveTherapyPoints();
+      renderTherapyTable();
+      notifyGhPointsChanged('gh-point-deleted');
+      /* P-GH-EDYCJA-LISTA */
+      try {
+        if (!editStillValid()) {
+          endPointEdit();
+        }
+      } catch (error) {
+        logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', error);
+      }
+      try {
+        hideEditNotice();
+      } catch (error) {
+        logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', error);
+      }
+    }
+  }
+  /**
+   * Inicjuje tryb edycji punktu leczenia.  Odszukuje punkt po identyfikatorze,
+   * przenosi dane do formularzy wejściowych (wiek, waga, wzrost, wiek kostny,
+   * dawka, preparat, program), usuwa punkt z listy i odświeża tabelę.
+   * Użytkownik może następnie zmodyfikować wartości i ponownie dodać
+   * punkt poprzez odpowiedni przycisk (W, K lub Z).
+   *
+   * @param {string} id identyfikator punktu do edycji
+   */
+  function editTherapyPoint(id) {
+    if (!Array.isArray(window.ghTherapyPoints)) {
+      return;
+    }
+    const pt = validTherapyPoints().find((p) => String(p.id) === String(id));
+    if (pt) {
+      currentEditingId = id;
+      editPatientId = currentSessionPatientId();
+      editPointFingerprint = pointFingerprint(pt);
+      try {
+        const therapyBtn = document.getElementById('toggleIgfTests'),
+          therapyCard = document.getElementById('ghIgfTherapyCard');
+        if (therapyBtn && (!therapyCard || therapyCard.style.display === 'none')) {
+          therapyBtn.click();
+        }
+      } catch (error) {
+        logGhMonitorWarn('Nie uda\u0142o si\u0119 wykona\u0107 pomocniczej operacji monitora GH', error);
+      }
+      try {
+        const editContainer = document.getElementById('ghTherapyEditContainer');
+        if (editContainer) {
+          editContainer.style.display = '';
+        }
+        const ageInput = document.getElementById('ghEditAge');
+        if (ageInput) {
+          ageInput.value = pt.ageYears != null ? pt.ageYears : '';
+        }
+        const ageMonthsInput = document.getElementById('ghEditAgeMonths');
+        if (ageMonthsInput) {
+          ageMonthsInput.value = pt.ageMonths != null ? pt.ageMonths : '';
+        }
+        const weightInput = document.getElementById('ghEditWeight');
+        if (weightInput) {
+          weightInput.value = pt.weight != null ? pt.weight : '';
+        }
+        const heightInput = document.getElementById('ghEditHeight');
+        if (heightInput) {
+          heightInput.value = pt.height != null ? pt.height : '';
+        }
+        const boneAgeInput = document.getElementById('ghEditBoneAge');
+        if (boneAgeInput) {
+          boneAgeInput.value = pt.boneAge != null ? pt.boneAge : '';
+        }
+        const doseInput = document.getElementById('ghEditDose');
+        if (doseInput) {
+          doseInput.value = editDoseFieldValue(pt);
+          doseInput.dataset.schemat = '';
+        }
+        {
+          const doseInfoEl = document.getElementById('ghEditDoseInfo');
+          if (doseInfoEl) {
+            delete doseInfoEl.dataset.komunikat;
+          }
+        }
+        const drugSelect = document.getElementById('ghEditDrug');
+        if (drugSelect) {
+          for (; drugSelect.firstChild; ) drugSelect.removeChild(drugSelect.firstChild);
+          let available = [];
+          if (pt.program && DRUGS_BY_PROGRAM_EDIT[pt.program]) {
+            available = DRUGS_BY_PROGRAM_EDIT[pt.program];
+          } else {
+            available = GH_DRUGS_EDIT.concat(IGF_DRUGS_EDIT);
+          }
+          available.forEach((drugName) => {
+            const opt = document.createElement('option');
+            opt.value = drugName;
+            opt.textContent = drugName;
+            drugSelect.appendChild(opt);
+          });
+          if (pt.drug) {
+            drugSelect.value = pt.drug;
+          }
+        }
+        try {
+          const igfInput = document.getElementById('ghEditIgf1');
+          if (igfInput) {
+            igfInput.value = pt.igf1 != null && isFinite(pt.igf1) ? pt.igf1 : '';
+          }
+          const igfDaysInput = document.getElementById('ghEditIgfDays');
+          if (igfDaysInput) {
+            igfDaysInput.value = pt.igf1DaysSinceDose != null && isFinite(pt.igf1DaysSinceDose) ? pt.igf1DaysSinceDose : '';
+          }
+        } catch (error) {
+          logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', error);
+        }
+        try {
+          if (typeof window.ghEditDoseLabelUpdate === 'function') {
+            window.ghEditDoseLabelUpdate();
+          }
+        } catch {}
+        const progSel = document.getElementById('therProg');
+        if (progSel && pt.program) {
+          progSel.value = pt.program;
+          progSel.disabled = true;
+        }
+        /* P-GH-EDYCJA-KARTA (2026-12-01): otwarcie edycji punktu wpisuje do karty terapii tylko program punktu (zapis edycji saveEditedPointWithApi bierze go z #therProg, P-GH-PROGRAM-EDYCJA). Dotad editTherapyPoint() wpisywalo tez lek, dawke na kg i dawke podawana punktu (kotwica "podawana" jak wpis lekarza), a nic ich nie przywracalo po koncu edycji: nastepny punkt z karty ("Kontynuacja leczenia"), obliczenie w wizycie i wizyta kontrolna braly lek i dawke edytowanego punktu. Edycja nie zmienia danych, ktorych lekarz nie dotknal. Rejestr: docs/clinical/ALGORITHMS.md, P-GH-EDYCJA-KARTA. */
+      } catch (error) {
+        logGhMonitorWarn('Nie uda\u0142o si\u0119 zaktualizowa\u0107 widoczno\u015Bci powiadomienia edycji GH', error);
+      }
+      renderTherapyTable();
+      try {
+        showEditInfoOverlay();
+      } catch (error) {
+        logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', error);
+      }
+      try {
+        highlightTherapyButton(pt.type);
+        showEditNotice();
+      } catch (error) {
+        logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', error);
+      }
+    }
+  }
+  function translateType(type){
+    switch(type){
+      case 'start': return 'W';      // Włączenie leczenia
+      case 'continue': return 'K';   // Kontynuacja leczenia
+      case 'end': return 'Z';        // Zakończenie leczenia
+      default: return type;
+    }
+  }
+  function fmtNum(value, decimals){
+    if (value == null || isNaN(value)) return '—';
+    return Number(value).toFixed(decimals).replace('.', ',');
+  }
+  /* P-SDS-2 (decyzja 4): SDS zawsze 2 miejsca, znak, przecinek — przez silnik. */
+  function fmtSdsValue(e) {
+    const Ts = typeof window !== 'undefined' ? window.VildaSdsWzrostu : null;
+    if (Ts && typeof Ts.fmtSds === 'function') {
+      return Ts.fmtSds(e);
+    }
+    if (e == null || isNaN(e)) {
+      return '\u2014';
+    }
+    const v = Math.round(e * 100) / 100,
+      a = Math.abs(v).toFixed(2).replace('.', ',');
+    return v === 0 ? a : (v < 0 ? '\u2212' : '+') + a;
+  }
+  function readSharedPersistSnapshot(){
+    try {
+      const adapter = (typeof window !== 'undefined' && window.VildaPersistence && typeof window.VildaPersistence.readSharedPersist === 'function')
+        ? window.VildaPersistence
+        : null;
+      if (!adapter) return null;
+      return adapter.readSharedPersist({ ensurePersist: false });
+    } catch (error) {
+      return null;
+    }
+  }
+  /* P-GH-DAWKA-PODAWANA (2026-10-05): edycja punktu i punkt wsteczny przyjmuja dawke podawana (mg/dobe; Ngenla mg/tydzien), a dawka na kg = podawana / masa ciala, wiec zmiana masy nie zmienia dawki podawanej. Punkt historyczny zapisujemy tak, jak wpisano (bez zaokraglania), z ostrzezeniem, gdy wartosc nie pasuje do kroku wstrzykiwacza. Nowy punkt z karty bierze dawke z wyniku karty (po zaokragleniu do kroku). Stare punkty: dawka podawana z doseAbs (Ngenla x 7), bez przepisywania zapisu. Teksty: vilda_gh_dawka.js. Rejestr: docs/clinical/ALGORITHMS.md, P-GH-DAWKA-PODAWANA. */
+  function ghDoseModule() {
+    return typeof window !== 'undefined' && window.VildaGhDawka ? window.VildaGhDawka : null;
+  }
+  /* P-GH-INCRELEX-PODANIE (2026-10-05): Increlex - edycja i punkt wsteczny przyjmuja dawke NA PODANIE (2x na dobe); zapis punktu bez zmian formatu: dose = mg/kg/d (2 x podanie / masa), doseAbs = mg/d (2 x podanie). Tabela: 2 x podanie i mg/kg na podanie. Rejestr: docs/clinical/ALGORITHMS.md, P-GH-INCRELEX-PODANIE. */
+  function isPerDoseDrug(d) {
+    const doseModule = ghDoseModule(),
+      drugRules = doseModule && d ? doseModule.preparat(d) : null;
+    return !!(drugRules && drugRules.schemat === 'naPodanie');
+  }
+  function editDoseFieldValue(n) {
+    if (!n) {
+      return '';
+    }
+    const weekly = !!(n.doseUnit && /tydz/i.test(n.doseUnit)),
+      a =
+        n.doseAbs != null && isFinite(n.doseAbs)
+          ? parseFloat(n.doseAbs)
+          : computeDoseAbs(n.dose, n.weight, n.doseUnit);
+    return a == null || !isFinite(a)
+      ? ''
+      : String(Number((weekly ? a * 7 : isPerDoseDrug(n.drug) ? a / 2 : a).toFixed(3)));
+  }
+  function updateDoseInfo(fieldPrefix) {
+    const el = document.getElementById(fieldPrefix + 'DoseInfo');
+    if (!el) {
+      return;
+    }
+    const doseModule = ghDoseModule(),
+      drug = (document.getElementById(fieldPrefix + 'Drug') || {}).value || '',
+      dose = parseFloat((document.getElementById(fieldPrefix + 'Dose') || {}).value),
+      weight = parseFloat((document.getElementById(fieldPrefix + 'Weight') || {}).value);
+    if (el.dataset.komunikat) {
+      el.textContent = el.dataset.komunikat;
+      el.classList.add('gh-dawka-info--uwaga');
+      return;
+    }
+    if (!doseModule || !(dose > 0)) {
+      el.textContent = '';
+      el.classList.remove('gh-dawka-info--uwaga');
+      return;
+    }
+    const desc = doseModule.opisPola(drug, dose, weight, /^Ngenla/.test(drug) ? 'tygodniowy' : 'dobowy');
+    el.textContent = desc.ostrzezenie ? desc.naKg + ' \u2014 ' + desc.ostrzezenie : desc.naKg;
+    el.classList.toggle('gh-dawka-info--uwaga', !!desc.ostrzezenie);
+  }
+  function onDoseFieldInput(fieldPrefix) {
+    const el = document.getElementById(fieldPrefix + 'DoseInfo');
+    if (el) {
+      delete el.dataset.komunikat;
+    }
+    updateDoseInfo(fieldPrefix);
+  }
+  function setEditDoseSchedule(S) {
+    const f = document.getElementById('ghEditDose'),
+      el = document.getElementById('ghEditDoseInfo');
+    if (!f) {
+      return;
+    }
+    const scheduleNames = {
+        t: 'tygodniowy',
+        p: 'naPodanie',
+        d: 'dobowy',
+      },
+      prevSchedule = f.dataset.schemat || '';
+    if (prevSchedule && prevSchedule !== S) {
+      const doseModule = ghDoseModule(),
+        v = parseFloat(f.value);
+      f.value = '';
+      if (el && doseModule) {
+        el.dataset.komunikat = doseModule.komunikatZmianySchematu(
+          scheduleNames[prevSchedule] || 'dobowy',
+          scheduleNames[S] || 'dobowy',
+          v,
+        );
+      }
+    }
+    f.dataset.schemat = S;
+    updateDoseInfo('ghEdit');
+  }
+  function applyCardCalculation(u) {
+    const doseModule = ghDoseModule(),
+      c = typeof window !== 'undefined' ? window.ghTherapyCalc : null;
+    if (!doseModule || !doseModule.preparat(u.drug)) {
+      return false;
+    }
+    const weekly = /tydz/.test(u.doseUnit);
+    if (c && c.drug === u.drug && isFinite(c.perDayMg) && c.perDayMg > 0 && isFinite(c.weight) && Math.abs(c.weight - u.weight) < 1e-9) {
+      u.dose = (weekly ? c.perWeekMg : c.perDayMg) / u.weight;
+      u.doseAbs = c.perDayMg;
+      return true;
+    }
+    if (weekly || isPerDoseDrug(u.drug)) {
+      u.doseAbs = computeDoseAbs(u.dose, u.weight, u.doseUnit);
+      return true;
+    }
+    return false;
+  }
+  function formatWeeklyDose(dr, s, l) {
+    const doseModule = ghDoseModule();
+    if (!doseModule) {
+      return `${fmtNum(s, doseDecimals(dr))} mg/tydz
+${l} mg/kg/tydz`;
+    }
+    const n = doseModule.preparat(dr) ? doseModule.podzial(dr, s).wstrzykniec : 0;
+    return (
+      `${doseModule.fmt(s)} mg/tydz` +
+      (n > 1 ? ` \xB7 ${doseModule.wstrzykniecia(n)}` : '') +
+      `
+${l} mg/kg/tydz`
+    );
+  }
+  /**
+   * Oblicza opis dawki w formacie „X mg = Y mg/kg/d”, gdzie X to dawka
+   * bezwzględna na dobę (mg), a Y to dawka przeliczona na mg/kg/d.  Jeśli
+   * dawka jest tygodniowa (mg/kg/tydz), zostaje przeliczona na dawkę
+   * dzienną poprzez podzielenie przez 7.  W przypadku braku danych
+   * dotyczących wagi lub dawki zwraca pauzę (—).
+   *
+   * @param {object} pt Obiekt punktu leczenia
+   * @returns {string}
+   */
+  function formatDoseForDisplay(pt) {
+    if (!pt || pt.dose == null || pt.weight == null) {
+      return '\u2014';
+    }
+    let dosePerKgPerDay;
+    const doseValue = parseFloat(pt.dose);
+    if (!isFinite(doseValue)) {
+      return '\u2014';
+    }
+    const r = !!(pt.doseUnit && pt.doseUnit.toLowerCase().includes('tydz'));
+    dosePerKgPerDay = doseValue;
+    const weight = parseFloat(pt.weight);
+    if (!isFinite(weight)) {
+      return '\u2014';
+    }
+    let dosePerDayMg;
+    if (pt && pt.doseAbs != null && isFinite(pt.doseAbs)) {
+      dosePerDayMg = parseFloat(pt.doseAbs);
+    } else {
+      dosePerDayMg = dosePerKgPerDay * weight;
+    }
+    const absDec = doseDecimals(pt.drug),
+      absFormatted = fmtNum(dosePerDayMg, absDec),
+      perKgFormatted = fmtNum(dosePerKgPerDay, 3);
+    if (r) {
+      const s = pt.doseAbs != null && isFinite(pt.doseAbs) ? parseFloat(pt.doseAbs) * 7 : doseValue * weight;
+      return formatWeeklyDose(pt.drug, s, perKgFormatted);
+    }
+    return isPerDoseDrug(pt.drug)
+      ? `2 \xD7 ${ghDoseModule().fmt(dosePerDayMg / 2)} mg
+${fmtNum(dosePerKgPerDay / 2, 3)} mg/kg na podanie`
+      : `${absFormatted} mg/d
+${perKgFormatted} mg/kg/d`;
+  }
+  function computeDoseAbs(dose, weight, doseUnit){
+    const d = parseFloat(dose);
+    const w = parseFloat(weight);
+    if (!isFinite(d) || !isFinite(w)) return undefined;
+    let mgKgPerDay = d;
+    if (doseUnit && String(doseUnit).toLowerCase().includes('tydz')) {
+      mgKgPerDay = d / 7;
+    }
+    const val = mgKgPerDay * w;
+    return isFinite(val) ? val : undefined;
+  }
+  function doseDecimals(drug){
+    switch (String(drug == null ? '' : drug).trim()) {
+      case 'Omnitrope 10 mg':
+        return 1;
+      case 'Genotropin 12 mg':
+      case 'Omnitrope 5 mg':
+      case 'Genotropin 5,3 mg':
+        return 2;
+      default:
+        return 3;
+    }
+  }
+  function formatAge(years, months){
+    // Przyjmujemy całkowite lata z części całkowitej
+    const y = Math.floor(years || 0);
+    // Jeżeli miesiące są jawnie przekazane, użyj ich; w przeciwnym razie oblicz z części ułamkowej
+    let m;
+    if (typeof months === 'number' && !isNaN(months)) {
+      m = Math.round(months);
+    } else {
+      const frac = (years || 0) - y;
+      m = Math.round(frac * 12);
+    }
+    // Zwróć wiek w formacie „X l. i Y m.” zgodnie z nowymi wymaganiami (lata i miesiące)
+    return `${y}\u00a0l. i ${m}\u00a0m.`;
+  }
+  function igf1CellInfo(point) {
+    const value = point ? parseFloat(point.igf1) : NaN;
+    if (point == null || point.igf1 == null || !isFinite(value)) {
+      return null;
+    }
+    const weekly = !!(point.doseUnit && String(point.doseUnit).toLowerCase().includes('tydz'));
+    let daysSinceDose = null;
+    if (point.igf1DaysSinceDose != null && isFinite(parseFloat(point.igf1DaysSinceDose))) {
+      daysSinceDose = Math.round(parseFloat(point.igf1DaysSinceDose));
+    }
+    let text = fmtNum(value, 1);
+    if (daysSinceDose != null) {
+      text += ` (d${daysSinceDose})`;
+    }
+    let warn = false;
+    if (weekly) {
+      warn = daysSinceDose == null || daysSinceDose < 3 || daysSinceDose > 5;
+    }
+    return {
+      text: text,
+      warn: warn,
+      weekly: weekly,
+    };
+  }
+  /* P-GH-WZNOWIENIE, czesc 2 (decyzje wlasciciela 2026-11-20, W2 i W4; opis: docs/clinical/ALGORITHMS.md, latka:
+  docs/ZRODLA_ARTEFAKTOW.md). Leczenie GH wznowione po Zakonczeniu w monitorze DocPro. Kursy z JEDNEGO zrodla —
+  VildaTrajectoryAnalysis.ghKursy (vilda_trajectory_analysis.js, ladowany na docpro.html): punkty wg wieku, przy
+  rownym wieku Kontynuacja -> Zakonczenie -> Wlaczenie, kurs zamyka Zakonczenie. Tabela punktow wg tej kolejnosci
+  (dotad wg rodzaju, potem wieku) z wierszem „Kurs k — …” przed kazdym kursem od drugiego; zmiana preparatu tylko
+  w obrebie kursu; program (wiersz i blokada #therProg) z Wlaczenia biezacego kursu (przy edycji — kursu edytowanego
+  punktu) [od P-GH-PROGRAM-BIEZACY (2026-11-23): wiersz i #therProg poza edycja — program biezacy biezacego kursu,
+  jak Karta; przy edycji bez zmian] [od P-GH-PROGRAM-EDYCJA (2026-11-23): przy edycji — program edytowanego punktu,
+  bez niego program biezacy jego kursu z chwili punktu; Wlaczenie kursu edytowanego punktu tylko jako zapas].
+  Metryki (hSDS, tempo, hSDS−mpSDS, „od wlaczenia” i „vs poprzednia”) liczone osobno w kazdym kursie: baza =
+  Wlaczenie kursu (albo jego pierwszy punkt), para nie laczy punktow z roznych kursow. Ocena B.64 tylko z wierszy
+  biezacego kursu (przerwa Zakonczenie -> Wlaczenie nie jest „tempem w trakcie leczenia”). Odcinki lekow dzieli kurs
+  (gh_therapy_segments.js). Jeden kurs albo brak modulu kursow — metryki, B.64 i odcinki liczone dokladnie jak dotad;
+  bez modulu kursow tabela jak dotad (wg rodzaju), a zapis punktu odmawia (VildaGhPunkty prosi o odswiezenie strony). */
+  const GH_PODPOWIEDZ_BEZ_STARTU =
+      'Brak punktu w\u0142\u0105czenia leczenia. Dodaj go (tak\u017Ce wstecznie), aby trend i zmiany liczy\u0142y si\u0119 od startu. Punkty mo\u017Cna dodawa\u0107 w dowolnej kolejno\u015Bci.',
+    GH_PODPOWIEDZ_WZNOWIENIE = 'Aby wznowi\u0107 leczenie, dodaj \u201EW\u0142\u0105czenie leczenia\u201D.';
+  /** Kursy GH listy i wiersze tabeli w kolejnosci kursow; null bez modulu kursow. Wpis spoza kursow (wiek 0, inny
+    rodzaj) idzie w miejsce wg wieku i nalezy do kursu poprzedniego wiersza (przed pierwszym kursem — do kursu 1). */
+  function ghKursyMonitora(lista) {
+    try {
+      const trajectory = typeof window !== 'undefined' ? window.VildaTrajectoryAnalysis : null;
+      if (!trajectory || typeof trajectory.ghKursy !== 'function') {
+        return null;
+      }
+      const punkty = Array.isArray(lista) ? lista : [],
+        kursy = trajectory.ghKursy(punkty);
+      if (!Array.isArray(kursy)) {
+        return null;
+      }
+      const kursPunktu = new Map();
+      kursy.forEach((course) => course.punkty.forEach((point) => kursPunktu.set(point, course)));
+      const wiek = (point) => (point.ageYears || 0) * 12 + (point.ageMonths || 0),
+        poza = punkty
+          .map((point, idx) => ({
+            pk: point,
+            j: idx,
+            m: wiek(point),
+          }))
+          .filter((item) => !kursPunktu.has(item.pk))
+          .sort((item, r) => item.m - r.m || item.j - r.j),
+        wiersze = [];
+      let z = 0,
+        biezacy = kursy[0] || null;
+      for (
+        kursy.forEach((course) =>
+          course.punkty.forEach((point) => {
+            for (; z < poza.length && poza[z].m < wiek(point); z++)
+              wiersze.push({
+                p: poza[z].pk,
+                kurs: biezacy,
+              });
+            biezacy = course;
+            wiersze.push({
+              p: point,
+              kurs: course,
+            });
+          }),
+        );
+        z < poza.length;
+        z++
+      )
+        wiersze.push({
+          p: poza[z].pk,
+          kurs: biezacy,
+        });
+      const wgPunktu = new Map();
+      let poprzedni = null;
+      wiersze.forEach((courseRow) => {
+        courseRow.nowyKurs = !!courseRow.kurs && courseRow.kurs !== poprzedni && courseRow.kurs.numer > 1;
+        if (courseRow.kurs) {
+          poprzedni = courseRow.kurs;
+        }
+        if (!wgPunktu.has(courseRow.p)) {
+          wgPunktu.set(courseRow.p, courseRow);
+        }
+      });
+      return {
+        kursy,
+        wiersze,
+        wgPunktu,
+        wiele: kursy.length > 1,
+        biezacy: kursy.length ? kursy[kursy.length - 1] : null,
+      };
+    } catch (error) {
+      logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', error);
+      return null;
+    }
+  }
+  /** Wiek punktu jako „10 l. 0 mies.” (pelne miesiace). */
+  function ghWiekKursuTekst(point) {
+    const m = Math.round(((point && point.ageYears) || 0) * 12 + ((point && point.ageMonths) || 0));
+    return Math.floor(m / 12) + ' l. ' + (m % 12) + ' mies.';
+  }
+  /** Tekst wiersza-separatora kursu k >= 2. */
+  function ghOpisKursu(course) {
+    return course.wlaczenie
+      ? 'Kurs ' + course.numer + ' \u2014 wznowienie w wieku ' + ghWiekKursuTekst(course.wlaczenie)
+      : 'Kurs ' +
+          course.numer +
+          ' \u2014 bez W\u0142\u0105czenia (pierwszy punkt w wieku ' +
+          ghWiekKursuTekst(course.punkty[0]) +
+          ')';
+  }
+  function ghWierszKursu(tbody, kolumny, tekst) {
+    const tr = document.createElement('tr');
+    tr.classList.add('gh-kurs-row');
+    const td = document.createElement('td');
+    td.colSpan = kolumny;
+    td.textContent = tekst;
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+  }
+  /** Tabela punktow: separator przed pierwszym wierszem kursu k >= 2; true — separator dodany (zmiana preparatu nie
     porownuje sie wtedy z poprzednim kursem). */
-function ghSeparatorKursu(tbody, Gwk, pk) {
-  const wr = Gwk && Gwk.wiele ? Gwk.wgPunktu.get(pk) : null;
-  if (!wr || !wr.nowyKurs) return !1;
-  ghWierszKursu(tbody, 9, ghOpisKursu(wr.kurs));
-  return !0;
-}
-/** Program kursu: z jego Wlaczenia, a bez niego z pierwszego punktu kursu. Od P-GH-PROGRAM-BIEZACY — tylko przy
+  function ghSeparatorKursu(tbody, courses, point) {
+    const courseRow = courses && courses.wiele ? courses.wgPunktu.get(point) : null;
+    if (!courseRow || !courseRow.nowyKurs) {
+      return false;
+    }
+    ghWierszKursu(tbody, 9, ghOpisKursu(courseRow.kurs));
+    return true;
+  }
+  /** Program kursu: z jego Wlaczenia, a bez niego z pierwszego punktu kursu. Od P-GH-PROGRAM-BIEZACY — tylko przy
     edycji punktu (#therProg) i jako zapas, gdy kurs nie ma programu biezacego (ghProgramWiersza, ghProgramPola);
     od P-GH-PROGRAM-EDYCJA przy edycji tez tylko zapas: punkt bez programu i bez programu biezacego z chwili punktu
     (ghProgramEdycji). */
-function ghProgramKursu(k) {
-  if (!k) return null;
-  if (k.wlaczenie && k.wlaczenie.program) return k.wlaczenie.program;
-  return (k.punkty[0] && k.punkty[0].program) || null;
-}
-/** Kurs, z ktorego #therProg bierze program: przy edycji — kurs edytowanego punktu, inaczej biezacy (ostatni).
-    Od P-GH-PROGRAM-EDYCJA przy edycji tylko zapas (ghProgramEdycji, pkt 3). */
-function ghKursProgramu(Gwk) {
-  if (x != null) {
-    const wr = Gwk.wiersze.find((q) => q.p && String(q.p.id) === String(x));
-    if (wr && wr.kurs) return wr.kurs;
+  function ghProgramKursu(course) {
+    return course
+      ? course.wlaczenie && course.wlaczenie.program
+        ? course.wlaczenie.program
+        : (course.punkty[0] && course.punkty[0].program) || null
+      : null;
   }
-  return Gwk.biezacy;
-}
-/* P-GH-PROGRAM-BIEZACY (decyzja wlasciciela 2026-11-23: „popraw program w formularzu monitora DocPro”; opis:
+  /** Kurs, z ktorego #therProg bierze program: przy edycji — kurs edytowanego punktu, inaczej biezacy (ostatni).
+    Od P-GH-PROGRAM-EDYCJA przy edycji tylko zapas (ghProgramEdycji, pkt 3). */
+  function ghKursProgramu(courses) {
+    if (currentEditingId != null) {
+      const courseRow = courses.wiersze.find(
+        (item) => item.p && String(item.p.id) === String(currentEditingId),
+      );
+      if (courseRow && courseRow.kurs) {
+        return courseRow.kurs;
+      }
+    }
+    return courses.biezacy;
+  }
+  /* P-GH-PROGRAM-BIEZACY (decyzja wlasciciela 2026-11-23: „popraw program w formularzu monitora DocPro”; opis:
    docs/clinical/ALGORITHMS.md, wpis P-GH-PROGRAM-BIEZACY; latka: docs/ZRODLA_ARTEFAKTOW.md). Pole „Program terapeutyczny”
    (#therProg) poza edycja punktu i wiersz „Program terapeutyczny: …” nad tabela biora PROGRAM BIEZACY biezacego kursu —
    ta sama regula co Karta pacjenta (Gp_biezacy w vilda_auth_ui.js, P-GH-PREPARAT-BIEZACY), nie program Wlaczenia. Dotad po
@@ -120,64 +1448,81 @@ function ghKursProgramu(Gwk) {
    dawka zalecana, podpowiedzi — gh_igf_therapy.js), a gdy na nowej liscie jest lek biezacy — wybiera go (zdarzenie change
    preparatu, jak przy zmianie preparatu). Reczna date kontroli i wlasna liczbe dni, ktore te zdarzenia czyszcza, karta
    dostaje z powrotem (restoreState karty, bez zdarzen). Sprzecznosc (np. Genotropin z programem IGF-1, rhGH bez programu
-   po Wlaczeniu IGF-1) i preparat nalezacy do programu — bez zdarzen i bez zmiany listy (jak dotad). */
-/** Rodzaj punktu GH: true — Increlex, false — rhGH, null — punkt bez leku i bez programu (jak Gp_rodzajPunktu Karty). */
-function ghRodzajPunktu(pk) {
-  if (!pk) return null;
-  if (pk.drug) return /^Increlex/.test(String(pk.drug));
-  if (pk.program) return /^IGF/.test(String(pk.program));
-  return null;
-}
-/** Stan biezacy z punktow kursu wg wieku (ostatni = biezacy preparat) — ta sama regula co Gp_biezacy Karty:
+   po Wlaczeniu IGF-1) i preparat nalezacy do programu — bez zdarzen i bez zmiany listy (jak dotad). */ /** Rodzaj punktu GH: true — Increlex, false — rhGH, null — punkt bez leku i bez programu (jak Gp_rodzajPunktu Karty). */
+  function ghRodzajPunktu(point) {
+    return point
+      ? point.drug
+        ? /^Increlex/.test(String(point.drug))
+        : point.program
+          ? /^IGF/.test(String(point.program))
+          : null
+      : null;
+  }
+  /** Stan biezacy z punktow kursu wg wieku (ostatni = biezacy preparat) — ta sama regula co Gp_biezacy Karty:
     { lek, program, increlex } — rodzaj z ostatniego punktu z lekiem albo programem; lek i program ostatniego punktu,
     a gdy pusty — ostatni wczesniejszy tego samego rodzaju; brak — "". */
-function ghBiezacy(punkty) {
-  const lista = Array.isArray(punkty)
-    ? punkty.filter((pk) => pk && (pk.type === "start" || pk.type === "continue" || pk.type === "end"))
-    : [];
-  let increlex = !1;
-  for (let j = lista.length - 1; j >= 0; j--) {
-    const r = ghRodzajPunktu(lista[j]);
-    if (r !== null) { increlex = r; break; }
-  }
-  const ost = lista[lista.length - 1] || null;
-  const zgodny = (pole, wzor) => {
-    for (let j = lista.length - 1; j >= 0; j--) {
-      const w = lista[j][pole];
-      if (w && wzor.test(String(w)) === increlex) return String(w);
+  function ghBiezacy(punkty) {
+    const lista = Array.isArray(punkty)
+      ? punkty.filter(
+          (point) => point && (point.type === 'start' || point.type === 'continue' || point.type === 'end'),
+        )
+      : [];
+    let increlex = false;
+    for (let idx = lista.length - 1; idx >= 0; idx--) {
+      const r = ghRodzajPunktu(lista[idx]);
+      if (r !== null) {
+        increlex = r;
+        break;
+      }
     }
-    return "";
-  };
-  return {
-    lek: ost && ost.drug ? String(ost.drug) : zgodny("drug", /^Increlex/),
-    program: ost && ost.program ? String(ost.program) : zgodny("program", /^IGF/),
-    increlex
-  };
-}
-/** Program biezacy (ghBiezacy(punkty).program); brak — "". */
-function ghProgramBiezacy(punkty) {
-  return ghBiezacy(punkty).program;
-}
-/** Punkty biezacego kursu wg wieku: kilka kursow — ostatni kurs (ghKursy); jeden kurs albo brak modulu kursow — cala
-    lista (lista = Gpo()) wg wieku, stabilnie (jak Karta: Gw_punktyProgramu). */
-function ghPunktyBiezacegoKursu(Gwk, lista) {
-  if (Gwk && Gwk.wiele && Gwk.biezacy) return Gwk.biezacy.punkty;
-  const wiek = (pk) => (pk ? (pk.ageYears || 0) * 12 + (pk.ageMonths || 0) : 0);
-  return (Array.isArray(lista) ? lista : []).map((pk, j) => ({ pk, j, m: wiek(pk) }))
-    .sort((q, r) => q.m - r.m || q.j - r.j).map((q) => q.pk);
-}
-/** Wiersz „Program terapeutyczny: …” nad tabela: program biezacy biezacego kursu; brak — program jak dotad (dotad). */
-function ghProgramWiersza(Gwk, dotad) {
-  return ghProgramBiezacy(ghPunktyBiezacegoKursu(Gwk, Gpo())) || dotad;
-}
-/** #therProg (F, lista z punktami): przy edycji — ghProgramEdycji (od P-GH-PROGRAM-EDYCJA; dotad: kurs edytowanego
+    const ost = lista[lista.length - 1] || null,
+      zgodny = (pole, wzor) => {
+        for (let idx = lista.length - 1; idx >= 0; idx--) {
+          const w = lista[idx][pole];
+          if (w && wzor.test(String(w)) === increlex) {
+            return String(w);
+          }
+        }
+        return '';
+      };
+    return {
+      lek: ost && ost.drug ? String(ost.drug) : zgodny('drug', /^Increlex/),
+      program: ost && ost.program ? String(ost.program) : zgodny('program', /^IGF/),
+      increlex,
+    };
+  }
+  /** Program biezacy (ghBiezacy(punkty).program); brak — "". */
+  function ghProgramBiezacy(punkty) {
+    return ghBiezacy(punkty).program;
+  }
+  /** Punkty biezacego kursu wg wieku: kilka kursow — ostatni kurs (ghKursy); jeden kurs albo brak modulu kursow — cala
+    lista (lista = validTherapyPoints()) wg wieku, stabilnie (jak Karta: Gw_punktyProgramu). */
+  function ghPunktyBiezacegoKursu(courses, lista) {
+    if (courses && courses.wiele && courses.biezacy) {
+      return courses.biezacy.punkty;
+    }
+    const wiek = (point) => (point ? (point.ageYears || 0) * 12 + (point.ageMonths || 0) : 0);
+    return (Array.isArray(lista) ? lista : [])
+      .map((point, idx) => ({
+        pk: point,
+        j: idx,
+        m: wiek(point),
+      }))
+      .sort((item, r) => item.m - r.m || item.j - r.j)
+      .map((item) => item.pk);
+  }
+  /** Wiersz „Program terapeutyczny: …” nad tabela: program biezacy biezacego kursu; brak — program jak dotad (dotad). */
+  function ghProgramWiersza(courses, dotad) {
+    return ghProgramBiezacy(ghPunktyBiezacegoKursu(courses, validTherapyPoints())) || dotad;
+  }
+  /** #therProg (F, lista z punktami): przy edycji — ghProgramEdycji (od P-GH-PROGRAM-EDYCJA; dotad: kurs edytowanego
     punktu, jak dotad — tylko zapas); inaczej jak wiersz. */
-function ghProgramPola(Gwk, dotad) {
-  return x != null ? ghProgramEdycji(Gwk, dotad) : ghProgramWiersza(Gwk, dotad);
-}
-/* P-GH-PROGRAM-EDYCJA (decyzja wlasciciela 2026-11-23: „popraw edycje punktu (pytanie 17)”; opis:
+  function ghProgramPola(courses, dotad) {
+    return currentEditingId != null ? ghProgramEdycji(courses, dotad) : ghProgramWiersza(courses, dotad);
+  }
+  /* P-GH-PROGRAM-EDYCJA (decyzja wlasciciela 2026-11-23: „popraw edycje punktu (pytanie 17)”; opis:
    docs/clinical/ALGORITHMS.md, wpis P-GH-PROGRAM-EDYCJA; latka: docs/ZRODLA_ARTEFAKTOW.md). Przy edycji punktu (x != null)
-   pole „Program terapeutyczny” (#therProg), a wiec program zapisany edycja (Gph: program z #therProg), to:
+   pole „Program terapeutyczny” (#therProg), a wiec program zapisany edycja (saveEditedPointWithApi: program z #therProg), to:
    1. program edytowanego punktu, gdy jest — takze gdy przeczy lekowi punktu (np. dawny zapis Genotropin z programem
       IGF-1): edycja nie poprawia programu po cichu;
    2. bez programu — program biezacy kursu z chwili tego punktu: ghBiezacy (regula P-GH-PROGRAM-BIEZACY, jak Gp_biezacy
@@ -186,197 +1531,1457 @@ function ghProgramPola(Gwk, dotad) {
       kursow, np. bez wieku — sam punkt), przy czym edytowany punkt ma lek z formularza edycji (#ghEditDrug; pusty —
       lek punktu): rodzaj z ostatniego punktu z lekiem albo programem, wiec z preparatu wybranego w formularzu; program
       — ostatni wczesniejszy program tego rodzaju. Zmiana preparatu w formularzu edycji takiego punktu liczy pole od nowa
-      (ghZmianaPreparatuEdycji: jeden sluchacz change na dokumencie, F());
+      (ghZmianaPreparatuEdycji: jeden sluchacz change na dokumencie, renderTherapyTable());
    3. bez tego — jak dotad (dotad: program Wlaczenia kursu edytowanego punktu, bez niego jego pierwszego punktu); takze
       gdy w kursie przed punktem nie ma programu rodzaju wybranego preparatu (np. Increlex w kursie bez programu IGF-1).
-   Dotad O() wpisywalo program punktu, a F() zaraz nadpisywalo go programem Wlaczenia: edycja Kontynuacji Genotropin (SNP)
+   Dotad editTherapyPoint() wpisywalo program punktu, a renderTherapyTable() zaraz nadpisywalo go programem Wlaczenia: edycja Kontynuacji Genotropin (SNP)
    po Wlaczeniu Increlex (IGF-1) zapisywala ja — takze bez zadnej zmiany — z programem IGF-1. Edytowanego punktu nie ma juz
-   na liscie (usuniety w trakcie edycji: F() biegnie przed zakonczeniem edycji, Gek) — edycja sie skonczyla: pole jak poza
+   na liscie (usuniety w trakcie edycji: renderTherapyTable() biegnie przed zakonczeniem edycji, endPointEdit) — edycja sie skonczyla: pole jak poza
    edycja (program biezacy). Blokada pola, lista preparatow formularza edycji (#ghEditDrug: preparaty programu punktu albo
    wszystkie), lista preparatow karty (ghPreparatyKarty nic nie robi przy edycji), zapis, walidacja, kursy i sejf — bez
    zmian; zapisane wczesniej punkty nie sa poprawiane. Koniec edycji liczy pole od nowa jak poza edycja takze tam, gdzie
    dotad pole zostawalo z chwili edycji (ghPoKoncuEdycji: zmiana pacjenta w innej ramce, formularz wsteczny), a formularz wstecznego punktu otwarty w trakcie edycji kopiuje program i lek biezacy kursu — to nowy
    punkt, nie edytowany (ghWstecznyZKarty). */
-function ghProgramEdycji(Gwk, dotad) {
-  const lista = Gpo();
-  const pk = lista.find((q) => String(q.id) === String(x));
-  if (!pk) return ghProgramWiersza(Gwk, dotad);
-  if (pk.program) return String(pk.program);
-  const wr = Gwk && Gwk.wiele ? Gwk.wgPunktu.get(pk) : null;
-  const kurs = wr && wr.kurs ? wr.kurs.punkty : ghPunktyBiezacegoKursu(null, lista);
-  const j = kurs.indexOf(pk);
-  const punkt = Object.assign({}, pk, { drug: Gpv("ghEditDrug", "") || pk.drug });
-  return ghProgramBiezacy((j >= 0 ? kurs.slice(0, j) : []).concat([punkt])) || dotad;
-}
-/** Zmiana preparatu w formularzu edycji punktu bez programu: pole „Program terapeutyczny” od nowa (F(), pkt 2 — rodzaj
+  function ghProgramEdycji(courses, dotad) {
+    const lista = validTherapyPoints(),
+      point = lista.find((item) => String(item.id) === String(currentEditingId));
+    if (!point) {
+      return ghProgramWiersza(courses, dotad);
+    }
+    if (point.program) {
+      return String(point.program);
+    }
+    const courseRow = courses && courses.wiele ? courses.wgPunktu.get(point) : null,
+      kurs = courseRow && courseRow.kurs ? courseRow.kurs.punkty : ghPunktyBiezacegoKursu(null, lista),
+      idx = kurs.indexOf(point),
+      punkt = Object.assign({}, point, {
+        drug: editFieldValue('ghEditDrug', '') || point.drug,
+      });
+    return ghProgramBiezacy((idx >= 0 ? kurs.slice(0, idx) : []).concat([punkt])) || dotad;
+  }
+  /** Zmiana preparatu w formularzu edycji punktu bez programu: pole „Program terapeutyczny” od nowa (renderTherapyTable(), pkt 2 — rodzaj
     z wybranego preparatu). Punkt z programem (pkt 1) i wpis bez rodzaju punktu (ghBiezacy go pomija, wiec lek nie
     zmienia wyniku) — bez zmian. */
-function ghZmianaPreparatuEdycji(ev) {
-  const t = ev && ev.target;
-  if (x == null || !t || t.id !== "ghEditDrug") return;
-  const pk = Gpo().find((q) => String(q.id) === String(x));
-  if (!pk || pk.program || !(pk.type === "start" || pk.type === "continue" || pk.type === "end")) return;
-  try {
-    F();
-  } catch (e) {
-    p("Zignorowany błąd pomocniczy w monitorze terapii GH/IGF-1", e);
+  function ghZmianaPreparatuEdycji(ev) {
+    const t = ev && ev.target;
+    if (currentEditingId == null || !t || t.id !== 'ghEditDrug') {
+      return;
+    }
+    const point = validTherapyPoints().find((item) => String(item.id) === String(currentEditingId));
+    if (
+      !(
+        !point ||
+        point.program ||
+        !(point.type === 'start' || point.type === 'continue' || point.type === 'end')
+      )
+    ) {
+      try {
+        renderTherapyTable();
+      } catch (error) {
+        logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', error);
+      }
+    }
   }
-}
-try {
-  typeof window < "u" && typeof document < "u" && !window.__ghProgramEdycjiBound && typeof document.addEventListener == "function"
-    && (window.__ghProgramEdycjiBound = !0, document.addEventListener("change", ghZmianaPreparatuEdycji));
-} catch (e) {
-  /* bez dokumentu — bez sluchacza */
-}
-/** Koniec edycji bez F() (wpiecia P-GH-PROGRAM-EDYCJA): pole „Program terapeutyczny” od nowa, jak poza edycja (F()
-    z x == null). Dotad Gek() bez F() zostawial pole z chwili edycji, a z nim program nastepnego punktu z karty: zmiana
-    pacjenta w innej ramce (zdarzenie storage vildaCurrentPatientId) i odczyt listy D() formularza wstecznego (i() przy
-    otwarciu, ghAddRetroPoint), gdy edytowanego punktu nie ma juz na liscie. Tam, gdzie po Gek() idzie F() (D() w
+  try {
+    if (
+      typeof window !== 'undefined' &&
+      typeof document !== 'undefined' &&
+      !window.__ghProgramEdycjiBound &&
+      typeof document.addEventListener === 'function'
+    ) {
+      window.__ghProgramEdycjiBound = true;
+      document.addEventListener('change', ghZmianaPreparatuEdycji);
+    }
+  } catch {
+    /* bez dokumentu — bez sluchacza */
+  }
+  /** Koniec edycji bez renderTherapyTable() (wpiecia P-GH-PROGRAM-EDYCJA): pole „Program terapeutyczny” od nowa, jak poza edycja (renderTherapyTable()
+    z x == null). Dotad endPointEdit() bez renderTherapyTable() zostawial pole z chwili edycji, a z nim program nastepnego punktu z karty: zmiana
+    pacjenta w innej ramce (zdarzenie storage vildaCurrentPatientId) i odczyt listy loadTherapyPoints() formularza wstecznego (i() przy
+    otwarciu, ghAddRetroPoint), gdy edytowanego punktu nie ma juz na liscie. Tam, gdzie po endPointEdit() idzie renderTherapyTable() (loadTherapyPoints() w
     odswiezeniu, zapis edycji, He), bez zmian. */
-function ghPoKoncuEdycji() {
-  try {
-    F();
-  } catch (e) {
-    p("Zignorowany błąd pomocniczy w monitorze terapii GH/IGF-1", e);
+  function ghPoKoncuEdycji() {
+    try {
+      renderTherapyTable();
+    } catch (error) {
+      logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', error);
+    }
   }
-}
-/** Formularz wstecznego punktu (ghOpenRetroForm, wpiecie P-GH-PROGRAM-EDYCJA) kopiuje program pola i preparat karty;
+  /** Formularz wstecznego punktu (ghOpenRetroForm, wpiecie P-GH-PROGRAM-EDYCJA) kopiuje program pola i preparat karty;
     otwarty w trakcie edycji punktu — program i lek biezacy kursu (ghBiezacy, jak pole poza edycja), nie edytowanego
     punktu: to nowy punkt. Brak programu albo leku biezacego — jak dotad (pole, preparat karty). pole: "program" | "lek". */
-function ghWstecznyZKarty(pole, wartosc) {
-  if (x == null) return wartosc;
-  const lista = Gpo();
-  if (pole === "program") return ghProgramPozaEdycji(lista) || wartosc;
-  return ghBiezacy(ghPunktyBiezacegoKursu(ghKursyMonitora(lista), lista))[pole] || wartosc;
-}
-/** Program, ktory pole pokazuje poza edycja (F(), x == null): program biezacy biezacego kursu, a bez niego dawne
-    wyrazenie F() — Wlaczenie biezacego kursu przy kilku kursach, inaczej pierwsze Wlaczenie albo pierwszy punkt listy
-    (kolejnosc F(): wiersze kursow, bez modulu kursow — rodzaj, potem wiek). Formularz wsteczny otwarty w trakcie edycji
+  function ghWstecznyZKarty(pole, wartosc) {
+    if (currentEditingId == null) {
+      return wartosc;
+    }
+    const lista = validTherapyPoints();
+    return pole === 'program'
+      ? ghProgramPozaEdycji(lista) || wartosc
+      : ghBiezacy(ghPunktyBiezacegoKursu(ghKursyMonitora(lista), lista))[pole] || wartosc;
+  }
+  /** Program, ktory pole pokazuje poza edycja (renderTherapyTable(), x == null): program biezacy biezacego kursu, a bez niego dawne
+    wyrazenie renderTherapyTable() — Wlaczenie biezacego kursu przy kilku kursach, inaczej pierwsze Wlaczenie albo pierwszy punkt listy
+    (kolejnosc renderTherapyTable(): wiersze kursow, bez modulu kursow — rodzaj, potem wiek). Formularz wsteczny otwarty w trakcie edycji
     nie bierze wiec programu edytowanego punktu z zablokowanego pola, gdy kurs nie ma programu biezacego (przeglad
     2026-11-23: W Genotropin SNP → K Genotropin PWS → K Increlex bez programu, edycja K PWS — formularz wsteczny SNP
     jak poza edycja, nie PWS). */
-function ghProgramPozaEdycji(lista) {
-  const Gwk = ghKursyMonitora(lista);
-  const b = ghBiezacy(ghPunktyBiezacegoKursu(Gwk, lista)).program;
-  if (b) return b;
-  const r = { start: 0, continue: 1, end: 2 };
-  const wiek = (pk) => (pk.ageYears || 0) * 12 + (pk.ageMonths || 0);
-  const i = Gwk ? Gwk.wiersze.map((w) => w.p)
-    : lista.slice().sort((o, d) => ((r[o.type] ?? 1) - (r[d.type] ?? 1)) || (wiek(o) - wiek(d)));
-  const s = i.find((y) => y.type === "start");
-  let l = s && s.program ? s.program : (i[0] && i[0].program) || "";
-  if (Gwk && Gwk.wiele) l = ghProgramKursu(Gwk.biezacy) || l;
-  return l ? String(l) : "";
-}
-/** Reczna data kontroli i wlasna liczba dni karty po zdarzeniach zmiany (u() w gh_igf_therapy.js je czysci): wpisane
-    wczesniej wracaja przez restoreState karty (bez zdarzen); dawka w trybie pola, ktore lekarz wypelnia (kg albo podawana). */
-function ghPrzywrocDateKarty(przed) {
-  const A = typeof window < "u" ? window.vildaGhIgfPersistApi : null;
-  if (!przed || !(przed.manualControlDate || przed.customDays) || !A || typeof A.captureState != "function" || typeof A.restoreState != "function") return;
-  const s = A.captureState();
-  if (!s || (s.manualControlDate === przed.manualControlDate && s.customDays === przed.customDays)) return;
-  const abs = document.getElementById("therDailyDoseAbs");
-  const podawana = !!(abs && abs.dataset && abs.dataset.vildaDawka === "podawana");
-  A.restoreState(Object.assign({}, s, podawana ? { dailyDose: "" } : { dailyDoseAbs: "" },
-    { manualControlDate: przed.manualControlDate, customDays: przed.customDays }));
-}
-/** Lista preparatow karty za programem pola (F, poza edycja): tylko gdy wybrany preparat nie nalezy do programu,
-    a program pola zgadza sie z rodzajem biezacego preparatu kursu. */
-function ghPreparatyKarty(prog, program, Gwk) {
-  if (x != null || !prog || !program || prog.value !== program) return;
-  const leki = R[program], lek = document.getElementById("therDrug");
-  if (!leki || !lek || leki.indexOf(lek.value) >= 0) return;
-  const b = ghBiezacy(ghPunktyBiezacegoKursu(Gwk, Gpo()));
-  if (/^IGF/.test(program) !== b.increlex) return;
-  try {
-    const A = typeof window < "u" ? window.vildaGhIgfPersistApi : null;
-    const przed = A && typeof A.captureState == "function" ? A.captureState() : null;
-    prog.dispatchEvent(new Event("change", { bubbles: !0 }));
-    if (b.lek && lek.value !== b.lek && Array.prototype.some.call(lek.options || [], (op) => op.value === b.lek)) {
-      lek.value = b.lek;
-      lek.dispatchEvent(new Event("change", { bubbles: !0 }));
+  function ghProgramPozaEdycji(lista) {
+    const courses = ghKursyMonitora(lista),
+      currentProgram = ghBiezacy(ghPunktyBiezacegoKursu(courses, lista)).program;
+    if (currentProgram) {
+      return currentProgram;
     }
-    ghPrzywrocDateKarty(przed);
-  } catch (e) {
-    p("Zignorowany błąd pomocniczy w monitorze terapii GH/IGF-1", e);
+    const typeOrder = {
+        start: 0,
+        continue: 1,
+        end: 2,
+      },
+      wiek = (point) => (point.ageYears || 0) * 12 + (point.ageMonths || 0),
+      ordered = courses
+        ? courses.wiersze.map((w) => w.p)
+        : lista
+            .slice()
+            .sort(
+              (o, d) =>
+                (typeOrder[o.type] ?? 1) - (typeOrder[d.type] ?? 1) || wiek(o) - wiek(d),
+            ),
+      startPoint = ordered.find((y) => y.type === 'start');
+    let program = startPoint && startPoint.program ? startPoint.program : (ordered[0] && ordered[0].program) || '';
+    if (courses && courses.wiele) {
+      program = ghProgramKursu(courses.biezacy) || program;
+    }
+    return program ? String(program) : '';
   }
-}
-/** Podpowiedz nad formularzem (#ghTherapyStartHint): tekst albo null (ukryta). Jeden kurs: brak Wlaczenia — jak
+  /** Reczna data kontroli i wlasna liczba dni karty po zdarzeniach zmiany (u() w gh_igf_therapy.js je czysci): wpisane
+    wczesniej wracaja przez restoreState karty (bez zdarzen); dawka w trybie pola, ktore lekarz wypelnia (kg albo podawana). */
+  function ghPrzywrocDateKarty(przed) {
+    const cardApi = typeof window !== 'undefined' ? window.vildaGhIgfPersistApi : null;
+    if (
+      !przed ||
+      !(przed.manualControlDate || przed.customDays) ||
+      !cardApi ||
+      typeof cardApi.captureState !== 'function' ||
+      typeof cardApi.restoreState !== 'function'
+    ) {
+      return;
+    }
+    const s = cardApi.captureState();
+    if (!s || (s.manualControlDate === przed.manualControlDate && s.customDays === przed.customDays)) {
+      return;
+    }
+    const abs = document.getElementById('therDailyDoseAbs'),
+      podawana = !!(abs && abs.dataset && abs.dataset.vildaDawka === 'podawana');
+    cardApi.restoreState(
+      Object.assign(
+        {},
+        s,
+        podawana
+          ? {
+              dailyDose: '',
+            }
+          : {
+              dailyDoseAbs: '',
+            },
+        {
+          manualControlDate: przed.manualControlDate,
+          customDays: przed.customDays,
+        },
+      ),
+    );
+  }
+  /** Lista preparatow karty za programem pola (F, poza edycja): tylko gdy wybrany preparat nie nalezy do programu,
+    a program pola zgadza sie z rodzajem biezacego preparatu kursu. */
+  function ghPreparatyKarty(prog, program, courses) {
+    if (currentEditingId != null || !prog || !program || prog.value !== program) {
+      return;
+    }
+    const leki = DRUGS_BY_PROGRAM_EDIT[program],
+      lek = document.getElementById('therDrug');
+    if (!leki || !lek || leki.indexOf(lek.value) >= 0) {
+      return;
+    }
+    const b = ghBiezacy(ghPunktyBiezacegoKursu(courses, validTherapyPoints()));
+    if (/^IGF/.test(program) === b.increlex) {
+      try {
+        const cardApi = typeof window !== 'undefined' ? window.vildaGhIgfPersistApi : null,
+          przed = cardApi && typeof cardApi.captureState === 'function' ? cardApi.captureState() : null;
+        prog.dispatchEvent(
+          new Event('change', {
+            bubbles: true,
+          }),
+        );
+        if (
+          b.lek &&
+          lek.value !== b.lek &&
+          Array.prototype.some.call(lek.options || [], (op) => op.value === b.lek)
+        ) {
+          lek.value = b.lek;
+          lek.dispatchEvent(
+            new Event('change', {
+              bubbles: true,
+            }),
+          );
+        }
+        ghPrzywrocDateKarty(przed);
+      } catch (error) {
+        logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', error);
+      }
+    }
+  }
+  /** Podpowiedz nad formularzem (#ghTherapyStartHint): tekst albo null (ukryta). Jeden kurs: brak Wlaczenia — jak
     dotad; po Zakonczeniu — prosba o Wlaczenie (wznowienie). Kilka kursow: biezacy kurs bez Wlaczenia (W2) — prosba
     o dopisanie Wlaczenia nie pozniej niz pierwszy punkt kursu; po Zakonczeniu — prosba o Wlaczenie. */
-function ghPodpowiedzKursu(Gwk, lista) {
-  const k = Gwk.biezacy;
-  if (!Gwk.wiele) {
-    if (lista.length > 0 && !lista.some((q) => q.type === "start")) return GH_PODPOWIEDZ_BEZ_STARTU;
-    return k && k.b != null ? GH_PODPOWIEDZ_WZNOWIENIE : null;
+  function ghPodpowiedzKursu(courses, lista) {
+    const course = courses.biezacy;
+    return courses.wiele
+      ? course.wlaczenie
+        ? course.b != null
+          ? GH_PODPOWIEDZ_WZNOWIENIE
+          : null
+        : 'Kurs ' +
+          course.numer +
+          ' (po \u201EZako\u0144czeniu leczenia\u201D) nie ma punktu \u201EW\u0142\u0105czenie leczenia\u201D. Dodaj go (tak\u017Ce wstecznie) \u2014 w wieku nie p\xF3\u017Aniejszym ni\u017C pierwszy punkt tego kursu (' +
+          ghWiekKursuTekst(course.punkty[0]) +
+          ') \u2014 aby czas leczenia, tempo i zmiany liczy\u0142y si\u0119 od wznowienia.'
+      : lista.length > 0 && !lista.some((item) => item.type === 'start')
+        ? GH_PODPOWIEDZ_BEZ_STARTU
+        : course && course.b != null
+          ? GH_PODPOWIEDZ_WZNOWIENIE
+          : null;
   }
-  if (!k.wlaczenie) {
-    return "Kurs " + k.numer + " (po „Zakończeniu leczenia”) nie ma punktu „Włączenie leczenia”. Dodaj go (także wstecznie) — w wieku nie późniejszym niż pierwszy punkt tego kursu (" + ghWiekKursuTekst(k.punkty[0]) + ") — aby czas leczenia, tempo i zmiany liczyły się od wznowienia.";
+  /** Metryki: grupy punktow kursow (kazda z polem kurs) w kolejnosci kursow. */
+  function ghGrupyKursow(courses) {
+    const grupy = [];
+    let ost;
+    courses.wiersze.forEach((courseRow) => {
+      if (!grupy.length || courseRow.kurs !== ost) {
+        const g = [];
+        g.kurs = courseRow.kurs;
+        grupy.push(g);
+        ost = courseRow.kurs;
+      }
+      grupy[grupy.length - 1].push(courseRow.p);
+    });
+    return grupy;
   }
-  return k.b != null ? GH_PODPOWIEDZ_WZNOWIENIE : null;
-}
-/** Metryki: grupy punktow kursow (kazda z polem kurs) w kolejnosci kursow. */
-function ghGrupyKursow(Gwk) {
-  const grupy = [];
-  let ost;
-  Gwk.wiersze.forEach((wr) => {
-    if (!grupy.length || wr.kurs !== ost) {
-      const g = [];
-      g.kurs = wr.kurs;
-      grupy.push(g);
-      ost = wr.kurs;
+  /** Metryki kilku kursow: wiersze grupy dostaja numer kursu (Gw_kurs) i opis kursu >= 2 (Gw_naglowek). */
+  function ghOznaczKurs(metryki, grupa) {
+    const course = grupa.kurs;
+    if (course) {
+      for (let idx = metryki.length - grupa.length; idx < metryki.length; idx++) {
+        metryki[idx].Gw_kurs = course.numer;
+        if (course.numer > 1) {
+          metryki[idx].Gw_naglowek = ghOpisKursu(course);
+        }
+      }
     }
-    grupy[grupy.length - 1].push(wr.p);
-  });
-  return grupy;
-}
-/** Metryki kilku kursow: wiersze grupy dostaja numer kursu (Gw_kurs) i opis kursu >= 2 (Gw_naglowek). */
-function ghOznaczKurs(metryki, grupa) {
-  const k = grupa.kurs;
-  if (!k) return;
-  for (let j = metryki.length - grupa.length; j < metryki.length; j++) {
-    metryki[j].Gw_kurs = k.numer;
-    k.numer > 1 && (metryki[j].Gw_naglowek = ghOpisKursu(k));
   }
-}
-/** Tabela metryk: separator przed pierwszym wierszem kursu k >= 2. */
-function ghSeparatorMetryki(tbody, wiersz, poprzedni) {
-  if (!wiersz || !wiersz.Gw_naglowek || (poprzedni && poprzedni.Gw_kurs === wiersz.Gw_kurs)) return;
-  ghWierszKursu(tbody, 4, wiersz.Gw_naglowek);
-}
-/** B.64: przy kilku kursach tylko wiersze biezacego (ostatniego) kursu; jeden kurs — wszystkie, jak dotad. */
-function ghMetrykiBiezacegoKursu(metryki) {
-  if (!Array.isArray(metryki) || !metryki.some((q) => q && q.Gw_kurs != null)) return metryki;
-  const ost = Math.max.apply(null, metryki.map((q) => (q && q.Gw_kurs) || 0));
-  return metryki.filter((q) => q && q.Gw_kurs === ost);
-}
-/** Wiek nowego punktu (karta: #age, #ageMonths) albo edytowanego (formularz edycji) dla reguly kursow. */
-function ghWiekNowegoPunktu(A, edytowany) {
-  return edytowany != null
-    ? A.wiekMiesZPol(Gpv("ghEditAge"), Gpv("ghEditAgeMonths"))
-    : A.wiekMiesZPol((document.getElementById("age") || {}).value, (document.getElementById("ageMonths") || {}).value);
-}
-/** Formularz wstecznego punktu: rodzaje mozliwe w jakimkolwiek wieku (VildaGhPunkty.dostepneRodzaje, wsteczny);
+  /** Tabela metryk: separator przed pierwszym wierszem kursu k >= 2. */
+  function ghSeparatorMetryki(tbody, wiersz, poprzedni) {
+    if (!(!wiersz || !wiersz.Gw_naglowek || (poprzedni && poprzedni.Gw_kurs === wiersz.Gw_kurs))) {
+      ghWierszKursu(tbody, 4, wiersz.Gw_naglowek);
+    }
+  }
+  /** B.64: przy kilku kursach tylko wiersze biezacego (ostatniego) kursu; jeden kurs — wszystkie, jak dotad. */
+  function ghMetrykiBiezacegoKursu(metryki) {
+    if (!Array.isArray(metryki) || !metryki.some((item) => item && item.Gw_kurs != null)) {
+      return metryki;
+    }
+    const ost = Math.max.apply(
+      null,
+      metryki.map((item) => (item && item.Gw_kurs) || 0),
+    );
+    return metryki.filter((item) => item && item.Gw_kurs === ost);
+  }
+  /** Wiek nowego punktu (karta: #age, #ageMonths) albo edytowanego (formularz edycji) dla reguly kursow. */
+  function ghWiekNowegoPunktu(pointsApi, edytowany) {
+    return edytowany != null
+      ? pointsApi.wiekMiesZPol(editFieldValue('ghEditAge'), editFieldValue('ghEditAgeMonths'))
+      : pointsApi.wiekMiesZPol(
+          (document.getElementById('age') || {}).value,
+          (document.getElementById('ageMonths') || {}).value,
+        );
+  }
+  /** Formularz wstecznego punktu: rodzaje mozliwe w jakimkolwiek wieku (VildaGhPunkty.dostepneRodzaje, wsteczny);
     false bez zgodnego modulu punktow (wtedy dotychczasowe opcje, a zapis i tak odmowi). Bramka jak ostrzezenie
-    o uszkodzonych wpisach (Gpb): opcje formularza nie zaleza od modulu dawki (bez niego odmawia dopiero zapis, D6). */
-function ghRodzajeWsteczne(select, lista) {
-  const A = Gpb();
-  if (!A) return !1;
-  const r = A.dostepneRodzaje(lista, { wsteczny: !0 });
-  Array.prototype.forEach.call(select.options || [], (o) => {
-    o.value === "start" ? (o.disabled = !r.start) : o.value === "continue" ? (o.disabled = !r.continue) : o.value === "end" && (o.disabled = !r.end);
-  });
-  select.value = r.domyslny;
-  return !0;
-}function F(){try{var e=Gpo().length,n=document.getElementById("ghTabMonCount");n&&(n.textContent=String(e)),typeof window.setModuleMonitorBadge=="function"&&window.setModuleMonitorBadge("toggleIgfTests",e)}catch{}const t=document.getElementById("ghTherapyTbody");if(!t)return;/* P-GH-PUNKTY-USZKODZONE */try{Gpu(t)}catch(c){p("Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1",c)}if(Z(t),Gpo().length===0){const o=document.createElement("tr"),d=document.createElement("td");d.colSpan=9,d.style.textAlign="center",d.style.padding="0.8rem",d.textContent="Brak zapisanych punkt\xF3w leczenia.",o.appendChild(d),t.appendChild(o);try{const l=document.getElementById("ghTherapyStartHint");l&&(l.style.display="none")}catch(l){p("Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1",l)}try{de()}catch(l){p("Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1",l)}/* P-GH-DOCPRO: po usunieciu OSTATNIEGO punktu lustro w karcie zaawansowanej tez sie odswieza - wczesniej wiersz usunietego punktu zostawal w advancedGrowthData do przeladowania. */try{typeof ue=="function"&&ue()}catch(l){p("Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1",l)}/* P-GH-PROGRAM-ODBLOKUJ (2026-11-12): pusta lista punktow konczy F() wczesniej, wiec odblokowanie programu z konca F()
-   (else o.disabled=!1) nie wykonywalo sie nigdy. Po „Wyczysc wszystkie pola”, usunieciu ostatniego punktu albo wczytaniu
-   pacjenta bez punktow GH pole „Program terapeutyczny” zostawalo zablokowane do przeladowania strony. Bez punktow program
-   nie wynika z punktu „Wlaczenie”, wiec pole jest znow do wyboru. Wartosc programu i obliczenia bez zmian. */
-try{const Gpr=document.getElementById("therProg");Gpr&&(Gpr.disabled=!1)}catch(l){p("Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1",l)}return}/* P-GH-WZNOWIENIE czesc 2 */const Gwk=ghKursyMonitora(Gpo()),r={start:0,continue:1,end:2},i=Gwk?Gwk.wiersze.map(Gww=>Gww.p):Gpo().sort((o,d)=>{const l=r[o.type]??1,s=r[d.type]??1;if(l!==s)return l-s;const y=(o.ageYears||0)*12+(o.ageMonths||0),g=(d.ageYears||0)*12+(d.ageMonths||0);return y-g});if(i.length>0){let o=null;for(const d of i)if(d.type==="start"){o=d.program;break}Gwk&&Gwk.wiele&&(o=ghProgramKursu(Gwk.biezacy));/* P-GH-PROGRAM-BIEZACY */o=ghProgramWiersza(Gwk,o);if(!o&&i[0]&&(o=i[0].program),o){const d=document.createElement("tr");d.classList.add("gh-program-row");const l=document.createElement("td");l.colSpan=9,l.style.fontWeight="600",l.style.background="var(--card, #f3f3f3)",l.style.textAlign="left",l.style.padding="0.5rem",l.textContent="Program terapeutyczny: "+o,d.appendChild(l),t.appendChild(d)}}let a=null;i.forEach(o=>{ghSeparatorKursu(t,Gwk,o)&&(a=null);if(a!=null&&o.drug&&String(o.drug)!==String(a)){const m=document.createElement("tr");m.classList.add("gh-switch-row");const z=document.createElement("td");z.colSpan=9,z.style.fontWeight="600",z.style.background="#FFF4E5",z.style.color="#8A4B08",z.style.textAlign="left",z.style.padding="0.45rem 0.6rem";let E="";if(o.ageYears!=null||o.ageMonths!=null){const I=Math.floor(o.ageYears||0),C=typeof o.ageMonths=="number"&&!isNaN(o.ageMonths)?Math.round(o.ageMonths):0;E=` (od ${I}\xA0l. i ${C}\xA0m.)`}z.textContent=`\u{1F504} Zmiana preparatu: ${a} \u2192 ${o.drug}${E}`,m.appendChild(z),t.appendChild(m)}o.drug&&(a=o.drug);const d=document.createElement("tr");x&&String(o.id)===String(x)&&d.classList.add("editing-gh-pt-row");const l=o.weight!=null?T(o.weight,2):"\u2014",s=o.height!=null?T(o.height,2):"\u2014",y=o.boneAge!=null?T(o.boneAge,2):"\u2014",g=Ge(o);let v="\u2014";if(o.ageYears!=null||o.ageMonths!=null){const m=Math.floor(o.ageYears||0);let z;if(typeof o.ageMonths=="number"&&!isNaN(o.ageMonths))z=Math.round(o.ageMonths);else{const E=(o.ageYears||0)-m;z=Math.round(E*12)}v=`${m}\xA0l. i ${z}\xA0m.`}const h=m=>{const z=document.createElement("td");z.textContent=m==null?"\u2014":String(m),d.appendChild(z)};h(ke(o.type)),h(v),h(l),h(s),h(y),h(o.drug?o.drug:"\u2014"),h(g),d.lastChild&&d.lastChild.classList.add("gh-dawka-komorka");const u=document.createElement("td"),c=Ae(o);if(c==null)u.textContent="\u2014";else if(u.textContent=c.text,c.warn){const m=document.createElement("span");m.textContent=" \u26A0",m.style.color="#B45309",m.title="Dla preparatu tygodniowego IGF-1 pobiera sie ~4 dni po dawce (okno 3-5 dni).",u.appendChild(m)}d.appendChild(u);const f=document.createElement("td"),w=document.createElement("button");w.type="button",w.className="edit-gh-pt-btn",w.setAttribute("data-id",String(o.id)),w.textContent="Edytuj";const b=document.createElement("button");b.type="button",b.className="delete-gh-pt-btn",b.setAttribute("data-id",String(o.id)),b.textContent="Usu\u0144",f.appendChild(w),f.appendChild(document.createTextNode(" ")),f.appendChild(b),d.appendChild(f),t.appendChild(d)}),t.querySelectorAll(".delete-gh-pt-btn").forEach(o=>{o.addEventListener("click",function(d){const l=this.getAttribute("data-id");try{Ce(l)}catch{re(l)}})}),t.querySelectorAll(".edit-gh-pt-btn").forEach(o=>{o.addEventListener("click",function(d){const l=this.getAttribute("data-id");typeof O=="function"&&O(l)})});try{const o=document.getElementById("therProg");if(o)if(i.length>0){let l=null,Gprp=o.value;const s=i.find(y=>y.type==="start");s&&s.program?l=s.program:i[0]&&i[0].program&&(l=i[0].program),Gwk&&Gwk.wiele&&(l=ghProgramKursu(ghKursProgramu(Gwk))||l),/* P-GH-PROGRAM-BIEZACY */l=ghProgramPola(Gwk,l),l&&(o.value=l),o.disabled=!0,ghPreparatyKarty(o,l,Gwk),/* P-GH-DAWKA-DOMYSLNA (2026-12-01): po ustawieniu programu kursu bez zdarzenia karta przelicza propozycje dla tego programu (ghRecalcTherapy -> T() -> Gdks), wiec ekran i punkt z karty maja te sama dawke. */o.value!==Gprp&&typeof window.ghRecalcTherapy=="function"&&window.ghRecalcTherapy()}else o.disabled=!1}catch(o){p("Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1",o)}try{const o=document.getElementById("ghTherapyStartHint");if(o){const d=i.some(l=>l.type==="start"),Gwh=Gwk?ghPodpowiedzKursu(Gwk,i):i.length>0&&!d?GH_PODPOWIEDZ_BEZ_STARTU:null;Gwh&&o.textContent!==Gwh&&(o.textContent=Gwh),o.style.display=Gwh?"":"none"}}catch(o){p("Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1",o)}try{de()}catch(o){p("Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1",o)}try{typeof ue=="function"&&ue()}catch(o){p("Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1",o)}}function ae(){const e=Gpo();e.sort((h,u)=>{const c=(h.ageYears||0)*12+(h.ageMonths||0),f=(u.ageYears||0)*12+(u.ageMonths||0);return c-f});/* P-GH-WZNOWIENIE czesc 2 */const Gwk=ghKursyMonitora(e),Gwg=Gwk&&Gwk.wiele?ghGrupyKursow(Gwk):[e];const n=[];if(e.length===0)return window.ghTherapyMetrics=n,n;let t="M";try{const h=document.getElementById("sex");t=h&&h.value||"M"}catch{t="M"}let r=null;try{/* P-SDS-2: hSDS i mpSDS z rdzenia, ktory stosuje regule siatki silnika (PALCZEWSKA honorowana takze w 18. r.z.). */r=function(u,c,f){if(typeof calcPercentileStats=="function"){/* P-WIEK-POMIARU-2 (polecenie wlasciciela 2026-10-13): punkty terapii GH sa zapisane bez daty pomiaru, wiec licza sie w pelnych miesiacach podanych jawnie ({wiekMies:null}). Bez tego bramka DOB-AGE-4 dawala punktowi z tego samego miesiaca zycia dokladny wiek dzisiejszej wizyty z formularza. */const w=calcPercentileStats(u,t,c,f,{wiekMies:null});return w&&typeof w.sd=="number"?w.sd:null}return null}}catch{r=null}let i=null;try{const h=typeof window<"u"?window.advancedGrowthData:null;if(h&&h.targetHeight!=null&&isFinite(h.targetHeight)&&typeof r=="function"){const u=typeof vildaMpSdsStats=="function"?(function(){const q=vildaMpSdsStats(h.targetHeight,t,null);return q?q.sd:null})():r(h.targetHeight,18,"HT");typeof u=="number"&&isFinite(u)&&(i=u)}if(i===null&&h&&h.targetStats&&typeof h.targetStats.sd=="number"&&isFinite(h.targetStats.sd)&&(i=h.targetStats.sd),i===null){const u=document.getElementById("advMotherHeight"),c=document.getElementById("advFatherHeight");let f=u?parseFloat(u.value):NaN,w=c?parseFloat(c.value):NaN;try{const m=De(),z=m&&m.root&&typeof m.root=="object"?m.root:null,E=m&&m.byId&&typeof m.byId=="object"?m.byId:{};if(isNaN(f)){const I=z&&typeof z.advMotherHeight<"u"?z.advMotherHeight:E.advMotherHeight,C=parseFloat(I);isNaN(C)||(f=C)}if(isNaN(w)){const I=z&&typeof z.advFatherHeight<"u"?z.advFatherHeight:E.advFatherHeight,C=parseFloat(I);isNaN(C)||(w=C)}}catch(m){p("Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1",m)}let b=null;if(!isNaN(f)&&!isNaN(w)&&(t==="F"?b=(w-13+f)/2:b=(f+13+w)/2),b!==null&&!isNaN(b)&&typeof calcPercentileStats=="function"){const m=typeof vildaMpSdsStats=="function"?vildaMpSdsStats(b,t,null):calcPercentileStats(b,t,18,"HT");m&&typeof m.sd=="number"&&isFinite(m.sd)&&(i=m.sd)}}}catch{i=null}let a=null,o=null,d=null;for(const Gwe of Gwg){a=null,o=null,d=null;try{const h=Gwe.find(u=>u&&u.type==="start");if(h&&h.height!=null&&isFinite(h.height)&&r){const u=((h.ageYears||0)*12+(h.ageMonths||0))/12,c=r(h.height,u,"HT");c!==null&&isFinite(c)&&(a=c,i!==null&&isFinite(i)&&(d=c-i))}}catch{}let l=null,s=null,y=null,g=null,v=null;Gwe.forEach((h,u)=>{const c=(h.ageYears||0)*12+(h.ageMonths||0),f=c/12,w=h.height;let b=null;w!=null&&isFinite(w)&&r&&(b=r(w,f,"HT"));let m=null,Bg0=null,Bk0=!1;if(u>0&&v!=null&&w!=null&&isFinite(w)&&g!=null){/* P-TEMPO etap 4: tempo miedzy kolejnymi wizytami liczy WYLACZNIE VildaTempoWzrastania.odcinek(); odstep < 6 mies. niesie flage krotkiego odstepu (pokazywany z oznaczeniem, bez werdyktu). */const Tq=typeof window<"u"&&window.VildaTempoWzrastania&&typeof window.VildaTempoWzrastania.odcinek=="function"?window.VildaTempoWzrastania.odcinek({ageMonths:g,height:v},{ageMonths:c,height:w}):null;Tq&&Tq.cmPerYear!=null&&(m=Tq.cmPerYear,Bg0=Tq.gapM/12,Bk0=!!Tq.krotki)}a===null&&b!==null&&(a=b),o===null&&m!==null&&(o=m);const z=b!==null&&a!==null?b-a:null,E=b!==null&&l!==null?b-l:null,I=m!==null&&o!==null?m-o:null,C=m!==null&&s!==null?m-s:null;let S=null;b!==null&&i!==null&&(S=b-i),d===null&&S!==null&&(d=S);const H=S!==null&&d!==null?S-d:null,ee=S!==null&&y!==null?S-y:null;n.push({id:h.id,ageYears:f,ageMonths:c,hSDS_abs:b,hSDS_deltaBase:z,hSDS_deltaPrev:E,gv_abs:m,gvOknoLat:Bg0,gvKrotki:Bk0,gv_deltaBase:I,gv_deltaPrev:C,hDiff_abs:S,hDiff_deltaBase:H,hDiff_deltaPrev:ee}),b!==null&&(l=b),m!==null&&(s=m),S!==null&&(y=S),g=c,v=w}),Gwk&&Gwk.wiele&&ghOznaczKurs(n,Gwe)}return window.ghTherapyMetrics=n,n}function Pe(){const e=Gpo();e.sort((o,d)=>{const l=(o.ageYears||0)*12+(o.ageMonths||0),s=(d.ageYears||0)*12+(d.ageMonths||0);return l-s});let n=[];try{n=ae()||[]}catch{n=[]}const t={};n.forEach(o=>{o&&o.id!=null&&(t[String(o.id)]=o.hSDS_abs)});/* P-TEMPO etap 4: JEDNA implementacja segmentow wg preparatu (gh_therapy_segments.js), grupowanie po pelnej nazwie preparatu (decyzja wlasciciela 2026-09-15). Do SW 1.0.946 monitor mial wlasna kopie, a Karta pacjenta drugi wariant grupujacy po marce — ten sam pacjent dostawal dwa rozne „Sr. tempo". */const x=typeof window<"u"?window.VildaGhSegments:null,k=x&&typeof x.ghSegmentByDrug=="function"?x.ghSegmentByDrug(e,{hsdsById:t}):null,r=k&&Array.isArray(k.segments)?k.segments:[];return window.ghTherapySegments=r,{segments:r,switches:Math.max(0,r.length-1)}}function Ne(){const e=document.getElementById("ghTherapySegmentsSection");if(!e)return;Z(e);let n;try{n=Pe()}catch{n={segments:[],switches:0}}const t=n&&n.segments?n.segments:[];if(t.length<2){e.style.display="none";return}e.style.display="";const r=document.createElement("h3");r.textContent="Odpowied\u017A na leczenie wg preparatu",r.style.fontSize="1rem",r.style.margin="0 0 0.4rem 0",e.appendChild(r);const i=document.createElement("p");i.textContent="Tempo i zmiana hSDS liczone osobno w obr\u0119bie ka\u017Cdego preparatu; interwa\u0142 przej\u015Bcia mi\u0119dzy preparatami nie jest przypisywany \u017Cadnemu z nich.",i.style.fontSize="0.78rem",i.style.margin="0 0 0.5rem 0",i.style.color="var(--textSecondary, #555)",e.appendChild(i);const a=document.createElement("div");a.className="gh-monitor-tablewrap";const o=document.createElement("table"),d=document.createElement("thead"),l=document.createElement("tr");["Preparat","Okres (wiek)","Punkty","\u015Ar. tempo","\u0394 hSDS","Dawka"].forEach(g=>{const v=document.createElement("th");v.textContent=g,l.appendChild(v)}),d.appendChild(l),o.appendChild(d);const s=document.createElement("tbody"),y=g=>{const v=Math.floor(g),h=Math.round((g-v)*12);return`${v} l. ${h} m.`};t.forEach(g=>{const v=document.createElement("tr"),h=c=>{const f=document.createElement("td");f.textContent=c,v.appendChild(f)};h(g.drug||"\u2014"),h(`${y(g.ageFrom)} \u2013 ${y(g.ageTo)}`),h(String(g.n)),h(g.tempo!=null&&isFinite(g.tempo)?`${T(g.tempo,1)} cm/rok`+(g.tempoOknoMies!=null?` (z ${g.tempoOknoMies} mies.${g.tempoKrotki?", kr\u00F3tki odst\u0119p":""})`:""):"\u2014"),h(g.deltaHsds!=null&&isFinite(g.deltaHsds)?T(g.deltaHsds,2):"\u2014");let u="\u2014";if(g.doseMin!=null){const c=g.doseUnit&&String(g.doseUnit).toLowerCase().includes("tydz")?"mg/kg/tydz":"mg/kg/d";u=g.doseMin===g.doseMax?`${T(g.doseMin,3)} ${c}`:`${T(g.doseMin,3)}\u2013${T(g.doseMax,3)} ${c}`}h(u),s.appendChild(v)}),o.appendChild(s),a.appendChild(o),e.appendChild(a)}function Bg1(e){const n=document.getElementById("ghTherapyMetricsSection");if(!n)return!1;let t=document.getElementById("ghB64ResponseNote");const r=typeof window<"u"?window.VildaGhResponseB64:null;let i;try{i=r&&typeof r.ocenOstatni=="function"?r.ocenOstatni(e):null}catch(a){p("Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1",a),i=null}if(!i||!i.tekst){t&&t.remove();return!1}t||(t=document.createElement("p"),t.id="ghB64ResponseNote",t.setAttribute("role","note"),t.style.cssText="margin:.6rem 0 0 0;font-size:.9rem;line-height:1.45",n.appendChild(t));t.dataset.ponizejProgu=i.ponizejProgu===!0?"1":i.ponizejProgu===!1?"0":"brak",t.style.color=i.ponizejProgu===!0?"#b3261e":"#456",t.textContent=i.tekst;return!0}function de(){try{Ne()}catch{}const e=ae(),n=document.getElementById("ghTherapyMetricsBody");if(!n)return;if(Z(n),!e||e.length===0){const i=document.getElementById("ghTherapyMetricsSection");i&&(i.style.display="none");return}const t=document.getElementById("ghTherapyMetricsSection");t&&(t.style.display=""),e.forEach((i,Gwi)=>{ghSeparatorMetryki(n,i,e[Gwi-1]);const a=document.createElement("tr"),o=document.createElement("td");if(i.ageMonths!=null&&isFinite(i.ageMonths)){const y=Math.round(i.ageMonths),g=Math.floor(y/12),v=y%12;o.textContent=`${g} l. i ${v} m.`}else o.textContent="\u2014";a.appendChild(o);const d=document.createElement("td");d.className="gh-metric-sds",d.dataset.abs=i.hSDS_abs!=null&&isFinite(i.hSDS_abs)?Sd(i.hSDS_abs):"\u2014",d.dataset.delta_base=i.hSDS_deltaBase!=null&&isFinite(i.hSDS_deltaBase)?Sd(i.hSDS_deltaBase):"\u2014",d.dataset.delta_prev=i.hSDS_deltaPrev!=null&&isFinite(i.hSDS_deltaPrev)?Sd(i.hSDS_deltaPrev):"\u2014",a.appendChild(d);const l=document.createElement("td");l.className="gh-metric-gv",l.dataset.abs=i.gv_abs!=null&&isFinite(i.gv_abs)?T(i.gv_abs,1)+(i.gvOknoLat!=null?" (z "+Math.round(i.gvOknoLat*12)+" mies."+(i.gvKrotki?", kr\u00F3tki odst\u0119p":"")+")":""):"\u2014",l.dataset.delta_base=i.gv_deltaBase!=null&&isFinite(i.gv_deltaBase)?T(i.gv_deltaBase,1):"\u2014",l.dataset.delta_prev=i.gv_deltaPrev!=null&&isFinite(i.gv_deltaPrev)?T(i.gv_deltaPrev,1):"\u2014",a.appendChild(l);const s=document.createElement("td");s.className="gh-metric-diff",s.dataset.abs=i.hDiff_abs!=null&&isFinite(i.hDiff_abs)?Sd(i.hDiff_abs):"\u2014",s.dataset.delta_base=i.hDiff_deltaBase!=null&&isFinite(i.hDiff_deltaBase)?Sd(i.hDiff_deltaBase):"\u2014",s.dataset.delta_prev=i.hDiff_deltaPrev!=null&&isFinite(i.hDiff_deltaPrev)?Sd(i.hDiff_deltaPrev):"\u2014",a.appendChild(s),n.appendChild(a)});const r=document.getElementById("ghTherapyViewMode");if(r){try{const i=P(),a=i&&typeof i.readPreferenceRaw=="function"?i.readPreferenceRaw("GH_THERAPY_VIEW_MODE",null):null;a&&["abs","delta_base","delta_prev"].includes(a)&&(r.value=a)}catch(i){p("Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1",i)}r.dataset.listenerAttached||(r.addEventListener("change",()=>{try{const i=P();i&&typeof i.writePreferenceRaw=="function"&&i.writePreferenceRaw("GH_THERAPY_VIEW_MODE",r.value,{force:!0})}catch(i){p("Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1",i)}le()}),r.dataset.listenerAttached="true")}Bg1(ghMetrykiBiezacegoKursu(e)),le()}function le(){const e=document.getElementById("ghTherapyViewMode"),n=e?e.value:"abs",t=document.getElementById("ghTherapyHeaderSDS"),r=document.getElementById("ghTherapyHeaderGV");t&&(n==="abs"?t.textContent="hSDS":n==="delta_base"?t.textContent="\u0394hSDS (od w\u0142\u0105czenia)":t.textContent="\u0394hSDS (vs poprzednia)"),r&&(n==="abs"?r.textContent="Tempo (cm/rok)":n==="delta_base"?r.textContent="\u0394Tempo (cm/rok) (od w\u0142\u0105czenia)":r.textContent="\u0394Tempo (cm/rok) (vs poprzednia)");const i=document.getElementById("ghTherapyHeaderDiff");i&&(n==="abs"?i.textContent="hSDS - mpSDS":n==="delta_base"?i.textContent="\u0394(hSDS - mpSDS) (od w\u0142\u0105czenia)":i.textContent="\u0394(hSDS - mpSDS) (vs poprzednia)"),document.querySelectorAll("#ghTherapyMetricsBody tr").forEach(a=>{const o=a.querySelector(".gh-metric-sds"),d=a.querySelector(".gh-metric-gv"),l=a.querySelector(".gh-metric-diff");if(o){let s=o.dataset[n]||"\u2014";if(n!=="abs"&&s!=="\u2014"&&!s.startsWith("\u0394")){const y=parseFloat(s);isNaN(y)||(s=`${y>0?"+":""}${s}`),s=`\u0394${s}`}o.textContent=s}if(d){let s=d.dataset[n]||"\u2014";if(n!=="abs"&&s!=="\u2014"&&!s.startsWith("\u0394")){const y=parseFloat(s);isNaN(y)||(s=`${y>0?"+":""}${s}`),s=`\u0394${s}`}d.textContent=s}if(l){let s=l.dataset[n]||"\u2014";if(n!=="abs"&&s!=="\u2014"&&!s.startsWith("\u0394")){const y=parseFloat(s);isNaN(y)||(s=`${y>0?"+":""}${s}`),s=`\u0394${s}`}l.textContent=s}})}function He(e){const Geb=x!=null;if(D(),Geb&&x==null){/* P-GH-EDYCJA-LISTA */try{F()}catch(c){p("Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1",c)}B("Nie zapisano zmian: edytowany punkt nie nale\u017Cy do bie\u017C\u0105cej listy punkt\u00F3w. Otw\u00F3rz edycj\u0119 ponownie.");return}/* P-GH-PUNKTY-API rata 3 (D5) */const Gpk=Gpa();if(!Gpk){Gpn();return}/* P-GH-PUNKTY-USZKODZONE */if(Gpg(Gpk))return;{const c=Gpk.sprawdzRodzaj(window.ghTherapyPoints,e,{pomin:x,wiekM:ghWiekNowegoPunktu(Gpk,x)});if(!c.ok){B(c.komunikat);return}}if(x){Gph(e,Gpk);return}let n,t,r,i,a,o,d,l;{try{typeof window.ghRecalcTherapy=="function"&&window.ghRecalcTherapy()}catch{}n=parseFloat((document.getElementById("age")||{}).value),t=parseFloat((document.getElementById("ageMonths")||{}).value)||0,r=parseFloat((document.getElementById("weight")||{}).value),i=parseFloat((document.getElementById("height")||{}).value);const u=(document.getElementById("advBoneAge")||{}).value;a=u!==""&&u!==void 0?parseFloat(u):null;
+    o uszkodzonych wpisach (ghPointsApi): opcje formularza nie zaleza od modulu dawki (bez niego odmawia dopiero zapis, D6). */
+  function ghRodzajeWsteczne(select, lista) {
+    const pointsApi = ghPointsApi();
+    if (!pointsApi) {
+      return false;
+    }
+    const r = pointsApi.dostepneRodzaje(lista, {
+      wsteczny: true,
+    });
+    Array.prototype.forEach.call(select.options || [], (o) => {
+      if (o.value === 'start') {
+        o.disabled = !r.start;
+      } else {
+        if (o.value === 'continue') {
+          o.disabled = !r.continue;
+        } else {
+          if (o.value === 'end') {
+            o.disabled = !r.end;
+          }
+        }
+      }
+    });
+    select.value = r.domyslny;
+    return true;
+  }
+  function renderTherapyTable() {
+    try {
+      var _ghCnt = validTherapyPoints().length,
+        _ghCntEl = document.getElementById('ghTabMonCount');
+      if (_ghCntEl) {
+        _ghCntEl.textContent = String(_ghCnt);
+      }
+      if (typeof window.setModuleMonitorBadge === 'function') {
+        window.setModuleMonitorBadge('toggleIgfTests', _ghCnt);
+      }
+    } catch {}
+    const tbody = document.getElementById('ghTherapyTbody');
+    if (!tbody) {
+      return;
+    }
+    /* P-GH-PUNKTY-USZKODZONE */
+    try {
+      updateDamagedPointsNote(tbody);
+    } catch (error) {
+      logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', error);
+    }
+    ghMonitorClearHtml(tbody);
+    if (validTherapyPoints().length === 0) {
+      const tr = document.createElement('tr'),
+        td = document.createElement('td');
+      td.colSpan = 9;
+      td.style.textAlign = 'center';
+      td.style.padding = '0.8rem';
+      td.textContent = 'Brak zapisanych punkt\xF3w leczenia.';
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+      try {
+        const hint0 = document.getElementById('ghTherapyStartHint');
+        if (hint0) {
+          hint0.style.display = 'none';
+        }
+      } catch (error) {
+        logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', error);
+      }
+      try {
+        renderTherapyMetrics();
+      } catch (error) {
+        logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', error);
+      }
+      /* P-GH-DOCPRO: po usunieciu OSTATNIEGO punktu lustro w karcie zaawansowanej tez sie odswieza - wczesniej wiersz usunietego punktu zostawal w advancedGrowthData do przeladowania. */
+      try {
+        if (typeof syncTherapyToAdvancedGrowth === 'function') {
+          syncTherapyToAdvancedGrowth();
+        }
+      } catch (error) {
+        logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', error);
+      }
+      /* P-GH-PROGRAM-ODBLOKUJ (2026-11-12): pusta lista punktow konczy renderTherapyTable() wczesniej, wiec odblokowanie programu z konca renderTherapyTable()
+      (else o.disabled=!1) nie wykonywalo sie nigdy. Po „Wyczysc wszystkie pola”, usunieciu ostatniego punktu albo wczytaniu
+      pacjenta bez punktow GH pole „Program terapeutyczny” zostawalo zablokowane do przeladowania strony. Bez punktow program
+      nie wynika z punktu „Wlaczenie”, wiec pole jest znow do wyboru. Wartosc programu i obliczenia bez zmian. */
+      try {
+        const progSel = document.getElementById('therProg');
+        if (progSel) {
+          progSel.disabled = false;
+        }
+      } catch (error) {
+        logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', error);
+      }
+      return;
+    }
+    /* P-GH-WZNOWIENIE czesc 2 */
+    const courses = ghKursyMonitora(validTherapyPoints()),
+      order = {
+        start: 0,
+        continue: 1,
+        end: 2,
+      },
+      pts = courses
+        ? courses.wiersze.map((row) => row.p)
+        : validTherapyPoints().sort((a, b) => {
+            const oa = order[a.type] ?? 1,
+              ob = order[b.type] ?? 1;
+            if (oa !== ob) {
+              return oa - ob;
+            }
+            const ta = (a.ageYears || 0) * 12 + (a.ageMonths || 0),
+              tb = (b.ageYears || 0) * 12 + (b.ageMonths || 0);
+            return ta - tb;
+          });
+    if (pts.length > 0) {
+      let programName = null;
+      for (const startPoint of pts)
+        if (startPoint.type === 'start') {
+          programName = startPoint.program;
+          break;
+        }
+      if (courses && courses.wiele) {
+        programName = ghProgramKursu(courses.biezacy);
+      }
+      /* P-GH-PROGRAM-BIEZACY */
+      programName = ghProgramWiersza(courses, programName);
+      if (!programName && pts[0]) {
+        programName = pts[0].program;
+      }
+      if (programName) {
+        const progTr = document.createElement('tr');
+        progTr.classList.add('gh-program-row');
+        const progTd = document.createElement('td');
+        progTd.colSpan = 9;
+        progTd.style.fontWeight = '600';
+        progTd.style.background = 'var(--card, #f3f3f3)';
+        progTd.style.textAlign = 'left';
+        progTd.style.padding = '0.5rem';
+        progTd.textContent = 'Program terapeutyczny: ' + programName;
+        progTr.appendChild(progTd);
+        tbody.appendChild(progTr);
+      }
+    }
+    let prevDrug = null;
+    pts.forEach((pt) => {
+      if (ghSeparatorKursu(tbody, courses, pt)) {
+        prevDrug = null;
+      }
+      if (prevDrug != null && pt.drug && String(pt.drug) !== String(prevDrug)) {
+        const extraEl = document.createElement('tr');
+        extraEl.classList.add('gh-switch-row');
+        const switchTd = document.createElement('td');
+        switchTd.colSpan = 9;
+        switchTd.style.fontWeight = '600';
+        switchTd.style.background = '#FFF4E5';
+        switchTd.style.color = '#8A4B08';
+        switchTd.style.textAlign = 'left';
+        switchTd.style.padding = '0.45rem 0.6rem';
+        let switchAgeText = '';
+        if (pt.ageYears != null || pt.ageMonths != null) {
+          const switchYears = Math.floor(pt.ageYears || 0),
+            switchMonths = typeof pt.ageMonths === 'number' && !isNaN(pt.ageMonths) ? Math.round(pt.ageMonths) : 0;
+          switchAgeText = ` (od ${switchYears}\xA0l. i ${switchMonths}\xA0m.)`;
+        }
+        switchTd.textContent = `\u{1F504} Zmiana preparatu: ${prevDrug} \u2192 ${pt.drug}${switchAgeText}`;
+        extraEl.appendChild(switchTd);
+        tbody.appendChild(extraEl);
+      }
+      if (pt.drug) {
+        prevDrug = pt.drug;
+      }
+      const tr = document.createElement('tr');
+      if (currentEditingId && String(pt.id) === String(currentEditingId)) {
+        tr.classList.add('editing-gh-pt-row');
+      }
+      const weightStr = pt.weight != null ? fmtNum(pt.weight, 2) : '\u2014',
+        heightStr = pt.height != null ? fmtNum(pt.height, 2) : '\u2014',
+        boneAgeStr = pt.boneAge != null ? fmtNum(pt.boneAge, 2) : '\u2014',
+        doseStr = formatDoseForDisplay(pt);
+      let ageDisplay = '\u2014';
+      if (pt.ageYears != null || pt.ageMonths != null) {
+        const yVal = Math.floor(pt.ageYears || 0);
+        let mVal;
+        if (typeof pt.ageMonths === 'number' && !isNaN(pt.ageMonths)) {
+          mVal = Math.round(pt.ageMonths);
+        } else {
+          const frac = (pt.ageYears || 0) - yVal;
+          mVal = Math.round(frac * 12);
+        }
+        ageDisplay = `${yVal}\xA0l. i ${mVal}\xA0m.`;
+      }
+      const appendTextCell = (text) => {
+        const td = document.createElement('td');
+        td.textContent = text == null ? '\u2014' : String(text);
+        tr.appendChild(td);
+      };
+      appendTextCell(translateType(pt.type));
+      appendTextCell(ageDisplay);
+      appendTextCell(weightStr);
+      appendTextCell(heightStr);
+      appendTextCell(boneAgeStr);
+      appendTextCell(pt.drug ? pt.drug : '\u2014');
+      appendTextCell(doseStr);
+      if (tr.lastChild) {
+        tr.lastChild.classList.add('gh-dawka-komorka');
+      }
+      const igfTd = document.createElement('td'),
+        igfInfo = igf1CellInfo(pt);
+      if (igfInfo == null) {
+        igfTd.textContent = '\u2014';
+      } else if (((igfTd.textContent = igfInfo.text), igfInfo.warn)) {
+        const extraEl = document.createElement('span');
+        extraEl.textContent = ' \u26A0';
+        extraEl.style.color = '#B45309';
+        extraEl.title = 'Dla preparatu tygodniowego IGF-1 pobiera sie ~4 dni po dawce (okno 3-5 dni).';
+        igfTd.appendChild(extraEl);
+      }
+      tr.appendChild(igfTd);
+      const actionTd = document.createElement('td'),
+        editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'edit-gh-pt-btn';
+      editBtn.setAttribute('data-id', String(pt.id));
+      editBtn.textContent = 'Edytuj';
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'delete-gh-pt-btn';
+      delBtn.setAttribute('data-id', String(pt.id));
+      delBtn.textContent = 'Usu\u0144';
+      actionTd.appendChild(editBtn);
+      actionTd.appendChild(document.createTextNode(' '));
+      actionTd.appendChild(delBtn);
+      tr.appendChild(actionTd);
+      tbody.appendChild(tr);
+    });
+    tbody.querySelectorAll('.delete-gh-pt-btn').forEach((btn) => {
+      btn.addEventListener('click', function (ev) {
+        const id = this.getAttribute('data-id');
+        try {
+          showDeleteConfirmOverlay(id);
+        } catch {
+          removeTherapyPoint(id);
+        }
+      });
+    });
+    tbody.querySelectorAll('.edit-gh-pt-btn').forEach((btn) => {
+      btn.addEventListener('click', function (ev) {
+        const id = this.getAttribute('data-id');
+        if (typeof editTherapyPoint === 'function') {
+          editTherapyPoint(id);
+        }
+      });
+    });
+    try {
+      const progEl = document.getElementById('therProg');
+      if (progEl) {
+        if (pts.length > 0) {
+          let programName = null,
+            progBefore = progEl.value;
+          const startPtForProg = pts.find((p) => p.type === 'start');
+          if (startPtForProg && startPtForProg.program) {
+            programName = startPtForProg.program;
+          } else {
+            if (pts[0] && pts[0].program) {
+              programName = pts[0].program;
+            }
+          }
+          if (courses && courses.wiele) {
+            programName = ghProgramKursu(ghKursProgramu(courses)) || programName;
+          }
+          /* P-GH-PROGRAM-BIEZACY */
+          programName = ghProgramPola(courses, programName);
+          if (programName) {
+            progEl.value = programName;
+          }
+          progEl.disabled = true;
+          ghPreparatyKarty(progEl, programName, courses);
+          /* P-GH-DAWKA-DOMYSLNA (2026-12-01): po ustawieniu programu kursu bez zdarzenia karta przelicza propozycje dla tego programu (ghRecalcTherapy -> recalc() -> refreshProposalForProgram), wiec ekran i punkt z karty maja te sama dawke. */
+          if (progEl.value !== progBefore && typeof window.ghRecalcTherapy === 'function') {
+            window.ghRecalcTherapy();
+          }
+        } else {
+          progEl.disabled = false;
+        }
+      }
+    } catch (error) {
+      logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', error);
+    }
+    try {
+      const hint = document.getElementById('ghTherapyStartHint');
+      if (hint) {
+        const hasStart = pts.some((p) => p.type === 'start'),
+          hintText = courses
+            ? ghPodpowiedzKursu(courses, pts)
+            : pts.length > 0 && !hasStart
+              ? GH_PODPOWIEDZ_BEZ_STARTU
+              : null;
+        if (hintText && hint.textContent !== hintText) {
+          hint.textContent = hintText;
+        }
+        hint.style.display = hintText ? '' : 'none';
+      }
+    } catch (error) {
+      logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', error);
+    }
+    try {
+      renderTherapyMetrics();
+    } catch (error) {
+      logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', error);
+    }
+    try {
+      if (typeof syncTherapyToAdvancedGrowth === 'function') {
+        syncTherapyToAdvancedGrowth();
+      }
+    } catch (error) {
+      logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', error);
+    }
+  }
+  /**
+   * Oblicza metryki (hSDS i tempo wzrastania) dla zapisanych punktów terapii.
+   * Metryki są sortowane chronologicznie po wieku dziecka. Dla każdego punktu
+   * obliczamy absolutne wartości hSDS oraz tempa wzrastania, a także zmiany
+   * względem pierwszego punktu (delta_base) oraz względem poprzedniej wizyty
+   * (delta_prev). Zapisujemy wynik w globalnym window.ghTherapyMetrics.
+   */
+  function computeTherapyMetrics() {
+    const pts = validTherapyPoints();
+    pts.sort((a, b) => {
+      const ta = (a.ageYears || 0) * 12 + (a.ageMonths || 0),
+        tb = (b.ageYears || 0) * 12 + (b.ageMonths || 0);
+      return ta - tb;
+    });
+    /* P-GH-WZNOWIENIE czesc 2 */
+    const metrics = ghKursyMonitora(pts),
+      courseGroups = metrics && metrics.wiele ? ghGrupyKursow(metrics) : [pts],
+      results = [];
+    if (pts.length === 0) {
+      window.ghTherapyMetrics = results;
+      return results;
+    }
+    let sex = 'M';
+    try {
+      const sexEl = document.getElementById('sex');
+      sex = (sexEl && sexEl.value) || 'M';
+    } catch {
+      sex = 'M';
+    }
+    let sdsFunc = null;
+    try {
+      /* P-SDS-2: hSDS i mpSDS z rdzenia, ktory stosuje regule siatki silnika (PALCZEWSKA honorowana takze w 18. r.z.). */
+      sdsFunc =
+        function (height, ageY, param) {
+          if (typeof calcPercentileStats === 'function') {
+            /* P-WIEK-POMIARU-2 (polecenie wlasciciela 2026-10-13): punkty terapii GH sa zapisane bez daty pomiaru, wiec licza sie w pelnych miesiacach podanych jawnie ({wiekMies:null}). Bez tego bramka DOB-AGE-4 dawala punktowi z tego samego miesiaca zycia dokladny wiek dzisiejszej wizyty z formularza. */
+            const stats =
+              calcPercentileStats(height, sex, ageY, param, {
+                wiekMies: null,
+              });
+            return stats && typeof stats.sd === 'number' ? stats.sd : null;
+          }
+          return null;
+        };
+    } catch {
+      sdsFunc = null;
+    }
+    let mpSds = null;
+    try {
+      const agd = typeof window !== 'undefined' ? window.advancedGrowthData : null;
+      if (agd && agd.targetHeight != null && isFinite(agd.targetHeight) && typeof sdsFunc === 'function') {
+        const motherEl =
+          typeof vildaMpSdsStats === 'function'
+            ? (function () {
+                const mpStats = vildaMpSdsStats(agd.targetHeight, sex, null);
+                return mpStats ? mpStats.sd : null;
+              })()
+            : sdsFunc(agd.targetHeight, 18, 'HT');
+        if (typeof motherEl === 'number' && isFinite(motherEl)) {
+          mpSds = motherEl;
+        }
+      }
+      if (
+        mpSds === null &&
+        agd &&
+        agd.targetStats &&
+        typeof agd.targetStats.sd === 'number' &&
+        isFinite(agd.targetStats.sd)
+      ) {
+        mpSds = agd.targetStats.sd;
+      }
+      if (mpSds === null) {
+        const motherEl = document.getElementById('advMotherHeight'),
+          fatherEl = document.getElementById('advFatherHeight');
+        let mVal = motherEl ? parseFloat(motherEl.value) : NaN,
+          fVal = fatherEl ? parseFloat(fatherEl.value) : NaN;
+        try {
+          const sharedSnapshot = readSharedPersistSnapshot(),
+            shared =
+              sharedSnapshot && sharedSnapshot.root && typeof sharedSnapshot.root === 'object'
+                ? sharedSnapshot.root
+                : null,
+            sharedById =
+              sharedSnapshot && sharedSnapshot.byId && typeof sharedSnapshot.byId === 'object'
+                ? sharedSnapshot.byId
+                : {};
+          if (isNaN(mVal)) {
+            const mvRaw =
+                shared && typeof shared.advMotherHeight !== 'undefined'
+                  ? shared.advMotherHeight
+                  : sharedById.advMotherHeight,
+              mv = parseFloat(mvRaw);
+            if (!isNaN(mv)) {
+              mVal = mv;
+            }
+          }
+          if (isNaN(fVal)) {
+            const fvRaw =
+                shared && typeof shared.advFatherHeight !== 'undefined'
+                  ? shared.advFatherHeight
+                  : sharedById.advFatherHeight,
+              fv2 = parseFloat(fvRaw);
+            if (!isNaN(fv2)) {
+              fVal = fv2;
+            }
+          }
+        } catch (error) {
+          logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', error);
+        }
+        let targetHeight = null;
+        if (!isNaN(mVal) && !isNaN(fVal)) {
+          if (sex === 'F') {
+            targetHeight = (fVal - 13 + mVal) / 2;
+          } else {
+            targetHeight = (mVal + 13 + fVal) / 2;
+          }
+        }
+        if (targetHeight !== null && !isNaN(targetHeight) && typeof calcPercentileStats === 'function') {
+          const targetStats =
+            typeof vildaMpSdsStats === 'function'
+              ? vildaMpSdsStats(targetHeight, sex, null)
+              : calcPercentileStats(targetHeight, sex, 18, 'HT');
+          if (targetStats && typeof targetStats.sd === 'number' && isFinite(targetStats.sd)) {
+            mpSds = targetStats.sd;
+          }
+        }
+      }
+    } catch {
+      mpSds = null;
+    }
+    let baseHsd = null,
+      baseGv = null,
+      baseDiff = null;
+    for (const groupPoints of courseGroups) {
+      baseHsd = null;
+      baseGv = null;
+      baseDiff = null;
+      try {
+        const startPt = groupPoints.find((p) => p && p.type === 'start');
+        if (startPt && startPt.height != null && isFinite(startPt.height) && sdsFunc) {
+          const startAgeY = ((startPt.ageYears || 0) * 12 + (startPt.ageMonths || 0)) / 12,
+            startHsd = sdsFunc(startPt.height, startAgeY, 'HT');
+          if (startHsd !== null && isFinite(startHsd)) {
+            baseHsd = startHsd;
+            if (mpSds !== null && isFinite(mpSds)) {
+              baseDiff = startHsd - mpSds;
+            }
+          }
+        }
+      } catch {}
+      let prevHsd = null,
+        prevGv = null,
+        prevDiff = null,
+        prevAgeM = null,
+        prevHeight = null;
+      groupPoints.forEach((pt, idx) => {
+        const ageM = (pt.ageYears || 0) * 12 + (pt.ageMonths || 0),
+          ageY = ageM / 12,
+          hVal = pt.height;
+        let hSDS = null;
+        if (hVal != null && isFinite(hVal) && sdsFunc) {
+          hSDS = sdsFunc(hVal, ageY, 'HT');
+        }
+        let gv = null,
+          gvWindowYears = null,
+          gvShortGap = false;
+        if (idx > 0 && prevHeight != null && hVal != null && isFinite(hVal) && prevAgeM != null) {
+          /* P-TEMPO etap 4: tempo miedzy kolejnymi wizytami liczy WYLACZNIE VildaTempoWzrastania.odcinek(); odstep < 6 mies. niesie flage krotkiego odstepu (pokazywany z oznaczeniem, bez werdyktu). */
+          const tempoSegment =
+            typeof window !== 'undefined' &&
+            window.VildaTempoWzrastania &&
+            typeof window.VildaTempoWzrastania.odcinek === 'function'
+              ? window.VildaTempoWzrastania.odcinek(
+                  {
+                    ageMonths: prevAgeM,
+                    height: prevHeight,
+                  },
+                  {
+                    ageMonths: ageM,
+                    height: hVal,
+                  },
+                )
+              : null;
+          if (tempoSegment && tempoSegment.cmPerYear != null) {
+            gv = tempoSegment.cmPerYear;
+            gvWindowYears = tempoSegment.gapM / 12;
+            gvShortGap = !!tempoSegment.krotki;
+          }
+        }
+        if (baseHsd === null && hSDS !== null) {
+          baseHsd = hSDS;
+        }
+        if (baseGv === null && gv !== null) {
+          baseGv = gv;
+        }
+        const deltaBaseH = hSDS !== null && baseHsd !== null ? hSDS - baseHsd : null,
+          deltaPrevH = hSDS !== null && prevHsd !== null ? hSDS - prevHsd : null,
+          gvDeltaBase = gv !== null && baseGv !== null ? gv - baseGv : null,
+          gvDeltaPrev = gv !== null && prevGv !== null ? gv - prevGv : null;
+        let hDiff = null;
+        if (hSDS !== null && mpSds !== null) {
+          hDiff = hSDS - mpSds;
+        }
+        if (baseDiff === null && hDiff !== null) {
+          baseDiff = hDiff;
+        }
+        const deltaBaseDiff = hDiff !== null && baseDiff !== null ? hDiff - baseDiff : null,
+          deltaPrevDiff = hDiff !== null && prevDiff !== null ? hDiff - prevDiff : null;
+        results.push({
+          id: pt.id,
+          ageYears: ageY,
+          ageMonths: ageM,
+          hSDS_abs: hSDS,
+          hSDS_deltaBase: deltaBaseH,
+          hSDS_deltaPrev: deltaPrevH,
+          gv_abs: gv,
+          gvOknoLat: gvWindowYears,
+          gvKrotki: gvShortGap,
+          gv_deltaBase: gvDeltaBase,
+          gv_deltaPrev: gvDeltaPrev,
+          hDiff_abs: hDiff,
+          hDiff_deltaBase: deltaBaseDiff,
+          hDiff_deltaPrev: deltaPrevDiff,
+        });
+        if (hSDS !== null) {
+          prevHsd = hSDS;
+        }
+        if (gv !== null) {
+          prevGv = gv;
+        }
+        if (hDiff !== null) {
+          prevDiff = hDiff;
+        }
+        prevAgeM = ageM;
+        prevHeight = hVal;
+      });
+      if (metrics && metrics.wiele) {
+        ghOznaczKurs(results, groupPoints);
+      }
+    }
+    window.ghTherapyMetrics = results;
+    return results;
+  }
+  function computeDrugSegments() {
+    const points = validTherapyPoints();
+    points.sort((pa, pb) => {
+      const ageA = (pa.ageYears || 0) * 12 + (pa.ageMonths || 0),
+        ageB = (pb.ageYears || 0) * 12 + (pb.ageMonths || 0);
+      return ageA - ageB;
+    });
+    let metrics = [];
+    try {
+      metrics = computeTherapyMetrics() || [];
+    } catch {
+      metrics = [];
+    }
+    const hsdsById = {};
+    metrics.forEach((pa) => {
+      if (pa && pa.id != null) {
+        hsdsById[String(pa.id)] = pa.hSDS_abs;
+      }
+    });
+    /* P-TEMPO etap 4: JEDNA implementacja segmentow wg preparatu (gh_therapy_segments.js), grupowanie po pelnej nazwie preparatu (decyzja wlasciciela 2026-09-15). Do SW 1.0.946 monitor mial wlasna kopie, a Karta pacjenta drugi wariant grupujacy po marce — ten sam pacjent dostawal dwa rozne „Sr. tempo". */
+    const segmentsModule = typeof window !== 'undefined' ? window.VildaGhSegments : null,
+      segmentsResult =
+        segmentsModule && typeof segmentsModule.ghSegmentByDrug === 'function'
+          ? segmentsModule.ghSegmentByDrug(points, {
+              hsdsById: hsdsById,
+            })
+          : null,
+      segments = segmentsResult && Array.isArray(segmentsResult.segments) ? segmentsResult.segments : [];
+    window.ghTherapySegments = segments;
+    return {
+      segments: segments,
+      switches: Math.max(0, segments.length - 1),
+    };
+  }
+  function renderDrugSegments() {
+    const section = document.getElementById('ghTherapySegmentsSection');
+    if (!section) {
+      return;
+    }
+    ghMonitorClearHtml(section);
+    let result;
+    try {
+      result = computeDrugSegments();
+    } catch {
+      result = {
+        segments: [],
+        switches: 0,
+      };
+    }
+    const segments = result && result.segments ? result.segments : [];
+    if (segments.length < 2) {
+      section.style.display = 'none';
+      return;
+    }
+    section.style.display = '';
+    const heading = document.createElement('h3');
+    heading.textContent = 'Odpowied\u017A na leczenie wg preparatu';
+    heading.style.fontSize = '1rem';
+    heading.style.margin = '0 0 0.4rem 0';
+    section.appendChild(heading);
+    const note = document.createElement('p');
+    note.textContent =
+      'Tempo i zmiana hSDS liczone osobno w obr\u0119bie ka\u017Cdego preparatu; interwa\u0142 przej\u015Bcia mi\u0119dzy preparatami nie jest przypisywany \u017Cadnemu z nich.';
+    note.style.fontSize = '0.78rem';
+    note.style.margin = '0 0 0.5rem 0';
+    note.style.color = 'var(--textSecondary, #555)';
+    section.appendChild(note);
+    const wrap = document.createElement('div');
+    wrap.className = 'gh-monitor-tablewrap';
+    const table = document.createElement('table'),
+      thead = document.createElement('thead'),
+      headRow = document.createElement('tr');
+    ['Preparat', 'Okres (wiek)', 'Punkty', '\u015Ar. tempo', '\u0394 hSDS', 'Dawka'].forEach((item) => {
+      const cell = document.createElement('th');
+      cell.textContent = item;
+      headRow.appendChild(cell);
+    });
+    thead.appendChild(headRow);
+    table.appendChild(thead);
+    const tbody = document.createElement('tbody'),
+      ageText = (item) => {
+        const cell = Math.floor(item),
+          addCell = Math.round((item - cell) * 12);
+        return `${cell} l. ${addCell} m.`;
+      };
+    segments.forEach((item) => {
+      const cell = document.createElement('tr'),
+        addCell = (text) => {
+          const td = document.createElement('td');
+          td.textContent = text;
+          cell.appendChild(td);
+        };
+      addCell(item.drug || '\u2014');
+      addCell(`${ageText(item.ageFrom)} \u2013 ${ageText(item.ageTo)}`);
+      addCell(String(item.n));
+      addCell(
+        item.tempo != null && isFinite(item.tempo)
+          ? `${fmtNum(item.tempo, 1)} cm/rok` +
+              (item.tempoOknoMies != null
+                ? ` (z ${item.tempoOknoMies} mies.${item.tempoKrotki ? ', kr\xF3tki odst\u0119p' : ''})`
+                : '')
+          : '\u2014',
+      );
+      addCell(item.deltaHsds != null && isFinite(item.deltaHsds) ? fmtNum(item.deltaHsds, 2) : '\u2014');
+      let doseRange = '\u2014';
+      if (item.doseMin != null) {
+        const unit =
+          item.doseUnit && String(item.doseUnit).toLowerCase().includes('tydz') ? 'mg/kg/tydz' : 'mg/kg/d';
+        doseRange =
+          item.doseMin === item.doseMax
+            ? `${fmtNum(item.doseMin, 3)} ${unit}`
+            : `${fmtNum(item.doseMin, 3)}\u2013${fmtNum(item.doseMax, 3)} ${unit}`;
+      }
+      addCell(doseRange);
+      tbody.appendChild(cell);
+    });
+    table.appendChild(tbody);
+    wrap.appendChild(table);
+    section.appendChild(wrap);
+  }
+  function renderB64ResponseNote(metrics) {
+    const section = document.getElementById('ghTherapyMetricsSection');
+    if (!section) {
+      return false;
+    }
+    let noteEl = document.getElementById('ghB64ResponseNote');
+    const b64Module = typeof window !== 'undefined' ? window.VildaGhResponseB64 : null;
+    let assessment;
+    try {
+      assessment = b64Module && typeof b64Module.ocenOstatni === 'function' ? b64Module.ocenOstatni(metrics) : null;
+    } catch (error) {
+      logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', error);
+      assessment = null;
+    }
+    if (!assessment || !assessment.tekst) {
+      if (noteEl) {
+        noteEl.remove();
+      }
+      return false;
+    }
+    if (!noteEl) {
+      noteEl = document.createElement('p');
+      noteEl.id = 'ghB64ResponseNote';
+      noteEl.setAttribute('role', 'note');
+      noteEl.style.cssText = 'margin:.6rem 0 0 0;font-size:.9rem;line-height:1.45';
+      section.appendChild(noteEl);
+    }
+    noteEl.dataset.ponizejProgu = assessment.ponizejProgu === true ? '1' : assessment.ponizejProgu === false ? '0' : 'brak';
+    noteEl.style.color = assessment.ponizejProgu === true ? '#b3261e' : '#456';
+    noteEl.textContent = assessment.tekst;
+    return true;
+  }
+  /**
+   * Renderuje tabelę metryk hSDS i tempa wzrastania w sekcji
+   * #ghTherapyMetricsSection. Funkcja oblicza metryki, buduje
+   * wiersze i ustawia atrybuty danych potrzebne do przełączania
+   * widoku (absolutny vs delta). Po wyrenderowaniu wywołuje
+   * updateTherapyMetricsDisplay(), aby dostosować widok do
+   * bieżącego wyboru w selektorze.
+   */
+  function renderTherapyMetrics() {
+    try {
+      renderDrugSegments();
+    } catch {}
+    const metrics = computeTherapyMetrics(),
+      body = document.getElementById('ghTherapyMetricsBody');
+    if (!body) {
+      return;
+    }
+    ghMonitorClearHtml(body);
+    if (!metrics || metrics.length === 0) {
+      const sec2 = document.getElementById('ghTherapyMetricsSection');
+      if (sec2) {
+        sec2.style.display = 'none';
+      }
+      return;
+    }
+    const sec = document.getElementById('ghTherapyMetricsSection');
+    if (sec) {
+      sec.style.display = '';
+    }
+    metrics.forEach((m, m_2) => {
+      ghSeparatorMetryki(body, m, metrics[m_2 - 1]);
+      const tr = document.createElement('tr'),
+        ageCell = document.createElement('td');
+      if (m.ageMonths != null && isFinite(m.ageMonths)) {
+        const totalM = Math.round(m.ageMonths),
+          yrs = Math.floor(totalM / 12),
+          mons = totalM % 12;
+        ageCell.textContent = `${yrs} l. i ${mons} m.`;
+      } else {
+        ageCell.textContent = '\u2014';
+      }
+      tr.appendChild(ageCell);
+      const sdsCell = document.createElement('td');
+      sdsCell.className = 'gh-metric-sds';
+      sdsCell.dataset.abs = m.hSDS_abs != null && isFinite(m.hSDS_abs) ? fmtSdsValue(m.hSDS_abs) : '\u2014';
+      sdsCell.dataset.delta_base =
+        m.hSDS_deltaBase != null && isFinite(m.hSDS_deltaBase) ? fmtSdsValue(m.hSDS_deltaBase) : '\u2014';
+      sdsCell.dataset.delta_prev =
+        m.hSDS_deltaPrev != null && isFinite(m.hSDS_deltaPrev) ? fmtSdsValue(m.hSDS_deltaPrev) : '\u2014';
+      tr.appendChild(sdsCell);
+      const gvCell = document.createElement('td');
+      gvCell.className = 'gh-metric-gv';
+      gvCell.dataset.abs =
+        m.gv_abs != null && isFinite(m.gv_abs)
+          ? fmtNum(m.gv_abs, 1) +
+            (m.gvOknoLat != null
+              ? ' (z ' + Math.round(m.gvOknoLat * 12) + ' mies.' + (m.gvKrotki ? ', kr\xF3tki odst\u0119p' : '') + ')'
+              : '')
+          : '\u2014';
+      gvCell.dataset.delta_base =
+        m.gv_deltaBase != null && isFinite(m.gv_deltaBase) ? fmtNum(m.gv_deltaBase, 1) : '\u2014';
+      gvCell.dataset.delta_prev =
+        m.gv_deltaPrev != null && isFinite(m.gv_deltaPrev) ? fmtNum(m.gv_deltaPrev, 1) : '\u2014';
+      tr.appendChild(gvCell);
+      const diffCell = document.createElement('td');
+      diffCell.className = 'gh-metric-diff';
+      diffCell.dataset.abs = m.hDiff_abs != null && isFinite(m.hDiff_abs) ? fmtSdsValue(m.hDiff_abs) : '\u2014';
+      diffCell.dataset.delta_base =
+        m.hDiff_deltaBase != null && isFinite(m.hDiff_deltaBase) ? fmtSdsValue(m.hDiff_deltaBase) : '\u2014';
+      diffCell.dataset.delta_prev =
+        m.hDiff_deltaPrev != null && isFinite(m.hDiff_deltaPrev) ? fmtSdsValue(m.hDiff_deltaPrev) : '\u2014';
+      tr.appendChild(diffCell);
+      body.appendChild(tr);
+    });
+    const modeSelect = document.getElementById('ghTherapyViewMode');
+    if (modeSelect) {
+      try {
+        const persistence = getGhPersistenceAdapter(),
+          savedMode =
+            persistence && typeof persistence.readPreferenceRaw === 'function'
+              ? persistence.readPreferenceRaw('GH_THERAPY_VIEW_MODE', null)
+              : null;
+        if (savedMode && ['abs', 'delta_base', 'delta_prev'].includes(savedMode)) {
+          modeSelect.value = savedMode;
+        }
+      } catch (error) {
+        logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', error);
+      }
+      if (!modeSelect.dataset.listenerAttached) {
+        modeSelect.addEventListener('change', () => {
+          try {
+            const persistence = getGhPersistenceAdapter();
+            if (persistence && typeof persistence.writePreferenceRaw === 'function') {
+              persistence.writePreferenceRaw('GH_THERAPY_VIEW_MODE', modeSelect.value, {
+                force: true,
+              });
+            }
+          } catch (error) {
+            logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', error);
+          }
+          updateTherapyMetricsDisplay();
+        });
+        modeSelect.dataset.listenerAttached = 'true';
+      }
+    }
+    renderB64ResponseNote(ghMetrykiBiezacegoKursu(metrics));
+    updateTherapyMetricsDisplay();
+  }
+  function updateTherapyMetricsDisplay() {
+    const modeSelect = document.getElementById('ghTherapyViewMode');
+    const mode = modeSelect ? modeSelect.value : 'abs';
+    // Aktualizuj nagłówki
+    const hdrSds = document.getElementById('ghTherapyHeaderSDS');
+    const hdrGv  = document.getElementById('ghTherapyHeaderGV');
+    if (hdrSds) {
+      if (mode === 'abs') hdrSds.textContent = 'hSDS';
+      else if (mode === 'delta_base') hdrSds.textContent = 'ΔhSDS (od włączenia)';
+      else hdrSds.textContent = 'ΔhSDS (vs poprzednia)';
+    }
+    if (hdrGv) {
+      if (mode === 'abs') hdrGv.textContent = 'Tempo (cm/rok)';
+      else if (mode === 'delta_base') hdrGv.textContent = 'ΔTempo (cm/rok) (od włączenia)';
+      else hdrGv.textContent = 'ΔTempo (cm/rok) (vs poprzednia)';
+    }
+
+    // Aktualizuj nagłówek różnicy hSDS - mpSDS, jeśli istnieje.  Używamy
+    // analogicznego schematu do hSDS: w trybie delta dodajemy symbol Δ
+    // i opis typu zmiany.
+    const hdrDiff = document.getElementById('ghTherapyHeaderDiff');
+    if (hdrDiff) {
+      if (mode === 'abs') hdrDiff.textContent = 'hSDS - mpSDS';
+      else if (mode === 'delta_base') hdrDiff.textContent = 'Δ(hSDS - mpSDS) (od włączenia)';
+      else hdrDiff.textContent = 'Δ(hSDS - mpSDS) (vs poprzednia)';
+    }
+    // Dla każdej komórki ustaw tekst na podstawie dataset
+    document.querySelectorAll('#ghTherapyMetricsBody tr').forEach(tr => {
+      const sdsCell = tr.querySelector('.gh-metric-sds');
+      const gvCell  = tr.querySelector('.gh-metric-gv');
+      const diffCell = tr.querySelector('.gh-metric-diff');
+      if (sdsCell) {
+        let val = sdsCell.dataset[mode] || '—';
+        // Dodaj prefix Δ dla wartości delta (jeżeli jest liczbą)
+        if (mode !== 'abs' && val !== '—' && !val.startsWith('Δ')) {
+          // Dodaj znak plus do dodatnich wartości
+          const n = parseFloat(val);
+          if (!isNaN(n)) {
+            const sign = (n > 0 ? '+' : '');
+            val = `${sign}${val}`;
+          }
+          val = `Δ${val}`;
+        }
+        sdsCell.textContent = val;
+      }
+      if (gvCell) {
+        let val = gvCell.dataset[mode] || '—';
+        if (mode !== 'abs' && val !== '—' && !val.startsWith('Δ')) {
+          const n = parseFloat(val);
+          if (!isNaN(n)) {
+            const sign = (n > 0 ? '+' : '');
+            val = `${sign}${val}`;
+          }
+          val = `Δ${val}`;
+        }
+        gvCell.textContent = val;
+      }
+
+      // Różnica hSDS - mpSDS
+      if (diffCell) {
+        let val = diffCell.dataset[mode] || '—';
+        if (mode !== 'abs' && val !== '—' && !val.startsWith('Δ')) {
+          const n = parseFloat(val);
+          if (!isNaN(n)) {
+            const sign = (n > 0 ? '+' : '');
+            val = `${sign}${val}`;
+          }
+          val = `Δ${val}`;
+        }
+        diffCell.textContent = val;
+      }
+    });
+  }
+  /**
+   * Dodaje nowy punkt leczenia do tablicy.  Sprawdza podstawowe warunki
+   * (np. czy istnieje już punkt włączenia lub zakończenia) i czy
+   * wprowadzono wymagane dane (wiek, waga, wzrost, dawka).
+   * @param {string} type Typ punktu: 'start', 'continue' lub 'end'
+   */
+  function addTherapyPoint(type) {
+    const wasEditing = currentEditingId != null;
+    loadTherapyPoints();
+    if (wasEditing && currentEditingId == null) {
+      /* P-GH-EDYCJA-LISTA */
+      try {
+        renderTherapyTable();
+      } catch (error) {
+        logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', error);
+      }
+      showInfoOverlay(
+        'Nie zapisano zmian: edytowany punkt nie nale\u017Cy do bie\u017C\u0105cej listy punkt\xF3w. Otw\xF3rz edycj\u0119 ponownie.',
+      );
+      return;
+    }
+    /* P-GH-PUNKTY-API rata 3 (D5) */
+    const pointsApi = ghPointsApiForSave();
+    if (!pointsApi) {
+      showAppNotLoadedNotice();
+      return;
+    }
+    /* P-GH-PUNKTY-USZKODZONE */
+    if (blockIfDamagedPoints(pointsApi)) {
+      return;
+    }
+    {
+      const check = pointsApi.sprawdzRodzaj(window.ghTherapyPoints, type, {
+        pomin: currentEditingId,
+        wiekM: ghWiekNowegoPunktu(pointsApi, currentEditingId),
+      });
+      if (!check.ok) {
+        showInfoOverlay(check.komunikat);
+        return;
+      }
+    }
+    if (currentEditingId) {
+      saveEditedPointWithApi(type, pointsApi);
+      return;
+    }
+    let ageYears, ageMonthsVal, weight, height, boneAge, dose, drug, program;
+    {
+      try {
+        if (typeof window.ghRecalcTherapy === 'function') {
+          window.ghRecalcTherapy();
+        }
+      } catch {}
+      ageYears = parseFloat((document.getElementById('age') || {}).value);
+      ageMonthsVal = parseFloat((document.getElementById('ageMonths') || {}).value) || 0;
+      weight = parseFloat((document.getElementById('weight') || {}).value);
+      height = parseFloat((document.getElementById('height') || {}).value);
+      const boneAgeValRaw = (document.getElementById('advBoneAge') || {}).value;
+      boneAge = boneAgeValRaw !== '' && boneAgeValRaw !== undefined ? parseFloat(boneAgeValRaw) : null;
       // P-WIEK-KOSTNY-WIZYTA: punkt GH dostaje wyłącznie badanie tej wizyty.
-      if (window.VildaBoneAge && typeof window.VildaBoneAge.currentYearsFor === "function" && typeof window.VildaBoneAge.capture === "function")
-        a = window.VildaBoneAge.currentYearsFor({ boneAgeYears: a, boneAgeContext: window.VildaBoneAge.capture() }, Math.round(n * 12 + t));
-      const c=document.getElementById("therDailyDose");if(o=c?parseFloat(c.value):NaN,!o||isNaN(o)||o<=0){const b=c?c.getAttribute("placeholder"):null;o=b?parseFloat(b):NaN}const f=document.getElementById("therDrug");d=f?f.value:null;const w=document.getElementById("therProg");l=w?w.value:null}let s=Gpk.jednostkaDawki(d);let y=null,g=null;const v="ng/mL";g=Gpk.dniIgf(y,g,s);{const c=Gpk.normalizujWiek(n,t);n=c.lata,t=c.miesiace}{const u=Gpk.sprawdzWartosci({lata:n,miesiace:t,masa:r,wzrost:i,dawka:o,preparat:d,program:l},"karta");if(!u.ok){B(u.komunikat);return}}{/* P-GH-NOWE-ID-MONITOR: id nowego punktu z VildaGhPunkty.noweId() (jeden licznik w ramce) */const u={id:Gpk.noweId(),type:e,ageYears:n,ageMonths:t,weight:r,height:i,boneAge:isFinite(a)?a:null,dose:o,doseUnit:s,drug:d,program:l,igf1:y,igf1Unit:v,igf1DaysSinceDose:g};if(!Gmcalc(u))try{const c=document.getElementById("therDailyDoseAbs");let f=null;c&&c.value!==""&&!isNaN(parseFloat(c.value))&&(f=parseFloat(c.value)),u.doseAbs=f!=null&&isFinite(f)?f:G(o,r,s)}catch{u.doseAbs=G(o,r,s)}window.ghTherapyPoints.push(u)}L(),F(),J("gh-point-saved")}function se(){const e=parseFloat((document.getElementById("age")||{}).value),n=parseFloat((document.getElementById("ageMonths")||{}).value),t=parseFloat((document.getElementById("height")||{}).value),r=parseFloat((document.getElementById("weight")||{}).value),a=!isNaN(e)||!isNaN(n)?Math.round((isNaN(e)?0:e)*12+(isNaN(n)?0:n)):null;return{ageMonths:typeof a=="number"&&isFinite(a)?a:null,height:!isNaN(t)&&isFinite(t)?t:null,weight:!isNaN(r)&&isFinite(r)?r:null}}function ce(e,n,t){return typeof e!="number"||!isFinite(e)||typeof n!="number"||!isFinite(n)?!1:Math.abs(e-n)<=(typeof t=="number"?t:.11)}function _e(e,n){const t=n&&typeof n=="object"?n:se();if(!e||t.ageMonths==null||t.height==null||t.weight==null||Math.round((e.ageYears||0)*12+(e.ageMonths||0))!==t.ageMonths)return!1;const i=e.height!=null&&isFinite(e.height)?Number(e.height):null,a=e.weight!=null&&isFinite(e.weight)?Number(e.weight):null;return i==null||a==null?!1:ce(i,t.height,.11)&&ce(a,t.weight,.11)}function ue(){try{const e=document.getElementById("advMeasurements");if(!e||typeof window.addAdvMeasurementRow!="function")return;if(e.querySelectorAll('.measure-row[data-gh-sync="true"]').forEach(a=>{try{a.remove()}catch(o){p("Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1",o)}}),Gpo().length===0){typeof window.updateRemoveButtons=="function"&&window.updateRemoveButtons(),typeof window.calculateGrowthAdvanced=="function"&&window.calculateGrowthAdvanced();return}const t=Gpo().sort((a,o)=>{const d=(a.ageYears||0)*12+(a.ageMonths||0),l=(o.ageYears||0)*12+(o.ageMonths||0);return d-l}),r=se(),i=new Set;e.querySelectorAll(".measure-row").forEach(function(a){const o=a.querySelector(".adv-age-years"),d=a.querySelector(".adv-age-months"),l=o?parseInt(o.value,10):NaN,s=d?parseInt(d.value,10):NaN;(isFinite(l)||isFinite(s))&&i.add(Math.round((isFinite(l)?l:0)*12+(isFinite(s)?s:0)))}),t.forEach(a=>{if(_e(a,r))return;const o=Math.round((a.ageYears||0)*12+(a.ageMonths||0));if(i.has(o))return;/* P-SPOZYCIE-PETLA (P4): wiersz punktu bez przeliczenia - ue() na koncu przelicza karte raz. Dotad kazdy punkt dawal pelne calculateGrowthAdvanced w panelu DocPro (tez w tle powloki). */i.add(o),window.addAdvMeasurementRow({skipInitialRecalc:!0});const d=e.querySelectorAll(".measure-row"),l=d[d.length-1];if(!l)return;l.setAttribute("data-gh-sync","true"),a.id!==void 0&&l.setAttribute("data-gh-id",String(a.id));const s=a.ageYears!=null&&!isNaN(a.ageYears)?a.ageYears:"",y=a.ageMonths!=null&&!isNaN(a.ageMonths)?a.ageMonths:"",g=(v,h)=>{const u=l.querySelector(v);u&&(u.value=h===""||h===null||Number.isNaN(h)?"":String(h))};g(".adv-age-years",s),g(".adv-age-months",y),g(".adv-height",a.height!=null&&!isNaN(a.height)?a.height:""),g(".adv-weight",a.weight!=null&&!isNaN(a.weight)?a.weight:""),"boneAge"in a&&g(".adv-bone-age",a.boneAge!=null&&!isNaN(a.boneAge)?a.boneAge:""),Me(l)}),typeof window.updateRemoveButtons=="function"&&window.updateRemoveButtons(),typeof window.calculateGrowthAdvanced=="function"&&window.calculateGrowthAdvanced()}catch(e){p("Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1",e)}}function Re(){const e=document.createElement("section");return e.id="ghTherapyMonitorCard",e.className="gh-monitor-embedded",e.style.display="none",fe(e,`
+      if (
+        window.VildaBoneAge &&
+        typeof window.VildaBoneAge.currentYearsFor === 'function' &&
+        typeof window.VildaBoneAge.capture === 'function'
+      ) {
+        boneAge = window.VildaBoneAge.currentYearsFor(
+          {
+            boneAgeYears: boneAge,
+            boneAgeContext: window.VildaBoneAge.capture(),
+          },
+          Math.round(ageYears * 12 + ageMonthsVal),
+        );
+      }
+      const doseInput = document.getElementById('therDailyDose');
+      dose = doseInput ? parseFloat(doseInput.value) : NaN;
+      if (!dose || isNaN(dose) || dose <= 0) {
+        const placeholder = doseInput ? doseInput.getAttribute('placeholder') : null;
+        dose = placeholder ? parseFloat(placeholder) : NaN;
+      }
+      const drugEl = document.getElementById('therDrug');
+      drug = drugEl ? drugEl.value : null;
+      const progEl = document.getElementById('therProg');
+      program = progEl ? progEl.value : null;
+    }
+    let doseUnit = pointsApi.jednostkaDawki(drug),
+      igf1 = null,
+      igfDays = null;
+    const igf1Unit = 'ng/mL';
+    igfDays = pointsApi.dniIgf(igf1, igfDays, doseUnit);
+    {
+      const check = pointsApi.normalizujWiek(ageYears, ageMonthsVal);
+      ageYears = check.lata;
+      ageMonthsVal = check.miesiace;
+    }
+    {
+      const valuesCheck = pointsApi.sprawdzWartosci(
+        {
+          lata: ageYears,
+          miesiace: ageMonthsVal,
+          masa: weight,
+          wzrost: height,
+          dawka: dose,
+          preparat: drug,
+          program: program,
+        },
+        'karta',
+      );
+      if (!valuesCheck.ok) {
+        showInfoOverlay(valuesCheck.komunikat);
+        return;
+      }
+    }
+    {
+      /* P-GH-NOWE-ID-MONITOR: id nowego punktu z VildaGhPunkty.noweId() (jeden licznik w ramce) */
+      const point = {
+        id: pointsApi.noweId(),
+        type: type,
+        ageYears: ageYears,
+        ageMonths: ageMonthsVal,
+        weight: weight,
+        height: height,
+        boneAge: isFinite(boneAge) ? boneAge : null,
+        dose: dose,
+        doseUnit: doseUnit,
+        drug: drug,
+        program: program,
+        igf1: igf1,
+        igf1Unit: igf1Unit,
+        igf1DaysSinceDose: igfDays,
+      };
+      if (!applyCardCalculation(point)) {
+        try {
+          const doseAbsField = document.getElementById('therDailyDoseAbs');
+          let val = null;
+          if (doseAbsField && doseAbsField.value !== '' && !isNaN(parseFloat(doseAbsField.value))) {
+            val = parseFloat(doseAbsField.value);
+          }
+          point.doseAbs = val != null && isFinite(val) ? val : computeDoseAbs(dose, weight, doseUnit);
+        } catch {
+          point.doseAbs = computeDoseAbs(dose, weight, doseUnit);
+        }
+      }
+      window.ghTherapyPoints.push(point);
+    }
+    saveTherapyPoints();
+    renderTherapyTable();
+    notifyGhPointsChanged('gh-point-saved');
+  }
+  function getCurrentUserMeasurementBasics(){
+    const ageYearsRaw = parseFloat((document.getElementById('age') || {}).value);
+    const ageMonthsRaw = parseFloat((document.getElementById('ageMonths') || {}).value);
+    const heightRaw = parseFloat((document.getElementById('height') || {}).value);
+    const weightRaw = parseFloat((document.getElementById('weight') || {}).value);
+    const hasAge = !isNaN(ageYearsRaw) || !isNaN(ageMonthsRaw);
+    const totalAgeMonths = hasAge
+      ? Math.round(((isNaN(ageYearsRaw) ? 0 : ageYearsRaw) * 12) + (isNaN(ageMonthsRaw) ? 0 : ageMonthsRaw))
+      : null;
+    return {
+      ageMonths: (typeof totalAgeMonths === 'number' && isFinite(totalAgeMonths)) ? totalAgeMonths : null,
+      height: (!isNaN(heightRaw) && isFinite(heightRaw)) ? heightRaw : null,
+      weight: (!isNaN(weightRaw) && isFinite(weightRaw)) ? weightRaw : null
+    };
+  }
+  function approxEqualMeasurement(a, b, tolerance){
+    if (typeof a !== 'number' || !isFinite(a) || typeof b !== 'number' || !isFinite(b)) return false;
+    return Math.abs(a - b) <= (typeof tolerance === 'number' ? tolerance : 0.11);
+  }
+  function isTherapyPointCurrentMeasurement(point, basics){
+    const current = (basics && typeof basics === 'object') ? basics : getCurrentUserMeasurementBasics();
+    if (!point || current.ageMonths == null || current.height == null || current.weight == null) return false;
+    const pointAgeMonths = Math.round(((point.ageYears || 0) * 12) + (point.ageMonths || 0));
+    if (pointAgeMonths !== current.ageMonths) return false;
+    const pointHeight = (point.height != null && isFinite(point.height)) ? Number(point.height) : null;
+    const pointWeight = (point.weight != null && isFinite(point.weight)) ? Number(point.weight) : null;
+    if (pointHeight == null || pointWeight == null) return false;
+    return approxEqualMeasurement(pointHeight, current.height, 0.11)
+      && approxEqualMeasurement(pointWeight, current.weight, 0.11);
+  }
+  /**
+   * Synchronizuje punkty leczenia hormonem wzrostu z kartą „Zaawansowane obliczenia wzrostowe”.
+   * Funkcja ta jest wywoływana po każdym odświeżeniu tabeli punktów leczenia.  Jeżeli karta
+   * zaawansowanych obliczeń wzrostowych (#advMeasurements) jest dostępna w DOM, wiersze
+   * pomiarowe oznaczone atrybutem `data-gh-sync="true"` zostaną usunięte, a następnie
+   * ponownie utworzone na podstawie aktualnej zawartości tablicy `window.ghTherapyPoints`.
+   * Wiersze te wypełnione są odpowiednimi wartościami wieku (lata i miesiące), wzrostu,
+   * wagi i wieku kostnego (jeżeli jest dostępny w punkcie). Synchronizacja odbywa się
+   * jednokierunkowo: modyfikacje danych w karcie zaawansowanych obliczeń wzrostowych nie
+   * wpływają na moduł monitorowania terapii.
+   */
+  function syncTherapyToAdvancedGrowth() {
+    try {
+      const advContainer = document.getElementById('advMeasurements');
+      if (!advContainer || typeof window.addAdvMeasurementRow !== 'function') {
+        return;
+      }
+      advContainer.querySelectorAll('.measure-row[data-gh-sync="true"]').forEach((row) => {
+        try {
+          row.remove();
+        } catch (error) {
+          logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', error);
+        }
+      });
+      if (validTherapyPoints().length === 0) {
+        if (typeof window.updateRemoveButtons === 'function') {
+          window.updateRemoveButtons();
+        }
+        if (typeof window.calculateGrowthAdvanced === 'function') {
+          window.calculateGrowthAdvanced();
+        }
+        return;
+      }
+      const pts = validTherapyPoints().sort((a, b) => {
+          const ta = (a.ageYears || 0) * 12 + (a.ageMonths || 0),
+            tb = (b.ageYears || 0) * 12 + (b.ageMonths || 0);
+          return ta - tb;
+        }),
+        current = getCurrentUserMeasurementBasics(),
+        rowAgesM = new Set();
+      advContainer.querySelectorAll('.measure-row').forEach(function (a) {
+        const ageM = a.querySelector('.adv-age-years'),
+          monthsInput = a.querySelector('.adv-age-months'),
+          years = ageM ? parseInt(ageM.value, 10) : NaN,
+          months = monthsInput ? parseInt(monthsInput.value, 10) : NaN;
+        if (isFinite(years) || isFinite(months)) {
+          rowAgesM.add(Math.round((isFinite(years) ? years : 0) * 12 + (isFinite(months) ? months : 0)));
+        }
+      });
+      pts.forEach((pt) => {
+        if (isTherapyPointCurrentMeasurement(pt, current)) {
+          return;
+        }
+        const o = Math.round((pt.ageYears || 0) * 12 + (pt.ageMonths || 0));
+        if (rowAgesM.has(o)) {
+          return;
+        }
+        /* P-SPOZYCIE-PETLA (P4): wiersz punktu bez przeliczenia - syncTherapyToAdvancedGrowth() na koncu przelicza karte raz. Dotad kazdy punkt dawal pelne calculateGrowthAdvanced w panelu DocPro (tez w tle powloki). */
+        rowAgesM.add(o);
+        window.addAdvMeasurementRow({
+          skipInitialRecalc: true,
+        });
+        const rows = advContainer.querySelectorAll('.measure-row'),
+          row = rows[rows.length - 1];
+        if (!row) {
+          return;
+        }
+        row.setAttribute('data-gh-sync', 'true');
+        if (pt.id !== undefined) {
+          row.setAttribute('data-gh-id', String(pt.id));
+        }
+        const ageY = pt.ageYears != null && !isNaN(pt.ageYears) ? pt.ageYears : '',
+          ageM = pt.ageMonths != null && !isNaN(pt.ageMonths) ? pt.ageMonths : '',
+          setVal = (selector, value) => {
+            const el = row.querySelector(selector);
+            if (el) {
+              el.value = value === '' || value === null || Number.isNaN(value) ? '' : String(value);
+            }
+          };
+        setVal('.adv-age-years', ageY);
+        setVal('.adv-age-months', ageM);
+        setVal('.adv-height', pt.height != null && !isNaN(pt.height) ? pt.height : '');
+        setVal('.adv-weight', pt.weight != null && !isNaN(pt.weight) ? pt.weight : '');
+        if ('boneAge' in pt) {
+          setVal('.adv-bone-age', pt.boneAge != null && !isNaN(pt.boneAge) ? pt.boneAge : '');
+        }
+        _ghLockRowAge(row);
+      });
+      if (typeof window.updateRemoveButtons === 'function') {
+        window.updateRemoveButtons();
+      }
+      if (typeof window.calculateGrowthAdvanced === 'function') {
+        window.calculateGrowthAdvanced();
+      }
+    } catch (error) {
+      logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', error);
+    }
+  }
+  /**
+   * Tworzy i zwraca element HTML z kartą monitorowania terapii GH.
+   * Karta zawiera nagłówek, opis, przyciski dodawania punktów oraz tabelę.
+   * @returns {HTMLElement}
+   */
+  function createCard() {
+    const div = document.createElement('section');
+    div.id = 'ghTherapyMonitorCard';
+    div.className = 'gh-monitor-embedded';
+    div.style.display = 'none';
+    ghMonitorSetTrustedHtml(
+      div,
+      `
       <style>
         /* Layout karty Monitorowania: mobile bez rozje\u017Cd\u017Cania + wide wype\u0142nia kart\u0119. */
         /* KLUCZOWE: kolumna lekarza ma min-width:auto na elementach flex, przez co
@@ -395,7 +3000,7 @@ try{const Gpr=document.getElementById("therProg");Gpr&&(Gpr.disabled=!1)}catch(l
         #ghTherapyMonitorCard .gh-dawka-info--edycja{ max-width:14rem; }
         #ghTherapyMonitorCard .gh-dawka-info--uwaga{ color:#9a5a00; }
         #ghTherapyMonitorCard .gh-dawka-komorka{ white-space:pre-line; }
-        /* P-GH-WZNOWIENIE czesc 2: wiersz „Kurs k — …” przed kazdym kursem od drugiego (tabela punktow i metryk). */
+        /* P-GH-WZNOWIENIE czesc 2: wiersz \u201EKurs k \u2014 \u2026\u201D przed kazdym kursem od drugiego (tabela punktow i metryk). */
         #ghTherapyMonitorCard tr.gh-kurs-row > td{ font-weight:600; text-align:left; padding:0.45rem 0.6rem; background:#E1F5EE; color:#04342C; border-top:2px solid #0F6E56; }
         #ghTherapyMonitorCard table{ width:100%; border-collapse:collapse; }
         /* Wrappery tabel: poziome przewijanie WEWN\u0104TRZ karty (nie ca\u0142ej strony). */
@@ -603,319 +3208,1635 @@ try{const Gpr=document.getElementById("therProg");Gpr&&(Gpr.disabled=!1)}catch(l
           </table>
         </div>
       </div>
-    `,"gh-monitor:div"),e}function je(e){const n=document.getElementById("ghTabMonPanel");if(n){n.appendChild(e),e.style.display="";return}const t=document.getElementById("ghIgfTherapyCard");if(t&&t.parentNode){t.parentNode.insertBefore(e,t.nextSibling);return}const r=document.getElementById("doctorBottom");r?r.appendChild(e):document.body.appendChild(e)}function ge(){const e=document.getElementById("ghTherapyMonitorCard");if(!e)return!1;const n=document.getElementById("ghTabMonPanel");if(n){if(e.parentNode!==n)try{n.appendChild(e)}catch(r){return p("Nie uda\u0142o si\u0119 umie\u015Bci\u0107 karty monitora GH w panelu zak\u0142adki",r),!1}return e.style.display="",!0}const t=document.getElementById("ghIgfTherapyCard");if(!t||!t.parentNode)return!1;if(e.previousSibling===t)return!0;try{return t.parentNode.insertBefore(e,t.nextSibling),!0}catch(r){p("Nie uda\u0142o si\u0119 umie\u015Bci\u0107 karty monitora GH pod kart\u0105 terapii",r)}return!1}function Qe(){try{if(document.getElementById("ghTabMonPanel"))return;const e=document.getElementById("ghIgfTherapyCard"),n=document.getElementById("ghTherapyMonitorCard");if(!e||!n||e.querySelector("#toggleGhMonitor"))return;const t=document.createElement("div");t.id="ghMonitorBtnWrapper",t.style.width="100%",t.style.display="flex",t.style.justifyContent="center",t.style.margin="1rem 0";const r=document.createElement("button");r.type="button",r.id="toggleGhMonitor",r.classList.add("igf-btn"),r.classList.add("btn-icon"),r.classList.add("btn-accent"),r.textContent="Monitorowanie leczenia hormonem wzrostu",r.addEventListener("click",function(){if(n.style.display==="none"){n.style.display="",r.classList.add("active-toggle");try{typeof window.refreshGHTherapyMonitor=="function"&&window.refreshGHTherapyMonitor()}catch{}}else n.style.display="none",r.classList.remove("active-toggle")}),t.appendChild(r),e.appendChild(t)}catch(e){p("Nie uda\u0142o si\u0119 wstawi\u0107 przycisku monitora GH",e)}}let W=null,he=!1,A=null;function Le(){try{const e=["modulesWrapper","doctorBottom","advancedGrowthSection"];for(const n of e){const t=document.getElementById(n);if(t)return A=n,t}if(document.body)return A="document.body",document.body}catch(e){p("Nie uda\u0142o si\u0119 wybra\u0107 zakresu obserwatora DOM monitora GH/IGF-1",e,{step:"8O-11c",context:"gh-therapy-monitor-dom-observer-root"})}return A=null,null}function ye(e){const n=W;if(!n)return!1;W=null;try{return typeof n.disconnect=="function"&&n.disconnect(),!0}catch(t){p("Nie uda\u0142o si\u0119 od\u0142\u0105czy\u0107 obserwatora DOM monitora GH/IGF-1",t,{step:"8O-11c",context:e||"gh-therapy-monitor-dom-observer-disconnect"})}return!1}function Oe(){try{if(he)return!0;if(typeof window>"u"||typeof window.addEventListener!="function")return!1;const e=function(){ye("gh-therapy-monitor-dom-observer-page-lifecycle")};return window.addEventListener("pagehide",e,{once:!0}),window.addEventListener("beforeunload",e,{once:!0}),he=!0,!0}catch(e){p("Nie uda\u0142o si\u0119 podpi\u0105\u0107 lifecycle cleanup obserwatora DOM monitora GH/IGF-1",e,{step:"8O-11c",context:"gh-therapy-monitor-dom-observer-lifecycle-bind"})}return!1}function We(e){try{return setTimeout(function(){ge()&&ye(e||"gh-therapy-monitor-dom-observer-target-positioned")},0),!0}catch(n){p("Nie uda\u0142o si\u0119 zaplanowa\u0107 przeniesienia karty monitora GH/IGF-1",n,{step:"8O-11c",context:e||"gh-therapy-monitor-dom-observer-reposition"})}return!1}function Ze(){try{if(W)return!0;if(typeof MutationObserver>"u"||document.getElementById("ghIgfTherapyCard"))return!1;const e=Le();if(!e)return!1;const n=new MutationObserver(t=>{for(const r of t)if(r.addedNodes){for(const i of r.addedNodes)if(i&&i.nodeType===1&&(i.id==="ghIgfTherapyCard"||i.querySelector&&i.querySelector("#ghIgfTherapyCard"))){We("gh-therapy-monitor-dom-observer-card-detected");return}}});return n.observe(e,{childList:!0,subtree:!0}),W=n,A=e.id||(e===document.body?"document.body":A||"unknown"),Oe(),!0}catch(e){p("Nie uda\u0142o si\u0119 uruchomi\u0107 obserwatora DOM monitora GH",e,{step:"8O-11c",rootId:A||null})}return!1}function Ve(){const e=document.getElementById("ghTherapyEditContainer");if(!!!(x&&e&&e.style.display!=="none"))return null;/* P-GH-EDYCJA-LISTA */if(!Gea())return null;const t=r=>{const i=document.getElementById(r);return i?typeof i.value=="string"?i.value:String(i.value==null?"":i.value):""};return{currentEditingId:String(x),fields:{age:t("ghEditAge"),ageMonths:t("ghEditAgeMonths"),weight:t("ghEditWeight"),height:t("ghEditHeight"),boneAge:t("ghEditBoneAge"),dose:t("ghEditDose"),drug:t("ghEditDrug")}}}function Ue(e){if(!e||typeof e!="object"||!e.currentEditingId||typeof O!="function")return!1;O(e.currentEditingId);/* P-GH-EDYCJA-LISTA */if(x==null||String(x)!==String(e.currentEditingId))return!0;try{const r=document.getElementById("ghEditOverlay");r&&r.parentNode&&r.parentNode.removeChild(r)}catch(r){p("Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1",r)}const n=e.fields&&typeof e.fields=="object"?e.fields:{},t=(r,i)=>{if(i==null||i==="")return;const a=document.getElementById(r);if(a){a.value=String(i);try{a.dispatchEvent(new Event("input",{bubbles:!0}))}catch(o){p("Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1",o)}try{a.dispatchEvent(new Event("change",{bubbles:!0}))}catch(o){p("Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1",o)}}};return t("ghEditAge",n.age),t("ghEditAgeMonths",n.ageMonths),t("ghEditWeight",n.weight),t("ghEditHeight",n.height),t("ghEditBoneAge",n.boneAge),t("ghEditDose",n.dose),t("ghEditDrug",n.drug),!0}function Q(e){const n=e&&typeof e=="object"?e:{};try{x=null}catch(t){p("Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1",t)}try{q()}catch(t){p("Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1",t)}try{const t=document.getElementById("ghEditOverlay");t&&t.parentNode&&t.parentNode.removeChild(t)}catch(t){p("Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1",t)}try{const t=document.getElementById("ghDeleteOverlay");t&&t.parentNode&&t.parentNode.removeChild(t)}catch(t){p("Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1",t)}try{window.ghTherapyPoints=[]}catch(t){p("Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1",t)}try{ze()}catch(t){p("Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1",t)}try{usunDawnaBazeGh("resetGhMonitorPersistState")}catch(t){p("Nie uda\u0142o si\u0119 uruchomi\u0107 czyszczenia IndexedDB terapii GH",t)}try{Y({type:"clear"},"resetGhMonitorPersistState:clear")}catch(t){p("Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1",t)}try{F()}catch(t){p("Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1",t)}if(n.hideCard)try{if(typeof window.ghActivateTab=="function")window.ghActivateTab("rec");else if(!document.getElementById("ghTabMonPanel")){const t=document.getElementById("ghTherapyMonitorCard");t&&(t.style.display="none")}}catch(t){p("Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1",t)}return!0}function Ye(){Q({hideCard:!0})}function $e(e){const n=e&&e.detail&&typeof e.detail=="object"?e.detail:{},t=String(n.scope||"all").toLowerCase();(t==="all"||t==="*"||t==="gh")&&Q({hideCard:!0})}try{typeof window<"u"&&(window.vildaGhTherapyMonitorPersistApi={captureState:Ve,restoreState:Ue,resetState:Q},!window.__vildaGhMonitorUserStateClearedBound&&typeof window.addEventListener=="function"&&(window.__vildaGhMonitorUserStateClearedBound=!0,window.addEventListener("vilda:user-state-cleared",Ye),window.addEventListener("vilda:module-state-cleared",$e)))}catch(e){p("Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1",e)}function pe(e){try{try{var n=document.getElementById("ghIgfTherapyCard");if(n&&n.style.display==="none"){var t=document.getElementById("toggleIgfTests");t&&t.click()}typeof window.ghActivateTab=="function"&&window.ghActivateTab("mon")}catch{}var r=document.getElementById("ghTherapyMonitorCard");r&&r.style.display==="none"&&!document.getElementById("ghTabMonPanel")&&(r.style.display="");try{F()}catch{}var i=String(e).replace(/["\\]/g,""),a=document.querySelector('[data-id="'+i+'"]'),o=a?a.closest&&a.closest("tr")||a.parentElement:null;if(o=o||a,o&&o.scrollIntoView){o.scrollIntoView({behavior:"smooth",block:"center"});var d=o.style.background;return o.style.transition="background 0.3s",o.style.background="rgba(0,131,141,0.16)",setTimeout(function(){try{o.style.background=d}catch{}},2600),!0}}catch{}return!1}// A GH navigation intent waits for the FIRST restore, before any guard decision.
-// The exact storage string is claimed once; later triggers cannot replay it.
-var ghJumpPendingClaim=null,ghJumpAttemptLease=null,ghJumpIntentSerial=0;
-function ghJumpRaw(){try{return window.sessionStorage.getItem("vilda:gh-jump")}catch(_){return null}}
-function ghJumpSourcePatient(){
-  try{const storage=window.sessionStorage;if(!storage||typeof storage.getItem!=="function")return null;
-    return {id:storage.getItem("vildaCurrentPatientId")||null};
-  }catch(_){return null}
-}
-function ghJumpConsume(claim){
-  try{if(claim.transportLease&&claim.transportLease.consumeExact()){claim.consumed=true;return true}}
-  catch(_){}return false;
-}
-function ghJumpCleanup(claim){
-  if(claim.expiry!==null){try{window.clearTimeout(claim.expiry)}catch(_){}claim.expiry=null}
-  claim.cleanup.splice(0).forEach(function(fn){try{fn()}catch(_){}});
-}
-function ghJumpFinish(claim){
-  claim.ownImport=null;
-  claim.finished=true;ghJumpCleanup(claim);
-  if(ghJumpPendingClaim===claim)ghJumpPendingClaim=null;
-  if(ghJumpAttemptLease===claim)ghJumpAttemptLease=null;
-}
-function ghJumpCancel(claim){
-  if(claim.finished)return;claim.cancelled=true;
-  try{
-    if(claim.transportLease)claim.transportLease.discardExact();
-    else if(ghJumpRaw()===claim.raw)window.sessionStorage.removeItem("vilda:gh-jump");
-  }catch(_){}
-  claim.abort.splice(0).forEach(function(fn){try{fn(false)}catch(_){}});
-  ghJumpFinish(claim);
-}
-function ghJumpOwnerCurrent(claim,afterGuard){
-  try{
-    if(claim.finished||claim.cancelled||claim.serial!==ghJumpIntentSerial||window.document!==claim.document)return false;
-    if(window.VildaVault!==claim.vault||!claim.vault.isUnlocked()||claim.vault.getCurrentUser().userId!==claim.userId)return false;
-    claim.vault.assertSyncOperationSession(claim.ticket);
-    if(!afterGuard){const source=ghJumpSourcePatient();if(!source||source.id!==claim.sourcePatientId)return false}
-    if(claim.frame){
-      if(window.frameElement!==claim.frame||claim.frame.hidden||claim.host.document!==claim.hostDocument)return false;
-      if(String(claim.host.location.hash)!==claim.hash||(claim.host.history.state||{}).shellNavId!==claim.navId)return false;
-    }else if(String(window.location.href)!==claim.href||claim.document.hidden===true)return false;
-    return true;
-  }catch(_){return false}
-}
-function ghJumpCurrent(claim,afterGuard){
-  const raw=ghJumpRaw();
-  return (claim.consumed?raw===null:raw===claim.raw)&&ghJumpOwnerCurrent(claim,afterGuard)&&(!claim.transportLease||claim.transportLease.current());
-}
-// One native apply queues its JSON notification after synchronous publication.
-// Its opaque accepted-load authority, not the landing phase, owns this exception.
-function ghJumpImportProviderCurrent(context,provider){
-  try{return provider.holders.every(function(holder){return holder.root.document===holder.document
-    &&holder.root.VildaDataImportExport===context.api&&holder.root.VildaPanelPacjent===provider.panel})
-    &&provider.panel.isAcceptedLoadAuthorityApplied===provider.applied}catch(_){return false}
-}
-function ghJumpCaptureOwnImport(claim,api,token){
-  try{
-    if(!ghJumpObesity(claim.intent)||!token||window.VildaDataImportExport!==api
-      ||typeof api.getApplyLoadedDataSequence!=="function"||typeof api.runAcceptedPatientLoad!=="function")return null;
-    const providers=[],roots=[window];
-    try{if(window.parent&&window.parent!==window)roots.push(window.parent)}catch(_){}
-    roots.forEach(function(root){try{
-      if(root.VildaDataImportExport!==api)return;
-      const panel=root.VildaPanelPacjent,applied=panel&&panel.isAcceptedLoadAuthorityApplied;
-      if(!panel||typeof applied!=="function")return;
-      let provider=providers.find(function(value){return value.panel===panel&&value.applied===applied});
-      if(!provider){provider={panel:panel,applied:applied,holders:[]};providers.push(provider)}
-      provider.holders.push(Object.freeze({root:root,document:root.document}));
-    }catch(_){}});
-    if(!providers.length)return null;
-    return {claim:claim,api:api,getSequence:api.getApplyLoadedDataSequence,run:api.runAcceptedPatientLoad,
-      token:token,providers:providers,authority:null,sequence:null,published:false};
-  }catch(_){return null}
-}
-function ghJumpRecordOwnImport(context,detail){
-  try{
-    if(context.published||!detail||!detail.acceptedLoadAuthority
-      ||window.VildaDataImportExport!==context.api||context.api.getApplyLoadedDataSequence!==context.getSequence
-      ||context.api.runAcceptedPatientLoad!==context.run)return;
-    const sequence=context.getSequence.call(context.api);
-    if(!Number.isSafeInteger(sequence)||sequence<=0)return;
-    context.authority=detail.acceptedLoadAuthority;context.sequence=sequence;context.published=true;
-  }catch(_){}
-}
-function ghJumpArmOwnImport(claim,context,token){
-  try{
-    if(!context||context.claim!==claim||context.token!==token||!context.published
-      ||window.VildaDataImportExport!==context.api||context.api.getApplyLoadedDataSequence!==context.getSequence
-      ||context.api.runAcceptedPatientLoad!==context.run||context.getSequence.call(context.api)!==context.sequence
-      ||!ghJumpCurrent(claim,true)||window._vildaCurrentPatientId!==claim.intent.patientId
-      ||window.sessionStorage.getItem("vildaCurrentPatientId")!==claim.intent.patientId)return false;
-    const matches=context.providers.filter(function(provider){return ghJumpImportProviderCurrent(context,provider)
-      &&provider.applied.call(provider.panel,context.authority)===true});
-    if(matches.length!==1)return false;
-    claim.ownImport={context:context,provider:matches[0]};return true;
-  }catch(_){return false}
-}
-function ghJumpConsumeOwnImport(claim,event){
-  const own=claim.ownImport;
-  try{
-    if(!own||claim.phase!=="landing"||!event||event.target!==claim.document||event.currentTarget!==claim.document)return false;
-    const detail=event.detail,source=detail&&Object.getOwnPropertyDescriptor(detail,"source"),sequence=detail&&Object.getOwnPropertyDescriptor(detail,"applySequence");
-    if(!source||source.value!=="json-import"||!sequence||!Number.isSafeInteger(sequence.value)
-      ||sequence.value!==own.context.sequence)return false;
-    const context=own.context;
-    if(context.claim!==claim||window.VildaDataImportExport!==context.api
-      ||context.api.getApplyLoadedDataSequence!==context.getSequence||context.api.runAcceptedPatientLoad!==context.run
-      ||context.getSequence.call(context.api)!==context.sequence||!ghJumpImportProviderCurrent(context,own.provider)
-      ||own.provider.applied.call(own.provider.panel,context.authority)!==true||!ghJumpLandingCurrent(claim)
-      ||claim.ownImport!==own)return false;
-    claim.ownImport=null;return true;
-  }catch(_){return false}
-}
-function ghJumpCapture(raw,intent){
-  try{
-    const source=ghJumpSourcePatient(),vault=window.VildaVault;
-    if(!source||!vault||typeof vault.isUnlocked!=="function"||!vault.isUnlocked()||typeof vault.getCurrentUser!=="function"||typeof vault.captureSyncOperationSession!=="function"||typeof vault.assertSyncOperationSession!=="function")return null;
-    const user=vault.getCurrentUser();if(!user||!user.userId)return null;
-    const frame=window.frameElement||null,host=frame?window.parent:window,doc=window.document;
-    if(frame&&(frame.hidden||String(host.location.hash)!=="#/docpro"))return null;
-    if(!frame&&doc.hidden===true)return null;
-    const claim={raw:raw,intent:intent,serial:++ghJumpIntentSerial,vault:vault,userId:user.userId,ticket:vault.captureSyncOperationSession(),
-      sourcePatientId:source.id,document:doc,frame:frame,host:host,hostDocument:host.document,
-      hash:String(host.location.hash),navId:(host.history.state||{}).shellNavId,href:String(window.location.href),
-      consumed:false,cancelled:false,finished:false,phase:"waiting",ownImport:null,cleanup:[],abort:[],expiry:null};
-    function listen(target,type,fn){if(target&&typeof target.addEventListener==="function"){target.addEventListener(type,fn);claim.cleanup.push(function(){target.removeEventListener(type,fn)})}}
-    const cancel=function(){ghJumpCancel(claim)};
-    listen(window,"pagehide",cancel);listen(window,"vilda:user-state-cleared",cancel);
-    listen(doc,"visibilitychange",function(){if(doc.hidden===true)cancel()});
-    listen(host,"hashchange",cancel);listen(host,"popstate",cancel);
-    listen(doc,"vilda:patient-loaded",function(){if(claim.phase!=="attempt")cancel()});
-    listen(doc,"vilda:json-imported",function(event){if(claim.phase!=="attempt"&&!ghJumpConsumeOwnImport(claim,event))cancel()});
-    if(frame&&typeof window.MutationObserver==="function"){
-      const observer=new window.MutationObserver(cancel);observer.observe(frame,{attributes:true,attributeFilter:["hidden","src"]});claim.cleanup.push(function(){observer.disconnect()});
+    `,
+      'gh-monitor:div',
+    );
+    return div;
+  }
+  function placeCard(card){
+    // Zakładki (2026-07-06): jeśli istnieje panel Monitorowanie — wstaw kartę DO
+    // niego; widocznością steruje panel/zakładka (nie osobny przycisk).
+    const monPanel = document.getElementById('ghTabMonPanel');
+    if (monPanel) {
+      monPanel.appendChild(card);
+      card.style.display = '';
+      return;
     }
-    if(intent&&typeof intent.ts==="number")claim.expiry=window.setTimeout(cancel,Math.max(0,Math.min(60000,60000-(Date.now()-intent.ts))));
-    return claim;
-  }catch(_){return null}
-}
-function ghJumpOpenGuard(){try{return document.querySelector(".vug-backdrop")}catch(_){return null}}
-function ghJumpWaitForGuard(claim){
-  const modal=ghJumpOpenGuard();if(!modal)return Promise.resolve(true);
-  if(typeof window.MutationObserver!=="function"||!modal.parentNode)return Promise.resolve(false);
-  return new Promise(function(resolve){
-    let done=false;const parent=modal.parentNode;
-    const finish=function(result){if(done)return;done=true;observer.disconnect();const i=claim.abort.indexOf(finish);if(i>=0)claim.abort.splice(i,1);resolve(result)};
-    const observer=new window.MutationObserver(function(){if(!modal.isConnected||modal.parentNode!==parent)finish(true)});
-    claim.abort.push(finish);observer.observe(parent,{childList:true});
-    if(!modal.isConnected||modal.parentNode!==parent)finish(true);
-  });
-}
-function ghJumpWatchAttempt(claim){
-  if(claim.phase==="landing")return;
-  const modal=ghJumpOpenGuard();if(!modal){ghJumpFinish(claim);return}
-  if(typeof window.MutationObserver!=="function"||!modal.parentNode)return;
-  const parent=modal.parentNode,observer=new window.MutationObserver(function(){if((!modal.isConnected||modal.parentNode!==parent)&&claim.phase!=="landing")ghJumpFinish(claim)});
-  observer.observe(parent,{childList:true});claim.cleanup.push(function(){observer.disconnect()});
-}
-/* P-OTYLOSC-SKOK (2026-11-19, etap 2 projektu „Leczenie otyłości — wpisy poza wizytą”): ten sam wpis vilda:gh-jump
+    // Fallback (układ bez zakładek): umieść za kartą GH/IGF.
+    const ghCard = document.getElementById('ghIgfTherapyCard');
+    if (ghCard && ghCard.parentNode) {
+      ghCard.parentNode.insertBefore(card, ghCard.nextSibling);
+      // Nie pokazuj karty od razu – pozostaje ukryta do czasu wciśnięcia przycisku.
+      return;
+    }
+    // W przeciwnym razie dodaj do doctorBottom
+    const container = document.getElementById('doctorBottom');
+    if (container) {
+      container.appendChild(card);
+      // Nie pokazuj karty od razu
+    } else {
+      // Jako ostateczny fallback dodaj do body
+      document.body.appendChild(card);
+      // Nie pokazuj karty od razu
+    }
+  }
+  function repositionCardIfNeeded(){
+    const monitorCard = document.getElementById('ghTherapyMonitorCard');
+    if (!monitorCard) return false;
+    // Zakładki (2026-07-06): docelowe miejsce karty to panel #ghTabMonPanel
+    // (wewnątrz #ghIgfTherapyCard). Bez wstrzykiwania przycisku — zastąpiła go zakładka.
+    const monPanel = document.getElementById('ghTabMonPanel');
+    if (monPanel) {
+      if (monitorCard.parentNode !== monPanel) {
+        try { monPanel.appendChild(monitorCard); }
+        catch(error){ logGhMonitorWarn('Nie udało się umieścić karty monitora GH w panelu zakładki', error); return false; }
+      }
+      monitorCard.style.display = ''; // widocznością steruje panel/zakładka
+      return true;
+    }
+    // Fallback (układ bez zakładek): tuż po karcie GH/IGF (dawne zachowanie).
+    const ghCard = document.getElementById('ghIgfTherapyCard');
+    if (!ghCard || !ghCard.parentNode) return false;
+    if (monitorCard.previousSibling === ghCard) return true;
+    try {
+      ghCard.parentNode.insertBefore(monitorCard, ghCard.nextSibling);
+      return true;
+    } catch(error){
+      logGhMonitorWarn('Nie udało się umieścić karty monitora GH pod kartą terapii', error);
+    }
+    return false;
+  }
+  function injectMonitorToggleButton(){
+    try {
+      // Zakładki (2026-07-06): w układzie z zakładkami przycisk „Monitorowanie…"
+      // został zastąpiony zakładką 📈 Monitorowanie — nie wstrzykujemy go.
+      if (document.getElementById('ghTabMonPanel')) return;
+      const ghCard = document.getElementById('ghIgfTherapyCard');
+      const monitorCard = document.getElementById('ghTherapyMonitorCard');
+      if (!ghCard || !monitorCard) return;
+      // Nie wstawiaj przycisku, jeśli już istnieje
+      if (ghCard.querySelector('#toggleGhMonitor')) return;
+      // Utwórz kontener, aby wyrównać przycisk do środka
+      const wrapper = document.createElement('div');
+      wrapper.id = 'ghMonitorBtnWrapper';
+      wrapper.style.width = '100%';
+      wrapper.style.display = 'flex';
+      wrapper.style.justifyContent = 'center';
+      wrapper.style.margin = '1rem 0';
+      // Utwórz przycisk
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.id = 'toggleGhMonitor';
+      // Dodaj klasy stylistyczne – igf-btn dla spójności oraz btn-icon i btn-accent dla stylu
+      btn.classList.add('igf-btn');
+      btn.classList.add('btn-icon');
+      btn.classList.add('btn-accent');
+      btn.textContent = 'Monitorowanie leczenia hormonem wzrostu';
+      // Nasłuchuj kliknięcia w przycisk; przełącz widoczność karty
+      btn.addEventListener('click', function(){
+        // Jeśli monitorCard jest ukryty, pokaż go; w przeciwnym razie ukryj
+        // Determine if the monitoring card is currently hidden.
+        // Treat only explicit 'none' as hidden; an empty string ('') means the card
+        // is visible and should not be interpreted as hidden again.  This
+        // prevents the toggle from always displaying the card when the
+        // display property is empty.
+        const isHidden = monitorCard.style.display === 'none';
+        if (isHidden) {
+          // Show the card by clearing the display override
+          monitorCard.style.display = '';
+          // Add highlight class to indicate active state
+          btn.classList.add('active-toggle');
+          // Odśwież tabelę ze storage przy każdym pokazaniu — po wczytaniu pacjenta
+          // punkty mogły zostać zapisane, zanim karta była zamontowana/widoczna.
+          try { if (typeof window.refreshGHTherapyMonitor === 'function') window.refreshGHTherapyMonitor(); } catch (error) {}
+        } else {
+          // Hide the card by explicitly setting display to 'none'
+          monitorCard.style.display = 'none';
+          // Remove highlight class when the card is hidden
+          btn.classList.remove('active-toggle');
+        }
+      });
+      wrapper.appendChild(btn);
+      // Wstaw kontener na końcu karty GH
+      ghCard.appendChild(wrapper);
+    } catch (error) {
+      logGhMonitorWarn('Nie udało się wstawić przycisku monitora GH', error);
+    }
+  }
+  let ghTherapyMonitorDomObserver = null,
+    ghTherapyMonitorDomObserverLifecycleBound = false,
+    ghTherapyMonitorDomObserverRootId = null;
+  function getGHTherapyMonitorMutationObserverRoot(){
+    try {
+      const preferredRootIds = ['modulesWrapper', 'doctorBottom', 'advancedGrowthSection'];
+      for (const rootId of preferredRootIds) {
+        const root = document.getElementById(rootId);
+        if (root) {
+          ghTherapyMonitorDomObserverRootId = rootId;
+          return root;
+        }
+      }
+      if (document.body) {
+        ghTherapyMonitorDomObserverRootId = 'document.body';
+        return document.body;
+      }
+    } catch (error) {
+      logGhMonitorWarn('Nie udało się wybrać zakresu obserwatora DOM monitora GH/IGF-1', error, { step: '8O-11c', context: 'gh-therapy-monitor-dom-observer-root' });
+    }
+    ghTherapyMonitorDomObserverRootId = null;
+    return null;
+  }
+  function disconnectGHTherapyMonitorDomObserver(contextLabel){
+    const observer = ghTherapyMonitorDomObserver;
+    if (!observer) return false;
+    ghTherapyMonitorDomObserver = null;
+    try {
+      if (typeof observer.disconnect === 'function') observer.disconnect();
+      return true;
+    } catch (error) {
+      logGhMonitorWarn('Nie udało się odłączyć obserwatora DOM monitora GH/IGF-1', error, { step: '8O-11c', context: contextLabel || 'gh-therapy-monitor-dom-observer-disconnect' });
+    }
+    return false;
+  }
+  function registerGHTherapyMonitorMutationObserverLifecycleCleanup(){
+    try {
+      if (ghTherapyMonitorDomObserverLifecycleBound) return true;
+      if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return false;
+      const cleanup = function(){ disconnectGHTherapyMonitorDomObserver('gh-therapy-monitor-dom-observer-page-lifecycle'); };
+      window.addEventListener('pagehide', cleanup, { once: true });
+      window.addEventListener('beforeunload', cleanup, { once: true });
+      ghTherapyMonitorDomObserverLifecycleBound = true;
+      return true;
+    } catch (error) {
+      logGhMonitorWarn('Nie udało się podpiąć lifecycle cleanup obserwatora DOM monitora GH/IGF-1', error, { step: '8O-11c', context: 'gh-therapy-monitor-dom-observer-lifecycle-bind' });
+    }
+    return false;
+  }
+  function scheduleGHTherapyMonitorRepositionFromObserver(contextLabel){
+    try {
+      setTimeout(function(){
+        const positioned = repositionCardIfNeeded();
+        if (positioned) disconnectGHTherapyMonitorDomObserver(contextLabel || 'gh-therapy-monitor-dom-observer-target-positioned');
+      }, 0);
+      return true;
+    } catch (error) {
+      logGhMonitorWarn('Nie udało się zaplanować przeniesienia karty monitora GH/IGF-1', error, { step: '8O-11c', context: contextLabel || 'gh-therapy-monitor-dom-observer-reposition' });
+    }
+    return false;
+  }
+  function startGHTherapyMonitorDomObserver(){
+    try {
+      if (ghTherapyMonitorDomObserver) return true;
+      if (typeof MutationObserver === 'undefined') return false;
+      if (document.getElementById('ghIgfTherapyCard')) return false;
+      const root = getGHTherapyMonitorMutationObserverRoot();
+      if (!root) return false;
+      const observer = new MutationObserver((mutationsList) => {
+        for (const mut of mutationsList) {
+          if (!mut.addedNodes) continue;
+          for (const node of mut.addedNodes) {
+            if (node && node.nodeType === 1) {
+              // Sprawdź, czy dodano kartę GH lub kontener ją zawierający.
+              if (node.id === 'ghIgfTherapyCard' || node.querySelector && node.querySelector('#ghIgfTherapyCard')) {
+                scheduleGHTherapyMonitorRepositionFromObserver('gh-therapy-monitor-dom-observer-card-detected');
+                return;
+              }
+            }
+          }
+        }
+      });
+      observer.observe(root, { childList: true, subtree: true });
+      ghTherapyMonitorDomObserver = observer;
+      ghTherapyMonitorDomObserverRootId = root.id || (root === document.body ? 'document.body' : ghTherapyMonitorDomObserverRootId || 'unknown');
+      registerGHTherapyMonitorMutationObserverLifecycleCleanup();
+      return true;
+    } catch(error) {
+      logGhMonitorWarn('Nie udało się uruchomić obserwatora DOM monitora GH', error, { step: '8O-11c', rootId: ghTherapyMonitorDomObserverRootId || null });
+    }
+    return false;
+  }
+  /**
+   * Inicjalizacja modułu: tworzy kartę, podłącza obsługę przycisków oraz
+   * ładuje istniejące punkty leczenia.  Eksportuje funkcję
+   * `refreshGHTherapyMonitor` w globalnym obiekcie window, tak aby
+   * app.js mógł odświeżać tabelę po wczytaniu lub wyczyszczeniu danych.
+   */
+  function captureGhMonitorPersistState() {
+    const editContainer = document.getElementById('ghTherapyEditContainer');
+    if (!(currentEditingId && editContainer && editContainer.style.display !== 'none')) {
+      return null;
+    }
+    /* P-GH-EDYCJA-LISTA */
+    if (!editStillValid()) {
+      return null;
+    }
+    const getValue = (id) => {
+      const el = document.getElementById(id);
+      return el ? (typeof el.value === 'string' ? el.value : String(el.value == null ? '' : el.value)) : '';
+    };
+    return {
+      currentEditingId: String(currentEditingId),
+      fields: {
+        age: getValue('ghEditAge'),
+        ageMonths: getValue('ghEditAgeMonths'),
+        weight: getValue('ghEditWeight'),
+        height: getValue('ghEditHeight'),
+        boneAge: getValue('ghEditBoneAge'),
+        dose: getValue('ghEditDose'),
+        drug: getValue('ghEditDrug'),
+      },
+    };
+  }
+  function restoreGhMonitorPersistState(state) {
+    if (!state || typeof state !== 'object' || !state.currentEditingId || typeof editTherapyPoint !== 'function') {
+      return false;
+    }
+    editTherapyPoint(state.currentEditingId);
+    /* P-GH-EDYCJA-LISTA */
+    if (currentEditingId == null || String(currentEditingId) !== String(state.currentEditingId)) {
+      return true;
+    }
+    try {
+      const overlay = document.getElementById('ghEditOverlay');
+      if (overlay && overlay.parentNode) {
+        overlay.parentNode.removeChild(overlay);
+      }
+    } catch (error) {
+      logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', error);
+    }
+    const fields = state.fields && typeof state.fields === 'object' ? state.fields : {},
+      setValue = (id, value) => {
+        if (value == null || value === '') {
+          return;
+        }
+        const el = document.getElementById(id);
+        if (el) {
+          el.value = String(value);
+          try {
+            el.dispatchEvent(
+              new Event('input', {
+                bubbles: true,
+              }),
+            );
+          } catch (error) {
+            logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', error);
+          }
+          try {
+            el.dispatchEvent(
+              new Event('change', {
+                bubbles: true,
+              }),
+            );
+          } catch (error) {
+            logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', error);
+          }
+        }
+      };
+    setValue('ghEditAge', fields.age);
+    setValue('ghEditAgeMonths', fields.ageMonths);
+    setValue('ghEditWeight', fields.weight);
+    setValue('ghEditHeight', fields.height);
+    setValue('ghEditBoneAge', fields.boneAge);
+    setValue('ghEditDose', fields.dose);
+    setValue('ghEditDrug', fields.drug);
+    return true;
+  }
+  function resetGhMonitorPersistState(options) {
+    const opts = options && typeof options === 'object' ? options : {};
+    try {
+      currentEditingId = null;
+    } catch (error) {
+      logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', error);
+    }
+    try {
+      hideEditNotice();
+    } catch (error) {
+      logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', error);
+    }
+    try {
+      const overlay = document.getElementById('ghEditOverlay');
+      if (overlay && overlay.parentNode) {
+        overlay.parentNode.removeChild(overlay);
+      }
+    } catch (error) {
+      logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', error);
+    }
+    try {
+      const deleteOverlay = document.getElementById('ghDeleteOverlay');
+      if (deleteOverlay && deleteOverlay.parentNode) {
+        deleteOverlay.parentNode.removeChild(deleteOverlay);
+      }
+    } catch (error) {
+      logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', error);
+    }
+    try {
+      window.ghTherapyPoints = [];
+    } catch (error) {
+      logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', error);
+    }
+    try {
+      clearGhTherapyPointsStorage();
+    } catch (error) {
+      logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', error);
+    }
+    try {
+      usunDawnaBazeGh('resetGhMonitorPersistState');
+    } catch (error) {
+      logGhMonitorWarn('Nie uda\u0142o si\u0119 uruchomi\u0107 czyszczenia IndexedDB terapii GH', error);
+    }
+    try {
+      postGHTherapyBroadcastMessage(
+        {
+          type: 'clear',
+        },
+        'resetGhMonitorPersistState:clear',
+      );
+    } catch (error) {
+      logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', error);
+    }
+    try {
+      renderTherapyTable();
+    } catch (error) {
+      logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', error);
+    }
+    if (opts.hideCard) {
+      try {
+        if (typeof window.ghActivateTab === 'function') {
+          window.ghActivateTab('rec');
+        } else if (!document.getElementById('ghTabMonPanel')) {
+          const monitorCard = document.getElementById('ghTherapyMonitorCard');
+          if (monitorCard) {
+            monitorCard.style.display = 'none';
+          }
+        }
+      } catch (error) {
+        logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', error);
+      }
+    }
+    return true;
+  }
+  function handleGhMonitorUserStateCleared(){
+    resetGhMonitorPersistState({ hideCard: true });
+  }
+  function handleGhMonitorModuleStateCleared(event){
+    const detail = event && event.detail && typeof event.detail === 'object' ? event.detail : {};
+    const scope = String(detail.scope || 'all').toLowerCase();
+    if (scope === 'all' || scope === '*' || scope === 'gh') {
+      resetGhMonitorPersistState({ hideCard: true });
+    }
+  }
+  try {
+    if (typeof window !== 'undefined') {
+      window.vildaGhTherapyMonitorPersistApi = {
+        captureState: captureGhMonitorPersistState,
+        restoreState: restoreGhMonitorPersistState,
+        resetState: resetGhMonitorPersistState,
+      };
+      if (!window.__vildaGhMonitorUserStateClearedBound && typeof window.addEventListener === 'function') {
+        window.__vildaGhMonitorUserStateClearedBound = true;
+        window.addEventListener('vilda:user-state-cleared', handleGhMonitorUserStateCleared);
+        window.addEventListener('vilda:module-state-cleared', handleGhMonitorModuleStateCleared);
+      }
+    }
+  } catch (error) {
+    logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', error);
+  }
+  // GH→Terminarz (Etap 3): konsument „dokładnego przeskoku". Z Terminarza/edytora
+  // zapisujemy {patientId, ghPointId} do sessionStorage i nawigujemy do #/docpro.
+  // Tu, po wczytaniu, w razie potrzeby AUTO-WCZYTUJEMY pacjenta (applyLoadedData
+  // najnowszego snapshotu), renderujemy monitor i przewijamy do wiersza punktu.
+  function _scrollToGhPoint(id) {
+    try {
+      try {
+        var ghCard = document.getElementById('ghIgfTherapyCard');
+        if (ghCard && ghCard.style.display === 'none') {
+          var igfToggle = document.getElementById('toggleIgfTests');
+          if (igfToggle) {
+            igfToggle.click();
+          }
+        }
+        if (typeof window.ghActivateTab === 'function') {
+          window.ghActivateTab('mon');
+        }
+      } catch {}
+      var card = document.getElementById('ghTherapyMonitorCard');
+      if (card && card.style.display === 'none' && !document.getElementById('ghTabMonPanel')) {
+        card.style.display = '';
+      }
+      try {
+        renderTherapyTable();
+      } catch {}
+      var sel = String(id).replace(/["\\]/g, ''),
+        btn = document.querySelector('[data-id="' + sel + '"]'),
+        target = btn ? (btn.closest && btn.closest('tr')) || btn.parentElement : null;
+      target = target || btn;
+      if (target && target.scrollIntoView) {
+        target.scrollIntoView({
+          behavior: 'smooth',
+          block: 'center',
+        });
+        var prev = target.style.background;
+        target.style.transition = 'background 0.3s';
+        target.style.background = 'rgba(0,131,141,0.16)';
+        setTimeout(function () {
+          try {
+            target.style.background = prev;
+          } catch {}
+        }, 2600);
+        return true;
+      }
+    } catch {}
+    return false;
+  }
+  // A GH navigation intent waits for the FIRST restore, before any guard decision.
+  // The exact storage string is claimed once; later triggers cannot replay it.
+  var ghJumpPendingClaim = null,
+    ghJumpAttemptLease = null,
+    ghJumpIntentSerial = 0;
+  function ghJumpRaw() {
+    try {
+      return window.sessionStorage.getItem('vilda:gh-jump');
+    } catch {
+      return null;
+    }
+  }
+  function ghJumpSourcePatient() {
+    try {
+      const storage = window.sessionStorage;
+      return !storage || typeof storage.getItem !== 'function'
+        ? null
+        : {
+            id: storage.getItem('vildaCurrentPatientId') || null,
+          };
+    } catch {
+      return null;
+    }
+  }
+  function ghJumpConsume(claim) {
+    try {
+      if (claim.transportLease && claim.transportLease.consumeExact()) {
+        claim.consumed = true;
+        return true;
+      }
+    } catch {}
+    return false;
+  }
+  function ghJumpCleanup(claim) {
+    if (claim.expiry !== null) {
+      try {
+        window.clearTimeout(claim.expiry);
+      } catch {}
+      claim.expiry = null;
+    }
+    claim.cleanup.splice(0).forEach(function (fn) {
+      try {
+        fn();
+      } catch {}
+    });
+  }
+  function ghJumpFinish(claim) {
+    claim.ownImport = null;
+    claim.finished = true;
+    ghJumpCleanup(claim);
+    if (ghJumpPendingClaim === claim) {
+      ghJumpPendingClaim = null;
+    }
+    if (ghJumpAttemptLease === claim) {
+      ghJumpAttemptLease = null;
+    }
+  }
+  function ghJumpCancel(claim) {
+    if (!claim.finished) {
+      claim.cancelled = true;
+      try {
+        if (claim.transportLease) {
+          claim.transportLease.discardExact();
+        } else {
+          if (ghJumpRaw() === claim.raw) {
+            window.sessionStorage.removeItem('vilda:gh-jump');
+          }
+        }
+      } catch {}
+      claim.abort.splice(0).forEach(function (fn) {
+        try {
+          fn(false);
+        } catch {}
+      });
+      ghJumpFinish(claim);
+    }
+  }
+  function ghJumpOwnerCurrent(claim, afterGuard) {
+    try {
+      if (
+        claim.finished ||
+        claim.cancelled ||
+        claim.serial !== ghJumpIntentSerial ||
+        window.document !== claim.document ||
+        window.VildaVault !== claim.vault ||
+        !claim.vault.isUnlocked() ||
+        claim.vault.getCurrentUser().userId !== claim.userId
+      ) {
+        return false;
+      }
+      claim.vault.assertSyncOperationSession(claim.ticket);
+      if (!afterGuard) {
+        const source = ghJumpSourcePatient();
+        if (!source || source.id !== claim.sourcePatientId) {
+          return false;
+        }
+      }
+      if (claim.frame) {
+        if (
+          window.frameElement !== claim.frame ||
+          claim.frame.hidden ||
+          claim.host.document !== claim.hostDocument ||
+          String(claim.host.location.hash) !== claim.hash ||
+          (claim.host.history.state || {}).shellNavId !== claim.navId
+        ) {
+          return false;
+        }
+      } else if (String(window.location.href) !== claim.href || claim.document.hidden === true) {
+        return false;
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  function ghJumpCurrent(claim, afterGuard) {
+    const raw = ghJumpRaw();
+    return (
+      (claim.consumed ? raw === null : raw === claim.raw) &&
+      ghJumpOwnerCurrent(claim, afterGuard) &&
+      (!claim.transportLease || claim.transportLease.current())
+    );
+  }
+  // One native apply queues its JSON notification after synchronous publication.
+  // Its opaque accepted-load authority, not the landing phase, owns this exception.
+  function ghJumpImportProviderCurrent(context, provider) {
+    try {
+      return (
+        provider.holders.every(function (holder) {
+          return (
+            holder.root.document === holder.document &&
+            holder.root.VildaDataImportExport === context.api &&
+            holder.root.VildaPanelPacjent === provider.panel
+          );
+        }) && provider.panel.isAcceptedLoadAuthorityApplied === provider.applied
+      );
+    } catch {
+      return false;
+    }
+  }
+  function ghJumpCaptureOwnImport(claim, api, token) {
+    try {
+      if (
+        !ghJumpObesity(claim.intent) ||
+        !token ||
+        window.VildaDataImportExport !== api ||
+        typeof api.getApplyLoadedDataSequence !== 'function' ||
+        typeof api.runAcceptedPatientLoad !== 'function'
+      ) {
+        return null;
+      }
+      const providers = [],
+        roots = [window];
+      try {
+        if (window.parent && window.parent !== window) {
+          roots.push(window.parent);
+        }
+      } catch {}
+      roots.forEach(function (root) {
+        try {
+          if (root.VildaDataImportExport !== api) {
+            return;
+          }
+          const panel = root.VildaPanelPacjent,
+            applied = panel && panel.isAcceptedLoadAuthorityApplied;
+          if (!panel || typeof applied !== 'function') {
+            return;
+          }
+          let provider = providers.find(function (value) {
+            return value.panel === panel && value.applied === applied;
+          });
+          if (!provider) {
+            provider = {
+              panel,
+              applied,
+              holders: [],
+            };
+            providers.push(provider);
+          }
+          provider.holders.push(
+            Object.freeze({
+              root,
+              document: root.document,
+            }),
+          );
+        } catch {}
+      });
+      return providers.length
+        ? {
+            claim,
+            api: api,
+            getSequence: api.getApplyLoadedDataSequence,
+            run: api.runAcceptedPatientLoad,
+            token,
+            providers,
+            authority: null,
+            sequence: null,
+            published: false,
+          }
+        : null;
+    } catch {
+      return null;
+    }
+  }
+  function ghJumpRecordOwnImport(context, detail) {
+    try {
+      if (
+        context.published ||
+        !detail ||
+        !detail.acceptedLoadAuthority ||
+        window.VildaDataImportExport !== context.api ||
+        context.api.getApplyLoadedDataSequence !== context.getSequence ||
+        context.api.runAcceptedPatientLoad !== context.run
+      ) {
+        return;
+      }
+      const sequence = context.getSequence.call(context.api);
+      if (!Number.isSafeInteger(sequence) || sequence <= 0) {
+        return;
+      }
+      context.authority = detail.acceptedLoadAuthority;
+      context.sequence = sequence;
+      context.published = true;
+    } catch {}
+  }
+  function ghJumpArmOwnImport(claim, context, token) {
+    try {
+      if (
+        !context ||
+        context.claim !== claim ||
+        context.token !== token ||
+        !context.published ||
+        window.VildaDataImportExport !== context.api ||
+        context.api.getApplyLoadedDataSequence !== context.getSequence ||
+        context.api.runAcceptedPatientLoad !== context.run ||
+        context.getSequence.call(context.api) !== context.sequence ||
+        !ghJumpCurrent(claim, true) ||
+        window._vildaCurrentPatientId !== claim.intent.patientId ||
+        window.sessionStorage.getItem('vildaCurrentPatientId') !== claim.intent.patientId
+      ) {
+        return false;
+      }
+      const matches = context.providers.filter(function (provider) {
+        return (
+          ghJumpImportProviderCurrent(context, provider) &&
+          provider.applied.call(provider.panel, context.authority) === true
+        );
+      });
+      return matches.length !== 1
+        ? false
+        : ((claim.ownImport = {
+            context,
+            provider: matches[0],
+          }),
+          true);
+    } catch {
+      return false;
+    }
+  }
+  function ghJumpConsumeOwnImport(claim, event) {
+    const own = claim.ownImport;
+    try {
+      if (
+        !own ||
+        claim.phase !== 'landing' ||
+        !event ||
+        event.target !== claim.document ||
+        event.currentTarget !== claim.document
+      ) {
+        return false;
+      }
+      const detail = event.detail,
+        source = detail && Object.getOwnPropertyDescriptor(detail, 'source'),
+        sequence = detail && Object.getOwnPropertyDescriptor(detail, 'applySequence');
+      if (
+        !source ||
+        source.value !== 'json-import' ||
+        !sequence ||
+        !Number.isSafeInteger(sequence.value) ||
+        sequence.value !== own.context.sequence
+      ) {
+        return false;
+      }
+      const context = own.context;
+      if (
+        context.claim !== claim ||
+        window.VildaDataImportExport !== context.api ||
+        context.api.getApplyLoadedDataSequence !== context.getSequence ||
+        context.api.runAcceptedPatientLoad !== context.run ||
+        context.getSequence.call(context.api) !== context.sequence ||
+        !ghJumpImportProviderCurrent(context, own.provider) ||
+        own.provider.applied.call(own.provider.panel, context.authority) !== true ||
+        !ghJumpLandingCurrent(claim) ||
+        claim.ownImport !== own
+      ) {
+        return false;
+      }
+      claim.ownImport = null;
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  function ghJumpCapture(raw, intent) {
+    try {
+      let listen2 = function (target, type, fn) {
+        if (target && typeof target.addEventListener === 'function') {
+          target.addEventListener(type, fn);
+          claim.cleanup.push(function () {
+            target.removeEventListener(type, fn);
+          });
+        }
+      };
+      var listen = listen2;
+      const source = ghJumpSourcePatient(),
+        vault = window.VildaVault;
+      if (
+        !source ||
+        !vault ||
+        typeof vault.isUnlocked !== 'function' ||
+        !vault.isUnlocked() ||
+        typeof vault.getCurrentUser !== 'function' ||
+        typeof vault.captureSyncOperationSession !== 'function' ||
+        typeof vault.assertSyncOperationSession !== 'function'
+      ) {
+        return null;
+      }
+      const user = vault.getCurrentUser();
+      if (!user || !user.userId) {
+        return null;
+      }
+      const frame = window.frameElement || null,
+        host = frame ? window.parent : window,
+        doc = window.document;
+      if (
+        (frame && (frame.hidden || String(host.location.hash) !== '#/docpro')) ||
+        (!frame && doc.hidden === true)
+      ) {
+        return null;
+      }
+      const claim = {
+          raw: raw,
+          intent,
+          serial: ++ghJumpIntentSerial,
+          vault,
+          userId: user.userId,
+          ticket: vault.captureSyncOperationSession(),
+          sourcePatientId: source.id,
+          document: doc,
+          frame,
+          host,
+          hostDocument: host.document,
+          hash: String(host.location.hash),
+          navId: (host.history.state || {}).shellNavId,
+          href: String(window.location.href),
+          consumed: false,
+          cancelled: false,
+          finished: false,
+          phase: 'waiting',
+          ownImport: null,
+          cleanup: [],
+          abort: [],
+          expiry: null,
+        },
+        cancel = function () {
+          ghJumpCancel(claim);
+        };
+      listen2(window, 'pagehide', cancel);
+      listen2(window, 'vilda:user-state-cleared', cancel);
+      listen2(doc, 'visibilitychange', function () {
+        if (doc.hidden === true) {
+          cancel();
+        }
+      });
+      listen2(host, 'hashchange', cancel);
+      listen2(host, 'popstate', cancel);
+      listen2(doc, 'vilda:patient-loaded', function () {
+        if (claim.phase !== 'attempt') {
+          cancel();
+        }
+      });
+      listen2(doc, 'vilda:json-imported', function (event) {
+        if (claim.phase !== 'attempt' && !ghJumpConsumeOwnImport(claim, event)) {
+          cancel();
+        }
+      });
+      if (frame && typeof window.MutationObserver === 'function') {
+        const observer = new window.MutationObserver(cancel);
+        observer.observe(frame, {
+          attributes: true,
+          attributeFilter: ['hidden', 'src'],
+        });
+        claim.cleanup.push(function () {
+          observer.disconnect();
+        });
+      }
+      if (intent && typeof intent.ts === 'number') {
+        claim.expiry = window.setTimeout(cancel, Math.max(0, Math.min(60000, 60000 - (Date.now() - intent.ts))));
+      }
+      return claim;
+    } catch {
+      return null;
+    }
+  }
+  function ghJumpOpenGuard() {
+    try {
+      return document.querySelector('.vug-backdrop');
+    } catch {
+      return null;
+    }
+  }
+  function ghJumpWaitForGuard(claim) {
+    const modal = ghJumpOpenGuard();
+    return modal
+      ? typeof window.MutationObserver !== 'function' || !modal.parentNode
+        ? Promise.resolve(false)
+        : new Promise(function (resolve) {
+            let done = false;
+            const parent = modal.parentNode,
+              finish = function (result) {
+                if (done) {
+                  return;
+                }
+                done = true;
+                observer.disconnect();
+                const i = claim.abort.indexOf(finish);
+                if (i >= 0) {
+                  claim.abort.splice(i, 1);
+                }
+                resolve(result);
+              },
+              observer = new window.MutationObserver(function () {
+                if (!modal.isConnected || modal.parentNode !== parent) {
+                  finish(true);
+                }
+              });
+            claim.abort.push(finish);
+            observer.observe(parent, {
+              childList: true,
+            });
+            if (!modal.isConnected || modal.parentNode !== parent) {
+              finish(true);
+            }
+          })
+      : Promise.resolve(true);
+  }
+  function ghJumpWatchAttempt(claim) {
+    if (claim.phase === 'landing') {
+      return;
+    }
+    const modal = ghJumpOpenGuard();
+    if (!modal) {
+      ghJumpFinish(claim);
+      return;
+    }
+    if (typeof window.MutationObserver !== 'function' || !modal.parentNode) {
+      return;
+    }
+    const parent = modal.parentNode,
+      observer = new window.MutationObserver(function () {
+        if ((!modal.isConnected || modal.parentNode !== parent) && claim.phase !== 'landing') {
+          ghJumpFinish(claim);
+        }
+      });
+    observer.observe(parent, {
+      childList: true,
+    });
+    claim.cleanup.push(function () {
+      observer.disconnect();
+    });
+  }
+  /* P-OTYLOSC-SKOK (2026-11-19, etap 2 projektu „Leczenie otyłości — wpisy poza wizytą”): ten sam wpis vilda:gh-jump
    niesie skok z Karty pacjenta do monitora leczenia otyłości — {patientId, obesity:{tryb, entryId}, ts}, bez danych klinicznych
    zamiast ghPointId (vilda_cykle_leczenia.js, celSkoku). Wczytanie pacjenta, strażnik niezapisanych zmian i ramki
    powłoki — bez zmian, jak dla punktu GH. Różnice: na miejscu działa monitor otyłości (window.obesityTherapyMonitorSkok
    w obesity_therapy_monitor.js), a tryb „wlaczenie” (nowy cykl) nie wycisza okna „Nowy pomiar / Odtwórz zapis” —
    nowy cykl zwykle zaczyna się na nowej wizycie. „edytuj” i „ponownie” wczytują jak „Odtwórz zapis”, bez pytania. */
-function ghJumpObesity(n){const o=n&&n.obesity;return !!(o&&typeof o==="object"&&(o.tryb==="edytuj"||o.tryb==="ponownie"||o.tryb==="wlaczenie"))}
-function ghJumpAsksLoadChoice(n){return ghJumpObesity(n)&&n.obesity.tryb==="wlaczenie"}
-/* Na tej samej stronie DocPro (Karta pacjenta otwarta nad DocPro) skok nie ma zdarzenia, które by go uruchomiło:
+  function ghJumpObesity(n) {
+    const o = n && n.obesity;
+    return !!(
+      o &&
+      typeof o === 'object' &&
+      (o.tryb === 'edytuj' || o.tryb === 'ponownie' || o.tryb === 'wlaczenie')
+    );
+  }
+  function ghJumpAsksLoadChoice(n) {
+    return ghJumpObesity(n) && n.obesity.tryb === 'wlaczenie';
+  }
+  /* Na tej samej stronie DocPro (Karta pacjenta otwarta nad DocPro) skok nie ma zdarzenia, które by go uruchomiło:
    ani ładowania, ani zdarzenia storage (ten sam dokument), a hash cofa zamknięcie Karty (history.back). Karta woła
    to po zamknięciu i ustaleniu historii. */
-window.vildaGhJumpConsumeSoon=function(){try{setTimeout(N,700)}catch(_){}};
-function ghJumpLand(n){
-  pe(n.ghPointId);
-}
-function ghJumpLandingCurrent(claim){
-  try{return claim.phase==="landing"&&claim.document.hidden!==true&&ghJumpCurrent(claim,true)&&ghJumpObesity(claim.intent)
-    &&window._vildaCurrentPatientId===claim.intent.patientId
-    &&window.sessionStorage.getItem("vildaCurrentPatientId")===claim.intent.patientId}catch(_){return false}
-}
-function ghJumpLandOwned(claim,loaded){
-  if(!ghJumpCurrent(claim,true)||!ghJumpObesity(claim.intent))return false;
-  const monitor=window.obesityTherapyMonitorSkok;
-  if(typeof monitor!=="function"||monitor.uiIntentLandingVersion!==1)return false;
-  claim.phase="landing";
-  if(ghJumpPendingClaim===claim)ghJumpPendingClaim=null;
-  ghJumpAttemptLease=claim;
-  function land(){
-    claim.ownImport=null;
-    if(!ghJumpLandingCurrent(claim)||window.obesityTherapyMonitorSkok!==monitor){ghJumpCancel(claim);return}
-    try{
-      if(loaded)try{typeof window.refreshGHTherapyMonitor==="function"&&window.refreshGHTherapyMonitor()}catch(_){}
-      if(!ghJumpLandingCurrent(claim)||window.obesityTherapyMonitorSkok!==monitor){ghJumpCancel(claim);return}
-      const target=Object.freeze(Object.assign({},claim.intent.obesity,{patientId:claim.intent.patientId,poWczytaniu:!!loaded}));
-      const options=Object.freeze({isCurrent:function(){return window.obesityTherapyMonitorSkok===monitor&&ghJumpLandingCurrent(claim)},onComplete:function(){ghJumpFinish(claim)}});
-      if(monitor(target,options)!==true)ghJumpFinish(claim);
-    }catch(_){ghJumpFinish(claim)}
+  window.vildaGhJumpConsumeSoon = function () {
+    try {
+      setTimeout(_consumeGhJump, 700);
+    } catch {}
+  };
+  function ghJumpLand(n) {
+    _scrollToGhPoint(n.ghPointId);
   }
-  if(loaded){
-    const timer=window.setTimeout(land,450);
-    claim.cleanup.push(function(){try{window.clearTimeout(timer)}catch(_){}});
-  }else land();
-  return true;
-}
-function ghJumpPublisherCurrent(publisher){
-  try{return !!(publisher&&window.document===publisher.document&&document===publisher.document
-    &&window.VildaInit===publisher.init&&publisher.init.isInitialized===publisher.isInitialized
-    &&publisher.isInitialized.call(publisher.init,"custom-fixes:sidebar-menu")===true)}catch(_){return false}
-}
-function ghJumpCapturePublisher(){
-  try{
-    const init=window.VildaInit,publisher={document:document,init:init,isInitialized:init&&init.isInitialized};
-    return typeof publisher.isInitialized==="function"&&ghJumpPublisherCurrent(publisher)?publisher:null;
-  }catch(_){return null}
-}
-async function N(){
-  const e=ghJumpRaw();if(!e)return;
-  const auth=window.VildaAuthUI;
-  if(auth&&typeof auth.isBootReady==="function"&&!auth.isBootReady())return;
-  if(ghJumpPendingClaim&&ghJumpPendingClaim.raw===e)return;
-  if(ghJumpPendingClaim)ghJumpCancel(ghJumpPendingClaim);
-  if(ghJumpAttemptLease)ghJumpCancel(ghJumpAttemptLease);
-  const claim=ghJumpCapture(e,null);if(!claim)return;
-  const publisher=ghJumpCapturePublisher();
-  ghJumpPendingClaim=claim;
-  try{
-    const api=window.VildaDataImportExport;
-    if(api&&typeof api.whenInitialMainSessionRestoreSettled==="function"){
-      const startup=await api.whenInitialMainSessionRestoreSettled();
-      if(!startup||startup.ready!==true||startup.waited&&/^superseded-/.test(startup.reason)){ghJumpCancel(claim);return}
+  function ghJumpLandingCurrent(claim) {
+    try {
+      return (
+        claim.phase === 'landing' &&
+        claim.document.hidden !== true &&
+        ghJumpCurrent(claim, true) &&
+        ghJumpObesity(claim.intent) &&
+        window._vildaCurrentPatientId === claim.intent.patientId &&
+        window.sessionStorage.getItem('vildaCurrentPatientId') === claim.intent.patientId
+      );
+    } catch {
+      return false;
     }
-    const transport=window.VildaUiIntents;
-    if(!transport||transport.version!==1){ghJumpCancel(claim);return}
-    const lease=await transport.open("gh-jump",e,function(){return ghJumpOwnerCurrent(claim,claim.phase==="attempt"||claim.phase==="landing")});
-    if(!lease||!ghJumpOwnerCurrent(claim,false)){ghJumpCancel(claim);return}
-    claim.transportLease=lease;const n=lease.value;claim.intent=n;
-    if(typeof n.ts==="number")claim.expiry=window.setTimeout(function(){ghJumpCancel(claim)},Math.max(0,Math.min(60000,60000-(Date.now()-n.ts))));
-    // Native point-only intents highlight without replacing the patient.
-    if(!n.patientId){if(ghJumpCurrent(claim,false)&&ghJumpConsume(claim))pe(n.ghPointId);ghJumpFinish(claim);return}
-    while(ghJumpCurrent(claim,false)){
-      if(!await ghJumpWaitForGuard(claim)||!ghJumpCurrent(claim,false)){ghJumpCancel(claim);return}
-      const r=window._vildaCurrentPatientId||null;
-      if(n.patientId&&r!==n.patientId&&typeof claim.vault.getPatient==="function"&&typeof window.applyLoadedData==="function"){
-        if(!ghJumpPublisherCurrent(publisher)){ghJumpCancel(claim);return}
-        const requestedPatientId=n.patientId;
-        const loadApi=window.VildaDataImportExport;
-        const scopedLoad=!!(loadApi&&typeof loadApi.captureAcceptedPatientLoad==="function");
-        const acceptedLoad=scopedLoad?loadApi.captureAcceptedPatientLoad({patientId:n.patientId}):null;
-        if(scopedLoad&&!acceptedLoad){ghJumpCancel(claim);return}
-        const ownImport=ghJumpObesity(n)&&scopedLoad?ghJumpCaptureOwnImport(claim,loadApi,acceptedLoad):null;
-        if(ghJumpObesity(n)&&!ownImport){ghJumpCancel(claim);return}
-        const i=await claim.vault.getPatient(requestedPatientId),a=i&&i.snapshots&&i.snapshots[0];
-        if(!ghJumpCurrent(claim,false)||!ghJumpPublisherCurrent(publisher)||scopedLoad&&!loadApi.isAcceptedPatientLoadCurrent(acceptedLoad)){ghJumpCancel(claim);return}
-        const recordPatientId=i&&i.patientId;
-        if(typeof recordPatientId!=="string"||!recordPatientId||recordPatientId!==requestedPatientId){ghJumpCancel(claim);return}
-        // Another user dialog may have opened during I/O. This intent has not
-        // had a guard decision yet; wait for that dialog, then fetch afresh.
-        if(ghJumpOpenGuard())continue;
-        if(a&&a.payload){
-          const o=function(){
-            if(!ghJumpCurrent(claim,true)||!ghJumpPublisherCurrent(publisher)){ghJumpFinish(claim);return}
-            try{
-const apply=function(){if(!ghJumpCurrent(claim,true)||!ghJumpPublisherCurrent(publisher))throw new Error("Patient publisher changed before apply");return window.applyLoadedData(a.payload)};
-const publish=function(operationDetail){if(!ghJumpCurrent(claim,true)||!ghJumpPublisherCurrent(publisher))throw new Error("Patient publisher changed before publication");if(ownImport)ghJumpRecordOwnImport(ownImport,operationDetail);/* P-NOTATKI-3 (G27b, odlozone z raty 1): skok wczytywal pacjenta do formularza, ale NIC o tym
-   nie mowil. Zdarzenia vilda:patient-loaded slucha 24 rejestracji w 21 plikach, z czego 19 jest
-   aktywnych na docpro - m.in. cache sekcji okoloporodowej, zespolu Downa i pokwitania, korekta
-   nazwiska, data urodzenia i wskaznik zapisu. Bez sygnalu zostawaly przy POPRZEDNIM dziecku,
-   a wskaznik spadal na "Nowy pacjent" mimo zapisanego pacjenta w formularzu. Ksztalt detalu
-   1:1 ze sciezkami source:"pick" w vilda_auth_ui.js, razem z odswiezeniem chipa pacjenta -
-   robia to wszystkie trzy istniejace sciezki, a chip inaczej zostalby przy poprzednim nazwisku.
-   skipLoadChoice wycisza JEDEN nasluch: modal "Co chcesz zrobic?" w custom-fixes.js, ktory
-   zasloniby wiersz podswietlany 450 ms pozniej i wymusil wybor, o ktory lekarz nie prosil.
-   Rozgloszenie MUSI byc synchroniczne: setTimeout zepsulby okno wyciszenia vilda:json-imported
-   we wskazniku zapisu. UWAGA: przycisk "Odtworz zapisany stan" zostaje po skoku widoczny -
-   modal chowal go sam przy otwarciu, a tu modalu nie ma. To jest zamierzone: droga reczna
-   zostaje otwarta. Canonical custom-fixes publisher synchronously selects both
-   current-patient contexts; this receiver never writes either context itself. */document.dispatchEvent(new window.CustomEvent("vilda:patient-loaded",{detail:{savedAtISO:a&&a.savedAtISO||null,snapshotCount:i&&(i.snapshotCount||i.snapshots&&i.snapshots.length)||null,name:a&&a.payload&&a.payload.name||null,source:"pick",skipLoadChoice:!ghJumpAsksLoadChoice(n)||window.VildaDataImportExport?.usesHomeVisitForm?.()===true,...operationDetail,patientId:recordPatientId}}));
-if(!ghJumpCurrent(claim,true)||!ghJumpPublisherCurrent(publisher)||window._vildaCurrentPatientId!==recordPatientId||window.sessionStorage.getItem("vildaCurrentPatientId")!==recordPatientId)throw new Error("Patient publication did not select the accepted record");};
-if(scopedLoad){
-  if(ownImport&&(window.VildaDataImportExport!==loadApi||loadApi.getApplyLoadedDataSequence!==ownImport.getSequence||loadApi.runAcceptedPatientLoad!==ownImport.run)){ghJumpCancel(claim);return}
-  const completed=loadApi.runAcceptedPatientLoad(acceptedLoad,a.payload,{apply:apply,publish:publish});
-  if(!completed)return;
-  if(ownImport&&(completed!==true||!ghJumpArmOwnImport(claim,ownImport,acceptedLoad))){ghJumpCancel(claim);return}
-}
-else{try{apply()}catch{}publish({})}
-try{window.VildaChrome&&typeof window.VildaChrome.refreshPatientChip==="function"&&window.VildaChrome.refreshPatientChip()}catch{}
-if(ghJumpObesity(n)){if(!ghJumpLandOwned(claim,true))ghJumpFinish(claim)}
-else setTimeout(function(){try{typeof window.refreshGHTherapyMonitor==="function"&&window.refreshGHTherapyMonitor()}catch{}ghJumpLand(n,true)},450)
-            }finally{if(claim.phase!=="landing")ghJumpFinish(claim)}
-          },d=window.VildaUnsavedGuard;
-          claim.phase="attempt";
-          if(claim.expiry!==null){window.clearTimeout(claim.expiry);claim.expiry=null}
-          if(!ghJumpConsume(claim)){ghJumpCancel(claim);return}
-          ghJumpPendingClaim=null;ghJumpAttemptLease=claim;
-          if(d&&typeof d.run==="function")d.run({reason:"load",onProceed:o,onCancel:function(){ghJumpFinish(claim)}});else{ghJumpCancel(claim);return}
-          // invalid Save can close the real modal without either callback.
-          // Release its lease on removal; the consumed intent is never replayed.
-          if(!claim.finished)ghJumpWatchAttempt(claim);
+  }
+  function ghJumpLandOwned(claim, loaded) {
+    if (!ghJumpCurrent(claim, true) || !ghJumpObesity(claim.intent)) {
+      return false;
+    }
+    const monitor = window.obesityTherapyMonitorSkok;
+    if (typeof monitor !== 'function' || monitor.uiIntentLandingVersion !== 1) {
+      return false;
+    }
+    claim.phase = 'landing';
+    if (ghJumpPendingClaim === claim) {
+      ghJumpPendingClaim = null;
+    }
+    ghJumpAttemptLease = claim;
+    function land() {
+      claim.ownImport = null;
+      if (!ghJumpLandingCurrent(claim) || window.obesityTherapyMonitorSkok !== monitor) {
+        ghJumpCancel(claim);
+        return;
+      }
+      try {
+        if (loaded) {
+          try {
+            if (typeof window.refreshGHTherapyMonitor === 'function') {
+              window.refreshGHTherapyMonitor();
+            }
+          } catch {}
+        }
+        if (!ghJumpLandingCurrent(claim) || window.obesityTherapyMonitorSkok !== monitor) {
+          ghJumpCancel(claim);
+          return;
+        }
+        const target = Object.freeze(
+            Object.assign({}, claim.intent.obesity, {
+              patientId: claim.intent.patientId,
+              poWczytaniu: !!loaded,
+            }),
+          ),
+          options = Object.freeze({
+            isCurrent: function () {
+              return window.obesityTherapyMonitorSkok === monitor && ghJumpLandingCurrent(claim);
+            },
+            onComplete: function () {
+              ghJumpFinish(claim);
+            },
+          });
+        if (monitor(target, options) !== true) {
+          ghJumpFinish(claim);
+        }
+      } catch {
+        ghJumpFinish(claim);
+      }
+    }
+    if (loaded) {
+      const timer = window.setTimeout(land, 450);
+      claim.cleanup.push(function () {
+        try {
+          window.clearTimeout(timer);
+        } catch {}
+      });
+    } else {
+      land();
+    }
+    return true;
+  }
+  function ghJumpPublisherCurrent(publisher) {
+    try {
+      return !!(
+        publisher &&
+        window.document === publisher.document &&
+        document === publisher.document &&
+        window.VildaInit === publisher.init &&
+        publisher.init.isInitialized === publisher.isInitialized &&
+        publisher.isInitialized.call(publisher.init, 'custom-fixes:sidebar-menu') === true
+      );
+    } catch {
+      return false;
+    }
+  }
+  function ghJumpCapturePublisher() {
+    try {
+      const init_2 = window.VildaInit,
+        publisher = {
+          document,
+          init: init_2,
+          isInitialized: init_2 && init_2.isInitialized,
+        };
+      return typeof publisher.isInitialized === 'function' && ghJumpPublisherCurrent(publisher) ? publisher : null;
+    } catch {
+      return null;
+    }
+  }
+  async function _consumeGhJump() {
+    const raw = ghJumpRaw();
+    if (!raw) {
+      return;
+    }
+    const auth = window.VildaAuthUI;
+    if (
+      (auth && typeof auth.isBootReady === 'function' && !auth.isBootReady()) ||
+      (ghJumpPendingClaim && ghJumpPendingClaim.raw === raw)
+    ) {
+      return;
+    }
+    if (ghJumpPendingClaim) {
+      ghJumpCancel(ghJumpPendingClaim);
+    }
+    if (ghJumpAttemptLease) {
+      ghJumpCancel(ghJumpAttemptLease);
+    }
+    const claim = ghJumpCapture(raw, null);
+    if (!claim) {
+      return;
+    }
+    const publisher = ghJumpCapturePublisher();
+    ghJumpPendingClaim = claim;
+    try {
+      const api = window.VildaDataImportExport;
+      if (api && typeof api.whenInitialMainSessionRestoreSettled === 'function') {
+        const startup = await api.whenInitialMainSessionRestoreSettled();
+        if (!startup || startup.ready !== true || (startup.waited && /^superseded-/.test(startup.reason))) {
+          ghJumpCancel(claim);
           return;
         }
       }
-      if(ghJumpObesity(n)){
-        if(!ghJumpCurrent(claim,false)||!ghJumpConsume(claim)){ghJumpCancel(claim);return}
-        if(!ghJumpLandOwned(claim,false))ghJumpFinish(claim);
+      const transport = window.VildaUiIntents;
+      if (!transport || transport.version !== 1) {
+        ghJumpCancel(claim);
         return;
       }
-      if(ghJumpCurrent(claim,false))ghJumpLand(n,false);
-      ghJumpConsume(claim);ghJumpFinish(claim);return;
+      const lease = await transport.open('gh-jump', raw, function () {
+        return ghJumpOwnerCurrent(claim, claim.phase === 'attempt' || claim.phase === 'landing');
+      });
+      if (!lease || !ghJumpOwnerCurrent(claim, false)) {
+        ghJumpCancel(claim);
+        return;
+      }
+      claim.transportLease = lease;
+      const intent = lease.value;
+      claim.intent = intent;
+      if (typeof intent.ts === 'number') {
+        claim.expiry = window.setTimeout(
+          function () {
+            ghJumpCancel(claim);
+          },
+          Math.max(0, Math.min(60000, 60000 - (Date.now() - intent.ts))),
+        );
+      }
+      // Native point-only intents highlight without replacing the patient.
+      if (!intent.patientId) {
+        if (ghJumpCurrent(claim, false) && ghJumpConsume(claim)) {
+          _scrollToGhPoint(intent.ghPointId);
+        }
+        ghJumpFinish(claim);
+        return;
+      }
+      for (; ghJumpCurrent(claim, false); ) {
+        if (!(await ghJumpWaitForGuard(claim)) || !ghJumpCurrent(claim, false)) {
+          ghJumpCancel(claim);
+          return;
+        }
+        const currentPatientId = window._vildaCurrentPatientId || null;
+        if (
+          intent.patientId &&
+          currentPatientId !== intent.patientId &&
+          typeof claim.vault.getPatient === 'function' &&
+          typeof window.applyLoadedData === 'function'
+        ) {
+          if (!ghJumpPublisherCurrent(publisher)) {
+            ghJumpCancel(claim);
+            return;
+          }
+          const requestedPatientId = intent.patientId,
+            loadApi = window.VildaDataImportExport,
+            scopedLoad = !!(loadApi && typeof loadApi.captureAcceptedPatientLoad === 'function'),
+            acceptedLoad = scopedLoad
+              ? loadApi.captureAcceptedPatientLoad({
+                  patientId: intent.patientId,
+                })
+              : null;
+          if (scopedLoad && !acceptedLoad) {
+            ghJumpCancel(claim);
+            return;
+          }
+          const ownImport =
+            ghJumpObesity(intent) && scopedLoad ? ghJumpCaptureOwnImport(claim, loadApi, acceptedLoad) : null;
+          if (ghJumpObesity(intent) && !ownImport) {
+            ghJumpCancel(claim);
+            return;
+          }
+          const record = await claim.vault.getPatient(requestedPatientId),
+            snapshot = record && record.snapshots && record.snapshots[0];
+          if (
+            !ghJumpCurrent(claim, false) ||
+            !ghJumpPublisherCurrent(publisher) ||
+            (scopedLoad && !loadApi.isAcceptedPatientLoadCurrent(acceptedLoad))
+          ) {
+            ghJumpCancel(claim);
+            return;
+          }
+          const recordPatientId = record && record.patientId;
+          if (typeof recordPatientId !== 'string' || !recordPatientId || recordPatientId !== requestedPatientId) {
+            ghJumpCancel(claim);
+            return;
+          }
+          // Another user dialog may have opened during I/O. This intent has not
+          // had a guard decision yet; wait for that dialog, then fetch afresh.
+          if (ghJumpOpenGuard()) {
+            continue;
+          }
+          if (snapshot && snapshot.payload) {
+            const proceed = function () {
+                if (!ghJumpCurrent(claim, true) || !ghJumpPublisherCurrent(publisher)) {
+                  ghJumpFinish(claim);
+                  return;
+                }
+                try {
+                  const apply = function () {
+                      if (!ghJumpCurrent(claim, true) || !ghJumpPublisherCurrent(publisher)) {
+                        throw new Error('Patient publisher changed before apply');
+                      }
+                      return window.applyLoadedData(snapshot.payload);
+                    },
+                    publish = function (operationDetail) {
+                      if (!ghJumpCurrent(claim, true) || !ghJumpPublisherCurrent(publisher)) {
+                        throw new Error('Patient publisher changed before publication');
+                      }
+                      if (ownImport) {
+                        ghJumpRecordOwnImport(ownImport, operationDetail);
+                      }
+                      /* P-NOTATKI-3 (G27b, odlozone z raty 1): skok wczytywal pacjenta do formularza, ale NIC o tym
+                      nie mowil. Zdarzenia vilda:patient-loaded slucha 24 rejestracji w 21 plikach, z czego 19 jest
+                      aktywnych na docpro - m.in. cache sekcji okoloporodowej, zespolu Downa i pokwitania, korekta
+                      nazwiska, data urodzenia i wskaznik zapisu. Bez sygnalu zostawaly przy POPRZEDNIM dziecku,
+                      a wskaznik spadal na "Nowy pacjent" mimo zapisanego pacjenta w formularzu. Ksztalt detalu
+                      1:1 ze sciezkami source:"pick" w vilda_auth_ui.js, razem z odswiezeniem chipa pacjenta -
+                      robia to wszystkie trzy istniejace sciezki, a chip inaczej zostalby przy poprzednim nazwisku.
+                      skipLoadChoice wycisza JEDEN nasluch: modal "Co chcesz zrobic?" w custom-fixes.js, ktory
+                      zasloniby wiersz podswietlany 450 ms pozniej i wymusil wybor, o ktory lekarz nie prosil.
+                      Rozgloszenie MUSI byc synchroniczne: setTimeout zepsulby okno wyciszenia vilda:json-imported
+                      we wskazniku zapisu. UWAGA: przycisk "Odtworz zapisany stan" zostaje po skoku widoczny -
+                      modal chowal go sam przy otwarciu, a tu modalu nie ma. To jest zamierzone: droga reczna
+                      zostaje otwarta. Canonical custom-fixes publisher synchronously selects both
+                      current-patient contexts; this receiver never writes either context itself. */
+                      document.dispatchEvent(
+                        new window.CustomEvent('vilda:patient-loaded', {
+                          detail: {
+                            savedAtISO: (snapshot && snapshot.savedAtISO) || null,
+                            snapshotCount:
+                              (record && (record.snapshotCount || (record.snapshots && record.snapshots.length))) ||
+                              null,
+                            name: (snapshot && snapshot.payload && snapshot.payload.name) || null,
+                            source: 'pick',
+                            skipLoadChoice:
+                              !ghJumpAsksLoadChoice(intent) ||
+                              window.VildaDataImportExport?.usesHomeVisitForm?.() === true,
+                            ...operationDetail,
+                            patientId: recordPatientId,
+                          },
+                        }),
+                      );
+                      if (
+                        !ghJumpCurrent(claim, true) ||
+                        !ghJumpPublisherCurrent(publisher) ||
+                        window._vildaCurrentPatientId !== recordPatientId ||
+                        window.sessionStorage.getItem('vildaCurrentPatientId') !== recordPatientId
+                      ) {
+                        throw new Error('Patient publication did not select the accepted record');
+                      }
+                    };
+                  if (scopedLoad) {
+                    if (
+                      ownImport &&
+                      (window.VildaDataImportExport !== loadApi ||
+                        loadApi.getApplyLoadedDataSequence !== ownImport.getSequence ||
+                        loadApi.runAcceptedPatientLoad !== ownImport.run)
+                    ) {
+                      ghJumpCancel(claim);
+                      return;
+                    }
+                    const completed = loadApi.runAcceptedPatientLoad(acceptedLoad, snapshot.payload, {
+                      apply,
+                      publish,
+                    });
+                    if (!completed) {
+                      return;
+                    }
+                    if (ownImport && (completed !== true || !ghJumpArmOwnImport(claim, ownImport, acceptedLoad))) {
+                      ghJumpCancel(claim);
+                      return;
+                    }
+                  } else {
+                    try {
+                      apply();
+                    } catch {}
+                    publish({});
+                  }
+                  try {
+                    if (window.VildaChrome && typeof window.VildaChrome.refreshPatientChip === 'function') {
+                      window.VildaChrome.refreshPatientChip();
+                    }
+                  } catch {}
+                  if (ghJumpObesity(intent)) {
+                    if (!ghJumpLandOwned(claim, true)) {
+                      ghJumpFinish(claim);
+                    }
+                  } else {
+                    setTimeout(function () {
+                      try {
+                        if (typeof window.refreshGHTherapyMonitor === 'function') {
+                          window.refreshGHTherapyMonitor();
+                        }
+                      } catch {}
+                      ghJumpLand(intent, true);
+                    }, 450);
+                  }
+                } finally {
+                  if (claim.phase !== 'landing') {
+                    ghJumpFinish(claim);
+                  }
+                }
+              },
+              unsavedGuard = window.VildaUnsavedGuard;
+            claim.phase = 'attempt';
+            if (claim.expiry !== null) {
+              window.clearTimeout(claim.expiry);
+              claim.expiry = null;
+            }
+            if (!ghJumpConsume(claim)) {
+              ghJumpCancel(claim);
+              return;
+            }
+            ghJumpPendingClaim = null;
+            ghJumpAttemptLease = claim;
+            if (unsavedGuard && typeof unsavedGuard.run === 'function') {
+              unsavedGuard.run({
+                reason: 'load',
+                onProceed: proceed,
+                onCancel: function () {
+                  ghJumpFinish(claim);
+                },
+              });
+            } else {
+              ghJumpCancel(claim);
+              return;
+            }
+            // invalid Save can close the real modal without either callback.
+            // Release its lease on removal; the consumed intent is never replayed.
+            if (!claim.finished) {
+              ghJumpWatchAttempt(claim);
+            }
+            return;
+          }
+        }
+        if (ghJumpObesity(intent)) {
+          if (!ghJumpCurrent(claim, false) || !ghJumpConsume(claim)) {
+            ghJumpCancel(claim);
+            return;
+          }
+          if (!ghJumpLandOwned(claim, false)) {
+            ghJumpFinish(claim);
+          }
+          return;
+        }
+        if (ghJumpCurrent(claim, false)) {
+          ghJumpLand(intent, false);
+        }
+        ghJumpConsume(claim);
+        ghJumpFinish(claim);
+        return;
+      }
+      ghJumpCancel(claim);
+    } catch {
+      ghJumpCancel(claim);
     }
-    ghJumpCancel(claim);
-  }catch(_){ghJumpCancel(claim)}
-}function X(){/* P-GH-DOCPRO: dawna kopia punktow w IndexedDB (ghTherapyDB) jest usuwana przy starcie monitora. Zapisu zwrotnego z wierszy ukrytej karty zaawansowanej (wiersz -> punkt, z przeliczeniem dawki w mg/d) juz nie ma: punkt zmienia sie wylacznie w monitorze. */usunDawnaBazeGh("initGhTherapyMonitor"),D();const e=Re();je(e),D(),F(),window.refreshGHTherapyMonitor=function(){D(),F()},window.ghAddTherapyPoint=function(a){He(a)},!window.__ghStorageSyncBound&&typeof window.addEventListener=="function"&&(window.__ghStorageSyncBound=!0,window.addEventListener("storage",function(a){try{if(!a)return;var o=a.key;/* P-NOTATKI-3 (G27c): zamiar skoku zapisuje inna ramka powloki (np. Terminarz), a monitor GH
-   zyje wylacznie w ramce docpro. Ramki tego samego pochodzenia dziela sessionStorage i dostaja
-   o jego zmianie zdarzenie storage - zmierzone w Chromium: key "vilda:gh-jump", storageArea
-   rowne sessionStorage. To jedyna droga, ktora dziala, gdy ramka docpro jest juz zamontowana
-   (wtedy nie ma ani ladowania, ani hashchange). Podwojne wejscie w N() jest nieszkodliwe:
-   pierwsze kasuje wpis, drugie nie ma czego konsumowac. */if(o==="vilda:gh-jump"){setTimeout(N,700);return}/* P-GH-EDYCJA-PACJENT (2026-10-06): zmiana pacjenta sesji karty w innej ramce (vildaCurrentPatientId) od razu konczy edycje punktu GH otwarta przy innym pacjencie (P-GH-EDYCJA-LISTA: oba znaczniki niepuste i rozne), razem z nakladka "Edytujesz punkt leczenia" (w body, poza karta). Karte GH chowa przy tym P-TOZSAMOSC-RAMEK (docpro_state_persist.js), ale stan edycji monitora i nakladka zostawaly do najblizszego wczytania listy, zapisu albo usuniecia (zapis i tak byl odmawiany). Bez zmiany danych, modulu i kanalu. */if(o==="vildaCurrentPatientId"){try{Gea()||(Gek(),/* P-GH-PROGRAM-EDYCJA */ghPoKoncuEdycji())}catch(d){p("Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1",d)}return}(o==null||/ghTherapyPoints/.test(String(o)))&&typeof window.refreshGHTherapyMonitor=="function"&&window.refreshGHTherapyMonitor()}catch{}}));function n(a,o){var d=document.getElementById("ghRetroDrug");if(d){for(;d.firstChild;)d.removeChild(d.firstChild);var l=a&&R[a]?R[a]:M.concat(V);l.forEach(function(s){var y=document.createElement("option");y.value=s,y.textContent=s,d.appendChild(y)}),o&&l.indexOf(o)>=0&&(d.value=o),t()}}function t(){var a=(document.getElementById("ghRetroDrug")||{}).value||"",o=/^Ngenla/.test(String(a)),p=Gmpod(a),d=document.getElementById("ghRetroDoseLabel");d&&(d.textContent=o?"Dawka podawana (mg/tydzie\u0144)":p?"Dawka na podanie, 2\xD7 na dob\u0119 (mg)":"Dawka podawana (mg/dob\u0119)");var l=document.getElementById("ghRetroDose");l&&l.setAttribute("placeholder",o?"np. 4,9":p?"np. 0,8":"np. 0,9"),Gmi("ghRetro")}window.ghRetroDoseLabelUpdate=t;function r(){var a=(document.getElementById("ghEditDrug")||{}).value||"",o=/^Ngenla/.test(String(a)),p=Gmpod(a),d=document.getElementById("ghEditDoseLabel");d&&(d.textContent=o?"Dawka podawana (mg/tydzie\u0144)":p?"Dawka na podanie, 2\xD7 na dob\u0119 (mg)":"Dawka podawana (mg/dob\u0119)");var l=document.getElementById("ghEditIgfDays");l&&l.setAttribute("placeholder",o?"4":"opc."),Gmsch(o?"t":p?"p":"d")}window.ghEditDoseLabelUpdate=r,window.ghEditDoseInfoUpdate=function(){Gmwpis("ghEdit")},window.ghRetroDoseInfoUpdate=function(){Gmwpis("ghRetro")},window.ghRetroProgramChanged=function(){var a=document.getElementById("ghRetroProg");n(a?a.value:"",null)};function i(){var a=document.getElementById("ghRetroType");if(a){const Gxe=x!=null;try{D()}catch{}/* P-GH-PROGRAM-EDYCJA */Gxe&&x==null&&ghPoKoncuEdycji();var o=window.ghTherapyPoints||[],d=o.some(function(s){return s&&s.type==="start"}),l=o.some(function(s){return s&&s.type==="end"});/* P-GH-WZNOWIENIE czesc 2 */if(ghRodzajeWsteczne(a,o))return;Array.prototype.forEach.call(a.options||[],function(s){s.value==="start"?s.disabled=d:s.value==="end"&&(s.disabled=l)}),a.value=d?"continue":"start"}}window.ghRetroSyncTypeOptions=i,window.ghOpenRetroForm=function(){var a=document.getElementById("ghTherapyRetroContainer");if(a){var o=document.getElementById("ghRetroProg"),d=document.getElementById("therProg");if(o&&d){for(;o.firstChild;)o.removeChild(o.firstChild);Array.prototype.forEach.call(d.options||[],function(s){var y=document.createElement("option");y.value=s.value,y.textContent=s.textContent,o.appendChild(y)}),o.value=/* P-GH-PROGRAM-EDYCJA */ghWstecznyZKarty("program",d.value||"")}var l=document.getElementById("therDrug");n(o?o.value:"",ghWstecznyZKarty("lek",l?l.value:null)),["ghRetroAge","ghRetroAgeMonths","ghRetroWeight","ghRetroHeight","ghRetroBoneAge","ghRetroDose"].forEach(function(s){var y=document.getElementById(s);y&&(y.value="")}),i(),a.style.display=""}},window.ghCancelRetroForm=function(){var a=document.getElementById("ghTherapyRetroContainer");a&&(a.style.display="none")},window.ghAddRetroPoint=function(){const Gxe=x!=null;D();/* P-GH-PROGRAM-EDYCJA */Gxe&&x==null&&ghPoKoncuEdycji();var a=document.getElementById("ghRetroType"),o=a?a.value:"continue";/* P-GH-PUNKTY-API rata 3 (D5) */var Gpk=Gpa();if(!Gpk){Gpn();return}/* P-GH-PUNKTY-USZKODZONE */if(Gpg(Gpk))return;{var Gpr=Gpk.sprawdzRodzaj(window.ghTherapyPoints,o,{wiekM:Gpk.wiekMiesZPol((document.getElementById("ghRetroAge")||{}).value,(document.getElementById("ghRetroAgeMonths")||{}).value)});if(!Gpr.ok){B(Gpr.komunikat);return}var Gpw=Gpk.polaZPodawanej({typ:o,lata:(document.getElementById("ghRetroAge")||{}).value,miesiace:(document.getElementById("ghRetroAgeMonths")||{}).value,masa:(document.getElementById("ghRetroWeight")||{}).value,wzrost:(document.getElementById("ghRetroHeight")||{}).value,wiekKostny:(document.getElementById("ghRetroBoneAge")||{}).value,podawana:(document.getElementById("ghRetroDose")||{}).value,preparat:(document.getElementById("ghRetroDrug")||{}).value||null,program:(document.getElementById("ghRetroProg")||{}).value||null,igf1:(document.getElementById("ghRetroIgf1")||{}).value,dniIgf:(document.getElementById("ghRetroIgfDays")||{}).value},"wsteczny");if(!Gpw.ok){B(Gpw.komunikat);return}/* P-GH-NOWE-ID-MONITOR */window.ghTherapyPoints.push(Gpk.punkt(Gpk.noweId(),Gpw.pola)),L(),F(),J("gh-retro-point-added"),typeof window.ghCancelRetroForm=="function"&&window.ghCancelRetroForm()}},ge()||Ze()}function qe(){if(typeof window<"u"&&typeof window.vildaOnReady=="function"){window.vildaOnReady("gh-therapy-monitor:init",X);return}document.readyState==="loading"?document.addEventListener("DOMContentLoaded",X,{once:!0}):X()}qe();try{document.addEventListener("vilda:patient-loaded",function(){setTimeout(N,350)}),document.addEventListener("vilda:auth-boot-settled",function(){setTimeout(N,700)}),typeof window<"u"&&typeof window.vildaOnReady=="function"?window.vildaOnReady("gh-jump:consume",function(){setTimeout(N,700)}):document.readyState==="loading"?document.addEventListener("DOMContentLoaded",function(){setTimeout(N,700)},{once:!0}):setTimeout(N,700),window.addEventListener("hashchange",function(){try{String(location.hash||"").indexOf("docpro")>=0&&setTimeout(N,700)}catch{}})}catch{}})();
+  }
+  function init() {
+    /* P-GH-DOCPRO: dawna kopia punktow w IndexedDB (ghTherapyDB) jest usuwana przy starcie monitora. Zapisu zwrotnego z wierszy ukrytej karty zaawansowanej (wiersz -> punkt, z przeliczeniem dawki w mg/d) juz nie ma: punkt zmienia sie wylacznie w monitorze. */
+    usunDawnaBazeGh('initGhTherapyMonitor');
+    loadTherapyPoints();
+    const card = createCard();
+    placeCard(card);
+    loadTherapyPoints();
+    renderTherapyTable();
+    window.refreshGHTherapyMonitor = function () {
+      loadTherapyPoints();
+      renderTherapyTable();
+    };
+    window.ghAddTherapyPoint = function (type) {
+      addTherapyPoint(type);
+    };
+    if (!window.__ghStorageSyncBound && typeof window.addEventListener === 'function') {
+      window.__ghStorageSyncBound = true;
+      window.addEventListener('storage', function (ev) {
+        try {
+          if (!ev) {
+            return;
+          }
+          var key = ev.key;
+          /* P-NOTATKI-3 (G27c): zamiar skoku zapisuje inna ramka powloki (np. Terminarz), a monitor GH
+          zyje wylacznie w ramce docpro. Ramki tego samego pochodzenia dziela sessionStorage i dostaja
+          o jego zmianie zdarzenie storage - zmierzone w Chromium: key "vilda:gh-jump", storageArea
+          rowne sessionStorage. To jedyna droga, ktora dziala, gdy ramka docpro jest juz zamontowana
+          (wtedy nie ma ani ladowania, ani hashchange). Podwojne wejscie w _consumeGhJump() jest nieszkodliwe:
+          pierwsze kasuje wpis, drugie nie ma czego konsumowac. */
+          if (key === 'vilda:gh-jump') {
+            setTimeout(_consumeGhJump, 700);
+            return;
+          }
+          /* P-GH-EDYCJA-PACJENT (2026-10-06): zmiana pacjenta sesji karty w innej ramce (vildaCurrentPatientId) od razu konczy edycje punktu GH otwarta przy innym pacjencie (P-GH-EDYCJA-LISTA: oba znaczniki niepuste i rozne), razem z nakladka "Edytujesz punkt leczenia" (w body, poza karta). Karte GH chowa przy tym P-TOZSAMOSC-RAMEK (docpro_state_persist.js), ale stan edycji monitora i nakladka zostawaly do najblizszego wczytania listy, zapisu albo usuniecia (zapis i tak byl odmawiany). Bez zmiany danych, modulu i kanalu. */
+          if (key === 'vildaCurrentPatientId') {
+            try {
+              if (!editStillValid()) {
+                endPointEdit();
+                /* P-GH-PROGRAM-EDYCJA */
+                ghPoKoncuEdycji();
+              }
+            } catch (error) {
+              logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', error);
+            }
+            return;
+          }
+          if (
+            (key == null || /ghTherapyPoints/.test(String(key))) &&
+            typeof window.refreshGHTherapyMonitor === 'function'
+          ) {
+            window.refreshGHTherapyMonitor();
+          }
+        } catch {}
+      });
+    }
+    function _ghRetroFillDrugs(program, preferDrug) {
+      var sel = document.getElementById('ghRetroDrug');
+      if (sel) {
+        for (; sel.firstChild; ) sel.removeChild(sel.firstChild);
+        var available =
+          program && DRUGS_BY_PROGRAM_EDIT[program]
+            ? DRUGS_BY_PROGRAM_EDIT[program]
+            : GH_DRUGS_EDIT.concat(IGF_DRUGS_EDIT);
+        available.forEach(function (d) {
+          var o = document.createElement('option');
+          o.value = d;
+          o.textContent = d;
+          sel.appendChild(o);
+        });
+        if (preferDrug && available.indexOf(preferDrug) >= 0) {
+          sel.value = preferDrug;
+        }
+        _ghRetroUpdateDoseLabel();
+      }
+    }
+    function _ghRetroUpdateDoseLabel() {
+      var drug = (document.getElementById('ghRetroDrug') || {}).value || '',
+        weekly = /^Ngenla/.test(String(drug)),
+        lab = isPerDoseDrug(drug),
+        d = document.getElementById('ghRetroDoseLabel');
+      if (d) {
+        d.textContent = weekly
+          ? 'Dawka podawana (mg/tydzie\u0144)'
+          : lab
+            ? 'Dawka na podanie, 2\xD7 na dob\u0119 (mg)'
+            : 'Dawka podawana (mg/dob\u0119)';
+      }
+      var l = document.getElementById('ghRetroDose');
+      if (l) {
+        l.setAttribute('placeholder', weekly ? 'np. 4,9' : lab ? 'np. 0,8' : 'np. 0,9');
+      }
+      updateDoseInfo('ghRetro');
+    }
+    window.ghRetroDoseLabelUpdate = _ghRetroUpdateDoseLabel;
+    function updateEditDoseLabel() {
+      var a = (document.getElementById('ghEditDrug') || {}).value || '',
+        o = /^Ngenla/.test(String(a)),
+        p2 = isPerDoseDrug(a),
+        d = document.getElementById('ghEditDoseLabel');
+      if (d) {
+        d.textContent = o
+          ? 'Dawka podawana (mg/tydzie\u0144)'
+          : p2
+            ? 'Dawka na podanie, 2\xD7 na dob\u0119 (mg)'
+            : 'Dawka podawana (mg/dob\u0119)';
+      }
+      var l = document.getElementById('ghEditIgfDays');
+      if (l) {
+        l.setAttribute('placeholder', o ? '4' : 'opc.');
+      }
+      setEditDoseSchedule(o ? 't' : p2 ? 'p' : 'd');
+    }
+    window.ghEditDoseLabelUpdate = updateEditDoseLabel;
+    window.ghEditDoseInfoUpdate = function () {
+      onDoseFieldInput('ghEdit');
+    };
+    window.ghRetroDoseInfoUpdate = function () {
+      onDoseFieldInput('ghRetro');
+    };
+    window.ghRetroProgramChanged = function () {
+      var progSel = document.getElementById('ghRetroProg');
+      _ghRetroFillDrugs(progSel ? progSel.value : '', null);
+    };
+    function _ghRetroSyncTypeOptions() {
+      var sel = document.getElementById('ghRetroType');
+      if (sel) {
+        const wasEditing = currentEditingId != null;
+        try {
+          loadTherapyPoints();
+        } catch {}
+        /* P-GH-PROGRAM-EDYCJA */
+        if (wasEditing && currentEditingId == null) {
+          ghPoKoncuEdycji();
+        }
+        var pts = window.ghTherapyPoints || [],
+          hasStart = pts.some(function (pt) {
+            return pt && pt.type === 'start';
+          }),
+          hasEnd = pts.some(function (pt) {
+            return pt && pt.type === 'end';
+          });
+        /* P-GH-WZNOWIENIE czesc 2 */
+        if (ghRodzajeWsteczne(sel, pts)) {
+          return;
+        }
+        Array.prototype.forEach.call(sel.options || [], function (op) {
+          if (op.value === 'start') {
+            op.disabled = hasStart;
+          } else {
+            if (op.value === 'end') {
+              op.disabled = hasEnd;
+            }
+          }
+        });
+        sel.value = hasStart ? 'continue' : 'start';
+      }
+    }
+    window.ghRetroSyncTypeOptions = _ghRetroSyncTypeOptions;
+    window.ghOpenRetroForm = function () {
+      var cont = document.getElementById('ghTherapyRetroContainer');
+      if (cont) {
+        var progSel = document.getElementById('ghRetroProg'),
+          cardProg = document.getElementById('therProg');
+        if (progSel && cardProg) {
+          for (; progSel.firstChild; ) progSel.removeChild(progSel.firstChild);
+          Array.prototype.forEach.call(cardProg.options || [], function (op) {
+            var optionEl = document.createElement('option');
+            optionEl.value = op.value;
+            optionEl.textContent = op.textContent;
+            progSel.appendChild(optionEl);
+          });
+          /* P-GH-PROGRAM-EDYCJA */
+          progSel.value = ghWstecznyZKarty('program', cardProg.value || '');
+        }
+        var drugSel = document.getElementById('therDrug');
+        _ghRetroFillDrugs(progSel ? progSel.value : '', ghWstecznyZKarty('lek', drugSel ? drugSel.value : null));
+        ['ghRetroAge', 'ghRetroAgeMonths', 'ghRetroWeight', 'ghRetroHeight', 'ghRetroBoneAge', 'ghRetroDose'].forEach(
+          function (id) {
+            var el = document.getElementById(id);
+            if (el) {
+              el.value = '';
+            }
+          },
+        );
+        _ghRetroSyncTypeOptions();
+        cont.style.display = '';
+      }
+    };
+    window.ghCancelRetroForm = function () {
+      var cont = document.getElementById('ghTherapyRetroContainer');
+      if (cont) {
+        cont.style.display = 'none';
+      }
+    };
+    window.ghAddRetroPoint = function () {
+      const wasEditing = currentEditingId != null;
+      loadTherapyPoints();
+      /* P-GH-PROGRAM-EDYCJA */
+      if (wasEditing && currentEditingId == null) {
+        ghPoKoncuEdycji();
+      }
+      var typeSel = document.getElementById('ghRetroType'),
+        pointType = typeSel ? typeSel.value : 'continue';
+      /* P-GH-PUNKTY-API rata 3 (D5) */
+      var pointsApi = ghPointsApiForSave();
+      if (!pointsApi) {
+        showAppNotLoadedNotice();
+        return;
+      }
+      /* P-GH-PUNKTY-USZKODZONE */
+      if (blockIfDamagedPoints(pointsApi)) {
+        return;
+      }
+      var typeCheck = pointsApi.sprawdzRodzaj(window.ghTherapyPoints, pointType, {
+        wiekM: pointsApi.wiekMiesZPol(
+          (document.getElementById('ghRetroAge') || {}).value,
+          (document.getElementById('ghRetroAgeMonths') || {}).value,
+        ),
+      });
+      if (!typeCheck.ok) {
+        showInfoOverlay(typeCheck.komunikat);
+        return;
+      }
+      var fields = pointsApi.polaZPodawanej(
+        {
+          typ: pointType,
+          lata: (document.getElementById('ghRetroAge') || {}).value,
+          miesiace: (document.getElementById('ghRetroAgeMonths') || {}).value,
+          masa: (document.getElementById('ghRetroWeight') || {}).value,
+          wzrost: (document.getElementById('ghRetroHeight') || {}).value,
+          wiekKostny: (document.getElementById('ghRetroBoneAge') || {}).value,
+          podawana: (document.getElementById('ghRetroDose') || {}).value,
+          preparat: (document.getElementById('ghRetroDrug') || {}).value || null,
+          program: (document.getElementById('ghRetroProg') || {}).value || null,
+          igf1: (document.getElementById('ghRetroIgf1') || {}).value,
+          dniIgf: (document.getElementById('ghRetroIgfDays') || {}).value,
+        },
+        'wsteczny',
+      );
+      if (!fields.ok) {
+        showInfoOverlay(fields.komunikat);
+        return;
+      }
+      /* P-GH-NOWE-ID-MONITOR */
+      window.ghTherapyPoints.push(pointsApi.punkt(pointsApi.noweId(), fields.pola));
+      saveTherapyPoints();
+      renderTherapyTable();
+      notifyGhPointsChanged('gh-retro-point-added');
+      if (typeof window.ghCancelRetroForm === 'function') {
+        window.ghCancelRetroForm();
+      }
+    };
+    if (!repositionCardIfNeeded()) {
+      startGHTherapyMonitorDomObserver();
+    }
+  }
+  function bootGhTherapyMonitorModule() {
+    if (typeof window !== 'undefined' && typeof window.vildaOnReady === 'function') {
+      window.vildaOnReady('gh-therapy-monitor:init', init);
+      return;
+    }
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', init, { once: true });
+    } else {
+      // DOM jest już załadowany
+      init();
+    }
+  }
+  bootGhTherapyMonitorModule();
+  try {
+    document.addEventListener('vilda:patient-loaded', function () {
+      setTimeout(_consumeGhJump, 350);
+    });
+    document.addEventListener('vilda:auth-boot-settled', function () {
+      setTimeout(_consumeGhJump, 700);
+    });
+    if (typeof window !== 'undefined' && typeof window.vildaOnReady === 'function') {
+      window.vildaOnReady('gh-jump:consume', function () {
+        setTimeout(_consumeGhJump, 700);
+      });
+    } else {
+      if (document.readyState === 'loading') {
+        document.addEventListener(
+          'DOMContentLoaded',
+          function () {
+            setTimeout(_consumeGhJump, 700);
+          },
+          {
+            once: true,
+          },
+        );
+      } else {
+        setTimeout(_consumeGhJump, 700);
+      }
+    }
+    window.addEventListener('hashchange', function () {
+      try {
+        if (String(location.hash || '').indexOf('docpro') >= 0) {
+          setTimeout(_consumeGhJump, 700);
+        }
+      } catch {}
+    });
+  } catch {}
+})();

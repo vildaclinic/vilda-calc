@@ -30,13 +30,16 @@ const AUTH = zrodlo('vilda_auth_ui.js');
 
 // Wpięcia P-GH-PROGRAM-EDYCJA w monitorze i ich postać sprzed zmiany (każde dokładnie raz).
 const ZAMIANY_PRZED = [
-  ['x != null ? ghProgramEdycji(Gwk, dotad) :', 'x != null ? dotad :'],
-  ['Gea()||(Gek(),/* P-GH-PROGRAM-EDYCJA */ghPoKoncuEdycji())', 'Gea()||Gek()'],
-  ['const Gxe=x!=null;try{D()}catch{}/* P-GH-PROGRAM-EDYCJA */Gxe&&x==null&&ghPoKoncuEdycji();', 'try{D()}catch{}'],
-  ['const Gxe=x!=null;D();/* P-GH-PROGRAM-EDYCJA */Gxe&&x==null&&ghPoKoncuEdycji();', 'D();'],
-  ['o.value=/* P-GH-PROGRAM-EDYCJA */ghWstecznyZKarty("program",d.value||"")', 'o.value=d.value||""'],
-  ['n(o?o.value:"",ghWstecznyZKarty("lek",l?l.value:null))', 'n(o?o.value:"",l?l.value:null)'],
-  ['document.addEventListener("change", ghZmianaPreparatuEdycji)', '0'],
+  ['currentEditingId != null ? ghProgramEdycji(courses, dotad) :', 'currentEditingId != null ? dotad :'],
+  ['endPointEdit();\n                /* P-GH-PROGRAM-EDYCJA */\n                ghPoKoncuEdycji();', 'endPointEdit();'],
+  ['const wasEditing = currentEditingId != null;\n        try {\n          loadTherapyPoints();\n        } catch {}\n        /* P-GH-PROGRAM-EDYCJA */\n        if (wasEditing && currentEditingId == null) {\n          ghPoKoncuEdycji();\n        }',
+    'try {\n          loadTherapyPoints();\n        } catch {}'],
+  ['const wasEditing = currentEditingId != null;\n      loadTherapyPoints();\n      /* P-GH-PROGRAM-EDYCJA */\n      if (wasEditing && currentEditingId == null) {\n        ghPoKoncuEdycji();\n      }',
+    'loadTherapyPoints();'],
+  ["/* P-GH-PROGRAM-EDYCJA */\n          progSel.value = ghWstecznyZKarty('program', cardProg.value || '');", "progSel.value = cardProg.value || '';"],
+  ["_ghRetroFillDrugs(progSel ? progSel.value : '', ghWstecznyZKarty('lek', drugSel ? drugSel.value : null));",
+    "_ghRetroFillDrugs(progSel ? progSel.value : '', drugSel ? drugSel.value : null);"],
+  ["document.addEventListener('change', ghZmianaPreparatuEdycji);", '0;'],
 ];
 const MONITOR_PRZED = ZAMIANY_PRZED.reduce((tekst, [z, na]) => {
   expect(tekst.split(z).length - 1, z).toBe(1);

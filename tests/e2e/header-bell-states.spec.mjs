@@ -29,6 +29,7 @@ for (const shell of [false, true]) test(`${shell ? 'shell' : 'standalone'}: neut
     }, created.ids.a);
     await expect(bell).toHaveAttribute('data-state', 'today');
     await expect(bell).toHaveAttribute('data-count', '10');
+    if (shell) await expect(created.frame.locator('#vildaRemindersBtn')).toHaveAttribute('data-count', '10');
     await expect(bell).toHaveAttribute('aria-label', '10 przypomnień do sprawdzenia');
     await expect(badge).toBeVisible(); await expect(badge).toHaveText('9+');
     expect(await expectBell(page)).toEqual(neutral);
@@ -53,28 +54,52 @@ for (const shell of [false, true]) test(`${shell ? 'shell' : 'standalone'}: neut
     await page.evaluate(() => document.dispatchEvent(new CustomEvent('vilda:cloud-only-sync-complete')));
     await expect(bell).toHaveAttribute('data-state', 'overdue');
 
-    // A bounded read failure drives the real error renderer. The actual note
-    // data and all writes remain in the synthetic encrypted vault.
+    // Refresh from every real header in one turn. Only the visible owner reads the vault.
     await page.evaluate(() => {
-      window.__headerOriginalDueRead = window.VildaVault.listPatientNotesDueByDate;
-      window.VildaVault.listPatientNotesDueByDate = () => Promise.reject(new Error('FIKCYJNY_BŁĄD_ODCZYTU_NAGŁÓWKA'));
-      window.VildaChrome.refreshRemindersBtn();
+      const pane = document.querySelector('iframe.app-pane[title="Start"]')?.contentWindow;
+      const owners = pane ? [window, pane] : [window];
+      const probes = owners.map(owner => {
+        const vault = owner.VildaVault;
+        const create = vault.createCalendarReader, legacy = vault.listPatientNotesDueByDate;
+        const reads = { scoped: 0, legacy: 0 };
+        vault.createCalendarReader = function (...args) {
+          const reader = create.apply(this, args);
+          return { ...reader, async listPatientNotesDueByDate() {
+            reads.scoped++;
+            throw new Error('FIKCYJNY_BŁĄD_ODCZYTU_NAGŁÓWKA');
+          } };
+        };
+        vault.listPatientNotesDueByDate = function (...args) {
+          reads.legacy++;
+          return legacy.apply(this, args);
+        };
+        return { reads, restore() { vault.createCalendarReader = create; vault.listPatientNotesDueByDate = legacy; } };
+      });
+      window.__finishHeaderProbe = () => {
+        for (const probe of probes) probe.restore();
+        return probes.map(probe => probe.reads);
+      };
+      for (const owner of owners) owner.VildaChrome.refreshRemindersBtn();
     });
     await expect(bell).toHaveAttribute('data-state', 'error');
     await expect(bell).toHaveAttribute('aria-label', /Nie udało się wczytać przypomnień/);
     await expect(badge).toHaveText('?');
+    if (shell) await expect(created.frame.locator('#vildaRemindersBtn')).toHaveAttribute('data-state', 'error');
     expect(await expectBell(page)).toEqual(neutral);
     expect(await position()).toEqual(baseline);
-    await page.evaluate(() => {
-      window.VildaVault.listPatientNotesDueByDate = window.__headerOriginalDueRead;
-      delete window.__headerOriginalDueRead;
+    const reads = await page.evaluate(() => {
+      const result = window.__finishHeaderProbe();
+      delete window.__finishHeaderProbe;
       window.VildaChrome.refreshRemindersBtn();
+      return result;
     });
+    expect(reads).toEqual(shell ? [{ scoped: 1, legacy: 0 }, { scoped: 0, legacy: 0 }] : [{ scoped: 1, legacy: 0 }]);
     await expect(bell).toHaveAttribute('data-state', 'overdue');
     await created.frame.evaluate(async ids => {
       for (const id of ids) await window.VildaVault.completePatientNote(id);
     }, [...notes, overdue]);
     await expect(bell).toHaveAttribute('data-state', 'empty');
+    if (shell) await expect(created.frame.locator('#vildaRemindersBtn')).toHaveAttribute('data-count', '0');
     await expect(badge).toBeHidden();
     expect(await expectBell(page)).toEqual(neutral);
     expect(await position()).toEqual(baseline);

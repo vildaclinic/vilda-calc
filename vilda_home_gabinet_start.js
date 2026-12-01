@@ -9,16 +9,33 @@
   let active = null;
   let recentSession = null;
 
+  function clearRecentSession() {
+    if (!recentSession) return;
+    recentSession.directory = recentSession.preview = null;
+    recentSession.dates.clear();
+    recentSession = null;
+  }
+
   function sessionRecents(vault, session) {
     if (recentSession?.vault === vault) {
       try { vault.assertSyncOperationSession(recentSession.session); return recentSession; } catch (_) {}
     }
-    recentSession = {vault, session, day:'', dates:new Map(), preview:null};
+    clearRecentSession();
+    recentSession = {vault, session, day:'', dates:new Map(), preview:null, directory:null, revision:0, ranked:false, pruneIndex:false, seenChanges:new Set()};
     return recentSession;
+  }
+
+  function invalidateDirectory() {
+    // Replace the snapshot; reads that are still in flight cannot publish after requestRefresh.
+    recentSession.directory = null;
+    recentSession.revision++;
+    recentSession.ranked = false;
   }
 
   function invalidateRecents(patientId, removed = false) {
     if (!recentSession) return;
+    invalidateDirectory();
+    recentSession.pruneIndex = true;
     if (patientId) recentSession.dates.delete(patientId);
     else recentSession.dates.clear();
     if (removed) {
@@ -27,21 +44,103 @@
     }
     active?.requestRefresh();
   }
-  doc.addEventListener('vilda:sync-merged', () => invalidateRecents());
+  function noteChanged() {
+    if (!recentSession) return;
+    // A profile revision is stored as a patient note. It can change the name
+    // used by search and as a tie-breaker, without changing any visit date.
+    invalidateDirectory();
+    active?.requestRefresh();
+  }
+  function merged() { invalidateRecents(); }
+  doc.addEventListener('vilda:sync-merged', merged);
+  doc.addEventListener('vilda:patient-profile-changed', noteChanged);
   doc.addEventListener('vildaProAccessChanged', () => {
     if (w.VildaProAccess?.hasAccess()) return;
-    recentSession = null;
+    clearRecentSession();
     active?.destroy();
   });
+  function seenChange(signal) {
+    if (!signal?.changeId) return false;
+    const seen = recentSession.seenChanges;
+    if (seen.has(signal.changeId)) return true;
+    seen.add(signal.changeId);
+    // Hook, BroadcastChannel and storage may deliver the same mutation.
+    if (seen.size > 64) seen.delete(seen.values().next().value);
+    return false;
+  }
+  function changedElsewhere(signal) {
+    if (!recentSession || seenChange(signal)) return;
+    if (signal?.type === 'note-changed') {
+      if (signal.action === 'recount') { active?.requestReminderRefresh(); return; }
+      if (['save','delete'].includes(signal.action)) { noteChanged(); return; }
+    }
+    invalidateRecents(undefined, signal?.action === 'patient-deleted');
+  }
   w.addEventListener('storage', event => {
     if (!recentSession || event.key !== 'vilda-note-changed-ping-v1') return;
     let signal;
     try { signal = JSON.parse(event.newValue); } catch (_) {}
-    if (signal?.type === 'note-changed') {
-      if (signal.action === 'recount') { active?.requestReminderRefresh(); return; }
-      if (['save','delete'].includes(signal.action)) { active?.requestRefresh(); return; }
+    changedElsewhere(signal);
+  });
+  // Sync may run in the shell. The vault also broadcasts anonymous changes
+  // between same-origin documents when localStorage delivery is unavailable.
+  const shellDocument = w.frameElement?.classList.contains('app-pane') ? w.parent.document : null;
+  const hostWindow = shellDocument ? w.parent : w;
+  let changes, leftWindow = false;
+
+  function oldVault(win) {
+    try { return win?.VildaVault && typeof win.VildaVault.onPatientDirectoryChanged !== 'function'; }
+    catch (_) { return true; }
+  }
+  function canReuseDirectory(vault) {
+    if (!changes || !vault.onPatientDirectoryChanged || !vault.onPatientSaved ||
+        !vault.onPatientDeleted || !vault.onPatientNoteChanged) return false;
+    if (!shellDocument) return true;
+    return !oldVault(hostWindow) && !Array.from(shellDocument.querySelectorAll('iframe.app-pane'))
+      .some(pane => oldVault(pane.contentWindow));
+  }
+  function paneLoaded(event) {
+    if (event.target.matches?.('iframe.app-pane') && oldVault(event.target.contentWindow)) merged();
+  }
+  function leftDocument() {
+    // Moving focus between controls and frames in this tab keeps document focus.
+    w.setTimeout(() => { if (!(shellDocument || doc).hasFocus()) leftWindow = true; },0);
+  }
+  function returned() {
+    if (!leftWindow) return;
+    leftWindow = false;
+    // A different browser tab/window may still run an older cached application.
+    invalidateRecents(undefined,true);
+  }
+  doc.addEventListener('visibilitychange', () => { if (doc.hidden) leftWindow = true; else returned(); });
+  function watchDocuments() {
+    shellDocument?.addEventListener('vilda:sync-merged', merged);
+    shellDocument?.addEventListener('vilda:patient-profile-changed', noteChanged);
+    shellDocument?.addEventListener('load', paneLoaded, true);
+    hostWindow.addEventListener('blur', leftDocument);
+    hostWindow.addEventListener('focus', returned);
+    if (!changes && typeof w.BroadcastChannel === 'function') {
+      try {
+        changes = new w.BroadcastChannel('vilda-notes');
+        changes.onmessage = event => changedElsewhere(event.data);
+      } catch (_) {}
     }
-    invalidateRecents(undefined, signal?.action === 'patient-deleted');
+  }
+  watchDocuments();
+  w.addEventListener('pagehide', () => {
+    shellDocument?.removeEventListener('vilda:sync-merged', merged);
+    shellDocument?.removeEventListener('vilda:patient-profile-changed', noteChanged);
+    shellDocument?.removeEventListener('load', paneLoaded, true);
+    hostWindow.removeEventListener('blur', leftDocument);
+    hostWindow.removeEventListener('focus', returned);
+    changes?.close(); changes = null;
+  });
+  w.addEventListener('pageshow', event => {
+    if (!event.persisted) return;
+    watchDocuments();
+    leftWindow = false;
+    // A frozen document can miss mutations, including a deletion or a merge.
+    invalidateRecents(undefined,true);
   });
 
   function element(tag, className, text) {
@@ -78,7 +177,7 @@
     const name = header.name || [header.lastName, header.firstName].filter(Boolean).join(' ') || 'Pacjent bez nazwiska';
     const dob = header.dobISO || '';
     const visitName = header.visitHeaderName || '';
-    return {id: record.patientId, name, visitName, dob, directoryEntry:record, saved:record.lastSavedAtISO, count:record.snapshotCount, query: normalized([name, header.firstName, header.lastName, visitName, dob, dateLabel(dob)].filter(Boolean).join(' '))};
+    return {id: record.patientId, name, visitName, dob, saved:record.lastSavedAtISO, count:record.snapshotCount, query: normalized([name, header.firstName, header.lastName, visitName, dob, dateLabel(dob)].filter(Boolean).join(' '))};
   }
 
   function initials(name) {
@@ -262,6 +361,7 @@
   const relatedPreviewRows = 2;
   const visibleAppointmentRows = 3;
   const visibleRecentPatients = 3;
+  const searchBatchSize = 24;
   const refreshDelay = 75;
 
   function sectionHeading(key, name, id, showCount = true) {
@@ -357,13 +457,16 @@
     root.append(launcher,page,dialog);
     const get = s => root.querySelector(s);
     const query = get('#vgs-query'), results = get('#vgs-results'), toggle = get('.vgs-list-toggle');
+    const searchList = element('div');
+    searchList.setAttribute('role','list');
+    let searchState = null;
     const feedback = get('.vgs-feedback'), schedule = get('.vgs-schedule-body');
     const recent = get('.vgs-recent'), recentList = recent.querySelector('ul');
     const recentCache = sessionRecents(vault,session);
-    let displayedRecents, directoryReady;
+    let displayedRecents, directoryReady, directoryRevision;
     const events = new AbortController(), listen = {signal:events.signal};
     const pane = w.frameElement?.matches('iframe.app-pane') ? w.frameElement : null;
-    let sequence = 0, busy = false, destroyed = false, patients = new Map(), reader = null, midnight;
+    let sequence = 0, busy = false, destroyed = false, patients = new Map(), reader = null, recentReader = null, midnight;
     let reading = null, refreshTask = null, refreshPending = null, refreshTimer = 0, suspended = false;
     let directoryError = false;
     let view = options.initialView === 'office' ? 'office' : 'launch';
@@ -377,6 +480,9 @@
     function closeSearch() {
       results.hidden = true;
       toggle.setAttribute('aria-expanded','false');
+      searchState = null;
+      searchList.replaceChildren();
+      results.replaceChildren();
     }
     async function select(record, mode, context) {
       if (busy || !current()) return;
@@ -384,8 +490,14 @@
       closeSearch();
       busy = true;
       try {
-        if (!patients.has(record.id)) await directoryReady;
-        if (request === sequence && current() && view === 'office' && patients.has(record.id)) await options.onSelect(record.id,mode,context);
+        if (directoryRevision !== recentCache.revision || !patients.has(record.id)) {
+          // A mutation may have arrived between painting the button and clicking it.
+          if (reading && refreshPending === 'office') await refreshTask;
+          if (refreshPending === 'office') runRefresh();
+          await directoryReady;
+        }
+        if (request === sequence && current() && view === 'office' &&
+            directoryRevision === recentCache.revision && patients.has(record.id)) await options.onSelect(record.id,mode,context);
       }
       catch (_) { if (current()) feedback.textContent = 'Nie udało się otworzyć pacjenta. Spróbuj ponownie.'; }
       finally { busy = false; }
@@ -455,9 +567,13 @@
       recent.setAttribute('aria-busy','false');
       recentList.replaceChildren(recentMessage(retryMessage(message)));
     }
-    async function recentVisits(valid) {
+    async function recentVisits(valid, directoryEntries) {
       recent.hidden = !get('.vgs-working').hidden;
       if (recent.hidden) return;
+      if (recentCache.ranked && recentCache.directory === patients) {
+        renderRecents(recentCache.preview);
+        return;
+      }
       const model = w.VildaHomeVisitComparisonModel;
       const readVisit = typeof vault.getRecentVisit === 'function';
       const readDate = typeof vault.getRecentVisitDay === 'function';
@@ -467,10 +583,18 @@
       // Directory save times validate cached readings; visit registration breaks ties within a clinical day.
       const records = [...patients.values()].filter(person => person.count !== 0);
       const dated = [], cutoff = day;
+      let ownReader;
+      function rankingReader() {
+        if (ownReader === undefined) {
+          ownReader = null;
+          try { recentReader = ownReader = vault.createRecentVisitReader?.({isCurrent:valid}) || null; } catch (_) {}
+        }
+        return ownReader;
+      }
       async function latestVisit(person) {
-        const directoryEntry = person.directoryEntry;
+        const directoryEntry = directoryEntries?.get(person.id);
         const options = {directoryEntry,isCurrent:valid};
-        if (readVisit) return vault.getRecentVisit(person.id,cutoff,options);
+        if (readVisit) return (rankingReader() || vault).getRecentVisit(person.id,cutoff,options);
         if (readDate) {
           const day = await vault.getRecentVisitDay(person.id,cutoff,options);
           return day ? {day,registeredAt:null} : null;
@@ -485,32 +609,73 @@
         }
         return latest ? {day:latest,registeredAt:null} : null;
       }
+      const pending = [];
+      function append(person, latest) {
+        if (latest) dated.push({id:person.id,name:person.name,date:latest.day,registeredAt:latest.registeredAt});
+      }
+      for (const person of records) {
+        const cached = recentCache.dates.get(person.id);
+        if (person.saved && cached && cached.saved === person.saved && cached.count === person.count) append(person,cached.latest);
+        else pending.push(person);
+      }
       let index = 0, failed = false;
-      async function read() {
-        while (valid() && index < records.length) {
-          const person = records[index++];
-          let cached = recentCache.dates.get(person.id);
-          if (!person.saved || !cached || cached.saved !== person.saved || cached.count !== person.count) {
-            try {
-              const latest = await latestVisit(person);
-              if (!valid()) return;
-              cached = {saved:person.saved,count:person.count,latest};
-              recentCache.dates.set(person.id,cached);
-            } catch (_) { failed = true; continue; }
-          }
-          if (cached.latest) dated.push({id:person.id,name:person.name,date:cached.latest.day,registeredAt:cached.latest.registeredAt});
+      function remember(person, latest) {
+        recentCache.dates.set(person.id,{saved:person.saved,count:person.count,latest});
+        append(person,latest);
+      }
+      async function readSingle() {
+        while (valid() && index < pending.length) {
+          const person = pending[index++];
+          try {
+            const latest = await latestVisit(person);
+            if (valid()) remember(person,latest);
+          } catch (_) { failed = true; }
         }
       }
-      await Promise.all([read(),read()]);
-      if (!valid()) return;
-      if (failed) { recentError('Nie udało się wczytać ostatnich wizyt.'); return; }
-      dated.sort((a,b) => b.date.localeCompare(a.date)
-        || (b.registeredAt || '').localeCompare(a.registeredAt || '')
-        || a.name.localeCompare(b.name,'pl') || a.id.localeCompare(b.id));
-      const rows = dated.slice(0,visibleRecentPatients), previous = recentCache.preview;
-      if (previous?.length !== rows.length || rows.some((row,i) =>
-        row.id !== previous[i].id || row.date !== previous[i].date || row.name !== previous[i].name)) recentCache.preview = rows;
-      renderRecents(recentCache.preview);
+      async function readPending() {
+        const reader = readVisit && pending.length > 1 && rankingReader();
+        while (valid() && index + 1 < pending.length && typeof reader?.getRecentVisitBatch === 'function') {
+          const people = pending.slice(index,index + 32);
+          const requests = people.map(person => ({patientId:person.id,directoryEntry:directoryEntries?.get(person.id)}));
+          const results = await reader.getRecentVisitBatch(requests,cutoff);
+          if (!valid()) return;
+          if (results === null) break; // This provider uses the single-card operation.
+          if (!Array.isArray(results) || !results.length || results.length > people.length) {
+            throw new Error('Nieprawidłowy wynik odczytu ostatnich wizyt.');
+          }
+          // The reader can yield early so that a waiting writer can proceed.
+          for (const result of results) {
+            const person = pending[index++];
+            if (!result || result.failed || !Object.prototype.hasOwnProperty.call(result,'latest')) failed = true;
+            else remember(person,result.latest);
+          }
+        }
+        await Promise.all([readSingle(),readSingle()]);
+      }
+      try {
+        try { await readPending(); } catch (_) { failed = true; }
+        if (!valid()) return;
+        if (failed) { recentError('Nie udało się wczytać ostatnich wizyt.'); return; }
+        dated.sort((a,b) => b.date.localeCompare(a.date)
+          || (b.registeredAt || '').localeCompare(a.registeredAt || '')
+          || a.name.localeCompare(b.name,'pl') || a.id.localeCompare(b.id));
+        const rows = dated.slice(0,visibleRecentPatients), previous = recentCache.preview;
+        if (previous?.length !== rows.length || rows.some((row,i) =>
+          row.id !== previous[i].id || row.date !== previous[i].date || row.name !== previous[i].name)) recentCache.preview = rows;
+        recentCache.ranked = recentCache.directory === patients;
+        renderRecents(recentCache.preview);
+        // The ranking is usable even if persisting its encrypted metadata fails.
+        // After a deletion even an empty directory may still have obsolete entries on disk.
+        if (recentCache.pruneIndex || !records.length) rankingReader();
+        if (ownReader) {
+          try {
+            await ownReader.finish(records.map(person => person.id));
+            if (valid()) recentCache.pruneIndex = false;
+          } catch (_) {}
+        }
+      } finally {
+        if (ownReader && recentReader === ownReader) { recentReader.dispose(); recentReader = null; }
+      }
     }
     function identity(record, full) {
       const cell = element('div','vgs-person'), value = element('div');
@@ -527,22 +692,87 @@
     createAction.onclick = () => openEntry(options.onNewPatient);
     const searchFooter = element('div','vgs-results-footer');
     searchFooter.append(createAction);
-    function search() {
-      results.replaceChildren();
-      const terms = normalized(query.value).split(/\s+/).filter(Boolean);
-      const items = [...patients.values()].filter(patient => terms.every(term => patient.query.includes(term)));
-      for (const patient of items) {
+    const emptySearch = element('p','vgs-empty');
+    const moreFooter = element('div','vgs-results-footer vgs-results-more');
+    const more = element('button','vgs-add','Pokaż więcej wyników');
+    more.type = 'button';
+    moreFooter.append(more);
+
+    function appendSearchRows(end = searchList.childElementCount + searchBatchSize) {
+      if (!searchState) return;
+      const {matches} = searchState;
+      const fragment = doc.createDocumentFragment();
+      for (let i = searchList.childElementCount; i < Math.min(end,matches.length); i++) {
         const row = element('div','vgs-found-row');
-        row.append(identity(patient,true),visitAction(patient));
-        results.append(row);
+        row.setAttribute('role','listitem');
+        row.setAttribute('aria-posinset',String(i + 1));
+        row.setAttribute('aria-setsize',String(matches.length));
+        row.append(identity(matches[i],true),visitAction(matches[i]));
+        fragment.append(row);
       }
-      if (!items.length) {
-        results.append(element('p','vgs-empty',directoryError ? 'Nie udało się wczytać listy pacjentów.' : 'Brak pacjentów spełniających kryteria wyszukiwania.'));
-        if (options.onNewPatient) results.append(searchFooter);
+      if (fragment.childElementCount) searchList.append(fragment);
+      moreFooter.hidden = searchList.childElementCount >= matches.length;
+    }
+
+    function search() {
+      const key = normalized(query.value);
+      const previous = searchState;
+      const sameQuery = previous?.key === key;
+      const sameDirectory = previous?.directory === patients && previous.day === day;
+      if (sameQuery && sameDirectory) return;
+      const terms = key.split(/\s+/).filter(Boolean);
+      const matches = Array.from(patients.values()).filter(patient => terms.every(term => patient.query.includes(term)));
+      const limit = sameQuery ? Math.max(searchBatchSize,searchList.childElementCount) : searchBatchSize;
+      const focused = root.activeElement;
+      const focusedRow = focused?.closest('.vgs-found-row');
+      const focusedId = focusedRow && previous?.matches[Number(focusedRow.getAttribute('aria-posinset')) - 1]?.id;
+      searchState = {key, directory:patients, day, matches};
+      if (matches.length) {
+        // While typing, a common prefix of the displayed patients often still matches.
+        // Keep their two action buttons and only build the changed portion.
+        let kept = 0;
+        if (sameDirectory) {
+          while (kept < Math.min(limit, searchList.childElementCount, matches.length) && matches[kept] === previous.matches[kept]) kept++;
+        }
+        while (searchList.childElementCount > kept) searchList.lastElementChild.remove();
+        if (kept && previous.matches.length !== matches.length) {
+          for (const row of searchList.children) row.setAttribute('aria-setsize',String(matches.length));
+        }
+        if (searchList.parentNode !== results) results.replaceChildren(searchList,moreFooter);
+        appendSearchRows(limit);
+      } else {
+        searchList.replaceChildren();
+        const message = directoryError ? 'Nie udało się wczytać listy pacjentów.' : 'Brak pacjentów spełniających kryteria wyszukiwania.';
+        if (emptySearch.textContent !== message) emptySearch.textContent = message;
+        if (emptySearch.parentNode !== results) {
+          results.replaceChildren(emptySearch);
+          if (options.onNewPatient) results.append(searchFooter);
+        }
       }
       results.hidden = false;
+      if (!sameQuery) results.scrollTop = 0;
       toggle.setAttribute('aria-expanded','true');
+      if (focusedId && !focused.isConnected) {
+        const index = matches.findIndex(patient => patient.id === focusedId);
+        const button = searchList.children[index]?.querySelector(focused.matches('.vgs-primary') ? '.vgs-primary' : '.vgs-name');
+        (button || query).focus();
+      } else if (focused === more && (moreFooter.hidden || !more.isConnected) ||
+                 focused === createAction && !createAction.isConnected) {
+        query.focus();
+      }
     }
+    more.onclick = () => {
+      const first = searchList.childElementCount;
+      appendSearchRows();
+      searchList.children[first]?.querySelector('.vgs-name')?.focus();
+    };
+    results.addEventListener('scroll',() => {
+      if (!searchState || moreFooter.hidden || results.hidden || root.activeElement === more) return;
+      if (results.scrollHeight - results.scrollTop - results.clientHeight <= results.clientHeight / 2) appendSearchRows();
+    },{passive:true,signal:events.signal});
+    searchList.addEventListener('focusin',event => {
+      if (!moreFooter.hidden && event.target.closest('.vgs-found-row') === searchList.lastElementChild) appendSearchRows();
+    },listen);
     function showCount(section, value) {
       const badge = get('.vgs-' + section + ' .vgs-count');
       badge.textContent = value == null ? '' : String(value);
@@ -637,7 +867,7 @@
       const now = new Date(), nextDay = new Date(now.getFullYear(),now.getMonth(),now.getDate()+1);
       day = civilDay(now);
       if (recentCache.day !== day) {
-        recentCache.day = day; recentCache.dates.clear();
+        recentCache.day = day; recentCache.dates.clear(); invalidateDirectory();
         if (recentCache.preview?.some(row => row.date > day)) {
           recentCache.preview = recentCache.preview.filter(row => row.date <= day);
         }
@@ -676,14 +906,35 @@
           if (valid()) renderRelated('reminders',result);
           return;
         }
-        const directory = (async () => vault.listPatients({strict:true,isCurrent:valid}))();
         const appointments = calendar.then(source => source && source.listPatientNotesInRange(dateForRead,until));
         const plans = Promise.resolve().then(() => valid() && !w.VildaRemindersPrivacy?.isHidden() ?
           vault.listCarePlans({strict:true,isCurrent:valid}) : []);
-        directoryReady = Promise.allSettled([directory]).then(([result]) => {
-          if (!valid()) return;
-          directoryError = result.status !== 'fulfilled';
-          patients = new Map((directoryError ? [] : result.value).map(patientRow).sort((a,b)=>a.name.localeCompare(b.name,'pl')).map(record=>[record.id,record]));
+        let directoryEntries;
+        directoryReady = (async () => {
+          if (!canReuseDirectory(vault)) {
+            invalidateDirectory();
+            recentCache.dates.clear();
+          }
+          if (recentCache.directory) {
+            patients = recentCache.directory;
+            directoryError = false;
+          } else {
+            try {
+              const rows = await vault.listPatients({strict:true,isCurrent:valid});
+              if (!valid()) return;
+              // Vault verification proofs and raw extended headers belong to this
+              // read. Only fields used to render/search the office survive a remount.
+              directoryEntries = new Map(rows.map(row => [row.patientId,row]));
+              patients = new Map(rows.map(patientRow).sort((a,b)=>a.name.localeCompare(b.name,'pl')).map(record=>[record.id,record]));
+              directoryError = false;
+              if (canReuseDirectory(vault) && rows.every(row => row.lastSavedAtISO)) recentCache.directory = patients;
+            } catch (_) {
+              if (!valid()) return;
+              directoryError = true;
+              patients = new Map();
+            }
+          }
+          directoryRevision = recentCache.revision;
           if (!directoryError && recentCache.preview?.length) {
             const available = recentCache.preview.filter(row => patients.has(row.id) && patients.get(row.id).count !== 0);
             if (available.length !== recentCache.preview.length) {
@@ -694,8 +945,8 @@
           workingVisit();
           feedback.replaceChildren();
           if (!results.hidden) search();
-        });
-        const recentRead = directoryReady.then(() => { if (valid()) return recentVisits(valid); });
+        })();
+        const recentRead = directoryReady.then(() => { if (valid()) return recentVisits(valid,directoryEntries); });
         const scheduleRead = Promise.allSettled([directoryReady,appointments]).then(([,result]) => {
           if (!valid()) return;
           if (result.status === 'fulfilled') renderSchedule(result.value);
@@ -739,6 +990,7 @@
       sequence++; refreshPending = retry;
       clearTimeout(refreshTimer); refreshTimer = 0;
       reader?.dispose(); reader = null;
+      recentReader?.dispose(); recentReader = null;
     }
     async function refresh() {
       if (view === 'office') {
@@ -748,8 +1000,8 @@
       }
       if (!current()) { destroy(); return; }
       cancelRefresh(); updateDate();
-      patients.clear(); recentList.replaceChildren(); recent.hidden = true; displayedRecents = undefined;
-      results.replaceChildren(); get('.vgs-working').replaceChildren(); get('.vgs-working').hidden = true;
+      patients = new Map(); recentList.replaceChildren(); recent.hidden = true; displayedRecents = undefined;
+      closeSearch(); get('.vgs-working').replaceChildren(); get('.vgs-working').hidden = true;
       schedule.replaceChildren(); feedback.replaceChildren(); query.value = '';
       for (const key of Object.keys(sections)) { get('.vgs-' + key + ' .vgs-related-body').replaceChildren(); showCount(key,null); }
       showScheduleCount(null);
@@ -787,12 +1039,19 @@
       if (destroyed) return;
       destroyed = true; cancelRefresh(); events.abort(); clearTimeout(midnight); visibilityObserver.disconnect();
       unsubscribePrivacy?.();
-      patients.clear(); if (dialog.open) dialog.close();
+      patients = new Map(); closeSearch(); if (dialog.open) dialog.close();
       // Keep the stylesheet attached across views and discard the session DOM.
       launcher.remove(); page.remove(); dialog.remove();
       if (active?.scope === scope) active = null;
     }
-    query.oninput = () => query.value.trim() ? search() : closeSearch();
+    // This field filters the directory. Document-level input/change handlers
+    // update the clinical forms and their tools.
+    query.oninput = event => {
+      event.stopPropagation();
+      if (query.value.trim()) search();
+      else closeSearch();
+    };
+    query.onchange = event => event.stopPropagation();
     toggle.onclick = () => {
       if (!results.hidden && !query.value) { closeSearch(); return; }
       query.value = ''; search();
@@ -804,10 +1063,13 @@
       }
       if (results.contains(event.target) && ['ArrowUp','ArrowDown'].includes(event.key)) {
         event.preventDefault();
-        const buttons = [...results.querySelectorAll('.vgs-name')];
-        const idx = buttons.indexOf(event.target.closest('.vgs-found-row')?.querySelector('.vgs-name'));
-        const next = idx + (event.key === 'ArrowDown' ? 1 : -1);
-        (next < 0 ? query : buttons[Math.min(next,buttons.length - 1)])?.focus();
+        const row = event.target.closest('.vgs-found-row');
+        if (!row) {
+          if (event.key === 'ArrowUp') (searchList.lastElementChild?.querySelector('.vgs-name') || query).focus();
+          return;
+        }
+        if (event.key === 'ArrowUp') (row.previousElementSibling?.querySelector('.vgs-name') || query).focus();
+        else (row.nextElementSibling || row).querySelector('.vgs-name').focus();
       }
     },listen);
     function offSearch(event) {
@@ -815,7 +1077,10 @@
     }
     doc.addEventListener('pointerdown',offSearch,listen);
     doc.addEventListener('focusin',offSearch,listen);
-    doc.addEventListener('vilda:home-encounter-changed',requestRefresh,listen);
+    doc.addEventListener('vilda:home-encounter-changed',() => {
+      if (searchState) searchState.directory = null; // Active visits can change the action on a result row.
+      requestRefresh();
+    },listen);
     function showView(next, focus = false) {
       if (!current()) return;
       view = next === 'office' ? 'office' : 'launch';
@@ -857,7 +1122,12 @@
     get('[data-entry="rapid"]').onclick = () => openEntry(options.onRapid);
     get('[data-entry="quick"]').onclick = openQuick;
     const showQuick = bindQuick(dialog,current);
-    active = {scope,vault,destroy,refresh,requestRefresh,requestReminderRefresh,showView,showRecentPreview() {
+    active = {scope,vault,destroy,refresh() {
+      if (!current()) { destroy(); return; }
+      invalidateDirectory();
+      recentCache.dates.clear();
+      return refresh();
+    },requestRefresh,requestReminderRefresh,showView,showRecentPreview() {
       if (officeVisible() && current() && !recent.hidden) renderRecents(recentCache.preview);
     },focusSearch() {
       if (view === 'office' && current()) query.focus({preventScroll:true});
@@ -865,17 +1135,26 @@
     if (!watched.has(vault)) {
       watched.add(vault);
       vault.onLock(() => {
-        if (recentSession?.vault === vault) recentSession = null;
+        if (recentSession?.vault === vault) clearRecentSession();
         if (active?.vault === vault) active.destroy();
       });
+      vault.onPatientDirectoryChanged?.(signal => {
+        if (recentSession?.vault === vault && !seenChange(signal)) merged();
+      });
       for (const key of ['onPatientSaved','onPatientDeleted']) {
-        vault[key]?.(event => {
-          if (recentSession?.vault === vault) invalidateRecents(event?.patientId, key === 'onPatientDeleted');
+        vault[key]?.((event,signal) => {
+          if (recentSession?.vault !== vault || seenChange(signal)) return;
+          invalidateRecents(event?.patientId, key === 'onPatientDeleted');
         });
       }
-      vault.onPatientNoteChanged?.(() => {
-        if (recentSession?.vault !== vault) return;
-        active?.requestRefresh();
+      vault.onPatientNoteChanged?.((event,signal) => {
+        if (recentSession?.vault !== vault || seenChange(signal)) return;
+        if (event?.action === 'recount') { active?.requestReminderRefresh(); return; }
+        if (!['save','delete'].includes(event?.action)) { invalidateRecents(); return; }
+        // The vault's effective directory uses only prf- note IDs for profile
+        // revisions. Other identified local notes affect the office panels.
+        if (typeof event.id === 'string' && event.id && !event.id.startsWith('prf-')) active?.requestRefresh();
+        else noteChanged();
       });
     }
     showView(view);

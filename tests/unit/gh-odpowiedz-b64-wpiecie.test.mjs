@@ -7,7 +7,7 @@ const korzen = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..
 
 // Wpięcie progu B.64 w monitor terapii GH.
 //
-// Test wycina PRAWDZIWĄ funkcję `Bg1` z pliku produkcyjnego i uruchamia ją na atrapie DOM.
+// Test wycina PRAWDZIWĄ funkcję `renderB64ResponseNote` (w artefakcie do 2026-12: `Bg1`) z pliku produkcyjnego i uruchamia ją na atrapie DOM.
 // Pilnuje trzech rzeczy, które łatwo zepsuć po cichu: że nota w ogóle powstaje, że znika
 // razem z danymi (a nie zostaje na ekranie po wyczyszczeniu monitora) i że wyjątek w silniku
 // nie wywraca renderowania całej tabeli.
@@ -15,13 +15,13 @@ const korzen = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..
 let zrob;
 beforeAll(() => {
   const src = fs.readFileSync(path.join(korzen, 'gh_therapy_monitor.js'), 'utf8');
-  const start = src.indexOf('function Bg1(');
-  const end = src.indexOf('function de(', start);
+  const start = src.indexOf('function renderB64ResponseNote(');
+  const end = src.indexOf('function renderTherapyMetrics(', start);
   expect(start, 'znaleziono Bg1 w monitorze').toBeGreaterThan(-1);
   expect(end, 'znaleziono koniec bloku').toBeGreaterThan(start);
   const body = src.slice(start, end);
   zrob = (document, window, p = () => {}) =>
-    new Function('document', 'window', 'p', `${body}\nreturn Bg1;`)(document, window, p);
+    new Function('document', 'window', 'logGhMonitorWarn', `${body}\nreturn renderB64ResponseNote;`)(document, window, p);
 });
 
 // Minimalna atrapa DOM: tyle, ile Bg1 naprawdę dotyka.

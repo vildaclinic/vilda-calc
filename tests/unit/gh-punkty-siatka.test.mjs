@@ -352,17 +352,18 @@ const KONTROLE = [
     kotwica: 'preparat && /^Ngenla/.test(preparat)', zamiana: 'preparat && /^Ngenla/i.test(preparat)',
     dotyczy: (p) => p.sciezka === 'Z1' || p.sciezka === 'Z2' || p.sciezka === 'Z4' },
   { nazwa: 'monitor: brak tabId w komunikacie kanału', plik: 'gh_therapy_monitor.js',
-    kotwica: 'e.tabId=t.getTabId()', zamiana: 'void 0', dotyczy: () => true },
+    kotwica: 'message.tabId = t.getTabId();', zamiana: 'void 0;', dotyczy: () => true },
   { nazwa: 'monitor: kolejność kluczy weight i height w rekordzie nowego punktu', plik: 'gh_therapy_monitor.js',
-    kotwica: 'weight:r,height:i,boneAge:isFinite(a)?a:null,dose:o,', zamiana: 'height:i,weight:r,boneAge:isFinite(a)?a:null,dose:o,',
+    kotwica: 'weight: weight,\n        height: height,\n        boneAge: isFinite(boneAge) ? boneAge : null,',
+    zamiana: 'height: height,\n        weight: weight,\n        boneAge: isFinite(boneAge) ? boneAge : null,',
     dotyczy: (p) => p.sciezka === 'Z1' },
   // P-GH-NOWE-ID-MONITOR: id nowego punktu z VildaGhPunkty.noweId(). Monitor nadający id sam (dawny wzór) albo noweId
   // z innym startem w milisekundzie dają id innej postaci, które zostaje dosłownie i różni się od znacznika wzorca.
   { nazwa: 'monitor: nowy punkt z karty z własnym id String(Date.now()+Math.random())', plik: 'gh_therapy_monitor.js',
-    kotwica: 'const u={id:Gpk.noweId(),', zamiana: 'const u={id:String(Date.now()+Math.random()),',
+    kotwica: 'const point = {\n        id: pointsApi.noweId(),', zamiana: 'const point = {\n        id: String(Date.now() + Math.random()),',
     dotyczy: (p) => p.sciezka === 'Z1' },
   { nazwa: 'monitor: punkt wsteczny z własnym id String(Date.now()+Math.random())', plik: 'gh_therapy_monitor.js',
-    kotwica: 'Gpk.punkt(Gpk.noweId(),Gpw.pola)', zamiana: 'Gpk.punkt(String(Date.now()+Math.random()),Gpw.pola)',
+    kotwica: 'pointsApi.punkt(pointsApi.noweId(), fields.pola)', zamiana: 'pointsApi.punkt(String(Date.now() + Math.random()), fields.pola)',
     dotyczy: (p) => p.sciezka === 'Z4' },
   { nazwa: 'API: noweId zaczyna milisekundę od Math.random()·400 zamiast ·500', plik: 'vilda_gh_punkty.js',
     kotwica: 'teraz + Math.floor(Math.random() * 500)', zamiana: 'teraz + Math.floor(Math.random() * 400)',
@@ -371,23 +372,23 @@ const KONTROLE = [
   // Każdy przypadek na świeżej atrapie (atrapa użyta ponownie przyjmuje tylko edycje zakończone zapisem).
   // P-GH-WZNOWIENIE, część 2: monitor zna tylko API wersji 4 (reguła kursów).
   { nazwa: 'monitor: bramka odrzuca API (wersja 4 → 5)', plik: 'gh_therapy_monitor.js',
-    kotwica: 'A&&A.wersja===4&&', zamiana: 'A&&A.wersja===5&&', dotyczy: (p) => !p.anuluj, swieza: true },
+    kotwica: 'pointsApi && pointsApi.wersja === 4 &&', zamiana: 'pointsApi && pointsApi.wersja === 5 &&', dotyczy: (p) => !p.anuluj, swieza: true },
   // P-GH-PUNKTY-USZKODZONE: bramka uszkodzonych wpisów stoi na drodze każdego zapisu i usunięcia (siatka ma listy bez
   // takich wpisów, więc dziś zawsze przepuszcza; ta kopia odmawia zawsze).
   // P-GH-PROGRAM-BIEZACY: #therProg znów z programu Włączenia — wzorzec z programem bieżącym wykrywa to tylko w przypadkach
   // nowego punktu z karty, których program się zmienił (od P-GH-PROGRAM-EDYCJA także edycji, bo pole przy edycji też
   // idzie przez ghProgramPola).
   { nazwa: 'monitor: #therProg z programu Włączenia (bez programu bieżącego)', plik: 'gh_therapy_monitor.js',
-    kotwica: '/* P-GH-PROGRAM-BIEZACY */l=ghProgramPola(Gwk,l),', zamiana: '',
+    kotwica: '/* P-GH-PROGRAM-BIEZACY */\n          programName = ghProgramPola(courses, programName);', zamiana: '',
     dotyczy: (p) => !!PROGRAM_BIEZACY.get(p.id) || !!PROGRAM_EDYCJI.get(p.id) },
   // P-GH-PROGRAM-EDYCJA: #therProg przy edycji znów z programu Włączenia (ghProgramPola sprzed tej zmiany) — wykrywają to
   // tylko przypadki edycji punktu o innym programie niż Włączenie.
   { nazwa: 'monitor: #therProg przy edycji z programu Włączenia (bez programu edytowanego punktu)', plik: 'gh_therapy_monitor.js',
-    kotwica: 'x != null ? ghProgramEdycji(Gwk, dotad) :', zamiana: 'x != null ? dotad :',
+    kotwica: 'currentEditingId != null ? ghProgramEdycji(courses, dotad) :', zamiana: 'currentEditingId != null ? dotad :',
     dotyczy: (p) => !!PROGRAM_EDYCJI.get(p.id) },
   { nazwa: 'monitor: bramka uszkodzonych wpisów zawsze odmawia', plik: 'gh_therapy_monitor.js',
-    kotwica: 'function Gpg(A){const n=A.uszkodzone(window.ghTherapyPoints).length;',
-    zamiana: 'function Gpg(A){const n=1;', dotyczy: (p) => !p.anuluj, swieza: true },
+    kotwica: 'function blockIfDamagedPoints(pointsApi) {\n    const n = pointsApi.uszkodzone(window.ghTherapyPoints).length;',
+    zamiana: 'function blockIfDamagedPoints(pointsApi) {\n    const n = 1;', dotyczy: (p) => !p.anuluj, swieza: true },
 ];
 
 describe('Złota siatka punktów GH — kontrole negatywne', () => {
