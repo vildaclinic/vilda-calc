@@ -410,9 +410,9 @@ B: Fikcyjna Beata, ur. 17-06-2014, 150 cm, 41 kg, ostatni wynik klirensu „eGFR
 | DocPro: masa 42, wzrost 151 → zapis | nowa wizyta w karcie B (Fikcyjna Beata, 42 kg, 151 cm); liczba pacjentów i wizyt A bez zmian | — |
 | B z ostatnim pomiarem (CKiD U25, kreatynina 0,6) wczytany w Klirensie → „Odtwórz” | pacjent karty B; kreatynina 0,6; wiek 12, 150 cm, 41 kg; sesja główna B | przechodzi |
 
-**Granice.** Szybkie F5 po wczytaniu z nowym pomiarem może wpisać do pustych pól ostatnią masę i wzrost
-tego samego pacjenta ze wspólnego stanu karty (`userData.js`). Tak samo dzieje się po wczytaniu rekordu bez
-klirensu, więc ta zmiana tego nie dotyczy; osobne zgłoszenie do decyzji właściciela.
+**Granice.** Szybkie F5 po wczytaniu z nowym pomiarem mogło wpisać do pustych pól ostatnią masę i wzrost
+tego samego pacjenta ze wspólnego stanu karty (`userData.js`) — także po wczytaniu rekordu bez klirensu.
+Rozwiązane osobno: P-KLIRENS-F5 (niżej).
 
 **Testy.** E2E `tests/e2e/klirens-podglad-pacjent.spec.mjs` (rzeczywiste przyciski, sejf i strony;
 dane fikcyjne). Zmienione oczekiwania istniejących testów jednostkowych (dotąd utrwalały podgląd całego
@@ -427,6 +427,49 @@ wczytania); każdy pada na bazie bez zmiany:
 
 Szczegóły łatki: `docs/ZRODLA_ARTEFAKTOW.md`,
 P-KLIRENS-WCZYTANIE. Testy nie stanowią walidacji klinicznej.
+
+### KLIRENS / P-KLIRENS-F5 — po wczytaniu z nowym pomiarem F5 nie wpisuje ostatniej masy i wzrostu (2026-12-01, zlecenie właściciela)
+
+**Objaw** (zmierzone na `audyt` 2aea2f4, Chromium, dane fikcyjne; dziewczynka 12 lat, ostatni zapis 41 kg,
+150 cm). Wczytanie pacjentki na stronie Klirensu zaczyna nowy pomiar: masa i wzrost puste. F5 w ciągu ok. 3 s
+od wczytania, w części przebiegów, wpisywało do tych pól 41 i 150, a stamtąd wracały one do stanu wspólnego,
+więc każde kolejne F5 zachowywało je dalej. Klirens liczył wtedy na ostatnim zapisanym pomiarze tak, jakby był
+bieżący. Problem dotyczy tej samej pacjentki (nie danych innego pacjenta) i tak samo rekordów z wynikiem
+klirensu i bez niego.
+
+**Przyczyna.** Wczytanie wpisuje do korzenia stanu wspólnego karty (`sharedUserData`) masę i wzrost z rekordu
+(`syncSharedUserDataFromLoadedData`), a potem czyści te pola w formularzu jako nowy pomiar, bez zmiany korzenia.
+Korzeń poprawia dopiero lustro pól (zdarzenie `change` ok. 3,2 s po wczytaniu). Przy starcie strony Klirensu trzy
+miejsca wpisują masę i wzrost z korzenia do pól: `userData.js` (puste pola), autozapis Klirensu
+(`inline_kalkulator_klirens_07.js`, `setTimeout 0`) i blok Klirensu w `custom-fixes.js` (50 ms). Odtworzenie sesji
+(dwie klatki animacji) wpisuje puste pola nowego pomiaru; wynik zależał od kolejności zegarów. Na Starcie
+i w DocPro „Nowy pomiar” w oknie wyboru wizyty od razu publikuje pola nowej wizyty do korzenia
+(`publishNewVisitFields`, P-WIEK-NOWY-POMIAR); Klirens nie pokazuje tego okna, więc publikacji nie było.
+
+**Reguła.** Gdy wczytanie czyści masę lub wzrost jako nowy pomiar, ten sam pusty stan trafia od razu do
+korzenia stanu wspólnego (i do kopii `byId`, gdy ma ten klucz) — jak przy „Nowy pomiar”. Dotyczy każdej
+strony, na której wczytanie czyści te pola (Klirens, Start, DocPro). U dorosłego wzrost z rekordu zostaje
+w formularzu i w korzeniu (jak dotąd), czyszczona jest tylko masa. Wiek i miesiące bez zmian (z rekordu i daty
+urodzenia, P-WIEK-NOWY-POMIAR). „Odtwórz” wpisuje zapisany pomiar do pól i do korzenia jak dotąd.
+
+**Wpływ kliniczny.** Zmiana funkcjonalna (integralność danych wejściowych, AGENTS.md § 3, ostatni punkt).
+Wzory, progi, jednostki i normy bez zmian. Zmienia się to, że po F5 nowy pomiar zostaje pusty, więc Klirens nie
+liczy na ostatnim zapisanym wzroście i masie przedstawionych jako bieżące; zgodnie z istniejącą regułą
+P-ODSWIEZENIE (odświeżenie strony nie zmienia pól). Ostatni pomiar wraca tylko przez „Odtwórz”.
+
+**Przypadki (dane fikcyjne, strona samodzielna Klirensu).**
+
+| Wejście | Oczekiwany wynik | Na bazie `2aea2f4` |
+|---|---|---|
+| Dziewczynka 12 lat (ostatni zapis 41 kg, 150 cm) wczytana w Klirensie | w chwili wczytania stan wspólny bez masy i wzrostu; pola puste | pada (stan wspólny 41/150) |
+| to samo, trzy kolejne F5 | pola i stan wspólny bez masy i wzrostu | — |
+| Kobieta 30 lat (ostatni zapis 62 kg, 168 cm) wczytana w Klirensie, potem F5 | masa pusta; wzrost 168 w polu i w stanie wspólnym | pada (stan wspólny z masą 62) |
+| Dziewczynka wczytana → „Odtwórz” → F5 | 41 kg i 150 cm w polach i w stanie wspólnym, także po F5 | przechodzi |
+
+**Testy.** E2E `tests/e2e/klirens-f5-nowy-pomiar.spec.mjs` (rzeczywiste wczytanie, sejf i strona; stan
+wspólny odczytany w chwili publikacji wczytania, więc wynik nie zależy od zegarów).
+`tests/e2e/klirens-podglad-pacjent.spec.mjs`: po F5 i w DocPro znów ścisłe puste masa i wzrost.
+Szczegóły łatki: `docs/ZRODLA_ARTEFAKTOW.md`, P-KLIRENS-F5. Testy nie stanowią walidacji klinicznej.
 
 ### P-LAB-RESET — czyszczenie wyboru substancji i otwartej ramki lab (2026-11-17)
 

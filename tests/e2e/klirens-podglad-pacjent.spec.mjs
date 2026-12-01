@@ -132,18 +132,14 @@ test('Klirens: rekord z wynikiem klirensu wczytuje całego pacjenta; ostatni wyn
   await expect(page.locator('#prevClcrCard')).toBeVisible();
   await expect(page.locator('#prevClcrCard')).toContainText('95');
 
-  // F5 nie przywraca danych A ani starego pomiaru klirensu B. Masa i wzrost: bez wartości A.
-  // Czy szybkie F5 po wczytaniu z nowym pomiarem może wpisać ostatnią masę i wzrost tego samego
-  // pacjenta, nie zależy od tej zmiany (tak samo dla rekordu bez klirensu) — tu tego nie rozstrzygamy.
+  // F5 nie przywraca danych A ani starego pomiaru klirensu B; nowy pomiar zostaje pusty (P-KLIRENS-F5).
   const beforeReload = await observed(page);
   await page.reload({ waitUntil: 'load' });
   await settled(page);
   await check(page, 'klirens-B-F5', async () => {
     const state = await observed(page);
     expect(state.patientId).toBe(idB);
-    expect(state.form).toMatchObject({ age: '12', sex: 'F', Scr: '' });
-    expect(['', '41'], 'masa bez wartości A').toContain(state.form.weight);
-    expect(['', '150'], 'wzrost bez wartości A').toContain(state.form.height);
+    expect(state.form).toMatchObject({ age: '12', sex: 'F', weight: '', height: '', Scr: '' });
     expect(state.main).toMatchObject({ name: 'Fikcyjny Beata', dobISO: '2014-06-17' });
   }, { beforeReload });
 
@@ -151,9 +147,8 @@ test('Klirens: rekord z wynikiem klirensu wczytuje całego pacjenta; ostatni wyn
   await check(page, 'docpro-B', async () => {
     const state = await observed(page);
     expect(state.patientId).toBe(idB);
-    expect(state.form).toMatchObject({ lastName: 'Fikcyjny', firstName: 'Beata', dobInput: '17-06-2014', age: '12' });
-    expect(['', '41'], 'masa bez wartości A').toContain(state.form.weight);
-    expect(['', '150'], 'wzrost bez wartości A').toContain(state.form.height);
+    expect(state.form).toMatchObject({ lastName: 'Fikcyjny', firstName: 'Beata', dobInput: '17-06-2014',
+      age: '12', weight: '', height: '' });
     expect(state.form.htnSbp ?? '', 'karta nadciśnienia bez wartości A').toBe('');
     expect(state.workingCopy.htnSbp ?? '').toBe('');
   });
