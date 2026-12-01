@@ -11613,6 +11613,29 @@ Przypadki syntetyczne: TRAJ-VELO-T1 (12 lat, 3,0 cm/rok, Tanner I → alarm); TR
 
 **Dowody techniczne.** Testy jednostkowe `wiek-kostny-pochodzenie`, `wiek-kostny-zapis-wizyty`, `wiek-kostny-vault-zapis`, `wiek-kostny-normy-wizyty` i `bone-age-chart-markers` uruchamiają rzeczywiste moduły produkcyjne: zdarzenia formularza, kolektor/import, zapis i odczyt sejfu, punkty GH, silnik tempa, renderery i generatory opisów. Obejmują granice 12/13 mies., czas nieznany/przyszły, niezmieniony priorytet Tannera, równe wyniki odrębnych badań, legacy oraz odtworzenie kontekstu. `tests/e2e/wiek-kostny-kolejne-wizyty.spec.mjs` zawiera 5 scenariuszy prawdziwego zapisu fikcyjnego pacjenta, siatki, F5 i Start↔DocPro; przeciwko bazie sprzed poprawki zmierzono **5/5 czerwonych**. Są to dowody regresji technicznej i zgodności z przyjętym kontraktem, nie klinicznej trafności norm.
 
+#### P-TEMPO-WIEK-KOSTNY — zmiana wieku kostnego od razu przelicza ocenę tempa wzrastania podstawowego; „Zakończ wizytę” nie odrzuca wizyty po cichu (2026-12-01, zlecenie właściciela)
+
+**Objaw** (zmierzone na `audyt` ef8475f, Chromium, dane fikcyjne; chłopiec 13 lat z historią wzrastania zaawansowanego i podstawowego). Gabinet: wizyta z wiekiem kostnym 11,5 roku zapisana, potem „Edytuj wizytę z …” i zmiana wieku kostnego na 12 lat w oknie „Dane i pomiary”:
+- ocena tempa we wzrastaniu podstawowym (`basicGrowthData.tempo`, m.in. `normLabel` „≥4 cm/rok — wg wieku kostnego 11 lat 6 mies.”) zostawała przy poprzednim wieku kostnym, a wzrastanie zaawansowane pokazywało już 12 lat;
+- „Zakończ wizytę” zapisywało wizytę z wiekiem kostnym 12 i oceną tempa według 11,5 roku;
+- gdy przeliczenie przyszło dopiero w trakcie zakończenia (pod obciążeniem), „Zakończ wizytę” odrzucało zakończenie: przed zapisem bez żadnego komunikatu, po zapisie z wizytą zapisaną, ale nadal otwartą. Test `home-gabinet-overview.spec.mjs:2501` przy czterech równoległych przebiegach padał w ok. połowie (także w CI).
+
+**Przyczyna.** Ocena tempa wzrastania podstawowego (`calculateBasicGrowth` w `growth-basic-module.js`, silnik `VildaTempoWzrastania`, kontekst `VildaBoneAge.normContext`) przelicza się przy zmianie wieku, wzrostu, masy, płci, wierszy historii i oceny pokwitania — nie przy zmianie wieku kostnego. Zwykle nadrabiała to synchronizacja tabel ze wzrastaniem zaawansowanym (`calculateGrowthAdvanced`). Dla odtworzonej wizyty z obiema historiami synchronizację blokuje `vildaShouldPreserveRestoredGrowthSync` (historie mają niezależną własność), więc ocena czekała na inne zdarzenie, np. lustro pól (ok. 3,2 s po otwarciu wizyty). „Zakończ wizytę” porównuje pełny obraz wizyty z chwili kliknięcia z bieżącym (`captureVisitArchiveSubmission`); późne przeliczenie zmieniało go w trakcie zakończenia.
+
+**Reguła.** Zmiana pola wieku kostnego wizyty (`advBoneAge`, zdarzenia `input`/`change`) od razu przelicza wzrastanie podstawowe, tak jak zmiana wieku, wzrostu czy masy. `VildaBoneAge` aktualizuje stan w fazie przechwytywania na dokumencie, więc przeliczenie czyta już nowy wiek kostny. Synchronizacja tabel i strażnik odtworzonej historii bez zmian. Gdy formularz zmieni się w trakcie odczytu zapisanej wersji przy „Zakończ wizytę”, wizyta zostaje otwarta z istniejącym komunikatem „Wizyta pozostaje otwarta. Sprawdź aktualne zmiany przed zakończeniem.” (dotąd ta gałąź kończyła się bez komunikatu; analogiczna gałąź po zapisie już go pokazywała).
+
+**Wpływ kliniczny.** Zmiana funkcjonalna (integralność wartości pochodnych, AGENTS.md § 3, ostatni punkt). Silnik tempa, progi, normy (Tanner–Whitehouse 1976, Tanner–Davies 1985) i reguły dopuszczenia wieku kostnego (GROWTH-TRAJ-BA-WIZYTA) bez zmian. Zmienia się to, że ocena tempa we wzrastaniu podstawowym — na ekranie i w zapisanej wizycie, skąd korzystają z niej m.in. epikryza i opisy — opiera się na wieku kostnym wpisanym w tej wizycie, a nie na poprzednim. Gdy zmiana wieku kostnego przekracza granicę gałęzi normy, może to zmienić normę i werdykt tempa na zgodny z wpisanym badaniem.
+
+**Przypadki (dane fikcyjne, Gabinet, chłopiec 13 lat z historią wzrastania).**
+
+| Wejście | Oczekiwany wynik | Na bazie `ef8475f` |
+|---|---|---|
+| Wizyta z wiekiem kostnym 11,5 → edycja; po 4,5 s wiek kostny 12 | od razu po zastosowaniu ocena tempa „wg wieku kostnego 12 lat”; zapisana wizyta: wiek kostny 12 i ta sama ocena | pada (ocena przy 11 lat 6 mies.) |
+| To samo bez czekania, od razu „Zakończ wizytę” | wizyta zakończona; zapisana ocena „wg wieku kostnego 12 lat” | pada (zapisana ocena przy 11 lat 6 mies.) |
+| Edycja; wiek kostny zmieniony na 12,5 w trakcie odczytu zapisanej wersji przy „Zakończ wizytę” | wizyta zostaje w edycji, widoczny komunikat „Wizyta pozostaje otwarta…” | pada (bez komunikatu) |
+
+**Testy.** E2E `tests/e2e/gabinet-wiek-kostny-tempo.spec.mjs` (prawdziwe przyciski Gabinetu i sejf; trzy scenariusze wyżej). `home-gabinet-overview.spec.mjs:2501` przy czterech równoległych przebiegach: 4/4 (wcześniej ok. połowa czerwonych). Szczegóły łatki: `docs/ZRODLA_ARTEFAKTOW.md`, P-TEMPO-WIEK-KOSTNY. Testy nie stanowią walidacji klinicznej.
+
 #### GROWTH-TRAJ-PRO-BANER — tryb profesjonalny bez banerów kart wzrostowych (decyzje właściciela 2026-10-20)
 
 **Zmiana i wpływ kliniczny.** W trybie profesjonalnym (PRO: włączony przełącznik „Wyniki profesjonalne”, `professionalMode`; ten sam przełącznik w `index.html` i `docpro.html`) karty „Zaawansowane obliczenia wzrostowe” i „Obliczenia wzrostowe” nie pokazują banerów:

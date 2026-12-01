@@ -4450,3 +4450,20 @@ dwiema kotwicami występującymi dokładnie raz, bez ponownej minifikacji.
 Testy: `tests/e2e/klirens-f5-nowy-pomiar.spec.mjs`,
 `tests/e2e/klirens-podglad-pacjent.spec.mjs`.
 Reguły, przypadki i granice: `docs/clinical/ALGORITHMS.md`, P-KLIRENS-F5.
+
+
+### Wzrastanie podstawowe i „Zakończ wizytę” — wiek kostny w ocenie tempa (P-TEMPO-WIEK-KOSTNY)
+
+- `growth-basic-module.js` (zminifikowany; kotwica występująca dokładnie raz, bez
+  ponownej minifikacji): po dotychczasowym wiązaniu przeliczenia `z`
+  (`calculateBasicGrowth`) z polami `age`, `ageMonths`, `height`, `weight`, `sex`
+  dodane jest wiązanie `z` ze zdarzeniami `input` i `change` pola `advBoneAge`.
+- `vilda_home_encounter.js` (czytelny): w `submitVisit` gałąź po odczycie zapisanej
+  wersji wizyty, która przy zmianie formularza kończyła się `return false` bez
+  komunikatu, przy zakończeniu wizyty pokazuje ten sam komunikat co analogiczna
+  gałąź po zapisie („Wizyta pozostaje otwarta. Sprawdź aktualne zmiany przed
+  zakończeniem.”).
+
+Testy: `tests/e2e/gabinet-wiek-kostny-tempo.spec.mjs`.
+Reguły, przypadki i granice: `docs/clinical/ALGORITHMS.md`, P-TEMPO-WIEK-KOSTNY.
+
