@@ -4705,3 +4705,18 @@ Odpowiedniki w czytelnym pliku (deklaracje modułu; nazwy lokalne funkcji pomini
 | `vt` | `handleGhIgfModuleStateCleared` |
 | `je` | `setupGhIgfTherapyToggle` |
 | `Dt` | `bootGhIgfTherapyModule` |
+
+### Kalkulator GH — wpis Increlexu przy zmianie masy (P-GH-INCRELEX-MASA)
+
+Zmiana w czytelnym `gh_igf_therapy.js` (2026-12-01, po P-GH-DO-KARTY etap 2 krok 2). Nowe zmienne modułu
+`igfGivenEntry` (wpis lekarza dla Increlexu w mg na podanie) i `igfGivenEntryFromKg` (wpis pochodzi z pola mg/kg na
+podanie) stoją obok `givenDoseRounding` (komentarz `P-GH-INCRELEX-MASA`). Ustawiają je `onGivenDoseInput` (pole na
+podanie, tylko preparat „na podanie”), `onPerDoseKgInput` (mg/kg na podanie × masa, `zaokraglone` z `dawkaNaPodanie`)
+i `restoreGhIgfPersistState`; zerują `applyGivenDoseDefaults`, puste pole dawki i `onPerDoseKgInput` bez masy.
+`igfDailyFromGivenDose` w trybie „podawana” liczy limit z `igfGivenEntry`; `captureGhIgfPersistState` zapisuje go jako
+`dailyDoseAbs` Increlexu; `komunikatObnizenia` dostaje `{pole:"podawana", wartosc: igfGivenEntry}`, gdy
+`givenDoseRounding` jest puste, a wpis pochodzi z pola na podanie.
+
+Testy: `tests/unit/gh-increlex-masa.test.mjs` (atrapa karty z prawdziwymi plikami, wspólna z `gh-dawka-domyslna` —
+`tests/support/gh-karta-atrapa.mjs`) i `tests/e2e/gh-increlex-masa.spec.mjs` (DocPro, F5). Reguły, przypadki i granice:
+`docs/clinical/ALGORITHMS.md`, P-GH-INCRELEX-MASA.
