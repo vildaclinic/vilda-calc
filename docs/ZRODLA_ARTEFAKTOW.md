@@ -30,6 +30,25 @@ zapisie. Sygnał nie zawiera danych pacjenta. Odtworzenie tej zmiany względem
 poprzedniego artefaktu sprawdza `node tools/patient-directory-change-vault-delta.mjs`.
 Testy udanego zapisu, błędu i operacji bez zmian są w `tests/unit/blokada-importu.test.mjs`.
 
+Przy ustalaniu ostatnich pacjentów Gabinet może korzystać z lokalnego,
+zaszyfrowanego indeksu dat wizyt. Czytelny kod projekcji i obsługi magazynu
+znajduje się w `tools/recent-visit-persistent-index-vault-fragment.txt` oraz
+`tools/recent-visit-index-storage-vault-fragment.txt`. Odtworzenie tej warstwy
+sprawdza `node tools/persistent-recent-visit-index-vault-delta.mjs`.
+Indeks powstaje podczas pełnego odczytu kartoteki w obsługiwanym lokalnym
+sejfie. Po następnym odblokowaniu sejf porównuje skrót całego szyfrogramu
+oraz metadane zapisanej wersji ze źródłem. Dla brakującego lub nieaktualnego
+wpisu korzysta bezpośrednio z zapisu wizyty. Wersja schematu indeksu
+identyfikuje także reguły wyprowadzania dat i tożsamości wizyty. Zmiana
+tych reguł wymaga odrzucenia wpisów z poprzednią interpretacją.
+
+Indeks ma własną lokalną bazę IndexedDB dla danego konta, tworzoną przy
+pierwszym zapisie gotowego indeksu. Zwykła synchronizacja, eksport pacjenta
+i konta oraz punkt odzyskiwania bazy klinicznej pomijają dane pochodne.
+Usunięcie lokalnego konta obejmuje też jego indeks. Tryb chmurowy, sejf
+sesyjny i chroniony obszar kliniczny korzystają z odczytu dostępnego w danym
+trybie.
+
 W `vilda_data_import_export.js` producent pierwszego odtworzenia sesji (`Fe`)
 odtwarza pełny formularz i uwzględnia wpisaną w międzyczasie masę lub wzrost.
 Źródłem wpisu jest zaufane zdarzenie pola pomiaru, a źródłem odwzorowania

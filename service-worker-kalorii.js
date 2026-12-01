@@ -2044,6 +2044,7 @@ const CORE_SHELL_URLS = [
   '/vilda_home_gabinet_start.js?v=13',
   '/vilda_home_gabinet_start.js?v=14',
   '/vilda_home_gabinet_start.js?v=15',
+  '/vilda_home_gabinet_start.js?v=16',
   '/vilda_home_encounter.js?v=1',
   '/vilda_home_encounter.js?v=2',
   '/vilda_home_encounter.js?v=3',
@@ -2619,6 +2620,7 @@ const CORE_SHELL_URLS = [
   '/vilda_chrome.js?v=358',
   '/vilda_chrome.js?v=359',
   '/vilda_chrome.js?v=360',
+  '/vilda_chrome.js?v=361',
   '/vilda_realtime.js?v=1',
   '/vilda_realtime.js?v=2',
   '/vilda_realtime.js?v=3',
@@ -3654,6 +3656,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_vault.js?v=296',
   '/vilda_vault.js?v=297',
   '/vilda_vault.js?v=298',
+  '/vilda_vault.js?v=299',
   '/vilda_auth_ui.js?v=535',
   '/vilda_auth_ui.js?v=536',
   '/vilda_auth_ui.js?v=537',
@@ -3835,6 +3838,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_session_bridge.js?v=269',
   '/vilda_session_bridge.js?v=270',
   '/vilda_session_bridge.js?v=271',
+  '/vilda_session_bridge.js?v=272',
   '/vilda_sync.js?v=48',
   '/vilda_sync.js?v=49',
   '/vilda_sync.js?v=50',
@@ -7650,8 +7654,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-5b6911f71086.json",
-  "sha256": "5b6911f710866652dbdf4f1e990c1d07d64eebef66c57006921e365c97cd393e",
+  "url": "/runtime/visit-ui-precache/precache-08eb919a2dc2.json",
+  "sha256": "08eb919a2dc276200c09b498a5b616a31dde86b230b488e7a1d15b452b12dad6",
   "files": [
     {
       "url": "/vilda_ui_intents.js?v=4",
@@ -7830,8 +7834,8 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
       "sha256": "87575cac6078f869b8ed5742c4d3ec4f9969b4bcaec2e1464758d83fa85464db"
     },
     {
-      "url": "/vilda_home_gabinet_start.js?v=15",
-      "sha256": "6804beda99e898317a86cb828136fbe581ffd94eda95d4ec3fedcfd04b8f09a6"
+      "url": "/vilda_home_gabinet_start.js?v=16",
+      "sha256": "6ef614b8f865a35079a18b8a10b843a7b4822d88537de12f9492ba03339e9730"
     },
     {
       "url": "/vilda_home_encounter.js?v=17",
