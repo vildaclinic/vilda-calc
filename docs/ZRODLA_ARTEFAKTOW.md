@@ -4477,3 +4477,18 @@ Pliki nie zyskały zapisów stylu; baza wyjątków ESLint bez zmian. Testy: `tes
 (prawdziwe pliki karty i modułu dawki na atrapie dokumentu), `tests/e2e/gh-dawka-domyslna.spec.mjs` i test K3
 w `tests/e2e/gh-kalkulator-zmiana-pacjenta.spec.mjs` (program kursu ustawiany przez monitor). Reguły, przypadki
 i granice: `docs/clinical/ALGORITHMS.md`, P-GH-DAWKA-DOMYSLNA.
+
+### Wzrastanie podstawowe i „Zakończ wizytę” — wiek kostny w ocenie tempa (P-TEMPO-WIEK-KOSTNY)
+
+- `growth-basic-module.js` (zminifikowany; kotwica występująca dokładnie raz, bez
+  ponownej minifikacji): po dotychczasowym wiązaniu przeliczenia `z`
+  (`calculateBasicGrowth`) z polami `age`, `ageMonths`, `height`, `weight`, `sex`
+  dodane jest wiązanie `z` ze zdarzeniami `input` i `change` pola `advBoneAge`.
+- `vilda_home_encounter.js` (czytelny): w `submitVisit` gałąź po odczycie zapisanej
+  wersji wizyty, która przy zmianie formularza kończyła się `return false` bez
+  komunikatu, przy zakończeniu wizyty pokazuje ten sam komunikat co analogiczna
+  gałąź po zapisie („Wizyta pozostaje otwarta. Sprawdź aktualne zmiany przed
+  zakończeniem.”).
+
+Testy: `tests/e2e/gabinet-wiek-kostny-tempo.spec.mjs`.
+Reguły, przypadki i granice: `docs/clinical/ALGORITHMS.md`, P-TEMPO-WIEK-KOSTNY.
