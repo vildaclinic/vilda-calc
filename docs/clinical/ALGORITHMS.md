@@ -31,7 +31,7 @@ Rejestr jest inwentaryzacją techniczną. Nie nadaje opisanym modułom statusu w
 | HORMONE-MALE-E2-ADULT-AGE | E2 mężczyzn 31,4–60,9: przybliżona mediana z ryciny i punkt wyniku w tej samej karcie | `vilda_male_e2_age.js`, `vilda_male_e2_age_ui.js`, odrębne dane/polityka Frederiksen pakowane do runtime | `male-e2-adult-age.test.mjs`, rzeczywisty adapter, UI i zimny start PWA; wykonane wyniki w PR | makieta i wdrożenie zaakceptowane 25.10.2026; 296 wierzchołków odczytu, liniowo po ścieżce, stała oś 0–200, bez mostu wieku i nowych RI/SDS/historii; [kontrakt](hormone-lifespan/MALE_E2_ADULT_AGE.md) |
 | LAB-HISTORY | Historia i porównanie zapisanych wyników badań (model bez UI) | `vilda_lab_history.js` | `lab-history-view.test.mjs`, `lab-history-vault.test.mjs` | test regresyjny modelu; moduł jeszcze nieładowany przez strony (PR1 planu historii) |
 | LAB-PANELS | Panele i interpretacje laboratoryjne | `lab_clinical_panels.js`, `lab_pin_result.js` | kontrola składni; brak dedykowanej regresji interpretacji klinicznych | wysoki priorytet; brak pełnego pokrycia klinicznego |
-| GH-IGF | Dawkowanie i monitorowanie GH/IGF-1 | `gh_igf_therapy.js`, `gh_therapy_monitor.js`, `gh_therapy_segments.js`, `vilda_gh_opakowania_dane.js`, `vilda_gh_opakowania.js`, `vilda_gh_dawka_dane.js`, `vilda_gh_dawka.js` | kontrola składni; testy PRO dotyczą uprawnień, nie dawkowania ani terapii; liczba wkładów, wstrzykiwaczy i fiolek: `gh-opakowania-waznosc` (Vitest + E2E, P-GH-WAZNOSC); dawka podawana, krok i limit jednego wstrzyknięcia: `gh-dawka-podawana` (Vitest + E2E, P-GH-DAWKA-PODAWANA); Increlex — dawka na podanie, krok 0,1 mg, nie więcej niż 0,12 mg/kg: `gh-dawka-podawana` (Vitest + E2E, P-GH-INCRELEX-PODANIE); „Aktualna dawka” Increlex w Karcie pacjenta: `karta-gh-increlex-dawka` (E2E, P-GH-INCRELEX-KARTA); pozostałe widoki dawki Increlex w Karcie pacjenta: `karta-gh-increlex-widoki` (E2E, P-GH-INCRELEX-WIDOKI); tytuł wpisów Increlex: `karta-pacjenta-historia-automat` (Vitest) i `gh-dawka-podawana` (E2E, P-GH-INCRELEX-TYTUL); zalecenia dla pacjenta i liczba iniekcji z podziałem dawki: `gh-dawka-podawana` (Vitest) i `gh-iniekcje-zalecenia` (E2E, P-GH-INIEKCJE-ZALECENIA); dawka domyślna niezależna od sposobu wpisania masy i program kursu ustawiany przez monitor: `gh-dawka-domyslna` (Vitest + E2E) i `gh-kalkulator-zmiana-pacjenta` K3 (E2E, P-GH-DAWKA-DOMYSLNA); edycja punktu nie zmienia leku ani dawki w karcie: `gh-edycja-karta` (Vitest + E2E, P-GH-EDYCJA-KARTA) | wysoki priorytet przeglądu klinicznego |
+| GH-IGF | Dawkowanie i monitorowanie GH/IGF-1 | `gh_igf_therapy.js`, `gh_therapy_monitor.js`, `gh_therapy_segments.js`, `vilda_gh_opakowania_dane.js`, `vilda_gh_opakowania.js`, `vilda_gh_dawka_dane.js`, `vilda_gh_dawka.js` | kontrola składni; testy PRO dotyczą uprawnień, nie dawkowania ani terapii; liczba wkładów, wstrzykiwaczy i fiolek: `gh-opakowania-waznosc` (Vitest + E2E, P-GH-WAZNOSC); dawka podawana, krok i limit jednego wstrzyknięcia: `gh-dawka-podawana` (Vitest + E2E, P-GH-DAWKA-PODAWANA); Increlex — dawka na podanie, krok 0,1 mg, nie więcej niż 0,12 mg/kg: `gh-dawka-podawana` (Vitest + E2E, P-GH-INCRELEX-PODANIE); „Aktualna dawka” Increlex w Karcie pacjenta: `karta-gh-increlex-dawka` (E2E, P-GH-INCRELEX-KARTA); pozostałe widoki dawki Increlex w Karcie pacjenta: `karta-gh-increlex-widoki` (E2E, P-GH-INCRELEX-WIDOKI); tytuł wpisów Increlex: `karta-pacjenta-historia-automat` (Vitest) i `gh-dawka-podawana` (E2E, P-GH-INCRELEX-TYTUL); zalecenia dla pacjenta i liczba iniekcji z podziałem dawki: `gh-dawka-podawana` (Vitest) i `gh-iniekcje-zalecenia` (E2E, P-GH-INIEKCJE-ZALECENIA); dawka domyślna niezależna od sposobu wpisania masy i program kursu ustawiany przez monitor: `gh-dawka-domyslna` (Vitest + E2E) i `gh-kalkulator-zmiana-pacjenta` K3 (E2E, P-GH-DAWKA-DOMYSLNA); edycja punktu nie zmienia leku ani dawki w karcie: `gh-edycja-karta` (Vitest + E2E, P-GH-EDYCJA-KARTA); wpis Increlexu przy zmianie masy i limit 0,12 mg/kg: `gh-increlex-masa` (Vitest + E2E, P-GH-INCRELEX-MASA) | wysoki priorytet przeglądu klinicznego |
 | OBESITY-RX | Farmakoterapia i odpowiedź w otyłości | `obesity_therapy.js`, `obesity_therapy_monitor.js`, `obesity_response_criteria.js` | kontrola składni; testy PRO dotyczą uprawnień, nie farmakoterapii | wysoki priorytet przeglądu klinicznego |
 | ANTIBIOTIC-RX | Schematy antybiotykoterapii | `antibiotic_therapy.js` | kontrola składni; brak dedykowanej regresji dawkowania | wymaga ponownego przeglądu mapowania źródeł |
 | BISPHOS-RX | Bisfosfoniany | `bisphos_therapy.js`, `bisphos_therapy_monitor.js` | kontrola składni; brak dedykowanej regresji dawkowania | zinwentaryzowane; dawki i limity do rejestru szczegółowego |
@@ -22295,6 +22295,9 @@ co w testach e2e I–K).**
   - kotwica dawki jak w P-GH-DAWKA-PODAWANA: wpis lekarza w polu na podanie albo w polu mg/kg na podanie ustawia dawkę
     podawaną (zmiana masy jej nie zmienia, ale nadal obowiązuje limit 0,12 mg/kg); zdarzenia syntetyczne pola mg/kg
     na podanie są pomijane;
+    *Aktualizacja 2026-12-01 (P-GH-INCRELEX-MASA):* limit liczy się przy każdej masie z wpisu lekarza (zapamiętanego
+    w mg na podanie), a nie z pola, do którego karta wpisuje wynik limitu — masa pośrednia przy wpisywaniu nie zmienia
+    już wpisu;
   - zakres programu (ostrzeżenie „poza zakresem”) sprawdzany na dawce po zaokrągleniu, w mg/kg na podanie, z granicami
     zaokrąglonymi do kroku: dolna = 0,04 × masa do najbliższego kroku, górna = 0,12 × masa w dół do kroku (dawka
     początkowa po zaokrągleniu, np. 0,5 mg przy 13 kg = 0,038 mg/kg, nie jest „poza zakresem”);
@@ -22501,7 +22504,7 @@ części 1 (`2aea2f4`): 44 z 65; stan po części 1 (`275d13f`): 12 z 65, E2E K3
 - Increlex bez masy: po wyczyszczeniu dawki na podanie pole mg/kg na podanie zostaje puste do wpisania masy, jak dotąd.
 - Increlex: dawka wpisana przy znanej masie (na podanie albo mg/kg na podanie), a potem masa wpisywana cyfra po cyfrze
   („4”, „40”) daje 0,4 mg na podanie. Zmierzone przed częścią 1 i po niej (model karty), ten wpis tego nie zmienia —
-  osobna poprawka.
+  osobna poprawka. [Naprawione w P-GH-INCRELEX-MASA (2026-12-01).]
 - Zmierzone w Chromium (komputer) i w modelu karty z prawdziwymi plikami. Safari / iOS — niezmierzone.
 
 **Walidacja.** Vitest `gh-dawka-domyslna` 65/65 (prawdziwe pliki karty i modułu dawki na atrapie dokumentu). E2E
@@ -22596,6 +22599,90 @@ zmiany, zamiany wyroczni dotyczą jednego fragmentu i sprawdzają, że występuj
 **Wersje.** `gh_therapy_monitor.js` 70 → 71 (`docpro.html`), precache (append-only), `SW_VERSION` 1.1.636 → 1.1.637
 (+ pin w `tests/unit/klirens-ui-model.test.mjs`), `tests/fixtures/wersje-zasobow.json` — z `npm run podbij-wersje`
 względem `audyt` `ff2d0ff`.
+
+## Increlex: wpis lekarza nie ginie przez limit 0,12 mg/kg przy masie pośredniej (P-GH-INCRELEX-MASA, SW 1.1.639, `gh_igf_therapy.js` 39, 2026-12-01)
+
+**Skąd.** Przegląd P-GH-DAWKA-DOMYSLNA (2026-12-01) i polecenie właściciela z tego dnia („rób increlex”). Reguła
+P-GH-INCRELEX-PODANIE: wpis lekarza (dawka na podanie albo mg/kg na podanie) ustala dawkę podawaną; zmiana masy jej nie
+zmienia, ale nadal obowiązuje limit 0,12 mg/kg na podanie (nadmiar w dół do kroku 0,1 mg).
+
+**Zmierzone przed zmianą (`audyt` `1f84b28`, model karty z prawdziwymi plikami i Chromium w DocPro, dane fikcyjne,
+Increlex 40 mg, program IGF-1).**
+- 33 kg, wpis 2,6 mg na podanie (albo 0,08 mg/kg na podanie), potem masa wpisywana cyfra po cyfrze „4”, „40” → przy „4”
+  limit 0,12 × 4 = 0,48 → 0,4 mg, a przy „40” zostaje 0,4 mg na podanie (0,8 mg/d) zamiast 2,6 mg (5,2 mg/d);
+- potem masa „13” → 0,1 mg (przy „1”: limit 0,12 mg), bez komunikatu; „33” → nadal 0,1 mg;
+- zapis stanu karty (F5) w chwili masy pośredniej niósł 0,4 mg, więc po odświeżeniu wpis lekarza był utracony;
+- wpis 5 mg przy 33 kg → 3,9 mg (limit, komunikat), potem „40” → 0,4 mg.
+
+**Przyczyna.** Po zmianie masy karta zapominała wpis lekarza (`givenDoseRounding`, dawniej `Gdq`, dotyczy tylko masy
+przy wpisie — opis zaokrąglenia) i liczyła limit z pola dawki na podanie, do którego sama wpisuje wynik limitu
+(`igfDailyFromGivenDose`, `syncIgfGivenDose`; dawniej `Gdinc`, `Gdinw`). Wynik limitu przy masie pośredniej stawał się
+dawką.
+
+**Reguła.** Wpis lekarza dla Increlexu jest zapamiętany w mg na podanie: z pola na podanie, z pola mg/kg na podanie ×
+masa przy wpisie (po zaokrągleniu do kroku, przed limitem) albo z odtworzonego stanu karty. Przy każdej masie dawka na
+podanie = wpis zaokrąglony do kroku, a gdy przekracza 0,12 mg/kg × masa — w dół do kroku z komunikatem „Zaokrąglono
+w dół”. Wpis nie zmienia się od zmiany masy. Zapis stanu karty niesie wpis. Komunikat po zmianie masy mówi o wpisie
+(„Wpisano 2,6 mg, czyli 0,2 mg/kg na podanie — więcej niż…”), a nie o „najbliższym kroku”. Wyczyszczenie pola dawki
+cofa wpis (P-GH-DAWKA-DOMYSLNA, decyzja 4), zmiana programu albo preparatu — jak dotąd (dawka domyślna).
+
+**Zmiana (czytelny `gh_igf_therapy.js`, po P-GH-DO-KARTY etap 2 krok 2).** Zmienna `igfGivenEntry` (wpis w mg na
+podanie): ustawiana w `onGivenDoseInput` (pole na podanie), `onPerDoseKgInput` (mg/kg na podanie przy znanej masie; bez
+masy — tryb „kg” jak dotąd) i w `restoreGhIgfPersistState`; zerowana w `applyGivenDoseDefaults` i przy wyczyszczeniu.
+`igfDailyFromGivenDose` liczy limit z `igfGivenEntry` w trybie „podawana”; `captureGhIgfPersistState` zapisuje go jako
+dawkę podawaną Increlexu; `komunikatObnizenia` dostaje wpis także po zmianie masy (`igfGivenEntryFromKg` — wpis z pola
+mg/kg: komunikat jak dotąd). Wstrzykiwacze dobowe i Ngenla — bez zmian
+(limitu na kg nie mają). Wzory, kroki, limit i teksty modułu dawki — bez zmian.
+
+**Wpływ kliniczny.** Zamierzona zmiana wyniku dla Increlexu z wpisem lekarza: dawka na podanie nie zależy już od
+kolejności wpisywania masy ani od mas pośrednich; jest wpisem lekarza ograniczonym limitem przy bieżącej masie (ten sam
+przypadek: 2,6 mg na podanie przy 40 kg zamiast 0,4 mg). Wpis ponad limit: dawka jest ograniczona do 0,12 mg/kg przy
+bieżącej masie, więc przy większej masie rośnie — najwyżej do wpisu lekarza (5 mg przy 33 kg → 3,9 mg; przy 40 kg →
+4,8 mg; przy 45 kg → 5 mg bez komunikatu). Propozycja programu (bez wpisu) — bez zmian. Wcześniej zapisane punkty,
+obliczenia i stany karty nie są poprawiane.
+
+**Przypadki `wejście → oczekiwany wynik` (dane fikcyjne, Increlex 40 mg, IGF-1).**
+
+| Wejście | Oczekiwany wynik (dotąd) | Test |
+|---|---|---|
+| 33 kg, wpis 2,6 mg na podanie; masa „40” cyfra po cyfrze | 2,6 mg na podanie, 5,2 mg/d, 0,065 mg/kg na podanie (0,4 mg) | Vitest, E2E M1 |
+| jak wyżej, potem „13”, potem „33” | 1,5 mg (0,12 × 13 = 1,56 w dół do kroku) z komunikatem „Zaokrąglono w dół … Wpisano 2,6 mg”; potem 2,6 mg (0,1 mg i 0,1 mg) | Vitest, E2E M1 |
+| 33 kg, wpis 0,08 mg/kg na podanie; „40” | 2,6 mg (0,4 mg) | Vitest, E2E M2 |
+| wpis 2,6 mg przy 33 kg, masa „40”, F5; „45” | po odświeżeniu 2,6 mg; przy 45 kg 2,6 mg (0,4 mg) | Vitest, E2E M3 |
+| zapis stanu karty przy masie pośredniej „4”, odtworzenie przy 40 kg | zapis niesie 2,6 mg; po odtworzeniu 2,6 mg (0,4 mg) | Vitest |
+| 33 kg, wpis 5 mg; „40”; „45”; „33” | 3,9 mg z komunikatem „Wpisano 5 mg”; 4,8 mg; 5 mg bez komunikatu; 3,9 mg (dotąd 3,9 mg, potem 0,4 mg) | Vitest |
+| wyczyszczenie pola dawki | propozycja programu dla bieżącej masy, jak dotąd | Vitest |
+| Omnitrope 10 mg, wpis i masa cyfra po cyfrze (kontrola) | bez zmian | Vitest |
+
+**Mutanty** (Vitest `gh-increlex-masa`, 28 testów, na czytelnym pliku): bez wpisu `igfGivenEntry` — 18 (jak przed
+zmianą); bez zapisu wpisu w `captureGhIgfPersistState` — 4; bez odtworzenia wpisu — 2; bez wpisu w komunikacie — 2;
+komunikat bez rozróżnienia wpisu w mg i w mg/kg (`igfGivenEntryFromKg`) — 1 (zmierzone na wersji zminifikowanej
+przed P-GH-DO-KARTY etap 2 krok 2). E2E `gh-increlex-masa`: na pliku sprzed zmiany 3 z 3 padają; bez wpisu w komunikacie — M1 i M3.
+
+**Granice.**
+- Wpis ponad limit rośnie z masą najwyżej do wpisu (wyżej) — decyzja właściciela do potwierdzenia; alternatywa: zapamiętać
+  dawkę po limicie przy wpisie (wtedy przy większej masie zostaje 3,9 mg, ale wpis przy omyłkowo małej masie ginie).
+- Opis zaokrąglenia pod polami (`opisZaokraglenia`) — jak dotąd tylko przy masie wpisu. Komunikat limitu po zmianie masy
+  mówi „Wpisano X mg” dla wpisu w mg; dla wpisu w mg/kg na podanie — „Najbliższy krok to X mg” jak dotąd
+  (`igfGivenEntryFromKg`).
+- W zapisie stanu karty Increlexu z wpisem źródłem jest `dailyDoseAbs` (wpis lekarza w mg na podanie; wpis w mg bez
+  zaokrąglenia do kroku); `dailyDose` jest przelicznikiem pola po limicie — dziś czyta go tylko odtworzenie, które
+  w trybie „podawana” liczy z `dailyDoseAbs`.
+- Zdarzenie „change” pola preparatu bez zmiany wartości (Increlex → Increlex) przelicza dawkę z obliczenia karty
+  (`givenDoseBeforeDrugChange`/`keepGivenDoseAfterDrugChange`) bez wpisu `igfGivenEntry` — jak przed zmianą; przeglądarka nie wysyła takiego zdarzenia z listy, a monitor
+  i odtwarzanie wysyłają je tylko przy innej wartości.
+- Zmierzone w modelu karty i w Chromium (komputer). Safari / iOS — niezmierzone.
+
+**Walidacja.** Vitest: `gh-increlex-masa` 28/28; pliki ładujące kalkulator, atrapę karty albo testy wersji — 17 plików,
+1050/1050 (`gh-dawka-domyslna` 65/65 po przeniesieniu atrapy do `tests/support/gh-karta-atrapa.mjs`). E2E (Chromium,
+komputer): `gh-increlex-masa` 3/3 (trzykrotnie — 9/9), zamrożona siatka kalkulatora `gh-kalkulator-siatka` 2/2,
+`gh-dawka-podawana` 11/11, `gh-dawka-domyslna` 3/3, `karta-gh-increlex-dawka` 3/3, `karta-gh-increlex-widoki` 4/4.
+ESLint i polityka repozytorium — zielone. Niezależna kontrola: bez błędów dawki; uwagi naniesione (wzorzec komunikatu
+w E2E, źródło wpisu w komunikacie) albo opisane w „Granicach”.
+
+**Wersje.** `gh_igf_therapy.js` 38 → 39 (`index.html` — ładowanie leniwe, `docpro.html`), precache (append-only),
+`SW_VERSION` 1.1.638 → 1.1.639 (+ pin w `tests/unit/klirens-ui-model.test.mjs`), `tests/fixtures/wersje-zasobow.json` —
+z `npm run podbij-wersje` względem `audyt` `79a8f6d`.
 
 ## Karta pacjenta: „Aktualna dawka” Increlex w dawce na podanie (P-GH-INCRELEX-KARTA, SW 1.1.163, `vilda_auth_ui.js` 477, 2026-10-05)
 

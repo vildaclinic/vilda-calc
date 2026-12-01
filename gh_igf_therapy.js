@@ -1954,6 +1954,16 @@
   // podawanej, z mg/kg (także starszy), odtwarza to mg/kg. Wyczyszczenie pola dawki podawanej cofa wpis lekarza.
   // Rejestr: docs/clinical/ALGORITHMS.md, P-GH-DAWKA-DOMYSLNA.
   let doctorPerKgDose = null;
+  // P-GH-INCRELEX-MASA (2026-12-01): igfGivenEntry — wpis lekarza dla Increlexu w mg na podanie (pole na podanie
+  // albo mg/kg na podanie × masa przy wpisie, po zaokrągleniu do kroku, przed limitem; odtworzona dawka podawana).
+  // Limit 0,12 mg/kg na podanie (igfDailyFromGivenDose, dawkaNaPodanie) liczy się z niego przy każdej masie. Dotąd po
+  // zmianie masy (givenDoseRounding zerowane) limit liczył się z pola, do którego karta sama wpisuje wynik limitu:
+  // masa wpisywana cyfra po cyfrze (np. 4, potem 40) zostawiała 0,4 mg na podanie zamiast wpisu. Wpis zostaje, limit
+  // obowiązuje przy bieżącej masie (P-GH-INCRELEX-PODANIE). igfGivenEntryFromKg: wpis z pola mg/kg na podanie —
+  // komunikat limitu po zmianie masy mówi wtedy o najbliższym kroku, jak dotąd, a nie „Wpisano X mg”.
+  // Rejestr: docs/clinical/ALGORITHMS.md, P-GH-INCRELEX-MASA.
+  let igfGivenEntry = null;
+  let igfGivenEntryFromKg = false;
   // P-GH-DAWKA-DOMYSLNA (2026-12-01, program kursu): proposalProg, proposalDrug — program i lek, dla których
   // applyDefaults() policzyło propozycję. Monitor ustawia program pola na program kursu bez zdarzenia
   // (gh_therapy_monitor.js); dotąd karta pokazywała propozycję i notkę poprzedniego programu, a punkt z karty
@@ -1998,7 +2008,8 @@
       igfLoweredDose = null;
       return (Math.round((perDayMg / 2) * 10) / 10) * 2;
     }
-    const typed = (givenDoseAnchor() === 'podawana' && givenDoseRounding && givenDoseRounding.waga === weight)
+    const typed = (givenDoseAnchor() === 'podawana' && igfGivenEntry > 0) ? igfGivenEntry
+      : (givenDoseAnchor() === 'podawana' && givenDoseRounding && givenDoseRounding.waga === weight)
       ? (givenDoseRounding.pole === 'kg' ? givenDoseRounding.wartosc * weight
         : givenDoseRounding.pole === 'podawana' ? givenDoseRounding.wartosc : null)
       : null;
@@ -2038,11 +2049,15 @@
         if (!editingPerDay) givenInput.value = String(perDose.mg);
         setGivenDoseAnchor('podawana');
         givenDoseRounding = { pole: 'kg', wartosc: perDoseKg, waga: weight };
+        igfGivenEntry = perDose.zaokraglone > 0 ? perDose.zaokraglone : perDoseKg * weight;
+        igfGivenEntryFromKg = true;
         return;
       }
     }
     setGivenDoseAnchor('kg');
     givenDoseRounding = null;
+    igfGivenEntry = null;
+    igfGivenEntryFromKg = false;
     doctorPerKgDose = (perDoseKg != null && perDoseKg > 0) ? perDoseKg * 2 : null;
   }
   // Czy dawka IGF-1 jest poza zakresem programu; dla Increlex granice zaokrąglone do kroku wstrzyknięcia.
@@ -2167,6 +2182,8 @@
     // Wyczyszczenie pola dawki podawanej cofa wpis lekarza (wraca propozycja programu).
     if (hasGiven) setGivenDoseAnchor('podawana');
     else { setGivenDoseAnchor('kg'); doctorPerKgDose = null; }
+    igfGivenEntry = (hasGiven && perDose) ? given : null;
+    igfGivenEntryFromKg = false;
     givenDoseRounding = (hasGiven && !(ev && ev.isTrusted === false)) ? { pole: 'podawana', wartosc: given, waga: weight } : null;
     if (!editingPerKg) {
       // Po wyczyszczeniu dawki podawanej: dawka programu (placeholder), gdy policzono ją dla tego programu i leku.
@@ -2192,6 +2209,8 @@
     penNoteKeptKey = '';
     igfLoweredDose = null;
     doctorPerKgDose = null;
+    igfGivenEntry = null;
+    igfGivenEntryFromKg = false;
     setGivenDoseAnchor('kg');
     showPerDoseKgField(perDose, defaultDailyMgPerKg);
     if (isDailySomatotropinDrug(drug) || ((weekly || perDose) && mod && mod.preparat(drug))) {
@@ -2301,7 +2320,9 @@
     if (roundNote) { roundNote.textContent = roundText; roundNote.hidden = !roundText; }
     if (!penNote) return;
     const msg = igfLoweredDose
-      ? mod.komunikatObnizenia(drug, igfLoweredDose, weight, givenDoseRounding)
+      ? mod.komunikatObnizenia(drug, igfLoweredDose, weight, givenDoseRounding
+        || (igfGivenEntry > 0 && !igfGivenEntryFromKg && givenDoseAnchor() === 'podawana'
+          ? { pole: 'podawana', wartosc: igfGivenEntry } : null))
       : mod.komunikat(drug, amount, { pozostaw: penNoteKeptKey === penNoteKey(drug, amount) });
     if (msg) {
       const html = penNotePanelHtml(msg);
@@ -3374,7 +3395,10 @@ function recalc(){
       drug: getValue('therDrug'),
       // P-GH-DAWKA-DOMYSLNA: dawka podawana tylko po wpisie lekarza; w trybie "kg" tylko mg/kg wpisane przez lekarza.
       dailyDose: (givenDoseAnchor() === 'podawana' || !hasGivenDoseRules(getValue('therDrug'))) ? getValue('therDailyDose') : (doctorPerKgDose != null ? String(doctorPerKgDose) : ''),
-      dailyDoseAbs: (givenDoseAnchor() === 'podawana') ? getValue('therDailyDoseAbs') : '',
+      // P-GH-INCRELEX-MASA: dawka podawana Increlexu = wpis lekarza (nie wynik limitu przy bieżącej masie).
+      dailyDoseAbs: (givenDoseAnchor() === 'podawana')
+        ? ((igfGivenEntry > 0 && isPerDoseDrug(getValue('therDrug'))) ? String(igfGivenEntry) : getValue('therDailyDoseAbs'))
+        : '',
       customDays: getValue('therCustomDays'),
       manualControlDate: getValue('manualControlDate')
     };
@@ -3546,6 +3570,10 @@ function recalc(){
     setGivenDoseAnchor(String(saved.dailyDoseAbs || '') !== '' ? 'podawana' : 'kg');
     // P-GH-DAWKA-DOMYSLNA: zapis bez dawki podawanej, z mg/kg (także starszy), odtwarza to mg/kg.
     doctorPerKgDose = (String(saved.dailyDoseAbs || '') === '' && num(saved.dailyDose) > 0) ? num(saved.dailyDose) : null;
+    // P-GH-INCRELEX-MASA: odtworzona dawka podawana Increlexu jest wpisem lekarza.
+    igfGivenEntry = (String(saved.dailyDoseAbs || '') !== '' && isPerDoseDrug(drugSel.value) && num(saved.dailyDoseAbs) > 0)
+      ? num(saved.dailyDoseAbs) : null;
+    igfGivenEntryFromKg = false;
     if (String(saved.customDays || '') !== '') {
       customDaysInp.value = String(saved.customDays);
     }
