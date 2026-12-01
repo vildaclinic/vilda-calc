@@ -365,7 +365,7 @@ describe('strażnik źródeł — interfejs (G7, G4, G27)', () => {
     const call = (node, name, args) => node?.type === 'CallExpression' && node.callee?.name === name
       && node.arguments.length === args.length && node.arguments.every((arg, index) =>
         typeof args[index] === 'boolean' ? arg.value === args[index] : arg.name === args[index]);
-    const receiver = nodes(ast, node => node.type === 'FunctionDeclaration' && node.id?.name === 'N');
+    const receiver = nodes(ast, node => node.type === 'FunctionDeclaration' && node.id?.name === '_consumeGhJump');
     expect(receiver).toHaveLength(1);
     const publishers = nodes(receiver[0], node => node.type === 'VariableDeclarator'
       && node.id?.name === 'publish' && node.init?.type === 'FunctionExpression');
@@ -390,12 +390,15 @@ describe('strażnik źródeł — interfejs (G7, G4, G27)', () => {
       && node.id?.name === 'recordPatientId');
     expect(recordIds).toHaveLength(1);
     expect(recordIds[0].init).toMatchObject({ type: 'LogicalExpression', operator: '&&',
-      left: { type: 'Identifier', name: 'i' } });
-    expect(member(recordIds[0].init.right, 'i', 'patientId')).toBe(true);
+      left: { type: 'Identifier', name: 'record' } });
+    expect(member(recordIds[0].init.right, 'record', 'patientId')).toBe(true);
     const before = publish.body.body[0], after = publish.body.body.at(-1);
     for (const guard of [before, after]) {
       expect(guard.type).toBe('IfStatement');
-      expect(guard.consequent.type).toBe('ThrowStatement');
+      // Czytelny monitor: `if (…) { throw … }` — blok z jedną instrukcją jest tym samym co samo `throw`.
+      const consequent = guard.consequent.type === 'BlockStatement' && guard.consequent.body.length === 1
+        ? guard.consequent.body[0] : guard.consequent;
+      expect(consequent.type).toBe('ThrowStatement');
       expect(nodes(guard.test, node => call(node, 'ghJumpCurrent', ['claim', true]))).toHaveLength(1);
       expect(nodes(guard.test, node => call(node, 'ghJumpPublisherCurrent', ['publisher']))).toHaveLength(1);
     }
@@ -416,7 +419,7 @@ describe('strażnik źródeł — interfejs (G7, G4, G27)', () => {
       && node.arguments[0]?.value === 'vildaCurrentPatientId')).toHaveLength(0);
 
     // Execute the production event expression and the actual canonical callback
-    // inside custom-fixes S. The full production N authority/cancellation paths
+    // inside custom-fixes S. The full production _consumeGhJump authority/cancellation paths
     // are exercised separately by gh-obesity-owned-import.test.mjs.
     const callbacks = nodes(parse(custom, { ecmaVersion: 'latest', range: true }), (node, ancestors) =>
       node.type === 'CallExpression' && member(node.callee, 'document', 'addEventListener')
@@ -438,7 +441,7 @@ describe('strażnik źródeł — interfejs (G7, G4, G27)', () => {
     const obesity = nodes(ast, node => node.type === 'FunctionDeclaration' && node.id?.name === 'ghJumpObesity');
     const choice = nodes(ast, node => node.type === 'FunctionDeclaration' && node.id?.name === 'ghJumpAsksLoadChoice');
     expect(obesity).toHaveLength(1); expect(choice).toHaveLength(1);
-    const build = new Function('window', 'a', 'i', 'n', 'operationDetail', 'recordPatientId',
+    const build = new Function('window', 'snapshot', 'record', 'intent', 'operationDetail', 'recordPatientId',
       slice(source, obesity[0]) + '\n' + slice(source, choice[0]) + '\nreturn (' + slice(source, event) + ');');
     const published = build(window, { savedAtISO: '2026-11-03T10:00:00Z', payload: { name: 'Pacjent fikcyjny G27' } },
       { snapshotCount: 1 }, { patientId: patient, ghPointId: 'fikcyjny-punkt-GH' },

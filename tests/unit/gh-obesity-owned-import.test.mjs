@@ -39,7 +39,7 @@ function visit(node) {
   if (node.type === 'VariableDeclarator' && ['ghJumpPendingClaim', 'ghJumpAttemptLease', 'ghJumpIntentSerial'].includes(node.id?.name)) {
     receiverVariables.push('var ' + source.slice(node.start, node.end) + ';');
   }
-  if (node.type === 'FunctionDeclaration' && (node.id?.name.startsWith('ghJump') || node.id?.name === 'N')) {
+  if (node.type === 'FunctionDeclaration' && (node.id?.name.startsWith('ghJump') || node.id?.name === '_consumeGhJump')) {
     declarations.push(source.slice(node.start, node.end));
     return;
   }
@@ -49,12 +49,12 @@ function visit(node) {
   }
 }
 visit(ast);
-if (declarations.filter(value => /^async function N\(/.test(value)).length !== 1) {
+if (declarations.filter(value => /^async function _consumeGhJump\(/.test(value)).length !== 1) {
   throw Error('Expected exactly one production GH navigation receiver');
 }
 if (receiverVariables.length !== 3) throw Error('Expected the original three receiver variables');
 const receiverCode = [...receiverVariables, ...declarations].join('\n')
-  + '\nthis.receiver={run:N,current:()=>ghJumpAttemptLease||ghJumpPendingClaim};';
+  + '\nthis.receiver={run:_consumeGhJump,current:()=>ghJumpAttemptLease||ghJumpPendingClaim};';
 const SOURCE_PID = 'fictional source / żółw';
 const TARGET_PID = 'fictional target / Ć';
 const RAW = 'fictional opaque encrypted lease';
@@ -175,7 +175,7 @@ function fixture({ samePatient = false, legacy = false, framed = false, queueImp
   window.VildaDataImportExport = data;
   window.VildaPanelPacjent = panel;
   const sandbox = { window, document, Date, setTimeout, clearTimeout, console, CustomEvent: BrowserCustomEvent,
-    a: vi.fn(), pe: value => { log.push(['legacy']); legacyCalls.push(value); } };
+    a: vi.fn(), _scrollToGhPoint: value => { log.push(['legacy']); legacyCalls.push(value); } };
   const context = vm.createContext(sandbox);
   vm.runInContext(initSource, context, { filename: 'actual-vilda-init.js' });
   const originalInit = window.VildaInit;

@@ -53,7 +53,7 @@ describe('Ręczne kopie reguły siatki zniknęły z konsumentów rdzenia', () =>
     // W module podstawowym zostaje tylko wybór siatki DO RYSOWANIA (krzywe LMS OLAF/WHO), nie do SDS.
     expect(zrodlo('growth-basic-module.js')).not.toContain('calcPercentileStatsPal(hv,a,ay,"HT")');
     expect(zrodlo('growth-basic-module.js')).toContain('const st=window.calcPercentileStats(hv,a,ay,"HT")');
-    expect(zrodlo('gh_therapy_monitor.js')).not.toMatch(/h==="PALCZEWSKA"\|\|h==="OLAF"&&c</);
+    expect(zrodlo('gh_therapy_monitor.js')).not.toMatch(/=== ?['"]PALCZEWSKA['"] ?\|\|/);
     expect(zrodlo('vilda_epicrisis_ui.js')).toContain('ne!=="HT"&&D&&typeof s.calcPercentileStatsPal');
     expect(zrodlo('vilda_summary_cards.js')).not.toContain('_=calcPercentileStatsPal(t,o,n,"HT")');
     // P-WIEK-POMIARU-3 (decyzja właściciela 2026-10-14): masa na Palczewskiej także poniżej 3 lat przy OLAF
@@ -63,7 +63,7 @@ describe('Ręczne kopie reguły siatki zniknęły z konsumentów rdzenia', () =>
   });
 
   it('mpSDS wszędzie z rdzenia — koniec „zawsze OLAF/WHO" przy wybranej Palczewskiej', () => {
-    expect(zrodlo('gh_therapy_monitor.js')).toContain('const m=typeof vildaMpSdsStats=="function"?vildaMpSdsStats(b,t,null):calcPercentileStats(b,t,18,"HT")');
+    expect(zrodlo('gh_therapy_monitor.js').replace(/\s+/g, ' ')).toContain("const targetStats = typeof vildaMpSdsStats === 'function' ? vildaMpSdsStats(targetHeight, sex, null) : calcPercentileStats(targetHeight, sex, 18, 'HT');");
     expect(zrodlo('vilda_epicrisis_ui.js')).toContain('g=typeof s.vildaMpSdsStats=="function"?s.vildaMpSdsStats(m,n,u):typeof s.calcPercentileStats=="function"?s.calcPercentileStats(m,n,18,"HT"):null');
     expect(zrodlo('vilda_summary_cards.js')).toContain('N=typeof vildaMpSdsStats=="function"?vildaMpSdsStats(C.targetHeight,o,null):typeof calcPercentileStats=="function"?calcPercentileStats(C.targetHeight,o,18,"HT"):null');
     expect(zrodlo('vilda_summary_cards.js')).not.toContain('bmiSource==="PALCZEWSKA";let N=null');
@@ -172,10 +172,10 @@ describe('Jeden zapis SDS wzrostu: „hSDS −1,23"', () => {
 
   it('monitor GH i alert karty: dwa miejsca, znak, przecinek', () => {
     const gh = zrodlo('gh_therapy_monitor.js');
-    expect(gh).toContain('i.hSDS_abs!=null&&isFinite(i.hSDS_abs)?Sd(i.hSDS_abs):"\\u2014"');
-    expect(gh).not.toContain('i.hSDS_abs.toFixed(2)');
-    const i = gh.indexOf('function Sd(e)');
-    const Sd = new Function('window', `${wytnij(gh, i)}return Sd;`)({});
+    expect(gh).toContain("m.hSDS_abs != null && isFinite(m.hSDS_abs) ? fmtSdsValue(m.hSDS_abs) : '\\u2014'");
+    expect(gh).not.toContain('hSDS_abs.toFixed(2)');
+    const i = gh.indexOf('function fmtSdsValue(e)');
+    const Sd = new Function('window', `${wytnij(gh, i)}return fmtSdsValue;`)({});
     expect(Sd(-1.234)).toBe('−1,23');
     expect(Sd(0.004)).toBe('0,00');
     expect(Sd(null)).toBe('—');
