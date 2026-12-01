@@ -4506,3 +4506,16 @@ SHA bez zmian) stosują tę samą jedną zmianę do wyroczni w samym teście (`Z
 `tests/unit/gh-punkty-monitor-tryby.test.mjs`, ta sama zamiana w `tests/e2e/gh-punkty-monitor-api.spec.mjs`). Nowe testy:
 `tests/unit/gh-edycja-karta.test.mjs` (atrapa monitora) i `tests/e2e/gh-edycja-karta.spec.mjs` (DocPro w powłoce).
 Reguły, przypadki i granice: `docs/clinical/ALGORITHMS.md`, P-GH-EDYCJA-KARTA.
+
+### Kalkulator GH — wpis Increlexu przy zmianie masy (P-GH-INCRELEX-MASA)
+
+Zmiana jest wprowadzona bezpośrednio w publikowanym `gh_igf_therapy.js`, kotwicami występującymi dokładnie raz, bez
+ponownej minifikacji (2026-12-01). Nowa zmienna `Gdiw` (wpis lekarza dla Increlexu w mg na podanie) stoi obok `Gdq`
+(komentarz `P-GH-INCRELEX-MASA` przy deklaracji). Ustawiają ją `Gdinabs` (pole na podanie, tylko preparat „na podanie”),
+`Gdintw` (mg/kg na podanie × masa, `zaokraglone` z `dawkaNaPodanie`) i `restoreState` (`kt`); zerują `Gdpe`, puste pole
+dawki i `Gdintw` bez masy. `Gdinc` w trybie „podawana” liczy limit z `Gdiw`; `captureState` (`ft`) zapisuje `Gdiw` jako
+`dailyDoseAbs` Increlexu; wywołanie `komunikatObnizenia` dostaje `{pole:"podawana",wartosc:Gdiw}`, gdy `Gdq` jest puste.
+
+Testy: `tests/unit/gh-increlex-masa.test.mjs` (atrapa karty z prawdziwymi plikami, wspólna z `gh-dawka-domyslna` —
+`tests/support/gh-karta-atrapa.mjs`) i `tests/e2e/gh-increlex-masa.spec.mjs` (DocPro, F5). Reguły, przypadki i granice:
+`docs/clinical/ALGORITHMS.md`, P-GH-INCRELEX-MASA.
