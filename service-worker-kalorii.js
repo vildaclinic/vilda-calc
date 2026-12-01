@@ -3305,6 +3305,7 @@ const CORE_SHELL_URLS = [
   '/gh_igf_therapy.js?v=33',
   '/gh_igf_therapy.js?v=34',
   '/gh_igf_therapy.js?v=35',
+  '/gh_igf_therapy.js?v=36',
   '/vilda_gh_opakowania_dane.js?v=1',
   '/vilda_gh_opakowania.js?v=1',
   '/vilda_gh_dawka_dane.js?v=1',
