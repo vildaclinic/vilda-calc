@@ -541,15 +541,15 @@ describe('P-GH-WZNOWIENIE, część 2 — odcinki leków per kurs (GW9, gh_thera
   });
 });
 
-describe('P-GH-WZNOWIENIE, część 2 — wizyta kontrolna Terminarza z ostatniego punktu wg wieku (GW8, gh_igf_therapy.js Qe)', () => {
-  // Funkcje Qe i ghOstatniPunktWgWieku wycięte z PRAWDZIWEGO gh_igf_therapy.js.
+describe('P-GH-WZNOWIENIE, część 2 — wizyta kontrolna Terminarza z ostatniego punktu wg wieku (GW8, gh_igf_therapy.js _tzLatestPoint)', () => {
+  // Funkcje _tzLatestPoint i ghOstatniPunktWgWieku wycięte z PRAWDZIWEGO gh_igf_therapy.js.
   const qe = (okno) => {
     const src = zrodlo('gh_igf_therapy.js');
     const od = src.indexOf('function ghOstatniPunktWgWieku(');
-    const doK = src.indexOf('function et(', od);
+    const doK = src.indexOf('function _tzPointMatchesCard(', od);
     expect(od).toBeGreaterThan(-1);
     expect(doK).toBeGreaterThan(od);
-    return new Function('window', `${src.slice(od, doK)}\nreturn Qe;`)(okno);
+    return new Function('window', `${src.slice(od, doK)}\nreturn _tzLatestPoint;`)(okno);
   };
   const oknoKursow = (punkty) => {
     const w = { ghTherapyPoints: punkty };

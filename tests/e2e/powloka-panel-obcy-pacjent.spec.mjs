@@ -104,7 +104,7 @@ const zalozPacjentow = (start, wariant) => start.evaluate(async ({ x, y }) => {
   return { x: a.patientId, y: b.patientId };
 }, { x: X_PAY, y: yPay(wariant) });
 
-/* Wizyta Y w Terminarzu z przyciskiem „↗ Trend dawki / punkt GH” (pola jak ot() w gh_igf_therapy.js). */
+/* Wizyta Y w Terminarzu z przyciskiem „↗ Trend dawki / punkt GH” (pola jak _tzSaveVisit() w gh_igf_therapy.js). */
 const zalozWizyteY = (start, idY) => start.evaluate(async (pid) => {
   const d = new Date();
   const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
