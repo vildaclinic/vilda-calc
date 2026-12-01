@@ -4432,3 +4432,21 @@ Testy: `tests/e2e/klirens-podglad-pacjent.spec.mjs` (strony samodzielne,
 `tests/unit/native-save-owned-carry.test.mjs` (przyjęte wczytanie i sesja główna),
 `tests/unit/main-session-clinical-fields-restore.test.mjs` (świeże wczytanie).
 Reguły, przypadki i granice: `docs/clinical/ALGORITHMS.md`, P-KLIRENS-WCZYTANIE.
+
+
+### Klirens — F5 po wczytaniu z nowym pomiarem (P-KLIRENS-F5)
+
+Zmiana jest wprowadzona bezpośrednio w publikowanym `vilda_data_import_export.js`,
+dwiema kotwicami występującymi dokładnie raz, bez ponownej minifikacji.
+
+- Przed `Bk0` dodana jest funkcja `Bkf5_pusty(adapter, id)`: dla `weight` i `height`
+  wpisuje `""` do korzenia stanu wspólnego (`updateShared`, `force`) i do kopii
+  `byId`, gdy ma ten klucz — te same klucze i postać co `publishNewVisitFields`
+  w `custom-fixes.js`. Dla innych identyfikatorów nic nie robi.
+- W `applyLoadedDataImmediately`, w czyszczeniu pól nowego pomiaru
+  (`Bk0(T,e)&&R(T,"")`), po wyczyszczeniu pola wołane jest
+  `Bkf5_pusty(I,T)` (`I` — dotychczasowy dostęp do adaptera trwałości).
+
+Testy: `tests/e2e/klirens-f5-nowy-pomiar.spec.mjs`,
+`tests/e2e/klirens-podglad-pacjent.spec.mjs`.
+Reguły, przypadki i granice: `docs/clinical/ALGORITHMS.md`, P-KLIRENS-F5.
