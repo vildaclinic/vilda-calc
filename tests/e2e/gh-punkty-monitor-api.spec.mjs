@@ -8,10 +8,25 @@ import { expect, test } from '../support/test-czas.mjs';
 // wywołań API pokazuje delegację) i monitor sprzed API (gh_therapy_monitor.js 52 z tests/fixtures, podstawiony przez
 // route). Lista w oknie i w pamięci modułu, komunikat odmowy i wiersze tabeli muszą wyjść takie same. Trzeci kontekst:
 // zablokowany vilda_gh_punkty.js — każda czynność kończy się odmową, a lista i tabela zostają bez zmian.
+// Od P-GH-EDYCJA-KARTA (2026-12-01) wzorzec sprzed API dostaje jedną zamierzoną zmianę O() — opis przy MONITOR_PRZED_API.
 // Dane wyłącznie FIKCYJNE; własne konto sejfu w efemerycznym profilu.
 test.use({ serviceWorkers: 'block' });
 
-const MONITOR_PRZED_API = fs.readFileSync(new URL('../fixtures/gh-monitor-przed-api.js.txt', import.meta.url), 'utf8');
+// Zamierzona różnica wobec monitora sprzed API (P-GH-EDYCJA-KARTA, 2026-12-01): otwarcie edycji punktu (O()) wpisuje
+// do karty terapii tylko program punktu (#therProg, zapis edycji bierze go stąd — P-GH-PROGRAM-EDYCJA). Dawny monitor
+// wpisywał też lek, dawkę na kg i dawkę podawaną punktu (kotwica „podawana”), więc nowy punkt z karty po edycji (krok 3)
+// dostawał dawkę edytowanego P2 (0,8 mg/d) zamiast propozycji karty (0,7 mg/d przy 29 kg). Wzorzec dostaje tę samą
+// jedną zmianę co gh_therapy_monitor.js (kotwica dokładnie raz); plik fikstury i jego treść zostają bez zmian.
+const MONITOR_PRZED_API_FIKSTURA = fs.readFileSync(new URL('../fixtures/gh-monitor-przed-api.js.txt', import.meta.url), 'utf8');
+const O_PROGRAM_KARTY = 'y&&n.program&&(y.value=n.program,y.disabled=!0);';
+const O_LEK_I_DAWKA_KARTY = 'const g=document.getElementById("therDrug");g&&n.drug&&(g.value=n.drug);'
+  + 'const v=document.getElementById("therDailyDose");v&&(v.value=n.dose!=null?n.dose:"");const h=document.getElementById("therDailyDoseAbs");'
+  + 'if(h){const u=Gma(n);u!==""&&(h.value=u,h.dataset&&(h.dataset.vildaDawka="podawana"))}';
+const O_STARE = O_PROGRAM_KARTY + O_LEK_I_DAWKA_KARTY;
+if (MONITOR_PRZED_API_FIKSTURA.split(O_STARE).length !== 2) {
+  throw new Error('P-GH-EDYCJA-KARTA: zapis leku i dawki punktu do karty w O() musi wystąpić we wzorcu sprzed API dokładnie raz');
+}
+const MONITOR_PRZED_API = MONITOR_PRZED_API_FIKSTURA.replace(O_STARE, `${O_PROGRAM_KARTY}/* P-GH-EDYCJA-KARTA */`);
 const ODSWIEZ = 'Nie zapisano: aplikacja nie wczytała się w całości. Odśwież stronę i spróbuj ponownie.';
 
 const HASLO = 'E2e#GhPunktyMonitorApi!26';
@@ -180,6 +195,9 @@ test('ten sam ciąg czynności lekarza daje ten sam wynik na dzisiejszym monitor
       return (await fetch(s.src)).text();
     });
     expect(tekstMonitora.includes('Gpn()'), wariant).toBe(wariant === 'teraz');
+    // Oba monitory: O() wpisuje do karty program punktu, a nie lek ani dawkę (P-GH-EDYCJA-KARTA).
+    expect.soft(tekstMonitora.includes(O_PROGRAM_KARTY), `${wariant}: O() wpisuje program punktu`).toBe(true);
+    expect.soft(tekstMonitora.includes(O_LEK_I_DAWKA_KARTY), `${wariant}: O() nie wpisuje leku ani dawki punktu`).toBe(false);
     wyniki[wariant] = await czynnosciLekarza(page, wariant === 'teraz' ? DRUGIE_WLACZENIE_KURSU : DRUGIE_WLACZENIE);
     expect(bledy, `pageerror (${wariant})`).toEqual([]);
     await kontekst.close();
@@ -194,6 +212,9 @@ test('ten sam ciąg czynności lekarza daje ten sam wynik na dzisiejszym monitor
   expect(z.map((k) => JSON.parse(k.stan.modul).length)).toEqual([3, 3, 4, 4, 3]);
   expect(z[3].stan.komunikat).toBe(DRUGIE_WLACZENIE_KURSU);
   expect(JSON.parse(z[1].stan.modul)[1]).toMatchObject({ id: P2.id, weight: 27.6, height: 126 });
+  // P-GH-EDYCJA-KARTA: punkt z karty po edycji P2 ma lek i dawkę karty (propozycja 0,7 mg/d przy 29 kg), a nie P2 (0,8).
+  const zKarty = JSON.parse(z[2].stan.modul).find((p) => p.ageYears === 9);
+  expect(zKarty).toMatchObject({ type: 'continue', drug: 'Omnitrope 10 mg', weight: 29, program: 'SNP', doseAbs: expect.closeTo(0.7, 6) });
 
   // Każda ścieżka zaczyna od bramki uszkodzonych wpisów (P-GH-PUNKTY-USZKODZONE). Id nowego punktu (wsteczny, karta)
   // z noweId() (P-GH-NOWE-ID-MONITOR). P-GH-WZNOWIENIE, część 2: otwarcie formularza wstecznego bierze rodzaje

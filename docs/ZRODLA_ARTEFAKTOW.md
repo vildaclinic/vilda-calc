@@ -4494,6 +4494,20 @@ i granice: `docs/clinical/ALGORITHMS.md`, P-GH-DAWKA-DOMYSLNA.
 Testy: `tests/e2e/gabinet-wiek-kostny-tempo.spec.mjs`.
 Reguły, przypadki i granice: `docs/clinical/ALGORITHMS.md`, P-TEMPO-WIEK-KOSTNY.
 
+### Monitor GH — edycja punktu nie zapisuje leku ani dawki do karty terapii (P-GH-EDYCJA-KARTA)
+
+Zmiana jest wprowadzona bezpośrednio w publikowanym `gh_therapy_monitor.js`, jedną kotwicą występującą dokładnie raz,
+bez ponownej minifikacji (2026-12-01). W `O()` (otwarcie edycji punktu) po zapisie programu punktu do `#therProg`
+i jego zablokowaniu usunięty jest blok, który wpisywał do karty `#therDrug`, `#therDailyDose` i `#therDailyDoseAbs`
+(`Gma(punkt)`) z kotwicą `data-vilda-dawka="podawana"`; w jego miejscu komentarz `P-GH-EDYCJA-KARTA`. `Gma` zostaje
+(pole dawki formularza edycji).
+
+Testy porównujące z zamrożonym monitorem sprzed API punktów (`tests/fixtures/gh-monitor-przed-api.js.txt`, plik i jego
+SHA bez zmian) stosują tę samą jedną zmianę do wyroczni w samym teście (`ZMIANY_WYROCZNI` w
+`tests/unit/gh-punkty-monitor-tryby.test.mjs`, ta sama zamiana w `tests/e2e/gh-punkty-monitor-api.spec.mjs`). Nowe testy:
+`tests/unit/gh-edycja-karta.test.mjs` (atrapa monitora) i `tests/e2e/gh-edycja-karta.spec.mjs` (DocPro w powłoce).
+Reguły, przypadki i granice: `docs/clinical/ALGORITHMS.md`, P-GH-EDYCJA-KARTA.
+
 ## `gh_igf_therapy.js` — czytelne źródło zamiast artefaktu (P-GH-DO-KARTY, etap 2, krok 2; 2026-12-01)
 
 Decyzja właściciela z 2026-12-01 (D5 c: „czytelny wprost”): kalkulator GH/IGF-1 jest publikowany jako czytelny plik,
