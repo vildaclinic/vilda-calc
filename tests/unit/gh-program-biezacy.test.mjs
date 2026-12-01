@@ -42,9 +42,9 @@ function oknoKursow() {
 function regulaMonitora(okno) {
   const kod = [
     fragment(MONITOR, 'gh_therapy_monitor.js', 'function ghKursyMonitora(lista) {', '/** Wiek punktu jako'),
-    fragment(MONITOR, 'gh_therapy_monitor.js', 'function ghRodzajPunktu(pk) {', '/** Wiersz „Program terapeutyczny'),
+    fragment(MONITOR, 'gh_therapy_monitor.js', 'function ghRodzajPunktu(point) {', '/** Wiersz „Program terapeutyczny'),
   ].join('\n');
-  const f = new Function('window', 'p', `${kod}\nreturn { ghKursyMonitora, ghBiezacy, ghProgramBiezacy, ghPunktyBiezacegoKursu };`)(
+  const f = new Function('window', 'logGhMonitorWarn', `${kod}\nreturn { ghKursyMonitora, ghBiezacy, ghProgramBiezacy, ghPunktyBiezacegoKursu };`)(
     okno, (komunikat, blad) => { throw blad || new Error(komunikat); });
   return (lista) => {
     const punkty = f.ghPunktyBiezacegoKursu(f.ghKursyMonitora(lista), lista);
@@ -149,8 +149,8 @@ describe('P-GH-PROGRAM-BIEZACY — jedna reguła programu bieżącego: monitor D
 
 // Monitor z drzewa roboczego bez wywołań programu bieżącego (wiersz, #therProg, lista preparatów) — „jak dotąd” dla
 // porównań: reszta kodu identyczna, czytelne funkcje tylko niewołane.
-const WYWOLANIA = ['/* P-GH-PROGRAM-BIEZACY */o=ghProgramWiersza(Gwk,o);', '/* P-GH-PROGRAM-BIEZACY */l=ghProgramPola(Gwk,l),',
-  ',ghPreparatyKarty(o,l,Gwk)'];
+const WYWOLANIA = ['/* P-GH-PROGRAM-BIEZACY */\n      programName = ghProgramWiersza(courses, programName);',
+  '/* P-GH-PROGRAM-BIEZACY */\n          programName = ghProgramPola(courses, programName);', 'ghPreparatyKarty(progEl, programName, courses);'];
 const MONITOR_DOTAD = WYWOLANIA.reduce((t, w) => {
   expect(t.split(w).length - 1, w).toBe(1);
   return t.replace(w, '');
@@ -166,9 +166,9 @@ const dotad = (punkty, opcje = {}) => atrapa(punkty, { ...opcje, zrodla: { 'gh_t
 // Pole przy edycji sprzed P-GH-PROGRAM-EDYCJA (audyt 77cb60dc): ghProgramPola przy edycji — dawne wyrażenie (program
 // Włączenia kursu edytowanego punktu); reszta kodu identyczna (pozostałe wpięcia P-GH-PROGRAM-EDYCJA nie biorą udziału w tych
 // testach — pełny wariant „przed”: tests/unit/gh-program-edycja.test.mjs).
-const POLE_EDYCJI = 'x != null ? ghProgramEdycji(Gwk, dotad) :';
+const POLE_EDYCJI = 'currentEditingId != null ? ghProgramEdycji(courses, dotad) :';
 expect(MONITOR.split(POLE_EDYCJI).length - 1, POLE_EDYCJI).toBe(1);
-const MONITOR_PRZED_EDYCJA = MONITOR.replace(POLE_EDYCJI, 'x != null ? dotad :');
+const MONITOR_PRZED_EDYCJA = MONITOR.replace(POLE_EDYCJI, 'currentEditingId != null ? dotad :');
 const przedEdycja = (punkty, opcje = {}) => atrapa(punkty, { ...opcje, zrodla: { 'gh_therapy_monitor.js': MONITOR_PRZED_EDYCJA } });
 const wierszProgramu = (a) => {
   const tr = a.pole('ghTherapyTbody').querySelectorAll('tr').find((x) => x.classList.contains('gh-program-row'));

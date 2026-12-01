@@ -58,13 +58,13 @@ describe('Segmenty wg preparatu — jedna implementacja, pełna nazwa, tempo z o
   });
 
   it('monitor GH nie ma już własnej kopii segmentów ani własnego wzoru tempa', () => {
-    const src = zrodlo('gh_therapy_monitor.js');
-    expect(src, 'segmenty delegowane').toContain('x.ghSegmentByDrug(e,{hsdsById:t})');
-    expect(src, 'tempo między wizytami z odcinek()').toContain('window.VildaTempoWzrastania.odcinek({ageMonths:g,height:v},{ageMonths:c,height:w})');
-    expect(src, 'stary wzór (c-g)/12 zniknął').not.toContain('me=(c-g)/12');
-    expect(src, 'punkt niesie flagę krótkiego odstępu').toContain('gvKrotki:Bk0');
-    expect(src, 'kolumna tempa: 1 miejsce, przecinek, odstęp').toContain('T(i.gv_abs,1)+(i.gvOknoLat!=null?" (z "+Math.round(i.gvOknoLat*12)+" mies."');
-    expect(src, 'nota B.64 przy odmowie w kolorze neutralnym').toContain('i.ponizejProgu===!0?"1":i.ponizejProgu===!1?"0":"brak"');
+    const src = zrodlo('gh_therapy_monitor.js').replace(/\s+/g, ' ');
+    expect(src, 'segmenty delegowane').toContain('segmentsModule.ghSegmentByDrug(points, { hsdsById: hsdsById, })');
+    expect(src, 'tempo między wizytami z odcinek()').toContain('window.VildaTempoWzrastania.odcinek( { ageMonths: prevAgeM, height: prevHeight, }, { ageMonths: ageM, height: hVal, }, )');
+    expect(src, 'stary wzór (c-g)/12 zniknął').not.toMatch(/\(ageM - prevAgeM\) \/ 12/);
+    expect(src, 'punkt niesie flagę krótkiego odstępu').toContain('gvKrotki: gvShortGap,');
+    expect(src, 'kolumna tempa: 1 miejsce, przecinek, odstęp').toContain("fmtNum(m.gv_abs, 1) + (m.gvOknoLat != null ? ' (z ' + Math.round(m.gvOknoLat * 12) + ' mies.'");
+    expect(src, 'nota B.64 przy odmowie w kolorze neutralnym').toContain("assessment.ponizejProgu === true ? '1' : assessment.ponizejProgu === false ? '0' : 'brak'");
   });
 });
 

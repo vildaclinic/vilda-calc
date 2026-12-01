@@ -1,7 +1,7 @@
 # Leczenie hormonem wzrostu / IGF-1 w Karcie pacjenta — plan przeniesienia z DocPro (P-GH-DO-KARTY)
 
 Stan na 2026-12-01: **etap 1 scalony do `audyt` (#1139); etap 2, krok 1 (siatka testów kalkulatora) scalony (#1144);
-krok 2 dla kalkulatora (czytelny `gh_igf_therapy.js`) w szkicu PR, monitor — następny.**
+krok 2: kalkulator (czytelny `gh_igf_therapy.js`) scalony (#1147), monitor (czytelny `gh_therapy_monitor.js`) w szkicu PR.**
 Dokument utrwala analizę, pomiary i proponowane etapy, żeby kolejne PR-y i inne wątki nie odtwarzały ich z rozmowy.
 Decyzje właściciela z 2026-12-01: D1 = B; D9 = propozycja z planu (potwierdzone po przeglądzie etapu 1), odstępstwa
 etapu 1 od makiety przyjęte; D2–D8, D10, D11 i reguła CI siatki — sekcja „Decyzje do podjęcia” (rozstrzygnięcia
@@ -108,7 +108,7 @@ i nie jest objęta etapem 1.
 |---|---|---|---|
 | 0 | Warunki wstępne: scalenie #1120, makieta etapu 1, spis obliczeń bez czytelnego źródła, decyzje właściciela | brak | #1120 scalony 2026-11-30; makieta gotowa; spis obliczeń i lista testów gotowe poza repozytorium; decyzje otwarte |
 | 1 | „Dodaj leczenie” otwiera wybór rodzaju leczenia; rejestr modułów; sekcja GH w „Leczeniu” z dzisiejszym panelem i przejściem do DocPro | brak — bez zmiany zapisu i obliczeń | D1 = B, D9 potwierdzone, odstępstwa od makiety przyjęte (2026-12-01); scalony 2026-12-01 (#1139) — opis wykonania niżej |
-| 2 | Zestaw testów kalkulatora; czytelne źródło obu plików GH; wyjęcie obliczeń do czytelnych modułów (także `gh_therapy_segments.js`) | refaktoryzacja: wyniki bez zmian, wykazane testem różnicowym; bez takiego dowodu zmiana kliniczna (§3) | krok 1 scalony (#1144); D5, D6, D8, D10 i CI rozstrzygnięte 2026-12-01; krok 2: kalkulator w szkicu PR, monitor następny; krok 3 po kroku 2 |
+| 2 | Zestaw testów kalkulatora; czytelne źródło obu plików GH; wyjęcie obliczeń do czytelnych modułów (także `gh_therapy_segments.js`) | refaktoryzacja: wyniki bez zmian, wykazane testem różnicowym; bez takiego dowodu zmiana kliniczna (§3) | krok 1 scalony (#1144); D5, D6, D8, D10 i CI rozstrzygnięte 2026-12-01; krok 2: kalkulator scalony (#1147), monitor w szkicu PR; krok 3 po kroku 2 |
 | 3 | Kalkulator dawki i wydania leku w sekcji GH; wynik zapisany w otwartej wizycie | funkcjonalna: ten sam kod obliczeń, nowe miejsce i zapis w wizycie; makieta | po etapie 2 (D7: najpierw wyjęcie obliczeń); D2, D4, D10 rozstrzygnięte 2026-12-01 |
 | 4a | Wpis w Karcie: pierwsze Włączenie i punkt z pomiaru bieżącej wizyty | funkcjonalna: te same reguły `VildaGhPunkty`; makieta | po etapie 1; D11 = tak, z makietą do akceptacji (2026-12-01) |
 | 4b | Edycja, usuwanie i punkt wsteczny w Karcie | funkcjonalna | po 4a |
@@ -231,7 +231,7 @@ najpierw scalenie #1140, potem tylko krok 1, bez archiwum materiałów):
   `docpro.html`, wzorzec albo pomocnik siatki (`SIATKA_KALKULATORA_GH` w `tests/support/odlamki-e2e.mjs`); inne PR-y
   jej nie uruchamiają.
 
-Wykonanie kroku 2 dla kalkulatora (2026-12-01, szkic PR do `audyt`, gałąź `agent/gh-kalkulator-czytelny`; decyzje
+Wykonanie kroku 2 dla kalkulatora (2026-12-01, #1147 scalony, gałąź `agent/gh-kalkulator-czytelny`; decyzje
 właściciela D5 a–c, D7; po scaleniu #1142, który plików GH nie zmienił):
 
 - `gh_igf_therapy.js` jest czytelnym plikiem wdrażanym wprost: źródło z 2026-07-07 i 15 późniejszych zmian z `audyt`,
@@ -241,7 +241,10 @@ właściciela D5 a–c, D7; po scaleniu #1142, który plików GH nie zmienił):
   „`gh_igf_therapy.js` — czytelne źródło zamiast artefaktu”.
 - Testy, które szukały w pliku zminifikowanego tekstu albo wycinały funkcje po krótkich nazwach, szukają teraz
   odpowiedników w czytelnym pliku (to samo sprawdzenie, inne kotwice).
-- Następny krok: to samo dla `gh_therapy_monitor.js` (źródło z 2026-07-07 i zmiany od 2026-07-08).
+- Monitor (`gh_therapy_monitor.js`, 2026-12-01, gałąź `agent/gh-monitor-czytelny`): czytelny plik złożony w jednym
+  przejściu ze źródła z 2026-07-07 i bieżącego artefaktu (dopasowanie drzew składni, 46 deklaracji dosłownie z lipca),
+  równoważny artefaktowi; złota siatka punktów i testy e2e GH bez zmiany wzorca. Opis:
+  `docs/ZRODLA_ARTEFAKTOW.md`, sekcja „`gh_therapy_monitor.js` — czytelne źródło zamiast artefaktu”.
 
 ### Etap 3 — kalkulator w Karcie
 
