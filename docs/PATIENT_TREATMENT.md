@@ -107,6 +107,46 @@ głównej. Dotychczasowa Karta ma własny edytor rozpoznań ogólnych. Wpisy
 epizodów można w niej odczytać w „Notatkach”. Do edycji epizodu służy nowa
 Karta pacjenta.
 
+### Wybór rodzaju leczenia i sekcja GH (P-GH-DO-KARTY, etap 1)
+
+Plan: `docs/GH_DO_KARTY_PLAN.md`. Decyzja właściciela z 2026-12-01: D1 = wariant B
+(okno z opisami). „Dodaj leczenie” w czytelnym module Karty (`vilda_patient_treatment_ui.js`,
+w Gabinecie i w Karcie w oknie) pyta rejestr modułów leczenia. Wpis rejestru ma
+identyfikator, nazwę, opis zależny od pacjenta, warunek „pacjent ma to leczenie”
+i funkcję otwarcia. Są dwa wpisy: `gh-igf` („Leczenie hormonem wzrostu / IGF-1”)
+i `other` („Inne leczenie” — dotychczasowy formularz bez zmian).
+`VildaPatientTreatment.modules` podaje ich identyfikatory i nazwy tylko do odczytu.
+
+Okno wyboru to `<dialog id="vhomePatientTreatmentChooser">` z nazwą
+„Wybierz rodzaj leczenia”. Po otwarciu fokus jest na pierwszej pozycji, Tab
+i Shift+Tab krążą w oknie, Esc i „Zamknij wybór leczenia” zamykają tylko to okno
+i wracają na „Dodaj leczenie”. Po „Inne leczenie” formularz otwiera się tak, jakby
+wywołał go „Dodaj leczenie”, więc po jego zamknięciu fokus wraca na ten przycisk.
+Na telefonie okno jest wyśrodkowane nad dolnym menu powłoki.
+
+Sekcję GH karmi gospodarz Karty (`vilda_home_patient_native.js`) opcją
+`ghTherapy: { points, panel }`: `ghTherapyPoints` tej samej wizyty, z której rysuje
+się dzisiejszy panel GH, i sam węzeł panelu z bloku „Monitorowanie leczenia”.
+Bez tej opcji GH nie jest dostępny, a „Dodaj leczenie” otwiera od razu formularz.
+`VildaPatientTreatment.describeGh(points)` daje z punktów tylko nazwę terapii,
+stan, program, liczbę punktów i wiek Włączenia — według tych samych reguł co
+nagłówek dzisiejszego panelu (kursy z `VildaTrajectoryAnalysis.ghKursy`). Nie liczy
+dawek i niczego nie zapisuje.
+
+- Pacjent z punktami GH: sekcja jest widoczna od wejścia w „Leczenie”. Pod
+  nagłówkiem sekcji stoi dzisiejszy panel („Przegląd | Trend dawki | Analiza”) bez
+  przerysowania; jego własny nagłówek jest ukryty stylem. Stopka: „Przejdź do
+  DocPro”. Leczenie GH jest też pozycją listy leczeń, wyprowadzoną z punktów,
+  bez zapisu w rejestrze leczeń. Panel otyłości zostaje w „Monitorowaniu leczenia”.
+- Pacjent bez punktów GH: wybór GH otwiera sekcję w stanie początkowym
+  z „Przejdź do DocPro” i „Anuluj”. Stan nie jest zapisywany; „Anuluj” zamyka sekcję
+  i wraca na „Dodaj leczenie”.
+- „Przejdź do DocPro” to zwykły odnośnik `docpro.html`, obsługiwany tak jak pozycja
+  „DocPro” w menu: w powłoce przełącza ramkę, na samodzielnej stronie głównej
+  przekazuje otwartą wizytę albo pokazuje dotychczasowy komunikat.
+
+Klasyczna Karta w `vilda_auth_ui.js` nie zmienia się.
+
 Bieżący formularz z niezapisanymi zmianami, trwającym zapisem lub niepewnym
 wynikiem zapisu korzysta z natywnej ochrony `beforeunload`. Odmowa odświeżenia
 zachowuje ten sam formularz. Zamknięcie, blokada i usunięcie widoku zwalniają
