@@ -93,13 +93,17 @@ describe('P-KREATOR-WSPOLNE — wczytanie adnotacji właściwego pacjenta', () =
     expect(win.chartCreatorData.growth.shared.cur.txt).toBe('Zmiana w formularzu');
   });
 
-  it('podgląd klirensu nie przejmuje adnotacji oglądanego rekordu ani nie zeruje aktywnych', () => {
+  // P-KLIRENS-WCZYTANIE (decyzja właściciela 2026-12-01): na stronie Klirensu rekord z wynikiem
+  // klirensu wczytuje się jak każdy inny — adnotacje należą do wczytanego pacjenta. Podglądem
+  // jest wyłącznie ostatni wynik klirensu.
+  it('wczytanie rekordu z klirensem na stronie Klirensu przejmuje adnotacje wczytanego pacjenta', () => {
     const win = okno({ klirens: true });
-    const aktywne = adnotacje('Aktywny fikcyjny pacjent');
-    win.chartCreatorData = aktywne;
-    for (const cc of [undefined, adnotacje('Tylko podgląd')]) {
-      expect(win.applyLoadedData({ ...pacjent(cc), clcr: { version: 'ckdEpi' } })).toBe(true);
-      expect(win.chartCreatorData).toBe(aktywne);
-    }
+    win.chartCreatorData = adnotacje('Poprzedni fikcyjny pacjent');
+    const dane = { ...pacjent(adnotacje('Wczytany fikcyjny pacjent')), clcr: { version: 'ckdEpi' } };
+    expect(win.applyLoadedData(dane)).toBe(true);
+    expect(win.chartCreatorData).toEqual(dane.chartCreator);
+    expect(win.chartCreatorData).not.toBe(dane.chartCreator);
+    expect(win.applyLoadedData({ ...pacjent(), clcr: { version: 'ckdEpi' } })).toBe(true);
+    expect(win.chartCreatorData).toEqual({});
   });
 });
