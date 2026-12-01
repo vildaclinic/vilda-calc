@@ -29,8 +29,11 @@ function instrument(key) {
       recentSortCalls: 0, recentSortCandidateCounts: [], recentSortMs: 0,
       carePlanCalls: 0, calendarReaders: 0, calendarDisposals: 0, reminderCalls: 0,
       getPatientCalls: 0, decryptCalls: 0, cryptoBytes: 0,
-      headerDecrypts: 0, snapshotDecrypts: 0, noteDecrypts: 0, otherDecrypts: 0,
-      distinctDecrypts: 0, repeatedDecrypts: 0, repeatsByType: { headerDecrypts: 0, snapshotDecrypts: 0, noteDecrypts: 0, otherDecrypts: 0 },
+      sha256Calls: 0, sha256Bytes: 0,
+      headerDecrypts: 0, snapshotDecrypts: 0, snapshotBytes: 0, noteDecrypts: 0, otherDecrypts: 0,
+      recentIndexReads: 0, recentIndexWrites: 0, recentIndexCommits: 0, recentIndexLastCommitMs: null,
+      recentIndexDecrypts: 0, recentIndexBytes: 0, recentReaderFinishes: 0,
+      distinctDecrypts: 0, repeatedDecrypts: 0, repeatsByType: { headerDecrypts: 0, snapshotDecrypts: 0, noteDecrypts: 0, recentIndexDecrypts: 0, otherDecrypts: 0 },
       patientStoreReads: 0, snapshotStoreReads: 0, noteStoreReads: 0,
     };
   }
@@ -96,13 +99,17 @@ function instrument(key) {
     snapshots: ['payloadCipher', 'snapshotDecrypts', 'snapshotStoreReads'],
     patientNotes: ['bodyCipher', 'noteDecrypts', 'noteStoreReads'],
   };
+  const isRecentIndex = (store, id) => store.name === 'meta' && id === 'recent-visit-index-v1' &&
+    store.transaction.db.name.startsWith('vilda_recent_visits_v1_');
   for (const prototype of [IDBObjectStore.prototype, IDBIndex.prototype]) {
     for (const method of ['get', 'getAll']) {
       const original = prototype[method];
       prototype[method] = function (...args) {
         const request = original.apply(this, args);
         const current = sample;
-        const fields = stores[(this.objectStore || this).name];
+        const store = this.objectStore || this;
+        const fields = method === 'get' && isRecentIndex(store, args[0])
+          ? ['cipher', 'recentIndexDecrypts', 'recentIndexReads'] : stores[store.name];
         if (current && fields) {
           const [field, category, counter] = fields;
           current[counter]++;
@@ -116,9 +123,35 @@ function instrument(key) {
       };
     }
   }
+  for (const method of ['put', 'add']) {
+    const original = IDBObjectStore.prototype[method];
+    IDBObjectStore.prototype[method] = function (...args) {
+      const request = original.apply(this, args);
+      const current = sample;
+      if (current && isRecentIndex(this, args[0]?.id)) {
+        current.recentIndexWrites++;
+        this.transaction.addEventListener('complete', () => {
+          if (current !== sample) return;
+          current.recentIndexCommits++;
+          current.recentIndexLastCommitMs = Math.round(clock() - read().start);
+        }, { once: true });
+      }
+      return request;
+    };
+  }
   const bytesOf = buffer => ArrayBuffer.isView(buffer)
     ? new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength) : new Uint8Array(buffer);
   const encode = bytes => btoa(String.fromCharCode(...bytes));
+  // The persisted projection still verifies the encrypted source version.
+  // Report its remaining hashing cost alongside the saved AES decryptions.
+  const digest = SubtleCrypto.prototype.digest;
+  SubtleCrypto.prototype.digest = function (algorithm, data) {
+    if (sample && (algorithm?.name || algorithm) === 'SHA-256') {
+      sample.sha256Calls++;
+      sample.sha256Bytes += data.byteLength;
+    }
+    return digest.apply(this, arguments);
+  };
   const decrypt = SubtleCrypto.prototype.decrypt;
   SubtleCrypto.prototype.decrypt = function (...args) {
     if (sample && args[0]?.name === 'AES-GCM') {
@@ -138,6 +171,8 @@ function instrument(key) {
       sample[category]++;
       sample.decryptCalls++;
       sample.cryptoBytes += args[2].byteLength;
+      if (category === 'snapshotDecrypts') sample.snapshotBytes += data.byteLength;
+      if (category === 'recentIndexDecrypts') sample.recentIndexBytes += data.byteLength;
     }
     return decrypt.apply(this, args);
   };
@@ -145,12 +180,10 @@ function instrument(key) {
   function wrapVault(vault) {
     if (!vault) return;
     resumePhase();
-    const methods = { listPatients: 'directoryCalls', getRecentVisit: 'recentCalls', listCarePlans: 'carePlanCalls',
-      listPatientNotesDueByDate: 'reminderCalls', getPatient: 'getPatientCalls' };
-    for (const [name, counter] of Object.entries(methods)) {
-      const original = vault[name];
-      if (typeof original !== 'function') continue;
-      vault[name] = function (...args) {
+    function observeMethod(target, name, counter) {
+      const original = target[name];
+      if (typeof original !== 'function') return;
+      target[name] = function (...args) {
         const current = sample;
         if (!current) return original.apply(this, args);
         const start = clock();
@@ -174,6 +207,18 @@ function instrument(key) {
         } catch (error) { done(); throw error; }
       };
     }
+    const methods = { listPatients: 'directoryCalls', getRecentVisit: 'recentCalls', listCarePlans: 'carePlanCalls',
+      listPatientNotesDueByDate: 'reminderCalls', getPatient: 'getPatientCalls' };
+    for (const [name, counter] of Object.entries(methods)) observeMethod(vault, name, counter);
+    const recentFactory = vault.createRecentVisitReader;
+    if (typeof recentFactory === 'function') vault.createRecentVisitReader = function (...args) {
+      const reader = recentFactory.apply(this, args);
+      if (!reader) return reader;
+      const wrapped = { ...reader };
+      observeMethod(wrapped, 'getRecentVisit', 'recentCalls');
+      observeMethod(wrapped, 'finish', 'recentReaderFinishes');
+      return wrapped;
+    };
     const factory = vault.createCalendarReader;
     if (typeof factory !== 'function') return;
     vault.createCalendarReader = function (...args) {

@@ -1039,6 +1039,7 @@ async function Bkr_poUsunieciu(uid, jednorazowy) {
   try {
     if (jednorazowy || !Bkr_konto(uid) || !v.indexedDB) return;
     const nazwy = await Bkr_nazwyBaz();
+    if (!nazwy || nazwy.includes(RecentVisitDatabasePrefix + uid)) await RecentVisitRemoveDatabase(uid);
     if (!nazwy || nazwy.indexOf(Bkr_DZIENNIK + uid) >= 0) Bkr_kasujDziennik(uid);
     if (!nazwy || nazwy.indexOf(Bkr_USTAWIENIA) >= 0) await Bkr_kasujUstawieniaKopii(uid);
   } catch (x) {
@@ -6705,26 +6706,29 @@ function RecentVisitTime(value) {
   return Number.isFinite(time) ? new Date(time).toISOString() : null;
 }
 
-async function RecentVisitSnapshot(index, cache, row, patientId, check) {
+async function RecentVisitSnapshot(index, cache, row, patientId, check, projected) {
   const { snapshotId, savedAtISO, payloadCipher } = row;
   const iv = payloadCipher?.iv, data = payloadCipher?.data;
   const cached = cache.get(snapshotId);
   if (cached && cached.savedAtISO === savedAtISO && cached.iv === iv && cached.data === data) return cached.visit;
   RecentVisitForget(index, cache, snapshotId);
-  let payload;
-  // Match the history reader's handling of unreadable encrypted snapshots.
-  try { payload = await G(iv, data); }
-  catch (_) { check(); return null; }
-  check();
-  payload = await Bvisit_read(payload, patientId, row);
-  check();
-  const metadata = payload?.visit;
-  const visit = metadata && !VisitTrashIdentity({ snapshotId, payload }) ? {
-    id: metadata.visitId,
-    day: metadata.origin === 'explicit' || metadata.dateSource === 'measuredAt' ? Bvisit_date(metadata.clinicalDateISO) : null,
-    registeredAt: metadata.origin === 'explicit' ? RecentVisitTime(metadata.createdAtISO) : null,
-    firstSaveCandidate: RecentVisitTime(savedAtISO),
-  } : null;
+  let visit = projected;
+  if (visit === undefined) {
+    let payload;
+    // Match the history reader's handling of unreadable encrypted snapshots.
+    try { payload = await G(iv, data); }
+    catch (_) { check(); return null; }
+    check();
+    payload = await Bvisit_read(payload, patientId, row);
+    check();
+    const metadata = payload?.visit;
+    visit = metadata && !VisitTrashIdentity({ snapshotId, payload }) ? {
+      id: metadata.visitId,
+      day: metadata.origin === 'explicit' || metadata.dateSource === 'measuredAt' ? Bvisit_date(metadata.clinicalDateISO) : null,
+      registeredAt: metadata.origin === 'explicit' ? RecentVisitTime(metadata.createdAtISO) : null,
+      firstSaveCandidate: RecentVisitTime(savedAtISO),
+    } : null;
+  }
   const bytes = typeof iv === 'string' && typeof data === 'string'
     ? 256 + 2 * (iv.length + data.length + String(snapshotId).length) : Infinity;
   if (index.patients.get(patientId) === cache) {
@@ -6769,7 +6773,9 @@ async function RecentVisit(patientId, cutoff, options) {
   for (const row of stored) {
     check();
     if (row.patientId !== patientId) continue;
-    const visit = await RecentVisitSnapshot(index, cache, row, patientId, check);
+    const disk = RecentVisitDiskReads.get(options);
+    const visit = disk ? await disk(index, cache, row, patientId, check)
+      : await RecentVisitSnapshot(index, cache, row, patientId, check);
     check();
     if (!visit) continue;
     const revision = { snapshotId: row.snapshotId, savedAtISO: row.savedAtISO,
@@ -6802,6 +6808,356 @@ async function RecentVisitDay(patientId, cutoff, options) {
   return (await RecentVisit(patientId, cutoff, options))?.day ?? null;
 }
 /* END VILDA RECENT VISIT DATE INDEX V1 */
+
+/* BEGIN VILDA PERSISTENT RECENT VISIT INDEX V1 */
+// Only internally created reads may supply a projection to the clinical reader.
+const RecentVisitDiskReads = new WeakMap();
+// The native RAM cache clears these keys on lock and already binds each key to
+// the exact saved time, IV and ciphertext. Only keep a digest as long as it does.
+const RecentVisitDiskProofs = new WeakMap();
+const RecentVisitDiskMaxRows = 16384, RecentVisitDiskMaxBytes = 4 * 1024 * 1024;
+
+function RecentVisitDiskId(id) { return typeof id === 'string' && id.length > 0 && id.length <= 160; }
+function RecentVisitDiskValid(row) {
+  if (!Array.isArray(row) || row.length !== 7 || !RecentVisitDiskId(row[0]) || !RecentVisitDiskId(row[1])
+      || typeof row[2] !== 'string' || row[2].length !== 64 || !/^[0-9a-f]{64}$/.test(row[2])) return false;
+  if (row[3] === null) return row[4] === null && row[5] === null && row[6] === null;
+  return typeof row[3] === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(row[3])
+    && (row[4] === null || !!Bvisit_date(row[4]))
+    && [row[5], row[6]].every(time => time === null || typeof time === 'string'
+      && time.length === 24 && RecentVisitTime(time) === time);
+}
+
+// A historical writer can replace ciphertext in place without touching the patient
+// header or advancing rev. Hash the whole encrypted source, with unambiguous fields.
+async function RecentVisitDiskProof(row, patientId, cached) {
+  const { iv, data } = row.payloadCipher || {};
+  if (!RecentVisitDiskId(patientId) || !RecentVisitDiskId(row.snapshotId)
+      || typeof iv !== 'string' || typeof data !== 'string' || iv.length > 128 || data.length > 8 * 1024 * 1024) return null;
+  const fields = [patientId, row.snapshotId, row.savedAtISO, row.updatedAtISO, row.rev, row.seq];
+  if (fields.slice(2).some(value => value != null && typeof value !== 'number'
+      && (typeof value !== 'string' || value.length > 64))) return null;
+  const metadata = JSON.stringify(fields);
+  const known = cached && RecentVisitDiskProofs.get(cached);
+  if (known && known.metadata === metadata) return known;
+  const bytes = new TextEncoder().encode(JSON.stringify([metadata, iv, data]));
+  const digest = new Uint8Array(await v.crypto.subtle.digest('SHA-256', bytes));
+  return { metadata, hash: Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('') };
+}
+
+function RecentVisitDiskIndex({ read, write, check }) {
+  const patients = new Map();
+  const encoder = new TextEncoder();
+  let count = 0, bytes = 32, dirty = false, disposed = false, failed = false, pending = 0;
+  let opening = null, finishing = null;
+  function current() {
+    check();
+    if (disposed) { const error = new Error('Odczyt został przerwany.'); error.code = 'VAULT_READ_CANCELLED'; throw error; }
+  }
+  function remove(patientId, snapshotId) {
+    const group = patients.get(patientId), old = group?.get(snapshotId);
+    if (!old) return;
+    group.delete(snapshotId);
+    if (!group.size) patients.delete(patientId);
+    count--; bytes -= old.bytes; dirty = true;
+  }
+  function store(row) {
+    const [patientId, snapshotId] = row;
+    let group = patients.get(patientId);
+    const old = group?.get(snapshotId);
+    if (old && old.row[2] === row[2]) return true;
+    const size = encoder.encode(JSON.stringify(row)).length + 1;
+    if ((!old && count >= RecentVisitDiskMaxRows) || bytes - (old?.bytes || 0) + size > RecentVisitDiskMaxBytes) return false;
+    if (!group) { group = new Map(); patients.set(patientId, group); }
+    group.set(snapshotId, { row, bytes:size });
+    if (!old) count++;
+    bytes += size - (old?.bytes || 0); dirty = true;
+    return true;
+  }
+  async function load() {
+    let manifest;
+    try { manifest = await read(); } catch (_) { current(); return; }
+    current();
+    if (manifest?.version !== 1 || !Array.isArray(manifest.rows) || manifest.rows.length > RecentVisitDiskMaxRows) return;
+    for (const row of manifest.rows) {
+      if (!RecentVisitDiskValid(row) || patients.get(row[0])?.has(row[1]) || !store(row)) {
+        patients.clear(); count = 0; bytes = 32; break;
+      }
+    }
+    dirty = false;
+  }
+  function open() { return opening || (opening = load()); }
+
+  async function projected(index, cache, row, patientId, strictCheck) {
+    const {snapshotId, savedAtISO, payloadCipher} = row;
+    const memory = cache.get(snapshotId);
+    const exact = memory && memory.savedAtISO === savedAtISO && memory.iv === payloadCipher?.iv && memory.data === payloadCipher?.data ? memory : null;
+    await open(); strictCheck();
+    const entry = patients.get(patientId)?.get(snapshotId)?.row;
+    let proof;
+    if (entry || (count < RecentVisitDiskMaxRows && bytes < RecentVisitDiskMaxBytes)) {
+      try { proof = await RecentVisitDiskProof(row, patientId, exact); } catch (_) { /* Optional local index. */ }
+      strictCheck();
+    }
+    const hit = proof && entry?.[2] === proof.hash;
+    let visit;
+    if (exact) visit = exact.visit;
+    else {
+      let restored;
+      if (hit) restored = entry[3] === null ? null : {
+        id:entry[3], day:entry[4], registeredAt:entry[5], firstSaveCandidate:entry[6],
+      };
+      visit = await RecentVisitSnapshot(index, cache, row, patientId, strictCheck, restored);
+      strictCheck();
+    }
+    const remembered = cache.get(snapshotId);
+    const rememberedExact = remembered && remembered.savedAtISO === savedAtISO
+      && remembered.iv === payloadCipher?.iv && remembered.data === payloadCipher?.data;
+    if (proof && rememberedExact) RecentVisitDiskProofs.set(remembered, proof);
+    if (!hit) {
+      // A decrypt failure returns null without entering the native RAM cache. Never
+      // persist such a miss, so a transient read failure can be retried next time.
+      if (entry) remove(patientId, snapshotId);
+      if (proof && (visit || rememberedExact)) {
+        const candidate = [patientId, snapshotId, proof.hash, visit?.id ?? null,
+          visit?.day ?? null, visit?.registeredAt ?? null, visit?.firstSaveCandidate ?? null];
+        if (RecentVisitDiskValid(candidate)) store(candidate);
+      }
+    }
+    return visit;
+  }
+
+  async function getRecentVisit(patientId, cutoff, options) {
+    current();
+    if (finishing) throw new Error('Odczyt indeksu został zakończony.');
+    const seen = new Set();
+    const request = {directoryEntry:options?.directoryEntry, isCurrent:() => { current(); return true; }};
+    RecentVisitDiskReads.set(request, (index, cache, row, id, strictCheck) => {
+      seen.add(row.snapshotId);
+      return projected(index, cache, row, id, strictCheck);
+    });
+    pending++;
+    try {
+      const latest = await RecentVisit(patientId, cutoff, request);
+      await open(); current();
+      const group = patients.get(patientId);
+      if (group) for (const id of group.keys()) if (!seen.has(id)) remove(patientId, id);
+      return latest;
+    } catch (error) { failed = true; throw error; }
+    finally { pending--; RecentVisitDiskReads.delete(request); }
+  }
+  async function save(patientIds) {
+    current();
+    if (pending || failed) return;
+    await open(); current();
+    if (patientIds !== undefined) {
+      // Partial refreshes retain other live patients. A complete directory can
+      // also prune removed patients, including the empty directory.
+      const live = new Set(patientIds);
+      for (const [id, group] of patients) if (!live.has(id)) {
+        for (const snapshotId of group.keys()) remove(id, snapshotId);
+      }
+    }
+    if (!dirty) return;
+    const rows = [];
+    for (const group of patients.values()) for (const entry of group.values()) rows.push(entry.row);
+    try { await write({version:1, rows}, current); } catch (_) { current(); }
+    current();
+  }
+  return {
+    getRecentVisit,
+    finish(patientIds) { return finishing || (finishing = save(patientIds)); },
+    dispose() { disposed = true; patients.clear(); },
+  };
+}
+/* END VILDA PERSISTENT RECENT VISIT INDEX V1 */
+
+/* BEGIN VILDA RECENT VISIT INDEX STORAGE V1 */
+// Older vaults and the native workspace reader require the exact clinical DB
+// schema. Keep this rebuildable cipher out of that DB, its raw checkpoints,
+// the clinical sync protocol and patient/account exports.
+const RecentVisitDatabasePrefix = 'vilda_recent_visits_v1_';
+const RecentVisitStorageKey = 'recent-visit-index-v1';
+const RecentVisitStorageSchema = 'vilda-recent-visit-index-v1';
+const RecentVisitCipherLimit = 6 * 1024 * 1024;
+const RecentVisitReaderTickets = new WeakMap();
+
+function RecentVisitStoredCipher(record) {
+  const cipher = record?.cipher;
+  return typeof cipher?.iv === 'string' && cipher.iv.length > 0 && cipher.iv.length <= 64
+    && typeof cipher.data === 'string' && cipher.data.length > 0 && cipher.data.length <= RecentVisitCipherLimit
+    ? cipher : null;
+}
+function RecentVisitAbort(tx) { try { tx?.abort(); } catch (_) {} }
+function RecentVisitOpenDatabase(account, create, check, scope) {
+  check();
+  return new Promise(function (resolve, reject) {
+    const request = v.indexedDB.open(RecentVisitDatabasePrefix + account, 1);
+    let missing = false, cancelled = false;
+    function cancel(error) {
+      cancelled = true;
+      try { RecentVisitAbort(request.transaction); } catch (_) {}
+      reject(error);
+    }
+    const off = scope.registerCleanup(cancel);
+    request.onupgradeneeded = function () {
+      try {
+        check();
+        if (!create || cancelled) { missing = true; RecentVisitAbort(request.transaction); return; }
+        request.result.createObjectStore('meta', { keyPath: 'id' });
+      } catch (error) { cancel(error); }
+    };
+    request.onerror = function () { off(); if (missing && !cancelled) resolve(null); else reject(request.error); };
+    request.onblocked = function () { off(); cancel(new Error('Baza indeksu jest zablokowana.')); };
+    request.onsuccess = function () {
+      off();
+      const db = request.result;
+      try { check(); if (cancelled) { db.close(); return; } }
+      catch (error) { db.close(); reject(error); return; }
+      db.onversionchange = function () { db.close(); };
+      resolve(db);
+    };
+  });
+}
+async function RecentVisitRemoveDatabase(account) {
+  // Called after the real account deletion has succeeded. Optional cleanup
+  // never holds the clinical removal open if another document blocks deletion.
+  try {
+    await new Promise(function (done) {
+      const request = v.indexedDB.deleteDatabase(RecentVisitDatabasePrefix + account);
+      request.onsuccess = request.onerror = request.onblocked = done;
+    });
+  } catch (_) {}
+}
+function RecentVisitReadCipher(db) {
+  return new Promise(function (resolve, reject) {
+    const request = db.transaction('meta', 'readonly').objectStore('meta').get(RecentVisitStorageKey);
+    request.onsuccess = function () { resolve(RecentVisitStoredCipher(request.result)); };
+    request.onerror = function () { reject(request.error); };
+  });
+}
+async function RecentVisitWriteCipher(db, previous, cipher, check, scope) {
+  const tx = db.transaction('meta', 'readwrite');
+  const off = scope.registerCleanup(() => RecentVisitAbort(tx));
+  try {
+    await new Promise(function (resolve, reject) {
+      let failure;
+      tx.oncomplete = resolve;
+      tx.onabort = function () { reject(failure || tx.error || new Error('Zapis indeksu został przerwany.')); };
+      const store = tx.objectStore('meta'), read = store.get(RecentVisitStorageKey);
+      read.onsuccess = function () {
+        try {
+          check();
+          const current = RecentVisitStoredCipher(read.result);
+          // Another tab may already have published a newer ranking.
+          if (current?.iv === previous?.iv && current?.data === previous?.data) {
+            store.put({ id: RecentVisitStorageKey, cipher });
+          }
+        } catch (error) { failure = error; RecentVisitAbort(tx); }
+      };
+    });
+  } finally { off(); }
+}
+
+// Creation of the public handle performs no storage access. Every operation
+// enters through the same asynchronous native workspace dispatcher as getRecentVisit.
+function RecentVisitReaderClosed() {
+  const error = new Error('Odczyt został przerwany.'); error.code = 'VAULT_READ_CANCELLED'; return error;
+}
+function RecentVisitCloseTicket(ticket) {
+  const state = RecentVisitReaderTickets.get(ticket);
+  if (!state) return;
+  RecentVisitReaderTickets.delete(ticket);
+  state.reader?.dispose();
+  state.reader = state.owner = state.options = null;
+  state.unregister();
+  state.lifecycle.dispose();
+}
+function RecentVisitCreateReader(options) {
+  if (!T()) throw new Error('Zaloguj się, by pobrać pacjentów.');
+  const ticket = Object.freeze({}), lifecycle = PatientCheckpointScope();
+  const unregister = lifecycle.registerCleanup(() => RecentVisitCloseTicket(ticket));
+  RecentVisitReaderTickets.set(ticket, { owner: PatientWorkspaceCapture(), options, reader: null, lifecycle, unregister });
+  function invoke(...args) {
+    if (!RecentVisitReaderTickets.has(ticket)) return Promise.reject(RecentVisitReaderClosed());
+    return v.VildaVault.runRecentVisitReader(ticket, ...args);
+  }
+  return Object.freeze({
+    getRecentVisit(id, cutoff, entry) { return invoke('read', id, cutoff, entry); },
+    finish(patientIds) { return invoke('finish', patientIds); },
+    dispose() { RecentVisitCloseTicket(ticket); },
+  });
+}
+async function RecentVisitReaderOperation(ticket, method, value, cutoff, entry) {
+  const state = RecentVisitReaderTickets.get(ticket);
+  if (!state || method !== 'read' && method !== 'finish') throw RecentVisitReaderClosed();
+  try { PatientWorkspaceCheck(state.owner); }
+  catch (error) { RecentVisitCloseTicket(ticket); throw error; }
+  if (!state.reader) state.reader = RecentVisitOpenReader(state.options, state.lifecycle, () => RecentVisitCloseTicket(ticket));
+  if (method === 'finish') return state.reader.finish(value);
+  return state.reader.getRecentVisit(value, cutoff, entry);
+}
+function RecentVisitOpenReader(options, lifecycle, cancel) {
+  const account = b, adapter = I();
+  const canPersist = () => !yt && !ee && lt === gt && adapter === $t
+    && PatientCheckpointNativeAdapters.has(adapter) && PatientClinicalSelectionFor(account).mode === 'legacy';
+  const persistent = canPersist();
+  let previous = null;
+  const session = VaultStrictReadSession({ strict: true, isCurrent: function () {
+    lifecycle.assertCurrent();
+    return (!persistent || canPersist()) && (!options?.isCurrent || options.isCurrent() === true);
+  }});
+  function check() {
+    try { VaultStrictReadAssert(session); }
+    catch (error) { cancel(); throw error; }
+  }
+  check();
+  const reader = persistent ? RecentVisitDiskIndex({ read, write, check }) : {
+    getRecentVisit(id, cutoff, request) {
+      return RecentVisit(id, cutoff, { directoryEntry: request?.directoryEntry, isCurrent: () => { check(); return true; } });
+    },
+    finish: check,
+    dispose() {},
+  };
+  function dispose() {
+    previous = null;
+    reader.dispose();
+  }
+  async function read() {
+    check();
+    let db;
+    try {
+      db = await RecentVisitOpenDatabase(account, false, check, lifecycle);
+      check();
+      if (!db) return null;
+      const cipher = await RecentVisitReadCipher(db);
+      check(); previous = cipher;
+      if (cipher) {
+        const body = await G(cipher.iv, cipher.data);
+        check();
+        if (body?.schema === RecentVisitStorageSchema && body.account === account) return body.index;
+      }
+    } catch (_) { check(); }
+    finally { db?.close(); }
+    return null;
+  }
+  async function write(index, current) {
+    current();
+    let db;
+    try {
+      const cipher = await V({ schema: RecentVisitStorageSchema, account, index });
+      current();
+      if (!RecentVisitStoredCipher({ cipher })) return;
+      db = await RecentVisitOpenDatabase(account, true, current, lifecycle);
+      current();
+      await RecentVisitWriteCipher(db, previous, cipher, current, lifecycle);
+    } catch (_) { current(); }
+    finally { db?.close(); }
+    current();
+  }
+  return { getRecentVisit: reader.getRecentVisit, finish: reader.finish, dispose };
+}
+/* END VILDA RECENT VISIT INDEX STORAGE V1 */
 
 /* BEGIN VILDA DURABLE VISITS V1 */
 /* P-TRWALE-WIZYTY: identity lives only in the encrypted clinical payload. A snapshot
@@ -17392,7 +17748,7 @@ async function TreatmentHydrateSyncRecord(stored, incoming, assertSession) {
 // Retain the canonical native install/publish sequence for the private builder.
 function EncounterPublishVault(api){
   const $s=api;PatientWorkspaceInstall($s);v.VildaVault=$s}
-const $s={__vildaVault:!0,VERSION:sa,STEP:ia,SCHEMA_VERSION:at,REGISTRY_DB_NAME:Wn,USER_DB_PREFIX:yn,DEFAULT_IDLE_LOCK_MS:Zn,CLOUD_ONLY_IDLE_LOCK_MS:da,MIN_PASSWORD_LENGTH:Yt,PASSWORD_REQUIRED_VARIETY_TYPES:Be,validatePasswordStrength:Ke,generateStrongPassword:fa,setStorageAdapter:te,createInMemoryAdapter:Ze,listUsers:Ee,isUnlocked:T,getCurrentUser:Ma,getStatus:Ua,getLoginThrottleStatus:ma,tryRestoreSession:_a,createUser:Ca,unlockUser:Fa,unlockUserWithRecoveryKey:ja,lock:kn,changePassword:Ra,resetPasswordWhileUnlocked:Da,regenerateRecoveryKey:La,rotateSyncIdentity:CareTplRotateIdentity,removeUser:PatientCheckpointRemoveUser,isRemovingCurrentUser:Buk_usuwaBiezace,onRemoveUserWaiting:Bkr_naCzekanie,isRemoveUserWaiting:Bkr_czeka,REMOVE_USER_WAITING_TEXT:Bkr_TEKST_CZEKANIA,onAccountRemovedElsewhere:Bkr_naUsuniecie,listPatients:Xe,listExternalPatients:Tn,listPatientDirectory:PatientDirectoryRead,createPatientListReader:PatientListReader,createCalendarReader:CalendarReadContext,findSameNamePatients:Ga,migratePatientNamesSplit:Ja,saveExternalPatient:pr,countLegacyExternalNotes:Qa,legacyExternalSummary:Xa,migrateExternalNotesToRegistry:qa,mergeExternalIntoPatient:$a,mergePatients:Bsc0,promoteExternalToBase:to,savePatient:_e,getCommittedSavePayload:Bcommit_get,setSaveConflictResolver:Bb8,setPatientIdentityResolver:Bz2,getPatient:ProfilePublicPatient,savePatientProfile:ProfileSave,resolvePatientProfile:ProfileResolve,getPatientVisits:Bvisit_list,getRecentVisit:RecentVisit,getRecentVisitDay:RecentVisitDay,getLatestSnapshot:VisitTrashLatest,
+const $s={__vildaVault:!0,VERSION:sa,STEP:ia,SCHEMA_VERSION:at,REGISTRY_DB_NAME:Wn,USER_DB_PREFIX:yn,DEFAULT_IDLE_LOCK_MS:Zn,CLOUD_ONLY_IDLE_LOCK_MS:da,MIN_PASSWORD_LENGTH:Yt,PASSWORD_REQUIRED_VARIETY_TYPES:Be,validatePasswordStrength:Ke,generateStrongPassword:fa,setStorageAdapter:te,createInMemoryAdapter:Ze,listUsers:Ee,isUnlocked:T,getCurrentUser:Ma,getStatus:Ua,getLoginThrottleStatus:ma,tryRestoreSession:_a,createUser:Ca,unlockUser:Fa,unlockUserWithRecoveryKey:ja,lock:kn,changePassword:Ra,resetPasswordWhileUnlocked:Da,regenerateRecoveryKey:La,rotateSyncIdentity:CareTplRotateIdentity,removeUser:PatientCheckpointRemoveUser,isRemovingCurrentUser:Buk_usuwaBiezace,onRemoveUserWaiting:Bkr_naCzekanie,isRemoveUserWaiting:Bkr_czeka,REMOVE_USER_WAITING_TEXT:Bkr_TEKST_CZEKANIA,onAccountRemovedElsewhere:Bkr_naUsuniecie,listPatients:Xe,listExternalPatients:Tn,listPatientDirectory:PatientDirectoryRead,createPatientListReader:PatientListReader,createCalendarReader:CalendarReadContext,findSameNamePatients:Ga,migratePatientNamesSplit:Ja,saveExternalPatient:pr,countLegacyExternalNotes:Qa,legacyExternalSummary:Xa,migrateExternalNotesToRegistry:qa,mergeExternalIntoPatient:$a,mergePatients:Bsc0,promoteExternalToBase:to,savePatient:_e,getCommittedSavePayload:Bcommit_get,setSaveConflictResolver:Bb8,setPatientIdentityResolver:Bz2,getPatient:ProfilePublicPatient,savePatientProfile:ProfileSave,resolvePatientProfile:ProfileResolve,getPatientVisits:Bvisit_list,getRecentVisit:RecentVisit,getRecentVisitDay:RecentVisitDay,createRecentVisitReader:RecentVisitCreateReader,runRecentVisitReader:RecentVisitReaderOperation,getLatestSnapshot:VisitTrashLatest,
 isPatientIdentitySnapshot:VisitTrashIdentity,
 moveVisitToTrash:(patientId,visitId,options)=>VisitTrashChange(patientId,visitId,options,false),
 listTrashedVisits:VisitTrashList,

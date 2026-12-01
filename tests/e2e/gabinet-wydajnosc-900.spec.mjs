@@ -39,6 +39,51 @@ async function expectRecents(frame, expected) {
     .toEqual(expected.map(patient => patient.date));
 }
 
+// Damage only the optional encrypted index in this fictional account, leaving
+// the authoritative 2,700 visit payloads and their order unchanged.
+async function corruptRecentIndex(frame) {
+  await frame.evaluate(async () => {
+    const userId = window.VildaVault.getCurrentUser().userId;
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('vilda_recent_visits_v1_' + userId);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+      request.onupgradeneeded = () => request.transaction.abort();
+    });
+    try {
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction('meta', 'readwrite');
+        const store = tx.objectStore('meta');
+        const request = store.get('recent-visit-index-v1');
+        let failure;
+        tx.oncomplete = resolve;
+        tx.onabort = () => reject(failure || tx.error);
+        request.onsuccess = () => {
+          const row = request.result;
+          const data = row?.cipher?.data;
+          if (typeof data !== 'string' || !data.length) {
+            failure = new Error('Missing encrypted recent visit index in the fixture.');
+            tx.abort();
+            return;
+          }
+          const damaged = (data.startsWith('A') ? 'B' : 'A') + data.slice(1);
+          store.put({ ...row, cipher: { ...row.cipher, data: damaged } });
+        };
+      });
+    } finally { db.close(); }
+  });
+}
+
+function expectRanking(phase, expected) {
+  // Other panes can legitimately decrypt a clinical payload (e.g. on unlock).
+  // Select the document that actually ranks the cards for this office.
+  const ranking = phase.documents.filter(doc => doc.recentCalls > 0);
+  expect(ranking).toHaveLength(1);
+  expect(ranking[0]).toMatchObject({ document: 'index.html', recentCalls: 900,
+    recentSortCalls: 1, recentSortCandidateCounts: [900], ...expected });
+  return ranking[0];
+}
+
 // Production's changes-drain completion message carries a source and no patient IDs.
 function notifyMerge(frame) {
   return frame.evaluate(() => document.dispatchEvent(new CustomEvent('vilda:sync-merged', {
@@ -84,20 +129,23 @@ test('Gabinet przy 900 pacjentach mierzy pierwsze wejście, powroty, synchroniza
   await page.reload({ waitUntil: 'domcontentloaded' });
   frame = await restoreShellStart(page);
   await expect(launcher(frame)).toBeVisible({ timeout: uiTimeout });
+  // Keep the original trace runnable against an earlier application for A/B.
+  const scopedRecents = await frame.evaluate(() => typeof window.VildaVault.createRecentVisitReader === 'function');
   let expected = expectedRecents;
-  const phases = [];
+  const phases = [], indexRecovery = [];
   let milestones;
 
-  async function measure(label, action) {
+  async function measure(label, action, results = phases) {
     await test.step(label, async () => {
       milestones = {};
       await meter.begin();
       try {
         await action();
       } finally {
-        phases.push({ label, milestones, ...await meter.end() });
+        results.push({ label, milestones, ...await meter.end() });
       }
     });
+    return results.at(-1);
   }
   async function officeReady() {
     milestones.threeVisibleMs = await meter.waitForThree(frame);
@@ -114,8 +162,17 @@ test('Gabinet przy 900 pacjentach mierzy pierwsze wejście, powroty, synchroniza
     await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible({ timeout: uiTimeout });
     await officeReady();
   }
+  async function reloadOffice() {
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    frame = await restoreShellStart(page);
+    await expect(launcher(frame)).toBeVisible({ timeout: uiTimeout });
+    milestones.launcherVisibleMs = await meter.mark();
+    await enterOffice();
+  }
   try {
-    await measure('Pierwsze wejście do Gabinetu', enterOffice);
+    const cold = await measure('Pierwsze wejście do Gabinetu', enterOffice);
+    if (scopedRecents) expectRanking(cold, { snapshotDecrypts: counts.snapshotCount,
+      recentIndexDecrypts: 0, recentIndexWrites: 1, recentIndexCommits: 1 });
 
     for (const [href, title, readySelector] of [
       ['docpro.html', 'DocPro', '#professionalConfirmBtn:visible, #height:visible'],
@@ -127,7 +184,10 @@ test('Gabinet przy 900 pacjentach mierzy pierwsze wejście, powroty, synchroniza
         await expect(tool.locator(readySelector).first()).toBeVisible({ timeout: uiTimeout });
         milestones.toolReadyMs = await meter.mark();
       });
-      await measure('Wstecz z panelu ' + title, backToOffice);
+      const back = await measure('Wstecz z panelu ' + title, backToOffice);
+      if (scopedRecents) for (const doc of back.documents) {
+        expect(doc).toMatchObject({ recentCalls: 0, recentSortCalls: 0, recentIndexReads: 0, recentIndexWrites: 0 });
+      }
     }
 
     await navigateMenu(page, 'terminarz.html', 'Terminarz');
@@ -146,13 +206,20 @@ test('Gabinet przy 900 pacjentach mierzy pierwsze wejście, powroty, synchroniza
       await enterOffice();
     });
 
-    await measure('F5 i przywrócenie sesji na ekranie Start', async () => {
-      await page.reload({ waitUntil: 'domcontentloaded' });
-      frame = await restoreShellStart(page);
-      await expect(launcher(frame)).toBeVisible({ timeout: uiTimeout });
-      milestones.launcherVisibleMs = await meter.mark();
-      await enterOffice();
-    });
+    const warmReads = { recentIndexReads: 1, recentIndexDecrypts: 1, recentIndexWrites: 0, snapshotDecrypts: 0 };
+    const f5 = await measure('F5 i przywrócenie sesji na ekranie Start', reloadOffice);
+    if (scopedRecents) {
+      const warm = expectRanking(f5, warmReads);
+      expect(warm.recentIndexBytes).toBeGreaterThan(0);
+      // The exact count of authoritative payloads must be restored on a failed
+      // authenticated read. A second reload verifies that the repair persisted.
+      await corruptRecentIndex(frame);
+      const repair = await measure('F5 z uszkodzonym zaszyfrowanym indeksem wizyt', reloadOffice, indexRecovery);
+      expectRanking(repair, { snapshotDecrypts: counts.snapshotCount,
+        recentIndexDecrypts: 1, recentIndexWrites: 1, recentIndexCommits: 1 });
+      const repaired = await measure('F5 po odbudowie indeksu wizyt', reloadOffice, indexRecovery);
+      expectRanking(repaired, warmReads);
+    }
 
     await measure('Powiadomienie o scaleniu danych bez zmiany kolejności', async () => {
       await notifyMerge(frame);
@@ -191,7 +258,7 @@ test('Gabinet przy 900 pacjentach mierzy pierwsze wejście, powroty, synchroniza
       await backToOffice();
     });
 
-    await measure('Blokada i ponowne odblokowanie konta', async () => {
+    const unlocked = await measure('Blokada i ponowne odblokowanie konta', async () => {
       await page.evaluate(() => window.VildaVault.lock('manual'));
       await expect(page.getByRole('heading', { name: 'Kto się loguje?', exact: true })).toBeVisible({ timeout: uiTimeout });
       await expect(page.locator('iframe.app-pane')).toHaveCount(0);
@@ -204,6 +271,7 @@ test('Gabinet przy 900 pacjentach mierzy pierwsze wejście, powroty, synchroniza
       milestones.sessionUnlockedMs = await meter.mark();
       await enterOffice();
     });
+    if (scopedRecents) expectRanking(unlocked, warmReads);
 
     await navigateMenu(page, 'docpro.html', 'DocPro');
     frame = await navigateMenu(page, 'index.html', 'Start');
@@ -227,7 +295,7 @@ test('Gabinet przy 900 pacjentach mierzy pierwsze wejście, powroty, synchroniza
   } finally {
     const filename = 'gabinet-wydajnosc-900.json';
     const report = testInfo.outputPath(filename);
-    await writeFile(report, JSON.stringify({ fixture: counts, phases }, null, 2));
+    await writeFile(report, JSON.stringify({ fixture: counts, phases, indexRecovery }, null, 2));
     await testInfo.attach(filename, { contentType: 'application/json', path: report });
   }
 });

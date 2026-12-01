@@ -7,8 +7,11 @@ import { applyRecentVisitDateIndexDelta, restoreRecentVisitDateIndexBaseline } f
 
 import { applyPatientDirectoryChangeDelta, restorePatientDirectoryChangeBaseline } from '../../tools/patient-directory-change-vault-delta.mjs';
 
+import { applyPersistentRecentVisitIndexDelta, restorePersistentRecentVisitIndexBaseline } from '../../tools/persistent-recent-visit-index-vault-delta.mjs';
+
 const read = file => readFileSync(new URL('../../' + file, import.meta.url), 'utf8');
-const deployed = read('vilda_vault.js');
+const published = read('vilda_vault.js');
+const deployed = restorePersistentRecentVisitIndexBaseline(published);
 const current = restorePatientDirectoryChangeBaseline(deployed);
 const integrated = restoreVisitHeaderNameBaseline(current);
 const manifest = JSON.parse(read('runtime/treatment-sync-hydration-v1/manifest.json'));
@@ -17,6 +20,15 @@ const native = value => value.slice(value.indexOf('/* BEGIN VILDA CLINICAL WORKS
   value.indexOf('/* END VILDA CLINICAL WORKSPACE NATIVE V1 */') + '/* END VILDA CLINICAL WORKSPACE NATIVE V1 */'.length);
 
 describe('treatment sync hydration exact outer Vault layer', () => {
+  it('replays the persistent recent visit index over the exact directory change revision', () => {
+    expect(hash(deployed)).toBe('612c83324e8b3ec5eeaa0a310c0d26374d2da4b94831550b492be188a7578704');
+    expect(applyPersistentRecentVisitIndexDelta(deployed)).toBe(published);
+    expect(applyPersistentRecentVisitIndexDelta(published)).toBe(published);
+    expect(restorePersistentRecentVisitIndexBaseline(deployed)).toBe(deployed);
+    expect(native(published)).toBe(native(deployed));
+    expect(() => restorePersistentRecentVisitIndexBaseline(published + '\n')).toThrow(/integrated image/);
+    expect(() => applyPersistentRecentVisitIndexDelta(deployed + '\n')).toThrow(/input/);
+  });
   it('reproduces the native directory signal without altering its predecessor or private workspace bytes', () => {
     expect(hash(current)).toBe('0e441afe3860d4b15aa95751c41c3ef74285c27c381dd4ea59115748d0021ffd');
     expect(applyPatientDirectoryChangeDelta(current)).toBe(deployed);

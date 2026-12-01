@@ -2,9 +2,10 @@ import { expect, test } from '@playwright/test';
 import { expectReachableFooter } from '../support/header-layout-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { saveVisit } from '../support/visit-identity-fixture.mjs';
-import { createFictionalAccount, fictionalPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { createFictionalAccount, createFictionalVault, fictionalPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { prepareGabinet as prepare, choosePatient } from '../support/gabinet-patient-fixture.mjs';
 import { expectWorkingVisit } from '../support/gabinet-visit-navigation.mjs';
+import { readStoredRecentVisitIndex } from '../support/gabinet-indeks-wizyt.mjs';
 
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' } });
 test.setTimeout(180_000);
@@ -573,6 +574,38 @@ test('Gabinet A keeps its navigation fixed and opens the chosen patient record',
 test.describe('ostatnio przyjęci w Gabinecie', () => {
   test.use({ hasTouch: true });
 
+  test('Gabinet usuwa z zaszyfrowanego indeksu ostatnią wizytę w koszu i wpisy po usunięciu kart', async ({page}) => {
+    const {frame,ids} = await createFictionalVault(page,{shell:true,waitForAccountReadyBeforeReload:true});
+    const start = frame.locator('#vhomeGabinetStart');
+    const rows = start.locator('button.vgs-recent-row span');
+    async function storedSnapshots() {
+      const entry = await frame.evaluate(readStoredRecentVisitIndex);
+      if (!entry) return null;
+      return frame.evaluate(async cipher => {
+        const decoded = await window.VildaVault.decryptPayloadForCurrentUser(cipher.iv,cipher.data);
+        return decoded.index.rows.map(row => row[1]).sort();
+      },entry.cipher);
+    }
+    const [a,b] = await frame.evaluate(async ids => Promise.all([ids.a,ids.b].map(async id => {
+      const [visit] = await window.VildaVault.getPatientVisits(id);
+      return {id,snapshotId:visit.snapshotId,visitId:visit.visitId,revision:visit.rev};
+    })),ids);
+    await start.locator('[data-entry="office"]').click();
+    await expect(rows).toHaveCount(2);
+    await expect.poll(storedSnapshots).toEqual([a.snapshotId,b.snapshotId].sort());
+    await frame.evaluate(v => window.VildaVault.moveVisitToTrash(v.id,v.visitId,
+      {snapshotId:v.snapshotId,revision:v.revision,isCurrent:() => true}),a);
+    await expect(rows).toHaveText(['Fikcyjny Beata']);
+    await expect.poll(storedSnapshots).not.toContain(a.snapshotId);
+    expect(await storedSnapshots()).toContain(b.snapshotId);
+    await frame.evaluate(async ids => {
+      await window.VildaVault.removePatient(ids.a);
+      await window.VildaVault.removePatient(ids.b);
+    },ids);
+    await expect(start.locator('.vgs-recent-message')).toHaveText('Brak zapisanych wizyt.');
+    await expect.poll(storedSnapshots).toEqual([]);
+  });
+
   test('import zaszyfrowanej karty przywraca pacjenta na liście po ponownym wejściu do Gabinetu', async ({ page }) => {
     const frame = await createFictionalAccount(page,{shell:true,waitForAccountReadyBeforeReload:true});
     const start = frame.locator('#vhomeGabinetStart');
@@ -648,15 +681,18 @@ test.describe('ostatnio przyjęci w Gabinecie', () => {
           user: {firstName, lastName:'Fikcyjny', age:12, sex:'M', height:146, weight:39, measuredAtISO:clinicalDateISO}},
         {patientId, dedup:false});
       }
-      const recentVisit = vault.getRecentVisit, fullHistory = vault.getPatientVisits;
+      const createReader = vault.createRecentVisitReader, fullHistory = vault.getPatientVisits;
       const pending = new Promise(resolve => { window.finishOfficeRead = resolve; });
       window.officeVisitReads = [];
       window.officeFullVisitReads = [];
-      vault.getRecentVisit = async function (patientId, cutoff, options) {
-        window.officeVisitReads.push({patientId, cutoff,
-          scoped: options?.directoryEntry?.patientId === patientId && options?.isCurrent?.() === true});
-        await pending;
-        return recentVisit.call(this, patientId, cutoff, options);
+      vault.createRecentVisitReader = function (scope) {
+        const reader = createReader.call(this, scope);
+        return {...reader, async getRecentVisit(patientId, cutoff, options) {
+          window.officeVisitReads.push({patientId, cutoff,
+            scoped: options?.directoryEntry?.patientId === patientId && scope.isCurrent()});
+          await pending;
+          return reader.getRecentVisit(patientId, cutoff, options);
+        }};
       };
       vault.getPatientVisits = function (patientId, options) {
         if (options?.includeProfile === false || options?.directoryEntry) window.officeFullVisitReads.push(patientId);
@@ -765,7 +801,7 @@ test.describe('ostatnio przyjęci w Gabinecie', () => {
     expect(await rows.locator('time').evaluateAll(times => times.map(time => time.dateTime))).toEqual([day, day, day]);
 
     await frame.evaluate(() => {
-      const vault = window.VildaVault, list = vault.listPatients, summary = vault.getRecentVisit;
+      const vault = window.VildaVault, list = vault.listPatients, createReader = vault.createRecentVisitReader;
       const probe = window.recentVisitReturn = {gate:null, verified:[], skeleton:false};
       vault.listPatients = async function (options) {
         const gate = probe.gate;
@@ -775,10 +811,13 @@ test.describe('ostatnio przyjęci w Gabinecie', () => {
         }
         return list.call(this, options);
       };
-      vault.getRecentVisit = async function (patientId, cutoff, options) {
-        const result = await summary.call(this, patientId, cutoff, options);
-        if (options?.isCurrent?.()) probe.verified.push(patientId);
-        return result;
+      vault.createRecentVisitReader = function (scope) {
+        const reader = createReader.call(this, scope);
+        return {...reader, async getRecentVisit(patientId, cutoff, options) {
+          const result = await reader.getRecentVisit(patientId, cutoff, options);
+          if (scope.isCurrent()) probe.verified.push(patientId);
+          return result;
+        }};
       };
       const root = document.querySelector('#vhomeGabinetStart .vhome-gabinet-start').shadowRoot;
       new MutationObserver(records => {
