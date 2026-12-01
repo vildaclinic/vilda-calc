@@ -4416,6 +4416,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_shell.js?v=93',
   '/vilda_shell.js?v=94',
   '/vilda_shell.js?v=95',
+  '/vilda_shell.js?v=96',
   '/vilda_shell.css',
   '/vilda_shell.css?v=1',
   '/vilda_shell.css?v=2',
