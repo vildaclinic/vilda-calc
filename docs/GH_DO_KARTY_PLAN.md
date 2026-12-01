@@ -1,10 +1,10 @@
 # Leczenie hormonem wzrostu / IGF-1 w Karcie pacjenta — plan przeniesienia z DocPro (P-GH-DO-KARTY)
 
-Stan na 2026-12-01: **etap 1 scalony do `audyt` (#1139); etap 2, krok 1 (siatka testów kalkulatora) w szkicu PR do
-`audyt`** (gałąź `agent/gh-kalkulator-siatka`). Dokument utrwala analizę,
-pomiary i proponowane etapy, żeby kolejne PR-y i inne wątki nie odtwarzały ich z rozmowy. Decyzje właściciela z 2026-12-01:
-D1 = B, D9 = propozycja z planu (potwierdzone po przeglądzie etapu 1), odstępstwa etapu 1 od makiety przyjęte;
-pozostałe — sekcja „Decyzje do podjęcia”.
+Stan na 2026-12-01: **etap 1 scalony do `audyt` (#1139); etap 2, krok 1 (siatka testów kalkulatora) scalony (#1144).**
+Dokument utrwala analizę, pomiary i proponowane etapy, żeby kolejne PR-y i inne wątki nie odtwarzały ich z rozmowy.
+Decyzje właściciela z 2026-12-01: D1 = B; D9 = propozycja z planu (potwierdzone po przeglądzie etapu 1), odstępstwa
+etapu 1 od makiety przyjęte; D2–D8, D10, D11 i reguła CI siatki — sekcja „Decyzje do podjęcia” (rozstrzygnięcia
+zaznaczone przy każdej); D12 — odłożone.
 Makieta etapu 1 (komputer i telefon, poza repozytorium, prywatna): <https://claude.ai/artifact/K7Voyd1ewFaCL32QoNk7MG>.
 
 Analizę wstępną wykonano na `03b4ec97` (przed scaleniem #1120). Liczby w sekcji „Stan dzisiejszy” przeliczono na
@@ -107,9 +107,9 @@ i nie jest objęta etapem 1.
 |---|---|---|---|
 | 0 | Warunki wstępne: scalenie #1120, makieta etapu 1, spis obliczeń bez czytelnego źródła, decyzje właściciela | brak | #1120 scalony 2026-11-30; makieta gotowa; spis obliczeń i lista testów gotowe poza repozytorium; decyzje otwarte |
 | 1 | „Dodaj leczenie” otwiera wybór rodzaju leczenia; rejestr modułów; sekcja GH w „Leczeniu” z dzisiejszym panelem i przejściem do DocPro | brak — bez zmiany zapisu i obliczeń | D1 = B, D9 potwierdzone, odstępstwa od makiety przyjęte (2026-12-01); scalony 2026-12-01 (#1139) — opis wykonania niżej |
-| 2 | Zestaw testów kalkulatora; czytelne źródło obu plików GH; wyjęcie obliczeń do czytelnych modułów (także `gh_therapy_segments.js`) | refaktoryzacja: wyniki bez zmian, wykazane testem różnicowym; bez takiego dowodu zmiana kliniczna (§3) | krok 1 (siatka testów kalkulatora) w szkicu PR, po scaleniu #1140 — opis niżej; kroki 2–3 czekają na D5, D6, D8, D10 |
-| 3 | Kalkulator dawki i wydania leku w sekcji GH; wynik zapisany w otwartej wizycie | funkcjonalna: ten sam kod obliczeń, nowe miejsce i zapis w wizycie; makieta | po etapie 1; czeka na D2, D4, D7, D10 |
-| 4a | Wpis w Karcie: pierwsze Włączenie i punkt z pomiaru bieżącej wizyty | funkcjonalna: te same reguły `VildaGhPunkty`; makieta | po etapie 1; czeka na D11 |
+| 2 | Zestaw testów kalkulatora; czytelne źródło obu plików GH; wyjęcie obliczeń do czytelnych modułów (także `gh_therapy_segments.js`) | refaktoryzacja: wyniki bez zmian, wykazane testem różnicowym; bez takiego dowodu zmiana kliniczna (§3) | krok 1 scalony (#1144); D5, D6, D8, D10 i CI rozstrzygnięte 2026-12-01 — kroki 2–3 w toku |
+| 3 | Kalkulator dawki i wydania leku w sekcji GH; wynik zapisany w otwartej wizycie | funkcjonalna: ten sam kod obliczeń, nowe miejsce i zapis w wizycie; makieta | po etapie 2 (D7: najpierw wyjęcie obliczeń); D2, D4, D10 rozstrzygnięte 2026-12-01 |
+| 4a | Wpis w Karcie: pierwsze Włączenie i punkt z pomiaru bieżącej wizyty | funkcjonalna: te same reguły `VildaGhPunkty`; makieta | po etapie 1; D11 = tak, z makietą do akceptacji (2026-12-01) |
 | 4b | Edycja, usuwanie i punkt wsteczny w Karcie | funkcjonalna | po 4a |
 | 4c | Czytelna tabela punktów i wskaźniki | refaktoryzacja z testem różnicowym (§3) | po etapie 2 |
 | 5 | Odnośniki z Karty przestają prowadzić do DocPro; GH w DocPro najpierw tylko do odczytu, potem wyłączone. Z przekazania wizyty Karta → DocPro (#1120) znika tylko część GH | brak | po etapie 4 |
@@ -226,9 +226,9 @@ najpierw scalenie #1140, potem tylko krok 1, bez archiwum materiałów):
 - **Pliki:** `tests/e2e/gh-kalkulator-siatka.spec.mjs` (test i generator wzorca), `tests/support/gh-kalkulator-siatka.mjs`,
   `tests/fixtures/gh-kalkulator-wzorzec.json` (ok. 2,1 MB, jeden przypadek na wiersz). Kontrola dodatnia: podmiana kroku
   wstrzykiwacza w kalkulatorze daje różnicę. Czas: ok. 1,3 min (4 równoległe konteksty).
-- **Do decyzji właściciela:** CI dla PR-ów uruchamia tę siatkę tylko wtedy, gdy PR zmienia jej plik (lista podstawowych
-  E2E w `tests/support/odlamki-e2e.mjs`). Żeby chroniła każdą zmianę kalkulatora, trzeba ją dopisać do listy
-  podstawowych albo uruchamiać przy zmianie plików GH.
+- **CI (decyzja właściciela 2026-12-01):** siatka idzie w PR-ze, który zmienia pliki ładowane przez jej stronę testową,
+  `docpro.html`, wzorzec albo pomocnik siatki (`SIATKA_KALKULATORA_GH` w `tests/support/odlamki-e2e.mjs`); inne PR-y
+  jej nie uruchamiają.
 
 ### Etap 3 — kalkulator w Karcie
 
@@ -451,37 +451,47 @@ Zmienił 90 plików (+2306 / −392; poza testami i HTML 23 pliki, +1097 / −14
   kalkulator: liczy dawkę i pozwala wpisywać punkty leczenia, których nie zapisuje w żadnej wizycie. Propozycja: po
   etapie 5 zostaje sam kalkulator dawki, bez zapisu i bez punktów; do wyboru miejsce — „Narzędzia kliniczne” na stronie
   głównej albo okrojone okno w DocPro. Punkty leczenia tylko w Karcie.
+  **Rozstrzygnięte 2026-12-01:** po etapie 5 sam kalkulator dawki, bez zapisu i bez punktów, w „Narzędziach klinicznych” na stronie głównej; punkty leczenia tylko w Karcie.
 - **D3** — zakres rezygnacji z DocPro: propozycja — do Karty przechodzą terapie prowadzone w czasie (GH, otyłość,
   bisfosfoniany); kalkulatory bez zapisu (antybiotyki, grypa, nadciśnienie, rak tarczycy) zostają jako narzędzia.
+  **Rozstrzygnięte 2026-12-01:** jak w propozycji.
 - **D4** — tryb „Tylko odczyt”: czy wolno w nim policzyć dawkę jako podgląd bez zapisu i czy wolno zaplanować wizytę
   kontrolną w Terminarzu. Punkty leczenia — tylko w rozpoczętej lub edytowanej wizycie.
+  **Rozstrzygnięte 2026-12-01:** podgląd dawki bez zapisu — tak; wizyta kontrolna w Terminarzu i punkty leczenia — tylko w rozpoczętej lub edytowanej wizycie.
 - **D5** — czytelne źródło: (a) czy opisany dowód równoważności wystarcza jako „jednoznaczny sposób odtworzenia
   artefaktu” (`AGENTS.md` §2), mimo że bieżącego pliku nie da się odbudować bajt w bajt; (b) czy esbuild może być
   narzędziem deweloperskim wyłącznie do tego sprawdzania; (c) artefakt ze źródłem obok (każdą późniejszą zmianę
   wprowadza się w obu plikach, automat pilnuje zgodności, w źródle do poprawienia 60 błędów ESLint) czy plik czytelny
   wdrażany wprost (testy w 16–18 z 33 plików trzeba przepiąć z tekstu artefaktu na zachowanie; pliki rosną z ok. 92
   i 133 KB do ok. 150–170 KB).
+  **Rozstrzygnięte 2026-12-01:** (a) tak, (b) tak — esbuild wyłącznie jako narzędzie sprawdzające, (c) czytelny plik wdrażany wprost.
 - **D6** — czy istnieje lokalny folder źródeł z czerwca–lipca 2026 (albo jego kopia zapasowa).
+  **Rozstrzygnięte 2026-12-01:** są czytelne źródła obu plików z 2026-07-07 (strukturalnie identyczne z artefaktami z `202a3154`); zapisane w gałęzi roboczej `agent/gh-zrodla-lipiec`, `zrodla/gh-2026-07-07/` z opisem sprawdzenia. Zmiany po 7.07 trzeba odtworzyć z historii `audyt`.
 - **D7** — kolejność: kalkulator w Karcie na dzisiejszym pliku (szybciej; zminifikowana część bez zmian, zmienia się
   tylko czytelny blok z #1120; kalkulator nadal czyta masę z pól formularza) czy dopiero po wyjęciu obliczeń.
+  **Rozstrzygnięte 2026-12-01:** najpierw wyjęcie obliczeń (etap 2), potem kalkulator w Karcie.
 - **D8** — czy przeniesienie 1:1 stałych bez zapisanego źródła medycznego (tabela programów, przeliczenia, teksty
   zaleceń, daty kontroli) wystarczy opisać jako „przeniesione bez zmian” z testem różnicowym, czy każda tabela
   potrzebuje najpierw źródła i wpisu w `ALGORITHMS.md`. `AGENTS.md` §3 i `docs/ARCHITECTURE.md` wymagają przy
   modyfikacji modułu referencyjnego, żeby normy były w osobnym pliku danych z nazwanym źródłem. Propozycja: tabela
   programów przechodzi 1:1 do pliku danych (jak `vilda_gh_dawka_dane.js`) z polem źródła do uzupełnienia przez
   właściciela.
+  **Rozstrzygnięte 2026-12-01:** przeniesienie 1:1 do plików danych z testem „te same wyniki” i polem źródła do uzupełnienia przez właściciela.
 - **D9** — wygląd sekcji GH. Etap 1 pokazuje dzisiejszy panel GH (kafle i przełącznik „Przegląd | Trend dawki |
   Analiza”) pod nagłówkiem w stylu pozostałych sekcji „Leczenia”, bez zmiany `vilda_auth_ui.js`. Pełne przerysowanie
   panelu w stylu nowych sekcji wymaga napisania go od nowa w czytelnym kodzie i jest możliwe najwcześniej w etapie 4c.
   Do decyzji: czy takie przerysowanie robić. **2026-12-01: etap 1 bez przerysowania — potwierdzone przez właściciela.**
 - **D10** — nowe pliki JS od etapu 2: paczka interfejsu wizyt (propozycja), dopisywanie do istniejących plików czy
   podniesienie limitu 600 żądań.
+  **Rozstrzygnięte 2026-12-01:** paczka interfejsu wizyt.
 - **D11** — pierwsze „Włączenie leczenia” poza DocPro. Decyzja z 2026-10-07 (P-GH-PUNKT-Z-WIERSZA) pozwala dodać punkt GH
   poza DocPro tylko wtedy, gdy pacjent ma już punkt Włączenia. Etap 4a to zmienia: Włączenie wpisuje się w Karcie.
   Potrzebne potwierdzenie i makieta.
+  **Rozstrzygnięte 2026-12-01:** tak — Włączenie w Karcie w rozpoczętej wizycie; makieta do akceptacji przed kodowaniem (etap 4a).
 - **D12** — trzy tabele dawek programów (kalkulator, `gh_therapy_segments.js`, pasmo w `vilda_auth_ui.js`): czy różnica
   dla SNP (0,025 i 0,034 mg/kg/d) jest zamierzona, która tabela jest wzorcem i jakie ma źródło. Do tej decyzji tabele
   przenosi się osobno, bez scalania.
+  **2026-12-01: odłożone** — tabele przenoszone osobno, bez scalania, do decyzji klinicznej właściciela.
 
 ## Rozstrzygnięcia wykonawcy (do przeglądu właściciela)
 
