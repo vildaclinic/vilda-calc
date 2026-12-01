@@ -35,7 +35,7 @@ describe('Plik danych opakowań GH/IGF-1', () => {
     // Karta GH/IGF-1 ma te same zawartości (mgPerUnit) — gdyby się rozjechały, liczba z ilości leku byłaby inna.
     const karta = fs.readFileSync(path.join(korzen, 'gh_igf_therapy.js'), 'utf8');
     for (const [lek, mg] of Object.entries(zawartosc)) {
-      expect(karta).toContain(`"${lek}":{mgPerUnit:${mg},`);
+      expect(karta).toMatch(new RegExp(`'${lek.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}':\\s*\\{ mgPerUnit:\\s*${String(mg).replace('.', '\\.')},`));
     }
   });
 

@@ -22600,7 +22600,7 @@ zmiany, zamiany wyroczni dotyczą jednego fragmentu i sprawdzają, że występuj
 (+ pin w `tests/unit/klirens-ui-model.test.mjs`), `tests/fixtures/wersje-zasobow.json` — z `npm run podbij-wersje`
 względem `audyt` `ff2d0ff`.
 
-## Increlex: wpis lekarza nie ginie przez limit 0,12 mg/kg przy masie pośredniej (P-GH-INCRELEX-MASA, SW 1.1.638, `gh_igf_therapy.js` 38, 2026-12-01)
+## Increlex: wpis lekarza nie ginie przez limit 0,12 mg/kg przy masie pośredniej (P-GH-INCRELEX-MASA, SW 1.1.639, `gh_igf_therapy.js` 39, 2026-12-01)
 
 **Skąd.** Przegląd P-GH-DAWKA-DOMYSLNA (2026-12-01) i polecenie właściciela z tego dnia („rób increlex”). Reguła
 P-GH-INCRELEX-PODANIE: wpis lekarza (dawka na podanie albo mg/kg na podanie) ustala dawkę podawaną; zmiana masy jej nie
@@ -22614,9 +22614,10 @@ Increlex 40 mg, program IGF-1).**
 - zapis stanu karty (F5) w chwili masy pośredniej niósł 0,4 mg, więc po odświeżeniu wpis lekarza był utracony;
 - wpis 5 mg przy 33 kg → 3,9 mg (limit, komunikat), potem „40” → 0,4 mg.
 
-**Przyczyna.** Po zmianie masy karta zapominała wpis lekarza (`Gdq` dotyczy tylko masy przy wpisie — opis zaokrąglenia)
-i liczyła limit z pola dawki na podanie, do którego sama wpisuje wynik limitu (`Gdinc`, `Gdinw`). Wynik limitu przy masie
-pośredniej stawał się dawką.
+**Przyczyna.** Po zmianie masy karta zapominała wpis lekarza (`givenDoseRounding`, dawniej `Gdq`, dotyczy tylko masy
+przy wpisie — opis zaokrąglenia) i liczyła limit z pola dawki na podanie, do którego sama wpisuje wynik limitu
+(`igfDailyFromGivenDose`, `syncIgfGivenDose`; dawniej `Gdinc`, `Gdinw`). Wynik limitu przy masie pośredniej stawał się
+dawką.
 
 **Reguła.** Wpis lekarza dla Increlexu jest zapamiętany w mg na podanie: z pola na podanie, z pola mg/kg na podanie ×
 masa przy wpisie (po zaokrągleniu do kroku, przed limitem) albo z odtworzonego stanu karty. Przy każdej masie dawka na
@@ -22625,10 +22626,12 @@ w dół”. Wpis nie zmienia się od zmiany masy. Zapis stanu karty niesie wpis.
 („Wpisano 2,6 mg, czyli 0,2 mg/kg na podanie — więcej niż…”), a nie o „najbliższym kroku”. Wyczyszczenie pola dawki
 cofa wpis (P-GH-DAWKA-DOMYSLNA, decyzja 4), zmiana programu albo preparatu — jak dotąd (dawka domyślna).
 
-**Zmiana (`gh_igf_therapy.js`).** Zmienna `Gdiw` (wpis w mg na podanie): ustawiana w `Gdinabs` (pole na podanie),
-`Gdintw` (mg/kg na podanie przy znanej masie; bez masy — tryb „kg” jak dotąd) i w `restoreState`; zerowana w `Gdpe`
-i przy wyczyszczeniu. `Gdinc` liczy limit z `Gdiw` w trybie „podawana”; `captureState` zapisuje `Gdiw` jako dawkę
-podawaną Increlexu; `komunikatObnizenia` dostaje wpis także po zmianie masy. Wstrzykiwacze dobowe i Ngenla — bez zmian
+**Zmiana (czytelny `gh_igf_therapy.js`, po P-GH-DO-KARTY etap 2 krok 2).** Zmienna `igfGivenEntry` (wpis w mg na
+podanie): ustawiana w `onGivenDoseInput` (pole na podanie), `onPerDoseKgInput` (mg/kg na podanie przy znanej masie; bez
+masy — tryb „kg” jak dotąd) i w `restoreGhIgfPersistState`; zerowana w `applyGivenDoseDefaults` i przy wyczyszczeniu.
+`igfDailyFromGivenDose` liczy limit z `igfGivenEntry` w trybie „podawana”; `captureGhIgfPersistState` zapisuje go jako
+dawkę podawaną Increlexu; `komunikatObnizenia` dostaje wpis także po zmianie masy (`igfGivenEntryFromKg` — wpis z pola
+mg/kg: komunikat jak dotąd). Wstrzykiwacze dobowe i Ngenla — bez zmian
 (limitu na kg nie mają). Wzory, kroki, limit i teksty modułu dawki — bez zmian.
 
 **Wpływ kliniczny.** Zamierzona zmiana wyniku dla Increlexu z wpisem lekarza: dawka na podanie nie zależy już od
@@ -22651,20 +22654,22 @@ obliczenia i stany karty nie są poprawiane.
 | wyczyszczenie pola dawki | propozycja programu dla bieżącej masy, jak dotąd | Vitest |
 | Omnitrope 10 mg, wpis i masa cyfra po cyfrze (kontrola) | bez zmian | Vitest |
 
-**Mutanty** (Vitest `gh-increlex-masa`, 28 testów): bez wpisu `Gdiw` — 18 (jak przed zmianą); bez zapisu wpisu
-w `captureState` — 4; bez odtworzenia wpisu — 2; bez wpisu w komunikacie — 2; komunikat bez rozróżnienia wpisu w mg
-i w mg/kg (`Gdiwk`) — 1. E2E `gh-increlex-masa`: na pliku sprzed zmiany 3 z 3 padają; bez wpisu w komunikacie — M1 i M3.
+**Mutanty** (Vitest `gh-increlex-masa`, 28 testów, na czytelnym pliku): bez wpisu `igfGivenEntry` — 18 (jak przed
+zmianą); bez zapisu wpisu w `captureGhIgfPersistState` — 4; bez odtworzenia wpisu — 2; bez wpisu w komunikacie — 2;
+komunikat bez rozróżnienia wpisu w mg i w mg/kg (`igfGivenEntryFromKg`) — 1 (zmierzone na wersji zminifikowanej
+przed P-GH-DO-KARTY etap 2 krok 2). E2E `gh-increlex-masa`: na pliku sprzed zmiany 3 z 3 padają; bez wpisu w komunikacie — M1 i M3.
 
 **Granice.**
 - Wpis ponad limit rośnie z masą najwyżej do wpisu (wyżej) — decyzja właściciela do potwierdzenia; alternatywa: zapamiętać
   dawkę po limicie przy wpisie (wtedy przy większej masie zostaje 3,9 mg, ale wpis przy omyłkowo małej masie ginie).
 - Opis zaokrąglenia pod polami (`opisZaokraglenia`) — jak dotąd tylko przy masie wpisu. Komunikat limitu po zmianie masy
-  mówi „Wpisano X mg” dla wpisu w mg; dla wpisu w mg/kg na podanie — „Najbliższy krok to X mg” jak dotąd (`Gdiwk`).
+  mówi „Wpisano X mg” dla wpisu w mg; dla wpisu w mg/kg na podanie — „Najbliższy krok to X mg” jak dotąd
+  (`igfGivenEntryFromKg`).
 - W zapisie stanu karty Increlexu z wpisem źródłem jest `dailyDoseAbs` (wpis lekarza w mg na podanie; wpis w mg bez
   zaokrąglenia do kroku); `dailyDose` jest przelicznikiem pola po limicie — dziś czyta go tylko odtworzenie, które
   w trybie „podawana” liczy z `dailyDoseAbs`.
 - Zdarzenie „change” pola preparatu bez zmiany wartości (Increlex → Increlex) przelicza dawkę z obliczenia karty
-  (`Gdprzed`/`Gdpo`) bez wpisu `Gdiw` — jak przed zmianą; przeglądarka nie wysyła takiego zdarzenia z listy, a monitor
+  (`givenDoseBeforeDrugChange`/`keepGivenDoseAfterDrugChange`) bez wpisu `igfGivenEntry` — jak przed zmianą; przeglądarka nie wysyła takiego zdarzenia z listy, a monitor
   i odtwarzanie wysyłają je tylko przy innej wartości.
 - Zmierzone w modelu karty i w Chromium (komputer). Safari / iOS — niezmierzone.
 
@@ -22675,9 +22680,9 @@ komputer): `gh-increlex-masa` 3/3 (trzykrotnie — 9/9), zamrożona siatka kalku
 ESLint i polityka repozytorium — zielone. Niezależna kontrola: bez błędów dawki; uwagi naniesione (wzorzec komunikatu
 w E2E, źródło wpisu w komunikacie) albo opisane w „Granicach”.
 
-**Wersje.** `gh_igf_therapy.js` 37 → 38 (`index.html` — ładowanie leniwe, `docpro.html`), precache (append-only),
-`SW_VERSION` 1.1.637 → 1.1.638 (+ pin w `tests/unit/klirens-ui-model.test.mjs`), `tests/fixtures/wersje-zasobow.json` —
-z `npm run podbij-wersje` względem `audyt` `1f84b28`.
+**Wersje.** `gh_igf_therapy.js` 38 → 39 (`index.html` — ładowanie leniwe, `docpro.html`), precache (append-only),
+`SW_VERSION` 1.1.638 → 1.1.639 (+ pin w `tests/unit/klirens-ui-model.test.mjs`), `tests/fixtures/wersje-zasobow.json` —
+z `npm run podbij-wersje` względem `audyt` `79a8f6d`.
 
 ## Karta pacjenta: „Aktualna dawka” Increlex w dawce na podanie (P-GH-INCRELEX-KARTA, SW 1.1.163, `vilda_auth_ui.js` 477, 2026-10-05)
 

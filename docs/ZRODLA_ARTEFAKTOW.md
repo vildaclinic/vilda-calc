@@ -78,6 +78,7 @@ opisana w dalszej części dokumentu. Skrypt należy wykonać po przeliczeniu we
 
 - **Artefakty w tym repozytorium są dziś jedynym aktualnym stanem kodu.** Ostatnie wgranie plików zbudowanych poza GitHubem to `ad98909a` (2026-07-29, #22 „Add files via upload”; wcześniej `265e9812`, 2026-07-24, „release: wdrożenie zmian lokalnych z 24.07.2026”). Od tego czasu 59 zminifikowanych plików, które istniały w chwili tego wgrania, zmieniło się tu w 616 commitach, a 6 doszło (5 bibliotek zewnętrznych i `vilda_centile_charts.js`) — tabela niżej.
 - **Lokalne czytelne źródła, jeżeli istnieją, są nieaktualne.** Zbudowanie z nich artefaktów i wgranie cofnęłoby zmiany z tabeli, także kliniczne. Przed takim buildem każdą zmianę trzeba najpierw przenieść do źródła.
+- **Wyjątek: `gh_igf_therapy.js` (kalkulator GH/IGF-1) jest od 2026-12-01 czytelnym źródłem publikowanym wprost** — odtworzenie i jego sprawdzenie: sekcja „`gh_igf_therapy.js` — czytelne źródło zamiast artefaktu” na końcu tego dokumentu.
 - **W żadnym dostępnym repozytorium GitHub nie ma aktualnego czytelnego źródła.** `vilda-calc`: czytelne wersje tylko w dawnej historii (np. `ios26-ui.js` do 2026-05-29). Prywatne `vilda-source`: kopia artefaktów, nie źródło (jego `ios26-ui.js` to bajt w bajt wersja z `f73cae2a`, 2026-06-29). Prywatne `vildaclinic`: puste.
 
 ## `ios26-ui.js`
@@ -4507,14 +4508,214 @@ SHA bez zmian) stosują tę samą jedną zmianę do wyroczni w samym teście (`Z
 `tests/unit/gh-edycja-karta.test.mjs` (atrapa monitora) i `tests/e2e/gh-edycja-karta.spec.mjs` (DocPro w powłoce).
 Reguły, przypadki i granice: `docs/clinical/ALGORITHMS.md`, P-GH-EDYCJA-KARTA.
 
+## `gh_igf_therapy.js` — czytelne źródło zamiast artefaktu (P-GH-DO-KARTY, etap 2, krok 2; 2026-12-01)
+
+Decyzja właściciela z 2026-12-01 (D5 c: „czytelny wprost”): kalkulator GH/IGF-1 jest publikowany jako czytelny plik,
+bez minifikacji. Od tej zmiany `gh_igf_therapy.js` w `audyt` jest źródłem — zmienia się go jak każdy czytelny plik.
+
+**Pochodzenie.** Punkt wyjścia: czytelne źródło z 2026-07-07 dostarczone przez właściciela (po minifikacji esbuild
+równoważne artefaktowi `202a3154` z 2026-07-07). Na nie przeniesiono ręcznie, w kolejności, wszystkie 15 zmian artefaktu
+z `audyt` od tego dnia: `28747250` (porównanie dawki punktu `toFixed(3)`), `9286353e` (bez `igfTargetPerDose`),
+`aa8b1193` (#212), `693b284b` (#299), `4e3ed7e9` (#344, P-DYMKI), `2e12e660` (#540, P-GH-WAZNOSC), `cff739c3` (#542,
+P-GH-DAWKA-PODAWANA), `72f62e01` (#543, P-GH-INCRELEX-PODANIE), `db8f26c8` (#547, P-GH-INCRELEX-TYTUL), `6739a5d8`
+(#549, P-GH-INIEKCJE-ZALECENIA), `8c2006b2` (#668, P-SCHOWEK-HIS-2), `e3efa991` (#1013, P-GH-WZNOWIENIE cz. 2),
+`0e96c994` (#1120, zapis obliczenia w wizycie — czytelny nagłówek pliku przeniesiony bez zmian), `275d13f4` (#1137)
+i `9ad80ef3` (#1140, P-GH-DAWKA-DOMYSLNA). Funkcje dopisane w artefakcie pod krótkimi nazwami (`Gd…`, `Gz…`) dostały
+nazwy opisowe; komentarze rejestru (`P-…`) zostały przy kodzie.
+
+**Sprawdzenie.** Po każdej z 15 zmian czytelny plik i artefakt tej wersji przeszły przez ten sam `esbuild --minify`
+(0.21.5), a wynik porównano drzewem składni (espree): struktura, literały i operatory muszą być identyczne, a każdy
+identyfikator musi wskazywać to samo wiązanie (deklarację) — nazwy lokalne mogą się różnić, nazwy globalne i klucze
+właściwości nie. Każdą z 15 zmian sprawdzono tak zaraz po przeniesieniu; rozstrzyga porównanie końcowe: czytelny plik
+jest równoważny `gh_igf_therapy.js` w `audyt` `ff2d0ff5`, a źródło z 2026-07-07 — artefaktowi `202a3154`.
+Jedna zamierzona różnica (decyzja właściciela 2026-12-01, alert CodeQL w #1147): w ostrzeżeniu o zakresie dawki GH
+nazwa programu z pola formularza idzie do HTML przez `_tzEsc(prog)` zamiast `${prog}`. Ta gałąź działa tylko dla
+programów z zakresem GH (SNP, PNN, ZT, PWS, SGA) — dla nich tekst jest identyczny (229 przypadków siatki bez zmiany).
+Bez tej jednej zmiany plik jest równoważny artefaktowi. Kontrola dodatnia: zamiana dwóch zmiennych w jednym wyrażeniu (`wartosc`/`waga`) i odwrócenie
+granic zakresu Increlex są wykrywane. Osobno siatka 651 przypadków (`tests/e2e/gh-kalkulator-siatka.spec.mjs`) i testy
+e2e GH przechodzą na czytelnym pliku bez zmiany wzorca. Skrypt porównania (Node, `espree` i `eslint-scope` z
+`node_modules`, `esbuild` poza zależnościami repozytorium):
+
+<details><summary>alfa.cjs — równoważność po minifikacji</summary>
+
+```js
+// Użycie: esbuild A.js --minify > a.min.js; esbuild B.js --minify > b.min.js; node alfa.cjs a.min.js b.min.js
+// alfa.cjs <a.js> <b.js> : równoważność alfa — struktura jak w roznice.cjs, a każdy identyfikator zastąpiony
+// numerem wiązania (deklaracji, do której się odwołuje); nazwy globalne i klucze właściwości zostają dosłownie.
+const fs=require('fs'),{parse}=require('/home/user/vilda-calc/node_modules/espree'),scope=require('/home/user/vilda-calc/node_modules/eslint-scope');
+function prep(src){
+ const ast=parse(src,{ecmaVersion:'latest',range:true});
+ const sm=scope.analyze(ast,{ecmaVersion:2022,sourceType:'script'});
+ const bind=new Map(); // Identifier node -> Variable
+ for(const s of sm.scopes){for(const v of s.variables){for(const id of v.identifiers)bind.set(id,v);for(const r of v.references)bind.set(r.identifier,v);}}
+ return {ast,bind};
+}
+function fold(n){if(!n||typeof n!=='object')return n;for(const k of Object.keys(n)){const x=n[k];if(Array.isArray(x))n[k]=x.map(fold);else if(x&&typeof x==='object')n[k]=fold(x);}
+ if(n.type==='BinaryExpression'&&n.left.type==='Literal'&&n.right.type==='Literal'&&typeof n.left.value==='number'&&typeof n.right.value==='number'&&['*','+','-','/'].includes(n.operator)){return {type:'Literal',value:eval(n.left.value+n.operator+n.right.value)};}
+ // !!!x = !x (starsze esbuild nie skracało potrójnej negacji)
+ if(n.type==='UnaryExpression'&&n.operator==='!'&&n.argument.type==='UnaryExpression'&&n.argument.operator==='!'&&n.argument.argument.type==='UnaryExpression'&&n.argument.argument.operator==='!')return n.argument.argument;
+ if(n.type==='TemplateLiteral'&&n.expressions.length===0)return {type:'Literal',value:n.quasis[0].value.cooked};
+ if(n.type==='IfStatement'){for(const k of ['consequent','alternate'])if(n[k]&&n[k].type==='BlockStatement'&&n[k].body.length===1)n[k]=n[k].body[0];}
+ if(Array.isArray(n.body)&&(n.type==='BlockStatement'||n.type==='Program')&&n.body.some(b=>b.type==='BlockStatement'))n.body=n.body.flatMap(b=>b.type==='BlockStatement'?b.body:[b]);
+ return n;}
+function toks(src){const {ast,bind}=prep(src);const root=fold(ast);
+ const order=new Map();let c=0;
+ (function v(n){if(!n||typeof n!=='object')return;if(Array.isArray(n)){n.forEach(v);return;}if(typeof n.type!=='string')return;if(n.type==='Identifier')order.set(n,c++);
+  for(const k of Object.keys(n).sort()){if(['type','range','start','end','loc'].includes(k))continue;const x=n[k];if(x&&typeof x==='object')v(x);}})(root);
+ const out=[];
+ (function v(n){if(!n||typeof n!=='object')return;if(Array.isArray(n)){out.push('[');n.forEach(v);out.push(']');return;}if(typeof n.type!=='string')return;out.push(n.type);
+  if(n.type==='Identifier'){const b=bind.get(n);if(b&&b.scope.type!=='global'){const d=b.identifiers[0];out.push('#'+(order.has(d)?order.get(d):'?'+b.name));}else out.push('$'+n.name);}
+  if(n.type==='Literal')out.push(JSON.stringify(n.value));if(n.type==='TemplateElement')out.push(JSON.stringify(n.value.cooked));if(n.operator)out.push(n.operator);if(n.kind)out.push(n.kind);
+  for(const k of Object.keys(n).sort()){if(['type','start','end','range','loc','name','raw','operator','kind'].includes(k))continue;if(k==='value'&&(n.type==='Literal'||n.type==='TemplateElement'))continue;const x=n[k];if(x&&typeof x==='object')v(x);else if(typeof x==='boolean')out.push(k+':'+x);}})(root);
+ return out;}
+const A=toks(fs.readFileSync(process.argv[2],'utf8')),B=toks(fs.readFileSync(process.argv[3],'utf8'));
+let r=0;const n=Math.min(A.length,B.length);
+for(let i=0;i<n&&r<10;i++){if(A[i]!==B[i]){r++;console.log('ROZNICA @',i,'|',A.slice(i-12,i+6).join(' '),'||',B.slice(i-12,i+6).join(' '));}}
+console.log(r||A.length!==B.length?'ROZNE ('+r+') '+A.length+'/'+B.length:'ALFA-ROWNOWAZNE',A.length);
+```
+
+</details>
+
+**Nazwy.** Opisy łatek wyżej i wpisy w `docs/clinical/ALGORITHMS.md` sprzed tej zmiany używają nazw z artefaktu.
+Odpowiedniki w czytelnym pliku (deklaracje modułu; nazwy lokalne funkcji pominięte):
+
+| Artefakt | Czytelny plik |
+| --- | --- |
+| `K` | `ghIgfSetTrustedHtml` |
+| `he` | `ghIgfClearHtml` |
+| `St` | `logGhIgfError` |
+| `w` | `logGhIgfWarn` |
+| `de` | `GH_DRUGS` |
+| `_e` | `IGF_DRUGS` |
+| `Ke` | `DEFAULT_DRUG_BY_PROGRAM` |
+| `ce` | `DRUG_UNITS` |
+| `O` | `isDailySomatotropinDrug` |
+| `ue` | `editingPerKg` |
+| `X` | `editingPerDay` |
+| `ge` | `mgPerDayDecimals` |
+| `we` | `pluralizePL` |
+| `Be` | `formatAmpoulesPL` |
+| `ye` | `formatMonthsPL` |
+| `Pe` | `formatPensPL` |
+| `Ue` | `formatInjectionsPL` |
+| `Ze` | `easterDate` |
+| `Ve` | `getPolishHolidays` |
+| `Oe` | `isWeekend` |
+| `Fe` | `isHoliday` |
+| `_` | `isWorkingDay` |
+| `N` | `addDays` |
+| `te` | `startOfDay` |
+| `ae` | `parseLocalDateInput` |
+| `Ie` | `dayNamePl` |
+| `J` | `formatDatePl` |
+| `oe` | `formatDateShort` |
+| `Ee` | `findGhControlDate` |
+| `be` | `findSomatrogonDates` |
+| `Q` | `_tzFmtNum` |
+| `Ge` | `_tzEsc` |
+| `Ye` | `_tzToISODate` |
+| `qe` | `_tzFmtDatePl` |
+| `Ne` | `_tzControlDateForDays` |
+| `$e` | `_tzCurrentPatientId` |
+| `Xe` | `_tzCurrentAgeMonths` |
+| `Te` | `_tzPatientName` |
+| `Je` | `_tzCardState` |
+| `Qe` | `_tzLatestPoint` |
+| `et` | `_tzPointMatchesCard` |
+| `tt` | `_tzVisitFromPoint` |
+| `nt` | `_tzVisitFromCard` |
+| `at` | `_tzEnoughToSave` |
+| `ot` | `_tzSaveVisit` |
+| `ie` | `_tzToast` |
+| `ke` | `_tzCloseModal` |
+| `ze` | `_tzOpenVisitModal` |
+| `Ct` | `findStartForManual` |
+| `it` | `findFirstInjectionStartForManual` |
+| `rt` | `_igfVialsPL` |
+| `Le` | `buildIgf1Lines` |
+| `We` | `buildGhRecommendation` |
+| `lt` | `buildSomatrogonRecommendation` |
+| `st` | `buildSomatrogonManualRecommendation` |
+| `dt` | `buildGhManualRecommendation` |
+| `Se` | `copyRecommendationToClipboard` |
+| `ct` | `showGhToast` |
+| `U` | `PROGRAMS` |
+| `v` | `fmt` |
+| `ve` | `num` |
+| `me` | `kg` |
+| `ut` | `createCard` |
+| `gt` | `PROGRAM_ORDER` |
+| `Ce` | `mountCard` |
+| `De` | `populateDrugs` |
+| `pe` | `applyDefaults` |
+| `yt` | `weekRangeDaily` |
+| `Gdq` | `givenDoseRounding` |
+| `Gdx` | `penNoteKeptKey` |
+| `Gdh` | `penNoteLastHtml` |
+| `Gdkb` | `doctorPerKgDose` |
+| `Gdkn` | `proposalProg` |
+| `Gdkp` | `proposalDrug` |
+| `Gdc` | `igfLoweredDose` |
+| `Gdtw` | `perDoseKgTyping` |
+| `Gdpod` | `isPerDoseDrug` |
+| `Gdkg` | `showPerDoseKgField` |
+| `Gdinc` | `igfDailyFromGivenDose` |
+| `Gdinw` | `syncIgfGivenDose` |
+| `Gdintw` | `onPerDoseKgInput` |
+| `Gdinz` | `igfDoseOutOfRange` |
+| `Gdtwin` | `installPerDoseKgInput` |
+| `Gzi` | `injectionsText` |
+| `Gzl` | `pushDoseSplitLine` |
+| `Gzd` | `givenDoseOf` |
+| `Gzo` | `recommendationWarning` |
+| `Gzt` | `showRecommendationWarning` |
+| `Gdm` | `ghDoseModule` |
+| `Gdo` | `hasGivenDoseRules` |
+| `Gdw` | `givenDoseAnchor` |
+| `Gds` | `setGivenDoseAnchor` |
+| `Gdk` | `penNoteKey` |
+| `Gdd` | `currentDosePerKg` |
+| `Gdks` | `refreshProposalForProgram` |
+| `Gdinkg` | `onPerKgInputGivenDose` |
+| `Gdinabs` | `onGivenDoseInput` |
+| `Gdpe` | `applyGivenDoseDefaults` |
+| `Gdprzed` | `givenDoseBeforeDrugChange` |
+| `Gdpo` | `keepGivenDoseAfterDrugChange` |
+| `Gdzmien` | `switchDrug` |
+| `Gdng` | `syncNgenlaGivenDose` |
+| `Gdn66` | `ngenlaDoseDiffersFromRecommended` |
+| `Gdngb` | `ngenlaSummaryBadges` |
+| `Gdpanel` | `penNotePanelHtml` |
+| `Gdui` | `updateGivenDoseNotes` |
+| `Gdklik` | `onPenNoteClick` |
+| `Gdtzp` | `_tzPerDoseParts` |
+| `Gdtz` | `_tzDoseText` |
+| `Gdtzm` | `_tzDoseLine` |
+| `T` | `recalc` |
+| `mt` | `hideOldIgfSubbuttons` |
+| `pt` | `setupCustomDatePicker` |
+| `ft` | `captureGhIgfPersistState` |
+| `Ae` | `resetGhIgfManualControlUi` |
+| `ht` | `resetGhIgfCustomDaysUi` |
+| `Me` | `resetGhIgfPersistState` |
+| `wt` | `readSharedPersistSnapshot` |
+| `bt` | `readGhIgfPersistFallback` |
+| `kt` | `restoreGhIgfPersistState` |
+| `zt` | `handleGhIgfUserStateCleared` |
+| `vt` | `handleGhIgfModuleStateCleared` |
+| `je` | `setupGhIgfTherapyToggle` |
+| `Dt` | `bootGhIgfTherapyModule` |
+
 ### Kalkulator GH — wpis Increlexu przy zmianie masy (P-GH-INCRELEX-MASA)
 
-Zmiana jest wprowadzona bezpośrednio w publikowanym `gh_igf_therapy.js`, kotwicami występującymi dokładnie raz, bez
-ponownej minifikacji (2026-12-01). Nowa zmienna `Gdiw` (wpis lekarza dla Increlexu w mg na podanie) stoi obok `Gdq`
-(komentarz `P-GH-INCRELEX-MASA` przy deklaracji). Ustawiają ją `Gdinabs` (pole na podanie, tylko preparat „na podanie”),
-`Gdintw` (mg/kg na podanie × masa, `zaokraglone` z `dawkaNaPodanie`) i `restoreState` (`kt`); zerują `Gdpe`, puste pole
-dawki i `Gdintw` bez masy. `Gdinc` w trybie „podawana” liczy limit z `Gdiw`; `captureState` (`ft`) zapisuje `Gdiw` jako
-`dailyDoseAbs` Increlexu; wywołanie `komunikatObnizenia` dostaje `{pole:"podawana",wartosc:Gdiw}`, gdy `Gdq` jest puste.
+Zmiana w czytelnym `gh_igf_therapy.js` (2026-12-01, po P-GH-DO-KARTY etap 2 krok 2). Nowe zmienne modułu
+`igfGivenEntry` (wpis lekarza dla Increlexu w mg na podanie) i `igfGivenEntryFromKg` (wpis pochodzi z pola mg/kg na
+podanie) stoją obok `givenDoseRounding` (komentarz `P-GH-INCRELEX-MASA`). Ustawiają je `onGivenDoseInput` (pole na
+podanie, tylko preparat „na podanie”), `onPerDoseKgInput` (mg/kg na podanie × masa, `zaokraglone` z `dawkaNaPodanie`)
+i `restoreGhIgfPersistState`; zerują `applyGivenDoseDefaults`, puste pole dawki i `onPerDoseKgInput` bez masy.
+`igfDailyFromGivenDose` w trybie „podawana” liczy limit z `igfGivenEntry`; `captureGhIgfPersistState` zapisuje go jako
+`dailyDoseAbs` Increlexu; `komunikatObnizenia` dostaje `{pole:"podawana", wartosc: igfGivenEntry}`, gdy
+`givenDoseRounding` jest puste, a wpis pochodzi z pola na podanie.
 
 Testy: `tests/unit/gh-increlex-masa.test.mjs` (atrapa karty z prawdziwymi plikami, wspólna z `gh-dawka-domyslna` —
 `tests/support/gh-karta-atrapa.mjs`) i `tests/e2e/gh-increlex-masa.spec.mjs` (DocPro, F5). Reguły, przypadki i granice:
