@@ -206,6 +206,7 @@ html.vilda-embedded.vilda-form-host-desktop [data-vhome-screen="office"] #vhomeG
 }
 .vgs-back:hover, .vgs-add:hover { text-decoration: underline; text-underline-offset: .18em; }
 .vgs-results-footer { padding: var(--space-0-4) var(--space-1); border-top: var(--border-hairline) solid var(--vgs-line); }
+.vgs-results-more { position: sticky; bottom: 0; background: inherit; }
 .vgs-results-footer .vgs-add { padding-inline: 0; border: 0; background: transparent; }
 @media (max-width: 600px) {
   .vgs-launch .vgs-heading { align-items: flex-start; flex-direction: column; padding-block: var(--space-0-45) var(--space-0-85); margin-bottom: var(--space-0-85); gap: var(--space-0-4); }
