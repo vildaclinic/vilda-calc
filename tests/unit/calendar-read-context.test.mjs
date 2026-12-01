@@ -107,8 +107,8 @@ describe('Scoped calendar reads preserve public range/due results', () => {
       const record = await env.adapter.getPatientForUser(env.owner, ids[0]);
       await env.adapter.putPatientForUser(env.owner, { ...record, headerCipher: corrupt(record.headerCipher) });
     }
-    const context = reader(env);
-    await expect(context.listPatientNotesInRange(...ranges[0])).rejects.toBeTruthy();
+    await expect(reader(env).listPatientNotesInRange(...ranges[0])).rejects.toBeTruthy();
+    await expect(reader(env).listPatientNotesDueByDate(ranges[0][1])).rejects.toBeTruthy();
   });
 
   it('refuses construction while locked', async () => {

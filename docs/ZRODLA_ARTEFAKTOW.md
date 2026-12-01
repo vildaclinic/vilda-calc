@@ -848,12 +848,15 @@ natywny renderer wierszy/kategorii. `Rr`, `xe` i `remOdswiez` pozostają punktem
 montowania i harmonogramem. Nasłuchy geometrii w `Wr` wywołują
 `remInlineLayout`, a zdarzenia danych nadal wywołują `xe`.
 
-W `vilda_chrome.js` licznik `RemBadgeSequence` jest obok `kt`; `E` unieważnia
-poprzedni odczyt przy samym planowaniu odświeżenia. `kt` sprawdza numer żądania,
-tożsamość konta i sejfu przed zmianą DOM albo licznika pamięci sesji. Brak nowego
-bundlera, zależności aplikacji i pliku ładowanego w runtime. Testy
-`reminders-read-state.test.mjs` wycinają funkcje przez AST i wykonują ten kod,
-bez odrębnej kopii algorytmu. Szczegóły: P-PRZYPOMNIENIA-STAN w ALGORITHMS.md.
+W `vilda_chrome.js` powłoka odczytuje przypomnienia dla dzwonka przez
+`createCalendarReader` w funkcji `kt`. Strona otwarta samodzielnie wykonuje
+ten sam odczyt. Osadzony panel pobiera od powłoki stan i liczbę przypomnień
+dla bieżącego konta przez `getReminderBadgePresentation`. `RemCancelRead`
+unieważnia żądanie i zwalnia czytnik, a `kt` sprawdza numer żądania, konto
+i sejf przed publikacją wyniku. Testy `reminders-read-state.test.mjs` wykonują
+te funkcje z artefaktu. Test `header-bell-states.spec.mjs` sprawdza współpracę
+powłoki i panelu w przeglądarce. Powiązany wpis w ALGORITHMS.md nosi nazwę
+P-PRZYPOMNIENIA-STAN.
 
 ## Łatka P-PRZYPOMNIENIA-ECHO (`vilda_auth_ui.js` 485 → 486, 2026-10-13)
 
