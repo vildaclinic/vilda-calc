@@ -715,7 +715,12 @@
       if (scope.snapshotId) {
         const target = {visitId: scope.visitId, snapshotId: scope.snapshotId, rev: scope.revision};
         const row = findSaved(await scope.vault.getPatientVisits(patientId), target);
-        if (!currentWriter() || !status.isSubmittedFormCurrent(submitted) || !archive.isCurrent()) return false;
+        if (!currentWriter() || !status.isSubmittedFormCurrent(submitted) || !archive.isCurrent()) {
+          // The form changed while the saved revision was read. As after the
+          // write below, finishing must say why the visit stays open.
+          if (finishVisit && currentWriter()) source.VildaDymek?.pokaz('Wizyta pozostaje otwarta. Sprawdź aktualne zmiany przed zakończeniem.', {ton: 'info'});
+          return false;
+        }
         if (!row) {
           source.VildaDymek?.pokaz('Zapis wizyty uległ zmianie. Otwórz aktualną wersję z historii przed edycją.', {ton: 'info'});
           return false;
