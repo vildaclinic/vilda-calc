@@ -73,6 +73,11 @@ test('podpowiedzi czytają kartotekę na żądanie i odrzucają wynik po blokadz
         Object.defineProperty(window, 'VildaVault', { configurable: true, writable: true, value: vault });
         const list = vault.listPatients;
         const probe = window.__patientDirectoryProbe = { calls: 0, holdNext: false, release: null };
+        const subscribe = vault.onPatientDirectoryChanged;
+        vault.onPatientDirectoryChanged = function (callback) {
+          probe.directoryChanged = callback;
+          return subscribe?.call(this, callback);
+        };
         vault.listPatients = async function (...args) {
           probe.calls++;
           const hold = probe.holdNext;
@@ -130,6 +135,26 @@ test('podpowiedzi czytają kartotekę na żądanie i odrzucają wynik po blokadz
   await expect(names).toHaveText(['Fikcyjny Zofia']);
   await input.fill('Ant');
   await expect(suggestions).toBeHidden();
+
+  const signal = { type: 'note-changed', action: 'directory-changed', sender: 'synthetic-vault', changeId: 'synthetic-vault:1', ts: 1 };
+  await page.evaluate(signal => window.__patientDirectoryProbe.directoryChanged(signal), signal);
+  await input.fill('Bea');
+  await expect(names).toHaveText(['Fikcyjny Beata']);
+  const afterChange = await calls();
+  await page.evaluate(signal => window.dispatchEvent(new StorageEvent('storage', {
+    key: 'vilda-note-changed-ping-v1', newValue: JSON.stringify(signal),
+  })), signal);
+  await expect(names).toHaveText(['Fikcyjny Beata']);
+  await input.fill('Zof');
+  await expect(names).toHaveText(['Fikcyjny Zofia']);
+  expect(await calls(), 'powtórka tego samego zapisu nie odczytuje kartoteki ponownie').toBe(afterChange);
+  await page.evaluate(signal => window.dispatchEvent(new StorageEvent('storage', {
+    key: 'vilda-note-changed-ping-v1', newValue: JSON.stringify({ ...signal, changeId: 'synthetic-vault:2' }),
+  })), signal);
+  await expect(suggestions).toBeHidden();
+  await input.fill('Bea');
+  await expect(names).toHaveText(['Fikcyjny Beata']);
+  expect(await calls(), 'odrębny zapis w tej samej chwili wymaga świeżej kartoteki').toBe(afterChange + 1);
 
   for (const dismiss of ['Escape', 'Tab']) {
     await input.fill('');

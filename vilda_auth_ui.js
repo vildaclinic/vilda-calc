@@ -7355,20 +7355,31 @@ function Ua() {
 }
 function ji(t){var a=t||Xe;if(!(!ie||!a||ie.style.display==="none")){var n=a.getBoundingClientRect();n.width<=0&&n.height<=0||(ie.style.left=n.left+"px",ie.style.top=n.bottom+4+"px",ie.style.width=n.width+"px")}}
 var patientSuggestionDirectory = null, patientSuggestionVault = null;
+var patientSuggestionChanges = new Set();
 
 function clearPatientSuggestions() {
   patientSuggestionDirectory = null;
   Ua();
+}
+function patientSuggestionsChanged(signal, affectsDirectory = true) {
+  // The vault hook, BroadcastChannel and storage can deliver the same write
+  // on different turns, even after the user has reopened the suggestions.
+  if (typeof signal?.changeId === 'string' && signal.changeId) {
+    if (patientSuggestionChanges.has(signal.changeId)) return;
+    patientSuggestionChanges.add(signal.changeId);
+    if (patientSuggestionChanges.size > 64) patientSuggestionChanges.delete(patientSuggestionChanges.values().next().value);
+  }
+  if (affectsDirectory) clearPatientSuggestions();
 }
 // Older vaults have no post-write hook for file imports or split-name migration.
 // A failed operation may already have written some rows. Drop cached suggestions
 // without reading the directory; the next actual query will load it.
 function notifyLegacyPatientDirectoryChange(vault) {
   if (typeof vault.onPatientDirectoryChanged === 'function') return;
-  try { clearPatientSuggestions(); } catch (_) {}
   var now = Date.now();
   var signal = {type:'note-changed', action:'directory-changed', sender:'patient-directory-ui',
     changeId:now.toString(36) + '-' + Math.random().toString(36).slice(2), ts:now};
+  try { patientSuggestionsChanged(signal); } catch (_) {}
   try { kn?.postMessage(signal); } catch (_) {}
   try { i.localStorage?.setItem('vilda-note-changed-ping-v1', JSON.stringify(signal)); } catch (_) {}
 }
@@ -7383,19 +7394,26 @@ async function migratePatientNamesForUI(vault) {
 }
 function watchPatientSuggestionVault(vault) {
   if (patientSuggestionVault === vault) return;
+  if (patientSuggestionVault) patientSuggestionChanges.clear();
   clearPatientSuggestions();
   patientSuggestionVault = vault;
-  function changed() {
-    if (vault === patientSuggestionVault) clearPatientSuggestions();
+  function sessionChanged() {
+    if (vault !== patientSuggestionVault) return;
+    patientSuggestionChanges.clear();
+    clearPatientSuggestions();
   }
-  vault.onUnlock?.(changed);
-  vault.onLock?.(changed);
-  vault.onPatientSaved?.(changed);
-  vault.onPatientDeleted?.(changed);
-  vault.onPatientDirectoryChanged?.(changed);
-  vault.onPatientNoteChanged?.(function (note) {
+  function changed(signal, affectsDirectory) {
+    if (vault === patientSuggestionVault) patientSuggestionsChanged(signal, affectsDirectory);
+  }
+  function patientChanged(_patient, signal) { changed(signal); }
+  vault.onUnlock?.(sessionChanged);
+  vault.onLock?.(sessionChanged);
+  vault.onPatientSaved?.(patientChanged);
+  vault.onPatientDeleted?.(patientChanged);
+  vault.onPatientDirectoryChanged?.(signal => changed(signal));
+  vault.onPatientNoteChanged?.(function (note, signal) {
     // The projected directory name can also come from the patient's profile log.
-    if (note?.id?.startsWith('prf-')) changed();
+    changed(signal, typeof note?.id !== 'string' || note.id.startsWith('prf-'));
   });
 }
 function currentPatientSuggestions(read) {
@@ -7635,7 +7653,7 @@ function Ii() {
   function directorySignal(signal) {
     // Vault broadcasts omit identifiers. Only a badge recount is known not
     // to change the effective directory.
-    if (signal?.type === 'note-changed' && signal.action !== 'recount') clearPatientSuggestions();
+    if (signal?.type === 'note-changed' && signal.action !== 'recount') patientSuggestionsChanged(signal);
   }
   kn?.addEventListener?.('message', function (event) { directorySignal(event.data); });
   i.addEventListener('storage', function (event) {

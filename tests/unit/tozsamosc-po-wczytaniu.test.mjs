@@ -225,7 +225,8 @@ describe('Podpowiedź pacjenta przy zablokowanym polu tożsamości (P-TOZSAMOSC-
     const win = { localStorage: { setItem: (key, value) => stored.set(key, value) } };
     let cleared = 0;
     const { migrate, watch } = new Function('i', 'kn', 'clearPatientSuggestions',
-      `let patientSuggestionVault = null; ${wytnij('watchPatientSuggestionVault')}
+      `let patientSuggestionVault = null, patientSuggestionChanges = new Set();
+       ${wytnij('patientSuggestionsChanged')} ${wytnij('watchPatientSuggestionVault')}
        ${wytnij('notifyLegacyPatientDirectoryChange')} async ${wytnij('migratePatientNamesForUI')}
        return { migrate: migratePatientNamesForUI, watch: watchPatientSuggestionVault };`)(
       win, { postMessage: signal => sent.push(signal) }, () => { cleared++; },
@@ -269,7 +270,8 @@ describe('Podpowiedź pacjenta przy zablokowanym polu tożsamości (P-TOZSAMOSC-
     field.setAttribute = () => {};
     const calls = [];
     new Function('i', 'vo', 'kn', 'showPatientSuggestions', 'Ua', 'clearPatientSuggestions',
-      `var yo = false; function gs() {} function xs() {} ${wytnij('Ii')} Ii();`)(
+      `var yo = false, patientSuggestionChanges = new Set(); function gs() {} function xs() {}
+       ${wytnij('patientSuggestionsChanged')} ${wytnij('Ii')} Ii();`)(
       win, ['firstName'], channel, () => {}, () => calls.push('close'), () => calls.push('invalidate'),
     );
     for (const type of ['vilda:patient-loaded', 'vilda:patient-saved', 'vilda:patient-profile-changed', 'vilda:sync-merged']) {
