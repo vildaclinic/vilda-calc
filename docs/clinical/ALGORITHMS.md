@@ -36825,7 +36825,8 @@ kartę pacjenta” kończą pracę z poprzednim pacjentem: pola wracają do wart
   W zamkniętej karcie nadciśnienia usuwany jest tekst wyniku i tekst zaleceń do skopiowania (moduł wypełnia oba przy
   otwarciu karty). Karty GH/IGF-1 i SGA czyści ich własny reset (jak dotąd).
 - `Tz` (`vildaDocproKartyApi.resetLayout`): karty zamykają się własnymi przyciskami, karty otyłości i bisfosfonianów wracają
-  na pierwszą zakładkę, podsekcje „Skróty” i „Źródła” kart nadciśnienia i tarczycy zwijają się, rozwinięcia i przełączniki
+  na pierwszą zakładkę, rozwinięte podsekcje kart (dawkowanie, informacje, skróty, źródła — infekcje, otyłość, nadciśnienie,
+  tarczyca) zwijają się, rozwinięcia i przełączniki
   (zakładka tarczycy, źródło danych Z-score) wracają do stanu z chwili startu strony. Przełącznik zablokowany w chwili
   resetu (podgląd wizyty) wraca przy najbliższym kliknięciu w dokumencie; ponowienie dotyczy tylko tego przełącznika.
   O tym, czy karta jest otwarta, przy pustym stylu obliczonym (ramka nierenderowana) decyduje styl wpisany w element.
@@ -36855,12 +36856,12 @@ Odświeżenie strony (F5) u tego samego pacjenta zachowuje wpisane wartości i u
 | D2: ten sam dokument — „Zamknij kartę pacjenta”, potem B | samo zamknięcie karty pacjenta zamyka karty modułów i czyści ich pola; u B jak w D1 | pada |
 | D3: ten sam pacjent, F5 | wpisy w kartach i otwarte karty wracają | przechodzi |
 | `docpro-karty-reset-tozsamosci.test.mjs` (20 przypadków; prawdziwe `applyLoadedData` i `clearAllData`) | kopia robocza bez pól kart i grup nazwanych; ustawienia lekarza zostają; odtworzenie sesji niczego nie usuwa; reset pól kart wołany raz przy wczytaniu i raz przy „Wyczyść” | 17 pada, 3 kontrole przechodzą |
-| `docpro-karty-zmiana-pacjenta.test.mjs` (26 przypadków; cały kontroler ze sterowanymi zegarami) | stan innego pacjenta i bez znacznika, okno odtwarzania, wczytanie w żyjącym dokumencie, „Wyczyść”, `storage`, reset pól, odroczony przełącznik, pusty styl obliczony | 22 pada, 4 kontrole przechodzą |
+| `docpro-karty-zmiana-pacjenta.test.mjs` (27 przypadków; cały kontroler ze sterowanymi zegarami) | stan innego pacjenta i bez znacznika, okno odtwarzania, wczytanie w żyjącym dokumencie, „Wyczyść”, `storage`, reset pól, odroczony przełącznik, pusty styl obliczony | 23 pada, 4 kontrole przechodzą |
 
 **Mutanty** (poprawka bez jednej części, testy jednostkowe: liczba przypadków, które padają). Bez listy czyszczenia: 15
 (`docpro-karty-reset-tozsamosci.test.mjs`). Bez wywołania resetu pól kart przy wczytaniu i „Wyczyść”: 3 (ten sam plik).
 Bez odrzucenia stanu innego pacjenta: 4 (`docpro-karty-zmiana-pacjenta.test.mjs`). Bez zatrzymania przebiegów odtwarzania
-po zmianie pacjenta albo po „Wyczyść”: 2 (ten sam plik). Bez resetu w żyjącym dokumencie: 18 (ten sam plik). W przeglądarce bez listy czyszczenia pada D1.
+po zmianie pacjenta albo po „Wyczyść”: 2 (ten sam plik). Bez resetu w żyjącym dokumencie: 19 (ten sam plik). W przeglądarce bez listy czyszczenia pada D1.
 
 **Granice.**
 - Zmierzone w Chromium (komputer). Safari / iOS i zainstalowana aplikacja iOS — niezmierzone. W zainstalowanej aplikacji

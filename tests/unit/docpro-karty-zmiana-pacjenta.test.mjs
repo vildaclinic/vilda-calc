@@ -321,6 +321,36 @@ describe('3. wczytanie pacjenta w żyjącym dokumencie („vilda:patient-loaded�
       .toEqual([{ hideCard: true }]);
   });
 
+  it('inny pacjent: zakładka i rozwinięte podsekcje kart wracają do stanu domyślnego własnymi przyciskami; zwinięta nie dostaje kliknięcia', () => {
+    const zwin = sekcja => (_el, els) => { els[sekcja].style.display = 'none'; };
+    const h = harness({
+      przelaczniki: {
+        obesityTabRecBtn: { poKliknieciu: zwin('obesityTabMonPanel') },
+        htnShowInfo: { poKliknieciu: zwin('htnInfoSection') },
+        fluShowDosing: { poKliknieciu: zwin('fluDoseSection') },
+        varShowSources: { poKliknieciu: zwin('varSourcesSection') },
+        obesityShowExtras: { poKliknieciu: zwin('obesityInfoSection') },
+        thyShowSources: { poKliknieciu: zwin('thySourcesSection') },
+      },
+      pola: [
+        { id: 'obesityTabMonPanel', display: 'block' },
+        { id: 'htnInfoSection', display: 'block' },
+        { id: 'fluDoseSection', display: 'block' },
+        { id: 'varSourcesSection', display: 'block' },
+        { id: 'obesityInfoSection', display: 'block' },
+        { id: 'thySourcesSection', display: 'none' },
+      ],
+    });
+    h.start();
+
+    h.wczytaj(PACJENT_B);
+
+    expect(h.klikniecia.slice().sort()).toEqual(['fluShowDosing', 'htnShowInfo', 'obesityShowExtras', 'obesityTabRecBtn', 'varShowSources']);
+    for (const sekcja of ['obesityTabMonPanel', 'htnInfoSection', 'fluDoseSection', 'varSourcesSection', 'obesityInfoSection', 'thySourcesSection']) {
+      expect(h.els[sekcja].style.display, sekcja).toBe('none');
+    }
+  });
+
   it('ten sam pacjent: układ zostaje', () => {
     const h = harness({ otwarte: ['hypertensionCard'] });
     h.start();
