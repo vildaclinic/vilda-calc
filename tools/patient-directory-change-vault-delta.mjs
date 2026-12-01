@@ -4,6 +4,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { restorePersistentRecentVisitIndexBaseline } from './persistent-recent-visit-index-vault-delta.mjs';
+
 const previous = '0e441afe3860d4b15aa95751c41c3ef74285c27c381dd4ea59115748d0021ffd';
 const current = '612c83324e8b3ec5eeaa0a310c0d26374d2da4b94831550b492be188a7578704';
 const digest = value => createHash('sha256').update(value).digest('hex');
@@ -60,6 +62,7 @@ export function applyPatientDirectoryChangeDelta(source) {
   return replaceExact(source, edits, previous, current);
 }
 export function restorePatientDirectoryChangeBaseline(source) {
+  source = restorePersistentRecentVisitIndexBaseline(source);
   if (!source.includes('onPatientDirectoryChanged:') && !source.includes('function PatientDirectoryChanged()')) return source;
   return replaceExact(source, edits.slice().reverse().map(([before, after]) => [after, before]), current, previous);
 }
@@ -68,7 +71,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (args.length === 3 && args[0] === '--rebuild') {
     writeFileSync(resolve(args[2]), applyPatientDirectoryChangeDelta(readFileSync(resolve(args[1]), 'utf8')));
   } else if (!args.length) {
-    const source = readFileSync(new URL('../vilda_vault.js', import.meta.url), 'utf8');
+    const source = restorePersistentRecentVisitIndexBaseline(readFileSync(new URL('../vilda_vault.js', import.meta.url), 'utf8'));
     if (applyPatientDirectoryChangeDelta(restorePatientDirectoryChangeBaseline(source)) !== source) throw new Error('Patient directory change: round trip differs');
     process.stdout.write('Patient directory change: exact Vault revision and replay verified.\n');
   } else throw new Error('Usage: node tools/patient-directory-change-vault-delta.mjs [--rebuild BASE_FILE OUTPUT_FILE]');

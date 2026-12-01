@@ -1,0 +1,186 @@
+/* BEGIN VILDA RECENT VISIT INDEX STORAGE V1 */
+// Older vaults and the native workspace reader require the exact clinical DB
+// schema. Keep this rebuildable cipher out of that DB, its raw checkpoints,
+// the clinical sync protocol and patient/account exports.
+const RecentVisitDatabasePrefix = 'vilda_recent_visits_v1_';
+const RecentVisitStorageKey = 'recent-visit-index-v1';
+const RecentVisitStorageSchema = 'vilda-recent-visit-index-v1';
+const RecentVisitCipherLimit = 6 * 1024 * 1024;
+const RecentVisitReaderTickets = new WeakMap();
+
+function RecentVisitStoredCipher(record) {
+  const cipher = record?.cipher;
+  return typeof cipher?.iv === 'string' && cipher.iv.length > 0 && cipher.iv.length <= 64
+    && typeof cipher.data === 'string' && cipher.data.length > 0 && cipher.data.length <= RecentVisitCipherLimit
+    ? cipher : null;
+}
+function RecentVisitAbort(tx) { try { tx?.abort(); } catch (_) {} }
+function RecentVisitOpenDatabase(account, create, check, scope) {
+  check();
+  return new Promise(function (resolve, reject) {
+    const request = v.indexedDB.open(RecentVisitDatabasePrefix + account, 1);
+    let missing = false, cancelled = false;
+    function cancel(error) {
+      cancelled = true;
+      try { RecentVisitAbort(request.transaction); } catch (_) {}
+      reject(error);
+    }
+    const off = scope.registerCleanup(cancel);
+    request.onupgradeneeded = function () {
+      try {
+        check();
+        if (!create || cancelled) { missing = true; RecentVisitAbort(request.transaction); return; }
+        request.result.createObjectStore('meta', { keyPath: 'id' });
+      } catch (error) { cancel(error); }
+    };
+    request.onerror = function () { off(); if (missing && !cancelled) resolve(null); else reject(request.error); };
+    request.onblocked = function () { off(); cancel(new Error('Baza indeksu jest zablokowana.')); };
+    request.onsuccess = function () {
+      off();
+      const db = request.result;
+      try { check(); if (cancelled) { db.close(); return; } }
+      catch (error) { db.close(); reject(error); return; }
+      db.onversionchange = function () { db.close(); };
+      resolve(db);
+    };
+  });
+}
+async function RecentVisitRemoveDatabase(account) {
+  // Called after the real account deletion has succeeded. Optional cleanup
+  // never holds the clinical removal open if another document blocks deletion.
+  try {
+    await new Promise(function (done) {
+      const request = v.indexedDB.deleteDatabase(RecentVisitDatabasePrefix + account);
+      request.onsuccess = request.onerror = request.onblocked = done;
+    });
+  } catch (_) {}
+}
+function RecentVisitReadCipher(db) {
+  return new Promise(function (resolve, reject) {
+    const request = db.transaction('meta', 'readonly').objectStore('meta').get(RecentVisitStorageKey);
+    request.onsuccess = function () { resolve(RecentVisitStoredCipher(request.result)); };
+    request.onerror = function () { reject(request.error); };
+  });
+}
+async function RecentVisitWriteCipher(db, previous, cipher, check, scope) {
+  const tx = db.transaction('meta', 'readwrite');
+  const off = scope.registerCleanup(() => RecentVisitAbort(tx));
+  try {
+    await new Promise(function (resolve, reject) {
+      let failure;
+      tx.oncomplete = resolve;
+      tx.onabort = function () { reject(failure || tx.error || new Error('Zapis indeksu został przerwany.')); };
+      const store = tx.objectStore('meta'), read = store.get(RecentVisitStorageKey);
+      read.onsuccess = function () {
+        try {
+          check();
+          const current = RecentVisitStoredCipher(read.result);
+          // Another tab may already have published a newer ranking.
+          if (current?.iv === previous?.iv && current?.data === previous?.data) {
+            store.put({ id: RecentVisitStorageKey, cipher });
+          }
+        } catch (error) { failure = error; RecentVisitAbort(tx); }
+      };
+    });
+  } finally { off(); }
+}
+
+// Creation of the public handle performs no storage access. Every operation
+// enters through the same asynchronous native workspace dispatcher as getRecentVisit.
+function RecentVisitReaderClosed() {
+  const error = new Error('Odczyt został przerwany.'); error.code = 'VAULT_READ_CANCELLED'; return error;
+}
+function RecentVisitCloseTicket(ticket) {
+  const state = RecentVisitReaderTickets.get(ticket);
+  if (!state) return;
+  RecentVisitReaderTickets.delete(ticket);
+  state.reader?.dispose();
+  state.reader = state.owner = state.options = null;
+  state.unregister();
+  state.lifecycle.dispose();
+}
+function RecentVisitCreateReader(options) {
+  if (!T()) throw new Error('Zaloguj się, by pobrać pacjentów.');
+  const ticket = Object.freeze({}), lifecycle = PatientCheckpointScope();
+  const unregister = lifecycle.registerCleanup(() => RecentVisitCloseTicket(ticket));
+  RecentVisitReaderTickets.set(ticket, { owner: PatientWorkspaceCapture(), options, reader: null, lifecycle, unregister });
+  function invoke(...args) {
+    if (!RecentVisitReaderTickets.has(ticket)) return Promise.reject(RecentVisitReaderClosed());
+    return v.VildaVault.runRecentVisitReader(ticket, ...args);
+  }
+  return Object.freeze({
+    getRecentVisit(id, cutoff, entry) { return invoke('read', id, cutoff, entry); },
+    finish(patientIds) { return invoke('finish', patientIds); },
+    dispose() { RecentVisitCloseTicket(ticket); },
+  });
+}
+async function RecentVisitReaderOperation(ticket, method, value, cutoff, entry) {
+  const state = RecentVisitReaderTickets.get(ticket);
+  if (!state || method !== 'read' && method !== 'finish') throw RecentVisitReaderClosed();
+  try { PatientWorkspaceCheck(state.owner); }
+  catch (error) { RecentVisitCloseTicket(ticket); throw error; }
+  if (!state.reader) state.reader = RecentVisitOpenReader(state.options, state.lifecycle, () => RecentVisitCloseTicket(ticket));
+  if (method === 'finish') return state.reader.finish(value);
+  return state.reader.getRecentVisit(value, cutoff, entry);
+}
+function RecentVisitOpenReader(options, lifecycle, cancel) {
+  const account = b, adapter = I();
+  const canPersist = () => !yt && !ee && lt === gt && adapter === $t
+    && PatientCheckpointNativeAdapters.has(adapter) && PatientClinicalSelectionFor(account).mode === 'legacy';
+  const persistent = canPersist();
+  let previous = null;
+  const session = VaultStrictReadSession({ strict: true, isCurrent: function () {
+    lifecycle.assertCurrent();
+    return (!persistent || canPersist()) && (!options?.isCurrent || options.isCurrent() === true);
+  }});
+  function check() {
+    try { VaultStrictReadAssert(session); }
+    catch (error) { cancel(); throw error; }
+  }
+  check();
+  const reader = persistent ? RecentVisitDiskIndex({ read, write, check }) : {
+    getRecentVisit(id, cutoff, request) {
+      return RecentVisit(id, cutoff, { directoryEntry: request?.directoryEntry, isCurrent: () => { check(); return true; } });
+    },
+    finish: check,
+    dispose() {},
+  };
+  function dispose() {
+    previous = null;
+    reader.dispose();
+  }
+  async function read() {
+    check();
+    let db;
+    try {
+      db = await RecentVisitOpenDatabase(account, false, check, lifecycle);
+      check();
+      if (!db) return null;
+      const cipher = await RecentVisitReadCipher(db);
+      check(); previous = cipher;
+      if (cipher) {
+        const body = await G(cipher.iv, cipher.data);
+        check();
+        if (body?.schema === RecentVisitStorageSchema && body.account === account) return body.index;
+      }
+    } catch (_) { check(); }
+    finally { db?.close(); }
+    return null;
+  }
+  async function write(index, current) {
+    current();
+    let db;
+    try {
+      const cipher = await V({ schema: RecentVisitStorageSchema, account, index });
+      current();
+      if (!RecentVisitStoredCipher({ cipher })) return;
+      db = await RecentVisitOpenDatabase(account, true, current, lifecycle);
+      current();
+      await RecentVisitWriteCipher(db, previous, cipher, current, lifecycle);
+    } catch (_) { current(); }
+    finally { db?.close(); }
+    current();
+  }
+  return { getRecentVisit: reader.getRecentVisit, finish: reader.finish, dispose };
+}
+/* END VILDA RECENT VISIT INDEX STORAGE V1 */
