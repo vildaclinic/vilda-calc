@@ -20,8 +20,9 @@ export const ADRES = 'http://127.0.0.1:4173/__gh-kalkulator-siatka.html';
 
 // Pliki karty w kolejności i z atrybutami z docpro.html. Monitor (gh_therapy_monitor.js) nie wchodzi: kalkulator liczy
 // bez niego, a siatka zamraża wyłącznie kalkulator.
+// Od P-GH-DO-KARTY etap 2 krok 3 karta czyta tabelę programów z vilda_gh_programy_dane.js.
 export const PLIKI = ['vilda_html.js', 'vilda_gh_opakowania_dane.js', 'vilda_gh_opakowania.js', 'vilda_gh_dawka_dane.js',
-  'vilda_gh_dawka.js', 'gh_igf_therapy.js', 'vilda_schowek.js'];
+  'vilda_gh_dawka.js', 'vilda_gh_programy_dane.js', 'gh_igf_therapy.js', 'vilda_schowek.js'];
 
 export function znacznikiSkryptow() {
   const html = readFileSync(new URL('docpro.html', KORZEN), 'utf8');
