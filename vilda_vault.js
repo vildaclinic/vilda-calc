@@ -7083,17 +7083,79 @@ function RecentVisitCreateReader(options) {
     return v.VildaVault.runRecentVisitReader(ticket, ...args);
   }
   return Object.freeze({
+    async getRecentVisitBatch(requests, cutoff) {
+      return invoke('batch', RecentVisitBatchRequests(requests, cutoff), cutoff);
+    },
     getRecentVisit(id, cutoff, entry) { return invoke('read', id, cutoff, entry); },
     finish(patientIds) { return invoke('finish', patientIds); },
     dispose() { RecentVisitCloseTicket(ticket); },
   });
 }
+/* BEGIN VILDA BATCHED RECENT VISIT READER V1 */
+const RecentVisitBatchLimit = 32;
+const RecentVisitBatchBudgetMs = 96;
+
+function RecentVisitBatchSize(requests, cutoff) {
+  const length = Array.isArray(requests) ? requests.length : 0;
+  if (!Number.isInteger(length) || length < 1 || length > RecentVisitBatchLimit || !Bvisit_date(cutoff)) {
+    throw new TypeError('Nieprawidłowa partia kart.');
+  }
+  return length;
+}
+function RecentVisitBatchRequests(requests, cutoff) {
+  // Capture only the validated numeric slots before the shared operation is queued.
+  const length = RecentVisitBatchSize(requests, cutoff), slots = [];
+  for (let index = 0; index < length; index++) {
+    const request = requests[index], id = request?.patientId;
+    if (typeof id !== 'string' || !id) throw new TypeError('Nieprawidłowy identyfikator karty.');
+    slots.push({ id, directoryEntry: request.directoryEntry });
+  }
+  return slots;
+}
+async function RecentVisitReadBatch(ticket, state, requests, cutoff) {
+  const reader = state.reader;
+  // The wrapped dispatcher has already checked the authoritative marker under
+  // its shared lease. Other providers keep the existing single-card operation.
+  if (!reader.canBatch()) return null;
+
+  function check() {
+    if (RecentVisitReaderTickets.get(ticket) !== state) throw RecentVisitReaderClosed();
+    PatientWorkspaceCheck(state.owner);
+    reader.check();
+  }
+  const length = RecentVisitBatchSize(requests, cutoff);
+  const started = v.performance.now();
+  const results = [];
+  let next = 0;
+  async function read() {
+    while (next < length && (next < 2 || v.performance.now() - started < RecentVisitBatchBudgetMs)) {
+      check();
+      const position = next++;
+      const { id, directoryEntry } = requests[position];
+      try {
+        results[position] = { latest: await reader.getRecentVisit(id, cutoff, { directoryEntry }) };
+      } catch (_) {
+        results[position] = { failed: true };
+      }
+      check(); // A cancelled read invalidates the whole batch, including successful siblings.
+    }
+  }
+  // Drain both in-flight reads before yielding the lease, including on cancellation.
+  const workers = await Promise.allSettled([read(), read()]);
+  const failure = workers.find(worker => worker.status === 'rejected');
+  if (failure) throw failure.reason;
+  check();
+  return results;
+}
+/* END VILDA BATCHED RECENT VISIT READER V1 */
+
 async function RecentVisitReaderOperation(ticket, method, value, cutoff, entry) {
   const state = RecentVisitReaderTickets.get(ticket);
-  if (!state || method !== 'read' && method !== 'finish') throw RecentVisitReaderClosed();
+  if (!state || method !== 'read' && method !== 'finish' && method !== 'batch') throw RecentVisitReaderClosed();
   try { PatientWorkspaceCheck(state.owner); }
   catch (error) { RecentVisitCloseTicket(ticket); throw error; }
   if (!state.reader) state.reader = RecentVisitOpenReader(state.options, state.lifecycle, () => RecentVisitCloseTicket(ticket));
+  if (method === 'batch') return RecentVisitReadBatch(ticket, state, value, cutoff);
   if (method === 'finish') return state.reader.finish(value);
   return state.reader.getRecentVisit(value, cutoff, entry);
 }
@@ -7155,7 +7217,10 @@ function RecentVisitOpenReader(options, lifecycle, cancel) {
     finally { db?.close(); }
     current();
   }
-  return { getRecentVisit: reader.getRecentVisit, finish: reader.finish, dispose };
+  return {
+    getRecentVisit: reader.getRecentVisit, finish: reader.finish, dispose, check,
+    canBatch: () => persistent && canPersist() && !PatientWorkspaceActive && PatientWorkspaceReadyMode(),
+  };
 }
 /* END VILDA RECENT VISIT INDEX STORAGE V1 */
 

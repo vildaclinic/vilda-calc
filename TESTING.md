@@ -44,6 +44,8 @@ npm run test:e2e -- --project=desktop-chromium --workers=1 tests/e2e/gabinet-wyd
 
 Test zakłada lokalne konto i zapisuje po trzy fikcyjne wizyty dla 900 osób, 30 dzisiejszych kontroli i 10 planów opieki. W raporcie Playwright załącznik `gabinet-wydajnosc-900.json` zawiera wyniki kolejnych czynności, w tym powrotu przez Wstecz, otwarcia przez menu Start oraz przeładowania strony. Liczniki odczytów i odszyfrowań są rozdzielone według dokumentu, dzięki czemu można odróżnić pracę Gabinetu od pracy innej otwartej podstrony.
 
+Przy porównaniu rankingu między wersjami `recentCalls` zlicza pojedyncze odczyty, a `recentBatchCalls` wywołania partiami. `recentBatchPatients` podaje liczbę kart uwzględnionych w odpowiedziach. Suma `recentCalls` i `recentBatchPatients` pozwala sprawdzić, ile kart objęło ustalenie kolejności. Czas rankingu i operacje szyfrowania mają osobne liczniki.
+
 Porównując dwie wersje aplikacji, uruchom test w tej samej przeglądarce, na tym samym komputerze i przy podobnym obciążeniu. Opcja `--repeat-each=3` pozwala porównać medianę oraz rozrzut czasów pokazania nazwisk i otwarcia karty. Łączny czas czynności obejmuje też asercje i oczekiwanie na zakończenie odczytów. Licznik powtórzeń AES porównuje szyfrogramy w obrębie jednej czynności i jednego dokumentu. Poprawność test sprawdza na podstawie tożsamości pacjenta, kolejności i dat wizyt.
 
 ## Zakres CI
