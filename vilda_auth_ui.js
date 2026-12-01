@@ -3358,20 +3358,40 @@ async function tn(t) {
   if (state.owner && !remReadCurrent(state.owner)) { oe(t); t.removeAttribute('data-reminders-state'); }
   state.owner = owner;
   function current() { return state.sequence === sequence && remReadCurrent(owner) && remInlineAllowed(t)
-    && (!homeContext || HomeRemindersInlineContext(t) === homeContext && HomeRemindersContextCurrent(homeContext)); }
+    && HomeRemindersInlineContext(t) === homeContext && HomeRemindersContextCurrent(homeContext); }
   t.setAttribute('aria-busy', 'true'); HomeRemindersInlineReadPhase(t, 'loading');
-  var n;
-  try { n = await owner.vault.listPatientNotesDueByDate(); }
-  catch (error) {
-    if (current()) { Ot('readRemindersInline', error); remInlineError(t); }
-    return;
+  var n, homeGroups, reader, source = owner.vault, phase = 'readRemindersInline';
+  async function readDue(...args) {
+    try { return await source.listPatientNotesDueByDate(...args); }
+    catch (error) {
+      // The strict selector can reject an individual note or header. The
+      // original selector retains the other reminders and still reports a
+      // failed whole-list read. Never retry a stale or denied operation.
+      if (source === owner.vault || !current() || !error || typeof error.code === 'string') throw error;
+      if (!['OperationError', 'InvalidCharacterError', 'SyntaxError', 'TypeError',
+        'UnknownError', 'AbortError', 'InvalidStateError', 'NotFoundError', 'TransactionInactiveError',
+        'DataError', 'DataCloneError', 'NotReadableError', 'TimeoutError', 'VersionError'].includes(error.name)) throw error;
+      source = owner.vault;
+      return source.listPatientNotesDueByDate(...args);
+    }
   }
-  if (!current()) return;
-  var homeGroups;
-  if (homeContext) {
-    try { homeGroups = await owner.vault.listPatientNotesDueByDate('9999-12-31T23:59:59.999Z'); }
-    catch (error) { if (current()) { Ot('readHomeRemindersInline', error); remInlineError(t); } return; }
+  try {
+    if (typeof source.createCalendarReader === 'function') {
+      reader = source.createCalendarReader({ isCurrent: current });
+      source = reader;
+    }
+    n = await readDue();
     if (!current()) return;
+    if (homeContext) {
+      phase = 'readHomeRemindersInline';
+      homeGroups = await readDue('9999-12-31T23:59:59.999Z');
+      if (!current()) return;
+    }
+  } catch (error) {
+    if (current()) { Ot(phase, error); remInlineError(t); }
+    return;
+  } finally {
+    if (reader) reader.dispose();
   }
   t.setAttribute('data-reminders-state', 'ready'); t.setAttribute('aria-busy', 'false');
   remBadgeRecover();
