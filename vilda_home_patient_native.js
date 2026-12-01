@@ -8,7 +8,7 @@
   var d = w.document, active = null, serial = 0, boundVaults = new WeakSet();
   var order = ['antro', 'treatment', 'traj', 'notes', 'timeline', 'lab', 'care'];
   var names = { antro: 'Status', treatment: 'Leczenie', traj: 'Siatki centylowe', notes: 'Notatki', timeline: 'Historia', lab: 'Badania', care: 'Plany opieki', reminders: 'Przypomnienia' };
-  var focusActions = new Set(['new-diagnosis', 'edit-diagnosis', 'new-therapy', 'edit-therapy', 'show-therapy', 'new-followup', 'edit-followup']);
+  var focusActions = new Set(['new-diagnosis', 'edit-diagnosis', 'new-therapy', 'edit-therapy', 'show-therapy', 'show-gh', 'new-followup', 'edit-followup']);
 
   function node(tag, className, value) {
     var item = d.createElement(tag);
@@ -31,6 +31,23 @@
         var state = entry[0].querySelector('.vilda-gh-summary-head .vilda-gh-summary-chip');
         return entry[1] + (state?.textContent ? ' · ' + state.textContent.trim() : '');
       }).join(' · ');
+  }
+  // P-GH-DO-KARTY, etap 1: the GH section reads the same visit payload as the
+  // native GH panel (AuthUI: the first of the record's, or the selected visit's,
+  // snapshots). The live panel node is handed over unchanged; nothing is copied.
+  function ghTherapy(native) {
+    var record = native.patientRecord;
+    if (!record || record.patientId !== native.patientId || !Array.isArray(record.snapshots)) return null;
+    var rows = record.snapshots;
+    try {
+      if (native.inline?.snapshotId && typeof native.inline.historicalSnapshots === 'function') rows = native.inline.historicalSnapshots(rows);
+    } catch (_) { return null; }
+    if (!Array.isArray(rows)) return null;
+    // A patient with documents only has no visit yet, hence no GH points.
+    var payload = rows[0] && rows[0].payload && typeof rows[0].payload === 'object' ? rows[0].payload : {};
+    var panel = null;
+    native.legacyPanels.forEach(function (item) { panel = panel || item && item.querySelector?.('.vilda-kl-gh') || null; });
+    return Object.freeze({ points: Array.isArray(payload.ghTherapyPoints) ? payload.ghTherapyPoints.slice() : [], panel: panel });
   }
   function blocked(view) {
     return !!(view.treatment?.isEditing?.() || view.note?.isEditing?.() || view.dialogCleanups.size
@@ -155,7 +172,7 @@
     if (view.reminderSlot) w.VildaHomeRemindersRuntime?.unmountOverview?.(view.reminderSlot);
     wipe(view.root);
     view.root = null; view.panels = null; view.tabs = null; view.treatment = null;
-    view.identityLabel = null; view.treatmentOptions = null; view.patientName = '';
+    view.identityLabel = null; view.treatmentOptions = null; view.patientName = ''; view.ghTherapy = null;
     view.nativeActions = null; view.measurementContext = null;
   }
   function close(view) {
@@ -207,7 +224,7 @@
       onSelection: function (id) {
         if (view.workspaceHeader && current(view)) view.inline.selectedTreatmentId = id;
       },
-      legacyPanels: view.legacy, registerBack: view.registerBack,
+      legacyPanels: view.legacy, ghTherapy: view.ghTherapy, registerBack: view.registerBack,
       onDialog: function (dialog, metadata) { return nativeDialog(view, dialog, Object.assign({}, metadata, {historyHandled: true})); },
       onSummary: function (summary) { if (current(view)) { treatmentSummary(view, summary); resumeRefresh(view); if (summary.status === 'ready' || summary.status === 'error') restoreFocus(view, true); } },
       onChange: function (summary) {
@@ -627,7 +644,7 @@
       nativeActions: native.inline?.workspaceHeader === true ? { edit: native.actions.edit, versions: native.actions.versions } : null,
       measurementContext: null,
       disposed: false, selected: native.activeTab || 'antro', close: native.close, changed: native.onChanged, disposeNativeViews: native.disposeNativeViews,
-      registerBack: native.registerBack, legacy: native.legacyPanels.filter(Boolean), legacySummary: native.legacySummary || '',
+      registerBack: native.registerBack, legacy: native.legacyPanels.filter(Boolean), legacySummary: native.legacySummary || '', ghTherapy: ghTherapy(native),
       tabs: [], panels: [], treatment: null, note: null, treatmentFocus: native.focusNoteId || null, dialogCleanups: new Set(), menuBack: null, observer: null, back: null, mounted: false,
       deferred: false, resumeQueued: false, resumeNativeRefresh: native.resumeRefresh, pendingFocus: focus, cancelFocus: null, restoringFocus: false,
       identityRead: 0, identityLabel: null, treatmentOptions: null, profileChanged: null
