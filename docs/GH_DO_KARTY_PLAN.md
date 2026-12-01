@@ -2,7 +2,8 @@
 
 Stan na 2026-12-01: **etap 1 w szkicu PR do `audyt`** (gałąź `agent/gh-karta-etap1-wybor`). Dokument utrwala analizę,
 pomiary i proponowane etapy, żeby kolejne PR-y i inne wątki nie odtwarzały ich z rozmowy. Decyzje właściciela z 2026-12-01:
-D1 = B, D9 = propozycja z planu (do potwierdzenia na PR etapu 1); pozostałe — sekcja „Decyzje do podjęcia”.
+D1 = B, D9 = propozycja z planu (potwierdzone po przeglądzie etapu 1), odstępstwa etapu 1 od makiety przyjęte;
+pozostałe — sekcja „Decyzje do podjęcia”.
 Makieta etapu 1 (komputer i telefon, poza repozytorium, prywatna): <https://claude.ai/artifact/K7Voyd1ewFaCL32QoNk7MG>.
 
 Analizę wstępną wykonano na `03b4ec97` (przed scaleniem #1120). Liczby w sekcji „Stan dzisiejszy” przeliczono na
@@ -104,7 +105,7 @@ i nie jest objęta etapem 1.
 | Etap | Zakres | Klasyfikacja zmiany | Zależności i stan |
 |---|---|---|---|
 | 0 | Warunki wstępne: scalenie #1120, makieta etapu 1, spis obliczeń bez czytelnego źródła, decyzje właściciela | brak | #1120 scalony 2026-11-30; makieta gotowa; spis obliczeń i lista testów gotowe poza repozytorium; decyzje otwarte |
-| 1 | „Dodaj leczenie” otwiera wybór rodzaju leczenia; rejestr modułów; sekcja GH w „Leczeniu” z dzisiejszym panelem i przejściem do DocPro | brak — bez zmiany zapisu i obliczeń | D1 = B (2026-12-01); D9 przyjęte do potwierdzenia na PR; szkic PR do `audyt` — opis wykonania niżej |
+| 1 | „Dodaj leczenie” otwiera wybór rodzaju leczenia; rejestr modułów; sekcja GH w „Leczeniu” z dzisiejszym panelem i przejściem do DocPro | brak — bez zmiany zapisu i obliczeń | D1 = B, D9 potwierdzone, odstępstwa od makiety przyjęte (2026-12-01); szkic PR do `audyt` — opis wykonania niżej |
 | 2 | Zestaw testów kalkulatora; czytelne źródło obu plików GH; wyjęcie obliczeń do czytelnych modułów (także `gh_therapy_segments.js`) | refaktoryzacja: wyniki bez zmian, wykazane testem różnicowym; bez takiego dowodu zmiana kliniczna (§3) | zestaw testów od razu; reszta czeka na D5, D6, D8 |
 | 3 | Kalkulator dawki i wydania leku w sekcji GH; wynik zapisany w otwartej wizycie | funkcjonalna: ten sam kod obliczeń, nowe miejsce i zapis w wizycie; makieta | po etapie 1; czeka na D2, D4, D7, D10 |
 | 4a | Wpis w Karcie: pierwsze Włączenie i punkt z pomiaru bieżącej wizyty | funkcjonalna: te same reguły `VildaGhPunkty`; makieta | po etapie 1; czeka na D11 |
@@ -184,7 +185,9 @@ Wykonanie etapu 1 (2026-12-01, szkic PR do `audyt`, gałąź `agent/gh-karta-eta
   strona główna przekazuje otwartą wizytę albo pokazuje dotychczasowy komunikat).
 - **„Tylko odczyt”:** tekst stanu początkowego mówi, że Włączenie dodaje się w DocPro w rozpoczętej wizycie; przycisk
   działa zawsze (DocPro sam blokuje punkty do rozpoczęcia wizyty).
-- **D9:** dzisiejszy panel pod nagłówkiem sekcji, jego nagłówek ukryty stylem — do potwierdzenia właściciela na PR.
+- **D9:** dzisiejszy panel pod nagłówkiem sekcji, jego nagłówek ukryty stylem — potwierdzone przez właściciela 2026-12-01.
+- **Odstępstwa od makiety** (wiek Włączenia zamiast daty w „Od”; okno na komputerze wyśrodkowane) — przyjęte przez
+  właściciela 2026-12-01.
 - Moduł działa w obu prezentacjach czytelnej Karty (Gabinet i Karta w oknie); klasyczna Karta bez zmian.
 
 ### Etap 2 — testy kalkulatora, czytelne źródło, wyjęcie obliczeń
@@ -444,7 +447,7 @@ Zmienił 90 plików (+2306 / −392; poza testami i HTML 23 pliki, +1097 / −14
 - **D9** — wygląd sekcji GH. Etap 1 pokazuje dzisiejszy panel GH (kafle i przełącznik „Przegląd | Trend dawki |
   Analiza”) pod nagłówkiem w stylu pozostałych sekcji „Leczenia”, bez zmiany `vilda_auth_ui.js`. Pełne przerysowanie
   panelu w stylu nowych sekcji wymaga napisania go od nowa w czytelnym kodzie i jest możliwe najwcześniej w etapie 4c.
-  Do decyzji: czy takie przerysowanie robić.
+  Do decyzji: czy takie przerysowanie robić. **2026-12-01: etap 1 bez przerysowania — potwierdzone przez właściciela.**
 - **D10** — nowe pliki JS od etapu 2: paczka interfejsu wizyt (propozycja), dopisywanie do istniejących plików czy
   podniesienie limitu 600 żądań.
 - **D11** — pierwsze „Włączenie leczenia” poza DocPro. Decyzja z 2026-10-07 (P-GH-PUNKT-Z-WIERSZA) pozwala dodać punkt GH
