@@ -4450,3 +4450,27 @@ dwiema kotwicami występującymi dokładnie raz, bez ponownej minifikacji.
 Testy: `tests/e2e/klirens-f5-nowy-pomiar.spec.mjs`,
 `tests/e2e/klirens-podglad-pacjent.spec.mjs`.
 Reguły, przypadki i granice: `docs/clinical/ALGORITHMS.md`, P-KLIRENS-F5.
+
+### Kalkulator GH — dawka domyślna niezależna od kolejności wpisania masy (P-GH-DAWKA-DOMYSLNA)
+
+Zmiana jest wprowadzona bezpośrednio w publikowanych `gh_igf_therapy.js` i `gh_therapy_monitor.js`, kotwicami
+występującymi dokładnie raz, bez ponownej minifikacji. Dwie części (2026-12-01).
+
+Część 1 (`gh_igf_therapy.js` 36). Nowa zmienna `Gdkb` stoi obok `Gdq` (komentarz `P-GH-DAWKA-DOMYSLNA` przy
+deklaracji). `Gdd()` w trybie „kg” zwraca `Gdkb` zamiast wartości pola `#therDailyDose`, więc `T()` w tym trybie liczy
+z dawki programu. `Gdinkg` i `Gdintw` (Increlex, pole na podanie) ustawiają `Gdkb`, gdy masa nie jest znana; `Gdpe`
+zeruje ją razem z `Gdq`. W `captureState` (`ft`) pole `dailyDoseAbs` jest wypełnione tylko w trybie „podawana”,
+a `dailyDose` w trybie „kg” niesie tylko `Gdkb`. `restoreState` (`kt`) ustawia tryb według `dailyDoseAbs` jak dotąd,
+a bez niego ustawia `Gdkb` z `dailyDose`. `Gdinabs` przy pustej dawce podawanej ustawia tryb „kg” i zeruje `Gdkb`.
+
+Część 2 (`gh_igf_therapy.js` i `gh_therapy_monitor.js`, wersje w rejestrze). Zmienna `Gdkn` (program, dla którego
+`pe()` policzyło propozycję) i funkcja `Gdks()`, wołana na początku `T()`: w trybie „kg” bez `Gdkb`, gdy program pola
+(rhGH, nie IGF-1) różni się od `Gdkn`, woła `pe()`. W `F()` monitora zmienna `Gprp` (program pola przed ustawieniem
+programu kursu); po `ghPreparatyKarty` zmieniony program woła `window.ghRecalcTherapy()`. W `captureState` pole
+`dailyDose` bez modułu `VildaGhDawka` jest wartością pola jak przed częścią 1. W `Gdinabs` puste pole dawki podawanej
+wpisuje do pola na kg jego placeholder (dawkę programu z `pe()`) zamiast pustego tekstu.
+
+Pliki nie zyskały zapisów stylu; baza wyjątków ESLint bez zmian. Testy: `tests/unit/gh-dawka-domyslna.test.mjs`
+(prawdziwe pliki karty i modułu dawki na atrapie dokumentu), `tests/e2e/gh-dawka-domyslna.spec.mjs` i test K3
+w `tests/e2e/gh-kalkulator-zmiana-pacjenta.spec.mjs` (program kursu ustawiany przez monitor). Reguły, przypadki
+i granice: `docs/clinical/ALGORITHMS.md`, P-GH-DAWKA-DOMYSLNA.

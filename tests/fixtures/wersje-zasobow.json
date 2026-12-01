@@ -748,12 +748,12 @@
   "sha256": "76594e926e789122ca1283e0cc98d25e76ea5e84f5606515e01ba425ea4af7b9"
  },
  "gh_igf_therapy.js": {
-  "v": 36,
-  "sha256": "a641e97c29f5f05ddb6f98e25ef8c03bf23acf17aec3705cb95fb988b6a5e4b1"
+  "v": 37,
+  "sha256": "17e7723e29148731d3b6cebd67a1993991c2296e851bfe68d9c73b58eb11a8b0"
  },
  "gh_therapy_monitor.js": {
-  "v": 69,
-  "sha256": "7ca08c3a9eca3c223a1328e73d182d3f433de848bbba02ac6b0f8eccc7cf659e"
+  "v": 70,
+  "sha256": "f9482dd4787fb03a11629cecf1e53f11c0a6ee2bce463ea291baf6e77695cc64"
  },
  "gh_therapy_segments.js": {
   "v": 6,
