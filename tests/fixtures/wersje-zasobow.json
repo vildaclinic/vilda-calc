@@ -1044,12 +1044,12 @@
   "sha256": "35cb41ef00f328d2d0d91d9678f8fc575dc8caab92fd7b0b164d51007280c8fd"
  },
  "nutrition_micros.js": {
-  "v": 29,
-  "sha256": "69a4c16aa3346ff4bbeda738c1da29b5cc36372a986fdce748f172dfe199a5e9"
+  "v": 30,
+  "sha256": "1b72ed1cec0da119bcaa5877b98fd74615082384210c56799863bd5119d5c8ae"
  },
  "nutrition_norms.js": {
-  "v": 51,
-  "sha256": "9da07eab50bc47b8a8eec3c3124baabd85cacff79c9300444312cf266473882f"
+  "v": 52,
+  "sha256": "4510b8d08138d9790e9d7634e8d50bff0aeb5fd56c06001b406b6505ebe78f71"
  },
  "obesity_response_criteria.js": {
   "v": 5,
@@ -1316,8 +1316,8 @@
   "sha256": "cb8adee584adaf51961cf862dfa7790a6c8d058eba71ff0683c2b3fd1556346d"
  },
  "vilda_data_import_export.js": {
-  "v": 134,
-  "sha256": "355be4fc56d140096e9c660b7381369154bd1536d60390d315ec153386b3966d"
+  "v": 135,
+  "sha256": "1e99bec03a84d9449860ac8bb3d2941148e68e91683dedd9f1ac8bbb0d1fb691"
  },
  "vilda_data_safety_explainer.js": {
   "v": 5,

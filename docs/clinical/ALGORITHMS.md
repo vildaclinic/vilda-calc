@@ -17341,6 +17341,53 @@ Stan końcowy kodu (po przywróceniu):
 
 Testy: NORM-U2-INFANT-MACROS (przedziały i gramy z TEE, planningReference), NORM-U2-INFANT-RENDER (kafle bez „około 40%", bez AI), NORM-U2-REPORT (karta raportu i linie podsumowania na produkcyjnych `patientReportBuild*`; robustność formaterów na zdegenerowanych parach), NORM-U2-RANGES-INTACT (dzieci/dorośli bez regresji) w `tests/e2e/nutrition-norms-logic.spec.mjs`.
 
+### NUTRITION / P-NORMY-PACJENT — ustawienia narzędzia „Normy żywieniowe” nie przechodzą na następnego pacjenta (SW 1.1.630, `nutrition_norms.js` 52, `nutrition_micros.js` 30, `vilda_data_import_export.js` 135, 2026-12-01, polecenie właściciela)
+
+**Objaw.** Zmierzone przez właściciela na `audyt` cfcf45a9 (Chromium, powłoka, pacjenci fikcyjni). Pacjent A wybiera w narzędziu Start „Normy żywieniowe” masę referencyjną, „Aktywność (PAL)” 1,4 i włącza podsumowanie. Potem wczytuje się pacjenta B (Baza pacjentów → nowa wizyta) bez odświeżania strony. U B narzędzie nadal ma PAL 1,4 i włączone podsumowanie, a energię liczy z PAL 1,4. Na świeżej stronie B ma „Jak w planie (PAL 1,6)” i podsumowanie wyłączone. Wybór masy wracał do domyślnego. Po F5 wszystko jest domyślne.
+
+**Przyczyna.** Ustawienia żyją tylko w stanie modułów i w DOM ich kart:
+- `window.nutritionNormsUiState` (`palSelector`, `bodyMode`, `includeInSummary`) w `nutrition_norms.js` oraz kontrolki `#nutritionNormsMount`;
+- wariant żelaza dla wieku 10–12 lat (`ironVariant` w `nutrition_micros.js`) oraz select `#microsIronVariant`, z którego czyta `readProfileFromDom`.
+
+Nie ma ich w rekordzie ani w kopii roboczej (`_vildaPersist.byId`), dlatego F5 je zeruje. Reset tożsamości przy wczytaniu rekordu (`sa` → `xt`) i „Wyczyść” (`clearAllData` → `xt`) ich nie ruszały. Narzędzie Start czyta je przez `VildaNutritionNorms.readUiState()` i `VildaNutritionMicros.readProfileFromDom()`, a „Zastosuj dane” zapisuje przez `commitUiState` i `applyIronVariant`. Masa do obliczeń wracała sama, bo `Ot()` przy zmianie wieku, płci, masy lub wzrostu ustawia `bodyMode` na `actual`. PAL, podsumowanie i wariant żelaza zostawały.
+
+Zmierzone na `audyt` d069b2d (Chromium, powłoka, pacjentki fikcyjne z `tests/support/centile-live-fixture.mjs`, zegar rzeczywisty 2026-12-01):
+- A: 11 l. 5 mies., 146 cm, 38 kg. Domyślnie 1911 kcal/d, po wyborze PAL 1,4 1672 kcal/d. Dodatkowo wariant żelaza „Przed wystąpieniem miesiączki”.
+- B po A, nowa wizyta, 12 l. 5 mies., 150 cm, 41 kg: PAL 1,4, podsumowanie włączone, wariant żelaza A, 1726 kcal/d.
+- Ta sama wizyta B po F5: „Jak w planie (PAL 1,6)”, podsumowanie wyłączone, bez wariantu, 1973 kcal/d.
+
+Wyczytane z kodu (bez osobnego pomiaru przed poprawką): przy włączonym podsumowaniu karta „Podsumowanie wyników” (`vilda_summary_cards.js` → `patientReportBuildNutritionSummaryLines`) dopisuje zdania o zapotrzebowaniu na energię i makroskładnikach. Liczy je ze stanu `nutritionNormsUiState`. U B pojawiały się więc normy z PAL wybranym u A, także w tekście do skopiowania.
+
+**Zmiana.**
+1. `nutrition_norms.js`: funkcja `nutritionNormsResetUiState()` (global `vildaNutritionNormsZerujUstawienia`, API `VildaNutritionNorms.resetUiState`). Ustawia stan domyślny (`palSelector: inherit`, `bodyMode: actual`, `includeInSummary: false`), zeruje podpis danych podstawowych i czyści kartę przez `clearNutritionNormsCard` (kontrolki, `nutritionNormsLastModel`, zapamiętany widok Prep).
+2. `nutrition_micros.js`: funkcja `nutritionMicrosResetUiState()` (global `vildaNutritionMicrosZerujUstawienia`, API `VildaNutritionMicros.resetUiState`). Zeruje wariant żelaza i czyści kartę przez `clearNutritionMicrosCard`, żeby `readProfileFromDom` nie czytał selecta poprzedniego pacjenta.
+3. `vilda_data_import_export.js`: `xt()` woła obie funkcje, tak jak `vildaUpdatePrepZerujPochodneBmi` (P-COLE-RESET). `xt()` biegnie synchronicznie w `clearAllData` („Wyczyść”, blokada sejfu, logowanie, tryb gościa) i w `identityReset` (wczytanie rekordu inne niż odtworzenie sesji). Strona bez tych modułów (DocPro, klirens) pomija wywołania.
+
+Karty rysują się od nowa przy najbliższym przeliczeniu, czyli po wpisaniu danych wczytanego pacjenta. Niezmiennik: ustawienia są wyborem dokonanym dla bieżącego pacjenta w tej sesji albo domyślnymi ustawieniami świeżej strony. Bez zerowania zostaje odtworzenie sesji (F5), które i tak zaczyna od stanu domyślnego.
+
+**Wpływ kliniczny.** Klasyfikacja: zmiana funkcjonalna (AGENTS.md § 2 i § 3, ostatni punkt). Wzory, normy, tabele PAL, progi i jednostki zostają bez zmian. Zmienia się:
+- (a) energia i przedziały makroskładników w narzędziu i w karcie następnego pacjenta. Liczy się je z PAL „Jak w planie”, a nie z PAL wybranego u poprzedniego pacjenta (w przypadku wyżej 1973 zamiast 1726 kcal/d);
+- (b) „Podsumowanie wyników” następnego pacjenta nie zawiera norm włączonych u poprzedniego;
+- (c) u dziewczynki 10–12 lat normy żelaza nie biorą wariantu wybranego u poprzedniej pacjentki;
+- (d) ponowne wczytanie tego samego pacjenta („Wczytaj ponownie”, „Odtwórz zapis”, „Nowy pomiar”) także wraca do ustawień domyślnych, tak jak dotąd F5. Wybór nigdy nie był zapisywany z wizytą.
+
+**Przypadek syntetyczny (wejście → oczekiwany wynik, dane fikcyjne, zegar testów 2026-06-17).**
+- A: dziewczynka 11 l., 146 cm, 38 kg, „Odtwórz zapis”. W narzędziu domyślnie 1911 kcal/d. Po wyborze PAL 1,4, podsumowania i wariantu „Przed wystąpieniem miesiączki” → „Zastosuj dane” → 1672 kcal/d.
+- B: dziewczynka 12 l., „Nowy pomiar”, 150 cm, 41 kg. Zaraz po wczytaniu `getUiState()` = `{inherit, actual, false}`. W narzędziu „Jak w planie (PAL 1,6)”, podsumowanie wyłączone, bez wariantu żelaza, 1973 kcal/d; „Podsumowanie wyników” bez norm. Po F5 te same wartości. Dotąd: PAL 1,4, podsumowanie włączone, wariant A, 1726 kcal/d (zmierzone na `audyt` d069b2d).
+- „Wyczyść” po A: w tym samym zadaniu stan domyślny, karta norm bez kontrolek, `nutritionNormsLastModel` = `null`, brak selecta wariantu żelaza.
+- Kontrola: A po wyborze zmienia masę na 40 kg i zapisuje wizytę („Zapisz zmiany”). Zostają PAL 1,4, podsumowanie i wariant żelaza. Energia 1699 kcal/d jest taka sama w narzędziu i w karcie dokumentu Start, a „Podsumowanie wyników” ma dwie linie norm, pierwsza: „… przy małej aktywności fizycznej: 1699 kcal/d.”
+
+**Strażnicy.** `tests/e2e/normy-zywieniowe-pacjent.spec.mjs` (nowy, 3 testy): nowa wizyta innej pacjentki z porównaniem po F5; „Wyczyść”; kontrola tej samej pacjentki. **Zmierzone czerwone** na `audyt` d069b2d: 2 z 3 (nowa wizyta B i „Wyczyść”). Kontrola jest zielona po obu stronach.
+
+**Znaczniki zaleceń diety na Start — sprawdzone, bez zmiany kodu.** Zmierzone w powłoce na `audyt` d069b2d, przy obu pacjentach z nadmiarem masy (dopiero wtedy okno pokazuje znaczniki):
+- `#nutritionNormsFlag`, `#vitDSuppFlag`, `#hydrationFlag`, `#journeyFlag`, `#peerMassFlag`, `#alcoholFlag`. Klasyczne kontrolki diety leżą na Start w niedostępnym kontenerze (`inert`, `vhome-diet-native`). Okno „Zalecenia dietetyczne” trzyma znaczniki dokumentu tylko w szkicu (`draft.scope`), odczytanym z kontrolek przy każdym otwarciu. A przestawia pięć znaczników i zamyka okno → kontrolki bez zmian. Ponowne otwarcie u A → domyślne. B → domyślne, to samo co po F5. Przeniesienia nie ma.
+- `#reduceToggle`, `#stabilizationToggle`. A stosuje w oknie „stabilizację” → B ma własną strategię domyślną (redukcja), to samo co po F5. Znacznik wyboru lekarza zeruje `Bt` (P-DIETA-WYCZYSC).
+- Wyczytane z kodu, poza zwykłym wejściem: w klasycznym widoku `index.html` (bez przełączników nowej strony głównej) znaczniki dokumentu są zwykłymi polami. `sa` i `Bt` ich nie zerują, a po kliknięciu trafiają do `_vildaPersist.byId`. Takie pole przeszłoby na następnego pacjenta. W zwykłym wejściu aplikacji ten widok jest niedostępny, więc zmiana tego nie rusza.
+
+**Do decyzji właściciela.**
+- Akceptacja zmiany, scalenie i wdrożenie.
+- Czy wybór PAL, podsumowania i wariantu żelaza ma być zapisywany z wizytą. Dziś ginie przy F5 i ponownym wczytaniu tego samego pacjenta. Zapis z wizytą to osobna zmiana rekordu i synchronizacji.
+
 ### BMI-TONORM-S1 — „Droga do normy BMI": klasyfikacja od urodzenia i język bez redukcji u najmłodszych (2026-08-12, etap 1 przeglądu)
 
 Kontekst (przegląd modułu 2026-08-12): karta liczy cel redukcyjny jako BMI na 85. centylu (LMS; źródło automatyczne: WHO u niemowląt, OLAF 3–18 lat) lub 24,9 u dorosłych; kg = (BMI − cel) × wzrost²; kcal = kg × 7700; tabela aktywności wg MET (kcal/min = MET × 3,5 × masa/200). Sonda runtime wykryła dwa błędy kliniczne naprawione w tym etapie:
