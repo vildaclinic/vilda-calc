@@ -47,6 +47,14 @@ w `docs/clinical/ALGORITHMS.md` zawiera wejścia datowe, wyniki i źródła wiek
 Przypadki z datą urodzenia i z ręcznie podanym wiekiem są w
 `tests/e2e/compact-start-autocomplete.spec.mjs`.
 
+Podpowiedzi pacjentów w polach imienia i nazwiska obsługuje
+`showPatientSuggestions` w `vilda_auth_ui.js`. Pierwsze wyszukiwanie odczytuje
+kartotekę, a kolejne zapytania korzystają z wyniku w pamięci otwartej strony.
+`clearPatientSuggestions` usuwa wynik przy zmianie danych lub sesji.
+Warstwę bieżącą odtwarza `node tools/clinical-audit-auth-delta.mjs --write`
+po nadaniu wersji zasobów. Zachowanie listy przy blokadzie i zmianie pacjenta
+sprawdza też `tests/e2e/podpowiedz-pacjenta-zablokowane-pole.spec.mjs`.
+
 Prefill danych urodzeniowych w `sga_birth_module.js` korzysta z tego samego
 odczytu kartoteki albo wybranej wizyty co `vilda_perinatal_source.js`. Łatka
 obejmuje wybór źródła w funkcji `de`. Przypadki konta podstawowego, starszego
