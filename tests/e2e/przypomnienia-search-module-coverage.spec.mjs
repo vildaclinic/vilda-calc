@@ -22,7 +22,7 @@ if (!editorResources.length) throw new Error('Missing production Klirens editor 
 // calculation or saved-result reader is replaced in the browser.
 async function buildDocProSchedulerCases(patientId) {
   const source = readFileSync(new URL('../../gh_igf_therapy.js', import.meta.url), 'utf8');
-  const required = ['Q', 'Gdm', 'Gdpod', 'Gdtzp', 'Gdtz', 'ot'];
+  const required = ['_tzFmtNum', 'ghDoseModule', 'isPerDoseDrug', '_tzPerDoseParts', '_tzDoseText', '_tzSaveVisit'];
   const functions = new Map();
   function walk(node) {
     if (!node || typeof node !== 'object') return;
@@ -37,7 +37,7 @@ async function buildDocProSchedulerCases(patientId) {
   const root = {}, written = [];
   for (const file of ['vilda_gh_dawka_dane.js', 'vilda_gh_dawka.js']) loadBrowserScript(file, root);
   root.VildaVault = { savePatientNote: async payload => { written.push(structuredClone(payload)); return { id: 'fictional-docpro-captured-' + written.length }; } };
-  const write = new Function('window', required.map(name => functions.get(name)).join('\n') + '\nreturn ot;')(root);
+  const write = new Function('window', required.map(name => functions.get(name)).join('\n') + '\nreturn _tzSaveVisit;')(root);
   const daily = { program: 'SNP', programLabel: 'SNP (Fikcyjny program)', drug: 'Omnitrope 10 mg', mgKgDay: 0.7 / 24.7, mgDay: 0.7,
     weight: 24.7, height: 121, ageMonths: 108, ghPointId: 'fictional-module-coverage-daily', pointType: 'start', doseUnit: 'mg/kg/d' };
   const contexts = [

@@ -8,7 +8,7 @@ import { loadBrowserScript } from '../support/load-browser-script.mjs';
 // its note payload or its daily/weekly/Increlex formatting in this test.
 const source = fs.readFileSync(new URL('../../gh_igf_therapy.js', import.meta.url), 'utf8');
 const tree = parse(source, { ecmaVersion: 'latest', range: true });
-const required = new Set(['Q', 'Gdm', 'Gdpod', 'Gdtzp', 'Gdtz', 'ot']);
+const required = new Set(['_tzFmtNum', 'ghDoseModule', 'isPerDoseDrug', '_tzPerDoseParts', '_tzDoseText', '_tzSaveVisit']);
 const declarations = new Map();
 function visit(node) {
   if (!node || typeof node !== 'object') return;
@@ -35,7 +35,7 @@ async function device(payload = {}) {
   const vault = win.VildaVault; vault.setEphemeralMode(true); vault.setStorageAdapter(vault.createInMemoryAdapter());
   await vault.createUser('Fikcyjny#SearchDocPro!2026', { iterations: 10000, label: 'Fikcyjny audyt producentów DocPro' });
   const saved = await vault.savePatient({ name: 'Fikcyjny Pacjent DocPro', user: { age: 10, sex: 'M', height: 130, weight: 24.7 }, ...payload });
-  const writeControl = new Function('window', [...required].map(name => declarations.get(name) || (() => { throw new Error('Missing production writer dependency: ' + name); })()).join('\n') + '\nreturn ot;')(win);
+  const writeControl = new Function('window', [...required].map(name => declarations.get(name) || (() => { throw new Error('Missing production writer dependency: ' + name); })()).join('\n') + '\nreturn _tzSaveVisit;')(win);
   const search = win.VildaGlobalSearch.create({ vault, document });
   const result = { vault, search, patientId: saved.patientId, writeControl }; devices.push(result); return result;
 }

@@ -23,7 +23,7 @@ const czytaj = (plik) => fs.readFileSync(path.join(korzen, plik), 'utf8');
 const MIEJSCA = [
   ['antibiotic_therapy.js', 'w.includeSuppository=!1));const E=', 400, 'zalecenia antybiotykoterapii (schowek i pole do ręcznego kopiowania)'],
   ['obesity_therapy.js', 'b.addEventListener("click",async function(){const i=', 400, 'zalecenia leczenia otyłości'],
-  ['gh_igf_therapy.js', 'function Se(e){if(!e)return;', 400, 'zalecenia hormonu wzrostu / IGF-1'],
+  ['gh_igf_therapy.js', 'function copyRecommendationToClipboard(text){\n    if (!text) return;', 300, 'zalecenia hormonu wzrostu / IGF-1'],
   ['thyroid_cancer_kids.js', 'async function oo(o){', 400, 'zalecenia — rak tarczycy u dzieci'],
   ['hypertension_therapy.js', 'function xe(e){if(!e)return Promise.resolve(!1);', 400, 'zalecenia przy nadciśnieniu'],
   ['vilda_diet_recommendations.js', 'function ke(e){', 400, 'zalecenia dietetyczne'],

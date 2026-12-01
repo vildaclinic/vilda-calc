@@ -36,15 +36,15 @@ describe('Plik danych wstrzykiwaczy GH', () => {
     ]);
     // Karta zaokrągla w T() tym samym krokiem (switch preparatu) — gdyby się rozjechały, pole i wynik różniłyby się.
     const karta = fs.readFileSync(path.join(korzen, 'gh_igf_therapy.js'), 'utf8');
-    // Increlex nie ma kroku w switch (r=null): dawkę na podanie zaokrągla silnik (Gdinc → dawkaNaPodanie), a zapasowa
-    // ścieżka bez silnika — ten sam krok 0,1 mg na podanie.
-    expect(karta).toContain('case"Increlex 40 mg":r=null');
-    expect(karta).toContain('u==="IGF-1"&&(C=Gdinc(l,C,p),M=C*7)');
-    expect(karta).toContain('Math.round(C/2*10)/10*2');
+    // Increlex nie ma kroku w switch (step = null): dawkę na podanie zaokrągla silnik (igfDailyFromGivenDose →
+    // dawkaNaPodanie), a zapasowa ścieżka bez silnika — ten sam krok 0,1 mg na podanie.
+    expect(karta).toMatch(/case 'Increlex 40 mg':\s*step = null;/);
+    expect(karta).toMatch(/if \(prog === 'IGF-1'\) \{\s*perDay_mg = igfDailyFromGivenDose\(drug, perDay_mg, w\);\s*perWeek_mg = perDay_mg \* 7;/);
+    expect(karta).toContain('return (Math.round((perDayMg / 2) * 10) / 10) * 2;');
     expect(D.PREPARATY['Increlex 40 mg'].krokMg).toBe(0.1);
     for (const [lek, p] of Object.entries(D.PREPARATY)) {
       if (p.schemat === 'naPodanie') continue;
-      const m = karta.match(new RegExp(`case"${lek.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}":r=([\\d.]+)`));
+      const m = karta.match(new RegExp(`case '${lek.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}':\\s*step = ([\\d.]+);`));
       expect(m, lek).not.toBeNull();
       expect(parseFloat(m[1]), lek).toBe(p.krokMg);
     }
@@ -354,8 +354,8 @@ describe('Zalecenia dla pacjenta i liczba iniekcji w tabeli zapotrzebowania', ()
     const karta = fs.readFileSync(path.join(korzen, 'gh_igf_therapy.js'), 'utf8');
     expect(karta.match(/P-GH-INIEKCJE-ZALECENIA/g).length).toBeGreaterThanOrEqual(4);
     expect(karta).toContain('.iniekcje(');
-    expect(karta.match(/Gzl\(r,t\.drug,t\.perWeekMg\)/g)?.length).toBe(1);
-    expect(karta.match(/Gzl\(k,n\.drug,n\.perWeekMg\)/g)?.length).toBe(1);
+    // Obie ścieżki zaleceń Ngenla (90/180 dni i ręczna liczba dni) dopisują linię o podziale dawki.
+    expect(karta.match(/pushDoseSplitLine\(lines, calc\.drug, calc\.perWeekMg\);/g)?.length).toBe(2);
     expect(karta).toContain('.ostrzezenieZalecen(');
   });
 });
