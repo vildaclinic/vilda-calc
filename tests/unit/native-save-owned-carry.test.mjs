@@ -1037,24 +1037,29 @@ describe('accepted explicit patient load retains its exact caller-owned source t
     else expect(h.win.vildaCommitGrowthHistoryRestore).not.toHaveBeenCalled();
   });
 
-  it.each(['current', 'key-during-preview'])('correlates accepted Klirens preview without replacing mounted fields (%s)', async cause => {
+  // P-KLIRENS-WCZYTANIE (decyzja właściciela 2026-12-01): na stronie Klirensu przyjęte wczytanie
+  // rekordu z sekcją clcr działa jak na każdej stronie — pola pacjenta to nowy pomiar wczytanego
+  // pacjenta, a ostatni wynik klirensu nie wchodzi do sesji jako bieżący (jest tylko podglądem).
+  it.each(['current', 'key-during-load'])('correlates an accepted Klirens load as a full patient load (%s)', async cause => {
     const h = setup(); h.fields.set('clcrForm', h.field('clcrForm'));
     h.payload.clcr = { version: 2, inputs: { Scr: '0.4', ScrUnit: 'mg/dl' } };
     h.fields.get('weight').value = '22'; h.fields.get('height').value = '118';
     const token = h.api.captureAcceptedPatientLoad({ patientId: 'fictional-explicit-target' });
     const accepted = run(h, token, { apply(value) {
       const result = h.api.applyLoadedData(value, h.options);
-      if (cause === 'key-during-preview') h.rotateSession();
+      if (cause === 'key-during-load') h.rotateSession();
       return result;
     } });
     expect(accepted).toBe(cause === 'current');
-    expect(h.fields.get('weight').value).toBe('22'); expect(h.fields.get('height').value).toBe('118');
+    expect(h.fields.get('weight').value).toBe(''); expect(h.fields.get('height').value).toBe('');
     if (cause === 'current') {
       expect(h.storage.get('vildaCurrentPatientId')).toBe('fictional-explicit-target');
       expect(h.api.getSaveReadiness().ready).toBe(true);
-      expect(h.main()).toMatchObject({ user: { weight: 22, height: 118 }, bisphos: chosen() });
+      expect(h.main()).toMatchObject({ name: h.payload.name, user: { weight: null, height: null }, bisphos: chosen() });
+      expect(h.main().clcr ?? null).not.toEqual(h.payload.clcr);
     } else {
       expect(h.storage.get('vildaCurrentPatientId')).toBe(PID);
+      expect(h.main().name).not.toBe(h.payload.name);
       expect(h.vault.savePatient).not.toHaveBeenCalled();
     }
   });

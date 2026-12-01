@@ -145,18 +145,21 @@ describe('main-session restore hydrates clinical inputs carried from another pag
     expect(h.doctorChanged).not.toHaveBeenCalled();
   });
 
-  it('does not turn a fresh load or Klirens preview into a saved-visit restore', () => {
+  // P-KLIRENS-WCZYTANIE (decyzja właściciela 2026-12-01): na stronie Klirensu rekord z sekcją clcr
+  // wczytuje się jak każdy inny — świeże wczytanie, bez odtwarzania pól zapisanej wizyty i bez
+  // wartości poprzedniego pacjenta.
+  it('does not turn a fresh load, also of a renal record on Klirens, into a saved-visit restore', () => {
     const h = harness();
     h.apply(clinical());
     expect(h.fields.get('heartRate').value).toBe('');
     expect(h.fields.get('respState').value).toBe('awake');
     expect(h.fields.get('adultBpGuidelineToggle').checked).toBe(true);
-    const preview = harness();
-    preview.fields.set('clcrForm', { id: 'clcrForm' });
-    preview.fields.get('heartRate').value = '91';
-    preview.apply({ ...clinical(), clcr: { inputs: { Scr: '0.8' } } });
-    expect(preview.fields.get('heartRate').value).toBe('91');
-    expect(preview.storage.get('vildaLoadChoiceV1')).toBeUndefined();
-    expect(preview.doctorChanged).not.toHaveBeenCalled();
+    const renal = harness();
+    renal.fields.set('clcrForm', { id: 'clcrForm' });
+    renal.fields.get('heartRate').value = '91';
+    renal.apply({ ...clinical(), clcr: { inputs: { Scr: '0.8' } } });
+    expect(renal.fields.get('heartRate').value).toBe('');
+    expect(renal.storage.get('vildaLoadChoiceV1')).toBeUndefined();
+    expect(renal.doctorChanged).not.toHaveBeenCalled();
   });
 });

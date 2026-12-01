@@ -4428,5 +4428,7 @@ bez ponownej minifikacji. Decyzja właściciela z 2026-12-01.
 
 Testy: `tests/e2e/klirens-podglad-pacjent.spec.mjs` (strony samodzielne,
 „Baza pacjentów”, DocPro, F5, zapis i „Odtwórz”),
-`tests/unit/creator-patient-isolation.test.mjs` (adnotacje kreatora).
+`tests/unit/creator-patient-isolation.test.mjs` (adnotacje kreatora),
+`tests/unit/native-save-owned-carry.test.mjs` (przyjęte wczytanie i sesja główna),
+`tests/unit/main-session-clinical-fields-restore.test.mjs` (świeże wczytanie).
 Reguły, przypadki i granice: `docs/clinical/ALGORITHMS.md`, P-KLIRENS-WCZYTANIE.

@@ -415,9 +415,17 @@ tego samego pacjenta ze wspólnego stanu karty (`userData.js`). Tak samo dzieje 
 klirensu, więc ta zmiana tego nie dotyczy; osobne zgłoszenie do decyzji właściciela.
 
 **Testy.** E2E `tests/e2e/klirens-podglad-pacjent.spec.mjs` (rzeczywiste przyciski, sejf i strony;
-dane fikcyjne). Zmienione oczekiwanie istniejącego testu: `tests/unit/creator-patient-isolation.test.mjs`
-— na stronie Klirensu wczytany rekord z sekcją `clcr` przejmuje adnotacje kreatora wczytanego pacjenta
-(albo pusty magazyn), jak na każdej stronie. Szczegóły łatki: `docs/ZRODLA_ARTEFAKTOW.md`,
+dane fikcyjne). Zmienione oczekiwania istniejących testów jednostkowych (dotąd utrwalały podgląd całego
+wczytania); każdy pada na bazie bez zmiany:
+- `tests/unit/creator-patient-isolation.test.mjs` — wczytany rekord przejmuje adnotacje kreatora wczytanego
+  pacjenta (albo pusty magazyn), jak na każdej stronie;
+- `tests/unit/native-save-owned-carry.test.mjs` — przyjęte wczytanie na Klirensie: pola masy i wzrostu oraz
+  sesja to nowy pomiar wczytanego pacjenta, ostatni wynik klirensu nie wchodzi do sesji; zmiana klucza
+  w trakcie wczytania odrzuca je jak na każdej stronie;
+- `tests/unit/main-session-clinical-fields-restore.test.mjs` — świeże wczytanie na Klirensie nie zostawia
+  pól poprzedniego pacjenta i nie odtwarza pól zapisanej wizyty.
+
+Szczegóły łatki: `docs/ZRODLA_ARTEFAKTOW.md`,
 P-KLIRENS-WCZYTANIE. Testy nie stanowią walidacji klinicznej.
 
 ### P-LAB-RESET — czyszczenie wyboru substancji i otwartej ramki lab (2026-11-17)
