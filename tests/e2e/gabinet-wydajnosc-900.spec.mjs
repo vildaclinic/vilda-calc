@@ -77,10 +77,20 @@ async function corruptRecentIndex(frame) {
 function expectRanking(phase, expected) {
   // Other panes can legitimately decrypt a clinical payload (e.g. on unlock).
   // Select the document that actually ranks the cards for this office.
-  const ranking = phase.documents.filter(doc => doc.recentCalls > 0);
+  const ranking = phase.documents.filter(doc => doc.recentCalls || doc.recentBatchCalls);
   expect(ranking).toHaveLength(1);
-  expect(ranking[0]).toMatchObject({ document: 'index.html', recentCalls: 900,
-    recentSortCalls: 1, recentSortCandidateCounts: [900], ...expected });
+  const [doc] = ranking;
+  expect(doc).toMatchObject({ document: 'index.html', recentSortCalls: 1, recentSortCandidateCounts: [900], ...expected });
+  if (doc.recentBatchSupported) {
+    // A time-limited batch can leave a single final card on the original path.
+    expect(doc.recentCalls).toBeLessThanOrEqual(1);
+    expect(doc.recentCalls + doc.recentBatchPatients).toBe(900);
+    expect(doc.largestRecentBatchRequest).toBeLessThanOrEqual(32);
+    expect(doc.recentBatchCalls).toBeGreaterThanOrEqual(Math.ceil(doc.recentBatchPatients / 32));
+    expect(doc.recentBatchCalls).toBeLessThan(900);
+  } else {
+    expect(doc.recentCalls).toBe(900);
+  }
   return ranking[0];
 }
 
@@ -186,7 +196,7 @@ test('Gabinet przy 900 pacjentach mierzy pierwsze wejście, powroty, synchroniza
       });
       const back = await measure('Wstecz z panelu ' + title, backToOffice);
       if (scopedRecents) for (const doc of back.documents) {
-        expect(doc).toMatchObject({ recentCalls: 0, recentSortCalls: 0, recentIndexReads: 0, recentIndexWrites: 0 });
+        expect(doc).toMatchObject({ recentCalls: 0, recentBatchCalls: 0, recentSortCalls: 0, recentIndexReads: 0, recentIndexWrites: 0 });
       }
     }
 

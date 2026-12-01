@@ -609,24 +609,51 @@
         }
         return latest ? {day:latest,registeredAt:null} : null;
       }
+      const pending = [];
+      function append(person, latest) {
+        if (latest) dated.push({id:person.id,name:person.name,date:latest.day,registeredAt:latest.registeredAt});
+      }
+      for (const person of records) {
+        const cached = recentCache.dates.get(person.id);
+        if (person.saved && cached && cached.saved === person.saved && cached.count === person.count) append(person,cached.latest);
+        else pending.push(person);
+      }
       let index = 0, failed = false;
-      async function read() {
-        while (valid() && index < records.length) {
-          const person = records[index++];
-          let cached = recentCache.dates.get(person.id);
-          if (!person.saved || !cached || cached.saved !== person.saved || cached.count !== person.count) {
-            try {
-              const latest = await latestVisit(person);
-              if (!valid()) return;
-              cached = {saved:person.saved,count:person.count,latest};
-              recentCache.dates.set(person.id,cached);
-            } catch (_) { failed = true; continue; }
-          }
-          if (cached.latest) dated.push({id:person.id,name:person.name,date:cached.latest.day,registeredAt:cached.latest.registeredAt});
+      function remember(person, latest) {
+        recentCache.dates.set(person.id,{saved:person.saved,count:person.count,latest});
+        append(person,latest);
+      }
+      async function readSingle() {
+        while (valid() && index < pending.length) {
+          const person = pending[index++];
+          try {
+            const latest = await latestVisit(person);
+            if (valid()) remember(person,latest);
+          } catch (_) { failed = true; }
         }
       }
+      async function readPending() {
+        const reader = readVisit && pending.length > 1 && rankingReader();
+        while (valid() && index + 1 < pending.length && typeof reader?.getRecentVisitBatch === 'function') {
+          const people = pending.slice(index,index + 32);
+          const requests = people.map(person => ({patientId:person.id,directoryEntry:directoryEntries?.get(person.id)}));
+          const results = await reader.getRecentVisitBatch(requests,cutoff);
+          if (!valid()) return;
+          if (results === null) break; // This provider uses the single-card operation.
+          if (!Array.isArray(results) || !results.length || results.length > people.length) {
+            throw new Error('Nieprawidłowy wynik odczytu ostatnich wizyt.');
+          }
+          // The reader can yield early so that a waiting writer can proceed.
+          for (const result of results) {
+            const person = pending[index++];
+            if (!result || result.failed || !Object.prototype.hasOwnProperty.call(result,'latest')) failed = true;
+            else remember(person,result.latest);
+          }
+        }
+        await Promise.all([readSingle(),readSingle()]);
+      }
       try {
-        await Promise.all([read(),read()]);
+        try { await readPending(); } catch (_) { failed = true; }
         if (!valid()) return;
         if (failed) { recentError('Nie udało się wczytać ostatnich wizyt.'); return; }
         dated.sort((a,b) => b.date.localeCompare(a.date)

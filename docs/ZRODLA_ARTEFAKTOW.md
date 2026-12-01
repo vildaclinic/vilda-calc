@@ -49,6 +49,13 @@ Usunięcie lokalnego konta obejmuje też jego indeks. Tryb chmurowy, sejf
 sesyjny i chroniony obszar kliniczny korzystają z odczytu dostępnego w danym
 trybie.
 
+W lokalnym sejfie Gabinet odczytuje do 32 kart w ramach jednej blokady
+współdzielonej. Czytnik sprawdza jednocześnie najwyżej dwie karty. Po 96 ms
+kończy rozpoczęte odczyty i oddaje blokadę, aby dopuścić oczekujące operacje.
+Każda następna partia ponownie sprawdza, który magazyn aktualnie obsługuje konto.
+Czytelne źródło jest w `tools/batched-recent-visit-reader-vault-fragment.txt`.
+Zgodność z obrazem sejfu sprawdza `node tools/batched-recent-visit-reader-vault-delta.mjs`.
+
 W `vilda_data_import_export.js` producent pierwszego odtworzenia sesji (`Fe`)
 odtwarza pełny formularz i uwzględnia wpisaną w międzyczasie masę lub wzrost.
 Źródłem wpisu jest zaufane zdarzenie pola pomiaru, a źródłem odwzorowania
