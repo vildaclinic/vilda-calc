@@ -454,7 +454,10 @@ test('kolejna partia czeka na wyłączną blokadę konta zakolejkowaną podczas 
   await peer.evaluate(key => {
     window.writer = navigator.locks.request(key, { mode: 'exclusive' }, () => new Promise(resolve => { window.releaseWriter = resolve; }));
   }, key);
-  await peer.waitForFunction(async key => (await navigator.locks.query()).pending.some(r => r.name === key && r.mode === 'exclusive'), key);
+  await expect.poll(() => peer.evaluate(async key => {
+    const { pending } = await navigator.locks.query();
+    return pending.some(lock => lock.name === key && lock.mode === 'exclusive');
+  }, key)).toBe(true);
   const first = await page.evaluate(async ({ patientId, cutoff }) => {
     const probe = window.batchReadTest;
     probe.release();
@@ -467,10 +470,10 @@ test('kolejna partia czeka na wyłączną blokadę konta zakolejkowaną podczas 
     return first;
   }, { patientId: c.patientId, cutoff: end });
   expect(first.rows?.[0]?.latest.day).toBe('2025-05-04');
-  await peer.waitForFunction(async key => {
+  await expect.poll(() => peer.evaluate(async key => {
     const state = await navigator.locks.query();
     return state.held.some(r => r.name === key && r.mode === 'exclusive') && state.pending.some(r => r.name === key && r.mode === 'shared');
-  }, key);
+  }, key)).toBe(true);
   await peer.evaluate(async () => { window.releaseWriter(); await window.writer; });
   const second = await page.evaluate(async () => {
     try { return await window.batchReadTest.second; } finally { window.batchReadTest.reader.dispose(); }
