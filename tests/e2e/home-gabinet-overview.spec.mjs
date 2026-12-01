@@ -1127,6 +1127,35 @@ test('Gabinet uses one patient header for overview and analysis and displays rem
       await expect(header.locator('[data-edit-visit]')).toBeVisible();
     } else await expect(header.locator('[data-edit-visit]')).toBeHidden();
     await expect(header.locator('[data-trash-visit]')).toBeHidden();
+    // Kreska nad „Kartoteka” oddziela ją od pozycji wizyty. Bez nich menu nie zaczyna się od pustej kreski.
+    // Zamknięcie karty na telefonie zachowuje własną kreskę pod „Kartoteką” w każdym trybie.
+    const menuTop = await header.locator('#gbVisitActions').evaluate(menu => {
+      const line = style => style.borderTopStyle !== 'none' && parseFloat(style.borderTopWidth) > 0 &&
+        !/^(transparent|rgba\(.*,\s*0\))$/.test(style.borderTopColor);
+      const first = [...menu.children].find(node => node.getClientRects().length);
+      const box = getComputedStyle(menu);
+      const close = menu.querySelector('.gb-close-actions');
+      return {
+        first: first.matches('.gb-patient-actions') ? first.getAttribute('aria-label') : first.textContent.trim(),
+        firstLine: line(getComputedStyle(first)),
+        firstOffset: first.getBoundingClientRect().top - menu.getBoundingClientRect().top -
+          parseFloat(box.borderTopWidth) - parseFloat(box.paddingTop),
+        groupLine: line(getComputedStyle(menu.querySelector('.gb-patient-actions'))),
+        closeShown: close.getClientRects().length > 0,
+        closeLine: line(getComputedStyle(close)),
+      };
+    });
+    expect(menuTop.firstLine, 'Pierwsza widoczna pozycja menu Opcje bez górnej kreski').toBe(false);
+    expect(Math.abs(menuTop.firstOffset), 'Pierwsza widoczna pozycja menu Opcje przy górnej krawędzi').toBeLessThanOrEqual(0.5);
+    if (mode === 'browse') {
+      expect(menuTop.first).toMatch(/^Edytuj (wizytę|zapis) z \d\d\.\d\d\.\d{4}$/);
+      expect(menuTop.groupLine, 'Kreska nad „Kartoteka” pod „Edytuj wizytę z …”').toBe(true);
+    } else {
+      expect(menuTop.first).toBe('Kartoteka');
+      expect(menuTop.groupLine, 'Kartoteka bez kreski, gdy nad nią nic nie ma').toBe(false);
+    }
+    expect(menuTop.closeShown, 'Zamknięcie karty w menu Opcje tylko na telefonie').toBe(width < 700);
+    if (menuTop.closeShown) expect(menuTop.closeLine, 'Kreska nad zamknięciem karty w menu Opcje').toBe(true);
     await page.keyboard.press('Escape');
     await expect(options).toHaveAttribute('aria-expanded', 'false');
     await expect(options).toBeFocused();

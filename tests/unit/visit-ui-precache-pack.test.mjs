@@ -66,7 +66,7 @@ describe('independent visit UI resources in one verified transport', () => {
     expect(w.api.VISIT_UI_PRECACHE_PACK).toEqual(config);
     expect(urls).toHaveLength(57);
     expect(urls).toContain('/vilda_docpro_visit_guard.js?v=4');
-    expect(urls).toContain('/vilda_home_gabinet.css?v=20');
+    expect(urls).toContain('/vilda_home_gabinet.css?v=21');
     expect(urls).toContain('/vilda_home_gabinet_start.css?v=12');
     expect(urls).toContain('/vilda_home_gabinet_quick.js?v=1');
     expect(urls).toContain('/vilda_home_gabinet_start.js?v=14');

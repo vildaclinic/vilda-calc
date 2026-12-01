@@ -214,6 +214,10 @@ html.vilda-embedded.vilda-form-host-desktop #vhomeGabinetHeader { --gb-shell-wid
 #vhomeGabinetHeader #gbVisitActions .gb-patient-actions {
   display: grid; gap: .15rem; margin-top: .2rem; padding-top: .28rem; border-top: var(--border-hairline) solid #dbe7e7;
 }
+/* Kreska oddziela Kartotekę od pozycji wizyty; bez nich (nowa wizyta) nie otwiera menu. */
+#vhomeGabinetHeader #gbVisitActions > [data-edit-visit][hidden] + [data-trash-visit][hidden] + .gb-patient-actions {
+  margin-top: 0; padding-top: 0; border-top: 0;
+}
 #vhomeGabinetHeader #gbVisitActions .gb-action-group-label { padding: .2rem .72rem; color: #4a666e; font-size: .875rem; font-weight: 650; }
 #vhomeGabinetHeader #gbVisitActions .gb-close-actions { display: none; }
 #vhomeGabinetHeader #gbVisitActions [data-trash-visit] { color: var(--danger-strong) !important; }
