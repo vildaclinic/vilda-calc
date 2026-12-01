@@ -27,8 +27,8 @@ function PatientDirectoryChanged() {
 const edits = [
   [declaration, addition + declaration],
   ['onPatientSaved:ys,onPatientDeleted:hs,', 'onPatientSaved:ys,onPatientDeleted:hs,onPatientDirectoryChanged:OnPatientDirectoryChanged,'],
-  ['const Bpi_s=Bses_opcje(null);Bem_krokStart();try{const n=L(),r=un(t);',
-    'const Bpi_s=Bses_opcje(null);\nlet directoryChanged = false;\ntry {\nBem_krokStart();try{const n=L(),r=un(t);'],
+  ['const Bpi_s=Bses_opcje(null);',
+    'const Bpi_s=Bses_opcje(null);\nlet directoryChanged = false;\ntry {\n'],
   ['for(let A=0;A<O.length;A+=1)await I().putSnapshotForUser(b,PatientClinicalWriteValue(b,O[A])),Bpz_pilnuj(Bpi_s);',
     `for (let A=0;A<O.length;A+=1) {
   await I().putSnapshotForUser(b,PatientClinicalWriteValue(b,O[A]));
@@ -39,8 +39,8 @@ const edits = [
 `],
   ['{patientId:i,headerCipher:Bng_u,createdAtISO:E,lastSavedAtISO:m,snapshotCount:f}));Bpz_pilnuj(Bpi_s);',
     '{patientId:i,headerCipher:Bng_u,createdAtISO:E,lastSavedAtISO:m,snapshotCount:f}));\ndirectoryChanged = true;\nBpz_pilnuj(Bpi_s);'],
-  ['}finally{Bem_krokKoniec()}}async function rs()',
-    '}finally{Bem_krokKoniec()}\n} finally { if (directoryChanged) PatientDirectoryChanged(); }\n}async function rs()'],
+  ['}async function rs(){const PatientClinicalOperationAccount=b;',
+    '\n} finally { if (directoryChanged) PatientDirectoryChanged(); }\n}async function rs(){const PatientClinicalOperationAccount=b;'],
   ['let e=0,Bpb_z=0;for(let n=0;n<t.length;n+=1)', 'let e=0,Bpb_z=0;\ntry {\nfor(let n=0;n<t.length;n+=1)'],
   ['{migrated:e,total:t.length})}async function pr(',
     '{migrated:e,total:t.length})\n} finally { if (e > 0) PatientDirectoryChanged(); }\n}async function pr('],
