@@ -23,6 +23,11 @@ const O_LEK_I_DAWKA_KARTY = 'const g=document.getElementById("therDrug");g&&n.dr
   + 'const v=document.getElementById("therDailyDose");v&&(v.value=n.dose!=null?n.dose:"");const h=document.getElementById("therDailyDoseAbs");'
   + 'if(h){const u=Gma(n);u!==""&&(h.value=u,h.dataset&&(h.dataset.vildaDawka="podawana"))}';
 const O_STARE = O_PROGRAM_KARTY + O_LEK_I_DAWKA_KARTY;
+// Dzisiejszy monitor jest czytelny (od 2026-12-01): te same miejsca w jego zapisie.
+const O_PROGRAM_KARTY_TERAZ = 'progSel.value = pt.program;\n          progSel.disabled = true;\n        }\n        /* P-GH-EDYCJA-KARTA';
+// Zapis leku i dawki do karty szukamy w samej funkcji edycji punktu (editTherapyPoint, dawne O()).
+const edycjaPunktu = (t) => t.slice(t.indexOf('function editTherapyPoint('), t.indexOf('function formatDoseForDisplay('));
+const O_LEK_I_DAWKA_KARTY_TERAZ = { test: (t) => /getElementById\('(therDrug|therDailyDose|therDailyDoseAbs)'\)/.test(edycjaPunktu(t)) || !edycjaPunktu(t) };
 if (MONITOR_PRZED_API_FIKSTURA.split(O_STARE).length !== 2) {
   throw new Error('P-GH-EDYCJA-KARTA: zapis leku i dawki punktu do karty w O() musi wystąpić we wzorcu sprzed API dokładnie raz');
 }
@@ -194,10 +199,12 @@ test('ten sam ciąg czynności lekarza daje ten sam wynik na dzisiejszym monitor
       const s = Array.from(document.scripts).find((x) => /gh_therapy_monitor\.js/.test(x.src));
       return (await fetch(s.src)).text();
     });
-    expect(tekstMonitora.includes('Gpn()'), wariant).toBe(wariant === 'teraz');
+    expect(tekstMonitora.includes('showAppNotLoadedNotice()'), wariant).toBe(wariant === 'teraz');
     // Oba monitory: O() wpisuje do karty program punktu, a nie lek ani dawkę (P-GH-EDYCJA-KARTA).
-    expect.soft(tekstMonitora.includes(O_PROGRAM_KARTY), `${wariant}: O() wpisuje program punktu`).toBe(true);
-    expect.soft(tekstMonitora.includes(O_LEK_I_DAWKA_KARTY), `${wariant}: O() nie wpisuje leku ani dawki punktu`).toBe(false);
+    const teraz = wariant === 'teraz';
+    expect.soft(tekstMonitora.includes(teraz ? O_PROGRAM_KARTY_TERAZ : O_PROGRAM_KARTY), `${wariant}: O() wpisuje program punktu`).toBe(true);
+    expect.soft(teraz ? O_LEK_I_DAWKA_KARTY_TERAZ.test(tekstMonitora) : tekstMonitora.includes(O_LEK_I_DAWKA_KARTY),
+      `${wariant}: O() nie wpisuje leku ani dawki punktu`).toBe(false);
     wyniki[wariant] = await czynnosciLekarza(page, wariant === 'teraz' ? DRUGIE_WLACZENIE_KURSU : DRUGIE_WLACZENIE);
     expect(bledy, `pageerror (${wariant})`).toEqual([]);
     await kontekst.close();

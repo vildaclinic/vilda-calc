@@ -154,8 +154,8 @@ describe('Walidacja prognozy (vilda_growth_prediction_validation_model.js): heig
 describe('Pozostałe wywołania podają wiek jawnie (strażnik źródła)', () => {
   it('monitor GH: hSDS punktu z {wiekMies:null}; zapas mpSDS bez zmian (działa tylko bez vildaMpSdsStats)', () => {
     const src = zrodlo('gh_therapy_monitor.js');
-    expect(src).toContain('const w=calcPercentileStats(u,t,c,f,{wiekMies:null});');
-    expect(src).not.toContain('const w=calcPercentileStats(u,t,c,f);');
+    expect(src.replace(/\s+/g, ' ')).toContain('const stats = calcPercentileStats(height, sex, ageY, param, { wiekMies: null, });');
+    expect(src).not.toContain('calcPercentileStats(height, sex, ageY, param);');
   });
 
   it('Karta pacjenta: żetony GH (ci), wzrost rodziców na 18 lat i krzywe odniesienia wykresów — {wiekMies:null}', () => {

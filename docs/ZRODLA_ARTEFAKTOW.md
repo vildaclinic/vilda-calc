@@ -119,6 +119,7 @@ opisana w dalszej części dokumentu. Skrypt należy wykonać po przeliczeniu we
 
 - **Artefakty w tym repozytorium są dziś jedynym aktualnym stanem kodu.** Ostatnie wgranie plików zbudowanych poza GitHubem to `ad98909a` (2026-07-29, #22 „Add files via upload”; wcześniej `265e9812`, 2026-07-24, „release: wdrożenie zmian lokalnych z 24.07.2026”). Od tego czasu 59 zminifikowanych plików, które istniały w chwili tego wgrania, zmieniło się tu w 616 commitach, a 6 doszło (5 bibliotek zewnętrznych i `vilda_centile_charts.js`) — tabela niżej.
 - **Lokalne czytelne źródła, jeżeli istnieją, są nieaktualne.** Zbudowanie z nich artefaktów i wgranie cofnęłoby zmiany z tabeli, także kliniczne. Przed takim buildem każdą zmianę trzeba najpierw przenieść do źródła.
+- **Wyjątek: `gh_therapy_monitor.js` (monitor GH) jest od 2026-12-01 czytelnym źródłem publikowanym wprost** — sekcja „`gh_therapy_monitor.js` — czytelne źródło zamiast artefaktu” na końcu dokumentu.
 - **Wyjątek: `gh_igf_therapy.js` (kalkulator GH/IGF-1) jest od 2026-12-01 czytelnym źródłem publikowanym wprost** — odtworzenie i jego sprawdzenie: sekcja „`gh_igf_therapy.js` — czytelne źródło zamiast artefaktu” na końcu tego dokumentu.
 - **W żadnym dostępnym repozytorium GitHub nie ma aktualnego czytelnego źródła.** `vilda-calc`: czytelne wersje tylko w dawnej historii (np. `ios26-ui.js` do 2026-05-29). Prywatne `vilda-source`: kopia artefaktów, nie źródło (jego `ios26-ui.js` to bajt w bajt wersja z `f73cae2a`, 2026-06-29). Prywatne `vildaclinic`: puste.
 
@@ -4764,3 +4765,143 @@ i `restoreGhIgfPersistState`; zerują `applyGivenDoseDefaults`, puste pole dawki
 Testy: `tests/unit/gh-increlex-masa.test.mjs` (atrapa karty z prawdziwymi plikami, wspólna z `gh-dawka-domyslna` —
 `tests/support/gh-karta-atrapa.mjs`) i `tests/e2e/gh-increlex-masa.spec.mjs` (DocPro, F5). Reguły, przypadki i granice:
 `docs/clinical/ALGORITHMS.md`, P-GH-INCRELEX-MASA.
+
+## `gh_therapy_monitor.js` — czytelne źródło zamiast artefaktu (P-GH-DO-KARTY, etap 2, krok 2; 2026-12-01)
+
+Decyzja właściciela z 2026-12-01 (D5 c: „czytelny wprost”), ta sama co dla kalkulatora (sekcja wyżej). Od tej zmiany
+`gh_therapy_monitor.js` w `audyt` jest źródłem — zmienia się go jak każdy czytelny plik.
+
+**Pochodzenie.** Punkt wyjścia: czytelne źródło z 2026-07-07 dostarczone przez właściciela (po `esbuild --minify`
+równoważne artefaktowi `202a3154`). Od tego dnia monitor zmienił się w 45 commitach `audyt` (6 wgrań z 2026-07-08–14
+przebudowanych przez właściciela i 39 łatek w artefakcie, ostatnia #1146). Zamiast przenosić je po kolei, czytelny plik
+złożono w jednym przejściu względem artefaktu z `audyt` `1f84b28f` (bez zmian do `65c5eba2`):
+
+1. Artefakt i źródło z 2026-07-07 przeszły przez `esbuild --minify-syntax` (bez skracania nazw; komentarze artefaktu
+   zachowane), a ich drzewa składni dopasowano. Wiązania o krótkiej nazwie z minifikacji dostały nazwę ze źródła z
+   2026-07-07, gdy dopasowanie było jednoznaczne; nazwy opisowe nadane w łatkach (`ghKursyMonitora`, `ghJumpCapture` …)
+   zostały.
+2. Idiomy minifikacji odwrócono mechanicznie (`a && b()` → `if`, sekwencje z przecinkami → osobne instrukcje,
+   `!0` → `true`, `typeof x < "u"` → `!== 'undefined'`, `6e4` → `60000`), a kod sformatowano.
+3. 46 deklaracji modułu niezmienionych od 2026-07-07 (np. `openTherapyDB`, `formatAge`, `computeDoseAbs`) wzięto
+   dosłownie ze źródła z 2026-07-07, z jego komentarzami. Zmienionym deklaracjom dołożono ich komentarz nagłówkowy z
+   lipca. Komentarze łatek (`P-…`) z artefaktu zostały przy kodzie; cztery zgubione przez minifikator wewnątrz wyrażeń
+   wstawiono ręcznie, a odwołania w nich do dawnych krótkich nazw (np. „`O()` wpisuje…”) zamieniono na czytelne.
+4. Pozostałym krótkim nazwom (np. `Gpb`, `Gmcalc`, `Ae`, `Ne`, zmienne lokalne `A2`, `pk`, `wr`) nadano nazwy ręcznie
+   po przeczytaniu kodu; zostały zwyczajowe skróty (`pt`, `tr`, `td`, `el`, `ev`, `id`) i parametry funkcji porównujących.
+
+**Sprawdzenie.** Jak dla kalkulatora: oba pliki przez ten sam `esbuild --minify` i porównanie drzew składni ze
+strukturą, literałami i wiązaniami identyfikatorów (skrypt `alfa.cjs` wyżej, z regułą `!!!x = !x` — starsze esbuild nie
+skracało potrójnej negacji). Wynik: czytelny plik jest równoważny artefaktowi z `audyt` (48 572 węzły); sprawdzane po
+każdym kroku przemianowania i po każdej ręcznej poprawce. Ponieważ nazwy pochodzą z dopasowania, a nie z kodu,
+dwie nazwy ze źródła z lipca trafiły do innych funkcji niż w lipcu (`renderTherapyTable` dostała funkcja powiadamiająca
+o zmianie zapisu, `pts` — program kursu) — poprawione na `notifyGhPointsChanged`, `renderTherapyTable`
+i `ghProgramKursu`; podobnie `deltaBaseG`/`deltaPrevG`/`tempoModule` w `computeTherapyMetrics` (dziś okno tempa
+w latach, flaga krótkiego odstępu i wynik odcinka) → `gvWindowYears`, `gvShortGap`, `tempoSegment`. Osobno
+złota siatka punktów (`tests/unit/gh-punkty-siatka.test.mjs`) i testy e2e GH przechodzą na czytelnym pliku bez zmiany
+wzorca.
+
+**Nazwy.** Opisy łatek wyżej i wpisy w `docs/clinical/ALGORITHMS.md` sprzed tej zmiany używają nazw z artefaktu.
+Odpowiedniki w czytelnym pliku (wszystkie nazwane deklaracje funkcji; `a / b` — ta sama krótka nazwa w kilku miejscach):
+
+| Artefakt | Czytelny plik |
+| --- | --- |
+| `fe` | `ghMonitorSetTrustedHtml` |
+| `Z` | `ghMonitorClearHtml` |
+| `Ke` | `logGhMonitorError` |
+| `p` | `logGhMonitorWarn` |
+| `P` | `getGhPersistenceAdapter` |
+| `be` | `readGhTherapyPointsFromStorage` |
+| `ze` | `clearGhTherapyPointsStorage` |
+| `Ee` | `openTherapyDB` |
+| `Ie` | `attachTherapyDBVersionChangeHandler` |
+| `te` | `closeTherapyDBConnection` |
+| `ne` | `saveTherapyPointsToDB` |
+| `Se` | `isGHTherapyBroadcastChannelOpen` |
+| `xe` | `closeGHTherapyBroadcastChannel` |
+| `Y` | `postGHTherapyBroadcastMessage` |
+| `Te` | `registerGHTherapyBroadcastChannelLifecycleCleanup` |
+| `e` | `cleanup` |
+| `$` | `attachOverlayA11y` |
+| `i` | `onKey` / `_ghRetroSyncTypeOptions` |
+| `a` | `close` |
+| `B` | `showInfoOverlay` |
+| `Ce` | `showDeleteConfirmOverlay` |
+| `y` | `closeOverlay` / `ageText` |
+| `Fe` | `showEditInfoOverlay` |
+| `oe` | `highlightTherapyButton` |
+| `Be` | `showEditNotice` |
+| `q` | `hideEditNotice` |
+| `Gpfp` | `pointFingerprint` |
+| `Gpb` | `ghPointsApi` |
+| `Gpa` | `ghPointsApiForSave` |
+| `Gpv` | `editFieldValue` |
+| `Gph` | `saveEditedPointWithApi` |
+| `Gpn` | `showAppNotLoadedNotice` |
+| `Gpo` | `validTherapyPoints` |
+| `Gpg` | `blockIfDamagedPoints` |
+| `Gpz` | `showDamagedPointsDialog` |
+| `Gpx` | `removeDamagedPoints` |
+| `Gpu` | `updateDamagedPointsNote` |
+| `Gpid` | `currentSessionPatientId` |
+| `Gea` | `editStillValid` |
+| `Gsch` | `hideEditContainer` |
+| `Gek` | `endPointEdit` |
+| `Me` | `_ghLockRowAge` |
+| `D` | `loadTherapyPoints` |
+| `L` | `saveTherapyPoints` |
+| `J` | `notifyGhPointsChanged` |
+| `re` | `removeTherapyPoint` |
+| `O` | `editTherapyPoint` |
+| `ke` | `translateType` |
+| `T` | `fmtNum` |
+| `Sd` | `fmtSdsValue` |
+| `De` | `readSharedPersistSnapshot` |
+| `Gmdw` | `ghDoseModule` |
+| `Gmpod` | `isPerDoseDrug` |
+| `Gma` | `editDoseFieldValue` |
+| `Gmi` | `updateDoseInfo` |
+| `Gmwpis` | `onDoseFieldInput` |
+| `Gmsch` | `setEditDoseSchedule` |
+| `Gmcalc` | `applyCardCalculation` |
+| `Gmtyg` | `formatWeeklyDose` |
+| `Ge` | `formatDoseForDisplay` |
+| `G` | `computeDoseAbs` |
+| `ie` | `doseDecimals` |
+| `Je` | `formatAge` |
+| `Ae` | `igf1CellInfo` |
+| `F` | `renderTherapyTable` |
+| `h` | `appendTextCell` / `addCell` |
+| `ae` | `computeTherapyMetrics` |
+| `Pe` | `computeDrugSegments` |
+| `Ne` | `renderDrugSegments` |
+| `Bg1` | `renderB64ResponseNote` |
+| `de` | `renderTherapyMetrics` |
+| `le` | `updateTherapyMetricsDisplay` |
+| `He` | `addTherapyPoint` |
+| `se` | `getCurrentUserMeasurementBasics` |
+| `ce` | `approxEqualMeasurement` |
+| `_e` | `isTherapyPointCurrentMeasurement` |
+| `ue` | `syncTherapyToAdvancedGrowth` |
+| `g` | `setVal` |
+| `Re` | `createCard` |
+| `je` | `placeCard` |
+| `ge` | `repositionCardIfNeeded` |
+| `Qe` | `injectMonitorToggleButton` |
+| `Le` | `getGHTherapyMonitorMutationObserverRoot` |
+| `ye` | `disconnectGHTherapyMonitorDomObserver` |
+| `Oe` | `registerGHTherapyMonitorMutationObserverLifecycleCleanup` |
+| `We` | `scheduleGHTherapyMonitorRepositionFromObserver` |
+| `Ze` | `startGHTherapyMonitorDomObserver` |
+| `Ve` | `captureGhMonitorPersistState` |
+| `t` | `getValue` / `setValue` / `_ghRetroUpdateDoseLabel` |
+| `Ue` | `restoreGhMonitorPersistState` |
+| `Q` | `resetGhMonitorPersistState` |
+| `Ye` | `handleGhMonitorUserStateCleared` |
+| `$e` | `handleGhMonitorModuleStateCleared` |
+| `pe` | `_scrollToGhPoint` |
+| `N` | `_consumeGhJump` |
+| `o` | `proceed` |
+| `X` | `init` |
+| `n` | `_ghRetroFillDrugs` |
+| `r` | `updateEditDoseLabel` |
+| `qe` | `bootGhTherapyMonitorModule` |

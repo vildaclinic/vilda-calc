@@ -5408,6 +5408,7 @@ const OPTIONAL_ASSETS = [
   '/gh_therapy_monitor.js?v=69',
   '/gh_therapy_monitor.js?v=70',
   '/gh_therapy_monitor.js?v=71',
+  '/gh_therapy_monitor.js?v=72',
   '/gh_therapy_segments.js?v=4',
   '/gh_therapy_segments.js?v=5',
   '/gh_therapy_segments.js?v=6',

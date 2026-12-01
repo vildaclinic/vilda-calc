@@ -17,11 +17,11 @@ const WSTECZNY = {
   ghRetroType: 'continue', ghRetroProg: 'SNP', ghRetroDrug: 'Omnitrope 10 mg', ghRetroAge: '9', ghRetroAgeMonths: '6',
   ghRetroWeight: '32', ghRetroHeight: '133', ghRetroDose: '0.96',
 };
-// Miejsca nadania id w artefakcie po łatce i dawny wzór (monitor do wersji 59).
-const ID_KARTY = 'const u={id:Gpk.noweId(),';
-const ID_WSTECZNEGO = 'Gpk.punkt(Gpk.noweId(),Gpw.pola)';
-const DAWNE_ID_KARTY = 'const u={id:String(Date.now()+Math.random()),';
-const DAWNE_ID_WSTECZNEGO = 'Gpk.punkt(String(Date.now()+Math.random()),Gpw.pola)';
+// Miejsca nadania id w czytelnym monitorze po łatce i dawny wzór (monitor do wersji 59) w tym samym zapisie.
+const ID_KARTY = 'const point = {\n        id: pointsApi.noweId(),';
+const ID_WSTECZNEGO = 'pointsApi.punkt(pointsApi.noweId(), fields.pola)';
+const DAWNE_ID_KARTY = 'const point = {\n        id: String(Date.now() + Math.random()),';
+const DAWNE_ID_WSTECZNEGO = 'pointsApi.punkt(String(Date.now() + Math.random()), fields.pola)';
 
 // Cztery nowe punkty na przemian: Włączenie z karty, Kontynuacja wsteczna, Kontynuacja z karty, Kontynuacja wsteczna.
 function czteryPunkty(opcje = {}) {
@@ -35,7 +35,7 @@ function czteryPunkty(opcje = {}) {
 const idListy = (atrapa) => atrapa.stan().okno.map((p) => p.id);
 
 describe('P-GH-NOWE-ID-MONITOR: monitor GH nadaje id nowym punktom przez VildaGhPunkty.noweId()', () => {
-  it('w artefakcie: oba miejsca nadania id wołają Gpk.noweId(), własnego wzoru id nie ma', () => {
+  it('w monitorze: oba miejsca nadania id wołają pointsApi.noweId(), własnego wzoru id nie ma', () => {
     const tekst = zrodlo('gh_therapy_monitor.js');
     expect(tekst.split(ID_KARTY).length - 1).toBe(1);
     expect(tekst.split(ID_WSTECZNEGO).length - 1).toBe(1);
@@ -48,9 +48,9 @@ describe('P-GH-NOWE-ID-MONITOR: monitor GH nadaje id nowym punktom przez VildaGh
     expect(transport.split('GH_TTL = 60000').length - 1).toBe(1);
     expect(transport.split("function expired(kind, value) { return kind === 'gh-jump' && typeof value.ts === 'number' && Date.now() - value.ts > GH_TTL; }").length - 1).toBe(1);
     expect(transport.split("if (expired(kind, value)) { retire(owner, reservation, raw); return null; }").length - 1).toBe(1);
-    expect(tekst.split('claim.transportLease=lease;const n=lease.value;claim.intent=n;').length - 1).toBe(1);
-    expect(tekst.split('if(typeof n.ts==="number")claim.expiry=window.setTimeout(function(){ghJumpCancel(claim)},Math.max(0,Math.min(60000,60000-(Date.now()-n.ts))));').length - 1).toBe(1);
-    expect(tekst.split('if(intent&&typeof intent.ts==="number")claim.expiry=window.setTimeout(cancel,Math.max(0,Math.min(60000,60000-(Date.now()-intent.ts))));').length - 1).toBe(1);
+    expect(tekst.split('claim.transportLease = lease;\n      const intent = lease.value;\n      claim.intent = intent;').length - 1).toBe(1);
+    expect(tekst.split("if (typeof intent.ts === 'number') {\n        claim.expiry = window.setTimeout(\n          function () {\n            ghJumpCancel(claim);\n          },\n          Math.max(0, Math.min(60000, 60000 - (Date.now() - intent.ts))),").length - 1).toBe(1);
+    expect(tekst.split("if (intent && typeof intent.ts === 'number') {\n        claim.expiry = window.setTimeout(cancel, Math.max(0, Math.min(60000, 60000 - (Date.now() - intent.ts))));").length - 1).toBe(1);
   });
 
   it('k-ty nowy punkt (z karty albo wsteczny) ma id wydane w tej chwili przez noweId() modułu: idDeterministyczne(k)', () => {
@@ -102,7 +102,7 @@ describe('P-GH-NOWE-ID-MONITOR: monitor GH nadaje id nowym punktom przez VildaGh
   it('kontrola negatywna: kopia monitora z dawnym wzorem przy stojącym zegarze — cztery razy to samo id, a usunięcie jednego punktu zabiera wszystkie', () => {
     const tekst = zrodlo('gh_therapy_monitor.js');
     const dawny = tekst.replace(ID_KARTY, () => DAWNE_ID_KARTY).replace(ID_WSTECZNEGO, () => DAWNE_ID_WSTECZNEGO);
-    expect(dawny.split('Gpk.noweId()').length - 1).toBe(0);
+    expect(dawny.split('pointsApi.noweId()').length - 1).toBe(0);
 
     const atrapa = czteryPunkty({ krokZegara: 0, zrodla: { 'gh_therapy_monitor.js': dawny } });
     const id = idListy(atrapa);
