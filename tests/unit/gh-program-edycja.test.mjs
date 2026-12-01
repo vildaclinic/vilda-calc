@@ -15,9 +15,13 @@ import { utworzAtrapeMonitoraGh } from '../support/gh-monitor-atrapa.mjs';
 // wsteczny), formularz wsteczny otwarty w trakcie edycji — program i lek bieżący kursu.
 // Testy wołają PRAWDZIWY monitor w atrapie DOM (tests/support/gh-monitor-atrapa.mjs). „Przed” = ten sam monitor z drzewa
 // roboczego z cofniętymi wpięciami P-GH-PROGRAM-EDYCJA (ZAMIANY_PRZED: ghProgramPola przy edycji — dawne wyrażenie, bez
-// ghPoKoncuEdycji, ghWstecznyZKarty i słuchacza zmiany preparatu) — zachowanie audyt 77cb60dc (sprawdzone na tym pliku
-// z commita 77cb60dc poza repozytorium). Spójność reguły z Kartą: Gp_biezacy wycięte z vilda_auth_ui.js. Dane wyłącznie
-// FIKCYJNE.
+// ghPoKoncuEdycji, ghWstecznyZKarty i słuchacza zmiany preparatu) — zachowanie audyt 77cb60dc w regule programu
+// (sprawdzone na tym pliku z commita 77cb60dc poza repozytorium). Od P-GH-EDYCJA-KARTA (2026-12-01) otwarcie edycji (O())
+// wpisuje do karty terapii tylko program punktu, bez leku, dawki na kg i dawki podawanej punktu; „przed” powstaje
+// z dzisiejszego tekstu monitora, więc dziedziczy tę zmianę i izoluje regułę programu. Różni się od 77cb60dc tylko tam,
+// gdzie karta po końcu edycji niosła lek edytowanego punktu (77cb60dc: Kontynuacja z karty Genotropin 12 mg w trzech
+// testach końca edycji niżej; „przed” — lek karty sprzed edycji). Spójność reguły z Kartą: Gp_biezacy wycięte
+// z vilda_auth_ui.js. Dane wyłącznie FIKCYJNE.
 
 const korzen = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const zrodlo = (plik) => fs.readFileSync(path.join(korzen, plik), 'utf8');
@@ -55,6 +59,8 @@ const INC = 'Increlex 40 mg';
 const GEN = 'Genotropin 12 mg';
 const LEKI_RHGH = ['Omnitrope 5 mg', 'Omnitrope 10 mg', 'Genotropin 5,3 mg', 'Genotropin 12 mg', 'Ngenla 24 mg', 'Ngenla 60 mg'];
 const LEKI_WSZYSTKIE = [...LEKI_RHGH, INC];
+// Preparat karty terapii atrapy (POLA_DOMYSLNE w gh-monitor-atrapa.mjs). P-GH-EDYCJA-KARTA: edycja punktu go nie zmienia.
+const OMN = 'Omnitrope 10 mg';
 const P = (id, type, lata, mies, drug, program, nadpisania = {}) => ({
   id, type, ageYears: lata, ageMonths: mies, weight: 18 + 2 * (lata - 7), height: 110 + 5 * (lata - 7), boneAge: null,
   dose: drug === INC ? 0.08 : 0.033, doseUnit: 'mg/kg/d', drug, program, igf1: null, igf1Unit: 'ng/mL',
@@ -174,8 +180,9 @@ describe('P-GH-PROGRAM-EDYCJA — pole „Program terapeutyczny” przy edycji p
     }
   });
 
-  it('I→G, edycja Kontynuacji Genotropin 7;6 bez zmian: pole SNP (zablokowane), lista preparatów rhGH z Genotropin 12 mg; punkt jak przed edycją (poza zapisem doseAbs z formularza, jak dotąd); karta po zapisie — SNP, Genotropin 12 mg, bez zdarzeń', () => {
+  it('I→G, edycja Kontynuacji Genotropin 7;6 bez zmian: pole SNP (zablokowane), lista preparatów rhGH z Genotropin 12 mg; punkt jak przed edycją (poza zapisem doseAbs z formularza, jak dotąd); karta po zapisie — SNP, preparat karty sprzed edycji (Omnitrope 10 mg), bez zdarzeń', () => {
     const a = atrapa(I_DO_G);
+    expect(a.pole('therDrug').value).toBe(OMN);
     a.edytuj('ig-k1');
     expect(a.zdarzeniaKarty).toEqual([]);
     a.win.refreshGHTherapyMonitor(); // odświeżenie w trakcie edycji (ta sama lista): pole dalej SNP, bez zdarzeń
@@ -185,12 +192,14 @@ describe('P-GH-PROGRAM-EDYCJA — pole „Program terapeutyczny” przy edycji p
     // Dawka podawana w formularzu (0,594 mg/d) wraca jako doseAbs z zapisu dziesiętnego — różnica tylko w ostatnim bicie.
     expect(w.zapisany).toEqual({ ...I_DO_G[1], doseAbs: w.zapisany.doseAbs });
     expect(Math.abs(w.zapisany.doseAbs - I_DO_G[1].doseAbs)).toBeLessThan(1e-12);
+    // P-GH-EDYCJA-KARTA: preparat karty — ten sprzed edycji (Omnitrope 10 mg), nie lek edytowanego punktu (Genotropin 12 mg,
+    // dotąd wpisywany do karty przez O() i zostający w niej po zapisie).
     expect({ program: a.pole('therProg').value, wiersz: wiersz(a), lek: a.pole('therDrug').value })
-      .toEqual({ program: 'SNP', wiersz: 'Program terapeutyczny: SNP', lek: GEN });
+      .toEqual({ program: 'SNP', wiersz: 'Program terapeutyczny: SNP', lek: OMN });
     expect(a.zdarzeniaKarty).toEqual([]);
-    // Kontynuacja z karty po edycji — SNP (dotąd po edycji 8;0 — IGF-1, test S2 w gh-program-biezacy).
+    // Kontynuacja z karty po edycji — SNP (dotąd po edycji 8;0 — IGF-1, test S2 w gh-program-biezacy) i preparat karty.
     a.dodajZKarty('continue', karta(8, 6));
-    expect(a.stan().okno.at(-1)).toMatchObject({ type: 'continue', ageYears: 8, ageMonths: 6, drug: GEN, program: 'SNP' });
+    expect(a.stan().okno.at(-1)).toMatchObject({ type: 'continue', ageYears: 8, ageMonths: 6, drug: OMN, program: 'SNP' });
   });
 
   it('punkt bez programu: lista preparatów formularza edycji — wszystkie (jak dotąd), wybrany lek punktu, spójny z programem pola; punkt bez leku — pierwszy preparat listy (jak dotąd)', () => {
@@ -309,7 +318,9 @@ describe('P-GH-PROGRAM-EDYCJA — pole „Program terapeutyczny” przy edycji p
 describe('P-GH-PROGRAM-EDYCJA — koniec edycji bez zapisu: pole wraca do programu bieżącego', () => {
   // Poprawka po przeglądzie (2026-11-23): zmiana pacjenta sesji karty w innej ramce kończy edycję bez F() — dotąd pole
   // zostawało z chwili edycji, a z nim program następnego punktu z karty (wersja przed przeglądem: Genotropin + SNP przy
-  // programie bieżącym IGF-1; 77cb60dc: Genotropin 12 mg + IGF-1).
+  // programie bieżącym IGF-1; 77cb60dc: Genotropin 12 mg + IGF-1). Preparat następnego punktu z karty to od
+  // P-GH-EDYCJA-KARTA preparat karty sprzed edycji — tu Increlex 40 mg, który karta ma po wczytaniu przy programie
+  // bieżącym IGF-1 — także w „przed” (dziedziczy zmianę O(); 77cb60dc: Genotropin 12 mg edytowanego punktu).
   it('zmiana pacjenta w innej ramce w trakcie edycji (W Increlex IGF-1, K Genotropin SNP 7;6, K Increlex IGF-1 8;0; edycja 7;6): edycja zamknięta, pole IGF-1 — program bieżący; Kontynuacja z karty — Increlex 40 mg, IGF-1', () => {
     const wynik = (m) => {
       m.win.sessionStorage.setItem('vildaCurrentPatientId', 'fikc-pacjent-A');
@@ -323,7 +334,7 @@ describe('P-GH-PROGRAM-EDYCJA — koniec edycji bez zapisu: pole wraca do progra
       return { podczas, po, nowy: [m.stan().okno.length, nowy.drug, nowy.program] };
     };
     expect(wynik(atrapa(POWROT))).toEqual({ podczas: 'SNP', po: [false, 'IGF-1'], nowy: [4, INC, 'IGF-1'] });
-    expect(wynik(przed(POWROT))).toEqual({ podczas: 'IGF-1', po: [false, 'IGF-1'], nowy: [4, GEN, 'IGF-1'] });
+    expect(wynik(przed(POWROT))).toEqual({ podczas: 'IGF-1', po: [false, 'IGF-1'], nowy: [4, INC, 'IGF-1'] });
   });
 
   it('formularz wsteczny otwarty w trakcie edycji, gdy edytowanego punktu nie ma już na liście: kopiuje program i lek bieżący (IGF-1, Increlex 40 mg), edycja zamknięta, pole IGF-1; Kontynuacja z karty — Increlex 40 mg, IGF-1', () => {
@@ -338,7 +349,8 @@ describe('P-GH-PROGRAM-EDYCJA — koniec edycji bez zapisu: pole wraca do progra
       return [...r, nowy.drug, nowy.program];
     };
     expect(wynik(atrapa(POWROT))).toEqual(['IGF-1', INC, false, 'IGF-1', INC, 'IGF-1']);
-    expect(wynik(przed(POWROT))).toEqual(['IGF-1', INC, false, 'IGF-1', GEN, 'IGF-1']);
+    // „Przed”: Kontynuacja z karty z preparatem karty (Increlex 40 mg), jak „teraz” — P-GH-EDYCJA-KARTA, nagłówek pliku.
+    expect(wynik(przed(POWROT))).toEqual(['IGF-1', INC, false, 'IGF-1', INC, 'IGF-1']);
   });
 
   it('usunięcie edytowanego punktu (I→G, Kontynuacja 8;0): edycja zamknięta, pole SNP — program bieżący; Kontynuacja z karty SNP (dotąd pole IGF-1 z Włączenia i Kontynuacja z karty IGF-1)', () => {
@@ -352,9 +364,11 @@ describe('P-GH-PROGRAM-EDYCJA — koniec edycji bez zapisu: pole wraca do progra
       m.dodajZKarty('continue', karta(8, 6));
       expect(m.stan().komunikat).toBeNull();
     }
-    // Preparat karty — lek edytowanego punktu (O() wpisuje go do karty, jak dotąd).
-    expect(a.stan().okno.at(-1)).toMatchObject({ drug: GEN, program: 'SNP' });
-    expect(c.stan().okno.at(-1)).toMatchObject({ drug: GEN, program: 'IGF-1' });
+    // Preparat karty — ten sprzed edycji (Omnitrope 10 mg), nie lek usuniętego edytowanego punktu (Genotropin 12 mg):
+    // od P-GH-EDYCJA-KARTA O() nie wpisuje do karty leku ani dawki punktu (dotąd wpisywało, a nic ich po końcu edycji
+    // nie przywracało). „Przed” dziedziczy tę zmianę i różni się tylko programem (IGF-1 z Włączenia).
+    expect(a.stan().okno.at(-1)).toMatchObject({ drug: OMN, program: 'SNP' });
+    expect(c.stan().okno.at(-1)).toMatchObject({ drug: OMN, program: 'IGF-1' });
     expect(a.pole('therProg').value).toBe('SNP');
   });
 

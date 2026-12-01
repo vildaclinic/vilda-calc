@@ -31,7 +31,7 @@ Rejestr jest inwentaryzacją techniczną. Nie nadaje opisanym modułom statusu w
 | HORMONE-MALE-E2-ADULT-AGE | E2 mężczyzn 31,4–60,9: przybliżona mediana z ryciny i punkt wyniku w tej samej karcie | `vilda_male_e2_age.js`, `vilda_male_e2_age_ui.js`, odrębne dane/polityka Frederiksen pakowane do runtime | `male-e2-adult-age.test.mjs`, rzeczywisty adapter, UI i zimny start PWA; wykonane wyniki w PR | makieta i wdrożenie zaakceptowane 25.10.2026; 296 wierzchołków odczytu, liniowo po ścieżce, stała oś 0–200, bez mostu wieku i nowych RI/SDS/historii; [kontrakt](hormone-lifespan/MALE_E2_ADULT_AGE.md) |
 | LAB-HISTORY | Historia i porównanie zapisanych wyników badań (model bez UI) | `vilda_lab_history.js` | `lab-history-view.test.mjs`, `lab-history-vault.test.mjs` | test regresyjny modelu; moduł jeszcze nieładowany przez strony (PR1 planu historii) |
 | LAB-PANELS | Panele i interpretacje laboratoryjne | `lab_clinical_panels.js`, `lab_pin_result.js` | kontrola składni; brak dedykowanej regresji interpretacji klinicznych | wysoki priorytet; brak pełnego pokrycia klinicznego |
-| GH-IGF | Dawkowanie i monitorowanie GH/IGF-1 | `gh_igf_therapy.js`, `gh_therapy_monitor.js`, `gh_therapy_segments.js`, `vilda_gh_opakowania_dane.js`, `vilda_gh_opakowania.js`, `vilda_gh_dawka_dane.js`, `vilda_gh_dawka.js` | kontrola składni; testy PRO dotyczą uprawnień, nie dawkowania ani terapii; liczba wkładów, wstrzykiwaczy i fiolek: `gh-opakowania-waznosc` (Vitest + E2E, P-GH-WAZNOSC); dawka podawana, krok i limit jednego wstrzyknięcia: `gh-dawka-podawana` (Vitest + E2E, P-GH-DAWKA-PODAWANA); Increlex — dawka na podanie, krok 0,1 mg, nie więcej niż 0,12 mg/kg: `gh-dawka-podawana` (Vitest + E2E, P-GH-INCRELEX-PODANIE); „Aktualna dawka” Increlex w Karcie pacjenta: `karta-gh-increlex-dawka` (E2E, P-GH-INCRELEX-KARTA); pozostałe widoki dawki Increlex w Karcie pacjenta: `karta-gh-increlex-widoki` (E2E, P-GH-INCRELEX-WIDOKI); tytuł wpisów Increlex: `karta-pacjenta-historia-automat` (Vitest) i `gh-dawka-podawana` (E2E, P-GH-INCRELEX-TYTUL); zalecenia dla pacjenta i liczba iniekcji z podziałem dawki: `gh-dawka-podawana` (Vitest) i `gh-iniekcje-zalecenia` (E2E, P-GH-INIEKCJE-ZALECENIA); dawka domyślna niezależna od sposobu wpisania masy i program kursu ustawiany przez monitor: `gh-dawka-domyslna` (Vitest + E2E) i `gh-kalkulator-zmiana-pacjenta` K3 (E2E, P-GH-DAWKA-DOMYSLNA) | wysoki priorytet przeglądu klinicznego |
+| GH-IGF | Dawkowanie i monitorowanie GH/IGF-1 | `gh_igf_therapy.js`, `gh_therapy_monitor.js`, `gh_therapy_segments.js`, `vilda_gh_opakowania_dane.js`, `vilda_gh_opakowania.js`, `vilda_gh_dawka_dane.js`, `vilda_gh_dawka.js` | kontrola składni; testy PRO dotyczą uprawnień, nie dawkowania ani terapii; liczba wkładów, wstrzykiwaczy i fiolek: `gh-opakowania-waznosc` (Vitest + E2E, P-GH-WAZNOSC); dawka podawana, krok i limit jednego wstrzyknięcia: `gh-dawka-podawana` (Vitest + E2E, P-GH-DAWKA-PODAWANA); Increlex — dawka na podanie, krok 0,1 mg, nie więcej niż 0,12 mg/kg: `gh-dawka-podawana` (Vitest + E2E, P-GH-INCRELEX-PODANIE); „Aktualna dawka” Increlex w Karcie pacjenta: `karta-gh-increlex-dawka` (E2E, P-GH-INCRELEX-KARTA); pozostałe widoki dawki Increlex w Karcie pacjenta: `karta-gh-increlex-widoki` (E2E, P-GH-INCRELEX-WIDOKI); tytuł wpisów Increlex: `karta-pacjenta-historia-automat` (Vitest) i `gh-dawka-podawana` (E2E, P-GH-INCRELEX-TYTUL); zalecenia dla pacjenta i liczba iniekcji z podziałem dawki: `gh-dawka-podawana` (Vitest) i `gh-iniekcje-zalecenia` (E2E, P-GH-INIEKCJE-ZALECENIA); dawka domyślna niezależna od sposobu wpisania masy i program kursu ustawiany przez monitor: `gh-dawka-domyslna` (Vitest + E2E) i `gh-kalkulator-zmiana-pacjenta` K3 (E2E, P-GH-DAWKA-DOMYSLNA); edycja punktu nie zmienia leku ani dawki w karcie: `gh-edycja-karta` (Vitest + E2E, P-GH-EDYCJA-KARTA) | wysoki priorytet przeglądu klinicznego |
 | OBESITY-RX | Farmakoterapia i odpowiedź w otyłości | `obesity_therapy.js`, `obesity_therapy_monitor.js`, `obesity_response_criteria.js` | kontrola składni; testy PRO dotyczą uprawnień, nie farmakoterapii | wysoki priorytet przeglądu klinicznego |
 | ANTIBIOTIC-RX | Schematy antybiotykoterapii | `antibiotic_therapy.js` | kontrola składni; brak dedykowanej regresji dawkowania | wymaga ponownego przeglądu mapowania źródeł |
 | BISPHOS-RX | Bisfosfoniany | `bisphos_therapy.js`, `bisphos_therapy_monitor.js` | kontrola składni; brak dedykowanej regresji dawkowania | zinwentaryzowane; dawki i limity do rejestru szczegółowego |
@@ -22475,7 +22475,7 @@ domyślnych programów — bez zmian (patrz P-GH-DAWKA-PODAWANA i plan D12).
 | Jak wyżej, potem wpis 0,04 mg/kg/d (Omnitrope 10 mg) | 1,6 mg/d (0,04 × 41), nie dawka SGA 1,5 mg/d | Vitest |
 | Ngenla 24 mg, 40 kg, wpis 22 mg/tydz, wyczyszczenie | 26,4 mg/tydz, pole 0,66 mg/kg/tydz (po części 1 pole puste) | Vitest |
 | Increlex, 40 kg, wpis 1,5 mg na podanie, wyczyszczenie | 2 × 1,6 mg, widoczne pole 0,040 mg/kg na podanie (jak po części 1); ukryte pole mg/kg/d 0,08 (po części 1 puste) | Vitest |
-| Omnitrope 10 mg, 40 kg; edycja punktu wpisuje do karty Ngenla 24 mg (25,08 mg/tydz) bez zdarzenia; wyczyszczenie dawki | 26,4 mg/tydz; pole na kg puste (nie 0,025 z Omnitrope) | Vitest |
+| Omnitrope 10 mg, 40 kg; cicha zmiana leku na Ngenla 24 mg (25,08 mg/tydz; dotąd robiła to edycja punktu w monitorze, od P-GH-EDYCJA-KARTA już nie); wyczyszczenie dawki | 26,4 mg/tydz; pole na kg puste (nie 0,025 z Omnitrope) | Vitest |
 
 **Mutanty** (poprawka bez jednej części; liczba testów, które padają). Vitest `gh-dawka-domyslna` (65 testów).
 Część 1: bez liczenia z dawki programu w trybie „kg” — 27; bez zmian zapisu i odtworzenia stanu karty — 5; bez
@@ -22493,7 +22493,8 @@ części 1 (`2aea2f4`): 44 z 65; stan po części 1 (`275d13f`): 12 z 65, E2E K3
   a następny punkt z karty bierze tę dawkę. Zmierzone w przeglądzie (Chromium) przed częścią 1, po niej i po części 2:
   fikcyjna pacjentka 41 kg, kurs SGA, edycja bez zmian punktu „Włączenie” (Genotropin 5,3 mg, 0,75 mg/d przy 29,9 kg),
   potem „Kontynuacja leczenia” → punkt Genotropin 5,3 mg 0,75 mg/d przy 41 kg zamiast propozycji 1,5 mg/d pokazywanej
-  w podsumowaniu karty. Ten wpis tego nie zmienia — osobna poprawka.
+  w podsumowaniu karty. Ten wpis tego nie zmienia — osobna poprawka. [Od P-GH-EDYCJA-KARTA (2026-12-01) edycja nie
+  wpisuje już do karty leku ani dawki punktu; następny punkt z karty bierze propozycję albo wpis lekarza.]
 - Stany karty zapisane przed częścią 1 z dawką podawaną propozycji wracają jako wpis lekarza (nie da się ich odróżnić
   od wpisu).
 - Bez modułu dawki (`VildaGhDawka`) karta liczy jak przed częścią 1 (dawka z pola mg/kg).
@@ -22518,6 +22519,81 @@ poprzedniego preparatu w polu na kg) — naprawione z testami; program kursu prz
 `index.html`), precache (append-only), `SW_VERSION` 1.1.634 → 1.1.635 (+ pin w
 `tests/unit/klirens-ui-model.test.mjs`), `tests/fixtures/wersje-zasobow.json` — z `npm run podbij-wersje` względem
 `audyt` `909ec63`.
+
+## Monitor GH: edycja punktu nie zmienia leku ani dawki w karcie terapii (P-GH-EDYCJA-KARTA, SW 1.1.637, `gh_therapy_monitor.js` 71, 2026-12-01)
+
+**Skąd.** Przegląd P-GH-DAWKA-DOMYSLNA (2026-12-01) i polecenie właściciela z tego dnia („rób edycję punktu”). Otwarcie
+edycji punktu w monitorze (`O()`, „Edytuj” w tabeli punktów) wpisywało do karty terapii nie tylko program punktu, ale też
+jego preparat (`#therDrug`), dawkę na kg (`#therDailyDose`) i dawkę podawaną (`#therDailyDoseAbs`) z kotwicą
+„podawana”, czyli jak wpis lekarza — bez zdarzeń i bez przeliczenia. Zapis edycji (`Gph`) bierze dane z formularza
+edycji i program z `#therProg`, a nic nie przywracało karty po końcu edycji. Ten zapis do karty pochodził z pierwszej
+wersji pliku (2026-07-10), kotwicę dodało P-GH-DAWKA-PODAWANA; rejestr go nie opisywał.
+
+**Zmierzone przed zmianą (`audyt` `0f75ecb`, Chromium, DocPro w powłoce, fikcyjna pacjentka 41 kg z kursem SGA: W 9 l.
+29,9 kg Genotropin 5,3 mg 0,75 mg/d, K 12 l. 40 kg Genotropin 5,3 mg 1,4 mg/d; karta: SGA, Omnitrope 10 mg, propozycja
+1,5 mg/d).** Po każdym końcu edycji następny punkt „Kontynuacja leczenia” z karty dostawał lek i dawkę edytowanego
+punktu:
+- edycja W bez zmian, zapis → Kontynuacja Genotropin 5,3 mg 0,75 mg/d (0,018 mg/kg/d, poniżej zakresu SGA);
+- edycja ostatniej K → 1,4 mg/d, także gdy lekarz zmienił w edycji dawkę K na 1,6 mg/d;
+- dawka 1,2 mg/d wpisana w karcie przed edycją → ginęła, Kontynuacja 0,75 mg/d;
+- usunięcie edytowanego punktu → 1,4 mg/d; F5 w trakcie edycji albo po zapisie → 0,75 mg/d (zapis stanu karty DocPro
+  zapamiętywał lek i dawkę punktu);
+- obliczenie zapisywane w wizycie po następnym działaniu lekarza w karcie: „Genotropin 5,3 mg · 0,75 mg/d” zamiast
+  Omnitrope 1,5 mg/d;
+- w ukrytej zakładce „Leczenie” pola pokazywały lek i dawkę punktu, a podsumowanie — dawną propozycję 1,5 mg/d.
+
+**Reguła.** Otwarcie edycji punktu wpisuje do karty tylko program punktu (pole zablokowane, P-GH-PROGRAM-EDYCJA).
+Preparat, dawka na kg, dawka podawana i kotwica karty zostają takie, jakie były przed edycją — w trakcie edycji i po
+każdym jej końcu (zapis, odmowa zapisu, usunięcie punktu, zmiana pacjenta, odświeżenie listy, reset, F5). Następny
+punkt z karty, obliczenie w wizycie i wizyta kontrolna biorą propozycję karty albo dawkę wpisaną przez lekarza. Zgodne
+z zasadą właściciela z P-GH-PROGRAM-EDYCJA: edycja nie zmienia danych, których lekarz nie dotknął.
+
+**Zmiana (`gh_therapy_monitor.js`).** W `O()` usunięty blok zapisu `#therDrug`, `#therDailyDose`, `#therDailyDoseAbs`
+i kotwicy (jedna kotwica, komentarz `P-GH-EDYCJA-KARTA`). Zapis edycji, formularz edycji, program pola, kursy,
+walidacja, wzory i dawki — bez zmian.
+
+**Wpływ kliniczny.** Zamierzona zmiana wyniku: punkt z karty po edycji innego punktu (np. Kontynuacja po poprawce
+Włączenia) dostaje dawkę z karty, nie z edytowanego punktu (ten sam przypadek: Omnitrope 10 mg 1,5 mg/d zamiast
+Genotropin 5,3 mg 0,75 mg/d); dawka wpisana przez lekarza w karcie przeżywa edycję. Przy edycji punktu innego rodzaju
+(kurs I→G, edycja Włączenia Increlex) karta zostaje przy swoim preparacie (zmierzone: Omnitrope 10 mg 1,0 mg/d przy
+programie SNP; dotąd po edycji karta przechodziła na preparat bieżący kursu, Genotropin 5,3 mg 1,05 mg/d). Wcześniej
+zapisane punkty, obliczenia i stany karty nie są poprawiane.
+
+**Przypadki `wejście → oczekiwany wynik` (dane fikcyjne).**
+
+| Wejście | Oczekiwany wynik | Test |
+|---|---|---|
+| DocPro, kurs SGA, 41 kg, karta SGA Omnitrope 10 mg (propozycja 1,5 mg/d); „Edytuj” W, zapis bez zmian przyciskiem W; „Kontynuacja leczenia” | karta w trakcie i po edycji taka jak przed nią (lek, dawki, kotwica, podsumowanie); W zostaje Włączeniem; punkt Omnitrope 10 mg 1,5 mg/d, SGA (dotąd Genotropin 5,3 mg 0,75 mg/d) | E2E E1, Vitest |
+| jak wyżej, potem „Inne dni” 28 | obliczenie w wizycie „Omnitrope 10 mg · 1,5 mg/d”, „Na 28 dni” (dotąd po edycji Genotropin 5,3 mg 0,75 mg/d) | E2E E1 |
+| lekarz wpisał w karcie 1,2 mg/d; edycja W, zapis; Kontynuacja | punkt Omnitrope 10 mg 1,2 mg/d (dotąd Genotropin 5,3 mg 0,75 mg/d) | E2E E2, Vitest |
+| edycja W, zapis, F5; Kontynuacja | zapis stanu karty DocPro: SGA, Omnitrope 10 mg, bez dawki podawanej; punkt Omnitrope 10 mg 1,5 mg/d (dotąd 0,75 mg/d Genotropin z zapisu stanu karty) | E2E E3 |
+| kurs I→G (W Increlex 40 mg IGF-1, K Genotropin 5,3 mg SNP), karta 1,2 mg/d Omnitrope 10 mg; edycja W, zapis; Kontynuacja | w trakcie edycji pole „Program” IGF-1 (zablokowane), lek i dawka karty bez zmian; punkt Omnitrope 10 mg 1,2 mg/d (dotąd Genotropin 5,3 mg 1,05 mg/d) | E2E E4, Vitest |
+| odmowa zapisu (punktu nie ma już na liście), usunięcie edytowanego punktu, zmiana pacjenta w innej ramce, odświeżenie listy bez punktu, reset modułu | karta bez zmian; następny punkt z karty — lek i dawka karty | Vitest (atrapa monitora) |
+
+**Mutanty.** Bez zmiany (monitor sprzed niej): Vitest — 23 testy padają (17 z 17 w `gh-edycja-karta`, 4 zmienione w
+`gh-program-edycja`, 2 w `gh-punkty-monitor-tryby`: grupa Z3 i test zamiany wyroczni); E2E — 5 (4 z 4
+w `gh-edycja-karta`, „ten sam ciąg” w `gh-punkty-monitor-api`).
+
+**Granice.**
+- F5 w trakcie edycji punktu innego rodzaju niż karta (Increlex ↔ rhGH): zapis stanu karty DocPro niesie program
+  punktu, więc po odświeżeniu do zapisu edycji ukryta zakładka „Leczenie” pokazuje obliczenie mieszane (zmierzone:
+  IGF-1, Increlex „2 × 1,2 mg” z wpisanych 1,2 mg/d rhGH), a po zapisie karta wraca do preparatu bieżącego kursu i jego
+  propozycji — dawka wpisana przez lekarza ginie. Tak samo jak przed zmianą.
+- Stany karty zapisane przed zmianą z lekiem i dawką edytowanego punktu (kotwica „podawana”) wracają jak wpis lekarza —
+  nie da się ich odróżnić.
+- Monitor nie ma „Anuluj edycję”, a przycisk W/K/Z w edycji zapisuje punkt z tym rodzajem — jak dotąd
+  (P-GH-PROGRAM-EDYCJA).
+- Zmierzone w Chromium (komputer i telefon) i na atrapie monitora. Safari / iOS — niezmierzone.
+
+**Walidacja.** Vitest: pliki, które ładują monitor albo jego atrapę, oraz testy wersji — 34 pliki, 1643/1643; nowy
+`gh-edycja-karta` 17/17. E2E (Chromium, komputer, osobne drzewo): `gh-edycja-*`, `gh-program-biezacy-docpro`,
+`gh-punkty-charakterystyka`, `gh-dawka-podawana`, `gh-kalkulator-zmiana-pacjenta`, `gh-punkty-monitor-api` i nowy
+`gh-edycja-karta` — 48/48; nowe pliki dwukrotnie — 14/14. ESLint i polityka repozytorium — zielone. Pełne `npm test`
+i pełny zestaw E2E GH — w toku (uzupełnienie w tym PR).
+
+**Wersje.** `gh_therapy_monitor.js` 70 → 71 (`docpro.html`), precache (append-only), `SW_VERSION` 1.1.636 → 1.1.637
+(+ pin w `tests/unit/klirens-ui-model.test.mjs`), `tests/fixtures/wersje-zasobow.json` — z `npm run podbij-wersje`
+względem `audyt` `ff2d0ff`.
 
 ## Karta pacjenta: „Aktualna dawka” Increlex w dawce na podanie (P-GH-INCRELEX-KARTA, SW 1.1.163, `vilda_auth_ui.js` 477, 2026-10-05)
 
@@ -46831,6 +46907,11 @@ podczas edycji = program zapisany edycją bez zmian; „po” = pole po zapisie)
 | formularz wsteczny, punkt znika | ta sama lista; edycja K 7;6, punkt usunięty w innej ramce (lista w pamięci modułu bez niego), „Wsteczny punkt” | formularz IGF-1, Increlex 40 mg; edycja zamknięta, pole IGF-1; Kontynuacja z karty — Increlex 40 mg, IGF-1 | formularz IGF-1, Increlex; Kontynuacja z karty Genotropin 12 mg + IGF-1 (wersja przed przeglądem: SNP, Genotropin + SNP) |
 | koniec edycji bez zapisu | I→G: edycja K 8;0, potem „Usuń” tego punktu | edycja zamknięta, pole SNP; Kontynuacja z karty — Genotropin 12 mg, SNP | pole IGF-1, Kontynuacja z karty IGF-1 |
 | lista bez edytowanego punktu | edycja K 8;0, lista z innej ramki bez niego (P-GH-EDYCJA-LISTA); odświeżenie tej samej listy | edycja zamknięta, pole SNP; ta sama lista — edycja trwa, pole SNP | pole SNP; ta sama lista — IGF-1 |
+
+*Aktualizacja 2026-12-01 (P-GH-EDYCJA-KARTA):* edycja nie wpisuje już do karty leku ani dawki punktu, więc w wierszach
+„I→G, Kontynuacja Genotropin” i „koniec edycji bez zapisu” karta po edycji zostaje przy preparacie sprzed edycji
+(w teście jednostkowym — Omnitrope 10 mg), a Kontynuacja z karty ma ten preparat i program SNP. Wiersze z kartą
+ustawioną przed edycją na Genotropin 12 mg — bez zmian.
 
 **Czego to nie zmienia (inwentarz innych dróg edycji).**
 - Panel wiersza (`vilda_gh_punkt_z_wiersza.js`): tylko nowe punkty z wiersza karty zaawansowanej („Edycja i usuwanie
