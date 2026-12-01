@@ -10,6 +10,7 @@ const NATIVE = '.vhome-native-patient-card';
 const DIALOG = '.vilda-auth-card[role="dialog"]:has(.vhome-native-patient-card)';
 const TREATMENT = `${NATIVE} [data-treatment-root]`;
 const EDITOR = '#vhomePatientTreatmentDialog';
+const CHOOSER = '#vhomePatientTreatmentChooser';
 const SECTIONS = ['antro', 'treatment', 'traj', 'notes', 'timeline', 'lab', 'care'];
 
 test.use({ serviceWorkers: 'block', contextOptions: {reducedMotion: 'reduce'}, viewport: { width: 1440, height: 1000 } });
@@ -165,6 +166,14 @@ async function saveEditor(frame) {
   await frame.locator(`${EDITOR} button[type="submit"]`).click();
   await expect(frame.locator(EDITOR)).toBeHidden();
 }
+// P-GH-DO-KARTY, etap 1: „Dodaj leczenie” opens the choice of treatment
+// kind; „Inne leczenie” is the unchanged free-text therapy form.
+async function openOtherTherapy(frame) {
+  await frame.locator(`${TREATMENT} [data-treatment-action="new-therapy"]`).click();
+  const chooser = frame.locator(CHOOSER); await expect(chooser).toBeVisible();
+  await chooser.getByRole('button', { name: 'Inne leczenie', exact: true }).click();
+  await expect(chooser).toHaveCount(0);
+}
 async function chooseDiagnosisCode(editor, code, { query = code, manual = false } = {}) {
   await editor.locator('.vpt-icd10-query').fill(query);
   const option = manual ? editor.locator('[data-icd10-manual="true"]') : editor.locator(`[data-icd10-code="${code}"]`);
@@ -179,7 +188,7 @@ async function createDiagnosis(frame, { name, code = '', manual = false }) {
   await editor.locator('[name="dateISO"]').fill('2026-09-15'); await saveEditor(frame);
 }
 async function createEpisode(frame, { title, diagnosisIds, method = 'nonpharmacological' }) {
-  await frame.locator(`${TREATMENT} [data-treatment-action="new-therapy"]`).click();
+  await openOtherTherapy(frame);
   const editor = frame.locator(EDITOR); await expect(editor).toBeVisible(); await geometry(frame, EDITOR);
   await editor.locator('[name="title"]').fill(title); await editor.locator('[name="method"]').selectOption(method);
   await editor.locator('[name="startDateISO"]').fill('2026-10-01');
@@ -425,7 +434,7 @@ test('B1 treatment editors: typing, a real sync refresh and Cancel preserve the 
   // replacement, rather than accepting a transient focus on the old control.
   await expect.poll(() => parent.evaluate(node => node.isConnected)).toBe(false);
   await expect(frame.locator(`${TREATMENT} [data-treatment-action="new-diagnosis"]`)).toBeFocused();
-  await frame.locator(`${TREATMENT} [data-treatment-action="new-therapy"]`).click();
+  await openOtherTherapy(frame);
   await editor.locator('[name="title"]').fill('Fikcyjna niezapisana terapia');
   await editor.locator('[name="method"]').selectOption('pharmacological');
   await editor.locator('[name="medication"]').fill('Fikcyjny preparat testowy');
@@ -702,7 +711,7 @@ test('B1 treatment: genuine reload veto retains an isolated dirty draft and rele
   await readyForPatient(page); await settled(page);
   expect(await records(page, id)).toEqual(before.records);
   await openTreatment(page);
-  await page.locator(`${TREATMENT} [data-treatment-action="new-therapy"]`).click();
+  await openOtherTherapy(page);
   const lockedEditor = page.locator(EDITOR); await expect(lockedEditor).toBeVisible();
   await lockedEditor.locator('[name="title"]').fill('Fikcyjny szkic przed blokadą sejfu');
   await page.evaluate(() => window.VildaVault.lock());

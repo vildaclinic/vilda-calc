@@ -1,7 +1,9 @@
 # Leczenie hormonem wzrostu / IGF-1 w Karcie pacjenta — plan przeniesienia z DocPro (P-GH-DO-KARTY)
 
-Stan na 2026-11-30: **plan, bez zmian w kodzie**. Dokument utrwala analizę, pomiary i proponowane etapy, żeby kolejne PR-y
-i inne wątki nie odtwarzały ich z rozmowy. Decyzji właściciela jeszcze nie ma — lista jest w sekcji „Decyzje do podjęcia”.
+Stan na 2026-12-01: **etap 1 w szkicu PR do `audyt`** (gałąź `agent/gh-karta-etap1-wybor`). Dokument utrwala analizę,
+pomiary i proponowane etapy, żeby kolejne PR-y i inne wątki nie odtwarzały ich z rozmowy. Decyzje właściciela z 2026-12-01:
+D1 = B, D9 = propozycja z planu (potwierdzone po przeglądzie etapu 1), odstępstwa etapu 1 od makiety przyjęte;
+pozostałe — sekcja „Decyzje do podjęcia”.
 Makieta etapu 1 (komputer i telefon, poza repozytorium, prywatna): <https://claude.ai/artifact/K7Voyd1ewFaCL32QoNk7MG>.
 
 Analizę wstępną wykonano na `03b4ec97` (przed scaleniem #1120). Liczby w sekcji „Stan dzisiejszy” przeliczono na
@@ -103,7 +105,7 @@ i nie jest objęta etapem 1.
 | Etap | Zakres | Klasyfikacja zmiany | Zależności i stan |
 |---|---|---|---|
 | 0 | Warunki wstępne: scalenie #1120, makieta etapu 1, spis obliczeń bez czytelnego źródła, decyzje właściciela | brak | #1120 scalony 2026-11-30; makieta gotowa; spis obliczeń i lista testów gotowe poza repozytorium; decyzje otwarte |
-| 1 | „Dodaj leczenie” otwiera wybór rodzaju leczenia; rejestr modułów; sekcja GH w „Leczeniu” z dzisiejszym panelem i przejściem do DocPro | brak — bez zmiany zapisu i obliczeń | czeka na D1, D9 i akceptację makiety |
+| 1 | „Dodaj leczenie” otwiera wybór rodzaju leczenia; rejestr modułów; sekcja GH w „Leczeniu” z dzisiejszym panelem i przejściem do DocPro | brak — bez zmiany zapisu i obliczeń | D1 = B, D9 potwierdzone, odstępstwa od makiety przyjęte (2026-12-01); szkic PR do `audyt` — opis wykonania niżej |
 | 2 | Zestaw testów kalkulatora; czytelne źródło obu plików GH; wyjęcie obliczeń do czytelnych modułów (także `gh_therapy_segments.js`) | refaktoryzacja: wyniki bez zmian, wykazane testem różnicowym; bez takiego dowodu zmiana kliniczna (§3) | zestaw testów od razu; reszta czeka na D5, D6, D8 |
 | 3 | Kalkulator dawki i wydania leku w sekcji GH; wynik zapisany w otwartej wizycie | funkcjonalna: ten sam kod obliczeń, nowe miejsce i zapis w wizycie; makieta | po etapie 1; czeka na D2, D4, D7, D10 |
 | 4a | Wpis w Karcie: pierwsze Włączenie i punkt z pomiaru bieżącej wizyty | funkcjonalna: te same reguły `VildaGhPunkty`; makieta | po etapie 1; czeka na D11 |
@@ -119,7 +121,8 @@ Każdy etap to osobny PR (albo kilka) do `audyt`, z własną makietą tam, gdzie
 Zakres (makieta: 9 plansz — komputer i telefon, dwa warianty wyboru, pacjent leczony i nieleczony):
 
 - „Dodaj leczenie” otwiera wybór: **„Leczenie hormonem wzrostu / IGF-1”** albo **„Inne leczenie”**. Wariant A — lista
-  pod przyciskiem (jak dzisiejsze „Opcje”); wariant B — okno z opisami. Do decyzji (D1); wykonawca proponuje A.
+  pod przyciskiem (jak dzisiejsze „Opcje”); wariant B — okno z opisami. **D1 = B** (decyzja właściciela z 2026-12-01);
+  wymagania z listy przełożone na okno — niżej, „Obsługa z klawiatury i czytnika ekranu”.
 - „Inne leczenie” otwiera dzisiejszy formularz bez zmian.
 - Pacjent **z punktami leczenia**: sekcja GH jest widoczna od wejścia w „Leczenie”, jak dziś — dzisiejszy panel
   („Przegląd | Trend dawki | Analiza”) pod nagłówkiem w stylu pozostałych sekcji „Leczenia” i ze stopką „Przejdź
@@ -167,6 +170,25 @@ Do potwierdzenia przy kodowaniu:
 - jakie przejście do DocPro wykorzystać (istniejący skok z pacjentem i jego komunikaty);
 - co robi „Przejdź do DocPro” w trybie „Tylko odczyt”: DocPro blokuje wtedy przyciski punktów GH, dopóki lekarz nie
   rozpocznie wizyty, więc sekcja mówi to wprost albo przycisk działa dopiero w rozpoczętej wizycie.
+
+Wykonanie etapu 1 (2026-12-01, szkic PR do `audyt`, gałąź `agent/gh-karta-etap1-wybor`; opis w
+`docs/PATIENT_TREATMENT.md`, „Wybór rodzaju leczenia i sekcja GH”):
+
+- **Okno (D1 = B):** `<dialog>` z nazwą „Wybierz rodzaj leczenia”, pozycje z opisami jak w makiecie (K2, T2). Fokus na
+  pierwszej pozycji, Tab krąży w oknie, Esc zamyka tylko okno (także w Karcie w oknie) i wraca na „Dodaj leczenie”;
+  „Inne leczenie” — formularz z fokusem powrotnym na „Dodaj leczenie”; wybór GH — przewinięcie i fokus na sekcji GH.
+  Na telefonie okno jest wyśrodkowane w części ramki nad dolnym menu.
+- **Stan, program, początek — z danych:** gospodarz Karty podaje `ghTherapyPoints` tej samej wizyty, z której rysuje się
+  dzisiejszy panel; `describeGh` stosuje reguły nagłówka panelu (kursy `ghKursy`, bieżący kurs, Increlex czy rhGH).
+  Punkty GH nie mają daty, więc „Od” pokazuje wiek Włączenia (makieta: data). Kurs bez Włączenia — „Brak punktu”.
+- **DocPro:** zwykły odnośnik `docpro.html`, obsługiwany jak pozycja „DocPro” w menu (powłoka przełącza ramkę, samodzielna
+  strona główna przekazuje otwartą wizytę albo pokazuje dotychczasowy komunikat).
+- **„Tylko odczyt”:** tekst stanu początkowego mówi, że Włączenie dodaje się w DocPro w rozpoczętej wizycie; przycisk
+  działa zawsze (DocPro sam blokuje punkty do rozpoczęcia wizyty).
+- **D9:** dzisiejszy panel pod nagłówkiem sekcji, jego nagłówek ukryty stylem — potwierdzone przez właściciela 2026-12-01.
+- **Odstępstwa od makiety** (wiek Włączenia zamiast daty w „Od”; okno na komputerze wyśrodkowane) — przyjęte przez
+  właściciela 2026-12-01.
+- Moduł działa w obu prezentacjach czytelnej Karty (Gabinet i Karta w oknie); klasyczna Karta bez zmian.
 
 ### Etap 2 — testy kalkulatora, czytelne źródło, wyjęcie obliczeń
 
@@ -398,7 +420,7 @@ Zmienił 90 plików (+2306 / −392; poza testami i HTML 23 pliki, +1097 / −14
 
 ## Decyzje do podjęcia przez właściciela
 
-- **D1** — wybór rodzaju leczenia: wariant A (lista pod przyciskiem) czy B (okno).
+- **D1** — wybór rodzaju leczenia: wariant A (lista pod przyciskiem) czy B (okno). **Rozstrzygnięte 2026-12-01: B.**
 - **D2** — praca bez wczytanego pacjenta. Dziś DocPro bez pacjenta (także samodzielny `docpro.html`) działa jak
   kalkulator: liczy dawkę i pozwala wpisywać punkty leczenia, których nie zapisuje w żadnej wizycie. Propozycja: po
   etapie 5 zostaje sam kalkulator dawki, bez zapisu i bez punktów; do wyboru miejsce — „Narzędzia kliniczne” na stronie
@@ -425,7 +447,7 @@ Zmienił 90 plików (+2306 / −392; poza testami i HTML 23 pliki, +1097 / −14
 - **D9** — wygląd sekcji GH. Etap 1 pokazuje dzisiejszy panel GH (kafle i przełącznik „Przegląd | Trend dawki |
   Analiza”) pod nagłówkiem w stylu pozostałych sekcji „Leczenia”, bez zmiany `vilda_auth_ui.js`. Pełne przerysowanie
   panelu w stylu nowych sekcji wymaga napisania go od nowa w czytelnym kodzie i jest możliwe najwcześniej w etapie 4c.
-  Do decyzji: czy takie przerysowanie robić.
+  Do decyzji: czy takie przerysowanie robić. **2026-12-01: etap 1 bez przerysowania — potwierdzone przez właściciela.**
 - **D10** — nowe pliki JS od etapu 2: paczka interfejsu wizyt (propozycja), dopisywanie do istniejących plików czy
   podniesienie limitu 600 żądań.
 - **D11** — pierwsze „Włączenie leczenia” poza DocPro. Decyzja z 2026-10-07 (P-GH-PUNKT-Z-WIERSZA) pozwala dodać punkt GH

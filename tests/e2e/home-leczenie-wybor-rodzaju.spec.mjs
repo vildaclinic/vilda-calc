@@ -1,0 +1,211 @@
+// P-GH-DO-KARTY, etap 1 (D1 = okno z opisami, decyzja właściciela 2026-12-01): „Dodaj leczenie” w sekcji
+// „Leczenie” Karty pacjenta otwiera wybór rodzaju leczenia. Wszystkie osoby, rozpoznania i punkty leczenia są fikcyjne.
+// Sprawdza: obsługę z klawiatury, powrót fokusu, oba stany pacjenta (bez punktów GH i z punktami), Esc w Karcie w oknie
+// oraz to, że wybór niczego nie zapisuje.
+import { expect, test } from '@playwright/test';
+import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
+import { createFictionalVault, fictionalPatient } from '../support/centile-live-fixture.mjs';
+
+const CARD = '#vhomePatientOverview';
+const HEADER = '#vhomeGabinetHeader';
+const NATIVE = '.vhome-native-patient-card';
+const DIALOG = '.vilda-auth-card[role="dialog"]:has(.vhome-native-patient-card)';
+const TREATMENT = `${NATIVE} [data-treatment-root]`;
+const CHOOSER = '#vhomePatientTreatmentChooser';
+const EDITOR = '#vhomePatientTreatmentDialog';
+const GH = `${TREATMENT} [data-treatment-module="gh-igf"]`;
+
+test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' }, viewport: { width: 1440, height: 1000 } });
+test.setTimeout(240_000);
+
+function ghPatient({ closed = false } = {}) {
+  const patient = fictionalPatient({ firstName: 'Jan-Wybor', age: 10, height: 139, weight: 30.2 });
+  patient.ghTherapyPoints = [
+    { id: 'fictional-wybor-gh-1', type: 'start', ageYears: 9, ageMonths: 0, weight: 24.7, height: 128,
+      drug: 'Omnitrope 10 mg', program: 'SNP', dose: 0.7 / 24.7, doseAbs: 0.7, doseUnit: 'mg/kg/d' },
+    { id: 'fictional-wybor-gh-2', type: closed ? 'end' : 'continue', ageYears: 9, ageMonths: 6, weight: 26, height: 132,
+      drug: 'Omnitrope 10 mg', program: 'SNP', dose: 0.78 / 26, doseAbs: 0.78, doseUnit: 'mg/kg/d' },
+  ];
+  patient.obesityTherapyPoints = [{ id: 'fictional-wybor-ob', type: 'start', ageYears: 9, ageMonths: 0,
+    weight: 40, height: 128, drug: 'Wegovy', substance: 'semaglutyd', dose: '0,5 mg', dateISO: '2026-01-15' }];
+  return patient;
+}
+async function settled(frame) {
+  await frame.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady()
+    && !window.__vildaPersistRestoring && !window.VildaDataImportExport.isMainSessionRestorePending()
+    && !window.VildaDobAge.restorePending());
+}
+async function setup(page, payload) {
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    return url.hostname === '127.0.0.1' || ['data:', 'blob:'].includes(url.protocol) ? route.continue() : route.abort();
+  });
+  const fixture = await createFictionalVault(page, { shell: false, waitForAccountReadyBeforeReload: true });
+  let id = fixture.ids.a;
+  if (payload) id = await fixture.frame.evaluate(async value => (await window.VildaVault.savePatient(value, { dedup: false })).patientId, payload);
+  await openPatientOverview(fixture.frame, id); await settled(fixture.frame);
+  await expect(fixture.frame.locator(CARD)).toBeVisible();
+  return { ...fixture, id };
+}
+async function openTreatment(frame) {
+  await frame.locator(HEADER).getByRole('tab', { name: 'Przegląd', exact: true }).click();
+  await expect(frame.locator(CARD).locator(NATIVE)).toBeVisible();
+  await frame.locator(`${NATIVE} .vhome-b1-nav [data-tab="treatment"]`).click();
+  await expect(frame.locator(`${TREATMENT} [data-treatment-action="new-therapy"]`)).toBeEnabled();
+}
+async function records(frame, id) {
+  return frame.evaluate(async patientId => ({
+    patient: await window.VildaVault.getPatient(patientId),
+    notes: (await window.VildaVault.listPatientNotesForPatient(patientId)).sort((a, b) => a.id.localeCompare(b.id)),
+  }), id);
+}
+async function focusedName(frame) {
+  return frame.evaluate(() => {
+    const node = document.activeElement;
+    return node?.closest('[data-treatment-module]')?.dataset.treatmentModule || node?.dataset.treatmentAction || node?.getAttribute('aria-label') || node?.tagName;
+  });
+}
+
+test('wybór z klawiatury: okno z nazwą, fokus na pierwszej pozycji, fokus w oknie, Esc wraca na „Dodaj leczenie”', async ({ page }) => {
+  const { frame, id } = await setup(page);
+  await openTreatment(frame);
+  const before = await records(frame, id);
+  const add = frame.locator(`${TREATMENT} [data-treatment-action="new-therapy"]`);
+  await expect(add).toHaveAttribute('aria-haspopup', 'dialog');
+  await add.focus(); await page.keyboard.press('Enter');
+  const chooser = frame.getByRole('dialog', { name: 'Wybierz rodzaj leczenia' });
+  await expect(chooser).toBeVisible();
+  await expect(chooser).toHaveAttribute('aria-modal', 'true');
+  await expect(chooser.locator('.vpt-chooser-owner')).toHaveText(/Fikcyjn/);
+  const gh = chooser.getByRole('button', { name: 'Leczenie hormonem wzrostu / IGF-1' });
+  await expect(gh).toBeFocused();
+  await expect(gh).toHaveAccessibleDescription('Program lekowy · punkty leczenia dodaje się w DocPro');
+  await expect(chooser.getByRole('button', { name: 'Inne leczenie', exact: true }))
+    .toHaveAccessibleDescription('Wpis ręczny: nazwa leczenia, metoda, preparat i dawka');
+  // Tab and Shift+Tab cycle inside the window only.
+  const order = [];
+  for (let step = 0; step < 4; step += 1) { await page.keyboard.press('Tab'); order.push(await focusedName(frame)); }
+  expect(order).toEqual(['other', 'Zamknij wybór leczenia', 'gh-igf', 'other']);
+  await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Shift+Tab');
+  expect(await focusedName(frame)).toBe('Zamknij wybór leczenia');
+  await page.keyboard.press('Escape');
+  await expect(frame.locator(CHOOSER)).toHaveCount(0);
+  await expect(add).toBeFocused();
+  await expect(frame.locator(NATIVE)).toBeVisible();
+  // Close button behaves the same way.
+  await page.keyboard.press('Enter'); await expect(chooser).toBeVisible();
+  await chooser.getByRole('button', { name: 'Zamknij wybór leczenia' }).click();
+  await expect(frame.locator(CHOOSER)).toHaveCount(0); await expect(add).toBeFocused();
+  expect(await records(frame, id)).toEqual(before);
+});
+
+test('„Inne leczenie” otwiera dzisiejszy formularz; po jego zamknięciu fokus wraca na „Dodaj leczenie”', async ({ page }) => {
+  const { frame, id } = await setup(page);
+  await openTreatment(frame);
+  const before = await records(frame, id);
+  const add = frame.locator(`${TREATMENT} [data-treatment-action="new-therapy"]`);
+  await add.focus(); await page.keyboard.press('Enter');
+  await expect(frame.locator(CHOOSER)).toBeVisible();
+  await page.keyboard.press('Tab'); await page.keyboard.press('Enter');
+  const editor = frame.locator(EDITOR);
+  await expect(editor).toBeVisible(); await expect(frame.locator(CHOOSER)).toHaveCount(0);
+  await expect(editor.locator('#vhomePatientTreatmentTitle')).toHaveText('Dodaj leczenie');
+  await expect(editor.locator('[name="title"]')).toBeFocused();
+  await expect(editor.locator('[name="method"]')).toBeVisible();
+  await editor.getByRole('button', { name: 'Anuluj', exact: true }).click();
+  await expect(editor).toBeHidden();
+  await expect(add).toBeFocused();
+  expect(await records(frame, id)).toEqual(before);
+});
+
+test('pacjent bez punktów GH: wybór GH pokazuje sekcję w stanie początkowym; „Anuluj” wraca na „Dodaj leczenie”', async ({ page }) => {
+  const { frame, id } = await setup(page);
+  await openTreatment(frame);
+  const before = await records(frame, id);
+  await expect(frame.locator(GH)).toHaveCount(0);
+  await expect(frame.locator(`${TREATMENT} .vpt-gh-card`)).toHaveCount(0);
+  const add = frame.locator(`${TREATMENT} [data-treatment-action="new-therapy"]`);
+  await add.click();
+  await frame.locator(CHOOSER).getByRole('button', { name: 'Leczenie hormonem wzrostu / IGF-1' }).click();
+  const section = frame.locator(GH);
+  await expect(section).toBeFocused();
+  await expect(section).toHaveAccessibleName('Leczenie hormonem wzrostu / IGF-1');
+  await expect(section).toContainText('Nie zapisano jeszcze punktów leczenia.');
+  await expect(section).toContainText('Punkt „Włączenie leczenia” dodaje się w DocPro w rozpoczętej wizycie');
+  const docpro = section.getByRole('link', { name: 'Przejdź do DocPro' });
+  await expect(docpro).toHaveAttribute('href', 'docpro.html');
+  expect(await section.evaluate(node => { const box = node.getBoundingClientRect(); return box.top >= 0 && box.top < innerHeight; })).toBe(true);
+  await section.getByRole('button', { name: 'Anuluj', exact: true }).click();
+  await expect(frame.locator(GH)).toHaveCount(0);
+  await expect(add).toBeFocused();
+  expect(await records(frame, id)).toEqual(before);
+});
+
+test('pacjent leczony: sekcja GH od wejścia z dzisiejszym panelem, pozycja na liście leczeń i opis stanu w oknie', async ({ page }) => {
+  const { frame, id } = await setup(page, ghPatient());
+  await openTreatment(frame);
+  const before = await records(frame, id);
+  const section = frame.locator(GH);
+  await expect(section).toBeVisible();
+  await expect(section).toHaveAccessibleName('Leczenie hormonem wzrostu (rhGH)');
+  await expect(section.locator('.vpt-heading .vpt-meta')).toHaveText('Program lekowy SNP · 2 punkty leczenia');
+  const panel = section.locator('.vilda-kg-karta');
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole('tab', { name: 'Przegląd', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await expect(panel.locator('.vilda-gh-summary-head')).toBeHidden();
+  await expect(section.getByRole('link', { name: 'Przejdź do DocPro' })).toHaveAttribute('href', 'docpro.html');
+  await expect(section).toContainText('Dawkę oblicza się, a punkty leczenia dodaje w DocPro.');
+  // Today's panel switch keeps working inside the section.
+  await panel.getByRole('tab', { name: 'Analiza', exact: true }).click();
+  await expect(panel.getByRole('tab', { name: 'Analiza', exact: true })).toHaveAttribute('aria-selected', 'true');
+  // Obesity stays in the monitoring block below; GH left it.
+  const legacy = frame.locator(`${TREATMENT} .vpt-legacy[aria-label="Monitorowanie leczenia"]`);
+  await expect(legacy.locator('.vilda-ko-karta')).toBeVisible();
+  await expect(legacy.locator('.vilda-kg-karta')).toHaveCount(0);
+  // GH list entry derived from points, without a stored episode.
+  const card = frame.locator(`${TREATMENT} .vpt-gh-card`);
+  await expect(card).toContainText('Leczenie hormonem wzrostu (rhGH)');
+  await expect(card).toContainText('Program lekowy SNP');
+  await expect(card.locator('.vpt-badge')).toHaveText('Aktywne');
+  await expect(card).toContainText('9 l. 0 mies.');
+  await expect(card.getByRole('button', { name: 'Przebieg' })).toHaveAttribute('aria-current', 'true');
+  await frame.locator(`${TREATMENT} [data-treatment-action="new-therapy"]`).click();
+  const option = frame.locator(CHOOSER).getByRole('button', { name: 'Leczenie hormonem wzrostu / IGF-1' });
+  await expect(option).toHaveAccessibleDescription('Aktywne · pokaż przebieg leczenia');
+  await option.click();
+  await expect(frame.locator(CHOOSER)).toHaveCount(0);
+  await expect(section).toBeFocused();
+  const state = await frame.evaluate(async patientId => {
+    const scope = window.VildaPatientTreatmentStore.createScope({ vault: window.VildaVault, patientId, isCurrent: () => true });
+    try { return await scope.read(); } finally { scope.dispose(); }
+  }, id);
+  expect(state.episodes).toEqual([]); expect(state.diagnoses).toEqual([]);
+  expect(await records(frame, id)).toEqual(before);
+});
+
+test('pacjent po Zakończeniu leczenia GH: stan „Zakończone” na liście i w oknie wyboru', async ({ page }) => {
+  const { frame } = await setup(page, ghPatient({ closed: true }));
+  await openTreatment(frame);
+  await expect(frame.locator(`${TREATMENT} .vpt-gh-card .vpt-badge`)).toHaveText('Zakończone');
+  await frame.locator(`${TREATMENT} [data-treatment-action="new-therapy"]`).click();
+  await expect(frame.locator(CHOOSER).getByRole('button', { name: 'Leczenie hormonem wzrostu / IGF-1' }))
+    .toHaveAccessibleDescription('Zakończone · pokaż przebieg leczenia');
+});
+
+test('Karta w oknie: Esc zamyka tylko okno wyboru, nie okno Karty', async ({ page }) => {
+  const { frame, id } = await setup(page, ghPatient());
+  await frame.locator(HEADER).getByRole('tab', { name: 'Analiza', exact: true }).click();
+  await expect(frame.locator(NATIVE)).toBeHidden();
+  await frame.evaluate(patientId => window.VildaAuthUI.showPatientCard(patientId, null,
+    { homePatientPresentation: true, homePatientOpenerId: 'vhomeGabinetAnalysisTab' }, { activeTab: 'treatment' }), id);
+  const card = frame.locator(DIALOG); await expect(card).toBeVisible();
+  const add = frame.locator(`${TREATMENT} [data-treatment-action="new-therapy"]`);
+  await expect(add).toBeEnabled();
+  await expect(frame.locator(GH)).toBeVisible();
+  await add.focus(); await page.keyboard.press('Enter');
+  await expect(frame.locator(CHOOSER)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(frame.locator(CHOOSER)).toHaveCount(0);
+  await expect(card).toBeVisible();
+  await expect(add).toBeFocused();
+});
