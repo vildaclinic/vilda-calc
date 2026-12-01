@@ -912,12 +912,12 @@
   "sha256": "e1e45926fd9775e02302e9d3752c53926f6da39a0085e869ea9c3b6ce39637b2"
  },
  "inline_notatki_00.css": {
-  "v": 2,
-  "sha256": "2c0c1d195a060c55e9d3c881ad111e41ef3099e0dbcec751f242989ae0d923d7"
+  "v": 3,
+  "sha256": "6f8276906acb4074d5fe7a206a2498738f5515aad3ad87604d15708dce89169f"
  },
  "inline_notatki_00.js": {
   "v": 11,
-  "sha256": "80ee2e243bfbfe595df38307d7bd69ad07fcf449c7db2f89ecf1d56630bd86c5"
+  "sha256": "6f0a9496f76652b420165d21e15ae2870a4364ce40d60a494cb37877b74435c1"
  },
  "inline_o_aplikacji_00.css": {
   "v": 1,
@@ -953,7 +953,7 @@
  },
  "inline_terminarz_00.css": {
   "v": 2,
-  "sha256": "477a3ac2c55d899a2af89d6e07cbdeef56a826a030c2aabbe5502e84efb2b202"
+  "sha256": "1848db38bc2bd66337a4dd51db69ba04a616495ca7b80cbca80393a3a9806874"
  },
  "inline_terminarz_01.css": {
   "v": 1,

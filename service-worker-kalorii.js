@@ -5935,6 +5935,7 @@ const OPTIONAL_ASSETS = [
   '/inline_materialy_edukacyjne_00.css?v=1',
   '/inline_notatki_00.css?v=1',
   '/inline_notatki_00.css?v=2',
+  '/inline_notatki_00.css?v=3',
   '/inline_o_aplikacji_00.css?v=1',
   '/inline_polityka_prywatnosci_00.css?v=1',
   '/inline_przelicznik_jednostek_00.css?v=1',

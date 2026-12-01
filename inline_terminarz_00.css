@@ -1,7 +1,7 @@
 .vilda-embedded #tzFab,.vilda-embedded .tz-fab{display:none!important}
 .terminarz-loading {
   margin: 0;
-  padding: 64px 16px;
+  padding: 64px var(--space-16px);
   color: #5b6672;
   text-align: center;
 }
