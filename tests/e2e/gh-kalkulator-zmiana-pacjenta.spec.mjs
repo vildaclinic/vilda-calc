@@ -252,12 +252,17 @@ test('K3 powłoka: oboje mają kurs GH → kalkulator B bez preparatu i dawki A;
   expect.soft(widok.otwarte, 'karty modułów otwarte u B bez kliknięcia').toEqual([]);
   expect.soft(widok.pamiec, 'wspólna pamięć karty przeglądarki (byId) nie niesie pól kalkulatora GH po wczytaniu B').toEqual({});
   bezWartosciA(widok.pola, { program: false }); // program B ustawia monitor z kursu B
+  // Program kursu B (SGA) jest w karcie od jej otwarcia, z propozycją dla tego programu (P-GH-DAWKA-DOMYSLNA,
+  // 2026-12-01): 0,25/7 mg/kg/d × 41 kg = 1,46 mg → krok Omnitrope 10 mg 0,1 mg → 1,5 mg/d. Dotąd karta do otwarcia
+  // zakładki monitorowania pokazywała SNP i 1,0 mg/d.
+  expect(widok.pola.therProg, 'program kursu B od otwarcia karty').toBe('SGA');
+  expect(Number(widok.pola.therDailyDoseAbs), 'propozycja programu kursu SGA dla 41 kg od otwarcia karty').toBeCloseTo(1.5, 6);
 
   // „Kontynuacja leczenia” bez dotykania kalkulatora: punkt bierze preparat i dawkę podawaną z kalkulatora.
   await doc.locator('#ghTabMonBtn').click();
-  // Monitor ustawia w kalkulatorze program kursu B (SGA) bez zdarzenia; propozycja i notka liczą się dla tego programu
-  // (P-GH-DAWKA-DOMYSLNA, 2026-12-01): 0,25/7 mg/kg/d × 41 kg = 1,46 mg → krok Omnitrope 10 mg 0,1 mg → 1,5 mg/d.
-  // Dotąd kalkulator zostawał przy propozycji SNP (1,0 mg/d) pod programem SGA.
+  // Po otwarciu zakładki monitorowania monitor ustawia program kursu B (SGA) bez zdarzenia jeszcze raz; propozycja
+  // i notka zostają dla tego programu. Po części 1 P-GH-DAWKA-DOMYSLNA karta zostawała tu przy propozycji SNP
+  // (1,0 mg/d) pod programem SGA, a punkt dostawał 1,5 mg/d.
   await expect.poll(async () => (await kalkulator(doc)).therProg, { timeout: 15_000 }).toBe('SGA');
   const przedKlik = await kalkulator(doc);
   expect(przedKlik.therDrug, 'preparat bez zmian po ustawieniu programu kursu').toBe(widok.pola.therDrug);

@@ -4463,12 +4463,15 @@ zeruje ją razem z `Gdq`. W `captureState` (`ft`) pole `dailyDoseAbs` jest wype�
 a `dailyDose` w trybie „kg” niesie tylko `Gdkb`. `restoreState` (`kt`) ustawia tryb według `dailyDoseAbs` jak dotąd,
 a bez niego ustawia `Gdkb` z `dailyDose`. `Gdinabs` przy pustej dawce podawanej ustawia tryb „kg” i zeruje `Gdkb`.
 
-Część 2 (`gh_igf_therapy.js` i `gh_therapy_monitor.js`, wersje w rejestrze). Zmienna `Gdkn` (program, dla którego
-`pe()` policzyło propozycję) i funkcja `Gdks()`, wołana na początku `T()`: w trybie „kg” bez `Gdkb`, gdy program pola
-(rhGH, nie IGF-1) różni się od `Gdkn`, woła `pe()`. W `F()` monitora zmienna `Gprp` (program pola przed ustawieniem
-programu kursu); po `ghPreparatyKarty` zmieniony program woła `window.ghRecalcTherapy()`. W `captureState` pole
-`dailyDose` bez modułu `VildaGhDawka` jest wartością pola jak przed częścią 1. W `Gdinabs` puste pole dawki podawanej
-wpisuje do pola na kg jego placeholder (dawkę programu z `pe()`) zamiast pustego tekstu.
+Część 2 (`gh_igf_therapy.js` i `gh_therapy_monitor.js`, wersje w rejestrze). Zmienne `Gdkn` i `Gdkp` (program i lek,
+dla których `pe()` policzyło propozycję) i funkcja `Gdks()`, wołana na początku `T()`: poza fokusem pól na kg (`ue`,
+`Gdtw`), w trybie „kg” bez `Gdkb`, gdy program pola (rhGH, nie IGF-1) różni się od `Gdkn`, woła `pe()`. W `F()`
+monitora zmienna `Gprp` (program pola przed ustawieniem programu kursu); po `ghPreparatyKarty` zmieniony program woła
+`window.ghRecalcTherapy()`. Na końcu montażu karty (`Ce`, po `pe()`, `T()` i `VildaGhVisitCalculationUI.bind`) drugie
+`window.refreshGHTherapyMonitor()` w `try`, bo pierwsze (przy przeniesieniu karty monitora do zakładki) idzie, zanim
+pole „Program” ma opcje. W `captureState` pole `dailyDose` bez modułu `VildaGhDawka` jest wartością pola jak przed
+częścią 1. W `Gdinabs` puste pole dawki podawanej wpisuje do pola na kg jego placeholder (dawkę programu z `pe()`)
+zamiast pustego tekstu — gdy program i lek pola są równe `Gdkn` i `Gdkp`.
 
 Pliki nie zyskały zapisów stylu; baza wyjątków ESLint bez zmian. Testy: `tests/unit/gh-dawka-domyslna.test.mjs`
 (prawdziwe pliki karty i modułu dawki na atrapie dokumentu), `tests/e2e/gh-dawka-domyslna.spec.mjs` i test K3

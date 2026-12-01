@@ -22355,14 +22355,16 @@ podanie; scalenie i wdrożenie.
 
 **Dwie części.** Część 1 (vildaclinic/vilda-calc#1137, SW 1.1.632, `gh_igf_therapy.js` 36) scalona 2026-12-01 bez
 wpisu w rejestrze i bez testów. Część 2 (SW 1.1.634) dokłada: propozycję dla programu kursu, który monitor ustawia
-w DocPro, zapis stanu karty bez modułu dawki, pole dawki na kg po wyczyszczeniu dawki podawanej, testy i ten wpis.
+w DocPro (od otwarcia karty), zapis stanu karty bez modułu dawki, pole dawki na kg po wyczyszczeniu dawki podawanej,
+testy i ten wpis.
 
 **Skąd.** Zmierzone na `audyt` `22a66ca` (Chromium, dane fikcyjne): w karcie GH/IGF-1 propozycja dawki dla
 wstrzykiwaczy dobowych (Omnitrope, Genotropin) zależała od kolejności, w jakiej karta dostawała masę ciała. Program SNP,
 Omnitrope 10 mg, masa wpisywana cyfra po cyfrze „3”, „33” → 1,1 mg/d (0,033 mg/kg/d); świeża strona z masą 33 kg →
 0,8 mg/d (0,024 mg/kg/d); notka programu w obu przypadkach „0,025 mg/kg/d”. W modelu karty z prawdziwym plikiem: 1123
-z 2370 połączeń program × preparat dobowy × masa różniło się od świeżej strony, w obie strony (np. SNP, Genotropin
-12 mg, „85” → 1,65 zamiast 2,10 mg/d). Dla SGA (0,25/7 mg/kg/d) kolejne przeliczenie przy tej samej masie potrafiło
+z 1580 połączeń program × preparat dobowy × masa (5 programów × 4 wstrzykiwacze dobowe × 79 mas od 2,5 do 119,5 kg)
+różniło się od świeżej strony, w obie strony (np. SNP, Genotropin 12 mg, „85” → 1,65 zamiast 2,10 mg/d); Ngenla
+(790 połączeń) — bez różnic. Dla SGA (0,25/7 mg/kg/d) kolejne przeliczenie przy tej samej masie potrafiło
 przesunąć dawkę o krok (53,5 kg, Omnitrope 5 mg: 1,90 → 1,95 mg/d).
 
 **Przyczyna.** Dopóki lekarz nie wpisał dawki (kotwica `data-vilda-dawka` = „kg”, P-GH-DAWKA-PODAWANA), karta wpisywała
@@ -22392,33 +22394,45 @@ zostawał w polu i przy 33 kg dawał 1,1 mg/d. Ngenla i Increlex nie wpisywały 
 - Pusta dawka podawana przestawia kotwicę na „kg” i zeruje `Gdkb` (`Gdinabs`); puste pole mg/kg robiło to już wcześniej.
 
 **Zmiana, część 2 (`gh_igf_therapy.js` 37, `gh_therapy_monitor.js` 70).**
-- Program kursu w DocPro. Monitor (`F()`, P-GH-PROGRAM-BIEZACY) przy rysowaniu listy punktów ustawia w polu „Program”
-  karty program kursu pacjenta bez zdarzenia zmiany. Zmierzone po części 1 (`audyt` `275d13f`, Chromium, fikcyjna
-  pacjentka 41 kg z kursem SGA, Omnitrope 10 mg w karcie): po otwarciu zakładki monitorowania karta pokazywała SGA,
-  ale nadal propozycję SNP 1,0 mg/d i notkę „SNP: 0,025 mg/kg/d”, a „Kontynuacja leczenia” (punkt z karty, przed
-  zapisem przeliczenie `ghRecalcTherapy`) zapisywała 1,5 mg/d. Przed częścią 1 (`22a66ca`) punkt dostawał 1,0 mg/d —
-  propozycję SNP pod programem SGA. Teraz `F()` po zmianie programu woła przeliczenie karty, a `T()` (funkcja `Gdks`):
-  gdy lekarz nic nie wpisał (tryb „kg”, `Gdkb` puste) i program pola różni się od programu, dla którego karta policzyła
-  propozycję (`Gdkn`, ustawiane w `pe()`), liczy propozycję, pole mg/kg, etykietę i notkę od nowa (`pe()`), jak przy
-  wyborze programu z listy. Ten sam przypadek: SGA, 1,5 mg/d, notka „SGA: 0,036 mg/kg/d”, punkt 1,5 mg/d. Wpis lekarza
-  (dawka podawana, mg/kg przy znanej masie, mg/kg bez masy) zostaje. Programy IGF-1 (przed zmianą i po niej) są poza tym
-  przeliczeniem — bez zmian względem części 1. Ngenla: dawka 0,66 mg/kg/tydz nie zależy od programu, wynik bez zmian.
+- Program kursu w DocPro. Monitor (`F()`, P-GH-PROGRAM-BIEZACY) ustawia w polu „Program” karty program kursu pacjenta
+  bez zdarzenia zmiany. Zmierzone po części 1 (`audyt` `275d13f`, Chromium, fikcyjna pacjentka 41 kg z kursem SGA,
+  Omnitrope 10 mg w karcie): po otwarciu zakładki monitorowania karta pokazywała SGA, ale nadal propozycję SNP
+  1,0 mg/d i notkę „SNP: 0,025 mg/kg/d”, a „Kontynuacja leczenia” (punkt z karty, przed zapisem przeliczenie
+  `ghRecalcTherapy`) zapisywała 1,5 mg/d. Przed częścią 1 (`22a66ca`) punkt dostawał 1,0 mg/d — propozycję SNP pod
+  programem SGA. Teraz `F()` po zmianie programu woła przeliczenie karty, a `T()` (funkcja `Gdks`): gdy lekarz nic nie
+  wpisał (tryb „kg”, `Gdkb` puste) i program pola różni się od programu, dla którego karta policzyła propozycję
+  (`Gdkn`, ustawiane w `pe()`), liczy propozycję, pole mg/kg, etykietę i notkę od nowa (`pe()`), jak przy wyborze
+  programu z listy. Nie w trakcie wpisywania w pole na kg (fokus) — wtedy przy wyjściu z pola, żeby przeliczenie nie
+  nadpisało cyfr lekarza. Ten sam przypadek: SGA, 1,5 mg/d, notka „SGA: 0,036 mg/kg/d”, punkt 1,5 mg/d. Wpis lekarza
+  (dawka podawana, mg/kg przy znanej masie, mg/kg bez masy) zostaje. Programy IGF-1 (przed zmianą i po niej) są poza
+  tym przeliczeniem — bez zmian względem części 1. Ngenla: dawka 0,66 mg/kg/tydz nie zależy od programu.
+- Program kursu od otwarcia karty. Przy pierwszym otwarciu karta odświeżała monitor, zanim pole „Program” miało listę
+  programów, więc ustawienie programu kursu nie działało, a karta do otwarcia zakładki monitorowania pokazywała SNP
+  (także przed częścią 1). Teraz na końcu montażu karty (`Ce`) monitor odświeża się drugi raz: program kursu i jego
+  propozycja są w karcie od jej otwarcia (ten sam przypadek: SGA, 1,5 mg/d). Zmierzone w przeglądzie (Chromium): gdy
+  lekarz przed otwarciem zakładki monitorowania zmienił preparat na Genotropin 5,3 mg, obliczenie zapisane w wizycie
+  miało program SNP i 1,05 mg/d, a punkt z karty — SGA i 1,45 mg/d; teraz oba SGA i 1,45 mg/d.
 - Zapis stanu karty bez modułu dawki (`VildaGhDawka` niezaładowany): `captureState` niesie pole mg/kg jak przed
   częścią 1. Część 1 dawała w tym przypadku pole puste, więc odtworzenie zamieniało mg/kg lekarza na dawkę programu
   (zmierzone w modelu karty: 33 kg, 0,03 mg/kg/d → 1,0 mg/d; po odtworzeniu 0,8 mg/d).
-- Pole dawki na kg po wyczyszczeniu dawki podawanej pokazuje dawkę programu (Ngenla 0,66 mg/kg/tydz, Increlex
-  0,08 mg/kg/d), jak w świeżej karcie; po części 1 zostawało puste, choć dawka liczyła się z dawki programu.
-  Wstrzykiwacze dobowe — bez zmian (karta wpisuje przelicznik).
+- Pole dawki na kg po wyczyszczeniu dawki podawanej pokazuje dawkę programu, jak w świeżej karcie: Ngenla
+  0,66 mg/kg/tydz (po części 1 pole zostawało puste, choć dawka liczyła się z dawki programu). Tylko gdy program
+  i preparat pola są te, dla których karta policzyła propozycję (`Gdkn`, `Gdkp`); po cichej zmianie preparatu (edycja
+  punktu w monitorze) pole zostaje puste jak po części 1. Increlex: widoczne pole „Dawka na kg (mg/kg na podanie)”
+  pokazywało 0,040 już po części 1 (przy znanej masie); zmienia się tylko ukryte pole mg/kg/d. Wstrzykiwacze dobowe —
+  bez zmian (karta wpisuje przelicznik).
 - Wzory, dawki domyślne programów, kroki wstrzykiwaczy, zakresy, limity i teksty — bez zmian w obu częściach.
 
 **Wpływ kliniczny.** Zamierzona zmiana wyniku: propozycja dawki dla wstrzykiwaczy dobowych przestaje zależeć od
 kolejności wpisania masy i od liczby przeliczeń; jest taka jak na świeżej stronie. W DocPro u pacjenta z kursem
-w programie innym niż wybrany w karcie propozycja po otwarciu zakładki monitorowania jest dawką programu kursu (np. SGA,
-41 kg: 1,5 mg/d zamiast 1,0 mg/d sprzed części 1). Zmienia się to, co trafia dalej z propozycji: obliczenie zapisywane
+leczenia karta od otwarcia pokazuje program kursu i jego propozycję (np. SGA, 41 kg: 1,5 mg/d zamiast 1,0 mg/d — SNP
+pod programem SGA — sprzed części 1). Zmienia się to, co trafia dalej z propozycji: obliczenie zapisywane
 w wizycie, punkt „Kontynuacja leczenia” i inne punkty z karty, wizyta kontrolna w Terminarzu i zalecenia do
 skopiowania. Po F5 nietknięta propozycja przelicza się przy zmianie masy (dotąd zostawała stała). Wyczyszczenie pola
-dawki przywraca propozycję programu (dotąd karta wpisywała z powrotem poprzednią wartość i traktowała ją jak wpis
-lekarza). Wpisy lekarza — bez zmian. Wcześniej zapisane obliczenia i punkty nie są poprawiane. Źródło medyczne dawek
+dawki podawanej przywraca propozycję programu, która dalej idzie za masą (dotąd karta pokazywała propozycję programu
+dla bieżącej masy, ale jako wpis lekarza — kotwica „podawana” — więc późniejsza zmiana masy jej nie przeliczała: 33 kg,
+wpis 1,2 mg/d, masa 40, wyczyszczenie → 1,0 mg/d, potem masa 33 → nadal 1,0 zamiast 0,8 mg/d). Wyczyszczenie pola
+mg/kg wracało do propozycji programu już wcześniej. Wpisy lekarza — bez zmian. Wcześniej zapisane obliczenia i punkty nie są poprawiane. Źródło medyczne dawek
 domyślnych programów — bez zmian (patrz P-GH-DAWKA-PODAWANA i plan D12).
 
 **Przypadki `wejście → oczekiwany wynik` (dane fikcyjne).**
@@ -22428,29 +22442,39 @@ domyślnych programów — bez zmian (patrz P-GH-DAWKA-PODAWANA i plan D12).
 | SNP, Omnitrope 10 mg, masa „3”, potem „33” | 0,8 mg/d (0,024 mg/kg/d), jak przy 33 kg od początku (dotąd 1,1 mg/d) | Vitest, E2E |
 | SNP, Genotropin 12 mg, masa „85” cyfra po cyfrze | 2,10 mg/d (dotąd 1,65 mg/d) | Vitest (siatka 5 programów × 4 wstrzykiwacze × 12 mas) |
 | SGA, Omnitrope 5 mg, 53,5 kg, kolejne przeliczenia | 1,90 mg/d za każdym razem (dotąd 1,95 mg/d po kolejnym) | Vitest |
-| Omnitrope 10 mg, 35 kg, wpis 0,033 mg/kg/d; masa 40 kg | 1,2 mg/d przy obu masach (P-GH-DAWKA-PODAWANA, bez zmian) | E2E `gh-dawka-podawana` A |
+| Omnitrope 10 mg, 35 kg, wpis 0,033 mg/kg/d; masa 38 kg | 1,2 mg/d przy obu masach, pole mg/kg 0,032 przy 38 kg (P-GH-DAWKA-PODAWANA, bez zmian) | Vitest, E2E `gh-dawka-podawana` A |
 | Omnitrope 10 mg, nietknięta propozycja przy 33 kg (0,8 mg/d), F5, masa „40” | 1,0 mg/d (0,025 × 40) — propozycja idzie za masą | Vitest, E2E |
 | Omnitrope 10 mg, 33 kg, wpis 1,2 mg/d; masa „40” cyfra po cyfrze; wyczyszczenie pola | 1,2 mg/d przy każdej masie; po wyczyszczeniu 1,0 mg/d (propozycja SNP dla 40 kg) | Vitest, E2E |
 | Omnitrope 10 mg, 0,03 mg/kg/d bez masy; masa 33, potem 40 kg | 1,0 mg/d, potem 1,2 mg/d; po F5 — to samo | Vitest |
 | Stary zapis Increlex 0,24 mg/kg/d bez dawki podawanej, 20 kg | 2 × 2,4 mg (jak dotąd) | Vitest, E2E `gh-dawka-podawana` J |
-| DocPro, kurs SGA, 41 kg, Omnitrope 10 mg, bez wpisu; zakładka monitorowania, „Kontynuacja leczenia” | karta SGA 1,5 mg/d, notka SGA 0,036 mg/kg/d; punkt 1,5 mg/d (po części 1: karta 1,0, punkt 1,5; przed częścią 1: 1,0 i 1,0) | E2E `gh-kalkulator-zmiana-pacjenta` K3, Vitest |
-| Jak wyżej, ale lekarz wpisał wcześniej 1,2 mg/d | 1,2 mg/d zostaje; po wyczyszczeniu propozycja SGA dla 41 kg | Vitest |
+| DocPro, kurs SGA, 41 kg, Omnitrope 10 mg, bez wpisu; otwarcie karty, zakładka monitorowania, „Kontynuacja leczenia” | karta od otwarcia SGA 1,5 mg/d, notka SGA 0,036 mg/kg/d; punkt 1,5 mg/d (po części 1: do zakładki SNP 1,0, po niej SGA z dawką 1,0, punkt 1,5; przed częścią 1: punkt 1,0) | E2E `gh-kalkulator-zmiana-pacjenta` K3, Vitest |
+| 41 kg, SNP, wpis 1,2 mg/d; monitor zmienia program na SGA bez zdarzenia | 1,2 mg/d zostaje; po wyczyszczeniu propozycja SGA dla 41 kg z notką SGA | Vitest |
+| Jak wyżej, potem wpis 0,04 mg/kg/d (Omnitrope 10 mg) | 1,6 mg/d (0,04 × 41), nie dawka SGA 1,5 mg/d | Vitest |
 | Ngenla 24 mg, 40 kg, wpis 22 mg/tydz, wyczyszczenie | 26,4 mg/tydz, pole 0,66 mg/kg/tydz (po części 1 pole puste) | Vitest |
-| Increlex, 40 kg, wpis 1,5 mg na podanie, wyczyszczenie | 2 × 1,6 mg, pole 0,08 mg/kg/d (po części 1 pole puste) | Vitest |
+| Increlex, 40 kg, wpis 1,5 mg na podanie, wyczyszczenie | 2 × 1,6 mg, widoczne pole 0,040 mg/kg na podanie (jak po części 1); ukryte pole mg/kg/d 0,08 (po części 1 puste) | Vitest |
+| Omnitrope 10 mg, 40 kg; edycja punktu wpisuje do karty Ngenla 24 mg (25,08 mg/tydz) bez zdarzenia; wyczyszczenie dawki | 26,4 mg/tydz; pole na kg puste (nie 0,025 z Omnitrope) | Vitest |
 
-**Mutanty** (poprawka bez jednej części; liczba testów, które padają). Vitest `gh-dawka-domyslna` (59 testów). Część
-1: bez liczenia z dawki programu w trybie „kg” — 26; bez zmian zapisu i odtworzenia stanu karty — 5; bez cofnięcia
-wpisu po wyczyszczeniu dawki podawanej — 7. Część 2: bez przeliczenia dla programu pola (`Gdks`) — 7, a E2E K3 pada
-(notka programu SNP); bez przeliczenia z monitora — 0 w Vitest (atrapa nie wykonuje monitora), E2E K3 pada (karta 1,0
-zamiast 1,5 mg/d); bez zapisu pola mg/kg bez modułu dawki — 1; bez pola na kg po wyczyszczeniu — 3. Stan sprzed części
-1 (`2aea2f4`): 41 z 59; stan po części 1 (`275d13f`): 11 z 59, E2E K3 pada.
+**Mutanty** (poprawka bez jednej części; liczba testów, które padają). Vitest `gh-dawka-domyslna` (65 testów).
+Część 1: bez liczenia z dawki programu w trybie „kg” — 27; bez zmian zapisu i odtworzenia stanu karty — 5; bez
+cofnięcia wpisu po wyczyszczeniu dawki podawanej — 8. Część 2: bez przeliczenia dla programu pola (`Gdks`) — 15, a E2E
+K3 pada (notka programu SNP); bez wstrzymania tego przeliczenia w trakcie wpisywania — 4; bez przeliczenia z monitora —
+0 w Vitest (atrapa nie wykonuje monitora), E2E K3 pada (karta 1,0 zamiast 1,5 mg/d); bez drugiego odświeżenia monitora
+przy montażu karty — 0 w Vitest, E2E K3 pada (SNP zamiast SGA od otwarcia karty); bez zapisu pola mg/kg bez modułu
+dawki — 1; bez pola na kg po wyczyszczeniu — 3; bez warunku programu i preparatu dla tego pola — 1. Stan sprzed
+części 1 (`2aea2f4`): 44 z 65; stan po części 1 (`275d13f`): 12 z 65, E2E K3 pada.
 
 **Granice.**
-- Program kursu trafia do karty dopiero po otwarciu zakładki monitorowania (rysowanie listy punktów), jak dotąd.
-  Wcześniej karta pokazuje program wybrany na liście (po wczytaniu pacjenta: SNP) i jego propozycję.
+- Obliczenie zapisywane w wizycie („Do zapisu w tej wizycie”) zmienia się tylko po działaniu lekarza w karcie, jak
+  dotąd; przeliczenie przez monitor go nie zmienia.
+- Edycja punktu w monitorze wpisuje do karty preparat i dawkę edytowanego punktu jako wpis lekarza (tryb „podawana”),
+  a następny punkt z karty bierze tę dawkę. Zmierzone w przeglądzie (Chromium) przed częścią 1, po niej i po części 2:
+  fikcyjna pacjentka 41 kg, kurs SGA, edycja bez zmian punktu „Włączenie” (Genotropin 5,3 mg, 0,75 mg/d przy 29,9 kg),
+  potem „Kontynuacja leczenia” → punkt Genotropin 5,3 mg 0,75 mg/d przy 41 kg zamiast propozycji 1,5 mg/d pokazywanej
+  w podsumowaniu karty. Ten wpis tego nie zmienia — osobna poprawka.
 - Stany karty zapisane przed częścią 1 z dawką podawaną propozycji wracają jako wpis lekarza (nie da się ich odróżnić
   od wpisu).
 - Bez modułu dawki (`VildaGhDawka`) karta liczy jak przed częścią 1 (dawka z pola mg/kg).
+- Increlex bez masy: po wyczyszczeniu dawki na podanie pole mg/kg na podanie zostaje puste do wpisania masy, jak dotąd.
 - Increlex: dawka wpisana przy znanej masie (na podanie albo mg/kg na podanie), a potem masa wpisywana cyfra po cyfrze
   („4”, „40”) daje 0,4 mg na podanie. Zmierzone przed częścią 1 i po niej (model karty), ten wpis tego nie zmienia —
   osobna poprawka.

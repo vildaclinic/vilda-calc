@@ -498,6 +498,60 @@ describe('Program kursu ustawiony przez monitor bez zdarzenia', () => {
   });
 });
 
+describe('Program kursu ustawiony bez zdarzenia, potem wpis lekarza w pole na kg', () => {
+  // Wpis lekarza (dawka podawana) → monitor ustawia program kursu bez zdarzenia i przelicza kartę → lekarz wpisuje mg/kg.
+  // Przeliczenie propozycji dla programu pola nie może nadpisać pola, w które lekarz właśnie pisze (pierwszy znak „0”
+  // daje chwilowo tryb „kg” bez wpisu): wynik to mg/kg lekarza × masa, nie dawka programu kursu.
+  it.each([['Omnitrope 10 mg', '0.04'], ['Genotropin 12 mg', '0.04'], ['Ngenla 24 mg', '0.5']])('%s, 41 kg: wpis %s mg/kg po cichej zmianie SNP → SGA', (lek, naKg) => {
+    const h = karta({ masa: '41', lek });
+    h.wpisz('therDailyDoseAbs', lek.startsWith('Ngenla') ? '22' : '1.2');
+    cichoProgram(h, 'SGA');
+    h.przelicz();
+    h.wpisz('therDailyDose', naKg);
+    expect(h.stan()).toMatchObject({ kotwica: 'podawana' });
+    expect(Number(h.stan().podawana)).toBe(propozycja(lek, Number(naKg), 41));
+  });
+
+  it('bez masy: 0,03 mg/kg, cicha zmiana programu, poprawka na 0,04 mg/kg → zapis niesie 0,04; przy 41 kg 0,04 × 41', () => {
+    const h = karta();
+    h.wpisz('therDailyDose', '0.03');
+    cichoProgram(h, 'SGA');
+    h.przelicz();
+    h.wpisz('therDailyDose', '0.04');
+    expect(h.api().captureState()).toMatchObject({ dailyDose: '0.04', dailyDoseAbs: '' });
+    h.wpisz('weight', '41');
+    expect(Number(h.stan().podawana)).toBe(propozycja('Omnitrope 10 mg', 0.04, 41));
+  });
+
+  it('po wyjściu z pola z pustą wartością (wyczyszczenie) wraca propozycja programu kursu z notką', () => {
+    const h = karta({ masa: '41' });
+    h.wpisz('therDailyDoseAbs', '1.2');
+    cichoProgram(h, 'SGA');
+    h.przelicz();
+    h.wyczysc('therDailyDose');
+    const wzor = karta({ masa: '41', program: 'SGA' });
+    expect(h.stan()).toEqual(wzor.stan());
+    expect(notka(h)).toBe(notka(wzor));
+  });
+});
+
+describe('Wyczyszczenie dawki po cichej zmianie preparatu (edycja punktu w monitorze)', () => {
+  // Monitor przy otwarciu edycji punktu wpisuje do karty preparat i dawkę punktu bez zdarzenia (tryb „podawana”).
+  // Wyczyszczenie dawki podawanej nie może wpisać do pola na kg dawki domyślnej poprzedniego preparatu.
+  it('Omnitrope 10 mg → Ngenla 24 mg bez zdarzenia, 40 kg: po wyczyszczeniu pole na kg nie pokazuje 0,025', () => {
+    const h = karta({ masa: '40' });
+    const lek = h.$('therDrug');
+    if (!lek.options.some((o) => o.value === 'Ngenla 24 mg')) lek.options.push({ value: 'Ngenla 24 mg' });
+    lek.value = 'Ngenla 24 mg';
+    h.$('therDailyDose').value = '0.627';
+    h.$('therDailyDoseAbs').value = '25.08';
+    h.$('therDailyDoseAbs').dataset.vildaDawka = 'podawana';
+    h.wyczysc('therDailyDoseAbs');
+    expect(h.stan().naKg).not.toBe('0.025');
+    expect(h.stan().kotwica).toBe('kg');
+  });
+});
+
 describe('Bez modułu dawki (VildaGhDawka): zapis stanu karty niesie pole mg/kg jak dotąd', () => {
   const sama = [plik('gh_igf_therapy.js')];
   it('mg/kg wpisane przy 33 kg wraca po odtworzeniu', () => {
