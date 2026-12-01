@@ -505,7 +505,7 @@ describe('Monitor GH: łatka P-GH-PUNKTY-API rata 3 (D5) w artefakcie', () => {
       expect(tekst.split(z).length - 1, id).toBe(0);
     }
     // P-GH-EDYCJA-KARTA: program punktu O() wpisuje dalej (tuż przed miejscem usuniętego fragmentu w wyroczni).
-    expect(tekst.split('y&&n.program&&(y.value=n.program,y.disabled=!0);/* P-GH-EDYCJA-KARTA').length - 1).toBe(1);
+    expect(tekst.split('y&&n.program&&(y.value=n.program,y.disabled=!0);/* P-GH-EDYCJA-KARTA').length - 1, 'P-GH-EDYCJA-KARTA: O() wpisuje program punktu').toBe(1);
   });
 
   it('stary kod reguł punktu jest usunięty (był w monitorze sprzed API), a każdy zapis i usunięcie przechodzi przez bramkę', () => {

@@ -179,6 +179,7 @@ test('E1 edycja W bez zmian i zapis → karta bez zmian; „Kontynuacja leczenia
   await zakladka(doc, 'rec');
   const dni = doc.locator('#therCustomDays');
   await dni.click();
+  await dni.press('ControlOrMeta+A');
   await dni.pressSequentially('28');
   await dni.press('Tab');
   await expect(doc.locator('#ghVisitCalculation')).toContainText('Omnitrope 10 mg · 1,5 mg/d');

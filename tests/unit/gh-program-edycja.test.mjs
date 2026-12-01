@@ -349,7 +349,7 @@ describe('P-GH-PROGRAM-EDYCJA — koniec edycji bez zapisu: pole wraca do progra
       return [...r, nowy.drug, nowy.program];
     };
     expect(wynik(atrapa(POWROT))).toEqual(['IGF-1', INC, false, 'IGF-1', INC, 'IGF-1']);
-    // „Przed”: Kontynuacja z karty z preparatem karty (Increlex 40 mg), jak „teraz” — P-GH-EDYCJA-KARTA, nagłówek pliku.
+    // „Przed” = „teraz” od P-GH-EDYCJA-KARTA: jedyną różnicą był lek edytowanego punktu (Genotropin 12 mg) wpisywany przez O() do karty — „teraz” cofała go kaskada ghPoKoncuEdycji, „przed” nie. Reguła programu w tym scenariuszu wyniku nie zmienia.
     expect(wynik(przed(POWROT))).toEqual(['IGF-1', INC, false, 'IGF-1', INC, 'IGF-1']);
   });
 
