@@ -752,8 +752,8 @@
   "sha256": "fc25e88f79eb54c8789c03402b02ceefa8595867cf9ef41e5669ea34a7c53264"
  },
  "gh_therapy_monitor.js": {
-  "v": 70,
-  "sha256": "f9482dd4787fb03a11629cecf1e53f11c0a6ee2bce463ea291baf6e77695cc64"
+  "v": 71,
+  "sha256": "ea5dfad1f4ce4474c7c66e1151c59efdedc4cae385c26e8ce83f4c3b333fa2bd"
  },
  "gh_therapy_segments.js": {
   "v": 6,
