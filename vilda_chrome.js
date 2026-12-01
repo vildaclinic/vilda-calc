@@ -1308,10 +1308,10 @@ function RemPresentation(owner) {
 function RemPaint(state, count) {
   var button = o.getElementById('vildaRemindersBtn'), badge = o.getElementById('vildaRemindersBadge');
   if (!button || !badge) return;
-  var label = 'Brak przypomnień', text = '';
-  if (state === 'loading') label = 'Wczytywanie przypomnień…';
+  var label = 'Brak przypomnie\u0144', text = '';
+  if (state === 'loading') label = 'Wczytywanie przypomnie\u0144\u2026';
   else if (state === 'error') {
-    label = 'Nie udało się wczytać przypomnień. Kliknij, aby spróbować ponownie.';
+    label = 'Nie uda\u0142o si\u0119 wczyta\u0107 przypomnie\u0144. Kliknij, aby spr\u00f3bowa\u0107 ponownie.';
     text = '?';
   } else if (count) {
     label = count + ' ' + Nq(count) + ' do sprawdzenia';
@@ -1321,7 +1321,7 @@ function RemPaint(state, count) {
   button.setAttribute('data-state', button.hidden ? 'empty' : state);
   button.setAttribute('data-count', String(count));
   button.setAttribute('aria-label', label);
-  button.setAttribute('title', 'Otwórz przypomnienia');
+  button.setAttribute('title', 'Otw\u00f3rz przypomnienia');
   badge.textContent = text;
 }
 function RemMirror() {
