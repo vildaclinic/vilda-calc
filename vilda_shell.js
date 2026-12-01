@@ -911,7 +911,7 @@ function Sf_arm(){
   var win=frame.contentWindow,doc=frame.contentDocument,generation=Sf_generation,navigation=entry.navigationGeneration,delivered=false;
   function refresh(){
     if(delivered||generation!==Sf_generation||c!=="terminarz"||l.terminarz!==entry||!entry.loaded||frame.hidden||entry.navigationGeneration!==navigation)return;
-    try{if(frame.contentWindow===win&&frame.contentDocument===doc&&typeof win.__vildaSyncRefresh==="function"){delivered=true;win.__vildaSyncRefresh()}}catch{delivered=false}
+    try{if(frame.contentWindow===win&&frame.contentDocument===doc&&typeof win.__vildaSyncRefresh==="function"){delivered=true;win.__vildaSyncRefresh("shell-entry")}}catch{delivered=false}
   }
   refresh();
   if(!delivered)Sf_timers=[a.setTimeout(refresh,1200),a.setTimeout(refresh,3000)];

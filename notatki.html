@@ -175,7 +175,7 @@
               <h1>Notatnik</h1>
               <p class="notes-head__sub">Twoja biblioteka szablonów — opisy badań, zalecenia, wywiady. Dostępna z każdego urządzenia po zalogowaniu.</p>
             </div>
-            <button type="button" class="notes-btn-primary" id="notesNewBtn">
+            <button type="button" class="notes-btn-primary" id="notesNewBtn" style="display:none;">
               <i data-lucide="plus"></i> Nowa notatka
             </button>
           </div>
@@ -210,10 +210,8 @@
 <button type="button" class="notes-alert__close" id="notesAlertClose" aria-label="Zamknij komunikat">×</button>
 </div>
 <div id="notesContainer">
-            <div class="notes-empty" id="notesLockedState">
-              <div class="notes-empty__icon">🔒</div>
-              <p class="notes-empty__title">Zaloguj się, aby zobaczyć notatki</p>
-              <p class="notes-empty__desc">Notatki są zaszyfrowane i dostępne tylko po odblokowaniu konta.</p>
+            <div class="notes-empty" id="notesLoadingState" role="status">
+              <p class="notes-empty__title">Wczytywanie notatek…</p>
             </div>
           </div>
 
@@ -264,6 +262,6 @@
     <div class="note-preview__body" id="notePreviewBody" role="region" aria-label="Treść notatki" tabindex="0"></div>
   </dialog>
 
-<script defer src="inline_notatki_00.js?v=10"></script>
+<script defer src="inline_notatki_00.js?v=11"></script>
 </body>
 </html>

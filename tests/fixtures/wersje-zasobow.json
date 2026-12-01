@@ -916,8 +916,8 @@
   "sha256": "2c0c1d195a060c55e9d3c881ad111e41ef3099e0dbcec751f242989ae0d923d7"
  },
  "inline_notatki_00.js": {
-  "v": 10,
-  "sha256": "66b48b3b3f4c0137b8bc83367731b202ec9aec0db0fc504005a1c4f0c9fbe7cb"
+  "v": 11,
+  "sha256": "80ee2e243bfbfe595df38307d7bd69ad07fcf449c7db2f89ecf1d56630bd86c5"
  },
  "inline_o_aplikacji_00.css": {
   "v": 1,
@@ -952,8 +952,8 @@
   "sha256": "12dbb11d1968506adb01e8cf056c5e518ab18fb855ffee63a52789dbe883cae2"
  },
  "inline_terminarz_00.css": {
-  "v": 1,
-  "sha256": "639f57f61785a2bd2b97f225d827273550567c88ae2463f70fca9f35930f9fb4"
+  "v": 2,
+  "sha256": "477a3ac2c55d899a2af89d6e07cbdeef56a826a030c2aabbe5502e84efb2b202"
  },
  "inline_terminarz_01.css": {
   "v": 1,
@@ -2208,8 +2208,8 @@
   "sha256": "9fbbf6035d5809c3fc12300fac774bdc831c61d8c90e9959b018d323fc6eb270"
  },
  "vilda_shell.js": {
-  "v": 96,
-  "sha256": "e3634da2065954c9c743ac6dbb5480381ea30f7c597388a70e04333aa1d0fe29"
+  "v": 97,
+  "sha256": "23051da9ade519ac6cc119d58c2852673d1ee24cfaa8ef9c12452e64a16b458f"
  },
  "vilda_spojnosc_zapisow.js": {
   "v": 3,
@@ -2252,8 +2252,8 @@
   "sha256": "a754bcaee7efa1fa7a3d4a96fbb643863e199351857e7c3a67d77213ef8b6106"
  },
  "vilda_terminarz.js": {
-  "v": 201,
-  "sha256": "5e28a2ffae48e52caa2fdae87a457bb90a2b112f44a0e9e77da87b73339e32f2"
+  "v": 202,
+  "sha256": "e83b55b36176ae32c10f8fe8a5b0288ad2fe295f5f8936b392454254a3a4fef9"
  },
  "vilda_terms_gate.js": {
   "v": 1,
