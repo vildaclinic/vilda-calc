@@ -415,6 +415,20 @@ test('pakiety z innego urządzenia konta pojawiają się bez przeładowania; ost
   await expect(page.locator('#labPkgSelect option:checked')).toHaveText('Dojrzewanie');
   await expect(page.locator('#labPkgValue-lh')).toBeFocused();
 
+  // ?tryb=pakiet (pokwitowanie Szybkiej ścieżki) otwiera zakładkę pakietu i zostawia pakiet wybrany ostatnio.
+  await page.locator('#labModeSingle').click();
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('vilda:shell-navigate-target', { detail: { href: `${location.pathname}?tryb=pakiet` } })));
+  await expect(page.locator('#labModePackage')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#labPkgSelect option:checked')).toHaveText('Dojrzewanie');
+  // Na nowo otwartej stronie to pakiet ostatnio wybrany z listy — odnośnik ?pakiet=<id> tego wyboru nie zmienia.
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForFunction(() => window.VildaVault?.isUnlocked());
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('vilda:shell-navigate-target', { detail: { href: `${location.pathname}?tryb=pakiet` } })));
+  await expect(page.locator('#labModePackage')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#labPkgSelect option:checked')).toHaveText('Nadnercza');
+  await page.evaluate((id) => window.dispatchEvent(new CustomEvent('vilda:shell-navigate-target', { detail: { href: `${location.pathname}?pakiet=${id}` } })), idDojrzewania);
+  await expect(page.locator('#labPkgSelect option:checked')).toHaveText('Dojrzewanie');
+
   // Wybrany pakiet usunięty na innym urządzeniu: lista wraca do pakietu wbudowanego.
   await zChmury((await naUrzadzeniu()).filter((pakiet) => pakiet.name !== 'Dojrzewanie'));
   await expect.poll(() => opcjeListy(page)).toEqual([['Wbudowane', ['Tarczyca']], ['Twoje pakiety', ['Nadnercza']]]);

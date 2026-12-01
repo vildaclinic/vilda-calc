@@ -2052,7 +2052,9 @@ w `inline_przelicznik_jednostek_00.css`.
   formularza, nie dane pacjenta; jednostka spoza katalogu badania wraca do SI.
 - **Adres.** `?pakiet=tarczyca` (zapas `#pakiet=`) otwiera pakiet, także przez
   `vilda:shell-navigate-target` w powłoce; `?badanie=<id>` wraca do
-  pojedynczego badania.
+  pojedynczego badania. `?tryb=pakiet` (decyzja właściciela 2026-12-01,
+  pokwitowanie Szybkiej ścieżki) otwiera zakładkę „Pakiet badań” z pakietem
+  wybranym ostatnio, bez zmiany oceny i zapisu.
 
 **Przypadek syntetyczny** (fikcyjna dziewczynka 9 lat, dane z karty): TSH
 6,8 mIU/L → „powyżej normy”, norma „Dzieci 6–10 lat” 0,6–4,8 mIU/L; fT4

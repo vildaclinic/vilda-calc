@@ -219,7 +219,8 @@ Do tej warstwy należą m.in.:
   wiersz stadium niesie ta sama instancja ustawiona na LH jako nośnik oceny pokwitania
   (`PACKAGE_STAGE_CARRIER`); LH nie jest wtedy oceniane ani zapisywane. Adres
   `?pakiet=<slug albo identyfikator własnego
-  pakietu>`; skrót w zakładce „Badania”. Norma laboratorium z wydruku
+  pakietu>`; skrót w zakładce „Badania”. `?tryb=pakiet` otwiera zakładkę pakietu z pakietem
+  wybranym ostatnio na tym urządzeniu (pokwitowanie Szybkiej ścieżki). Norma laboratorium z wydruku
   (opcjonalna, w jednostce wyniku) zastępuje normę aplikacji dla danego wyniku i zapisuje się w
   `labResult.norm` — polu edytora wyniku; podpowiedź normy i jednostki pochodzi wyłącznie z poprzedniego
   wyniku tego samego badania u pacjenta (`listPatientNotesForPatient`), bez osobnej pamięci norm.
