@@ -23,7 +23,9 @@ import {
 // tłumaczy co do numeru wywołania zegara atrapy (idNaPostacSprzedApi niżej). Od P-GH-WZNOWIENIE, część 2 (reguła kursów
 // zamiast „najwyżej jedno Włączenie i jedno Zakończenie”, tabela wg reguły kursów zamiast wg rodzaju) porównanie tłumaczy
 // też zamierzone różnice reguły: tekst odmowy drugiego Włączenia i Zakończenia (wyrocznia dostaje tekst reguły kursów),
-// a scenariusze z inną decyzją albo inną kolejnością wierszy tabeli mają jawne oczekiwanie (ZMIANY_REGULY niżej).
+// a scenariusze z inną decyzją albo inną kolejnością wierszy tabeli mają jawne oczekiwanie (ZMIANY_REGULY niżej). Od
+// P-GH-EDYCJA-KARTA otwarcie edycji punktu nie wpisuje do karty terapii leku i dawki punktu: wyrocznia dostaje w teście
+// tę jedną zamierzoną różnicę (ZMIANY_WYROCZNI niżej; plik wyroczni i jego skrót bez zmian).
 // Dane wyłącznie FIKCYJNE.
 
 const punkt = (id, type, nadpisania = {}) => ({
@@ -44,9 +46,28 @@ const WSTECZNY = {
   ghRetroWeight: '32', ghRetroHeight: '133', ghRetroDose: '0.96',
 };
 
-// Tryby: dzisiejszy monitor z modułem (jak docpro.html) i monitor sprzed API bez modułu (wyrocznia).
+// Zamierzone różnice kodu dzisiejszego monitora wobec wyroczni, które nie dotyczą reguł punktu: wyrocznia w porównaniu to
+// MONITOR_PRZED_API po tych zamianach (każdy fragment dokładnie raz). Plik wyroczni i MONITOR_PRZED_API_SHA256 zostają bez
+// zmian; inna różnica dalej wywraca porównanie.
+// P-GH-EDYCJA-KARTA (2026-12-01): O() („Edytuj” punktu) wpisuje do karty terapii tylko program punktu (#therProg,
+// zablokowany; zapis edycji bierze go z pola, P-GH-PROGRAM-EDYCJA). Dawny monitor wpisywał też lek (#therDrug), dawkę
+// na kg (#therDailyDose) i dawkę podawaną punktu (#therDailyDoseAbs z kotwicą „podawana”), a nic ich nie przywracało
+// po końcu edycji: następny punkt z karty brał dawkę edytowanego punktu (Z3, punkt usunięty w innej ramce i zmiana
+// pacjenta karty: doseAbs 0,9 KONTYNUACJI zamiast 0,8 z karty). Edycja nie zmienia danych, których lekarz nie dotknął.
+const ZMIANY_WYROCZNI = [
+  ['P-GH-EDYCJA-KARTA', 'const g=document.getElementById("therDrug");g&&n.drug&&(g.value=n.drug);'
+    + 'const v=document.getElementById("therDailyDose");v&&(v.value=n.dose!=null?n.dose:"");'
+    + 'const h=document.getElementById("therDailyDoseAbs");'
+    + 'if(h){const u=Gma(n);u!==""&&(h.value=u,h.dataset&&(h.dataset.vildaDawka="podawana"))}', ''],
+];
+const WYROCZNIA = ZMIANY_WYROCZNI.reduce((tekst, [id, z, na]) => {
+  expect(tekst.split(z).length - 1, `${id}: fragment wyroczni`).toBe(1);
+  return tekst.replace(z, na);
+}, zrodlo(MONITOR_PRZED_API));
+
+// Tryby: dzisiejszy monitor z modułem (jak docpro.html) i monitor sprzed API bez modułu (wyrocznia, z ZMIANY_WYROCZNI).
 const TERAZ = (opcje) => ({ ...opcje, modulPunktow: true });
-const PRZED_API = opcjePrzedApi;
+const PRZED_API = (opcje = {}) => opcjePrzedApi({ ...opcje, zrodla: { 'gh_therapy_monitor.js': WYROCZNIA, ...(opcje.zrodla || {}) } });
 
 // Postać porównywalna: -0 i NaN jawnie, błędy jako nazwa i treść, funkcje jako znacznik.
 function kanon(v) {
@@ -476,6 +497,15 @@ describe('Monitor GH: łatka P-GH-PUNKTY-API rata 3 (D5) w artefakcie', () => {
   it('wyrocznia to niezmieniony monitor sprzed API (skrót SHA-256)', () => {
     expect(createHash('sha256').update(przedApi).digest('hex')).toBe(MONITOR_PRZED_API_SHA256);
     expect(przedApi).not.toContain('VildaGhPunkty');
+  });
+
+  it('ZMIANY_WYROCZNI: fragment usunięty z wyroczni jest w niej dokładnie raz, a w dzisiejszym monitorze go nie ma', () => {
+    for (const [id, z] of ZMIANY_WYROCZNI) {
+      expect(przedApi.split(z).length - 1, id).toBe(1);
+      expect(tekst.split(z).length - 1, id).toBe(0);
+    }
+    // P-GH-EDYCJA-KARTA: program punktu O() wpisuje dalej (tuż przed miejscem usuniętego fragmentu w wyroczni).
+    expect(tekst.split('y&&n.program&&(y.value=n.program,y.disabled=!0);/* P-GH-EDYCJA-KARTA').length - 1, 'P-GH-EDYCJA-KARTA: O() wpisuje program punktu').toBe(1);
   });
 
   it('stary kod reguł punktu jest usunięty (był w monitorze sprzed API), a każdy zapis i usunięcie przechodzi przez bramkę', () => {

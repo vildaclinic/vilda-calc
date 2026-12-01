@@ -536,8 +536,11 @@ describe('Program kursu ustawiony bez zdarzenia, potem wpis lekarza w pole na kg
 });
 
 describe('Wyczyszczenie dawki po cichej zmianie preparatu (edycja punktu w monitorze)', () => {
-  // Monitor przy otwarciu edycji punktu wpisuje do karty preparat i dawkę punktu bez zdarzenia (tryb „podawana”).
-  // Wyczyszczenie dawki podawanej nie może wpisać do pola na kg dawki domyślnej poprzedniego preparatu.
+  // Straż kalkulatora karty. Dawniej monitor przy otwarciu edycji punktu wpisywał do karty preparat i dawkę punktu bez
+  // zdarzenia (tryb „podawana”); od P-GH-EDYCJA-KARTA (2026-12-01) edycja wpisuje tylko program punktu, więc monitor tego
+  // stanu już nie tworzy. Karta może go jednak dostać inaczej: stan karty zapisany przed tą zmianą (z dawką edytowanego
+  // punktu i kotwicą „podawana”, nie do odróżnienia od wpisu lekarza) albo inny cichy zapis pól. Test zostaje: wyczyszczenie
+  // dawki podawanej nie może wpisać do pola na kg dawki domyślnej poprzedniego preparatu.
   it('Omnitrope 10 mg → Ngenla 24 mg bez zdarzenia, 40 kg: po wyczyszczeniu pole na kg nie pokazuje 0,025', () => {
     const h = karta({ masa: '40' });
     const lek = h.$('therDrug');
