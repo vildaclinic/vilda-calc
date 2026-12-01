@@ -45,6 +45,32 @@ async function respiratoryState(frame) {
   }));
 }
 
+test('Gabinet: wpisanie nazwiska filtruje kartotekę bez powiadamiania formularzy klinicznych', async ({ page }) => {
+  const { frame, ids } = await createFictionalVault(page, { shell: true });
+  await frame.locator('#vhomeGabinetStart [data-entry="office"]').click();
+  const search = frame.locator('#vgs-query');
+  await expect(frame.locator('#vhomeOtherToolsGrid')).toBeHidden();
+  await search.evaluate(control => {
+    const seen = window.officeSearchEvents = { input: 0, change: 0, keys: 0 };
+    for (const type of ['input', 'change', 'keydown']) {
+      document.addEventListener(type, event => {
+        if (event.composedPath().includes(control)) seen[type === 'keydown' ? 'keys' : type]++;
+      });
+    }
+  });
+  await search.pressSequentially('Antoni');
+  const result = frame.locator('#vgs-results .vgs-name');
+  await expect(result).toHaveText('Fikcyjny Antoni');
+  // Some browser controls emit a composed change when a search is committed.
+  await search.dispatchEvent('change', { bubbles: true, composed: true });
+  expect(await frame.evaluate(() => window.officeSearchEvents)).toEqual({ input: 0, change: 0, keys: 6 });
+  await search.press('ArrowDown');
+  await expect(result).toBeFocused();
+  await result.press('Enter');
+  await expect(frame.locator('#vhomeGabinetHeader h1')).toContainText('Antoni');
+  expect(await frame.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(ids.a);
+});
+
 test('home tools: respiration stays in its own document until Apply and uses the native result', async ({ page }) => {
   const { frame, ids } = await setup(page);
   const before = await respiratoryState(frame);
