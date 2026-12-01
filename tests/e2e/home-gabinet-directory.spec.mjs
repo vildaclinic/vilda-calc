@@ -316,12 +316,15 @@ async function openOfficeRefreshHarness(page, patientCount = 1, {missingHook, em
     };
     if (recentReader) {
       probe.rankings = [];
+      probe.failBatchPatient = recentReader === 'short-batch' ? records[1].id : null;
       window.VildaVault.createRecentVisitReader = ({isCurrent}) => {
         const trace = {reads:[],finished:[],disposed:0};
         probe.rankings.push(trace);
-        return {
+        const reader = {
           getRecentVisit(id,cutoff,{directoryEntry}) {
-            if (!isCurrent() || directoryEntry?.patientId !== id) throw new Error('Nieaktualny odczyt kartoteki');
+            // A retry can reuse the directory without the optional verified header.
+            const needsHeader = recentReader !== 'short-batch' || directoryEntry;
+            if (!isCurrent() || (needsHeader && directoryEntry?.patientId !== id)) throw new Error('Nieaktualny odczyt kartoteki');
             trace.reads.push(id);
             return latestVisit(id,cutoff);
           },
@@ -332,6 +335,18 @@ async function openOfficeRefreshHarness(page, patientCount = 1, {missingHook, em
           },
           dispose() { trace.disposed++; },
         };
+        if (recentReader === 'short-batch') {
+          trace.batches = [];
+          reader.getRecentVisitBatch = async (requests,cutoff) => {
+            trace.batches.push(requests.map(request => request.patientId));
+            if (probe.declineBatch) return null;
+            const {patientId,directoryEntry} = requests[0];
+            if (!isCurrent() || directoryEntry?.patientId !== patientId) throw new Error('Nieaktualna partia');
+            // Yield after the first row, as a slow native reader can do.
+            return [patientId === probe.failBatchPatient ? {failed:true} : {latest:await latestVisit(patientId,cutoff)}];
+          };
+        }
+        return reader;
       };
     }
     if (missingHook) delete window.VildaVault[missingHook];
@@ -345,6 +360,25 @@ async function openOfficeRefreshHarness(page, patientCount = 1, {missingHook, em
   await page.clock.runFor(100);
   return owner;
 }
+
+test('Gabinet kontynuuje skrócone partie od właściwej karty i nie pokazuje rankingu przy błędzie pojedynczej karty', async ({page}) => {
+  await openOfficeRefreshHarness(page,4,{recentReader:'short-batch'});
+  const recent = page.locator('.vgs-recent');
+  await expect(recent).toContainText('Nie udało się wczytać ostatnich wizyt.');
+  await expect(recent.locator('.vgs-recent-row')).toHaveCount(0);
+  const {ids,trace} = await page.evaluate(() => ({ids:window.officeRefresh.records.map(row => row.id),trace:window.officeRefresh.rankings[0]}));
+  expect(trace).toEqual({reads:ids.slice(3),batches:[ids,ids.slice(1),ids.slice(2)],finished:[],disposed:1});
+  await page.evaluate(() => { window.officeRefresh.failBatchPatient = null; });
+  await recent.getByRole('button',{name:'Spróbuj ponownie'}).click();
+  await expect(recent.locator('.vgs-recent-row span')).toHaveText(['Anna Fikcyjna','Beata Fikcyjna','Celina Fikcyjna']);
+  expect(await page.evaluate(() => window.officeRefresh.rankings.at(-1).finished)).toEqual([ids]);
+  await page.evaluate(async () => {
+    window.officeRefresh.declineBatch = true;
+    await window.officeLanding.refresh();
+  });
+  expect(await page.evaluate(() => window.officeRefresh.rankings.at(-1))).toEqual({reads:ids,batches:[ids],finished:[ids],disposed:1});
+  await expect(recent.locator('.vgs-recent-row span')).toHaveText(['Anna Fikcyjna','Beata Fikcyjna','Celina Fikcyjna']);
+});
 
 test('Gabinet pokazuje trójkę przed zapisem indeksu i zachowuje ją po błędzie zapisu', async ({page}) => {
   await openOfficeRefreshHarness(page,4,{recentReader:true});

@@ -26,6 +26,7 @@ function instrument(key) {
     sample = {
       document: location.pathname.split('/').pop(), role: window === window.top ? 'shell' : 'frame',
       directoryCalls: 0, strictDirectoryCalls: 0, directoryReadMs: 0, recentCalls: 0, recentReadSpanMs: 0,
+      recentBatchSupported: false, recentBatchCalls: 0, recentBatchPatients: 0, largestRecentBatchRequest: 0,
       recentSortCalls: 0, recentSortCandidateCounts: [], recentSortMs: 0,
       carePlanCalls: 0, calendarReaders: 0, calendarDisposals: 0, reminderCalls: 0,
       getPatientCalls: 0, decryptCalls: 0, cryptoBytes: 0,
@@ -191,14 +192,19 @@ function instrument(key) {
         if (strictDirectory) { strictDirectories++; current.strictDirectoryCalls++; }
         activeCalls++;
         current[counter]++;
-        if (name === 'getRecentVisit') recentStart ??= start;
-        function done() {
+        const readsRecent = name === 'getRecentVisit' || name === 'getRecentVisitBatch';
+        if (readsRecent) recentStart ??= start;
+        if (name === 'getRecentVisitBatch') current.largestRecentBatchRequest = Math.max(current.largestRecentBatchRequest, args[0].length);
+        function done(result) {
           if (current !== sample) return;
           activeCalls--;
           if (strictDirectory) strictDirectories--;
           lastActivity = clock();
           if (name === 'listPatients') current.directoryReadMs += Math.round(lastActivity - start);
-          if (name === 'getRecentVisit') recentEnd = lastActivity;
+          if (readsRecent) recentEnd = lastActivity;
+          // A time-limited batch may return only the processed prefix. Count its
+          // answers, so patients submitted again in the next request count once.
+          if (name === 'getRecentVisitBatch' && Array.isArray(result)) current.recentBatchPatients += result.length;
         }
         try {
           const value = original.apply(this, args);
@@ -215,7 +221,9 @@ function instrument(key) {
       const reader = recentFactory.apply(this, args);
       if (!reader) return reader;
       const wrapped = { ...reader };
+      if (sample && typeof reader.getRecentVisitBatch === 'function') sample.recentBatchSupported = true;
       observeMethod(wrapped, 'getRecentVisit', 'recentCalls');
+      observeMethod(wrapped, 'getRecentVisitBatch', 'recentBatchCalls');
       observeMethod(wrapped, 'finish', 'recentReaderFinishes');
       return wrapped;
     };

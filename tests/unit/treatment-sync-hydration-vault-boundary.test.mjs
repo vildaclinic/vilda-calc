@@ -9,9 +9,12 @@ import { applyPatientDirectoryChangeDelta, restorePatientDirectoryChangeBaseline
 
 import { applyPersistentRecentVisitIndexDelta, restorePersistentRecentVisitIndexBaseline } from '../../tools/persistent-recent-visit-index-vault-delta.mjs';
 
+import { applyBatchedRecentVisitReaderDelta, restoreBatchedRecentVisitReaderBaseline } from '../../tools/batched-recent-visit-reader-vault-delta.mjs';
+
 const read = file => readFileSync(new URL('../../' + file, import.meta.url), 'utf8');
 const published = read('vilda_vault.js');
-const deployed = restorePersistentRecentVisitIndexBaseline(published);
+const indexed = restoreBatchedRecentVisitReaderBaseline(published);
+const deployed = restorePersistentRecentVisitIndexBaseline(indexed);
 const current = restorePatientDirectoryChangeBaseline(deployed);
 const integrated = restoreVisitHeaderNameBaseline(current);
 const manifest = JSON.parse(read('runtime/treatment-sync-hydration-v1/manifest.json'));
@@ -20,13 +23,22 @@ const native = value => value.slice(value.indexOf('/* BEGIN VILDA CLINICAL WORKS
   value.indexOf('/* END VILDA CLINICAL WORKSPACE NATIVE V1 */') + '/* END VILDA CLINICAL WORKSPACE NATIVE V1 */'.length);
 
 describe('treatment sync hydration exact outer Vault layer', () => {
+  it('replays the bounded reader over the exact encrypted-index image and preserves the sealed native block', () => {
+    expect(hash(indexed)).toBe('563ebc2a3e8cf14adbe3434fc325d961e372c1aa4f940164ea25b4ee496ac543');
+    expect(applyBatchedRecentVisitReaderDelta(indexed)).toBe(published);
+    expect(applyBatchedRecentVisitReaderDelta(published)).toBe(published);
+    expect(restoreBatchedRecentVisitReaderBaseline(indexed)).toBe(indexed);
+    expect(native(published)).toBe(native(indexed));
+    expect(() => restoreBatchedRecentVisitReaderBaseline(published + '\n')).toThrow(/input image/);
+    expect(() => applyBatchedRecentVisitReaderDelta(indexed + '\n')).toThrow(/input image/);
+  });
   it('replays the persistent recent visit index over the exact directory change revision', () => {
     expect(hash(deployed)).toBe('612c83324e8b3ec5eeaa0a310c0d26374d2da4b94831550b492be188a7578704');
-    expect(applyPersistentRecentVisitIndexDelta(deployed)).toBe(published);
-    expect(applyPersistentRecentVisitIndexDelta(published)).toBe(published);
+    expect(applyPersistentRecentVisitIndexDelta(deployed)).toBe(indexed);
+    expect(applyPersistentRecentVisitIndexDelta(indexed)).toBe(indexed);
     expect(restorePersistentRecentVisitIndexBaseline(deployed)).toBe(deployed);
-    expect(native(published)).toBe(native(deployed));
-    expect(() => restorePersistentRecentVisitIndexBaseline(published + '\n')).toThrow(/integrated image/);
+    expect(native(indexed)).toBe(native(deployed));
+    expect(() => restorePersistentRecentVisitIndexBaseline(indexed + '\n')).toThrow(/integrated image/);
     expect(() => applyPersistentRecentVisitIndexDelta(deployed + '\n')).toThrow(/input/);
   });
   it('reproduces the native directory signal without altering its predecessor or private workspace bytes', () => {

@@ -684,10 +684,12 @@ test.describe('ostatnio przyjęci w Gabinecie', () => {
       const createReader = vault.createRecentVisitReader, fullHistory = vault.getPatientVisits;
       const pending = new Promise(resolve => { window.finishOfficeRead = resolve; });
       window.officeVisitReads = [];
+      window.officeBatchDeclines = 0;
       window.officeFullVisitReads = [];
       vault.createRecentVisitReader = function (scope) {
         const reader = createReader.call(this, scope);
-        return {...reader, async getRecentVisit(patientId, cutoff, options) {
+        return {...reader, async getRecentVisitBatch() { window.officeBatchDeclines++; return null; },
+        async getRecentVisit(patientId, cutoff, options) {
           window.officeVisitReads.push({patientId, cutoff,
             scoped: options?.directoryEntry?.patientId === patientId && scope.isCurrent()});
           await pending;
@@ -713,6 +715,7 @@ test.describe('ostatnio przyjęci w Gabinecie', () => {
     ]);
     expect(await boxes()).toEqual(reserved);
     const firstReads = await frame.evaluate(() => window.officeVisitReads);
+    expect(await frame.evaluate(() => window.officeBatchDeclines)).toBe(1);
     expect(firstReads).toHaveLength(4);
     expect(new Set(firstReads.map(({patientId}) => patientId)).size).toBe(4);
     expect(firstReads.every(({cutoff, scoped}) => cutoff === today && scoped)).toBe(true);
@@ -813,7 +816,11 @@ test.describe('ostatnio przyjęci w Gabinecie', () => {
       };
       vault.createRecentVisitReader = function (scope) {
         const reader = createReader.call(this, scope);
-        return {...reader, async getRecentVisit(patientId, cutoff, options) {
+        return {...reader, async getRecentVisitBatch(requests, cutoff) {
+          const result = await reader.getRecentVisitBatch(requests, cutoff);
+          if (result && scope.isCurrent()) probe.verified.push(...requests.slice(0,result.length).map(request => request.patientId));
+          return result;
+        }, async getRecentVisit(patientId, cutoff, options) {
           const result = await reader.getRecentVisit(patientId, cutoff, options);
           if (scope.isCurrent()) probe.verified.push(patientId);
           return result;

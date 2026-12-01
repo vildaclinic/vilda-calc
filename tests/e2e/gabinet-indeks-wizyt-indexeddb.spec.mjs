@@ -206,14 +206,21 @@ test('nowe konto odrzuca obcy szyfrogram, a czytnik poprzedniego konta nie może
     await reader.getRecentVisit(patientId, '2025-12-31');
     await vault.lock('manual');
     const { userId } = await vault.createUser(password, { label: 'Drugie fikcyjne konto', iterations: 10000 });
-    const other = await test.save('Dorota', '2025-02-14');
+    const other = await test.save('Dorota', '2025-02-14', patientId);
+    const stale = await reader.getRecentVisitBatch([{ patientId }], '2025-12-31').then(() => null, error => error.code);
+    const fresh = vault.createRecentVisitReader();
+    let nextVisit;
+    try { [nextVisit] = await fresh.getRecentVisitBatch([{ patientId }], '2025-12-31'); }
+    finally { fresh.dispose(); }
     try { await reader.finish([patientId]); } catch (_) { /* Wygasła sesja poprzedniego konta. */ }
     finally { reader.dispose(); }
     const previousIndex = await test.readIndex(previous), currentIndex = await test.readIndex();
     await test.scan('2025-12-31'); // Załóż indeks tego konta przez zwykły odczyt.
     await test.writeIndex(foreign);
-    return { previousIndex, currentIndex, userId, patientId: other.patientId };
+    return { previousIndex, currentIndex, userId, patientId: other.patientId, stale, nextVisit };
   }, { password, previous: userId, patientId: a.patientId, foreign });
+  expect(next.stale).toBe('VAULT_READ_CANCELLED');
+  expect(next.nextVisit.latest.day).toBe('2025-02-14');
   expect(next.previousIndex).toBeUndefined();
   expect(next.currentIndex).toBeUndefined();
   await reopen(page, next.userId);
@@ -320,11 +327,16 @@ for (const mode of ['ephemeral', 'cloud-only', 'custom-adapter']) {
       const { patientId } = await test.save('Ewa', '2025-08-01');
       const io = test.observeIndexIO();
       const reader = vault.createRecentVisitReader({ isCurrent: () => true });
-      let actual;
-      try { actual = await reader.getRecentVisit(patientId, cutoff); await reader.finish([patientId]); }
+      let actual, batch;
+      try {
+        batch = await reader.getRecentVisitBatch([{ patientId }], cutoff);
+        actual = await reader.getRecentVisit(patientId, cutoff);
+        await reader.finish([patientId]);
+      }
       finally { reader.dispose(); }
-      return { actual, canonical: await vault.getRecentVisit(patientId, cutoff), io };
+      return { actual, batch, canonical: await vault.getRecentVisit(patientId, cutoff), io };
     }, { mode, password, userId, cutoff: end });
+    expect(result.batch).toBeNull();
     expect(result.actual).toEqual(result.canonical);
     expect(result.actual.day).toBe('2025-08-01');
     expect(result.io).toEqual([]);
@@ -344,14 +356,126 @@ test('zmiana na chronioną ścieżkę odczytu nie otwiera ponownie zapisanego in
       try { return { value: await read() }; } catch (error) { return { code: error.code || error.message }; }
     }
     const canonical = await outcome(() => vault.getRecentVisit(id, cutoff));
-    const indexed = await outcome(async () => {
-      const reader = vault.createRecentVisitReader({ isCurrent: () => true });
-      try { const result = await reader.getRecentVisit(id, cutoff); await reader.finish([id]); return result; }
-      finally { reader.dispose(); }
-    });
-    return { mode, canonical, indexed, io };
+    const reader = vault.createRecentVisitReader({ isCurrent: () => true });
+    let batch, indexed;
+    try {
+      batch = await reader.getRecentVisitBatch([{ patientId: id }], cutoff);
+      indexed = await outcome(() => reader.getRecentVisit(id, cutoff));
+      await reader.finish([id]);
+    } finally { reader.dispose(); }
+    return { mode, canonical, indexed, batch, io };
   }, { id: a.patientId, cutoff: end });
   expect(result.mode).toBe('protected-unavailable');
+  expect(result.batch).toBeNull();
   expect(result.indexed).toEqual(result.canonical);
   expect(result.io).toEqual([]);
+});
+
+test('partia zwraca kanoniczne daty w kolejności wejścia i odróżnia błąd karty od braku wizyty', async ({ page }) => {
+  const { a, b, c } = await seed(page);
+  const result = await page.evaluate(async ({ ids, cutoff }) => {
+    const vault = window.VildaVault, test = window.visitIndexTest;
+    const [first, broken, last] = ids;
+    const requests = [first, broken, crypto.randomUUID(), last].map(patientId => ({ patientId }));
+    const canonical = await Promise.all(requests.map(({ patientId }) => vault.getRecentVisit(patientId, cutoff)));
+    const original = await test.database('patients', 'readonly', store => store.get(broken));
+    const data = original.headerCipher.data;
+    const cipher = { ...original.headerCipher, data: (data[0] === 'A' ? 'B' : 'A') + data.slice(1) };
+    await test.database('patients', 'readwrite', store => store.put({ ...original, headerCipher: cipher }));
+    const reader = vault.createRecentVisitReader({ isCurrent: () => true });
+    const rows = [];
+    try {
+      while (rows.length < requests.length) {
+        const remaining = requests.slice(rows.length);
+        const part = await reader.getRecentVisitBatch(remaining, cutoff);
+        if (!Array.isArray(part) || !part.length || part.length > remaining.length) throw Error('Niepoprawna długość partii');
+        rows.push(...part);
+      }
+      await reader.finish(ids);
+    } finally { reader.dispose(); }
+    return { rows, canonical, index: await test.readIndex() };
+  }, { ids: [a.patientId, b.patientId, c.patientId], cutoff: end });
+  expect(result.rows).toEqual([{ latest: result.canonical[0] }, { failed: true }, { latest: null }, { latest: result.canonical[3] }]);
+  expect(result.canonical.map(visit => visit?.day ?? null)).toEqual(['2025-05-04', '2025-04-03', null, '2025-03-02']);
+  expect(result.index).toBeUndefined();
+});
+
+// Stop an actual header decryption after the vault acquires its shared operation lease.
+// This gives the other operation a deterministic turn regardless of browser speed.
+async function holdFirstHeader(page, patientId, requests) {
+  await page.evaluate(async ({ patientId, requests, cutoff }) => {
+    const vault = window.VildaVault, test = window.visitIndexTest;
+    const header = await test.database('patients', 'readonly', store => store.get(patientId));
+    const decrypt = window.VildaCrypto.decryptString;
+    const probe = window.batchReadTest = { current: true, release: null };
+    const reader = vault.createRecentVisitReader({ isCurrent: () => probe.current });
+    probe.reader = reader;
+    const waiting = new Promise(resolve => {
+      window.VildaCrypto.decryptString = async function (key, iv, data) {
+        if (data === header.headerCipher.data && !probe.release) {
+          const held = new Promise(release => { probe.release = release; });
+          resolve();
+          await held;
+        }
+        return decrypt.call(this, key, iv, data);
+      };
+    });
+    probe.first = reader.getRecentVisitBatch(requests.map(patientId => ({ patientId })), cutoff)
+      .then(rows => ({ rows }), error => ({ code: error.code }));
+    await waiting;
+    window.VildaCrypto.decryptString = decrypt;
+  }, { patientId, requests, cutoff: end });
+}
+
+test('anulowana partia nie udostępnia gotowego fragmentu ani wyniku przez poprzedni uchwyt', async ({ page }) => {
+  const { a, b, c } = await seed(page);
+  await holdFirstHeader(page, a.patientId, [a.patientId, b.patientId, c.patientId]);
+  const result = await page.evaluate(async ({ patientId, cutoff }) => {
+    const probe = window.batchReadTest;
+    probe.current = false;
+    probe.release();
+    const first = await probe.first;
+    probe.current = true;
+    const later = await probe.reader.getRecentVisitBatch([{ patientId }], cutoff).then(rows => ({ rows }), error => ({ code: error.code }));
+    probe.reader.dispose();
+    return { first, later, index: await window.visitIndexTest.readIndex() };
+  }, { patientId: a.patientId, cutoff: end });
+  expect(result.first).toEqual({ code: 'VAULT_READ_CANCELLED' });
+  expect(result.later).toEqual(result.first);
+  expect(result.index).toBeUndefined();
+});
+
+test('kolejna partia czeka na wyłączną blokadę konta zakolejkowaną podczas poprzedniej', async ({ page, context }) => {
+  const { userId, a, b, c } = await seed(page);
+  const key = 'vilda-clinical-workspace-native-operation-v1:' + userId;
+  const peer = await context.newPage();
+  await peer.goto('/robots.txt');
+  await holdFirstHeader(page, a.patientId, [a.patientId, b.patientId]);
+  await peer.evaluate(key => {
+    window.writer = navigator.locks.request(key, { mode: 'exclusive' }, () => new Promise(resolve => { window.releaseWriter = resolve; }));
+  }, key);
+  await peer.waitForFunction(async key => (await navigator.locks.query()).pending.some(r => r.name === key && r.mode === 'exclusive'), key);
+  const first = await page.evaluate(async ({ patientId, cutoff }) => {
+    const probe = window.batchReadTest;
+    probe.release();
+    const first = await probe.first;
+    const requests = [{ patientId }];
+    // The caller owns the array. Its extra iterable and later mutation cannot add work to a queued lease.
+    requests[Symbol.iterator] = function* () { yield* Array(33).fill({ patientId: 'obca-fikcyjna-karta' }); };
+    probe.second = probe.reader.getRecentVisitBatch(requests, cutoff);
+    requests[0].patientId = 'zmieniona-fikcyjna-karta';
+    return first;
+  }, { patientId: c.patientId, cutoff: end });
+  expect(first.rows?.[0]?.latest.day).toBe('2025-05-04');
+  await peer.waitForFunction(async key => {
+    const state = await navigator.locks.query();
+    return state.held.some(r => r.name === key && r.mode === 'exclusive') && state.pending.some(r => r.name === key && r.mode === 'shared');
+  }, key);
+  await peer.evaluate(async () => { window.releaseWriter(); await window.writer; });
+  const second = await page.evaluate(async () => {
+    try { return await window.batchReadTest.second; } finally { window.batchReadTest.reader.dispose(); }
+  });
+  expect(second).toHaveLength(1);
+  expect(second[0].latest.day).toBe('2025-03-02');
+  await peer.close();
 });

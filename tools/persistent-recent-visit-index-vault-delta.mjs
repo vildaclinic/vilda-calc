@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { restoreBatchedRecentVisitReaderBaseline } from './batched-recent-visit-reader-vault-delta.mjs';
 
 const previous = '612c83324e8b3ec5eeaa0a310c0d26374d2da4b94831550b492be188a7578704';
 const current = '563ebc2a3e8cf14adbe3434fc325d961e372c1aa4f940164ea25b4ee496ac543';
@@ -53,6 +54,7 @@ export function applyPersistentRecentVisitIndexDelta(source) {
   return digest(source) === current ? source : transform(source, false);
 }
 export function restorePersistentRecentVisitIndexBaseline(source) {
+  source = restoreBatchedRecentVisitReaderBaseline(source);
   return source.includes('function RecentVisitCreateReader(') || source.includes('createRecentVisitReader:')
     ? transform(source, true) : source;
 }
@@ -61,7 +63,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (args.length === 3 && args[0] === '--rebuild') {
     writeFileSync(resolve(args[2]), applyPersistentRecentVisitIndexDelta(readFileSync(resolve(args[1]), 'utf8')));
   } else if (!args.length) {
-    const source = readFileSync(new URL('../vilda_vault.js', import.meta.url), 'utf8');
+    const source = restoreBatchedRecentVisitReaderBaseline(readFileSync(new URL('../vilda_vault.js', import.meta.url), 'utf8'));
     if (applyPersistentRecentVisitIndexDelta(restorePersistentRecentVisitIndexBaseline(source)) !== source) throw new Error('Persistent recent visit index: round trip differs');
     process.stdout.write('Persistent recent visit index: exact Vault revision and replay verified.\n');
   } else throw new Error('Usage: node tools/persistent-recent-visit-index-vault-delta.mjs [--rebuild BASE_FILE OUTPUT_FILE]');
