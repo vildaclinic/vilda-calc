@@ -21,7 +21,6 @@ const ZAPISZ = process.env.GH_KALKULATOR_ZAPISZ === '1';
 const ROWNOLEGLE = 4;
 
 test.use({ serviceWorkers: 'block' });
-test.describe.configure({ mode: 'serial' });
 test.setTimeout(30 * 60_000);
 
 async function przygotuj(context) {
