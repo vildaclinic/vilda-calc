@@ -1297,8 +1297,10 @@
   // P-GH-DO-KARTY, etap 2, krok 3 (2026-12-01, D8): liczby, etykiety, preparaty, preparat domyślny i kolejność
   // programów są danymi w vilda_gh_programy_dane.js (VildaGhProgramyDane, wersja 2), przeniesionymi 1:1 ze stałych
   // PROGRAMS, DEFAULT_DRUG_BY_PROGRAM i PROGRAM_ORDER. Karta buduje z nich tę samą tabelę co dawniej (te same klucze,
-  // te same liczby co do bitu); siatka kalkulatora pilnuje identycznych wyników. Bez danych (plik nie wczytał się)
-  // tabela jest pusta i karta się nie montuje — zamiast liczyć na zgadywanych wartościach.
+  // te same liczby co do bitu); siatka kalkulatora pilnuje identycznych wyników. Na index.html ten plik doładowuje się
+  // dynamicznie (także przy pierwszym kliknięciu), więc może wykonać się przed plikiem danych: tabela jest wtedy
+  // pusta, a wczytajProgramy() uzupełnia ją przy montażu karty. Bez danych karta się nie montuje — zamiast liczyć na
+  // zgadywanych wartościach.
   function programyKalkulatora(dane){
     const tabela = {};
     const kolejnosc = [];
@@ -1316,14 +1318,24 @@
     });
     return { PROGRAMS: tabela, PROGRAM_ORDER: kolejnosc, DEFAULT_DRUG_BY_PROGRAM: preparatDomyslny };
   }
-  const GH_PROGRAMY = programyKalkulatora(window.VildaGhProgramyDane);
-  const PROGRAMS = GH_PROGRAMY.PROGRAMS;
+  const PROGRAMS = {};
+  const PROGRAM_ORDER = [];
   // Map a therapeutic program to its default preparation. When the user switches
   // programs we will automatically select the appropriate preparation from this
   // mapping. These defaults reflect common clinical practice: SNP, SGA and PNN
   // use Omnitrope 10 mg, Turner syndrome (ZT) and PWS use Genotropin 12 mg and
   // IGF‑1 (mecasermin) uses Increlex 40 mg.
-  const DEFAULT_DRUG_BY_PROGRAM = GH_PROGRAMY.DEFAULT_DRUG_BY_PROGRAM;
+  const DEFAULT_DRUG_BY_PROGRAM = {};
+  function wczytajProgramy(){
+    if (PROGRAM_ORDER.length) return true;
+    const zbudowane = programyKalkulatora(window.VildaGhProgramyDane);
+    if (!zbudowane.PROGRAM_ORDER.length) return false;
+    Object.assign(PROGRAMS, zbudowane.PROGRAMS);
+    Object.assign(DEFAULT_DRUG_BY_PROGRAM, zbudowane.DEFAULT_DRUG_BY_PROGRAM);
+    PROGRAM_ORDER.push(...zbudowane.PROGRAM_ORDER);
+    return true;
+  }
+  wczytajProgramy();
 
   function fmt(n, d=3){
     if (!isFinite(n)) return '–';
@@ -1529,11 +1541,10 @@
     return card;
   }
 
-  const PROGRAM_ORDER = GH_PROGRAMY.PROGRAM_ORDER;
 
   function mountCard(){
     if (document.getElementById('ghIgfTherapyCard')) return;
-    if (!PROGRAM_ORDER.length) {
+    if (!wczytajProgramy()) {
       logGhIgfWarn('Brak danych programów GH/IGF-1 (vilda_gh_programy_dane.js) — karta leczenia nie zostanie zbudowana', null);
       return;
     }

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
+import { karta, plik, strona } from '../support/gh-karta-atrapa.mjs';
 
 // P-GH-DO-KARTY, etap 2, krok 3 — tabela programów (decyzja właściciela D8: przeniesienie 1:1 do pliku danych
 // z testem „te same wyniki”). Wartości oczekiwane niżej to DOSŁOWNIE stałe kalkulatora gh_igf_therapy.js sprzed
@@ -105,7 +106,7 @@ describe('gh_igf_therapy.js czyta tabelę programów z danych', () => {
   });
 
   it('bez danych programów karta nie montuje się i zapisuje ostrzeżenie', () => {
-    expect(karta).toContain("if (!PROGRAM_ORDER.length) {");
+    expect(karta).toContain('if (!wczytajProgramy()) {');
     expect(karta).toContain('Brak danych programów GH/IGF-1 (vilda_gh_programy_dane.js)');
   });
 
@@ -115,5 +116,28 @@ describe('gh_igf_therapy.js czyta tabelę programów z danych', () => {
     const kartaGh = html.indexOf('src="gh_igf_therapy.js?v=');
     expect(dane).toBeGreaterThan(-1);
     expect(dane).toBeLessThan(kartaGh);
+  });
+});
+
+// Na index.html kalkulator doładowuje się dynamicznie i może wykonać się PRZED plikiem danych (defer). Prawdziwa karta
+// w atrapie DOM (tests/support/gh-karta-atrapa.mjs).
+describe('kolejność ładowania: kalkulator przed plikiem danych', () => {
+  const ZRODLA_PO = ['vilda_gh_dawka_dane.js', 'vilda_gh_dawka.js', 'gh_igf_therapy.js', 'vilda_gh_programy_dane.js'].map(plik);
+
+  it('dane wczytane po kalkulatorze — przy otwarciu karty pole „Program” ma sześć programów, SNP i Omnitrope 10 mg', () => {
+    const h = karta({ masa: '33', zrodla: ZRODLA_PO });
+    expect(h.$('therProg').options.map((o) => o.value)).toEqual(KOLEJNOSC_PRZED);
+    expect(h.$('therProg').value).toBe('SNP');
+    expect(h.$('therDrug').value).toBe('Omnitrope 10 mg');
+    // Ten sam wynik co karta załadowana w kolejności strony (dane przed kalkulatorem).
+    const wzor = karta({ masa: '33' });
+    expect(h.stan()).toEqual(wzor.stan());
+    expect(h.stan().podawana).not.toBe('');
+  });
+
+  it('bez pliku danych karta nie buduje listy programów', () => {
+    const h = strona({ zrodla: ['vilda_gh_dawka_dane.js', 'vilda_gh_dawka.js', 'gh_igf_therapy.js'].map(plik) });
+    h.otworz();
+    expect(h.$('therProg').options).toEqual([]);
   });
 });

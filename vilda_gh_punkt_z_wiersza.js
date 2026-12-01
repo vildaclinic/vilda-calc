@@ -229,7 +229,9 @@
   }
   function dane() {
     var D = w.VildaGhProgramyDane;
-    return D && D.wersja === 1 ? D : null;
+    // Wersja 2 (P-GH-DO-KARTY etap 2 krok 3) tylko dopisuje pola dawkowania kalkulatora; kod, etykieta i preparaty
+    // programu — których używa panel — są te same co w wersji 1.
+    return D && (D.wersja === 1 || D.wersja === 2) ? D : null;
   }
   function gotowe() {
     var A = api();
