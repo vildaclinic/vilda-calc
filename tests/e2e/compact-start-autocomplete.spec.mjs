@@ -64,6 +64,141 @@ for (const width of [390, 1024]) {
   }
 }
 
+test('podpowiedzi czytają kartotekę na żądanie i odrzucają wynik po blokadzie sejfu', async ({ page }) => {
+  const { ids } = await createFictionalVault(page, { pro: false, waitForAccountReadyBeforeReload: true });
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'VildaVault', {
+      configurable: true,
+      set(vault) {
+        Object.defineProperty(window, 'VildaVault', { configurable: true, writable: true, value: vault });
+        const list = vault.listPatients;
+        const probe = window.__patientDirectoryProbe = { calls: 0, holdNext: false, release: null };
+        vault.listPatients = async function (...args) {
+          probe.calls++;
+          const hold = probe.holdNext;
+          probe.holdNext = false;
+          const rows = await list.apply(this, args);
+          if (hold) await new Promise(resolve => { probe.release = resolve; });
+          return rows;
+        };
+      },
+    });
+  });
+  await page.reload({ waitUntil: 'load' });
+  await readyForPatient(page);
+  const input = page.locator('#firstName'), suggestions = page.locator('.vilda-ac-dd');
+  const names = suggestions.locator('.vilda-ac-nm');
+  const calls = () => page.evaluate(() => window.__patientDirectoryProbe.calls);
+  const holdNext = () => page.evaluate(() => { window.__patientDirectoryProbe.holdNext = true; });
+  const held = () => page.waitForFunction(() => typeof window.__patientDirectoryProbe.release === 'function');
+  const release = () => page.evaluate(async () => {
+    const probe = window.__patientDirectoryProbe;
+    probe.release(); probe.release = null;
+    await new Promise(resolve => { requestAnimationFrame(() => requestAnimationFrame(resolve)); });
+  });
+  await expect(suggestions).toBeAttached();
+  await input.focus();
+  expect(await calls(), 'start i puste pole').toBe(0);
+  await holdNext();
+  await input.fill('Ant');
+  await held();
+  await input.fill('Bea');
+  expect(await calls(), 'pisanie podczas odczytu współdzieli odczyt').toBe(1);
+  await release();
+  await expect(names).toHaveText(['Fikcyjny Beata']);
+  await input.fill('Ant');
+  await expect(names).toHaveText(['Fikcyjny Antoni']);
+  expect(await calls()).toBe(1);
+
+  await input.fill('');
+  await page.evaluate(record => window.VildaVault.savePatient(record, { dedup: false }),
+    fictionalPatient({ firstName: 'Celina', sex: 'F' }));
+  expect(await calls(), 'zapis z pustym polem nie wczytuje kartoteki').toBe(1);
+  await input.fill('Cel');
+  await expect(names).toHaveText(['Fikcyjny Celina']);
+  expect(await calls()).toBe(2);
+
+  await input.fill('');
+  await page.evaluate(async patientId => {
+    const vault = window.VildaVault;
+    const profile = (await vault.getPatient(patientId)).profile;
+    const data = structuredClone(profile.data);
+    data.user.firstName = 'Zofia';
+    await vault.savePatientProfile({ patientId, expectedRevisionId: profile.revisionId, data });
+  }, ids.a);
+  await input.fill('Zof');
+  await expect(names).toHaveText(['Fikcyjny Zofia']);
+  await input.fill('Ant');
+  await expect(suggestions).toBeHidden();
+
+  for (const dismiss of ['Escape', 'Tab']) {
+    await input.fill('');
+    await page.evaluate(() => document.dispatchEvent(new CustomEvent('vilda:sync-merged')));
+    await holdNext();
+    await input.fill('Bea');
+    await held();
+    await input.press(dismiss);
+    await release();
+    expect(await suggestions.isVisible(), 'opóźniony wynik po ' + dismiss).toBe(false);
+  }
+
+  await input.fill('');
+  await page.evaluate(() => document.dispatchEvent(new CustomEvent('vilda:sync-merged')));
+  await holdNext();
+  await input.fill('Bea');
+  await held();
+  await page.evaluate(() => window.VildaVault.lock('manual'));
+  await release();
+  await expect(suggestions).toBeHidden();
+  await expect(names).toHaveCount(0);
+});
+
+test('import kilku plików w starszym sejfie unieważnia kartotekę raz, także po częściowym błędzie', async ({ page }) => {
+  const { ids } = await createFictionalVault(page, { pro: false, waitForAccountReadyBeforeReload: true });
+  const files = await page.evaluate(async ids => {
+    const vault = window.VildaVault;
+    const exports = await Promise.all(ids.map(id => vault.exportPatientEnvelope(id)));
+    // Starszy kontrakt nie ma powiadomienia po zapisie bezpośrednio przez import.
+    vault.onPatientDirectoryChanged = undefined;
+    const probe = window.__legacyImport = { reads: 0, imports: 0, signals: [] };
+    const list = vault.listPatients, importPatient = vault.importPatientFromEnvelope;
+    vault.listPatients = function (...args) { probe.reads++; return list.apply(this, args); };
+    vault.importPatientFromEnvelope = async function (...args) {
+      const result = await importPatient.apply(this, args);
+      if (++probe.imports === 2) throw new Error('test błędu po zapisie');
+      return result;
+    };
+    const channel = new BroadcastChannel('vilda-notes');
+    channel.onmessage = ({ data }) => { if (data.sender === 'patient-directory-ui') probe.signals.push(data); };
+    probe.channel = channel;
+    return exports.map(file => typeof file === 'string' ? file : JSON.stringify(file));
+  }, [ids.a, ids.b]);
+  const input = page.locator('#firstName'), names = page.locator('.vilda-ac-dd .vilda-ac-nm');
+  await input.fill('Ant');
+  await expect(names).toHaveText(['Fikcyjny Antoni']);
+  await input.press('Escape');
+  await page.evaluate(() => window.VildaAuthUI.showImportPatientsFlow());
+  const screen = page.locator('.vilda-auth-import');
+  await screen.locator('input[type="file"]').setInputFiles(files.map((file, index) => ({
+    name: `pacjent-${index}.wiw`, mimeType: 'application/json', buffer: Buffer.from(file),
+  })));
+  await screen.getByText('Zaznacz wszystkie', { exact: true }).click();
+  await screen.getByRole('button', { name: /Importuj wszystko \(2\)/ }).click();
+  await expect(screen.locator('.vilda-auth-info')).toContainText('Błędy: 1');
+  await expect.poll(() => page.evaluate(() => window.__legacyImport.signals.length)).toBe(1);
+  const state = await page.evaluate(() => ({ reads: window.__legacyImport.reads, imports: window.__legacyImport.imports,
+    signal: window.__legacyImport.signals[0], stored: JSON.parse(localStorage.getItem('vilda-note-changed-ping-v1')) }));
+  expect(state.reads).toBe(1);
+  expect(state.imports).toBe(2);
+  expect(state.stored).toEqual(state.signal);
+  expect(state.signal).toEqual({ type: 'note-changed', action: 'directory-changed', sender: 'patient-directory-ui',
+    changeId: expect.any(String), ts: expect.any(Number) });
+  await page.evaluate(() => window.VildaAuthUI.hide());
+  await input.fill('Bea');
+  await expect(names).toHaveText(['Fikcyjny Beata']);
+  expect(await page.evaluate(() => window.__legacyImport.reads)).toBe(2);
+});
+
 for (const width of [390, 1024]) {
   for (const fieldId of ['lastName', 'firstName']) {
     test(`konto podstawowe: podpowiedzi pacjentów przy ${fieldId}, ${width}px: pełne nazwy i wybór klawiaturą`, async ({ page }) => {
@@ -75,8 +210,7 @@ for (const width of [390, 1024]) {
           ? route.continue() : route.abort();
       });
       const fixture = await createFictionalVault(page, { pro: false, waitForAccountReadyBeforeReload: true });
-      // The autocomplete cache is populated at startup. Reload after creating
-      // the synthetic records, using the same persistence path as a normal visit.
+      // Restore the account with the same persisted records a returning user sees.
       await page.reload({ waitUntil: 'load' });
       await readyForPatient(page);
       const savedRecord = await page.evaluate(id => window.VildaVault.getPatient(id), fixture.ids.a);
@@ -120,12 +254,29 @@ for (const width of [390, 1024]) {
         const decision = indicator.getCurrentDecision();
         return { displayed: indicator.getState(), ready: decision.ready, actual: decision.state };
       })).toEqual({ displayed: 'new_patient', ready: true, actual: 'new_patient' });
+      await page.evaluate(() => {
+        const vault = window.VildaVault;
+        const get = vault.getPatient, list = vault.listPatients;
+        const reads = { patientIds: [], directory: 0 };
+        vault.getPatient = function (id, ...args) { reads.patientIds.push(id); return get.call(this, id, ...args); };
+        vault.listPatients = function (...args) { reads.directory++; return list.apply(this, args); };
+        window.__finishSuggestionSelection = () => {
+          vault.getPatient = get; vault.listPatients = list;
+          return reads;
+        };
+      });
       await input.press('Enter');
       await expect(suggestions).toBeHidden();
       // The query and measurement belong to the new draft. Confirm the real
       // unsaved-data guard instead of bypassing it through the loading API.
       const guard = page.getByRole('dialog', { name: 'Zapisać wpisane dane przed wczytaniem?' });
       await expect(guard).toBeVisible();
+      const selection = await page.evaluate(() => {
+        const result = window.__finishSuggestionSelection();
+        delete window.__finishSuggestionSelection;
+        return result;
+      });
+      expect(selection).toEqual({ patientIds: [fixture.ids.a], directory: 0 });
       await guard.getByRole('button', { name: 'Odrzuć dane i wczytaj', exact: true }).click();
       await expect(guard).toHaveCount(0);
       const loadChoice = page.locator('#vildaLoadChoiceModal');

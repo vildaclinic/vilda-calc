@@ -220,12 +220,70 @@ describe('Podpowiedź pacjenta przy zablokowanym polu tożsamości (P-TOZSAMOSC-
     expect(src).toContain('if(Bz0(t)){Ua();return}var a=vs(t);if(!a){Ua();return}');
   });
 
+  it('migracja starego sejfu odświeża podpowiedzi po zmianie lub częściowym błędzie, a nowy sejf sam zgłasza zapis', async () => {
+    const stored = new Map(), sent = [];
+    const win = { localStorage: { setItem: (key, value) => stored.set(key, value) } };
+    let cleared = 0;
+    const { migrate, watch } = new Function('i', 'kn', 'clearPatientSuggestions',
+      `let patientSuggestionVault = null; ${wytnij('watchPatientSuggestionVault')}
+       ${wytnij('notifyLegacyPatientDirectoryChange')} async ${wytnij('migratePatientNamesForUI')}
+       return { migrate: migratePatientNamesForUI, watch: watchPatientSuggestionVault };`)(
+      win, { postMessage: signal => sent.push(signal) }, () => { cleared++; },
+    );
+    const oldVault = { migratePatientNamesSplit: async () => ({ migrated: 0 }) };
+    await migrate(oldVault);
+    expect(cleared).toBe(0);
+    expect(sent).toEqual([]);
+    expect(stored.get('vilda-names-split-migrated-v1')).toBe('1');
+
+    for (const migration of [async () => ({ migrated: 2 }), async () => { throw new Error('partial write'); }]) {
+      oldVault.migratePatientNamesSplit = migration;
+      await migrate(oldVault);
+      expect(sent).toHaveLength(cleared);
+      const signal = sent.at(-1);
+      expect(signal).toEqual({ type: 'note-changed', action: 'directory-changed', sender: expect.any(String),
+        changeId: expect.any(String), ts: expect.any(Number) });
+      expect(JSON.parse(stored.get('vilda-note-changed-ping-v1'))).toEqual(signal);
+    }
+    expect(cleared).toBe(2);
+    expect(sent[0].changeId).not.toBe(sent[1].changeId);
+
+    let nativeChange;
+    const nativeVault = { migratePatientNamesSplit: async () => ({ migrated: 2 }),
+      onPatientDirectoryChanged: callback => { nativeChange = callback; } };
+    watch(nativeVault);
+    const beforeMigration = cleared;
+    await migrate(nativeVault);
+    expect(cleared).toBe(beforeMigration);
+    expect(sent).toHaveLength(2);
+    nativeChange();
+    expect(cleared).toBe(beforeMigration + 1);
+  });
+
   it('lista otwarta tuż przed blokadą znika: wczytanie, zapis i zmiana blokady chowają ją; klawiatura na zablokowanym polu nie wybiera', () => {
     // Przegląd adwersaryjny (2026-09-15): bramka w Pi() działa tylko przy OTWIERANIU listy — lista
     // otwarta w oknie przed blokadą zostawała na ekranie i reagowała na Enter. Stąd trzy zamknięcia.
-    expect(src).toContain('i.document.addEventListener("vilda:patient-loaded",function(){Qe=null,Ua()})');
-    expect(src).toContain('i.document.addEventListener("vilda:patient-saved",function(){Qe=null,Ua()})');
-    expect(src).toContain('i.document.addEventListener("vilda:tozsamosc-zmiana",function(n){n&&n.detail&&n.detail.zablokowane&&Ua()})');
+    const document = new EventTarget(), win = new EventTarget(), field = new EventTarget(), channel = new EventTarget();
+    win.document = document;
+    document.getElementById = () => field;
+    field.setAttribute = () => {};
+    const calls = [];
+    new Function('i', 'vo', 'kn', 'showPatientSuggestions', 'Ua', 'clearPatientSuggestions',
+      `var yo = false; function gs() {} function xs() {} ${wytnij('Ii')} Ii();`)(
+      win, ['firstName'], channel, () => {}, () => calls.push('close'), () => calls.push('invalidate'),
+    );
+    for (const type of ['vilda:patient-loaded', 'vilda:patient-saved', 'vilda:patient-profile-changed', 'vilda:sync-merged']) {
+      document.dispatchEvent(new Event(type));
+      expect(calls.splice(0)).toEqual(['invalidate']);
+    }
+    channel.dispatchEvent(new MessageEvent('message', { data: { type: 'note-changed', action: 'recount' } }));
+    expect(calls).toEqual([]);
+    channel.dispatchEvent(new MessageEvent('message', { data: { type: 'note-changed', action: 'added' } }));
+    expect(calls.splice(0)).toEqual(['invalidate']);
+    document.dispatchEvent(new CustomEvent('vilda:tozsamosc-zmiana', { detail: { zablokowane: false } }));
+    expect(calls).toEqual([]);
+    document.dispatchEvent(new CustomEvent('vilda:tozsamosc-zmiana', { detail: { zablokowane: true } }));
+    expect(calls).toEqual(['invalidate']);
     expect(src).toContain('function bs(t){if(t&&Bz0(t.target)){Ua();return}');
   });
 });
