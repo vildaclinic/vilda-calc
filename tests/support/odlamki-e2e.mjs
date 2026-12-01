@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { PLIKI as PLIKI_KALKULATORA_GH } from './gh-kalkulator-siatka.mjs';
 
 // E2E-ODŁAMKI (zlecenie właściciela 2026-10-08: „lepszy podział testów między odłamki”).
 //
@@ -68,10 +69,31 @@ export function zmienionePlikiE2E(baza, katalogRepozytorium = korzen) {
     .map((plik) => plik.slice(katalog.length));
 }
 
-/** Stałe scenariusze i pliki testowe dodane lub zmienione względem bazy PR-a. */
+// P-GH-DO-KARTY, etap 2 (decyzja właściciela 2026-12-01): siatka kalkulatora GH idzie w PR-ze, który zmienia kalkulator
+// albo jego otoczenie — pliki ładowane przez stronę testową siatki (lista z tests/support/gh-kalkulator-siatka.mjs),
+// docpro.html (skąd biorą się znaczniki <script>), wzorzec i pomocnik siatki. Inne PR-y jej nie uruchamiają.
+export const SIATKA_KALKULATORA_GH = Object.freeze({
+  plik: 'gh-kalkulator-siatka.spec.mjs',
+  zrodla: Object.freeze([...PLIKI_KALKULATORA_GH, 'docpro.html', 'tests/support/gh-kalkulator-siatka.mjs',
+    'tests/fixtures/gh-kalkulator-wzorzec.json']),
+});
+
+/** Pliki spec wybierane przez zmianę kodu, który sprawdzają (dziś: siatka kalkulatora GH). */
+export function zaleznePlikiE2E(baza, katalogRepozytorium = korzen) {
+  const git = (args) => execFileSync('git', args, {
+    cwd: katalogRepozytorium, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']
+  });
+  const commit = git(['rev-parse', '--verify', '--end-of-options', `${baza}^{commit}`]).trim();
+  const zmienione = git(['diff', '--name-only', '--no-renames', '-z', commit, 'HEAD']).split('\0').filter(Boolean);
+  return zmienione.some((plik) => SIATKA_KALKULATORA_GH.zrodla.includes(plik)) ? [SIATKA_KALKULATORA_GH.plik] : [];
+}
+
+/** Stałe scenariusze, pliki testowe dodane lub zmienione względem bazy PR-a i testy zmienionego kodu. */
 export function wybierzPlikiPR(pliki, baza, katalogRepozytorium = korzen) {
-  const wybrane = new Set([...PODSTAWOWE_E2E, ...zmienionePlikiE2E(baza, katalogRepozytorium)]);
   const widziane = new Set(pliki.map((p) => p.plik));
+  // Testy zmienionego kodu tylko w zestawie, który je ma (WebKit Gabinetu ma osobny katalog testów).
+  const zalezne = zaleznePlikiE2E(baza, katalogRepozytorium).filter((plik) => widziane.has(plik));
+  const wybrane = new Set([...PODSTAWOWE_E2E, ...zmienionePlikiE2E(baza, katalogRepozytorium), ...zalezne]);
   const brak = [...wybrane].filter((plik) => !widziane.has(plik));
   if (brak.length) throw new Error(`Playwright nie widzi wybranych plików E2E: ${brak.join(', ')}`);
   return pliki.filter((p) => wybrane.has(p.plik));
