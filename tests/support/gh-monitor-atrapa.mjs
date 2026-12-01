@@ -94,7 +94,7 @@ const kopiuj = (v) => {
 };
 
 // Pola wizyty i karty GH na docpro (typy i zakresy jak w docpro.html, programy i preparaty jak w
-// gh_igf_therapy.js: lista gt i obiekt U). Atrybutów on* nie ma: należą do app.js i karty.
+// gh_igf_therapy.js: lista PROGRAM_ORDER i obiekt PROGRAMS). Atrybutów on* nie ma: należą do app.js i karty.
 const PROGRAMY = [
   ['SNP', 'SNP (Somatotropinowa niedoczynność przysadki)'],
   ['ZT', 'Zespół Turnera'],
