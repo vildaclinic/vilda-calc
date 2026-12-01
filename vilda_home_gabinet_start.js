@@ -9,16 +9,32 @@
   let active = null;
   let recentSession = null;
 
+  function clearRecentSession() {
+    if (!recentSession) return;
+    recentSession.directory = recentSession.preview = null;
+    recentSession.dates.clear();
+    recentSession = null;
+  }
+
   function sessionRecents(vault, session) {
     if (recentSession?.vault === vault) {
       try { vault.assertSyncOperationSession(recentSession.session); return recentSession; } catch (_) {}
     }
-    recentSession = {vault, session, day:'', dates:new Map(), preview:null};
+    clearRecentSession();
+    recentSession = {vault, session, day:'', dates:new Map(), preview:null, directory:null, revision:0, ranked:false, seenChanges:new Set()};
     return recentSession;
+  }
+
+  function invalidateDirectory() {
+    // Replace the snapshot; reads that are still in flight cannot publish after requestRefresh.
+    recentSession.directory = null;
+    recentSession.revision++;
+    recentSession.ranked = false;
   }
 
   function invalidateRecents(patientId, removed = false) {
     if (!recentSession) return;
+    invalidateDirectory();
     if (patientId) recentSession.dates.delete(patientId);
     else recentSession.dates.clear();
     if (removed) {
@@ -27,21 +43,103 @@
     }
     active?.requestRefresh();
   }
-  doc.addEventListener('vilda:sync-merged', () => invalidateRecents());
+  function noteChanged() {
+    if (!recentSession) return;
+    // A profile revision is stored as a patient note. It can change the name
+    // used by search and as a tie-breaker, without changing any visit date.
+    invalidateDirectory();
+    active?.requestRefresh();
+  }
+  function merged() { invalidateRecents(); }
+  doc.addEventListener('vilda:sync-merged', merged);
+  doc.addEventListener('vilda:patient-profile-changed', noteChanged);
   doc.addEventListener('vildaProAccessChanged', () => {
     if (w.VildaProAccess?.hasAccess()) return;
-    recentSession = null;
+    clearRecentSession();
     active?.destroy();
   });
+  function seenChange(signal) {
+    if (!signal?.changeId) return false;
+    const seen = recentSession.seenChanges;
+    if (seen.has(signal.changeId)) return true;
+    seen.add(signal.changeId);
+    // Hook, BroadcastChannel and storage may deliver the same mutation.
+    if (seen.size > 64) seen.delete(seen.values().next().value);
+    return false;
+  }
+  function changedElsewhere(signal) {
+    if (!recentSession || seenChange(signal)) return;
+    if (signal?.type === 'note-changed') {
+      if (signal.action === 'recount') { active?.requestReminderRefresh(); return; }
+      if (['save','delete'].includes(signal.action)) { noteChanged(); return; }
+    }
+    invalidateRecents(undefined, signal?.action === 'patient-deleted');
+  }
   w.addEventListener('storage', event => {
     if (!recentSession || event.key !== 'vilda-note-changed-ping-v1') return;
     let signal;
     try { signal = JSON.parse(event.newValue); } catch (_) {}
-    if (signal?.type === 'note-changed') {
-      if (signal.action === 'recount') { active?.requestReminderRefresh(); return; }
-      if (['save','delete'].includes(signal.action)) { active?.requestRefresh(); return; }
+    changedElsewhere(signal);
+  });
+  // Sync may run in the shell. The vault also broadcasts anonymous changes
+  // between same-origin documents when localStorage delivery is unavailable.
+  const shellDocument = w.frameElement?.classList.contains('app-pane') ? w.parent.document : null;
+  const hostWindow = shellDocument ? w.parent : w;
+  let changes, leftWindow = false;
+
+  function oldVault(win) {
+    try { return win?.VildaVault && typeof win.VildaVault.onPatientDirectoryChanged !== 'function'; }
+    catch (_) { return true; }
+  }
+  function canReuseDirectory(vault) {
+    if (!changes || !vault.onPatientDirectoryChanged || !vault.onPatientSaved ||
+        !vault.onPatientDeleted || !vault.onPatientNoteChanged) return false;
+    if (!shellDocument) return true;
+    return !oldVault(hostWindow) && !Array.from(shellDocument.querySelectorAll('iframe.app-pane'))
+      .some(pane => oldVault(pane.contentWindow));
+  }
+  function paneLoaded(event) {
+    if (event.target.matches?.('iframe.app-pane') && oldVault(event.target.contentWindow)) merged();
+  }
+  function leftDocument() {
+    // Moving focus between controls and frames in this tab keeps document focus.
+    w.setTimeout(() => { if (!(shellDocument || doc).hasFocus()) leftWindow = true; },0);
+  }
+  function returned() {
+    if (!leftWindow) return;
+    leftWindow = false;
+    // A different browser tab/window may still run an older cached application.
+    invalidateRecents(undefined,true);
+  }
+  doc.addEventListener('visibilitychange', () => { if (doc.hidden) leftWindow = true; else returned(); });
+  function watchDocuments() {
+    shellDocument?.addEventListener('vilda:sync-merged', merged);
+    shellDocument?.addEventListener('vilda:patient-profile-changed', noteChanged);
+    shellDocument?.addEventListener('load', paneLoaded, true);
+    hostWindow.addEventListener('blur', leftDocument);
+    hostWindow.addEventListener('focus', returned);
+    if (!changes && typeof w.BroadcastChannel === 'function') {
+      try {
+        changes = new w.BroadcastChannel('vilda-notes');
+        changes.onmessage = event => changedElsewhere(event.data);
+      } catch (_) {}
     }
-    invalidateRecents(undefined, signal?.action === 'patient-deleted');
+  }
+  watchDocuments();
+  w.addEventListener('pagehide', () => {
+    shellDocument?.removeEventListener('vilda:sync-merged', merged);
+    shellDocument?.removeEventListener('vilda:patient-profile-changed', noteChanged);
+    shellDocument?.removeEventListener('load', paneLoaded, true);
+    hostWindow.removeEventListener('blur', leftDocument);
+    hostWindow.removeEventListener('focus', returned);
+    changes?.close(); changes = null;
+  });
+  w.addEventListener('pageshow', event => {
+    if (!event.persisted) return;
+    watchDocuments();
+    leftWindow = false;
+    // A frozen document can miss mutations, including a deletion or a merge.
+    invalidateRecents(undefined,true);
   });
 
   function element(tag, className, text) {
@@ -78,7 +176,7 @@
     const name = header.name || [header.lastName, header.firstName].filter(Boolean).join(' ') || 'Pacjent bez nazwiska';
     const dob = header.dobISO || '';
     const visitName = header.visitHeaderName || '';
-    return {id: record.patientId, name, visitName, dob, directoryEntry:record, saved:record.lastSavedAtISO, count:record.snapshotCount, query: normalized([name, header.firstName, header.lastName, visitName, dob, dateLabel(dob)].filter(Boolean).join(' '))};
+    return {id: record.patientId, name, visitName, dob, saved:record.lastSavedAtISO, count:record.snapshotCount, query: normalized([name, header.firstName, header.lastName, visitName, dob, dateLabel(dob)].filter(Boolean).join(' '))};
   }
 
   function initials(name) {
@@ -360,7 +458,7 @@
     const feedback = get('.vgs-feedback'), schedule = get('.vgs-schedule-body');
     const recent = get('.vgs-recent'), recentList = recent.querySelector('ul');
     const recentCache = sessionRecents(vault,session);
-    let displayedRecents, directoryReady;
+    let displayedRecents, directoryReady, directoryRevision;
     const events = new AbortController(), listen = {signal:events.signal};
     const pane = w.frameElement?.matches('iframe.app-pane') ? w.frameElement : null;
     let sequence = 0, busy = false, destroyed = false, patients = new Map(), reader = null, midnight;
@@ -384,8 +482,14 @@
       closeSearch();
       busy = true;
       try {
-        if (!patients.has(record.id)) await directoryReady;
-        if (request === sequence && current() && view === 'office' && patients.has(record.id)) await options.onSelect(record.id,mode,context);
+        if (directoryRevision !== recentCache.revision || !patients.has(record.id)) {
+          // A mutation may have arrived between painting the button and clicking it.
+          if (reading && refreshPending === 'office') await refreshTask;
+          if (refreshPending === 'office') runRefresh();
+          await directoryReady;
+        }
+        if (request === sequence && current() && view === 'office' &&
+            directoryRevision === recentCache.revision && patients.has(record.id)) await options.onSelect(record.id,mode,context);
       }
       catch (_) { if (current()) feedback.textContent = 'Nie udało się otworzyć pacjenta. Spróbuj ponownie.'; }
       finally { busy = false; }
@@ -455,9 +559,13 @@
       recent.setAttribute('aria-busy','false');
       recentList.replaceChildren(recentMessage(retryMessage(message)));
     }
-    async function recentVisits(valid) {
+    async function recentVisits(valid, directoryEntries) {
       recent.hidden = !get('.vgs-working').hidden;
       if (recent.hidden) return;
+      if (recentCache.ranked && recentCache.directory === patients) {
+        renderRecents(recentCache.preview);
+        return;
+      }
       const model = w.VildaHomeVisitComparisonModel;
       const readVisit = typeof vault.getRecentVisit === 'function';
       const readDate = typeof vault.getRecentVisitDay === 'function';
@@ -468,7 +576,7 @@
       const records = [...patients.values()].filter(person => person.count !== 0);
       const dated = [], cutoff = day;
       async function latestVisit(person) {
-        const directoryEntry = person.directoryEntry;
+        const directoryEntry = directoryEntries?.get(person.id);
         const options = {directoryEntry,isCurrent:valid};
         if (readVisit) return vault.getRecentVisit(person.id,cutoff,options);
         if (readDate) {
@@ -510,6 +618,7 @@
       const rows = dated.slice(0,visibleRecentPatients), previous = recentCache.preview;
       if (previous?.length !== rows.length || rows.some((row,i) =>
         row.id !== previous[i].id || row.date !== previous[i].date || row.name !== previous[i].name)) recentCache.preview = rows;
+      recentCache.ranked = recentCache.directory === patients;
       renderRecents(recentCache.preview);
     }
     function identity(record, full) {
@@ -637,7 +746,7 @@
       const now = new Date(), nextDay = new Date(now.getFullYear(),now.getMonth(),now.getDate()+1);
       day = civilDay(now);
       if (recentCache.day !== day) {
-        recentCache.day = day; recentCache.dates.clear();
+        recentCache.day = day; recentCache.dates.clear(); invalidateDirectory();
         if (recentCache.preview?.some(row => row.date > day)) {
           recentCache.preview = recentCache.preview.filter(row => row.date <= day);
         }
@@ -676,14 +785,35 @@
           if (valid()) renderRelated('reminders',result);
           return;
         }
-        const directory = (async () => vault.listPatients({strict:true,isCurrent:valid}))();
         const appointments = calendar.then(source => source && source.listPatientNotesInRange(dateForRead,until));
         const plans = Promise.resolve().then(() => valid() && !w.VildaRemindersPrivacy?.isHidden() ?
           vault.listCarePlans({strict:true,isCurrent:valid}) : []);
-        directoryReady = Promise.allSettled([directory]).then(([result]) => {
-          if (!valid()) return;
-          directoryError = result.status !== 'fulfilled';
-          patients = new Map((directoryError ? [] : result.value).map(patientRow).sort((a,b)=>a.name.localeCompare(b.name,'pl')).map(record=>[record.id,record]));
+        let directoryEntries;
+        directoryReady = (async () => {
+          if (!canReuseDirectory(vault)) {
+            invalidateDirectory();
+            recentCache.dates.clear();
+          }
+          if (recentCache.directory) {
+            patients = recentCache.directory;
+            directoryError = false;
+          } else {
+            try {
+              const rows = await vault.listPatients({strict:true,isCurrent:valid});
+              if (!valid()) return;
+              // Vault verification proofs and raw extended headers belong to this
+              // read. Only fields used to render/search the office survive a remount.
+              directoryEntries = new Map(rows.map(row => [row.patientId,row]));
+              patients = new Map(rows.map(patientRow).sort((a,b)=>a.name.localeCompare(b.name,'pl')).map(record=>[record.id,record]));
+              directoryError = false;
+              if (canReuseDirectory(vault) && rows.every(row => row.lastSavedAtISO)) recentCache.directory = patients;
+            } catch (_) {
+              if (!valid()) return;
+              directoryError = true;
+              patients = new Map();
+            }
+          }
+          directoryRevision = recentCache.revision;
           if (!directoryError && recentCache.preview?.length) {
             const available = recentCache.preview.filter(row => patients.has(row.id) && patients.get(row.id).count !== 0);
             if (available.length !== recentCache.preview.length) {
@@ -694,8 +824,8 @@
           workingVisit();
           feedback.replaceChildren();
           if (!results.hidden) search();
-        });
-        const recentRead = directoryReady.then(() => { if (valid()) return recentVisits(valid); });
+        })();
+        const recentRead = directoryReady.then(() => { if (valid()) return recentVisits(valid,directoryEntries); });
         const scheduleRead = Promise.allSettled([directoryReady,appointments]).then(([,result]) => {
           if (!valid()) return;
           if (result.status === 'fulfilled') renderSchedule(result.value);
@@ -748,7 +878,7 @@
       }
       if (!current()) { destroy(); return; }
       cancelRefresh(); updateDate();
-      patients.clear(); recentList.replaceChildren(); recent.hidden = true; displayedRecents = undefined;
+      patients = new Map(); recentList.replaceChildren(); recent.hidden = true; displayedRecents = undefined;
       results.replaceChildren(); get('.vgs-working').replaceChildren(); get('.vgs-working').hidden = true;
       schedule.replaceChildren(); feedback.replaceChildren(); query.value = '';
       for (const key of Object.keys(sections)) { get('.vgs-' + key + ' .vgs-related-body').replaceChildren(); showCount(key,null); }
@@ -787,7 +917,7 @@
       if (destroyed) return;
       destroyed = true; cancelRefresh(); events.abort(); clearTimeout(midnight); visibilityObserver.disconnect();
       unsubscribePrivacy?.();
-      patients.clear(); if (dialog.open) dialog.close();
+      patients = new Map(); if (dialog.open) dialog.close();
       // Keep the stylesheet attached across views and discard the session DOM.
       launcher.remove(); page.remove(); dialog.remove();
       if (active?.scope === scope) active = null;
@@ -857,7 +987,12 @@
     get('[data-entry="rapid"]').onclick = () => openEntry(options.onRapid);
     get('[data-entry="quick"]').onclick = openQuick;
     const showQuick = bindQuick(dialog,current);
-    active = {scope,vault,destroy,refresh,requestRefresh,requestReminderRefresh,showView,showRecentPreview() {
+    active = {scope,vault,destroy,refresh() {
+      if (!current()) { destroy(); return; }
+      invalidateDirectory();
+      recentCache.dates.clear();
+      return refresh();
+    },requestRefresh,requestReminderRefresh,showView,showRecentPreview() {
       if (officeVisible() && current() && !recent.hidden) renderRecents(recentCache.preview);
     },focusSearch() {
       if (view === 'office' && current()) query.focus({preventScroll:true});
@@ -865,17 +1000,26 @@
     if (!watched.has(vault)) {
       watched.add(vault);
       vault.onLock(() => {
-        if (recentSession?.vault === vault) recentSession = null;
+        if (recentSession?.vault === vault) clearRecentSession();
         if (active?.vault === vault) active.destroy();
       });
+      vault.onPatientDirectoryChanged?.(signal => {
+        if (recentSession?.vault === vault && !seenChange(signal)) merged();
+      });
       for (const key of ['onPatientSaved','onPatientDeleted']) {
-        vault[key]?.(event => {
-          if (recentSession?.vault === vault) invalidateRecents(event?.patientId, key === 'onPatientDeleted');
+        vault[key]?.((event,signal) => {
+          if (recentSession?.vault !== vault || seenChange(signal)) return;
+          invalidateRecents(event?.patientId, key === 'onPatientDeleted');
         });
       }
-      vault.onPatientNoteChanged?.(() => {
-        if (recentSession?.vault !== vault) return;
-        active?.requestRefresh();
+      vault.onPatientNoteChanged?.((event,signal) => {
+        if (recentSession?.vault !== vault || seenChange(signal)) return;
+        if (event?.action === 'recount') { active?.requestReminderRefresh(); return; }
+        if (!['save','delete'].includes(event?.action)) { invalidateRecents(); return; }
+        // The vault's effective directory uses only prf- note IDs for profile
+        // revisions. Other identified local notes affect the office panels.
+        if (typeof event.id === 'string' && event.id && !event.id.startsWith('prf-')) active?.requestRefresh();
+        else noteChanged();
       });
     }
     showView(view);

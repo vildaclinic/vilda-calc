@@ -573,6 +573,46 @@ test('Gabinet A keeps its navigation fixed and opens the chosen patient record',
 test.describe('ostatnio przyjęci w Gabinecie', () => {
   test.use({ hasTouch: true });
 
+  test('import zaszyfrowanej karty przywraca pacjenta na liście po ponownym wejściu do Gabinetu', async ({ page }) => {
+    const frame = await createFictionalAccount(page,{shell:true,waitForAccountReadyBeforeReload:true});
+    const start = frame.locator('#vhomeGabinetStart');
+    const rows = start.locator('button.vgs-recent-row span');
+    const envelope = await frame.evaluateHandle(async () => {
+      const vault = window.VildaVault;
+      async function save(firstName,day) {
+        const patientId = crypto.randomUUID();
+        await vault.savePatient({name:'Fikcyjna ' + firstName,
+          user:{firstName,lastName:'Fikcyjna',measuredAtISO:day},
+          visit:window.VildaVisitContext.create({patientId,clinicalDateISO:day}),
+        },{patientId,dedup:false});
+        return patientId;
+      }
+      await save('Anna','2025-03-10');
+      const id = await save('Dorota','2025-04-04');
+      const file = await vault.exportPatientEnvelope(id);
+      await vault.removePatient(id);
+      return file;
+    });
+    await start.locator('[data-entry="office"]').click();
+    await expect(rows).toHaveText(['Fikcyjna Anna']);
+    await frame.locator('#gbEntryHeader').getByRole('button',{name:'Start'}).click();
+    await expect(start.locator('[data-entry="office"]')).toBeVisible();
+    try {
+      const result = await frame.evaluate(async file => {
+        const vault = window.VildaVault, changes = [];
+        vault.onPatientDirectoryChanged(signal => changes.push(signal.action));
+        const imported = await vault.importPatientFromEnvelope(file);
+        return {addedSnapshots:imported.addedSnapshots,changes};
+      },envelope);
+      expect(result.addedSnapshots).toBe(1);
+      expect(result.changes).toContain('directory-changed');
+    } finally { await envelope.dispose(); }
+    await start.locator('[data-entry="office"]').click();
+    await expect(rows).toHaveText(['Fikcyjna Dorota','Fikcyjna Anna']);
+    await start.getByRole('searchbox').fill('Dorota');
+    await expect(start.locator('.vgs-found-row .vgs-name')).toHaveText('Fikcyjna Dorota');
+  });
+
   test('trzy kartoteki zachowują kolejność wizyt, miejsce i fokus po przesunięciu i powrocie', async ({ page, context }) => {
     const empty = await createFictionalAccount(page, { shell: true, waitForAccountReadyBeforeReload: true });
     const emptyStart = empty.locator('#vhomeGabinetStart');
@@ -678,20 +718,17 @@ test.describe('ostatnio przyjęci w Gabinecie', () => {
       const vault = window.VildaVault, original = vault.listPatients;
       const pending = new Promise(resolve => { window.finishOfficeDirectory = resolve; });
       vault.listPatients = async function (...args) {
-        if (args[0]?.strict && typeof args[0].isCurrent === 'function') {
-          window.officeDirectoryReading = true;
-          await pending;
-        }
+        if (args[0]?.strict && typeof args[0].isCurrent === 'function') await pending;
         return original.apply(this, args);
       };
       return window.officeVisitReads.slice();
     });
     await header.locator('[data-start]').click();
-    await frame.waitForFunction(() => window.officeDirectoryReading);
-    await expect(rows.locator('span')).toHaveText(names);
-    expect(await boxes()).toEqual(phoneBoxes);
-    // Widoczne kafelki wróciły już podczas rzeczywistego odczytu katalogu.
-    await frame.evaluate(() => window.finishOfficeDirectory());
+    try {
+      // Powrót pokazuje zapamiętane kafelki także wtedy, gdy kartoteka wymaga weryfikacji.
+      await expect(rows.locator('span')).toHaveText(names);
+      expect(await boxes()).toEqual(phoneBoxes);
+    } finally { await frame.evaluate(() => window.finishOfficeDirectory()); }
     await start.getByRole('button', {name:'Lista pacjentów', exact:true}).click();
     await expect(start.locator('#vgs-results .vgs-found-row')).toHaveCount(4);
     expect(await frame.evaluate(() => window.officeVisitReads)).toEqual(reads);

@@ -64,7 +64,7 @@
 //        (0 wierszy, 0 baz vilda_sync_*, kluczy i blokad); przełączenie na konto B w trakcie dopisania haka — bez wierszy
 //        u A i u B. Operacje kolejki i kwarantanny sprawdzają sesję tak jak zapis karty (P-SESJA-ZAPISU): zmiana sesji
 //        w trakcie kończy operację bez zapisu.
-//   HK16 bez nowego publicznego hooka: hooki VildaVault (on…) jak na bazie, bez onPatientTombstoneRejected, _eventLog —
+//   HK16 publiczne hooki VildaVault, w tym onPatientDirectoryChanged dla Gabinetu, bez onPatientTombstoneRejected; _eventLog —
 //        39 kluczy (od E2-PR4c z markSyncCaughtUp; do E2-PR4c 38); w scaleniu z ratunkiem ładunki 8 hooków (onPatientNoteChanged: { id, patientId, action: 'merge' })
 //        jak na sejfie bez wstawek.
 //
@@ -1187,12 +1187,12 @@ describe('HK14–HK16: krok importu, tryby i sesja, hooki', () => {
     expect({ A: klucze(o, 'A'), B: klucze(o, 'B') }, 'wiersze A i B').toEqual(wiersze);
   }, CZAS);
 
-  it('HK16: bez nowego publicznego hooka — hooki VildaVault (on…) jak na bazie, bez onPatientTombstoneRejected; _eventLog — 39 kluczy (E2-PR4c: markSyncCaughtUp)', async () => {
+  it('HK16: publiczne hooki VildaVault z onPatientDirectoryChanged, bez onPatientTombstoneRejected; _eventLog ma 39 kluczy (E2-PR4c: markSyncCaughtUp)', async () => {
     const o = await okno({ bramka: false });
     const v = o.win.VildaVault;
     expect(Object.keys(v).filter((k) => /^on[A-Z]/.test(k)).sort(), 'hooki VildaVault').toEqual([
       'onAccountRemovedElsewhere', 'onCarePlanTemplateChanged', 'onCredentialChanged', 'onLock', 'onNoteChanged', 'onPasskeyChanged',
-      'onPatientDeleted', 'onPatientListChanged', 'onPatientNoteChanged', 'onPatientSaved', 'onPreferenceChanged', 'onRemoveUserWaiting', 'onUnlock',
+      'onPatientDeleted', 'onPatientDirectoryChanged', 'onPatientListChanged', 'onPatientNoteChanged', 'onPatientSaved', 'onPreferenceChanged', 'onRemoveUserWaiting', 'onUnlock',
     ]);
     expect('onPatientTombstoneRejected' in v, 'onPatientTombstoneRejected').toBe(false);
     expect(Object.keys(v._eventLog), '_eventLog: 39 kluczy').toHaveLength(39);
@@ -1211,11 +1211,14 @@ describe('HK14–HK16: krok importu, tryby i sesja, hooki', () => {
       const hooki = [];
       const surowe = [];
       for (const hk of HOOKI) o.v[hk]((d) => { hooki.push([hk, maska(d)]); surowe.push([hk, d]); });
+      const zmianaKatalogu = vi.fn();
+      o.v.onPatientDirectoryChanged(zmianaKatalogu);
       const s0 = ostatni(o);
       tik(MIN);
       await o.v.mergeSyncPayload(s.ladunek);
       tik();
       await o.gotowe();
+      expect(zmianaKatalogu, wariant).not.toHaveBeenCalled();
       w[wariant] = { s, hooki, surowe, wiersze: wierszeOd(o, s0).map((x) => x.kind) };
     }
     const [a, b] = [w.sejf, w['bez wstawek']];

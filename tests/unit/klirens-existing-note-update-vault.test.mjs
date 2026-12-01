@@ -1,3 +1,4 @@
+import { applyPatientDirectoryChangeDelta } from '../../tools/patient-directory-change-vault-delta.mjs';
 import { applyDirectoryVisitHistoryDelta, applyVisitHeaderNameDelta } from '../../tools/visit-header-name-delta.mjs';
 import { applyRecentVisitDateIndexDelta } from '../../tools/recent-visit-date-index-vault-delta.mjs';
 import { restoreVisitTrashBaseline } from '../../tools/visit-trash-vault-delta.mjs';
@@ -317,7 +318,7 @@ describe('Klirens — conditional update of one existing canonical note', () => 
     expect(applyPatientTreatmentDelta(patchVaultExistingNote(artifact))).toBe(treatmentImage);
     const hydrated = applyTreatmentSyncHydrationDelta(applyDiagnosisMutationDelta(beforeDiagnosis));
     const directory = applyDirectoryVisitHistoryDelta(applyVisitHeaderNameDelta(hydrated));
-    expect(applyRecentVisitDateIndexDelta(directory)).toBe(deployed);
+    expect(applyPatientDirectoryChangeDelta(applyRecentVisitDateIndexDelta(directory))).toBe(deployed);
     expect(() => patchVaultExistingNote('unrelated artifact')).toThrow(/Expected one vault anchor/);
   });
 });

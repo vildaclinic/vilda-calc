@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
 // P-BLOKADA-IMPORT (zlecenie właściciela 2026-10-07: przegląd „co dalej po #518”, punkt 4, część 2: A3, A5, A6, A9).
@@ -103,14 +103,14 @@ function zPulapkami(adapter) {
   return { owiniety, pulapka };
 }
 
-function okno(locks) {
+function okno(locks, dodatkowe = {}) {
   const win = {
     crypto: globalThis.crypto, TextEncoder, TextDecoder, btoa: globalThis.btoa, atob: globalThis.atob,
     localStorage: magazyn(), sessionStorage: magazyn(),
     setTimeout: setTimeout.bind(globalThis), clearTimeout: clearTimeout.bind(globalThis),
     addEventListener() {}, removeEventListener() {},
     document: { addEventListener() {}, removeEventListener() {}, hidden: false },
-    AbortController,
+    AbortController, ...dodatkowe,
   };
   if (locks) win.navigator = { locks };
   win.window = win; win.self = win; win.top = win;
@@ -123,11 +123,11 @@ function okno(locks) {
 let licznik = 0;
 /* Urządzenie: karta A i karta B. Tryb „dwie karty”: dwa okna na wspólnym magazynie i wspólnych Web Locks.
    Tryb „kolejka strony”: jedno okno bez Web Locks (B to ta sama karta co A). Pułapki stawiamy w magazynie karty A. */
-async function urzadzenie(dwieKarty) {
+async function urzadzenie(dwieKarty, dodatkowe = {}) {
   licznik += 1;
   const locks = dwieKarty ? atrapaLocks() : null;
   const haslo = `Blokada#Importu!2026${licznik}aa`;
-  const A = okno(locks);
+  const A = okno(locks, dodatkowe);
   const baza = A.createInMemoryAdapter();
   const wA = zPulapkami(baza);
   A.setStorageAdapter(wA.owiniety);
@@ -371,7 +371,8 @@ describe('Import, kopie konta i blokady innych pacjentów (Web Locks)', () => {
     const d = await urzadzenie(true);
     const zajety = await karta(d.A, [[60]], 'Legat');
     const wolny = await karta(d.A, [[30]], 'Olek');
-    for (const [pid, name] of [[zajety, 'Testowy Legat'], [wolny, 'Probny Olek']]) {
+    const drugiWolny = await karta(d.A, [[40]], 'Ola');
+    for (const [pid, name] of [[zajety, 'Testowy Legat'], [wolny, 'Probny Olek'], [drugiWolny, 'Probny Ola']]) {
       const rek0 = await d.baza.getPatientForUser(d.uid, pid);
       await d.baza.putPatientForUser(d.uid, Object.assign({}, rek0, {
         headerCipher: await d.A.encryptPayloadForCurrentUser({ name, sex: 'M' }),
@@ -380,16 +381,72 @@ describe('Import, kopie konta i blokady innych pacjentów (Web Locks)', () => {
     const zwolnij = odroczone();
     d.locks.request(`vilda-save-pat:${zajety}`, () => zwolnij.obietnica);
 
+    const zmiany = vi.fn();
+    d.B.onPatientDirectoryChanged(zmiany);
     const mig = obserwuj(d.B.migratePatientNamesSplit({ lockTimeoutMs: 60 }));
     await mig.obietnica;
     expect(mig.blad && mig.blad.vildaSaveBusy, 'migracja zgłasza pominiętą kartę').toBe(true);
     expect((await d.A.getPatient(wolny)).header.lastName, 'wolna karta zmigrowana').toBe('Probny');
     expect((await d.A.getPatient(zajety)).header.lastName, 'zajęta karta jeszcze nie').toBeUndefined();
+    expect((await d.A.getPatient(drugiWolny)).header.lastName).toBe('Probny');
+    expect(zmiany).toHaveBeenCalledTimes(1); // Dwa zapisy w jednej częściowo ukończonej migracji.
+    await expect(d.B.migratePatientNamesSplit({ lockTimeoutMs: 60 })).rejects.toMatchObject({ vildaSaveBusy: true });
+    expect(zmiany).toHaveBeenCalledTimes(1); // Została tylko zajęta karta, bez nowego zapisu.
+
 
     zwolnij.rozwiaz();
     await chwila(5);
     expect(await d.B.migratePatientNamesSplit()).toMatchObject({ migrated: 1 });
     expect((await d.A.getPatient(zajety)).header.lastName, 'ponowienie migruje zajętą wcześniej kartę').toBe('Testowy');
+    expect(zmiany).toHaveBeenCalledTimes(2);
+    expect(await d.B.migratePatientNamesSplit()).toMatchObject({ migrated: 0 });
+    expect(zmiany).toHaveBeenCalledTimes(2);
+  });
+
+  it('import zgłasza jedną anonimową zmianę po zapisie, również po częściowym scaleniu', async () => {
+    const kanal = [], ping = [], zapisane = magazyn();
+    const zapisz = zapisane.setItem;
+    zapisane.setItem = (key, value) => {
+      zapisz(key, value);
+      if (key === 'vilda-note-changed-ping-v1') ping.push(JSON.parse(value));
+    };
+    const d = await urzadzenie(false, {
+      localStorage: zapisane,
+      BroadcastChannel: class {
+        constructor(name) { this.name = name; }
+        postMessage(signal) { if (this.name === 'vilda-notes') kanal.push(signal); }
+        close() {}
+      },
+    });
+    const inne = await inneUrzadzenie();
+    const pid = await karta(inne.v, [[58], [60]]);
+    const plik = await inne.v.exportPatientEnvelope(pid);
+    const zmiany = [], zapisy = vi.fn(), notatki = vi.fn();
+    d.A.onPatientDirectoryChanged(signal => zmiany.push(signal));
+    d.A.onPatientSaved(zapisy);
+    d.A.onPatientNoteChanged(notatki);
+
+    await expect(d.A.importPatientFromEnvelope(plik, 'FikcyjneBledne!123')).rejects.toThrow();
+    expect(zmiany).toEqual([]);
+
+    expect(await d.A.importPatientFromEnvelope(plik, inne.haslo)).toMatchObject({ isNew: true, addedSnapshots: 2 });
+    expect(zmiany).toHaveLength(1);
+    const dodatkowy = await inne.v.savePatient(payload([60, 66]), { patientId: pid, dedup: false });
+    const nowszy = await inne.v.exportPatientEnvelope(pid);
+    // Wersja istniejącej karty zostanie zapisana przed nieudanym zapisem jej nagłówka.
+    vi.spyOn(d.baza, 'putPatientForUser').mockRejectedValueOnce(new Error('FIKCYJNY_BLAD_NAGLOWKA'));
+    await expect(d.A.importPatientFromEnvelope(nowszy, inne.haslo)).rejects.toThrow('FIKCYJNY_BLAD_NAGLOWKA');
+    expect(await idWersji(d.A, pid)).toContain(dodatkowy.snapshotId);
+    expect(zmiany).toHaveLength(2);
+    for (const signal of zmiany) {
+      expect(signal).toEqual({ type: 'note-changed', action: 'directory-changed', sender: expect.any(String),
+        changeId: expect.any(String), ts: expect.any(Number) });
+    }
+    expect(zmiany[0].changeId).not.toBe(zmiany[1].changeId);
+    expect(kanal.filter(s => s.action === 'directory-changed')).toEqual(zmiany);
+    expect(ping.filter(s => s.action === 'directory-changed')).toEqual(zmiany);
+    expect(zapisy).not.toHaveBeenCalled();
+    expect(notatki).not.toHaveBeenCalled();
   });
 
   it('odtworzenie kopii konta: słuchacze odblokowania (start synchronizacji) ruszają dopiero po zapisie całej kopii (A6)', async () => {
