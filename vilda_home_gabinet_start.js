@@ -21,7 +21,7 @@
       try { vault.assertSyncOperationSession(recentSession.session); return recentSession; } catch (_) {}
     }
     clearRecentSession();
-    recentSession = {vault, session, day:'', dates:new Map(), preview:null, directory:null, revision:0, ranked:false, seenChanges:new Set()};
+    recentSession = {vault, session, day:'', dates:new Map(), preview:null, directory:null, revision:0, ranked:false, pruneIndex:false, seenChanges:new Set()};
     return recentSession;
   }
 
@@ -35,6 +35,7 @@
   function invalidateRecents(patientId, removed = false) {
     if (!recentSession) return;
     invalidateDirectory();
+    recentSession.pruneIndex = true;
     if (patientId) recentSession.dates.delete(patientId);
     else recentSession.dates.clear();
     if (removed) {
@@ -461,7 +462,7 @@
     let displayedRecents, directoryReady, directoryRevision;
     const events = new AbortController(), listen = {signal:events.signal};
     const pane = w.frameElement?.matches('iframe.app-pane') ? w.frameElement : null;
-    let sequence = 0, busy = false, destroyed = false, patients = new Map(), reader = null, midnight;
+    let sequence = 0, busy = false, destroyed = false, patients = new Map(), reader = null, recentReader = null, midnight;
     let reading = null, refreshTask = null, refreshPending = null, refreshTimer = 0, suspended = false;
     let directoryError = false;
     let view = options.initialView === 'office' ? 'office' : 'launch';
@@ -575,10 +576,18 @@
       // Directory save times validate cached readings; visit registration breaks ties within a clinical day.
       const records = [...patients.values()].filter(person => person.count !== 0);
       const dated = [], cutoff = day;
+      let ownReader;
+      function rankingReader() {
+        if (ownReader === undefined) {
+          ownReader = null;
+          try { recentReader = ownReader = vault.createRecentVisitReader?.({isCurrent:valid}) || null; } catch (_) {}
+        }
+        return ownReader;
+      }
       async function latestVisit(person) {
         const directoryEntry = directoryEntries?.get(person.id);
         const options = {directoryEntry,isCurrent:valid};
-        if (readVisit) return vault.getRecentVisit(person.id,cutoff,options);
+        if (readVisit) return (rankingReader() || vault).getRecentVisit(person.id,cutoff,options);
         if (readDate) {
           const day = await vault.getRecentVisitDay(person.id,cutoff,options);
           return day ? {day,registeredAt:null} : null;
@@ -609,17 +618,30 @@
           if (cached.latest) dated.push({id:person.id,name:person.name,date:cached.latest.day,registeredAt:cached.latest.registeredAt});
         }
       }
-      await Promise.all([read(),read()]);
-      if (!valid()) return;
-      if (failed) { recentError('Nie udało się wczytać ostatnich wizyt.'); return; }
-      dated.sort((a,b) => b.date.localeCompare(a.date)
-        || (b.registeredAt || '').localeCompare(a.registeredAt || '')
-        || a.name.localeCompare(b.name,'pl') || a.id.localeCompare(b.id));
-      const rows = dated.slice(0,visibleRecentPatients), previous = recentCache.preview;
-      if (previous?.length !== rows.length || rows.some((row,i) =>
-        row.id !== previous[i].id || row.date !== previous[i].date || row.name !== previous[i].name)) recentCache.preview = rows;
-      recentCache.ranked = recentCache.directory === patients;
-      renderRecents(recentCache.preview);
+      try {
+        await Promise.all([read(),read()]);
+        if (!valid()) return;
+        if (failed) { recentError('Nie udało się wczytać ostatnich wizyt.'); return; }
+        dated.sort((a,b) => b.date.localeCompare(a.date)
+          || (b.registeredAt || '').localeCompare(a.registeredAt || '')
+          || a.name.localeCompare(b.name,'pl') || a.id.localeCompare(b.id));
+        const rows = dated.slice(0,visibleRecentPatients), previous = recentCache.preview;
+        if (previous?.length !== rows.length || rows.some((row,i) =>
+          row.id !== previous[i].id || row.date !== previous[i].date || row.name !== previous[i].name)) recentCache.preview = rows;
+        recentCache.ranked = recentCache.directory === patients;
+        renderRecents(recentCache.preview);
+        // The ranking is usable even if persisting its encrypted metadata fails.
+        // After a deletion even an empty directory may still have obsolete entries on disk.
+        if (recentCache.pruneIndex || !records.length) rankingReader();
+        if (ownReader) {
+          try {
+            await ownReader.finish(records.map(person => person.id));
+            if (valid()) recentCache.pruneIndex = false;
+          } catch (_) {}
+        }
+      } finally {
+        if (ownReader && recentReader === ownReader) { recentReader.dispose(); recentReader = null; }
+      }
     }
     function identity(record, full) {
       const cell = element('div','vgs-person'), value = element('div');
@@ -869,6 +891,7 @@
       sequence++; refreshPending = retry;
       clearTimeout(refreshTimer); refreshTimer = 0;
       reader?.dispose(); reader = null;
+      recentReader?.dispose(); recentReader = null;
     }
     async function refresh() {
       if (view === 'office') {
