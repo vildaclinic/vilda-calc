@@ -17341,7 +17341,7 @@ Stan końcowy kodu (po przywróceniu):
 
 Testy: NORM-U2-INFANT-MACROS (przedziały i gramy z TEE, planningReference), NORM-U2-INFANT-RENDER (kafle bez „około 40%", bez AI), NORM-U2-REPORT (karta raportu i linie podsumowania na produkcyjnych `patientReportBuild*`; robustność formaterów na zdegenerowanych parach), NORM-U2-RANGES-INTACT (dzieci/dorośli bez regresji) w `tests/e2e/nutrition-norms-logic.spec.mjs`.
 
-### NUTRITION / P-NORMY-PACJENT — ustawienia narzędzia „Normy żywieniowe” nie przechodzą na następnego pacjenta ({{WERSJE}}, 2026-12-01, polecenie właściciela)
+### NUTRITION / P-NORMY-PACJENT — ustawienia narzędzia „Normy żywieniowe” nie przechodzą na następnego pacjenta (SW 1.1.630, `nutrition_norms.js` 52, `nutrition_micros.js` 30, `vilda_data_import_export.js` 135, 2026-12-01, polecenie właściciela)
 
 **Objaw.** Zmierzone przez właściciela na `audyt` cfcf45a9 (Chromium, powłoka, pacjenci fikcyjni). Pacjent A wybiera w narzędziu Start „Normy żywieniowe” masę referencyjną, „Aktywność (PAL)” 1,4 i włącza podsumowanie. Potem wczytuje się pacjenta B (Baza pacjentów → nowa wizyta) bez odświeżania strony. U B narzędzie nadal ma PAL 1,4 i włączone podsumowanie, a energię liczy z PAL 1,4. Na świeżej stronie B ma „Jak w planie (PAL 1,6)” i podsumowanie wyłączone. Wybór masy wracał do domyślnego. Po F5 wszystko jest domyślne.
 
@@ -17372,10 +17372,10 @@ Karty rysują się od nowa przy najbliższym przeliczeniu, czyli po wpisaniu dan
 - (d) ponowne wczytanie tego samego pacjenta („Wczytaj ponownie”, „Odtwórz zapis”, „Nowy pomiar”) także wraca do ustawień domyślnych, tak jak dotąd F5. Wybór nigdy nie był zapisywany z wizytą.
 
 **Przypadek syntetyczny (wejście → oczekiwany wynik, dane fikcyjne, zegar testów 2026-06-17).**
-- A: dziewczynka 11 l., 146 cm, 38 kg, „Odtwórz zapis”. W narzędziu domyślnie {{E_A_DEF}}. Po wyborze PAL 1,4, podsumowania i wariantu „Przed wystąpieniem miesiączki” → „Zastosuj dane” → {{E_A_14}}.
-- B: dziewczynka 12 l., „Nowy pomiar”, 150 cm, 41 kg. Zaraz po wczytaniu `getUiState()` = `{inherit, actual, false}`. W narzędziu „Jak w planie (PAL 1,6)”, podsumowanie wyłączone, bez wariantu żelaza, {{E_B_DEF}}; „Podsumowanie wyników” bez norm. Po F5 te same wartości. Dotąd: PAL 1,4, podsumowanie włączone, wariant A, {{E_B_14}}.
+- A: dziewczynka 11 l., 146 cm, 38 kg, „Odtwórz zapis”. W narzędziu domyślnie 1911 kcal/d. Po wyborze PAL 1,4, podsumowania i wariantu „Przed wystąpieniem miesiączki” → „Zastosuj dane” → 1672 kcal/d.
+- B: dziewczynka 12 l., „Nowy pomiar”, 150 cm, 41 kg. Zaraz po wczytaniu `getUiState()` = `{inherit, actual, false}`. W narzędziu „Jak w planie (PAL 1,6)”, podsumowanie wyłączone, bez wariantu żelaza, 1973 kcal/d; „Podsumowanie wyników” bez norm. Po F5 te same wartości. Dotąd: PAL 1,4, podsumowanie włączone, wariant A, 1726 kcal/d (zmierzone na `audyt` d069b2d).
 - „Wyczyść” po A: w tym samym zadaniu stan domyślny, karta norm bez kontrolek, `nutritionNormsLastModel` = `null`, brak selecta wariantu żelaza.
-- Kontrola: A po wyborze zmienia masę na 40 kg i zapisuje wizytę („Zapisz zmiany”). Zostają PAL 1,4, podsumowanie i wariant żelaza. Energia {{E_A_40}} jest taka sama w narzędziu i w karcie dokumentu Start, a „Podsumowanie wyników” ma dwie linie norm z tą energią.
+- Kontrola: A po wyborze zmienia masę na 40 kg i zapisuje wizytę („Zapisz zmiany”). Zostają PAL 1,4, podsumowanie i wariant żelaza. Energia 1699 kcal/d jest taka sama w narzędziu i w karcie dokumentu Start, a „Podsumowanie wyników” ma dwie linie norm, pierwsza: „… przy małej aktywności fizycznej: 1699 kcal/d.”
 
 **Strażnicy.** `tests/e2e/normy-zywieniowe-pacjent.spec.mjs` (nowy, 3 testy): nowa wizyta innej pacjentki z porównaniem po F5; „Wyczyść”; kontrola tej samej pacjentki. **Zmierzone czerwone** na `audyt` d069b2d: 2 z 3 (nowa wizyta B i „Wyczyść”). Kontrola jest zielona po obu stronach.
 
@@ -36756,6 +36756,10 @@ pacjenta — tak samo jak przy wczytaniu innego pacjenta w samym DocPro.
 w innej ramce (reset tożsamości przy wczytaniu też ich nie czyści); przy starcie strony ich stan innego pacjenta już nie
 wraca.
 
+**Aktualizacja (2026-12-01): zastąpione przez P-DOCPRO-PACJENT (niżej).** Stan zapisany dla innego pacjenta i stan bez
+znacznika nie są odtwarzane w żadnej części (także układ strony), a zmiana pacjenta w innej ramce czyści pola wszystkich
+kart i przywraca układ domyślny.
+
 **Walidacja.** `tests/e2e/powloka-zmiana-pacjenta.spec.mjs` (4 scenariusze z tabeli), mutanty jak wyżej. `npm test`
 i powiązane spec-e — wyniki w PR.
 
@@ -36833,6 +36837,98 @@ i zakładki klikane jak przez lekarza). Wyniki w PR.
 
 **Co pozostaje decyzją właściciela.** Reguła dla karty zamkniętej przy aktywnym „Monitorowanie” (wyżej), scalenie
 i wdrożenie.
+
+## P-DOCPRO-PACJENT — DocPro: pola robocze kart i układ strony należą do wczytanego pacjenta (SW 1.1.629, `docpro_state_persist.js` 11, `vilda_data_import_export.js` 134, 2026-12-01)
+
+**Zakres.** Domknięcie P-TOZSAMOSC-RAMEK i P-CEL-WLASNY-ZAPIS dla pól wpisywanych ręcznie w kartach modułów DocPro oraz dla
+układu strony. Decyzja właściciela z 2026-11-30: układ strony DocPro (otwarte karty, zakładki, przełączniki, rozwinięcia)
+wraca do domyślnego u każdego pacjenta; stan zapisany dla innego pacjenta nie jest odtwarzany w żadnej części.
+
+**Reguła.** Pola robocze kart — kalkulator i formularze monitora GH/IGF-1, antybiotykoterapia, infekcje wirusowe, leczenie
+otyłości, nadciśnienie, rak tarczycy, bisfosfoniany, karta SGA — a także pola dojrzewania i znacznik planu diety „Wzrost
+zakończony” na Start należą do wczytanego pacjenta. Wczytanie rekordu (poza odtworzeniem sesji) oraz „Wyczyść” / „Zamknij
+kartę pacjenta” kończą pracę z poprzednim pacjentem: pola wracają do wartości domyślnych, a układ DocPro do domyślnego.
+
+**Co jest (`vilda_data_import_export.js`).**
+- Reset tożsamości (`sa`) usuwa ze wspólnej kopii roboczej karty przeglądarki (`sharedUserData._vildaPersist`) pola robocze
+  kart: 120 identyfikatorów dopisanych do listy `na` (`byId`, `datasetById`) oraz trzy grupy pól bez identyfikatora
+  (`sgaBirthSex`, `sgaBirthSource`, `thyCancerMode`; `radio` i `byName` — funkcja `Tn_czysc`). Kopię tę
+  `vilda_persist_runtime.js` wpisuje z powrotem do pól przy starcie strony i przy pokazaniu panelu powłoki.
+- `Bt()` — wspólny krok „Wyczyść” (`clearAllData`) i resetu tożsamości — woła `window.vildaDocproKartyApi.resetFields()`
+  (`Tk_karty`); na stronach bez DocPro wywołanie jest puste.
+- Poza listą zostają ustawienia, które nie opisują pacjenta: tryb lekarza i numer PWZ, tryb wyników, źródło siatek
+  centylowych, źródła norm obwodu głowy i masy do wzrostu, układ PDF, czas pulsowania, widok monitora GH.
+
+**Co jest (`docpro_state_persist.js`).**
+- `Tf`: stan kart zapisany ze znacznikiem innego pacjenta albo bez znacznika nie jest odtwarzany — ani karty, ani układ
+  strony — a jego zapis jest usuwany; strona startuje jak bez zapisanego stanu. Stan tego samego pacjenta (także praca bez
+  pacjenta: znacznik pusty i brak pacjenta) odtwarza się jak dotąd.
+- `Tg`: przebiegi odtwarzania (`F`, 1,85 s po starcie strony) ustają, gdy pacjent zmienił się w ich trakcie albo gdy
+  w ich trakcie przyszło „Wyczyść” (także czyszczenie przy starcie strony bez sesji).
+- `Tr` (`vildaDocproKartyApi.resetFields`): pola kart infekcji, otyłości, nadciśnienia, tarczycy i bisfosfonianów wracają
+  do wartości domyślnych ze znaczników strony; zdarzenia `input` i `change` dostają tylko pola, których wartość się
+  zmieniła (moduł przelicza wynik). Karta antybiotyku: własny reset modułu z ukryciem karty, usunięcie sekcji gotowych zaleceń
+  i zakresu suwaka dawki. Formularz „Wsteczny punkt” monitora GH: pola do wartości domyślnych i zamknięcie formularza.
+  W zamkniętej karcie nadciśnienia usuwany jest tekst wyniku i tekst zaleceń do skopiowania (moduł wypełnia oba przy
+  otwarciu karty). Karty GH/IGF-1 i SGA czyści ich własny reset (jak dotąd).
+- `Tz` (`vildaDocproKartyApi.resetLayout`): karty zamykają się własnymi przyciskami, karty otyłości i bisfosfonianów wracają
+  na pierwszą zakładkę, rozwinięte podsekcje kart (dawkowanie, informacje, skróty, źródła — infekcje, otyłość, nadciśnienie,
+  tarczyca) zwijają się, rozwinięcia i przełączniki
+  (zakładka tarczycy, źródło danych Z-score) wracają do stanu z chwili startu strony. Przełącznik zablokowany w chwili
+  resetu (podgląd wizyty) wraca przy najbliższym kliknięciu w dokumencie; ponowienie dotyczy tylko tego przełącznika.
+  O tym, czy karta jest otwarta, przy pustym stylu obliczonym (ramka nierenderowana) decyduje styl wpisany w element.
+- Kiedy: wczytanie innego pacjenta w tym dokumencie (`vilda:patient-loaded` z innym identyfikatorem; własny zapis tylko
+  zapisuje stan z nowym znacznikiem) → `Tz`; „Wyczyść”, „Zamknij kartę pacjenta” i blokada sejfu
+  (`vilda:user-state-cleared`) → `Tz`, a następne wczytanie, także tego samego rekordu, liczy się jako zmiana pacjenta;
+  zmiana pacjenta w innej ramce (`storage`) → `Tr` i `Tz` obok dotychczasowego czyszczenia kart SGA i GH/IGF-1. Wyjątek dla
+  `storage`: identyfikator nadany dokumentowi, który nie miał pacjenta, a ma dane w formularzu głównym — to zapis tego samego
+  nowego pacjenta w innej ramce albo dokument, który powłoka i tak przeładuje (P-POWLOKA-OBCY).
+
+**Wpływ kliniczny.** Zmiana funkcjonalna (integralność danych), bez zmian wzorów, progów, dawek i danych referencyjnych.
+Karty modułów zaczynają u każdego pacjenta od wartości domyślnych i liczą z danych pacjenta widocznego w formularzu; punkty
+leczenia („Włączenie leczenia”, „Kontynuacja leczenia”, „Dodaj punkt”), gotowe zalecenia i dane urodzeniowe zapisywane
+z kart pochodzą z pól wypełnionych dla bieżącego pacjenta. Ponowne wczytanie tego samego pacjenta (nowa wizyta z historii,
+„Wczytaj tego pacjenta”) też czyści pola robocze kart, tak jak dotąd karty GH/IGF-1 i SGA: w dokumencie, który wykonuje
+wczytanie, od razu, a w panelu DocPro powłoki, który nie jest przeładowywany — po odświeżeniu strony (patrz „Granice”).
+Odświeżenie strony (F5) u tego samego pacjenta zachowuje wpisane wartości i układ.
+
+**Przypadki (dane fikcyjne).**
+
+| Scenariusz | Oczekiwany wynik | Na bazie `137856f` |
+|---|---|---|
+| K1–K5 (`gh-kalkulator-zmiana-pacjenta.spec.mjs`): A wpisuje program, preparat, dawkę podawaną i „Inne dni” w kalkulatorze GH/IGF-1; potem B — w powłoce (wizyta A odrzucona; zapisana i zakończona; oboje z kursem GH; B z własnym obliczeniem zapisanym w wizycie) i na stronach bez powłoki | kalkulator B ma wartości domyślne karty dla B, kopia robocza nie niesie pól kalkulatora, żadna karta modułu nie jest otwarta; punkt „Kontynuacja leczenia” B ma preparat i dawkę z kalkulatora B | pada |
+| K6: ten sam pacjent, F5 na DocPro w powłoce | wartości wpisane w kalkulatorze i otwarta karta wracają | przechodzi |
+| K7: A otwiera moduły bez wpisywania; potem B | żadna karta modułu nie jest otwarta, pola mają wartości domyślne B | przechodzi (układ innego pacjenta wykrywają K1–K5, D1 i D2) |
+| D1 (`docpro-karty-zmiana-pacjenta.spec.mjs`): A wpisuje w kartach antybiotyku (z gotowymi zaleceniami), infekcji, monitorowania otyłości, nadciśnienia, tarczycy, monitorowania bisfosfonianów, SGA i w formularzu „Wsteczny punkt”, z otwartymi kartami i zmienioną zakładką; potem B w nowej wizycie (panel DocPro przeładowany) | każde pole karty domyślne, żadna karta otwarta, zakładki i przełączniki domyślne, bez wyniku i gotowych zaleceń poprzedniego pacjenta; przyciski dodające punkt leczenia bez wpisu nie tworzą punktu; dane wizyty B bez danych urodzeniowych i punktów A | pada |
+| D2: ten sam dokument — „Zamknij kartę pacjenta”, potem B | samo zamknięcie karty pacjenta zamyka karty modułów i czyści ich pola; u B jak w D1 | pada |
+| D3: ten sam pacjent, F5 | wpisy w kartach i otwarte karty wracają | przechodzi |
+| `docpro-karty-reset-tozsamosci.test.mjs` (20 przypadków; prawdziwe `applyLoadedData` i `clearAllData`) | kopia robocza bez pól kart i grup nazwanych; ustawienia lekarza zostają; odtworzenie sesji niczego nie usuwa; reset pól kart wołany raz przy wczytaniu i raz przy „Wyczyść” | 17 pada, 3 kontrole przechodzą |
+| `docpro-karty-zmiana-pacjenta.test.mjs` (27 przypadków; cały kontroler ze sterowanymi zegarami) | stan innego pacjenta i bez znacznika, okno odtwarzania, wczytanie w żyjącym dokumencie, „Wyczyść”, `storage`, reset pól, odroczony przełącznik, pusty styl obliczony | 23 pada, 4 kontrole przechodzą |
+
+**Mutanty** (poprawka bez jednej części, testy jednostkowe: liczba przypadków, które padają). Bez listy czyszczenia: 15
+(`docpro-karty-reset-tozsamosci.test.mjs`). Bez wywołania resetu pól kart przy wczytaniu i „Wyczyść”: 3 (ten sam plik).
+Bez odrzucenia stanu innego pacjenta: 4 (`docpro-karty-zmiana-pacjenta.test.mjs`). Bez zatrzymania przebiegów odtwarzania
+po zmianie pacjenta albo po „Wyczyść”: 2 (ten sam plik). Bez resetu w żyjącym dokumencie: 19 (ten sam plik). W przeglądarce bez listy czyszczenia pada D1.
+
+**Granice.**
+- Zmierzone w Chromium (komputer). Safari / iOS i zainstalowana aplikacja iOS — niezmierzone. W zainstalowanej aplikacji
+  stan kart leży w `localStorage`, a identyfikator pacjenta w `sessionStorage`, więc po ponownym uruchomieniu aplikacji
+  zapisany stan z oznaczeniem pacjenta jest odrzucany (układ domyślny).
+- Źródła norm obwodu głowy i masy do wzrostu (`circNormsSource`, `wfhNormsSource`) zostają po zmianie pacjenta jak dotąd
+  (ustawienie lekarza).
+- Po własnym resecie karty antybiotyku zostaje pusty wybór postaci leku z etykietą „Preparat” do chwili wyboru leku
+  (zachowanie modułu, bez wartości pacjenta).
+- Pola kart w żyjącym panelu DocPro, którego powłoka nie przeładowuje, bo pacjent się nie zmienił (ponowne wczytanie tego
+  samego pacjenta na Start), zostają na ekranie do odświeżenia strony.
+
+**Walidacja.** `npm test` zielone (wyniki w PR); oba pliki e2e z tabeli w Chromium (komputer) na poprawce zielone, na bazie jak w tabeli;
+istniejące spec-e DocPro i zmiany pacjenta — wyniki w PR. Pomiary w przeglądarce, dane fikcyjne: drogi zmiany pacjenta
+z przeładowaniem panelu (Baza pacjentów, wyszukiwarka, strony bez powłoki) i bez przeładowania („Zamknij kartę pacjenta”,
+wczytanie w tym samym dokumencie), ten sam pacjent po F5 i po własnym zapisie, blokada i odblokowanie sejfu.
+
+**Wersje.** `docpro_state_persist.js` 10 → 11 (docpro), `vilda_data_import_export.js` 133 → 134 (docpro, index,
+kalkulator-klirens, lista smoke), precache (append-only), `SW_VERSION` 1.1.628 → 1.1.629 (+ pin), fixture wersji —
+ustawione przez `npm run podbij-wersje`.
 
 ## Spóźniona odpowiedź sejfu w korekcie nazwiska nie cofa zmian formularza (P-NAME-FIX-WYSCIG, SW 1.1.124, `vilda_name_fix.js` 3, 2026-09-30)
 

@@ -99,7 +99,7 @@
     'vilda_gh_therapy_resource_audit.js?v=38',
     'vilda_app_helpers.js?v=3',
     'vilda_macro_practice.js?v=3',
-    'vilda_data_import_export.js?v=133',
+    'vilda_data_import_export.js?v=135',
     'vilda_baseline_pacjenta.js?v=6',
     'vilda_dob_age.js?v=15',
     'vilda_food_summary.js?v=3',
@@ -123,8 +123,8 @@
     'app.js?v=244',
     'vilda_smoke_tests.js?v=77',
     'vilda_diet_recommendations.js?v=71',
-    'nutrition_norms.js?v=51',
-    'nutrition_micros.js?v=29'
+    'nutrition_norms.js?v=52',
+    'nutrition_micros.js?v=30'
   ]);
   const MANIFEST = Object.freeze([
     Object.freeze({ id: 'smoke-suite-api', group: 'smoke-suite', required: true, description: 'API VildaSmokeTests i aliasy konsolowe są dostępne.' }),

@@ -786,6 +786,10 @@ inicjalizacji i poza własnym odtwarzaniem, a `isRestoring()` wskazuje jego
 trwanie. Integracje i testy stabilnego UI DocPro obserwują także tę granicę.
 To stan wyłącznie runtime; interfejs nie dodaje zapisów ani timerów
 i nie steruje odtwarzaniem.
+Stan kart zapisany dla innego pacjenta nie jest odtwarzany i jest usuwany;
+gotowość jest wtedy natychmiastowa. Reset pól kart i układu strony przy
+zmianie pacjenta wystawia osobny `window.vildaDocproKartyApi`
+(`resetFields`, `resetLayout`; P-DOCPRO-PACJENT).
 
 Samo odtworzenie sesji (`isSessionRestore`) nie rozsyła sygnału nowego wczytania
 `vilda:sharedLoadSeq`. Powłoka odpowiada na ten sygnał odtwarzaniem wspólnego
