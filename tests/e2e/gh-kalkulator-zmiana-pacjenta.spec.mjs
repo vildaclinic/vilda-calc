@@ -252,9 +252,22 @@ test('K3 powłoka: oboje mają kurs GH → kalkulator B bez preparatu i dawki A;
   expect.soft(widok.otwarte, 'karty modułów otwarte u B bez kliknięcia').toEqual([]);
   expect.soft(widok.pamiec, 'wspólna pamięć karty przeglądarki (byId) nie niesie pól kalkulatora GH po wczytaniu B').toEqual({});
   bezWartosciA(widok.pola, { program: false }); // program B ustawia monitor z kursu B
+  // Program kursu B (SGA) jest w karcie od jej otwarcia, z propozycją dla tego programu (P-GH-DAWKA-DOMYSLNA,
+  // 2026-12-01): 0,25/7 mg/kg/d × 41 kg = 1,46 mg → krok Omnitrope 10 mg 0,1 mg → 1,5 mg/d. Dotąd karta do otwarcia
+  // zakładki monitorowania pokazywała SNP i 1,0 mg/d.
+  expect(widok.pola.therProg, 'program kursu B od otwarcia karty').toBe('SGA');
+  expect(Number(widok.pola.therDailyDoseAbs), 'propozycja programu kursu SGA dla 41 kg od otwarcia karty').toBeCloseTo(1.5, 6);
 
   // „Kontynuacja leczenia” bez dotykania kalkulatora: punkt bierze preparat i dawkę podawaną z kalkulatora.
   await doc.locator('#ghTabMonBtn').click();
+  // Po otwarciu zakładki monitorowania monitor ustawia program kursu B (SGA) bez zdarzenia jeszcze raz; propozycja
+  // i notka zostają dla tego programu. Po części 1 P-GH-DAWKA-DOMYSLNA karta zostawała tu przy propozycji SNP
+  // (1,0 mg/d) pod programem SGA, a punkt dostawał 1,5 mg/d.
+  await expect.poll(async () => (await kalkulator(doc)).therProg, { timeout: 15_000 }).toBe('SGA');
+  const przedKlik = await kalkulator(doc);
+  expect(przedKlik.therDrug, 'preparat bez zmian po ustawieniu programu kursu').toBe(widok.pola.therDrug);
+  expect(Number(przedKlik.therDailyDoseAbs), 'propozycja programu kursu SGA dla 41 kg').toBeCloseTo(1.5, 6);
+  await expect(doc.locator('#therDoseNote'), 'notka dawki dla programu kursu').toContainText('dla programu SGA');
   const punkty = () => doc.evaluate(() => (window.ghTherapyPoints || []).map(punkt => ({
     id: punkt.id, type: punkt.type, weight: punkt.weight, drug: punkt.drug, doseAbs: punkt.doseAbs,
   })));
@@ -267,8 +280,8 @@ test('K3 powłoka: oboje mają kurs GH → kalkulator B bez preparatu i dawki A;
   expect.soft(nowy.drug, 'punkt „Kontynuacja leczenia” B nie ma preparatu wybranego dla A').not.toBe(WPIS_A.preparat);
   expect.soft(nowy.doseAbs, 'punkt „Kontynuacja leczenia” B nie ma dawki podawanej wpisanej dla A')
     .not.toBeCloseTo(Number(WPIS_A.dawkaPodawana), 6);
-  expect(nowy.drug, 'punkt bierze preparat pokazany w kalkulatorze B').toBe(widok.pola.therDrug);
-  expect(nowy.doseAbs, 'punkt bierze dawkę podawaną pokazaną w kalkulatorze B').toBeCloseTo(Number(widok.pola.therDailyDoseAbs), 6);
+  expect(nowy.drug, 'punkt bierze preparat pokazany w kalkulatorze B').toBe(przedKlik.therDrug);
+  expect(nowy.doseAbs, 'punkt bierze dawkę podawaną pokazaną w kalkulatorze B').toBeCloseTo(Number(przedKlik.therDailyDoseAbs), 6);
 });
 
 test('K4 powłoka: B ma zapisaną wizytę z własnym obliczeniem GH → pola robocze kalkulatora B bez wartości A', async ({ page }) => {
