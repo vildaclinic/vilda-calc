@@ -16,6 +16,20 @@ sesji i szyfrowanego zamiaru wznowienia w tej samej karcie.
 
 ## Gabinet jako zwykłe wejście, PR 2
 
+W `vilda_home_gabinet_start.js` odblokowana sesja Gabinetu przechowuje w pamięci
+pola potrzebne do wyświetlenia kartoteki i gotową listę trzech ostatnich pacjentów.
+Zakres tego wyniku wyznaczają konto, instancja sejfu, dokument i dzień.
+Sekcje planów i terminarza mają odrębne odczyty. Zmiany kartotek, wizyt i import
+unieważniają odpowiedni wynik. Zachowanie przy powrocie i przy bezpośrednim
+imporcie sprawdzają `tests/e2e/home-gabinet-directory.spec.mjs` oraz
+`tests/e2e/home-gabinet-overview.spec.mjs`.
+
+W `vilda_vault.js` import zaszyfrowanej koperty pacjenta i migracja nazwisk
+powiadamiają odbiorców przez `onPatientDirectoryChanged`, również po częściowym
+zapisie. Sygnał nie zawiera danych pacjenta. Odtworzenie tej zmiany względem
+poprzedniego artefaktu sprawdza `node tools/patient-directory-change-vault-delta.mjs`.
+Testy udanego zapisu, błędu i operacji bez zmian są w `tests/unit/blokada-importu.test.mjs`.
+
 W `vilda_data_import_export.js` producent pierwszego odtworzenia sesji (`Fe`)
 odtwarza pełny formularz i uwzględnia wpisaną w międzyczasie masę lub wzrost.
 Źródłem wpisu jest zaufane zdarzenie pola pomiaru, a źródłem odwzorowania
