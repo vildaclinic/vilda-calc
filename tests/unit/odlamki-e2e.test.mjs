@@ -17,7 +17,8 @@ import {
   trescListy,
   uwagiDoRaportow,
   wczytajCzasy,
-  wybierzPlikiPR
+  wybierzPlikiPR,
+  SIATKA_KALKULATORA_GH
 } from '../support/odlamki-e2e.mjs';
 
 // E2E-ODŁAMKI (zlecenie właściciela 2026-10-08): CI dzieli e2e na odłamki po zmierzonym czasie
@@ -337,6 +338,49 @@ describe('tabela czasów i ten zestaw e2e', () => {
       fs.rmSync(repo, { recursive: true, force: true });
     }
   });
+});
+
+describe('siatka kalkulatora GH w zestawie PR (decyzja właściciela 2026-12-01)', () => {
+  // Siatka idzie w PR-ze, który zmienia kalkulator albo jego otoczenie; inne PR-y jej nie uruchamiają.
+  function repoZeZmiana(plik) {
+    const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-gh-'));
+    const git = (...args) => execFileSync('git', args, { cwd: repo, encoding: 'utf8' });
+    git('init', '-q');
+    git('config', 'user.name', 'Test');
+    git('config', 'user.email', 'test@example.invalid');
+    fs.writeFileSync(path.join(repo, 'start.txt'), 'baza');
+    git('add', '.');
+    git('commit', '-qm', 'Baza');
+    fs.mkdirSync(path.dirname(path.join(repo, plik)), { recursive: true });
+    fs.writeFileSync(path.join(repo, plik), 'zmiana');
+    git('add', '.');
+    git('commit', '-qm', 'Zmiana');
+    return repo;
+  }
+  const naDysku = fs.readdirSync(path.join(korzen, 'tests/e2e')).filter((n) => n.endsWith('.spec.mjs')).sort();
+  const naDyskuZSiatka = () => naDysku.map((nazwa) => ({ plik: nazwa }));
+
+  it('źródła siatki to pliki karty z jej strony testowej, docpro.html, wzorzec i pomocnik', () => {
+    expect(SIATKA_KALKULATORA_GH.plik).toBe('gh-kalkulator-siatka.spec.mjs');
+    expect(naDysku).toContain(SIATKA_KALKULATORA_GH.plik);
+    for (const plik of ['gh_igf_therapy.js', 'vilda_gh_dawka.js', 'vilda_gh_dawka_dane.js', 'docpro.html',
+      'tests/fixtures/gh-kalkulator-wzorzec.json']) expect(SIATKA_KALKULATORA_GH.zrodla).toContain(plik);
+  });
+
+  it.each([['gh_igf_therapy.js', true], ['vilda_gh_dawka_dane.js', true], ['docpro.html', true],
+    ['tests/fixtures/gh-kalkulator-wzorzec.json', true], ['index.html', false], ['vilda_auth_ui.js', false]])(
+    'zmiana %s → siatka w zestawie: %s', (plik, oczekiwane) => {
+      const repo = repoZeZmiana(plik);
+      try {
+        const wybrane = wybierzPlikiPR(naDyskuZSiatka(), 'HEAD^', repo).map((p) => p.plik);
+        expect(wybrane.includes(SIATKA_KALKULATORA_GH.plik)).toBe(oczekiwane);
+        // Zestaw bez pliku siatki (WebKit Gabinetu) nie wybiera jej i nie zgłasza braku.
+        const bezSiatki = naDyskuZSiatka().filter((p) => p.plik !== SIATKA_KALKULATORA_GH.plik);
+        expect(wybierzPlikiPR(bezSiatki, 'HEAD^', repo).map((p) => p.plik)).not.toContain(SIATKA_KALKULATORA_GH.plik);
+      } finally {
+        fs.rmSync(repo, { recursive: true, force: true });
+      }
+    });
 });
 
 describe('CI dzieli e2e tym podziałem', () => {
