@@ -361,6 +361,7 @@
   const relatedPreviewRows = 2;
   const visibleAppointmentRows = 3;
   const visibleRecentPatients = 3;
+  const searchBatchSize = 24;
   const refreshDelay = 75;
 
   function sectionHeading(key, name, id, showCount = true) {
@@ -456,6 +457,9 @@
     root.append(launcher,page,dialog);
     const get = s => root.querySelector(s);
     const query = get('#vgs-query'), results = get('#vgs-results'), toggle = get('.vgs-list-toggle');
+    const searchList = element('div');
+    searchList.setAttribute('role','list');
+    let searchState = null;
     const feedback = get('.vgs-feedback'), schedule = get('.vgs-schedule-body');
     const recent = get('.vgs-recent'), recentList = recent.querySelector('ul');
     const recentCache = sessionRecents(vault,session);
@@ -476,6 +480,9 @@
     function closeSearch() {
       results.hidden = true;
       toggle.setAttribute('aria-expanded','false');
+      searchState = null;
+      searchList.replaceChildren();
+      results.replaceChildren();
     }
     async function select(record, mode, context) {
       if (busy || !current()) return;
@@ -685,22 +692,87 @@
     createAction.onclick = () => openEntry(options.onNewPatient);
     const searchFooter = element('div','vgs-results-footer');
     searchFooter.append(createAction);
-    function search() {
-      results.replaceChildren();
-      const terms = normalized(query.value).split(/\s+/).filter(Boolean);
-      const items = [...patients.values()].filter(patient => terms.every(term => patient.query.includes(term)));
-      for (const patient of items) {
+    const emptySearch = element('p','vgs-empty');
+    const moreFooter = element('div','vgs-results-footer vgs-results-more');
+    const more = element('button','vgs-add','Pokaż więcej wyników');
+    more.type = 'button';
+    moreFooter.append(more);
+
+    function appendSearchRows(end = searchList.childElementCount + searchBatchSize) {
+      if (!searchState) return;
+      const {matches} = searchState;
+      const fragment = doc.createDocumentFragment();
+      for (let i = searchList.childElementCount; i < Math.min(end,matches.length); i++) {
         const row = element('div','vgs-found-row');
-        row.append(identity(patient,true),visitAction(patient));
-        results.append(row);
+        row.setAttribute('role','listitem');
+        row.setAttribute('aria-posinset',String(i + 1));
+        row.setAttribute('aria-setsize',String(matches.length));
+        row.append(identity(matches[i],true),visitAction(matches[i]));
+        fragment.append(row);
       }
-      if (!items.length) {
-        results.append(element('p','vgs-empty',directoryError ? 'Nie udało się wczytać listy pacjentów.' : 'Brak pacjentów spełniających kryteria wyszukiwania.'));
-        if (options.onNewPatient) results.append(searchFooter);
+      if (fragment.childElementCount) searchList.append(fragment);
+      moreFooter.hidden = searchList.childElementCount >= matches.length;
+    }
+
+    function search() {
+      const key = normalized(query.value);
+      const previous = searchState;
+      const sameQuery = previous?.key === key;
+      const sameDirectory = previous?.directory === patients && previous.day === day;
+      if (sameQuery && sameDirectory) return;
+      const terms = key.split(/\s+/).filter(Boolean);
+      const matches = Array.from(patients.values()).filter(patient => terms.every(term => patient.query.includes(term)));
+      const limit = sameQuery ? Math.max(searchBatchSize,searchList.childElementCount) : searchBatchSize;
+      const focused = root.activeElement;
+      const focusedRow = focused?.closest('.vgs-found-row');
+      const focusedId = focusedRow && previous?.matches[Number(focusedRow.getAttribute('aria-posinset')) - 1]?.id;
+      searchState = {key, directory:patients, day, matches};
+      if (matches.length) {
+        // While typing, a common prefix of the displayed patients often still matches.
+        // Keep their two action buttons and only build the changed portion.
+        let kept = 0;
+        if (sameDirectory) {
+          while (kept < Math.min(limit, searchList.childElementCount, matches.length) && matches[kept] === previous.matches[kept]) kept++;
+        }
+        while (searchList.childElementCount > kept) searchList.lastElementChild.remove();
+        if (kept && previous.matches.length !== matches.length) {
+          for (const row of searchList.children) row.setAttribute('aria-setsize',String(matches.length));
+        }
+        if (searchList.parentNode !== results) results.replaceChildren(searchList,moreFooter);
+        appendSearchRows(limit);
+      } else {
+        searchList.replaceChildren();
+        const message = directoryError ? 'Nie udało się wczytać listy pacjentów.' : 'Brak pacjentów spełniających kryteria wyszukiwania.';
+        if (emptySearch.textContent !== message) emptySearch.textContent = message;
+        if (emptySearch.parentNode !== results) {
+          results.replaceChildren(emptySearch);
+          if (options.onNewPatient) results.append(searchFooter);
+        }
       }
       results.hidden = false;
+      if (!sameQuery) results.scrollTop = 0;
       toggle.setAttribute('aria-expanded','true');
+      if (focusedId && !focused.isConnected) {
+        const index = matches.findIndex(patient => patient.id === focusedId);
+        const button = searchList.children[index]?.querySelector(focused.matches('.vgs-primary') ? '.vgs-primary' : '.vgs-name');
+        (button || query).focus();
+      } else if (focused === more && (moreFooter.hidden || !more.isConnected) ||
+                 focused === createAction && !createAction.isConnected) {
+        query.focus();
+      }
     }
+    more.onclick = () => {
+      const first = searchList.childElementCount;
+      appendSearchRows();
+      searchList.children[first]?.querySelector('.vgs-name')?.focus();
+    };
+    results.addEventListener('scroll',() => {
+      if (!searchState || moreFooter.hidden || results.hidden || root.activeElement === more) return;
+      if (results.scrollHeight - results.scrollTop - results.clientHeight <= results.clientHeight / 2) appendSearchRows();
+    },{passive:true,signal:events.signal});
+    searchList.addEventListener('focusin',event => {
+      if (!moreFooter.hidden && event.target.closest('.vgs-found-row') === searchList.lastElementChild) appendSearchRows();
+    },listen);
     function showCount(section, value) {
       const badge = get('.vgs-' + section + ' .vgs-count');
       badge.textContent = value == null ? '' : String(value);
@@ -929,7 +1001,7 @@
       if (!current()) { destroy(); return; }
       cancelRefresh(); updateDate();
       patients = new Map(); recentList.replaceChildren(); recent.hidden = true; displayedRecents = undefined;
-      results.replaceChildren(); get('.vgs-working').replaceChildren(); get('.vgs-working').hidden = true;
+      closeSearch(); get('.vgs-working').replaceChildren(); get('.vgs-working').hidden = true;
       schedule.replaceChildren(); feedback.replaceChildren(); query.value = '';
       for (const key of Object.keys(sections)) { get('.vgs-' + key + ' .vgs-related-body').replaceChildren(); showCount(key,null); }
       showScheduleCount(null);
@@ -967,7 +1039,7 @@
       if (destroyed) return;
       destroyed = true; cancelRefresh(); events.abort(); clearTimeout(midnight); visibilityObserver.disconnect();
       unsubscribePrivacy?.();
-      patients = new Map(); if (dialog.open) dialog.close();
+      patients = new Map(); closeSearch(); if (dialog.open) dialog.close();
       // Keep the stylesheet attached across views and discard the session DOM.
       launcher.remove(); page.remove(); dialog.remove();
       if (active?.scope === scope) active = null;
@@ -991,10 +1063,13 @@
       }
       if (results.contains(event.target) && ['ArrowUp','ArrowDown'].includes(event.key)) {
         event.preventDefault();
-        const buttons = [...results.querySelectorAll('.vgs-name')];
-        const idx = buttons.indexOf(event.target.closest('.vgs-found-row')?.querySelector('.vgs-name'));
-        const next = idx + (event.key === 'ArrowDown' ? 1 : -1);
-        (next < 0 ? query : buttons[Math.min(next,buttons.length - 1)])?.focus();
+        const row = event.target.closest('.vgs-found-row');
+        if (!row) {
+          if (event.key === 'ArrowUp') (searchList.lastElementChild?.querySelector('.vgs-name') || query).focus();
+          return;
+        }
+        if (event.key === 'ArrowUp') (row.previousElementSibling?.querySelector('.vgs-name') || query).focus();
+        else (row.nextElementSibling || row).querySelector('.vgs-name').focus();
       }
     },listen);
     function offSearch(event) {
@@ -1002,7 +1077,10 @@
     }
     doc.addEventListener('pointerdown',offSearch,listen);
     doc.addEventListener('focusin',offSearch,listen);
-    doc.addEventListener('vilda:home-encounter-changed',requestRefresh,listen);
+    doc.addEventListener('vilda:home-encounter-changed',() => {
+      if (searchState) searchState.directory = null; // Active visits can change the action on a result row.
+      requestRefresh();
+    },listen);
     function showView(next, focus = false) {
       if (!current()) return;
       view = next === 'office' ? 'office' : 'launch';
