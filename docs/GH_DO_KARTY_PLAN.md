@@ -1,6 +1,7 @@
 # Leczenie hormonem wzrostu / IGF-1 w Karcie pacjenta — plan przeniesienia z DocPro (P-GH-DO-KARTY)
 
-Stan na 2026-12-01: **etap 1 w szkicu PR do `audyt`** (gałąź `agent/gh-karta-etap1-wybor`). Dokument utrwala analizę,
+Stan na 2026-12-01: **etap 1 scalony do `audyt` (#1139); etap 2, krok 1 (siatka testów kalkulatora) w szkicu PR do
+`audyt`** (gałąź `agent/gh-kalkulator-siatka`). Dokument utrwala analizę,
 pomiary i proponowane etapy, żeby kolejne PR-y i inne wątki nie odtwarzały ich z rozmowy. Decyzje właściciela z 2026-12-01:
 D1 = B, D9 = propozycja z planu (potwierdzone po przeglądzie etapu 1), odstępstwa etapu 1 od makiety przyjęte;
 pozostałe — sekcja „Decyzje do podjęcia”.
@@ -105,8 +106,8 @@ i nie jest objęta etapem 1.
 | Etap | Zakres | Klasyfikacja zmiany | Zależności i stan |
 |---|---|---|---|
 | 0 | Warunki wstępne: scalenie #1120, makieta etapu 1, spis obliczeń bez czytelnego źródła, decyzje właściciela | brak | #1120 scalony 2026-11-30; makieta gotowa; spis obliczeń i lista testów gotowe poza repozytorium; decyzje otwarte |
-| 1 | „Dodaj leczenie” otwiera wybór rodzaju leczenia; rejestr modułów; sekcja GH w „Leczeniu” z dzisiejszym panelem i przejściem do DocPro | brak — bez zmiany zapisu i obliczeń | D1 = B, D9 potwierdzone, odstępstwa od makiety przyjęte (2026-12-01); szkic PR do `audyt` — opis wykonania niżej |
-| 2 | Zestaw testów kalkulatora; czytelne źródło obu plików GH; wyjęcie obliczeń do czytelnych modułów (także `gh_therapy_segments.js`) | refaktoryzacja: wyniki bez zmian, wykazane testem różnicowym; bez takiego dowodu zmiana kliniczna (§3) | zestaw testów od razu; reszta czeka na D5, D6, D8 |
+| 1 | „Dodaj leczenie” otwiera wybór rodzaju leczenia; rejestr modułów; sekcja GH w „Leczeniu” z dzisiejszym panelem i przejściem do DocPro | brak — bez zmiany zapisu i obliczeń | D1 = B, D9 potwierdzone, odstępstwa od makiety przyjęte (2026-12-01); scalony 2026-12-01 (#1139) — opis wykonania niżej |
+| 2 | Zestaw testów kalkulatora; czytelne źródło obu plików GH; wyjęcie obliczeń do czytelnych modułów (także `gh_therapy_segments.js`) | refaktoryzacja: wyniki bez zmian, wykazane testem różnicowym; bez takiego dowodu zmiana kliniczna (§3) | krok 1 (siatka testów kalkulatora) w szkicu PR, po scaleniu #1140 — opis niżej; kroki 2–3 czekają na D5, D6, D8, D10 |
 | 3 | Kalkulator dawki i wydania leku w sekcji GH; wynik zapisany w otwartej wizycie | funkcjonalna: ten sam kod obliczeń, nowe miejsce i zapis w wizycie; makieta | po etapie 1; czeka na D2, D4, D7, D10 |
 | 4a | Wpis w Karcie: pierwsze Włączenie i punkt z pomiaru bieżącej wizyty | funkcjonalna: te same reguły `VildaGhPunkty`; makieta | po etapie 1; czeka na D11 |
 | 4b | Edycja, usuwanie i punkt wsteczny w Karcie | funkcjonalna | po 4a |
@@ -171,7 +172,7 @@ Do potwierdzenia przy kodowaniu:
 - co robi „Przejdź do DocPro” w trybie „Tylko odczyt”: DocPro blokuje wtedy przyciski punktów GH, dopóki lekarz nie
   rozpocznie wizyty, więc sekcja mówi to wprost albo przycisk działa dopiero w rozpoczętej wizycie.
 
-Wykonanie etapu 1 (2026-12-01, szkic PR do `audyt`, gałąź `agent/gh-karta-etap1-wybor`; opis w
+Wykonanie etapu 1 (2026-12-01, scalone do `audyt` w #1139, gałąź `agent/gh-karta-etap1-wybor`; opis w
 `docs/PATIENT_TREATMENT.md`, „Wybór rodzaju leczenia i sekcja GH”):
 
 - **Okno (D1 = B):** `<dialog>` z nazwą „Wybierz rodzaj leczenia”, pozycje z opisami jak w makiecie (K2, T2). Fokus na
@@ -203,6 +204,31 @@ Trzy kroki, każdy bez zmiany zachowania aplikacji:
 3. **Wyjęcie obliczeń** do czytelnych modułów, z danymi w osobnych plikach, po jednym obszarze: tabela programów,
    przeliczenia jednostek, ostrzeżenia zakresu, teksty zaleceń, daty kontroli, dawki odniesienia z
    `gh_therapy_segments.js`. Każde z testem porównującym wynik z kodem sprzed zmiany.
+
+Wykonanie kroku 1 (2026-12-01, szkic PR do `audyt`, gałąź `agent/gh-kalkulator-siatka`; decyzja właściciela z 2026-12-01:
+najpierw scalenie #1140, potem tylko krok 1, bez archiwum materiałów):
+
+- **Gdzie liczy:** prawdziwy `gh_igf_therapy.js` w Chromium, na minimalnej stronie z tymi samymi znacznikami `<script>`
+  (adres z `?v=`, kolejność, `defer`) co `docpro.html` dla plików karty (`vilda_html.js`, moduły opakowań i dawki,
+  `vilda_schowek.js`). Atrapa DOM z testów jednostkowych nie wystarcza: zapis obliczenia w wizycie czyta wynik
+  selektorami CSS. Lekarz działa prawdziwymi zdarzeniami; dzień jest zamrożony (osobny kontekst przeglądarki na
+  pracownika, bo zegar Playwrighta należy do kontekstu). Strona zastępuje tylko odbiorców: zapis obliczenia w wizycie,
+  schowek i dymki.
+- **Siatka:** 570 przypadków głównych (program × preparat z listy karty × masa 8,5/15/33/62,5/107 kg × dawka: propozycja
+  programu albo wpis lekarza w mg/kg, mg/kg na podanie lub mg/d × liczba dni bez/30/120/365, dzień 2026-12-01) i 81
+  przypadków dat (9 dat dnia × Omnitrope 10 mg, Ngenla 24 mg, Increlex × ręczna data kontroli: brak, +45, +200 dni).
+- **Co zamraża:** pola dawki i kotwicę, notki, ostrzeżenie zakresu, podsumowanie, ilości leku na 90/180/własną/ręczną
+  liczbę dni, daty kontroli i teksty przycisków, teksty zaleceń skopiowane przyciskami „kliknij i skopiuj”,
+  `ghTherapyCalc` i ostatni zapis obliczenia w wizycie (`payload.ghCalculation`); liczby co do bitu.
+- **Gałęzie z listy „niewykonywane”:** objęte — ostrzeżenie zakresu GH (m.in. PNN, 15 kg, Omnitrope 10 mg), krok
+  Omnitrope 5 mg, teksty Increlexu na 90 i 180 dni, daty dla Ngenli. Poza krokiem 1: tygodniowa dawka odniesienia
+  w `gh_therapy_segments.js` (to nie kalkulator) i notatka wizyty kontrolnej do Terminarza (wymaga sejfu).
+- **Pliki:** `tests/e2e/gh-kalkulator-siatka.spec.mjs` (test i generator wzorca), `tests/support/gh-kalkulator-siatka.mjs`,
+  `tests/fixtures/gh-kalkulator-wzorzec.json` (ok. 2,1 MB, jeden przypadek na wiersz). Kontrola dodatnia: podmiana kroku
+  wstrzykiwacza w kalkulatorze daje różnicę. Czas: ok. 1,3 min (4 równoległe konteksty).
+- **Do decyzji właściciela:** CI dla PR-ów uruchamia tę siatkę tylko wtedy, gdy PR zmienia jej plik (lista podstawowych
+  E2E w `tests/support/odlamki-e2e.mjs`). Żeby chroniła każdą zmianę kalkulatora, trzeba ją dopisać do listy
+  podstawowych albo uruchamiać przy zmianie plików GH.
 
 ### Etap 3 — kalkulator w Karcie
 
