@@ -22480,14 +22480,16 @@ części 1 (`2aea2f4`): 44 z 65; stan po części 1 (`275d13f`): 12 z 65, E2E K3
   osobna poprawka.
 - Zmierzone w Chromium (komputer) i w modelu karty z prawdziwymi plikami. Safari / iOS — niezmierzone.
 
-**Walidacja.** Vitest `gh-dawka-domyslna` 59/59 (prawdziwe pliki karty i modułu dawki na atrapie dokumentu).
-E2E (Chromium, komputer; kod części 2 bez pola na kg po wyczyszczeniu): `gh-dawka-domyslna` 3/3, `gh-dawka-podawana`
-11/11, `gh-kalkulator-zmiana-pacjenta` 7/7 — K3 pada na `275d13f` (karta 1,0 mg/d) i bez każdej z dwóch części
-przeliczenia dla programu kursu. 53 pliki E2E, które dotykają karty i monitora GH (247 testów): 244 przeszły; przebudowa
-tabeli z karty podstawowej (`gh-odtworzenie-bez-przebudowy`) i KG-9 (`karta-leczenie-etap3`) przechodzą osobno 2/2
-na części 2 i na `275d13f` (porażki pod obciążeniem 4 workerów); ICD-10 w `home-workspace-patient-b1` pada w tym
-środowisku także na `275d13f`. ESLint, polityka repozytorium i składnia — zielone. Pełne `npm test` i E2E na kodzie
-końcowym — w toku (uzupełnienie w tym PR).
+**Walidacja.** Vitest `gh-dawka-domyslna` 65/65 (prawdziwe pliki karty i modułu dawki na atrapie dokumentu). E2E
+(Chromium, komputer i telefon) na kodzie końcowym: 53 pliki, które dotykają karty i monitora GH (247 testów) — 244
+przeszły; trzy porażki w `home-workspace-patient-b1` wynikały z wczytania `audyt` (#1139, zmiana tego pliku testów)
+w trakcie przebiegu — po nim plik przechodzi poza ICD-10, które w tym środowisku pada także bez tej zmiany i przechodzi
+w CI. K3 pada na `275d13f` i bez każdej z trzech części przeliczenia dla programu kursu. `npm test` — 1015 plików,
+34 520 testów (17 pominiętych), zielone. CI na `f1e9648` — wszystkie zadania zielone (E2E w trzech częściach,
+Safari/WebKit, Vitest, polityka, lint, wersje). Niezależny przegląd (trzech recenzentów i weryfikator każdego
+znaleziska): dwa błędy pierwszej, niewydanej wersji części 2 (nadpisanie cyfr wpisywanych w pole na kg, dawka
+poprzedniego preparatu w polu na kg) — naprawione z testami; program kursu przy pierwszym otwarciu karty — naprawiony
+(montaż); dwa błędy sprzed części 1 — w „Granicach”.
 
 **Wersje.** Część 1: `gh_igf_therapy.js` 35 → 36, `SW_VERSION` 1.1.631 → 1.1.632. Część 2: `gh_igf_therapy.js` 36 → 37 i `gh_therapy_monitor.js` 69 → 70 (`docpro.html`; karta także
 `index.html`), precache (append-only), `SW_VERSION` 1.1.634 → 1.1.635 (+ pin w
