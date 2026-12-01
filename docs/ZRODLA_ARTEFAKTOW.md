@@ -4527,7 +4527,11 @@ nazwy opisowe; komentarze rejestru (`P-…`) zostały przy kodzie.
 (0.21.5), a wynik porównano drzewem składni (espree): struktura, literały i operatory muszą być identyczne, a każdy
 identyfikator musi wskazywać to samo wiązanie (deklarację) — nazwy lokalne mogą się różnić, nazwy globalne i klucze
 właściwości nie. Każdą z 15 zmian sprawdzono tak zaraz po przeniesieniu; rozstrzyga porównanie końcowe: czytelny plik
-jest równoważny `gh_igf_therapy.js` w `audyt` `ff2d0ff5`, a źródło z 2026-07-07 — artefaktowi `202a3154`. Kontrola dodatnia: zamiana dwóch zmiennych w jednym wyrażeniu (`wartosc`/`waga`) i odwrócenie
+jest równoważny `gh_igf_therapy.js` w `audyt` `ff2d0ff5`, a źródło z 2026-07-07 — artefaktowi `202a3154`.
+Jedna zamierzona różnica (decyzja właściciela 2026-12-01, alert CodeQL w #1147): w ostrzeżeniu o zakresie dawki GH
+nazwa programu z pola formularza idzie do HTML przez `_tzEsc(prog)` zamiast `${prog}`. Ta gałąź działa tylko dla
+programów z zakresem GH (SNP, PNN, ZT, PWS, SGA) — dla nich tekst jest identyczny (229 przypadków siatki bez zmiany).
+Bez tej jednej zmiany plik jest równoważny artefaktowi. Kontrola dodatnia: zamiana dwóch zmiennych w jednym wyrażeniu (`wartosc`/`waga`) i odwrócenie
 granic zakresu Increlex są wykrywane. Osobno siatka 651 przypadków (`tests/e2e/gh-kalkulator-siatka.spec.mjs`) i testy
 e2e GH przechodzą na czytelnym pliku bez zmiany wzorca. Skrypt porównania (Node, `espree` i `eslint-scope` z
 `node_modules`, `esbuild` poza zależnościami repozytorium):

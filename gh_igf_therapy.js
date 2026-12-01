@@ -2490,7 +2490,8 @@ function recalc(){
       const rng = weekRangeDaily(prog);
       if (rng) {
         if (dailyEff < rng[0] || dailyEff > rng[1]) {
-          warn = `Efektywna dawka <strong>${fmt(dailyEff,3)} mg/kg/d</strong> jest <strong>poza zakresem</strong> programu <strong>${prog}</strong> (<em>${fmt(rng[0],3)}–${fmt(rng[1],3)} mg/kg/d</em>).`;
+          // Nazwa programu z pola formularza idzie do HTML — zawsze escapowana (CodeQL, #1147).
+          warn = `Efektywna dawka <strong>${fmt(dailyEff,3)} mg/kg/d</strong> jest <strong>poza zakresem</strong> programu <strong>${_tzEsc(prog)}</strong> (<em>${fmt(rng[0],3)}–${fmt(rng[1],3)} mg/kg/d</em>).`;
         }
       }
     }
