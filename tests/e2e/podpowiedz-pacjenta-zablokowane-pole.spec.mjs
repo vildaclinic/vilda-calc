@@ -56,7 +56,14 @@ async function uzbrojSonde(page) {
     const dd = document.querySelector('.vilda-ac-dd');
     if (!dd) throw new Error('brak .vilda-ac-dd — podpowiedź nie została zainicjowana');
     if (window.__acSonda && window.__acSonda.obs) window.__acSonda.obs.disconnect();
-    const sonda = { otwarcia: 0, obs: null };
+    if (!window.__acSonda) {
+      const vault = window.VildaVault, list = vault.listPatients;
+      vault.listPatients = function (...args) {
+        window.__acSonda.odczyty++;
+        return list.apply(this, args);
+      };
+    }
+    const sonda = { otwarcia: 0, odczyty: 0, obs: null };
     sonda.obs = new MutationObserver(() => { if (dd.style.display === 'block') sonda.otwarcia += 1; });
     sonda.obs.observe(dd, { attributes: true, attributeFilter: ['style'] });
     window.__acSonda = sonda;
@@ -70,6 +77,7 @@ async function klikBezPodpowiedzi(page, selektor) {
   await page.locator(selektor).click();
   await page.waitForTimeout(900);
   const n = await otwarcia(page);
+  expect(await page.evaluate(() => window.__acSonda.odczyty), `${selektor}: zablokowane pole nie odczytuje kartoteki`).toBe(0);
   expect(await lista(page).isVisible(), `${selektor}: lista ukryta w chwili pomiaru`).toBe(false);
   return n;
 }

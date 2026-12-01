@@ -43,7 +43,7 @@ function production(source, name, parentName) {
 }
 const helpers = auth.slice(auth.indexOf('/* P-PRZYPOMNIENIA-STAN:'), auth.indexOf('async function tn('));
 const inlineCode = helpers + ['Br', 'Rr', 'xe', 'remOdswiez'].map(name => production(auth, name)).join('\n');
-const badgeCode = 'var RemBadgeSequence = 0;\n' + ['kt', 'E'].map(name => production(chrome, name)).join('\n');
+const badgeCode = chrome.slice(chrome.indexOf('var RemBadgeSequence'), chrome.indexOf('function Nq('));
 const deferred = () => { let resolve, reject; const promise = new Promise((ok, fail) => { resolve = ok; reject = fail; }); return { promise, resolve, reject }; };
 const groups = title => [{ patientId: 'fictional', patientName: 'Fikcyjny Pacjent', notes: [{ id: 'fictional-note', title, category: 'followup', dueDateISO: '2026-10-28' }] }];
 
@@ -70,6 +70,7 @@ function environment(code = inlineCode) {
     getElementById: id => ({ remindersInline: host, vildaRemindersBtn: button, vildaRemindersBadge: badge })[id],
     querySelector: () => null };
   const win = { document: doc, innerWidth: 1440, VildaVault: vault, requestAnimationFrame: fn => frames.push(fn) };
+  win.top = win; win.parent = win;
   const context = vm.createContext({ i: win, r: win, o: doc, jt: () => win.VildaVault,
     Date: class extends Date { constructor(...args) { if (args.length) super(...args); else super(2026, 9, 28, 12, 0, 0); } },
     dl: () => state.allowed && state.unlocked, Fr: () => !!state.hidden,
@@ -78,7 +79,7 @@ function environment(code = inlineCode) {
     oi: (kind, label, list) => list.length ? element('section', { text: label }, list) : null,
     Tr: vi.fn(), ul: vi.fn(), Nr: vi.fn(), Dr: vi.fn(), Ot: vi.fn(),
     ni: false, Ir: '2026-10-28', wn: vi.fn(), ze: 0,
-    H: () => false, _t: vi.fn(), ve: vi.fn(), Nq: () => 'wpisów',
+    H: () => false, fe: () => '2026-10-28', _t: vi.fn(), ve: vi.fn(), Nq: () => 'wpisów',
     clearTimeout: () => {}, setTimeout: fn => { timers.push(fn); return timers.length; },
   });
   vm.runInContext(code + '\n' + searchReturnCode, context);
@@ -282,6 +283,43 @@ describe('production fullscreen reminder refresh', () => {
 });
 
 describe('production reminder badge read boundary', () => {
+  it.each(['success', 'failure', 'superseded', 'lock'])('disposes the badge reader after %s without a second read', async completion => {
+    const e = environment(badgeCode), pending = deferred();
+    const scope = { listPatientNotesDueByDate: vi.fn(() => pending.promise), dispose: vi.fn() };
+    e.vault.createCalendarReader = vi.fn(() => scope);
+    const task = e.context.kt();
+    expect(scope.listPatientNotesDueByDate).toHaveBeenCalledTimes(1);
+    const { isCurrent } = e.vault.createCalendarReader.mock.calls[0][0];
+    expect(isCurrent()).toBe(true);
+    if (completion === 'superseded') e.context.E();
+    if (completion === 'lock') {
+      e.state.unlocked = false;
+      e.context.RemIdentityChanged();
+    }
+    if (completion === 'superseded' || completion === 'lock') {
+      expect(isCurrent()).toBe(false);
+      expect(scope.dispose).toHaveBeenCalledTimes(1);
+    }
+    if (completion === 'failure') pending.reject(Error('FIKCYJNY_BŁĄD_ODCZYTU'));
+    else pending.resolve(groups('TERAZ'));
+    await task;
+    expect(scope.dispose).toHaveBeenCalledTimes(1);
+    expect(e.vault.listPatientNotesDueByDate).not.toHaveBeenCalled();
+    if (completion === 'success') {
+      expect(e.context.ve).toHaveBeenCalledWith(1, 'today');
+      expect(e.context.RemPresentation(e.state.userId)).toEqual({ state: 'today', count: 1 });
+      expect(e.context.RemPresentation('other-account')).toBeNull();
+    } else if (completion === 'lock') {
+      expect(e.button.hidden).toBe(true);
+      expect(e.context.ve.mock.calls).toEqual([[0, 'empty']]);
+      expect(e.context.RemPresentation(e.state.userId)).toBeNull();
+    } else {
+      expect(e.context.ve).not.toHaveBeenCalled();
+      expect(e.button.getAttribute('data-count')).toBe('5');
+      if (completion === 'failure') expect(e.button.getAttribute('data-state')).toBe('error');
+    }
+  });
+
   it.each(['empty', 'today', 'overdue', 'loading', 'error', 'locked'])('keeps the action tooltip and accessible state after a %s refresh', async state => {
     const e = environment(badgeCode);
     if (state === 'empty') e.vault.listPatientNotesDueByDate.mockResolvedValueOnce([]);

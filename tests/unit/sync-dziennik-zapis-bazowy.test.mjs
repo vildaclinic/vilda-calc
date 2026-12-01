@@ -129,6 +129,8 @@
 // Retencja dodatkowo czyta metadane znanych usuniętych głów wizyt: jeden getUserMeta w Ze i jedna transakcja meta
 // readonly w prywatnym/chmurze. Wszystkie zapisy, wyniki operacji, powiadomienia, bramka, bazy i ustawienia są
 // identyczne z poprzednią fiksturą; pełny audyt różnic obejmuje 56 liczników crypto i 3 ślady tego samego odczytu.
+// Gabinet: po „imporcie karty innego konta” każdy wariant dodatkowo rejestruje jedno
+// onPatientDirectoryChanged i jeden zapis anonimowego sygnału vilda-note-changed-ping-v1.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -149,7 +151,7 @@ const PRZERWA_MS = 3500;
 // Kolejność jak na stronie głównej aplikacji (bez vilda_sync.js i modułów interfejsu).
 const SKRYPTY = ['vilda_crypto.js', 'vilda_retention.js', 'vilda_care_plan_model.js', 'vilda_clinical_crypto.js',
   'vilda_patient_checkpoint_store.js', 'vilda_patient_checkpoint.js', 'vilda_vault.js'];
-const POWIADOMIENIA = ['onPatientSaved', 'onPatientDeleted', 'onPatientNoteChanged', 'onNoteChanged', 'onPatientListChanged',
+const POWIADOMIENIA = ['onPatientSaved', 'onPatientDeleted', 'onPatientDirectoryChanged', 'onPatientNoteChanged', 'onNoteChanged', 'onPatientListChanged',
   'onCredentialChanged', 'onPreferenceChanged', 'onPasskeyChanged', 'onUnlock', 'onLock'];
 const HASLO_1 = 'Fikcyjne#ZapisBazowy!2026aa';
 const HASLO_2 = 'Fikcyjne#ZapisBazowy!2026bb';

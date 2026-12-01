@@ -914,12 +914,14 @@
       "databases"
      ],
      "localStorage": [
+      "set vilda-note-changed-ping-v1",
       "set vilda-note-changed-ping-v1"
      ],
      "sessionStorage": [],
      "krypto": 14,
      "powiadomienia": {
-      "onPatientNoteChanged": 1
+      "onPatientNoteChanged": 1,
+      "onPatientDirectoryChanged": 1
      },
      "magazyn": [
       "getPatientForUser(<uid>)",
@@ -2344,12 +2346,14 @@
       "tx vilda_user_<uid> [tombstones] readwrite start ×3"
      ],
      "localStorage": [
+      "set vilda-note-changed-ping-v1",
       "set vilda-note-changed-ping-v1"
      ],
      "sessionStorage": [],
      "krypto": 14,
      "powiadomienia": {
-      "onPatientNoteChanged": 1
+      "onPatientNoteChanged": 1,
+      "onPatientDirectoryChanged": 1
      }
     },
     {
@@ -3515,6 +3519,7 @@
       "tx vilda_user_<uid> [notes] readonly start ×2"
      ],
      "localStorage": [
+      "set vilda-note-changed-ping-v1",
       "set vilda-note-changed-ping-v1"
      ],
      "sessionStorage": [
@@ -3522,7 +3527,8 @@
      ],
      "krypto": 13,
      "powiadomienia": {
-      "onPatientNoteChanged": 1
+      "onPatientNoteChanged": 1,
+      "onPatientDirectoryChanged": 1
      }
     },
     {
@@ -4557,6 +4563,7 @@
       "databases"
      ],
      "localStorage": [
+      "set vilda-note-changed-ping-v1",
       "set vilda-note-changed-ping-v1"
      ],
      "sessionStorage": [
@@ -4564,7 +4571,8 @@
      ],
      "krypto": 14,
      "powiadomienia": {
-      "onPatientNoteChanged": 1
+      "onPatientNoteChanged": 1,
+      "onPatientDirectoryChanged": 1
      }
     },
     {

@@ -16,6 +16,20 @@ sesji i szyfrowanego zamiaru wznowienia w tej samej karcie.
 
 ## Gabinet jako zwykłe wejście, PR 2
 
+W `vilda_home_gabinet_start.js` odblokowana sesja Gabinetu przechowuje w pamięci
+pola potrzebne do wyświetlenia kartoteki i gotową listę trzech ostatnich pacjentów.
+Zakres tego wyniku wyznaczają konto, instancja sejfu, dokument i dzień.
+Sekcje planów i terminarza mają odrębne odczyty. Zmiany kartotek, wizyt i import
+unieważniają odpowiedni wynik. Zachowanie przy powrocie i przy bezpośrednim
+imporcie sprawdzają `tests/e2e/home-gabinet-directory.spec.mjs` oraz
+`tests/e2e/home-gabinet-overview.spec.mjs`.
+
+W `vilda_vault.js` import zaszyfrowanej koperty pacjenta i migracja nazwisk
+powiadamiają odbiorców przez `onPatientDirectoryChanged`, również po częściowym
+zapisie. Sygnał nie zawiera danych pacjenta. Odtworzenie tej zmiany względem
+poprzedniego artefaktu sprawdza `node tools/patient-directory-change-vault-delta.mjs`.
+Testy udanego zapisu, błędu i operacji bez zmian są w `tests/unit/blokada-importu.test.mjs`.
+
 W `vilda_data_import_export.js` producent pierwszego odtworzenia sesji (`Fe`)
 odtwarza pełny formularz i uwzględnia wpisaną w międzyczasie masę lub wzrost.
 Źródłem wpisu jest zaufane zdarzenie pola pomiaru, a źródłem odwzorowania
@@ -32,6 +46,14 @@ można wyeksportować lub zapisać wizytę. Uzupełnienie P-DOB-WYNIK-ODTWORZENI
 w `docs/clinical/ALGORITHMS.md` zawiera wejścia datowe, wyniki i źródła wieku.
 Przypadki z datą urodzenia i z ręcznie podanym wiekiem są w
 `tests/e2e/compact-start-autocomplete.spec.mjs`.
+
+Podpowiedzi pacjentów w polach imienia i nazwiska obsługuje
+`showPatientSuggestions` w `vilda_auth_ui.js`. Pierwsze wyszukiwanie odczytuje
+kartotekę, a kolejne zapytania korzystają z wyniku w pamięci otwartej strony.
+`clearPatientSuggestions` usuwa wynik przy zmianie danych lub sesji.
+Warstwę bieżącą odtwarza `node tools/clinical-audit-auth-delta.mjs --write`
+po nadaniu wersji zasobów. Zachowanie listy przy blokadzie i zmianie pacjenta
+sprawdza też `tests/e2e/podpowiedz-pacjenta-zablokowane-pole.spec.mjs`.
 
 Prefill danych urodzeniowych w `sga_birth_module.js` korzysta z tego samego
 odczytu kartoteki albo wybranej wizyty co `vilda_perinatal_source.js`. Łatka
@@ -849,12 +871,15 @@ natywny renderer wierszy/kategorii. `Rr`, `xe` i `remOdswiez` pozostają punktem
 montowania i harmonogramem. Nasłuchy geometrii w `Wr` wywołują
 `remInlineLayout`, a zdarzenia danych nadal wywołują `xe`.
 
-W `vilda_chrome.js` licznik `RemBadgeSequence` jest obok `kt`; `E` unieważnia
-poprzedni odczyt przy samym planowaniu odświeżenia. `kt` sprawdza numer żądania,
-tożsamość konta i sejfu przed zmianą DOM albo licznika pamięci sesji. Brak nowego
-bundlera, zależności aplikacji i pliku ładowanego w runtime. Testy
-`reminders-read-state.test.mjs` wycinają funkcje przez AST i wykonują ten kod,
-bez odrębnej kopii algorytmu. Szczegóły: P-PRZYPOMNIENIA-STAN w ALGORITHMS.md.
+W `vilda_chrome.js` powłoka odczytuje przypomnienia dla dzwonka przez
+`createCalendarReader` w funkcji `kt`. Strona otwarta samodzielnie wykonuje
+ten sam odczyt. Osadzony panel pobiera od powłoki stan i liczbę przypomnień
+dla bieżącego konta przez `getReminderBadgePresentation`. `RemCancelRead`
+unieważnia żądanie i zwalnia czytnik, a `kt` sprawdza numer żądania, konto
+i sejf przed publikacją wyniku. Testy `reminders-read-state.test.mjs` wykonują
+te funkcje z artefaktu. Test `header-bell-states.spec.mjs` sprawdza współpracę
+powłoki i panelu w przeglądarce. Powiązany wpis w ALGORITHMS.md nosi nazwę
+P-PRZYPOMNIENIA-STAN.
 
 ## Łatka P-PRZYPOMNIENIA-ECHO (`vilda_auth_ui.js` 485 → 486, 2026-10-13)
 

@@ -5,8 +5,11 @@ import { applyTreatmentSyncHydrationDelta, restoreTreatmentSyncHydrationBaseline
 import { applyDirectoryVisitHistoryDelta, applyVisitHeaderNameDelta, restoreVisitHeaderNameBaseline } from '../../tools/visit-header-name-delta.mjs';
 import { applyRecentVisitDateIndexDelta, restoreRecentVisitDateIndexBaseline } from '../../tools/recent-visit-date-index-vault-delta.mjs';
 
+import { applyPatientDirectoryChangeDelta, restorePatientDirectoryChangeBaseline } from '../../tools/patient-directory-change-vault-delta.mjs';
+
 const read = file => readFileSync(new URL('../../' + file, import.meta.url), 'utf8');
-const current = read('vilda_vault.js');
+const deployed = read('vilda_vault.js');
+const current = restorePatientDirectoryChangeBaseline(deployed);
 const integrated = restoreVisitHeaderNameBaseline(current);
 const manifest = JSON.parse(read('runtime/treatment-sync-hydration-v1/manifest.json'));
 const hash = value => createHash('sha256').update(value).digest('hex');
@@ -14,6 +17,15 @@ const native = value => value.slice(value.indexOf('/* BEGIN VILDA CLINICAL WORKS
   value.indexOf('/* END VILDA CLINICAL WORKSPACE NATIVE V1 */') + '/* END VILDA CLINICAL WORKSPACE NATIVE V1 */'.length);
 
 describe('treatment sync hydration exact outer Vault layer', () => {
+  it('reproduces the native directory signal without altering its predecessor or private workspace bytes', () => {
+    expect(hash(current)).toBe('0e441afe3860d4b15aa95751c41c3ef74285c27c381dd4ea59115748d0021ffd');
+    expect(applyPatientDirectoryChangeDelta(current)).toBe(deployed);
+    expect(applyPatientDirectoryChangeDelta(deployed)).toBe(deployed);
+    expect(restorePatientDirectoryChangeBaseline(current)).toBe(current);
+    expect(native(deployed)).toBe(native(current));
+    expect(() => restorePatientDirectoryChangeBaseline(deployed + '\n')).toThrow(/integrated image/);
+    expect(() => applyPatientDirectoryChangeDelta(current + '\n')).toThrow(/input/);
+  });
   it('replays the directory name projection over the unchanged hydration image', () => {
     const directory = applyVisitHeaderNameDelta(integrated);
     expect(restoreVisitHeaderNameBaseline(directory)).toBe(integrated);
