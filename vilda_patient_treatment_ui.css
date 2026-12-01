@@ -633,7 +633,7 @@ dialog.vpt-chooser {
   overflow: auto;
   overscroll-behavior: contain;
   transform: translate(-50%, -50%);
-  border: var(--border-hairline, 1px) solid #d0dede;
+  border: var(--border-hairline, 1px) solid var(--line);
   border-radius: var(--radius-14, 14px);
   background: #fff;
   color: #294b55;
@@ -655,9 +655,9 @@ dialog.vpt-chooser::backdrop { background: #163b4b66; }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 16px var(--vpt-chooser-inset);
-  border-bottom: var(--border-hairline, 1px) solid #d0dede;
+  gap: var(--space-12px);
+  padding: var(--space-16px) var(--vpt-chooser-inset);
+  border-bottom: var(--border-hairline, 1px) solid var(--line);
 }
 .vpt-chooser .vpt-chooser-copy { display: flex; flex-direction: column; min-width: 0; }
 .vpt-chooser .vpt-chooser-owner { margin: 0; color: #566f75; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
@@ -673,23 +673,23 @@ dialog.vpt-chooser::backdrop { background: #163b4b66; }
   margin: 0;
   padding: 0;
   border: var(--border-hairline, 1px) solid #dbe7e8;
-  border-radius: 10px;
+  border-radius: var(--radius-10);
   background: #fff;
   color: #294b55;
 }
-.vpt-chooser .vpt-chooser-list { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 18px var(--vpt-chooser-inset) 22px; list-style: none; }
+.vpt-chooser .vpt-chooser-list { display: flex; flex-direction: column; gap: var(--space-10px); margin: 0; padding: var(--space-18px) var(--vpt-chooser-inset) 22px; list-style: none; }
 .vpt-chooser .vpt-chooser-list > li { margin: 0; padding: 0; list-style: none; }
 .vpt-chooser .vpt-chooser-option {
   box-sizing: border-box;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-12px);
   width: 100%;
   min-height: 60px;
   margin: 0;
-  padding: 8px 10px;
+  padding: var(--space-8px) var(--space-10px);
   border: var(--border-hairline, 1px) solid #8fb3b8;
-  border-radius: 8px;
+  border-radius: var(--radius-8);
   background: #fff;
   color: #294b55;
   text-align: left;
@@ -706,10 +706,10 @@ html.vilda-home-workspace .vpt-chooser :is(.vpt-chooser-close, .vpt-chooser-opti
   transform: none !important;
   transition: none !important;
 }
-html.vilda-home-workspace .vpt-chooser .vpt-chooser-close { border-color: #dbe7e8 !important; border-radius: 10px !important; color: #294b55 !important; }
-html.vilda-home-workspace .vpt-chooser .vpt-chooser-option { min-height: 60px !important; border-color: #8fb3b8 !important; border-radius: 8px !important; color: #294b55 !important; }
+html.vilda-home-workspace .vpt-chooser .vpt-chooser-close { border-color: #dbe7e8 !important; border-radius: var(--radius-10) !important; color: #294b55 !important; }
+html.vilda-home-workspace .vpt-chooser .vpt-chooser-option { min-height: 60px !important; border-color: #8fb3b8 !important; border-radius: var(--radius-8) !important; color: #294b55 !important; }
 html.vilda-home-workspace .vpt-chooser .vpt-chooser-option:hover { background: #f3f8f8 !important; }
-.vpt-chooser :is(.vpt-chooser-close, .vpt-chooser-option):focus-visible { outline: 2px solid #007c84; outline-offset: 2px; }
+.vpt-chooser :is(.vpt-chooser-close, .vpt-chooser-option):focus-visible { outline: var(--border-emphasis) solid #007c84; outline-offset: 2px; }
 .vpt-chooser .vpt-chooser-icon {
   display: inline-flex;
   flex: 0 0 36px;
@@ -717,7 +717,7 @@ html.vilda-home-workspace .vpt-chooser .vpt-chooser-option:hover { background: #
   justify-content: center;
   width: 36px;
   height: 36px;
-  border-radius: 8px;
+  border-radius: var(--radius-8);
   background: #e6f3f3;
   color: #006b72;
 }
@@ -728,14 +728,14 @@ html.vilda-home-workspace .vpt-chooser .vpt-chooser-option:hover { background: #
 @media (max-width: 600px) {
   dialog.vpt-chooser { --vpt-chooser-inset: 14px; }
   .vpt-chooser h2 { font-size: 19px; }
-  .vpt-chooser .vpt-chooser-list { padding-block: 14px; }
+  .vpt-chooser .vpt-chooser-list { padding-block: var(--space-14px); }
 }
 
 /* Sekcja GH: dzisiejszy panel (D9 — do potwierdzenia właściciela) pod nagłówkiem w stylu pozostałych sekcji
  * „Leczenia”. Nagłówek panelu z vilda_auth_ui.js zastępuje nagłówek sekcji; wygląd przełącznika i kafli bez zmian. */
 .vhome-treatment .vpt-gh { scroll-margin-top: 16px; }
 :is(.vhome-treatment, .vpt-chooser) .vpt-nowrap { white-space: nowrap; }
-.vhome-treatment .vpt-gh:focus-visible { outline: 2px solid var(--vpt-accent); outline-offset: -2px; }
+.vhome-treatment .vpt-gh:focus-visible { outline: var(--border-emphasis) solid var(--vpt-accent); outline-offset: -2px; }
 .vhome-treatment .vpt-gh > .vpt-heading { margin-bottom: var(--space-12px); }
 html.vilda-home-workspace .vhome-native-patient-card .vhome-treatment .vpt-gh-panel .vilda-gh-summary {
   padding: 0;
