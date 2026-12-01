@@ -22586,10 +22586,12 @@ w `gh-edycja-karta`, „ten sam ciąg” w `gh-punkty-monitor-api`).
 - Zmierzone w Chromium (komputer i telefon) i na atrapie monitora. Safari / iOS — niezmierzone.
 
 **Walidacja.** Vitest: pliki, które ładują monitor albo jego atrapę, oraz testy wersji — 34 pliki, 1643/1643; nowy
-`gh-edycja-karta` 17/17. E2E (Chromium, komputer, osobne drzewo): `gh-edycja-*`, `gh-program-biezacy-docpro`,
-`gh-punkty-charakterystyka`, `gh-dawka-podawana`, `gh-kalkulator-zmiana-pacjenta`, `gh-punkty-monitor-api` i nowy
-`gh-edycja-karta` — 48/48; nowe pliki dwukrotnie — 14/14. ESLint i polityka repozytorium — zielone. Pełne `npm test`
-i pełny zestaw E2E GH — w toku (uzupełnienie w tym PR).
+`gh-edycja-karta` 17/17. `npm test` — 1016 plików, 34 544 testy (17 pominiętych), zielone. E2E (Chromium): 55 plików,
+które dotykają karty i monitora GH (259 testów, w tym na telefonie) — 257 przeszły; dwie porażki pod obciążeniem
+(`gh-wiersze-start-blokada` A — przekroczony czas, `karta-pacjenta-porzadki` P1 + P4 — zmiana sesji) przechodzą osobno
+2/2; nowy `gh-edycja-karta` 4/4 (dwukrotnie). CI — zielone poza „Zrzutami wyglądu”, które nie startują z powodu
+niedostępnych serwerów pakietów Ubuntu. Niezależna kontrola testów: zmienione oczekiwania wynikają wyłącznie z tej
+zmiany, zamiany wyroczni dotyczą jednego fragmentu i sprawdzają, że występuje dokładnie raz.
 
 **Wersje.** `gh_therapy_monitor.js` 70 → 71 (`docpro.html`), precache (append-only), `SW_VERSION` 1.1.636 → 1.1.637
 (+ pin w `tests/unit/klirens-ui-model.test.mjs`), `tests/fixtures/wersje-zasobow.json` — z `npm run podbij-wersje`
