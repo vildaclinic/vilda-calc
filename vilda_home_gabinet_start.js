@@ -945,7 +945,14 @@
       launcher.remove(); page.remove(); dialog.remove();
       if (active?.scope === scope) active = null;
     }
-    query.oninput = () => query.value.trim() ? search() : closeSearch();
+    // This field filters the directory. Document-level input/change handlers
+    // update the clinical forms and their tools.
+    query.oninput = event => {
+      event.stopPropagation();
+      if (query.value.trim()) search();
+      else closeSearch();
+    };
+    query.onchange = event => event.stopPropagation();
     toggle.onclick = () => {
       if (!results.hidden && !query.value) { closeSearch(); return; }
       query.value = ''; search();
