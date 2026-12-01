@@ -112,9 +112,9 @@ test('kontrola siatki: strona testowa ładuje prawdziwe pliki z docpro.html, a z
   let podmienione = 0;
   await page.route('**/gh_igf_therapy.js*', async (route) => {
     podmienione += 1;
-    const odp = await route.fetch(), zrodlo = await odp.text(), wzor = 'case"Omnitrope 10 mg":r=.1;';
+    const odp = await route.fetch(), zrodlo = await odp.text(), wzor = "case 'Omnitrope 10 mg':   step = 0.1;";
     expect(zrodlo.split(wzor).length - 1).toBe(1);
-    await route.fulfill({ response: odp, body: zrodlo.replace(wzor, 'case"Omnitrope 10 mg":r=.2;') });
+    await route.fulfill({ response: odp, body: zrodlo.replace(wzor, "case 'Omnitrope 10 mg':   step = 0.2;") });
   });
   const zmieniony = await wykonaj(page, p);
   expect(podmienione).toBe(1);
