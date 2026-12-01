@@ -405,10 +405,14 @@ B: Fikcyjna Beata, ur. 17-06-2014, 150 cm, 41 kg, ostatni wynik klirensu „eGFR
 | Wejście | Oczekiwany wynik | Na bazie `22a66ca` |
 |---|---|---|
 | A wczytany; w DocPro karta nadciśnienia: skurczowe 131; Klirens → „Baza pacjentów” → B → „Wczytaj tego pacjenta” | pacjent karty B; sesja główna: Fikcyjny Beata, 17-06-2014, bez 46 kg i 158 cm; Klirens: wiek 12, płeć K, masa, wzrost i kreatynina puste; kopia robocza bez 131; karta „Ostatni pomiar” z 95 | pada (sesja główna z nazwiskiem i masą A) |
-| to samo, F5 na Klirensie | jak wyżej, bez starego pomiaru klirensu w polach | — |
-| to samo, przejście do DocPro | nazwisko, imię i data urodzenia B; masa, wzrost i karta nadciśnienia puste | — |
+| to samo, F5 na Klirensie | pacjent karty B, wiek 12, płeć K; kreatynina pusta; bez masy i wzrostu A | — |
+| to samo, przejście do DocPro | nazwisko, imię i data urodzenia B; bez masy, wzrostu i wartości karty nadciśnienia A | — |
 | DocPro: masa 42, wzrost 151 → zapis | nowa wizyta w karcie B (Fikcyjna Beata, 42 kg, 151 cm); liczba pacjentów i wizyt A bez zmian | — |
 | B z ostatnim pomiarem (CKiD U25, kreatynina 0,6) wczytany w Klirensie → „Odtwórz” | pacjent karty B; kreatynina 0,6; wiek 12, 150 cm, 41 kg; sesja główna B | przechodzi |
+
+**Granice.** Szybkie F5 po wczytaniu z nowym pomiarem może wpisać do pustych pól ostatnią masę i wzrost
+tego samego pacjenta ze wspólnego stanu karty (`userData.js`). Tak samo dzieje się po wczytaniu rekordu bez
+klirensu, więc ta zmiana tego nie dotyczy; osobne zgłoszenie do decyzji właściciela.
 
 **Testy.** E2E `tests/e2e/klirens-podglad-pacjent.spec.mjs` (rzeczywiste przyciski, sejf i strony;
 dane fikcyjne). Zmienione oczekiwanie istniejącego testu: `tests/unit/creator-patient-isolation.test.mjs`

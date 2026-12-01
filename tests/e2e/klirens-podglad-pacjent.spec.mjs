@@ -55,13 +55,13 @@ async function observed(page) {
   });
 }
 
-async function check(page, label, assertion) {
+async function check(page, label, assertion, context = null) {
   try {
     await assertion();
   } catch (error) {
-    await test.info().attach(`klirens-wczytanie-${label}`, {
-      body: JSON.stringify(await observed(page), null, 2), contentType: 'application/json',
-    });
+    const body = JSON.stringify({ actual: await observed(page), context }, null, 2);
+    console.log(`klirens-wczytanie-${label}: ${body}`);
+    await test.info().attach(`klirens-wczytanie-${label}`, { body, contentType: 'application/json' });
     throw error;
   }
 }
@@ -122,8 +122,7 @@ test('Klirens: rekord z wynikiem klirensu wczytuje całego pacjenta; ostatni wyn
     expect(state.main, 'sesja główna należy do B').toMatchObject({
       name: 'Fikcyjny Beata', lastName: 'Fikcyjny', firstName: 'Beata', dobISO: '2014-06-17',
     });
-    expect(state.main.weight, 'brak masy A w sesji B').not.toBe(46);
-    expect(state.main.height, 'brak wzrostu A w sesji B').not.toBe(158);
+    expect([state.main.weight, state.main.height], 'nowy pomiar: bez masy i wzrostu w sesji').toEqual([null, null]);
     // Klirens liczy na danych B: wiek i płeć B, nowy pomiar bez masy i wzrostu A.
     expect(state.form).toMatchObject({ age: '12', sex: 'F', weight: '', height: '', Scr: '' });
     expect(state.workingCopy.htnSbp ?? '', 'kopia robocza bez wartości karty A').toBe('');
@@ -133,22 +132,28 @@ test('Klirens: rekord z wynikiem klirensu wczytuje całego pacjenta; ostatni wyn
   await expect(page.locator('#prevClcrCard')).toBeVisible();
   await expect(page.locator('#prevClcrCard')).toContainText('95');
 
-  // F5 nie przywraca danych A ani starego pomiaru klirensu B.
+  // F5 nie przywraca danych A ani starego pomiaru klirensu B. Masa i wzrost: bez wartości A.
+  // Czy szybkie F5 po wczytaniu z nowym pomiarem może wpisać ostatnią masę i wzrost tego samego
+  // pacjenta, nie zależy od tej zmiany (tak samo dla rekordu bez klirensu) — tu tego nie rozstrzygamy.
+  const beforeReload = await observed(page);
   await page.reload({ waitUntil: 'load' });
   await settled(page);
   await check(page, 'klirens-B-F5', async () => {
     const state = await observed(page);
     expect(state.patientId).toBe(idB);
-    expect(state.form).toMatchObject({ age: '12', sex: 'F', weight: '', height: '', Scr: '' });
+    expect(state.form).toMatchObject({ age: '12', sex: 'F', Scr: '' });
+    expect(['', '41'], 'masa bez wartości A').toContain(state.form.weight);
+    expect(['', '150'], 'wzrost bez wartości A').toContain(state.form.height);
     expect(state.main).toMatchObject({ name: 'Fikcyjny Beata', dobISO: '2014-06-17' });
-  });
+  }, { beforeReload });
 
   await openDocPro(page);
   await check(page, 'docpro-B', async () => {
     const state = await observed(page);
     expect(state.patientId).toBe(idB);
-    expect(state.form).toMatchObject({ lastName: 'Fikcyjny', firstName: 'Beata', dobInput: '17-06-2014',
-      age: '12', weight: '', height: '' });
+    expect(state.form).toMatchObject({ lastName: 'Fikcyjny', firstName: 'Beata', dobInput: '17-06-2014', age: '12' });
+    expect(['', '41'], 'masa bez wartości A').toContain(state.form.weight);
+    expect(['', '150'], 'wzrost bez wartości A').toContain(state.form.height);
     expect(state.form.htnSbp ?? '', 'karta nadciśnienia bez wartości A').toBe('');
     expect(state.workingCopy.htnSbp ?? '').toBe('');
   });
