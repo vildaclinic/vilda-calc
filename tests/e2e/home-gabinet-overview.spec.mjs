@@ -1076,7 +1076,7 @@ test('patient Overview reminders keep their complete actions and native dates at
   await expect(frame.locator('#vhomePatientOverview').getByRole('tab', { name: 'Status', exact: true })).toHaveAttribute('aria-selected', 'true');
   await frame.evaluate(async () => {
     window.VildaHomeRemindersRuntime.refresh();
-    await new Promise(resolve => requestAnimationFrame(resolve));
+    await new Promise(resolve => { requestAnimationFrame(resolve); });
   });
   await expect(slot.locator('#remindersInline')).toHaveCount(0);
   await expect(page.locator('#vildaRemindersBtn')).toHaveAttribute('data-count', '3');
