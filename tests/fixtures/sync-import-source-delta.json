@@ -1,7 +1,7 @@
 {
   "vilda_vault.js": {
     "baseSHA256": "916ff665a3799a231732756102ea40bca1744027b30d8efcf6c41a4bfedfcb57",
-    "integratedSHA256": "a39cf3f6f75a79db17b00a2e7617affb124bb5dbae710d70771b4cbe6594c74a",
+    "integratedSHA256": "6b53b27411e0da5c60f5c2f64435fe2b61bf6befbca6684aac626965d80c064e",
     "changes": [
       {
         "offset": 0,
@@ -626,7 +626,7 @@
       {
         "offset": 1478649,
         "before": "",
-        "after": "if (restoreStage) {\n  // Reuse the script URL already authenticated by the page for lazy model imports.\n  PatientWorkspaceScriptURL = restoreStage.scriptURL;\n  PatientPortableInstallTransport();\n  $t = restoreStage.memory;\n  ms(restoreStage.patientNote);\n  Do(restoreStage.list);\n  gs(restoreStage.libraryNote);\n  return async function prepareRestore(envelope, password, options) {\n    const result = await prepareAccountBackup(envelope, password, options);\n    return { result, key: ot, master: B, seed: it };\n  };\n}\n"
+        "after": "if (restoreStage) {\n  // Reuse the script URL already authenticated by the page for lazy model imports.\n  PatientWorkspaceScriptURL = restoreStage.scriptURL;\n  PatientPortableInstallTransport();\n  // The staged merge uses the same native preflight, without publishing an API.\n  PatientPortableInstallMerge({});\n  $t = restoreStage.memory;\n  ms(restoreStage.patientNote);\n  Do(restoreStage.list);\n  gs(restoreStage.libraryNote);\n  return async function prepareRestore(envelope, password, options) {\n    const result = await prepareAccountBackup(envelope, password, options);\n    return { result, key: ot, master: B, seed: it };\n  };\n}\n"
       },
       {
         "offset": 1485874,
