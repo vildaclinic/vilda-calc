@@ -1,7 +1,8 @@
 function AutoBackupShell() {
   try {
     const host = o.parent;
-    return host?.VildaShell ? { shell: host.VildaShell, document: host.document } : null;
+    const shell = host?.VildaShell;
+    return typeof shell?.getCurrentRoute === 'function' ? { shell, document: host.document } : null;
   } catch { return null; }
 }
 function AutoBackupPaneLoading(host) {

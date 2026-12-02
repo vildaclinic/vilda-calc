@@ -157,6 +157,16 @@ describe('scheduling the real patient-saved backup', () => {
     expect(office.vault.exportVaultBackup).toHaveBeenCalledTimes(1);
   });
 
+  it('still backs up in an older shell without route discovery', async () => {
+    const f = scheduled({ shell: false });
+    f.win.parent = { VildaShell: {}, document: f.document };
+    f.save();
+    await advance(1999);
+    expect(f.vault.exportVaultBackup).not.toHaveBeenCalled();
+    await advance(1);
+    expect(f.vault.exportVaultBackup).toHaveBeenCalledTimes(1);
+  });
+
   it('lets a navigation begun after the two-second debounce reach a usable calendar before export', async () => {
     const f = scheduled();
     f.save();
