@@ -1,0 +1,226 @@
+{
+ "N1": {
+  "omnitrope-90-godzina": {
+   "okno": "Dodaj wizytę kontrolną\nPacjent\nFikcyjny Test Notatki\nTermin\n15.09.2026\nGodzina i długość\nmin\nTyp\nWizyta kontrolna\nPreparat\nOmnitrope 10 mgpod kłódką\nprogram SNP (Somatotropinowa niedoczynność przysadki) — też szyfrowane\nDawka\n0,026 mg/kg/d · 1,00 mg/djawne\nPunkt kontrolny\n38,0 kg · 130,0 cm · wiek 9 l 0 mies\nLiczba dawki trafia jawnie; nazwa preparatu, program i ghPointId są szyfrowane. Wizyta zostaje powiązana z pomiarem pacjenta (wiek-kotwica).\nAnuluj\nDodaj do Terminarza",
+   "wpis": {
+    "patientId": "pacjent-e2e-notatka",
+    "category": "treatment",
+    "title": "Leczenie rhGH",
+    "body": "Kontrola leczenia hormonem wzrostu / IGF-1.\nPreparat: Omnitrope 10 mg.\nProgram: SNP (Somatotropinowa niedoczynność przysadki).\nDawka: 0,026 mg/kg/d (1,00 mg/d).\nMasa: 38,0 kg.\nWzrost: 130,0 cm.",
+    "dueDateISO": "2026-09-15",
+    "durationMin": 30,
+    "dueTime": "08:15",
+    "medication": {
+     "action": "change",
+     "doseNum": 0.02631578947368421,
+     "doseUnit": "mg/kg/d",
+     "freq": "dzień"
+    },
+    "linkedAgeMonths": 108
+   }
+  },
+  "omnitrope-180": {
+   "okno": "Dodaj wizytę kontrolną\nPacjent\nFikcyjny Test Notatki\nTermin\n14.12.2026\nGodzina i długość\nmin\nTyp\nWizyta kontrolna\nPreparat\nOmnitrope 10 mgpod kłódką\nprogram SNP (Somatotropinowa niedoczynność przysadki) — też szyfrowane\nDawka\n0,026 mg/kg/d · 1,00 mg/djawne\nPunkt kontrolny\n38,0 kg · 130,0 cm · wiek 9 l 0 mies\nLiczba dawki trafia jawnie; nazwa preparatu, program i ghPointId są szyfrowane. Wizyta zostaje powiązana z pomiarem pacjenta (wiek-kotwica).\nAnuluj\nDodaj do Terminarza",
+   "wpis": {
+    "patientId": "pacjent-e2e-notatka",
+    "category": "treatment",
+    "title": "Leczenie rhGH",
+    "body": "Kontrola leczenia hormonem wzrostu / IGF-1.\nPreparat: Omnitrope 10 mg.\nProgram: SNP (Somatotropinowa niedoczynność przysadki).\nDawka: 0,026 mg/kg/d (1,00 mg/d).\nMasa: 38,0 kg.\nWzrost: 130,0 cm.",
+    "dueDateISO": "2026-12-14",
+    "durationMin": 20,
+    "medication": {
+     "action": "change",
+     "doseNum": 0.02631578947368421,
+     "doseUnit": "mg/kg/d",
+     "freq": "dzień"
+    },
+    "linkedAgeMonths": 108
+   }
+  },
+  "genotropin-zt-90": {
+   "okno": "Dodaj wizytę kontrolną\nPacjent\nFikcyjny Test Notatki\nTermin\n15.09.2026\nGodzina i długość\nmin\nTyp\nWizyta kontrolna\nPreparat\nGenotropin 12 mgpod kłódką\nprogram Zespół Turnera — też szyfrowane\nDawka\n0,055 mg/kg/d · 1,35 mg/djawne\nPunkt kontrolny\n24,7 kg · 130,0 cm · wiek 9 l 0 mies\nLiczba dawki trafia jawnie; nazwa preparatu, program i ghPointId są szyfrowane. Wizyta zostaje powiązana z pomiarem pacjenta (wiek-kotwica).\nAnuluj\nDodaj do Terminarza",
+   "wpis": {
+    "patientId": "pacjent-e2e-notatka",
+    "category": "treatment",
+    "title": "Leczenie rhGH",
+    "body": "Kontrola leczenia hormonem wzrostu / IGF-1.\nPreparat: Genotropin 12 mg.\nProgram: Zespół Turnera.\nDawka: 0,055 mg/kg/d (1,35 mg/d).\nMasa: 24,7 kg.\nWzrost: 130,0 cm.",
+    "dueDateISO": "2026-09-15",
+    "durationMin": 20,
+    "medication": {
+     "action": "change",
+     "doseNum": 0.054655870445344125,
+     "doseUnit": "mg/kg/d",
+     "freq": "dzień"
+    },
+    "linkedAgeMonths": 108
+   }
+  },
+  "ngenla24-90": {
+   "okno": "Dodaj wizytę kontrolną\nPacjent\nFikcyjny Test Notatki\nTermin\n18.09.2026\nGodzina i długość\nmin\nTyp\nWizyta kontrolna\nPreparat\nNgenla 24 mgpod kłódką\nprogram SNP (Somatotropinowa niedoczynność przysadki) — też szyfrowane\nDawka\n21,8 mg/tydz · 0,661 mg/kg/tydzjawne\nPunkt kontrolny\n33,0 kg · 130,0 cm · wiek 9 l 0 mies\nLiczba dawki trafia jawnie; nazwa preparatu, program i ghPointId są szyfrowane. Wizyta zostaje powiązana z pomiarem pacjenta (wiek-kotwica).\nAnuluj\nDodaj do Terminarza",
+   "wpis": {
+    "patientId": "pacjent-e2e-notatka",
+    "category": "treatment",
+    "title": "Leczenie rhGH",
+    "body": "Kontrola leczenia hormonem wzrostu / IGF-1.\nPreparat: Ngenla 24 mg.\nProgram: SNP (Somatotropinowa niedoczynność przysadki).\nDawka: 21,8 mg/tydz (0,661 mg/kg/tydz).\nMasa: 33,0 kg.\nWzrost: 130,0 cm.",
+    "dueDateISO": "2026-09-18",
+    "durationMin": 20,
+    "medication": {
+     "action": "change",
+     "doseNum": 0.6606060606060606,
+     "doseUnit": "mg/kg/tydz",
+     "freq": "tydzień"
+    },
+    "linkedAgeMonths": 108
+   }
+  },
+  "ngenla60-180": {
+   "okno": "Dodaj wizytę kontrolną\nPacjent\nFikcyjny Test Notatki\nTermin\n18.12.2026\nGodzina i długość\nmin\nTyp\nWizyta kontrolna\nPreparat\nNgenla 60 mgpod kłódką\nprogram SNP (Somatotropinowa niedoczynność przysadki) — też szyfrowane\nDawka\n26,5 mg/tydz · 0,662 mg/kg/tydzjawne\nPunkt kontrolny\n40,0 kg · 130,0 cm · wiek 9 l 0 mies\nLiczba dawki trafia jawnie; nazwa preparatu, program i ghPointId są szyfrowane. Wizyta zostaje powiązana z pomiarem pacjenta (wiek-kotwica).\nAnuluj\nDodaj do Terminarza",
+   "wpis": {
+    "patientId": "pacjent-e2e-notatka",
+    "category": "treatment",
+    "title": "Leczenie rhGH",
+    "body": "Kontrola leczenia hormonem wzrostu / IGF-1.\nPreparat: Ngenla 60 mg.\nProgram: SNP (Somatotropinowa niedoczynność przysadki).\nDawka: 26,5 mg/tydz (0,662 mg/kg/tydz).\nMasa: 40,0 kg.\nWzrost: 130,0 cm.",
+    "dueDateISO": "2026-12-18",
+    "durationMin": 45,
+    "medication": {
+     "action": "change",
+     "doseNum": 0.6625,
+     "doseUnit": "mg/kg/tydz",
+     "freq": "tydzień"
+    },
+    "linkedAgeMonths": 108
+   }
+  },
+  "increlex-90": {
+   "okno": "Dodaj wizytę kontrolną\nPacjent\nFikcyjny Test Notatki\nTermin\n15.09.2026\nGodzina i długość\nmin\nTyp\nWizyta kontrolna\nPreparat\nIncrelex 40 mgpod kłódką\nprogram IGF‑1 (niedobór IGF‑1 – mekasermina) — też szyfrowane\nDawka\n2 × 0,8 mg na dobę · 0,04 mg/kg na podaniejawne\nPunkt kontrolny\n20,0 kg · 130,0 cm · wiek 9 l 0 mies\nLiczba dawki trafia jawnie; nazwa preparatu, program i ghPointId są szyfrowane. Wizyta zostaje powiązana z pomiarem pacjenta (wiek-kotwica).\nAnuluj\nDodaj do Terminarza",
+   "wpis": {
+    "patientId": "pacjent-e2e-notatka",
+    "category": "treatment",
+    "title": "Leczenie IGF-1 (mekasermina)",
+    "body": "Kontrola leczenia hormonem wzrostu / IGF-1.\nPreparat: Increlex 40 mg.\nProgram: IGF‑1 (niedobór IGF‑1 – mekasermina).\nDawka: 2 × 0,8 mg na dobę (0,04 mg/kg na podanie).\nMasa: 20,0 kg.\nWzrost: 130,0 cm.",
+    "dueDateISO": "2026-09-15",
+    "durationMin": 20,
+    "medication": {
+     "action": "change",
+     "doseNum": 0.08,
+     "doseUnit": "mg/kg/d",
+     "freq": "dzień"
+    },
+    "linkedAgeMonths": 108
+   }
+  },
+  "omnitrope-ustalona": {
+   "okno": "Dodaj wizytę kontrolną\nPacjent\nFikcyjny Test Notatki\nTermin\n15.09.2026\nGodzina i długość\nmin\nTyp\nWizyta kontrolna\nPreparat\nOmnitrope 10 mgpod kłódką\nprogram SNP (Somatotropinowa niedoczynność przysadki) — też szyfrowane\nDawka\n0,026 mg/kg/d · 1,00 mg/djawne\nPunkt kontrolny\n38,0 kg · 130,0 cm · wiek 9 l 0 mies\nLiczba dawki trafia jawnie; nazwa preparatu, program i ghPointId są szyfrowane. Wizyta zostaje powiązana z pomiarem pacjenta (wiek-kotwica).\nAnuluj\nDodaj do Terminarza",
+   "wpis": {
+    "patientId": "pacjent-e2e-notatka",
+    "category": "treatment",
+    "title": "Leczenie rhGH",
+    "body": "Kontrola leczenia hormonem wzrostu / IGF-1.\nPreparat: Omnitrope 10 mg.\nProgram: SNP (Somatotropinowa niedoczynność przysadki).\nDawka: 0,026 mg/kg/d (1,00 mg/d).\nMasa: 38,0 kg.\nWzrost: 130,0 cm.",
+    "dueDateISO": "2026-09-15",
+    "durationMin": 20,
+    "medication": {
+     "action": "change",
+     "doseNum": 0.02631578947368421,
+     "doseUnit": "mg/kg/d",
+     "freq": "dzień"
+    },
+    "linkedAgeMonths": 108
+   }
+  },
+  "ngenla24-ustalona": {
+   "okno": "Dodaj wizytę kontrolną\nPacjent\nFikcyjny Test Notatki\nTermin\n15.09.2026\nGodzina i długość\nmin\nTyp\nWizyta kontrolna\nPreparat\nNgenla 24 mgpod kłódką\nprogram SNP (Somatotropinowa niedoczynność przysadki) — też szyfrowane\nDawka\n21,8 mg/tydz · 0,661 mg/kg/tydzjawne\nPunkt kontrolny\n33,0 kg · 130,0 cm · wiek 9 l 0 mies\nLiczba dawki trafia jawnie; nazwa preparatu, program i ghPointId są szyfrowane. Wizyta zostaje powiązana z pomiarem pacjenta (wiek-kotwica).\nAnuluj\nDodaj do Terminarza",
+   "wpis": {
+    "patientId": "pacjent-e2e-notatka",
+    "category": "treatment",
+    "title": "Leczenie rhGH",
+    "body": "Kontrola leczenia hormonem wzrostu / IGF-1.\nPreparat: Ngenla 24 mg.\nProgram: SNP (Somatotropinowa niedoczynność przysadki).\nDawka: 21,8 mg/tydz (0,661 mg/kg/tydz).\nMasa: 33,0 kg.\nWzrost: 130,0 cm.",
+    "dueDateISO": "2026-09-15",
+    "durationMin": 20,
+    "dueTime": "12:40",
+    "medication": {
+     "action": "change",
+     "doseNum": 0.6606060606060606,
+     "doseUnit": "mg/kg/tydz",
+     "freq": "tydzień"
+    },
+    "linkedAgeMonths": 108
+   }
+  }
+ },
+ "N2": {
+  "omnitrope-z-punktu": {
+   "okno": "Dodaj wizytę kontrolną\nPacjent\nFikcyjny Test Notatki\nTermin\n15.09.2026\nGodzina i długość\nmin\nTyp\nWizyta kontrolna\nPreparat\nOmnitrope 10 mgpod kłódką\nprogram SNP (Somatotropinowa niedoczynność przysadki) — też szyfrowane\nDawka\n0,026 mg/kg/d · 1,00 mg/djawne\nPunkt kontrolny\n38,0 kg · 130,0 cm · wiek 9 l 0 mies\nLiczba dawki trafia jawnie; nazwa preparatu, program i ghPointId są szyfrowane. Wizyta zostaje powiązana z pomiarem pacjenta (wiek-kotwica).\nAnuluj\nDodaj do Terminarza",
+   "wpis": {
+    "patientId": "pacjent-e2e-notatka",
+    "category": "treatment",
+    "title": "Leczenie rhGH",
+    "body": "Kontrola leczenia hormonem wzrostu / IGF-1.\nPreparat: Omnitrope 10 mg.\nProgram: SNP (Somatotropinowa niedoczynność przysadki).\nDawka: 0,026 mg/kg/d (1,00 mg/d).\nMasa: 38,0 kg.\nWzrost: 130,0 cm.",
+    "dueDateISO": "2026-09-15",
+    "durationMin": 20,
+    "medication": {
+     "action": "start",
+     "doseNum": 0.02631578947368421,
+     "doseUnit": "mg/kg/d",
+     "freq": "dzień"
+    },
+    "linkedAgeMonths": 108,
+    "ghPointId": "ID-PUNKTU"
+   }
+  },
+  "omnitrope-z-karty": {
+   "okno": "Dodaj wizytę kontrolną\nPacjent\nFikcyjny Test Notatki\nTermin\n14.12.2026\nGodzina i długość\nmin\nTyp\nWizyta kontrolna\nPreparat\nOmnitrope 10 mgpod kłódką\nprogram SNP (Somatotropinowa niedoczynność przysadki) — też szyfrowane\nDawka\n0,034 mg/kg/d · 1,30 mg/djawne\nPunkt kontrolny\n38,0 kg · 130,0 cm · wiek 9 l 0 mies\nLiczba dawki trafia jawnie; nazwa preparatu, program i ghPointId są szyfrowane. Wizyta zostaje powiązana z pomiarem pacjenta (wiek-kotwica).\nAnuluj\nDodaj do Terminarza",
+   "wpis": {
+    "patientId": "pacjent-e2e-notatka",
+    "category": "treatment",
+    "title": "Leczenie rhGH",
+    "body": "Kontrola leczenia hormonem wzrostu / IGF-1.\nPreparat: Omnitrope 10 mg.\nProgram: SNP (Somatotropinowa niedoczynność przysadki).\nDawka: 0,034 mg/kg/d (1,30 mg/d).\nMasa: 38,0 kg.\nWzrost: 130,0 cm.",
+    "dueDateISO": "2026-12-14",
+    "durationMin": 20,
+    "medication": {
+     "action": "change",
+     "doseNum": 0.034210526315789476,
+     "doseUnit": "mg/kg/d",
+     "freq": "dzień"
+    },
+    "linkedAgeMonths": 108
+   }
+  },
+  "ngenla-z-punktu": {
+   "okno": "Dodaj wizytę kontrolną\nPacjent\nFikcyjny Test Notatki\nTermin\n18.09.2026\nGodzina i długość\nmin\nTyp\nWizyta kontrolna\nPreparat\nNgenla 24 mgpod kłódką\nprogram SNP (Somatotropinowa niedoczynność przysadki) — też szyfrowane\nDawka\n21,8 mg/tydz · 0,661 mg/kg/tydzjawne\nPunkt kontrolny\n33,0 kg · 130,0 cm · wiek 9 l 0 mies\nLiczba dawki trafia jawnie; nazwa preparatu, program i ghPointId są szyfrowane. Wizyta zostaje powiązana z pomiarem pacjenta (wiek-kotwica).\nAnuluj\nDodaj do Terminarza",
+   "wpis": {
+    "patientId": "pacjent-e2e-notatka",
+    "category": "treatment",
+    "title": "Leczenie rhGH",
+    "body": "Kontrola leczenia hormonem wzrostu / IGF-1.\nPreparat: Ngenla 24 mg.\nProgram: SNP (Somatotropinowa niedoczynność przysadki).\nDawka: 21,8 mg/tydz (0,661 mg/kg/tydz).\nMasa: 33,0 kg.\nWzrost: 130,0 cm.",
+    "dueDateISO": "2026-09-18",
+    "durationMin": 20,
+    "medication": {
+     "action": "start",
+     "doseNum": 0.6606060606060606,
+     "doseUnit": "mg/kg/tydz",
+     "freq": "tydzień"
+    },
+    "linkedAgeMonths": 108,
+    "ghPointId": "ID-PUNKTU"
+   }
+  },
+  "ngenla-z-karty": {
+   "okno": "Dodaj wizytę kontrolną\nPacjent\nFikcyjny Test Notatki\nTermin\n18.12.2026\nGodzina i długość\nmin\nTyp\nWizyta kontrolna\nPreparat\nNgenla 24 mgpod kłódką\nprogram SNP (Somatotropinowa niedoczynność przysadki) — też szyfrowane\nDawka\n23,8 mg/tydz · 0,721 mg/kg/tydzjawne\nPunkt kontrolny\n33,0 kg · 130,0 cm · wiek 9 l 0 mies\nLiczba dawki trafia jawnie; nazwa preparatu, program i ghPointId są szyfrowane. Wizyta zostaje powiązana z pomiarem pacjenta (wiek-kotwica).\nAnuluj\nDodaj do Terminarza",
+   "wpis": {
+    "patientId": "pacjent-e2e-notatka",
+    "category": "treatment",
+    "title": "Leczenie rhGH",
+    "body": "Kontrola leczenia hormonem wzrostu / IGF-1.\nPreparat: Ngenla 24 mg.\nProgram: SNP (Somatotropinowa niedoczynność przysadki).\nDawka: 23,8 mg/tydz (0,721 mg/kg/tydz).\nMasa: 33,0 kg.\nWzrost: 130,0 cm.",
+    "dueDateISO": "2026-12-18",
+    "durationMin": 20,
+    "medication": {
+     "action": "change",
+     "doseNum": 0.7212121212121212,
+     "doseUnit": "mg/kg/tydz",
+     "freq": "tydzień"
+    },
+    "linkedAgeMonths": 108
+   }
+  }
+ }
+}

@@ -145,6 +145,6 @@ describe('gh_igf_therapy.js liczy daty modułem', () => {
     expect(karta).toContain('return daty().kontrolaCodzienna(new Date(), days);');
     expect(karta).toContain('return daty().datyNgenla(new Date(), days);');
     expect(karta).toContain('return daty().startNgenlaDlaUstalonejKontroli(new Date(), ctrlDate);');
-    expect(karta).toContain('&& daty() != null;');
+    expect(karta).toContain('&& daty() != null && terminarz() != null;');
   });
 });
