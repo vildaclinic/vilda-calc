@@ -355,7 +355,8 @@ describe('Zalecenia dla pacjenta i liczba iniekcji w tabeli zapotrzebowania', ()
     expect(karta.match(/P-GH-INIEKCJE-ZALECENIA/g).length).toBeGreaterThanOrEqual(4);
     expect(karta).toContain('.iniekcje(');
     // Obie ścieżki zaleceń Ngenla (90/180 dni i ręczna liczba dni) dopisują linię o podziale dawki.
-    expect(karta.match(/pushDoseSplitLine\(lines, calc\.drug, calc\.perWeekMg\);/g)?.length).toBe(2);
+    // Od P-GH-DO-KARTY etap 2 krok 3 linię zbiera tablica liniePodzialu przekazywana do VildaGhZalecenia.ngenla.
+    expect(karta.match(/pushDoseSplitLine\(liniePodzialu, calc\.drug, calc\.perWeekMg\);/g)?.length).toBe(2);
     expect(karta).toContain('.ostrzezenieZalecen(');
   });
 });

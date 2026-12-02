@@ -128,3 +128,99 @@
     PREPARATY: PREPARATY
   });
 })(typeof window !== 'undefined' ? window : globalThis);
+
+/* VildaGhZalecenia — teksty zaleceń i notatek karty GH/IGF-1 (P-GH-DO-KARTY, etap 2, krok 3: teksty; 2026-12-02).
+ *
+ * Sekcja dopisana do tego pliku decyzją właściciela (wariant A, 2026-12-02): to istniejący plik ładowany przed kartą na
+ * docpro.html i index.html, więc moduł nie dodaje nowego wpisu w pamięci offline (budżet PWA, D10). Przy etapie 3
+ * przechodzi razem z kalkulatorem do paczki interfejsu wizyt.
+ *
+ * CO TU JEST. Zdania zaleceń kopiowanych przyciskami „kliknij i skopiuj” (somatotropina codziennie, Ngenla,
+ * Increlex) i notatki pod polem dawki — przeniesione 1:1 z gh_igf_therapy.js (funkcje buildGhRecommendation,
+ * buildGhManualRecommendation, buildSomatrogonRecommendation, buildSomatrogonManualRecommendation, buildIgf1Lines
+ * i applyDefaults). Funkcje są czyste: dostają gotowe, sformatowane liczby i teksty (karta nadal liczy dawki,
+ * liczbę sztuk, daty kontroli i odmienia liczebniki), zwracają tekst. Siatka kalkulatora
+ * (tests/e2e/gh-kalkulator-siatka.spec.mjs) zamraża każdy tekst co do znaku.
+ *
+ * Liczby w notatkach (dawka zalecana Ngenla, dawka początkowa i największa Increlex na podanie) karta bierze z danych
+ * powyżej (PREPARATY), więc tekst nie rozjedzie się z danymi. Krok zwiększania dawki Increlex („co 0,04 mg/kg”)
+ * zostaje w tekście: to osobna wielkość z ChPL, której dane nie zapisują.
+ */
+(function (w) {
+  'use strict';
+  if (!w) return;
+
+  var NBSP = ' ';
+
+  function numeruj(linie) {
+    return linie.map(function (l, i) { return (i + 1) + '. ' + l; }).join('\n');
+  }
+
+  // Somatotropina codziennie (Omnitrope, Genotropin). a: marka, dawkaNaDobe, mgKgDobe, mgKgTydzien, dni, ampulki
+  // (już odmienione, np. „3 wkłady”), mgPreparatu (np. „10 mg”), miesiace (odmienione), data.
+  function somatotropina(a) {
+    return numeruj([
+      a.marka + ' - ' + a.dawkaNaDobe + ' mg na dobę w codziennych wstrzyknięciach podskórnych.',
+      'Aktualna dawka hormonu wzrostu to ' + a.mgKgDobe + ' mg/kg/d (' + a.mgKgTydzien + ' mg/kg/tydz)',
+      'Wydano lek na ' + a.dni + ' dni (' + a.ampulki + ' preparatu ' + a.marka + ' a ' + a.mgPreparatu + ')',
+      'Kontrola za ' + a.miesiace + ' w dniu ' + a.data
+    ]);
+  }
+
+  // Ngenla (somatrogon) raz w tygodniu. a: marka, dawkaNaTydzien, liniePodzialu (0 lub 1 linia z modułu dawki),
+  // mgKgTydzien (null, gdy lekarz nie zmienił dawki zalecanej), dni, wstrzykiwacze (odmienione), mgPreparatu,
+  // miesiace, data.
+  function ngenla(a) {
+    var linie = [a.marka + ' - ' + a.dawkaNaTydzien + ' mg raz na tydzień. Preparat podaje się podskórnie, tego samego '
+      + 'dnia każdego tygodnia, o dowolnej porze dnia.'];
+    (a.liniePodzialu || []).forEach(function (l) { linie.push(l); });
+    if (a.mgKgTydzien != null) linie.push('Aktualna dawka hormonu wzrostu to ' + a.mgKgTydzien + ' mg/kg/tydzień,');
+    linie.push('Wydano lek na ' + a.dni + ' dni (wydano ' + a.wstrzykiwacze + ' preparatu ' + a.marka + ' ' + a.mgPreparatu + ')');
+    linie.push('Kontrola za ' + a.miesiace + ' w dniu ' + a.data);
+    linie.push('Pominięta dawka: przyjmuj lek zawsze tego samego dnia tygodnia. Jeśli zapomnisz o dawce, podaj ją jak '
+      + 'najszybciej w ciągu 3' + NBSP + 'dni, a potem wróć do swojego cotygodniowego schematu. Jeśli minęły ponad'
+      + NBSP + '3' + NBSP + 'dni, pominiętej dawki nie podawaj i zaczekaj na wcześniej ustalony dzień.');
+    linie.push('Zmiana dnia dawkowania: w razie potrzeby możesz zmienić dzień podawania, ale zadbaj, aby między dwiema '
+      + 'kolejnymi dawkami było przynajmniej 3' + NBSP + 'dni przerwy. Po wybraniu nowego dnia kontynuuj podawanie raz '
+      + 'w tygodniu.');
+    return numeruj(linie);
+  }
+
+  // Increlex (mekasermina) 2× na dobę. a: naPodanie (mg), jednostki (strzykawki U-100), mgKgDobe, mgKgPodanie, dni,
+  // fiolki (odmienione), miesiace, data.
+  function increlex(a) {
+    return numeruj([
+      'Increlex (mekasermina) - 2 × ' + a.naPodanie + ' mg na dobę w iniekcjach podskórnych (' + a.jednostki
+        + ' j. strzykawki insulinowej U-100 na podanie; 1 j. = 0,1 mg).',
+      'Aktualna dawka to ' + a.mgKgDobe + ' mg/kg/d (' + a.mgKgPodanie + ' mg/kg na podanie).',
+      'Podawać krótko przed lub po posiłku/przekąsce; przy każdej iniekcji zmieniać miejsce wkłucia.',
+      'Objawy niedocukrzenia (hipoglikemii) u dziecka: bladość, zlewne poty, drżenie, osłabienie, uczucie głodu, '
+        + 'rozdrażnienie lub senność, kołatanie serca, ból lub zawroty głowy; w cięższych przypadkach splątanie, '
+        + 'drgawki, utrata przytomności.',
+      'W razie niedocukrzenia, gdy dziecko jest przytomne, proszę niezwłocznie podać mu cukier (np. sok, glukozę). '
+        + 'Dziecko powinno zawsze mieć przy sobie coś słodkiego (np. w szkole). W przypadku ciężkiego niedocukrzenia '
+        + '(utrata przytomności, drgawki) należy podać glukagon i wezwać pomoc.',
+      'Wydano lek na ' + a.dni + ' dni (' + a.fiolki + ' Increlex 40 mg / 4 ml).',
+      'Kontrola za ' + a.miesiace + ' w dniu ' + a.data
+    ]);
+  }
+
+  // Notatki pod polem dawki (HTML zaufany: tylko liczby sformatowane przez kartę i stałe znaczniki).
+  function notatkaNgenla(dawkaMgKgTydzien) {
+    return 'Somatrogon (Ngenla): zalecana dawka <strong>' + dawkaMgKgTydzien + '&nbsp;mg/kg/tydz</strong>.';
+  }
+  function notatkaIncrelex(startMgKg, maksMgKg) {
+    return 'IGF‑1 (mekasermina): dawka początkowa <strong>' + startMgKg + '&nbsp;mg/kg</strong> na podanie, '
+      + '<strong>2× na dobę</strong>; zwiększanie co 0,04&nbsp;mg/kg do <strong>' + maksMgKg + '&nbsp;mg/kg</strong> '
+      + 'na podanie — nie więcej (ChPL Increlex, pkt 4.2).';
+  }
+
+  w.VildaGhZalecenia = Object.freeze({
+    wersja: 1,
+    somatotropina: somatotropina,
+    ngenla: ngenla,
+    increlex: increlex,
+    notatkaNgenla: notatkaNgenla,
+    notatkaIncrelex: notatkaIncrelex
+  });
+})(typeof window !== 'undefined' ? window : globalThis);
