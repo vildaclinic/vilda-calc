@@ -196,3 +196,49 @@ describe('zawartość sztuki leku: DRUG_UNITS karty = vilda_gh_opakowania_dane.j
     ]) expect(karta, linia).toContain(linia);
   });
 });
+
+// P-GH-DO-KARTY, etap 2, krok 3 — dawki. Dawne stałe karty (audyt cff40b0): 0.66 mg/kg/tydz (Ngenla, 6 miejsc)
+// i 0.08 mg/kg/d (IGF-1, 2 miejsca); teraz z vilda_gh_dawka_dane.js.
+describe('dawka zalecana Ngenla i dawka początkowa IGF-1 z danych dawki', () => {
+  const d = {};
+  loadBrowserScript('vilda_gh_dawka_dane.js', d);
+  const P = d.VildaGhDawkaDane.PREPARATY;
+  const kartaTekst = readFileSync(new URL('../../gh_igf_therapy.js', import.meta.url), 'utf8');
+
+  it('Ngenla 24 i 60 mg: 0.66 mg/kg/tydzień co do bitu, źródło do uzupełnienia przez właściciela', () => {
+    for (const lek of ['Ngenla 24 mg', 'Ngenla 60 mg']) {
+      expect(Object.is(P[lek].dawkaZalecanaMgKgTydzien, 0.66), lek).toBe(true);
+      expect(P[lek].zrodloDawkiZalecanej).toBe('NGENLA_DAWKA_KOD');
+    }
+    expect(d.VildaGhDawkaDane.ZRODLA.NGENLA_DAWKA_KOD.punkt).toMatch(/do uzupełnienia przez właściciela/);
+    expect(d.VildaGhDawkaDane.WERSJA).toBe('3');
+  });
+
+  it('IGF-1: 0,04 mg/kg na podanie × 2 = 0.08 mg/kg/dobę co do bitu', () => {
+    const inc = P['Increlex 40 mg'];
+    expect(Object.is(inc.startMgKgNaPodanie * inc.podaniaNaDobe, 0.08)).toBe(true);
+  });
+
+  it('karta nie ma już stałych 0.66 i 0.08 w obliczeniach; bez danych dawki się nie montuje', () => {
+    const kod = kartaTekst.split('\n').filter((l) => !/^\s*(\/\/|\*)/.test(l)).join('\n');
+    expect(kod).not.toMatch(/=\s*0\.66\b/);
+    expect(kod).not.toMatch(/0\.66\s*\*/);
+    expect(kod).not.toMatch(/=\s*0\.08\b/);
+    expect(kod).not.toMatch(/-\s*0\.66\)/);
+    expect(kartaTekst).toContain('if (!daneDawekGotowe()) {');
+    expect(kartaTekst).toContain('return p && p.startMgKgNaPodanie > 0 && p.podaniaNaDobe > 0 ? p.startMgKgNaPodanie * p.podaniaNaDobe : null;');
+  });
+
+  it('kalkulator z danymi dawki: Ngenla 24 mg — pole mg/kg 0.66; IGF-1 — 0.08 (prawdziwa karta w atrapie)', () => {
+    const ng = karta({ masa: '30', lek: 'Ngenla 24 mg' });
+    expect(ng.$('therDailyDose').placeholder).toBe('0.66');
+    const igf = karta({ masa: '30', program: 'IGF-1', lek: 'Increlex 40 mg' });
+    expect(igf.$('therDailyDose').placeholder).toBe('0.08');
+  });
+
+  it('bez vilda_gh_dawka_dane.js karta nie buduje listy programów', () => {
+    const h = strona({ zrodla: ['vilda_gh_opakowania_dane.js', 'vilda_gh_programy_dane.js', 'gh_igf_therapy.js'].map(plik) });
+    h.otworz();
+    expect(h.$('therProg').options).toEqual([]);
+  });
+});
