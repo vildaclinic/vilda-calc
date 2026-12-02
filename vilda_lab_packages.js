@@ -1401,7 +1401,8 @@
 
         // PR3 (propozycja właściciela 2026-11-13): kopiowanie do dokumentacji przy samym pakiecie, nie w karcie
         // „Podsumowanie wyników”. Kopiuje wpisane wyniki, a gdy formularz jest pusty po zapisie — zapisany zestaw.
-        parts.copy = button(results, 'lab-pkg-btn lab-pkg-btn-ghost lab-pkg-copy', 'Kopiuj wyniki', copyResults);
+        // Wspólny wygląd przycisków kopiujących podsumowania (vilda_chrome.css, decyzja właściciela 2026-12-02).
+        parts.copy = button(results, 'lab-pkg-copy vilda-auth-btn vilda-copy-summary-btn', 'Kopiuj wyniki', copyResults);
         parts.copy.id = 'labPkgCopy';
 
         buildRows(false);

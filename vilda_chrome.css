@@ -3186,3 +3186,69 @@ html.vilda-shell-host.vilda-workspace-trail-reserved .app-shell-main { padding-b
 @media print {
   #vildaWorkspaceTrail,.vilda-workspace-trail-reserved .chrome-workspace-trail-space { display:none!important }
 }
+
+/* Przycisk kopiujący podsumowanie do schowka — jeden wygląd w całej aplikacji (decyzja właściciela
+ * 2026-12-02: „przyciski służące do kopiowania jakichś podsumowań mają być podobne”). Wzorzec: „Skopiuj
+ * podsumowanie wyników” na karcie pacjenta (zakładka Status). Reguła mieszka w arkuszu ładowanym na każdej
+ * stronie i niesie też podstawę przycisku, bo przelicznik jednostek nie ładuje vilda_auth_ui.css.
+ * Element: <button class="vilda-auth-btn vilda-copy-summary-btn">. Kontekst może zmienić tylko układ
+ * (szerokość, marginesy, wysokość); kolorów, obrysu, cienia i kroju nie nadpisuje. */
+.vilda-copy-summary-row {
+  display: flex;
+  justify-content: center;
+  margin: var(--space-24px) 0 0
+}
+
+.vilda-auth-btn.vilda-copy-summary-btn {
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: auto!important;
+  padding: var(--space-10px) var(--space-20px)!important;
+  border: 1.5px solid #c4b5fd!important;
+  border-radius: var(--radius-14)!important;
+  color: #5b21b6!important;
+  background: #ede9fe!important;
+  box-shadow: 0 3px 10px #7c3aed33!important;
+  -webkit-backdrop-filter: none!important;
+  backdrop-filter: none!important;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.5;
+  text-align: center;
+  text-decoration: none;
+  text-transform: none;
+  letter-spacing: normal;
+  cursor: pointer;
+  transition: background-color .15s ease,transform .05s ease!important
+}
+
+.vilda-auth-btn.vilda-copy-summary-btn:hover {
+  background: #e3ddfc!important
+}
+
+.vilda-auth-btn.vilda-copy-summary-btn:active {
+  background: #d6ccfa!important;
+  transform: translateY(1px)
+}
+
+.vilda-auth-btn.vilda-copy-summary-btn:focus-visible {
+  outline: var(--border-pro) solid rgba(0,131,141,.3);
+  outline-offset: 2px
+}
+
+@media(max-width:720px),(pointer:coarse)and (max-width:1366px) {
+  .vilda-auth-btn.vilda-copy-summary-btn {
+    border-color: #ddd6fe!important;
+    color: #6d28d9!important;
+    background: #f5f3ff!important;
+    box-shadow: none!important
+  }
+  .vilda-auth-btn.vilda-copy-summary-btn:hover {
+    background: #ede9fe!important
+  }
+  .vilda-auth-btn.vilda-copy-summary-btn:active {
+    background: #e5defd!important
+  }
+}

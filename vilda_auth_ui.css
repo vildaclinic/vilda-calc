@@ -959,45 +959,6 @@ select.vilda-auth-input {
   color: #a04700;
 }
 
-.vilda-copy-summary-row {
-  display: flex;
-  justify-content: center;
-  margin: var(--space-24px) 0 0
-}
-
-.vilda-auth-btn.vilda-copy-summary-btn {
-  width: auto!important;
-  padding: var(--space-10px) var(--space-20px)!important;
-  border: 1.5px solid #c4b5fd!important;
-  color: #5b21b6!important;
-  background: #ede9fe!important;
-  box-shadow: 0 3px 10px #7c3aed33!important;
-  font-weight: 650
-}
-
-.vilda-auth-btn.vilda-copy-summary-btn:hover {
-  background: #e3ddfc!important
-}
-
-.vilda-auth-btn.vilda-copy-summary-btn:active {
-  background: #d6ccfa!important
-}
-
-@media(max-width:720px),(pointer:coarse)and (max-width:1366px) {
-  .vilda-auth-btn.vilda-copy-summary-btn {
-    border-color: #ddd6fe!important;
-    color: #6d28d9!important;
-    background: #f5f3ff!important;
-    box-shadow: none!important
-  }
-  .vilda-auth-btn.vilda-copy-summary-btn:hover {
-    background: #ede9fe!important
-  }
-  .vilda-auth-btn.vilda-copy-summary-btn:active {
-    background: #e5defd!important
-  }
-}
-
 .vilda-copy-summary-toast {
   position: fixed;
   left: 50%;
