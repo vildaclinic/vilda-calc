@@ -20,7 +20,7 @@ function O() {
   const vault = u();
   if (!vault || typeof vault.onPatientSaved !== 'function') { B('VildaVault niedostępny — pomijam wpięcie auto-eksportu.'); return; }
   const now = () => o.performance?.now() ?? Date.now();
-  const navigationGraceMs = 4000, maxWaitMs = 12000;
+  const navigationGraceMs = 4000, settledViewMs = 1500, maxWaitMs = 12000;
   let pending;
   vault.onPatientSaved(function (event) {
     if (!event?.patientId) return;
@@ -33,13 +33,24 @@ function O() {
     const account = vault.getCurrentUser()?.userId;
     if (!account) return;
     const session = vault.captureSyncOperationSession?.();
-    let timer;
+    let timer, moved = false, readySince = null;
+    let route = host?.shell.getCurrentRoute();
+    const observer = host && typeof o.MutationObserver === 'function' && new o.MutationObserver(() => {
+      const current = host.shell.getCurrentRoute();
+      if (current !== route) {
+        route = current;
+        moved = true;
+        readySince = null;
+      }
+    });
+    if (observer) observer.observe(host.document.documentElement, { attributes: true, attributeFilter: ['class'] });
     function isCurrent() {
       if (!vault.isUnlocked() || vault.getCurrentUser()?.userId !== account) return false;
       try { if (session !== undefined) vault.assertSyncOperationSession(session); } catch { return false; }
       return true;
     }
     function cancel() {
+      if (observer) observer.disconnect();
       o.clearTimeout(timer);
       o.removeEventListener?.('pagehide', flush);
       o.document?.removeEventListener?.('visibilitychange', onVisibility);
@@ -65,9 +76,16 @@ function O() {
       if (host && !host.document.hidden && remaining > 0) {
         // Allow a post-save menu click, then let a cold pane become usable.
         const grace = savedAt + navigationGraceMs - time;
-        if (grace > 0 || AutoBackupPaneLoading(host)) {
+        const loading = !(grace > 0 && !moved) && AutoBackupPaneLoading(host);
+        if (moved) {
+          if (loading) readySince = null;
+          else if (readySince === null) readySince = time;
+        }
+        const settle = readySince === null ? 0 : readySince + settledViewMs - time;
+        if (grace > 0 || loading || settle > 0) {
           watchExit();
-          timer = o.setTimeout(due, Math.min(remaining, grace > 0 ? grace : 150));
+          const wait = loading ? 150 : Math.max(grace, settle);
+          timer = o.setTimeout(due, Math.min(remaining, wait));
           return;
         }
       }

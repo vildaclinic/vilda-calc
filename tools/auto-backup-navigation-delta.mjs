@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const before = '2c4849a7fb3b19450b4fb9c99ec359641bbc9e6eeac813c223ffd592db74a632';
-const after = 'cad47dbf8ba275b45c179a784eb9a8ab131139df73c601945c0a0e3ad56283ef';
+const after = 'd280c6a95439e564acde04f53c85d693251739a98df242571751badee3a6d3d5';
 const hash = source => createHash('sha256').update(source).digest('hex');
 const original = String.raw`function O(){if(x)return;const e=u();if(!e||typeof e.onPatientSaved!="function"){B("VildaVault niedost\u0119pny \u2014 pomijam wpi\u0119cie auto-eksportu.");return}e.onPatientSaved(function(n){if(!(!n||!n.patientId)){if(m)try{o.clearTimeout(m)}catch{}m=o.setTimeout(function(){m=null,Promise.resolve().then(function(){return K()}).catch(function(t){P("auto-vault-backup failed",t)})},Y)}}),x=!0}`;
 const scheduler = readFileSync(new URL('./auto-backup-navigation-fragment.txt', import.meta.url), 'utf8').trimEnd();

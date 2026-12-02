@@ -1444,8 +1444,8 @@
   "sha256": "3f745fa1497d56ed5ec6ebabf22b6244381d54597c588bfe201c1f57c210cb56"
  },
  "vilda_file_export.js": {
-  "v": 10,
-  "sha256": "2c4849a7fb3b19450b4fb9c99ec359641bbc9e6eeac813c223ffd592db74a632"
+  "v": 11,
+  "sha256": "d280c6a95439e564acde04f53c85d693251739a98df242571751badee3a6d3d5"
  },
  "vilda_food_data.js": {
   "v": 1,
