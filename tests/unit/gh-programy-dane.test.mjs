@@ -1,0 +1,143 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { loadBrowserScript } from '../support/load-browser-script.mjs';
+import { karta, plik, strona } from '../support/gh-karta-atrapa.mjs';
+
+// P-GH-DO-KARTY, etap 2, krok 3 — tabela programów (decyzja właściciela D8: przeniesienie 1:1 do pliku danych
+// z testem „te same wyniki”). Wartości oczekiwane niżej to DOSŁOWNIE stałe kalkulatora gh_igf_therapy.js sprzed
+// zmiany (audyt 435ec88: PROGRAMS, DEFAULT_DRUG_BY_PROGRAM, PROGRAM_ORDER). Porównanie Object.is — liczba musi być
+// ta sama co do bitu (SGA: 0,25/7). Wynik całego kalkulatora na tych danych sprawdza siatka 651 przypadków
+// (tests/e2e/gh-kalkulator-siatka.spec.mjs) bez zmiany wzorca.
+
+const w = {};
+loadBrowserScript('vilda_gh_programy_dane.js', w);
+const D = w.VildaGhProgramyDane;
+
+const SOMATOTROPINA = ['Omnitrope 5 mg', 'Omnitrope 10 mg', 'Genotropin 5,3 mg', 'Genotropin 12 mg', 'Ngenla 24 mg', 'Ngenla 60 mg'];
+// Stała PROGRAMS kalkulatora przed zmianą (klucze i liczby przepisane z kodu).
+const PRZED = {
+  SNP: { label: 'SNP (Somatotropinowa niedoczynność przysadki)', ghWeekRange: [0.10, 0.33], defaultDaily: 0.025, drugs: SOMATOTROPINA },
+  PNN: { label: 'PNN (Przewlekła niewydolność nerek)', ghWeekRange: [0.33, 0.37], defaultDaily: 0.050, drugs: SOMATOTROPINA },
+  ZT: { label: 'Zespół Turnera', ghWeekRange: [0.33, 0.47], defaultDaily: 0.057, drugs: SOMATOTROPINA },
+  PWS: { label: 'Zespół PWS', ghWeekRange: [0.18, 0.47], defaultDaily: 0.046, drugs: SOMATOTROPINA },
+  SGA: { label: 'SGA', ghWeekRange: [0.16, 0.43], defaultDaily: (0.25 / 7), drugs: SOMATOTROPINA },
+  'IGF-1': { label: 'IGF‑1 (niedobór IGF‑1 – mekasermina)', igfDailyRange: [0.08, 0.24], drugs: ['Increlex 40 mg'] },
+};
+const DOMYSLNY_PREPARAT_PRZED = { SNP: 'Omnitrope 10 mg', PNN: 'Omnitrope 10 mg', SGA: 'Omnitrope 10 mg',
+  ZT: 'Genotropin 12 mg', PWS: 'Genotropin 12 mg', 'IGF-1': 'Increlex 40 mg' };
+const KOLEJNOSC_PRZED = ['SNP', 'ZT', 'PWS', 'SGA', 'PNN', 'IGF-1'];
+
+// Ta sama budowa tabeli co programyKalkulatora() w gh_igf_therapy.js (kopia sprawdzana niżej z tekstem karty).
+function tabelaZDanych(dane) {
+  const tabela = {};
+  for (const p of dane.programy) {
+    const def = { label: p.etykieta };
+    if (p.zakresGhMgKgTydzien) def.ghWeekRange = p.zakresGhMgKgTydzien;
+    if (p.dawkaDomyslnaGhMgKgDobe != null) def.defaultDaily = p.dawkaDomyslnaGhMgKgDobe;
+    if (p.zakresIgfMgKgDobe) def.igfDailyRange = p.zakresIgfMgKgDobe;
+    def.drugs = p.preparaty;
+    tabela[p.kod] = def;
+  }
+  return tabela;
+}
+
+describe('VildaGhProgramyDane, wersja 2 — tabela programów kalkulatora 1:1', () => {
+  it('kolejność programów i preparat domyślny jak PROGRAM_ORDER i DEFAULT_DRUG_BY_PROGRAM przed zmianą', () => {
+    expect(D.wersja).toBe(2);
+    expect(D.programy.map((p) => p.kod)).toEqual(KOLEJNOSC_PRZED);
+    for (const p of D.programy) expect(p.preparatDomyslny, p.kod).toBe(DOMYSLNY_PREPARAT_PRZED[p.kod]);
+  });
+
+  it('tabela zbudowana z danych ma te same klucze i te same liczby co do bitu', () => {
+    const po = tabelaZDanych(D);
+    expect(Object.keys(po)).toEqual(KOLEJNOSC_PRZED);
+    for (const kod of KOLEJNOSC_PRZED) {
+      const a = PRZED[kod]; const b = po[kod];
+      expect(Object.keys(b).sort(), kod).toEqual(Object.keys(a).sort());
+      expect(b.label).toBe(a.label);
+      expect([...b.drugs]).toEqual(a.drugs);
+      for (const pole of ['ghWeekRange', 'igfDailyRange']) {
+        if (!a[pole]) continue;
+        expect(b[pole].length).toBe(2);
+        expect(Object.is(b[pole][0], a[pole][0]) && Object.is(b[pole][1], a[pole][1]), `${kod}.${pole}`).toBe(true);
+      }
+      if ('defaultDaily' in a) expect(Object.is(b.defaultDaily, a.defaultDaily), `${kod}.defaultDaily`).toBe(true);
+    }
+    // Liczby pochodne pokazywane w karcie (zakres w mg/kg/d = tydzień / 7) też się nie zmieniają.
+    expect(po.SGA.defaultDaily).toBe(0.03571428571428571);
+    expect(po.SNP.ghWeekRange[1] / 7).toBe(0.33 / 7);
+  });
+
+  it('źródło kliniczne czeka na uzupełnienie przez właściciela (D8); dane zamrożone', () => {
+    expect(D.zrodloKliniczne).toBeNull();
+    expect(Object.isFrozen(D) && Object.isFrozen(D.programy)).toBe(true);
+    for (const p of D.programy) {
+      expect(Object.isFrozen(p), p.kod).toBe(true);
+      if (p.zakresGhMgKgTydzien) expect(Object.isFrozen(p.zakresGhMgKgTydzien)).toBe(true);
+      if (p.zakresIgfMgKgDobe) expect(Object.isFrozen(p.zakresIgfMgKgDobe)).toBe(true);
+    }
+  });
+});
+
+describe('gh_igf_therapy.js czyta tabelę programów z danych', () => {
+  const karta = readFileSync(new URL('../../gh_igf_therapy.js', import.meta.url), 'utf8');
+
+  it('w karcie nie ma już stałej tabeli programów ani listy preparatów', () => {
+    expect(karta).not.toMatch(/ghWeekRange\s*:\s*\[/);
+    expect(karta).not.toMatch(/defaultDaily\s*:\s*\d/);
+    expect(karta).not.toContain("const PROGRAM_ORDER = ['SNP'");
+    expect(karta).not.toContain('const GH_DRUGS');
+    expect(karta).toContain('programyKalkulatora(window.VildaGhProgramyDane)');
+  });
+
+  it('budowa tabeli w karcie jest tą samą co w teście (te same warunki i nazwy pól)', () => {
+    const start = karta.indexOf('function programyKalkulatora(dane){');
+    const koniec = karta.indexOf('return { PROGRAMS: tabela', start);
+    const cialo = karta.slice(start, koniec);
+    for (const linia of [
+      "const def = { label: p.etykieta };",
+      'if (p.zakresGhMgKgTydzien) def.ghWeekRange = p.zakresGhMgKgTydzien;',
+      'if (p.dawkaDomyslnaGhMgKgDobe != null) def.defaultDaily = p.dawkaDomyslnaGhMgKgDobe;',
+      'if (p.zakresIgfMgKgDobe) def.igfDailyRange = p.zakresIgfMgKgDobe;',
+      'def.drugs = p.preparaty;',
+      'tabela[p.kod] = def;',
+      'preparatDomyslny[p.kod] = p.preparatDomyslny;',
+    ]) expect(cialo, linia).toContain(linia);
+  });
+
+  it('bez danych programów karta nie montuje się i zapisuje ostrzeżenie', () => {
+    expect(karta).toContain('if (!wczytajProgramy()) {');
+    expect(karta).toContain('Brak danych programów GH/IGF-1 (vilda_gh_programy_dane.js)');
+  });
+
+  it('docpro.html ładuje dane programów przed kartą', () => {
+    const html = readFileSync(new URL('../../docpro.html', import.meta.url), 'utf8');
+    const dane = html.indexOf('src="vilda_gh_programy_dane.js?v=');
+    const kartaGh = html.indexOf('src="gh_igf_therapy.js?v=');
+    expect(dane).toBeGreaterThan(-1);
+    expect(dane).toBeLessThan(kartaGh);
+  });
+});
+
+// Na index.html kalkulator doładowuje się dynamicznie i może wykonać się PRZED plikiem danych (defer). Prawdziwa karta
+// w atrapie DOM (tests/support/gh-karta-atrapa.mjs).
+describe('kolejność ładowania: kalkulator przed plikiem danych', () => {
+  const ZRODLA_PO = ['vilda_gh_dawka_dane.js', 'vilda_gh_dawka.js', 'gh_igf_therapy.js', 'vilda_gh_programy_dane.js'].map(plik);
+
+  it('dane wczytane po kalkulatorze — przy otwarciu karty pole „Program” ma sześć programów, SNP i Omnitrope 10 mg', () => {
+    const h = karta({ masa: '33', zrodla: ZRODLA_PO });
+    expect(h.$('therProg').options.map((o) => o.value)).toEqual(KOLEJNOSC_PRZED);
+    expect(h.$('therProg').value).toBe('SNP');
+    expect(h.$('therDrug').value).toBe('Omnitrope 10 mg');
+    // Ten sam wynik co karta załadowana w kolejności strony (dane przed kalkulatorem).
+    const wzor = karta({ masa: '33' });
+    expect(h.stan()).toEqual(wzor.stan());
+    expect(h.stan().podawana).not.toBe('');
+  });
+
+  it('bez pliku danych karta nie buduje listy programów', () => {
+    const h = strona({ zrodla: ['vilda_gh_dawka_dane.js', 'vilda_gh_dawka.js', 'gh_igf_therapy.js'].map(plik) });
+    h.otworz();
+    expect(h.$('therProg').options).toEqual([]);
+  });
+});

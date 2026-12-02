@@ -22600,6 +22600,42 @@ zmiany, zamiany wyroczni dotyczą jednego fragmentu i sprawdzają, że występuj
 (+ pin w `tests/unit/klirens-ui-model.test.mjs`), `tests/fixtures/wersje-zasobow.json` — z `npm run podbij-wersje`
 względem `audyt` `ff2d0ff`.
 
+## Tabela programów kalkulatora GH/IGF-1 jako dane (P-GH-DO-KARTY, etap 2, krok 3; `vilda_gh_programy_dane.js` wersja 2, `gh_igf_therapy.js`, 2026-12-01)
+
+**Co się zmieniło.** Stałe kalkulatora `gh_igf_therapy.js` — `PROGRAMS` (etykieta, zakres dawki somatotropiny
+w mg/kg/tydzień, dawka domyślna w mg/kg/dobę, zakres mekaserminy w mg/kg/dobę, preparaty), `DEFAULT_DRUG_BY_PROGRAM`
+i `PROGRAM_ORDER` — przeniesiono 1:1 do pliku danych `vilda_gh_programy_dane.js` (`VildaGhProgramyDane`, wersja 2:
+pola `preparatDomyslny`, `zakresGhMgKgTydzien`, `dawkaDomyslnaGhMgKgDobe`, `zakresIgfMgKgDobe`). Kalkulator buduje
+z nich tabelę o tych samych kluczach (`programyKalkulatora`). `docpro.html` ładuje plik danych przed kalkulatorem;
+`index.html` ładował go już wcześniej. Decyzja właściciela D8 (2026-12-01): przeniesienie 1:1 z testem „te same
+wyniki” i polem źródła do uzupełnienia przez właściciela (`zrodloKliniczne: null`).
+
+**Wartości (bez zmian):**
+
+| Program | Zakres GH (mg/kg/tydz.) | Dawka domyślna GH (mg/kg/d) | Zakres IGF-1 (mg/kg/d) | Preparat domyślny |
+|---|---|---|---|---|
+| SNP | 0,10–0,33 | 0,025 | — | Omnitrope 10 mg |
+| ZT | 0,33–0,47 | 0,057 | — | Genotropin 12 mg |
+| PWS | 0,18–0,47 | 0,046 | — | Genotropin 12 mg |
+| SGA | 0,16–0,43 | 0,25/7 (≈ 0,0357) | — | Omnitrope 10 mg |
+| PNN | 0,33–0,37 | 0,050 | — | Omnitrope 10 mg |
+| IGF-1 | — | — | 0,08–0,24 | Increlex 40 mg |
+
+**Źródło medyczne:** brak w dotychczasowym kodzie — do uzupełnienia przez właściciela. Agent nie nadaje tym liczbom
+statusu „zwalidowane klinicznie”. Tabela pozostaje osobna od dawek odniesienia w `gh_therapy_segments.js` i pasma
+w `vilda_auth_ui.js` (D12, odłożone: różnica SNP 0,025 i 0,034 mg/kg/d do decyzji klinicznej).
+
+**Klasyfikacja i wpływ kliniczny.** Refaktoryzacja: wyniki, jednostki, progi, teksty i zapis w wizycie
+(`payload.ghCalculation`) bez zmian. Dowód: siatka kalkulatora (`tests/e2e/gh-kalkulator-siatka.spec.mjs`, 651
+przypadków) przechodzi bez zmiany wzorca; kontrola dodatnia — dawka domyślna PNN zmieniona w pliku danych na 0,051
+czerwieni siatkę. Jedyna nowa ścieżka: gdy plik danych się nie wczyta, karta GH/IGF-1 nie montuje się i zapisuje
+ostrzeżenie w dzienniku (dawniej ta zależność nie istniała); plik jest w pamięci offline jak kalkulator.
+
+**Przypadek `wejście → oczekiwany wynik`** (test `tests/unit/gh-programy-dane.test.mjs` na prawdziwym pliku danych):
+program SGA → tabela kalkulatora `defaultDaily` = 0,03571428571428571 (Object.is z 0,25/7), zakres
+0,16/7–0,43/7 mg/kg/d; program IGF-1 → brak `defaultDaily` i `ghWeekRange`, `igfDailyRange` [0,08; 0,24], preparat
+Increlex 40 mg.
+
 ## Increlex: wpis lekarza nie ginie przez limit 0,12 mg/kg przy masie pośredniej (P-GH-INCRELEX-MASA, SW 1.1.639, `gh_igf_therapy.js` 39, 2026-12-01)
 
 **Skąd.** Przegląd P-GH-DAWKA-DOMYSLNA (2026-12-01) i polecenie właściciela z tego dnia („rób increlex”). Reguła

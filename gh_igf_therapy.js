@@ -172,23 +172,6 @@
     }
   }
 
-  const GH_DRUGS = ['Omnitrope 5 mg','Omnitrope 10 mg','Genotropin 5,3 mg','Genotropin 12 mg','Ngenla 24 mg','Ngenla 60 mg'];
-  const IGF_DRUGS = ['Increlex 40 mg']; // Mecaserminum
-
-  // Map a therapeutic program to its default preparation. When the user switches
-  // programs we will automatically select the appropriate preparation from this
-  // mapping. These defaults reflect common clinical practice: SNP, SGA and PNN
-  // use Omnitrope 10 mg, Turner syndrome (ZT) and PWS use Genotropin 12 mg and
-  // IGF‑1 (mecasermin) uses Increlex 40 mg.
-  const DEFAULT_DRUG_BY_PROGRAM = {
-    'SNP':   'Omnitrope 10 mg',
-    'PNN':   'Omnitrope 10 mg',
-    'SGA':   'Omnitrope 10 mg',
-    'ZT':    'Genotropin 12 mg',
-    'PWS':   'Genotropin 12 mg',
-    'IGF-1': 'Increlex 40 mg'
-  };
-
   // mg na 1 ampułkę/wkład/wstrzykiwacz
   const DRUG_UNITS = {
     'Omnitrope 5 mg':   { mgPerUnit: 5,   type:'somatotropina' },
@@ -1310,15 +1293,49 @@
     })(message || 'Zalecenia zostały skopiowane do schowka.');
   }
 
-  // Programy – zakresy terapeutyczne (GH – w mg/kg/tydz), dawki domyślne w mg/kg/d (poza IGF‑1 i somatrogonem)
-  const PROGRAMS = {
-    'SNP': { label:'SNP (Somatotropinowa niedoczynność przysadki)', ghWeekRange:[0.10,0.33], defaultDaily:0.025, drugs: GH_DRUGS },
-    'PNN': { label:'PNN (Przewlekła niewydolność nerek)',           ghWeekRange:[0.33,0.37], defaultDaily:0.050, drugs: GH_DRUGS },
-    'ZT' : { label:'Zespół Turnera',                                ghWeekRange:[0.33,0.47], defaultDaily:0.057, drugs: GH_DRUGS },
-    'PWS': { label:'Zespół PWS',                                    ghWeekRange:[0.18,0.47], defaultDaily:0.046, drugs: GH_DRUGS },
-    'SGA': { label:'SGA',                                           ghWeekRange:[0.16,0.43], defaultDaily:(0.25/7), drugs: GH_DRUGS },
-    'IGF-1': { label:'IGF‑1 (niedobór IGF‑1 – mekasermina)',        igfDailyRange:[0.08,0.24], drugs: IGF_DRUGS }
-  };
+  // Programy – zakresy terapeutyczne (GH – w mg/kg/tydz), dawki domyślne w mg/kg/d (poza IGF‑1 i somatrogonem).
+  // P-GH-DO-KARTY, etap 2, krok 3 (2026-12-01, D8): liczby, etykiety, preparaty, preparat domyślny i kolejność
+  // programów są danymi w vilda_gh_programy_dane.js (VildaGhProgramyDane, wersja 2), przeniesionymi 1:1 ze stałych
+  // PROGRAMS, DEFAULT_DRUG_BY_PROGRAM i PROGRAM_ORDER. Karta buduje z nich tę samą tabelę co dawniej (te same klucze,
+  // te same liczby co do bitu); siatka kalkulatora pilnuje identycznych wyników. Na index.html ten plik doładowuje się
+  // dynamicznie (także przy pierwszym kliknięciu), więc może wykonać się przed plikiem danych: tabela jest wtedy
+  // pusta, a wczytajProgramy() uzupełnia ją przy montażu karty. Bez danych karta się nie montuje — zamiast liczyć na
+  // zgadywanych wartościach.
+  function programyKalkulatora(dane){
+    const tabela = {};
+    const kolejnosc = [];
+    const preparatDomyslny = {};
+    const programy = dane && Array.isArray(dane.programy) ? dane.programy : [];
+    programy.forEach(p => {
+      const def = { label: p.etykieta };
+      if (p.zakresGhMgKgTydzien) def.ghWeekRange = p.zakresGhMgKgTydzien;
+      if (p.dawkaDomyslnaGhMgKgDobe != null) def.defaultDaily = p.dawkaDomyslnaGhMgKgDobe;
+      if (p.zakresIgfMgKgDobe) def.igfDailyRange = p.zakresIgfMgKgDobe;
+      def.drugs = p.preparaty;
+      tabela[p.kod] = def;
+      kolejnosc.push(p.kod);
+      preparatDomyslny[p.kod] = p.preparatDomyslny;
+    });
+    return { PROGRAMS: tabela, PROGRAM_ORDER: kolejnosc, DEFAULT_DRUG_BY_PROGRAM: preparatDomyslny };
+  }
+  const PROGRAMS = {};
+  const PROGRAM_ORDER = [];
+  // Map a therapeutic program to its default preparation. When the user switches
+  // programs we will automatically select the appropriate preparation from this
+  // mapping. These defaults reflect common clinical practice: SNP, SGA and PNN
+  // use Omnitrope 10 mg, Turner syndrome (ZT) and PWS use Genotropin 12 mg and
+  // IGF‑1 (mecasermin) uses Increlex 40 mg.
+  const DEFAULT_DRUG_BY_PROGRAM = {};
+  function wczytajProgramy(){
+    if (PROGRAM_ORDER.length) return true;
+    const zbudowane = programyKalkulatora(window.VildaGhProgramyDane);
+    if (!zbudowane.PROGRAM_ORDER.length) return false;
+    Object.assign(PROGRAMS, zbudowane.PROGRAMS);
+    Object.assign(DEFAULT_DRUG_BY_PROGRAM, zbudowane.DEFAULT_DRUG_BY_PROGRAM);
+    PROGRAM_ORDER.push(...zbudowane.PROGRAM_ORDER);
+    return true;
+  }
+  wczytajProgramy();
 
   function fmt(n, d=3){
     if (!isFinite(n)) return '–';
@@ -1524,10 +1541,13 @@
     return card;
   }
 
-  const PROGRAM_ORDER = ['SNP','ZT','PWS','SGA','PNN','IGF-1'];
 
   function mountCard(){
     if (document.getElementById('ghIgfTherapyCard')) return;
+    if (!wczytajProgramy()) {
+      logGhIgfWarn('Brak danych programów GH/IGF-1 (vilda_gh_programy_dane.js) — karta leczenia nie zostanie zbudowana', null);
+      return;
+    }
     const where = document.getElementById('igfButtonWrapper');
     if (!where || !where.parentNode) return;
     const card = createCard();
