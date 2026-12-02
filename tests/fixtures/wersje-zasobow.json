@@ -981,7 +981,7 @@
  },
  "inline_ustawienia_04.js": {
   "v": 21,
-  "sha256": "dbb4038d770865d542fbe7247d32bb419bbeb302eebd938ba8093881e7fae678"
+  "sha256": "80bfc680a8610fa43e8bb532885d7bed6fb4b8d5e802563d4e0bacde56df8e43"
  },
  "inline_ustawienia_05.js": {
   "v": 2,
@@ -1393,7 +1393,7 @@
  },
  "vilda_epoch_sync.js": {
   "v": 1,
-  "sha256": "c43c2682d5070c19837c675b1335aee3f479b4b99d3e0bae8f9ad9f827ac1f14"
+  "sha256": "dcdf405994542d3bfcbeb22b3965e455d2b562d475251d4d459921039b3235e7"
  },
  "vilda_estimated_intake.js": {
   "v": 3,
@@ -2241,7 +2241,7 @@
  },
  "vilda_sync.js": {
   "v": 57,
-  "sha256": "1101992da50c5ca8ff9b24bcc8940ddc4b34bf5a83e419d559dbb0d99cef5b83"
+  "sha256": "860a68eefac6afe074959c82648047572b695f3204c5aa129b8c825afd99eb6f"
  },
  "vilda_sync_epoch.js": {
   "v": 1,
