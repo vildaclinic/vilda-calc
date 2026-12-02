@@ -224,3 +224,164 @@
     notatkaIncrelex: notatkaIncrelex
   });
 })(typeof window !== 'undefined' ? window : globalThis);
+
+/* VildaGhDaty — kalendarz dni wolnych i reguły proponowanej daty kontroli karty GH/IGF-1 (P-GH-DO-KARTY, etap 2,
+ * krok 3: daty kontroli; 2026-12-02).
+ *
+ * Sekcja dopisana do tego pliku jak VildaGhZalecenia (wariant A, decyzja właściciela 2026-12-02): bez nowego wpisu
+ * w pamięci offline. Przeniesione 1:1 z gh_igf_therapy.js (easterDate, getPolishHolidays, isWeekend, isHoliday,
+ * isWorkingDay, addDays, startOfDay, findGhControlDate, findSomatrogonDates, findFirstInjectionStartForManual i trzy
+ * kopie pętli „najbliższy dzień roboczy”). Różnica wyłącznie w budowie: „dziś” jest argumentem (karta podaje new Date()),
+ * więc reguły da się sprawdzić dla każdego dnia. Wynik każdego dnia 2020–2040 porównuje z kodem sprzed zmiany
+ * tests/unit/gh-daty-kontroli.test.mjs; całą kartę — siatka kalkulatora (81 przypadków dat).
+ *
+ * Ręcznie ustalona data kontroli (pole „Ustalona data kontroli”) zostaje w karcie bez zmian (uwaga właściciela
+ * 2026-12-02: rozbudowa przy pracach nad Terminarzem). Terminarz ma własną kopię kalendarza — ujednolicenie osobno.
+ */
+(function (w) {
+  'use strict';
+  if (!w) return;
+
+  // Dni ustawowo wolne od pracy w Polsce, które mogą wypaść w dzień powszedni. Niedziela Wielkanocna i Zielone Świątki
+  // wypadają zawsze w niedzielę, więc reguła weekendu już je obejmuje (dotychczasowy kod też ich nie wymieniał).
+  var KALENDARZ = Object.freeze({
+    zrodlo: 'Ustawa z dnia 18 stycznia 1951 r. o dniach wolnych od pracy, z późniejszymi zmianami; Wigilia (24 grudnia) '
+      + 'wolna od 2025 r. — według dotychczasowego kodu karty („przepisy weszły w życie 1 lutego 2025 r.”). Dokładny '
+      + 'publikator zmiany do potwierdzenia przez właściciela.',
+    // miesiac: 0 = styczeń (jak w Date); odRoku: pierwszy rok, w którym dzień jest wolny.
+    stale: Object.freeze([
+      Object.freeze({ miesiac: 0, dzien: 1, nazwa: 'Nowy Rok' }),
+      Object.freeze({ miesiac: 0, dzien: 6, nazwa: 'Święto Trzech Króli' }),
+      Object.freeze({ miesiac: 4, dzien: 1, nazwa: 'Święto Pracy' }),
+      Object.freeze({ miesiac: 4, dzien: 3, nazwa: 'Święto Konstytucji 3 Maja' }),
+      Object.freeze({ miesiac: 7, dzien: 15, nazwa: 'Wniebowzięcie NMP' }),
+      Object.freeze({ miesiac: 10, dzien: 1, nazwa: 'Wszystkich Świętych' }),
+      Object.freeze({ miesiac: 10, dzien: 11, nazwa: 'Narodowe Święto Niepodległości' }),
+      Object.freeze({ miesiac: 11, dzien: 25, nazwa: 'Boże Narodzenie (pierwszy dzień)' }),
+      Object.freeze({ miesiac: 11, dzien: 26, nazwa: 'Boże Narodzenie (drugi dzień)' }),
+      Object.freeze({ miesiac: 11, dzien: 24, nazwa: 'Wigilia Bożego Narodzenia', odRoku: 2025 })
+    ]),
+    // Święta ruchome: dni od Niedzieli Wielkanocnej (algorytm Meeusa/Jonesa/Butchera, kalendarz gregoriański).
+    ruchome: Object.freeze([
+      Object.freeze({ dniOdWielkanocy: 1, nazwa: 'Poniedziałek Wielkanocny' }),
+      Object.freeze({ dniOdWielkanocy: 60, nazwa: 'Boże Ciało' })
+    ])
+  });
+
+  // Reguła Ngenla: badania kontrolne 4 dni po ostatniej iniekcji — dzień iniekcji liczony jako 0 (iniekcja
+  // w poniedziałek → kontrola w piątek); interfejs karty nazywa to „4. dobą po iniekcji”. Źródło medyczne do
+  // uzupełnienia przez właściciela (decyzja 2026-12-02); liczba przeniesiona z dotychczasowego kodu karty.
+  var NGENLA = Object.freeze({
+    dobaKontroli: 4,
+    zrodloDobyKontroli: 'Dotychczasowy kod karty GH/IGF-1 (gh_igf_therapy.js); źródło medyczne do uzupełnienia przez właściciela.'
+  });
+
+  var MS_DOBA = 24 * 60 * 60 * 1000;
+
+  function poczatekDnia(d) {
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  }
+  function dodajDni(d, n) {
+    var x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    x.setDate(x.getDate() + n);
+    return x;
+  }
+  function wielkanoc(rok) {
+    var a = rok % 19, b = Math.floor(rok / 100), c = rok % 100, d = Math.floor(b / 4), e = b % 4;
+    var f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
+    var i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+    var miesiac = Math.floor((h + l - 7 * m + 114) / 31);
+    var dzien = ((h + l - 7 * m + 114) % 31) + 1;
+    return new Date(rok, miesiac - 1, dzien);
+  }
+  // Lista dni wolnych roku (Date) — ta sama zawartość co dawne getPolishHolidays().
+  function swieta(rok) {
+    var lista = [];
+    KALENDARZ.stale.forEach(function (s) {
+      if (s.odRoku == null || rok >= s.odRoku) lista.push(new Date(rok, s.miesiac, s.dzien));
+    });
+    var w0 = wielkanoc(rok);
+    KALENDARZ.ruchome.forEach(function (s) {
+      lista.push(new Date(w0.getFullYear(), w0.getMonth(), w0.getDate() + s.dniOdWielkanocy));
+    });
+    return lista;
+  }
+  function czyWeekend(d) {
+    var dzien = d.getDay();
+    return dzien === 0 || dzien === 6;
+  }
+  function czySwieto(d) {
+    return swieta(d.getFullYear()).some(function (s) { return s.getDate() === d.getDate() && s.getMonth() === d.getMonth(); });
+  }
+  function czyRoboczy(d) {
+    return !czyWeekend(d) && !czySwieto(d);
+  }
+  // Najbliższy dzień roboczy w promieniu 7 dni; przy remisie wcześniejszy. Bez takiego dnia — ta sama data.
+  function najblizszyRoboczy(d) {
+    if (czyRoboczy(d)) return d;
+    for (var i = 1; i <= 7; i++) {
+      var wczesniej = dodajDni(d, -i);
+      if (czyRoboczy(wczesniej)) return wczesniej;
+      var pozniej = dodajDni(d, i);
+      if (czyRoboczy(pozniej)) return pozniej;
+    }
+    return d;
+  }
+
+  // Somatotropina codziennie i Increlex: dziś + dni, potem najbliższy dzień roboczy.
+  function kontrolaCodzienna(dzis, dni) {
+    return najblizszyRoboczy(dodajDni(dzis, dni));
+  }
+
+  // Ngenla raz w tygodniu: kontrola (doba kontroli) dni po ostatniej iniekcji, w dzień roboczy; pierwsza iniekcja w ciągu
+  // 0–6 dni od dziś. Zwraca { startDate, controlDate } — jak dawne findSomatrogonDates(days).
+  function datyNgenla(dzis, dni) {
+    var doba = NGENLA.dobaKontroli;
+    var today = poczatekDnia(dzis);
+    var iniekcje = Math.ceil(dni / 7);
+    function startDla(kontrola) {
+      return dodajDni(dodajDni(kontrola, -doba), -(iniekcje - 1) * 7);
+    }
+    var kontrola = najblizszyRoboczy(dodajDni(today, dni + doba));
+    var start = startDla(kontrola);
+    for (var proba = 0; proba < 14; proba++) {
+      var roznica = Math.round((start - today) / MS_DOBA);
+      if (roznica >= 0 && roznica <= 6) return { startDate: start, controlDate: kontrola };
+      kontrola = najblizszyRoboczy(dodajDni(kontrola, roznica < 0 ? 7 : -7));
+      start = startDla(kontrola);
+    }
+    for (var off = 0; off <= 6; off++) {
+      var probnyStart = dodajDni(today, off);
+      var kandydat = dodajDni(dodajDni(probnyStart, (iniekcje - 1) * 7), doba);
+      if (czyRoboczy(kandydat)) return { startDate: probnyStart, controlDate: kandydat };
+    }
+    // Ścieżka rezerwowa (pętla powyżej i ten return) przeniesiona 1:1; przy obecnym kalendarzu (najdłuższy ciąg dni
+    // wolnych ≤ 5 — test własności w tests/unit/gh-daty-kontroli.test.mjs) główna pętla kończy się wcześniej.
+    return { startDate: start, controlDate: kontrola };
+  }
+
+  // Ngenla, ręcznie ustalona data kontroli: pierwsza iniekcja w ciągu 7 dni od dziś tak, by ostatnia wypadła
+  // (doba kontroli) dni przed kontrolą — jak dawne findFirstInjectionStartForManual(ctrlDate).
+  function startNgenlaDlaUstalonejKontroli(dzis, kontrola) {
+    var today = poczatekDnia(dzis);
+    var roznica = Math.round((dodajDni(kontrola, -NGENLA.dobaKontroli) - today) / MS_DOBA);
+    return dodajDni(today, ((roznica % 7) + 7) % 7);
+  }
+
+  w.VildaGhDaty = Object.freeze({
+    wersja: 1,
+    KALENDARZ: KALENDARZ,
+    NGENLA: NGENLA,
+    poczatekDnia: poczatekDnia,
+    dodajDni: dodajDni,
+    wielkanoc: wielkanoc,
+    swieta: swieta,
+    czyWeekend: czyWeekend,
+    czySwieto: czySwieto,
+    czyRoboczy: czyRoboczy,
+    najblizszyRoboczy: najblizszyRoboczy,
+    kontrolaCodzienna: kontrolaCodzienna,
+    datyNgenla: datyNgenla,
+    startNgenlaDlaUstalonejKontroli: startNgenlaDlaUstalonejKontroli
+  });
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -146,8 +146,8 @@ describe('Moduł i dane zamrożone', () => {
 // odczyt własności okna, odczyt i zapis własności obiektu, wywołanie i konstrukcja.
 const OBSERWOWANE = ['VildaPersistence', 'sessionStorage', 'localStorage', 'BroadcastChannel', 'addEventListener',
   'removeEventListener', 'document', 'CustomEvent', 'indexedDB', 'setTimeout', 'setInterval', 'ghTherapyPoints'];
-// VildaGhZalecenia: sekcja tekstów zaleceń w vilda_gh_dawka_dane.js (P-GH-DO-KARTY etap 2 krok 3, wariant A).
-const DEFINIOWANE = ['VildaGhDawkaDane', 'VildaGhZalecenia', 'VildaGhDawka', 'VildaGhPunkty'];
+// VildaGhZalecenia i VildaGhDaty: sekcje w vilda_gh_dawka_dane.js (P-GH-DO-KARTY etap 2 krok 3, wariant A).
+const DEFINIOWANE = ['VildaGhDawkaDane', 'VildaGhZalecenia', 'VildaGhDaty', 'VildaGhDawka', 'VildaGhPunkty'];
 
 function oknoRejestrujace() {
   const uzycia = [];
