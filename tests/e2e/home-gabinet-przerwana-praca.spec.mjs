@@ -50,6 +50,8 @@ async function unsavedVisit(context, { height = '154' } = {}) {
   // The copy is written by the module itself (storage events and its poll), not by the test.
   await expect.poll(() => opened.evaluate(() => window.VildaPrzerwanaPraca.stan().wlasnaKoperta),
     { timeout: 15_000 }).toBe(true);
+  // Precondition of every relaunch below: during live work the form is readable in localStorage.
+  expect(await localCopies(opened, ids.a)).not.toEqual([]);
   return { opened, frame, ids, visitId, rows };
 }
 
@@ -70,9 +72,11 @@ async function signIn(page, account = ACCOUNT) {
   await login.getByRole('button', { name: 'Zaloguj się', exact: true }).click();
 }
 
-function localCopies(page) {
-  return page.evaluate(prefix => Object.keys(localStorage).filter(key => !key.startsWith(prefix))
-    .filter(key => /Antoni|Fikcyjny/.test(localStorage.getItem(key) || '')), ENVELOPE);
+// Readable copies of the patient's form: the name or the record id in clear text.
+function localCopies(page, pid) {
+  return page.evaluate(([prefix, id]) => Object.keys(localStorage).filter(key => !key.startsWith(prefix))
+    .filter(key => { const value = localStorage.getItem(key) || ''; return /Antoni|Fikcyjny/.test(value) || (id && value.includes(id)); }),
+  [ENVELOPE, pid || null]);
 }
 
 function envelopes(page) {
@@ -83,16 +87,23 @@ function envelopes(page) {
 test('phone: an unsaved visit is cleared before sign-in and restored after "Przywróć"', { tag: '@gabinet-webkit' }, async ({ context }) => {
   await context.addInitScript(homeScreenApp);
   await offline(context);
-  const { opened, ids, visitId, rows } = await unsavedVisit(context);
+  const { opened, frame, ids, visitId, rows } = await unsavedVisit(context);
+  // A later edit replaces the copy: the restore brings back the last value, not the first.
+  const first = await envelopes(opened);
+  await frame.locator('#height').fill('155');
+  await frame.locator('#height').blur();
+  await expect.poll(async () => (await envelopes(opened)).map(([, raw]) => raw), { timeout: 15_000 })
+    .not.toEqual(first.map(([, raw]) => raw));
   const sealed = await envelopes(opened);
   expect(sealed).toHaveLength(1);
+  expect(sealed[0][0]).toBe(first[0][0]);
   expect(sealed[0][1]).not.toContain(ids.a);
   expect(sealed[0][1]).not.toMatch(/Antoni|Fikcyjny|height/);
 
   const page = await reopen(context, opened);
   const locked = await shellFrame(page, 'Start');
   // Before sign-in nothing of the patient is readable or painted.
-  expect(await localCopies(page)).toEqual([]);
+  expect(await localCopies(page, ids.a)).toEqual([]);
   expect(await locked.evaluate(() => ({ height: document.getElementById('height')?.value || '',
     loaded: window.lastLoadedData || null, patient: sessionStorage.getItem('vildaCurrentPatientId') })))
     .toEqual({ height: '', loaded: null, patient: null });
@@ -105,6 +116,9 @@ test('phone: an unsaved visit is cleared before sign-in and restored after "Przy
   const start = await shellFrame(page, 'Start');
   expect(await start.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBeNull();
   expect(await page.evaluate(() => window.VildaPrzerwanaPraca.czyAktywne())).toBe(true);
+  // Panel frames load the module but stay inert: only the top document copies and asks.
+  expect(await start.evaluate(() => [window.VildaPrzerwanaPraca.stan().wlaczony, window.VildaPrzerwanaPraca.czyAktywne(),
+    document.querySelectorAll('[role=alertdialog]').length])).toEqual([false, false, 0]);
 
   await Promise.all([page.waitForEvent('load'), question.getByRole('button', { name: 'Przywróć', exact: true }).click()]);
   const restored = await shellFrame(page, 'Start');
@@ -112,7 +126,7 @@ test('phone: an unsaved visit is cleared before sign-in and restored after "Przy
   // Without the resumed encounter the restored card would be in browse mode.
   await expect.poll(() => encounter(restored, ids.a), { timeout: 30_000 })
     .toEqual({ mode: 'new', busy: false, visitId });
-  await expect(restored.locator('#height')).toHaveValue('154');
+  await expect(restored.locator('#height')).toHaveValue('155');
   await expect.poll(() => restored.evaluate(() => window.VildaSaveStatusIndicator.getState())).toBe('dirty');
   await expect(page.getByRole('alertdialog')).toHaveCount(0);
   expect(await restored.evaluate(id => window.VildaVault.getPatientVisits(id), ids.a)).toEqual(rows);
@@ -170,12 +184,12 @@ test('phone: another account signing in sees nothing, and the copy waits for its
   await otherStart.evaluate(password => window.VildaVault.createUser(password, { label: 'Drugie fikcyjne konto', iterations: 10000 }), PASSWORD);
   await other.close({ runBeforeUnload: false });
 
-  const { opened } = await unsavedVisit(context);
+  const { opened, ids } = await unsavedVisit(context);
   const sealed = await envelopes(opened);
   expect(sealed).toHaveLength(1);
   const page = await reopen(context, opened);
   await signedInWithoutQuestion(page, /Drugie fikcyjne konto/);
-  expect(await localCopies(page)).toEqual([]);
+  expect(await localCopies(page, ids.a)).toEqual([]);
   expect(await envelopes(page)).toEqual(sealed);
   // Sign-out of the other account keeps the copy of the first one.
   await page.evaluate(() => window.VildaVault.lock('manual'));
@@ -183,6 +197,9 @@ test('phone: another account signing in sees nothing, and the copy waits for its
   expect(await envelopes(page)).toEqual(sealed);
   await signIn(page);
   await expect(page.getByRole('alertdialog', { name: QUESTION })).toBeVisible({ timeout: 30_000 });
+  // The owner's own sign-out removes the copies of earlier launches too.
+  await page.evaluate(() => window.VildaVault.lock('manual'));
+  await expect.poll(() => envelopes(page).catch(() => null), { timeout: 30_000 }).toEqual([]);
 });
 
 test('phone: "Wyloguj się" before iOS closes the app leaves nothing to restore', async ({ context }) => {
@@ -204,25 +221,40 @@ test('phone: an idle lock while the question is open closes it; the next sign-in
   const page = await reopen(context, opened);
   await signIn(page);
   await expect(page.getByRole('alertdialog', { name: QUESTION })).toBeVisible({ timeout: 30_000 });
-  await page.evaluate(() => window.VildaVault.lock('idle'));
-  await expect(page.getByRole('alertdialog')).toHaveCount(0, { timeout: 30_000 });
-  expect(await envelopes(page)).toEqual(sealed);
+  // In the shell an idle lock takes the app to its sign-in page.
+  await Promise.all([page.waitForURL(/\/index\.html/, { timeout: 30_000 }), page.evaluate(() => window.VildaVault.lock('idle'))]);
   await expect(page.locator('#vilda-auth-ui-root').getByRole('button', { name: ACCOUNT })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  expect(await envelopes(page)).toEqual(sealed);
   await signIn(page);
   await expect(page.getByRole('alertdialog', { name: QUESTION })).toBeVisible({ timeout: 30_000 });
+  // On the sign-in page an idle lock navigates nowhere: the module itself closes the question.
+  const url = page.url();
+  await page.evaluate(() => window.VildaVault.lock('idle'));
+  await expect(page.getByRole('alertdialog')).toHaveCount(0, { timeout: 30_000 });
+  expect(page.url()).toBe(url);
+  expect(await page.evaluate(() => window.VildaPrzerwanaPraca.czyAktywne())).toBe(false);
+  expect(await envelopes(page)).toEqual(sealed);
 });
 
 test('phone: a copy past its session deadline is removed before sign-in', async ({ context }) => {
   await context.addInitScript(homeScreenApp);
   await offline(context);
   const { opened } = await unsavedVisit(context);
-  await opened.evaluate(prefix => {
-    const key = Object.keys(localStorage).find(name => name.startsWith(prefix));
-    const envelope = JSON.parse(localStorage.getItem(key));
+  const [[key]] = await envelopes(opened);
+  // The live page would re-save the copy with a fresh deadline: close it first, then move the
+  // deadline into the past before the next launch reads it.
+  const page = await context.newPage();
+  await opened.close({ runBeforeUnload: false });
+  await page.addInitScript(name => {
+    const raw = localStorage.getItem(name);
+    if (!raw) return;
+    const envelope = JSON.parse(raw);
     envelope.expiresAtISO = new Date(Date.now() - 1000).toISOString();
-    localStorage.setItem(key, JSON.stringify(envelope));
-  }, ENVELOPE);
-  const page = await reopen(context, opened);
+    localStorage.setItem(name, JSON.stringify(envelope));
+  }, key);
+  await fixturePreferences(page);
+  await page.goto('/app.html#/start', { waitUntil: 'load' });
   await shellFrame(page, 'Start');
   expect(await envelopes(page)).toEqual([]);
   await signedInWithoutQuestion(page);

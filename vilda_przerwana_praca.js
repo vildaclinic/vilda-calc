@@ -51,6 +51,7 @@
   var ID_OKNA = "vilda-przerwana-praca";
   var CZEKAJ_MS = 300;
   var CZEKAJ_MAX_MS = 120000;
+  var CZEKAJ_RZADKO_MS = 2000;
   var ODSTEP_MS = 5000;
   var ZWLOKA_MS = 1000;
   var ZWLOKA_MAX_MS = 3000;
@@ -478,6 +479,8 @@
     zamknijOkno();
     przywracanie = false;
     pytanie = null;
+    // Kolejna blokada dotyczy już innej sesji: nie może usuwać kopert tego konta.
+    konto = null;
   }
 
   /* ---------- pytanie po zalogowaniu ---------- */
@@ -527,14 +530,23 @@
     return stanFormularzy(null, false).puste;
   }
 
+  function kopertyInnychKart(uid) {
+    var tid = karta();
+    return koperty(uid).filter(function (x) { return x.koperta.sourceTabId !== tid; });
+  }
+
+  // Pytanie czeka na pusty Start bez otwartej karty i bez innego okna. Po CZEKAJ_MAX_MS
+  // sprawdza rzadziej, dopóki to samo konto jest zalogowane i ma kopertę z innej karty —
+  // np. lekarz otworzył kartę, zanim pytanie zdążyło się pokazać, i zamknął ją później.
   function czekaj(uid, gen) {
     var start = Date.now();
     return new Promise(function (dalej) {
       (function sprawdz() {
         if (gen !== pokolenie || biezaceKonto() !== uid) return dalej(false);
         if (gotowe(uid)) return dalej(true);
-        if (Date.now() - start > CZEKAJ_MAX_MS) return dalej(false);
-        w.setTimeout(sprawdz, CZEKAJ_MS);
+        if (Date.now() - start <= CZEKAJ_MAX_MS) return void w.setTimeout(sprawdz, CZEKAJ_MS);
+        if (!kopertyInnychKart(uid).length) return dalej(false);
+        w.setTimeout(sprawdz, CZEKAJ_RZADKO_MS);
       })();
     });
   }
@@ -570,8 +582,7 @@
   }
 
   async function zaproponuj(uid, gen) {
-    var tid = karta();
-    var lista = koperty(uid).filter(function (x) { return x.koperta.sourceTabId !== tid; });
+    var lista = kopertyInnychKart(uid);
     if (!lista.length) return;
     var wybrana = lista[0], v = sejf(), token = v.captureSyncOperationSession(), tresc;
     try {
@@ -602,6 +613,8 @@
     v.assertSyncOperationSession(token);
     if (gen !== pokolenie || biezaceKonto() !== uid || czytaj(lokalny(), wybrana.klucz) !== wybrana.surowy) return;
     if (!(await czekaj(uid, gen))) return;
+    // Czekanie mogło trwać długo: pytanie dotyczy tylko koperty w niezmienionej postaci.
+    if (czytaj(lokalny(), wybrana.klucz) !== wybrana.surowy) return zaproponuj(uid, gen);
     pokazOkno({
       uid: uid, gen: gen, wybrana: wybrana, tresc: tresc, wizyta: wizyta,
       nazwa: nazwaPacjenta(pacjent), zapisano: wybrana.zapisano,
@@ -610,8 +623,9 @@
 
   function poOdblokowaniu() {
     var uid = biezaceKonto();
-    if (!uid) return;
+    // Sesja bez kopert (gość, w pamięci karty, tylko w chmurze) też zastępuje poprzednie konto.
     konto = uid;
+    if (!uid) return;
     zapiszTeraz();
     if (pytanie || okno) return;
     var gen = pokolenie, biezace = { gen: gen };
@@ -790,6 +804,7 @@
     if (!rec || rec.userId !== uid || !(rec.expiresAt == null || rec.expiresAt - Date.now() > MIN_SESJA_MS)) return false;
     if (czytaj(s, KLUCZ_PACJENTA) || czytaj(l, stan.wybrana.klucz) !== stan.wybrana.surowy) return false;
     przywracanie = true;
+    var przeladowanie = false;
     try {
       var token = v.captureSyncOperationSession();
       var pacjent = await v.getPatient(stan.tresc.patientId);
@@ -844,11 +859,14 @@
           if (p) p.textContent = "Przywróć";
         }
       }, STRAZNIK_PRZELADOWANIA_MS);
+      przeladowanie = true;
       w.location.reload();
       return true;
     } catch (e) {
-      przywracanie = false;
       return false;
+    } finally {
+      // Każde wyjście bez przeładowania oddaje zapis kopii i baner aktualizacji.
+      if (!przeladowanie) przywracanie = false;
     }
   }
 
