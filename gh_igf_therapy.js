@@ -186,6 +186,26 @@
     return info;
   }
 
+  // P-GH-DO-KARTY etap 2 krok 3 (dawki): dawka zalecana Ngenla (dawne 0.66 mg/kg/tydz) i dawka początkowa IGF-1
+  // (dawne 0.08 mg/kg/d = 0,04 mg/kg na podanie × 2) z vilda_gh_dawka_dane.js — te same liczby co do bitu. Bez tych
+  // danych karta się nie montuje (mountCard), więc poniższe funkcje dostają dane zawsze, gdy karta istnieje.
+  function daneDawkiPreparatu(lek){
+    const dane = window.VildaGhDawkaDane;
+    return dane && dane.PREPARATY && Object.prototype.hasOwnProperty.call(dane.PREPARATY, lek) ? dane.PREPARATY[lek] : null;
+  }
+  function ngenlaDawkaZalecana(drug){
+    const p = daneDawkiPreparatu(drug);
+    return p && p.dawkaZalecanaMgKgTydzien > 0 ? p.dawkaZalecanaMgKgTydzien : null;
+  }
+  function igfDawkaPoczatkowaDobowa(){
+    const p = daneDawkiPreparatu('Increlex 40 mg');
+    return p && p.startMgKgNaPodanie > 0 && p.podaniaNaDobe > 0 ? p.startMgKgNaPodanie * p.podaniaNaDobe : null;
+  }
+  function daneDawekGotowe(){
+    return ngenlaDawkaZalecana('Ngenla 24 mg') != null && ngenlaDawkaZalecana('Ngenla 60 mg') != null
+      && igfDawkaPoczatkowaDobowa() != null;
+  }
+
   /**
    * Sprawdź, czy dany preparat jest codzienną somatotropiną (GH), dla której
    * powinniśmy udostępnić możliwość wpisania dawki w mg/d i przeliczać
@@ -1075,7 +1095,7 @@
     const perWeekStr = fmt(calc.perWeekMg, 1);
     const mgKgWeekStr = fmt(calc.mgKgWeek, 2);
     // Czy użytkownik zmienił dawkę w polu? Jeżeli nie, nie pokazujemy drugiego punktu
-    const defaultWeekly = 0.66;
+    const defaultWeekly = ngenlaDawkaZalecana(calc.drug);
     const userChanged = (Math.abs(calc.mgKgWeek - defaultWeekly) > 1e-6);
     // Liczba wstrzykiwaczy dla danej liczby dni
     let units;
@@ -1131,7 +1151,7 @@
     const mgPart = mgNumber + (mgUnit ? ' ' + mgUnit : '');
     const perWeekStr = fmt(calc.perWeekMg, 1);
     const mgKgWeekStr = fmt(calc.mgKgWeek, 2);
-    const defaultWeekly = 0.66;
+    const defaultWeekly = ngenlaDawkaZalecana(calc.drug);
     const userChanged = (Math.abs(calc.mgKgWeek - defaultWeekly) > 1e-6);
     // Oblicz liczbę wstrzykiwaczy na podstawie liczby dni: zaokrąglamy do pełnych tygodni
     let injections = 0;
@@ -1558,6 +1578,10 @@
       logGhIgfWarn('Brak danych programów GH/IGF-1 (vilda_gh_programy_dane.js) — karta leczenia nie zostanie zbudowana', null);
       return;
     }
+    if (!daneDawekGotowe()) {
+      logGhIgfWarn('Brak danych dawek GH/IGF-1 (vilda_gh_dawka_dane.js) — karta leczenia nie zostanie zbudowana', null);
+      return;
+    }
     const where = document.getElementById('igfButtonWrapper');
     if (!where || !where.parentNode) return;
     const card = createCard();
@@ -1898,14 +1922,14 @@
     if (prog === 'IGF-1') {
       // IGF‑1 (mekasermina): dawka początkowa 0,04 mg/kg na podanie 2×/dobę (0,08 mg/kg/d), zwiększana do
       // 0,12 mg/kg na podanie (ChPL Increlex, pkt 4.2).
-      defaultDailyMgPerKg = 0.08;
+      defaultDailyMgPerKg = igfDawkaPoczatkowaDobowa();
       labelEl.textContent = 'Dawka (mg/kg/dobę)';
       doseInp.placeholder = String(defaultDailyMgPerKg);
       doseInp.value = String(defaultDailyMgPerKg);
       noteHtml = `IGF‑1 (mekasermina): dawka początkowa <strong>0,04&nbsp;mg/kg</strong> na podanie, <strong>2× na dobę</strong>; zwiększanie co 0,04&nbsp;mg/kg do <strong>0,12&nbsp;mg/kg</strong> na podanie — nie więcej (ChPL Increlex, pkt 4.2).`;
     } else if (/^Ngenla/.test(drug)) {
       // Somatrogon (Ngenla) – zalecana dawka 0,66 mg/kg/tydz; ustawiamy tygodniową wartość w polu
-      defaultWeeklyMgPerKg = 0.66;
+      defaultWeeklyMgPerKg = ngenlaDawkaZalecana(drug);
       defaultDailyMgPerKg = defaultWeeklyMgPerKg / 7;
       labelEl.textContent = 'Dawka na kg (mg/kg/tydzień)';
       doseInp.placeholder = String(defaultWeeklyMgPerKg);
@@ -2303,10 +2327,11 @@
   function ngenlaDoseDiffersFromRecommended(drug, doseVal, perWeekMg, weeklyEff, weight){
     const mod = ghDoseModule();
     if (mod && mod.preparat(drug) && weight > 0) {
-      const recommended = mod.zaokraglij(drug, 0.66 * weight).mg;
+      const recommended = mod.zaokraglij(drug, ngenlaDawkaZalecana(drug) * weight).mg;
       return recommended != null && Math.abs(perWeekMg - recommended) > 1e-6;
     }
-    return doseVal != null && Math.abs(doseVal - 0.66) > 1e-6 && Math.abs(weeklyEff - 0.66) > 1e-6;
+    const zalecana = ngenlaDawkaZalecana(drug);
+    return doseVal != null && Math.abs(doseVal - zalecana) > 1e-6 && Math.abs(weeklyEff - zalecana) > 1e-6;
   }
   function ngenlaSummaryBadges(drug, perWeekMg, weeklyEff, dailyEff, perDayMg, iuPart){
     const mod = ghDoseModule();
@@ -2435,7 +2460,7 @@ function recalc(){
     if (/^Ngenla/.test(drug)) {
       // Ngenla: input is mg/kg/week
       if (doseVal == null || doseVal <= 0) {
-        weekly = 0.66;
+        weekly = ngenlaDawkaZalecana(drug);
       } else {
         weekly = doseVal;
       }
@@ -2443,7 +2468,7 @@ function recalc(){
     } else if (prog === 'IGF-1') {
       // IGF‑1: input is mg/kg/day
       if (doseVal == null || doseVal <= 0) {
-        daily = 0.08;
+        daily = igfDawkaPoczatkowaDobowa();
       } else {
         daily = doseVal;
       }

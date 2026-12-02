@@ -20,6 +20,10 @@
  * - krokJednostka — czemu odpowiada krok (Increlex: 1 jednostka strzykawki U-100);
  * - startMgKgNaPodanie, maksMgKgNaPodanie — dawka początkowa i największa na podanie (mg/kg; tylko Increlex);
  * - zrodlo — klucz do ZRODLA (dla Increlex `zrodloKroku` osobno: krok to strzykawka, nie ChPL).
+ * - dawkaZalecanaMgKgTydzien — dawka Ngenla proponowana przez kartę (mg/kg/tydzień; tylko Ngenla) i jej źródło
+ *   `zrodloDawkiZalecanej`. P-GH-DO-KARTY etap 2 krok 3 (dawki): przeniesiona 1:1 ze stałej 0.66 w karcie;
+ *   źródło medyczne do uzupełnienia przez właściciela. Dawka początkowa IGF-1 karty (dawniej stała 0,08 mg/kg/d)
+ *   to startMgKgNaPodanie × podaniaNaDobe Increlex (0,04 × 2 — ta sama liczba co do bitu).
  *
  * P-GH-INCRELEX-PODANIE (2026-10-05, decyzje właściciela D5 i po makiecie): Increlex — dawka na podanie,
  * 2× na dobę; domyślnie dawka początkowa 0,04 mg/kg na podanie; krok 0,1 mg = 1 jednostka strzykawki
@@ -32,7 +36,7 @@
 (function (w) {
   'use strict';
 
-  var WERSJA = '2';
+  var WERSJA = '3';
 
   var ZRODLA = {
     OMNITROPE_KOD: {
@@ -75,6 +79,14 @@
         + 'of neoplasia […].',
       krotko: 'ChPL Increlex, pkt 4.2'
     },
+    NGENLA_DAWKA_KOD: {
+      id: 'NGENLA_DAWKA_KOD',
+      nazwa: 'Dawka zalecana Ngenla z dotychczasowego kodu karty GH/IGF-1 (gh_igf_therapy.js)',
+      punkt: 'brak — źródło medyczne do uzupełnienia przez właściciela (P-GH-DO-KARTY, D8)',
+      wersja: 'przeniesione 1:1 z kodu karty, audyt cff40b0 (2026-12-02)',
+      cytat: '',
+      krotko: 'kod karty GH'
+    },
     INCRELEX_U100: {
       id: 'INCRELEX_U100',
       nazwa: 'Strzykawka insulinowa U-100 do roztworu Increlex 10 mg/ml: 1 jednostka = 0,01 ml = 0,1 mg',
@@ -92,8 +104,10 @@
     'Omnitrope 10 mg': { grupa: 'Omnitrope', schemat: 'dobowy', krokMg: 0.1, minMg: null, maksMg: null, uwagaPodzialu: null, zrodlo: 'OMNITROPE_KOD' },
     'Genotropin 5,3 mg': { grupa: 'Genotropin', schemat: 'dobowy', krokMg: 0.05, minMg: 0.1, maksMg: 1.5, uwagaPodzialu: null, zrodlo: 'GENOTROPIN_GOQUICK' },
     'Genotropin 12 mg': { grupa: 'Genotropin', schemat: 'dobowy', krokMg: 0.15, minMg: 0.3, maksMg: 4.5, uwagaPodzialu: null, zrodlo: 'GENOTROPIN_GOQUICK' },
-    'Ngenla 24 mg': { grupa: 'Ngenla', schemat: 'tygodniowy', krokMg: 0.2, minMg: 0.2, maksMg: 12, uwagaPodzialu: NGENLA_PODZIAL, zrodlo: 'NGENLA' },
-    'Ngenla 60 mg': { grupa: 'Ngenla', schemat: 'tygodniowy', krokMg: 0.5, minMg: 0.5, maksMg: 30, uwagaPodzialu: NGENLA_PODZIAL, zrodlo: 'NGENLA' },
+    'Ngenla 24 mg': { grupa: 'Ngenla', schemat: 'tygodniowy', krokMg: 0.2, minMg: 0.2, maksMg: 12, uwagaPodzialu: NGENLA_PODZIAL, zrodlo: 'NGENLA',
+      dawkaZalecanaMgKgTydzien: 0.66, zrodloDawkiZalecanej: 'NGENLA_DAWKA_KOD' },
+    'Ngenla 60 mg': { grupa: 'Ngenla', schemat: 'tygodniowy', krokMg: 0.5, minMg: 0.5, maksMg: 30, uwagaPodzialu: NGENLA_PODZIAL, zrodlo: 'NGENLA',
+      dawkaZalecanaMgKgTydzien: 0.66, zrodloDawkiZalecanej: 'NGENLA_DAWKA_KOD' },
     'Increlex 40 mg': {
       grupa: 'Increlex', schemat: 'naPodanie', podaniaNaDobe: 2, krokMg: 0.1, minMg: null, maksMg: null, uwagaPodzialu: null,
       krokJednostka: '1 j. strzykawki U-100', startMgKgNaPodanie: 0.04, maksMgKgNaPodanie: 0.12,
