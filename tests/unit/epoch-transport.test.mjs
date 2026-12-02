@@ -155,7 +155,7 @@ describe('verified full-state transport',() => {
       if(url.includes('/erase?')){
         expect(new URL(url).searchParams.get('digest')).toBe(d.head().digest);
         expect(args.method).toBe('POST');
-        eraseRequests++; erased=true; throw new Error('dropped acknowledgement');
+        eraseRequests++; if(erased)return Response.json({erased:true}); erased=true; throw new Error('dropped acknowledgement');
       }
       if(erased) return Response.json({error:{code:'slot_erased'}},{status:410});
       return normal(url,args);
@@ -163,7 +163,7 @@ describe('verified full-state transport',() => {
     await expect(d.sync.deleteSyncSlot()).rejects.toThrow('dropped acknowledgement');
     expect(d.ctx.markErased).not.toHaveBeenCalled();
     await expect(d.sync.deleteSyncSlot()).resolves.toMatchObject({action:'deleted'});
-    expect(eraseRequests).toBe(1);expect(d.ctx.markErased).toHaveBeenCalledOnce();
+    expect(eraseRequests).toBe(2);expect(d.ctx.markErased).toHaveBeenCalledOnce();
     expect(d.local()).toEqual(['local']);
   });
   it('signals relinking only when the rejected device is still current',async()=>{

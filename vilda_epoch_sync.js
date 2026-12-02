@@ -7,6 +7,15 @@
   // A durable checkpoint protects the profile. A newly opened vault (including
   // a cloud-only tab with its own empty store) must first hydrate its own data.
   const hydrated = new WeakMap();
+  const observed = new WeakSet();
+  function rememberHydration(vault,head,check) {
+    if (!observed.has(vault)) {
+      observed.add(vault);
+      const clear = () => hydrated.delete(vault);
+      vault.onLock?.(clear); vault.onUnlock?.(clear);
+    }
+    hydrated.set(vault,{head,check});
+  }
   function sameLocalSession(vault,head) {
     const local = hydrated.get(vault);
     if (!local || !same(local.head,head)) return false;
@@ -125,7 +134,7 @@
     const beforeApply = await ctx.readCheckpoint(); check(); verifyFloor(head,beforeApply.floor);
     const mergeResult = await vault.mergeSyncPayload(payload,{onProgress:runtime.progress}); check();
     await ctx.markApplied(head); check();
-    hydrated.set(vault,{head,check});
+    rememberHydration(vault,head,check);
     runtime.merged(mergeResult);
     return {head,result:{action:'merged',etag:head.digest,mergeResult,staleDevice:mergeResult && mergeResult.staleDevice || null}};
   }
@@ -138,7 +147,7 @@
       {method:'POST',headers:{'Content-Type':'application/octet-stream'},body:draft.bytes}),ctx.slotId);
     protocol(same(ack,{epoch:ctx.epoch,sequence,digest:draft.digest}));
     await ctx.pinCheckpoint(ack); check(); await ctx.markApplied(ack); check();
-    hydrated.set(vault,{head:ack,check});
+    rememberHydration(vault,ack,check);
     return {action:'uploaded',bytes:draft.bytes.length,etag:ack.digest};
   }
   async function cycle(vault, ctx, operation, check) {
@@ -146,6 +155,7 @@
       try {
         const pulled = await pull(vault,ctx,check);
         if (operation === 'pull') return pulled.result;
+        if (pulled.result.action === 'merged') runtime.notifyPull?.(pulled.result);
         const pushed = await push(vault,ctx,check,pulled.head);
         return operation === 'full' ? {pull:pulled.result,push:pushed} : pushed;
       } catch (failure) {
@@ -202,7 +212,8 @@
     const local = runtime.localSource(material.slotId);
     return {sourceSlotId:material.slotId,sourceEtag:state.legacyEtag,sourceHead:state.legacyHead,
       localEtag:local.localEtag || 'none',localHead:local.localHead,
-      requiresReview:(local.localEtag || 'none') !== state.legacyEtag || local.localHead !== state.legacyHead,
+      requiresReview:(local.localEtag || 'none') !== state.legacyEtag || local.localHead !== state.legacyHead ||
+        (local.cloudOnly === true && (state.legacyEtag !== 'none' || state.legacyHead > 0)),
       deltaCount:state.legacyHead-state.legacyBlobSequence,
       retainedDeltaCount:state.legacyHead-Math.min(state.legacyOldestSequence ? state.legacyOldestSequence-1 : state.legacyBlobSequence,state.legacyBlobSequence)};
   }
@@ -295,16 +306,26 @@
     if (!ctx) throw repair();
     const check = () => { session(); ctx.assertCurrent(); };
     return exclusive(ctx.slotId,check,async () => {
-      try {
-        const head = await readState(ctx.slotId,ctx.deviceCapability,check,{quiet:true});
-        if (head.epoch !== ctx.epoch) throw repair();
-        const saved = await ctx.readCheckpoint(); check(); verifyFloor(head,saved.floor);
-        await ctx.pinCheckpoint(head); check();
-        const query = {epoch:head.epoch,sequence:head.sequence,digest:head.digest};
-        const removed = await request(path(ctx.slotId,'erase',query),ctx.deviceCapability,check,{method:'POST'});
-        protocol(removed.erased === true);
-      } catch (failure) { if (failure.httpStatus !== 410 || failure.remoteCode !== 'slot_erased') { if (failure.code === 'REPAIR_REQUIRED') { check(); await runtime.relink?.(ctx.deviceId,check); } throw failure; } }
-      await ctx.markErased(); session(); return {action:'deleted'};
+      const saved = await ctx.readCheckpoint(); check();
+      let head;
+      try { head = await readState(ctx.slotId,ctx.deviceCapability,check,{quiet:true}); }
+      catch (failure) {
+        if (failure.httpStatus !== 410 || failure.remoteCode !== 'slot_erased') {
+          if (failure.code === 'REPAIR_REQUIRED') { check(); await runtime.relink?.(ctx.deviceId,check); }
+          throw failure;
+        }
+        // The tombstone can precede physical cleanup. Resume the same command
+        // using the durable tuple pinned before the first deletion request.
+        if (!saved.floor) throw failure;
+        head = saved.floor;
+      }
+      if (head.epoch !== ctx.epoch) throw repair();
+      verifyFloor(head,saved.floor);
+      await ctx.pinCheckpoint(head); check();
+      const query = {epoch:head.epoch,sequence:head.sequence,digest:head.digest};
+      const removed = await request(path(ctx.slotId,'erase',query),ctx.deviceCapability,check,{method:'POST'});
+      protocol(removed.erased === true);
+      await ctx.markErased(); hydrated.delete(vault); session(); return {action:'deleted'};
     });
   }
   async function activate(vault,password,code,session,options = {}) {

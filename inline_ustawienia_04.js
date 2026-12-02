@@ -41,12 +41,12 @@ Inne urz\u0105dzenia zostan\u0105 od\u0142\u0105czone. Przy nast\u0119pnym uruch
 if (k.canEnableRecovery) {
   const enable = document.createElement('button');
   enable.type = 'button'; enable.className = 'vilda-auth-btn vilda-auth-btn-small';
-  enable.textContent = 'Włącz odzyskiwanie przez passkey';
+  enable.textContent = 'W\u0142\u0105cz odzyskiwanie przez passkey';
   enable.addEventListener('click', async function () {
     enable.disabled = true;
     try {
       await t.enablePasskeyEpochRecovery(k.credentialId);
-      e(Q, 'Możesz odzyskać konto na nowym urządzeniu za pomocą tego passkey.'); fe();
+      e(Q, 'Mo\u017cesz odzyska\u0107 konto na nowym urz\u0105dzeniu za pomoc\u0105 tego passkey.'); fe();
     } catch (error) { e(Q, error.message); enable.disabled = false; }
   });
   T.appendChild(enable);
@@ -194,17 +194,17 @@ const C=document.createElement("button");C.type="button",C.className="vilda-auth
         return;
       }
       shortcut.hidden = active && !retirementPending;
-      byId("syncEpochShortcutLink").textContent = retirementPending ? "Dokończ zabezpieczanie synchronizacji" : "Zabezpiecz synchronizację tego konta";
+      byId("syncEpochShortcutLink").textContent = retirementPending ? "Doko\u0144cz zabezpieczanie synchronizacji" : "Zabezpiecz synchronizacj\u0119 tego konta";
       legacyHelp.hidden = active;
       byId("syncCurrentCodeHelp").hidden = !active;
       byId("syncEpochKeepPasskeysRow").hidden = !active || retirementPending;
-      prepare.textContent = retirementPending ? "Dokończ przejście" : "Przygotuj kod odzyskiwania";
+      prepare.textContent = retirementPending ? "Doko\u0144cz przej\u015bcie" : "Przygotuj kod odzyskiwania";
       byId("syncEpochDescription").textContent = active
-        ? "To urządzenie jest powiązane. Jeśli chcesz odłączyć pozostałe urządzenia, przygotuj nowy kod. Będą mogły wrócić do synchronizacji po ponownym powiązaniu."
-        : "Przed przejściem zsynchronizuj niewysłane wpisy na pozostałych urządzeniach. Nowa synchronizacja rozpocznie się od kartoteki na tym urządzeniu. Pozostałe urządzenia zachowają swoje dane lokalne i będą wymagać jednorazowego powiązania.";
-      activate.textContent = active ? "Odłącz pozostałe urządzenia" : "Włącz zabezpieczenie";
+        ? "To urz\u0105dzenie jest powi\u0105zane. Je\u015bli chcesz od\u0142\u0105czy\u0107 pozosta\u0142e urz\u0105dzenia, przygotuj nowy kod. B\u0119d\u0105 mog\u0142y wr\u00f3ci\u0107 do synchronizacji po ponownym powi\u0105zaniu."
+        : "Przed przej\u015bciem zsynchronizuj niewys\u0142ane wpisy na pozosta\u0142ych urz\u0105dzeniach. Nowa synchronizacja rozpocznie si\u0119 od kartoteki na tym urz\u0105dzeniu. Pozosta\u0142e urz\u0105dzenia zachowaj\u0105 swoje dane lokalne i b\u0119d\u0105 wymaga\u0107 jednorazowego powi\u0105zania.";
+      activate.textContent = active ? "Od\u0142\u0105cz pozosta\u0142e urz\u0105dzenia" : "W\u0142\u0105cz zabezpieczenie";
       if (retirementPending) {
-        byId("syncEpochDescription").textContent = "Nowa synchronizacja jest już przygotowana. Sprawdź poprzednią kartotekę i zakończ przejście.";
+        byId("syncEpochDescription").textContent = "Nowa synchronizacja jest ju\u017c przygotowana. Sprawd\u017a poprzedni\u0105 kartotek\u0119 i zako\u0144cz przej\u015bcie.";
       }
     } catch {
       if (current === generation) panel.hidden = true;
@@ -217,27 +217,27 @@ const C=document.createElement("button");C.type="button",C.className="vilda-auth
   }
   function problem(error) {
     const key = String(error && error.code || "");
-    if (key === "SYNC_EPOCH_PERSISTENT_REQUIRED") return "Wykonaj tę operację na własnym urządzeniu z zapisaną i aktualną kartoteką.";
-    if (key === "BAD_PASSWORD") return "Sprawdź hasło do konta i spróbuj ponownie.";
-    if (/RECOVERY.*(INVALID|MISMATCH)|BAD_RECOVERY/.test(key)) return "Wklej cały kod z zapisanej kopii i spróbuj ponownie.";
-    if (/CONFLICT|STALE|CHANGED|NOT_CAUGHT_UP/.test(key)) return "Stan synchronizacji uległ zmianie. Zsynchronizuj urządzenia i ponów próbę.";
-    if (/RELINK|REVOKED|REPAIR_REQUIRED|GRANT_REQUIRED/.test(key)) return "Aby wznowić synchronizację, powiąż to urządzenie przez QR lub użyj aktualnego kodu odzyskiwania.";
-    if (/TEMPLATE|CLINICAL|WORKSPACE|PROTECTED/.test(key)) return "To konto korzysta z osobnej synchronizacji dokumentacji lub szablonów. Dokończ jej obsługę przed przełączeniem konta.";
-    return "Nie udało się dokończyć operacji. Sprawdź połączenie, hasło i zapisany kod, po czym ponów próbę.";
+    if (key === "SYNC_EPOCH_PERSISTENT_REQUIRED") return "Wykonaj t\u0119 operacj\u0119 na w\u0142asnym urz\u0105dzeniu z zapisan\u0105 i aktualn\u0105 kartotek\u0105.";
+    if (key === "BAD_PASSWORD") return "Sprawd\u017a has\u0142o do konta i spr\u00f3buj ponownie.";
+    if (/RECOVERY.*(INVALID|MISMATCH)|BAD_RECOVERY/.test(key)) return "Wklej ca\u0142y kod z zapisanej kopii i spr\u00f3buj ponownie.";
+    if (/CONFLICT|STALE|CHANGED|NOT_CAUGHT_UP/.test(key)) return "Stan synchronizacji uleg\u0142 zmianie. Zsynchronizuj urz\u0105dzenia i pon\u00f3w pr\u00f3b\u0119.";
+    if (/RELINK|REVOKED|REPAIR_REQUIRED|GRANT_REQUIRED/.test(key)) return "Aby wznowi\u0107 synchronizacj\u0119, powi\u0105\u017c to urz\u0105dzenie przez QR lub u\u017cyj aktualnego kodu odzyskiwania.";
+    if (/TEMPLATE|CLINICAL|WORKSPACE|PROTECTED/.test(key)) return "To konto korzysta z osobnej synchronizacji dokumentacji lub szablon\u00f3w. Doko\u0144cz jej obs\u0142ug\u0119 przed prze\u0142\u0105czeniem konta.";
+    return "Nie uda\u0142o si\u0119 doko\u0144czy\u0107 operacji. Sprawd\u017a po\u0142\u0105czenie, has\u0142o i zapisany kod, po czym pon\u00f3w pr\u00f3b\u0119.";
   }
   function showSourceReview(snapshot) {
     reviewedSource = snapshot;
     const counts = [];
-    if (Number.isInteger(snapshot.patientCount)) counts.push("kart pacjentów " + snapshot.patientCount);
+    if (Number.isInteger(snapshot.patientCount)) counts.push("kart pacjent\u00f3w " + snapshot.patientCount);
     if (Number.isInteger(snapshot.visitCount)) counts.push("zapisanych wersji wizyt " + snapshot.visitCount);
-    if (Number.isInteger(snapshot.retainedDeltaCount)) counts.push("wpisów dziennika do sprawdzenia " + snapshot.retainedDeltaCount);
-    else if (Number.isInteger(snapshot.deltaCount)) counts.push("późniejszych zmian " + snapshot.deltaCount);
+    if (Number.isInteger(snapshot.retainedDeltaCount)) counts.push("wpis\u00f3w dziennika do sprawdzenia " + snapshot.retainedDeltaCount);
+    else if (Number.isInteger(snapshot.deltaCount)) counts.push("p\u00f3\u017aniejszych zmian " + snapshot.deltaCount);
     const detail = counts.length ? " W poprzednim zapisie: " + counts.join(", ") + "." : "";
-    byId("syncEpochReviewSummary").textContent = "Poprzedni zapis synchronizacji różni się od ostatnio potwierdzonego na tym urządzeniu." +
-      detail + " Po zatwierdzeniu aplikacja scali ten zapis z lokalną kartoteką i zapisze wynik w nowej synchronizacji.";
+    byId("syncEpochReviewSummary").textContent = "Poprzedni zapis synchronizacji r\u00f3\u017cni si\u0119 od ostatnio potwierdzonego na tym urz\u0105dzeniu." +
+      detail + " Po zatwierdzeniu aplikacja scali ten zapis z lokaln\u0105 kartotek\u0105 i zapisze wynik w nowej synchronizacji.";
     byId("syncEpochApproveSource").checked = false;
     byId("syncEpochReview").hidden = false;
-    message.textContent = "Sprawdź zakres i potwierdź scalenie, aby kontynuować.";
+    message.textContent = "Sprawd\u017a zakres i potwierd\u017a scalenie, aby kontynuowa\u0107.";
     byId("syncEpochApproveSource").focus();
   }
   form.addEventListener("submit", async event => {
@@ -246,12 +246,12 @@ const C=document.createElement("button");C.type="button",C.className="vilda-auth
     if (busy || !owner || !password.value) return;
     const confirming = !verification.hidden;
     if (confirming && (!confirmation.value.trim() || confirmation.value.trim() !== code.value)) {
-      message.textContent = "Wklej dokładną kopię zapisanego kodu.";
+      message.textContent = "Wklej dok\u0142adn\u0105 kopi\u0119 zapisanego kodu.";
       confirmation.focus();
       return;
     }
     if (reviewedSource && !byId("syncEpochApproveSource").checked) {
-      message.textContent = "Potwierdź scalenie wskazanej wersji albo zamknij panel.";
+      message.textContent = "Potwierd\u017a scalenie wskazanej wersji albo zamknij panel.";
       return;
     }
     const current = ++generation;
@@ -259,9 +259,15 @@ const C=document.createElement("button");C.type="button",C.className="vilda-auth
     busy = true;
     prepare.disabled = true;
     activate.disabled = true;
-    message.textContent = (confirming || retirementPending) ? "Trwa zabezpieczanie synchronizacji…" : "Trwa przygotowywanie kodu…";
+    message.textContent = (confirming || retirementPending) ? "Trwa zabezpieczanie synchronizacji\u2026" : "Trwa przygotowywanie kodu\u2026";
     try {
       if (confirming || retirementPending) {
+        const integration = win.VildaSyncIntegration;
+        if (!active && !retirementPending && typeof integration?.isSyncEnabled === "function" && !integration.isSyncEnabled()) {
+          message.textContent = "Najpierw w\u0142\u0105cz synchronizacj\u0119 mi\u0119dzy urz\u0105dzeniami w tej sekcji, aby zezwoli\u0107 na wys\u0142anie zaszyfrowanej kartoteki.";
+          byId("syncEnabledToggle").focus();
+          return;
+        }
         const options = { keepRecoveryPasskeys: active && byId("syncEpochKeepPasskeys").checked };
         if (reviewedSource) options.reviewedSource = reviewedSource;
         const result = await sync.activateSyncEpoch(password.value, confirmation.value.trim(), options);
@@ -271,8 +277,8 @@ const C=document.createElement("button");C.type="button",C.className="vilda-auth
         await refresh();
         if (completedGeneration !== generation || owner !== userId()) return;
         message.textContent = result && result.retirementPending
-          ? "Nowa synchronizacja jest przygotowana. Połącz się z siecią i wybierz „Synchronizuj teraz”, aby zakończyć przejście."
-          : "Gotowe. Zachowaj potwierdzony kod odzyskiwania. To urządzenie może synchronizować dane automatycznie.";
+          ? "Nowa synchronizacja jest przygotowana. Po\u0142\u0105cz si\u0119 z sieci\u0105 i wybierz \u201eSynchronizuj teraz\u201d, aby zako\u0144czy\u0107 przej\u015bcie."
+          : "Gotowe. Zachowaj potwierdzony kod odzyskiwania. To urz\u0105dzenie mo\u017ce synchronizowa\u0107 dane automatycznie.";
       } else {
         const result = await vault.prepareSyncEpoch(password.value);
         if (!valid()) return;

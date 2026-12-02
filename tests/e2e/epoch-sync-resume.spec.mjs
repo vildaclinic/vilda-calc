@@ -64,7 +64,7 @@ function fictionalAuthority({ missing = false } = {}) {
       if (sha(bearer) !== active.recoveryHash) return json(403, {});
       if (action === 'recover') {
         const { deviceHash } = req.postDataJSON();
-        if (!/^[a-f0-9]{64}$/.test(deviceHash) || active.devices.has(deviceHash)) return json(409, {});
+        if (!/^[a-f0-9]{64}$/.test(deviceHash)) return json(400, {});
         active.devices.add(deviceHash);
       }
       return json(200, { ...active.head, recoveryCapsule: active.recoveryCapsule });
@@ -87,7 +87,7 @@ function fictionalAuthority({ missing = false } = {}) {
     }
     return json(404, {});
   }
-  return { handle, calls, setLegacy(value) { legacy = value; }, current() { return active.head; },
+  return { handle, calls, setLegacy(value) { legacy = value; }, current() { return active.head; }, deviceCount() { return active.devices.size; },
     replay(sequence) { presented = heads.get(sequence); }, live() { presented = null; }, revoke() { revoke = true; },
     hold() {
       let enter, release;
@@ -98,13 +98,13 @@ function fictionalAuthority({ missing = false } = {}) {
   };
 }
 
-async function connect(context, authority) {
+async function connect(context, authority, disableSync = true) {
   await context.route(/^https:\/\//, route => syncOrigins.test(route.request().url()) ? authority.handle(route) : route.abort());
   await context.routeWebSocket(/^wss:\/\/(?:sync\.vildasync\.com|vilda-sync\.maciej-4b9\.workers\.dev)\//, socket => socket.close());
-  await context.addInitScript(() => {
+  await context.addInitScript(disable => {
     localStorage.setItem('vilda-terms-accepted-v1', JSON.stringify({ version: 1, acceptedAtISO: '2026-01-01T00:00:00.000Z' }));
-    if (localStorage.getItem('vilda-sync-enabled-v1') === null) localStorage.setItem('vilda-sync-enabled-v1', 'false');
-  });
+    if (disable && localStorage.getItem('vilda-sync-enabled-v1') === null) localStorage.setItem('vilda-sync-enabled-v1', 'false');
+  }, disableSync);
 }
 
 async function start(page, context, options) {
@@ -138,13 +138,17 @@ async function checkpoint(page) {
   return page.evaluate(async () => (await window.VildaVault.getEpochSyncContext()).readCheckpoint());
 }
 
-test('urządzenie po przeładowaniu wznawia synchronizację i odrzuca wcześniej potwierdzony starszy stan', async ({ page, context }) => {
-  const { authority, userId } = await start(page, context);
+async function saveFictionalPatient(page) {
   await page.evaluate(async () => {
     await window.VildaVault.savePatient({ name: 'Fikcyjna Anna',
       user: { firstName: 'Fikcyjna', lastName: 'Anna', sex: 'F', age: 8 } }, { dedup: false });
     await window.VildaSync.syncPush();
   });
+}
+
+test('urządzenie po przeładowaniu wznawia synchronizację i odrzuca wcześniej potwierdzony starszy stan', async ({ page, context }) => {
+  const { authority, userId } = await start(page, context);
+  await saveFictionalPatient(page);
   const saved = authority.current(), original = await checkpoint(page), initialCalls = authority.calls.length;
   expect(saved.sequence).toBeGreaterThan(1);
   expect(original.applied).toMatchObject({ sequence: saved.sequence, digest: saved.digest });
@@ -177,6 +181,17 @@ test('urządzenie po przeładowaniu wznawia synchronizację i odrzuca wcześniej
     await vault.savePatient({ name: 'Fikcyjny Leon', user: { firstName: 'Fikcyjny', lastName: 'Leon', sex: 'M', age: 9 } }, { dedup: false });
     return (await vault.listPatients()).length;
   })).toBe(2);
+  const afterDenial = authority.calls.length;
+  await page.goto('/ustawienia.html', { waitUntil: 'domcontentloaded' });
+  await unlock(page, userId);
+  const notice = page.locator('#syncEpochRelinkNotice');
+  await expect(notice).toHaveJSProperty('hidden', false);
+  await expect(notice).toContainText('Synchronizacja na tym urządzeniu została zatrzymana');
+  await expect(notice).toContainText('QR');
+  await expect(page.locator('#syncEpochSettings')).toHaveJSProperty('hidden', true);
+  expect(await page.evaluate(pw => window.VildaVault.prepareSyncEpoch(pw).then(() => 'accepted', err => err.code), password))
+    .toBe('SYNC_EPOCH_REPAIR_REQUIRED');
+  expect(authority.calls.slice(afterDenial).some(call => ['create', 'recover', 'rotate'].includes(call.action))).toBe(false);
 });
 
 test('dwie karty jednego urządzenia potwierdzają kolejne wersje w kolejności', async ({ page, context }) => {
@@ -200,4 +215,78 @@ test('dwie karty jednego urządzenia potwierdzają kolejne wersje w kolejności'
   const expected = { sequence: authority.current().sequence, digest: authority.current().digest };
   expect((await checkpoint(page)).applied).toMatchObject(expected);
   expect((await checkpoint(other)).applied).toMatchObject(expected);
+});
+
+test('aktualny kod odzyskuje kartotekę przez formularz na nowym komputerze', async ({ page, context, browser, baseURL }) => {
+  const { authority, recoveryCode } = await start(page, context);
+  await saveFictionalPatient(page);
+  const firstCall = authority.calls.length;
+  const newComputer = await browser.newContext({ baseURL, serviceWorkers: 'block' });
+  try {
+    await connect(newComputer, authority, false);
+    const fresh = await newComputer.newPage();
+    await fresh.goto('/index.html', { waitUntil: 'domcontentloaded' });
+    await fresh.waitForFunction(() => window.VildaAuthUI?.isBootReady());
+    await fresh.evaluate(() => window.VildaAuthUI.showSyncCodeRestoreScreen());
+    await fresh.getByRole('button', { name: /Użyj zapasowego kodu/ }).click();
+    await fresh.locator('.vilda-auth-screen textarea').fill(recoveryCode);
+    const newPassword = 'Niezalezne-haslo-fikcyjnego-urzadzenia-877!';
+    await fresh.getByPlaceholder('Nowe hasło na tym urządzeniu').fill(newPassword);
+    await fresh.getByPlaceholder('Powtórz nowe hasło').fill(newPassword);
+    await fresh.getByRole('button', { name: 'Odtwórz konto z kodem' }).click();
+    await fresh.waitForFunction(() => window.VildaVault.isUnlocked());
+    await expect.poll(() => fresh.evaluate(async () => (await window.VildaVault.listPatients()).map(p => p.header.name)),
+      { timeout: 20_000 }).toEqual(['Fikcyjna Anna']);
+    const actions = authority.calls.slice(firstCall).filter(c => c.version === '4').map(c => c.action);
+    expect(actions).toEqual(expect.arrayContaining(['recovery', 'recover', 'state', 'blob']));
+    expect(authority.deviceCount()).toBe(2);
+    expect(actions).not.toContain('create');
+  } finally { await newComputer.close(); }
+});
+
+test('konto chmurowe po blokadzie ponownie pobiera kartotekę przed wysłaniem zmian', async ({ page, context, browser, baseURL }) => {
+  const { authority, recoveryCode } = await start(page, context);
+  await saveFictionalPatient(page);
+  const workComputer = await browser.newContext({ baseURL, serviceWorkers: 'block' });
+  try {
+    await connect(workComputer, authority);
+    const fresh = await workComputer.newPage();
+    await fresh.goto('/index.html', { waitUntil: 'domcontentloaded' });
+    await fresh.waitForFunction(() => window.VildaAuthUI?.isBootReady());
+    const userId = await fresh.evaluate(async ({ code, pw }) => {
+      const { userId } = await window.VildaVault.importSyncCode(code, pw, { storageMode: 'cloud-only' });
+      return userId;
+    }, { code: recoveryCode, pw: password });
+    expect(await fresh.evaluate(() => window.VildaVault.isCloudOnlyMode())).toBe(true);
+    await fresh.evaluate(() => window.VildaSync.syncPull());
+    expect(await fresh.evaluate(async () => (await window.VildaVault.listPatients()).map(p => p.header.name))).toEqual(['Fikcyjna Anna']);
+    await fresh.evaluate(() => window.VildaVault.lock('idle'));
+    await fresh.waitForFunction(() => !window.VildaVault.isUnlocked() && !sessionStorage.getItem('vilda-vault-session-v2')
+      && !Object.keys(sessionStorage).some(k => k.startsWith('veph:')));
+    const storedPatients = await fresh.evaluate(async id => {
+      const request = indexedDB.open('vilda_user_' + id);
+      const db = await new Promise((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      try {
+        const count = db.transaction('patients').objectStore('patients').count();
+        return await new Promise((resolve, reject) => {
+          count.onsuccess = () => resolve(count.result);
+          count.onerror = () => reject(count.error);
+        });
+      } finally { db.close(); }
+    }, userId);
+    expect(storedPatients).toBe(0);
+    await fresh.close();
+    const firstCall = authority.calls.length;
+    const next = await workComputer.newPage();
+    await next.goto('/index.html', { waitUntil: 'domcontentloaded' });
+    await unlock(next, userId);
+    await next.evaluate(() => window.VildaSync.syncPush());
+    const actions = authority.calls.slice(firstCall).filter(c => c.slotId === authority.current().slotId).map(c => c.action);
+    expect(actions).toContain('blob');
+    expect(actions.indexOf('commit')).toBeGreaterThan(actions.indexOf('blob'));
+    expect(await next.evaluate(async () => (await window.VildaVault.listPatients()).map(p => p.header.name))).toEqual(['Fikcyjna Anna']);
+  } finally { await workComputer.close(); }
 });

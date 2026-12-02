@@ -1618,7 +1618,10 @@ function Bdz_B(t, e, a, r) {
 /* Eksport syncPull. Bez opcji ta sama obietnica co Y. czekajNaDrenaz: po Y (blokada pierwszego pobrania zwolniona,
    CareSyncReplayDone wykonane) czeka na drenaz tego pobrania; kopia wyniku z polem drain (wynik legacy albo brak: null). */
 function Bdz_syncPull(t) {
-  if (EpochRequired()) return EpochOperation('pull');
+  if (EpochRequired()) {
+    var secure = EpochOperation('pull');
+    return t && t.czekajNaDrenaz === true ? secure.then(function (value) { return Object.assign({},value,{drain:null}); }) : secure;
+  }
   var p = Y(t);
   if (!(t && t.czekajNaDrenaz === !0)) return p;
   return p.then(function (w) {
@@ -2219,8 +2222,9 @@ function TLibFullCycle ( ) {TLibAutomatic(); return WorkspaceSyncDispatch("full"
 if (o.VildaEpochSync) o.VildaEpochSync.configure({
   base:j,pack:Bgz_pakuj,unpack:Bgz_rozpakuj,legacyDecrypt:ut,
   guardSource:TLibGuardLegacyDelete,relink:EpochRelink,
+  notifyPull:function(result){y(p,{operation:'pull',result:result});},
   applySourceEvent:function(vault,payload){return Bns_dziennik(vault).applyEncryptedEvent(payload);},
-  localSource:function(slot){return {localEtag:m(slot).localEtag,localHead:bt(slot)};},
+  localSource:function(slot){return {localEtag:m(slot).localEtag,localHead:bt(slot),cloudOnly:K()};},
   progress:function(detail){if (o.document && typeof o.CustomEvent === 'function') o.document.dispatchEvent(new o.CustomEvent('vilda:vault-merge-progress',{detail:detail}));},
   merged:function(result){Nv(result && result.staleDevice);Qcs(result && result.clockSkew || null);}
 });
