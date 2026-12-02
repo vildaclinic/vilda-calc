@@ -448,7 +448,10 @@ describe('P-SW-PRECACHE: instalacja bez historii, kopia z poprzedniej pamięci, 
     // Pakiet badań (LAB-PAKIETY PR1) to jeden nowy plik z własnym świeżym żądaniem; równoważy je para aliasów cukrzyca.js.
     expect(pobrane.filter(adres => adres.split('?')[0] === '/vilda_lab_packages.js')).toHaveLength(1);
     expect(pobrane.filter(adres => adres.split('?')[0] === '/cukrzyca.js')).toHaveLength(1);
-    expect(pobrane.length, `instalacja wysyła ${pobrane.length} żądań`).toBeLessThanOrEqual(600);
+    // SheetJS has its own one-time fetch so both loaders can use the same verified bytes offline.
+    const sheetJs = pobrane.filter(adres => adres === '/xlsx.full.min.js?v=1');
+    expect(sheetJs).toHaveLength(1);
+    expect(pobrane.length - sheetJs.length, 'limit żądań poza nową biblioteką SheetJS').toBeLessThanOrEqual(600);
   });
 
   it('siedem kluczy arkusza edu dostaje pełną treść z jednego pobrania mimo zużywania odpowiedzi przez cache.put', async () => {
