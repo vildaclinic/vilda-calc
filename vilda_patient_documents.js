@@ -328,6 +328,27 @@
     }
     var growth = w.VildaHomeGrowth, patient = w.VildaHomePatient, diet = w.VildaHomeDiet;
     var hasCharts = typeof growth?.openCharts === 'function' && (growth.canOpenCharts?.() ?? true);
+    var hasEpicrisis = typeof growth?.openEpicrisis === 'function' && growth.canOpenEpicrisis?.() === true;
+    var hasGrowthReport = ui.reportOptions.some(function (item) { return item.value === 'growth'; });
+    // One native preference serves both report paths of this dialog.
+    var anonBoxes = [];
+    function growthAnonOption() {
+      var state = hasGrowthReport && typeof growth?.reportAnonymized === 'function' ? growth.reportAnonymized() : null;
+      var label = element(doc, 'label', 'vilda-patient-documents-home-anon');
+      var input = element(doc, 'input');
+      input.type = 'checkbox';
+      input.checked = !!state;
+      input.setAttribute('data-patient-documents-growth-anon', '');
+      label.append(input, element(doc, 'span', '', 'Anonimizuj raport wzrastania — tylko inicjały (np. „N.F.”)'));
+      label.hidden = state === null;
+      listen(record, input, 'change', function () {
+        if (record.closed || busy || !current(record)) { input.checked = !input.checked; return; }
+        var stored = growth.setReportAnonymized(input.checked);
+        anonBoxes.forEach(function (box) { box.checked = !!stored; });
+      });
+      anonBoxes.push(input);
+      return label;
+    }
     var patientOwner = patient?.captureOwner?.();
     var patientReady = !!(record.owner.id && typeof patient?.open === 'function' && patientOwner?.());
     var summaryButton = d.getElementById('metabolicSummaryBtn');
@@ -356,9 +377,11 @@
         action('Kopiuj podsumowanie', 'Bieżące wyniki do dokumentacji', 'data-patient-documents-summary', summaryButton && !summaryButton.hidden && !summaryButton.disabled,
           launch(function () { if (!summaryButton.hidden && !summaryButton.disabled) summaryButton.click(); })),
         action('Raport wzrastania', 'Analiza i historia pomiarów', 'data-patient-documents-growth',
-          ui.reportOptions.some(function (item) { return item.value === 'growth'; }), function () { ui.runPackage(['growth']); }),
+          hasGrowthReport, function () { ui.runPackage(['growth']); }),
         action('Historia badań', 'Wyniki, daty i zapisane zakresy', 'data-patient-documents-labs', patientReady,
           launch(function () { return openRecord('lab', 'labs'); }))]));
+    // Directly after its report: under that column on desktop, below that group on a phone.
+    grid.appendChild(growthAnonOption());
     grid.appendChild(homeGroup(doc, 'Zalecenia i opieka', 'Uzgodnione postępowanie oraz informacje dla pacjenta.',
       'M8 4H5v17h14V4h-3M8 3h8v4H8zM8 13h8M12 9v8', [
         action('Zalecenia dietetyczne', 'Założenia i raport dla pacjenta', 'data-patient-documents-diet',
@@ -377,9 +400,12 @@
       function () { select('package', packageBack); });
     var descriptionButton = action('Kopiuj opis pacjenta', 'Opis z kartoteki i dokumentacji', 'data-patient-documents-description', true,
       function () { select('description', descriptionBack); });
-    extras.append(packageButton, descriptionButton);
+    var epicrisisButton = action('Epikryza', 'Kreator tekstu · kopia lub .docx', 'data-patient-documents-epicrisis', hasEpicrisis,
+      launch(function () { return growth.openEpicrisis(); }));
+    extras.append(packageButton, descriptionButton, epicrisisButton);
     center.append(context, element(doc, 'p', 'vilda-patient-documents-home-intro', 'Wybierz dokument lub przejdź do powiązanej części dokumentacji.'),
       grid, extras, element(doc, 'p', 'vilda-patient-documents-home-footnote', 'Dokumenty korzystają z danych pacjenta, pomiarów i historii zapisanych w aplikacji.'));
+    ui.pdf.querySelector('.vilda-patient-documents-choices').after(growthAnonOption());
     var packageBack = button(doc, 'Wróć do Dokumentów', 'data-patient-documents-package-back');
     var descriptionBack = button(doc, 'Wróć do Dokumentów', 'data-patient-documents-description-back');
     ui.pdf.prepend(packageBack);
