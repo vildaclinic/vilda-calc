@@ -220,6 +220,10 @@
     }
     return tuple;
   }
+  function stagedHead(ack,draft,staged) {
+    return ack.epoch === draft.epoch && (ack.sequence > staged.sequence ||
+      (ack.sequence === staged.sequence && ack.digest === staged.digest));
+  }
   function matchingSource(a,b) { return !!(a && b && a.sourceSlotId === b.sourceSlotId && a.sourceEtag === b.sourceEtag && a.sourceHead === b.sourceHead); }
   function reviewNeeded(tuple) {
     return Object.assign(error('SYNC_EPOCH_SOURCE_REVIEW','Stan dotychczasowej synchronizacji wymaga przeglądu w Ustawieniach.'),{review:tuple});
@@ -227,7 +231,8 @@
   async function confirmSource(vault,material,check,approved,requireReview) {
     const {slotId,authToken} = material;
     const state = await sourceState(material,check), tuple = reviewTuple(material,state);
-    if (!requireReview && !tuple.requiresReview) return tuple;
+    const source = {sourceEtag:tuple.sourceEtag,sourceHead:tuple.sourceHead};
+    if (!requireReview && !tuple.requiresReview) return source;
     if (!matchingSource(approved,tuple)) throw reviewNeeded(tuple);
     if (state.legacyEtag !== 'none') {
       const {payload} = await sourcePayload(material,state,check);
@@ -251,7 +256,7 @@
         cursor = entry.seq;
       }
     }
-    return tuple;
+    return source;
   }
   async function retire(vault,ctx,check,approved) {
     const source = await vault.getSyncMaterial(); check();
@@ -333,7 +338,7 @@
         // Lost response: accept only the new credential and the exact durable candidate.
         try { ack = await readState(draft.slotId,draft.deviceCapability,check,{quiet:true}); }
         catch (failure) { if (failure.code !== 'REPAIR_REQUIRED' && failure.httpStatus !== 404) throw failure; }
-        if (ack) protocol(same(ack,{epoch:draft.epoch,sequence:staged.sequence,digest:staged.digest}));
+        if (ack) protocol(stagedHead(ack,draft,staged));
       }
       if (!ack && rotate) {
         old = await readState(draft.slotId,draft.previousDeviceCapability,check);
@@ -367,7 +372,7 @@
           headers:{'Content-Type':'application/octet-stream','X-Recovery-Hash':draft.recoveryHash,'X-Recovery-Capsule':draft.recoveryCapsule}});
         protocol(same(checkpoint(post,draft.slotId),{epoch:draft.epoch,sequence:staged.sequence,digest:staged.digest}));
         ack = await readState(draft.slotId,draft.deviceCapability,check);
-        protocol(same(ack,post));
+        protocol(stagedHead(ack,draft,staged));
       }
       await draft.commit(ack); session();
       const current = await vault.getEpochSyncContext({forTransport:true}); session();

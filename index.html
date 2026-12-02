@@ -136,11 +136,11 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/><noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet"/></noscript>
 <!-- Zmieniamy nazwę pliku stylów na style_PWZ.css -->
-<link href="ios26-v2.css?v=26" rel="stylesheet">
-<link href="style.css?v=98" rel="stylesheet">
+<link href="ios26-v2.css?v=27" rel="stylesheet">
+<link href="style.css?v=99" rel="stylesheet">
 <link href="sidebar.css" rel="stylesheet">
-<link href="vilda_chrome.css?v=66" rel="stylesheet">
-<link href="vilda_auth_ui.css?v=94" rel="stylesheet">
+<link href="vilda_chrome.css?v=67" rel="stylesheet">
+<link href="vilda_auth_ui.css?v=95" rel="stylesheet">
 <link href="vilda_patient_sga_ui.css?v=1" rel="stylesheet">
 <link href="vilda_patients_list.css?v=16" rel="stylesheet">
 <link href="vilda_urodzeniowe_rozbieznosc.css?v=1" rel="stylesheet" />
@@ -186,8 +186,8 @@
 <script src="vilda_reminders_privacy.js?v=1"></script>
 <script defer src="vilda_panel_pacjent.js?v=5"></script>
 <script defer src="vilda_session_bridge.js?v=279"></script>
-<script defer src="vilda_init.js?v=6"></script>
-<script defer src="vilda_crypto.js?v=17"></script>
+<script defer src="vilda_init.js?v=5"></script>
+<script defer src="vilda_crypto.js?v=16"></script>
 <script defer src="vilda_retention.js?v=2"></script>
 <script defer src="vilda_cloud_cache_warm.js?v=2"></script>
 <script defer src="vilda_bone_age.js?v=2"></script>
@@ -320,8 +320,8 @@
 <script defer src="vilda_ds_source.js?v=7"></script>
 <script defer src="vilda_sga_catchup.js?v=2"></script>
 <script defer src="vilda_patient_narrative.js?v=22"></script>
-<script defer src="vilda_patient_narrative_ui.js?v=13"></script>
-<script defer src="vilda_advanced_growth.js?v=86"></script>
+<script defer src="vilda_patient_narrative_ui.js?v=14"></script>
+<script defer src="vilda_advanced_growth.js?v=85"></script>
 <script defer src="vilda_adv_history_collapse.js?v=3"></script>
 <script defer src="vilda_growth_method_ledger.js?v=2"></script>
 <script defer src="vilda_growth_prediction_validation_model.js?v=4"></script>
@@ -462,7 +462,7 @@
 <link href="vilda_lab_history_tab.css?v=14" rel="stylesheet">
   <link rel="stylesheet" href="vilda_centile_live_panel.css?v=8">
   <link rel="stylesheet" href="vilda_professional_summary.css?v=4">
-  <link rel="stylesheet" href="vilda_patient_documents.css?v=4">
+  <link rel="stylesheet" href="vilda_patient_documents.css?v=5">
   <link rel="stylesheet" href="vilda_phone_landscape.css?v=2">
   <script src="vilda_phone_landscape.js?v=3"></script>
 </head>
@@ -1328,8 +1328,10 @@
     <div id="metabolicSummarySection" style="display:none;">
       <!-- Zmiana etykiety przycisku na bardziej opisową zgodnie z wymaganiem użytkownika.
            Użytkownik może kliknąć przycisk, aby skopiować podsumowanie wyników do schowka. -->
-      <button type="button" id="metabolicSummaryBtn" data-metabolic-summary-btn
-        style="background-color:#ffffff;color:#000000;padding:0.6rem 1.2rem;border:none;border-radius:4px;font-size:1rem;font-weight:600;cursor:pointer;display:block;width:100%;">
+      <!-- Wspólny wygląd przycisków kopiujących (vilda_chrome.css) ma width:auto!important; pełna szerokość
+           kolumny zostaje jak dotąd, więc tutaj z !important (kontekst zmienia tylko układ). -->
+      <button type="button" id="metabolicSummaryBtn" data-metabolic-summary-btn class="vilda-auth-btn vilda-copy-summary-btn"
+        style="display:block;width:100% !important;">
         Podsumowanie wyników - kliknij i skopiuj
       </button>
       <!-- Nowy przycisk: zalecenia dietetyczne. 
@@ -1418,7 +1420,7 @@
           </button>
           <div id="dietEnergyResult" class="diet-mode-result" style="margin-top:0.6rem;"></div>
           <div class="diet-result-actions" data-diet-energy-actions hidden>
-            <button type="button" class="diet-secondary-action" data-diet-copy-result="energy">Kopiuj zalecenia energetyczne</button>
+            <button type="button" class="vilda-auth-btn vilda-copy-summary-btn" data-diet-copy-result="energy">Kopiuj zalecenia energetyczne</button>
             <button type="button" class="diet-secondary-action" data-diet-report-direct="classic">Wygeneruj raport PDF dla pacjenta</button>
           </div>
         </section>
@@ -1801,7 +1803,7 @@
 <script defer src="vilda_estimated_intake_input_model.js?v=1"></script>
 <script defer src="vilda_estimated_intake_dom_mount.js?v=1"></script>
 <script defer src="vilda_terms_gate.js?v=1"></script>
-<script src="app.js?v=244" defer></script>
+<script src="app.js?v=245" defer></script>
 <!-- PERF-P2e2 cykl 5 (2026-06-07): zalecenia dietetyczne (197 KB) + raport
      pacjenta (190 KB) ładowane LENIWIE i SEKWENCYJNIE (dieta -> raport), bo
      reguła deps "diet-recommendations-before-patient-report" mówi, że raport
@@ -1926,7 +1928,7 @@
 <script>
 (function () {
   'use strict';
-  var SRC_GHIGF = 'gh_igf_therapy.js?v=45';
+  var SRC_GHIGF = 'gh_igf_therapy.js?v=46';
   var started = false;
   function loadGhIgf() {
     if (started) return;
@@ -1956,7 +1958,7 @@
 <script>
 (function () {
   'use strict';
-  var SRC_ABX = 'antibiotic_therapy.js?v=14';
+  var SRC_ABX = 'antibiotic_therapy.js?v=15';
   var started = false;
   function loadAbx() {
     if (started) return;
@@ -2290,7 +2292,7 @@
   <script defer src="vilda_centile_landscape.js?v=3"></script>
   <script defer src="vilda_centile_live_data.js?v=9"></script>
   <script defer src="vilda_centile_live_colors.js?v=3"></script>
-  <script defer src="vilda_patient_documents.js?v=10"></script>
+  <script defer src="vilda_patient_documents.js?v=11"></script>
   <script defer src="vilda_summary_layout.js?v=3"></script>
   <script defer src="vilda_summary_tabs.js?v=4"></script>
   <script defer src="vilda_centile_live_render.js?v=6"></script>
@@ -2500,7 +2502,7 @@
 
   <script defer src="inline_index_09.js?v=1"></script>
   <!-- Inert unless the isolated preview explicitly enables the new workspace. -->
-  <link rel="stylesheet" href="vilda_home_workspace.css?v=12">
+  <link rel="stylesheet" href="vilda_home_workspace.css?v=13">
   <script defer src="vilda_home_workspace.js?v=14"></script>
   <script defer src="vilda_home_dialog_history.js?v=2"></script>
   <link rel="stylesheet" href="vilda_sga_birth_results.css?v=1">
@@ -2528,8 +2530,8 @@
   <script defer src="vilda_home_patient_native.js?v=24"></script>
   <script defer src="vilda_home_patient.js?v=13"></script>
   <link rel="stylesheet" href="vilda_home_diet_bmi.css?v=1">
-  <link rel="stylesheet" href="vilda_home_diet.css?v=5">
-  <script defer src="vilda_home_diet.js?v=7"></script>
+  <link rel="stylesheet" href="vilda_home_diet.css?v=6">
+  <script defer src="vilda_home_diet.js?v=8"></script>
   <script defer src="vilda_home_reminders_runtime.js?v=5"></script>
   <link rel="stylesheet" href="vilda_home_gabinet.css?v=22">
   <link rel="stylesheet" href="vilda_home_gabinet_start.css?v=13">

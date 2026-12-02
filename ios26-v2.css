@@ -181,7 +181,6 @@ header {
 }
 
 .liquid-ios26 #abxBrandToggle,
-.liquid-ios26 #abxCopyRec,
 .liquid-ios26 .abx-brand-option {
   background: #fff3!important;
   border: var(--border-hairline) solid var(--lg-border)!important;
@@ -194,7 +193,6 @@ header {
 }
 
 .liquid-ios26 #abxBrandToggle.active-toggle,
-.liquid-ios26 #abxCopyRec.active-toggle,
 .liquid-ios26 .abx-brand-option.active-toggle,
 .liquid-ios26 #toggleAbxTherapy.active-toggle,
 .liquid-ios26 #toggleFluTherapy.active-toggle,

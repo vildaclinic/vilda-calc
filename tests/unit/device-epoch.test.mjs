@@ -58,6 +58,12 @@ it('does not migrate the in-memory draft or checkpoint of a second profile durin
   const [a,b]=await Promise.all([first.VildaSyncEpoch.prepare(account),second.VildaSyncEpoch.prepare(account)]);
   expect(a.operationId).toBe(b.operationId);
   expect(a.recoveryCode).toBe(b.recoveryCode);
+  await first.VildaSyncEpoch.begin(account,a.recoveryCode);
+  const staged=await first.VildaSyncEpoch.submission(account,a.operationId,packet(head(a,1,'a'),21));
+  await expect(first.VildaSyncEpoch.commit(account,a.operationId,head(a,1,'b'),staged)).rejects.toMatchObject({code:'SYNC_EPOCH_SUBMISSION_MISMATCH'});
+  await second.VildaSyncEpoch.commit(account,a.operationId,head(a,2,'b'),staged);
+  expect((await first.VildaSyncEpoch.read(account)).active).toMatchObject({floor:{sequence:2,digest:'b'.repeat(64)},applied:null});
+
 });
 
 it('rediscovers the individual grant after losing the marker and retains a relink hint only for the rejected device',async()=>{

@@ -254,6 +254,13 @@
     return node;
   }
 
+  // Przyciski i kafle „Kopiuj…” mają wspólny wygląd przycisków kopiujących podsumowania
+  // (vilda-copy-summary-btn w vilda_chrome.css, decyzja właściciela 2026-12-02); kafel zachowuje swój układ.
+  function copyLook(node) {
+    node.classList.add('vilda-auth-btn', 'vilda-copy-summary-btn');
+    return node;
+  }
+
   function reportOptions() {
     return typeof w.patientReportGetPdfChoiceOptions === 'function' ? w.patientReportGetPdfChoiceOptions() : [];
   }
@@ -374,8 +381,8 @@
         action('Siatki do publikacji', 'Palczewska · wersja czarno-biała', 'data-patient-documents-publication', hasCharts, openCharts('publication'))]));
     grid.appendChild(homeGroup(doc, 'Raporty i podsumowania', 'Podsumowanie wizyty i szczegółowa dokumentacja wyników.',
       'M5 3h10l4 4v14H5zM15 3v5h4M8 11h8M8 15h8M8 18h5', [
-        action('Kopiuj podsumowanie', 'Bieżące wyniki do dokumentacji', 'data-patient-documents-summary', summaryButton && !summaryButton.hidden && !summaryButton.disabled,
-          launch(function () { if (!summaryButton.hidden && !summaryButton.disabled) summaryButton.click(); })),
+        copyLook(action('Kopiuj podsumowanie', 'Bieżące wyniki do dokumentacji', 'data-patient-documents-summary', summaryButton && !summaryButton.hidden && !summaryButton.disabled,
+          launch(function () { if (!summaryButton.hidden && !summaryButton.disabled) summaryButton.click(); }))),
         action('Raport wzrastania', 'Analiza i historia pomiarów', 'data-patient-documents-growth',
           hasGrowthReport, function () { ui.runPackage(['growth']); }),
         action('Historia badań', 'Wyniki, daty i zapisane zakresy', 'data-patient-documents-labs', patientReady,
@@ -398,8 +405,8 @@
     var extras = element(doc, 'div', 'vilda-patient-documents-home-extras');
     var packageButton = action('Raporty PDF i pakiet', 'Jeden lub kilka dokumentów', 'data-patient-documents-package', true,
       function () { select('package', packageBack); });
-    var descriptionButton = action('Kopiuj opis pacjenta', 'Opis z kartoteki i dokumentacji', 'data-patient-documents-description', true,
-      function () { select('description', descriptionBack); });
+    var descriptionButton = copyLook(action('Kopiuj opis pacjenta', 'Opis z kartoteki i dokumentacji', 'data-patient-documents-description', true,
+      function () { select('description', descriptionBack); }));
     var epicrisisButton = action('Epikryza', 'Kreator tekstu · kopia lub .docx', 'data-patient-documents-epicrisis', hasEpicrisis,
       launch(function () { return growth.openEpicrisis(); }));
     extras.append(packageButton, descriptionButton, epicrisisButton);
@@ -459,7 +466,7 @@
     var narrative = element(doc, 'section', 'vilda-patient-documents-narrative');
     narrative.appendChild(element(doc, 'h3', '', 'Opis do dokumentacji'));
     narrative.appendChild(element(doc, 'p', '', 'Skopiuj opis pacjenta do dokumentacji medycznej.'));
-    var copy = button(doc, 'Kopiuj opis pacjenta', 'data-patient-documents-copy');
+    var copy = copyLook(button(doc, 'Kopiuj opis pacjenta', 'data-patient-documents-copy'));
     var description = w.VildaPatientNarrativeUI && w.VildaPatientNarrativeUI.describeCurrent();
     copy.disabled = !(description && description.text);
     var copyReason = element(doc, 'p', 'vilda-patient-documents-note', description && description.reason || (!description ? 'Moduł opisu pacjenta nie został załadowany.' : ''));

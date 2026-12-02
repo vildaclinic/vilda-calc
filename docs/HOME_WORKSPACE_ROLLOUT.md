@@ -668,3 +668,42 @@ Publiczne `VildaHomeGrowth` dostało `openEpicrisis`, `canOpenEpicrisis`,
 
 Treść epikryzy, raportu wzrastania, reguła inicjałów, wyniki i interpretacje
 kliniczne bez zmian.
+
+## Informacja do wydania: jeden wygląd przycisków kopiujących podsumowania
+
+Polecenie właściciela z 2026-12-02 („ujednolić pozostałe przyciski kopiowania”), ciąg
+dalszy zasady z pokwitowania Szybkiej ścieżki. Przyciski, które kopiują do schowka
+podsumowanie, wyniki albo zalecenia, wyglądają teraz jak „Skopiuj podsumowanie wyników”
+z zakładki Status karty pacjenta: klasy `vilda-auth-btn vilda-copy-summary-btn`,
+fioletowe tło, ciemnofioletowe pismo, obrys, zaokrąglenie 14 px i lekki cień (na
+telefonie i tablecie jaśniejszy wariant bez cienia).
+
+Wspólny wygląd dostały: „Podsumowanie wyników - kliknij i skopiuj” (kalkulator,
+docpro i kafel formularza w Gabinecie), „Kopiuj zalecenia energetyczne” (kalkulator),
+„Kopiuj zalecenia” w oknie diety Gabinetu, w Dokumentach kafle „Kopiuj podsumowanie”
+i „Kopiuj opis pacjenta” oraz przycisk kopiowania opisu, „Kopiuj opis pacjenta” w karcie
+wyników, „Kopiuj tekst” w epikryzie, w docpro „Zalecenia do wklejenia” (antybiotykoterapia,
+grypa, ospa wietrzna), „📋 Kopiuj zalecenia” (otyłość), „Wydanie leku na 90 / 180 dni”
+i „Wydanie leku – kliknij i skopiuj” (hormon wzrostu), „Kopiuj ściągę B.64” (karta SGA),
+„Kopiuj wyniki” w pakiecie badań przelicznika jednostek i „Kopiuj dane” pod analizą
+pomiaru historycznego.
+
+Kontekst zmienia tylko układ i każdy przycisk zachowuje dotychczasowe miejsce
+i szerokość: kafel w Gabinecie zostaje kaflem wielkości „Wyczyść”, „Podsumowanie
+wyników” w kalkulatorze i przyciski w kartach hormonu wzrostu oraz w pakiecie badań
+zajmują całą szerokość, a na telefonie (do 600 px) także przyciski kopiujące w kartach
+docpro (antybiotykoterapia, grypa, ospa wietrzna, B.64) — jak każdy przycisk. Zniknęły
+własne barwy tych przycisków: obracający się obrys „Podsumowania wyników” w klasycznym
+kalkulatorze (animacja `rotateSummaryBorder`), turkusowe tło tego kafla w Gabinecie,
+zielone tło „📋 Kopiuj zalecenia” w karcie otyłości, białe tło z czarnym pismem
+przycisków wydania leku w karcie hormonu wzrostu, szkło skórki iOS na przycisku
+antybiotykoterapii i turkusowe akcenty kafli kopiowania w Dokumentach. Wspólna reguła przeszła z `vilda_auth_ui.css` do
+`vilda_chrome.css`, bo ten arkusz ładuje każda strona (przelicznik jednostek nie ładuje
+arkusza konta).
+
+Bez zmian: etykiety przycisków, ikony kopiowania w notatkach, kopiowanie pojedynczej
+wartości kliknięciem, kopie danych technicznych (klucz odzyskiwania, token parowania,
+kod synchronizacji), polecenie dla asystenta AI oraz ukryte na stałe „Kopiuj zalecenia”
+w kartach nadciśnienia i raka tarczycy. Treść kopiowanych tekstów, wyniki obliczeń
+i normy bez zmian. Pilnują tego tests/unit/przyciski-kopiowania-wyglad.test.mjs
+i tests/e2e/przyciski-kopiowania-wyglad(-mobile).spec.mjs.

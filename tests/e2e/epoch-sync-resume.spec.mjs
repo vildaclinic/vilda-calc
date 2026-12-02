@@ -54,12 +54,22 @@ function fictionalAuthority({ missing = false } = {}) {
     if (action === 'create') {
       if (active || !data || sequence !== 1 || digest !== sha(data) ||
         slotId !== sha('vilda-sync-v4/new-slot\0' + bearer)) return json(409, {});
-      active = { slotId, deviceHash: fields.get('deviceHash'),
+      active = { slotId, devices: new Set([fields.get('deviceHash')]),
+        recoveryHash: req.headers()['x-recovery-hash'], recoveryCapsule: req.headers()['x-recovery-capsule'],
         head: store({ protocol: 4, slotId, epoch: 1, sequence, digest }, data) };
       return json(200, active.head);
     }
     if (!active || active.slotId !== slotId) return json(404, {});
-    if (revoke || sha(bearer) !== active.deviceHash) return json(403, {});
+    if (action === 'recovery' || action === 'recover') {
+      if (sha(bearer) !== active.recoveryHash) return json(403, {});
+      if (action === 'recover') {
+        const { deviceHash } = req.postDataJSON();
+        if (!/^[a-f0-9]{64}$/.test(deviceHash) || active.devices.has(deviceHash)) return json(409, {});
+        active.devices.add(deviceHash);
+      }
+      return json(200, { ...active.head, recoveryCapsule: active.recoveryCapsule });
+    }
+    if (revoke || !active.devices.has(sha(bearer))) return json(403, {});
     if (action === 'state') {
       const current = presented || active.head;
       if (holdState) { const barrier = holdState; holdState = null; barrier.enter(); await barrier.wait; }
@@ -88,14 +98,18 @@ function fictionalAuthority({ missing = false } = {}) {
   };
 }
 
-async function start(page, context, options) {
-  const authority = fictionalAuthority(options);
+async function connect(context, authority) {
   await context.route(/^https:\/\//, route => syncOrigins.test(route.request().url()) ? authority.handle(route) : route.abort());
   await context.routeWebSocket(/^wss:\/\/(?:sync\.vildasync\.com|vilda-sync\.maciej-4b9\.workers\.dev)\//, socket => socket.close());
   await context.addInitScript(() => {
     localStorage.setItem('vilda-terms-accepted-v1', JSON.stringify({ version: 1, acceptedAtISO: '2026-01-01T00:00:00.000Z' }));
     if (localStorage.getItem('vilda-sync-enabled-v1') === null) localStorage.setItem('vilda-sync-enabled-v1', 'false');
   });
+}
+
+async function start(page, context, options) {
+  const authority = fictionalAuthority(options);
+  await connect(context, authority);
   await page.goto('/index.html', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.VildaSync && window.VildaVault);
   const local = await page.evaluate(async pw => {
@@ -105,11 +119,12 @@ async function start(page, context, options) {
     return { userId, slotId, authToken, authTokenHash };
   }, password);
   authority.setLegacy(local);
-  await page.evaluate(async pw => {
+  const recoveryCode = await page.evaluate(async pw => {
     const { recoveryCode } = await window.VildaVault.prepareSyncEpoch(pw);
     await window.VildaSync.activateSyncEpoch(pw, recoveryCode);
+    return recoveryCode;
   }, password);
-  return { authority, userId: local.userId };
+  return { authority, userId: local.userId, recoveryCode };
 }
 
 async function unlock(page, userId) {
