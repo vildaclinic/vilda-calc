@@ -20,13 +20,19 @@ function visit(node, callback) {
     else if (value && typeof value === 'object') visit(value, callback);
   }
 }
-function productionFunction(name) {
+function findNodes(root, predicate) {
   const matches = [];
-  visit(ast, node => {
-    if (node.type === 'FunctionDeclaration' && node.id?.name === name) matches.push(source.slice(node.start, node.end));
-  });
+  visit(root, node => { if (predicate(node)) matches.push(node); });
+  return matches;
+}
+function productionNode(name) {
+  const matches = findNodes(ast, node => node.type === 'FunctionDeclaration' && node.id?.name === name);
   if (matches.length !== 1) throw Error(`${name}: expected one production function, found ${matches.length}`);
   return matches[0];
+}
+function productionFunction(name) {
+  const node = productionNode(name);
+  return source.slice(node.start, node.end);
 }
 const storage = () => {
   const data = new Map();
@@ -63,7 +69,7 @@ function surface(name) {
   });
   // Br also reports its read phase to the optional presentation. Load the
   // actual dependency; an unmarked legacy surface has no presentation view.
-  vm.runInContext(searchReturnCode + '\n' + 'var HomeRemindersContexts = new WeakMap();\n' + ['HomeRemindersInlineEnabled', 'HomeRemindersInlineContext', 'HomeRemindersInlineReadPhase'].map(productionFunction).join('\n') + '\n' + productionFunction(name), context);
+  vm.runInContext(searchReturnCode + '\n' + 'var HomeRemindersContexts = new WeakMap();\n' + ['HomeRemindersInlineEnabled', 'HomeRemindersInlineContext', 'HomeRemindersContextCurrent', 'HomeRemindersInlineReadPhase'].map(productionFunction).join('\n') + '\n' + productionFunction(name), context);
   return { run: () => name === 'Br' ? context.Br(host) : context.tn({ force: true }),
     groups: () => rendered, errors };
 }
@@ -126,12 +132,25 @@ describe('A7 reminder eligibility returns to the pre-B2.2 daily boundary', () =>
   });
 
   it('keeps native default cutoffs and adds explicit future reads only at the three scoped Home boundaries', () => {
-    const reads = [];
-    visit(ast, node => { if (node.type === 'CallExpression' && node.callee?.property?.name === 'listPatientNotesDueByDate') reads.push(node); });
+    const body = productionNode('Br').body;
+    const helper = body.body.find(node => node.type === 'FunctionDeclaration' && node.id.name === 'readDue');
+    expect(helper.params).toMatchObject([{ type: 'RestElement', argument: { name: 'args' } }]);
+    const direct = node => node.type === 'CallExpression' && node.callee?.property?.name === 'listPatientNotesDueByDate';
+    const forwarded = findNodes(helper, direct);
+    // Both the normal read and the compatibility retry preserve all arguments,
+    // including the difference between no cutoff and the explicit future date.
+    expect(forwarded).toHaveLength(2);
+    for (const call of forwarded) expect(call.arguments).toMatchObject([{ type: 'SpreadElement', argument: { name: 'args' } }]);
+    const reads = findNodes(ast, node => node.type === 'CallExpression' && !forwarded.includes(node)
+      && (direct(node) || node.callee.name === 'readDue'));
     const scoped = reads.filter(node => node.arguments.length);
     expect(scoped).toHaveLength(3);
     expect(scoped.every(node => node.arguments.length === 1 && node.arguments[0].value === '9999-12-31T23:59:59.999Z')).toBe(true);
-    expect(productionFunction('Br')).toContain('if (homeContext)');
+    const homeBranches = findNodes(body, node => node.type === 'IfStatement' && node.test.name === 'homeContext');
+    expect(homeBranches).toHaveLength(1);
+    const inlineFuture = scoped.filter(node => node.callee?.name === 'readDue');
+    expect(inlineFuture).toHaveLength(1);
+    expect(findNodes(homeBranches[0].consequent, node => inlineFuture.includes(node))).toEqual(inlineFuture);
     expect(productionFunction('HomeRemindersReadGroups')).toContain('return HomeRemindersContext ?');
     expect(productionFunction('tn')).toContain('var groups = homeContext ?');
     const nativeAst = parse(reverseHomeRemindersHooks(gabinetAuthLayers(source).base), { ecmaVersion: 'latest' }), nativeReads = [];

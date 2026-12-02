@@ -2,8 +2,8 @@
 // fictional Vault. No fixture moves, marks or manually mounts the home card.
 import { expect, test } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
-import { createFictionalVault, loadPatient } from '../support/centile-live-fixture.mjs';
-import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
+import { createFictionalVault, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { withHomeDeployment, withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { openPatientReminders, openReminderDetail } from '../support/gabinet-reminders-navigation.mjs';
 import { mutatePlan } from '../support/care-plans-fixture.mjs';
 
@@ -119,6 +119,104 @@ async function browserBackInApp(page) {
     await expect(page).toHaveURL(/\/app\.html#\/start$/);
   }
 }
+
+const upgrade = test.extend({ deployment: withHomeDeployment, baseURL: async ({ deployment }, use) => use(deployment.url) });
+upgrade('an existing encrypted account retains its due and future reminders when one archived record is unreadable', async ({ page, deployment }) => {
+  await page.route(url => url.hostname !== '127.0.0.1' && !['data:', 'blob:'].includes(url.protocol), route => route.abort());
+  const previous = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true });
+  const notes = await previous.frame.evaluate(async ({ a, b }) => {
+    const vault = window.VildaVault;
+    const save = (patientId, title, dueDateISO) => vault.savePatientNote({ patientId, title,
+      body: 'Opis fikcyjnego przypomnienia', category: 'followup', dueDateISO });
+    const due = await save(a, 'Fikcyjna dawna kontrola', '2020-01-01');
+    const future = await save(a, 'Fikcyjna przyszła kontrola', '2099-01-01');
+    await save(b, 'Fikcyjna kontrola innej osoby', '2020-01-02');
+    return { due: due.id, future: future.id, owner: vault.getCurrentUser().userId };
+  }, previous.ids);
+  deployment.deployCurrent();
+  await page.reload({ waitUntil: 'load' });
+  const frame = await shellFrame(page);
+  await readyForPatient(frame);
+  expect(await frame.evaluate(() => window.VildaVault.getCurrentUser().userId)).toBe(notes.owner);
+  await openPatientReminders(frame, previous.ids.a);
+  const card = frame.locator(CARD);
+  await expect(card).toContainText('Fikcyjna dawna kontrola');
+  await expect(card).toContainText('Fikcyjna przyszła kontrola');
+
+  // Both failures have the same DOMException type. One missing group must
+  // leave the other patient's reminders usable; a failed whole-list read
+  // must still show the existing error and permit a fresh retry.
+  const failures = await frame.evaluate(async other => {
+    const host = document.querySelector('#vhomePatientRemindersSlot #remindersInline');
+    const store = IDBObjectStore.prototype, get = store.get, getAll = store.getAll;
+    const fail = () => { throw new DOMException('Fikcyjna awaria odczytu', 'UnknownError'); };
+    async function refresh() {
+      await window.VildaAuthUI.renderRemindersInline(host);
+      return { phase: host.dataset.remindersState, content: host.innerText };
+    }
+    try {
+      store.get = function (key) { return this.name === 'patients' && key === other ? fail() : get.call(this, key); };
+      const header = await refresh();
+      store.get = get;
+      store.getAll = function (...args) { return this.name === 'patientNotes' ? fail() : getAll.apply(this, args); };
+      const list = await refresh();
+      store.getAll = getAll;
+      return { header, list, retry: await refresh() };
+    } finally { store.get = get; store.getAll = getAll; }
+  }, previous.ids.b);
+  expect(failures.header.phase).toBe('ready');
+  expect(failures.header.content).toContain('Fikcyjna dawna kontrola');
+  expect(failures.list.phase).toBe('error');
+  expect(failures.list.content).toContain('Nie udało się wczytać przypomnień');
+  expect(failures.retry.phase).toBe('ready');
+  expect(failures.retry.content).toContain('Fikcyjna przyszła kontrola');
+
+  // Damage actual ciphertext in this disposable historical fixture, then
+  // compare each refresh with the UI obtained from the original public reader.
+  async function corruptAndCompare(store, key, field) {
+    return frame.evaluate(async ({ store, key, field }) => {
+      const vault = window.VildaVault;
+      const db = await new Promise((resolve, reject) => {
+        const req = indexedDB.open(vault.USER_DB_PREFIX + vault.getCurrentUser().userId);
+        req.onupgradeneeded = () => req.transaction.abort();
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+      try {
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(store, 'readwrite'), rows = tx.objectStore(store), get = rows.get(key);
+          get.onsuccess = () => {
+            const row = get.result, data = row[field].data;
+            row[field].data = (data[0] === 'A' ? 'B' : 'A') + data.slice(1);
+            rows.put(row);
+          };
+          tx.oncomplete = resolve;
+          tx.onabort = () => reject(tx.error);
+        });
+      } finally { db.close(); }
+      const host = document.querySelector('#vhomePatientRemindersSlot #remindersInline');
+      async function render() {
+        await window.VildaAuthUI.renderRemindersInline(host);
+        return { phase: host.dataset.remindersState, content: host.innerText };
+      }
+      const actual = await render();
+      const create = vault.createCalendarReader;
+      try {
+        vault.createCalendarReader = undefined;
+        return { actual, original: await render() };
+      } finally { vault.createCalendarReader = create; }
+    }, { store, key, field });
+  }
+  const header = await corruptAndCompare('patients', previous.ids.b, 'headerCipher');
+  expect(header.actual).toEqual(header.original);
+  expect(header.actual.phase).toBe('ready');
+  expect(header.actual.content).toContain('Fikcyjna przyszła kontrola');
+  const note = await corruptAndCompare('patientNotes', notes.due, 'bodyCipher');
+  expect(note.actual).toEqual(note.original);
+  expect(note.actual.phase).toBe('ready');
+  expect(note.actual.content).toContain('(błąd odczytu)');
+  expect(note.actual.content).toContain('Fikcyjna przyszła kontrola');
+});
 
 test('selected patient: future matters, history, plans and new reminders stay scoped while the bell stays global', async ({ page }) => {
   const { frame, ids, notes, planIds, planReminders, futureDate, card } = await setup(page, { plans: true });

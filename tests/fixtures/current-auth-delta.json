@@ -1,6 +1,6 @@
 {
   "baseSHA256": "acc666b0348ff4f405f4466aacad3f555ce2b10c47db30d5ccf424b0a9077241",
-  "integratedSHA256": "8237296d7bbeebc8c606aaba17751e618286ecccf93529ba35fafc887658ce9e",
+  "integratedSHA256": "d72c2244a5fd015b7baddc6b2d3c5cf7d280f36218a5114e2e070a76d9d20f48",
   "changes": [
     {
       "offset": 116773,
@@ -66,6 +66,26 @@
       "offset": 429820,
       "before": "Promise.resolve(a.migratePatientNamesSplit()).then(function(){try{i.localStorage&&i.localStorage.setItem(\"vilda-names-split-migrated-v1\",\"1\")}catch{}}).catch(function(){}",
       "after": "migratePatientNamesForUI(a"
+    },
+    {
+      "offset": 446280,
+      "before": "(!homeContext || HomeRemindersInlineContext(t) === homeContext && HomeRemindersContextCurrent(homeContext)",
+      "after": "HomeRemindersInlineContext(t) === homeContext && HomeRemindersContextCurrent(homeContext"
+    },
+    {
+      "offset": 446481,
+      "before": ";\n  try { n = await owner.vault.listPatientNotesDueByDate(); }\n  catch (error) {\n    if (current()) { Ot('readRemindersInline', error); remInlineError(t); }\n    return;",
+      "after": ", homeGroups, reader, source = owner.vault, phase = 'readRemindersInline';\n  async function readDue(...args) {\n    try { return await source.listPatientNotesDueByDate(...args); }\n    catch (error) {\n      // The strict selector can reject an individual note or header. The\n      // original selector retains the other reminders and still reports a\n      // failed whole-list read. Never retry a stale or denied operation.\n      if (source === owner.vault || !current() || !error || typeof error.code === 'string') throw error;\n      if (!['OperationError', 'InvalidCharacterError', 'SyntaxError', 'TypeError',\n        'UnknownError', 'AbortError', 'InvalidStateError', 'NotFoundError', 'TransactionInactiveError',\n        'DataError', 'DataCloneError', 'NotReadableError', 'TimeoutError', 'VersionError'].includes(error.name)) throw error;\n      source = owner.vault;\n      return source.listPatientNotesDueByDate(...args);\n    }"
+    },
+    {
+      "offset": 446656,
+      "before": "if (!current()) return;\n  var homeGroups;\n  if (homeContext) {\n    try { homeGroups = await owner.vault.listPatientNotesDueByDate('9999-12-31T23:59:59.999Z'); }\n    catch (error) { if (current()) { Ot('readHomeRemindersInline', error); remInlineError(t); } return; }",
+      "after": "try {\n    if (typeof source.createCalendarReader === 'function') {\n      reader = source.createCalendarReader({ isCurrent: current });\n      source = reader;\n    }\n    n = await readDue();"
+    },
+    {
+      "offset": 446951,
+      "before": "",
+      "after": "    if (homeContext) {\n      phase = 'readHomeRemindersInline';\n      homeGroups = await readDue('9999-12-31T23:59:59.999Z');\n      if (!current()) return;\n    }\n  } catch (error) {\n    if (current()) { Ot(phase, error); remInlineError(t); }\n    return;\n  } finally {\n    if (reader) reader.dispose();\n"
     },
     {
       "offset": 580007,
