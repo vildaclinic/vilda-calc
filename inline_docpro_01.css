@@ -38,16 +38,24 @@
       #obesityCard .obs-elig{border:var(--border-hairline) solid #f0c68a;background:#fff7ed;border-radius:var(--radius-12);padding:11px 13px;font-size:.86rem;line-height:1.45;margin-top:var(--space-12px);text-align:left}
       #obesityCard .obs-actions{display:flex;gap:var(--space-8px);flex-wrap:wrap;margin-top:11px;justify-content:flex-start}
       #obesityCard button.obs-act{border:0!important;border-radius:var(--radius-11)!important;padding:var(--space-10px) var(--space-14px)!important;margin:0!important;font-family:inherit!important;font-size:.85rem!important;font-weight:700!important;cursor:pointer!important;box-shadow:none!important;min-height:0!important;height:auto!important;width:auto!important;flex:0 1 auto!important;text-transform:none!important;letter-spacing:normal!important}
-      #obesityCard button.obs-act.pri{background:#0F6E56!important;color:#fff!important}
       #obesityCard button.obs-act.sec{background:#CDEFE3!important;color:#04342C!important}
       #obesityCard button.obs-act.ghost{background:#eef4f3!important;color:#33464e!important}
+      /* „Kopiuj zalecenia”: wspólny wygląd przycisków kopiujących (vilda_chrome.css); tu tylko miejsce w pasku akcji. */
+      #obesityCard .obs-actions .vilda-copy-summary-btn{margin:0!important;flex:0 1 auto}
       #obesityCard .obs-ch{font-size:.72rem;margin-left:2px}
       #obesityCard .obs-fold{border:var(--border-hairline) solid #E1F0EB;border-radius:var(--radius-12);padding:11px 13px;margin-top:var(--space-8px);font-size:.9rem;background:#fff;text-align:left}
       #obesityCard .obs-fold h3{margin:0 0 var(--space-6px);font-size:.8rem;color:#0F6E56;text-transform:uppercase;letter-spacing:.04em;text-align:left}
       @media(max-width:560px){
         #obesityCard button.obs-tab{font-size:.78rem!important;padding:9px 5px!important}
         #obesityCard .obs-selrow label{min-width:100%;max-width:none}
-        #obesityCard button.obs-act{flex:1 1 auto!important}
+        #obesityCard button.obs-act,#obesityCard .obs-actions .vilda-copy-summary-btn{flex:1 1 auto!important}
+      }
+      /* Na telefonie (do 600 px) każdy przycisk zajmuje całą szerokość karty (globalne button{width:100%}
+         w style.css). Wspólny wygląd przycisków kopiujących (vilda_chrome.css) ma width:auto!important,
+         więc przyciski kopiujące w kartach docpro dostają tę szerokość z powrotem — kontekst zmienia
+         tylko układ (decyzja właściciela 2026-12-02). */
+      @media(max-width:600px){
+        :is(#abxCopyRec,#fluCopyRec,#varCopyRec,#copyB64ChecklistBtn,#metabolicSummaryBtn).vilda-copy-summary-btn{width:100%!important}
       }
 #obesityMonitorSection .obm-fgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--space-10px)}
         @media(max-width:560px){#obesityMonitorSection .obm-fgrid{grid-template-columns:repeat(2,1fr)}}
