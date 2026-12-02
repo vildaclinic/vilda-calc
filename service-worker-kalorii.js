@@ -5796,6 +5796,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_sync_integration.js?v=59',
   '/vilda_nowe_urzadzenie.js?v=1',
   '/vilda_nowe_urzadzenie.js?v=2',
+  '/vilda_przerwana_praca.js?v=1',
   '/vilda_session_bridge.js?v=3',
   '/vilda_session_bridge.js?v=4',
   '/vilda_session_bridge.js?v=5',
