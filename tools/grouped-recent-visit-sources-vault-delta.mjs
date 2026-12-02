@@ -1,11 +1,11 @@
-// Rebuild the grouped native reads over the exact deployed batched reader.
+// Rebuild the grouped native reads over the deployed Vault with in-flight card reads.
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const previous = 'b788b8e401e3ba9dae4b16d19caac5794da7f1e1ac6efab4dc144b774c0b8c0b';
-const current = 'a7ee2aa5423db20c5d240e886558b45b326122604fc4e1ff9787827e0303b3bd';
+const previous = '20041b20f5fae9296115a7ee853fb6a1d736d8060bbeeafa05171b2dfacf7032';
+const current = '8645a218496adb171a90c093ad2eb1a0edcbe78ce54d6858f63258ff3f9cd320';
 const digest = value => createHash('sha256').update(value).digest('hex');
 const fragment = name => readFileSync(new URL(name, import.meta.url), 'utf8');
 const prior = fragment('./batched-recent-visit-reader-vault-fragment.txt');

@@ -1,3 +1,5 @@
+import { applyGroupedRecentVisitSourcesDelta, restoreGroupedRecentVisitSourcesBaseline } from '../../tools/grouped-recent-visit-sources-vault-delta.mjs';
+import { applyPendingPatientCardDelta, restorePendingPatientCardBaseline } from '../../tools/pending-patient-card-vault-delta.mjs';
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -11,11 +13,10 @@ import { applyPersistentRecentVisitIndexDelta, restorePersistentRecentVisitIndex
 
 import { applyBatchedRecentVisitReaderDelta, restoreBatchedRecentVisitReaderBaseline } from '../../tools/batched-recent-visit-reader-vault-delta.mjs';
 
-import { applyGroupedRecentVisitSourcesDelta, restoreGroupedRecentVisitSourcesBaseline } from '../../tools/grouped-recent-visit-sources-vault-delta.mjs';
-
 const read = file => readFileSync(new URL('../../' + file, import.meta.url), 'utf8');
 const grouped = read('vilda_vault.js');
-const published = restoreGroupedRecentVisitSourcesBaseline(grouped);
+const card = restoreGroupedRecentVisitSourcesBaseline(grouped);
+const published = restorePendingPatientCardBaseline(card);
 const indexed = restoreBatchedRecentVisitReaderBaseline(published);
 const deployed = restorePersistentRecentVisitIndexBaseline(indexed);
 const current = restorePatientDirectoryChangeBaseline(deployed);
@@ -26,13 +27,22 @@ const native = value => value.slice(value.indexOf('/* BEGIN VILDA CLINICAL WORKS
   value.indexOf('/* END VILDA CLINICAL WORKSPACE NATIVE V1 */') + '/* END VILDA CLINICAL WORKSPACE NATIVE V1 */'.length);
 
 describe('treatment sync hydration exact outer Vault layer', () => {
-  it('replays the grouped IndexedDB reads over the exact batched-reader image', () => {
-    expect(hash(published)).toBe('b788b8e401e3ba9dae4b16d19caac5794da7f1e1ac6efab4dc144b774c0b8c0b');
-    expect(applyGroupedRecentVisitSourcesDelta(published)).toBe(grouped);
+  it('replays the grouped IndexedDB reads over the exact deployed card-read image', () => {
+    expect(hash(card)).toBe('20041b20f5fae9296115a7ee853fb6a1d736d8060bbeeafa05171b2dfacf7032');
+    expect(applyGroupedRecentVisitSourcesDelta(card)).toBe(grouped);
     expect(applyGroupedRecentVisitSourcesDelta(grouped)).toBe(grouped);
-    expect(restoreGroupedRecentVisitSourcesBaseline(published)).toBe(published);
-    expect(native(grouped)).toBe(native(published));
+    expect(restoreGroupedRecentVisitSourcesBaseline(card)).toBe(card);
+    expect(native(grouped)).toBe(native(card));
     expect(() => restoreGroupedRecentVisitSourcesBaseline(grouped + '\n')).toThrow(/input image/);
+  });
+  it('rebuilds the pending card read over the exact deployed Vault without changing the native workspace', () => {
+    expect(hash(published)).toBe('b788b8e401e3ba9dae4b16d19caac5794da7f1e1ac6efab4dc144b774c0b8c0b');
+    expect(applyPendingPatientCardDelta(published)).toBe(card);
+    expect(applyPendingPatientCardDelta(card)).toBe(card);
+    expect(restorePendingPatientCardBaseline(published)).toBe(published);
+    expect(native(card)).toBe(native(published));
+    expect(() => restorePendingPatientCardBaseline(card + '\n')).toThrow(/input image/);
+    expect(() => applyPendingPatientCardDelta(published + '\n')).toThrow(/input image/);
   });
   it('replays the bounded reader over the exact encrypted-index image and preserves the sealed native block', () => {
     expect(hash(indexed)).toBe('563ebc2a3e8cf14adbe3434fc325d961e372c1aa4f940164ea25b4ee496ac543');
