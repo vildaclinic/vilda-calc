@@ -153,6 +153,30 @@
   function fresh() {
     return !!(w.VildaAdvancedGrowth && w.VildaAdvancedGrowth.advGrowthPredictionsMatchCurrentInput());
   }
+  // The epicrisis generator and the report's anonymisation preference keep
+  // their native owners. Their controls live in the hidden native report
+  // actions, so this view exposes the same actors instead of copying them.
+  function epicrisisAvailable() {
+    var actions = byId('advReportActions');
+    return !!(w.VildaEpicrisisUI && typeof w.VildaEpicrisisUI.show === 'function' && actions && !actions.hidden);
+  }
+  function reportAnonControl() {
+    if (!byId('advReportAnon')) w.VildaAdvancedGrowth?.ensureAdvancedGrowthReportControls?.();
+    return byId('advReportAnon');
+  }
+  function reportAnonymized() { var box = reportAnonControl(); return box ? box.checked : null; }
+  function setReportAnonymized(on) {
+    var box = reportAnonControl(); if (!box) return null;
+    // The native listener stores the device preference, as a physician's click did.
+    if (box.checked !== !!on) { box.checked = !!on; box.dispatchEvent(new w.Event('change', { bubbles: true })); }
+    return box.checked;
+  }
+  function syncReportAnon() {
+    var state = reportAnonymized();
+    d.querySelectorAll('[data-growth-report-anon]').forEach(function (input) {
+      input.closest('label').hidden = state === null; input.checked = !!state;
+    });
+  }
   function number(value) { return typeof value === 'number' && Number.isFinite(value); }
   function format(value) { return number(value) ? value.toLocaleString('pl-PL', { maximumFractionDigits: 1 }) : '—'; }
   function close(force, focus, fromHistory) {
@@ -360,8 +384,10 @@
     setText(byId('vhomeGrowthDraftStatus'), savedResult ? '' : measurementsReadOnly() ? 'Odczyt zapisanych pomiarów.' : changed ? 'Masz niezastosowane dane.' : 'Wspólne pomiary · zmiany pozostają szkicem do zatwierdzenia.');
     dialog.querySelector('.vhome-growth-documents').hidden = savedResult;
     dialog.querySelectorAll('[data-growth-document]').forEach(function (button) {
-      button.hidden = savedResult; button.disabled = savedResult || changed || !fresh();
+      button.hidden = savedResult;
+      button.disabled = savedResult || changed || !fresh() || button.dataset.growthDocument === 'epicrisis' && !epicrisisAvailable();
     });
+    syncReportAnon();
     dialog.querySelectorAll('[data-growth-gh]').forEach(function (button) {
       var row = draft.rows.find(function (r) { return r.key === button.dataset.growthGh; });
       var nativeButton = row?.node?.querySelector('.gh-z-wiersza-btn');
@@ -835,14 +861,19 @@
     var documentsTitle = el('h3', '', 'Siatki i raport'); documentsTitle.id = 'vhomeGrowthDocumentsTitle';
     documents.setAttribute('role', 'region'); documents.setAttribute('aria-labelledby', documentsTitle.id);
     documents.appendChild(documentsTitle);
-    [['Generuj siatki', 'charts'], ['Raport wzrastania', 'report']].forEach(function (entry) {
+    [['Generuj siatki', 'charts'], ['Raport wzrastania', 'report'], ['Epikryza', 'epicrisis']].forEach(function (entry) {
       var button = el('button', 'vhome-growth-secondary', entry[0]); button.type = 'button'; button.dataset.growthDocument = entry[1];
       button.addEventListener('click', function () {
         if (!stillOwned() || draft.showingSavedTrajectory || dirty() || !fresh()) return;
         if (entry[1] === 'charts') openCharts();
+        else if (entry[1] === 'epicrisis') openEpicrisis();
         else { close(true, true); w.generateAdvancedGrowthPdfReport(); }
       }); documents.appendChild(button);
-    }); body.appendChild(documents);
+    });
+    var anon = el('label', 'vhome-growth-report-anon'), anonBox = el('input');
+    anonBox.type = 'checkbox'; anonBox.dataset.growthReportAnon = '';
+    anon.append(anonBox, d.createTextNode('Anonimizuj raport wzrastania — tylko inicjały (np. „N.F.”)'));
+    documents.appendChild(anon); body.appendChild(documents);
     selectTab(tabs[tab] ? tab : 'analysis');
     w.VildaHomeWorkspace.fitDialog(dialog); dialog.setAttribute('aria-modal', 'true'); dialog.showModal();
     w.history.pushState(Object.assign({}, w.history.state, { vildaHomeDialog: draft.historyToken }), '', w.location.href);
@@ -949,6 +980,11 @@
         }
         event.stopImmediatePropagation();
         if (!stillOwned()) { close(true); return; }
+        if (event.target.matches('[data-growth-report-anon]')) {
+          // A checkbox emits input before change; store once, on change.
+          if (event.type === 'change') { setReportAnonymized(event.target.checked); syncReportAnon(); }
+          return;
+        }
         if (event.target.matches('[data-growth-history-label-layout]')) {
           historyLabelLayout = event.target.value === 'stack' ? 'stack' : 'inline';
           event.target.closest('.vhome-growth-history').dataset.growthLabelLayout = historyLabelLayout;
@@ -988,12 +1024,25 @@
     return w.VildaHomeGrowthCharts.open({ valid: function () { return tokenValid(item); }, snapshot: snapshot,
       mode: options?.mode, onBack: options?.onBack, opener: options?.opener || byId('vhomeGrowthExpand'), replaceHistory: handoff });
   }
+  // Same gate as the dialog's report: current native results, no unapplied draft.
+  function canOpenEpicrisis() {
+    return !!(canEdit() && fresh() && epicrisisAvailable()
+      && (!dialog?.open || stillOwned() && !dirty() && !ghView && !draft.showingSavedTrajectory));
+  }
+  function openEpicrisis() {
+    if (!canOpenEpicrisis()) return false;
+    // The generator is a fixed overlay; the modal top layer must close first.
+    if (dialog?.open) close(true, true);
+    w.VildaEpicrisisUI.show();
+    return true;
+  }
   function openTrajectory(source, opener) {
     if (!source?.isConnected || !source.matches('#vhomePatientOverview .vhome-b1-centile .vtap')) return false;
     return open('analysis', source, opener);
   }
   w.VildaHomeGrowth = Object.freeze({ open: function (tab) { return open(tab); }, openTrajectory: openTrajectory,
-    openCharts: openCharts, canOpenCharts: canOpenCharts, refresh: schedule });
+    openCharts: openCharts, canOpenCharts: canOpenCharts, openEpicrisis: openEpicrisis, canOpenEpicrisis: canOpenEpicrisis,
+    reportAnonymized: reportAnonymized, setReportAnonymized: setReportAnonymized, refresh: schedule });
   d.addEventListener('vilda:home-workspace-ready', start);
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', start, { once: true }); else start();
 })(typeof window !== 'undefined' ? window : globalThis);
