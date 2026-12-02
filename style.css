@@ -5886,17 +5886,13 @@ body.thy-modal-open {
   }
 }
 
+/* Wygląd przycisku daje wspólna klasa vilda-copy-summary-btn (vilda_chrome.css); tu tylko miejsce w formularzu. */
 #metabolicSummaryBtn {
   margin-top: 0;
   margin-left: auto;
   margin-right: auto;
   margin-bottom: var(--space-0-6);
   position: relative;
-  border-radius: var(--metabolic-summary-border-radius)!important;
-  border: var(--summary-border-thickness) solid transparent!important;
-  background: linear-gradient(#fff,#fff) padding-box,repeating-conic-gradient(from var(--angle, 0deg),#cc80ff 0deg 5deg,#9900ff 5deg 72deg) border-box!important;
-  color: #000!important;
-  animation: rotateSummaryBorder 6s linear infinite;
   box-sizing: border-box
 }
 
@@ -6018,23 +6014,8 @@ body.thy-modal-open {
   --summary-border-thickness: 3px
 }
 
-@property --angle {
-  syntax: "<angle>";
-  initial-value: 0deg;
-  inherits: false;
-}
-
 #metabolicSummaryBtn:after {
   content: none!important
-}
-
-@keyframes rotateSummaryBorder {
-  0% {
-    --angle: 0deg
-  }
-  to {
-    --angle: 360deg
-  }
 }
 
 #dietRecommendationsContent .info-icon {
@@ -6156,7 +6137,6 @@ body.thy-modal-open {
   font-weight: 600
 }
 
-#obesityCopyRec,
 #htnCopyRec {
   border: var(--border-pro) solid #9900ff!important
 }
@@ -6505,7 +6485,12 @@ body #thyroidCancerKidsCard #thyCopyCancer {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: var(--space-0-55) var(--space-1);
+  padding: var(--space-0-55) var(--space-1)
+}
+
+/* „Kopiuj dane” ma grubość pisma wspólnego wyglądu przycisków kopiujących (vilda-copy-summary-btn,
+   vilda_chrome.css, decyzja właściciela 2026-12-02); 700 zostaje tylko przy „Analizuj”. */
+.adv-history-analysis-actions .adv-analyze-btn {
   font-weight: 700
 }
 
@@ -8879,6 +8864,12 @@ body.nutrition-practice-sheet-open {
 
 .diet-result-actions[hidden] {
   display: none!important
+}
+
+/* „Kopiuj zalecenia energetyczne”: wspólny wygląd przycisków kopiujących (vilda_chrome.css); tu tylko miejsce w siatce akcji. */
+#dietRecommendationsContent .diet-result-actions .vilda-copy-summary-btn {
+  width: 100%!important;
+  margin: var(--space-0-7) 0 0!important
 }
 
 .diet-energy-output-head {

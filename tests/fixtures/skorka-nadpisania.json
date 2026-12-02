@@ -682,131 +682,95 @@
    "powod": "behawioralna"
   },
   {
-   "klucz": "ios26-v2.css||.liquid-ios26 #abxBrandToggle, .liquid-ios26 #abxCopyRec, .liquid-ios26 .abx-brand-option|-webkit-backdrop-filter#0|część#0",
+   "klucz": "ios26-v2.css||.liquid-ios26 #abxBrandToggle, .liquid-ios26 .abx-brand-option|-webkit-backdrop-filter#0|część#0",
    "powod": "kaskada"
   },
   {
-   "klucz": "ios26-v2.css||.liquid-ios26 #abxBrandToggle, .liquid-ios26 #abxCopyRec, .liquid-ios26 .abx-brand-option|-webkit-backdrop-filter#0|część#1",
+   "klucz": "ios26-v2.css||.liquid-ios26 #abxBrandToggle, .liquid-ios26 .abx-brand-option|-webkit-backdrop-filter#0|część#1",
    "powod": "kaskada"
   },
   {
-   "klucz": "ios26-v2.css||.liquid-ios26 #abxBrandToggle, .liquid-ios26 #abxCopyRec, .liquid-ios26 .abx-brand-option|-webkit-backdrop-filter#0|część#2",
+   "klucz": "ios26-v2.css||.liquid-ios26 #abxBrandToggle, .liquid-ios26 .abx-brand-option|backdrop-filter#0|część#0",
    "powod": "kaskada"
   },
   {
-   "klucz": "ios26-v2.css||.liquid-ios26 #abxBrandToggle, .liquid-ios26 #abxCopyRec, .liquid-ios26 .abx-brand-option|backdrop-filter#0|część#0",
+   "klucz": "ios26-v2.css||.liquid-ios26 #abxBrandToggle, .liquid-ios26 .abx-brand-option|backdrop-filter#0|część#1",
    "powod": "kaskada"
   },
   {
-   "klucz": "ios26-v2.css||.liquid-ios26 #abxBrandToggle, .liquid-ios26 #abxCopyRec, .liquid-ios26 .abx-brand-option|backdrop-filter#0|część#1",
+   "klucz": "ios26-v2.css||.liquid-ios26 #abxBrandToggle, .liquid-ios26 .abx-brand-option|background#0|część#0",
    "powod": "kaskada"
   },
   {
-   "klucz": "ios26-v2.css||.liquid-ios26 #abxBrandToggle, .liquid-ios26 #abxCopyRec, .liquid-ios26 .abx-brand-option|backdrop-filter#0|część#2",
+   "klucz": "ios26-v2.css||.liquid-ios26 #abxBrandToggle, .liquid-ios26 .abx-brand-option|background#0|część#1",
    "powod": "kaskada"
   },
   {
-   "klucz": "ios26-v2.css||.liquid-ios26 #abxBrandToggle, .liquid-ios26 #abxCopyRec, .liquid-ios26 .abx-brand-option|background#0|część#0",
+   "klucz": "ios26-v2.css||.liquid-ios26 #abxBrandToggle, .liquid-ios26 .abx-brand-option|border-radius#0|część#0",
    "powod": "kaskada"
   },
   {
-   "klucz": "ios26-v2.css||.liquid-ios26 #abxBrandToggle, .liquid-ios26 #abxCopyRec, .liquid-ios26 .abx-brand-option|background#0|część#1",
+   "klucz": "ios26-v2.css||.liquid-ios26 #abxBrandToggle, .liquid-ios26 .abx-brand-option|border-radius#0|część#1",
    "powod": "kaskada"
   },
   {
-   "klucz": "ios26-v2.css||.liquid-ios26 #abxBrandToggle, .liquid-ios26 #abxCopyRec, .liquid-ios26 .abx-brand-option|background#0|część#2",
+   "klucz": "ios26-v2.css||.liquid-ios26 #abxBrandToggle, .liquid-ios26 .abx-brand-option|border#0|część#0",
    "powod": "kaskada"
   },
   {
-   "klucz": "ios26-v2.css||.liquid-ios26 #abxBrandToggle, .liquid-ios26 #abxCopyRec, .liquid-ios26 .abx-brand-option|border-radius#0|część#0",
+   "klucz": "ios26-v2.css||.liquid-ios26 #abxBrandToggle, .liquid-ios26 .abx-brand-option|border#0|część#1",
    "powod": "kaskada"
   },
   {
-   "klucz": "ios26-v2.css||.liquid-ios26 #abxBrandToggle, .liquid-ios26 #abxCopyRec, .liquid-ios26 .abx-brand-option|border-radius#0|część#1",
+   "klucz": "ios26-v2.css||.liquid-ios26 #abxBrandToggle, .liquid-ios26 .abx-brand-option|box-shadow#0|część#0",
    "powod": "kaskada"
   },
   {
-   "klucz": "ios26-v2.css||.liquid-ios26 #abxBrandToggle, .liquid-ios26 #abxCopyRec, .liquid-ios26 .abx-brand-option|border-radius#0|część#2",
+   "klucz": "ios26-v2.css||.liquid-ios26 #abxBrandToggle, .liquid-ios26 .abx-brand-option|box-shadow#0|część#1",
    "powod": "kaskada"
   },
   {
-   "klucz": "ios26-v2.css||.liquid-ios26 #abxBrandToggle, .liquid-ios26 #abxCopyRec, .liquid-ios26 .abx-brand-option|border#0|część#0",
+   "klucz": "ios26-v2.css||.liquid-ios26 #abxBrandToggle, .liquid-ios26 .abx-brand-option|color#0|część#0",
    "powod": "kaskada"
   },
   {
-   "klucz": "ios26-v2.css||.liquid-ios26 #abxBrandToggle, .liquid-ios26 #abxCopyRec, .liquid-ios26 .abx-brand-option|border#0|część#1",
+   "klucz": "ios26-v2.css||.liquid-ios26 #abxBrandToggle, .liquid-ios26 .abx-brand-option|color#0|część#1",
    "powod": "kaskada"
   },
   {
-   "klucz": "ios26-v2.css||.liquid-ios26 #abxBrandToggle, .liquid-ios26 #abxCopyRec, .liquid-ios26 .abx-brand-option|border#0|część#2",
-   "powod": "kaskada"
-  },
-  {
-   "klucz": "ios26-v2.css||.liquid-ios26 #abxBrandToggle, .liquid-ios26 #abxCopyRec, .liquid-ios26 .abx-brand-option|box-shadow#0|część#0",
-   "powod": "kaskada"
-  },
-  {
-   "klucz": "ios26-v2.css||.liquid-ios26 #abxBrandToggle, .liquid-ios26 #abxCopyRec, .liquid-ios26 .abx-brand-option|box-shadow#0|część#1",
-   "powod": "kaskada"
-  },
-  {
-   "klucz": "ios26-v2.css||.liquid-ios26 #abxBrandToggle, .liquid-ios26 #abxCopyRec, .liquid-ios26 .abx-brand-option|box-shadow#0|część#2",
-   "powod": "kaskada"
-  },
-  {
-   "klucz": "ios26-v2.css||.liquid-ios26 #abxBrandToggle, .liquid-ios26 #abxCopyRec, .liquid-ios26 .abx-brand-option|color#0|część#0",
-   "powod": "kaskada"
-  },
-  {
-   "klucz": "ios26-v2.css||.liquid-ios26 #abxBrandToggle, .liquid-ios26 #abxCopyRec, .liquid-ios26 .abx-brand-option|color#0|część#1",
-   "powod": "kaskada"
-  },
-  {
-   "klucz": "ios26-v2.css||.liquid-ios26 #abxBrandToggle, .liquid-ios26 #abxCopyRec, .liquid-ios26 .abx-brand-option|color#0|część#2",
-   "powod": "kaskada"
-  },
-  {
-   "klucz": "ios26-v2.css||.liquid-ios26 #abxBrandToggle, .liquid-ios26 #abxCopyRec, .liquid-ios26 .abx-brand-option|transition#0|część#0",
+   "klucz": "ios26-v2.css||.liquid-ios26 #abxBrandToggle, .liquid-ios26 .abx-brand-option|transition#0|część#0",
    "powod": "behawioralna"
   },
   {
-   "klucz": "ios26-v2.css||.liquid-ios26 #abxBrandToggle, .liquid-ios26 #abxCopyRec, .liquid-ios26 .abx-brand-option|transition#0|część#1",
+   "klucz": "ios26-v2.css||.liquid-ios26 #abxBrandToggle, .liquid-ios26 .abx-brand-option|transition#0|część#1",
    "powod": "behawioralna"
   },
   {
-   "klucz": "ios26-v2.css||.liquid-ios26 #abxBrandToggle, .liquid-ios26 #abxCopyRec, .liquid-ios26 .abx-brand-option|transition#0|część#2",
-   "powod": "behawioralna"
-  },
-  {
-   "klucz": "ios26-v2.css||.liquid-ios26 #abxBrandToggle.active-toggle, .liquid-ios26 #abxCopyRec.active-toggle, .liquid-ios26 .abx-brand-option.active-toggle, .liquid-ios26 #toggleAbxTherapy.active-toggle, .liquid-ios26 #toggleFluTherapy.active-toggle, .liquid-ios26 #toggleObesityTherapy.active-toggle, .liquid-ios26 #toggleHypertensionTherapy.active-toggle, .liquid-ios26 #toggleThyroidCancerKids.active-toggle|border-color#0|część#0",
+   "klucz": "ios26-v2.css||.liquid-ios26 #abxBrandToggle.active-toggle, .liquid-ios26 .abx-brand-option.active-toggle, .liquid-ios26 #toggleAbxTherapy.active-toggle, .liquid-ios26 #toggleFluTherapy.active-toggle, .liquid-ios26 #toggleObesityTherapy.active-toggle, .liquid-ios26 #toggleHypertensionTherapy.active-toggle, .liquid-ios26 #toggleThyroidCancerKids.active-toggle|border-color#0|część#0",
    "powod": "kaskada"
   },
   {
-   "klucz": "ios26-v2.css||.liquid-ios26 #abxBrandToggle.active-toggle, .liquid-ios26 #abxCopyRec.active-toggle, .liquid-ios26 .abx-brand-option.active-toggle, .liquid-ios26 #toggleAbxTherapy.active-toggle, .liquid-ios26 #toggleFluTherapy.active-toggle, .liquid-ios26 #toggleObesityTherapy.active-toggle, .liquid-ios26 #toggleHypertensionTherapy.active-toggle, .liquid-ios26 #toggleThyroidCancerKids.active-toggle|border-color#0|część#1",
+   "klucz": "ios26-v2.css||.liquid-ios26 #abxBrandToggle.active-toggle, .liquid-ios26 .abx-brand-option.active-toggle, .liquid-ios26 #toggleAbxTherapy.active-toggle, .liquid-ios26 #toggleFluTherapy.active-toggle, .liquid-ios26 #toggleObesityTherapy.active-toggle, .liquid-ios26 #toggleHypertensionTherapy.active-toggle, .liquid-ios26 #toggleThyroidCancerKids.active-toggle|border-color#0|część#1",
    "powod": "kaskada"
   },
   {
-   "klucz": "ios26-v2.css||.liquid-ios26 #abxBrandToggle.active-toggle, .liquid-ios26 #abxCopyRec.active-toggle, .liquid-ios26 .abx-brand-option.active-toggle, .liquid-ios26 #toggleAbxTherapy.active-toggle, .liquid-ios26 #toggleFluTherapy.active-toggle, .liquid-ios26 #toggleObesityTherapy.active-toggle, .liquid-ios26 #toggleHypertensionTherapy.active-toggle, .liquid-ios26 #toggleThyroidCancerKids.active-toggle|border-color#0|część#2",
+   "klucz": "ios26-v2.css||.liquid-ios26 #abxBrandToggle.active-toggle, .liquid-ios26 .abx-brand-option.active-toggle, .liquid-ios26 #toggleAbxTherapy.active-toggle, .liquid-ios26 #toggleFluTherapy.active-toggle, .liquid-ios26 #toggleObesityTherapy.active-toggle, .liquid-ios26 #toggleHypertensionTherapy.active-toggle, .liquid-ios26 #toggleThyroidCancerKids.active-toggle|border-color#0|część#2",
    "powod": "kaskada"
   },
   {
-   "klucz": "ios26-v2.css||.liquid-ios26 #abxBrandToggle.active-toggle, .liquid-ios26 #abxCopyRec.active-toggle, .liquid-ios26 .abx-brand-option.active-toggle, .liquid-ios26 #toggleAbxTherapy.active-toggle, .liquid-ios26 #toggleFluTherapy.active-toggle, .liquid-ios26 #toggleObesityTherapy.active-toggle, .liquid-ios26 #toggleHypertensionTherapy.active-toggle, .liquid-ios26 #toggleThyroidCancerKids.active-toggle|border-color#0|część#3",
+   "klucz": "ios26-v2.css||.liquid-ios26 #abxBrandToggle.active-toggle, .liquid-ios26 .abx-brand-option.active-toggle, .liquid-ios26 #toggleAbxTherapy.active-toggle, .liquid-ios26 #toggleFluTherapy.active-toggle, .liquid-ios26 #toggleObesityTherapy.active-toggle, .liquid-ios26 #toggleHypertensionTherapy.active-toggle, .liquid-ios26 #toggleThyroidCancerKids.active-toggle|border-color#0|część#3",
    "powod": "kaskada"
   },
   {
-   "klucz": "ios26-v2.css||.liquid-ios26 #abxBrandToggle.active-toggle, .liquid-ios26 #abxCopyRec.active-toggle, .liquid-ios26 .abx-brand-option.active-toggle, .liquid-ios26 #toggleAbxTherapy.active-toggle, .liquid-ios26 #toggleFluTherapy.active-toggle, .liquid-ios26 #toggleObesityTherapy.active-toggle, .liquid-ios26 #toggleHypertensionTherapy.active-toggle, .liquid-ios26 #toggleThyroidCancerKids.active-toggle|border-color#0|część#4",
+   "klucz": "ios26-v2.css||.liquid-ios26 #abxBrandToggle.active-toggle, .liquid-ios26 .abx-brand-option.active-toggle, .liquid-ios26 #toggleAbxTherapy.active-toggle, .liquid-ios26 #toggleFluTherapy.active-toggle, .liquid-ios26 #toggleObesityTherapy.active-toggle, .liquid-ios26 #toggleHypertensionTherapy.active-toggle, .liquid-ios26 #toggleThyroidCancerKids.active-toggle|border-color#0|część#4",
    "powod": "kaskada"
   },
   {
-   "klucz": "ios26-v2.css||.liquid-ios26 #abxBrandToggle.active-toggle, .liquid-ios26 #abxCopyRec.active-toggle, .liquid-ios26 .abx-brand-option.active-toggle, .liquid-ios26 #toggleAbxTherapy.active-toggle, .liquid-ios26 #toggleFluTherapy.active-toggle, .liquid-ios26 #toggleObesityTherapy.active-toggle, .liquid-ios26 #toggleHypertensionTherapy.active-toggle, .liquid-ios26 #toggleThyroidCancerKids.active-toggle|border-color#0|część#5",
+   "klucz": "ios26-v2.css||.liquid-ios26 #abxBrandToggle.active-toggle, .liquid-ios26 .abx-brand-option.active-toggle, .liquid-ios26 #toggleAbxTherapy.active-toggle, .liquid-ios26 #toggleFluTherapy.active-toggle, .liquid-ios26 #toggleObesityTherapy.active-toggle, .liquid-ios26 #toggleHypertensionTherapy.active-toggle, .liquid-ios26 #toggleThyroidCancerKids.active-toggle|border-color#0|część#5",
    "powod": "kaskada"
   },
   {
-   "klucz": "ios26-v2.css||.liquid-ios26 #abxBrandToggle.active-toggle, .liquid-ios26 #abxCopyRec.active-toggle, .liquid-ios26 .abx-brand-option.active-toggle, .liquid-ios26 #toggleAbxTherapy.active-toggle, .liquid-ios26 #toggleFluTherapy.active-toggle, .liquid-ios26 #toggleObesityTherapy.active-toggle, .liquid-ios26 #toggleHypertensionTherapy.active-toggle, .liquid-ios26 #toggleThyroidCancerKids.active-toggle|border-color#0|część#6",
-   "powod": "kaskada"
-  },
-  {
-   "klucz": "ios26-v2.css||.liquid-ios26 #abxBrandToggle.active-toggle, .liquid-ios26 #abxCopyRec.active-toggle, .liquid-ios26 .abx-brand-option.active-toggle, .liquid-ios26 #toggleAbxTherapy.active-toggle, .liquid-ios26 #toggleFluTherapy.active-toggle, .liquid-ios26 #toggleObesityTherapy.active-toggle, .liquid-ios26 #toggleHypertensionTherapy.active-toggle, .liquid-ios26 #toggleThyroidCancerKids.active-toggle|border-color#0|część#7",
+   "klucz": "ios26-v2.css||.liquid-ios26 #abxBrandToggle.active-toggle, .liquid-ios26 .abx-brand-option.active-toggle, .liquid-ios26 #toggleAbxTherapy.active-toggle, .liquid-ios26 #toggleFluTherapy.active-toggle, .liquid-ios26 #toggleObesityTherapy.active-toggle, .liquid-ios26 #toggleHypertensionTherapy.active-toggle, .liquid-ios26 #toggleThyroidCancerKids.active-toggle|border-color#0|część#6",
    "powod": "kaskada"
   },
   {

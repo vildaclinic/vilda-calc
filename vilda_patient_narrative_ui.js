@@ -404,7 +404,8 @@
     if (przycisk) return przycisk;
     var b = w.document.createElement('button');
     b.type = 'button';
-    b.className = 'patient-report-summary-btn';
+    // Wspólny wygląd przycisków kopiujących podsumowania (vilda_chrome.css, decyzja właściciela 2026-12-02).
+    b.className = 'vilda-auth-btn vilda-copy-summary-btn';
     b.setAttribute(ATTR, '');
     b.textContent = ETYKIETA;
     przycisk = b;

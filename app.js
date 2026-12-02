@@ -73,7 +73,7 @@ ${o}`;i+=`, ${o}`}return i}function showAdvancedGrowthHistoryToast(e){/* P-DYMKI
         ${_}
       </div>
       <div class="adv-history-analysis-actions-bottom">
-        <button type="button" class="adv-copy-analysis-btn">Kopiuj dane</button>
+        <button type="button" class="adv-copy-analysis-btn vilda-auth-btn vilda-copy-summary-btn">Kopiuj dane</button>
       </div>
     </div>
   `,D=["Analiza punktu pomiarowego",x,`Wiek: ${l}`];return D.push(advHistoryBuildTextMetricLine("Waga",s,u)),D.push(advHistoryBuildTextMetricLine("Wzrost",d,f)),D.push(advHistoryBuildTextMetricLine("BMI",y,g)),D.push(z),D.push(O),D.push(`hSDS - mpSDS: ${C}`),D.push(T),H&&D.push(H),{html:$,text:D.join(`

@@ -2953,9 +2953,12 @@
       margin-top: var(--space-4px);
     }
 
-    /* „Kopiuj wyniki”: przycisk zamykający kolumnę oceny, jak „Wyczyść pakiet” zamyka kolumnę formularza. */
+    /* „Kopiuj wyniki”: przycisk zamykający kolumnę oceny, jak „Wyczyść pakiet” zamyka kolumnę formularza.
+       Wygląd daje wspólna klasa przycisków kopiujących (vilda-copy-summary-btn, vilda_chrome.css); tu tylko układ. */
     #labPackageCard button.lab-pkg-copy {
-      width: 100%;
+      width: 100% !important;
+      min-height: 46px;
+      margin: 0;
     }
 
     .lab-pkg-results-head {

@@ -192,9 +192,10 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-12px);
 }
-/* Shared finish for both data shortcuts and both form actions. This also
- * overrides the native Tanner button's explicit removal of its shadow. */
-html.vilda-home-workspace #userSection :is(#tannerToggleBtn, #vhomePerinatalButton, #clearAllDataBtn, #metabolicSummaryBtn) {
+/* Shared finish for both data shortcuts and the clear action. This also
+ * overrides the native Tanner button's explicit removal of its shadow. The
+ * summary copy action takes the app-wide copy look (vilda-copy-summary-btn). */
+html.vilda-home-workspace #userSection :is(#tannerToggleBtn, #vhomePerinatalButton, #clearAllDataBtn) {
   border: var(--border-hairline) solid #dbe7e9 !important;
   border-radius: var(--radius-10) !important;
   box-shadow: var(--shadow-button-glass) !important;
@@ -288,10 +289,6 @@ html.vilda-home-workspace #userSection :is(#tannerToggleBtn, #vhomePerinatalButt
 .vilda-home-workspace .vhome-reference[hidden],
 .vilda-home-workspace .vhome-reference-native[hidden],
 .vilda-home-workspace .vhome-reference-select[hidden] { display: none !important; }
-.vilda-home-workspace .vhome-form-actions #metabolicSummaryBtn {
-  background: var(--primary) !important;
-  color: #fff !important;
-}
 .vilda-home-workspace .vhome-form-actions button:disabled { opacity: var(--opacity-disabled-label); cursor: not-allowed; }
 .vilda-home-workspace .vhome-action-label { display: block; width: 100%; text-align: center; }
 .vilda-home-workspace .vhome-action-full { display: inline; }

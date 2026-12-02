@@ -1129,13 +1129,13 @@
             <!-- Grupa zaleceń na 90 dni -->
             <div id="rec90Group" style="display:flex; flex-direction:column; gap:.4rem;">
               <div id="startAdvice90" style="text-align:center; font-weight:600; color: var(--notice-orange);"></div>
-              <button type="button" id="copy90days" class="igf-btn btn-icon" style="background:#ffffff !important; color:#000000 !important; border:2px solid var(--secondary) !important;">Wydanie leku na 90 dni – kliknij i skopiuj</button>
+              <button type="button" id="copy90days" class="vilda-auth-btn vilda-copy-summary-btn">Wydanie leku na 90 dni – kliknij i skopiuj</button>
               <button type="button" id="tzAdd90" class="igf-btn btn-icon" style="background:#00838d !important; color:#ffffff !important; border:none !important;">Dodaj wizytę kontrolną do Terminarza</button>
             </div>
             <!-- Grupa zaleceń na 180 dni -->
             <div id="rec180Group" style="display:flex; flex-direction:column; gap:.4rem;">
               <div id="startAdvice180" style="text-align:center; font-weight:600; color: var(--notice-orange);"></div>
-              <button type="button" id="copy180days" class="igf-btn btn-icon" style="background:#ffffff !important; color:#000000 !important; border:2px solid var(--secondary) !important;">Wydanie leku na 180 dni – kliknij i skopiuj</button>
+              <button type="button" id="copy180days" class="vilda-auth-btn vilda-copy-summary-btn">Wydanie leku na 180 dni – kliknij i skopiuj</button>
               <button type="button" id="tzAdd180" class="igf-btn btn-icon" style="background:#00838d !important; color:#ffffff !important; border:none !important;">Dodaj wizytę kontrolną do Terminarza</button>
             </div>
             <!-- Grupa z ustaloną datą kontroli (własny wybór lekarza) -->
@@ -1168,9 +1168,9 @@
                 </div>
               </div>
               <div id="manualStartAdvice" style="text-align:center; font-weight:600; color: var(--notice-orange);"></div>
-              <!-- Przycisk kopiowania zaleceń z turkusową ramką. Ustawiamy biały
-                   kolor tła i czarny tekst, aby nadpisać akcent Liquid iOS26 -->
-              <button type="button" id="copyManualDays" class="igf-btn btn-icon" style="display:none; border:2px solid var(--secondary) !important; background:#ffffff !important; color:#000000 !important;">Wydanie leku – kliknij i skopiuj</button>
+              <!-- Przycisk kopiowania zaleceń: wspólny wygląd przycisków kopiujących
+                   podsumowania (vilda-copy-summary-btn, vilda_chrome.css). -->
+              <button type="button" id="copyManualDays" class="vilda-auth-btn vilda-copy-summary-btn" style="display:none;">Wydanie leku – kliknij i skopiuj</button>
               <button type="button" id="tzAddManual" class="igf-btn btn-icon" style="display:none; background:#00838d !important; color:#ffffff !important; border:none !important;">Dodaj wizytę kontrolną do Terminarza</button>
             </div>
           </div>

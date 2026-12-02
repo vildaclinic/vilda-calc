@@ -39,7 +39,7 @@ dialog.vilda-patient-documents button { width: auto; margin: 0; min-height: 44px
 .vilda-patient-documents [data-patient-documents-close] { width: 44px; height: 44px; padding: 0; flex: none; border-color: #dce6e3 !important; background: #fff !important; color: #37575b !important; font-size: 28px; line-height: 1; }
 .vilda-patient-documents-body { padding: 22px 23px; min-height: 0; flex: 1; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .vilda-patient-documents-narrative { padding-bottom: 22px; margin-bottom: 22px; border-bottom: var(--border-hairline) solid #e5eeeb; }
-.vilda-patient-documents [data-patient-documents-copy] { width: 100%; }
+.vilda-patient-documents [data-patient-documents-copy] { width: 100% !important; }
 .vilda-patient-documents p.vilda-patient-documents-note { margin: var(--space-12px) 0 0; font-size: 12px; }
 .vilda-patient-documents-choice { display: flex; align-items: flex-start; gap: 11px; padding: var(--space-14px) var(--space-12px); margin-top: var(--space-10px); border: var(--border-hairline) solid #dce6e3; border-radius: var(--radius-11); cursor: pointer; }
 .vilda-patient-documents-choice.is-selected { background: #f0f9f6; border-color: #94c5ba; }
@@ -154,11 +154,15 @@ dialog.vilda-patient-documents button.vilda-patient-documents-home-action {
   width: 100%;
   min-height: 88px;
   padding: var(--space-12px);
+  text-align: left;
+}
+/* Kafle „Kopiuj…” biorą kolory wspólnego przycisku kopiującego (vilda_chrome.css), pozostałe — kolory Dokumentów. */
+dialog.vilda-patient-documents button.vilda-patient-documents-home-action:not(.vilda-copy-summary-btn) {
   border-color: #d3e3e6 !important;
   background: #f8fbfb !important;
   color: #315763 !important;
-  text-align: left;
 }
+dialog.vilda-patient-documents button.vilda-patient-documents-home-action.vilda-copy-summary-btn { width: 100% !important; padding: var(--space-12px) !important; text-align: left; }
 .vilda-patient-documents-home-action strong,
 .vilda-patient-documents-home-action small { display: block; overflow-wrap: anywhere; }
 .vilda-patient-documents-home-action > span:first-child { min-width: 0; }
@@ -167,18 +171,21 @@ dialog.vilda-patient-documents button.vilda-patient-documents-home-action {
 .vilda-patient-documents-home-mark { flex: none; color: #587d86; }
 .vilda-patient-documents-home-mark svg { width: 18px; height: 18px; }
 dialog.vilda-patient-documents button.vilda-patient-documents-home-primary,
-dialog.vilda-patient-documents button.vilda-patient-documents-home-action:hover:not(:disabled) { background: #edf7f4 !important; border-color: #acd0ce !important; }
+dialog.vilda-patient-documents button.vilda-patient-documents-home-action:hover:not(:disabled):not(.vilda-copy-summary-btn) { background: #edf7f4 !important; border-color: #acd0ce !important; }
 .vilda-patient-documents-home-extras { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-16px); margin-top: var(--space-20px); padding-top: var(--space-20px); border-top: var(--border-hairline) solid #d9e5e8; }
 dialog.vilda-patient-documents .vilda-patient-documents-home-extras button.vilda-patient-documents-home-action {
   justify-content: center;
   min-height: 80px;
   padding: var(--space-14px);
+  text-align: center;
+}
+dialog.vilda-patient-documents .vilda-patient-documents-home-extras button.vilda-patient-documents-home-action:not(.vilda-copy-summary-btn) {
   border-color: #cddfe3 !important;
   background: #fff !important;
   color: #087e85 !important;
-  text-align: center;
 }
-dialog.vilda-patient-documents .vilda-patient-documents-home-extras button.vilda-patient-documents-home-action:hover { background: #edf7f4 !important; border-color: #acd0ce !important; }
+dialog.vilda-patient-documents .vilda-patient-documents-home-extras button.vilda-patient-documents-home-action.vilda-copy-summary-btn { padding: var(--space-14px) !important; text-align: center; }
+dialog.vilda-patient-documents .vilda-patient-documents-home-extras button.vilda-patient-documents-home-action:hover:not(.vilda-copy-summary-btn) { background: #edf7f4 !important; border-color: #acd0ce !important; }
 .vilda-patient-documents-home-extras .vilda-patient-documents-home-action strong { font-size: 16px; }
 .vilda-patient-documents-home-extras .vilda-patient-documents-home-mark { display: none; }
 .vilda-patient-documents-home-anon { display: flex; align-items: center; gap: var(--space-8px); margin: var(--space-16px) 0 0; color: #587377; font-size: 14px; line-height: 1.4; cursor: pointer; }

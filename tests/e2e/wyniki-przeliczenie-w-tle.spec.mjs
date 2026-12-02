@@ -16,13 +16,15 @@ import { expect, test } from '../support/test-czas.mjs';
 // Po poprawce przeliczenie bez zmiany danych niczego nie rusza; zmiana danych animuje jak dotąd. Dane FIKCYJNE.
 //
 // Odczyty nie zależą od liczby klatek: obserwator mutacji czyta nowy #bmiResult w tym samym zadaniu co przebudowa,
-// obserwator stylu łapie każde display:none na #results, a tożsamość animacji obrysu i faza pulsowań pochodzą z Web
+// obserwator stylu łapie każde display:none na #results, a faza pulsowań pochodzi z Web
 // Animations API.
 test.use({ serviceWorkers: 'block' });
 
 const HASLO = 'E2e#WynikiSpokoj!26';
-// Animacje, które przeliczenie bez zmiany danych restartowało (wjazdy, błysk tła, obrys przycisku podsumowania).
-const WJAZDY = ['fadeSlideUp', 'ios-enter', 'pulseBG', 'rotateSummaryBorder'];
+// Animacje, które przeliczenie bez zmiany danych restartowało (wjazdy, błysk tła). Obracający się obrys
+// „Podsumowania wyników” (rotateSummaryBorder) zniknął 2026-12-02: przycisk ma wspólny, nieruchomy wygląd
+// przycisków kopiujących podsumowania — test pilnuje odtąd, że przycisk nie ma żadnej animacji.
+const WJAZDY = ['fadeSlideUp', 'ios-enter', 'pulseBG'];
 const PULSY = ['pulseRed', 'pulseOrange'];
 
 async function ramka(page, tytul) {
@@ -106,7 +108,7 @@ async function odtworzWczytanyPomiar(start) {
 const wlaczRejestrator = async (fr) => {
   await expect.poll(() => fr.evaluate(async (pulsy) => {
   if (window.__rej) { window.__rej.mo.forEach((m) => m.disconnect()); document.removeEventListener('animationstart', window.__rej.naStart, true); }
-  const R = { mo: [], starty: [], schowania: 0, wstawienia: [], liczby: [], polozenie: null, obrys: null, naStart: null, pulsy: [], pulsyTeraz: null };
+  const R = { mo: [], starty: [], schowania: 0, wstawienia: [], liczby: [], polozenie: null, naStart: null, pulsy: [], pulsyTeraz: null };
   const identyfikatoryPulsow = new WeakMap();
   let nastepnyPuls = 0;
   const skonczonaLiczba = (n) => Number.isFinite(n) ? n : null;
@@ -158,8 +160,6 @@ const wlaczRejestrator = async (fr) => {
   const wyniki = document.getElementById('results');
   const gora = (id) => { const e = document.getElementById(id); return e ? Math.round(e.getBoundingClientRect().top + window.scrollY) : null; };
   R.polozenie = { przyciski: gora('metabolicSummarySection'), karta: gora('bmiCard') };
-  const obrys = document.getAnimations().find((a) => a.animationName === 'rotateSummaryBorder');
-  R.obrys = obrys || null;
   R.naStart = (e) => {
     const el = e.target;
     R.starty.push({ nazwa: e.animationName, el: (el.id ? '#' + el.id : el.tagName.toLowerCase()) + String(el.className ? '.' + String(el.className).trim().split(/\s+/)[0] : '') });
@@ -209,7 +209,6 @@ const wlaczRejestrator = async (fr) => {
 const odczytajRejestrator = (fr) => fr.evaluate(async () => {
   const R = window.__rej;
   const gora = (id) => { const e = document.getElementById(id); return e ? Math.round(e.getBoundingClientRect().top + window.scrollY) : null; };
-  const obrysTeraz = document.getAnimations().find((a) => a.animationName === 'rotateSummaryBorder') || null;
   // Pulsowanie odtworzone w trakcie pomiaru (nowa animacja w miejscu starej) ma kontynuować fazę poprzednika.
   const stare = new Set(R.pulsy.map((p) => p.a));
   const odtworzone = (await R.pulsyTeraz()).filter((p) => !stare.has(p.a)).map((p) => {
@@ -225,8 +224,7 @@ const odczytajRejestrator = (fr) => fr.evaluate(async () => {
     liczby: [...new Set(R.liczby)],
     przed: R.polozenie,
     po: { przyciski: gora('metabolicSummarySection'), karta: gora('bmiCard') },
-    obrysJestTenSam: Boolean(R.obrys) && R.obrys === obrysTeraz,
-    obrysBiegnie: Boolean(obrysTeraz) && obrysTeraz.playState === 'running',
+    animacjePrzycisku: document.getElementById('metabolicSummaryBtn').getAnimations().map((a) => a.animationName || a.constructor.name),
     odtworzone,
   };
 });
@@ -237,9 +235,8 @@ function sprawdzSpokoj(stan, liczbaBmi) {
     expect(w.wjazd, 'kafelek BMI z niezmienioną treścią nie dostaje animate-in').toBe(false);
     if (w.podlaczony) expect(w, 'kafelek BMI z niezmienioną treścią nie wjeżdża ponownie').toEqual({ podlaczony: true, op: '1', wjazd: false, trwajace: [] });
   }
-  expect(stan.starty.filter((s) => WJAZDY.includes(s.nazwa)), 'żadna animacja wjazdu, błysku ani obrysu nie rusza od nowa').toEqual([]);
-  expect(stan.obrysBiegnie, 'obracający się obrys „Podsumowania wyników” biegnie').toBe(true);
-  expect(stan.obrysJestTenSam, 'obrys „Podsumowania wyników” to wciąż ta sama animacja (nie wrócił do 0°)').toBe(true);
+  expect(stan.starty.filter((s) => WJAZDY.includes(s.nazwa)), 'żadna animacja wjazdu ani błysku nie rusza od nowa').toEqual([]);
+  expect(stan.animacjePrzycisku, '„Podsumowanie wyników” stoi w miejscu — bez obracającego się obrysu i bez żadnej animacji').toEqual([]);
   expect(stan.po, 'przyciski podsumowania i karta „Centyle i BMI” stoją w miejscu').toEqual(stan.przed);
   for (const p of stan.odtworzone) {
     expect(p.roznica, `${p.klucz}: odtworzone pulsowanie ma poprzednika w tym samym miejscu`).not.toBeNull();
