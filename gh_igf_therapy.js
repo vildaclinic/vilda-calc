@@ -203,7 +203,13 @@
   }
   function daneDawekGotowe(){
     return ngenlaDawkaZalecana('Ngenla 24 mg') != null && ngenlaDawkaZalecana('Ngenla 60 mg') != null
-      && igfDawkaPoczatkowaDobowa() != null;
+      && igfDawkaPoczatkowaDobowa() != null && zalecenia() != null;
+  }
+  // P-GH-DO-KARTY etap 2 krok 3 (teksty): zdania zaleceń i notatek składa VildaGhZalecenia (sekcja w
+  // vilda_gh_dawka_dane.js); karta liczy i formatuje liczby, moduł tylko składa tekst — 1:1 jak dawniej.
+  function zalecenia(){
+    const z = window.VildaGhZalecenia;
+    return z && typeof z.somatotropina === 'function' ? z : null;
   }
 
   /**
@@ -986,15 +992,8 @@
     const months = Math.round(days / 30);
     const monthsStr = formatMonthsPL(months);
     const dateStr = formatDatePl(ctrlDate);
-    const lines = [];
-    lines.push(`Increlex (mekasermina) - 2 × ${fmt(perDose,1)} mg na dobę w iniekcjach podskórnych (${units} j. strzykawki insulinowej U-100 na podanie; 1 j. = 0,1 mg).`);
-    lines.push(`Aktualna dawka to ${mgKgDayStr} mg/kg/d (${mgKgDoseStr} mg/kg na podanie).`);
-    lines.push(`Podawać krótko przed lub po posiłku/przekąsce; przy każdej iniekcji zmieniać miejsce wkłucia.`);
-    lines.push(`Objawy niedocukrzenia (hipoglikemii) u dziecka: bladość, zlewne poty, drżenie, osłabienie, uczucie głodu, rozdrażnienie lub senność, kołatanie serca, ból lub zawroty głowy; w cięższych przypadkach splątanie, drgawki, utrata przytomności.`);
-    lines.push(`W razie niedocukrzenia, gdy dziecko jest przytomne, proszę niezwłocznie podać mu cukier (np. sok, glukozę). Dziecko powinno zawsze mieć przy sobie coś słodkiego (np. w szkole). W przypadku ciężkiego niedocukrzenia (utrata przytomności, drgawki) należy podać glukagon i wezwać pomoc.`);
-    lines.push(`Wydano lek na ${days} dni (${_igfVialsPL(vials)} Increlex 40 mg / 4 ml).`);
-    lines.push(`Kontrola za ${monthsStr} w dniu ${dateStr}`);
-    return lines.map((l, idx) => `${idx+1}. ${l}`).join('\n');
+    return zalecenia().increlex({ naPodanie: fmt(perDose,1), jednostki: units, mgKgDobe: mgKgDayStr, mgKgPodanie: mgKgDoseStr,
+      dni: days, fiolki: _igfVialsPL(vials), miesiace: monthsStr, data: dateStr });
   }
 
   function buildGhRecommendation(days){
@@ -1059,14 +1058,8 @@
     // Każda linia opisuje odpowiednio sposób podania, aktualną dawkę, liczbę wydanych ampułek
     // oraz termin kontroli.  Na końcu dodajemy numerację, aby spełnić wymaganie
     // enumeracji punktów (1., 2., 3., …) dla każdego preparatu.
-    const lines = [];
-    lines.push(`${brand} - ${perDayStr} mg na dobę w codziennych wstrzyknięciach podskórnych.`);
-    lines.push(`Aktualna dawka hormonu wzrostu to ${mgKgDayStr} mg/kg/d (${mgKgWeekStr} mg/kg/tydz)`);
-    lines.push(`Wydano lek na ${days} dni (${formatAmpoulesPL(units)} preparatu ${brand} a ${mgPart})`);
-    lines.push(`Kontrola za ${monthsStr} w dniu ${dateStr}`);
-    // Dodaj numerację punktów 1., 2., 3., 4.
-    const numberedLines = lines.map((l, idx) => `${idx+1}. ${l}`);
-    return numberedLines.join('\n');
+    return zalecenia().somatotropina({ marka: brand, dawkaNaDobe: perDayStr, mgKgDobe: mgKgDayStr, mgKgTydzien: mgKgWeekStr,
+      dni: days, ampulki: formatAmpoulesPL(units), mgPreparatu: mgPart, miesiace: monthsStr, data: dateStr });
   }
 
   /**
@@ -1107,28 +1100,14 @@
     const months = Math.round(days / 30);
     const monthsStr = formatMonthsPL(months);
     const controlDateStr = formatDatePl(cDate);
-    // Buduj numerowane linie zaleceń
-    const lines = [];
-    // 1. Dawka tygodniowa i sposób podania.  Preparat podawany jest podskórnie
-    // w wybraną przez Ciebie porę, zawsze tego samego dnia każdego tygodnia.
-    lines.push(`${brand} - ${perWeekStr} mg raz na tydzień. Preparat podaje się podskórnie, tego samego dnia każdego tygodnia, o dowolnej porze dnia.`);
+    // Linie zaleceń składa VildaGhZalecenia.ngenla (1. dawka i sposób podania, linia o podziale dawki z modułu
+    // dawki, 2. dawka mg/kg/tydzień tylko po zmianie, 3. wstrzykiwacze, 4. kontrola z 4. dobą, 5. pominięta dawka,
+    // 6. zmiana dnia podawania).
+    const liniePodzialu = [];
     // P-GH-INIEKCJE-ZALECENIA: dawka większa niż limit jednego wstrzyknięcia — linia o podziale dawki.
-    pushDoseSplitLine(lines, calc.drug, calc.perWeekMg);
-    // 2. Aktualna dawka mg/kg/tydzień (tylko jeśli zmieniona)
-    if (userChanged) {
-      lines.push(`Aktualna dawka hormonu wzrostu to ${mgKgWeekStr} mg/kg/tydzień,`);
-    }
-    // 3. Zapotrzebowanie – wstrzykiwacze
-    lines.push(`Wydano lek na ${days} dni (wydano ${formatPensPL(units)} preparatu ${brand} ${mgPart})`);
-    // 4. Termin kontroli z uwzględnieniem czwartej doby po podaniu
-    lines.push(`Kontrola za ${monthsStr} w dniu ${controlDateStr}`);
-    // 5. Pominięta dawka – przystępny opis
-    lines.push(`Pominięta dawka: przyjmuj lek zawsze tego samego dnia tygodnia. Jeśli zapomnisz o dawce, podaj ją jak najszybciej w ciągu 3\u00a0dni, a potem wróć do swojego cotygodniowego schematu. Jeśli minęły ponad\u00a03\u00a0dni, pominiętej dawki nie podawaj i zaczekaj na wcześniej ustalony dzień.`);
-    // 6. Zmiana dnia podawania – przystępny opis
-    lines.push(`Zmiana dnia dawkowania: w razie potrzeby możesz zmienić dzień podawania, ale zadbaj, aby między dwiema kolejnymi dawkami było przynajmniej 3\u00a0dni przerwy. Po wybraniu nowego dnia kontynuuj podawanie raz w tygodniu.`);
-    // Dodaj numerację do linii
-    const numbered = lines.map((l, idx) => `${idx+1}. ${l}`);
-    return numbered.join('\n');
+    pushDoseSplitLine(liniePodzialu, calc.drug, calc.perWeekMg);
+    return zalecenia().ngenla({ marka: brand, dawkaNaTydzien: perWeekStr, liniePodzialu, mgKgTydzien: userChanged ? mgKgWeekStr : null,
+      dni: days, wstrzykiwacze: formatPensPL(units), mgPreparatu: mgPart, miesiace: monthsStr, data: controlDateStr });
   }
 
   /**
@@ -1175,19 +1154,11 @@
     const months = Math.round(days / 30);
     const monthsStr = formatMonthsPL(months);
     const ctrlDateStr = formatDatePl(manualControlDate);
-    const lines = [];
-    lines.push(`${brand} - ${perWeekStr} mg raz na tydzień. Preparat podaje się podskórnie, tego samego dnia każdego tygodnia, o dowolnej porze dnia.`);
+    const liniePodzialu = [];
     // P-GH-INIEKCJE-ZALECENIA: dawka większa niż limit jednego wstrzyknięcia — linia o podziale dawki.
-    pushDoseSplitLine(lines, calc.drug, calc.perWeekMg);
-    if (userChanged) {
-      lines.push(`Aktualna dawka hormonu wzrostu to ${mgKgWeekStr} mg/kg/tydzień,`);
-    }
-    lines.push(`Wydano lek na ${days} dni (wydano ${formatPensPL(units)} preparatu ${brand} ${mgPart})`);
-    lines.push(`Kontrola za ${monthsStr} w dniu ${ctrlDateStr}`);
-    lines.push(`Pominięta dawka: przyjmuj lek zawsze tego samego dnia tygodnia. Jeśli zapomnisz o dawce, podaj ją jak najszybciej w ciągu 3\u00a0dni, a potem wróć do swojego cotygodniowego schematu. Jeśli minęły ponad\u00a03\u00a0dni, pominiętej dawki nie podawaj i zaczekaj na wcześniej ustalony dzień.`);
-    lines.push(`Zmiana dnia dawkowania: w razie potrzeby możesz zmienić dzień podawania, ale zadbaj, aby między dwiema kolejnymi dawkami było przynajmniej 3\u00a0dni przerwy. Po wybraniu nowego dnia kontynuuj podawanie raz w tygodniu.`);
-    const numbered = lines.map((l, idx) => `${idx+1}. ${l}`);
-    return numbered.join('\n');
+    pushDoseSplitLine(liniePodzialu, calc.drug, calc.perWeekMg);
+    return zalecenia().ngenla({ marka: brand, dawkaNaTydzien: perWeekStr, liniePodzialu, mgKgTydzien: userChanged ? mgKgWeekStr : null,
+      dni: days, wstrzykiwacze: formatPensPL(units), mgPreparatu: mgPart, miesiace: monthsStr, data: ctrlDateStr });
   }
 
   /**
@@ -1247,13 +1218,8 @@
     // Każda linia opisuje kolejno dawkę dzienną, aktualną dawkę w przeliczeniu na masę,
     // liczbę wydanych ampułek i termin kontroli.  Dodaj numerację punktów, aby
     // zalecenia były czytelne i zgodne z wymaganiami użytkownika.
-    const lines = [];
-    lines.push(`${brand} - ${perDayStr} mg na dobę w codziennych wstrzyknięciach podskórnych.`);
-    lines.push(`Aktualna dawka hormonu wzrostu to ${mgKgDayStr} mg/kg/d (${mgKgWeekStr} mg/kg/tydz)`);
-    lines.push(`Wydano lek na ${days} dni (${formatAmpoulesPL(units)} preparatu ${brand} a ${mgPart})`);
-    lines.push(`Kontrola za ${monthsStr} w dniu ${ctrlDateStr}`);
-    const numberedLines = lines.map((l, idx) => `${idx+1}. ${l}`);
-    return numberedLines.join('\n');
+    return zalecenia().somatotropina({ marka: brand, dawkaNaDobe: perDayStr, mgKgDobe: mgKgDayStr, mgKgTydzien: mgKgWeekStr,
+      dni: days, ampulki: formatAmpoulesPL(units), mgPreparatu: mgPart, miesiace: monthsStr, data: ctrlDateStr });
   }
 
   /**
@@ -1926,7 +1892,8 @@
       labelEl.textContent = 'Dawka (mg/kg/dobę)';
       doseInp.placeholder = String(defaultDailyMgPerKg);
       doseInp.value = String(defaultDailyMgPerKg);
-      noteHtml = `IGF‑1 (mekasermina): dawka początkowa <strong>0,04&nbsp;mg/kg</strong> na podanie, <strong>2× na dobę</strong>; zwiększanie co 0,04&nbsp;mg/kg do <strong>0,12&nbsp;mg/kg</strong> na podanie — nie więcej (ChPL Increlex, pkt 4.2).`;
+      const inc = daneDawkiPreparatu('Increlex 40 mg');
+      noteHtml = zalecenia().notatkaIncrelex(fmt(inc.startMgKgNaPodanie,2), fmt(inc.maksMgKgNaPodanie,2));
     } else if (/^Ngenla/.test(drug)) {
       // Somatrogon (Ngenla) – zalecana dawka 0,66 mg/kg/tydz; ustawiamy tygodniową wartość w polu
       defaultWeeklyMgPerKg = ngenlaDawkaZalecana(drug);
@@ -1934,7 +1901,7 @@
       labelEl.textContent = 'Dawka na kg (mg/kg/tydzień)';
       doseInp.placeholder = String(defaultWeeklyMgPerKg);
       doseInp.value = String(defaultWeeklyMgPerKg);
-      noteHtml = `Somatrogon (Ngenla): zalecana dawka <strong>0,66&nbsp;mg/kg/tydz</strong>.`;
+      noteHtml = zalecenia().notatkaNgenla(fmt(defaultWeeklyMgPerKg,2));
     } else {
       // Somatotropina (GH) – dawki w mg/kg/dobę zgodnie z programem
       defaultDailyMgPerKg = PROGRAMS[prog].defaultDaily;
