@@ -13,8 +13,7 @@
     default-src 'self';
     script-src  'self' 'unsafe-inline'
                 https://cdnjs.cloudflare.com
-                https://cdn.jsdelivr.net
-                https://cdn.sheetjs.com;
+                https://cdn.jsdelivr.net;
     style-src   'self' 'unsafe-inline' https://fonts.googleapis.com;
     font-src    'self' https://fonts.gstatic.com data:;
     img-src     'self' data: blob: https:;
@@ -206,8 +205,8 @@
 
 <!-- 2. BIBLIOTEKI -->
 <!-- BEZPIECZEŃSTWO 2026-06-14: SheetJS 0.19.3 → 0.20.3 (CVE-2024-22363 ReDoS fix ≥0.20.2).
-     SRI tymczasowo zdjęte (brak możliwości policzenia hasha 0.20.3 tutaj); ochrona: HTTPS + CSP (script-src cdn.sheetjs.com). -->
-<script defer src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" crossorigin="anonymous"></script>
+     Lokalna kopia wydania z weryfikacja integralnosci SRI. -->
+<script defer src="xlsx.full.min.js?v=1" integrity="sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT" crossorigin="anonymous"></script>
 <!-- PERF: jsPDF + html2canvas NIE są już ładowane synchronicznie (blokowały render).
      Ładowane leniwie z CDN dopiero przy eksporcie PDF — patrz VildaDeps.ensurePdfLibraries()
      w vilda_deps.js (jspdf@2.5.1 + html2canvas@1.4.1, te same URL-e i SRI co dawniej). -->
@@ -1855,7 +1854,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <script src="ds_lms.js?v=4" defer></script>
 <script defer src="vilda_ds_source.js?v=7"></script>
 <script defer src="vilda_growth_reference_data.js?v=1"></script>
-<script defer src="vilda_professional_module.js?v=14"></script>
+<script defer src="vilda_professional_module.js?v=15"></script>
 <script defer src="vilda_persist_runtime.js?v=32"></script>
 <script defer src="vilda_schowek.js?v=5"></script>
 <script defer src="vilda_raport_naglowek.js?v=10"></script>

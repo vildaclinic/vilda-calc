@@ -11,8 +11,7 @@
     default-src 'self';
     script-src  'self' 'unsafe-inline'
                 https://cdnjs.cloudflare.com
-                https://cdn.jsdelivr.net
-                https://cdn.sheetjs.com;
+                https://cdn.jsdelivr.net;
     style-src   'self' 'unsafe-inline' https://fonts.googleapis.com;
     font-src    'self' https://fonts.gstatic.com data:;
     img-src     'self' data: blob: https:;
@@ -3043,9 +3042,9 @@
      Była potrzebna wyłącznie do wsadowego importu/eksportu Z-score (rzadka akcja),
      a blokowała start strony przy każdej wizycie. Teraz ładowana leniwie z CDN
      dopiero przy pierwszym uruchomieniu tej akcji — patrz vildaEnsureXlsxLibrary()
-     w vilda_professional_module.js (cdn.sheetjs.com xlsx-0.20.3; aktualizacja 2026-06-14 z 0.18.5 — CVE). -->
+     w vilda_professional_module.js (lokalna kopia SheetJS 0.20.3 z SRI; aktualizacja 2026-06-14 z 0.18.5 — CVE). -->
 <script defer src="vilda_growth_reference_data.js?v=1"></script>
-<script defer src="vilda_professional_module.js?v=14"></script>
+<script defer src="vilda_professional_module.js?v=15"></script>
 <script defer src="vilda_persist_runtime.js?v=32"></script>
 <script defer src="vilda_schowek.js?v=5"></script>
 <script defer src="vilda_raport_naglowek.js?v=10"></script>
