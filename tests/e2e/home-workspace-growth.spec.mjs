@@ -3,6 +3,7 @@ import { openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { expect, test } from '@playwright/test';
 import { createFictionalAccount, fictionalPatient, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { orientacja, pdfZKafla } from '../support/siatka-poziomo.mjs';
+import { openPatientDocuments } from '../support/patient-documents-ui.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 test.setTimeout(240_000);
@@ -1116,4 +1117,87 @@ test('home growth regression: clinical changes and native restore, choice or acc
       if (boundary === 'account-session-loss') expect(result.unlocked).toBe(false);
     });
   }
+});
+
+test('home growth: Epikryza and report anonymisation reuse the native report actors', async ({ page }) => {
+  const { frame } = await setup(page, { shell: true });
+  await frame.evaluate(() => { vildaPersistFlushNow({ force: true }); VildaDataImportExport.saveMainSessionNow(); });
+  const before = await snapshot(frame), dialog = await show(frame);
+  const documents = dialog.getByRole('region', { name: 'Siatki i raport', exact: true });
+  await expect(documents.locator('[data-growth-document]')).toHaveText(['Generuj siatki', 'Raport wzrastania', 'Epikryza']);
+  const epicrisis = documents.locator('[data-growth-document="epicrisis"]');
+  const anon = documents.getByLabel('Anonimizuj raport wzrastania — tylko inicjały (np. „N.F.”)', { exact: true });
+  await expect(epicrisis).toBeEnabled();
+  await expect(anon).not.toBeChecked();
+  // The preference is the native device setting shared with the hidden report control.
+  await anon.check();
+  await expect(frame.locator('#advReportAnon')).toBeChecked();
+  expect(await frame.evaluate(() => localStorage.getItem('vilda-adv-report-anon-v1'))).toBe('1');
+  expect(await frame.evaluate(() => VildaAdvancedGrowth.advGrowthResolveReportPatientName())).toBe('F.A.');
+  await expect(documents.locator('[data-growth-document="report"]')).toBeEnabled();
+  // A device preference: patient data, main session and activity stay unchanged.
+  await frame.evaluate(() => { vildaPersistFlushNow({ force: true }); VildaDataImportExport.saveMainSessionNow(); });
+  expect(await snapshot(frame)).toEqual(before);
+  // An unapplied draft blocks the generator exactly like the report.
+  const mother = field(dialog, 'advMotherHeight'), original = await mother.inputValue();
+  await mother.fill('171');
+  await expect(epicrisis).toBeDisabled();
+  expect(await frame.evaluate(() => VildaHomeGrowth.canOpenEpicrisis())).toBe(false);
+  await mother.fill(original);
+  await expect(epicrisis).toBeEnabled();
+  await epicrisis.click();
+  await expect(dialog).toBeHidden();
+  const overlay = frame.getByRole('dialog', { name: 'Generator epikryzy', exact: true });
+  await expect(overlay).toBeVisible();
+  await overlay.getByRole('button', { name: 'Zamknij', exact: true }).click();
+  await expect(overlay).toBeHidden();
+  await frame.evaluate(() => { vildaPersistFlushNow({ force: true }); VildaDataImportExport.saveMainSessionNow(); });
+  expect(await snapshot(frame)).toEqual(before);
+  const reopened = await show(frame);
+  const anonAgain = reopened.getByLabel('Anonimizuj raport wzrastania — tylko inicjały (np. „N.F.”)', { exact: true });
+  await expect(anonAgain).toBeChecked();
+  await anonAgain.uncheck();
+  await expect(frame.locator('#advReportAnon')).not.toBeChecked();
+  expect(await frame.evaluate(() => localStorage.getItem('vilda-adv-report-anon-v1'))).toBeNull();
+});
+
+test('home documents: Epikryza and report anonymisation sit beside the native growth report', async ({ page }) => {
+  const { frame } = await setup(page, { shell: true });
+  await frame.evaluate(() => { vildaPersistFlushNow({ force: true }); VildaDataImportExport.saveMainSessionNow(); });
+  const before = await snapshot(frame), docs = await openPatientDocuments(page);
+  await expect(docs).toHaveAttribute('data-patient-documents-home', '');
+  await expect(docs.locator('.vilda-patient-documents-home-extras > button strong'))
+    .toHaveText(['Raporty PDF i pakiet', 'Kopiuj opis pacjenta', 'Epikryza']);
+  const label = 'Anonimizuj raport wzrastania — tylko inicjały (np. „N.F.”)';
+  const centerAnon = docs.locator('.vilda-patient-documents-home-center').getByLabel(label, { exact: true });
+  await expect(centerAnon).toBeVisible();
+  await expect(centerAnon).not.toBeChecked();
+  await centerAnon.check();
+  await expect(frame.locator('#advReportAnon')).toBeChecked();
+  expect(await frame.evaluate(() => localStorage.getItem('vilda-adv-report-anon-v1'))).toBe('1');
+  // The PDF package generates the same growth report and shows the same preference.
+  await docs.locator('[data-patient-documents-package]').click();
+  const packageAnon = docs.locator('.vilda-patient-documents-pdf').getByLabel(label, { exact: true });
+  await expect(packageAnon).toBeChecked();
+  await packageAnon.uncheck();
+  await expect(frame.locator('#advReportAnon')).not.toBeChecked();
+  expect(await frame.evaluate(() => localStorage.getItem('vilda-adv-report-anon-v1'))).toBeNull();
+  await docs.locator('[data-patient-documents-package-back]').click();
+  await expect(centerAnon).not.toBeChecked();
+  await centerAnon.check();
+  expect(await frame.evaluate(() => VildaAdvancedGrowth.advGrowthResolveReportPatientName())).toBe('F.A.');
+  await frame.evaluate(() => { vildaPersistFlushNow({ force: true }); VildaDataImportExport.saveMainSessionNow(); });
+  expect(await snapshot(frame)).toEqual(before);
+  // Epikryza closes the top-layer documents dialog before the native generator opens.
+  await docs.locator('[data-patient-documents-epicrisis]').click();
+  await expect(docs).toBeHidden();
+  const overlay = frame.getByRole('dialog', { name: 'Generator epikryzy', exact: true });
+  await expect(overlay).toBeVisible();
+  await overlay.getByRole('button', { name: 'Zamknij', exact: true }).click();
+  await expect(overlay).toBeHidden();
+  // The entry follows the native report actions: hidden there, unavailable here.
+  await frame.evaluate(() => VildaAdvancedGrowth.updateAdvancedGrowthReportButtonVisibility(true));
+  expect(await frame.evaluate(() => VildaHomeGrowth.canOpenEpicrisis())).toBe(false);
+  expect(await frame.evaluate(() => VildaHomeGrowth.openEpicrisis())).toBe(false);
+  await expect(overlay).toBeHidden();
 });
