@@ -1,5 +1,17 @@
 # Vilda QR Transfer — Dokumentacja techniczna
 
+## Aktualny przepływ QR v3
+
+Oba urządzenia muszą obsługiwać QR v3. Urządzenie odbierające wyświetla kod na ekranie. Na odblokowanym urządzeniu można go zeskanować kamerą, odczytać ze zdjęcia lub wkleić po wybraniu „Kopiuj kod”. Użytkownik potwierdza przekazanie hasłem do swojego konta.
+
+Kod zawiera identyfikator transferu, termin ważności, klucz publiczny odbiorcy i losowy jednorazowy sekret. Sekret przechodzi między urządzeniami wraz z pełnym kodem. Worker otrzymuje identyfikator, publiczne klucze i zaszyfrowany pakiet. Klienci wiążą szyfrowanie z obiema rolami i kluczami, identyfikatorem, terminem ważności oraz etykietą konta. Prywatny klucz odbiorcy pozostaje w pamięci zakładki. Po odświeżeniu trzeba wygenerować nowy kod.
+
+Najpierw należy wdrożyć w Workerze obsługę `POST /v3/transfer` oraz `GET` i `PUT /v3/transfer/:token`. Następnie można opublikować klienta. Ważność kodu wynosi dwie minuty od jego utworzenia. Przy starej aplikacji na jednym z urządzeń należy ją zaktualizować lub skorzystać z pełnego kodu synchronizacji.
+
+## Archiwalna dokumentacja protokołu v1
+
+Poniższy opis dotyczy starszej aplikacji i jej tras `/v1/transfer`.
+
 ## Cel funkcji
 
 QR Transfer umożliwia zalogowanie się na nowym urządzeniu (np. komputerze) przez zatwierdzenie

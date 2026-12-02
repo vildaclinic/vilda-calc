@@ -1,3 +1,4 @@
+import { applySyncImportSource } from '../../tools/sync-import-source-delta.mjs';
 import { applyBackupVisitFingerprintDelta } from '../../tools/backup-visit-fingerprint-vault-delta.mjs';
 import { applyGroupedRecentVisitSourcesDelta } from '../../tools/grouped-recent-visit-sources-vault-delta.mjs';
 import { applyPendingPatientCardDelta } from '../../tools/pending-patient-card-vault-delta.mjs';
@@ -325,7 +326,7 @@ describe('Klirens — conditional update of one existing canonical note', () => 
     const directory = applyDirectoryVisitHistoryDelta(applyVisitHeaderNameDelta(hydrated));
     const indexed = applyPersistentRecentVisitIndexDelta(applyPatientDirectoryChangeDelta(applyRecentVisitDateIndexDelta(directory)));
     const card = applyPendingPatientCardDelta(applyBatchedRecentVisitReaderDelta(indexed));
-    expect(applyBackupVisitFingerprintDelta(applyGroupedRecentVisitSourcesDelta(card))).toBe(deployed);
+    expect(applySyncImportSource('vilda_vault.js', applyBackupVisitFingerprintDelta(applyGroupedRecentVisitSourcesDelta(card)))).toBe(deployed);
     expect(() => patchVaultExistingNote('unrelated artifact')).toThrow(/Expected one vault anchor/);
   });
 });

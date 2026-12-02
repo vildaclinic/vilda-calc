@@ -444,7 +444,7 @@ describe('strażniki źródła', () => {
     expect(scalPacjenta.match(/if \(Bkz_pomin\(ctx, F\.patientId, S\)\) continue;/g)).toHaveLength(2);
     expect(src).toContain('const Bsl_w=await Bsl_scalPacjenta(F,j,H,R,Bkz_S,i,e);');
     expect(src).toContain('trashedSnapshotCount:Bkz_n,prunedSnapshotCount:Bkz_S.przyciete||0');
-    expect(src).toContain('snapshotTombstones:await Bkz_eksport()');
+    expect(src).toContain('const snapshotTombstones=await Bkz_eksport(account);account();');
   });
 });
 

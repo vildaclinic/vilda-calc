@@ -19,6 +19,9 @@ const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url))
 // trajektoria bierze kursy otyłości (kursyOtylosci). Bez niego moduł trajektorii nie pada, tylko cicho
 // wraca do reguły sprzed raty 4 (Zakończenie + przerwa ≥ 3 mies.), więc testy kursów sprawdzałyby starą regułę.
 const ZALEZNOSCI = {
+  'vilda_sync.js': ['vilda_init.js'],
+  'vilda_vault.js': ['vilda_init.js'],
+  'vilda_realtime.js': ['vilda_init.js'],
   // Patient database UI is a declared dependency of every auth entry point.
   'vilda_auth_ui.js': ['vilda_patients_list.js'],
   // The calculator and main patient history now share the same pure dictionary

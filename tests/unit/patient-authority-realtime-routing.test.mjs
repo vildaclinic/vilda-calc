@@ -21,7 +21,7 @@ function device({ selection = LEGACY, missingSelector = false } = {}) {
   const vault = { isUnlocked: () => true, getSyncMaterial: vi.fn(async () => MATERIAL), onUnlock: vi.fn(), onLock: vi.fn() };
   if (!missingSelector) vault.selectPatientClinicalRoute = vi.fn(() => route);
   const integration = { isSyncEnabled: () => true, pullNow: vi.fn(), applyDelta: vi.fn() };
-  const win = { VildaVault: vault, VildaSyncIntegration: integration, WebSocket: Socket,
+  const win = { VILDA_SYNC_WORKER_URL: 'https://vilda-sync.maciej-4b9.workers.dev', VildaVault: vault, VildaSyncIntegration: integration, WebSocket: Socket,
     navigator: { onLine: true }, setTimeout, clearTimeout, setInterval, clearInterval,
     addEventListener: (name, callback) => listeners.set(name, callback),
     document: { hidden: false, addEventListener: (name, callback) => documentListeners.set(name, callback) } };
@@ -112,6 +112,17 @@ describe('patient authority routing in the real WebSocket client', () => {
     expect(d.integration.applyDelta).toHaveBeenCalledExactlyOnceWith(payload, { type: 'delta', payload });
     socket.onmessage({ data: JSON.stringify({ type: 'changed' }) });
     expect(d.integration.pullNow).toHaveBeenCalledTimes(2);
+    d.realtime.disconnect();
+  });
+
+  it('accepts a fictional journal event and closes before applying an over-budget UTF-8 frame', async () => {
+    const d = device(), socket = await open(d);
+    const frame = value => JSON.stringify({ type: 'delta', payload: { data: value } });
+    socket.onmessage({ data: frame('a'.repeat(250 * 1024)) });
+    expect(d.integration.applyDelta).toHaveBeenCalledTimes(1);
+    socket.onmessage({ data: frame('ą'.repeat(257 * 1024)) });
+    expect(socket.close).toHaveBeenCalledWith(4009, expect.any(String));
+    expect(d.integration.applyDelta).toHaveBeenCalledTimes(1);
     d.realtime.disconnect();
   });
 

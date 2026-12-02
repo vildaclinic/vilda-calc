@@ -3,6 +3,7 @@ import { runInNewContext } from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';
 
 const source = readFileSync(new URL('../../inline_subskrypcja_00.js', import.meta.url), 'utf8');
+const initSource = readFileSync(new URL('../../vilda_init.js', import.meta.url), 'utf8');
 const valid = 'https://buy.stripe.com/test_sample?client_reference_id=sample-slot';
 
 function subscriptionPage() {
@@ -18,10 +19,10 @@ function subscriptionPage() {
       getSyncMaterial: async () => ({ slotId: 'sample-slot', authToken: 'fictional' })
     }
   };
-  runInNewContext(source, {
-    window, URL, fetch, setTimeout() {},
-    document: { getElementById: id => controls[id], addEventListener() {} }
-  });
+  const context = { window, URL, fetch, TextDecoder, setTimeout() {},
+    document: { getElementById: id => controls[id], addEventListener() {} } };
+  runInNewContext(initSource, context);
+  runInNewContext(source, context);
   return { button, status, location, fetch };
 }
 
