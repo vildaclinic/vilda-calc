@@ -18,10 +18,23 @@ function idleShell(initialRoute = 'docpro') {
     win.requestIdleCallback = vi.fn(fn => { callbacks.set(++id, fn); return id; });
     win.cancelIdleCallback = vi.fn(key => callbacks.delete(key));
   });
-  return { ...p, callbacks, idle() {
+  return { ...p, callbacks, idle(didTimeout = false) {
     const [key, fn] = callbacks.entries().next().value || [];
-    if (fn) { callbacks.delete(key); fn({ didTimeout: false, timeRemaining: () => 30 }); }
+    if (fn) { callbacks.delete(key); fn({ didTimeout, timeRemaining: () => didTimeout ? 0 : 30 }); }
   } };
+}
+
+function firstCalendar() {
+  const p = idleShell('start');
+  let time = 0;
+  p.win.performance = { now: () => time };
+  p.load('start');
+  const pane = open(p, 'terminarz'), next = { disabled: true, getClientRects: () => [1] };
+  const title = { textContent: '', getClientRects: () => [1] };
+  pane.contentDocument.querySelector = selector => ({ '#terminarzRoot #tzNext': next, '#terminarzRoot .tz-title': title })[selector] || null;
+  const auth = pane.contentWindow.VildaAuthUI, vault = pane.contentWindow.VildaVault;
+  auth.isBootReady = () => false;
+  return { ...p, next, title, auth, vault, advance(ms) { time += ms; p.tick(ms); } };
 }
 
 describe('production shell refreshes only the current calendar generation', () => {
@@ -93,6 +106,52 @@ describe('production shell refreshes only the current calendar generation', () =
 });
 
 describe('production shell postpones speculative panes to cancellable idle slots', () => {
+  it('lets the first calendar restore its session and render an enabled toolbar before warming clearance', () => {
+    const p = firstCalendar();
+    p.advance(200); p.idle(true);
+    expect(frameFor(p, 'klirens')).toBeUndefined();
+    p.auth.isBootReady = () => true;
+    p.advance(200); p.idle(true);
+    expect(frameFor(p, 'klirens')).toBeUndefined();
+    p.next.disabled = false;
+    p.advance(200); p.idle(true);
+    expect(frameFor(p, 'klirens')).toBeUndefined();
+    p.title.textContent = 'Grudzień 2026';
+    p.title.getClientRects = () => [];
+    p.advance(200); p.idle(true);
+    expect(frameFor(p, 'klirens')).toBeUndefined();
+    p.title.getClientRects = () => [1];
+    p.advance(200);
+    expect(p.callbacks.size).toBe(1);
+    // Even an expired idle callback must recheck the session before starting the iframe.
+    p.vault.isUnlocked = () => false; p.idle(true);
+    expect(frameFor(p, 'klirens')).toBeUndefined();
+    p.vault.isUnlocked = () => true; p.advance(200);
+    expect(frameFor(p, 'klirens')).toBeUndefined();
+    p.idle();
+    expect(frameFor(p, 'klirens')).toBeTruthy();
+  });
+
+  it('releases the idle slot for a permanently locked calendar', () => {
+    const p = firstCalendar();
+    p.vault.isUnlocked = () => false;
+    p.advance(5800); p.advance(199); p.idle(true);
+    expect(frameFor(p, 'klirens')).toBeUndefined();
+    p.advance(1); p.idle(true);
+    expect(frameFor(p, 'klirens')).toBeTruthy();
+  });
+
+  it('cancels the calendar wait on leaving and opens an explicitly requested tool immediately', () => {
+    const p = firstCalendar();
+    p.shell.navigate('start');
+    p.advance(6500); p.idle(true);
+    expect(frameFor(p, 'klirens')).toBeUndefined();
+    p.shell.navigate('terminarz');
+    p.shell.navigate('klirens');
+    expect(frameFor(p, 'klirens').hidden).toBe(false);
+    expect(p.shell.getCurrentRoute()).toBe('klirens');
+  });
+
   it('loads only Start at launch and reuses the calendar and converter after first opening', () => {
     const p = idleShell('start');
     p.load('start');

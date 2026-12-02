@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.663';
+const SW_VERSION = '1.1.665';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -802,6 +802,7 @@ const CORE_SHELL_URLS = [
   '/inline_ustawienia_04.js?v=20',
   '/jsQR.min.js?v=1',
   '/jszip.min.js?v=1',
+  '/xlsx.full.min.js?v=1',
   '/pdfmake.min.js?v=1',
   '/pdfmake_vfs_fonts.js?v=1',
   '/inline_ustawienia_05.js?v=1',
@@ -2636,6 +2637,7 @@ const CORE_SHELL_URLS = [
   '/vilda_chrome.js?v=365',
   '/vilda_chrome.js?v=366',
   '/vilda_chrome.js?v=367',
+  '/vilda_chrome.js?v=368',
   '/vilda_realtime.js?v=1',
   '/vilda_realtime.js?v=2',
   '/vilda_realtime.js?v=3',
@@ -2956,6 +2958,7 @@ const CORE_SHELL_URLS = [
   '/vilda_file_export.js?v=8',
   '/vilda_file_export.js?v=9',
   '/vilda_file_export.js?v=10',
+  '/vilda_file_export.js?v=11',
   '/vilda_deps.js',
   '/vilda_deps.js?v=87',
   '/vilda_deps.js?v=89',
@@ -3077,6 +3080,7 @@ const CORE_SHELL_URLS = [
   '/vilda_professional_module.js?v=12',
   '/vilda_professional_module.js?v=13',
   '/vilda_professional_module.js?v=14',
+  '/vilda_professional_module.js?v=15',
   '/vilda_persist_runtime.js',
   '/vilda_persist_runtime.js?v=2',
   '/vilda_persist_runtime.js?v=3',
@@ -3692,6 +3696,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_vault.js?v=300',
   '/vilda_vault.js?v=301',
   '/vilda_vault.js?v=302',
+  '/vilda_vault.js?v=303',
   '/vilda_auth_ui.js?v=535',
   '/vilda_auth_ui.js?v=536',
   '/vilda_auth_ui.js?v=537',
@@ -3880,6 +3885,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_session_bridge.js?v=275',
   '/vilda_session_bridge.js?v=276',
   '/vilda_session_bridge.js?v=277',
+  '/vilda_session_bridge.js?v=278',
   '/vilda_sync.js?v=48',
   '/vilda_sync.js?v=49',
   '/vilda_sync.js?v=50',
@@ -4454,6 +4460,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_shell.js?v=95',
   '/vilda_shell.js?v=96',
   '/vilda_shell.js?v=97',
+  '/vilda_shell.js?v=98',
   '/vilda_shell.css',
   '/vilda_shell.css?v=1',
   '/vilda_shell.css?v=2',
@@ -8365,6 +8372,9 @@ self.addEventListener('fetch', (event) => {
 
   if (request.method !== 'GET') return;
   if (!isHttpRequest(request)) return;
+
+  // Cross-origin scripts without SRI must never be served from the runtime cache.
+  if (request.destination === 'script' && !isSameOrigin(request) && !request.integrity) return;
 
   // Safari/Chrome workaround dla certain only-if-cached requests.
   if (request.cache === 'only-if-cached' && request.mode !== 'same-origin') return;

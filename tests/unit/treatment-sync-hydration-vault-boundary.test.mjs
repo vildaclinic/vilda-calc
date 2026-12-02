@@ -1,3 +1,4 @@
+import { applyBackupVisitFingerprintDelta, restoreBackupVisitFingerprintBaseline } from '../../tools/backup-visit-fingerprint-vault-delta.mjs';
 import { applyGroupedRecentVisitSourcesDelta, restoreGroupedRecentVisitSourcesBaseline } from '../../tools/grouped-recent-visit-sources-vault-delta.mjs';
 import { applyPendingPatientCardDelta, restorePendingPatientCardBaseline } from '../../tools/pending-patient-card-vault-delta.mjs';
 import { describe, expect, it } from 'vitest';
@@ -14,7 +15,8 @@ import { applyPersistentRecentVisitIndexDelta, restorePersistentRecentVisitIndex
 import { applyBatchedRecentVisitReaderDelta, restoreBatchedRecentVisitReaderBaseline } from '../../tools/batched-recent-visit-reader-vault-delta.mjs';
 
 const read = file => readFileSync(new URL('../../' + file, import.meta.url), 'utf8');
-const grouped = read('vilda_vault.js');
+const backup = read('vilda_vault.js');
+const grouped = restoreBackupVisitFingerprintBaseline(backup);
 const card = restoreGroupedRecentVisitSourcesBaseline(grouped);
 const published = restorePendingPatientCardBaseline(card);
 const indexed = restoreBatchedRecentVisitReaderBaseline(published);
@@ -27,6 +29,14 @@ const native = value => value.slice(value.indexOf('/* BEGIN VILDA CLINICAL WORKS
   value.indexOf('/* END VILDA CLINICAL WORKSPACE NATIVE V1 */') + '/* END VILDA CLINICAL WORKSPACE NATIVE V1 */'.length);
 
 describe('treatment sync hydration exact outer Vault layer', () => {
+  it('replays the backup visit read over the deployed grouped-reader image', () => {
+    expect(hash(grouped)).toBe('8645a218496adb171a90c093ad2eb1a0edcbe78ce54d6858f63258ff3f9cd320');
+    expect(applyBackupVisitFingerprintDelta(grouped)).toBe(backup);
+    expect(applyBackupVisitFingerprintDelta(backup)).toBe(backup);
+    expect(restoreBackupVisitFingerprintBaseline(grouped)).toBe(grouped);
+    expect(native(backup)).toBe(native(grouped));
+    expect(() => restoreBackupVisitFingerprintBaseline(backup + '\n')).toThrow(/input image/);
+  });
   it('replays the grouped IndexedDB reads over the exact deployed card-read image', () => {
     expect(hash(card)).toBe('20041b20f5fae9296115a7ee853fb6a1d736d8060bbeeafa05171b2dfacf7032');
     expect(applyGroupedRecentVisitSourcesDelta(card)).toBe(grouped);

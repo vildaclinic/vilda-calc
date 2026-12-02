@@ -11,6 +11,7 @@ subject to its own license and copyright notice. Full license texts are in the
 | `pdfmake_vfs_fonts.js` | [Roboto](https://github.com/googlefonts/roboto) (standard fonts bundled with pdfmake) | — | `Apache-2.0` | Google Inc. / The Roboto Project Authors |
 | `jsQR.min.js` | [jsQR](https://github.com/cozmo/jsQR) | — | `Apache-2.0` | Cosmo Wolfe |
 | `jszip.min.js` | [JSZip](https://github.com/Stuk/jszip) | 3.10.1 | `MIT` | 2009–2016 Stuart Knightley and JSZip contributors |
+| `xlsx.full.min.js` | [SheetJS CE](https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz) | 0.20.3 | `Apache-2.0` | SheetJS LLC |
 | `lucide.min.js` | [Lucide](https://github.com/lucide-icons/lucide) | — | `ISC` (some icons `MIT`) | Lucide Icons and Contributors; Cole Bemis (Feather-derived icons) |
 | `qrcode.min.js` | [QRCode.js](https://github.com/davidshimjs/qrcodejs) | — | `MIT` | Sangmin Shim (davidshimjs) |
 | `jspdf.umd.min.js` | [jsPDF](https://github.com/parallax/jsPDF) | 2.5.1 | `MIT` | 2010–2021 James Hall; 2015–2021 yWorks GmbH |

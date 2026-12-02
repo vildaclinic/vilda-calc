@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, statSync } from 'node:fs';
 import { extname, posix } from 'node:path';
@@ -167,7 +168,13 @@ for (const file of repositoryFiles) {
   }
 
   const content = referenceText === null ? readFileSync(file, 'utf8') : referenceText;
-  if (hasValidPesel(content)) violations.push(`${file}: wykryto numer o poprawnej sumie PESEL`);
+  // Upstream SheetJS contains numerical constants that match the PESEL checksum.
+  // Limit the exception to the exact, byte-for-byte official release.
+  const officialSheetJs = file === 'xlsx.full.min.js'
+    && createHash('sha256').update(readFileSync(file)).digest('hex') ===
+      'cc015130aa8521e7f088f88898eba949ccdcbfb38df0bd129b44b7273c3a6f41';
+  if (file === 'xlsx.full.min.js' && !officialSheetJs) violations.push(`${file}: niezgodny SHA-256 wydania SheetJS`);
+  if (!officialSheetJs && hasValidPesel(content)) violations.push(`${file}: wykryto numer o poprawnej sumie PESEL`);
   for (const [label, pattern] of secretRules) {
     if (pattern.test(content)) violations.push(`${file}: wykryto ${label}`);
   }
