@@ -22600,6 +22600,41 @@ zmiany, zamiany wyroczni dotyczą jednego fragmentu i sprawdzają, że występuj
 (+ pin w `tests/unit/klirens-ui-model.test.mjs`), `tests/fixtures/wersje-zasobow.json` — z `npm run podbij-wersje`
 względem `audyt` `ff2d0ff`.
 
+## Daty kontroli kalkulatora GH/IGF-1 w czytelnym module (P-GH-DO-KARTY, etap 2, krok 3; `VildaGhDaty` w `vilda_gh_dawka_dane.js`, `gh_igf_therapy.js`, 2026-12-02)
+
+**Co się zmieniło.** Piąty obszar kroku 3 (daty kontroli). Kalendarz dni wolnych i reguły proponowanej daty kontroli
+przeszły do czytelnego modułu `VildaGhDaty`, osobnej sekcji `vilda_gh_dawka_dane.js` (wariant A, decyzja właściciela
+2026-12-02: bez nowego wpisu w pamięci offline):
+
+- **Dni wolne jako dane** (`KALENDARZ`): dziewięć stałych, Wigilia od 2025 r., Poniedziałek Wielkanocny (Wielkanoc + 1)
+  i Boże Ciało (Wielkanoc + 60); Wielkanoc algorytmem Meeusa/Jonesa/Butchera. Źródło: ustawa z dnia 18 stycznia 1951 r.
+  o dniach wolnych od pracy z późniejszymi zmianami; dokładny publikator zmiany z Wigilią do potwierdzenia przez
+  właściciela. Niedziela Wielkanocna i Zielone Świątki wypadają w niedzielę, więc obejmuje je reguła weekendu.
+- **Somatotropina codziennie i Increlex:** dziś + liczba dni, potem najbliższy dzień roboczy w promieniu 7 dni
+  (przy remisie wcześniejszy) — `kontrolaCodzienna`. Ta sama reguła była w karcie w trzech kopiach (findGhControlDate
+  i dwie pętle w buildGhRecommendation); test porównuje wszystkie trzy.
+- **Ngenla:** kontrola 4 dni po ostatniej iniekcji (dzień iniekcji = 0: iniekcja w poniedziałek → kontrola w piątek;
+  interfejs nazywa to „4. dobą po iniekcji”), w dzień roboczy, z pierwszą iniekcją w ciągu 0–6 dni od dziś —
+  `datyNgenla`; przy ręcznie ustalonej dacie kontroli — `startNgenlaDlaUstalonejKontroli`. Doba kontroli (4) jest daną
+  `NGENLA.dobaKontroli`; źródło medyczne do uzupełnienia przez właściciela (decyzja 2026-12-02). Liczba dni leczenia przy
+  ustalonej dacie kontroli Ngenla (różnica dni minus doba kontroli) bierze dobę z tej danej.
+- „Dziś” jest argumentem; karta podaje `new Date()`. Ręcznie ustalona data kontroli działa jak dotąd (rozbudowa przy
+  pracach nad Terminarzem — uwaga właściciela 2026-12-02). Usunięto nieużywaną funkcję `findStartForManual`.
+  Terminarz ma własną kopię kalendarza — ujednolicenie osobnym krokiem.
+
+**Klasyfikacja i wpływ kliniczny.** Refaktoryzacja: daty kontroli, dni rozpoczęcia Ngenla i teksty bez zmian. Dowód:
+`tests/unit/gh-daty-kontroli.test.mjs` porównuje moduł z wyrocznią — funkcjami dat wyciętymi dosłownie z karty sprzed
+zmiany (`tests/fixtures/gh-daty-kontroli-przed.txt`) — dla każdego dnia 2020–2040 (13:37, a co 7. dzień także tuż po
+północy i przed nią), dla 90, 180, 87 i 365 dni oraz ustalonych dat kontroli od 10 dni wstecz do 184 dni naprzód
+(wszystkie reszty z dzielenia przez 7), w strefach UTC i Europe/Warsaw; dni wolne 2000–2100. Testy własności niezależne
+od wyroczni: start Ngenla w 0–6 dni, kontrola w dzień roboczy dokładnie 4 dni po ostatniej iniekcji, najdłuższy ciąg dni
+wolnych ≤ 5 (ścieżka rezerwowa `datyNgenla` jest dziś nieosiągalna). Weryfikacja niezależna (5 recenzentów, testy
+mutacyjne): 0 różnic zachowania. Siatka kalkulatora (81 przypadków dat) bez zmiany wzorca.
+
+**Przypadki `wejście → oczekiwany wynik`** (Europe/Warsaw): dziś 02.12.2026, 90 dni → kontrola 02.03.2027; dziś 01.02.2027,
+90 dni → 02.05.2027 to niedziela, kontrola 30.04.2027; Ngenla, dziś 02.12.2026, 90 dni → start 07.12.2026, kontrola
+05.03.2027.
+
 ## Teksty zaleceń i notatek kalkulatora GH/IGF-1 w czytelnym module (P-GH-DO-KARTY, etap 2, krok 3; `VildaGhZalecenia` w `vilda_gh_dawka_dane.js` wersja 3, `gh_igf_therapy.js`, 2026-12-02)
 
 **Co się zmieniło.** Czwarty obszar kroku 3 (teksty). Zdania zaleceń kopiowanych przyciskami „kliknij i skopiuj” —
