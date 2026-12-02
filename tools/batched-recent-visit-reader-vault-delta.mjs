@@ -4,6 +4,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { restorePendingPatientCardBaseline } from './pending-patient-card-vault-delta.mjs';
+
 const previous = '563ebc2a3e8cf14adbe3434fc325d961e372c1aa4f940164ea25b4ee496ac543';
 const current = 'b788b8e401e3ba9dae4b16d19caac5794da7f1e1ac6efab4dc144b774c0b8c0b';
 const digest = value => createHash('sha256').update(value).digest('hex');
@@ -41,6 +43,7 @@ export function applyBatchedRecentVisitReaderDelta(source) {
   return digest(source) === current ? source : transform(source, false);
 }
 export function restoreBatchedRecentVisitReaderBaseline(source) {
+  source = restorePendingPatientCardBaseline(source);
   return source.includes('function RecentVisitReadBatch(') ? transform(source, true) : source;
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -48,7 +51,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (args.length === 3 && args[0] === '--rebuild') {
     writeFileSync(resolve(args[2]), applyBatchedRecentVisitReaderDelta(readFileSync(resolve(args[1]), 'utf8')));
   } else if (!args.length) {
-    const source = readFileSync(new URL('../vilda_vault.js', import.meta.url), 'utf8');
+    const source = restorePendingPatientCardBaseline(readFileSync(new URL('../vilda_vault.js', import.meta.url), 'utf8'));
     if (digest(source) !== current || applyBatchedRecentVisitReaderDelta(restoreBatchedRecentVisitReaderBaseline(source)) !== source) {
       throw new Error('Batched recent visit reader: round trip differs');
     }
