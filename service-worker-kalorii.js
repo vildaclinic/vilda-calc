@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.649';
+const SW_VERSION = '1.1.650';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -771,6 +771,7 @@ const CORE_SHELL_URLS = [
   '/inline_notatki_00.js?v=8',
   '/inline_notatki_00.js?v=9',
   '/inline_notatki_00.js?v=10',
+  '/inline_notatki_00.js?v=11',
   '/inline_subskrypcja_00.js?v=1',
   '/inline_subskrypcja_00.js?v=2',
   '/inline_subskrypcja_00.js?v=3',
@@ -2806,6 +2807,7 @@ const CORE_SHELL_URLS = [
   '/vilda_terminarz.js?v=199',
   '/vilda_terminarz.js?v=200',
   '/vilda_terminarz.js?v=201',
+  '/vilda_terminarz.js?v=202',
   '/vilda_chrome.css?v=11',
   '/vilda_chrome.css?v=12',
   '/vilda_chrome.css?v=15',
@@ -4420,6 +4422,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_shell.js?v=94',
   '/vilda_shell.js?v=95',
   '/vilda_shell.js?v=96',
+  '/vilda_shell.js?v=97',
   '/vilda_shell.css',
   '/vilda_shell.css?v=1',
   '/vilda_shell.css?v=2',
@@ -5935,6 +5938,7 @@ const OPTIONAL_ASSETS = [
   '/inline_materialy_edukacyjne_00.css?v=1',
   '/inline_notatki_00.css?v=1',
   '/inline_notatki_00.css?v=2',
+  '/inline_notatki_00.css?v=3',
   '/inline_o_aplikacji_00.css?v=1',
   '/inline_polityka_prywatnosci_00.css?v=1',
   '/inline_przelicznik_jednostek_00.css?v=1',
@@ -5959,6 +5963,7 @@ const OPTIONAL_ASSETS = [
   '/inline_steroidy_00.css?v=1',
   '/inline_subskrypcja_00.css?v=1',
   '/inline_terminarz_00.css?v=1',
+  '/inline_terminarz_00.css?v=2',
   '/inline_terminarz_01.css?v=1',
   '/inline_ustawienia_00.css?v=1',
   '/vilda_embedded.css?v=1',
