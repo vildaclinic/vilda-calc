@@ -619,6 +619,24 @@ Przycisk działa w powłoce aplikacji (`app.html`). Na samodzielnej stronie przy
 wyłączonej powłoce jest ukryty, bo otwarta wizyta nie przechodzi tam do przelicznika
 i wynik nie byłby dopięty do wizyty. Wyniki obliczeń i normy bez zmian.
 
+## Informacja do wydania: kopiowanie podsumowania z pokwitowania Szybkiej ścieżki
+
+Decyzja właściciela z 2026-12-02. Po „Zapisz pacjenta” formularz z przyciskiem
+„Podsumowanie wyników · Kliknij i skopiuj” znika, a pokwitowanie „Zapisano wizytę”
+nie miało czym skopiować wyników (zostawała tylko droga przez Dokumenty → „Kopiuj
+podsumowanie”).
+
+Pokwitowanie ma teraz przycisk „Skopiuj podsumowanie wyników” w osobnym wierszu pod
+„Następny pacjent”, nad „Dodaj wyniki badań” i „Otwórz kartę pacjenta”. Naciska on
+ten sam przycisk formularza, więc do schowka trafia ten sam tekst co przed zapisem,
+z tym samym komunikatem. Obowiązują te same warunki: bez płci, w trybie wyników dla
+pacjenta albo po wyłączeniu przycisku w Ustawieniach przycisku w pokwitowaniu nie ma.
+
+Wygląda jak „Skopiuj podsumowanie wyników” na karcie pacjenta (zakładka Status):
+klasy `vilda-auth-btn vilda-copy-summary-btn`. Zasada właściciela: przyciski kopiujące
+podsumowania mają w aplikacji jeden wygląd (design system, AuthButton). Wyniki
+obliczeń i normy bez zmian.
+
 ## Informacja do wydania: Epikryza i anonimizacja raportu wzrastania
 
 Polecenie właściciela z 2026-12-02. W starym widoku przycisk „Generuj epikryzę”

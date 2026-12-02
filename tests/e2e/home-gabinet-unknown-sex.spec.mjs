@@ -34,6 +34,8 @@ test('rapid intake shows unclassified BMI for unspecified sex and preserves it t
   await checkRaw(frame);
   await frame.locator('[data-rapid-save]').click();
   await expect(frame.locator('[data-rapid-receipt]')).toBeVisible();
+  // Without a sex there is no results summary to copy, before or after saving.
+  await expect(frame.locator('[data-rapid-copy]')).toBeHidden();
   await frame.getByRole('button', {name:'Otwórz kartę pacjenta'}).click();
   await expect(frame.locator('#vhomePatientOverview')).toBeVisible();
   await page.reload({waitUntil:'load'});
