@@ -653,7 +653,7 @@
     try {
       return data.toLocaleDateString("pl-PL", { day: "numeric", month: "long", year: "numeric" });
     } catch (e) {
-      return data.toISOString().slice(0, 10);
+      return data.getFullYear() + "-" + String(data.getMonth() + 1).padStart(2, "0") + "-" + String(data.getDate()).padStart(2, "0");
     }
   }
 
@@ -712,11 +712,7 @@
     var akcje = el("div", "vilda-auth-sheet-actions");
     var przywrocBtn = el("button", "vilda-auth-btn vilda-auth-btn-primary", "Przywróć", { type: "button" });
     var odrzucBtn = el("button", "vilda-auth-btn vilda-auth-btn-ghost", "Odrzuć", { type: "button" });
-    // Arkusz jest dzieckiem <body>, poza .vilda-auth-root: skórka szkła przycisków (!important) zabiera
-    // przyciskowi głównemu kolor. Jak w arkuszu rozpoznań (.vilda-kr-arkusz), bez zmiany wspólnego arkusza stylów.
-    [["background", "var(--primary)"], ["border-color", "var(--primary)"], ["color", "#fff"]].forEach(function (p) {
-      przywrocBtn.style.setProperty(p[0], p[1], "important");
-    });
+    // Wygląd przycisków (poza .vilda-auth-root, pod skórką szkła): vilda_auth_ui.css, .vilda-przerwana-praca-arkusz.
     akcje.appendChild(przywrocBtn);
     akcje.appendChild(odrzucBtn);
     arkusz.appendChild(akcje);

@@ -4244,3 +4244,41 @@ textarea.vdo-input {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* P-PRZERWANA-PRACA (decyzja właściciela 2026-12-02): pytanie „Przywrócić niezapisane dane pacjenta …?”
+   po zalogowaniu w aplikacji z ekranu początkowego iPhone'a (vilda_przerwana_praca.js). Arkusz jest
+   dzieckiem <body>, poza .vilda-auth-root: skórka szkła przycisków działa tu z !important — jak w .vilda-kr-arkusz. */
+.vilda-przerwana-praca-arkusz .vilda-auth-sheet-actions .vilda-auth-btn {
+  width: 100% !important;
+  min-height: 46px !important;
+  height: auto !important;
+  margin: 0 !important;
+  padding: var(--space-12px) var(--space-16px) !important;
+  border: 1.5px solid #cfe0e2 !important;
+  border-radius: var(--radius-12) !important;
+  background: #fff !important;
+  box-shadow: none !important;
+  color: var(--text-strong) !important;
+  font-size: 15px;
+  font-weight: 500;
+  transform: none !important;
+}
+
+.vilda-przerwana-praca-arkusz .vilda-auth-sheet-actions .vilda-auth-btn-primary {
+  border-color: var(--primary) !important;
+  background: var(--primary) !important;
+  color: #fff !important;
+}
+
+.vilda-przerwana-praca-arkusz .vilda-auth-sheet-actions .vilda-auth-btn:disabled {
+  cursor: default;
+  opacity: var(--opacity-disabled-label);
+}
+
+.vilda-przerwana-praca-arkusz .vilda-przerwana-praca-blad {
+  color: var(--danger);
+}
+
+.vilda-przerwana-praca-arkusz [hidden] {
+  display: none !important;
+}

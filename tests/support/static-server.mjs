@@ -44,7 +44,7 @@ function createE2eServiceWorker(source, wersja) {
   const visitPack = source.match(/const VISIT_UI_PRECACHE_PACK = Object\.freeze\((\{[\s\S]*?\})\);/);
   if (!visitPack) throw new Error('Test service worker requires the visit UI precache configuration.');
   const expectedVisitPaths = new Set([
-    '/vilda_ui_intents.js',
+    '/vilda_ui_intents.js', '/vilda_przerwana_praca.js',
     '/vilda_docpro_visit_guard.js',
     '/vilda_visit_context.js', '/vilda_visit_history_ui.js', '/vilda_visit_history_ui.css',
     '/vilda_home_workspace.js', '/vilda_home_workspace.css',

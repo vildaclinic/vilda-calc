@@ -358,7 +358,10 @@ describe('P-SW-PRECACHE: instalacja bez historii, kopia z poprzedniej pamięci, 
     expect(pobrane.filter(adres => ZASOBY_WIZYT.has(adres))).toEqual([]);
     // The home UI files join the existing verified transport. Their own
     // cache keys remain required; the single archive keeps the 600-request cap.
-    expect(ZASOBY_WIZYT.size).toBe(57);
+    // P-PRZERWANA-PRACA: vilda_przerwana_praca.js jedzie tą samą paczką, bez własnego żądania.
+    expect(ZASOBY_WIZYT.size).toBe(58);
+    expect(ZASOBY_WIZYT.has('/vilda_przerwana_praca.js?v=1')).toBe(true);
+    expect(wpisy.has('/vilda_przerwana_praca.js?v=1')).toBe(true);
     expect(ZASOBY_WIZYT.has('/vilda_ui_intents.js?v=4')).toBe(true);
     expect(wpisy.has('/vilda_ui_intents.js?v=4')).toBe(true);
     expect(ZASOBY_WIZYT.has('/vilda_icd10_favorites.js?v=1')).toBe(true);
