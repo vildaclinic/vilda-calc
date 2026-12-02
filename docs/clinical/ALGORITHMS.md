@@ -22625,15 +22625,18 @@ Reguła wyboru bez zmian: Ngenla lub jednostka zawierająca „tydz” → warto
 w dotychczasowym kodzie, `zrodloKliniczne` do uzupełnienia przez właściciela; agent nie nadaje tym liczbom statusu
 „zwalidowane klinicznie”. Tabela jest osobna od dawek domyślnych kalkulatora (D12, odłożone: SNP 0,034 wobec
 0,025 mg/kg/d) i od pasma typowej dawki w `vilda_auth_ui.js` (trzecia tabela, nadal w zminifikowanym pliku). Ngenla 0,66
-i IGF-1 0,24 to dziś te same liczby co dawka zalecana Ngenli i największa dawka Increlexu w `vilda_gh_dawka_dane.js`,
-ale zgodnie z decyzją właściciela trzymane osobno.
+to dziś ta sama liczba co dawka zalecana Ngenli w `vilda_gh_dawka_dane.js`, a IGF-1 0,24 mg/kg/d — ta sama dawka co
+największa dawka Increlexu na podanie z tego pliku (`maksMgKgNaPodanie` 0,12) × 2 podania na dobę; zgodnie z decyzją
+właściciela obie liczby są trzymane osobno.
 
 **Klasyfikacja i wpływ kliniczny.** Refaktoryzacja: odcinki, procent dawki, zmiana preparatu i marka bez zmian.
 Dowód: `tests/unit/gh-odcinki-dawki-odniesienia.test.mjs` wykonuje obok siebie nowy plik i dosłowną kopię poprzedniego
-(`tests/fixtures/gh-therapy-segments-przed.txt`) — 3 × 15 000 losowych list punktów (z modułami kursów i tempa i bez
-nich; wszystkie preparaty i programy, nazwy z prototypu, dawki jako tekst, NaN, brak; opcje `hsdsById`, `poKursach`):
-wynik, kolejność pól i niezmienione wejście — 0 różnic; liczby w danych równe dawnym stałym co do bitu; kontrola
-dodatnia (7 zmian w danych lub w kodzie) każdą wykrywa. Jedyna nowa ścieżka: bez pliku danych procent dawki nie jest
+(`tests/fixtures/gh-therapy-segments-przed.txt`) — 4 × 15 000 losowych list punktów (z modułami kursów i tempa i bez
+nich, pliki w kolejności stron i odwrotnej; wszystkie preparaty i programy, nazwy z prototypu i z innymi białymi
+znakami, ułamkowy wiek, dawki jako tekst, NaN, brak; opcje `hsdsById`, `poKursach`): wynik, kolejność pól
+i niezmienione wejście — 0 różnic; liczby w danych równe dawnym stałym co do bitu; kontrola dodatnia (12 zmian
+w danych lub w kodzie, także odczyt tabeli przy ładowaniu) każdą wykrywa. Niezależna weryfikacja (około 1,1 mln
+porównań, m.in. gettery, Proxy, 34 warianty modułów pomocniczych; kolejność ładowania w przeglądarce): 0 różnic. Jedyna nowa ścieżka: bez pliku danych procent dawki nie jest
 liczony (null), zamiast liczyć na stałych; odcinki liczą się wtedy jak dotąd.
 
 **Przypadki `wejście → oczekiwany wynik`** (dane fikcyjne): SNP, Omnitrope 10 mg, 0,034 mg/kg/d → 100%; SNP, 0,025 mg/kg/d

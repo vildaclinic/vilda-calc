@@ -4939,7 +4939,8 @@ i `ghDosePercent` zwracają null.
 
 **Sprawdzenie.** Bez esbuild: zamiast porównania drzew składni test różnicowy wykonuje obok siebie czytelny plik
 i dosłowną kopię poprzedniego (`tests/fixtures/gh-therapy-segments-przed.txt`) z tymi samymi modułami pomocniczymi
-i porównuje wszystkie funkcje API (`tests/unit/gh-odcinki-dawki-odniesienia.test.mjs`: 3 × 15 000 losowych list punktów
-— z modułami kursów i tempa i bez nich — wynik, kolejność pól i niezmienione wejście; każda para program × preparat ×
-jednostka; kontrola dodatnia: 7 zmian w danych lub w kodzie, każda wykryta). Do tego testy monitora (złota siatka
+i porównuje wszystkie funkcje API (`tests/unit/gh-odcinki-dawki-odniesienia.test.mjs`: 4 × 15 000 losowych list punktów
+— z modułami kursów i tempa i bez nich, pliki w kolejności stron i odwrotnej — wynik, kolejność pól i niezmienione
+wejście; każda para program × preparat × jednostka; kontrola dodatnia: 12 zmian w danych lub w kodzie, każda
+wykryta). Do tego testy monitora (złota siatka
 punktów, odcinki per kurs) i Karty pacjenta (% dawki zalecanej, odcinki leków) bez zmiany wzorców.

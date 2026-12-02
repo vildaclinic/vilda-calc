@@ -14,13 +14,15 @@ const NOWY = readFileSync(new URL('../../gh_therapy_segments.js', import.meta.ur
 const DANE = readFileSync(new URL('../../vilda_gh_programy_dane.js', import.meta.url), 'utf8');
 
 // Okno z modułem odcinków. kursy/tempo — moduły pomocnicze jak na stronie; dane — plik danych programów (tekst, żeby
-// kontrola dodatnia mogła podać zmieniony).
-function modul(zrodlo, { kursy = true, tempo = true, dane = DANE } = {}) {
+// kontrola dodatnia mogła podać zmieniony). Kolejność jak na index.html i docpro.html: najpierw odcinki, potem dane
+// (moduł czyta tabelę przy wywołaniu); daneNajpierw — odwrotnie.
+function modul(zrodlo, { kursy = true, tempo = true, dane = DANE, daneNajpierw = false } = {}) {
   const w = {};
   if (tempo) loadBrowserScript('vilda_tempo_wzrastania.js', w);
   if (kursy) loadBrowserScript('vilda_trajectory_analysis.js', w);
-  if (dane) new Function('window', 'globalThis', dane)(w, w);
+  if (dane && daneNajpierw) new Function('window', 'globalThis', dane)(w, w);
   new Function('window', 'globalThis', 'module', zrodlo)(w, w, undefined);
+  if (dane && !daneNajpierw) new Function('window', 'globalThis', dane)(w, w);
   return w.VildaGhSegments;
 }
 
@@ -34,12 +36,13 @@ new Function('window', 'globalThis', DANE)(wDane, wDane);
 const PROG = wDane.VildaGhProgramyDane;
 const PULE = {
   typ: ['start', 'continue', 'end', 'continue', 'start', 'stop', undefined, ''],
-  lek: [...new Set(PROG.programy.flatMap((p) => p.preparaty)), ' Omnitrope 10 mg ', 'ngenla 24 mg', 'increlex', '', undefined, 'Fikcyjny lek 5 mg', 123],
+  lek: [...new Set(PROG.programy.flatMap((p) => p.preparaty)), ' Omnitrope 10 mg ', 'ngenla 24 mg', 'increlex', '', undefined, 'Fikcyjny lek 5 mg', 123,
+    ' Ngenla 24 mg', ' Increlex 40 mg', 'Omnitrope\t10 mg', 'Genotropin\u00a012 mg', 'Omnitrope  10 mg'],
   program: [...PROG.programy.map((p) => p.kod), '', undefined, 'constructor', 'toString', '__proto__', 'Fikcyjny'],
   dawka: [0.025, 0.034, 0.05, 0.057, 0.046, 0.25 / 7, 0.66, 0.6606, 0.24, 0.08, 0.12, 0, -0.01, NaN, Infinity, '0.03', '0,03', '', null, undefined, 1e-9],
   jednostka: ['mg/kg/d', 'mg/kg/d', 'mg/kg/tydz', 'mg/kg/TYDZ', undefined, '', 'mg/kg/dzień', null],
-  lata: [0, 3, 7, 7, 8, 9, 9, 10, 12, 15.5, undefined],
-  mies: [0, 0, 3, 6, 11, 0.4, undefined],
+  lata: [0, 3, 7, 7, 8, 9, 9, 10, 12, 15.5, 7.3, undefined],
+  mies: [0, 0, 3, 6, 11, 0.4, 5.6, undefined],
   wzrost: [100, 112.5, 120, 125.3, 131, 140.2, '128,5', '130', null, undefined, NaN],
   hsds: [-2.5, -1.1, 0, 0.4, NaN, '0.5', null],
 };
@@ -88,7 +91,8 @@ function porownaj(S, N, p, opis) {
 }
 
 describe('gh_therapy_segments.js czytelny = poprzedni zminifikowany (odcinki i % dawki zalecanej)', () => {
-  for (const [nazwa, opcjeOkna] of [['z modułem kursów i tempa', {}], ['bez modułu kursów', { kursy: false }], ['bez modułu tempa', { tempo: false }]]) {
+  for (const [nazwa, opcjeOkna] of [['z modułem kursów i tempa', {}], ['bez modułu kursów', { kursy: false }], ['bez modułu tempa', { tempo: false }],
+    ['dane wczytane przed odcinkami', { daneNajpierw: true }]]) {
     it(`15 000 losowych list punktów (${nazwa}): wszystkie funkcje API bez różnic`, () => {
       const S = modul(STARY, opcjeOkna), N = modul(NOWY, opcjeOkna);
       const los = losowy(20261203);
@@ -185,6 +189,13 @@ describe('Dawki odniesienia jako dane (VildaGhProgramyDane.dawkiOdniesienia, wer
       ['kod: przyrost od 3 punktów', NOWY.replace('pkt.length >= 2 && isFinite(wzrostOd)', 'pkt.length > 2 && isFinite(wzrostOd)'), DANE],
       ['kod: zmiana preparatu', NOWY.replace('return Object.keys(leki).length >= 2;', 'return Object.keys(leki).length > 2;'), DANE],
       ['kod: Increlex bez /i', NOWY.replace("drug && /^Increlex/i.test(String(drug))", "drug && /^Increlex/.test(String(drug))"), DANE],
+      ['kod: Increlex w środku nazwy', NOWY.replace("drug && /^Increlex/i.test(String(drug))", "drug && /Increlex/i.test(String(drug))"), DANE],
+      ['kod: Ngenla w środku nazwy', NOWY.replace('return !!(drug && /^Ngenla/i.test(String(drug)));', 'return !!(drug && /Ngenla/i.test(String(drug)));'), DANE],
+      ['kod: wiek w dół zamiast zaokrąglenia', NOWY.replace('return Math.round((point && point.ageYears || 0) * 12', 'return Math.floor((point && point.ageYears || 0) * 12'), DANE],
+      ['kod: marka po spacji zamiast białych znaków', NOWY.replace("nazwa.split(/\\s+/)[0]", "nazwa.split(' ')[0]"), DANE],
+      // Tabela odczytana przy ładowaniu: na stronie odcinki ładują się przed danymi, więc procentu by nie było.
+      ['kod: tabela czytana przy ładowaniu', NOWY.replace('  function dawkiOdniesienia() {\n    var dane = w && w.VildaGhProgramyDane;',
+        '  var ZALADOWANE = w && w.VildaGhProgramyDane;\n  function dawkiOdniesienia() {\n    var dane = ZALADOWANE;'), DANE],
     ];
     for (const [opis, kod, dane] of mutanty) {
       expect(kod !== NOWY || dane !== DANE, opis).toBe(true);
