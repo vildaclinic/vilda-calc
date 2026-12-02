@@ -40,8 +40,14 @@
     return database;
   }
   function registryKey(account) { return JSON.stringify([account.slotId, account.userId]); }
-  async function mayHaveDevice(ephemeralMode) {
-    if(ephemeralMode) return true;
+  async function mayHaveDevice(ephemeralMode,userId) {
+    if(ephemeralMode) {
+      for(let index=0;index<root.sessionStorage.length;index++) {
+        const key=root.sessionStorage.key(index);
+        if(typeof key==='string' && key.startsWith('vilda-device-v4:') && isProfileKey(key.slice('vilda-device-v4:'.length),userId)) return true;
+      }
+      return false;
+    }
     if(!root.indexedDB) return false;
     if(database || typeof root.indexedDB.databases!=='function') return true;
     return (await root.indexedDB.databases()).some(db=>db.name==='vilda-device-sync-v4');
@@ -266,16 +272,19 @@
     try { const tuple=JSON.parse(key); return Array.isArray(tuple) && tuple.length===2 && tuple[1]===userId; }
     catch { return false; }
   }
-  function forgetEphemeralUser(userId) {
+  function forgetEphemeralUser(userId,requireEmpty=false) {
     for(let i=root.sessionStorage.length-1;i>=0;i--) {
       const key=root.sessionStorage.key(i);
-      if(typeof key==='string' && key.startsWith('vilda-device-v4:') && isProfileKey(key.slice('vilda-device-v4:'.length),userId)) root.sessionStorage.removeItem(key);
+      if(typeof key==='string' && key.startsWith('vilda-device-v4:') && isProfileKey(key.slice('vilda-device-v4:'.length),userId)) {
+        ensure(!requireEmpty,'SYNC_EPOCH_REMOVE_AUTH');
+        root.sessionStorage.removeItem(key);
+      }
     }
     for(const key of ephemeral.keys()) if(key.startsWith('submissions') && isProfileKey(key.slice('submissions'.length),userId)) ephemeral.delete(key);
     if(root.sessionStorage.getItem('vilda-sync-v4:'+userId)!==null) root.sessionStorage.removeItem('vilda-sync-v4:'+userId);
     if(root.sessionStorage.getItem('vilda-sync-v4-relink:'+userId)!==null) root.sessionStorage.removeItem('vilda-sync-v4-relink:'+userId);
   }
-  async function forgetUser(userId) {
+  async function forgetUser(userId,requireEmpty=false) {
     if(!userId) return;
     if(await mayHaveDevice(false)) {
       const db=await open();
@@ -283,7 +292,12 @@
         const tx=db.transaction(['grants','submissions'],'readwrite');
         for(const name of ['grants','submissions']) {
           const store=tx.objectStore(name), req=store.getAllKeys();
-          req.onsuccess=()=>{ for(const id of req.result) if(isProfileKey(id,userId)) store.delete(id); };
+          req.onsuccess=()=>{
+            for(const id of req.result) if(isProfileKey(id,userId)) {
+              if(requireEmpty) { tx.abort(); return; }
+              store.delete(id);
+            }
+          };
         }
         tx.oncomplete=resolve;
         tx.onabort=tx.onerror=()=>reject(tx.error || new Error('Nie udało się usunąć uprawnień urządzenia.'));
@@ -291,7 +305,7 @@
     }
     if(root.localStorage.getItem('vilda-sync-v4:'+userId)!==null) root.localStorage.removeItem('vilda-sync-v4:'+userId);
     if(root.localStorage.getItem('vilda-sync-v4-relink:'+userId)!==null) root.localStorage.removeItem('vilda-sync-v4-relink:'+userId);
-    forgetEphemeralUser(userId);
+    forgetEphemeralUser(userId,requireEmpty);
   }
   async function decodeRecovery(code,head,capsule) {
     const {slotId,secret}=parseCode(code);

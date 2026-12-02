@@ -196,6 +196,15 @@ describe('verified full-state transport',() => {
       expect(d.window.document.dispatchEvent).toHaveBeenCalledWith(expect.objectContaining({type:'vilda:sync-relink-required'}));
     } finally { globalThis.fetch=original; }
   });
+  it('stops the clinical full-state request when the vault changes its selected authority during export',async()=>{
+    const d=await setup();
+    await d.publish(1,['remote']);
+    let selected='legacy';
+    d.vault.selectPatientClinicalRoute=()=>({mode:selected,writeAvailable:false});
+    d.vault.exportSyncPayload.mockImplementationOnce(async()=>{selected='protected-workspace';return {patients:['local']};});
+    await expect(d.sync.syncPush()).rejects.toMatchObject({patientClinicalUnavailable:true});
+    expect(d.window.fetch.mock.calls.some(([url])=>url.includes('/commit?'))).toBe(false);
+  });
   it('creates a new line only after preserving the old journal and confirming recovery, and resumes retirement after a concurrent source edit',async () => {
     const d=await setup(), {api,vault,ctx}=d;
     const source={slotId:sourceSlot,authToken:'d'.repeat(43),syncEncKey:await key()};

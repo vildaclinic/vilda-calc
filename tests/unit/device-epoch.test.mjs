@@ -2,6 +2,8 @@ import { expect, it } from 'vitest';
 import { okno } from './sesja-zapisu-uprzaz.mjs';
 import { utworzIndexedDB } from '../support/atrapa-indexeddb.mjs';
 
+import { SKRYPTY_PUNKTU } from '../support/okno-magazynu.mjs';
+
 function windowFor(db) { return okno({krypto:false,dodatki:{indexedDB:db}}).win; }
 const head = (draft, sequence, digest) => ({protocol:4,slotId:draft.slotId,epoch:draft.epoch,sequence,digest:digest.repeat(64)});
 const packet = (head, n) => ({bytes:new Uint8Array([n]),sequence:head.sequence,digest:head.digest,sourceEtag:'none',sourceHead:0});
@@ -98,4 +100,31 @@ it('rediscovers the individual grant after losing the marker and retains a relin
   expect(vault.epochSyncRequired()).toBe(true);
   const replacement=await vault.prepareSyncEpoch(password);
   expect((await vault.beginSyncEpochTransition(password,replacement.recoveryCode)).sourceRetired).toBe(true);
+});
+
+it('requires valid removal authorization before purging device grants, and can retry a blocked purge while the account still exists',async()=>{
+  const {win}=okno({krypto:false,skrypty:SKRYPTY_PUNKTU,dodatki:{indexedDB:utworzIndexedDB()}});
+  const vault=win.VildaVault, storage=vault.createInMemoryAdapter(), epoch=win.VildaSyncEpoch;
+  vault.setStorageAdapter(storage);
+  const password='Fikcyjna#Tozsamosc2026', {userId}=await vault.createUser(password,{label:'Konto do usunięcia',iterations:1000});
+  await vault.unlockUser(userId,password);
+  await vault.prepareSyncEpoch(password);
+  vault.lock();
+  let attempts=0;
+  win.VildaSyncEpoch={...epoch,async forgetUser(){attempts++;throw new Error('test: zapis zablokowany');}};
+  await expect(vault.removeUser(userId,'inne-nieprawidlowe')).rejects.toThrow('Nieprawidłowe hasło');
+  expect(attempts).toBe(0);
+  await expect(vault.removeUser(userId,password)).rejects.toThrow('test: zapis zablokowany');
+  expect(attempts).toBe(1);
+  expect(await storage.getUserMeta(userId)).toBeTruthy();
+  expect(await storage.getRegistryEntry(userId)).toBeTruthy();
+  win.VildaSyncEpoch=undefined;
+  await expect(vault.removeUser(userId,password)).rejects.toMatchObject({code:'SYNC_EPOCH_STORAGE'});
+  expect(await storage.getUserMeta(userId)).toBeTruthy();
+  expect(await storage.getRegistryEntry(userId)).toBeTruthy();
+  win.VildaSyncEpoch=epoch;
+  await expect(vault.removeUser(userId,password)).resolves.toBe(true);
+  expect(await storage.getRegistryEntry(userId)).toBeFalsy();
+  expect(await storage.getUserMeta(userId)).toBeFalsy();
+  expect(win.localStorage.getItem('vilda-sync-v4:'+userId)).toBeNull();
 });

@@ -449,7 +449,7 @@ function Ch_refreshSync(){
   var relink=Ch_deliveryRelink && Ch_sameOwner(owner,Ch_deliveryOwner);
   var warning=!!(owner&&(relink||enabled&&(Ch_deliveryStale||current==="conflict"||current==="error")||offline));
   var effective=!owner?"disabled":relink?"relink":offline?"offline":!enabled?"disabled":Ch_deliveryStale?"stale":current;
-  var labels={relink:"Powiąż ponownie urządzenie, aby wznowić synchronizację",pending:"Zmiany oczekuj\u0105 na synchronizacj\u0119",conflict:"Zmiany wymagaj\u0105 uzgodnienia",disabled:"Synchronizacja wy\u0142\u0105czona",idle:"Synchronizacja w\u0142\u0105czona",ok:"Wysy\u0142ka potwierdzona",syncing:"Synchronizowanie\u2026",error:"B\u0142\u0105d synchronizacji",stale:"Sprawd\u017a synchronizacj\u0119",offline:"Brak po\u0142\u0105czenia"};
+  var labels={relink:"Powi\u0105\u017c ponownie urz\u0105dzenie, aby wznowi\u0107 synchronizacj\u0119",pending:"Zmiany oczekuj\u0105 na synchronizacj\u0119",conflict:"Zmiany wymagaj\u0105 uzgodnienia",disabled:"Synchronizacja wy\u0142\u0105czona",idle:"Synchronizacja w\u0142\u0105czona",ok:"Wysy\u0142ka potwierdzona",syncing:"Synchronizowanie\u2026",error:"B\u0142\u0105d synchronizacji",stale:"Sprawd\u017a synchronizacj\u0119",offline:"Brak po\u0142\u0105czenia"};
   // With no cross-tab channel a successful upload remains a dated receipt.
   // A write in another tab could already have superseded it.
   if(effective==="ok"&&!Ch_deliveryChannel)effective=Ch_deliveryAt?"history":"idle";

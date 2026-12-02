@@ -136,6 +136,9 @@
 // Odtworzenie przygotowuje nową bazę w pamięci, następnie zapisuje dane w jednej transakcji
 // IndexedDB przed publikacją w rejestrze. Porównanie całych przebiegów zachowuje powiadomienia,
 // kolejność sygnałów, wyniki, odczyty bramki i dwa oryginalne pola pochodzenia fikstury.
+// Trwałe profile sprawdzają obecność rejestru uprawnień v4 przez indexedDB.databases()
+// przy odblokowaniu, zmianie tożsamości, usunięciu klucza dostępu i kasowaniu obu kont scenariusza.
+
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -499,8 +502,8 @@ describe.skipIf(NAGRANIE)('zapis bazowy „bramka wyłączona” (U3)', () => {
         const kSejfu = sejf.kroki.find((k) => k.krok === nazwa);
         const k = oczekiwany.kroki.find((x) => x.krok === nazwa);
         const lista = (x) => x.indexedDB.filter((e) => /^databases( ×\d+)?$/.test(e));
-        expect([lista(kSejfu), lista(k)], `${w}: ${nazwa}`).toEqual([['databases ×4'], ['databases ×3']]);
-        k.indexedDB = k.indexedDB.map((e) => (e === 'databases ×3' ? 'databases ×4' : e)).sort();
+        expect([lista(kSejfu), lista(k)], `${w}: ${nazwa}`).toEqual([['databases ×5'], ['databases ×4']]);
+        k.indexedDB = k.indexedDB.map((e) => (e === 'databases ×4' ? 'databases ×5' : e)).sort();
       }
     }
     porownaj(bezOdczytow(sejf), oczekiwany, `${w}, sejf bez wstawek`);

@@ -205,7 +205,10 @@ test('dwie karty jednego urządzenia potwierdzają kolejne wersje w kolejności'
     await barrier.started;
     const b = other.evaluate(() => window.VildaSync.syncPush());
     try {
-      await other.waitForFunction(async slot => (await navigator.locks.query()).pending.some(lock => lock.name === 'vilda-epoch-sync:' + slot), first.slotId);
+      await expect.poll(() => other.evaluate(async slot => {
+        const queue = await navigator.locks.query();
+        return queue.pending.some(lock => lock.name === 'vilda-epoch-sync:' + slot);
+      }, first.slotId)).toBe(true);
     } finally { barrier.release(); }
     const [one, two] = await Promise.all([a, b]);
     expect(one.action).toBe('uploaded');

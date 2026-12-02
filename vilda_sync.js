@@ -241,6 +241,14 @@ async function EpochActivate(password, code, options) {
   if (typeof vault.beginSyncEpochTransition !== 'function') throw EpochRepair();
   return o.VildaEpochSync.activate(vault,password,code,session,options);
 }
+async function EpochGuardSource(slotId, authToken) {
+  var vault = I(), session = LegacySyncSession(false);
+  function check() { session(); PatientClinicalRequireLegacy('sync-epoch-source'); }
+  check();
+  var material = await vault.getSyncMaterial(); check();
+  if (material.slotId !== slotId || material.authToken !== authToken) throw Bpw_przerwane();
+  return check;
+}
 async function EpochReviewSource() {
   var vault = I(), session = LegacySyncSession(false);
   await WorkspaceSyncPrepared('review-sync-source');
@@ -256,6 +264,7 @@ function LegacySyncSession(trackEpoch) {
   var token = native ? vault.captureSyncOperationSession() : null;
   return function check(ignoreEpoch) {
     WorkspaceSyncCheck(vault, owner, generation);
+    if (trackEpoch === false) PatientClinicalRequireLegacy('sync-epoch');
     if (ignoreEpoch !== true && required !== null && required !== EpochRequired()) throw Bpw_przerwane();
     if (native && vault.assertSyncOperationSession(token) !== true) throw Bpw_przerwane();
   };
@@ -438,11 +447,10 @@ var Bze_LIMIT_MS = 3e4, Bze_ZEGAR_MS = 6e4, Bze_MAX_ZDARZEN = 200, Bze_MAX_BAJTO
 var Bze_EID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 var Bze_wLocie = !1; // trwajace pushEvents w tym dokumencie (jedno zadanie w locie)
 function Bze_isEventLogEnabled() {
-  if (EpochRequired()) return false;
   try {
     if (!Bns_gora()) { // P-SYNC-NADAWCA: ramka — wlacznik okna nadrzednego (ta sama domena), bez wlasnego health
       var g = o.top && o.top.VildaSync;
-      return !!g && g !== o.VildaSync && typeof g.isEventLogEnabled == 'function' && g.isEventLogEnabled() === true;
+      return !!g && g !== o.VildaSync && typeof g.isEventLogEnabled == 'function' && g.isEventLogEnabled() === true && !EpochRequired();
     }
     if (!Bdz_ma(Bdz_api[j()], 'events')) return false;
     if (!o.localStorage || o.localStorage.getItem(Bze_KLUCZ) === '0') return false;
@@ -2231,7 +2239,7 @@ function TLibPushCycle ( options ) {TLibAutomatic(); return WorkspaceSyncDispatc
 function TLibFullCycle ( ) {TLibAutomatic(); return WorkspaceSyncDispatch("full", true, function () { return Ht(); });}
 if (o.VildaEpochSync) o.VildaEpochSync.configure({
   base:j,pack:Bgz_pakuj,unpack:Bgz_rozpakuj,legacyDecrypt:ut,
-  guardSource:TLibGuardLegacyDelete,relink:EpochRelink,
+  guardSource:EpochGuardSource,relink:EpochRelink,
   notifyPull:function(result){y(p,{operation:'pull',result:result});},
   applySourceEvent:function(vault,payload){return Bns_dziennik(vault).applyEncryptedEvent(payload);},
   localSource:function(slot){return {localEtag:m(slot).localEtag,localHead:bt(slot),cloudOnly:K()};},

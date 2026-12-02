@@ -1455,7 +1455,8 @@ describe('U2(b): pliki produktu poza sejfem nie znają nowego API', () => {
   // po potwierdzeniu — porzucenie wiersza kolejki i zwolnienie zdarzenia z kwarantanny.
   const WIDOK_USTAWIEN = ['_eventLog', 'outboxCount', 'outboxList', 'quarantineCount', 'quarantineList', 'outboxDiscard',
     'quarantineRelease'];
-  const WZORCE = [/vilda_sync_(?!integration\.js)/, /(?<![A-Za-z0-9_$])Bev_/, /(?<![A-Za-z0-9_$])Bob_/, /(?<![A-Za-z0-9_$])Bem_/];
+  // Te dwa pliki JS są adresami skryptów aplikacji. Bazy kolejki nadal korzystają z chronionego prefiksu.
+  const WZORCE = [/vilda_sync_(?!(?:integration|epoch)\.js\b)/, /(?<![A-Za-z0-9_$])Bev_/, /(?<![A-Za-z0-9_$])Bob_/, /(?<![A-Za-z0-9_$])Bem_/];
   it('żaden plik produktu poza vilda_vault.js nie zawiera _eventLog, nazw API dziennika, magazynu, emisji, partii i przeglądu kolejki (emissionsSettled, onBulkChange, sweepOutbox), VILDA_EVENT_LOG, klucza urządzenia, nazwy bazy kolejki, Bev_, Bob_ ani Bem_', () => {
     const winne = [];
     for (const plik of plikiProdukcyjne()) {

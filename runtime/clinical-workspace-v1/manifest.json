@@ -1,7 +1,7 @@
 {
   "namespace": "vilda-clinical-workspace-runtime",
   "version": 1,
-  "baseVaultSHA256": "dd5ebe638ee388ad4e7b09950f29f0c34c3f08060b1e77eb8e1cc6b4495ed6ad",
+  "baseVaultSHA256": "84e9362bcf9be54d0a0dde27b445d20128ecdefd3c2eaa7770c0cb3a824e8afd",
   "sourceFragmentSHA256": "db44a488a8d1f83174479e73a479b7b3f258ee899a74ea11b7a1cd70f7fdcae1",
   "fragmentSHA256": "b21e0f30357267e97aa9948814d48717fe7ffa7b19c68078d6cdddbabeb100d9",
   "moduleTreeSHA256": "0278bf7106c27008499d80c14acf3e2d733cccb52f3b06debbd91c443874cb25",
@@ -1126,5 +1126,5 @@
     "byteLength": 3267501
   },
   "nativeIntegrationBaseVaultSHA256": "732b860ff28846d8237a28a6f8d628c0224c4a7cacea8f3708c095d169b1aa07",
-  "publicVaultSHA256": "ee255ebd56b059b7052c98e6dbe252c2224899626c0fbcdc905d48d2cfb7d388"
+  "publicVaultSHA256": "8c9e2fccd4429d2209aa46cfd66a4ca9a1df9a441ebfc6810db4843307667c2c"
 }
