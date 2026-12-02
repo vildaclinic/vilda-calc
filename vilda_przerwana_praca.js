@@ -4,10 +4,10 @@
  *
  * iOS zamyka aplikację z ekranu początkowego w tle. Po ponownym uruchomieniu sessionStorage jest pusty:
  * nie ma rekordu sesji sejfu, pacjenta karty (vildaCurrentPatientId), sesji formularza ani zamiaru
- * otwarcia wizyty. Czytelne kopie formularza (sharedUserData, stan DocPro, klucze modułów) leżały w
- * localStorage i wracały po ponownym uruchomieniu do formularza bez karty.
- * Adapter (vilda_persistence_adapter.js, blok P-PRZERWANA-PRACA) usuwa je teraz przy pierwszym dokumencie
- * nowego kontekstu, zanim przeczyta je jakikolwiek skrypt. Ten moduł chroni niezapisaną wizytę:
+ * otwarcia wizyty. Stan formularza w localStorage (sharedUserData, stan DocPro, klucze modułów) zostawał
+ * wtedy bez swojej karty.
+ * Adapter (vilda_persistence_adapter.js, blok P-PRZERWANA-PRACA) usuwa go teraz przy pierwszym dokumencie
+ * nowego kontekstu, zanim wystartują skrypty. Ten moduł chroni niezapisaną wizytę:
  *
  * 1. ZAPIS. Dopóki w tej karcie jest otwarty pacjent z kartoteki i któryś formularz ma niezapisane zmiany,
  *    moduł trzyma w localStorage „kopertę”: stan karty (klucze VildaPersistence.TAB_WORK_KEYS i zamiar

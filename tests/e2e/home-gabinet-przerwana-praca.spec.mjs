@@ -4,9 +4,9 @@ import { choosePatient } from '../support/gabinet-patient-fixture.mjs';
 
 // P-PRZERWANA-PRACA: iOS closes the home-screen app in the background. Its
 // sessionStorage (vault session, the card's patient, the form session) ends,
-// while the readable copies of the form stayed in localStorage and came back as
-// a form without a card. Now a new browsing context removes them first, and an
-// unsaved visit of a record patient survives only as an account-encrypted copy.
+// and the form state in localStorage was left without its card. Now a new
+// browsing context starts from an empty form, and an unsaved visit of a record
+// patient survives only as an account-encrypted copy.
 // After that account signs in the app asks whether to restore it; "Przywróć"
 // replays the F5 path.
 // All data are fictional.
@@ -50,7 +50,7 @@ async function unsavedVisit(context, { height = '154' } = {}) {
   // The copy is written by the module itself (storage events and its poll), not by the test.
   await expect.poll(() => opened.evaluate(() => window.VildaPrzerwanaPraca.stan().wlasnaKoperta),
     { timeout: 15_000 }).toBe(true);
-  // Precondition of every relaunch below: during live work the form is readable in localStorage.
+  // Precondition of every relaunch below: during live work the form state is in localStorage.
   expect(await localCopies(opened, ids.a)).not.toEqual([]);
   return { opened, frame, ids, visitId, rows };
 }
@@ -72,7 +72,7 @@ async function signIn(page, account = ACCOUNT) {
   await login.getByRole('button', { name: 'Zaloguj się', exact: true }).click();
 }
 
-// Readable copies of the patient's form: the name or the record id in clear text.
+// The patient's form state outside the encrypted copy: the name or the record id.
 function localCopies(page, pid) {
   return page.evaluate(([prefix, id]) => Object.keys(localStorage).filter(key => !key.startsWith(prefix))
     .filter(key => { const value = localStorage.getItem(key) || ''; return /Antoni|Fikcyjny/.test(value) || (id && value.includes(id)); }),
@@ -102,7 +102,7 @@ test('phone: an unsaved visit is cleared before sign-in and restored after "Przy
 
   const page = await reopen(context, opened);
   const locked = await shellFrame(page, 'Start');
-  // Before sign-in nothing of the patient is readable or painted.
+  // Before sign-in the form starts empty.
   expect(await localCopies(page, ids.a)).toEqual([]);
   expect(await locked.evaluate(() => ({ height: document.getElementById('height')?.value || '',
     loaded: window.lastLoadedData || null, patient: sessionStorage.getItem('vildaCurrentPatientId') })))

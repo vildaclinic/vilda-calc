@@ -4969,7 +4969,7 @@ wejście; każda para program × preparat × jednostka; kontrola dodatnia: 12 zm
 wykryta). Do tego testy monitora (złota siatka
 punktów, odcinki per kurs) i Karty pacjenta (% dawki zalecanej, odcinki leków) bez zmiany wzorców.
 
-## Łatka P-PRZERWANA-PRACA — przerwana praca w aplikacji z ekranu początkowego (`vilda_persistence_adapter.js` {{ADAPTER_OD}} → {{ADAPTER}}, `ios26-ui.js` {{IOS_OD}} → {{IOS}}, `vilda_auth_ui.css` {{CSS_OD}} → {{CSS}}, nowy `vilda_przerwana_praca.js` 1, 2026-12-02)
+## Łatka P-PRZERWANA-PRACA — przerwana praca w aplikacji z ekranu początkowego (`vilda_persistence_adapter.js` 41 → 42, `ios26-ui.js` 48 → 49, `vilda_auth_ui.css` 95 → 96, nowy `vilda_przerwana_praca.js` 1, 2026-12-02)
 
 Decyzja właściciela 2026-12-02 („Zapytać po zalogowaniu”). Opis działania: `docs/clinical/ALGORITHMS.md`, wpis P-PRZERWANA-PRACA.
 
@@ -4994,7 +4994,7 @@ Tokeny `ios26-ui.js?v=` w `vilda_gh_therapy_resource_audit.js` zrównane z nową
 
 **`vilda_auth_ui.css`.** Na końcu pliku sekcja „P-PRZERWANA-PRACA”: przyciski okna leżą poza `.vilda-auth-root`, więc pod skórką szkła potrzebują reguł z `!important` (wzór: `.vilda-kr-arkusz`) — `.vilda-przerwana-praca-arkusz .vilda-auth-sheet-actions .vilda-auth-btn` (pełna szerokość, 46 px), wariant `-btn-primary` (`var(--primary)`), `:disabled`, `.vilda-przerwana-praca-blad` (`var(--danger)`) i `[hidden]`. Bez stylów wpisanych w JS (strażnik `css-style-elementow`).
 
-## Łatka P-FORMULARZ-BEZ-KARTY — formularz pacjenta z kartoteki bez otwartej karty ({{WERSJE_P14}}, 2026-12-02, decyzja właściciela)
+## Łatka P-FORMULARZ-BEZ-KARTY — formularz pacjenta z kartoteki bez otwartej karty (`custom-fixes.js` 89 → 90, `vilda_chrome.js` 369 → 370, `vilda_chrome.css` 67 → 68, `vilda_data_import_export.js` 137 → 138, `vilda_patient_documents.js` 11 → 12, `vilda_save_status_indicator.js` 56 → 57, `vilda_shell.js` 98 → 99, `vilda_unsaved_guard.js` 16 → 17, 2026-12-02, decyzja właściciela)
 
 Opis działania: `docs/clinical/ALGORITHMS.md`, wpis P-FORMULARZ-BEZ-KARTY.
 

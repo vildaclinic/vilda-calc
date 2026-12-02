@@ -107,13 +107,13 @@ function se(e,t){try{const r=Number(t),n=Date.now()+(Number.isFinite(r)&&r>0?r:0
 /* P-PRZERWANA-PRACA (2026-12-02, decyzja właściciela: „Zapytać po zalogowaniu”).
  * Dotyczy tylko aplikacji z ekranu początkowego iPhone'a (M()) w zwykłym trybie sejfu (!R()).
  * iOS zamyka aplikację w tle. Przy ponownym uruchomieniu sessionStorage jest pusty (brak rekordu
- * sesji sejfu, pacjenta karty i sesji formularza), ale czytelne kopie formularza (f()==="local")
- * zostawały w localStorage i wracały do formularza bez karty po ponownym uruchomieniu.
+ * sesji sejfu, pacjenta karty i sesji formularza), a stan formularza w localStorage (f()==="local")
+ * zostawał bez swojej karty.
  * 1. Bpp_odtworz: jednorazowe odtworzenie stanu karty po „Przywróć” (klucz restoreKey w
  *    sessionStorage zapisuje vilda_przerwana_praca.js tuż przed przeładowaniem). Tylko dokument
  *    najwyższego poziomu, tylko ta sama karta, to samo konto, ważny rekord sesji, ≤ 120 s.
  * 2. Bpp_nowyKontekst: pierwszy dokument nowego kontekstu przeglądania bez rekordu sesji sejfu
- *    usuwa czytelne kopie pacjenta, zanim przeczyta je jakikolwiek skrypt. Znacznik contextKey
+ *    usuwa stan formularza poprzedniego uruchomienia, zanim wystartują skrypty. Znacznik contextKey
  *    (sessionStorage) sprawia, że F5, aktualizacja i kolejne ramki niczego nie usuwają.
  * 3. Bpp_sprzatnij: usuwa wygasłe, uszkodzone i osierocone zaszyfrowane kopie („koperty”).
  * Zaszyfrowaną kopię (kluczem konta) pisze i proponuje po zalogowaniu vilda_przerwana_praca.js.

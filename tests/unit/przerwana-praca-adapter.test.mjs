@@ -5,8 +5,8 @@ import { describe, expect, it } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
 // P-PRZERWANA-PRACA (decyzja właściciela 2026-12-02: „Zapytać po zalogowaniu”). iOS zamyka aplikację z ekranu
-// początkowego w tle; sessionStorage znika, a czytelne kopie formularza zostawały w localStorage i były malowane
-// po ponownym uruchomieniu w formularzu bez karty. Prawdziwy vilda_persistence_adapter.js na atrapie okna: pierwszy dokument
+// początkowego w tle; sessionStorage znika, a stan formularza w localStorage zostawał bez swojej karty.
+// Prawdziwy vilda_persistence_adapter.js na atrapie okna: pierwszy dokument
 // nowego kontekstu usuwa te kopie, F5 i ramki niczego nie usuwają, jednorazowe odtworzenie po „Przywróć” wraca
 // tylko do tej samej karty i konta, a wygasłe koperty znikają. Pełna ścieżka: tests/e2e/home-gabinet-przerwana-praca.spec.mjs.
 
@@ -69,7 +69,7 @@ function zaladuj({ lokalne = {}, sesja = {}, standalone = true, ramka = false } 
 }
 
 describe('P-PRZERWANA-PRACA: nowy kontekst w aplikacji z ekranu początkowego', () => {
-  it('ponowne uruchomienie bez rekordu sesji: czytelne kopie pacjenta znikają, reszta i koperty zostają', () => {
+  it('ponowne uruchomienie bez rekordu sesji: stan formularza pacjenta znika, reszta i koperty zostają', () => {
     const k = KOPERTA + 'u-a::t-stara';
     const lok = { ...KOPIE, ...INNE, [k]: koperta('u-a', 't-stara') };
     const win = zaladuj({ lokalne: lok });
