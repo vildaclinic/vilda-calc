@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.664';
+const SW_VERSION = '1.1.665';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -802,6 +802,7 @@ const CORE_SHELL_URLS = [
   '/inline_ustawienia_04.js?v=20',
   '/jsQR.min.js?v=1',
   '/jszip.min.js?v=1',
+  '/xlsx.full.min.js?v=1',
   '/pdfmake.min.js?v=1',
   '/pdfmake_vfs_fonts.js?v=1',
   '/inline_ustawienia_05.js?v=1',
@@ -3079,6 +3080,7 @@ const CORE_SHELL_URLS = [
   '/vilda_professional_module.js?v=12',
   '/vilda_professional_module.js?v=13',
   '/vilda_professional_module.js?v=14',
+  '/vilda_professional_module.js?v=15',
   '/vilda_persist_runtime.js',
   '/vilda_persist_runtime.js?v=2',
   '/vilda_persist_runtime.js?v=3',
@@ -8370,6 +8372,9 @@ self.addEventListener('fetch', (event) => {
 
   if (request.method !== 'GET') return;
   if (!isHttpRequest(request)) return;
+
+  // Cross-origin scripts without SRI must never be served from the runtime cache.
+  if (request.destination === 'script' && !isSameOrigin(request) && !request.integrity) return;
 
   // Safari/Chrome workaround dla certain only-if-cached requests.
   if (request.cache === 'only-if-cached' && request.mode !== 'same-origin') return;

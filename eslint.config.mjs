@@ -65,6 +65,7 @@ export default defineConfig([
       'coverage/**',
       'jsQR.min.js',
       'jszip.min.js',
+      'xlsx.full.min.js',
       'lucide.min.js',
       'pdfmake.min.js',
       'pdfmake_vfs_fonts.js',

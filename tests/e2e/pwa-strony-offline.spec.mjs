@@ -164,6 +164,24 @@ test('prawdziwy SW bez sieci: DocPro i pozostałe strony z precache startują be
       }
       if (strona === '/docpro.html') {
         await expect.poll(() => page.evaluate(() => typeof window.VildaVault), { message: 'sejf DocPro offline' }).toBe('object');
+        await page.locator('#zscoreFileInput').setInputFiles(path.join(korzen, 'zscore_przyklad_olaf.xlsx'));
+        const [download] = await Promise.all([
+          page.waitForEvent('download', { timeout: 20_000 }),
+          page.locator('#computeZscoreBatch').dispatchEvent('click'),
+        ]);
+        expect(download.suggestedFilename()).toMatch(/\.xlsx$/);
+        await expect.poll(() => page.evaluate(() => window.XLSX?.version)).toBe('0.20.3');
+        await expect(page.locator('script[data-vilda-xlsx-loader]')).toHaveAttribute('integrity', /^sha384-/);
+      }
+      if (strona === '/kalkulator-klirens.html') {
+        const workbook = await page.evaluate(() => {
+          const xlsx = window.XLSX;
+          const source = xlsx.utils.book_new();
+          xlsx.utils.book_append_sheet(source, xlsx.utils.aoa_to_sheet([['Dane fikcyjne', 42]]), 'Próba');
+          const result = xlsx.read(xlsx.write(source, { bookType: 'xlsx', type: 'array' }));
+          return { version: xlsx.version, cell: result.Sheets['Próba'].B1.v };
+        });
+        expect(workbook).toEqual({ version: '0.20.3', cell: 42 });
       }
       if (strona === '/przelicznik-jednostek.html') {
         // All diagram resources must come from the production precache. The

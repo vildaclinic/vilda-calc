@@ -2080,8 +2080,8 @@
   "sha256": "70e6943da0fd94496b4b60f98b1514c56addd7ce64fa29db38873d4b08b153d7"
  },
  "vilda_professional_module.js": {
-  "v": 14,
-  "sha256": "6763872a91371617576969eb25264aceab6a1398ae70792b04526f576f833baa"
+  "v": 15,
+  "sha256": "9505205375ce0dcbbbf03e373acc6f0e4f088cec9a42b5efc949412821a5845d"
  },
  "vilda_professional_summary.css": {
   "v": 4,
@@ -2330,5 +2330,9 @@
  "wfh_module.js": {
   "v": 3,
   "sha256": "783f2a811c275afbb0a240944e5fdcfa6e76cee5983816f19a56d98f4fd5aeb4"
+ },
+ "xlsx.full.min.js": {
+  "v": 1,
+  "sha256": "cc015130aa8521e7f088f88898eba949ccdcbfb38df0bd129b44b7273c3a6f41"
  }
 }
