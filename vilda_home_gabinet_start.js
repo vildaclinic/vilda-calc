@@ -470,10 +470,18 @@
     let reading = null, refreshTask = null, refreshPending = null, refreshTimer = 0, suspended = false;
     let directoryError = false;
     let view = options.initialView === 'office' ? 'office' : 'launch';
+    let handle = null;
     const launchStatus = get('.vgs-launch-status');
     function current() {
       if (destroyed || !scope.isConnected || w.VildaVault !== vault || !w.VildaProAccess?.hasAccess() || !w.VildaAuthUI?.isBootReady()) return false;
       try { vault.assertSyncOperationSession(session); return true; } catch (_) { return false; }
+    }
+    // P-START-PUSTY: an action on a landing whose vault session has ended
+    // discards it, and options.onDestroy lets the owner mount a current one.
+    function live() {
+      if (current()) return true;
+      destroy();
+      return false;
     }
     function visible() { return !suspended && !doc.hidden && !host.hidden && (!pane || pane.isConnected && !pane.hidden); }
     function officeVisible() { return view === 'office' && visible(); }
@@ -485,7 +493,7 @@
       results.replaceChildren();
     }
     async function select(record, mode, context) {
-      if (busy || !current()) return;
+      if (busy || !live()) return;
       const request = sequence;
       closeSearch();
       busy = true;
@@ -804,7 +812,7 @@
       return message;
     }
     function openAll(key, context) {
-      if (!current() || busy || !options.onAll) return;
+      if (busy || !live() || !options.onAll) return;
       return openEntry(() => options.onAll(key,context));
     }
     for (const button of page.querySelectorAll('[data-all]')) {
@@ -1043,6 +1051,7 @@
       // Keep the stylesheet attached across views and discard the session DOM.
       launcher.remove(); page.remove(); dialog.remove();
       if (active?.scope === scope) active = null;
+      if (handle) options.onDestroy?.(handle);
     }
     // This field filters the directory. Document-level input/change handlers
     // update the clinical forms and their tools.
@@ -1082,7 +1091,7 @@
       requestRefresh();
     },listen);
     function showView(next, focus = false) {
-      if (!current()) return;
+      if (!live()) return;
       view = next === 'office' ? 'office' : 'launch';
       closeSearch();
       launcher.hidden = view !== 'launch';
@@ -1102,12 +1111,12 @@
       return refresh();
     }
     function openQuick() {
-      if (!current() || dialog.open) return;
+      if (!live() || dialog.open) return;
       closeSearch();
       showQuick();
     }
     async function openEntry(handler) {
-      if (busy || !current()) return;
+      if (busy || !live()) return;
       busy = true;
       const status = view === 'office' ? feedback : launchStatus;
       status.textContent = '';
@@ -1122,7 +1131,7 @@
     get('[data-entry="rapid"]').onclick = () => openEntry(options.onRapid);
     get('[data-entry="quick"]').onclick = openQuick;
     const showQuick = bindQuick(dialog,current);
-    active = {scope,vault,destroy,refresh() {
+    active = handle = {scope,vault,destroy,isCurrent:current,refresh() {
       if (!current()) { destroy(); return; }
       invalidateDirectory();
       recentCache.dates.clear();

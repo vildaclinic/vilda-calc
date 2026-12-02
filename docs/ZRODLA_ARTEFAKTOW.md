@@ -4573,6 +4573,25 @@ SHA bez zmian) stosują tę samą jedną zmianę do wyroczni w samym teście (`Z
 `tests/unit/gh-edycja-karta.test.mjs` (atrapa monitora) i `tests/e2e/gh-edycja-karta.spec.mjs` (DocPro w powłoce).
 Reguły, przypadki i granice: `docs/clinical/ALGORITHMS.md`, P-GH-EDYCJA-KARTA.
 
+## Powłoka i Start — jedno przywrócenie sesji w panelu, nowy ekran startowy po utracie ważności sesji (P-START-PUSTY; `vilda_frame_sync.js` 3 → 4, `vilda_home_gabinet_start.js` 19 → 20, `vilda_home_gabinet.js` 35 → 36, 2026-12-02)
+
+Zgłoszenie z iPhone'a (PWA): po ponownym otwarciu aplikacji i zalogowaniu w powłoce Start pokazywał kafelki „Rozpocznij pracę”, a po przejściu do DocPro i z powrotem był pusty do przeładowania. Zablokowany panel dostawał sygnał tego samego logowania dwa razy (BroadcastChannel `vilda-auth` i zdarzenie `storage` klucza `vilda-auth-ping-v1`) i dwa razy wołał `VildaVault.tryRestoreSession()`. `_a()` w sejfie sprawdza `T()` przed pierwszym `await`, więc oba wywołania kończyły się `He("restore")`, a drugie odblokowanie unieważniało tokeny `captureSyncOperationSession()` pobrane między nimi. Ekran startowy Gabinetu zamontowany w tej chwili po ukryciu panelu sam się kończył, a Gabinet trzymał jego martwy uchwyt.
+
+Zmiana `vilda_frame_sync.js` jest wprowadzona bezpośrednio w publikowanym artefakcie (jedna zminifikowana linia), kotwicami występującymi dokładnie raz w pliku z `audyt` `3aea9273`, bez ponownej minifikacji:
+
+- Przed `function _(){` dodane są: komentarz `P-START-PUSTY`; zmienne `Fs_przywracanie` (obietnica przywracania w toku) i `Fs_ponownie` (sygnał, który przyszedł w trakcie); funkcja `Fs_koniec(z)`, która zwalnia lot `z` i zwraca, czy w trakcie przyszedł kolejny sygnał; zmienne `Fs_czekam` i `Fs_wymus`; funkcja `Fs_startTrwa()` — prawda, gdy start modułu konta tego dokumentu jeszcze trwa (`VildaAuthUI.isBootReady()` false albo, przed wykonaniem skryptu, strona się wczytuje i ma `<script>` `vilda_auth_ui.js`); funkcja `Fs_poStarcie()` — jedno czekanie na `vilda:auth-boot-settled` (dokument) albo `load` (okno, gdy skrypt modułu konta się nie wykonał), najwyżej 5 s; potem `_()` jeszcze raz (po 5 s z pominięciem czekania).
+- W `_()` gałąź „klucz sesji jest, sejf zablokowany” (`if(n&&!t){`) zaczyna się od `if(Fs_przywracanie){Fs_ponownie=!0;return}if(Fs_startTrwa()){Fs_poStarcie();return}`.
+- `Promise.resolve(s.tryRestoreSession()).then(m).catch(a)` zastępuje `var z=Fs_przywracanie=Promise.resolve(s.tryRestoreSession()).then(function(){Fs_koniec(z)?_():m()}).catch(function(){Fs_koniec(z);a()})`: po sygnale w trakcie stan jest sprawdzany ponownie (`_()`) zamiast samego powiadomienia `m()`; odrzucenie przeładowuje dokument jak dotąd (`a()`).
+- Wyjątek synchroniczny (`catch{a();return}`) najpierw zeruje `Fs_przywracanie`.
+
+Czekanie na start modułu konta zamyka dwa wyścigi z `Ei()` w `vilda_auth_ui.js`, który sam przywraca sesję karty: przywrócenie z FS w trakcie startu odblokowywało sejf drugi raz, a gdy FS zdążył przed modułem konta, start dostawał `false` (sejf już odblokowany) i pokazywał „Kto się loguje?” nad odblokowanym panelem. Gałąź `n===t` (`m()`), gałąź wylogowania (`Fs_usuwa()||a()`), nasłuchy kanału i zdarzenia `storage` oraz publiczne `window.VildaFrameSync` (`ping`, `resync`, `sender`) są bez zmian. Sygnał w innym stanie niż „klucz jest, sejf zablokowany” nie czeka (np. wylogowanie przy odblokowanym panelu przeładowuje go od razu).
+
+Czytelne `vilda_home_gabinet_start.js` i `vilda_home_gabinet.js` zmieniają się wprost. `VildaHomeGabinetStart.mount()` przyjmuje `options.onDestroy(handle)`, wołane z `destroy()`, a uchwyt ma `isCurrent`. Akcje lekarza (`select`, `openAll`, `showView`, `openQuick`, `openEntry`) na ekranie z nieaktualną sesją sejfu kończą go (`live()`). Gabinet zeruje `picker` przed `destroy()` (`destroyPicker`), po zakończeniu bieżącego ekranu planuje `render()` (`pickerEnded`), a `render()` montuje nowy ekran w miejsce uchwytu z `isCurrent() === false`.
+
+Znane ograniczenie, poza tą zmianą: wylogowanie w powłoce w trakcie przywracania w panelu, zanim panel zaimportuje klucz, zostawia panel odblokowany, bo `tryRestoreSession` kończy się ponownym zapisem sesji karty (`Ae()`), więc ponowne sprawdzenie stanu po przywróceniu widzi klucz. Wymaga zmiany w `vilda_vault.js` (sprawdzenie zapisu sesji przed jego ponownym zapisem); przypadek FS2 przypina obecne zachowanie.
+
+Testy: `tests/unit/frame-sync-jedno-przywrocenie.test.mjs` (prawdziwy sejf i `vilda_frame_sync.js` w powłoce i panelu, FS1–FS3 i FSB1–FSB4), `tests/e2e/home-gabinet-start-landing.spec.mjs` (logowanie w powłoce po ponownym otwarciu, Start → DocPro → Start; ekran startowy z nieaktualną sesją).
+
 ## `gh_igf_therapy.js` — czytelne źródło zamiast artefaktu (P-GH-DO-KARTY, etap 2, krok 2; 2026-12-01)
 
 Decyzja właściciela z 2026-12-01 (D5 c: „czytelny wprost”): kalkulator GH/IGF-1 jest publikowany jako czytelny plik,
