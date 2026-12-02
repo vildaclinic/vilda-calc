@@ -170,6 +170,7 @@ const CORE_SHELL_URLS = [
   '/style.css?v=97',
   '/style.css?v=98',
   '/style.css?v=99',
+  '/style.css?v=100',
   '/lab_clinical_panels.js?v=141',
   '/lab_clinical_panels.js?v=143',
   // DEFER-P1c: bloki inline wyniesione do plików defer (39 szt.)

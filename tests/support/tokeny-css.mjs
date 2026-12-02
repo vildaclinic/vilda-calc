@@ -64,12 +64,12 @@ export const POMIJANE_TOKENY = new Set([
   // zmiennej zmieniłoby kolor komunikatu po eksporcie — token zostaje poza tą ratą
   'success',
   // aliasy i zmienne modułów z dalszych bloków :root style.css: ta sama wartość ma nazwę kanoniczną (primary, bg…)
-  'brand', 'brand-light', 'card-bg', 'snake-color',
+  'brand', 'brand-light', 'card-bg',
   // rata 2b — zero nie jest odstępem (617 użyć w resetach marginesów); „80px" to ponowna deklaracja --mobile-dock-height
   // w zapytaniu o media, nie literał w regule; --radius (12px efektywnie, 8px w martwej pierwszej deklaracji) i zmienne
-  // modułów w dalszych blokach :root style.css (pulse-ring, metabolic-summary-border-radius, snake-/summary-border-thickness)
+  // modułów w dalszych blokach :root style.css (pulse-ring, metabolic-summary-border-radius, summary-border-thickness)
   // niosą znaczenie komponentu — literał tej samej liczby dostaje nazwę ze skali (radius-12, space-12px, border-pro)
-  'space-0', 'mobile-dock-height-compact', 'radius', 'pulse-ring', 'metabolic-summary-border-radius', 'snake-border-thickness', 'summary-border-thickness',
+  'space-0', 'mobile-dock-height-compact', 'radius', 'pulse-ring', 'metabolic-summary-border-radius', 'summary-border-thickness',
   // rata 2b — tokeny układu nazwane od komponentu, których wartość dzielą niepowiązane elementy (44px to nie tylko strzałka
   // powłoki, 520px nie tylko kadr wideo edu, 760px nie tylko modal tarczycowy): var(--shell-scroll-top-size) na awatarze
   // logowania wprowadzałby w błąd — zostają literałami do czasu nadania nazw ze skali (decyzja właściciela);
