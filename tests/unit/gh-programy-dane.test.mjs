@@ -43,9 +43,9 @@ function tabelaZDanych(dane) {
   return tabela;
 }
 
-describe('VildaGhProgramyDane, wersje 2–3 — tabela programów kalkulatora 1:1', () => {
+describe('VildaGhProgramyDane, od wersji 2 — tabela programów kalkulatora 1:1 (wersja 4: dawki odniesienia Karty, osobno)', () => {
   it('kolejność programów i preparat domyślny jak PROGRAM_ORDER i DEFAULT_DRUG_BY_PROGRAM przed zmianą', () => {
-    expect(D.wersja).toBe(3);
+    expect(D.wersja).toBe(4);
     expect(D.programy.map((p) => p.kod)).toEqual(KOLEJNOSC_PRZED);
     for (const p of D.programy) expect(p.preparatDomyslny, p.kod).toBe(DOMYSLNY_PREPARAT_PRZED[p.kod]);
   });

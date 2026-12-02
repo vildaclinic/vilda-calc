@@ -765,7 +765,8 @@ export function utworzAtrapeMonitoraGh(opcje = {}) {
   if (modulPunktow) zaladujModulPunktow(typeof zrodla['vilda_gh_punkty.js'] === 'string' ? zrodla['vilda_gh_punkty.js'] : undefined);
   // P-GH-WZNOWIENIE część 2: reguła kursów (jak docpro.html: po vilda_gh_punkty.js, przed monitorem).
   if (modulKursow) wykonaj('vilda_trajectory_analysis.js');
-  if (metryki) for (const plik of ['vilda_tempo_wzrastania.js', 'gh_therapy_segments.js', 'vilda_gh_response_b64.js']) wykonaj(plik);
+  // vilda_gh_programy_dane.js jak na docpro.html (dawki odniesienia odcinków; monitor bierze z odcinków tylko ghSegmentByDrug).
+  if (metryki) for (const plik of ['vilda_tempo_wzrastania.js', 'vilda_gh_programy_dane.js', 'gh_therapy_segments.js', 'vilda_gh_response_b64.js']) wykonaj(plik);
   let monitor;
   if (typeof zrodla['gh_therapy_monitor.js'] === 'string') monitor = kompiluj(zrodla['gh_therapy_monitor.js']);
   else monitor = monitorSkompilowany || (monitorSkompilowany = kompiluj(zrodlo('gh_therapy_monitor.js')));

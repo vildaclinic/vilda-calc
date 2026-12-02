@@ -756,8 +756,8 @@
   "sha256": "8117c8e125f40fed62887f2e240eeacf5526a0fa3b9eb888d43e32cd5fcead84"
  },
  "gh_therapy_segments.js": {
-  "v": 6,
-  "sha256": "c5e8c9cecfb43668ffa7ca0c629da211a0dfa1911bec45d64e0cbf01beeb8472"
+  "v": 7,
+  "sha256": "1562d1a6babee9c000340a1857660f230a8a6c8d7c0dfcc2c0cc09b04909a5a5"
  },
  "growth-basic-module.js": {
   "v": 27,
@@ -1500,8 +1500,8 @@
   "sha256": "769aa51706acb5a8795264bb3b71b2567f70edf7da5b0774891c77331c588556"
  },
  "vilda_gh_programy_dane.js": {
-  "v": 3,
-  "sha256": "d451b5fed6d726c4223ee23802a89d66e7061ae46a678501958f3ece9f0ad9ac"
+  "v": 4,
+  "sha256": "56517f7bc51084470e915545ae29ec48b837b2b27bb9dfcd8d95e6ca4abb227f"
  },
  "vilda_gh_punkt_z_wiersza.css": {
   "v": 2,
