@@ -906,6 +906,7 @@
       "addedSnapshots": 2,
       "importedPatientNotes": 1,
       "isNew": true,
+      "skippedPatientNotes": 0,
       "skippedSnapshots": 0,
       "totalSnapshots": 2
      },
@@ -2289,6 +2290,7 @@
       "addedSnapshots": 2,
       "importedPatientNotes": 1,
       "isNew": true,
+      "skippedPatientNotes": 0,
       "skippedSnapshots": 0,
       "totalSnapshots": 2
      },
@@ -3467,6 +3469,7 @@
       "addedSnapshots": 2,
       "importedPatientNotes": 1,
       "isNew": true,
+      "skippedPatientNotes": 0,
       "skippedSnapshots": 0,
       "totalSnapshots": 2
      },
@@ -4498,6 +4501,7 @@
       "addedSnapshots": 2,
       "importedPatientNotes": 1,
       "isNew": true,
+      "skippedPatientNotes": 0,
       "skippedSnapshots": 0,
       "totalSnapshots": 2
      },
