@@ -1,8 +1,9 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { parse } from 'espree';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 import { atrapaDokumentu } from '../support/atrapa-dom-lekka.mjs';
+import { powloka } from '../support/powloka-harness.mjs';
 import { verifyClinicalWorkspaceBackup } from '../../tools/check_clinical_workspace_backup_boundary.mjs';
 
 const settle = async () => { for (let index = 0; index < 45; index++) await Promise.resolve(); };
@@ -100,6 +101,190 @@ describe('actual legacy backup functions respect the native clinical route', () 
     const f = fixture(); f.vault.preparePatientClinicalRoute.mockImplementation(async () => { f.state.userId = 'other-account'; f.state.generation++; return { mode: 'legacy' }; });
     expect(await f.api.tryAutoVaultBackup({ force: true })).toMatchObject({ skipped: true, reason: 'route-unavailable' });
     expect(f.vault.exportVaultBackup).not.toHaveBeenCalled();
+  });
+});
+
+describe('scheduling the real patient-saved backup', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  function scheduled({ shell = true, mode = 'legacy' } = {}) {
+    const f = fixture(mode);
+    f.win.setTimeout = vi.fn(setTimeout);
+    f.win.clearTimeout = clearTimeout;
+    f.win.performance = { now: () => Date.now() };
+    for (const target of [f.win, f.document]) {
+      const events = new EventTarget();
+      for (const method of ['addEventListener', 'removeEventListener', 'dispatchEvent']) {
+        target[method] = events[method].bind(events);
+      }
+    }
+    const save = id => f.state.saved({ patientId: id || 'fictional-patient' });
+    if (!shell) return { ...f, save };
+
+    // Use real shell navigation, with the harness's two iframe documents and
+    // the same visible-pane lookup as a browser. The exporting Start frame
+    // stays alive while the active frame changes to the calendar.
+    const host = powloka(null, win => win.history.replaceState(null, '', '#/start'));
+    const start = host.load('start');
+    start.contentDocument.readyState = 'complete';
+    const originalQuery = host.doc.querySelector;
+    host.doc.querySelector = selector => selector === '#appPanes iframe.app-pane:not([hidden])'
+      ? [...host.ramki.values()].find(frame => !frame.hidden) : originalQuery(selector);
+    f.win.parent = host.win;
+    f.win.frameElement = start;
+    const openCalendar = () => {
+      host.shell.navigate('terminarz');
+      const calendar = host.ramki.get('terminarz.html');
+      expect(start.hidden).toBe(true);
+      expect(calendar.hidden).toBe(false);
+      return calendar;
+    };
+    return { ...f, save, openCalendar };
+  }
+  const advance = ms => vi.advanceTimersByTimeAsync(ms);
+
+  it('starts on time in a standalone document and in an unchanged visible shell', async () => {
+    const page = scheduled({ shell: false }), office = scheduled();
+    page.save(); office.save();
+    await advance(1999);
+    expect(page.vault.exportVaultBackup).not.toHaveBeenCalled();
+    await advance(1);
+    expect(page.vault.exportVaultBackup).toHaveBeenCalledTimes(1);
+    await advance(1999);
+    expect(office.vault.exportVaultBackup).not.toHaveBeenCalled();
+    await advance(1);
+    expect(office.vault.exportVaultBackup).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets a navigation begun after the two-second debounce reach a usable calendar before export', async () => {
+    const f = scheduled();
+    f.save();
+    await advance(3000);
+    const calendar = f.openCalendar();
+    await advance(1500);
+    expect(f.vault.exportVaultBackup).not.toHaveBeenCalled();
+    calendar.contentDocument.readyState = 'complete';
+    await advance(150);
+    expect(f.vault.exportVaultBackup).not.toHaveBeenCalled();
+    calendar.contentWindow.VildaAuthUI.isBootReady = () => true;
+    await advance(150);
+    expect(f.vault.exportVaultBackup).not.toHaveBeenCalled();
+    const button = calendar.contentDocument.createElement('button');
+    calendar.contentDocument.querySelector = selector => selector === '#terminarzRoot #tzNext' ? button : null;
+    await advance(150);
+    expect(f.vault.exportVaultBackup).toHaveBeenCalledTimes(1);
+    expect(f.state.prefs.lastVaultBackupFilename).toMatch(/\.wiw$/);
+  });
+
+  it('backs up by the hard deadline even when the source frame stays hidden and the target never finishes', async () => {
+    const f = scheduled();
+    f.save();
+    await advance(2500);
+    f.openCalendar();
+    await advance(9499);
+    expect(f.vault.exportVaultBackup).not.toHaveBeenCalled();
+    expect(f.win.requestIdleCallback).toBeUndefined();
+    await advance(1);
+    expect(f.vault.exportVaultBackup).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the first outstanding deadline across repeated saves, including one just before it expires', async () => {
+    const f = scheduled();
+    f.save();
+    for (let i = 0; i < 3; i++) {
+      await advance(3000);
+      f.save();
+    }
+    await advance(2999);
+    f.save();
+    expect(f.vault.exportVaultBackup).not.toHaveBeenCalled();
+    await advance(1);
+    expect(f.vault.exportVaultBackup).toHaveBeenCalledTimes(1);
+    await advance(12000);
+    expect(f.storage.putPrefs).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['other account', 'lock', 'reopened account'])('drops a pending export on %s', async change => {
+    const f = scheduled();
+    f.save();
+    await advance(2500);
+    if (change === 'other account') f.state.userId = 'other-fictional-user';
+    else if (change === 'lock') f.state.locked = true;
+    else f.state.generation++;
+    await advance(12000);
+    expect(f.vault.exportVaultBackup).not.toHaveBeenCalled();
+    expect(f.storage.putPrefs).not.toHaveBeenCalled();
+  });
+
+  it('gives a fresh session its own deadline after locking and reopening the same account', async () => {
+    const f = scheduled();
+    f.save();
+    await advance(3000);
+    f.openCalendar();
+    await advance(8000);
+    f.state.locked = true;
+    f.state.generation++;
+    f.state.locked = false;
+    f.save();
+    await advance(11999);
+    expect(f.vault.exportVaultBackup).not.toHaveBeenCalled();
+    await advance(1);
+    expect(f.vault.exportVaultBackup).toHaveBeenCalledTimes(1);
+  });
+
+  it('coalesces two saves and ignores a replaced callback even if delivered late', async () => {
+    const f = scheduled();
+    f.save('first');
+    const replaced = f.win.setTimeout.mock.calls[0][0];
+    await advance(1000);
+    f.save('second');
+    await advance(2999);
+    replaced(); await settle();
+    expect(f.vault.exportVaultBackup).not.toHaveBeenCalled();
+    await advance(1000);
+    expect(f.vault.exportVaultBackup).not.toHaveBeenCalled();
+    await advance(1);
+    expect(f.vault.exportVaultBackup).toHaveBeenCalledTimes(1);
+    await advance(12000);
+    expect(f.storage.putPrefs).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['pagehide', 'visibilitychange'])('flushes a due backup once on %s', async type => {
+    const f = scheduled();
+    f.save();
+    await advance(3000);
+    f.openCalendar();
+    expect(f.vault.exportVaultBackup).not.toHaveBeenCalled();
+    if (type === 'visibilitychange') {
+      f.document.dispatchEvent(new Event(type));
+      await settle();
+      expect(f.vault.exportVaultBackup).not.toHaveBeenCalled();
+      f.document.hidden = true;
+      f.document.dispatchEvent(new Event(type));
+    } else {
+      f.win.dispatchEvent(new Event(type));
+    }
+    await settle();
+    expect(f.vault.exportVaultBackup).toHaveBeenCalledTimes(1);
+    await advance(12000);
+    expect(f.storage.putPrefs).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps force immediate and respects a switch to protected data before a deferred export', async () => {
+    const f = scheduled();
+    f.save(); f.openCalendar();
+    await advance(2500);
+    expect(await f.api.tryAutoVaultBackup({ force: true })).toMatchObject({ skipped: false });
+    expect(f.vault.exportVaultBackup).toHaveBeenCalledTimes(1);
+
+    const other = scheduled();
+    other.save();
+    await advance(2500);
+    other.state.route = { mode: 'protected-workspace' };
+    await advance(12000);
+    expect(other.vault.exportVaultBackup).not.toHaveBeenCalled();
+    expect(other.storage.putPrefs).not.toHaveBeenCalled();
   });
 });
 

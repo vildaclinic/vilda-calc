@@ -1,0 +1,82 @@
+function AutoBackupShell() {
+  try {
+    const host = o.parent;
+    return host?.VildaShell ? { shell: host.VildaShell, document: host.document } : null;
+  } catch { return null; }
+}
+function AutoBackupPaneLoading(host) {
+  try {
+    const doc = host.document, frame = doc.querySelector('#appPanes iframe.app-pane:not([hidden])');
+    if (!frame) return false;
+    const pane = frame.contentDocument;
+    if (doc.getElementById('appShellSkeleton')?.hidden === false || !pane
+        || pane.readyState !== 'complete' || !pane.documentElement.classList.contains('vilda-embedded')) return true;
+    if (host.shell.getCurrentRoute() !== 'terminarz') return false;
+    return !frame.contentWindow.VildaAuthUI?.isBootReady?.() || !pane.querySelector('#terminarzRoot #tzNext');
+  } catch { return false; }
+}
+function O() {
+  if (x) return;
+  const vault = u();
+  if (!vault || typeof vault.onPatientSaved !== 'function') { B('VildaVault niedostępny — pomijam wpięcie auto-eksportu.'); return; }
+  const now = () => o.performance?.now() ?? Date.now();
+  const navigationGraceMs = 4000, maxWaitMs = 12000;
+  let pending;
+  vault.onPatientSaved(function (event) {
+    if (!event?.patientId) return;
+    const savedAt = now(), host = AutoBackupShell();
+    // Keep the original debounce for a burst of writes. Once a backup is due,
+    // a later save must not restart its maximum navigation wait.
+    const alreadyDue = pending?.deferred && pending.isCurrent();
+    const deadline = alreadyDue ? pending.deadline : savedAt + maxWaitMs;
+    pending?.cancel();
+    const account = vault.getCurrentUser()?.userId;
+    if (!account) return;
+    const session = vault.captureSyncOperationSession?.();
+    let timer;
+    function isCurrent() {
+      if (!vault.isUnlocked() || vault.getCurrentUser()?.userId !== account) return false;
+      try { if (session !== undefined) vault.assertSyncOperationSession(session); } catch { return false; }
+      return true;
+    }
+    function cancel() {
+      o.clearTimeout(timer);
+      o.removeEventListener?.('pagehide', flush);
+      o.document?.removeEventListener?.('visibilitychange', onVisibility);
+      if (pending === job) pending = null;
+    }
+    function flush() {
+      if (pending !== job) return;
+      cancel();
+      Promise.resolve().then(function () { if (isCurrent()) return K(); })
+        .catch(function (error) { P('auto-vault-backup failed', error); });
+    }
+    function onVisibility() { if (o.document.hidden) flush(); }
+    function watchExit() {
+      if (job.deferred) return;
+      job.deferred = true;
+      o.addEventListener?.('pagehide', flush);
+      o.document?.addEventListener?.('visibilitychange', onVisibility);
+    }
+    function due() {
+      if (pending !== job) return;
+      if (!isCurrent()) { cancel(); return; }
+      const time = now(), remaining = deadline - time;
+      if (host && !host.document.hidden && remaining > 0) {
+        // Allow a post-save menu click, then let a cold pane become usable.
+        const grace = savedAt + navigationGraceMs - time;
+        if (grace > 0 || AutoBackupPaneLoading(host)) {
+          watchExit();
+          timer = o.setTimeout(due, Math.min(remaining, grace > 0 ? grace : 150));
+          return;
+        }
+      }
+      flush();
+    }
+    const job = { cancel, isCurrent, deadline, deferred: false };
+    pending = job;
+    if (alreadyDue) watchExit();
+    timer = o.setTimeout(due, Math.min(Y, Math.max(0, deadline - savedAt)));
+  });
+  x = true;
+}
