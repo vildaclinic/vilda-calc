@@ -213,8 +213,17 @@
     });
   }
   function destroyPicker() {
-    picker?.destroy();
+    const ended = picker;
     picker = null;
+    ended?.destroy();
+  }
+  // P-START-PUSTY: the landing ends itself when its vault session changes (a
+  // second unlock in this document, a lock) and is then hidden or touched. A
+  // kept handle to it left Start blank until a reload; mount a current one.
+  function pickerEnded(ended) {
+    if (ended !== picker) return;
+    picker = null;
+    schedule();
   }
   function detach(force) {
     return !w.VildaHomePatient?.isInlineOpen?.() || w.VildaHomePatient.closeInline(force) !== false;
@@ -358,12 +367,13 @@
     if (!target || screen === 'start') {
       setScreen('start');
       header.hidden = overview.hidden = true; landing.hidden = false;
+      if (picker?.isCurrent?.() === false) destroyPicker();
       if (!picker) picker = w.VildaHomeGabinetStart.mount(landing, {onSelect:selectPatient,
         initialView:entryView, onViewChange: view => {
           entryView = view;
           if (['start','office'].includes(main.dataset.vhomeScreen)) setScreen('start');
         },
-        onAll:openOfficeList, onRapid:enterRapid, onNewPatient:showRegistration});
+        onAll:openOfficeList, onRapid:enterRapid, onNewPatient:showRegistration, onDestroy:pickerEnded});
       return;
     }
     if (!owns(target)) {
