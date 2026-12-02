@@ -1,5 +1,6 @@
 (function(v){"use strict";if(!v||v.VildaVault&&v.VildaVault.__vildaVault)return;// Private checkpoint scopes never select patient authority or invoke V1 export.
 const PatientCheckpointNativeAdapters = new WeakSet();
+const RecentVisitNativeConnections = new WeakMap();
 const PatientCheckpointScopes = new Set();
 let PatientCheckpointHooks = false;
 function PatientCheckpointError(code, message) {
@@ -152,7 +153,7 @@ async commitReminderForUser(user, change) {PatientClinicalGuard(user);
       } catch (caught) { error = caught; tx.abort(); }
     }; });
   });
-},async removePatientNoteForUser(o,a){PatientClinicalGuard(o);const i=(PatientClinicalWriteValue(o,await r(o))).transaction(vt,"readwrite").objectStore(vt);return await t(i.delete(a)),!0},/* P-NOTATKI-ZA-KARTA (przeglad 1, F3): pojedynczy nagrobek notatki (ls, Eb, ratunek) bez pelnej listy. */async getPatientNoteTombstoneForUser(o,a){const i=(await r(o)).transaction(Kt,"readonly").objectStore(Kt);return t(i.get(a))},async listPatientNoteTombstonesForUser(o){const s=(await r(o)).transaction(Kt,"readonly").objectStore(Kt);return t(s.getAll())},async putPatientNoteTombstoneForUser(o,a){PatientClinicalGuard(o);const i=(PatientClinicalWriteValue(o,await r(o))).transaction(Kt,"readwrite").objectStore(Kt),c={id:a.id,deletedAtISO:a.deletedAtISO};/* P-NOTATKI-1 (G6): nagrobek notatki pacjenta niesie rev kasowanej wersji — bez tego wskrzeszenie wracalo do rev 1 i przegrywalo ze starsza edycja z innego urzadzenia. */typeof a.rev=="number"&&isFinite(a.rev)&&a.rev>0&&(c.rev=a.rev);/* P-NOTATKI-ZA-KARTA (D-21 A): nagrobek z „Usun pacjenta” niesie wazne pole deletedWithPatient (Bnp_pole); niewazne i obce pola dalej odpadaja. */{const Qw=Bnp_pole(a);Qw&&(c.deletedWithPatient=Qw)}return await t(i.put(c)),c},async removePatientNoteTombstoneForUser(o,a){PatientClinicalGuard(o);const i=(PatientClinicalWriteValue(o,await r(o))).transaction(Kt,"readwrite").objectStore(Kt);return await t(i.delete(a)),!0},async listPatientListsForUser(o){const s=(await r(o)).transaction(Pt,"readonly").objectStore(Pt);return t(s.getAll())},async getPatientListForUser(o,a){const i=(await r(o)).transaction(Pt,"readonly").objectStore(Pt);return t(i.get(a))},async putPatientListForUser(o,a){PatientClinicalGuard(o);const i=(PatientClinicalWriteValue(o,await r(o))).transaction(Pt,"readwrite").objectStore(Pt);return await t(i.put(a)),a},async removePatientListForUser(o,a){PatientClinicalGuard(o);const i=(PatientClinicalWriteValue(o,await r(o))).transaction(Pt,"readwrite").objectStore(Pt);return await t(i.delete(a)),!0},async listPatientListTombstonesForUser(o){const s=(await r(o)).transaction(Vt,"readonly").objectStore(Vt);return t(s.getAll())},async putPatientListTombstoneForUser(o,a){PatientClinicalGuard(o);const i=(PatientClinicalWriteValue(o,await r(o))).transaction(Vt,"readwrite").objectStore(Vt),c={id:a.id,deletedAtISO:a.deletedAtISO};return await t(i.put(c)),c},async removePatientListTombstoneForUser(o,a){PatientClinicalGuard(o);const i=(PatientClinicalWriteValue(o,await r(o))).transaction(Vt,"readwrite").objectStore(Vt);return await t(i.delete(a)),!0}};PatientCheckpointNativeAdapters.add(PatientCheckpointNativeAdapter);return PatientCheckpointNativeAdapter;}function Ze(t){const e=t&&typeof t.persistKey=="string"?t.persistKey:null,n=t&&t.durableBackend?t.durableBackend:null,r=t&&typeof t.durableKey=="string"?t.durableKey:e,o=new Map,a=new Map;function s(u){if(typeof u!="string"||!u)throw Bnu_blad();a.has(u)||a.set(u,{meta:null,patients:new Map,snapshots:new Map,tombstones:new Map,notes:new Map,noteTombstones:new Map,patientNotes:new Map,patientNoteTombstones:new Map,patientLists:new Map,patientListTombstones:new Map,cienie:new Map});const f=a.get(u);return f.tombstones||(f.tombstones=new Map),f.notes||(f.notes=new Map),f.noteTombstones||(f.noteTombstones=new Map),f.patientNotes||(f.patientNotes=new Map),f.patientNoteTombstones||(f.patientNoteTombstones=new Map),f.patientLists||(f.patientLists=new Map),f.patientListTombstones||(f.patientListTombstones=new Map),f.cienie||(f.cienie=new Map),f}let i=!1,c=!1,Bzr_z=!1;function l(){return{registry:Array.from(o.entries()),userDbs:Array.from(a.entries()).map(function(u){const f=u[1];return[u[0],{meta:f.meta||null,patients:Array.from(f.patients.entries()),snapshots:Array.from(f.snapshots.entries()),tombstones:Array.from((f.tombstones||new Map).entries()),notes:Array.from((f.notes||new Map).entries()),noteTombstones:Array.from((f.noteTombstones||new Map).entries()),patientNotes:Array.from((f.patientNotes||new Map).entries()),patientNoteTombstones:Array.from((f.patientNoteTombstones||new Map).entries()),patientLists:Array.from((f.patientLists||new Map).entries()),patientListTombstones:Array.from((f.patientListTombstones||new Map).entries())}]})}}function y(){if(!e||c)return;let u=null;try{!Bzr_z&&typeof v.sessionStorage<"u"&&v.sessionStorage&&(u=l(),v.sessionStorage.setItem(e,JSON.stringify(u)))}catch(f){}if(n&&r)try{u||(u=l()),n.writeState(r,u)}catch(f){}}function d(){if(e&&!i){i=!0;try{v.setTimeout(function(){i=!1,y()},0)}catch{i=!1,y()}}}function p(){i&&(i=!1,y())}if(e)try{typeof v.window<"u"&&typeof v.window.addEventListener=="function"&&(v.window.addEventListener("beforeunload",p),v.window.addEventListener("pagehide",p))}catch(u){}function w(u){if(!u)return!1;let f=!1;return(u.registry||[]).forEach(function(m){o.set(m[0],m[1]),f=!0}),(u.userDbs||[]).forEach(function(m){const E=m[1]||{};a.set(m[0],{meta:E.meta||null,patients:new Map(E.patients||[]),snapshots:new Map(E.snapshots||[]),tombstones:new Map(E.tombstones||[]),notes:new Map(E.notes||[]),noteTombstones:new Map(E.noteTombstones||[]),patientNotes:new Map(E.patientNotes||[]),patientNoteTombstones:new Map(E.patientNoteTombstones||[]),patientLists:new Map(E.patientLists||[]),patientListTombstones:new Map(E.patientListTombstones||[]),cienie:new Map}),f=!0}),f}let h=!1;if(e)try{if(typeof v.sessionStorage<"u"&&v.sessionStorage){const u=v.sessionStorage.getItem(e);u&&(h=w(JSON.parse(u)))}}catch(u){}let O=Promise.resolve();return n&&r&&(O=(async function(){if(!h)try{const u=await n.readState(r);if(u&&o.size===0&&a.size===0&&w(u))try{y()}catch(f){}}catch(u){}})()),{whenHydrated:O,wipeDurable(){c=!0;try{o.clear(),a.clear()}catch(u){}try{e&&v.sessionStorage&&v.sessionStorage.removeItem(e)}catch(u){}try{if(n&&r)return n.wipe(r)}catch(u){}},flushPersist:p,detachPersist:function(){Bzr_z=!0},async listRegistry(){return Array.from(o.values()).map(function(u){return Object.assign({},u)})},async getRegistryEntry(u){return o.has(u)?Object.assign({},o.get(u)):void 0},async putRegistryEntry(u){return o.set(u.userId,Object.assign({},u)),d(),u},async updateRegistryEntry(u,f){if(!o.has(u))return null;const m=Object.assign({},o.get(u),f);return o.set(u,m),d(),m},async removeRegistryEntry(u){return o.delete(u),d(),!0},async getUserMeta(u){return a.has(u)?a.get(u).meta:null},async putUserMeta(u,f){PatientClinicalGuardMetadataRecord(u,f);const m=s(u);return m.meta=Object.assign({},f,{id:fn,userId:u}),d(),m.meta},async getSnapshotShadowForUser(u,f){const m=a.get(u),E=m&&m.cienie&&m.cienie.get(f);return E?Object.assign({},E):void 0},/* P-CIEN-POZA-LISTA (decyzja 5b, 2026-10-26): kopie robocze kosza (cien) tylko w pamieci — bez d(), poza zrzutem do sessionStorage i trwalego cache (300 cieni po ok. 25 KB z R20 to 7,2 MB wobec limitu sessionStorage ok. 5,2 mln znakow w Chromium: zrzut z nimi nie zapisalby sie i przeladowanie odtwarzaloby stare dane kart). Po przeladowaniu brak rekordu — cien jak wygasly. */async writeSnapshotShadowsForUser(u,f,m){PatientClinicalGuard(u);const E=f&&f.length?s(u):a.get(u);if(!E)return!0;return E.cienie||(E.cienie=new Map),(f||[]).forEach(function(_){E.cienie.set(_.key,{key:_.key,c:_.c,patientId:_.patientId,snapshotId:_.snapshotId,od:_.od})}),(m||[]).forEach(function(_){E.cienie.delete(_)}),!0},async listSnapshotShadowKeysForUser(u){const f=a.get(u);return f&&f.cienie?Array.from(f.cienie.keys()):[]},async deleteUserDatabase(u){PatientClinicalGuard(u);return a.delete(u),d(),!0},async listPatientsForUser(u){return a.has(u)?Array.from(a.get(u).patients.values()).map(function(f){return Object.assign({},f)}):[]},async getPatientForUser(u,f){if(!a.has(u))return;const m=a.get(u).patients.get(f);return m?Object.assign({},m):void 0},async putPatientForUser(u,f){PatientClinicalGuard(u);return s(u).patients.set(f.patientId,Object.assign({},f)),d(),f},async removePatientForUser(u,f){PatientClinicalGuard(u);if(!a.has(u))return!0;const m=a.get(u);return m.patients.delete(f),Array.from(m.snapshots.entries()).forEach(function(E){E[1].patientId===f&&m.snapshots.delete(E[0])}),d(),!0},async getSnapshotForUser(u,f){const m=a.has(u)?a.get(u).snapshots.get(f):null;return m?Object.assign({},m):null},async listSnapshotsForUser(u,f){return a.has(u)?Array.from(a.get(u).snapshots.values()).filter(function(m){return m.patientId===f}).map(function(m){return Object.assign({},m)}):[]},async putSnapshotForUser(u,f){PatientClinicalGuard(u);return s(u).snapshots.set(f.snapshotId,Object.assign({},f)),d(),f},async removeSnapshotForUser(u,f){PatientClinicalGuard(u);return a.has(u)&&(a.get(u).snapshots.delete(f),d()),!0},async listTombstonesForUser(u){if(!a.has(u))return[];const f=a.get(u).tombstones;return f?Array.from(f.values()).map(function(m){return Object.assign({},m)}):[]},async putTombstoneForUser(u,f){PatientClinicalGuard(u);const m=s(u),E={patientId:f.patientId,deletedAtISO:f.deletedAtISO};return m.tombstones.set(E.patientId,E),d(),E},async removeTombstoneForUser(u,f){PatientClinicalGuard(u);if(!a.has(u))return!0;const m=a.get(u).tombstones;return m&&m.delete(f),d(),!0},async listNotesForUser(u){if(!a.has(u))return[];const f=a.get(u);return f.notes?Array.from(f.notes.values()).map(function(m){return Object.assign({},m)}):[]},async getNoteForUser(u,f){if(!a.has(u))return;const m=a.get(u);if(!m.notes)return;const E=m.notes.get(f);return E?Object.assign({},E):void 0},async putNoteForUser(u,f){PatientClinicalGuard(u);return s(u).notes.set(f.id,Object.assign({},f)),d(),f},async removeNoteForUser(u,f){PatientClinicalGuard(u);if(!a.has(u))return!0;const m=a.get(u);return m.notes&&m.notes.delete(f),d(),!0},async listNoteTombstonesForUser(u){if(!a.has(u))return[];const f=a.get(u);return f.noteTombstones?Array.from(f.noteTombstones.values()).map(function(m){return Object.assign({},m)}):[]},async putNoteTombstoneForUser(u,f){PatientClinicalGuard(u);const m=s(u),E={id:f.id,deletedAtISO:f.deletedAtISO};return m.noteTombstones.set(E.id,E),d(),E},async removeNoteTombstoneForUser(u,f){PatientClinicalGuard(u);if(!a.has(u))return!0;const m=a.get(u);return m.noteTombstones&&m.noteTombstones.delete(f),d(),!0},async listPatientNotesForUser(u){if(!a.has(u))return[];const f=a.get(u);return f.patientNotes?Array.from(f.patientNotes.values()).map(function(m){return Object.assign({},m)}):[]},async getPatientNoteForUser(u,f){if(!a.has(u))return;const m=a.get(u);if(!m.patientNotes)return;const E=m.patientNotes.get(f);return E?Object.assign({},E):void 0},async putPatientNoteForUser(u,f){PatientClinicalGuard(u);return s(u).patientNotes.set(f.id,Object.assign({},f)),d(),f},
+},async removePatientNoteForUser(o,a){PatientClinicalGuard(o);const i=(PatientClinicalWriteValue(o,await r(o))).transaction(vt,"readwrite").objectStore(vt);return await t(i.delete(a)),!0},/* P-NOTATKI-ZA-KARTA (przeglad 1, F3): pojedynczy nagrobek notatki (ls, Eb, ratunek) bez pelnej listy. */async getPatientNoteTombstoneForUser(o,a){const i=(await r(o)).transaction(Kt,"readonly").objectStore(Kt);return t(i.get(a))},async listPatientNoteTombstonesForUser(o){const s=(await r(o)).transaction(Kt,"readonly").objectStore(Kt);return t(s.getAll())},async putPatientNoteTombstoneForUser(o,a){PatientClinicalGuard(o);const i=(PatientClinicalWriteValue(o,await r(o))).transaction(Kt,"readwrite").objectStore(Kt),c={id:a.id,deletedAtISO:a.deletedAtISO};/* P-NOTATKI-1 (G6): nagrobek notatki pacjenta niesie rev kasowanej wersji — bez tego wskrzeszenie wracalo do rev 1 i przegrywalo ze starsza edycja z innego urzadzenia. */typeof a.rev=="number"&&isFinite(a.rev)&&a.rev>0&&(c.rev=a.rev);/* P-NOTATKI-ZA-KARTA (D-21 A): nagrobek z „Usun pacjenta” niesie wazne pole deletedWithPatient (Bnp_pole); niewazne i obce pola dalej odpadaja. */{const Qw=Bnp_pole(a);Qw&&(c.deletedWithPatient=Qw)}return await t(i.put(c)),c},async removePatientNoteTombstoneForUser(o,a){PatientClinicalGuard(o);const i=(PatientClinicalWriteValue(o,await r(o))).transaction(Kt,"readwrite").objectStore(Kt);return await t(i.delete(a)),!0},async listPatientListsForUser(o){const s=(await r(o)).transaction(Pt,"readonly").objectStore(Pt);return t(s.getAll())},async getPatientListForUser(o,a){const i=(await r(o)).transaction(Pt,"readonly").objectStore(Pt);return t(i.get(a))},async putPatientListForUser(o,a){PatientClinicalGuard(o);const i=(PatientClinicalWriteValue(o,await r(o))).transaction(Pt,"readwrite").objectStore(Pt);return await t(i.put(a)),a},async removePatientListForUser(o,a){PatientClinicalGuard(o);const i=(PatientClinicalWriteValue(o,await r(o))).transaction(Pt,"readwrite").objectStore(Pt);return await t(i.delete(a)),!0},async listPatientListTombstonesForUser(o){const s=(await r(o)).transaction(Vt,"readonly").objectStore(Vt);return t(s.getAll())},async putPatientListTombstoneForUser(o,a){PatientClinicalGuard(o);const i=(PatientClinicalWriteValue(o,await r(o))).transaction(Vt,"readwrite").objectStore(Vt),c={id:a.id,deletedAtISO:a.deletedAtISO};return await t(i.put(c)),c},async removePatientListTombstoneForUser(o,a){PatientClinicalGuard(o);const i=(PatientClinicalWriteValue(o,await r(o))).transaction(Vt,"readwrite").objectStore(Vt);return await t(i.delete(a)),!0}};PatientCheckpointNativeAdapters.add(PatientCheckpointNativeAdapter);RecentVisitNativeConnections.set(PatientCheckpointNativeAdapter,r);return PatientCheckpointNativeAdapter;}function Ze(t){const e=t&&typeof t.persistKey=="string"?t.persistKey:null,n=t&&t.durableBackend?t.durableBackend:null,r=t&&typeof t.durableKey=="string"?t.durableKey:e,o=new Map,a=new Map;function s(u){if(typeof u!="string"||!u)throw Bnu_blad();a.has(u)||a.set(u,{meta:null,patients:new Map,snapshots:new Map,tombstones:new Map,notes:new Map,noteTombstones:new Map,patientNotes:new Map,patientNoteTombstones:new Map,patientLists:new Map,patientListTombstones:new Map,cienie:new Map});const f=a.get(u);return f.tombstones||(f.tombstones=new Map),f.notes||(f.notes=new Map),f.noteTombstones||(f.noteTombstones=new Map),f.patientNotes||(f.patientNotes=new Map),f.patientNoteTombstones||(f.patientNoteTombstones=new Map),f.patientLists||(f.patientLists=new Map),f.patientListTombstones||(f.patientListTombstones=new Map),f.cienie||(f.cienie=new Map),f}let i=!1,c=!1,Bzr_z=!1;function l(){return{registry:Array.from(o.entries()),userDbs:Array.from(a.entries()).map(function(u){const f=u[1];return[u[0],{meta:f.meta||null,patients:Array.from(f.patients.entries()),snapshots:Array.from(f.snapshots.entries()),tombstones:Array.from((f.tombstones||new Map).entries()),notes:Array.from((f.notes||new Map).entries()),noteTombstones:Array.from((f.noteTombstones||new Map).entries()),patientNotes:Array.from((f.patientNotes||new Map).entries()),patientNoteTombstones:Array.from((f.patientNoteTombstones||new Map).entries()),patientLists:Array.from((f.patientLists||new Map).entries()),patientListTombstones:Array.from((f.patientListTombstones||new Map).entries())}]})}}function y(){if(!e||c)return;let u=null;try{!Bzr_z&&typeof v.sessionStorage<"u"&&v.sessionStorage&&(u=l(),v.sessionStorage.setItem(e,JSON.stringify(u)))}catch(f){}if(n&&r)try{u||(u=l()),n.writeState(r,u)}catch(f){}}function d(){if(e&&!i){i=!0;try{v.setTimeout(function(){i=!1,y()},0)}catch{i=!1,y()}}}function p(){i&&(i=!1,y())}if(e)try{typeof v.window<"u"&&typeof v.window.addEventListener=="function"&&(v.window.addEventListener("beforeunload",p),v.window.addEventListener("pagehide",p))}catch(u){}function w(u){if(!u)return!1;let f=!1;return(u.registry||[]).forEach(function(m){o.set(m[0],m[1]),f=!0}),(u.userDbs||[]).forEach(function(m){const E=m[1]||{};a.set(m[0],{meta:E.meta||null,patients:new Map(E.patients||[]),snapshots:new Map(E.snapshots||[]),tombstones:new Map(E.tombstones||[]),notes:new Map(E.notes||[]),noteTombstones:new Map(E.noteTombstones||[]),patientNotes:new Map(E.patientNotes||[]),patientNoteTombstones:new Map(E.patientNoteTombstones||[]),patientLists:new Map(E.patientLists||[]),patientListTombstones:new Map(E.patientListTombstones||[]),cienie:new Map}),f=!0}),f}let h=!1;if(e)try{if(typeof v.sessionStorage<"u"&&v.sessionStorage){const u=v.sessionStorage.getItem(e);u&&(h=w(JSON.parse(u)))}}catch(u){}let O=Promise.resolve();return n&&r&&(O=(async function(){if(!h)try{const u=await n.readState(r);if(u&&o.size===0&&a.size===0&&w(u))try{y()}catch(f){}}catch(u){}})()),{whenHydrated:O,wipeDurable(){c=!0;try{o.clear(),a.clear()}catch(u){}try{e&&v.sessionStorage&&v.sessionStorage.removeItem(e)}catch(u){}try{if(n&&r)return n.wipe(r)}catch(u){}},flushPersist:p,detachPersist:function(){Bzr_z=!0},async listRegistry(){return Array.from(o.values()).map(function(u){return Object.assign({},u)})},async getRegistryEntry(u){return o.has(u)?Object.assign({},o.get(u)):void 0},async putRegistryEntry(u){return o.set(u.userId,Object.assign({},u)),d(),u},async updateRegistryEntry(u,f){if(!o.has(u))return null;const m=Object.assign({},o.get(u),f);return o.set(u,m),d(),m},async removeRegistryEntry(u){return o.delete(u),d(),!0},async getUserMeta(u){return a.has(u)?a.get(u).meta:null},async putUserMeta(u,f){PatientClinicalGuardMetadataRecord(u,f);const m=s(u);return m.meta=Object.assign({},f,{id:fn,userId:u}),d(),m.meta},async getSnapshotShadowForUser(u,f){const m=a.get(u),E=m&&m.cienie&&m.cienie.get(f);return E?Object.assign({},E):void 0},/* P-CIEN-POZA-LISTA (decyzja 5b, 2026-10-26): kopie robocze kosza (cien) tylko w pamieci — bez d(), poza zrzutem do sessionStorage i trwalego cache (300 cieni po ok. 25 KB z R20 to 7,2 MB wobec limitu sessionStorage ok. 5,2 mln znakow w Chromium: zrzut z nimi nie zapisalby sie i przeladowanie odtwarzaloby stare dane kart). Po przeladowaniu brak rekordu — cien jak wygasly. */async writeSnapshotShadowsForUser(u,f,m){PatientClinicalGuard(u);const E=f&&f.length?s(u):a.get(u);if(!E)return!0;return E.cienie||(E.cienie=new Map),(f||[]).forEach(function(_){E.cienie.set(_.key,{key:_.key,c:_.c,patientId:_.patientId,snapshotId:_.snapshotId,od:_.od})}),(m||[]).forEach(function(_){E.cienie.delete(_)}),!0},async listSnapshotShadowKeysForUser(u){const f=a.get(u);return f&&f.cienie?Array.from(f.cienie.keys()):[]},async deleteUserDatabase(u){PatientClinicalGuard(u);return a.delete(u),d(),!0},async listPatientsForUser(u){return a.has(u)?Array.from(a.get(u).patients.values()).map(function(f){return Object.assign({},f)}):[]},async getPatientForUser(u,f){if(!a.has(u))return;const m=a.get(u).patients.get(f);return m?Object.assign({},m):void 0},async putPatientForUser(u,f){PatientClinicalGuard(u);return s(u).patients.set(f.patientId,Object.assign({},f)),d(),f},async removePatientForUser(u,f){PatientClinicalGuard(u);if(!a.has(u))return!0;const m=a.get(u);return m.patients.delete(f),Array.from(m.snapshots.entries()).forEach(function(E){E[1].patientId===f&&m.snapshots.delete(E[0])}),d(),!0},async getSnapshotForUser(u,f){const m=a.has(u)?a.get(u).snapshots.get(f):null;return m?Object.assign({},m):null},async listSnapshotsForUser(u,f){return a.has(u)?Array.from(a.get(u).snapshots.values()).filter(function(m){return m.patientId===f}).map(function(m){return Object.assign({},m)}):[]},async putSnapshotForUser(u,f){PatientClinicalGuard(u);return s(u).snapshots.set(f.snapshotId,Object.assign({},f)),d(),f},async removeSnapshotForUser(u,f){PatientClinicalGuard(u);return a.has(u)&&(a.get(u).snapshots.delete(f),d()),!0},async listTombstonesForUser(u){if(!a.has(u))return[];const f=a.get(u).tombstones;return f?Array.from(f.values()).map(function(m){return Object.assign({},m)}):[]},async putTombstoneForUser(u,f){PatientClinicalGuard(u);const m=s(u),E={patientId:f.patientId,deletedAtISO:f.deletedAtISO};return m.tombstones.set(E.patientId,E),d(),E},async removeTombstoneForUser(u,f){PatientClinicalGuard(u);if(!a.has(u))return!0;const m=a.get(u).tombstones;return m&&m.delete(f),d(),!0},async listNotesForUser(u){if(!a.has(u))return[];const f=a.get(u);return f.notes?Array.from(f.notes.values()).map(function(m){return Object.assign({},m)}):[]},async getNoteForUser(u,f){if(!a.has(u))return;const m=a.get(u);if(!m.notes)return;const E=m.notes.get(f);return E?Object.assign({},E):void 0},async putNoteForUser(u,f){PatientClinicalGuard(u);return s(u).notes.set(f.id,Object.assign({},f)),d(),f},async removeNoteForUser(u,f){PatientClinicalGuard(u);if(!a.has(u))return!0;const m=a.get(u);return m.notes&&m.notes.delete(f),d(),!0},async listNoteTombstonesForUser(u){if(!a.has(u))return[];const f=a.get(u);return f.noteTombstones?Array.from(f.noteTombstones.values()).map(function(m){return Object.assign({},m)}):[]},async putNoteTombstoneForUser(u,f){PatientClinicalGuard(u);const m=s(u),E={id:f.id,deletedAtISO:f.deletedAtISO};return m.noteTombstones.set(E.id,E),d(),E},async removeNoteTombstoneForUser(u,f){PatientClinicalGuard(u);if(!a.has(u))return!0;const m=a.get(u);return m.noteTombstones&&m.noteTombstones.delete(f),d(),!0},async listPatientNotesForUser(u){if(!a.has(u))return[];const f=a.get(u);return f.patientNotes?Array.from(f.patientNotes.values()).map(function(m){return Object.assign({},m)}):[]},async getPatientNoteForUser(u,f){if(!a.has(u))return;const m=a.get(u);if(!m.patientNotes)return;const E=m.patientNotes.get(f);return E?Object.assign({},E):void 0},async putPatientNoteForUser(u,f){PatientClinicalGuard(u);return s(u).patientNotes.set(f.id,Object.assign({},f)),d(),f},
 async listVisitIdentitiesForUser(user) { return Array.from(s(user).snapshots.values()).filter(row => row.snapshotId.startsWith(VISIT_IDENTITY_PREFIX)); },
 commitRapidVisitForUser(user, change) { return RapidVisitMemory(user, change, s(user), d); },
 stageVisitTrashForUser(user, change) { return VisitTrashStage(user, change, s(user), d); },
@@ -6752,14 +6753,15 @@ async function RecentVisit(patientId, cutoff, options) {
   const check = () => VaultStrictReadAssert(session);
   check();
   const account = b, adapter = I(), index = RecentVisitIndexForSession();
-  const patient = await adapter.getPatientForUser(account, patientId);
+  const disk = RecentVisitDiskReads.get(options);
+  const patient = disk?.sources ? disk.sources.patient : await adapter.getPatientForUser(account, patientId);
   check();
   if (!patient) { RecentVisitForgetPatient(index, patientId); return null; }
   if (!VisitDirectoryHeaderVerified(options?.directoryEntry, patient)) {
     await G(patient.headerCipher.iv, patient.headerCipher.data);
     check();
   }
-  const stored = await adapter.listSnapshotsForUser(account, patientId);
+  const stored = disk?.sources ? disk.sources.snapshots : await adapter.listSnapshotsForUser(account, patientId);
   check();
   let cache = index.patients.get(patientId);
   if (cache) {
@@ -6773,8 +6775,7 @@ async function RecentVisit(patientId, cutoff, options) {
   for (const row of stored) {
     check();
     if (row.patientId !== patientId) continue;
-    const disk = RecentVisitDiskReads.get(options);
-    const visit = disk ? await disk(index, cache, row, patientId, check)
+    const visit = disk ? await disk.project(index, cache, row, patientId, check)
       : await RecentVisitSnapshot(index, cache, row, patientId, check);
     check();
     if (!visit) continue;
@@ -6927,15 +6928,15 @@ function RecentVisitDiskIndex({ read, write, check }) {
     return visit;
   }
 
-  async function getRecentVisit(patientId, cutoff, options) {
+  async function getRecentVisit(patientId, cutoff, options, sources) {
     current();
     if (finishing) throw new Error('Odczyt indeksu został zakończony.');
     const seen = new Set();
     const request = {directoryEntry:options?.directoryEntry, isCurrent:() => { current(); return true; }};
-    RecentVisitDiskReads.set(request, (index, cache, row, id, strictCheck) => {
+    RecentVisitDiskReads.set(request, { sources, project(index, cache, row, id, strictCheck) {
       seen.add(row.snapshotId);
       return projected(index, cache, row, id, strictCheck);
-    });
+    } });
     pending++;
     try {
       const latest = await RecentVisit(patientId, cutoff, request);
@@ -7112,10 +7113,39 @@ function RecentVisitBatchRequests(requests, cutoff) {
   }
   return slots;
 }
+/* BEGIN VILDA GROUPED RECENT VISIT SOURCES V1 */
+// Use the native adapter's account-scoped connection, including its deletion
+// and session guards. The transaction contains only IDB requests: all crypto
+// and clinical work starts after it commits.
+async function RecentVisitReadSources(openDatabase, account, requests, check, lifecycle) {
+  check();
+  const db = await openDatabase(account);
+  check();
+  const tx = db.transaction([bt, It], 'readonly');
+  const unregister = lifecycle.registerCleanup(() => RecentVisitAbort(tx));
+  try {
+    return await new Promise((resolve, reject) => {
+      const pairs = [];
+      tx.onabort = () => reject(tx.error || new Error('Przerwano odczyt kart.'));
+      tx.oncomplete = () => resolve(pairs.map(({ patient, snapshots }) => ({
+        patient: patient.result,
+        snapshots: snapshots.result,
+      })));
+      try {
+        const patients = tx.objectStore(bt), byPatient = tx.objectStore(It).index('byPatient');
+        for (const { id } of requests) {
+          pairs.push({ patient: patients.get(id), snapshots: byPatient.getAll(IDBKeyRange.only(id)) });
+        }
+      } catch (error) {
+        RecentVisitAbort(tx);
+        reject(error);
+      }
+    });
+  } finally { unregister(); }
+}
+
 async function RecentVisitReadBatch(ticket, state, requests, cutoff) {
   const reader = state.reader;
-  // The wrapped dispatcher has already checked the authoritative marker under
-  // its shared lease. Other providers keep the existing single-card operation.
   if (!reader.canBatch()) return null;
 
   function check() {
@@ -7123,30 +7153,25 @@ async function RecentVisitReadBatch(ticket, state, requests, cutoff) {
     PatientWorkspaceCheck(state.owner);
     reader.check();
   }
-  const length = RecentVisitBatchSize(requests, cutoff);
-  const started = v.performance.now();
+  const length = RecentVisitBatchSize(requests, cutoff), started = v.performance.now();
   const results = [];
-  let next = 0;
-  async function read() {
-    while (next < length && (next < 2 || v.performance.now() - started < RecentVisitBatchBudgetMs)) {
-      check();
-      const position = next++;
-      const { id, directoryEntry } = requests[position];
-      try {
-        results[position] = { latest: await reader.getRecentVisit(id, cutoff, { directoryEntry }) };
-      } catch (_) {
-        results[position] = { failed: true };
-      }
-      check(); // A cancelled read invalidates the whole batch, including successful siblings.
-    }
+  while (results.length < length && (!results.length || v.performance.now() - started < RecentVisitBatchBudgetMs)) {
+    check();
+    const pair = requests.slice(results.length, results.length + 2);
+    let sources;
+    try { sources = await reader.readSources(pair); }
+    catch (_) { check(); } // Retry individually so a storage error cannot discard a healthy sibling.
+    check();
+    const rows = await Promise.all(pair.map(async ({ id, directoryEntry }, index) => {
+      try { return { latest: await reader.getRecentVisit(id, cutoff, { directoryEntry }, sources?.[index]) }; }
+      catch (_) { return { failed: true }; }
+    }));
+    check();
+    results.push(...rows);
   }
-  // Drain both in-flight reads before yielding the lease, including on cancellation.
-  const workers = await Promise.allSettled([read(), read()]);
-  const failure = workers.find(worker => worker.status === 'rejected');
-  if (failure) throw failure.reason;
-  check();
   return results;
 }
+/* END VILDA GROUPED RECENT VISIT SOURCES V1 */
 /* END VILDA BATCHED RECENT VISIT READER V1 */
 
 async function RecentVisitReaderOperation(ticket, method, value, cutoff, entry) {
@@ -7219,6 +7244,7 @@ function RecentVisitOpenReader(options, lifecycle, cancel) {
   }
   return {
     getRecentVisit: reader.getRecentVisit, finish: reader.finish, dispose, check,
+    readSources: pair => RecentVisitReadSources(RecentVisitNativeConnections.get(adapter), account, pair, check, lifecycle),
     canBatch: () => persistent && canPersist() && !PatientWorkspaceActive && PatientWorkspaceReadyMode(),
   };
 }
