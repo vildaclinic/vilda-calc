@@ -131,6 +131,11 @@
 // identyczne z poprzednią fiksturą; pełny audyt różnic obejmuje 56 liczników crypto i 3 ślady tego samego odczytu.
 // Gabinet: po „imporcie karty innego konta” każdy wariant dodatkowo rejestruje jedno
 // onPatientDirectoryChanged i jeden zapis anonimowego sygnału vilda-note-changed-ping-v1.
+// Kontrola importu i atomowe odtworzenie: weryfikacja obcej karty dodaje odczyt właścicieli
+// wersji i notatki oraz metadanych. Import starego formatu sprawdza istniejące kartoteki.
+// Odtworzenie przygotowuje nową bazę w pamięci, następnie zapisuje dane w jednej transakcji
+// IndexedDB przed publikacją w rejestrze. Porównanie całych przebiegów zachowuje powiadomienia,
+// kolejność sygnałów, wyniki, odczyty bramki i dwa oryginalne pola pochodzenia fikstury.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';

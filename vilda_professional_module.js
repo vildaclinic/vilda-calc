@@ -143,6 +143,8 @@ self.onmessage = async function (event) {
     const sheet = workbook.Sheets[workbook.SheetNames[0]];
     if (!sheet || !sheet['!ref']) throw new Error('Plik nie zawiera danych.');
     const area = XLSX.utils.decode_range(sheet['!fullref'] || sheet['!ref']);
+    if(sheet['!fullref'] && area.e.r>XLSX.utils.decode_range(sheet['!ref']).e.r)
+      throw new Error('Dane wykraczają poza odczytane wiersze. Umieść nagłówek i do 250 wierszy danych na początku arkusza.');
     if (area.e.r - area.s.r > 250 || area.e.c - area.s.c >= 64) {
       throw new Error('Arkusz może mieć do 250 wierszy danych i 64 kolumn.');
     }

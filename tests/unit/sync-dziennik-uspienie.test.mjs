@@ -214,6 +214,12 @@ import { PRZEDROSTEK_URZADZENIA, SKRYPTY_PUNKTU, ZNACZNIK_MAGAZYNU, oknoMagazynu
 const KORZEN = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const SEJF = 'vilda_vault.js';
 const ZRODLO = fs.readFileSync(path.join(KORZEN, SEJF), 'utf8');
+// The private staging vault starts inside a journal step. Only the exact literal
+// initializer below may depend on the constructor's restoreStage argument.
+const STAGED_STEP = "Bem_kroki = new Map(restoreStage ? [['n', 1]] : [])";
+function stagedStep(declaration, source) {
+  return declaration?.type === 'VariableDeclarator' && source.slice(declaration.start, declaration.end) === STAGED_STEP;
+}
 const POCZATEK = '/* P-DZIENNIK-ZDARZEN: poczatek bloku */';
 const KONIEC = '/* P-DZIENNIK-ZDARZEN: koniec bloku */';
 const ZNACZNIK_EMISJI = '/* P-DZIENNIK-ZDARZEN: emisja */';
@@ -1772,7 +1778,9 @@ describe('U2(c): wywołania zakazane i reguła domknięcia części magazynu', (
       for (const r of referencje) {
         const [p, k] = r.identifier.range;
         if (p < wezel.range[0] || k > wezel.range[1]) continue;
-        if (!r.resolved) wolne.push([r.identifier.name, nazwa]);
+        if (!r.resolved) {
+          if (!(r.identifier.name === 'restoreStage' && stagedStep(wezel, zrodlo))) wolne.push([r.identifier.name, nazwa]);
+        }
         else if (r.resolved.scope.type === 'global' && gora.has(r.identifier.name)) kolejka.push(r.identifier.name);
       }
     }
@@ -1924,9 +1932,11 @@ describe('U2(c): wywołania zakazane i reguła domknięcia części magazynu', (
     const sm = analyze(ast, { ecmaVersion: 2022, sourceType: 'script' });
     const funkcje = ast.body.filter((s) => s.type === 'FunctionDeclaration');
     const wFunkcji = (n) => { const f = funkcje.find((x) => x.start <= n.start && n.end <= x.end); return f ? f.id.name : '(najwyższy poziom)'; };
+    const seed = ast.body.flatMap(s => s.declarations || []).find(d => stagedStep(d, zrodlo));
     const naruszenia = [];
     const gdzie = {};
     for (const r of sm.globalScope.through) {
+      if (r.identifier.name === 'restoreStage' && seed && seed.start <= r.identifier.start && r.identifier.end <= seed.end) continue;
       const nazwa = r.identifier.name;
       const f = wFunkcji(r.identifier);
       if (!WOLNE_BEM.has(nazwa)) naruszenia.push(`wolny identyfikator ${nazwa} w ${f}`);
@@ -2264,7 +2274,7 @@ describe('U2(d): najwyższy poziom bloku — tylko deklaracje bez skutków przy 
     if (freeze(n)) { n.arguments.forEach((x) => typyFreeze(x, nazwa, bledy)); return; }
     bledy.push(`${nazwa}: ${n.type} w argumencie Object.freeze`);
   }
-  function najwyzszyPoziom(body, prefiks, bledy) {
+  function najwyzszyPoziom(body, prefiks, bledy, source = '') {
     for (const s of body) {
       if (s.type === 'FunctionDeclaration') {
         if (!s.id.name.startsWith(prefiks)) bledy.push(`funkcja bez prefiksu ${prefiks}: ${s.id.name}`);
@@ -2276,7 +2286,7 @@ describe('U2(d): najwyższy poziom bloku — tylko deklaracje bez skutków przy 
         if (!nazwa.startsWith(prefiks)) bledy.push(`stała bez prefiksu ${prefiks}: ${nazwa}`);
         const i = d.init;
         if (!i) { bledy.push(`${nazwa}: bez wartości`); continue; }
-        if (i.type === 'Literal') continue;
+        if (i.type === 'Literal' || prefiks === 'Bem_' && stagedStep(d, source)) continue;
         if (i.type === 'NewExpression' && i.callee.type === 'Identifier' && ['Map', 'Set'].includes(i.callee.name) && !i.arguments.length) continue;
         if (freeze(i)) { i.arguments.forEach((x) => typyFreeze(x, nazwa, bledy)); continue; }
         bledy.push(`${nazwa}: ${i.type}`);
@@ -2322,11 +2332,21 @@ describe('U2(d): najwyższy poziom bloku — tylko deklaracje bez skutków przy 
     znacznikEmisjiRaz();
     const ast = parse(czesci().bem, { ecmaVersion: 'latest', sourceType: 'script' });
     const bledy = [];
-    najwyzszyPoziom(ast.body, 'Bem_', bledy);
+    najwyzszyPoziom(ast.body, 'Bem_', bledy, czesci().bem);
     expect(bledy).toEqual([]);
     const nazwy = ast.body.flatMap((s) => (s.type === 'FunctionDeclaration' ? [s.id.name] : s.declarations.map((d) => d.id.name)));
     expect(NAZWY_BEM.filter((n) => !nazwy.includes(n)), 'brakujące nazwy części Bem_').toEqual([]);
     expect(ast.body.length).toBeGreaterThanOrEqual(NAZWY_BEM.length);
+  });
+  it('izolowany sejf odtwarzania ma tylko lokalny znacznik kroku, bez odczytu pól opcji', () => {
+    const source = czesci().bem;
+    expect(source.split(STAGED_STEP)).toHaveLength(2);
+    for (const changed of [STAGED_STEP.replace("'n', 1", "'n', 0"), STAGED_STEP.replace('restoreStage ?', 'restoreStage.enabled ?')]) {
+      const altered = source.replace(STAGED_STEP, changed);
+      const failures = [];
+      najwyzszyPoziom(parse(altered, {ecmaVersion: 'latest'}).body, 'Bem_', failures, altered);
+      expect(failures).toContain('Bem_kroki: NewExpression');
+    }
   });
   it('samokontrola typów argumentów Object.freeze: odczyt pola okna, rozwinięcie i klucz obliczany czerwone; literały, tablice, obiekty, identyfikatory i funkcje zielone', () => {
     const sprawdz = (kod) => { const b = []; najwyzszyPoziom(parse(kod, { ecmaVersion: 'latest', sourceType: 'script' }).body, 'Bob_', b); return b; };

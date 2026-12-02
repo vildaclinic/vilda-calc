@@ -11,7 +11,10 @@ function fixture(rows,type) {
 }
 test('odczytuje ograniczony XLS i XLSX, odrzuca zbyt duży plik i zbyt wiele wierszy',async ({page})=>{
   await page.goto('/tests/fixtures/service-worker-runner.html');
-  for(const [bytes,kind] of [[sample,'ok'],[fixture(2,'biff8'),'ok'],[fixture(251,'xlsx'),'rows'],[null,'size']]){
+  const shifted=xlsx.utils.book_new();
+  xlsx.utils.book_append_sheet(shifted,{A100:{t:'s',v:'Przykład'},A200:{t:'n',v:2},A299:{t:'n',v:4},'!ref':'A100:A299'},'Test');
+  const lateRows=xlsx.write(shifted,{bookType:'xlsx',type:'buffer'});
+  for(const [bytes,kind] of [[sample,'ok'],[fixture(2,'biff8'),'ok'],[fixture(251,'xlsx'),'rows'],[lateRows,'rows'],[null,'size']]){
     const result=await page.evaluate(async ({encoded})=>{
       const file=new Blob([encoded?Uint8Array.from(atob(encoded),ch=>ch.charCodeAt(0)):new Uint8Array(4*1024*1024+1)]);
       const worker=new Worker('/vilda_professional_module.js');
