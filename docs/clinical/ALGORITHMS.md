@@ -22600,6 +22600,26 @@ zmiany, zamiany wyroczni dotyczą jednego fragmentu i sprawdzają, że występuj
 (+ pin w `tests/unit/klirens-ui-model.test.mjs`), `tests/fixtures/wersje-zasobow.json` — z `npm run podbij-wersje`
 względem `audyt` `ff2d0ff`.
 
+## Dawka zalecana Ngenla i dawka początkowa IGF-1 kalkulatora GH/IGF-1 jako dane (P-GH-DO-KARTY, etap 2, krok 3; `vilda_gh_dawka_dane.js` wersja 3, `gh_igf_therapy.js`, 2026-12-02)
+
+**Co się zmieniło.** Trzeci obszar kroku 3 (dawki; zakresy programów przeszły do danych już w pierwszym obszarze):
+
+- **Ngenla — 0,66 mg/kg/tydzień.** Stała w sześciu miejscach karty (propozycja dawki, porównanie „dawka zmieniona
+  przez lekarza” w zaleceniach na 90 i 180 dni i w podsumowaniu, dawka przy pustym polu) jest polem
+  `dawkaZalecanaMgKgTydzien` preparatów Ngenla 24 mg i 60 mg w `vilda_gh_dawka_dane.js`. Źródło (`NGENLA_DAWKA_KOD`):
+  dotychczasowy kod karty; źródło medyczne do uzupełnienia przez właściciela (D8).
+- **IGF-1 — 0,08 mg/kg/dobę.** Stała w dwóch miejscach to iloczyn `startMgKgNaPodanie` × `podaniaNaDobe` Increlex,
+  które plik danych ma już ze źródłem (ChPL Increlex, pkt 4.2): 0,04 × 2 — ta sama liczba co do bitu.
+- Bez tych danych karta się nie montuje i zapisuje ostrzeżenie (jak przy braku danych programów).
+- Teksty notatek z liczbami („zalecana dawka 0,66”, „0,04 … 0,12 mg/kg na podanie”) zostają do obszaru tekstów.
+
+**Klasyfikacja i wpływ kliniczny.** Refaktoryzacja: dawki, teksty, ostrzeżenia i zapis w wizycie bez zmian. Dowód:
+siatka kalkulatora (651 przypadków) bez zmiany wzorca; kontrole dodatnie — dawka Ngenla 24 mg 0,67 i dawka początkowa
+Increlex 0,05 mg/kg w danych czerwienią siatkę.
+
+**Przypadek `wejście → oczekiwany wynik`** (`tests/unit/gh-programy-dane.test.mjs`, prawdziwa karta w atrapie DOM):
+Ngenla 24 mg, 30 kg → pole dawki na kg z podpowiedzią 0.66; program IGF-1, Increlex 40 mg, 30 kg → 0.08.
+
 ## Przeliczenia jednostek kalkulatora GH/IGF-1 jako dane (P-GH-DO-KARTY, etap 2, krok 3; `vilda_gh_opakowania_dane.js` wersja 2, `vilda_gh_programy_dane.js` wersja 3, `gh_igf_therapy.js`, 2026-12-02)
 
 **Co się zmieniło.** Drugi obszar kroku 3 (po tabeli programów):
