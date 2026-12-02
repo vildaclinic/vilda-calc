@@ -172,16 +172,19 @@
     }
   }
 
-  // mg na 1 ampułkę/wkład/wstrzykiwacz
-  const DRUG_UNITS = {
-    'Omnitrope 5 mg':   { mgPerUnit: 5,   type:'somatotropina' },
-    'Omnitrope 10 mg':  { mgPerUnit:10,   type:'somatotropina' },
-    'Genotropin 5,3 mg':{ mgPerUnit:5.3,  type:'somatotropina' },
-    'Genotropin 12 mg': { mgPerUnit:12,   type:'somatotropina' },
-    'Ngenla 24 mg':     { mgPerUnit:24,   type:'somatrogon', weekly:true }, // 1x/tydz
-    'Ngenla 60 mg':     { mgPerUnit:60,   type:'somatrogon', weekly:true }, // 1x/tydz
-    'Increlex 40 mg':   { mgPerUnit:40,   type:'mecasermin' }
-  };
+  // mg na 1 ampułkę/wkład/wstrzykiwacz, substancja i schemat preparatu. P-GH-DO-KARTY etap 2 krok 3 (przeliczenia
+  // jednostek): dawna stała DRUG_UNITS (mgPerUnit, type, weekly) jest danymi w vilda_gh_opakowania_dane.js (mgNaSztuke,
+  // substancja, schemat) — przeniesiona 1:1; te same liczby i nazwy typu co dawniej. Bez danych preparatu — null
+  // (jak dawniej dla preparatu spoza listy).
+  const TYP_SUBSTANCJI = { somatotropina: 'somatotropina', somatrogon: 'somatrogon', mekasermina: 'mecasermin' };
+  function drugUnit(drugName){
+    const dane = window.VildaGhOpakowaniaDane;
+    const p = dane && dane.PREPARATY && Object.prototype.hasOwnProperty.call(dane.PREPARATY, drugName) ? dane.PREPARATY[drugName] : null;
+    if (!p) return null;
+    const info = { mgPerUnit: p.mgNaSztuke, type: TYP_SUBSTANCJI[p.substancja] };
+    if (p.schemat === 'tygodniowy') info.weekly = true;
+    return info;
+  }
 
   /**
    * Sprawdź, czy dany preparat jest codzienną somatotropiną (GH), dla której
@@ -190,7 +193,7 @@
    * Ngenla) oraz IGF‑1 (mecasermin) są wyłączone.
    */
   function isDailySomatotropinDrug(drugName){
-    const info = DRUG_UNITS[drugName];
+    const info = drugUnit(drugName);
     return !!(info && info.type === 'somatotropina' && !info.weekly);
   }
 
@@ -1135,7 +1138,7 @@
     if (days && days>0) {
       injections = Math.ceil(days / 7);
     }
-    const unitInfo = DRUG_UNITS[calc.drug];
+    const unitInfo = drugUnit(calc.drug);
     let totalMg = injections * calc.perWeekMg;
     let units = 0;
     if (unitInfo && unitInfo.mgPerUnit) {
@@ -1202,9 +1205,9 @@
     const mgKgDayStr  = fmt(calc.mgKgDay, 3);
     const mgKgWeekStr = fmt(calc.mgKgWeek, 3);
     // Wylicz liczbę ampułek na podstawie days
-    // mg per day for patient is calc.perDayMg; mg per unit from DRUG_UNITS
+    // mg per day for patient is calc.perDayMg; mg per unit from drugUnit() (vilda_gh_opakowania_dane.js)
     let totalMg = calc.perDayMg * days;
-    const unitInfo = DRUG_UNITS[drug];
+    const unitInfo = drugUnit(drug);
     let units = 0;
     if (unitInfo && unitInfo.mgPerUnit) {
       units = Math.ceil(totalMg / unitInfo.mgPerUnit);
@@ -1311,6 +1314,7 @@
       if (p.zakresGhMgKgTydzien) def.ghWeekRange = p.zakresGhMgKgTydzien;
       if (p.dawkaDomyslnaGhMgKgDobe != null) def.defaultDaily = p.dawkaDomyslnaGhMgKgDobe;
       if (p.zakresIgfMgKgDobe) def.igfDailyRange = p.zakresIgfMgKgDobe;
+      if (p.jmNaMg != null) def.iuPerMg = p.jmNaMg;
       def.drugs = p.preparaty;
       tabela[p.kod] = def;
       kolejnosc.push(p.kod);
@@ -1336,6 +1340,12 @@
     return true;
   }
   wczytajProgramy();
+  // Przelicznik IU na 1 mg dla programu (vilda_gh_programy_dane.js, jmNaMg; dawniej stała 3 dla programów poza IGF-1).
+  function iuPerMgProgramu(prog){
+    wczytajProgramy();
+    const p = PROGRAMS[prog];
+    return p && p.iuPerMg != null ? p.iuPerMg : null;
+  }
 
   function fmt(n, d=3){
     if (!isFinite(n)) return '–';
@@ -2450,7 +2460,7 @@ function recalc(){
 
     // Per-patient mg/day and mg/week (before rounding)
     const perKgWeek_mg = weekly;
-    const perKgWeek_IU = (prog === 'IGF-1' ? null : perKgWeek_mg * 3);
+    const perKgWeek_IU = (iuPerMgProgramu(prog) == null ? null : perKgWeek_mg * iuPerMgProgramu(prog));
     let perDay_mg = daily * w;
     let perWeek_mg = perKgWeek_mg * w;
 
@@ -2546,7 +2556,7 @@ function recalc(){
 
     // Summary display using effective doses
     if (/^Ngenla/.test(drug)) {
-      const perKgWeek_IU_eff = (prog === 'IGF-1' ? null : weeklyEff * 3);
+      const perKgWeek_IU_eff = (iuPerMgProgramu(prog) == null ? null : weeklyEff * iuPerMgProgramu(prog));
       const iuPartN = (perKgWeek_IU_eff==null) ? '' : ` (<span class="muted">${fmt(perKgWeek_IU_eff,2)} IU/kg/tydz</span>)`;
       ghIgfSetTrustedHtml(summary, `
       <div class="whr-result">
@@ -2579,7 +2589,7 @@ function recalc(){
       </div>
       `, 'gh-igf:summary');
     } else {
-      const perKgWeek_IU_eff2 = (prog === 'IGF-1' ? null : weeklyEff * 3);
+      const perKgWeek_IU_eff2 = (iuPerMgProgramu(prog) == null ? null : weeklyEff * iuPerMgProgramu(prog));
       const iuPart2 = (perKgWeek_IU_eff2==null) ? '' : ` (<span class="muted">${fmt(perKgWeek_IU_eff2,2)} IU/kg/tydz</span>)`;
       ghIgfSetTrustedHtml(summary, `
       <div class="whr-result">
@@ -2601,7 +2611,7 @@ function recalc(){
     // Medicine demand calculations (unchanged except using rounded perDay/perWeek)
     function needForDays(days){
       if (!days || days<=0) return { mg:0, units:0, injections:0 };
-      const unit = DRUG_UNITS[drug];
+      const unit = drugUnit(drug);
       if (!unit) return { mg:0, units:0, injections:0 };
       let totalMg = 0;
       let injections = 0;
@@ -2623,7 +2633,7 @@ function recalc(){
 
     function lineFor(days){
       const res = needForDays(days);
-      const unit = DRUG_UNITS[drug];
+      const unit = drugUnit(drug);
       if (unit && unit.weekly) {
         // tygodniowe preparaty (somatrogon): wyświetl liczbę wstrzykiwaczy oraz iniekcji
         return `≈ ${fmt(res.mg,1)} mg  →  wstrzykiwaczy: <strong>${res.units}</strong>; ${injectionsText(drug, perWeek_mg, res.injections)}${(typeof window !== 'undefined' && window.VildaGhOpakowania) ? window.VildaGhOpakowania.dopisek(res.opak) : ''}`;

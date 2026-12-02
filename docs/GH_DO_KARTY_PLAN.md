@@ -108,7 +108,7 @@ i nie jest objęta etapem 1.
 |---|---|---|---|
 | 0 | Warunki wstępne: scalenie #1120, makieta etapu 1, spis obliczeń bez czytelnego źródła, decyzje właściciela | brak | #1120 scalony 2026-11-30; makieta gotowa; spis obliczeń i lista testów gotowe poza repozytorium; decyzje otwarte |
 | 1 | „Dodaj leczenie” otwiera wybór rodzaju leczenia; rejestr modułów; sekcja GH w „Leczeniu” z dzisiejszym panelem i przejściem do DocPro | brak — bez zmiany zapisu i obliczeń | D1 = B, D9 potwierdzone, odstępstwa od makiety przyjęte (2026-12-01); scalony 2026-12-01 (#1139) — opis wykonania niżej |
-| 2 | Zestaw testów kalkulatora; czytelne źródło obu plików GH; wyjęcie obliczeń do czytelnych modułów (także `gh_therapy_segments.js`) | refaktoryzacja: wyniki bez zmian, wykazane testem różnicowym; bez takiego dowodu zmiana kliniczna (§3) | krok 1 scalony (#1144); D5, D6, D8, D10 i CI rozstrzygnięte 2026-12-01; krok 2 scalony (#1147 kalkulator, #1151 monitor); krok 3 w toku — tabela programów (pierwszy obszar) |
+| 2 | Zestaw testów kalkulatora; czytelne źródło obu plików GH; wyjęcie obliczeń do czytelnych modułów (także `gh_therapy_segments.js`) | refaktoryzacja: wyniki bez zmian, wykazane testem różnicowym; bez takiego dowodu zmiana kliniczna (§3) | krok 1 scalony (#1144); D5, D6, D8, D10 i CI rozstrzygnięte 2026-12-01; krok 2 scalony (#1147 kalkulator, #1151 monitor); krok 3 w toku — tabela programów scalona (#1162), przeliczenia jednostek w PR |
 | 3 | Kalkulator dawki i wydania leku w sekcji GH; wynik zapisany w otwartej wizycie | funkcjonalna: ten sam kod obliczeń, nowe miejsce i zapis w wizycie; makieta | po etapie 2 (D7: najpierw wyjęcie obliczeń); D2, D4, D10 rozstrzygnięte 2026-12-01 |
 | 4a | Wpis w Karcie: pierwsze Włączenie i punkt z pomiaru bieżącej wizyty | funkcjonalna: te same reguły `VildaGhPunkty`; makieta | po etapie 1; D11 = tak, z makietą do akceptacji (2026-12-01) |
 | 4b | Pozostałe działania na punktach z DocPro w Karcie (edycja, usuwanie i punkt wsteczny przeniesione do 4a 2026-12-01) | funkcjonalna | po 4a |
@@ -254,7 +254,11 @@ obszary po kolei, każdy w osobnym PR, z siatką kalkulatora bez zmiany wzorca j
   wpisu w pamięci offline (budżet PWA, D10). Kalkulator buduje z danych tę samą tabelę; `docpro.html` ładuje plik
   przed kalkulatorem, strona testowa siatki też. Pole `zrodloKliniczne` czeka na właściciela (D8). Opis i przypadek:
   `docs/clinical/ALGORITHMS.md`, „Tabela programów kalkulatora GH/IGF-1 jako dane”.
-- **Dalej:** przeliczenia jednostek (`DRUG_UNITS`, dawka Ngenli 0,66 mg/kg/tydz.), ostrzeżenia zakresu, teksty
+  Scalony 2026-12-02 (#1162).
+- **Przeliczenia jednostek (drugi obszar, gałąź `agent/gh-preparaty-dane`):** `DRUG_UNITS` kalkulatora zastąpione danymi
+  z `vilda_gh_opakowania_dane.js` (wersja 2, pole `substancja`); przelicznik 1 mg = 3 j.m. jako `jmNaMg` programu
+  w `vilda_gh_programy_dane.js` (wersja 3). Do właściciela: źródło przelicznika i czy dotyczy somatrogonu.
+- **Dalej:** dawki i ostrzeżenia zakresu (m.in. dawka Ngenli 0,66 mg/kg/tydz. w sześciu miejscach karty), teksty
   zaleceń, daty kontroli, dawki odniesienia z `gh_therapy_segments.js` (osobno, D12).
 
 ### Etap 3 — kalkulator w Karcie

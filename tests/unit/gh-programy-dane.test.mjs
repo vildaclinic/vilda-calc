@@ -16,11 +16,12 @@ const D = w.VildaGhProgramyDane;
 const SOMATOTROPINA = ['Omnitrope 5 mg', 'Omnitrope 10 mg', 'Genotropin 5,3 mg', 'Genotropin 12 mg', 'Ngenla 24 mg', 'Ngenla 60 mg'];
 // Stała PROGRAMS kalkulatora przed zmianą (klucze i liczby przepisane z kodu).
 const PRZED = {
-  SNP: { label: 'SNP (Somatotropinowa niedoczynność przysadki)', ghWeekRange: [0.10, 0.33], defaultDaily: 0.025, drugs: SOMATOTROPINA },
-  PNN: { label: 'PNN (Przewlekła niewydolność nerek)', ghWeekRange: [0.33, 0.37], defaultDaily: 0.050, drugs: SOMATOTROPINA },
-  ZT: { label: 'Zespół Turnera', ghWeekRange: [0.33, 0.47], defaultDaily: 0.057, drugs: SOMATOTROPINA },
-  PWS: { label: 'Zespół PWS', ghWeekRange: [0.18, 0.47], defaultDaily: 0.046, drugs: SOMATOTROPINA },
-  SGA: { label: 'SGA', ghWeekRange: [0.16, 0.43], defaultDaily: (0.25 / 7), drugs: SOMATOTROPINA },
+// iuPerMg (wersja 3 danych): dawna stała 3 z wyrażeń `prog === 'IGF-1' ? null : x * 3` karty.
+  SNP: { label: 'SNP (Somatotropinowa niedoczynność przysadki)', ghWeekRange: [0.10, 0.33], defaultDaily: 0.025, iuPerMg: 3, drugs: SOMATOTROPINA },
+  PNN: { label: 'PNN (Przewlekła niewydolność nerek)', ghWeekRange: [0.33, 0.37], defaultDaily: 0.050, iuPerMg: 3, drugs: SOMATOTROPINA },
+  ZT: { label: 'Zespół Turnera', ghWeekRange: [0.33, 0.47], defaultDaily: 0.057, iuPerMg: 3, drugs: SOMATOTROPINA },
+  PWS: { label: 'Zespół PWS', ghWeekRange: [0.18, 0.47], defaultDaily: 0.046, iuPerMg: 3, drugs: SOMATOTROPINA },
+  SGA: { label: 'SGA', ghWeekRange: [0.16, 0.43], defaultDaily: (0.25 / 7), iuPerMg: 3, drugs: SOMATOTROPINA },
   'IGF-1': { label: 'IGF‑1 (niedobór IGF‑1 – mekasermina)', igfDailyRange: [0.08, 0.24], drugs: ['Increlex 40 mg'] },
 };
 const DOMYSLNY_PREPARAT_PRZED = { SNP: 'Omnitrope 10 mg', PNN: 'Omnitrope 10 mg', SGA: 'Omnitrope 10 mg',
@@ -35,15 +36,16 @@ function tabelaZDanych(dane) {
     if (p.zakresGhMgKgTydzien) def.ghWeekRange = p.zakresGhMgKgTydzien;
     if (p.dawkaDomyslnaGhMgKgDobe != null) def.defaultDaily = p.dawkaDomyslnaGhMgKgDobe;
     if (p.zakresIgfMgKgDobe) def.igfDailyRange = p.zakresIgfMgKgDobe;
+    if (p.jmNaMg != null) def.iuPerMg = p.jmNaMg;
     def.drugs = p.preparaty;
     tabela[p.kod] = def;
   }
   return tabela;
 }
 
-describe('VildaGhProgramyDane, wersja 2 — tabela programów kalkulatora 1:1', () => {
+describe('VildaGhProgramyDane, wersje 2–3 — tabela programów kalkulatora 1:1', () => {
   it('kolejność programów i preparat domyślny jak PROGRAM_ORDER i DEFAULT_DRUG_BY_PROGRAM przed zmianą', () => {
-    expect(D.wersja).toBe(2);
+    expect(D.wersja).toBe(3);
     expect(D.programy.map((p) => p.kod)).toEqual(KOLEJNOSC_PRZED);
     for (const p of D.programy) expect(p.preparatDomyslny, p.kod).toBe(DOMYSLNY_PREPARAT_PRZED[p.kod]);
   });
@@ -62,6 +64,7 @@ describe('VildaGhProgramyDane, wersja 2 — tabela programów kalkulatora 1:1', 
         expect(Object.is(b[pole][0], a[pole][0]) && Object.is(b[pole][1], a[pole][1]), `${kod}.${pole}`).toBe(true);
       }
       if ('defaultDaily' in a) expect(Object.is(b.defaultDaily, a.defaultDaily), `${kod}.defaultDaily`).toBe(true);
+      if ('iuPerMg' in a) expect(Object.is(b.iuPerMg, a.iuPerMg), `${kod}.iuPerMg`).toBe(true);
     }
     // Liczby pochodne pokazywane w karcie (zakres w mg/kg/d = tydzień / 7) też się nie zmieniają.
     expect(po.SGA.defaultDaily).toBe(0.03571428571428571);
@@ -99,6 +102,7 @@ describe('gh_igf_therapy.js czyta tabelę programów z danych', () => {
       'if (p.zakresGhMgKgTydzien) def.ghWeekRange = p.zakresGhMgKgTydzien;',
       'if (p.dawkaDomyslnaGhMgKgDobe != null) def.defaultDaily = p.dawkaDomyslnaGhMgKgDobe;',
       'if (p.zakresIgfMgKgDobe) def.igfDailyRange = p.zakresIgfMgKgDobe;',
+      'if (p.jmNaMg != null) def.iuPerMg = p.jmNaMg;',
       'def.drugs = p.preparaty;',
       'tabela[p.kod] = def;',
       'preparatDomyslny[p.kod] = p.preparatDomyslny;',
@@ -122,7 +126,8 @@ describe('gh_igf_therapy.js czyta tabelę programów z danych', () => {
 // Na index.html kalkulator doładowuje się dynamicznie i może wykonać się PRZED plikiem danych (defer). Prawdziwa karta
 // w atrapie DOM (tests/support/gh-karta-atrapa.mjs).
 describe('kolejność ładowania: kalkulator przed plikiem danych', () => {
-  const ZRODLA_PO = ['vilda_gh_dawka_dane.js', 'vilda_gh_dawka.js', 'gh_igf_therapy.js', 'vilda_gh_programy_dane.js'].map(plik);
+  const ZRODLA_PO = ['vilda_gh_opakowania_dane.js', 'vilda_gh_dawka_dane.js', 'vilda_gh_dawka.js', 'gh_igf_therapy.js',
+    'vilda_gh_programy_dane.js'].map(plik);
 
   it('dane wczytane po kalkulatorze — przy otwarciu karty pole „Program” ma sześć programów, SNP i Omnitrope 10 mg', () => {
     const h = karta({ masa: '33', zrodla: ZRODLA_PO });
@@ -136,8 +141,58 @@ describe('kolejność ładowania: kalkulator przed plikiem danych', () => {
   });
 
   it('bez pliku danych karta nie buduje listy programów', () => {
-    const h = strona({ zrodla: ['vilda_gh_dawka_dane.js', 'vilda_gh_dawka.js', 'gh_igf_therapy.js'].map(plik) });
+    const h = strona({ zrodla: ['vilda_gh_opakowania_dane.js', 'vilda_gh_dawka_dane.js', 'vilda_gh_dawka.js', 'gh_igf_therapy.js'].map(plik) });
     h.otworz();
     expect(h.$('therProg').options).toEqual([]);
+  });
+});
+
+// P-GH-DO-KARTY, etap 2, krok 3 — przeliczenia jednostek. Dawna stała DRUG_UNITS karty (audyt 5a1004d) przepisana
+// dosłownie; karta buduje ją teraz z vilda_gh_opakowania_dane.js (drugUnit).
+describe('zawartość sztuki leku: DRUG_UNITS karty = vilda_gh_opakowania_dane.js 1:1', () => {
+  const o = {};
+  loadBrowserScript('vilda_gh_opakowania_dane.js', o);
+  const O = o.VildaGhOpakowaniaDane;
+  const DRUG_UNITS_PRZED = {
+    'Omnitrope 5 mg': { mgPerUnit: 5, type: 'somatotropina' },
+    'Omnitrope 10 mg': { mgPerUnit: 10, type: 'somatotropina' },
+    'Genotropin 5,3 mg': { mgPerUnit: 5.3, type: 'somatotropina' },
+    'Genotropin 12 mg': { mgPerUnit: 12, type: 'somatotropina' },
+    'Ngenla 24 mg': { mgPerUnit: 24, type: 'somatrogon', weekly: true },
+    'Ngenla 60 mg': { mgPerUnit: 60, type: 'somatrogon', weekly: true },
+    'Increlex 40 mg': { mgPerUnit: 40, type: 'mecasermin' },
+  };
+  const TYP = { somatotropina: 'somatotropina', somatrogon: 'somatrogon', mekasermina: 'mecasermin' };
+  // Ta sama budowa co drugUnit() w gh_igf_therapy.js.
+  function drugUnit(lek) {
+    const p = O.PREPARATY[lek];
+    if (!p) return null;
+    const info = { mgPerUnit: p.mgNaSztuke, type: TYP[p.substancja] };
+    if (p.schemat === 'tygodniowy') info.weekly = true;
+    return info;
+  }
+
+  it('te same preparaty, liczby co do bitu, typ i schemat tygodniowy', () => {
+    expect(O.WERSJA).toBe('2');
+    expect(Object.keys(O.PREPARATY).sort()).toEqual(Object.keys(DRUG_UNITS_PRZED).sort());
+    for (const [lek, przed] of Object.entries(DRUG_UNITS_PRZED)) {
+      const po = drugUnit(lek);
+      expect(po, lek).toEqual(przed);
+      expect(Object.is(po.mgPerUnit, przed.mgPerUnit), lek).toBe(true);
+    }
+    expect(drugUnit('Nieznany 1 mg')).toBeNull();
+  });
+
+  it('karta nie ma już stałej DRUG_UNITS ani mnożnika 3 dla IU; budowa drugUnit jak w teście', () => {
+    const karta = readFileSync(new URL('../../gh_igf_therapy.js', import.meta.url), 'utf8');
+    expect(karta).not.toContain('const DRUG_UNITS');
+    expect(karta).not.toMatch(/DRUG_UNITS\[/);
+    expect(karta).not.toMatch(/\* 3\)/);
+    for (const linia of [
+      "const TYP_SUBSTANCJI = { somatotropina: 'somatotropina', somatrogon: 'somatrogon', mekasermina: 'mecasermin' };",
+      'const info = { mgPerUnit: p.mgNaSztuke, type: TYP_SUBSTANCJI[p.substancja] };',
+      "if (p.schemat === 'tygodniowy') info.weekly = true;",
+      'return p && p.iuPerMg != null ? p.iuPerMg : null;',
+    ]) expect(karta, linia).toContain(linia);
   });
 });
