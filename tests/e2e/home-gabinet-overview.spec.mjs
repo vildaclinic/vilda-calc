@@ -1070,6 +1070,22 @@ test('patient Overview reminders keep their complete actions and native dates at
   }
   const before = await stored();
   expect(before.encounter.mode).toBe('browse');
+  // Opening Status must leave the native reminder host at rest, including
+  // after a refresh request. The shell bell still opens the patient's tab.
+  await expect(slot).toBeAttached();
+  await expect(frame.locator('#vhomePatientOverview').getByRole('tab', { name: 'Status', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await frame.evaluate(async () => {
+    window.VildaHomeRemindersRuntime.refresh();
+    await new Promise(resolve => { requestAnimationFrame(resolve); });
+  });
+  await expect(slot.locator('#remindersInline')).toHaveCount(0);
+  await expect(page.locator('#vildaRemindersBtn')).toHaveAttribute('data-count', '3');
+  await page.locator('#vildaRemindersBtn').click();
+  await expect(card).toHaveAttribute('data-home-reminders-phase', 'ready');
+  const firstReminder = await slot.locator(`[data-note-id="${notes[0].id}"]`).elementHandle();
+  await frame.locator('#vhomePatientOverview').getByRole('tab', { name: 'Status', exact: true }).click();
+  await selectReminders(1440);
+  expect(await firstReminder.evaluate(row => row.isConnected)).toBe(true);
   for (const width of [1440, 390, 320]) {
     await page.setViewportSize({ width, height: 1000 });
     if (width >= 992) await expect(frame.locator('html')).toHaveClass(/vilda-form-host-desktop/);
