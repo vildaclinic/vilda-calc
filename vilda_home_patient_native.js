@@ -259,6 +259,9 @@
     view.mobile.value = key;
     if (view.scroller) view.scroller.scrollTop = 0;
     if (key === 'treatment') mountTreatment(view);
+    if (key === 'reminders' && view.mounted && view.reminderSlot) {
+      w.VildaHomeRemindersRuntime?.mountOverview?.(view.reminderSlot, view.patientId);
+    }
   }
   function choose(view, key) {
     if (!current(view)) return false;
@@ -805,7 +808,6 @@
           heading.id = 'vhomePatientNativeHeading-' + suffix;
           if (shell?.classList.contains('vilda-auth-card')) shell.setAttribute('aria-labelledby', heading.id);
         }
-        if (view.reminderSlot) w.VildaHomeRemindersRuntime?.mountOverview?.(view.reminderSlot, view.patientId);
         view.fit = function () {
           if (!shell?.isConnected) return;
           w.VildaHomeWorkspace?.fitDialog?.(shell);
