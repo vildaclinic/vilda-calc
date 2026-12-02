@@ -11,8 +11,11 @@ import { applyPersistentRecentVisitIndexDelta, restorePersistentRecentVisitIndex
 
 import { applyBatchedRecentVisitReaderDelta, restoreBatchedRecentVisitReaderBaseline } from '../../tools/batched-recent-visit-reader-vault-delta.mjs';
 
+import { applyGroupedRecentVisitSourcesDelta, restoreGroupedRecentVisitSourcesBaseline } from '../../tools/grouped-recent-visit-sources-vault-delta.mjs';
+
 const read = file => readFileSync(new URL('../../' + file, import.meta.url), 'utf8');
-const published = read('vilda_vault.js');
+const grouped = read('vilda_vault.js');
+const published = restoreGroupedRecentVisitSourcesBaseline(grouped);
 const indexed = restoreBatchedRecentVisitReaderBaseline(published);
 const deployed = restorePersistentRecentVisitIndexBaseline(indexed);
 const current = restorePatientDirectoryChangeBaseline(deployed);
@@ -23,6 +26,14 @@ const native = value => value.slice(value.indexOf('/* BEGIN VILDA CLINICAL WORKS
   value.indexOf('/* END VILDA CLINICAL WORKSPACE NATIVE V1 */') + '/* END VILDA CLINICAL WORKSPACE NATIVE V1 */'.length);
 
 describe('treatment sync hydration exact outer Vault layer', () => {
+  it('replays the grouped IndexedDB reads over the exact batched-reader image', () => {
+    expect(hash(published)).toBe('b788b8e401e3ba9dae4b16d19caac5794da7f1e1ac6efab4dc144b774c0b8c0b');
+    expect(applyGroupedRecentVisitSourcesDelta(published)).toBe(grouped);
+    expect(applyGroupedRecentVisitSourcesDelta(grouped)).toBe(grouped);
+    expect(restoreGroupedRecentVisitSourcesBaseline(published)).toBe(published);
+    expect(native(grouped)).toBe(native(published));
+    expect(() => restoreGroupedRecentVisitSourcesBaseline(grouped + '\n')).toThrow(/input image/);
+  });
   it('replays the bounded reader over the exact encrypted-index image and preserves the sealed native block', () => {
     expect(hash(indexed)).toBe('563ebc2a3e8cf14adbe3434fc325d961e372c1aa4f940164ea25b4ee496ac543');
     expect(applyBatchedRecentVisitReaderDelta(indexed)).toBe(published);

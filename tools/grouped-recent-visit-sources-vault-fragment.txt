@@ -1,0 +1,59 @@
+/* BEGIN VILDA GROUPED RECENT VISIT SOURCES V1 */
+// Use the native adapter's account-scoped connection, including its deletion
+// and session guards. The transaction contains only IDB requests: all crypto
+// and clinical work starts after it commits.
+async function RecentVisitReadSources(openDatabase, account, requests, check, lifecycle) {
+  check();
+  const db = await openDatabase(account);
+  check();
+  const tx = db.transaction([bt, It], 'readonly');
+  const unregister = lifecycle.registerCleanup(() => RecentVisitAbort(tx));
+  try {
+    return await new Promise((resolve, reject) => {
+      const pairs = [];
+      tx.onabort = () => reject(tx.error || new Error('Przerwano odczyt kart.'));
+      tx.oncomplete = () => resolve(pairs.map(({ patient, snapshots }) => ({
+        patient: patient.result,
+        snapshots: snapshots.result,
+      })));
+      try {
+        const patients = tx.objectStore(bt), byPatient = tx.objectStore(It).index('byPatient');
+        for (const { id } of requests) {
+          pairs.push({ patient: patients.get(id), snapshots: byPatient.getAll(IDBKeyRange.only(id)) });
+        }
+      } catch (error) {
+        RecentVisitAbort(tx);
+        reject(error);
+      }
+    });
+  } finally { unregister(); }
+}
+
+async function RecentVisitReadBatch(ticket, state, requests, cutoff) {
+  const reader = state.reader;
+  if (!reader.canBatch()) return null;
+
+  function check() {
+    if (RecentVisitReaderTickets.get(ticket) !== state) throw RecentVisitReaderClosed();
+    PatientWorkspaceCheck(state.owner);
+    reader.check();
+  }
+  const length = RecentVisitBatchSize(requests, cutoff), started = v.performance.now();
+  const results = [];
+  while (results.length < length && (!results.length || v.performance.now() - started < RecentVisitBatchBudgetMs)) {
+    check();
+    const pair = requests.slice(results.length, results.length + 2);
+    let sources;
+    try { sources = await reader.readSources(pair); }
+    catch (_) { check(); } // Retry individually so a storage error cannot discard a healthy sibling.
+    check();
+    const rows = await Promise.all(pair.map(async ({ id, directoryEntry }, index) => {
+      try { return { latest: await reader.getRecentVisit(id, cutoff, { directoryEntry }, sources?.[index]) }; }
+      catch (_) { return { failed: true }; }
+    }));
+    check();
+    results.push(...rows);
+  }
+  return results;
+}
+/* END VILDA GROUPED RECENT VISIT SOURCES V1 */
