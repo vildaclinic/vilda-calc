@@ -254,6 +254,21 @@ describe('published precache provenance and official version planning', () => {
     expect(git('merge-base', '--is-ancestor', pin.commit, 'HEAD')).toBe('');
   });
 
+  it('proves a publication pin more than 62 first-parent commits below audyt (beyond the earlier 2+4+8+16+32 bound)', () => {
+    const r = fixture(), { pin } = published(r);
+    r.git('checkout', '-q', 'audyt');
+    r.commit('record reviewed fictional publication pin');
+    for (let index = 0; index < 100; index++) r.git('commit', '-q', '--allow-empty', '-m', `published change ${index}`);
+    r.git('checkout', '-q', 'agent/feature'); r.git('merge', '-q', '--ff-only', 'audyt');
+    r.git('commit', '-q', '--allow-empty', '-m', 'candidate change');
+    r.git('checkout', '-q', '-b', 'pr/merge', 'audyt'); r.git('merge', '-q', '--no-ff', '--no-edit', 'agent/feature');
+    const clone = temporary('published-precache-deep-pin-');
+    execFileSync('git', ['clone', '-q', '--depth=2', '--branch', 'pr/merge', `file://${r.directory}`, clone], { env: ENV, stdio: 'ignore' });
+    const helper = spawnSync(process.execPath, [path.join(ROOT, 'tests/scripts/prepare-published-precache-history.mjs')], { cwd: clone, env: ENV, encoding: 'utf8' });
+    expect(helper.status, output(helper)).toBe(0);
+    expect(execFileSync('git', ['merge-base', '--is-ancestor', pin.commit, 'HEAD'], { cwd: clone, env: ENV, encoding: 'utf8' })).toBe('');
+  });
+
   it('proves an older integration pin in a depth-two file-origin clone, then checks versions offline', () => {
     const r = fixture(); const { pin } = published(r); r.commit('record reviewed fictional publication pin');
     for (let index = 0; index < 38; index++) r.git('commit', '-q', '--allow-empty', '-m', `fictional descendant ${index}`);

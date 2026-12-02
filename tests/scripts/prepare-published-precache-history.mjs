@@ -6,7 +6,9 @@ import { readPublishedPrecachePin, verifyPublishedPrecacheHistory } from '../sup
 
 // The integration branch can carry dozens of reviewed PRs above the fixed
 // publication pin. Keep both ancestry proofs bounded as that history grows.
-const DEEPEN_STEPS = [2, 4, 8, 16, 32];
+// 2026-12-02: the pin (#1098) reached 62 first-parent commits below audyt, the
+// sum of the previous rounds, so every PR failed; two more rounds allow 254.
+const DEEPEN_STEPS = [2, 4, 8, 16, 32, 64, 128];
 function git(katalog, args) {
   return execFileSync('git', args, { cwd: katalog, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 20_000 }).trim();
 }
