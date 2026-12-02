@@ -22,7 +22,9 @@ if (!editorResources.length) throw new Error('Missing production Klirens editor 
 // calculation or saved-result reader is replaced in the browser.
 async function buildDocProSchedulerCases(patientId) {
   const source = readFileSync(new URL('../../gh_igf_therapy.js', import.meta.url), 'utf8');
-  const required = ['_tzFmtNum', 'ghDoseModule', 'isPerDoseDrug', '_tzPerDoseParts', '_tzDoseText', '_tzSaveVisit'];
+  // Since P-GH-DO-KARTY stage 2 step 3 the card writer delegates the payload to the production VildaGhTerminarz
+  // module (vilda_gh_dawka_dane.js, loaded into the same root below).
+  const required = ['terminarz', 'ghDoseModule', 'isPerDoseDrug', '_tzFmtNaPodanie', '_tzSaveVisit'];
   const functions = new Map();
   function walk(node) {
     if (!node || typeof node !== 'object') return;

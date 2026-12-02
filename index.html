@@ -12,21 +12,15 @@
     script-src  'self' 'unsafe-inline'
                 https://cdnjs.cloudflare.com
                 https://cdn.jsdelivr.net
-                https://cdn.sheetjs.com
-                https://www.googletagmanager.com;
+                https://cdn.sheetjs.com;
     style-src   'self' 'unsafe-inline' https://fonts.googleapis.com;
     font-src    'self' https://fonts.gstatic.com data:;
     img-src     'self' data: blob: https:;
     connect-src 'self'
-                https://www.google-analytics.com
-                https://analytics.google.com
                 https://vilda-sync.maciej-4b9.workers.dev
                 https://sync.vildasync.com
                 wss://vilda-sync.maciej-4b9.workers.dev
                 wss://sync.vildasync.com
-
-                https://region1.google-analytics.com
-                https://www.googletagmanager.com
                 https://cdn.jsdelivr.net;
     worker-src  'self';
     manifest-src 'self';
@@ -192,7 +186,7 @@
 <script defer src="vilda_persistence_adapter.js?v=41"></script>
 <script src="vilda_reminders_privacy.js?v=1"></script>
 <script defer src="vilda_panel_pacjent.js?v=5"></script>
-<script defer src="vilda_session_bridge.js?v=276"></script>
+<script defer src="vilda_session_bridge.js?v=278"></script>
 <script defer src="vilda_init.js?v=5"></script>
 <script defer src="vilda_crypto.js?v=16"></script>
 <script defer src="vilda_retention.js?v=2"></script>
@@ -215,7 +209,7 @@
 <script defer src="vilda_vault_protocol.js?v=1"></script>
 <script defer src="vilda_patient_identity_protocol.js?v=1"></script>
 <script defer src="vilda_patient_identity_transport.js?v=1"></script>
-<script defer src="vilda_vault.js?v=301"></script>
+<script defer src="vilda_vault.js?v=303"></script>
 <script defer src="vilda_frame_sync.js?v=3"></script>
 <script defer src="vilda_sync.js?v=56"></script>
 <script defer src="vilda_sync_integration.js?v=59"></script>
@@ -228,7 +222,7 @@
 <script defer src="vilda_gh_opakowania_dane.js?v=2"></script>
 <script defer src="vilda_gh_opakowania.js?v=1"></script>
 <!-- P-GH-DAWKA-PODAWANA, P-GH-INCRELEX-PODANIE: kroki i limity jednego wstrzykniecia GH, dawka podawana, Increlex - dawka na podanie (0,04-0,12 mg/kg); czyta je karta gh_igf_therapy.js i monitor gh_therapy_monitor.js -->
-<script defer src="vilda_gh_dawka_dane.js?v=4"></script>
+<script defer src="vilda_gh_dawka_dane.js?v=6"></script>
 <script defer src="vilda_gh_dawka.js?v=3"></script>
 <script defer src="vilda_gh_punkty.js?v=7"></script>
 <script defer src="vilda_gh_programy_dane.js?v=3"></script>
@@ -271,7 +265,7 @@
 <script defer src="vilda_crypto_strength_explainer.js?v=6"></script>
 <script defer src="vilda_pro_access.js?v=11"></script>
 <script defer src="vilda_pro_ui.js?v=3"></script>
-<script defer src="vilda_file_export.js?v=10"></script>
+<script defer src="vilda_file_export.js?v=11"></script>
 <script defer src="vilda_deps.js?v=98"></script>
 <script defer src="vilda_update_hooks.js?v=7"></script>
 <script defer src="vilda_centile_chart_header.js?v=1"></script>
@@ -462,12 +456,12 @@
         ]
       }
       </script>
-<script defer src="vilda_chrome.js?v=366"></script>
+<script defer src="vilda_chrome.js?v=368"></script>
 <link href="vilda_lab_assessment_ui.css?v=13" rel="stylesheet">
 <link href="vilda_lab_history_tab.css?v=14" rel="stylesheet">
   <link rel="stylesheet" href="vilda_centile_live_panel.css?v=8">
   <link rel="stylesheet" href="vilda_professional_summary.css?v=4">
-  <link rel="stylesheet" href="vilda_patient_documents.css?v=3">
+  <link rel="stylesheet" href="vilda_patient_documents.css?v=4">
   <link rel="stylesheet" href="vilda_phone_landscape.css?v=2">
   <script src="vilda_phone_landscape.js?v=3"></script>
 </head>
@@ -1931,7 +1925,7 @@
 <script>
 (function () {
   'use strict';
-  var SRC_GHIGF = 'gh_igf_therapy.js?v=43';
+  var SRC_GHIGF = 'gh_igf_therapy.js?v=45';
   var started = false;
   function loadGhIgf() {
     if (started) return;
@@ -2295,7 +2289,7 @@
   <script defer src="vilda_centile_landscape.js?v=3"></script>
   <script defer src="vilda_centile_live_data.js?v=9"></script>
   <script defer src="vilda_centile_live_colors.js?v=3"></script>
-  <script defer src="vilda_patient_documents.js?v=9"></script>
+  <script defer src="vilda_patient_documents.js?v=10"></script>
   <script defer src="vilda_summary_layout.js?v=3"></script>
   <script defer src="vilda_summary_tabs.js?v=4"></script>
   <script defer src="vilda_centile_live_render.js?v=6"></script>
@@ -2510,10 +2504,10 @@
   <script defer src="vilda_home_dialog_history.js?v=2"></script>
   <link rel="stylesheet" href="vilda_sga_birth_results.css?v=1">
   <script defer src="vilda_home_perinatal.js?v=3"></script>
-  <link rel="stylesheet" href="vilda_home_growth_views.css?v=12">
+  <link rel="stylesheet" href="vilda_home_growth_views.css?v=13">
   <script defer src="vilda_home_growth_views.js?v=8"></script>
   <script defer src="vilda_home_growth_charts.js?v=4"></script>
-  <script defer src="vilda_home_growth.js?v=12"></script>
+  <script defer src="vilda_home_growth.js?v=13"></script>
   <link rel="stylesheet" href="vilda_home_tools.css?v=7">
   <script defer src="vilda_home_tools.js?v=10"></script>
   <script defer src="vilda_home_tools_vitals.js?v=3"></script>

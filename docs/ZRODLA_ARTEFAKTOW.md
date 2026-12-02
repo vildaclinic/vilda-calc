@@ -56,6 +56,19 @@ Każda następna partia ponownie sprawdza, który magazyn aktualnie obsługuje k
 Czytelne źródło jest w `tools/batched-recent-visit-reader-vault-fragment.txt`.
 Zgodność z obrazem sejfu sprawdza `node tools/batched-recent-visit-reader-vault-delta.mjs`.
 
+W natywnym lokalnym sejfie czytnik pobiera nagłówki i zapisane wersje dwóch
+kart w jednej transakcji IndexedDB do odczytu. Weryfikacja szyfrogramów
+i obliczenie dat następują po zamknięciu transakcji. Po błędzie transakcji
+czytnik ponawia odczyt każdej karty osobno. Źródło znajduje się w
+`tools/grouped-recent-visit-sources-vault-fragment.txt`, a odtworzenie
+i zgodność z poprzednim obrazem sprawdza
+`node tools/grouped-recent-visit-sources-vault-delta.mjs`.
+
+Przy eksporcie kopii konta sejf zachowuje treść wizyty z poprawną tożsamością
+i zgodnym identyfikatorem pacjenta. Odtworzenie tej zmiany na poprzednim obrazie
+sejfu i zgodność wynikowych bajtów sprawdza
+`node tools/backup-visit-fingerprint-vault-delta.mjs`.
+
 W `vilda_data_import_export.js` producent pierwszego odtworzenia sesji (`Fe`)
 odtwarza pełny formularz i uwzględnia wpisaną w międzyczasie masę lub wzrost.
 Źródłem wpisu jest zaufane zdarzenie pola pomiaru, a źródłem odwzorowania

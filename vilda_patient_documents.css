@@ -168,7 +168,7 @@ dialog.vilda-patient-documents button.vilda-patient-documents-home-action {
 .vilda-patient-documents-home-mark svg { width: 18px; height: 18px; }
 dialog.vilda-patient-documents button.vilda-patient-documents-home-primary,
 dialog.vilda-patient-documents button.vilda-patient-documents-home-action:hover:not(:disabled) { background: #edf7f4 !important; border-color: #acd0ce !important; }
-.vilda-patient-documents-home-extras { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-16px); margin-top: var(--space-20px); padding-top: var(--space-20px); border-top: var(--border-hairline) solid #d9e5e8; }
+.vilda-patient-documents-home-extras { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-16px); margin-top: var(--space-20px); padding-top: var(--space-20px); border-top: var(--border-hairline) solid #d9e5e8; }
 dialog.vilda-patient-documents .vilda-patient-documents-home-extras button.vilda-patient-documents-home-action {
   justify-content: center;
   min-height: 80px;
@@ -181,6 +181,12 @@ dialog.vilda-patient-documents .vilda-patient-documents-home-extras button.vilda
 dialog.vilda-patient-documents .vilda-patient-documents-home-extras button.vilda-patient-documents-home-action:hover { background: #edf7f4 !important; border-color: #acd0ce !important; }
 .vilda-patient-documents-home-extras .vilda-patient-documents-home-action strong { font-size: 16px; }
 .vilda-patient-documents-home-extras .vilda-patient-documents-home-mark { display: none; }
+.vilda-patient-documents-home-anon { display: flex; align-items: center; gap: var(--space-8px); margin: var(--space-16px) 0 0; color: #587377; font-size: 14px; line-height: 1.4; cursor: pointer; }
+.vilda-patient-documents-home-anon[hidden] { display: none; }
+.vilda-patient-documents-home-anon input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: #087e85; }
+.vilda-patient-documents-choices + .vilda-patient-documents-home-anon { margin-top: var(--space-12px); }
+.vilda-patient-documents-home-groups > .vilda-patient-documents-home-anon { grid-row: 2; grid-column: 2; align-items: flex-start; margin: 0; }
+.vilda-patient-documents-home-groups > .vilda-patient-documents-home-anon input { margin-top: 1px; }
 .vilda-patient-documents p.vilda-patient-documents-home-footnote { margin: var(--space-20px) 0 0; padding-top: var(--space-16px); border-top: var(--border-hairline) solid #dce7e9; font-size: 14px; }
 .vilda-patient-documents[data-patient-documents-home] .vilda-patient-documents-narrative { margin: 0; padding: 0; border: 0; }
 .vilda-patient-documents[data-patient-documents-home] .vilda-patient-documents-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-10px); }
@@ -220,6 +226,7 @@ dialog.vilda-patient-documents button:is([data-patient-documents-package-back], 
   .vilda-patient-documents-home-extras,
   .vilda-patient-documents[data-patient-documents-home] .vilda-patient-documents-choices { grid-template-columns: minmax(0, 1fr); }
   .vilda-patient-documents-home-group { padding: var(--space-18px) var(--space-16px); }
+  .vilda-patient-documents-home-groups > .vilda-patient-documents-home-anon { grid-row: auto; grid-column: auto; }
   .vilda-patient-documents-home-context { align-items: flex-start; flex-direction: column; gap: var(--space-4px); }
   .vilda-patient-documents-home-context span { text-align: left; }
   .vilda-patient-documents-home-heading { flex-direction: row; align-items: center; }
