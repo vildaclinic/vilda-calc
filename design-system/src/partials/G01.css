@@ -522,24 +522,44 @@ button:hover,input[type=submit]:hover,button:focus-visible,input[type=submit]:fo
   max-width:max-content !important;
 }
 }
+/* ---- AuthButton — wspólny przycisk kopiujący podsumowania (vilda_chrome.css 3191-3249, decyzja właściciela 2026-12-02) ---- */
 .vilda-copy-summary-row{
   display:flex;
   justify-content:center;
   margin:var(--space-24px) 0 0;
 }
 .vilda-auth-btn.vilda-copy-summary-btn{
-  width:auto !important;
-  padding:var(--space-10px) var(--space-20px) !important;
-  border:1.5px solid #c4b5fd !important;
-  color:#5b21b6 !important;
-  background:#ede9fe !important;
-  box-shadow:0 3px 10px #7c3aed33 !important;
+  align-items:center;
+  justify-content:center;
+  box-sizing:border-box;
+  width:auto!important;
+  padding:var(--space-10px) var(--space-20px)!important;
+  border:1.5px solid #c4b5fd!important;
+  border-radius:var(--radius-14)!important;
+  color:#5b21b6!important;
+  background:#ede9fe!important;
+  box-shadow:0 3px 10px #7c3aed33!important;
+  -webkit-backdrop-filter:none!important;
+  backdrop-filter:none!important;
+  font-family:inherit;
+  font-size:15px;
   font-weight:650;
-}
+  line-height:1.5;
+  text-align:center;
+  text-decoration:none;
+  text-transform:none;
+  letter-spacing:normal;
+  cursor:pointer;
+  transition:background-color .15s ease,transform .05s ease!important}
 .vilda-auth-btn.vilda-copy-summary-btn:hover{
   background:#e3ddfc!important}
 .vilda-auth-btn.vilda-copy-summary-btn:active{
-  background:#d6ccfa!important}
+  background:#d6ccfa !important;
+  transform:translateY(1px);
+}
+.vilda-auth-btn.vilda-copy-summary-btn:focus-visible{
+  outline:var(--border-pro) solid rgba(0,131,141,.3);
+  outline-offset:2px}
 @media(max-width:720px),(pointer:coarse)and (max-width:1366px){
   .vilda-auth-btn.vilda-copy-summary-btn{
   border-color:#ddd6fe!important;
@@ -645,7 +665,7 @@ button:hover,input[type=submit]:hover,button:focus-visible,input[type=submit]:fo
 }
 .liquid-ios26 #toggleGhMonitor.active-toggle,.liquid-ios26 .active-toggle,.liquid-ios26 #toggleIgfTests.active-toggle,.liquid-ios26 #toggleSnp.active-toggle,.liquid-ios26 #toggleTurner.active-toggle,.liquid-ios26 #togglePws.active-toggle,.liquid-ios26 #toggleSga.active-toggle,.liquid-ios26 #toggleIgf1.active-toggle{
   border-color:var(--brand-light)!important}
-.liquid-ios26 #abxBrandToggle,.liquid-ios26 #abxCopyRec,.liquid-ios26 .abx-brand-option{
+.liquid-ios26 #abxBrandToggle,.liquid-ios26 .abx-brand-option{
   background:#fff3 !important;
   border:var(--border-hairline) solid var(--lg-border) !important;
   color:var(--text-ink) !important;
@@ -655,7 +675,7 @@ button:hover,input[type=submit]:hover,button:focus-visible,input[type=submit]:fo
   box-shadow:var(--shadow-button-glass) !important;
   transition:transform .12s ease,box-shadow .12s ease,background-color .15s ease !important;
 }
-.liquid-ios26 #abxBrandToggle.active-toggle,.liquid-ios26 #abxCopyRec.active-toggle,.liquid-ios26 .abx-brand-option.active-toggle,.liquid-ios26 #toggleAbxTherapy.active-toggle,.liquid-ios26 #toggleFluTherapy.active-toggle,.liquid-ios26 #toggleObesityTherapy.active-toggle,.liquid-ios26 #toggleHypertensionTherapy.active-toggle,.liquid-ios26 #toggleThyroidCancerKids.active-toggle{
+.liquid-ios26 #abxBrandToggle.active-toggle,.liquid-ios26 .abx-brand-option.active-toggle,.liquid-ios26 #toggleAbxTherapy.active-toggle,.liquid-ios26 #toggleFluTherapy.active-toggle,.liquid-ios26 #toggleObesityTherapy.active-toggle,.liquid-ios26 #toggleHypertensionTherapy.active-toggle,.liquid-ios26 #toggleThyroidCancerKids.active-toggle{
   border-color:var(--brand-light)!important}
 .liquid-ios26 .btn-icon{
   display:inline-flex;

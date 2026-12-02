@@ -30,7 +30,7 @@ function logAbxError(e,a,n){try{const i=window.VildaLogger||window.vildaLogger||
           <div id="abxBrandList" style="display:flex; gap:.4rem; flex-wrap:wrap;"></div>
         </div>
         <div style="margin-bottom:.4rem;">
-          <button id="abxCopyRec" type="button">Zalecenia do wklejenia</button>
+          <button id="abxCopyRec" type="button" class="vilda-auth-btn vilda-copy-summary-btn">Zalecenia do wklejenia</button>
           <div id="abxCopyStatus" role="status" aria-live="polite" style="display:none; margin-top:.45rem; font-size:.92rem;"></div>
         </div>
       </div>

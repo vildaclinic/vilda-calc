@@ -1045,7 +1045,7 @@ html.vilda-home-workspace #vhomeDietDialog.vhome-diet-workspace :is(.vhome-diet-
   line-height: 1.35;
 }
 
-html.vilda-home-workspace #vhomeDietDialog.vhome-diet-workspace :is([data-home-diet-action=prepare], [data-home-diet-action=copy], .vhome-dialog-apply) {
+html.vilda-home-workspace #vhomeDietDialog.vhome-diet-workspace :is([data-home-diet-action=prepare], .vhome-dialog-apply) {
   border-color: var(--vhome-diet-accent) !important;
   background: var(--vhome-diet-accent) !important;
   color: #fff !important;

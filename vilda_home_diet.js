@@ -640,7 +640,7 @@
     var preview = section('Podgląd zaleceń', 'vhome-diet-document', grid), message = note(''); message.id = 'vhomeDietReportMessage';
     var paper = el('div', 'vhome-diet-document-paper'); paper.id = 'vhomeDietEnergy'; paper.tabIndex = -1;
     var actions = el('div', 'vhome-diet-actions'); actions.id = 'vhomeDietExportActions';
-    var copy = button('Kopiuj zalecenia', copyReport, 'vhome-diet-action vhome-diet-primary'); copy.dataset.homeDietAction = 'copy';
+    var copy = button('Kopiuj zalecenia', copyReport, 'vilda-auth-btn vilda-copy-summary-btn'); copy.dataset.homeDietAction = 'copy';
     var pdf = button('Raport PDF dla pacjenta', savePdf); pdf.dataset.homeDietAction = 'pdf'; actions.append(copy, pdf);
     var pdfNote = note(''); pdfNote.id = 'vhomeDietPdfNote';
     var status = note(''); status.id = 'vhomeDietReportStatus'; status.setAttribute('role', 'status');

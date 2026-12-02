@@ -278,7 +278,8 @@
     var b = doc.createElement('button');
     b.type = 'button';
     b.id = ID_PRZYCISKU;
-    b.className = 'sga-birth-secondary-btn';
+    // Wspólny wygląd przycisków kopiujących podsumowania (vilda_chrome.css, decyzja właściciela 2026-12-02).
+    b.className = 'vilda-auth-btn vilda-copy-summary-btn';
     b.textContent = 'Kopiuj ściągę B.64';
     b.setAttribute('data-tip', 'Zestawienie ośmiu kryteriów kwalifikacji programu lekowego '
       + 'B.64 na podstawie danych z karty. Nie jest orzeczeniem o kwalifikacji.');
