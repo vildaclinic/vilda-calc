@@ -428,7 +428,9 @@ describe('Wyczyszczenie dawki po cichej zmianie preparatu (edycja punktu w monit
 
 describe('Bez modułu dawki (VildaGhDawka): zapis stanu karty niesie pole mg/kg jak dotąd', () => {
   // Bez modułu dawki, ale z tabelą programów (dane programów są osobnym plikiem od etapu 2 kroku 3 P-GH-DO-KARTY).
-  const sama = [plik('vilda_gh_opakowania_dane.js'), plik('vilda_gh_programy_dane.js'), plik('gh_igf_therapy.js')];
+  // Pliki danych bez modułu VildaGhDawka (od kroku 3 karta bierze z vilda_gh_dawka_dane.js dawkę Ngenla i IGF-1).
+  const sama = [plik('vilda_gh_opakowania_dane.js'), plik('vilda_gh_dawka_dane.js'), plik('vilda_gh_programy_dane.js'),
+    plik('gh_igf_therapy.js')];
   it('mg/kg wpisane przy 33 kg wraca po odtworzeniu', () => {
     const h = karta({ masa: '33', zrodla: sama });
     expect(h.okno.VildaGhDawka).toBeUndefined();

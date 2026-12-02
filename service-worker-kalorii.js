@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.653';
+const SW_VERSION = '1.1.654';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -3328,11 +3328,13 @@ const CORE_SHELL_URLS = [
   '/gh_igf_therapy.js?v=39',
   '/gh_igf_therapy.js?v=40',
   '/gh_igf_therapy.js?v=41',
+  '/gh_igf_therapy.js?v=42',
   '/vilda_gh_opakowania_dane.js?v=1',
   '/vilda_gh_opakowania_dane.js?v=2',
   '/vilda_gh_opakowania.js?v=1',
   '/vilda_gh_dawka_dane.js?v=1',
   '/vilda_gh_dawka_dane.js?v=2',
+  '/vilda_gh_dawka_dane.js?v=3',
   '/vilda_gh_dawka.js?v=1',
   '/vilda_gh_dawka.js?v=2',
   '/vilda_gh_dawka.js?v=3',
