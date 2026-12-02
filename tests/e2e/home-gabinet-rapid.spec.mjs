@@ -581,7 +581,7 @@ test('Szybka ścieżka: data urodzenia obok płci wylicza wiek, trafia do kartot
   expect(await listPatients(frame)).toHaveLength(before.length + 1);
 });
 
-test('Szybka ścieżka: „Podsumowanie wyników” kopiuje wyniki, a „Zapisz pacjenta” zmienia status z „Nowy pacjent” na „Zapisano”', async ({ page }) => {
+test('Szybka ścieżka: „Podsumowanie wyników” kopiuje wyniki, „Zapisz pacjenta” zmienia status z „Nowy pacjent” na „Zapisano”, a pokwitowanie kopiuje to samo podsumowanie', async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'clipboard', { configurable: true,
       value: { writeText: text => { window.__schowek = text; return Promise.resolve(); } } });
@@ -618,11 +618,21 @@ test('Szybka ścieżka: „Podsumowanie wyników” kopiuje wyniki, a „Zapisz 
   await frame.evaluate(() => { window.__schowek = ''; });
   await copy.click();
   await frame.waitForFunction(() => typeof window.__schowek === 'string' && window.__schowek.includes('BMI'));
+  const copiedBeforeSave = await frame.evaluate(() => window.__schowek);
   expect(await listPatients(frame)).toEqual(expect.not.arrayContaining([expect.objectContaining({ first: 'Klara' })]));
 
   await save.click();
   const next = button(frame, 'Następny pacjent');
   await expect(next).toBeVisible({ timeout: 15_000 });
+  // Decyzja właściciela z 2026-12-02: po zapisie formularz z „Podsumowaniem wyników” znika,
+  // więc pokwitowanie ma własny przycisk, który kopiuje ten sam tekst.
+  await expect(copy).toBeHidden();
+  const receiptCopy = frame.locator('[data-rapid-receipt]').getByRole('button', { name: 'Skopiuj podsumowanie wyników', exact: true });
+  await expect(receiptCopy).toBeVisible();
+  await frame.evaluate(() => { window.__schowek = ''; });
+  await receiptCopy.click();
+  await frame.waitForFunction(() => typeof window.__schowek === 'string' && window.__schowek.includes('BMI'));
+  expect(await frame.evaluate(() => window.__schowek)).toBe(copiedBeforeSave);
   await expect.poll(state).toBe('saved');
   await expect.poll(async () => (await labels()).every(label => label.startsWith('Zapisano'))).toBe(true);
   expect(await frame.evaluate(() => window.VildaSaveStatusIndicator.getSavedVisitPresentation()))

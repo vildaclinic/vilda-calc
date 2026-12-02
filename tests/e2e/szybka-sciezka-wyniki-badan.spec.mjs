@@ -10,6 +10,9 @@ import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce', actionTimeout: 15_000 });
 test.setTimeout(180_000);
 
+// Decyzja właściciela z 2026-12-02: pokwitowanie kopiuje też podsumowanie wyników.
+const RECEIPT_ACTIONS = ['Następny pacjent', 'Skopiuj podsumowanie wyników', 'Dodaj wyniki badań', 'Otwórz kartę pacjenta'];
+
 async function saveRapidPatient(page) {
   const { frame } = await prepareGabinet(page);
   await frame.locator('#vhomeGabinetStart [data-entry="rapid"]').click();
@@ -66,10 +69,13 @@ test('pokwitowanie Szybkiej ścieżki: „Dodaj wyniki badań” otwiera pakiet 
   await page.setViewportSize({ width: 1440, height: 1000 });
   const { frame, receipt, patientId, visit, visits } = await saveRapidPatient(page);
   const actions = receipt.locator('.gb-receipt-actions > button');
-  await expect(actions).toHaveText(['Następny pacjent', 'Dodaj wyniki badań', 'Otwórz kartę pacjenta']);
-  // Next patient spans the row; the two actions for this patient share the row below.
-  const [next, add, open] = await Promise.all([0, 1, 2].map(index => actions.nth(index).boundingBox()));
-  expect(add.y).toBeGreaterThan(next.y + next.height - 1);
+  await expect(actions).toHaveText(RECEIPT_ACTIONS);
+  // Next patient and copying the summary each span a row; the two actions for this patient share the row below.
+  const [next, copy, add, open] = await Promise.all([0, 1, 2, 3].map(index => actions.nth(index).boundingBox()));
+  expect(copy.y).toBeGreaterThan(next.y + next.height - 1);
+  expect(Math.abs(copy.x - next.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(copy.width - next.width)).toBeLessThanOrEqual(1);
+  expect(add.y).toBeGreaterThan(copy.y + copy.height - 1);
   expect(Math.abs(add.y - open.y)).toBeLessThanOrEqual(1);
   expect(Math.abs(next.width - (open.x + open.width - add.x))).toBeLessThanOrEqual(1);
 
@@ -80,7 +86,7 @@ test('pokwitowanie Szybkiej ścieżki: „Dodaj wyniki badań” otwiera pakiet 
 test('pokwitowanie Szybkiej ścieżki na telefonie: „Jednostki lab.” w menu działa jak „Dodaj wyniki badań”', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const { frame, receipt, patientId, visit, visits } = await saveRapidPatient(page);
-  await expect(receipt.locator('.gb-receipt-actions > button')).toHaveText(['Następny pacjent', 'Dodaj wyniki badań', 'Otwórz kartę pacjenta']);
+  await expect(receipt.locator('.gb-receipt-actions > button')).toHaveText(RECEIPT_ACTIONS);
   expect(await frame.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
 
   const menu = await visibleChromeMenu(page);

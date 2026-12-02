@@ -1015,6 +1015,24 @@
     button.onclick = action;
     return button;
   }
+  // Decyzja właściciela z 2026-12-02: po zapisie formularz z „Podsumowaniem
+  // wyników” znika, więc pokwitowanie ma własny przycisk kopiowania. Naciska on
+  // ten sam przycisk formularza: tekst w schowku, komunikat i warunki (płeć,
+  // tryb wyników, ustawienie widoczności) są takie same jak przed zapisem.
+  // Wygląda jak „Skopiuj podsumowanie wyników” na karcie pacjenta (Status):
+  // przyciski kopiujące podsumowania mają w aplikacji jeden styl.
+  function rapidSummaryButton() {
+    const button = d.getElementById('metabolicSummaryBtn');
+    return button && !button.hidden && !button.disabled ? button : null;
+  }
+  function syncRapidCopy() {
+    const copy = analysis.querySelector('[data-rapid-copy]');
+    if (copy) copy.hidden = !rapidSummaryButton();
+  }
+  function copyRapidResults() {
+    if (!currentRapid(rapid) || !rapid.receipt || rapid.busy) return;
+    rapidSummaryButton()?.click();
+  }
   function chooseRapid(item, candidates, waitForChoice) {
     const dialog = d.getElementById('gbRapidMatches');
     dialog.innerHTML = '<h2 id="gbRapidMatchTitle">Pacjent o tym samym imieniu i nazwisku</h2><p>Wybierz kartotekę, do której chcesz dodać wizytę, lub utwórz osobną.</p><div class="gb-match-list"></div><div class="gb-match-actions"></div>';
@@ -1107,7 +1125,7 @@
     const diagnosis = receipt.querySelector('[data-rapid-diagnosis]');
     diagnosis.parentElement.hidden = !result.diagnosis;
     diagnosis.textContent = result.diagnosis ? [result.diagnosis.code, result.diagnosis.name].join(' · ') : '';
-    receipt.hidden = false;
+    receipt.hidden = false; syncRapidCopy();
     render(); d.dispatchEvent(new w.CustomEvent('vilda:home-encounter-changed'));
     w.VildaDsSource?.draftChanged();
     status?.notifyRapidVisitSaved?.({scope:submitted?.scope, patientId:result.patientId, name:patientName(),
@@ -1147,6 +1165,11 @@
       showMessage(''); resetRapidForm(rapid.session);
     }, true);
     next.dataset.rapidNext = '';
+    const copy = d.createElement('button');
+    copy.type = 'button'; copy.className = 'vilda-auth-btn vilda-copy-summary-btn'; copy.dataset.rapidCopy = '';
+    copy.textContent = 'Skopiuj podsumowanie wyników'; copy.onclick = copyRapidResults;
+    const summary = d.getElementById('metabolicSummaryBtn');
+    if (summary) new w.MutationObserver(syncRapidCopy).observe(summary, {attributes:true, attributeFilter:['hidden','disabled']});
     const lab = rapidAction('Dodaj wyniki badań', addRapidLabResults);
     lab.dataset.rapidLab = ''; lab.innerHTML = icon('lab') + '<span>Dodaj wyniki badań</span>';
     lab.hidden = !rapidLabShell();
@@ -1156,8 +1179,8 @@
       if (!leaveRapidIntake()) return;
       if (!await openPatient(id)) { showMessage('Wizyta została zapisana. Otwórz kartotekę, wybierając pacjenta w Gabinecie.'); }
     });
-    receipt.querySelector('.gb-receipt-actions').append(next,lab,open);
-    content.after(receipt);
+    receipt.querySelector('.gb-receipt-actions').append(next,copy,lab,open);
+    content.after(receipt); syncRapidCopy();
   }
   function install() {
     analysis = d.getElementById('calcForm')?.closest('.container');

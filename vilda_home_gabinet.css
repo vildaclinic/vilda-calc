@@ -355,9 +355,11 @@ html.vilda-home-workspace #vhomeVisitTrashConfirm .vhome-dialog-apply { backgrou
 [data-rapid-receipt] dt { color: var(--text-muted); }
 [data-rapid-receipt] dd { font-size: 1.13rem; font-weight: 650; }
 .gb-receipt-actions, .gb-match-actions { display: flex; flex-wrap: wrap; gap: var(--space-8px); }
-/* Next patient spans the row; adding results and opening the chart share the row below. */
+/* Next patient and copying the results summary each span a row; adding results and opening the chart share the row below. */
 .gb-receipt-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
-.gb-receipt-actions > [data-rapid-next] { grid-column: 1 / -1; }
+.gb-receipt-actions > :is([data-rapid-next],[data-rapid-copy]) { grid-column: 1 / -1; }
+/* The copy action keeps the app's shared copy-summary look (vilda_auth_ui.css), as on the patient card's Status tab. */
+.gb-receipt-actions > [data-rapid-copy] { margin: 0; line-height: 1.5; }
 .gb-receipt-actions button { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-8px); }
 .gb-receipt-actions button svg { flex: 0 0 18px; }
 .gb-receipt-actions button[hidden] { display: none; }
