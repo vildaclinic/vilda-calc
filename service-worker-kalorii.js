@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.652';
+const SW_VERSION = '1.1.653';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -3327,7 +3327,9 @@ const CORE_SHELL_URLS = [
   '/gh_igf_therapy.js?v=38',
   '/gh_igf_therapy.js?v=39',
   '/gh_igf_therapy.js?v=40',
+  '/gh_igf_therapy.js?v=41',
   '/vilda_gh_opakowania_dane.js?v=1',
+  '/vilda_gh_opakowania_dane.js?v=2',
   '/vilda_gh_opakowania.js?v=1',
   '/vilda_gh_dawka_dane.js?v=1',
   '/vilda_gh_dawka_dane.js?v=2',
@@ -3343,6 +3345,7 @@ const CORE_SHELL_URLS = [
   '/vilda_gh_punkty.js?v=7',
   '/vilda_gh_programy_dane.js?v=1',
   '/vilda_gh_programy_dane.js?v=2',
+  '/vilda_gh_programy_dane.js?v=3',
   '/vilda_gh_punkt_z_wiersza.js?v=1',
   '/vilda_gh_punkt_z_wiersza.js?v=2',
   '/vilda_gh_punkt_z_wiersza.js?v=3',
@@ -3350,6 +3353,7 @@ const CORE_SHELL_URLS = [
   '/vilda_gh_punkt_z_wiersza.js?v=5',
   '/vilda_gh_punkt_z_wiersza.js?v=6',
   '/vilda_gh_punkt_z_wiersza.js?v=7',
+  '/vilda_gh_punkt_z_wiersza.js?v=8',
   '/vilda_gh_punkt_z_wiersza.css?v=1',
   '/vilda_gh_punkt_z_wiersza.css?v=2',
   '/antibiotic_therapy.js',

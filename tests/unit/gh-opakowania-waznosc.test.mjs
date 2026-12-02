@@ -32,11 +32,11 @@ describe('Plik danych opakowań GH/IGF-1', () => {
       'Omnitrope 5 mg': 5, 'Omnitrope 10 mg': 10, 'Genotropin 5,3 mg': 5.3, 'Genotropin 12 mg': 12,
       'Ngenla 24 mg': 24, 'Ngenla 60 mg': 60, 'Increlex 40 mg': 40,
     });
-    // Karta GH/IGF-1 ma te same zawartości (mgPerUnit) — gdyby się rozjechały, liczba z ilości leku byłaby inna.
+    // Od P-GH-DO-KARTY etap 2 krok 3 karta GH/IGF-1 nie ma własnej kopii zawartości (dawne DRUG_UNITS.mgPerUnit):
+    // czyta mgNaSztuke z tego pliku (drugUnit), więc liczba z ilości leku i licznik opakowań mają jedno źródło.
     const karta = fs.readFileSync(path.join(korzen, 'gh_igf_therapy.js'), 'utf8');
-    for (const [lek, mg] of Object.entries(zawartosc)) {
-      expect(karta).toMatch(new RegExp(`'${lek.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}':\\s*\\{ mgPerUnit:\\s*${String(mg).replace('.', '\\.')},`));
-    }
+    expect(karta).not.toMatch(/mgPerUnit:\s*\d/);
+    expect(karta).toContain('const info = { mgPerUnit: p.mgNaSztuke, type: TYP_SUBSTANCJI[p.substancja] };');
   });
 
   it('ważność po pierwszym użyciu i limit użyć zgodne z ChPL 6.3; każdy preparat ma źródło z wersją', () => {

@@ -9,6 +9,9 @@
  *
  * CO TU JEST. Dla każdej pozycji listy „Preparat” karty GH/IGF-1 (nazwy dokładnie jak w karcie):
  * - mgNaSztuke — zawartość jednego wkładu, wstrzykiwacza albo fiolki (mg), jak dotąd `mgPerUnit` w karcie;
+ * - substancja — 'somatotropina' (Omnitrope, Genotropin), 'somatrogon' (Ngenla) albo 'mekasermina' (Increlex);
+ *   od wersji 2 (P-GH-DO-KARTY etap 2 krok 3): karta GH/IGF-1 czyta stąd zawartość sztuki, substancję i schemat
+ *   zamiast własnej stałej DRUG_UNITS (przeniesionej 1:1);
  * - schemat — 'dobowy' (Omnitrope, Genotropin, Increlex: dawka dobowa) albo 'tygodniowy' (Ngenla);
  * - waznoscDni — ważność po pierwszym użyciu (otwarciu, przygotowaniu roztworu), ChPL punkt 6.3;
  * - maksUzyc — największa liczba użyć jednej sztuki, jeżeli ChPL ją podaje (Ngenla: 5);
@@ -22,7 +25,7 @@
 (function (w) {
   'use strict';
 
-  var WERSJA = '1';
+  var WERSJA = '2';
 
   var ZRODLA = {
     OMNITROPE: {
@@ -70,13 +73,13 @@
   };
 
   var PREPARATY = {
-    'Omnitrope 5 mg': { mgNaSztuke: 5, schemat: 'dobowy', waznoscDni: 28, maksUzyc: null, jednostka: 'wklad', zrodlo: 'OMNITROPE' },
-    'Omnitrope 10 mg': { mgNaSztuke: 10, schemat: 'dobowy', waznoscDni: 28, maksUzyc: null, jednostka: 'wklad', zrodlo: 'OMNITROPE' },
-    'Genotropin 5,3 mg': { mgNaSztuke: 5.3, schemat: 'dobowy', waznoscDni: 28, maksUzyc: null, jednostka: 'wkladRoztwor', zrodlo: 'GENOTROPIN' },
-    'Genotropin 12 mg': { mgNaSztuke: 12, schemat: 'dobowy', waznoscDni: 28, maksUzyc: null, jednostka: 'wkladRoztwor', zrodlo: 'GENOTROPIN' },
-    'Ngenla 24 mg': { mgNaSztuke: 24, schemat: 'tygodniowy', waznoscDni: 28, maksUzyc: 5, jednostka: 'wstrzykiwacz', zrodlo: 'NGENLA' },
-    'Ngenla 60 mg': { mgNaSztuke: 60, schemat: 'tygodniowy', waznoscDni: 28, maksUzyc: 5, jednostka: 'wstrzykiwacz', zrodlo: 'NGENLA' },
-    'Increlex 40 mg': { mgNaSztuke: 40, schemat: 'dobowy', waznoscDni: 30, maksUzyc: null, jednostka: 'fiolka', zrodlo: 'INCRELEX' }
+    'Omnitrope 5 mg': { substancja: 'somatotropina', mgNaSztuke: 5, schemat: 'dobowy', waznoscDni: 28, maksUzyc: null, jednostka: 'wklad', zrodlo: 'OMNITROPE' },
+    'Omnitrope 10 mg': { substancja: 'somatotropina', mgNaSztuke: 10, schemat: 'dobowy', waznoscDni: 28, maksUzyc: null, jednostka: 'wklad', zrodlo: 'OMNITROPE' },
+    'Genotropin 5,3 mg': { substancja: 'somatotropina', mgNaSztuke: 5.3, schemat: 'dobowy', waznoscDni: 28, maksUzyc: null, jednostka: 'wkladRoztwor', zrodlo: 'GENOTROPIN' },
+    'Genotropin 12 mg': { substancja: 'somatotropina', mgNaSztuke: 12, schemat: 'dobowy', waznoscDni: 28, maksUzyc: null, jednostka: 'wkladRoztwor', zrodlo: 'GENOTROPIN' },
+    'Ngenla 24 mg': { substancja: 'somatrogon', mgNaSztuke: 24, schemat: 'tygodniowy', waznoscDni: 28, maksUzyc: 5, jednostka: 'wstrzykiwacz', zrodlo: 'NGENLA' },
+    'Ngenla 60 mg': { substancja: 'somatrogon', mgNaSztuke: 60, schemat: 'tygodniowy', waznoscDni: 28, maksUzyc: 5, jednostka: 'wstrzykiwacz', zrodlo: 'NGENLA' },
+    'Increlex 40 mg': { substancja: 'mekasermina', mgNaSztuke: 40, schemat: 'dobowy', waznoscDni: 30, maksUzyc: null, jednostka: 'fiolka', zrodlo: 'INCRELEX' }
   };
 
   function zamroz(o) {

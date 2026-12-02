@@ -22600,6 +22600,30 @@ zmiany, zamiany wyroczni dotyczą jednego fragmentu i sprawdzają, że występuj
 (+ pin w `tests/unit/klirens-ui-model.test.mjs`), `tests/fixtures/wersje-zasobow.json` — z `npm run podbij-wersje`
 względem `audyt` `ff2d0ff`.
 
+## Przeliczenia jednostek kalkulatora GH/IGF-1 jako dane (P-GH-DO-KARTY, etap 2, krok 3; `vilda_gh_opakowania_dane.js` wersja 2, `vilda_gh_programy_dane.js` wersja 3, `gh_igf_therapy.js`, 2026-12-02)
+
+**Co się zmieniło.** Drugi obszar kroku 3 (po tabeli programów):
+
+- **Zawartość jednej sztuki leku.** Stała kalkulatora `DRUG_UNITS` (`mgPerUnit`, `type`, `weekly`) była kopią danych, które
+  już są w `vilda_gh_opakowania_dane.js` (`mgNaSztuke`, ze źródłami z ChPL pkt 6.3). Kalkulator czyta je teraz stamtąd
+  (`drugUnit`). Plik danych dostał pole `substancja` (`somatotropina`, `somatrogon`, `mekasermina`); kalkulator mapuje
+  je na dawne nazwy typu. Liczba sztuk „z ilości leku” i licznik opakowań mają teraz jedno źródło zawartości.
+- **Przelicznik j.m.** Dawka w IU/kg/tydzień liczyła się stałą 3 (1 mg = 3 j.m.) dla każdego programu poza IGF-1,
+  także przy Ngenli (somatrogon). Przelicznik jest polem `jmNaMg` programu w `vilda_gh_programy_dane.js` (3 dla SNP,
+  ZT, PWS, SGA, PNN; brak dla IGF-1). Jego źródło medyczne nie jest zapisane — do uzupełnienia przez właściciela,
+  razem z pytaniem, czy przelicznik somatotropiny ma sens dla somatrogonu (bez zmiany w tym kroku).
+- Panel „punkt GH z wiersza” przyjmuje dane programów w każdej wersji ≥ 1 (kolejne wersje tylko dopisują pola).
+
+**Klasyfikacja i wpływ kliniczny.** Refaktoryzacja: liczby, teksty, liczba wkładów, wstrzykiwaczy i fiolek oraz zapis
+w wizycie bez zmian. Dowód: siatka kalkulatora (`tests/e2e/gh-kalkulator-siatka.spec.mjs`, 651 przypadków) bez zmiany
+wzorca; kontrole dodatnie — Omnitrope 10 mg z zawartością 11 mg w danych i przelicznik SNP 2,9 j.m./mg czerwienią
+siatkę. Zależność nowa: bez `vilda_gh_opakowania_dane.js` kalkulator nie liczy liczby sztuk (dawniej miał kopię);
+plik jest ładowany przed kalkulatorem na `docpro.html` i `index.html` i jest w pamięci offline.
+
+**Przypadek `wejście → oczekiwany wynik`** (`tests/unit/gh-programy-dane.test.mjs`): Genotropin 5,3 mg →
+`{ mgPerUnit: 5.3, type: 'somatotropina' }`; Ngenla 24 mg → `{ mgPerUnit: 24, type: 'somatrogon', weekly: true }`;
+Increlex 40 mg → `{ mgPerUnit: 40, type: 'mecasermin' }`; program PNN → `iuPerMg` 3, IGF-1 → brak.
+
 ## Tabela programów kalkulatora GH/IGF-1 jako dane (P-GH-DO-KARTY, etap 2, krok 3; `vilda_gh_programy_dane.js` wersja 2, `gh_igf_therapy.js`, 2026-12-01)
 
 **Co się zmieniło.** Stałe kalkulatora `gh_igf_therapy.js` — `PROGRAMS` (etykieta, zakres dawki somatotropiny

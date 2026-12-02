@@ -12,7 +12,9 @@ import { expect } from 'vitest';
 
 export const plik = (f) => readFileSync(new URL('../../' + f, import.meta.url), 'utf8');
 // Od P-GH-DO-KARTY etap 2 krok 3 karta czyta tabelę programów z vilda_gh_programy_dane.js (na docpro.html przed kartą).
-export const ZRODLA = ['vilda_gh_dawka_dane.js', 'vilda_gh_dawka.js', 'vilda_gh_programy_dane.js', 'gh_igf_therapy.js'].map(plik);
+// Od kroku 3 karta czyta też zawartość sztuki leku z vilda_gh_opakowania_dane.js (sam plik danych, bez licznika opakowań).
+export const ZRODLA = ['vilda_gh_opakowania_dane.js', 'vilda_gh_dawka_dane.js', 'vilda_gh_dawka.js', 'vilda_gh_programy_dane.js',
+  'gh_igf_therapy.js'].map(plik);
 
 // Atrapa DOM: getElementById tworzy brakujące pola (szablonu karty nie parsujemy); karta montuje się po kliknięciu
 // przełącznika jak na stronie. Zdarzenia z klawiatury lekarza mają isTrusted: true (karta odrzuca syntetyczne).
