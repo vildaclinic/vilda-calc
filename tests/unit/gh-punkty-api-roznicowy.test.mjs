@@ -49,7 +49,8 @@ const POLA_WSTECZNEGO = ['ghRetroType', 'ghRetroProg', 'ghRetroDrug', 'ghRetroAg
 const POLA_EDYCJI = ['ghEditDrug', 'ghEditAge', 'ghEditAgeMonths', 'ghEditWeight', 'ghEditHeight', 'ghEditBoneAge',
   'ghEditDose', 'ghEditIgf1', 'ghEditIgfDays', 'therProg'];
 // Globale, które loadBrowserScript wnosi z ZALEZNOSCI['vilda_gh_punkty.js'] (moduł dawki: dane i silnik).
-const Z_ZALEZNOSCI = ['VildaGhDawkaDane', 'VildaGhDawka'];
+// VildaGhZalecenia i VildaGhDaty: sekcje w vilda_gh_dawka_dane.js (P-GH-DO-KARTY etap 2 krok 3, wariant A).
+const Z_ZALEZNOSCI = ['VildaGhDawkaDane', 'VildaGhZalecenia', 'VildaGhDaty', 'VildaGhDawka'];
 
 const kopia = (v) => structuredClone(v);
 

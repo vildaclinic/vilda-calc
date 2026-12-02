@@ -6,12 +6,15 @@ import { expect } from 'vitest';
 // karty: tests/unit/gh-dawka-domyslna.test.mjs (P-GH-DAWKA-DOMYSLNA) i tests/unit/gh-increlex-masa.test.mjs
 // (P-GH-INCRELEX-MASA). Przeniesiona bez zmian z gh-dawka-domyslna.test.mjs; doszedł tylko opcjonalny argument poZnaku
 // w wpisz() (bez niego wpisywanie działa jak dotąd).
-// Atrapa wykonuje PRAWDZIWE pliki: vilda_gh_dawka_dane.js, vilda_gh_dawka.js i gh_igf_therapy.js (kolejność jak na
+// Atrapa wykonuje PRAWDZIWE pliki: vilda_gh_dawka_dane.js, vilda_gh_dawka.js, vilda_gh_programy_dane.js i gh_igf_therapy.js (kolejność jak na
 // stronie) w vm, na atrapie DOM. Nie ładuje vilda_html.js: kontrolowany HTML karty (np. panel komunikatu pod polem
 // dawki, #therPenNote) trafia do textContent jako tekst znacznika.
 
 export const plik = (f) => readFileSync(new URL('../../' + f, import.meta.url), 'utf8');
-export const ZRODLA = ['vilda_gh_dawka_dane.js', 'vilda_gh_dawka.js', 'gh_igf_therapy.js'].map(plik);
+// Od P-GH-DO-KARTY etap 2 krok 3 karta czyta tabelę programów z vilda_gh_programy_dane.js (na docpro.html przed kartą).
+// Od kroku 3 karta czyta też zawartość sztuki leku z vilda_gh_opakowania_dane.js (sam plik danych, bez licznika opakowań).
+export const ZRODLA = ['vilda_gh_opakowania_dane.js', 'vilda_gh_dawka_dane.js', 'vilda_gh_dawka.js', 'vilda_gh_programy_dane.js',
+  'gh_igf_therapy.js'].map(plik);
 
 // Atrapa DOM: getElementById tworzy brakujące pola (szablonu karty nie parsujemy); karta montuje się po kliknięciu
 // przełącznika jak na stronie. Zdarzenia z klawiatury lekarza mają isTrusted: true (karta odrzuca syntetyczne).

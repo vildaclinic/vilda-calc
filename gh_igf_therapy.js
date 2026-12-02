@@ -172,33 +172,45 @@
     }
   }
 
-  const GH_DRUGS = ['Omnitrope 5 mg','Omnitrope 10 mg','Genotropin 5,3 mg','Genotropin 12 mg','Ngenla 24 mg','Ngenla 60 mg'];
-  const IGF_DRUGS = ['Increlex 40 mg']; // Mecaserminum
+  // mg na 1 ampułkę/wkład/wstrzykiwacz, substancja i schemat preparatu. P-GH-DO-KARTY etap 2 krok 3 (przeliczenia
+  // jednostek): dawna stała DRUG_UNITS (mgPerUnit, type, weekly) jest danymi w vilda_gh_opakowania_dane.js (mgNaSztuke,
+  // substancja, schemat) — przeniesiona 1:1; te same liczby i nazwy typu co dawniej. Bez danych preparatu — null
+  // (jak dawniej dla preparatu spoza listy).
+  const TYP_SUBSTANCJI = { somatotropina: 'somatotropina', somatrogon: 'somatrogon', mekasermina: 'mecasermin' };
+  function drugUnit(drugName){
+    const dane = window.VildaGhOpakowaniaDane;
+    const p = dane && dane.PREPARATY && Object.prototype.hasOwnProperty.call(dane.PREPARATY, drugName) ? dane.PREPARATY[drugName] : null;
+    if (!p) return null;
+    const info = { mgPerUnit: p.mgNaSztuke, type: TYP_SUBSTANCJI[p.substancja] };
+    if (p.schemat === 'tygodniowy') info.weekly = true;
+    return info;
+  }
 
-  // Map a therapeutic program to its default preparation. When the user switches
-  // programs we will automatically select the appropriate preparation from this
-  // mapping. These defaults reflect common clinical practice: SNP, SGA and PNN
-  // use Omnitrope 10 mg, Turner syndrome (ZT) and PWS use Genotropin 12 mg and
-  // IGF‑1 (mecasermin) uses Increlex 40 mg.
-  const DEFAULT_DRUG_BY_PROGRAM = {
-    'SNP':   'Omnitrope 10 mg',
-    'PNN':   'Omnitrope 10 mg',
-    'SGA':   'Omnitrope 10 mg',
-    'ZT':    'Genotropin 12 mg',
-    'PWS':   'Genotropin 12 mg',
-    'IGF-1': 'Increlex 40 mg'
-  };
-
-  // mg na 1 ampułkę/wkład/wstrzykiwacz
-  const DRUG_UNITS = {
-    'Omnitrope 5 mg':   { mgPerUnit: 5,   type:'somatotropina' },
-    'Omnitrope 10 mg':  { mgPerUnit:10,   type:'somatotropina' },
-    'Genotropin 5,3 mg':{ mgPerUnit:5.3,  type:'somatotropina' },
-    'Genotropin 12 mg': { mgPerUnit:12,   type:'somatotropina' },
-    'Ngenla 24 mg':     { mgPerUnit:24,   type:'somatrogon', weekly:true }, // 1x/tydz
-    'Ngenla 60 mg':     { mgPerUnit:60,   type:'somatrogon', weekly:true }, // 1x/tydz
-    'Increlex 40 mg':   { mgPerUnit:40,   type:'mecasermin' }
-  };
+  // P-GH-DO-KARTY etap 2 krok 3 (dawki): dawka zalecana Ngenla (dawne 0.66 mg/kg/tydz) i dawka początkowa IGF-1
+  // (dawne 0.08 mg/kg/d = 0,04 mg/kg na podanie × 2) z vilda_gh_dawka_dane.js — te same liczby co do bitu. Bez tych
+  // danych karta się nie montuje (mountCard), więc poniższe funkcje dostają dane zawsze, gdy karta istnieje.
+  function daneDawkiPreparatu(lek){
+    const dane = window.VildaGhDawkaDane;
+    return dane && dane.PREPARATY && Object.prototype.hasOwnProperty.call(dane.PREPARATY, lek) ? dane.PREPARATY[lek] : null;
+  }
+  function ngenlaDawkaZalecana(drug){
+    const p = daneDawkiPreparatu(drug);
+    return p && p.dawkaZalecanaMgKgTydzien > 0 ? p.dawkaZalecanaMgKgTydzien : null;
+  }
+  function igfDawkaPoczatkowaDobowa(){
+    const p = daneDawkiPreparatu('Increlex 40 mg');
+    return p && p.startMgKgNaPodanie > 0 && p.podaniaNaDobe > 0 ? p.startMgKgNaPodanie * p.podaniaNaDobe : null;
+  }
+  function daneDawekGotowe(){
+    return ngenlaDawkaZalecana('Ngenla 24 mg') != null && ngenlaDawkaZalecana('Ngenla 60 mg') != null
+      && igfDawkaPoczatkowaDobowa() != null && zalecenia() != null && daty() != null;
+  }
+  // P-GH-DO-KARTY etap 2 krok 3 (teksty): zdania zaleceń i notatek składa VildaGhZalecenia (sekcja w
+  // vilda_gh_dawka_dane.js); karta liczy i formatuje liczby, moduł tylko składa tekst — 1:1 jak dawniej.
+  function zalecenia(){
+    const z = window.VildaGhZalecenia;
+    return z && typeof z.somatotropina === 'function' ? z : null;
+  }
 
   /**
    * Sprawdź, czy dany preparat jest codzienną somatotropiną (GH), dla której
@@ -207,7 +219,7 @@
    * Ngenla) oraz IGF‑1 (mecasermin) są wyłączone.
    */
   function isDailySomatotropinDrug(drugName){
-    const info = DRUG_UNITS[drugName];
+    const info = drugUnit(drugName);
     return !!(info && info.type === 'somatotropina' && !info.weekly);
   }
 
@@ -288,139 +300,19 @@
     return `${n} ${pluralizePL(n, 'iniekcja', 'iniekcje', 'iniekcji')}`;
   }
 
-  /**
-   * Zwraca datę Wielkanocy dla danego roku (algorytm Meeusa/Jonesa).  Potrzebne
-   * do wyliczenia świąt ruchomych w Polsce (Poniedziałek Wielkanocny i
-   * Boże Ciało).
-   *
-   * @param {number} Y Rok
-   * @returns {Date} Data Niedzieli Wielkanocnej
-   */
-  function easterDate(Y){
-    const a = Y % 19;
-    const b = Math.floor(Y / 100);
-    const c = Y % 100;
-    const d = Math.floor(b / 4);
-    const e = b % 4;
-    const f = Math.floor((b + 8) / 25);
-    const g = Math.floor((b - f + 1) / 3);
-    const h = (19 * a + b - d - g + 15) % 30;
-    const i = Math.floor(c / 4);
-    const k = c % 4;
-    const l = (32 + 2 * e + 2 * i - h - k) % 7;
-    const m = Math.floor((a + 11 * h + 22 * l) / 451);
-    const month = Math.floor((h + l - 7 * m + 114) / 31); // 3=Marzec, 4=Kwiecień
-    const day = ((h + l - 7 * m + 114) % 31) + 1;
-    return new Date(Y, month - 1, day);
+  // P-GH-DO-KARTY etap 2 krok 3 (daty kontroli): kalendarz dni wolnych i reguły proponowanej daty kontroli są
+  // w czytelnym module VildaGhDaty (sekcja w vilda_gh_dawka_dane.js; dni wolne jako dane ze źródłem). Dawne funkcje
+  // easterDate, getPolishHolidays, isWeekend, isHoliday, isWorkingDay, addDays i startOfDay — przeniesione 1:1;
+  // poniższe nazwy zostają jako cienkie wywołania modułu, a „dziś” karta podaje jako new Date(). Bez modułu karta
+  // się nie montuje (daneDawekGotowe).
+  function daty(){
+    const d = window.VildaGhDaty;
+    return d && typeof d.datyNgenla === 'function' ? d : null;
   }
-
-  /**
-   * Zwraca tablicę dat ustawowo wolnych od pracy w Polsce dla danego roku.
-   * Obejmuje święta stałe (Nowy Rok, Trzech Króli, Święto Pracy,
-   * Święto Konstytucji 3 maja, Wniebowzięcie NMP, Wszystkich Świętych,
-   * Święto Niepodległości, Boże Narodzenie – 25 i 26 grudnia) oraz
-   * święta ruchome (Poniedziałek Wielkanocny i Boże Ciało).  Lista może
-   * być rozszerzona w razie potrzeby.
-   *
-   * @param {number} year Rok
-   * @returns {Date[]} Lista dat
-   */
-  function getPolishHolidays(year){
-    const holidays = [];
-    // Święta stałe
-    holidays.push(new Date(year,0,1));  // 1 stycznia – Nowy Rok
-    holidays.push(new Date(year,0,6));  // 6 stycznia – Święto Trzech Króli
-    holidays.push(new Date(year,4,1));  // 1 maja – Święto Pracy
-    holidays.push(new Date(year,4,3));  // 3 maja – Święto Konstytucji 3 Maja
-    holidays.push(new Date(year,7,15)); // 15 sierpnia – Wniebowzięcie NMP
-    holidays.push(new Date(year,10,1)); // 1 listopada – Wszystkich Świętych
-    holidays.push(new Date(year,10,11));// 11 listopada – Święto Niepodległości
-    holidays.push(new Date(year,11,25));// 25 grudnia – Boże Narodzenie (I dzień)
-    holidays.push(new Date(year,11,26));// 26 grudnia – Drugi dzień Świąt Bożego Narodzenia
-
-    /*
-     * Od 2025 r. Wigilia (24 grudnia) jest w Polsce ustawowo wolna od pracy.
-     * Nowe przepisy weszły w życie 1 lutego 2025 r., dlatego dodajemy
-     * 24 grudnia do listy stałych dni wolnych począwszy od roku 2025.
-     * Jeśli w przyszłości przepisy ulegną zmianie, warunek roku można
-     * odpowiednio dostosować.  Dla uproszczenia przyjmujemy, że od 2025
-     * włącznie Wigilia zawsze jest świętem państwowym.
-     */
-    if (year >= 2025) {
-      holidays.push(new Date(year,11,24)); // 24 grudnia – Wigilia Bożego Narodzenia
-    }
-    // Święta ruchome
-    const easter = easterDate(year);
-    const easterMonday = new Date(easter.getFullYear(), easter.getMonth(), easter.getDate() + 1);
-    const corpusChristi = new Date(easter.getFullYear(), easter.getMonth(), easter.getDate() + 60);
-    holidays.push(easterMonday);
-    holidays.push(corpusChristi);
-    return holidays;
-  }
-
-  /**
-   * Sprawdza, czy podana data wypada w weekend.
-   * Niedziela → 0, Poniedziałek → 1, …, Sobota → 6.
-   *
-   * @param {Date} d Data
-   * @returns {boolean} True jeśli sobota lub niedziela
-   */
-  function isWeekend(d){
-    const day = d.getDay();
-    return day === 0 || day === 6;
-  }
-
-  /**
-   * Sprawdza, czy podana data jest świętem państwowym w Polsce.
-   *
-   * @param {Date} d Data
-   * @returns {boolean} True jeśli święto
-   */
-  function isHoliday(d){
-    const year = d.getFullYear();
-    const holidays = getPolishHolidays(year);
-    return holidays.some(h => h.getDate() === d.getDate() && h.getMonth() === d.getMonth());
-  }
-
-  /**
-   * Sprawdza, czy podana data jest dniem roboczym (nie weekend i nie święto).
-   *
-   * @param {Date} d Data
-   * @returns {boolean}
-   */
-  function isWorkingDay(d){
-    return !isWeekend(d) && !isHoliday(d);
-  }
-
-  /**
-   * Zwraca nową datę przesuniętą o określoną liczbę dni względem podanej daty.
-   * Nie modyfikuje oryginalnego obiektu.
-   *
-   * @param {Date} date Data odniesienia
-   * @param {number} offset Liczba dni do dodania (może być ujemna)
-   * @returns {Date}
-   */
-  function addDays(date, offset){
-    const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-    d.setDate(d.getDate() + offset);
-    return d;
-  }
-
-  /**
-   * Zwraca kopię podanej daty obciętą do początku dnia (godzina 00:00:00).
-   * Używamy tej funkcji w obliczeniach liczby dni zamiast bezpośredniego
-   * porównywania z obiektem Date() reprezentującym bieżący moment.  Dzięki
-   * temu różnica w milisekundach jest całkowitą liczbą dni niezależnie od
-   * godziny wykonania obliczeń, co eliminuje błędy zaokrągleń prowadzące
-   * do przesunięcia o jeden dzień (np. podczas liczenia liczby tygodni
-   * przy Ngenla).  Funkcja nie modyfikuje oryginalnego obiektu.
-   *
-   * @param {Date} date Data wejściowa
-   * @returns {Date} Data o godzinie 00:00:00
-   */
-  function startOfDay(date){
-    return new Date(date.getFullYear(), date.getMonth(), date.getDate());
-  }
+  function isHoliday(d){ return daty().czySwieto(d); }
+  function isWorkingDay(d){ return daty().czyRoboczy(d); }
+  function addDays(date, offset){ return daty().dodajDni(date, offset); }
+  function startOfDay(date){ return daty().poczatekDnia(date); }
 
 
   /**
@@ -490,128 +382,16 @@
     return `${dd}/${mm}/${yyyy}`;
   }
 
-  /**
-   * Oblicza datę kontroli dla codziennie podawanych somatotropin na podstawie
-   * liczby dni leczenia.  Używa bieżącej daty, dodaje podaną liczbę dni,
-   * następnie cofa lub przesuwa datę, jeżeli wypada ona w weekend lub
-   * święto, aby wskazać najbliższy dzień roboczy w promieniu 7 dni.
-   *
-   * @param {number} days Liczba dni terapii (np. 90 lub 180)
-   * @returns {Date} Data kontroli
-   */
+  // Data kontroli dla somatotropiny codziennie i Increlex: dziś + days, potem najbliższy dzień roboczy w promieniu
+  // 7 dni (wcześniejszy przy remisie) — VildaGhDaty.kontrolaCodzienna.
   function findGhControlDate(days) {
-    const today = new Date();
-    let ctrlDate = addDays(today, days);
-    if (!isWorkingDay(ctrlDate)) {
-      for (let i = 1; i <= 7; i++) {
-        const earlier = addDays(ctrlDate, -i);
-        if (isWorkingDay(earlier)) { ctrlDate = earlier; break; }
-        const later = addDays(ctrlDate, i);
-        if (isWorkingDay(later)) { ctrlDate = later; break; }
-      }
-    }
-    return ctrlDate;
+    return daty().kontrolaCodzienna(new Date(), days);
   }
 
-  /**
-   * Wybiera datę rozpoczęcia terapii i odpowiadającą jej datę kontroli dla
-   * somatrogonu (Ngenla).  Funkcja próbuje rozpocząć podawanie leku w dniu
-   * dzisiejszym; jeżeli po dodaniu <days> i czterech dni dzień kontroli
-   * wypada w weekend lub święto, przesuwa dzień rozpoczęcia o maks. 6 dni
-   * w przód, aby znaleźć kombinację zapewniającą dzień roboczy na kontrolę.
-   * W przypadku braku takiej kombinacji w ciągu tygodnia, zwraca oryginalną
-   * datę rozpoczęcia oraz przesuwa datę kontroli na najbliższy dzień
-   * roboczy w promieniu 7 dni.
-   *
-   * @param {number} days Liczba dni terapii (np. 90 lub 180)
-   * @returns {{startDate:Date, controlDate:Date}}
-   */
-  /**
-   * Znajduje datę rozpoczęcia terapii i datę kontroli dla somatrogonu
-   * (preparaty Ngenla 24 mg i 60 mg) na podstawie liczby dni leczenia.
-   * Algorytm uwzględnia cotygodniowe podawanie leku oraz wymóg,
-   * aby kontrola laboratoryjna odbyła się 4 dni po ostatniej dawce.
-   * Bazowa data kontroli jest obliczana jako (dzisiejsza data + liczba
-   * dni terapii + 4), a następnie dostosowywana do najbliższego dnia
-   * roboczego (jeśli przypada w weekend lub święto). Następnie liczba
-   * tygodni terapii (zaokrąglona w górę) determinuje liczbę iniekcji
-   * i pierwszy zastrzyk jest planowany tak, aby ostatni wypadł 4 dni
-   * przed datą kontroli. Jeżeli tak wyliczony początek jest poza
-   * zakresem 0–6 dni od dzisiaj, data kontroli jest przesuwana
-   * o całe tygodnie (±7 dni), aż uzyskamy początek wewnątrz
-   * najbliższego tygodnia. W sytuacji wyjątkowej, gdy mimo przesunięć
-   * początek nadal znajduje się poza zakresem, stosowany jest
-   * rezerwowy mechanizm przeszukujący kolejne dni tygodnia jak dotąd.
-   *
-   * @param {number} days Liczba dni leczenia (np. 90 lub 180)
-   * @returns {{startDate: Date, controlDate: Date}} Start terapii i data kontroli
-   */
+  // Ngenla: start i data kontroli w 4. dobie po ostatniej iniekcji, start w ciągu 0–6 dni od dziś —
+  // VildaGhDaty.datyNgenla. Zwraca { startDate, controlDate }.
   function findSomatrogonDates(days){
-    // Użyj początku dnia dla „dziś”, aby uniknąć błędów zaokrągleń przy obliczaniu
-    // różnicy w dniach.  Użycie pełnego obiektu Date() (z godziną) powoduje, że
-    // różnica w milisekundach pomiędzy datami może nie być wielokrotnością
-    // 24 godzin, co przy zaokrągleniu prowadzi do obliczenia diffDays o jeden
-    // mniejszego lub większego niż oczekiwano.  Korzystamy z startOfDay(),
-    // definiowanej powyżej.
-    const todayReal = new Date();
-    const today = startOfDay(todayReal);
-    // Liczba iniekcji = liczba pełnych tygodni (zaokrąglenie w górę)
-    const injections = Math.ceil(days / 7);
-    const msPerDay = 24 * 60 * 60 * 1000;
-    // Funkcja pomocnicza: zwraca najbliższy dzień roboczy (preferując wcześniejszy)
-    function adjustToWorking(d){
-      if (isWorkingDay(d)) return d;
-      for (let i = 1; i <= 7; i++) {
-        const earlier = addDays(d, -i);
-        if (isWorkingDay(earlier)) return earlier;
-        const later = addDays(d, i);
-        if (isWorkingDay(later)) return later;
-      }
-      return d;
-    }
-    // Funkcja pomocnicza: oblicza datę rozpoczęcia z zadanej kontroli
-    function computeStart(ctrl){
-      const lastInjection = addDays(ctrl, -4);
-      return addDays(lastInjection, -(injections - 1) * 7);
-    }
-    // Bazowa data kontroli = dziś + days + 4
-    let control = addDays(today, days + 4);
-    control = adjustToWorking(control);
-    let start = computeStart(control);
-    // Przesuwaj kontrolę o całe tygodnie, aż początek znajdzie się w odległości 0–6 dni od dziś
-    let attempts = 0;
-    while (attempts < 14) {
-      // Oblicz różnicę dni względem początku bieżącego dnia, aby uzyskać
-      // dokładną liczbę pełnych dni.  Nie korzystaj z bieżącego czasu,
-      // ponieważ godzina w „today” mogłaby przesunąć wynik o 1 dzień.
-      const diffDays = Math.round((start - today) / msPerDay);
-      if (diffDays >= 0 && diffDays <= 6) {
-        return { startDate: start, controlDate: control };
-      }
-      // Jeżeli początek jest w przeszłości, przesuwamy datę kontroli o +7 dni
-      if (diffDays < 0) {
-        control = addDays(control, 7);
-        control = adjustToWorking(control);
-        start = computeStart(control);
-      } else {
-        // Jeżeli początek jest zbyt odległy w przyszłości (>6 dni), cofamy kontrolę o 7 dni
-        control = addDays(control, -7);
-        control = adjustToWorking(control);
-        start = computeStart(control);
-      }
-      attempts++;
-    }
-    // Rezerwowy mechanizm: przeszukaj start w zakresie 0–6 dni, jak poprzednio
-    for (let off = 0; off <= 6; off++) {
-      const tentativeStart = addDays(today, off);
-      const lastInjection = addDays(tentativeStart, (injections - 1) * 7);
-      const candidateCtrl = addDays(lastInjection, 4);
-      if (isWorkingDay(candidateCtrl)) {
-        return { startDate: tentativeStart, controlDate: candidateCtrl };
-      }
-    }
-    // Ostatecznie zwróć datę kontroli i start z bazowego wyliczenia
-    return { startDate: start, controlDate: control };
+    return daty().datyNgenla(new Date(), days);
   }
 
   // ============ Integracja z Terminarzem (Etap 1 · B-hybryda) ============
@@ -891,57 +671,11 @@
     }
   }
 
-  /**
-   * Dla dowolnie wybranej daty kontroli (stosowanej w somatrogonie) wyznacza
-   * sugerowany dzień rozpoczęcia podawania leku, tak aby iniekcja odbyła
-   * się co najmniej 4 dni przed planowaną kontrolą.  Jeżeli wyliczony
-   * dzień rozpoczęcia przypada w weekend lub święto, funkcja przesuwa go
-   * o maks. 7 dni do najbliższego dnia roboczego.  Nie modyfikuje daty
-   * kontroli – użytkownik wybiera ją samodzielnie.
-   *
-   * @param {Date} ctrlDate Data kontroli
-   * @returns {Date} Sugerowana data rozpoczęcia podawania
-   */
-  function findStartForManual(ctrlDate){
-    // dzień startowy = 4 dni przed kontrolą
-    let start = addDays(ctrlDate, -4);
-    if (!isWorkingDay(start)) {
-      for (let i = 1; i <= 7; i++) {
-        const earlier = addDays(start, -i);
-        if (isWorkingDay(earlier)) { start = earlier; break; }
-        const later = addDays(start, i);
-        if (isWorkingDay(later)) { start = later; break; }
-      }
-    }
-    return start;
-  }
-
-  /**
-   * Zwraca sugerowaną datę rozpoczęcia podawania leku (pierwszą iniekcję)
-   * dla dowolnie wybranej daty kontroli w somatrogonie (Ngenla). Funkcja
-   * zakłada tygodniowe podawanie leku i wyznacza taki dzień w ciągu
-   * najbliższych 7 dni od dziś, aby różnica między datą ostatniej
-   * iniekcji (4 dni przed kontrolą) a początkiem terapii była wielokrotnością
-   * 7 dni. W ten sposób cykl tygodniowy kończy się 4 dni przed kontrolą.
-   *
-   * @param {Date} ctrlDate Data kontroli
-   * @returns {Date} Data pierwszej iniekcji
-   */
+  // Ngenla, ręcznie ustalona data kontroli: pierwsza iniekcja w ciągu 7 dni od dziś tak, by ostatnia wypadła
+  // w dobie kontroli przed datą — VildaGhDaty.startNgenlaDlaUstalonejKontroli. (Dawna, nieużywana
+  // findStartForManual usunięta w P-GH-DO-KARTY etap 2 krok 3.)
   function findFirstInjectionStartForManual(ctrlDate){
-    // Przy wyliczaniu pierwszej iniekcji korzystamy z daty początku dzisiejszego dnia.
-    // Dzięki temu różnica z ctrlMinus4 zawsze będzie liczbą całkowitą (w dniach)
-    // i unikniemy przesunięcia o jeden dzień, które może wystąpić, gdy
-    // wykorzystamy aktualny czas (z godziną).  Obcinamy również datę
-    // startu do początku dnia.
-    const todayReal = new Date();
-    const today = startOfDay(todayReal);
-    const ctrlMinus4 = addDays(ctrlDate, -4);
-    const msPerDay = 24*60*60*1000;
-    const diffDays = Math.round((ctrlMinus4 - today) / msPerDay);
-    // redukuj modulo 7, biorąc pod uwagę ujemne wartości
-    let offset = ((diffDays % 7) + 7) % 7;
-    // Data startu to początek dzisiejszego dnia + offset dni
-    return addDays(today, offset);
+    return daty().startNgenlaDlaUstalonejKontroli(new Date(), ctrlDate);
   }
 
   /**
@@ -980,15 +714,8 @@
     const months = Math.round(days / 30);
     const monthsStr = formatMonthsPL(months);
     const dateStr = formatDatePl(ctrlDate);
-    const lines = [];
-    lines.push(`Increlex (mekasermina) - 2 × ${fmt(perDose,1)} mg na dobę w iniekcjach podskórnych (${units} j. strzykawki insulinowej U-100 na podanie; 1 j. = 0,1 mg).`);
-    lines.push(`Aktualna dawka to ${mgKgDayStr} mg/kg/d (${mgKgDoseStr} mg/kg na podanie).`);
-    lines.push(`Podawać krótko przed lub po posiłku/przekąsce; przy każdej iniekcji zmieniać miejsce wkłucia.`);
-    lines.push(`Objawy niedocukrzenia (hipoglikemii) u dziecka: bladość, zlewne poty, drżenie, osłabienie, uczucie głodu, rozdrażnienie lub senność, kołatanie serca, ból lub zawroty głowy; w cięższych przypadkach splątanie, drgawki, utrata przytomności.`);
-    lines.push(`W razie niedocukrzenia, gdy dziecko jest przytomne, proszę niezwłocznie podać mu cukier (np. sok, glukozę). Dziecko powinno zawsze mieć przy sobie coś słodkiego (np. w szkole). W przypadku ciężkiego niedocukrzenia (utrata przytomności, drgawki) należy podać glukagon i wezwać pomoc.`);
-    lines.push(`Wydano lek na ${days} dni (${_igfVialsPL(vials)} Increlex 40 mg / 4 ml).`);
-    lines.push(`Kontrola za ${monthsStr} w dniu ${dateStr}`);
-    return lines.map((l, idx) => `${idx+1}. ${l}`).join('\n');
+    return zalecenia().increlex({ naPodanie: fmt(perDose,1), jednostki: units, mgKgDobe: mgKgDayStr, mgKgPodanie: mgKgDoseStr,
+      dni: days, fiolki: _igfVialsPL(vials), miesiace: monthsStr, data: dateStr });
   }
 
   function buildGhRecommendation(days){
@@ -1006,15 +733,7 @@
     }
     // IGF-1 (Increlex / mekasermina): zalecenia BID + jednostki insulinówki.
     if (/Increlex/.test(calc.drug)) {
-      const today0 = new Date();
-      let ctrl0 = addDays(today0, days);
-      if (!isWorkingDay(ctrl0)) {
-        for (let i = 1; i <= 7; i++) {
-          const e = addDays(ctrl0, -i); if (isWorkingDay(e)) { ctrl0 = e; break; }
-          const l = addDays(ctrl0, i); if (isWorkingDay(l)) { ctrl0 = l; break; }
-        }
-      }
-      return buildIgf1Lines(calc, days, ctrl0);
+      return buildIgf1Lines(calc, days, findGhControlDate(days));
     }
     // Jeżeli preparat nie jest codziennie podawanym GH, nie generujemy zaleceń
     if (!isDailySomatotropinDrug(calc.drug)) return '';
@@ -1035,32 +754,15 @@
     // Liczba miesięcy = dni / 30, zaokrąglona do najbliższej liczby całkowitej
     const months = Math.round(days / 30);
     const monthsStr = formatMonthsPL(months);
-    // Data kontroli = bieżąca data + days; używamy lokalnej strefy czasu i unikamy dni wolnych
-    const today = new Date();
-    let ctrlDate = addDays(today, days);
-    // jeżeli data kontroli wypada w weekend lub święto, cofnij ją o maks. 7 dni, aż trafimy na dzień roboczy
-    if (!isWorkingDay(ctrlDate)) {
-      for (let i = 1; i <= 7; i++) {
-        const earlier = addDays(ctrlDate, -i);
-        if (isWorkingDay(earlier)) { ctrlDate = earlier; break; }
-        const later = addDays(ctrlDate, i);
-        if (isWorkingDay(later)) { ctrlDate = later; break; }
-      }
-    }
-    const dateStr = formatDatePl(ctrlDate);
+    // Data kontroli = bieżąca data + days, przesunięta na najbliższy dzień roboczy (VildaGhDaty.kontrolaCodzienna)
+    const dateStr = formatDatePl(findGhControlDate(days));
     // Zbuduj poszczególne linie zaleceń
     // Zbuduj cztery linie zaleceń dla codziennie podawanych hormonów wzrostu.
     // Każda linia opisuje odpowiednio sposób podania, aktualną dawkę, liczbę wydanych ampułek
     // oraz termin kontroli.  Na końcu dodajemy numerację, aby spełnić wymaganie
     // enumeracji punktów (1., 2., 3., …) dla każdego preparatu.
-    const lines = [];
-    lines.push(`${brand} - ${perDayStr} mg na dobę w codziennych wstrzyknięciach podskórnych.`);
-    lines.push(`Aktualna dawka hormonu wzrostu to ${mgKgDayStr} mg/kg/d (${mgKgWeekStr} mg/kg/tydz)`);
-    lines.push(`Wydano lek na ${days} dni (${formatAmpoulesPL(units)} preparatu ${brand} a ${mgPart})`);
-    lines.push(`Kontrola za ${monthsStr} w dniu ${dateStr}`);
-    // Dodaj numerację punktów 1., 2., 3., 4.
-    const numberedLines = lines.map((l, idx) => `${idx+1}. ${l}`);
-    return numberedLines.join('\n');
+    return zalecenia().somatotropina({ marka: brand, dawkaNaDobe: perDayStr, mgKgDobe: mgKgDayStr, mgKgTydzien: mgKgWeekStr,
+      dni: days, ampulki: formatAmpoulesPL(units), mgPreparatu: mgPart, miesiace: monthsStr, data: dateStr });
   }
 
   /**
@@ -1089,7 +791,7 @@
     const perWeekStr = fmt(calc.perWeekMg, 1);
     const mgKgWeekStr = fmt(calc.mgKgWeek, 2);
     // Czy użytkownik zmienił dawkę w polu? Jeżeli nie, nie pokazujemy drugiego punktu
-    const defaultWeekly = 0.66;
+    const defaultWeekly = ngenlaDawkaZalecana(calc.drug);
     const userChanged = (Math.abs(calc.mgKgWeek - defaultWeekly) > 1e-6);
     // Liczba wstrzykiwaczy dla danej liczby dni
     let units;
@@ -1101,28 +803,14 @@
     const months = Math.round(days / 30);
     const monthsStr = formatMonthsPL(months);
     const controlDateStr = formatDatePl(cDate);
-    // Buduj numerowane linie zaleceń
-    const lines = [];
-    // 1. Dawka tygodniowa i sposób podania.  Preparat podawany jest podskórnie
-    // w wybraną przez Ciebie porę, zawsze tego samego dnia każdego tygodnia.
-    lines.push(`${brand} - ${perWeekStr} mg raz na tydzień. Preparat podaje się podskórnie, tego samego dnia każdego tygodnia, o dowolnej porze dnia.`);
+    // Linie zaleceń składa VildaGhZalecenia.ngenla (1. dawka i sposób podania, linia o podziale dawki z modułu
+    // dawki, 2. dawka mg/kg/tydzień tylko po zmianie, 3. wstrzykiwacze, 4. kontrola z 4. dobą, 5. pominięta dawka,
+    // 6. zmiana dnia podawania).
+    const liniePodzialu = [];
     // P-GH-INIEKCJE-ZALECENIA: dawka większa niż limit jednego wstrzyknięcia — linia o podziale dawki.
-    pushDoseSplitLine(lines, calc.drug, calc.perWeekMg);
-    // 2. Aktualna dawka mg/kg/tydzień (tylko jeśli zmieniona)
-    if (userChanged) {
-      lines.push(`Aktualna dawka hormonu wzrostu to ${mgKgWeekStr} mg/kg/tydzień,`);
-    }
-    // 3. Zapotrzebowanie – wstrzykiwacze
-    lines.push(`Wydano lek na ${days} dni (wydano ${formatPensPL(units)} preparatu ${brand} ${mgPart})`);
-    // 4. Termin kontroli z uwzględnieniem czwartej doby po podaniu
-    lines.push(`Kontrola za ${monthsStr} w dniu ${controlDateStr}`);
-    // 5. Pominięta dawka – przystępny opis
-    lines.push(`Pominięta dawka: przyjmuj lek zawsze tego samego dnia tygodnia. Jeśli zapomnisz o dawce, podaj ją jak najszybciej w ciągu 3\u00a0dni, a potem wróć do swojego cotygodniowego schematu. Jeśli minęły ponad\u00a03\u00a0dni, pominiętej dawki nie podawaj i zaczekaj na wcześniej ustalony dzień.`);
-    // 6. Zmiana dnia podawania – przystępny opis
-    lines.push(`Zmiana dnia dawkowania: w razie potrzeby możesz zmienić dzień podawania, ale zadbaj, aby między dwiema kolejnymi dawkami było przynajmniej 3\u00a0dni przerwy. Po wybraniu nowego dnia kontynuuj podawanie raz w tygodniu.`);
-    // Dodaj numerację do linii
-    const numbered = lines.map((l, idx) => `${idx+1}. ${l}`);
-    return numbered.join('\n');
+    pushDoseSplitLine(liniePodzialu, calc.drug, calc.perWeekMg);
+    return zalecenia().ngenla({ marka: brand, dawkaNaTydzien: perWeekStr, liniePodzialu, mgKgTydzien: userChanged ? mgKgWeekStr : null,
+      dni: days, wstrzykiwacze: formatPensPL(units), mgPreparatu: mgPart, miesiace: monthsStr, data: controlDateStr });
   }
 
   /**
@@ -1145,14 +833,14 @@
     const mgPart = mgNumber + (mgUnit ? ' ' + mgUnit : '');
     const perWeekStr = fmt(calc.perWeekMg, 1);
     const mgKgWeekStr = fmt(calc.mgKgWeek, 2);
-    const defaultWeekly = 0.66;
+    const defaultWeekly = ngenlaDawkaZalecana(calc.drug);
     const userChanged = (Math.abs(calc.mgKgWeek - defaultWeekly) > 1e-6);
     // Oblicz liczbę wstrzykiwaczy na podstawie liczby dni: zaokrąglamy do pełnych tygodni
     let injections = 0;
     if (days && days>0) {
       injections = Math.ceil(days / 7);
     }
-    const unitInfo = DRUG_UNITS[calc.drug];
+    const unitInfo = drugUnit(calc.drug);
     let totalMg = injections * calc.perWeekMg;
     let units = 0;
     if (unitInfo && unitInfo.mgPerUnit) {
@@ -1169,19 +857,11 @@
     const months = Math.round(days / 30);
     const monthsStr = formatMonthsPL(months);
     const ctrlDateStr = formatDatePl(manualControlDate);
-    const lines = [];
-    lines.push(`${brand} - ${perWeekStr} mg raz na tydzień. Preparat podaje się podskórnie, tego samego dnia każdego tygodnia, o dowolnej porze dnia.`);
+    const liniePodzialu = [];
     // P-GH-INIEKCJE-ZALECENIA: dawka większa niż limit jednego wstrzyknięcia — linia o podziale dawki.
-    pushDoseSplitLine(lines, calc.drug, calc.perWeekMg);
-    if (userChanged) {
-      lines.push(`Aktualna dawka hormonu wzrostu to ${mgKgWeekStr} mg/kg/tydzień,`);
-    }
-    lines.push(`Wydano lek na ${days} dni (wydano ${formatPensPL(units)} preparatu ${brand} ${mgPart})`);
-    lines.push(`Kontrola za ${monthsStr} w dniu ${ctrlDateStr}`);
-    lines.push(`Pominięta dawka: przyjmuj lek zawsze tego samego dnia tygodnia. Jeśli zapomnisz o dawce, podaj ją jak najszybciej w ciągu 3\u00a0dni, a potem wróć do swojego cotygodniowego schematu. Jeśli minęły ponad\u00a03\u00a0dni, pominiętej dawki nie podawaj i zaczekaj na wcześniej ustalony dzień.`);
-    lines.push(`Zmiana dnia dawkowania: w razie potrzeby możesz zmienić dzień podawania, ale zadbaj, aby między dwiema kolejnymi dawkami było przynajmniej 3\u00a0dni przerwy. Po wybraniu nowego dnia kontynuuj podawanie raz w tygodniu.`);
-    const numbered = lines.map((l, idx) => `${idx+1}. ${l}`);
-    return numbered.join('\n');
+    pushDoseSplitLine(liniePodzialu, calc.drug, calc.perWeekMg);
+    return zalecenia().ngenla({ marka: brand, dawkaNaTydzien: perWeekStr, liniePodzialu, mgKgTydzien: userChanged ? mgKgWeekStr : null,
+      dni: days, wstrzykiwacze: formatPensPL(units), mgPreparatu: mgPart, miesiace: monthsStr, data: ctrlDateStr });
   }
 
   /**
@@ -1219,9 +899,9 @@
     const mgKgDayStr  = fmt(calc.mgKgDay, 3);
     const mgKgWeekStr = fmt(calc.mgKgWeek, 3);
     // Wylicz liczbę ampułek na podstawie days
-    // mg per day for patient is calc.perDayMg; mg per unit from DRUG_UNITS
+    // mg per day for patient is calc.perDayMg; mg per unit from drugUnit() (vilda_gh_opakowania_dane.js)
     let totalMg = calc.perDayMg * days;
-    const unitInfo = DRUG_UNITS[drug];
+    const unitInfo = drugUnit(drug);
     let units = 0;
     if (unitInfo && unitInfo.mgPerUnit) {
       units = Math.ceil(totalMg / unitInfo.mgPerUnit);
@@ -1241,13 +921,8 @@
     // Każda linia opisuje kolejno dawkę dzienną, aktualną dawkę w przeliczeniu na masę,
     // liczbę wydanych ampułek i termin kontroli.  Dodaj numerację punktów, aby
     // zalecenia były czytelne i zgodne z wymaganiami użytkownika.
-    const lines = [];
-    lines.push(`${brand} - ${perDayStr} mg na dobę w codziennych wstrzyknięciach podskórnych.`);
-    lines.push(`Aktualna dawka hormonu wzrostu to ${mgKgDayStr} mg/kg/d (${mgKgWeekStr} mg/kg/tydz)`);
-    lines.push(`Wydano lek na ${days} dni (${formatAmpoulesPL(units)} preparatu ${brand} a ${mgPart})`);
-    lines.push(`Kontrola za ${monthsStr} w dniu ${ctrlDateStr}`);
-    const numberedLines = lines.map((l, idx) => `${idx+1}. ${l}`);
-    return numberedLines.join('\n');
+    return zalecenia().somatotropina({ marka: brand, dawkaNaDobe: perDayStr, mgKgDobe: mgKgDayStr, mgKgTydzien: mgKgWeekStr,
+      dni: days, ampulki: formatAmpoulesPL(units), mgPreparatu: mgPart, miesiace: monthsStr, data: ctrlDateStr });
   }
 
   /**
@@ -1310,15 +985,56 @@
     })(message || 'Zalecenia zostały skopiowane do schowka.');
   }
 
-  // Programy – zakresy terapeutyczne (GH – w mg/kg/tydz), dawki domyślne w mg/kg/d (poza IGF‑1 i somatrogonem)
-  const PROGRAMS = {
-    'SNP': { label:'SNP (Somatotropinowa niedoczynność przysadki)', ghWeekRange:[0.10,0.33], defaultDaily:0.025, drugs: GH_DRUGS },
-    'PNN': { label:'PNN (Przewlekła niewydolność nerek)',           ghWeekRange:[0.33,0.37], defaultDaily:0.050, drugs: GH_DRUGS },
-    'ZT' : { label:'Zespół Turnera',                                ghWeekRange:[0.33,0.47], defaultDaily:0.057, drugs: GH_DRUGS },
-    'PWS': { label:'Zespół PWS',                                    ghWeekRange:[0.18,0.47], defaultDaily:0.046, drugs: GH_DRUGS },
-    'SGA': { label:'SGA',                                           ghWeekRange:[0.16,0.43], defaultDaily:(0.25/7), drugs: GH_DRUGS },
-    'IGF-1': { label:'IGF‑1 (niedobór IGF‑1 – mekasermina)',        igfDailyRange:[0.08,0.24], drugs: IGF_DRUGS }
-  };
+  // Programy – zakresy terapeutyczne (GH – w mg/kg/tydz), dawki domyślne w mg/kg/d (poza IGF‑1 i somatrogonem).
+  // P-GH-DO-KARTY, etap 2, krok 3 (2026-12-01, D8): liczby, etykiety, preparaty, preparat domyślny i kolejność
+  // programów są danymi w vilda_gh_programy_dane.js (VildaGhProgramyDane, wersja 2), przeniesionymi 1:1 ze stałych
+  // PROGRAMS, DEFAULT_DRUG_BY_PROGRAM i PROGRAM_ORDER. Karta buduje z nich tę samą tabelę co dawniej (te same klucze,
+  // te same liczby co do bitu); siatka kalkulatora pilnuje identycznych wyników. Na index.html ten plik doładowuje się
+  // dynamicznie (także przy pierwszym kliknięciu), więc może wykonać się przed plikiem danych: tabela jest wtedy
+  // pusta, a wczytajProgramy() uzupełnia ją przy montażu karty. Bez danych karta się nie montuje — zamiast liczyć na
+  // zgadywanych wartościach.
+  function programyKalkulatora(dane){
+    const tabela = {};
+    const kolejnosc = [];
+    const preparatDomyslny = {};
+    const programy = dane && Array.isArray(dane.programy) ? dane.programy : [];
+    programy.forEach(p => {
+      const def = { label: p.etykieta };
+      if (p.zakresGhMgKgTydzien) def.ghWeekRange = p.zakresGhMgKgTydzien;
+      if (p.dawkaDomyslnaGhMgKgDobe != null) def.defaultDaily = p.dawkaDomyslnaGhMgKgDobe;
+      if (p.zakresIgfMgKgDobe) def.igfDailyRange = p.zakresIgfMgKgDobe;
+      if (p.jmNaMg != null) def.iuPerMg = p.jmNaMg;
+      def.drugs = p.preparaty;
+      tabela[p.kod] = def;
+      kolejnosc.push(p.kod);
+      preparatDomyslny[p.kod] = p.preparatDomyslny;
+    });
+    return { PROGRAMS: tabela, PROGRAM_ORDER: kolejnosc, DEFAULT_DRUG_BY_PROGRAM: preparatDomyslny };
+  }
+  const PROGRAMS = {};
+  const PROGRAM_ORDER = [];
+  // Map a therapeutic program to its default preparation. When the user switches
+  // programs we will automatically select the appropriate preparation from this
+  // mapping. These defaults reflect common clinical practice: SNP, SGA and PNN
+  // use Omnitrope 10 mg, Turner syndrome (ZT) and PWS use Genotropin 12 mg and
+  // IGF‑1 (mecasermin) uses Increlex 40 mg.
+  const DEFAULT_DRUG_BY_PROGRAM = {};
+  function wczytajProgramy(){
+    if (PROGRAM_ORDER.length) return true;
+    const zbudowane = programyKalkulatora(window.VildaGhProgramyDane);
+    if (!zbudowane.PROGRAM_ORDER.length) return false;
+    Object.assign(PROGRAMS, zbudowane.PROGRAMS);
+    Object.assign(DEFAULT_DRUG_BY_PROGRAM, zbudowane.DEFAULT_DRUG_BY_PROGRAM);
+    PROGRAM_ORDER.push(...zbudowane.PROGRAM_ORDER);
+    return true;
+  }
+  wczytajProgramy();
+  // Przelicznik IU na 1 mg dla programu (vilda_gh_programy_dane.js, jmNaMg; dawniej stała 3 dla programów poza IGF-1).
+  function iuPerMgProgramu(prog){
+    wczytajProgramy();
+    const p = PROGRAMS[prog];
+    return p && p.iuPerMg != null ? p.iuPerMg : null;
+  }
 
   function fmt(n, d=3){
     if (!isFinite(n)) return '–';
@@ -1524,10 +1240,17 @@
     return card;
   }
 
-  const PROGRAM_ORDER = ['SNP','ZT','PWS','SGA','PNN','IGF-1'];
 
   function mountCard(){
     if (document.getElementById('ghIgfTherapyCard')) return;
+    if (!wczytajProgramy()) {
+      logGhIgfWarn('Brak danych programów GH/IGF-1 (vilda_gh_programy_dane.js) — karta leczenia nie zostanie zbudowana', null);
+      return;
+    }
+    if (!daneDawekGotowe()) {
+      logGhIgfWarn('Brak danych dawek GH/IGF-1 (vilda_gh_dawka_dane.js) — karta leczenia nie zostanie zbudowana', null);
+      return;
+    }
     const where = document.getElementById('igfButtonWrapper');
     if (!where || !where.parentNode) return;
     const card = createCard();
@@ -1759,7 +1482,7 @@
           const currentDrug = calc ? calc.drug || '' : '';
           let therapyDays;
           if (/^Ngenla/.test(currentDrug)) {
-            therapyDays = diffDays - 4;
+            therapyDays = diffDays - daty().NGENLA.dobaKontroli;
           } else if (isDailySomatotropinDrug(currentDrug)) {
             therapyDays = diffDays;
           } else {
@@ -1868,19 +1591,20 @@
     if (prog === 'IGF-1') {
       // IGF‑1 (mekasermina): dawka początkowa 0,04 mg/kg na podanie 2×/dobę (0,08 mg/kg/d), zwiększana do
       // 0,12 mg/kg na podanie (ChPL Increlex, pkt 4.2).
-      defaultDailyMgPerKg = 0.08;
+      defaultDailyMgPerKg = igfDawkaPoczatkowaDobowa();
       labelEl.textContent = 'Dawka (mg/kg/dobę)';
       doseInp.placeholder = String(defaultDailyMgPerKg);
       doseInp.value = String(defaultDailyMgPerKg);
-      noteHtml = `IGF‑1 (mekasermina): dawka początkowa <strong>0,04&nbsp;mg/kg</strong> na podanie, <strong>2× na dobę</strong>; zwiększanie co 0,04&nbsp;mg/kg do <strong>0,12&nbsp;mg/kg</strong> na podanie — nie więcej (ChPL Increlex, pkt 4.2).`;
+      const inc = daneDawkiPreparatu('Increlex 40 mg');
+      noteHtml = zalecenia().notatkaIncrelex(fmt(inc.startMgKgNaPodanie,2), fmt(inc.maksMgKgNaPodanie,2));
     } else if (/^Ngenla/.test(drug)) {
       // Somatrogon (Ngenla) – zalecana dawka 0,66 mg/kg/tydz; ustawiamy tygodniową wartość w polu
-      defaultWeeklyMgPerKg = 0.66;
+      defaultWeeklyMgPerKg = ngenlaDawkaZalecana(drug);
       defaultDailyMgPerKg = defaultWeeklyMgPerKg / 7;
       labelEl.textContent = 'Dawka na kg (mg/kg/tydzień)';
       doseInp.placeholder = String(defaultWeeklyMgPerKg);
       doseInp.value = String(defaultWeeklyMgPerKg);
-      noteHtml = `Somatrogon (Ngenla): zalecana dawka <strong>0,66&nbsp;mg/kg/tydz</strong>.`;
+      noteHtml = zalecenia().notatkaNgenla(fmt(defaultWeeklyMgPerKg,2));
     } else {
       // Somatotropina (GH) – dawki w mg/kg/dobę zgodnie z programem
       defaultDailyMgPerKg = PROGRAMS[prog].defaultDaily;
@@ -2273,10 +1997,11 @@
   function ngenlaDoseDiffersFromRecommended(drug, doseVal, perWeekMg, weeklyEff, weight){
     const mod = ghDoseModule();
     if (mod && mod.preparat(drug) && weight > 0) {
-      const recommended = mod.zaokraglij(drug, 0.66 * weight).mg;
+      const recommended = mod.zaokraglij(drug, ngenlaDawkaZalecana(drug) * weight).mg;
       return recommended != null && Math.abs(perWeekMg - recommended) > 1e-6;
     }
-    return doseVal != null && Math.abs(doseVal - 0.66) > 1e-6 && Math.abs(weeklyEff - 0.66) > 1e-6;
+    const zalecana = ngenlaDawkaZalecana(drug);
+    return doseVal != null && Math.abs(doseVal - zalecana) > 1e-6 && Math.abs(weeklyEff - zalecana) > 1e-6;
   }
   function ngenlaSummaryBadges(drug, perWeekMg, weeklyEff, dailyEff, perDayMg, iuPart){
     const mod = ghDoseModule();
@@ -2405,7 +2130,7 @@ function recalc(){
     if (/^Ngenla/.test(drug)) {
       // Ngenla: input is mg/kg/week
       if (doseVal == null || doseVal <= 0) {
-        weekly = 0.66;
+        weekly = ngenlaDawkaZalecana(drug);
       } else {
         weekly = doseVal;
       }
@@ -2413,7 +2138,7 @@ function recalc(){
     } else if (prog === 'IGF-1') {
       // IGF‑1: input is mg/kg/day
       if (doseVal == null || doseVal <= 0) {
-        daily = 0.08;
+        daily = igfDawkaPoczatkowaDobowa();
       } else {
         daily = doseVal;
       }
@@ -2430,7 +2155,7 @@ function recalc(){
 
     // Per-patient mg/day and mg/week (before rounding)
     const perKgWeek_mg = weekly;
-    const perKgWeek_IU = (prog === 'IGF-1' ? null : perKgWeek_mg * 3);
+    const perKgWeek_IU = (iuPerMgProgramu(prog) == null ? null : perKgWeek_mg * iuPerMgProgramu(prog));
     let perDay_mg = daily * w;
     let perWeek_mg = perKgWeek_mg * w;
 
@@ -2526,7 +2251,7 @@ function recalc(){
 
     // Summary display using effective doses
     if (/^Ngenla/.test(drug)) {
-      const perKgWeek_IU_eff = (prog === 'IGF-1' ? null : weeklyEff * 3);
+      const perKgWeek_IU_eff = (iuPerMgProgramu(prog) == null ? null : weeklyEff * iuPerMgProgramu(prog));
       const iuPartN = (perKgWeek_IU_eff==null) ? '' : ` (<span class="muted">${fmt(perKgWeek_IU_eff,2)} IU/kg/tydz</span>)`;
       ghIgfSetTrustedHtml(summary, `
       <div class="whr-result">
@@ -2559,7 +2284,7 @@ function recalc(){
       </div>
       `, 'gh-igf:summary');
     } else {
-      const perKgWeek_IU_eff2 = (prog === 'IGF-1' ? null : weeklyEff * 3);
+      const perKgWeek_IU_eff2 = (iuPerMgProgramu(prog) == null ? null : weeklyEff * iuPerMgProgramu(prog));
       const iuPart2 = (perKgWeek_IU_eff2==null) ? '' : ` (<span class="muted">${fmt(perKgWeek_IU_eff2,2)} IU/kg/tydz</span>)`;
       ghIgfSetTrustedHtml(summary, `
       <div class="whr-result">
@@ -2581,7 +2306,7 @@ function recalc(){
     // Medicine demand calculations (unchanged except using rounded perDay/perWeek)
     function needForDays(days){
       if (!days || days<=0) return { mg:0, units:0, injections:0 };
-      const unit = DRUG_UNITS[drug];
+      const unit = drugUnit(drug);
       if (!unit) return { mg:0, units:0, injections:0 };
       let totalMg = 0;
       let injections = 0;
@@ -2603,7 +2328,7 @@ function recalc(){
 
     function lineFor(days){
       const res = needForDays(days);
-      const unit = DRUG_UNITS[drug];
+      const unit = drugUnit(drug);
       if (unit && unit.weekly) {
         // tygodniowe preparaty (somatrogon): wyświetl liczbę wstrzykiwaczy oraz iniekcji
         return `≈ ${fmt(res.mg,1)} mg  →  wstrzykiwaczy: <strong>${res.units}</strong>; ${injectionsText(drug, perWeek_mg, res.injections)}${(typeof window !== 'undefined' && window.VildaGhOpakowania) ? window.VildaGhOpakowania.dopisek(res.opak) : ''}`;
@@ -2758,7 +2483,7 @@ function recalc(){
                 const todayReal = new Date();
                 const today = startOfDay(todayReal);
                 const diffDays = Math.round((ctrlDate - today) / msPerDay);
-                const therapyDays = diffDays - 4;
+                const therapyDays = diffDays - daty().NGENLA.dobaKontroli;
                 // przygotuj komunikat: użyj daty pierwszej iniekcji, a nie ostatniej
                 const startManual = findFirstInjectionStartForManual(ctrlDate);
                 const dayNameM = dayNamePl(startManual);

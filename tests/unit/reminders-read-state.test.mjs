@@ -89,6 +89,83 @@ function environment(code = inlineCode) {
 }
 
 describe('production inline reminder read boundary', () => {
+  it('uses one short-lived reader for the global due count and the full patient list, then reads fresh groups on refresh', async () => {
+    const e = environment(), today = groups('DZIŚ'), all = groups('PRZYSZŁE'), updated = groups('ZMIENIONE');
+    const registration = { current: () => true };
+    e.context.HomeRemindersInlineContext = () => registration;
+    e.context.remB22Inline = vi.fn();
+    const first = { listPatientNotesDueByDate: vi.fn().mockResolvedValueOnce(today).mockResolvedValueOnce(all), dispose: vi.fn() };
+    const next = { listPatientNotesDueByDate: vi.fn().mockResolvedValue(updated), dispose: vi.fn() };
+    e.vault.createCalendarReader = vi.fn().mockReturnValueOnce(first).mockReturnValueOnce(next);
+    await e.context.Br(e.host);
+    expect(first.listPatientNotesDueByDate.mock.calls).toEqual([[], ['9999-12-31T23:59:59.999Z']]);
+    expect(first.dispose).toHaveBeenCalledOnce();
+    expect(e.context.remB22Inline).toHaveBeenCalledWith(e.host, today, all);
+    await e.context.Br(e.host);
+    expect(next.dispose).toHaveBeenCalledOnce();
+    expect(e.context.remB22Inline).toHaveBeenLastCalledWith(e.host, updated, updated);
+    expect(e.vault.listPatientNotesDueByDate).not.toHaveBeenCalled();
+  });
+
+  it.each(['account', 'lock-cycle', 'detached', 'superseded', 'different-patient'])('a cancelled second cutoff cannot retry or publish after %s', async boundary => {
+    const e = environment(), started = deferred(), pending = deferred();
+    let registration = { current: () => true };
+    e.context.HomeRemindersInlineContext = () => registration;
+    e.context.remB22Inline = vi.fn();
+    const scoped = { listPatientNotesDueByDate: vi.fn().mockResolvedValueOnce(groups('DZIŚ'))
+      .mockImplementationOnce(() => { started.resolve(); return pending.promise; }), dispose: vi.fn() };
+    e.vault.createCalendarReader = vi.fn(() => scoped);
+    const read = e.context.Br(e.host);
+    await started.promise;
+    const { isCurrent } = e.vault.createCalendarReader.mock.calls[0][0];
+    expect(isCurrent()).toBe(true);
+    if (boundary === 'account') e.state.userId = 'other-fictional-account';
+    if (boundary === 'lock-cycle') { e.lock.forEach(fn => fn()); e.unlock.forEach(fn => fn()); }
+    if (boundary === 'detached') e.host.isConnected = false;
+    if (boundary === 'superseded') e.context.remInvalidateInline(e.host);
+    if (boundary === 'different-patient') registration = { current: () => true };
+    expect(isCurrent()).toBe(false);
+    pending.reject(new DOMException('Fikcyjny szyfrogram', 'OperationError'));
+    await read;
+    expect(scoped.dispose).toHaveBeenCalledOnce();
+    expect(e.vault.listPatientNotesDueByDate).not.toHaveBeenCalled();
+    expect(e.context.remB22Inline).not.toHaveBeenCalled();
+    expect(e.context.Ot).not.toHaveBeenCalled();
+  });
+
+  it('does not publish an earlier account-wide read after the same host moves into a patient chart', async () => {
+    const e = environment(), waiting = deferred();
+    let registration = null;
+    e.context.HomeRemindersInlineContext = () => registration;
+    e.context.remB22Inline = vi.fn();
+    const scoped = { listPatientNotesDueByDate: () => waiting.promise, dispose: vi.fn() };
+    e.vault.createCalendarReader = vi.fn(() => scoped);
+    const read = e.context.Br(e.host);
+    registration = { current: () => true };
+    expect(e.vault.createCalendarReader.mock.calls[0][0].isCurrent()).toBe(false);
+    waiting.resolve(groups('STARY WIDOK KONTA'));
+    await read;
+    expect(scoped.dispose).toHaveBeenCalledOnce();
+    expect(e.vault.listPatientNotesDueByDate).not.toHaveBeenCalled();
+    expect(e.context.remB22Inline).not.toHaveBeenCalled();
+    expect(e.context.Tr).not.toHaveBeenCalled();
+  });
+
+  it.each(['readRemindersInline', 'readHomeRemindersInline'])('preserves %s authority errors without a legacy retry', async phase => {
+    const e = environment(), failure = Object.assign(new Error('Fikcyjny brak uprawnień'), { code: 'PATIENT_AUTHORITY_UNAVAILABLE' });
+    const scoped = { listPatientNotesDueByDate: vi.fn(), dispose: vi.fn() };
+    const registration = { current: () => true };
+    e.context.HomeRemindersInlineContext = () => registration;
+    e.vault.createCalendarReader = () => scoped;
+    if (phase === 'readHomeRemindersInline') scoped.listPatientNotesDueByDate.mockResolvedValueOnce(groups('DZIŚ'));
+    scoped.listPatientNotesDueByDate.mockRejectedValueOnce(failure);
+    await e.context.Br(e.host);
+    expect(scoped.dispose).toHaveBeenCalledOnce();
+    expect(e.context.Ot).toHaveBeenCalledWith(phase, failure);
+    expect(e.host.getAttribute('data-reminders-state')).toBe('error');
+    expect(e.vault.listPatientNotesDueByDate).not.toHaveBeenCalled();
+  });
+
   function retainedSearch() {
     const e = environment(), child = element('section', { text: 'Fikcyjny zachowany wynik' });
     e.state.hidden = true; e.host.children.push(child);

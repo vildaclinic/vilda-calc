@@ -22600,6 +22600,140 @@ zmiany, zamiany wyroczni dotyczą jednego fragmentu i sprawdzają, że występuj
 (+ pin w `tests/unit/klirens-ui-model.test.mjs`), `tests/fixtures/wersje-zasobow.json` — z `npm run podbij-wersje`
 względem `audyt` `ff2d0ff`.
 
+## Daty kontroli kalkulatora GH/IGF-1 w czytelnym module (P-GH-DO-KARTY, etap 2, krok 3; `VildaGhDaty` w `vilda_gh_dawka_dane.js`, `gh_igf_therapy.js`, 2026-12-02)
+
+**Co się zmieniło.** Piąty obszar kroku 3 (daty kontroli). Kalendarz dni wolnych i reguły proponowanej daty kontroli
+przeszły do czytelnego modułu `VildaGhDaty`, osobnej sekcji `vilda_gh_dawka_dane.js` (wariant A, decyzja właściciela
+2026-12-02: bez nowego wpisu w pamięci offline):
+
+- **Dni wolne jako dane** (`KALENDARZ`): dziewięć stałych, Wigilia od 2025 r., Poniedziałek Wielkanocny (Wielkanoc + 1)
+  i Boże Ciało (Wielkanoc + 60); Wielkanoc algorytmem Meeusa/Jonesa/Butchera. Źródło: ustawa z dnia 18 stycznia 1951 r.
+  o dniach wolnych od pracy z późniejszymi zmianami; dokładny publikator zmiany z Wigilią do potwierdzenia przez
+  właściciela. Niedziela Wielkanocna i Zielone Świątki wypadają w niedzielę, więc obejmuje je reguła weekendu.
+- **Somatotropina codziennie i Increlex:** dziś + liczba dni, potem najbliższy dzień roboczy w promieniu 7 dni
+  (przy remisie wcześniejszy) — `kontrolaCodzienna`. Ta sama reguła była w karcie w trzech kopiach (findGhControlDate
+  i dwie pętle w buildGhRecommendation); test porównuje wszystkie trzy.
+- **Ngenla:** kontrola 4 dni po ostatniej iniekcji (dzień iniekcji = 0: iniekcja w poniedziałek → kontrola w piątek;
+  interfejs nazywa to „4. dobą po iniekcji”), w dzień roboczy, z pierwszą iniekcją w ciągu 0–6 dni od dziś —
+  `datyNgenla`; przy ręcznie ustalonej dacie kontroli — `startNgenlaDlaUstalonejKontroli`. Doba kontroli (4) jest daną
+  `NGENLA.dobaKontroli`; źródło medyczne do uzupełnienia przez właściciela (decyzja 2026-12-02). Liczba dni leczenia przy
+  ustalonej dacie kontroli Ngenla (różnica dni minus doba kontroli) bierze dobę z tej danej.
+- „Dziś” jest argumentem; karta podaje `new Date()`. Ręcznie ustalona data kontroli działa jak dotąd (rozbudowa przy
+  pracach nad Terminarzem — uwaga właściciela 2026-12-02). Usunięto nieużywaną funkcję `findStartForManual`.
+  Terminarz ma własną kopię kalendarza — ujednolicenie osobnym krokiem.
+
+**Klasyfikacja i wpływ kliniczny.** Refaktoryzacja: daty kontroli, dni rozpoczęcia Ngenla i teksty bez zmian. Dowód:
+`tests/unit/gh-daty-kontroli.test.mjs` porównuje moduł z wyrocznią — funkcjami dat wyciętymi dosłownie z karty sprzed
+zmiany (`tests/fixtures/gh-daty-kontroli-przed.txt`) — dla każdego dnia 2020–2040 (13:37, a co 7. dzień także tuż po
+północy i przed nią), dla 90, 180, 87 i 365 dni oraz ustalonych dat kontroli od 10 dni wstecz do 184 dni naprzód
+(wszystkie reszty z dzielenia przez 7), w strefach UTC i Europe/Warsaw; dni wolne 2000–2100. Testy własności niezależne
+od wyroczni: start Ngenla w 0–6 dni, kontrola w dzień roboczy dokładnie 4 dni po ostatniej iniekcji, najdłuższy ciąg dni
+wolnych ≤ 5 (ścieżka rezerwowa `datyNgenla` jest dziś nieosiągalna). Niezależna weryfikacja (11 stref czasowych,
+nietypowe wejścia): 0 różnic zachowania. Siatka kalkulatora (81 przypadków dat) bez zmiany wzorca.
+
+**Przypadki `wejście → oczekiwany wynik`** (Europe/Warsaw): dziś 02.12.2026, 90 dni → kontrola 02.03.2027; dziś 01.02.2027,
+90 dni → 02.05.2027 to niedziela, kontrola 30.04.2027; Ngenla, dziś 02.12.2026, 90 dni → start 07.12.2026, kontrola
+05.03.2027; Ngenla, dziś 02.12.2026, ustalona kontrola 04.12.2026 → pierwsza iniekcja 07.12.2026.
+
+## Teksty zaleceń i notatek kalkulatora GH/IGF-1 w czytelnym module (P-GH-DO-KARTY, etap 2, krok 3; `VildaGhZalecenia` w `vilda_gh_dawka_dane.js` wersja 3, `gh_igf_therapy.js`, 2026-12-02)
+
+**Co się zmieniło.** Czwarty obszar kroku 3 (teksty). Zdania zaleceń kopiowanych przyciskami „kliknij i skopiuj” —
+somatotropina codziennie (90/180 dni i ręczna liczba dni), Ngenla (te same warianty), Increlex — oraz notatki pod
+polem dawki dla Ngenla i Increlex składa czytelny moduł `VildaGhZalecenia`. Decyzja właściciela (wariant A,
+2026-12-02): moduł jest osobną sekcją istniejącego pliku `vilda_gh_dawka_dane.js`, więc nie dodaje wpisu w pamięci
+offline; przy etapie 3 przejdzie z kalkulatorem do paczki interfejsu wizyt. Karta nadal liczy dawki, liczbę sztuk,
+daty kontroli i odmienia liczebniki; moduł dostaje gotowe teksty liczb i tylko składa zdania. Notatki biorą liczby
+z danych (dawka zalecana Ngenla; dawka początkowa i największa Increlex na podanie), krok „co 0,04 mg/kg” zostaje
+w tekście (osobna wielkość z ChPL, której dane nie zapisują). Bez modułu karta się nie montuje.
+
+**Klasyfikacja i wpływ kliniczny.** Refaktoryzacja: każdy tekst zaleceń i notatki bez zmian co do znaku. Dowód: siatka
+kalkulatora (651 przypadków, zamraża skopiowane teksty) bez zmiany wzorca; kontrola dodatnia — jedno słowo zmienione
+w zdaniu modułu („krótko” → „tuż”) czerwieni siatkę.
+
+**Przypadek `wejście → oczekiwany wynik`** (`tests/unit/gh-programy-dane.test.mjs`, dane fikcyjne): Omnitrope, 0,8 mg/d,
+0,029 mg/kg/d, 90 dni, 8 wkładów, kontrola 02/03/2027 → cztery numerowane linie, m.in. „3. Wydano lek na 90 dni
+(8 wkładów preparatu Omnitrope a 10 mg)”.
+
+## Dawka zalecana Ngenla i dawka początkowa IGF-1 kalkulatora GH/IGF-1 jako dane (P-GH-DO-KARTY, etap 2, krok 3; `vilda_gh_dawka_dane.js` wersja 3, `gh_igf_therapy.js`, 2026-12-02)
+
+**Co się zmieniło.** Trzeci obszar kroku 3 (dawki; zakresy programów przeszły do danych już w pierwszym obszarze):
+
+- **Ngenla — 0,66 mg/kg/tydzień.** Stała w sześciu miejscach karty (propozycja dawki, porównanie „dawka zmieniona
+  przez lekarza” w zaleceniach na 90 i 180 dni i w podsumowaniu, dawka przy pustym polu) jest polem
+  `dawkaZalecanaMgKgTydzien` preparatów Ngenla 24 mg i 60 mg w `vilda_gh_dawka_dane.js`. Źródło (`NGENLA_DAWKA_KOD`):
+  dotychczasowy kod karty; źródło medyczne do uzupełnienia przez właściciela (D8).
+- **IGF-1 — 0,08 mg/kg/dobę.** Stała w dwóch miejscach to iloczyn `startMgKgNaPodanie` × `podaniaNaDobe` Increlex,
+  które plik danych ma już ze źródłem (ChPL Increlex, pkt 4.2): 0,04 × 2 — ta sama liczba co do bitu.
+- Bez tych danych karta się nie montuje i zapisuje ostrzeżenie (jak przy braku danych programów).
+- Teksty notatek z liczbami („zalecana dawka 0,66”, „0,04 … 0,12 mg/kg na podanie”) zostają do obszaru tekstów.
+
+**Klasyfikacja i wpływ kliniczny.** Refaktoryzacja: dawki, teksty, ostrzeżenia i zapis w wizycie bez zmian. Dowód:
+siatka kalkulatora (651 przypadków) bez zmiany wzorca; kontrole dodatnie — dawka Ngenla 24 mg 0,67 i dawka początkowa
+Increlex 0,05 mg/kg w danych czerwienią siatkę.
+
+**Przypadek `wejście → oczekiwany wynik`** (`tests/unit/gh-programy-dane.test.mjs`, prawdziwa karta w atrapie DOM):
+Ngenla 24 mg, 30 kg → pole dawki na kg z podpowiedzią 0.66; program IGF-1, Increlex 40 mg, 30 kg → 0.08.
+
+## Przeliczenia jednostek kalkulatora GH/IGF-1 jako dane (P-GH-DO-KARTY, etap 2, krok 3; `vilda_gh_opakowania_dane.js` wersja 2, `vilda_gh_programy_dane.js` wersja 3, `gh_igf_therapy.js`, 2026-12-02)
+
+**Co się zmieniło.** Drugi obszar kroku 3 (po tabeli programów):
+
+- **Zawartość jednej sztuki leku.** Stała kalkulatora `DRUG_UNITS` (`mgPerUnit`, `type`, `weekly`) była kopią danych, które
+  już są w `vilda_gh_opakowania_dane.js` (`mgNaSztuke`, ze źródłami z ChPL pkt 6.3). Kalkulator czyta je teraz stamtąd
+  (`drugUnit`). Plik danych dostał pole `substancja` (`somatotropina`, `somatrogon`, `mekasermina`); kalkulator mapuje
+  je na dawne nazwy typu. Liczba sztuk „z ilości leku” i licznik opakowań mają teraz jedno źródło zawartości.
+- **Przelicznik j.m.** Dawka w IU/kg/tydzień liczyła się stałą 3 (1 mg = 3 j.m.) dla każdego programu poza IGF-1,
+  także przy Ngenli (somatrogon). Przelicznik jest polem `jmNaMg` programu w `vilda_gh_programy_dane.js` (3 dla SNP,
+  ZT, PWS, SGA, PNN; brak dla IGF-1). Jego źródło medyczne nie jest zapisane — do uzupełnienia przez właściciela,
+  razem z pytaniem, czy przelicznik somatotropiny ma sens dla somatrogonu (bez zmiany w tym kroku).
+- Panel „punkt GH z wiersza” przyjmuje dane programów w każdej wersji ≥ 1 (kolejne wersje tylko dopisują pola).
+
+**Klasyfikacja i wpływ kliniczny.** Refaktoryzacja: liczby, teksty, liczba wkładów, wstrzykiwaczy i fiolek oraz zapis
+w wizycie bez zmian. Dowód: siatka kalkulatora (`tests/e2e/gh-kalkulator-siatka.spec.mjs`, 651 przypadków) bez zmiany
+wzorca; kontrole dodatnie — Omnitrope 10 mg z zawartością 11 mg w danych i przelicznik SNP 2,9 j.m./mg czerwienią
+siatkę. Zależność nowa: bez `vilda_gh_opakowania_dane.js` kalkulator nie liczy liczby sztuk (dawniej miał kopię);
+plik jest ładowany przed kalkulatorem na `docpro.html` i `index.html` i jest w pamięci offline.
+
+**Przypadek `wejście → oczekiwany wynik`** (`tests/unit/gh-programy-dane.test.mjs`): Genotropin 5,3 mg →
+`{ mgPerUnit: 5.3, type: 'somatotropina' }`; Ngenla 24 mg → `{ mgPerUnit: 24, type: 'somatrogon', weekly: true }`;
+Increlex 40 mg → `{ mgPerUnit: 40, type: 'mecasermin' }`; program PNN → `iuPerMg` 3, IGF-1 → brak.
+
+## Tabela programów kalkulatora GH/IGF-1 jako dane (P-GH-DO-KARTY, etap 2, krok 3; `vilda_gh_programy_dane.js` wersja 2, `gh_igf_therapy.js`, 2026-12-01)
+
+**Co się zmieniło.** Stałe kalkulatora `gh_igf_therapy.js` — `PROGRAMS` (etykieta, zakres dawki somatotropiny
+w mg/kg/tydzień, dawka domyślna w mg/kg/dobę, zakres mekaserminy w mg/kg/dobę, preparaty), `DEFAULT_DRUG_BY_PROGRAM`
+i `PROGRAM_ORDER` — przeniesiono 1:1 do pliku danych `vilda_gh_programy_dane.js` (`VildaGhProgramyDane`, wersja 2:
+pola `preparatDomyslny`, `zakresGhMgKgTydzien`, `dawkaDomyslnaGhMgKgDobe`, `zakresIgfMgKgDobe`). Kalkulator buduje
+z nich tabelę o tych samych kluczach (`programyKalkulatora`). `docpro.html` ładuje plik danych przed kalkulatorem;
+`index.html` ładował go już wcześniej. Decyzja właściciela D8 (2026-12-01): przeniesienie 1:1 z testem „te same
+wyniki” i polem źródła do uzupełnienia przez właściciela (`zrodloKliniczne: null`).
+
+**Wartości (bez zmian):**
+
+| Program | Zakres GH (mg/kg/tydz.) | Dawka domyślna GH (mg/kg/d) | Zakres IGF-1 (mg/kg/d) | Preparat domyślny |
+|---|---|---|---|---|
+| SNP | 0,10–0,33 | 0,025 | — | Omnitrope 10 mg |
+| ZT | 0,33–0,47 | 0,057 | — | Genotropin 12 mg |
+| PWS | 0,18–0,47 | 0,046 | — | Genotropin 12 mg |
+| SGA | 0,16–0,43 | 0,25/7 (≈ 0,0357) | — | Omnitrope 10 mg |
+| PNN | 0,33–0,37 | 0,050 | — | Omnitrope 10 mg |
+| IGF-1 | — | — | 0,08–0,24 | Increlex 40 mg |
+
+**Źródło medyczne:** brak w dotychczasowym kodzie — do uzupełnienia przez właściciela. Agent nie nadaje tym liczbom
+statusu „zwalidowane klinicznie”. Tabela pozostaje osobna od dawek odniesienia w `gh_therapy_segments.js` i pasma
+w `vilda_auth_ui.js` (D12, odłożone: różnica SNP 0,025 i 0,034 mg/kg/d do decyzji klinicznej).
+
+**Klasyfikacja i wpływ kliniczny.** Refaktoryzacja: wyniki, jednostki, progi, teksty i zapis w wizycie
+(`payload.ghCalculation`) bez zmian. Dowód: siatka kalkulatora (`tests/e2e/gh-kalkulator-siatka.spec.mjs`, 651
+przypadków) przechodzi bez zmiany wzorca; kontrola dodatnia — dawka domyślna PNN zmieniona w pliku danych na 0,051
+czerwieni siatkę. Jedyna nowa ścieżka: gdy plik danych się nie wczyta, karta GH/IGF-1 nie montuje się i zapisuje
+ostrzeżenie w dzienniku (dawniej ta zależność nie istniała); plik jest w pamięci offline jak kalkulator.
+
+**Przypadek `wejście → oczekiwany wynik`** (test `tests/unit/gh-programy-dane.test.mjs` na prawdziwym pliku danych):
+program SGA → tabela kalkulatora `defaultDaily` = 0,03571428571428571 (Object.is z 0,25/7), zakres
+0,16/7–0,43/7 mg/kg/d; program IGF-1 → brak `defaultDaily` i `ghWeekRange`, `igfDailyRange` [0,08; 0,24], preparat
+Increlex 40 mg.
+
 ## Increlex: wpis lekarza nie ginie przez limit 0,12 mg/kg przy masie pośredniej (P-GH-INCRELEX-MASA, SW 1.1.639, `gh_igf_therapy.js` 39, 2026-12-01)
 
 **Skąd.** Przegląd P-GH-DAWKA-DOMYSLNA (2026-12-01) i polecenie właściciela z tego dnia („rób increlex”). Reguła

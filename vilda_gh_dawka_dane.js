@@ -20,6 +20,10 @@
  * - krokJednostka — czemu odpowiada krok (Increlex: 1 jednostka strzykawki U-100);
  * - startMgKgNaPodanie, maksMgKgNaPodanie — dawka początkowa i największa na podanie (mg/kg; tylko Increlex);
  * - zrodlo — klucz do ZRODLA (dla Increlex `zrodloKroku` osobno: krok to strzykawka, nie ChPL).
+ * - dawkaZalecanaMgKgTydzien — dawka Ngenla proponowana przez kartę (mg/kg/tydzień; tylko Ngenla) i jej źródło
+ *   `zrodloDawkiZalecanej`. P-GH-DO-KARTY etap 2 krok 3 (dawki): przeniesiona 1:1 ze stałej 0.66 w karcie;
+ *   źródło medyczne do uzupełnienia przez właściciela. Dawka początkowa IGF-1 karty (dawniej stała 0,08 mg/kg/d)
+ *   to startMgKgNaPodanie × podaniaNaDobe Increlex (0,04 × 2 — ta sama liczba co do bitu).
  *
  * P-GH-INCRELEX-PODANIE (2026-10-05, decyzje właściciela D5 i po makiecie): Increlex — dawka na podanie,
  * 2× na dobę; domyślnie dawka początkowa 0,04 mg/kg na podanie; krok 0,1 mg = 1 jednostka strzykawki
@@ -32,7 +36,7 @@
 (function (w) {
   'use strict';
 
-  var WERSJA = '2';
+  var WERSJA = '3';
 
   var ZRODLA = {
     OMNITROPE_KOD: {
@@ -75,6 +79,14 @@
         + 'of neoplasia […].',
       krotko: 'ChPL Increlex, pkt 4.2'
     },
+    NGENLA_DAWKA_KOD: {
+      id: 'NGENLA_DAWKA_KOD',
+      nazwa: 'Dawka zalecana Ngenla z dotychczasowego kodu karty GH/IGF-1 (gh_igf_therapy.js)',
+      punkt: 'brak — źródło medyczne do uzupełnienia przez właściciela (P-GH-DO-KARTY, D8)',
+      wersja: 'przeniesione 1:1 z kodu karty, audyt cff40b0 (2026-12-02)',
+      cytat: '',
+      krotko: 'kod karty GH'
+    },
     INCRELEX_U100: {
       id: 'INCRELEX_U100',
       nazwa: 'Strzykawka insulinowa U-100 do roztworu Increlex 10 mg/ml: 1 jednostka = 0,01 ml = 0,1 mg',
@@ -92,8 +104,10 @@
     'Omnitrope 10 mg': { grupa: 'Omnitrope', schemat: 'dobowy', krokMg: 0.1, minMg: null, maksMg: null, uwagaPodzialu: null, zrodlo: 'OMNITROPE_KOD' },
     'Genotropin 5,3 mg': { grupa: 'Genotropin', schemat: 'dobowy', krokMg: 0.05, minMg: 0.1, maksMg: 1.5, uwagaPodzialu: null, zrodlo: 'GENOTROPIN_GOQUICK' },
     'Genotropin 12 mg': { grupa: 'Genotropin', schemat: 'dobowy', krokMg: 0.15, minMg: 0.3, maksMg: 4.5, uwagaPodzialu: null, zrodlo: 'GENOTROPIN_GOQUICK' },
-    'Ngenla 24 mg': { grupa: 'Ngenla', schemat: 'tygodniowy', krokMg: 0.2, minMg: 0.2, maksMg: 12, uwagaPodzialu: NGENLA_PODZIAL, zrodlo: 'NGENLA' },
-    'Ngenla 60 mg': { grupa: 'Ngenla', schemat: 'tygodniowy', krokMg: 0.5, minMg: 0.5, maksMg: 30, uwagaPodzialu: NGENLA_PODZIAL, zrodlo: 'NGENLA' },
+    'Ngenla 24 mg': { grupa: 'Ngenla', schemat: 'tygodniowy', krokMg: 0.2, minMg: 0.2, maksMg: 12, uwagaPodzialu: NGENLA_PODZIAL, zrodlo: 'NGENLA',
+      dawkaZalecanaMgKgTydzien: 0.66, zrodloDawkiZalecanej: 'NGENLA_DAWKA_KOD' },
+    'Ngenla 60 mg': { grupa: 'Ngenla', schemat: 'tygodniowy', krokMg: 0.5, minMg: 0.5, maksMg: 30, uwagaPodzialu: NGENLA_PODZIAL, zrodlo: 'NGENLA',
+      dawkaZalecanaMgKgTydzien: 0.66, zrodloDawkiZalecanej: 'NGENLA_DAWKA_KOD' },
     'Increlex 40 mg': {
       grupa: 'Increlex', schemat: 'naPodanie', podaniaNaDobe: 2, krokMg: 0.1, minMg: null, maksMg: null, uwagaPodzialu: null,
       krokJednostka: '1 j. strzykawki U-100', startMgKgNaPodanie: 0.04, maksMgKgNaPodanie: 0.12,
@@ -112,5 +126,262 @@
     WERSJA: WERSJA,
     ZRODLA: ZRODLA,
     PREPARATY: PREPARATY
+  });
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* VildaGhZalecenia — teksty zaleceń i notatek karty GH/IGF-1 (P-GH-DO-KARTY, etap 2, krok 3: teksty; 2026-12-02).
+ *
+ * Sekcja dopisana do tego pliku decyzją właściciela (wariant A, 2026-12-02): to istniejący plik ładowany przed kartą na
+ * docpro.html i index.html, więc moduł nie dodaje nowego wpisu w pamięci offline (budżet PWA, D10). Przy etapie 3
+ * przechodzi razem z kalkulatorem do paczki interfejsu wizyt.
+ *
+ * CO TU JEST. Zdania zaleceń kopiowanych przyciskami „kliknij i skopiuj” (somatotropina codziennie, Ngenla,
+ * Increlex) i notatki pod polem dawki — przeniesione 1:1 z gh_igf_therapy.js (funkcje buildGhRecommendation,
+ * buildGhManualRecommendation, buildSomatrogonRecommendation, buildSomatrogonManualRecommendation, buildIgf1Lines
+ * i applyDefaults). Funkcje są czyste: dostają gotowe, sformatowane liczby i teksty (karta nadal liczy dawki,
+ * liczbę sztuk, daty kontroli i odmienia liczebniki), zwracają tekst. Siatka kalkulatora
+ * (tests/e2e/gh-kalkulator-siatka.spec.mjs) zamraża każdy tekst co do znaku.
+ *
+ * Liczby w notatkach (dawka zalecana Ngenla, dawka początkowa i największa Increlex na podanie) karta bierze z danych
+ * powyżej (PREPARATY), więc tekst nie rozjedzie się z danymi. Krok zwiększania dawki Increlex („co 0,04 mg/kg”)
+ * zostaje w tekście: to osobna wielkość z ChPL, której dane nie zapisują.
+ */
+(function (w) {
+  'use strict';
+  if (!w) return;
+
+  var NBSP = ' ';
+
+  function numeruj(linie) {
+    return linie.map(function (l, i) { return (i + 1) + '. ' + l; }).join('\n');
+  }
+
+  // Somatotropina codziennie (Omnitrope, Genotropin). a: marka, dawkaNaDobe, mgKgDobe, mgKgTydzien, dni, ampulki
+  // (już odmienione, np. „3 wkłady”), mgPreparatu (np. „10 mg”), miesiace (odmienione), data.
+  function somatotropina(a) {
+    return numeruj([
+      a.marka + ' - ' + a.dawkaNaDobe + ' mg na dobę w codziennych wstrzyknięciach podskórnych.',
+      'Aktualna dawka hormonu wzrostu to ' + a.mgKgDobe + ' mg/kg/d (' + a.mgKgTydzien + ' mg/kg/tydz)',
+      'Wydano lek na ' + a.dni + ' dni (' + a.ampulki + ' preparatu ' + a.marka + ' a ' + a.mgPreparatu + ')',
+      'Kontrola za ' + a.miesiace + ' w dniu ' + a.data
+    ]);
+  }
+
+  // Ngenla (somatrogon) raz w tygodniu. a: marka, dawkaNaTydzien, liniePodzialu (0 lub 1 linia z modułu dawki),
+  // mgKgTydzien (null, gdy lekarz nie zmienił dawki zalecanej), dni, wstrzykiwacze (odmienione), mgPreparatu,
+  // miesiace, data.
+  function ngenla(a) {
+    var linie = [a.marka + ' - ' + a.dawkaNaTydzien + ' mg raz na tydzień. Preparat podaje się podskórnie, tego samego '
+      + 'dnia każdego tygodnia, o dowolnej porze dnia.'];
+    (a.liniePodzialu || []).forEach(function (l) { linie.push(l); });
+    if (a.mgKgTydzien != null) linie.push('Aktualna dawka hormonu wzrostu to ' + a.mgKgTydzien + ' mg/kg/tydzień,');
+    linie.push('Wydano lek na ' + a.dni + ' dni (wydano ' + a.wstrzykiwacze + ' preparatu ' + a.marka + ' ' + a.mgPreparatu + ')');
+    linie.push('Kontrola za ' + a.miesiace + ' w dniu ' + a.data);
+    linie.push('Pominięta dawka: przyjmuj lek zawsze tego samego dnia tygodnia. Jeśli zapomnisz o dawce, podaj ją jak '
+      + 'najszybciej w ciągu 3' + NBSP + 'dni, a potem wróć do swojego cotygodniowego schematu. Jeśli minęły ponad'
+      + NBSP + '3' + NBSP + 'dni, pominiętej dawki nie podawaj i zaczekaj na wcześniej ustalony dzień.');
+    linie.push('Zmiana dnia dawkowania: w razie potrzeby możesz zmienić dzień podawania, ale zadbaj, aby między dwiema '
+      + 'kolejnymi dawkami było przynajmniej 3' + NBSP + 'dni przerwy. Po wybraniu nowego dnia kontynuuj podawanie raz '
+      + 'w tygodniu.');
+    return numeruj(linie);
+  }
+
+  // Increlex (mekasermina) 2× na dobę. a: naPodanie (mg), jednostki (strzykawki U-100), mgKgDobe, mgKgPodanie, dni,
+  // fiolki (odmienione), miesiace, data.
+  function increlex(a) {
+    return numeruj([
+      'Increlex (mekasermina) - 2 × ' + a.naPodanie + ' mg na dobę w iniekcjach podskórnych (' + a.jednostki
+        + ' j. strzykawki insulinowej U-100 na podanie; 1 j. = 0,1 mg).',
+      'Aktualna dawka to ' + a.mgKgDobe + ' mg/kg/d (' + a.mgKgPodanie + ' mg/kg na podanie).',
+      'Podawać krótko przed lub po posiłku/przekąsce; przy każdej iniekcji zmieniać miejsce wkłucia.',
+      'Objawy niedocukrzenia (hipoglikemii) u dziecka: bladość, zlewne poty, drżenie, osłabienie, uczucie głodu, '
+        + 'rozdrażnienie lub senność, kołatanie serca, ból lub zawroty głowy; w cięższych przypadkach splątanie, '
+        + 'drgawki, utrata przytomności.',
+      'W razie niedocukrzenia, gdy dziecko jest przytomne, proszę niezwłocznie podać mu cukier (np. sok, glukozę). '
+        + 'Dziecko powinno zawsze mieć przy sobie coś słodkiego (np. w szkole). W przypadku ciężkiego niedocukrzenia '
+        + '(utrata przytomności, drgawki) należy podać glukagon i wezwać pomoc.',
+      'Wydano lek na ' + a.dni + ' dni (' + a.fiolki + ' Increlex 40 mg / 4 ml).',
+      'Kontrola za ' + a.miesiace + ' w dniu ' + a.data
+    ]);
+  }
+
+  // Notatki pod polem dawki (HTML zaufany: tylko liczby sformatowane przez kartę i stałe znaczniki).
+  function notatkaNgenla(dawkaMgKgTydzien) {
+    return 'Somatrogon (Ngenla): zalecana dawka <strong>' + dawkaMgKgTydzien + '&nbsp;mg/kg/tydz</strong>.';
+  }
+  function notatkaIncrelex(startMgKg, maksMgKg) {
+    return 'IGF‑1 (mekasermina): dawka początkowa <strong>' + startMgKg + '&nbsp;mg/kg</strong> na podanie, '
+      + '<strong>2× na dobę</strong>; zwiększanie co 0,04&nbsp;mg/kg do <strong>' + maksMgKg + '&nbsp;mg/kg</strong> '
+      + 'na podanie — nie więcej (ChPL Increlex, pkt 4.2).';
+  }
+
+  w.VildaGhZalecenia = Object.freeze({
+    wersja: 1,
+    somatotropina: somatotropina,
+    ngenla: ngenla,
+    increlex: increlex,
+    notatkaNgenla: notatkaNgenla,
+    notatkaIncrelex: notatkaIncrelex
+  });
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* VildaGhDaty — kalendarz dni wolnych i reguły proponowanej daty kontroli karty GH/IGF-1 (P-GH-DO-KARTY, etap 2,
+ * krok 3: daty kontroli; 2026-12-02).
+ *
+ * Sekcja dopisana do tego pliku jak VildaGhZalecenia (wariant A, decyzja właściciela 2026-12-02): bez nowego wpisu
+ * w pamięci offline. Przeniesione 1:1 z gh_igf_therapy.js (easterDate, getPolishHolidays, isWeekend, isHoliday,
+ * isWorkingDay, addDays, startOfDay, findGhControlDate, findSomatrogonDates, findFirstInjectionStartForManual i trzy
+ * kopie pętli „najbliższy dzień roboczy”). Różnica wyłącznie w budowie: „dziś” jest argumentem (karta podaje new Date()),
+ * więc reguły da się sprawdzić dla każdego dnia. Wynik każdego dnia 2020–2040 porównuje z kodem sprzed zmiany
+ * tests/unit/gh-daty-kontroli.test.mjs; całą kartę — siatka kalkulatora (81 przypadków dat).
+ *
+ * Ręcznie ustalona data kontroli (pole „Ustalona data kontroli”) zostaje w karcie bez zmian (uwaga właściciela
+ * 2026-12-02: rozbudowa przy pracach nad Terminarzem). Terminarz ma własną kopię kalendarza — ujednolicenie osobno.
+ */
+(function (w) {
+  'use strict';
+  if (!w) return;
+
+  // Dni ustawowo wolne od pracy w Polsce, które mogą wypaść w dzień powszedni. Niedziela Wielkanocna i Zielone Świątki
+  // wypadają zawsze w niedzielę, więc reguła weekendu już je obejmuje (dotychczasowy kod też ich nie wymieniał).
+  var KALENDARZ = Object.freeze({
+    zrodlo: 'Ustawa z dnia 18 stycznia 1951 r. o dniach wolnych od pracy, z późniejszymi zmianami; Wigilia (24 grudnia) '
+      + 'wolna od 2025 r. — według dotychczasowego kodu karty („przepisy weszły w życie 1 lutego 2025 r.”). Dokładny '
+      + 'publikator zmiany do potwierdzenia przez właściciela.',
+    // miesiac: 0 = styczeń (jak w Date); odRoku: pierwszy rok, w którym dzień jest wolny.
+    stale: Object.freeze([
+      Object.freeze({ miesiac: 0, dzien: 1, nazwa: 'Nowy Rok' }),
+      Object.freeze({ miesiac: 0, dzien: 6, nazwa: 'Święto Trzech Króli' }),
+      Object.freeze({ miesiac: 4, dzien: 1, nazwa: 'Święto Pracy' }),
+      Object.freeze({ miesiac: 4, dzien: 3, nazwa: 'Święto Konstytucji 3 Maja' }),
+      Object.freeze({ miesiac: 7, dzien: 15, nazwa: 'Wniebowzięcie NMP' }),
+      Object.freeze({ miesiac: 10, dzien: 1, nazwa: 'Wszystkich Świętych' }),
+      Object.freeze({ miesiac: 10, dzien: 11, nazwa: 'Narodowe Święto Niepodległości' }),
+      Object.freeze({ miesiac: 11, dzien: 25, nazwa: 'Boże Narodzenie (pierwszy dzień)' }),
+      Object.freeze({ miesiac: 11, dzien: 26, nazwa: 'Boże Narodzenie (drugi dzień)' }),
+      Object.freeze({ miesiac: 11, dzien: 24, nazwa: 'Wigilia Bożego Narodzenia', odRoku: 2025 })
+    ]),
+    // Święta ruchome: dni od Niedzieli Wielkanocnej (algorytm Meeusa/Jonesa/Butchera, kalendarz gregoriański).
+    ruchome: Object.freeze([
+      Object.freeze({ dniOdWielkanocy: 1, nazwa: 'Poniedziałek Wielkanocny' }),
+      Object.freeze({ dniOdWielkanocy: 60, nazwa: 'Boże Ciało' })
+    ])
+  });
+
+  // Reguła Ngenla: badania kontrolne 4 dni po ostatniej iniekcji — dzień iniekcji liczony jako 0 (iniekcja
+  // w poniedziałek → kontrola w piątek); interfejs karty nazywa to „4. dobą po iniekcji”. Źródło medyczne do
+  // uzupełnienia przez właściciela (decyzja 2026-12-02); liczba przeniesiona z dotychczasowego kodu karty.
+  var NGENLA = Object.freeze({
+    dobaKontroli: 4,
+    zrodloDobyKontroli: 'Dotychczasowy kod karty GH/IGF-1 (gh_igf_therapy.js); źródło medyczne do uzupełnienia przez właściciela.'
+  });
+
+  var MS_DOBA = 24 * 60 * 60 * 1000;
+
+  function poczatekDnia(d) {
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  }
+  function dodajDni(d, n) {
+    var x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    x.setDate(x.getDate() + n);
+    return x;
+  }
+  function wielkanoc(rok) {
+    var a = rok % 19, b = Math.floor(rok / 100), c = rok % 100, d = Math.floor(b / 4), e = b % 4;
+    var f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
+    var i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+    var miesiac = Math.floor((h + l - 7 * m + 114) / 31);
+    var dzien = ((h + l - 7 * m + 114) % 31) + 1;
+    return new Date(rok, miesiac - 1, dzien);
+  }
+  // Lista dni wolnych roku (Date) — ta sama zawartość co dawne getPolishHolidays().
+  function swieta(rok) {
+    var lista = [];
+    KALENDARZ.stale.forEach(function (s) {
+      if (s.odRoku == null || rok >= s.odRoku) lista.push(new Date(rok, s.miesiac, s.dzien));
+    });
+    var w0 = wielkanoc(rok);
+    KALENDARZ.ruchome.forEach(function (s) {
+      lista.push(new Date(w0.getFullYear(), w0.getMonth(), w0.getDate() + s.dniOdWielkanocy));
+    });
+    return lista;
+  }
+  function czyWeekend(d) {
+    var dzien = d.getDay();
+    return dzien === 0 || dzien === 6;
+  }
+  function czySwieto(d) {
+    return swieta(d.getFullYear()).some(function (s) { return s.getDate() === d.getDate() && s.getMonth() === d.getMonth(); });
+  }
+  function czyRoboczy(d) {
+    return !czyWeekend(d) && !czySwieto(d);
+  }
+  // Najbliższy dzień roboczy w promieniu 7 dni; przy remisie wcześniejszy. Bez takiego dnia — ta sama data.
+  function najblizszyRoboczy(d) {
+    if (czyRoboczy(d)) return d;
+    for (var i = 1; i <= 7; i++) {
+      var wczesniej = dodajDni(d, -i);
+      if (czyRoboczy(wczesniej)) return wczesniej;
+      var pozniej = dodajDni(d, i);
+      if (czyRoboczy(pozniej)) return pozniej;
+    }
+    return d;
+  }
+
+  // Somatotropina codziennie i Increlex: dziś + dni, potem najbliższy dzień roboczy.
+  function kontrolaCodzienna(dzis, dni) {
+    return najblizszyRoboczy(dodajDni(dzis, dni));
+  }
+
+  // Ngenla raz w tygodniu: kontrola (doba kontroli) dni po ostatniej iniekcji, w dzień roboczy; pierwsza iniekcja w ciągu
+  // 0–6 dni od dziś. Zwraca { startDate, controlDate } — jak dawne findSomatrogonDates(days).
+  function datyNgenla(dzis, dni) {
+    var doba = NGENLA.dobaKontroli;
+    var today = poczatekDnia(dzis);
+    var iniekcje = Math.ceil(dni / 7);
+    function startDla(kontrola) {
+      return dodajDni(dodajDni(kontrola, -doba), -(iniekcje - 1) * 7);
+    }
+    var kontrola = najblizszyRoboczy(dodajDni(today, dni + doba));
+    var start = startDla(kontrola);
+    for (var proba = 0; proba < 14; proba++) {
+      var roznica = Math.round((start - today) / MS_DOBA);
+      if (roznica >= 0 && roznica <= 6) return { startDate: start, controlDate: kontrola };
+      kontrola = najblizszyRoboczy(dodajDni(kontrola, roznica < 0 ? 7 : -7));
+      start = startDla(kontrola);
+    }
+    for (var off = 0; off <= 6; off++) {
+      var probnyStart = dodajDni(today, off);
+      var kandydat = dodajDni(dodajDni(probnyStart, (iniekcje - 1) * 7), doba);
+      if (czyRoboczy(kandydat)) return { startDate: probnyStart, controlDate: kandydat };
+    }
+    // Ścieżka rezerwowa (pętla powyżej i ten return) przeniesiona 1:1; przy obecnym kalendarzu (najdłuższy ciąg dni
+    // wolnych ≤ 5 — test własności w tests/unit/gh-daty-kontroli.test.mjs) główna pętla kończy się wcześniej.
+    return { startDate: start, controlDate: kontrola };
+  }
+
+  // Ngenla, ręcznie ustalona data kontroli: pierwsza iniekcja w ciągu 7 dni od dziś tak, by ostatnia wypadła
+  // (doba kontroli) dni przed kontrolą — jak dawne findFirstInjectionStartForManual(ctrlDate).
+  function startNgenlaDlaUstalonejKontroli(dzis, kontrola) {
+    var today = poczatekDnia(dzis);
+    var roznica = Math.round((dodajDni(kontrola, -NGENLA.dobaKontroli) - today) / MS_DOBA);
+    return dodajDni(today, ((roznica % 7) + 7) % 7);
+  }
+
+  w.VildaGhDaty = Object.freeze({
+    wersja: 1,
+    KALENDARZ: KALENDARZ,
+    NGENLA: NGENLA,
+    poczatekDnia: poczatekDnia,
+    dodajDni: dodajDni,
+    wielkanoc: wielkanoc,
+    swieta: swieta,
+    czyWeekend: czyWeekend,
+    czySwieto: czySwieto,
+    czyRoboczy: czyRoboczy,
+    najblizszyRoboczy: najblizszyRoboczy,
+    kontrolaCodzienna: kontrolaCodzienna,
+    datyNgenla: datyNgenla,
+    startNgenlaDlaUstalonejKontroli: startNgenlaDlaUstalonejKontroli
   });
 })(typeof window !== 'undefined' ? window : globalThis);

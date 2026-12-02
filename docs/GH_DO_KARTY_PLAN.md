@@ -108,10 +108,10 @@ i nie jest objęta etapem 1.
 |---|---|---|---|
 | 0 | Warunki wstępne: scalenie #1120, makieta etapu 1, spis obliczeń bez czytelnego źródła, decyzje właściciela | brak | #1120 scalony 2026-11-30; makieta gotowa; spis obliczeń i lista testów gotowe poza repozytorium; decyzje otwarte |
 | 1 | „Dodaj leczenie” otwiera wybór rodzaju leczenia; rejestr modułów; sekcja GH w „Leczeniu” z dzisiejszym panelem i przejściem do DocPro | brak — bez zmiany zapisu i obliczeń | D1 = B, D9 potwierdzone, odstępstwa od makiety przyjęte (2026-12-01); scalony 2026-12-01 (#1139) — opis wykonania niżej |
-| 2 | Zestaw testów kalkulatora; czytelne źródło obu plików GH; wyjęcie obliczeń do czytelnych modułów (także `gh_therapy_segments.js`) | refaktoryzacja: wyniki bez zmian, wykazane testem różnicowym; bez takiego dowodu zmiana kliniczna (§3) | krok 1 scalony (#1144); D5, D6, D8, D10 i CI rozstrzygnięte 2026-12-01; krok 2: kalkulator scalony (#1147), monitor w szkicu PR; krok 3 po kroku 2 |
+| 2 | Zestaw testów kalkulatora; czytelne źródło obu plików GH; wyjęcie obliczeń do czytelnych modułów (także `gh_therapy_segments.js`) | refaktoryzacja: wyniki bez zmian, wykazane testem różnicowym; bez takiego dowodu zmiana kliniczna (§3) | krok 1 scalony (#1144); D5, D6, D8, D10 i CI rozstrzygnięte 2026-12-01; krok 2 scalony (#1147 kalkulator, #1151 monitor); krok 3 w toku — tabela programów (#1162), przeliczenia jednostek (#1163), dawki (#1165) i teksty (#1171) scalone, daty kontroli w PR |
 | 3 | Kalkulator dawki i wydania leku w sekcji GH; wynik zapisany w otwartej wizycie | funkcjonalna: ten sam kod obliczeń, nowe miejsce i zapis w wizycie; makieta | po etapie 2 (D7: najpierw wyjęcie obliczeń); D2, D4, D10 rozstrzygnięte 2026-12-01 |
 | 4a | Wpis w Karcie: pierwsze Włączenie i punkt z pomiaru bieżącej wizyty | funkcjonalna: te same reguły `VildaGhPunkty`; makieta | po etapie 1; D11 = tak, z makietą do akceptacji (2026-12-01) |
-| 4b | Edycja, usuwanie i punkt wsteczny w Karcie | funkcjonalna | po 4a |
+| 4b | Pozostałe działania na punktach z DocPro w Karcie (edycja, usuwanie i punkt wsteczny przeniesione do 4a 2026-12-01) | funkcjonalna | po 4a |
 | 4c | Czytelna tabela punktów i wskaźniki | refaktoryzacja z testem różnicowym (§3) | po etapie 2 |
 | 5 | Odnośniki z Karty przestają prowadzić do DocPro; GH w DocPro najpierw tylko do odczytu, potem wyłączone. Z przekazania wizyty Karta → DocPro (#1120) znika tylko część GH | brak | po etapie 4 |
 | 6 | Ten sam wzorzec dla leczenia otyłości, potem bisfosfonianów | osobna ocena | po etapie 5 |
@@ -246,6 +246,34 @@ właściciela D5 a–c, D7; po scaleniu #1142, który plików GH nie zmienił):
   równoważny artefaktowi; złota siatka punktów i testy e2e GH bez zmiany wzorca. Opis:
   `docs/ZRODLA_ARTEFAKTOW.md`, sekcja „`gh_therapy_monitor.js` — czytelne źródło zamiast artefaktu”.
 
+Wykonanie kroku 3 (2026-12-01, gałąź `agent/gh-programy-dane`; polecenie właściciela „zaczynaj krok 3 etapu 2”):
+obszary po kolei, każdy w osobnym PR, z siatką kalkulatora bez zmiany wzorca jako dowodem.
+
+- **Tabela programów (pierwszy obszar):** `PROGRAMS`, `DEFAULT_DRUG_BY_PROGRAM` i `PROGRAM_ORDER` kalkulatora
+  przeniesione 1:1 do istniejącego pliku `vilda_gh_programy_dane.js` (wersja 2) — bez nowego pliku, więc bez nowego
+  wpisu w pamięci offline (budżet PWA, D10). Kalkulator buduje z danych tę samą tabelę; `docpro.html` ładuje plik
+  przed kalkulatorem, strona testowa siatki też. Pole `zrodloKliniczne` czeka na właściciela (D8). Opis i przypadek:
+  `docs/clinical/ALGORITHMS.md`, „Tabela programów kalkulatora GH/IGF-1 jako dane”.
+  Scalony 2026-12-02 (#1162).
+- **Przeliczenia jednostek (drugi obszar, gałąź `agent/gh-preparaty-dane`):** `DRUG_UNITS` kalkulatora zastąpione danymi
+  z `vilda_gh_opakowania_dane.js` (wersja 2, pole `substancja`); przelicznik 1 mg = 3 j.m. jako `jmNaMg` programu
+  w `vilda_gh_programy_dane.js` (wersja 3). Do właściciela: źródło przelicznika i czy dotyczy somatrogonu.
+  Scalony 2026-12-02 (#1163).
+- **Dawki (trzeci obszar, gałąź `agent/gh-dawki-dane`):** dawka zalecana Ngenla (0,66 mg/kg/tydz.) jako pole danych
+  Ngenla w `vilda_gh_dawka_dane.js` (wersja 3, źródło do uzupełnienia przez właściciela); dawka początkowa IGF-1
+  (0,08 mg/kg/d) liczona z danych Increlex (0,04 × 2, ChPL). Ostrzeżenia zakresu korzystały już z tabeli programów.
+  Scalony 2026-12-02 (#1165).
+- **Teksty (czwarty obszar, gałąź `agent/gh-zalecenia`; wariant A — decyzja właściciela 2026-12-02):** zdania zaleceń
+  i notatek składa `VildaGhZalecenia`, osobna sekcja w `vilda_gh_dawka_dane.js` (bez nowego wpisu w pamięci offline);
+  przy etapie 3 przechodzi z kalkulatorem do paczki interfejsu wizyt.
+  Scalony 2026-12-02 (#1171).
+- **Daty kontroli (piąty obszar, gałąź `agent/gh-daty-kontroli`; decyzje właściciela 2026-12-02: sekcja w pliku danych
+  dawki, źródło doby kontroli Ngenla do uzupełnienia, kalendarz Terminarza osobno):** `VildaGhDaty` — dni wolne jako
+  dane ze źródłem prawnym, reguły jako czyste funkcje z „dziś” jako argumentem; ręcznie ustalona data kontroli bez zmian
+  (rozbudowa przy Terminarzu).
+- **Dalej:** notatka wizyty kontrolnej do Terminarza, dawki odniesienia z `gh_therapy_segments.js` (osobno, D12);
+  później: jeden kalendarz dni wolnych dla karty i Terminarza.
+
 ### Etap 3 — kalkulator w Karcie
 
 Analiza wstępna sprawdziła w przeglądarce, że zminifikowana część obecnego pliku kalkulatora działa osadzona
@@ -295,7 +323,21 @@ z pomiarów:
 - **4a — wpis:** rozbudowa istniejącego czytelnego wpisu (`vilda_gh_punkt_z_wiersza.js`, „Dodaj punkt GH”) o wejście
   z sekcji GH, pierwsze Włączenie i punkt z pomiaru bieżącej wizyty, wszystko przez `VildaGhPunkty`. Pierwsze Włączenie
   poza DocPro zmienia decyzję właściciela z 2026-10-07 — D11.
-- **4b — edycja, usuwanie, punkt wsteczny** w Karcie.
+- **Makieta 4a zaakceptowana 2026-12-01** (wariant B — okno w dwóch krokach; płótno „Makieta GH 4a — warianty
+  i widok w Karcie”, rząd R). Decyzje właściciela:
+  1. punkt zapisuje się od razu (nie przy „Zapisz wizytę”), bez „Cofnij”;
+  2. przyciski przy liście punktów; krótka lista (3 ostatnie i „pokaż wszystkie”) wchodzi do Karty już w 4a;
+  3. Kontynuacja domyślnie zaznaczona; w polu dawki ostatnia podawana; przy Włączeniu pole puste;
+  4. wynik IGF-1 domyślnie zwinięty;
+  5. stopka „Dawkę oblicza się w DocPro.” tylko do etapu 3, link do DocPro do etapu 5;
+  6. dwa sposoby dodania: „z tej wizyty” (pomiar z otwartej wizyty) i „punkt wsteczny” (pomiar wpisany ręcznie,
+     bez tworzenia wizyty, z „Zapisz i dodaj kolejny” i „Wybierz z historii pomiarów”);
+  7. edycja każdego punktu (wszystkie pola, także wiek, wzrost i masa — punkt nie jest powiązany z wizytą)
+     i usuwanie z potwierdzeniem — w 4a;
+  8. wyjątek od D4: punkt wsteczny, edycja i usuwanie działają także w trybie „Tylko odczyt”; otwartej wizyty
+     wymaga tylko punkt „z tej wizyty”.
+  Reguły kursu (`VildaGhPunkty`) sprawdzają także edycję i usuwanie; odmowa — jeden komunikat w oknie.
+- **4b — pozostałe działania na punktach** z DocPro w Karcie (edycja, usuwanie i punkt wsteczny są w 4a).
 - **4c — tabela i wskaźniki** jako czytelny moduł na podstawie odtworzonego źródła (etap 2).
 - **Warstwy:** Karta w oknie ma `z-index` 999999. Okna komunikatów nowego modułu muszą być nad nią; dzisiejsze okna
   monitora mają 10000 i w Karcie w oknie byłyby niewidoczne. (Okna samego kalkulatora są wyżej i działają.) Którą drogą
@@ -474,6 +516,7 @@ Zmienił 90 plików (+2306 / −392; poza testami i HTML 23 pliki, +1097 / −14
 - **D4** — tryb „Tylko odczyt”: czy wolno w nim policzyć dawkę jako podgląd bez zapisu i czy wolno zaplanować wizytę
   kontrolną w Terminarzu. Punkty leczenia — tylko w rozpoczętej lub edytowanej wizycie.
   **Rozstrzygnięte 2026-12-01:** podgląd dawki bez zapisu — tak; wizyta kontrolna w Terminarzu i punkty leczenia — tylko w rozpoczętej lub edytowanej wizycie.
+  **Zmiana 2026-12-01 (makieta 4a):** punkt wsteczny, edycja i usuwanie punktu — także w trybie „Tylko odczyt”; otwartej wizyty wymaga tylko punkt „z tej wizyty”.
 - **D5** — czytelne źródło: (a) czy opisany dowód równoważności wystarcza jako „jednoznaczny sposób odtworzenia
   artefaktu” (`AGENTS.md` §2), mimo że bieżącego pliku nie da się odbudować bajt w bajt; (b) czy esbuild może być
   narzędziem deweloperskim wyłącznie do tego sprawdzania; (c) artefakt ze źródłem obok (każdą późniejszą zmianę

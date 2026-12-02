@@ -229,7 +229,9 @@
   }
   function dane() {
     var D = w.VildaGhProgramyDane;
-    return D && D.wersja === 1 ? D : null;
+    // Wersje 2 i 3 (P-GH-DO-KARTY etap 2 krok 3) tylko dopisują pola kalkulatora; kod, etykieta i preparaty
+    // programu — których używa panel — są te same co w wersji 1. Kolejne wersje danych też tylko dopisują pola.
+    return D && typeof D.wersja === 'number' && D.wersja >= 1 ? D : null;
   }
   function gotowe() {
     var A = api();
