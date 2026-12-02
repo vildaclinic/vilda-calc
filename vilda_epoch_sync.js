@@ -1,0 +1,380 @@
+/* Full-state sync. The authenticated live head and the device's durable high-water
+   mark both fence reads. No legacy transport is selected inside an epoch operation. */
+(function (root) {
+  'use strict';
+  const hex64 = /^[0-9a-f]{64}$/;
+  let runtime;
+  // A durable checkpoint protects the profile. A newly opened vault (including
+  // a cloud-only tab with its own empty store) must first hydrate its own data.
+  const hydrated = new WeakMap();
+  function sameLocalSession(vault,head) {
+    const local = hydrated.get(vault);
+    if (!local || !same(local.head,head)) return false;
+    try { local.check(); return true; } catch { return false; }
+  }
+  function error(code, message, status) {
+    return Object.assign(new Error(message), {code, httpStatus: status});
+  }
+  function protocol(ok) {
+    if (!ok) throw error('SYNC_EPOCH_INVALID', 'Nieprawidłowa odpowiedź serwera synchronizacji.');
+  }
+  function repair() { return error('REPAIR_REQUIRED', 'To urządzenie wymaga aktualnego kodu odzyskiwania lub ponownego sparowania.'); }
+  function conflict() { return error('SYNC_EPOCH_CONFLICT', 'Stan synchronizacji uległ zmianie.'); }
+  function hex(bytes) { return Array.from(new Uint8Array(bytes), x => x.toString(16).padStart(2, '0')).join(''); }
+  function randomId() { return hex(root.crypto.getRandomValues(new Uint8Array(32))); }
+  async function digest(bytes) { return hex(await root.crypto.subtle.digest('SHA-256', bytes)); }
+  function positive(n) { return Number.isSafeInteger(n) && n > 0; }
+  function aad(slotId, epoch, sequence) {
+    protocol(hex64.test(slotId) && positive(epoch) && positive(sequence));
+    return new TextEncoder().encode(JSON.stringify(['vilda-full-state', 4, slotId, epoch, sequence]));
+  }
+  async function seal(slotId, epoch, sequence, key, payload) {
+    const plain = new TextEncoder().encode(JSON.stringify(payload));
+    const iv = root.crypto.getRandomValues(new Uint8Array(12));
+    const packed = await runtime.pack(plain);
+    const encrypted = await root.crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:aad(slotId,epoch,sequence)},key,packed);
+    const bytes = new Uint8Array(12 + encrypted.byteLength);
+    if (bytes.length > root.VildaNetworkBody.limits.blob) throw error('SYNC_PAYLOAD_TOO_LARGE', 'Dane przekraczają limit pełnej synchronizacji.');
+    bytes.set(iv); bytes.set(new Uint8Array(encrypted),12);
+    return {bytes,digest:await digest(bytes)};
+  }
+  async function open(head, key, bytes) {
+    protocol(bytes.length >= 28 && await digest(bytes) === head.digest);
+    const plain = await root.crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.subarray(0,12),
+      additionalData:aad(head.slotId,head.epoch,head.sequence)},key,bytes.subarray(12));
+    return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await runtime.unpack(plain)));
+  }
+  function checkpoint(state, slotId) {
+    protocol(state && state.protocol === 4 && state.slotId === slotId);
+    protocol((state.epoch === 0 && state.sequence === 0 && state.digest === null) ||
+      (positive(state.epoch) && positive(state.sequence) && hex64.test(state.digest)));
+    return state;
+  }
+  function same(a,b) { return !!(a && b && a.epoch === b.epoch && a.sequence === b.sequence && a.digest === b.digest); }
+  function verifyFloor(head, floor) {
+    if (floor && (head.epoch < floor.epoch || head.sequence < floor.sequence ||
+        (head.sequence === floor.sequence && !same(head,floor)))) {
+      throw error('SYNC_EPOCH_ROLLBACK', 'Serwer zwrócił starszą lub niespójną wersję danych.');
+    }
+  }
+  function path(slotId, action, query, version = 4) {
+    protocol(hex64.test(slotId));
+    const search = new URLSearchParams(query).toString();
+    return runtime.base() + '/v' + version + '/slots/' + slotId + '/' + action + (search ? '?' + search : '');
+  }
+  async function request(url, credential, check, options = {}) {
+    protocol(options.legacy ? /^[A-Za-z0-9_-]{43}$/.test(credential) : hex64.test(credential)); check();
+    const network = root.VildaNetworkBody, binary = options.format === 'bytes';
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), binary || options.body ? 180000 : 30000);
+    try {
+      const response = await (root.fetch || fetch)(url, {method:options.method || 'GET',body:options.body,
+        cache:'no-store',credentials:'omit',redirect:'error',signal:controller.signal,
+        headers:Object.assign({Authorization:'Bearer ' + credential}, options.headers)});
+      check();
+      if (!response.ok) {
+        if (response.status === 404 || response.status === 410) {
+          const problem = await network.json(response,network.limits.control); check();
+          throw Object.assign(error('SYNC_EPOCH_HTTP','Nie znaleziono danych synchronizacji.',response.status),{remoteCode:problem?.error?.code});
+        }
+        if (response.status === 401 || response.status === 403 || response.status === 426) throw repair();
+        if (response.status === 409 || response.status === 412) throw conflict();
+        throw error(response.status === 429 ? 'RATE_LIMITED' : 'SYNC_EPOCH_HTTP',
+          'Nie udało się uzyskać potwierdzenia synchronizacji (' + response.status + ').', response.status);
+      }
+      const result = binary ? await network.bytes(response,network.limits.blob) :
+        await network.json(response, options.limit || network.limits.control);
+      check();
+      return options.withHeaders ? {result,headers:response.headers} : result;
+    } catch (failure) {
+      check();
+      if (failure.name === 'AbortError') throw error('TIMEOUT', 'Upłynął czas oczekiwania na synchronizację.');
+      throw failure;
+    } finally { clearTimeout(timer); }
+  }
+  async function readState(slotId, credential, check, options = {}) {
+    try { return checkpoint(await request(path(slotId,'state'),credential,check),slotId); }
+    catch (failure) {
+      check();
+      if (!options.quiet && (failure.code === 'REPAIR_REQUIRED' || failure.httpStatus === 410)) {
+        const tag = await digest(new TextEncoder().encode(credential)); check();
+        await runtime.relink?.(tag,check);
+      }
+      throw failure;
+    }
+  }
+  function exclusive(slotId, check, job) {
+    check();
+    const locks = root.navigator && root.navigator.locks;
+    if (!locks || typeof locks.request !== 'function') throw error('SYNC_EPOCH_LOCK_UNAVAILABLE','Ta przeglądarka nie obsługuje blokady bezpiecznej synchronizacji.');
+    return locks.request('vilda-epoch-sync:' + slotId,{mode:'exclusive'},() => { check(); return job(); });
+  }
+  async function pull(vault, ctx, check) {
+    const head = await readState(ctx.slotId,ctx.deviceCapability,check);
+    if (head.epoch !== ctx.epoch) throw repair();
+    const saved = await ctx.readCheckpoint(); check();
+    verifyFloor(head,saved.floor);
+    // Persist the authenticated head before any slow fetch, decrypt or local write.
+    await ctx.pinCheckpoint(head); check();
+    if (same(head,saved.applied) && sameLocalSession(vault,head)) return {head,result:{action:'up-to-date',etag:head.digest}};
+    const query = {epoch:head.epoch,sequence:head.sequence,digest:head.digest};
+    const bytes = await request(path(head.slotId,'blob',query),ctx.deviceCapability,check,{format:'bytes'});
+    const payload = await open(head,ctx.syncEncKey,bytes); check();
+    const fresh = await readState(ctx.slotId,ctx.deviceCapability,check);
+    if (!same(fresh,head)) { verifyFloor(fresh,head); throw conflict(); }
+    const beforeApply = await ctx.readCheckpoint(); check(); verifyFloor(head,beforeApply.floor);
+    const mergeResult = await vault.mergeSyncPayload(payload,{onProgress:runtime.progress}); check();
+    await ctx.markApplied(head); check();
+    hydrated.set(vault,{head,check});
+    runtime.merged(mergeResult);
+    return {head,result:{action:'merged',etag:head.digest,mergeResult,staleDevice:mergeResult && mergeResult.staleDevice || null}};
+  }
+  async function push(vault, ctx, check, head) {
+    const payload = await vault.exportSyncPayload(); check();
+    const sequence = head.sequence + 1;
+    const draft = await seal(ctx.slotId,ctx.epoch,sequence,ctx.syncEncKey,payload); check();
+    const query = {epoch:ctx.epoch,sequence,previous:head.digest,op:randomId(),digest:draft.digest};
+    const ack = checkpoint(await request(path(ctx.slotId,'commit',query),ctx.deviceCapability,check,
+      {method:'POST',headers:{'Content-Type':'application/octet-stream'},body:draft.bytes}),ctx.slotId);
+    protocol(same(ack,{epoch:ctx.epoch,sequence,digest:draft.digest}));
+    await ctx.pinCheckpoint(ack); check(); await ctx.markApplied(ack); check();
+    hydrated.set(vault,{head:ack,check});
+    return {action:'uploaded',bytes:draft.bytes.length,etag:ack.digest};
+  }
+  async function cycle(vault, ctx, operation, check) {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const pulled = await pull(vault,ctx,check);
+        if (operation === 'pull') return pulled.result;
+        const pushed = await push(vault,ctx,check,pulled.head);
+        return operation === 'full' ? {pull:pulled.result,push:pushed} : pushed;
+      } catch (failure) {
+        check();
+        if (failure.code !== 'SYNC_EPOCH_CONFLICT' || attempt >= 2) throw failure;
+      }
+    }
+  }
+  async function run(vault, operation, session) {
+    const ctx = await vault.getEpochSyncContext({forTransport:true}); session();
+    if (!ctx) throw repair();
+    const check = () => { session(); ctx.assertCurrent(); };
+    return exclusive(ctx.slotId,check,async () => {
+      if (ctx.retirement) await retire(vault,ctx,check);
+      return cycle(vault,ctx,operation,check);
+    });
+  }
+  // Only the explicit cutover reads v1 data once the pending marker has been set.
+  // Read every committed entry beyond the full snapshot, including local edits merged
+  // by other clients. Missing or unreadable rows never authorize retirement.
+  async function sourceState(material, check) {
+    let state;
+    try {
+      state = checkpoint(await request(path(material.slotId,'state'),material.authToken,check,{legacy:true}),material.slotId);
+    } catch (failure) {
+      if (failure.remoteCode !== 'slot_not_found') {
+        if (failure.code === 'REPAIR_REQUIRED' || failure.httpStatus === 410) {
+          check(); await runtime.relink?.('legacy',check);
+          if (failure.remoteCode === 'slot_retired') {
+            if (typeof root.VildaVault?.requireSyncEpoch === 'function') { await root.VildaVault.requireSyncEpoch(); check(); }
+            throw repair();
+          }
+        }
+        throw failure;
+      }
+      state = {epoch:0,legacyEtag:'none',legacyHead:0,legacyBlobSequence:0};
+    }
+    protocol(state.epoch === 0 && (state.legacyEtag === 'none' || /^[0-9a-f]{32}$/.test(state.legacyEtag)) &&
+      Number.isSafeInteger(state.legacyHead) && Number.isSafeInteger(state.legacyBlobSequence) &&
+      state.legacyBlobSequence >= 0 && state.legacyHead >= state.legacyBlobSequence);
+    if (state.legacyOldestSequence !== undefined) protocol(positive(state.legacyOldestSequence) && state.legacyOldestSequence <= state.legacyHead + 1);
+    return state;
+  }
+  async function sourcePayload(material,state,check) {
+    const {result:bytes,headers} = await request(path(material.slotId,'blob',{},1),material.authToken,check,
+      {legacy:true,format:'bytes',withHeaders:true});
+    if ((headers.get('ETag') || '').replace(/^"|"$/g,'') !== state.legacyEtag) throw conflict();
+    const plain = await runtime.legacyDecrypt(bytes,material.syncEncKey);
+    const payload = JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await runtime.unpack(plain))); check();
+    protocol(Array.isArray(payload?.patients));
+    return {payload,headers};
+  }
+  function reviewTuple(material,state) {
+    const local = runtime.localSource(material.slotId);
+    return {sourceSlotId:material.slotId,sourceEtag:state.legacyEtag,sourceHead:state.legacyHead,
+      localEtag:local.localEtag || 'none',localHead:local.localHead,
+      requiresReview:(local.localEtag || 'none') !== state.legacyEtag || local.localHead !== state.legacyHead,
+      deltaCount:state.legacyHead-state.legacyBlobSequence,
+      retainedDeltaCount:state.legacyHead-Math.min(state.legacyOldestSequence ? state.legacyOldestSequence-1 : state.legacyBlobSequence,state.legacyBlobSequence)};
+  }
+  async function review(vault,check) {
+    const material = await vault.getSyncMaterial(); check();
+    const state = await sourceState(material,check), tuple = reviewTuple(material,state);
+    if (state.legacyEtag !== 'none') {
+      const {payload,headers} = await sourcePayload(material,state,check);
+      tuple.patientCount = payload.patients.length;
+      if (payload.patients.every(p => Array.isArray(p?.snapshots))) {
+        tuple.visitCount = payload.patients.reduce((sum,p) => sum + p.snapshots.length,0);
+      }
+      const updated = headers.get('Last-Modified') || headers.get('X-Slot-Updated-At');
+      if (updated && Number.isFinite(Date.parse(updated))) tuple.updatedAt = new Date(updated).toISOString();
+    }
+    return tuple;
+  }
+  function matchingSource(a,b) { return !!(a && b && a.sourceSlotId === b.sourceSlotId && a.sourceEtag === b.sourceEtag && a.sourceHead === b.sourceHead); }
+  function reviewNeeded(tuple) {
+    return Object.assign(error('SYNC_EPOCH_SOURCE_REVIEW','Stan dotychczasowej synchronizacji wymaga przeglądu w Ustawieniach.'),{review:tuple});
+  }
+  async function confirmSource(vault,material,check,approved,requireReview) {
+    const {slotId,authToken} = material;
+    const state = await sourceState(material,check), tuple = reviewTuple(material,state);
+    if (!requireReview && !tuple.requiresReview) return tuple;
+    if (!matchingSource(approved,tuple)) throw reviewNeeded(tuple);
+    if (state.legacyEtag !== 'none') {
+      const {payload} = await sourcePayload(material,state,check);
+      await vault.mergeSyncPayload(payload,{onProgress:runtime.progress}); check();
+    }
+    let cursor = Math.min(state.legacyOldestSequence ? state.legacyOldestSequence-1 : state.legacyBlobSequence,state.legacyBlobSequence);
+    while (cursor < state.legacyHead) {
+      const page = await request(path(slotId,'changes',{since:cursor,limit:200},1),authToken,check,
+        {legacy:true,limit:root.VildaNetworkBody.limits.page});
+      protocol(Array.isArray(page.deltas) && page.deltas.length > 0 && page.deltas.length <= 200 &&
+        Number.isSafeInteger(page.headSeq) && page.headSeq >= state.legacyHead);
+      for (const entry of page.deltas) {
+        if (cursor === state.legacyHead) break;
+        protocol(entry && entry.seq === cursor + 1);
+        if (entry.gap === true && entry.seq <= state.legacyBlobSequence) { cursor = entry.seq; continue; }
+        protocol(entry.payload && !entry.gap);
+        const applied = await runtime.applySourceEvent(vault,entry.payload); check();
+        if (!applied || applied.status !== 'applied') {
+          throw error('SYNC_EPOCH_SOURCE_INCOMPLETE','Nie udało się scalić wszystkich zmian z dotychczasowego dziennika.');
+        }
+        cursor = entry.seq;
+      }
+    }
+    return tuple;
+  }
+  async function retire(vault,ctx,check,approved) {
+    const source = await vault.getSyncMaterial(); check();
+    protocol(source.slotId === ctx.retirement.sourceSlotId && source.slotId !== ctx.slotId);
+    let cursor = ctx.retirement;
+    for (let attempt = 0; ; attempt++) {
+      // Verify that the independent line is reachable using the new device's proof.
+      await pull(vault,ctx,check);
+      const continueSource = await runtime.guardSource(source.slotId,source.authToken); check();
+      try {
+        continueSource();
+        const result = await request(path(source.slotId,'retire',{etag:cursor.sourceEtag,head:cursor.sourceHead}),
+          source.authToken,check,{legacy:true,method:'POST'});
+        protocol(result.retired === true);
+      } catch (failure) {
+        if (failure.remoteCode === 'slot_not_found' && cursor.sourceEtag === 'none' && cursor.sourceHead === 0 && attempt < 2) {
+          protocol(hex64.test(source.authTokenHash));
+          const identity = await request(path(source.slotId,'register-identity',{},1),source.authToken,check,
+            {legacy:true,method:'POST',headers:{'X-Auth-Token-Hash':source.authTokenHash}});
+          protocol(identity.ok === true && identity.slotId === source.slotId);
+          continue;
+        }
+        if (failure.code !== 'SYNC_EPOCH_CONFLICT' || attempt >= 2) throw failure;
+        cursor = await confirmSource(vault,source,check,approved,true);
+        await cycle(vault,ctx,'push',check);
+        await ctx.setRetirementSource(cursor); check(); continue;
+      }
+      await ctx.finishRetirement(); check(); return;
+    }
+  }
+  async function erase(vault,session) {
+    const status = await vault.getSyncEpochStatus(); session();
+    if (status.erased) return {action:'deleted'};
+    if (status.started || status.retirementPending) throw error('SYNC_EPOCH_PENDING','Najpierw dokończ rozpoczęte przełączenie synchronizacji.');
+    const ctx = await vault.getEpochSyncContext({forTransport:true}); session();
+    if (!ctx) throw repair();
+    const check = () => { session(); ctx.assertCurrent(); };
+    return exclusive(ctx.slotId,check,async () => {
+      try {
+        const head = await readState(ctx.slotId,ctx.deviceCapability,check,{quiet:true});
+        if (head.epoch !== ctx.epoch) throw repair();
+        const saved = await ctx.readCheckpoint(); check(); verifyFloor(head,saved.floor);
+        await ctx.pinCheckpoint(head); check();
+        const query = {epoch:head.epoch,sequence:head.sequence,digest:head.digest};
+        const removed = await request(path(ctx.slotId,'erase',query),ctx.deviceCapability,check,{method:'POST'});
+        protocol(removed.erased === true);
+      } catch (failure) { if (failure.httpStatus !== 410 || failure.remoteCode !== 'slot_erased') { if (failure.code === 'REPAIR_REQUIRED') { check(); await runtime.relink?.(ctx.deviceId,check); } throw failure; } }
+      await ctx.markErased(); session(); return {action:'deleted'};
+    });
+  }
+  async function activate(vault,password,code,session,options = {}) {
+    const legacy = await vault.getSyncMaterial(); session();
+    const status = await vault.getSyncEpochStatus(); session();
+    if (status.retirementPending && !status.pending) {
+      const ctx = await vault.getEpochSyncContext({forTransport:true}); session();
+      const check = () => { session(); ctx.assertCurrent(); };
+      await exclusive(ctx.slotId,check,() => retire(vault,ctx,check,options.reviewedSource)); return {action:'activated'};
+    }
+    let previous;
+    if (status.active && !status.started) {
+      const ctx = await vault.getEpochSyncContext({forTransport:true}); session();
+      const check = () => { session(); ctx.assertCurrent(); };
+      previous = await exclusive(ctx.slotId,check,async () => (await pull(vault,ctx,check)).head);
+    }
+    if (!status.active && !status.erased) {
+      await runtime.guardSource(legacy.slotId,legacy.authToken); session();
+      if (!status.started) {
+        const observed = reviewTuple(legacy,await sourceState(legacy,session));
+        if (observed.requiresReview && !matchingSource(options.reviewedSource,observed)) throw reviewNeeded(observed);
+      }
+    }
+    const draft = await vault.beginSyncEpochTransition(password,code); session();
+    const check = () => { session(); draft.assertCurrent(); };
+    return exclusive(draft.slotId,check,async () => {
+      const rotate = draft.previousEpoch > 0;
+      let staged = await draft.readSubmission(); check();
+      let old, ack;
+      if (staged) {
+        // Lost response: accept only the new credential and the exact durable candidate.
+        try { ack = await readState(draft.slotId,draft.deviceCapability,check,{quiet:true}); }
+        catch (failure) { if (failure.code !== 'REPAIR_REQUIRED' && failure.httpStatus !== 404) throw failure; }
+        if (ack) protocol(same(ack,{epoch:draft.epoch,sequence:staged.sequence,digest:staged.digest}));
+      }
+      if (!ack && rotate) {
+        old = await readState(draft.slotId,draft.previousDeviceCapability,check);
+        if (old.epoch !== draft.previousEpoch) throw repair();
+        if (staged ? old.digest !== staged.previous || old.sequence + 1 !== staged.sequence : !same(old,previous)) {
+          await draft.retryRotation(); check(); throw conflict();
+        }
+      }
+      if (!ack) {
+        if (!staged) {
+          const source = rotate || draft.sourceRetired ? {} : await confirmSource(vault,legacy,check,options.reviewedSource,false);
+          const sequence = rotate ? old.sequence + 1 : 1;
+          const payload = await vault.exportSyncPayload(); check();
+          const sealed = await seal(draft.slotId,draft.epoch,sequence,draft.syncEncKey,payload); check();
+          staged = await draft.stageSubmission({...source,...sealed,sequence,previous:rotate ? old.digest : null,keepRecoveryPasskeys:options.keepRecoveryPasskeys === true}); check();
+        }
+        const query = {epoch:draft.epoch,sequence:staged.sequence,digest:staged.digest,op:draft.operationId,deviceHash:draft.deviceHash};
+        if (rotate) {
+          protocol(Array.isArray(old.recoveryRecipients));
+          if (staged.keepRecoveryPasskeys === true) {
+            const recipients = await draft.prepareRecipients(old.recoveryRecipients); check();
+            const prepared = await request(path(draft.slotId,'prepare-recovery'),draft.previousDeviceCapability,check,{method:'POST',
+              headers:{'Content-Type':'application/json'},body:JSON.stringify({epoch:draft.epoch,op:draft.operationId,keepRecoveryPasskeys:true,recipients})});
+            protocol(same(checkpoint(prepared,draft.slotId),old));
+            query.keepRecoveryPasskeys = '1';
+          }
+          query.previous = staged.previous;
+        }
+        const endpoint = rotate ? 'rotate' : 'create', credential = rotate ? draft.previousDeviceCapability : draft.creationSeed;
+        const post = await request(path(draft.slotId,endpoint,query),credential,check,{method:'POST',body:staged.bytes,
+          headers:{'Content-Type':'application/octet-stream','X-Recovery-Hash':draft.recoveryHash,'X-Recovery-Capsule':draft.recoveryCapsule}});
+        protocol(same(checkpoint(post,draft.slotId),{epoch:draft.epoch,sequence:staged.sequence,digest:staged.digest}));
+        ack = await readState(draft.slotId,draft.deviceCapability,check);
+        protocol(same(ack,post));
+      }
+      await draft.commit(ack); session();
+      const current = await vault.getEpochSyncContext({forTransport:true}); session();
+      const currentCheck = () => { session(); current.assertCurrent(); };
+      if (current.retirement) await retire(vault,current,currentCheck,options.reviewedSource);
+      return {action:rotate ? 'rotated' : 'activated',epoch:ack.epoch,sequence:ack.sequence};
+    });
+  }
+  root.VildaEpochSync = Object.freeze({configure(helpers) { runtime = helpers; },seal,readState,run,erase,activate,review});
+})(typeof window !== 'undefined' ? window : globalThis);

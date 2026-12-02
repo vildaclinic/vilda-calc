@@ -8,6 +8,11 @@ function PatientClinicalRouteFailure(operation) {
   if (!vault) return null;
   var code = "PATIENT_AUTHORITY_UNAVAILABLE";
   try {
+    if (typeof vault.epochSyncRequired === "function" && vault.epochSyncRequired()) {
+      var epochError = new Error("To konto wymaga synchronizacji v4.");
+      epochError.code = "SYNC_EPOCH_REQUIRED";
+      return epochError;
+    }
     var select = vault.selectPatientClinicalRoute;
     if (select === undefined) return null;
     var selection = typeof select === "function" ? select.call(vault, operation) : null;
@@ -30,6 +35,12 @@ function PatientClinicalStopBlocked(operation) {
     finally { PatientClinicalDisconnecting = false; }
   }
   return true;
+}
+if (t.addEventListener) {
+  t.addEventListener("vilda:sync-epoch-required", function () { PatientClinicalStopBlocked("realtime-close"); });
+  t.addEventListener("storage", function (event) {
+    if (typeof event.key === "string" && event.key.startsWith("vilda-sync-v4:")) PatientClinicalStopBlocked("realtime-close");
+  });
 }
 /* P-SYNC-ODPYTYWANIE-WS (E2-PR1b; plan docs/SYNC_PRZYROSTOWA_PLAN.md 3.3 pkt 1; budzet zadan na slot):
    (a) Zywotnosc gniazda: kazdy pong workera (odpowiedz na ping bicia serca co 25 s albo przy fokusie) zapisuje chwile

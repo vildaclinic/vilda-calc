@@ -1,0 +1,232 @@
+import {webcrypto} from 'node:crypto';
+import {describe,expect,it,vi} from 'vitest';
+import {loadBrowserScript} from '../support/load-browser-script.mjs';
+
+const slot = 'a'.repeat(64), sourceSlot = 'b'.repeat(64), bearer = 'd'.repeat(64);
+const hex = data => Buffer.from(data).toString('hex');
+const key = () => webcrypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+const locks = {request:(_name,_options,fn) => Promise.resolve().then(fn)};
+const checkpoint = (epoch,sequence,digest) => ({protocol:4,slotId:slot,epoch,sequence,digest});
+const noCheck = () => {};
+async function setup() {
+  const syncEncKey = await key();
+  const window = {crypto:webcrypto,navigator:{locks},VILDA_SYNC_WORKER_URL:'https://fiction.invalid'};
+  const vault = {isUnlocked:() => true,getCurrentUser:() => ({userId:'local-only'}),
+    epochSyncRequired:() => true,exportSyncPayload:vi.fn(async () => ({patients:local})),
+    mergeSyncPayload:vi.fn(async payload => { local = [...new Set([...local,...payload.patients])]; return {}; })};
+  let saved = {floor:null,applied:null}, local = ['local'], head, bytes;
+  const ctx = {slotId:slot,epoch:1,deviceCapability:bearer,syncEncKey,assertCurrent:noCheck,
+    readCheckpoint:async () => ({...saved}),
+    pinCheckpoint:async next => { saved.floor = next; },
+    markApplied:async next => { saved.applied = next; }};
+  vault.getEpochSyncContext = async () => ctx;
+  window.VildaVault = vault;
+  loadBrowserScript('vilda_sync.js',window);
+  const api = window.VildaEpochSync;
+  async function publish(sequence,patients,epoch=1) {
+    const sealed = await api.seal(slot,epoch,sequence,syncEncKey,{patients});
+    bytes = sealed.bytes; head = checkpoint(epoch,sequence,sealed.digest);
+    return head;
+  }
+  window.fetch = vi.fn(async (url,options) => {
+    const endpoint = new URL(url), query = endpoint.searchParams;
+    expect(options.headers.Authorization).toBe('Bearer ' + bearer);
+    expect(options.cache).toBe('no-store');
+    if (endpoint.pathname.endsWith('/state')) return Response.json({...head,recoveryRecipients:[]});
+    if (endpoint.pathname.endsWith('/blob')) {
+      expect(query.get('digest')).toBe(head.digest);
+      return new Response(bytes);
+    }
+    expect(endpoint.pathname.endsWith('/commit')).toBe(true);
+    expect(query.get('previous')).toBe(head.digest);
+    const sequence = Number(query.get('sequence')), digest = query.get('digest');
+    expect(sequence).toBe(head.sequence + 1);
+    expect(hex(await webcrypto.subtle.digest('SHA-256',options.body))).toBe(digest);
+    bytes = options.body; head = checkpoint(1,sequence,digest);
+    return Response.json(head);
+  });
+  return {api,sync:window.VildaSync,window,vault,publish,ctx,local:() => local,saved:() => saved,
+    setHead:value => { head=value; },blob:() => bytes,head:() => head};
+}
+describe('verified full-state transport',() => {
+  it('merges the live head before exporting a new revision through the normal entry point', async () => {
+    const d = await setup();
+    await d.publish(1,['remote']);
+    const result = await d.sync.syncFull();
+    expect(result.pull.action).toBe('merged');
+    expect(result.push.etag).toBe(d.head().digest);
+    expect(d.local()).toEqual(['local','remote']);
+    expect(d.saved().floor).toEqual(d.saved().applied);
+    expect(d.vault.mergeSyncPayload).toHaveBeenCalledTimes(1);
+    expect((await d.sync.syncPull()).action).toBe('up-to-date');
+  });
+  it('keeps the previous application checkpoint when local merge fails and retries the pinned head',async () => {
+    const d=await setup();
+    const first=await d.publish(1,['one']); await d.sync.syncPull();
+    const second=await d.publish(2,['two']);
+    d.vault.mergeSyncPayload.mockRejectedValueOnce(new Error('locked locally'));
+    await expect(d.sync.syncPush()).rejects.toThrow('locked locally');
+    expect(d.saved().applied).toMatchObject(first);
+    expect(d.saved().floor).toMatchObject(second);
+    d.setHead(first);
+    await expect(d.sync.syncPull()).rejects.toMatchObject({code:'SYNC_EPOCH_ROLLBACK'});
+    d.setHead(second);
+    expect((await d.sync.syncPull()).action).toBe('merged');
+    expect(d.saved().applied).toMatchObject(second);
+  });
+  it('rejects equal-sequence divergence and authenticated ciphertext bound to another sequence',async () => {
+    const d=await setup(), first=await d.publish(4,['remote']);
+    await d.sync.syncPull();
+    d.setHead({...first,digest:'8'.repeat(64)});
+    await expect(d.sync.syncPush()).rejects.toMatchObject({code:'SYNC_EPOCH_ROLLBACK'});
+    d.setHead({...first,sequence:5});
+    await expect(d.sync.syncPull()).rejects.toBeDefined();
+    expect(d.vault.mergeSyncPayload).toHaveBeenCalledTimes(1);
+    expect(d.saved().applied).toMatchObject(first);
+  });
+  it('re-reads and merges the newest version after a competing commit',async () => {
+    const d=await setup();
+    await d.publish(1,['one']);
+    const normal=d.window.fetch;
+    let conflict=true;
+    d.window.fetch=async (url,args) => {
+      if (url.includes('/commit?') && conflict) {
+        conflict=false; await d.publish(2,['two']); return new Response(null,{status:409});
+      }
+      return normal(url,args);
+    };
+    expect((await d.sync.syncPush()).action).toBe('uploaded');
+    expect(d.local()).toEqual(['local','one','two']);
+    expect(d.saved().applied.sequence).toBe(3);
+  });
+  it.each([false,true])('rotates a current device and retains recovery passkeys only on explicit choice (%s)',async keep => {
+    const d=await setup(), {api,vault,ctx}=d;
+    const old=await d.publish(5,['existing']), newCapability='9'.repeat(64), newKey=await key();
+    const oldHead={...old,recoveryRecipients:[{deviceHash:'1'.repeat(64),recoveryPublicKey:'test-public'}]};
+    let staged=null, head=null, preparations=0;
+    const draft={slotId:slot,previousEpoch:1,epoch:2,previousDeviceCapability:bearer,
+      deviceCapability:newCapability,deviceHash:'1'.repeat(64),recoveryHash:'2'.repeat(64),
+      recoveryCapsule:'synthetic',syncEncKey:newKey,operationId:'7'.repeat(64),assertCurrent:noCheck,
+      readSubmission:()=>staged,stageSubmission:async value=>{ staged=value; return value; },
+      prepareRecipients:vi.fn(async entries=>entries.map(entry=>({...entry,recoveryCapsule:'test-capsule'}))),
+      commit:async accepted=>{expect(accepted).toMatchObject(head);}};
+    vault.getSyncMaterial=async()=>({slotId:sourceSlot,authToken:'d'.repeat(43)});
+    vault.getSyncEpochStatus=async()=>({active:true,pending:true,started:false});
+    vault.beginSyncEpochTransition=async()=>draft;
+    vault.getEpochSyncContext=async()=>head ? {...ctx,epoch:2,deviceCapability:newCapability,syncEncKey:newKey} : ctx;
+    const normal=d.window.fetch;
+    d.window.fetch=async (url,args)=>{
+      const u=new URL(url);
+      if(u.pathname.endsWith('/state')) return Response.json(head || oldHead);
+      if(u.pathname.endsWith('/prepare-recovery')){
+        expect(args.headers.Authorization).toBe('Bearer '+bearer);
+        expect(JSON.parse(args.body)).toMatchObject({epoch:2,keepRecoveryPasskeys:true,op:draft.operationId,recipients:[{recoveryCapsule:'test-capsule'}]});
+        preparations++;return Response.json(old);
+      }
+      if(u.pathname.endsWith('/rotate')){
+        expect(args.headers.Authorization).toBe('Bearer '+bearer);
+        expect(u.searchParams.get('previous')).toBe(old.digest);
+        expect(u.searchParams.get('keepRecoveryPasskeys')).toBe(keep ? '1' : null);
+        head=checkpoint(2,6,u.searchParams.get('digest'));
+        return Response.json(head);
+      }
+      return normal(url,args);
+    };
+    await expect(api.activate(vault,'pw','code',noCheck,keep ? {keepRecoveryPasskeys:true} : {})).resolves.toMatchObject({action:'rotated'});
+    expect(preparations).toBe(keep ? 1 : 0);
+    expect(draft.prepareRecipients).toHaveBeenCalledTimes(keep ? 1 : 0);
+  });
+  it('requires recovery before further network access from a migrated device with no current proof',async()=>{
+    const d=await setup(); d.vault.getEpochSyncContext=async()=>null;
+    await expect(d.sync.syncPush()).rejects.toMatchObject({code:'REPAIR_REQUIRED'});
+    expect(d.window.fetch).not.toHaveBeenCalled();
+    d.vault.prepareSyncEpoch=vi.fn();
+    await expect(d.sync.revokeAllDevices('pw')).rejects.toMatchObject({code:'SYNC_EPOCH_CONFIRMATION_REQUIRED'});
+    expect(d.window.fetch).not.toHaveBeenCalled();
+  });
+  it('erases only the confirmed epoch and resumes a lost deletion acknowledgement',async()=>{
+    const d=await setup();
+    await d.publish(2,['local']); await d.sync.syncPull();
+    d.vault.getSyncEpochStatus=async()=>({active:true});
+    d.ctx.markErased=vi.fn();
+    const normal=d.window.fetch;
+    let erased=false, eraseRequests=0;
+    d.window.fetch=async (url,args)=>{
+      if(url.includes('/erase?')){
+        expect(new URL(url).searchParams.get('digest')).toBe(d.head().digest);
+        expect(args.method).toBe('POST');
+        eraseRequests++; erased=true; throw new Error('dropped acknowledgement');
+      }
+      if(erased) return Response.json({error:{code:'slot_erased'}},{status:410});
+      return normal(url,args);
+    };
+    await expect(d.sync.deleteSyncSlot()).rejects.toThrow('dropped acknowledgement');
+    expect(d.ctx.markErased).not.toHaveBeenCalled();
+    await expect(d.sync.deleteSyncSlot()).resolves.toMatchObject({action:'deleted'});
+    expect(eraseRequests).toBe(1);expect(d.ctx.markErased).toHaveBeenCalledOnce();
+    expect(d.local()).toEqual(['local']);
+  });
+  it('signals relinking only when the rejected device is still current',async()=>{
+    const d=await setup();
+    d.window.CustomEvent=class { constructor(type,{detail}){this.type=type;this.detail=detail;} };
+    d.window.document={dispatchEvent:vi.fn()};
+    d.vault.markSyncRelinkRequired=vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    d.window.fetch=async()=>new Response(null,{status:401});
+    await expect(d.sync.syncPull()).rejects.toMatchObject({code:'REPAIR_REQUIRED'});
+    expect(d.window.document.dispatchEvent).not.toHaveBeenCalled();
+    await expect(d.sync.syncPull()).rejects.toMatchObject({code:'REPAIR_REQUIRED'});
+    const tag=hex(await webcrypto.subtle.digest('SHA-256',new TextEncoder().encode(bearer)));
+    expect(d.vault.markSyncRelinkRequired).toHaveBeenLastCalledWith('local-only',tag);
+    expect(d.window.document.dispatchEvent).toHaveBeenCalledWith(expect.objectContaining({type:'vilda:sync-relink-required',detail:{userId:'local-only'}}));
+  });
+  it('creates a new line only after preserving the old journal and confirming recovery, and resumes retirement after a concurrent source edit',async () => {
+    const d=await setup(), {api,vault,ctx}=d;
+    const source={slotId:sourceSlot,authToken:'d'.repeat(43),syncEncKey:await key()};
+    const draft={slotId:slot,sourceSlotId:sourceSlot,deviceCapability:bearer,creationSeed:'4'.repeat(64),epoch:1,
+      previousEpoch:0,deviceHash:'5'.repeat(64),operationId:'6'.repeat(64),recoveryHash:'7'.repeat(64),
+      recoveryCapsule:'synthetic',syncEncKey:ctx.syncEncKey,assertCurrent:noCheck,
+      readSubmission:()=>staged,stageSubmission:async value=>{ staged=value; return value; },
+      commit:async head=>{ ctx.retirement={sourceSlotId:sourceSlot,sourceHead:staged.sourceHead,sourceEtag:staged.sourceEtag}; await ctx.pinCheckpoint(head); }};
+    const net=d.window.fetch;
+    let staged=null, sourceHead=1, retired=false;
+    const send=(payload,status=200)=>Response.json(payload,{status});
+    vault.getSyncEpochStatus=async()=>({active:!!ctx.retirement,pending:!ctx.retirement,retirementPending:!!ctx.retirement,started:false});
+    vault.getSyncMaterial=async()=>source;
+    vault.beginSyncEpochTransition=async (_password,code)=>{ if(code!=='confirmed') throw new Error('confirm'); return draft; };
+    vault._eventLog={applyEncryptedEvent:vi.fn(async event=>{ await vault.mergeSyncPayload({patients:[event.synthetic]}); return {status:'applied'}; })};
+    ctx.setRetirementSource=async next=>{ctx.retirement={...ctx.retirement,...next};};
+    ctx.finishRetirement=async()=>{ctx.retirement=null;};
+    api.configure({base:()=> 'https://fiction.invalid',pack:async p=>p,unpack:async p=>p,merged:noCheck,guardSource:async()=>noCheck,applySourceEvent:(v,row)=>v._eventLog.applyEncryptedEvent(row),localSource:()=>({localEtag:null,localHead:0})});
+    d.window.fetch=async (url,options)=>{
+      const u=new URL(url), q=u.searchParams;
+      if(u.pathname.includes(sourceSlot)){
+        expect(options.headers.Authorization).toBe('Bearer '+source.authToken);
+        if(u.pathname.endsWith('/state')) return send({protocol:4,slotId:sourceSlot,epoch:0,sequence:0,digest:null,legacyHead:sourceHead,legacyBlobSequence:0,legacyEtag:'none'});
+        if(u.pathname.endsWith('/changes')) return send({headSeq:sourceHead,deltas:Array.from({length:sourceHead},(_,i)=>({seq:i+1,payload:{synthetic:'s'+(i+1)}}))});
+        if(sourceHead===1){sourceHead=2;return new Response(null,{status:409});}
+        if(q.get('head')!=='2')return new Response(null,{status:409});retired=true;return send({retired:true});
+      }
+      if(u.pathname.endsWith('/create')){
+        expect(options.headers.Authorization).toBe('Bearer '+draft.creationSeed);
+        expect(options.headers['X-Recovery-Hash']).toBe(draft.recoveryHash);
+        d.setHead(checkpoint(1,1,q.get('digest')));
+        return send(d.head());
+      }
+      if(u.pathname.endsWith('/blob')) return new Response(staged.bytes);
+      return net(url,options);
+    };
+    await expect(api.activate(vault,'synthetic','confirmed',noCheck)).rejects.toMatchObject({code:'SYNC_EPOCH_SOURCE_REVIEW'});
+    expect(staged).toBeNull();
+    const reviewed = await api.review(vault,noCheck);
+    expect(reviewed).toMatchObject({requiresReview:true,deltaCount:1});
+    await expect(api.activate(vault,'synthetic','missing',noCheck,{reviewedSource:reviewed})).rejects.toThrow('confirm');
+    expect(staged).toBeNull();
+    await expect(api.activate(vault,'synthetic','confirmed',noCheck,{reviewedSource:reviewed})).rejects.toMatchObject({code:'SYNC_EPOCH_SOURCE_REVIEW'});
+    expect(retired).toBe(false); expect(d.local()).toEqual(['local','s1']);
+    await expect(api.run(vault,'pull',noCheck)).rejects.toMatchObject({code:'SYNC_EPOCH_SOURCE_REVIEW'});
+    expect(d.local()).toEqual(['local','s1']);
+    await expect(api.activate(vault,'synthetic','confirmed',noCheck,{reviewedSource:await api.review(vault,noCheck)})).resolves.toMatchObject({action:'activated'});
+    expect(retired).toBe(true);expect(d.local()).toEqual(['local','s1','s2']);
+    expect(d.head().sequence).toBe(2);expect(ctx.retirement).toBeNull();
+  });
+});

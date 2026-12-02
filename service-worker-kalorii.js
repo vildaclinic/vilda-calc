@@ -1299,6 +1299,8 @@ const CORE_SHELL_URLS = [
   '/vilda_ui_intents.js?v=2',
   '/vilda_ui_intents.js?v=3',
   '/vilda_ui_intents.js?v=4',
+  '/vilda_sync_epoch.js?v=1',
+  '/vilda_epoch_sync.js?v=1',
   '/vilda_care_plans.css?v=1',
   '/vilda_care_plans.css?v=2',
   '/vilda_care_plans.css?v=3',
@@ -8137,6 +8139,8 @@ function createVisitUIPrecacheState(config = VISIT_UI_PRECACHE_PACK, previousShe
     ['/vilda_home_comparison_clinical.js', 'text/javascript; charset=utf-8'],
     ['/vilda_home_visit_comparison.js', 'text/javascript; charset=utf-8'],
     ['/vilda_home_visit_comparison.css', 'text/css; charset=utf-8'],
+    ['/vilda_sync_epoch.js', 'text/javascript; charset=utf-8'],
+    ['/vilda_epoch_sync.js', 'text/javascript; charset=utf-8'],
   ]);
   if (!config || !Array.isArray(config.files) || config.files.length !== types.size
     || !/^[a-f0-9]{64}$/.test(config.sha256)

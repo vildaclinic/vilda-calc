@@ -8,6 +8,14 @@ Kod zawiera identyfikator transferu, termin ważności, klucz publiczny odbiorcy
 
 Najpierw należy wdrożyć w Workerze obsługę `POST /v3/transfer` oraz `GET` i `PUT /v3/transfer/:token`. Następnie można opublikować klienta. Ważność kodu wynosi dwie minuty od jego utworzenia. Przy starej aplikacji na jednym z urządzeń należy ją zaktualizować lub skorzystać z pełnego kodu synchronizacji.
 
+## Powiązane urządzenia i odzyskiwanie synchronizacji
+
+Na koncie ze starszą synchronizacją lekarz przełącza kartotekę raz, na aktualnym, odblokowanym urządzeniu, w **Ustawienia → Synchronizacja między urządzeniami → Zabezpieczenie synchronizacji i odzyskiwanie dostępu**. Wcześniej trzeba zsynchronizować niewysłane wpisy na pozostałych urządzeniach. Przy przejściu aplikacja prosi o zapisanie i potwierdzenie niezależnego kodu odzyskiwania. Posiadacz tego kodu może odzyskać konto na nowym urządzeniu i ustawić nowe lokalne hasło.
+
+Przy parowaniu QR nowy klient otrzymuje własne uprawnienie urządzenia. Po odblokowaniu konta wznawia synchronizację w tle, również po zamknięciu przeglądarki. Po skasowaniu danych przeglądarki potrzebne jest ponowne powiązanie lub odzyskanie. Starsza aplikacja nadal umożliwia dostęp do lokalnej kartoteki. Przed przejściem na innym urządzeniu zachowaj jego niewysłane wpisy.
+
+Odłączenie pozostałych urządzeń zmienia klucz przyszłego stanu i kod odzyskiwania. Dane już zapisane na odłączonym urządzeniu pozostają na nim. W razie utraty jedynego zaufanego urządzenia można użyć ostatniego potwierdzonego kodu lub klucza dostępu z nadal aktualnym uprawnieniem odzyskiwania. Przy odłączaniu urządzeń opcję zachowania odzyskiwania przez wcześniej powiązane passkeys wybiera się tylko wtedy, gdy utracone urządzenie nie ma dostępu do tych kluczy.
+
 ## Archiwalna dokumentacja protokołu v1
 
 Poniższy opis dotyczy starszej aplikacji i jej tras `/v1/transfer`.
