@@ -21,9 +21,15 @@ test('przygotowanie zabezpieczenia wymaga zachowanego kodu, a blokada usuwa go z
   const panel = page.locator('#syncEpochSettings');
   await expect(panel).not.toHaveAttribute('hidden', '');
   await panel.locator('summary').click();
+  await expect(panel.locator('#syncEpochVerification')).toBeHidden();
+  await expect(panel.locator('#syncEpochReview')).toBeHidden();
+  await expect(panel.getByRole('button', { name: 'Włącz zabezpieczenie' })).toHaveCount(0);
   await panel.getByLabel('Hasło do konta', { exact: true }).fill(password);
   await panel.locator('#syncEpochPrepare').click();
   await expect(panel.locator('#syncEpochCode')).toHaveValue(/^vsr4\./);
+  await expect(panel.locator('#syncEpochPrepare')).toBeHidden();
+  await expect(panel.getByRole('button', { name: 'Przygotuj kod odzyskiwania' })).toHaveCount(0);
+  await expect(panel.locator('#syncEpochKeepPasskeysRow')).toBeHidden();
   await panel.locator('#syncEpochConfirm').fill('fikcyjna-błędna-kopia');
   await panel.locator('#syncEpochActivate').click();
   await expect(panel.getByRole('status')).toContainText('dokładną kopię');

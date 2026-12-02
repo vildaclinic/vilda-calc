@@ -5991,6 +5991,7 @@ const OPTIONAL_ASSETS = [
   '/ustawienia.css?v=17',
   '/ustawienia.css?v=18',
   '/ustawienia.css?v=19',
+  '/ustawienia.css?v=20',
   '/edu-video-ui.css?v=20261002v4',
   '/edu-video-ui.css?v=20261003v4',
   '/edu-video-ui.css?v=20261002v7',
