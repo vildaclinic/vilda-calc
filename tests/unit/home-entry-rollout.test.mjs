@@ -25,6 +25,28 @@ describe('Gabinet starts at the accepted document boundary', () => {
     }
   });
 
+  it('every published page blocks third-party analytics scripts and connections', () => {
+    const analyticsOrigins = [
+      'https://www.googletagmanager.com',
+      'https://www.google-analytics.com',
+      'https://analytics.google.com',
+      'https://region1.google-analytics.com',
+    ];
+    for (const name of pages) {
+      const html = readFileSync(new URL(name, root), 'utf8');
+      const csp = html.match(/<meta\b[^>]*http-equiv="Content-Security-Policy"[^>]*content="([^"]*)"/i)?.[1];
+      expect(csp, name).toBeDefined();
+      const scriptSrc = csp.match(/script-src([^;]*);/)?.[1] || '';
+      const connectSrc = csp.match(/connect-src([^;]*);/)?.[1] || '';
+      expect(scriptSrc, `${name}: local application scripts remain allowed`).toContain("'self'");
+      expect(connectSrc, `${name}: local application connections remain allowed`).toContain("'self'");
+      for (const origin of analyticsOrigins) {
+        expect(scriptSrc, `${name}: script-src blocks ${origin}`).not.toContain(origin);
+        expect(connectSrc, `${name}: connect-src blocks ${origin}`).not.toContain(origin);
+      }
+    }
+  });
+
   it.each([
     [false, false, null, true], [true, false, null, false], [true, true, null, true],
     [true, true, [true, true], true], [true, true, [false, false], false],
