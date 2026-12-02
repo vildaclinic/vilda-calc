@@ -179,6 +179,23 @@ describe('verified full-state transport',() => {
     expect(d.vault.markSyncRelinkRequired).toHaveBeenLastCalledWith('local-only',tag);
     expect(d.window.document.dispatchEvent).toHaveBeenCalledWith(expect.objectContaining({type:'vilda:sync-relink-required',detail:{userId:'local-only'}}));
   });
+  it('turns the legacy 426 response into a device-bound relink notification in the original session',async()=>{
+    const d=await setup();
+    let required=false;
+    d.vault.epochSyncRequired=()=>required;
+    d.vault.requireSyncEpoch=vi.fn(async()=>{required=true;});
+    d.vault.getSyncMaterial=async()=>({slotId:sourceSlot,authToken:'d'.repeat(43)});
+    d.vault.markSyncRelinkRequired=vi.fn(async()=>true);
+    d.window.CustomEvent=class { constructor(type,{detail}){this.type=type;this.detail=detail;} };
+    d.window.document={dispatchEvent:vi.fn()};
+    const original=globalThis.fetch;
+    try {
+      globalThis.fetch=vi.fn(async()=>new Response(null,{status:426}));
+      await expect(d.sync.syncPull()).rejects.toMatchObject({code:'REPAIR_REQUIRED'});
+      expect(d.vault.markSyncRelinkRequired).toHaveBeenCalledWith('local-only','legacy');
+      expect(d.window.document.dispatchEvent).toHaveBeenCalledWith(expect.objectContaining({type:'vilda:sync-relink-required'}));
+    } finally { globalThis.fetch=original; }
+  });
   it('creates a new line only after preserving the old journal and confirming recovery, and resumes retirement after a concurrent source edit',async () => {
     const d=await setup(), {api,vault,ctx}=d;
     const source={slotId:sourceSlot,authToken:'d'.repeat(43),syncEncKey:await key()};
