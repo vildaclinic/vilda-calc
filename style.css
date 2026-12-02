@@ -6014,19 +6014,8 @@ body.thy-modal-open {
 }
 
 :root {
-  --snake-color: #8A2BE2;
-  --snake-border-thickness: 3px;
   --metabolic-summary-border-radius: 14px;
   --summary-border-thickness: 3px
-}
-
-@keyframes rotate-snake {
-  0% {
-    transform: rotate(0)
-  }
-  to {
-    transform: rotate(360deg)
-  }
 }
 
 @property --angle {

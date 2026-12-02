@@ -57,7 +57,7 @@ Poza tokenami źródło używa też `@media (pointer: coarse) and (max-width: 13
 | Token | Wartość | Co tu leży |
 | --- | --- | --- |
 | `--z-behind` | `-1` | Pseudoelementy dekoracyjne (poświaty kart, błysk `.result-card.--pulse:after`). |
-| `--z-base` / `--z-raised` | `0` / `1` | Obrys „snake” i jego przycisk, dialog modułu cukrzycy. |
+| `--z-base` / `--z-raised` | `0` / `1` | `--z-raised`: dialog i warstwy modułu cukrzycy, treść kart przelicznika jednostek. `--z-base` dziś bez użycia (służył obrysowi „snake”, którego już nie ma). |
 | `--z-range-marker` | `3` | Znacznik zakresu w przeliczniku. |
 | `--z-film-controls` | `4` | Sterowanie filmem w module cukrzycy. |
 | `--z-mini-summary` | `5` | Mini-podsumowanie w sidebarze, szkielet powłoki. |

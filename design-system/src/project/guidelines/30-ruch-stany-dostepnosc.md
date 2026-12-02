@@ -28,7 +28,6 @@ Zmienna źródłowa `--anim-fast` (`.15s ease`) steruje `transform` i `box-shado
 | `pulseOrange` | Ten sam pierścień w `#c75d0047` → `#c75d001a` | `.pulse-warning-infinite`, `.pulse-warning-2s` |
 | `pulseBG` | Błysk tła od `--opacity-pulse-start` `.15` do `0` w `1s ease-out forwards` | `.result-card.--pulse:after` po nowym wyniku |
 | `fadeSlideUp` | `opacity 0 → 1`, `translateY(12px) → 0` | `.animate-in` `.45s cubic-bezier(.4,0,.2,1)` |
-| `rotate-snake` | Obrót `conic-gradient` `8s linear infinite` | `.snake-border:before` (obrys PRO wokół przycisku podsumowania metabolicznego) |
 | `rotateSummaryBorder` | Animuje zarejestrowaną `@property --angle` (`<angle>`, `0deg`) do `360deg` | `#metabolicSummaryBtn` |
 | `ios-enter` / `ios-pop` / `ios-bounce-in` | Wejścia szkła: `translateY(18px) scale(.98)` `.34s cubic-bezier(.2,.8,.2,1)`; `scale(.96)` `.24s ease-out`; odbicie `-16px → 4px → 0` `.36s cubic-bezier(.2,1,.2,1)` | `.liquid-ios26 ._enter`, `._pop`, `._bounce` |
 | `vildaSyncPulse` | `opacity 1 → .4`, `scale(1) → .88` `1.1s ease-in-out infinite` | Ikona przycisku synchronizacji w stanie `data-sync-state="syncing"` |
