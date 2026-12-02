@@ -58,6 +58,8 @@ Przejście do Lab zachowuje szkic. Zatwierdzenie pierwszego wyniku przypisanego 
 
 Przejście do Gabinetu zachowuje kontekst pracy. „Zamknij kartę pacjenta” odłącza pacjenta. W nagłówku karty jest to ciche działanie „Zamknij kartę” obok „Opcje”, a na telefonie ostatnia pozycja menu „Opcje”. Przy niezapisanej zmianie lekarz może wrócić do wizyty, zapisać ją i zamknąć kartę albo wyraźnie odrzucić niezapisane zmiany. Zapisane wizyty, wyniki i notatki pozostają w kartotece.
 
+Gdy Start albo Gabinet przykrywa pacjenta z niezapisanymi danymi (np. po aktualizacji aplikacji lub ponownym otwarciu aplikacji na telefonie, gdy wizyty nie udało się wznowić), w menu bocznym w miejscu „Wyczyść” jest aktywne „Zamknij kartę pacjenta”. Otwiera ono kartę tego pacjenta i zadaje to samo pytanie o zamknięcie. Przy zapisanym pacjencie przycisk na Starcie pozostaje nieaktywny.
+
 W Karcie pacjenta ponowne wybranie „Wczytaj tego pacjenta” sprawdza aktualnie wpisane dane. Przy niezapisanych zmianach lekarz może je zapisać, odrzucić albo anulować wczytywanie. Przy czystym formularzu wystarczy potwierdzić „Wczytaj ponownie”.
 
 Stan formularza i stan synchronizacji są prezentowane oddzielnie. Zapis na urządzeniu pozwala ponownie otworzyć wizytę lokalnie. Potwierdzenie synchronizacji pochodzi z transportu danych dla aktywnego konta.
