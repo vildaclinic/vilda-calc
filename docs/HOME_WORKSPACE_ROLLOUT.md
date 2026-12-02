@@ -618,3 +618,35 @@ Przed „Zapisz pacjenta” przejście do Jednostek lab. nadal pyta o odrzucenie
 Przycisk działa w powłoce aplikacji (`app.html`). Na samodzielnej stronie przy
 wyłączonej powłoce jest ukryty, bo otwarta wizyta nie przechodzi tam do przelicznika
 i wynik nie byłby dopięty do wizyty. Wyniki obliczeń i normy bez zmian.
+
+## Informacja do wydania: Epikryza i anonimizacja raportu wzrastania
+
+Polecenie właściciela z 2026-12-02. W starym widoku przycisk „Generuj epikryzę”
+i pole „Anonimizuj — tylko inicjały” leżały w akcjach raportu karty
+zaawansowanej (`#advReportActions`). Nowa strona główna ukrywa natywną sekcję
+`#advancedGrowthSection` (`inert`, przycięta do 1 px), więc obie funkcje
+działały, ale nie było do nich wejścia.
+
+Wejścia wracają w dwóch miejscach, tak jak „Generuj siatki” i „Raport
+wzrastania”:
+
+- okno „Zaawansowane obliczenia wzrostowe”, sekcja „Siatki i raport”: trzeci
+  przycisk „Epikryza” i pole „Anonimizuj raport wzrastania — tylko inicjały”
+  pod przyciskami (na telefonie przyciski jeden pod drugim);
+- „Dokumenty pacjenta”: kafelek „Epikryza” w dolnym rzędzie obok „Raportów PDF
+  i pakietu” oraz „Kopiuj opis pacjenta” (trzy kolumny, równo z grupami), a to
+  samo pole anonimizacji pod grupą „Raporty i podsumowania” i w widoku „Raporty
+  PDF” pod listą raportów.
+
+„Epikryza” wywołuje istniejący `VildaEpicrisisUI.show()`. Jest dostępna na tych
+samych warunkach co raport wzrastania w oknie: aktualne natywne wyniki, brak
+niezastosowanego szkicu, widoczne natywne akcje raportu. Okno modalne zamyka się
+przed otwarciem generatora, bo ten jest zwykłą nakładką i warstwa modalna by go
+przykryła. Pole anonimizacji przełącza natywne `#advReportAnon`; jego słuchacz
+zapisuje ustawienie urządzenia `vilda-adv-report-anon-v1` (ADV-REPORT-10), a raport
+wzrastania czyta je jak dotąd. Zmiana nie dotyka danych pacjenta ani zapisu sesji.
+Publiczne `VildaHomeGrowth` dostało `openEpicrisis`, `canOpenEpicrisis`,
+`reportAnonymized` i `setReportAnonymized`.
+
+Treść epikryzy, raportu wzrastania, reguła inicjałów, wyniki i interpretacje
+kliniczne bez zmian.
