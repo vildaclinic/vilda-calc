@@ -22,6 +22,7 @@
   box-shadow: 0 6px 18px rgba(0, 131, 141, 0.22);
   transition: transform .12s ease, box-shadow .12s ease;
 }
+.notes-btn-primary[hidden] { display: none; }
 .notes-btn-primary:hover { transform: translateY(-1px); box-shadow: 0 9px 24px rgba(0,131,141,.28); }
 .notes-btn-primary:active { transform: translateY(0); }
 

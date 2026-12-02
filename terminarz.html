@@ -60,7 +60,7 @@
        chowamy jej własny chrome, by nie dublować ramki shella (app.html). -->
   <script>try{if(new URLSearchParams(location.search).get('embedded')==='1')document.documentElement.classList.add('vilda-embedded');}catch(_){}</script>
   <link href="vilda_embedded.css?v=2" rel="stylesheet">
-  <link href="inline_terminarz_00.css?v=1" rel="stylesheet">
+  <link href="inline_terminarz_00.css?v=2" rel="stylesheet">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/><noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet"/></noscript>
@@ -90,9 +90,9 @@
 <script defer src="vilda_html.js?v=5"></script>
 <script defer src="vilda_persistence_adapter.js?v=41"></script>
 <script src="vilda_reminders_privacy.js?v=1"></script>
-<script defer src="vilda_session_bridge.js?v=273"></script>
+<script defer src="vilda_session_bridge.js?v=275"></script>
 <script defer src="vilda_init.js?v=5"></script>
-<script defer src="vilda_crypto.js?v=15"></script>
+<script defer src="vilda_crypto.js?v=16"></script>
 <script defer src="vilda_retention.js?v=2"></script>
 <script defer src="vilda_cloud_cache_warm.js?v=2"></script>
 <script defer src="vilda_lab_testosterone_units.js?v=1"></script>
@@ -144,7 +144,7 @@
 <script defer src="vilda_ui_intents.js?v=4"></script>
 <script defer src="vilda_patients_list.js?v=18"></script>
 <script defer src="vilda_visit_context.js?v=2"></script>
-<script defer src="vilda_auth_ui.js?v=591"></script>
+<script defer src="vilda_auth_ui.js?v=592"></script>
 <script defer src="vilda_urodzeniowe_rozbieznosc.js?v=1"></script>
 <script defer src="vilda_cykle_leczenia.js?v=17"></script>
 <script defer src="vilda_version_history_ui.js?v=17"></script>
@@ -156,8 +156,8 @@
 
   <script src="lucide.min.js?v=1" defer></script>
   <script src="ios26-ui.js?v=48" defer></script>
-<script defer src="vilda_chrome.js?v=362"></script>
-<script defer src="vilda_terminarz.js?v=201"></script>
+<script defer src="vilda_chrome.js?v=364"></script>
+<script defer src="vilda_terminarz.js?v=202"></script>
 <script defer src="vilda_frame_sync.js?v=3"></script>
 <link href="vilda_lab_assessment_ui.css?v=13" rel="stylesheet">
 <link href="vilda_lab_history_tab.css?v=14" rel="stylesheet">
@@ -170,15 +170,9 @@
     <aside class="sidebar"></aside>
     <div class="main-content">
       <div class="container">
-        <!-- Terminarz kliniczny (Cykl A): siatka miesieczna renderowana przez
-             vilda_terminarz.js. Tresc (terminy + nazwiska) istnieje WYLACZNIE
-             po odszyfrowaniu vaulta - przed unlockiem widac stan zablokowany. -->
+        <!-- Stan sesji rozstrzyga lokalny sejf po zakończeniu przywracania. -->
         <div class="terminarz-shell" id="terminarzRoot">
-          <div class="terminarz-locked" id="terminarzLockedState">
-            <div class="terminarz-locked__icon">&#128274;</div>
-            <p class="terminarz-locked__title">Zaloguj się, aby zobaczyć terminarz</p>
-            <p class="terminarz-locked__desc">Terminy kontroli są zaszyfrowane i dostępne tylko po odblokowaniu konta.</p>
-          </div>
+          <p class="terminarz-loading" role="status" data-tz-loading>Wczytywanie terminarza…</p>
         </div>
       </div>
     </div>
