@@ -22600,6 +22600,46 @@ zmiany, zamiany wyroczni dotyczą jednego fragmentu i sprawdzają, że występuj
 (+ pin w `tests/unit/klirens-ui-model.test.mjs`), `tests/fixtures/wersje-zasobow.json` — z `npm run podbij-wersje`
 względem `audyt` `ff2d0ff`.
 
+## Dawki odniesienia Karty pacjenta („% dawki zalecanej”) jako dane i czytelny `gh_therapy_segments.js` (P-GH-DO-KARTY, etap 2, krok 3; `vilda_gh_programy_dane.js` wersja 4, 2026-12-02)
+
+**Co się zmieniło.** Siódmy obszar kroku 3 (dawki odniesienia; decyzje właściciela 2026-12-02: jeden PR, osobna tabela
+w pliku programów, własne liczby Ngenli i IGF-1). `gh_therapy_segments.js` — odcinki leków wg preparatu i „% dawki
+zalecanej” w Karcie pacjenta (trend dawki, odcinki, „Preparaty (historia)”), odcinki w monitorze DocPro — przepisany
+z jednej zminifikowanej linii na czytelny plik (pochodzenie: `docs/ZRODLA_ARTEFAKTOW.md`). Dawki odniesienia (100%)
+przeszły 1:1 ze stałych tego pliku do tabeli `VildaGhProgramyDane.dawkiOdniesienia`:
+
+| Klucz | Dawka odniesienia (100%) | Jednostka |
+|---|---|---|
+| SNP | 0,034 | mg/kg/d |
+| PNN | 0,05 | mg/kg/d |
+| ZT | 0,057 | mg/kg/d |
+| PWS | 0,046 | mg/kg/d |
+| SGA | 0,25/7 (≈ 0,0357) | mg/kg/d |
+| Ngenla albo punkt w jednostce tygodniowej | 0,66 | mg/kg/tydz |
+| program IGF-1 albo Increlex | 0,24 (0,12 mg/kg na podanie × 2) | mg/kg/d |
+
+Reguła wyboru bez zmian: Ngenla lub jednostka zawierająca „tydz” → wartość tygodniowa; program IGF-1 lub Increlex →
+0,24; inaczej dawka programu; nieznany program — brak procentu. % = dawka punktu / dawka odniesienia × 100.
+
+**Źródło medyczne.** IGF-1: ChPL Increlex, pkt 4.2 (P-GH-INCRELEX-PODANIE). Programy somatotropiny i Ngenla — brak
+w dotychczasowym kodzie, `zrodloKliniczne` do uzupełnienia przez właściciela; agent nie nadaje tym liczbom statusu
+„zwalidowane klinicznie”. Tabela jest osobna od dawek domyślnych kalkulatora (D12, odłożone: SNP 0,034 wobec
+0,025 mg/kg/d) i od pasma typowej dawki w `vilda_auth_ui.js` (trzecia tabela, nadal w zminifikowanym pliku). Ngenla 0,66
+i IGF-1 0,24 to dziś te same liczby co dawka zalecana Ngenli i największa dawka Increlexu w `vilda_gh_dawka_dane.js`,
+ale zgodnie z decyzją właściciela trzymane osobno.
+
+**Klasyfikacja i wpływ kliniczny.** Refaktoryzacja: odcinki, procent dawki, zmiana preparatu i marka bez zmian.
+Dowód: `tests/unit/gh-odcinki-dawki-odniesienia.test.mjs` wykonuje obok siebie nowy plik i dosłowną kopię poprzedniego
+(`tests/fixtures/gh-therapy-segments-przed.txt`) — 3 × 15 000 losowych list punktów (z modułami kursów i tempa i bez
+nich; wszystkie preparaty i programy, nazwy z prototypu, dawki jako tekst, NaN, brak; opcje `hsdsById`, `poKursach`):
+wynik, kolejność pól i niezmienione wejście — 0 różnic; liczby w danych równe dawnym stałym co do bitu; kontrola
+dodatnia (7 zmian w danych lub w kodzie) każdą wykrywa. Jedyna nowa ścieżka: bez pliku danych procent dawki nie jest
+liczony (null), zamiast liczyć na stałych; odcinki liczą się wtedy jak dotąd.
+
+**Przypadki `wejście → oczekiwany wynik`** (dane fikcyjne): SNP, Omnitrope 10 mg, 0,034 mg/kg/d → 100%; SNP, 0,025 mg/kg/d
+(dawka domyślna kalkulatora) → 73,5%; ZT, Genotropin 12 mg, 0,057 mg/kg/d → 100%; Ngenla 24 mg, 0,66 mg/kg/tydz → 100%;
+IGF-1, Increlex 40 mg, 0,08 mg/kg/d → 33,3%; program spoza tabeli → brak procentu.
+
 ## Notatka wizyty kontrolnej do Terminarza w czytelnym module (P-GH-DO-KARTY, etap 2, krok 3; `VildaGhTerminarz` w `vilda_gh_dawka_dane.js`, `gh_igf_therapy.js`, 2026-12-02)
 
 **Co się zmieniło.** Szósty obszar kroku 3 (notatka wizyty kontrolnej do Terminarza). Wpis, który karta GH/IGF-1

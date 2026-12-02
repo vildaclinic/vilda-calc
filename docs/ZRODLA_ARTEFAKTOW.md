@@ -4920,3 +4920,26 @@ Odpowiedniki w czytelnym pliku (wszystkie nazwane deklaracje funkcji; `a / b` �
 | `n` | `_ghRetroFillDrugs` |
 | `r` | `updateEditDoseLabel` |
 | `qe` | `bootGhTherapyMonitorModule` |
+
+## `gh_therapy_segments.js` — czytelne źródło zamiast artefaktu (P-GH-DO-KARTY, etap 2, krok 3: dawki odniesienia; 2026-12-02)
+
+Decyzja właściciela z 2026-12-02: przepisanie na czytelny plik i przeniesienie dawek odniesienia do danych w jednym PR;
+jak dla kalkulatora i monitora (D5 c) plik czytelny jest wdrażany wprost — od tej zmiany `gh_therapy_segments.js`
+w `audyt` jest źródłem i zmienia się go jak każdy czytelny plik.
+
+**Pochodzenie.** Plik od pierwszego commita był jedną zminifikowaną linią bez czytelnego przodka (ostatnia wersja:
+`audyt` `e3049bce`, `?v=6`, sha256 `c5e8c9ce…`). Czytelny plik napisano ręcznie z tej wersji: te same funkcje i ta sama
+kolejność operacji (także kolejność pól obiektów odcinków), nazwy opisowe z łatek (`odcinkiPunktow`, `kursyOdcinkow`,
+`odcinkiKursow`) zostały, krótkim nazwom nadano nazwy po przeczytaniu kodu (`F` → `ghRecommendedDose`, `w` →
+`ghDosePercent`, `_` → `ghSegmentByDrug`, `b` → `ghHasDrugSwitch`, `h` → `ghDrugBrand`, `E` → `czyNgenla`, `g` →
+`wiekMiesiace`). Komentarze łatek (P-TEMPO, P-GH-WZNOWIENIE część 2) zostały przy kodzie, z polskimi znakami.
+Jedyna zmiana poza budową: stałe `T`, `A` i `N` (dawki odniesienia) przeszły do `VildaGhProgramyDane.dawkiOdniesienia`
+(`vilda_gh_programy_dane.js`, wersja 4); plik czyta tabelę przy każdym wywołaniu, a bez niej `ghRecommendedDose`
+i `ghDosePercent` zwracają null.
+
+**Sprawdzenie.** Bez esbuild: zamiast porównania drzew składni test różnicowy wykonuje obok siebie czytelny plik
+i dosłowną kopię poprzedniego (`tests/fixtures/gh-therapy-segments-przed.txt`) z tymi samymi modułami pomocniczymi
+i porównuje wszystkie funkcje API (`tests/unit/gh-odcinki-dawki-odniesienia.test.mjs`: 3 × 15 000 losowych list punktów
+— z modułami kursów i tempa i bez nich — wynik, kolejność pól i niezmienione wejście; każda para program × preparat ×
+jednostka; kontrola dodatnia: 7 zmian w danych lub w kodzie, każda wykryta). Do tego testy monitora (złota siatka
+punktów, odcinki per kurs) i Karty pacjenta (% dawki zalecanej, odcinki leków) bez zmiany wzorców.
