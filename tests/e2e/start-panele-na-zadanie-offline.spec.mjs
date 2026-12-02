@@ -20,7 +20,14 @@ function embeddedDocument(request, origin) {
   return url.origin === origin && url.searchParams.get('embedded') === '1' ? url.pathname : null;
 }
 
-test('Start nie pobiera paneli w tle, Terminarz i Jednostki po raz pierwszy działają offline', async ({ page, context, deployment }) => {
+async function waitForShellIdle(page) {
+  await page.evaluate(() => new Promise(resolve => {
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(() => resolve(), { timeout: 6500 });
+    else setTimeout(resolve, 2600);
+  }));
+}
+
+test('Start i Terminarz otwierają narzędzia dopiero na żądanie, również offline', async ({ page, context, deployment }) => {
   test.setTimeout(120_000);
   const origin = new URL(deployment.url).origin;
   await page.goto('/tests/fixtures/service-worker-runner.html');
@@ -37,10 +44,7 @@ test('Start nie pobiera paneli w tle, Terminarz i Jednostki po raz pierwszy dzia
   const start = await createFictionalAccount(page, { shell: true, waitForAccountReadyBeforeReload: true });
   await expect.poll(() => page.evaluate(() => new URL(navigator.serviceWorker.controller.scriptURL).pathname))
     .toBe('/service-worker-kalorii.js');
-  // Let a speculative slot queued by Start's load run before checking requests.
-  await page.evaluate(() => new Promise(resolve => {
-    requestIdleCallback(() => { resolve(); }, { timeout: 6500 });
-  }));
+  await waitForShellIdle(page);
   const panes = page.locator('#appPanes iframe.app-pane');
   await expect(panes).toHaveCount(1);
   await expect(panes.first()).toHaveAttribute('title', 'Start');
@@ -63,6 +67,9 @@ test('Start nie pobiera paneli w tle, Terminarz i Jednostki po raz pierwszy dzia
   const calendar = await shellFrame(page, 'Terminarz');
   await expect(calendar.locator('#terminarzRoot .tz-title')).toBeVisible();
   await expect(calendar.locator('[data-view="day"]')).toHaveClass(/is-active/);
+  await waitForShellIdle(page);
+  await expect(panes).toHaveCount(2);
+  expect([...new Set(documents)]).toEqual(['/index.html', '/terminarz.html']);
 
   await page.goBack();
   await expect(panes.filter({ visible: true })).toHaveAttribute('title', 'Start');
@@ -74,4 +81,17 @@ test('Start nie pobiera paneli w tle, Terminarz i Jednostki po raz pierwszy dzia
   await lab.locator('#labSubstanceDropdown [data-id="estradiol"]').click();
   await lab.locator('#labValue').fill('40');
   await expect(lab.locator('#labResultBig .lab-result-big-value')).toBeVisible();
+
+  const tools = await visibleChromeMenu(page);
+  const calculatorLink = tools.locator('a[href="kalkulator-klirens.html"]').first();
+  if (!await calculatorLink.isVisible()) await tools.locator('.chrome-menu-calculators-toggle').click();
+  await openCachedPane('/kalkulator-klirens.html', () => calculatorLink.click());
+  const calculator = await shellFrame(page, 'Kalkulator klirensu');
+  await calculator.evaluate(() => window.ClcrUiWorkflow.selectFormula('cg_norm'));
+  await calculator.locator('#weight').fill('40');
+  await page.goBack();
+  await expect(lab.locator('#labValue')).toHaveValue('40');
+  await page.goForward();
+  await expect(calculator.locator('#weight')).toBeVisible();
+  await expect(calculator.locator('#weight')).toHaveValue('40');
 });

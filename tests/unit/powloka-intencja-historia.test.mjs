@@ -414,7 +414,7 @@ describe('Powłoka: granice kolejki historii i życia dokumentu', () => {
     h.shell.releaseAuthHistory(f.contentWindow); h.tick(0); expect(h.shell.peekPatientReturnRoute()).toBe(null);
     h.shell.openPatientCardInStart('fikcyjny-b'); expect(h.shell.peekPatientReturnRoute()).toBe(null);
   });
-  it('awaria background prefetch nie anuluje oczekiwania na kartę Start', () => {
+  it('spóźniony błąd opuszczonego kalkulatora nie anuluje oczekiwania na kartę Start', () => {
     let idle = null;
     const h = powloka(null, win => {
       win.requestIdleCallback = vi.fn(callback => { idle = callback; return 1; });
@@ -424,7 +424,8 @@ describe('Powłoka: granice kolejki historii i życia dokumentu', () => {
     h.load('docpro'); runIdle(); // The production idle preloader creates Start.
     const f = h.ramki.get('index.html'); let ready = false;
     f.contentWindow.VildaAuthUI.isBootReady = () => ready;
-    h.load('start'); runIdle(); // DocPro still owns the next idle slot.
+    h.load('start');
+    h.shell.navigate('klirens'); // Leave before the requested frame finishes loading.
     const background = h.ramki.get('kalkulator-klirens.html'); expect(background).toBeTruthy();
     h.shell.openPatientCardInStart('fikcyjny-a');
     expect(f.contentWindow.VildaAuthUI.showPatientCard).not.toHaveBeenCalled();

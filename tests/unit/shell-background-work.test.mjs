@@ -92,14 +92,21 @@ describe('production shell refreshes only the current calendar generation', () =
   });
 });
 
-describe('production shell postpones speculative panes to cancellable idle slots', () => {
-  it('loads only Start at launch and reuses the calendar and converter after first opening', () => {
+describe('production shell warms only Start and opens tools on demand', () => {
+  it('keeps only visited panes while navigating from Start and reuses each on return', () => {
     const p = idleShell('start');
     p.load('start');
     expect(p.callbacks.size).toBe(0);
     expect([...p.ramki.keys()]).toEqual(['index.html']);
 
     const calendar = open(p, 'terminarz');
+    p.idle();
+    expect([...p.ramki.keys()]).toEqual(['index.html', 'terminarz.html']);
+    const calculator = open(p, 'klirens');
+    p.shell.navigate('terminarz');
+    expect(frameFor(p, 'terminarz')).toBe(calendar);
+    p.shell.navigate('klirens');
+    expect(frameFor(p, 'klirens')).toBe(calculator);
     p.shell.navigate('start');
     expect(p.callbacks.size).toBe(0);
     expect(frameFor(p, 'lab')).toBeUndefined();
@@ -111,7 +118,7 @@ describe('production shell postpones speculative panes to cancellable idle slots
     expect(frameFor(p, 'lab')).toBe(converter);
   });
 
-  it('does not preload before the active frame is ready, then starts one pane per load', () => {
+  it('warms only Start after a directly opened tool is ready', () => {
     const p = idleShell();
     expect(p.callbacks.size).toBe(0);
     p.load('docpro');
@@ -124,8 +131,7 @@ describe('production shell postpones speculative panes to cancellable idle slots
     p.load('start'); p.idle();
     expect(frameFor(p, 'terminarz')).toBeUndefined();
     expect(frameFor(p, 'lab')).toBeUndefined();
-    expect(frameFor(p, 'klirens')).toBeTruthy();
-    p.load('klirens');
+    expect([...p.ramki.keys()]).toEqual(['docpro.html', 'index.html']);
     expect(p.callbacks.size).toBe(0);
   });
 
