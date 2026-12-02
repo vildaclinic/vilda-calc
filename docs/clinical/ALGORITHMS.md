@@ -45567,6 +45567,16 @@ Po przeniesieniu wizyty do kosza karta wybiera poprzednią dostępną wizytę we
 
 Dawny zapis może zawierać pomiary i techniczną datę zapisania danych, bez potwierdzonej daty konsultacji. W takiej sytuacji lekarz może ręcznie wybrać zapis tej samej osoby. Karta pokazuje wspólne wartości, a różnicę liczy jako wartość bieżącą minus wartość z wybranego zapisu. Dla zapisów 150,6 cm i 45,5 kg oraz 151,2 cm i 46,4 kg różnice wynoszą +0,6 cm i +0,9 kg. Oznaczenie „Data zapisu” opisuje pochodzenie daty. Odstęp wizyt wymaga potwierdzonych dat obydwu konsultacji. Tempo wzrastania zależy od potwierdzonych dat obydwu pomiarów i dotychczasowych kryteriów silnika. Sam ręczny wybór nie stanowi podstawy do oceny kierunku zmian klinicznych i nie powoduje zapisu wizyty.
 
+### P-GABINET-PODSUMOWANIE — Podsumowanie wyników obok karty „Zmiana od poprzedniej wizyty” (2026-12-02, zgłoszenie właściciela)
+
+**Zmiana kliniczna: NIE.** Wzory, progi, treść wierszy i interpretacje bez zmian. Zmienia się tylko to, gdzie Gabinet pokazuje istniejące wiersze „Podsumowania wyników”.
+
+**Problem.** W zakładce Analiza Gabinetu, po „Nowa wizyta”, z karty Podsumowanie / Siatka centylowa znikało „Podsumowanie” i zostawała sama siatka. Dawna karta „Porównanie z poprzednim pomiarem” (`#prevSummaryCard`, `vilda_summary_cards.js`) nadal budowała się w tle i dostawała styl w linii `display:block`. Gdy widać kartę „Zmiana od poprzedniej wizyty”, `vilda_home_visit_comparison.css` chowa dawną kartę. `vilda_patient_report.js` oceniał jej widoczność tylko po stylu w linii, więc stosował regułę P-OSTATNI-2a. Chował kartę Podsumowania i przenosił jej wiersze do niewidocznej karty: wzrost, masę, BMI, wskaźnik Cole’a i tempo do tabeli, resztę do „Pozostałych wyników”. `vilda_summary_tabs.js` chował zakładki i rezerwował miejsce klasą `vilda-summary-comparison-reserved`. Przy oglądaniu i edycji zapisanej wizyty usterka nie występowała, bo dawna karta się wtedy nie buduje.
+
+**Naprawa.** Gdy w dokumencie jest karta `#vhomeVisitComparison` (Gabinet otwarty na koncie z dostępem PRO), Podsumowanie nie oddaje wierszy dawnej karcie, a zakładki nie rezerwują dla niej miejsca. Klasyczny kalkulator (gość, konto bez PRO) i DocPro działają jak dotąd według P-OSTATNI-2a.
+
+**Testy.** `tests/e2e/home-gabinet-podsumowanie-porownanie.spec.mjs`: nowa wizyta z pomiarami przy 1440 i 390 px, przełączanie zakładek oraz F5 w trakcie nowej wizyty. `tests/unit/summary-tabs.test.mjs`: brak rezerwacji w Gabinecie. Bez poprawki oba testy E2E kończą się błędem, bo karta Podsumowania jest ukryta.
+
 ## Dziennik zdarzeń: odsyłanie wpisów Kosza po zastosowaniu zmiany z innego urządzenia — uśpione (P-ZBIEZNOSC-ZDARZEN, E3-PR0d, SW 1.1.560, `vilda_vault.js` 282, 2026-11-19)
 
 **Zmiana kliniczna: NIE (uśpiona).** Wzory, progi, jednostki, interpretacje, reguły scalania (`Le`), format kopii,

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
-function setup({ available = true, child = true, comparison = false, pending = false, missingController = false, readyState = 'complete', choice = null, comparisonState = 'unknown' } = {}) {
+function setup({ available = true, child = true, comparison = false, pending = false, missingController = false, readyState = 'complete', choice = null, comparisonState = 'unknown', gabinet = false } = {}) {
   const elements = [], subscribers = [], listeners = new Map();
   function element(tag = 'div') {
     const classes = new Set(), events = new Map();
@@ -27,6 +27,7 @@ function setup({ available = true, child = true, comparison = false, pending = f
   card.id = 'currentSummaryCard'; content.id = 'currentSummaryContent'; mount.id = 'vildaCentileLiveMount';
   card.dataset = { summaryAvailable: String(available), comparisonVisible: String(comparison), isChild: String(child) };
   home.appendChild(mount); home.appendChild(card); card.appendChild(heading); card.appendChild(content);
+  if (gabinet) element('section').id = 'vhomeVisitComparison';
   const doc = { readyState, documentElement: { classList: { remove: vi.fn(), toggle: vi.fn() } }, getElementById: id => elements.find(e => e.id === id), createElement: element,
     createComment: () => element('#comment'),
     addEventListener(type, callback) { if (!listeners.has(type)) listeners.set(type, []); listeners.get(type).push(callback); },
@@ -168,6 +169,16 @@ describe('professional summary tabs — stable DOM and chart ownership', () => {
     expect(e.win.VildaSummaryTabs.getState()).toEqual({ mode: 'summary', selected: 'summary' });
     expect(e.doc.documentElement.classList.toggle).toHaveBeenLastCalledWith('vilda-summary-comparison-reserved', false);
     expect(e.mount.parentNode).toBe(e.panel);
+  });
+
+  it.each(['unknown', 'pending', 'ready'])('keeps the summary tabs in the Gabinet when a New visit comparison is %s', status => {
+    // P-GABINET-PODSUMOWANIE: the Analysis card owns the comparison there and hides the former one.
+    const e = setup({ choice: 'new', comparisonState: status, gabinet: true });
+    expect(e.win.VildaSummaryTabs.getState()).toEqual({ mode: 'summary', selected: 'summary' });
+    expect(e.doc.documentElement.classList.toggle).toHaveBeenLastCalledWith('vilda-summary-comparison-reserved', false);
+    expect(e.mount.parentNode).toBe(e.panel);
+    e.setComparison('ready');
+    expect(e.win.VildaSummaryTabs.getState().mode).toBe('summary');
   });
 
   it('does not wait for previous-measurement reads in Restore', () => {
