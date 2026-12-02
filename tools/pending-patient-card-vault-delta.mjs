@@ -1,4 +1,5 @@
 // Rebuild or remove only the public card read change over its pinned Vault base.
+import { restoreGroupedRecentVisitSourcesBaseline } from './grouped-recent-visit-sources-vault-delta.mjs';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -34,6 +35,7 @@ export function applyPendingPatientCardDelta(source) {
   return digest(source) === current ? source : transform(source, false);
 }
 export function restorePendingPatientCardBaseline(source) {
+  source = restoreGroupedRecentVisitSourcesBaseline(source);
   return source.includes('function ProfileReadCard(') ? transform(source, true) : source;
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -41,7 +43,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (args.length === 3 && args[0] === '--rebuild') {
     writeFileSync(resolve(args[2]), applyPendingPatientCardDelta(readFileSync(resolve(args[1]), 'utf8')));
   } else if (!args.length) {
-    const source = readFileSync(new URL('../vilda_vault.js', import.meta.url), 'utf8');
+    const source = restoreGroupedRecentVisitSourcesBaseline(readFileSync(new URL('../vilda_vault.js', import.meta.url), 'utf8'));
     if (digest(source) !== current || applyPendingPatientCardDelta(restorePendingPatientCardBaseline(source)) !== source) {
       throw new Error('Pending patient card: round trip differs');
     }

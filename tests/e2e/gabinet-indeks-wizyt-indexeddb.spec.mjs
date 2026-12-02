@@ -400,6 +400,66 @@ test('partia zwraca kanoniczne daty w kolejności wejścia i odróżnia błąd k
   expect(result.index).toBeUndefined();
 });
 
+test('nagłówki i migawki pary dzielą transakcję, a po jej przerwaniu każda karta jest ponawiana', async ({ page }) => {
+  const { userId, a, b, c, latest } = await seed(page);
+  const ids = [c.patientId, a.patientId, b.patientId];
+  const scan = abort => page.evaluate(async ({ ids, cutoff, abort }) => {
+    const vault = window.VildaVault, reader = vault.createRecentVisitReader(), rows = [];
+    const directory = await vault.listPatients({ strict: true });
+    const requests = ids.map(patientId => ({ patientId, directoryEntry: directory.find(row => row.patientId === patientId) }));
+    const log = [], transaction = IDBDatabase.prototype.transaction;
+    const stores = new WeakMap(), get = IDBObjectStore.prototype.get, getAll = IDBIndex.prototype.getAll;
+    IDBDatabase.prototype.transaction = function (...args) {
+      const tx = transaction.apply(this, args);
+      if (tx.objectStoreNames.contains('patients') || tx.objectStoreNames.contains('snapshots')) {
+        const entry = { headers: [], histories: [] };
+        if (abort && !log.length) queueMicrotask(() => tx.abort());
+        log.push(entry); stores.set(tx, entry);
+      }
+      return tx;
+    };
+    IDBObjectStore.prototype.get = function (id) {
+      if (this.name === 'patients') stores.get(this.transaction)?.headers.push(id);
+      return get.call(this, id);
+    };
+    IDBIndex.prototype.getAll = function (...args) {
+      if (this.objectStore.name === 'snapshots') stores.get(this.objectStore.transaction)?.histories.push(args[0].lower);
+      return getAll.apply(this, args);
+    };
+    try {
+      while (rows.length < requests.length) rows.push(...await reader.getRecentVisitBatch(requests.slice(rows.length), cutoff));
+      await reader.finish(ids);
+      return { rows, log };
+    } finally {
+      reader.dispose();
+      IDBDatabase.prototype.transaction = transaction;
+      IDBObjectStore.prototype.get = get;
+      IDBIndex.prototype.getAll = getAll;
+    }
+  }, { ids, cutoff: end, abort });
+
+  const expected = ['2025-03-02', '2025-05-04', '2025-04-03'];
+  const pairs = [ids.slice(0, 2), ids.slice(2)].map(group => ({ headers: group, histories: group }));
+  const first = await scan(false);
+  expect(first.log).toEqual(pairs);
+  expect(first.rows.map(row => row.latest.day)).toEqual(expected);
+  await reopen(page, userId);
+  const retried = await scan(true);
+  expect(retried.rows).toEqual(first.rows);
+  expect(retried.log[0]).toEqual(pairs[0]);
+  expect(retried.log.slice(1).filter(group => group.histories.length === 0).flatMap(group => group.headers).sort()).toEqual(ids.slice(0, 2).sort());
+  expect(retried.log.slice(1).filter(group => group.headers.length === 0).flatMap(group => group.histories).sort()).toEqual(ids.slice(0, 2).sort());
+  expect(retried.log.at(-1)).toEqual(pairs[1]);
+
+  // The committed index still has Adam's May visit. Change only its ciphertext.
+  const snapshot = await page.evaluate(id => window.visitIndexTest.database('snapshots', 'readonly', store => store.get(id)), latest.snapshotId);
+  await page.evaluate(row => window.visitIndexTest.putSnapshot(row), { ...snapshot, payloadCipher: damaged(snapshot.payloadCipher) });
+  await reopen(page, userId);
+  const changed = await scan(false);
+  expect(changed.log).toEqual(pairs);
+  expect(changed.rows.map(row => row.latest.day)).toEqual(['2025-03-02', '2025-01-03', '2025-04-03']);
+});
+
 // Stop an actual header decryption after the vault acquires its shared operation lease.
 // This gives the other operation a deterministic turn regardless of browser speed.
 async function holdFirstHeader(page, patientId, requests) {
