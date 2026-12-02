@@ -7356,8 +7356,8 @@ function VisitTrashIdentity(row) {
     && Object.keys(p.user).every(key => ['firstName','lastName','sex','dobISO','age','ageMonths','birthYear'].includes(key)
       && (p.user[key] == null || ['string', 'number'].includes(typeof p.user[key]))));
 }
-async function VisitTrashPublicPatient(patientId) {
-  const patient = await ct(patientId);
+async function VisitTrashPublicPatient(patientId, readSnapshot) {
+  const patient = await ct(patientId, null, null, readSnapshot);
   if (!patient || !patient.snapshots.some(VisitTrashIdentity)) return patient;
   const snapshots = patient.snapshots.filter(row => !VisitTrashIdentity(row));
   return Object.assign({}, patient, {snapshots, snapshotCount: snapshots.length});
@@ -11728,7 +11728,7 @@ function Bem_gotowe() {
   return Promise.all(t).then(function () { return Bem_gotowe(); });
 }
 /* P-DZIENNIK-ZDARZEN: koniec bloku */
-function yr(t,e){const n=t&&t.savedAtISO||"",r=e&&e.savedAtISO||"";if(n>r)return-1;if(n<r)return 1;const o=t&&t.updatedAtISO||"",a=e&&e.updatedAtISO||"";if(o>a)return-1;if(o<a)return 1;const s=t&&typeof t.rev=="number"?t.rev:0,i=e&&typeof e.rev=="number"?e.rev:0;if(s!==i)return i-s;const Bm2=t&&typeof t.seq=="number"&&isFinite(t.seq)?t.seq:null,Bm3=e&&typeof e.seq=="number"&&isFinite(e.seq)?e.seq:null;if(Bm2!==null&&Bm3!==null&&Bm2!==Bm3)return Bm3-Bm2;const c=t&&t.snapshotId||"",l=e&&e.snapshotId||"";return c>l?-1:c<l?1:0}async function ct(t){if(!T())throw new Error("Zaloguj si\u0119, by pobra\u0107 pacjenta.");const e=await I().getPatientForUser(b,t);if(!e)return null;const n=arguments[1]===ProfileRawHeaderToken&&VisitDirectoryHeaderVerified(arguments[2],e)?null:ProfileEnabled()&&arguments[1]!==ProfileRawHeaderToken?await ProfileEffectiveHeader(t,await G(e.headerCipher.iv,e.headerCipher.data)):await G(e.headerCipher.iv,e.headerCipher.data),r=await I().listSnapshotsForUser(b,t),o=[];for(let a=0;a<r.length;a+=1){const s=r[a];let i=null;try{i=await G(s.payloadCipher.iv,s.payloadCipher.data)}catch{i=null}i=await Bvisit_read(i,t,s);o.push(Object.assign({snapshotId:s.snapshotId,savedAtISO:s.savedAtISO,updatedAtISO:s.updatedAtISO||s.savedAtISO||null,rev:typeof s.rev=="number"?s.rev:0,payload:i,pinned:!!(i&&i._pinned)},Bm1(s)))}return Bzu_zapamietaj(e.patientId,o.map(function(Bzu_s){return Bzu_s.snapshotId})),o.sort(yr),{patientId:e.patientId,header:n,snapshots:o,createdAtISO:e.createdAtISO,lastSavedAtISO:e.lastSavedAtISO,snapshotCount:e.snapshotCount||o.length}}async function hr(t){const e=await ct(t,ProfileRawHeaderToken);return!e||!e.snapshots.length?null:e.snapshots[0]}
+function yr(t,e){const n=t&&t.savedAtISO||"",r=e&&e.savedAtISO||"";if(n>r)return-1;if(n<r)return 1;const o=t&&t.updatedAtISO||"",a=e&&e.updatedAtISO||"";if(o>a)return-1;if(o<a)return 1;const s=t&&typeof t.rev=="number"?t.rev:0,i=e&&typeof e.rev=="number"?e.rev:0;if(s!==i)return i-s;const Bm2=t&&typeof t.seq=="number"&&isFinite(t.seq)?t.seq:null,Bm3=e&&typeof e.seq=="number"&&isFinite(e.seq)?e.seq:null;if(Bm2!==null&&Bm3!==null&&Bm2!==Bm3)return Bm3-Bm2;const c=t&&t.snapshotId||"",l=e&&e.snapshotId||"";return c>l?-1:c<l?1:0}async function ct(t,headerToken,directoryEntry,readSnapshot){if(!T())throw new Error("Zaloguj si\u0119, by pobra\u0107 pacjenta.");const e=await I().getPatientForUser(b,t);if(!e)return null;const n=headerToken===ProfileRawHeaderToken&&VisitDirectoryHeaderVerified(directoryEntry,e)?null:ProfileEnabled()&&headerToken!==ProfileRawHeaderToken?await ProfileEffectiveHeader(t,await G(e.headerCipher.iv,e.headerCipher.data)):await G(e.headerCipher.iv,e.headerCipher.data),r=await I().listSnapshotsForUser(b,t),o=[];for(let a=0;a<r.length;a+=1){const s=r[a];let i=null;if(readSnapshot)i=await readSnapshot(s);else try{i=await G(s.payloadCipher.iv,s.payloadCipher.data)}catch{i=null}i=await Bvisit_read(i,t,s);o.push(Object.assign({snapshotId:s.snapshotId,savedAtISO:s.savedAtISO,updatedAtISO:s.updatedAtISO||s.savedAtISO||null,rev:typeof s.rev=="number"?s.rev:0,payload:i,pinned:!!(i&&i._pinned)},Bm1(s)))}return Bzu_zapamietaj(e.patientId,o.map(function(Bzu_s){return Bzu_s.snapshotId})),o.sort(yr),{patientId:e.patientId,header:n,snapshots:o,createdAtISO:e.createdAtISO,lastSavedAtISO:e.lastSavedAtISO,snapshotCount:e.snapshotCount||o.length}}async function hr(t){const e=await ct(t,ProfileRawHeaderToken);return!e||!e.snapshots.length?null:e.snapshots[0]}
 /* P-BAZA-SZYBKIE (decyzja wlasciciela 2026-11-24, „zrob A i B razem”): najnowsza wersja karty bez odszyfrowania
  * pozostalych. getLatestSnapshot (hr -> ct) odszyfrowuje naglowek i KAZDA wersje pacjenta (retencja trzyma ich do 40),
  * a dopiero potem wybiera pierwsza; statystyki Bazy pacjentow czytaly tak kazda karte. Porzadek wersji (yr) zalezy
@@ -17322,7 +17322,66 @@ async function ProfileEffectiveHeader(patientId, header, index, directory) {
   result.profileStatus = profile.status;
   return result;
 }
+// Each card reader still obtains its own current rows and profile through the
+// authorized adapter. Only identical ciphertext shares work with a card read
+// already in progress. Parsing separately keeps every consumer's objects private.
+const ProfileCardPending = new Map();
+let ProfileCardHooks = false;
+function ProfileClearCardReads() {
+  for (const batch of ProfileCardPending.values()) batch.snapshots.clear();
+  ProfileCardPending.clear();
+}
+async function ProfileReadCard(patientId) {
+  if (!ProfileCardHooks) {
+    ProfileCardHooks = true;
+    Ns(ProfileClearCardReads); Es(ProfileClearCardReads);
+  }
+  const session = VaultStrictReadSession({ strict: true });
+  const adapter = I(), account = b, key = ot, generation = CareTplNetworkGeneration;
+  function check() {
+    VaultStrictReadAssert(session);
+    PatientClinicalGuard(account);
+  }
+  check();
+  let batch = ProfileCardPending.get(patientId);
+  const leader = !batch || batch.adapter !== adapter || batch.account !== account
+    || batch.key !== key || batch.generation !== generation;
+  if (leader) {
+    batch = { adapter, account, key, generation, snapshots: new Map() };
+    ProfileCardPending.set(patientId, batch);
+  }
+  async function snapshot(row) {
+    check();
+    const cache = ProfileCardPending.get(patientId) === batch ? batch.snapshots : null;
+    let entry;
+    try {
+      const cipher = row.payloadCipher;
+      entry = cache?.get(row.snapshotId);
+      if (!entry || entry.iv !== cipher.iv || entry.data !== cipher.data) {
+        entry = { iv: cipher.iv, data: cipher.data, plain: L().decryptString(key, cipher.iv, cipher.data) };
+        cache?.set(row.snapshotId, entry);
+      }
+      return JSON.parse(await entry.plain);
+    } catch {
+      if (cache && cache.get(row.snapshotId) === entry) cache.delete(row.snapshotId);
+      return null; // ct has always represented an unreadable snapshot with a null payload.
+    } finally { check(); }
+  }
+  try {
+    const record = await VisitTrashPublicPatient(patientId, snapshot);
+    check();
+    if (record) record.profile = await ProfileRead(patientId, null, record);
+    check();
+    return record;
+  } finally {
+    if (leader) {
+      batch.snapshots.clear();
+      if (ProfileCardPending.get(patientId) === batch) ProfileCardPending.delete(patientId);
+    }
+  }
+}
 async function ProfilePublicPatient(patientId) {
+  if (ProfileEnabled() && T() && PatientClinicalSelectionFor(b).mode==='legacy') return ProfileReadCard(patientId);
   if (!ProfileEnabled()) return VisitTrashPublicPatient(patientId);
   const record = await VisitTrashPublicPatient(patientId);
   if (!record) return record;
