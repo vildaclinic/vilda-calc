@@ -11,8 +11,8 @@ import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 test.setTimeout(180_000);
 
-const UNBOUND_TITLE = 'Formularz pacjenta Fikcyjny Antoni bez otwartej karty. Otwórz kartę pacjenta albo wyczyść formularz.';
-const DOCUMENTS_REASON = 'Otwórz kartę pacjenta, aby przygotować dokumenty.';
+const UNBOUND_TITLE = 'Formularz pacjenta Fikcyjny Antoni bez otwartej karty. Nie można go zapisać — wyczyść formularz albo wybierz pacjenta z listy.';
+const DOCUMENTS_REASON = 'Dokumenty wymagają otwartej karty pacjenta.';
 
 async function offline(page) {
   await page.route(url => url.hostname !== '127.0.0.1' && !['data:', 'blob:'].includes(url.protocol), route => route.abort());
@@ -29,6 +29,8 @@ async function dirtyAntoni(page) {
   await frame.locator('#height').fill('154');
   await frame.locator('#height').blur();
   await frame.waitForFunction(() => window.VildaSaveStatusIndicator.getCurrentDecision().state === 'dirty');
+  // The unsaved height reaches the tab's shared form state (as after any pause) before the card goes.
+  await frame.evaluate(() => window.vildaPersistFlushNow({ force: true }));
   return { frame, ids };
 }
 
@@ -102,7 +104,8 @@ test('a deleted, unsaved kartoteka patient leaves a form without a card: honest 
   await expectUnboundStatus(page, docpro);
   await expectDocumentsClosed(page);
   await expect(docpro.locator('[data-docpro-clear-label]')).toHaveText('Wyczyść formularz');
-  // The classic save stays closed (it would create a duplicate patient).
+  // DocPro's save stays closed. Here the Gabinet visit routing closes it first; the
+  // classic gate itself is covered in tests/unit/native-save-button-readiness.test.mjs.
   expect(await docpro.evaluate(() => document.getElementById('saveDataBtnSidebar')?.getAttribute('aria-disabled') ?? null)).toBe('true');
 
   // Start shows no form, yet its Clear reaches the unsaved one.

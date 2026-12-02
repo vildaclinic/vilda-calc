@@ -152,7 +152,7 @@ describe('Karta Pacjenta w chipie — rzeczywisty listener nawigacji', () => {
 // kartoteka patient has no open card. Fictional data only.
 const palette = source.slice(source.indexOf('var de={'), source.indexOf(',h=null,O=!1;'));
 const UNBOUND = Object.freeze({ patientId: 'fikcyjny-pacjent-bez-karty', name: 'Fikcyjny Pacjent Bez Karty' });
-const UNBOUND_TITLE = 'Formularz pacjenta Fikcyjny Pacjent Bez Karty bez otwartej karty. Otwórz kartę pacjenta albo wyczyść formularz.';
+const UNBOUND_TITLE = 'Formularz pacjenta Fikcyjny Pacjent Bez Karty bez otwartej karty. Nie można go zapisać — wyczyść formularz albo wybierz pacjenta z listy.';
 
 function element(attributes = {}, children = {}) {
   const values = new Map(Object.entries(attributes));
@@ -185,8 +185,10 @@ function unboundStart({ patientId = null, state = 'new_patient', form = UNBOUND,
     addEventListener: vi.fn(), removeEventListener: vi.fn(),
   };
   let token = Object.freeze({ epoch: 1 });
+  const deletions = [];
   const vault = {
     isUnlocked: () => true, getCurrentUser: () => ({ userId: 'fikcyjny-wlasciciel' }),
+    onPatientDeleted: vi.fn(callback => { deletions.push(callback); }),
     getPatient: vi.fn(async () => record),
     captureSyncOperationSession: vi.fn(() => token),
     assertSyncOperationSession: vi.fn(value => { if (value !== token) throw new Error('Fikcyjna zmiana sesji sejfu.'); }),
@@ -213,6 +215,7 @@ function unboundStart({ patientId = null, state = 'new_patient', form = UNBOUND,
     querySelector: selector => selector === '[data-vilda-open-unbound-card]' ? inserted : null,
     insertAdjacentHTML(position, html) {
       const sub = element(); inserted = element({}, { '.vsp-action-sub': sub }); inserted.sub = sub; inserted.html = html; inserted.position = position;
+      const self = inserted; inserted.remove = vi.fn(() => { if (inserted === self) inserted = null; });
     },
   };
   const close = vi.fn(), drawer = vi.fn(), tip = vi.fn();
@@ -221,7 +224,10 @@ function unboundStart({ patientId = null, state = 'new_patient', form = UNBOUND,
     win, doc, panel, () => {}, () => '', () => storage.get('vildaCurrentPatientId') || null, close, () => {}, drawer, tip,
   );
   return { api, win, doc, vault, indicator, storage, shell, panel, nativeClear, menuStatus, menuLabel, headerStatus, headerLabel, menuClear, clearLabel, close, drawer, tip,
-    offer: () => inserted, setToken() { token = Object.freeze({ epoch: 2 }); } };
+    offer: () => inserted, setToken() { token = Object.freeze({ epoch: 2 }); },
+    // The chrome's delivery observer also listens; its slice is not loaded in this harness.
+    deleted() { deletions.forEach(callback => { try { callback({ patientId: UNBOUND.patientId }); } catch (error) { if (!(error instanceof ReferenceError)) throw error; } }); },
+    setForm(value) { form = value; } };
 }
 
 describe('P-FORMULARZ-BEZ-KARTY — status, Wyczyść i karta w produkcyjnym chrome', () => {
@@ -302,8 +308,66 @@ describe('P-FORMULARZ-BEZ-KARTY — status, Wyczyść i karta w produkcyjnym chr
     expect(env.storage.get('vildaCurrentPatientId')).toBeUndefined();
     const click = offer.addEventListener.mock.calls.find(([type]) => type === 'click')[1];
     click({ stopPropagation: vi.fn() });
+    expect(env.shell.openPatientCardInStart, 'the click checks the record again first').not.toHaveBeenCalled();
+    for (let i = 0; i < 12; i++) await Promise.resolve();
+    expect(env.vault.getPatient).toHaveBeenCalledTimes(2);
     expect(env.close).toHaveBeenCalledOnce();
     expect(env.shell.openPatientCardInStart).toHaveBeenCalledExactlyOnceWith(UNBOUND.patientId);
+  });
+
+  const flush = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); };
+  async function shownOffer() {
+    const env = unboundStart();
+    env.win.VildaShell = env.shell;
+    env.api.open();
+    await flush();
+    const offer = env.offer();
+    expect(offer).not.toBeNull();
+    return { env, offer, click: offer.addEventListener.mock.calls.find(([type]) => type === 'click')[1] };
+  }
+
+  it.each([
+    ['the record was deleted after the offer', env => env.vault.getPatient.mockResolvedValue(null)],
+    ['the form now holds another patient without a card', env => env.setForm({ patientId: 'fikcyjny-inny-pacjent', name: 'Fikcyjny Inny Pacjent' })],
+    ['the vault session changed', env => env.setToken()],
+    ['the tab opened a card', env => env.storage.set('vildaCurrentPatientId', 'fikcyjny-inny-pacjent')],
+  ])('a click does not open the card when %s; the offer goes', async (name, arrange) => {
+    const { env, offer, click } = await shownOffer();
+    arrange(env);
+    click({ stopPropagation: vi.fn() });
+    await flush();
+    expect(env.shell.openPatientCardInStart).not.toHaveBeenCalled();
+    expect(env.close).not.toHaveBeenCalled();
+    expect(offer.remove).toHaveBeenCalled();
+    expect(env.offer()).toBeNull();
+    expect(env.tip).toHaveBeenCalledOnce();
+  });
+
+  it('a deletion while the popover is open withdraws the offer only if the record is gone', async () => {
+    const { env, offer } = await shownOffer();
+    env.deleted();
+    await flush();
+    expect(offer.remove, 'another patient was deleted; this record is still there').not.toHaveBeenCalled();
+    env.vault.getPatient.mockResolvedValue(null);
+    env.deleted();
+    await flush();
+    expect(offer.remove).toHaveBeenCalled();
+    expect(env.offer()).toBeNull();
+  });
+
+  it('a passive route keeps "Bez karty" for the form captured on Start (shell presentation)', () => {
+    const env = unboundStart();
+    env.win.VildaShell = { getSidebarPresentation: () => ({ state: 'new_patient', title: UNBOUND_TITLE, unbound: { name: UNBOUND.name }, save: null, documents: null, clear: null }) };
+    env.api.refresh();
+    expect(env.menuStatus.getAttribute('data-save-state')).toBe('unbound');
+    expect(env.menuLabel.textContent).toBe('Formularz bez karty');
+    expect(env.headerLabel.textContent).toBe('Bez karty');
+    expect(env.headerStatus.getAttribute('aria-label')).toBe(UNBOUND_TITLE);
+    // Control: a captured typed new patient stays "Nowy pacjent".
+    env.win.VildaShell = { getSidebarPresentation: () => ({ state: 'new_patient', title: 'Fikcyjny tytuł stanu new_patient', save: null, documents: null, clear: null }) };
+    env.api.refresh();
+    expect(env.menuStatus.getAttribute('data-save-state')).toBe('new');
+    expect(env.menuLabel.textContent).toBe('Nowy pacjent');
   });
 
   it.each([
@@ -313,7 +377,7 @@ describe('P-FORMULARZ-BEZ-KARTY — status, Wyczyść i karta w produkcyjnym chr
   ])('nie proponuje karty: %s', async (name, arrange) => {
     const env = unboundStart(); arrange(env);
     env.api.open();
-    for (let i = 0; i < 4; i++) await Promise.resolve();
+    await flush();
     expect(env.vault.getPatient).toHaveBeenCalledOnce();
     expect(env.offer()).toBeNull();
   });

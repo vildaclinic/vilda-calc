@@ -510,7 +510,7 @@ describe('Documents retain their exact owner across deferred import completion',
 // A kartoteka form without one is unavailable with its reason. Fictional data only.
 describe('P-FORMULARZ-BEZ-KARTY: Dokumenty for a kartoteka form without an open card', () => {
   const FORM = Object.freeze({ patientId: 'fictional-card-without-tab-id', name: 'Fikcyjny Pacjent Bez Karty' });
-  const REASON = 'Otwórz kartę pacjenta, aby przygotować dokumenty.';
+  const REASON = 'Dokumenty wymagają otwartej karty pacjenta.';
 
   it('are unavailable with the reason, announced to the shell, and return when the qualifier clears', () => {
     const h = setup(); h.api.setSummaryState(ready);

@@ -426,7 +426,7 @@ describe('P-FORMULARZ-BEZ-KARTY: a kartoteka form without an open card is qualif
   const CARD = 'fictional-card-without-tab-id';
   const visitOf = patientId => ({ version: 1, visitId: '6c2e9b14-8d3a-4f57-b1e0-3a9d5c7f2e41', patientId,
     clinicalDateISO: '2026-10-31', createdAtISO: '2026-10-31T09:00:00.000Z', origin: 'explicit' });
-  const TITLE = 'Formularz pacjenta Fikcyjny Pacjent Bieżącego Formularza bez otwartej karty. Otwórz kartę pacjenta albo wyczyść formularz.';
+  const TITLE = 'Formularz pacjenta Fikcyjny Pacjent Bieżącego Formularza bez otwartej karty. Nie można go zapisać — wyczyść formularz albo wybierz pacjenta z listy.';
   function unbound(options = {}, loaded = { ...patient(), visit: visitOf(CARD) }) {
     const h = environment(options);
     h.win.lastLoadedData = clone(loaded); h.setForm(patient()); h.edit(); vi.advanceTimersByTime(700);
@@ -453,7 +453,7 @@ describe('P-FORMULARZ-BEZ-KARTY: a kartoteka form without an open card is qualif
     expect(h.api.getUnboundForm()).toEqual({ patientId: CARD, name: 'Fikcyjna Ola' });
     h.win.lastLoadedData = { version: 1, visit: visitOf(CARD) };
     expect(h.api.getUnboundForm()).toEqual({ patientId: CARD, name: '' });
-    expect(h.api._buildTitleAttr('new_patient')).toBe('Formularz pacjenta bez otwartej karty. Otwórz kartę pacjenta albo wyczyść formularz.');
+    expect(h.api._buildTitleAttr('new_patient')).toBe('Formularz pacjenta bez otwartej karty. Nie można go zapisać — wyczyść formularz albo wybierz pacjenta z listy.');
   });
 
   it('a stale pane ID of the same patient is not a card; the tab session is (P-POWLOKA-ID)', () => {
@@ -472,6 +472,7 @@ describe('P-FORMULARZ-BEZ-KARTY: a kartoteka form without an open card is qualif
     ['the rapid path', h => { h.win.VildaHomeGabinet = { isRapidIntake: () => true }; }],
     ['the rapid Clear', h => { h.win.VildaHomeGabinet = { isRapidIntake: () => false, captureRapidClear: () => ({ clear() {} }) }; }],
     ['an anonymous JSON file', h => { h.win.VildaDataImportExport.isCurrentAnonymousFile = () => true; }],
+    ['the A13 retry after a refused save', h => { h.win.VildaDataImportExport.hasRejectedSaveRetry = () => true; }],
     ['an independent file restore', h => { h.storage.set('vildaHomeIndependentFileRestore', '1'); }],
     ['guest mode', h => { h.win.VildaGuestMode = true; }],
     ['a restore in progress', h => { h.win.__vildaPersistRestoring = true; }],

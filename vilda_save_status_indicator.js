@@ -483,6 +483,9 @@ function unboundRecordForm(state){
     if(gabinet&&(typeof gabinet.isRapidIntake==="function"&&gabinet.isRapidIntake()||typeof gabinet.captureRapidClear==="function"&&gabinet.captureRapidClear()))return null;
     var data=n.VildaDataImportExport;
     if(data&&typeof data.isCurrentAnonymousFile==="function"&&data.isCurrentAnonymousFile()===true)return null;
+    // A13: after the vault refused a save to a deleted card (or one merged into a card
+    // with the same identity), "Zapisz dane" again has its own designed route.
+    if(data&&typeof data.hasRejectedSaveRetry==="function"&&data.hasRejectedSaveRetry()===true)return null;
     if(n.sessionStorage&&n.sessionStorage.getItem("vildaHomeIndependentFileRestore")==="1")return null;
     var user=loaded.user&&typeof loaded.user==="object"?loaded.user:{},field=n.document&&typeof n.document.getElementById==="function"?n.document.getElementById("name"):null;
     var name=[loaded.name,[user.lastName,user.firstName].filter(function(part){return typeof part==="string"&&part.trim()}).join(" "),field&&field.value]
@@ -1212,7 +1215,7 @@ function H(state){
   if(state===i.SAVING)return "Trwa zapisywanie danych pacjenta.";
   if(state===i.ERROR)return h||"Nie udało się potwierdzić zapisu danych pacjenta.";
   var unbound=unboundRecordForm(state);
-  if(unbound)return "Formularz pacjenta "+(unbound.name?unbound.name+" ":"")+"bez otwartej karty. Otwórz kartę pacjenta albo wyczyść formularz.";
+  if(unbound)return "Formularz pacjenta "+(unbound.name?unbound.name+" ":"")+"bez otwartej karty. Nie można go zapisać — wyczyść formularz albo wybierz pacjenta z listy.";
   if(state===i.NEW_PATIENT)return "Nowy pacjent. Zapisz dane, aby utworzyć kartotekę.";
   return "";
 }function c(e){if(e!==s){var t=s;s=e,e===i.DIRTY&&(S=Date.now()),e===i.SAVED&&(S=null),e===i.HIDDEN&&(S=null);try{n.console&&typeof n.console.debug=="function"&&n.console.debug("[vilda-save-status] "+t+" \u2192 "+e)}catch{}}g()}function B(){

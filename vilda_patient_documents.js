@@ -84,7 +84,7 @@
     else if (visibleContext() === 'separate') { reason = 'Dokumenty są dostępne w widocznym formularzu pacjenta lub wizyty.'; phase = 'unavailable'; }
     // P-FORMULARZ-BEZ-KARTY: this document may still name the card that is no longer
     // open, so the form's own qualifier is read before the owner check.
-    else if (unboundForm()) { reason = 'Otwórz kartę pacjenta, aby przygotować dokumenty.'; phase = 'unavailable'; }
+    else if (unboundForm()) { reason = 'Dokumenty wymagają otwartej karty pacjenta.'; phase = 'unavailable'; }
     else if (!(current = owner())) { reason = 'Poczekaj na wczytanie danych pacjenta.'; phase = 'preparing'; }
     else if (w.VildaHomeWorkspace?.hasUnspecifiedSex?.()) { reason = 'Wybierz płeć, aby przygotować dokumenty z wynikami.'; phase = 'unavailable'; }
     else if (!summary && !(w.VildaPatientReportLoader && typeof w.VildaPatientReportLoader.ensure === 'function')) { reason = 'Przygotowywanie dokumentów pacjenta…'; phase = 'preparing'; }

@@ -59,7 +59,7 @@ else if(w && window.__VILDA_HOME_GABINET_PREVIEW__===true && typeof form?.getHom
   d=document.getElementById("calcForm")?"Trwa przygotowywanie wizyty.":"Wizytę możesz zapisać w jej formularzu.";
 // P-FORMULARZ-BEZ-KARTY: a kartoteka form without an open card cannot be saved;
 // a classic save would create a duplicate patient.
-if(!d)try{var Bfb=window.VildaSaveStatusIndicator?.getUnboundForm?.();if(Bfb)d="Formularz pacjenta"+(Bfb.name?" "+Bfb.name:"")+" nie ma otwartej karty. Otwórz kartę albo wyczyść formularz."}catch{}
+if(!d)try{var Bfb=window.VildaSaveStatusIndicator?.getUnboundForm?.();if(Bfb)d="Formularz pacjenta"+(Bfb.name?" "+Bfb.name:"")+" nie ma otwartej karty, więc nie można go zapisać. Wyczyść formularz albo wybierz pacjenta z listy."}catch{}
 // DOB and intake are restored asynchronously. Either producer can still own
 // the form after the vault has already published the saved snapshot.
 if(!d)try{

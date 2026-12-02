@@ -311,9 +311,10 @@ function Ch_refreshSaveState(){
   if(presentation&&presentation.state){state=presentation.state==="new_patient"?"new":presentation.state;title=presentation.title}
   // A passive or still-loading pane can display the previous form's verified
   // outcome. The storage location belongs to the same source as that outcome.
-  var statusSource=presentation?.state?presentation.savedVisit:source;
+  // P-FORMULARZ-BEZ-KARTY: a passive or loading pane carries the captured qualifier (name only).
+  var statusSource=presentation?.state?presentation.savedVisit||(presentation.unbound?{unbound:presentation.unbound}:null):source;
   if(state==="saved"&&statusSource?.draft)state="draft";
-  if(state==="new"&&!presentation?.state&&source?.unbound)state="unbound";
+  if(state==="new"&&statusSource?.unbound)state="unbound";
   var locationLabel=statusSource?.sessionOnly===true?"Zapisano w tej sesji":statusSource?.sessionOnly===false?"Zapisano na urz\u0105dzeniu":"Zapisano";
   if(state==="saved"&&statusSource?.hasRecord===false)locationLabel="Bez nowych zmian";
   var labels={draft:"Szkic wizyty",saved:locationLabel,dirty:"Niezapisane zmiany",new:"Nowy pacjent",unbound:"Formularz bez karty",saving:"Zapisywanie\u2026",loading:"Wczytywanie\u2026",error:"B\u0142\u0105d zapisu",hidden:"Brak danych"};
@@ -1344,7 +1345,9 @@ function Ch_paintVisitDetail(source,state,label){
     error:source?.win?.__vildaSaveStatusState?.lastError||"Sprawd\u017A komunikat zapisu. Dane pozostaj\u0105 w otwartym formularzu.",
     hidden:"Otw\u00F3rz kart\u0119 pacjenta, aby sprawdzi\u0107 zapis."
   };
-  if(state!=="unbound")h.querySelector("[data-vilda-open-unbound-card]")?.remove();
+  // The vault-confirmed offer belongs to one form's patient; it goes when that form does.
+  var offer=h.querySelector("[data-vilda-open-unbound-card]");
+  if(offer&&(state!=="unbound"||offer.__vildaPatientId!==source?.unbound?.patientId))offer.remove();
   var title=hero.querySelector(".vsp-hero-title"),subtitle=hero.querySelector(".vsp-hero-sub"),icon=hero.querySelector(".vsp-hero-ic");
   if(hero.getAttribute("data-visit-state")!==state){
     Ch_attr(hero,"data-visit-state",state);hero.style.background=style.heroBg;title.style.color=style.c1;
@@ -1392,8 +1395,30 @@ function Ch_offerUnboundCard(){
     var sub=(unbound.name?unbound.name+" \u00b7 ":"")+"z kartoteki";
     h.insertAdjacentHTML("afterbegin",'<button type="button" class="vsp-action" data-vilda-open-unbound-card><span class="vsp-action-ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M13 9h4M13 13h4M7 16h10"/></svg></span><span class="vsp-action-txt"><span class="vsp-action-title">Otw\u00f3rz kart\u0119 pacjenta</span><span class="vsp-action-sub"></span></span><span class="vsp-action-go" aria-hidden="true">\u203A</span></button>');
     var button=h.querySelector("[data-vilda-open-unbound-card]");button.querySelector(".vsp-action-sub").textContent=sub;
-    button.addEventListener("click",function(event){event.stopPropagation();var anchor=Ch_statusAnchor;te();Cm_openUnboundCard(unbound.patientId,anchor||button)});
+    button.__vildaPatientId=unbound.patientId;
+    Ch_watchUnboundOffer(vault);
+    // The record and the form can change while the popover is open: check both again on click.
+    button.addEventListener("click",function(event){
+      event.stopPropagation();if(button.__vildaChecking)return;button.__vildaChecking=true;
+      var anchor=Ch_statusAnchor;
+      function same(){var current=Ch_saveSource();vault.assertSyncOperationSession(token);return !Ce()&&!!current&&current.win===source.win&&current.unbound?.patientId===unbound.patientId}
+      Promise.resolve().then(function(){if(!same())throw 0;return vault.getPatient(unbound.patientId)}).then(function(found){
+        if(!found||!same())throw 0;
+        te();Cm_openUnboundCard(unbound.patientId,anchor||button);
+      }).catch(function(){button.remove();if(O)F(anchor||h,"Tej karty pacjenta nie ma ju\u017c w kartotece albo formularz si\u0119 zmieni\u0142.")});
+    });
   }).catch(function(){});
+}
+// A deletion while the popover is open withdraws the offer for that record.
+var Ch_unboundOfferVaults=typeof WeakSet==="function"?new WeakSet():null;
+function Ch_watchUnboundOffer(vault){
+  if(!Ch_unboundOfferVaults||Ch_unboundOfferVaults.has(vault)||typeof vault.onPatientDeleted!=="function")return;
+  Ch_unboundOfferVaults.add(vault);
+  vault.onPatientDeleted(function(){
+    var offer=h&&h.querySelector("[data-vilda-open-unbound-card]"),id=offer&&offer.__vildaPatientId;
+    if(!id)return;
+    Promise.resolve().then(function(){return vault.getPatient(id)}).then(function(found){if(!found)offer.remove()},function(){offer.remove()});
+  });
 }
 function Cm_openUnboundCard(patientId,opener){
   var host=Cm_shell();
