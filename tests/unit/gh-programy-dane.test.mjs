@@ -242,3 +242,51 @@ describe('dawka zalecana Ngenla i dawka początkowa IGF-1 z danych dawki', () =>
     expect(h.$('therProg').options).toEqual([]);
   });
 });
+
+// P-GH-DO-KARTY, etap 2, krok 3 — teksty. Zdania zaleceń i notatek składa VildaGhZalecenia (sekcja w
+// vilda_gh_dawka_dane.js, wariant A); karta podaje sformatowane liczby. Teksty co do znaku zamraża siatka kalkulatora.
+describe('VildaGhZalecenia — teksty zaleceń i notatek', () => {
+  const z = {};
+  loadBrowserScript('vilda_gh_dawka_dane.js', z);
+  const Z = z.VildaGhZalecenia;
+  const kartaTekst = readFileSync(new URL('../../gh_igf_therapy.js', import.meta.url), 'utf8');
+
+  it('somatotropina: cztery numerowane linie (dane fikcyjne)', () => {
+    expect(Z.somatotropina({ marka: 'Omnitrope', dawkaNaDobe: '0,8', mgKgDobe: '0,029', mgKgTydzien: '0,2', dni: 90,
+      ampulki: '8 wkładów', mgPreparatu: '10 mg', miesiace: '3 miesiące', data: '02/03/2027' })).toBe([
+      '1. Omnitrope - 0,8 mg na dobę w codziennych wstrzyknięciach podskórnych.',
+      '2. Aktualna dawka hormonu wzrostu to 0,029 mg/kg/d (0,2 mg/kg/tydz)',
+      '3. Wydano lek na 90 dni (8 wkładów preparatu Omnitrope a 10 mg)',
+      '4. Kontrola za 3 miesiące w dniu 02/03/2027',
+    ].join('\n'));
+  });
+
+  it('Ngenla: linia podziału i dawka mg/kg tylko gdy podane; spacje nierozdzielające w zasadach', () => {
+    const t = Z.ngenla({ marka: 'Ngenla', dawkaNaTydzien: '19,8', liniePodzialu: [], mgKgTydzien: null, dni: 90,
+      wstrzykiwacze: '1 wstrzykiwacz', mgPreparatu: '24 mg', miesiace: '3 miesiące', data: '04/03/2027' }).split('\n');
+    expect(t.length).toBe(5);
+    expect(t[1]).toBe('2. Wydano lek na 90 dni (wydano 1 wstrzykiwacz preparatu Ngenla 24 mg)');
+    expect(t[3]).toContain('w ciągu 3 dni');
+    const z2 = Z.ngenla({ marka: 'Ngenla', dawkaNaTydzien: '26,5', liniePodzialu: ['LINIA'], mgKgTydzien: '0,7', dni: 90,
+      wstrzykiwacze: '2 wstrzykiwacze', mgPreparatu: '60 mg', miesiace: '3 miesiące', data: '04/03/2027' }).split('\n');
+    expect(z2.slice(1, 3)).toEqual(['2. LINIA', '3. Aktualna dawka hormonu wzrostu to 0,7 mg/kg/tydzień,']);
+  });
+
+  it('Increlex i notatki; notatki z liczbami z danych (0,66; 0,04 i 0,12)', () => {
+    const t = Z.increlex({ naPodanie: '1,2', jednostki: 12, mgKgDobe: '0,08', mgKgPodanie: '0,04', dni: 90,
+      fiolki: '3 fiolki', miesiace: '3 miesiące', data: '02/03/2027' }).split('\n');
+    expect(t[0]).toBe('1. Increlex (mekasermina) - 2 × 1,2 mg na dobę w iniekcjach podskórnych (12 j. strzykawki insulinowej U-100 na podanie; 1 j. = 0,1 mg).');
+    expect(t.length).toBe(7);
+    expect(Z.notatkaNgenla('0,66')).toBe('Somatrogon (Ngenla): zalecana dawka <strong>0,66&nbsp;mg/kg/tydz</strong>.');
+    expect(Z.notatkaIncrelex('0,04', '0,12')).toBe('IGF‑1 (mekasermina): dawka początkowa <strong>0,04&nbsp;mg/kg</strong> na podanie, <strong>2× na dobę</strong>; zwiększanie co 0,04&nbsp;mg/kg do <strong>0,12&nbsp;mg/kg</strong> na podanie — nie więcej (ChPL Increlex, pkt 4.2).');
+  });
+
+  it('karta nie ma już zdań zaleceń; notatki biorą liczby z danych', () => {
+    for (const zdanie of ['mg na dobę w codziennych wstrzyknięciach podskórnych', 'Pominięta dawka: przyjmuj lek',
+      'Objawy niedocukrzenia', 'zalecana dawka <strong>0,66', 'dawka początkowa <strong>0,04']) {
+      expect(kartaTekst, zdanie).not.toContain(zdanie);
+    }
+    expect(kartaTekst).toContain('zalecenia().notatkaNgenla(fmt(defaultWeeklyMgPerKg,2))');
+    expect(kartaTekst).toContain('zalecenia().notatkaIncrelex(fmt(inc.startMgKgNaPodanie,2), fmt(inc.maksMgKgNaPodanie,2))');
+  });
+});
