@@ -64,6 +64,11 @@ czytnik ponawia odczyt każdej karty osobno. Źródło znajduje się w
 i zgodność z poprzednim obrazem sprawdza
 `node tools/grouped-recent-visit-sources-vault-delta.mjs`.
 
+Przy eksporcie kopii konta sejf zachowuje treść wizyty z poprawną tożsamością
+i zgodnym identyfikatorem pacjenta. Odtworzenie tej zmiany na poprzednim obrazie
+sejfu i zgodność wynikowych bajtów sprawdza
+`node tools/backup-visit-fingerprint-vault-delta.mjs`.
+
 W `vilda_data_import_export.js` producent pierwszego odtworzenia sesji (`Fe`)
 odtwarza pełny formularz i uwzględnia wpisaną w międzyczasie masę lub wzrost.
 Źródłem wpisu jest zaufane zdarzenie pola pomiaru, a źródłem odwzorowania

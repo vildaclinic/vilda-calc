@@ -1,4 +1,5 @@
 // Rebuild the grouped native reads over the deployed Vault with in-flight card reads.
+import { restoreBackupVisitFingerprintBaseline } from './backup-visit-fingerprint-vault-delta.mjs';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -44,6 +45,7 @@ export function applyGroupedRecentVisitSourcesDelta(source) {
   return digest(source) === current ? source : transform(source, false);
 }
 export function restoreGroupedRecentVisitSourcesBaseline(source) {
+  source = restoreBackupVisitFingerprintBaseline(source);
   return source.includes('function RecentVisitReadSources(') ? transform(source, true) : source;
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -51,7 +53,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (args.length === 3 && args[0] === '--rebuild') {
     writeFileSync(resolve(args[2]), applyGroupedRecentVisitSourcesDelta(readFileSync(resolve(args[1]), 'utf8')));
   } else if (!args.length) {
-    const source = readFileSync(new URL('../vilda_vault.js', import.meta.url), 'utf8');
+    const source = restoreBackupVisitFingerprintBaseline(readFileSync(new URL('../vilda_vault.js', import.meta.url), 'utf8'));
     if (digest(source) !== current || applyGroupedRecentVisitSourcesDelta(restoreGroupedRecentVisitSourcesBaseline(source)) !== source) {
       throw new Error('Grouped recent visit sources: round trip differs');
     }
