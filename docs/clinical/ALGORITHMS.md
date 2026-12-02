@@ -22627,7 +22627,9 @@ Dowód: `tests/unit/gh-notatka-terminarza.test.mjs` porównuje moduł i prawdziw
 z wyrocznią — funkcjami wyciętymi dosłownie z karty sprzed zmiany (`tests/fixtures/gh-notatka-terminarza-przed.txt`) —
 na 20 000 losowych, powtarzalnych przypadkach (wszystkie preparaty i programy, także brak, NaN, tekst, zero, wartości
 ujemne, dawka karty przesunięta wokół granicy 3. miejsca): zgodność punktu, dane wizyty, cały wpis z kolejnością
-pól, tekst i linia dawki — 0 różnic; kontrola dodatnia (4 celowe zmiany modułu) każdą wykrywa.
+pól, tekst i linia dawki — 0 różnic; kontrola dodatnia (6 celowych zmian modułu, m.in. granica wieku punktu 1000 mies.
+i `ghPointId` bez zamiany na tekst) przechodzi przez to samo porównanie i każdą wykrywa. Niezależna weryfikacja
+(około 1,8 mln porównań, także stary kod z nowym wzorcem e2e): 0 różnic.
 `tests/e2e/gh-notatka-terminarza.spec.mjs` zapisuje okno i cały wpis z prawdziwego DocPro (Omnitrope, Genotropin,
 Ngenla 24 i 60 mg, Increlex; 90 i 180 dni, ustalona data; godzina i długość; wizyta z punktu i z karty) i porównuje
 ze wzorcem wygenerowanym na kodzie sprzed zmiany (`tests/fixtures/gh-notatka-terminarza-wzorzec.json`): 12 wpisów

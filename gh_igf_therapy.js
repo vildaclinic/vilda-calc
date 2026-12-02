@@ -404,11 +404,10 @@
 
   // ============ Integracja z Terminarzem (Etap 1 · B-hybryda) ============
   // Dodaje wizytę kontrolną do Terminarza przez VildaVault.savePatientNote z
-  // bieżącym dawkowaniem. Split prywatności (ściśle ≤ obecny poziom aplikacji):
-  //   • JAWNE (plaintext-meta): tylko liczba dawki (medication.doseNum, BEZ nazwy
-  //     preparatu), kategoria, data, wiek-kotwica (linkedAgeMonths).
-  //   • SZYFROWANE (bodyCipher): nazwa preparatu, program/rozpoznanie, mg/d,
-  //     ghPointId, podsumowanie — w polu body (+ tytuł).
+  // bieżącym dawkowaniem. Pola wpisu dzieli sejf (vilda_vault.js, Bnp_POLA_JAWNE i Bnp_POLA_SZYFRU):
+  //   • jawne w zapisanym rekordzie: kategoria, data, wiek-kotwica (linkedAgeMonths) i ghPointId;
+  //   • szyfrowane (bodyCipher): tytuł, treść (preparat, program/rozpoznanie, dawka, masa, wzrost), godzina,
+  //     długość i medication (liczba dawki z jednostką, bez nazwy preparatu).
   // Synchronizacja pozostaje zero-knowledge (cały vault szyfrowany przed wysyłką).
   // Tytuł, treść, dawkę i pola wpisu składa VildaGhTerminarz (terminarz()); tu zostaje zapis, okno i odczyt pól.
   function _tzEsc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' })[c]; }); }
@@ -479,8 +478,8 @@
   function _tzSaveVisit(patientId, dueDateISO, dueTime, durationMin, v){
     var V = (typeof window !== 'undefined') ? window.VildaVault : null;
     if (!V || typeof V.savePatientNote !== 'function') return Promise.reject(new Error('Terminarz niedostępny.'));
-    // JAWNE: medication tylko z liczbą dawki (BEZ nazwy preparatu); SZYFROWANE: nazwa preparatu, program/rozpoznanie,
-    // mg/d — w body. Wpis (tytuł, treść, pola) składa VildaGhTerminarz.wpis, 1:1 jak dawniej tutaj.
+    // Wpis (tytuł, treść, pola) składa VildaGhTerminarz.wpis, 1:1 jak dawniej tutaj; na pola jawne i szyfrowane
+    // dzieli go sejf (opis nad blokiem Terminarza).
     return V.savePatientNote(terminarz().wpis(patientId, dueDateISO, dueTime, durationMin, v, _tzFmtNaPodanie(v)));
   }
   function _tzToast(msg){

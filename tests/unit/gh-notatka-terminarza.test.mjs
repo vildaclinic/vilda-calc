@@ -52,15 +52,16 @@ function wytnij(zrodlo, nazwy) {
 const FUNKCJE_KARTY = wytnij(ZRODLO_KARTY, POTRZEBNE);
 const wN = okno();
 const T = wN.VildaGhTerminarz;
-const N = new Function('window', `${POTRZEBNE.map((n) => FUNKCJE_KARTY.get(n)).join('\n')}
-  return { _tzSaveVisit, _tzFmtNaPodanie };`)(wN);
+const karta = (w) => ({ ...new Function('window', `${POTRZEBNE.map((n) => FUNKCJE_KARTY.get(n)).join('\n')}
+  return { _tzSaveVisit, _tzFmtNaPodanie };`)(w), __okno: w });
+const N = karta(wN);
+wN.__karta = N;
 
 // Wynik albo wyjątek (porównujemy też to, że obie wersje rzucają w tych samych przypadkach).
 function wynik(f) {
   try { return { ok: f() }; } catch (e) { return { wyjatek: e instanceof TypeError ? 'TypeError' : 'inny' }; }
 }
 function zapisO(...a) { wO.__zapisy.length = 0; const r = wynik(() => O._tzSaveVisit(...a)); return { r, wpis: wO.__zapisy[0] }; }
-function zapisN(...a) { wN.__zapisy.length = 0; const r = wynik(() => N._tzSaveVisit(...a)); return { r, wpis: wN.__zapisy[0] }; }
 // toEqual nie widzi kolejności kluczy — porównujemy ją osobno (wpis trafia do sejfu i do synchronizacji).
 const klucze = (o) => (o && typeof o === 'object' ? Object.keys(o) : null);
 
@@ -80,7 +81,8 @@ const PULE = {
   ghPointId: [null, undefined, '', 'gh-fikcyjny-1', 0, 123],
   ageMonths: [null, undefined, 0, 1, 108, 999, 1000],
   wiekLata: [undefined, 0, 9, 9.5, 12.25, 83, 84],
-  wiekMies: [undefined, 0, 6, 11, 0.4, 0.6],
+  // 83 l. 3 mies. = 999 i 83 l. 4 mies. = 1000: granica wieku punktu (t < 1000) w wizytaZPunktu.
+  wiekMies: [undefined, 0, 6, 11, 0.4, 0.6, 3, 4],
   label: ['', undefined, 'SNP (fikcyjna etykieta)', 'IGF‑1 (fikcyjna)'],
   dueTime: [null, undefined, '', '08:15'],
   durationMin: [null, undefined, 0, 20, 45],
@@ -111,8 +113,10 @@ function przypadek(los) {
   return { v, pt, st, termin, typ: z(PULE.pointType) };
 }
 
-function porownaj(p, opis) {
+// Porównanie jednego przypadku; T i N domyślnie prawdziwe, w kontroli dodatniej — zmieniony moduł.
+function porownaj(p, opis, T = wN.VildaGhTerminarz, N = wN.__karta) {
   const { v, pt, st, termin, typ } = p;
+  const zapisN = (...a) => { const w = N.__okno; w.__zapisy.length = 0; const r = wynik(() => N._tzSaveVisit(...a)); return { r, wpis: w.__zapisy[0] }; };
   expect(wynik(() => T.punktZgodnyZKarta(pt, st)), `${opis} punktZgodnyZKarta`).toEqual(wynik(() => O._tzPointMatchesCard(pt, st)));
   const zPunktuO = wynik(() => O._tzVisitFromPoint(pt)), zPunktuN = wynik(() => T.wizytaZPunktu(pt, PROGRAMY));
   const zKartyO = wynik(() => O._tzVisitFromCard(st, typ)), zKartyN = wynik(() => T.wizytaZKarty(st, typ));
@@ -194,26 +198,30 @@ describe('VildaGhTerminarz = dawna notatka wizyty kontrolnej karty GH/IGF-1', ()
       { drug: 'Omnitrope 10 mg', program: 'SNP', mgKgDay: 0.0266 })).toBe(false);
   });
 
-  it('porównanie wykrywa zmianę: zmienione zdanie, dawka do 2 miejsc i inna długość domyślna dają różnice', () => {
+  it('porównanie wykrywa zmianę: zmieniony moduł (zdanie, dawka do 2 miejsc, długość, Increlex, ghPointId, granica wieku) nie przechodzi porownaj()', () => {
     for (const [stare, nowe] of [["'Masa: '", "'Masa ciała: '"], ['d1.toFixed(3) === d2.toFixed(3)', 'd1.toFixed(2) === d2.toFixed(2)'],
-      ['dlugoscMin: 20', 'dlugoscMin: 15'], ["' mg/kg na podanie'", "' mg/kg/podanie'"]]) {
+      ['dlugoscMin: 20', 'dlugoscMin: 15'], ["' mg/kg na podanie'", "' mg/kg/podanie'"],
+      ['payload.ghPointId = String(v.ghPointId)', 'payload.ghPointId = v.ghPointId'], ['(t > 0 && t < 1000)', '(t > 0 && t <= 1000)']]) {
       expect(ZRODLO_MODULU.split(stare).length - 1, stare).toBe(1);
-      const w = { VildaGhDawka: wO.VildaGhDawka };
-      vm.runInNewContext(ZRODLO_MODULU.replace(stare, nowe), { window: w, globalThis: w });
-      const zmieniony = w.VildaGhTerminarz;
+      // Okno ze zmienionym modułem i tymi samymi funkcjami karty; ten sam realm, więc toEqual porównuje wprost.
+      const w = {};
+      loadBrowserScript('vilda_gh_programy_dane.js', w);
+      new Function('window', 'globalThis', ZRODLO_MODULU.replace(stare, nowe))(w, w);
+      loadBrowserScript('vilda_gh_dawka.js', w);
+      w.__zapisy = [];
+      w.VildaVault = { savePatientNote: (p) => { w.__zapisy.push(p); return 'zapisano'; } };
+      const Nm = karta(w);
       const los = losowy(7);
-      let roznic = 0;
+      let wykrytych = 0;
       for (let i = 0; i < 3000; i++) {
-        const { v, pt, st, termin } = przypadek(los);
-        if (zmieniony.punktZgodnyZKarta(pt, st) !== O._tzPointMatchesCard(pt, st)) roznic++;
-        const a = zapisO(...termin, v).wpis;
-        const fmt = N._tzFmtNaPodanie(v);
-        const b = zmieniony.wpis(...termin, v, fmt);
-        if (JSON.stringify(a) !== JSON.stringify(b)) roznic++;
+        try { porownaj(przypadek(los), `mutant #${i}`, w.VildaGhTerminarz, Nm); } catch (_) { wykrytych++; }
       }
-      expect(roznic, `${stare} → ${nowe}`).toBeGreaterThan(10);
+      expect(wykrytych, `${stare} → ${nowe}`).toBeGreaterThan(0);
     }
-  });
+    // Ten sam przebieg z prawdziwym modułem: bez wykrytych różnic (porównanie nie zgłasza fałszywie).
+    const los = losowy(7);
+    for (let i = 0; i < 3000; i++) porownaj(przypadek(los), `kontrola #${i}`);
+  }, 120_000);
 
   it('karta woła moduł, a dawnych funkcji notatki w niej nie ma', () => {
     for (const stara of ['function _tzFmtNum(', 'function _tzPointMatchesCard(', 'function _tzVisitFromPoint(', 'function _tzVisitFromCard(',
