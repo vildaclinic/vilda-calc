@@ -22600,6 +22600,25 @@ zmiany, zamiany wyroczni dotyczą jednego fragmentu i sprawdzają, że występuj
 (+ pin w `tests/unit/klirens-ui-model.test.mjs`), `tests/fixtures/wersje-zasobow.json` — z `npm run podbij-wersje`
 względem `audyt` `ff2d0ff`.
 
+## Teksty zaleceń i notatek kalkulatora GH/IGF-1 w czytelnym module (P-GH-DO-KARTY, etap 2, krok 3; `VildaGhZalecenia` w `vilda_gh_dawka_dane.js` wersja 3, `gh_igf_therapy.js`, 2026-12-02)
+
+**Co się zmieniło.** Czwarty obszar kroku 3 (teksty). Zdania zaleceń kopiowanych przyciskami „kliknij i skopiuj” —
+somatotropina codziennie (90/180 dni i ręczna liczba dni), Ngenla (te same warianty), Increlex — oraz notatki pod
+polem dawki dla Ngenla i Increlex składa czytelny moduł `VildaGhZalecenia`. Decyzja właściciela (wariant A,
+2026-12-02): moduł jest osobną sekcją istniejącego pliku `vilda_gh_dawka_dane.js`, więc nie dodaje wpisu w pamięci
+offline; przy etapie 3 przejdzie z kalkulatorem do paczki interfejsu wizyt. Karta nadal liczy dawki, liczbę sztuk,
+daty kontroli i odmienia liczebniki; moduł dostaje gotowe teksty liczb i tylko składa zdania. Notatki biorą liczby
+z danych (dawka zalecana Ngenla; dawka początkowa i największa Increlex na podanie), krok „co 0,04 mg/kg” zostaje
+w tekście (osobna wielkość z ChPL, której dane nie zapisują). Bez modułu karta się nie montuje.
+
+**Klasyfikacja i wpływ kliniczny.** Refaktoryzacja: każdy tekst zaleceń i notatki bez zmian co do znaku. Dowód: siatka
+kalkulatora (651 przypadków, zamraża skopiowane teksty) bez zmiany wzorca; kontrola dodatnia — jedno słowo zmienione
+w zdaniu modułu („krótko” → „tuż”) czerwieni siatkę.
+
+**Przypadek `wejście → oczekiwany wynik`** (`tests/unit/gh-programy-dane.test.mjs`, dane fikcyjne): Omnitrope, 0,8 mg/d,
+0,029 mg/kg/d, 90 dni, 8 wkładów, kontrola 02/03/2027 → cztery numerowane linie, m.in. „3. Wydano lek na 90 dni
+(8 wkładów preparatu Omnitrope a 10 mg)”.
+
 ## Dawka zalecana Ngenla i dawka początkowa IGF-1 kalkulatora GH/IGF-1 jako dane (P-GH-DO-KARTY, etap 2, krok 3; `vilda_gh_dawka_dane.js` wersja 3, `gh_igf_therapy.js`, 2026-12-02)
 
 **Co się zmieniło.** Trzeci obszar kroku 3 (dawki; zakresy programów przeszły do danych już w pierwszym obszarze):
