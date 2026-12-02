@@ -22600,6 +22600,47 @@ zmiany, zamiany wyroczni dotyczą jednego fragmentu i sprawdzają, że występuj
 (+ pin w `tests/unit/klirens-ui-model.test.mjs`), `tests/fixtures/wersje-zasobow.json` — z `npm run podbij-wersje`
 względem `audyt` `ff2d0ff`.
 
+## Notatka wizyty kontrolnej do Terminarza w czytelnym module (P-GH-DO-KARTY, etap 2, krok 3; `VildaGhTerminarz` w `vilda_gh_dawka_dane.js`, `gh_igf_therapy.js`, 2026-12-02)
+
+**Co się zmieniło.** Szósty obszar kroku 3 (notatka wizyty kontrolnej do Terminarza). Wpis, który karta GH/IGF-1
+przekazuje do `VildaVault.savePatientNote` po „Dodaj wizytę kontrolną do Terminarza” (90 dni, 180 dni, ustalona data),
+składa czytelny moduł `VildaGhTerminarz`, osobna sekcja `vilda_gh_dawka_dane.js` (wariant A jak teksty i daty: bez
+nowego wpisu w pamięci offline). Przeniesione 1:1 z karty:
+
+- **Wybór danych wizyty:** zgodność ostatniego punktu leczenia z kartą — ten sam preparat, program i dawka do
+  3 miejsc po przecinku w jednostce punktu (`punktZgodnyZKarta`); wizyta z punktu, z `ghPointId`, rodzajem punktu
+  i wiekiem punktu (`wizytaZPunktu`), albo z bieżącej karty, bez punktu (`wizytaZKarty`). Który punkt jest ostatni
+  (wg wieku, P-GH-WZNOWIENIE część 2), nadal wybiera karta.
+- **Wpis** (`wpis`): tytuł „Leczenie rhGH” albo — dla Increlex i programu IGF-1 — „Leczenie IGF-1 (mekasermina)”
+  (P-GH-INCRELEX-TYTUL); treść „Kontrola leczenia hormonem wzrostu / IGF-1.” z preparatem, programem, dawką, masą
+  (1 miejsce) i wzrostem (1 miejsce); kategoria, data, godzina, długość (domyślnie 20 min), `medication` (liczba
+  dawki z jednostką i częstością, bez nazwy preparatu; rodzaj: Włączenie → start, Zakończenie → stop, inaczej
+  change), `linkedAgeMonths`, `ghPointId`. Te same pola w tej samej kolejności.
+- **Dawka** w treści i w oknie (`tekstDawki`, `liniaDawki`): mg/kg/d do 3 miejsc i mg/d do 2; Ngenla — mg/tydz do
+  1 miejsca i mg/kg/tydz do 3; Increlex — „2 × … mg na dobę” i „… mg/kg na podanie” (formatowanie z `VildaGhDawka`,
+  P-GH-INCRELEX-PODANIE).
+- W karcie zostają zapis, okno „Dodaj wizytę kontrolną”, odczyt stanu pól i reguła „czy dość danych do zapisu”.
+  Podział wpisu na pola jawne i szyfrowane robi sejf — bez zmian.
+
+**Klasyfikacja i wpływ kliniczny.** Refaktoryzacja: wpis do Terminarza, okno i powiązanie z punktem bez zmian.
+Dowód: `tests/unit/gh-notatka-terminarza.test.mjs` porównuje moduł i prawdziwe funkcje karty, które go wołają,
+z wyrocznią — funkcjami wyciętymi dosłownie z karty sprzed zmiany (`tests/fixtures/gh-notatka-terminarza-przed.txt`) —
+na 20 000 losowych, powtarzalnych przypadkach (wszystkie preparaty i programy, także brak, NaN, tekst, zero, wartości
+ujemne, dawka karty przesunięta wokół granicy 3. miejsca): zgodność punktu, dane wizyty, cały wpis z kolejnością
+pól, tekst i linia dawki — 0 różnic; kontrola dodatnia (6 celowych zmian modułu, m.in. granica wieku punktu 1000 mies.
+i `ghPointId` bez zamiany na tekst) przechodzi przez to samo porównanie i każdą wykrywa. Niezależna weryfikacja
+(około 1,8 mln porównań, także stary kod z nowym wzorcem e2e): 0 różnic.
+`tests/e2e/gh-notatka-terminarza.spec.mjs` zapisuje okno i cały wpis z prawdziwego DocPro (Omnitrope, Genotropin,
+Ngenla 24 i 60 mg, Increlex; 90 i 180 dni, ustalona data; godzina i długość; wizyta z punktu i z karty) i porównuje
+ze wzorcem wygenerowanym na kodzie sprzed zmiany (`tests/fixtures/gh-notatka-terminarza-wzorzec.json`): 12 wpisów
+identycznych co do znaku.
+
+**Przypadki `wejście → oczekiwany wynik`** (dziś 17.06.2026): Omnitrope 10 mg, SNP, 38 kg, 1 mg/d, 90 dni, 08:15,
+30 min → tytuł „Leczenie rhGH”, „Dawka: 0,026 mg/kg/d (1,00 mg/d).”, kontrola 15.09.2026, `medication`
+{ change, 0,026… mg/kg/d, dzień }, `linkedAgeMonths` 108; Ngenla 24 mg, 33 kg, punkt Włączenia 21,8 mg/tydz →
+„Dawka: 21,8 mg/tydz (0,661 mg/kg/tydz).”, `ghPointId` punktu, `medication` { start, mg/kg/tydz, tydzień }, 20 min;
+Increlex 40 mg, 20 kg, 1,6 mg/d → „Leczenie IGF-1 (mekasermina)”, „Dawka: 2 × 0,8 mg na dobę (0,04 mg/kg na podanie).”.
+
 ## Daty kontroli kalkulatora GH/IGF-1 w czytelnym module (P-GH-DO-KARTY, etap 2, krok 3; `VildaGhDaty` w `vilda_gh_dawka_dane.js`, `gh_igf_therapy.js`, 2026-12-02)
 
 **Co się zmieniło.** Piąty obszar kroku 3 (daty kontroli). Kalendarz dni wolnych i reguły proponowanej daty kontroli

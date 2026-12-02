@@ -748,8 +748,8 @@
   "sha256": "76594e926e789122ca1283e0cc98d25e76ea5e84f5606515e01ba425ea4af7b9"
  },
  "gh_igf_therapy.js": {
-  "v": 44,
-  "sha256": "6467293f06877e09c33c10a816535ebf6ca4cd4eef02f7331be24dd75b5ee4f6"
+  "v": 45,
+  "sha256": "d6f4f25672a3ad5e2d464ece8103d3c794e8e9e8764385b5e0883e327c3a691f"
  },
  "gh_therapy_monitor.js": {
   "v": 72,
@@ -1488,8 +1488,8 @@
   "sha256": "e74deaae11774811ea819f7e7cdce5e22f04d7f2daecf09f2489fb2ae5e6310d"
  },
  "vilda_gh_dawka_dane.js": {
-  "v": 5,
-  "sha256": "b2737043af39a1f4f670c01c10f9adb4224a7b716aad8f88c0fc243c0fd8ac71"
+  "v": 6,
+  "sha256": "14379881644e1ada30ef823c78badfa62cda47231ff19dbf585397bd0116acb5"
  },
  "vilda_gh_opakowania.js": {
   "v": 1,

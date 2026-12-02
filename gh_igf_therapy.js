@@ -203,7 +203,7 @@
   }
   function daneDawekGotowe(){
     return ngenlaDawkaZalecana('Ngenla 24 mg') != null && ngenlaDawkaZalecana('Ngenla 60 mg') != null
-      && igfDawkaPoczatkowaDobowa() != null && zalecenia() != null && daty() != null;
+      && igfDawkaPoczatkowaDobowa() != null && zalecenia() != null && daty() != null && terminarz() != null;
   }
   // P-GH-DO-KARTY etap 2 krok 3 (teksty): zdania zaleceń i notatek składa VildaGhZalecenia (sekcja w
   // vilda_gh_dawka_dane.js); karta liczy i formatuje liczby, moduł tylko składa tekst — 1:1 jak dawniej.
@@ -309,6 +309,14 @@
     const d = window.VildaGhDaty;
     return d && typeof d.datyNgenla === 'function' ? d : null;
   }
+  // P-GH-DO-KARTY etap 2 krok 3 (notatka do Terminarza): tytuł, treść i pola wpisu wizyty kontrolnej oraz dane wizyty
+  // z punktu albo z karty składa VildaGhTerminarz (sekcja w vilda_gh_dawka_dane.js) — przeniesione 1:1 (_tzFmtNum,
+  // _tzPointMatchesCard, _tzVisitFromPoint, _tzVisitFromCard, _tzPerDoseParts, _tzDoseText, _tzDoseLine, składanie
+  // wpisu z _tzSaveVisit). Karta zapisuje wpis, pokazuje okno i czyta stan pól. Bez modułu karta się nie montuje.
+  function terminarz(){
+    const t = window.VildaGhTerminarz;
+    return t && typeof t.wpis === 'function' ? t : null;
+  }
   function isHoliday(d){ return daty().czySwieto(d); }
   function isWorkingDay(d){ return daty().czyRoboczy(d); }
   function addDays(date, offset){ return daty().dodajDni(date, offset); }
@@ -396,13 +404,12 @@
 
   // ============ Integracja z Terminarzem (Etap 1 · B-hybryda) ============
   // Dodaje wizytę kontrolną do Terminarza przez VildaVault.savePatientNote z
-  // bieżącym dawkowaniem. Split prywatności (ściśle ≤ obecny poziom aplikacji):
-  //   • JAWNE (plaintext-meta): tylko liczba dawki (medication.doseNum, BEZ nazwy
-  //     preparatu), kategoria, data, wiek-kotwica (linkedAgeMonths).
-  //   • SZYFROWANE (bodyCipher): nazwa preparatu, program/rozpoznanie, mg/d,
-  //     ghPointId, podsumowanie — w polu body (+ tytuł).
+  // bieżącym dawkowaniem. Pola wpisu dzieli sejf (vilda_vault.js, Bnp_POLA_JAWNE i Bnp_POLA_SZYFRU):
+  //   • jawne w zapisanym rekordzie: kategoria, data, wiek-kotwica (linkedAgeMonths) i ghPointId;
+  //   • szyfrowane (bodyCipher): tytuł, treść (preparat, program/rozpoznanie, dawka, masa, wzrost), godzina,
+  //     długość i medication (liczba dawki z jednostką, bez nazwy preparatu).
   // Synchronizacja pozostaje zero-knowledge (cały vault szyfrowany przed wysyłką).
-  function _tzFmtNum(n, dec){ if (n == null || !isFinite(n)) return '—'; try { return Number(n).toFixed(dec).replace('.', ','); } catch (_) { return '—'; } }
+  // Tytuł, treść, dawkę i pola wpisu składa VildaGhTerminarz (terminarz()); tu zostaje zapis, okno i odczyt pól.
   function _tzEsc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' })[c]; }); }
   function _tzToISODate(d){ if (!(d instanceof Date) || isNaN(d.getTime())) return null; return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
   function _tzFmtDatePl(d){ if (!(d instanceof Date) || isNaN(d.getTime())) return '—'; return String(d.getDate()).padStart(2,'0') + '.' + String(d.getMonth()+1).padStart(2,'0') + '.' + d.getFullYear(); }
@@ -461,39 +468,6 @@
     return points[points.length - 1];
   }
   function _tzLatestPoint(){ try { var p = window.ghTherapyPoints; return (Array.isArray(p) && p.length) ? ghOstatniPunktWgWieku(p) : null; } catch (_) { return null; } }
-  // Zgodność punktu z bieżącą kartą = preparat + dawka + program (decyzja: po tych trzech).
-  // Dawkę porównujemy w JEDNOSTCE punktu: leki tygodniowe (Ngenla / mg/kg/tydz) zestawiamy
-  // z mgKgWeek karty, dzienne z mgKgDay. Wcześniej zawsze brano mgKgDay, przez co punkty
-  // Ngenla (dawka tygodniowa) nigdy nie pasowały → tworzyły się duplikaty.
-  function _tzPointMatchesCard(pt, st){
-    if (!pt || !st) return false;
-    if (String(pt.drug || '') !== String(st.drug || '')) return false;
-    if (String(pt.program || '') !== String(st.program || '')) return false;
-    var weekly = !!(pt.doseUnit && /tydz/.test(pt.doseUnit));
-    var d1 = (typeof pt.dose === 'number') ? pt.dose : NaN;
-    var d2 = weekly ? st.mgKgWeek : st.mgKgDay;
-    d2 = (typeof d2 === 'number') ? d2 : NaN;
-    return (isFinite(d1) && isFinite(d2)) ? d1.toFixed(3) === d2.toFixed(3) : false;
-  }
-  function _tzVisitFromPoint(pt){
-    var prog = pt.program || '';
-    var t = Math.round((pt.ageYears || 0) * 12 + (pt.ageMonths || 0));
-    return {
-      program: prog, programLabel: (PROGRAMS[prog] && PROGRAMS[prog].label) || prog,
-      drug: pt.drug || '', mgKgDay: (typeof pt.dose === 'number') ? pt.dose : null,
-      mgDay: (typeof pt.doseAbs === 'number') ? pt.doseAbs : null,
-      weight: (typeof pt.weight === 'number') ? pt.weight : null,
-      height: (typeof pt.height === 'number') ? pt.height : null,
-      ageMonths: (t > 0 && t < 1000) ? t : null,
-      ghPointId: pt.id || null, pointType: pt.type || null, doseUnit: pt.doseUnit || 'mg/kg/d'
-    };
-  }
-  function _tzVisitFromCard(st, createType){
-    var weekly = !!(st.drug && /^Ngenla/.test(st.drug));
-    var du = weekly ? 'mg/kg/tydz' : 'mg/kg/d';
-    var doseNum = weekly ? st.mgKgWeek : st.mgKgDay; // liczba dawki zgodna z jednostką
-    return { program: st.program, programLabel: st.programLabel, drug: st.drug, mgKgDay: doseNum, mgDay: st.mgDay, weight: st.weight, height: st.height, ageMonths: st.ageMonths, ghPointId: null, pointType: createType, doseUnit: du };
-  }
   // Czy mamy dość danych, by zapisać pacjenta (imię + komplet pomiaru + dawka/preparat/program)?
   // Jeśli nie — to tryb „tylko sprawdzam dawkę", nie tworzymy punktu ani wizyty.
   function _tzEnoughToSave(st){
@@ -504,36 +478,9 @@
   function _tzSaveVisit(patientId, dueDateISO, dueTime, durationMin, v){
     var V = (typeof window !== 'undefined') ? window.VildaVault : null;
     if (!V || typeof V.savePatientNote !== 'function') return Promise.reject(new Error('Terminarz niedostępny.'));
-    // JAWNE: medication tylko z liczbą dawki (BEZ nazwy preparatu). sanitizeMedication
-    // wymaga `action` (start/change/stop) — mapujemy z typu punktu GH; domyślnie
-    // 'change' (dawka w toku przy kontroli).
-    var medAction = (v.pointType === 'start') ? 'start' : (v.pointType === 'end') ? 'stop' : 'change';
-    var _du = v.doseUnit || 'mg/kg/d';
-    var medication = (v.mgKgDay != null) ? { action: medAction, doseNum: Number(v.mgKgDay), doseUnit: _du, freq: (/tydz/.test(_du) ? 'tydzień' : 'dzień') } : null;
-    // SZYFROWANE: nazwa preparatu, program/rozpoznanie, mg/d, ghPointId — w body.
-    var lines = ['Kontrola leczenia hormonem wzrostu / IGF-1.'];
-    if (v.drug) lines.push('Preparat: ' + v.drug + '.');
-    if (v.programLabel) lines.push('Program: ' + v.programLabel + '.');
-    if (v.mgKgDay != null || v.mgDay != null) lines.push('Dawka: ' + _tzDoseText(v) + '.');
-    if (v.weight != null) lines.push('Masa: ' + _tzFmtNum(v.weight, 1) + ' kg.');
-    if (v.height != null) lines.push('Wzrost: ' + _tzFmtNum(v.height, 1) + ' cm.');
-    // P-GH-INCRELEX-TYTUL (2026-10-05, polecenie właściciela): wpis Increlex (program IGF-1) ma tytuł właściwy dla
-    // IGF-1, jak nagłówek Karty pacjenta „Leczony IGF-1 (mekasermina)”; GH bez zmian. Tytuł to tekst dla lekarza,
-    // nic go nie dopasowuje. Rejestr: docs/clinical/ALGORITHMS.md, P-GH-INCRELEX-TYTUL.
-    var payload = {
-      patientId: patientId,
-      category: 'treatment',
-      title: (/^Increlex/.test(String(v.drug || '')) || v.program === 'IGF-1') ? 'Leczenie IGF-1 (mekasermina)' : 'Leczenie rhGH',
-      body: lines.join('\n'),
-      dueDateISO: dueDateISO,
-      durationMin: (durationMin != null ? durationMin : 20)
-    };
-    if (dueTime) payload.dueTime = dueTime;
-    if (medication) payload.medication = medication;
-    if (v.ageMonths != null) payload.linkedAgeMonths = v.ageMonths;
-    // Etap 3: ghPointId jako pole JAWNE (zapytywalny link do punktu GH) — nie w body.
-    if (v.ghPointId) payload.ghPointId = String(v.ghPointId);
-    return V.savePatientNote(payload);
+    // Wpis (tytuł, treść, pola) składa VildaGhTerminarz.wpis, 1:1 jak dawniej tutaj; na pola jawne i szyfrowane
+    // dzieli go sejf (opis nad blokiem Terminarza).
+    return V.savePatientNote(terminarz().wpis(patientId, dueDateISO, dueTime, durationMin, v, _tzFmtNaPodanie(v)));
   }
   function _tzToast(msg){
     // P-DYMKI: dymek przez jeden moduł (vilda_dymek.js); położenie względem docka i strzałki daje klasa .vilda-dymek,
@@ -563,14 +510,14 @@
     var st = _tzCardState();
     var latest = _tzLatestPoint();
     var v;
-    if (latest && _tzPointMatchesCard(latest, st)) {
-      v = _tzVisitFromPoint(latest);            // wizyta linkuje istniejący punkt (ghPointId)
+    if (latest && terminarz().punktZgodnyZKarta(latest, st)) {
+      v = terminarz().wizytaZPunktu(latest, PROGRAMS); // wizyta linkuje istniejący punkt (ghPointId)
     } else {
       if (!_tzEnoughToSave(st)) {
         _tzToast('Aby dodać wizytę kontrolną, uzupełnij imię i pomiar pacjenta (wiek, waga, wzrost). Teraz możesz tylko sprawdzić dawkę.');
         return;
       }
-      v = _tzVisitFromCard(st, null);           // wizyta z bieżącej karty, bez tworzenia punktu (pointType=null, ghPointId=null)
+      v = terminarz().wizytaZKarty(st, null);   // wizyta z bieżącej karty, bez tworzenia punktu (pointType=null, ghPointId=null)
     }
     var dueDateISO = _tzToISODate(controlDate);
     var pid = _tzCurrentPatientId();
@@ -582,8 +529,8 @@
     var card = doc.createElement('div');
     card.style.cssText = 'background:#fff;border-radius:16px;max-width:440px;width:100%;box-shadow:0 18px 50px rgba(0,40,48,.28);padding:18px 20px;font-family:inherit;margin:auto;color:#1a2b30;';
 
-    var doseLine = (v.mgKgDay != null) ? _tzDoseLine(v) : '—';
-    var pointLine = ((v.weight != null ? (_tzFmtNum(v.weight,1) + ' kg') : '—') + ' · ' + (v.height != null ? (_tzFmtNum(v.height,1) + ' cm') : '—'));
+    var doseLine = (v.mgKgDay != null) ? terminarz().liniaDawki(v, _tzFmtNaPodanie(v)) : '—';
+    var pointLine = ((v.weight != null ? (terminarz().liczba(v.weight,1) + ' kg') : '—') + ' · ' + (v.height != null ? (terminarz().liczba(v.height,1) + ' cm') : '—'));
     var rowK = 'flex:0 0 118px;font-size:12.5px;color:#5b6672;';
     var rowV = 'flex:1;font-size:13.5px;color:#1a2b30;font-weight:500;';
     var rowWrap = 'display:flex;gap:10px;padding:9px 0;border-bottom:1px solid #f0f4f5;align-items:flex-start;';
@@ -1706,7 +1653,7 @@
   // komunikat liczy od ostatniego wpisu lekarza (givenDoseRounding). Zakres programu (0,04–0,12 mg/kg na podanie)
   // sprawdzany po zaokrągleniu granic do kroku (igfDoseOutOfRange), żeby dawka początkowa 0,04 mg/kg zaokrąglona do
   // 0,1 mg nie była poza zakresem. Wizyta kontrolna (Terminarz): Increlex jako 2 × dawka na podanie i mg/kg na podanie
-  // (_tzPerDoseParts). Rejestr: docs/clinical/ALGORITHMS.md, P-GH-INCRELEX-PODANIE.
+  // (VildaGhTerminarz z formatowaniem z _tzFmtNaPodanie). Rejestr: docs/clinical/ALGORITHMS.md, P-GH-INCRELEX-PODANIE.
   let igfLoweredDose = null;      // wynik dawkaNaPodanie, gdy dawkę obniżono do limitu 0,12 mg/kg na podanie
   let perDoseKgTyping = false;    // lekarz pisze w polu mg/kg na podanie — nie nadpisujemy go
   function isPerDoseDrug(drug){
@@ -2071,31 +2018,11 @@
       recalc();
     }
   }
-  // Oś czasu: Increlex jako 2 × dawka na podanie i mg/kg na podanie.
-  function _tzPerDoseParts(v){
+  // Wizyta kontrolna (Terminarz): Increlex jako 2 × dawka na podanie i mg/kg na podanie — VildaGhTerminarz dostaje
+  // formatowanie liczby z VildaGhDawka, gdy preparat ma schemat „na podanie”; inaczej null.
+  function _tzFmtNaPodanie(v){
     const mod = ghDoseModule();
-    return (isPerDoseDrug(v.drug) && mod && v.mgDay != null && v.mgKgDay != null)
-      ? ['2 × ' + mod.fmt(v.mgDay / 2) + ' mg na dobę', mod.fmt(v.mgKgDay / 2) + ' mg/kg na podanie']
-      : null;
-  }
-  // Oś czasu: dawka punktu w jednostce punktu (Ngenla — mg/tydz i mg/kg/tydz).
-  function _tzDoseText(v){
-    const perDose = _tzPerDoseParts(v);
-    if (perDose) return perDose[0] + ' (' + perDose[1] + ')';
-    if (/tydz/.test(v.doseUnit || '')) {
-      return (v.mgDay != null)
-        ? _tzFmtNum(v.mgDay * 7, 1) + ' mg/tydz (' + _tzFmtNum(v.mgKgDay, 3) + ' mg/kg/tydz)'
-        : _tzFmtNum(v.mgKgDay, 3) + ' mg/kg/tydz';
-    }
-    return _tzFmtNum(v.mgKgDay, 3) + ' mg/kg/d' + (v.mgDay != null ? (' (' + _tzFmtNum(v.mgDay, 2) + ' mg/d)') : '');
-  }
-  function _tzDoseLine(v){
-    const perDose = _tzPerDoseParts(v);
-    if (perDose) return perDose[0] + ' · ' + perDose[1];
-    if (/tydz/.test(v.doseUnit || '')) {
-      return (v.mgDay != null ? _tzFmtNum(v.mgDay * 7, 1) + ' mg/tydz · ' : '') + _tzFmtNum(v.mgKgDay, 3) + ' mg/kg/tydz';
-    }
-    return _tzFmtNum(v.mgKgDay, 3) + ' ' + (v.doseUnit || 'mg/kg/d') + (v.mgDay != null ? (' · ' + _tzFmtNum(v.mgDay, 2) + ' mg/d') : '');
+    return (isPerDoseDrug(v.drug) && mod) ? mod.fmt : null;
   }
 function recalc(){
     refreshProposalForProgram();
