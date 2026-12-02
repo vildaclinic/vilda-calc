@@ -197,14 +197,42 @@ function Pl_cancel(){
 function Pl_canPreload(){
   return c!=="start"&&!Su_updateReloadPending&&!o.hidden&&tt()<At&&l[c]?.loaded;
 }
+function Pl_calendarReady(){
+  try{
+    var frame=l.terminarz.frame,win=frame.contentWindow,doc=frame.contentDocument;
+    if(!win.VildaAuthUI?.isBootReady?.()||!win.VildaVault?.isUnlocked?.())return false;
+    var next=doc?.querySelector("#terminarzRoot #tzNext"),title=doc?.querySelector("#terminarzRoot .tz-title");
+    return !!(next&&!next.disabled&&title?.textContent.trim()&&next.getClientRects().length&&title.getClientRects().length);
+  }catch{return false}
+}
 function Pl_schedule(){
   Pl_cancel();
   if(!Pl_canPreload())return;
   var generation=Pl_generation;
-  function run(){
+  function now(){return a.performance?.now?.()??Date.now()}
+  var deadline=c==="terminarz"?now()+6000:0;
+  function step(idle){
     if(generation!==Pl_generation)return;
     Pl_task=null;
     if(!Pl_canPreload())return;
+    // The calendar's load event precedes session restoration and its first
+    // toolbar. A background iframe can monopolize the same renderer during
+    // that gap. A locked or failed calendar still releases this bounded wait.
+    if(deadline){
+      var remaining=deadline-now();
+      if(remaining>0&&!Pl_calendarReady()){
+        Pl_task={idle:false,id:a.setTimeout(step,Math.min(200,remaining))};
+        return;
+      }
+    }
+    if(!idle){
+      var run=function(){step(true)};
+      try{
+        if(typeof a.requestIdleCallback==="function")Pl_task={idle:true,id:a.requestIdleCallback(run,{timeout:6000})};
+        else Pl_task={idle:false,id:a.setTimeout(run,2500)};
+      }catch{Pl_task={idle:false,id:a.setTimeout(run,2500)}}
+      return;
+    }
     var next=["start"].concat(Object.keys(d)).find(function(route){
       return route!=="terminarz"&&route!=="lab"&&!l[route];
     });
@@ -212,10 +240,7 @@ function Pl_schedule(){
     // The new frame's load callback schedules the next slot. Its bootstrap
     // never competes with a second speculative bootstrap started in this task.
   }
-  try{
-    if(typeof a.requestIdleCallback==="function")Pl_task={idle:true,id:a.requestIdleCallback(run,{timeout:6000})};
-    else Pl_task={idle:false,id:a.setTimeout(run,2500)};
-  }catch{Pl_task={idle:false,id:a.setTimeout(run,2500)}}
+  step(false);
 }
 function Pt(){Ss_refresh(true);Pl_schedule()}
 function B(t){t=y(t);if(t===c)Sp_invalidate();if(t===c)Dpd_invalidate();if(Sn_focusTarget&&Sn_focusTarget.route===t)Sn_cancelPaneFocus();if(t===c||t==="start"){Sn_cancelRequest();b=null}var Sn_reloadOwned=Sn_auth&&Sn_auth.route===t&&Sn_isAuthHistoryCurrent(Sn_auth.win);Sn_quietClose(t);if(Sn_reloadOwned&&!Sn_pendingBack){Sn_pendingBack={navigation:null};try{a.history.back()}catch{Sn_pendingBack=null}}if(Sn_target&&Sn_target.route===t)Sn_target.delivered=false;var e=l[t];if(!e){_(t),z(),g(t);return}Sw_blockDocument(e);e.loaded=!1;e.navigationGeneration+=1;Dpd_mirror();var r=d[t].src.indexOf("?")>=0?"&":"?";e.frame.src=d[t].src+r+"_r="+Date.now(),z(),g(t)}/* P-POWLOKA-PANELE (zgloszenie wlasciciela 2026-09-28): przelaczenie paneli nie wywoluje pagehide, wiec panel docelowy startowal albo budzil sie bez aktualnej sesji glownej (pusty formularz DocPro po szybkim przejsciu ze Start, albo tylko szesc pol z lustra bez daty urodzenia). Teraz: przed przelaczeniem panel zrodlowy zapisuje wspolny stan i sesje glowna z force (Gp_f), a panel docelowy - jesli sesja glowna zmienila sie od jego ostatniego odtworzenia (odcisk Gp_s bez pola timestampISO) - odtwarza wspolny stan i sesje glowna ponownie (Gp_p); panel tworzony dopiero teraz startuje juz po zapisie. Po kazdym przelaczeniu panel docelowy odswieza karte Podsumowanie wynikow po dwu klatkach (Gp_u): przeliczenie glownego formularza idzie przez requestAnimationFrame, ktore w ukrytym panelu moze czekac na widocznosc, a karta byla renderowana przed nim i nic jej potem nie odswiezalo (czerwony E2E odlamek 2/3 w CI: komplet pol, ale podsumowanie bez BMI). Rejestr: docs/clinical/ALGORITHMS.md, P-POWLOKA-PANELE. */// P-SESJA-AUTOR: only the current shell document may publish working state.

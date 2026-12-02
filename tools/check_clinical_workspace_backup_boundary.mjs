@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { applyAutoBackupScheduling, restoreBeforeAutoBackupScheduling } from './auto-backup-navigation-delta.mjs';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const hashes = {
   'vilda_file_export.js': '9ec1ebe6cee9aafc3a8a7d9bfd6ab151070785e256d575e76980192b4523d15a',
@@ -14,6 +15,11 @@ export function verifyClinicalWorkspaceBackup(repository = root) {
     || new Set(manifest.files.map(entry => entry.path)).size !== 2) throw new Error('Backup manifest changed');
   for (const entry of manifest.files) {
     let source = readFileSync(resolve(repository, entry.path), 'utf8');
+    if (entry.path === 'vilda_file_export.js') {
+      const previous = restoreBeforeAutoBackupScheduling(source);
+      if (applyAutoBackupScheduling(previous) !== source) throw new Error('Auto-backup scheduler replay differs');
+      source = previous;
+    }
     if (hashes[entry.path] !== entry.baseSHA256 || hash(source) !== entry.integratedSHA256 || source.split(entry.inserted).length !== 2) throw new Error('Backup runtime changed');
     source = source.replace(entry.inserted, '');
     for (const patch of [...entry.patches].reverse()) {
