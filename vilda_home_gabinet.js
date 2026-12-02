@@ -1257,7 +1257,14 @@
       requestPatientClose(toggle);
     };
     d.addEventListener('pointerdown', event => { if (!visitActions.contains(event.target)) setVisitMenu(false); });
-    visitActions.onfocusout = event => { if (!visitActions.contains(event.relatedTarget)) setVisitMenu(false); };
+    // Keyboard focus leaving Options closes it; a press outside is handled above.
+    // WebKit (Safari, the iPhone app) does not focus a pressed button: a tap on an
+    // item moves focus to nothing (relatedTarget null). Closing the menu then hid
+    // the item before its click, so no Options action worked on an iPhone.
+    // Chromium has no onfocusout property, hence the explicit listener.
+    visitActions.addEventListener('focusout', event => {
+      if (event.relatedTarget && !visitActions.contains(event.relatedTarget)) setVisitMenu(false);
+    });
     header.querySelector('[data-trash-visit]').onclick = async () => {
       const id = target, capture = owns(id) && w.VildaHomeEncounter.captureVisitTrash(id);
       setVisitMenu(false, true);

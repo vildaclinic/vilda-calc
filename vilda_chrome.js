@@ -634,6 +634,48 @@ function Cm_clearContext(ownSave){
     return {win:win,doc:doc,button:button,clcr:clcr,rapid:rapid,card:card,closePatient:closePatient,patientId:patientId,visitId:closePatient?Cm_closeVisitId(win,patientId):null,guard:guard,owner:owner,host:host,href:String(win.location.href),hostHref:String(r.location.href)};
   }catch{return null}
 }
+// P-WYCZYSC-START: after a reload (an app update, or the iPhone app reopened) a
+// visit that could not be reopened leaves Start or the office above the
+// session's patient. The status then warns of unsaved data, yet no visible form
+// can act. Clear reopens that patient's card and asks the card's close question
+// there, so the clinician sees whose data it concerns. A saved patient keeps
+// the previous rule: nothing is lost, and Start does not act on it.
+function Cm_clearReopenContext(){
+  var source=Ch_saveContext();if(!source)return null;
+  try{
+    var win=source.win,doc=source.doc,gabinet=win.VildaHomeGabinet,panel=win.VildaPanelPacjent;
+    var patientId=win.sessionStorage?.getItem("vildaCurrentPatientId")||null;
+    var screen=doc.querySelector("[data-vhome-screen]")?.getAttribute("data-vhome-screen");
+    if(!patientId||screen!=="start"&&screen!=="office"||doc.readyState==="loading")return null;
+    if(win.__VILDA_HOME_GABINET_PREVIEW__!==true||!win.VildaProAccess?.hasAccess()||typeof gabinet?.openOverview!=="function")return null;
+    if(gabinet.captureRapidClear?.()||gabinet.capturePatientClose?.()||panel?.wlasciciel?.()!==patientId||panel.nieaktualny?.())return null;
+    var owner=Cm_clearOwner(win),host=Cm_clearOwner(r);
+    if(!owner||!host||owner.guest||owner.userId!==host.userId||owner.guest!==host.guest||owner.unlocked!==host.unlocked)return null;
+    if(win.__vildaPersistRestoring===true||win.__vildaLustroWpis===true)return null;
+    var data=win.VildaDataImportExport,dob=win.VildaDobAge,indicator=win.VildaSaveStatusIndicator;
+    if(data?.isMainSessionRestorePending?.()||dob?.restorePending?.()||data?.isSaveUserDataPending?.()===true)return null;
+    var decision=indicator?.getCurrentDecision?.();
+    if(decision?.ready!==true||decision.state!=="dirty"&&decision.state!=="error"||indicator.getState?.()==="saving")return null;
+    if(Cm_clearBlocked(o,r)||doc!==o&&Cm_clearBlocked(doc,win))return null;
+    return {win:win,doc:doc,patientId:patientId,owner:owner};
+  }catch{return null}
+}
+function Cm_clearReopen(reopen,opener){
+  Cm_closeDrawer({reason:"handoff"});
+  if(!Ch_homeGabinet("openOverview",reopen.patientId)){Cm_refreshClear();return false}
+  var sequence=(Cm_clearReopen.sequence||0)+1,tries=0;Cm_clearReopen.sequence=sequence;
+  // The card renders synchronously; its form controls can settle a few ticks later.
+  (function ask(){
+    if(sequence!==Cm_clearReopen.sequence||Cm_clearCurrent.pending)return;
+    var source=Ch_saveContext(),owner=source&&Cm_clearOwner(source.win);
+    if(!source||source.win!==reopen.win||source.doc!==reopen.doc||!owner||owner.userId!==reopen.owner.userId||
+      reopen.win.sessionStorage.getItem("vildaCurrentPatientId")!==reopen.patientId)return;
+    var context=Cm_clearContext();
+    if(context&&context.closePatient&&context.card&&context.patientId===reopen.patientId){Cm_clearCurrent(opener);return}
+    if(++tries<40)r.setTimeout(ask,50);else Cm_refreshClear();
+  })();
+  return true;
+}
 function Cm_sameClearContext(context,ownSave){
   var current=Cm_clearContext(ownSave);if(!context||!current)return false;
   function same(a,b){return a.vault===b.vault&&a.userId===b.userId&&a.guest===b.guest&&a.unlocked===b.unlocked}
@@ -665,7 +707,9 @@ function Cm_clearPatientClick(button){
 function Cm_requestPatientClose(opener){return Cm_clearCurrent(opener,true)}
 function Cm_clearCurrent(opener,patientOnly){
   if(Cm_clearCurrent.pending)return false;
-  var context=Cm_clearContext();if(!context||patientOnly&&(!context.closePatient||opener?.ownerDocument!==context.doc)){Cm_refreshClear();return false}
+  var context=Cm_clearContext();
+  if(!context&&!patientOnly){var reopen=Cm_clearReopenContext();if(reopen)return Cm_clearReopen(reopen,opener)}
+  if(!context||patientOnly&&(!context.closePatient||opener?.ownerDocument!==context.doc)){Cm_refreshClear();return false}
   Cm_closeDrawer({reason:"handoff"});
   if(!Cm_sameClearContext(context)){Cm_refreshClear();return false}
   var request={context:context};Cm_clearCurrent.pending=request;Cm_refreshClear();
@@ -747,7 +791,8 @@ function Cm_refreshClear(){
   var source=Ch_saveContext();Cm_bindClear(source);
   var pending=Cm_clearCurrent.pending;
   if(pending&&!Cm_clearPendingCurrent(pending.context))Cm_clearCurrent.pending=false;
-  var context=Cm_clearContext(),available=!!context,busy=!!Cm_clearCurrent.pending,presentation=arguments[0];
+  var context=Cm_clearContext(),reopen=!context&&!Cm_clearCurrent.pending&&!!Cm_clearReopenContext();
+  var available=!!context||reopen,busy=!!Cm_clearCurrent.pending,presentation=arguments[0];
   var nativeLabel=source?.doc.querySelector?.("[data-docpro-clear-label]");
   if(nativeLabel){
     var docpro=source.win,assigned=Ce();
@@ -764,7 +809,7 @@ function Cm_refreshClear(){
     if(button.disabled!==disabled)button.disabled=disabled;
     Ch_attr(button,"aria-disabled",disabled);Ch_attr(button,"aria-busy",busy||preparing);
     var label=button.querySelector("[data-menu-clear-label]");
-    var closing=(pending?.context||context)?.closePatient;
+    var closing=(pending?.context||context)?.closePatient||reopen;
     var anonymous=!!(context&&!context.patientId&&(context.rapid||context.win.__VILDA_HOME_GABINET_PREVIEW__===true));
     var caption=closing?"Zamknij kart\u0119 pacjenta":anonymous?"Wyczy\u015b\u0107 obliczenie":"Wyczy\u015b\u0107";
     if(label&&label.textContent!==caption)label.textContent=caption;
