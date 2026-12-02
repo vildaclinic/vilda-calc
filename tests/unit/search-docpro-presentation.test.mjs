@@ -6,9 +6,11 @@ import { loadBrowserScript } from '../support/load-browser-script.mjs';
 // The control-visit writer is private to the production GH card. Extract its
 // actual declarations, including the existing dose formatter; never duplicate
 // its note payload or its daily/weekly/Increlex formatting in this test.
+// Since P-GH-DO-KARTY stage 2 step 3 the card writer delegates the payload to the
+// production VildaGhTerminarz module (vilda_gh_dawka_dane.js, loaded below).
 const source = fs.readFileSync(new URL('../../gh_igf_therapy.js', import.meta.url), 'utf8');
 const tree = parse(source, { ecmaVersion: 'latest', range: true });
-const required = new Set(['_tzFmtNum', 'ghDoseModule', 'isPerDoseDrug', '_tzPerDoseParts', '_tzDoseText', '_tzSaveVisit']);
+const required = new Set(['terminarz', 'ghDoseModule', 'isPerDoseDrug', '_tzFmtNaPodanie', '_tzSaveVisit']);
 const declarations = new Map();
 function visit(node) {
   if (!node || typeof node !== 'object') return;

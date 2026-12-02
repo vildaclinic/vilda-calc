@@ -546,7 +546,9 @@ describe('P-GH-WZNOWIENIE, część 2 — wizyta kontrolna Terminarza z ostatnie
   const qe = (okno) => {
     const src = zrodlo('gh_igf_therapy.js');
     const od = src.indexOf('function ghOstatniPunktWgWieku(');
-    const doK = src.indexOf('function _tzPointMatchesCard(', od);
+    // Koniec wycinka: następna funkcja karty po _tzLatestPoint (od P-GH-DO-KARTY etap 2 krok 3 zgodność punktu
+    // z kartą liczy VildaGhTerminarz, więc kotwicą jest _tzEnoughToSave zamiast dawnego _tzPointMatchesCard).
+    const doK = src.indexOf('function _tzEnoughToSave(', od);
     expect(od).toBeGreaterThan(-1);
     expect(doK).toBeGreaterThan(od);
     return new Function('window', `${src.slice(od, doK)}\nreturn _tzLatestPoint;`)(okno);
