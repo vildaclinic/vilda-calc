@@ -133,6 +133,29 @@ describe('scheduling the real patient-saved backup', () => {
       ? [...host.ramki.values()].find(frame => !frame.hidden) : originalQuery(selector);
     f.win.parent = host.win;
     f.win.frameElement = start;
+    // The lightweight DOM has plain className properties. Deliver real shell
+    // class changes at the next microtask, as a browser MutationObserver does.
+    const root = host.doc.documentElement, observers = new Set();
+    let className = root.className, queued = false;
+    Object.defineProperty(root, 'className', {
+      get: () => className,
+      set(value) {
+        if (value === className) return;
+        className = value;
+        if (queued || !observers.size) return;
+        queued = true;
+        Promise.resolve().then(() => { queued = false; for (const notify of observers) notify(); });
+      },
+    });
+    f.win.MutationObserver = class {
+      constructor(notify) { this.notify = notify; }
+      observe(target, options) {
+        expect(target).toBe(root);
+        expect(options.attributeFilter).toEqual(['class']);
+        observers.add(this.notify);
+      }
+      disconnect() { observers.delete(this.notify); }
+    };
     const openCalendar = () => {
       host.shell.navigate('terminarz');
       const calendar = host.ramki.get('terminarz.html');
@@ -140,7 +163,15 @@ describe('scheduling the real patient-saved backup', () => {
       expect(calendar.hidden).toBe(false);
       return calendar;
     };
-    return { ...f, save, openCalendar };
+    function readyCalendar() {
+      const calendar = openCalendar();
+      host.load('terminarz');
+      calendar.contentDocument.readyState = 'complete';
+      calendar.contentWindow.VildaAuthUI.isBootReady = () => true;
+      const next = calendar.contentDocument.createElement('button');
+      calendar.contentDocument.querySelector = selector => selector === '#terminarzRoot #tzNext' ? next : null;
+    }
+    return { ...f, save, openCalendar, readyCalendar, host, observers };
   }
   const advance = ms => vi.advanceTimersByTimeAsync(ms);
 
@@ -182,9 +213,43 @@ describe('scheduling the real patient-saved backup', () => {
     expect(f.vault.exportVaultBackup).not.toHaveBeenCalled();
     const button = calendar.contentDocument.createElement('button');
     calendar.contentDocument.querySelector = selector => selector === '#terminarzRoot #tzNext' ? button : null;
-    await advance(150);
+    await advance(1499);
+    expect(f.vault.exportVaultBackup).not.toHaveBeenCalled();
+    await advance(151); // One readiness poll and the entire quiet interval.
     expect(f.vault.exportVaultBackup).toHaveBeenCalledTimes(1);
     expect(f.state.prefs.lastVaultBackupFilename).toMatch(/\.wiw$/);
+  });
+
+  it('lets the next ready route settle after a warm calendar and ignores incidental root class changes', async () => {
+    const f = scheduled();
+    f.save();
+    await advance(3000);
+    f.readyCalendar();
+    await advance(2000); // Calendar ready at the 4 s check, backup due at 5.5 s.
+    f.host.shell.navigate('start');
+    await advance(500);
+    expect(f.vault.exportVaultBackup).not.toHaveBeenCalled();
+    await advance(1400);
+    f.host.doc.documentElement.classList.add('unrelated-layout-change');
+    await advance(99);
+    expect(f.vault.exportVaultBackup).not.toHaveBeenCalled();
+    await advance(1);
+    expect(f.vault.exportVaultBackup).toHaveBeenCalledTimes(1);
+    expect(f.observers.size).toBe(0);
+  });
+
+  it('caps the quiet interval for a newly ready route at the first outstanding deadline', async () => {
+    const f = scheduled();
+    f.save();
+    await advance(3000);
+    f.openCalendar();
+    await advance(8300);
+    f.host.shell.navigate('start');
+    await advance(699);
+    expect(f.vault.exportVaultBackup).not.toHaveBeenCalled();
+    await advance(1);
+    expect(f.vault.exportVaultBackup).toHaveBeenCalledTimes(1);
+    expect(f.observers.size).toBe(0);
   });
 
   it('backs up by the hard deadline even when the source frame stays hidden and the target never finishes', async () => {
@@ -249,6 +314,9 @@ describe('scheduling the real patient-saved backup', () => {
     const replaced = f.win.setTimeout.mock.calls[0][0];
     await advance(1000);
     f.save('second');
+    expect(f.observers.size).toBe(1);
+    f.host.shell.navigate('start');
+    f.host.doc.documentElement.classList.add('unrelated-layout-change');
     await advance(2999);
     replaced(); await settle();
     expect(f.vault.exportVaultBackup).not.toHaveBeenCalled();
@@ -277,6 +345,7 @@ describe('scheduling the real patient-saved backup', () => {
     }
     await settle();
     expect(f.vault.exportVaultBackup).toHaveBeenCalledTimes(1);
+    expect(f.observers.size).toBe(0);
     await advance(12000);
     expect(f.storage.putPrefs).toHaveBeenCalledTimes(1);
   });
