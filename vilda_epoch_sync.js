@@ -8,13 +8,18 @@
   // a cloud-only tab with its own empty store) must first hydrate its own data.
   const hydrated = new WeakMap();
   const observed = new WeakSet();
-  function rememberHydration(vault,head,check) {
+  const passwordMerges = new WeakSet();
+  function verifiedPasswordMerge(options) {
+    const proof = options?.epochPasswordProof;
+    return passwordMerges.has(proof) ? proof : null;
+  }
+  function rememberHydration(vault,head,check,credential) {
     if (!observed.has(vault)) {
       observed.add(vault);
       const clear = () => hydrated.delete(vault);
       vault.onLock?.(clear); vault.onUnlock?.(clear);
     }
-    hydrated.set(vault,{head,check});
+    hydrated.set(vault,{head,check,credential});
   }
   function sameLocalSession(vault,head) {
     const local = hydrated.get(vault);
@@ -132,14 +137,26 @@
     const fresh = await readState(ctx.slotId,ctx.deviceCapability,check);
     if (!same(fresh,head)) { verifyFloor(fresh,head); throw conflict(); }
     const beforeApply = await ctx.readCheckpoint(); check(); verifyFloor(head,beforeApply.floor);
-    const mergeResult = await vault.mergeSyncPayload(payload,{onProgress:runtime.progress}); check();
+    const proof = {check,enrolled:ctx.enrolledPassword};
+    passwordMerges.add(proof);
+    let mergeResult;
+    try { mergeResult = await vault.mergeSyncPayload(payload,{onProgress:runtime.progress,epochPasswordProof:proof}); }
+    finally { passwordMerges.delete(proof); }
+    check();
     await ctx.markApplied(head); check();
-    rememberHydration(vault,head,check);
+    rememberHydration(vault,head,check,ctx.ephemeral ? payload.credential ?? null : null);
     runtime.merged(mergeResult);
     return {head,result:{action:'merged',etag:head.digest,mergeResult,staleDevice:mergeResult && mergeResult.staleDevice || null}};
   }
   async function push(vault, ctx, check, head) {
-    const payload = await vault.exportSyncPayload(); check();
+    const payload = await vault.exportSyncPayload({epochFullState:true}); check();
+    if (ctx.ephemeral) {
+      // A temporary session has no persistent password wrapper of its own.
+      // Carry the credential from the precise head this write replaces.
+      const current = hydrated.get(vault);
+      protocol(same(current?.head,head)); current.check();
+      payload.credential = current.credential;
+    }
     const sequence = head.sequence + 1;
     const draft = await seal(ctx.slotId,ctx.epoch,sequence,ctx.syncEncKey,payload); check();
     const query = {epoch:ctx.epoch,sequence,previous:head.digest,op:randomId(),digest:draft.digest};
@@ -147,7 +164,7 @@
       {method:'POST',headers:{'Content-Type':'application/octet-stream'},body:draft.bytes}),ctx.slotId);
     protocol(same(ack,{epoch:ctx.epoch,sequence,digest:draft.digest}));
     await ctx.pinCheckpoint(ack); check(); await ctx.markApplied(ack); check();
-    rememberHydration(vault,ack,check);
+    rememberHydration(vault,ack,check,ctx.ephemeral ? payload.credential : null);
     return {action:'uploaded',bytes:draft.bytes.length,etag:ack.digest};
   }
   async function cycle(vault, ctx, operation, check) {
@@ -372,7 +389,7 @@
         if (!staged) {
           const source = rotate || draft.sourceRetired ? {} : await confirmSource(vault,legacy,check,options.reviewedSource,false);
           const sequence = rotate ? old.sequence + 1 : 1;
-          const payload = await vault.exportSyncPayload(); check();
+          const payload = await vault.exportSyncPayload({epochFullState:true}); check();
           const sealed = await seal(draft.slotId,draft.epoch,sequence,draft.syncEncKey,payload); check();
           staged = await draft.stageSubmission({...source,...sealed,sequence,previous:rotate ? old.digest : null,keepRecoveryPasskeys:options.keepRecoveryPasskeys === true}); check();
         }
@@ -402,5 +419,5 @@
       return {action:rotate ? 'rotated' : 'activated',epoch:ack.epoch,sequence:ack.sequence};
     });
   }
-  root.VildaEpochSync = Object.freeze({configure(helpers) { runtime = helpers; },seal,readState,run,erase,activate,review});
+  root.VildaEpochSync = Object.freeze({configure(helpers) { runtime = helpers; },seal,readState,run,erase,activate,review,verifiedPasswordMerge});
 })(typeof window !== 'undefined' ? window : globalThis);

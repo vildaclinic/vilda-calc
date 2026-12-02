@@ -1,4 +1,7 @@
 import { createHash } from 'node:crypto';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 
 // Each case loads the complete application twice and opens its real IndexedDB vault.
@@ -112,12 +115,21 @@ async function start(page, context, options) {
   await connect(context, authority);
   await page.goto('/index.html', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.VildaSync && window.VildaVault);
-  const local = await page.evaluate(async pw => {
+  const local = await page.evaluate(async ({ currentPassword, originalPassword }) => {
     const vault = window.VildaVault;
-    const { userId } = await vault.createUser(pw, { label: 'Fikcyjne konto epoki', iterations: 10000 });
+    const { userId } = await vault.createUser(originalPassword || currentPassword,
+      { label: 'Fikcyjne konto epoki', iterations: 10000 });
+    let hasLegacyCredential = false;
+    if (originalPassword) {
+      await vault.changePassword(originalPassword, currentPassword);
+      const { credential } = await vault.exportSyncPayload();
+      hasLegacyCredential = Boolean(credential?.updatedAtISO && credential.passwordSalt
+        && credential.encryptedMasterByPassword?.iv && credential.encryptedMasterByPassword.data);
+    }
     const { slotId, authToken, authTokenHash } = await vault.getSyncMaterial();
-    return { userId, slotId, authToken, authTokenHash };
-  }, password);
+    return { userId, slotId, authToken, authTokenHash, hasLegacyCredential };
+  }, { currentPassword: password, originalPassword: options?.originalPassword });
+  if (options?.originalPassword) expect(local.hasLegacyCredential).toBe(true);
   authority.setLegacy(local);
   const recoveryCode = await page.evaluate(async pw => {
     const { recoveryCode } = await window.VildaVault.prepareSyncEpoch(pw);
@@ -220,12 +232,18 @@ test('dwie karty jednego urządzenia potwierdzają kolejne wersje w kolejności'
   expect((await checkpoint(other)).applied).toMatchObject(expected);
 });
 
-test('aktualny kod odzyskuje kartotekę przez formularz na nowym komputerze', async ({ page, context, browser, baseURL }) => {
-  const { authority, recoveryCode } = await start(page, context);
+test('aktualny kod odzyskuje kartotekę przez formularz, a nowe hasło działa po pierwszym scaleniu i ponownym uruchomieniu', async ({
+  page, context, playwright, browserName, launchOptions, baseURL
+}) => {
+  const { authority, userId: sourceUserId, recoveryCode } = await start(page, context,
+    { originalPassword: 'Pierwsze-fikcyjne-haslo-profilu-514!' });
   await saveFictionalPatient(page);
   const firstCall = authority.calls.length;
-  const newComputer = await browser.newContext({ baseURL, serviceWorkers: 'block' });
+  const profile = await mkdtemp(join(tmpdir(), 'vilda-epoch-recovery-'));
+  const launch = () => playwright[browserName].launchPersistentContext(profile, { ...launchOptions, baseURL, serviceWorkers: 'block' });
+  let newComputer;
   try {
+    newComputer = await launch();
     await connect(newComputer, authority, false);
     const fresh = await newComputer.newPage();
     await fresh.goto('/index.html', { waitUntil: 'domcontentloaded' });
@@ -244,7 +262,50 @@ test('aktualny kod odzyskuje kartotekę przez formularz na nowym komputerze', as
     expect(actions).toEqual(expect.arrayContaining(['recovery', 'recover', 'state', 'blob']));
     expect(authority.deviceCount()).toBe(2);
     expect(actions).not.toContain('create');
-  } finally { await newComputer.close(); }
+    const userId = await fresh.evaluate(() => {
+      const vault = window.VildaVault, id = vault.getCurrentUser().userId;
+      vault.lock('user');
+      return id;
+    });
+    await newComputer.close();
+    newComputer = await launch();
+    await connect(newComputer, authority);
+    const reopened = await newComputer.newPage();
+    await reopened.goto('/index.html', { waitUntil: 'domcontentloaded' });
+    await reopened.waitForFunction(() => window.VildaAuthUI?.isBootReady());
+    expect(await reopened.evaluate(() => window.VildaVault.isUnlocked())).toBe(false);
+    const unlockWith = pw => reopened.evaluate(({ id, pw }) => window.VildaVault.unlockUser(id, pw), { id: userId, pw });
+    await expect(unlockWith(newPassword)).resolves.toMatchObject({ userId });
+    expect(await reopened.evaluate(async () => (await window.VildaVault.listPatients()).map(p => p.header.name))).toEqual(['Fikcyjna Anna']);
+    await reopened.evaluate(() => window.VildaVault.lock('user'));
+    await expect(unlockWith(password)).rejects.toThrow(/Nieprawidłowe hasło/);
+    expect(await reopened.evaluate(() => window.VildaVault.isUnlocked())).toBe(false);
+    await unlockWith(newPassword);
+    await reopened.evaluate(async () => {
+      await window.VildaSyncIntegration.setSyncEnabled(false);
+      await window.VildaSync.syncPush();
+    });
+    await page.evaluate(async () => {
+      await window.VildaSync.syncPull();
+      window.VildaVault.lock('user');
+    });
+    // The local recovery password must not replace the source device's account password.
+    await unlock(page, sourceUserId);
+    const changedPassword = 'Zmienione-globalne-haslo-fikcyjnego-konta-291!';
+    await page.evaluate(async ({ current, changed }) => {
+      await window.VildaVault.changePassword(current, changed);
+      await window.VildaSync.syncPush();
+    }, { current: password, changed: changedPassword });
+    await reopened.evaluate(async () => {
+      await window.VildaSync.syncPull();
+      window.VildaVault.lock('user');
+    });
+    await expect(unlockWith(newPassword)).rejects.toThrow(/Nieprawidłowe hasło/);
+    await expect(unlockWith(changedPassword)).resolves.toMatchObject({ userId });
+  } finally {
+    await newComputer?.close();
+    await rm(profile, { recursive: true, force: true });
+  }
 });
 
 test('konto chmurowe po blokadzie ponownie pobiera kartotekę przed wysłaniem zmian', async ({ page, context, browser, baseURL }) => {

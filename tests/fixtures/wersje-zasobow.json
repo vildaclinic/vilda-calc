@@ -1393,7 +1393,7 @@
  },
  "vilda_epoch_sync.js": {
   "v": 1,
-  "sha256": "dcdf405994542d3bfcbeb22b3965e455d2b562d475251d4d459921039b3235e7"
+  "sha256": "c65957455e737c0bdc5af5ddec9a5af9e5be53231fda257982ef5a14431ef838"
  },
  "vilda_estimated_intake.js": {
   "v": 3,
@@ -2301,7 +2301,7 @@
  },
  "vilda_vault.js": {
   "v": 304,
-  "sha256": "8c9e2fccd4429d2209aa46cfd66a4ca9a1df9a441ebfc6810db4843307667c2c"
+  "sha256": "e0da97e307b358585f6d30deda9dd78b446526bcffb8b2dd781f2653bd42affa"
  },
  "vilda_vault_protocol.js": {
   "v": 1,

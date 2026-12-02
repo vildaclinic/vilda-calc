@@ -14,6 +14,8 @@ Na koncie ze starszą synchronizacją lekarz przełącza kartotekę raz, na aktu
 
 Przy parowaniu QR nowy klient otrzymuje własne uprawnienie urządzenia. Po odblokowaniu konta wznawia synchronizację w tle, również po zamknięciu przeglądarki. Po skasowaniu danych przeglądarki potrzebne jest ponowne powiązanie lub odzyskanie. Starsza aplikacja nadal umożliwia dostęp do lokalnej kartoteki. Przed przejściem na innym urządzeniu zachowaj jego niewysłane wpisy.
 
+Na komputerze dodanym na stałe przez QR albo odzyskanym kodem lub aktualnym kluczem dostępu kolejne logowanie używa hasła wybranego na tym komputerze. Po późniejszej zmianie hasła konta w ustawieniach zsynchronizowane urządzenia przyjmą nowe hasło. Komputer pracujący offline przyjmie je po następnym pobraniu zmian.
+
 Odłączenie pozostałych urządzeń zmienia klucz przyszłego stanu i kod odzyskiwania. Dane już zapisane na odłączonym urządzeniu pozostają na nim. W razie utraty jedynego zaufanego urządzenia można użyć ostatniego potwierdzonego kodu lub klucza dostępu z nadal aktualnym uprawnieniem odzyskiwania. Przy odłączaniu urządzeń opcję zachowania odzyskiwania przez wcześniej powiązane passkeys wybiera się tylko wtedy, gdy utracone urządzenie nie ma dostępu do tych kluczy.
 
 ## Archiwalna dokumentacja protokołu v1
