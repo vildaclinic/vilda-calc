@@ -63,6 +63,15 @@
     } catch (_) { return null; }
   }
 
+  // A kartoteka form without an open card (P-FORMULARZ-BEZ-KARTY) has no patient
+  // to describe: its documents would carry data that cannot be saved anywhere.
+  function unboundForm() {
+    try {
+      var indicator = w.VildaSaveStatusIndicator;
+      return !!(indicator && typeof indicator.getUnboundForm === 'function' && indicator.getUnboundForm());
+    } catch (_) { return false; }
+  }
+
   function sameOwner(a, b) {
     return !!(a && b && a.id === b.id && a.sequence === b.sequence && a.loaded === b.loaded
       && a.source === b.source && a.route === b.route);
@@ -73,6 +82,9 @@
     if (!handlesPage()) { reason = 'Aby przygotować dokumenty, otwórz formularz pacjenta lub DocPro.'; phase = 'unavailable'; }
     else if (!professional()) { reason = 'Dokumenty pacjenta są dostępne w trybie PRO lub DocPro.'; phase = 'unavailable'; }
     else if (visibleContext() === 'separate') { reason = 'Dokumenty są dostępne w widocznym formularzu pacjenta lub wizyty.'; phase = 'unavailable'; }
+    // P-FORMULARZ-BEZ-KARTY: this document may still name the card that is no longer
+    // open, so the form's own qualifier is read before the owner check.
+    else if (unboundForm()) { reason = 'Otwórz kartę pacjenta, aby przygotować dokumenty.'; phase = 'unavailable'; }
     else if (!(current = owner())) { reason = 'Poczekaj na wczytanie danych pacjenta.'; phase = 'preparing'; }
     else if (w.VildaHomeWorkspace?.hasUnspecifiedSex?.()) { reason = 'Wybierz płeć, aby przygotować dokumenty z wynikami.'; phase = 'unavailable'; }
     else if (!summary && !(w.VildaPatientReportLoader && typeof w.VildaPatientReportLoader.ensure === 'function')) { reason = 'Przygotowywanie dokumentów pacjenta…'; phase = 'preparing'; }
@@ -690,6 +702,9 @@
     if (event.target && event.target.closest && event.target.closest('#calcForm')) invalidate();
   });
   d.addEventListener('vilda:professional-summary-updated', publish);
+  d.addEventListener('vilda:unbound-form-changed', function () {
+    if (active && !current(active)) invalidate(); else publish();
+  });
   ['vilda:intake-restore-readiness', 'vilda:dob-restored', 'vilda:initial-main-session-restore-settled',
     'vilda:load-choice-applied', 'vilda:home-encounter-changed'].forEach(function (name) {
     d.addEventListener(name, refreshSummaryAfterIntake);

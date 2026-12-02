@@ -505,3 +505,41 @@ describe('Documents retain their exact owner across deferred import completion',
     expect(h.dialog()).toBeNull();
   });
 });
+
+// P-FORMULARZ-BEZ-KARTY (owner decision 2026-12-02): documents need an open card.
+// A kartoteka form without one is unavailable with its reason. Fictional data only.
+describe('P-FORMULARZ-BEZ-KARTY: Dokumenty for a kartoteka form without an open card', () => {
+  const FORM = Object.freeze({ patientId: 'fictional-card-without-tab-id', name: 'Fikcyjny Pacjent Bez Karty' });
+  const REASON = 'Otwórz kartę pacjenta, aby przygotować dokumenty.';
+
+  it('are unavailable with the reason, announced to the shell, and return when the qualifier clears', () => {
+    const h = setup(); h.api.setSummaryState(ready);
+    expect(h.api.getState().disabled).toBe(false);
+    let form = FORM; const published = [];
+    h.w.VildaSaveStatusIndicator = { getUnboundForm: vi.fn(() => form) };
+    h.d.addEventListener('vilda:patient-documents-state', event => published.push(event.detail));
+    h.d.dispatchEvent(new Event('vilda:unbound-form-changed'));
+    expect(published.at(-1)).toEqual({ disabled: true, reason: REASON, busy: false });
+    expect(h.api.getState()).toMatchObject({ disabled: true, reason: REASON });
+    expect(h.api.getReadinessPhase()).toBe('unavailable');
+    form = null;
+    h.d.dispatchEvent(new Event('vilda:unbound-form-changed'));
+    expect(published.at(-1)).toMatchObject({ disabled: false });
+    expect(h.api.getState().disabled).toBe(false);
+  });
+
+  it('wins over the owner check: the document may still name the card that is no longer open', () => {
+    const h = setup(); h.api.setSummaryState(ready);
+    h.values.set('vildaCurrentPatientId', 'patient-a');
+    h.w.VildaSaveStatusIndicator = { getUnboundForm: () => FORM };
+    expect(h.api.getState()).toMatchObject({ disabled: true, reason: REASON });
+  });
+
+  it('reverse: a form without the qualifier (no visit, a typed new patient) stays enabled', () => {
+    const h = setup(); h.api.setSummaryState(ready);
+    h.w.VildaSaveStatusIndicator = { getUnboundForm: () => null };
+    expect(h.api.getState().disabled).toBe(false);
+    h.w.VildaSaveStatusIndicator = { getUnboundForm: () => { throw new Error('Fikcyjny błąd kwalifikatora.'); } };
+    expect(h.api.getState().disabled).toBe(false);
+  });
+});

@@ -6,7 +6,7 @@ const blank = () => ({ version: 1, name: '', user: { age: null, ageMonths: 0, se
 const patient = () => ({ version: 1, name: 'Fikcyjny Pacjent Bieżącego Formularza', user: { sex: 'M', age: 12, height: 150, weight: 40 } });
 
 function environment({ loaded = false, initial, guest = false, unlocked = true } = {}) {
-  const listeners = {}, windowListeners = {}, storage = new Map(), savedListeners = [];
+  const listeners = {}, windowListeners = {}, storage = new Map(), savedListeners = [], deletedListeners = [];
   const records = new Map();
   const committedSavePayloads = new WeakMap();
   let form = clone(initial || (loaded ? patient() : blank())), session = clone(form), clcr = null, sequence = 0, active = unlocked, stale = false, userId = 'fictional-current-user';
@@ -44,6 +44,7 @@ function environment({ loaded = false, initial, guest = false, unlocked = true }
           throw Object.assign(new Error('Fikcyjna zmiana właściciela zapisu.'), { code: 'SESSION_CHANGED' });
       },
       onPatientSaved(fn) { savedListeners.push(fn); },
+      onPatientDeleted(fn) { deletedListeners.push(fn); },
       savePatient: async value => commit(value),
       getPatient: vi.fn(async id => clone(records.get(id) || null)),
       getCommittedSavePayload: result => clone(committedSavePayloads.get(result) || null),
@@ -70,7 +71,8 @@ function environment({ loaded = false, initial, guest = false, unlocked = true }
     setForm(value) { form = clone(value); },
     edit() { api._debouncedOnFormChange({ isTrusted: true }); },
     patientId(value) { value == null ? storage.delete('vildaCurrentPatientId') : storage.set('vildaCurrentPatientId', value); },
-    sequence() { sequence++; }, setSequence(value) { sequence = value; }, notifySaved(value) { savedListeners.forEach(fn => fn(value)); }, account() { userId = 'fictional-other-user'; vaultEpoch++; }, stale() { stale = true; },
+    sequence() { sequence++; }, setSequence(value) { sequence = value; }, notifySaved(value) { savedListeners.forEach(fn => fn(value)); },
+    notifyDeleted(value) { deletedListeners.forEach(fn => fn(value)); }, account() { userId = 'fictional-other-user'; vaultEpoch++; }, stale() { stale = true; },
     lock() { active = false; vaultEpoch++; api._onLock(); }, unlock() { active = true; api._onUnlock(); },
     // A positive save fixture uses the real per-call receipt and immutable
     // snapshot readback. Generic vault notifications deliberately remain bare.
@@ -414,5 +416,109 @@ describe('first visit allocated while the unsaved-changes decision is open', () 
     expect(h.api.isCurrentDecisionAfterSave(decision.scope, receipt)).toBe(true);
     value.user.height = 151; h.setForm(value);
     expect(h.api.isCurrentDecisionAfterSave(decision.scope, receipt), 'edycja po zapisie').toBe(false);
+  });
+});
+
+// P-FORMULARZ-BEZ-KARTY (owner decision 2026-12-02): the form holds a kartoteka
+// patient's data while the tab has no card ID. The decision stays new_patient;
+// only the separate qualifier and the title say so. Fictional data only.
+describe('P-FORMULARZ-BEZ-KARTY: a kartoteka form without an open card is qualified, never bound', () => {
+  const CARD = 'fictional-card-without-tab-id';
+  const visitOf = patientId => ({ version: 1, visitId: '6c2e9b14-8d3a-4f57-b1e0-3a9d5c7f2e41', patientId,
+    clinicalDateISO: '2026-10-31', createdAtISO: '2026-10-31T09:00:00.000Z', origin: 'explicit' });
+  const TITLE = 'Formularz pacjenta Fikcyjny Pacjent Bieżącego Formularza bez otwartej karty. Otwórz kartę pacjenta albo wyczyść formularz.';
+  function unbound(options = {}, loaded = { ...patient(), visit: visitOf(CARD) }) {
+    const h = environment(options);
+    h.win.lastLoadedData = clone(loaded); h.setForm(patient()); h.edit(); vi.advanceTimersByTime(700);
+    return h;
+  }
+
+  it('keeps the new_patient state and decision; the qualifier names the form and binds nothing', () => {
+    const h = unbound();
+    expect(h.api.getState()).toBe('new_patient');
+    expect(h.api.getCurrentDecision()).toMatchObject({ ready: true, state: 'new_patient' });
+    h.writes.mockClear();
+    const form = h.api.getUnboundForm();
+    expect(form).toEqual({ patientId: CARD, name: 'Fikcyjny Pacjent Bieżącego Formularza' });
+    expect(Object.isFrozen(form)).toBe(true);
+    expect(h.api.getUnboundForm('new_patient')).toEqual(form);
+    expect(h.api._buildTitleAttr('new_patient')).toBe(TITLE);
+    expect(h.writes).not.toHaveBeenCalled();
+    expect(h.storage.has('vildaCurrentPatientId')).toBe(false);
+    expect(h.win._vildaCurrentPatientId).toBeUndefined();
+  });
+
+  it('takes the name from the loaded record, then its first and last name', () => {
+    const h = unbound({}, { version: 1, visit: visitOf(CARD), user: { lastName: 'Fikcyjna', firstName: '  Ola ' } });
+    expect(h.api.getUnboundForm()).toEqual({ patientId: CARD, name: 'Fikcyjna Ola' });
+    h.win.lastLoadedData = { version: 1, visit: visitOf(CARD) };
+    expect(h.api.getUnboundForm()).toEqual({ patientId: CARD, name: '' });
+    expect(h.api._buildTitleAttr('new_patient')).toBe('Formularz pacjenta bez otwartej karty. Otwórz kartę pacjenta albo wyczyść formularz.');
+  });
+
+  it('a stale pane ID of the same patient is not a card; the tab session is (P-POWLOKA-ID)', () => {
+    const h = unbound();
+    h.win._vildaCurrentPatientId = CARD;
+    expect(h.api.getUnboundForm()?.patientId).toBe(CARD);
+    h.win._vildaCurrentPatientId = 'fictional-other-pane-patient';
+    expect(h.api.getUnboundForm()).toBeNull();
+  });
+
+  it.each([
+    ['a typed new patient (no visit)', h => { h.win.lastLoadedData = patient(); }],
+    ['a visit without a patient', h => { h.win.lastLoadedData = { ...patient(), visit: visitOf(null) }; }],
+    ['no loaded record', h => { h.win.lastLoadedData = null; }],
+    ['the tab has the card ID', h => { h.patientId(CARD); }],
+    ['the rapid path', h => { h.win.VildaHomeGabinet = { isRapidIntake: () => true }; }],
+    ['the rapid Clear', h => { h.win.VildaHomeGabinet = { isRapidIntake: () => false, captureRapidClear: () => ({ clear() {} }) }; }],
+    ['an anonymous JSON file', h => { h.win.VildaDataImportExport.isCurrentAnonymousFile = () => true; }],
+    ['an independent file restore', h => { h.storage.set('vildaHomeIndependentFileRestore', '1'); }],
+    ['guest mode', h => { h.win.VildaGuestMode = true; }],
+    ['a restore in progress', h => { h.win.__vildaPersistRestoring = true; }],
+    ['a locked vault', h => { h.lock(); }],
+  ])('is absent for %s', (name, arrange) => {
+    const h = unbound(); expect(h.api.getUnboundForm()).not.toBeNull();
+    arrange(h);
+    expect(h.api.getUnboundForm('new_patient')).toBeNull();
+    expect(h.api._buildTitleAttr('new_patient')).not.toContain('bez otwartej karty');
+  });
+
+  it.each(['hidden', 'saved', 'dirty', 'saving', 'error'])('qualifies only new_patient, never %s', state => {
+    const h = unbound();
+    expect(h.api.getUnboundForm(state)).toBeNull();
+    expect(h.api._buildTitleAttr(state)).not.toContain('bez otwartej karty');
+  });
+
+  it('a save error stays an error', () => {
+    const h = unbound(); h.api.notifySaveFailed('Fikcyjny błąd zapisu.');
+    expect(h.api.getState()).toBe('error');
+    expect(h.api.getUnboundForm()).toBeNull();
+  });
+
+  it('announces a change of the qualifier once, after the state paints', async () => {
+    const h = environment(), events = [];
+    h.win.document.addEventListener('vilda:unbound-form-changed', event => events.push(event.type));
+    h.win.lastLoadedData = { ...patient(), visit: visitOf(CARD) }; h.setForm(patient()); h.edit(); vi.advanceTimersByTime(700);
+    await Promise.resolve();
+    expect(events).toEqual(['vilda:unbound-form-changed']);
+    h.api._forceTransition('new_patient'); await Promise.resolve();
+    expect(events).toHaveLength(1);
+    h.patientId(CARD); h.api._forceTransition('new_patient'); await Promise.resolve();
+    expect(events).toHaveLength(2);
+  });
+
+  it('deleting the open card re-evaluates the status from the shared reference', () => {
+    const h = environment({ loaded: true });
+    h.win.lastLoadedData = { ...patient(), visit: visitOf('fictional-current-patient') };
+    expect(h.api.getState()).toBe('saved');
+    // The card's own Clear of the ID (custom-fixes onPatientDeleted) does not repaint the indicator.
+    h.patientId(null);
+    vi.advanceTimersByTime(700);
+    expect(h.api.getState()).toBe('saved');
+    h.notifyDeleted({ patientId: 'fictional-current-patient' });
+    vi.advanceTimersByTime(250);
+    expect(h.api.getState()).toBe('new_patient');
+    expect(h.api.getUnboundForm()).toEqual({ patientId: 'fictional-current-patient', name: 'Fikcyjny Pacjent Bieżącego Formularza' });
+    expect(h.storage.has('vildaCurrentPatientId')).toBe(false);
   });
 });
