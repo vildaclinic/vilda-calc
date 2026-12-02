@@ -108,7 +108,7 @@ i nie jest objęta etapem 1.
 |---|---|---|---|
 | 0 | Warunki wstępne: scalenie #1120, makieta etapu 1, spis obliczeń bez czytelnego źródła, decyzje właściciela | brak | #1120 scalony 2026-11-30; makieta gotowa; spis obliczeń i lista testów gotowe poza repozytorium; decyzje otwarte |
 | 1 | „Dodaj leczenie” otwiera wybór rodzaju leczenia; rejestr modułów; sekcja GH w „Leczeniu” z dzisiejszym panelem i przejściem do DocPro | brak — bez zmiany zapisu i obliczeń | D1 = B, D9 potwierdzone, odstępstwa od makiety przyjęte (2026-12-01); scalony 2026-12-01 (#1139) — opis wykonania niżej |
-| 2 | Zestaw testów kalkulatora; czytelne źródło obu plików GH; wyjęcie obliczeń do czytelnych modułów (także `gh_therapy_segments.js`) | refaktoryzacja: wyniki bez zmian, wykazane testem różnicowym; bez takiego dowodu zmiana kliniczna (§3) | krok 1 scalony (#1144); D5, D6, D8, D10 i CI rozstrzygnięte 2026-12-01; krok 2 scalony (#1147 kalkulator, #1151 monitor); krok 3 w toku — tabela programów (#1162), przeliczenia jednostek (#1163), dawki (#1165), teksty (#1171) i daty kontroli (#1173) scalone, notatka do Terminarza w PR |
+| 2 | Zestaw testów kalkulatora; czytelne źródło obu plików GH; wyjęcie obliczeń do czytelnych modułów (także `gh_therapy_segments.js`) | refaktoryzacja: wyniki bez zmian, wykazane testem różnicowym; bez takiego dowodu zmiana kliniczna (§3) | krok 1 scalony (#1144); D5, D6, D8, D10 i CI rozstrzygnięte 2026-12-01; krok 2 scalony (#1147 kalkulator, #1151 monitor); krok 3 w toku — tabela programów (#1162), przeliczenia jednostek (#1163), dawki (#1165), teksty (#1171), daty kontroli (#1173) i notatka do Terminarza (#1176) scalone, dawki odniesienia w PR |
 | 3 | Kalkulator dawki i wydania leku w sekcji GH; wynik zapisany w otwartej wizycie | funkcjonalna: ten sam kod obliczeń, nowe miejsce i zapis w wizycie; makieta | po etapie 2 (D7: najpierw wyjęcie obliczeń); D2, D4, D10 rozstrzygnięte 2026-12-01 |
 | 4a | Wpis w Karcie: pierwsze Włączenie i punkt z pomiaru bieżącej wizyty | funkcjonalna: te same reguły `VildaGhPunkty`; makieta | po etapie 1; D11 = tak, z makietą do akceptacji (2026-12-01) |
 | 4b | Pozostałe działania na punktach z DocPro w Karcie (edycja, usuwanie i punkt wsteczny przeniesione do 4a 2026-12-01) | funkcjonalna | po 4a |
@@ -276,8 +276,13 @@ obszary po kolei, każdy w osobnym PR, z siatką kalkulatora bez zmiany wzorca j
   `VildaGhTerminarz`, sekcja w pliku danych dawki — tytuł, treść, dawka i pola wpisu wizyty kontrolnej oraz zgodność
   punktu z kartą i dane wizyty z punktu albo z karty, 1:1. Zapis, okno i odczyt pól zostają w karcie. Dowód: wyrocznia
   (20 000 przypadków) i wzorzec okna oraz całego wpisu z prawdziwego DocPro.
-- **Dalej:** dawki odniesienia z `gh_therapy_segments.js` (osobno, D12); później: jeden kalendarz dni wolnych dla karty
-  i Terminarza.
+  Scalony 2026-12-02 (#1176).
+- **Dawki odniesienia (siódmy obszar, gałąź `agent/gh-dawki-odniesienia`; decyzje właściciela 2026-12-02: jeden PR,
+  osobna tabela w pliku programów, własne liczby Ngenli i IGF-1):** `gh_therapy_segments.js` przepisany na czytelny
+  plik (dotąd bez czytelnego przodka); dawki odniesienia jako `VildaGhProgramyDane.dawkiOdniesienia` (wersja 4), osobno
+  od dawek domyślnych kalkulatora (D12). Dowód: test różnicowy z dosłowną kopią poprzedniego pliku.
+- **Dalej:** krok 3 kończy się na tym obszarze; pasmo typowej dawki w zminifikowanym `vilda_auth_ui.js` (trzecia
+  tabela D12) przejdzie z Kartą. Później: jeden kalendarz dni wolnych dla karty i Terminarza.
 
 ### Etap 3 — kalkulator w Karcie
 
@@ -412,7 +417,8 @@ Ustalenia analizy wstępnej (każde potwierdzone niezależnym, drugim sprawdzeni
   zamrozić (w listopadzie zmieniło je 16 commitów, w tym 2 scalenia). Narzędzie z analizy wstępnej nie obsługiwało pliku
   z drugim blokiem z #1120; rozszerzenie jest małe i zostało sprawdzone.
 - **`gh_therapy_segments.js`** nie ma czytelnego przodka (od pierwszego commita jest jedną zminifikowaną linią).
-  Jest mały; trzeba opisać jego obecne zachowanie testami i przepisać.
+  Jest mały; trzeba opisać jego obecne zachowanie testami i przepisać. Wykonane w kroku 3 (dawki odniesienia,
+  2026-12-02): czytelny plik z testem różnicowym względem dosłownej kopii poprzedniego.
 
 Możliwe drogi:
 

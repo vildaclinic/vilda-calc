@@ -285,6 +285,8 @@ describe('Increlex: dawka na podanie, krok 0,1 mg, nie więcej niż 0,12 mg/kg n
 
   it('procent dawki w Karcie pacjenta: 100% = 0,12 mg/kg na podanie = 0,24 mg/kg/d (punkty trzymają mg/kg/d)', () => {
     const s = {};
+    // Dawki odniesienia (100%) są od P-GH-DO-KARTY etap 2 krok 3 danymi w vilda_gh_programy_dane.js — strona ładuje oba pliki.
+    new Function('window', 'globalThis', fs.readFileSync(path.join(korzen, 'vilda_gh_programy_dane.js'), 'utf8'))(s, s);
     new Function('window', 'globalThis', 'module', fs.readFileSync(path.join(korzen, 'gh_therapy_segments.js'), 'utf8'))(s, s, undefined);
     const S = s.VildaGhSegments;
     expect(S.ghRecommendedDose('IGF-1', L)).toEqual({ target: 0.24, unit: 'mg/kg/d' });
