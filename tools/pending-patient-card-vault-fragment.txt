@@ -1,0 +1,58 @@
+// Each card reader still obtains its own current rows and profile through the
+// authorized adapter. Only identical ciphertext shares work with a card read
+// already in progress. Parsing separately keeps every consumer's objects private.
+const ProfileCardPending = new Map();
+let ProfileCardHooks = false;
+function ProfileClearCardReads() {
+  for (const batch of ProfileCardPending.values()) batch.snapshots.clear();
+  ProfileCardPending.clear();
+}
+async function ProfileReadCard(patientId) {
+  if (!ProfileCardHooks) {
+    ProfileCardHooks = true;
+    Ns(ProfileClearCardReads); Es(ProfileClearCardReads);
+  }
+  const session = VaultStrictReadSession({ strict: true });
+  const adapter = I(), account = b, key = ot, generation = CareTplNetworkGeneration;
+  function check() {
+    VaultStrictReadAssert(session);
+    PatientClinicalGuard(account);
+  }
+  check();
+  let batch = ProfileCardPending.get(patientId);
+  const leader = !batch || batch.adapter !== adapter || batch.account !== account
+    || batch.key !== key || batch.generation !== generation;
+  if (leader) {
+    batch = { adapter, account, key, generation, snapshots: new Map() };
+    ProfileCardPending.set(patientId, batch);
+  }
+  async function snapshot(row) {
+    check();
+    const cache = ProfileCardPending.get(patientId) === batch ? batch.snapshots : null;
+    let entry;
+    try {
+      const cipher = row.payloadCipher;
+      entry = cache?.get(row.snapshotId);
+      if (!entry || entry.iv !== cipher.iv || entry.data !== cipher.data) {
+        entry = { iv: cipher.iv, data: cipher.data, plain: L().decryptString(key, cipher.iv, cipher.data) };
+        cache?.set(row.snapshotId, entry);
+      }
+      return JSON.parse(await entry.plain);
+    } catch {
+      if (cache && cache.get(row.snapshotId) === entry) cache.delete(row.snapshotId);
+      return null; // ct has always represented an unreadable snapshot with a null payload.
+    } finally { check(); }
+  }
+  try {
+    const record = await VisitTrashPublicPatient(patientId, snapshot);
+    check();
+    if (record) record.profile = await ProfileRead(patientId, null, record);
+    check();
+    return record;
+  } finally {
+    if (leader) {
+      batch.snapshots.clear();
+      if (ProfileCardPending.get(patientId) === batch) ProfileCardPending.delete(patientId);
+    }
+  }
+}
