@@ -7274,7 +7274,7 @@ c.addEventListener("change",async function(C){
     return i.confirm("Kopia: "+describe(review.source)+". Kartoteka: "+describe(review.target)+". Zaimportować do karty "+review.patientId+"? Liczba zapisów w kopii: "+review.snapshots+". Liczba notatek: "+review.notes+".");
   },
   confirmMovedVisits(review){
-    return i.confirm("Część zapisów w kopii należy do innych kart ("+review.otherPatients.join(", ")+"). Do przywrócenia z kosza pod kartą "+review.patientId+": "+review.restore+". Zapisy, które pozostaną na dotychczasowych kartach: "+review.keep+". Kontynuować?");
+    return i.confirm("Część zapisów w kopii należy do innych kart ("+review.otherPatients.join(", ")+"). Do przywrócenia z kosza pod kartą "+review.patientId+": "+review.restore+". Na dotychczasowych kartach pozostaną zapisy: "+review.keep+" oraz notatki: "+review.keepNotes+". Kontynuować?");
   },
   confirmLegacyTarget(review){
     const target=review.targetName?"istniejącej karty „"+review.targetName+"”":"osobnej karty o wskazanym identyfikatorze";

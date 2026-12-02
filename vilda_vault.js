@@ -14679,7 +14679,7 @@ async function checkImportedRecordOwners(payload,id,session,options) {
   const adapter=I(),account=b;
   const check=()=>Bpz_pilnuj(session);
   check();
-  const kept=new Set(),otherPatients=new Set(),archived=new Set();
+  const kept=new Set(),keptNotes=new Set(),otherPatients=new Set(),archived=new Set();
   if(snapshotIds.size){
     const trash=await Bkz_czytaj(check);check();
     for(const row of trash){
@@ -14694,14 +14694,21 @@ async function checkImportedRecordOwners(payload,id,session,options) {
   }
   for(const key of noteIds){
     const existing=await adapter.getPatientNoteForUser(account,key);check();
-    if(existing&&existing.patientId!==id)throw new Error('Notatka z kopii należy do innej karty w kartotece.');
+    if(existing&&existing.patientId!==id){keptNotes.add(key);otherPatients.add(existing.patientId);}
   }
-  if(archived.size||kept.size){
-    const review={patientId:id,otherPatients:[...otherPatients],restore:archived.size,keep:kept.size};
+  if(keptNotes.size){
+    const refersToKeptNote=value=>typeof value==='string'?keptNotes.has(value):
+      !!value&&typeof value==='object'&&Object.entries(value).some(([key,field])=>keptNotes.has(key)||refersToKeptNote(field));
+    const links=(payload.patientNotes||[]).some(row=>!keptNotes.has(row?.id)&&refersToKeptNote(row))||
+      (payload.snapshots||[]).some(row=>!kept.has(row?.snapshotId)&&refersToKeptNote(row));
+    if(links)throw new Error('Kopia odwołuje się do notatki należącej do innej karty. Import przerwany.');
+  }
+  if(archived.size||kept.size||keptNotes.size){
+    const review={patientId:id,otherPatients:[...otherPatients],restore:archived.size,keep:kept.size,keepNotes:keptNotes.size};
     if(await options?.confirmMovedVisits?.(review)!==true)throw new Error('Zapis z kopii dotyczy innej karty. Import wymaga potwierdzenia.');
     check();
   }
-  return kept;
+  return {snapshots:kept,notes:keptNotes};
 }
 function backupPatientIdentity(envelope,payload) {
   checkBackupCollections(payload);
@@ -14799,7 +14806,7 @@ try {
 Bem_krokStart();try{const n=L(),r=un(t);if(r.kind!=="patient")throw new Error("Plik nie zawiera pacjenta (kind="+r.kind+").");let o=null;try{await Kn(r,ot),o=ot}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);if(typeof e!="string"||!e.length){const N=new Error("Ten plik by\u0142 zaszyfrowany innym has\u0142em. Wpisz has\u0142o ze starego konta.");throw N.code="NEEDS_PASSWORD",N}if(!r.wrappedMasterKey)throw new Error("Plik nie zawiera danych potrzebnych do otwarcia innym has\u0142em.");try{o=await n.unwrapMasterFromEnvelope(r,e)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);const C=new Error("Nieprawid\u0142owe has\u0142o dla tego pliku.");throw C.code="BAD_PASSWORD",C}}Bpz_pilnuj(Bpi_s);const importedHeader=await n.decryptJson(o,r.header.iv,r.header.data,n.checkImportJson),s=await n.decryptJson(o,r.payload.iv,r.payload.data,n.checkImportJson);Bpz_pilnuj(Bpi_s);if(PatientPortablePayload(s))await PatientPortableModules();CareMvpPreflightPayload(s);const i=backupPatientIdentity(r,s);
 const a=backupPatientHeader(s,importedHeader);
 const acceptedTarget=await checkSeparateBackupCard(i,a,s,Bpb_o,Bpi_s); Bpz_pilnuj(Bpi_s);
-const u=await V(a||{});Bpz_pilnuj(Bpi_s);let Bpi_teraz=new Date().toISOString();const Bpb_w=await Bzw_podBlokada(i,async function(){Bpz_pilnuj(Bpi_s);const kept=await checkImportedRecordOwners(s,i,Bpi_s,Bpb_o);Bpz_pilnuj(Bpi_s);Bpi_teraz=new Date().toISOString();const c=await I().getPatientForUser(b,i);Bpz_pilnuj(Bpi_s);await checkReviewedBackupTarget(acceptedTarget,i,c,Bpi_s);Bpz_pilnuj(Bpi_s);const l=!c,y=l?[]:await I().listSnapshotsForUser(b,i);Bpz_pilnuj(Bpi_s);const d=new Set;y.forEach(function(A){d.add(A.snapshotId)});const p=Array.isArray(s&&s.snapshots)?s.snapshots:[];let w=0,h=0;const O=[];for(let A=0;A<p.length;A+=1){const N=p[A];if(!N||!N.snapshotId){h+=1;continue}if(d.has(N.snapshotId)||kept.has(N.snapshotId)){h+=1;continue}const C=await V(await Bvisit_read(await Bvisit_read(N.payload||{},s.patientId||i,N),i,N));Bpz_pilnuj(Bpi_s);O.push(Object.assign({snapshotId:N.snapshotId,patientId:i,savedAtISO:N.savedAtISO||new Date().toISOString(),rev:mt(N),updatedAtISO:typeof N.updatedAtISO=="string"&&N.updatedAtISO?N.updatedAtISO:null,payloadCipher:C},Bm1(N),Bsw_przypisanie(N))),w+=1}for (let A=0;A<O.length;A+=1) {
+const u=await V(a||{});Bpz_pilnuj(Bpi_s);let Bpi_teraz=new Date().toISOString();const Bpb_w=await Bzw_podBlokada(i,async function(){Bpz_pilnuj(Bpi_s);const kept=await checkImportedRecordOwners(s,i,Bpi_s,Bpb_o);Bpz_pilnuj(Bpi_s);Bpi_teraz=new Date().toISOString();const c=await I().getPatientForUser(b,i);Bpz_pilnuj(Bpi_s);await checkReviewedBackupTarget(acceptedTarget,i,c,Bpi_s);Bpz_pilnuj(Bpi_s);const l=!c,y=l?[]:await I().listSnapshotsForUser(b,i);Bpz_pilnuj(Bpi_s);const d=new Set;y.forEach(function(A){d.add(A.snapshotId)});const p=Array.isArray(s&&s.snapshots)?s.snapshots:[];let w=0,h=0;const O=[];for(let A=0;A<p.length;A+=1){const N=p[A];if(!N||!N.snapshotId){h+=1;continue}if(d.has(N.snapshotId)||kept.snapshots.has(N.snapshotId)){h+=1;continue}const C=await V(await Bvisit_read(await Bvisit_read(N.payload||{},s.patientId||i,N),i,N));Bpz_pilnuj(Bpi_s);O.push(Object.assign({snapshotId:N.snapshotId,patientId:i,savedAtISO:N.savedAtISO||new Date().toISOString(),rev:mt(N),updatedAtISO:typeof N.updatedAtISO=="string"&&N.updatedAtISO?N.updatedAtISO:null,payloadCipher:C},Bm1(N),Bsw_przypisanie(N))),w+=1}for (let A=0;A<O.length;A+=1) {
   await I().putSnapshotForUser(b,PatientClinicalWriteValue(b,O[A]));
   // New patients become visible only once their header is written.
   if (c) directoryChanged = true;
@@ -14807,7 +14814,7 @@ const u=await V(a||{});Bpz_pilnuj(Bpi_s);let Bpi_teraz=new Date().toISOString();
 }
 await Bkz_poImporcie(O.map(function(Bq){return PatientClinicalWriteValue(PatientClinicalOperationAccount,Bq.snapshotId)}));if(O.length)Bem_zmiana("snap",O.map(function(Bq){return{patientId:i,snapshotId:Bq.snapshotId}}),Bpi_s);/* P-IMPORT-NAGROBEK (2026-10-06, zlecenie wlasciciela; przeglad A4): import karty, ktorej na tym urzadzeniu nie ma (usunieta albo nigdy nie pobrana), to jawne przywrocenie. lastSavedAtISO rekordu brany dotad z pliku byl starszy niz nagrobek z chmury, wiec pierwsze pobranie (regula N w Le, Bsl_usunPacjenta) kasowalo przywrocona karte po cichu. Chwila przywrocenia idzie na teraz - jak updatedAt wersji w Bkz_poImporcie. Import do istniejacej karty bez zmian. */const f=y.length+w,m=l?Bpi_teraz:(function(){let A=c&&c.lastSavedAtISO||"";return PatientClinicalWriteValue(PatientClinicalOperationAccount,(O.forEach(function(N){N.savedAtISO>A&&(A=N.savedAtISO)}),A||new Date().toISOString()))})(),E=c&&c.createdAtISO||s&&s.createdAtISO||new Date().toISOString();/* D-3 A: naglowek z najnowszej wersji karty po imporcie, nie z pliku. */const Bng_u=await Bng_zPliku(y,O,p,c?c.headerCipher:u);Bpz_pilnuj(Bpi_s);await I().putPatientForUser(b,PatientClinicalWriteValue(b,{patientId:i,headerCipher:Bng_u,createdAtISO:E,lastSavedAtISO:m,snapshotCount:f}));
 directoryChanged = true;
-Bpz_pilnuj(Bpi_s);/* P-NOTATKI-1 (G3, 2026-09-18): import karty pacjenta musi skasowac nagrobek tego pacjenta — inaczej wlasne scalanie (Le) usuwa go zaraz po imporcie albo przy pierwszym pobraniu, a notatki zostaja sierotami. Tak samo robi savePatient. */try{const Qi0=I();Qi0&&typeof Qi0.removeTombstoneForUser=="function"&&await Qi0.removeTombstoneForUser(b,PatientClinicalWriteValue(b,i))}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}return PatientClinicalWriteValue(PatientClinicalOperationAccount,{l:l,w:w,h:h,f:f})},Bpb_o),l=Bpb_w.l,w=Bpb_w.w,h=Bpb_w.h,f=Bpb_w.f;let _=0;try{const A=Array.isArray(s&&s.patientNotes)?s.patientNotes:[];if(A.length){const N=[];for(let Q=0;Q<A.length;Q+=1){const J=A[Q];!J||!J.id||N.push(Object.assign({},J,{patientId:i}))}/* P-NOTATKI-1 (G3, 2026-09-18): import karty pacjenta to jawne przywrocenie — kasuje takze nagrobki JEJ notatek. Bez tego (po naprawie G2, gdzie usuniecie pacjenta stawia nagrobki notatek) notatki z pliku byly odrzucane przez wlasne nagrobki i wracal sam pacjent, bez wynikow i zalecen. */Bpz_pilnuj(Bpi_s);try{const Qi1=I();if(Qi1&&typeof Qi1.removePatientNoteTombstoneForUser=="function")for(let Qi2=0;Qi2<N.length;Qi2+=1)N[Qi2]&&N[Qi2].id&&(await Qi1.removePatientNoteTombstoneForUser(b,PatientClinicalWriteValue(b,N[Qi2].id)),Bpz_pilnuj(Bpi_s))}catch(Bpi_x){PatientClinicalRethrow(Bpi_x);if(Bses_zmieniona(Bpi_s))throw Bpi_x}/* P-IMPORT-NAGROBEK: przy przywroceniu karty notatka z pliku, ktorej nie ma lokalnie, dostaje updatedAtISO = chwila przywrocenia - inaczej nagrobki notatek z chmury (stawiane przy usuwaniu pacjenta, P-NOTATKI-1 G2) wygrywaja przy pierwszym pobraniu. Notatka obecna lokalnie zostaje przy swojej dacie (nowsza edycja lokalna nie przegrywa ze starsza kopia z pliku). *//* E3-PR0b2b (P-NOTATKA-POZNIEJSZA): chwila zapisu nie wczesniejsza niz wersja z pliku (stempel), chwila tresci z pliku zostaje (Bnp_zImportu). */if(l)try{const Bpi_m=I();for(let Bpi_k=0;Bpi_k<N.length;Bpi_k+=1){const Bpi_n=N[Bpi_k];if(!Bpi_n||!Bpi_n.updatedAtISO)continue;let Bpi_lok=null;try{Bpi_lok=Bpi_m&&typeof Bpi_m.getPatientNoteForUser=="function"?await Bpi_m.getPatientNoteForUser(b,Bpi_n.id):null}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);Bpi_lok=null}Bpi_lok||(N[Bpi_k]=Bnp_zImportu(Bpi_n,Bpi_teraz))}}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}Bpz_pilnuj(Bpi_s);const C=await Le({schemaVersion:at,patients:[],tombstones:[],notes:[],noteTombstones:[],patientNotes:N,patientNoteTombstones:[]},{Bpb_imp:Bpb_IMPORT,Bses_s:Bpi_s.Bses_s});_=(C.addedPatientNoteCount||0)+(C.updatedPatientNoteCount||0);Bem_sekcje({patientNotes:N},Bpi_s)}}catch(Bpi_x){PatientClinicalRethrow(Bpi_x);CareMvpRethrowLineage(Bpi_x);if(Bses_zmieniona(Bpi_s))throw Bpi_x;_=0}Bem_partia("importPatientFromEnvelope");return PatientClinicalWriteValue(PatientClinicalOperationAccount,{patientId:i,isNew:l,addedSnapshots:w,skippedSnapshots:h,totalSnapshots:f,importedPatientNotes:_,headerName:a&&a.name||null})}catch(Bpi_x){PatientClinicalRethrow(Bpi_x);throw Bpz_zamien(Bpi_s,Bpi_x)}finally{Bem_krokKoniec()}
+Bpz_pilnuj(Bpi_s);/* P-NOTATKI-1 (G3, 2026-09-18): import karty pacjenta musi skasowac nagrobek tego pacjenta — inaczej wlasne scalanie (Le) usuwa go zaraz po imporcie albo przy pierwszym pobraniu, a notatki zostaja sierotami. Tak samo robi savePatient. */try{const Qi0=I();Qi0&&typeof Qi0.removeTombstoneForUser=="function"&&await Qi0.removeTombstoneForUser(b,PatientClinicalWriteValue(b,i))}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}return PatientClinicalWriteValue(PatientClinicalOperationAccount,{l:l,w:w,h:h,f:f,keptNotes:kept.notes})},Bpb_o),l=Bpb_w.l,w=Bpb_w.w,h=Bpb_w.h,f=Bpb_w.f;let _=0;try{const A=Array.isArray(s&&s.patientNotes)?s.patientNotes.filter(row=>!Bpb_w.keptNotes.has(row?.id)):[];if(A.length){const N=[];for(let Q=0;Q<A.length;Q+=1){const J=A[Q];!J||!J.id||N.push(Object.assign({},J,{patientId:i}))}/* P-NOTATKI-1 (G3, 2026-09-18): import karty pacjenta to jawne przywrocenie — kasuje takze nagrobki JEJ notatek. Bez tego (po naprawie G2, gdzie usuniecie pacjenta stawia nagrobki notatek) notatki z pliku byly odrzucane przez wlasne nagrobki i wracal sam pacjent, bez wynikow i zalecen. */Bpz_pilnuj(Bpi_s);try{const Qi1=I();if(Qi1&&typeof Qi1.removePatientNoteTombstoneForUser=="function")for(let Qi2=0;Qi2<N.length;Qi2+=1)N[Qi2]&&N[Qi2].id&&(await Qi1.removePatientNoteTombstoneForUser(b,PatientClinicalWriteValue(b,N[Qi2].id)),Bpz_pilnuj(Bpi_s))}catch(Bpi_x){PatientClinicalRethrow(Bpi_x);if(Bses_zmieniona(Bpi_s))throw Bpi_x}/* P-IMPORT-NAGROBEK: przy przywroceniu karty notatka z pliku, ktorej nie ma lokalnie, dostaje updatedAtISO = chwila przywrocenia - inaczej nagrobki notatek z chmury (stawiane przy usuwaniu pacjenta, P-NOTATKI-1 G2) wygrywaja przy pierwszym pobraniu. Notatka obecna lokalnie zostaje przy swojej dacie (nowsza edycja lokalna nie przegrywa ze starsza kopia z pliku). *//* E3-PR0b2b (P-NOTATKA-POZNIEJSZA): chwila zapisu nie wczesniejsza niz wersja z pliku (stempel), chwila tresci z pliku zostaje (Bnp_zImportu). */if(l)try{const Bpi_m=I();for(let Bpi_k=0;Bpi_k<N.length;Bpi_k+=1){const Bpi_n=N[Bpi_k];if(!Bpi_n||!Bpi_n.updatedAtISO)continue;let Bpi_lok=null;try{Bpi_lok=Bpi_m&&typeof Bpi_m.getPatientNoteForUser=="function"?await Bpi_m.getPatientNoteForUser(b,Bpi_n.id):null}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);Bpi_lok=null}Bpi_lok||(N[Bpi_k]=Bnp_zImportu(Bpi_n,Bpi_teraz))}}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}Bpz_pilnuj(Bpi_s);const C=await Le({schemaVersion:at,patients:[],tombstones:[],notes:[],noteTombstones:[],patientNotes:N,patientNoteTombstones:[]},{Bpb_imp:Bpb_IMPORT,Bses_s:Bpi_s.Bses_s});_=(C.addedPatientNoteCount||0)+(C.updatedPatientNoteCount||0);Bem_sekcje({patientNotes:N},Bpi_s)}}catch(Bpi_x){PatientClinicalRethrow(Bpi_x);CareMvpRethrowLineage(Bpi_x);if(Bses_zmieniona(Bpi_s))throw Bpi_x;_=0}Bem_partia("importPatientFromEnvelope");return PatientClinicalWriteValue(PatientClinicalOperationAccount,{patientId:i,isNew:l,addedSnapshots:w,skippedSnapshots:h,totalSnapshots:f,importedPatientNotes:_,skippedPatientNotes:Bpb_w.keptNotes.size,headerName:a&&a.name||null})}catch(Bpi_x){PatientClinicalRethrow(Bpi_x);throw Bpz_zamien(Bpi_s,Bpi_x)}finally{Bem_krokKoniec()}
 } finally { if (directoryChanged) PatientDirectoryChanged(); }
 }async function rs(){const PatientClinicalOperationAccount=b;PatientClinicalGuard(PatientClinicalOperationAccount);PatientClinicalGuard();if(!T())throw new Error("Zaloguj si\u0119 przed eksportem kopii konta.");const t=L(),e=await I().getUserMeta(b);if(!e)throw new Error("Brak meta u\u017Cytkownika.");const n=await I().listPatientsForUser(b),r=[];for(let u=0;u<n.length;u+=1){const f=n[u],m=await G(f.headerCipher.iv,f.headerCipher.data),E=await I().listSnapshotsForUser(b,f.patientId),_=[];for(let A=0;A<E.length;A+=1){const N=E[A],payload=await G(N.payloadCipher.iv,N.payloadCipher.data);
 // Preserve the legacy Object.assign behavior for unusual JSON field names.
@@ -14883,14 +14890,17 @@ async function as(envelope, password, options) {
     // The existing restore/merge logic uses a session key, adapter and account
     // scoped to its vault instance. Its temporary instance has no persistent
     // storage, network, sync listeners, timers or access to the open account.
-    const environment = { crypto: v.crypto, URL: v.URL, VildaCrypto: L() };
+    const environment = {
+      crypto: v.crypto, URL: v.URL, VildaCrypto: L(),
+      isSecureContext: v.isSecureContext, navigator: { locks: v.navigator?.locks },
+    };
     for (const name of ['VildaCarePlanModel', 'VildaCarePlanMutation', 'VildaCareTemplateModel',
       'VildaVaultProtocol', 'VildaLabSnapshot',
       'VildaLabRangeSnapshot', 'VildaHormoneReferenceSnapshot']) {
       Object.defineProperty(environment, name, { get: () => v[name] });
     }
     const pending = [];
-    const stage = { memory, preparePortable: PatientPortableModules,
+    const stage = { memory, scriptURL: PatientWorkspaceScriptURL,
       patientNote: detail => pending.push([qr, detail]),
       list: detail => pending.push([jn, detail]),
       libraryNote: detail => pending.push([Qr, detail]),
@@ -16042,7 +16052,6 @@ function PatientPortableMarked(context) {
   return !!(context && context.version === 2 && context.nativeFormat === 'vilda-native-care-plan-v1');
 }
 async function PatientPortableModules() {
-  if (restoreStage) { PatientPortableModule = await restoreStage.preparePortable(); return PatientPortableModule; }
   var modules = await PatientWorkspaceModules(); await PatientWorkspaceModels();
   PatientPortableModule = modules; return modules;
 }
@@ -18225,6 +18234,11 @@ async function TreatmentHydrateSyncRecord(stored, incoming, assertSession) {
 function EncounterPublishVault(api){
   const $s=api;PatientWorkspaceInstall($s);v.VildaVault=$s}
 if (restoreStage) {
+  // Reuse the script URL already authenticated by the page for lazy model imports.
+  PatientWorkspaceScriptURL = restoreStage.scriptURL;
+  PatientPortableInstallTransport();
+  // The staged merge uses the same native preflight, without publishing an API.
+  PatientPortableInstallMerge({});
   $t = restoreStage.memory;
   ms(restoreStage.patientNote);
   Do(restoreStage.list);

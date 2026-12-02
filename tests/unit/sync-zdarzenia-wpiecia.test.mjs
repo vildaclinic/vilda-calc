@@ -748,8 +748,13 @@ describe('P-SYNC-NADAWCA-WPIECIA — strażniki źródła (E2-PR4e1)', () => {
     expect(ramka.indexOf('Bzd_wlasneCzytaj'), 'własne przed zastosowaniem').toBeLessThan(ramka.indexOf('await L.applyEncryptedEvent('));
     expect(sync).toMatch(/,applyRealtimeFrame:Bpr_ramka,sendOutboxBounded:Bns_flushOgraniczony\}/);
     // chowanie: ht woła zdarzenia przed pełną wysyłką; PUT keepalive czeka na nie
-    expect(sync).toContain('t&&t.keepalive&&Bns_najpierwZdarzenia();');
-    expect(sync).toContain('mt.keepalive&&await Bns_poZdarzeniach();var z=await f(d+"/v1/slots/"+n+"/blob",mt,Bgz_czas(h));');
+    const push = wytnijFunkcje(sync, 'ht');
+    expect(push).toContain('var keepalive = !!(options && options.keepalive);');
+    const events = push.indexOf('if (keepalive) Bns_najpierwZdarzenia();');
+    expect(events).toBeGreaterThan(0);
+    expect(push.slice(0, events)).toMatch(/check = check \|\| LegacySyncSession\(\);\s*check\(\);/);
+    expect(push.indexOf('Bpf = Bht0(options, check);')).toBeGreaterThan(events);
+    expect(wytnijFunkcje(sync, 'Bht0')).toContain('mt.keepalive&&await Bns_poZdarzeniach();check();Brv_stop(n);var z=await f(d+"/v1/slots/"+n+"/blob",mt,Bgz_czas(draft.body));check();');
     // rotacja: wysyłka kolejki przed rotateSyncIdentity
     expect(sync).toContain('Brv_stop(r);await Bns_przedRotacja();Brv_stop(r);var i=await e.rotateSyncIdentity(t);');
     expect(wytnijFunkcje(blok, 'Bns_przedRotacja')).toContain('Bns_ROTACJA_MS');

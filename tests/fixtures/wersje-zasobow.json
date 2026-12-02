@@ -1169,7 +1169,7 @@
  },
  "vilda_auth_ui.js": {
   "v": 593,
-  "sha256": "e3899bf359ec6598d7543ef9dd38f44765e7d6ffd4097ed45f040ec482fa052e"
+  "sha256": "bd1dbf0e17e7c51eac049c2864171eb6d8c0894a18d65c97aa8588fceace0e53"
  },
  "vilda_b64_checklist.js": {
   "v": 2,
@@ -2293,7 +2293,7 @@
  },
  "vilda_vault.js": {
   "v": 304,
-  "sha256": "4d632d1b70e020ecca0058c952e99704383d3253b307b1ad20bbf65cd9978ad0"
+  "sha256": "a39cf3f6f75a79db17b00a2e7617affb124bb5dbae710d70771b4cbe6594c74a"
  },
  "vilda_vault_protocol.js": {
   "v": 1,
