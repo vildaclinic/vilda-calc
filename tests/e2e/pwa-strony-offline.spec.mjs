@@ -150,6 +150,8 @@ test('prawdziwy SW bez sieci: DocPro i pozostałe strony z precache startują be
           { message: 'model pochodzenia wieku kostnego działa bez sieci' }).toBe('function');
       }
       if (strona === '/index.html') {
+        await expect.poll(() => page.evaluate(() => [typeof window.VildaSyncEpoch?.prepare,
+          typeof window.VildaEpochSync?.run])).toEqual(['function', 'function']);
         // First import after the server has stopped: neither a warm module map
         // nor an earlier online visit can hide a missing dependency in precache.
         expect(WORKSPACE_ENTRY).toBeTruthy();

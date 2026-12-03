@@ -163,3 +163,20 @@ describe('Adresy wstrzykiwane z JS mają wersję ze stron', () => {
     expect([...new Set(rozjazdy)], rozjazdy.join('\n')).toEqual([]);
   });
 });
+
+it('ładuje model epoki przed sejfem i transport epoki przed synchronizacją na każdym wejściu', () => {
+  const vaultOrder = ['vilda_crypto.js', 'vilda_sync_epoch.js', 'vilda_vault.js'];
+  const syncOrder = ['vilda_epoch_sync.js', 'vilda_sync.js'];
+  const check = (files, order, entry) => {
+    expect(files.filter(file => order.includes(file)), entry).toEqual(order);
+  };
+  for (const page of ['app.html', 'index.html', 'docpro.html', 'kalkulator-klirens.html',
+    'terminarz.html', 'notatki.html', 'ustawienia.html', 'subskrypcja.html']) {
+    const scripts = [...czytaj(page).matchAll(/<script\s+defer\s+src="([^"?]+)\?v=\d+"/g)].map(match => match[1]);
+    check(scripts, [...vaultOrder, ...syncOrder], page);
+  }
+  for (const loader of ['vilda_session_bridge.js', 'vilda_chrome.js']) {
+    const scripts = [...czytaj(loader).matchAll(/type:"script",(?:src|href):"([^"?]+)\?v=\d+"/g)].map(match => match[1]);
+    check(scripts, vaultOrder, loader);
+  }
+});

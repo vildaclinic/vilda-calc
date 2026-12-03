@@ -1,3 +1,4 @@
+import { fictionalResponseBody } from '../support/fictional-response-body.mjs';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
@@ -51,7 +52,7 @@ function atrapaSerwera(start) {
   const odp = (status, cialo, naglowki = {}) => ({
     status,
     ok: status >= 200 && status < 300,
-    json: async () => cialo,
+    body: fictionalResponseBody(cialo), json: async () => cialo,
     arrayBuffer: async () => cialo,
     headers: { get: (k) => naglowki[String(k).toLowerCase()] || null },
   });
@@ -457,7 +458,7 @@ describe('P-SYNC-MOST: pokrycie wszystkich ścieżek pełnej wysyłki', () => {
     srv.fetch = async (url, init = {}) => {
       if (/\/blob$/.test(new URL(url).pathname) && init.method === 'PUT' && pierwszy) {
         pierwszy = false; srv.puty.push({ body: init.body, s412: true });
-        return { status: 412, ok: false, json: async () => ({}), headers: { get: () => null } };
+        return { status: 412, ok: false, body: fictionalResponseBody({}), json: async () => ({}), headers: { get: () => null } };
       }
       return bazowy(url, init);
     };
@@ -582,7 +583,7 @@ describe('P-SYNC-MOST-STOPKA: jedna pełna wysyłka naraz', () => {
         stan.wLocie += 1; stan.maks = Math.max(stan.maks, stan.wLocie);
         await new Promise((r) => { stan.wiszace.push(r); });
         try {
-          if (pierwszyBlad && nr === 1) return { status: 500, ok: false, json: async () => ({}), headers: { get: () => null } };
+          if (pierwszyBlad && nr === 1) return { status: 500, ok: false, body: fictionalResponseBody({}), json: async () => ({}), headers: { get: () => null } };
           return await bazowy(url, init);
         } finally { stan.wLocie -= 1; }
       }

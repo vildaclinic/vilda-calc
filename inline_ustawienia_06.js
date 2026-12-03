@@ -305,7 +305,7 @@
       });
       var odp = await Promise.race([obietnica, limitP]);
       var body = null;
-      try { body = await Promise.race([odp.json(), limitP]); } catch (x) { if (x && x.name === 'TimeoutError') throw x; body = null; }
+      try { body = await Promise.race([root.VildaNetworkBody.json(odp, root.VildaNetworkBody.limits.control), limitP]); } catch (x) { if (x && x.name === 'TimeoutError') throw x; body = null; }
       return { status: odp.status, body: body, ms: now() - t0 };
     } catch (blad) {
       return { error: blad, ms: now() - t0 };

@@ -1,0 +1,1301 @@
+{
+  "vilda_vault.js": {
+    "baseSHA256": "916ff665a3799a231732756102ea40bca1744027b30d8efcf6c41a4bfedfcb57",
+    "integratedSHA256": "e0da97e307b358585f6d30deda9dd78b446526bcffb8b2dd781f2653bd42affa",
+    "changes": [
+      {
+        "offset": 0,
+        "before": "(function(v){\"use ",
+        "after": "(function initializeVildaVault(v, restoreStage, window){\"use "
+      },
+      {
+        "offset": 15419,
+        "before": ")},async putRegistryEntry(o){",
+        "after": ")},async publishRestoredRegistry(record, check) {\n  const db = await e();\n  try {\n    check();\n    const tx = db.transaction(ft, 'readwrite');\n    await restoreTransaction(tx, () => tx.objectStore(ft).add(record));\n  } finally { db.close(); }\n},async putRegistryEntry(o){"
+      },
+      {
+        "offset": 28572,
+        "before": "Ze(t){const e=t",
+        "after": "Ze(t){if(t?.[restoreStateReader])t[restoreStateReader](l);const e=t"
+      },
+      {
+        "offset": 54473,
+        "before": "e,n),Ae(),He",
+        "after": "e,n),await SyncEpochDiscover(),Ae(),He"
+      },
+      {
+        "offset": 57125,
+        "before": "\"user-removed\"),Ae()",
+        "after": "\"user-removed\"),await SyncEpochDiscover(),Ae()"
+      },
+      {
+        "offset": 58841,
+        "before": " Bkr_u=b;t===\"",
+        "after": " Bkr_u=b;if(yt&&Bkr_u&&v.VildaSyncEpoch) v.VildaSyncEpoch.forgetEphemeralUser(Bkr_u);t===\""
+      },
+      {
+        "offset": 60275,
+        "before": "Gc3(Bmk_s),Object.assign({},Bmk_s,{passwordSalt:",
+        "after": "Gc3(Bmk_s),SyncEpochChangedPassword(Bmk_s,{passwordSalt:"
+      },
+      {
+        "offset": 61337,
+        "before": "Gc3(Bmk_s),Object.assign({},Bmk_s,{passwordSalt:",
+        "after": "Gc3(Bmk_s),SyncEpochChangedPassword(Bmk_s,{passwordSalt:"
+      },
+      {
+        "offset": 64097,
+        "before": ",t))();return PatientClinicalWriteValue",
+        "after": ",t))();await SyncEpochPurgeProfile(t,Bru_z?.jednorazowy ?? yt,!(b===t&&T()));return PatientClinicalWriteValue"
+      },
+      {
+        "offset": 64797,
+        "before": "const Bkr_j=yt;return PatientClinicalWriteValue(",
+        "after": "const Bkr_j=yt;await SyncEpochPurgeProfile(t,Bru_z?.jednorazowy ?? Bkr_j,false);return PatientClinicalWriteValue("
+      },
+      {
+        "offset": 188902,
+        "before": "function Bgw_przygotujCz(lista) {\n",
+        "after": "function Bgw_przygotujCz(lista, check) {\n"
+      },
+      {
+        "offset": 189324,
+        "before": "    try { const",
+        "after": "    if (check) check();\n    try { const"
+      },
+      {
+        "offset": 189372,
+        "before": "e.payloadCipher.data); Bgw_czPam.",
+        "after": "e.payloadCipher.data); if (check) check(); Bgw_czPam."
+      },
+      {
+        "offset": 216151,
+        "before": " function Bkz_czytaj() {\n",
+        "after": " function Bkz_czytaj(check) {\n"
+      },
+      {
+        "offset": 216313,
+        "before": "  await Bgw_przygotujCz(surowa);\n",
+        "after": "  if (check) check();\n  await Bgw_przygotujCz(surowa, check);\n"
+      },
+      {
+        "offset": 257563,
+        "before": " function Bkz_eksport() {\n",
+        "after": " function Bkz_eksport(check) {\n"
+      },
+      {
+        "offset": 257614,
+        "before": " await Bkz_czytaj();\n",
+        "after": " await Bkz_czytaj(check);\n"
+      },
+      {
+        "offset": 257705,
+        "before": "",
+        "after": "      if (check) check();\n"
+      },
+      {
+        "offset": 258948,
+        "before": "",
+        "after": "      if (check) check();\n"
+      },
+      {
+        "offset": 259183,
+        "before": "",
+        "after": "    if (check) check();\n"
+      },
+      {
+        "offset": 647032,
+        "before": "  if (!m) return null;\n  const kiedy = typeof m.passwordUpdatedAtISO === 'string' && m.passwordUpdatedAtISO ? m.passwordUpdatedAtISO : null;\n  const z = m.encryptedMasterByPassword;\n  if (!kiedy || typeof m.passwordSalt !== 'string' || !m.passwordSalt || !z || typeof z.iv !== 'string' || typeof z.data !== 'string') return null;\n  const iteracje = Gc2(m);\n  if (typeof iteracje !== 'number' || !isFinite(iteracje) || iteracje <= 0) return null",
+        "after": "  const credential = SyncEpochExportCredential(m);\n  if (!credential) return null"
+      },
+      {
+        "offset": 647519,
+        "before": "'cred', kiedy, dev, {\n    credential: { passwordSalt: m.passwordSalt, kdfIterations: iteracje, encryptedMasterByPassword: { iv: z.iv, data: z.data }, updatedAtISO: kiedy },\n  }, null)",
+        "after": "'cred', credential.updatedAtISO, dev, {credential}, null)"
+      },
+      {
+        "offset": 657079,
+        "before": "{ updatedAtISO: m.passwordUpdatedAtISO }));",
+        "after": "{ updatedAtISO: SyncEpochPasswordVersion(m) }));"
+      },
+      {
+        "offset": 781124,
+        "before": "const Bem_kroki = new Map();\n",
+        "after": "// A detached restore is a local import for its entire lifetime.\nconst Bem_kroki = new Map(restoreStage ? [['n', 1]] : []);\n"
+      },
+      {
+        "offset": 1160792,
+        "before": "{patientId:t,createdAtISO:r.createdAtISO",
+        "after": "{patientId:t,patientHeader:a,createdAtISO:r.createdAtISO"
+      },
+      {
+        "offset": 1161563,
+        "before": "catch(error){PatientClinicalPreflightRejectedEnvelope(t);",
+        "after": "catch(error){if(error.code!==\"IMPORT_LIMIT\")PatientClinicalPreflightRejectedEnvelope(t);"
+      },
+      {
+        "offset": 1161703,
+        "before": "t,e){return L().decryptJson(e,",
+        "after": "t,e){const crypto=L();return crypto.decryptJson(e,"
+      },
+      {
+        "offset": 1161745,
+        "before": "t.header.data)}async function es",
+        "after": "t.header.data,crypto.checkImportJson)}\nfunction checkBackupCollections(payload) {\n  // Charged before crypto conversions, per-record lookups or a storage write.\n  let count=0;\n  function charge(rows,max=60000) {\n    if(rows==null)return;\n    if(!Array.isArray(rows))throw new Error('Nieprawidłowa lista w kopii.');\n    count+=rows.length;\n    if(rows.length>max || count>120000)throw new Error('Kopia przekracza limit liczby rekordów.');\n  }\n  charge(payload.patients,10000);\n  for(const entry of payload.patients||[])charge(entry?.snapshots,16000);\n  charge(payload.snapshots,16000);\n  for(const key of ['notes','noteTombstones','patientNotes','patientNoteTombstones','patientLists','patientListTombstones'])\n    charge(payload[key]);\n}\nasync function checkImportedRecordOwners(payload,id,session,options) {\n  // A record ID can already be owned by another card, including a visit in trash.\n  const snapshotIds=new Set(),noteIds=new Set();\n  for(const row of payload.snapshots||[]){\n    if(!row?.snapshotId)continue;\n    if(snapshotIds.has(row.snapshotId))throw new Error('Powtórzony zapis w kopii.');\n    snapshotIds.add(row.snapshotId);\n  }\n  for(const row of payload.patientNotes||[]){\n    if(!row?.id)continue;\n    if(noteIds.has(row.id))throw new Error('Powtórzona notatka w kopii.');\n    noteIds.add(row.id);\n  }\n  const adapter=I(),account=b;\n  const check=()=>Bpz_pilnuj(session);\n  check();\n  const kept=new Set(),keptNotes=new Set(),otherPatients=new Set(),archived=new Set();\n  if(snapshotIds.size){\n    const trash=await Bkz_czytaj(check);check();\n    for(const row of trash){\n      if(snapshotIds.has(row.snapshotId)&&row.patientId!==id){archived.add(row.snapshotId);otherPatients.add(row.patientId);}\n    }\n  }\n  for(const key of snapshotIds){\n    const existing=await adapter.getSnapshotForUser(account,key);check();\n    if(existing&&existing.patientId!==id){\n      kept.add(key);archived.delete(key);otherPatients.add(existing.patientId);\n    }\n  }\n  for(const key of noteIds){\n    const existing=await adapter.getPatientNoteForUser(account,key);check();\n    if(existing&&existing.patientId!==id){keptNotes.add(key);otherPatients.add(existing.patientId);}\n  }\n  if(keptNotes.size){\n    const refersToKeptNote=value=>typeof value==='string'?keptNotes.has(value):\n      !!value&&typeof value==='object'&&Object.entries(value).some(([key,field])=>keptNotes.has(key)||refersToKeptNote(field));\n    const links=(payload.patientNotes||[]).some(row=>!keptNotes.has(row?.id)&&refersToKeptNote(row))||\n      (payload.snapshots||[]).some(row=>!kept.has(row?.snapshotId)&&refersToKeptNote(row));\n    if(links)throw new Error('Kopia odwołuje się do notatki należącej do innej karty. Import przerwany.');\n  }\n  if(archived.size||kept.size||keptNotes.size){\n    const review={patientId:id,otherPatients:[...otherPatients],restore:archived.size,keep:kept.size,keepNotes:keptNotes.size};\n    if(await options?.confirmMovedVisits?.(review)!==true)throw new Error('Zapis z kopii dotyczy innej karty. Import wymaga potwierdzenia.');\n    check();\n  }\n  return {snapshots:kept,notes:keptNotes};\n}\nfunction backupPatientIdentity(envelope,payload) {\n  checkBackupCollections(payload);\n  const id=payload?.patientId;\n  if (typeof id!=='string' || !id.trim() ||\n      (envelope.metadata?.patientId != null && envelope.metadata.patientId !== id)) {\n    throw new Error('Niespójna tożsamość pacjenta w kopii. Import przerwany.');\n  }\n  for(const snapshot of payload.snapshots||[]){\n    const visitId=snapshot?.payload?.visit?.patientId;\n    if(visitId!=null && visitId!==id)throw new Error('Wizyta w kopii należy do innej karty pacjenta.');\n  }\n  for(const note of payload.patientNotes||[]){\n    if(note?.patientId!=null && note.patientId!==id)throw new Error('Notatka w kopii należy do innej karty pacjenta.');\n  }\n  return id;\n}\nfunction backupPatientHeader(payload,header) {\n  if(payload.patientHeader && JSON.stringify(payload.patientHeader)!==JSON.stringify(header))\n    throw new Error('Dane pacjenta w nagłówku i treści kopii są niespójne.');\n  // Current exports store the displayed identity in the same encrypted body\n  // as the clinical data. Older exports contain the identity in their visits.\n  return payload.patientHeader || Bng_zJawnych(payload.snapshots,payload.exportedAtISO) ||\n    {name:'Karta pacjenta '+cn(payload.patientId)};\n}\nfunction backupIdentityFields(header) {\n  return [Ne(header?.name||''),header?.dobISO||'',header?.sex||''];\n}\nasync function checkSeparateBackupCard(id,header,payload,options,session) {\n  const adapter=I(),account=b;\n  const existing=await adapter.getPatientForUser(account,id);Bpz_pilnuj(session);\n  const scope={patientId:id,name:header.name,snapshots:payload.snapshots?.length||0,notes:payload.patientNotes?.length||0};\n  if(existing){\n    const plain=await G(existing.headerCipher.iv,existing.headerCipher.data);\n    Bpz_pilnuj(session);\n    const local=ProfileEnabled()?await ProfileEffectiveHeader(id,plain):plain;\n    Bpz_pilnuj(session);\n    const incoming=backupIdentityFields(header),current=backupIdentityFields(local);\n    if(!current.some((field,index)=>field&&incoming[index]&&field!==incoming[index]))return {identity:current};\n    if(await options?.confirmPatientIdentity?.({...scope,source:header,target:local})!==true)\n      throw new Error('Dane tożsamości w kopii i kartotece różnią się. Import wymaga potwierdzenia.');\n    Bpz_pilnuj(session);\n    return {identity:current};\n  }\n  const records=await adapter.listPatientsForUser(account);Bpz_pilnuj(session);\n  for(const record of records) {\n    const plain=await G(record.headerCipher.iv,record.headerCipher.data);Bpz_pilnuj(session);\n    const local=ProfileEnabled()?await ProfileEffectiveHeader(record.patientId,plain):plain;\n    Bpz_pilnuj(session);\n    if(!header.name || !local?.name || Ne(header.name)!==Ne(local.name))continue;\n    if(await options?.confirmSeparatePatient?.(scope)!==true)throw new Error('Import anulowany. Podobna karta wymaga potwierdzenia.');\n    Bpz_pilnuj(session);\n    break;\n  }\n  return {create:true};\n}\nasync function checkReviewedBackupTarget(review,id,record,session) {\n  if(!review)return;\n  const retry=()=>new Error('Karta zmieniła się podczas podglądu. Sprawdź kopię ponownie.');\n  if(review.create){if(record)throw retry();return;}\n  if(!record)throw retry();\n  if(review.identity){\n    const plain=await G(record.headerCipher.iv,record.headerCipher.data);Bpz_pilnuj(session);\n    const local=ProfileEnabled()?await ProfileEffectiveHeader(id,plain):plain;Bpz_pilnuj(session);\n    if(backupIdentityFields(local).some((field,index)=>field!==review.identity[index]))throw retry();\n  }\n}\nasync function es"
+      },
+      {
+        "offset": 1161956,
+        "before": ").\");let o=null,a=!1,s=null;try{o=await Kn(r,ot),s=\"currentMaster\"}catch{a=!0}if(!o){if(typeof e!=\"string\"||!e.length)return{needsPassword:!0,header:null,metadata:r.metadata||null};if(!r.wrappedMasterKey)throw new Error(\"Plik nie zawiera danych potrzebnych do otwarcia innym has\\u0142em.\");let i;try{i=await n.unwrapMasterFromEnvelope(r,e)}catch{throw new Error(\"Nieprawid\\u0142owe has\\u0142o dla tego pliku.\")}o=await Kn(r,i),s=\"password\"}return{needsPassword:a&&s===\"password\"?!1:a&&!o,header:o,metadata:r.metadata||null,patientId:r.metadata&&r.metadata.patientId||null,methodUsed:s}}/* ",
+        "after": ").\");const previewSession=Bses_opcje(null);let key=ot,method=\"currentMaster\",header;\ntry{header=await Kn(r,key)}catch{\n  if(typeof e!==\"string\"||!e)return{needsPassword:true,header:null,metadata:null};\n  if(!r.wrappedMasterKey)throw new Error(\"Brak klucza do otwarcia pliku innym hasłem.\");\n  try{key=await n.unwrapMasterFromEnvelope(r,e);header=await Kn(r,key)}catch{throw new Error(\"Nieprawidłowe hasło dla tego pliku.\")}\n  method=\"password\";\n}\nconst payload=await n.decryptJson(key,r.payload.iv,r.payload.data,n.checkImportJson);\nBpz_pilnuj(previewSession);const patientId=backupPatientIdentity(r,payload);\nreturn {needsPassword:false,header:backupPatientHeader(payload,header),metadata:{exportedAtISO:payload.exportedAtISO||null},patientId,\n  snapshotCount:payload.snapshots?.length||0,noteCount:payload.patientNotes?.length||0,methodUsed:method}}/* "
+      },
+      {
+        "offset": 1165843,
+        "before": "Bpi_s);const a=await n.decryptJson(o,r.header.iv,r.header.data),s=await n.decryptJson(o,r.payload.iv,r.payload.data);Bpz_pilnuj(Bpi_s);if(PatientPortablePayload(s))await PatientPortableModules();CareMvpPreflightPayload(s);let i=r.metadata&&r.metadata.patientId||s&&s.patientId||null,c=null;if(i&&(c=await I().getPatientForUser(b,i)),!c&&a&&a.name){const A=await I().listPatientsForUser(b);for(let N=0;N<A.length;N+=1)try{const C=ProfileEnabled()?await ProfileEffectiveHeader(A[N].patientId,await G(A[N].headerCipher.iv,A[N].headerCipher.data)):await G(A[N].headerCipher.iv,A[N].headerCipher.data);if(C&&C.name&&C.name.toLowerCase()===a.name.toLowerCase()&&C.age===a.age){c=A[N],i=c.patientId;break}}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}}i||(i=ne());const u=await V(a||{});Bpz_pilnuj(Bpi_s);let Bpi_teraz=new Date().toISOString();const Bpb_w=await Bzw_podBlokada(i,async function(){Bpz_pilnuj(Bpi_s);Bpi_teraz=new Date().toISOString();const c=await I().getPatientForUser(b,i);Bpz_pilnuj(Bpi_s",
+        "after": "Bpi_s);const importedHeader=await n.decryptJson(o,r.header.iv,r.header.data,n.checkImportJson),s=await n.decryptJson(o,r.payload.iv,r.payload.data,n.checkImportJson);Bpz_pilnuj(Bpi_s);if(PatientPortablePayload(s))await PatientPortableModules();CareMvpPreflightPayload(s);const i=backupPatientIdentity(r,s);\nconst a=backupPatientHeader(s,importedHeader);\nconst acceptedTarget=await checkSeparateBackupCard(i,a,s,Bpb_o,Bpi_s); Bpz_pilnuj(Bpi_s);\nconst u=await V(a||{});Bpz_pilnuj(Bpi_s);let Bpi_teraz=new Date().toISOString();const Bpb_w=await Bzw_podBlokada(i,async function(){Bpz_pilnuj(Bpi_s);const kept=await checkImportedRecordOwners(s,i,Bpi_s,Bpb_o);Bpz_pilnuj(Bpi_s);Bpi_teraz=new Date().toISOString();const c=await I().getPatientForUser(b,i);Bpz_pilnuj(Bpi_s);await checkReviewedBackupTarget(acceptedTarget,i,c,Bpi_s);Bpz_pilnuj(Bpi_s"
+      },
+      {
+        "offset": 1167169,
+        "before": "(N.snapshotId)){h+=",
+        "after": "(N.snapshotId)||kept.snapshots.has(N.snapshotId)){h+="
+      },
+      {
+        "offset": 1169628,
+        "before": "h,f:f})},Bpb_o",
+        "after": "h,f:f,keptNotes:kept.notes})},Bpb_o"
+      },
+      {
+        "offset": 1169735,
+        "before": ")?s.patientNotes:[];if",
+        "after": ")?s.patientNotes.filter(row=>!Bpb_w.keptNotes.has(row?.id)):[];if"
+      },
+      {
+        "offset": 1172073,
+        "before": ",importedPatientNotes:_,headerName:a&&",
+        "after": ",importedPatientNotes:_,skippedPatientNotes:Bpb_w.keptNotes.size,headerName:a&&"
+      },
+      {
+        "offset": 1175677,
+        "before": "}}))}async function as(t,e,",
+        "after": "}}))}const restoreStateReader = Symbol('restore state reader');\nlet restoringAccount = false;\n\nfunction restoreCollections() {\n  return [\n    ['patients', bt, 'putPatientForUser'], ['snapshots', It, 'putSnapshotForUser'],\n    ['tombstones', xt, 'putTombstoneForUser'], ['notes', Ot, 'putNoteForUser'],\n    ['noteTombstones', Bt, 'putNoteTombstoneForUser'], ['patientNotes', vt, 'putPatientNoteForUser'],\n    ['patientNoteTombstones', Kt, 'putPatientNoteTombstoneForUser'], ['patientLists', Pt, 'putPatientListForUser'],\n    ['patientListTombstones', Vt, 'putPatientListTombstoneForUser'],\n  ];\n}\n\nfunction restoreTransaction(transaction, write) {\n  return new Promise((resolve, reject) => {\n    transaction.oncomplete = resolve;\n    transaction.onabort = () => reject(transaction.error || new Error('Zapis kopii został przerwany.'));\n    try { write(); }\n    catch (error) { try { transaction.abort(); } catch {} reject(error); }\n  });\n}\n\nasync function commitRestoredData(store, id, records, check) {\n  const groups = restoreCollections();\n  const open = RecentVisitNativeConnections.get(store);\n  if (open) {\n    const db = await open(id, 'zaloz');\n    check();\n    const tx = db.transaction([le, ...groups.map(group => group[1])], 'readwrite');\n    await restoreTransaction(tx, () => {\n      tx.objectStore(le).add(records.meta);\n      for (const [collection, name] of groups) {\n        const target = tx.objectStore(name);\n        for (const [, record] of records[collection]) target.add(record);\n      }\n    });\n    return;\n  }\n  // Alternate adapters keep the new user's private namespace unpublished\n  // until every write has succeeded. On failure it is discarded as a unit.\n  await store.putUserMeta(id, records.meta);\n  for (const [collection, , method] of groups) {\n    for (const [, record] of records[collection]) {\n      check();\n      await store[method](id, record);\n    }\n  }\n}\n\nasync function as(envelope, password, options) {\n  if (restoringAccount) throw new Error('Trwa już odtwarzanie konta.');\n  const store = I(), scope = PatientCheckpointScope();\n  restoringAccount = true;\n  let id, registrationStarted = false, writing = false;\n  function check() {\n    scope.assertCurrent();\n    PatientClinicalGuard();\n    if (options?.signal?.aborted) throw new DOMException('Anulowano odtwarzanie konta.', 'AbortError');\n  }\n  try {\n    check();\n    let readState;\n    const memory = Ze({ [restoreStateReader](read) { readState = read; } });\n    // The existing restore/merge logic uses a session key, adapter and account\n    // scoped to its vault instance. Its temporary instance has no persistent\n    // storage, network, sync listeners, timers or access to the open account.\n    const environment = {\n      crypto: v.crypto, URL: v.URL, VildaCrypto: L(),\n      isSecureContext: v.isSecureContext, navigator: { locks: v.navigator?.locks },\n    };\n    for (const name of ['VildaCarePlanModel', 'VildaCarePlanMutation', 'VildaCareTemplateModel',\n      'VildaVaultProtocol', 'VildaLabSnapshot',\n      'VildaLabRangeSnapshot', 'VildaHormoneReferenceSnapshot']) {\n      Object.defineProperty(environment, name, { get: () => v[name] });\n    }\n    const pending = [];\n    const stage = { memory, scriptURL: PatientWorkspaceScriptURL,\n      patientNote: detail => pending.push([qr, detail]),\n      list: detail => pending.push([jn, detail]),\n      libraryNote: detail => pending.push([Qr, detail]),\n    };\n    const prepare = initializeVildaVault(environment, stage, environment);\n    const prepared = await prepare(envelope, password, options);\n    check();\n    const state = readState(), [[, registry]] = state.registry, [[, records]] = state.userDbs;\n    id = prepared.result.userId;\n    if (registry.userId !== id || records.meta.userId !== id || await store.getRegistryEntry(id)) {\n      throw new Error('Nie można utworzyć osobnego konta dla kopii.');\n    }\n    check();\n    writing = true;\n    await commitRestoredData(store, id, records, check);\n    check();\n    registrationStarted = true;\n    if (store.publishRestoredRegistry) await store.publishRestoredRegistry(registry, check);\n    else await store.putRegistryEntry(registry);\n    check();\n    scope.dispose();\n    ot = prepared.key; B = prepared.master; it = prepared.seed; b = id; st = registry.label; Wt = null;\n    Ae();\n    try {\n      Bem_krokStart();\n      try {\n        for (const record of stage.payload.patients || []) {\n          const ids = (record?.snapshots || []).filter(item => item?.snapshotId)\n            .map(item => ({ patientId: record.patientId, snapshotId: item.snapshotId }));\n          if (ids.length) Bem_zmiana('snap', ids);\n        }\n        // The visible session now owns the complete data. Deliver normal UI and\n        // cross-tab notifications queued by the staged merge in their original order.\n        for (const [notify, detail] of pending) notify(detail);\n        Bem_sekcje(stage.payload);\n        Bem_partia(\"restoreVaultBackup\");\n      } finally { Bem_krokKoniec(); }\n    } finally { He(); }\n    return prepared.result;\n  } catch (error) {\n    if (writing && b !== id) {\n      if (registrationStarted) await store.removeRegistryEntry(id);\n      await store.deleteUserDatabase(id);\n    }\n    throw error;\n  } finally { scope.dispose(); restoringAccount = false; }\n}\nasync function prepareAccountBackup(t,e,"
+      },
+      {
+        "offset": 1175982,
+        "before": "if(error&&error.vildaMergeBusy)throw error;",
+        "after": "if(error&&(error.vildaMergeBusy||error.code===\"IMPORT_LIMIT\"))throw error;"
+      },
+      {
+        "offset": 1177689,
+        "before": "a.header.data),p=await",
+        "after": "a.header.data,r.checkImportJson),p=await"
+      },
+      {
+        "offset": 1177741,
+        "before": "a.payload.data);if(PatientPortablePayload",
+        "after": "a.payload.data,r.checkImportJson);checkBackupCollections(p);if(PatientPortablePayload"
+      },
+      {
+        "offset": 1177816,
+        "before": ";CareMvpPreflightPayload(p);const w=",
+        "after": ";CareMvpPreflightPayload(p);restoreStage.payload=p;const w="
+      },
+      {
+        "offset": 1179050,
+        "before": ",Ae();/* P-BLOKADA-IMPORT (A6): sluchacze odblokowania (start synchronizacji, kanal zmian) ruszali, zanim kopia byla zapisana — scalanie z chmury szlo rownolegle z petla zapisu: licznik wersji i naglowek nadpisywane wartosciami z kopii, pacjent usuniety w chmurze wskrzeszany obok nagrobka. Teraz He() po zapisie kart i danych konta (takze po bledzie). */try{Bem_krokStart();try{const m=Array",
+        "after": ",Ae();const m=Array"
+      },
+      {
+        "offset": 1180388,
+        "before": "E+=1;if(J.length)Bem_zmiana(\"snap\",J.filter(function(tt){return tt&&tt.snapshotId}).map(function(tt){return{patientId:C.patientId,snapshotId:tt.snapshotId}}))}let A=null;try{A=await Le",
+        "after": "E+=1;}const A=await Le"
+      },
+      {
+        "offset": 1181126,
+        "before": ":{}})}catch(CareMvpImportError){PatientClinicalRethrow(CareMvpImportError);CareMvpRethrowLineage(CareMvpImportError);A=null}Bem_sekcje(p);Bem_partia(\"restoreVaultBackup\");return PatientClinicalWriteValue(PatientClinicalOperationAccount,{userId:w,label:h,patientCount:E,snapshotCount:_,patientNoteCount:A&&A.addedPatientNoteCount||0,noteCount:A&&A.addedNoteCount||0,patientListCount:A&&A.addedPatientListCount||0,preferenceCount:A&&A.updatedPreferenceCount||0,newRecoveryKey:f})}finally{Bem_krokKoniec()}}finally{He()}}async function ",
+        "after": ":{}});return PatientClinicalWriteValue(PatientClinicalOperationAccount,{userId:w,label:h,patientCount:E,snapshotCount:_,patientNoteCount:A&&A.addedPatientNoteCount||0,noteCount:A&&A.addedNoteCount||0,patientListCount:A&&A.addedPatientListCount||0,preferenceCount:A&&A.updatedPreferenceCount||0,newRecoveryKey:f})}async function "
+      },
+      {
+        "offset": 1182071,
+        "before": "r.header.data),s=await",
+        "after": "r.header.data,n.checkImportJson),s=await"
+      },
+      {
+        "offset": 1182123,
+        "before": "r.payload.data),i=(PatientClinicalPreflightFormat(s),Array",
+        "after": "r.payload.data,n.checkImportJson),i=(PatientClinicalPreflightFormat(s),checkBackupCollections(s),Array"
+      },
+      {
+        "offset": 1184407,
+        "before": "r.payload.data);if(PatientPortablePayload",
+        "after": "r.payload.data,n.checkImportJson);checkBackupCollections(a);if(PatientPortablePayload"
+      },
+      {
+        "offset": 1192099,
+        "before": " function is(){const PatientClinicalOperationAccount",
+        "after": " function is(options){const PatientClinicalOperationAccount"
+      },
+      {
+        "offset": 1192313,
+        "before": "\");const t=await I().listPatientsForUser(b),e=[",
+        "after": "\");const session = CareTplCaptureNetworkSession(), adapter = I();\nfunction account() {\n  CareTplAssertNetworkSession(session);\n  return PatientClinicalOperationAccount;\n}\nfunction decrypt(iv, data) {\n  account();\n  return G(iv, data);\n}\nconst t=await adapter.listPatientsForUser(account()),e=["
+      },
+      {
+        "offset": 1192403,
+        "before": ",h=await G(w.headerCipher.",
+        "after": ",h=await decrypt(w.headerCipher."
+      },
+      {
+        "offset": 1192452,
+        "before": ",O=await I().listSnapshotsForUser(b,w.patientId)",
+        "after": ",O=await adapter.listSnapshotsForUser(account(),w.patientId)"
+      },
+      {
+        "offset": 1192555,
+        "before": " Bvisit_read(await G(m.payloadCipher.",
+        "after": " Bvisit_read(await decrypt(m.payloadCipher."
+      },
+      {
+        "offset": 1193116,
+        "before": "{const p=I();if(p&",
+        "after": "{const p=adapter;if(p&"
+      },
+      {
+        "offset": 1193187,
+        "before": " p.listTombstonesForUser(b),typeof p",
+        "after": " p.listTombstonesForUser(account()),typeof p"
+      },
+      {
+        "offset": 1193404,
+        "before": " p.removeTombstoneForUser(b,PatientClinicalWriteValue(b,u.patientId)",
+        "after": " p.removeTombstoneForUser(account(),PatientClinicalWriteValue(PatientClinicalOperationAccount,u.patientId)"
+      },
+      {
+        "offset": 1193489,
+        "before": "catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);",
+        "after": "catch(PatientClinicalCaught){account();PatientClinicalRethrow(PatientClinicalCaught);"
+      },
+      {
+        "offset": 1193592,
+        "before": " p=await I().getUserMeta(b);if(p",
+        "after": " p=await adapter.getUserMeta(account());if(p"
+      },
+      {
+        "offset": 1194107,
+        "before": "catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);",
+        "after": "catch(PatientClinicalCaught){account();PatientClinicalRethrow(PatientClinicalCaught);"
+      },
+      {
+        "offset": 1194201,
+        "before": " p=await I().getUserMeta(b);p&&",
+        "after": " p=await adapter.getUserMeta(account());p&&"
+      },
+      {
+        "offset": 1194309,
+        "before": "catch(p){PatientClinicalRethrow(p);",
+        "after": "catch(p){account();PatientClinicalRethrow(p);"
+      },
+      {
+        "offset": 1194362,
+        "before": "{const p=I();if(p&",
+        "after": "{const p=adapter;if(p&"
+      },
+      {
+        "offset": 1194433,
+        "before": " p.listNotesForUser(b);for(let",
+        "after": " p.listNotesForUser(account());for(let"
+      },
+      {
+        "offset": 1194480,
+        "before": "+=1){const O=await",
+        "after": "+=1){account();const O=await"
+      },
+      {
+        "offset": 1194581,
+        "before": " p.listNoteTombstonesForUser(b),typeof p",
+        "after": " p.listNoteTombstonesForUser(account()),typeof p"
+      },
+      {
+        "offset": 1194807,
+        "before": " p.removeNoteTombstoneForUser(b,PatientClinicalWriteValue(b,u.id)",
+        "after": " p.removeNoteTombstoneForUser(account(),PatientClinicalWriteValue(PatientClinicalOperationAccount,u.id)"
+      },
+      {
+        "offset": 1194889,
+        "before": "catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);",
+        "after": "catch(PatientClinicalCaught){account();PatientClinicalRethrow(PatientClinicalCaught);"
+      },
+      {
+        "offset": 1194991,
+        "before": "{const p=I();if(p&",
+        "after": "{const p=adapter;if(p&"
+      },
+      {
+        "offset": 1195069,
+        "before": " p.listPatientNotesForUser(b);for(let",
+        "after": " p.listPatientNotesForUser(account());for(let"
+      },
+      {
+        "offset": 1195234,
+        "before": "/try{await G(w[h]",
+        "after": "/try{await decrypt(w[h]"
+      },
+      {
+        "offset": 1195288,
+        "before": "catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);continue}const O=await",
+        "after": "catch(PatientClinicalCaught){account();PatientClinicalRethrow(PatientClinicalCaught);continue}account();const O=await"
+      },
+      {
+        "offset": 1195475,
+        "before": " p.listPatientNoteTombstonesForUser(b),typeof p",
+        "after": " p.listPatientNoteTombstonesForUser(account()),typeof p"
+      },
+      {
+        "offset": 1195715,
+        "before": " p.removePatientNoteTombstoneForUser(b,PatientClinicalWriteValue(b,u.id)",
+        "after": " p.removePatientNoteTombstoneForUser(account(),PatientClinicalWriteValue(PatientClinicalOperationAccount,u.id)"
+      },
+      {
+        "offset": 1195804,
+        "before": "catch(CareMvpExportError){PatientClinicalRethrow(CareMvpExportError);",
+        "after": "catch(CareMvpExportError){account();PatientClinicalRethrow(CareMvpExportError);"
+      },
+      {
+        "offset": 1195942,
+        "before": "{const p=I();if(p&",
+        "after": "{const p=adapter;if(p&"
+      },
+      {
+        "offset": 1196020,
+        "before": " p.listPatientListsForUser(b);for(let",
+        "after": " p.listPatientListsForUser(account());for(let"
+      },
+      {
+        "offset": 1196073,
+        "before": "h+=1)y.push(await",
+        "after": "h+=1){account();y.push(await"
+      },
+      {
+        "offset": 1196096,
+        "before": "h]))}if(p&&",
+        "after": "h]))}}if(p&&"
+      },
+      {
+        "offset": 1196170,
+        "before": " p.listPatientListTombstonesForUser(b),typeof p",
+        "after": " p.listPatientListTombstonesForUser(account()),typeof p"
+      },
+      {
+        "offset": 1196410,
+        "before": " p.removePatientListTombstoneForUser(b,PatientClinicalWriteValue(b,u.id)",
+        "after": " p.removePatientListTombstoneForUser(account(),PatientClinicalWriteValue(PatientClinicalOperationAccount,u.id)"
+      },
+      {
+        "offset": 1196499,
+        "before": "catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);",
+        "after": "catch(PatientClinicalCaught){account();PatientClinicalRethrow(PatientClinicalCaught);"
+      },
+      {
+        "offset": 1196579,
+        "before": "d=[]}const Gp=await Gw();return PatientClinicalWriteValue(PatientClinicalOperationAccount",
+        "after": "d=[]}account();const Gp=await Gw();account();const credential=await Gc5(options?.epochFullState === true);account();const snapshotTombstones=await Bkz_eksport(account);account();return PatientClinicalWriteValue(PatientClinicalOperationAccount"
+      },
+      {
+        "offset": 1196683,
+        "before": ":at,userId:b,label:st,",
+        "after": ":at,userId:PatientClinicalOperationAccount,label:st,"
+      },
+      {
+        "offset": 1196744,
+        "before": "lastMergeAtISO:Gp,credential:await Gc5(),patients:e,",
+        "after": "lastMergeAtISO:Gp,credential,patients:e,"
+      },
+      {
+        "offset": 1197097,
+        "before": ":[],snapshotTombstones:await Bkz_eksport()})}async ",
+        "after": ":[],snapshotTombstones})}async "
+      },
+      {
+        "offset": 1202069,
+        "before": "(),n=t&&typeof t.passwordUpdatedAtISO==\"string\"&&t.passwordUpdatedAtISO?t.passwordUpdatedAtISO:null;if(!n",
+        "after": "(),n=SyncEpochPasswordVersion(t);if(!n"
+      },
+      {
+        "offset": 1202529,
+        "before": " function Gc5(){try{const t=await I()",
+        "after": " function Gc5(epochFullState) {\n  if (epochFullState && yt) return null;\n  try {\n    const meta = await I()"
+      },
+      {
+        "offset": 1202567,
+        "before": "getUserMeta(b);if(!t)return null;const e=typeof t.passwordUpdatedAtISO==\"string\"&&t.passwordUpdatedAtISO?t.passwordUpdatedAtISO:null;if(!e)return null;const n=t.encryptedMasterByPassword;if(typeof t.passwordSalt!=\"string\"||!t.passwordSalt||!n||typeof n.iv!=\"string\"||typeof n.data!=\"string\")return null;const r=Gc2(t);return typeof r!=\"number\"||!isFinite(r)||r<=0?null:{passwordSalt:t.passwordSalt,kdfIterations:r,encryptedMasterByPassword:{iv:n.iv,data:n.data},updatedAtISO:e}}catch{return null}}async function Gc1(t,Bses_o){if(!t||typeof t!=\"object\")return!1;const e=typeof t.updatedAtISO==\"string\"&&t.updatedAtISO?t.updatedAtISO:null,n=typeof t.passwordSalt==\"string\"&&t.passwordSalt?t.passwordSalt:null,r=t.encryptedMasterByPassword,o=r&&typeof r==\"object\"&&typeof r.iv==\"string\"&&r.iv&&typeof r.data==\"string\"&&r.data?{iv:r.iv,data:r.data}:null,a=typeof t.kdfIterations==\"number\"&&isFinite(t.kdfIterations)&&t.kdfIterations>0?Math.round(t.kdfIterations):null;if(!e||!n||!o||!a)return!1;if(!await Bmk_zmien(b,function(s){if(!s)return null;const i=typeof s.passwordUpdatedAtISO==\"string\"&&s.passwordUpdatedAtISO?s.passwordUpdatedAtISO:null;if(i&&!(e>i))return null;if(s.passwordSalt===n&&s.encryptedMasterByPassword&&s.encryptedMasterByPassword.iv===o.iv&&s.encryptedMasterByPassword.data===o.data&&Gc2(s)===a)return null;return Object.assign({},s,{passwordSalt:n,passwordKdfIterations:a,encryptedMasterByPassword:o,passwordUpdatedAtISO:e})},Bses_o))return!1;if(Bses_zmieniona(Bses_o))return!0;try{v.VildaPersistence&&typeof v.VildaPersistence.writePreferenceRaw==\"function\"&&v.VildaPersistence.writePreferenceRaw(\"PASSWORD_CHANGED_REMOTELY_AT\",e,{force:!0})}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}return Qe2({action:\"password-changed-remotely\",updatedAtISO:e}),!0}async function Le",
+        "after": "getUserMeta(b);\n    if (epochFullState && !meta) throw new Error('Nie udało się odczytać metadanych konta do synchronizacji.');\n    return SyncEpochExportCredential(meta);\n  } catch (error) { if (epochFullState) throw error; return null; }\n}\nfunction SyncEpochUserCredential(meta) {\n  if (!meta) return null;\n  return SyncEpochCredential({updatedAtISO:meta.passwordUpdatedAtISO, passwordSalt:meta.passwordSalt,\n    kdfIterations:Gc2(meta), encryptedMasterByPassword:meta.encryptedMasterByPassword});\n}\nfunction SyncEpochCredential(value) {\n  if (!value || typeof value.updatedAtISO !== 'string' || !value.updatedAtISO ||\n      typeof value.passwordSalt !== 'string' || !value.passwordSalt ||\n      !Number.isFinite(value.kdfIterations) || value.kdfIterations <= 0) return null;\n  const box = value.encryptedMasterByPassword;\n  const iterations = Math.round(value.kdfIterations);\n  if (!iterations || !box || typeof box.iv !== 'string' || !box.iv || typeof box.data !== 'string' || !box.data) return null;\n  return {passwordSalt:value.passwordSalt, kdfIterations:iterations,\n    encryptedMasterByPassword:{iv:box.iv,data:box.data}, updatedAtISO:value.updatedAtISO};\n}\nfunction SyncEpochExportCredential(meta) {\n  if (meta?.epochDevicePassword && !meta.epochDevicePassword.explicitChange) {\n    return SyncEpochCredential(meta.epochDevicePassword.canonical);\n  }\n  return SyncEpochUserCredential(meta);\n}\nfunction SyncEpochPasswordVersion(meta) {\n  return meta?.passwordUpdatedAtISO || meta?.epochDevicePassword?.canonical?.updatedAtISO || null;\n}\nfunction SyncEpochChangedPassword(meta, fields) {\n  const next = Object.assign({},meta,fields);\n  if (meta.epochDevicePassword) {\n    // An explicit change can start offline before this device's first pull.\n    // Order it after the first verified account credential once known.\n    if (!meta.epochDevicePassword.canonical) next.epochDevicePassword = {explicitChange:true};\n    else delete next.epochDevicePassword;\n  }\n  return next;\n}\nasync function Gc1(value, options) {\n  const proof = v.VildaEpochSync?.verifiedPasswordMerge?.(options);\n  const incoming = SyncEpochCredential(value);\n  if (!incoming && !proof) return false;\n  if (proof && value != null && !incoming) SyncEpochFail('SYNC_EPOCH_INVALID','Nieprawidłowa koperta hasła w synchronizacji.');\n  let changed = false;\n  const written = await Bmk_zmien(b, function(meta) {\n    if (!meta) return null;\n    proof?.check();\n    // Earlier v4 builds stored the chosen wrapper with an explicit null version.\n    // Only an authenticated snapshot for an individually enrolled device can\n    // identify that still-intact wrapper. A wrapper already replaced is lost.\n    const retained = meta.epochDevicePassword || (proof?.enrolled && meta.passwordUpdatedAtISO === null &&\n      meta.bundleSchemaVersion === 1 && meta.needsPasswordReset === false &&\n      (meta.restoredFromQR || meta.restoredFromSyncCode || meta.restoredFromPasskey) ? {} : null);\n    if (retained) {\n      if (!proof) return null;\n      if (retained.explicitChange) {\n        if (!incoming) return null;\n        const next = {...meta}; delete next.epochDevicePassword;\n        const sameWrapper = Bmk_tenSamHaslo(meta,incoming) && Gc2(meta) === incoming.kdfIterations;\n        if (incoming.updatedAtISO >= meta.passwordUpdatedAtISO && (!sameWrapper || incoming.updatedAtISO > meta.passwordUpdatedAtISO)) {\n          next.passwordUpdatedAtISO = Gc3({passwordUpdatedAtISO:incoming.updatedAtISO});\n        }\n        return next;\n      }\n      // Older and temporary clients could omit the account credential. The first\n      // actual wrapper establishes the baseline even after several empty heads.\n      if (!retained.canonical) {\n        if (incoming) return {...meta,epochDevicePassword:{canonical:incoming}};\n        return meta.epochDevicePassword ? null : {...meta,epochDevicePassword:{}};\n      }\n    }\n    if (!incoming) return null;\n    const previous = SyncEpochPasswordVersion(meta);\n    if (previous && incoming.updatedAtISO <= previous) return null;\n    if (!retained && meta.passwordSalt === incoming.passwordSalt && Gc2(meta) === incoming.kdfIterations &&\n        meta.encryptedMasterByPassword?.iv === incoming.encryptedMasterByPassword.iv && meta.encryptedMasterByPassword?.data === incoming.encryptedMasterByPassword.data) return null;\n    const next = {...meta,passwordSalt:incoming.passwordSalt,passwordKdfIterations:incoming.kdfIterations,\n      encryptedMasterByPassword:incoming.encryptedMasterByPassword,passwordUpdatedAtISO:incoming.updatedAtISO};\n    delete next.epochDevicePassword;\n    changed = true;\n    return next;\n  }, options);\n  if (!written || !changed) return false;\n  if (Bses_zmieniona(options)) return true;\n  try { v.VildaPersistence?.writePreferenceRaw?.('PASSWORD_CHANGED_REMOTELY_AT',incoming.updatedAtISO,{force:true}); }\n  catch (error) { PatientClinicalRethrow(error); }\n  Qe2({action:'password-changed-remotely',updatedAtISO:incoming.updatedAtISO});\n  return true;\n}\nasync function Le"
+      },
+      {
+        "offset": 1235385,
+        "before": "PatientClinicalRethrow(PatientClinicalCaught);Gd2=!1}",
+        "after": "PatientClinicalRethrow(PatientClinicalCaught);if(v.VildaEpochSync?.verifiedPasswordMerge?.(e))throw PatientClinicalCaught;Gd2=!1}"
+      },
+      {
+        "offset": 1236566,
+        "before": "string\")try{n=JSON.parse",
+        "after": "string\")try{L().checkImportJson(t,10*1024*1024);n=JSON.parse"
+      },
+      {
+        "offset": 1236622,
+        "before": "{PatientClinicalRethrow(PatientClinicalCaught);const a=",
+        "after": "{PatientClinicalRethrow(PatientClinicalCaught);if(PatientClinicalCaught.code===\"IMPORT_LIMIT\")throw PatientClinicalCaught;const a="
+      },
+      {
+        "offset": 1236924,
+        "before": ",o}const r=await _e(n,Object.assign({},e||{},{_import:!0}));return PatientClinicalWriteValue",
+        "after": ",o}const session=Bses_opcje(null), header=Nn(n), claimed=Ha(n);\nlet id=e?.patientId || ne();\nif(!e?.patientId&&claimed){\n  const existing=await I().getPatientForUser(b,claimed);\n  const local=existing?await G(existing.headerCipher.iv,existing.headerCipher.data):null;\n  Bpz_pilnuj(session);\n  const review={patientId:claimed,sourceName:header.name,targetName:local?.name||null};\n  if(await e?.confirmLegacyTarget?.(review)!==true)throw new Error('Zapis do wskazanej karty wymaga potwierdzenia. Import anulowany.');\n  id=claimed;\n}else if(!e?.patientId){\n  await checkSeparateBackupCard(id,header,{snapshots:[n]},e,session);\n}\nBpz_pilnuj(session);\nconst r=await _e({...n,patientId:id},{...e,patientId:id,dedup:false,_import:true});return PatientClinicalWriteValue"
+      },
+      {
+        "offset": 1246226,
+        "before": "t){const e=L()",
+        "after": "t){const assertRegistration=QrContinuityFence(),e=L()"
+      },
+      {
+        "offset": 1246973,
+        "before": ".deriveKeyFromPrfSecret(y),p=await e",
+        "after": ".deriveKeyFromPrfSecret(y);Zt(y);assertRegistration();const p=await e"
+      },
+      {
+        "offset": 1247469,
+        "before": ":i});let f;try",
+        "after": ":i});assertRegistration();\nconst epoch = await SyncEpochSecrets(); assertRegistration();\nif (epoch) { await PasskeyEpochRegister(i, d, l, epoch); return { credentialId: i, deviceLabel: o, escrowed: true }; }\nlet f;try"
+      },
+      {
+        "offset": 1252043,
+        "before": "t){}}async function aa(t){const e=L()",
+        "after": "t){}}\nfunction PasskeyEpochRequire(condition) {\n  if (!condition) throw PasskeyRelinkRequired();\n}\nconst PasskeyEpochHex = /^[0-9a-f]{64}$/;\nfunction PasskeyEpochHexBytes(bytes) {\n  return Array.from(bytes, octet => octet.toString(16).padStart(2, '0')).join('');\n}\nasync function PasskeyEpochHash(capability) {\n  return PasskeyEpochHexBytes(new Uint8Array(await v.crypto.subtle.digest('SHA-256', new TextEncoder().encode(capability))));\n}\nfunction PasskeyEpochBinary(value, length) {\n  const codec = L();\n  PasskeyEpochRequire(typeof value === 'string' && value.length === Math.ceil(length * 4 / 3));\n  const bytes = codec.base64urlToBytes(value);\n  PasskeyEpochRequire(bytes.length === length && codec.bytesToBase64url(bytes) === value);\n  return bytes;\n}\nfunction PasskeyEpochRecipient(recipient) {\n  PasskeyEpochRequire(recipient && PasskeyEpochHex.test(recipient.deviceHash)\n    && PasskeyEpochBinary(recipient.recoveryPublicKey, 65)[0] === 4);\n}\nasync function PasskeyEpochCipher(privateKey, peer, slotId, epoch, recipient, sender) {\n  const subtle = v.crypto.subtle;\n  PasskeyEpochRequire(PasskeyEpochHex.test(slotId) && Number.isSafeInteger(epoch) && epoch > 0);\n  PasskeyEpochRecipient(recipient);\n  const remote = await subtle.importKey('raw', PasskeyEpochBinary(peer, 65), { name: 'ECDH', namedCurve: 'P-256' }, false, []);\n  const shared = new Uint8Array(await subtle.deriveBits({ name: 'ECDH', public: remote }, privateKey, 256));\n  try {\n    const context = new TextEncoder().encode(JSON.stringify(['vilda-sync-v4/passkey-epoch', slotId, epoch,\n      recipient.deviceHash, recipient.recoveryPublicKey, sender]));\n    const salt = await subtle.digest('SHA-256', context);\n    const ikm = await subtle.importKey('raw', shared, 'HKDF', false, ['deriveKey']);\n    const key = await subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt, info: context }, ikm,\n      { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);\n    return { key, context };\n  } finally { Zt(shared); }\n}\nasync function prepareEpochRecoveryRecipients(draft, recipients) {\n  PasskeyEpochRequire(draft && draft.epochKey instanceof Uint8Array && draft.epochKey.length === 32\n    && Array.isArray(recipients) && recipients.length <= 8 && new Set(recipients.map(r => r.deviceHash)).size === recipients.length);\n  const result = [];\n  for (const recipient of recipients) {\n    PasskeyEpochRecipient(recipient);\n    const sender = await L().generateECDHKeypair();\n    const { key, context } = await PasskeyEpochCipher(sender.privateKey, recipient.recoveryPublicKey,\n      draft.slotId, draft.epoch, recipient, sender.publicKeyB64u);\n    const iv = v.crypto.getRandomValues(new Uint8Array(12));\n    const cipher = await v.crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: context }, key, draft.epochKey);\n    const packed = new Uint8Array(125);\n    packed.set(PasskeyEpochBinary(sender.publicKeyB64u, 65)); packed.set(iv, 65); packed.set(new Uint8Array(cipher), 77);\n    result.push({ deviceHash: recipient.deviceHash, recoveryPublicKey: recipient.recoveryPublicKey, recoveryCapsule: L().bytesToBase64url(packed) });\n  }\n  return result;\n}\nasync function PasskeyEpochOpenCapsule(pack, state) {\n  PasskeyEpochRequire(state && state.slotId === pack.slotId && Number.isSafeInteger(state.epoch)\n    && state.epoch > 0 && Number.isSafeInteger(state.sequence) && state.sequence >= 1 && PasskeyEpochHex.test(state.digest));\n  const bytes = PasskeyEpochBinary(state.recoveryCapsule, 125);\n  const sender = L().bytesToBase64url(bytes.slice(0, 65));\n  const receiver = await L().importECDHPrivateKey(pack.privateKey);\n  const recipient = { deviceHash: await PasskeyEpochHash(pack.capability), recoveryPublicKey: pack.publicKey };\n  const { key, context } = await PasskeyEpochCipher(receiver, sender, pack.slotId, state.epoch, recipient, sender);\n  return new Uint8Array(await v.crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.slice(65, 77), additionalData: context }, key, bytes.slice(77)));\n}\nasync function PasskeyEpochRequest(path, token, body, method) {\n  const url = (v.VILDA_SYNC_WORKER_URL || 'https://vilda-sync.maciej-4b9.workers.dev').replace(/\\/$/, '');\n  const options = { method: method || (body ? 'POST' : 'GET'), headers: { Authorization: 'Bearer ' + token }, redirect: 'error', cache: 'no-store' };\n  if (body) { options.headers['Content-Type'] = 'application/json'; options.body = JSON.stringify(body); }\n  const response = await fetch(url + path, options);\n  if (!response.ok) {\n    if ([401,403,404,409,410,426].includes(response.status)) throw PasskeyRelinkRequired();\n    throw new Error('Nie udało się potwierdzić odzyskiwania za pomocą passkey (' + response.status + ').');\n  }\n  return v.VildaNetworkBody.json(response, v.VildaNetworkBody.limits.passkey);\n}\nfunction PasskeyEpochPath(slot, operation) { return '/v4/slots/' + slot + '/' + operation; }\nfunction PasskeyEpochTag(slot, credentialId) { return PasskeyEpochHash('vilda-sync-v4/passkey-id\\0' + slot + '\\0' + credentialId); }\nfunction PasskeyEpochEscrowPath(slot, credentialId) { return '/v1/slots/' + slot + '/passkey/' + encodeURIComponent(credentialId); }\nfunction PasskeyEpochValidatePack(pack, id, slot) {\n  PasskeyEpochRequire(pack && pack.v === 4 && pack.credentialId === id && pack.slotId === slot && PasskeyEpochHex.test(slot)\n    && PasskeyEpochHex.test(pack.capability) && typeof pack.privateKey === 'string' && pack.privateKey.length < 512\n    && PasskeyEpochBinary(pack.publicKey, 65)[0] === 4);\n}\nfunction PasskeyEpochBox(box) {\n  return { iv: L().bytesToBase64url(box.iv), data: L().bytesToBase64url(box.data) };\n}\nasync function PasskeyEpochChangeRow(account, credentialId, change) {\n  account.assertCurrent();\n  await Bmk_zmien(account.userId, function (meta) {\n    account.assertCurrent();\n    const rows = (meta.passkeys || []).slice(), index = rows.findIndex(row => row.credentialId === credentialId);\n    PasskeyEpochRequire(index >= 0);\n    rows[index] = Object.assign({}, rows[index], change(rows[index]));\n    return Object.assign({}, meta, { passkeys: rows });\n  }, { wymagajSesji: true, limitMs: 30000 });\n  account.assertCurrent();\n}\nasync function PasskeyEpochRegister(id, prfKey, prfSalt, epoch) {\n  const codec = L(), account = await SyncEpochAccount();\n  epoch.assertCurrent(); account.assertCurrent();\n  const meta = await I().getUserMeta(account.userId), row = (meta.passkeys || []).find(item => item.credentialId === id);\n  PasskeyEpochRequire(row && row.roaming && row.publicKeyB64u && row.encryptedMasterByPasskey);\n  const original = await codec.decryptBytes(prfKey, row.encryptedMasterByPasskey.iv, row.encryptedMasterByPasskey.data);\n  try { PasskeyEpochRequire(QrContinuitySame(original, account.dek)); } finally { Zt(original); }\n  let pack, box = row.epochPasskeyBox;\n  if (box) {\n    const raw = await codec.decryptBytes(prfKey, codec.base64urlToBytes(box.iv), codec.base64urlToBytes(box.data));\n    try { pack = JSON.parse(new TextDecoder().decode(raw)); } finally { Zt(raw); }\n    PasskeyEpochValidatePack(pack, id, epoch.slotId);\n    const dek = PasskeyEpochBinary(pack.dek, 32), sis = PasskeyEpochBinary(pack.sis, 32);\n    try { PasskeyEpochRequire(QrContinuitySame(dek, account.dek) && QrContinuitySame(sis, account.sis)); }\n    finally { Zt(dek); Zt(sis); }\n  } else {\n    const pair = await codec.generateECDHKeypair();\n    pack = { v: 4, slotId: epoch.slotId, credentialId: id, dek: codec.bytesToBase64url(account.dek), sis: codec.bytesToBase64url(account.sis),\n      capability: PasskeyEpochHexBytes(v.crypto.getRandomValues(new Uint8Array(32))),\n      publicKey: pair.publicKeyB64u, privateKey: await codec.exportECDHPrivateKey(pair.privateKey) };\n    const raw = new TextEncoder().encode(JSON.stringify(pack));\n    try { box = PasskeyEpochBox(await codec.encryptBytes(prfKey, raw)); } finally { Zt(raw); }\n    await PasskeyEpochChangeRow(account, id, current => {\n      PasskeyEpochRequire(!current.epochPasskeyBox);\n      return { epochPasskeyBox: box };\n    });\n  }\n  const recipient = { deviceHash: await PasskeyEpochHash(pack.capability), recoveryPublicKey: pack.publicKey };\n  const [capsule] = await prepareEpochRecoveryRecipients(epoch, [recipient]);\n  const escrow = { encryptedMasterByPasskey: box, prfSalt, hkdfInfo: 'wagaiwzrost.pl:wrapping-key:v1', wrapVersion: 4,\n    publicKeyB64u: row.publicKeyB64u, recoveryDeviceHash: recipient.deviceHash, epoch: epoch.epoch };\n  if (row.encryptedInitials) escrow.encryptedInitials = PasskeyEpochBox(row.encryptedInitials);\n  account.assertCurrent(); epoch.assertCurrent();\n  await PasskeyEpochRequest(PasskeyEpochEscrowPath(epoch.slotId, id), epoch.deviceCapability, escrow, 'PUT');\n  account.assertCurrent(); epoch.assertCurrent();\n  const prior = epoch.remoteState?.recoveryRecipients?.find(entry => entry.deviceHash === recipient.deviceHash);\n  if (prior) PasskeyEpochRequire(prior.recoveryPublicKey === recipient.recoveryPublicKey);\n  else {\n    const credentialTag = await PasskeyEpochTag(epoch.slotId, id); epoch.assertCurrent();\n    await PasskeyEpochRequest(PasskeyEpochPath(epoch.slotId, 'grant'), epoch.deviceCapability, { epoch: epoch.epoch, credentialTag, ...capsule });\n  }\n  account.assertCurrent(); epoch.assertCurrent();\n  const readback = await PasskeyEpochRequest(PasskeyEpochPath(epoch.slotId, 'recovery'), pack.capability);\n  const key = await PasskeyEpochOpenCapsule(pack, readback);\n  try { PasskeyEpochRequire(readback.epoch === epoch.epoch && QrContinuitySame(key, epoch.epochKey)); } finally { Zt(key); }\n  await PasskeyEpochChangeRow(account, id, () => ({ epochPasskeySlot: epoch.slotId, epochPasskeyHash: recipient.deviceHash }));\n}\nasync function enablePasskeyEpochRecovery(id) {\n  const epoch = await SyncEpochSecrets();\n  PasskeyEpochRequire(epoch && typeof id === 'string');\n  const codec = L(), assertion = await codec.getPasskeyPrfSecret(id, v.location.hostname);\n  try {\n    epoch.assertCurrent(); PasskeyEpochRequire(assertion.credentialId === id);\n    await PasskeyEpochRegister(id, await codec.deriveKeyFromPrfSecret(assertion.prfSecretBytes), codec.bytesToBase64url(codec.PRF_INPUT), epoch);\n    Yn({ action: 'recoverable', credentialId: id });\n  } finally { Zt(assertion.prfSecretBytes); }\n}\nasync function PasskeyEpochRecover(raw, envelope, credentialId, assertCurrent, ephemeral) {\n  const pack = JSON.parse(new TextDecoder().decode(raw));\n  PasskeyEpochValidatePack(pack, credentialId, envelope.slotId);\n  const dek = PasskeyEpochBinary(pack.dek, 32), sis = PasskeyEpochBinary(pack.sis, 32);\n  try {\n    const check = await PasskeyEpochRequest(PasskeyEpochPath(pack.slotId, 'recovery'), pack.capability);\n    const trial = await PasskeyEpochOpenCapsule(pack, check); Zt(trial); assertCurrent();\n    const deviceCapability = PasskeyEpochHexBytes(v.crypto.getRandomValues(new Uint8Array(32)));\n    const deviceHash = await PasskeyEpochHash(deviceCapability); assertCurrent();\n    const enrollment = ephemeral ? { deviceHash, ephemeral:true } : { deviceHash };\n    const admitted = await PasskeyEpochRequest(PasskeyEpochPath(pack.slotId, 'recover'), pack.capability, enrollment);\n    PasskeyEpochRequire(admitted.epoch > check.epoch || (admitted.epoch === check.epoch\n      && (admitted.sequence > check.sequence || (admitted.sequence === check.sequence && admitted.digest === check.digest))));\n    assertCurrent();\n    const epochKey = await PasskeyEpochOpenCapsule(pack, admitted);\n    return { masterBytes: dek, sis, state: { slotId: pack.slotId, epoch: admitted.epoch, sequence: admitted.sequence,\n      digest: admitted.digest, epochKey, deviceCapability } };\n  } catch (error) { Zt(dek); Zt(sis); throw error; }\n}\nasync function PasskeyEpochRemove(userId, id) {\n  if (!T() || b !== userId) {\n    // Deleting another profile's local entry cannot revoke its remote passkey.\n    PasskeyEpochRequire(!(await I().getUserMeta(userId))?.passkeys?.some(row => row.credentialId === id && row.roaming));\n    return;\n  }\n  const epoch = await SyncEpochSecrets();\n  if (!epoch) return;\n  const meta = await I().getUserMeta(userId), row = (meta?.passkeys || []).find(item => item.credentialId === id);\n  if (!row?.roaming) return;\n  const credentialTag = await PasskeyEpochTag(epoch.slotId, id);\n  epoch.assertCurrent();\n  await PasskeyEpochRequest(PasskeyEpochPath(epoch.slotId, 'revoke-recipient'), epoch.deviceCapability, { epoch: epoch.epoch, credentialTag });\n  epoch.assertCurrent();\n}\nfunction PasskeyRelinkRequired() {\n  const error = new Error('Do odzyskania konta użyj aktualnego kodu odzyskiwania albo zatwierdź kod QR na zaufanym urządzeniu.');\n  error.code = 'EPH_RELINK_REQUIRED';\n  return error;\n}\nasync function PasskeyCheckRecoverySlot(envelope, masterBytes) {\n  // Servers predating the authenticated slot response omit this field.\n  if (!Object.hasOwn(envelope, 'slotId')) return;\n  const identity = await L().deriveSyncIdentity(masterBytes);\n  if (typeof envelope.slotId !== 'string' || envelope.slotId !== identity.slotId) throw PasskeyRelinkRequired();\n}\nasync function aa(t,ephemeral){const assertCurrent=QrContinuityFence(),e=L()"
+      },
+      {
+        "offset": 1252683,
+        "before": "s=(await w.json()).challenge}",
+        "after": "s=(await v.VildaNetworkBody.json(w,v.VildaNetworkBody.limits.challenge)).challenge}"
+      },
+      {
+        "offset": 1253390,
+        "before": ".status===404){const ",
+        "after": ".status===409){const reply=await v.VildaNetworkBody.json(w,v.VildaNetworkBody.limits.passkey);if(reply?.error?.code===\"recovery_relink_required\")throw PasskeyRelinkRequired()}if(w.status===404){const "
+      },
+      {
+        "offset": 1253656,
+        "before": "}l=await w.json()}catch(w",
+        "after": "}l=await v.VildaNetworkBody.json(w,v.VildaNetworkBody.limits.passkey)}catch(w"
+      },
+      {
+        "offset": 1254822,
+        "before": " O}let p=\"Konto ",
+        "after": " O}let recovered = null;\ntry {\n  assertCurrent();\n  if (l.wrapVersion === 4) {\n    try { recovered = await PasskeyEpochRecover(d, l, c.credentialId, assertCurrent, ephemeral); } finally { Zt(d); }\n    d = recovered.masterBytes;\n  } else {\n    PasskeyEpochRequire(l.wrapVersion == null || l.wrapVersion === 1 || l.wrapVersion === 2);\n    await PasskeyCheckRecoverySlot(l,d);\n  }\n} catch(error){Zt(d);throw error}\nlet p=\"Konto "
+      },
+      {
+        "offset": 1255099,
+        "before": "(w){}return{masterBytes:d,credentialId",
+        "after": "(w){}assertCurrent();return{...recovered,masterBytes:d,credentialId"
+      },
+      {
+        "offset": 1255180,
+        "before": "Rs(t){try{v.VildaPersistence",
+        "after": "Rs(t){const assertCurrent=QrContinuityFence(),e=await aa(t,true);assertCurrent();try{v.VildaPersistence"
+      },
+      {
+        "offset": 1255329,
+        "before": "0);const e=await aa(t),n=\"eph:",
+        "after": "0);const n=\"eph:"
+      },
+      {
+        "offset": 1255382,
+        "before": "0,32);return await Ut(e.masterBytes,n,e.ephLabel),await ra()",
+        "after": "0,32);\nif (e.state) {\n  const localFence = QrContinuityFence();\n  try {\n    await SyncEpochInstall(e.state, {userId:n,dek:e.masterBytes,sis:e.sis,assertCurrent:localFence,ephemeral:true});\n    await QrContinuityAdopt({dek:e.masterBytes,sis:e.sis}, n, e.ephLabel, localFence);\n  } finally { Zt(e.state.epochKey); Zt(e.sis); Zt(e.masterBytes); }\n} else { await Ut(e.masterBytes,n,e.ephLabel); }\nreturn await ra()"
+      },
+      {
+        "offset": 1255639,
+        "before": "\");const n=L()",
+        "after": "\");const assertCurrent=QrContinuityFence(),n=L()"
+      },
+      {
+        "offset": 1256481,
+        "before": "r.storageMode);return await I().putUserMeta(a,u),await I().putRegistryEntry({userId:a,label:h,createdAtISO:O,lastLoginAtISO:O,storageMode:f}),lt=f,await Ut(o.masterBytes,a,h),{userId:a,label:h,recoveryKey:l,storageMode:f}}async function",
+        "after": "r.storageMode);assertCurrent();\nif (o.state) {\n  const sisBox = await n.encryptBytes(await n.importMasterKeyFromBytes(o.masterBytes), o.sis);\n  u.encryptedSisByMaster = { iv:n.bytesToBase64(sisBox.iv), data:n.bytesToBase64(sisBox.data) };\n  u.bundleSchemaVersion = 1;\n  u.epochDevicePassword = {};\n}\ntry {\n  assertCurrent(); await I().putUserMeta(a,u); assertCurrent();\n  if (o.state) await SyncEpochInstall(o.state, {userId:a,dek:o.masterBytes,sis:o.sis,assertCurrent,ephemeral:false});\n  assertCurrent(); await I().putRegistryEntry({userId:a,label:h,createdAtISO:O,lastLoginAtISO:O,storageMode:f});\n  assertCurrent(); lt=f;\n  if (o.state) await QrContinuityAdopt({dek:o.masterBytes,sis:o.sis},a,h,assertCurrent);\n  else await Ut(o.masterBytes,a,h);\n  return {userId:a,label:h,recoveryKey:l,storageMode:f};\n} finally { if (o.state) { Zt(o.state.epochKey); Zt(o.masterBytes); Zt(o.sis); } }}async function"
+      },
+      {
+        "offset": 1257496,
+        "before": "zs(t){const e=await",
+        "after": "zs(t){let epoch=null;\nif(T()&&b===t) { try { epoch=await SyncEpochSecrets(); } catch { /* Local credentials remain available offline. */ } }\nconst e=await"
+      },
+      {
+        "offset": 1257708,
+        "before": ":!n.encryptedMasterByPasskey}))}async",
+        "after": ":!n.encryptedMasterByPasskey,canEnableRecovery:!!(epoch&&n.roaming&&n.publicKeyB64u&&n.encryptedMasterByPasskey&&!epoch.remoteState?.recoveryRecipients?.some(entry=>entry.deviceHash===n.epochPasskeyHash))}))}async"
+      },
+      {
+        "offset": 1257758,
+        "before": "t,e){if(!await ",
+        "after": "t,e){await PasskeyEpochRemove(t,e);if(!await "
+      },
+      {
+        "offset": 1261259,
+        "before": " i=await r.json().catch(function",
+        "after": " i=await v.VildaNetworkBody.json(r,v.VildaNetworkBody.limits.pairing).catch(function"
+      },
+      {
+        "offset": 1261442,
+        "before": " o=await r.json(),a=o",
+        "after": " o=await v.VildaNetworkBody.json(r,v.VildaNetworkBody.limits.pairing),a=o"
+      },
+      {
+        "offset": 1261720,
+        "before": " n=await e.json().catch(function",
+        "after": " n=await v.VildaNetworkBody.json(e,v.VildaNetworkBody.limits.pairing).catch(function"
+      },
+      {
+        "offset": 1264634,
+        "before": " s=await a.json();if(s",
+        "after": " s=await v.VildaNetworkBody.json(a,v.VildaNetworkBody.limits.pairing);if(s"
+      },
+      {
+        "offset": 1265450,
+        "before": " y=await l.json().catch(function",
+        "after": " y=await v.VildaNetworkBody.json(l,v.VildaNetworkBody.limits.pairing).catch(function"
+      },
+      {
+        "offset": 1266880,
+        "before": "const QrContinuityRequests = new Set();\nconst QrContinuityInfo = 'wagaiwzrost.pl:qr-transfer:v2';\n",
+        "after": "const SyncEpochRecoveredBundle = Symbol('verified independent recovery');\nfunction SyncEpochFail(code, message) { const error=new Error(message); error.code=code; throw error; }\nfunction SyncEpochMark(userId, ephemeral, value) {\n  const storage=ephemeral ? v.sessionStorage : v.localStorage;\n  storage.setItem('vilda-sync-v4:'+userId, value);\n  if(storage.getItem('vilda-sync-v4:'+userId)!==value) SyncEpochFail('SYNC_EPOCH_STORAGE','Nie udało się zapisać ustawienia bezpiecznej synchronizacji.');\n  if(value!=='draft' && typeof v.CustomEvent==='function') v.dispatchEvent(new v.CustomEvent('vilda:sync-epoch-required'));\n\n}\nfunction SyncEpochMarker() {\n  if(!T() || !b) return null;\n  try { return (yt ? v.sessionStorage : v.localStorage).getItem('vilda-sync-v4:'+b); }\n  catch { return 'unknown'; }\n}\nfunction SyncEpochRequired() { const marker=SyncEpochMarker(); return !!marker && marker!=='draft'; }\nfunction SyncEpochRelinkTag(userId, ephemeral) {\n  try { return (ephemeral ? v.sessionStorage : v.localStorage).getItem('vilda-sync-v4-relink:'+userId); }\n  catch { return null; }\n}\nfunction SyncEpochClearRelink(userId, ephemeral) {\n  const storage=ephemeral ? v.sessionStorage : v.localStorage;\n  if(SyncEpochRelinkTag(userId,ephemeral)!==null) {\n    storage.removeItem('vilda-sync-v4-relink:'+userId);\n    if(typeof v.CustomEvent==='function') v.dispatchEvent(new v.CustomEvent('vilda:sync-relink-changed'));\n  }\n}\nasync function SyncEpochMarkRelink(userId,deviceTag) {\n  if(!T() || !b || b!==userId || !(deviceTag==='legacy' || /^[0-9a-f]{64}$/.test(deviceTag))) return false;\n  const assertCurrent=QrContinuityFence(), status=await SyncEpochStatus(); assertCurrent();\n  if(status.deviceTag!==deviceTag || SyncEpochRelinkTag(userId,yt)===deviceTag) return false;\n  (yt ? v.sessionStorage : v.localStorage).setItem('vilda-sync-v4-relink:'+userId,deviceTag);\n  if(typeof v.CustomEvent==='function') v.dispatchEvent(new v.CustomEvent('vilda:sync-relink-changed'));\n  return true;\n}\nasync function SyncEpochPurgeProfile(userId,ephemeral,requireEmpty) {\n  const service=v.VildaSyncEpoch;\n  if(ephemeral && typeof service?.forgetEphemeralUser==='function') return service.forgetEphemeralUser(userId,requireEmpty);\n  if(!ephemeral && typeof service?.forgetUser==='function') return service.forgetUser(userId,requireEmpty);\n  const storage=ephemeral ? v.sessionStorage : v.localStorage;\n  const blocked=()=>SyncEpochFail('SYNC_EPOCH_STORAGE','Nie można sprawdzić uprawnień urządzenia. Odśwież aplikację i ponów usuwanie konta.');\n  if(!storage || storage.getItem('vilda-sync-v4:'+userId)!==null || storage.getItem('vilda-sync-v4-relink:'+userId)!==null) return blocked();\n  if(ephemeral) {\n    for(let i=0;i<storage.length;i++) if(storage.key(i)?.startsWith('vilda-device-v4:')) return blocked();\n  } else {\n    if(typeof v.indexedDB?.databases!=='function') return blocked();\n    const available=await v.indexedDB.databases();\n    if(available.some(db=>db.name==='vilda-device-sync-v4')) return blocked();\n  }\n}\nasync function SyncEpochDiscover() {\n  const marker=SyncEpochMarker(), service=v.VildaSyncEpoch;\n  if(marker || !T() || !b || !B || !it || !service) return marker;\n  const assertCurrent=QrContinuityFence();\n  try {\n    if(!await service.mayHaveDevice(yt,b)) return null;\n    assertCurrent(); const account=await SyncEpochAccount(), state=await service.read(account); account.assertCurrent();\n    const found=state.draft?.started ? 'required' : state.active ? 'active:'+state.active.deviceHash : state.draft ? 'draft' : state.erased ? 'erased' : null;\n    if(found) SyncEpochMark(account.userId,account.ephemeral,found);\n    return found;\n  } catch {\n    assertCurrent();\n    // An unreadable local grant cannot authorize a legacy network operation.\n    SyncEpochMark(b,yt,'unknown');\n    return 'unknown';\n  }\n}\nasync function SyncEpochAccount() {\n  if(!T() || !it || !B || !ot) SyncEpochFail('SYNC_EPOCH_UNAVAILABLE','Odblokuj lokalne konto z potwierdzoną tożsamością synchronizacji.');\n  const assertCurrent=QrContinuityFence(), account={userId:b,dek:B,sis:it,masterKey:ot,ephemeral:yt,assertCurrent};\n  account.slotId=(await L().deriveSyncIdentity(account.sis)).slotId; assertCurrent();\n  return account;\n}\nasync function SyncEpochVerifyPassword(account,password) {\n  if(typeof password!=='string' || password.length<Yt) SyncEpochFail('BAD_PASSWORD','Wpisz aktualne hasło do konta.');\n  const meta=await I().getUserMeta(account.userId); account.assertCurrent();\n  if(!meta?.encryptedMasterByPassword) SyncEpochFail('BAD_PASSWORD','Zaloguj się na zapisanym urządzeniu właściciela.');\n  const key=await L().deriveKey(password,meta.passwordSalt,Gc2(meta)); account.assertCurrent();\n  let plain;\n  try {\n    plain=await L().decryptBytes(key,meta.encryptedMasterByPassword.iv,meta.encryptedMasterByPassword.data);\n    if(!QrContinuitySame(plain,account.dek)) throw new Error();\n  } catch { SyncEpochFail('BAD_PASSWORD','Nieprawidłowe hasło do konta.'); }\n  finally { Zt(plain); }\n  account.assertCurrent();\n}\nasync function SyncEpochPrepare(password) {\n  const account=await SyncEpochAccount();\n  if(account.ephemeral || lt!==gt) SyncEpochFail('SYNC_EPOCH_PERSISTENT_REQUIRED','Przygotuj przełączenie na własnym, trwale zapisanym urządzeniu.');\n  await SyncEpochVerifyPassword(account,password);\n  const localStatus=await SyncEpochStatus(); account.assertCurrent();\n  if(localStatus.relinkRequired) SyncEpochFail('SYNC_EPOCH_REPAIR_REQUIRED','Najpierw potwierdź bieżący dostęp do konta kodem odzyskiwania lub QR.');\n  if(localStatus.retirementPending) SyncEpochFail('SYNC_EPOCH_PENDING','Najpierw dokończ przenoszenie danych dotychczasowej synchronizacji.');\n  if(SyncEpochRequired() && !localStatus.active && !localStatus.pending && !localStatus.erased) SyncEpochFail('SYNC_EPOCH_REPAIR_REQUIRED','Użyj kodu odzyskiwania lub zatwierdzonego QR.');\n  if(localStatus.active && !localStatus.started) await SyncEpochContext(); account.assertCurrent();\n  const draft=await v.VildaSyncEpoch.prepare(account); account.assertCurrent();\n  if(!SyncEpochMarker()) SyncEpochMark(account.userId,false,'draft');\n  return {recoveryCode:draft.recoveryCode};\n}\nasync function SyncEpochStatus() {\n  const marker=await SyncEpochDiscover();\n  if(!marker) return {relinkRequired:!!b && SyncEpochRelinkTag(b,yt)===\"legacy\",deviceTag:\"legacy\",active:false,pending:false,started:false,retirementPending:false,erased:false};\n  const account=await SyncEpochAccount(), state=await v.VildaSyncEpoch.read(account);\n  const deviceTag=state.active?.deviceHash || \"legacy\";\n  return {relinkRequired:SyncEpochRelinkTag(account.userId,account.ephemeral)===deviceTag,deviceTag,erased:!!state.erased,active:!!state.active,pending:!!state.draft,started:!!state.draft?.started,retirementPending:!!state.active?.retirement};\n}\nasync function SyncEpochBegin(password,code) {\n  const account=await SyncEpochAccount(), service=v.VildaSyncEpoch;\n  await SyncEpochVerifyPassword(account,password);\n  const before=await service.read(account); account.assertCurrent();\n  if(account.ephemeral || lt!==gt) SyncEpochFail('SYNC_EPOCH_PERSISTENT_REQUIRED','Przełącz synchronizację na własnym trwale zapisanym urządzeniu.');\n  if(!before.draft?.started && SyncEpochRelinkTag(account.userId,account.ephemeral)===(before.active?.deviceHash || 'legacy'))\n    SyncEpochFail('SYNC_EPOCH_REPAIR_REQUIRED','Najpierw potwierdź dostęp do konta kodem odzyskiwania lub QR.');\n  if(!before.draft || before.draft.recoveryCode!==String(code).trim()) SyncEpochFail('SYNC_RECOVERY_CONFIRM','Wprowadź pełny kod odzyskiwania wygenerowany w tym kroku.');\n  SyncEpochMark(account.userId,account.ephemeral,'required');\n  const state=await service.begin(account,code), draft=state.draft;\n  const raw=service.decodeKey(draft.epochKey), syncEncKey=await service.contentKey(raw);\n  raw.fill(0); account.assertCurrent();\n  const readSubmission=()=>service.submission(account,draft.operationId);\n  return {slotId:draft.slotId,sourceSlotId:account.slotId,sourceRetired:!!draft.sourceRetired,previousEpoch:state.active?.epoch || 0,epoch:draft.epoch,\n    previousDeviceCapability:state.active?.deviceCapability || null,deviceCapability:draft.deviceCapability,\n    deviceHash:draft.deviceHash,recoveryHash:draft.recoveryHash,recoveryCapsule:draft.recoveryCapsule,creationSeed:draft.creationSeed,\n    operationId:draft.operationId,syncEncKey,assertCurrent:account.assertCurrent,readSubmission,\n    stageSubmission:value=>service.submission(account,draft.operationId,value),\n    async retryRotation() {\n      if(!state.active || state.active.epoch+1!==draft.epoch) SyncEpochFail('SYNC_EPOCH_CHANGED','Poprzednia epoka jest niedostępna.');\n      const current=await v.VildaEpochSync.readState(state.active.slotId,state.active.deviceCapability,account.assertCurrent);\n      if(current.epoch!==state.active.epoch || current.slotId!==state.active.slotId) SyncEpochFail('SYNC_EPOCH_CHANGED','Stan synchronizacji uległ zmianie.');\n      await service.retryRotation(account,draft); account.assertCurrent();\n      SyncEpochMark(account.userId,account.ephemeral,'active:'+state.active.deviceHash);\n    },\n    async prepareRecipients(recipients) {\n      account.assertCurrent(); if(!recipients?.length) return [];\n      const epochKey=service.decodeKey(draft.epochKey);\n      try { return await v.VildaVault.prepareEpochRecoveryRecipients({slotId:draft.slotId,epoch:draft.epoch,epochKey},recipients); }\n      finally { epochKey.fill(0); account.assertCurrent(); }\n    },\n    async commit(head) {\n      account.assertCurrent();\n      await service.commit(account,draft.operationId,head,await readSubmission());\n      SyncEpochMark(account.userId,account.ephemeral,'active:'+draft.deviceHash); SyncEpochClearRelink(account.userId,account.ephemeral);\n    }\n  };\n}\nasync function SyncEpochContext(options) {\n  const marker=await SyncEpochDiscover();\n  if(!marker || marker==='draft') return null;\n  const account=await SyncEpochAccount(), service=v.VildaSyncEpoch, transport=v.VildaEpochSync;\n  let state=await service.read(account); account.assertCurrent();\n  if(state.draft?.started) {\n    const draft=state.draft;\n    const staged=await service.submission(account,draft.operationId); account.assertCurrent();\n    if(!staged) SyncEpochFail('SYNC_EPOCH_PENDING','Dokończ przełączenie synchronizacji w ustawieniach.');\n    const head=await transport.readState(draft.slotId,draft.deviceCapability,account.assertCurrent);\n    state=await service.commit(account,draft.operationId,head,staged); account.assertCurrent();\n    SyncEpochMark(account.userId,account.ephemeral,'active:'+draft.deviceHash); SyncEpochClearRelink(account.userId,account.ephemeral);\n  }\n  const grant=state.active;\n  if(!grant) SyncEpochFail('SYNC_EPOCH_REPAIR_REQUIRED','Potwierdź to urządzenie przez QR lub użyj aktualnego kodu odzyskiwania.');\n  const raw=service.decodeKey(grant.epochKey), syncEncKey=await service.contentKey(raw);\n  raw.fill(0); account.assertCurrent();\n  let remote=null;\n  if(!options?.forTransport) {\n    remote=await transport.readState(grant.slotId,grant.deviceCapability,account.assertCurrent);\n    service.checkFloor(grant.floor,service.validateHead(grant.slotId,grant.epoch,remote)); account.assertCurrent();\n    SyncEpochClearRelink(account.userId,account.ephemeral);\n  }\n  const grantMarker=SyncEpochMarker();\n  const assertCurrent=()=>{ account.assertCurrent(); if(SyncEpochMarker()!==grantMarker) SyncEpochFail('SYNC_EPOCH_CHANGED','Uprawnienia urządzenia zmieniły się w innej karcie.'); };\n  return {slotId:grant.slotId,accountId:grant.slotId,epoch:grant.epoch,deviceId:grant.deviceHash,\n    deviceCapability:grant.deviceCapability,syncEncKey,assertCurrent,remoteState:remote,retirement:grant.retirement,\n    ephemeral:account.ephemeral, enrolledPassword:!account.ephemeral && !grant.lastOperation,\n    async readCheckpoint() {\n      const current=await service.read(account);\n      if(!current.active || current.active.epoch!==grant.epoch || current.draft?.started) SyncEpochFail('SYNC_EPOCH_CHANGED','Bieżąca epoka uległa zmianie.');\n      return {floor:current.active.floor,applied:current.active.applied};\n    },\n    async pinCheckpoint(head) {\n      assertCurrent();\n      const checkpoint=await service.checkpoint(account,grant.epoch,head,false); assertCurrent();\n      SyncEpochClearRelink(account.userId,account.ephemeral);\n      return checkpoint;\n    },\n    markApplied:head=>service.checkpoint(account,grant.epoch,head,true),\n    setRetirementSource:value=>service.retirement(account,grant,value),\n    async markErased() {\n      assertCurrent();\n      await service.markErased(account,grant); account.assertCurrent();\n      SyncEpochMark(account.userId,account.ephemeral,'erased');\n    },\n    finishRetirement:()=>service.retirement(account,grant,null)\n  };\n}\nasync function SyncEpochSecrets() {\n  const ctx=await SyncEpochContext();\n  if(!ctx) return null;\n  const account=await SyncEpochAccount(), state=await v.VildaSyncEpoch.read(account);\n  if(!state.active || state.active.epoch!==ctx.epoch || state.draft?.started) SyncEpochFail('SYNC_EPOCH_CHANGED','Uprawnienia urządzenia zmieniły się podczas operacji.');\n  return {...ctx,epochKey:v.VildaSyncEpoch.decodeKey(state.active.epochKey)};\n}\nasync function SyncEpochInstall(grant,identity) {\n  const {dek,sis,assertCurrent,userId,ephemeral}=identity;\n  const account={dek,sis,assertCurrent,userId,ephemeral:!!ephemeral,masterKey:await L().importMasterKeyFromBytes(dek),slotId:(await L().deriveSyncIdentity(sis)).slotId};\n  assertCurrent();\n  await v.VildaSyncEpoch.install(account,grant);\n  assertCurrent(); SyncEpochMark(userId,account.ephemeral,'active:'+await v.VildaSyncEpoch.digest(grant.deviceCapability)); SyncEpochClearRelink(userId,account.ephemeral);\n}\nasync function SyncEpochRequire() {\n  const account=await SyncEpochAccount();\n  SyncEpochMark(account.userId,account.ephemeral,'required');\n}\nasync function SyncEpochRequest(slotId,path,capability,body,assertCurrent) {\n  const response=await dn('/v4/slots/'+slotId+'/'+path,{method:body===undefined?'GET':'POST',cache:'no-store',redirect:'error',credentials:'omit',headers:{'Content-Type':'application/json',Authorization:'Bearer '+capability},body:JSON.stringify(body)});\n  assertCurrent();\n  if([401,403,404,410].includes(response.status)) SyncEpochFail('SYNC_EPOCH_REPAIR_REQUIRED','Nie udało się potwierdzić bieżących uprawnień urządzenia lub kodu odzyskiwania.');\n  if(!response.ok) SyncEpochFail('SYNC_EPOCH_SERVICE_UNAVAILABLE','Usługa nie mogła teraz zatwierdzić powiązania. Spróbuj ponownie.');\n  const receipt=await v.VildaNetworkBody.json(response,v.VildaNetworkBody.limits.control); assertCurrent();\n  return receipt;\n}\nasync function SyncEpochRotateLegacy(password) {\n  if(await SyncEpochDiscover()) SyncEpochFail('SYNC_EPOCH_CODE_REQUIRED','Odłącz pozostałe urządzenia w ustawieniach bezpiecznej synchronizacji i potwierdź nowy kod odzyskiwania.');\n  return CareTplRotateIdentity(password);\n}\nasync function SyncEpochExport(password) {\n  if(!SyncEpochRequired()) return Bs(password);\n  await SyncEpochVerifyPassword(await SyncEpochAccount(),password);\n  SyncEpochFail('SYNC_EPOCH_CODE_REQUIRED','Użyj kodu odzyskiwania zapisanego przy przełączeniu synchronizacji albo sparuj urządzenie przez QR. Nowy kod możesz ustawić podczas odłączania pozostałych urządzeń.');\n}\nasync function SyncEpochImport(code,password,options) {\n  if(typeof code!=='string' || !code.trim().startsWith('vsr4.')) return Ks(code,password,options);\n  if(T()) SyncEpochFail('SYNC_EPOCH_LOCK_REQUIRED','Wyloguj się przed odzyskaniem konta.');\n  Ie(password,'Hasło do zapisu na tym urządzeniu');\n  const service=v.VildaSyncEpoch, assertCurrent=QrContinuityFence(), attempt=await service.recoveryAttempt(code);\n  const {slotId,capability,deviceCapability}=attempt, deviceHash=await service.digest(deviceCapability); assertCurrent();\n  const receipt=await SyncEpochRequest(slotId,'recovery',capability,undefined,assertCurrent);\n  const bundle=await service.decodeRecovery(code,receipt,receipt.recoveryCapsule); assertCurrent();\n  try {\n    await SyncEpochRequest(slotId,'recover',capability,{deviceHash},assertCurrent);\n    const head=await v.VildaEpochSync.readState(slotId,deviceCapability,assertCurrent);\n    if(head.epoch!==receipt.epoch || head.sequence<receipt.sequence || (head.sequence===receipt.sequence && head.digest!==receipt.digest)) SyncEpochFail('SYNC_EPOCH_ROLLBACK','Nie udało się potwierdzić aktualności odzyskanej koperty.');\n    bundle.grant={...head,deviceCapability,epochKey:bundle.epochKey};\n    const adopted=await QrContinuityComplete(null,bundle,{...options,newPassword:password},SyncEpochRecoveredBundle);\n    attempt.finish(); return adopted;\n  } finally { Zt(bundle.dek); Zt(bundle.sis); Zt(bundle.epochKey); }\n}\nlet QrPairingPending = null;\nconst QrPairingApprovals = new Map();\n"
+      },
+      {
+        "offset": 1268191,
+        "before": ".sis); }\n}\nfunction QrContinuityVersion(value) {\n  if (value === undefined || value === 1) return 1;\n  QrContinuityRequire(value === 2, 'QR_UNSUPPORTED_VERSION', 'Ta wersja logowania QR wymaga aktualizacji aplikacji.');\n  return 2;\n}\nfunction QrContinuityPayload(value) {\n  QrContinuityRequire(value && typeof value === 'object', 'QR_INVALID_PAYLOAD', 'Nieprawidłowy transfer QR.');\n  const version = QrContinuityVersion(value.payloadVersion);\n  const payload = { ephemeralPublicKeyB64u: value.ephemeralPublicKeyB64u, iv: value.iv, ciphertext: value.ciphertext };\n  const fields = [[payload.ephemeralPublicKeyB64u, 87], [payload.iv, 16], [payload.ciphertext, version === 2 ? 107 : 64]];\n  for (const [field, length] of fields) QrContinuityRequire(typeof field === 'string' && field.length === length\n    && /^[A-Za-z0-9_-]+$/.test(field), 'QR_INVALID_PAYLOAD', 'Nieprawidłowy rozmiar lub zapis transferu QR.');\n  if (version === 2) payload.payloadVersion = 2;\n  return payload;\n}\nasync function QrContinuityTransferKey(privateKey, publicKeyB64u) {\n  const codec = L(), subtle = v.crypto.subtle;\n  const raw = codec.base64urlToBytes(publicKeyB64u);\n  QrContinuityRequire(raw.length === 65 && raw[0] === 4, 'QR_INVALID_PAYLOAD', 'Nieprawidłowy klucz publiczny QR.');\n  const publicKey = await subtle.importKey('raw', raw, { name: 'ECDH', namedCurve: 'P-256' }, false, []);\n  const secret = new Uint8Array(await subtle.deriveBits({ name: 'ECDH', public: publicKey }, privateKey, 256));\n",
+        "after": ".sis); Zt(bundle.grant?.epochKey); }\n}\nfunction QrPairingTime(expiresAt) {\n  const remaining = expiresAt - Date.now();\n  QrContinuityRequire(Number.isSafeInteger(expiresAt) && remaining > 0 && remaining <= 125000,\n    'QR_EXPIRED', 'Kod QR wygasł lub zegary urządzeń różnią się. Wygeneruj nowy kod.');\n}\nfunction QrPairingParse(code) {\n  const parts = typeof code === 'string' && code.length < 240 ? code.split('.') : [];\n  QrContinuityRequire(parts.length === 4 && /^vsc3e?-qr:[A-Za-z0-9_-]{43}$/.test(parts[0])\n    && /^\\d{13}$/.test(parts[1]) && /^[A-Za-z0-9_-]{87}$/.test(parts[2]) && /^[A-Za-z0-9_-]{43}$/.test(parts[3]),\n  'QR_BOUND_CODE_REQUIRED', 'Zeskanuj pełny, aktualny kod QR z drugiego urządzenia. Starszy kod wymaga aktualizacji aplikacji.');\n  const binding = { token: parts[0].split(':')[1], ephemeral:parts[0].startsWith('vsc3e-qr:'), expiresAt: Number(parts[1]), recipient: parts[2], secret: parts[3] };\n  QrPairingTime(binding.expiresAt);\n  return binding;\n}\nfunction QrPairingCancel(token) {\n  if (!QrPairingPending || QrPairingPending.binding.token !== token) return;\n  v.clearTimeout(QrPairingPending.timer);\n  QrPairingPending = null;\n}\nfunction QrPairingLocal(token) {\n  const pending = QrPairingPending;\n  QrContinuityRequire(pending && pending.binding.token === token,\n    'QR_ALREADY_USED', 'Wygeneruj nowy kod QR na tym urządzeniu.');\n  pending.assertCurrent();\n  QrPairingTime(pending.binding.expiresAt);\n  return pending;\n}\nfunction QrPairingPayload(value) {\n  QrContinuityRequire(value && value.payloadVersion === 3 && typeof value.ephemeralPublicKeyB64u === 'string'\n    && /^[A-Za-z0-9_-]{87}$/.test(value.ephemeralPublicKeyB64u) && typeof value.iv === 'string'\n    && /^[A-Za-z0-9_-]{16}$/.test(value.iv) && typeof value.ciphertext === 'string'\n    && /^[A-Za-z0-9_-]{107}$/.test(value.ciphertext),\n  'QR_INVALID_PAYLOAD', 'Nieprawidłowy transfer QR. Wygeneruj nowy kod.');\n  return value;\n}\nasync function QrPairingKey(privateKey, peer, binding, sender, label) {\n  const subtle = v.crypto.subtle, codec = L(), point = codec.base64urlToBytes(peer);\n  QrContinuityRequire(point.length === 65 && point[0] === 4,\n    'QR_INVALID_PAYLOAD', 'Nieprawidłowy klucz publiczny urządzenia.');\n  const publicKey = await subtle.importKey('raw', point, { name: 'ECDH', namedCurve: 'P-256' }, false, []);\n  const shared = new Uint8Array(await subtle.deriveBits({ name: 'ECDH', public: publicKey }, privateKey, 256));\n  const salt = codec.base64urlToBytes(binding.secret);\n  // Only the two devices know the QR salt. The relay learns the token and public keys.\n  const info = new TextEncoder().encode(JSON.stringify(['vilda-qr/v3', binding.token, binding.expiresAt,\n    binding.ephemeral ? 'temporary-recipient' : 'recipient', binding.recipient, 'approver', sender, label]));\n"
+      },
+      {
+        "offset": 1269729,
+        "before": "'raw', secret, 'HKDF'",
+        "after": "'raw', shared, 'HKDF'"
+      },
+      {
+        "offset": 1269836,
+        "before": "256', salt: new Uint8Array(32),\n      info: new TextEncoder().encode(QrContinuityInfo) }, material,\n    { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);\n  } finally { Zt(secret); }\n}\nasync function QrContinuityEncrypt(bundle, publicKeyB64u) {\n  const codec = L(), bytes = codec.bundleToBytes(bundle);\n",
+        "after": "256', salt, info }, material,\n      { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);\n  } finally { Zt(shared); Zt(salt); }\n}\nconst QrEpochAad=new TextEncoder().encode('vilda-sync-v4/qr-device-grant');\nasync function QrEpochSeal(key, binding, assertCurrent) {\n  const grant=await SyncEpochSecrets(); assertCurrent();\n  if(!grant) return null;\n  let plain;\n"
+      },
+      {
+        "offset": 1270162,
+        "before": "    const pair = await codec.generateECDHKeypair();\n    const key = await QrContinuityTransferKey(pair.privateKey, publicKeyB64u);\n    const iv = v.crypto.getRandomValues",
+        "after": "    QrPairingTime(binding.expiresAt);\n    const service=v.VildaSyncEpoch, deviceCapability=service.generateCapability();\n    const deviceHash=await service.digest(deviceCapability); assertCurrent();\n    const head=await SyncEpochRequest(grant.slotId,'grant',grant.deviceCapability,{epoch:grant.epoch,deviceHash,...(binding.ephemeral ? {ephemeral:true} : {})},grant.assertCurrent);\n    if(head.slotId!==grant.slotId || head.epoch!==grant.epoch || !Number.isSafeInteger(head.sequence) || !/^[a-f0-9]{64}$/.test(head.digest))\n      SyncEpochFail('SYNC_EPOCH_CHANGED','Stan powiązania zmienił się. Ponów parowanie.');\n    plain=new TextEncoder().encode(JSON.stringify({slotId:grant.slotId,epoch:grant.epoch,sequence:head.sequence,digest:head.digest,\n      epochKey:service.encodeKey(grant.epochKey),deviceCapability}));\n    const iv=v.crypto.getRandomValues"
+      },
+      {
+        "offset": 1270351,
+        "before": ");\n    const encrypted = await v.crypto",
+        "after": ");\n    const cipher=new Uint8Array(await v.crypto"
+      },
+      {
+        "offset": 1270391,
+        "before": "subtle.encrypt({ name: 'AES-GCM', iv }, key, bytes);\n    return { payloadVersion: 2, ephemeralPublicKeyB64u: pair.publicKeyB64u,\n      iv: codec.bytesToBase64url(iv), ciphertext: codec.bytesToBase64url(new Uint8Array(encrypted)) };\n  } finally { Zt(bytes); }\n",
+        "after": "subtle.encrypt({name:'AES-GCM',iv,additionalData:QrEpochAad},key,plain));\n    const packet=new Uint8Array(12+cipher.length); packet.set(iv); packet.set(cipher,12); grant.assertCurrent();\n    return service.encodeKey(packet);\n  } finally { Zt(plain); Zt(grant.epochKey); }\n"
+      },
+      {
+        "offset": 1270651,
+        "before": "\nasync function QrContinuityDecrypt(privateKeyB64u, value) {\n  const payload = QrContinuityPayload(value), codec = L();\n",
+        "after": "\nasync function QrEpochOpen(key,envelope,assertCurrent) {\n  const service=v.VildaSyncEpoch, packet=service.decodeKey(envelope);\n  QrContinuityRequire(packet.length>=28 && packet.length<=1536,'QR_INVALID_PAYLOAD','Nieprawidłowy pakiet uprawnień urządzenia.');\n  const plain=new Uint8Array(await v.crypto.subtle.decrypt({name:'AES-GCM',iv:packet.slice(0,12),additionalData:QrEpochAad},key,packet.slice(12)));\n  try {\n    const input=JSON.parse(new TextDecoder().decode(plain));\n    if(!input || !/^[a-f0-9]{64}$/.test(input.slotId) || !/^[a-f0-9]{64}$/.test(input.deviceCapability)\n      || !Number.isSafeInteger(input.sequence) || input.sequence<1 || !/^[a-f0-9]{64}$/.test(input.digest))\n      SyncEpochFail('QR_INVALID_PAYLOAD','Nieprawidłowe uprawnienia odbiorcy.');\n    const current=await v.VildaEpochSync.readState(input.slotId,input.deviceCapability,assertCurrent);\n    if(current.slotId!==input.slotId || current.epoch!==input.epoch || current.sequence<input.sequence || (current.sequence===input.sequence && current.digest!==input.digest))\n      SyncEpochFail('QR_EPOCH_CHANGED','Uprawnienia urządzenia zmieniły się. Ponów parowanie.');\n    const epochKey=service.decodeKey(input.epochKey);\n    QrContinuityRequire(epochKey.length===32,'QR_INVALID_PAYLOAD','Nieprawidłowy klucz synchronizacji.');\n    return {slotId:input.slotId,epoch:current.epoch,sequence:current.sequence,digest:current.digest,deviceCapability:input.deviceCapability,epochKey};\n  } finally { Zt(plain); }\n}\nasync function QrContinuityDecrypt(token, value) {\n  const pending = QrPairingLocal(token), binding = pending.binding, codec = L();\n  const payload = QrPairingPayload(value);\n"
+      },
+      {
+        "offset": 1270792,
+        "before": "    const privateKey = await codec.importECDHPrivateKey(privateKeyB64u);\n    if (payload.payloadVersion !== 2) {\n      bytes = await codec.decryptFromTransfer(privateKey, payload);\n      return { dek: QrContinuityBytes(bytes, 32, 'DEK'), sis: QrContinuityBytes(bytes, 32, 'SIS') };\n    }\n    const key = await QrContinuityTransferKey(privateKey, payload.ephemeralPublicKeyB64u);\n    const encrypted = codec.base64urlToBytes(payload.ciphertext), iv = codec.base64urlToBytes(payload.iv);\n    QrContinuityRequire(encrypted.length === 80 && iv.length === 12,\n      'QR_INVALID_PAYLOAD', 'Nieprawidłowy rozmiar transferu tożsamości QR.');\n    bytes = new Uint8Array(await v.crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, encrypted));\n    QrContinuityRequire(bytes.length === 64, 'QR_INVALID_IDENTITY', 'Niekompletna tożsamość w transferze QR.');\n    return codec.bundleFromBytes(bytes);\n  } catch (error) {\n    if (error && typeof error.code === 'string' && error.code.startsWith('QR_')) throw error;\n    throw QrContinuityError('QR_DECRYPT_FAILED', 'Nie udało się odczytać transferu QR. Wygeneruj nowy kod i spróbuj ponownie.');\n",
+        "after": "    const key = await QrPairingKey(pending.privateKey, payload.ephemeralPublicKeyB64u, binding, payload.ephemeralPublicKeyB64u, payload.accountLabel || null);\n    const cipherParams={name:'AES-GCM',iv:codec.base64urlToBytes(payload.iv)};\n    if(payload.epochEnvelope!==undefined) {\n      QrContinuityRequire(typeof payload.epochEnvelope==='string' && payload.epochEnvelope.length<=2048,'QR_INVALID_PAYLOAD','Nieprawidłowa koperta uprawnień.');\n      cipherParams.additionalData=new TextEncoder().encode(payload.epochEnvelope);\n    }\n    bytes = new Uint8Array(await v.crypto.subtle.decrypt(cipherParams,\n      key, codec.base64urlToBytes(payload.ciphertext)));\n    const grant=payload.epochEnvelope ? await QrEpochOpen(key,payload.epochEnvelope,pending.assertCurrent) : null;\n    QrPairingLocal(token);\n    QrPairingCancel(token);\n    return {...codec.bundleFromBytes(bytes),grant,ephemeral:binding.ephemeral};\n"
+      },
+      {
+        "offset": 1272021,
+        "before": " = await response.json().catch(function",
+        "after": " = await v.VildaNetworkBody.json(response,v.VildaNetworkBody.limits.pairing).catch(function"
+      },
+      {
+        "offset": 1272405,
+        "before": " function QrContinuityInitiate() {\n",
+        "after": " function QrContinuityInitiate(options) {\n"
+      },
+      {
+        "offset": 1272586,
+        "before": "= L();\n  const pair = await codec.generateECDHKeypair(); assertCurrent();\n  ",
+        "after": "= L(), subtle = v.crypto.subtle;\n  const pair = await subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveBits']);\n  const recipient = codec.bytesToBase64url(new Uint8Array(await subtle.exportKey('raw', pair.publicKey)));\n  assertCurrent();\n  "
+      },
+      {
+        "offset": 1272684,
+        "before": " dn('/v1/transfer', ",
+        "after": " dn('/v3/transfer', "
+      },
+      {
+        "offset": 1272796,
+        "before": "{ ecdhPublicKeyB64u: pair.publicKeyB64u, payloadVersion: 2 }) }",
+        "after": "{ ecdhPublicKeyB64u: recipient, payloadVersion: 3 }) }"
+      },
+      {
+        "offset": 1272861,
+        "before": " assertCurrent();\n",
+        "after": " assertCurrent();\n  QrContinuityRequire(response.status !== 404 && response.status !== 405 && response.status !== 501,\n    'QR_BOUND_CODE_REQUIRED', 'Usługa wymaga aktualizacji. Użyj pełnego kodu synchronizacji z drugiego urządzenia.');\n"
+      },
+      {
+        "offset": 1272990,
+        "before": " === 2, 'QR_BUNDLE_UNAVAILABLE',\n    'Usługa QR wymaga aktualizacji. Teraz użyj pełnego kodu synchronizacji z drugiego urządzenia.');\n  ",
+        "after": " === 3, 'QR_BOUND_CODE_REQUIRED', 'Usługa nie obsługuje tej wersji QR. Użyj pełnego kodu synchronizacji.');\n  "
+      },
+      {
+        "offset": 1273161,
+        "before": "(body.transferToken);\n  const privateKeyB64u = await codec.exportECDHPrivateKey(pair.privateKey); assertCurrent();\n  QrContinuityRequests.add(token);\n  return { qrData: 'vsc1-qr:' + token, transferToken: token, privateKeyB64u,\n    payloadVersion: 2, expiresIn: body.expiresIn || 120 };\n",
+        "after": "(body.transferToken), expiresAt = body.expiresAt;\n  QrPairingTime(expiresAt);\n  const ephemeral=options?.ephemeral===true;\n  const secret = codec.bytesToBase64url(v.crypto.getRandomValues(new Uint8Array(32)));\n  if (QrPairingPending) QrPairingCancel(QrPairingPending.binding.token);\n  const timer = v.setTimeout(() => QrPairingCancel(token), expiresAt - Date.now());\n  QrPairingPending = { binding: { token, recipient, secret, expiresAt, ephemeral }, privateKey: pair.privateKey, assertCurrent, timer };\n  const qrData = [(ephemeral ? 'vsc3e-qr:' : 'vsc3-qr:') + token, expiresAt, recipient, secret].join('.');\n  return { qrData, transferToken: token, payloadVersion: 3, expiresIn: Math.ceil((expiresAt - Date.now()) / 1000) };\n"
+      },
+      {
+        "offset": 1273490,
+        "before": "  QrContinuityToken(token);\n",
+        "after": "  const pending = QrPairingLocal(token);\n"
+      },
+      {
+        "offset": 1273558,
+        "before": " dn('/v1/transfer/' ",
+        "after": " dn('/v3/transfer/' "
+      },
+      {
+        "offset": 1273677,
+        "before": " = await response.json().catch(function () { return null; });\n  if (!body) return null;\n  const version = QrContinuityVersion(body.payloadVersion);\n  QrContinuityRequire(!QrContinuityRequests.has(token) || version === 2,\n    'QR_VERSION_MISMATCH', 'Transfer QR nie potwierdza pełnej tożsamości konta. Wygeneruj nowy kod QR.');\n  if (body.status !== 'ready' || !body.encryptedPayload) return null;\n  const payload = QrContinuityPayload(body.encryptedPayload);\n  QrContinuityRequire(QrContinuityVersion(payload.payloadVersion) === version,\n    'QR_VERSION_MISMATCH', 'Nieprawidłowa wersja otrzymanego transferu QR.');\n  ",
+        "after": " = await QrContinuityResponse(response);\n  QrPairingLocal(token);\n  QrContinuityRequire(body.payloadVersion === 3 && body.expiresAt === pending.binding.expiresAt,\n    'QR_BINDING_MISMATCH', 'Odpowiedź nie odpowiada zeskanowanemu kodowi QR.');\n  if (body.status === 'pending') return null;\n  QrContinuityRequire(body.status === 'ready', 'QR_INVALID_RESPONSE', 'Nieprawidłowy stan transferu QR.');\n  const payload = QrPairingPayload(body.encryptedPayload);\n  QrContinuityRequire(body.accountLabel == null || (typeof body.accountLabel === 'string' && body.accountLabel.length <= 100),\n    'QR_INVALID_RESPONSE', 'Nieprawidłowa nazwa konta.');\n  "
+      },
+      {
+        "offset": 1274306,
+        "before": "{ encryptedPayload: payload, label: ",
+        "after": "{ encryptedPayload: Object.assign({}, payload, {accountLabel: body.accountLabel || null}), label: "
+      },
+      {
+        "offset": 1274378,
+        "before": " function QrContinuityApprove(token, password) {\n  QrContinuityToken(token);\n",
+        "after": " function QrContinuityApprove(code, password) {\n  const binding = QrPairingParse(code), token = binding.token;\n"
+      },
+      {
+        "offset": 1274650,
+        "before": ">= Yt,\n    'BAD_PASSWORD', ",
+        "after": ">= Yt, 'BAD_PASSWORD', "
+      },
+      {
+        "offset": 1274777,
+        "before": "userId = b, label = st;\n",
+        "after": "userId = b;\n  const label = typeof st === 'string' ? st.trim().slice(0, 100) || null : null;\n"
+      },
+      {
+        "offset": 1274899,
+        "before": "  let unwrapped;\n",
+        "after": "  let unwrapped, bytes;\n"
+      },
+      {
+        "offset": 1275617,
+        "before": " dn('/v1/transfer/' ",
+        "after": " dn('/v3/transfer/' "
+      },
+      {
+        "offset": 1275793,
+        "before": "= 'pending', 'QR_ALREADY_USED', 'Kod QR wygasł lub został już wykorzystany.');\n    const version = QrContinuityVersion(body.payloadVersion);\n    QrContinuityRequire(version === 2 || QrContinuitySame(bundle.dek, bundle.sis), 'QR_BUNDLE_REQUIRED',\n      'Ten kod QR pochodzi ze starszej aplikacji. Zaktualizuj drugie urządzenie lub użyj pełnego kodu synchronizacji.');\n    const payload = version === 2 ? await QrContinuityEncrypt(bundle, body.ecdhPublicKeyB64u)\n      : await codec.encryptForTransfer(bundle.dek, body.ecdhPublicKeyB64u);\n    assertCurrent();\n    const sent = await dn('/v1/transfer/' ",
+        "after": "= 'pending' && body.payloadVersion === 3 && body.expiresAt === binding.expiresAt\n      && body.ecdhPublicKeyB64u === binding.recipient, 'QR_BINDING_MISMATCH', 'Żądanie nie odpowiada zeskanowanemu kodowi QR.');\n    const pair = await codec.generateECDHKeypair();\n    const key = await QrPairingKey(pair.privateKey, binding.recipient, binding, pair.publicKeyB64u, label);\n    const iv = v.crypto.getRandomValues(new Uint8Array(12));\n    bytes = codec.bundleToBytes(bundle);\n    const epochEnvelope=await QrEpochSeal(key,binding,assertCurrent);\n    const params={name:'AES-GCM',iv};\n    if(epochEnvelope) params.additionalData=new TextEncoder().encode(epochEnvelope);\n    const encrypted = new Uint8Array(await v.crypto.subtle.encrypt(params, key, bytes));\n    assertCurrent(); QrPairingTime(binding.expiresAt);\n    for (const [used, expiry] of QrPairingApprovals) if (expiry <= Date.now()) QrPairingApprovals.delete(used);\n    QrContinuityRequire(!QrPairingApprovals.has(token), 'QR_ALREADY_USED', 'Ten kod QR został już zatwierdzony.');\n    QrPairingApprovals.set(token, binding.expiresAt);\n    const sent = await dn('/v3/transfer/' "
+      },
+      {
+        "offset": 1276485,
+        "before": " JSON.stringify(Object.assign({}, payload, { accountLabel: label || null })) });",
+        "after": " JSON.stringify({ payloadVersion: 3, ephemeralPublicKeyB64u: pair.publicKeyB64u, iv: codec.bytesToBase64url(iv),\n        ciphertext: codec.bytesToBase64url(encrypted), accountLabel: label,...(epochEnvelope ? {epochEnvelope} : {}) }) });"
+      },
+      {
+        "offset": 1276653,
+        "before": "    QrContinuityRequire(version === 1 || result.payloadVersion === 2,\n      'QR_VERSION_MISMATCH', ",
+        "after": "    QrContinuityRequire(result.ok === true && result.payloadVersion === 3, 'QR_VERSION_MISMATCH', "
+      },
+      {
+        "offset": 1276760,
+        "before": " nie potwierdziła pełnej tożsamości QR.');\n",
+        "after": " nie potwierdziła transferu.');\n"
+      },
+      {
+        "offset": 1276834,
+        "before": "} finally { Zt(unwrapped)",
+        "after": "} finally { Zt(bytes); Zt(unwrapped)"
+      },
+      {
+        "offset": 1277537,
+        "before": " function QrContinuityComplete(privateKeyB64u, encryptedPayload, options) {\n",
+        "after": " function QrContinuityComplete(token, encryptedPayload, options, verified) {\n"
+      },
+      {
+        "offset": 1278182,
+        "before": "    bundle = await QrContinuityDecrypt(privateKeyB64u, encryptedPayload); assertCurrent();\n",
+        "after": "    bundle = verified===SyncEpochRecoveredBundle ? encryptedPayload : await QrContinuityDecrypt(token, encryptedPayload); assertCurrent();\n    if(bundle.grant && bundle.ephemeral) SyncEpochFail('QR_MODE_CHANGED','Wygeneruj nowy kod dla trwale zapisanego urządzenia.');\n"
+      },
+      {
+        "offset": 1279895,
+        "before": ": 1, restoredFromQR: true, ",
+        "after": ": 1, [verified===SyncEpochRecoveredBundle ? \"restoredFromSyncCode\" : \"restoredFromQR\"]: true, "
+      },
+      {
+        "offset": 1279942,
+        "before": "!password };\n",
+        "after": "!password };\n    if(bundle.grant && password) metadata.epochDevicePassword = {};\n    if(bundle.grant) await SyncEpochInstall(bundle.grant,{...bundle,userId,assertCurrent,ephemeral:false});\n"
+      },
+      {
+        "offset": 1280353,
+        "before": " function QrContinuityCompleteEphemeral(privateKeyB64u, encryptedPayload, ",
+        "after": " function QrContinuityCompleteEphemeral(token, encryptedPayload, "
+      },
+      {
+        "offset": 1280610,
+        "before": " await QrContinuityDecrypt(privateKeyB64u, encryptedPayload); assertCurrent();\n",
+        "after": " await QrContinuityDecrypt(token, encryptedPayload); assertCurrent();\n    if(bundle.grant && !bundle.ephemeral) SyncEpochFail('QR_MODE_CHANGED','Wygeneruj kod dla sesji jednorazowej.');\n"
+      },
+      {
+        "offset": 1280908,
+        "before": "",
+        "after": "    if(bundle.grant) await SyncEpochInstall(bundle.grant,{...bundle,userId,assertCurrent:assertEphemeral,ephemeral:true});\n"
+      },
+      {
+        "offset": 1478649,
+        "before": "const $s={",
+        "after": "if (restoreStage) {\n  // Reuse the script URL already authenticated by the page for lazy model imports.\n  PatientWorkspaceScriptURL = restoreStage.scriptURL;\n  PatientPortableInstallTransport();\n  // The staged merge uses the same native preflight, without publishing an API.\n  PatientPortableInstallMerge({});\n  $t = restoreStage.memory;\n  ms(restoreStage.patientNote);\n  Do(restoreStage.list);\n  gs(restoreStage.libraryNote);\n  return async function prepareRestore(envelope, password, options) {\n    const result = await prepareAccountBackup(envelope, password, options);\n    return { result, key: ot, master: B, seed: it };\n  };\n}\nconst $s={"
+      },
+      {
+        "offset": 1479197,
+        "before": ":La,rotateSyncIdentity:CareTplRotateIdentity,removeUser:PatientCheckpointRemoveUser,",
+        "after": ":La,rotateSyncIdentity:SyncEpochRotateLegacy,removeUser:PatientCheckpointRemoveUser,"
+      },
+      {
+        "offset": 1485207,
+        "before": ":ss,exportSyncCode:Bs,importSyncCode:Ks,getSyncMaterial:Hr,",
+        "after": ":ss,exportSyncCode:SyncEpochExport,importSyncCode:SyncEpochImport,prepareSyncEpoch:SyncEpochPrepare,beginSyncEpochTransition:SyncEpochBegin,getEpochSyncContext:SyncEpochContext,getSyncEpochStatus:SyncEpochStatus,markSyncRelinkRequired:SyncEpochMarkRelink,epochSyncRequired:SyncEpochRequired,requireSyncEpoch:SyncEpochRequire,getSyncMaterial:Hr,"
+      },
+      {
+        "offset": 1485598,
+        "before": ",registerPasskeyForRoaming:Cs,unlockWithPasskey:Fs,unlockWithPasskeyConditional",
+        "after": ",registerPasskeyForRoaming:Cs,enablePasskeyEpochRecovery,prepareEpochRecoveryRecipients,unlockWithPasskey:Fs,unlockWithPasskeyConditional"
+      },
+      {
+        "offset": 1485874,
+        "before": "Us,initiateQRLogin:QrContinuityInitiate,pollQRLoginStatus:QrContinuityPoll,",
+        "after": "Us,initiateQRLogin:QrContinuityInitiate,cancelQRLogin:QrPairingCancel,pollQRLoginStatus:QrContinuityPoll,"
+      },
+      {
+        "offset": 1486593,
+        "before": "\"?globalThis:null);\n",
+        "after": "\"?globalThis:null, undefined, typeof window<\"u\"?window:undefined);\n"
+      }
+    ]
+  },
+  "vilda_sync.js": {
+    "baseSHA256": "3bcbaf07d67d265983c683eeec063703c08efaa42a7dd5e21f6df37dafc7e711",
+    "integratedSHA256": "55c1a6e78a0d283b1ca4602366ab2c2dc43f81d96268be94dcfb05504709dab1",
+    "changes": [
+      {
+        "offset": 7116,
+        "before": "'legacy') return legacy();\n",
+        "after": "'legacy') {\n      WorkspaceSyncCheck(context.vault, context.owner, context.generation);\n      return legacy();\n    }\n"
+      },
+      {
+        "offset": 11624,
+        "before": "Bgz_pakuj(t){if(!t|",
+        "after": "Bgz_pakuj(t){\nif(t && t.byteLength > o.VildaNetworkBody.limits.decodedVault) throw u(\"Dane przekraczają limit pełnej synchronizacji.\", \"SYNC_PAYLOAD_TOO_LARGE\");\nif(!t|"
+      },
+      {
+        "offset": 12656,
+        "before": "{return await Bgz_strumien(e,new DecompressionStream(\"gzip\"))}catch{throw u(\"",
+        "after": "{return await o.VildaNetworkBody.bytes(new Response(new Blob([e]).stream().pipeThrough(new DecompressionStream(\"gzip\"))),o.VildaNetworkBody.limits.decodedVault)}catch(error){if(error&&error.code===\"RESPONSE_TOO_LARGE\")throw error;throw u(\""
+      },
+      {
+        "offset": 14030,
+        "before": "   Bnd_krok). Bez czwartego argumentu Btr_json() to zwykle json(). */\n",
+        "after": "   Bnd_krok). Czwarty argument dodaje limit czasu do limitu bajtów. */\n"
+      },
+      {
+        "offset": 14151,
+        "before": "function Btr_json(t){var e=t&&typeof t==\"object\"?Btr_odp.get(t):null;if(!e)return t.json();return new Promise(function(a,r){var n=!1,i=setTimeout(function(){if(n)return;n=!0;try{e.k.abort()}catch{}var c=new Error(\"VildaSync: timeout odczytu odpowiedzi serwera (\"+e.ms+\" ms).\");c.code=\"TIMEOUT\",r(c)},e.ms);Promise.resolve().then(function(){return t.json()}).then(function(c){n||(n=!0,clearTimeout(i),a(c))},function(c){n||(n=!0,clearTimeout(i),r(c))})})}\nfunction Nv",
+        "after": "function Btr_responseLimit(url) {\n  var network = o.VildaNetworkBody;\n  if (!/\\/(?:changes|deltas)(?:\\?|$)/.test(url)) return network.limits.control;\n  return /[?&]limit=/.test(url) ? network.limits.page : network.limits.deltas;\n}\nfunction Btr_json(t) {\n  var network = o.VildaNetworkBody, deadline = Btr_odp.get(t);\n  var read = network.json(t, deadline ? deadline.limit : network.limits.control);\n  if (!deadline) return read;\n  var timer;\n  var timeout = new Promise(function (resolve, reject) {\n    timer = setTimeout(function () {\n      var error = u(\"VildaSync: timeout odczytu odpowiedzi serwera (\" + deadline.ms + \" ms).\", \"TIMEOUT\");\n      reject(error);\n      deadline.k.abort();\n    }, deadline.ms);\n  });\n  return Promise.race([read, timeout]).finally(function () { clearTimeout(timer); });\n}\nfunction Btr_emptyOnInvalidJson(error) {\n  if (error instanceof SyntaxError) return {};\n  throw error;\n}\nfunction Nv"
+      },
+      {
+        "offset": 17190,
+        "before": "-http\");var r=new",
+        "after": "-http\");if(EpochRequired())throw EpochRepair();var epochOrigin=t.indexOf(j()+'/v1/slots/')===0&&o.VildaVault&&typeof o.VildaVault.requireSyncEpoch==='function'?LegacySyncSession():null;var r=new"
+      },
+      {
+        "offset": 17428,
+        "before": "-http\");typeof Btr==",
+        "after": "-http\");if(epochOrigin&&PatientClinicalResponse.status===426)await EpochLegacyRejected(t,epochOrigin);if(EpochRequired())throw EpochRepair();typeof Btr=="
+      },
+      {
+        "offset": 17571,
+        "before": "r,ms:Btr});return ",
+        "after": "r,ms:Btr,limit:Btr_responseLimit(t)});return "
+      },
+      {
+        "offset": 19142,
+        "before": " M=null,b=\"vilda-",
+        "after": " M=null,CloudEtagSlot=null,b=\"vilda-"
+      },
+      {
+        "offset": 20805,
+        "before": "*/var Bpf=null,Bpq=null,Bpk=!1;function ht(t){var PatientClinicalRejection=PatientClinicalRejected(\"sync-push\");if(PatientClinicalRejection)return PatientClinicalRejection;t&&t.keepalive&&Bns_najpierwZdarzenia();/*",
+        "after": "*/var Bpf = null, Bpq = null;\nfunction EpochRequired() {\n  var vault = o.VildaVault;\n  return !!(vault && typeof vault.epochSyncRequired === 'function' && vault.epochSyncRequired());\n}\nasync function EpochRelink(tag, check) {\n  check();\n  var vault = o.VildaVault, owner = vault && WorkspaceSyncOwner(vault);\n  if (!owner || !vault.isUnlocked() || typeof vault.markSyncRelinkRequired !== 'function') return;\n  if (!await vault.markSyncRelinkRequired(owner,tag)) return;\n  check();\n  if (o.document && typeof o.CustomEvent === 'function') {\n    o.document.dispatchEvent(new o.CustomEvent('vilda:sync-relink-required',{detail:{userId:owner}}));\n  }\n}\nasync function EpochLegacyRejected(url, origin) {\n  origin();\n  var vault = I(), material = await vault.getSyncMaterial();\n  origin();\n  var slot = j() + '/v1/slots/' + material.slotId;\n  if (url !== slot && url.indexOf(slot + '/') !== 0) return;\n  var session = LegacySyncSession(false);\n  await vault.requireSyncEpoch(); session();\n  await EpochRelink('legacy',session); throw EpochRepair();\n}\nfunction EpochRepair() {\n  return u('Użyj aktualnego kodu odzyskiwania lub sparuj urządzenie ponownie.', 'REPAIR_REQUIRED');\n}\nasync function EpochOperation(operation) {\n  PatientClinicalRequireLegacy('sync-' + operation);\n  var vault = I(), session = LegacySyncSession(false);\n  y(L, {operation:operation});\n  try {\n    var result = await o.VildaEpochSync.run(vault,operation,session);\n    session(); y(p,{operation:operation,result:result}); return result;\n  } catch (failure) { y(k,{operation:operation,error:failure}); throw failure; }\n}\nasync function EpochActivate(password, code, options) {\n  var vault = I(), session = LegacySyncSession(false);\n  await WorkspaceSyncPrepared('revoke-all-devices');\n  session(); PatientClinicalRequireLegacy('revoke-all-devices');\n  if (typeof vault.beginSyncEpochTransition !== 'function') throw EpochRepair();\n  return o.VildaEpochSync.activate(vault,password,code,session,options);\n}\nasync function EpochGuardSource(slotId, authToken) {\n  var vault = I(), session = LegacySyncSession(false);\n  function check() { session(); PatientClinicalRequireLegacy('sync-epoch-source'); }\n  check();\n  var material = await vault.getSyncMaterial(); check();\n  if (material.slotId !== slotId || material.authToken !== authToken) throw Bpw_przerwane();\n  return check;\n}\nasync function EpochReviewSource() {\n  var vault = I(), session = LegacySyncSession(false);\n  await WorkspaceSyncPrepared('review-sync-source');\n  session(); PatientClinicalRequireLegacy('review-sync-source');\n  return o.VildaEpochSync.review(vault,session);\n}\nfunction LegacySyncSession(trackEpoch) {\n  var required = trackEpoch === false ? null : EpochRequired();\n  var vault = I(), owner = WorkspaceSyncOwner(vault);\n  WorkspaceSyncBind(vault);\n  var generation = WorkspaceSyncGeneration;\n  var native = typeof vault.captureSyncOperationSession === 'function';\n  var token = native ? vault.captureSyncOperationSession() : null;\n  return function check(ignoreEpoch) {\n    WorkspaceSyncCheck(vault, owner, generation);\n    if (trackEpoch === false) PatientClinicalRequireLegacy('sync-epoch');\n    if (ignoreEpoch !== true && required !== null && required !== EpochRequired()) throw Bpw_przerwane();\n    if (native && vault.assertSyncOperationSession(token) !== true) throw Bpw_przerwane();\n  };\n}\nfunction LegacySyncCurrent(check, failure) {\n  try { check(!!failure && failure.code === \"REPAIR_REQUIRED\"); return true; } catch { return false; }\n}\nfunction ht(options, check) {\n  if (!check && EpochRequired()) return EpochOperation('push');\n  try {\n    PatientClinicalRequireLegacy(\"sync-push\");\n    check = check || LegacySyncSession();\n    check();\n  } catch (error) { return Promise.reject(error); }\n  var keepalive = !!(options && options.keepalive);\n  if (keepalive) Bns_najpierwZdarzenia();\n  if (!Bpf && !Bpq) {\n    Bpf = Bht0(options, check);\n    var finish = function () { Bpf = null; };\n    Bpf.then(finish, finish);\n    return Bpf;\n  }\n  if (Bpq && LegacySyncCurrent(Bpq.check)) {\n    if (keepalive) Bpq.keepalive = true;\n    return Bpq.promise;\n  }\n  var previous = Bpq ? Bpq.promise : Bpf;\n  var queued = { check: check, keepalive: keepalive, promise: null };\n  Bpq = queued;\n  function start() {\n    if (Bpq !== queued) throw Bpw_przerwane();\n    Bpq = null;\n    check();\n    return ht({keepalive: queued.keepalive}, check);\n  }\n  queued.promise = previous.catch(function () {}).then(start);\n  return queued.promise;\n}\nasync function LegacySyncBlob(vault, check, key) {\n  check();\n  var payload = await vault.exportSyncPayload();\n  check();\n  var bytes = new TextEncoder().encode(JSON.stringify(payload));\n  var packed = await Bgz_pakuj(bytes);\n  check();\n  var body = await G(packed, key);\n  check();\n  return {body: body, rawSize: bytes.length, patientCount: R(payload)};\n}\nasync function Bht0(t,check){PatientClinicalRequireLegacy(\"sync-push\");var e=I();y(L,{operation:\"push\"});var a=!!(t&&t.keepalive),r;try{check();r=await e.getSyncMaterial();check()}catch(O){check();throw y(k,{operation:\"push\",error:O}),O}var n=r.slotId,i=r.authToken,c=r.authTokenHash,l=r.syncEncKey,d=j(),s=m(n),Bss=!1;try{Brv_stop(n);for(var draft=await LegacySyncBlob(e,check,l),g=1;g<=N;g++){check();/*"
+      },
+      {
+        "offset": 21020,
+        "before": "P-SYNC-KURSOR (przeglad adwersarza): nowa wysylka rusza tylko, gdy nie trwa zadna i nie czeka kolejka. Wywolanie w chwili miedzy koncem wysylki (Bpf=null) a startem kolejki dolacza do kolejki, zamiast wysylac osobno bez keepalive. */if(!Bpf&&!Bpq){Bpf=Bht0(t);var x=function(){Bpf=null};Bpf.then(x,x);return Bpf}/* P-SYNC-KURSOR (uwaga Codex P2 do #574): wywolanie z keepalive (chowanie karty, M() integracji) moglo trafic do kolejki zalozonej wczesniej przez zwykle wywolanie. Kolejka brala opcje pierwszego wywolania, wiec flaga ginela. Teraz keepalive sumuje sie dla wszystkich wywolan scalonych w kolejce (PUT dostaje keepalive tylko do 60 000 B, jak dotad). */t&&t.keepalive&&(Bpk=!0);if(!Bpq){Bpq=Bpf.then(null,function(){}).then(function(){var Bkk=Bpk;Bpq=null,Bpk=!1;return ht(Bkk?{keepalive:!0}:t)})}return Bpq}async function Bht0(t){PatientClinicalRequireLegacy(\"sync-push\");var e=I();y(L,{operation:\"push\"});var a=!!(t&&t.keepalive),r;try{r=await e.getSyncMaterial()}catch(O){throw y(k,{operation:\"push\",error:O}),O}var n=r.slotId,i=r.authToken,c=r.authTokenHash,l=r.syncEncKey,d=j(),s=m(n),Bss=!1;try{Brv_stop(n);for(var w=await e.exportSyncPayload(),S=new TextEncoder().encode(JSON.stringify(w)),h=await G(await Bgz_pakuj(S),l),D=R(w),_=S.length,g=1;g<=N;g++){/* P-SYNC-KURSOR: wysylka czyta tozsamosc synchronizacji raz, na starcie, a revokeAllDevices nie czeka na trwajaca wysylke (odstep po 412 wydluzyl jej czas). Przed kazda ponowna proba (po 412 albo 429) wysylka sprawdza, czy tozsamosc jest ta sama; po zmianie konczy sie SYNC_IDENTITY_CHANGED i nie wraca do starego slotu. Nastepna wysylka idzie na nowy slot. */if(g>1){",
+        "after": "P-SYNC-KURSOR: wysylka czyta tozsamosc synchronizacji raz, na starcie, a revokeAllDevices nie czeka na trwajaca wysylke (odstep po 412 wydluzyl jej czas). Przed kazda ponowna proba (po 412 albo 429) wysylka sprawdza, czy tozsamosc jest ta sama; po zmianie konczy sie SYNC_IDENTITY_CHANGED i nie wraca do starego slotu. Nastepna wysylka idzie na nowy slot. */if(g>1){"
+      },
+      {
+        "offset": 22670,
+        "before": "await e.getSyncMaterial();if(",
+        "after": "await e.getSyncMaterial();check();if("
+      },
+      {
+        "offset": 23129,
+        "before": "c},body:h},Bgz_czas(h));if(v",
+        "after": "c},body:draft.body},Bgz_czas(draft.body));check();if(v"
+      },
+      {
+        "offset": 23175,
+        "before": " A=await v.json();PatientClinicalRequireLegacy(",
+        "after": " A=await Btr_json(v);check();PatientClinicalRequireLegacy("
+      },
+      {
+        "offset": 23394,
+        "before": "){});C(n);",
+        "after": "){});check();C(n);"
+      },
+      {
+        "offset": 23450,
+        "before": ",s.rawSize=_,s.rawEtag=",
+        "after": ",s.rawSize=draft.rawSize,s.rawEtag="
+      },
+      {
+        "offset": 23558,
+        "before": ".etag,bytes:h.byteLength};return",
+        "after": ".etag,bytes:draft.body.byteLength};return"
+      },
+      {
+        "offset": 24132,
+        "before": "/await Y(),Bss=!0;var E=await e.exportSyncPayload(),rt=new TextEncoder().encode(JSON.stringify(E));h=await G(await Bgz_pakuj(rt),l),D=R(E),_=rt.length,s=m(n",
+        "after": "/await Y(null,check,n),check(),Bss=!0;draft=await LegacySyncBlob(e,check,l);check();s=m(n"
+      },
+      {
+        "offset": 24474,
+        "before": " gt=await v.json().catch(function(){return{}});throw u",
+        "after": " gt=await Btr_json(v).catch(Btr_emptyOnInvalidJson);throw u"
+      },
+      {
+        "offset": 25001,
+        "before": "{await Y(),Bss=!0;var Bse=await e.exportSyncPayload(),Bsr=new TextEncoder().encode(JSON.stringify(Bse));h=await G(await Bgz_pakuj(Bsr),l),D=R(Bse),_=Bsr.length,s=m(n",
+        "after": "{await Y(null,check,n),check(),Bss=!0;draft=await LegacySyncBlob(e,check,l);check();s=m(n"
+      },
+      {
+        "offset": 25274,
+        "before": "i}});if(nt.status",
+        "after": "i}});check();if(nt.status"
+      },
+      {
+        "offset": 25433,
+        "before": " ta=await nt.json();PatientClinicalRequireLegacy(",
+        "after": " ta=await Btr_json(nt);check();PatientClinicalRequireLegacy("
+      },
+      {
+        "offset": 25764,
+        "before": "\");if(D===0&",
+        "after": "\");if(draft.patientCount===0&"
+      },
+      {
+        "offset": 25893,
+        "before": "i}});if(At.ok",
+        "after": "i}});check();if(At.ok"
+      },
+      {
+        "offset": 25911,
+        "before": " it=await At.json().catch(function(){return{}}),X=it",
+        "after": " it=await Btr_json(At).catch(Btr_emptyOnInvalidJson),X=it"
+      },
+      {
+        "offset": 25990,
+        "before": "it.size:0;/* P",
+        "after": "it.size:0;check();/* P"
+      },
+      {
+        "offset": 26415,
+        "before": ">=Ot&&_<X/4)",
+        "after": ">=Ot&&draft.rawSize<X/4)"
+      },
+      {
+        "offset": 26541,
+        "before": " tylko \"+_+\" B)",
+        "after": " tylko \"+draft.rawSize+\" B)"
+      },
+      {
+        "offset": 26628,
+        "before": ":X,localBytes:_})}}var",
+        "after": ":X,localBytes:draft.rawSize})}}var"
+      },
+      {
+        "offset": 26814,
+        "before": ":Tt,body:h};try{a&&h&&h.byteLength<=6e4",
+        "after": ":Tt,body:draft.body};try{a&&draft.body&&draft.body.byteLength<=6e4"
+      },
+      {
+        "offset": 26893,
+        "before": "&await Bns_poZdarzeniach();var z",
+        "after": "&await Bns_poZdarzeniach();check();Brv_stop(n);var z"
+      },
+      {
+        "offset": 26958,
+        "before": ",mt,Bgz_czas(h));if(z",
+        "after": ",mt,Bgz_czas(draft.body));check();if(z"
+      },
+      {
+        "offset": 26997,
+        "before": " ot=await z.json();PatientClinicalRequireLegacy(",
+        "after": " ot=await Btr_json(z);check();PatientClinicalRequireLegacy("
+      },
+      {
+        "offset": 27077,
+        "before": ",s.rawSize=_,s.rawEtag=",
+        "after": ",s.rawSize=draft.rawSize,s.rawEtag="
+      },
+      {
+        "offset": 27207,
+        "before": ".etag,bytes:h.byteLength};return",
+        "after": ".etag,bytes:draft.body.byteLength};return"
+      },
+      {
+        "offset": 27316,
+        "before": "(g)),await Y(),Bss=!0;var Dt=await e.exportSyncPayload(),zt=new TextEncoder().encode(JSON.stringify(Dt));h=await G(await Bgz_pakuj(zt),l),D=R(Dt),_=zt.length,s=m(n",
+        "after": "(g)),check(),await Y(null,check,n),check(),Bss=!0;draft=await LegacySyncBlob(e,check,l);check();s=m(n"
+      },
+      {
+        "offset": 27869,
+        "before": " kt=await z.json().catch(function(){return{}});throw u",
+        "after": " kt=await Btr_json(z).catch(Btr_emptyOnInvalidJson);throw u"
+      },
+      {
+        "offset": 28120,
+        "before": "catch(O){throw y(k,{operation:\"push\",error:O}),O}}function Gt",
+        "after": "catch(O){\n  var failure = O;\n  if (!LegacySyncCurrent(check,O)) {\n    try { Brv_stop(n); failure = Bpw_przerwane(); } catch (revoked) { failure = revoked; }\n  }\n  y(k,{operation:\"push\",error:failure}); throw failure;\n}}function Gt"
+      },
+      {
+        "offset": 33493,
+        "before": " total). Bez strumieni: arrayBuffer() jak dotad i jedno zdarzenie po pobraniu. Bajty, ",
+        "after": " total). Odczyt wymaga strumienia z limitem bajtow. Bajty, "
+      },
+      {
+        "offset": 34321,
+        "before": " function Bnd_czytaj(t,e){var a;try{a=parseInt(t.headers.get(\"Content-Length\"),10)||0}catch{a=0}a>0||(a=typeof e==\"number\"&&e>0?e:0);var r;try{r=t.body&&typeof t.body.getReader==\"function\"?t.body.getReader():null}catch{r=null}if(!r){var n=await t.arrayBuffer();return Bnd_zglos({phase:\"download\",loaded:n.byteLength,total:a>n.byteLength?a:n.byteLength}),n}var i=[],c=0,l=0;Bnd_zglos({phase:\"download\",loaded:0,total:a});for(;;){var d=await Bnd_krok(r,c,a);if(d.done)break;var S=d.value;if(!S||!S.byteLength)continue;i.push(S),c+=S.byteLength;var w=Date.now();w-l>=100&&(l=w,Bnd_zglos({phase:\"download\",loaded:c,total:a>c?a:c}))}Bnd_zglos({phase:\"download\",loaded:c,total:a>c?a:c});var h=new Uint8Array(c),D=0;for(var _=0;_<i.length;_++)h.set(i[_],D),D+=i[_].byteLength;return h.buffer}/* P",
+        "after": " function Bnd_czytaj(response, expected) {\n  var declared = Number(response.headers && response.headers.get(\"Content-Length\"));\n  var total = declared > 0 ? declared : (expected > 0 ? expected : 0), lastReport = 0;\n  Bnd_zglos({phase:\"download\",loaded:0,total:total});\n  var network = o.VildaNetworkBody;\n  var bytes = await network.bytes(response, network.limits.blob, function (reader, loaded) {\n    var now = Date.now();\n    if (loaded && now - lastReport >= 100) {\n      lastReport = now;\n      Bnd_zglos({phase:\"download\",loaded:loaded,total:Math.max(total,loaded)});\n    }\n    return Bnd_krok(reader, loaded, total);\n  });\n  Bnd_zglos({phase:\"download\",loaded:bytes.length,total:Math.max(total,bytes.length)});\n  return bytes.buffer.byteLength === bytes.byteLength ? bytes.buffer : bytes.slice().buffer;\n}/* P"
+      },
+      {
+        "offset": 37781,
+        "before": " slotId, etag) {\n",
+        "after": " slotId, etag, check) {\n  check();\n"
+      },
+      {
+        "offset": 38044,
+        "before": "",
+        "after": "    check();\n"
+      },
+      {
+        "offset": 38604,
+        "before": " slotId, etag);\n",
+        "after": " slotId, etag, check);\n"
+      },
+      {
+        "offset": 39110,
+        "before": " slotId, etag);\n",
+        "after": " slotId, etag, check);\n"
+      },
+      {
+        "offset": 39565,
+        "before": "function Y(t){var PatientClinicalRejection=PatientClinicalRejected(\"sync-pull\");if(PatientClinicalRejection)return PatientClinicalRejection;if(t&&t.pierwszePobranie===!0)return Bpw_wylacznie(Bpw_pull);var e=Bpw_lk();return!Bpw_w&&!e?Bpw_pull():Bpw_bariera(e).then(Bpw_pull)}\n/* ",
+        "after": "function Y(options, check, slotId) {\n  try {\n    PatientClinicalRequireLegacy(\"sync-pull\");\n    check = check || LegacySyncSession();\n    check();\n  } catch (error) { return Promise.reject(error); }\n  function pull() { return Bpw_pull(check, slotId); }\n  if (options && options.pierwszePobranie === true) return Bpw_wylacznie(pull);\n  var locks = Bpw_lk();\n  return !Bpw_w && !locks ? pull() : Bpw_bariera(locks).then(pull);\n}\n/* "
+      },
+      {
+        "offset": 39908,
+        "before": "materialem pobrano blob (liczy sie konto, nie klucz).\n",
+        "after": "materialem pobrano blob; ponowne logowanie zaczyna nowa sesje.\n"
+      },
+      {
+        "offset": 40865,
+        "before": "return u(\"VildaSync: pobieranie przerwane \\u2014 w trakcie zablokowano sejf albo prze\\u0142\\u0105czono konto. Nic nie scalono.\",\"SESSION_CHANGED",
+        "after": "return u(\"Synchronizacja przerwana. W trakcie zmieniła się sesja sejfu.\",\"SESSION_CHANGED"
+      },
+      {
+        "offset": 41022,
+        "before": "Bpw_sejfKonta(t,kto){if(!",
+        "after": "Bpw_sejfKonta(t,kto,check){if(!"
+      },
+      {
+        "offset": 41118,
+        "before": "function(){return!(typeof t",
+        "after": "function(){return !(check&&!LegacySyncCurrent(check))&&!(typeof t"
+      },
+      {
+        "offset": 41231,
+        "before": "function(x){return t.applyEncryptedDelta",
+        "after": "function(x){if(check)check();return t.applyEncryptedDelta"
+      },
+      {
+        "offset": 41330,
+        "before": "t,kto,Bdz_w){if(Bpw_inneKonto(t,kto))return;var ",
+        "after": "t,kto,Bdz_w,check){if(Bpw_inneKonto(t,kto)||!LegacySyncCurrent(check))return;var "
+      },
+      {
+        "offset": 41384,
+        "before": "Bpw_sejfKonta(t,kto),Bdz_p=Bdz_wlaczone",
+        "after": "Bpw_sejfKonta(t,kto,check),Bdz_p=Bdz_wlaczone"
+      },
+      {
+        "offset": 44819,
+        "before": "=== true;\n",
+        "after": "=== true && !EpochRequired();\n"
+      },
+      {
+        "offset": 97125,
+        "before": "",
+        "after": "  if (EpochRequired()) return false;\n"
+      },
+      {
+        "offset": 114162,
+        "before": "",
+        "after": "  if (EpochRequired()) {\n    var secure = EpochOperation('pull');\n    return t && t.czekajNaDrenaz === true ? secure.then(function (value) { return Object.assign({},value,{drain:null}); }) : secure;\n  }\n"
+      },
+      {
+        "offset": 117370,
+        "before": " function Bpw_pull(){PatientClinicalRequireLegacy(\"sync-",
+        "after": " function Bpw_pull(check,expectedSlot){check();PatientClinicalRequireLegacy(\"sync-"
+      },
+      {
+        "offset": 117530,
+        "before": " e;try{e=await t.getSyncMaterial()}catch(E){throw y(k",
+        "after": " e;try{check();e=await t.getSyncMaterial();check();if(expectedSlot!=null&&expectedSlot!==e.slotId)throw u(\"Zmieniono slot synchronizacji.\",\"SYNC_IDENTITY_CHANGED\")}catch(E){check();throw y(k"
+      },
+      {
+        "offset": 117708,
+        "before": "m(a);K()&&M==null&&(M=Pt(a",
+        "after": "m(a);var resetSyncMetadata = false;\nfunction commitSyncMetadataReset() {\n  if (!resetSyncMetadata) return;\n  M=null; vt(a); St(a); T(a,c);\n  resetSyncMetadata=false;\n}\nK()&&(CloudEtagSlot!==a||M==null)&&(CloudEtagSlot=a,M=Pt(a"
+      },
+      {
+        "offset": 117864,
+        "before": "Mt,Mt);if(Bpw_inneKonto(t,Bpw_kto))throw Bpw_przerwane();PatientClinicalRequireLegacy(",
+        "after": "Mt,Mt);check();PatientClinicalRequireLegacy("
+      },
+      {
+        "offset": 118238,
+        "before": "Btr_json(S);if(Bpw_inneKonto(t,Bpw_kto))throw Bpw_przerwane();PatientClinicalRequireLegacy(",
+        "after": "Btr_json(S);check();PatientClinicalRequireLegacy("
+      },
+      {
+        "offset": 118439,
+        "before": "Mt,Mt);if(Bpw_inneKonto(t,Bpw_kto))throw Bpw_przerwane();PatientClinicalRequireLegacy(",
+        "after": "Mt,Mt);check();PatientClinicalRequireLegacy("
+      },
+      {
+        "offset": 118658,
+        "before": "Btr_json(l);if(Bpw_inneKonto(t,Bpw_kto))throw Bpw_przerwane();PatientClinicalRequireLegacy(",
+        "after": "Btr_json(l);check();PatientClinicalRequireLegacy("
+      },
+      {
+        "offset": 118779,
+        "before": ".localEtag=null,M=null,vt(a),St(a),T(a,c);var w=",
+        "after": ".localEtag=null,resetSyncMetadata=true;var w="
+      },
+      {
+        "offset": 118856,
+        "before": "),h=Bzd_w?null:K(",
+        "after": "),h=Bzd_w||resetSyncMetadata?null:K("
+      },
+      {
+        "offset": 118937,
+        "before": "a,w.etag):null;PatientClinicalRequireLegacy(\"sync",
+        "after": "a,w.etag,check):null;check();PatientClinicalRequireLegacy(\"sync"
+      },
+      {
+        "offset": 119036,
+        "before": " Vt();if(Bpw_inneKonto(t,Bpw_kto))throw Bpw_przerwane();PatientClinicalRequireLegacy(\"sync-pull\");if(D)c.localEtag=null,M=null,vt(a),St(a);else{P();var _={action:\"up-to-date\",etag:w.etag};return Bpw_dren(a,r,i,t,Bpw_kto,_),y(p",
+        "after": " Vt();check();PatientClinicalRequireLegacy(\"sync-pull\");if(D)c.localEtag=null,resetSyncMetadata=true;else{P();var _={action:\"up-to-date\",etag:w.etag};return Bpw_dren(a,r,i,t,Bpw_kto,_,check),y(p"
+      },
+      {
+        "offset": 119330,
+        "before": "=CareReplay||Bzd_w?null:K(",
+        "after": "=CareReplay||Bzd_w||resetSyncMetadata?null:K("
+      },
+      {
+        "offset": 119525,
+        "before": "0}));if(Bpw_inneKonto(t,Bpw_kto))throw Bpw_przerwane();PatientClinicalRequireLegacy(\"sync-pull\");if(A.status===304){P();var F={action:\"up-to-date\",etag:v};return Bpw_dren(a,r,i,t,Bpw_kto,F),y(p",
+        "after": "0}));check();PatientClinicalRequireLegacy(\"sync-pull\");if(A.status===304){commitSyncMetadataReset();P();var F={action:\"up-to-date\",etag:v};return Bpw_dren(a,r,i,t,Bpw_kto,F,check),y(p"
+      },
+      {
+        "offset": 119871,
+        "before": "==404){P();Bzd_wymusZdejmij",
+        "after": "==404){commitSyncMetadataReset();P();Bzd_wymusZdejmij"
+      },
+      {
+        "offset": 119956,
+        "before": "t,Bpw_kto,H),y(p",
+        "after": "t,Bpw_kto,H,check),y(p"
+      },
+      {
+        "offset": 120183,
+        "before": "0),W;PatientClinicalRequireLegacy(\"sync-",
+        "after": "0),W;check();PatientClinicalRequireLegacy(\"sync-"
+      },
+      {
+        "offset": 120397,
+        "before": "\"DECRYPT_FAILED\")}W=await Bgz_rozpakuj(W);var U",
+        "after": "\"DECRYPT_FAILED\")}check();W=await Bgz_rozpakuj(W);check();var U"
+      },
+      {
+        "offset": 120573,
+        "before": "\"PARSE_FAILED\")}if(Bpw_inneKonto(t,Bpw_kto))throw Bpw_przerwane();PatientClinicalRequireLegacy(",
+        "after": "\"PARSE_FAILED\")}check();PatientClinicalRequireLegacy("
+      },
+      {
+        "offset": 120716,
+        "before": "-sync-payload\");var et",
+        "after": "-sync-payload\");commitSyncMetadataReset();var et"
+      },
+      {
+        "offset": 120937,
+        "before": "catch{}}});PatientClinicalRequireLegacy(\"",
+        "after": "catch{}}});check();PatientClinicalRequireLegacy(\""
+      },
+      {
+        "offset": 121340,
+        "before": "t,Bpw_kto,J),y(p",
+        "after": "t,Bpw_kto,J,check),y(p"
+      },
+      {
+        "offset": 121582,
+        "before": "/var Bpw_e=Bpw_inneKonto(t,Bpw_kto)?Bpw_przerwane():E;throw y(k,{operation:\"pull\",error:Bpw_e}),Bpw_e}finally{CareSyncReplayDone(CareReplay,CareReplayed)}}async function Ht(){PatientClinicalRequireLegacy(\"sync-full\");I(),y(L,{operation:\"full\"});try{var t=await Y(),e=await ht(),a={pull:t,push:e};PatientClinicalRequireLegacy(\"sync-full\");return y(p,{operation:\"full\",result:a}),a}catch(r){throw y(k,{operation:\"full\",error:r}),r}}async function xt(){return WorkspaceSyncReadStatus(async function () {PatientClinicalRequireLegacy(\"sync-status\");var t=I(),e=await t.getSyncMaterial();PatientClinicalRequireLegacy(\"sync-status\");return m(e.slotId)});}async function Wt(){PatientClinicalRequireLegacy(\"sync-state-clear\");var t=I(),e=await t.getSyncMaterial();PatientClinicalRequireLegacy(\"sync-state-clear\");C(e.slotId)}async function Jt(){PatientClinicalRequireLegacy(\"delete-sync-slot\");\n",
+        "after": "/var Bpw_e=LegacySyncCurrent(check,E)?E:Bpw_przerwane();throw y(k,{operation:\"pull\",error:Bpw_e}),Bpw_e}finally{CareSyncReplayDone(CareReplay,CareReplayed)}}async function Ht(){if(EpochRequired())return EpochOperation('full');PatientClinicalRequireLegacy(\"sync-full\");var check=LegacySyncSession();y(L,{operation:\"full\"});try{var t=await Y(null,check);check();var e=await ht(null,check),a={pull:t,push:e};check();PatientClinicalRequireLegacy(\"sync-full\");return y(p,{operation:\"full\",result:a}),a}catch(r){throw y(k,{operation:\"full\",error:r}),r}}async function xt(){return WorkspaceSyncReadStatus(async function () {PatientClinicalRequireLegacy(\"sync-status\");var t=I();if(EpochRequired()){var ctx=await t.getEpochSyncContext();if(!ctx)throw EpochRepair();var saved=await ctx.readCheckpoint();ctx.assertCurrent();return {registered:true,localEtag:saved.applied&&saved.applied.digest||null,lastSyncAt:null,epoch:ctx.epoch};}var e=await t.getSyncMaterial();PatientClinicalRequireLegacy(\"sync-status\");return m(e.slotId)});}async function Wt(){PatientClinicalRequireLegacy(\"sync-state-clear\");var t=I(),e=await t.getSyncMaterial();PatientClinicalRequireLegacy(\"sync-state-clear\");C(e.slotId)}async function Jt(){PatientClinicalRequireLegacy(\"delete-sync-slot\");\n  if(EpochRequired())return o.VildaEpochSync.erase(I(),LegacySyncSession(false));\n"
+      },
+      {
+        "offset": 124035,
+        "before": "catch{return Pn0}var e;",
+        "after": "catch{return Pn0}if(typeof t.getEpochSyncContext==='function'){var ctx=await t.getEpochSyncContext({forTransport:true});if(ctx){var saved=await ctx.readCheckpoint();ctx.assertCurrent();return {isNewDevice:!saved.applied,lastModified:null};}if(EpochRequired())throw EpochRepair();}var e;"
+      },
+      {
+        "offset": 124439,
+        "before": " i=await n.json();PatientClinicalRequireLegacy(\"",
+        "after": " i=await Btr_json(n);PatientClinicalRequireLegacy(\""
+      },
+      {
+        "offset": 124923,
+        "before": " c=await i.json().catch(function(){return{}});PatientClinicalRequireLegacy(\"",
+        "after": " c=await Btr_json(i).catch(Btr_emptyOnInvalidJson);PatientClinicalRequireLegacy(\""
+      },
+      {
+        "offset": 125255,
+        "before": " d=await l.json().catch(function(){return{}});PatientClinicalRequireLegacy(\"",
+        "after": " d=await Btr_json(l).catch(Btr_emptyOnInvalidJson);PatientClinicalRequireLegacy(\""
+      },
+      {
+        "offset": 126279,
+        "before": "$t(t){var Bws_obrot=!1;PatientClinicalRequireLegacy(\"revoke-all-devices\");var e=",
+        "after": "$t(t){PatientClinicalRequireLegacy(\"revoke-all-devices\");if(EpochRequired()||o.VildaVault&&typeof o.VildaVault.prepareSyncEpoch==='function')throw u('Aby wylogować urządzenia, otwórz Ustawienia i potwierdź nowy kod odzyskiwania.','SYNC_EPOCH_CONFIRMATION_REQUIRED');var Bws_obrot=!1;var e="
+      },
+      {
+        "offset": 128394,
+        "before": " c=await i.json().catch(function(){return{}});throw u",
+        "after": " c=await Btr_json(i).catch(Btr_emptyOnInvalidJson);throw u"
+      },
+      {
+        "offset": 128574,
+        "before": " l=await i.json();PatientClinicalRequireLegacy(\"",
+        "after": " l=await Btr_json(i);PatientClinicalRequireLegacy(\""
+      },
+      {
+        "offset": 137184,
+        "before": "        var chunk=new Uint8Array(part.value);\n        size+=chunk.byteLength;\n",
+        "after": "        size+=part.value.byteLength;\n"
+      },
+      {
+        "offset": 137342,
+        "before": "        parts.push(chunk);\n",
+        "after": "        parts.push(part.value);\n"
+      },
+      {
+        "offset": 137549,
+        "before": "      bytes=new Uint8Array(await response.arrayBuffer());\n      current();\n      if (bytes.byteLength>maxBytes) throw TLibError(\"CARE_TEMPLATE_RESPONSE_TOO_LARGE\");\n",
+        "after": "      throw TLibError(\"CARE_TEMPLATE_PROTOCOL_UNSUPPORTED\",response.status);\n"
+      },
+      {
+        "offset": 153936,
+        "before": "o.VildaSync={syncPush:TLibPushCycle,syncPull",
+        "after": "if (o.VildaEpochSync) o.VildaEpochSync.configure({\n  base:j,pack:Bgz_pakuj,unpack:Bgz_rozpakuj,legacyDecrypt:ut,\n  guardSource:EpochGuardSource,relink:EpochRelink,\n  notifyPull:function(result){y(p,{operation:'pull',result:result});},\n  applySourceEvent:function(vault,payload){return Bns_dziennik(vault).applyEncryptedEvent(payload);},\n  localSource:function(slot){return {localEtag:m(slot).localEtag,localHead:bt(slot),cloudOnly:K()};},\n  progress:function(detail){if (o.document && typeof o.CustomEvent === 'function') o.document.dispatchEvent(new o.CustomEvent('vilda:vault-merge-progress',{detail:detail}));},\n  merged:function(result){Nv(result && result.staleDevice);Qcs(result && result.clockSkew || null);}\n});\no.VildaSync={activateSyncEpoch:EpochActivate,reviewEpochSyncSource:EpochReviewSource,syncPush:TLibPushCycle,syncPull"
+      }
+    ]
+  },
+  "vilda_sync_integration.js": {
+    "baseSHA256": "e77efb22227ee57aaf647e06eb574d588ec8f76b36ceaee6e3bca118a72932cc",
+    "integratedSHA256": "3bf9ff3e6ffc1ffd7a884239623c5d93fb1f86401452a66430e1ffb84b4028b6",
+    "changes": [
+      {
+        "offset": 10864,
+        "before": "",
+        "after": "  if ((operation === 'apply-sync-delta' || operation === 'direct-delta') &&\n      n.VildaVault && typeof n.VildaVault.epochSyncRequired === 'function' && n.VildaVault.epochSyncRequired()) return false;\n"
+      }
+    ]
+  },
+  "inline_ustawienia_04.js": {
+    "baseSHA256": "23a62b09d56a6f7448e011c4e7497eb17396af616510cca4afe80ef10986f09c",
+    "integratedSHA256": "80bfc680a8610fa43e8bb532885d7bed6fb4b8d5e802563d4e0bacde56df8e43",
+    "changes": [
+      {
+        "offset": 27562,
+        "before": "if(te){let a=function",
+        "after": "if(te){const matchesQR=value=>typeof value===\"string\"&&/^(vsc1|vsc3e?)-qr:/.test(value);let a=function"
+      },
+      {
+        "offset": 28855,
+        "before": "data;return Re.startsWith(\"vsc1-qr:\")?Re.replace(\"vsc1-qr:\",\"\"):Re}return null}",
+        "after": "data;return Re}return null}"
+      },
+      {
+        "offset": 29221,
+        "before": ")}catch{}l&&l.length===43?s(l,",
+        "after": ")}catch{}matchesQR(l)?s(l,"
+      },
+      {
+        "offset": 30599,
+        "before": "\",G=N.startsWith(\"vsc1-qr:\")?N.replace(\"vsc1-qr:\",\"\"):N;if(G.length===43){f=!",
+        "after": "\",G=N;if(matchesQR(G)){f=!"
+      },
+      {
+        "offset": 31342,
+        "before": "data,Ee=G.startsWith(\"vsc1-qr:\")?G.replace(\"vsc1-qr:\",\"\"):G;if(Ee.length===43){f=!",
+        "after": "data,Ee=G;if(matchesQR(Ee)){f=!"
+      },
+      {
+        "offset": 31778,
+        "before": "):\"\";s.startsWith(\"vsc1-qr:\")&&(s=s.replace(\"vsc1-qr:\",\"\"));const c=Y",
+        "after": "):\"\";const c=Y"
+      },
+      {
+        "offset": 31858,
+        "before": ";if(!s||s.length!==43){p&&",
+        "after": ";if(!s){p&&"
+      },
+      {
+        "offset": 32454,
+        "before": "l),g=f.toLowerCase().includes(\"nieprawid\\u0142ow\")||f.toLowerCase().includes(\"bad_password\")?\"\\u26A0 ",
+        "after": "l),g=l&&l.code===\"BAD_PASSWORD\"?\"\\u26A0 "
+      },
+      {
+        "offset": 49278,
+        "before": "(m));const C=document.createElement(\"button\");C.type=\"button\",C.className=\"vilda-auth-btn",
+        "after": "(m));\nif (k.canEnableRecovery) {\n  const enable = document.createElement('button');\n  enable.type = 'button'; enable.className = 'vilda-auth-btn"
+      },
+      {
+        "offset": 49374,
+        "before": "auth-btn-small\",C.style",
+        "after": "auth-btn-small';\n  enable.textContent = 'W\\u0142\\u0105cz odzyskiwanie przez passkey';\n  enable.addEventListener('click', async function () {\n    enable.disabled = true;\n    try {\n      await t.enablePasskeyEpochRecovery(k.credentialId);\n      e(Q, 'Mo\\u017cesz odzyska\\u0107 konto na nowym urz\\u0105dzeniu za pomoc\\u0105 tego passkey.'); fe();\n    } catch (error) { e(Q, error.message); enable.disabled = false; }\n  });\n  T.appendChild(enable);\n}\nconst C=document.createElement(\"button\");C.type=\"button\",C.className=\"vilda-auth-btn vilda-auth-btn-small\",C.style"
+      },
+      {
+        "offset": 57024,
+        "before": "",
+        "after": "\n(function bindEpochSettings(win) {\n  \"use strict\";\n  const doc = win.document;\n  const byId = id => doc.getElementById(id);\n  const panel = byId(\"syncEpochSettings\");\n  if (!panel) return;\n  const form = byId(\"syncEpochForm\");\n  const password = byId(\"syncEpochPassword\");\n  const prepare = byId(\"syncEpochPrepare\");\n  const verification = byId(\"syncEpochVerification\");\n  const code = byId(\"syncEpochCode\");\n  const confirmation = byId(\"syncEpochConfirm\");\n  const activate = byId(\"syncEpochActivate\");\n  const message = byId(\"syncEpochMessage\");\n  const vault = win.VildaVault;\n  const sync = win.VildaSync;\n  if (!vault || typeof vault.getSyncEpochStatus !== \"function\" ||\n      !sync || typeof sync.activateSyncEpoch !== \"function\") return;\n\n  const shortcut = byId(\"syncEpochShortcut\");\n  const legacyHelp = byId(\"syncLegacyCodeHelp\");\n  let generation = 0;\n  let active = false;\n  let busy = false;\n  let retirementPending = false;\n  let reviewedSource = null;\n\n  function userId() {\n    const user = vault.isUnlocked() && vault.getCurrentUser();\n    return user && user.userId;\n  }\n  function reset() {\n    generation++;\n    busy = false;\n    password.value = \"\";\n    code.value = \"\";\n    confirmation.value = \"\";\n    verification.hidden = true;\n    prepare.hidden = false;\n    prepare.disabled = false;\n    activate.disabled = false;\n    message.textContent = \"\";\n    reviewedSource = null;\n    byId(\"syncEpochReview\").hidden = true;\n    byId(\"syncEpochApproveSource\").checked = false;\n    byId(\"syncEpochKeepPasskeys\").checked = false;\n  }\n  async function refresh() {\n    const current = ++generation;\n    const owner = userId();\n    panel.hidden = !owner;\n    shortcut.hidden = true;\n    byId(\"syncEpochRelinkNotice\").hidden = true;\n    if (!owner) return;\n    try {\n      const status = await vault.getSyncEpochStatus();\n      if (current !== generation || owner !== userId()) return;\n      active = status.active;\n      retirementPending = Boolean(status.retirementPending);\n      byId(\"syncEpochRelinkNotice\").hidden = !status.relinkRequired;\n      if (status.relinkRequired) {\n        panel.hidden = true;\n        shortcut.hidden = true;\n        byId(\"syncCurrentCodeHelp\").hidden = false;\n        legacyHelp.hidden = true;\n        return;\n      }\n      shortcut.hidden = active && !retirementPending;\n      byId(\"syncEpochShortcutLink\").textContent = retirementPending ? \"Doko\\u0144cz zabezpieczanie synchronizacji\" : \"Zabezpiecz synchronizacj\\u0119 tego konta\";\n      legacyHelp.hidden = active;\n      byId(\"syncCurrentCodeHelp\").hidden = !active;\n      byId(\"syncEpochKeepPasskeysRow\").hidden = !active || retirementPending;\n      prepare.textContent = retirementPending ? \"Doko\\u0144cz przej\\u015bcie\" : \"Przygotuj kod odzyskiwania\";\n      byId(\"syncEpochDescription\").textContent = active\n        ? \"To urz\\u0105dzenie jest powi\\u0105zane. Je\\u015bli chcesz od\\u0142\\u0105czy\\u0107 pozosta\\u0142e urz\\u0105dzenia, przygotuj nowy kod. B\\u0119d\\u0105 mog\\u0142y wr\\u00f3ci\\u0107 do synchronizacji po ponownym powi\\u0105zaniu.\"\n        : \"Przed przej\\u015bciem zsynchronizuj niewys\\u0142ane wpisy na pozosta\\u0142ych urz\\u0105dzeniach. Nowa synchronizacja rozpocznie si\\u0119 od kartoteki na tym urz\\u0105dzeniu. Pozosta\\u0142e urz\\u0105dzenia zachowaj\\u0105 swoje dane lokalne i b\\u0119d\\u0105 wymaga\\u0107 jednorazowego powi\\u0105zania.\";\n      activate.textContent = active ? \"Od\\u0142\\u0105cz pozosta\\u0142e urz\\u0105dzenia\" : \"W\\u0142\\u0105cz zabezpieczenie\";\n      if (retirementPending) {\n        byId(\"syncEpochDescription\").textContent = \"Nowa synchronizacja jest ju\\u017c przygotowana. Sprawd\\u017a poprzedni\\u0105 kartotek\\u0119 i zako\\u0144cz przej\\u015bcie.\";\n      }\n    } catch {\n      if (current === generation) panel.hidden = true;\n    }\n  }\n  function sessionChanged() {\n    reset();\n    panel.open = false;\n    void refresh();\n  }\n  function problem(error) {\n    const key = String(error && error.code || \"\");\n    if (key === \"SYNC_EPOCH_PERSISTENT_REQUIRED\") return \"Wykonaj t\\u0119 operacj\\u0119 na w\\u0142asnym urz\\u0105dzeniu z zapisan\\u0105 i aktualn\\u0105 kartotek\\u0105.\";\n    if (key === \"BAD_PASSWORD\") return \"Sprawd\\u017a has\\u0142o do konta i spr\\u00f3buj ponownie.\";\n    if (/RECOVERY.*(INVALID|MISMATCH)|BAD_RECOVERY/.test(key)) return \"Wklej ca\\u0142y kod z zapisanej kopii i spr\\u00f3buj ponownie.\";\n    if (/CONFLICT|STALE|CHANGED|NOT_CAUGHT_UP/.test(key)) return \"Stan synchronizacji uleg\\u0142 zmianie. Zsynchronizuj urz\\u0105dzenia i pon\\u00f3w pr\\u00f3b\\u0119.\";\n    if (/RELINK|REVOKED|REPAIR_REQUIRED|GRANT_REQUIRED/.test(key)) return \"Aby wznowi\\u0107 synchronizacj\\u0119, powi\\u0105\\u017c to urz\\u0105dzenie przez QR lub u\\u017cyj aktualnego kodu odzyskiwania.\";\n    if (/TEMPLATE|CLINICAL|WORKSPACE|PROTECTED/.test(key)) return \"To konto korzysta z osobnej synchronizacji dokumentacji lub szablon\\u00f3w. Doko\\u0144cz jej obs\\u0142ug\\u0119 przed prze\\u0142\\u0105czeniem konta.\";\n    return \"Nie uda\\u0142o si\\u0119 doko\\u0144czy\\u0107 operacji. Sprawd\\u017a po\\u0142\\u0105czenie, has\\u0142o i zapisany kod, po czym pon\\u00f3w pr\\u00f3b\\u0119.\";\n  }\n  function showSourceReview(snapshot) {\n    reviewedSource = snapshot;\n    const counts = [];\n    if (Number.isInteger(snapshot.patientCount)) counts.push(\"kart pacjent\\u00f3w \" + snapshot.patientCount);\n    if (Number.isInteger(snapshot.visitCount)) counts.push(\"zapisanych wersji wizyt \" + snapshot.visitCount);\n    if (Number.isInteger(snapshot.retainedDeltaCount)) counts.push(\"wpis\\u00f3w dziennika do sprawdzenia \" + snapshot.retainedDeltaCount);\n    else if (Number.isInteger(snapshot.deltaCount)) counts.push(\"p\\u00f3\\u017aniejszych zmian \" + snapshot.deltaCount);\n    const detail = counts.length ? \" W poprzednim zapisie: \" + counts.join(\", \") + \".\" : \"\";\n    byId(\"syncEpochReviewSummary\").textContent = \"Poprzedni zapis synchronizacji r\\u00f3\\u017cni si\\u0119 od ostatnio potwierdzonego na tym urz\\u0105dzeniu.\" +\n      detail + \" Po zatwierdzeniu aplikacja scali ten zapis z lokaln\\u0105 kartotek\\u0105 i zapisze wynik w nowej synchronizacji.\";\n    byId(\"syncEpochApproveSource\").checked = false;\n    byId(\"syncEpochReview\").hidden = false;\n    message.textContent = \"Sprawd\\u017a zakres i potwierd\\u017a scalenie, aby kontynuowa\\u0107.\";\n    byId(\"syncEpochApproveSource\").focus();\n  }\n  form.addEventListener(\"submit\", async event => {\n    event.preventDefault();\n    const owner = userId();\n    if (busy || !owner || !password.value) return;\n    const confirming = !verification.hidden;\n    if (confirming && (!confirmation.value.trim() || confirmation.value.trim() !== code.value)) {\n      message.textContent = \"Wklej dok\\u0142adn\\u0105 kopi\\u0119 zapisanego kodu.\";\n      confirmation.focus();\n      return;\n    }\n    if (reviewedSource && !byId(\"syncEpochApproveSource\").checked) {\n      message.textContent = \"Potwierd\\u017a scalenie wskazanej wersji albo zamknij panel.\";\n      return;\n    }\n    const current = ++generation;\n    const valid = () => current === generation && owner === userId();\n    busy = true;\n    prepare.disabled = true;\n    activate.disabled = true;\n    message.textContent = (confirming || retirementPending) ? \"Trwa zabezpieczanie synchronizacji\\u2026\" : \"Trwa przygotowywanie kodu\\u2026\";\n    try {\n      if (confirming || retirementPending) {\n        const integration = win.VildaSyncIntegration;\n        if (!active && !retirementPending && typeof integration?.isSyncEnabled === \"function\" && !integration.isSyncEnabled()) {\n          message.textContent = \"Najpierw w\\u0142\\u0105cz synchronizacj\\u0119 mi\\u0119dzy urz\\u0105dzeniami w tej sekcji, aby zezwoli\\u0107 na wys\\u0142anie zaszyfrowanej kartoteki.\";\n          byId(\"syncEnabledToggle\").focus();\n          return;\n        }\n        const options = { keepRecoveryPasskeys: active && byId(\"syncEpochKeepPasskeys\").checked };\n        if (reviewedSource) options.reviewedSource = reviewedSource;\n        const result = await sync.activateSyncEpoch(password.value, confirmation.value.trim(), options);\n        if (!valid()) return;\n        reset();\n        const completedGeneration = generation + 1;\n        await refresh();\n        if (completedGeneration !== generation || owner !== userId()) return;\n        message.textContent = result && result.retirementPending\n          ? \"Nowa synchronizacja jest przygotowana. Po\\u0142\\u0105cz si\\u0119 z sieci\\u0105 i wybierz \\u201eSynchronizuj teraz\\u201d, aby zako\\u0144czy\\u0107 przej\\u015bcie.\"\n          : \"Gotowe. Zachowaj potwierdzony kod odzyskiwania. To urz\\u0105dzenie mo\\u017ce synchronizowa\\u0107 dane automatycznie.\";\n      } else {\n        const result = await vault.prepareSyncEpoch(password.value);\n        if (!valid()) return;\n        if (!result || typeof result.recoveryCode !== \"string\" || !result.recoveryCode) throw new Error();\n        code.value = result.recoveryCode;\n        verification.hidden = false;\n        prepare.hidden = true;\n        message.textContent = \"Zapisz kod przed potwierdzeniem.\";\n        code.focus();\n        code.select();\n      }\n    } catch (error) {\n      if (valid() && error && error.code === \"SYNC_EPOCH_SOURCE_REVIEW\" && typeof sync.reviewEpochSyncSource === \"function\") {\n        try {\n          const snapshot = await sync.reviewEpochSyncSource();\n          if (valid()) showSourceReview(snapshot);\n        } catch (reviewError) {\n          if (valid()) message.textContent = problem(reviewError);\n        }\n      } else if (valid()) message.textContent = problem(error);\n    } finally {\n      if (valid()) {\n        busy = false;\n        prepare.disabled = false;\n        activate.disabled = false;\n      }\n    }\n  });\n  byId(\"syncEpochCancel\").addEventListener(\"click\", () => {\n    if (busy) return;\n    reset();\n    panel.open = false;\n    void refresh();\n  });\n  panel.addEventListener(\"toggle\", () => {\n    if (!panel.open && !busy && (code.value || password.value || reviewedSource)) reset();\n  });\n  byId(\"syncEpochShortcutLink\").addEventListener(\"click\", event => {\n    event.preventDefault();\n    panel.open = true;\n    password.focus();\n  });\n  const revoke = byId(\"revokeDevicesBtn\");\n  if (revoke) revoke.addEventListener(\"click\", event => {\n    if (!userId() || panel.hidden) return;\n    event.preventDefault();\n    event.stopImmediatePropagation();\n    const section = panel.closest(\"details.settings-accordion\");\n    if (section) section.open = true;\n    panel.open = true;\n    const priorPassword = byId(\"revokeDevicesPwInput\");\n    if (priorPassword && priorPassword.value) {\n      password.value = priorPassword.value;\n      priorPassword.value = \"\";\n    }\n    password.focus();\n  }, true);\n  if (typeof vault.onLock === \"function\") vault.onLock(sessionChanged);\n  if (typeof vault.onUnlock === \"function\") vault.onUnlock(sessionChanged);\n  doc.addEventListener(\"vilda:sync-relink-required\", event => {\n    if (event.detail?.userId !== userId()) return;\n    reset();\n    void refresh();\n  });\n  win.addEventListener(\"vilda:sync-relink-changed\", () => {\n    if (!busy && verification.hidden) void refresh();\n  });\n  win.addEventListener(\"pagehide\", reset);\n  win.addEventListener(\"pageshow\", () => { if (!busy && verification.hidden) void refresh(); });\n  void refresh();\n})(window);\n"
+      }
+    ]
+  }
+}

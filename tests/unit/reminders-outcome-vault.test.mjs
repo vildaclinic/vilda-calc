@@ -121,7 +121,10 @@ describe('B2.2 real vault outcome transaction', () => {
   it('a patient export/import retains the original description and both directions of the next-step link', async () => {
     const a = await device(), result = await a.vault.saveReminderOutcome(request(a, { next: { title: 'Fikcyjna kontrola MR', dateISO: '2027-02-02' } }));
     const envelope = await a.vault.exportPatientEnvelope(a.patientId), b = await device();
-    const imported = await b.vault.importPatientFromEnvelope(envelope, a.password);
+    const imported = await b.vault.importPatientFromEnvelope(envelope, a.password, {
+      confirmSeparatePatient: review => review.patientId === a.patientId && review.name === 'Fikcyjna Zofia B22',
+    });
+    expect(imported.patientId).toBe(a.patientId);
     const notes = await b.vault.listPatientNotesForPatient(imported.patientId), parent = notes.find(n => n.id === a.note.id), next = notes.find(n => n.id === result.nextId);
     expect(parent.body).toContain('02.02.2027'); expect(parent.reminderContext.nextId).toBe(next.id); expect(next.reminderContext.parentId).toBe(parent.id);
   });

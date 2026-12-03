@@ -191,12 +191,37 @@ describe('Import pliku starej karty po jej opróżnieniu przy synchronizacji (E3
   }
   const zD = async (v, x, d) => { const p = await v.getPatient(x); return p ? p.snapshots.map((s) => (s.snapshotId === d ? 'd' : 'inna')).sort() : 'brak karty'; };
 
+  it('odrzuca nową notatkę z odwołaniem do notatki przeniesionej do innej kartoteki', async () => {
+    const p = await przygotuj();
+    const [linked] = await p.C.listPatientNotesForPatient(p.x);
+    await p.C.savePatientNote({patientId:p.x, title:'Fikcyjne odwołanie do wyniku', body:linked.id, category:'wynik-badania'});
+    const backup = await p.C.exportPatientEnvelope(p.x);
+    const before = await p.A.listPatientNotesForPatient(p.y);
+    await expect(p.A.importPatientFromEnvelope(backup, p.hasloC, {
+      confirmSeparatePatient: review => review.patientId === p.x,
+      confirmMovedVisits: () => { throw new Error('Zależne notatki muszą być sprawdzone przed potwierdzeniem.'); },
+    })).rejects.toThrow(/odwołuje się do notatki/);
+    expect(await p.A.getPatient(p.x)).toBeFalsy();
+    expect(await p.A.listPatientNotesForPatient(p.y)).toEqual(before);
+  });
+
   it('[kontrola] import pliku karty X z drugiego urządzenia (z wizytą d) na urządzeniu, z którego X zniknęła przy synchronizacji: X z d przeżywa następną pełną synchronizację, tak samo jak na urządzeniu, które scaliło', async () => {
     const wynik = {};
     for (const nazwa of ['A', 'B']) {
       const p = await przygotuj();
       const [v, inne] = nazwa === 'A' ? [p.A, p.B] : [p.B, p.A];
-      await v.importPatientFromEnvelope(p.plik, p.hasloC);
+      const notatkiY = await v.listPatientNotesForPatient(p.y);
+      expect(notatkiY.length).toBeGreaterThan(0);
+      const imp = await v.importPatientFromEnvelope(p.plik, p.hasloC, {
+        confirmSeparatePatient: review => review.patientId === p.x && review.name === payload([60]).name,
+        confirmMovedVisits: review => review.patientId === p.x && review.otherPatients.includes(p.y) &&
+          review.keep === 2 && review.restore === 0 && review.keepNotes === 1,
+      });
+      expect(imp.patientId).toBe(p.x);
+      expect(imp.skippedSnapshots).toBe(2);
+      expect(imp.skippedPatientNotes).toBe(1);
+      expect(await v.listPatientNotesForPatient(p.y)).toEqual(notatkiY);
+      expect(await v.listPatientNotesForPatient(p.x)).toEqual([]);
       wynik[nazwa] = { poImporcie: (await zD(v, p.x, p.d)).includes('d') };
       await chwila(5);
       await pelna(inne, v);

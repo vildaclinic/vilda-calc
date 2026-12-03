@@ -268,10 +268,10 @@ describe('P-SYNC-LIMIT-ODCZYTU — strażniki źródła', () => {
     expect(ft.length, 'Ft znalezione (E2-PR4e1: drugi argument — ramka realtime)').toBeGreaterThan(200);
     expect(nazwy(ft)).toEqual(nazwy(wt).filter((n) => n !== 'mergedPatientCount'));
   });
-  it('L8: f() z limitem treści — kontroler przy odpowiedzi tylko z czwartym argumentem; Btr_json bez niego to zwykłe json()', () => {
+  it('L8: f() z limitem treści — kontroler przy odpowiedzi tylko z czwartym argumentem; limit bajtów obowiązuje również bez limitu czasu', () => {
     expect(ZRODLO).toContain('async function f(t,e,a,Btr){');
-    expect(ZRODLO).toContain('typeof Btr=="number"&&Btr>0&&PatientClinicalResponse&&typeof PatientClinicalResponse=="object"&&Btr_odp.set(PatientClinicalResponse,{k:r,ms:Btr});return PatientClinicalResponse}');
-    expect(ZRODLO).toContain('function Btr_json(t){var e=t&&typeof t=="object"?Btr_odp.get(t):null;if(!e)return t.json();');
+    expect(ZRODLO).toContain('typeof Btr=="number"&&Btr>0&&PatientClinicalResponse&&typeof PatientClinicalResponse=="object"&&Btr_odp.set(PatientClinicalResponse,{k:r,ms:Btr,limit:Btr_responseLimit(t)});return PatientClinicalResponse}');
+    expect(ZRODLO).toContain('var read = network.json(t, deadline ? deadline.limit : network.limits.control);');
   });
   it('L9: limit treści tylko w ścieżce pobierania (health, status w pobraniu, /changes stronami i legacy, /deltas); wysyłka, rejestracja i blob bez niego', () => {
     const ile = (t) => ZRODLO.split(t).length - 1;
@@ -284,6 +284,6 @@ describe('P-SYNC-LIMIT-ODCZYTU — strażniki źródła', () => {
     // E2-PR4b (P-SYNC-ZDARZENIA): wysyłka zdarzeń dziennika ma własny limit 30 s także na treść (plan 3.2, pkt 3) —
     // jedno wywołanie f z czwartym argumentem i jeden odczyt Btr_json, poza pełną wysyłką, rejestracją i blobem.
     expect(ile("body: p.cialo }, Bze_LIMIT_MS, Bze_LIMIT_MS)"), 'POST /events').toBe(1);
-    expect(ile('await Btr_json('), 'odczyty z limitem: health, 2× status, Yt, Bt, 2× drenaż, POST /events').toBe(8);
+    expect(ile('await Btr_json('), 'wszystkie odczyty JSON w starej synchronizacji mają limit bajtów').toBe(19);
   });
 });

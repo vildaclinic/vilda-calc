@@ -520,7 +520,9 @@ describe('licznik odsyłania: rozstrzygnięcie „nagrobek wygrywa z wersją” 
     const { analyze } = await import('eslint-scope');
     const ast = parse(src, { ecmaVersion: 'latest', sourceType: 'script', ranges: true });
     const sm = analyze(ast, { ecmaVersion: 2022, sourceType: 'script' });
-    const zI = sm.acquire(ast.body[0].expression.callee);
+    // Inspect the body scope, not the recursive name binding of the vault initializer.
+    const zI = sm.acquire(ast.body[0].expression.callee, true);
+    expect(zI.type).toBe('function');
     const dekl = new Map();
     const ile = new Map();
     const zmienneModulu = new Map();
