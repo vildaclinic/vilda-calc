@@ -23849,7 +23849,7 @@ przez powłokę) — pilnuje wyniku widocznego dla lekarza, nie mechanizmu.
 oznaczeniu draftu jako gotowego; scalenie kilka sekund później zostawia jej uwagi bez odpowiedzi (tak było w #572,
 #575, #577, #581, #582, #590).
 
-### Wersja 2: eksporty dla bloku punktów Karty (P-GH-PUNKTY-KARTA, P-GH-DO-KARTY etap 4a rata 2, 2026-12-03)
+### Wersja 2: eksporty dla bloku punktów Karty (P-GH-PUNKTY-KARTA, P-GH-DO-KARTY etap 4a rata 2; `vilda_gh_punkt_z_wiersza.js` 10, SW 1.1.674, 2026-12-03)
 
 `VildaGhPunktZWiersza.wersja` 1 → 2. Dochodzą eksporty: `liczba`, `wiekTekst`, `wiekMiesPunktu`, `NAZWY_RODZAJOW`
 (zamrożone), `kluczPomiaru`, `zajetyMiesiac(lista, wiekM)` (wyjęte ze `stanPrzycisku`, który je woła) i `importDoKarty`
@@ -46937,7 +46937,7 @@ interfejsu wizyt; `vilda_auth_ui.js` i `vilda_vault.js` bez zmian.
 
 **Wdrożenie.** Razem z wydaniem; bez widocznej zmiany. **Cofnięcie** = rewert PR (wersja 4, bramki 4).
 
-## P-GH-PUNKTY-KARTA — blok „Punkty leczenia” w Karcie pacjenta: lista, „Dodaj punkt z tej wizyty” i Włączenie (P-GH-DO-KARTY, etap 4a, rata 2; nowy `vilda_gh_punkty_karta.js` 1 w paczce interfejsu wizyt, `vilda_patient_treatment_ui.js`, `vilda_gh_punkt_z_wiersza.js` — wersja 2, `vilda_home_patient_native.js`, `vilda_home_gabinet.js`, 2026-12-03)
+## P-GH-PUNKTY-KARTA — blok „Punkty leczenia” w Karcie pacjenta: lista, „Dodaj punkt z tej wizyty” i Włączenie (P-GH-DO-KARTY, etap 4a, rata 2; SW 1.1.674, nowy `vilda_gh_punkty_karta.js` 1 w paczce interfejsu wizyt, `vilda_patient_treatment_ui.js` 12 i `.css` 7, `vilda_gh_punkt_z_wiersza.js` 10 — wersja 2, `vilda_home_patient_native.js` 25, `vilda_home_gabinet.js` 38, 2026-12-03)
 
 **Zmiana kliniczna: TAK (funkcjonalna, do akceptacji klinicznej właściciela), bez nowego wzoru, progu, jednostki ani
 dawki.** Sekcja GH Karty pacjenta w Gabinecie dostaje blok „Punkty leczenia”: listę punktów (3 najnowsze i „pokaż
