@@ -1,3 +1,4 @@
+import { applySyncImportSource, priorSyncImportSource } from '../../tools/sync-import-source-delta.mjs';
 import { applyBackupVisitFingerprintDelta, restoreBackupVisitFingerprintBaseline } from '../../tools/backup-visit-fingerprint-vault-delta.mjs';
 import { applyGroupedRecentVisitSourcesDelta, restoreGroupedRecentVisitSourcesBaseline } from '../../tools/grouped-recent-visit-sources-vault-delta.mjs';
 import { applyPendingPatientCardDelta, restorePendingPatientCardBaseline } from '../../tools/pending-patient-card-vault-delta.mjs';
@@ -15,7 +16,8 @@ import { applyPersistentRecentVisitIndexDelta, restorePersistentRecentVisitIndex
 import { applyBatchedRecentVisitReaderDelta, restoreBatchedRecentVisitReaderBaseline } from '../../tools/batched-recent-visit-reader-vault-delta.mjs';
 
 const read = file => readFileSync(new URL('../../' + file, import.meta.url), 'utf8');
-const backup = read('vilda_vault.js');
+const deployedVault = read('vilda_vault.js');
+const backup = priorSyncImportSource('vilda_vault.js', deployedVault);
 const grouped = restoreBackupVisitFingerprintBaseline(backup);
 const card = restoreGroupedRecentVisitSourcesBaseline(grouped);
 const published = restorePendingPatientCardBaseline(card);
@@ -29,6 +31,10 @@ const native = value => value.slice(value.indexOf('/* BEGIN VILDA CLINICAL WORKS
   value.indexOf('/* END VILDA CLINICAL WORKSPACE NATIVE V1 */') + '/* END VILDA CLINICAL WORKSPACE NATIVE V1 */'.length);
 
 describe('treatment sync hydration exact outer Vault layer', () => {
+  it('replays the application changes above the prior vault and preserves the native fragment', () => {
+    expect(applySyncImportSource('vilda_vault.js', backup)).toBe(deployedVault);
+    expect(native(deployedVault)).toBe(native(backup));
+  });
   it('replays the backup visit read over the deployed grouped-reader image', () => {
     expect(hash(grouped)).toBe('8645a218496adb171a90c093ad2eb1a0edcbe78ce54d6858f63258ff3f9cd320');
     expect(applyBackupVisitFingerprintDelta(grouped)).toBe(backup);

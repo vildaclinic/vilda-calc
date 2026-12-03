@@ -1,3 +1,4 @@
+import { fictionalResponseBody } from '../support/fictional-response-body.mjs';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -64,7 +65,7 @@ function atrapaSerwera() {
   const odp = (status, cialo, naglowki = {}) => ({
     status,
     ok: status >= 200 && status < 300,
-    json: async () => cialo,
+    body: fictionalResponseBody(cialo), json: async () => cialo,
     arrayBuffer: async () => cialo,
     headers: { get: (k) => naglowki[String(k).toLowerCase()] || null },
   });
@@ -356,10 +357,10 @@ describe('strażniki źródła', () => {
     const i = SYNC.indexOf('if(v.status===409){');
     // Bez komentarzy: komentarz opisuje dawne catch{}, a pilnujemy kodu.
     const galaz = SYNC.slice(i, SYNC.indexOf('else if(v.status===429)', i)).replace(/\/\*[\s\S]*?\*\//g, '');
-    expect(galaz).toContain('await Y(),Bss=!0;');
+    expect(galaz).toContain('await Y(null,check,n),check(),Bss=!0;');
     expect(galaz).not.toContain('mergeSyncPayload');
     expect(galaz).not.toContain('catch{}');
-    expect(SYNC).toContain('if(!s.localEtag&&!Bss){await Y(),Bss=!0;');
+    expect(SYNC).toContain('if(!s.localEtag&&!Bss){await Y(null,check,n),check(),Bss=!0;');
   });
 
   it('kursor delt rusza tylko, gdy partia nie skończyła się MERGE_BUSY', () => {

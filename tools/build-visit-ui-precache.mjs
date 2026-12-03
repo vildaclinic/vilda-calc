@@ -1,4 +1,4 @@
-// Package transport only: the visit and home UI files keep independent,
+// Package transport only: the application files keep independent,
 // versioned URLs and exact original UTF-8 bytes in Cache Storage.
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
@@ -19,7 +19,8 @@ const FILES = ['vilda_ui_intents.js', 'vilda_visit_context.js', 'vilda_visit_his
   'vilda_home_visit_scene.css', 'vilda_home_visit_detail.css', 'vilda_home_visit_projection.js',
   'vilda_home_visit_scene.js', 'vilda_home_visit_detail.js', 'vilda_home_visit_history.js',
   'vilda_home_visit_comparison_model.js', 'vilda_home_comparison_clinical.js',
-  'vilda_home_visit_comparison.js', 'vilda_home_visit_comparison.css'];
+  'vilda_home_visit_comparison.js', 'vilda_home_visit_comparison.css',
+  'vilda_sync_epoch.js', 'vilda_epoch_sync.js'];
 const MANIFEST = 'runtime/visit-ui-precache/manifest.json';
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 function fail(message) { throw new Error('Visit UI precache: ' + message); }

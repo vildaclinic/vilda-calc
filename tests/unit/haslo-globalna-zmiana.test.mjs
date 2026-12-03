@@ -1,8 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
+import { utworzIndexedDB } from '../support/atrapa-indexeddb.mjs';
+import { naglowek, okno } from './sesja-zapisu-uprzaz.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -89,6 +91,123 @@ async function otworzPonownie(v, haslo) {
 }
 
 describe('globalna zmiana hasła', () => {
+  it('QR V4 zachowuje hasło nowego urządzenia po pobraniu, a późniejsza zmiana hasła konta obejmuje także to urządzenie', async () => {
+    const pwA = 'Fikcyjne#Konto2026', pwB = 'Fikcyjne#Urzadzenie2026', nowe = 'Fikcyjne#NoweKonto2026';
+    const origin = 'https://sync.example.invalid';
+    function openProfile(previous) {
+      const indexedDB = previous?.indexedDB ?? utworzIndexedDB();
+      const { win } = okno({ krypto: false, dodatki: { indexedDB, VILDA_SYNC_WORKER_URL: origin,
+        ...(previous && { localStorage: previous.win.localStorage }) } });
+      const vault = win.VildaVault;
+      const adapter = previous?.adapter ?? vault.createInMemoryAdapter();
+      vault.setStorageAdapter(adapter);
+      loadBrowserScript('vilda_sync.js', win);
+      return { win, vault, adapter, indexedDB };
+    }
+
+    const a = openProfile(), b = openProfile(), legacy = loadDevice();
+    const created = await a.vault.createUser(pwA, { label: 'Konto fikcyjne A', iterations: ITER });
+    await a.vault.unlockUser(created.userId, pwA);
+    await legacy.importSyncCode(await a.vault.exportSyncCode(pwA), pwA);
+    const { patientId } = await a.vault.savePatient(naglowek(1), { dedup: false });
+    const original = await a.vault.exportSyncPayload();
+    expect(original.credential).toBeTruthy();
+    const { recoveryCode } = await a.vault.prepareSyncEpoch(pwA);
+    const draft = await a.vault.beginSyncEpochTransition(pwA, recoveryCode);
+    const sealed = await a.win.VildaEpochSync.seal(draft.slotId, 1, 1, draft.syncEncKey, original);
+    let bytes = sealed.bytes;
+    let head = { protocol: 4, slotId: draft.slotId, epoch: 1, sequence: 1, digest: sealed.digest };
+    await draft.stageSubmission({ ...sealed, sequence: 1, sourceEtag: 'none', sourceHead: 0 });
+    await draft.commit(head);
+    await (await a.vault.getEpochSyncContext({ forTransport: true })).finishRetirement();
+
+    const transferToken = 'T'.repeat(43), expiresAt = Date.now() + 120000;
+    const devices = new Set([draft.deviceHash]);
+    let request, delivery;
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, options) => {
+      const { origin: host, pathname, searchParams } = new URL(url);
+      expect(host).toBe(origin);
+      if (pathname === '/v3/transfer' && options.method === 'POST') {
+        request = JSON.parse(options.body);
+        return Response.json({ transferToken, expiresAt, payloadVersion: 3 });
+      }
+      if (pathname === '/v3/transfer/' + transferToken) {
+        if (options.method === 'PUT') {
+          delivery = JSON.parse(options.body);
+          return Response.json({ ok: true, payloadVersion: 3 });
+        }
+        return Response.json(delivery
+          ? { status: 'ready', payloadVersion: 3, expiresAt, encryptedPayload: delivery, accountLabel: delivery.accountLabel }
+          : { status: 'pending', ...request, expiresAt });
+      }
+      const prefix = '/v4/slots/' + draft.slotId + '/';
+      expect(pathname.startsWith(prefix)).toBe(true);
+      const bearer = new Headers(options.headers).get('authorization').slice('Bearer '.length);
+      expect(devices.has(await a.win.VildaSyncEpoch.digest(bearer))).toBe(true);
+      switch (pathname.slice(prefix.length)) {
+        case 'grant': {
+          const grant = JSON.parse(options.body);
+          expect(grant.epoch).toBe(head.epoch);
+          devices.add(grant.deviceHash);
+          return Response.json(head);
+        }
+        case 'state': return Response.json({ ...head, recoveryRecipients: [] });
+        case 'blob':
+          expect(searchParams.get('digest')).toBe(head.digest);
+          return new Response(bytes);
+        case 'commit': {
+          expect(searchParams.get('previous')).toBe(head.digest);
+          expect(Number(searchParams.get('sequence'))).toBe(head.sequence + 1);
+          bytes = options.body;
+          const digest = Buffer.from(await crypto.subtle.digest('SHA-256', bytes)).toString('hex');
+          expect(searchParams.get('digest')).toBe(digest);
+          head = { ...head, sequence: head.sequence + 1, digest };
+          return Response.json(head);
+        }
+        default: throw new Error('Nieoczekiwany endpoint ' + pathname);
+      }
+    });
+    try {
+      const challenge = await b.vault.initiateQRLogin();
+      await a.vault.approveQRLogin(challenge.qrData, pwA);
+      const transfer = await b.vault.pollQRLoginStatus(challenge.transferToken);
+      const recipient = await b.vault.completeQRLogin(challenge.transferToken, transfer.encryptedPayload,
+        { newPassword: pwB, label: transfer.label });
+      expect(devices.size).toBe(2);
+      expect((await b.vault.exportSyncPayload()).credential).toBeNull();
+      expect((await b.win.VildaSync.syncPull({ pierwszePobranie: true })).action).toBe('merged');
+      const afterPull = await b.vault.exportSyncPayload();
+      expect(afterPull.patients.map(p => p.patientId)).toContain(patientId);
+      expect(afterPull.credential).toEqual(original.credential);
+      await legacy.mergeSyncPayload(afterPull);
+      await expect(otworzPonownie(legacy, pwA)).resolves.toBe(true);
+
+      b.vault.lock();
+      const reopened = openProfile(b);
+      await expect(reopened.vault.unlockUser(recipient.userId, pwB)).resolves.toBeTruthy();
+      expect((await reopened.vault.exportSyncPayload()).credential).toEqual(original.credential);
+      expect((await reopened.win.VildaSync.syncPush()).action).toBe('uploaded');
+      expect((await a.win.VildaSync.syncPull()).action).toBe('merged');
+      expect((await a.vault.exportSyncPayload()).credential).toEqual(original.credential);
+
+      await a.vault.changePassword(pwA, nowe);
+      expect((await a.win.VildaSync.syncPush()).action).toBe('uploaded');
+      const rotated = (await a.vault.exportSyncPayload()).credential;
+      expect(rotated.updatedAtISO > original.credential.updatedAtISO).toBe(true);
+      expect((await reopened.win.VildaSync.syncPull()).mergeResult.credentialUpdated).toBe(true);
+      const forwarded = await reopened.vault.exportSyncPayload();
+      expect(forwarded.credential).toEqual(rotated);
+      await legacy.mergeSyncPayload(forwarded);
+      const legacyId = legacy.getCurrentUser().userId;
+      legacy.lock();
+      await expect(legacy.unlockUser(legacyId, pwA)).rejects.toThrow(/hasło/i);
+      await expect(legacy.unlockUser(legacyId, nowe)).resolves.toBeTruthy();
+      reopened.vault.lock();
+      await expect(reopened.vault.unlockUser(recipient.userId, pwB)).rejects.toThrow(/hasło/i);
+      await expect(reopened.vault.unlockUser(recipient.userId, nowe)).resolves.toBeTruthy();
+    } finally { fetch.mockRestore(); }
+  }, 20000);
+
   it('nowe hasło działa na drugim urządzeniu, stare przestaje', async () => {
     const STARE = 'Stare#Haslo!2026aa';
     const NOWE = 'Nowe#Haslo!2026bb';

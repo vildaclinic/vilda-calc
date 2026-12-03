@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -449,6 +450,9 @@ describe('epikryza P4 — prefill kreatora z danych aplikacji i lokalny JSZip', 
     expect(uiSource).toContain('Ne9="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"');
     const jszip = fs.readFileSync(path.join(repositoryRoot, 'jszip.min.js'), 'utf8');
     expect(jszip).toContain('JSZip v3.10.1');
+    const sri = 'sha384-' + createHash('sha384').update(jszip).digest('base64');
+    expect(uiSource).toContain('script.integrity = "' + sri + '"');
+    expect(uiSource).toContain('script.crossOrigin = "anonymous"');
     const sw = fs.readFileSync(path.join(repositoryRoot, 'service-worker-kalorii.js'), 'utf8');
     expect(sw).toContain("'/jszip.min.js?v=1',");
   });

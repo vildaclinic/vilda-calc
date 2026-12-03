@@ -45575,6 +45575,16 @@ Po przeniesieniu wizyty do kosza karta wybiera poprzednią dostępną wizytę we
 
 Dawny zapis może zawierać pomiary i techniczną datę zapisania danych, bez potwierdzonej daty konsultacji. W takiej sytuacji lekarz może ręcznie wybrać zapis tej samej osoby. Karta pokazuje wspólne wartości, a różnicę liczy jako wartość bieżącą minus wartość z wybranego zapisu. Dla zapisów 150,6 cm i 45,5 kg oraz 151,2 cm i 46,4 kg różnice wynoszą +0,6 cm i +0,9 kg. Oznaczenie „Data zapisu” opisuje pochodzenie daty. Odstęp wizyt wymaga potwierdzonych dat obydwu konsultacji. Tempo wzrastania zależy od potwierdzonych dat obydwu pomiarów i dotychczasowych kryteriów silnika. Sam ręczny wybór nie stanowi podstawy do oceny kierunku zmian klinicznych i nie powoduje zapisu wizyty.
 
+### P-GABINET-PODSUMOWANIE — Podsumowanie wyników obok karty „Zmiana od poprzedniej wizyty” (2026-12-02, zgłoszenie właściciela)
+
+**Zmiana kliniczna: NIE.** Wzory, progi, treść wierszy i interpretacje bez zmian. Zmienia się tylko to, gdzie Gabinet pokazuje istniejące wiersze „Podsumowania wyników”.
+
+**Problem.** W zakładce Analiza Gabinetu, po „Nowa wizyta”, z karty Podsumowanie / Siatka centylowa znikało „Podsumowanie” i zostawała sama siatka. Dawna karta „Porównanie z poprzednim pomiarem” (`#prevSummaryCard`, `vilda_summary_cards.js`) nadal budowała się w tle i dostawała styl w linii `display:block`. Gdy widać kartę „Zmiana od poprzedniej wizyty”, `vilda_home_visit_comparison.css` chowa dawną kartę. `vilda_patient_report.js` oceniał jej widoczność tylko po stylu w linii, więc stosował regułę P-OSTATNI-2a. Chował kartę Podsumowania i przenosił jej wiersze do niewidocznej karty: wzrost, masę, BMI, wskaźnik Cole’a i tempo do tabeli, resztę do „Pozostałych wyników”. `vilda_summary_tabs.js` chował zakładki i rezerwował miejsce klasą `vilda-summary-comparison-reserved`. Przy oglądaniu i edycji zapisanej wizyty usterka nie występowała, bo dawna karta się wtedy nie buduje.
+
+**Naprawa.** Gdy w dokumencie jest karta `#vhomeVisitComparison` (Gabinet otwarty na koncie z dostępem PRO), Podsumowanie nie oddaje wierszy dawnej karcie, a zakładki nie rezerwują dla niej miejsca. Klasyczny kalkulator (gość, konto bez PRO) i DocPro działają jak dotąd według P-OSTATNI-2a.
+
+**Testy.** `tests/e2e/home-gabinet-podsumowanie-porownanie.spec.mjs`: nowa wizyta z pomiarami przy 1440 i 390 px, przełączanie zakładek oraz F5 w trakcie nowej wizyty. `tests/unit/summary-tabs.test.mjs`: brak rezerwacji w Gabinecie. Bez poprawki oba testy E2E kończą się błędem, bo karta Podsumowania jest ukryta.
+
 ## Dziennik zdarzeń: odsyłanie wpisów Kosza po zastosowaniu zmiany z innego urządzenia — uśpione (P-ZBIEZNOSC-ZDARZEN, E3-PR0d, SW 1.1.560, `vilda_vault.js` 282, 2026-11-19)
 
 **Zmiana kliniczna: NIE (uśpiona).** Wzory, progi, jednostki, interpretacje, reguły scalania (`Le`), format kopii,
@@ -46636,7 +46646,7 @@ i sejf — bez zmian.
 dopisać). **Cofnięcie** = rewert PR: DocPro wraca do reguły „jedno Włączenie i jedno Zakończenie w całej liście”, monitor
 do sortowania wg rodzaju i metryk z całej listy, Terminarz do ostatniego elementu tablicy.
 
-## P-GH-PUNKTY-ZMIANA — reguła zmiany listy punktów GH (edycja, usuwanie), dawka podawana z punktu, opis dawki i zakres programu (P-GH-DO-KARTY, etap 4a, rata 1; SW 1.1.671, `vilda_gh_punkty.js` 8 — API wersja 5, `vilda_gh_dawka.js` 4, bramki `gh_therapy_monitor.js` 73 i `vilda_gh_punkt_z_wiersza.js` 9, 2026-12-02)
+## P-GH-PUNKTY-ZMIANA — reguła zmiany listy punktów GH (edycja, usuwanie), dawka podawana z punktu, opis dawki i zakres programu (P-GH-DO-KARTY, etap 4a, rata 1; SW 1.1.673, `vilda_gh_punkty.js` 8 — API wersja 5, `vilda_gh_dawka.js` 4, bramki `gh_therapy_monitor.js` 73 i `vilda_gh_punkt_z_wiersza.js` 9, 2026-12-02)
 
 **Zmiana kliniczna: TAK (dwie nowe reguły funkcjonalne — reguła zmiany listy z niezmiennikiem „kurs nie traci
 Włączenia” i pusta dawka domyślna; do akceptacji klinicznej właściciela), w tej racie bez skutku dla użytkownika.** Rata 1 dodaje do `VildaGhPunkty` (wersja 5) i `VildaGhDawka` funkcje czyste dla okna punktów
@@ -46920,7 +46930,7 @@ Włączenia kursu z innymi punktami).
 
 **Wersje.** `vilda_gh_punkty.js` 7 → 8 i `vilda_gh_dawka.js` 3 → 4 (`index.html`, `docpro.html`),
 `gh_therapy_monitor.js` 72 → 73 (`docpro.html`), `vilda_gh_punkt_z_wiersza.js` 8 → 9 (`index.html`); precache
-(append-only); `SW_VERSION` 1.1.670 → 1.1.671 (+ pin w `tests/unit/klirens-ui-model.test.mjs`);
+(append-only); `SW_VERSION` 1.1.672 → 1.1.673 (+ pin w `tests/unit/klirens-ui-model.test.mjs`);
 `tests/fixtures/wersje-zasobow.json` — wszystko z `npm run podbij-wersje` względem `origin/audyt` 8662042c; ręcznie pin
 `vilda_gh_punkty.js?v=8` w `tests/e2e/gh-punkty-api-start.spec.mjs`. Żaden zmieniony plik nie należy do paczki
 interfejsu wizyt; `vilda_auth_ui.js` i `vilda_vault.js` bez zmian.
@@ -47069,7 +47079,7 @@ wsteczny — rata 3 (do tego czasu w DocPro).
 wartości domyślne, pomiar i wiek kostny, komunikaty, brak skutków ładowania i nazw monitora),
 `tests/unit/gh-punkty-karta-ladowanie.test.mjs` (ładowanie na żądanie: jedna obietnica, błąd, 15 s, inna wersja,
 wyzwalacz widoczności — funkcje wycięte z produkcyjnego pliku), `tests/unit/gh-punkt-z-wiersza.test.mjs` (wersja 2),
-paczka wizyt i SW (58 członków). E2e: `tests/e2e/home-gabinet-gh-punkty.spec.mjs` (Gabinet na `index.html`: szczęśliwa
+paczka wizyt i SW (60 członków). E2e: `tests/e2e/home-gabinet-gh-punkty.spec.mjs` (Gabinet na `index.html`: szczęśliwa
 ścieżka z kaflami i Q3, lista robocza niezgodna z dokumentem — dwa warianty, lista i „Tylko odczyt” z linkami wizyty,
 pomiar niekompletny, edycja najnowszej i starszej wizyty, Zakończenie, odmowa reguły kursów, zajęty miesiąc i Q8, pomiar
 zmieniony po zapisie punktu, Ngenla, Increlex, R6, wznowienie, szybkie przejście do Analizy, fokus po zapisie);

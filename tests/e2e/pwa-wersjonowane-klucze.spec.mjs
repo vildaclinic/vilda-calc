@@ -90,3 +90,28 @@ test('przejście SW N → N+1: nowa pamięć powłoki, wersjonowany adres raz z 
   expect(await tresc(page, u)).toBe('// licznik 2\n');
   expect(await licznik(request, u)).toBe(2);
 });
+
+test('aktywacja usuwa odpowiedzi synchronizacji zachowując inne zasoby offline', async ({ page, context }) => {
+  await page.goto('/tests/fixtures/service-worker-runner.html');
+  await page.evaluate(async () => {
+    for (const name of ['pwa-kalorii-runtime', 'pwa-kalorii-runtime-poprzednia']) {
+      const cache = await caches.open(name);
+      const syncUrl = 'https://sync.vildasync.com/fikcyjny-test-' + name;
+      await cache.put(syncUrl, new Response('archiwalna'));
+      await cache.put('/__vilda_runtime_cache_metadata__/' + encodeURIComponent(syncUrl), new Response('{}'));
+      await cache.put('/fikcyjny-publiczny-' + name, new Response('offline'));
+    }
+  });
+  await zarejestruj(page, '9.9.4');
+  await expect.poll(() => page.evaluate(() => caches.keys())).not.toContain('pwa-kalorii-runtime-poprzednia');
+  const keys = await page.evaluate(async () => (await (await caches.open('pwa-kalorii-runtime')).keys()).map(r => r.url));
+  expect(keys.some(url => url.includes('sync.vildasync.com'))).toBe(false);
+  await context.setOffline(true);
+  for (const name of ['pwa-kalorii-runtime', 'pwa-kalorii-runtime-poprzednia']) {
+    expect(await tresc(page, '/fikcyjny-publiczny-' + name)).toBe('offline');
+  }
+  expect(await page.evaluate(async () => {
+    try { await fetch('/fikcyjny-publiczny-pwa-kalorii-runtime', { cache: 'no-store' }); return 'zapisana'; }
+    catch { return 'brak sieci'; }
+  })).toBe('brak sieci');
+});

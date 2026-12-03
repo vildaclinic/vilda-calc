@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
 const korzen = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -118,4 +118,36 @@ describe('Raport wzrastania — pdfMake lokalnie przed CDN', () => {
     expect(cialo).not.toMatch(/https:\/\/cdnjs\./);
     expect(cialo).toMatch(/Rl\(/);
   });
+});
+
+it('fallback raportu ustawia SRI obu wydań, a błąd pobierania pozwala ponowić próbę', async () => {
+  const [engine, fonts] = api().advGrowthPdfMakeSources.cdn;
+  const html = fs.readFileSync(path.join(korzen, 'cukrzyca.html'), 'utf8');
+  const calls = [];
+  let unavailable = true;
+  vi.stubGlobal('document', {
+    getElementsByTagName: () => [],
+    createElement: () => ({ dataset: {}, remove() {} }),
+    head: { appendChild(script) {
+      calls.push({ src: script.src, integrity: script.integrity, crossOrigin: script.crossOrigin });
+      if (unavailable || ![engine, fonts].includes(script.src)) { script.onerror(); return; }
+      if (script.src === engine) win.pdfMake = { createPdf() {} };
+      else win.pdfMake.vfs = { 'Fikcyjny-font': 'Fikcyjne dane' };
+      script.onload();
+    } },
+  });
+  try {
+    expect(await api().advGrowthEnsurePdfMake()).toBe(false);
+    unavailable = false;
+    expect(await api().advGrowthEnsurePdfMake()).toBe(true);
+    for (const url of [engine, fonts]) {
+      const attempts = calls.filter(c => c.src === url);
+      expect(attempts.length).toBeGreaterThan(0);
+      for (const call of attempts) {
+        expect(call.crossOrigin).toBe('anonymous');
+        expect(call.integrity).toMatch(/^sha384-/);
+        expect(html).toContain(url + '" integrity="' + call.integrity + '"');
+      }
+    }
+  } finally { vi.unstubAllGlobals(); }
 });

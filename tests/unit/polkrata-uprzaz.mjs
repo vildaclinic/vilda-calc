@@ -34,7 +34,7 @@ function okno(app, ls) {
   };
   win.window = win; win.self = win; win.top = win;
   if (!ls) win.localStorage.setItem('vildaRetention', '0');
-  for (const f of ['vilda_crypto.js', 'vilda_retention.js', SEJF[app]]) new Function('window', 'globalThis', src(f))(win, win);
+  for (const f of ['vilda_crypto.js', 'vilda_retention.js', ...(app === 'N' ? ['vilda_sync_epoch.js'] : []), SEJF[app]]) new Function('window', 'globalThis', src(f))(win, win);
   return win;
 }
 let licznik = 0;

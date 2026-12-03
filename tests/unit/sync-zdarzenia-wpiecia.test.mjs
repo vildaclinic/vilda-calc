@@ -204,6 +204,13 @@ function podmienOutboxTake(d, fn) {
 }
 // Rotacja udana w sejfie (atrapa rotateSyncIdentity), a następny krok revokeAllDevices (materiał nowego slotu) kończy
 // się błędem TEST_STOP — stan nadawcy zaraz po rotacji, bez rejestracji nowego slotu.
+// Ten zestaw odtwarza rotację starszego klienta i jego kolejki zdarzeń.
+async function revokeWithLegacyVault(device) {
+  const descriptor = Object.getOwnPropertyDescriptor(device.vault, 'prepareSyncEpoch');
+  delete device.vault.prepareSyncEpoch;
+  try { return await device.sync.revokeAllDevices(device.konto.haslo); }
+  finally { if (descriptor) Object.defineProperty(device.vault, 'prepareSyncEpoch', descriptor); }
+}
 function zatrzymajPoRotacji(d) {
   let obrot = false;
   vi.spyOn(d.vault, 'rotateSyncIdentity').mockImplementation(async () => { obrot = true; return { recoveryKey: 'FIKCYJNY-KLUCZ' }; });
@@ -581,7 +588,7 @@ describe('P-SYNC-NADAWCA-WPIECIA — powrót sieci, chowanie, rotacja (E2-PR4e1)
       kolejnosc.push([(await A.licz()).total, zEvents(s, 'A').slice(przed).map((x) => [x.metoda, x.status, x.slot])]);
       throw Object.assign(new Error('atrapa: koniec przed rotacją'), { code: 'TEST_STOP' });
     });
-    await expect(A.sync.revokeAllDevices(A.konto.haslo)).rejects.toMatchObject({ code: 'TEST_STOP' });
+    await expect(revokeWithLegacyVault(A)).rejects.toMatchObject({ code: 'TEST_STOP' });
     expect(kolejnosc, 'przed rotacją: kolejka pusta, POST /events na stary slot').toEqual([[0, [['POST', 200, stary]]]]);
   });
 
@@ -598,7 +605,7 @@ describe('P-SYNC-NADAWCA-WPIECIA — powrót sieci, chowanie, rotacja (E2-PR4e1)
       kolejnosc.push([flushGory.mock.calls.length, (await R.licz()).total, zEvents(s, 'A').length]);
       throw Object.assign(new Error('atrapa: koniec przed rotacją'), { code: 'TEST_STOP' });
     });
-    await expect(R.sync.revokeAllDevices(R.konto.haslo)).rejects.toMatchObject({ code: 'TEST_STOP' });
+    await expect(revokeWithLegacyVault(R)).rejects.toMatchObject({ code: 'TEST_STOP' });
     expect(kolejnosc, 'flushOutbox góry raz, kolejka pusta, wysłał nadawca (A)').toEqual([[1, 0, 1]]);
     expect(zEvents(s, 'R'), 'ramka sama nie wysyła').toEqual([]);
   });
@@ -612,7 +619,7 @@ describe('P-SYNC-NADAWCA-WPIECIA — powrót sieci, chowanie, rotacja (E2-PR4e1)
     const rot = vi.spyOn(A.vault, 'rotateSyncIdentity').mockImplementation(async () => {
       throw Object.assign(new Error('atrapa: koniec przed rotacją'), { code: 'TEST_STOP' });
     });
-    const p = A.sync.revokeAllDevices(A.konto.haslo);
+    const p = revokeWithLegacyVault(A);
     p.catch(() => {});
     await brama.osiagnieta;
     await czekajAz(() => A.zegar.oczekujace().includes(30000), 'limit 30 s');
@@ -671,7 +678,7 @@ describe('P-SYNC-NADAWCA-WPIECIA — stan nadawcy po rotacji (E2-PR4e1)', () => 
     await A.notatka(s.P1, 1);
     expect(await A.sync.flushOutbox(), 'kontrola: materiał slotu w pamięci nadawcy').toMatchObject({ ok: true, wyslane: expect.any(Number) });
     zatrzymajPoRotacji(A);
-    await expect(A.sync.revokeAllDevices(A.konto.haslo)).rejects.toMatchObject({ code: 'TEST_STOP' });
+    await expect(revokeWithLegacyVault(A)).rejects.toMatchObject({ code: 'TEST_STOP' });
     vi.mocked(A.vault.getSyncMaterial).mockRestore();
     krok();
     await A.notatka(s.P1, 2);
@@ -689,7 +696,7 @@ describe('P-SYNC-NADAWCA-WPIECIA — stan nadawcy po rotacji (E2-PR4e1)', () => 
     s.atrapa.usterka({ gdy: { trasa: 'events', ile: 1 }, siec: true });
     expect(await A.sync.flushOutbox()).toMatchObject({ ok: false, powod: 'odstep', ponowZaMs: 2000 });
     zatrzymajPoRotacji(A);
-    await expect(A.sync.revokeAllDevices(A.konto.haslo)).rejects.toMatchObject({ code: 'TEST_STOP' });
+    await expect(revokeWithLegacyVault(A)).rejects.toMatchObject({ code: 'TEST_STOP' });
     vi.mocked(A.vault.getSyncMaterial).mockRestore();
     expect(await A.sync.flushOutbox()).toMatchObject({ ok: true, powod: null, wyslane: 1 });
   });
@@ -723,7 +730,7 @@ describe('P-SYNC-NADAWCA-WPIECIA — stan nadawcy po rotacji (E2-PR4e1)', () => 
     s.atrapa.usterka({ gdy: { trasa: 'events', ile: 1 }, zmien: (o) => ({ ...o, status: 401, cialo: JSON.stringify({ error: { code: 'invalid_credentials' } }) }) });
     expect(await A.sync.flushOutbox()).toMatchObject({ ok: false, powod: 'zatrzymany', kod: 'AUTH_FAILED' });
     zatrzymajPoRotacji(A);
-    await expect(A.sync.revokeAllDevices(A.konto.haslo)).rejects.toMatchObject({ code: 'TEST_STOP' });
+    await expect(revokeWithLegacyVault(A)).rejects.toMatchObject({ code: 'TEST_STOP' });
     vi.mocked(A.vault.getSyncMaterial).mockRestore();
     expect((await A.sync.flushOutbox()).powod, 'bez zatrzymania po 401').not.toBe('zatrzymany');
   });
@@ -748,8 +755,13 @@ describe('P-SYNC-NADAWCA-WPIECIA — strażniki źródła (E2-PR4e1)', () => {
     expect(ramka.indexOf('Bzd_wlasneCzytaj'), 'własne przed zastosowaniem').toBeLessThan(ramka.indexOf('await L.applyEncryptedEvent('));
     expect(sync).toMatch(/,applyRealtimeFrame:Bpr_ramka,sendOutboxBounded:Bns_flushOgraniczony\}/);
     // chowanie: ht woła zdarzenia przed pełną wysyłką; PUT keepalive czeka na nie
-    expect(sync).toContain('t&&t.keepalive&&Bns_najpierwZdarzenia();');
-    expect(sync).toContain('mt.keepalive&&await Bns_poZdarzeniach();var z=await f(d+"/v1/slots/"+n+"/blob",mt,Bgz_czas(h));');
+    const push = wytnijFunkcje(sync, 'ht');
+    expect(push).toContain('var keepalive = !!(options && options.keepalive);');
+    const events = push.indexOf('if (keepalive) Bns_najpierwZdarzenia();');
+    expect(events).toBeGreaterThan(0);
+    expect(push.slice(0, events)).toMatch(/check = check \|\| LegacySyncSession\(\);\s*check\(\);/);
+    expect(push.indexOf('Bpf = Bht0(options, check);')).toBeGreaterThan(events);
+    expect(wytnijFunkcje(sync, 'Bht0')).toContain('mt.keepalive&&await Bns_poZdarzeniach();check();Brv_stop(n);var z=await f(d+"/v1/slots/"+n+"/blob",mt,Bgz_czas(draft.body));check();');
     // rotacja: wysyłka kolejki przed rotateSyncIdentity
     expect(sync).toContain('Brv_stop(r);await Bns_przedRotacja();Brv_stop(r);var i=await e.rotateSyncIdentity(t);');
     expect(wytnijFunkcje(blok, 'Bns_przedRotacja')).toContain('Bns_ROTACJA_MS');

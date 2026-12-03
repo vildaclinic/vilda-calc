@@ -162,7 +162,7 @@ describe('G17 — droga werdyktu do lekarza', () => {
     expect(SYNC.match(/mergeSyncPayload\(/g), 'jedno miejsce scalania').toHaveLength(1);
     expect(SYNC).toContain('return Nv(J.staleDevice),Qcs(et&&et.clockSkew||null),');
     const i = SYNC.indexOf('if(v.status===409){');
-    expect(SYNC.slice(i, SYNC.indexOf('else if(v.status===429)', i)), 'gałąź 409 scala przez Y').toContain('await Y()');
+    expect(SYNC.slice(i, SYNC.indexOf('else if(v.status===429)', i)), 'gałąź 409 pobiera dla tej samej sesji i slotu').toContain('await Y(null,check,n),check()');
   });
 
   it('rozgłasza tylko przy ostrzeżeniu — cisza nie zaśmieca zdarzeniami', () => {

@@ -906,6 +906,7 @@
       "addedSnapshots": 2,
       "importedPatientNotes": 1,
       "isNew": true,
+      "skippedPatientNotes": 0,
       "skippedSnapshots": 0,
       "totalSnapshots": 2
      },
@@ -926,6 +927,10 @@
      "magazyn": [
       "getPatientForUser(<uid>)",
       "listPatientsForUser(<uid>)",
+      "getUserMeta(<uid>)",
+      "getSnapshotForUser(<uid>)",
+      "getSnapshotForUser(<uid>)",
+      "getPatientNoteForUser(<uid>)",
       "getPatientForUser(<uid>)",
       "putSnapshotForUser(<uid>)",
       "putSnapshotForUser(<uid>)",
@@ -1061,11 +1066,13 @@
       "set vilda-note-changed-ping-v1"
      ],
      "sessionStorage": [],
-     "krypto": 6,
+     "krypto": 9,
      "powiadomienia": {
       "onPatientSaved": 1
      },
      "magazyn": [
+      "getPatientForUser(<uid>)",
+      "listPatientsForUser(<uid>)",
       "listPatientsForUser(<uid>)",
       "getPatientForUser(<uid>)",
       "putSnapshotForUser(<uid>)",
@@ -1204,7 +1211,7 @@
      "wynik": {},
      "tlo": 0,
      "indexedDB": [
-      "databases ×3"
+      "databases ×4"
      ],
      "localStorage": [
       "set vilda-care-template-lifecycle-v1:<uid>",
@@ -1223,7 +1230,9 @@
      "krok": "usunięcie klucza dostępu",
      "wynik": "brak",
      "tlo": 0,
-     "indexedDB": [],
+     "indexedDB": [
+      "databases"
+     ],
      "localStorage": [],
      "sessionStorage": [],
      "krypto": 0,
@@ -1307,50 +1316,27 @@
       "onUnlock": 1
      },
      "magazyn": [
+      "getRegistryEntry(<uid2>)",
       "putUserMeta(<uid2>)",
-      "putRegistryEntry(<uid2>)",
-      "getUserMeta(<uid2>)",
-      "getUserMeta(<uid2>)",
-      "putUserMeta(<uid2>)",
-      "putSnapshotForUser(<uid2>)",
-      "putSnapshotForUser(<uid2>)",
-      "putSnapshotForUser(<uid2>)",
-      "putSnapshotForUser(<uid2>)",
+      "putPatientForUser(<uid2>)",
+      "putPatientForUser(<uid2>)",
+      "putPatientForUser(<uid2>)",
       "putPatientForUser(<uid2>)",
       "putSnapshotForUser(<uid2>)",
       "putSnapshotForUser(<uid2>)",
-      "putPatientForUser(<uid2>)",
       "putSnapshotForUser(<uid2>)",
-      "putPatientForUser(<uid2>)",
       "putSnapshotForUser(<uid2>)",
-      "putPatientForUser(<uid2>)",
-      "listPatientNotesForUser(<uid2>)",
-      "getUserMeta(<uid2>)",
-      "listPatientsForUser(<uid2>)",
-      "getUserMeta(<uid2>)",
-      "listTombstonesForUser(<uid2>)",
-      "getUserMeta(<uid2>)",
-      "getUserMeta(<uid2>)",
-      "getUserMeta(<uid2>)",
-      "listNotesForUser(<uid2>)",
-      "listNoteTombstonesForUser(<uid2>)",
-      "getNoteForUser(<uid2>)",
+      "putSnapshotForUser(<uid2>)",
+      "putSnapshotForUser(<uid2>)",
+      "putSnapshotForUser(<uid2>)",
+      "putSnapshotForUser(<uid2>)",
       "putNoteTombstoneForUser(<uid2>)",
-      "listPatientNotesForUser(<uid2>)",
-      "listPatientNoteTombstonesForUser(<uid2>)",
-      "listTombstonesForUser(<uid2>)",
-      "getPatientNoteForUser(<uid2>)",
       "putPatientNoteForUser(<uid2>)",
-      "getPatientNoteForUser(<uid2>)",
       "putPatientNoteForUser(<uid2>)",
-      "getPatientNoteForUser(<uid2>)",
       "putPatientNoteForUser(<uid2>)",
-      "getPatientNoteForUser(<uid2>)",
-      "getPatientNoteTombstoneForUser(<uid2>)",
       "putPatientNoteTombstoneForUser(<uid2>)",
-      "listPatientListsForUser(<uid2>)",
-      "listPatientListTombstonesForUser(<uid2>)",
       "putPatientListTombstoneForUser(<uid2>)",
+      "putRegistryEntry(<uid2>)",
       "getUserMeta(<uid2>)",
       "listPatientNotesForUser(<uid2>)",
       "getUserMeta(<uid2>)",
@@ -1380,7 +1366,7 @@
      },
      "tlo": 1,
      "indexedDB": [
-      "databases ×2"
+      "databases ×3"
      ],
      "localStorage": [],
      "sessionStorage": [
@@ -1405,7 +1391,7 @@
      "tlo": 0,
      "indexedDB": [
       "abort-upgrade clinical-authority-checkpoints-v1",
-      "databases ×4",
+      "databases ×5",
       "open clinical-authority-checkpoints-v1 null",
       "upgrade clinical-authority-checkpoints-v1 0 1"
      ],
@@ -1428,7 +1414,7 @@
      "tlo": 0,
      "indexedDB": [
       "abort-upgrade clinical-authority-checkpoints-v1",
-      "databases ×4",
+      "databases ×5",
       "open clinical-authority-checkpoints-v1 null",
       "upgrade clinical-authority-checkpoints-v1 0 1"
      ],
@@ -2306,14 +2292,15 @@
       "addedSnapshots": 2,
       "importedPatientNotes": 1,
       "isNew": true,
+      "skippedPatientNotes": 0,
       "skippedSnapshots": 0,
       "totalSnapshots": 2
      },
      "tlo": 0,
      "indexedDB": [
       "databases",
-      "tx vilda_user_<uid> [meta] readonly complete ×4",
-      "tx vilda_user_<uid> [meta] readonly start ×4",
+      "tx vilda_user_<uid> [meta] readonly complete ×5",
+      "tx vilda_user_<uid> [meta] readonly start ×5",
       "tx vilda_user_<uid> [noteTombstones] readonly complete",
       "tx vilda_user_<uid> [noteTombstones] readonly start",
       "tx vilda_user_<uid> [noteTombstones] readwrite complete",
@@ -2330,14 +2317,16 @@
       "tx vilda_user_<uid> [patientNoteTombstones] readonly start ×2",
       "tx vilda_user_<uid> [patientNoteTombstones] readwrite complete ×2",
       "tx vilda_user_<uid> [patientNoteTombstones] readwrite start ×2",
-      "tx vilda_user_<uid> [patientNotes] readonly complete ×5",
-      "tx vilda_user_<uid> [patientNotes] readonly start ×5",
+      "tx vilda_user_<uid> [patientNotes] readonly complete ×6",
+      "tx vilda_user_<uid> [patientNotes] readonly start ×6",
       "tx vilda_user_<uid> [patientNotes] readwrite complete",
       "tx vilda_user_<uid> [patientNotes] readwrite start",
       "tx vilda_user_<uid> [patients] readonly complete ×6",
       "tx vilda_user_<uid> [patients] readonly start ×6",
       "tx vilda_user_<uid> [patients] readwrite complete",
       "tx vilda_user_<uid> [patients] readwrite start",
+      "tx vilda_user_<uid> [snapshots] readonly complete ×2",
+      "tx vilda_user_<uid> [snapshots] readonly start ×2",
       "tx vilda_user_<uid> [snapshots] readwrite complete ×2",
       "tx vilda_user_<uid> [snapshots] readwrite start ×2",
       "tx vilda_user_<uid> [tombstones] readonly complete ×4",
@@ -2438,8 +2427,8 @@
      "tlo": 0,
      "indexedDB": [
       "databases",
-      "tx vilda_user_<uid> [patients] readonly complete ×2",
-      "tx vilda_user_<uid> [patients] readonly start ×2",
+      "tx vilda_user_<uid> [patients] readonly complete ×4",
+      "tx vilda_user_<uid> [patients] readonly start ×4",
       "tx vilda_user_<uid> [patients] readwrite complete",
       "tx vilda_user_<uid> [patients] readwrite start",
       "tx vilda_user_<uid> [snapshots] readwrite complete",
@@ -2451,7 +2440,7 @@
       "set vilda-note-changed-ping-v1"
      ],
      "sessionStorage": [],
-     "krypto": 6,
+     "krypto": 9,
      "powiadomienia": {
       "onPatientSaved": 1
      }
@@ -2590,7 +2579,7 @@
      "wynik": {},
      "tlo": 0,
      "indexedDB": [
-      "databases ×3",
+      "databases ×4",
       "tx vilda_user_<uid> [meta] readonly complete ×2",
       "tx vilda_user_<uid> [meta] readonly start ×2",
       "tx vilda_user_<uid> [meta] readwrite complete",
@@ -2609,6 +2598,7 @@
      "wynik": "brak",
      "tlo": 0,
      "indexedDB": [
+      "databases",
       "open vilda_registry 1",
       "success vilda_registry 1",
       "tx vilda_registry [users] readwrite complete",
@@ -2682,45 +2672,24 @@
      },
      "tlo": 1,
      "indexedDB": [
+      "close vilda_registry",
       "databases ×2",
-      "open vilda_registry 1",
+      "open vilda_registry 1 ×2",
       "open vilda_user_<uid2> 5",
-      "success vilda_registry 1",
+      "success vilda_registry 1 ×2",
       "success vilda_user_<uid2> 5",
+      "tx vilda_registry [users] readonly complete",
+      "tx vilda_registry [users] readonly start",
       "tx vilda_registry [users] readwrite complete",
       "tx vilda_registry [users] readwrite start",
-      "tx vilda_user_<uid2> [meta] readonly complete ×9",
-      "tx vilda_user_<uid2> [meta] readonly start ×9",
-      "tx vilda_user_<uid2> [meta] readwrite complete ×3",
-      "tx vilda_user_<uid2> [meta] readwrite start ×3",
-      "tx vilda_user_<uid2> [noteTombstones] readonly complete",
-      "tx vilda_user_<uid2> [noteTombstones] readonly start",
-      "tx vilda_user_<uid2> [noteTombstones] readwrite complete",
-      "tx vilda_user_<uid2> [noteTombstones] readwrite start",
-      "tx vilda_user_<uid2> [notes] readonly complete ×2",
-      "tx vilda_user_<uid2> [notes] readonly start ×2",
-      "tx vilda_user_<uid2> [patientListTombstones] readonly complete",
-      "tx vilda_user_<uid2> [patientListTombstones] readonly start",
-      "tx vilda_user_<uid2> [patientListTombstones] readwrite complete",
-      "tx vilda_user_<uid2> [patientListTombstones] readwrite start",
-      "tx vilda_user_<uid2> [patientLists] readonly complete",
-      "tx vilda_user_<uid2> [patientLists] readonly start",
-      "tx vilda_user_<uid2> [patientNoteTombstones] readonly complete ×2",
-      "tx vilda_user_<uid2> [patientNoteTombstones] readonly start ×2",
-      "tx vilda_user_<uid2> [patientNoteTombstones] readwrite complete",
-      "tx vilda_user_<uid2> [patientNoteTombstones] readwrite start",
-      "tx vilda_user_<uid2> [patientNotes] readonly complete ×7",
-      "tx vilda_user_<uid2> [patientNotes] readonly start ×7",
-      "tx vilda_user_<uid2> [patientNotes] readwrite complete ×3",
-      "tx vilda_user_<uid2> [patientNotes] readwrite start ×3",
-      "tx vilda_user_<uid2> [patients] readonly complete",
-      "tx vilda_user_<uid2> [patients] readonly start",
-      "tx vilda_user_<uid2> [patients] readwrite complete ×4",
-      "tx vilda_user_<uid2> [patients] readwrite start ×4",
-      "tx vilda_user_<uid2> [snapshots] readwrite complete ×8",
-      "tx vilda_user_<uid2> [snapshots] readwrite start ×8",
-      "tx vilda_user_<uid2> [tombstones] readonly complete ×2",
-      "tx vilda_user_<uid2> [tombstones] readonly start ×2",
+      "tx vilda_user_<uid2> [meta,noteTombstones,notes,patientListTombstones,patientLists,patientNoteTombstones,patientNotes,patients,snapshots,tombstones] readwrite complete",
+      "tx vilda_user_<uid2> [meta,noteTombstones,notes,patientListTombstones,patientLists,patientNoteTombstones,patientNotes,patients,snapshots,tombstones] readwrite start",
+      "tx vilda_user_<uid2> [meta] readonly complete ×2",
+      "tx vilda_user_<uid2> [meta] readonly start ×2",
+      "tx vilda_user_<uid2> [meta] readwrite complete",
+      "tx vilda_user_<uid2> [meta] readwrite start",
+      "tx vilda_user_<uid2> [patientNotes] readonly complete",
+      "tx vilda_user_<uid2> [patientNotes] readonly start",
       "upgrade vilda_user_<uid2> 0 5"
      ],
      "localStorage": [
@@ -2759,7 +2728,7 @@
      },
      "tlo": 1,
      "indexedDB": [
-      "databases ×2",
+      "databases ×3",
       "open vilda_registry 1 ×3",
       "success vilda_registry 1 ×3",
       "tx vilda_registry [users] readonly complete ×2",
@@ -2785,7 +2754,7 @@
      "indexedDB": [
       "abort-upgrade clinical-authority-checkpoints-v1",
       "close vilda_user_<uid2>",
-      "databases ×4",
+      "databases ×5",
       "delete-success vilda_user_<uid2>",
       "deleteDatabase vilda_user_<uid2>",
       "open clinical-authority-checkpoints-v1 null",
@@ -2812,7 +2781,7 @@
      "indexedDB": [
       "abort-upgrade clinical-authority-checkpoints-v1",
       "close vilda_user_<uid>",
-      "databases ×4",
+      "databases ×5",
       "delete-success vilda_user_<uid>",
       "deleteDatabase vilda_user_<uid>",
       "open clinical-authority-checkpoints-v1 null",
@@ -3503,14 +3472,15 @@
       "addedSnapshots": 2,
       "importedPatientNotes": 1,
       "isNew": true,
+      "skippedPatientNotes": 0,
       "skippedSnapshots": 0,
       "totalSnapshots": 2
      },
      "tlo": 0,
      "indexedDB": [
       "databases",
-      "tx vilda_user_<uid> [meta] readonly complete ×4",
-      "tx vilda_user_<uid> [meta] readonly start ×4",
+      "tx vilda_user_<uid> [meta] readonly complete ×5",
+      "tx vilda_user_<uid> [meta] readonly start ×5",
       "tx vilda_user_<uid> [noteTombstones] readonly complete",
       "tx vilda_user_<uid> [noteTombstones] readonly start",
       "tx vilda_user_<uid> [noteTombstones] readwrite complete",
@@ -3598,7 +3568,7 @@
      "sessionStorage": [
       "set veph:cloud-only:per-user-v1"
      ],
-     "krypto": 6,
+     "krypto": 9,
      "powiadomienia": {
       "onPatientSaved": 1
      }
@@ -3711,7 +3681,7 @@
      "wynik": {},
      "tlo": 0,
      "indexedDB": [
-      "databases ×3",
+      "databases ×4",
       "tx vilda_user_<uid> [meta] readonly complete ×2",
       "tx vilda_user_<uid> [meta] readonly start ×2",
       "tx vilda_user_<uid> [meta] readwrite complete",
@@ -3730,6 +3700,7 @@
      "wynik": "brak",
      "tlo": 0,
      "indexedDB": [
+      "databases",
       "open vilda_registry 1",
       "success vilda_registry 1",
       "tx vilda_registry [users] readwrite complete",
@@ -3795,45 +3766,24 @@
      },
      "tlo": 1,
      "indexedDB": [
+      "close vilda_registry",
       "databases ×2",
-      "open vilda_registry 1",
+      "open vilda_registry 1 ×2",
       "open vilda_user_<uid2> 5",
-      "success vilda_registry 1",
+      "success vilda_registry 1 ×2",
       "success vilda_user_<uid2> 5",
+      "tx vilda_registry [users] readonly complete",
+      "tx vilda_registry [users] readonly start",
       "tx vilda_registry [users] readwrite complete",
       "tx vilda_registry [users] readwrite start",
-      "tx vilda_user_<uid2> [meta] readonly complete ×9",
-      "tx vilda_user_<uid2> [meta] readonly start ×9",
-      "tx vilda_user_<uid2> [meta] readwrite complete ×3",
-      "tx vilda_user_<uid2> [meta] readwrite start ×3",
-      "tx vilda_user_<uid2> [noteTombstones] readonly complete",
-      "tx vilda_user_<uid2> [noteTombstones] readonly start",
-      "tx vilda_user_<uid2> [noteTombstones] readwrite complete",
-      "tx vilda_user_<uid2> [noteTombstones] readwrite start",
-      "tx vilda_user_<uid2> [notes] readonly complete ×2",
-      "tx vilda_user_<uid2> [notes] readonly start ×2",
-      "tx vilda_user_<uid2> [patientListTombstones] readonly complete",
-      "tx vilda_user_<uid2> [patientListTombstones] readonly start",
-      "tx vilda_user_<uid2> [patientListTombstones] readwrite complete",
-      "tx vilda_user_<uid2> [patientListTombstones] readwrite start",
-      "tx vilda_user_<uid2> [patientLists] readonly complete",
-      "tx vilda_user_<uid2> [patientLists] readonly start",
-      "tx vilda_user_<uid2> [patientNoteTombstones] readonly complete ×2",
-      "tx vilda_user_<uid2> [patientNoteTombstones] readonly start ×2",
-      "tx vilda_user_<uid2> [patientNoteTombstones] readwrite complete",
-      "tx vilda_user_<uid2> [patientNoteTombstones] readwrite start",
-      "tx vilda_user_<uid2> [patientNotes] readonly complete ×5",
-      "tx vilda_user_<uid2> [patientNotes] readonly start ×5",
-      "tx vilda_user_<uid2> [patientNotes] readwrite complete",
-      "tx vilda_user_<uid2> [patientNotes] readwrite start",
-      "tx vilda_user_<uid2> [patients] readonly complete",
-      "tx vilda_user_<uid2> [patients] readonly start",
-      "tx vilda_user_<uid2> [patients] readwrite complete ×4",
-      "tx vilda_user_<uid2> [patients] readwrite start ×4",
-      "tx vilda_user_<uid2> [snapshots] readwrite complete ×8",
-      "tx vilda_user_<uid2> [snapshots] readwrite start ×8",
-      "tx vilda_user_<uid2> [tombstones] readonly complete ×2",
-      "tx vilda_user_<uid2> [tombstones] readonly start ×2",
+      "tx vilda_user_<uid2> [meta,noteTombstones,notes,patientListTombstones,patientLists,patientNoteTombstones,patientNotes,patients,snapshots,tombstones] readwrite complete",
+      "tx vilda_user_<uid2> [meta,noteTombstones,notes,patientListTombstones,patientLists,patientNoteTombstones,patientNotes,patients,snapshots,tombstones] readwrite start",
+      "tx vilda_user_<uid2> [meta] readonly complete ×2",
+      "tx vilda_user_<uid2> [meta] readonly start ×2",
+      "tx vilda_user_<uid2> [meta] readwrite complete",
+      "tx vilda_user_<uid2> [meta] readwrite start",
+      "tx vilda_user_<uid2> [patientNotes] readonly complete",
+      "tx vilda_user_<uid2> [patientNotes] readonly start",
       "upgrade vilda_user_<uid2> 0 5"
      ],
      "localStorage": [
@@ -3870,7 +3820,7 @@
      },
      "tlo": 1,
      "indexedDB": [
-      "databases ×2",
+      "databases ×3",
       "open vilda_registry 1 ×3",
       "success vilda_registry 1 ×3",
       "tx vilda_registry [users] readonly complete ×2",
@@ -3897,7 +3847,7 @@
      "indexedDB": [
       "abort-upgrade clinical-authority-checkpoints-v1",
       "close vilda_user_<uid2>",
-      "databases ×4",
+      "databases ×5",
       "delete-success vilda_user_<uid2>",
       "deleteDatabase vilda_user_<uid2>",
       "open clinical-authority-checkpoints-v1 null",
@@ -3924,7 +3874,7 @@
      "indexedDB": [
       "abort-upgrade clinical-authority-checkpoints-v1",
       "close vilda_user_<uid>",
-      "databases ×4",
+      "databases ×5",
       "delete-success vilda_user_<uid>",
       "deleteDatabase vilda_user_<uid>",
       "open clinical-authority-checkpoints-v1 null",
@@ -4555,6 +4505,7 @@
       "addedSnapshots": 2,
       "importedPatientNotes": 1,
       "isNew": true,
+      "skippedPatientNotes": 0,
       "skippedSnapshots": 0,
       "totalSnapshots": 2
      },
@@ -4634,7 +4585,7 @@
      "sessionStorage": [
       "set veph:vault:adapter-v1"
      ],
-     "krypto": 6,
+     "krypto": 9,
      "powiadomienia": {
       "onPatientSaved": 1
      }
@@ -4815,7 +4766,7 @@
       "set vilda-ephemeral-session-v1",
       "set vilda-vault-session-v2"
      ],
-     "krypto": 24,
+     "krypto": 25,
      "powiadomienia": {
       "onPatientNoteChanged": 3,
       "onUnlock": 1

@@ -5,7 +5,7 @@ import { atrapaDokumentu } from '../support/atrapa-dom-lekka.mjs';
 const source = readFileSync(new URL('../../vilda_chrome.js', import.meta.url), 'utf8');
 const refresh = source.slice(source.indexOf('function Ch_refreshSync('), source.indexOf('function Ch_bindVault('));
 const sameOwner = source.slice(source.indexOf('function Ch_sameOwner('), source.indexOf('function Ch_resetSearch('));
-function render(state, { owner = true, offline = false, channel = true, showDetail = false } = {}) {
+function render(state, { owner = true, offline = false, channel = true, showDetail = false, relink = false } = {}) {
   const doc = atrapaDokumentu(), button = doc.createElement('button'), menu = doc.createElement('button'), label = doc.createElement('span');
   doc.querySelectorAll = selector => doc.body.querySelectorAll(selector);
   button.id = 'vildaSyncBtn'; button.classList.add('is-enabled'); button.setAttribute('data-sync-state', 'idle');
@@ -16,7 +16,7 @@ function render(state, { owner = true, offline = false, channel = true, showDeta
   const account = { vault: {}, userId: 'fictional-account' };
   vm.runInNewContext(sameOwner + refresh + '\nCh_refreshSync();', { o: doc, r: { navigator: { onLine: !offline } },
     O:showDetail, h:doc.body, Ch_deliveryChannel:channel ? {} : null, Ch_deliveryAt:new Date(2026, 8, 3, 11, 41),
-    Cm_menuOwner: () => owner && account, Ch_deliveryOwner: account, Ch_deliveryState: state, Ch_deliveryStale:false, Ch_attr: (element, key, value) => element.setAttribute(key, String(value)) });
+    Cm_menuOwner: () => owner && account, Ch_deliveryOwner: account, Ch_deliveryState: state, Ch_deliveryRelink:relink, Ch_deliveryStale:false, Ch_attr: (element, key, value) => element.setAttribute(key, String(value)) });
   return { label: label.textContent, warning: button.getAttribute('data-header-sync-warning'), state: menu.getAttribute('data-sync-state'), ...(showDetail ? { detail: detail.textContent } : {}) };
 }
 describe('workspace sync presentation', () => {
@@ -33,6 +33,12 @@ describe('workspace sync presentation', () => {
     expect(receipt.detail).toContain('11:41');
     expect(receipt.detail).toContain('Brak informacji o późniejszych zmianach w innych kartach.');
     expect(render('ok').state).toBe('ok');
+  });
+  it('shows a persistent relink instruction after access is revoked', () => {
+    expect(render('ok', { relink: true })).toMatchObject({
+      state: 'relink', warning: 'true', label: 'Powiąż ponownie urządzenie, aby wznowić synchronizację'
+    });
+    expect(render('ok', { relink: true, owner: false }).state).toBe('disabled');
   });
   it('clears private status after lock', () => {
     expect(render('conflict', { owner: false })).toEqual({ label: 'Synchronizacja wyłączona', warning: 'false', state: 'disabled' });

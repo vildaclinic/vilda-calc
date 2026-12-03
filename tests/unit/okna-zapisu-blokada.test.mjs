@@ -717,7 +717,10 @@ describe('P-SESJA-ZAPISU: okno „Ten pacjent może już być w bazie” zamyka 
 });
 
 // Pliki .json „Testowy Jan21…23” (stary format, bez szyfrowania).
-const PLIKI_IMPORTU = [21, 22, 23].map((i) => ({ name: `testowy-jan${i}.json`, tekst: JSON.stringify(naglowek(i)) }));
+const PLIKI_IMPORTU = [21, 22, 23].map(i => {
+  const tekst = JSON.stringify(naglowek(i));
+  return { name: `testowy-jan${i}.json`, size: new TextEncoder().encode(tekst).length, tekst };
+});
 
 // Ekran „Importuj pacjentów” z wybranymi plikami (lista podglądu gotowa).
 async function ekranImportu({ doc, ui }) {

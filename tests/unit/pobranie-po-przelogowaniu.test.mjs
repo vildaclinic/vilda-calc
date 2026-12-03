@@ -38,7 +38,7 @@
 //   C2  syncFull jak w C1 → SESSION_CHANGED, brak POST /register i PUT /blob do slotu B, ETag A bez zmian; kolejna
 //       pełna synchronizacja w sesji B wysyła do slotu B tylko dane B.
 //   C3a kontrola: bez zmiany sesji — 'merged', karta w A.
-//   C3b kontrola: ponowne zalogowanie A w czasie czekania na blob — 'merged', karta w A, B bez niej.
+//   C3b kontrola: ponowne zalogowanie A w czasie czekania na blob — SESSION_CHANGED; kolejne pobranie przywraca kartę A.
 //   C3c kontrola: atrapa sejfu bez getCurrentUser (jak w sync-rotacja-kart) — syncPull i syncFull jak dotąd ('merged',
 //       bez pobierania delt: atrapa nie ma applyEncryptedDelta).
 //   C4  syncPull czeka na /status (slot jeszcze niezarejestrowany na urządzeniu albo zarejestrowany z innym ETagiem);
@@ -47,7 +47,7 @@
 //       baza A) → SESSION_CHANGED, bez pobierania delt slotu A i bez GET /blob, stan slotu A bez zmian.
 //   C6  GET /blob konta A odpowiada 304 albo 404 po zalogowaniu B → SESSION_CHANGED, bez pobierania delt slotu A.
 //   C7  treść bloba konta A dociera po zalogowaniu B (odpowiedź już przyszła) → SESSION_CHANGED, nic nie scalone.
-//   C8  atrapa sejfu: konto zmienia się w czasie scalania — wynik 'merged', bez pobierania delt slotu po scaleniu.
+//   C8  atrapa sejfu: konto zmienia się w czasie scalania — SESSION_CHANGED, bez pobierania delt slotu po scaleniu.
 //   C9  slot A aktualny, pobieranie delt slotu A (/changes) przytrzymane; zalogowanie B, delta dociera → bez
 //       applyEncryptedDelta, kursor i stan slotu A bez zmian, w B nic; po powrocie do A następne pobranie stosuje deltę
 //       w A (kursor przesunięty).
@@ -152,7 +152,7 @@ describe('P-SESJA-ZAPISU: pełne pobranie z chmury kończy się w sesji, w któr
     expect(d.sesja()).toBe('B');
     expect({ ok: r.ok, kod: r.kod }, `pobranie zakończone w sesji B: ${r.ok ? r.w && r.w.action : r.komunikat}`)
       .toEqual({ ok: false, kod: 'SESSION_CHANGED' });
-    expect(r.komunikat).toMatch(/Nic nie scalono/);
+    expect(r.komunikat).toMatch(/sesja sejfu/i);
 
     // po zmianie sesji brak zapisów i powiadomień; B bez kart A
     expect(d.po(z).zapisy, 'zapisy magazynu po zalogowaniu B').toEqual([]);
@@ -189,7 +189,7 @@ describe('P-SESJA-ZAPISU: pełne pobranie z chmury kończy się w sesji, w któr
     expect(d.sesja()).toBe('B');
     const opis = r.ok ? `pull ${r.w && r.w.pull && r.w.pull.action}, push ${r.w && r.w.push && r.w.push.action}` : r.komunikat;
     expect({ ok: r.ok, kod: r.kod }, `pełna synchronizacja zakończona w sesji B: ${opis}`).toEqual({ ok: false, kod: 'SESSION_CHANGED' });
-    expect(r.komunikat).toMatch(/Nic nie scalono/);
+    expect(r.komunikat).toMatch(/sesja sejfu/i);
 
     const slotB = (await d.v.getSyncMaterial()).slotId;
     const doSlotuB = chmura.log.filter((x) => x.slot === slotB).map((x) => `${x.metoda} ${x.sciezka}`);
@@ -231,13 +231,15 @@ describe('P-SESJA-ZAPISU: pełne pobranie z chmury kończy się w sesji, w któr
       expect(chmura.sloty.get(slotA).etag).toBe(etagA);
     });
 
-    it('C3b: ponowne zalogowanie tego samego A w czasie czekania na blob — pobranie scala kartę w A', async () => {
+    it('C3b: ponowne zalogowanie tego samego A w czasie czekania na blob — dopiero nowe pobranie scala kartę w A', async () => {
       const k = await przygotuj();
       const { d, sync, pid, slotA, etagA } = k;
       const { r } = await pobranieZPrzytrzymanymBlobem(k, 'syncPull', () => d.przelacz('A'));
       expect(d.sesja()).toBe('A');
-      expect(r.ok, r.komunikat).toBe(true);
-      expect(r.w.action).toBe('merged');
+      expect(r.kod).toBe('SESSION_CHANGED');
+      expect(await d.v.listPatients()).toEqual([]);
+      expect(sync._loadSyncState(slotA).localEtag).toBeNull();
+      expect((await sync.syncPull()).action).toBe('merged');
       expect((await d.v.listPatients()).map((x) => x.patientId)).toEqual([pid]);
       expect(await d.kartaTrwala('A', pid)).toMatchObject({ jest: true });
       expect(await d.kartaTrwala('B', pid)).toEqual({ jest: false, wersje: 0 });
@@ -335,15 +337,16 @@ async function przygotujZNakladka({ kartaLokalnie = false, stan = null } = {}) {
     }
     if (zmiany) {
       const { seq, payload } = nakladka.zmiany;
-      const r = new Response(JSON.stringify({ deltas: since < seq ? [{ seq, payload }] : [], headSeq: seq }), { status: 200, headers: { 'content-type': 'application/json' } });
-      const json = r.json.bind(r);
-      r.json = async () => {
-        const w = await json();
-        nakladka.odczytaneZmiany += 1;
-        for (const c of czekajacyNaZmiany.splice(0)) if (nakladka.odczytaneZmiany >= c.n) c.r(); else czekajacyNaZmiany.push(c);
-        return w;
-      };
-      return r;
+      const bytes = new TextEncoder().encode(JSON.stringify({ deltas: since < seq ? [{seq, payload}] : [], headSeq: seq }));
+      const stream = new ReadableStream({
+        pull(controller) {
+          controller.enqueue(bytes);
+          controller.close();
+          nakladka.odczytaneZmiany++;
+          for (const c of czekajacyNaZmiany.splice(0)) if (nakladka.odczytaneZmiany >= c.n) c.r(); else czekajacyNaZmiany.push(c);
+        }
+      }, { highWaterMark: 0 });
+      return new Response(stream, {status: 200, headers: {'content-type': 'application/json'}});
     }
     if (!nakladka.slot || !u.pathname.endsWith(`/slots/${nakladka.slot}/blob`) || String((init && init.method) || 'GET').toUpperCase() !== 'GET') return odp;
     if (nakladka.blob === 304 || nakladka.blob === 404) return new Response(null, { status: nakladka.blob });
@@ -370,7 +373,7 @@ async function pobranieKonczySieWSesjiA(k, { r, z, przed, nrOd }) {
   const { d, chmura, sync, pid, slotA, etagA } = k;
   expect(d.sesja()).toBe('B');
   expect({ ok: r.ok, kod: r.kod }, `pobranie zakończone w sesji B: ${r.ok ? r.w && r.w.action : r.komunikat}`).toEqual({ ok: false, kod: 'SESSION_CHANGED' });
-  expect(r.komunikat).toMatch(/Nic nie scalono/);
+  expect(r.komunikat).toMatch(/sesja sejfu/i);
   expect(d.po(z).zapisy, 'zapisy magazynu po zalogowaniu B').toEqual([]);
   expect(d.po(z).zdarzenia.map((x) => x.typ), 'powiadomienia po zalogowaniu B').toEqual([]);
   expect(await d.kartaTrwala('B', pid)).toEqual({ jest: false, wersje: 0 });
@@ -462,12 +465,12 @@ describe('P-SESJA-ZAPISU: pobranie sprawdza konto po każdym oczekiwaniu na serw
     expect((await d.v.listPatients()).map((x) => x.patientId), 'lista pacjentów sesji B').toEqual([]);
   });
 
-  it('C8: atrapa sejfu — konto zmienia się w czasie scalania; wynik „merged”, bez pobierania delt slotu po scaleniu', async () => {
+  it('C8: atrapa sejfu — konto zmienia się w czasie scalania; SESSION_CHANGED, bez pobierania delt slotu po scaleniu', async () => {
     const a = await atrapaSejfuSynchronizacji({ zmienKontoWScalaniu: true });
     const r = await wynik(a.sync.syncPull());
     await a.poDrenazu();
-    expect(r.ok, r.komunikat).toBe(true);
-    expect(r.w.action).toBe('merged');
+    expect(r.kod).toBe('SESSION_CHANGED');
+    expect(a.sync._loadSyncState(a.slot).localEtag).toBeNull();
     expect(a.scalenia, 'scalenie w koncie, które zaczęło pobranie').toEqual(['U-A']);
     expect(zadaniaDelt(a.chmura, a.slot), 'bez pobierania delt slotu po zmianie konta').toEqual([]);
   });
@@ -728,7 +731,7 @@ const kolejnaTura = () => new Promise((r) => { setImmediate(r); });
 
 // ── Integracja: pobranie przerwane zmianą sesji nie zgłasza błędu w nowej sesji ───────────────────────────────────────
 const OSTATNI_BLAD = 'vilda-sync-last-error-v1';
-const PRZERWANE = 'VildaSync: pobieranie przerwane — w trakcie zablokowano sejf albo przełączono konto. Nic nie scalono.';
+const PRZERWANE = 'Synchronizacja przerwana. W trakcie zmieniła się sesja sejfu.';
 const bladSynchronizacji = (kod, komunikat) => Object.assign(new Error(komunikat), { code: kod });
 
 /* Maszyna stanu ekranu ładowania trybu chmurowego z prawdziwego vilda_chrome.js (po kotwicach): stan T i P, lt() —

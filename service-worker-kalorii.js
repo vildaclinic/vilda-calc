@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.671';
+const SW_VERSION = '1.1.673';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -777,6 +777,7 @@ const CORE_SHELL_URLS = [
   '/inline_subskrypcja_00.js?v=1',
   '/inline_subskrypcja_00.js?v=2',
   '/inline_subskrypcja_00.js?v=3',
+  '/inline_subskrypcja_00.js?v=4',
   '/inline_subskrypcja_01.js?v=1',
   '/inline_ustawienia_00.js?v=1',
   '/inline_ustawienia_01.js?v=1',
@@ -802,6 +803,7 @@ const CORE_SHELL_URLS = [
   '/inline_ustawienia_04.js?v=18',
   '/inline_ustawienia_04.js?v=19',
   '/inline_ustawienia_04.js?v=20',
+  '/inline_ustawienia_04.js?v=21',
   '/jsQR.min.js?v=1',
   '/jszip.min.js?v=1',
   '/xlsx.full.min.js?v=1',
@@ -811,6 +813,7 @@ const CORE_SHELL_URLS = [
   '/inline_ustawienia_05.js?v=2',
   '/inline_ustawienia_06.js?v=1',
   '/inline_ustawienia_06.js?v=2',
+  '/inline_ustawienia_06.js?v=3',
   '/inline_ustawienia_07.js?v=1',
   '/inline_ustawienia_07.js?v=2',
   '/inline_ustawienia_07.js?v=3',
@@ -902,6 +905,7 @@ const CORE_SHELL_URLS = [
   '/vilda_init.js',
   '/vilda_init.js?v=4',
   '/vilda_init.js?v=5',
+  '/vilda_init.js?v=6',
   '/vilda_crypto.js',
   '/vilda_crypto.js?v=1',
   '/vilda_crypto.js?v=4',
@@ -916,6 +920,7 @@ const CORE_SHELL_URLS = [
   '/vilda_crypto.js?v=14',
   '/vilda_crypto.js?v=15',
   '/vilda_crypto.js?v=16',
+  '/vilda_crypto.js?v=17',
   '/vilda_bone_age.js?v=1',
   '/vilda_bone_age.js?v=2',
   '/vilda_lab_snapshot.js?v=1',
@@ -1297,6 +1302,8 @@ const CORE_SHELL_URLS = [
   '/vilda_ui_intents.js?v=2',
   '/vilda_ui_intents.js?v=3',
   '/vilda_ui_intents.js?v=4',
+  '/vilda_sync_epoch.js?v=1',
+  '/vilda_epoch_sync.js?v=1',
   '/vilda_care_plans.css?v=1',
   '/vilda_care_plans.css?v=2',
   '/vilda_care_plans.css?v=3',
@@ -2649,6 +2656,7 @@ const CORE_SHELL_URLS = [
   '/vilda_chrome.js?v=367',
   '/vilda_chrome.js?v=368',
   '/vilda_chrome.js?v=369',
+  '/vilda_chrome.js?v=370',
   '/vilda_realtime.js?v=1',
   '/vilda_realtime.js?v=2',
   '/vilda_realtime.js?v=3',
@@ -2660,6 +2668,7 @@ const CORE_SHELL_URLS = [
   '/vilda_realtime.js?v=9',
   '/vilda_realtime.js?v=10',
   '/vilda_realtime.js?v=11',
+  '/vilda_realtime.js?v=12',
   '/vilda_terminarz.js?v=1',
   '/vilda_terminarz.js?v=2',
   '/vilda_terminarz.js?v=3',
@@ -3094,6 +3103,7 @@ const CORE_SHELL_URLS = [
   '/vilda_professional_module.js?v=13',
   '/vilda_professional_module.js?v=14',
   '/vilda_professional_module.js?v=15',
+  '/vilda_professional_module.js?v=16',
   '/vilda_persist_runtime.js',
   '/vilda_persist_runtime.js?v=2',
   '/vilda_persist_runtime.js?v=3',
@@ -3717,6 +3727,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_vault.js?v=301',
   '/vilda_vault.js?v=302',
   '/vilda_vault.js?v=303',
+  '/vilda_vault.js?v=304',
   '/vilda_auth_ui.js?v=535',
   '/vilda_auth_ui.js?v=536',
   '/vilda_auth_ui.js?v=537',
@@ -3775,6 +3786,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_auth_ui.js?v=590',
   '/vilda_auth_ui.js?v=591',
   '/vilda_auth_ui.js?v=592',
+  '/vilda_auth_ui.js?v=593',
   '/vilda_session_bridge.js?v=148',
   '/vilda_session_bridge.js?v=149',
   '/vilda_session_bridge.js?v=150',
@@ -3907,6 +3919,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_session_bridge.js?v=277',
   '/vilda_session_bridge.js?v=278',
   '/vilda_session_bridge.js?v=279',
+  '/vilda_session_bridge.js?v=280',
   '/vilda_sync.js?v=48',
   '/vilda_sync.js?v=49',
   '/vilda_sync.js?v=50',
@@ -3916,6 +3929,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_sync.js?v=54',
   '/vilda_sync.js?v=55',
   '/vilda_sync.js?v=56',
+  '/vilda_sync.js?v=57',
   '/vilda_patient_documents.js?v=1',
   '/vilda_patient_documents.js?v=2',
   '/vilda_patient_documents.js?v=3',
@@ -3970,6 +3984,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_summary_tabs.js?v=2',
   '/vilda_summary_tabs.js?v=3',
   '/vilda_summary_tabs.js?v=4',
+  '/vilda_summary_tabs.js?v=5',
   '/vilda_professional_summary.js?v=1',
   '/vilda_professional_summary.js?v=2',
   '/vilda_professional_summary.js?v=3',
@@ -5133,6 +5148,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_data_import_export.js?v=135',
   '/vilda_data_import_export.js?v=136',
   '/vilda_data_import_export.js?v=137',
+  '/vilda_data_import_export.js?v=138',
   '/vilda_baseline_pacjenta.js?v=1',
   '/vilda_baseline_pacjenta.js?v=2',
   '/vilda_baseline_pacjenta.js?v=3',
@@ -5319,6 +5335,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_epicrisis_ui.js?v=29',
   '/vilda_epicrisis_ui.js?v=30',
   '/vilda_epicrisis_ui.js?v=31',
+  '/vilda_epicrisis_ui.js?v=32',
   '/vilda_patient_report.js?v=18',
   '/vilda_patient_report.js?v=19',
   '/vilda_patient_report.js?v=20',
@@ -5352,6 +5369,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_patient_report.js?v=48',
   '/vilda_patient_report.js?v=49',
   '/vilda_patient_report.js?v=50',
+  '/vilda_patient_report.js?v=51',
   '/vilda_raport_naglowek.js?v=1',
   '/vilda_raport_naglowek.js?v=2',
   '/vilda_raport_naglowek.js?v=3',
@@ -5735,6 +5753,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_advanced_growth.js?v=83',
   '/vilda_advanced_growth.js?v=84',
   '/vilda_advanced_growth.js?v=85',
+  '/vilda_advanced_growth.js?v=86',
   '/vilda_adv_history_collapse.js?v=1',
   '/vilda_adv_history_collapse.js?v=2',
   '/vilda_adv_history_collapse.js?v=3',
@@ -5818,6 +5837,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_sync_integration.js?v=57',
   '/vilda_sync_integration.js?v=58',
   '/vilda_sync_integration.js?v=59',
+  '/vilda_sync_integration.js?v=60',
   '/vilda_nowe_urzadzenie.js?v=1',
   '/vilda_nowe_urzadzenie.js?v=2',
   '/vilda_session_bridge.js?v=3',
@@ -5978,6 +5998,7 @@ const OPTIONAL_ASSETS = [
   '/ustawienia.css?v=17',
   '/ustawienia.css?v=18',
   '/ustawienia.css?v=19',
+  '/ustawienia.css?v=20',
   '/edu-video-ui.css?v=20261002v4',
   '/edu-video-ui.css?v=20261003v4',
   '/edu-video-ui.css?v=20261002v7',
@@ -6196,20 +6217,24 @@ function isNavigationRequest(request) {
   return request.mode === 'navigate';
 }
 
+function isSyncHost(input) {
+  const host = toURL(input)?.hostname;
+  return host === 'sync.vildasync.com' || host === 'vilda-sync.maciej-4b9.workers.dev';
+}
+
+function requiresFreshNetwork(request) {
+  return isSyncHost(request)
+    || request.headers.has('authorization')
+    || request.headers.has('x-auth-token-hash')
+    || request.cache === 'no-store'
+    || /(?:^|,)\s*no-store\s*(?:,|$)/i.test(request.headers.get('cache-control') || '');
+}
+
 function shouldBypassCache(request) {
   const pathname = getPathname(request);
 
-  // R-3/W-7 AUDYT TERMINARZA (2026-07-13): żądania do workera synchronizacji
-  // NIGDY nie przechodzą przez cache SW (runtime cache ma TTL 30 dni!) — statusy,
-  // ETagi, szyfrogramy blobów i entitlement muszą być zawsze świeże. Dotąd
-  // chronił wyłącznie nagłówek Cache-Control: no-store z workera (jedna warstwa);
-  // ten bypass to druga, niezależna. UWAGA: przy przejściu na własną domenę
-  // workera (plan P4) dopisać ją tutaj.
-  try {
-    const reqHost = new URL(request.url).hostname;
-    if (reqHost.endsWith('.workers.dev')) return true;
-  } catch (_) { /* niepoprawny URL → dalej standardowe reguły */ }
-
+  if (requiresFreshNetwork(request)) return true;
+  if (toURL(request)?.hostname.endsWith('.workers.dev')) return true;
   if (request.headers.has('range')) return true;
   if (request.destination === 'video') return true;
   if (pathname.startsWith('/videos/')) return true;
@@ -6581,7 +6606,7 @@ async function readDocumentFromShell(pathname) {
 }
 
 async function readFromRuntimeCache(request) {
-  if (isRuntimeMetadataRequest(request)) return undefined;
+  if (requiresFreshNetwork(request) || isRuntimeMetadataRequest(request)) return undefined;
 
   const cache = await caches.open(RUNTIME_CACHE);
   const match = await findRuntimeCacheMatch(cache, request);
@@ -7741,8 +7766,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-4f3a4d47e5a6.json",
-  "sha256": "4f3a4d47e5a6a56505de2206f970ad301ff60c78702209a3bb762a0950e5c675",
+  "url": "/runtime/visit-ui-precache/precache-318268852e79.json",
+  "sha256": "318268852e79454f9fdb01f168f95aa36e0002a9068bc36c19c152ab4c07c80a",
   "files": [
     {
       "url": "/vilda_ui_intents.js?v=4",
@@ -7975,6 +8000,14 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
     {
       "url": "/vilda_home_visit_comparison.css?v=5",
       "sha256": "224b04879a939d212b8bc2e22662eed2b74ad98bb3b8daebf9da1817be4798bb"
+    },
+    {
+      "url": "/vilda_sync_epoch.js?v=1",
+      "sha256": "1341c2885fabe97fb9f0642cd85ab6d744f609fe6208b1ffcb9cfef735f0b7f8"
+    },
+    {
+      "url": "/vilda_epoch_sync.js?v=1",
+      "sha256": "c65957455e737c0bdc5af5ddec9a5af9e5be53231fda257982ef5a14431ef838"
     }
   ]
 });
@@ -8149,6 +8182,8 @@ function createVisitUIPrecacheState(config = VISIT_UI_PRECACHE_PACK, previousShe
     ['/vilda_home_comparison_clinical.js', 'text/javascript; charset=utf-8'],
     ['/vilda_home_visit_comparison.js', 'text/javascript; charset=utf-8'],
     ['/vilda_home_visit_comparison.css', 'text/css; charset=utf-8'],
+    ['/vilda_sync_epoch.js', 'text/javascript; charset=utf-8'],
+    ['/vilda_epoch_sync.js', 'text/javascript; charset=utf-8'],
   ]);
   if (!config || !Array.isArray(config.files) || config.files.length !== types.size
     || !/^[a-f0-9]{64}$/.test(config.sha256)
@@ -8349,6 +8384,19 @@ async function installShell() {
 async function migrateOldRuntimeCaches(keys) {
   const runtimeCache = await caches.open(RUNTIME_CACHE);
 
+  // The unversioned runtime cache survives worker updates, including old sync responses.
+  for (const request of await runtimeCache.keys()) {
+    if (requiresFreshNetwork(request)) {
+      await deleteRuntimeCacheEntry(runtimeCache, request);
+    } else if (isRuntimeMetadataRequest(request)) {
+      // A previous eviction or interrupted write can leave just the derived metadata key.
+      const encoded = getPathname(request).slice(RUNTIME_METADATA_CACHE_KEY_PREFIX.length);
+      let url;
+      try { url = decodeURIComponent(encoded); } catch { continue; }
+      if (isSyncHost(url)) await runtimeCache.delete(request);
+    }
+  }
+
   const oldRuntimeKeys = keys.filter((key) =>
     key.startsWith(`${CACHE_PREFIX}-runtime-`) && key !== RUNTIME_CACHE
   );
@@ -8359,6 +8407,7 @@ async function migrateOldRuntimeCaches(keys) {
       const requests = await oldCache.keys();
 
       for (const request of requests) {
+        if (requiresFreshNetwork(request) || isRuntimeMetadataRequest(request)) continue;
         const response = await oldCache.match(request);
         if (response) {
           await runtimeCache.put(request, response);
@@ -8411,13 +8460,14 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   if (!isHttpRequest(request)) return;
 
-  // Cross-origin scripts without SRI must never be served from the runtime cache.
-  if (request.destination === 'script' && !isSameOrigin(request) && !request.integrity) return;
-
   // Safari/Chrome workaround dla certain only-if-cached requests.
   if (request.cache === 'only-if-cached' && request.mode !== 'same-origin') return;
-
-  if (shouldBypassCache(request)) return;
+  if (shouldBypassCache(request)) {
+    if (requiresFreshNetwork(request)) event.respondWith(fetch(request, { cache: 'no-store' }));
+    return;
+  }
+  // Cross-origin scripts without SRI must never be served from the runtime cache.
+  if (request.destination === 'script' && !isSameOrigin(request) && !request.integrity) return;
   if (isRuntimeMetadataRequest(request)) return;
 
   if (isNavigationRequest(request)) {

@@ -70,6 +70,10 @@
     };
   }
   function awaitingComparison() {
+    // In the Gabinet the Analysis card "Zmiana od poprzedniej wizyty" owns the
+    // comparison and the former card stays hidden. The summary never yields
+    // its slot to that card, so there is nothing to reserve (P-GABINET-PODSUMOWANIE).
+    if (d.getElementById('vhomeVisitComparison')) return false;
     var id, choice;
     try {
       id = w.sessionStorage.getItem('vildaCurrentPatientId') || w._vildaCurrentPatientId || null;
