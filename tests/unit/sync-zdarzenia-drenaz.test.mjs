@@ -17,9 +17,9 @@
 //     z resultSummary; DZ4 nieudany zapis do kwarantanny (SYNC_DB_QUOTA) → kursor przed wierszem, następny drenaż
 //     ponawia; DZ5 SYNC_DB_SCHEMA → do końca przebiegu bez zapisów do bazy; DZ6 błąd zastosowania → kursor stoi, licznik,
 //     jeden ślad; DZ7 ponowienie po aktualizacji (raz na dokument, rosnąco po seq, + sufiks), nadal nieczytelne →
-//     nowa wersja we wpisie, inny slot → jedna próba i usunięcie, własny eid → usunięcie; DZ8 requiresBase → kursor
-//     oldestSeq − 1, drenaż dalej, wymuszone pełne pobranie raz; DZ9 cursorAhead → headSeq, wymuszone pobranie raz;
-//     DZ10 dziura → wymuszone pobranie przy pierwszym wykryciu, ślad sync.gap, przeskok przy trzecim jak dotąd;
+//     nowa wersja we wpisie, inny slot → jedna próba i usunięcie, własny eid → usunięcie; DZ8 i DZ9 requiresBase
+//     lub cursorAhead nie przesuwają kursora; pełne pobranie ponownie sprawdza uwierzytelnioną kopię.
+//     DZ10 dziura → ślad sync.gap przy kolejnych próbach, kursor przed luką do potwierdzenia ciągłości;
 //     DZ11 jeden drenaż po trwającym (czekajNaDrenaz sięga headSeq z chwili wywołania; kolejne prośby dołączają);
 //     DZ12 wyłączony na urządzeniu: przy „events” i fladze '0' wszystko jak dotąd (bez bazy kolejki, nowych kluczy,
 //     wymuszenia, drenażu po trwającym, pierścienia; do E2-PR6 — bez flagi); DZ12b od E2-PR6: bez klucza flagi drenaż
