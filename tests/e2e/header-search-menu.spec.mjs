@@ -127,8 +127,12 @@ test('desktop and ultrawide: the lupa and bell follow the right card; save and c
   const neutralBell = await expectBell(page);
   await page.evaluate(() => {
     window.VildaSyncIntegration.setSyncEnabled(true);
-    document.dispatchEvent(new CustomEvent('vilda:sync-status-changed', { detail: { state: 'error' } }));
+    document.dispatchEvent(new CustomEvent('vilda:sync-status-changed', { detail: { state: 'error', operation: 'pull' } }));
   });
+  await expect(page.locator('#vildaSyncBtn')).toBeVisible();
+  await page.evaluate(() => document.dispatchEvent(new CustomEvent('vilda:sync-status-changed', { detail: { state: 'ok', resolvedPullError: true } })));
+  await expect(page.locator('#vildaSyncBtn')).toBeHidden();
+  await page.evaluate(() => document.dispatchEvent(new CustomEvent('vilda:sync-status-changed', { detail: { state: 'error', operation: 'push' } })));
   await expect(page.locator('#vildaSyncBtn')).toBeVisible();
   await expect(status).toHaveAttribute('data-save-state', 'saved');
   await expect(status).toHaveText('Zapisano na urządzeniu');
@@ -136,6 +140,8 @@ test('desktop and ultrawide: the lupa and bell follow the right card; save and c
   expect(await expectBell(page)).toEqual(neutralBell);
   await page.evaluate(() => document.dispatchEvent(new CustomEvent('vilda:sync-status-changed', { detail: { state: 'ok' } })));
   await expect(page.locator('#vildaSyncBtn'), 'a bare startup success cannot clear a failed upload').toBeVisible();
+  await page.evaluate(() => document.dispatchEvent(new CustomEvent('vilda:sync-status-changed', { detail: { state: 'ok', resolvedPullError: true } })));
+  await expect(page.locator('#vildaSyncBtn'), 'a recovered read also preserves the upload warning').toBeVisible();
   await page.evaluate(() => window.VildaSyncIntegration.setSyncEnabled(false));
   await expect(page.locator('#vildaSyncBtn')).toBeHidden();
   expect(await geometry()).toEqual(before);
