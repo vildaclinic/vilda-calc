@@ -5,6 +5,14 @@ import { runInNewContext } from 'node:vm';
 
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 
+// Keep source hashes for the smoke diagnostic and the three scripts run by npm run test:pro.
+export const NON_PRECACHE_DIAGNOSTICS = [
+  'vilda_smoke_tests.js',
+  'vilda_pro_access_regression_test.js',
+  'vilda_pro_access_l2_regression_test.js',
+  'vilda_pro_access_l3_regression_test.js',
+];
+
 // A URL in the rollback document hash table is not an installation key.
 // Read the same assembled array as the real worker; never dispatch its events.
 export function precacheUrls(tree) {

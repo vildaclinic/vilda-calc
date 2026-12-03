@@ -1,8 +1,8 @@
+import { fictionalEpicrisis } from '../support/fictional-epicrisis.mjs';
 import { describe, expect, it } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 import { funkcjaZ } from '../support/silnik-bmi.mjs';
 import fs from 'node:fs';
-import { createRequire } from 'node:module';
 
 // Fikcyjne pomiary. Badanie BA pozostaje przypisane do wieku jego oznaczenia,
 // a kolejne wizyty nie odnawiają okresu użycia w normie tempa.
@@ -98,7 +98,7 @@ describe('karta podstawowa używa tego samego badania co norma tempa', () => {
 });
 
 describe('gotowa epikryza zachowuje powód pominięcia BA obok normy tempa', () => {
-  const generator = createRequire(import.meta.url)('../../vilda_epicrisis.js');
+  const generator = fictionalEpicrisis();
   it.each([
     [131, 'stale'], [null, 'unknown-time'], [145, 'future-time'],
   ])('powód %s/%s pozostaje jawny przy tempie poniżej normy i w normie', (at, powod) => {

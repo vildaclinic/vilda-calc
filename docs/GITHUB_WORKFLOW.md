@@ -42,10 +42,10 @@ flowchart LR
 
 1. Opisz problem lub zakres.
 2. Zmiana powstaje na osobnej gałęzi `agent/...`.
-3. Otwierany jest draft PR do `audyt`.
+3. Agent otwiera draft PR do `audyt` z oznaczeniem `NIE SCALAĆ` w tytule. Dopóki właściciel widzi ten napis, czeka ze scaleniem.
 4. GitHub uruchamia testy; czerwony wynik wymaga diagnozy.
 5. Przy zmianie klinicznej właściciel sprawdza źródło i przypadki regresyjne.
-6. Po akceptacji PR przechodzi przez `Squash and merge`.
+6. Gdy końcowy commit przeszedł kontrole i wszystkie warunki scalenia są spełnione, agent usuwa `NIE SCALAĆ` z tytułu i informuje właściciela. Właściciel decyduje o `Squash and merge`. Jeśli przed scaleniem potrzebne są kolejne poprawki, agent przywraca oznaczenie przed wypchnięciem zmian.
 7. Sprawdź wynik GitHub Pages. W obecnej konfiguracji commit na `audyt` może uruchomić deployment, dlatego scalenie należy traktować jako potencjalną publikację. Docelowo produkcja powinna wymagać osobnego, ręcznego zatwierdzenia.
 
 ## Nowa strona główna
@@ -139,8 +139,7 @@ i pozwala zweryfikować pin opublikowanej historii precache
 
 CI, Wygląd i CodeQL obsługują PR-y do obu gałęzi. Kontrola PR-a używa `HEAD^1`, czyli
 dokładnej gałęzi docelowej w commicie scalenia przygotowanym przez GitHub. Ręczne
-uruchomienie **Kontroli jakości** lub **Wyglądu** przyjmuje `baza_pr`; domyślna
-wartość to `audyt`. Sam plik workflow nie ustanawia ochrony gałęzi — jej stan
+uruchomienie **Kontroli jakości** przyjmuje `baza_pr` z domyślną wartością `audyt`. Sam plik workflow nie ustanawia ochrony gałęzi — jej stan
 w ustawieniach GitHuba trzeba sprawdzić osobno.
 
 Podgląd ma inny **origin**, a nie tylko inny katalog `vildaclinic.github.io`.
@@ -161,14 +160,23 @@ samo utworzenie gałęzi ani zielone CI nie aktualizuje adresu podglądu.
 
 Zielone CI nie zatwierdza medycznie wzoru. Potwierdza jedynie to, co test został zaprojektowany sprawdzić.
 
+## Akceptacja zmian wyglądu
+
+Kontrola **Wygląd** uruchamia kod PR-a z dostępem do repozytorium tylko do odczytu. Jeśli zmiana obrazu jest zamierzona, obejrzyj artefakt `zrzuty-wygladu-roznice` w podsumowaniu zakończonego przebiegu. Zestaw wzorców z Linuksa do pobrania ma nazwę `wzorce-<run>-<próba>-<SHA>`. Różnica obrazu pozostawia czerwone porównanie do czasu zatwierdzenia wzorców.
+
+1. W PR-ze z gałęzi tego repozytorium skopiuj pełny SHA ostatniego commita z zakładki **Commits**. W **Actions → Odśwież wzorce wyglądu → Run workflow** wybierz gałąź **audyt**, podaj numer PR-a i sprawdzony SHA.
+2. Workflow zapisze zmienione obrazy w gałęzi tego PR-a po sprawdzeniu pochodzenia przebiegu i aktualnego SHA. Gdy w międzyczasie przybędzie commit, obejrzyj jego porównanie i podaj jego SHA. Przy zmianie samego workflow porównującego obrazy można pobrać wzorce i dodać je do własnego PR-a ręcznie.
+3. Po commicie bota sprawdź zakładkę **Checks**. Jeśli kontrole się nie pojawiły, zamknij i ponownie otwórz PR w GitHubie albo wypchnij własny commit na jego gałąź. GitHub wtedy sprawdzi aktualną wersję PR-a.
+
+W PR-ze z forka autor pobiera ten sam artefakt i zapisuje obrazy w `tests/visual/wzorce/` na swojej gałęzi. Artefakty są dostępne przez 14 dni.
+
 ## Zakres i czas CI
 
 Przed scaleniem Chromium uruchamia podstawowe scenariusze
 aplikacji, obliczeń klinicznych, zapisu, kopii, synchronizacji i PWA oraz wszystkie
 pliki `tests/e2e/*.spec.mjs` dodane lub zmienione w PR-ze. Stała lista jest w
 `tests/support/odlamki-e2e.mjs`. Selekcja porównuje testowane drzewo z pierwszym
-rodzicem commita scalenia (`HEAD^1`). Przy ręcznym uruchomieniu na gałęzi PR-a,
-w tym po odświeżeniu zrzutów przez „Wygląd”, wybór `baza_pr` wskazuje aktualną gałąź docelową.
+rodzicem commita scalenia (`HEAD^1`). Przy ręcznym uruchomieniu CI na gałęzi PR-a wybór `baza_pr` wskazuje aktualną gałąź docelową.
 Lista podstawowa obejmuje również Szybką ścieżkę, korektę historycznej wizyty i kosz wizyt.
 CI dobiera 3, 6 albo 12 runnerów Chromium do oszacowanego czasu wybranych testów.
 Przy tym obliczeniu uwzględnia czas pojedynczego długiego pliku i cztery równoległe procesy na runnerze.
@@ -271,7 +279,7 @@ node tests/scripts/podbij-wersje.mjs --sprawdz --bez-sieci --baza="$BAZA"
 Krok działa w dwóch sytuacjach:
 
 - **Pull request.** `BAZA=HEAD^1`. `actions/checkout` pobiera commit scalenia PR-a z gałęzią docelową i rodzicami (`fetch-depth: 2`), więc `HEAD^1` jest dokładnie tą bazą, do której PR wejdzie: `audyt` lub integracją nowego interfejsu. Zestaw reguł wymaga aktualnej gałęzi przed scaleniem („Require branches to be up to date”, `strict_required_status_checks_policy`). Krok liczy więc względem aktualnej bazy, także po „Update branch”.
-- **`workflow_dispatch` na gałęzi innej niż `audyt`.** `BAZA=origin/<baza_pr>`, domyślnie `origin/audyt`, checkout z pełną historią (`fetch-depth: 0`). Tak „Wygląd” uruchamia CI dla commita bota z odświeżonymi wzorcami i przekazuje bazę PR-a. Commit z `GITHUB_TOKEN` nie wywołuje zdarzenia `pull_request`, a status z tego przebiegu też liczy się jako wymagany. Gałąź musi zawierać najnowszą wybraną bazę, inaczej krok jest czerwony. Dozwolone bazy: `audyt` oraz `agent/nowa-strona-glowna`; porównanie gałęzi z nią samą jest odrzucane.
+- **`workflow_dispatch` na gałęzi innej niż `audyt`.** `BAZA=origin/<baza_pr>`, domyślnie `origin/audyt`, checkout z pełną historią (`fetch-depth: 0`). Osoba uruchamiająca CI wybiera aktualną bazę PR-a. Gałąź musi zawierać najnowszą wybraną bazę, inaczej krok jest czerwony. Dozwolone bazy: `audyt` oraz `agent/nowa-strona-glowna`; porównanie gałęzi z nią samą jest odrzucane.
 
 Na push do `audyt` i gałęzi integracyjnej krok jest pomijany; PR-y kontrolują wersje przed scaleniem.
 

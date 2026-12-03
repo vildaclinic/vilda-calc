@@ -1,4 +1,7 @@
+import { prepareFictionalPlan } from '../support/fictional-pro-fixture.mjs';
 import { expect, test } from '../support/test-czas.mjs';
+
+test.beforeEach(prepareFictionalPlan);
 
 // P-DOCPRO-PETLA (2026-10-06). F5 na DocPro z kartą GH/IGF-1 na zakładce „Monitorowanie” zawieszał stronę.
 //
@@ -39,7 +42,7 @@ async function zaloguj(page) {
     const planTestowy = () => {
       const access = window.VildaProAccess;
       if (!access) return;
-      access.__setTokenModeForTest(false);
+      window.useFictionalPlan(access);
       access.setPlan('pro', '2099-12-31T23:59:59.000Z');
     };
     document.addEventListener('DOMContentLoaded', planTestowy, { once: true });

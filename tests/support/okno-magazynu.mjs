@@ -289,6 +289,12 @@ function bezListyBaz(idb) {
 }
 
 // ── Okno ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
+// Dostarcza wiersz z dziennika na autoryzowanym slocie odbiorcy tak jak /changes.
+export async function zastosujWierszDziennika(okno, wiersz) {
+  const { slotId } = await okno.win.VildaVault.getSyncMaterial();
+  return okno.ev.applyEncryptedEvent(wiersz.env, { slotId, epoch: 0, eid: wiersz.eid });
+}
+
 export async function oknoMagazynu(opcje = {}) {
   const idb = opcje.idb || utworzIndexedDB();
   vi.stubGlobal('IDBKeyRange', AtrapaIDBKeyRange);

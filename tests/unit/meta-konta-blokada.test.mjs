@@ -582,3 +582,62 @@ describe('strażnik źródła', () => {
     expect(src).toContain("const BMK_KLUCZ = 'kosz-zapisow';");
   });
 });
+
+describe('autoryzacja w sejfie dla usuwania passkey i przygotowania delty', () => {
+  const keys = [
+    {credentialId:'fictional-local', encryptedMasterByPasskey:{iv:'fictional',data:'fictional'}},
+    {credentialId:'fictional-synced'},
+    {credentialId:'fictional-roaming', roaming:true},
+  ];
+
+  async function setup() {
+    const d = await urzadzenie(false);
+    const original = { ...await d.baza.getUserMeta(d.uid), passkeys:keys, passkeyTombstones:[] };
+    await d.baza.putUserMeta(d.uid, original);
+    const events = [];
+    d.A.onPasskeyChanged(event => events.push(event));
+    return { ...d, original, events };
+  }
+
+  it.each(['locked','other user'])('odmawia operacji na wszystkich rodzajach klucza (%s)', async (mode) => {
+    const d = await setup();
+    d.A.lock();
+    if (mode === 'other user') await d.A.createUser(d.haslo, {label:'Fikcyjne konto B',iterations:1000});
+    for (const {credentialId} of keys) {
+      await expect(d.A.removePasskey(d.uid, credentialId)).rejects.toMatchObject({code:'SESSION_CHANGED'});
+    }
+    expect(await d.baza.getUserMeta(d.uid)).toEqual(d.original);
+    expect(d.events).toEqual([]);
+  });
+
+  it('nie zapisuje nagrobka po zablokowaniu w oczekiwaniu na zapis metadanych', async () => {
+    const d = await setup(), gate = d.pA('putUserMeta');
+    const removal = d.A.removePasskey(d.uid, keys[0].credentialId);
+    await gate.osiagnieta;
+    d.A.lock();
+    gate.zwolnij();
+    await expect(removal).rejects.toMatchObject({code:'SESSION_CHANGED'});
+    expect(await d.baza.getUserMeta(d.uid)).toEqual(d.original);
+    expect(d.events).toEqual([]);
+  });
+
+  it('właściciel offline usuwa klucz lokalny i synchronizowany wpis, zachowując pozostałe klucze', async () => {
+    const d = await setup();
+    for (const {credentialId} of keys.slice(0, 2)) await d.A.removePasskey(d.uid, credentialId);
+    const meta = await d.baza.getUserMeta(d.uid);
+    expect(meta.passkeys).toEqual([keys[2]]);
+    expect(meta.passkeyTombstones.map(row => row.credentialId)).toEqual(keys.slice(0,2).map(row => row.credentialId));
+    expect(d.events).toEqual(keys.slice(0,2).map(({credentialId}) => ({action:'remove', credentialId})));
+  });
+
+  it('publiczny builder odrzuca szyfrowanie po ponownym odblokowaniu tego samego konta', async () => {
+    const d = await urzadzenie(false), gate = d.pA('listPatientsForUser');
+    const delta = d.A.buildPatientDelta('fictional-id');
+    await gate.osiagnieta;
+    d.A.lock();
+    await d.A.unlockUser(d.uid, d.haslo);
+    gate.zwolnij();
+    await expect(delta).rejects.toMatchObject({code:'SESSION_CHANGED'});
+    await expect(d.A.buildPatientDelta('fictional-id')).resolves.toBeNull();
+  });
+});

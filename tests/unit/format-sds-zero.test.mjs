@@ -1,3 +1,4 @@
+import { fictionalEpicrisis } from '../support/fictional-epicrisis.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -113,7 +114,7 @@ describe('Pozostałe miejsca rodziny wzrostowej — domknięcie przemiatu', () =
 
   it('epikryza: różnica hSDS − mpSDS bliska zeru bez znaku (przez realny generate())', () => {
     const requireCjs = createRequire(import.meta.url);
-    const epikryza = requireCjs(path.join(korzen, 'vilda_epicrisis.js'));
+    const epikryza = fictionalEpicrisis();
     const bazowe = { sex: 'M', ageYears: 10, ageMonths: 0, motherHeight: 160, fatherHeight: 175, mph: 174 };
     const zeroWe = epikryza.generate({ ...bazowe, hSdsMpSds: -0.004 }, { diagnosis: 'iss' }).text;
     expect(zeroWe, 'zdanie o potencjale w ogóle powstało').toContain('hSDS − mpSDS');

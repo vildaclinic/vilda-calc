@@ -18,6 +18,10 @@ const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const WORKER_FIXTURE = `const SW_VERSION = '1.1.536';
 const CACHE_PREFIX = 'pwa-kalorii';
 const CORE_SHELL_URLS = ['/index.html'];
+const endpointHostname = "sync.vildasync.com";
+function protectDocumentResponse(response, path) {
+  throw new Error('Production frame policy');
+}
 self.addEventListener('activate', event => event.waitUntil(caches.keys().then(keys => Promise.all(keys
   .filter((key) => key.startsWith(CACHE_PREFIX) && !ACTIVE_CACHE_NAMES.has(key))
   .map(key => caches.delete(key))))));`;
@@ -29,7 +33,7 @@ async function repository() {
   await mkdir(source);
   const fixture = {
     'index.html': '<!doctype html><html><head><script>window.original = true;</script></head><body>Native form</body></html>',
-    'app.html': '<!doctype html><html><head></head><body><iframe src="index.html"></iframe></body></html>',
+    'app.html': '<!doctype html><html data-vilda-frame="none"><head><script data-vilda-frame-access>throw new Error("Production frame policy");</script></head><body><iframe src="index.html"></iframe></body></html>',
     'docpro.html': '<!doctype html><html><head></head><body>DocPro</body></html>',
     'subskrypcja.html': '<!doctype html><html><head><title>Paid subscription</title></head><body><header>Native header</header><main class="main-content"><button id="subTrialBtn">Trial</button><button id="subBuyBtn">Checkout</button></main><footer>Native footer</footer><script defer src="inline_subskrypcja_00.js?v=2"></script><script defer src="inline_subskrypcja_01.js?v=1"></script></body></html>',
     'vilda_home_workspace.js': 'window.VildaHomeWorkspace = {};',
@@ -119,7 +123,11 @@ describe('separate homepage preview export', () => {
       expect(html.match(/<script[^>]+>/)[0]).toContain(`data-preview-document="${name}"`);
       expect(html).toContain("frame-src 'self' blob:");
       expect(html).toContain("form-action 'self'");
+      expect(html).not.toContain('data-vilda-frame');
     }
+    const worker = await readFile(path.join(fixture.output, 'service-worker-kalorii.js'), 'utf8');
+    expect(worker).not.toContain('Production frame policy');
+    expect(worker).toContain(PREVIEW_WORKER_NETWORK_GUARD);
     expect(await readFile(path.join(fixture.output, '_headers'), 'utf8')).toContain("connect-src 'self'");
   });
 
@@ -171,8 +179,8 @@ describe('separate homepage preview export', () => {
       await writeFile(path.join(tool, name), await readFile(new URL('../../tools/home-preview/' + name, import.meta.url)));
     }
     const original = await readFile(new URL('../../tools/home-preview/export.mjs', import.meta.url), 'utf8');
-    await writeFile(path.join(tool, 'export.mjs'), original.replace("const BLOCKED_ORIGIN = 'https://vilda-preview-disabled.invalid';",
-      "const BLOCKED_ORIGIN = 'https://revised-preview-disabled.invalid';"));
+    await writeFile(path.join(tool, 'export.mjs'), original.replace("const BLOCKED_HOST = 'vilda-preview-disabled.invalid';",
+      "const BLOCKED_HOST = 'revised-preview-disabled.invalid';"));
     const script = 'import { exportPreview } from ' + JSON.stringify(pathToFileURL(path.join(tool, 'export.mjs')).href)
       + '; console.log(JSON.stringify(await exportPreview(' + JSON.stringify({ source: fixture.source, output: fixture.output }) + ')));';
     const revised = JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', script], { encoding: 'utf8' }));
@@ -385,7 +393,7 @@ function bootPreview({ storage, vault, locks, pathname = '/index.html', hash = '
     ...(gabinet ? { VildaHomeGabinet: { refreshStart() {} } } : {}),
     VildaDataImportExport: { isMainSessionRestorePending: () => false, isMainSessionAutosavePaused: () => false },
     VildaPersistence: { isAutosaveSuppressed: () => false }, VildaDobAge: { restorePending: () => false },
-    VildaProAccess: { __setTokenModeForTest() {}, setPlan() {}, hasAccess: () => true },
+    VildaProAccess: { setPlan() {}, hasAccess: () => false },
     applyLoadedData(payload) { calls.applied.push(payload); }, collectUserData() { calls.collected++; return clinicalData; },
   };
   window.top = hostedFrame ? {} : window;
@@ -904,11 +912,11 @@ describe('fictional access follows actual native auth completion in each frame',
     const frame = embeddedPreview();
     const access = frame.window.VildaProAccess;
     frame.fire('DOMContentLoaded');
-    expect(access.__isTokenModeOn()).toBe(true);
+    expect(await access.ensureEntitled()).toBe(false);
     expect(access.hasAccess()).toBe(false);
     frame.unlock();
     await Promise.resolve(); await Promise.resolve();
-    expect(access.__isTokenModeOn()).toBe(false);
+    expect(await access.ensureEntitled()).toBe(true);
     expect(access.hasAccess()).toBe(true);
     const subscriptions = frame.unlockListeners.length;
     access.invalidateCache();
@@ -919,36 +927,35 @@ describe('fictional access follows actual native auth completion in each frame',
     expect(frame.unlockListeners).toHaveLength(subscriptions);
   });
 
-  test('an already restored owned frame activates immediately when parsing completes', () => {
+  test('an already restored owned frame activates immediately when parsing completes', async () => {
     const frame = embeddedPreview({ alreadyUnlocked: true });
     frame.fire('DOMContentLoaded');
-    expect(frame.window.VildaProAccess.__isTokenModeOn()).toBe(false);
+    expect(await frame.window.VildaProAccess.ensureEntitled()).toBe(true);
     expect(frame.window.VildaProAccess.hasAccess()).toBe(true);
   });
 
-  test('lazy auth loader binds and activates access even when auth settles before the access module loads', () => {
+  test('lazy auth loader binds and activates access even when auth settles before the access module loads', async () => {
     const frame = embeddedPreview({ alreadyUnlocked: true, lazy: true });
     frame.fire('DOMContentLoaded');
     frame.attachVault();
     frame.fire('vilda:auth-boot-settled');
     frame.loadAccess();
-    // The native module's first access-state event can now reconcile the
-    // already owned account before the lazy loader emits auth-loaded.
-    expect(frame.window.VildaProAccess.__isTokenModeOn()).toBe(false);
-    expect(frame.window.VildaProAccess.hasAccess()).toBe(true);
+    // Loading the native verifier alone cannot grant access. The export binds on auth-loaded.
+    expect(await frame.window.VildaProAccess.ensureEntitled()).toBe(false);
+    expect(frame.window.VildaProAccess.hasAccess()).toBe(false);
     frame.fire('vilda:auth-loaded');
-    expect(frame.window.VildaProAccess.__isTokenModeOn()).toBe(false);
+    expect(await frame.window.VildaProAccess.ensureEntitled()).toBe(true);
     expect(frame.window.VildaProAccess.hasAccess()).toBe(true);
   });
 
-  test('foreign and locked accounts never receive the fictional plan from auth events', () => {
+  test('foreign and locked accounts never receive the fictional plan from auth events', async () => {
     const foreign = embeddedPreview({ foreign: true });
     foreign.fire('DOMContentLoaded'); foreign.unlock(); foreign.fire('vilda:auth-boot-settled');
-    expect(foreign.window.VildaProAccess.__isTokenModeOn()).toBe(true);
+    expect(await foreign.window.VildaProAccess.ensureEntitled()).toBe(false);
     expect(foreign.window.VildaProAccess.getSnapshot()).toBeNull();
     const locked = embeddedPreview();
     locked.fire('DOMContentLoaded'); locked.fire('vilda:auth-boot-settled');
-    expect(locked.window.VildaProAccess.__isTokenModeOn()).toBe(true);
+    expect(await locked.window.VildaProAccess.ensureEntitled()).toBe(false);
     expect(locked.window.VildaProAccess.getSnapshot()).toBeNull();
   });
 
@@ -968,6 +975,7 @@ describe('fictional access follows actual native auth completion in each frame',
     frame.lock(); access.invalidateCache(); frame.fire('vilda:pro-gate-active');
     await Promise.resolve();
     expect(access.hasAccess()).toBe(false);
+    expect(await access.ensureEntitled()).toBe(false);
     expect(access.getSnapshot()).toBeNull();
   });
 });

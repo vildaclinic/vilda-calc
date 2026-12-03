@@ -42,6 +42,7 @@ function zaladujIntegracje() {
 
   const vault = {
     isUnlocked: () => stan.odblokowany,
+    getCurrentUser: () => stan.odblokowany ? {userId:'konto-testowe'} : null,
     isCloudOnlyMode: () => false,
     onUnlock: rejestrator('unlock'),
     onLock: rejestrator('lock'),
@@ -271,8 +272,9 @@ describe('delta biblioteki szablonów — wysyłka', () => {
   const cialo = (call) => JSON.parse(String(call[1] && call[1].tresc !== undefined ? call[1].tresc : call[1]));
 
   it('zapis szablonu leci deltą od razu, nie czeka na pełną wysyłkę', async () => {
-    const { handlery, sendBeacon, buildLibraryNoteDelta, syncPush } = zaladujIntegracje();
+    const { stan, handlery, sendBeacon, buildLibraryNoteDelta, syncPush } = zaladujIntegracje();
 
+    stan.odblokowany = true;
     handlery.note({ action: 'save', id: 'n1' });
     await vi.advanceTimersByTimeAsync(50);
 
@@ -287,8 +289,9 @@ describe('delta biblioteki szablonów — wysyłka', () => {
   });
 
   it('skasowanie leci deltą nagrobka, ze znacznikiem z sejfu', async () => {
-    const { handlery, sendBeacon, buildLibraryNoteTombstoneDelta, buildLibraryNoteDelta } = zaladujIntegracje();
+    const { stan, handlery, sendBeacon, buildLibraryNoteTombstoneDelta, buildLibraryNoteDelta } = zaladujIntegracje();
 
+    stan.odblokowany = true;
     handlery.note({ action: 'delete', id: 'n2', deletedAtISO: '2030-01-01T00:00:00.000Z' });
     await vi.advanceTimersByTimeAsync(50);
 

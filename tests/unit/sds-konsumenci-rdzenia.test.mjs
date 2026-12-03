@@ -1,3 +1,4 @@
+import { fictionalEpicrisis } from '../support/fictional-epicrisis.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -133,7 +134,7 @@ describe('Jeden zapis SDS wzrostu: „hSDS −1,23"', () => {
 
   it('epikryza: „(N. centyl, hSDS −2,10)" i „(mpSDS +0,31)"; SDS urodzeniowe bez zmian', () => {
     const requireCjs = createRequire(import.meta.url);
-    const epicrisis = requireCjs(path.join(korzen, 'vilda_epicrisis.js'));
+    const epicrisis = fictionalEpicrisis();
     const t = epicrisis.generate({ sex: 'M', ageYears: 7, ageMonths: 0, height: 108, heightPercentile: 1.8, heightSds: -2.1,
       motherHeight: 160, fatherHeight: 175, mph: 174, mphPercentile: 62, mphSds: 0.31 }, {}).text;
     expect(t).toContain('wzrost 108 cm (2. centyl, hSDS −2,10)');

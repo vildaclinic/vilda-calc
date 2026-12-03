@@ -1,3 +1,5 @@
+import { fictionalSnapshotCommit, fictionalSnapshotHead, fictionalSnapshotResponse } from './fictional-snapshot.mjs';
+import { registerFictionalPlan } from './fictional-pro-fixture.mjs';
 import { devices, expect, test } from '@playwright/test';
 import { readyForPatient } from './centile-live-fixture.mjs';
 
@@ -18,15 +20,32 @@ export function fictionalCareCloud({ preserveSyncPreference = false } = {}) {
   cloud.resumeUploads = () => { const done = release; gate = null; release = null; if (done) done(); };
   const upload = body => { cloud.blob = body; cloud.etag = 'care-E' + ++cloud.revision; };
   cloud.attach = async context => {
+    await registerFictionalPlan(context);
     await context.route(`${WORKER}/**`, async route => {
       const request = route.request(), method = request.method();
       if (method === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
-      const url = new URL(request.url()), endpoint = url.pathname.replace(/^\/v1\/slots\/[^/]+\/?/, '');
+      const url = new URL(request.url()), endpoint = url.pathname.replace(/^\/v[14]\/slots\/[^/]+\/?/, '');
       const headers = request.headers();
       const item = { method, endpoint, kind: request.resourceType(), body: request.postData() };
       cloud.requests.push(item);
       const json = (status, body) => route.fulfill({ status,
         headers: { ...CORS, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      if (endpoint === 'snapshot' || endpoint === 'snapshot-commit') {
+        const slot = url.pathname.split('/')[3], bearer = headers.authorization;
+        if (!bearer || (cloud.head && (slot !== cloud.head.slotId || bearer !== cloud.bearer))) return json(401,{});
+        const current = () => cloud.head || fictionalSnapshotHead(slot,cloud.blob,{etag:cloud.etag});
+        if (endpoint === 'snapshot') return json(200,await fictionalSnapshotResponse(url,current()).json());
+        cloud.pendingUploads++;
+        try {
+          if (gate) await gate;
+          const body = request.postDataBuffer(), next = fictionalSnapshotCommit(url,body,current());
+          if (!next) return json(412,{});
+          const initial = !cloud.blob;
+          cloud.head = next; cloud.bearer = bearer;
+          cloud.blob = body; cloud.revision = next.revision; cloud.etag = next.etag;
+          return json(initial ? 201 : 200,{etag:cloud.etag});
+        } finally { cloud.pendingUploads--; }
+      }
       if (endpoint === 'register' && method === 'POST') {
         if (cloud.blob) return json(409, {});
         upload(request.postDataBuffer()); return json(201, { etag: cloud.etag });
@@ -70,7 +89,7 @@ export function fictionalCareCloud({ preserveSyncPreference = false } = {}) {
       sessionStorage.setItem('vilda-new-device-restore-shown-v1', '1');
       sessionStorage.setItem('vilda-probe-done-v1', '1');
       const pro = () => { if (window.VildaProAccess) {
-        window.VildaProAccess.__setTokenModeForTest(false);
+        window.useFictionalPlan(window.VildaProAccess);
         window.VildaProAccess.setPlan('pro', '2099-12-31T23:59:59.000Z');
       } };
       document.addEventListener('DOMContentLoaded', pro, { once: true });

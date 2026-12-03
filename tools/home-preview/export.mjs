@@ -8,7 +8,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const TOOL_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_SOURCE = path.resolve(TOOL_DIRECTORY, '../..');
 const EXPORT_MARKER = '.vilda-home-preview-export.json';
-const BLOCKED_ORIGIN = 'https://vilda-preview-disabled.invalid';
+const BLOCKED_HOST = 'vilda-preview-disabled.invalid';
 const PRODUCTION_HOSTS = ['vilda-sync.maciej-4b9.workers.dev', 'sync.vildasync.com'];
 export const PREVIEW_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self'; frame-src 'self' blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'";
 export const PREVIEW_WORKER_NETWORK_GUARD = `/* Preview-only: a service worker has its own network context. */
@@ -56,15 +56,17 @@ export function isolateDocument(source, buildId, relative) {
     + '<script src="vilda_home_preview.js?v=' + buildId + '" data-preview-document="'
     + encodeURIComponent(path.basename(relative)) + '"></script>\n';
   return source.replace(/<head\b[^>]*>/i, match => match + injection)
+    // The exported shell and its panels may be hosted inside the external Sites viewer.
+    .replace(/<script data-vilda-frame-access>[\s\S]*?<\/script>/g, '')
+    .replace(/ data-vilda-frame="(?:self|none)"/g, '')
     // Remote fonts are presentation-only. System fallbacks keep this preview
     // independent of third-party requests; clinical scripts remain untouched.
     .replace(/<link\b[^>]*\bhref=["']https:\/\/fonts\.(?:googleapis|gstatic)\.com[^>]*>/gi, '');
 }
 
 export function isolateText(source) {
-  return PRODUCTION_HOSTS.reduce((text, host) => text
-    .replaceAll('https://' + host, BLOCKED_ORIGIN)
-    .replaceAll('wss://' + host, BLOCKED_ORIGIN.replace(/^https:/, 'wss:')), source);
+  // Protocol-relative URLs and hostname comparisons also occur in the native worker.
+  return PRODUCTION_HOSTS.reduce((text, host) => text.replaceAll(host, BLOCKED_HOST), source);
 }
 
 export function demoAccessDocument(source) {
@@ -101,6 +103,8 @@ export function isolateWorker(source, buildId) {
     ['const CORE_SHELL_URLS = [', 'const CORE_SHELL_URLS = [\n'
       + "  '/vilda_home_preview.js?v=" + buildId + "',\n"
       + "  '/vilda_home_preview.css?v=" + buildId + "',"],
+    [/function protectDocumentResponse\(response, path\) \{[\s\S]*?\n\}/g,
+      'function protectDocumentResponse(response) { return response; }'],
     ['.filter((key) => key.startsWith(CACHE_PREFIX) && !ACTIVE_CACHE_NAMES.has(key))',
       '.filter(isObsoleteHomePreviewCache)'],
   ];

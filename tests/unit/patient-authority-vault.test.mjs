@@ -1,3 +1,4 @@
+import { fictionalCloudLicense } from '../support/fictional-cloud-license.mjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
@@ -70,6 +71,7 @@ function browser() {
   const platform = recoveryPlatform();
   let timer = 0;
   const win = {
+    VildaProAccess: fictionalCloudLicense,
     ...events(), crypto: platform.crypto, TextEncoder, TextDecoder, btoa, atob, AbortController,
     localStorage: storage(), sessionStorage: storage(),
     setTimeout: vi.fn((callback, delay) => { timers.set(++timer, { callback, delay }); return timer; }),

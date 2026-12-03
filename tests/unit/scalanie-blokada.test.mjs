@@ -483,9 +483,14 @@ describe('strażniki źródła', () => {
 
   it('delty na żywo idą tą samą drogą (applyEncryptedDelta → Le)', () => {
     expect(src).toContain('applyEncryptedDelta:ps,');
-    const ps = src.slice(src.indexOf('async function ps(t){'));
+    const ps = src.slice(src.indexOf('async function ps('), src.indexOf('const Qe0='));
     // P-CHMURA-OPIS: zmiana sesji (po odszyfrowaniu albo w scalaniu) — błąd SESSION_CHANGED oznaczony jak zajęta
     // blokada (Bses_delta: vildaMergeBusy), żeby pętla delt w vilda_sync.js nie przesunęła kursora.
-    expect(ps.slice(0, 500)).toContain('if(Bses_zmieniona(Bses_d))throw Bses_delta(Bses_blad());if(!e||typeof e!="object")return null;try{return await Le(e)}catch(Bses_x){PatientClinicalRethrow(Bses_x);throw Bses_delta(Bses_x)}}');
+    const sessionGuard = 'if(Bses_zmieniona(Bses_d))throw Bses_delta(Bses_blad());';
+    const eventGuard = 'LegacyEventIdentity(e,expected);if(identity==="invalid")return null;';
+    const merge = 'try{return await Le(e)}catch(Bses_x){PatientClinicalRethrow(Bses_x);throw Bses_delta(Bses_x)}';
+    expect(ps).toContain(sessionGuard);
+    expect(ps.indexOf(eventGuard)).toBeGreaterThan(ps.indexOf(sessionGuard));
+    expect(ps.indexOf(merge)).toBeGreaterThan(ps.indexOf(eventGuard));
   });
 });

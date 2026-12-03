@@ -104,7 +104,7 @@
 // częściowa”, jak dotąd). Zielone z natury (strażniki regresji): pozostałe 71, w tym PM2 i PM8 bez nagrobka i z nagrobkiem
 // nowszym.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { METODY_DANYCH, oknoMagazynu, przechwycZadaniaWTle } from '../support/okno-magazynu.mjs';
+import { zastosujWierszDziennika, METODY_DANYCH, oknoMagazynu, przechwycZadaniaWTle } from '../support/okno-magazynu.mjs';
 import { naglowek } from './sesja-zapisu-uprzaz.mjs';
 import { D, encje, sortuj } from '../support/encje-ladunku.mjs';
 
@@ -230,7 +230,7 @@ async function przebieg(p, nagrobek = null) {
   const od = konto === 'A' ? s0 : 0;
   const wiersze = o.kolejka(konto).filter((w) => w.seqLocal > od);
   const statusy = [];
-  for (const w of wiersze) statusy.push((await B.ev.applyEncryptedEvent(w.env)).status);
+  for (const w of wiersze) statusy.push((await zastosujWierszDziennika(B, w)).status);
   await B.cisza();
   await Bl.v.mergeSyncPayload(await o.v.exportSyncPayload());
   await Bl.cisza();
@@ -291,7 +291,7 @@ async function sprawdz(p, nagrobek = null) {
     const hak = r.o.kolejka('A').filter((w) => w.seqLocal > s1);
     expect(hak.map((w) => [w.kind, w.entityKey, w.state]), `${p.nr}: wiersze A z haka H1 — jedna pełna karta`).toEqual([['pfull', P, 'pending']]);
     const st = [];
-    for (const w of hak) st.push((await r.B.ev.applyEncryptedEvent(w.env)).status);
+    for (const w of hak) st.push((await zastosujWierszDziennika(r.B, w)).status);
     await r.B.cisza();
     expect(st, `${p.nr}: pfull na B`).toEqual(['applied']);
     const dPo = D(kanon(await r.o.v.exportSyncPayload()), kanon(await r.B.v.exportSyncPayload()));

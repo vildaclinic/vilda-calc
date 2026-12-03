@@ -1,6 +1,9 @@
+import { prepareFictionalPlan } from '../support/fictional-pro-fixture.mjs';
 import { expect, test } from '@playwright/test';
 import { createFictionalAccount, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
+
+test.beforeEach(prepareFictionalPlan);
 
 test('Notatnik odróżnia pierwszy odczyt od rzeczywistej blokady sejfu', async ({page, context, baseURL}) => {
   test.setTimeout(120_000);
@@ -109,7 +112,7 @@ test('Niepotwierdzony plan Notatnika czeka na decyzję i pozwala wrócić po bł
   await expect(contents).toContainText('Notatki to funkcja Vilda PRO');
   await notebook.evaluate(() => {
     const access = window.VildaProAccess;
-    access.__setTokenModeForTest(false);
+    window.useFictionalPlan(access);
     access.setPlan('pro', '2099-12-31T23:59:59.000Z');
   });
   expect(await notebook.evaluate(() => window.VildaProAccess.hasAccess())).toBe(true);

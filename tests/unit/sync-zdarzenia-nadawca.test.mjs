@@ -194,7 +194,7 @@ describe('P-SYNC-NADAWCA — pętla wysyłki flushOutbox (E2-PR4d)', () => {
     const head = s.atrapa.slot(A.slotId).dz.head;
     expect(A.slady).toEqual([['sync.push.ok', { rows: przed.length, bytes: expect.any(Number), seq: head }]]);
     expect(A.slady[0][1].bytes).toBeGreaterThan(0);
-    expect(JSON.parse(A.win.localStorage.getItem(K_WLASNE + A.slotId)).slice(-przed.length), 'pierścień własnych').toEqual(przed.map((r) => r.eid));
+    expect(JSON.parse(A.win.localStorage.getItem(K_WLASNE + A.slotId + ':' + encodeURIComponent(A.konto.userId))).slice(-przed.length).map(x=>x.eid), 'pierścień własnych').toEqual(przed.map((r) => r.eid));
     expect(A.bicie()).toEqual({ d: expect.any(String), t: Date.now() });
     expect(A.zablokowaneSender().slice(blokadyOd).map((x) => [x.tryb, x.ifAvailable, x.steal, x.wynik]), 'jedna partia niepełna — jedna blokada').toEqual([['exclusive', true, false, 'przyznana']]);
     // pusta kolejka — bez żądania
@@ -483,7 +483,7 @@ describe('P-SYNC-NADAWCA — chowanie strony: flushKeepalive', () => {
     const z = zEvents(s, 'A').at(-1);
     expect([z.metoda, z.status, z.naglowki.autoryzacja, z.keepalive]).toEqual(['POST', 200, 'bearer', true]);
     expect(ciala.map((c) => c.keepalive)).toEqual([true]);
-    expect(JSON.parse(A.win.localStorage.getItem(K_WLASNE + A.slotId)).slice(-n), 'pierścień własnych').toEqual(ciala[0].eidy);
+    expect(JSON.parse(A.win.localStorage.getItem(K_WLASNE + A.slotId + ':' + encodeURIComponent(A.konto.userId))).slice(-n).map(x=>x.eid), 'pierścień własnych').toEqual(ciala[0].eidy);
     const zdarzenia = [
       ['visibilitychange hidden', () => A.zdarzenieDokumentu('visibilitychange', { visibilityState: 'hidden' })],
       ['pagehide', () => A.zdarzenieOkna('pagehide')],
@@ -610,7 +610,7 @@ describe('P-SYNC-NADAWCA — odpowiedź flushKeepalive', () => {
     expect((await A.wiersze()).map((r) => [r.state, r.attempts, r.lastError])).toEqual([['pending', 0, 'KEEPALIVE']]);
     // blokada sejfu, zanim dojdzie odpowiedź: bez outboxAccept i bez pierścienia własnych
     const [r] = await A.wiersze();
-    const pierscien = A.win.localStorage.getItem(K_WLASNE + A.slotId);
+    const pierscien = A.win.localStorage.getItem(K_WLASNE + A.slotId + ':' + encodeURIComponent(A.konto.userId));
     const brama = s.atrapa.wstrzymaj({ trasa: 'events' }, { faza: 'po' });
     krok(1000);
     expect(await A.sync.flushKeepalive()).toMatchObject({ ok: true, sposob: 'fetch' });
@@ -619,7 +619,7 @@ describe('P-SYNC-NADAWCA — odpowiedź flushKeepalive', () => {
     brama.zwolnij();
     brama.rozbroj();
     await cisza(s.wszystkie());
-    expect(A.win.localStorage.getItem(K_WLASNE + A.slotId), 'pierścień bez zmian').toBe(pierscien);
+    expect(A.win.localStorage.getItem(K_WLASNE + A.slotId + ':' + encodeURIComponent(A.konto.userId)), 'pierścień bez zmian').toBe(pierscien);
     await A.odblokuj();
     await A.L.emissionsSettled();
     expect((await A.wiersze()).find((x) => x.eid === r.eid), 'wiersz w locie, nie usunięty').toMatchObject({ state: 'inflight' });

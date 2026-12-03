@@ -9,9 +9,9 @@
  *   T03 — Klucz globalny 'vilda-pro-plan-v1' NIE jest tworzony
  *   T04 — Dwaj użytkownicy mają niezależne wpisy (core fix — root cause buga)
  *   T05 — setPlan() userB nie nadpisuje wpisu userA
- *   T06 — hasAccess() zwraca true tylko dla właściwego użytkownika sesji
- *   T07 — hasAccess() zwraca false gdy brak sesji
- *   T08 — hasAccess() zwraca false gdy plan wygasł
+ *   T06 — hasCurrentPlanHint() zwraca true tylko dla właściwego użytkownika sesji
+ *   T07 — hasCurrentPlanHint() zwraca false gdy brak sesji
+ *   T08 — hasCurrentPlanHint() zwraca false gdy plan wygasł
  *   T09 — getSnapshot() zwraca dane aktualnego użytkownika
  *   T10 — getSnapshot() zwraca null gdy brak sesji
  *   T11 — invalidateCache() usuwa tylko wpis aktualnego użytkownika
@@ -92,9 +92,6 @@ function loadModule(mockGlobal) {
   fn(mockGlobal);
   // Ten historyczny zestaw bada warstwę cache per-user, nie nowszy tryb
   // kryptograficznych tokenów uprawnień. Wymuszamy więc testowany tryb jawnie.
-  if (mockGlobal.VildaProAccess && typeof mockGlobal.VildaProAccess.__setTokenModeForTest === 'function') {
-    mockGlobal.VildaProAccess.__setTokenModeForTest(false);
-  }
   return mockGlobal.VildaProAccess;
 }
 
@@ -223,14 +220,14 @@ console.log('\n' + BOLD + 'T05 — setPlan() userB nie nadpisuje wpisu userA' + 
     assert('validUntil userA niezmieniony', a.validUntil === VALID_A);
   }
 
-  // Przywróć sesję userA — hasAccess() powinno dalej być true
+  // Przywróć sesję userA — hasCurrentPlanHint() powinno dalej być true
   setSession(g, USER_A);
-  assert('hasAccess() = true dla userA po aktywacji userB', api.hasAccess() === true);
+  assert('hasCurrentPlanHint() = true dla userA po aktywacji userB', api.hasCurrentPlanHint() === true);
 })();
 
-// ─── T06: hasAccess() zwraca true tylko dla właściwego użytkownika ───────────
+// ─── T06: hasCurrentPlanHint() zwraca true tylko dla właściwego użytkownika ───────────
 
-console.log('\n' + BOLD + 'T06 — hasAccess() respektuje aktualną sesję' + RESET);
+console.log('\n' + BOLD + 'T06 — hasCurrentPlanHint() respektuje aktualną sesję' + RESET);
 (function () {
   const g = makeGlobal();
 
@@ -243,15 +240,15 @@ console.log('\n' + BOLD + 'T06 — hasAccess() respektuje aktualną sesję' + RE
   api.setPlan('pro', FUTURE_DATE);
 
   setSession(g, USER_A);
-  assert('hasAccess() = true gdy sesja = userA', api.hasAccess() === true);
+  assert('hasCurrentPlanHint() = true gdy sesja = userA', api.hasCurrentPlanHint() === true);
 
   setSession(g, USER_B);
-  assert('hasAccess() = true gdy sesja = userB', api.hasAccess() === true);
+  assert('hasCurrentPlanHint() = true gdy sesja = userB', api.hasCurrentPlanHint() === true);
 })();
 
-// ─── T07: hasAccess() = false gdy brak sesji ────────────────────────────────
+// ─── T07: hasCurrentPlanHint() = false gdy brak sesji ────────────────────────────────
 
-console.log('\n' + BOLD + 'T07 — hasAccess() = false gdy brak sesji' + RESET);
+console.log('\n' + BOLD + 'T07 — hasCurrentPlanHint() = false gdy brak sesji' + RESET);
 (function () {
   const g = makeGlobal();
 
@@ -261,12 +258,12 @@ console.log('\n' + BOLD + 'T07 — hasAccess() = false gdy brak sesji' + RESET);
 
   // Wyczyść sesję
   setSession(g, null);
-  assert('hasAccess() = false gdy brak sesji w sessionStorage', api.hasAccess() === false);
+  assert('hasCurrentPlanHint() = false gdy brak sesji w sessionStorage', api.hasCurrentPlanHint() === false);
 })();
 
-// ─── T08: hasAccess() = false gdy plan wygasł ───────────────────────────────
+// ─── T08: hasCurrentPlanHint() = false gdy plan wygasł ───────────────────────────────
 
-console.log('\n' + BOLD + 'T08 — hasAccess() = false gdy plan wygasł' + RESET);
+console.log('\n' + BOLD + 'T08 — hasCurrentPlanHint() = false gdy plan wygasł' + RESET);
 (function () {
   const g = makeGlobal();
 
@@ -274,7 +271,7 @@ console.log('\n' + BOLD + 'T08 — hasAccess() = false gdy plan wygasł' + RESET
   const api = loadModule(g);
   api.setPlan('pro', PAST_DATE);
 
-  assert('hasAccess() = false gdy validUntil w przeszłości', api.hasAccess() === false);
+  assert('hasCurrentPlanHint() = false gdy validUntil w przeszłości', api.hasCurrentPlanHint() === false);
 })();
 
 // ─── T09: getSnapshot() zwraca dane aktualnego użytkownika ──────────────────
@@ -334,9 +331,9 @@ console.log('\n' + BOLD + 'T11 — invalidateCache() celuje w aktualnego użytko
   assert('Wpis userB usunięty',             g.localStorage.getItem(KEY_PREFIX + USER_B) === null);
   assert('Wpis userA nadal istnieje',       g.localStorage.getItem(KEY_PREFIX + USER_A) !== null);
 
-  // Weryfikacja przez hasAccess()
+  // Weryfikacja przez hasCurrentPlanHint()
   setSession(g, USER_A);
-  assert('hasAccess() = true dla userA po invalidateCache userB', api.hasAccess() === true);
+  assert('hasCurrentPlanHint() = true dla userA po invalidateCache userB', api.hasCurrentPlanHint() === true);
 })();
 
 // ─── T12: Migracja — stary klucz przenoszony na per-user ────────────────────
@@ -450,7 +447,7 @@ console.log('\n' + BOLD + 'T16 — setPlan() bez sesji (userId null) — brak za
     return k.startsWith(KEY_PREFIX) || k === LEGACY_KEY;
   });
   assert('Brak jakiegokolwiek wpisu PRO w localStorage gdy brak sesji', keys.length === 0);
-  assert('hasAccess() = false po setPlan() bez sesji', api.hasAccess() === false);
+  assert('hasCurrentPlanHint() = false po setPlan() bez sesji', api.hasCurrentPlanHint() === false);
 })();
 
 // ─── Podsumowanie ────────────────────────────────────────────────────────────

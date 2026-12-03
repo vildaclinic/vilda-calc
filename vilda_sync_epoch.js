@@ -39,7 +39,7 @@
     }).catch(err => { database = null; throw err; });
     return database;
   }
-  function registryKey(account) { return JSON.stringify([account.slotId, account.userId]); }
+  function registryKey(account) { return JSON.stringify(account.legacyFull ? [account.slotId,account.userId,'legacy-full'] : [account.slotId,account.userId]); }
   async function mayHaveDevice(ephemeralMode,userId) {
     if(ephemeralMode) {
       for(let index=0;index<root.sessionStorage.length;index++) {
@@ -100,7 +100,7 @@
       tx.onerror = tx.onabort = () => reject(tx.error || new Error('Zapis urządzenia przerwany.'));
     });
   }
-  function localAad(account,version) { return encoder.encode(JSON.stringify(['vilda-sync-device',4,account.slotId,account.userId,version])); }
+  function localAad(account,version) { return encoder.encode(JSON.stringify([account.legacyFull ? 'vilda-sync-legacy-full' : 'vilda-sync-device',4,account.slotId,account.userId,version])); }
   async function unpack(account,stored) {
     if (!stored) return {};
     ensure(Number.isSafeInteger(stored.version) && stored.version > 0);
@@ -126,6 +126,39 @@
       if (await compareAndSwap(account,version-1,{version,iv,data,pending:next.draft?.started ? next.draft.operationId : null},next.draft ? null : next.active?.lastOperation)) { account.assertCurrent(); return next; }
     }
     fail('SYNC_EPOCH_CONFLICT','To urządzenie zmieniło stan w innej karcie. Ponów operację.');
+  }
+  async function legacyCheckpoint(account,head,applied) {
+    const state=await mutate({...account,legacyFull:true},s=>{
+      const prior=s.legacyFull;
+      if (prior) ensure(head.revision>prior.revision || (head.revision===prior.revision &&
+        head.digest===prior.digest && head.etag===prior.etag && head.bound===prior.bound &&
+        head.coveredThrough===prior.coveredThrough), 'SYNC_EPOCH_ROLLBACK');
+      if (prior?.revision===head.revision && (!applied || prior.applied)) return null;
+      return {...s,legacyFull:{revision:head.revision,digest:head.digest,etag:head.etag,bound:head.bound,coveredThrough:head.coveredThrough,applied:applied===true}};
+    });
+    return state.legacyFull.applied;
+  }
+  // Older browsers may deny Web Locks while allowing IndexedDB. Only the
+  // connection that upgraded this empty database owns the lock. A later
+  // upgrade is blocked until that connection closes, also on tab termination.
+  async function withLegacyFullLock(job) {
+    const name='vilda-full-state-merge-lock';
+    function connect(version) {
+      return new Promise((resolve,reject)=>{
+        const request=version===undefined ? root.indexedDB.open(name) : root.indexedDB.open(name,version);
+        let upgraded=false;
+        request.onupgradeneeded=()=>{upgraded=true;};
+        request.onsuccess=()=>resolve({db:request.result,upgraded});
+        request.onerror=()=>reject(request.error);
+      });
+    }
+    for (;;) {
+      const current=await connect(), version=current.db.version+1; current.db.close();
+      let next;
+      try { next=await connect(version); }
+      catch (error) { if (error?.name==='VersionError') continue; throw error; }
+      try { if (next.upgraded) return await job(); } finally { next.db.close(); }
+    }
   }
   function headOf(slotId, epoch, head) {
     ensure(head && head.slotId===slotId && head.epoch===epoch && Number.isSafeInteger(head.sequence) && head.sequence>=1 && hexPattern.test(head.digest));
@@ -267,16 +300,18 @@
       tx.onerror=tx.onabort=()=>reject(tx.error || new Error('Zapis zaszyfrowanej wysyłki został przerwany.'));
     });
   }
-  function isProfileKey(key,userId) {
+  function isProfileKey(key,userId,legacy=false) {
     if(typeof key!=='string') return false;
-    try { const tuple=JSON.parse(key); return Array.isArray(tuple) && tuple.length===2 && tuple[1]===userId; }
+    try { const tuple=JSON.parse(key); return Array.isArray(tuple) && (legacy ? tuple.length===3 && tuple[2]==='legacy-full' : tuple.length===2) && tuple[1]===userId; }
     catch { return false; }
   }
   function forgetEphemeralUser(userId,requireEmpty=false) {
     for(let i=root.sessionStorage.length-1;i>=0;i--) {
       const key=root.sessionStorage.key(i);
-      if(typeof key==='string' && key.startsWith('vilda-device-v4:') && isProfileKey(key.slice('vilda-device-v4:'.length),userId)) {
-        ensure(!requireEmpty,'SYNC_EPOCH_REMOVE_AUTH');
+      if(typeof key!=='string' || !key.startsWith('vilda-device-v4:')) continue;
+      const id=key.slice('vilda-device-v4:'.length);
+      if(isProfileKey(id,userId) || isProfileKey(id,userId,true)) {
+        ensure(!requireEmpty || isProfileKey(id,userId,true),'SYNC_EPOCH_REMOVE_AUTH');
         root.sessionStorage.removeItem(key);
       }
     }
@@ -293,8 +328,8 @@
         for(const name of ['grants','submissions']) {
           const store=tx.objectStore(name), req=store.getAllKeys();
           req.onsuccess=()=>{
-            for(const id of req.result) if(isProfileKey(id,userId)) {
-              if(requireEmpty) { tx.abort(); return; }
+            for(const id of req.result) if(isProfileKey(id,userId) || isProfileKey(id,userId,true)) {
+              if(requireEmpty && !isProfileKey(id,userId,true)) { tx.abort(); return; }
               store.delete(id);
             }
           };
@@ -344,6 +379,6 @@
   async function contentKey(raw) {
     return root.crypto.subtle.importKey('raw',raw,{name:'AES-GCM'},false,['encrypt','decrypt']);
   }
-  root.VildaSyncEpoch=Object.freeze({read,prepare,begin,commit,install,checkpoint,decodeRecovery,recoveryAttempt,contentKey,
+  root.VildaSyncEpoch=Object.freeze({read,prepare,begin,commit,install,legacyCheckpoint,withLegacyFullLock,checkpoint,decodeRecovery,recoveryAttempt,contentKey,
     markErased,forgetUser,forgetEphemeralUser,mayHaveDevice,retryRotation,retirement,submission,validateHead:headOf,checkFloor,decodeKey:unbase64,encodeKey:base64,generateCapability:()=>hex(random(32)),digest});
 })(typeof window!=='undefined'?window:globalThis);

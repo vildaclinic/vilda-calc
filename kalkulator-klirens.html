@@ -3,7 +3,7 @@
 
 <!DOCTYPE html>
 <!-- Kalkulator klirensu kreatyniny/eGFR – zmodyfikowany, aby automatycznie aktywować zaawansowane pola KT/V -->
-<html lang="pl" data-clcr-workflow-ui="1">
+<html lang="pl" data-clcr-workflow-ui="1" data-vilda-frame="self">
 <head>
   <!-- ═══ Security headers ═══════════════════════════════════════════════
        Content-Security-Policy ogranicza skąd mogą być ładowane zasoby.
@@ -25,7 +25,6 @@
                 https://cdn.jsdelivr.net;
     worker-src  'self';
     manifest-src 'self';
-    frame-ancestors 'self';
     base-uri    'self';
     form-action 'self';
     object-src  'none';
@@ -37,6 +36,24 @@
       window.__VILDA_HOME_WORKSPACE_PREVIEW__ = true;
       window.__VILDA_HOME_GABINET_PREVIEW__ = true;
     }
+  </script>
+  <script data-vilda-frame-access>
+    (() => {
+      if (window === window.top) return;
+      const page = document.documentElement;
+      if (page.dataset.vildaFrame === 'self' && window.origin !== 'null') {
+        try {
+          let ancestor = window;
+          while (ancestor !== window.top) {
+            ancestor = ancestor.parent;
+            if (ancestor.origin !== window.origin) break;
+            if (ancestor === window.top) return;
+          }
+        } catch { /* An unreadable ancestor is outside this origin. */ }
+      }
+      page.setAttribute('inert', '');
+      page.style.setProperty('display', 'none', 'important');
+    })();
   </script>
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta http-equiv="Permissions-Policy"
@@ -64,7 +81,7 @@
   <link href="style.css?v=100" rel="stylesheet" />
     <link href="sidebar.css" rel="stylesheet" />
     <link href="vilda_chrome.css?v=68" rel="stylesheet">
-    <link href="vilda_auth_ui.css?v=96" rel="stylesheet" />
+    <link href="vilda_auth_ui.css?v=97" rel="stylesheet" />
 <link href="vilda_patient_sga_ui.css?v=1" rel="stylesheet">
     <link href="vilda_patients_list.css?v=16" rel="stylesheet">
 <link href="vilda_urodzeniowe_rozbieznosc.css?v=1" rel="stylesheet" />
@@ -74,7 +91,7 @@
 <script defer src="vilda_persistence_adapter.js?v=42"></script>
 <script src="vilda_reminders_privacy.js?v=1"></script>
 <script defer src="vilda_panel_pacjent.js?v=5"></script>
-<script defer src="vilda_session_bridge.js?v=283"></script>
+<script defer src="vilda_session_bridge.js?v=284"></script>
 <script defer src="vilda_init.js?v=6"></script>
 <script defer src="vilda_crypto.js?v=17"></script>
 <script defer src="vilda_retention.js?v=2"></script>
@@ -96,12 +113,12 @@
 <script defer src="vilda_vault_protocol.js?v=1"></script>
 <script defer src="vilda_patient_identity_protocol.js?v=1"></script>
 <script defer src="vilda_patient_identity_transport.js?v=1"></script>
-<script defer src="vilda_sync_epoch.js?v=1"></script>
-<script defer src="vilda_vault.js?v=305"></script>
+<script defer src="vilda_sync_epoch.js?v=2"></script>
+<script defer src="vilda_vault.js?v=306"></script>
 <script defer src="vilda_frame_sync.js?v=4"></script>
-<script defer src="vilda_epoch_sync.js?v=1"></script>
-<script defer src="vilda_sync.js?v=57"></script>
-<script defer src="vilda_sync_integration.js?v=60"></script>
+<script defer src="vilda_epoch_sync.js?v=2"></script>
+<script defer src="vilda_sync.js?v=58"></script>
+<script defer src="vilda_sync_integration.js?v=61"></script>
 <script defer src="vilda_realtime.js?v=12"></script>
 <script defer src="vilda_nowe_urzadzenie.js?v=2"></script>
 <script defer src="qrcode.min.js?v=1"></script>
@@ -215,7 +232,7 @@
      w vilda_deps.js (jspdf@2.5.1 + html2canvas@1.4.1, te same URL-e i SRI co dawniej). -->
     <!-- Biblioteka do generowania plików DOCX. Jeśli z jakiegoś powodu nie zostanie załadowana (np. brak internetu), skrypt wykorzysta prosty fallback HTML/RTF. -->
     <script defer src="https://cdn.jsdelivr.net/npm/docx@7.7.0/build/index.js" integrity="sha384-w/LllGhZ3w+q1yFNKaoeSozJlt4DKDgPzR/QqsYJ/de7QdUKPayy2iETdCFxEscy" crossorigin="anonymous"></script>
-<script defer src="vilda_chrome.js?v=373"></script>
+<script defer src="vilda_chrome.js?v=374"></script>
 <link href="clcr_ui_workflow.css?v=20" rel="stylesheet" />
 <link href="clcr_saved_results_view.css?v=1" rel="stylesheet" />
 <link href="clcr_result_details.css?v=2" rel="stylesheet" />

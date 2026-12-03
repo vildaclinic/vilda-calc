@@ -1,3 +1,4 @@
+import { fictionalCloudLicense } from '../support/fictional-cloud-license.mjs';
 // P-PRZYWROC-Z-KARTY (PRZ0, decyzja właściciela D5 = a, 2026-10-21): „Przywróć” zapisu, który jest jednocześnie w karcie
 // i w koszu — sesja (zmiana konta albo ponowne zalogowanie w trakcie) i tryb chmurowy.
 //
@@ -528,7 +529,9 @@ describe('P-PRZYWROC-Z-KARTY, sesja — S4: „już w karcie” (zdjęcie wpisu 
 let nrCh = 0;
 async function chmurowe(nazwa) {
   nrCh += 1;
-  const v = okno(null, makeStorage(), makeStorage()).VildaVault;
+  const win = okno(null, makeStorage(), makeStorage());
+  win.VildaProAccess = fictionalCloudLicense;
+  const v = win.VildaVault;
   const baza = v.createInMemoryAdapter();
   const licz = { wersje: 0, karty: 0 };
   const px = new Proxy(baza, { get(cel, k) {

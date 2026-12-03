@@ -30,6 +30,11 @@ function realm({ session = storage(), local = storage(), adapter, late = false, 
     addEventListener: windowEvents.addEventListener.bind(windowEvents), removeEventListener: windowEvents.removeEventListener.bind(windowEvents),
     dispatchEvent: windowEvents.dispatchEvent.bind(windowEvents) };
   win.window = win; win.self = win; win.top = win;
+  // This suite exercises encrypted handoffs across all storage modes using fictional accounts.
+  win.VildaProAccess = {
+    ensureEntitled: async billingSlot => /^[a-f0-9]{64}$/.test(billingSlot),
+    hasAccess: () => Boolean(win.VildaVault?.isUnlocked()),
+  };
   for (const file of ['vilda_persistence_adapter.js', 'vilda_crypto.js', 'vilda_vault.js']) loadBrowserScript(file, win);
   if (adapter) win.VildaVault.setStorageAdapter(adapter);
   if (!late) loadBrowserScript('vilda_search_navigation.js', win);

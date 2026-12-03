@@ -1,3 +1,4 @@
+import { fictionalSnapshotHead, fictionalSnapshotResponse, fictionalSnapshotCommit } from '../support/fictional-snapshot.mjs';
 import { expect, test } from '@playwright/test';
 
 // P-SYNC-STRAZNIK (decyzja właściciela 2026-10-05) — wysyłka nie nadpisuje chmury bez scalenia, na prawdziwej
@@ -64,7 +65,7 @@ async function kolejnaKarta(context, userId) {
 
 /* Atrapa serwera synchronizacji: slot istnieje (rejestracja → 409), blob z ETagiem, If-Match/If-None-Match. */
 function atrapaSerwera() {
-  const srv = { blob: null, etag: 'E1', licznik: 1, puty: [] };
+  const srv = { blob: null, head: null, puty: [] };
   const cors = {
     'access-control-allow-origin': '*',
     'access-control-allow-headers': '*',
@@ -75,22 +76,27 @@ function atrapaSerwera() {
     const req = route.request();
     const metoda = req.method();
     if (metoda === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
-    const sciezka = new URL(req.url()).pathname.replace(/^\/v1\/slots\/[^/]+\/?/, '');
+    const url = new URL(req.url());
+    const sciezka = url.pathname.replace(/^\/v1\/slots\/[^/]+\/?/, '');
     const nagl = req.headers();
     const json = (status, cialo) => route.fulfill({ status, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify(cialo) });
-    if (sciezka === 'register') return json(409, {});
-    if (sciezka === 'status') return json(200, { etag: srv.etag, size: srv.blob ? srv.blob.length : 0 });
-    if (sciezka === 'blob' && metoda === 'GET') {
-      if (nagl['if-none-match'] === `"${srv.etag}"`) return route.fulfill({ status: 304, headers: cors });
-      return route.fulfill({ status: 200, headers: { ...cors, etag: `"${srv.etag}"`, 'content-type': 'application/octet-stream' }, body: srv.blob });
+    const snapshot = url.pathname.match(/^\/v4\/slots\/([0-9a-f]{64})\/(snapshot(?:-commit)?)$/);
+    if (snapshot) {
+      // The first remote blob predates authenticated publications. Pin its real bytes.
+      if (!srv.head || !srv.head.digest && srv.blob) srv.head = fictionalSnapshotHead(snapshot[1], srv.blob, { registered: true });
+      if (snapshot[2] === 'snapshot') return json(200, await fictionalSnapshotResponse(req.url(), srv.head).json());
+      if (metoda !== 'POST') return json(405, {});
+      const bytes = req.postDataBuffer(), next = fictionalSnapshotCommit(req.url(), bytes, srv.head);
+      if (!next) return json(412, {});
+      srv.puty.push({ poprzedni: srv.head.etag, param: url.searchParams.get('previous') });
+      srv.blob = bytes; srv.head = next;
+      return json(200, { etag: next.etag });
     }
-    if (sciezka === 'blob' && metoda === 'PUT') {
-      const im = nagl['if-match'] || null;
-      if (im && im !== `"${srv.etag}"`) return json(412, {});
-      srv.blob = req.postDataBuffer();
-      srv.licznik += 1; srv.etag = `E${srv.licznik}`;
-      srv.puty.push({ ifMatch: im });
-      return json(200, { etag: srv.etag });
+    if (sciezka === 'register') return json(409, {});
+    if (sciezka === 'status') return json(200, { etag: srv.head?.etag ?? 'none', size: srv.blob ? srv.blob.length : 0 });
+    if (sciezka === 'blob' && metoda === 'GET') {
+      if (nagl['if-none-match'] === `"${srv.head?.etag ?? 'none'}"`) return route.fulfill({ status: 304, headers: cors });
+      return route.fulfill({ status: 200, headers: { ...cors, etag: `"${srv.head?.etag ?? 'none'}"`, 'content-type': 'application/octet-stream' }, body: srv.blob });
     }
     if (sciezka.startsWith('changes')) return json(200, { deltas: [], headSeq: 0 });
     if (sciezka === 'deltas') return json(200, { deltas: [] });
@@ -179,10 +185,13 @@ test('P-SYNC-STRAZNIK — wysyłka bez stanu slotu nie nadpisuje chmury, gdy sca
 
   await page.evaluate(async () => { window.__odpowiedz('scal'); await window.__zapisA; });
 
+  const etagScalenia = srv.head.etag;
   const druga = await b.evaluate(async () => (await window.VildaSync.syncPush()).action);
   expect(druga).toBe('uploaded');
   expect(srv.puty).toHaveLength(1);
-  expect(srv.puty[0].ifMatch, 'PUT z ETagiem scalonej treści').toBe('"E1"');
+  expect(srv.puty[0], 'opublikowano na podstawie ETagu scalonej treści').toEqual({
+    poprzedni: etagScalenia, param: etagScalenia,
+  });
   const wChmurze = await pacjenciWChmurze(b, Array.from(srv.blob));
   expect(wChmurze, 'pacjentka z innego urządzenia przetrwała').toContain('e2e-pacjentka-z-innego-urzadzenia');
   expect(wChmurze, 'karta z tego konta też').toContain(patientId);

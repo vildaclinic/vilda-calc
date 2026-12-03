@@ -68,7 +68,7 @@
 //   PG25 „Komputer w pracy” i „Zaloguj jednorazowo” przy otwartej bramce: koniec na trybie, bez bazy, kluczy i blokad.
 //   PG26 10 dni bez połączenia (bliźniak: 30 kart, 60 wersji; A: 10 notatek biblioteki bez wiersza): przy odblokowaniu
 //        10 własnych, po scaleniu pełnego ładunku 0, po przeładowaniu 0.
-//   PG27 nagrobek klucza dostępu usuniętego przy zablokowanym sejfie: przy odblokowaniu pktomb.
+//   PG27 zablokowany sejf odrzuca usunięcie klucza. Dopiero jawna zmiana właściciela emituje pktomb.
 //   PG28 przegląd rusza przed słuchaczami odblokowania: emissionsSettled() ze słuchacza onUnlock czeka na przegląd.
 //   PG29 pamięć braków: wpis łańcucha bez wiersza (limit blokady konta, blokada sejfu) przegląd dokłada bez względu na
 //        okno i na wiersz tej encji sprzed usunięcia karty (wersje z pliku importu z chwilami sprzed okna); następny
@@ -1205,7 +1205,7 @@ describe('PG26–PG28: 10 dni bez połączenia, klucz dostępu przy blokadzie, k
     expect(po(o2, s1), 'po przeładowaniu').toEqual([]);
   }, 120_000);
 
-  it('PG27: nagrobek klucza dostępu usuniętego przy zablokowanym sejfie — bez wiersza przy blokadzie, przy odblokowaniu pktomb', async () => {
+  it('PG27: zablokowany sejf zachowuje klucz; właściciel po odblokowaniu usuwa go z pojedynczym pktomb', async () => {
     const o = await okno();
     atrapaKluczy(o);
     await o.zaloguj('A');
@@ -1215,11 +1215,15 @@ describe('PG26–PG28: 10 dni bez połączenia, klucz dostępu przy blokadzie, k
     const s0 = ostatni(o);
     o.zablokuj();
     tik(MIN);
-    await o.v.removePasskey(o.uid, 'fikcyjny-klucz-1');
+    await expect(o.v.removePasskey(o.uid, 'fikcyjny-klucz-1')).rejects.toMatchObject({code:'SESSION_CHANGED'});
     await o.gotowe();
     expect(po(o, s0), 'przy zablokowanym sejfie').toEqual([]);
     tik(MIN);
     await o.zaloguj('A');
+    await o.gotowe();
+    expect(po(o, s0), 'odblokowanie zachowuje klucz').toEqual([]);
+    expect((await o.v.listPasskeys(o.uid)).map(row => row.credentialId)).toContain('fikcyjny-klucz-1');
+    await o.v.removePasskey(o.uid, 'fikcyjny-klucz-1');
     await o.gotowe();
     expect(po(o, s0)).toEqual(['pktomb|fikcyjny-klucz-1']);
   }, 60_000);

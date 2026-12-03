@@ -3378,13 +3378,13 @@ describe('strażniki źródła (P-SYNC-WLASCICIEL)', () => {
     const integ = readFileSync(path.join(repoRoot, 'vilda_sync_integration.js'), 'utf8');
     const funkcja = (nazwa) => integ.slice(integ.indexOf(`function ${nazwa}(t){`), integ.indexOf('}catch{}}', integ.indexOf(`function ${nazwa}(t){`)) + 9);
     for (const f of ['At', 'gt', 'Bt']) {
-      const wysylka = f === 'Bt' ? 'try{Bsb_wyslij(u,l)}catch{}' : 'Bsb_wyslij(u,l)';
+      const wysylka = f === 'Bt' ? 'try{Bsb_wyslij(u,l,current)}catch{}' : 'Bsb_wyslij(u,l,current)';
       expect(funkcja(f), f).toContain('l=typeof n.Blob=="function"?new n.Blob([a],{type:"text/plain"}):a;' + wysylka);
       expect(funkcja(f), f).not.toContain('n.navigator.sendBeacon(u,l)');
     }
-    expect(integ).toContain('function Bsb_wyslij(u,l){if(!PatientClinicalLegacyAllowed("direct-delta"))return!1;var ok=!1;try{ok=n.navigator.sendBeacon(u,l)===!0}catch{}if(ok||typeof n.fetch!="function")return ok;');
+    expect(integ).toContain('function Bsb_wyslij(u,l,current){if(current&&!current()||!PatientClinicalLegacyAllowed("direct-delta"))return!1;var ok=!1;try{ok=n.navigator.sendBeacon(u,l)===!0}catch{}if(ok||typeof n.fetch!="function")return ok;');
     for (const f of ['Ut', 'Qv0', 'Qv1']) {
-      expect(funkcja(f), f).toContain('try{if(PatientClinicalLegacyAllowed("direct-delta"))n.navigator.sendBeacon(u,l)}catch{}');
+      expect(funkcja(f), f).toContain('try{if(current()&&PatientClinicalLegacyAllowed("direct-delta"))n.navigator.sendBeacon(u,l)}catch{}');
     }
   });
 

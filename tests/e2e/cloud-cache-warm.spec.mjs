@@ -1,4 +1,7 @@
+import { prepareFictionalPlan } from '../support/fictional-pro-fixture.mjs';
 import { expect, test } from '@playwright/test';
+
+test.beforeEach(prepareFictionalPlan);
 
 // WYŁĄCZNIK AWARYJNY trwałego cache (vilda_cloud_cache_warm.js, tryb kill-switch).
 //
@@ -65,6 +68,7 @@ async function unlockCloudOnlyVault(page) {
   return page.evaluate(async () => {
     const V = window.VildaVault;
     const u = await V.createUser('Haslo-Testowe-123', { iterations: 1, label: 'E2E' });
+    window.useFictionalPlan().setPlan('pro', '2099-12-31T23:59:59.000Z');
     await V.setStorageMode(u.userId, 'cloud-only');
     await V.unlockUser(u.userId, 'Haslo-Testowe-123');
     return { userId: u.userId, cloudOnly: V.isCloudOnlyMode() };

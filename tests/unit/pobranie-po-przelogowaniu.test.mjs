@@ -79,6 +79,7 @@
 // Czerwone na audycie sprzed zmiany (sprawdzone na 2af9de53 i c209fa6b; C10 i I6 — na c209fa6b): C1, C2, C4–C10, I1–I6. Na
 // kodzie bez poprawki przeglądu 4 czerwone C10 (poza GET /blob 500 — sprawdzenie po odpowiedzi GET /blob jest od
 // przeglądu 1) i I6. Zielone wszędzie: C3a, C3b, C3c, K-C, K-I.
+import { fictionalSnapshotHead } from '../support/fictional-snapshot.mjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 import {
@@ -88,7 +89,7 @@ import {
 afterEach(() => sprzatnij());
 
 const POBRANO = 'vilda-sync-pulled-v1';
-const KLUCZ_SYNCHRONIZACJI = /^vilda-(sync-state-v1|sync-cursor-v1|cloud-etag-v1|sync-pulled-v1)(:|$)/;
+const KLUCZ_SYNCHRONIZACJI = /^vilda-(sync-state-v1|sync-cursor-v[12]|cloud-etag-v1|sync-pulled-v1)(:|$)/;
 
 /* Urządzenie z kontami A (zalogowane) i B; w chmurze slot A z kartą „Testowy Jan1”, lokalnie A tej karty nie ma —
    jak przy pierwszej synchronizacji po zalogowaniu na nowym urządzeniu (scalenie ma co dodać). */
@@ -97,7 +98,7 @@ async function przygotuj() {
   const chmura = atrapaChmury();
   const sync = zaladujSync(d, { fetch: chmura.fetch });
   const karta = await d.v.savePatient(naglowek(1), { dedup: false });
-  const { slotId: slotA, etag: etagA } = await chmura.wgrajKonto(d, { etag: 'A-1' });
+  const { slotId: slotA, etag: etagA } = await chmura.wgrajKonto(d, { etag: 'a'.repeat(32) });
   await d.baza.removePatientForUser(d.A.userId, karta.patientId);
   expect((await d.v.listPatients()).length, 'karta A tylko w chmurze').toBe(0);
   return { d, chmura, sync, pid: karta.patientId, slotA, etagA };
@@ -108,7 +109,7 @@ async function przygotuj() {
 function stanSlotu(d, sync, slot) {
   return {
     stan: sync._loadSyncState(slot),
-    kursor: d.win.localStorage.getItem(`vilda-sync-cursor-v1:${slot}`),
+    kursor: d.win.localStorage.getItem(`vilda-sync-cursor-v2:0:${slot}:${encodeURIComponent(d.A.userId)}`),
     etagChmurowy: d.win.localStorage.getItem(`vilda-cloud-etag-v1:${slot}`),
     pobrano: d.win.sessionStorage.getItem(POBRANO),
   };
@@ -256,12 +257,17 @@ describe('P-SESJA-ZAPISU: pełne pobranie z chmury kończy się w sesji, w któr
       const szyfr = new Uint8Array(await globalThis.crypto.subtle.encrypt({ name: 'AES-GCM', iv }, klucz, jawne));
       const body = new Uint8Array(12 + szyfr.length);
       body.set(iv, 0); body.set(szyfr, 12);
-      chmura.sloty.set(slot, { body, etag: 'S-1' });
+      chmura.sloty.set(slot, { body, etag: '5'.repeat(32) });
 
       const scalenia = [];
+      let appliedHead = null;
       const sejf = {
         isUnlocked: () => true,
         isCloudOnlyMode: () => false,
+        confirmLegacySnapshot: async (head,applied) => {
+          if (applied) appliedHead=head;
+          return !!appliedHead && appliedHead.revision===head.revision && appliedHead.digest===head.digest && appliedHead.etag===head.etag;
+        },
         getSyncMaterial: async () => ({ slotId: slot, authToken: 'TOK-FIKCYJNY', authTokenHash: 'HASH-FIKCYJNY', syncEncKey: klucz }),
         exportSyncPayload: async () => ({ patients: [{ patientId: 'FIKCYJNY-1' }] }),
         listPatients: async () => [{ patientId: 'FIKCYJNY-1' }],
@@ -269,7 +275,7 @@ describe('P-SESJA-ZAPISU: pełne pobranie z chmury kończy się w sesji, w któr
       };
       expect('getCurrentUser' in sejf).toBe(false);
       const win = {
-        localStorage: magazynPrzegladarki(), sessionStorage: magazynPrzegladarki(),
+        crypto:globalThis.crypto, localStorage: magazynPrzegladarki(), sessionStorage: magazynPrzegladarki(),
         document: { dispatchEvent() { return true; } }, VildaVault: sejf, VILDA_SYNC_WORKER_URL: ADRES_CHMURY,
       };
       win.window = win; win.self = win; win.top = win;
@@ -286,7 +292,9 @@ describe('P-SESJA-ZAPISU: pełne pobranie z chmury kończy się w sesji, w któr
       expect(scalenia.map((x) => x.patients.map((p) => p.patientId))).toEqual([['FIKCYJNY-1']]);
       expect(zadaniaDelt(chmura, slot), 'sejf bez applyEncryptedDelta — bez pobierania delt, jak dotąd').toEqual([]);
 
-      chmura.sloty.get(slot).etag = 'S-2';
+      const remote=chmura.sloty.get(slot);
+      remote.etag = '6'.repeat(32);
+      remote.head = fictionalSnapshotHead(slot,remote.body,{etag:remote.etag,revision:2});
       const r2 = await wynik(sync.syncFull());
       expect(r2.ok, r2.komunikat).toBe(true);
       expect(r2.w.pull.action).toBe('merged');
@@ -361,9 +369,12 @@ async function przygotujZNakladka({ kartaLokalnie = false, stan = null } = {}) {
   };
   const sync = zaladujSync(d, { fetch });
   const karta = await d.v.savePatient(naglowek(1), { dedup: false });
-  const { slotId: slotA, etag: etagA } = await chmura.wgrajKonto(d, { etag: 'A-1' });
+  const { slotId: slotA, etag: etagA } = await chmura.wgrajKonto(d, { etag: 'a'.repeat(32) });
   nakladka.slot = slotA;
   if (!kartaLokalnie) await d.baza.removePatientForUser(d.A.userId, karta.patientId);
+  if (stan?.localEtag===etagA) {
+    await d.v.confirmLegacySnapshot(fictionalSnapshotHead(slotA,chmura.sloty.get(slotA).body,{etag:etagA}),true);
+  }
   if (stan) sync._saveSyncState(slotA, { ...sync._loadSyncState(slotA), ...stan });
   return { d, chmura, sync, nakladka, pid: karta.patientId, slotA, etagA };
 }
@@ -385,8 +396,8 @@ async function pobranieKonczySieWSesjiA(k, { r, z, przed, nrOd }) {
   expect(chmura.log.filter((x) => x.slot === slotB), 'żądania do slotu B').toEqual([]);
 }
 
-const ZAREJESTROWANY_INNY_ETAG = { registered: true, localEtag: 'A-0', lastSyncAt: '2026-10-28T08:00:00.000Z' };
-const ZAREJESTROWANY_AKTUALNY = { registered: true, localEtag: 'A-1', lastSyncAt: '2026-10-28T08:00:00.000Z' };
+const ZAREJESTROWANY_INNY_ETAG = { registered: true, localEtag: '0'.repeat(32), lastSyncAt: '2026-10-28T08:00:00.000Z' };
+const ZAREJESTROWANY_AKTUALNY = { registered: true, localEtag: 'a'.repeat(32), lastSyncAt: '2026-10-28T08:00:00.000Z' };
 
 describe('P-SESJA-ZAPISU: pobranie sprawdza konto po każdym oczekiwaniu na serwer i na bazę', () => {
   it.each([
@@ -424,8 +435,8 @@ describe('P-SESJA-ZAPISU: pobranie sprawdza konto po każdym oczekiwaniu na serw
     await kolejnaTura();
 
     await pobranieKonczySieWSesjiA(k, { r, z, przed, nrOd });
-    expect(zadaniaOd(chmura, nrOd), 'tylko /status slotu A').toEqual([`GET ${slotA}/status`]);
-    expect(stanSlotu(d, sync, slotA).stan.localEtag, 'ETag slotu A nie wyzerowany').toBe('A-1');
+    expect(zadaniaOd(chmura,nrOd)).toEqual([`GET ${slotA}/snapshot`,`GET ${slotA}/status`]);
+    expect(stanSlotu(d, sync, slotA).stan.localEtag, 'ETag slotu A nie wyzerowany').toBe('a'.repeat(32));
   });
 
   it.each([304, 404])('C6: GET /blob konta A odpowiada %s po zalogowaniu B — SESSION_CHANGED, bez pobierania delt slotu A', async (status) => {
@@ -482,7 +493,7 @@ const BLEDY_POBRANIA = [
   ['slot zarejestrowany, /status 500', ZAREJESTROWANY_INNY_ETAG, '/status', 500, 'STATUS_FAILED'],
   ['slot zarejestrowany, /status 401', ZAREJESTROWANY_INNY_ETAG, '/status', 401, 'AUTH_FAILED'],
   ['slot zarejestrowany, /status bez sieci', ZAREJESTROWANY_INNY_ETAG, '/status', 'siec', null],
-  ['slot niezarejestrowany na urządzeniu, /status 500', null, '/status', 500, 'not-registered'],
+  ['slot niezarejestrowany na urządzeniu, /status 500', null, '/status', 500, 'SYNC_SNAPSHOT_UNVERIFIED'],
   ['GET /blob 500', ZAREJESTROWANY_INNY_ETAG, '/blob', 500, 'DOWNLOAD_FAILED'],
   ['GET /blob bez sieci', ZAREJESTROWANY_INNY_ETAG, '/blob', 'siec', null],
 ];
@@ -545,15 +556,12 @@ describe('P-SESJA-ZAPISU: kontrole pobrania w jednej sesji (C4–C8 bez zmiany k
     expect(await d.kartaTrwala('A', k.pid)).toMatchObject({ jest: true });
   });
 
-  it.each([[304, 'up-to-date'], [404, 'no-remote-blob']])('K-C6: GET /blob odpowiada %s w tej samej sesji — wynik „%s”, pobieranie delt slotu', async (status, akcja) => {
-    const k = await przygotujZNakladka({ stan: ZAREJESTROWANY_INNY_ETAG });
-    const { chmura, sync, nakladka, slotA } = k;
-    nakladka.blob = status;
-    const r = await wynik(sync.syncPull());
-    await poDrenazuSlotu(chmura, slotA);
-    expect(r.ok, r.komunikat).toBe(true);
-    expect(r.w.action).toBe(akcja);
-    expect(zadaniaDelt(chmura, slotA).length).toBe(1);
+  it.each([304,404])('K-C6: GET /blob odpowiada %s sprzecznie z potwierdzoną kopią — brak scalenia i drenażu', async status => {
+    const { chmura,sync,nakladka,slotA }=await przygotujZNakladka({stan:ZAREJESTROWANY_INNY_ETAG});
+    nakladka.blob=status;
+    const r=await wynik(sync.syncPull());
+    expect({ok:r.ok,kod:r.kod}).toEqual({ok:false,kod:'SYNC_SNAPSHOT_UNVERIFIED'});
+    expect(zadaniaDelt(chmura,slotA)).toEqual([]);
   });
 
   it('K-C7: treść bloba podawana po otwarciu bramy w tej samej sesji — „merged”, karta w A', async () => {
@@ -577,19 +585,13 @@ describe('P-SESJA-ZAPISU: kontrole pobrania w jednej sesji (C4–C8 bez zmiany k
     const { d, sync, slotA } = k;
     const { r, bledy } = await pobranieZBledem(k, sciezka, status, null);
     expect(d.sesja()).toBe('A');
-    if (oczek === 'not-registered') {
-      expect(r.ok, r.komunikat).toBe(true);
-      expect(r.w).toMatchObject({ action: 'not-registered', httpStatus: 500 });
-      expect(bledy).toEqual([]);
-      return;
-    }
     expect(r.ok).toBe(false);
     expect(r.kod, r.komunikat).not.toBe('SESSION_CHANGED');
     if (oczek) expect(r.kod).toBe(oczek);
     else expect(r.komunikat).toMatch(/brak sieci|Failed to fetch|sieci/i);
     expect(bledy.map((x) => x.sesja), 'nasłuch błędów w A').toEqual(['A']);
     expect(bledy[0].kod).toBe(r.kod);
-    expect(sync._loadSyncState(slotA).registered, '401 zeruje rejestrację slotu jak dotąd').toBe(status !== 401);
+    expect(sync._loadSyncState(slotA).registered, '401 zeruje rejestrację slotu jak dotąd').toBe(!!stan && status !== 401);
   });
 
   it('K-C8: atrapa sejfu bez zmiany konta — „merged” i pobieranie delt slotu po scaleniu', async () => {
@@ -603,21 +605,21 @@ describe('P-SESJA-ZAPISU: kontrole pobrania w jednej sesji (C4–C8 bez zmiany k
   });
 });
 
-/* Slot A aktualny (karta k1 lokalnie, ETag zgodny), a w dzienniku zmian slotu A delta karty k2 (seq 7), której A
+/* Slot A aktualny (karta k1 lokalnie, ETag zgodny), a w dzienniku zmian slotu A delta karty k2 (seq 1), której A
    lokalnie nie ma — pobranie kończy się „up-to-date” i rusza pobieranie delt slotu A. Wywołania applyEncryptedDelta
    zapisywane z sesją; zastosowane(n) — czeka na n-te wywołanie, na wyniki wszystkich i na koniec partii (kursor). */
 async function zDeltaSlotu() {
   const k = await przygotujZNakladka({ kartaLokalnie: true, stan: ZAREJESTROWANY_AKTUALNY });
   const { d, nakladka } = k;
   const k2 = await d.v.savePatient(naglowek(2), { dedup: false });
-  nakladka.zmiany = { seq: 7, payload: await d.v.buildPatientDelta(k2.patientId) };
+  nakladka.zmiany = { seq: 1, payload: await d.v.buildPatientDelta(k2.patientId) };
   await d.baza.removePatientForUser(d.A.userId, k2.patientId);
   expect((await d.baza.listPatientsForUser(d.A.userId)).map((x) => x.patientId), 'karta k2 tylko w delcie').not.toContain(k2.patientId);
   const delty = [];
   const czekajacy = [];
   const zastosuj = d.v.applyEncryptedDelta;
-  d.v.applyEncryptedDelta = function (x) {
-    const w = { sesja: d.sesja(), p: Promise.resolve(zastosuj.call(this, x)) };
+  d.v.applyEncryptedDelta = function (...args) {
+    const w = { sesja: d.sesja(), p: Promise.resolve(zastosuj.apply(this, args)) };
     delty.push(w);
     for (const c of czekajacy.splice(0)) if (delty.length >= c.n) c.r(); else czekajacy.push(c);
     return w.p;
@@ -629,7 +631,7 @@ async function zDeltaSlotu() {
   };
   return { ...k, k2: k2.patientId, delty, zastosowane };
 }
-const kursorSlotu = (d, slot) => d.win.localStorage.getItem(`vilda-sync-cursor-v1:${slot}`);
+const kursorSlotu = (d, slot) => d.win.localStorage.getItem(`vilda-sync-cursor-v2:0:${slot}:${encodeURIComponent(d.A.userId)}`);
 
 describe('P-SESJA-ZAPISU: pobieranie delt slotu przerwane zalogowaniem innego konta', () => {
   it('C9: zalogowanie B w czasie żądania /changes slotu A — delta nie stosowana, kursor slotu A bez zmian; po powrocie do A delta trafia do A', async () => {
@@ -644,7 +646,7 @@ describe('P-SESJA-ZAPISU: pobieranie delt slotu przerwane zalogowaniem innego ko
     const z = await d.przelacz('B');
     const przed = stanSlotu(d, sync, slotA);
     brama.zwolnij();
-    await nakladka.poZmianach(1);
+    await kolejnaTura();
     await kolejnaTura();
 
     expect(nakladka.zadaniaZmian, 'żądanie /changes slotu A wysłane w sesji A').toEqual([{ since: 0, sesja: 'A' }]);
@@ -658,12 +660,12 @@ describe('P-SESJA-ZAPISU: pobieranie delt slotu przerwane zalogowaniem innego ko
     await d.zaloguj('A');
     const r2 = await wynik(sync.syncPull());
     expect(r2.ok, r2.komunikat).toBe(true);
-    await nakladka.poZmianach(2);
+    await nakladka.poZmianach(1);
     await k.zastosowane(1);
     expect(nakladka.zadaniaZmian[1], 'po powrocie do A delty od tego samego kursora').toEqual({ since: 0, sesja: 'A' });
     expect(k.delty.map((x) => x.sesja), 'delta zastosowana w A').toEqual(['A']);
     expect((await d.baza.listPatientsForUser(d.A.userId)).map((x) => x.patientId), 'karta k2 w A').toContain(k2);
-    expect(kursorSlotu(d, slotA), 'kursor slotu A przesunięty po zastosowaniu').toBe('7');
+    expect(kursorSlotu(d, slotA), 'kursor slotu A przesunięty po zastosowaniu').toBe('1');
     expect(await d.kartaTrwala('B', k2)).toEqual({ jest: false, wersje: 0 });
   });
 
@@ -679,7 +681,7 @@ describe('P-SESJA-ZAPISU: pobieranie delt slotu przerwane zalogowaniem innego ko
     await k.zastosowane(1);
     expect(k.delty.map((x) => x.sesja)).toEqual(['A']);
     expect((await d.baza.listPatientsForUser(d.A.userId)).map((x) => x.patientId)).toContain(k2);
-    expect(kursorSlotu(d, slotA)).toBe('7');
+    expect(kursorSlotu(d, slotA)).toBe('1');
   });
 });
 
@@ -704,12 +706,13 @@ async function atrapaSejfuSynchronizacji({ zmienKontoWScalaniu }) {
   const szyfr = new Uint8Array(await globalThis.crypto.subtle.encrypt({ name: 'AES-GCM', iv }, klucz, jawne));
   const body = new Uint8Array(12 + szyfr.length);
   body.set(iv, 0); body.set(szyfr, 12);
-  chmura.sloty.set(slot, { body, etag: 'S-1' });
+  chmura.sloty.set(slot, { body, etag: '5'.repeat(32) });
   let konto = 'U-A';
   const scalenia = [];
   const sejf = {
     isUnlocked: () => true,
     isCloudOnlyMode: () => false,
+        confirmLegacySnapshot: async () => false,
     getCurrentUser: () => ({ userId: konto }),
     getSyncMaterial: async () => ({ slotId: slot, authToken: 'TOK-FIKCYJNY', authTokenHash: 'HASH-FIKCYJNY', syncEncKey: klucz }),
     exportSyncPayload: async () => ({ patients: [] }),
@@ -718,7 +721,7 @@ async function atrapaSejfuSynchronizacji({ zmienKontoWScalaniu }) {
     applyEncryptedDelta: async () => null,
   };
   const win = {
-    localStorage: magazynPrzegladarki(), sessionStorage: magazynPrzegladarki(),
+    crypto:globalThis.crypto, localStorage: magazynPrzegladarki(), sessionStorage: magazynPrzegladarki(),
     document: { dispatchEvent() { return true; } }, VildaVault: sejf, VILDA_SYNC_WORKER_URL: ADRES_CHMURY,
   };
   win.window = win; win.self = win; win.top = win;
@@ -827,7 +830,7 @@ async function integracjaZBledemStatusu() {
       };
       const s = zaladujSync(u, { fetch });
       await u.v.savePatient(naglowek(1), { dedup: false });
-      const { slotId } = await ch.wgrajKonto(u, { etag: 'A-1' });
+      const { slotId } = await ch.wgrajKonto(u, { etag: 'a'.repeat(32) });
       nak.slot = slotId;
       s._saveSyncState(slotId, { ...s._loadSyncState(slotId), ...ZAREJESTROWANY_INNY_ETAG });
       return { chmura: ch, sync: s, slotA: slotId, nakladka: nak };
@@ -842,7 +845,7 @@ describe('P-SESJA-ZAPISU: integracja — pobranie przerwane zmianą sesji nie zg
         const ch = atrapaChmury();
         const s = zaladujSync(u, { fetch: ch.fetch });
         const karta = await u.v.savePatient(naglowek(1), { dedup: false });
-        const { slotId } = await ch.wgrajKonto(u, { etag: 'A-1' });
+        const { slotId } = await ch.wgrajKonto(u, { etag: 'a'.repeat(32) });
         await u.baza.removePatientForUser(u.A.userId, karta.patientId);
         return { chmura: ch, sync: s, slotA: slotId };
       },

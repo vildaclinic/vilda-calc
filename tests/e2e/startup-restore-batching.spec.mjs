@@ -1,7 +1,10 @@
+import { prepareFictionalPlan } from '../support/fictional-pro-fixture.mjs';
 import { showResumedVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { expect, test } from '@playwright/test';
 import { createFictionalVault, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
+
+test.beforeEach(prepareFictionalPlan);
 
 // Wyłącznie fikcyjny sejf w efemerycznym profilu. Natywny zegar: sprawdzamy
 // prawdziwe granice odtwarzania, nie upływ arbitralnej liczby milisekund.
@@ -127,7 +130,7 @@ async function open(page, route, shell) {
       const response = await request.fetch();
       await request.fulfill({ response, body: `${await response.text()}\n;(${function () {
         const grant = () => {
-          window.VildaProAccess.__setTokenModeForTest(false);
+          window.useFictionalPlan(window.VildaProAccess);
           window.VildaProAccess.setPlan('pro', '2099-12-31T23:59:59.000Z');
         };
         document.addEventListener('vilda:session-changed', grant);
@@ -159,6 +162,10 @@ async function open(page, route, shell) {
   await owner.locator('#height').fill('159');
   await owner.locator('#weight').fill('47');
   await owner.locator('#weight').blur();
+  if (route === 'start') {
+    // Gabinet starts on Podsumowanie. Open the chart once while preparing the visit.
+    await owner.getByRole('tab', { name: 'Siatka centylowa', exact: true }).click();
+  }
   await expect.poll(() => owner.evaluate(() => window.VildaCentileLivePanel?.getState()), { timeout: 30_000 })
     .toMatchObject({ status: 'ready', patientId: id });
   await settled(owner);

@@ -1,3 +1,4 @@
+import { exposeFictionalPlan, registerFictionalPlan } from './fictional-pro-fixture.mjs';
 import { expect, test } from './test-czas.mjs';
 import { visibleChromeMenu } from './chrome-menu-fixture.mjs';
 import { fixturePreferences, loadPatient as loadPatientBase, readyForPatient, shellFrame } from './centile-live-fixture.mjs';
@@ -129,6 +130,7 @@ export async function openFictionalClearAccount(page, context, { path = '/index.
     network.push({ websocket: 'intercepted-and-closed' }); socket.close();
   });
   await page.setViewportSize({ width, height: 1000 });
+  await registerFictionalPlan(context);
   await page.addInitScript(installDebounceObserver);
   // The existing fictional-account preferences supply consent and DocPro access.
   // No restore/pause/dirty flags or patient/profile data are assigned by this test.
@@ -256,6 +258,7 @@ export async function readyClearPage(page) {
 }
 
 export async function prepareDocProUserFlow(owner) {
+  await owner.evaluate(exposeFictionalPlan);
   // Existing DocPro/shell fixtures wait for its own persistence boot, then grant
   // the fictional entitlement and acknowledge the actual professional overlay.
   await readyClearPage(owner);
@@ -263,7 +266,7 @@ export async function prepareDocProUserFlow(owner) {
     && window.VildaDocproStatePersistence?.isReady()
     && !window.VildaDocproStatePersistence.isRestoring());
   await owner.evaluate(() => {
-    window.VildaProAccess.__setTokenModeForTest(false);
+    window.useFictionalPlan(window.VildaProAccess);
     window.VildaProAccess.setPlan('pro', '2099-12-31T23:59:59.000Z');
   });
   const confirmation = owner.locator('#professionalConfirmBtn');

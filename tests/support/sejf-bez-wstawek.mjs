@@ -196,16 +196,17 @@ export function zRejestremLancucha(zrodlo = ZRODLO_SEJFU) {
   const iTrybu = zrodlo.indexOf(KOTWICA_TRYBU), iLancucha = zrodlo.indexOf(KOTWICA_LANCUCHA);
   if (!zmiana || iTrybu < zmiana.body.start || iTrybu > zmiana.body.end) throw new Error('kopia z rejestrem łańcucha: warunek trybu poza ciałem Bem_zmiana');
   if (iLancucha < emisja || iLancucha > z) throw new Error('kopia z rejestrem łańcucha: Bem_doLancucha poza częścią emisji');
-  const nEcha = ile(zrodlo, KOTWICA_ECHA);
+  const kotwicaEcha = zrodlo.includes('if (Bem_kolejka()) return Bev_zastosuj(env, expected);') ? 'if (Bem_kolejka()) return Bev_zastosuj(env, expected);' : KOTWICA_ECHA;
+  const nEcha = ile(zrodlo, kotwicaEcha);
   if (nEcha > 1) throw new Error(`kopia z rejestrem łańcucha: kotwica więcej niż raz: ${KOTWICA_ECHA}`);
   if (nEcha === 1) {
-    const iEcha = zrodlo.indexOf(KOTWICA_ECHA);
+    const iEcha = zrodlo.indexOf(kotwicaEcha);
     const f = deklaracja(drzewo(zrodlo), 'Bem_zastosujEcho');
     if (!f || iEcha < f.body.start || iEcha > f.body.end) throw new Error('kopia z rejestrem łańcucha: warunek kolejki poza ciałem Bem_zastosujEcho');
   }
   let wynik = zrodlo.replace(KOTWICA_TRYBU, 'if (!T()) return;')
     .replace(KOTWICA_LANCUCHA, `${KOTWICA_LANCUCHA} __testEmisji.lancuch(z); return;`);
-  if (nEcha === 1) wynik = wynik.replace(KOTWICA_ECHA, 'if (!T()) return Bev_zastosuj(env);');
+  if (nEcha === 1) wynik = wynik.replace(kotwicaEcha, kotwicaEcha.replace('Bem_kolejka()', '!T()'));
   drzewo(wynik);
   return wynik;
 }

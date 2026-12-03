@@ -13,7 +13,7 @@
 //
 // DZ1 zastosowanie przez applyEncryptedEvent (bez applyEncryptedDelta w drenażu stronami), kursor do headSeq,
 //     appliedUpTo, markSyncCaughtUp; DZ2 pierścień własnych zdarzeń (pushEvents dopisuje, drenaż pomija, 500 ostatnich);
-//     DZ3 nieczytelne → kwarantanna (wiersz /changes, appVersion z SW), kursor dalej, appliedUpTo przed wpisem, ślady
+//     DZ3 nieczytelne → kwarantanna (wiersz /changes, appVersion z SW), kursor i appliedUpTo przed wpisem, ślady
 //     z resultSummary; DZ4 nieudany zapis do kwarantanny (SYNC_DB_QUOTA) → kursor przed wierszem, następny drenaż
 //     ponawia; DZ5 SYNC_DB_SCHEMA → do końca przebiegu bez zapisów do bazy; DZ6 błąd zastosowania → kursor stoi, licznik,
 //     jeden ślad; DZ7 ponowienie po aktualizacji (raz na dokument, rosnąco po seq, + sufiks), nadal nieczytelne →
@@ -42,7 +42,8 @@ const T0 = Date.UTC(2026, 10, 12, 9, 0, 0);
 const FLAGA = 'vilda-event-log-v1';
 const K_WLASNE = 'vilda-sync-own-eids-v1:';
 const K_APPLIED = 'vilda-sync-applied-v1:';
-const K_KURSOR = 'vilda-sync-cursor-v1:';
+const K_KURSOR = 'vilda-sync-cursor-v2:0:';
+const scope = d => d.slotId + ':' + encodeURIComponent(d.konto.userId);
 const WERSJA = '1.1.900-a';
 
 afterEach(async () => {
@@ -79,9 +80,9 @@ async function urz(s, nazwa, o = {}) {
   });
   d.sw = sw;
   d.slady = slady;
-  d.applied = () => d.win.localStorage.getItem(K_APPLIED + d.slotId);
-  d.wlasne = () => JSON.parse(d.win.localStorage.getItem(K_WLASNE + d.slotId) || 'null');
-  d.ustawKursor = (n) => d.win.localStorage.setItem(K_KURSOR + d.slotId, String(n));
+  d.applied = () => d.win.localStorage.getItem(K_APPLIED + scope(d));
+  d.wlasne = () => JSON.parse(d.win.localStorage.getItem(K_WLASNE + scope(d)) || 'null');
+  d.ustawKursor = (n) => d.win.localStorage.setItem(K_KURSOR + scope(d), String(n));
   d.pobierz = async () => { const w = await d.sync.syncPull({ czekajNaDrenaz: true }); await cisza(s.wszystkie()); return w; };
   d.kw = async () => { const l = await d.vault._eventLog.quarantineList(); expect(l.ok, 'quarantineList').toBe(true); return l.wiersze; };
   s.lista.push(d);
@@ -186,7 +187,8 @@ describe('P-SYNC-DRENAZ-ZDARZEN — drenaż zdarzeń z dziennikiem (E2-PR4c)', (
     await A.zapiszKarte(3);
     const ev = await wyslij(A);
     const wl = A.wlasne();
-    expect(wl.slice(-ev.length), 'pierścień: przyjęte eid po kolei').toEqual(ev.map((e) => e.eid));
+    expect(wl.every(x=>/^[a-f0-9]{64}$/.test(x.digest))).toBe(true);
+    expect(wl.slice(-ev.length).map(x=>x.eid), 'pierścień: przyjęte eid po kolei').toEqual(ev.map((e) => e.eid));
     const dup = await A.sync.pushEvents([{ eid: ev[0].eid, iv: ev[0].env.iv, data: ev[0].env.data }]);
     expect(dup.accepted[0].dup).toBe(true);
     expect(A.wlasne(), 'dup nie dubluje wpisu').toEqual(wl);
@@ -203,10 +205,10 @@ describe('P-SYNC-DRENAZ-ZDARZEN — drenaż zdarzeń z dziennikiem (E2-PR4c)', (
       expect((await A.sync.pushEvents(p)).ok).toBe(true);
       partie.push(...p.map((e) => e.eid));
     }
-    expect(A.wlasne(), 'pierścień: 500 ostatnich').toEqual(partie.slice(-500));
+    expect(A.wlasne().map(x=>x.eid), 'pierścień: 500 ostatnich').toEqual(partie.slice(-500));
   });
 
-  it('DZ3 [czerwony na bazie]: nieczytelne → kwarantanna z wierszem /changes i appVersion z SW, kursor dalej, appliedUpTo przed wpisem, ślady z resultSummary', async () => {
+  it('DZ3 [czerwony na bazie]: nieczytelne → kwarantanna z wierszem /changes i appVersion z SW, kursor i appliedUpTo przed wpisem, ślady z resultSummary', async () => {
     const s = await swiat();
     const { A, B } = s;
     krok();
@@ -218,29 +220,29 @@ describe('P-SYNC-DRENAZ-ZDARZEN — drenaż zdarzeń z dziennikiem (E2-PR4c)', (
     await A.zapiszKarte(4);
     const ev2 = await wyslij(A);
     const w = await B.pobierz();
-    expect(w.drain).toMatchObject({ stop: 'head', zastosowane: ev.length + ev2.length, kwarantanna: 2, nieczytelne: 2 });
-    expect(B.kursor()).toBe(s.atrapa.slot().dz.head);
+    expect(w.drain).toMatchObject({ stop: 'nieczytelne', zastosowane: ev.length, kwarantanna: 1, nieczytelne: 1 });
+    expect(B.kursor()).toBe(zF.seq-1);
     const kw = await B.kw();
     expect(kw.map((r) => ({ slotId: r.slotId, seq: r.seq, eid: r.eid, z: r.z, reason: r.reason, appVersion: r.appVersion }))).toEqual([
       { slotId: B.slotId, seq: zF.seq, eid: zF.eid, z: 'gzip', reason: 'format', appVersion: WERSJA },
-      { slotId: B.slotId, seq: zl.seq, eid: zl.eid, z: undefined, reason: 'decrypt', appVersion: WERSJA },
     ]);
     expect([kw[0].iv, kw[0].data]).toEqual([ev[0].env.iv, ev[0].env.data]);
     expect(B.applied(), 'appliedUpTo = min(kwarantanna) − 1').toBe(String(zF.seq - 1));
     expect(B.slady).toEqual([
       ['sync.event.unreadable', { status: 'unreadable', reason: 'format' }],
-      ['sync.event.unreadable', { status: 'unreadable', reason: 'decrypt' }],
     ]);
     const w2 = await B.pobierz();
-    expect(w2.drain).toMatchObject({ stop: 'head', kwarantanna: 0 });
-    expect((await B.kw()).length, 'bez dubli w kwarantannie').toBe(2);
+    expect(w2.drain).toMatchObject({ stop: 'nieczytelne', kwarantanna: 0 });
+    expect((await B.kw()).length, 'bez dubli w kwarantannie').toBe(1);
+    expect(zl.seq).toBeGreaterThan(B.kursor());
+    expect(ev2[0].seq).toBeGreaterThan(B.kursor());
   });
 
   it('DZ3b [czerwony na bazie]: bez SW (wersja nieznana) — appVersion null', async () => {
     const s = await swiat({ wersjaB: null });
     s.atrapa.dopisz({ src: 'ev', payload: { iv: b64(Buffer.alloc(12, 3)), data: b64(Buffer.from('fikcyjny')) } });
     const w = await s.B.pobierz();
-    expect(w.drain).toMatchObject({ stop: 'head', kwarantanna: 1 });
+    expect(w.drain).toMatchObject({ stop: 'nieczytelne', kwarantanna: 1 });
     expect((await s.B.kw()).map((r) => r.appVersion)).toEqual([null]);
   });
 
@@ -248,7 +250,7 @@ describe('P-SYNC-DRENAZ-ZDARZEN — drenaż zdarzeń z dziennikiem (E2-PR4c)', (
     const s = await swiat({ wersjaB: 'zła wersja!' });
     s.atrapa.dopisz({ src: 'ev', payload: { iv: b64(Buffer.alloc(12, 3)), data: b64(Buffer.from('fikcyjny')) } });
     const w = await s.B.pobierz();
-    expect(w.drain).toMatchObject({ stop: 'head', kwarantanna: 1 });
+    expect(w.drain).toMatchObject({ stop: 'nieczytelne', kwarantanna: 1 });
     expect((await s.B.kw()).map((r) => r.appVersion)).toEqual([null]);
   });
 
@@ -269,8 +271,9 @@ describe('P-SYNC-DRENAZ-ZDARZEN — drenaż zdarzeń z dziennikiem (E2-PR4c)', (
     expect(B.slady, 'jeden ślad na wiersz i kod').toEqual([['sync.quarantine.failed', { powod: 'blad', code: 'SYNC_DB_QUOTA' }]]);
     u.odwolaj();
     const w2 = await B.pobierz();
-    expect(w2.drain).toMatchObject({ stop: 'head', kwarantanna: 1, zastosowane: ev.length });
-    expect(B.kursor()).toBe(s.atrapa.slot().dz.head);
+    expect(w2.drain).toMatchObject({ stop: 'nieczytelne', kwarantanna: 1, zastosowane: 0 });
+    expect(B.kursor()).toBe(zl.seq-1);
+    expect(ev[0].seq).toBeGreaterThan(B.kursor());
     expect(B.applied()).toBe(String(zl.seq - 1));
   });
 
@@ -322,7 +325,7 @@ describe('P-SYNC-DRENAZ-ZDARZEN — drenaż zdarzeń z dziennikiem (E2-PR4c)', (
     expect((await B.pobierz()).drain).toMatchObject({ stop: 'head', zastosowane: ev.length });
   });
 
-  it('DZ7 [czerwony na bazie]: ponowienie po aktualizacji — raz na dokument, rosnąco po seq, z sufiksem; nadal nieczytelne → nowa wersja; inny slot → próba i usunięcie; własny eid → usunięcie', async () => {
+  it('DZ7 [czerwony na bazie]: ponowienie po aktualizacji zaczyna się od potwierdzonego prefiksu; nieczytelny wpis i inny slot pozostają w kwarantannie', async () => {
     const s = await swiat();
     const { A, B } = s;
     krok();
@@ -332,17 +335,17 @@ describe('P-SYNC-DRENAZ-ZDARZEN — drenaż zdarzeń z dziennikiem (E2-PR4c)', (
     for (const e of ev.slice(0, 2)) zepsujOdczyt(B, e.env.iv);
     const zF = s.atrapa.dopisz({ src: 'ev', payload: { iv: ev[0].env.iv, data: ev[0].env.data }, z: 'gzip' });
     const w = await B.pobierz();
-    expect(w.drain).toMatchObject({ stop: 'head', kwarantanna: 3 });
-    expect((await B.kw()).map((r) => r.seq)).toEqual([ev[0].seq, ev[1].seq, zF.seq]);
+    expect(w.drain).toMatchObject({ stop: 'nieczytelne', kwarantanna: 1 });
+    expect((await B.kw()).map((r) => r.seq)).toEqual([ev[0].seq]);
     const inny = 'c'.repeat(64);
     const L = B.vault._eventLog;
     expect(await L.quarantinePut({ seq: 1, eid: randomUUID(), payload: { iv: b64(Buffer.alloc(12, 9)), data: b64(Buffer.from('fikcyjny-inny-slot')) } },
       { status: 'unreadable', reason: 'decrypt' }, { slotId: inny, appVersion: WERSJA })).toEqual({ ok: true, nowy: true });
-    // ten sam dokument: bez ponowień (wersja bez zmian i sprawdzone w tym dokumencie)
+    // Ten sam dokument ponawia od pierwszego niepotwierdzonego wiersza.
     const w2 = await B.pobierz();
-    expect(w2.drain).toMatchObject({ stop: 'head', ponowione: 0 });
-    expect((await B.kw()).length).toBe(4);
-    expect(B.applied(), 'wiersz innego slotu nie wstrzymuje appliedUpTo').toBe(String(ev[0].seq - 1));
+    expect(w2.drain).toMatchObject({ stop: 'nieczytelne', ponowione: 1 });
+    expect((await B.kw()).length).toBe(2);
+    expect(B.applied(), 'wiersz innego slotu nie wstrzymuje appliedUpTo').toBe(String(ev[1].seq - 1));
     expect(await kanon(B)).not.toEqual(await kanon(A));
     // „aktualizacja”: nowy dokument (klon B z magazynem przeglądarki) z nową wersją SW, bez usterki odczytu
     const B2 = await urz(s, 'B2', { zBlizniaka: B, klon: 'wszystko', wersja: '1.1.901-b' });
@@ -353,34 +356,26 @@ describe('P-SYNC-DRENAZ-ZDARZEN — drenaż zdarzeń z dziennikiem (E2-PR4c)', (
       B2.krypto.po({ metoda: 'decrypt', gdy: (m, a) => !!(a[0] && a[0].iv && Buffer.from(a[0].iv).equals(cel)) }, () => { kolejnosc.push(i); });
     }
     const w3 = await B2.pobierz();
-    expect(kolejnosc, 'ponowienie rosnąco po seq').toEqual([0, 1]);
-    expect(B2.slady, 'ponowny wpis do kwarantanny bez śladu').toEqual([]);
-    expect(w3.drain).toMatchObject({ stop: 'head', ponowione: 2, kwarantanna: 0 });
+    expect(kolejnosc, 'restart wznawia po potwierdzonym pierwszym wierszu').toEqual([1]);
+    expect(B2.slady).toEqual([['sync.event.unreadable',{status:'unreadable',reason:'format'}]]);
+    expect(w3.drain).toMatchObject({ stop: 'nieczytelne', ponowione: 1, kwarantanna: 1 });
     expect(await kanon(B2), 'po ponowieniu z sufiksem odbiorca = nadawca').toEqual(await kanon(A));
     const kw = await B2.kw();
-    expect(kw.map((r) => [r.slotId === B2.slotId ? 'biezacy' : 'inny', r.seq, r.reason, r.appVersion]), 'zostaje tylko nadal nieczytelny, z nową wersją')
-      .toEqual([['biezacy', zF.seq, 'format', '1.1.901-b']]);
+    expect(kw.map(r=>[r.slotId,r.seq,r.reason,r.appVersion])).toEqual(expect.arrayContaining([
+      [B2.slotId,zF.seq,'format','1.1.901-b'],[inny,1,'decrypt',WERSJA]
+    ]));
+    expect(kw).toHaveLength(2);
     expect(B2.applied()).toBe(String(zF.seq - 1));
-    // kolejny dokument z tą samą wersją: bez ponowień
+    // Kolejny dokument z tą samą wersją nadal próbuje od pierwszego niepotwierdzonego numeru.
     const B3 = await urz(s, 'B3', { zBlizniaka: B2, klon: 'wszystko', wersja: '1.1.901-b' });
     await B3.sync.detectApi();
     const w4 = await B3.pobierz();
     expect(w4.drain).toMatchObject({ ponowione: 0 });
-    // własny eid w kwarantannie: usunięty bez zastosowania
-    const wl = await A.sync.pushEvents([zdarzenie()]);
-    const eidW = JSON.parse(A.win.localStorage.getItem(K_WLASNE + A.slotId)).slice(-1)[0];
-    expect(wl.ok).toBe(true);
-    const A2 = await urz(s, 'A2', { zBlizniaka: A, klon: 'wszystko', wersja: '1.1.902-c' });
-    await A2.sync.detectApi();
-    expect(await A2.vault._eventLog.quarantinePut({ seq: wl.accepted[0].seq, eid: eidW, payload: { iv: b64(Buffer.alloc(12, 5)), data: b64(Buffer.from('x')) } },
-      { status: 'unreadable', reason: 'decrypt' }, { slotId: A2.slotId, appVersion: WERSJA })).toEqual({ ok: true, nowy: true });
-    A2.ustawKursor(s.atrapa.slot().dz.head);
-    const w5 = await A2.pobierz();
-    expect(w5.drain).toMatchObject({ stop: 'head', ponowione: 0, wlasneWKwarantannie: 1 });
-    expect((await A2.kw()).length).toBe(0);
+    expect(w4.drain.stop).toBe('nieczytelne');
+    expect(B3.kursor()).toBe(zF.seq-1);
   });
 
-  it('DZ7b [czerwony na bazie]: wiersze innego slotu (po rotacji) — jedna próba zastosowania, potem usunięte, także gdy nadal nieczytelne', async () => {
+  it('DZ7b [czerwony na bazie]: wiersze innego slotu (po rotacji) — izolowane od bieżącego konta i jego kursora', async () => {
     const s = await swiat();
     const { A, B } = s;
     // koperta karty 3 z kolejki A, której nie ma w dzienniku serwera (nie wysłana)
@@ -399,44 +394,44 @@ describe('P-SYNC-DRENAZ-ZDARZEN — drenaż zdarzeń z dziennikiem (E2-PR4c)', (
       { status: 'unreadable', reason: 'decrypt' }, { slotId: inny, appVersion: WERSJA })).toEqual({ ok: true, nowy: true });
     expect((await B.vault.listPatients()).some((p) => p.patientId === k3.patientId), 'karty 3 nie ma u B').toBe(false);
     const w = await B.pobierz();
-    expect(w.drain).toMatchObject({ stop: 'head', innySlot: 2 });
-    expect((await B.kw()).length).toBe(0);
-    expect((await B.vault.listPatients()).some((p) => p.patientId === k3.patientId), 'wiersz innego slotu zastosowany przed usunięciem').toBe(true);
+    expect(w.drain).toMatchObject({ stop: 'head', innySlot: 0 });
+    expect((await B.kw()).length).toBe(2);
+    expect((await B.vault.listPatients()).some((p) => p.patientId === k3.patientId)).toBe(false);
   });
 
-  it('DZ7c [czerwony na bazie]: wiersz bieżącego slotu z bieżącą wersją nie jest ponawiany (nawet gdy dałby się odczytać); nowa wersja — ponowiony i usunięty', async () => {
+  it('DZ7c [czerwony na bazie]: wiersz potwierdzony kursorem zwalnia zapis kwarantanny bez ponownego scalania', async () => {
     const s = await swiat();
     const { A, B } = s;
     krok();
     await A.zapiszKarte(3);
     const ev = await wyslij(A);
-    B.ustawKursor(s.atrapa.slot().dz.head);
+    expect((await B.pobierz()).drain.stop).toBe('head');
     expect(await B.vault._eventLog.quarantinePut({ seq: ev[0].seq, eid: ev[0].eid, payload: ev[0].env }, { status: 'unreadable', reason: 'decrypt' },
       { slotId: B.slotId, appVersion: WERSJA })).toEqual({ ok: true, nowy: true });
     const w = await B.pobierz();
-    expect(w.drain).toMatchObject({ stop: 'head', ponowione: 0 });
-    expect((await B.kw()).length).toBe(1);
-    expect(B.applied()).toBe(String(ev[0].seq - 1));
+    expect(w.drain).toMatchObject({ stop:'head', ponowione:1, zastosowane:0 });
+    expect((await B.kw()).length).toBe(0);
+    expect(B.applied()).toBe(String(ev[0].seq));
     const B2 = await urz(s, 'B2', { zBlizniaka: B, klon: 'wszystko', wersja: '1.1.901-b' });
     await B2.sync.detectApi();
     const w2 = await B2.pobierz();
-    expect(w2.drain).toMatchObject({ stop: 'head', ponowione: 1 });
+    expect(w2.drain).toMatchObject({ stop: 'head', ponowione: 0 });
     expect((await B2.kw()).length).toBe(0);
     expect(B2.applied()).toBe(String(s.atrapa.slot().dz.head));
   });
 
-  it('DZ7d [czerwony na bazie]: nadal nieczytelny przy ponowieniu (bez sufiksu) — wpis dostaje nową wersję i w następnym dokumencie z tą wersją nie jest ponawiany', async () => {
+  it('DZ7d [czerwony na bazie]: nadal nieczytelny przy ponowieniu (bez sufiksu) — wpis dostaje nową wersję i w następnym dokumencie nadal blokuje kursor', async () => {
     const s = await swiat();
     const { B } = s;
     const zF = s.atrapa.dopisz({ src: 'ev', payload: { iv: b64(Buffer.alloc(12, 6)), data: b64(Buffer.from('fikcyjny-format')) }, z: 'gzip' });
-    expect((await B.pobierz()).drain).toMatchObject({ stop: 'head', kwarantanna: 1 });
+    expect((await B.pobierz()).drain).toMatchObject({ stop: 'nieczytelne', kwarantanna: 1 });
     const B2 = await urz(s, 'B2', { zBlizniaka: B, klon: 'wszystko', wersja: '1.1.901-b' });
     await B2.sync.detectApi();
-    expect((await B2.pobierz()).drain).toMatchObject({ stop: 'head', ponowione: 0 });
+    expect((await B2.pobierz()).drain).toMatchObject({ stop: 'nieczytelne', ponowione: 0 });
     expect((await B2.kw()).map((r) => [r.seq, r.reason, r.appVersion])).toEqual([[zF.seq, 'format', '1.1.901-b']]);
   });
 
-  it('DZ8 [czerwony na bazie]: requiresBase → kursor oldestSeq − 1 i drenaż dalej; następne pobranie wymuszone pełne (raz)', async () => {
+  it('DZ8 [czerwony na bazie]: requiresBase → kursor zachowany; ponowienie pełne szuka potwierdzonej migawki', async () => {
     const s = await swiat();
     const { A, B } = s;
     krok();
@@ -444,26 +439,26 @@ describe('P-SYNC-DRENAZ-ZDARZEN — drenaż zdarzeń z dziennikiem (E2-PR4c)', (
     await wyslij(A);
     s.atrapa.wipe();
     const w = await B.pobierz();
-    expect(w.drain).toMatchObject({ stop: 'head', wymus: 'base' });
-    expect(B.kursor()).toBe(s.atrapa.slot().dz.oldest - 1);
+    expect(w.drain).toMatchObject({ stop: 'base', wymus: 'base' });
+    expect(B.kursor()).toBe(s.head0);
     const b0 = blobyB(s).length;
     expect((await B.pobierz()).action, 'wymuszone pełne pobranie').toBe('merged');
     expect(blobyB(s).length).toBe(b0 + 1);
-    expect((await B.pobierz()).action, 'tylko raz').toBe('up-to-date');
+    expect(B.kursor()).toBe(s.head0);
   });
 
-  it('DZ9 [czerwony na bazie]: cursorAhead → kursor headSeq, wymuszone pełne pobranie raz', async () => {
+  it('DZ9 [czerwony na bazie]: cursorAhead → kursor stoi; pobranie weryfikuje pełną migawkę', async () => {
     const s = await swiat();
     const { B } = s;
     B.ustawKursor(s.head0 + 5);
     const w = await B.pobierz();
     expect(w.drain).toMatchObject({ stop: 'ahead', wymus: 'ahead' });
-    expect(B.kursor()).toBe(s.head0);
+    expect(B.kursor()).toBe(s.head0+5);
     expect((await B.pobierz()).action).toBe('merged');
-    expect((await B.pobierz()).action).toBe('up-to-date');
+    expect(B.kursor()).toBe(s.head0+5);
   });
 
-  it('DZ10 [czerwony na bazie]: dziura → wymuszone pobranie przy pierwszym wykryciu, ślad sync.gap przy każdej próbie, przeskok przy trzeciej', async () => {
+  it('DZ10 [czerwony na bazie]: dziura → wymuszone pobranie przy pierwszym wykryciu, ślad sync.gap przy każdej próbie, brak przeskoku także przy trzeciej próbie', async () => {
     const s = await swiat();
     const { A, B } = s;
     s.atrapa.wymusDziure({ ile: 2 });
@@ -479,7 +474,8 @@ describe('P-SYNC-DRENAZ-ZDARZEN — drenaż zdarzeń z dziennikiem (E2-PR4c)', (
     expect(w2.drain).toMatchObject({ stop: 'dziura', wymus: null, dziura: { proby: 2 } });
     const w3 = await B.pobierz();
     expect(w3.action).toBe('up-to-date');
-    expect(w3.drain).toMatchObject({ stop: 'head', przeskok: { od, do: od + 1 }, zastosowane: ev.length });
+    expect(w3.drain).toMatchObject({ stop: 'dziura', przeskok: null, zastosowane: 0 });
+    expect(ev[0].seq).toBeGreaterThan(B.kursor());
     expect(B.slady).toEqual([1, 2, 3].map((p) => ['sync.gap', { od, do: od + 1, proby: p }]));
   });
 
@@ -497,7 +493,7 @@ describe('P-SYNC-DRENAZ-ZDARZEN — drenaż zdarzeń z dziennikiem (E2-PR4c)', (
     await A.zapiszKarte(4);
     await wyslij(A); // po odpowiedzi strony trwającego drenażu
     const head = s.atrapa.slot().dz.head;
-    const konce = () => B.rzutOsi().filter((l) => l === 'koniec pull up-to-date').length;
+    const konce = () => B.rzutOsi().filter((l) => l.startsWith('koniec pull ')).length;
     const k0 = konce();
     const p2 = B.sync.syncPull({ czekajNaDrenaz: true });
     await czekajAz(() => konce() >= k0 + 1, 'drugie koniec pull');
@@ -527,10 +523,10 @@ describe('P-SYNC-DRENAZ-ZDARZEN — drenaż zdarzeń z dziennikiem (E2-PR4c)', (
     await cisza(s.wszystkie());
     s.atrapa.dopisz({ src: 'ev', payload: { iv: b64(Buffer.alloc(12, 3)), data: b64(Buffer.from('fikcyjny')) } });
     const w = await B.pobierz();
-    expect(w.drain).toMatchObject({ tryb: 'strony', stop: 'head', zastosowane: 1, nieczytelne: 1 });
+    expect(w.drain).toMatchObject({ tryb: 'strony', stop: 'nieczytelne', zastosowane: 1, nieczytelne: 1 });
     expect(w.drain.dziennik, 'bez pól dziennika').toBeUndefined();
     expect(delty).toBe(2);
-    expect(B.kursor()).toBe(s.atrapa.slot().dz.head);
+    expect(B.kursor()).toBe(s.atrapa.slot().dz.head-1);
     expect((await B.indexedDB.databases()).map((x) => x.name).filter((n) => /^vilda_sync_/.test(n)), 'bez bazy kolejki').toEqual([]);
     const klucze = B.win.localStorage.klucze().filter((k) => k.startsWith(K_WLASNE) || k.startsWith(K_APPLIED));
     expect(klucze, 'bez nowych kluczy').toEqual([]);
@@ -542,12 +538,12 @@ describe('P-SYNC-DRENAZ-ZDARZEN — drenaż zdarzeń z dziennikiem (E2-PR4c)', (
     await cisza(s.wszystkie());
     s.atrapa.wipe();
     expect((await B.pobierz()).drain.stop).toBe('base');
-    expect((await B.pobierz()).action, 'bez wymuszonego pełnego pobrania').toBe('up-to-date');
+    expect((await B.pobierz()).action, 'pełne pobranie po luce').toBe('merged');
     const brama = s.atrapa.wstrzymaj({ trasa: 'changes', urzadzenie: 'B' }, { faza: 'po' });
     const z0 = zmianyB(s).length;
     const p1 = B.sync.syncPull({ czekajNaDrenaz: true });
     await brama.osiagnieta;
-    const konce = () => B.rzutOsi().filter((l) => l === 'koniec pull up-to-date').length;
+    const konce = () => B.rzutOsi().filter((l) => l.startsWith('koniec pull ')).length;
     const k0 = konce();
     const p2 = B.sync.syncPull({ czekajNaDrenaz: true });
     await czekajAz(() => konce() >= k0 + 1, 'drugie koniec pull');
@@ -576,9 +572,9 @@ describe('P-SYNC-DRENAZ-ZDARZEN — drenaż zdarzeń z dziennikiem (E2-PR4c)', (
     const f = B.vault.applyEncryptedDelta;
     B.vault.applyEncryptedDelta = function (...a) { delty += 1; return f.apply(this, a); };
     const w = await B.pobierz();
-    expect(w.drain).toMatchObject({ tryb: 'strony', stop: 'head', dziennik: true, zastosowane: ev.length, nieczytelne: 1, kwarantanna: 1 });
+    expect(w.drain).toMatchObject({ tryb: 'strony', stop: 'nieczytelne', dziennik: true, zastosowane: ev.length, nieczytelne: 1, kwarantanna: 1 });
     expect(delty, 'drenaż z dziennikiem nie woła applyEncryptedDelta').toBe(0);
-    expect(B.kursor()).toBe(s.atrapa.slot().dz.head);
+    expect(B.kursor()).toBe(s.atrapa.slot().dz.head-1);
     expect(await B.vault.getPatient(k3.patientId), 'karta 3 z dziennika').toBeTruthy();
     expect((await B.indexedDB.databases()).map((x) => x.name).filter((n) => /^vilda_sync_/.test(n)).length, 'baza kolejki z kwarantanną').toBe(1);
   });
@@ -596,7 +592,8 @@ describe('P-SYNC-DRENAZ-ZDARZEN — drenaż zdarzeń z dziennikiem (E2-PR4c)', (
     const w = await p;
     await cisza(s.wszystkie());
     expect(w.drain.stop).toBe('blokada');
-    expect(B.kursor()).toBe(s.head0);
+    expect(B.kursor()).toBe(0);
+    expect(B.win.localStorage.getItem(K_KURSOR+scope(B))).toBe(String(s.head0));
     await B.odblokuj();
     expect((await B.kw()).length).toBe(0);
   });
@@ -615,7 +612,8 @@ describe('P-SYNC-DRENAZ-ZDARZEN — drenaż zdarzeń z dziennikiem (E2-PR4c)', (
     const w = await p;
     await cisza(s.wszystkie());
     expect(w.drain.stop).toBe('blokada');
-    expect(B.kursor()).toBe(s.head0);
+    expect(B.kursor()).toBe(0);
+    expect(B.win.localStorage.getItem(K_KURSOR+scope(B))).toBe(String(s.head0));
     expect(B.slady, 'bez śladu w dzienniku nowego konta').toEqual([]);
   });
 
@@ -750,11 +748,11 @@ describe('A ≡ B na prawdziwym drenażu: kwarantanna, aktualizacja, ponowienie 
       FIFO: { D: [], stop: 'head', wlasne: 3, kwarantanna: 0 },
       kwarantanna: {
         // jak p. 7d N1 („zwolnienie” snap i pfull): karta P z wizytami i notatka tylko u nadawcy, nagrobki tylko u odbiorcy
-        D: ['karta P: tylko A', 'pnote n: tylko A', 'pnotetomb n: tylko B', 'ptomb P: tylko B', 'wersja P/v: tylko A', 'wersja P/w: tylko A'],
-        stop: 'head', wlasne: 3, ponowione: 0,
-        wiersze: [[0, 'decrypt', WERSJA], [1, 'decrypt', WERSJA]], applied: -1,
+        D: ['pnote n: tylko A', 'pnotetomb n: tylko B', 'wersja P/w: tylko A'],
+        stop: 'nieczytelne', wlasne: 3, ponowione: 1,
+        wiersze: [[1, 'decrypt', WERSJA]], applied: 0,
       },
-      aktualizacja: { D: [], stop: 'head', ponowione: 2, kwarantanna: 0, applied: 0 },
+      aktualizacja: { D: [], stop: 'head', ponowione: 1, kwarantanna: 0, applied: 0 },
     });
   }, 120_000);
 });

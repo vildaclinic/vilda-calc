@@ -359,10 +359,11 @@ describe('P-SW-PRECACHE: instalacja bez historii, kopia z poprzedniej pamięci, 
     // The home UI files join the existing verified transport. Their own
     // cache keys remain required; the single archive keeps the 600-request cap.
     // P-PRZERWANA-PRACA: vilda_przerwana_praca.js jedzie tą samą paczką, bez własnego żądania.
-    expect(ZASOBY_WIZYT.size).toBe(61);
+    expect(ZASOBY_WIZYT.size).toBe(62);
+    expect(ZASOBY_WIZYT.has('/vilda_patient_sga_ui.css?v=1')).toBe(true);
     expect(ZASOBY_WIZYT.has('/vilda_przerwana_praca.js?v=1')).toBe(true);
     expect(wpisy.has('/vilda_przerwana_praca.js?v=1')).toBe(true);
-    for (const script of ['/vilda_sync_epoch.js?v=1', '/vilda_epoch_sync.js?v=1']) {
+    for (const script of ['/vilda_sync_epoch.js?v=2', '/vilda_epoch_sync.js?v=2']) {
       expect(ZASOBY_WIZYT.has(script)).toBe(true);
       expect(wpisy.has(script)).toBe(true);
     }
@@ -435,10 +436,13 @@ describe('P-SW-PRECACHE: instalacja bez historii, kopia z poprzedniej pamięci, 
     for (const plik of ['/vilda_patients_list.js', '/vilda_patients_list.css']) {
       expect(pobrane.filter(adres => adres.split('?')[0] === plik), plik).toHaveLength(1);
     }
-    // Each new SGA module remains independently cached, including first use offline.
-    for (const plik of ['/vilda_birth_assessment.js', '/vilda_patient_sga_model.js', '/vilda_patient_sga_ui.js', '/vilda_patient_sga_ui.css']) {
+    // The SGA scripts keep their independent requests. The verified visit pack
+    // supplies the stylesheet at its original offline URL.
+    for (const plik of ['/vilda_birth_assessment.js', '/vilda_patient_sga_model.js', '/vilda_patient_sga_ui.js']) {
       expect(pobrane.filter(adres => adres.split('?')[0] === plik), plik).toHaveLength(1);
     }
+    expect(pobrane).not.toContain('/vilda_patient_sga_ui.css?v=1');
+    expect(wpisy.has('/vilda_patient_sga_ui.css?v=1')).toBe(true);
     // Every serum AG resource keeps its own fresh fetch; only the five explicit
     // unchanged alias pairs above share a current-install response.
     for (const plik of ['/clcr_serum_anion_gap_data.js', '/clcr_serum_anion_gap.js', '/clcr_serum_anion_gap_ui.js', '/clcr_serum_anion_gap_ui.css', '/clcr_serum_anion_gap_persistence.js']) {
@@ -460,6 +464,7 @@ describe('P-SW-PRECACHE: instalacja bez historii, kopia z poprzedniej pamięci, 
     const sheetJs = pobrane.filter(adres => adres === '/xlsx.full.min.js?v=1');
     expect(sheetJs).toHaveLength(1);
     expect(pobrane.length - sheetJs.length, 'limit żądań poza nową biblioteką SheetJS').toBeLessThanOrEqual(600);
+    expect(pobrane.length, 'pełny budżet instalacji z biblioteką SheetJS').toBeLessThanOrEqual(600);
   });
 
   it('siedem kluczy arkusza edu dostaje pełną treść z jednego pobrania mimo zużywania odpowiedzi przez cache.put', async () => {

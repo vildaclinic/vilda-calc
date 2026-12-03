@@ -1,10 +1,11 @@
+import { fictionalSnapshotHead, fictionalSnapshotResponse, fictionalSnapshotCommit } from '../support/fictional-snapshot.mjs';
 import { fictionalResponseBody } from '../support/fictional-response-body.mjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
 // P-SYNC-KURSOR (decyzja właściciela 2026-10-08: „zrób to”, reszta etapu 0 planu
 // docs/SYNC_PRZYROSTOWA_PLAN.md) — trzy poprawki pełnej wysyłki i drenażu zmian w vilda_sync.js:
-//   1. Kursor dziennika zmian idzie na najwyższy numer delty, którą partia naprawdę zwróciła, a nie na headSeq.
+//   1. Kursor dziennika zmian idzie na ostatni numer nieprzerwanej serii skutecznie scalonych delt.
 //      Worker v36 nadaje numer przed zapisem delty do R2 (zapis po odpowiedzi), a błąd listy R2 daje pustą
 //      listę z bieżącym headSeq — dotąd kursor przeskakiwał wtedy delty, których nikt już nie pobierał.
 //   2. Po 412 (If-Match nie pasuje) ponowne pobranie rusza po odstępie 1 s, potem 3 s, z rozrzutem ×0,5–1,5.
@@ -14,8 +15,18 @@ import { loadBrowserScript } from '../support/load-browser-script.mjs';
 // Dane wyłącznie FIKCYJNE.
 
 const SLOT = 'c'.repeat(64);
+const INITIAL_ETAG = '1'.padStart(32,'0');
+
+function checkpointForDevice(slot) {
+  // The starting local state already contains the seeded blob, followed by new journal entries.
+  const applied = new Map([[slot, INITIAL_ETAG]]);
+  return async (head, merged) => {
+    if (merged) applied.set(head.slotId,head.etag);
+    return applied.get(head.slotId) === head.etag;
+  };
+}
 const KLUCZ_STANU = `vilda-sync-state-v1:${SLOT}`;
-const KLUCZ_KURSORA = `vilda-sync-cursor-v1:${SLOT}`;
+const KLUCZ_KURSORA = `vilda-sync-cursor-v2:0:${SLOT}`;
 
 function magazyn(seed) {
   const m = Object.assign(Object.create(null), seed || {});
@@ -40,29 +51,35 @@ function odp(status, cialo, naglowki = {}) {
 
 /* Atrapa serwera: /status z tym samym ETagiem (pobranie = „aktualne”), /changes z dziennikiem delt,
    PUT /blob z kolejką odpowiedzi (np. 412, 412, 200) i opcjonalnym wstrzymaniem. */
-function atrapaSerwera() {
+function atrapaSerwera(d) {
   const srv = {
-    etag: 'E1', licznik: 1, delty: [], headSeq: 0, zapytaniaZmian: [], statusy: 0,
+    head: fictionalSnapshotHead(SLOT,d.blob), etag: INITIAL_ETAG, licznik: 1, delty: [], headSeq: 0, zapytaniaZmian: [], statusy: 0,
     puty: [], odpowiedziPut: [], putWisi: false, zwolnienia: [],
   };
   srv.fetch = async (url, init = {}) => {
     const u = new URL(url);
-    const m = u.pathname.match(/^\/v1\/slots\/[^/]+\/?(.*)$/);
+    const m = u.pathname.match(/^\/v[14]\/slots\/[^/]+\/?(.*)$/);
     const sciezka = m ? m[1] : '';
     const metoda = init.method || 'GET';
+    if (sciezka === 'snapshot') return fictionalSnapshotResponse(url,srv.head);
     if (sciezka === 'status') { srv.statusy += 1; return odp(200, { etag: srv.etag, size: 4096 }); }
     if (sciezka === 'changes') {
       const od = Number(u.searchParams.get('since')) || 0;
       srv.zapytaniaZmian.push(od);
       return odp(200, { deltas: srv.delty.filter((d) => d.seq > od), headSeq: srv.headSeq });
     }
-    if (sciezka === 'blob' && metoda === 'GET') return odp(304, {});
-    if (sciezka === 'blob' && metoda === 'PUT') {
+    if (sciezka === 'blob' && metoda === 'GET') {
+      if (init.headers?.['If-None-Match'] === '"'+srv.etag+'"') return odp(304,{});
+      return odp(200,d.blob,{etag:'"'+srv.etag+'"','content-length':String(d.blob.byteLength)});
+    }
+    if (sciezka === 'snapshot-commit' && metoda === 'POST') {
       srv.puty.push({ keepalive: init.keepalive === true, bajty: init.body.byteLength, ifMatch: (init.headers || {})['If-Match'] || null });
       if (srv.putWisi) await new Promise((r) => { srv.zwolnienia.push(r); });
       const status = srv.odpowiedziPut.length ? srv.odpowiedziPut.shift() : 200;
       if (status !== 200) return odp(status, {});
-      srv.licznik += 1; srv.etag = `E${srv.licznik}`;
+      const next = fictionalSnapshotCommit(url,init.body,srv.head);
+      if (!next) return odp(412,{});
+      srv.head = next; srv.etag = next.etag;
       return odp(200, { etag: srv.etag });
     }
     return odp(404, {});
@@ -84,6 +101,7 @@ async function urzadzenie({ kursor = null, pacjenci = 1, rozmiarNotatki = 0 } = 
     eksporty: 0,
     isUnlocked: () => sejf.odblokowany,
     isCloudOnlyMode: () => false,
+    confirmLegacySnapshot: checkpointForDevice(SLOT),
     getSyncMaterial: async () => ({ slotId: SLOT, authToken: 'TOKEN', authTokenHash: 'HASH', syncEncKey: klucz }),
     exportSyncPayload: async () => { sejf.eksporty += 1; return { patients: sejf.lokalni.map((p) => ({ ...p })), notes: sejf.notatka, wersja: sejf.eksporty }; },
     listPatients: async () => sejf.lokalni,
@@ -91,25 +109,25 @@ async function urzadzenie({ kursor = null, pacjenci = 1, rozmiarNotatki = 0 } = 
     applyEncryptedDelta: async (payload) => {
       sejf.proby.push(payload.id);
       if (!sejf.odblokowany) return null; // jak ps() w vilda_vault.js: zablokowany sejf nic nie stosuje
+      if (sejf.zlaDelta === payload.id) throw new Error('uszkodzona delta');
       sejf.delty.push(payload.id);
       if (sejf.zablokujPo === payload.id) sejf.odblokowany = false; // automatyczna blokada w trakcie partii
-      if (sejf.zlaDelta === payload.id) throw new Error('uszkodzona delta');
       return { mergedPatientCount: 1 };
     },
   };
   // E2-PR1b: ten plik sprawdza regułę Yt (jedna strona legacy na pobranie), więc pobieranie stronami wyłączone jawnie
   // (flaga '0'); stronami: tests/unit/sync-dziennik-drenaz.test.mjs.
-  const seed = { [KLUCZ_STANU]: JSON.stringify({ registered: true, localEtag: 'E1', lastSyncAt: null }), 'vilda-sync-paged-v1': '0' };
+  const seed = { [KLUCZ_STANU]: JSON.stringify({ registered: true, localEtag: INITIAL_ETAG, lastSyncAt: null }), 'vilda-sync-paged-v1': '0' };
   if (kursor != null) seed[KLUCZ_KURSORA] = String(kursor);
   const win = {
-    localStorage: magazyn(seed),
+    crypto:globalThis.crypto, localStorage: magazyn(seed),
     sessionStorage: magazyn({ 'vilda-sync-pulled-v1': '1' }),
     document: { dispatchEvent() {} },
     VildaVault: sejf,
   };
   win.window = win; win.self = win; win.top = win;
   loadBrowserScript('vilda_sync.js', win);
-  return { sync: win.VildaSync, sejf, win, kursor: () => win.localStorage.getItem(KLUCZ_KURSORA) };
+  return { sync: win.VildaSync, sejf, win, blob:await szyfruj({patients:[]},klucz), kursor: () => win.localStorage.getItem(KLUCZ_KURSORA) };
 }
 
 const delta = (seq) => ({ seq, payload: { id: `d${seq}`, iv: 'iv', data: 'dane' } });
@@ -127,10 +145,10 @@ async function pobierzIDrenuj(d, srv) {
 
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
-describe('Kursor dziennika zmian: najwyższa zwrócona delta, nie headSeq', () => {
+describe('Kursor dziennika zmian po zastosowaniu kolejnych delt', () => {
   it('pusta partia przy headSeq > kursor (błąd listy R2 albo delta jeszcze niezapisana): kursor stoi; delta pobrana później', async () => {
     const d = await urzadzenie();
-    const srv = atrapaSerwera();
+    const srv = atrapaSerwera(d);
     vi.stubGlobal('fetch', srv.fetch);
     srv.headSeq = 5;
 
@@ -140,13 +158,19 @@ describe('Kursor dziennika zmian: najwyższa zwrócona delta, nie headSeq', () =
     srv.delty = [delta(5)];
     await pobierzIDrenuj(d, srv);
     expect(srv.zapytaniaZmian, 'drugie pobranie pyta znów od 0').toEqual([0, 0]);
-    expect(d.sejf.delty, 'delta 5 zastosowana').toEqual(['d5']);
+    expect(d.sejf.proby, 'brak poprzednich delt 1–4').toEqual([]);
+    expect(d.kursor()).toBeNull();
+
+    srv.delty = [1,2,3,4,5].map(delta);
+    await pobierzIDrenuj(d, srv);
+    expect(srv.zapytaniaZmian).toEqual([0,0,0]);
+    expect(d.sejf.delty).toEqual(['d1','d2','d3','d4','d5']);
     expect(d.kursor()).toBe('5');
   });
 
   it('partia krótsza niż headSeq (delta 3 jeszcze nie w dzienniku): kursor na 2; następne pobranie stosuje 3', async () => {
     const d = await urzadzenie();
-    const srv = atrapaSerwera();
+    const srv = atrapaSerwera(d);
     vi.stubGlobal('fetch', srv.fetch);
     srv.delty = [delta(1), delta(2)];
     srv.headSeq = 3;
@@ -162,45 +186,64 @@ describe('Kursor dziennika zmian: najwyższa zwrócona delta, nie headSeq', () =
     expect(d.kursor()).toBe('3');
   });
 
-  it('kontrola: luka u dołu (dziennik przycięty) — zwrócone delty zastosowane, kursor na najwyższej', async () => {
+  it('luka po zastosowanym wierszu wstrzymuje następne delty do odtworzenia brakującego zakresu', async () => {
     const d = await urzadzenie({ kursor: 1 });
-    const srv = atrapaSerwera();
+    const srv = atrapaSerwera(d);
     vi.stubGlobal('fetch', srv.fetch);
     srv.delty = [delta(5), delta(6)];
     srv.headSeq = 6;
 
     await pobierzIDrenuj(d, srv);
-    expect(d.sejf.delty).toEqual(['d5', 'd6']);
+    expect(d.sejf.proby).toEqual([]);
+    expect(d.kursor()).toBe('1');
+    srv.delty = [2,3,4,5,6].map(delta);
+    await pobierzIDrenuj(d, srv);
+    expect(srv.zapytaniaZmian).toEqual([1,1]);
+    expect(d.sejf.delty).toEqual(['d2','d3','d4','d5','d6']);
     expect(d.kursor()).toBe('6');
   });
 
-  it('kontrola: delty w dowolnej kolejności — kursor na największym numerze', async () => {
+  it('nieuporządkowana strona jest ponawiana od początku', async () => {
     const d = await urzadzenie();
-    const srv = atrapaSerwera();
+    const srv = atrapaSerwera(d);
     vi.stubGlobal('fetch', srv.fetch);
     srv.delty = [delta(3), delta(1), delta(2)];
     srv.headSeq = 3;
 
     await pobierzIDrenuj(d, srv);
+    expect(d.kursor()).toBeNull();
+    expect(d.sejf.proby).toEqual([]);
+    srv.delty = [1,2,3].map(delta);
+    await pobierzIDrenuj(d, srv);
+    expect(srv.zapytaniaZmian).toEqual([0,0]);
+    expect(d.sejf.delty).toEqual(['d1','d2','d3']);
     expect(d.kursor()).toBe('3');
   });
 
-  it('kontrola: uszkodzona delta nie blokuje kolejki — kursor idzie za nią', async () => {
+  it('uszkodzona delta zatrzymuje kursor na potwierdzonym prefiksie, ponowienie zaczyna od niej', async () => {
     const d = await urzadzenie();
-    const srv = atrapaSerwera();
+    const srv = atrapaSerwera(d);
     vi.stubGlobal('fetch', srv.fetch);
     srv.delty = [delta(1), delta(2), delta(3)];
     srv.headSeq = 3;
-    d.sejf.zlaDelta = 'd3';
+    d.sejf.zlaDelta = 'd2';
 
     await pobierzIDrenuj(d, srv);
+    expect(d.sejf.delty).toEqual(['d1']);
+    expect(d.sejf.proby).toEqual(['d1','d2']);
+    expect(d.kursor()).toBe('1');
+
+    d.sejf.zlaDelta = null;
+    await pobierzIDrenuj(d, srv);
+    expect(srv.zapytaniaZmian).toEqual([0,1]);
+    expect(d.sejf.proby).toEqual(['d1','d2','d2','d3']);
     expect(d.sejf.delty).toEqual(['d1', 'd2', 'd3']);
     expect(d.kursor()).toBe('3');
   });
 
   it('sejf zablokowany w trakcie partii: kursor stoi; po odblokowaniu partia od nowa', async () => {
     const d = await urzadzenie();
-    const srv = atrapaSerwera();
+    const srv = atrapaSerwera(d);
     vi.stubGlobal('fetch', srv.fetch);
     srv.delty = [delta(1), delta(2), delta(3)];
     srv.headSeq = 3;
@@ -218,9 +261,9 @@ describe('Kursor dziennika zmian: najwyższa zwrócona delta, nie headSeq', () =
     expect(d.kursor()).toBe('3');
   });
 
-  it('sejf zablokowany po ostatniej delcie partii: kursor stoi (nie wiadomo, czy ostatnia weszła)', async () => {
+  it('blokada w trakcie ostatniej delty partii zachowuje poprzednio potwierdzony kursor', async () => {
     const d = await urzadzenie();
-    const srv = atrapaSerwera();
+    const srv = atrapaSerwera(d);
     vi.stubGlobal('fetch', srv.fetch);
     srv.delty = [delta(1), delta(2)];
     srv.headSeq = 2;
@@ -228,12 +271,18 @@ describe('Kursor dziennika zmian: najwyższa zwrócona delta, nie headSeq', () =
 
     await pobierzIDrenuj(d, srv);
     expect(d.sejf.delty).toEqual(['d1', 'd2']);
-    expect(d.kursor()).toBeNull();
+    expect(d.kursor()).toBe('1');
+    d.sejf.zablokujPo = null;
+    d.sejf.odblokowany = true;
+    await pobierzIDrenuj(d, srv);
+    expect(srv.zapytaniaZmian).toEqual([0,1]);
+    expect(d.sejf.proby).toEqual(['d1','d2','d2']);
+    expect(d.kursor()).toBe('2');
   });
 
   it('kontrola: kursor się nie cofa — headSeq niższy od kursora i brak nowych delt', async () => {
     const d = await urzadzenie({ kursor: 10 });
-    const srv = atrapaSerwera();
+    const srv = atrapaSerwera(d);
     vi.stubGlobal('fetch', srv.fetch);
     srv.headSeq = 4;
 
@@ -266,8 +315,8 @@ function zZegarem(srv) {
   const fetchAtrapy = srv.fetch;
   srv.zdarzenia = [];
   srv.fetch = async (url, init = {}) => {
-    const sciezka = new URL(url).pathname.replace(/^\/v1\/slots\/[^/]+\/?/, '');
-    const co = sciezka === 'blob' && (init.method || 'GET') === 'PUT' ? 'put' : sciezka;
+    const sciezka = new URL(url).pathname.replace(/^\/v[14]\/slots\/[^/]+\/?/, '');
+    const co = sciezka === 'snapshot-commit' && init.method === 'POST' ? 'put' : sciezka;
     const t = Date.now();
     const r = await fetchAtrapy(url, init);
     srv.zdarzenia.push({ co, t, status: r.status });
@@ -293,7 +342,7 @@ describe('Odstęp po 412 przed ponownym pobraniem: 1 s, potem 3 s, z rozrzutem �
   it('dwa 412, potem 200: pobranie po 1000 ms, potem po 3000 ms (rozrzut 0,5 → ×1,0)', async () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.5);
     const d = await urzadzenie();
-    const srv = zZegarem(atrapaSerwera());
+    const srv = zZegarem(atrapaSerwera(d));
     vi.stubGlobal('fetch', srv.fetch);
     srv.odpowiedziPut = [412, 412, 200];
 
@@ -314,7 +363,7 @@ describe('Odstęp po 412 przed ponownym pobraniem: 1 s, potem 3 s, z rozrzutem �
   ])('rozrzut %s: pierwszy odstęp %i ms', async (los, ms) => {
     vi.spyOn(Math, 'random').mockReturnValue(los);
     const d = await urzadzenie();
-    const srv = zZegarem(atrapaSerwera());
+    const srv = zZegarem(atrapaSerwera(d));
     vi.stubGlobal('fetch', srv.fetch);
     srv.odpowiedziPut = [412, 200];
 
@@ -328,7 +377,7 @@ describe('Odstęp po 412 przed ponownym pobraniem: 1 s, potem 3 s, z rozrzutem �
   it('trzy 412: odstępy 1 s i 3 s, potem CONFLICT od razu po trzecim, bez kolejnego odstępu', async () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.5);
     const d = await urzadzenie();
-    const srv = zZegarem(atrapaSerwera());
+    const srv = zZegarem(atrapaSerwera(d));
     vi.stubGlobal('fetch', srv.fetch);
     srv.odpowiedziPut = [412, 412, 412];
 
@@ -346,7 +395,7 @@ describe('Odstęp po 412 przed ponownym pobraniem: 1 s, potem 3 s, z rozrzutem �
 describe('keepalive w kolejce pełnej wysyłki (uwaga Codex P2 do #574)', () => {
   async function zKolejka(wywolania, { rozmiarNotatki = 0 } = {}) {
     const d = await urzadzenie({ rozmiarNotatki });
-    const srv = atrapaSerwera();
+    const srv = atrapaSerwera(d);
     vi.stubGlobal('fetch', srv.fetch);
     srv.putWisi = true;
     const pierwsza = d.sync.syncPush();
@@ -392,7 +441,7 @@ describe('keepalive w kolejce pełnej wysyłki (uwaga Codex P2 do #574)', () => 
 
   it('dwa cykle kolejki na jednym urządzeniu: flaga z pierwszego nie przechodzi na drugi', async () => {
     const d = await urzadzenie();
-    const srv = atrapaSerwera();
+    const srv = atrapaSerwera(d);
     vi.stubGlobal('fetch', srv.fetch);
     const cykl = async (wywolania) => {
       srv.putWisi = true;
@@ -412,7 +461,7 @@ describe('keepalive w kolejce pełnej wysyłki (uwaga Codex P2 do #574)', () => 
 
   it('wywołanie tuż po końcu wysyłki, zanim ruszy kolejka: dołącza do kolejki z keepalive, bez osobnego PUT', async () => {
     const d = await urzadzenie();
-    const srv = atrapaSerwera();
+    const srv = atrapaSerwera(d);
     vi.stubGlobal('fetch', srv.fetch);
     srv.putWisi = true;
     // jak V() integracji: po końcu wysyłki od razu kolejna (łańcuch .then na tej samej obietnicy)
@@ -428,7 +477,7 @@ describe('keepalive w kolejce pełnej wysyłki (uwaga Codex P2 do #574)', () => 
 
   it('kontrola: wywołanie z keepalive bez kolejki (nic nie trwa) — PUT ma keepalive jak dotąd', async () => {
     const d = await urzadzenie();
-    const srv = atrapaSerwera();
+    const srv = atrapaSerwera(d);
     vi.stubGlobal('fetch', srv.fetch);
     await d.sync.syncPush({ keepalive: true });
     expect(srv.puty).toHaveLength(1);
@@ -451,12 +500,27 @@ async function szyfruj(obj, klucz) {
 
 async function serwerSlotow(kluczStary) {
   const srv = { sloty: new Map(), pierwszyPut412: true, po412: null };
-  srv.sloty.set(STARY, { etag: 'S1', hash: 'HASH-STARY', body: await szyfruj({ patients: [] }, kluczStary) });
+  srv.sloty.set(STARY, { etag: INITIAL_ETAG, hash: 'HASH-STARY', body: await szyfruj({ patients: [] }, kluczStary) });
   srv.fetch = async (url, init = {}) => {
     await new Promise((r) => { setTimeout(r, 100); });
-    const m = new URL(url).pathname.match(/^\/v1\/slots\/([^/]+)\/?(.*)$/);
+    const m = new URL(url).pathname.match(/^\/v[14]\/slots\/([^/]+)\/?(.*)$/);
     const slot = m[1]; const sc = m[2]; const met = init.method || 'GET'; const h = init.headers || {};
     const st = srv.sloty.get(slot);
+    const head = st?.head ?? fictionalSnapshotHead(slot,st?.body ?? null,{etag:st?.etag});
+    if (sc === 'snapshot') return fictionalSnapshotResponse(url,head);
+    if (sc === 'snapshot-commit') {
+      if (slot === STARY && srv.pierwszyPut412) {
+        srv.pierwszyPut412 = false;
+        st.etag = '2'.padStart(32,'0');
+        st.head = fictionalSnapshotHead(slot,st.body,{revision:2,etag:st.etag});
+        srv.po412();
+        return odp(412,{});
+      }
+      const next = fictionalSnapshotCommit(url,init.body,head);
+      if (!next) return odp(412,{});
+      srv.sloty.set(slot,{etag:next.etag,body:init.body,head:next});
+      return odp(st ? 200 : 201,{etag:next.etag});
+    }
     // These rotation fixtures have no protected library. The new destructive
     // action guard still needs an authenticated, typed read; never a fallback.
     if (sc === 'template-library/state' && met === 'GET') {
@@ -480,7 +544,7 @@ async function serwerSlotow(kluczStary) {
     }
     if (sc === 'blob' && met === 'PUT') {
       if (slot === STARY && srv.pierwszyPut412) { // inne urządzenie wysłało chwilę wcześniej
-        srv.pierwszyPut412 = false; st.etag = 'S2';
+        srv.pierwszyPut412 = false; st.etag = '2'.padStart(32,'0');
         if (srv.po412) setTimeout(srv.po412, 0);
         return odp(412, {});
       }
@@ -503,6 +567,7 @@ async function urzadzenieZRotacja() {
   const sejf = {
     isUnlocked: () => true,
     isCloudOnlyMode: () => false,
+    confirmLegacySnapshot: checkpointForDevice(STARY),
     getSyncMaterial: async () => mat,
     captureSyncOperationSession: () => { const token = Object.freeze({}); operationSessions.set(token, sessionVersion); return token; },
     assertSyncOperationSession: token => {
@@ -516,7 +581,7 @@ async function urzadzenieZRotacja() {
     applyEncryptedDelta: async () => ({}),
   };
   const win = {
-    localStorage: magazyn({ [`vilda-sync-state-v1:${STARY}`]: JSON.stringify({ registered: true, localEtag: 'S1' }) }),
+    crypto:globalThis.crypto, localStorage: magazyn({ [`vilda-sync-state-v1:${STARY}`]: JSON.stringify({ registered: true, localEtag: INITIAL_ETAG }) }),
     sessionStorage: magazyn({ 'vilda-sync-pulled-v1': '1' }),
     document: { dispatchEvent() {} },
     VildaVault: sejf,

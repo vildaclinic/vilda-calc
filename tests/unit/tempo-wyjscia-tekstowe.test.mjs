@@ -1,3 +1,4 @@
+import { fictionalEpicrisis } from '../support/fictional-epicrisis.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -115,7 +116,7 @@ describe('Epikryza — zdanie o tempie z normą karty', () => {
   // Realny generator (UMD) — jak w epicrisis.test.mjs, wywołujemy produkcyjny kod.
   function epikryza() {
     const requireCjs = createRequire(import.meta.url);
-    const epicrisis = requireCjs(path.join(korzen, 'vilda_epicrisis.js'));
+    const epicrisis = fictionalEpicrisis();
     return (metryki, formularz) => epicrisis.generate(metryki, formularz || {}).text;
   }
 

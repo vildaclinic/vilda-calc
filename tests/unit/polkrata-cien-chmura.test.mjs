@@ -7,6 +7,7 @@
 // w Chromium 141, pomiar 2026-10-26; cień z R20 — 300 rekordów po ok. 24 KB — sam ma więcej). Testy ograniczeń (W1, W2
 // przeglądu wariantu V): zaślepka bez rekordu w tej instancji i druga instancja sejfu — wynik jak f612fe09 (kosz z treścią
 // innych urządzeń), bez wyjątku. Prawdziwy vilda_vault.js, sztuczny zegar, dane wyłącznie fikcyjne („Testowy Jan”).
+import { fictionalCloudLicense } from '../support/fictional-cloud-license.mjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -46,6 +47,7 @@ function lokalny() {
 }
 function okno(ss, ls, locks) {
   const win = {
+    VildaProAccess: fictionalCloudLicense,
     crypto: globalThis.crypto, TextEncoder, TextDecoder, btoa: globalThis.btoa, atob: globalThis.atob,
     localStorage: ls, sessionStorage: ss, ...(locks ? { navigator: { locks } } : {}),
     setTimeout: setTimeout.bind(globalThis), clearTimeout: clearTimeout.bind(globalThis),
@@ -351,7 +353,7 @@ describe('P-CIEN-POZA-LISTA: tryb chmurowy — cień tylko w pamięci dokumentu,
   it('konto przełączone z trybu lokalnego: rekordy cienia z trwałej bazy przechodzą do części sesyjnej przy pierwszym użyciu', async () => {
     sztucznyZegar();
     const K = await urzadzenie('K'), C = await urzadzenie('C');
-    const P = await urzadzenie('P'); // tryb lokalny: magazyn cienia w „IndexedDB” (__px)
+    const P = await urzadzenie('P', 'N', fictionalCloudLicense); // tryb lokalny: magazyn cienia w „IndexedDB” (__px)
     let pid = null; const ids = [];
     for (let i = 0; i < 12; i += 1) { const r = await zapisz(K, jan(100 + i, 20 + i), pid ? { patientId: pid } : {}); pid = r.patientId; ids.push(r.snapshotId); }
     przesunZegar(M); await sync(K, P); await sync(K, C);

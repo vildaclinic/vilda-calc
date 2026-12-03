@@ -54,7 +54,7 @@ function eventTarget() {
 }
 
 function setup({ selection = LEGACY, selector = true } = {}) {
-  const state = { selection, unlocked: false };
+  const state = { selection, unlocked: false, owner: 'fictional-authority-routing-user', generation: 1 };
   const handlers = {};
   const register = (name) => (fn) => { handlers[name] = fn; };
   const payloads = Object.fromEntries(BUILDER_NAMES.map((name) => [name,
@@ -64,7 +64,11 @@ function setup({ selection = LEGACY, selector = true } = {}) {
     isUnlocked: () => state.unlocked,
     isCloudOnlyMode: () => false,
     isEphemeralMode: () => false,
-    getCurrentUser: () => ({ userId: 'fictional-authority-routing-user' }),
+    getCurrentUser: () => state.unlocked ? { userId: state.owner } : null,
+    captureSyncOperationSession: () => state.generation,
+    assertSyncOperationSession: (generation) => {
+      if (state.generation !== generation) throw Object.assign(Error('Changed test session'), { code: 'SESSION_CHANGED' });
+    },
     getSyncMaterial: vi.fn(async () => MATERIAL),
     applyEncryptedDelta: vi.fn(async () => ({ addedPatientCount: 1 })),
     inspectPatientAuthority: vi.fn(() => { throw Error('Unexpected authority probe'); }),
@@ -166,6 +170,32 @@ describe('actual integration direct-delta routing', () => {
     expect(h.win.fetch).not.toHaveBeenCalled();
   });
 
+  it.each(LANES)('$name discards material after an account switch', async (lane) => {
+    const h = setup(), gate = deferred();
+    h.vault.getSyncMaterial.mockReturnValueOnce(gate.promise);
+    fire(h, lane);
+    h.state.owner = 'fictional-second-user';
+    h.state.generation++;
+    gate.resolve(MATERIAL);
+    await settle();
+    expect(h.builders[lane.builder]).not.toHaveBeenCalled();
+    expect(h.win.navigator.sendBeacon).not.toHaveBeenCalled();
+    expect(h.win.fetch).not.toHaveBeenCalled();
+  });
+
+  it.each(LANES)('$name discards ciphertext after reopening the same account', async (lane) => {
+    const h = setup(), gate = deferred();
+    h.builders[lane.builder].mockReturnValueOnce(gate.promise);
+    fire(h, lane);
+    await settle();
+    expect(h.builders[lane.builder]).toHaveBeenCalledExactlyOnceWith(...lane.args);
+    h.state.generation++;
+    gate.resolve(h.payloads[lane.builder]);
+    await settle();
+    expect(h.win.navigator.sendBeacon).not.toHaveBeenCalled();
+    expect(h.win.fetch).not.toHaveBeenCalled();
+  });
+
   it.each(LANES)('$name rechecks selection after delayed encrypted payload', async (lane) => {
     const h = setup();
     const gate = deferred();
@@ -192,6 +222,15 @@ describe('actual integration beacon fallback and incoming delta', () => {
     expect(h.win.fetch).toHaveBeenCalledExactlyOnceWith(url, { method: 'POST', body, mode: 'no-cors', credentials: 'omit' });
     expect(h.events('vilda:sync-merged')).toEqual([]);
     expect(h.win.localStorage.getItem('vilda-sync-last-push-ok-v1:fictional-authority-routing-user')).toBeNull();
+  });
+
+  it('a lock between a rejected beacon and the fallback cancels the fallback', async () => {
+    const h = setup();
+    h.win.navigator.sendBeacon.mockImplementation(() => { h.state.unlocked = false; return false; });
+    fire(h, LANES[0]);
+    await settle();
+    expect(h.win.navigator.sendBeacon).toHaveBeenCalledTimes(1);
+    expect(h.win.fetch).not.toHaveBeenCalled();
   });
 
   it('selection changing during a rejected beacon blocks the fetch fallback', async () => {

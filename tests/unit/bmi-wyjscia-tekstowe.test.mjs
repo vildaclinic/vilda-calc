@@ -1,3 +1,4 @@
+import { fictionalEpicrisis } from '../support/fictional-epicrisis.mjs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -87,7 +88,7 @@ describe('Schowek Karty pacjenta (vilda_patient_summary_copy.js) — BMI z silni
 
 describe('Epikryza (vilda_epicrisis.js) — stopnie otyłości z jednej tablicy progów, bramka „olbrzymiej" od 60 mies.', () => {
   const requireCjs = createRequire(import.meta.url);
-  const epicrisis = requireCjs(path.join(korzen, 'vilda_epicrisis.js'));
+  const epicrisis = fictionalEpicrisis();
   const gen = (m, f) => epicrisis.generate(m, f).text;
 
   it('bez silnika: SDS +3,4 u 3‑latka to otyłość prosta, u 13‑latka — olbrzymia (dotąd bez bramki wieku)', () => {
