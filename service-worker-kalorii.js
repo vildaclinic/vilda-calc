@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.675';
+const SW_VERSION = '1.1.676';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -7788,8 +7788,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-7869b9b58713.json",
-  "sha256": "7869b9b587132ecab6550e2ec5163e7814da1135b11546f74fe4776ef90a9491",
+  "url": "/runtime/visit-ui-precache/precache-ec3e991b7bdd.json",
+  "sha256": "ec3e991b7bdd8e85c0bf9e49e387348cfbddb77ddbebaf0f7e55143cf766471c",
   "files": [
     {
       "url": "/vilda_ui_intents.js?v=4",

@@ -396,7 +396,7 @@ z pomiarów:
   więc odmowa „program i preparat” jest w nim nieosiągalna; zmiana monitora i `docpro.html` nie jest potrzebna Karcie,
   a równość tekstów pilnuje test różnicowy raty 1). DocPro i panel wiersza w racie 1 zmieniają tylko bramki.
 - **4a, rata 2 (#1189, 2026-12-03): lista punktów, „Dodaj punkt z tej wizyty” i Włączenie.** Nowy plik
-  `vilda_gh_punkty_karta.js` (`VildaGhPunktyKarta` wersja 1) w paczce interfejsu wizyt (60 członków; budżet instalacji
+  `vilda_gh_punkty_karta.js` (`VildaGhPunktyKarta` wersja 1) w paczce interfejsu wizyt (61 członków po scaleniu #1186; budżet instalacji
   600/600 żądań bez zmian), ładowany na żądanie przez `vilda_patient_treatment_ui.js`, gdy sekcja GH ma wymiary
   (zasada 7 spełniona; błąd ładowania — „Spróbuj ponownie”, moduł innej wersji — „Odśwież aplikację”). W sekcji GH:
   blok „Punkty leczenia” (3 najnowsze i „pokaż wszystkie”, przycisk „Dodaj punkt z tej wizyty”, u pacjenta bez punktów

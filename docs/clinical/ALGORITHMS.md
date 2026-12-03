@@ -23849,7 +23849,7 @@ przez powłokę) — pilnuje wyniku widocznego dla lekarza, nie mechanizmu.
 oznaczeniu draftu jako gotowego; scalenie kilka sekund później zostawia jej uwagi bez odpowiedzi (tak było w #572,
 #575, #577, #581, #582, #590).
 
-### Wersja 2: eksporty dla bloku punktów Karty (P-GH-PUNKTY-KARTA, P-GH-DO-KARTY etap 4a rata 2; `vilda_gh_punkt_z_wiersza.js` 10, SW 1.1.675, 2026-12-03)
+### Wersja 2: eksporty dla bloku punktów Karty (P-GH-PUNKTY-KARTA, P-GH-DO-KARTY etap 4a rata 2; `vilda_gh_punkt_z_wiersza.js` 10, SW 1.1.676, 2026-12-03)
 
 `VildaGhPunktZWiersza.wersja` 1 → 2. Dochodzą eksporty: `liczba`, `wiekTekst`, `wiekMiesPunktu`, `NAZWY_RODZAJOW`
 (zamrożone), `kluczPomiaru`, `zajetyMiesiac(lista, wiekM)` (wyjęte ze `stanPrzycisku`, który je woła) i `importDoKarty`
@@ -47008,7 +47008,7 @@ interfejsu wizyt; `vilda_auth_ui.js` i `vilda_vault.js` bez zmian.
 
 **Wdrożenie.** Razem z wydaniem; bez widocznej zmiany. **Cofnięcie** = rewert PR (wersja 4, bramki 4).
 
-## P-GH-PUNKTY-KARTA — blok „Punkty leczenia” w Karcie pacjenta: lista, „Dodaj punkt z tej wizyty” i Włączenie (P-GH-DO-KARTY, etap 4a, rata 2; SW 1.1.675, nowy `vilda_gh_punkty_karta.js` 1 w paczce interfejsu wizyt, `vilda_patient_treatment_ui.js` 12 i `.css` 7, `vilda_gh_punkt_z_wiersza.js` 10 — wersja 2, `vilda_home_patient_native.js` 25, `vilda_home_gabinet.js` 38, 2026-12-03)
+## P-GH-PUNKTY-KARTA — blok „Punkty leczenia” w Karcie pacjenta: lista, „Dodaj punkt z tej wizyty” i Włączenie (P-GH-DO-KARTY, etap 4a, rata 2; SW 1.1.676, nowy `vilda_gh_punkty_karta.js` 1 w paczce interfejsu wizyt, `vilda_patient_treatment_ui.js` 12 i `.css` 7, `vilda_gh_punkt_z_wiersza.js` 10 — wersja 2, `vilda_home_patient_native.js` 25, `vilda_home_gabinet.js` 38, 2026-12-03)
 
 **Zmiana kliniczna: TAK (funkcjonalna, do akceptacji klinicznej właściciela), bez nowego wzoru, progu, jednostki ani
 dawki.** Sekcja GH Karty pacjenta w Gabinecie dostaje blok „Punkty leczenia”: listę punktów (3 najnowsze i „pokaż
@@ -47219,7 +47219,7 @@ punktu, odmiana „N punktów leczenia”, lista, rodzaje kroku 1,
 wartości domyślne, pomiar i wiek kostny, komunikaty, brak skutków ładowania i nazw monitora),
 `tests/unit/gh-punkty-karta-ladowanie.test.mjs` (ładowanie na żądanie: jedna obietnica, błąd, 15 s, inna wersja,
 wyzwalacz widoczności — funkcje wycięte z produkcyjnego pliku), `tests/unit/gh-punkt-z-wiersza.test.mjs` (wersja 2),
-paczka wizyt i SW (60 członków). E2e: `tests/e2e/home-gabinet-gh-punkty.spec.mjs` (Gabinet na `index.html`: szczęśliwa
+paczka wizyt i SW (61 członków po scaleniu #1186). E2e: `tests/e2e/home-gabinet-gh-punkty.spec.mjs` (Gabinet na `index.html`: szczęśliwa
 ścieżka z kaflami i Q3, lista robocza niezgodna z dokumentem — dwa warianty (w tym powód „Lista punktów leczenia różni
 się…”), lista i „Tylko odczyt” z linkami wizyty, pomiar niekompletny, edycja najnowszej i starszej wizyty, Zakończenie,
 odmowa reguły kursów, zajęty miesiąc i Q8 z układem tabeli przy 1440, 1280, 1024 i 820 px (separator przed mg/kg/d
