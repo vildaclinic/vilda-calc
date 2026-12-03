@@ -358,6 +358,42 @@ describe('Wysyłka, która się poddała, wraca po pierwszym udanym pobraniu', (
     expect(status.at(-1)).toMatchObject({state:'ok'});
   });
 
+  it.each([false,true])('402 tylko na publikacji zdarzeń zachowuje kolejkę i hamuje wszystkie delty (dziennik %s)', async dziennik => {
+    const { handlery, syncPush, win } = zaladujIntegracje();
+    const vault = win.VildaVault, integration = win.VildaSyncIntegration;
+    vault.isUnlocked = () => true;
+    vault.getCurrentUser = () => ({userId:'konto-fikcyjne-A'});
+    const builders = ['buildPatientDelta','buildTombstoneDelta','buildNoteDelta','buildNoteTombstoneDelta',
+      'buildLibraryNoteDelta','buildLibraryNoteTombstoneDelta'];
+    for (const name of builders) vault[name] = vi.fn(async () => null);
+    win.navigator.sendBeacon = vi.fn(() => true);
+    win.VildaSync.isEventLogEnabled = () => dziennik;
+    win.VildaSync.scheduleFlush = vi.fn();
+    const mutations = () => {
+      handlery.patient({patientId:'fikcyjny'});
+      handlery.patientDeleted({patientId:'fikcyjny'});
+      handlery.patientNote({id:'fikcyjna',action:'save'});
+      handlery.patientNote({id:'fikcyjna',action:'delete'});
+      handlery.note({id:'fikcyjna',action:'save'});
+      handlery.note({id:'fikcyjna',action:'delete'});
+    };
+    expect(integration.automaticPublicationPaused()).toBe(false);
+    integration.warnCloudPublicationRefused();
+    expect(integration.automaticPublicationPaused()).toBe(true);
+    mutations();
+    await vi.advanceTimersByTimeAsync(61000);
+    expect(syncPush).not.toHaveBeenCalled();
+    for (const name of builders) expect(vault[name],name).not.toHaveBeenCalled();
+    expect(win.VildaSync.scheduleFlush).not.toHaveBeenCalled();
+    handlery.syncComplete({operation:'push',result:{action:'uploaded'}});
+    expect(integration.automaticPublicationPaused()).toBe(false);
+    if (dziennik) expect(win.VildaSync.scheduleFlush).toHaveBeenCalledTimes(1);
+    mutations();
+    await vi.advanceTimersByTimeAsync(50);
+    if (dziennik) expect(win.VildaSync.scheduleFlush.mock.calls.length).toBeGreaterThan(1);
+    else for (const name of builders) expect(vault[name],name).toHaveBeenCalled();
+  });
+
   it('wznowienie konta A odroczone przez limit nie wyśle po przejściu na B', async () => {
     const { handlery, syncPush, win } = zaladujIntegracje();
     let user = 'fikcyjne-A';

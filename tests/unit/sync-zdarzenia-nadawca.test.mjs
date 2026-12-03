@@ -332,6 +332,88 @@ describe('P-SYNC-NADAWCA — pętla wysyłki flushOutbox (E2-PR4d)', () => {
     expect(zEvents(s, 'A')).toHaveLength(n);
   });
 
+  it.each(['flushOutbox','flushKeepalive'])('402 przy %s zachowuje kolejkę i odczyty, po odblokowaniu wysyła te same zdarzenia', async (send) => {
+    const s = await swiat();
+    const { A } = s;
+    const entitlement = { clearEntitlementToken:vi.fn() };
+    A.win.VildaProAccess = entitlement;
+    new Function('window',czytaj('vilda_sync_integration.js'))(A.win);
+    const integration = A.win.VildaSyncIntegration;
+    await A.notatka(1);
+    const [queued] = await A.wiersze(), sent = [];
+    let deny = true;
+    const fetch = globalThis.fetch;
+    vi.stubGlobal('fetch',(url,options) => {
+      if (/\/events$/.test(String(url))) {
+        sent.push(JSON.parse(options.body).events.map(event=>event.eid));
+        if (deny) return Promise.resolve(Response.json({error:{code:'pro_required'}},{status:402}));
+      }
+      return fetch(url,options);
+    });
+    const first = await A.sync[send]();
+    if (send==='flushOutbox') expect(first).toMatchObject({ok:false,powod:'plan',kod:'PRO_REQUIRED'});
+    await czekajAz(async ()=>(await A.wiersze())[0]?.lastError==='PRO_REQUIRED','potwierdzona odmowa zwróciła wiersz');
+    expect(sent).toEqual([[queued.eid]]);
+    expect(entitlement.clearEntitlementToken).toHaveBeenCalledOnce();
+    expect(integration.automaticPublicationPaused()).toBe(true);
+    const reads=zChanges(s,'A').length;
+    await A.pobierz();
+    expect(zChanges(s,'A').length).toBeGreaterThan(reads);
+    krok(3*60e3);
+    A.zegar.odpal(20000);
+    A.zegar.odpal(1500);
+    expect(await A.sync.scheduleFlush()).toMatchObject({ok:false,kod:'PRO_REQUIRED'});
+    expect(await A.sync.flushOutbox()).toMatchObject({ok:false,kod:'PRO_REQUIRED'});
+    expect(await A.sync.flushKeepalive()).toMatchObject({ok:false,kod:'PRO_REQUIRED'});
+    expect((await A.wiersze()).map(r=>[r.eid,r.state,r.attempts])).toEqual([[queued.eid,'pending',0]]);
+    expect(sent).toHaveLength(1);
+    deny=false;
+    await A.zablokuj();
+    await A.odblokuj();
+    expect(integration.automaticPublicationPaused()).toBe(false);
+    expect(await A.sync.flushOutbox()).toMatchObject({ok:true,wyslane:1});
+    expect(sent).toEqual([[queued.eid],[queued.eid]]);
+    expect((await A.wiersze()).map(r=>r.eid)).not.toContain(queued.eid);
+    integration.setSyncEnabled(false);
+    await A.zablokuj();
+    await cisza(s.wszystkie());
+  });
+
+  it('odmowa odczytu i spóźniona odmowa keepalive poprzedniej sesji nie wstrzymują nowej publikacji', async () => {
+    const s = await swiat();
+    const { A } = s;
+    const entitlement = {clearEntitlementToken:vi.fn()};
+    A.win.VildaProAccess = entitlement;
+    new Function('window',czytaj('vilda_sync_integration.js'))(A.win);
+    const integration=A.win.VildaSyncIntegration;
+    await A.notatka(1);
+    const [queued]=await A.wiersze(), fetch=globalThis.fetch;
+    let release, rejectRead=true;
+    vi.stubGlobal('fetch',(url,options)=>{
+      if (rejectRead && /\/status$/.test(String(url))) return Promise.resolve(new Response(null,{status:402}));
+      if (options?.keepalive && /\/events$/.test(String(url))) return new Promise(resolve=>{release=resolve;});
+      return fetch(url,options);
+    });
+    await expect(A.pobierz()).rejects.toMatchObject({code:'STATUS_FAILED',httpStatus:402});
+    expect(integration.automaticPublicationPaused()).toBe(false);
+    rejectRead=false;
+    expect(await A.sync.flushKeepalive()).toMatchObject({ok:true,sposob:'fetch'});
+    expect(release).toBeTypeOf('function');
+    await A.zablokuj();
+    await A.odblokuj();
+    release(new Response(null,{status:402}));
+    await cisza(s.wszystkie());
+    expect(entitlement.clearEntitlementToken).not.toHaveBeenCalled();
+    expect(integration.automaticPublicationPaused()).toBe(false);
+    krok(2*60e3);
+    await A.L.outboxRequeueStale();
+    await A.sync.flushOutbox();
+    expect((await A.wiersze()).map(r=>r.eid)).not.toContain(queued.eid);
+    integration.setSyncEnabled(false);
+    await A.zablokuj();
+    await cisza(s.wszystkie());
+  });
+
   it('NA6b [czerwony na bazie]: 404 (zdarzenia wyłączone na serwerze) → koniec bez odstępu; włącznik i bramka sejfu zamknięte, więc wiersze zostają w locie i wracają po ponownym włączeniu (ponad 60 s)', async () => {
     const s = await swiat();
     const { A } = s;

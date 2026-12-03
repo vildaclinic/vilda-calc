@@ -1928,7 +1928,7 @@ describe('E2-PR1 P-SYNC-STRONY: format kliniczny (strażniki PatientClinical* ja
 const SHA_AUDYT = Object.freeze({
   B: 'b0a85e46cf0f4f7ad8ae76d1c9ebbade43aefb7e2f37ca31796ef8d2777c0741',
   Y: 'e6b8f13e8ebacef519e3993a437f99ae09b576456b857791938bc4da992f9e7d',
-  Yt: 'e579422fda68c590375977e2468a8f1b1f516cf5ef7f0740e4974262bcda294c',
+  Yt: '44dd7eb5ce522013d515d98409a0154ced9fa2a129a29ddfe47c2b913efff02a',
   wt: 'f5aa12bab1038f52be59e6d8637539d9ef73a0501d14713efe3615fc7a5eacc7',
   bt: 'ea28254c1bd26ec0f23971ffee0f90a8662c98fc105a59ebdc32c582375c70d1',
   Kt: '9f5abe382716903012defa442f9fda7a5cd4dd8ad6c72bef6e85d1aeb09c8ec6',

@@ -1,8 +1,28 @@
 {
   "vilda_sync.js": {
     "baseSHA256": "482dfb8a89b6ca8a96a045d5b17cd5f785e7d7708e72a2885b91428cee0cb0bd",
-    "integratedSHA256": "b8a09062ab6aafefe7010a1b7113e76431225eb962605af1ebbacb83498631d4",
+    "integratedSHA256": "ba11ceb1850886e69161bbc8adaf8f4dfc11dea7615b15ba75f885deb4b3e7d5",
     "changes": [
+      {
+        "offset": 17988,
+        "before": "async function",
+        "after": "function LegacyPaidWrite(url,options) {\n  var base=j(), method=options?.method;\n  if (!url.startsWith(base+'/') || (method!=='POST' && method!=='PUT')) return false;\n  var path=url.slice(base.length).split('?')[0];\n  return method==='PUT' ? /^\\/v1\\/slots\\/[^/]+\\/blob$/.test(path) :\n    /^\\/v1\\/slots\\/[^/]+\\/(?:register|events|delta|blob\\/restore-prev)$/.test(path) ||\n    /^\\/v4\\/slots\\/[^/]+\\/snapshot-commit$/.test(path);\n}\nfunction LegacyPublicationRefused(origin) {\n  origin();\n  o.VildaProAccess?.clearEntitlementToken?.();\n  o.VildaSyncIntegration?.warnCloudPublicationRefused?.();\n}\nasync function"
+      },
+      {
+        "offset": 18235,
+        "before": "\nvar billingOrigin=epochOrigin;\nif(!billingOrigin && t.startsWith(j()+'/v4/slots/') && t.split('?')[0].endsWith('/snapshot-commit') && o.VildaVault?.captureSyncOperationSession) billingOrigin=LegacySyncSession();\n",
+        "after": "\nvar paidWrite=LegacyPaidWrite(t,e);\nvar billingOrigin=paidWrite && (epochOrigin || (o.VildaVault?.captureSyncOperationSession ? LegacySyncSession() : null));\n"
+      },
+      {
+        "offset": 18720,
+        "before": "==402){\n  ",
+        "after": "==402 && paidWrite){\n  "
+      },
+      {
+        "offset": 18732,
+        "before": "(billingOrigin){billingOrigin();o.VildaProAccess?.clearEntitlementToken?.();o.VildaSyncIntegration?.warnCloudPublicationRefused?.();}",
+        "after": "(billingOrigin)LegacyPublicationRefused(billingOrigin);"
+      },
       {
         "offset": 27732,
         "before": "",
@@ -34,6 +54,46 @@
         "after": "result);\n  if (!stop && Bdz_otwarty(r)) {\n    var cursor=bt(t);\n    if (page.headSeq===cursor) Bzd_wymusZdejmij(t);\n    else if (Number.isSafeInteger(page.headSeq) && page.headSeq>cursor &&\n        (page.truncated===false || (!page.deltas.length && page.truncated!==true))) {\n      result.stop='dziura';\n      Bzd_wymusPobranie(t,result,result.stop);\n    }\n  }"
       },
       {
+        "offset": 60527,
+        "before": "",
+        "after": ", automatic"
+      },
+      {
+        "offset": 60937,
+        "before": "kto, mat;\n    try",
+        "after": "mat, origin;\n    try"
+      },
+      {
+        "offset": 60963,
+        "before": "); kto = Bpw_konto(t); ",
+        "after": "); origin=LegacySyncSession(); "
+      },
+      {
+        "offset": 61073,
+        "before": "if (Bpw_inneKonto(t, kto) || !t.isUnlocked())",
+        "after": "if (!LegacySyncCurrent(origin)) return Bze_odmowa('sesja');\n    if (automatic && Bns_billingPaused())"
+      },
+      {
+        "offset": 61126,
+        "before": "Bze_odmowa('sesja",
+        "after": "Bze_odmowa('odmowa','PRO_REQUIRED"
+      },
+      {
+        "offset": 61570,
+        "before": "Bpw_inneKonto(t, kto) || !t.isUnlocked()) ",
+        "after": "!LegacySyncCurrent(origin)) "
+      },
+      {
+        "offset": 61630,
+        "before": "'sesja'",
+        "after": "'sesja');\n      if (x?.code==='PRO_REQUIRED') return Bze_odmowa('odmowa','PRO_REQUIRED',{http:402}"
+      },
+      {
+        "offset": 61900,
+        "before": "Bpw_inneKonto(t, kto) || !t.isUnlocked(",
+        "after": "!LegacySyncCurrent(origin"
+      },
+      {
         "offset": 64235,
         "before": "",
         "after": "konto/"
@@ -42,6 +102,66 @@
         "offset": 68192,
         "before": "function Bzd_wymusPobranie(t, w, powod) { Bzd_wymus[t] = powod; w.wymus = powod; }\nfunction Bzd_wymusCzytaj(t) { return typeof t == 'string' && Bzd_wymus[t] ? Bzd_wymus[t] : null; }\nfunction Bzd_wymusZdejmij(t) { if (typeof t == 'string') delete Bzd_wymus[t]; ",
         "after": "// A verified full merge can leave a retained journal gap untouched. This hint only\n// throttles another merge of those exact bytes. Every pull still checks the head\n// and polls the journal, and only its contiguous records can advance the cursor.\nvar LegacyJournalRetryMs = 5 * 60 * 1000;\nfunction LegacyJournalRecentlyChecked(slot, record) {\n  if (!record || record.scope!==Bdz_scope(slot) || record.cursor!==bt(slot)) return false;\n  var elapsed=Date.now()-record.checkedAt;\n  return elapsed>=0 && elapsed<LegacyJournalRetryMs;\n}\nfunction Bzd_wymusPobranie(slot, drain, reason) {\n  Bzd_wymus[Bdz_scope(slot)]=reason;\n  var state=m(slot), record=state.journalRecovery;\n  if (!LegacyJournalRecentlyChecked(slot,record) || record.etag!==state.localEtag) drain.wymus=reason;\n}\nfunction LegacyJournalCheckedHead(slot,head,state) {\n  var record=state.journalRecovery;\n  return head.applied && LegacyJournalRecentlyChecked(slot,record) &&\n    record.revision===head.revision && record.digest===head.digest && record.etag===head.etag;\n}\nfunction LegacyJournalEmptySession(vault,head) {\n  var hydration=LegacySnapshotHydrated.get(vault);\n  return hydration?.emptyPatients===true && hydration.digest===head.digest && LegacySyncCurrent(hydration.check);\n}\nfunction Bzd_wymusZdejmij(slot) { delete Bzd_wymus[Bdz_scope(slot)]; }\nfunction LegacyJournalChecked(slot,head) {\n  return {scope:Bdz_scope(slot),cursor:bt(slot),revision:head.revision,digest:head.digest,etag:head.etag,checkedAt:Date.now()};\n"
+      },
+      {
+        "offset": 78410,
+        "before": "",
+        "after": "function Bns_billingPaused() { return o.VildaSyncIntegration?.automaticPublicationPaused?.()===true; }\n"
+      },
+      {
+        "offset": 82408,
+        "before": "",
+        "after": ", true"
+      },
+      {
+        "offset": 84088,
+        "before": "",
+        "after": "  if (kod === 'PRO_REQUIRED') { await Bns_zwroc(L,eidy,kod,false); return 'plan'; }\n"
+      },
+      {
+        "offset": 85370,
+        "before": "",
+        "after": "  if (Bns_billingPaused()) return Bns_wynik('plan',w,{kod:'PRO_REQUIRED'});\n"
+      },
+      {
+        "offset": 87658,
+        "before": "",
+        "after": "    if (Bns_billingPaused()) return {ok:false,powod:'plan',kod:'PRO_REQUIRED'};\n"
+      },
+      {
+        "offset": 88882,
+        "before": "",
+        "after": "    if (Bns_billingPaused()) return {ok:false,powod:'plan',kod:'PRO_REQUIRED'};\n"
+      },
+      {
+        "offset": 89217,
+        "before": "",
+        "after": "    var origin=LegacySyncSession();\n"
+      },
+      {
+        "offset": 89299,
+        "before": "",
+        "after": "    if (!LegacySyncCurrent(origin)) return {ok:false,powod:'sesja'};\n"
+      },
+      {
+        "offset": 89680,
+        "before": "",
+        "after": "    if (Bns_billingPaused()) { await Bns_zwroc(L,eidy,'PRO_REQUIRED',false); return {ok:false,powod:'plan',kod:'PRO_REQUIRED'}; }\n"
+      },
+      {
+        "offset": 91141,
+        "before": "",
+        "after": "        if (!LegacySyncCurrent(origin)) return null;\n        if (r?.status===402) { LegacyPublicationRefused(origin); return 'PRO_REQUIRED'; }\n"
+      },
+      {
+        "offset": 91259,
+        "before": "Bns_beacon(url",
+        "after": "LegacySyncCurrent(origin) && !Bns_billingPaused() && Bns_beacon(url"
+      },
+      {
+        "offset": 91359,
+        "before": "|| Bns_konto(Bns_sejf()) !== uid) return null",
+        "after": "|| !LegacySyncCurrent(origin)) return null;\n        if (c==='PRO_REQUIRED') return Bns_zwroc(L,eidy,c,false)"
       },
       {
         "offset": 114431,
@@ -82,12 +202,17 @@
   },
   "vilda_sync_integration.js": {
     "baseSHA256": "2a86c7c3913ab773882ba53532b42d012c0adb5dbd16b5d08e4a7d47a9452781",
-    "integratedSHA256": "3fc23e3cf0ec11ec980cc9183b719eb3a1d8efdbc2996a7b2cbcba41bc701766",
+    "integratedSHA256": "c41985fe14be225ae29897ddd0b745dceedae617f86bf4129dabac25cb648103",
     "changes": [
       {
         "offset": 1451,
         "before": "",
-        "after": "}\n// A refused publication can be retried explicitly. Background reads continue while\n// the account waits for a verified renewal. No data or credentials leave this session.\nvar refusedWriteSession = null, scheduledWriteSession = null;\nfunction writeSessionIsCurrent(check) {\n  try { return !check || check(); } catch { return false; }\n}\nfunction billingWritesPaused() {\n  if (!refusedWriteSession) return false;\n  if (writeSessionIsCurrent(refusedWriteSession)) return true;\n  refusedWriteSession = null;\n  return false;\n}\nfunction pauseBillingWrites() {\n  var vault = s();\n  if (!vault || !vault.isUnlocked() || !WorkspaceIntegrationOwner(vault)) return;\n  refusedWriteSession = DirectDeltaSession(vault);\n  clearTimeout(d); d = null; N = false; Qw6 = 0; Qw8 = 0; Qw5 = false; W = false;\n}\nfunction retryVerifiedRenewal() {\n  if (!f() || !billingWritesPaused() || n.VildaProAccess?.hasAccess?.() !== true) return;\n  refusedWriteSession = null;\n  V();\n}\nfunction initialAccountSync(sync) {\n  return billingWritesPaused() ? sync.syncPull() : sync.syncFull();\n}\nfunction acceptBillingWrite(event) {\n  if (!billingWritesPaused()) return;\n  var result = event?.operation === 'full' ? event.result?.push : event?.operation === 'push' && event.result;\n  if (result?.action === 'registered' || result?.action === 'uploaded') refusedWriteSession = null;\n"
+        "after": "}\n// A refused publication can be retried explicitly. Background reads continue while\n// the account waits for a verified renewal. No data or credentials leave this session.\nvar refusedWriteSession = null, scheduledWriteSession = null;\nfunction writeSessionIsCurrent(check) {\n  try { return !check || check(); } catch { return false; }\n}\nfunction billingWritesPaused() {\n  if (!refusedWriteSession) return false;\n  if (writeSessionIsCurrent(refusedWriteSession)) return true;\n  refusedWriteSession = null;\n  return false;\n}\nfunction pauseBillingWrites() {\n  var vault = s();\n  if (billingWritesPaused() || !vault?.isUnlocked?.() || !WorkspaceIntegrationOwner(vault)) return false;\n  refusedWriteSession = DirectDeltaSession(vault);\n  clearTimeout(d); d = null; N = false; Qw6 = 0; Qw8 = 0; Qw5 = false; W = false;\n  return true;\n}\nfunction retryVerifiedRenewal() {\n  if (!f() || !billingWritesPaused() || n.VildaProAccess?.hasAccess?.() !== true) return;\n  refusedWriteSession = null;\n  V();\n  if (Bwp_dziennik()) h()?.scheduleFlush?.();\n}\nfunction initialAccountSync(sync) {\n  return billingWritesPaused() ? sync.syncPull() : sync.syncFull();\n}\nfunction acceptBillingWrite(event) {\n  if (!billingWritesPaused()) return;\n  var result = event?.operation === 'full' ? event.result?.push : event?.operation === 'push' && event.result;\n  if (result?.action === 'registered' || result?.action === 'uploaded') {\n    refusedWriteSession = null;\n    if (f() && Bwp_dziennik()) h()?.scheduleFlush?.();\n  }\n"
+      },
+      {
+        "offset": 11519,
+        "before": "",
+        "after": "  if (operation === 'direct-delta' && billingWritesPaused()) return false;\n"
       },
       {
         "offset": 12748,
@@ -180,9 +305,19 @@
         "after": "(){n.document?.addEventListener?.(\"vildaProAccessChanged\",retryVerifiedRenewal);j()"
       },
       {
-        "offset": 38525,
-        "before": "{if(",
-        "after": "{if(billingWritesPaused()||"
+        "offset": 38390,
+        "before": "return!1",
+        "after": "return!1;if(billingWritesPaused())return!0"
+      },
+      {
+        "offset": 49266,
+        "before": "",
+        "after": "  if (pauseBillingWrites()) v({state:'error',code:'PRO_REQUIRED',message:'Chmura nie przyjęła zmian. Po odnowieniu planu PRO ponów synchronizację.'});\n"
+      },
+      {
+        "offset": 51868,
+        "before": "",
+        "after": "automaticPublicationPaused:billingWritesPaused,"
       }
     ]
   }
