@@ -821,7 +821,13 @@
     // reading. Picking a patient from the directory still reloads the latest.
     const inChartDocument = !!options.focusNoteId && same && target === id && screen === 'overview'
       && w.VildaHomePatient.isInlineOpen();
-    const load = !same || !!options.savedRow || options.restoreLatest === true || encounter.mode === 'browse' && !inChartDocument;
+    // The shell's "open the card" request (menu button, lab card links) may
+    // return to the chart Start already shows. Start re-applied its session on
+    // arrival, so a second browse read would only remount the same chart.
+    const keepOpenChart = options.keepOpenChart === true && intent === 'browse' && same && target === id &&
+      screen !== 'start' && !!encounter.visitId && !encounter.busy;
+    const load = !same || !!options.savedRow || options.restoreLatest === true ||
+      encounter.mode === 'browse' && !inChartDocument && !keepOpenChart;
     if (load && !detach(false)) return false;
     const generation = ++sequence, vault = w.VildaVault, session = vault.captureSyncOperationSession();
     const current = () => generation === sequence && isCurrent() && account === access();
