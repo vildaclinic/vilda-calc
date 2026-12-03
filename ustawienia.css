@@ -526,6 +526,11 @@ html:has(#settings-section-account:target) body {
   padding: 0
 }
 
+#syncEpochSettings[hidden],
+#syncEpochSettings [hidden] {
+  display: none !important;
+}
+
 .settings-backup-section {
   padding: 1.05rem var(--space-1-1)
 }

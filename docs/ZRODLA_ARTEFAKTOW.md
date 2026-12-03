@@ -4969,6 +4969,29 @@ wejście; każda para program × preparat × jednostka; kontrola dodatnia: 12 zm
 wykryta). Do tego testy monitora (złota siatka
 punktów, odcinki per kurs) i Karty pacjenta (% dawki zalecanej, odcinki leków) bez zmiany wzorców.
 
+## Łatka P-GABINET-PODSUMOWANIE — Podsumowanie wyników obok karty „Zmiana od poprzedniej wizyty” (`vilda_patient_report.js` 50 → 51, `vilda_summary_tabs.js` 4 → 5, 2026-12-02, polecenie właściciela)
+
+W Gabinecie, przy nowej wizycie, dawna karta „Porównanie z poprzednim pomiarem” ma styl w linii
+`display:block`, ale chowa ją `vilda_home_visit_comparison.css`, gdy widać kartę „Zmiana od poprzedniej wizyty”.
+`renderProfessionalSummaryCardImmediately` oceniał widoczność dawnej karty tylko po stylu w linii i przenosił do
+niej wiersze Podsumowania (P-OSTATNI-2a). Gdy w dokumencie jest `#vhomeVisitComparison`, dawna karta nie liczy się
+już jako widoczna. Wstawka w pliku zminifikowanym:
+
+```
+// vilda_patient_report.js — renderProfessionalSummaryCardImmediately
+//    było:  u=!!(d&&dw&&host&&d.style.display!=="none"&&dw.style.display!=="none"),ustawHost=
+//    jest:  u=!!(d&&dw&&host&&d.style.display!=="none"&&dw.style.display!=="none")/* P-GABINET-PODSUMOWANIE … */
+//           &&!document.getElementById("vhomeVisitComparison"),ustawHost=
+```
+
+Czytelna część: `vilda_summary_tabs.js`, `awaitingComparison()` — przy `#vhomeVisitComparison` zakładki nie
+rezerwują miejsca dla dawnego porównania (`vilda-summary-comparison-reserved`).
+
+**Granice.** Klasyczny kalkulator (gość, konto bez PRO) i DocPro nie ładują karty `#vhomeVisitComparison`, więc
+działają jak dotąd. Wiersze, progi i interpretacje Podsumowania bez zmian. Opis: `docs/clinical/ALGORITHMS.md`,
+P-GABINET-PODSUMOWANIE. Testy: `tests/e2e/home-gabinet-podsumowanie-porownanie.spec.mjs`, wariant „start”
+w `tests/e2e/centile-summary-flash.spec.mjs`, `tests/unit/summary-tabs.test.mjs`.
+
 ## Łatka P-PRZERWANA-PRACA — przerwana praca w aplikacji z ekranu początkowego (`vilda_persistence_adapter.js` 41 → 42, `ios26-ui.js` 48 → 49, `vilda_auth_ui.css` 95 → 96, nowy `vilda_przerwana_praca.js` 1, 2026-12-02)
 
 Decyzja właściciela 2026-12-02 („Zapytać po zalogowaniu”). Opis działania: `docs/clinical/ALGORITHMS.md`, wpis P-PRZERWANA-PRACA.

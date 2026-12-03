@@ -1,3 +1,4 @@
+import { fictionalResponseBody } from '../support/fictional-response-body.mjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
@@ -82,7 +83,7 @@ function odpowiedzBloba(bajty, { porcja = 1000, naglowki = {}, zawiesPo = null, 
 const json = (status, cialo = {}) => ({
   status,
   ok: status >= 200 && status < 300,
-  json: async () => cialo,
+  body: fictionalResponseBody(cialo), json: async () => cialo,
   headers: { get: () => null },
 });
 
@@ -179,17 +180,16 @@ describe('vilda_sync.js: postęp pierwszego pobrania (strumień bloba)', () => {
     expect(pobieranie.at(-1)).toEqual({ phase: 'download', loaded: bajty.length, total: bajty.length });
   });
 
-  it('przeglądarka bez strumieni: arrayBuffer() jak dotąd i jedno zdarzenie po pobraniu', async () => {
+  it('przeglądarka bez strumieni odrzuca odpowiedź przed odczytem i scaleniem', async () => {
     const klucz = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
     const bajty = await zaszyfruj(klucz, LADUNEK);
     const { odp } = odpowiedzBloba(bajty, { strumien: false });
     const u = noweUrzadzenie({ klucz, status: () => json(200, { etag: 'E1', size: bajty.length, lastModified: DATA }), blob: () => odp });
-    expect((await u.sync.syncPull()).action).toBe('merged');
-    expect(u.scalone).toEqual([LADUNEK]);
-    expect(u.zdarzenia.filter((e) => e.type === POSTEP).map((e) => e.detail)).toEqual([
-      { phase: 'download', loaded: bajty.length, total: bajty.length },
-      { phase: 'decrypt' },
-    ]);
+    const readAll = vi.spyOn(odp, 'arrayBuffer');
+    await expect(u.sync.syncPull()).rejects.toMatchObject({ code: 'RESPONSE_STREAM_UNAVAILABLE' });
+    expect(readAll).not.toHaveBeenCalled();
+    expect(u.scalone).toEqual([]);
+    expect(u.zdarzenia.some((event) => event.detail && event.detail.phase === 'decrypt')).toBe(false);
   });
 
   it('zerwane połączenie w trakcie ciała: po 30 s bez kolejnej porcji TIMEOUT z tym, ile pobrano; czytnik anulowany, nic nie scalone', async () => {

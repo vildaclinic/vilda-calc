@@ -15,7 +15,9 @@
  * przez opcje.dawka, i reguła kursów VildaTrajectoryAnalysis.ghKursy w sprawdzRodzaj/dostepneRodzaje):
  * normalizujWiek, wiekLacznieMies, wiekMiesZPol, sprawdzRodzaj, dostepneRodzaje, sprawdzWartosci,
  * jednostkaDawki, dniIgf, polaZPodawanej, noweId, punkt, zmienWMiejscu, uszkodzone, bezUszkodzonych,
- * komunikatyUszkodzonych. Przyjmują liczby, jak monitor po parseFloat (polaZPodawanej parsuje pola sama).
+ * komunikatyUszkodzonych, od wersji 5 także sprawdzZmiane, sprawdzUsuniecie, usun (reguła kursów jak w sprawdzRodzaj)
+ * i podawanaZPunktu (VildaGhDawka jak w polaZPodawanej, a dla punktu bez znanego preparatu tabela programów
+ * VildaGhProgramyDane — obie czytane przy wywołaniu). Przyjmują liczby, jak monitor po parseFloat (polaZPodawanej parsuje pola sama).
  * Wyjątek: noweId pamięta w module ostatnio wydane id (P-GH-NOWE-ID), żeby kolejne id nigdy się nie powtórzyło.
  * opcje.dawka (polaZPodawanej, gotowe) — jedno znaczenie: brak klucza albo true → VildaGhDawka z okna; obiekt →
  * wstrzyknięty moduł; null/false → bez modułu. Moduł liczy się tylko z funkcją preparat; to samo kryterium
@@ -39,7 +41,30 @@
  * wpisów, reszta bez zmian); 4 — P-GH-WZNOWIENIE część 2 (reguła kursów w sprawdzRodzaj z wiekiem punktu opcje.wiekM,
  * dostepneRodzaje z kluczem continue i wariantem wsteczny, wiekMiesZPol, gotowe({kursy:true})). Monitor i panel
  * wiersza korzystają tylko z wersji, którą znają; przy innej (np. plik z pamięci przeglądarki przy niepełnej
- * aktualizacji) odmawiają zapisu.
+ * aktualizacji) odmawiają zapisu. 5 — P-GH-DO-KARTY etap 4a, rata 1 (2026-12-02): dochodzą funkcje czyste
+ * sprawdzZmiane, sprawdzUsuniecie, usun i podawanaZPunktu oraz teksty KOMUNIKATY kursySprzeczne, brakPunktu,
+ * powtorzoneId, kursBezWlaczenia, kursBezWlaczeniaUsuniecie i punktBezWlaczenia; wszystko, co było w wersji 4, działa bez zmian. Monitor i panel wiersza przyjmują od tej wersji tylko 5
+ * (zmiana bramek w tym samym PR); nowych funkcji jeszcze nie wołają — DocPro do etapu 5 edytuje i usuwa bez reguły zmiany.
+ *
+ * P-GH-DO-KARTY etap 4a (decyzja właściciela z makiety 4a: „reguły kursu sprawdzają edycję i usuwanie”) — reguła
+ * ZMIANY LISTY (sprawdzZmiane, sprawdzUsuniecie): zmiana nie może uczynić kursów sprzecznymi. Każdy punkt Włączenia,
+ * Kontynuacji albo Zakończenia ocenia się „surowo”: jak nowy punkt na liście bez siebie (sprawdzRodzaj bez pomin)
+ * w swoim wieku według reguły kursów. Odmowa, gdy po zmianie któryś punkt ma odmowę, której przed zmianą nie miał, albo
+ * inną niż przed zmianą (para id + kod odmowy; punkt nowy — każda jego odmowa jest nowa). Listy osiągalne dziś (dodania
+ * przepuszczone przez sprawdzRodzaj, scalanie, import) bywają „surowo” sprzeczne; ta sama odmowa co przed zmianą nie
+ * blokuje — poprawka wartości (masa, wzrost, dawka, IGF-1) nie zmienia oceny surowej, więc nigdy nie jest odrzucana.
+ * Zmiana kodu (np. Zakończenie „nie ostatnie” → „bez kursu”) jest nową odmową. Punkt bez wieku > 0 (poza kursami
+ * ghKursy) ma ocenę surową „wartosci” — więc nowy punkt bez wieku albo punkt, który przez zmianę stracił wiek, daje odmowę „wartosci”,
+ * a dawny punkt bez wieku nie blokuje zmian; zniknięcie punktu z kursów ocenia się po pozostałych punktach.
+ * Niezmiennik „kurs nie traci Włączenia” (decyzja właściciela 2026-12-02): punkt obecny przed i po zmianie (String(id)),
+ * inny niż samo Włączenie swojego kursu, nie może przejść z kursu z Włączeniem (ghKursy: wlaczenie — pierwsze „start”
+ * kursu) do kursu bez Włączenia. Gdy Włączenie kursu zniknęło albo zmieniło rodzaj lub wiek — odmowa
+ * 'kurs-bez-wlaczenia' PRZED oceną surową (usunięcie jedynego Włączenia kursu z innymi punktami; edycja Włączenie →
+ * Kontynuacja; przesunięcie Włączenia za Zakończenie albo do innego kursu). Gdy Włączenie się nie zmienia (np.
+ * przesunięte Zakończenie odcina punkt) — po ocenie surowej, jako kursy-sprzeczne z regułą 'punkt-bez-wlaczenia'. Kurs
+ * z samym Włączeniem może je stracić; kurs bez Włączenia już przed zmianą (P-GH-BEZ-STARTU, W2) reguły nie dotyczy.
+ * Dodawanie punktu w Karcie zostaje przy sprawdzRodzaj (decyzja właściciela 2026-12-02), nie przy sprawdzZmiane.
+ * Rejestr: docs/clinical/ALGORITHMS.md, P-GH-PUNKTY-ZMIANA.
  *
  * P-GH-WZNOWIENIE część 2 (decyzje właściciela 2026-11-20, W2): regułę „najwyżej jedno Włączenie i jedno Zakończenie
  * w całej liście” zastępuje reguła KURSÓW. Kursy liczy VildaTrajectoryAnalysis.ghKursy (vilda_trajectory_analysis.js,
@@ -76,8 +101,21 @@
     wartosci: 'Upewnij się, że wprowadziłeś poprawne, dodatnie dane: wiek, wagę, wzrost oraz dawkę.',
     programKarta: 'Wybierz program i preparat w karcie „Leczenie hormonem wzrostu / IGF-1”.',
     programWsteczny: 'Wybierz program i preparat w formularzu wstecznego punktu.',
-    odswiez: 'Nie zapisano: aplikacja nie wczytała się w całości. Odśwież stronę i spróbuj ponownie.'
+    odswiez: 'Nie zapisano: aplikacja nie wczytała się w całości. Odśwież stronę i spróbuj ponownie.',
+    // P-GH-DO-KARTY etap 4a (wersja 5): reguła zmiany listy. kursySprzeczne to początek komunikatu odmowy; pełny tekst:
+    // kursySprzeczne + ' Punkt „{nazwa rodzaju}” ({L} l. {M} mies.): ' + tekst reguły kursów (tekst kończy kropka).
+    kursySprzeczne: 'Nie zapisano: kursy leczenia stałyby się sprzeczne.',
+    brakPunktu: 'Nie zapisano: tego punktu nie ma już na liście punktów leczenia.',
+    powtorzoneId: 'Nie zapisano: dwa punkty na liście punktów leczenia mają ten sam identyfikator, więc nie da się bezpiecznie sprawdzić zmiany.',
+    // Niezmiennik „kurs z innymi punktami nie traci Włączenia” (decyzja właściciela 2026-12-02): edycja (sprawdzZmiane)
+    // i usunięcie (sprawdzUsuniecie).
+    kursBezWlaczenia: 'Nie zapisano: kurs leczenia zostałby bez „Włączenia leczenia”, a ma inne punkty. Włączenie można poprawić, ale musi pozostać „Włączeniem leczenia” tego kursu.',
+    kursBezWlaczeniaUsuniecie: 'Nie usunięto: to jedyne „Włączenie leczenia” kursu, który ma inne punkty. Popraw je w edycji albo najpierw usuń pozostałe punkty kursu.',
+    // Tekst reguły po kursySprzeczne (jak teksty rodzaju punktu): punkt przechodzi do kursu bez Włączenia, choć
+    // Włączenie się nie zmienia (np. przesunięte Zakończenie odcina dalsze punkty kursu).
+    punktBezWlaczenia: 'Ten punkt należy do kursu z „Włączeniem leczenia” i nie może przejść do kursu bez Włączenia.'
   });
+  var NAZWY_RODZAJOW = { start: 'Włączenie leczenia', continue: 'Kontynuacja leczenia', end: 'Zakończenie leczenia' };
 
   // ---- Funkcje czyste --------------------------------------------------------------------------------------------
 
@@ -431,6 +469,240 @@
     };
   }
 
+  // ---- Reguła zmiany listy (P-GH-DO-KARTY etap 4a, wersja 5) ------------------------------------------------------
+
+  function kluczId(c) {
+    return '#' + String(c.id);
+  }
+  // Pierwsze id (String) powtórzone wśród punktów listy (wpisy niebędące obiektem pomijane) albo null.
+  function powtorzoneId(L) {
+    var byly = Object.create(null);
+    for (var i = 0; i < L.length; i += 1) {
+      var k = kluczId(L[i]);
+      if (byly[k]) return { id: String(L[i].id) };
+      byly[k] = true;
+    }
+    return null;
+  }
+  function wiekTekst(m) {
+    return Math.floor(m / 12) + ' l. ' + (m % 12) + ' mies.';
+  }
+  // Odmowy oceny „surowej” punktów listy L (same obiekty): punkt Włączenia, Kontynuacji albo Zakończenia jak nowy punkt
+  // na liście bez siebie (sprawdzRodzaj bez pomin) w swoim wieku według reguły kursów (wiekKursowy). Punkt bez wieku > 0
+  // nie należy do kursów — jego ocena to „wartosci” (jak sprawdzRodzaj bez wieku). Inny rodzaj — bez oceny (jak
+  // sprawdzRodzaj). Kolejność: najpierw punkty bez wieku (kolejność listy), potem punkty wg ghKursy (wiek, przy równym
+  // wieku Kontynuacja → Zakończenie → Włączenie). Wynik: [{ p, wiekM, kod, komunikat }].
+  function odmowySurowe(G, L) {
+    var wynik = [];
+    L.forEach(function (p) {
+      if (p.type !== 'start' && p.type !== 'continue' && p.type !== 'end') return;
+      if (!(wiekKursowy(G, p) > 0)) wynik.push({ p: p, wiekM: null, kod: 'wartosci', komunikat: KOMUNIKATY.wartosci });
+    });
+    G.ghKursy(L).forEach(function (k) {
+      k.punkty.forEach(function (p) {
+        var m = wiekKursowy(G, p);
+        var r = sprawdzRodzaj(L.filter(function (c) { return c !== p; }), p.type, { wiekM: m });
+        if (!r.ok) wynik.push({ p: p, wiekM: m, kod: r.kod, komunikat: r.komunikat });
+      });
+    });
+    return wynik;
+  }
+
+  // Niezmiennik „kurs nie traci Włączenia” (decyzja właściciela 2026-12-02). Naruszenie: kurs listy „przed” z Włączeniem
+  // W (k.wlaczenie — pierwsze „start” kursu wg ghKursy) i inny jego punkt p niż W, obecny w obu listach (String(id)),
+  // który po zmianie należy do kursu bez Włączenia. Samo W się nie liczy: kurs z samym Włączeniem może je stracić
+  // (usunięcie, zmiana rodzaju). Kurs bez Włączenia już przed zmianą (P-GH-BEZ-STARTU, W2) reguły nie dotyczy.
+  // Wynik: naruszenia w kolejności ghKursy listy „przed” — [{ W, kurs: numer kursu „przed”, p, pPo, wZmienione }];
+  // wZmienione — W zniknęło albo zmieniło rodzaj lub wiek kursowy (W bez wieku > 0 przy rodzaju start/continue/end:
+  // nie — odmowę „wartosci” daje ocena surowa).
+  function bezWlaczenia(G, A, B) {
+    var poId = Object.create(null);
+    B.forEach(function (p) { poId[kluczId(p)] = p; });
+    var kursPo = Object.create(null);
+    G.ghKursy(B).forEach(function (k) { k.punkty.forEach(function (p) { kursPo[kluczId(p)] = k; }); });
+    var wynik = [];
+    G.ghKursy(A).forEach(function (k) {
+      var W = k.wlaczenie;
+      if (!W) return;
+      var Wpo = poId[kluczId(W)];
+      var bezWieku = !!Wpo && RODZAJE.indexOf(Wpo.type) >= 0 && !(wiekKursowy(G, Wpo) > 0);
+      var wZmienione = !Wpo || (!bezWieku && (Wpo.type !== 'start' || wiekKursowy(G, Wpo) !== wiekKursowy(G, W)));
+      k.punkty.forEach(function (p) {
+        var kp = p !== W && poId[kluczId(p)] ? kursPo[kluczId(p)] : null;
+        if (kp && !kp.wlaczenie) wynik.push({ W: W, kurs: k.numer, p: p, pPo: poId[kluczId(p)], wZmienione: wZmienione });
+      });
+    });
+    return wynik;
+  }
+
+  // Reguła zmiany listy: przed → po (edycja, usunięcie; funkcja przyjmuje też dodanie, ale Karta przy dodaniu stosuje
+  // sprawdzRodzaj — decyzja właściciela 2026-12-02) nie może zabrać Włączenia kursowi z innymi punktami ani dać punktowi
+  // odmowy oceny surowej, której nie miał przed zmianą, ani innej niż przed zmianą (opis w nagłówku). Punkty dopasowane
+  // po String(id). Kolejność sprawdzeń:
+  //   1. powtórzone id w którejkolwiek liście → { ok:false, kod:'powtorzone-id', komunikat, id };
+  //   2. bez reguły kursów → { ok:false, kod:'brak-modulu', komunikat: odswiez } (jak sprawdzRodzaj);
+  //   3. kurs, którego Włączenie zniknęło albo zmieniło rodzaj lub wiek, a inny jego punkt trafia do kursu bez
+  //      Włączenia → { ok:false, kod:'kurs-bez-wlaczenia', komunikat: kursBezWlaczenia, punkt, kurs } — punkt: Włączenie
+  //      z listy „przed”, kurs: jego numer w liście „przed” (przed oceną surową: W84 K90 Z96 W102 K108 − W84 dostaje ten
+  //      komunikat, nie „Zakończenie musi być ostatnim punktem kursu”);
+  //   4. pierwsza nowa odmowa — najpierw punktów nowych albo zmienionych (rodzaj albo wiek kursowy inny niż przed),
+  //      potem pozostałych; w obu grupach kolejność odmowySurowe listy „po”:
+  //      punkt bez wieku > 0 → { ok:false, kod:'wartosci', komunikat: wartosci, punkt };
+  //      inaczej → { ok:false, kod:'kursy-sprzeczne', komunikat, punkt, regula } — komunikat: „Nie zapisano: kursy leczenia
+  //      stałyby się sprzeczne. Punkt „{nazwa rodzaju}” ({L} l. {M} mies.): {tekst reguły}”, regula — kod odmowy
+  //      sprawdzRodzaj (np. 'drugie-wlaczenie'), punkt — obiekt z listy „po”;
+  //   5. bez nowych odmów surowych, a punkt kursu z niezmienionym Włączeniem trafia do kursu bez Włączenia (np.
+  //      Zakończenie przesunięte do miesiąca Włączenia odcina Kontynuację z tego miesiąca) → { ok:false,
+  //      kod:'kursy-sprzeczne', regula:'punkt-bez-wlaczenia', punkt, komunikat } — punkt (z listy „po”): najpierw zmieniony,
+  //      potem pierwszy wg ghKursy listy „przed”; komunikat: kursySprzeczne + ' Punkt „{rodzaj}” ({L} l. {M} mies.): '
+  //      + punktBezWlaczenia;
+  //   6. inaczej { ok:true }.
+  // Niezmiennik: przy { ok:true } żaden punkt obecny w obu listach (poza samym Włączeniem kursu) nie przechodzi z kursu
+  // z Włączeniem do kursu bez Włączenia.
+  // Wpisy niebędące obiektem są pomijane (nie są punktami; wołający i tak wstrzymują zapis przy uszkodzonych wpisach);
+  // nie-tablica = pusta lista. Nie mutuje list.
+  function sprawdzZmiane(przed, po) {
+    var A = punktyListy(przed);
+    var B = punktyListy(po);
+    var pow = powtorzoneId(A) || powtorzoneId(B);
+    if (pow) return { ok: false, kod: 'powtorzone-id', komunikat: KOMUNIKATY.powtorzoneId, id: pow.id };
+    var G = regulaKursow();
+    if (!G) return odmowa('brak-modulu', KOMUNIKATY.odswiez);
+    var utraty = bezWlaczenia(G, A, B);
+    var bw = utraty.filter(function (u) { return u.wZmienione; })[0];
+    if (bw) return { ok: false, kod: 'kurs-bez-wlaczenia', komunikat: KOMUNIKATY.kursBezWlaczenia, punkt: bw.W, kurs: bw.kurs };
+    // Para (id, kod): odmowa nowa albo inna niż przed zmianą (id są tu jednoznaczne — krok 1).
+    var byly = Object.create(null);
+    odmowySurowe(G, A).forEach(function (o) { byly[kluczId(o.p)] = o.kod; });
+    var nowe = odmowySurowe(G, B).filter(function (o) { return byly[kluczId(o.p)] !== o.kod; });
+    // Najpierw odmowa punktu nowego albo zmienionego (inny rodzaj albo wiek niż przed zmianą) — komunikat mówi wtedy
+    // o punkcie, który lekarz właśnie zmienia; potem pozostałe, w kolejności odmowySurowe.
+    var stare = Object.create(null);
+    A.forEach(function (p) { stare[kluczId(p)] = p.type + '|' + wiekKursowy(G, p); });
+    var zmieniony = function (o) { return stare[kluczId(o.p)] !== o.p.type + '|' + wiekKursowy(G, o.p); };
+    if (!nowe.length) {
+      // Krok 5: Włączenie bez zmian, a punkt przechodzi do kursu bez Włączenia (np. przesunięte Zakończenie).
+      if (!utraty.length) return { ok: true };
+      var u = utraty.map(function (x) { return { p: x.pPo }; });
+      var up = (u.filter(zmieniony)[0] || u[0]).p;
+      var wiekUp = wiekKursowy(G, up);
+      return {
+        ok: false,
+        kod: 'kursy-sprzeczne',
+        komunikat: KOMUNIKATY.kursySprzeczne + ' Punkt „' + NAZWY_RODZAJOW[up.type] + '” (' + wiekTekst(wiekUp) + '): '
+          + KOMUNIKATY.punktBezWlaczenia,
+        punkt: up,
+        regula: 'punkt-bez-wlaczenia'
+      };
+    }
+    var n = nowe.filter(zmieniony).concat(nowe.filter(function (o) { return !zmieniony(o); }))[0];
+    if (n.kod === 'wartosci') return { ok: false, kod: 'wartosci', komunikat: KOMUNIKATY.wartosci, punkt: n.p };
+    return {
+      ok: false,
+      kod: 'kursy-sprzeczne',
+      komunikat: KOMUNIKATY.kursySprzeczne + ' Punkt „' + NAZWY_RODZAJOW[n.p.type] + '” (' + wiekTekst(n.wiekM) + '): '
+        + n.komunikat,
+      punkt: n.p,
+      regula: n.kod
+    };
+  }
+
+  // Nowa lista bez jedynego punktu o String(id): te same obiekty, ta sama kolejność, wpisy niebędące obiektem zostają;
+  // wejście bez zmian. Brak punktu, powtórzone id albo nie-tablica → null (powód podaje sprawdzUsuniecie).
+  function usun(lista, id) {
+    if (!Array.isArray(lista)) return null;
+    var klucz = String(id);
+    var indeks = -1;
+    for (var i = 0; i < lista.length; i += 1) {
+      var c = lista[i];
+      if (Object(c) === c && String(c.id) === klucz) {
+        if (indeks >= 0) return null;
+        indeks = i;
+      }
+    }
+    return indeks < 0 ? null : lista.slice(0, indeks).concat(lista.slice(indeks + 1));
+  }
+
+  // Usunięcie punktu według reguły zmiany listy: brak punktu o String(id) → { ok:false, kod:'brak-punktu', komunikat };
+  // dwa punkty o tym id → { ok:false, kod:'powtorzone-id', komunikat, id } (monitor zdjąłby oba); inaczej
+  // sprawdzZmiane(lista, usun(lista, id)), z tekstem usunięcia przy 'kurs-bez-wlaczenia' (usunięcie zabiera kursowi
+  // Włączenie tylko wtedy, gdy usuwany punkt jest tym Włączeniem — drugie „start” w kursie przejmuje rolę Włączenia).
+  function sprawdzUsuniecie(lista, id) {
+    var klucz = String(id);
+    var ile = punktyListy(lista).filter(function (c) { return String(c.id) === klucz; }).length;
+    if (!ile) return odmowa('brak-punktu', KOMUNIKATY.brakPunktu);
+    if (ile > 1) return { ok: false, kod: 'powtorzone-id', komunikat: KOMUNIKATY.powtorzoneId, id: klucz };
+    var r = sprawdzZmiane(lista, usun(lista, id));
+    if (r.kod === 'kurs-bez-wlaczenia') r.komunikat = KOMUNIKATY.kursBezWlaczeniaUsuniecie;
+    return r;
+  }
+
+  // ---- Dawka podawana z zapisanego punktu (P-GH-DO-KARTY etap 4a, wersja 5) --------------------------------------
+
+  // = computeDoseAbs monitora (gh_therapy_monitor.js): mg/d z dawki na kg i masy; jednostka tygodniowa → dose / 7.
+  function dobowaZDawkiNaKg(dose, weight, doseUnit) {
+    var d = parseFloat(dose);
+    var m = parseFloat(weight);
+    if (!isFinite(d) || !isFinite(m)) return undefined;
+    var naKgDobe = d;
+    if (doseUnit && String(doseUnit).toLowerCase().indexOf('tydz') >= 0) naKgDobe = d / 7;
+    var x = naKgDobe * m;
+    return isFinite(x) ? x : undefined;
+  }
+  // Program z tabeli programów (VildaGhProgramyDane, czytana przy wywołaniu) albo null. Przy powtórzonym kodzie — ostatni
+  // (jak kalkulator i VildaGhDawka.zakresProgramu; dane produkcyjne mają kody jednoznaczne).
+  function programDanych(kod) {
+    var D = w.VildaGhProgramyDane;
+    var P = D && Array.isArray(D.programy) ? D.programy : [];
+    for (var i = P.length - 1; i >= 0; i -= 1) if (P[i] && P[i].kod === kod) return P[i];
+    return null;
+  }
+  // Schemat, w którym zapisany punkt podawał dawkę: 'dobowy' | 'tygodniowy' | 'naPodanie' albo null (nieznany).
+  // Wartość pola z editDoseFieldValue monitora ma schemat „wartości”: tygodniowy przy jednostce z „tydz” (× 7), na podanie
+  // przy preparacie Increlexu (÷ 2), inaczej dobowy. Schemat „rzeczywisty”: preparat punktu znany modułowi dawki → jego
+  // schemat; preparat nieznany (brak, pusty, spoza danych) → jedyny schemat preparatów programu punktu zgodny z jednostką
+  // (jednostka tygodniowa → schemat tygodniowy, inna → pozostałe; SNP z jednostką dobową → dobowy, IGF-1 → na podanie);
+  // bez programu w tabeli albo przy kilku schematach — nieznany. Schemat znany = oba równe.
+  function schematPunktu(E, n) {
+    var tydz = !!(n.doseUnit && /tydz/i.test(n.doseUnit));
+    var P = E.preparat(n.drug);
+    var wartosci = tydz ? 'tygodniowy' : (P && P.schemat === 'naPodanie' ? 'naPodanie' : 'dobowy');
+    var rzeczywisty = P ? P.schemat : null;
+    if (!P) {
+      var prog = programDanych(n.program);
+      var schematy = [];
+      (prog && Array.isArray(prog.preparaty) ? prog.preparaty : []).forEach(function (lek) {
+        var Q = E.preparat(lek);
+        if (Q && (Q.schemat === 'tygodniowy') === tydz && schematy.indexOf(Q.schemat) < 0) schematy.push(Q.schemat);
+      });
+      rzeczywisty = schematy.length === 1 ? schematy[0] : null;
+    }
+    return rzeczywisty === wartosci ? wartosci : null;
+  }
+
+  // Wartość pola „dawka podawana” z zapisanego punktu w jednostce schematu preparatu `preparat` (wybranego w oknie):
+  // mg/dobę, mg/tydzień (Ngenla) albo mg na podanie (Increlex) — liczba albo null. Liczby 1:1 z editDoseFieldValue
+  // i computeDoseAbs monitora: doseAbs (gdy liczbowe, isFinite) albo dose × masa (jednostka tygodniowa: dose / 7 × masa),
+  // potem jednostka tygodniowa × 7, Increlex ÷ 2, Number(x.toFixed(3)); monitor daje napis, tu liczba (String(wynik) =
+  // napis monitora). REGUŁA BEZPIECZEŃSTWA (P-GH-DO-KARTY etap 4a): null — pole zostaje puste — gdy schemat punktu jest
+  // nieznany (schematPunktu) albo różny od schematu preparatu `preparat`, gdy `preparat` nie jest znany modułowi dawki
+  // i bez modułu dawki (opcje.dawka jak w polaZPodawanej) — inaczej wartość dobowa trafiłaby do pola „na podanie” (× 2
+  // przy zapisie) albo tygodniowa do pola dobowego (× 7). Także null, gdy dawki nie da się policzyć (monitor: pusty napis)
+  // albo wynik nie jest dodatni (0, ujemny, 0 po zaokrągleniu — monitor pokazałby taką liczbę; pole zostaje puste).
+  function podawanaZPunktu(punkt, preparat, opcje) {
+    var n = punkt;
+    if (Object(n) !== n) return null;
+    var E = modulDawki(opcje);
+    var Okno = E ? E.preparat(preparat) : null;
+    if (!Okno) return null;
+    var schemat = schematPunktu(E, n);
+    if (!schemat || schemat !== Okno.schemat) return null;
+    var a = n.doseAbs != null && isFinite(n.doseAbs) ? parseFloat(n.doseAbs) : dobowaZDawkiNaKg(n.dose, n.weight, n.doseUnit);
+    if (a == null || !isFinite(a)) return null;
+    var x = Number((schemat === 'tygodniowy' ? a * 7 : schemat === 'naPodanie' ? a / 2 : a).toFixed(3));
+    return x > 0 ? x : null;
+  }
+
   // ---- Funkcje z efektami (zależności czytane dopiero przy wywołaniu) -------------------------------------------
 
   function persistence() {
@@ -538,7 +810,7 @@
   }
 
   w.VildaGhPunkty = Object.freeze({
-    wersja: 4,
+    wersja: 5,
     KLUCZE: KLUCZE,
     RODZAJE: RODZAJE,
     KOMUNIKATY: KOMUNIKATY,
@@ -557,6 +829,10 @@
     uszkodzone: uszkodzone,
     bezUszkodzonych: bezUszkodzonych,
     komunikatyUszkodzonych: komunikatyUszkodzonych,
+    sprawdzZmiane: sprawdzZmiane,
+    sprawdzUsuniecie: sprawdzUsuniecie,
+    usun: usun,
+    podawanaZPunktu: podawanaZPunktu,
     wczytaj: wczytaj,
     zapisz: zapisz,
     gotowe: gotowe

@@ -67,6 +67,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'acorn';
+import { loadBrowserScript } from './load-browser-script.mjs';
 
 const KORZEN = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export const SEJF = 'vilda_vault.js';
@@ -230,6 +231,8 @@ export function bezOdsylania(zrodlo = ZRODLO_SEJFU) {
 }
 
 export function zaladujZrodlo(win, zrodlo, test = null) {
+  // Starszy sejf 276 ma własny, historyczny zestaw zależności.
+  if (zrodlo.includes('v.VildaSyncEpoch')) loadBrowserScript('vilda_sync_epoch.js', win);
   // Kopia bez licznika nie odwołuje się do __testEmisji; kopia z licznikiem bez obiektu testu — wyjątek przy emisji.
   new Function('window', 'globalThis', '__testEmisji', zrodlo)(win, win, test);
   return win;

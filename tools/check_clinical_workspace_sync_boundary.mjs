@@ -1,3 +1,4 @@
+import { reviewedSyncImportBase } from './sync-import-source-delta.mjs';
 // Verify the bounded clinical dispatch delta and restore both pinned transports.
 // This does not evaluate browser code, grant authority or bypass legacy guards.
 import { createHash } from 'node:crypto';
@@ -27,6 +28,7 @@ export function verifyClinicalWorkspaceSync(repository = root) {
     if (!base || entry.baseSHA256 !== base.sha256 || typeof entry.inserted !== 'string' || !entry.inserted
       || !Array.isArray(entry.patches) || JSON.stringify(entry.patches.map(patch => patch.name)) !== JSON.stringify(base.names)) fail('unexpected patch definitions');
     let source = readFileSync(resolve(repository, entry.path), 'utf8');
+    source = reviewedSyncImportBase(entry.path, source);
     if (digest(source) !== entry.integratedSHA256 || source.split(entry.inserted).length !== 2) fail('changed generated transport or fragment');
     source = source.replace(entry.inserted, '');
     for (const patch of entry.patches) {

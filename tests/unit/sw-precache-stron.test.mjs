@@ -51,13 +51,13 @@ const POMIJANE_W_JS = {
 // adresem, o który prosi przelicznik-jednostek.html. Lista zostaje na przyszłe wyjątki, każdy z powodem.
 const WYJATKI = {};
 
-function uruchomSW({ caches = null, fetch = null } = {}) {
+function uruchomSW({ caches = null, fetch = null, events = {} } = {}) {
   const self = {
     location: new URL(`${POCHODZENIE}/service-worker-kalorii.js`),
     registration: {},
     clients: { claim: async () => {} },
     crypto: webcrypto,
-    addEventListener() {},
+    addEventListener(type, handler) { events[type] = handler; },
     skipWaiting() {},
   };
   const wykonaj = new Function('self', 'caches', 'fetch', `${ZRODLO_SW}
@@ -359,9 +359,13 @@ describe('P-SW-PRECACHE: instalacja bez historii, kopia z poprzedniej pamięci, 
     // The home UI files join the existing verified transport. Their own
     // cache keys remain required; the single archive keeps the 600-request cap.
     // P-PRZERWANA-PRACA: vilda_przerwana_praca.js jedzie tą samą paczką, bez własnego żądania.
-    expect(ZASOBY_WIZYT.size).toBe(58);
+    expect(ZASOBY_WIZYT.size).toBe(60);
     expect(ZASOBY_WIZYT.has('/vilda_przerwana_praca.js?v=1')).toBe(true);
     expect(wpisy.has('/vilda_przerwana_praca.js?v=1')).toBe(true);
+    for (const script of ['/vilda_sync_epoch.js?v=1', '/vilda_epoch_sync.js?v=1']) {
+      expect(ZASOBY_WIZYT.has(script)).toBe(true);
+      expect(wpisy.has(script)).toBe(true);
+    }
     expect(ZASOBY_WIZYT.has('/vilda_ui_intents.js?v=4')).toBe(true);
     expect(wpisy.has('/vilda_ui_intents.js?v=4')).toBe(true);
     expect(ZASOBY_WIZYT.has('/vilda_icd10_favorites.js?v=1')).toBe(true);
@@ -757,4 +761,26 @@ describe('P-SW-PRECACHE: instalacja bez historii, kopia z poprzedniej pamięci, 
     expect(brakujace, 'rdzeń nowej wersji w komplecie').toEqual([]);
     expect([...stara.wpisy.keys()].filter(historyczny), 'historia starej pamięci przycięta').toEqual([]);
   });
+});
+
+it('synchronizacja, Authorization i no-store zawsze pobierają świeżą odpowiedź', async () => {
+  const events = {};
+  let reads = 0;
+  uruchomSW({ events, fetch: async (_request, options) => {
+    expect(options.cache).toBe('no-store');
+    return new Response(String(++reads));
+  } });
+  // Brak Cache Storage w tej atrapie wykrywa także niezamierzony odczyt lub zapis.
+  const tests = [
+    new Request('https://sync.vildasync.com/fikcyjny-test'),
+    new Request('https://vilda-sync.maciej-4b9.workers.dev/fikcyjny-test'),
+    new Request('https://przyklad.test/zasob', { headers: { Authorization: 'Bearer fikcyjny' } }),
+    new Request('https://przyklad.test/zasob', { cache: 'no-store' }),
+    new Request('https://przyklad.test/zasob', { headers: { 'cache-control': 'private, no-store' } }),
+  ];
+  for (const [index, request] of tests.entries()) {
+    let promised;
+    events.fetch({ request, respondWith(promise) { promised = promise; } });
+    expect(await (await promised).text()).toBe(String(index + 1));
+  }
 });

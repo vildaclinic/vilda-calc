@@ -243,7 +243,9 @@ describe('A13 — kontrole: co się nie zmienia', () => {
     const d = await konto();
     const x = await karta(d.v, [[60]]);
     await d.v.removePatient(x);
-    const w = await d.v.importLegacyJsonPatient(Object.assign(payload([60, 66]), { patientId: x }));
+    const plik = Object.assign(payload([60, 66]), { patientId: x });
+    await expect(d.v.importLegacyJsonPatient(plik)).rejects.toThrow(/potwierdzenia/);
+    const w = await d.v.importLegacyJsonPatient(plik, { confirmLegacyTarget: review => review.patientId === x });
     expect(w.patientId).toBe(x);
     expect(await stan(d, x)).toEqual({ rekord: true, wersje: 1, nagrobek: false });
   });

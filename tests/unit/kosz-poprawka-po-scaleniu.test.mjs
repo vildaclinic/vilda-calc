@@ -487,7 +487,12 @@ describe.skipIf(!POPRAWKA_PO_KOSZU_W_KARCIE_SCALONEJ)('poprawka po Koszu w karci
     {
       const s = await swiat({});
       const plik = await s.T.vault.exportPatientEnvelope(s.X);
-      krok(); const b = await blad(() => s.K.vault.importPatientFromEnvelope(plik, HASLO));
+      const przed=await stanU(s.K,s.et,s.v);
+      await expect(s.K.vault.importPatientFromEnvelope(plik,HASLO)).rejects.toThrow(/potwierdzenia/);
+      expect(await stanU(s.K,s.et,s.v)).toEqual(przed);
+      krok(); const b = await blad(() => s.K.vault.importPatientFromEnvelope(plik, HASLO, {
+        confirmMovedVisits: review => review.patientId===s.X && review.otherPatients.includes(s.Y) && review.restore===1 && review.keep===1,
+      }));
       w['import pliku X'] = { blad: b, K: await stanU(s.K, s.et, s.v) };
     }
     {
@@ -542,7 +547,8 @@ const OCZEKIWANE_INNE = {
   'Q bez rekordu': { K: { karty: { X: ['21', 'v:44'], Y: ['30'] }, v: 'X', kosz: [] }, bledy: [] },
   'Przywróć po regule': { poRegule: { karty: { Y: ['21', '30', '30', 'v:44'] }, v: 'Y z chwilą', kosz: [] }, dk: null, pr: null, poPrzywroceniu: { karty: { Y: ['21', '30', '30', 'v:44'] }, v: 'Y z chwilą', kosz: [] }, K: { karty: { Y: ['21', '30', '30', 'v:44'] }, v: 'Y z chwilą', kosz: [] }, T: { karty: { Y: ['21', '30', '30', 'v:44'] }, v: 'Y z chwilą', kosz: [] } },
   'Przywróć przed poprawką': { poPrzywroceniu: { karty: { Y: ['21', '30', '30', 'v:20'] }, v: 'Y z chwilą', kosz: [] }, K: { karty: { Y: ['21', '30', '30', 'v:20'] }, v: 'Y z chwilą', kosz: [] }, T: { karty: { Y: ['21', '30', '30', 'v:20'] }, v: 'Y z chwilą', kosz: [] } },
-  'importy': { 'import pliku X': { blad: null, K: { karty: { Y: ['30', '30'], X: ['21', 'v:44'] }, v: 'X', kosz: [] } }, 'Scal kopię konta T na K': { blad: null, K: { karty: { Y: ['21', '30', '30'] }, v: null, kosz: ['Y z chwilą'] } }, 'odtworzenie konta K na R, potem pełna kopia T': { blad: null, blad2: null, R: { karty: { Y: ['21', '30', '30'], X: ['v:44'] }, v: 'X', kosz: [] } } },
+  // Import X przywraca wskazaną wizytę v z kosza po potwierdzeniu. Wizyta 21 pozostaje na aktywnej karcie Y.
+  'importy': { 'import pliku X': { blad: null, K: { karty: { Y: ['21', '30', '30'], X: ['v:44'] }, v: 'X', kosz: [] } }, 'Scal kopię konta T na K': { blad: null, K: { karty: { Y: ['21', '30', '30'] }, v: null, kosz: ['Y z chwilą'] } }, 'odtworzenie konta K na R, potem pełna kopia T': { blad: null, blad2: null, R: { karty: { Y: ['21', '30', '30'], X: ['v:44'] }, v: 'X', kosz: [] } } },
   'wyścig „Usuń pacjenta” karty scalonej Y': { gdzie: 'okno', wOknie: null, poOknie: { karty: { X: ['21'] }, v: null, kosz: ['Y z chwilą'] }, K: { karty: { X: ['21', 'v:44'] }, v: 'X', kosz: [] }, T: { karty: { X: ['21', 'v:44'] }, v: 'X', kosz: [] } },
   'wyścig „Przywróć” v w karcie scalonej Y': { gdzie: 'okno', wOknie: null, poOknie: { karty: { Y: ['21', '30', '30', 'v:20'] }, v: 'Y z chwilą', kosz: [] }, K: { karty: { Y: ['21', '30', '30', 'v:20'] }, v: 'Y z chwilą', kosz: [] }, T: { karty: { Y: ['21', '30', '30', 'v:20'] }, v: 'Y z chwilą', kosz: [] } },
 };

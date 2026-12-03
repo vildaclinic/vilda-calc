@@ -157,9 +157,8 @@ describe('Care-plan recovery from an already acknowledged cloud version', () => 
     else f.state.account = 'fictional-changed-account';
     release();
     const results = await both;
-    // P-SESJA-ZAPISU: pobranie przerwane przez inne zalogowane konto kończy się kodem SESSION_CHANGED.
-    const code = boundary === 'account' ? 'SESSION_CHANGED' : 'VAULT_LOCKED';
-    expect(results[1]).toMatchObject({ status: 'rejected', reason: { code } });
+    // Both operations started before the session ended, including the pull waiting for its peer.
+    for (const result of results) expect(result).toMatchObject({ status: 'rejected', reason: { code: 'SESSION_CHANGED' } });
     expect(f.blobGets()).toHaveLength(1);
   });
 

@@ -182,6 +182,8 @@ function PatientClinicalRouteFailure(operation) {
   return error;
 }
 function PatientClinicalLegacyAllowed(operation) {
+  if ((operation === 'apply-sync-delta' || operation === 'direct-delta') &&
+      n.VildaVault && typeof n.VildaVault.epochSyncRequired === 'function' && n.VildaVault.epochSyncRequired()) return false;
 if (WorkspaceIntegrationProtected()) return false;
 
   var error = PatientClinicalRouteFailure(operation);

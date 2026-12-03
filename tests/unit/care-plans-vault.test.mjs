@@ -661,7 +661,7 @@ describe('Plany opieki — real encrypted vault and shared patient records', () 
     await mutate(a, plan, 'result', { stepId, dateISO: DAY, text: 'Fikcyjny opis do eksportu.', continuation: 'next',
       next: { title: 'Fikcyjna kontrola po imporcie', kind: 'Kontrola', state: 'pending', reminderDateISO: '2027-04-29', eventDateISO: '2027-04-29' } });
     const before = await a.vault.getCarePlan(plan.id), envelope = await a.vault.exportPatientEnvelope(a.patientId), b = await device();
-    const imported = await b.vault.importPatientFromEnvelope(envelope, a.password), after = await b.vault.getCarePlan(plan.id);
+    const imported = await b.vault.importPatientFromEnvelope(envelope, a.password, {confirmSeparatePatient: review => review.patientId === a.patientId}), after = await b.vault.getCarePlan(plan.id);
     expect(after.patientId).toBe(imported.patientId); expect(after.steps).toEqual(before.steps); expect(after.log).toEqual(before.log);
     expect((await b.vault.getPatientNote(after.steps[0].resultNoteId)).body).toContain('Fikcyjny opis do eksportu.');
   });
@@ -1081,7 +1081,7 @@ describe('care-plan flow repairs preserve independent calendar and clinical fact
   it('retains detachment through patient export/import and whole-account backup', async () => {
     const a = await device(), { plan, stepId } = await add(a, await create(a), { eventDateISO: '2026-11-03' }), id = plan.steps[0].calendarNoteId;
     await mutate(a, plan, 'editStep', { stepId, step: { detachEvent: true } });
-    const b = await device(); await b.vault.importPatientFromEnvelope(await a.vault.exportPatientEnvelope(a.patientId), a.password);
+    const b = await device(); await b.vault.importPatientFromEnvelope(await a.vault.exportPatientEnvelope(a.patientId), a.password, {confirmSeparatePatient: review => review.patientId === a.patientId});
     expect((await b.vault.getPatientNote(id)).careContext).toBeNull();
     const c = await device(); await c.vault.restoreVaultBackup(await a.vault.exportVaultBackup(), a.password);
     expect((await c.vault.getPatientNote(id)).careContext).toBeNull();

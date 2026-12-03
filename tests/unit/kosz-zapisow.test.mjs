@@ -315,7 +315,12 @@ describe('jawny import zdejmuje nagrobek (jak u pacjentów)', () => {
     await B.mergeSyncPayload(await A.exportSyncPayload()); // B też ma nagrobek
 
     przesunZegar(DZIEN);
-    const imp = await A.importPatientFromEnvelope(plik);
+    await expect(A.importPatientFromEnvelope(plik)).rejects.toThrow(/potwierdzenia/);
+    expect(await idWersji(A, patientId)).not.toContain(zly);
+    const imp = await A.importPatientFromEnvelope(plik, undefined, {
+      confirmPatientIdentity: review => review.patientId === patientId &&
+        review.source.name === ALICJA.name && review.target.name === ADAM.name,
+    });
     expect(imp.addedSnapshots).toBe(1);
     expect(await idWersji(A, patientId)).toContain(zly);
     expect(await A.listTrashedSnapshots()).toEqual([]);
@@ -444,7 +449,7 @@ describe('strażniki źródła', () => {
     expect(scalPacjenta.match(/if \(Bkz_pomin\(ctx, F\.patientId, S\)\) continue;/g)).toHaveLength(2);
     expect(src).toContain('const Bsl_w=await Bsl_scalPacjenta(F,j,H,R,Bkz_S,i,e);');
     expect(src).toContain('trashedSnapshotCount:Bkz_n,prunedSnapshotCount:Bkz_S.przyciete||0');
-    expect(src).toContain('snapshotTombstones:await Bkz_eksport()');
+    expect(src).toContain('const snapshotTombstones=await Bkz_eksport(account);account();');
   });
 });
 

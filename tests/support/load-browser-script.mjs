@@ -19,6 +19,9 @@ const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url))
 // trajektoria bierze kursy otyłości (kursyOtylosci). Bez niego moduł trajektorii nie pada, tylko cicho
 // wraca do reguły sprzed raty 4 (Zakończenie + przerwa ≥ 3 mies.), więc testy kursów sprawdzałyby starą regułę.
 const ZALEZNOSCI = {
+  'vilda_sync.js': ['vilda_init.js', 'vilda_epoch_sync.js'],
+  'vilda_vault.js': ['vilda_init.js', 'vilda_sync_epoch.js'],
+  'vilda_realtime.js': ['vilda_init.js'],
   // Patient database UI is a declared dependency of every auth entry point.
   'vilda_auth_ui.js': ['vilda_patients_list.js'],
   // The calculator and main patient history now share the same pure dictionary
@@ -51,6 +54,10 @@ const ZALEZNOSCI = {
   // P-GH-PUNKTY-API: bez modułu dawki Increlex liczy się bez × 2 (dawka na podanie) — cicho, z flagą
   // bezModuluDawki, więc test bez niego sprawdzałby inną regułę niż produkcja.
   'vilda_gh_punkty.js': ['vilda_gh_dawka_dane.js', 'vilda_gh_dawka.js'],
+  // P-GH-DO-KARTY etap 4a (rata 1): VildaGhDawka.zakresProgramu i VildaGhPunkty.podawanaZPunktu (punkt bez znanego
+  // preparatu) czytają tabelę VildaGhProgramyDane; bez niej zwracają null — cicho, więc test bez pliku danych sprawdzałby
+  // brak zakresu i puste pole dawki zamiast reguły z produkcji (docpro.html i index.html ładują oba pliki).
+  'vilda_gh_dawka.js': ['vilda_gh_programy_dane.js'],
   // P-GH-DO-KARTY etap 2 krok 3 (dawki odniesienia): 100% w „% dawki zalecanej” czyta tabela
   // VildaGhProgramyDane.dawkiOdniesienia; bez niej ghRecommendedDose i ghDosePercent zwracają null — cicho,
   // więc test bez pliku danych sprawdzałby brak procentu zamiast reguły z produkcji (strony ładują oba pliki).

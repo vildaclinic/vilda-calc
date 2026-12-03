@@ -10,6 +10,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const SCRIPT = 'tests/support/static-server.mjs';
 const EXPECTED_PATHS = [
   '/vilda_ui_intents.js', '/vilda_przerwana_praca.js',
+  '/vilda_sync_epoch.js', '/vilda_epoch_sync.js',
   '/vilda_docpro_visit_guard.js',
   '/vilda_visit_context.js', '/vilda_visit_history_ui.js', '/vilda_visit_history_ui.css',
   '/vilda_home_workspace.js', '/vilda_home_workspace.css',
@@ -106,7 +107,7 @@ describe('actual E2E static-server service-worker endpoint', () => {
     const { child, origin } = await startServer(directory);
     const response = await fetch(origin + '/__test-service-worker-kalorii.js');
     expect(response.status).toBe(500);
-    expect(await response.text()).toContain('requires exactly the 58 versioned UI resources');
+    expect(await response.text()).toContain(`requires exactly the ${EXPECTED_PATHS.length} versioned UI resources`);
     const page = await fetch(origin + '/index.html');
     expect(page.status).toBe(200);
     expect(await page.text()).toContain('Fictional server fixture');

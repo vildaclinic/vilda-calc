@@ -54,7 +54,7 @@ function okno(ss, ls, locks) {
     console: { log() {}, info() {}, warn() {}, error() {}, debug() {} },
   };
   win.window = win; win.self = win; win.top = win;
-  for (const f of ['vilda_crypto.js', 'vilda_retention.js', SEJF.N]) new Function('window', 'globalThis', readFileSync(path.join(repo, f), 'utf8'))(win, win);
+  for (const f of ['vilda_crypto.js', 'vilda_retention.js', 'vilda_sync_epoch.js', SEJF.N]) new Function('window', 'globalThis', readFileSync(path.join(repo, f), 'utf8'))(win, win);
   return win;
 }
 // „Trwała baza” urządzenia (rola IndexedDB vilda_user_<id>) z licznikiem rekordów cienia, które do niej trafiły.

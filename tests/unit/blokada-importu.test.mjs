@@ -449,6 +449,42 @@ describe('Import, kopie konta i blokady innych pacjentów (Web Locks)', () => {
     expect(notatki).not.toHaveBeenCalled();
   });
 
+  it.each(['write-error', 'cancel'])('nie publikuje częściowej kopii i zachowuje aktywne konto o tej samej nazwie (%s)', async (mode) => {
+    const source = await inneUrzadzenie();
+    await karta(source.v, [[60], [60, 66]], 'Źródło');
+    const backup = await source.v.exportVaultBackup();
+    const vault = okno(null), store = vault.createInMemoryAdapter();
+    let restoring = false, writes = 0, stagedId;
+    const controller = new AbortController();
+    const adapter = new Proxy(store, { get(target, key) {
+      if (key !== 'putSnapshotForUser') return target[key];
+      return async (id, value) => {
+        if (restoring && ++writes === 2) {
+          stagedId = id;
+          if (mode === 'cancel') controller.abort();
+          else throw new Error('FIKCYJNY_BLAD_ZAPISU_KOPII');
+        }
+        return target.putSnapshotForUser(id, value);
+      };
+    } });
+    vault.setStorageAdapter(adapter);
+    await vault.createUser('Fikcyjne#Konto2026!', { label: 'Ta sama nazwa', iterations: 10000 });
+    const [active] = await vault.listUsers();
+    await karta(vault, [[60]], 'Obecna karta');
+    const before = await store.listPatientsForUser(active.userId);
+    const unlock = vi.fn();
+    vault.onUnlock(unlock);
+    restoring = true;
+    await expect(vault.restoreVaultBackup(backup, source.haslo, { label: active.label, signal: controller.signal }))
+      .rejects.toThrow(mode === 'cancel' ? /anulowano/i : /FIKCYJNY_BLAD_ZAPISU_KOPII/);
+    expect(stagedId).toBeTruthy();
+    expect((await vault.listUsers()).map(user => user.userId)).toEqual([active.userId]);
+    expect(vault.getCurrentUser()).toMatchObject({ userId: active.userId, label: active.label });
+    expect(await store.listPatientsForUser(active.userId)).toEqual(before);
+    expect(await store.getUserMeta(stagedId)).toBeFalsy();
+    expect(unlock).not.toHaveBeenCalled();
+  });
+
   it('odtworzenie kopii konta: słuchacze odblokowania (start synchronizacji) ruszają dopiero po zapisie całej kopii (A6)', async () => {
     const d = await urzadzenie(false);
     await karta(d.A, [[60], [60, 66]], 'Jan');
@@ -483,5 +519,53 @@ describe('Strażnik: pominięcie końca scalania kosza tylko w imporcie', () => 
     // Publiczne API nie wystawia znacznika: jedyne pole z nim to opcje wewnętrznego Le w ns.
     expect(src.match(/:\s*Bpb_IMPORT\s*[,}]/g)).toEqual([':Bpb_IMPORT,']);
     expect(src.match(/Bpb_imp:Bpb_IMPORT/g)).toHaveLength(1);
+  });
+});
+
+describe('Tożsamość w kopii pacjenta', () => {
+  it('podgląd i zapis wymagają zgodnego identyfikatora, a anulowanie pozostawia obie karty bez zmian', async () => {
+    const source = await inneUrzadzenie(), target = await inneUrzadzenie();
+    const sourceId = await karta(source.v, [[60]], 'Przykład');
+    const targetId = await karta(target.v, [[56]], 'Przykład');
+    const original = await source.v.exportPatientEnvelope(sourceId);
+    const parsed = typeof original === 'string' ? JSON.parse(original) : original;
+    const inconsistent = { ...parsed, metadata: { ...parsed.metadata, patientId: targetId } };
+    const before = await idWersji(target.v, targetId);
+    await expect(target.v.previewPatientEnvelope(inconsistent, source.haslo)).rejects.toThrow(/tożsamość/);
+    await expect(target.v.importPatientFromEnvelope(inconsistent, source.haslo)).rejects.toThrow(/tożsamość/);
+    await expect(target.v.importPatientFromEnvelope(original, source.haslo, { confirmSeparatePatient: () => false })).rejects.toThrow(/anulowany/);
+    expect(await idWersji(target.v, targetId)).toEqual(before);
+    expect(await target.v.getPatient(sourceId)).toBeNull();
+
+    const decide = vi.fn(() => true);
+    expect(await target.v.previewPatientEnvelope(original, source.haslo)).toMatchObject({patientId:sourceId,snapshotCount:1});
+    expect(await target.v.importPatientFromEnvelope(original, source.haslo, {confirmSeparatePatient:decide})).toMatchObject({patientId:sourceId,isNew:true});
+    expect(decide).toHaveBeenCalledWith(expect.objectContaining({patientId:sourceId,snapshots:1}));
+    expect(await idWersji(target.v, targetId)).toEqual(before);
+    expect(await idWersji(target.v, sourceId)).toHaveLength(1);
+  });
+
+  it('wymaga decyzji przy innym opisie tożsamości pod tym samym identyfikatorem', async () => {
+    const source=await inneUrzadzenie(), target=await inneUrzadzenie();
+    const id=await karta(source.v,[[60]],'Alfa');
+    await target.v.savePatient(payload([56],'Beta'),{patientId:id,dedup:false});
+    const envelope=await source.v.exportPatientEnvelope(id),before=await idWersji(target.v,id);
+    await expect(target.v.importPatientFromEnvelope(envelope,source.haslo)).rejects.toThrow(/potwierdzenia/);
+    expect(await idWersji(target.v,id)).toEqual(before);
+    const decide=vi.fn(()=>true);
+    expect(await target.v.importPatientFromEnvelope(envelope,source.haslo,{confirmPatientIdentity:decide})).toMatchObject({patientId:id,isNew:false});
+    expect(decide).toHaveBeenCalledWith(expect.objectContaining({patientId:id,source:expect.objectContaining({name:'Testowy Alfa'}),target:expect.objectContaining({name:'Testowy Beta'})}));
+  });
+
+  it('odrzuca zbyt duży plik lub zestaw przed odczytem i zbyt głęboki JSON przed parsowaniem', () => {
+    const win={crypto:globalThis.crypto,TextEncoder,TextDecoder};
+    win.window=win;
+    loadBrowserScript('vilda_crypto.js',win);
+    const api=win.VildaCrypto, file={size:41*1024*1024};
+    expect(()=>api.checkBackupFiles([file])).not.toThrow();
+    expect(()=>api.checkBackupFiles([file,file])).toThrow(/limit/);
+    expect(()=>api.checkBackupFiles([{size:81*1024*1024}])).toThrow(/limit/);
+    expect(()=>api.checkImportJson(JSON.stringify({name:'Test "[]:"'}))).not.toThrow();
+    expect(()=>api.checkImportJson('['.repeat(97)+'0'+']'.repeat(97))).toThrow(/limit/);
   });
 });
