@@ -90,7 +90,12 @@ async function deployment() {
           }
           return source.slice(start);
         };
-        expect(nativeClearTail(currentSource)).toBe(nativeClearTail(previousSource));
+        // P-PRZERWANA-PRACA appends two frozen key inventories to the export object;
+        // the native clear implementations stay byte-identical.
+        const przerwanaPracaExports = ',TAB_WORK_KEYS:Bpp_TAB_WORK,DRAFT_KEYS:Bpp_KLUCZE';
+        const currentTail = nativeClearTail(currentSource);
+        expect(currentTail.split(przerwanaPracaExports)).toHaveLength(2);
+        expect(currentTail.replace(przerwanaPracaExports, '')).toBe(nativeClearTail(previousSource));
       }
       return { name, previousSha256: previous, sha256: current, unchanged: current === previous };
     });

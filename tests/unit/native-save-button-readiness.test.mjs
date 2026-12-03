@@ -164,3 +164,50 @@ describe('actual native Save button reflects producer readiness', () => {
     expect(h.win.collectUserData).not.toHaveBeenCalled(); expect(h.win.VildaVault.savePatient).not.toHaveBeenCalled();
   });
 });
+
+// P-FORMULARZ-BEZ-KARTY: on a classic page (no Gabinet visit routing) only this gate keeps
+// a kartoteka form without its card from being saved as a new, duplicate patient.
+describe('classic Save of a kartoteka form without an open card', () => {
+  const FORM = Object.freeze({ patientId: 'fictional-card-not-open', name: 'Fikcyjny Pacjent Bez Karty' });
+  const TIP = 'Formularz pacjenta Fikcyjny Pacjent Bez Karty nie ma otwartej karty, więc nie można go zapisać. Wyczyść formularz albo wybierz pacjenta z listy.';
+  function unbound(form) {
+    const h = environment();
+    let current = form;
+    const announce = () => h.win.document.dispatchEvent(new h.win.CustomEvent('vilda:unbound-form-changed'));
+    h.win.VildaSaveStatusIndicator = { getUnboundForm: () => current };
+    announce();
+    // The form was loaded from the card and then edited, so the import/export writer would enable Save.
+    h.win.lastLoadedData = { version: 1, name: FORM.name, visit: { patientId: FORM.patientId } };
+    h.win.hasUserModifiedAfterLoad = true;
+    return { ...h, set(value) { current = value; announce(); } };
+  }
+
+  it('keeps Save disabled in both button writers and says why', () => {
+    const h = unbound(FORM);
+    expect(h.button.disabled).toBe(true);
+    expect(h.button.getAttribute('aria-disabled')).toBe('true');
+    expect(h.button.getAttribute('data-tip')).toBe(TIP);
+    // An edit runs the import/export writer after the menu's gate.
+    expect(h.win.VildaDataImportExport.updateSaveBtnVisibility()).toBe(false);
+    expect(h.button.disabled).toBe(true);
+    expect(h.win.VildaVault.savePatient).not.toHaveBeenCalled();
+  });
+
+  it('lifts the gate when the form is no longer without its card', () => {
+    const h = unbound(FORM);
+    expect(h.button.disabled).toBe(true);
+    h.set(null);
+    expect(h.button.disabled).toBe(false);
+    expect(h.button.getAttribute('data-tip')).toBeNull();
+    expect(h.win.VildaDataImportExport.updateSaveBtnVisibility()).toBe(true);
+    expect(h.button.disabled).toBe(false);
+  });
+
+  it('control: the same edited form without the qualifier can be saved', () => {
+    const h = unbound(null);
+    expect(h.button.disabled).toBe(false);
+    expect(h.button.getAttribute('data-tip')).toBeNull();
+    expect(h.win.VildaDataImportExport.updateSaveBtnVisibility()).toBe(true);
+    expect(h.button.disabled).toBe(false);
+  });
+});

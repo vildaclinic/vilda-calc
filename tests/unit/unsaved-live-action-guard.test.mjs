@@ -355,3 +355,80 @@ describe('Successful own save waits for the actual DOB restoration boundary', ()
     expect(h.resets).toHaveBeenCalledTimes(1); expect(h.listenerCount()).toBe(0); expect(vi.getTimerCount()).toBe(0);
   });
 });
+
+// P-FORMULARZ-BEZ-KARTY (owner decision 2026-12-02): a kartoteka form without an
+// open card cannot be saved (a new save would duplicate the patient). The guard
+// asks only whether to discard it. The decision and k() are unchanged.
+describe('P-FORMULARZ-BEZ-KARTY: discard-only question for a form without an open card', () => {
+  const FORM = Object.freeze({ patientId: 'fictional-card-without-tab-id', name: 'Fikcyjny Pacjent Bez Karty' });
+  function unbound(options) {
+    const h = environment(options);
+    h.indicator.getUnboundForm = vi.fn(state => state === 'new_patient' ? FORM : null);
+    return h;
+  }
+
+  it('offers no save on Clear and clears only after the explicit discard', () => {
+    const h = unbound(), event = h.clickClear();
+    expect(event.preventDefault).toHaveBeenCalledTimes(1);
+    expect(h.indicator.getUnboundForm).toHaveBeenCalledWith('new_patient');
+    const dialog = h.dialog();
+    expect(dialog?.getAttribute('aria-label')).toBe('Odrzucić niezapisany formularz pacjenta Fikcyjny Pacjent Bez Karty?');
+    expect(dialog.textContent).toContain('Formularz bez otwartej karty');
+    expect(dialog.textContent).toContain('Dane w formularzu pochodzą z karty pacjenta, ale karta nie jest otwarta, więc nie można ich zapisać. Wyczyszczenie pól je usunie.');
+    expect(dialog.textContent).toContain('W formularzu: Fikcyjny Pacjent Bez Karty (bez otwartej karty)');
+    expect(dialog.textContent).not.toContain('nowy pacjent (bez karty)');
+    expect(h.button('Zapisz nowego i wyczyść')).toBeUndefined();
+    expect(h.resets).not.toHaveBeenCalled(); expect(h.field.value).toBe('11');
+    h.button('Odrzuć formularz i wyczyść').click();
+    expect(h.resets).toHaveBeenCalledTimes(1);
+    expect(h.save).not.toHaveBeenCalled(); expect(h.sidebarClicks).not.toHaveBeenCalled();
+    for (const writer of Object.values(h.writes)) expect(writer).not.toHaveBeenCalled();
+  });
+
+  it('Anuluj keeps the form', () => {
+    const h = unbound(); h.clickClear();
+    h.button('Anuluj').click();
+    expect(h.resets).not.toHaveBeenCalled(); expect(h.field.value).toBe('11'); expect(h.save).not.toHaveBeenCalled();
+  });
+
+  it('loading another patient discards the form without a save offer and revalidates the decision', () => {
+    const h = unbound(), proceed = vi.fn();
+    h.win.VildaUnsavedGuard.run({ reason: 'load', onProceed: proceed });
+    expect(h.dialog()?.getAttribute('aria-label')).toBe('Odrzucić niezapisany formularz pacjenta Fikcyjny Pacjent Bez Karty?');
+    expect(h.dialog().textContent).toContain('Wczytanie innego pacjenta je usunie.');
+    expect(h.button('Zapisz nowego i wczytaj')).toBeUndefined();
+    h.button('Odrzuć formularz i wczytaj').click();
+    expect(proceed).toHaveBeenCalledOnce(); expect(h.save).not.toHaveBeenCalled();
+    const stale = unbound(), late = vi.fn();
+    stale.win.VildaUnsavedGuard.run({ reason: 'load', onProceed: late });
+    stale.invalidate(); stale.button('Odrzuć formularz i wczytaj').click();
+    expect(late).not.toHaveBeenCalled();
+  });
+
+  it('reverse: a typed new patient keeps „Zapisz nowego i wyczyść”', () => {
+    const h = environment(); h.indicator.getUnboundForm = vi.fn(() => null);
+    h.clickClear();
+    expect(h.dialog()?.getAttribute('aria-label')).toBe('Zapisać wpisane dane przed wyczyszczeniem?');
+    expect(h.dialog().textContent).toContain('Nowy pacjent — niezapisany');
+    expect(h.dialog().textContent).toContain('W formularzu: nowy pacjent (bez karty)');
+    expect(h.button('Zapisz nowego i wyczyść')).toBeDefined();
+    expect(h.button('Odrzuć formularz i wyczyść')).toBeUndefined();
+  });
+
+  it('reverse: an open card with changes keeps its save offer', () => {
+    const h = unbound({ cached: 'saved', live: 'dirty' }); h.clickClear();
+    expect(h.dialog()?.getAttribute('aria-label')).toBe('Zapisać zmiany przed wyczyszczeniem?');
+    expect(h.button('Odrzuć formularz i wyczyść')).toBeUndefined();
+  });
+
+  it('reverse: pending Klirens keeps its own question', () => {
+    const h = unbound({ pendingClcr: true }); h.clickClear();
+    expect(h.button('Odrzuć formularz i wyczyść')).toBeUndefined();
+  });
+
+  it('a failing qualifier falls back to the existing question', () => {
+    const h = environment(); h.indicator.getUnboundForm = vi.fn(() => { throw new Error('Fikcyjny błąd kwalifikatora.'); });
+    h.clickClear();
+    expect(h.button('Zapisz nowego i wyczyść')).toBeDefined();
+  });
+});

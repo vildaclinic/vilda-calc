@@ -146,3 +146,239 @@ describe('Karta Pacjenta w chipie — rzeczywisty listener nawigacji', () => {
     expect(env.tip.mock.calls[0][1]).toContain('Zaloguj się');
   });
 });
+
+// P-FORMULARZ-BEZ-KARTY: the same production slices (save projection, palette,
+// Clear contexts and the popover's card offer) on a Start-like form whose
+// kartoteka patient has no open card. Fictional data only.
+const palette = source.slice(source.indexOf('var de={'), source.indexOf(',h=null,O=!1;'));
+const UNBOUND = Object.freeze({ patientId: 'fikcyjny-pacjent-bez-karty', name: 'Fikcyjny Pacjent Bez Karty' });
+const UNBOUND_TITLE = 'Formularz pacjenta Fikcyjny Pacjent Bez Karty bez otwartej karty. Nie można go zapisać — wyczyść formularz albo wybierz pacjenta z listy.';
+
+function element(attributes = {}, children = {}) {
+  const values = new Map(Object.entries(attributes));
+  return {
+    textContent: '', innerHTML: '', hidden: false, isConnected: true, disabled: false,
+    getAttribute: name => values.has(name) ? values.get(name) : null,
+    setAttribute: (name, value) => { values.set(name, String(value)); },
+    removeAttribute: name => { values.delete(name); },
+    hasAttribute: name => values.has(name),
+    toggleAttribute: (name, on) => { if (on) values.set(name, ''); else values.delete(name); },
+    querySelector: selector => children[selector] || null,
+    closest: () => null, addEventListener: vi.fn(), focus: vi.fn(),
+    classList: { add: vi.fn(), remove: vi.fn(), contains: () => false },
+  };
+}
+
+function unboundStart({ patientId = null, state = 'new_patient', form = UNBOUND, record = { patientId: UNBOUND.patientId } } = {}) {
+  const storage = new Map(patientId ? [['vildaCurrentPatientId', patientId]] : []);
+  const menuLabel = element(), headerLabel = element(), clearLabel = element();
+  const menuStatus = element({ 'data-menu-save-status': '' }, { '[data-menu-save-label]': menuLabel });
+  const headerStatus = element({ 'data-menu-save-status': '', 'data-header-save-status': '' }, { '[data-menu-save-label]': headerLabel, '[data-header-save-icon]': element() });
+  const menuClear = element({ 'data-menu-clear': '' }, { '[data-menu-clear-label]': clearLabel });
+  const nativeClear = element(); nativeClear.click = vi.fn();
+  const workspace = element({ 'data-vhome-screen': 'start' });
+  const doc = {
+    readyState: 'complete', documentElement: { classList: { contains: () => false } },
+    getElementById: id => ({ clearAllDataBtn: nativeClear, calcForm: element() })[id] || null,
+    querySelector: selector => selector === '[data-vhome-screen]' ? workspace : null,
+    querySelectorAll: selector => selector === '[data-menu-save-status]' ? [menuStatus, headerStatus] : selector === '[data-menu-clear]' ? [menuClear] : [],
+    addEventListener: vi.fn(), removeEventListener: vi.fn(),
+  };
+  let token = Object.freeze({ epoch: 1 });
+  const deletions = [];
+  const vault = {
+    isUnlocked: () => true, getCurrentUser: () => ({ userId: 'fikcyjny-wlasciciel' }),
+    onPatientDeleted: vi.fn(callback => { deletions.push(callback); }),
+    getPatient: vi.fn(async () => record),
+    captureSyncOperationSession: vi.fn(() => token),
+    assertSyncOperationSession: vi.fn(value => { if (value !== token) throw new Error('Fikcyjna zmiana sesji sejfu.'); }),
+  };
+  const indicator = {
+    getState: () => state,
+    _buildTitleAttr: value => value === 'new_patient' && indicator.getUnboundForm() ? UNBOUND_TITLE : 'Fikcyjny tytuł stanu ' + value,
+    // Like production, the qualifier exists only without the tab's card ID.
+    getUnboundForm: vi.fn(() => storage.get('vildaCurrentPatientId') ? null : form),
+    getCurrentDecision: () => ({ ready: true, state: state === 'error' ? 'dirty' : state }),
+    isReadyForSharedReference: () => true,
+  };
+  const shell = { navigate: vi.fn(), openPatientCardInStart: vi.fn() };
+  const win = {
+    document: doc, location: { href: 'http://127.0.0.1/index.html', pathname: '/index.html', hash: '' },
+    sessionStorage: { getItem: key => storage.get(key) ?? null },
+    VildaVault: vault, VildaSaveStatusIndicator: indicator, VildaUnsavedGuard: { run: vi.fn() },
+    addEventListener: vi.fn(), removeEventListener: vi.fn(), setTimeout: vi.fn(),
+  };
+  win.parent = win;
+  let inserted = null;
+  const panel = {
+    innerHTML: '', hidden: true, classList: { add: vi.fn(), remove: vi.fn() }, focus: vi.fn(),
+    querySelector: selector => selector === '[data-vilda-open-unbound-card]' ? inserted : null,
+    insertAdjacentHTML(position, html) {
+      const sub = element(); inserted = element({}, { '.vsp-action-sub': sub }); inserted.sub = sub; inserted.html = html; inserted.position = position;
+      const self = inserted; inserted.remove = vi.fn(() => { if (inserted === self) inserted = null; });
+    },
+  };
+  const close = vi.fn(), drawer = vi.fn(), tip = vi.fn();
+  const api = new Function('r', 'o', 'h', 'at', 'rt', 'Ce', 'te', 'le', 'Cm_closeDrawer', 'F',
+    `var O=false,Ch_statusAnchor=null,Cm_unavailable='Unavailable';${palette};${saveStateGlobals}${transferObservers}${attributeHelper}${clearProjection}${stateMirror}${menuNavigation}${shellNavigation}${production};Ch_refreshSaveState();return {open:it,refresh:Ch_refreshSaveState,context:Cm_clearUnboundContext,clear:Cm_clearCurrent};`)(
+    win, doc, panel, () => {}, () => '', () => storage.get('vildaCurrentPatientId') || null, close, () => {}, drawer, tip,
+  );
+  return { api, win, doc, vault, indicator, storage, shell, panel, nativeClear, menuStatus, menuLabel, headerStatus, headerLabel, menuClear, clearLabel, close, drawer, tip,
+    offer: () => inserted, setToken() { token = Object.freeze({ epoch: 2 }); },
+    // The chrome's delivery observer also listens; its slice is not loaded in this harness.
+    deleted() { deletions.forEach(callback => { try { callback({ patientId: UNBOUND.patientId }); } catch (error) { if (!(error instanceof ReferenceError)) throw error; } }); },
+    setForm(value) { form = value; } };
+}
+
+describe('P-FORMULARZ-BEZ-KARTY — status, Wyczyść i karta w produkcyjnym chrome', () => {
+  it('nazywa stan „Formularz bez karty” / „Bez karty” i odblokowuje „Wyczyść formularz” na Start', () => {
+    const env = unboundStart();
+    expect(env.menuStatus.getAttribute('data-save-state')).toBe('unbound');
+    expect(env.menuLabel.textContent).toBe('Formularz bez karty');
+    expect(env.menuStatus.getAttribute('title')).toBe(UNBOUND_TITLE);
+    expect(env.headerStatus.getAttribute('data-save-state')).toBe('unbound');
+    expect(env.headerLabel.textContent).toBe('Bez karty');
+    expect(env.headerStatus.getAttribute('aria-label')).toBe(UNBOUND_TITLE);
+    expect(env.menuClear.disabled).toBe(false);
+    expect(env.clearLabel.textContent).toBe('Wyczyść formularz');
+    expect(env.menuClear.getAttribute('title')).toBe('Wyczyść formularz pacjenta Fikcyjny Pacjent Bez Karty (karta pacjenta nie jest otwarta)');
+  });
+
+  it('wpisany nowy pacjent zostaje „Nowy pacjent”, a błąd zapisu nie staje się formularzem bez karty', () => {
+    const typed = unboundStart({ form: null });
+    expect(typed.menuStatus.getAttribute('data-save-state')).toBe('new');
+    expect(typed.menuLabel.textContent).toBe('Nowy pacjent');
+    expect(typed.menuClear.disabled).toBe(true);
+    expect(typed.clearLabel.textContent).not.toBe('Wyczyść formularz');
+    expect(typed.api.context()).toBeNull();
+    // The production chrome applies the qualifier to "new" only, even if a pane reports it.
+    const failed = unboundStart({ state: 'error' });
+    expect(failed.menuStatus.getAttribute('data-save-state')).toBe('error');
+    expect(failed.menuLabel.textContent).toBe('Błąd zapisu');
+  });
+
+  it('Cm_clearUnboundContext daje kontekst formularza Start, a z ID karty nic', () => {
+    const env = unboundStart();
+    expect(env.api.context()).toMatchObject({ win: env.win, doc: env.doc, button: env.nativeClear, unbound: UNBOUND });
+    const bound = unboundStart({ patientId: UNBOUND.patientId });
+    expect(bound.api.context()).toBeNull();
+    // Even a stale qualifier cannot act once the tab has a card ID.
+    bound.indicator.getUnboundForm.mockReturnValue(UNBOUND);
+    expect(bound.api.context()).toBeNull();
+    expect(bound.api.clear(null)).toBe(false);
+    expect(bound.win.VildaUnsavedGuard.run).not.toHaveBeenCalled();
+  });
+
+  it('Wyczyść pyta strażnika i czyści formularz dopiero po odrzuceniu, bez wiązania pacjenta', () => {
+    const env = unboundStart(), opener = element();
+    expect(env.api.clear(opener)).toBe(true);
+    expect(env.win.VildaUnsavedGuard.run).toHaveBeenCalledOnce();
+    const options = env.win.VildaUnsavedGuard.run.mock.calls[0][0];
+    expect(options).toMatchObject({ reason: 'clear', patientLabel: 'Fikcyjny Pacjent Bez Karty' });
+    expect(options.isCurrent()).toBe(true);
+    expect(env.menuClear.disabled).toBe(true);
+    expect(env.nativeClear.click).not.toHaveBeenCalled();
+    options.onProceed();
+    expect(env.nativeClear.click).toHaveBeenCalledOnce();
+    expect(env.storage.get('vildaCurrentPatientId')).toBeUndefined();
+  });
+
+  it('odrzucenie po otwarciu karty w innej ramce nie czyści już tego formularza', () => {
+    const env = unboundStart();
+    env.api.clear(element());
+    const options = env.win.VildaUnsavedGuard.run.mock.calls[0][0];
+    env.storage.set('vildaCurrentPatientId', UNBOUND.patientId);
+    expect(options.isCurrent()).toBe(false);
+    options.onProceed();
+    expect(env.nativeClear.click).not.toHaveBeenCalled();
+  });
+
+  it('„Otwórz kartę pacjenta” pojawia się dopiero po potwierdzeniu rekordu w sejfie i otwiera kartę w Start', async () => {
+    const env = unboundStart();
+    env.win.VildaShell = env.shell;
+    env.api.open();
+    expect(env.offer()).toBeNull();
+    for (let i = 0; i < 4; i++) await Promise.resolve();
+    expect(env.vault.getPatient).toHaveBeenCalledExactlyOnceWith(UNBOUND.patientId);
+    expect(env.vault.assertSyncOperationSession).toHaveBeenCalledOnce();
+    const offer = env.offer();
+    expect(offer.position).toBe('afterbegin');
+    expect(offer.html).toContain('Otwórz kartę pacjenta');
+    expect(offer.sub.textContent).toBe('Fikcyjny Pacjent Bez Karty · z kartoteki');
+    expect(env.storage.get('vildaCurrentPatientId')).toBeUndefined();
+    const click = offer.addEventListener.mock.calls.find(([type]) => type === 'click')[1];
+    click({ stopPropagation: vi.fn() });
+    expect(env.shell.openPatientCardInStart, 'the click checks the record again first').not.toHaveBeenCalled();
+    for (let i = 0; i < 12; i++) await Promise.resolve();
+    expect(env.vault.getPatient).toHaveBeenCalledTimes(2);
+    expect(env.close).toHaveBeenCalledOnce();
+    expect(env.shell.openPatientCardInStart).toHaveBeenCalledExactlyOnceWith(UNBOUND.patientId);
+  });
+
+  const flush = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); };
+  async function shownOffer() {
+    const env = unboundStart();
+    env.win.VildaShell = env.shell;
+    env.api.open();
+    await flush();
+    const offer = env.offer();
+    expect(offer).not.toBeNull();
+    return { env, offer, click: offer.addEventListener.mock.calls.find(([type]) => type === 'click')[1] };
+  }
+
+  it.each([
+    ['the record was deleted after the offer', env => env.vault.getPatient.mockResolvedValue(null)],
+    ['the form now holds another patient without a card', env => env.setForm({ patientId: 'fikcyjny-inny-pacjent', name: 'Fikcyjny Inny Pacjent' })],
+    ['the vault session changed', env => env.setToken()],
+    ['the tab opened a card', env => env.storage.set('vildaCurrentPatientId', 'fikcyjny-inny-pacjent')],
+  ])('a click does not open the card when %s; the offer goes', async (name, arrange) => {
+    const { env, offer, click } = await shownOffer();
+    arrange(env);
+    click({ stopPropagation: vi.fn() });
+    await flush();
+    expect(env.shell.openPatientCardInStart).not.toHaveBeenCalled();
+    expect(env.close).not.toHaveBeenCalled();
+    expect(offer.remove).toHaveBeenCalled();
+    expect(env.offer()).toBeNull();
+    expect(env.tip).toHaveBeenCalledOnce();
+  });
+
+  it('a deletion while the popover is open withdraws the offer only if the record is gone', async () => {
+    const { env, offer } = await shownOffer();
+    env.deleted();
+    await flush();
+    expect(offer.remove, 'another patient was deleted; this record is still there').not.toHaveBeenCalled();
+    env.vault.getPatient.mockResolvedValue(null);
+    env.deleted();
+    await flush();
+    expect(offer.remove).toHaveBeenCalled();
+    expect(env.offer()).toBeNull();
+  });
+
+  it('a passive route keeps "Bez karty" for the form captured on Start (shell presentation)', () => {
+    const env = unboundStart();
+    env.win.VildaShell = { getSidebarPresentation: () => ({ state: 'new_patient', title: UNBOUND_TITLE, unbound: { name: UNBOUND.name }, save: null, documents: null, clear: null }) };
+    env.api.refresh();
+    expect(env.menuStatus.getAttribute('data-save-state')).toBe('unbound');
+    expect(env.menuLabel.textContent).toBe('Formularz bez karty');
+    expect(env.headerLabel.textContent).toBe('Bez karty');
+    expect(env.headerStatus.getAttribute('aria-label')).toBe(UNBOUND_TITLE);
+    // Control: a captured typed new patient stays "Nowy pacjent".
+    env.win.VildaShell = { getSidebarPresentation: () => ({ state: 'new_patient', title: 'Fikcyjny tytuł stanu new_patient', save: null, documents: null, clear: null }) };
+    env.api.refresh();
+    expect(env.menuStatus.getAttribute('data-save-state')).toBe('new');
+    expect(env.menuLabel.textContent).toBe('Nowy pacjent');
+  });
+
+  it.each([
+    ['brak rekordu w sejfie', env => env.vault.getPatient.mockResolvedValue(null)],
+    ['zmiana sesji sejfu w trakcie odczytu', env => env.vault.getPatient.mockImplementation(async () => { env.setToken(); return { patientId: UNBOUND.patientId }; })],
+    ['karta otwarta w trakcie odczytu', env => env.vault.getPatient.mockImplementation(async () => { env.storage.set('vildaCurrentPatientId', UNBOUND.patientId); return { patientId: UNBOUND.patientId }; })],
+  ])('nie proponuje karty: %s', async (name, arrange) => {
+    const env = unboundStart(); arrange(env);
+    env.api.open();
+    await flush();
+    expect(env.vault.getPatient).toHaveBeenCalledOnce();
+    expect(env.offer()).toBeNull();
+  });
+});
