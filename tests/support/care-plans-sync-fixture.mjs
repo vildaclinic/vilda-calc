@@ -1,5 +1,5 @@
 import { fictionalSnapshotCommit, fictionalSnapshotHead, fictionalSnapshotResponse } from './fictional-snapshot.mjs';
-import { webcrypto } from 'node:crypto';
+import { createHash, webcrypto } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { devices, expect, test } from '@playwright/test';
 import { readyForPatient } from './centile-live-fixture.mjs';
@@ -40,12 +40,12 @@ async function fictionalBilling() {
 }
 
 export function fictionalCareCloud({ preserveSyncPreference = false } = {}) {
-  const cloud = { blob: null, etag: 'care-E0', revision: 0, deltas: [], requests: [], pendingUploads: 0 };
+  const cloud = { blob: null, etag: 'none', revision: 0, deltas: [], requests: [], pendingUploads: 0 };
   const billing = fictionalBilling();
-  let gate = null, release = null;
+  let gate = null, release = null, identity = null;
   cloud.pauseUploads = () => { gate = new Promise(resolve => { release = resolve; }); };
   cloud.resumeUploads = () => { const done = release; gate = null; release = null; if (done) done(); };
-  const upload = body => { cloud.blob = body; cloud.etag = 'care-E' + ++cloud.revision; };
+  const upload = body => { cloud.blob = body; cloud.etag = (++cloud.revision).toString(16).padStart(32,'0'); };
   cloud.attach = async context => {
     const provider = await billing;
     await provider.attach(context);
@@ -58,24 +58,34 @@ export function fictionalCareCloud({ preserveSyncPreference = false } = {}) {
       cloud.requests.push(item);
       const json = (status, body) => route.fulfill({ status,
         headers: { ...CORS, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      const slot = url.pathname.split('/')[3];
+      const token = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(headers.authorization || '')?.[1];
+      const tokenHash = token && createHash('sha256').update(token).digest('hex');
+      if (['snapshot','snapshot-commit','blob','status'].includes(endpoint) &&
+          (!tokenHash || (identity && (slot !== identity.slot || tokenHash !== identity.hash)))) return json(401,{});
       if (endpoint === 'snapshot' || endpoint === 'snapshot-commit') {
-        const slot = url.pathname.split('/')[3], bearer = headers.authorization;
-        if (!bearer || (cloud.head && (slot !== cloud.head.slotId || bearer !== cloud.bearer))) return json(401,{});
         const current = () => cloud.head || fictionalSnapshotHead(slot,cloud.blob,{etag:cloud.etag});
-        if (endpoint === 'snapshot') return json(200,await fictionalSnapshotResponse(url,current()).json());
+        if (endpoint === 'snapshot') {
+          // The released Worker anchors the existing legacy bytes on the first authenticated read.
+          if (cloud.blob && !cloud.head) cloud.head=current();
+          return json(200,await fictionalSnapshotResponse(url,current()).json());
+        }
         cloud.pendingUploads++;
         try {
           if (gate) await gate;
           const body = request.postDataBuffer(), next = fictionalSnapshotCommit(url,body,current());
           if (!next) return json(412,{});
           const initial = !cloud.blob;
-          cloud.head = next; cloud.bearer = bearer;
+          cloud.head = next; identity = {slot,hash:tokenHash};
           cloud.blob = body; cloud.revision = next.revision; cloud.etag = next.etag;
           return json(initial ? 201 : 200,{etag:cloud.etag});
         } finally { cloud.pendingUploads--; }
       }
       if (endpoint === 'register' && method === 'POST') {
         if (cloud.blob) return json(409, {});
+        const hash = headers['x-auth-token-hash'];
+        if (!/^[a-f0-9]{64}$/.test(hash || '')) return json(400,{});
+        identity = {slot,hash};
         upload(request.postDataBuffer()); return json(201, { etag: cloud.etag });
       }
       if (endpoint === 'status') return json(cloud.blob ? 200 : 404,
@@ -87,6 +97,7 @@ export function fictionalCareCloud({ preserveSyncPreference = false } = {}) {
           'content-type': 'application/octet-stream' }, body: cloud.blob });
       }
       if (endpoint === 'blob' && method === 'PUT') {
+        if (cloud.head) return json(428,{error:{code:'snapshot_update_required',message:'Zaktualizuj aplikację, aby zapisywać pełne kopie tego konta.'}});
         cloud.pendingUploads += 1;
         try {
           if (gate) await gate;
