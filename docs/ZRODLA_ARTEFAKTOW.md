@@ -3515,6 +3515,14 @@ oryginalne treści, MIME, zakres `/vilda-calc/`, odrzucenie uszkodzeń i błędy
 zapisu; `sw-precache-stron.test.mjs` nadal wykonuje rzeczywisty worker,
 sprawdza wszystkie wymagane klucze oraz niezmienione budżety.
 
+`vilda_gh_punkty_karta.js` (blok „Punkty leczenia” Karty pacjenta, P-GH-DO-KARTY
+etap 4a rata 2) jest członkiem pakietu, ale nie ma go w `index.html`: ładuje go
+`vilda_patient_treatment_ui.js` na żądanie, adresem zapisanym w napisie JS
+(`GH_POINTS_SRC = 'vilda_gh_punkty_karta.js?v=…'`). Ten adres, wpis w `CORE_SHELL_URLS`
+SW i członek pakietu mają ten sam `?v=`; `sw-precache-stron.test.mjs` sprawdza adres
+doładowywany z pliku JS. Plik jest czytelnym źródłem (bez minifikacji). Instalacja
+nie wykonuje dla niego osobnego żądania — przychodzi w archiwum pakietu.
+
 ### Nowe okno zaawansowanych obliczeń wzrostowych
 
 `vilda_home_growth.js` jest czytelnym źródłem wykonywanym bez generowania.

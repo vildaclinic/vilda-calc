@@ -36,7 +36,6 @@ const rekord = (id, p) => ({ id, ...p });
 // Komunikaty console.error niezależne od modułu GH i od stanu aplikacji — każdy z powodem (zmierzone w tej racie
 // na index.html, docpro.html i w powłoce). pageerror nie ma wyjątków.
 const SZUM_KONSOLI = [
-  // Ostrzeżenie przeglądarki o dyrektywie CSP w <meta> — każda strona aplikacji, niezależnie od skryptów.
   // Zasoby obcego pochodzenia (Google Fonts, odcięty serwer synchronizacji): wynik zależy od sieci środowiska testu.
   { powod: 'zasób obcego pochodzenia', pasuje: (tekst, adres, strona) => /^Failed to load resource/.test(tekst) && adres.origin !== strona.origin },
   // Powłoka: przeglądarka sama prosi o /favicon.ico, którego serwer testowy nie ma.
@@ -167,6 +166,15 @@ test('A: Start bez monitora — zapis przez API: moduł, 1 zdarzenie, 1 komunika
     wersja: 5, zamrozony: true, gotowe: { ok: true, braki: [], kanal: true, tabId: true },
     monitor: 'undefined', dodajPunkt: 'undefined',
   });
+  // P-GH-DO-KARTY etap 4a (rata 2): blok punktów Karty (ładowany na żądanie, tu wprost) nie wystawia nazw monitora GH.
+  expect(await page.evaluate(() => new Promise((resolve) => {
+    const s = document.createElement('script');
+    s.src = 'vilda_gh_punkty_karta.js?v=1';
+    s.onload = () => resolve({ wersja: window.VildaGhPunktyKarta?.wersja, monitor: typeof window.refreshGHTherapyMonitor,
+      dodajPunkt: typeof window.ghAddTherapyPoint, wsteczny: typeof window.ghAddRetroPoint });
+    s.onerror = () => resolve(null);
+    document.head.appendChild(s);
+  }))).toEqual({ wersja: 1, monitor: 'undefined', dodajPunkt: 'undefined', wsteczny: 'undefined' });
   const tab = await page.evaluate(() => window.VildaPersistence.getTabId());
   expect(typeof tab).toBe('string');
   expect(tab).not.toBe('');

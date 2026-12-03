@@ -697,6 +697,55 @@
     if (!ready && enteringLab) (source.VildaDymek || w.VildaDymek)?.pokaz('Poczekaj na przygotowanie danych wizyty i ponownie otwórz Jednostki lab.', {ton:'info'});
     return ready;
   }
+  // Header actions shared with the Karta GH block (P-GH-DO-KARTY etap 4a, rata 2: links „Nowa wizyta” and „Edytuj wizytę
+  // z …” in a read-only visit). The header keeps its behaviour: edit opens Analysis, start keeps the overview.
+  async function editDisplayed(id, after) {
+    const expected = displayedVisit;
+    setVisitMenu(false, true);
+    if (!expected || expected.patientId !== id) return false;
+    historyView?.back();
+    const inPatientScreen = capturePatientScreen(id);
+    const current = () => inPatientScreen() && !historyView && !selecting;
+    let cancelled = false;
+    const opened = await w.VildaHomeEncounter.editDisplayedVisit(id, expected, current, () => { cancelled = true; });
+    if (!current() || !owns(id)) return false;
+    if (opened && after) return showOverview(after);
+    if (opened && showAnalysis()) header.querySelector('#vhomeGabinetAnalysisTab').focus({preventScroll: true});
+    else if (!opened && !cancelled) showMessage('Nie otwarto wizyty do edycji. Sprawdź aktualny zapis w Historii wizyt.');
+    return !!opened;
+  }
+  async function runEncounter(id, action) {
+    const button = header.querySelector('[data-home-encounter]');
+    historyView?.back();
+    button.disabled = true;
+    try { return await w.VildaHomeEncounter[action](id) === true; }
+    catch (_) { if (owns(id)) showMessage('Nie udało się zatwierdzić operacji wizyty.'); return false; }
+    finally { schedule(); }
+  }
+  function visitActions(patientId) {
+    const none = Object.freeze({start: Object.freeze({enabled: false}), edit: Object.freeze({enabled: false, label: '', snapshotId: null})});
+    if (!header || screen === 'start' || target !== patientId || !owns(patientId)) return none;
+    const button = header.querySelector('[data-home-encounter]'), edit = header.querySelector('[data-edit-visit]');
+    const status = w.VildaHomeEncounter.state(patientId), idle = !status.busy && !selecting && !!button && !button.disabled;
+    const editable = idle && !!displayedVisit && displayedVisit.patientId === patientId && !!edit && !edit.hidden;
+    return Object.freeze({
+      start: Object.freeze({enabled: idle && button.dataset.homeEncounter === 'start'}),
+      edit: Object.freeze({enabled: editable, label: editable ? edit.querySelector('span')?.textContent || '' : '',
+        snapshotId: editable ? displayedVisit.snapshotId : null})
+    });
+  }
+  async function runVisitAction(patientId, kind, options = {}) {
+    if (target !== patientId || !owns(patientId)) return false;
+    const after = options.screen === 'treatment' ? 'treatment' : null;
+    if (kind === 'edit') {
+      if (!visitActions(patientId).edit.enabled) return false;
+      return editDisplayed(patientId, after);
+    }
+    if (kind !== 'start' || !visitActions(patientId).start.enabled) return false;
+    const started = await runEncounter(patientId, 'start');
+    if (!started || target !== patientId || !owns(patientId)) return false;
+    return after ? showOverview(after) : true;
+  }
   function showOverview(key, focusNoteId) {
     const id = selected();
     if (!owns(id) || !leaveRapidIntake()) return false;
@@ -1260,19 +1309,7 @@
     for (const action of header.querySelectorAll('[data-patient-action]')) {
       action.onclick = () => openPatientAction(action.dataset.patientAction);
     }
-    header.querySelector('[data-edit-visit]').onclick = async () => {
-      const expected = displayedVisit, id = target;
-      setVisitMenu(false, true);
-      if (!expected || expected.patientId !== id) return;
-      historyView?.back();
-      const inPatientScreen = capturePatientScreen(id);
-      const current = () => inPatientScreen() && !historyView && !selecting;
-      let cancelled = false;
-      const opened = await w.VildaHomeEncounter.editDisplayedVisit(id, expected, current, () => { cancelled = true; });
-      if (!current() || !owns(id)) return;
-      if (opened && showAnalysis()) header.querySelector('#vhomeGabinetAnalysisTab').focus({preventScroll: true});
-      else if (!opened && !cancelled) showMessage('Nie otwarto wizyty do edycji. Sprawdź aktualny zapis w Historii wizyt.');
-    };
+    header.querySelector('[data-edit-visit]').onclick = () => { editDisplayed(target); };
     const visitActions = header.querySelector('.gb-visit-actions'), toggle = visitActions.querySelector('[data-visit-actions]');
     toggle.onclick = () => {
       const open = toggle.getAttribute('aria-expanded') !== 'true';
@@ -1311,14 +1348,9 @@
       } catch (_) { /* Preserve the edit and let the clinician reopen the current revision. */ }
       if (target === id && owns(id)) showMessage('Nie przeniesiono wizyty do kosza. Otwórz ponownie wizytę i sprawdź jej aktualny zapis.');
     };
-    header.querySelector('[data-home-encounter]').onclick = async event => {
+    header.querySelector('[data-home-encounter]').onclick = event => {
       if (!owns(target)) return;
-      const id = target, button = event.currentTarget;
-      historyView?.back();
-      button.disabled = true;
-      try { await w.VildaHomeEncounter[button.dataset.homeEncounter](id); }
-      catch (_) { if (owns(id)) showMessage('Nie udało się zatwierdzić operacji wizyty.'); }
-      finally { schedule(); }
+      runEncounter(target, event.currentTarget.dataset.homeEncounter);
     };
     const tablist = header.querySelector('[role="tablist"]');
     const panels = { history: historyHost, overview, analysis };
@@ -1384,6 +1416,7 @@
     openStandaloneVisitInDocpro, restoreDocproSource, takeDocproDeparture,
     showStart, showAnalysis, selectPatient, openPatient, prepareLabEntry, visitMeasurementsReadOnly, openVisitHistory, openOverview: (key = 'antro') => showOverview(key),
     openReminders: () => screen !== 'start' && showOverview('reminders'),
+    visitActions, runVisitAction,
     captureVisitBinding: patientId => screen !== 'start' && target === patientId && owns(patientId)
       ? w.VildaHomeEncounter.captureBinding(patientId) : null,
     captureDocumentationBinding(patientId, options = {}) {

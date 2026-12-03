@@ -307,3 +307,51 @@ describe('Bramka wersji API panelu wiersza (P-GH-DO-KARTY etap 4a, rata 1)', () 
     });
   }
 });
+
+// P-GH-DO-KARTY etap 4a, rata 2 (P-GH-PUNKTY-KARTA): wersja 2 udostępnia blokowi „Punkty leczenia” Karty te same reguły
+// (eksport, nie kopia). Zachowanie panelu wiersza bez zmian — powyższe przypadki przechodzą na wersji 2.
+describe('wersja 2: eksporty dla bloku punktów Karty', () => {
+  it('wersja 2; nazwy rodzajów zamrożone; liczba z przecinkiem; wiek w miesiącach i tekst wieku', () => {
+    expect(M.wersja).toBe(2);
+    expect(M.NAZWY_RODZAJOW).toEqual({ start: 'Włączenie leczenia', continue: 'Kontynuacja leczenia', end: 'Zakończenie leczenia' });
+    expect(Object.isFrozen(M.NAZWY_RODZAJOW)).toBe(true);
+    expect([M.liczba('27,9'), M.liczba(' 0.8 '), M.liczba(''), M.liczba('x'), M.liczba(null)]).toEqual([27.9, 0.8, null, null, null]);
+    expect(M.liczba('27,9')).not.toBe(27);
+    expect(M.wiekMiesPunktu({ ageYears: 9, ageMonths: 9 })).toBe(117);
+    expect(M.wiekMiesPunktu({})).toBe(0);
+    expect(M.wiekTekst(10, 5)).toBe('10 l. 5 mies.');
+  });
+
+  it('zajetyMiesiac: punkt (obiekt) w tym samym miesiącu wieku; stanPrzycisku korzysta z tej samej reguły', () => {
+    expect(M.zajetyMiesiac([WLACZENIE, KONTYNUACJA], 102)).toBe(true);
+    expect(M.zajetyMiesiac([WLACZENIE, KONTYNUACJA], 103)).toBe(false);
+    expect(M.zajetyMiesiac([null, 5, 'x'], 0)).toBe(false);
+    expect(M.zajetyMiesiac(undefined, 96)).toBe(false);
+  });
+
+  it('kluczPomiaru: ten sam pomiar = ten sam klucz; zmiana masy albo wieku kostnego zmienia klucz', () => {
+    const k = M.kluczPomiaru(M.pomiarWiersza(WIERSZ));
+    expect(M.kluczPomiaru(M.pomiarWiersza({ ...WIERSZ }))).toBe(k);
+    expect(M.kluczPomiaru(M.pomiarWiersza({ ...WIERSZ, masa: '29.2' }))).not.toBe(k);
+    expect(M.kluczPomiaru(M.pomiarWiersza({ ...WIERSZ, wiekKostny: '9' }))).not.toBe(k);
+  });
+
+  it('importDoKarty: bez mostka — null i nic nie planuje; z mostkiem — zwłoka po oknie blokady (+60 ms), wywołanie przez setTimeout', () => {
+    const okno = { document: { readyState: 'complete', getElementById: () => null, addEventListener: () => {} } };
+    for (const plik of ['vilda_gh_opakowania_dane.js', 'vilda_gh_dawka_dane.js', 'vilda_gh_dawka.js', 'vilda_gh_punkty.js',
+      'vilda_trajectory_analysis.js', 'vilda_gh_programy_dane.js', 'vilda_gh_punkt_z_wiersza.js']) loadBrowserScript(plik, okno);
+    const zaplanowane = [];
+    okno.setTimeout = (f, ms) => { zaplanowane.push(ms); f(); return 1; };
+    expect(okno.VildaGhPunktZWiersza.importDoKarty()).toBeNull();
+    expect(zaplanowane).toEqual([]);
+    let wywolania = 0;
+    okno.importTherapyPointsToAdvancedGrowth = () => { wywolania += 1; };
+    expect(okno.VildaGhPunktZWiersza.importDoKarty()).toBe(0);
+    okno.__vildaSuppressGhAdvancedImportUntil = Date.now() + 1000;
+    const zwloka = okno.VildaGhPunktZWiersza.importDoKarty();
+    expect(zwloka).toBeGreaterThan(1000);
+    expect(zwloka).toBeLessThanOrEqual(1060);
+    expect(zaplanowane).toEqual([0, zwloka]);
+    expect(wywolania).toBe(2);
+  });
+});

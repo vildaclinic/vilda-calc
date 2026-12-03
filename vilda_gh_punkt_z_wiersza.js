@@ -28,6 +28,11 @@
  * Funkcje czyste (eksport dla testów): pomiarWiersza, tekstPomiaru, stanPrzycisku, rodzajeWWieku, ostatniPunkt,
  * domyslne, preparatyProgramu, schematPreparatu, poleDawki, etykietaWierszaGh, przygotujPunkt. Warstwa DOM: init (wołana raz
  * po załadowaniu strony). Moduł nie zmienia wzorów ani jednostek, nie pisze do ghTherapyDB i nie dotyka monitora DocPro.
+ *
+ * Wersja 2 (P-GH-DO-KARTY etap 4a, rata 2 — P-GH-PUNKTY-KARTA): te same reguły udostępnia blok „Punkty leczenia” Karty
+ * pacjenta (vilda_gh_punkty_karta.js). Dochodzą eksporty liczba, wiekTekst, wiekMiesPunktu, NAZWY_RODZAJOW, kluczPomiaru,
+ * zajetyMiesiac (wyjęte ze stanPrzycisku) i importDoKarty (mostek do karty; zwraca zwłokę w ms). Zachowanie panelu
+ * wiersza bez zmian.
  * Style: klasy w vilda_gh_punkt_z_wiersza.css (bez stylów wpisanych w elementy).
  */
 (function (w) {
@@ -36,7 +41,7 @@
   var d = w.document;
 
   var RODZAJE = ['start', 'continue', 'end'];
-  var NAZWY_RODZAJOW = { start: 'Włączenie leczenia', continue: 'Kontynuacja leczenia', end: 'Zakończenie leczenia' };
+  var NAZWY_RODZAJOW = Object.freeze({ start: 'Włączenie leczenia', continue: 'Kontynuacja leczenia', end: 'Zakończenie leczenia' });
   var TEKSTY = Object.freeze({
     przycisk: '＋ Zapisz jako punkt leczenia GH',
     niekompletny: 'Uzupełnij wiek, wzrost i masę w tym wierszu.',
@@ -122,6 +127,11 @@
     return Math.round((Number(p.ageYears) || 0) * 12 + (Number(p.ageMonths) || 0));
   }
 
+  // Jeden punkt na miesiąc wieku: czy na liście jest już punkt (obiekt) w tym miesiącu wieku (wiekM w miesiącach).
+  function zajetyMiesiac(lista, wiekM) {
+    return obiekty(lista).some(function (p) { return wiekMiesPunktu(p) === wiekM; });
+  }
+
   // Przycisk w wierszu ręcznym: widoczny tylko przy gotowych modułach i punkcie Włączenia na liście, nie przy pustym
   // wierszu (karta zawsze ma pusty wiersz do wpisania pomiaru); nieaktywny (z powodem w podpowiedzi), gdy pomiar jest
   // niekompletny albo w tym miesiącu wieku jest już punkt. rodzaje (opcjonalnie, rodzajeWWieku dla wieku wiersza):
@@ -132,7 +142,7 @@
       return { widoczny: false, aktywny: false, powod: null };
     }
     if (!pomiar.kompletny) return { widoczny: true, aktywny: false, powod: TEKSTY.niekompletny };
-    if (L.some(function (p) { return wiekMiesPunktu(p) === pomiar.wiekMies; })) {
+    if (zajetyMiesiac(L, pomiar.wiekMies)) {
       return { widoczny: true, aktywny: false, powod: TEKSTY.zajetyMiesiac };
     }
     if (rodzaje && !RODZAJE.some(function (t) { return rodzaje[t] && rodzaje[t].ok; })) {
@@ -609,12 +619,14 @@
   }
 
   // Import punktów do karty po zapisie; w oknie blokady mostka (__vildaSuppressGhAdvancedImportUntil) — po jego końcu.
+  // Zwraca zwłokę importu w ms (blok Karty czeka na nią przed zapisem wizyty) albo null, gdy mostka nie ma.
   function importDoKarty() {
     var f = w.importTherapyPointsToAdvancedGrowth;
-    if (typeof f !== 'function') return;
+    if (typeof f !== 'function') return null;
     var koniec = Number(w.__vildaSuppressGhAdvancedImportUntil || 0);
     var zwloka = koniec > Date.now() ? koniec - Date.now() + 60 : 0;
     w.setTimeout(function () { try { f(); } catch (e) { /* mostek sam zapisuje dziennik */ } }, zwloka);
+    return zwloka;
   }
 
   function zapiszPunkt(r, p, wybor) {
@@ -691,8 +703,15 @@
   }
 
   w.VildaGhPunktZWiersza = Object.freeze({
-    wersja: 1,
+    wersja: 2,
     TEKSTY: TEKSTY,
+    NAZWY_RODZAJOW: NAZWY_RODZAJOW,
+    liczba: liczba,
+    wiekTekst: wiekTekst,
+    wiekMiesPunktu: wiekMiesPunktu,
+    kluczPomiaru: kluczPomiaru,
+    zajetyMiesiac: zajetyMiesiac,
+    importDoKarty: importDoKarty,
     pomiarWiersza: pomiarWiersza,
     tekstPomiaru: tekstPomiaru,
     stanPrzycisku: stanPrzycisku,
