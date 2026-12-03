@@ -565,7 +565,9 @@ describe('B6/B7: bez zegara', () => {
     const sm = analyze(ast, { ecmaVersion: 2022, sourceType: 'script' });
     const iife = ast.body[0].expression.callee;
     expect(iife.type).toBe('FunctionExpression');
-    const zIIFE = sm.acquire(iife);
+    // A named function expression has a separate scope for its recursive name.
+    const zIIFE = sm.acquire(iife, true);
+    expect(zIIFE.type).toBe('function');
     const dekl = new Map();
     for (const z of zIIFE.variables) { const d0 = z.defs[0]; if (d0 && d0.type === 'FunctionName') dekl.set(z.name, d0.node); }
     const wolane = (node) => {

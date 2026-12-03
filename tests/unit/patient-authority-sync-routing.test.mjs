@@ -32,7 +32,7 @@ function device({ selection = LEGACY, missingSelector = false, registered = fals
       return true;
     }) };
   if (!missingSelector) vault.selectPatientClinicalRoute = vi.fn(() => route);
-  const win = { VildaVault: vault, localStorage: storage(registered ? {
+  const win = { VILDA_SYNC_WORKER_URL: 'https://vilda-sync.maciej-4b9.workers.dev', VildaVault: vault, localStorage: storage(registered ? {
     [STATE_KEY]: JSON.stringify({ registered: true, localEtag: 'fictional-E0', lastSyncAt: null }),
   } : {}), sessionStorage: storage({ 'vilda-sync-pulled-v1': '1' }),
   document: { dispatchEvent: vi.fn() } };
@@ -126,13 +126,42 @@ describe('patient clinical authority routing in the actual sync module', () => {
     expect(d.win.localStorage.setItem).not.toHaveBeenCalled();
   });
 
+  it('keeps new-device registration and the local vault intact when the blob exceeds the limit', async () => {
+    const d = device();
+    const limit = d.win.VildaNetworkBody.limits.blob;
+    const fetch = vi.fn(async url => url.endsWith('/status')
+      ? Response.json({ etag: 'FICTIONAL-REMOTE', size: limit + 1 })
+      : new Response('fictional', { headers: { 'Content-Length': String(limit + 1) } }));
+    vi.stubGlobal('fetch', fetch);
+    await expect(d.sync.syncPull()).rejects.toMatchObject({ code: 'RESPONSE_TOO_LARGE' });
+    expect(d.vault.mergeSyncPayload).not.toHaveBeenCalled();
+    expect(d.win.localStorage.getItem(STATE_KEY)).toBeNull();
+    expect(d.win.localStorage.removeItem).not.toHaveBeenCalled();
+  });
+
+  it('rejects a receipt above the control budget before acknowledging a fictional upload', async () => {
+    const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    const d = device({ registered: true, key });
+    const control = d.win.VildaNetworkBody.limits.control;
+    const fetch = vi.fn(async () => Response.json({ etag: 'a'.repeat(control) }));
+    vi.stubGlobal('fetch', fetch);
+    const before = d.win.localStorage.getItem(STATE_KEY);
+    await expect(d.sync.syncPush()).rejects.toMatchObject({ code: 'RESPONSE_TOO_LARGE' });
+    expect(d.win.localStorage.getItem(STATE_KEY)).toBe(before);
+    expect(d.vault.mergeSyncPayload).not.toHaveBeenCalled();
+  });
+
   it('does not acknowledge an upload whose JSON receipt arrived after the route changed', async () => {
     const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
-    const held = deferred(), json = vi.fn(() => held.promise);
-    const fetch = vi.fn(async () => ({ status: 200, ok: true, json })); vi.stubGlobal('fetch', fetch);
+    const held = deferred();
+    const pull = vi.fn(async controller => {
+      controller.enqueue(new TextEncoder().encode(JSON.stringify(await held.promise)));
+      controller.close();
+    });
+    const fetch = vi.fn(async () => new Response(new ReadableStream({ pull }))); vi.stubGlobal('fetch', fetch);
     const d = device({ registered: true, key }), originalState = d.win.localStorage.getItem(STATE_KEY);
     const pending = d.sync.syncPush();
-    await vi.waitFor(() => expect(json).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(pull).toHaveBeenCalledTimes(1));
     d.setRoute(BLOCKED); held.resolve({ etag: 'fictional-E1' });
     await expect(pending).rejects.toMatchObject({ code: BLOCKED.code });
     expect(fetch).toHaveBeenCalledTimes(1); expect(d.win.localStorage.getItem(STATE_KEY)).toBe(originalState);

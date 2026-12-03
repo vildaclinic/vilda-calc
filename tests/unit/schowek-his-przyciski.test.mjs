@@ -6,7 +6,7 @@ import { zrodlo } from '../support/silnik-bmi.mjs';
 // P-SCHOWEK-HIS-2 (zlecenie właściciela 2026-10-13: „zrób to samo dla pozostałych przycisków kopiowania").
 // Każdy przycisk, który kopiuje TEKST KLINICZNY do wklejenia w systemie szpitalnym, przepuszcza go przez
 // VildaSchowek.dlaSystemuSzpitalnego() — inaczej znak spoza Windows-1250 („≥", „−", „Δ", „β"…) wraca
-// z HIS-u jako „?". Klucze, tokeny i kody (klucz odzyskiwania, token parowania, kod synchronizacji,
+// z HIS-u jako „?". Klucze, tokeny i kody (klucz odzyskiwania, pełny kod parowania QR, kod synchronizacji,
 // odcisk) zostają NIETKNIĘTE — to dane, a nie tekst dla człowieka.
 //
 // Strażnik statyczny pilnuje TRZECH rzeczy, które test zachowania łatwo przeoczy:
@@ -75,10 +75,13 @@ describe('P-SCHOWEK-HIS-2 — przyciski kopiowania tekstu klinicznego idą przez
     expect(src).toContain('var Kv=k.value;k.value=w,k.select(),document.execCommand("copy"),k.value=Kv,k.select()');
   });
 
-  it('dane techniczne NIE przechodzą przez zamianę: klucz odzyskiwania, token parowania, kod synchronizacji, odcisk', () => {
+  it('dane techniczne NIE przechodzą przez zamianę: klucz odzyskiwania, pełny kod parowania QR, kod synchronizacji, odcisk', () => {
     const auth = zrodlo('vilda_auth_ui.js');
     expect(auth).toContain('navigator.clipboard.writeText(t.recoveryKey)');
-    expect(auth).toContain('navigator.clipboard.writeText(v)');
+    const qr = auth.match(/new QRCode\(\w+,\{text:(\w+\.qrData),/);
+    expect(qr, 'kod prezentowany na ekranie parowania').not.toBeNull();
+    expect(auth, 'schowek dostaje bezpośrednio pełną treść tego samego QR')
+      .toContain(`navigator.clipboard.writeText(${qr[1]})`);
     const ustawienia = czytaj('inline_ustawienia_04.js');
     expect(ustawienia, 'kod synchronizacji i odcisk kopiowane bez zamiany').not.toContain('dlaSystemuSzpitalnego');
   });

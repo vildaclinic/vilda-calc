@@ -92,7 +92,11 @@ describe('A8 history reader preserves the existing dated completed/no-show scope
 
   it('preserves legacy statuses through export/import and sync, then reflects deletion and reopening', async () => {
     const a = await device(), completed = await note(a, { completedAtISO: done }), noShow = await note(a, { noShowAtISO: done });
-    const imported = await device(); await imported.vault.importPatientFromEnvelope(await a.vault.exportPatientEnvelope(a.patientId), a.password);
+    const imported = await device();
+    const receipt = await imported.vault.importPatientFromEnvelope(await a.vault.exportPatientEnvelope(a.patientId), a.password, {
+      confirmSeparatePatient: review => review.patientId === a.patientId && review.name === 'Fikcyjna Zofia A8',
+    });
+    expect(receipt.patientId).toBe(a.patientId);
     const importedRows = await parity(imported); expect(importedRows.map(n => n.id).sort()).toEqual([completed.id, noShow.id].sort());
     for (const row of importedRows) {
       const raw = await imported.adapter.getPatientNoteForUser(imported.user, row.id);

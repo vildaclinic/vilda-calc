@@ -21,7 +21,7 @@ function device({ selection = LEGACY, missingSelector = false } = {}) {
   const vault = { isUnlocked: () => true, getSyncMaterial: vi.fn(async () => MATERIAL), onUnlock: vi.fn(), onLock: vi.fn() };
   if (!missingSelector) vault.selectPatientClinicalRoute = vi.fn(() => route);
   const integration = { isSyncEnabled: () => true, pullNow: vi.fn(), applyDelta: vi.fn() };
-  const win = { VildaVault: vault, VildaSyncIntegration: integration, WebSocket: Socket,
+  const win = { VILDA_SYNC_WORKER_URL: 'https://vilda-sync.maciej-4b9.workers.dev', VildaVault: vault, VildaSyncIntegration: integration, WebSocket: Socket,
     navigator: { onLine: true }, setTimeout, clearTimeout, setInterval, clearInterval,
     addEventListener: (name, callback) => listeners.set(name, callback),
     document: { hidden: false, addEventListener: (name, callback) => documentListeners.set(name, callback) } };
@@ -44,6 +44,30 @@ beforeEach(() => vi.useFakeTimers());
 afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); vi.restoreAllMocks(); });
 
 describe('patient authority routing in the real WebSocket client', () => {
+  it.each(['vilda:sync-epoch-required', 'storage'])('closes the existing legacy socket on %s and rejects subsequent callbacks', async signal => {
+    const d = device(), socket = await open(d);
+    d.integration.pullNow.mockClear();
+    d.vault.epochSyncRequired = () => true;
+    d.listeners.get(signal)({ key: 'vilda-sync-v4:fictional-account' });
+    expect(socket.close).toHaveBeenCalledTimes(1);
+    expect(d.realtime.info()).toMatchObject({ status: 'closed', lastError: 'SYNC_EPOCH_REQUIRED' });
+    socket.onmessage({ data: JSON.stringify({ type: 'delta', payload: { fictional: true } }) });
+    d.listeners.get('focus')(); d.realtime.connect();
+    await vi.advanceTimersByTimeAsync(2 * 60 * 1000);
+    expect(socket.send).not.toHaveBeenCalled();
+    expect(d.integration.applyDelta).not.toHaveBeenCalled(); expect(d.integration.pullNow).not.toHaveBeenCalled();
+    expect(d.sockets).toHaveLength(1); expect(d.vault.getSyncMaterial).toHaveBeenCalledTimes(1);
+  });
+
+  it('rechecks the active account before using credentials returned after a sync epoch change', async () => {
+    const d = device(), held = deferred(); d.vault.getSyncMaterial.mockReturnValueOnce(held.promise);
+    d.realtime.connect();
+    d.vault.epochSyncRequired = () => true;
+    held.resolve(MATERIAL); await Promise.resolve(); await Promise.resolve();
+    expect(d.sockets).toHaveLength(0);
+    expect(d.realtime.info()).toMatchObject({ status: 'closed', lastError: 'SYNC_EPOCH_REQUIRED' });
+  });
+
   it('does not acquire identity, create a socket or add timers on a protected connection attempt', () => {
     const d = device({ selection: BLOCKED }), originalTimerCount = vi.getTimerCount();
     d.realtime.connect();
@@ -112,6 +136,17 @@ describe('patient authority routing in the real WebSocket client', () => {
     expect(d.integration.applyDelta).toHaveBeenCalledExactlyOnceWith(payload, { type: 'delta', payload });
     socket.onmessage({ data: JSON.stringify({ type: 'changed' }) });
     expect(d.integration.pullNow).toHaveBeenCalledTimes(2);
+    d.realtime.disconnect();
+  });
+
+  it('accepts a fictional journal event and closes before applying an over-budget UTF-8 frame', async () => {
+    const d = device(), socket = await open(d);
+    const frame = value => JSON.stringify({ type: 'delta', payload: { data: value } });
+    socket.onmessage({ data: frame('a'.repeat(250 * 1024)) });
+    expect(d.integration.applyDelta).toHaveBeenCalledTimes(1);
+    socket.onmessage({ data: frame('ą'.repeat(257 * 1024)) });
+    expect(socket.close).toHaveBeenCalledWith(4009, expect.any(String));
+    expect(d.integration.applyDelta).toHaveBeenCalledTimes(1);
     d.realtime.disconnect();
   });
 

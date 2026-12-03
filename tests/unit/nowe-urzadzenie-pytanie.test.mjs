@@ -1,3 +1,4 @@
+import { fictionalResponseBody } from '../support/fictional-response-body.mjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
@@ -285,7 +286,7 @@ const SLOT = 'a'.repeat(64);
 const odpowiedzSerwera = (status, cialo = {}) => () => Promise.resolve({
   status,
   ok: status >= 200 && status < 300,
-  json: async () => cialo,
+  body: fictionalResponseBody(cialo), json: async () => cialo,
   headers: { get: () => null },
 });
 

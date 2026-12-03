@@ -898,7 +898,9 @@ function sejfAst() {
   const ast = parse(ZRODLO_SEJFU, { ecmaVersion: 'latest', sourceType: 'script', ranges: true });
   const sm = analyze(ast, { ecmaVersion: 2022, sourceType: 'script' });
   const iife = ast.body[0].expression.callee;
-  const zakres = sm.acquire(iife);
+  // A named function expression has a separate scope for its recursive name.
+  const zakres = sm.acquire(iife, true);
+  expect(zakres.type).toBe('function');
   const dekl = new Map();
   for (const z of zakres.variables) { const d0 = z.defs[0]; if (d0 && d0.type === 'FunctionName') dekl.set(z.name, d0.node); }
   SEJF_AST = { ast, sm, zakres, dekl };

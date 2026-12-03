@@ -5,7 +5,7 @@ import { loadBrowserScript } from '../support/load-browser-script.mjs';
 const DEPENDENCIES = [
   'VildaVaultProtocol', 'VildaVisitContext', 'VildaVisitHistory',
   'VildaClinicalCrypto', 'VildaPatientCheckpointStore', 'VildaPatientCheckpoint',
-  'VildaPatientIdentityProtocol', 'VildaPatientIdentityTransport',
+  'VildaPatientIdentityProtocol', 'VildaPatientIdentityTransport', 'VildaSyncEpoch',
   'VildaBirthAssessment', 'VildaPatientSgaModel', 'VildaPatientSgaUI',
   'VildaCrypto', 'VildaCarePlanModel', 'VildaLabSnapshot', 'VildaLabTestosteroneUnits', 'VildaLabAssessmentUI',
   'VildaHormoneReferenceSnapshot', 'VildaLabRangeSnapshot', 'VildaHormoneReferenceUI',

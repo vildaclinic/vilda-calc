@@ -172,6 +172,63 @@ describe('care-template protected transport in the existing sync cycle', () => {
     expect(d.calls.some(call => call.path.includes('/template-library/'))).toBe(false);
   });
 
+  it('retains the independent initialized template library through a full-state migration',async()=>{
+    const d=await device();
+    const oldToken='M'.repeat(43), newSlot='a'.repeat(64), deviceToken='b'.repeat(64);
+    const key=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+    const previousCapture=d.vault.captureCareTemplateSession.getMockImplementation();
+    d.vault.captureCareTemplateSession.mockImplementation(async()=>({...await previousCapture(),authToken:oldToken}));
+    d.vault.getSyncMaterial.mockResolvedValue({slotId:SLOT,authToken:oldToken});
+    d.win.navigator.locks={request:(_name,_options,fn)=>fn()};
+    d.win.localStorage.removeItem('vilda-sync-state-v1:'+SLOT);
+    const clinical={patients:[{patientId:'fictional-clinical-card'}]};
+    d.vault.exportSyncPayload=vi.fn(async()=>clinical);
+    d.vault.mergeSyncPayload=vi.fn(async payload=>{expect(payload).toEqual(clinical);return {};});
+    let head,staged,retired=false,applied=null,floor=null,retirement=null,snapshot;
+    d.vault.epochSyncRequired=()=>!!head;
+    d.vault.getSyncEpochStatus=async()=>({active:false});
+    d.vault.beginSyncEpochTransition=async()=>({slotId:newSlot,sourceSlotId:SLOT,previousEpoch:0,epoch:1,
+      creationSeed:'c'.repeat(64),deviceCapability:deviceToken,deviceHash:'d'.repeat(64),recoveryHash:'e'.repeat(64),
+      operationId:'f'.repeat(64),recoveryCapsule:'synthetic',syncEncKey:key,assertCurrent:()=>{},
+      readSubmission:()=>staged,stageSubmission:async value=>{staged=value;return value;},
+      commit:async accepted=>{floor=accepted;retirement={sourceSlotId:SLOT,sourceEtag:'none',sourceHead:0};}});
+    d.vault.getEpochSyncContext=async()=>({slotId:newSlot,epoch:1,deviceCapability:deviceToken,syncEncKey:key,
+      retirement,assertCurrent:()=>{},readCheckpoint:async()=>({floor,applied}),pinCheckpoint:async next=>{floor=next;},
+      markApplied:async next=>{applied=next;},finishRetirement:async()=>{retirement=null;}});
+    d.win.fetch=async (url,args)=>{
+      const u=new URL(url), action=u.pathname.split('/').pop();
+      if(u.pathname.includes('/'+SLOT+'/')){
+        expect(args.headers.Authorization).toBe('Bearer '+oldToken);
+        if(action==='state')return response(200,{protocol:4,slotId:SLOT,epoch:0,sequence:0,digest:null,legacyEtag:'none',legacyHead:0,legacyBlobSequence:0});
+        expect(action).toBe('retire');retired=true;return response(200,{retired:true});
+      }
+      expect(u.pathname).toContain('/v4/slots/'+newSlot+'/');
+      if(action==='create'){
+        head={protocol:4,slotId:newSlot,epoch:1,sequence:1,digest:u.searchParams.get('digest')};snapshot=args.body;
+        return response(200,head);
+      }
+      expect(args.headers.Authorization).toBe('Bearer '+deviceToken);
+      if(action==='state')return response(200,head);
+      expect(action).toBe('blob');return new Response(snapshot);
+    };
+    expect(await d.sync.syncTemplateLibrary()).toMatchObject({state:'ready'});
+    expect(d.server.headSeq).toBe(1);
+    expect(await d.sync.activateSyncEpoch('fictional password','fictional code')).toMatchObject({action:'activated'});
+    expect(retired).toBe(true);
+    expect(d.vault.mergeSyncPayload).toHaveBeenCalledOnce();
+    const start=d.calls.length;
+    await d.appendRemote('fictional-independent-remote');
+    d.pending.push(wire('fictional-independent-local'));
+    expect(await d.sync.syncTemplateLibrary()).toMatchObject({state:'ready',pending:false});
+    expect(d.changes.flatMap(page=>page.events).map(e=>e.eid)).toContain('fictional-independent-remote');
+    expect(d.server.headSeq).toBe(3);
+    const requests=d.calls.slice(start);
+    expect(requests.some(r=>r.path.endsWith('/events') && r.method==='POST')).toBe(true);
+    expect(requests.every(r=>r.path.startsWith('/v1/slots/'+SLOT+'/template-library/') &&
+      r.headers.Authorization==='Bearer '+oldToken)).toBe(true);
+    d.sync.deactivateTemplateLibrarySync();
+  });
+
   it('coalesces explicit sync and the public automatic pull into one verified phase', async () => {
     const gate = deferred(); let paused = false;
     const d = await device({ intercept: async ({ path }) => {

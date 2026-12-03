@@ -552,10 +552,25 @@ describe('strażnik źródła', () => {
     for (let i = src.indexOf('.putUserMeta('); i >= 0; i = src.indexOf('.putUserMeta(', i + 1)) {
       wlasciciele.push([...src.slice(0, i).matchAll(/function (\w+)\(/g)].pop()[1]);
     }
-    // ba — przelotka adaptera; Ca createUser, as restoreVaultBackup, Ds unlockWithPasskeyAndPersist, Ks importSyncCode,
-    // Zs completeQRLogin i QrContinuityComplete — każda zapisuje rekord NOWEGO konta
-    // (nowy identyfikator), którego nikt jeszcze nie pisze.
-    expect(wlasciciele.sort()).toEqual(['Bmk_zmien', 'Ca', 'Ds', 'Ks', 'QrContinuityComplete', 'Zs', 'as', 'ba']);
+    // ba przekazuje zapis do adaptera. Pozostałe wyjątki zakładają nowe konto.
+    // Przy odtwarzaniu przygotowanie w pamięci i zapis nowej przestrzeni w adapterze
+    // mają osobne miejsca zapisu. Obie fazy sprawdzamy poniżej.
+    expect(wlasciciele.sort()).toEqual(['Bmk_zmien', 'Ca', 'Ds', 'Ks', 'QrContinuityComplete', 'Zs',
+      'ba', 'commitRestoredData', 'prepareAccountBackup']);
+    const commit = src.slice(src.indexOf('async function commitRestoredData('), src.indexOf('async function as('));
+    expect(commit).toContain('tx.objectStore(le).add(records.meta)');
+    expect(commit).toContain('await store.putUserMeta(id, records.meta)');
+    const restore = src.slice(src.indexOf('async function as('), src.indexOf('async function prepareAccountBackup('));
+    const guard = restore.indexOf('if (registry.userId !== id || records.meta.userId !== id || await store.getRegistryEntry(id))');
+    const write = restore.indexOf('await commitRestoredData(store, id, records, check)');
+    expect(guard).toBeGreaterThan(-1);
+    expect(restore.slice(guard, write)).toContain('throw new Error(');
+    expect(write).toBeGreaterThan(guard);
+    expect(restore.indexOf('await store.publishRestoredRegistry(registry, check)')).toBeGreaterThan(write);
+    const prepare = src.slice(src.indexOf('async function prepareAccountBackup('), src.indexOf('async function os('));
+    expect(prepare).toContain('const w=ve(),');
+    expect(prepare).toContain('await I().putUserMeta(w,');
+    expect(src).toContain('$t = restoreStage.memory;');
     const qrStart = src.indexOf('async function QrContinuityComplete(');
     const qrEnd = src.indexOf('async function QrContinuityCompleteEphemeral(', qrStart);
     expect(qrStart).toBeGreaterThan(-1);

@@ -407,10 +407,14 @@ test('preview workspace: reference select mirrors native radios, restore, fallba
   const weight = comparison.locator('[data-comparison-metric="weight"]');
   await expect(weight).toContainText('46');
   await expect(weight).toContainText('47');
-  await expect(page.locator('#currentSummaryWrap')).toBeHidden();
-  expect(await page.evaluate(() => window.VildaSummaryTabs.getState().mode)).toBe('dedicated');
+  // P-GABINET-PODSUMOWANIE: the summary stays beside the Analysis comparison
+  // and the chart waits in its tab. The former comparison card stays hidden.
+  await expect(page.locator('#currentSummaryWrap')).toBeVisible();
+  await expect(page.locator('#currentSummaryContent')).toContainText('159 cm');
+  expect(await page.evaluate(() => window.VildaSummaryTabs.getState().mode)).toBe('summary');
+  await expect(page.locator('#prevSummaryWrap')).toBeHidden();
   await expect(page.locator('#vildaCentileLiveMount')).toHaveCount(1);
-  await expect(page.locator('#vildaSummaryChartPanel #vildaCentileLiveMount')).toHaveCount(0);
+  await expect(page.locator('#vildaSummaryChartPanel #vildaCentileLiveMount')).toHaveCount(1);
 });
 
 test('preview doctor policy: standard restore changes only presentation mode after readiness and respects lost access', async ({ page }) => {
