@@ -5109,3 +5109,20 @@ W `unboundRecordForm` po przeglądzie doszedł warunek ponowienia A13: `if(data&
 | API, po `isCurrentAnonymousFile:function(){…},` | `hasRejectedSaveRetry:function(){return !!(Bzu_odm&&Bzu_odm.lld&&Bzu_odm.lld===r.lastLoadedData&&!(Bzu_odm.y&&!Bzu_odm.tenSam))},` | Po odmowie A13 (karta usunięta albo scalona z kartą o tej samej tożsamości) formularz ma zaprojektowaną trasę ponowienia; kwalifikator jej nie blokuje. |
 | `We()` (`updateSaveBtnVisibility`), po `const action=getHomeVisitSaveAction();if(action)n=!action.reason;` | `try{if(n&&r.VildaSaveStatusIndicator?.getUnboundForm?.())n=false}catch{}` | Druga funkcja malująca przycisk zapisu nie odblokowuje go po edycji pola. |
 | Gałąź udanego własnego zapisu, po `r.lastLoadedData=JSON.parse(JSON.stringify(a));` | `homeFileRestorePresentation(false);` | Plik JSON zapisany jako karta przestaje być „niezależnym plikiem” we wszystkich ramkach karty przeglądarki (`vildaHomeIndependentFileRestore`). |
+
+## Łatka P-KARTA-Z-MENU — przycisk karty pacjenta w menu na innym panelu powłoki: karta wczytuje się raz (`vilda_shell.js` 99 → 100, `vilda_home_gabinet.js` 38 → 39, 2026-12-03)
+
+Przycisk karty w menu, naciśnięty na innym panelu niż Start, woła `VildaShell.openPatientCardInStart(id)`. Gabinet
+czytał wtedy z sejfu drugi raz wizytę pacjenta, którego karta była już otwarta na Start. `vilda_home_gabinet.js` jest
+czytelny i zmienia się wprost: `openPatient` przyjmuje `options.keepOpenChart` i pomija odczyt przeglądanej wizyty
+tylko dla otwartej karty tego samego pacjenta (warunek i granice: `docs/clinical/ALGORITHMS.md`, P-KARTA-Z-MENU).
+
+### `vilda_shell.js` (czytelny)
+
+| Kotwica | Co wstawiono | Dlaczego |
+|---|---|---|
+| `function Ht(id,options)`, obiekt opcji `Sn_homePatient("card",id,{intent:"browse",…,sourceWindow:options?.sourceWindow` | `,keepOpenChart:true` (i komentarz P-KARTA-Z-MENU nad wywołaniem) | Tylko prośba „otwórz kartę” może zachować otwartą kartę. Wybór z Bazy (`openHomePatient`) jej nie niesie. |
+| `Sn_homePatient` → `arrive()`, opcje `win.VildaHomeGabinet.openPatient(id,{…,focusNoteId:options.focusNoteId,` | `keepOpenChart:options.keepOpenChart===true,` | Przekazuje prośbę do Gabinetu; o pominięciu odczytu decyduje Gabinet. |
+
+Testy: `tests/e2e/karta-z-menu.spec.mjs`, `tests/e2e/karta-z-menu-mobile.spec.mjs`,
+`tests/unit/powloka-intencja-historia.test.mjs`.
