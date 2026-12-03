@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseExpressionAt } from 'acorn';
+import { wytnijFunkcje } from './sesja-zapisu-uprzaz.mjs';
 import { describe, expect, it } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
@@ -159,11 +161,24 @@ describe('G17 — droga werdyktu do lekarza', () => {
   it('rozgłasza na każdej ścieżce scalania, nie tylko na jednej', () => {
     expect(SYNC.match(/mergeSyncPayload\(/g), 'pobranie i odtworzenie poprzedniej kopii').toHaveLength(2);
     expect(SYNC).toContain('return Nv(J.staleDevice),Qcs(et&&et.clockSkew||null),');
-    const start = SYNC.indexOf('var merged=await LegacyMergeExclusive(vault,check,');
+    const start = SYNC.indexOf('var merged=await LegacySnapshotCurrent(material,head,check,');
     expect(start).toBeGreaterThan(-1);
     const restore = SYNC.slice(start, SYNC.indexOf('var restored=', start));
-    expect(restore).toMatch(/await LegacySnapshotCurrent\(material,head,check\);\s*check\(\);\s*return vault\.mergeSyncPayload\(historical\);/);
-    expect(restore).toMatch(/}\);\s*check\(\);\s*Qcs\(merged\s*&&\s*merged\.clockSkew\s*\|\|\s*null\)/);
+    expect(restore).toMatch(/async function\(\)\{\s*check\(\);\s*return vault\.mergeSyncPayload\(historical\);\s*}\);\s*check\(\);\s*Qcs\(merged\s*&&\s*merged\.clockSkew\s*\|\|\s*null\)/);
+
+    // Odczyt sieciowy odbywa się poza blokadą. Porównanie kopii i jej scalenie muszą się
+    // wykonać w funkcji przekazanej do blokady, po lokalnym potwierdzeniu jej wersji.
+    function trescCallbacka(funkcja, wywolanie) {
+      const kod = wytnijFunkcje(SYNC, funkcja), poczatek = kod.indexOf(wywolanie);
+      expect(poczatek, wywolanie).toBeGreaterThan(-1);
+      const argument = parseExpressionAt(kod, poczatek, { ecmaVersion: 'latest' }).arguments.at(-1);
+      expect(argument.type).toBe('FunctionExpression');
+      return kod.slice(argument.body.start, argument.body.end);
+    }
+    const aktualna = trescCallbacka('LegacySnapshotCurrent', 'LegacySnapshotHead(material,check,');
+    expect(aktualna).toMatch(/if \(!LegacySnapshotMatch\(head,latest\)\) throw LegacySnapshotInvalid\(\);\s*return apply \? apply\(\) : latest;/);
+    const podBlokada = trescCallbacka('LegacySnapshotHead', 'LegacyMergeExclusive(vault,check,');
+    expect(podBlokada).toMatch(/await vault\.confirmLegacySnapshot\(h,false\);[\s\S]*return apply \? apply\(h\) : h;/);
     const i = SYNC.indexOf('if(v.status===409){');
     expect(SYNC.slice(i, SYNC.indexOf('else if(v.status===429)', i)), 'gałąź 409 pobiera dla tej samej sesji i slotu').toContain('await Y(null,check,n),check()');
   });

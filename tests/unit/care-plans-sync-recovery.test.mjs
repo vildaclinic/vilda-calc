@@ -152,8 +152,11 @@ describe('Care-plan recovery from an already acknowledged cloud version', () => 
     f.state.mergeGate = new Promise(resolve => { release = resolve; });
     const first = f.sync.syncPull();
     await vi.waitFor(() => expect(f.vault.mergeSyncPayload).toHaveBeenCalledTimes(1));
+    const snapshots = () => f.state.requests.filter(req => req.path === 'snapshot').length;
+    const before = snapshots();
     const second = f.sync.syncPull();
-    await vi.waitFor(() => expect(f.state.requests.filter(req => req.path === 'status')).toHaveLength(2));
+    await vi.waitFor(() => expect(snapshots()).toBe(before + 1));
+    expect(f.state.requests.filter(req => req.path === 'status')).toHaveLength(1);
     release();
     expect((await Promise.all([first, second])).map(result => result.action).sort()).toEqual(['merged', 'up-to-date']);
     expect(f.blobGets()).toHaveLength(1);
@@ -164,9 +167,12 @@ describe('Care-plan recovery from an already acknowledged cloud version', () => 
     f.state.mergeGate = new Promise(resolve => { release = resolve; });
     const first = f.sync.syncPull();
     await vi.waitFor(() => expect(f.vault.mergeSyncPayload).toHaveBeenCalledTimes(1));
+    const snapshots = () => f.state.requests.filter(req => req.path === 'snapshot').length;
+    const before = snapshots();
     const second = f.sync.syncPull();
     const both = Promise.allSettled([first, second]);
-    await vi.waitFor(() => expect(f.state.requests.filter(req => req.path === 'status')).toHaveLength(2));
+    await vi.waitFor(() => expect(snapshots()).toBe(before + 1));
+    expect(f.state.requests.filter(req => req.path === 'status')).toHaveLength(1);
     if (boundary === 'lock') f.state.unlocked = false;
     else f.state.account = 'fictional-changed-account';
     release();
