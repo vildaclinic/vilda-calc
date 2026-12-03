@@ -1,7 +1,10 @@
+import { prepareFictionalPlan } from '../support/fictional-pro-fixture.mjs';
 import { devices } from '@playwright/test';
 import { expect, test } from '../support/test-czas.mjs';
 import { shellFrame } from '../support/centile-live-fixture.mjs';
 import { emulatePhone } from '../support/telefon-poziomo.mjs';
+
+test.beforeEach(prepareFictionalPlan);
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 
@@ -28,7 +31,7 @@ async function openNotebook(page, { shell, mobile }) {
     const allowFictionalPro = () => {
       const access = window.VildaProAccess;
       if (!access) return;
-      access.__setTokenModeForTest(false);
+      window.useFictionalPlan(access);
       access.setPlan('pro', '2099-12-31T23:59:59.000Z');
     };
     document.addEventListener('DOMContentLoaded', allowFictionalPro, { once: true });
@@ -59,7 +62,7 @@ async function openNotebook(page, { shell, mobile }) {
   if (shell) await page.evaluate(() => window.VildaAuthUI?.hide());
   await expect(frame.locator('#vilda-auth-ui-root')).toBeHidden();
   await frame.evaluate(() => {
-    window.VildaProAccess.__setTokenModeForTest(false);
+    window.useFictionalPlan(window.VildaProAccess);
     window.VildaProAccess.setPlan('pro', '2099-12-31T23:59:59.000Z');
     document.dispatchEvent(new CustomEvent('vildaProAccessChanged', { detail: { plan: 'pro' } }));
   });

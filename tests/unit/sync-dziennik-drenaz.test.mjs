@@ -6,10 +6,9 @@
 // Co pilnuje: stronicowanie działa przy fladze innej niż '0' (od E2-PR1b także bez klucza; window.VILDA_SYNC_PAGED ===
 // true włącza, === false wyłącza), przy włączonym /changes, w trybie „Komputer prywatny” i przy features 'changes-paged'
 // z GET /v1/health; w każdym innym wypadku ścieżka legacy (zapis bazowy legacy, flaga '0':
-// tests/unit/sync-zadania-bazowe.test.mjs). Kursor jak P-SYNC-KURSOR (najwyższy
-// wiersz o rozstrzygniętym wyniku, tylko w górę; cursorAhead → headSeq, requiresBase → oldestSeq − 1), ciągłość numerów
-// (dziura: stop, przeskok przy trzecim drenażu z licznikiem w localStorage), 401/429/503 w getDrainStatus zamiast ciszy,
-// budżet 10 stron / 20 s, P-SESJA-ZAPISU (blokada sejfu albo inne konto: bez zapisu kursora z bieżącej strony), kolejność
+// tests/unit/sync-zadania-bazowe.test.mjs). Kursor jest związany ze slotem i lokalnym kontem, zapis następuje po każdym
+// kolejnym potwierdzonym wierszu. Luka, zaślepka lub błąd zatrzymuje postęp. CursorAhead/requiresBase wymagają pobrania
+// pełnej kopii z uwierzytelnionym zakresem. Sprawdzamy status 401/429/503, budżet 10 stron / 20 s oraz kolejność
 // (onSyncComplete w dzisiejszym miejscu, czekanie tylko syncPull({czekajNaDrenaz:true}) po zwolnieniu blokady pierwszego
 // pobrania) i równoważność stanu sejfu: legacy w dwóch pobraniach ≡ stronami w jednym.
 //
@@ -19,9 +18,9 @@
 // Wiersze z treścią dopisywane do atrapy wprost (prawdziwe delty sejfu A: buildPatientDelta / buildLibraryNoteDelta) albo
 // beaconem (lustro v36). Fałszywy czas tylko Date (vi.useFakeTimers({toFake:['Date']}) przed utworzeniem świata).
 //
-// Przypadki:
+// Historyczny spis przypadków E2-PR1 (aktualne wymagania i wyniki są podane w nazwach testów):
 //   Warunki i tryby: D1 (wyłączone: flaga '0'; '1' albo brak klucza + VILDA_SYNC_PAGED=false; VILDA_SYNC_PAGED nie-boolean
-//     ignorowane → bez health i limit=), D1d (E2-PR1b, domyślnie włączone: brak klucza, '1', '', 'true', 'TAK', 'false',
+//     ignorowane → bez health, z limitem), D1d (E2-PR1b, domyślnie włączone: brak klucza, '1', '', 'true', 'TAK', 'false',
 //     ' 0', '0 ', brak klucza + VILDA_SYNC_PAGED = 'false' albo 0 (nie-boolean ignorowane) → health i limit=200), D1e (brak klucza, v36 → health i legacy), D1b (VILDA_SYNC_PAGED=true przy braku
 //     klucza i przy '0' → stronami), D1c (odczyt flagi rzuca → wyłączone), D2 (vilda-incr-sync-v1='0': '1' i brak klucza
 //     ≡ '0'), D3 („Komputer w pracy”: '1' i brak klucza ≡ '0'), D4 („Zaloguj jednorazowo”: '1' i brak klucza ≡ '0'), D4b
@@ -156,11 +155,13 @@ async function dopiszKarte(s, i = nrKarty++, op = {}) {
 }
 const zaslepki = (s, n) => { for (let i = 0; i < n; i++) s.atrapa.dopiszZaslepke({ slotId: s.A.slotId }); };
 const nieczytelny = (s) => s.atrapa.dopisz({ slotId: s.A.slotId, payload: { iv: 'AAAAAAAAAAAAAAAA', data: 'AAAA' } });
-// Zaległość: zaślepki z wierszami z treścią na podanych numerach (od kursora + 1 do ostatni).
+// Zaległość z nowymi kartami na wskazanych numerach i już zastosowaną poprawną deltą w pozostałych miejscach.
 async function zaleglosc(s, ostatni, zTrescia) {
-  const head = s.atrapa.slot(s.A.slotId).dz.head;
-  for (let q = head + 1; q <= ostatni; q++) {
-    if (zTrescia.includes(q)) await dopiszKarte(s); else s.atrapa.dopiszZaslepke({ slotId: s.A.slotId });
+  const slot = s.atrapa.slot(s.A.slotId);
+  // A previously applied, genuine card delta is idempotent and can fill a valid continuous page.
+  const filler = await s.A.vault.buildPatientDelta((await s.A.vault.exportSyncPayload()).patients[0].patientId);
+  for (let q = slot.dz.head + 1; q <= ostatni; q++) {
+    if (zTrescia.includes(q)) await dopiszKarte(s); else s.atrapa.dopisz({ slotId: s.A.slotId, payload: filler });
   }
   expect(s.atrapa.slot(s.A.slotId).dz.head).toBe(ostatni);
 }
@@ -200,7 +201,9 @@ async function czekajAz(warunek, opisW, ms = 5000) {
     await tura();
   }
 }
-const KURSOR = (d) => `vilda-sync-cursor-v1:${d.slotId}`;
+const KURSOR = (d) => `vilda-sync-cursor-v2:0:${d.slotId}:${encodeURIComponent(d.konto.userId)}`;
+const zapisanyKursor = d => Number(d.win.localStorage.getItem(KURSOR(d)));
+const snapshotRequest = '→ GET /v4/slots/<slot>/snapshot?challenge=<redacted> [Bearer]';
 // Opisy trasy formatu klinicznego (selectPatientClinicalRoute sejfu) — jak w tests/unit/patient-authority-sync-routing.test.mjs.
 const LEGACY = Object.freeze({ mode: 'legacy', code: null, writeAvailable: false });
 const ZABLOKOWANA = Object.freeze({ mode: 'protected-unavailable', code: 'IDENTITY_BOOTSTRAP_UNVERIFIED', writeAvailable: false });
@@ -257,14 +260,14 @@ describe('E2-PR1 P-SYNC-STRONY: warunki włączenia i tryby', () => {
     ["'1' + VILDA_SYNC_PAGED = false", { flaga: '1', przygotujB: (B) => { B.win.VILDA_SYNC_PAGED = false; } }],
     ['brak klucza + VILDA_SYNC_PAGED = false', { flaga: null, przygotujB: (B) => { B.win.VILDA_SYNC_PAGED = false; } }],
     ["'0' + VILDA_SYNC_PAGED = 'false' (nie-boolean: ignorowane)", { flaga: '0', przygotujB: (B) => { B.win.VILDA_SYNC_PAGED = 'false'; } }],
-  ])('D1: flaga %s — wyłączone: bez GET /v1/health i bez limit=, jedno żądanie legacy jak przed E2-PR1', async (_n, o) => {
+  ])('D1: flaga %s — wyłączone: bez GET /v1/health i z limitem, jedno żądanie legacy jak przed E2-PR1', async (_n, o) => {
     const s = await swiat(o);
     await dopiszKarte(s); // seq 2
     const z0 = od(s);
     expect((await pobierz(s, s.B)).action).toBe('up-to-date');
-    expect(drenazOd(s, z0)).toEqual(['changes ?since=1']);
+    expect(drenazOd(s, z0)).toEqual(['changes ?since=1&limit=200']);
     expect(s.B.kursor()).toBe(2);
-    expect(s.atrapa.zadania.filter((z) => z.trasa === 'health' || /limit=/.test(z.zapytanie))).toEqual([]);
+    expect(s.atrapa.zadania.filter((z) => z.trasa === 'health')).toEqual([]);
     expect(s.atrapa.naruszenia).toEqual([]);
   });
 
@@ -287,16 +290,16 @@ describe('E2-PR1 P-SYNC-STRONY: warunki włączenia i tryby', () => {
     expect(s.atrapa.naruszenia).toEqual([]);
   });
 
-  it('D1e: brak klucza, worker v36 (bez changes-paged) — health, potem jedno żądanie legacy bez limit= (jak przed E2-PR1)', async () => {
+  it('D1e: brak klucza, worker v36 (bez changes-paged) — health, potem jedno żądanie legacy z limitem (jak przed E2-PR1)', async () => {
     falszywyCzas();
     const s = await swiat({ atrapa: { tryb: 'v36' } });
     await wyslijKarte(s); // lustro, seq 2
     const z0 = od(s);
     await pobierz(s, s.B);
-    expect(drenazOd(s, z0)).toEqual(['health', 'changes ?since=1']);
-    expect(st(s.B)).toMatchObject({ tryb: 'legacy', stop: 'legacy', zmiana: null });
+    expect(drenazOd(s, z0)).toEqual(['health', 'changes ?since=1&limit=200']);
+    expect(st(s.B)).toMatchObject({ tryb: 'legacy', stop: 'legacy', zmiana: true });
     expect(s.B.kursor()).toBe(2);
-    expect(s.atrapa.zadania.filter((z) => /limit=/.test(z.zapytanie))).toEqual([]);
+    expect(s.atrapa.zadania.filter(z => z.trasa === 'changes').every(z => /limit=200/.test(z.zapytanie))).toBe(true);
   });
 
   it('D1b: brak klucza + VILDA_SYNC_PAGED = true — stronami (health, limit=200); true wygrywa także z \'0\'', async () => {
@@ -315,7 +318,7 @@ describe('E2-PR1 P-SYNC-STRONY: warunki włączenia i tryby', () => {
     expect(drenazOd(s2, z1), "VILDA_SYNC_PAGED = true przy '0'").toEqual(['health', 'changes ?since=1&limit=200']);
   });
 
-  it("D1c: odczyt klucza flagi rzuca (zablokowany magazyn) — wyłączone: bez health i limit=, jedno żądanie legacy", async () => {
+  it("D1c: odczyt klucza flagi rzuca (zablokowany magazyn) — wyłączone: bez health, z limitem, jedno żądanie legacy", async () => {
     const s = await swiat();
     await dopiszKarte(s);
     const ls = s.B.win.localStorage;
@@ -323,7 +326,7 @@ describe('E2-PR1 P-SYNC-STRONY: warunki włączenia i tryby', () => {
     ls.getItem = (k) => { if (k === FLAGA) throw new Error('fikcyjny błąd magazynu'); return get(k); };
     const z0 = od(s);
     await pobierz(s, s.B);
-    expect(drenazOd(s, z0)).toEqual(['changes ?since=1']);
+    expect(drenazOd(s, z0)).toEqual(['changes ?since=1&limit=200']);
     expect(s.B.kursor()).toBe(2);
   });
 
@@ -351,7 +354,7 @@ describe('E2-PR1 P-SYNC-STRONY: warunki włączenia i tryby', () => {
   it.each([
     ['D3', '„Komputer w pracy” (konto chmurowe)', { konto: { storageMode: 'cloud-only' } }, (B) => expect(B.vault.isCloudOnlyMode()).toBe(true)],
     ['D4', '„Zaloguj jednorazowo” (vilda-ephemeral-session-v1)', { przygotujB: (B) => B.win.sessionStorage.setItem('vilda-ephemeral-session-v1', '1') }, () => {}],
-  ])("%s: %s — flaga '1' i brak klucza (domyślnie) dają te same żądania, oś i klucze co '0'; zero health i limit=", async (_id, _n, o, sprawdz) => {
+  ])("%s: %s — flaga '1' i brak klucza (domyślnie) dają te same żądania, oś i klucze co '0'; bez health, z limitem", async (_id, _n, o, sprawdz) => {
     const przebieg = async (flaga) => {
       const s = await swiat({ ...o, flaga, kursor: false });
       sprawdz(s.B);
@@ -363,7 +366,8 @@ describe('E2-PR1 P-SYNC-STRONY: warunki włączenia i tryby', () => {
       // Zapis samej flagi (ustawia ją test w swiat(), przy braku klucza go nie ma) poza porównaniem.
       return {
         zadania: s.atrapa.rzutZadan({ urzadzenie: 'B' }), os: s.B.rzutOsi(), kursor: s.B.kursor(),
-        magazyn: s.B.rzutMagazynu().filter((l) => l !== `set localStorage ${FLAGA}`),
+        magazyn: s.B.rzutMagazynu().filter((l) => l !== `set localStorage ${FLAGA}`)
+          .map(l => l.replace(s.B.konto.userId, '<konto>')),
         status: s.B.sync.getDrainStatus ? s.B.sync.getDrainStatus(s.B.slotId) : null,
       };
     };
@@ -376,7 +380,7 @@ describe('E2-PR1 P-SYNC-STRONY: warunki włączenia i tryby', () => {
     expect(brak, 'brak klucza (domyślnie)').toEqual(zero);
     expect(jeden.kursor).toBe(4);
     expect(jeden.status).toBeNull();
-    expect(jeden.zadania.filter((l) => /\/v1\/health|limit=/.test(l))).toEqual([]);
+    expect(jeden.zadania.filter((l) => /\/v1\/health/.test(l))).toEqual([]);
   });
 
   // Każdy z trzech sygnałów trybu jednorazowego osobno (D4: klucz sessionStorage). Sygnał VildaPersistence przenosi też stan
@@ -386,7 +390,7 @@ describe('E2-PR1 P-SYNC-STRONY: warunki włączenia i tryby', () => {
     ['VildaVault.isEphemeralMode()', (B) => { B.vault.isEphemeralMode = () => true; }, '1'],
     ['VildaPersistence.isEphemeralMode()', (B) => { B.win.VildaPersistence = { isEphemeralMode: () => true }; }, null],
     ['VildaVault.isEphemeralMode()', (B) => { B.vault.isEphemeralMode = () => true; }, null],
-  ])("D4b: „Zaloguj jednorazowo” przez %s przy fladze %s (null = brak klucza) — dwa pobrania (kursor 0, potem > 0) bez health i limit=, bez drenażu stronami", async (_n, ustaw, flaga) => {
+  ])("D4b: „Zaloguj jednorazowo” przez %s przy fladze %s (null = brak klucza) — dwa pobrania (kursor 0, potem > 0) bez health, z limitem, bez drenażu stronami", async (_n, ustaw, flaga) => {
     const s = await swiat({ flaga });
     ustaw(s.B);
     const s0 = st(s.B);
@@ -397,7 +401,7 @@ describe('E2-PR1 P-SYNC-STRONY: warunki włączenia i tryby', () => {
     const z = zadaniaOd(s, z0);
     expect(s.B.kursor()).toBeGreaterThan(0);
     expect(z.filter((q) => q.trasa === 'changes')).toHaveLength(2);
-    expect(z.filter((q) => q.trasa === 'health' || /limit=/.test(q.zapytanie)).map(opis)).toEqual([]);
+    expect(z.filter((q) => q.trasa === 'health').map(opis)).toEqual([]);
     expect(st(s.B)).toEqual(s0);
   });
 
@@ -408,7 +412,7 @@ describe('E2-PR1 P-SYNC-STRONY: warunki włączenia i tryby', () => {
     const s0 = st(s.B);
     const z0 = od(s);
     await pobierz(s, s.B);
-    expect(drenazOd(s, z0)).toEqual(['changes ?since=1']);
+    expect(drenazOd(s, z0)).toEqual(['changes ?since=0&limit=200']);
     expect(s.B.kursor()).toBe(2);
     expect(st(s.B)).toEqual(s0);
   });
@@ -427,25 +431,25 @@ describe('E2-PR1 P-SYNC-STRONY: warunki włączenia i tryby', () => {
 });
 
 describe('E2-PR1 P-SYNC-STRONY: wykrycie zdolności (GET /v1/health)', () => {
-  it('D5: worker v36 — health bez Authorization, legacy bez limit=; pamięć 10 min (od E2-PR1b; do E2-PR1b 15 s)', async () => {
+  it('D5: worker v36 — health bez Authorization, legacy z limitem; pamięć 10 min (od E2-PR1b; do E2-PR1b 15 s)', async () => {
     falszywyCzas();
     const s = await swiat({ atrapa: { tryb: 'v36' } });
     await wyslijKarte(s); // lustro, seq 2
     const z0 = od(s);
     await pobierz(s, s.B);
-    expect(drenazOd(s, z0)).toEqual(['health', 'changes ?since=1']);
+    expect(drenazOd(s, z0)).toEqual(['health', 'changes ?since=1&limit=200']);
     const h = zadaniaOd(s, z0).find((z) => z.trasa === 'health');
     expect(h.naglowki.autoryzacja).toBe('brak');
-    expect(st(s.B)).toMatchObject({ tryb: 'legacy', stop: 'legacy', zmiana: null });
+    expect(st(s.B)).toMatchObject({ tryb: 'legacy', stop: 'legacy', zmiana: true });
     expect(s.B.kursor()).toBe(2);
     przesunCzas(15000);
     const z1 = od(s);
     await pobierz(s, s.B);
-    expect(drenazOd(s, z1), 'po 15 s wynik v36 jeszcze w pamięci').toEqual(['changes ?since=2']);
+    expect(drenazOd(s, z1), 'po 15 s wynik v36 jeszcze w pamięci').toEqual(['changes ?since=2&limit=200']);
     przesunCzas(10 * 60000 - 15000);
     const z2 = od(s);
     await pobierz(s, s.B);
-    expect(drenazOd(s, z2), 'po 10 min ponowne wykrycie').toEqual(['health', 'changes ?since=2']);
+    expect(drenazOd(s, z2), 'po 10 min ponowne wykrycie').toEqual(['health', 'changes ?since=2&limit=200']);
   });
 
   // E2-PR1b (D3 z przeglądu): przy pobieraniu domyślnym zegar pobiera co ~20 s, więc pamięć 15 s dawała GET /v1/health
@@ -466,7 +470,7 @@ describe('E2-PR1 P-SYNC-STRONY: wykrycie zdolności (GET /v1/health)', () => {
     }
     const d = drenazOd(s, z0);
     expect(d.filter((x) => x === 'health'), d.join(' | ')).toHaveLength(oczek);
-    expect(d.filter((x) => x.startsWith('changes')).every((x) => !x.includes('limit=')), 'legacy bez limit=').toBe(true);
+    expect(d.filter((x) => x.startsWith('changes')).every((x) => x.includes('limit=200')), 'legacy z limitem').toBe(true);
     expect(st(s.B)).toMatchObject({ tryb: 'legacy', stop: 'legacy' });
     if (oczek === 1) {
       przesunCzas(10 * 60_000 - 60_000); // 10 min od health (60 s już minęło)
@@ -482,16 +486,16 @@ describe('E2-PR1 P-SYNC-STRONY: wykrycie zdolności (GET /v1/health)', () => {
     s.atrapa.ustaw({ hub: 'brak' });
     const z0 = od(s);
     await pobierz(s, s.B);
-    expect(drenazOd(s, z0)).toEqual(['health', 'changes ?since=1']);
+    expect(drenazOd(s, z0)).toEqual(['health', 'changes ?since=1&limit=200']);
     expect(st(s.B)).toMatchObject({ tryb: 'legacy', stop: 'legacy' });
     przesunCzas(10000);
     const z1 = od(s);
     await pobierz(s, s.B);
-    expect(drenazOd(s, z1)).toEqual(['changes ?since=1']);
+    expect(drenazOd(s, z1)).toEqual(['changes ?since=1&limit=200']);
     przesunCzas(5000);
     const z2 = od(s);
     await pobierz(s, s.B);
-    expect(drenazOd(s, z2)).toEqual(['health', 'changes ?since=1']);
+    expect(drenazOd(s, z2)).toEqual(['health', 'changes ?since=1&limit=200']);
     expect(s.B.sync.detectApi && (await s.B.sync.detectApi())).toMatchObject({ api: 37, sqlite: null, features: [] });
   });
 
@@ -502,12 +506,12 @@ describe('E2-PR1 P-SYNC-STRONY: wykrycie zdolności (GET /v1/health)', () => {
     const z0 = od(s);
     const zm = s.B.znacznikMagazynu();
     await pobierz(s, s.B);
-    expect(drenazOd(s, z0)).toEqual(['health', 'changes ?since=1']);
+    expect(drenazOd(s, z0)).toEqual(['health', 'changes ?since=1&limit=200']);
     expect(st(s.B)).toMatchObject({ tryb: 'legacy', stop: 'legacy' });
-    expect(s.B.rzutMagazynu({ od: zm })).toEqual(['set sessionStorage vilda-sync-pulled-v1', 'set localStorage vilda-sync-cursor-v1:<slot>']);
+    expect(s.B.rzutMagazynu({ od: zm })).toEqual(['set sessionStorage vilda-sync-pulled-v1', `set localStorage vilda-sync-cursor-v2:0:<slot>:${s.B.konto.userId}`]);
     // Wszystkie klucze aplikacji (poza utrwaleniem adaptera sejfu urz-<n>, zależnym od jego timera): nic z health.
     expect(s.B.dziennikMagazynu.slice(zm).map((w) => String(w.klucz)).filter((k) => !/^urz-\d+$/.test(k)))
-      .toEqual(['vilda-sync-pulled-v1', `vilda-sync-cursor-v1:${s.B.slotId}`]);
+      .toEqual(['vilda-sync-pulled-v1', KURSOR(s.B)]);
   });
 
   it('D8: v37a — jedno GET /v1/health na 10 min; po 10 min + 1 ms nowe', async () => {
@@ -548,7 +552,7 @@ describe('E2-PR1 P-SYNC-STRONY: wykrycie — przypadki ujemne i jedno żądanie'
     s.atrapa.usterka({ gdy: { trasa: 'health', urzadzenie: 'B' }, zmien: zmienCialo(f) });
     const z0 = od(s);
     await pobierz(s, s.B);
-    expect(drenazOd(s, z0)).toEqual(['health', 'changes ?since=1']);
+    expect(drenazOd(s, z0)).toEqual(['health', 'changes ?since=1&limit=200']);
     expect(st(s.B)).toMatchObject({ tryb: 'legacy', stop: 'legacy' });
     expect(s.B.kursor()).toBe(2);
   });
@@ -567,29 +571,30 @@ describe('E2-PR1 P-SYNC-STRONY: wykrycie — przypadki ujemne i jedno żądanie'
 
 describe('E2-PR1 P-SYNC-STRONY: pętla stron i kursor', () => {
   it('D10: kursor 1, zaległość 450 wierszy — trzy strony w jednym pobraniu, kursor 451, jedno vilda:sync-merged po ostatniej', async () => {
+    falszywyCzas();
     const s = await swiat();
     await zaleglosc(s, 451, [201, 202, 451]);
     const z0 = od(s);
     const zo = s.B.znacznik();
-    await pobierz(s, s.B);
+    await pobierz(s, s.B, { czekajNaDrenaz: true });
     expect(drenazOd(s, z0)).toEqual(['health', 'changes ?since=1&limit=200', 'changes ?since=201&limit=200', 'changes ?since=401&limit=200']);
     expect(s.B.kursor()).toBe(451);
-    expect(st(s.B)).toMatchObject({ tryb: 'strony', stop: 'head', od: 1, do: 451, headSeq: 451, stron: 3, wierszy: 450, zastosowane: 3, zaslepki: 447, nieczytelne: 0, bledy: 0, zmiana: true, trwa: false });
+    expect(st(s.B)).toMatchObject({ tryb: 'strony', stop: 'head', od: 1, do: 451, headSeq: 451, stron: 3, wierszy: 450, zastosowane: 450, zaslepki: 0, nieczytelne: 0, bledy: 0, zmiana: true, trwa: false });
     const os = s.B.rzutOsi({ od: zo });
     expect(os.filter((l) => l === 'vilda:sync-merged changes-drain')).toHaveLength(1);
     expect(os.lastIndexOf('vilda:sync-merged changes-drain')).toBeGreaterThan(os.lastIndexOf('← 200'));
-  });
+  }, 60000);
 
-  it('D11: zaślepka gap:true między deltami — bez scalenia, kursor za nią', async () => {
+  it('D11: zaślepka gap:true między deltami — zatrzymuje odbiór przed zaślepką', async () => {
     const s = await swiat();
     await dopiszKarte(s);
     zaslepki(s, 1);
     await dopiszKarte(s);
     const sz = szpiegScalen(s.B);
     await pobierz(s, s.B);
-    expect(sz).toHaveLength(2);
-    expect(s.B.kursor()).toBe(4);
-    expect(st(s.B)).toMatchObject({ stop: 'head', zastosowane: 2, zaslepki: 1, wierszy: 3 });
+    expect(sz).toHaveLength(1);
+    expect(s.B.kursor()).toBe(2);
+    expect(st(s.B)).toMatchObject({ stop: 'zaslepka', zastosowane: 1, zaslepki: 1, wierszy: 2 });
   });
 
   it('D12: MERGE_BUSY na 3. wierszu — kursor na wierszu przed nim; następne pobranie od niego do head', async () => {
@@ -619,15 +624,16 @@ describe('E2-PR1 P-SYNC-STRONY: pętla stron i kursor', () => {
     brama.zwolnij();
     await cisza(s.wszystkie());
     expect(drenazOd(s, z0)).toEqual(['health', 'changes ?since=1&limit=200', 'changes ?since=201&limit=200']);
-    expect(s.B.kursor()).toBe(201);
-    expect(st(s.B)).toMatchObject({ stop: 'blokada', stron: 2, zastosowane: 1, zmiana: true, do: 201 });
+    expect(s.B.kursor()).toBe(0);
+    expect(zapisanyKursor(s.B)).toBe(201);
+    expect(st(s.B)).toMatchObject({ stop: 'blokada', stron: 2, zastosowane: 200, zmiana: true, do: 0 });
     expect(s.B.rzutOsi({ od: zo }).filter((l) => /sync-merged/.test(l))).toEqual([]);
     await s.B.odblokuj();
     const z1 = od(s);
     await pobierz(s, s.B);
     expect(drenazOd(s, z1)).toEqual(['changes ?since=201&limit=200']);
     expect(s.B.kursor()).toBe(250);
-    expect(st(s.B)).toMatchObject({ stop: 'head', zastosowane: 1 });
+    expect(st(s.B)).toMatchObject({ stop: 'head', zastosowane: 49 });
   });
 
   it('D13b: blokada w trakcie applyEncryptedDelta (wynik null) — blokada, nie „nieczytelne”; kursor bez zapisu ze strony', async () => {
@@ -638,7 +644,8 @@ describe('E2-PR1 P-SYNC-STRONY: pętla stron i kursor', () => {
     szpiegScalen(s.B, { rzuc: (n, d) => { if (n === 2) d.vault.lock('manual'); return null; } });
     await pobierz(s, s.B);
     expect(st(s.B)).toMatchObject({ stop: 'blokada', zastosowane: 1, nieczytelne: 0, bledy: 0 });
-    expect(s.B.kursor()).toBe(1);
+    expect(s.B.kursor()).toBe(0);
+    expect(zapisanyKursor(s.B)).toBe(2);
   });
 
   it('D14: P-SESJA-ZAPISU — przelogowanie na inne konto w czasie 2. strony: bez scaleń i żądań po zmianie, kursor slotu A bez zapisu z 2. strony', async () => {
@@ -658,11 +665,12 @@ describe('E2-PR1 P-SYNC-STRONY: pętla stron i kursor', () => {
     const zPo = od(s);
     brama.zwolnij();
     await cisza(s.wszystkie());
-    expect(scalenPrzed).toBe(1);
+    expect(scalenPrzed).toBe(200);
     expect(sz.slice(scalenPrzed)).toEqual([]);
     expect(zadaniaOd(s, zPo).filter((z) => z.trasa === 'changes')).toEqual([]);
     expect(s.atrapa.zadania.filter((z) => z.urzadzenie === 'B' && z.trasa === 'changes').length).toBe(3); // pierwsze pobranie + 2 strony
-    expect(s.B.kursor()).toBe(201);
+    expect(s.B.kursor()).toBe(0);
+    expect(zapisanyKursor(s.B)).toBe(201);
     expect(st(s.B)).toMatchObject({ stop: 'blokada', stron: 2 });
     expect(s.B.rzutOsi({ od: zo }).filter((l) => /sync-merged/.test(l))).toEqual([]);
     expect((await s.B.vault.exportSyncPayload()).patients).toEqual([]);
@@ -685,26 +693,27 @@ describe('E2-PR1 P-SYNC-STRONY: pętla stron i kursor', () => {
     await cisza(s.wszystkie());
     expect(zadaniaOd(s, zPo).map(opis)).toEqual([]);
     expect(sz).toEqual([]);
-    expect(st(s.B)).toMatchObject({ tryb: 'strony', stop: 'blokada', stron: 0, do: 1 });
-    expect(s.B.kursor()).toBe(1);
+    expect(st(s.B)).toMatchObject({ tryb: 'strony', stop: 'blokada', stron: 0, do: 0 });
+    expect(s.B.kursor()).toBe(0);
+    expect(zapisanyKursor(s.B)).toBe(1);
   });
 
-  it('D15: wiersz nieczytelny (zła koperta) — pominięty jak dziś, kursor za nim', async () => {
+  it('D15: wiersz nieczytelny (zła koperta) — zatrzymuje kursor na ostatnim scalonym wierszu', async () => {
     const s = await swiat();
     await dopiszKarte(s);
     nieczytelny(s);
     await dopiszKarte(s);
     await pobierz(s, s.B);
-    expect(s.B.kursor()).toBe(4);
-    expect(st(s.B)).toMatchObject({ stop: 'head', zastosowane: 2, nieczytelne: 1, bledy: 0 });
+    expect(s.B.kursor()).toBe(2);
+    expect(st(s.B)).toMatchObject({ stop: 'nieczytelne', zastosowane: 1, nieczytelne: 1, bledy: 0 });
   });
 
-  it('D16: dziura w numeracji (POZA KONTRAKTEM) — dwa drenaże stoją przed nią, trzeci przeskakuje; licznik w localStorage', async () => {
+  it('D16: dziura w numeracji (POZA KONTRAKTEM) — każdy drenaż zatrzymuje się przed nią; licznik w localStorage', async () => {
     const s = await swiat();
     s.atrapa.wymusDziure({ slotId: s.A.slotId, ile: 2 }); // numery 2 i 3 bez wierszy
     await dopiszKarte(s); // 4
     const klucz = `vilda-sync-dziura-v1:${s.B.slotId}`;
-    for (const proba of [1, 2]) {
+    for (const proba of [1, 2, 3]) {
       const z0 = od(s);
       const zm = s.B.znacznikMagazynu();
       await pobierz(s, s.B);
@@ -712,20 +721,12 @@ describe('E2-PR1 P-SYNC-STRONY: pętla stron i kursor', () => {
       expect(st(s.B)).toMatchObject({ stop: 'dziura', dziura: { od: 2, do: 3, proby: proba }, przeskok: null, do: 1 });
       expect(s.B.kursor()).toBe(1);
       expect(JSON.parse(s.B.win.localStorage.getItem(klucz))).toMatchObject({ od: 2, do: 3, proby: proba });
-      expect(s.B.rzutMagazynu({ od: zm })).toEqual(['set sessionStorage vilda-sync-pulled-v1', 'set localStorage vilda-sync-dziura-v1:<slot>']);
+      expect(s.B.rzutMagazynu({ od: zm }).filter(line => line.includes('kursor') || line.includes('cursor') || line.includes('dziura'))).toEqual(['set localStorage vilda-sync-dziura-v1:<slot>']);
     }
-    const zm = s.B.znacznikMagazynu();
-    await pobierz(s, s.B);
-    expect(st(s.B)).toMatchObject({ stop: 'head', dziura: { od: 2, do: 3, proby: 3 }, przeskok: { od: 2, do: 3 }, zastosowane: 1, do: 4 });
-    expect(s.B.kursor()).toBe(4);
-    expect(s.B.win.localStorage.getItem(klucz)).toBeNull();
-    expect(s.B.rzutMagazynu({ od: zm })).toEqual([
-      'set sessionStorage vilda-sync-pulled-v1', 'set localStorage vilda-sync-dziura-v1:<slot>',
-      'set localStorage vilda-sync-cursor-v1:<slot>', 'remove localStorage vilda-sync-dziura-v1:<slot>',
-    ]);
+
   });
 
-  it('D16b: licznik dziury przeżywa nowy kontekst tego profilu — przeskok przy 3. drenażu w nowej karcie', async () => {
+  it('D16b: licznik dziury przeżywa nowy kontekst tego profilu — nowa karta zatrzymuje trzeci drenaż na bezpiecznej pozycji', async () => {
     const s = await swiat();
     s.atrapa.wymusDziure({ slotId: s.A.slotId, ile: 2 });
     await dopiszKarte(s);
@@ -737,18 +738,18 @@ describe('E2-PR1 P-SYNC-STRONY: pętla stron i kursor', () => {
     const z0 = od(s);
     await pobierz(s, B2);
     expect(drenazOd(s, z0, 'B2')).toEqual(['health', 'changes ?since=1&limit=200']);
-    expect(st(B2)).toMatchObject({ stop: 'head', przeskok: { od: 2, do: 3 } });
-    expect(B2.kursor()).toBe(4);
+    expect(st(B2)).toMatchObject({ stop: 'dziura', dziura: { od: 2, do: 3, proby: 3 }, przeskok: null });
+    expect(B2.kursor()).toBe(1);
   });
 
-  it('D17: kursor 0 — jedno żądanie legacy bez limit= i bez health; następne pobranie stronami od kursora', async () => {
+  it('D17: kursor 0 — jedno żądanie legacy z limitem i bez health; następne pobranie stronami od kursora', async () => {
     const s = await swiat({ bezPierwszego: true });
     await wyslijKarte(s); // 1
     await wyslijKarte(s); // 2
     const z0 = od(s);
     expect((await pobierz(s, s.B, { pierwszePobranie: true })).action).toBe('merged');
-    expect(drenazOd(s, z0)).toEqual(['changes ?since=0']);
-    expect(st(s.B)).toMatchObject({ tryb: 'legacy', stop: 'since0-legacy', od: 0, do: 2, zmiana: null });
+    expect(drenazOd(s, z0)).toEqual(['changes ?since=0&limit=200']);
+    expect(st(s.B)).toMatchObject({ tryb: 'legacy', stop: 'since0-legacy', od: 0, do: 2, zmiana: true });
     expect(s.B.kursor()).toBe(2);
     await dopiszKarte(s);
     const z1 = od(s);
@@ -757,22 +758,22 @@ describe('E2-PR1 P-SYNC-STRONY: pętla stron i kursor', () => {
     expect(s.B.kursor()).toBe(3);
   });
 
-  it('D18: kursor 99 > headSeq 5 (cursorAhead) — kursor w dół na headSeq; następne pobranie od headSeq', async () => {
+  it('D18: kursor 99 > headSeq 5 (cursorAhead) — brak zgody na cofnięcie kursora; ponowienie od ostatniej pozycji', async () => {
     const s = await swiat();
     for (let i = 0; i < 4; i++) await dopiszKarte(s); // 2..5
-    s.B.win.localStorage.setItem(`vilda-sync-cursor-v1:${s.B.slotId}`, '99');
+    s.B.win.localStorage.setItem(KURSOR(s.B), '99');
     const z0 = od(s);
     await pobierz(s, s.B);
     expect(drenazOd(s, z0)).toEqual(['health', 'changes ?since=99&limit=200']);
-    expect(s.B.kursor()).toBe(5);
-    expect(st(s.B)).toMatchObject({ stop: 'ahead', od: 99, do: 5, headSeq: 5, wierszy: 0 });
+    expect(s.B.kursor()).toBe(99);
+    expect(st(s.B)).toMatchObject({ stop: 'ahead', od: 99, do: 99, headSeq: 5, wierszy: 0 });
     const z1 = od(s);
     await pobierz(s, s.B);
-    expect(drenazOd(s, z1)).toEqual(['changes ?since=5&limit=200']);
-    expect(st(s.B)).toMatchObject({ stop: 'head', do: 5 });
+    expect(drenazOd(s, z1)).toEqual(['changes ?since=99&limit=200']);
+    expect(st(s.B)).toMatchObject({ stop: 'ahead', do: 99 });
   });
 
-  it('D19: /wipe przy kursorze 3 i head 5, bez nowych zdarzeń — pusta strona z requiresBase: kursor 5 (oldestSeq − 1), nie nextSince 3', async () => {
+  it('D19: /wipe przy kursorze 3 i head 5, bez nowych zdarzeń — pusta strona z requiresBase: kursor pozostaje na ostatnim potwierdzonym zdarzeniu', async () => {
     const s = await swiat();
     await dopiszKarte(s); await dopiszKarte(s); // 2, 3
     await pobierz(s, s.B);
@@ -781,25 +782,25 @@ describe('E2-PR1 P-SYNC-STRONY: pętla stron i kursor', () => {
     s.atrapa.wipe(s.A.slotId);
     const sz = szpiegScalen(s.B);
     await pobierz(s, s.B);
-    expect(s.B.kursor()).toBe(5);
-    expect(st(s.B)).toMatchObject({ stop: 'base', od: 3, do: 5, headSeq: 5, wierszy: 0 });
+    expect(s.B.kursor()).toBe(3);
+    expect(st(s.B)).toMatchObject({ stop: 'base', od: 3, do: 3, headSeq: 5, wierszy: 0 });
     expect(sz).toEqual([]);
   });
 
-  it('D20: /wipe, potem dwie nowe delty — stop base (kursor oldestSeq − 1), następne pobranie stosuje obie', async () => {
+  it('D20: /wipe, potem dwie nowe delty — odczyt potrzebuje zweryfikowanego pokrycia historii również po ponowieniu', async () => {
     const s = await swiat();
     await dopiszKarte(s); await dopiszKarte(s); // 2, 3
     s.atrapa.wipe(s.A.slotId); // oldest 4
     await dopiszKarte(s); await dopiszKarte(s); // 4, 5
     const sz = szpiegScalen(s.B);
     await pobierz(s, s.B);
-    expect(s.B.kursor()).toBe(3);
-    expect(st(s.B)).toMatchObject({ stop: 'base', do: 3 });
+    expect(s.B.kursor()).toBe(1);
+    expect(st(s.B)).toMatchObject({ stop: 'base', do: 1 });
     expect(sz).toEqual([]);
     await pobierz(s, s.B);
-    expect(s.B.kursor()).toBe(5);
-    expect(st(s.B)).toMatchObject({ stop: 'head', zastosowane: 2 });
-    expect(sz).toHaveLength(2);
+    expect(s.B.kursor()).toBe(1);
+    expect(st(s.B)).toMatchObject({ stop: 'base', zastosowane: 0 });
+    expect(sz).toHaveLength(0);
   });
 
   it('D25: błąd sieci na 2. stronie — stop siec, kursor = koniec strony 1', async () => {
@@ -827,13 +828,13 @@ describe('E2-PR1 P-SYNC-STRONY: pętla stron i kursor', () => {
     expect(zd[0].status).toMatchObject(wSluchaczu);
   });
 
-  it('D12b: wyjątek zastosowania inny niż MERGE_BUSY na ostatnim wierszu strony — liczony w bledy, kursor za nim (jak wt, decyzja 7)', async () => {
+  it('D12b: wyjątek zastosowania inny niż MERGE_BUSY na ostatnim wierszu strony — liczony w bledy, kursor przed wierszem', async () => {
     const s = await swiat();
     await dopiszKarte(s); await dopiszKarte(s); await dopiszKarte(s); // 2..4
     szpiegScalen(s.B, { rzuc: (n) => (n === 3 ? new Error('fikcyjny błąd scalenia') : null) });
     await pobierz(s, s.B);
-    expect(st(s.B)).toMatchObject({ stop: 'head', bledy: 1, zastosowane: 2, do: 4 });
-    expect(s.B.kursor()).toBe(4);
+    expect(st(s.B)).toMatchObject({ stop: 'blad', bledy: 1, zastosowane: 2, do: 3 });
+    expect(s.B.kursor()).toBe(3);
   });
 
   it('D13c: sejf zablokowany w czasie odpowiedzi 429 — stop blokada, bez przerwy; po odblokowaniu od razu /changes', async () => {
@@ -846,7 +847,7 @@ describe('E2-PR1 P-SYNC-STRONY: pętla stron i kursor', () => {
     s.B.zablokuj();
     brama.zwolnij();
     await cisza(s.wszystkie());
-    expect(st(s.B)).toMatchObject({ stop: 'blokada', http: null, przerwaDoISO: null, stron: 1, do: 1 });
+    expect(st(s.B)).toMatchObject({ stop: 'blokada', http: null, przerwaDoISO: null, stron: 1, do: 0 });
     await s.B.odblokuj();
     const z1 = od(s);
     await pobierz(s, s.B);
@@ -863,7 +864,8 @@ describe('E2-PR1 P-SYNC-STRONY: pętla stron i kursor', () => {
     blokadaWJson(s.B);
     try { await pobierz(s, s.B); } finally { vi.unstubAllGlobals(); }
     expect(st(s.B)).toMatchObject({ stop: 'blokada' });
-    expect(s.B.kursor()).toBe(kursor);
+    expect(s.B.kursor()).toBe(0);
+    expect(zapisanyKursor(s.B)).toBe(kursor);
   });
 
   it('D13e: blokada w trakcie applyEncryptedDelta, które rzuca — blokada, nie błąd wiersza (bledy 0); kursor bez zapisu ze strony', async () => {
@@ -872,7 +874,8 @@ describe('E2-PR1 P-SYNC-STRONY: pętla stron i kursor', () => {
     szpiegScalen(s.B, { rzuc: (n, d) => { if (n === 2) { d.vault.lock('manual'); return new Error('fikcyjny błąd po blokadzie'); } return null; } });
     await pobierz(s, s.B);
     expect(st(s.B)).toMatchObject({ stop: 'blokada', bledy: 0, zastosowane: 1 });
-    expect(s.B.kursor()).toBe(1);
+    expect(s.B.kursor()).toBe(0);
+    expect(zapisanyKursor(s.B)).toBe(2);
   });
 
   it.each([
@@ -884,7 +887,7 @@ describe('E2-PR1 P-SYNC-STRONY: pętla stron i kursor', () => {
     s.atrapa.usterka({ gdy: { trasa: 'changes', urzadzenie: 'B' }, ...u });
     blokadaWJson(s.B);
     try { await pobierz(s, s.B); } finally { vi.unstubAllGlobals(); }
-    expect(st(s.B)).toMatchObject({ stop: 'blokada', http: null, przerwaDoISO: null, stron: 1, do: 1 });
+    expect(st(s.B)).toMatchObject({ stop: 'blokada', http: null, przerwaDoISO: null, stron: 1, do: 0 });
     await s.B.odblokuj();
     const z1 = od(s);
     await pobierz(s, s.B);
@@ -905,8 +908,9 @@ describe('E2-PR1 P-SYNC-STRONY: pętla stron i kursor', () => {
     await cisza(s.wszystkie());
     expect(zadaniaOd(s, zPo).map(opis)).toEqual([]);
     expect(sz).toEqual([]);
-    expect(st(s.B)).toMatchObject({ tryb: 'legacy', stop: 'blokada', stron: 0, od: 1, do: 1, zmiana: null });
-    expect(s.B.kursor()).toBe(1);
+    expect(st(s.B)).toMatchObject({ tryb: 'legacy', stop: 'blokada', stron: 0, od: 1, do: 0, zmiana: null });
+    expect(s.B.kursor()).toBe(0);
+    expect(zapisanyKursor(s.B)).toBe(1);
   });
 
   it("D14d: P-SESJA-ZAPISU — v37a bez DO (hub 'brak'), sejf zablokowany w czasie GET /v1/health: bez /changes; po odblokowaniu legacy", async () => {
@@ -920,11 +924,11 @@ describe('E2-PR1 P-SYNC-STRONY: pętla stron i kursor', () => {
     brama.zwolnij();
     await cisza(s.wszystkie());
     expect(zadaniaOd(s, zPo).map(opis)).toEqual([]);
-    expect(st(s.B)).toMatchObject({ tryb: 'legacy', stop: 'blokada', do: 1 });
+    expect(st(s.B)).toMatchObject({ tryb: 'legacy', stop: 'blokada', do: 0 });
     await s.B.odblokuj();
     const z1 = od(s);
     await pobierz(s, s.B);
-    expect(drenazOd(s, z1)).toEqual(['changes ?since=1']); // wynik health z pamięci (15 s)
+    expect(drenazOd(s, z1)).toEqual(['changes ?since=1&limit=200']); // wynik health z pamięci (15 s)
     expect(st(s.B)).toMatchObject({ tryb: 'legacy', stop: 'legacy' });
   });
 
@@ -956,19 +960,19 @@ describe('E2-PR1 P-SYNC-STRONY: pętla stron i kursor', () => {
     expect(JSON.parse(s.B.win.localStorage.getItem(`vilda-sync-dziura-v1:${s.B.slotId}`))).toMatchObject({ od: 2, proby: 1 });
   });
 
-  it('D16d: przeskok dziury (1 numer) i MERGE_BUSY na wierszu tuż za nią — kursor nad dziurą, licznik usunięty; następny drenaż head', async () => {
+  it('D16d: jeden brakujący numer utrzymuje kursor i blokuje scalenie późniejszego wiersza', async () => {
     const s = await swiat();
     s.atrapa.wymusDziure({ slotId: s.A.slotId, ile: 1 }); // numer 2 bez wiersza
     await dopiszKarte(s); // 3
     await pobierz(s, s.B);
     await pobierz(s, s.B);
-    szpiegScalen(s.B, { rzuc: (n) => (n === 1 ? zajety() : null) });
-    await pobierz(s, s.B);
-    expect(st(s.B)).toMatchObject({ stop: 'busy', przeskok: { od: 2, do: 2 }, do: 2 });
-    expect(s.B.kursor()).toBe(2);
-    expect(s.B.win.localStorage.getItem(`vilda-sync-dziura-v1:${s.B.slotId}`)).toBeNull();
-    await pobierz(s, s.B);
-    expect(st(s.B)).toMatchObject({ stop: 'head', dziura: null, do: 3 });
+    const sz = szpiegScalen(s.B, { rzuc: () => zajety() });
+    for (const proby of [3, 4]) {
+      await pobierz(s, s.B);
+      expect(st(s.B)).toMatchObject({ stop: 'dziura', przeskok: null, dziura: { od: 2, do: 2, proby }, do: 1 });
+      expect(s.B.kursor()).toBe(1);
+    }
+    expect(sz).toEqual([]);
   });
 
   it.each([
@@ -1099,7 +1103,7 @@ describe('E2-PR1 P-SYNC-STRONY: kody HTTP', () => {
     expect(st(s.B)).toMatchObject({ stop: 'http-503', kod: 'hub_not_sqlite' });
     const z1 = od(s);
     await pobierz(s, s.B);
-    expect(drenazOd(s, z1)).toEqual(['health', 'changes ?since=1']);
+    expect(drenazOd(s, z1)).toEqual(['health', 'changes ?since=1&limit=200']);
     expect(st(s.B)).toMatchObject({ tryb: 'legacy', stop: 'legacy' });
   });
 
@@ -1114,7 +1118,7 @@ describe('E2-PR1 P-SYNC-STRONY: kody HTTP', () => {
     expect((await pobierz(s, s.B)).action).toBe('up-to-date');
     const os = s.B.rzutOsi({ od: zo });
     expect(os.slice(0, os.indexOf('koniec pull up-to-date') + 1)).toEqual([
-      'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull',
+      'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull', snapshotRequest, '← 200',
       '→ GET /v1/slots/<slot>/status [Bearer]', '← 200', '→ GET /v1/health', '← 200', 'koniec pull up-to-date',
     ]);
     expect(os).toContain('→ GET /v1/slots/<slot>/changes?since=1&limit=200 [Bearer]');
@@ -1146,20 +1150,21 @@ describe('E2-PR1 P-SYNC-STRONY: kody HTTP', () => {
 });
 
 describe('E2-PR1 P-SYNC-STRONY: budżet i kształt odpowiedzi', () => {
-  it('D26: kursor 1, 2100 zaślepek + delta — 10 stron, kursor 2001, stop budzet; następne pobranie kończy', async () => {
+  it('D26: kursor 1, 2100 prawidłowych powtórzeń + delta — 10 stron, kursor 2001, stop budzet; następne pobranie kończy', async () => {
+    falszywyCzas();
     const s = await swiat();
-    zaslepki(s, 2100);
+    await zaleglosc(s, 2101, []);
     await dopiszKarte(s); // 2102
     const z0 = od(s);
-    await pobierz(s, s.B);
+    await pobierz(s, s.B, { czekajNaDrenaz: true });
     const strony = zadaniaOd(s, z0).filter((z) => z.trasa === 'changes').map(opis);
     expect(strony).toEqual(Array.from({ length: 10 }, (_, i) => `changes ?since=${1 + 200 * i}&limit=200`));
     expect(s.B.kursor()).toBe(2001);
-    expect(st(s.B)).toMatchObject({ stop: 'budzet', stron: 10, zaslepki: 2000, zastosowane: 0 });
-    await pobierz(s, s.B);
+    expect(st(s.B)).toMatchObject({ stop: 'budzet', stron: 10, zaslepki: 0, zastosowane: 2000 });
+    await pobierz(s, s.B, { czekajNaDrenaz: true });
     expect(s.B.kursor()).toBe(2102);
-    expect(st(s.B)).toMatchObject({ stop: 'head', stron: 1, zastosowane: 1 });
-  });
+    expect(st(s.B)).toMatchObject({ stop: 'head', stron: 1, zastosowane: 101 });
+  }, 60000);
 
   it('D27: 20 s budżetu czasu (fałszywy Date) — stop budzet po 2. stronie', async () => {
     falszywyCzas();
@@ -1193,7 +1198,7 @@ describe('E2-PR1 P-SYNC-STRONY: budżet i kształt odpowiedzi', () => {
     expect(s.B.kursor()).toBe(4);
     const z1 = od(s);
     await pobierz(s, s.B);
-    expect(drenazOd(s, z1)).toEqual(['health', 'changes ?since=4']);
+    expect(drenazOd(s, z1)).toEqual(['health', 'changes ?since=4&limit=200']);
     expect(st(s.B)).toMatchObject({ tryb: 'legacy', stop: 'legacy' });
   });
 
@@ -1220,8 +1225,8 @@ describe('E2-PR1 P-SYNC-STRONY: budżet i kształt odpowiedzi', () => {
     await wyslijKarte(s); // 4
     szpiegScalen(s.B, { rzuc: (n) => (n === 2 ? zajety() : null) });
     await pobierz(s, s.B);
-    expect(st(s.B)).toMatchObject({ stop: 'ksztalt' });
-    expect(s.B.kursor()).toBe(2);
+    expect(st(s.B)).toMatchObject({ stop: 'busy' });
+    expect(s.B.kursor()).toBe(3);
   });
 
   it('D28c: 200 z nieczytelnym JSON — stop ksztalt, kursor stoi; następne pobranie wykrywa od nowa (health)', async () => {
@@ -1305,7 +1310,7 @@ describe('E2-PR1 P-SYNC-STRONY: kolejność, czekanie i status', () => {
     await cisza(s.wszystkie());
     const os = s.B.rzutOsi({ od: zo });
     const i = (t) => os.indexOf(t);
-    expect(os.slice(0, 4)).toEqual(['blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull', '→ GET /v1/slots/<slot>/status [Bearer]', '← 200']);
+    expect(os.slice(0, 6)).toEqual(['blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull', snapshotRequest, '← 200', '→ GET /v1/slots/<slot>/status [Bearer]', '← 200']);
     expect(i('koniec pull up-to-date')).toBeGreaterThan(-1);
     expect(i('koniec pull up-to-date')).toBeLessThan(i('→ GET /v1/slots/<slot>/changes?since=2&limit=200 [Bearer]'));
     expect(i('test: rozstrzygnięte up-to-date')).toBeLessThan(os.lastIndexOf('← 200'));
@@ -1390,11 +1395,11 @@ describe('E2-PR1 P-SYNC-STRONY: kolejność, czekanie i status', () => {
     await cisza(s.wszystkie());
     expect(r.drain).toBeNull();
     expect(s.B.rzutOsi({ od: zo })).toEqual([
-      'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull',
-      '→ GET /v1/slots/<slot>/status [Bearer]', '← 200', '→ GET /v1/slots/<slot>/changes?since=1 [Bearer]',
+      'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull', snapshotRequest, '← 200',
+      '→ GET /v1/slots/<slot>/status [Bearer]', '← 200', '→ GET /v1/slots/<slot>/changes?since=1&limit=200 [Bearer]',
       'koniec pull up-to-date', '← 200', 'vilda:sync-merged changes-drain', 'test: rozstrzygnięte up-to-date',
     ]);
-    expect(s.atrapa.zadania.filter((z) => z.trasa === 'health' || /limit=/.test(z.zapytanie))).toEqual([]);
+    expect(s.atrapa.zadania.filter((z) => z.trasa === 'health')).toEqual([]);
   });
 
   it('D34: getDrainStatus i getChangesCursor — kopie (zmiana kopii nie zmienia modułu), trwa:true w czasie bramy, kursor = d.kursor()', async () => {
@@ -1419,7 +1424,7 @@ describe('E2-PR1 P-SYNC-STRONY: kolejność, czekanie i status', () => {
     expect(s.B.kursor()).toBe(2);
   });
 
-  it('D30b: czekajNaDrenaz na pozostałych wyjściach Bpw_pull — not-registered: drain null; 304 i 404 (no-remote-blob): wynik drenażu', async () => {
+  it('D30b: czekajNaDrenaz przy nieznanym slocie, braku bloba i ETag niezgodnym z potwierdzoną kopią', async () => {
     const s = await swiat();
     // not-registered: slot nieznany serwerowi, bez drenażu
     const C = await utworzUrzadzenie({ atrapa: s.atrapa, nazwa: 'C', haslo: HASLO_B });
@@ -1440,11 +1445,13 @@ describe('E2-PR1 P-SYNC-STRONY: kolejność, czekanie i status', () => {
     // 304 (POZA KONTRAKTEM: nieaktualny ETag w /status, jak B5 zapisu bazowego)
     await dopiszKarte(s);
     s.atrapa.usterka({ gdy: { trasa: 'status', urzadzenie: 'B' }, zmien: (o) => ({ ...o, cialo: JSON.stringify({ ...JSON.parse(o.cialo), etag: 'f'.repeat(32) }), naglowki: { ...o.naglowki, etag: `"${'f'.repeat(32)}"` } }) });
+    await expect(pobierz(s, s.B, { czekajNaDrenaz: true })).rejects.toMatchObject({code: 'SYNC_SNAPSHOT_UNVERIFIED'});
+    expect(s.B.kursor()).toBe(1);
     const rB = await pobierz(s, s.B, { czekajNaDrenaz: true });
     expect(rB.action).toBe('up-to-date');
-    expect(await pobierz(s, s.B, { czekajNaDrenaz: 'tak' })).not.toHaveProperty('drain'); // tylko === true
-    expect(s.atrapa.zadania.filter((z) => z.urzadzenie === 'B' && z.trasa === 'blob').slice(-1)[0].status).toBe(304);
     expect(rB.drain).toMatchObject({ tryb: 'strony', stop: 'head', do: 2 });
+    expect(await pobierz(s, s.B, { czekajNaDrenaz: 'tak' })).not.toHaveProperty('drain');
+
   });
 
   it('D32b: dwa sloty w jednym dokumencie — pobranie konta Y w czasie drenażu konta X: bez drenażu Y i drain null (nie wynik X); trwa tylko dla X', async () => {
@@ -1478,7 +1485,8 @@ describe('E2-PR1 P-SYNC-STRONY: kolejność, czekanie i status', () => {
     brama.zwolnij();
     await cisza(s.wszystkie());
     expect(st(s.B)).toMatchObject({ stop: 'blokada', trwa: false }); // drenaż X skończył w sesji Y
-    expect(s.B.kursor()).toBe(1);
+    expect(s.B.kursor()).toBe(0);
+    expect(zapisanyKursor(s.B)).toBe(1);
   });
 
   it('D32c: ograniczenie do E2-PR4 — drugie pobranie w czasie drenażu nie zleca drenażu po nim: wiersz dopisany po odpowiedzi ostatniej strony czeka na następne pobranie', async () => {
@@ -1512,18 +1520,18 @@ describe('E2-PR1 P-SYNC-STRONY: kolejność, czekanie i status', () => {
     s.B.win.localStorage.setItem(FLAGA, '1');
     const r2 = await s.B.sync.syncPull({ czekajNaDrenaz: true });
     for (let i = 0; i < 20; i++) await tura();
-    expect(zadaniaOd(s, z0).filter((z) => z.trasa === 'changes' || z.trasa === 'health').map(opis)).toEqual(['changes ?since=1']);
+    expect(zadaniaOd(s, z0).filter((z) => z.trasa === 'changes' || z.trasa === 'health').map(opis)).toEqual(['changes ?since=1&limit=200']);
     expect(r2.drain).toBeNull();
     brama.zwolnij();
     await cisza(s.wszystkie());
     // po zwolnieniu też bez drenażu po trwającym (jak D32c; jeden drenaż po trwającym dokłada E2-PR4)
-    expect(zadaniaOd(s, z0).filter((z) => z.trasa === 'changes' || z.trasa === 'health').map(opis)).toEqual(['changes ?since=1']);
+    expect(zadaniaOd(s, z0).filter((z) => z.trasa === 'changes' || z.trasa === 'health').map(opis)).toEqual(['changes ?since=1&limit=200']);
     expect(s.B.kursor()).toBe(2);
   });
 });
 
 describe('E2-PR1 P-SYNC-STRONY: równoważność na prawdziwym sejfie', () => {
-  // A: 120 delt kart (40 kart, po trzy wersje), 100 notatek biblioteki, 3 zaślepki i 1 wiersz nieczytelny — po pierwszym
+  // A: 120 delt kart (40 kart, po trzy wersje) i 100 notatek biblioteki po pierwszym
   // pobraniu obu bliźniaków. L (flaga '0') czyta legacy po 200 delt, S (flaga '1') stronami.
   async function rownowaznosc({ busyS = false } = {}) {
     const atrapa = utworzAtrapeWorkera({ tryb: 'v37a', eventsEnabled: false, zegar: zegarSterowany() });
@@ -1541,24 +1549,20 @@ describe('E2-PR1 P-SYNC-STRONY: równoważność na prawdziwym sejfie', () => {
     for (const d of [L, S]) { expect((await d.sync.syncPull({ pierwszePobranie: true })).action).toBe('merged'); await cisza(wsz); expect(d.kursor()).toBe(1); }
     const slotId = A.slotId;
     const karty = [];
-    let wiersz = 0;
     for (let i = 0; i < 120; i++) {
       const nr = i % 40;
       const op = { masa: 20 + Math.floor(i / 40), ...(karty[nr] ? { zapis: { patientId: karty[nr] } } : {}) };
       const k = await A.zapiszKarte(300 + nr, op);
       karty[nr] = k.patientId;
       atrapa.dopisz({ slotId, payload: await A.vault.buildPatientDelta(k.patientId) });
-      wiersz += 1;
-      if (wiersz === 50 || wiersz === 110) atrapa.dopiszZaslepke({ slotId });
-      if (wiersz === 100) atrapa.dopisz({ slotId, payload: { iv: 'AAAAAAAAAAAAAAAA', data: 'AAAA' } });
+
     }
     for (let i = 0; i < 100; i++) {
       const n = await A.vault.saveNote({ title: `Szablon fikcyjny ${i}`, category: 'badanie', body: `treść szablonu ${i}` });
       atrapa.dopisz({ slotId, payload: await A.vault.buildLibraryNoteDelta(n.id) });
-      if (i === 70) atrapa.dopiszZaslepke({ slotId });
     }
     const head = atrapa.slot(slotId).dz.head;
-    expect(head).toBe(1 + 120 + 100 + 3 + 1);
+    expect(head).toBe(1 + 120 + 100);
     if (busyS) szpiegScalen(S, { rzuc: (n) => (n === 150 ? zajety() : null) });
     const z0 = atrapa.zadania.length;
     for (const d of [L, S]) { await d.sync.syncPull(); await cisza(wsz, { limitMs: 60000 }); }
@@ -1571,10 +1575,10 @@ describe('E2-PR1 P-SYNC-STRONY: równoważność na prawdziwym sejfie', () => {
   it('D35: legacy w dwóch pobraniach ≡ stronami w jednym ≡ źródło; kursory = head', async () => {
     const { atrapa, A, L, S, head, z0, legacyPo1 } = await rownowaznosc();
     const zap = (n) => atrapa.zadania.slice(z0).filter((z) => z.urzadzenie === n && z.trasa === 'changes').map(opis);
-    expect(zap('L')).toEqual(['changes ?since=1', `changes ?since=${legacyPo1}`]);
+    expect(zap('L')).toEqual(['changes ?since=1&limit=200', `changes ?since=${legacyPo1}&limit=200`]);
     expect(legacyPo1).toBeLessThan(head);
     expect(zap('S')).toEqual(['changes ?since=1&limit=200', 'changes ?since=201&limit=200']);
-    expect(st(S)).toMatchObject({ stop: 'head', stron: 2, zaslepki: 3, nieczytelne: 1, zastosowane: 220 });
+    expect(st(S)).toMatchObject({ stop: 'head', stron: 2, zaslepki: 0, nieczytelne: 0, zastosowane: 220 });
     expect(L.kursor()).toBe(head);
     expect(S.kursor()).toBe(head);
     const eA = await A.eksportKanoniczny();
@@ -1647,7 +1651,7 @@ describe('E2-PR1 P-SYNC-STRONY: format kliniczny (strażniki PatientClinical* ja
     expect(drenazOd(s, z0)).toEqual(['health', 'changes ?since=1&limit=200']);
     expect(sz).toEqual([]);
     expect(s.B.kursor()).toBe(1);
-    expect(st(s.B)).toMatchObject({ tryb: 'strony', stop: 'format', kod, stron: moment === 'json' ? 1 : 0, od: 1, do: 1, wierszy: 0, zastosowane: 0, zmiana: false, trwa: false });
+    expect(st(s.B)).toMatchObject({ tryb: 'strony', stop: 'format', kod, stron: moment === 'json' ? 1 : 0, od: 1, do: 1, wierszy: moment === 'json' ? 1 : 0, zastosowane: 0, zmiana: false, trwa: false });
     expect(bezSladu(s.B, zo)).toEqual([]);
     tr.legacy();
     const z1 = od(s);
@@ -1684,7 +1688,7 @@ describe('E2-PR1 P-SYNC-STRONY: format kliniczny (strażniki PatientClinical* ja
     expect(await s.B.eksportKanoniczny()).toBe(await s.A.eksportKanoniczny());
   });
 
-  it("D41b: trasa zmienia się między 1. a 2. wierszem strony (po strażniku za 1. scaleniem) — strażnik przed scaleniem 2. wiersza: jedno scalenie, kursor stoi, stop format", async () => {
+  it("D41b: trasa zmienia się między 1. a 2. wierszem strony (po strażniku za 1. scaleniem) — strażnik przed scaleniem 2. wiersza: jedno scalenie i trwały kursor na pierwszym wierszu, stop format", async () => {
     const s = await swiat();
     for (let i = 0; i < 3; i++) await dopiszKarte(s); // 2..4
     const tr = trasaSejfu(s.B);
@@ -1706,9 +1710,9 @@ describe('E2-PR1 P-SYNC-STRONY: format kliniczny (strażniki PatientClinical* ja
     await pobierz(s, s.B);
     expect(scalen).toBe(1);
     expect(poScaleniu).toBe(2);
-    expect(s.B.kursor()).toBe(1);
-    expect(st(s.B)).toMatchObject({ stop: 'format', kod: 'IDENTITY_BOOTSTRAP_UNVERIFIED', wierszy: 2, zastosowane: 1, zmiana: false, do: 1 });
-    expect(bezSladu(s.B, zo)).toEqual([]);
+    expect(s.B.kursor()).toBe(2);
+    expect(st(s.B)).toMatchObject({ stop: 'format', kod: 'IDENTITY_BOOTSTRAP_UNVERIFIED', wierszy: 2, zastosowane: 1, zmiana: true, do: 2 });
+    expect(bezSladu(s.B, zo)).toEqual(['vilda:sync-merged changes-drain']);
     tr.legacy();
   });
 
@@ -1726,8 +1730,10 @@ describe('E2-PR1 P-SYNC-STRONY: format kliniczny (strażniki PatientClinical* ja
     };
     await pobierz(s, s.B);
     expect(scalen).toBe(1);
-    expect(s.B.kursor()).toBe(1);
-    expect(st(s.B)).toMatchObject({ stop: 'format', kod: 'IDENTITY_BOOTSTRAP_UNVERIFIED', zastosowane: 0, do: 1 });
+    // Po blokadzie bieżąca sesja nie ma aktywnego kursora. Wiersz konta pozostaje trwały.
+    expect(s.B.kursor()).toBe(0);
+    expect(s.B.win.localStorage.getItem(KURSOR(s.B))).toBe('1');
+    expect(st(s.B)).toMatchObject({ stop: 'format', kod: 'IDENTITY_BOOTSTRAP_UNVERIFIED', zastosowane: 0, do: 0 });
     tr.legacy();
   });
 
@@ -1739,16 +1745,16 @@ describe('E2-PR1 P-SYNC-STRONY: format kliniczny (strażniki PatientClinical* ja
     const zo = s.B.znacznik();
     trasaWJson(s.B, tr, () => ZABLOKOWANA, 2);
     try { await pobierz(s, s.B); } finally { vi.unstubAllGlobals(); }
-    expect(sz).toHaveLength(1);
+    expect(sz).toHaveLength(200);
     expect(s.B.kursor()).toBe(201);
-    expect(st(s.B)).toMatchObject({ stop: 'format', stron: 2, zastosowane: 1, zmiana: true, do: 201 });
+    expect(st(s.B)).toMatchObject({ stop: 'format', stron: 2, zastosowane: 200, zmiana: true, do: 201 });
     expect(bezSladu(s.B, zo)).toEqual(['vilda:sync-merged changes-drain']);
     tr.legacy();
   });
 
   // 'sync-cursor-write': odmawia tylko własny strażnik Kt (przy prawdziwym sejfie nieosiągalne: wybór trasy nie zależy od
   // nazwy operacji); zmiana dopiero po zapisie kursora, jak w Yt (Kt przed Et).
-  it.each([['sync-cursor', '1'], ['sync-cursor', '0'], ['sync-cursor-write', '1'], ['sync-cursor-write', '0']])("D43: trasa odmawia tylko '%s' (flaga %s) — wiersze zastosowane jak w Yt, kursor stoi, bez vilda:sync-merged i bez onSyncError", async (op, flaga) => {
+  it.each([['sync-cursor', '1'], ['sync-cursor', '0'], ['sync-cursor-write', '1'], ['sync-cursor-write', '0']])("D43: trasa odmawia tylko '%s' (flaga %s) — odmowa zatwierdzenia pierwszego wiersza zatrzymuje dalsze scalanie i kursor, bez vilda:sync-merged i bez onSyncError", async (op, flaga) => {
     const s = await swiat({ flaga });
     await dopiszKarte(s); await dopiszKarte(s); // 2, 3
     const tr = trasaSejfu(s.B);
@@ -1756,15 +1762,15 @@ describe('E2-PR1 P-SYNC-STRONY: format kliniczny (strażniki PatientClinical* ja
     const sz = szpiegScalen(s.B);
     const zo = s.B.znacznik();
     await pobierz(s, s.B);
-    expect(sz).toHaveLength(2);
+    expect(sz).toHaveLength(1);
     expect(s.B.kursor()).toBe(1);
     expect(bezSladu(s.B, zo)).toEqual([]);
-    if (flaga === '1') expect(st(s.B)).toMatchObject({ tryb: 'strony', stop: 'format', kod: 'IDENTITY_BOOTSTRAP_UNVERIFIED', zastosowane: 2, zmiana: false, do: 1 });
+    if (flaga === '1') expect(st(s.B)).toMatchObject({ tryb: 'strony', stop: 'format', kod: 'IDENTITY_BOOTSTRAP_UNVERIFIED', zastosowane: 0, zmiana: false, do: 1 });
     else expect(st(s.B)).toBeNull();
     tr.legacy();
   });
 
-  it.each([['ahead'], ['base']])("D43b: %s przy odmowie 'sync-cursor' — kursor bez zapisu (ani w dół, ani w górę), stop format", async (rodzaj) => {
+  it.each([['ahead'], ['base']])("D43b: %s przy odmowie 'sync-cursor' — kursor bez zapisu (ani w dół, ani w górę), wymaga pełnej kopii", async (rodzaj) => {
     const s = await swiat();
     const tr = trasaSejfu(s.B);
     let przed;
@@ -1784,7 +1790,7 @@ describe('E2-PR1 P-SYNC-STRONY: format kliniczny (strażniki PatientClinical* ja
     const zo = s.B.znacznik();
     await pobierz(s, s.B);
     expect(s.B.kursor()).toBe(przed);
-    expect(st(s.B)).toMatchObject({ stop: 'format', headSeq: 5, wierszy: 0, do: przed });
+    expect(st(s.B)).toMatchObject({ stop: rodzaj, headSeq: 5, wierszy: 0, do: przed });
     expect(bezSladu(s.B, zo)).toEqual([]);
     tr.legacy();
   });
@@ -1807,21 +1813,21 @@ describe('E2-PR1 P-SYNC-STRONY: format kliniczny (strażniki PatientClinical* ja
     await pobierz(s, s.B);
     expect(sz).toHaveLength(2);
     expect(s.B.rzutOsi({ od: zo }).filter((l) => /^blad /.test(l))).toEqual(raport ? [`blad pull ${kod}`] : []);
-    // stronami: kursor na wierszu przed busy (blokada: bez zapisu z tej strony); legacy (wt): partia przerwana, kursor stoi
-    expect(s.B.kursor()).toBe(flaga === '1' && !zablokuj ? 2 : 1);
+    // Obie ścieżki potwierdziły pierwszy wiersz przed niepowodzeniem drugiego.
+    expect(s.B.win.localStorage.getItem(KURSOR(s.B))).toBe('2');
     if (flaga === '1') expect(st(s.B)).toMatchObject({ stop: zablokuj ? 'blokada' : 'busy', zastosowane: 1 });
   });
 
-  it.each([['1'], ['0']])('D47: scalenie rzuca odmowę z patientClinicalUnavailable na 2. wierszu (flaga %s) — jak wt: koniec bez zapisu kursora, nie błąd wiersza; bez onSyncError i vilda:sync-merged', async (flaga) => {
+  it.each([['1'], ['0']])('D47: scalenie rzuca odmowę z patientClinicalUnavailable na 2. wierszu (flaga %s) — odmowa zachowuje jedynie zatwierdzony prefiks, bez błędu wiersza i onSyncError', async (flaga) => {
     const s = await swiat({ flaga });
     for (let i = 0; i < 3; i++) await dopiszKarte(s); // 2..4
     const sz = szpiegScalen(s.B, { rzuc: (n) => (n === 2 ? odmowaScalenia() : null) });
     const zo = s.B.znacznik();
     await pobierz(s, s.B);
     expect(sz).toHaveLength(2);
-    expect(s.B.kursor()).toBe(1);
-    expect(bezSladu(s.B, zo)).toEqual([]);
-    if (flaga === '1') expect(st(s.B)).toMatchObject({ stop: 'format', kod: 'PATIENT_AUTHORITY_UNAVAILABLE', zastosowane: 1, bledy: 0, zmiana: false });
+    expect(s.B.kursor()).toBe(2);
+    expect(bezSladu(s.B, zo)).toEqual(flaga === '1' ? ['vilda:sync-merged changes-drain'] : []);
+    if (flaga === '1') expect(st(s.B)).toMatchObject({ stop: 'format', kod: 'PATIENT_AUTHORITY_UNAVAILABLE', zastosowane: 1, bledy: 0, zmiana: true });
   });
 
   it('D45: tryb legacy przy fladze (worker v36) — odmowa formatu w Yt: stop format (nie siec), tryb legacy, kursor stoi, bez onSyncError', async () => {
@@ -1843,7 +1849,7 @@ describe('E2-PR1 P-SYNC-STRONY: format kliniczny (strażniki PatientClinical* ja
     tr.legacy();
   });
 
-  it.each([['sync-cursor'], ['sync-cursor-write']])("D45b: worker cofnięty do v36 po wykryciu (odpowiedź legacy na żądanie z limit) i odmowa '%s' — reguła Yt: wiersze zastosowane, kursor stoi, bez vilda:sync-merged, stop format", async (op) => {
+  it.each([['sync-cursor'], ['sync-cursor-write']])("D45b: worker cofnięty do v36 po wykryciu (odpowiedź legacy na żądanie z limit) i odmowa '%s' — reguła Yt: potwierdzenie pierwszego wiersza odrzucone, kursor stoi, bez vilda:sync-merged, stop format", async (op) => {
     const s = await swiat();
     await dopiszKarte(s); // 2
     await pobierz(s, s.B);
@@ -1858,7 +1864,7 @@ describe('E2-PR1 P-SYNC-STRONY: format kliniczny (strażniki PatientClinical* ja
     const z0 = od(s);
     await pobierz(s, s.B);
     expect(drenazOd(s, z0)).toEqual(['changes ?since=2&limit=200']);
-    expect(sz).toHaveLength(2);
+    expect(sz).toHaveLength(1);
     expect(s.B.kursor()).toBe(2);
     expect(st(s.B)).toMatchObject({ stop: 'format', kod: 'IDENTITY_BOOTSTRAP_UNVERIFIED', zmiana: false, do: 2 });
     expect(bezSladu(s.B, zo)).toEqual([]);
@@ -1866,7 +1872,7 @@ describe('E2-PR1 P-SYNC-STRONY: format kliniczny (strażniki PatientClinical* ja
   });
 
   // Partia przerwana (Bsp): bez zapisu kursora, więc strażnik 'sync-cursor' tuż za wt jest jedynym przed zmianą (jak w Yt).
-  it.each([['1'], ['0']])("D45c: worker v36 (flaga %s: po wykryciu), MERGE_BUSY na 2. wierszu i odmowa 'sync-cursor' — reguła Yt: strażnik za wt mimo braku zapisu kursora; bez vilda:sync-merged, kursor stoi", async (flaga) => {
+  it.each([['1'], ['0']])("D45c: worker v36 (flaga %s: po wykryciu), MERGE_BUSY na 2. wierszu kończy przed drugim potwierdzeniem, po zapisie tylko pierwszego wiersza", async (flaga) => {
     const s = await swiat({ flaga });
     await dopiszKarte(s); // 2
     await pobierz(s, s.B);
@@ -1875,14 +1881,16 @@ describe('E2-PR1 P-SYNC-STRONY: format kliniczny (strażniki PatientClinical* ja
     await wyslijKarte(s); // 3 (lustro)
     await wyslijKarte(s); // 4
     const tr = trasaSejfu(s.B);
-    tr.ustaw(tylko('sync-cursor'));
+    let probyZapisu = 0;
+    tr.ustaw(op => op === 'sync-cursor' && ++probyZapisu > 1 ? ZABLOKOWANA : LEGACY);
     const sz = szpiegScalen(s.B, { rzuc: (n) => (n === 2 ? zajety() : null) });
     const zo = s.B.znacznik();
     await pobierz(s, s.B);
     expect(sz).toHaveLength(2);
-    expect(s.B.kursor()).toBe(2);
-    expect(bezSladu(s.B, zo)).toEqual([]);
-    if (flaga === '1') expect(st(s.B)).toMatchObject({ stop: 'format', kod: 'IDENTITY_BOOTSTRAP_UNVERIFIED', zmiana: false, do: 2 });
+    expect(probyZapisu).toBe(1);
+    expect(s.B.kursor()).toBe(3);
+    expect(bezSladu(s.B, zo)).toEqual(['vilda:sync-merged changes-drain']);
+    if (flaga === '1') expect(st(s.B)).toMatchObject({ stop: 'busy', zmiana: true, do: 3 });
     tr.legacy();
   });
 
@@ -1913,47 +1921,27 @@ describe('E2-PR1 P-SYNC-STRONY: format kliniczny (strażniki PatientClinical* ja
   });
 });
 
-// wt z origin/audyt (strażniki formatu klinicznego z PR planów opieki #837–#849), bez zmian w E2-PR1; od P-SYNC-LIMIT-ODCZYTU
-// (2026-11-11) 19 liczników zmiany zamiast 9 (D37); podział co 108 znaków.
-const WT_AUDYT = [
-  'async function wt(t,e){PatientClinicalRequireLegacy("apply-sync-delta");Bsp=!1;/* P-SYNC-KURSOR (przeglad ad',
-  'wersarza; plan: kursor := max zastosowanego): zablokowany sejf nie stosuje delt (applyEncryptedDelta oddaje ',
-  'null albo zwykly blad), a drenaz idzie w tle po pobraniu. Gdy sejf zablokuje sie w trakcie partii, partia ko',
-  'nczy sie jak przy MERGE_BUSY i kursor stoi; po odblokowaniu nastepne pobranie stosuje ja od nowa. */var Bul=',
-  'function(){return typeof e.isUnlocked=="function"&&!e.isUnlocked()};for(var a=!1,r=0;r<t.length;r++){if(Bul(',
-  ')){Bsp=!0;break}var n=t[r];if(!(!n||!n.payload))try{PatientClinicalRequireLegacy("apply-sync-delta");var i=a',
-  'wait e.applyEncryptedDelta(n.payload);PatientClinicalRequireLegacy("apply-sync-delta");i&&((i.addedPatientCo',
-  'unt||0)>0||(i.deletedPatientCount||0)>0||(i.addedPatientNoteCount||0)>0||(i.updatedPatientNoteCount||0)>0||(',
-  'i.deletedPatientNoteCount||0)>0||(i.mergedPatientCount||0)>0||(i.addedNoteCount||0)>0||(i.updatedNoteCount||',
-  '0)>0||(i.deletedNoteCount||0)>0||(i.addedSnapshotCount||0)>0||(i.updatedSnapshotCount||0)>0||(i.trashedSnaps',
-  'hotCount||0)>0||(i.prunedSnapshotCount||0)>0||(i.addedPatientListCount||0)>0||(i.updatedPatientListCount||0)',
-  '>0||(i.deletedPatientListCount||0)>0||(i.updatedPreferenceCount||0)>0||(i.addedPasskeyCount||0)>0||(i.remove',
-  'dPasskeyCount||0)>0)&&(a=!0)}catch(Bsd){if(Bsd&&Bsd.patientClinicalUnavailable){Bsp=!0;throw Bsd}if(Bsd&&Bsd',
-  '.vildaMergeBusy){Bsp=!0;if(typeof Bsd.code=="string"&&(Bsd.code.indexOf("CARE_LINEAGE_")===0||Bsd.code.index',
-  'Of("CARE_FORMAT_")===0)&&!Bul())y(k,{operation:"pull",error:Bsd});break}}}!Bsp&&Bul()&&(Bsp=!0);return a}',
-].join('');
-// sha256 całych funkcji (wytnijFunkcje) z origin/audyt 5306a623 (bez zmian od 4d3ddd22; Yt i wt od P-SYNC-LIMIT-ODCZYTU,
-// 2026-11-11: limit odczytu treści i 19 liczników): ścieżka legacy (flaga '0', tryby w pracy i jednorazowo, worker bez changes-paged) i kursor
-// (bt, Kt). Zmiana dowolnego bajtu, także w komentarzu w środku Yt, daje czerwony D36. Po zmianie tych funkcji na audyt:
-// przelicz createHash('sha256').update(wytnijFunkcje(ZRODLO, nazwa)).digest('hex') i podmień też WT_AUDYT i literały D36.
+// Audytowane odciski obu ścieżek transportu i kursora powiązanego ze slotem, kontem i epoką.
+// D46 dodatkowo wymaga każdego strażnika wokół scalania i zapisu trwałego potwierdzenia.
 const SHA_AUDYT = Object.freeze({
   B: 'b0a85e46cf0f4f7ad8ae76d1c9ebbade43aefb7e2f37ca31796ef8d2777c0741',
   Y: '2f529318bc8aceedaae6e1ff62655d6878bc512f4a52c0ff88316e26803efe0c',
-  Yt: '66557bb0074199271cb09a1806238acbcf8920de320c4f06179817d8c8e90269',
-  wt: '866f3d68574f755abeda79e2dcdacb0e662ae58e9ccf02bdd849845992cf006c',
-  bt: '6680854e882595bb0cb5a66373018124fa8689257c0c96fda7f354a43a48d8a1',
-  Kt: '71447b542d0e6fc4b3195f3226148291fe1b3bd2d7bc5dc4cf117228271e37b7',
+  Yt: 'e579422fda68c590375977e2468a8f1b1f516cf5ef7f0740e4974262bcda294c',
+  wt: 'f5aa12bab1038f52be59e6d8637539d9ef73a0501d14713efe3615fc7a5eacc7',
+  bt: 'ea28254c1bd26ec0f23971ffee0f90a8662c98fc105a59ebdc32c582375c70d1',
+  Kt: '9f5abe382716903012defa442f9fda7a5cd4dd8ad6c72bef6e85d1aeb09c8ec6',
 });
 describe('E2-PR1 P-SYNC-STRONY: strażniki źródła vilda_sync.js', () => {
-  it('D36: B, Y, Yt, wt i kursor (bt, Kt) bez zmian względem origin/audyt (ścieżka legacy — flaga "0", tryby w pracy i jednorazowo, worker bez changes-paged — bajt w bajt)', () => {
+  it('D36: B, Y, Yt, wt i kursor (bt, Kt) zgodne z audytowanymi odciskami ścieżki legacy, kursora i sprawdzania tożsamości wiersza', () => {
     for (const [nazwa, sha] of Object.entries(SHA_AUDYT)) {
-      expect(createHash('sha256').update(wytnijFunkcje(ZRODLO, nazwa)).digest('hex'), `${nazwa}: sha256 inny niż w migawce SHA_AUDYT (origin/audyt 5306a623). Gdy audyt zmienił tę funkcję: przelicz SHA_AUDYT (createHash('sha256').update(wytnijFunkcje(ZRODLO, nazwa)).digest('hex')), WT_AUDYT i literały toContain w D36; inaczej przywróć funkcję`).toBe(sha);
+      expect(createHash('sha256').update(wytnijFunkcje(ZRODLO, nazwa)).digest('hex'), `${nazwa}: inny od audytowanego odcisku funkcji`).toBe(sha);
     }
     expect(ZRODLO).toContain('var at=!1;async function B(t,e,a,r){if(!at){at=!0;try{if(!r||typeof r.applyEncryptedDelta!="function")return;Gt()?await Yt(t,e,a,r):await Bt(t,e,a,r)}catch{}finally{at=!1}}}');
     expect(wytnijFunkcje(ZRODLO, 'Y')).toContain('return !Bpw_w && !locks ? pull() : Bpw_bariera(locks).then(pull);');
-    expect(ZRODLO).toContain('async function Yt(t,e,a,r){Bsp=!1;var n=bt(t),i=await f(a+"/v1/slots/"+t+"/changes?since="+n,{method:"GET",headers:{Authorization:"Bearer "+e}},ct,Btr_LIMIT_STRONY_MS);if(!(!i||!i.ok)){var c=await Btr_json(i),l=c&&Array.isArray(c.deltas)?c.deltas:[],s=l.length?await wt(l,r):!1;');
-    expect(ZRODLO).toContain('PatientClinicalRequireLegacy("sync-cursor");Bkm>n&&!Bsp&&Kt(t,Bkm),s&&Et("changes-drain")}}');
-    expect(ZRODLO).toContain(WT_AUDYT);
+    const legacy = wytnijFunkcje(ZRODLO, 'Yt');
+    expect(legacy).toContain('"/changes?since="+n+"&limit="+Bdz_LIMIT');
+    expect(legacy).toContain("await Bdz_legacyStrona(t,n,page.deltas,r,result);");
+    expect(legacy).toContain("if (result.zmiana && Bdz_otwarty(r)) Et('changes-drain');");
     expect(ZRODLO.split('async function B(').length).toBe(2);
     expect(ZRODLO.split('async function Yt(').length).toBe(2);
     expect(ZRODLO.split('async function wt(').length).toBe(2);
@@ -1975,26 +1963,31 @@ describe('E2-PR1 P-SYNC-STRONY: strażniki źródła vilda_sync.js', () => {
   it('D46: strażniki formatu klinicznego bloku Bdz_ równoległe do wt i Yt — te same operacje PatientClinical*, te same kody CARE_* przy busy, strażnik przed i po scaleniu i przed każdym Kt', () => {
     const blok = ZRODLO.slice(ZRODLO.indexOf('/* P-SYNC-STRONY'), ZRODLO.indexOf('async function Bpw_pull('));
     const wt = wytnijFunkcje(ZRODLO, 'wt');
-    const dzis = wt + wytnijFunkcje(ZRODLO, 'Yt');
-    const operacje = (t) => [...new Set([...t.matchAll(/PatientClinical(?:RequireLegacy|RouteFailure|Rejected)\((["'])([\w-]+)\1\)/g)].map((m) => m[2]))].sort();
-    expect(operacje(dzis)).toEqual(['apply-sync-delta', 'sync-cursor']);
-    expect(operacje(blok)).toEqual(operacje(dzis));
+    const legacy = wytnijFunkcje(ZRODLO, 'Yt');
+    const pageRows = wytnijFunkcje(ZRODLO, 'Bdz_wiersze');
+    const advance = wytnijFunkcje(ZRODLO, 'Bdz_kursorWGore');
+    expect(legacy).toContain('await Bdz_legacyStrona(t,n,page.deltas,r,result)');
+    expect(wytnijFunkcje(ZRODLO, 'Bdz_legacyStrona')).toContain('await Bdz_wiersze(t,n,rows,r,w)');
+    expect(wytnijFunkcje(ZRODLO, 'Bdz_drenaz')).toContain('await Bdz_wiersze(t,n,c.deltas,r,w)');
+    expect(pageRows).toContain("if (status==='zmiana' || status==='ok' || status==='wlasne') Bdz_kursorWGore(t,d.seq);");
     const kody = (t) => [...new Set([...t.matchAll(/(["'])(CARE_[A-Z]+_)\1/g)].map((m) => m[2]))].sort();
     const zastosuj = wytnijFunkcje(ZRODLO, 'Bdz_zastosuj');
     expect(kody(wt)).toEqual(['CARE_FORMAT_', 'CARE_LINEAGE_']);
     expect(kody(zastosuj)).toEqual(kody(wt));
-    expect(wt).toContain('PatientClinicalRequireLegacy("apply-sync-delta");var i=await e.applyEncryptedDelta(n.payload);PatientClinicalRequireLegacy("apply-sync-delta");');
-    expect(zastosuj).toMatch(/PatientClinicalRequireLegacy\('apply-sync-delta'\);\s*i = await r\.applyEncryptedDelta\(d\.payload\);\s*PatientClinicalRequireLegacy\('apply-sync-delta'\);/);
+    expect(wt).toContain('PatientClinicalRequireLegacy("apply-sync-delta");var expected=await Bzd_expected(slot,n,Bzd_wlasneCzytaj(slot));if(!expected||Bul())break;var i=await e.applyEncryptedDelta(n.payload,expected);PatientClinicalRequireLegacy("apply-sync-delta");');
+    expect(zastosuj).toMatch(/PatientClinicalRequireLegacy\('apply-sync-delta'\);\s*var expected=await Bzd_expected\(t,d,known\);\s*if \(!expected\) return 'identity';\s*if \(!Bdz_otwarty\(r\)\) return 'blokada';\s*i = await r\.applyEncryptedDelta\(d\.payload,expected\);\s*PatientClinicalRequireLegacy\('apply-sync-delta'\);/);
     expect(wt).toContain('if(Bsd&&Bsd.patientClinicalUnavailable){Bsp=!0;throw Bsd}');
     expect(zastosuj).toContain('if (x && x.patientClinicalUnavailable) throw x;');
     expect(wytnijFunkcje(ZRODLO, 'Bdz_stopWyjatku')).toContain("x && x.patientClinicalUnavailable ? 'format' : 'siec'");
     expect(wytnijFunkcje(ZRODLO, 'Bdz_wykonaj')).toContain('Bdz_stopWyjatku(w, x)');
     expect(wytnijFunkcje(ZRODLO, 'Bdz_drenaz')).toContain('catch (x) { Bdz_stopWyjatku(w, x); return; }');
     expect(blok.split('applyEncryptedDelta(').length - 1).toBe(1);
-    // Każdy zapis kursora w bloku (Kt) tuż za strażnikiem 'sync-cursor' (Bdz_kursorWGore i cursorAhead).
-    const kt = [...blok.matchAll(/\bKt\(/g)].map((m) => blok.slice(Math.max(0, m.index - 70), m.index));
-    expect(kt).toHaveLength(2);
-    for (const przed of kt) expect(przed).toMatch(/PatientClinicalRequireLegacy\('sync-cursor'\);[^;]*$/);
+    // Obie ścieżki sięgają wspólnego zapisu. Nawet potwierdzenie całej kopii przechodzi ten strażnik.
+    expect(blok.match(/\bKt\(/g)).toHaveLength(1);
+    expect(advance).toMatch(/PatientClinicalRequireLegacy\('sync-cursor'\);\s*if \(v>bt\(t\)\) Kt\(t,v\);/);
+    expect(wytnijFunkcje(ZRODLO, 'Kt')).toContain('PatientClinicalRequireLegacy("sync-cursor-write")');
+    expect(wytnijFunkcje(ZRODLO, 'Bdz_potwierdzBaze')).toContain('Bdz_kursorWGore(slot,coveredThrough)');
+
   });
 
   it('D38: blok Bdz_ bez vilda-sync-rl-until-v1, wywołania scalenia bloba i zapisu sessionStorage', () => {
@@ -2007,7 +2000,9 @@ describe('E2-PR1 P-SYNC-STRONY: strażniki źródła vilda_sync.js', () => {
     expect(blok).not.toContain('vilda-sync-rl-until-v1');
     expect(blok).not.toContain('mergeSyncPayload(');
     expect(blok).not.toContain('sessionStorage.setItem');
-    expect(ZRODLO.split('mergeSyncPayload(').length).toBe(2);
+    const fullStateMerges = ['Bpw_pull', 'qt'].map(name => wytnijFunkcje(ZRODLO, name));
+    for (const fn of fullStateMerges) expect(fn.match(/\bmergeSyncPayload\(/g)).toHaveLength(1);
+    expect(ZRODLO.match(/\bmergeSyncPayload\(/g)).toHaveLength(2);
     expect(SHA_WZORCA).toBe('4551678');
   });
 

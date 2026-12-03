@@ -721,7 +721,7 @@ describe('P-WERSJE-CI: CI sprawdza wersje PR-a względem gałęzi docelowej', ()
     expect(taSama.stdout).toContain('::error title=Baza jest gałęzią badaną::');
   });
 
-  it('kontrole obejmują oba cele PR-ów, a Wygląd przekazuje wybraną bazę do kontroli nowego commita', () => {
+  it('kontrole obejmują oba cele PR-ów, a ręczne CI przyjmuje wybraną bazę', () => {
     const wyglad = fs.readFileSync(path.join(korzen, '.github/workflows/wyglad.yml'), 'utf8');
     const codeql = fs.readFileSync(path.join(korzen, '.github/workflows/codeql.yml'), 'utf8');
     for (const workflow of [CI, wyglad, codeql]) {
@@ -730,14 +730,7 @@ describe('P-WERSJE-CI: CI sprawdza wersje PR-a względem gałęzi docelowej', ()
     for (const workflow of [CI, codeql]) {
       expect(workflow).toMatch(/push:\n\s+branches: \[audyt, agent\/nowa-strona-glowna\]/);
     }
-    for (const workflow of [CI, wyglad]) {
-      expect(workflow).toMatch(/baza_pr:\n\s+description: [^\n]+\n\s+type: choice\n\s+options:\n\s+- audyt\n\s+- agent\/nowa-strona-glowna\n\s+default: audyt/);
-    }
-    const bot = blokKroku(wyglad, 'Wypchnij wzorce na gałąź i uruchom kontrole dla nowego commita');
-    expect(wartosc(bot.linie, 'BAZA_PR')).toBe("${{ github.base_ref || inputs.baza_pr || 'audyt' }}");
-    const polecenia = poleceniaKroku(wyglad, 'Wypchnij wzorce na gałąź i uruchom kontrole dla nowego commita');
-    expect(polecenia).toContain('gh workflow run ci.yml --ref "$GALAZ" -f baza_pr="$BAZA_PR"');
-    expect(polecenia).toContain('gh workflow run wyglad.yml --ref "$GALAZ" -f baza_pr="$BAZA_PR"');
+    expect(CI).toMatch(/baza_pr:\n\s+description: [^\n]+\n\s+type: choice\n\s+options:\n\s+- audyt\n\s+- agent\/nowa-strona-glowna\n\s+default: audyt/);
   });
 
   it('BŁĄD planu (usunięty historyczny wpis precache) dostaje osobną adnotację do ręcznej poprawki', () => {

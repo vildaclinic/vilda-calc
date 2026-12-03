@@ -1,3 +1,4 @@
+import { registerFictionalPlan } from './fictional-pro-fixture.mjs';
 import { expect } from '@playwright/test';
 import { createFictionalVault } from './centile-live-fixture.mjs';
 import { visibleChromeMenu } from './chrome-menu-fixture.mjs';
@@ -65,6 +66,7 @@ export const OCZEKIWANE = Object.freeze({
 });
 
 export async function przygotujStatystyki(page, { proOnReload = true } = {}) {
+  await registerFictionalPlan(page.context());
   await page.addInitScript(() => {
     const date = new Date();
     const day = [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
@@ -75,7 +77,7 @@ export async function przygotujStatystyki(page, { proOnReload = true } = {}) {
   const created = await createFictionalVault(page, { shell: true, pro: proOnReload });
   if (!proOnReload) {
     await created.frame.evaluate(() => {
-      VildaProAccess.__setTokenModeForTest(false);
+      window.useFictionalPlan(VildaProAccess);
       VildaProAccess.setPlan('pro', '2099-12-31T23:59:59.000Z');
     });
     await created.frame.waitForFunction(() => window.VildaAuthUI?.isBootReady() && window.VildaProAccess?.hasAccess() === true);

@@ -6,7 +6,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 it.each(['new','legacy'])('recovers a %s passkey, keeps the device password until a global change, and honors revocation', async mode => {
   const credentialId = 'synthetic-credential', prf = new Uint8Array(32).fill(17);
-  let head, blob, envelope, approved = [], devices = new Set(), recoveredCapabilities = [];
+  let staleHead, head, blob, envelope, approved = [], devices = new Set(), recoveredCapabilities = [];
   const digest = async text => Buffer.from(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))).toString('hex');
   const recipients = () => approved.map(({deviceHash,recoveryPublicKey}) => ({deviceHash,recoveryPublicKey}));
   vi.stubGlobal('fetch', async (url, options) => {
@@ -27,7 +27,11 @@ it.each(['new','legacy'])('recovers a %s passkey, keeps the device password unti
     const action = path.replace('/v4/slots/' + head.slotId + '/', '');
     if (action === 'state' || action === 'blob' || action === 'commit') {
       expect(devices.has(deviceHash)).toBe(true);
-      if (action === 'state') return Response.json({...head,recoveryRecipients:recipients()});
+      if (action === 'state') {
+        const current = {...head,challenge:searchParams.get('challenge'),recoveryRecipients:recipients()};
+        if (staleHead && current.challenge) Object.assign(current,staleHead);
+        return Response.json(current);
+      }
       expect(searchParams.get('epoch')).toBe(String(head.epoch));
       if (action === 'blob') {
         expect(searchParams.get('sequence')).toBe(String(head.sequence));
@@ -137,6 +141,14 @@ it.each(['new','legacy'])('recovers a %s passkey, keeps the device password unti
   expect(recoveredCapabilities).toHaveLength(2);
   expect((await owner.vault.listPasskeys(owner.vault.getCurrentUser().userId))[0].canEnableRecovery).toBe(true);
   await owner.vault.enablePasskeyEpochRecovery(credentialId);
+  for (const mismatch of [{challenge:'old'}, {sequence:head.sequence-1}, {digest:'0'.repeat(64)}]) {
+    staleHead=mismatch;
+    const rejected=machine();
+    await expect(rejected.vault.unlockWithPasskeyAndPersist(HASLO_A)).rejects.toMatchObject({code:'EPH_RELINK_REQUIRED'});
+    expect(rejected.vault.isUnlocked()).toBe(false);
+    expect(await rejected.adapter.listRegistry()).toEqual([]);
+  }
+  staleHead=null;
   await owner.vault.removePasskey(owner.vault.getCurrentUser().userId,credentialId);
   expect(approved).toHaveLength(0);
   await expect(excluded.vault.unlockWithPasskeyEphemeral()).rejects.toMatchObject({code:'EPH_RELINK_REQUIRED'});

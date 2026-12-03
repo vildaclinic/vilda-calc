@@ -359,7 +359,7 @@ describe('P-SW-PRECACHE: instalacja bez historii, kopia z poprzedniej pamięci, 
     // The home UI files join the existing verified transport. Their own
     // cache keys remain required; the single archive keeps the 600-request cap.
     expect(ZASOBY_WIZYT.size).toBe(59);
-    for (const script of ['/vilda_sync_epoch.js?v=1', '/vilda_epoch_sync.js?v=1']) {
+    for (const script of ['/vilda_sync_epoch.js?v=2', '/vilda_epoch_sync.js?v=2']) {
       expect(ZASOBY_WIZYT.has(script)).toBe(true);
       expect(wpisy.has(script)).toBe(true);
     }

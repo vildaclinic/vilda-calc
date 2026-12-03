@@ -90,6 +90,7 @@
 // REJESTR i OŚ: nigdy surowy token, hash tokenu ani treść ciała; slot jako alias '<slot>', '<slot-2>'…, ETag jako 'E<n>'.
 // Determinizm: ETag = licznik atrapy jako 32 hex, eid delty = 'd:' + UUID v4 z licznika, losowa część klucza lustra =
 // licznik 8 hex; zegar atrapy niezależny od Date klienta (domyślnie sterowany, 2026-10-30T08:00:05Z).
+// Potwierdzone kopie stanu: src/durable/legacy_snapshot.js:68-144 (snapshot, snapshot-commit, snapshot-archive).
 import { createHash } from 'node:crypto';
 
 export const SHA_WZORCA = '4551678';
@@ -125,6 +126,9 @@ const trasaSlotu = (koncowka) => new RegExp(`^\\/v1\\/slots\\/${R_SLOT}${koncowk
 /** Trasy modelu: klucz, metoda, wzorzec ścieżki, limit v37a, odwołanie do wzorca (K31 sprawdza obecność w nagłówku). */
 export const TRASY_MODELU = Object.freeze([
   { klucz: 'health', metoda: 'GET', wzorzec: /^\/v1\/health$/, rl: 'none', odwolanie: 'src/worker.js:127-171' },
+  ...[['snapshot','GET'],['snapshot-commit','POST'],['snapshot-archive','GET']].map(([klucz, metoda]) => ({
+    klucz, metoda, wzorzec:new RegExp(`^/v4/slots/${R_SLOT}/${klucz}$`), rl:'none', odwolanie:'src/durable/legacy_snapshot.js:68-144',
+  })),
   { klucz: 'register', metoda: 'POST', wzorzec: trasaSlotu('\\/register'), rl: 'registration', odwolanie: 'src/handlers/register.js:39-149' },
   { klucz: 'blob-put', metoda: 'PUT', wzorzec: trasaSlotu('\\/blob'), rl: 'slot', odwolanie: 'src/handlers/upload.js:72-210' },
   { klucz: 'blob', metoda: 'GET', wzorzec: trasaSlotu('\\/blob'), rl: 'slot', odwolanie: 'src/handlers/download.js:41-87' },
@@ -779,7 +783,66 @@ export function utworzAtrapeWorkera(opcje = {}) {
 
   // ── Handlery ──
   function odczytajTekst(c) { return DEC.decode(c.bajty); }
+  // The slot authority binds the server's receipt to the encrypted bytes. A
+  // legacy blob observed for the first time has no authenticated journal floor.
+  const snapshotDigest = bytes => createHash('sha256').update(bytes).digest('hex');
+  const emptySnapshot = revision => ({revision,etag:'none',digest:null,bound:false,coveredThrough:0});
+  function snapshotRoute(c) {
+    const params = c.url.searchParams, read = c.trasa === 'snapshot', archive = c.trasa === 'snapshot-archive';
+    const token = (c.h.get('Authorization') || '').match(/^Bearer ([A-Za-z0-9_-]{43})$/)?.[1];
+    if (!token) return blad(401, 'invalid_credentials', 'Brak poświadczenia slotu.');
+    const tokenHash = sha256Hex(token), s = stan(c.slotId);
+    if ((s.kv && s.kv.tokenHash !== tokenHash) || (s.snapshot && s.snapshot.tokenHash !== tokenHash)) {
+      return blad(401, 'invalid_credentials', 'Nieprawidłowe poświadczenie slotu.');
+    }
+    const challenge = params.get('challenge');
+    const invalid = () => blad(400,'invalid_snapshot','Nieprawidłowe potwierdzenie wersji kopii.');
+    if (read && !RE_HASH.test(challenge || '')) return invalid();
+
+    let record = s.snapshot;
+    if (!record) {
+      const head = s.kv?.etag ? {revision:1,etag:s.kv.etag,digest:snapshotDigest(s.blob),bound:false,coveredThrough:0} : emptySnapshot(0);
+      record = {tokenHash,head,archive:null};
+      if (s.kv) s.snapshot = record;
+    }
+    const {head} = record;
+    if (read) return json(200, {protocol:1,purpose:'vilda-full-state',slotId:c.slotId,epoch:0,
+      challenge,...head,registered:!!s.kv,archive:record.archive});
+    if (archive) {
+      if (!record.archive || !s.prev || s.prev.etag !== record.archive.etag ||
+          params.get('etag') !== record.archive.etag || params.get('digest') !== record.archive.digest) {
+        return blad(409,'archive_unverified','Nie udało się potwierdzić poprzedniej kopii.');
+      }
+      return odp(200,s.prev.blob.slice(),{'content-type':'application/octet-stream',
+        etag:'"'+record.archive.etag+'"','content-length':String(s.prev.blob.byteLength)});
+    }
+    const revision = params.get('revision'), digest = params.get('digest'), cursor = params.get('coveredThrough');
+    if (!RE_HASH.test(digest || '') || !/^(?:0|[1-9]\d*)$/.test(cursor || '') || !Number.isSafeInteger(Number(cursor))) return invalid();
+    const coveredThrough = Number(cursor);
+    if (head.revision > 0 && head.digest === digest && String(head.revision) === revision && head.coveredThrough === coveredThrough) {
+      return json(200,{etag:head.etag});
+    }
+    if (revision !== String(head.revision+1) || params.get('previous') !== head.etag || digest === head.digest ||
+        coveredThrough < head.coveredThrough || coveredThrough > s.dz.head) {
+      return blad(412,'precondition_failed','Pobierz bieżące dane przed zapisem.');
+    }
+    const first = !s.kv;
+    const rate = first ? limitKV(rlReg,'rl:reg:'+c.ip,L().regRpm) : limitKV(rlSlot,'rl:slot:'+c.slotId,L().slotRpm);
+    if (rate) return rate;
+    if (c.bajty.length > L().maxPayloadBytes) return blad(413,'payload_too_large','Za duża kopia synchronizacji.');
+    if (c.bajty.length < 28 || snapshotDigest(c.bajty) !== digest) return invalid();
+    if (first) wipeDO(s.dz);
+    const updatedAt = iso(), etag = nowyEtag();
+    if (head.digest) s.prev = {blob:s.blob,etag:head.etag,updatedAt:s.kv.updatedAt};
+    s.snapshot = {tokenHash,head:{revision:head.revision+1,etag,digest,bound:true,coveredThrough},archive:head.digest ? head : null};
+    s.blob = c.bajty.slice();
+    s.kv = {...s.kv,tokenHash,uploadedAt:s.kv?.uploadedAt || s.kv?.registeredAt || updatedAt,etag,updatedAt,size:s.blob.length};
+    delete s.kv.identityOnly;
+    notify(c.slotId,{etag,updatedAt,kind:'blob'});
+    return json(first ? 201 : 200,{etag,updatedAt});
+  }
   const HANDLERY = {
+    snapshot:snapshotRoute, 'snapshot-commit':snapshotRoute, 'snapshot-archive':snapshotRoute,
     health() {
       if (konf.tryb === 'v36') return json(200, { status: 'ok', version: '0.1.0', ts: iso() });
       const sqlite = konf.hub === 'sql' ? true : (konf.hub === 'kv' ? false : null);
@@ -1079,7 +1142,16 @@ export function utworzAtrapeWorkera(opcje = {}) {
     if (c.rl === 'registration') { const r = limitKV(rlReg, 'rl:reg:' + c.ip, L().regRpm); if (r) return dopnij(c, r); }
     const ui = c.usterka('handler');
     if (ui) return dopnij(c, ui);
-    return dopnij(c, HANDLERY[c.trasa](c));
+    const state = sloty.get(c.slotId);
+    if (state?.snapshot && ['register','blob-put','restore-prev'].includes(c.trasa)) {
+      if (c.trasa === 'register' && state.kv) return dopnij(c,blad(409,'slot_exists','Slot został już zarejestrowany.'));
+      return dopnij(c,blad(426,'snapshot_update_required','Zaktualizuj aplikację, aby zapisywać pełne kopie tego konta.'));
+    }
+    const result = HANDLERY[c.trasa](c);
+    if (c.trasa === 'delete' && result.status === 204 && state?.snapshot) {
+      state.snapshot = {tokenHash:state.snapshot.tokenHash,head:emptySnapshot(state.snapshot.head.revision+1),archive:null};
+    }
+    return dopnij(c, result);
   }
 
   // ── Rejestr żądań i oś ──
@@ -1148,7 +1220,7 @@ export function utworzAtrapeWorkera(opcje = {}) {
     const slotId = t ? t.slotId : null;
     const w = {
       nr: zadania.length, urzadzenie: z.urzadzenie || '-', transport: z.transport || 'bezposrednio', metoda: z.metoda,
-      sciezka: maskuj(z.url.pathname), zapytanie: maskuj(z.url.search), slot: aliasSlotu(slotId), trasa: t ? t.klucz : null,
+      sciezka: maskuj(z.url.pathname), zapytanie: maskuj(z.url.search.replace(/(challenge|digest)=[a-f0-9]{64}/g,'$1=<redacted>')), slot: aliasSlotu(slotId), trasa: t ? t.klucz : null,
       naglowki: podsumujNaglowki(z.h, slotId), tokenWCiele: null, keepalive: !!z.keepalive, tryb: z.tryb || null,
       rozmiar: z.rozmiar || 0, czasStart: teraz(), czasKoniec: null, status: null, kod: null, wynik: 'w-locie', pozaKontraktem: false,
     };

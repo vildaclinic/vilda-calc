@@ -89,6 +89,7 @@
 //   blad(dop, { staly, komunikat, kod }) — operacja kończy się błędem bez wykonania (kod: pole code błędu);
 //   obserwuj(fn) — każde wywołanie.
 //   Uchwyt haka: { gotowe: Promise<wynik akcji>, zrobione, rozbroj() }.
+import { fictionalCloudLicense } from '../support/fictional-cloud-license.mjs';
 import { vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -459,6 +460,7 @@ export function okno(opcje = {}) {
   const krypto = opcje.krypto === false ? null : (opcje.krypto || atrapaKrypto(ctx));
   const dziennik = [];
   const win = {
+    VildaProAccess: fictionalCloudLicense,
     crypto: krypto ? krypto.crypto : globalThis.crypto,
     TextEncoder, TextDecoder, btoa: globalThis.btoa, atob: globalThis.atob,
     localStorage: magazynPrzegladarki('localStorage', dziennik, ctx),

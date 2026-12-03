@@ -1,11 +1,11 @@
+import { fictionalSnapshotHead, fictionalSnapshotResponse } from '../support/fictional-snapshot.mjs';
+import { utworzIndexedDB } from '../support/atrapa-indexeddb.mjs';
 import { fictionalResponseBody } from '../support/fictional-response-body.mjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
 // The real encrypted vault and the real /changes drain run together. Only HTTP
 // is replaced; no account, patient or sync service outside this test is used.
-const SLOT = 'e'.repeat(64);
-const CURSOR = 'vilda-sync-cursor-v1:' + SLOT;
 const devices = [];
 const storage = seed => {
   const values = new Map(Object.entries(seed || {}));
@@ -21,7 +21,7 @@ async function fixture(failure) {
   const win = { crypto: globalThis.crypto, TextEncoder, TextDecoder, btoa, atob, AbortController,
     // E2-PR1b: this file covers the legacy /changes lane (wt/Yt), so paged download is switched off explicitly ('0');
     // the paged lane with the same care-plan guards is covered by sync-dziennik-drenaz D40-D48.
-    localStorage: storage({ ['vilda-sync-state-v1:' + SLOT]: JSON.stringify({ registered: true, localEtag: 'E1', lastSyncAt: null }), 'vilda-sync-paged-v1': '0' }),
+    indexedDB:utworzIndexedDB(), localStorage: storage({ 'vilda-sync-paged-v1': '0' }),
     sessionStorage: storage({ 'vilda-sync-pulled-v1': '1' }), setTimeout, clearTimeout,
     setInterval: () => 0, clearInterval() {}, addEventListener() {}, removeEventListener() {},
     document: { hidden: false, readyState: 'complete', addEventListener() {}, removeEventListener() {},
@@ -63,16 +63,22 @@ async function fixture(failure) {
     bodyCipher: await vault.encryptPayloadForCurrentUser(localPlain) });
   const rejectedParent = await adapter.getPatientNoteForUser(userId, planId);
   const payload = notes => ({ ...exported, patients: [], snapshots: [], patientNotes: notes, credential: undefined, passkeys: undefined });
-  const deltas = [{ seq: 1, payload: await vault.encryptPayloadForCurrentUser(payload([incoming])) },
-    { seq: 2, payload: await vault.encryptPayloadForCurrentUser(payload([followingNote])) }];
-  const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
-  vault.getSyncMaterial = async () => ({ slotId: SLOT, authToken: 'FICTIONAL_TOKEN', authTokenHash: 'FICTIONAL_HASH', syncEncKey: key });
+  const deltas = [{ seq: 1, eid:'fictional-first', payload: await vault.encryptPayloadForCurrentUser(payload([incoming])) },
+    { seq: 2, eid:'fictional-second', payload: await vault.encryptPayloadForCurrentUser(payload([followingNote])) }];
+  const {slotId,syncEncKey}=await vault.getSyncMaterial();
+  const iv=crypto.getRandomValues(new Uint8Array(12)), plain=new TextEncoder().encode(JSON.stringify(exported));
+  const cipher=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},syncEncKey,plain));
+  const bytes=new Uint8Array(iv.length+cipher.length); bytes.set(iv); bytes.set(cipher,iv.length);
+  const head=fictionalSnapshotHead(slotId,bytes);
+  await vault.confirmLegacySnapshot(head,true);
+  win.localStorage.setItem('vilda-sync-state-v1:'+slotId,JSON.stringify({registered:true,localEtag:head.etag,lastSyncAt:null}));
+  const cursorKey='vilda-sync-cursor-v2:0:'+slotId+':'+encodeURIComponent(userId);
   const requests = [], outcomes = [], applyErrors = [];
   let inFlight = 0, beforeReject = null;
   const apply = vault.applyEncryptedDelta;
-  vault.applyEncryptedDelta = async encrypted => {
+  vault.applyEncryptedDelta = async (encrypted,expected) => {
     inFlight++;
-    try { const result = await apply(encrypted); outcomes.push({ ok: true }); return result; }
+    try { const result = await apply(encrypted,expected); outcomes.push({ ok: true }); return result; }
     catch (error) {
       applyErrors.push(error); outcomes.push({ code: error.code, busy: error.vildaMergeBusy === true });
       if (beforeReject) await beforeReject(error);
@@ -82,7 +88,8 @@ async function fixture(failure) {
   };
   vi.stubGlobal('fetch', async url => {
     const parsed = new URL(url);
-    if (parsed.pathname.endsWith('/status')) return response(200, { etag: 'E1', size: 10 });
+    if (parsed.pathname.endsWith('/snapshot')) return fictionalSnapshotResponse(url,head);
+    if (parsed.pathname.endsWith('/status')) return response(200, { etag: head.etag, size: bytes.length });
     if (parsed.pathname.endsWith('/changes')) {
       const since = Number(parsed.searchParams.get('since')) || 0; requests.push(since);
       return response(200, { deltas: deltas.filter(delta => delta.seq > since), headSeq: 2 });
@@ -110,7 +117,7 @@ async function fixture(failure) {
     requests, outcomes, applyErrors, publicErrors, completions, events, statuses, pull,
     beforeReject: callback => { beforeReject = callback; },
     diagnostic: () => JSON.parse(win.localStorage.getItem('vilda-sync-last-error-v1:' + userId) || 'null'),
-    cursor: () => win.localStorage.getItem(CURSOR) };
+    cursor: () => win.localStorage.getItem(cursorKey) };
 }
 
 afterEach(() => { devices.splice(0).forEach(vault => vault.lock('fictional-test-finished')); vi.unstubAllGlobals(); });

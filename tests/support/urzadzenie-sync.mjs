@@ -66,6 +66,7 @@
 //   d._licz { zdarzenia, scalenia, operacje (Map operacja → liczba w toku) } — liczniki ciszy.
 //   d.przegladarka (grupa przeglądarki: kanaly — wiadomości atrapy BroadcastChannel { kanal, od, data } w kolejności
 //   wysłania; utworzone — instancje { kanal, od }), d.zdarzenieOkna(typ), d.zdarzenieDokumentu(typ, { visibilityState }) — E2-PR4d.
+import { utworzIndexedDB } from './atrapa-indexeddb.mjs';
 import { afterAll } from 'vitest';
 import { loadBrowserScript } from './load-browser-script.mjs';
 import { okno, magazynZRejestrem, HASLO_A, naglowek, wytnijFunkcje, zrodlo } from '../unit/sesja-zapisu-uprzaz.mjs';
@@ -387,7 +388,7 @@ export async function utworzUrzadzenie(o = {}) {
     navigator: { ...(beacon ? { sendBeacon: polaczenie.beacon, onLine: true } : { onLine: true }), ...(o.nawigator || {}) },
     dodatki: {
       VILDA_SYNC_WORKER_URL: polaczenie.adres, ...(beacon ? { fetch: polaczenie.fetchOkna } : {}), Blob, CustomEvent,
-      ...(natywny ? { indexedDB: idb } : {}), ...(o.nawigator ? { MessageChannel } : {}),
+      indexedDB: idb || utworzIndexedDB(), ...(o.nawigator ? { MessageChannel } : {}),
       ...(wspolne ? { localStorage: wspolne.win.localStorage } : {}), ...(o.ramka ? { sessionStorage: o.ramka.win.sessionStorage } : {}),
       ...(zKanalem ? { BroadcastChannel: przegladarka.klasa(nazwa, wlasneKanaly) } : {}),
       ...(etOkna ? {
@@ -488,7 +489,7 @@ export async function utworzUrzadzenie(o = {}) {
       return wyslijDelte(polaczenie.adres + '/v1/slots/' + m.slotId + '/delta', cialo);
     },
     eksportKanoniczny: async (opcje) => eksportKanoniczny(await vault.exportSyncPayload(), opcje),
-    kursor: () => Number(win.localStorage.getItem('vilda-sync-cursor-v1:' + slotId) || 0),
+    kursor: () => win.VildaSync.getChangesCursor(slotId),
     zadania: () => atrapa.zadania.filter((z) => z.urzadzenie === nazwa),
     rzutOsi: (op = {}) => atrapa.rzutOsi({ urzadzenie: nazwa, ...op }),
     rzutMagazynu: ({ od = 0 } = {}) => ow.dziennik.slice(od)

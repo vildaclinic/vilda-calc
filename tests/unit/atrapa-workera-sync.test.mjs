@@ -727,7 +727,7 @@ describe('E2-PR0: atrapa workera vilda-sync — kontrakt v37a i v36', () => {
       if (!/^src\/\S+\.js:\d+/.test(k.odwolanie) || !naglowek.includes(k.odwolanie) || !naglowek.includes(kod)) brak.push(`kod ${kod}: ${k.odwolanie}`);
     }
     expect(brak).toEqual([]);
-    expect(TRASY_MODELU.map((t) => t.klucz).sort()).toEqual(['blob', 'blob-put', 'changes', 'delete', 'delta', 'deltas', 'events', 'health', 'register', 'register-identity', 'restore-prev', 'status']);
+    expect(TRASY_MODELU.map((t) => t.klucz).sort()).toEqual(['blob', 'blob-put', 'changes', 'delete', 'delta', 'deltas', 'events', 'health', 'register', 'register-identity', 'restore-prev', 'snapshot', 'snapshot-archive', 'snapshot-commit', 'status']);
   });
 
   it('K32: restore-prev i /deltas — zamiana z nowym ETagiem i blobSeq, 404 no_archive; lista lustra po kluczu (restore_prev.js:39-130; deltas_list.js:21-47)', async () => {
@@ -992,4 +992,26 @@ describe('E2-PR0: atrapa workera vilda-sync — kontrakt v37a i v36', () => {
     a.usterka({ gdy: { trasa: 'status' }, trescWisi: { ms: 5 } });
     expect(typeof (await (await st(A)).json()).updatedAt).toBe('string');
   });
+});
+
+it('potwierdzenie pełnej kopii porównuje poprzednią wersję, pokryty dziennik i dokładne zapisane bajty', async () => {
+  const worker = nowa(), base = '/v4/slots/'+SLOT, challenge = '1'.repeat(64);
+  const read = () => zadaj(worker,'GET',base+'/snapshot?challenge='+challenge,{token:TOKEN});
+  const first = new Uint8Array(32).fill(17), second = new Uint8Array(32).fill(33);
+  const write = (revision,previous,bytes,{through=0,digest=hash(bytes),token=TOKEN}={}) => zadaj(worker,'POST',
+    base+'/snapshot-commit?'+new URLSearchParams({revision,previous,digest,coveredThrough:through}),{token,cialo:bytes});
+  expect((await read()).json).toMatchObject({slotId:SLOT,registered:false,revision:0,challenge});
+  expect((await write(1,'none',first,{through:1})).status).toBe(412);
+  const initial = await write(1,'none',first);
+  expect(initial.status).toBe(201);
+  expect((await write(1,'none',first)).json.etag).toBe(initial.json.etag);
+  expect((await write(2,'none',second)).status).toBe(412);
+  expect((await write(2,initial.json.etag,second,{digest:'0'.repeat(64)})).status).toBe(400);
+  expect((await write(2,initial.json.etag,second,{token:TOKEN2})).status).toBe(401);
+  expect((await write(2,initial.json.etag,second)).status).toBe(200);
+  const live = (await read()).json;
+  expect(live).toMatchObject({revision:2,digest:hash(second),bound:true,archive:{revision:1,etag:initial.json.etag,digest:hash(first)}});
+  const archive = await zadaj(worker,'GET',base+'/snapshot-archive?'+new URLSearchParams(live.archive),{token:TOKEN});
+  expect(archive.status).toBe(200);
+  expect(archive.cialo).toEqual(first);
 });

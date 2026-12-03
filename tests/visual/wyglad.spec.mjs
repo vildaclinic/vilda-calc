@@ -9,7 +9,7 @@ import { expect, test } from '../support/test-czas.mjs';
 // JAK. Każda strona z listy STRONY jest otwierana w trybie gościa, w każdym z czterech trybów
 // z sekcji „Wygląd aplikacji" (TRYBY), na desktopie i na telefonie (projekty w
 // playwright.visual.config.mjs), i porównywana z wzorcem PNG w tests/visual/wzorce/<projekt>/.
-// Wzorce powstają WYŁĄCZNIE w CI (workflow „Wygląd" z opcją aktualizacji): czcionki i wygładzanie
+// Wzorce powstają WYŁĄCZNIE w CI (workflow „Wygląd"): czcionki i wygładzanie
 // różnią się między systemami, więc lokalny przebieg na Macu nie zgodzi się z wzorcem z Linuksa.
 //
 // CO JEST ZAMROŻONE, żeby obraz był powtarzalny:

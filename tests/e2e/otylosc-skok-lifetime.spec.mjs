@@ -1,4 +1,7 @@
+import { prepareFictionalPlan } from '../support/fictional-pro-fixture.mjs';
 import { expect, test } from '@playwright/test';
+
+test.beforeEach(prepareFictionalPlan);
 
 // Synthetic accounts only. Unlike the imported native SK suite, these cases
 // exercise the coherent current bundle with service workers allowed and real time.
@@ -67,7 +70,7 @@ async function configure(page) {
     const fictionalPro = () => {
       const access = window.VildaProAccess;
       if (!access) return;
-      access.__setTokenModeForTest(false);
+      window.useFictionalPlan(access);
       access.setPlan('pro', '2099-12-31T23:59:59.000Z');
     };
     document.addEventListener('DOMContentLoaded', fictionalPro, { once: true });

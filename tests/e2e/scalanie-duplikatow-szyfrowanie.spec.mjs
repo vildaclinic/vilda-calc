@@ -1,5 +1,8 @@
+import { prepareFictionalPlan } from '../support/fictional-pro-fixture.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
+
+test.beforeEach(prepareFictionalPlan);
 
 // Własne fikcyjne konta, natywny sejf, AES i Web Locks; żadnego połączenia z produkcją.
 test.use({ serviceWorkers: 'block' });
@@ -215,7 +218,10 @@ for (const transition of ['ponowne odblokowanie', 'zmiana trybu']) {
     await page.waitForFunction(() => window.__duplicateCrypto.waiting, null, { timeout: 10_000 });
     await expect(page.locator('.pt-dup-rozne')).toBeDisabled();
     if (transition === 'ponowne odblokowanie') await switchAccount(page, ACCOUNT_A, userId);
-    else await page.evaluate(id => window.VildaVault.setStorageMode(id, 'cloud-only'), userId);
+    else await page.evaluate(id => {
+      window.useFictionalPlan().setPlan('pro', '2099-12-31T23:59:59.000Z');
+      return window.VildaVault.setStorageMode(id, 'cloud-only');
+    }, userId);
     await releaseEncrypt(page);
     await expect.poll(() => page.evaluate(async () => {
       const locks = await navigator.locks.query();

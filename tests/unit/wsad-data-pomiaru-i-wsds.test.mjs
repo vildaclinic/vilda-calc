@@ -1,3 +1,4 @@
+import { fictionalEpicrisis } from '../support/fictional-epicrisis.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -120,7 +121,7 @@ describe('Jeden zapis SDS: „hSDS", „wSDS", „bmiSDS"', () => {
 
   it('epikryza: „masa ciała 28 kg (40. centyl, wSDS −0,25)" obok „wzrost … (hSDS …)" i „BMI … (bmiSDS …)"', () => {
     const requireCjs = createRequire(import.meta.url);
-    const epicrisis = requireCjs(path.join(korzen, 'vilda_epicrisis.js'));
+    const epicrisis = fictionalEpicrisis();
     const t = epicrisis.generate({
       sex: 'M', ageYears: 9, ageMonths: 0, height: 123.8, heightPercentile: 11, heightSds: -1.23,
       weight: 28, weightPercentile: 40, weightSds: -0.25, bmi: 18.3, bmiPercentile: 71, bmiSds: 0.54,

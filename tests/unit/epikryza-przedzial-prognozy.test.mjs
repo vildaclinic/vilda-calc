@@ -1,12 +1,11 @@
+import { fictionalEpicrisis } from '../support/fictional-epicrisis.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
-import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 const korzen = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const requireCjs = createRequire(import.meta.url);
-const epikryza = requireCjs(path.join(korzen, 'vilda_epicrisis.js'));
+const epikryza = fictionalEpicrisis();
 const gen = (metrics, form) => epikryza.generate(metrics, form).text;
 
 // Przedział przy prognozie wzrostu ostatecznego — decyzja właściciela 2026-09-07.

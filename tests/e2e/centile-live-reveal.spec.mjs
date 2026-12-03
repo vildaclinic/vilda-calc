@@ -1,6 +1,9 @@
+import { prepareFictionalPlan } from '../support/fictional-pro-fixture.mjs';
 import { showRestoredAnalysis } from '../support/gabinet-patient-fixture.mjs';
 import { expect, test } from '@playwright/test';
 import { createFictionalVault, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+
+test.beforeEach(prepareFictionalPlan);
 
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'no-preference' } });
 test.setTimeout(120_000);
@@ -159,7 +162,7 @@ async function fixture(page, { shell = false, route = 'start', narrow = false, m
     const response = await request.fetch();
     await request.fulfill({ response, body: `${await response.text()}\n;(${function () {
       const grant = () => {
-        window.VildaProAccess.__setTokenModeForTest(false);
+        window.useFictionalPlan(window.VildaProAccess);
         window.VildaProAccess.setPlan('pro', '2099-12-31T23:59:59.000Z');
       };
       document.addEventListener('vilda:session-changed', grant);

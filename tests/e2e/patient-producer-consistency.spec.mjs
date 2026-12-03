@@ -1,3 +1,4 @@
+import { prepareFictionalPlan } from '../support/fictional-pro-fixture.mjs';
 import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { choosePatient } from '../support/gabinet-patient-fixture.mjs';
@@ -13,6 +14,8 @@ import { spawn } from 'node:child_process';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+
+test.beforeEach(prepareFictionalPlan);
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce', actionTimeout: 15_000 });
 test.setTimeout(150_000);
@@ -1169,7 +1172,7 @@ runner((legacy ? 'PR 1: ' : '') + 'Start and Reminders: returning from a real br
   // Grant only the isolated fixture's entitlement. The shared chart helper
   // also changes resultsMode; this scenario keeps the saved preference exact.
   await start.evaluate(() => {
-    window.VildaProAccess.__setTokenModeForTest(false);
+    window.useFictionalPlan(window.VildaProAccess);
     window.VildaProAccess.setPlan('pro', '2099-12-31T23:59:59.000Z');
   });
   await expect(start.locator('#height')).toHaveValue('158');

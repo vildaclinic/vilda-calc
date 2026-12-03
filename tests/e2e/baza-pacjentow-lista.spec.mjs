@@ -1,3 +1,4 @@
+import { prepareFictionalPlan } from '../support/fictional-pro-fixture.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import {
   BAZA, PICKER, LISTA, DRUGA_LISTA, przygotujBaze, aktywnaBaza, otworzListe, sortuj, bezPrzewijaniaPoziomego, ustawSzerokoscBazy,
@@ -6,6 +7,8 @@ import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { shellFrame } from '../support/centile-live-fixture.mjs';
 import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
+
+test.beforeEach(prepareFictionalPlan);
 
 // Testujemy rzeczywisty renderer, karty i wspólny vault powłoki. Każdy test ma
 // własny efemeryczny profil i jednoznacznie fikcyjne rekordy.
@@ -60,7 +63,7 @@ async function sprawdzUkladKatalogu(page, testInfo, poprzednieWydanie) {
       if (!owner || plan?.userId !== owner || plan.plan !== 'pro') return false;
       // Both documents use the same fictional account's local plan. Real
       // subscriptions use a signed token, which the fixture does not issue.
-      access.__setTokenModeForTest(false);
+      window.useFictionalPlan(access);
       return access.hasAccess();
     });
     expect(dostep).toBe(true);
@@ -275,7 +278,7 @@ test('usunięcie etykiety PRO z Listy nie usuwa wymagania aktywnego dostępu', a
   async function listyPoZmianiePlanu(plan) {
     const start = await shellFrame(page);
     await start.evaluate(plan => {
-      VildaProAccess.__setTokenModeForTest(false);
+      window.useFictionalPlan(VildaProAccess);
       VildaProAccess.setPlan(plan, plan === 'pro' ? '2099-12-31T23:59:59.000Z' : undefined);
     }, plan);
     await start.waitForFunction(expected => window.VildaAuthUI?.isBootReady()

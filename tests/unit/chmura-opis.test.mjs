@@ -1,3 +1,4 @@
+import { fictionalCloudLicense } from '../support/fictional-cloud-license.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -86,6 +87,7 @@ function magazyn() {
 
 function urzadzenie() {
   const win = {
+    VildaProAccess: fictionalCloudLicense,
     name: '',
     crypto: globalThis.crypto, TextEncoder, TextDecoder, btoa: globalThis.btoa, atob: globalThis.atob,
     localStorage: magazyn(), sessionStorage: magazyn(),

@@ -1,3 +1,5 @@
+import { fictionalSnapshotHead, fictionalSnapshotResponse } from '../support/fictional-snapshot.mjs';
+import { utworzIndexedDB } from '../support/atrapa-indexeddb.mjs';
 import { fictionalResponseBody } from '../support/fictional-response-body.mjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
@@ -9,8 +11,7 @@ import { loadBrowserScript } from '../support/load-browser-script.mjs';
 // Prawdziwe vilda_crypto.js, vilda_vault.js i vilda_sync.js; serwer synchronizacji to atrapa (status z ETagiem równym
 // lokalnemu, pełny stan bez zmian, /changes z dwiema deltami), Web Locks — atrapa. Dane wyłącznie FIKCYJNE.
 
-const SLOT = 'd'.repeat(64);
-const KLUCZ_KURSORA = `vilda-sync-cursor-v1:${SLOT}`;
+const ETAG = '1'.padStart(32,'0');
 
 function magazyn(seed) {
   const m = Object.assign(Object.create(null), seed || {});
@@ -51,7 +52,7 @@ const chwila = (ms) => new Promise((r) => { setTimeout(r, ms); });
 function okno(locks) {
   const win = {
     crypto: globalThis.crypto, TextEncoder, TextDecoder, btoa: globalThis.btoa, atob: globalThis.atob,
-    localStorage: magazyn({ [`vilda-sync-state-v1:${SLOT}`]: JSON.stringify({ registered: true, localEtag: 'E1', lastSyncAt: null }) }),
+    indexedDB:utworzIndexedDB(), localStorage:magazyn(),
     sessionStorage: magazyn({ 'vilda-sync-pulled-v1': '1' }),
     setTimeout: setTimeout.bind(globalThis), clearTimeout: clearTimeout.bind(globalThis),
     setInterval: () => 0, clearInterval() {},
@@ -90,18 +91,29 @@ async function urzadzenie() {
   pB.patients = pB.patients.filter((p) => p.patientId === B.patientId);
   for (const p of [pA, pB]) { delete p.credential; delete p.passkeys; }
   const delty = [{ seq: 1, payload: await sejf.encryptPayloadForCurrentUser(pA) }, { seq: 2, payload: await sejf.encryptPayloadForCurrentUser(pB) }];
-  const klucz = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
-  sejf.getSyncMaterial = async () => ({ slotId: SLOT, authToken: 'TOKEN', authTokenHash: 'HASH', syncEncKey: klucz });
+  const material = await sejf.getSyncMaterial(), slot = material.slotId;
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const clear = new TextEncoder().encode(JSON.stringify(await sejf.exportSyncPayload()));
+  const ciphertext = new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},material.syncEncKey,clear));
+  const blob = new Uint8Array(iv.length+ciphertext.length);
+  blob.set(iv); blob.set(ciphertext,iv.length);
+  const head = fictionalSnapshotHead(slot,blob);
+  await sejf.confirmLegacySnapshot(head,true);
+  win.localStorage.setItem('vilda-sync-state-v1:'+slot,JSON.stringify({registered:true,localEtag:ETAG,lastSyncAt:null}));
   const zapytania = [];
-  vi.stubGlobal('fetch', async (url) => {
+  vi.stubGlobal('fetch', async (url, init) => {
     const u = new URL(url);
-    if (u.pathname.endsWith('/status')) return odp(200, { etag: 'E1', size: 10 });
+    if (u.pathname.endsWith('/snapshot')) return fictionalSnapshotResponse(url,head);
+    if (u.pathname.endsWith('/status')) return odp(200, { etag: ETAG, size: 10 });
     if (u.pathname.endsWith('/changes')) {
       const od = Number(u.searchParams.get('since')) || 0;
       zapytania.push(od);
       return odp(200, { deltas: delty.filter((d) => d.seq > od), headSeq: 2 });
     }
-    if (u.pathname.endsWith('/blob')) return odp(304, {}); // pełny stan bez zmian — tylko delty
+    if (u.pathname.endsWith('/blob')) {
+      if (init.headers?.['If-None-Match'] === '"'+ETAG+'"') return odp(304,{});
+      return new Response(blob,{headers:{ETag:'"'+ETAG+'"','Content-Length':String(blob.byteLength)}});
+    }
     return odp(404, {});
   });
   // Dziennik wyników applyEncryptedDelta (vilda_sync.js woła ją na obiekcie sejfu) i liczba wywołań w toku.
@@ -120,7 +132,7 @@ async function urzadzenie() {
     } finally { wToku -= 1; }
   };
   loadBrowserScript('vilda_sync.js', win);
-  return { win, sejf, konto, locks, A, B, zapytania, wyniki, wToku: () => wToku, kursor: () => win.localStorage.getItem(KLUCZ_KURSORA) };
+  return { win, sejf, konto, locks, A, B, zapytania, wyniki, wToku: () => wToku, kursor: () => win.localStorage.getItem('vilda-sync-cursor-v2:0:'+slot+':'+encodeURIComponent(konto.userId)) };
 }
 
 /* Blokada karty A trzymana przez test (np. zapis tej karty w innej ramce): drenaż czeka w kroku scalania delty d1. */
@@ -130,7 +142,7 @@ async function drenazCzekaNaKarteA(d) {
   const trzymana = new Promise((r) => { zwolnij = r; });
   d.locks.request(nazwa, () => trzymana);
   await chwila(0);
-  expect((await d.win.VildaSync.syncPull()).action).toBe('up-to-date');
+  expect((await d.win.VildaSync.syncPull()).action).toBe('merged');
   for (let i = 0; i < 500 && d.locks.czekajacych(nazwa) === 0; i += 1) await chwila(2);
   expect(d.locks.czekajacych(nazwa), 'scalanie delty d1 czeka na blokadę karty A').toBe(1);
   return zwolnij;
@@ -161,7 +173,7 @@ describe('P-CHMURA-OPIS: delta przerwana zmianą sesji a kursor dziennika zmian'
     expect(d.kursor(), 'partia przerwana zmianą sesji — kursor nie przeskakuje delty d1').toBeNull();
     expect(await ids(d.sejf), 'd1 nie jest zastosowana w starej sesji').not.toContain(d.A.patientId);
 
-    expect((await d.win.VildaSync.syncPull()).action).toBe('up-to-date');
+    expect((await d.win.VildaSync.syncPull()).action).toBe('merged');
     await poczekajNaKoniecPartii(d, 2, 3);
     expect(d.wyniki.slice(1), 'następne pobranie: obie delty w nowej sesji').toEqual(['ok', 'ok']);
     expect(d.zapytania, 'drugie pobranie pyta znów od początku dziennika').toEqual([0, 0]);

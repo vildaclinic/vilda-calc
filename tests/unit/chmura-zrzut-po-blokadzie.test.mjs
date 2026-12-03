@@ -1,3 +1,4 @@
+import { fictionalCloudLicense } from '../support/fictional-cloud-license.mjs';
 import { describe, expect, it } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
@@ -25,6 +26,7 @@ function magazyn(poczatek = {}) {
 
 function okno(sesja = magazyn(), lokalny = magazyn()) {
   const win = {
+    VildaProAccess: fictionalCloudLicense,
     name: '',
     crypto: globalThis.crypto, TextEncoder, TextDecoder, btoa: globalThis.btoa, atob: globalThis.atob,
     localStorage: lokalny, sessionStorage: sesja,

@@ -11,6 +11,7 @@ test('eksport epikryzy pozwala ponowić próbę i używa przypiętego JSZip', as
     : route.abort());
   await page.goto('/tests/fixtures/service-worker-runner.html');
   await page.evaluate(() => {
+    window.VildaProAccess = { hasAccess: () => true };
     const base = document.createElement('base');
     base.href = '/';
     document.head.appendChild(base);

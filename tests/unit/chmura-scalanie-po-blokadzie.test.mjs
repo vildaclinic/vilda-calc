@@ -1,3 +1,4 @@
+import { fictionalCloudLicense } from '../support/fictional-cloud-license.mjs';
 import fs from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
@@ -94,6 +95,7 @@ function cryptoZZapora() {
 
 function okno({ locks = null, crypto = globalThis.crypto, indexedDB = null } = {}) {
   const win = {
+    VildaProAccess: fictionalCloudLicense,
     crypto, TextEncoder, TextDecoder, btoa: globalThis.btoa, atob: globalThis.atob,
     localStorage: magazyn(), sessionStorage: magazyn(),
     setTimeout: setTimeout.bind(globalThis), clearTimeout: clearTimeout.bind(globalThis),

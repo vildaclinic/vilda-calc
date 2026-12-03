@@ -1,7 +1,7 @@
+import { fictionalEpicrisis } from '../support/fictional-epicrisis.mjs';
 import fs from 'node:fs';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
-import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { rozwinZmienne, zwartyCss } from '../support/css-zwarty.mjs';
@@ -12,8 +12,7 @@ const repositoryRoot = path.resolve(
 );
 
 // Realny produkcyjny generator (UMD) — wywołujemy rzeczywisty kod, nie kopię (AGENTS.md §3.5).
-const requireCjs = createRequire(import.meta.url);
-const epicrisis = requireCjs(path.join(repositoryRoot, 'vilda_epicrisis.js'));
+const epicrisis = fictionalEpicrisis();
 const gen = (metrics, form) => epicrisis.generate(metrics, form).text;
 
 describe('epikryza — spójność testów GH z rozpoznaniem KOWD', () => {

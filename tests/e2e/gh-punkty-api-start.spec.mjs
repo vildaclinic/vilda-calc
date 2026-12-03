@@ -37,7 +37,6 @@ const rekord = (id, p) => ({ id, ...p });
 // na index.html, docpro.html i w powłoce). pageerror nie ma wyjątków.
 const SZUM_KONSOLI = [
   // Ostrzeżenie przeglądarki o dyrektywie CSP w <meta> — każda strona aplikacji, niezależnie od skryptów.
-  { powod: 'frame-ancestors w <meta>', pasuje: (tekst) => /'frame-ancestors' is ignored when delivered via a <meta> element/.test(tekst) },
   // Zasoby obcego pochodzenia (Google Fonts, odcięty serwer synchronizacji): wynik zależy od sieci środowiska testu.
   { powod: 'zasób obcego pochodzenia', pasuje: (tekst, adres, strona) => /^Failed to load resource/.test(tekst) && adres.origin !== strona.origin },
   // Powłoka: przeglądarka sama prosi o /favicon.ico, którego serwer testowy nie ma.

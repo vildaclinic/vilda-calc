@@ -1,3 +1,4 @@
+import { registerFictionalPlan } from './fictional-pro-fixture.mjs';
 import { devices, expect, test } from '@playwright/test';
 import { readyForPatient } from './centile-live-fixture.mjs';
 
@@ -18,6 +19,7 @@ export function fictionalCareCloud({ preserveSyncPreference = false } = {}) {
   cloud.resumeUploads = () => { const done = release; gate = null; release = null; if (done) done(); };
   const upload = body => { cloud.blob = body; cloud.etag = 'care-E' + ++cloud.revision; };
   cloud.attach = async context => {
+    await registerFictionalPlan(context);
     await context.route(`${WORKER}/**`, async route => {
       const request = route.request(), method = request.method();
       if (method === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
@@ -70,7 +72,7 @@ export function fictionalCareCloud({ preserveSyncPreference = false } = {}) {
       sessionStorage.setItem('vilda-new-device-restore-shown-v1', '1');
       sessionStorage.setItem('vilda-probe-done-v1', '1');
       const pro = () => { if (window.VildaProAccess) {
-        window.VildaProAccess.__setTokenModeForTest(false);
+        window.useFictionalPlan(window.VildaProAccess);
         window.VildaProAccess.setPlan('pro', '2099-12-31T23:59:59.000Z');
       } };
       document.addEventListener('DOMContentLoaded', pro, { once: true });

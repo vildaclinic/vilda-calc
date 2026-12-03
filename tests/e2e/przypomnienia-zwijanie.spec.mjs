@@ -1,5 +1,8 @@
+import { prepareFictionalPlan } from '../support/fictional-pro-fixture.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
+
+test.beforeEach(prepareFictionalPlan);
 
 // P-PRZYPOMNIENIA-B22: approved filters replace category folding.
 // Preserve checks for note counts, category labels, dates, reload and sync data.
@@ -50,7 +53,7 @@ async function pokazKarte(page, previous = false) {
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => window.VildaVault && window.VildaVault.isUnlocked());
   await page.evaluate(() => {
-    window.VildaProAccess.__setTokenModeForTest(false);
+    window.useFictionalPlan(window.VildaProAccess);
     window.VildaProAccess.setPlan('pro', '2099-12-31T23:59:59.000Z');
   });
   if (previous) {

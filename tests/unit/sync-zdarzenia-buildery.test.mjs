@@ -613,7 +613,7 @@ describe('B6/B7: bez zegara', () => {
       // E2-PR3a4: chwila zmiany encji i pary z ładunku scalania (przegląd kolejki).
       'Bev_chwila', 'Bev_pary'];
     // E3-PR0c: zastosowanie zdarzenia z odsyłaniem poprawionych wizyt (stan przed, Le, stan po, kolektor).
-    const SZYFROWANIE_I_ZASTOSOWANIE = ['Bev_szyfruj', 'Bev_wynik', 'Bev_poSesji', 'Bev_kod', 'Bev_bladZastosowania', 'Bev_bladOdczytu', 'Bev_zastosuj',
+    const SZYFROWANIE_I_ZASTOSOWANIE = ['Bev_transport', 'Bev_szyfruj', 'Bev_wynik', 'Bev_poSesji', 'Bev_kod', 'Bev_bladZastosowania', 'Bev_bladOdczytu', 'Bev_zastosuj',
       'Bev_zastosujZEchem'];
     // E2-PR3a4: przegląd kolejki — odczyt sklepów bez odszyfrowania przez strzeżony adapter Bev_start.
     const PRZEGLAD = ['Bev_przeglad', 'Bev_ostatnieScalenie'];

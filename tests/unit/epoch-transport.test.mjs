@@ -12,6 +12,7 @@ async function setup() {
   const syncEncKey = await key();
   const window = {crypto:webcrypto,navigator:{locks},VILDA_SYNC_WORKER_URL:'https://fiction.invalid'};
   const vault = {isUnlocked:() => true,getCurrentUser:() => ({userId:'local-only'}),
+    getSyncMaterial:async()=>({slotId:sourceSlot,authToken:'d'.repeat(43)}),
     epochSyncRequired:() => true,exportSyncPayload:vi.fn(async () => ({patients:local})),
     mergeSyncPayload:vi.fn(async payload => { local = [...new Set([...local,...payload.patients])]; return {}; })};
   let saved = {floor:null,applied:null}, local = ['local'], head, bytes;
@@ -74,6 +75,24 @@ describe('verified full-state transport',() => {
     expect((await d.sync.syncPull()).action).toBe('merged');
     expect(d.saved().applied).toMatchObject(second);
   });
+  it('sends billing credentials only on publication and preserves unsent changes after the service declines a write',async()=>{
+    const d=await setup(); const remote=await d.publish(1,['remote']);
+    const fetch=d.window.fetch;let paid=false,declines=0;
+    d.window.fetch=async(url,args)=>{
+      expect(url).not.toContain('d'.repeat(43));
+      if(new URL(url).pathname.endsWith('/commit')){
+        expect(args.redirect).toBe('error');
+        expect(args.headers['X-Billing-Slot']).toBe(sourceSlot);expect(args.headers['X-Billing-Token']).toBe('d'.repeat(43));
+        if(!paid){declines++;return Response.json({error:{code:'pro_required'}},{status:402});}
+      }else{expect(args.headers).not.toHaveProperty('X-Billing-Slot');expect(args.headers).not.toHaveProperty('X-Billing-Token');}
+      return fetch(url,args);
+    };
+    await expect(d.sync.syncPull()).resolves.toMatchObject({action:'merged'});
+    await expect(d.sync.syncPush()).rejects.toMatchObject({code:'PRO_REQUIRED',httpStatus:402});
+    expect(d.head()).toEqual(remote);expect(d.local()).toEqual(['local','remote']);expect(declines).toBe(1);
+    paid=true;await expect(d.sync.syncPush()).resolves.toMatchObject({action:'uploaded'});
+    expect(d.head().sequence).toBe(remote.sequence+1);
+  });
   it('rejects equal-sequence divergence and authenticated ciphertext bound to another sequence',async () => {
     const d=await setup(), first=await d.publish(4,['remote']);
     await d.sync.syncPull();
@@ -125,6 +144,8 @@ describe('verified full-state transport',() => {
       }
       if(u.pathname.endsWith('/rotate')){
         expect(args.headers.Authorization).toBe('Bearer '+bearer);
+        expect(args.redirect).toBe('error');
+        expect(args.headers['X-Billing-Slot']).toBe(sourceSlot);expect(args.headers['X-Billing-Token']).toBe('d'.repeat(43));
         expect(u.searchParams.get('previous')).toBe(old.digest);
         expect(u.searchParams.get('keepRecoveryPasskeys')).toBe(keep ? '1' : null);
         head=checkpoint(2,6,u.searchParams.get('digest'));
@@ -234,6 +255,8 @@ describe('verified full-state transport',() => {
       }
       if(u.pathname.endsWith('/create')){
         expect(options.headers.Authorization).toBe('Bearer '+draft.creationSeed);
+        expect(options.redirect).toBe('error');
+        expect(options.headers['X-Billing-Slot']).toBe(source.slotId);expect(options.headers['X-Billing-Token']).toBe(source.authToken);
         expect(options.headers['X-Recovery-Hash']).toBe(draft.recoveryHash);
         d.setHead(checkpoint(1,1,q.get('digest')));
         return send(d.head());

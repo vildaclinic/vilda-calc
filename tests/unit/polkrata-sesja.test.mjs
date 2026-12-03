@@ -10,6 +10,7 @@
 // Prawdziwy vilda_vault.js; urządzenie z przełączeniem — okno z atrapą crypto.subtle.decrypt i magazynem w pamięci
 // z rejestrem wywołań: przełączenie (blokada i zalogowanie) w jednym, wskazanym miejscu kroku (nazwa funkcji albo wiersz
 // kodu w stosie wywołań), po zakończeniu tej operacji. Sztuczny zegar, dane wyłącznie FIKCYJNE („Testowy Jan”).
+import { fictionalCloudLicense } from '../support/fictional-cloud-license.mjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -107,6 +108,7 @@ async function urzadzenieH(nazwa, opcje = {}) {
     };
   } });
   const win = {
+    VildaProAccess: fictionalCloudLicense,
     crypto: { subtle, getRandomValues: (x) => globalThis.crypto.getRandomValues(x), randomUUID: () => globalThis.crypto.randomUUID() },
     TextEncoder, TextDecoder, btoa: globalThis.btoa, atob: globalThis.atob,
     localStorage: makeStorage(), sessionStorage: makeStorage(),
