@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
+import { wytnijFunkcje } from './sesja-zapisu-uprzaz.mjs';
 import { POPRAWKA_PO_KOSZU_W_KARCIE_SCALONEJ } from '../support/czesci-wydania.mjs';
 
 // P-SYNC-WLASCICIEL — „kradzież wersji” w scalaniu synchronizacji (Bsl_scalPacjenta).
@@ -3312,12 +3313,28 @@ describe('strażniki źródła (P-SYNC-WLASCICIEL)', () => {
     expect(iKosz).toBeGreaterThan(iUsun);
   });
 
-  it('[kontrola] import (E3-PR0e1): wywołania Le z importu niosą pustą listę kart, a faza przeniesień dostaje chwile nagrobków tylko poza importem — w imporcie karta nie zostaje opróżniona, więc nie dostaje nagrobka', () => {
-    const wywolania = src.match(/await Le\(\{schemaVersion:[^,]*,patients:[^,]*,/g) || [];
-    expect(wywolania.length, 'wywołania Le z importu (karta z pliku, „Scal kopię konta”, odtworzenie kopii)').toBe(3);
-    for (const w of wywolania) expect(w, w).toMatch(/,patients:\[\],$/);
-    const le = src.slice(src.indexOf('async function Le(t,e){'), src.indexOf('prunedSnapshotCount:Bkz_S.przyciete||0}'));
+  it('[kontrola] import (E3-PR0e1): pełne kopie nie przenoszą kart przez Le, a plik pojedynczej karty zmienia tylko jej nagłówek i nagrobek', () => {
+    for (const nazwa of ['ss', 'prepareAccountBackup']) {
+      const kopia = wytnijFunkcje(src, nazwa);
+      expect(kopia.match(/await Le\(/g), nazwa).toHaveLength(1);
+      expect(kopia, nazwa).toMatch(/await Le\(\{schemaVersion:[^,]*,patients:\[\],tombstones:\[\],/);
+    }
+    const le = wytnijFunkcje(src, 'Le');
     expect(le).toContain('Bkz_S.Bsw_m=O&&!Bses_imp?m:null;');
+
+    const jedna = wytnijFunkcje(src, 'ns');
+    const przygotuj = wytnijFunkcje(src, 'preparePatientFileImport');
+    const notatki = wytnijFunkcje(src, 'prepareWaitingPatientNotes');
+    expect(jedna).toContain('preparePatientFileImport(s,i,a,u,acceptedTarget,Bpb_o,Bpi_s,state)');
+    for (const krok of [jedna, przygotuj, notatki]) {
+      expect(krok).not.toMatch(/\b(?:Le|Bsw_poOddaniu|Bsl_usunPacjenta|removePatientForUser)\s*\(/);
+    }
+    expect(przygotuj.match(/rows\.push\(\{store:'(?:patients|tombstones)'.*?\}\)/g)).toEqual([
+      "rows.push({store:'patients',key:id,before:patient,after:record})",
+      "rows.push({store:'tombstones',key:id,before:cardTombs.find(row=>row.patientId===id),after:null})",
+    ]);
+    expect(notatki).not.toMatch(/store:\s*['"](?:patients|tombstones)['"]/);
+    expect(przygotuj).toContain('await adapter.commitPatientImportForUser(account,{rows,lists,assertCurrent:check,signal:options?.signal});');
   });
 
   it('„zabierz” (uwaga Codex P1 do #689): pętla pacjentów zapisuje tylko wersję „nowa”, reszta przez fazę przeniesień; zabrane liczą się w wyniku', () => {

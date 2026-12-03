@@ -188,6 +188,24 @@ describe('Dane sprzed tej zmiany zachowują się jak wcześniej', () => {
     // niż ta zmiana: edytowana wersja staje się bieżącą. Numer tego nie zmienia i nie miał.
     expect(wagi(po)[0], 'edytowana wersja idzie na czoło — reguła sprzed tej zmiany').toBe(29);
   });
+
+  it('import karty z pliku zachowuje numer przywracanej z kosza wersji', async () => {
+    const v = await sejf();
+    const { patientId } = await v.savePatient(pacjent(30));
+    const { snapshotId } = await v.savePatient(pacjent(31), { patientId });
+    await v.savePatient(pacjent(32), { patientId });
+    const koperta = await v.exportPatientEnvelope(patientId);
+    const dane = await v.decryptPayloadForCurrentUser(koperta.payload.iv, koperta.payload.data);
+    // seq jest opcjonalne w .wiw. Eksporter karty go pomija, więc test tworzy
+    // zaszyfrowany plik z numerami faktycznie zapisanymi w tym sejfie.
+    const historia = (await v.getPatient(patientId)).snapshots;
+    for (const zapis of dane.snapshots) zapis.seq = historia.find(s => s.snapshotId === zapis.snapshotId).seq;
+    const plik = { ...koperta, payload: await v.encryptPayloadForCurrentUser(dane) };
+    await v.moveSnapshotToTrash(patientId, snapshotId);
+    expect(await v.importPatientFromEnvelope(plik)).toMatchObject({ addedSnapshots: 1, totalSnapshots: 3 });
+    const przywrocona = (await v.getPatient(patientId)).snapshots.find(s => s.snapshotId === snapshotId);
+    expect(przywrocona).toMatchObject({ seq: 2, payload: { user: { weight: 31 } } });
+  });
 });
 
 // Numer trzeba PRZENOSIĆ przy każdym przepisaniu rekordu wersji — edycja, synchronizacja,
@@ -198,11 +216,16 @@ describe('Żadne miejsce zapisu wersji nie gubi numeru', () => {
   const src = readFileSync(path.join(korzen, 'vilda_vault.js'), 'utf8');
 
   it('każde wywołanie putSnapshotForUser niesie numer', () => {
-    const miejsca = [...src.matchAll(/putSnapshotForUser\(b,/g)]
-      .map((m) => src.slice(m.index, m.index + 280));
+    const miejsca = [...src.matchAll(/putSnapshotForUser\(b,/g)];
     expect(miejsca.length, 'spis ma sens tylko wtedy, gdy te miejsca istnieją').toBeGreaterThan(5);
 
-    const bezNumeru = miejsca.filter((frag) => !frag.includes('Bm1(')
+    const bezNumeru = miejsca.filter(({ index }) => {
+      const frag = src.slice(index, index + 280);
+      // Wspólny przygotowany rekord z kosza zachowuje seq. Sprawdzamy jego pochodzenie
+      // przy tym konkretnym zapisie, tak by inna zmienna o tej samej nazwie nie wystarczyła.
+      if (frag.startsWith('putSnapshotForUser(b,PatientClinicalWriteValue(b,restored))') &&
+          /const restored=await restoredImportSnapshot\(wersja,e\);\s*await I\(\)\.$/.test(src.slice(index - 120, index))) return false;
+      return !frag.includes('Bm1(')
       // Dwa miejsca dostają gotowy rekord, który numer już ma: świeżo utworzona wersja
       // (`w`) i wiersz zbudowany wcześniej w pętli importu (`O[A]`).
       && !frag.startsWith('putSnapshotForUser(b,w)')
@@ -210,8 +233,10 @@ describe('Żadne miejsce zapisu wersji nie gubi numeru', () => {
       // Ta sama para gotowych rekordów przechodzi przez prywatną bramę,
       // która zwraca dokładnie przekazany rekord, zachowując jego numer.
       && !frag.startsWith('putSnapshotForUser(b,PatientClinicalWriteValue(b,w))')
-      && !frag.startsWith('putSnapshotForUser(b,PatientClinicalWriteValue(b,O[A]))'));
-    expect(bezNumeru, bezNumeru.map((f) => f.slice(0, 90)).join('\n')).toEqual([]);
+      && !frag.startsWith('putSnapshotForUser(b,PatientClinicalWriteValue(b,O[A]))');
+    }).map(({ index }) => src.slice(index, index + 90));
+    expect(bezNumeru, bezNumeru.join('\n')).toEqual([]);
+    expect(src).toContain('return Object.assign(Bm1(version),version,{rev:mt(version)+1,updatedAtISO:changed,payloadCipher:cipher})');
   });
 
   it('sortowanie porównuje numery tylko wtedy, gdy mają je obie wersje', () => {

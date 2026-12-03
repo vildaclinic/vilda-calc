@@ -3736,6 +3736,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_vault.js?v=302',
   '/vilda_vault.js?v=303',
   '/vilda_vault.js?v=304',
+  '/vilda_vault.js?v=305',
   '/vilda_auth_ui.js?v=535',
   '/vilda_auth_ui.js?v=536',
   '/vilda_auth_ui.js?v=537',
