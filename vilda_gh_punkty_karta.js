@@ -113,9 +113,10 @@
   var KOLEJNOSC_KROKU1 = ['continue', 'end', 'start'];
   var RANGA_LISTY = { start: 0, end: 1, continue: 2 };
   var LIMIT_GOTOWOSCI_MS = 8000, KROK_AKTORA_MS = 50, ZAPAS_MOSTKA_MS = 350, LIMIT_NAJNOWSZEJ_MS = 5000, PONOWIENIE_POMIARU_MS = 300;
-  // Nowy komunikat statusu czeka na SPOKOJ_MS bez przebudowy bloku (najdłużej LIMIT_ODROCZENIA_MS od powstania); ostrzeżenie
-  // pola dawki trafia do regionu ZWLOKA_OSTRZEZENIA_MS po ostatniej zmianie pola.
-  var SPOKOJ_MS = 700, LIMIT_ODROCZENIA_MS = 6000, ZWLOKA_OSTRZEZENIA_MS = 700;
+  // Nowy komunikat statusu czeka na SPOKOJ_MS bez przebudowy bloku (najdłużej LIMIT_ODROCZENIA_MS od powstania); komunikat
+  // urwany przebudową z fokusem w bloku do URWANIE_MS po dostarczeniu dociera jeszcze raz (urwany); ostrzeżenie pola dawki
+  // trafia do regionu ZWLOKA_OSTRZEZENIA_MS po ostatnim znaku (przy wyjściu z pola — od razu).
+  var SPOKOJ_MS = 700, LIMIT_ODROCZENIA_MS = 6000, URWANIE_MS = 3000, ZWLOKA_OSTRZEZENIA_MS = 700;
   var TELEFON = '(max-width: 600px)';
 
   // ---------- zależności (czytane przy wywołaniu) ----------
@@ -305,11 +306,12 @@
 
   var bloki = new Set();
   var pokazWszystkie = new Map(); // pacjent → true
-  // Komunikaty statusu bloku: { tekst, dostarczono, od, utworzono, przewijaj, odRazu }. „dostarczono” = tekst dotarł do czytnika
-  // raz — fokusem na statusie z tym tekstem albo wpisem do widocznego regionu status (alert). Kolejne przebudowy pokazują
-  // tekst bez ponownego ogłoszenia. „od” = początek działania (klik „Zapisz punkt”), „utworzono” = powstanie komunikatu,
-  // „przewijaj” = komunikat zapisu (wolno przewinąć do niego, dopóki użytkownik po „od” nic nie zrobił), „odRazu” = bez
-  // czekania na koniec przebudów (postęp zapisu: odpowiedź na kliknięcie).
+  // Komunikaty statusu bloku: { tekst, dostarczono, dostarczonoO, ponowione, od, utworzono, przewijaj, odRazu }. „dostarczono”
+  // = tekst dotarł do czytnika — fokusem na statusie z tym tekstem albo wpisem do regionu status (alert), który czytnik słyszy
+  // (slyszalny); „dostarczonoO” = kiedy. Kolejne przebudowy pokazują tekst bez ponownego ogłoszenia; wyjątek — komunikat
+  // urwany zaraz po dostarczeniu (urwany, „ponowione”: najwyżej raz). „od” = początek działania (klik „Zapisz punkt”),
+  // „utworzono” = powstanie komunikatu, „przewijaj” = komunikat zapisu (wolno przewinąć do niego, dopóki użytkownik po „od”
+  // nic nie zrobił), „odRazu” = bez czekania na koniec przebudów (postęp zapisu: odpowiedź na kliknięcie).
   var wyniki = new Map(); // 'pacjent|wizyta' → { K, stan, tekst, dostarczono, od, utworzono, przewijaj } (wynik zapisu wizyty)
   var uwagi = new Map(); // pacjent → komunikat (formularz zamknięty przez zmianę wizyty)
   var przebudowy = new Map(); // pacjent → czas ostatniej przebudowy bloku (gospodarz, przebudowa z fokusem, zapis wizyty)
@@ -319,7 +321,8 @@
   var okno = null; // jedyne otwarte okno
   // Fokus w bloku przeżywa przebudowę Karty i chwilową nieaktywność przycisku: { pid, akcja (data-treatment-action albo
   // null — status lub nagłówek bloku), do (czas) }. Znika po 20 s, gdy fokus wróci na przycisk, gdy gospodarz sam przywróci
-  // fokus w nowym bloku, i przy działaniu użytkownika poza blokiem i oknem (focusin, pointerdown, keydown, wheel, touchmove).
+  // fokus w nowym bloku, i przy działaniu użytkownika poza blokiem i oknem (focusin, pointerdown, keydown, wheel, touchmove)
+  // albo poza dokumentem (blur okna: powłoka app.html, inne okno).
   var pamiecFokusu = null;
   var PAMIEC_FOKUSU_MS = 20000;
   var serial = 0;
@@ -332,9 +335,14 @@
   function stanWizyty(pid) {
     try { return w.VildaHomeEncounter.state(pid); } catch (e) { return { mode: 'browse', visitId: null, busy: true }; }
   }
+  // Fokus w tym dokumencie. W powłoce app.html fokus bywa poza ramką (nagłówek, menu, wyszukiwarka) — wtedy activeElement
+  // ramki to <body> albo ostatni element ramki, ale fokus należy do użytkownika w powłoce: blok go nie zabiera.
+  function maFokus() {
+    try { return typeof d.hasFocus !== 'function' || d.hasFocus(); } catch (e) { return true; }
+  }
   function nigdzie() {
     var a = d.activeElement;
-    return !a || a === d.body || a === d.documentElement || !a.isConnected;
+    return maFokus() && (!a || a === d.body || a === d.documentElement || !a.isConnected);
   }
   function zapamietajFokus(pid, akcja) {
     pamiecFokusu = { pid: pid, akcja: akcja || (pamiecFokusu && pamiecFokusu.pid === pid ? pamiecFokusu.akcja : null),
@@ -361,6 +369,16 @@
   // Przewinięcie do komunikatu zapisu — tylko gdy użytkownik od kliknięcia „Zapisz punkt” niczego nie zrobił (nie przewinął,
   // nie kliknął, nie nacisnął klawisza): jego własne przewinięcie wygrywa.
   function mozePrzewinac(k) { return !!(k && k.przewijaj && !dzialalPo(k.od)); }
+  function dostarczony(k) { k.dostarczono = true; k.dostarczonoO = Date.now(); }
+  // Przebudowa z fokusem w bloku (gospodarz przebudowuje Kartę albo blok zmienia treść) przenosi fokus do nowego bloku,
+  // a czytnik urywa wtedy komunikat dostarczony przed chwilą — na wolniejszym urządzeniu przerwy w serii przebudów po zapisie
+  // wizyty bywają dłuższe niż SPOKOJ_MS. Taki komunikat dociera jeszcze raz, po kolejnym okresie spokoju; najwyżej raz,
+  // nie „Zapisywanie wizyty…” i nie po działaniu użytkownika (sam przeszedł dalej).
+  function urwany(k) {
+    if (!k || k.odRazu || !k.dostarczono || k.ponowione || Date.now() - k.dostarczonoO > URWANIE_MS || dzialalPo(k.dostarczonoO)) return false;
+    k.dostarczono = false; k.ponowione = true; k.utworzono = Date.now();
+    return true;
+  }
   function komunikatNowy(tekst, od, przewijaj) {
     var teraz = Date.now();
     return { tekst: tekst, dostarczono: false, od: od == null ? teraz : od, utworzono: teraz, przewijaj: !!przewijaj };
@@ -407,33 +425,56 @@
     if (!x || !x.isConnected) return false;
     x.focus({ preventScroll: true });
     if (d.activeElement !== x) return false;
-    if (x === s) { k.dostarczono = true; if (k.K && mozePrzewinac(k)) widoczny(s); }
+    if (x === s) { dostarczony(k); if (k.K && mozePrzewinac(k)) widoczny(s); }
     return true;
   }
-  // Status w ukrytej zakładce Karty: tekst stoi, ale czytnik go nie słyszał. Gdy status się pokaże (pierwszy niezerowy
-  // rozmiar), wpis do regionu powtarza się w następnej klatce i dopiero wtedy komunikat jest dostarczony.
+  // Okno modalne Karty nad blokiem (inne niż status): blok jest pod nim bezwładny i poza drzewem dostępności — fokus na
+  // status się nie uda, a wpisu do regionu czytnik nie usłyszy. Silnik bez :modal — jak bez okna.
+  function modalNad(s) {
+    var m;
+    try { m = d.querySelector('dialog:modal'); } catch (e) { m = null; }
+    return m && !m.contains(s) ? m : null;
+  }
+  function slyszalny(s) { return s.isConnected && s.getClientRects().length > 0 && !modalNad(s); }
   function rozlaczWidok(c) {
     if (!c.widok) return;
     try { c.widok.disconnect(); } catch (e) { /* obserwator już odłączony */ }
     c.widok = null;
   }
+  // Komunikat przez region statusu (rola status albo alert); fokus się nie rusza. Pusty region, tekst w następnej klatce —
+  // czytnik ogłasza zmianę. Status, którego czytnik nie usłyszy (ukryta zakładka Karty, Karta jeszcze poza dokumentem,
+  // okno modalne nad blokiem): tekst stoi, a wpis powtarza się, gdy status się pokaże (czekajNaWidok).
+  function oglos(c, s, k, blad) {
+    rozlaczWidok(c);
+    s.replaceChildren();
+    nastepnaKlatka(function () {
+      if (c.zniszczony || c.status !== s || k.dostarczono) return;
+      wpiszStatus(s, k.tekst, blad);
+      if (slyszalny(s)) dostarczony(k); else czekajNaWidok(c, s, k, blad);
+    });
+  }
+  // Czekanie na status słyszalny: pierwszy niezerowy rozmiar (ResizeObserver; także wstawienie Karty do dokumentu) — wtedy
+  // oglos od nowa; albo zamknięcie okna modalnego ('close'). Po zamknięciu okna gospodarz oddaje fokus i przerysowuje Kartę,
+  // więc to liczy się jak przebudowa: komunikat dociera zwykłą drogą po okresie spokoju (rysuj). Rozłącza je przebudowa
+  // i zniszczenie bloku.
   function czekajNaWidok(c, s, k, blad) {
     rozlaczWidok(c);
-    if (typeof w.ResizeObserver !== 'function') return;
-    var ro = new w.ResizeObserver(function () {
-      if (c.widok !== ro) return;
-      if (c.zniszczony || c.status !== s || k.dostarczono || !s.isConnected) { rozlaczWidok(c); return; }
-      if (!s.getClientRects().length) return;
-      rozlaczWidok(c);
-      s.replaceChildren();
-      nastepnaKlatka(function () {
-        if (c.zniszczony || c.status !== s || k.dostarczono) return;
-        wpiszStatus(s, k.tekst, blad);
-        if (s.getClientRects().length) k.dostarczono = true; else czekajNaWidok(c, s, k, blad);
-      });
-    });
-    c.widok = ro;
-    ro.observe(s);
+    var m = s.isConnected ? modalNad(s) : null, sledz = null;
+    function sprawdz() {
+      if (c.widok !== sledz) return;
+      if (c.zniszczony || c.status !== s || k.dostarczono) { rozlaczWidok(c); return; }
+      if (m) { rozlaczWidok(c); k.utworzono = Date.now(); przebudowano(c.ctx.patientId); rysuj(c); }
+      else if (s.getClientRects().length) oglos(c, s, k, blad);
+    }
+    if (m) {
+      var koniec = new w.AbortController();
+      m.addEventListener('close', sprawdz, { signal: koniec.signal });
+      sledz = { disconnect: function () { koniec.abort(); } };
+    } else if (typeof w.ResizeObserver === 'function') {
+      sledz = new w.ResizeObserver(sprawdz);
+      sledz.observe(s);
+    }
+    c.widok = sledz;
   }
 
   // ---------- blok ----------
@@ -516,7 +557,7 @@
   function rysuj(c) {
     if (c.zniszczony || !c.ctx.isCurrent()) return;
     var ctx = c.ctx, pid = ctx.patientId, we = zbierz(c), stan = stanDzialan(we);
-    var aktywny = d.activeElement, mialFokus = !!(aktywny && c.slot.contains(aktywny));
+    var aktywny = d.activeElement, mialFokus = maFokus() && !!(aktywny && c.slot.contains(aktywny));
     var akcjaFokusu = mialFokus && aktywny.dataset ? aktywny.dataset.treatmentAction || null : null;
     var fokusNaStatusie = mialFokus && !akcjaFokusu;
     // Fokus poprzedniego bloku tego pacjenta (przebudowa Karty) albo przycisku, który był chwilowo nieaktywny.
@@ -623,8 +664,8 @@
     var fokusemNaStatus = nowy && zapasowy;
     status.setAttribute('role', blad && nowy && !fokusemNaStatus ? 'alert' : 'status');
     if (tekstStatusu) wpiszStatus(status, tekstStatusu, blad);
-    // Przerysowanie bez zmian przy fokusie w bloku (albo z samym nowym komunikatem) nie przebudowuje go: fokus i czytnik
-    // zostają, gdzie były, a komunikat dociera przez istniejący status. Sama rola już dostarczonego statusu nie przebudowuje.
+    // Przerysowanie bez zmian nie przebudowuje bloku: fokus i czytnik zostają, gdzie były, nowy komunikat dociera przez
+    // istniejący status, a fokus z pamięci wraca do istniejącego bloku. Sama rola już dostarczonego statusu nie przebudowuje.
     var stary = c.slot.firstElementChild, rowny = false;
     if (stary && stary === c.root) {
       var rola = status.getAttribute('role'), rolaStara = c.status && c.status.getAttribute('role');
@@ -632,9 +673,11 @@
       rowny = stary.isEqualNode(root);
       status.setAttribute('role', rola);
     }
-    var bezZmian = rowny && (mialFokus || nowy);
+    var bezZmian = rowny;
     if (!bezZmian) {
       rozlaczWidok(c);
+      // Zmiana treści z fokusem w bloku tuż po dostarczeniu komunikatu przenosi fokus — komunikat dotrze jeszcze raz.
+      if (mialFokus && komunikat === c.komunikat && urwany(komunikat)) odroczony = true;
       c.slot.replaceChildren(root); c.root = root; c.status = status;
       if (mialFokus) przebudowano(pid);
     } else if (akcjaFokusu) celAkcji = c.root.querySelector('[data-treatment-action="' + akcjaFokusu + '"]');
@@ -654,25 +697,11 @@
       c.dostarczenie = w.setTimeout(function () { c.dostarczenie = 0; rysuj(c); }, Math.max(0, za) + 20);
     }
     if (bezZmian && !nowy) {
-      // Przycisk nadal nieaktywny: fokus wróci na niego, gdy się uaktywni (jak przy przebudowie).
-      if (akcjaFokusu && zapasowy) zapamietajFokus(pid, akcjaFokusu);
+      // Fokus z pamięci wraca do istniejącego bloku; przycisk nadal nieaktywny — fokus wróci na niego, gdy się uaktywni.
+      if (zPamieci) fokusuj(); else if (akcjaFokusu && zapasowy) zapamietajFokus(pid, akcjaFokusu);
       return;
     }
 
-    function oglos() {
-      // Tekst wpisany do regionu status (alert) w następnej klatce, żeby czytnik go ogłosił; fokus się nie rusza.
-      // Region wstawiony przez gospodarza później (Karta budowana poza dokumentem) — kilka klatek na wstawienie.
-      S.replaceChildren();
-      var proby = 0;
-      nastepnaKlatka(function wpisz() {
-        if (c.zniszczony || c.status !== S || komunikat.dostarczono) return;
-        if (!S.isConnected) { if (++proby < 10) nastepnaKlatka(wpisz); return; }
-        wpiszStatus(S, tekstStatusu, blad);
-        // Ukryta zakładka Karty: ogłoszenie, gdy status się pokaże.
-        if (S.getClientRects().length) komunikat.dostarczono = true;
-        else czekajNaWidok(c, S, komunikat, blad);
-      });
-    }
     function fokusuj() {
       if (celAkcji && !celAkcji.disabled) {
         celAkcji.focus({ preventScroll: true });
@@ -685,9 +714,10 @@
       // zapisu w widoku — tylko gdy użytkownik od „Zapisz punkt” niczego nie zrobił.
       if (zPamieci && mozePrzewinac(komunikat) && c.root.contains(d.activeElement)) widoczny(S.isConnected && S.textContent ? S : d.activeElement);
     }
-    // Komunikat, który nie dotarł fokusem (fokus przywrócił gdzie indziej gospodarz), ogłasza region status.
-    function poFokusie() { if (nowy && !komunikat.dostarczono) oglos(); }
-    if (!akcjaFokusu && !fokusNaStatusie) { if (nowy) oglos(); return; }
+    // Komunikat, który nie dotarł fokusem (fokus przywrócił gdzie indziej gospodarz, okno modalne nad blokiem), ogłasza
+    // region status.
+    function poFokusie() { if (nowy && !komunikat.dostarczono) oglos(c, S, komunikat, blad); }
+    if (!akcjaFokusu && !fokusNaStatusie) { if (nowy) oglos(c, S, komunikat, blad); return; }
     // Bez zmian w bloku: fokus w bloku przenosi się tylko na status z nowym komunikatem; fokus „nigdzie” wraca jak zwykle.
     if (bezZmian) { if (fokusemNaStatus || !mialFokus && nigdzie()) fokusuj(); poFokusie(); return; }
     // Gospodarz montuje blok przed wstawieniem sekcji do dokumentu — wtedy fokus po wstawieniu (mikrozadanie). Gdy gospodarz
@@ -751,7 +781,11 @@
   function zniszcz(c) {
     if (c.zniszczony) return;
     var a = d.activeElement;
-    if (c.slot && a && c.slot.contains(a)) zapamietajFokus(c.ctx.patientId, a.dataset ? a.dataset.treatmentAction || null : null);
+    // Fokus w bloku wróci do nowego bloku gospodarza (pamięć) — komunikat dostarczony przed chwilą czytnik urwie (urwany).
+    if (maFokus() && c.slot && a && c.slot.contains(a)) {
+      zapamietajFokus(c.ctx.patientId, a.dataset ? a.dataset.treatmentAction || null : null);
+      urwany(c.komunikat);
+    }
     c.zniszczony = true;
     c.abort.abort();
     if (c.ponowienie) { w.clearTimeout(c.ponowienie); c.ponowienie = 0; }
@@ -989,7 +1023,7 @@
   }
 
   // Jedyny słuchacz pól okna to przechwyt modułu (fazy capture na window) — tu lokalne przeliczenia.
-  function syncOkno(o, cel) {
+  function syncOkno(o, cel, odRazu) {
     if (o.zamkniete || o.krok !== 2) return;
     var z = zal();
     if (cel === o.program) {
@@ -1016,18 +1050,20 @@
     if (DECYZJE.ostrzezeniePolaDawki && sz) ostrz = z.E.opisPola(o.preparat.value, sz.wartosc, o.pm.masa).ostrzezenie || '';
     o.ostrzezenie.textContent = ostrz;
     o.ostrzezenie.hidden = !ostrz;
-    ogloszOstrzezenie(o, ostrz);
+    ogloszOstrzezenie(o, ostrz, odRazu);
     podsumuj(o, sz);
     o.zapisz.disabled = o.zapisywanie || !(z.Z.liczba(o.dawka.value) > 0);
   }
 
-  // Region ostrzeżenia dostaje tekst ZWLOKA_OSTRZEZENIA_MS po ostatniej zmianie pól (tekst zawiera wpisaną wartość, więc
-  // przy każdym znaku byłoby nowe zdanie: „0,95 mg…”, „0,955 mg…”); zniknięcie ostrzeżenia czyści region od razu.
-  function ogloszOstrzezenie(o, ostrz) {
+  // Region ostrzeżenia dostaje tekst ZWLOKA_OSTRZEZENIA_MS po ostatnim znaku (tekst zawiera wpisaną wartość, więc przy
+  // każdym znaku byłoby nowe zdanie: „0,95 mg…”, „0,955 mg…”), a przy zatwierdzeniu pola ('change': wyjście z pola, wybór
+  // z listy) — od razu, zanim użytkownik zdąży zapisać punkt; zniknięcie ostrzeżenia czyści region od razu.
+  function ogloszOstrzezenie(o, ostrz, odRazu) {
     if (o.zwlokaOstrzezenia) { w.clearTimeout(o.zwlokaOstrzezenia); o.zwlokaOstrzezenia = 0; }
     var live = o.ostrzezenieLive;
     if (!ostrz) { if (live.textContent) live.textContent = ''; return; }
     if (live.textContent === ostrz) return;
+    if (odRazu) { live.textContent = ostrz; return; }
     o.zwlokaOstrzezenia = w.setTimeout(function () {
       o.zwlokaOstrzezenia = 0;
       if (!o.zamkniete && o.ostrzezenieLive === live && live.textContent !== ostrz) live.textContent = ostrz;
@@ -1126,7 +1162,7 @@
     }
     o.dirty = true;
     if (o.alert.textContent && event.type === 'input') o.alert.textContent = '';
-    syncOkno(o, event.target);
+    syncOkno(o, event.target, event.type === 'change');
   }
   w.addEventListener('input', przechwytPol, true);
   w.addEventListener('change', przechwytPol, true);
@@ -1321,7 +1357,8 @@
   // Działanie użytkownika poza blokiem i oknem punktu kończy pamięć fokusu bloku (jak rememberFocusHint gospodarza):
   // fokus, wskazanie, klawisz, kółko i przesunięcie palcem. Klik w tekst zostawia fokus na body bez focusin — stąd też
   // pointerdown i keydown. Każde działanie użytkownika (gdziekolwiek) zapisuje też swój czas: po nim blok nie przewija
-  // strony i nie zabiera fokusu z <body> (mozePrzewinac, rysuj).
+  // strony, nie zabiera fokusu z <body> i nie powtarza urwanego komunikatu (mozePrzewinac, rysuj, urwany). Wyjście fokusu
+  // z dokumentu (blur okna — powłoka app.html, inne okno) liczy się tak samo.
   function dzialaniePoza(event) {
     if (event.type !== 'focusin' && event.isTrusted !== false) ostatnieDzialanie = Date.now();
     if (!pamiecFokusu) return;
@@ -1331,6 +1368,10 @@
   }
   ['focusin', 'pointerdown', 'keydown'].forEach(function (nazwa) { d.addEventListener(nazwa, dzialaniePoza, true); });
   ['wheel', 'touchmove'].forEach(function (nazwa) { d.addEventListener(nazwa, dzialaniePoza, { capture: true, passive: true }); });
+  w.addEventListener('blur', function (event) {
+    if (event.target !== w) return;
+    ostatnieDzialanie = Date.now(); pamiecFokusu = null;
+  });
   w.addEventListener('vilda:user-state-cleared', zatrzymajWszystko);
   d.addEventListener('vilda:user-state-cleared', zatrzymajWszystko);
   function obserwujSejf() {

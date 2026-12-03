@@ -49,8 +49,9 @@ describe('moduł: API, skutki ładowania', () => {
     expect(Object.isFrozen(x.VildaGhPunktyKarta) && Object.isFrozen(x.VildaGhPunktyKarta.model)).toBe(true);
     expect(Object.keys(x.VildaGhPunktyKarta)).toEqual(['wersja', 'renderInto', 'zamknijOkno', 'model']);
     for (const nazwa of ['refreshGHTherapyMonitor', 'ghAddTherapyPoint', 'ghAddRetroPoint']) expect(x[nazwa]).toBeUndefined();
+    // blur okna: fokus wyszedł z dokumentu (powłoka app.html, inne okno) — działanie użytkownika poza blokiem.
     expect(wlasne.filter(([gdzie]) => gdzie === 'window').map(([, n]) => n).sort())
-      .toEqual(['change', 'input', 'pagehide', 'storage', 'vilda:user-state-cleared'].sort());
+      .toEqual(['blur', 'change', 'input', 'pagehide', 'storage', 'vilda:user-state-cleared'].sort());
     // focusin, pointerdown, keydown, wheel i touchmove (faza przechwytywania): działanie poza blokiem kończy pamięć fokusu
     // bloku; działanie użytkownika gdziekolwiek wyłącza przewijanie do komunikatu zapisu.
     expect(wlasne.filter(([gdzie]) => gdzie === 'document').map(([, n]) => n).sort()).toEqual(['change', 'focusin', 'input',

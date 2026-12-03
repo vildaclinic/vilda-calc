@@ -47016,17 +47016,29 @@ nie był przebudowywany (nowy blok, zniszczenie bloku, przebudowa z fokusem w bl
 okna liczą się jak przebudowa, bo po nich gospodarz przebudowuje Kartę kilka razy w ciągu ok. 0,5 s), i nie jest
 w stanie przejściowym (wiersz 7 — oczekiwanie, wiersz 9 — pomiar niegotowy); najdłużej 6 s od powstania. Do tego czasu
 tekst stoi w statusie, a fokus jest na nagłówku — inaczej fokus albo ogłoszenie przerwałaby kolejna przebudowa
-i czytnik urwałby zdanie po 1–2 słowach. Krótki komunikat postępu „Zapisywanie wizyty…” nie czeka (odpowiedź na
-kliknięcie „Zapisz punkt”); gdy przebudowa go przerwie, kolejne przebudowy dają fokus na nagłówek. Komunikat uznaje się za dostarczony dopiero po faktycznym fokusie albo wpisie
-do widocznego regionu; status w ukrytej zakładce Karty ogłasza się, gdy się pokaże (`ResizeObserver`: pierwszy
-niezerowy rozmiar → wpis w następnej klatce). Przebudowa bloku i Karty po dostarczeniu przenosi fokus na nagłówek bloku
+i czytnik urwałby zdanie po 1–2 słowach. Na wolniejszym urządzeniu przerwy w serii przebudów po zapisie wizyty bywają
+dłuższe niż 700 ms (procesor spowolniony 4×: do ok. 4 s): gdy przebudowa z fokusem w bloku (gospodarz przebudowuje Kartę
+albo blok zmienia treść) przyjdzie do 3 s po dostarczeniu, czytnik urywa komunikat przy przeniesieniu fokusu do nowego
+bloku — taki komunikat dociera jeszcze raz, po kolejnym okresie spokoju (najwyżej raz; nie po działaniu użytkownika
+i nie „Zapisywanie wizyty…”). Krótki komunikat postępu „Zapisywanie wizyty…” nie czeka (odpowiedź na
+kliknięcie „Zapisz punkt”); gdy przebudowa go przerwie, kolejne przebudowy dają fokus na nagłówek. Komunikat uznaje się
+za dostarczony dopiero po faktycznym fokusie albo wpisie do regionu, który czytnik słyszy: status w dokumencie,
+z niezerowym rozmiarem i nie pod oknem modalnym Karty (blok pod `dialog:modal` jest bezwładny i poza drzewem
+dostępności — fokus na nim się nie uda, a wpisu czytnik nie usłyszy). Status w ukrytej zakładce Karty (albo w Karcie
+jeszcze poza dokumentem) ogłasza się, gdy się pokaże (`ResizeObserver`: pierwszy niezerowy rozmiar → wpis w następnej
+klatce); pod oknem modalnym — po jego zamknięciu (`close`), które liczy się jak przebudowa (gospodarz oddaje wtedy fokus
+i przerysowuje Kartę), więc komunikat dociera po okresie spokoju — błąd zapisu wizyty z rolą `alert`. Przebudowa bloku
+i Karty po dostarczeniu przenosi fokus na nagłówek bloku
 („Punkty leczenia”; u pacjenta bez punktów — opis „Pierwszy punkt kursu…”), nie na status z tym samym tekstem.
-Przerysowanie bez zmian treści przy fokusie w bloku (albo z samym nowym komunikatem) nie przebudowuje bloku (fokus
-i kursor czytnika zostają; komunikat dociera przez istniejący status). Fokus zostaje w bloku przy przebudowie Karty
+Przerysowanie bez zmian treści nie przebudowuje bloku (fokus i kursor czytnika zostają; nowy komunikat dociera przez
+istniejący status, fokus z pamięci wraca do istniejącego bloku). Fokus zostaje w bloku przy przebudowie Karty
 i gdy przycisk chwilowo staje się nieaktywny, a gdy przycisk znów jest aktywny — wraca na niego. Pamięć fokusu (20 s)
 znika po powrocie fokusu na przycisk, gdy gospodarz sam przywrócił fokus w nowym bloku, i przy działaniu poza blokiem
 i oknem (`focusin`, `pointerdown`, `keydown`, `wheel`, `touchmove` — także klik w tekst, który zostawia fokus na
-`<body>`). Wynik zapisu wizyty przy pierwszym pokazaniu i fokus wracający z pamięci do nowego bloku po przebudowie Karty
+`<body>`) albo poza dokumentem (`blur` okna: fokus w powłoce `app.html` — nagłówek, menu, wyszukiwarka — albo w innym
+oknie). Blok zabiera fokus tylko wtedy, gdy dokument go ma (`document.hasFocus()`): gdy lekarz działa w powłoce,
+`activeElement` ramki to `<body>`, ale to nie jest fokus „nigdzie” — komunikat dociera wtedy wpisem do regionu,
+a fokus zostaje w powłoce. Wynik zapisu wizyty przy pierwszym pokazaniu i fokus wracający z pamięci do nowego bloku po przebudowie Karty
 w trakcie zapisu przewijają blok do widoku (`scrollIntoView({ block: 'nearest' })`; marginesy przewijania omijają
 pasek, dolne menu powłoki i dymek „Zapisano · godzina”) — tylko gdy użytkownik od kliknięcia „Zapisz punkt” niczego nie
 zrobił (klawisz, wskazanie, kółko, przesunięcie palcem): jego własne przewinięcie wygrywa i wtedy komunikat nie zabiera
@@ -47061,9 +47073,10 @@ preparat domyślny (SNP, Omnitrope 10 mg), podpowiedź „Wpisz dawkę podawaną
 (Ngenla — bez zakresu). Podpowiedź przy dawce: „Ostatnio podawana: {dawka} od {wiek} · dla {masa} kg to {mg/kg}.” —
 mg/kg z `opisDawkiPunktu(polaZPodawanej(…, 'wsteczny').pola)`, czyli ten sam tekst, który pokaże lista. Ostrzeżenie Q6
 pod polem: `VildaGhDawka.opisPola(…).ostrzezenie` (krok wstrzykiwacza, maksimum Increlexu na podanie — jak DocPro);
-ogłasza je stały, niewidoczny region `status` przy polu: tekst trafia do niego 700 ms po ostatniej zmianie pól (tekst
-zawiera wpisaną wartość, więc „0,955” wpisane znak po znaku daje jedno ogłoszenie, nie „0,95 …” i „0,955 …”), a znika
-od razu, gdy ostrzeżenia już nie ma.
+ogłasza je stały, niewidoczny region `status` przy polu: tekst trafia do niego 700 ms po ostatnim znaku (tekst
+zawiera wpisaną wartość, więc „0,955” wpisane znak po znaku daje jedno ogłoszenie, nie „0,95 …” i „0,955 …”), a przy
+zatwierdzeniu pola (`change`: wyjście z pola, wybór z listy) — od razu, więc słychać je także, gdy lekarz zaraz po
+wpisie przejdzie Tabem do „Zapisz punkt” i zatwierdzi; znika od razu, gdy ostrzeżenia już nie ma.
 Zmiana preparatu na inny schemat czyści pole (`komunikatZmianySchematu`). Zakończenie: ten sam formularz, dawka = ostatnia
 podawana (API wymaga dawki > 0), pod podsumowaniem „Zamyka kurs. Dalej tylko nowe Włączenie (wznowienie).”. Linia pomiaru
 z wiekiem kostnym tej wizyty, gdy jest (Q7). „Zapisz punkt” / „Zapisz Włączenie” nieaktywne, dopóki dawka nie jest > 0.
@@ -47129,12 +47142,17 @@ paczka wizyt i SW (60 członków). E2e: `tests/e2e/home-gabinet-gh-punkty.spec.m
 się…”), lista i „Tylko odczyt” z linkami wizyty, pomiar niekompletny, edycja najnowszej i starszej wizyty, Zakończenie,
 odmowa reguły kursów, zajęty miesiąc i Q8 z układem tabeli przy 1440, 1280, 1024 i 820 px, pomiar zmieniony po zapisie
 punktu, Ngenla, Increlex z regionem ostrzeżenia (jedno ogłoszenie po wpisaniu znak po znaku), R6, wznowienie, szybkie
-przejście do Analizy, fokus po zapisie i dziennik dostarczeń — każdy komunikat do czytnika raz w 8 s i bez zmiany fokusu
-przez 3 s po dostarczeniu, błąd zapisu wizyty raz (także przy przebudowach z fokusem poza blokiem), wynik zapisu przy
-ukrytej zakładce Karty raz po powrocie, przewinięcie kółkiem zaraz po zapisie nie jest cofane, odmowa odczytu
+przejście do Analizy, fokus po zapisie i dziennik dostarczeń (region pod oknem modalnym się nie liczy) — każdy komunikat
+do czytnika raz w 8 s i bez zmiany fokusu przez 3 s po dostarczeniu, procesor spowolniony 4× (dwa przebiegi, tylko
+Chromium: ostatnie dostarczenie w całości, najwyżej jedno urwane przed nim i tylko po rzeczywistej zmianie fokusu), błąd zapisu wizyty raz (także przy przebudowach
+z fokusem poza blokiem), błąd zapisu wizyty pod oknem wyboru leczenia raz po jego zamknięciu (`alert`, bez przerwania),
+ostrzeżenie dawki w regionie przy szybkim zapisie z klawiatury, wynik zapisu przy
+ukrytej zakładce Karty raz po powrocie, przewinięcie kółkiem zaraz po zapisie nie jest cofane (podsłuch wywołań
+przewijających bloku po kółku), odmowa odczytu
 najnowszej wizyty do zmiany wizyty, koniec pamięci fokusu po kliknięciu poza blokiem, nazwa i opis rodzaju w kroku 1,
 tabela z plakietką w jednej linii przy bloku 800–840 px);
-`home-gabinet-gh-punkty-docpro.spec.mjs` (powłoka: Karta ↔ DocPro w obu kierunkach, zmiana pacjenta w DocPro przy
+`home-gabinet-gh-punkty-docpro.spec.mjs` (powłoka: Karta ↔ DocPro w obu kierunkach, pisanie w wyszukiwarce nagłówka
+zaraz po zapisie — fokus zostaje w powłoce przez 8 s, żaden znak nie ginie, zmiana pacjenta w DocPro przy
 otwartym oknie, lista robocza niezgodna z dokumentem); `home-gabinet-gh-punkty-mobile.spec.mjs` (telefon R7/R8,
 Wstecz, `@gabinet-webkit`; komunikat po zapisie w widoku ramki, nad dolnym menu i dymkiem zapisu 2 s i 5 s po zapisie); `home-gabinet-gh-punkty-okno.spec.mjs` (Karta w oknie, Q1 i jego wariant alternatywny);
 `home-gabinet-gh-punkty-offline.spec.mjs` (PWA z prawdziwym SW, ładowanie na żądanie i błąd ładowania); zmienione

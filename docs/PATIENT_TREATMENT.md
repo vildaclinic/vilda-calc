@@ -187,8 +187,12 @@ i „Spróbuj ponownie”; moduł innej wersji — prośbę o odświeżenie apli
   „Wskaźniki przeliczone.”) do „Zakończ wizytę”; przy niepowodzeniu — „Punkt jest
   w tej wizycie, ale wizyty nie zapisano. Użyj „Zapisz zmiany”.”. Każdy komunikat
   dociera do czytnika ekranu raz (fokus albo region `status`), dopiero gdy Karta
-  przestanie się przebudowywać; przebudowa Karty zostawia fokus w bloku, na
-  nagłówku, i przewija blok do widoku, chyba że lekarz sam przewinął lub kliknął.
+  przestanie się przebudowywać (komunikat urwany późną przebudową na wolniejszym
+  urządzeniu — jeszcze raz, w całości; pod oknem modalnym Karty — po jego
+  zamknięciu); przebudowa Karty zostawia fokus w bloku, na nagłówku, i przewija
+  blok do widoku, chyba że lekarz sam przewinął lub kliknął. Gdy lekarz działa
+  w powłoce `app.html` (nagłówek, menu, wyszukiwarka), blok nie zabiera fokusu
+  do ramki.
 - **Bez otwartej wizyty** („Tylko odczyt”) przycisk jest nieaktywny z powodem i linkami
   „Nowa wizyta” / „Edytuj wizytę z …” (`VildaHomeGabinet.runVisitAction`, po nich
   Karta wraca na „Leczenie”). W Karcie w oknie (AuthUI) przyciski są nieaktywne

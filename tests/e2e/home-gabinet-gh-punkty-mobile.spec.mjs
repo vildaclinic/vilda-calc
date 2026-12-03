@@ -257,9 +257,13 @@ test('telefon: po zapisie punktu komunikat R4 w widoku ramki, nad dolnym menu i 
   const saved = Date.now();
   await expect(dialog).toHaveCount(0);
   const offset = await frameTop(frame);
+  const status = frame.locator(`${BLOCK} .vpt-ghp-status`);
   for (const after of [2000, 5000]) {
     await page.waitForTimeout(Math.max(0, saved + after - Date.now()));
-    const box = await frame.locator(`${BLOCK} .vpt-ghp-status`).evaluate(node => {
+    // A message announced through the status region is written one frame after the region is emptied (so the screen
+    // reader hears a change); a sample may land on that frame.
+    await expect(status, `${after} ms: status z tekstem`).not.toHaveText('', { timeout: 1000 });
+    const box = await status.evaluate(node => {
       const rect = node.getBoundingClientRect();
       return { top: rect.top, bottom: rect.bottom, center: (rect.left + rect.right) / 2, height: innerHeight, text: node.textContent.trim() };
     });

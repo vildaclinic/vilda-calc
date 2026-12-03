@@ -177,6 +177,40 @@ test('DocPro → Karta: punkt dodany monitorem w otwartej wizycie jest na liści
   await expect(block.getByRole('button', { name: 'Dodaj punkt z tej wizyty' })).toHaveAccessibleDescription('Ta wizyta ma już punkt leczenia — poprawisz go w DocPro.');
 });
 
+test('powłoka: lekarz zaraz po „Zapisz punkt” pisze w wyszukiwarce nagłówka — blok nie zabiera fokusu do ramki Startu, żaden znak nie ginie', async ({ page }) => {
+  const { start, idA } = await setup(page);
+  await openVisitAnalysis(start, 'new');
+  await measure(start, '160.4', '47.6');
+  const visitId = await start.evaluate(id => window.VildaHomeEncounter.state(id).visitId, idA);
+  await openTreatment(start);
+  await start.locator(BLOCK).getByRole('button', { name: 'Dodaj punkt z tej wizyty' }).click();
+  const dialog = start.locator(DIALOG);
+  await dialog.getByRole('button', { name: 'Dalej', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Zapisz punkt', exact: true }).click();
+  await expect(start.locator(DIALOG)).toHaveCount(0);
+  // Focus leaves the Start frame for the shell while the visit is saved and the card rebuilds.
+  await page.locator('#vildaHeaderSearchBtn').click();
+  const search = page.locator('input.vgs-query');
+  await expect(search).toBeFocused();
+  const shellFocus = () => page.evaluate(() => document.activeElement?.matches('input.vgs-query') === true);
+  const typed = 'kontrola-fikcyjna';
+  const since = Date.now();
+  for (const character of typed) {
+    await page.keyboard.type(character);
+    await page.waitForTimeout(200);
+    expect(await shellFocus(), `fokus w powłoce po „${character}”`).toBe(true);
+  }
+  while (Date.now() - since < 8000) {
+    await page.waitForTimeout(250);
+    expect(await shellFocus(), 'fokus zostaje w powłoce przez 8 s').toBe(true);
+    expect(await start.evaluate(() => document.hasFocus()), 'ramka Startu bez fokusu').toBe(false);
+  }
+  await expect(search).toHaveValue(typed);
+  // The visit is saved and the receipt stands in the block (announced through its region, not by focus).
+  expect((await visitRow(start, idA, visitId))?.gh).toHaveLength(5);
+  await expect(start.locator(`${BLOCK} .vpt-ghp-status`)).toContainText('Zapisano punkt „Kontynuacja leczenia”');
+});
+
 test('zmiana pacjenta w DocPro przy otwartym oknie Karty (K10a): blok A nigdy nie pokazuje punktów B, okno zamknięte bez zapisu, sejf A i B bez zmian', async ({ page }) => {
   const { start, idA, idB } = await setup(page);
   const beforeA = await snapshots(start, idA), beforeB = await snapshots(start, idB);

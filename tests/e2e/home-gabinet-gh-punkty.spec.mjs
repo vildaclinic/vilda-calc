@@ -57,10 +57,15 @@ const visits = (frame, id) => frame.evaluate(async patientId => (await window.Vi
 const focusInBlock = frame => frame.evaluate(() => !!document.activeElement?.closest('.vhome-native-patient-card [data-treatment-module="gh-igf"] .vpt-ghp'));
 // Dziennik dostarczeń komunikatów do czytnika: fokus na elemencie z tekstem, zmiana treści widocznego regionu live, który
 // był już w dokumencie (region wstawiony od razu z tekstem czytnik pomija; ukrytego nie czyta), albo wstawienie alertu
-// z treścią (czytnik ogłasza alert przy utworzeniu). Jedno zdarzenie na region w jednej partii mutacji.
+// z treścią (czytnik ogłasza alert przy utworzeniu). Region pod oknem modalnym (bezwładny, poza drzewem dostępności) się
+// nie liczy. Jedno zdarzenie na region w jednej partii mutacji.
 const startDeliveryLog = frame => frame.evaluate(() => {
   const LIVE = '[role="status"],[role="alert"],[aria-live]:not([aria-live="off"])', t0 = performance.now(), log = [];
   const known = new WeakSet(document.querySelectorAll(LIVE));
+  const heard = region => {
+    const modal = document.querySelector('dialog:modal');
+    return region.isConnected && region.getClientRects().length > 0 && !(modal && !modal.contains(region));
+  };
   window.__ghpDeliveries = log;
   document.addEventListener('focusin', event => log.push({ t: Math.round(performance.now() - t0), via: 'focus',
     text: (event.target.textContent || '').trim() }), true);
@@ -73,11 +78,11 @@ const startDeliveryLog = frame => frame.evaluate(() => {
       });
       const node = record.target.nodeType === 1 ? record.target : record.target.parentElement;
       const region = node && node.closest(LIVE);
-      if (region && known.has(region) && region.isConnected && region.getClientRects().length) changed.add(region);
+      if (region && known.has(region) && heard(region)) changed.add(region);
     }
     const t = Math.round(performance.now() - t0);
-    changed.forEach(region => log.push({ t, via: 'live', text: region.textContent.trim() }));
-    alerts.forEach(region => { if (region.isConnected && region.getClientRects().length && region.textContent.trim()) log.push({ t, via: 'alert', text: region.textContent.trim() }); });
+    changed.forEach(region => log.push({ t, via: 'live', role: region.getAttribute('role'), text: region.textContent.trim() }));
+    alerts.forEach(region => { if (heard(region) && region.textContent.trim()) log.push({ t, via: 'alert', text: region.textContent.trim() }); });
     document.querySelectorAll(LIVE).forEach(region => known.add(region));
   }).observe(document.documentElement, { subtree: true, childList: true, characterData: true });
 });
@@ -740,6 +745,101 @@ test('błąd zapisu wizyty: komunikat dociera do czytnika raz — także przy pr
   expect(await deliveries(frame, 'wizyty nie zapisano'), 'błąd zapisu wizyty do czytnika raz').toHaveLength(1);
 });
 
+test('komunikat pod oknem modalnym Karty (wybór leczenia): czytnik go nie słyszy, błąd zapisu wizyty dociera raz po zamknięciu okna, jako alert i bez przerwania', async ({ page }) => {
+  const { frame, id } = await setupWith(page, { points: POINTS });
+  await newVisitWithMeasurement(frame, id);
+  await openTreatment(frame);
+  const dialog = await openDialog(frame);
+  await dialog.getByRole('button', { name: 'Dalej', exact: true }).click();
+  // The visit save fails a moment later (fictional failure), while the treatment chooser is already open over the card.
+  await frame.evaluate(() => {
+    const E = window.VildaHomeEncounter;
+    window.VildaHomeEncounter = Object.freeze({ ...E, save: () => new Promise(resolve => { setTimeout(() => resolve(false), 1500); }) });
+  });
+  await startDeliveryLog(frame);
+  await dialog.getByRole('button', { name: 'Zapisz punkt', exact: true }).click();
+  await expect(frame.locator(DIALOG)).toHaveCount(0);
+  await frame.locator(`${TREATMENT} [data-treatment-action="new-therapy"]`).first().click();
+  const chooser = frame.locator('dialog[open]');
+  await expect(chooser).toHaveCount(1);
+  const text = 'Punkt jest w tej wizycie, ale wizyty nie zapisano. Użyj „Zapisz zmiany”.';
+  const status = frame.locator(`${BLOCK} .vpt-ghp-status`);
+  await expect(status).toHaveText(text, { timeout: 15_000 });
+  await page.waitForTimeout(1500);
+  expect(await deliveries(frame, 'wizyty nie zapisano'), 'pod oknem modalnym blok jest poza drzewem dostępności').toHaveLength(0);
+  await page.keyboard.press('Escape');
+  await expect(chooser).toHaveCount(0);
+  await expect.poll(async () => (await deliveries(frame, 'wizyty nie zapisano')).length, { timeout: 5_000 }).toBe(1);
+  // Focus went back to the host's „Dodaj leczenie”: the error fills the region with the alert role, once.
+  expect(await deliveries(frame, 'wizyty nie zapisano')).toEqual([expect.objectContaining({ via: 'live', role: 'alert' })]);
+  await page.waitForTimeout(3000);
+  expect(await deliveries(frame, 'wizyty nie zapisano')).toHaveLength(1);
+  expect(await cutAfter(frame, 'wizyty nie zapisano'), 'fokus nie zmienia się po dostarczeniu').toBeNull();
+});
+
+test('ostrzeżenie pola dawki przy szybkim zapisie z klawiatury: region dostaje tekst przy wyjściu z pola, zanim okno się zamknie', async ({ page }) => {
+  const { frame, id } = await setupWith(page, { points: POINTS });
+  const visitId = await newVisitWithMeasurement(frame, id);
+  await openTreatment(frame);
+  const dialog = await openDialog(frame);
+  await dialog.getByRole('button', { name: 'Dalej', exact: true }).click();
+  const announced = dialog.locator('.vpt-ghp-field [role="status"]');
+  await announced.evaluate(node => {
+    window.__ghpWarnings = [];
+    new MutationObserver(() => window.__ghpWarnings.push(node.textContent)).observe(node, { childList: true, characterData: true, subtree: true });
+  });
+  const dose = dialog.getByLabel('Dawka podawana (mg/dobę)');
+  await expect(dose).toBeFocused();
+  await dose.press('ControlOrMeta+a');
+  // 0,955 mg does not fit the 0,1 mg step of Omnitrope 10 mg. Then at once: Tab past „+ Wynik IGF‑1” and „Wstecz” to
+  // „Zapisz punkt” and Enter — sooner than the 700 ms pause after the last key.
+  await page.keyboard.type('0,955');
+  const warning = (await dialog.locator('.vpt-ghp-field .vpt-ghp-warn').textContent()).trim();
+  expect(warning.replace(/\s/g, ' ')).toBe('0,955 mg nie pasuje do kroku 0,1 mg (Omnitrope 10 mg). Zapiszemy tak, jak wpisano — sprawdź wpis.');
+  for (let step = 0; step < 3; step += 1) await page.keyboard.press('Tab');
+  expect(await frame.evaluate(() => document.activeElement.textContent.trim())).toBe('Zapisz punkt');
+  await page.keyboard.press('Enter');
+  await expect(frame.locator(DIALOG)).toHaveCount(0);
+  expect(await frame.evaluate(() => window.__ghpWarnings), 'ostrzeżenie w regionie raz, przed zamknięciem okna').toEqual([warning]);
+  await expect.poll(async () => (await visitRow(frame, id, visitId))?.points.length ?? 0, { timeout: 20_000 }).toBe(5);
+  expect((await visitRow(frame, id, visitId)).points[4]).toMatchObject({ type: 'continue', doseAbs: 0.955 });
+});
+
+// Wolniejsze urządzenie (Chromium: procesor spowolniony 4×): przerwy w serii przebudów Karty po zapisie wizyty bywają
+// dłuższe niż okres spokoju. Komunikat urwany zmianą fokusu dociera jeszcze raz — w całości słychać go raz.
+for (const run of [1, 2]) {
+  test(`wolniejsze urządzenie (procesor 4×, przebieg ${run}): wynik zapisu dociera w całości raz, bez przerwania zmianą fokusu`, async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'spowolnienie procesora przez CDP jest tylko w Chromium');
+    const { frame, id } = await setupWith(page, { points: POINTS });
+    const visitId = await newVisitWithMeasurement(frame, id);
+    await openTreatment(frame);
+    const dialog = await openDialog(frame);
+    await dialog.getByRole('button', { name: 'Dalej', exact: true }).click();
+    await startDeliveryLog(frame);
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+    try {
+      await dialog.getByRole('button', { name: 'Zapisz punkt', exact: true }).click();
+      await expect(frame.locator(DIALOG)).toHaveCount(0, { timeout: 30_000 });
+      await expect.poll(async () => (await visitRow(frame, id, visitId))?.points.length ?? 0, { timeout: 40_000 }).toBe(5);
+      await page.waitForTimeout(12_000);
+    } finally {
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+    }
+    const log = await frame.evaluate(() => window.__ghpDeliveries);
+    const receipt = log.filter(entry => entry.text.includes('Zapisano punkt „Kontynuacja leczenia”'));
+    // For each delivery: ms until the next focus change (null — none); a change within 3 s cuts the screen reader off.
+    const cuts = receipt.map(entry => { const next = log.find(x => x.t > entry.t && x.via === 'focus'); return next ? next.t - entry.t : null; });
+    const seen = `dostarczenia: ${receipt.map(entry => entry.t).join(', ')} ms; do zmiany fokusu: ${cuts.join(', ')} ms`;
+    expect(receipt.length, `raz albo urwane i jeszcze raz (${seen})`).toBeGreaterThanOrEqual(1);
+    expect(receipt.length, `najwyżej jedno urwane przed całym (${seen})`).toBeLessThanOrEqual(2);
+    expect(cuts.at(-1) === null || cuts.at(-1) >= 3000, `ostatnie dostarczenie w całości, bez zmiany fokusu przez 3 s (${seen})`).toBe(true);
+    // A second delivery only after the first one was really cut off: focus moved (card rebuild) before it.
+    if (receipt.length === 2) expect(cuts[0] !== null && receipt[0].t + cuts[0] <= receipt[1].t, `powtórzenie tylko po przerwaniu (${seen})`).toBe(true);
+    expect((await deliveries(frame, 'Zapisywanie wizyty…')).length).toBeLessThanOrEqual(1);
+  });
+}
+
 test('wynik zapisu przy ukrytej zakładce Karty: dociera do czytnika raz, gdy blok się pokaże — nie przy późniejszym przerysowaniu', async ({ page }) => {
   const { frame, id } = await setupWith(page, { points: POINTS });
   const visitId = await newVisitWithMeasurement(frame, id);
@@ -776,16 +876,39 @@ test('przewinięcie kółkiem zaraz po „Zapisz punkt”: przebudowa Karty i ko
   const dialog = await openDialog(frame);
   await dialog.getByRole('button', { name: 'Dalej', exact: true }).click();
   await startDeliveryLog(frame);
+  // Every call of the block that can scroll the page (scrollIntoView, focus without preventScroll) after the wheel. The
+  // card rebuilds after the visit save briefly shorten the document, so the browser itself clamps and restores scrollTop
+  // (the host's layout, not the block) — hence the spy on the block's own calls instead of a scrollTop read mid-series.
+  await frame.evaluate(() => {
+    const calls = window.__ghpScrollCalls = [], inBlock = node => !!(node && node.closest && node.closest('.vpt-ghp'));
+    const top = () => Math.round(document.scrollingElement.scrollTop);
+    const into = Element.prototype.scrollIntoView, focus = HTMLElement.prototype.focus;
+    Element.prototype.scrollIntoView = function (...args) {
+      const before = top(); const out = into.apply(this, args);
+      if (window.__ghpWheeled && inBlock(this)) calls.push({ how: 'scrollIntoView', moved: top() !== before });
+      return out;
+    };
+    HTMLElement.prototype.focus = function (options) {
+      if (window.__ghpWheeled && inBlock(this) && !(options && options.preventScroll)) calls.push({ how: 'focus', moved: true });
+      return focus.call(this, options);
+    };
+  });
   await dialog.getByRole('button', { name: 'Zapisz punkt', exact: true }).click();
   await expect(frame.locator(DIALOG)).toHaveCount(0);
   await page.mouse.move(700, 350);
   await page.mouse.wheel(0, -4000);
+  await frame.evaluate(() => { window.__ghpWheeled = true; });
   await expect.poll(scrollTop).toBeLessThan(blockTop);
-  const own = await scrollTop();
   await expect.poll(async () => (await visitRow(frame, id, visitId))?.points.length ?? 0, { timeout: 20_000 }).toBe(5);
   await expect.poll(async () => (await deliveries(frame, 'Zapisano punkt')).length, { timeout: 8_000 }).toBe(1);
+  // The wheel counts as the doctor's own action: the block does not scroll to the receipt, and once the card has settled
+  // the page stays where it is.
+  expect(await frame.evaluate(() => window.__ghpScrollCalls), 'blok nie przewija strony po kółku').toEqual([]);
+  const own = await scrollTop();
+  expect(own, 'strona nie wróciła do bloku').toBeLessThan(blockTop);
   await page.waitForTimeout(1500);
   expect(await scrollTop(), 'strona tam, dokąd przewinął lekarz').toBe(own);
+  expect(await frame.evaluate(() => window.__ghpScrollCalls)).toEqual([]);
   expect(await deliveries(frame, 'Zapisano punkt')).toHaveLength(1);
 });
 
