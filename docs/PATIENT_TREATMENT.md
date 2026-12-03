@@ -162,13 +162,18 @@ i „Spróbuj ponownie”; moduł innej wersji — prośbę o odświeżenie apli
   (`VildaGhPunkty.wczytaj()`, ta sama, którą zapisze wizyta); poza tym — z wersji
   pokazanej przez gospodarza. Lista robocza musi być zgodna z listą własnego dokumentu
   i — gdy wersja pokazana ma punkty — mieć z nią co najmniej jeden wspólny punkt,
-  inaczej blok jest nieaktywny („Nie można teraz potwierdzić otwartej wizyty…”).
+  inaczej blok jest nieaktywny („Nie można teraz potwierdzić otwartej wizyty…”; bez
+  wspólnego punktu, np. po usunięciu w DocPro wszystkich punktów — „Lista punktów
+  leczenia różni się od zapisanej w tej wizycie…” do „Zakończ wizytę”).
   Kafle dzisiejszego panelu liczą się z wersji pokazanej; w nowej wizycie, gdy lista
   robocza różni się od pokazanej, nad nimi stoi „Wskaźniki z wizyty z DD.MM.RRRR —
   przeliczą się po zakończeniu wizyty.”.
 - **Lista.** 3 najnowsze punkty i „pokaż wszystkie” (w miejscu; stan per pacjent).
   Kolumny: wiek, rodzaj, dawka i dawka na kg (jak monitor DocPro), pomiar.
   Plakietka „ta wizyta” przy punkcie z miesiąca wieku pomiaru otwartej wizyty.
+  Układ zależy od szerokości bloku (kontener): do 800 px — lista dwuliniowa jak
+  na telefonie (R7), także na tablecie i obok panelu Gabinetu; liczba z jednostką
+  nie rozdziela się.
 - **„Dodaj punkt z tej wizyty”** (tylko w Karcie w Gabinecie, w otwartej wizycie
   z kompletnym pomiarem, jeden punkt na miesiąc wieku): okno w dwóch krokach —
   rodzaj (Kontynuacja, Zakończenie, Włączenie wg reguły kursów), potem program,
@@ -180,7 +185,10 @@ i „Spróbuj ponownie”; moduł innej wersji — prośbę o odświeżenie apli
   (jak „Zapisz zmiany”, razem z innymi niezapisanymi polami). W bloku zostaje komunikat
   „Zapisano punkt „…” (…). Wskaźniki przeliczą się po zakończeniu wizyty.” (edycja:
   „Wskaźniki przeliczone.”) do „Zakończ wizytę”; przy niepowodzeniu — „Punkt jest
-  w tej wizycie, ale wizyty nie zapisano. Użyj „Zapisz zmiany”.”.
+  w tej wizycie, ale wizyty nie zapisano. Użyj „Zapisz zmiany”.”. Każdy komunikat
+  dociera do czytnika ekranu raz (fokus albo region `status`), dopiero gdy Karta
+  przestanie się przebudowywać; przebudowa Karty zostawia fokus w bloku, na
+  nagłówku, i przewija blok do widoku, chyba że lekarz sam przewinął lub kliknął.
 - **Bez otwartej wizyty** („Tylko odczyt”) przycisk jest nieaktywny z powodem i linkami
   „Nowa wizyta” / „Edytuj wizytę z …” (`VildaHomeGabinet.runVisitAction`, po nich
   Karta wraca na „Leczenie”). W Karcie w oknie (AuthUI) przyciski są nieaktywne

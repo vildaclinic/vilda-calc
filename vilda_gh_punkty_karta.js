@@ -92,7 +92,10 @@
     zapisano: function (nazwa, wiek, dawka) { return 'Zapisano punkt „' + nazwa + '” (' + wiek + (dawka ? ', ' + dawka : '') + ').'; },
     przelicza: ' Wskaźniki przeliczą się po zakończeniu wizyty.',
     przeliczone: ' Wskaźniki przeliczone.',
-    bladWizyty: 'Punkt jest w tej wizycie, ale wizyty nie zapisano. Użyj „Zapisz zmiany”.'
+    bladWizyty: 'Punkt jest w tej wizycie, ale wizyty nie zapisano. Użyj „Zapisz zmiany”.',
+    // Wiersz 6, gdy lista robocza nie ma żadnego punktu wersji pokazanej (np. w DocPro usunięto wszystkie jej punkty);
+    // tekst wykonawcy do akceptacji właściciela.
+    innaLista: 'Lista punktów leczenia różni się od zapisanej w tej wizycie. Punkt dodasz w DocPro albo po „Zakończ wizytę”.'
   });
   // Przykład w polu dawki: dla schematu dobowego jak makieta R3/R6; pozostałe z VildaGhPunktZWiersza.poleDawki.
   var PRZYKLAD_DAWKI = Object.freeze({ dobowy: 'np. 0,6' });
@@ -110,6 +113,9 @@
   var KOLEJNOSC_KROKU1 = ['continue', 'end', 'start'];
   var RANGA_LISTY = { start: 0, end: 1, continue: 2 };
   var LIMIT_GOTOWOSCI_MS = 8000, KROK_AKTORA_MS = 50, ZAPAS_MOSTKA_MS = 350, LIMIT_NAJNOWSZEJ_MS = 5000, PONOWIENIE_POMIARU_MS = 300;
+  // Nowy komunikat statusu czeka na SPOKOJ_MS bez przebudowy bloku (najdłużej LIMIT_ODROCZENIA_MS od powstania); ostrzeżenie
+  // pola dawki trafia do regionu ZWLOKA_OSTRZEZENIA_MS po ostatniej zmianie pola.
+  var SPOKOJ_MS = 700, LIMIT_ODROCZENIA_MS = 6000, ZWLOKA_OSTRZEZENIA_MS = 700;
   var TELEFON = '(max-width: 600px)';
 
   // ---------- zależności (czytane przy wywołaniu) ----------
@@ -149,6 +155,13 @@
     return s.replace('.', ',');
   }
   function lekKrotko(x) { return String(x).replace('.', ','); }
+  // „N punkt / punkty / punktów leczenia” — ta sama odmiana co nagłówek sekcji GH (pointsLabel w vilda_patient_treatment_ui.js).
+  function punktyLeczenia(n) {
+    var t = n % 100, j = n % 10;
+    return n + (n === 1 ? ' punkt' : j >= 2 && j <= 4 && (t < 12 || t > 14) ? ' punkty' : ' punktów') + ' leczenia';
+  }
+  // Liczba z jednostką w komórce listy w jednej linii („149,0 cm”, „0,9 mg/d”); wiersz łamie się tylko przy „ · ”. Sam widok.
+  function bezLamania(tekst) { return String(tekst).replace(/(\d) (?=[^\s\d·—])/g, '$1 '); }
   function leczony(lista) {
     return obiekty(lista).some(function (p) { return RODZAJE.indexOf(p.type) >= 0; });
   }
@@ -234,7 +247,7 @@
   function kluczPomiaru(pm) { return w.VildaGhPunktZWiersza.kluczPomiaru(pm); }
 
   // Stan bloku — pierwszy spełniony wiersz wygrywa (tabela w ALGORITHMS.md, P-GH-PUNKTY-KARTA). we: { gotowe, lista,
-  // zrodlo, niespojna, prezentacja, wiazanie, tryb, snapshotId, najnowsza (undefined: nieznana, 'blad'), pomiar,
+  // zrodlo, niespojna (false, true albo 'bez-wspolnego'), prezentacja, wiazanie, tryb, snapshotId, najnowsza (undefined: nieznana, 'blad'), pomiar,
   // zapisywanie, zajeta (wizyta w trakcie zapisu albo wczytania), akcje, pokazanaNajnowsza }.
   function stanDzialan(we) {
     var z = zal(), L = we.lista, A = z.A;
@@ -255,7 +268,9 @@
       if (edycja) wynik.linki.push({ akcja: 'gh-visit-edit', tekst: akcje.edit.label });
       return stop(5, start ? (edycja ? TEKSTY.bezWizytyStart : TEKSTY.bezWizytyStartNowa) : (edycja ? TEKSTY.bezWizyty : TEKSTY.bezWizytyNowa));
     }
-    if (we.wiazanie.blocked || we.niespojna || we.zrodlo !== 'wizyta') return stop(6, we.wiazanie.message || TEKSTY.zablokowana);
+    if (we.wiazanie.blocked || we.niespojna || we.zrodlo !== 'wizyta') {
+      return stop(6, we.wiazanie.message || (we.niespojna === 'bez-wspolnego' ? TEKSTY.innaLista : TEKSTY.zablokowana));
+    }
     if (we.tryb === 'edit') {
       if (we.najnowsza === undefined) { wynik.oczekiwanie = true; return stop(7, null); }
       if (we.najnowsza === 'blad') return stop(6, TEKSTY.zablokowana);
@@ -290,13 +305,21 @@
 
   var bloki = new Set();
   var pokazWszystkie = new Map(); // pacjent → true
-  var wyniki = new Map(); // 'pacjent|wizyta' → { K, stan, tekst, ogloszono }
-  var uwagi = new Map(); // pacjent → tekst (formularz zamknięty przez zmianę wizyty)
+  // Komunikaty statusu bloku: { tekst, dostarczono, od, utworzono, przewijaj, odRazu }. „dostarczono” = tekst dotarł do czytnika
+  // raz — fokusem na statusie z tym tekstem albo wpisem do widocznego regionu status (alert). Kolejne przebudowy pokazują
+  // tekst bez ponownego ogłoszenia. „od” = początek działania (klik „Zapisz punkt”), „utworzono” = powstanie komunikatu,
+  // „przewijaj” = komunikat zapisu (wolno przewinąć do niego, dopóki użytkownik po „od” nic nie zrobił), „odRazu” = bez
+  // czekania na koniec przebudów (postęp zapisu: odpowiedź na kliknięcie).
+  var wyniki = new Map(); // 'pacjent|wizyta' → { K, stan, tekst, dostarczono, od, utworzono, przewijaj } (wynik zapisu wizyty)
+  var uwagi = new Map(); // pacjent → komunikat (formularz zamknięty przez zmianę wizyty)
+  var przebudowy = new Map(); // pacjent → czas ostatniej przebudowy bloku (gospodarz, przebudowa z fokusem, zapis wizyty)
+  var ostatnieDzialanie = 0; // czas ostatniego klawisza, wskazania, kółka albo przesunięcia palcem użytkownika
   var najnowsze = new Map(); // klucz wersji → { stan: 'czeka'|'ok'|'blad', wartosc }
-  var aktorzy = new Map(); // 'pacjent|wizyta' → aktor zapisu wizyty
+  var aktorzy = new Map(); // 'pacjent|wizyta' → aktor zapisu wizyty (z komunikatem „Zapisywanie wizyty…”)
   var okno = null; // jedyne otwarte okno
   // Fokus w bloku przeżywa przebudowę Karty i chwilową nieaktywność przycisku: { pid, akcja (data-treatment-action albo
-  // null — status lub nagłówek bloku), do (czas) }. Znika, gdy użytkownik przeniesie fokus poza blok.
+  // null — status lub nagłówek bloku), do (czas) }. Znika po 20 s, gdy fokus wróci na przycisk, gdy gospodarz sam przywróci
+  // fokus w nowym bloku, i przy działaniu użytkownika poza blokiem i oknem (focusin, pointerdown, keydown, wheel, touchmove).
   var pamiecFokusu = null;
   var PAMIEC_FOKUSU_MS = 20000;
   var serial = 0;
@@ -324,6 +347,25 @@
   function telefon() {
     try { return !!(w.matchMedia && w.matchMedia(TELEFON).matches); } catch (e) { return false; }
   }
+  // Element w widoku (najbliższa krawędź; marginesy przewijania w CSS omijają pasek, dolne menu i dymek zapisu powłoki).
+  // Silnik bez wartości 'instant' odrzuca słownik (TypeError) — wtedy wariant domyślny.
+  function widoczny(x) {
+    try { x.scrollIntoView({ block: 'nearest', behavior: 'instant' }); }
+    catch (e) { try { x.scrollIntoView({ block: 'nearest' }); } catch (e2) { /* element zniknął */ } }
+  }
+  // Przebudowa bloku pacjenta (nowy blok, zniszczenie, przebudowa z fokusem w bloku, zapis wizyty, po którym gospodarz
+  // przebudowuje Kartę): fokus albo ogłoszenie tuż po niej przerwałaby kolejna przebudowa z tej samej serii.
+  function przebudowano(pid) { przebudowy.set(pid, Date.now()); }
+  function spokojDo(pid) { var t = przebudowy.get(pid); return t ? t + SPOKOJ_MS : 0; }
+  function dzialalPo(t) { return ostatnieDzialanie > t; }
+  // Przewinięcie do komunikatu zapisu — tylko gdy użytkownik od kliknięcia „Zapisz punkt” niczego nie zrobił (nie przewinął,
+  // nie kliknął, nie nacisnął klawisza): jego własne przewinięcie wygrywa.
+  function mozePrzewinac(k) { return !!(k && k.przewijaj && !dzialalPo(k.od)); }
+  function komunikatNowy(tekst, od, przewijaj) {
+    var teraz = Date.now();
+    return { tekst: tekst, dostarczono: false, od: od == null ? teraz : od, utworzono: teraz, przewijaj: !!przewijaj };
+  }
+  function nastepnaKlatka(f) { return (w.requestAnimationFrame || function (g) { return w.setTimeout(g, 16); })(f); }
 
   // ---------- elementy DOM ----------
 
@@ -351,6 +393,48 @@
     else b.textContent = tekst;
     return b;
   }
+  function wpiszStatus(status, tekst, blad) {
+    status.replaceChildren(ikona(blad ? 'info' : 'ok'), el('span', '', tekst));
+  }
+  // Fokus zapasowy bloku (przycisk nieaktywny albo fokus był na statusie lub nagłówku): status z komunikatem, który jeszcze
+  // nie dotarł do czytnika i już nie czeka (c.odroczony); inaczej krótki, neutralny nagłówek bloku — ten sam tekst nie jest
+  // czytany drugi raz (WCAG 2.4.3, 4.1.3). Wynik zapisu wizyty przy pierwszym pokazaniu przewija się do widoku, jeśli
+  // użytkownik od „Zapisz punkt” niczego nie zrobił.
+  function fokusZapasowy(c) {
+    var k = c.komunikat, s = c.status;
+    var x = s && s.isConnected && k && !k.dostarczono && !c.odroczony && s.textContent ? s
+      : (c.root ? c.root.querySelector('[data-gh-points-focus]') : null);
+    if (!x || !x.isConnected) return false;
+    x.focus({ preventScroll: true });
+    if (d.activeElement !== x) return false;
+    if (x === s) { k.dostarczono = true; if (k.K && mozePrzewinac(k)) widoczny(s); }
+    return true;
+  }
+  // Status w ukrytej zakładce Karty: tekst stoi, ale czytnik go nie słyszał. Gdy status się pokaże (pierwszy niezerowy
+  // rozmiar), wpis do regionu powtarza się w następnej klatce i dopiero wtedy komunikat jest dostarczony.
+  function rozlaczWidok(c) {
+    if (!c.widok) return;
+    try { c.widok.disconnect(); } catch (e) { /* obserwator już odłączony */ }
+    c.widok = null;
+  }
+  function czekajNaWidok(c, s, k, blad) {
+    rozlaczWidok(c);
+    if (typeof w.ResizeObserver !== 'function') return;
+    var ro = new w.ResizeObserver(function () {
+      if (c.widok !== ro) return;
+      if (c.zniszczony || c.status !== s || k.dostarczono || !s.isConnected) { rozlaczWidok(c); return; }
+      if (!s.getClientRects().length) return;
+      rozlaczWidok(c);
+      s.replaceChildren();
+      nastepnaKlatka(function () {
+        if (c.zniszczony || c.status !== s || k.dostarczono) return;
+        wpiszStatus(s, k.tekst, blad);
+        if (s.getClientRects().length) k.dostarczono = true; else czekajNaWidok(c, s, k, blad);
+      });
+    });
+    c.widok = ro;
+    ro.observe(s);
+  }
 
   // ---------- blok ----------
 
@@ -360,8 +444,12 @@
     var st = stanWizyty(pid);
     var b;
     try { b = ctx.captureVisitBinding(pid) || null; } catch (e) { b = { blocked: true }; }
-    if (b && !b.blocked && (eff.zrodlo !== 'wizyta' || !b.visitContext)) b = { blocked: true, message: TEKSTY.zablokowana };
-    var we = { gotowe: gotoweModuly(), lista: eff.lista || [], zrodlo: eff.zrodlo, niespojna: !!eff.niespojna,
+    // Lista robocza bez wspólnego punktu z wersją pokazaną (gospodarz: niespojna 'bez-wspolnego') — własny powód, bo
+    // ponowne otwarcie formularza tego nie zmienia; inne niezgodności — „Otwórz formularz ponownie.”.
+    if (b && !b.blocked && (eff.zrodlo !== 'wizyta' || !b.visitContext)) {
+      b = { blocked: true, message: eff.niespojna === 'bez-wspolnego' ? TEKSTY.innaLista : TEKSTY.zablokowana };
+    }
+    var we = { gotowe: gotoweModuly(), lista: eff.lista || [], zrodlo: eff.zrodlo, niespojna: eff.niespojna || false,
       prezentacja: ctx.presentation, wiazanie: b, tryb: st.mode, snapshotId: st.snapshotId, stanWizyty: st,
       zapisywanie: !!(st.visitId && aktorzy.has(kluczWizyty(pid, st.visitId))), zajeta: !!st.busy, pomiar: null, najnowsza: undefined,
       akcje: null, pokazanaNajnowsza: false };
@@ -432,8 +520,8 @@
     var akcjaFokusu = mialFokus && aktywny.dataset ? aktywny.dataset.treatmentAction || null : null;
     var fokusNaStatusie = mialFokus && !akcjaFokusu;
     // Fokus poprzedniego bloku tego pacjenta (przebudowa Karty) albo przycisku, który był chwilowo nieaktywny.
-    var pamiec = fokusDla(pid);
-    if (pamiec && (fokusNaStatusie || !mialFokus && nigdzie())) { akcjaFokusu = pamiec.akcja; fokusNaStatusie = !pamiec.akcja; }
+    var pamiec = fokusDla(pid), zPamieci = false;
+    if (pamiec && (fokusNaStatusie || !mialFokus && nigdzie())) { akcjaFokusu = pamiec.akcja; fokusNaStatusie = !pamiec.akcja; zPamieci = !mialFokus; }
     var root = el('div', 'vpt-ghp'), n = c.id, whyId = 'vptGhpWhy-' + n, tableId = 'vptGhpList-' + n, titleId = 'vptGhpTitle-' + n;
     var roboczy = we.zrodlo === 'wizyta' && !we.niespojna;
     root.dataset.ghPoints = stan.rodzaj === 'start' ? (roboczy ? 'nieleczony' : 'nieleczony-odczyt') : (roboczy ? 'wizyta' : 'odczyt');
@@ -456,7 +544,7 @@
         var all = el('button', 'vpt-ghp-link');
         all.type = 'button'; all.dataset.treatmentAction = 'gh-show-all';
         all.setAttribute('aria-expanded', wszystkie ? 'true' : 'false'); all.setAttribute('aria-controls', tableId);
-        all.setAttribute('aria-label', wszystkie ? 'Pokaż mniej punktów leczenia' : 'Pokaż wszystkie ' + ile + ' punktów leczenia');
+        all.setAttribute('aria-label', wszystkie ? 'Pokaż mniej punktów leczenia' : 'Pokaż wszystkie ' + punktyLeczenia(ile));
         all.append(el('span', 'vpt-ghp-long', wszystkie ? TEKSTY.pokazMniej : TEKSTY.pokazWszystkie),
           el('span', 'vpt-ghp-short', wszystkie ? TEKSTY.pokazMniej : 'wszystkie ' + ile));
         all.addEventListener('click', function () {
@@ -477,20 +565,14 @@
     if (stan.oczekiwanie) glowny.setAttribute('aria-busy', 'true');
     glowny.addEventListener('click', function () { otworzZBloku(c, stan.rodzaj === 'start' ? 'start' : 'lista', glowny); }, { signal: c.abort.signal });
 
-    // Status: zapis w toku, wynik zapisu wizyty albo informacja o zamkniętym formularzu.
+    // Status: zapis w toku, wynik zapisu wizyty albo informacja o zamkniętym formularzu (rola niżej).
     var status = el('p', 'vpt-ghp-status');
     status.tabIndex = -1; status.dataset.ghPointsStatus = '';
-    status.setAttribute('role', 'status');
-    var st = we.stanWizyty, wynik = stan.zapisywanie ? null : wynikDlaBloku(pid, st), tekstStatusu = '', blad = false, ogloszenie = false;
-    if (stan.zapisywanie) tekstStatusu = TEKSTY.zapisywanie;
-    else if (wynik) { tekstStatusu = wynik.tekst; blad = wynik.stan === 'blad'; ogloszenie = !wynik.ogloszono; wynik.ogloszono = true; }
-    else if (uwagi.has(pid)) tekstStatusu = uwagi.get(pid);
-    if (blad) { status.classList.add('is-error'); status.setAttribute('role', 'alert'); }
-    function wpiszStatus() {
-      if (!tekstStatusu) return;
-      status.replaceChildren(ikona(blad ? 'info' : 'ok'), el('span', '', tekstStatusu));
-    }
-    if (!ogloszenie) wpiszStatus();
+    var st = we.stanWizyty, wynik = stan.zapisywanie ? null : wynikDlaBloku(pid, st), komunikat = null;
+    if (stan.zapisywanie) { var aktor = aktorzy.get(kluczWizyty(pid, st.visitId)); komunikat = aktor ? aktor.komunikat : null; }
+    else komunikat = wynik || uwagi.get(pid) || null;
+    var tekstStatusu = komunikat ? komunikat.tekst : '', blad = !!wynik && wynik.stan === 'blad';
+    if (blad) status.classList.add('is-error');
     if (stan.rodzaj === 'lista' || tekstStatusu) root.appendChild(status);
 
     if (stan.powod) {
@@ -519,46 +601,106 @@
       }
       if (we.gotowe) root.appendChild(tabela(lista, wszystkie, pm, tableId, titleId));
     }
-    c.slot.replaceChildren(root);
-    c.status = status;
+
+    // Nowy komunikat czeka, aż blok przestanie się przebudowywać (SPOKOJ_MS bez przebudowy pacjenta) i wyjdzie ze stanu
+    // przejściowego (oczekiwanie w wierszu 7, pomiar niegotowy w wierszu 9 — zmieni się sam za chwilę): fokus albo ogłoszenie
+    // przerwałaby kolejna przebudowa i czytnik urwałby zdanie po 1–2 słowach. Tekst stoi w statusie, fokus — na nagłówku.
+    // Najdłużej LIMIT_ODROCZENIA_MS od powstania komunikatu. Krótki „Zapisywanie wizyty…” (odRazu) — od razu po kliknięciu.
+    var teraz = Date.now(), czeka = !!tekstStatusu && !komunikat.dostarczono;
+    var przejsciowy = stan.oczekiwanie || stan.wiersz === 9 && !!we.pomiar && !we.pomiar.gotowy;
+    var odroczony = czeka && !komunikat.odRazu && teraz < komunikat.utworzono + LIMIT_ODROCZENIA_MS
+      && (przejsciowy || teraz < spokojDo(pid));
+    var nowy = czeka && !odroczony;
+    // Dokąd wraca fokus: przycisk (z fokusu albo pamięci), a gdy jest nieaktywny albo fokus był na statusie lub nagłówku —
+    // fokus zapasowy (fokusZapasowy). Fokus „nigdzie” (body) przy nowym komunikacie też trafia do bloku — chyba że
+    // użytkownik od początku działania coś zrobił (np. kliknął poza blokiem albo przewinął stronę).
+    if (nowy && !akcjaFokusu && !fokusNaStatusie && !mialFokus && nigdzie() && !dzialalPo(komunikat.od)) fokusNaStatusie = true;
+    var celAkcji = akcjaFokusu ? root.querySelector('[data-treatment-action="' + akcjaFokusu + '"]') : null;
+    var zapasowy = fokusNaStatusie || !!akcjaFokusu && !(celAkcji && !celAkcji.disabled);
+    // Nowy komunikat dociera ALBO fokusem (status wstawiony od razu z tekstem, gdy fokus i tak idzie na status), ALBO —
+    // gdy fokus zostaje gdzie indziej — wpisem do regionu w następnej klatce. Nigdy oba i nigdy drugi raz. Rola alert
+    // (błąd zapisu wizyty) tylko przy wpisie do regionu: wstawiony alert z treścią i fokus na nim czytnik czyta osobno.
+    var fokusemNaStatus = nowy && zapasowy;
+    status.setAttribute('role', blad && nowy && !fokusemNaStatus ? 'alert' : 'status');
+    if (tekstStatusu) wpiszStatus(status, tekstStatusu, blad);
+    // Przerysowanie bez zmian przy fokusie w bloku (albo z samym nowym komunikatem) nie przebudowuje go: fokus i czytnik
+    // zostają, gdzie były, a komunikat dociera przez istniejący status. Sama rola już dostarczonego statusu nie przebudowuje.
+    var stary = c.slot.firstElementChild, rowny = false;
+    if (stary && stary === c.root) {
+      var rola = status.getAttribute('role'), rolaStara = c.status && c.status.getAttribute('role');
+      if (!nowy && rolaStara) status.setAttribute('role', rolaStara);
+      rowny = stary.isEqualNode(root);
+      status.setAttribute('role', rola);
+    }
+    var bezZmian = rowny && (mialFokus || nowy);
+    if (!bezZmian) {
+      rozlaczWidok(c);
+      c.slot.replaceChildren(root); c.root = root; c.status = status;
+      if (mialFokus) przebudowano(pid);
+    } else if (akcjaFokusu) celAkcji = c.root.querySelector('[data-treatment-action="' + akcjaFokusu + '"]');
+    var S = c.status;
+    c.komunikat = komunikat; c.odroczony = odroczony;
     // Formularz wizyty chwilowo niegotowy (np. tuż po zapisie wizyty) nie zawsze wysyła zdarzenie — blok sprawdza go ponownie.
     if (c.ponowienie) { w.clearTimeout(c.ponowienie); c.ponowienie = 0; }
     if (stan.wiersz === 9 && we.pomiar && !we.pomiar.gotowy || stan.wiersz === 7 && we.zajeta) {
       c.ponowienia += 1;
       if (c.ponowienia <= 40) c.ponowienie = w.setTimeout(function () { c.ponowienie = 0; rysuj(c); }, PONOWIENIE_POMIARU_MS);
     } else c.ponowienia = 0;
-    if (ogloszenie) {
-      // Tekst wpisany do istniejącego regionu w następnej klatce, żeby czytnik go ogłosił; fokus tylko z „nigdzie”.
-      var raf = w.requestAnimationFrame || function (f) { return w.setTimeout(f, 16); };
-      raf(function () {
-        if (c.zniszczony || !status.isConnected) return;
-        wpiszStatus();
-        var a = d.activeElement;
-        if (!a || a === d.body || a === d.documentElement || !a.isConnected) status.focus({ preventScroll: true });
-      });
+    // Odroczony komunikat: kolejne rysowanie po końcu spokoju (w stanie przejściowym co PONOWIENIE_POMIARU_MS), najpóźniej
+    // na limicie.
+    if (c.dostarczenie) { w.clearTimeout(c.dostarczenie); c.dostarczenie = 0; }
+    if (odroczony) {
+      var za = Math.min(komunikat.utworzono + LIMIT_ODROCZENIA_MS, przejsciowy ? teraz + PONOWIENIE_POMIARU_MS : spokojDo(pid)) - teraz;
+      c.dostarczenie = w.setTimeout(function () { c.dostarczenie = 0; rysuj(c); }, Math.max(0, za) + 20);
     }
-    // Fokus zostaje w bloku: przycisk, a gdy jest nieaktywny — status z tekstem albo nagłówek bloku (WCAG 2.4.3).
-    function zapasowy() {
-      var x = tekstStatusu && status.isConnected ? status : root.querySelector('[data-gh-points-focus]');
-      if (x) x.focus({ preventScroll: true });
+    if (bezZmian && !nowy) {
+      // Przycisk nadal nieaktywny: fokus wróci na niego, gdy się uaktywni (jak przy przebudowie).
+      if (akcjaFokusu && zapasowy) zapamietajFokus(pid, akcjaFokusu);
+      return;
+    }
+
+    function oglos() {
+      // Tekst wpisany do regionu status (alert) w następnej klatce, żeby czytnik go ogłosił; fokus się nie rusza.
+      // Region wstawiony przez gospodarza później (Karta budowana poza dokumentem) — kilka klatek na wstawienie.
+      S.replaceChildren();
+      var proby = 0;
+      nastepnaKlatka(function wpisz() {
+        if (c.zniszczony || c.status !== S || komunikat.dostarczono) return;
+        if (!S.isConnected) { if (++proby < 10) nastepnaKlatka(wpisz); return; }
+        wpiszStatus(S, tekstStatusu, blad);
+        // Ukryta zakładka Karty: ogłoszenie, gdy status się pokaże.
+        if (S.getClientRects().length) komunikat.dostarczono = true;
+        else czekajNaWidok(c, S, komunikat, blad);
+      });
     }
     function fokusuj() {
-      if (akcjaFokusu) {
-        var cel = root.querySelector('[data-treatment-action="' + akcjaFokusu + '"]');
-        if (cel && !cel.disabled) {
-          cel.focus({ preventScroll: true });
-          if (d.activeElement === cel && pamiecFokusu && pamiecFokusu.pid === pid) pamiecFokusu = null;
-        } else { zapasowy(); zapamietajFokus(pid, akcjaFokusu); }
-      } else if (fokusNaStatusie) zapasowy();
+      if (celAkcji && !celAkcji.disabled) {
+        celAkcji.focus({ preventScroll: true });
+        if (d.activeElement === celAkcji && pamiecFokusu && pamiecFokusu.pid === pid) pamiecFokusu = null;
+      } else if (zapasowy) {
+        fokusZapasowy(c);
+        if (akcjaFokusu) zapamietajFokus(pid, akcjaFokusu);
+      }
+      // Fokus wrócił z pamięci do nowego bloku (przebudowa Karty po zapisie mogła przewinąć stronę): blok z komunikatem
+      // zapisu w widoku — tylko gdy użytkownik od „Zapisz punkt” niczego nie zrobił.
+      if (zPamieci && mozePrzewinac(komunikat) && c.root.contains(d.activeElement)) widoczny(S.isConnected && S.textContent ? S : d.activeElement);
     }
-    if (!akcjaFokusu && !fokusNaStatusie) return;
-    // Gospodarz montuje blok przed wstawieniem sekcji do dokumentu — wtedy fokus po wstawieniu (mikrozadanie).
-    if (c.slot.isConnected) fokusuj();
-    else {
-      Promise.resolve().then(function () {
-        if (!c.zniszczony && c.slot && c.slot.isConnected && root.isConnected && nigdzie()) fokusuj();
-      });
+    // Komunikat, który nie dotarł fokusem (fokus przywrócił gdzie indziej gospodarz), ogłasza region status.
+    function poFokusie() { if (nowy && !komunikat.dostarczono) oglos(); }
+    if (!akcjaFokusu && !fokusNaStatusie) { if (nowy) oglos(); return; }
+    // Bez zmian w bloku: fokus w bloku przenosi się tylko na status z nowym komunikatem; fokus „nigdzie” wraca jak zwykle.
+    if (bezZmian) { if (fokusemNaStatus || !mialFokus && nigdzie()) fokusuj(); poFokusie(); return; }
+    // Gospodarz montuje blok przed wstawieniem sekcji do dokumentu — wtedy fokus po wstawieniu (mikrozadanie). Gdy gospodarz
+    // sam przywrócił fokus w nowym bloku (focusHint), pamięć fokusu jest zbędna.
+    function poWstawieniu() {
+      if (c.zniszczony || c.root !== root || !root.isConnected) return false;
+      if (nigdzie()) fokusuj();
+      else if (root.contains(d.activeElement) && pamiecFokusu && pamiecFokusu.pid === pid) pamiecFokusu = null;
+      poFokusie();
+      return true;
     }
+    if (c.slot.isConnected) { fokusuj(); poFokusie(); }
+    else Promise.resolve().then(function () { if (!poWstawieniu() && !c.zniszczony && c.root === root) nastepnaKlatka(poWstawieniu); });
   }
 
   function tabela(lista, wszystkie, pm, tableId, titleId) {
@@ -581,8 +723,9 @@
       r.setAttribute('role', 'row'); r.dataset.ghPointId = wl.id;
       var tw = el('td', 'vpt-ghp-c-wiek', wl.wiek);
       if (pm && wl.wiekM === pm.wiekMies) { r.classList.add('is-this-visit'); tw.appendChild(el('span', 'vpt-ghp-badge', TEKSTY.taWizyta)); }
-      [tw, el('td', 'vpt-ghp-c-rodzaj', wl.rodzaj), el('td', 'vpt-ghp-c-dawka', wl.dawka), el('td', 'vpt-ghp-c-nakg', wl.naKg),
-        el('td', 'vpt-ghp-c-pomiar', wl.pomiar)].forEach(function (x) { x.setAttribute('role', 'cell'); r.appendChild(x); });
+      [tw, el('td', 'vpt-ghp-c-rodzaj', wl.rodzaj), el('td', 'vpt-ghp-c-dawka', bezLamania(wl.dawka)),
+        el('td', 'vpt-ghp-c-nakg', bezLamania(wl.naKg)), el('td', 'vpt-ghp-c-pomiar', bezLamania(wl.pomiar))]
+        .forEach(function (x) { x.setAttribute('role', 'cell'); r.appendChild(x); });
       tb.appendChild(r);
     });
     t.appendChild(tb);
@@ -612,17 +755,22 @@
     c.zniszczony = true;
     c.abort.abort();
     if (c.ponowienie) { w.clearTimeout(c.ponowienie); c.ponowienie = 0; }
+    if (c.dostarczenie) { w.clearTimeout(c.dostarczenie); c.dostarczenie = 0; }
+    rozlaczWidok(c);
+    przebudowano(c.ctx.patientId);
     bloki.delete(c);
     // Wymuszone zamknięcie okna (S12): blok znika razem z Kartą, okno nie zapisuje.
     if (okno && okno.c === c) zamknijOkno(okno, { fokus: false });
-    c.slot = null; c.status = null;
+    c.slot = null; c.root = null; c.status = null; c.komunikat = null;
   }
 
   function renderInto(slot, ctx) {
     if (!slot || !ctx || typeof ctx.points !== 'function' || typeof ctx.isCurrent !== 'function') return null;
     obserwujSejf();
-    var c = { slot: slot, ctx: ctx, id: ++serial, zniszczony: false, abort: new w.AbortController(), status: null, ponowienie: 0, ponowienia: 0 };
+    var c = { slot: slot, ctx: ctx, id: ++serial, zniszczony: false, abort: new w.AbortController(), root: null, status: null,
+      komunikat: null, odroczony: false, ponowienie: 0, ponowienia: 0, dostarczenie: 0, widok: null };
     bloki.add(c);
+    przebudowano(ctx.patientId);
     rysuj(c);
     return Object.freeze({
       destroy: function () { zniszcz(c); },
@@ -650,7 +798,7 @@
     var o = { c: c, ctx: c.ctx, K: K, pm: we.pomiar, kluczPm: kluczPomiaru(we.pomiar), L0: L0, krok: pierwszy ? 2 : 1,
       typ: pierwszy ? 'start' : null, pierwszy: pierwszy, opener: opener || null, zamkniete: false, zapisywanie: false,
       dirty: false, abort: new w.AbortController(), id: ++serial, release: null, releaseBack: null, igf: false,
-      komunikatSchematu: '' };
+      komunikatSchematu: '', zwlokaOstrzezenia: 0 };
     if (!pierwszy) o.typ = rodzajeKroku1(L0, o.pm.wiekMies).domyslny;
     var dialog = el('dialog', 'vpt-ghp-dialog');
     dialog.id = 'vhomeGhPointDialog';
@@ -721,10 +869,13 @@
         var lab = el('label', 'vpt-ghp-kind'), inp = el('input'), descId = 'vptGhpKind-' + n + '-' + t;
         inp.type = 'radio'; inp.name = 'vptGhpKind-' + n; inp.value = t;
         inp.checked = t === o.typ; inp.disabled = !r[t].ok;
+        // Nazwa dostępna = sam rodzaj, opis tylko w aria-describedby (bez powtórzenia); klik w opis nadal zaznacza (label).
+        var txt = el('span', 'vpt-ghp-kind-text'), nazwa = el('span', 'vpt-ghp-kind-name', z.Z.NAZWY_RODZAJOW[t]);
+        var opis = el('span', 'vpt-ghp-kind-desc', r[t].opis);
+        nazwa.id = descId + '-nazwa'; opis.id = descId;
+        inp.setAttribute('aria-labelledby', nazwa.id);
         inp.setAttribute('aria-describedby', descId);
-        var txt = el('span', 'vpt-ghp-kind-text'), opis = el('span', 'vpt-ghp-kind-desc', r[t].opis);
-        opis.id = descId;
-        txt.append(el('span', 'vpt-ghp-kind-name', z.Z.NAZWY_RODZAJOW[t]), opis);
+        txt.append(nazwa, opis);
         lab.append(inp, txt);
         grupa.appendChild(lab);
       });
@@ -793,7 +944,11 @@
     o.ostrzezenie = el('p', 'vpt-ghp-warn');
     o.ostrzezenie.id = o.dawka.id + '-uwaga';
     o.dawka.setAttribute('aria-describedby', o.podpowiedz.id + ' ' + o.ostrzezenie.id);
-    poleDawki.append(o.podpowiedz, o.ostrzezenie);
+    // Ostrzeżenie ogłasza stały, niewidoczny region status (widoczne p przełącza hidden); tekst z opóźnieniem po ostatniej
+    // zmianie pola (ogloszOstrzezenie).
+    o.ostrzezenieLive = el('span', 'vpt-ghp-sr');
+    o.ostrzezenieLive.setAttribute('role', 'status');
+    poleDawki.append(o.podpowiedz, o.ostrzezenie, o.ostrzezenieLive);
     body.appendChild(poleDawki);
     etykietaDawki(o);
     o.wiecej = el('button', 'vpt-ghp-more', TEKSTY.igfWiecej);
@@ -861,8 +1016,22 @@
     if (DECYZJE.ostrzezeniePolaDawki && sz) ostrz = z.E.opisPola(o.preparat.value, sz.wartosc, o.pm.masa).ostrzezenie || '';
     o.ostrzezenie.textContent = ostrz;
     o.ostrzezenie.hidden = !ostrz;
+    ogloszOstrzezenie(o, ostrz);
     podsumuj(o, sz);
     o.zapisz.disabled = o.zapisywanie || !(z.Z.liczba(o.dawka.value) > 0);
+  }
+
+  // Region ostrzeżenia dostaje tekst ZWLOKA_OSTRZEZENIA_MS po ostatniej zmianie pól (tekst zawiera wpisaną wartość, więc
+  // przy każdym znaku byłoby nowe zdanie: „0,95 mg…”, „0,955 mg…”); zniknięcie ostrzeżenia czyści region od razu.
+  function ogloszOstrzezenie(o, ostrz) {
+    if (o.zwlokaOstrzezenia) { w.clearTimeout(o.zwlokaOstrzezenia); o.zwlokaOstrzezenia = 0; }
+    var live = o.ostrzezenieLive;
+    if (!ostrz) { if (live.textContent) live.textContent = ''; return; }
+    if (live.textContent === ostrz) return;
+    o.zwlokaOstrzezenia = w.setTimeout(function () {
+      o.zwlokaOstrzezenia = 0;
+      if (!o.zamkniete && o.ostrzezenieLive === live && live.textContent !== ostrz) live.textContent = ostrz;
+    }, ZWLOKA_OSTRZEZENIA_MS);
   }
 
   function podpowiedz(o, sz) {
@@ -975,6 +1144,7 @@
     o.zamkniete = true;
     if (okno === o) okno = null;
     o.abort.abort();
+    if (o.zwlokaOstrzezenia) { w.clearTimeout(o.zwlokaOstrzezenia); o.zwlokaOstrzezenia = 0; }
     var releaseBack = o.releaseBack, release = o.release;
     o.releaseBack = null; o.release = null;
     if (releaseBack) { try { releaseBack(); } catch (e) { /* host już zwolnił powrót */ } }
@@ -992,14 +1162,15 @@
       if (c.ctx.patientId !== pid || !c.slot || !c.slot.isConnected) return;
       var cel = c.slot.querySelector('[data-treatment-action="gh-add-visit"],[data-treatment-action="gh-start"]');
       if (cel && !cel.disabled) cel.focus({ preventScroll: true });
-      else if (c.status && c.status.isConnected) c.status.focus({ preventScroll: true });
+      else fokusZapasowy(c);
     });
   }
 
   function zamknijWymuszone(o, info) {
     if (!o || o.zamkniete) return;
     zamknijOkno(o, { fokus: false, status: true });
-    if (info) { uwagi.set(o.K.pid, TEKSTY.zamknietoZmiana); zaplanujRysowanie(); }
+    // Zmiana wizyty przebudowuje Kartę — komunikat czeka na koniec tej przebudowy.
+    if (info) { uwagi.set(o.K.pid, komunikatNowy(TEKSTY.zamknietoZmiana, null, false)); przebudowano(o.K.pid); zaplanujRysowanie(); }
   }
 
   function odmowa(o, tekst) {
@@ -1023,6 +1194,7 @@
     try { b = o.ctx.captureVisitBinding(K.pid); } catch (e) { b = null; }
     if (!b || b.blocked || !b.visitContext || b.visitContext.visitId !== K.visitId) return 'wizyta';
     var eff = o.ctx.points();
+    if (eff && eff.niespojna === 'bez-wspolnego') return 'innaLista';
     if (!eff || eff.zrodlo !== 'wizyta' || eff.niespojna) return 'wizyta';
     return null;
   }
@@ -1032,7 +1204,7 @@
     var z = zal();
     var tozsamosc = tozsamoscOkna(o);
     if (tozsamosc === 'obcy') { zamknijWymuszone(o, false); return; }
-    if (tozsamosc) { odmowa(o, TEKSTY.zablokowana); return; }
+    if (tozsamosc) { odmowa(o, tozsamosc === 'innaLista' ? TEKSTY.innaLista : TEKSTY.zablokowana); return; }
     if (!gotoweModuly()) { odmowa(o, z.A && z.A.KOMUNIKATY ? z.A.KOMUNIKATY.odswiez : TEKSTY.brakModulow); return; }
     var L = z.A.wczytaj(), n = z.A.uszkodzone(L).length;
     if (n) { odmowa(o, z.A.komunikatyUszkodzonych(n).tresc + z.Z.TEKSTY.naprawa); return; }
@@ -1095,7 +1267,9 @@
   function zarejestruj(K, punkt, mostekDo) {
     var k = kluczWizyty(K.pid, K.visitId), a = aktorzy.get(k);
     if (a) { a.punkty.push(punkt); a.mostekDo = Math.max(a.mostekDo, mostekDo); return; }
-    a = { K: K, punkty: [punkt], mostekDo: mostekDo, start: Date.now(), stop: false, timer: 0, zapis: false };
+    var teraz = Date.now();
+    a = { K: K, punkty: [punkt], mostekDo: mostekDo, start: teraz, stop: false, timer: 0, zapis: false,
+      komunikat: Object.assign(komunikatNowy(TEKSTY.zapisywanie, teraz, true), { odRazu: true }) };
     aktorzy.set(k, a);
     a.timer = w.setTimeout(function () { petla(a); }, KROK_AKTORA_MS);
   }
@@ -1125,14 +1299,16 @@
     if (aktorzy.get(k) === a) aktorzy.delete(k);
     if (ok !== null && !a.stop) {
       var kom = komunikatPoZapisie(a.punkty[a.punkty.length - 1], a.K.mode, ok);
-      wyniki.set(k, { K: a.K, stan: kom.stan, tekst: kom.tekst, ogloszono: false });
+      wyniki.set(k, Object.assign(komunikatNowy(kom.tekst, a.start, true), { K: a.K, stan: kom.stan }));
+      // Po zapisie wizyty gospodarz przebudowuje Kartę (kilka razy w ciągu ok. 0,5 s) — wynik czeka na koniec tej serii.
+      if (ok) przebudowano(a.K.pid);
     }
     try { d.dispatchEvent(new w.CustomEvent('vilda:gh-points-card-result', { detail: { patientId: a.K.pid, visitId: a.K.visitId } })); }
     catch (e) { /* bez zdarzenia blok odświeży się przy kolejnym rysowaniu */ }
   }
   function zatrzymajWszystko() {
     aktorzy.forEach(function (a) { a.stop = true; if (a.timer) { w.clearTimeout(a.timer); a.timer = 0; } });
-    aktorzy.clear(); wyniki.clear(); uwagi.clear(); pokazWszystkie.clear(); najnowsze.clear(); pamiecFokusu = null;
+    aktorzy.clear(); wyniki.clear(); uwagi.clear(); pokazWszystkie.clear(); najnowsze.clear(); przebudowy.clear(); pamiecFokusu = null;
     if (okno) zamknijWymuszone(okno, false);
   }
 
@@ -1142,13 +1318,19 @@
     var pid = event && event.detail ? event.detail.patientId : null;
     bloki.forEach(function (c) { if (c.ctx.patientId === pid) rysuj(c); });
   });
-  // Fokus przeniesiony przez użytkownika poza blok (i poza okno punktu) kończy pamięć fokusu bloku.
-  d.addEventListener('focusin', function (event) {
+  // Działanie użytkownika poza blokiem i oknem punktu kończy pamięć fokusu bloku (jak rememberFocusHint gospodarza):
+  // fokus, wskazanie, klawisz, kółko i przesunięcie palcem. Klik w tekst zostawia fokus na body bez focusin — stąd też
+  // pointerdown i keydown. Każde działanie użytkownika (gdziekolwiek) zapisuje też swój czas: po nim blok nie przewija
+  // strony i nie zabiera fokusu z <body> (mozePrzewinac, rysuj).
+  function dzialaniePoza(event) {
+    if (event.type !== 'focusin' && event.isTrusted !== false) ostatnieDzialanie = Date.now();
     if (!pamiecFokusu) return;
     var t = event.target, wBloku = false;
     bloki.forEach(function (c) { if (c.slot && c.slot.contains(t)) wBloku = true; });
     if (!wBloku && !(okno && okno.dialog.contains(t))) pamiecFokusu = null;
-  }, true);
+  }
+  ['focusin', 'pointerdown', 'keydown'].forEach(function (nazwa) { d.addEventListener(nazwa, dzialaniePoza, true); });
+  ['wheel', 'touchmove'].forEach(function (nazwa) { d.addEventListener(nazwa, dzialaniePoza, { capture: true, passive: true }); });
   w.addEventListener('vilda:user-state-cleared', zatrzymajWszystko);
   d.addEventListener('vilda:user-state-cleared', zatrzymajWszystko);
   function obserwujSejf() {
@@ -1161,7 +1343,7 @@
   d.addEventListener('vilda:patient-loaded', function (event) {
     var det = event && event.detail, pid = det && det.patientId ? String(det.patientId) : null;
     if (det && det.source === 'save' && (!pid || !okno || pid === okno.K.pid)) return;
-    [pokazWszystkie, uwagi].forEach(function (m) { Array.from(m.keys()).forEach(function (k) { if (k !== pid) m.delete(k); }); });
+    [pokazWszystkie, uwagi, przebudowy].forEach(function (m) { Array.from(m.keys()).forEach(function (k) { if (k !== pid) m.delete(k); }); });
     if (pamiecFokusu && pamiecFokusu.pid !== pid) pamiecFokusu = null;
     Array.from(wyniki.keys()).forEach(function (k) { if (wyniki.get(k).K.pid !== pid) wyniki.delete(k); });
     if (okno) zamknijWymuszone(okno, false);
@@ -1170,6 +1352,11 @@
     d.addEventListener(nazwa, function () { if (okno) zamknijWymuszone(okno, false); });
   });
   d.addEventListener('vilda:home-encounter-changed', function () {
+    // Odmowa albo limit odczytu najnowszej wizyty obowiązuje do zmiany wizyty: ponowne otwarcie (każda zmiana wysyła to
+    // zdarzenie) czyta ją od nowa. Nie przy samym rysowaniu — trwała odmowa dałaby pętlę odczyt → odmowa → rysuj.
+    var bylBlad = false;
+    najnowsze.forEach(function (x, k) { if (x.stan === 'blad') { najnowsze.delete(k); bylBlad = true; } });
+    if (bylBlad && bloki.size) zaplanujRysowanie();
     var o = okno;
     if (!o) return;
     var st = stanWizyty(o.K.pid);
@@ -1207,6 +1394,7 @@
       porzadek: porzadek,
       wierszListy: wierszListy,
       miara: miara,
+      punktyLeczenia: punktyLeczenia,
       stanDzialan: stanDzialan,
       rodzajeKroku1: rodzajeKroku1,
       domyslneFormularza: domyslneFormularza,

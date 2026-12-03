@@ -153,7 +153,7 @@ test('DocPro → Karta: punkt dodany monitorem w otwartej wizycie jest na liści
   await expect(back.locator(BLOCK)).toHaveAttribute('data-gh-points', 'odczyt');
   await expect(back.locator(`${BLOCK} .vpt-ghp-meta`)).toContainText('4 · najnowsze na górze');
   await expect(back.locator(`${GH} .vpt-heading .vpt-meta`)).toHaveText('Program lekowy SNP · 4 punkty leczenia');
-  await back.locator(BLOCK).getByRole('button', { name: 'Pokaż wszystkie 4 punktów leczenia' }).click();
+  await back.locator(BLOCK).getByRole('button', { name: 'Pokaż wszystkie 4 punkty leczenia' }).click();
   expect(await back.locator(`${BLOCK} tbody tr`).evaluateAll(rows => rows.map(row => row.dataset.ghPointId))).not.toContain(readOnlyId);
   expect((await snapshots(back, idA)).flatMap(row => row.gh)).not.toContain(readOnlyId);
 

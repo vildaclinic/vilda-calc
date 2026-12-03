@@ -46966,7 +46966,10 @@ w pełnych miesiącach).
   (`ghTherapy.points`). Lista robocza musi być zgodna (po `id` i treści każdego wpisu) z listą własnego dokumentu
   (`window.ghTherapyPoints`), a gdy wersja pokazana (z kartoteki tego pacjenta) ma punkty z `id` — mieć z nią co
   najmniej jeden wspólny punkt (`id`); przy niezgodności zostaje wersja pokazana, a blok jest w stanie 6. Skutek uboczny
-  (bezpieczny): gdy w otwartej wizycie usunięto w DocPro wszystkie punkty wersji pokazanej, blok też jest w stanie 6. Z listy efektywnej
+  (bezpieczny): gdy w otwartej wizycie usunięto w DocPro wszystkie punkty wersji pokazanej, blok też jest w stanie 6 —
+  z własnym powodem (`ghPoints` zwraca wtedy `niespojna: 'bez-wspolnego'`, przy niezgodności z dokumentem `true`), bo
+  ponowne otwarcie formularza tego nie zmienia; stan trwa do „Zakończ wizytę”, a lista i nagłówek pokazują do tego czasu
+  wersję zapisaną. Z listy efektywnej
   liczą się nagłówek sekcji („Program lekowy … · N punktów leczenia”), karta leczenia GH na liście leczeń, wybór R6/R1
   i opis w oknie wyboru. Kafle panelu AuthUI — z wersji pokazanej (decyzja 5).
 - Pomiar wizyty: `VildaDataImportExport.captureCurrentUserDataReadOnly()` (tylko gdy `getSaveReadiness().ready`, bez
@@ -46986,6 +46989,7 @@ w pełnych miesiącach).
 | 5 | brak otwartej wizyty, pacjent leczony | nieaktywny | „Punkt z tej wizyty dodasz w rozpoczętej lub edytowanej wizycie.” + „Nowa wizyta” · „Edytuj wizytę z DD.MM.RRRR” (edycja tylko, gdy pokazana wersja jest najnowsza); bez linku edycji: „Punkt z tej wizyty dodasz w rozpoczętej wizycie.” |
 | 5n | jak 5, pacjent bez punktów | „Włącz leczenie z tej wizyty” nieaktywny | „Włączenie leczenia dodasz w rozpoczętej lub edytowanej wizycie.” / „…w rozpoczętej wizycie.” |
 | 6 | wiązanie zablokowane, lista robocza niezgodna z dokumentem, błąd odczytu najnowszej wizyty | nieaktywny | „Nie można teraz potwierdzić otwartej wizyty. Otwórz formularz ponownie.” |
+| 6 | lista robocza bez wspólnego punktu z wersją pokazaną (np. w DocPro usunięto wszystkie jej punkty) | nieaktywny | „Lista punktów leczenia różni się od zapisanej w tej wizycie. Punkt dodasz w DocPro albo po „Zakończ wizytę”.” (tekst wykonawcy, do akceptacji właściciela) |
 | 7 | wizyta chwilowo zajęta (`state().busy`, np. „Zapisz zmiany” w nagłówku; sprawdzane przed wierszem 5) albo edycja i najnowsza wizyta jeszcze nieznana | nieaktywny (`aria-busy`) | — |
 | 8 | edycja starszej wizyty (Q2) | nieaktywny | „Punkt z tej wizyty dodasz w najnowszej albo nowej wizycie.” |
 | 9 | pomiar niegotowy / niekompletny | nieaktywny | „Trwa przygotowanie danych wizyty. Spróbuj za chwilę.” / „Uzupełnij wzrost i masę w pomiarze tej wizyty (Analiza).” |
@@ -46997,9 +47001,36 @@ w pełnych miesiącach).
 Stan liczy się przy każdym rysowaniu bloku i ponownie w chwili kliknięcia. Blok przelicza się też przy zmianie pól
 pomiaru (`#height`, `#weight`, `#advBoneAge`, wiek) i co 300 ms (do 12 s), gdy formularz wizyty jest chwilowo niegotowy
 albo wizyta zajęta (wiersz 7). Odczyt najnowszej wizyty po limicie 5 s daje wiersz 6, ale spóźniony wynik odczytu go
-poprawia. Opis dostępny nieaktywnego przycisku (`aria-describedby`) to sam powód, bez nazw linków wizyty. Fokus zostaje
-w bloku przy przebudowie Karty i gdy przycisk chwilowo staje się nieaktywny (status z tekstem albo nagłówek bloku,
-potem z powrotem przycisk); po zapisie punktu fokus jest na komunikacie.
+poprawia. Odmowa odczytu (i limit) obowiązuje do najbliższej zmiany wizyty: zdarzenie `vilda:home-encounter-changed`
+(np. „Zakończ wizytę” i ponowna edycja tej samej wizyty) usuwa zapamiętany błąd i blok czyta najnowszą wizytę od nowa —
+nie przy samym rysowaniu, więc trwała odmowa nie daje pętli odczytów. Opis dostępny nieaktywnego przycisku
+(`aria-describedby`) to sam powód, bez nazw linków wizyty.
+
+**Fokus, ogłoszenia i przewijanie.** Każdy komunikat bloku („Zapisywanie wizyty…”, wynik zapisu wizyty, „Formularz
+punktu zamknięto…”) dociera do czytnika raz: ALBO fokusem na statusie z tekstem (gdy fokus i tak wraca do bloku:
+przycisk nieaktywny, fokus był na statusie lub nagłówku, fokus „nigdzie”), ALBO — gdy fokus jest poza blokiem — wpisem
+do regionu w następnej klatce; nigdy oba i nigdy drugi raz. Region ma rolę `status`; błąd zapisu wizyty — `alert`
+tylko przy dostarczeniu wpisem (fokus na alercie i wstawienie alertu z treścią czytnik czyta osobno; dostarczony błąd
+przy kolejnych przebudowach jest zwykłym `status` z klasą błędu). Nowy komunikat czeka, aż blok pacjenta przez 700 ms
+nie był przebudowywany (nowy blok, zniszczenie bloku, przebudowa z fokusem w bloku; zapis wizyty i wymuszone zamknięcie
+okna liczą się jak przebudowa, bo po nich gospodarz przebudowuje Kartę kilka razy w ciągu ok. 0,5 s), i nie jest
+w stanie przejściowym (wiersz 7 — oczekiwanie, wiersz 9 — pomiar niegotowy); najdłużej 6 s od powstania. Do tego czasu
+tekst stoi w statusie, a fokus jest na nagłówku — inaczej fokus albo ogłoszenie przerwałaby kolejna przebudowa
+i czytnik urwałby zdanie po 1–2 słowach. Krótki komunikat postępu „Zapisywanie wizyty…” nie czeka (odpowiedź na
+kliknięcie „Zapisz punkt”); gdy przebudowa go przerwie, kolejne przebudowy dają fokus na nagłówek. Komunikat uznaje się za dostarczony dopiero po faktycznym fokusie albo wpisie
+do widocznego regionu; status w ukrytej zakładce Karty ogłasza się, gdy się pokaże (`ResizeObserver`: pierwszy
+niezerowy rozmiar → wpis w następnej klatce). Przebudowa bloku i Karty po dostarczeniu przenosi fokus na nagłówek bloku
+(„Punkty leczenia”; u pacjenta bez punktów — opis „Pierwszy punkt kursu…”), nie na status z tym samym tekstem.
+Przerysowanie bez zmian treści przy fokusie w bloku (albo z samym nowym komunikatem) nie przebudowuje bloku (fokus
+i kursor czytnika zostają; komunikat dociera przez istniejący status). Fokus zostaje w bloku przy przebudowie Karty
+i gdy przycisk chwilowo staje się nieaktywny, a gdy przycisk znów jest aktywny — wraca na niego. Pamięć fokusu (20 s)
+znika po powrocie fokusu na przycisk, gdy gospodarz sam przywrócił fokus w nowym bloku, i przy działaniu poza blokiem
+i oknem (`focusin`, `pointerdown`, `keydown`, `wheel`, `touchmove` — także klik w tekst, który zostawia fokus na
+`<body>`). Wynik zapisu wizyty przy pierwszym pokazaniu i fokus wracający z pamięci do nowego bloku po przebudowie Karty
+w trakcie zapisu przewijają blok do widoku (`scrollIntoView({ block: 'nearest' })`; marginesy przewijania omijają
+pasek, dolne menu powłoki i dymek „Zapisano · godzina”) — tylko gdy użytkownik od kliknięcia „Zapisz punkt” niczego nie
+zrobił (klawisz, wskazanie, kółko, przesunięcie palcem): jego własne przewinięcie wygrywa i wtedy komunikat nie zabiera
+też fokusu z `<body>` (dociera wpisem do regionu). Zwykłe przerysowanie nie przewija.
 Ostrzeżenie Q8 nad tabelą, gdy punkt z miesiąca pomiaru ma inny wzrost lub masę niż pomiar wizyty: „Pomiar wizyty różni
 się od punktu leczenia z tej wizyty. Popraw punkt w DocPro.”
 
@@ -47007,13 +47038,21 @@ się od punktu leczenia z tej wizyty. Popraw punkt w DocPro.”
 końcu. Zawsze 3 pierwsze i „pokaż wszystkie” (stan per pacjent). Kolumny: wiek „L l. M mies.”, rodzaj (forma krótka),
 dawka i dawka na kg (`opisDawkiPunktu`), pomiar „wzrost cm · masa kg” — wartość zapisana, co najmniej jedno miejsce po
 przecinku, bez zaokrąglania (129 → „129,0”, 26,45 → „26,45”). Plakietka „ta wizyta” przy punkcie z miesiąca wieku
-pomiaru otwartej wizyty.
+pomiaru otwartej wizyty. Nazwa dostępna przycisku „pokaż wszystkie” odmienia liczebnik jak nagłówek sekcji („Pokaż
+wszystkie 4 punkty leczenia”, „… 5 punktów leczenia”). Układ zależy od szerokości bloku, nie okna (blok jest kontenerem
+zapytań): blok szerszy niż 800 px — kolumny R1/R4, każda komórka w jednej linii, także z plakietką (jedna linia
+z plakietką od ok. 783 px; 800 px to zapas na metryki fontów); blok do 800 px (telefon, tablet, okno 1280 px z panelem
+obok Karty) — lista dwuliniowa jak R7 (wiek · rodzaj · dawka, pod spodem
+pomiar; bez kolumny mg/kg/d). Liczba i jednostka w komórce są złączone twardą spacją („149,0 cm”, „0,9 mg/d”); wiersz
+łamie się tylko przy „ · ”. Skróty etykiet R7 i arkusz R8 — nadal od 600 px okna.
 
 **Okno.** Krok 1 (gdy lista nie jest pusta): rodzaje Kontynuacja, Zakończenie, Włączenie; dostępność = `sprawdzRodzaj(lista,
 rodzaj, { wiekM: wiek pomiaru })`; domyślnie Kontynuacja (decyzja 3), inaczej rodzaj proponowany przez
 `dostepneRodzaje`, gdy przechodzi, inaczej Włączenie, Zakończenie. Powody nieaktywnych wg stanu ostatniego kursu
 (`ghKursy`): „Niedostępne — kurs trwa od {wiek Włączenia}” (kurs otwarty z Włączeniem), „Niedostępne — kurs zakończono
-w {wiek Zakończenia}” (kurs zamknięty), inaczej „Niedostępne. ” + tekst reguły API. Krok 2 — wartości domyślne:
+w {wiek Zakończenia}” (kurs zamknięty), inaczej „Niedostępne. ” + tekst reguły API. Nazwa dostępna rodzaju to sama
+nazwa (`aria-labelledby`), opis i powód niedostępności — tylko opis (`aria-describedby`); klik w opis zaznacza rodzaj.
+Krok 2 — wartości domyślne:
 Kontynuacja i Zakończenie — program i preparat ostatniego punktu bieżącego kursu (zapas: pierwszy program, jego preparat
 domyślny), dawka = `podawanaZPunktu(ostatni, preparat)` (pole puste z powodem „Wpisz dawkę podawaną. Ostatni punkt ma
 inny albo nieznany schemat dawki, więc jej nie przenosimy.”); Włączenie — dawka pusta (decyzja 3), przy wznowieniu
@@ -47021,14 +47060,19 @@ program i preparat ostatniego punktu poprzedniego kursu, u pacjenta bez punktów
 preparat domyślny (SNP, Omnitrope 10 mg), podpowiedź „Wpisz dawkę podawaną. Zakres programu {kod}: {zakresProgramu}.”
 (Ngenla — bez zakresu). Podpowiedź przy dawce: „Ostatnio podawana: {dawka} od {wiek} · dla {masa} kg to {mg/kg}.” —
 mg/kg z `opisDawkiPunktu(polaZPodawanej(…, 'wsteczny').pola)`, czyli ten sam tekst, który pokaże lista. Ostrzeżenie Q6
-pod polem: `VildaGhDawka.opisPola(…).ostrzezenie` (krok wstrzykiwacza, maksimum Increlexu na podanie — jak DocPro).
+pod polem: `VildaGhDawka.opisPola(…).ostrzezenie` (krok wstrzykiwacza, maksimum Increlexu na podanie — jak DocPro);
+ogłasza je stały, niewidoczny region `status` przy polu: tekst trafia do niego 700 ms po ostatniej zmianie pól (tekst
+zawiera wpisaną wartość, więc „0,955” wpisane znak po znaku daje jedno ogłoszenie, nie „0,95 …” i „0,955 …”), a znika
+od razu, gdy ostrzeżenia już nie ma.
 Zmiana preparatu na inny schemat czyści pole (`komunikatZmianySchematu`). Zakończenie: ten sam formularz, dawka = ostatnia
 podawana (API wymaga dawki > 0), pod podsumowaniem „Zamyka kurs. Dalej tylko nowe Włączenie (wznowienie).”. Linia pomiaru
 z wiekiem kostnym tej wizyty, gdy jest (Q7). „Zapisz punkt” / „Zapisz Włączenie” nieaktywne, dopóki dawka nie jest > 0.
 
 **Ścieżka zapisu.** Synchronicznie po kliknięciu: tożsamość (konto, sesja sejfu, pacjent karty i dokumentu, ta sama
-wizyta i tryb, wiązanie wizyty, lista robocza zgodna z dokumentem; inny pacjent — okno zamyka się bez zapisu, inna
-niezgodność — odmowa „Nie można teraz potwierdzić otwartej wizyty. Otwórz formularz ponownie.”) → uszkodzone wpisy →
+wizyta i tryb, wiązanie wizyty, lista robocza zgodna z dokumentem; inny pacjent — okno zamyka się bez zapisu, lista
+robocza bez wspólnego punktu z wersją pokazaną — odmowa „Lista punktów leczenia różni się od zapisanej w tej wizycie.
+Punkt dodasz w DocPro albo po „Zakończ wizytę”.”, inna niezgodność — odmowa „Nie można teraz potwierdzić otwartej
+wizyty. Otwórz formularz ponownie.”) → uszkodzone wpisy →
 pomiar pokazany = bieżący („Pomiar wizyty się zmienił. Sprawdź dane w oknie i zapisz ponownie.”) → zajęty miesiąc („W tym
 miesiącu wieku jest już punkt leczenia GH.”) → `VildaGhPunktZWiersza.przygotujPunkt` (`sprawdzRodzaj` z wiekiem pomiaru →
 `polaZPodawanej(…, 'wsteczny')` → `punkt(noweId(), pola)`; odmowa — tekst API) → `VildaGhPunkty.zapisz(lista + punkt)`
@@ -47075,17 +47119,24 @@ blokuje zajętego miesiąca. (4) Karta w oknie (AuthUI) nie dodaje punktów (Q1)
 na telefonie tego przycisku nie widać w pasku Gabinetu (krytyk D8) — do decyzji. (6) Edycja i usuwanie punktu, punkt
 wsteczny — rata 3 (do tego czasu w DocPro).
 
-**Testy.** `tests/unit/gh-punkty-karta-model.test.mjs` (stany 1–13 z dosłownymi tekstami, lista, rodzaje kroku 1,
+**Testy.** `tests/unit/gh-punkty-karta-model.test.mjs` (stany 1–13 z dosłownymi tekstami — w tym wiersz 6 bez wspólnego
+punktu, odmiana „N punktów leczenia”, lista, rodzaje kroku 1,
 wartości domyślne, pomiar i wiek kostny, komunikaty, brak skutków ładowania i nazw monitora),
 `tests/unit/gh-punkty-karta-ladowanie.test.mjs` (ładowanie na żądanie: jedna obietnica, błąd, 15 s, inna wersja,
 wyzwalacz widoczności — funkcje wycięte z produkcyjnego pliku), `tests/unit/gh-punkt-z-wiersza.test.mjs` (wersja 2),
 paczka wizyt i SW (60 członków). E2e: `tests/e2e/home-gabinet-gh-punkty.spec.mjs` (Gabinet na `index.html`: szczęśliwa
-ścieżka z kaflami i Q3, lista robocza niezgodna z dokumentem — dwa warianty, lista i „Tylko odczyt” z linkami wizyty,
-pomiar niekompletny, edycja najnowszej i starszej wizyty, Zakończenie, odmowa reguły kursów, zajęty miesiąc i Q8, pomiar
-zmieniony po zapisie punktu, Ngenla, Increlex, R6, wznowienie, szybkie przejście do Analizy, fokus po zapisie);
+ścieżka z kaflami i Q3, lista robocza niezgodna z dokumentem — dwa warianty (w tym powód „Lista punktów leczenia różni
+się…”), lista i „Tylko odczyt” z linkami wizyty, pomiar niekompletny, edycja najnowszej i starszej wizyty, Zakończenie,
+odmowa reguły kursów, zajęty miesiąc i Q8 z układem tabeli przy 1440, 1280, 1024 i 820 px, pomiar zmieniony po zapisie
+punktu, Ngenla, Increlex z regionem ostrzeżenia (jedno ogłoszenie po wpisaniu znak po znaku), R6, wznowienie, szybkie
+przejście do Analizy, fokus po zapisie i dziennik dostarczeń — każdy komunikat do czytnika raz w 8 s i bez zmiany fokusu
+przez 3 s po dostarczeniu, błąd zapisu wizyty raz (także przy przebudowach z fokusem poza blokiem), wynik zapisu przy
+ukrytej zakładce Karty raz po powrocie, przewinięcie kółkiem zaraz po zapisie nie jest cofane, odmowa odczytu
+najnowszej wizyty do zmiany wizyty, koniec pamięci fokusu po kliknięciu poza blokiem, nazwa i opis rodzaju w kroku 1,
+tabela z plakietką w jednej linii przy bloku 800–840 px);
 `home-gabinet-gh-punkty-docpro.spec.mjs` (powłoka: Karta ↔ DocPro w obu kierunkach, zmiana pacjenta w DocPro przy
 otwartym oknie, lista robocza niezgodna z dokumentem); `home-gabinet-gh-punkty-mobile.spec.mjs` (telefon R7/R8,
-Wstecz, `@gabinet-webkit`); `home-gabinet-gh-punkty-okno.spec.mjs` (Karta w oknie, Q1 i jego wariant alternatywny);
+Wstecz, `@gabinet-webkit`; komunikat po zapisie w widoku ramki, nad dolnym menu i dymkiem zapisu 2 s i 5 s po zapisie); `home-gabinet-gh-punkty-okno.spec.mjs` (Karta w oknie, Q1 i jego wariant alternatywny);
 `home-gabinet-gh-punkty-offline.spec.mjs` (PWA z prawdziwym SW, ładowanie na żądanie i błąd ładowania); zmienione
 `home-leczenie-wybor-rodzaju*.spec.mjs` (nowe teksty) i `gh-punkty-api-start.spec.mjs` (moduł bez nazw monitora).
 

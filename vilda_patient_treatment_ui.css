@@ -759,12 +759,13 @@ html.vilda-home-workspace .vhome-treatment .vpt-docpro { gap: var(--space-8px); 
 .vhome-treatment .vpt-gh-points > .vpt-button { margin-top: var(--space-8px); }
 
 /* P-GH-DO-KARTY etap 4a, rata 2 (P-GH-PUNKTY-KARTA) — blok „Punkty leczenia” w sekcji GH i okno „Dodaj punkt leczenia”
- * (makieta R1–R8; vilda_gh_punkty_karta.js). Tokeny z :root style.css; jedyny próg telefonu 600px (arkusz dolny).
+ * (makieta R1–R8; vilda_gh_punkty_karta.js). Tokeny z :root style.css; próg telefonu 600px (arkusz dolny, skróty R7/R8);
+ * układ tabeli zależy od szerokości bloku (kontener, 800px — lista dwuliniowa R7 także w wąskiej Karcie na tablecie).
  * Globalne reguły tabel (style.css: th, td, thead th, pasy wierszy) i szkło przycisków (ios26-v2.css) są tu nadpisane. */
 /* ---- Blok listy ---- */
 /* Tekst pomocniczy bloku i okna = token makiety --text-muted (kontrast ≥ 4,5:1 także na tłach wiersza „ta wizyta”
  * i zaznaczonej karty rodzaju); --vpt-muted reszty modułu bez zmian. */
-.vhome-treatment .vpt-ghp { --vpt-muted: var(--text-muted); display: flex; flex-direction: column; gap: var(--space-8px); min-width: 0; margin-top: var(--space-16px); }
+.vhome-treatment .vpt-ghp { --vpt-muted: var(--text-muted); display: flex; flex-direction: column; gap: var(--space-8px); min-width: 0; margin-top: var(--space-16px); container-type: inline-size; }
 .vhome-treatment .vpt-ghp-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8px) var(--space-12px); min-width: 0; }
 .vhome-treatment .vpt-ghp-title { margin: 0; color: var(--vpt-ink); font-size: 16px; font-weight: 600; line-height: 1.4; }
 .vhome-treatment .vpt-ghp-meta { margin: 0; }
@@ -869,6 +870,11 @@ html.vilda-home-workspace .vhome-treatment .vpt-ghp-note > .vpt-ghp-link[data-tr
 .vhome-treatment .vpt-ghp-start > p { flex: 1 1 280px; min-width: 0; margin: 0; color: var(--text-2); font-size: 15px; line-height: 1.45; }
 .vhome-treatment .vpt-ghp-warn { margin: 0; color: var(--warning); font-size: 15px; line-height: 1.45; }
 .vhome-treatment .vpt-ghp-status:focus-visible { outline: var(--border-emphasis) solid var(--vpt-accent); outline-offset: 2px; }
+/* Fokus po zapisie i po przebudowie Karty przewija blok do widoku (block: nearest) — z dala od paska i dolnego menu powłoki
+ * oraz od dymku „Zapisano · godzina” po zapisie wizyty (vilda_save_feedback.css: min. 48px, 10px nad dolnym menu). */
+.vhome-treatment .vpt-ghp :is(.vpt-ghp-status, [data-gh-points-focus], [data-treatment-action]) {
+  scroll-margin-block: calc(var(--chrome-strip-height, 64px) + 12px) calc(var(--vilda-shell-dock-h, 0px) + 72px);
+}
 
 /* ---- Okno ---- */
 dialog.vpt-ghp-dialog {
@@ -1087,7 +1093,22 @@ html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-dfoot .vpt-primary { border-c
 html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-dfoot .vpt-button:disabled { cursor: default; opacity: var(--opacity-disabled); }
 .vpt-ghp-dialog :is(button, input, select):focus-visible { outline: var(--border-emphasis) solid var(--primary); outline-offset: 2px; }
 
-/* ---- Telefon: lista dwuliniowa, arkusz dolny ---- */
+/* ---- Wąski blok (≤ 800px: telefon, tablet, laptop z panelem obok Karty): lista dwuliniowa R7 ---- */
+/* Kolumny R1 (150 + 170 + 120 + 150 px i pomiar) mieszczą się w jednej linii od ok. 760 px bloku bez plakietki i od ok.
+ * 783 px z plakietką „ta wizyta” (wiek 182 px); 800 px to zapas na metryki fontów systemu. Węższy blok łamałby liczby
+ * i wychodził poza Kartę. */
+@container (max-width: 800px) {
+  .vhome-treatment :is(.vpt-ghp-table, .vpt-ghp-table tbody) { display: block; }
+  .vhome-treatment .vpt-ghp-table thead { display: none; }
+  .vhome-treatment .vpt-ghp-table tr { display: flex; flex-wrap: wrap; align-items: baseline; padding: var(--space-8px) 0; border-top: var(--border-hairline) solid var(--vpt-soft-line); }
+  .vhome-treatment .vpt-ghp-table td { display: inline; width: auto; padding: 0; border: 0; }
+  .vhome-treatment .vpt-ghp-table td:is(.vpt-ghp-c-rodzaj, .vpt-ghp-c-dawka)::before { content: "\00a0· "; color: var(--vpt-ink); font-weight: 400; }
+  .vhome-treatment .vpt-ghp-table td.vpt-ghp-c-nakg { display: none; }
+  .vhome-treatment .vpt-ghp-table td.vpt-ghp-c-pomiar { flex: 1 1 100%; font-size: 13px; }
+  .vhome-treatment .vpt-ghp-table tr.is-this-visit { margin-inline: calc(-1 * var(--space-8px)); padding-inline: var(--space-8px); }
+}
+
+/* ---- Telefon: skróty R7, arkusz dolny R8 ---- */
 @media (max-width: 600px) {
   .vpt-ghp-long { display: none; }
   .vpt-ghp-short { display: inline; }
@@ -1099,14 +1120,6 @@ html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-dfoot .vpt-button:disabled { 
   .vhome-treatment .vpt-ghp-note { row-gap: 0; }
   .vhome-treatment .vpt-ghp-note > span { flex-basis: calc(100% - 30px); }
   html.vilda-home-workspace .vhome-treatment .vpt-ghp-note > .vpt-ghp-link { display: inline-flex; align-items: center; min-height: 44px !important; }
-  .vhome-treatment :is(.vpt-ghp-table, .vpt-ghp-table tbody) { display: block; }
-  .vhome-treatment .vpt-ghp-table thead { display: none; }
-  .vhome-treatment .vpt-ghp-table tr { display: flex; flex-wrap: wrap; align-items: baseline; padding: var(--space-8px) 0; border-top: var(--border-hairline) solid var(--vpt-soft-line); }
-  .vhome-treatment .vpt-ghp-table td { display: inline; width: auto; padding: 0; border: 0; }
-  .vhome-treatment .vpt-ghp-table td:is(.vpt-ghp-c-rodzaj, .vpt-ghp-c-dawka)::before { content: "\00a0· "; color: var(--vpt-ink); font-weight: 400; }
-  .vhome-treatment .vpt-ghp-table td.vpt-ghp-c-nakg { display: none; }
-  .vhome-treatment .vpt-ghp-table td.vpt-ghp-c-pomiar { flex: 1 1 100%; font-size: 13px; }
-  .vhome-treatment .vpt-ghp-table tr.is-this-visit { margin-inline: calc(-1 * var(--space-8px)); padding-inline: var(--space-8px); }
   .vhome-treatment .vpt-ghp-start > .vpt-button { flex: 1 1 100%; }
 
   dialog.vpt-ghp-dialog,

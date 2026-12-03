@@ -231,7 +231,9 @@
       if (owner && (owner.nieaktualny?.() === true || typeof owner.wlasciciel === 'function' && owner.wlasciciel() !== id)) return result;
       var working = api.wczytaj();
       if (!sameGhList(working, Array.isArray(w.ghTherapyPoints) ? w.ghTherapyPoints : [])) return Object.assign(result, { niespojna: true });
-      if (!sharesGhPoint(working, shown)) return Object.assign(result, { niespojna: true });
+      // No shared point with the shown version (e.g. every shown point was deleted in DocPro): a reason code of its own,
+      // so the block can say that reopening the form does not help. Still truthy for every other reader.
+      if (!sharesGhPoint(working, shown)) return Object.assign(result, { niespojna: 'bez-wspolnego' });
       return { lista: Object.freeze(working.slice()), zrodlo: 'wizyta', niespojna: false, mode: visit.mode };
     } catch (_) { return result; }
   }

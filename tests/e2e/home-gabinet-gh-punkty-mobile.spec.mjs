@@ -101,7 +101,7 @@ test('telefon: lista R7 i arkusz R8 — od dołu, nad ukrytym dolnym menu, bez p
   // R7: nagłówek bez opisu „najnowsze na górze”, link „wszystkie 4” z pełną nazwą i celem 44 px.
   await expect(block.locator('.vpt-ghp-title')).toHaveText('Punkty leczenia');
   await expect(block.locator('.vpt-ghp-meta > .vpt-ghp-long')).toBeHidden();
-  const all = block.getByRole('button', { name: 'Pokaż wszystkie 4 punktów leczenia' });
+  const all = block.getByRole('button', { name: 'Pokaż wszystkie 4 punkty leczenia' });
   await expect(all).toHaveText('wszystkie 4', { useInnerText: true });
   // Główny przycisk: skrót „Z tej wizyty”, pełna nazwa dla czytnika; siatka na dwie kolumny, jedyny przycisk na całą szerokość.
   const add = block.getByRole('button', { name: 'Dodaj punkt z tej wizyty' });
@@ -243,6 +243,37 @@ test('telefon: lista R7 i arkusz R8 — od dołu, nad ukrytym dolnym menu, bez p
   await expect.poll(async () => (await visits(frame, id)).find(row => row.visitId === visitId)?.points.length ?? 0, { timeout: 20_000 }).toBe(5);
   await expect(frame.locator(`${BLOCK} .vpt-ghp-status`)).toHaveText('Zapisano punkt „Kontynuacja leczenia” (13 l. 5 mies., 1,2 mg/d). Wskaźniki przeliczą się po zakończeniu wizyty.');
   await expect(frame.locator(`${BLOCK} tbody tr`).first()).toContainText('13 l. 5 mies.');
+  expect(await noSideScroll(frame)).toBeLessThanOrEqual(1);
+});
+
+test('telefon: po zapisie punktu komunikat R4 w widoku ramki, nad dolnym menu i dymkiem zapisu — 2 s i 5 s po „Zapisz punkt” (przebudowa Karty przewija stronę)', async ({ page }) => {
+  const { frame, id } = await setup(page);
+  const add = frame.locator(BLOCK).getByRole('button', { name: 'Dodaj punkt z tej wizyty' });
+  // The block is below the first screen of „Leczenie”: the tap scrolls the card to it.
+  await add.tap();
+  const dialog = frame.locator(DIALOG);
+  await dialog.getByRole('button', { name: 'Dalej', exact: true }).tap();
+  await dialog.getByRole('button', { name: 'Zapisz punkt', exact: true }).tap();
+  const saved = Date.now();
+  await expect(dialog).toHaveCount(0);
+  const offset = await frameTop(frame);
+  for (const after of [2000, 5000]) {
+    await page.waitForTimeout(Math.max(0, saved + after - Date.now()));
+    const box = await frame.locator(`${BLOCK} .vpt-ghp-status`).evaluate(node => {
+      const rect = node.getBoundingClientRect();
+      return { top: rect.top, bottom: rect.bottom, center: (rect.left + rect.right) / 2, height: innerHeight, text: node.textContent.trim() };
+    });
+    expect(box.text, `${after} ms: status z tekstem`).not.toBe('');
+    expect(box.top, `${after} ms: góra statusu w oknie`).toBeGreaterThanOrEqual(0);
+    expect(box.bottom, `${after} ms: dół statusu (${box.bottom}) w oknie (${box.height})`).toBeLessThanOrEqual(box.height);
+    // Under the finger in the middle of the status is the frame, not the shell's bottom menu; its last line is not under
+    // the shell's „Zapisano · godzina” capsule either (shown 10 px above the bottom menu for a few seconds after the save).
+    expect(await onTop(page, box.center, offset + (box.top + box.bottom) / 2), `${after} ms: status nad dolnym menu`).toBe('iframe');
+    expect(await onTop(page, box.center, offset + box.bottom - 4), `${after} ms: dół statusu nad dymkiem zapisu`).toBe('iframe');
+  }
+  await expect(frame.locator(`${BLOCK} .vpt-ghp-status`)).toHaveText('Zapisano punkt „Kontynuacja leczenia” (13 l. 5 mies., 1,1 mg/d). Wskaźniki przeliczą się po zakończeniu wizyty.');
+  const visitId = await frame.evaluate(patientId => window.VildaHomeEncounter.state(patientId).visitId, id);
+  expect((await visits(frame, id)).find(row => row.visitId === visitId)?.points).toHaveLength(5);
   expect(await noSideScroll(frame)).toBeLessThanOrEqual(1);
 });
 

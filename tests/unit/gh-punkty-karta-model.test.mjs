@@ -51,8 +51,10 @@ describe('moduł: API, skutki ładowania', () => {
     for (const nazwa of ['refreshGHTherapyMonitor', 'ghAddTherapyPoint', 'ghAddRetroPoint']) expect(x[nazwa]).toBeUndefined();
     expect(wlasne.filter(([gdzie]) => gdzie === 'window').map(([, n]) => n).sort())
       .toEqual(['change', 'input', 'pagehide', 'storage', 'vilda:user-state-cleared'].sort());
+    // focusin, pointerdown, keydown, wheel i touchmove (faza przechwytywania): działanie poza blokiem kończy pamięć fokusu
+    // bloku; działanie użytkownika gdziekolwiek wyłącza przewijanie do komunikatu zapisu.
     expect(wlasne.filter(([gdzie]) => gdzie === 'document').map(([, n]) => n).sort()).toEqual(['change', 'focusin', 'input',
-      'vilda:dob-restored', 'vilda:gh-points-card-result', 'vilda:home-encounter-changed', 'vilda:intake-restore-readiness',
+      'keydown', 'pointerdown', 'touchmove', 'wheel', 'vilda:dob-restored', 'vilda:gh-points-card-result', 'vilda:home-encounter-changed', 'vilda:intake-restore-readiness',
       'vilda:patient-loaded', 'vilda:persist-restored', 'vilda:state-restored', 'vilda:user-state-cleared'].sort());
   });
 
@@ -148,6 +150,14 @@ describe('stan bloku (tabela P-GH-PUNKTY-KARTA, pierwszy spełniony wiersz)', ()
     expect(M.stanDzialan(we({ niespojna: true, zrodlo: 'pokazana' }))).toMatchObject({ wiersz: 6, aktywny: false, powod: tekst });
     expect(M.stanDzialan(we({ tryb: 'edit', najnowsza: 'blad' }))).toMatchObject({ wiersz: 6, powod: tekst });
   });
+  it('6: lista robocza bez wspólnego punktu z wersją pokazaną — własny powód (ponowne otwarcie formularza nie pomaga)', () => {
+    const innaLista = 'Lista punktów leczenia różni się od zapisanej w tej wizycie. Punkt dodasz w DocPro albo po „Zakończ wizytę”.';
+    expect(T.innaLista).toBe(innaLista);
+    expect(M.stanDzialan(we({ niespojna: 'bez-wspolnego', zrodlo: 'pokazana' }))).toMatchObject({ wiersz: 6, aktywny: false, powod: innaLista });
+    // Wiązanie z własnym powodem (zbierz) ma pierwszeństwo; inna niezgodność — dalej „Otwórz formularz ponownie.”.
+    expect(M.stanDzialan(we({ niespojna: 'bez-wspolnego', zrodlo: 'pokazana', wiazanie: { blocked: true, message: innaLista } })).powod).toBe(innaLista);
+    expect(M.stanDzialan(we({ niespojna: true, zrodlo: 'pokazana' })).powod).toBe(T.zablokowana);
+  });
   it('7–8: edycja — najnowsza nieznana (oczekiwanie); edycja starszej (Q2); edycja najnowszej — aktywny', () => {
     expect(M.stanDzialan(we({ tryb: 'edit', snapshotId: 'v2', najnowsza: undefined }))).toMatchObject({ wiersz: 7, aktywny: false, oczekiwanie: true, powod: null });
     expect(M.stanDzialan(we({ tryb: 'edit', snapshotId: 'v1', najnowsza: 'v2' })))
@@ -184,6 +194,16 @@ describe('stan bloku (tabela P-GH-PUNKTY-KARTA, pierwszy spełniony wiersz)', ()
   });
   it('lista robocza niezgodna z dokumentem ma pierwszeństwo przed pomiarem i rodzajem', () => {
     expect(M.stanDzialan(we({ niespojna: true, zrodlo: 'pokazana', pomiar: { gotowy: false } })).wiersz).toBe(6);
+  });
+});
+
+describe('lista: „pokaż wszystkie N punktów leczenia” (nazwa dostępna)', () => {
+  it('odmiana liczebnika jak nagłówek sekcji: 1 punkt, 2–4 i 22–24 punkty, 5–21 i 12–14 punktów', () => {
+    const odmiana = [1, 2, 3, 4, 5, 7, 11, 12, 13, 14, 21, 22, 24, 25, 101, 102, 112, 0].map(M.punktyLeczenia);
+    expect(odmiana).toEqual(['1 punkt leczenia', '2 punkty leczenia', '3 punkty leczenia', '4 punkty leczenia', '5 punktów leczenia',
+      '7 punktów leczenia', '11 punktów leczenia', '12 punktów leczenia', '13 punktów leczenia', '14 punktów leczenia',
+      '21 punktów leczenia', '22 punkty leczenia', '24 punkty leczenia', '25 punktów leczenia', '101 punktów leczenia',
+      '102 punkty leczenia', '112 punktów leczenia', '0 punktów leczenia']);
   });
 });
 
