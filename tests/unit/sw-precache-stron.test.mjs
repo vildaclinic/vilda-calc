@@ -435,10 +435,13 @@ describe('P-SW-PRECACHE: instalacja bez historii, kopia z poprzedniej pamięci, 
     for (const plik of ['/vilda_patients_list.js', '/vilda_patients_list.css']) {
       expect(pobrane.filter(adres => adres.split('?')[0] === plik), plik).toHaveLength(1);
     }
-    // Each new SGA module remains independently cached, including first use offline.
-    for (const plik of ['/vilda_birth_assessment.js', '/vilda_patient_sga_model.js', '/vilda_patient_sga_ui.js', '/vilda_patient_sga_ui.css']) {
+    // The SGA scripts keep their independent requests. The verified visit pack
+    // supplies the stylesheet at its original offline URL.
+    for (const plik of ['/vilda_birth_assessment.js', '/vilda_patient_sga_model.js', '/vilda_patient_sga_ui.js']) {
       expect(pobrane.filter(adres => adres.split('?')[0] === plik), plik).toHaveLength(1);
     }
+    expect(pobrane).not.toContain('/vilda_patient_sga_ui.css?v=1');
+    expect(wpisy.has('/vilda_patient_sga_ui.css?v=1')).toBe(true);
     // Every serum AG resource keeps its own fresh fetch; only the five explicit
     // unchanged alias pairs above share a current-install response.
     for (const plik of ['/clcr_serum_anion_gap_data.js', '/clcr_serum_anion_gap.js', '/clcr_serum_anion_gap_ui.js', '/clcr_serum_anion_gap_ui.css', '/clcr_serum_anion_gap_persistence.js']) {
