@@ -28,6 +28,7 @@ const KLUCZ_STANU = `vilda-sync-state-v1:${SLOT}`;
 const UZYTKOWNIK = 'u-fikcyjny-a';
 const KLUCZ_BLEDU = 'vilda-sync-last-error-v1:' + UZYTKOWNIK;
 const KLUCZ_OK = 'vilda-sync-last-push-ok-v1:' + UZYTKOWNIK;
+const KLUCZ_POBRANIA = 'vilda-sync-last-pull-ok-v1:' + UZYTKOWNIK;
 const TERAZ = '2026-10-07T06:35:00.000Z';
 
 function magazyn(seed) {
@@ -42,9 +43,9 @@ function magazyn(seed) {
 }
 
 /* Atrapa serwera: slot zarejestrowany, blob z ETagiem E1; odpowiedź na PUT /blob można podstawić (413, 401). */
-function atrapaSerwera() {
+function atrapaSerwera(slotId = SLOT) {
   const srv = { etag: INITIAL_ETAG, blob: new ArrayBuffer(8), puty: 0, odpowiedzPut: null };
-  srv.head = fictionalSnapshotHead(SLOT, srv.blob);
+  srv.head = fictionalSnapshotHead(slotId, srv.blob);
   const odp = (status, cialo, naglowki = {}) => ({
     status,
     ok: status >= 200 && status < 300,
@@ -60,7 +61,7 @@ function atrapaSerwera() {
     const nagl = init.headers || {};
     if (sciezka === 'snapshot') return fictionalSnapshotResponse(url, srv.head);
     if (sciezka === 'register' && metoda === 'POST') return odp(409, {});
-    if (sciezka === 'status') return odp(200, { etag: srv.etag, size: srv.blob.byteLength });
+    if (sciezka === 'status') return odp(srv.head.registered ? 200 : 404, { etag: srv.etag, size: srv.blob.byteLength });
     if (sciezka === 'blob' && metoda === 'GET') {
       if (nagl['If-None-Match'] === `"${srv.etag}"`) return odp(304, {});
       return odp(200, srv.blob, { etag: `"${srv.etag}"` });
@@ -81,22 +82,22 @@ function atrapaSerwera() {
 
 /* Urządzenie: prawdziwy vilda_sync.js + prawdziwy vilda_sync_integration.js w jednym oknie, atrapa sejfu
    (odblokowany, jeden fikcyjny pacjent, ETag E1 znany, pobranie w tej sesji już było). */
-async function urzadzenie() {
+async function urzadzenie({slotId = SLOT, userId = UZYTKOWNIK, localStorage} = {}) {
   const klucz = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
   let applied = INITIAL_ETAG;
   const sejf = {
     confirmLegacySnapshot: async (head, merged) => {
       if (merged) applied = head.etag;
-      return head.slotId === SLOT && head.etag === applied;
+      return head.slotId === slotId && head.etag === applied;
     },
     isUnlocked: () => true,
     getCurrentUser: () => ({ userId: sejf.userId }),
-    userId: UZYTKOWNIK,
+    userId,
     isCloudOnlyMode: () => false,
     isEphemeralMode: () => false,
     onUnlock() {},
     onLock() {},
-    getSyncMaterial: async () => ({ slotId: SLOT, authToken: 'TOKEN', authTokenHash: 'HASH', syncEncKey: klucz }),
+    getSyncMaterial: async () => ({ slotId, authToken: 'TOKEN', authTokenHash: 'HASH', syncEncKey: klucz }),
     exportSyncPayload: async () => ({ patients: [{ patientId: 'FIKCYJNY-1' }] }),
     listPatients: async () => [{ patientId: 'FIKCYJNY-1' }],
     mergeSyncPayload: async () => ({}),
@@ -104,7 +105,7 @@ async function urzadzenie() {
   const dziennik = vi.fn();
   const win = {
     crypto:globalThis.crypto,
-    localStorage: magazyn({
+    localStorage: localStorage || magazyn({
       'vilda-sync-enabled-v1': 'true',
       [KLUCZ_STANU]: JSON.stringify({ registered: true, localEtag: INITIAL_ETAG, lastSyncAt: null }),
     }),
@@ -126,7 +127,8 @@ async function urzadzenie() {
   if (!win.VildaSyncIntegration || !win.VildaSyncIntegration.__vildaSyncIntegration) throw new Error('integracja nie wstała');
   const blad = () => JSON.parse(win.localStorage.getItem(KLUCZ_BLEDU) || 'null');
   const ok = () => win.localStorage.getItem(KLUCZ_OK);
-  return { sync: win.VildaSync, win, dziennik, blad, ok, sejf };
+  const pobranie = () => JSON.parse(win.localStorage.getItem(KLUCZ_POBRANIA) || 'null');
+  return { sync: win.VildaSync, win, dziennik, blad, ok, sejf, pobranie };
 }
 
 const PUT_413 = { status: 413, cialo: { error: { message: 'Payload Too Large' } } };
@@ -202,8 +204,79 @@ describe('Trwały ślad błędu i udanej wysyłki (vilda_sync_integration.js)', 
     await expect(d.sync.syncPush()).rejects.toMatchObject({ code: 'UPLOAD_FAILED' });
     expect((await d.sync.syncPull()).action).toBe('up-to-date');
     expect(d.ok(), 'pobranie to nie wysyłka').toBeNull();
+    expect(d.pobranie()).toBeNull();
     expect(d.blad().resolvedAt).toBeUndefined();
     expect(d.dziennik.mock.calls.filter((c) => c[0] === 'sync.push.ok')).toHaveLength(0);
+  });
+
+  it.each(['up-to-date', 'merged'])('kolejny potwierdzony odczyt V1 (%s) dotyczy konkretnego błędu pobrania, również gdy dwa błędy mają ten sam czas', async (action) => {
+    const d = await urzadzenie(), srv = atrapaSerwera();
+    vi.stubGlobal('fetch', srv.fetch);
+    const previous = srv.head;
+    expect((await d.sync.syncPush()).action).toBe('uploaded');
+    const current = srv.head;
+    const accept = d.sejf.confirmLegacySnapshot;
+    d.sejf.confirmLegacySnapshot = async (head, applied) => {
+      if (head.revision < current.revision) throw Object.assign(new Error('Starszy odczyt'), {code:'SYNC_EPOCH_ROLLBACK'});
+      // A reopened clinical store needs the encrypted blob even when the head has already been pinned.
+      if (action === 'merged' && !applied) return false;
+      return accept(head, applied);
+    };
+    vi.setSystemTime(new Date('2026-10-07T06:40:00.000Z'));
+    srv.head = previous;
+    await expect(d.sync.syncPull()).rejects.toMatchObject({code:'SYNC_EPOCH_ROLLBACK'});
+    const first = d.blad();
+    expect(first).toMatchObject({operation:'pull', code:'SYNC_EPOCH_ROLLBACK', pullId:expect.any(String)});
+    expect(d.pobranie()).toBeNull();
+
+    srv.head = current;
+    expect(await d.sync.syncPull()).toMatchObject({action, etag:current.etag});
+    expect(d.blad()).toEqual(first);
+    expect(d.pobranie()).toMatchObject({errorAt:first.ts, pullId:first.pullId, at:expect.any(String)});
+
+    srv.head = previous;
+    await expect(d.sync.syncPull()).rejects.toMatchObject({code:'SYNC_EPOCH_ROLLBACK'});
+    expect(d.blad().ts).toBe(first.ts);
+    expect(d.blad().pullId).not.toBe(first.pullId);
+    expect(d.pobranie()?.pullId).not.toBe(d.blad().pullId);
+  });
+
+  it('inny profil, inna linia tego samego profilu i pusty odczyt nie potwierdzają błędu V1', async () => {
+    const d = await urzadzenie(), srv = atrapaSerwera();
+    const localStorage = d.win.localStorage;
+    vi.stubGlobal('fetch', srv.fetch);
+    const reject = vi.spyOn(d.sejf, 'confirmLegacySnapshot').mockRejectedValue(Object.assign(new Error('Potrzebny nowy odczyt'), {code:'SYNC_EPOCH_ROLLBACK'}));
+    await expect(d.sync.syncPull()).rejects.toMatchObject({code:'SYNC_EPOCH_ROLLBACK'});
+    const first = d.blad();
+    reject.mockRestore();
+    const otherProfile = await urzadzenie({userId:'inny-uzytkownik', localStorage});
+    expect(await otherProfile.sync.syncPull()).toMatchObject({action:'up-to-date', etag:INITIAL_ETAG});
+    expect(d.pobranie()).toBeNull();
+
+    const slotId = 'c'.repeat(64);
+    localStorage.setItem('vilda-sync-state-v1:' + slotId, localStorage.getItem(KLUCZ_STANU));
+    const otherLine = await urzadzenie({slotId, localStorage});
+    vi.stubGlobal('fetch', atrapaSerwera(slotId).fetch);
+    expect(await otherLine.sync.syncPull()).toMatchObject({action:'up-to-date', etag:INITIAL_ETAG});
+    expect(d.pobranie()).toBeNull();
+
+    localStorage.removeItem(KLUCZ_STANU);
+    const reopened = await urzadzenie({localStorage});
+    srv.head = fictionalSnapshotHead(SLOT);
+    vi.stubGlobal('fetch', srv.fetch);
+    expect(await reopened.sync.syncPull()).toMatchObject({action:'not-registered'});
+    expect(d.blad()).toEqual(first);
+    expect(d.pobranie()).toBeNull();
+  });
+
+  it('potwierdza starszy wpis pobrania bez identyfikatora po sprawdzeniu kopii konta', async () => {
+    const d = await urzadzenie(), srv = atrapaSerwera();
+    const old = {operation:'pull', ts:'2026-10-07T06:30:00.000Z', code:'SYNC_EPOCH_ROLLBACK'};
+    d.win.localStorage.setItem(KLUCZ_BLEDU, JSON.stringify(old));
+    vi.stubGlobal('fetch', srv.fetch);
+    expect(await d.sync.syncPull()).toMatchObject({action:'up-to-date', etag:INITIAL_ETAG});
+    expect(d.blad()).toEqual(old);
+    expect(d.pobranie()).toEqual({errorAt:old.ts, at:TERAZ});
   });
 
   it('kontrola: wysyłka bez błędu — brak klucza last-error, jest last-push-ok i wpis sync.push.ok', async () => {
@@ -264,7 +337,7 @@ describe('Klucze per konto (uwaga Codex P2 do #570)', () => {
 });
 
 describe('Ustawienia: linia ostatniej wysyłki i ostatniego błędu (inline_ustawienia_04.js)', () => {
-  const linie = () => wytnij('inline_ustawienia_04.js', 'function Qy0(a,s,c){', 'function Qy1(){');
+  const linie = () => wytnij('inline_ustawienia_04.js', 'function Qy0(', 'function Qy1(){');
   const at = () => wytnij('inline_ustawienia_04.js', 'function at(a){', 'function pt(){');
   const przed = (ms) => new Date(Date.now() - ms).toISOString();
 
@@ -301,5 +374,38 @@ describe('Ustawienia: linia ostatniej wysyłki i ostatniego błędu (inline_usta
     expect(src).toContain('"sync.error":"B\\u0142\\u0105d synchronizacji"');
     expect(src).toContain('"sync.push.ok":"Udana wysy\\u0142ka do chmury"');
     expect(src, 'q() odświeża linie, nie nadpisuje noty').toContain('if(e(I,x),Qy1(),');
+  });
+});
+
+describe('Prezentacja potwierdzenia po błędzie pull', () => {
+  const format = wytnij('inline_ustawienia_04.js', 'function Qy0(', 'function Qy1(){');
+  const failure = {ts:TERAZ, operation:'pull', code:'SYNC_EPOCH_ROLLBACK', message:'Ponów pobieranie.', pullId:'pierwszy'};
+  const receipt = {at:'2026-10-07T06:40:00.000Z', errorAt:TERAZ, pullId:'pierwszy'};
+  const render = (error, confirmation) => format(null, JSON.stringify(error), () => 'dziś', JSON.stringify(confirmation));
+
+  it('potwierdza historyczny błąd pobrania, zachowuje kod i oba czasy', () => {
+    const status = render(failure, receipt);
+    expect(status.historical).toBe(true);
+    expect(status.error).toMatch(/^Rozwiązany błąd pobierania: .*SYNC_EPOCH_ROLLBACK \(pull\).*Późniejsze pobranie powiodło się/);
+    expect(status.push).toContain('brak zapisu');
+    expect(status.error).not.toContain('Ponów pobieranie');
+  });
+
+  it('dla starego zapisu bez linii opisuje jedynie późniejszy odczyt bieżącego konta', () => {
+    const status = render({...failure, pullId:undefined}, {...receipt, pullId:undefined});
+    expect(status.historical).toBe(true);
+    expect(status.error).toMatch(/^Historia pobierania: .*Późniejsze pobranie dla bieżącego konta powiodło się/);
+    expect(status.error).not.toContain('Ponów pobieranie');
+  });
+
+  it.each([
+    [{...failure, pullId:'drugi'}, receipt],
+    [{...failure, operation:'push'}, receipt],
+    [failure, {...receipt, at:null}],
+  ])('nie wygasza nowego błędu, błędu zapisu ani statusu z uszkodzonym potwierdzeniem', (error, confirmation) => {
+    const status = render(error, confirmation);
+    expect(status.historical).toBe(false);
+    expect(status.error).toMatch(/^Ostatni błąd synchronizacji: /);
+    expect(status.error).toContain('Ponów pobieranie.');
   });
 });

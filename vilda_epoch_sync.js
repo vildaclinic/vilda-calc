@@ -197,10 +197,11 @@
       }
     }
   }
-  async function run(vault, operation, session) {
+  async function run(vault, operation, session, bindPull) {
     const ctx = await vault.getEpochSyncContext({forTransport:true}); session();
     if (!ctx) throw repair();
     const check = () => { session(); ctx.assertCurrent(); };
+    if (bindPull) bindPull(ctx.slotId);
     return exclusive(ctx.slotId,check,async () => {
       if (ctx.retirement) await retire(vault,ctx,check);
       return cycle(vault,ctx,operation,check);

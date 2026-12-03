@@ -5,7 +5,7 @@ import { atrapaDokumentu } from '../support/atrapa-dom-lekka.mjs';
 const source = readFileSync(new URL('../../vilda_chrome.js', import.meta.url), 'utf8');
 const refresh = source.slice(source.indexOf('function Ch_refreshSync('), source.indexOf('function Ch_bindVault('));
 const sameOwner = source.slice(source.indexOf('function Ch_sameOwner('), source.indexOf('function Ch_resetSearch('));
-function render(state, { owner = true, offline = false, channel = true, showDetail = false, relink = false } = {}) {
+function render(state, { owner = true, offline = false, channel = true, showDetail = false, relink = false, pullError = false } = {}) {
   const doc = atrapaDokumentu(), button = doc.createElement('button'), menu = doc.createElement('button'), label = doc.createElement('span');
   doc.querySelectorAll = selector => doc.body.querySelectorAll(selector);
   button.id = 'vildaSyncBtn'; button.classList.add('is-enabled'); button.setAttribute('data-sync-state', 'idle');
@@ -16,7 +16,7 @@ function render(state, { owner = true, offline = false, channel = true, showDeta
   const account = { vault: {}, userId: 'fictional-account' };
   vm.runInNewContext(sameOwner + refresh + '\nCh_refreshSync();', { o: doc, r: { navigator: { onLine: !offline } },
     O:showDetail, h:doc.body, Ch_deliveryChannel:channel ? {} : null, Ch_deliveryAt:new Date(2026, 8, 3, 11, 41),
-    Cm_menuOwner: () => owner && account, Ch_deliveryOwner: account, Ch_deliveryState: state, Ch_deliveryRelink:relink, Ch_deliveryStale:false, Ch_attr: (element, key, value) => element.setAttribute(key, String(value)) });
+    Cm_menuOwner: () => owner && account, Ch_deliveryOwner: account, Ch_deliveryState: state, Ch_deliveryPullError:pullError, Ch_deliveryRelink:relink, Ch_deliveryStale:false, Ch_attr: (element, key, value) => element.setAttribute(key, String(value)) });
   return { label: label.textContent, warning: button.getAttribute('data-header-sync-warning'), state: menu.getAttribute('data-sync-state'), ...(showDetail ? { detail: detail.textContent } : {}) };
 }
 describe('workspace sync presentation', () => {
@@ -56,9 +56,38 @@ function transfers() {
   const win = { VildaVault:vault, VildaSync:sync, document:doc };
   const ctx = vm.createContext({ r:win, Cm_menuOwner:() => ({userId, vault}), Ch_refreshSync:() => {} });
   vm.runInContext(sameOwner + tracker + '\nCh_observeDelivery(r);', ctx);
-  return { callbacks, state:() => ctx.Ch_deliveryState, switchAccount() { generation++; userId='fictional B'; ctx.Ch_deliveryAccount(win); } };
+  return { callbacks, state:() => ctx.Ch_deliveryState,
+    status:detail => ctx.Ch_syncStatusChanged({detail}), displayed:() => render(ctx.Ch_deliveryState,{pullError:ctx.Ch_deliveryPullError}).state,
+    switchAccount() { generation++; userId='fictional B'; ctx.Ch_deliveryAccount(win); } };
 }
 const upload = { operation:'push', result:{ action:'uploaded', etag:'fictional etag' } };
+const failedRead={state:'error',operation:'pull'}, resolvedRead={state:'ok',resolvedPullError:true};
+it('clears only the confirmed read warning in its original account',()=>{
+  const {status,displayed,switchAccount}=transfers();
+  status(failedRead);expect(displayed()).toBe('error');
+  status({state:'ok'});expect(displayed()).toBe('error');
+  status({...resolvedRead,patientWorkspace:true});expect(displayed()).toBe('error');
+  status(resolvedRead);expect(displayed()).toBe('idle');
+  status(failedRead);switchAccount();expect(displayed()).toBe('idle');
+  status({state:'error',operation:'push'});status(resolvedRead);expect(displayed()).toBe('error');
+});
+it.each([['error','push'],['pending','push'],['conflict','full']])('a recovered read preserves %s before or after its warning',(state,operation)=>{
+  for(const first of [true,false]){
+    const t=transfers();
+    for(const detail of first?[{state,operation},failedRead]:[failedRead,{state,operation}])t.status(detail);
+    t.status(resolvedRead);expect(t.displayed()).toBe(state);
+  }
+});
+it('keeps an acknowledged upload visible after read recovery without granting an upload receipt for the read',()=>{
+  for(const receiptFirst of [true,false]){
+    const t=transfers();
+    if(!receiptFirst)t.status(failedRead);
+    t.callbacks.onSyncStart({operation:'push'});t.callbacks.onSyncComplete(upload);
+    if(receiptFirst){t.status(failedRead);expect(t.displayed()).toBe('error');}
+    else expect(t.displayed()).toBe('ok');
+    t.status(resolvedRead);expect(t.displayed()).toBe('ok');
+  }
+});
 it('requires a receipt for a transfer which began after the most recent local write', () => {
   const { callbacks, state } = transfers();
   callbacks.onSyncComplete(upload);

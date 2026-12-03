@@ -1,0 +1,363 @@
+{
+  "vilda_sync.js": {
+    "baseSHA256": "6c95a54d46e2c1e4d4e1d84655640c4311184849a2190a0da8830c01ad047aae",
+    "integratedSHA256": "09b90a0ace1a05197ac4801e7e693b4515d8ad6b4ead36ab46fc78981ca0f8a2",
+    "changes": [
+      {
+        "offset": 24402,
+        "before": "",
+        "after": "  var slotId,observe=operation==='pull'&&o.VildaSyncIntegration?.beginPullDiagnostic?.(session);\n  function bindPull(id) { slotId=id; }\n  function finish(list,event) { if(observe) observe(slotId,event); y(list,event); }\n"
+      },
+      {
+        "offset": 24508,
+        "before": ");\n    ",
+        "after": ",operation==='pull'?bindPull:undefined);\n    "
+      },
+      {
+        "offset": 24523,
+        "before": "); y(p,",
+        "after": "); finish(p,"
+      },
+      {
+        "offset": 24602,
+        "before": " { y",
+        "after": " { finish"
+      },
+      {
+        "offset": 28172,
+        "before": "LegacySnapshotHead",
+        "after": "LegacyReadSnapshot"
+      },
+      {
+        "offset": 29745,
+        "before": "LegacySnapshotHead",
+        "after": "LegacyReadSnapshot"
+      },
+      {
+        "offset": 30613,
+        "before": "",
+        "after": "  return h;\n}\n// Fetch outside the gate. Only a delayed, strictly lower revision receives a\n// new challenge. No merge or publication is repeated on a checkpoint failure.\nasync function LegacySnapshotHead(material,check,apply) {\n"
+      },
+      {
+        "offset": 30632,
+        "before": "h.applied",
+        "after": "for (let attempt=0;;attempt++) {\n    const h=await LegacyReadSnapshot(material,check); check();\n    let older=false;\n    const result=await LegacyMergeExclusive(vault,check,async function(){\n      try { h.applied"
+      },
+      {
+        "offset": 30683,
+        "before": "); check()",
+        "after": "); }\n      catch (error) {\n        if (attempt || error?.code!=='SYNC_EPOCH_ROLLBACK' || error.reason!=='older') throw error;\n        older=true; return;\n      }\n      check()"
+      },
+      {
+        "offset": 30738,
+        "before": "\");\n  if (",
+        "after": "\");\n      if ("
+      },
+      {
+        "offset": 30764,
+        "before": ") {\n    var hydration",
+        "after": ") {\n        var hydration"
+      },
+      {
+        "offset": 30813,
+        "before": "vault);\n    h.applied",
+        "after": "vault);\n        h.applied"
+      },
+      {
+        "offset": 30909,
+        "before": "check);\n  }\n  if (",
+        "after": "check);\n      }\n      if ("
+      },
+      {
+        "offset": 30987,
+        "before": ") {\n    await Bdz_potwierdzBaze",
+        "after": ") {\n        await Bdz_potwierdzBaze"
+      },
+      {
+        "offset": 31051,
+        "before": ",check)",
+        "after": ",check);\n        check();\n      }\n      return apply ? apply(h) : h;\n    });\n    if (!older) return result"
+      },
+      {
+        "offset": 31077,
+        "before": "  return h;\n",
+        "after": ""
+      },
+      {
+        "offset": 32371,
+        "before": "async function LegacySnapshotCurrent",
+        "after": "const LegacyPullAdvanced=Symbol('newer confirmed snapshot before merge');\nfunction LegacySnapshotCurrent"
+      },
+      {
+        "offset": 32417,
+        "before": "head,check) {\n  var latest=await LegacySnapshotHead(material,check);\n  if (",
+        "after": "head,check,apply,allowNewer) {\n  return LegacySnapshotHead(material,check,function(latest){\n    if (allowNewer && latest.revision>head.revision) throw LegacyPullAdvanced;\n    if ("
+      },
+      {
+        "offset": 32554,
+        "before": "();\n  return latest",
+        "after": "();\n    return apply ? apply() : latest;\n  })"
+      },
+      {
+        "offset": 34759,
+        "before": "var head=await LegacySnapshotHead(material,check);\n    if (",
+        "after": "return LegacySnapshotHead(material,check,async function(head){\n      if ("
+      },
+      {
+        "offset": 34872,
+        "before": "();\n    if (",
+        "after": "();\n      if ("
+      },
+      {
+        "offset": 35032,
+        "before": "();\n    await LegacyConfirmApplied",
+        "after": "();\n      await LegacyConfirmApplied"
+      },
+      {
+        "offset": 35081,
+        "before": "check);\n    return Response",
+        "after": "check);\n      return Response"
+      },
+      {
+        "offset": 35139,
+        "before": "response.status",
+        "after": "response.status});\n    "
+      },
+      {
+        "offset": 130502,
+        "before": "){check",
+        "after": ",retried,observe){check"
+      },
+      {
+        "offset": 130621,
+        "before": "t);y(L",
+        "after": "t);if(!retried){observe=o.VildaSyncIntegration?.beginPullDiagnostic?.(check);y(L"
+      },
+      {
+        "offset": 130645,
+        "before": "});var e",
+        "after": "});}var e"
+      },
+      {
+        "offset": 130968,
+        "before": "a);",
+        "after": "a);\nfunction finishPull(list,event) { if(observe) observe(a,event); y(list,event); }\n"
+      },
+      {
+        "offset": 132035,
+        "before": "y(p,",
+        "after": "finishPull(p,"
+      },
+      {
+        "offset": 132903,
+        "before": "check),y(p,",
+        "after": "check),finishPull(p,"
+      },
+      {
+        "offset": 133375,
+        "before": "head,check);commitSyncMetadataReset",
+        "after": "head,check,null,true);commitSyncMetadataReset"
+      },
+      {
+        "offset": 133486,
+        "before": "check),y(p,",
+        "after": "check),finishPull(p,"
+      },
+      {
+        "offset": 133731,
+        "before": "head,check);commitSyncMetadataReset",
+        "after": "head,check,null,true);commitSyncMetadataReset"
+      },
+      {
+        "offset": 133859,
+        "before": "check),y(p,",
+        "after": "check),finishPull(p,"
+      },
+      {
+        "offset": 134697,
+        "before": "=await LegacyMergeExclusive(t,check,",
+        "after": "=await LegacySnapshotCurrent(e,head,check,"
+      },
+      {
+        "offset": 134747,
+        "before": "(){await LegacySnapshotCurrent(e,head,check);var verifiedMerge",
+        "after": "(){var verifiedMerge"
+      },
+      {
+        "offset": 135219,
+        "before": "verifiedMerge;});commitSyncMetadataReset",
+        "after": "verifiedMerge;},true);commitSyncMetadataReset"
+      },
+      {
+        "offset": 135647,
+        "before": "check),y(p,",
+        "after": "check),finishPull(p,"
+      },
+      {
+        "offset": 135881,
+        "before": " */var Bpw_e",
+        "after": " */if(E===LegacyPullAdvanced && !retried && LegacySyncCurrent(check)){\n  CareSyncReplayDone(CareReplay,false); CareReplay=null;\n  return Bpw_pull(check,e.slotId,true,observe);\n}var Bpw_e"
+      },
+      {
+        "offset": 135918,
+        "before": "E)?E:Bpw_przerwane(",
+        "after": "E)?(E===LegacyPullAdvanced?LegacySnapshotInvalid():E):Bpw_przerwane("
+      },
+      {
+        "offset": 135938,
+        "before": ";throw y",
+        "after": ";throw finishPull"
+      },
+      {
+        "offset": 144955,
+        "before": "LegacyMergeExclusive(vault,check,",
+        "after": "LegacySnapshotCurrent(material,head,check,"
+      },
+      {
+        "offset": 145003,
+        "before": "){\n      await LegacySnapshotCurrent(material,head,check); ",
+        "after": "){\n      "
+      }
+    ]
+  },
+  "vilda_sync_epoch.js": {
+    "baseSHA256": "6c6fe8ea6ff1735cad79b82fec06999f65ebf0a36cbadd144fad5c73afdda0b9",
+    "integratedSHA256": "f1e103ad772141a98592bf392ad7f8dc0c35619147e9de0089f13c87bd31179a",
+    "changes": [
+      {
+        "offset": 6985,
+        "before": "",
+        "after": "  function rejectCheckpoint(older) {\n    const message = older\n      ? 'Urządzenie otrzymało starszą wersję danych synchronizacji. W Ustawieniach wybierz „Pobierz z serwera”. Jeśli błąd się powtórzy, skontaktuj się z pomocą.'\n      : 'Synchronizacja wstrzymana. Wersja danych z serwera nie zgadza się z wersją potwierdzoną na tym urządzeniu. Jeśli komunikat się powtarza, skontaktuj się z pomocą.';\n    throw Object.assign(new Error(message), {code:'SYNC_EPOCH_ROLLBACK', reason:older ? 'older' : 'mismatch'});\n  }\n"
+      },
+      {
+        "offset": 7153,
+        "before": ") ensure",
+        "after": " && !"
+      },
+      {
+        "offset": 7372,
+        "before": ", 'SYNC_EPOCH_ROLLBACK'",
+        "after": ")) rejectCheckpoint(head.revision<prior.revision"
+      },
+      {
+        "offset": 9062,
+        "before": "old) ensure(old.",
+        "after": "!old) return;\n    if (old."
+      },
+      {
+        "offset": 9182,
+        "before": "digest)), 'SYNC_EPOCH_ROLLBACK'",
+        "after": "digest))) return;\n    rejectCheckpoint(old.epoch===head.epoch && head.sequence<old.sequence"
+      }
+    ]
+  },
+  "vilda_epoch_sync.js": {
+    "baseSHA256": "2eab6cebaf15c29c93be4270ef374ca393113685f1738e210cb1013f6cd719f5",
+    "integratedSHA256": "d0d680c9e9a8df406b16787d7b3f8978839d66967f49c158266cdc0f6551701e",
+    "changes": [
+      {
+        "offset": 11743,
+        "before": "",
+        "after": ", bindPull"
+      },
+      {
+        "offset": 11919,
+        "before": "",
+        "after": "    if (bindPull) bindPull(ctx.slotId);\n"
+      }
+    ]
+  },
+  "vilda_sync_integration.js": {
+    "baseSHA256": "3b1e89526ebfc9440a26f46188c4b7a955c0ea7b4a03f362fdb2d7f701de807b",
+    "integratedSHA256": "f44954996fd863d19c98654154ea3c52e48dbb671ed830244d8e0ea829a0718d",
+    "changes": [
+      {
+        "offset": 32188,
+        "before": "function Qz3(t",
+        "after": "// A receipt is compared with the exact error that preceded this read. Keeping it\n// separate from the error lets a later failure in another tab always stay visible.\nvar pullErrorScopes=new WeakMap(), resolvedPullResults=new WeakSet();\nfunction beginPullDiagnostic(check) {\n  try {\n    var owner=Qz5(), store=n.localStorage;\n    if (!owner || !store) return;\n    var errorKey=Qz0+owner, previous=store.getItem(errorKey);\n    return function(slotId,event) {\n      try {\n        check();\n        if (!slotId || owner!==Qz5()) return;\n        var scopeKey=\"vilda-sync-pull-error\"+owner+\":\"+slotId;\n        if (event.error) { pullErrorScopes.set(event.error,scopeKey); return; }\n        var result=event.result;\n        if (!result || !result.etag || ![\"merged\",\"up-to-date\"].includes(result.action) ||\n            !previous || previous!==store.getItem(errorKey)) return;\n        var error=JSON.parse(previous);\n        if (error.operation!==\"pull\" || !error.ts) return;\n        if (error.pullId && store.getItem(scopeKey)!==error.pullId) return;\n        var key=\"vilda-sync-last-pull-ok-v1\"+owner;\n        var last=JSON.parse(store.getItem(key)||\"null\");\n        if (!last || last.errorAt!==error.ts || last.pullId!==error.pullId) {\n          store.setItem(key,JSON.stringify({errorAt:error.ts,pullId:error.pullId,at:new Date().toISOString()}));\n        }\n        if (error.pullId) resolvedPullResults.add(result);\n      } catch {}\n    };\n  } catch {}\n}\nfunction Qz3(t"
+      },
+      {
+        "offset": 32457,
+        "before": ")};n.localStorage",
+        "after": ")};var scopeKey=pullErrorScopes.get(e);\nif (scopeKey && n.crypto && typeof n.crypto.randomUUID===\"function\") try {\n  i.pullId=n.crypto.randomUUID(); n.localStorage.setItem(scopeKey,i.pullId);\n} catch {}\nn.localStorage"
+      },
+      {
+        "offset": 33430,
+        "before": ".now()})",
+        "after": ".now(),...(resolvedPullResults.has(r&&r.result)?{resolvedPullError:true}:{})})"
+      },
+      {
+        "offset": 34477,
+        "before": "code:e",
+        "after": "code:e,operation:r.operation"
+      },
+      {
+        "offset": 54109,
+        "before": "",
+        "after": "beginPullDiagnostic,"
+      }
+    ]
+  },
+  "inline_ustawienia_04.js": {
+    "baseSHA256": "a151d15015b5deb64f98cb1e28a7fa49e36ba6c84c2a48afbeba75fd16125351",
+    "integratedSHA256": "213393e0742d6e576f49c3cef1b60c8965c218337906632129f426f4ffb9df6a",
+    "changes": [
+      {
+        "offset": 19070,
+        "before": "){var r=\"Ostatnia udana wysy\\u0142ka z tego urz\\u0105dzenia: \"+(a?(c(a)||a)+Qy2(a):\"brak zapisu\"),l=null;if(s)try{var f=JSON.parse(s);f&&f.ts&&(l=\"Ostatni b\\u0142\\u0105d synchronizacji: \"+(c(f.ts)||f.ts)+Qy2(f.ts)+\" \\u2014 \"+(f.code||\"?\")+(f.httpStatus?\" \"+f.httpStatus:\"\")+(f.operation?\" (\"+f.operation+\")\":\"\")+(f.message?\" \\u2014 \"+f.message:\"\")+(f.resolvedAt?\" (potem udana wysy\\u0142ka)\":\"\"))}catch{}return{push:r,error:l}}function Qy2(a){try{var s=new Date(a);return isNaN(s)?\"\":\" (\"+s.toLocaleString(\"pl-PL\")+\")\"}catch{return\"\"}}function Qy1(){try{var a=null,s=null,k=\"\";try{var u=window.VildaVault&&typeof window.VildaVault.getCurrentUser==\"function\"?window.VildaVault.getCurrentUser():null;k=u&&u.userId?\":\"+String(u.userId).slice(0,64):\"\"}catch{}try{a=localStorage.getItem(\"vilda-sync-last-push-ok-v1\"+k),s=localStorage.getItem(\"vilda-sync-last-error-v1\"+k)}catch{}var c=Qy0(a,s,at),r=Qy3(\"syncLastPushNote\",\"\"),l=Qy3(\"syncLastErrorNote\",\" settings-note-warn\");r&&e(r,c.push),l&&(c.error?(e(l,c.error",
+        "after": ",pull){\n  var push=\"Ostatnia udana wysy\\u0142ka z tego urz\\u0105dzenia: \"+(a?(c(a)||a)+Qy2(a):\"brak zapisu\");\n  var note=null,historical=false,receipt;\n  try{receipt=JSON.parse(pull||\"null\")}catch{}\n  try{\n    var failure=JSON.parse(s||\"null\");\n    if(failure&&failure.ts){\n      var title=\"Ostatni b\\u0142\\u0105d synchronizacji: \",confirmation=\"\";\n      if(failure.operation===\"pull\"&&receipt&&receipt.errorAt===failure.ts&&\n          receipt.pullId===failure.pullId&&typeof receipt.at===\"string\"&&Qy2(receipt.at)){\n        historical=true;\n        title=failure.pullId?\"Rozwi\\u0105zany b\\u0142\\u0105d pobierania: \":\"Historia pobierania: \";\n        confirmation=(failure.pullId?\". P\\u00F3\\u017Aniejsze pobranie powiod\\u0142o si\\u0119\":\n          \". P\\u00F3\\u017Aniejsze pobranie dla bie\\u017C\\u0105cego konta powiod\\u0142o si\\u0119\")+Qy2(receipt.at)+\".\";\n      }\n      note=title+(c(failure.ts)||failure.ts)+Qy2(failure.ts)+\" \\u2014 \"+(failure.code||\"?\")+\n        (!historical&&failure.httpStatus?\" \"+failure.httpStatus:\"\")+(failure.operation?\" (\"+failure.operation+\")\":\"\")+\n        (!historical&&failure.message?\" \\u2014 \"+failure.message:\"\")+(!historical&&failure.resolvedAt?\" (potem udana wysy\\u0142ka)\":\"\")+confirmation;\n    }\n  }catch{}\n  return {push:push,error:note,historical:historical};\n}\nfunction Qy2(a){try{var s=new Date(a);return isNaN(s)?\"\":\" (\"+s.toLocaleString(\"pl-PL\")+\")\"}catch{return\"\"}}function Qy1(){try{var a=null,s=null,pull=null,k=\"\";try{var u=window.VildaVault&&typeof window.VildaVault.getCurrentUser==\"function\"?window.VildaVault.getCurrentUser():null;k=u&&u.userId?\":\"+String(u.userId).slice(0,64):\"\"}catch{}try{a=localStorage.getItem(\"vilda-sync-last-push-ok-v1\"+k),s=localStorage.getItem(\"vilda-sync-last-error-v1\"+k),pull=localStorage.getItem(\"vilda-sync-last-pull-ok-v1\"+k)}catch{}var c=Qy0(a,s,at,pull),r=Qy3(\"syncLastPushNote\",\"\"),l=Qy3(\"syncLastErrorNote\",\" settings-note-warn\");r&&e(r,c.push),l&&(c.error?(e(l,c.error),l.classList.toggle(\"settings-note-warn\",!c.historical"
+      }
+    ]
+  },
+  "vilda_chrome.js": {
+    "baseSHA256": "4ec770d3765d7664a1dcf68a44516cbc4283f2f94d96e047598b73277e01c043",
+    "integratedSHA256": "f304f28f3b395aac7f300f4e05db5a36a7744e441b87fafdec6a0339394c8158",
+    "changes": [
+      {
+        "offset": 32492,
+        "before": "",
+        "after": "var Ch_deliveryPullError=false;\n"
+      },
+      {
+        "offset": 32904,
+        "before": "",
+        "after": "  Ch_deliveryPullError=false;\n"
+      },
+      {
+        "offset": 33154,
+        "before": "",
+        "after": "  Ch_deliveryPullError=false;\n"
+      },
+      {
+        "offset": 37289,
+        "before": "",
+        "after": "function Ch_syncStatusChanged(event){\n  var detail=event.detail||{},owner=Ch_deliveryAccount(r);\n  if(owner){\n    // Keep the delivery receipt, pending writes or upload error underneath a read warning.\n    if(detail.state===\"error\"&&detail.operation===\"pull\"&&!detail.patientWorkspace)Ch_deliveryPullError=true;\n    else if(detail.state===\"ok\"&&detail.resolvedPullError===true&&!detail.patientWorkspace)Ch_deliveryPullError=false;\n    else if([\"pending\",\"conflict\",\"error\",\"disabled\"].includes(detail.state)){\n      if(detail.state===\"disabled\"||detail.state===\"pending\")Ch_deliveryRevision++;\n      Ch_setDelivery(detail.state===\"disabled\"?\"idle\":detail.state);\n    }\n  }\n  Promise.resolve().then(Ch_refreshSync);\n}\n\n"
+      },
+      {
+        "offset": 37638,
+        "before": "current=Ch_sameOwner(",
+        "after": "sameOwner=Ch_sameOwner("
+      },
+      {
+        "offset": 37664,
+        "before": ",Ch_deliveryOwner)?Ch_deliveryState:",
+        "after": ",Ch_deliveryOwner),current=sameOwner?Ch_deliveryState:"
+      },
+      {
+        "offset": 37705,
+        "before": "\";\n  var relink=Ch_deliveryRelink && Ch_sameOwner(owner,Ch_deliveryOwner)",
+        "after": "\";\n  if(sameOwner&&Ch_deliveryPullError&&current!==\"conflict\")current=\"error\";\n  var relink=sameOwner&&Ch_deliveryRelink"
+      },
+      {
+        "offset": 45616,
+        "before": "function(event){\n    var detail=event.detail||{},owner=Ch_deliveryAccount(r);\n    // A startup status or a successful pull does not attest to an upload.\n    if(owner&&[\"pending\",\"conflict\",\"error\",\"disabled\"].includes(detail.state)){\n      if(detail.state===\"disabled\"||detail.state===\"pending\")Ch_deliveryRevision++;\n      Ch_setDelivery(detail.state===\"disabled\"?\"idle\":detail.state);\n    }\n    Promise.resolve().then(Ch_refreshSync);\n  }",
+        "after": "Ch_syncStatusChanged"
+      },
+      {
+        "offset": 99145,
+        "before": "3",
+        "after": "4"
+      }
+    ]
+  }
+}

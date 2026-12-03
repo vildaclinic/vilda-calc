@@ -127,12 +127,18 @@
     }
     fail('SYNC_EPOCH_CONFLICT','To urządzenie zmieniło stan w innej karcie. Ponów operację.');
   }
+  function rejectCheckpoint(older) {
+    const message = older
+      ? 'Urządzenie otrzymało starszą wersję danych synchronizacji. W Ustawieniach wybierz „Pobierz z serwera”. Jeśli błąd się powtórzy, skontaktuj się z pomocą.'
+      : 'Synchronizacja wstrzymana. Wersja danych z serwera nie zgadza się z wersją potwierdzoną na tym urządzeniu. Jeśli komunikat się powtarza, skontaktuj się z pomocą.';
+    throw Object.assign(new Error(message), {code:'SYNC_EPOCH_ROLLBACK', reason:older ? 'older' : 'mismatch'});
+  }
   async function legacyCheckpoint(account,head,applied) {
     const state=await mutate({...account,legacyFull:true},s=>{
       const prior=s.legacyFull;
-      if (prior) ensure(head.revision>prior.revision || (head.revision===prior.revision &&
+      if (prior && !(head.revision>prior.revision || (head.revision===prior.revision &&
         head.digest===prior.digest && head.etag===prior.etag && head.bound===prior.bound &&
-        head.coveredThrough===prior.coveredThrough), 'SYNC_EPOCH_ROLLBACK');
+        head.coveredThrough===prior.coveredThrough))) rejectCheckpoint(head.revision<prior.revision);
       if (prior?.revision===head.revision && (!applied || prior.applied)) return null;
       return {...s,legacyFull:{revision:head.revision,digest:head.digest,etag:head.etag,bound:head.bound,coveredThrough:head.coveredThrough,applied:applied===true}};
     });
@@ -165,7 +171,9 @@
     return {slotId,epoch,sequence:head.sequence,digest:head.digest};
   }
   function checkFloor(old,head) {
-    if (old) ensure(old.epoch===head.epoch && (head.sequence>old.sequence || (head.sequence===old.sequence && head.digest===old.digest)), 'SYNC_EPOCH_ROLLBACK');
+    if (!old) return;
+    if (old.epoch===head.epoch && (head.sequence>old.sequence || (head.sequence===old.sequence && head.digest===old.digest))) return;
+    rejectCheckpoint(old.epoch===head.epoch && head.sequence<old.sequence);
   }
   function parseCode(code) {
     const match = typeof code==='string' && /^vsr4\.([a-f0-9]{64})\.([A-Za-z0-9_-]{43})$/.exec(code.trim());
