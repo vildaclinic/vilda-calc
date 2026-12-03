@@ -57,6 +57,9 @@ var form=window.VildaDataImportExport,action=form?.getHomeVisitSaveAction?.();
 if(action)d=action.reason;
 else if(w && window.__VILDA_HOME_GABINET_PREVIEW__===true && typeof form?.getHomeVisitSaveAction!=="function")
   d=document.getElementById("calcForm")?"Trwa przygotowywanie wizyty.":"Wizytę możesz zapisać w jej formularzu.";
+// P-FORMULARZ-BEZ-KARTY: a kartoteka form without an open card cannot be saved;
+// a classic save would create a duplicate patient.
+if(!d)try{var Bfb=window.VildaSaveStatusIndicator?.getUnboundForm?.();if(Bfb)d="Formularz pacjenta"+(Bfb.name?" "+Bfb.name:"")+" nie ma otwartej karty, więc nie można go zapisać. Wyczyść formularz albo wybierz pacjenta z listy."}catch{}
 // DOB and intake are restored asynchronously. Either producer can still own
 // the form after the vault has already published the saved snapshot.
 if(!d)try{
@@ -77,6 +80,7 @@ var Qt0=(window.VildaSession&&window.VildaSession.TOOLTIPS&&window.VildaSession.
     document.addEventListener(type,function(){Promise.resolve().then(a)});
   });
   document.addEventListener("vilda:dob-restored",a);
+  document.addEventListener("vilda:unbound-form-changed",a);
   a(),i&&i.addEventListener("click",function(n){if(n.preventDefault(),!A()){var c=window.VildaSession&&window.VildaSession.TOOLTIPS.saveData.notLoggedIn||"Zapisywanie danych jest zarezerwowane dla zalogowanych u\u017Cytkownik\xF3w.";s(i,c);return}if(i.hasAttribute("disabled")){var z=i.getAttribute("data-tip")||"Aby zapisa\u0107 dane, uzupe\u0142nij wymagane pola.";s(i,z);return}if(window.vildaExport&&typeof window.vildaExport.saveUserData=="function"){/* P-ZAPIS-SIATKA: the overlay does not consume showTooltip. Avoid leaving
    the legacy one-shot tooltip wrapper installed after a successful save. */
 if(window.VildaSaveFeedback&&typeof window.VildaSaveFeedback.capture==="function"){

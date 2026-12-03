@@ -60,6 +60,8 @@ Przejście do Gabinetu zachowuje kontekst pracy. „Zamknij kartę pacjenta” o
 
 Gdy Start albo Gabinet przykrywa pacjenta z niezapisanymi danymi (np. po aktualizacji aplikacji lub ponownym otwarciu aplikacji na telefonie, gdy wizyty nie udało się wznowić), w menu bocznym w miejscu „Wyczyść” jest aktywne „Zamknij kartę pacjenta”. Otwiera ono kartę tego pacjenta i zadaje to samo pytanie o zamknięcie. Przy zapisanym pacjencie przycisk na Starcie pozostaje nieaktywny.
 
+W aplikacji z ekranu początkowego iPhone'a, gdy iOS zamknie aplikację w tle (P-PRZERWANA-PRACA), formularz przed zalogowaniem jest pusty. Jeżeli wizyta pacjenta z kartoteki miała niezapisane zmiany, po zalogowaniu tego samego konta aplikacja pyta „Przywrócić niezapisane dane pacjenta X?”. „Przywróć” otwiera kartę X z wizytą jak po odświeżeniu strony (zmiany niezapisane, strażnik zapisu działa), „Odrzuć” usuwa kopię. Inne konto na tym telefonie niczego nie widzi. Kopia wygasa wtedy, kiedy sesja zablokowałaby się z bezczynności; „Wyloguj się” i zapis wizyty ją usuwają.
+
 W Karcie pacjenta ponowne wybranie „Wczytaj tego pacjenta” sprawdza aktualnie wpisane dane. Przy niezapisanych zmianach lekarz może je zapisać, odrzucić albo anulować wczytywanie. Przy czystym formularzu wystarczy potwierdzić „Wczytaj ponownie”.
 
 Stan formularza i stan synchronizacji są prezentowane oddzielnie. Zapis na urządzeniu pozwala ponownie otworzyć wizytę lokalnie. Potwierdzenie synchronizacji pochodzi z transportu danych dla aktywnego konta.

@@ -4999,3 +4999,113 @@ rezerwują miejsca dla dawnego porównania (`vilda-summary-comparison-reserved`)
 działają jak dotąd. Wiersze, progi i interpretacje Podsumowania bez zmian. Opis: `docs/clinical/ALGORITHMS.md`,
 P-GABINET-PODSUMOWANIE. Testy: `tests/e2e/home-gabinet-podsumowanie-porownanie.spec.mjs`, wariant „start”
 w `tests/e2e/centile-summary-flash.spec.mjs`, `tests/unit/summary-tabs.test.mjs`.
+
+## Łatka P-PRZERWANA-PRACA — przerwana praca w aplikacji z ekranu początkowego (`vilda_persistence_adapter.js` 41 → 42, `ios26-ui.js` 48 → 49, `vilda_auth_ui.css` 95 → 96, nowy `vilda_przerwana_praca.js` 1, 2026-12-02)
+
+Decyzja właściciela 2026-12-02 („Zapytać po zalogowaniu”). Opis działania: `docs/clinical/ALGORITHMS.md`, wpis P-PRZERWANA-PRACA.
+
+**`vilda_persistence_adapter.js`.** Zmiana wprost w artefakcie, czytelny blok wstawiony między migracje startowe a `readShared`:
+
+- kotwica: `…}),n}catch{return!1}}Ge();` ← tu blok → `function F(e){` (po `Ge()` — migracji kopii pacjenta do `sessionStorage` w zwykłej karcie; wszystkie użyte deklaracje — `Z`, `a`, `I`, `T`, `M`, `R`, `storageKeys` — są wcześniej, więc bez strefy martwej `const`);
+- treść bloku jest czytelna w samym pliku (nagłówek `/* P-PRZERWANA-PRACA … */`): stałe `Bpp_SESJA`, `Bpp_LOKALNE`, `Bpp_TAB_WORK`, `Bpp_KLUCZE`, funkcje `Bpp_rekord`, `Bpp_odtworz`, `Bpp_nowyKontekst`, `Bpp_sprzatnij` i wywołanie `try{Bpp_odtworz()}catch{}try{Bpp_nowyKontekst()}catch{}try{Bpp_sprzatnij()}catch{}`;
+- eksport: `…getTabId:Re,isIosStandalonePwa:M,patientScopedStorageType:f` + `,TAB_WORK_KEYS:Bpp_TAB_WORK,DRAFT_KEYS:Bpp_KLUCZE`;
+- wersja adaptera `K="1.7.2"` → `"1.8.0"`.
+
+`je()`, `Ge()`, `B()`, `ue()`, `F()` i rejestr kluczy bez zmian. Poza aplikacją z ekranu początkowego (`M()` fałsz) i w pamięci karty (`R()`) każdy z trzech kroków kończy się przed dotknięciem magazynu (`Bpp_odtworz`, `Bpp_nowyKontekst`: `!M()||R()…`; `Bpp_sprzatnij`: `if(!M()||R())return 0;`). Testy: `tests/unit/przerwana-praca-adapter.test.mjs`.
+
+**`ios26-ui.js`.** Bramka banera aktualizacji (`Bab_powody()`, łatka P-AKTUALIZACJA-BRAMKA): po sprawdzeniu `VildaNoweUrzadzenie` jedna instrukcja więcej:
+
+```js
+try{var Bpp=window.VildaPrzerwanaPraca;Bpp&&typeof Bpp.czyAktywne=="function"&&Bpp.czyAktywne()&&e.push("przerwana-praca")}catch{}
+```
+
+Tokeny `ios26-ui.js?v=` w `vilda_gh_therapy_resource_audit.js` zrównane z nową wersją (strażnik `piny-wersji`).
+
+**`vilda_przerwana_praca.js`.** Czytelne źródło bez artefaktu (jak `vilda_nowe_urzadzenie.js`); ładowane `defer` zaraz po `vilda_auth_ui.js` na 8 stronach z logowaniem. W service workerze stoi w rdzeniu (`CORE_SHELL_URLS`) i jedzie zweryfikowaną paczką `runtime/visit-ui-precache` (lista `FILES` w `tools/build-visit-ui-precache.mjs`, typ w `createVisitUIPrecacheState`), więc instalacja nadal mieści się w limicie 600 żądań; plik ma własny klucz offline jak pozostali członkowie paczki. Okno korzysta z istniejących stylów `.vilda-auth-overlay-sheet` / `.vilda-auth-sheet` z `vilda_auth_ui.css`. Poprawki modułu z przeglądów: (1) kolejna blokada zapomina konto (`poBlokadzie`: `konto = null`), a każda sesja zastępuje poprzednie konto także bez kopert (`poOdblokowaniu`); (2) czekanie na pytanie po 120 s trwa co 2 s tylko przy kopertach innej karty (`czekaj`, `kopertyInnychKart`, `CZEKAJ_RZADKO_MS`), a koperta jest czytana ponownie tuż przed pytaniem; (3) nieudane „Przywróć” zdejmuje flagę przywracania (`przywroc`, `finally`); (4) blokada `user` („Wyloguj się — ustawię hasło później”) usuwa wszystkie koperty konta jak `manual`. Testy: `tests/unit/przerwana-praca-modul.test.mjs`.
+
+**`vilda_auth_ui.css`.** Na końcu pliku sekcja „P-PRZERWANA-PRACA”: przyciski okna leżą poza `.vilda-auth-root`, więc pod skórką szkła potrzebują reguł z `!important` (wzór: `.vilda-kr-arkusz`) — `.vilda-przerwana-praca-arkusz .vilda-auth-sheet-actions .vilda-auth-btn` (pełna szerokość, 46 px), wariant `-btn-primary` (`var(--primary)`), `:disabled`, `.vilda-przerwana-praca-blad` (`var(--danger)`) i `[hidden]`. Bez stylów wpisanych w JS (strażnik `css-style-elementow`).
+
+## Łatka P-FORMULARZ-BEZ-KARTY — formularz pacjenta z kartoteki bez otwartej karty (`custom-fixes.js` 89 → 90, `vilda_chrome.js` 371 → 372, `vilda_chrome.css` 67 → 68, `vilda_data_import_export.js` 138 → 139, `vilda_patient_documents.js` 11 → 12, `vilda_save_status_indicator.js` 56 → 57, `vilda_shell.js` 98 → 99, `vilda_unsaved_guard.js` 16 → 17, 2026-12-02, decyzja właściciela)
+
+Opis działania: `docs/clinical/ALGORITHMS.md`, wpis P-FORMULARZ-BEZ-KARTY.
+
+Kwalifikator prezentacji na stanie `new_patient`. Decyzje, ich stany, `decisionScopes`, powłoka, `k()` strażnika i listy dozwolonych stanów w CSS bez zmian. Każde wstawienie ma komentarz `P-FORMULARZ-BEZ-KARTY`.
+
+### `vilda_save_status_indicator.js` (artefakt zminifikowany z czytelnymi obszarami)
+
+Wstawienia w czytelnym obszarze:
+
+| Kotwica | Co wstawiono | Dlaczego |
+|---|---|---|
+| Po `function statusPatientId(){…}` | `function unboundRecordForm(state)` (warunki jak w ALGORITHMS) oraz `var unboundAnnounced` i `function announceUnboundForm()`. Ta druga ogłasza zmianę klucza `patientId\nname` zdarzeniem `vilda:unbound-form-changed` w mikrozadaniu. | Jedno źródło prawdy kwalifikatora dla chrome, strażnika, Dokumentów i klasycznego zapisu. Zdarzenie przemalowuje moduły, gdy zmienia się sam kwalifikator przy tym samym stanie. |
+| `H(state)`, przed `if(state===i.NEW_PATIENT)return "Nowy pacjent…"` | `var unbound=unboundRecordForm(state);if(unbound)return "Formularz pacjenta "+…+"bez otwartej karty. Nie można go zapisać — wyczyść formularz albo wybierz pacjenta z listy.";` | Uczciwy tytuł zamiast „Nowy pacjent”; neutralny, bo rekord mógł zniknąć (propozycję karty daje dopiero okno szczegółów po sprawdzeniu w sejfie). |
+
+Łatki w części zminifikowanej (każda kotwica jest w pliku dokładnie raz):
+
+| Kotwica | Co wstawiono | Dlaczego |
+|---|---|---|
+| `function g(){try{n.__vildaSaveStatusState=` | `announceUnboundForm();` na początku `g()` | `g()` maluje chip po każdym przejściu stanu, więc to stałe miejsce na ogłoszenie zmiany kwalifikatora. |
+| `typeof e.onPatientSaved=="function"&&e.onPatientSaved(function(t){W(t)}))}` | `,typeof e.onPatientDeleted=="function"&&e.onPatientDeleted(function(){scheduleSharedStatusReconcile()})` przed zamknięciem `)}` | Po usunięciu otwartej karty status przelicza się ze wspólnej referencji. Bez tego zostawało „Zapisano”. |
+| `getState:function(){return s},` | `getUnboundForm:function(state){return unboundRecordForm(state)},` | Publiczne API. Opcjonalny `state` pozwala strażnikowi pytać o świeżą decyzję `new_patient`, a nie o stan z opóźnionego nagłówka. |
+
+### `vilda_chrome.js` (czytelne obszary `Ch_`/`Cm_`; łatka w zminifikowanym `de`)
+
+| Kotwica | Co wstawiono | Dlaczego |
+|---|---|---|
+| `Ch_saveSource`, `return {win:win,…,caption:caption,` | `unbound:api.getUnboundForm?.()\|\|null,` przed `...api.getSavedVisitPresentation?.(visit)` | Źródło stanu niesie kwalifikator. |
+| `Ch_refreshSaveState`, `var statusSource=…` i po `if(state==="saved"&&statusSource?.draft)state="draft";` | `statusSource` bierze kwalifikator z prezentacji powłoki (`presentation.unbound`, tylko nazwa) albo ze źródła; `if(state==="new"&&statusSource?.unbound)state="unbound";` oraz `labels.unbound:"Formularz bez karty"`, nagłówek `header&&state==="unbound"?"Bez karty"`, `aria-label` nagłówka = tytuł | Stan prezentacji `unbound` istnieje tylko w chrome. Wskaźnik i decyzje zostają `new_patient`. Błąd i stan wczytywania mają pierwszeństwo. |
+| `var de={…,new_patient:{…},` (zminifikowane) | `unbound:{c1:"#b45309",c2:"#f59e0b",heroBg:"linear-gradient(135deg, rgba(245,158,11,0.16), rgba(180,83,9,0.05))",icon:…}` (karta przekreślona) | Paleta okna szczegółów: kolory statusu „Niezapisane zmiany”, nowa ikona. |
+| `Ch_paintVisitDetail`, obiekt `descriptions` | `unbound:"W formularzu są dane pacjenta…"` oraz usunięcie `[data-vilda-open-unbound-card]`, gdy stan nie jest `unbound` albo `__vildaPatientId` przycisku różni się od pacjenta kwalifikatora | Opis stanu. Propozycja karty znika, gdy formularz przestaje być „bez karty” albo dotyczy już innego pacjenta. |
+| Między `Cm_clearReopenContext` a `Cm_clearReopen` | `function Cm_clearUnboundContext()` i `function Cm_clearUnbound(context,opener)` | Kontekst „Wyczyść” dla Startu bez widocznego formularza. Funkcje leżą w wycinku `Cm_clearDisplayed`…`Cm_menuItem`, który wykonuje `chip-karta-pacjenta.test.mjs`. |
+| `Cm_clearCurrent`, po linii `Cm_clearReopenContext` | `if(!context&&!patientOnly){var unbound=Cm_clearUnboundContext();if(unbound)return Cm_clearUnbound(unbound,opener)}` | Kolejność: bieżący formularz → ponowne otwarcie karty (P-WYCZYSC-START) → formularz bez karty. |
+| `Cm_refreshClear` | `available` obejmuje kontekst bez karty. Etykiety „Wyczyść formularz” (menu i `[data-docpro-clear-label]`). Tytuł „Wyczyść formularz pacjenta {imię} (karta pacjenta nie jest otwarta)”. | Uczciwy opis akcji. |
+| Koniec `it()` (po ustawieniu fokusu); `}function te(){` rozdzielone | Wywołanie `Ch_offerUnboundCard();`. Funkcje `Ch_offerUnboundCard()` i `Cm_openUnboundCard(patientId,opener)` stoją między `it()` a `te()`. | Propozycja karty po potwierdzeniu rekordu w sejfie, z kontrolą sekwencji, tokenu sesji, źródła i braku otwartej karty. Kliknięcie sprawdza wszystko jeszcze raz (`same()` i ponowne `getPatient`); inaczej usuwa propozycję i pokazuje „Tej karty pacjenta nie ma już w kartotece albo formularz się zmienił.” `Ch_watchUnboundOffer(vault)` (raz na sejf, `WeakSet`) zdejmuje propozycję po `onPatientDeleted`, gdy rekordu już nie ma. Funkcje leżą w wycinku `it`…`te` testu chipa. |
+
+Wszystkie nowe napisy w `vilda_chrome.js` są zapisane jako `\uXXXX`, bo plik musi zostać czystym ASCII (`tests/unit/higiena-edytora-notatki.test.mjs`, „pliki bramki zostają czystym ASCII”).
+
+### `vilda_chrome.css`
+
+| Kotwica | Co wstawiono | Dlaczego |
+|---|---|---|
+| Po regule `…[data-save-state=new]` (`background:#fff4df; color:#8b5d10`) | `.vilda-header-menu :is(.chrome-menu-save-status,.chrome-header-save-status)[data-save-state=unbound]{background:#fff4df!important;color:#8b5d10!important}` | Kolor statusu „Bez karty”: ten sam stonowany bursztyn co „Niezapisane zmiany” / „Nowy pacjent”. Nie fiolet. |
+
+### `vilda_unsaved_guard.js` (czytelny)
+
+| Kotwica | Co wstawiono | Dlaczego |
+|---|---|---|
+| Przed `function VildaGuardDecisionCurrent` | `function VildaGuardUnboundForm()`: `L().getUnboundForm("new_patient")` w try/catch | Kwalifikator świeżej decyzji. |
+| `VildaGuardRunDecision`, przed `var saveBlocked` | `var unbound = isNew && !rapid && !clcrPending ? VildaGuardUnboundForm() : null;` plus nadpisanie `copy` (`variant:"dirty"`, `primary:""`, „Odrzuć formularz i wyczyść/wczytaj”) | Brak zapisu = brak duplikatu. `k()` i pozostałe powody bez zmian. |
+| `var who = isNew ? …` | Gałąź dla `unbound`: „W formularzu: {imię} (bez otwartej karty)” | Uczciwa linia kontekstu. |
+| Ikona nagłówka okna | `isNew && !unbound ? "＋" : "✎"` | Formularz bez karty to nie nowy pacjent. |
+
+### `vilda_patient_documents.js` (czytelny)
+
+| Kotwica | Co wstawiono | Dlaczego |
+|---|---|---|
+| Przed `function sameOwner(a, b)` | `function unboundForm()` (try/catch wokół `w.VildaSaveStatusIndicator.getUnboundForm()`) | — |
+| `readiness()`, po gałęzi `visibleContext() === 'separate'`, **przed** `!(current = owner())` | `else if (unboundForm()) { reason = 'Dokumenty wymagają otwartej karty pacjenta.'; phase = 'unavailable'; }` | Przed kontrolą właściciela, bo `VildaPanelPacjent.wlasciciel()` może dalej wskazywać kartę, której już nie ma. |
+| Po `d.addEventListener('vilda:professional-summary-updated', publish);` | Słuchacz `vilda:unbound-form-changed` → `invalidate()` dla nieaktualnego otwartego okna albo `publish()` | Powłoka (`Dpd_mirror`) dostaje nowy stan bez innego zdarzenia. |
+
+### `custom-fixes.js` (artefakt zminifikowany, czytelny obszar bramki zapisu `a()`)
+
+| Kotwica | Co wstawiono | Dlaczego |
+|---|---|---|
+| Między `else if(w && window.__VILDA_HOME_GABINET_PREVIEW__===true && …)d=…;` a `// DOB and intake are restored asynchronously.` | `if(!d)try{var Bfb=window.VildaSaveStatusIndicator?.getUnboundForm?.();if(Bfb)d="Formularz pacjenta…nie ma otwartej karty, więc nie można go zapisać. Wyczyść formularz albo wybierz pacjenta z listy."}catch{}` | Klasyczny zapis formularza bez karty utworzyłby duplikat pacjenta. |
+| Po `document.addEventListener("vilda:dob-restored",a);` | `document.addEventListener("vilda:unbound-form-changed",a);` | Bramka przelicza się przy zmianie kwalifikatora. |
+
+W `unboundRecordForm` po przeglądzie doszedł warunek ponowienia A13: `if(data&&typeof data.hasRejectedSaveRetry==="function"&&data.hasRejectedSaveRetry()===true)return null;` (po warunku anonimowego pliku JSON).
+
+### `vilda_shell.js` (czytelny)
+
+| Kotwica | Co wstawiono | Dlaczego |
+|---|---|---|
+| `Sp_begin`, po `var visibleState=…` | `var unboundForm=…api.getUnboundForm(visibleState)…` i w `next` pole `unbound:unboundForm?Object.freeze({name:…}):null` | Trasa bez formularza i ładujący się panel mówią dalej „Bez karty”. Z formularza przechodzi tylko imię i nazwisko (już obecne w tytule widoku). |
+| `Sp_presentation`, po `var result={…}` | `if(result.state==="new_patient"&&view.unbound)result.unbound=view.unbound;` | Chrome czyta kwalifikator z prezentacji. |
+
+### `vilda_data_import_export.js` (artefakt zminifikowany z czytelnymi obszarami)
+
+| Kotwica | Co wstawiono | Dlaczego |
+|---|---|---|
+| API, po `isCurrentAnonymousFile:function(){…},` | `hasRejectedSaveRetry:function(){return !!(Bzu_odm&&Bzu_odm.lld&&Bzu_odm.lld===r.lastLoadedData&&!(Bzu_odm.y&&!Bzu_odm.tenSam))},` | Po odmowie A13 (karta usunięta albo scalona z kartą o tej samej tożsamości) formularz ma zaprojektowaną trasę ponowienia; kwalifikator jej nie blokuje. |
+| `We()` (`updateSaveBtnVisibility`), po `const action=getHomeVisitSaveAction();if(action)n=!action.reason;` | `try{if(n&&r.VildaSaveStatusIndicator?.getUnboundForm?.())n=false}catch{}` | Druga funkcja malująca przycisk zapisu nie odblokowuje go po edycji pola. |
+| Gałąź udanego własnego zapisu, po `r.lastLoadedData=JSON.parse(JSON.stringify(a));` | `homeFileRestorePresentation(false);` | Plik JSON zapisany jako karta przestaje być „niezależnym plikiem” we wszystkich ramkach karty przeglądarki (`vildaHomeIndependentFileRestore`). |

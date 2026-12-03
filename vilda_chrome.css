@@ -3068,6 +3068,11 @@ html.vilda-phone body.vilda-header-menu .chrome-header-search {
   background: #fff4df!important;
   color: #8b5d10!important
 }
+/* P-FORMULARZ-BEZ-KARTY: „Bez karty” — the muted amber of dirty/new until the owner approves a mockup. */
+.vilda-header-menu :is(.chrome-menu-save-status,.chrome-header-save-status)[data-save-state=unbound] {
+  background: #fff4df!important;
+  color: #8b5d10!important
+}
 .vilda-header-menu :is(.chrome-menu-save-status,.chrome-header-save-status)[data-save-state=saving] {
   background: #e9f5f2!important;
   color: #087b7d!important

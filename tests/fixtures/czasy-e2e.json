@@ -169,6 +169,7 @@
     "home-entry-rollout.spec.mjs": 69.2,
     "home-gabinet-adult-vitals.spec.mjs": 26.4,
     "home-gabinet-directory.spec.mjs": 0.4,
+    "home-gabinet-formularz-bez-karty.spec.mjs": 46,
     "home-gabinet-icd10-favorites.spec.mjs": 25.3,
     "home-gabinet-lab-documentation.spec.mjs": 12.8,
     "home-gabinet-navigation.spec.mjs": 139,
