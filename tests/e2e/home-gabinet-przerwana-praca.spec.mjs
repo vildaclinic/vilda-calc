@@ -104,6 +104,18 @@ function sealedHeights(page) {
   }, ENVELOPE);
 }
 
+// Heights in the live form state, from the same keys and in the same order as the copy seals them.
+function liveHeights(page) {
+  return page.evaluate(() => {
+    const find = o => (!o || typeof o !== 'object') ? []
+      : Object.entries(o).flatMap(([k, v]) => (k === 'height' ? [String(v)] : []).concat(find(v)));
+    return window.VildaPersistence.TAB_WORK_KEYS.scoped.flatMap(key => {
+      const raw = sessionStorage.getItem(key) ?? localStorage.getItem(key);
+      try { return raw == null ? [] : find(JSON.parse(raw)); } catch { return []; }
+    });
+  });
+}
+
 test('phone: an unsaved visit is cleared before sign-in and restored after "Przywróć"', { tag: '@gabinet-webkit' }, async ({ context }) => {
   await context.addInitScript(homeScreenApp);
   await offline(context);
@@ -113,8 +125,12 @@ test('phone: an unsaved visit is cleared before sign-in and restored after "Przy
   await expect.poll(() => sealedHeights(opened), { timeout: 15_000 }).toContain('154');
   await frame.locator('#height').fill('155');
   await frame.locator('#height').blur();
-  await expect.poll(() => sealedHeights(opened), { timeout: 15_000 }).toContain('155');
-  expect(await sealedHeights(opened)).not.toContain('154');
+  // One edit reaches storage in more than one write: the field first, then the derived growth-tempo
+  // pair. The module re-seals after each, so wait until the copy matches the current form state.
+  await expect.poll(async () => {
+    const [sealed, live] = [await sealedHeights(opened), await liveHeights(opened)];
+    return { current: sealed.includes('155'), earlier: sealed.includes('154'), matchesForm: JSON.stringify(sealed) === JSON.stringify(live) };
+  }, { timeout: 15_000 }).toEqual({ current: true, earlier: false, matchesForm: true });
   const sealed = await envelopes(opened);
   expect(sealed).toHaveLength(1);
   expect(sealed[0][0]).toBe(first[0][0]);
