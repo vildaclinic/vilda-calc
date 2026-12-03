@@ -21,7 +21,7 @@
 //       (Ct przez Ft) — koperta pnote równa elementowi eksportu w tej samej chwili (charakteryzacja).
 //   B7  zegar statycznie: domknięcie wywołań każdego buildera po deklaracjach pliku (acorn + eslint-scope): bez new Date() /
 //       new Date bez argumentu, Date(…), Date.now(…), performance.now, Date[…] przez nawias; new Date(<arg>) to parsowanie (dozwolone). Jawne wyjątki
-//       (filtry wygaśnięcia, chwila nie trafia do treści): Bkz_czytaj (Date.now() → Bkz_czysc: treść kosza 30 dni, nagrobek
+//       (filtry wygaśnięcia, chwila nie trafia do treści): Bkz_listaMetadanych (Date.now() → Bkz_czysc: treść kosza 30 dni, nagrobek
 //       365 dni) i Ct (Date.now() + 365 dni w normalizacji Ft). Bez wywołań legacy (is, us, ls, ds, cs, Qb0, Qb1, Gc5, Gc3,
 //       Bkz_eksport, Bsw_deltaNagrobka) i bez V/Le w domknięciu. Strażnik: każda funkcja Bev_ bloku jest sklasyfikowana.
 //       E2-PR3a4 (przegląd kolejki, część a): Bev_chwila i Bev_pary czyste (lista czystych); Bev_przeglad
@@ -631,9 +631,12 @@ describe('B6/B7: bez zegara', () => {
     const wBloku = [...dekl.keys()].filter((n) => n.startsWith('Bev_')).sort();
     expect(wBloku, 'każda funkcja Bev_ jest na liście czystych, szyfrowania/zastosowania, przeglądu kolejki albo odsyłania').toEqual([...CZYSTE, ...SZYFROWANIE_I_ZASTOSOWANIE, ...PRZEGLAD, ...ODSYLANIE].sort());
     const WYJATKI = {
-      Bkz_czytaj: 'Date.now() wyłącznie jako chwila filtra Bkz_czysc (treść kosza 30 dni, nagrobek 365 dni) — ten sam filtr co exportSyncPayload; chwila nie trafia do treści',
+      Bkz_listaMetadanych: 'Date.now() wyłącznie jako chwila filtra Bkz_czysc (treść kosza 30 dni, nagrobek 365 dni) — ten sam filtr co exportSyncPayload; chwila nie trafia do treści',
       Ct: 'Date.now() + 365 dni w normalizacji Ft: data kliniczna dalej niż rok od dziś → null — ta sama normalizacja co exportSyncPayload',
     };
+    expect(wytnijFunkcje(src, 'Bkz_czytaj')).toContain('return Bkz_listaMetadanych(await I().getUserMeta(b), check);');
+    expect(zegar(dekl.get('Bkz_listaMetadanych'))).toEqual(['Date.now']);
+    expect(wytnijFunkcje(src, 'Bkz_listaMetadanych')).toContain('return Bkz_czysc(surowa, Date.now()).lista;');
     const d = domkniecie(CZYSTE);
     const zZegarem = [...d].filter((n) => zegar(dekl.get(n)).length).sort();
     expect(zZegarem, 'funkcje z zegarem w domknięciu builderów = jawne wyjątki').toEqual(Object.keys(WYJATKI).sort());

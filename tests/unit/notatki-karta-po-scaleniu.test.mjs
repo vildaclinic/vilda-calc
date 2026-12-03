@@ -269,7 +269,14 @@ describe('E2-PR3c4 — strażnik źródła reguły karty notatki', () => {
     expect(zmien).toContain('n = await h.getPatientNoteForUser(b, g.id);');
     expect(zmien).toContain('if (!n || n.patientId === pid || n.patientId !== e.patientId || n.rev !== e.rev || n.updatedAtISO !== e.updatedAtISO) return;');
     expect(zmien).toContain('await Bnp_zapiszKarte(h, n, pid, opcje);');
-    expect(zapisz).toContain('Bses_pilnuj(opcje);\n  if (I() !== h) throw Bses_blad();\n  await h.putPatientNoteForUser(b, PatientClinicalWriteValue(b, Object.assign({}, n, { patientId: pid })));');
+    // Podczas przygotowania importu h zbiera zmiany, a prywatny znacznik wiąże go z magazynem źródłowym.
+    // Zwykłe scalanie sprawdza h. W obu przypadkach strażnicy poprzedzają jedyny zapis.
+    expect(zapisz).toContain([
+      'Bses_pilnuj(opcje);',
+      '  if (I() !== (opcje && opcje.Bpb_imp === Bpb_IMPORT && opcje.importNoteSource || h)) throw Bses_blad();',
+      '  await h.putPatientNoteForUser(b, PatientClinicalWriteValue(b, Object.assign({}, n, { patientId: pid })));',
+    ].join('\n'));
+    expect(zapisz.match(/\.putPatientNoteForUser\(/g)).toHaveLength(1);
   });
 });
 

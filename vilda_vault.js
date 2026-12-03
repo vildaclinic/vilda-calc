@@ -12662,7 +12662,6 @@ function CareMvpSyncEqual(left, right) {
   if (left === right || left == null && right == null) return true;
   if (!left || !right || typeof left !== 'object' || typeof right !== 'object'
       || Array.isArray(left) !== Array.isArray(right)) return false;
-  if (tag !== '[object Object]' && tag !== '[object Array]') return false;
   if (Array.isArray(left) && left.length !== right.length) return false;
   const keys = Array.from(new Set(Object.keys(left).concat(Object.keys(right))));
   return keys.every(function (key) { return CareMvpSyncEqual(left[key], right[key]); });
