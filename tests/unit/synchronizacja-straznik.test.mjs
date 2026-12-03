@@ -181,15 +181,20 @@ describe('Wysyłka nie nadpisuje chmury bez scalenia', () => {
     d.sejf.zajety = true;
 
     await expect(d.sync.syncPull()).rejects.toMatchObject({ code: 'MERGE_BUSY' });
-    expect(d.stanSlotu(), 'slot zapamiętany, ale bez ETagu').toMatchObject({ registered: true, localEtag: null });
+    expect(d.stanSlotu(), 'brak lokalnego stanu po przerwanym pobraniu').toBeNull();
+    expect(d.sejf.confirmed, 'brak potwierdzenia nieprzyjętego zrzutu').toBeUndefined();
 
     await expect(d.sync.syncPush(), 'wysyłka najpierw pobiera i scala — i tu się przerywa').rejects.toMatchObject({ code: 'MERGE_BUSY' });
     expect(srv.puty, 'chmura nienadpisana').toHaveLength(0);
     expect(srv.etag).toBe('1'.padStart(32,'0'));
+    expect(d.stanSlotu(), 'nieudana próba wysyłki także nie zapisuje lokalnego stanu').toBeNull();
+    expect(d.sejf.scalenia).toBe(0);
 
     d.sejf.zajety = false;
     const wynik = await d.sync.syncPush();
     expect(wynik.action).toBe('uploaded');
+    expect(d.sejf.confirmed).toBe(srv.etag);
+    expect(d.stanSlotu()).toMatchObject({ registered: true, localEtag: srv.etag });
     expect(srv.puty).toHaveLength(1);
     expect(srv.puty[0].ifMatch, 'PUT z ETagiem scalonej treści').toBe('"'+'1'.padStart(32,'0')+'"');
     const wChmurze = await odszyfruj(srv.blob, d.klucz);

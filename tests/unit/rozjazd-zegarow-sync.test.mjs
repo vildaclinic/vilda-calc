@@ -159,7 +159,11 @@ describe('G17 — droga werdyktu do lekarza', () => {
   it('rozgłasza na każdej ścieżce scalania, nie tylko na jednej', () => {
     expect(SYNC.match(/mergeSyncPayload\(/g), 'pobranie i odtworzenie poprzedniej kopii').toHaveLength(2);
     expect(SYNC).toContain('return Nv(J.staleDevice),Qcs(et&&et.clockSkew||null),');
-    expect(SYNC).toMatch(/merged\s*=\s*await vault\.mergeSyncPayload\(historical\);\s*check\(\);\s*Qcs\(merged\s*&&\s*merged\.clockSkew\s*\|\|\s*null\)/);
+    const start = SYNC.indexOf('var merged=await LegacyMergeExclusive(vault,check,');
+    expect(start).toBeGreaterThan(-1);
+    const restore = SYNC.slice(start, SYNC.indexOf('var restored=', start));
+    expect(restore).toMatch(/await LegacySnapshotCurrent\(material,head,check\);\s*check\(\);\s*return vault\.mergeSyncPayload\(historical\);/);
+    expect(restore).toMatch(/}\);\s*check\(\);\s*Qcs\(merged\s*&&\s*merged\.clockSkew\s*\|\|\s*null\)/);
     const i = SYNC.indexOf('if(v.status===409){');
     expect(SYNC.slice(i, SYNC.indexOf('else if(v.status===429)', i)), 'gałąź 409 pobiera dla tej samej sesji i slotu').toContain('await Y(null,check,n),check()');
   });

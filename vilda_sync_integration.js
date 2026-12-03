@@ -307,8 +307,6 @@ function warnCloudPublicationRefused() {
   message.textContent = 'Chmura nie przyjęła zmian po wygaśnięciu PRO. Przed zamknięciem karty lub zablokowaniem sejfu pobierz zaszyfrowaną kopię danych z tej sesji. Wybierz bezpieczne miejsce na plik.';
   button.type = 'button'; button.className = 'vilda-auth-btn'; button.textContent = 'Pobierz zaszyfrowaną kopię';
   status.setAttribute('role','status');
-  panel.style.cssText = 'position:fixed;inset:auto 0 0;z-index:2147483646;padding:.65rem 1rem max(.65rem,env(safe-area-inset-bottom));background:#fff8df;color:#31271c;border-top:2px solid #805b16;max-height:45vh;overflow:auto;text-align:left;';
-  message.style.margin = '0 0 .4rem'; status.style.margin = '0';
   panel.append(message,button,status);
   const state = {vault,session:vault.captureSyncOperationSession(),panel,revision:0};
   cloudWarning = state;
@@ -324,7 +322,9 @@ function warnCloudPublicationRefused() {
       if (!currentCloudWarning(state)) return;
       const link = doc.createElement('a'), url = n.URL.createObjectURL(new n.Blob([JSON.stringify(envelope)],{type:'application/octet-stream'}));
       try {
-        link.href = url; link.download = 'kopia_sesji_' + new Date().toISOString().slice(0,10) + '.wiw';
+        const now = new Date();
+        const localDay = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0,10);
+        link.href = url; link.download = 'kopia_sesji_' + localDay + '.wiw';
         doc.body.appendChild(link); link.click();
         status.textContent = 'Sprawdź, czy plik został pobrany. Po kolejnych zmianach pobierz nową kopię.';
       } finally { link.remove(); n.setTimeout(() => n.URL.revokeObjectURL(url), 30000); }

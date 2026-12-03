@@ -91,6 +91,8 @@ it('serializes full merges in separate tabs when Web Locks are unavailable and r
   const firstEntered=new Promise(r=>{entered=r;}), firstReleased=new Promise(r=>{release=r;}), order=[];
   const one=service().withLegacyFullLock(async()=>{order.push(1);entered();await firstReleased;throw Error('fictional merge');});
   await firstEntered; const two=service().withLegacyFullLock(async()=>{order.push(2);});
-  await new Promise(r=>setTimeout(r,10)); expect(order).toEqual([1]); release();
+  await new Promise(resolve => { setTimeout(resolve, 10); });
+  expect(order).toEqual([1]);
+  release();
   await expect(one).rejects.toThrow('fictional merge'); await two; expect(order).toEqual([1,2]);
 });

@@ -608,7 +608,7 @@ describe('B6/B7: bez zegara', () => {
       'Bev_plist', 'Bev_plisttomb', 'Bev_pref', 'Bev_pk', 'Bev_pktomb', 'Bev_cred'];
     const CZYSTE = [...BUILDERY, 'Bev_obiekt', 'Bev_id', 'Bev_ma', 'Bev_kluczeW', 'Bev_kopia', 'Bev_blad', 'Bev_nieczytelne', 'Bev_devPoprawny',
       'Bev_pelnyPoprawny', 'Bev_koperta', 'Bev_kartaPoprawna', 'Bev_sekcjaPoprawna', 'Bev_sprawdz', 'Bev_utf8', 'Bev_zDlugosci',
-      'Bev_bajty', 'Bev_start', 'Bev_odszyfruj', 'Bev_moze', 'Bev_meta', 'Bev_karta', 'Bev_poprawka', 'Bev_wersja', 'Bev_poZapisie',
+      'Bev_bajty', 'Bev_bindingBytes', 'Bev_start', 'Bev_odszyfruj', 'Bev_moze', 'Bev_meta', 'Bev_karta', 'Bev_poprawka', 'Bev_wersja', 'Bev_poZapisie',
       'Bev_grupuj', 'Bev_porcje', 'Bev_wpisKosza', 'Bev_zListy', 'Bev_jako',
       // E2-PR3a4: chwila zmiany encji i pary z ładunku scalania (przegląd kolejki).
       'Bev_chwila', 'Bev_pary'];

@@ -2976,6 +2976,7 @@ const CORE_SHELL_URLS = [
   '/vilda_auth_ui.css?v=93',
   '/vilda_auth_ui.css?v=94',
   '/vilda_auth_ui.css?v=95',
+  '/vilda_auth_ui.css?v=96',
   '/vilda_urodzeniowe_rozbieznosc.css?v=1',
   '/vilda_file_export.js',
   '/vilda_file_export.js?v=4',

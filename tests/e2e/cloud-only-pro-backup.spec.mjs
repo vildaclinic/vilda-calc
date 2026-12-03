@@ -4,6 +4,7 @@ import { prepareFictionalPlan } from '../support/fictional-pro-fixture.mjs';
 import { utworzAtrapeWorkera } from '../support/atrapa-workera-sync.mjs';
 import { podlaczAtrapeDoKontekstu } from '../support/atrapa-workera-route.mjs';
 
+test.use({ timezoneId: 'Europe/Warsaw' });
 test.beforeEach(prepareFictionalPlan);
 
 test('Cloud-only keeps an unpaid change in this tab and downloads a recoverable encrypted backup only on request', async ({ page, context }) => {
@@ -38,6 +39,8 @@ test('Cloud-only keeps an unpaid change in this tab and downloads a recoverable 
   for (const name of ['vilda_init', 'vilda_crypto', 'vilda_sync_epoch', 'vilda_vault', 'vilda_epoch_sync', 'vilda_sync', 'vilda_sync_integration']) {
     await page.addScriptTag({ url: '/' + name + '.js' });
   }
+  await page.addStyleTag({ url: '/style.css' });
+  await page.addStyleTag({ url: '/vilda_auth_ui.css' });
   const downloads = [];
   page.on('download', download => downloads.push(download));
   const result = await page.evaluate(async password => {
@@ -65,12 +68,15 @@ test('Cloud-only keeps an unpaid change in this tab and downloads a recoverable 
   await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })));
   expect(await guarded()).toBe(true);
   expect(downloads).toHaveLength(0);
+  await page.clock.setFixedTime(new Date('2026-07-14T22:30:00Z')); // 15 July on the doctor's device.
   const started = page.waitForEvent('download');
   const downloadButton = banner.getByRole('button', { name: 'Pobierz zaszyfrowaną kopię' });
+  await expect(banner).toHaveCSS('position', 'fixed');
   await expect(downloadButton).toBeInViewport();
   await downloadButton.click();
   const download = await started;
-  expect(download.suggestedFilename()).toMatch(/^kopia_sesji_.*\.wiw$/);
+  expect(download.suggestedFilename()).toBe('kopia_sesji_2026-07-15.wiw');
+  await page.clock.setSystemTime(new Date());
   const bytes = await readFile(await download.path(), 'utf8');
   expect(bytes).not.toContain('Wyłącznie');
   expect(bytes).not.toContain(result.visit);

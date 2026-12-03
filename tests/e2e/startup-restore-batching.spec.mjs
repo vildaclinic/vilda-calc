@@ -162,6 +162,10 @@ async function open(page, route, shell) {
   await owner.locator('#height').fill('159');
   await owner.locator('#weight').fill('47');
   await owner.locator('#weight').blur();
+  if (route === 'start') {
+    // Gabinet starts on Podsumowanie. Open the chart once while preparing the visit.
+    await owner.getByRole('tab', { name: 'Siatka centylowa', exact: true }).click();
+  }
   await expect.poll(() => owner.evaluate(() => window.VildaCentileLivePanel?.getState()), { timeout: 30_000 })
     .toMatchObject({ status: 'ready', patientId: id });
   await settled(owner);
