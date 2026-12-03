@@ -7,6 +7,7 @@
 // do Analizy po zapisie punktu. Wszystkie osoby i punkty leczenia są fikcyjne; sejf efemeryczny. Wiek pacjenta 13 lat
 // i punkty poza miesiącami pomiarów fikstury (bez arkusza „Ktoś inny zmienił…”).
 import { expect, test } from '../support/test-czas.mjs';
+import { naPelnymChromium } from '../support/pelny-chromium.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { createFictionalVault, fictionalPatient, readyForPatient } from '../support/centile-live-fixture.mjs';
 
@@ -517,7 +518,9 @@ test('„Edytuj wizytę z 17.06.2026” z Karty: zmiana masy w Analizie i punkt 
   await expect(tiles).toBeVisible();
   const tilesBefore = await tiles.innerText();
   await frame.locator(`${BLOCK} .vpt-ghp-note`).getByRole('button', { name: 'Edytuj wizytę z 17.06.2026', exact: true }).click();
-  await expect.poll(async () => (await encounter(frame, id)).mode).toBe('edit');
+  // Opening the edit restores the visit — under CI load it takes more than the default 5 s (the shared navigation helper
+  // gives the restore 90 s).
+  await expect.poll(async () => (await encounter(frame, id)).mode, { timeout: 30_000 }).toBe('edit');
   const { visitId, snapshotId, revision } = await encounter(frame, id);
   expect(revision).toBe(0);
   await expect(frame.locator(BLOCK)).toHaveAttribute('data-gh-points', 'wizyta');
@@ -687,7 +690,7 @@ test('odmowa odczytu najnowszej wizyty (stan 6) obowiązuje do zmiany wizyty: po
   });
   const editFromBlock = async () => {
     await frame.locator(`${BLOCK} .vpt-ghp-note`).getByRole('button', { name: 'Edytuj wizytę z 17.06.2026', exact: true }).click();
-    await expect.poll(async () => (await encounter(frame, id)).mode).toBe('edit');
+    await expect.poll(async () => (await encounter(frame, id)).mode, { timeout: 30_000 }).toBe('edit');
     await analysis(frame);
     await frame.waitForFunction(patientId => window.VildaPanelPacjent.wlasciciel() === patientId && !window.VildaDobAge.restorePending()
       && !window.__vildaPersistRestoring, id);
@@ -899,43 +902,46 @@ test('wynik zapisu przy ukrytej zakładce Karty: dociera do czytnika raz, gdy bl
 
 // The doctor switches to another browser window right after „Zapisz punkt” (the page stays visible, the window loses focus)
 // and comes back later. Real window focus: Playwright's focus emulation off (CDP, Chromium only), another page in front.
-test('okno przeglądarki w tle zaraz po „Zapisz punkt”: po powrocie fokus w bloku, wynik zapisu dociera do czytnika raz', async ({ page, browserName }) => {
+test('okno przeglądarki w tle zaraz po „Zapisz punkt”: po powrocie fokus w bloku, wynik zapisu dociera do czytnika raz', async ({ playwright, browserName, launchOptions, baseURL, chwila }) => {
   test.skip(browserName !== 'chromium', 'prawdziwy fokus okna (emulacja fokusu wyłączona przez CDP) jest tylko w Chromium');
-  const { frame, id } = await setupWith(page, { points: POINTS });
-  const visitId = await newVisitWithMeasurement(frame, id);
-  await openTreatment(frame);
-  const dialog = await openDialog(frame);
-  await dialog.getByRole('button', { name: 'Dalej', exact: true }).click();
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send('Emulation.setFocusEmulationEnabled', { enabled: false });
-  await page.bringToFront();
-  await expect.poll(() => frame.evaluate(() => document.hasFocus())).toBe(true);
-  await startDeliveryLog(frame);
-  await dialog.getByRole('button', { name: 'Zapisz punkt', exact: true }).click();
-  await expect(frame.locator(DIALOG)).toHaveCount(0);
-  const other = await page.context().newPage();
-  try {
-    await other.bringToFront();
-    await expect.poll(() => frame.evaluate(() => document.hasFocus())).toBe(false);
-    // In the background: the visit is saved, the card rebuilds and the receipt stands in the block — the screen reader hears
-    // nothing from a window without focus.
-    await expect.poll(async () => (await visitRow(frame, id, visitId))?.points.length ?? 0, { timeout: 20_000 }).toBe(5);
-    await expect(frame.locator(`${BLOCK} .vpt-ghp-status`)).toContainText('Zapisano punkt „Kontynuacja leczenia”');
-    await page.waitForTimeout(4000);
-    expect(await frame.evaluate(() => document.hasFocus()), 'okno przez cały czas w tle').toBe(false);
-    expect(await deliveries(frame, 'Zapisano punkt'), 'w tle czytnik nic nie słyszy').toHaveLength(0);
-  } finally {
+  // Prawdziwy fokus okna — pełny Chromium także w CI (tests/support/pelny-chromium.mjs).
+  await naPelnymChromium({ playwright, launchOptions, baseURL, chwila }, async page => {
+    const { frame, id } = await setupWith(page, { points: POINTS });
+    const visitId = await newVisitWithMeasurement(frame, id);
+    await openTreatment(frame);
+    const dialog = await openDialog(frame);
+    await dialog.getByRole('button', { name: 'Dalej', exact: true }).click();
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setFocusEmulationEnabled', { enabled: false });
     await page.bringToFront();
-    await other.close();
-  }
-  // Back in the window: the focus is in the block and the receipt reaches the screen reader once — by the focus the
-  // browser gives back, or by the region filled after the return.
-  await expect.poll(() => frame.evaluate(() => document.hasFocus())).toBe(true);
-  await expect.poll(async () => (await deliveries(frame, 'Zapisano punkt')).length, { timeout: 5_000 }).toBe(1);
-  expect(await focusInBlock(frame), 'po powrocie fokus w bloku, nie na <body>').toBe(true);
-  await page.waitForTimeout(2000);
-  expect(await deliveries(frame, 'Zapisano punkt'), 'wynik zapisu raz').toHaveLength(1);
-  expect(await focusInBlock(frame)).toBe(true);
+    await expect.poll(() => frame.evaluate(() => document.hasFocus())).toBe(true);
+    await startDeliveryLog(frame);
+    await dialog.getByRole('button', { name: 'Zapisz punkt', exact: true }).click();
+    await expect(frame.locator(DIALOG)).toHaveCount(0);
+    const other = await page.context().newPage();
+    try {
+      await other.bringToFront();
+      await expect.poll(() => frame.evaluate(() => document.hasFocus())).toBe(false);
+      // In the background: the visit is saved, the card rebuilds and the receipt stands in the block — the screen reader hears
+      // nothing from a window without focus.
+      await expect.poll(async () => (await visitRow(frame, id, visitId))?.points.length ?? 0, { timeout: 20_000 }).toBe(5);
+      await expect(frame.locator(`${BLOCK} .vpt-ghp-status`)).toContainText('Zapisano punkt „Kontynuacja leczenia”');
+      await page.waitForTimeout(4000);
+      expect(await frame.evaluate(() => document.hasFocus()), 'okno przez cały czas w tle').toBe(false);
+      expect(await deliveries(frame, 'Zapisano punkt'), 'w tle czytnik nic nie słyszy').toHaveLength(0);
+    } finally {
+      await page.bringToFront();
+      await other.close();
+    }
+    // Back in the window: the focus is in the block and the receipt reaches the screen reader once — by the focus the
+    // browser gives back, or by the region filled after the return.
+    await expect.poll(() => frame.evaluate(() => document.hasFocus())).toBe(true);
+    await expect.poll(async () => (await deliveries(frame, 'Zapisano punkt')).length, { timeout: 5_000 }).toBe(1);
+    expect(await focusInBlock(frame), 'po powrocie fokus w bloku, nie na <body>').toBe(true);
+    await page.waitForTimeout(2000);
+    expect(await deliveries(frame, 'Zapisano punkt'), 'wynik zapisu raz').toHaveLength(1);
+    expect(await focusInBlock(frame)).toBe(true);
+  });
 });
 
 // A receipt cut off by a card rebuild right after its delivery reaches the screen reader once more — but not when the doctor
