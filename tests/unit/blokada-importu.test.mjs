@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
+import { oknoMagazynu, SKRYPTY_PUNKTU } from '../support/okno-magazynu.mjs';
 
 // P-BLOKADA-IMPORT (zlecenie właściciela 2026-10-07: przegląd „co dalej po #518”, punkt 4, część 2: A3, A5, A6, A9).
 //
@@ -180,12 +181,14 @@ function obserwuj(p) {
 const idWersji = async (v, pid) => (await v.getPatient(pid)).snapshots.map((s) => s.snapshotId);
 const wKoszu = async (v) => (await v.listTrashedSnapshots()).map((e) => e.snapshotId);
 
-/* Wersja S z pliku (albo z kopii) leży w koszu; import wpisał ją już do karty i stoi przed zdjęciem jej nagrobka. W tym
-   czasie druga karta scala ładunek bez kart (koniec scalania stosuje nagrobki z kosza). */
-async function koszIScalanie(d, importuj) {
+/* Pełna kopia konta zapisuje wersję i osobno usuwa jej nagrobek. */
+function przedUsunieciemNagrobka(d) {
   let wpisana = false;
   d.pulapka('putSnapshotForUser', (_u, rek) => { if (rek && rek.snapshotId === d.S) wpisana = true; return false; });
-  const p = d.pulapka('getUserMeta', () => wpisana);
+  return d.pulapka('getUserMeta', () => wpisana);
+}
+/* Wersja z kosza wraca z kopii. Druga karta w tym czasie stosuje nagrobki z chmury. */
+async function koszIScalanie(d, p, importuj) {
   const imp = obserwuj(importuj());
   await p.osiagnieta;
   const scal = obserwuj(d.B.mergeSyncPayload({ schemaVersion: 1, patients: [], tombstones: [] }));
@@ -205,8 +208,8 @@ for (const [tryb, dwieKarty] of [['dwie karty, Web Locks', true], ['jedna karta,
       await chwila(5);
       await d.A.savePatient(payload([60, 66, 70]), { patientId: pid, dedup: false });
 
-      // Import stoi tuż przed zapisem rekordu karty.
-      const p = d.pulapka('putPatientForUser', (_u, rek) => rek && rek.patientId === pid);
+      // Import ma gotowy plan i nadal trzyma blokadę pacjenta.
+      const p = d.pulapka('commitPatientImportForUser');
       const imp = obserwuj(d.A.importPatientFromEnvelope(plik, d.haslo));
       await p.osiagnieta;
       await chwila(5);
@@ -233,7 +236,8 @@ for (const [tryb, dwieKarty] of [['dwie karty, Web Locks', true], ['jedna karta,
       await chwila(5);
       await d.A.moveSnapshotToTrash(pid, d.S);
 
-      const { imp, scal, scalCzekalo } = await koszIScalanie(d, () => d.A.importPatientFromEnvelope(plik, d.haslo));
+      const commit = d.pulapka('commitPatientImportForUser');
+      const { imp, scal, scalCzekalo } = await koszIScalanie(d, commit, () => d.A.importPatientFromEnvelope(plik, d.haslo));
       expect(scalCzekalo, 'scalanie czeka na koniec importu tej karty').toBe(true);
       expect(imp.blad).toBeUndefined();
       expect(scal.blad).toBeUndefined();
@@ -277,7 +281,7 @@ for (const [tryb, dwieKarty] of [['dwie karty, Web Locks', true], ['jedna karta,
       await chwila(5);
       await d.A.moveSnapshotToTrash(pid, d.S);
 
-      const { imp, scal, scalCzekalo } = await koszIScalanie(d, () => d.A.mergeVaultBackup(kopia, d.haslo));
+      const { imp, scal, scalCzekalo } = await koszIScalanie(d, przedUsunieciemNagrobka(d), () => d.A.mergeVaultBackup(kopia, d.haslo));
       expect(scalCzekalo, 'scalanie czeka na koniec zapisu tej karty z kopii').toBe(true);
       expect(imp.blad).toBeUndefined();
       expect(scal.blad).toBeUndefined();
@@ -403,7 +407,7 @@ describe('Import, kopie konta i blokady innych pacjentów (Web Locks)', () => {
     expect(zmiany).toHaveBeenCalledTimes(2);
   });
 
-  it('import zgłasza jedną anonimową zmianę po zapisie, również po częściowym scaleniu', async () => {
+  it('import zgłasza jedną anonimową zmianę dopiero po zatwierdzeniu, również przy ponowieniu', async () => {
     const kanal = [], ping = [], zapisane = magazyn();
     const zapisz = zapisane.setItem;
     zapisane.setItem = (key, value) => {
@@ -433,9 +437,12 @@ describe('Import, kopie konta i blokady innych pacjentów (Web Locks)', () => {
     expect(zmiany).toHaveLength(1);
     const dodatkowy = await inne.v.savePatient(payload([60, 66]), { patientId: pid, dedup: false });
     const nowszy = await inne.v.exportPatientEnvelope(pid);
-    // Wersja istniejącej karty zostanie zapisana przed nieudanym zapisem jej nagłówka.
-    vi.spyOn(d.baza, 'putPatientForUser').mockRejectedValueOnce(new Error('FIKCYJNY_BLAD_NAGLOWKA'));
-    await expect(d.A.importPatientFromEnvelope(nowszy, inne.haslo)).rejects.toThrow('FIKCYJNY_BLAD_NAGLOWKA');
+    const przed = await d.A.getPatient(pid);
+    vi.spyOn(d.baza, 'commitPatientImportForUser').mockRejectedValueOnce(new Error('FIKCYJNY_BLAD_ZAPISU'));
+    await expect(d.A.importPatientFromEnvelope(nowszy, inne.haslo)).rejects.toThrow('FIKCYJNY_BLAD_ZAPISU');
+    expect(await d.A.getPatient(pid)).toEqual(przed);
+    expect(zmiany).toHaveLength(1);
+    expect(await d.A.importPatientFromEnvelope(nowszy, inne.haslo)).toMatchObject({ isNew: false, addedSnapshots: 1 });
     expect(await idWersji(d.A, pid)).toContain(dodatkowy.snapshotId);
     expect(zmiany).toHaveLength(2);
     for (const signal of zmiany) {
@@ -509,20 +516,141 @@ describe('Strażnik: pominięcie końca scalania kosza tylko w imporcie', () => 
     const { readFileSync } = await import('node:fs');
     const src = readFileSync(new URL('../../vilda_vault.js', import.meta.url), 'utf8');
     expect(src).toContain('const Bpb_IMPORT=Object.freeze({});');
-    // Le z tym znacznikiem: wewnętrzne scalanie notatek w ns i danych konta w ss — i nic więcej. Import karty (ns) podaje
-    // go w opcjach razem z sesją importu (P-SESJA-ZAPISU, przegląd 4: { Bpb_imp: Bpb_IMPORT, Bses_s }).
+    // Znacznik ogranicza scalanie do notatek importowanej karty. Jedynie całe konto używa go w pełnym scalaniu.
     expect(src.match(/\},Bpb_IMPORT\)/g)).toHaveLength(1);
-    const ns = src.slice(src.indexOf('async function ns('), src.indexOf('async function rs('));
+    const prepare = src.slice(src.indexOf('async function preparePatientFileImport('), src.indexOf('async function ns('));
     const ss = src.slice(src.indexOf('async function ss('));
-    expect(ns).toContain('patientNoteTombstones:[]},{Bpb_imp:Bpb_IMPORT,Bses_s:Bpi_s.Bses_s})');
+    expect(prepare).toContain('{Bpb_imp:Bpb_IMPORT,Bses_s:session.Bses_s,importNoteSource:adapter}');
     expect(ss.slice(0, ss.indexOf('mergedPatientCount'))).toContain('},Bpb_IMPORT)');
-    // Publiczne API nie wystawia znacznika: jedyne pole z nim to opcje wewnętrznego Le w ns.
+    // Jedyna opcja zawierająca ten prywatny obiekt powstaje wewnątrz przygotowania importu karty.
     expect(src.match(/:\s*Bpb_IMPORT\s*[,}]/g)).toEqual([':Bpb_IMPORT,']);
     expect(src.match(/Bpb_imp:Bpb_IMPORT/g)).toHaveLength(1);
   });
 });
 
 describe('Tożsamość w kopii pacjenta', () => {
+  it('zaakceptowanie utworzenia osobnej karty nie pozwala zastąpić karty założonej w czasie pytania', async () => {
+    const source = await inneUrzadzenie(), target = await urzadzenie(true);
+    const id = await karta(source.v, [[60], [62]], 'Alfa');
+    const similar = await karta(target.A, [[52]], 'Alfa');
+    const envelope = await source.v.exportPatientEnvelope(id);
+    const question = odroczone(), answer = odroczone();
+    const incoming = obserwuj(target.A.importPatientFromEnvelope(envelope, source.haslo, {
+      confirmSeparatePatient(review) { question.rozwiaz(review); return answer.obietnica; },
+    }));
+    try {
+      expect(await question.obietnica).toMatchObject({ patientId: id });
+      const local = await target.B.savePatient(payload([47], 'Beta'), { patientId: id, dedup: false });
+      answer.rozwiaz(true);
+      await incoming.obietnica;
+      expect(incoming.blad?.message).toMatch(/zmieniła|ponownie/);
+      expect(await idWersji(target.A, id)).toEqual([local.snapshotId]);
+      expect((await target.A.getPatient(id)).header.name).toBe('Testowy Beta');
+      expect(await idWersji(target.A, similar)).toHaveLength(1);
+    } finally { answer.rozwiaz(false); }
+  });
+
+  it('potwierdzenie z poprzedniej sesji nie zapisuje danych po ponownym odblokowaniu tego samego konta', async () => {
+    const source = await inneUrzadzenie(), target = await urzadzenie(false);
+    const id = await karta(source.v, [[60]], 'Alfa');
+    await target.A.savePatient(payload([50], 'Beta'), { patientId: id, dedup: false });
+    const before = await target.A.getPatient(id), envelope = await source.v.exportPatientEnvelope(id);
+    const question = odroczone(), answer = odroczone(), directory = vi.fn();
+    const incoming = obserwuj(target.A.importPatientFromEnvelope(envelope, source.haslo, {
+      confirmPatientIdentity(review) { question.rozwiaz(review); return answer.obietnica; },
+    }));
+    try {
+      expect(await question.obietnica).toMatchObject({ patientId: id, target: { name: 'Testowy Beta' } });
+      target.A.lock();
+      await target.A.unlockUser(target.uid, target.haslo);
+      target.A.onPatientDirectoryChanged(directory);
+      answer.rozwiaz(true);
+      await incoming.obietnica;
+      expect(incoming.blad).toMatchObject({ code: 'SESSION_CHANGED' });
+      expect(await target.A.getPatient(id)).toEqual(before);
+      expect(directory).not.toHaveBeenCalled();
+    } finally { answer.rozwiaz(false); }
+  });
+
+  it('chroni notatkę innej karty dopisaną między podglądem a zatwierdzeniem w drugiej karcie bez Web Locks', async () => {
+    const source = await inneUrzadzenie(), target = await urzadzenie(false);
+    const id = await karta(source.v, [[60]], 'Alfa');
+    const note = await source.v.savePatientNote({ patientId: id, title: 'Źródło fikcyjne', body: 'Pierwszy opis.', category: 'inne' });
+    const envelope = await source.v.exportPatientEnvelope(id);
+    const otherId = await karta(target.A, [[45]], 'Beta');
+    const otherTab = okno(null);
+    otherTab.setStorageAdapter(target.baza);
+    await otherTab.unlockUser(target.uid, target.haslo);
+    const beforeCommit = target.pulapka('commitPatientImportForUser');
+    const incoming = obserwuj(target.A.importPatientFromEnvelope(envelope, source.haslo));
+    try {
+      await beforeCommit.osiagnieta;
+      const local = await otherTab.savePatientNote({
+        id: note.id, patientId: otherId, title: 'Wpis z drugiej karty', body: 'Niezależna treść fikcyjna.', category: 'inne',
+      });
+      expect(local.id).toBe(note.id);
+    } finally { beforeCommit.zwolnij(); }
+    await incoming.obietnica;
+    expect(incoming.blad).toMatchObject({ code: 'PATIENT_IMPORT_CHANGED' });
+    expect(await target.A.getPatient(id)).toBeNull();
+    const preserved = await otherTab.listPatientNotesForPatient(otherId);
+    expect(preserved).toMatchObject([{ id: note.id, title: 'Wpis z drugiej karty' }]);
+    const confirmMovedVisits = vi.fn(review => review.keepNotes === 1 && review.otherPatients.includes(otherId));
+    expect(await target.A.importPatientFromEnvelope(envelope, source.haslo, { confirmMovedVisits })).toMatchObject({
+      patientId: id, isNew: true, addedSnapshots: 1, importedPatientNotes: 0, skippedPatientNotes: 1,
+    });
+    expect(confirmMovedVisits).toHaveBeenCalledOnce();
+    expect(await target.A.listPatientNotesForPatient(id)).toEqual([]);
+    expect(await otherTab.listPatientNotesForPatient(otherId)).toEqual(preserved);
+  });
+
+  it.each(['błąd zapisu notatki', 'anulowanie po zapisie wizyty'])('%s w IndexedDB zachowuje kartotekę i kolejkę synchronizacji, ponowienie odtwarza całą kartę', async (cause) => {
+    const d = await oknoMagazynu({ konta: 'A', emisja: true, skrypty: SKRYPTY_PUNKTU });
+    try {
+      const id = await karta(d.v, [[60], [62]], 'Fikcyjny');
+      const snapshots = await idWersji(d.v, id);
+      const note = await d.v.savePatientNote({ patientId: id, title: 'Fikcyjna notatka', body: 'Fikcyjny wpis.', category: 'inne' });
+      const envelope = await d.v.exportPatientEnvelope(id);
+      await d.v.removePatient(id);
+      await d.ev.emissionsSettled();
+      const db = 'vilda_user_' + d.A.userId;
+      const before = d.idb.__atrapa.bazy()[db].sklepy, outbox = d.kolejka();
+      const batch = vi.fn(), directory = vi.fn(), notes = vi.fn();
+      d.ev.onBulkChange(batch);
+      d.v.onPatientDirectoryChanged(directory);
+      d.v.onPatientNoteChanged(notes);
+      if (cause === 'błąd zapisu notatki') {
+        const fault = d.idb.__atrapa.usterka({ przy: 'put', baza: db, sklep: 'patientNotes', blad: 'QuotaExceededError' });
+        await expect(d.v.importPatientFromEnvelope(envelope, d.A.haslo)).rejects.toMatchObject({ name: 'QuotaExceededError' });
+        expect(fault.uzyta).toBe(1);
+      } else {
+        const cancel = new AbortController();
+        const firstWrite = d.idb.__atrapa.hak({ przy: 'success', baza: db, sklep: 'snapshots', metoda: 'put', tryb: 'readwrite' }, () => cancel.abort());
+        await expect(d.v.importPatientFromEnvelope(envelope, d.A.haslo, { signal: cancel.signal })).rejects.toMatchObject({ name: 'AbortError' });
+        expect(firstWrite.wywolany).toBe(1);
+      }
+      await d.ev.emissionsSettled();
+      expect(d.idb.__atrapa.bazy()[db].sklepy).toEqual(before);
+      expect(d.kolejka()).toEqual(outbox);
+      expect(batch).not.toHaveBeenCalled();
+      expect(directory).not.toHaveBeenCalled();
+      expect(notes).not.toHaveBeenCalled();
+
+      expect(await d.v.importPatientFromEnvelope(envelope, d.A.haslo)).toMatchObject({
+        patientId: id, isNew: true, addedSnapshots: 2, skippedSnapshots: 0, importedPatientNotes: 1,
+      });
+      await d.ev.emissionsSettled();
+      expect(await idWersji(d.v, id)).toEqual(snapshots);
+      expect((await d.v.listPatientNotesForPatient(id)).map(n => n.id)).toEqual([note.id]);
+      expect(directory).toHaveBeenCalledTimes(1);
+      expect(batch).toHaveBeenCalledExactlyOnceWith({ reason: 'importPatientFromEnvelope', count: 3 });
+      const additions = d.kolejka().filter(row => row.seqLocal > (outbox.at(-1)?.seqLocal || 0));
+      expect(additions.map(row => [row.kind, row.entityKey]).sort()).toEqual([
+        ...snapshots.map(snapshot => ['snap', id + '/' + snapshot]), ['pnote', note.id],
+      ].sort());
+    } finally { d.v.lock(); vi.unstubAllGlobals(); }
+  });
+
   it('podgląd i zapis wymagają zgodnego identyfikatora, a anulowanie pozostawia obie karty bez zmian', async () => {
     const source = await inneUrzadzenie(), target = await inneUrzadzenie();
     const sourceId = await karta(source.v, [[60]], 'Przykład');

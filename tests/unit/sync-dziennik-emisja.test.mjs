@@ -62,7 +62,7 @@
 //        kolejki, kluczy vilda-sync-*, blokad i wywołania słuchacza.
 //   EM29 słuchacz rzuca: drugi słuchacz wywołany, następne dopisania, następna partia i emissionsSettled bez zmian.
 //   EM30 import pliku karty przerwany zmianą sesji (konto B, ponowne zalogowanie A, sama blokada): krok zamknięty
-//        (następna emisja nie czeka), bez onBulkChange, wpisy partii z sesją importu — bez wiersza.
+//        (następna emisja nie czeka), bez emisji przerwanej partii, onBulkChange ani wierszy w obu kontach.
 //   EM31 blokada konta trzymana przez test: import kończy się przed wierszami partii, po zwolnieniu wiersze
 //        i onBulkChange; limit 20 s — count bez wpisu, który nie dał wiersza, łańcuch idzie dalej; od E2-PR3a4 po partii
 //        przegląd pilny dokłada wersję z limitu (pamięć braków — bez względu na okno i na wiersz tej wersji sprzed
@@ -1060,9 +1060,9 @@ describe('EM25–EM33: partie importu (E2-PR3a3)', () => {
     expect(w[4].entityKey).toBe(n.id);
   }, 60_000);
 
-  // Łańcuch stoi na blokadzie konta (wpis zmiany sprzed importu czeka), więc wpisy partii ruszają dopiero po zmianie
-  // sesji; niosą sesję importu.
-  it.each(['B', 'A', 'blokada'])('EM30: import pliku karty przerwany zmianą sesji („%s”) — krok zamknięty (następna emisja nie czeka), bez onBulkChange; wpisy partii z sesją importu po zmianie sesji bez wiersza (P-SESJA-ZAPISU)', async (wariant) => {
+  // Blokada konta wstrzymuje wpis sprzed importu. Zmiana sesji przed zatwierdzeniem karty
+  // kończy cały import bez emisji, także po zwolnieniu blokady i ponownym zalogowaniu.
+  it.each(['B', 'A', 'blokada'])('EM30: import pliku karty przerwany zmianą sesji („%s”) — krok zamknięty (następna emisja nie czeka), bez emisji partii, onBulkChange i wierszy w obu kontach (P-SESJA-ZAPISU)', async (wariant) => {
     const o = await okno({ bramka: true, konta: 'AB' });
     const k = await plikKartyUsunietej(o);
     await o.gotowe();
@@ -1079,7 +1079,7 @@ describe('EM25–EM33: partie importu (E2-PR3a3)', () => {
     hak.rozbroj();
     expect(hak.wywolany, 'kontrola: zapis rekordu karty w imporcie').toBe(1);
     expect([r.ok, r.kod], r.komunikat).toEqual([false, 'SESSION_CHANGED']);
-    expect(o.l.emisje.slice(e0).map((e) => [e.kind, kluczeEmisji(e).length, e.sesja]), 'emisja wersji importu przed zmianą sesji, z sesją importu').toEqual([['snap', 2, true]]);
+    expect(o.l.emisje.slice(e0), 'żadna emisja nie wyprzedza zatwierdzenia karty').toEqual([]);
     if (wariant !== 'blokada') await o.zaloguj(wariant);
     await h.zwolnij();
     await o.gotowe();

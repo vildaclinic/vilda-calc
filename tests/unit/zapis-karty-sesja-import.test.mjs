@@ -1,17 +1,11 @@
 // P-SESJA-ZAPISU (przegląd 4) — import karty z pliku i „Scal z istniejącym” osoby spoza bazy kończą się w sesji,
 // w której ruszyły.
 //
-// importPatientFromEnvelope (import pliku .wiw karty, także w pętli „Importuj”) odszyfrowuje plik, czeka na blokadę
-// karty (`vilda-save-pat:<id>`, np. trzymaną przez okno konfliktu w innej karcie przeglądarki), pod nią zapisuje wersje,
-// rekord karty i zdejmuje nagrobek karty, a po niej zdejmuje nagrobki notatek z pliku i scala notatki. Sesja to konto
-// i klucz z chwili wejścia do importu; ponowne zalogowanie tego samego konta to inna sesja. mergeExternalIntoPatient
-// („Scal z istniejącym” na ekranie „Dodaj do bazy”, „Scal w pacjenta z bazy”) czyta osobę spoza bazy i kartę docelową,
-// przenosi notatki (czeka na blokadę każdej notatki), zmienia listy i usuwa osobę spoza bazy pod blokadą jej karty.
-// Gdy w czasie czekania albo między krokami sejf zostanie zablokowany albo zaloguje się inne konto: SESSION_CHANGED
-// („Zapis przerwany”), po zmianie sesji żadnego wywołania magazynu (także odczytu), żądania blokady, szyfrowania ani
-// powiadomienia; konto bieżące bez zmian. Ten sam kod daje limit czekania na blokadę karty, który mija po zmianie sesji.
-// W jednej sesji wyniki bez zmian: błąd zapisu w tej samej sesji zostaje tym błędem, a błąd w kroku notatek importu
-// (zdjęcie nagrobka notatki, odczyt w scaleniu notatek) jak dotąd nie przerywa importu.
+// Podczas importu pliku .wiw sejf sprawdza sesję przy odczytach i szyfrowaniu, a następnie tuż przed
+// zatwierdzeniem całej karty. Po zmianie konta, ponownym zalogowaniu albo zablokowaniu sejfu przed
+// zatwierdzeniem żaden fragment przygotowanego importu nie może trafić do magazynu.
+// mergeExternalIntoPatient przenosi notatki osoby spoza bazy, zmienia listy i usuwa osobę pod blokadą jej karty.
+// W obydwu ścieżkach zmiana sesji unieważnia dalsze odczyty, zapisy i powiadomienia.
 //
 // Prawdziwe vilda_crypto.js, vilda_retention.js i vilda_vault.js na wspólnej uprzęży ./sesja-zapisu-uprzaz.mjs (konto
 // A zalogowane, konto B zablokowane, jeden magazyn w pamięci z rejestrem, atrapa Web Locks, crypto.subtle z rejestrem,
@@ -23,15 +17,8 @@
 //             zwolniona.
 //   IM1-limit limit czekania importu na blokadę karty mija po zmianie sesji (B, ponowne zalogowanie A albo sama
 //             blokada) — SESSION_CHANGED, nie „zajęta”.
-//   IM2       import karty usuniętej wcześniej w A (dwie wersje, dwie notatki): zalogowanie B po odszyfrowaniu pliku,
-//             po zaszyfrowaniu nagłówka z pliku (przed blokadą), pod blokadą po odczycie karty, po zaszyfrowaniu
-//             i zapisie wersji, po zaszyfrowaniu nagłówka karty, po zapisie rekordu i po zdjęciu nagrobka karty, po
-//             zdjęciu nagrobka pierwszej i ostatniej notatki, po odczycie notatek przed ich scaleniem; import do
-//             istniejącej karty (wersja z pliku, której karta nie ma): po odczycie rekordu karty i listy wersji.
-//   IM2-war   wszystkie punkty IM2 (IP1–IP15) — ponowne zalogowanie A i sama blokada.
-//   IM3       import pliku karty bez notatek (dwie wersje; karta usunięta w A albo istniejąca z jedną wersją):
-//             zalogowanie B od zaszyfrowania nagłówka z pliku do zapisu rekordu karty (IP3–IP9; import do istniejącej
-//             karty: IP14, IP15) i w czasie czekania na blokadę karty (B, A, blokada).
+//   IM2, IM2-war, IM3: przerwanie podczas przygotowania danych i przed zatwierdzeniem, także dla
+//             pliku bez notatek oraz przy dopisywaniu wizyt do istniejącej karty.
 //   ME1       „Scal z istniejącym” czeka na blokadę notatki osoby spoza bazy (inna karta przeglądarki); B, A, blokada.
 //   ME2       „Scal z istniejącym” czeka na blokadę karty osoby spoza bazy przy jej usunięciu; B, A, blokada.
 //   ME2-limit limit czekania na blokadę karty osoby spoza bazy mija po zmianie sesji (B, A, blokada) —
@@ -40,9 +27,7 @@
 //             odczycie notatek, po przeniesieniu pierwszej notatki, po odczycie list, po zmianie listy (przed usunięciem
 //             osoby spoza bazy), w usunięciu (po usunięciu rekordu, po zapisie nagrobka).
 //   K-IM, K-ME  kontrole w jednej sesji: te same haki bez przełączenia, czekanie na blokadę bez zmiany sesji, limit
-//             czekania (vildaSaveBusy), błąd magazynu w tej samej sesji — wyniki jak dotąd. K-IM także: import pliku
-//             karty bez notatek; błąd zdjęcia nagrobka notatki (import kończy się powodzeniem, notatki z pliku wracają)
-//             i błąd odczytu w scaleniu notatek (powodzenie, importedPatientNotes 0).
+//             czekania (vildaSaveBusy), błąd magazynu lub transakcji przy aktywnej sesji.
 //
 // Czerwone na kodzie bez poprawki przeglądu 4 i na audycie sprzed zmiany (sprawdzone na c209fa6b): IM1, IM1-limit, IM2, IM2-war,
 // IM3, ME1, ME2, ME2-limit, ME3. Zielone wszędzie: K-IM, K-ME.
@@ -118,22 +103,27 @@ const PUNKTY_IMPORTU = [
   { id: 'IP3', opis: 'po zaszyfrowaniu nagłówka z pliku (przed blokadą karty)', rodzaj: 'krypto', dop: { metoda: 'encrypt', ktory: 1 } },
   { id: 'IP4', opis: 'pod blokadą karty: po odczycie rekordu karty', dop: { metoda: 'getPatientForUser', konto: 'A', ktory: 2 }, bezKrypto: true },
   { id: 'IP5', opis: 'po zaszyfrowaniu pierwszej wersji z pliku', rodzaj: 'krypto', dop: { metoda: 'encrypt', ktory: 2 } },
-  { id: 'IP6', opis: 'po zapisie pierwszej wersji (przed drugą)', dop: { metoda: 'putSnapshotForUser', konto: 'A', ktory: 1 }, bezKrypto: true },
-  { id: 'IP7', opis: 'po zapisie ostatniej wersji (przed wersjami z kosza i nagłówkiem karty)', dop: { metoda: 'putSnapshotForUser', konto: 'A', ktory: 2 }, bezKrypto: true },
+  { id: 'IP6', opis: 'po sprawdzeniu właściciela pierwszej wersji w kopii', dop: { metoda: 'getSnapshotForUser', konto: 'A', ktory: 1 }, bezKrypto: true },
+  { id: 'IP7', opis: 'po sprawdzeniu właściciela ostatniej wersji w kopii', dop: { metoda: 'getSnapshotForUser', konto: 'A', ktory: 2 }, bezKrypto: true },
   { id: 'IP8', opis: 'po zaszyfrowaniu nagłówka karty (przed zapisem rekordu)', rodzaj: 'krypto', dop: { metoda: 'encrypt', wStosie: /\bat (async )?Bng_zPliku \(/ }, bezKrypto: true },
-  { id: 'IP9', opis: 'po zapisie rekordu karty (przed zdjęciem nagrobka karty)', dop: { metoda: 'putPatientForUser', konto: 'A' }, bezKrypto: true },
-  { id: 'IP10', opis: 'po zdjęciu nagrobka karty (przed nagrobkami notatek)', dop: { metoda: 'removeTombstoneForUser', konto: 'A' }, bezKrypto: true },
-  { id: 'IP11', opis: 'po zdjęciu nagrobka pierwszej notatki (przed drugim)', dop: { metoda: 'removePatientNoteTombstoneForUser', konto: 'A', ktory: 1 }, bezKrypto: true },
-  { id: 'IP12', opis: 'po zdjęciu nagrobka ostatniej notatki (przed odczytem notatek)', dop: { metoda: 'removePatientNoteTombstoneForUser', konto: 'A', ktory: 2 }, bezKrypto: true },
-  { id: 'IP13', opis: 'po odczycie ostatniej notatki w przywróceniu (przed scaleniem notatek)', dop: { metoda: 'getPatientNoteForUser', konto: 'A', ktory: 2 }, bezKrypto: true },
+  { id: 'IP9', opis: 'przed zatwierdzeniem transakcji karty', rodzaj: 'przed', dop: { metoda: 'commitPatientImportForUser', konto: 'A' }, bezKrypto: true },
+  { id: 'IP10', opis: 'po odczycie metadanych zawierających kosz wersji', dop: { metoda: 'getUserMeta', konto: 'A', wStosie: /checkImportedRecordOwners/ }, bezKrypto: true },
+  { id: 'IP11', opis: 'po sprawdzeniu właściciela pierwszej notatki', dop: { metoda: 'getPatientNoteForUser', konto: 'A', ktory: 1 }, bezKrypto: true },
+  { id: 'IP12', opis: 'po sprawdzeniu właściciela ostatniej notatki', dop: { metoda: 'getPatientNoteForUser', konto: 'A', ktory: 2 }, bezKrypto: true },
+  { id: 'IP13', opis: 'po zaszyfrowaniu ostatniej wersji w kopii', rodzaj: 'krypto', dop: { metoda: 'encrypt', ktory: 3 } },
   { id: 'IP14', opis: 'import do istniejącej karty: po odczycie listy wersji karty (przed zaszyfrowaniem wersji z pliku)', dop: { metoda: 'listSnapshotsForUser', konto: 'A' }, bezKrypto: true, istniejaca: true },
   { id: 'IP15', opis: 'import do istniejącej karty: pod blokadą karty po odczycie rekordu karty (przed odczytem listy wersji)', dop: { metoda: 'getPatientForUser', konto: 'A', ktory: 2 }, bezKrypto: true, istniejaca: true },
 ];
-const hakPunktu = (d, p, wariant) => (p.rodzaj === 'krypto' ? d.przelaczWKrypto(p.dop, wariant) : d.przelaczPo(p.dop, wariant));
-const hakBezPrzelaczenia = (d, p) => (p.rodzaj === 'krypto' ? d.krypto.po(p.dop, () => {}) : d.magazyn.po(p.dop, () => {}));
-// Import pliku karty bez notatek (IM3): punkty od zaszyfrowania nagłówka z pliku do zapisu rekordu karty. Bez notatek
-// po blokadzie karty nie ma już sprawdzenia sesji przed krokami notatek, więc przerwanie pod blokadą samo musi dać
-// SESSION_CHANGED. Po zdjęciu nagrobka karty (IP10) import pliku bez notatek jest już zakończony w A.
+function hakPunktu(d, p, wariant) {
+  if (p.rodzaj === 'krypto') return d.przelaczWKrypto(p.dop, wariant);
+  if (p.rodzaj === 'przed') return d.magazyn.przed(p.dop, () => d.przelacz(wariant));
+  return d.przelaczPo(p.dop, wariant);
+}
+function hakBezPrzelaczenia(d, p) {
+  if (p.rodzaj === 'krypto') return d.krypto.po(p.dop, () => {});
+  if (p.rodzaj === 'przed') return d.magazyn.przed(p.dop, () => {});
+  return d.magazyn.po(p.dop, () => {});
+}
 const PUNKTY_BEZ_NOTATEK = PUNKTY_IMPORTU.filter((p) => ['IP3', 'IP4', 'IP5', 'IP6', 'IP7', 'IP8', 'IP9', 'IP14', 'IP15'].includes(p.id));
 
 describe('P-SESJA-ZAPISU (przegląd 4): import karty z pliku kończy się w sesji, w której ruszył', () => {
@@ -185,6 +175,7 @@ describe('P-SESJA-ZAPISU (przegląd 4): import karty z pliku kończy się w sesj
   it.each(PUNKTY_IMPORTU.map((p) => [p.id, p.opis, p]))('IM2: import %s — przełączenie na B %s kończy import SESSION_CHANGED, bez wywołań magazynu w B', async (_id, _opis, p) => {
     const d = await urzadzenie();
     const s = p.istniejaca ? await importDoIstniejacej(d) : await importPoUsunieciu(d);
+    const przedA = await d.trwaly('A');
     const przedB = await stanB(d);
     const hak = hakPunktu(d, p, 'B');
 
@@ -195,6 +186,7 @@ describe('P-SESJA-ZAPISU (przegląd 4): import karty z pliku kończy się w sesj
     przerwany(r);
     await nicPoZmianie(d, z, { bezKrypto: p.bezKrypto });
     expect((await d.locks.query()).held, 'żadna blokada nie zostaje zajęta').toEqual([]);
+    expect(await d.trwaly('A'), 'przerwany import nie zmienia kartoteki A').toEqual(przedA);
     expect(await stanB(d), 'konto B bez zmian (karty, wersje, nagrobki, notatki, listy)').toEqual(przedB);
     expect(await d.baza.listPatientsForUser(d.B.userId), 'lista kart konta B pusta').toEqual([]);
     expect((await d.v.listPatients()).map((x) => x.patientId), 'lista pacjentów sesji B bez karty z pliku').not.toContain(s.pid);
@@ -203,6 +195,7 @@ describe('P-SESJA-ZAPISU (przegląd 4): import karty z pliku kończy się w sesj
   it.each(PUNKTY_IMPORTU.flatMap((p) => ['A', 'blokada'].map((w) => [p.id, w, p.opis, p])))('IM2-war: import %s — przełączenie „%s” %s kończy import SESSION_CHANGED, bez wywołań magazynu (także bez konta)', async (_id, wariant, _opis, p) => {
     const d = await urzadzenie();
     const s = p.istniejaca ? await importDoIstniejacej(d) : await importPoUsunieciu(d);
+    const przedA = await d.trwaly('A');
     const przedB = await stanB(d);
     const hak = hakPunktu(d, p, wariant);
 
@@ -213,12 +206,14 @@ describe('P-SESJA-ZAPISU (przegląd 4): import karty z pliku kończy się w sesj
     przerwany(r);
     await nicPoZmianie(d, z, { bezKrypto: p.bezKrypto });
     expect((await d.locks.query()).held, 'żadna blokada nie zostaje zajęta').toEqual([]);
+    expect(await d.trwaly('A'), 'przerwany import nie zmienia kartoteki A').toEqual(przedA);
     expect(await stanB(d), 'konto B bez zmian').toEqual(przedB);
   });
 
   it.each(PUNKTY_BEZ_NOTATEK.map((p) => [p.id, p.opis, p]))('IM3: import pliku karty bez notatek %s — przełączenie na B %s kończy import SESSION_CHANGED, konto B bez zmian', async (_id, _opis, p) => {
     const d = await urzadzenie();
     const s = p.istniejaca ? await importDoIstniejacej(d, { bezNotatek: true }) : await importPoUsunieciu(d, { bezNotatek: true });
+    const przedA = await d.trwaly('A');
     const przedB = await stanB(d);
     const hak = hakPunktu(d, p, 'B');
 
@@ -229,6 +224,7 @@ describe('P-SESJA-ZAPISU (przegląd 4): import karty z pliku kończy się w sesj
     przerwany(r);
     await nicPoZmianie(d, z, { bezKrypto: p.bezKrypto });
     expect((await d.locks.query()).held, 'żadna blokada nie zostaje zajęta').toEqual([]);
+    expect(await d.trwaly('A'), 'przerwany import nie zmienia kartoteki A').toEqual(przedA);
     expect(await stanB(d), 'konto B bez zmian (karty, wersje, nagrobki, notatki, listy)').toEqual(przedB);
   });
 
@@ -311,37 +307,21 @@ describe('P-SESJA-ZAPISU (przegląd 4): import karty w jednej sesji — wyniki b
     expect(await d.kartaTrwala('A', s.pid)).toEqual({ jest: true, wersje: 2 });
   });
 
-  it('K-IM: błąd zdjęcia nagrobka notatki w tej samej sesji nie przerywa importu — karta przywrócona, notatki z pliku wracają', async () => {
+  it.each([
+    ['getSnapshotForUser', 'odczyt wizyty z kopii'],
+    ['getPatientNoteForUser', 'odczyt notatki z kopii'],
+    ['commitPatientImportForUser', 'zapis transakcji karty'],
+  ])('K-IM: błąd magazynu (%s) zachowuje stan sprzed importu', async (metoda, komunikat) => {
     const d = await urzadzenie();
     const s = await importPoUsunieciu(d);
-    const hak = d.magazyn.blad({ metoda: 'removePatientNoteTombstoneForUser', konto: 'A' }, { komunikat: 'atrapa: zdjęcie nagrobka notatki nieudane' });
+    const przed = await d.trwaly('A');
+    const hak = d.magazyn.blad({ metoda, konto: 'A' }, { komunikat });
     const r = await wynik(s.uruchom());
-    expect(hak.zrobione, 'błąd zdjęcia nagrobka notatki wystąpił').toBe(true);
-    expect(r.ok, r.komunikat).toBe(true);
-    expect(r.w).toMatchObject({ patientId: s.pid, isNew: true, addedSnapshots: 2, importedPatientNotes: 2 });
-    expect(await d.kartaTrwala('A', s.pid)).toEqual({ jest: true, wersje: 2 });
-    expect((await d.v.listPatientNotesForPatient(s.pid)).map((n) => n.title).sort(), 'notatki z pliku wracają').toEqual(['Notatka importu 1 (fikcyjna)', 'Notatka importu 2 (fikcyjna)']);
-  });
-
-  it('K-IM: błąd odczytu w scaleniu notatek w tej samej sesji nie przerywa importu — karta przywrócona, notatek 0', async () => {
-    const d = await urzadzenie();
-    const s = await importPoUsunieciu(d);
-    const hak = d.magazyn.blad({ metoda: 'listPatientsForUser', konto: 'A', wStosie: /\bat (async )?Le \(/ }, { komunikat: 'atrapa: odczyt w scaleniu notatek nieudany' });
-    const r = await wynik(s.uruchom());
-    expect(hak.zrobione, 'błąd odczytu w scaleniu notatek wystąpił').toBe(true);
-    expect(r.ok, r.komunikat).toBe(true);
-    expect(r.w).toMatchObject({ patientId: s.pid, isNew: true, addedSnapshots: 2, importedPatientNotes: 0 });
-    expect(await d.kartaTrwala('A', s.pid)).toEqual({ jest: true, wersje: 2 });
-  });
-
-  it('K-IM: błąd zapisu wersji w tej samej sesji zostaje tym błędem, nie SESSION_CHANGED', async () => {
-    const d = await urzadzenie();
-    const s = await importPoUsunieciu(d);
-    d.magazyn.blad({ metoda: 'putSnapshotForUser', konto: 'A' }, { komunikat: 'atrapa: zapis wersji nieudany' });
-    const r = await wynik(s.uruchom());
+    expect(hak.zrobione).toBe(true);
     expect(r.ok).toBe(false);
-    expect(r.kod, r.komunikat).not.toBe('SESSION_CHANGED');
-    expect(r.komunikat).toMatch(/atrapa: zapis wersji nieudany/);
+    expect(r.kod).not.toBe('SESSION_CHANGED');
+    expect(r.komunikat).toContain(komunikat);
+    expect(await d.trwaly('A')).toEqual(przed);
     expect(d.sesja()).toBe('A');
   });
 });

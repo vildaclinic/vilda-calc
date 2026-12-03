@@ -4070,8 +4070,16 @@ describe('P-NOTATKI-ZA-KARTA — strażniki źródła', () => {
     expect(zd).toContain("if (swiezy && typeof swiezy.deletedAtISO === 'string' && swiezy.deletedAtISO > (R || '')) return PatientClinicalWriteValue(PatientClinicalOperationAccount,undefined);");
     expect(zd).toContain("await h.removePatientNoteTombstoneForUser(b, PatientClinicalWriteValue(b,id));");
     expect(notatki).not.toContain('listPatientsForUser');
-    expect(notatki.indexOf('Bnp_stan(')).toBeLessThan(notatki.indexOf('for(let S=0;S<j.length;S+=1)'));
-    expect(notatki.indexOf('Bnp_ratuj(')).toBeGreaterThan(notatki.indexOf('M?Nt++:Et++,Qdn.add(g.id)'));
+    const wywolanie = 'await mergeLivePatientNotes(P,j,H,U,Qwl,Qmart,Qch,Qdn,e)';
+    const przyjecie = sekcja('async function mergeLivePatientNotes(', 'function Wr(');
+    expect(notatki).toContain(wywolanie);
+    expect(notatki.indexOf('Bnp_stan(')).toBeLessThan(notatki.indexOf(wywolanie));
+    expect(notatki.indexOf(wywolanie)).toBeLessThan(notatki.indexOf('Bnp_ratuj('));
+    const petla = 'for(let S=0;S<j.length;S+=1)', licznik = 'M?Nt++:Et++,Qdn.add(g.id)';
+    expect(przyjecie).toContain(petla);
+    expect(przyjecie.indexOf(licznik)).toBeGreaterThan(przyjecie.indexOf(petla));
+    expect(przyjecie.indexOf('return {added:Et,updated:Nt}')).toBeGreaterThan(przyjecie.indexOf(licznik));
+    expect(przyjecie).not.toContain('listPatientsForUser');
   });
   it('Bpu_usun: jedna chwila e przed pętlą notatek, Eb z polem; Eb i $o; ls czyta rekord ze sklepu; adaptery bez zmian strzeżonych napisów', () => {
     // P-SESJA-ZAPISU (PR-S, przegląd 3): Bpu_usun dostaje opcjonalną sesję „Scal pacjentów” (Bpu_s) i podaje ją dalej.
