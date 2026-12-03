@@ -45664,7 +45664,16 @@ Dawny zapis może zawierać pomiary i techniczną datę zapisania danych, bez po
 
 **Pomiar.** Nowe narzędzie `tests/scripts/pomiar-otwarcia-karty.mjs` działa poza CI; opis w TESTING.md. Pomiar objął ten sam profil przeglądarki z 900 fikcyjnymi kartami i 2700 wizytami. Wersja „przed” to `audyt` 92143aa, uruchomiony z osobnego `git worktree` z identyczną kopią narzędzia. Obie wersje mierzono kolejno, po 5 powtórzeń, w Chromium 158 headless w kontenerze Linux. Czas liczono od zaufanego kliknięcia. Bezwzględne liczby zależą od maszyny, więc porównywać należy tylko kolumny z tej samej tabeli.
 
-<!--TABELA-P-GABINET-OTWARCIE-KARTY-->
+Mediana z 5 powtórzeń, w ms od kliknięcia (w nawiasie zakres). „Telefon” to emulacja iPhone 13 z czterokrotnym spowolnieniem procesora.
+
+| Tryb | Nazwisko w nagłówku (DOM) | Nagłówek namalowany | Karta pacjenta namalowana | „Wczytywanie…” widoczne | Przebudowy podsumowania |
+|---|---|---|---|---|---|
+| komputer, `app.html` | 1496 → **667** (1397–1618 → 631–686) | 1701 → **932** | 1935 → **1216** | 424 → **496** | 297 → **25** |
+| komputer, `index.html` | 1610 → **665** (1416–1760 → 592–706) | 1816 → **862** | 2071 → **1147** | 417 → **423** | 297 → **25** |
+| telefon, `app.html` | 9002 → **3459** (8698–9799 → 3021–3489) | 10723 → **5372** | 11735 → **6623** | 2437 → **2977** | 341 → **73** |
+| telefon, `index.html` | 9361 → **2660** (8225–10860 → 2501–3093) | 10749 → **3918** | 11420 → **4827** | 2249 → **1859** | 340 → **72** |
+
+Zmierzone czasy „przed” są wyższe niż w zgłoszeniu (1,0–1,3 s i 5,0–5,6 s), bo pomiar wykonano na innej maszynie: w kontenerze z Chromium headless. Proporcje dotyczą tej samej maszyny. Do pokazania nazwiska czas skrócił się o 55–59% na komputerze i o 62–72% na telefonie. Do namalowania karty pacjenta skrócił się o 37–45% na komputerze i o 44–58% na telefonie.
 
 **Przyczyna (profil CPU i liczniki).**
 
@@ -45678,7 +45687,7 @@ Dawny zapis może zawierać pomiary i techniczną datę zapisania danych, bez po
 2. `vilda_dob_age.js` 15 → 16. Przyjęcie daty z wczytanego rekordu (`przyjmijZWczytanego`) działa w tym samym zakresie, wewnątrz `bezZnaczaniaEdycji`. Zakres kończy się przed ogłoszeniem `vilda:dob-restored`, więc odbiorcy tego zdarzenia widzą już narysowane karty. Ręczny wpis daty i odtworzenie z bloba sesji pozostają natychmiastowe.
 3. `vilda_summary_layout.js` 3 → 4. `refresh()` zgłasza pomiar jako wynik `summary-layout`. Wewnątrz zakresu pomiar wykonuje się raz, po prezentacji kart. Poza zakresem (edycja, zmiana rozmiaru, wybór zakładki) działa natychmiast jak dotąd. Dotyczy to również istniejących zakresów odtwarzania sesji (`Ft`, `vilda_persist_runtime.js`).
 
-Liczniki na komputerze, `app.html`: 297 → 25 przebudów podsumowania, ok. 1550 → ok. 940 wymuszonych pomiarów układu.
+Liczniki dla `app.html`: przebudowy podsumowania 297 → 25 na komputerze i 341 → 73 na telefonie. Wymuszone pomiary układu (`getClientRects`) ok. 1550 → ok. 940 na komputerze i ok. 1980 → ok. 1360 na telefonie.
 
 **Czego nie zmieniono i dlaczego.**
 
@@ -45690,7 +45699,8 @@ Liczniki na komputerze, `app.html`: 297 → 25 przebudów podsumowania, ok. 1550
   - panel siatki: `vilda_centile_live_panel.js` `schedule` → `prepare` → `twoColumns`, ok. 120 ms wymuszonego układu;
   - `vilda:dob-restored` → pełne `update()` w `app.js`, ok. 50 ms;
   - `vilda_patient_documents.js` `publish` → `getVisibleFormContext`, ok. 30 ms;
-  - budowa karty pacjenta (`vilda_auth_ui.js`, `vilda_home_patient_native.js`), ok. 70 ms.
+  - budowa karty pacjenta (`vilda_auth_ui.js`, `vilda_home_patient_native.js`), ok. 70 ms;
+  - poza oknem otwarcia: `custom-fixes.js` 3,2 s po `vilda:state-restored` wysyła `change` do pól lustrzanych, co daje ok. 36 przebudów podsumowania w jednym zadaniu (bez zmian, także przed zmianą).
 
   Każda z tych pozycji to osobny moduł z własnym kontraktem.
 
@@ -45726,9 +45736,16 @@ Wynik jest identyczny przed zmianą i po niej. Zmieniają się tylko czasy i lic
   - jedną prezentację po „Odtwórz” w Gabinecie;
   - obsługę błędów rysowania i odtworzenia.
 - `tests/unit/summary-card-layout.test.mjs` (+2): jeden pomiar po zakresie, natychmiastowy pomiar poza nim, błąd odroczonego pomiaru w dzienniku.
-- `tests/e2e/gabinet-otwarcie-karty.spec.mjs` (nowy, 2: `app.html`, `index.html`): otwarcie karty z Gabinetu liczy przebudowy podsumowania. Test nie mierzy czasu. Sprawdza też, że narysowane podsumowanie jest identyczne z natychmiastowym odświeżeniem końcowego modelu.
+- `tests/e2e/gabinet-otwarcie-karty.spec.mjs` (nowy, 2: `app.html`, `index.html`) liczy przebudowy podsumowania od kliknięcia wiersza do pierwszego `vilda:dob-restored` po `vilda:state-restored`. Test nie mierzy czasu. Limity:
+  - najwyżej 12 przebudów w jednym synchronicznym zadaniu; zmierzono 6, także przy czterokrotnym spowolnieniu procesora;
+  - najwyżej 60 łącznie; zmierzono 24–29.
 
-<!--CZERWONE-P-GABINET-OTWARCIE-KARTY-->
+  Sprawdza też, że narysowane podsumowanie jest identyczne z natychmiastowym odświeżeniem końcowego modelu.
+
+**Zmierzone czerwone** na `audyt` 92143aa:
+- `gabinet-otwarcie-karty.test.mjs`: 4 z 6. Przyjęcie daty dawało 2 prezentacje zamiast 1, „Odtwórz” 50 zamiast 1. Błąd karty po odtworzeniu porzucał prezentację; tylko w atrapie, bo w aplikacji pochłaniała go granica `dispatchEvent`.
+- `summary-card-layout.test.mjs`: 2 z 2.
+- E2E: 2 z 2, 296–297 przebudów, w tym 133 w jednym zadaniu.
 
 ## Dziennik zdarzeń: odsyłanie wpisów Kosza po zastosowaniu zmiany z innego urządzenia — uśpione (P-ZBIEZNOSC-ZDARZEN, E3-PR0d, SW 1.1.560, `vilda_vault.js` 282, 2026-11-19)
 

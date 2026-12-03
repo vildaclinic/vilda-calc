@@ -3,7 +3,8 @@
 // w Gabinecie przy 900 fikcyjnych kartach. Narzędzie lokalne, poza CI.
 //
 //   node tests/scripts/pomiar-otwarcia-karty.mjs --profil=<katalog> [--tryb=komputer|telefon]
-//        [--wejscie=app|index] [--powtorzenia=5] [--cpu=<katalog>] [--wynik=<plik.json>]
+//        [--wejscie=app|index] [--powtorzenia=5] [--port=4199] [--cpu=<katalog>]
+//        [--wynik=<plik.json>] [--zrzut=<plik.json>]
 //
 // Pierwsze uruchomienie z pustym katalogiem profilu zakłada fikcyjne konto i zapisuje
 // 2700 fikcyjnych wizyt (tests/support/gabinet-wydajnosc-dane.mjs). Kolejne uruchomienia
@@ -12,8 +13,9 @@
 //
 // Każde powtórzenie otwiera nową kartę przeglądarki (czysty sessionStorage), loguje się,
 // wchodzi do Gabinetu, czeka na wyciszenie odczytów i klika pierwszy wiersz ostatnich
-// wizyt. Czasy liczone są od zaufanego kliknięcia. Wynik nie zawiera danych z kart,
-// wyłącznie czasy i liczniki.
+// wizyt. Czasy liczone są od zaufanego kliknięcia. Plik --wynik nie zawiera danych z kart,
+// wyłącznie czasy i liczniki. Plik --zrzut zawiera końcowy stan fikcyjnej karty (bez klucza
+// sesji sejfu) do porównania wersji; trzymaj go poza repozytorium.
 import { spawn } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -317,7 +319,8 @@ async function run(context, index, cpuDir) {
     const session = {};
     for (let index = 0; index < sessionStorage.length; index++) {
       const key = sessionStorage.key(index);
-      if (!key.startsWith('e2e')) session[key] = sessionStorage.getItem(key);
+      // Klucz sesji sejfu nie jest stanem formularza; nie zapisujemy go nawet z fikcyjnego konta.
+      if (!key.startsWith('e2e') && key !== 'vilda-vault-session-v2') session[key] = sessionStorage.getItem(key);
     }
     const patientId = sessionStorage.getItem('vildaCurrentPatientId');
     return {
