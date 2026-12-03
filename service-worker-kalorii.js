@@ -7813,8 +7813,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-6dd595f30095.json",
-  "sha256": "6dd595f30095cd58ce38567db4b427c21387a99e9d8d2dddc7566216818c010a",
+  "url": "/runtime/visit-ui-precache/precache-de7e94400740.json",
+  "sha256": "de7e944007408dd973b3df2d324c3da6693d59bb74a8011f34b4e24a71ea75b8",
   "files": [
     {
       "url": "/vilda_ui_intents.js?v=4",
@@ -7855,6 +7855,10 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
     {
       "url": "/vilda_sga_birth_results.css?v=1",
       "sha256": "c89848f95e87bf79fc0ed79652cdd08c63b587facbb3e03756651d940b649d6f"
+    },
+    {
+      "url": "/vilda_patient_sga_ui.css?v=1",
+      "sha256": "6c52060e02ab5d263d954ba6ef2664a818fe7bc4267b91be5dc52ccf19919fce"
     },
     {
       "url": "/vilda_home_growth.js?v=13",
@@ -8194,6 +8198,7 @@ function createVisitUIPrecacheState(config = VISIT_UI_PRECACHE_PACK, previousShe
     ['/vilda_home_diet_bmi.css', 'text/css; charset=utf-8'],
     ['/vilda_home_diet.css', 'text/css; charset=utf-8'],
     ['/vilda_sga_birth_results.css', 'text/css; charset=utf-8'],
+    ['/vilda_patient_sga_ui.css', 'text/css; charset=utf-8'],
     ['/vilda_home_dialog_history.js', 'text/javascript; charset=utf-8'],
     ['/vilda_home_patient_data.js', 'text/javascript; charset=utf-8'],
     ['/vilda_home_patient_note_host.js', 'text/javascript; charset=utf-8'],
