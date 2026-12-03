@@ -79,7 +79,8 @@ test('wybór z klawiatury: okno z nazwą, fokus na pierwszej pozycji, fokus w ok
   await expect(chooser.locator('.vpt-chooser-owner')).toHaveText(/Fikcyjn/);
   const gh = chooser.getByRole('button', { name: 'Leczenie hormonem wzrostu / IGF-1' });
   await expect(gh).toBeFocused();
-  await expect(gh).toHaveAccessibleDescription('Program lekowy · punkty leczenia dodaje się w DocPro');
+  // P-GH-DO-KARTY etap 4a (rata 2): pierwszy punkt kursu dodaje się w Karcie, w rozpoczętej wizycie.
+  await expect(gh).toHaveAccessibleDescription('Program lekowy · Włączenie leczenia w rozpoczętej wizycie');
   await expect(chooser.getByRole('button', { name: 'Inne leczenie', exact: true }))
     .toHaveAccessibleDescription('Wpis ręczny: nazwa leczenia, metoda, preparat i dawka');
   // Tab and Shift+Tab cycle inside the window only.
@@ -131,7 +132,13 @@ test('pacjent bez punktów GH: wybór GH pokazuje sekcję w stanie początkowym;
   await expect(section).toBeFocused();
   await expect(section).toHaveAccessibleName('Leczenie hormonem wzrostu / IGF-1');
   await expect(section).toContainText('Nie zapisano jeszcze punktów leczenia.');
-  await expect(section).toContainText('Punkt „Włączenie leczenia” dodaje się w DocPro w rozpoczętej wizycie');
+  // Rata 2: blok „Punkty leczenia” w stanie bez otwartej wizyty — „Włącz leczenie z tej wizyty” nieaktywny z powodem.
+  const block = section.locator('.vpt-ghp[data-gh-points="nieleczony-odczyt"]');
+  await expect(block).toBeVisible();
+  await expect(block.getByRole('button', { name: 'Włącz leczenie z tej wizyty' })).toBeDisabled();
+  await expect(block.locator('.vpt-ghp-note')).toContainText(/Włączenie leczenia dodasz w rozpoczętej (lub edytowanej )?wizycie\./);
+  await expect(section).toContainText('Dawkę oblicza się w DocPro.');
+  await expect(section).toBeFocused();
   const docpro = section.getByRole('link', { name: 'Przejdź do DocPro' });
   await expect(docpro).toHaveAttribute('href', 'docpro.html');
   expect(await section.evaluate(node => { const box = node.getBoundingClientRect(); return box.top >= 0 && box.top < innerHeight; })).toBe(true);
@@ -154,7 +161,9 @@ test('pacjent leczony: sekcja GH od wejścia z dzisiejszym panelem, pozycja na l
   await expect(panel.getByRole('tab', { name: 'Przegląd', exact: true })).toHaveAttribute('aria-selected', 'true');
   await expect(panel.locator('.vilda-gh-summary-head')).toBeHidden();
   await expect(section.getByRole('link', { name: 'Przejdź do DocPro' })).toHaveAttribute('href', 'docpro.html');
-  await expect(section).toContainText('Dawkę oblicza się, a punkty leczenia dodaje w DocPro.');
+  await expect(section).toContainText('Dawkę oblicza się w DocPro.');
+  // Rata 2: blok „Punkty leczenia” (ładowany przy pokazaniu sekcji) — tylko odczyt, bez otwartej wizyty.
+  await expect(section.locator('.vpt-ghp[data-gh-points="odczyt"] tbody tr')).toHaveCount(2);
   // Today's panel switch keeps working inside the section.
   await panel.getByRole('tab', { name: 'Analiza', exact: true }).click();
   await expect(panel.getByRole('tab', { name: 'Analiza', exact: true })).toHaveAttribute('aria-selected', 'true');

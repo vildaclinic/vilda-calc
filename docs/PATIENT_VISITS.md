@@ -86,6 +86,16 @@ Gdy nie można potwierdzić pacjenta lub wizyty, wynik pozostaje w formularzu
 do ponownej próby. Wspólna blokada zapisu nowego dokumentu
 i przeniesienia wizyty do kosza rozstrzyga, która operacja nastąpiła wcześniej.
 
+Punkt leczenia GH dodany w Karcie pacjenta („Dodaj punkt z tej wizyty”, „Włącz
+leczenie z tej wizyty”, P-GH-PUNKTY-KARTA) zapisuje się do listy roboczej otwartej
+wizyty, a po zamknięciu okna moduł zapisuje całą wizytę — tak jak „Zapisz zmiany”,
+razem z innymi niezapisanymi polami formularza. W nowej wizycie powstaje wtedy jej
+pierwszy zapis; tryb wizyty zostaje „nowa” do „Zakończ wizytę”. Do tego czasu Karta
+pokazuje listę roboczą (nagłówek i lista punktów), a kafle wskaźników — poprzednią
+wizytę. Zapis czeka, aż formularz i wskaźnik zapisu będą gotowe; zmiana pacjenta,
+konta, wizyty albo blokada sejfu go przerywa bez zapisu. Gdy wizyty nie da się zapisać,
+punkt zostaje w szkicu wizyty, a Karta prosi o „Zapisz zmiany”.
+
 Data pobrania próbki, data zdarzenia i termin przypomnienia zachowują odrębne
 znaczenie. Edycja istniejącego wpisu zachowuje jego pierwotne pochodzenie.
 Wpisy ogólne pozostają dostępne podczas przeglądania kartoteki. Dawne wpisy

@@ -23849,6 +23849,14 @@ przez powłokę) — pilnuje wyniku widocznego dla lekarza, nie mechanizmu.
 oznaczeniu draftu jako gotowego; scalenie kilka sekund później zostawia jej uwagi bez odpowiedzi (tak było w #572,
 #575, #577, #581, #582, #590).
 
+### Wersja 2: eksporty dla bloku punktów Karty (P-GH-PUNKTY-KARTA, P-GH-DO-KARTY etap 4a rata 2, 2026-12-03)
+
+`VildaGhPunktZWiersza.wersja` 1 → 2. Dochodzą eksporty: `liczba`, `wiekTekst`, `wiekMiesPunktu`, `NAZWY_RODZAJOW`
+(zamrożone), `kluczPomiaru`, `zajetyMiesiac(lista, wiekM)` (wyjęte ze `stanPrzycisku`, który je woła) i `importDoKarty`
+(dotąd prywatny mostek do karty; zwraca teraz zwłokę importu w ms albo `null` bez mostka). Logika i zachowanie panelu
+wiersza bez zmian (dotychczasowe testy `gh-punkt-z-wiersza` bez zmian). Korzysta z nich blok „Punkty leczenia” Karty
+(P-GH-PUNKTY-KARTA) — eksport, nie kopia reguł.
+
 ## Id nowego punktu terapii GH bez powtórzeń w tej samej milisekundzie (P-GH-NOWE-ID, `vilda_gh_punkty.js`, 2026-10-21)
 
 **Skąd.** Test `tests/unit/gh-punkty-api.test.mjs` „noweId > bez atrap: … kolejne wywołania różne” bywał czerwony
@@ -46918,6 +46926,161 @@ Włączenia kursu z innymi punktami).
 interfejsu wizyt; `vilda_auth_ui.js` i `vilda_vault.js` bez zmian.
 
 **Wdrożenie.** Razem z wydaniem; bez widocznej zmiany. **Cofnięcie** = rewert PR (wersja 4, bramki 4).
+
+## P-GH-PUNKTY-KARTA — blok „Punkty leczenia” w Karcie pacjenta: lista, „Dodaj punkt z tej wizyty” i Włączenie (P-GH-DO-KARTY, etap 4a, rata 2; nowy `vilda_gh_punkty_karta.js` 1 w paczce interfejsu wizyt, `vilda_patient_treatment_ui.js`, `vilda_gh_punkt_z_wiersza.js` — wersja 2, `vilda_home_patient_native.js`, `vilda_home_gabinet.js`, 2026-12-03)
+
+**Zmiana kliniczna: TAK (funkcjonalna, do akceptacji klinicznej właściciela), bez nowego wzoru, progu, jednostki ani
+dawki.** Sekcja GH Karty pacjenta w Gabinecie dostaje blok „Punkty leczenia”: listę punktów (3 najnowsze i „pokaż
+wszystkie”), przycisk „Dodaj punkt z tej wizyty” (okno w dwóch krokach: rodzaj → program, preparat, dawka podawana)
+i — u pacjenta bez punktów — „Włącz leczenie z tej wizyty”. Punkt bierze pomiar otwartej wizyty i zapisuje się od
+razu; zapis punktu = zapis wizyty (jak „Zapisz zmiany”). Zmiany funkcjonalne: pierwsze Włączenie leczenia poza DocPro
+(D11), zakaz drugiego punktu w tym samym miesiącu wieku w Karcie (DocPro bez zmian), dawka domyślna = ostatnia
+podawana (reguła raty 1), wiek kostny TEJ wizyty w punkcie (jak monitor DocPro, P-WIEK-KOSTNY-WIZYTA). Liczenie pól
+punktu, teksty dawki i zakres programu — istniejące funkcje (`polaZPodawanej`, `opisDawkiPunktu`, `zakresProgramu`,
+`podawanaZPunktu`). `vilda_vault.js`, `vilda_auth_ui.js`, monitor DocPro, `VildaGhPunkty` (wersja 5) — bez zmian.
+**Status: do akceptacji klinicznej właściciela** (agent nie nadaje statusu „zwalidowany klinicznie”).
+
+**Źródło.** Decyzje właściciela z makiety 4a (2026-12-01, R1–R8) i z 2026-12-02 (`docs/GH_DO_KARTY_PLAN.md`, Etap 4,
+decyzje 1–6); rozstrzygnięcia wykonawcy raty 2 (2026-12-03) niżej, z pytaniami Q1–Q8 czekającymi na odpowiedź
+właściciela (wdrożony wariant zalecany; każdy w jednej stałej `DECYZJE`/`TEKSTY` modułu albo w stałych
+`GH_STALE_TILES_NOTE`, `GH_CANCEL_WHILE_EMPTY` w `vilda_patient_treatment_ui.js`). Reguły kursów: P-GH-WZNOWIENIE,
+część 2, i P-GH-PUNKTY-ZMIANA (bez zmian). Populacja, jednostki: jak P-GH-PUNKTY-ZMIANA (programy SNP, ZT, PWS, SGA, PNN,
+IGF-1; dawka podawana mg/dobę, mg/tydzień — Ngenla, mg na podanie 2× na dobę — Increlex; wzrost cm, masa kg, wiek
+w pełnych miesiącach).
+
+**Wejścia.**
+- Lista efektywna (`vilda_patient_treatment_ui.js`, `ghPoints`): w otwartej wizycie tego pacjenta (wiązanie wizyty
+  z gospodarza Karty, `VildaHomeEncounter.state().mode` ∈ {new, edit}, pacjent karty = pacjent Karty, dokument
+  aktualny i należy do tego pacjenta — `VildaPanelPacjent`, bez trwającego odtworzenia stanu, `VildaGhPunkty.wersja`
+  5) — lista robocza `VildaGhPunkty.wczytaj()`; w pozostałych stanach — punkty wersji pokazanej przez gospodarza
+  (`ghTherapy.points`). Lista robocza musi być zgodna (po `id` i treści każdego wpisu) z listą własnego dokumentu
+  (`window.ghTherapyPoints`), a gdy wersja pokazana (z kartoteki tego pacjenta) ma punkty z `id` — mieć z nią co
+  najmniej jeden wspólny punkt (`id`); przy niezgodności zostaje wersja pokazana, a blok jest w stanie 6. Skutek uboczny
+  (bezpieczny): gdy w otwartej wizycie usunięto w DocPro wszystkie punkty wersji pokazanej, blok też jest w stanie 6. Z listy efektywnej
+  liczą się nagłówek sekcji („Program lekowy … · N punktów leczenia”), karta leczenia GH na liście leczeń, wybór R6/R1
+  i opis w oknie wyboru. Kafle panelu AuthUI — z wersji pokazanej (decyzja 5).
+- Pomiar wizyty: `VildaDataImportExport.captureCurrentUserDataReadOnly()` (tylko gdy `getSaveReadiness().ready`, bez
+  odtwarzania stanu i daty urodzenia, a zrzut należy do otwartej wizyty): `user.age`, `user.ageMonths`, `user.height`,
+  `user.weight` → `VildaGhPunktZWiersza.pomiarWiersza`; wiek kostny = `VildaBoneAge.currentYearsFor(advanced, wiek)`
+  (tylko badanie z miesiąca wieku pomiaru).
+- „Najnowsza wizyta” (edycja): `VildaHomeVisitComparisonModel.latest(pid, await VildaVault.getPatientVisits(pid))`.
+
+**Stany bloku (pierwszy spełniony wiersz; teksty dosłownie).**
+
+| # | Warunek | Przycisk | Powód pod przyciskiem |
+|---|---|---|---|
+| 1 | brak modułów / wersji (`VildaGhPunkty` 5, `VildaGhPunktZWiersza` 2, dane programów, `ghKursy`) | nieaktywny | „Aplikacja nie wczytała się w całości. Odśwież stronę.” |
+| 2 | uszkodzone wpisy listy | nieaktywny | `komunikatyUszkodzonych(n).tresc` + „ Naprawa: DocPro → Monitorowanie leczenia GH.” (ostrzeżenie nad tabelą) |
+| 3 | zapis wizyty w toku (aktor) | nieaktywny | — (status „Zapisywanie wizyty…”) |
+| 4 | Karta w oknie (Q1) | nieaktywny | „Punkt dodasz w Karcie pacjenta w Gabinecie.” (bez linków) |
+| 5 | brak otwartej wizyty, pacjent leczony | nieaktywny | „Punkt z tej wizyty dodasz w rozpoczętej lub edytowanej wizycie.” + „Nowa wizyta” · „Edytuj wizytę z DD.MM.RRRR” (edycja tylko, gdy pokazana wersja jest najnowsza); bez linku edycji: „Punkt z tej wizyty dodasz w rozpoczętej wizycie.” |
+| 5n | jak 5, pacjent bez punktów | „Włącz leczenie z tej wizyty” nieaktywny | „Włączenie leczenia dodasz w rozpoczętej lub edytowanej wizycie.” / „…w rozpoczętej wizycie.” |
+| 6 | wiązanie zablokowane, lista robocza niezgodna z dokumentem, błąd odczytu najnowszej wizyty | nieaktywny | „Nie można teraz potwierdzić otwartej wizyty. Otwórz formularz ponownie.” |
+| 7 | wizyta chwilowo zajęta (`state().busy`, np. „Zapisz zmiany” w nagłówku; sprawdzane przed wierszem 5) albo edycja i najnowsza wizyta jeszcze nieznana | nieaktywny (`aria-busy`) | — |
+| 8 | edycja starszej wizyty (Q2) | nieaktywny | „Punkt z tej wizyty dodasz w najnowszej albo nowej wizycie.” |
+| 9 | pomiar niegotowy / niekompletny | nieaktywny | „Trwa przygotowanie danych wizyty. Spróbuj za chwilę.” / „Uzupełnij wzrost i masę w pomiarze tej wizyty (Analiza).” |
+| 10 | w miesiącu wieku pomiaru jest już punkt (decyzja 4) | nieaktywny | „Ta wizyta ma już punkt leczenia — poprawisz go w DocPro.” (rata 3: „Edytuj”) |
+| 11 | żaden rodzaj nie przechodzi `sprawdzRodzaj` w wieku pomiaru | nieaktywny | `VildaGhPunktZWiersza.TEKSTY.przerwa` |
+| 12 | pacjent bez punktów, wizyta otwarta (R6) | „Włącz leczenie z tej wizyty” aktywny | — |
+| 13 | pacjent leczony, wizyta otwarta (R1) | „Dodaj punkt z tej wizyty” aktywny | — |
+
+Stan liczy się przy każdym rysowaniu bloku i ponownie w chwili kliknięcia. Blok przelicza się też przy zmianie pól
+pomiaru (`#height`, `#weight`, `#advBoneAge`, wiek) i co 300 ms (do 12 s), gdy formularz wizyty jest chwilowo niegotowy
+albo wizyta zajęta (wiersz 7). Odczyt najnowszej wizyty po limicie 5 s daje wiersz 6, ale spóźniony wynik odczytu go
+poprawia. Opis dostępny nieaktywnego przycisku (`aria-describedby`) to sam powód, bez nazw linków wizyty. Fokus zostaje
+w bloku przy przebudowie Karty i gdy przycisk chwilowo staje się nieaktywny (status z tekstem albo nagłówek bloku,
+potem z powrotem przycisk); po zapisie punktu fokus jest na komunikacie.
+Ostrzeżenie Q8 nad tabelą, gdy punkt z miesiąca pomiaru ma inny wzrost lub masę niż pomiar wizyty: „Pomiar wizyty różni
+się od punktu leczenia z tej wizyty. Popraw punkt w DocPro.”
+
+**Lista.** Kolejność: wiek malejąco; przy równym wieku Włączenie, Zakończenie, Kontynuacja, inne; punkty bez wieku na
+końcu. Zawsze 3 pierwsze i „pokaż wszystkie” (stan per pacjent). Kolumny: wiek „L l. M mies.”, rodzaj (forma krótka),
+dawka i dawka na kg (`opisDawkiPunktu`), pomiar „wzrost cm · masa kg” — wartość zapisana, co najmniej jedno miejsce po
+przecinku, bez zaokrąglania (129 → „129,0”, 26,45 → „26,45”). Plakietka „ta wizyta” przy punkcie z miesiąca wieku
+pomiaru otwartej wizyty.
+
+**Okno.** Krok 1 (gdy lista nie jest pusta): rodzaje Kontynuacja, Zakończenie, Włączenie; dostępność = `sprawdzRodzaj(lista,
+rodzaj, { wiekM: wiek pomiaru })`; domyślnie Kontynuacja (decyzja 3), inaczej rodzaj proponowany przez
+`dostepneRodzaje`, gdy przechodzi, inaczej Włączenie, Zakończenie. Powody nieaktywnych wg stanu ostatniego kursu
+(`ghKursy`): „Niedostępne — kurs trwa od {wiek Włączenia}” (kurs otwarty z Włączeniem), „Niedostępne — kurs zakończono
+w {wiek Zakończenia}” (kurs zamknięty), inaczej „Niedostępne. ” + tekst reguły API. Krok 2 — wartości domyślne:
+Kontynuacja i Zakończenie — program i preparat ostatniego punktu bieżącego kursu (zapas: pierwszy program, jego preparat
+domyślny), dawka = `podawanaZPunktu(ostatni, preparat)` (pole puste z powodem „Wpisz dawkę podawaną. Ostatni punkt ma
+inny albo nieznany schemat dawki, więc jej nie przenosimy.”); Włączenie — dawka pusta (decyzja 3), przy wznowieniu
+program i preparat ostatniego punktu poprzedniego kursu, u pacjenta bez punktów pierwszy program z danych i jego
+preparat domyślny (SNP, Omnitrope 10 mg), podpowiedź „Wpisz dawkę podawaną. Zakres programu {kod}: {zakresProgramu}.”
+(Ngenla — bez zakresu). Podpowiedź przy dawce: „Ostatnio podawana: {dawka} od {wiek} · dla {masa} kg to {mg/kg}.” —
+mg/kg z `opisDawkiPunktu(polaZPodawanej(…, 'wsteczny').pola)`, czyli ten sam tekst, który pokaże lista. Ostrzeżenie Q6
+pod polem: `VildaGhDawka.opisPola(…).ostrzezenie` (krok wstrzykiwacza, maksimum Increlexu na podanie — jak DocPro).
+Zmiana preparatu na inny schemat czyści pole (`komunikatZmianySchematu`). Zakończenie: ten sam formularz, dawka = ostatnia
+podawana (API wymaga dawki > 0), pod podsumowaniem „Zamyka kurs. Dalej tylko nowe Włączenie (wznowienie).”. Linia pomiaru
+z wiekiem kostnym tej wizyty, gdy jest (Q7). „Zapisz punkt” / „Zapisz Włączenie” nieaktywne, dopóki dawka nie jest > 0.
+
+**Ścieżka zapisu.** Synchronicznie po kliknięciu: tożsamość (konto, sesja sejfu, pacjent karty i dokumentu, ta sama
+wizyta i tryb, wiązanie wizyty, lista robocza zgodna z dokumentem; inny pacjent — okno zamyka się bez zapisu, inna
+niezgodność — odmowa „Nie można teraz potwierdzić otwartej wizyty. Otwórz formularz ponownie.”) → uszkodzone wpisy →
+pomiar pokazany = bieżący („Pomiar wizyty się zmienił. Sprawdź dane w oknie i zapisz ponownie.”) → zajęty miesiąc („W tym
+miesiącu wieku jest już punkt leczenia GH.”) → `VildaGhPunktZWiersza.przygotujPunkt` (`sprawdzRodzaj` z wiekiem pomiaru →
+`polaZPodawanej(…, 'wsteczny')` → `punkt(noweId(), pola)`; odmowa — tekst API) → `VildaGhPunkty.zapisz(lista + punkt)`
+(przy `!modul` lista okna wraca, „Nie zapisano punktu leczenia: przeglądarka nie zapisała listy punktów. Spróbuj
+ponownie.”) → mostek do karty → okno zamyka się. Aktor modułu (klucz pacjent + wizyta; przeżywa przebudowę Karty) czeka
+(co 50 ms, do 8 s) na gotowość: ten sam pacjent, konto i sesja sejfu; ta sama wizyta i tryb; brak operacji wizyty i okien;
+koniec mostka + 350 ms; gotowość formularza i wskaźnika zapisu; `manualSaveReason === null`, `canSave` — i woła
+`VildaHomeEncounter.save(pid)` (bez limitu: arkusz konfliktu AuthUI czeka na lekarza). Komunikat w bloku (trzymany do
+„Zakończ wizytę”, zmiany wizyty, pacjenta albo kolejnego okna; ogłaszany raz): nowa wizyta — „Zapisano punkt „{rodzaj}”
+({wiek}, {dawka}). Wskaźniki przeliczą się po zakończeniu wizyty.”; edycja — „… Wskaźniki przeliczone.”; wizyta
+niezapisana albo limit — „Punkt jest w tej wizycie, ale wizyty nie zapisano. Użyj „Zapisz zmiany”.” (punkt zostaje
+w szkicu wizyty). Inny pacjent albo blokada sejfu — aktor kończy bez zapisu i bez komunikatu. Okno zamyka się bez zapisu
+(i bez aktora) przy zmianie pacjenta, odtworzeniu stanu, wyczyszczeniu, blokadzie sejfu, zmianie wizyty lub trybu
+(wtedy w bloku: „Formularz punktu zamknięto, bo zmieniła się wizyta. Nic nie zapisano.”) i przy zamknięciu strony.
+W nowej wizycie nad kaflami (Q3): „Wskaźniki z wizyty z DD.MM.RRRR — przeliczą się po zakończeniu wizyty.”, gdy lista
+robocza różni się od pokazanej wersji; bez panelu — „Wskaźniki leczenia pojawią się po zakończeniu wizyty.”.
+
+**Przypadki (wejście → wynik; testy `gh-punkty-karta-model`, e2e `home-gabinet-gh-punkty`).**
+- Kurs otwarty (W 7;0 … K 9;9 0,8 mg/d, 26,4 kg, 129 cm), pomiar wizyty 10;5, 132,1 cm, 27,9 kg → stan 13; krok 1:
+  Kontynuacja zaznaczona, Włączenie „Niedostępne — kurs trwa od 7 l. 0 mies.”; krok 2: SNP, Omnitrope 10 mg, pole
+  „0,8” (`podawanaZPunktu`), wiersz listy K 9;9: „0,8 mg/d · 0,030 mg/kg/d · 129,0 cm · 26,4 kg”.
+- Pomiar 9;9 przy punkcie K 9;9 → stan 10 („Ta wizyta ma już punkt leczenia — poprawisz go w DocPro.”).
+- Kurs W 7;0, K 8;0, Z 9;0 (ZT, Genotropin 12 mg), pomiar 10;0 → krok 1: tylko Włączenie; Włączenie: ZT, Genotropin
+  12 mg, pole puste.
+- Lista pusta, wizyta otwarta → stan 12; okno bez kroku 1: SNP, Omnitrope 10 mg, pole puste, podpowiedź „Wpisz dawkę
+  podawaną. Zakres programu SNP: 0,014–0,047 mg/kg/d.”.
+- e2e (13 l., punkty W 9;3 … K 12;3 1,1 mg/d; nowa wizyta 3.12.2026, 160,4 cm, 47,6 kg): pole „1,1”, podpowiedź „…
+  dla 47,6 kg to 0,023 mg/kg/d.”; dawka 1,2 → punkt K 13;5 w sejfie (rev 0, 5 punktów), `dose` = 1,2 / 47,6,
+  `doseAbs` 1,2, komunikat „Zapisano punkt „Kontynuacja leczenia” (13 l. 5 mies., 1,2 mg/d). Wskaźniki przeliczą się
+  po zakończeniu wizyty.”; „Zakończ wizytę” zachowuje 5 punktów.
+
+**Ładowanie.** `vilda_gh_punkty_karta.js` należy do paczki interfejsu wizyt (offline przez SW, bez osobnego żądania przy
+instalacji) i nie jest w `index.html`: ładuje go `vilda_patient_treatment_ui.js`, gdy sekcja GH ma wymiary
+(`ResizeObserver`; ukryta zakładka niczego nie pobiera). Jedna obietnica na dokument; błąd i limit 15 s — „Nie udało się
+wczytać punktów leczenia. Sprawdź połączenie i spróbuj ponownie.” + „Spróbuj ponownie”; moduł innej wersji (dokument
+sprzed aktualizacji) — „Aplikacja ma nową wersję. Odśwież aplikację, aby dodawać punkty leczenia.”. Moduł nie wystawia
+nazw monitora DocPro.
+
+**Znane ograniczenia (do akceptacji przy PR).** (1) **Zakres programu bez źródła klinicznego**: podpowiedź Włączenia
+pokazuje lekarzowi zakres dawki z tabeli programów (`zakresProgramu`, `VildaGhProgramyDane`, `zrodloKliniczne: null`,
+D12 odłożone) — liczby z dotychczasowego kalkulatora, bez zapisanego źródła. (2) Kafle panelu AuthUI w nowej wizycie
+pokazują poprzednią wersję do „Zakończ wizytę” (decyzja 5; etap 4c). (3) Rozbieżność z DocPro do etapu 5: DocPro nie
+blokuje zajętego miesiąca. (4) Karta w oknie (AuthUI) nie dodaje punktów (Q1). (5) Komunikat błędu mówi „Zapisz zmiany”;
+na telefonie tego przycisku nie widać w pasku Gabinetu (krytyk D8) — do decyzji. (6) Edycja i usuwanie punktu, punkt
+wsteczny — rata 3 (do tego czasu w DocPro).
+
+**Testy.** `tests/unit/gh-punkty-karta-model.test.mjs` (stany 1–13 z dosłownymi tekstami, lista, rodzaje kroku 1,
+wartości domyślne, pomiar i wiek kostny, komunikaty, brak skutków ładowania i nazw monitora),
+`tests/unit/gh-punkty-karta-ladowanie.test.mjs` (ładowanie na żądanie: jedna obietnica, błąd, 15 s, inna wersja,
+wyzwalacz widoczności — funkcje wycięte z produkcyjnego pliku), `tests/unit/gh-punkt-z-wiersza.test.mjs` (wersja 2),
+paczka wizyt i SW (58 członków). E2e: `tests/e2e/home-gabinet-gh-punkty.spec.mjs` (Gabinet na `index.html`: szczęśliwa
+ścieżka z kaflami i Q3, lista robocza niezgodna z dokumentem — dwa warianty, lista i „Tylko odczyt” z linkami wizyty,
+pomiar niekompletny, edycja najnowszej i starszej wizyty, Zakończenie, odmowa reguły kursów, zajęty miesiąc i Q8, pomiar
+zmieniony po zapisie punktu, Ngenla, Increlex, R6, wznowienie, szybkie przejście do Analizy, fokus po zapisie);
+`home-gabinet-gh-punkty-docpro.spec.mjs` (powłoka: Karta ↔ DocPro w obu kierunkach, zmiana pacjenta w DocPro przy
+otwartym oknie, lista robocza niezgodna z dokumentem); `home-gabinet-gh-punkty-mobile.spec.mjs` (telefon R7/R8,
+Wstecz, `@gabinet-webkit`); `home-gabinet-gh-punkty-okno.spec.mjs` (Karta w oknie, Q1 i jego wariant alternatywny);
+`home-gabinet-gh-punkty-offline.spec.mjs` (PWA z prawdziwym SW, ładowanie na żądanie i błąd ładowania); zmienione
+`home-leczenie-wybor-rodzaju*.spec.mjs` (nowe teksty) i `gh-punkty-api-start.spec.mjs` (moduł bez nazw monitora).
+
+**Wdrożenie.** Razem z wydaniem; widoczne w Karcie w Gabinecie. **Cofnięcie** = rewert PR (sekcja GH wraca do stanu
+z etapu 1; punkty zapisane w Karcie zostają w wizytach — są zwykłymi punktami `ghTherapyPoints`).
 
 ## P-KARTA-LECZENIE, etap 2 — karta leczenia otyłości z przełącznikiem (SW 1.1.565, `vilda_auth_ui.js` 578, `vilda_auth_ui.css` 88, `vilda_cykle_leczenia.js` 13, 2026-11-21)
 

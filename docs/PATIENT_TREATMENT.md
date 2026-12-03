@@ -135,17 +135,59 @@ dawek i niczego nie zapisuje.
 
 - Pacjent z punktami GH: sekcja jest widoczna od wejścia w „Leczenie”. Pod
   nagłówkiem sekcji stoi dzisiejszy panel („Przegląd | Trend dawki | Analiza”) bez
-  przerysowania; jego własny nagłówek jest ukryty stylem. Stopka: „Przejdź do
-  DocPro”. Leczenie GH jest też pozycją listy leczeń, wyprowadzoną z punktów,
-  bez zapisu w rejestrze leczeń. Panel otyłości zostaje w „Monitorowaniu leczenia”.
-- Pacjent bez punktów GH: wybór GH otwiera sekcję w stanie początkowym
-  z „Przejdź do DocPro” i „Anuluj”. Stan nie jest zapisywany; „Anuluj” zamyka sekcję
-  i wraca na „Dodaj leczenie”.
+  przerysowania; jego własny nagłówek jest ukryty stylem. Pod panelem — blok
+  „Punkty leczenia” (etap 4a, rata 2, niżej). Stopka: „Dawkę oblicza się w DocPro.”
+  i „Przejdź do DocPro”. Leczenie GH jest też pozycją listy leczeń, wyprowadzoną
+  z punktów, bez zapisu w rejestrze leczeń. Panel otyłości zostaje w „Monitorowaniu leczenia”.
+- Pacjent bez punktów GH: wybór GH otwiera sekcję w stanie początkowym (nagłówek
+  „Nie zapisano jeszcze punktów leczenia.”, „Włącz leczenie z tej wizyty”, stopka
+  z „Przejdź do DocPro” i „Anuluj”). Stan nie jest zapisywany; „Anuluj” (dopóki lista
+  jest pusta) zamyka sekcję i wraca na „Dodaj leczenie”.
 - „Przejdź do DocPro” to zwykły odnośnik `docpro.html`, obsługiwany tak jak pozycja
   „DocPro” w menu: w powłoce przełącza ramkę, na samodzielnej stronie głównej
   przekazuje otwartą wizytę albo pokazuje dotychczasowy komunikat.
 
 Klasyczna Karta w `vilda_auth_ui.js` nie zmienia się.
+
+### Punkty leczenia GH w Karcie (P-GH-DO-KARTY, etap 4a, rata 2 — P-GH-PUNKTY-KARTA)
+
+Blok „Punkty leczenia” rysuje `vilda_gh_punkty_karta.js` (`VildaGhPunktyKarta`, paczka
+interfejsu wizyt). Nie ma go w `index.html`: `vilda_patient_treatment_ui.js` ładuje go
+przy pierwszym pokazaniu sekcji GH (ukryta zakładka niczego nie pobiera). Do czasu
+wczytania sekcja pokazuje „Wczytywanie punktów leczenia…”; błąd — komunikat
+i „Spróbuj ponownie”; moduł innej wersji — prośbę o odświeżenie aplikacji.
+
+- **Lista efektywna.** W otwartej wizycie tego pacjenta (nowa albo edycja) nagłówek
+  sekcji, pozycja GH na liście leczeń i blok liczą się z listy roboczej wizyty
+  (`VildaGhPunkty.wczytaj()`, ta sama, którą zapisze wizyta); poza tym — z wersji
+  pokazanej przez gospodarza. Lista robocza musi być zgodna z listą własnego dokumentu
+  i — gdy wersja pokazana ma punkty — mieć z nią co najmniej jeden wspólny punkt,
+  inaczej blok jest nieaktywny („Nie można teraz potwierdzić otwartej wizyty…”).
+  Kafle dzisiejszego panelu liczą się z wersji pokazanej; w nowej wizycie, gdy lista
+  robocza różni się od pokazanej, nad nimi stoi „Wskaźniki z wizyty z DD.MM.RRRR —
+  przeliczą się po zakończeniu wizyty.”.
+- **Lista.** 3 najnowsze punkty i „pokaż wszystkie” (w miejscu; stan per pacjent).
+  Kolumny: wiek, rodzaj, dawka i dawka na kg (jak monitor DocPro), pomiar.
+  Plakietka „ta wizyta” przy punkcie z miesiąca wieku pomiaru otwartej wizyty.
+- **„Dodaj punkt z tej wizyty”** (tylko w Karcie w Gabinecie, w otwartej wizycie
+  z kompletnym pomiarem, jeden punkt na miesiąc wieku): okno w dwóch krokach —
+  rodzaj (Kontynuacja, Zakończenie, Włączenie wg reguły kursów), potem program,
+  preparat, dawka podawana (domyślnie ostatnia podawana) i zwinięty IGF-1. U pacjenta
+  bez punktów „Włącz leczenie z tej wizyty” otwiera od razu Włączenie (dawka pusta).
+  Na telefonie okno jest arkuszem dolnym. Pola okna nie są polami formularza pacjenta
+  (moduł przechwytuje ich zdarzenia).
+- **Zapis.** Punkt trafia do listy roboczej, okno się zamyka, a moduł zapisuje wizytę
+  (jak „Zapisz zmiany”, razem z innymi niezapisanymi polami). W bloku zostaje komunikat
+  „Zapisano punkt „…” (…). Wskaźniki przeliczą się po zakończeniu wizyty.” (edycja:
+  „Wskaźniki przeliczone.”) do „Zakończ wizytę”; przy niepowodzeniu — „Punkt jest
+  w tej wizycie, ale wizyty nie zapisano. Użyj „Zapisz zmiany”.”.
+- **Bez otwartej wizyty** („Tylko odczyt”) przycisk jest nieaktywny z powodem i linkami
+  „Nowa wizyta” / „Edytuj wizytę z …” (`VildaHomeGabinet.runVisitAction`, po nich
+  Karta wraca na „Leczenie”). W Karcie w oknie (AuthUI) przyciski są nieaktywne
+  („Punkt dodasz w Karcie pacjenta w Gabinecie.”), bez linków.
+- Edycja i usuwanie punktów, punkt wsteczny — rata 3 (do tego czasu w DocPro).
+
+Stany, teksty i ścieżka zapisu: `docs/clinical/ALGORITHMS.md`, P-GH-PUNKTY-KARTA.
 
 Bieżący formularz z niezapisanymi zmianami, trwającym zapisem lub niepewnym
 wynikiem zapisu korzysta z natywnej ochrony `beforeunload`. Odmowa odświeżenia
