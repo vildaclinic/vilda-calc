@@ -51,6 +51,10 @@ const ZALEZNOSCI = {
   // P-GH-PUNKTY-API: bez modułu dawki Increlex liczy się bez × 2 (dawka na podanie) — cicho, z flagą
   // bezModuluDawki, więc test bez niego sprawdzałby inną regułę niż produkcja.
   'vilda_gh_punkty.js': ['vilda_gh_dawka_dane.js', 'vilda_gh_dawka.js'],
+  // P-GH-DO-KARTY etap 4a (rata 1): VildaGhDawka.zakresProgramu i VildaGhPunkty.podawanaZPunktu (punkt bez znanego
+  // preparatu) czytają tabelę VildaGhProgramyDane; bez niej zwracają null — cicho, więc test bez pliku danych sprawdzałby
+  // brak zakresu i puste pole dawki zamiast reguły z produkcji (docpro.html i index.html ładują oba pliki).
+  'vilda_gh_dawka.js': ['vilda_gh_programy_dane.js'],
   // P-GH-DO-KARTY etap 2 krok 3 (dawki odniesienia): 100% w „% dawki zalecanej” czyta tabela
   // VildaGhProgramyDane.dawkiOdniesienia; bez niej ghRecommendedDose i ghDosePercent zwracają null — cicho,
   // więc test bez pliku danych sprawdzałby brak procentu zamiast reguły z produkcji (strony ładują oba pliki).

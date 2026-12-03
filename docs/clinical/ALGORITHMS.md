@@ -46457,7 +46457,7 @@ są na liście). Panel wiersza na Start: Włączenie/Zakończenie wyłączone, g
 (`gh_igf_therapy.js` `Qe`): wizyta kontrolna wiązana z OSTATNIM ELEMENTEM tablicy (punkt wsteczny dopisany na koniec
 przejmował powiązanie). Karta, ramka W2: tylko informacja o braku Włączenia.
 
-**Reguła wpisu — jedno źródło `vilda_gh_punkty.js` (`wersja: 4`).** `sprawdzRodzaj(lista, typ, { wiekM, pomin })`:
+**Reguła wpisu — jedno źródło `vilda_gh_punkty.js` (`wersja: 4`; od P-GH-PUNKTY-ZMIANA, 2026-12-02, wersja 5 — dochodzi reguła zmiany listy dla edycji i usuwania, reguła wpisu bez zmian).** `sprawdzRodzaj(lista, typ, { wiekM, pomin })`:
 lista bez edytowanego punktu (`pomin`, jak dotąd po `String(id)`) + nowy punkt N w wieku `wiekM` (pełne miesiące,
 `wiekMiesZPol` — ta sama normalizacja co zapis punktu) → `VildaTrajectoryAnalysis.ghKursy` (czytany przy wywołaniu; bez niego
 odmowa „Nie zapisano: aplikacja nie wczytała się w całości. Odśwież stronę i spróbuj ponownie.”, bez powrotu do dawnej
@@ -46509,7 +46509,7 @@ Kontynuacja, gdy ostatni kurs ma Włączenie (przy jednym kursie jak dawne opcje
 Wołający przekazują wiek: przyciski karty i zapis edycji (`He`: wiek z `#age`/`#ageMonths` albo z formularza edycji),
 formularz wsteczny (`ghAddRetroPoint`: `#ghRetroAge`/`#ghRetroAgeMonths`; opcje `ghRetroSyncTypeOptions` z
 `dostepneRodzaje(…, {wsteczny})`), panel wiersza (`przygotujPunkt`: wiek wiersza). Monitor i panel wiersza przyjmują tylko
-API wersji 4 (inna — odmowa z prośbą o odświeżenie strony, jak dotąd). Panel wiersza: radio pokazuje rodzaje możliwe w wieku
+API wersji 4 [od P-GH-PUNKTY-ZMIANA: tylko wersji 5] (inna — odmowa z prośbą o odświeżenie strony, jak dotąd). Panel wiersza: radio pokazuje rodzaje możliwe w wieku
 wiersza (`rodzajeWWieku` = `sprawdzRodzaj` dla każdego rodzaju) — po Zakończeniu tylko Włączenie (wybrane), w środku kursu
 jak dotąd Kontynuacja; przycisk w wierszu nieaktywny w przerwie między kursami („W tym wieku nie można dodać punktu leczenia
 GH: to przerwa po „Zakończeniu leczenia”, przed kolejnym „Włączeniem leczenia”.”); widoczność (punkt Włączenia na liście,
@@ -46627,6 +46627,297 @@ i sejf — bez zmian.
 **Wdrożenie.** Od razu przy wydaniu; dane, zapis, sejf i synchronizacja bez zmian (zmienia się tylko, które punkty wolno
 dopisać). **Cofnięcie** = rewert PR: DocPro wraca do reguły „jedno Włączenie i jedno Zakończenie w całej liście”, monitor
 do sortowania wg rodzaju i metryk z całej listy, Terminarz do ostatniego elementu tablicy.
+
+## P-GH-PUNKTY-ZMIANA — reguła zmiany listy punktów GH (edycja, usuwanie), dawka podawana z punktu, opis dawki i zakres programu (P-GH-DO-KARTY, etap 4a, rata 1; SW 1.1.671, `vilda_gh_punkty.js` 8 — API wersja 5, `vilda_gh_dawka.js` 4, bramki `gh_therapy_monitor.js` 73 i `vilda_gh_punkt_z_wiersza.js` 9, 2026-12-02)
+
+**Zmiana kliniczna: TAK (dwie nowe reguły funkcjonalne — reguła zmiany listy z niezmiennikiem „kurs nie traci
+Włączenia” i pusta dawka domyślna; do akceptacji klinicznej właściciela), w tej racie bez skutku dla użytkownika.** Rata 1 dodaje do `VildaGhPunkty` (wersja 5) i `VildaGhDawka` funkcje czyste dla okna punktów
+leczenia w Karcie pacjenta (etap 4a). Nikt ich jeszcze nie woła: DocPro (monitor GH), panel „Dodaj punkt GH” z wiersza
+i Karta zachowują się jak dotąd — zmieniają się tylko bramki wersji API (monitor i panel wiersza przyjmują wyłącznie
+wersję 5; inna wersja, np. plik z pamięci przeglądarki przy niepełnej aktualizacji — odmowa z prośbą o odświeżenie
+strony, jak dotąd). **DocPro do etapu 5 tych reguł nie stosuje**: monitor edytuje punkt regułą `sprawdzRodzaj(…, {pomin})`
+i usuwa każdy punkt bez sprawdzenia (rozbieżność Karta ↔ DocPro w okresie przejściowym — znane ograniczenie, niżej). Wzory dawki,
+progi, jednostki zapisu, dane punktu, sejf i synchronizacja — bez zmian.
+
+**Źródło.** Decyzja właściciela z makiety 4a (2026-12-01, `docs/GH_DO_KARTY_PLAN.md`, Etap 4): „Reguły kursu
+(`VildaGhPunkty`) sprawdzają także edycję i usuwanie; odmowa — jeden komunikat w oknie”; decyzja 3 tej makiety („w polu
+dawki ostatnia podawana”). Doprecyzowanie wykonawcy (projekt 4a P3, rozszerzone o edycję po przeglądzie krytyka: edycja
+przepuszczona przez `sprawdzRodzaj(…, {pomin})` potrafi dać innym punktom sprzeczne kursy; domyślna dawka z punktu bez
+znanego schematu potrafi po cichu podwoić dawkę Increlexu albo pomnożyć ×7 dawkę tygodniową). Reguły kursów:
+P-GH-WZNOWIENIE, część 2 (bez zmian). **Decyzje właściciela z 2026-12-02:** (a) reguła „kursy niesprzeczne” przy
+edycji i usuwaniu (para id + kod) — przyjęta do wdrożenia, akceptacja kliniczna przy PR; (b) nowa reguła: „nie można
+usunąć jedynego Włączenia, po którym są dalsze punkty kursu (Włączenie można wtedy poprawić w edycji)”, wdrożona jako
+niezmiennik `sprawdzZmiane` (działa przy usuwaniu i edycji — inaczej edycja Włączenie → Kontynuacja albo przesunięcie
+wieku Włączenia obchodziłyby zakaz); (c) dodawanie punktu w Karcie zostaje przy `sprawdzRodzaj` (jak DocPro i panel
+wiersza), bez `sprawdzZmiane`; (d) pusta dawka domyślna przy nieznanym albo innym schemacie — rozstrzygnięcie wykonawcy
+ogłoszone właścicielowi, reguła do akceptacji klinicznej przy PR. **Status: do akceptacji klinicznej właściciela**
+(agent nie nadaje statusu „zwalidowany klinicznie”; zielone testy nie są dowodem poprawności medycznej).
+
+**Źródło, populacja, jednostki.** Reguła zmiany nie ma źródła medycznego poza decyzjami właściciela wyżej: to reguła
+spójności zapisu (kursy leczenia), bez nowych liczb, progów ani dawek. Populacja: pacjenci programów lekowych SNP, ZT,
+PWS, SGA, PNN i IGF-1 z punktami leczenia w `ghTherapyPoints` (moduł `GH_THERAPY_POINTS`); reguła nie zależy od płci ani
+od programu. Wiek punktu — pełne miesiące (`round(lata × 12 + miesiące)`, jak `ghKursy`). Dawka podawana — mg/dobę
+(somatotropina), mg/tydzień (somatrogon, Ngenla) albo mg na podanie (mekasermina, Increlex: 2 podania na dobę — ChPL
+Increlex, EMA, pkt 4.2, jak w P-GH-INCRELEX-PODANIE); dawka na kg w zapisie — mg/kg/d albo mg/kg/tydz (bez zmian). Liczby
+tabeli programów (`zakresProgramu`) nie mają zapisanego źródła klinicznego (`zrodloKliniczne: null`, D12 odłożone).
+
+**Reguła zmiany listy — `sprawdzZmiane(przed, po)`.** Zmiana listy punktów (edycja, usunięcie; funkcja przyjmuje też
+dodanie, ale Karta przy dodaniu stosuje `sprawdzRodzaj` — decyzja (c)) nie może zabrać Włączenia kursowi z innymi
+punktami ani uczynić kursów sprzecznymi:
+- **niezmiennik „kurs nie traci Włączenia”** (decyzja (b); zakres i brzmienie z rozstrzygnięciami wykonawcy — akapit
+  niżej, do akceptacji klinicznej przy PR): punkt obecny przed i po zmianie (dopasowany po
+  `String(id)`), inny niż samo Włączenie swojego kursu, nie może przejść z kursu z Włączeniem do kursu bez Włączenia.
+  Kursy i Włączenie kursu — `ghKursy` (Włączeniem kursu jest jego PIERWSZE „start”; w pierwszym kursie mogą je
+  poprzedzać Kontynuacje — wizyty przed leczeniem, więc Włączenie nie musi być pierwszym punktem kursu). Skutki:
+  usunięcie jedynego Włączenia kursu z innymi punktami — odmowa (także gdy inne punkty to wizyty przed leczeniem, np.
+  K 7, W 8 − W 8: tekst mówi „inne punkty”, nie „dalsze”); edycja Włączenie → Kontynuacja/Zakończenie albo
+  przesunięcie Włączenia za Zakończenie lub do innego kursu — odmowa; kurs z samym Włączeniem — usunięcie i zmiana
+  rodzaju dozwolone (samo Włączenie się nie liczy); kurs z dwoma Włączeniami — niezmiennik dopuszcza usunięcie jednego
+  (drugie zostaje Włączeniem kursu), ale reguła kursów może mimo to odmówić (dane dawne W 84, Z 90, W 96, K 102, W 108,
+  K 114 − W 96: kurs 2 zaczynałby się od Kontynuacji K 102 — odmowa Z 90 „musi być ostatnim punktem kursu”); kurs bez Włączenia już przed zmianą (dane dawne, P-GH-BEZ-STARTU, W2) — reguły nie
+  dotyczy. Przesunięcie wieku Włączenia za dalsze punkty w tym samym kursie: w pierwszym kursie zgoda (W7 K8 K9:
+  W7 → 9;6 — K8 i K9 stają się wizytami przed leczeniem, jak przy dodaniu), w kursie po Zakończeniu odmowa reguły kursów
+  („„Włączenie leczenia” nie może być późniejsze niż pierwszy punkt tego kursu leczenia.”). Kolejność: gdy Włączenie
+  kursu zniknęło albo zmieniło rodzaj lub wiek — kod `kurs-bez-wlaczenia` **przed** oceną surową (pole `punkt` —
+  Włączenie z listy „przed”, `kurs` — numer tego kursu w liście „przed”); Włączenie, które straciło wiek, przy nowym
+  rodzaju Włączenie, Kontynuacja albo Zakończenie zostawia odmowę „wartości” ocenie surowej (dokładniejszy tekst); przy
+  innym rodzaju — `kurs-bez-wlaczenia`. Gdy Włączenie się nie zmienia, a punkt przechodzi do kursu bez
+  Włączenia (np. Zakończenie przesunięte do miesiąca Włączenia kursu 2 odcina Kontynuację z tego miesiąca; przy równym
+  wieku Kontynuacja stoi przed Zakończeniem) — po ocenie surowej, kod `kursy-sprzeczne` z regułą
+  `punkt-bez-wlaczenia` (punkt z listy „po”: najpierw zmieniony). Teksty:
+  - edycja (`sprawdzZmiane`, `KOMUNIKATY.kursBezWlaczenia`): „Nie zapisano: kurs leczenia zostałby bez „Włączenia
+    leczenia”, a ma inne punkty. Włączenie można poprawić, ale musi pozostać „Włączeniem leczenia” tego kursu.”
+    (propozycja właściciela „…musi zostać Włączeniem i pierwszym punktem kursu” zmieniona: w pierwszym kursie
+    Włączenie nie musi być pierwszym punktem — `ghKursy`, P-GH-WZNOWIENIE część 2);
+  - usunięcie (`sprawdzUsuniecie`, `KOMUNIKATY.kursBezWlaczeniaUsuniecie`): „Nie usunięto: to jedyne „Włączenie
+    leczenia” kursu, który ma inne punkty. Popraw je w edycji albo najpierw usuń pozostałe punkty kursu.” (propozycja
+    właściciela mówiła „po którym są dalsze punkty” i „usuń późniejsze punkty” — zmienione, bo reguła obejmuje też
+    wcześniejsze wizyty przed leczeniem w pierwszym kursie);
+  - punkt przechodzący do kursu bez Włączenia (`KOMUNIKATY.punktBezWlaczenia`, po „Nie zapisano: kursy leczenia
+    stałyby się sprzeczne. Punkt „…” (…):”): „Ten punkt należy do kursu z „Włączeniem leczenia” i nie może przejść do
+    kursu bez Włączenia.” (tekst wykonawcy — do akceptacji przy PR);
+- **ocena surowa punktu** — punkt Włączenia, Kontynuacji albo Zakończenia oceniany jak NOWY punkt na liście bez siebie:
+  `sprawdzRodzaj(lista bez punktu, rodzaj punktu, { wiekM: wiek punktu })`, bez `pomin`, więc bez wyjątku „edycji bez
+  pogorszenia” (ten porównuje punkt z nim samym i przy usuwaniu nic nie wykrywa). Wiek punktu = pełne miesiące wg reguły
+  kursów (`ghKursy`: `round(lata × 12 + miesiące)`);
+- **odmowa**, gdy po zmianie któryś punkt (dopasowany po `String(id)`) ma odmowę oceny surowej, której przed zmianą nie
+  miał, **albo inną** niż przed zmianą (porównanie pary id + kod odmowy; projekt 4a P3: „której wcześniej nie miał (albo
+  inną)”); punkt nowy (bez pary przed zmianą) — każda jego odmowa jest nowa;
+- **ta sama odmowa co przed zmianą nie blokuje.** Listy osiągalne dziś bywają „surowo” sprzeczne: dodanie przepuszczone
+  przez `sprawdzRodzaj` potrafi dać innemu punktowi odmowę surową (np. K 5;5, Z 6;11 + W 8;0 → Z 6;11 „musi być ostatnim
+  punktem kursu”), do tego scalanie i import. Ocena surowa zależy tylko od rodzaju, wieku i kolejności punktów, więc
+  **poprawka samych wartości** (masa, wzrost, dawka, IGF-1, preparat) **nigdy nie jest odrzucana** — także na takiej liście
+  (niezmiennik w teście). **Zmiana kodu istniejącej odmowy JEST nową odmową** (recenzja raty 1, B1): wcześniejsza wersja
+  raty traktowała ją jako dopuszczalną, a to przepuszczało usunięcie albo edycję zostawiające samotne Zakończenie
+  („nie ostatnie” → „bez kursu”, np. W 84, Z 90, W 96, K 96: W 84 → K 96) albo Zakończenie w miesiącu Włączenia („nie
+  ostatnie” → „ten sam miesiąc”, np. K 84, Z 84, W 84 − K 84) — sonda recenzenta: 3035 takich przypadków na 2,7 mln zmian
+  przepuszczonych przez `sprawdzRodzaj(…, {pomin})`, po poprawce 0;
+- **punkt bez wieku > 0** (wiek 0, brak, ułamek zaokrąglany do 0 — poza kursami `ghKursy`) nie bierze udziału w regule
+  kursów; jego ocena surowa to „wartości” (jak `sprawdzRodzaj` bez wieku). Skutek: nowy punkt bez wieku albo punkt, który
+  przez zmianę stracił wiek → odmowa „Upewnij się, że wprowadziłeś poprawne, dodatnie dane: wiek, wagę, wzrost oraz
+  dawkę.”; dawny punkt bez wieku nie blokuje zmian (miał tę ocenę przed zmianą). Zniknięcie punktu z osi wieku (np.
+  Zakończenia) ocenia się po pozostałych punktach — sprzeczność, którą to tworzy (scalone kursy), jest wykrywana;
+- inne rodzaje niż start/continue/end i wpisy niebędące obiektem — bez oceny (jak `sprawdzRodzaj`, `ghKursy`);
+- **kolejność sprawdzeń**: powtórzone id w którejkolwiek liście → `powtorzone-id` („Nie zapisano: dwa punkty na liście
+  punktów leczenia mają ten sam identyfikator, więc nie da się bezpiecznie sprawdzić zmiany.”); bez modułu kursów →
+  `brak-modulu` („Nie zapisano: aplikacja nie wczytała się w całości. Odśwież stronę i spróbuj ponownie.”); kurs, którego
+  Włączenie zniknęło albo zmieniło rodzaj lub wiek → `kurs-bez-wlaczenia` (pierwszy taki kurs wg `ghKursy` listy
+  „przed”); potem nowe odmowy oceny surowej — zgłaszana pierwsza: najpierw punktu nowego albo zmienionego (inny rodzaj
+  albo wiek niż przed zmianą — komunikat mówi o punkcie, który lekarz zmienia), potem pozostałych; w obu grupach punkty
+  bez wieku, potem wg `ghKursy` (wiek, przy równym wieku Kontynuacja → Zakończenie → Włączenie); na końcu
+  `punkt-bez-wlaczenia`;
+- **tekst odmowy** (kod `kursy-sprzeczne`, pole `regula` = kod reguły kursów): „Nie zapisano: kursy leczenia stałyby się
+  sprzeczne. Punkt „{Włączenie leczenia | Kontynuacja leczenia | Zakończenie leczenia}” ({L} l. {M} mies.): {tekst reguły
+  kursów}”, np. „Nie zapisano: kursy leczenia stałyby się sprzeczne. Punkt „Włączenie leczenia” (7 l. 0 mies.): Ten kurs
+  leczenia ma już punkt „Włączenie leczenia”. Nowe Włączenie można dodać po „Zakończeniu leczenia”.”
+`sprawdzUsuniecie(lista, id)`: brak punktu o `String(id)` (także lista niebędąca tablicą) → `brak-punktu` („Nie zapisano:
+tego punktu nie ma już na liście punktów leczenia.”); dwa punkty o tym id → `powtorzone-id` (monitor DocPro zdjąłby oba);
+inaczej `sprawdzZmiane(lista, usun(lista, id))`, przy `kurs-bez-wlaczenia` z tekstem usunięcia (usunięcie zabiera
+kursowi Włączenie tylko wtedy, gdy usuwany punkt jest jedynym Włączeniem kursu — sprawdzone na siatce). `usun(lista, id)` — nowa lista bez jedynego punktu o tym id (te same
+obiekty, ta sama kolejność, wpisy niebędące obiektem zostają, wejście bez zmian); brak, powtórzenie, nie-tablica → `null`
+(powód podaje `sprawdzUsuniecie`). Edycję wołający sprawdza nadal `sprawdzRodzaj(…, {pomin, wiekM})` (reguła rodzaju
+edytowanego punktu), a dodatkowo `sprawdzZmiane(lista, lista po zmianie)`. **Dodanie punktu** — tylko
+`sprawdzRodzaj(lista, rodzaj, { wiekM })`, jak DocPro i panel wiersza (decyzja (c)): ocena surowa listy po dodaniu daje
+fałszywe odmowy, np. K 65, Z 83 + W 96 → Z 83 „musi być ostatnim punktem kursu”, choć to zwykłe wznowienie po kursie
+bez Włączenia.
+
+**Rozstrzygnięcia wykonawcy w ramach decyzji (b) — do akceptacji klinicznej przy PR.** Decyzja (b) podała regułę
+(„jedyne Włączenie, po którym są dalsze punkty kursu”) i wzór niezmiennika („każdy punkt p obecny w obu listach”);
+te dwa brzmienia nie pokrywają się w całości, a wdrożenie wymagało wyborów:
+- (i) **samo Włączenie się nie liczy**: kurs z samym Włączeniem może je stracić także w edycji (W 7 → Kontynuacja —
+  zgoda), jak przy dozwolonym usunięciu; dosłowny wzór objąłby też samo Włączenie i dałby odmowę z nieprawdziwym tekstem
+  („a ma inne punkty”);
+- (ii) **„inne”, nie tylko „dalsze” punkty** (dosłowny wzór): odmowa obejmuje też wcześniejsze wizyty przed leczeniem
+  w kursie 1 (K 7, W 8 − W 8) i Kontynuację z miesiąca Włączenia, która w `ghKursy` stoi przed nim (K 84, W 84 − W 84;
+  w kursie 2: W 84, Z 96, K 108, W 108 − W 108 — oba punkty mogą pochodzić z jednej wizyty). Przy brzmieniu „po którym
+  są dalsze punkty” te usunięcia byłyby dozwolone. Stąd teksty mówią „inne” i „pozostałe punkty”;
+- (iii) **przesunięcie Włączenia za dalsze punkty w kursie 1** (W 7, K 8, K 9: W 7 → 9;6) — zgoda: Włączenie zostaje
+  w tym samym kursie, a K 8 i K 9 stają się wizytami przed leczeniem (zmienia się ich znaczenie kliniczne). Propozycja
+  tekstu właściciela („…musi zostać Włączeniem i pierwszym punktem kursu”) mogła zakładać tu odmowę — do potwierdzenia;
+- (iv) **dwa poziomy kolejności**: `kurs-bez-wlaczenia` przed oceną surową tylko wtedy, gdy Włączenie zniknęło albo
+  zmieniło rodzaj lub wiek; gdy Włączenie się nie zmienia, a punkt przechodzi do kursu bez Włączenia — po ocenie surowej,
+  `kursy-sprzeczne` z regułą `punkt-bez-wlaczenia` i tekstem wykonawcy `punktBezWlaczenia`;
+- (v) **Włączenie, które straciło wiek** (nowy rodzaj W/K/Z) — odmowa „wartości”, nie `kurs-bez-wlaczenia`;
+- (vi) **brzmienia tekstów** zmienione względem propozycji właściciela (wyżej, przy tekstach) oraz rada tekstu usunięcia
+  („najpierw usuń pozostałe punkty kursu”), nieosiągalna dla kursu zamkniętego Zakończeniem, po którym jest dalszy kurs —
+  znane ograniczenie (1), niżej.
+
+**Przypadki syntetyczne reguły zmiany** (dane fikcyjne; W/K/Z = Włączenie/Kontynuacja/Zakończenie, wiek w latach albo
+w miesiącach):
+
+| Lista | Zmiana | Wynik |
+|---|---|---|
+| W7 K8 Z9 W10 K11 (wznowienie) | usunięcie W7 | odmowa `kurs-bez-wlaczenia`: „Nie usunięto: to jedyne „Włączenie leczenia” kursu, który ma inne punkty. Popraw je w edycji albo najpierw usuń pozostałe punkty kursu.” (punkt W7, kurs 1) |
+| | usunięcie K8 / K11 | zgoda |
+| | usunięcie Z9 | odmowa: „… Punkt „Włączenie leczenia” (7 l. 0 mies.): Ten kurs leczenia ma już punkt „Włączenie leczenia”. …” (kursy scalone) |
+| | usunięcie W10 | odmowa `kurs-bez-wlaczenia` (K11 traci Włączenie; punkt W10, kurs 2) |
+| | edycja Z9 → Kontynuacja / Z9 → wiek 12;0 (każda przechodzi dziś `sprawdzRodzaj(pomin)`) | odmowa: W7 „drugie Włączenie” |
+| | edycja W7 → Kontynuacja (przechodzi dziś `sprawdzRodzaj(pomin)`) | odmowa `kurs-bez-wlaczenia`: „Nie zapisano: kurs leczenia zostałby bez „Włączenia leczenia”, a ma inne punkty. Włączenie można poprawić, ale musi pozostać „Włączeniem leczenia” tego kursu.” |
+| | edycja W7 albo W10: dawka, masa, wzrost, IGF-1, preparat | zgoda |
+| | edycja W7 → wiek 0 | odmowa „wartości” (W7) — nie `kurs-bez-wlaczenia` |
+| | edycja Z9 → 9;6, K11 → Z, K8 → 7;6, poprawka wzrostu i dawki | zgoda |
+| | Z9 → wiek 0 | odmowa „wartości” (Z9) |
+| W7 K8 Z9 | usunięcie W7 | odmowa `kurs-bez-wlaczenia` (tekst usunięcia) |
+| | usunięcie K8 / Z9 | zgoda |
+| | edycja W7 → 8;6 / W7 → 9;0 albo 9;6 (za Zakończenie) | zgoda / odmowa `kurs-bez-wlaczenia` (tekst edycji) |
+| | dodanie K10 | odmowa: „… Punkt „Kontynuacja leczenia” (10 l. 0 mies.): Po „Zakończeniu leczenia” dodaj najpierw „Włączenie leczenia” (wznowienie leczenia).” |
+| W7 Z9 K10 (stary zapis W2; Z9 i K10 z odmową przed) | usunięcie W7 | odmowa `kurs-bez-wlaczenia` (Z9 traci Włączenie; K10 była już w kursie bez Włączenia) |
+| | usunięcie K10 | zgoda (odmowa Z9 znika) |
+| K7 W8 K9 (wizyta przed leczeniem) | usunięcie K7 / K9 | zgoda |
+| | usunięcie W8 | odmowa `kurs-bez-wlaczenia` (K7 i K9 bez Włączenia) |
+| K7 W8 | usunięcie W8 | odmowa `kurs-bez-wlaczenia` (wizyta przed leczeniem K7 stałaby się kursem bez Włączenia) |
+| W7 K8 K9 | usunięcie W7 (jedyne Włączenie) | odmowa `kurs-bez-wlaczenia` (tekst usunięcia; dawniej zgoda — krytyk W5, rozstrzygnięty decyzją (b)) |
+| | edycja W7 → 9;6 (za K8 i K9, ten sam kurs 1) | zgoda (Włączenie zostaje w kursie; K8, K9 — wizyty przed leczeniem) |
+| W7 K8 Z9 W10 K11 K12 | edycja W10 → 11;6 / W10 → 8;6 | odmowa: W10 „nie może być późniejsze niż pierwszy punkt tego kursu leczenia” / `kurs-bez-wlaczenia` |
+| W7 | usunięcie W7 / edycja W7 → Kontynuacja | zgoda (kurs z samym Włączeniem) |
+| W7 K8 | edycja W7 → Kontynuacja | odmowa `kurs-bez-wlaczenia` (tekst edycji) |
+| W7 W8 K9 | usunięcie W7 | zgoda (W8 zostaje Włączeniem kursu) |
+| K8 K9 (bez Włączenia, P-GH-BEZ-STARTU) | usunięcie K8 | zgoda (kursu bez Włączenia przed zmianą reguła nie dotyczy) |
+| K 84, K 84, Z 84, W 96, K 96 (mies.; osiągalna dodaniami) | edycja Z 84 → 96 / K 96 → 84 | odmowa: „Nie zapisano: kursy leczenia stałyby się sprzeczne. Punkt „Kontynuacja leczenia” (8 l. 0 mies. / 7 l. 0 mies.): Ten punkt należy do kursu z „Włączeniem leczenia” i nie może przejść do kursu bez Włączenia.” (reguła `punkt-bez-wlaczenia`; Włączenie bez zmian) |
+| W 84, K 90, Z 100, W 110, K 115 (mies.) | edycja K 115 → 105 / K 90 → 102 | odmowa: ten punkt „Po „Zakończeniu leczenia” dodaj najpierw…” |
+| | edycja W 110 → 95 / Z 100 → 112 / Z 100 → 85 | odmowa: `kurs-bez-wlaczenia` (W 110 przechodzi do kursu 1, K 115 zostaje bez Włączenia) / Z 100 „musi być ostatnim” / Z 100 „musi być ostatnim” |
+| | edycja W 84 → 92, K 115 → Z | zgoda |
+| | usunięcie Z 100 / W 110 / W 84 | odmowa: W 84 „drugie Włączenie” / `kurs-bez-wlaczenia` (K 115) / `kurs-bez-wlaczenia` (K 90, Z 100) |
+| K 65, Z 83 | dodanie W 96 | `sprawdzRodzaj` (Karta, DocPro, panel wiersza — decyzja (c)): zgoda; `sprawdzZmiane` (nie stosowane przy dodaniu): odmowa Z 83 „musi być ostatnim” |
+| K 65, Z 83, W 96 (po takim dodaniu w DocPro; Z 83 z odmową „przed”) | poprawka wzrostu W 96 albo Z 83 | zgoda (ta sama odmowa Z 83) |
+| | usunięcie K 65 | odmowa: Z 83 „bez kursu” (inna odmowa niż przed) |
+| K 84, Z 84, W 84 (osiągalna dodaniami; kurs 1 bez Włączenia, Z 84 z odmową „przed”) | usunięcie K 84 | odmowa: „… Punkt „Zakończenie leczenia” (7 l. 0 mies.): „Zakończenie leczenia” nie może być w tym samym miesiącu co „Włączenie leczenia” tego kursu.” (Z 84: „nie ostatnie” → „ten sam miesiąc” — inna odmowa, recenzja raty 1, B1) |
+| W 84, Z 90, W 96, K 96 (osiągalna dodaniami; Z 90 z odmową „przed”) | W 84 → K 96 (przechodzi `sprawdzRodzaj(pomin)`) / usunięcie W 84 | odmowa `kurs-bez-wlaczenia` (Z 90 traci Włączenie), tekst edycji / usunięcia |
+| W 84, Z 90, W 96 | usunięcie W 84 / usunięcie Z 90 | odmowa: `kurs-bez-wlaczenia` / W 84 „drugie Włączenie” — kurs 1 da się usunąć punkt po punkcie tylko po usunięciu kursu 2: kolejno W 96, Z 90, W 84 — każde zgoda (znane ograniczenie (1), niżej) |
+| W 84, K 90, Z 96, W 102, K 108 (bez odmów przed) | usunięcie W 84 / W 84 → K 84 (przechodzi `sprawdzRodzaj(pomin)`) | odmowa `kurs-bez-wlaczenia`: tekst usunięcia / edycji (dawniej Z 96 „musi być ostatnim punktem kursu”, tekst nieopisujący przyczyny — recenzja raty 1, W1; rozstrzygnięte decyzją (b)) |
+| | usunięcie K 90, potem Z 96 (rada z tekstu usunięcia) / kolejno K 108, W 102, Z 96, K 90, W 84 | zgoda, potem odmowa W 84 „drugie Włączenie” (rada nieosiągalna) / każde usunięcie zgoda |
+| K 84, W 84 (Kontynuacja z miesiąca Włączenia stoi przed nim) / W 84, Z 96, K 108, W 108 | usunięcie W 84 / usunięcie W 108 | odmowa `kurs-bez-wlaczenia` (tekst usunięcia; kurs 1 / kurs 2) — rozstrzygnięcie wykonawcy (ii) |
+| W 84, Z 90, W 96, K 102, W 108, K 114 (dane dawne: dwa Włączenia w kursie 2) | usunięcie W 96 | odmowa: „… Punkt „Zakończenie leczenia” (7 l. 6 mies.): „Zakończenie leczenia” musi być ostatnim punktem kursu.” (niezmiennik dopuszcza, reguła kursów odmawia: kurs 2 zaczynałby się od K 102) |
+| W 84, K 90 | edycja W 84 → wiek 0 z rodzajem W/K/Z / z rodzajem spoza W/K/Z | odmowa „wartości” / `kurs-bez-wlaczenia` |
+| dowolna z punktem o powtórzonym id (także dwa punkty bez id) | każda zmiana, także poprawka innego punktu | odmowa „powtorzone-id” (para przed/po po id jest niejednoznaczna; powtórzone id daje dziś „Scal pacjentów” dla punktu edytowanego w jednej z kart — mapa ryzyk §4, straż S6) |
+
+**Reguła dawki domyślnej — `podawanaZPunktu(punkt, preparat)`.** Wartość pola „dawka podawana” z zapisanego punktu
+(„ostatnia podawana”, edycja punktu) w jednostce schematu preparatu `preparat` wybranego w oknie: mg/dobę, mg/tydzień
+(Ngenla) albo mg na podanie (Increlex). Liczby 1:1 z monitora (`editDoseFieldValue` + `computeDoseAbs`): `doseAbs`
+(gdy liczbowe) albo `dose × masa` (jednostka z „tydz”: `dose / 7 × masa`), potem jednostka tygodniowa × 7, Increlex ÷ 2,
+`Number(x.toFixed(3))`; wynik — liczba (monitor: napis; `String(wynik)` = napis monitora). **Nowa reguła bezpieczeństwa**
+(decyzja (d): rozstrzygnięcie wykonawcy ogłoszone właścicielowi, **do akceptacji klinicznej przy PR**): `null` (pole
+zostaje puste, lekarz wpisuje dawkę sam), gdy schemat punktu jest nieznany albo różny od schematu preparatu okna. Schemat punktu:
+- schemat **wartości** (jak liczy monitor): jednostka z „tydz” → tygodniowy; preparat Increlex (`VildaGhDawka`: schemat
+  `naPodanie`) → na podanie; inaczej → dobowy;
+- schemat **rzeczywisty**: preparat punktu znany modułowi dawki → jego schemat; preparat nieznany (brak, pusty, nazwa
+  spoza danych) → jedyny schemat wśród preparatów programu punktu (`VildaGhProgramyDane`) zgodny z jednostką (jednostka
+  z „tydz” → schematy tygodniowe, inna → pozostałe); program spoza tabeli, brak programu, kilka schematów → nieznany;
+- schemat znany ⟺ oba równe. Przykłady: SNP/ZT/PWS/SGA/PNN bez preparatu z jednostką dobową → dobowy (wartość tylko
+  w Omnitrope/Genotropin), z jednostką tygodniową → tygodniowy (tylko Ngenla); **IGF-1 bez preparatu → nieznany** (monitor
+  pokazałby 1,6 jako mg/dobę, a pole „na podanie” Increlexu zapisałoby 3,2 mg/d); Ngenla z jednostką dobową, Omnitrope,
+  Genotropin albo Increlex z jednostką tygodniową → nieznany; preparat okna nieznany albo brak modułu dawki → `null`.
+  Dawki nie da się policzyć (brak dawki/masy) → `null` (monitor: pusty napis). Wynik niedodatni (`doseAbs` 0 albo ujemne,
+  ujemna dawka na kg, wartość zaokrąglona do 0,000) → `null` (recenzja raty 1; monitor pokazałby „0” albo liczbę ujemną,
+  a Karta wpisałaby ją jako „ostatnio podawaną”). Program punktu szukany w `VildaGhProgramyDane` po kodzie; przy
+  powtórzonym kodzie — ostatni (jak kalkulator i `zakresProgramu`; dane mają kody jednoznaczne, pin w
+  `gh-programy-dane.test.mjs`).
+
+**Przeniesienia 1:1 (refaktoryzacja, dowód — test różnicowy).**
+- `VildaGhDawka.opisDawkiPunktu(punkt)` → `{ dawka, naKg }` = `formatDoseForDisplay` monitora rozdzielony na dwie linie
+  (z `fmtNum`, `doseDecimals`, `formatWeeklyDose`): „0,8 mg/d” · „0,029 mg/kg/d” (mg: Omnitrope 10 mg — 1 miejsce,
+  Omnitrope 5 mg i Genotropin — 2, inne — 3; na kg — 3 miejsca z zerami); Ngenla „33 mg/tydz · 2 wstrzyknięcia” ·
+  „0,660 mg/kg/tydz”; Increlex „2 × 0,8 mg” · „0,029 mg/kg na podanie”; brak dawki/masy → „—”. Jedyna różnica: jednostka
+  niebędąca napisem (monitor rzuca wyjątek, tu `String(jednostka)`).
+- `VildaGhDawka.zakresProgramu(program, preparat)` → `{ min, max, jednostka, tekst }` albo `null` = zakres w nawiasie
+  notatki kalkulatora (`gh_igf_therapy.js`, `applyDefaults`): program IGF-1 — `zakresIgfMgKgDobe / 2`, „0,04–0,12 mg/kg na
+  podanie”; preparat Ngenla — `null`; inny program — `zakresGhMgKgTydzien / 7`, np. SNP „0,014–0,047 mg/kg/d” (3 miejsca,
+  bez zer na końcu, twarda spacja przed jednostką). Tabela `VildaGhProgramyDane` czytana przy wywołaniu. Liczby tabeli
+  programów nie mają zapisanego źródła klinicznego (`zrodloKliniczne: null`, D12 odłożone) — nowe miejsce, w którym ta
+  liczba się pokaże (okno Włączenia w Karcie, rata 2), trzeba odnotować w PR tamtej raty.
+Monitor i kalkulator nie delegują do tych funkcji (bez zmian w ich liczeniu); równość pilnują testy różnicowe.
+**Zakres raty 1 węższy niż projekt 4a (§5):** delegacja monitora do `opisDawkiPunktu` (jedna kopia formatowania),
+`VildaGhPunktZWiersza` wersja 2 (eksporty `liczba`, `NAZWY_RODZAJOW`, `zajetyMiesiac`, `domyslneWlaczenia`, uogólnione
+`przygotujPunkt`) i tekst `KOMUNIKATY.programOkno` („Wybierz program i preparat.”) przechodzą do raty 2 — tam, gdzie ma
+ich pierwszy użytkownik (okno Karty). Dzięki temu w racie 1 DocPro i panel wiersza zmieniają tylko bramki wersji, a złota
+siatka `gh-punkty-siatka` zostaje bez regeneracji wzorca; do czasu delegacji formatowanie dawki ma dwie kopie (monitor
+i `VildaGhDawka`), których równość pilnuje test różnicowy.
+
+**Ograniczenia.** Punkty nie mają daty — kolejność w miesiącu ustala rodzaj (jak `ghKursy`). Reguła zmiany nie ocenia
+programu, preparatu, dawki ani zajętego miesiąca (to inne reguły). Odmowa usunięcia jedynego Włączenia zaczyna się od
+„Nie usunięto:” (tekst decyzji (b)); pozostałe odmowy przy usuwaniu (kursy sprzeczne, brak punktu, powtórzone id)
+zaczynają się od „Nie zapisano:” (projekt 4a proponował „Nie usunięto punktu:” — do uzgodnienia w racie z oknem Karty).
+
+**Rozstrzygnięte (decyzje właściciela 2026-12-02).** Reguła zmiany (para id + kod) przy edycji i usuwaniu — (a);
+usunięcie jedynego Włączenia (dawniej przepuszczane, krytyk W5) i kurs bez Włączenia → Zakończenie → wznowienie
+(W 84, K 90, Z 96, W 102, K 108 − W 84, recenzja raty 1, W1) — niezmiennik (b), z jasnym tekstem zamiast „musi być
+ostatnim punktem kursu”; dodawanie — `sprawdzRodzaj`, bez `sprawdzZmiane` — (c); pusta dawka domyślna — (d), do
+akceptacji klinicznej przy PR. Wybory wykonawcy przy wdrożeniu (b) — akapit „Rozstrzygnięcia wykonawcy” wyżej, do
+akceptacji klinicznej przy PR.
+
+**Znane ograniczenia (do akceptacji przy PR).** (1) **Kurs zamknięty Zakończeniem, po którym jest dalszy
+kurs** (np. błędnie wpisany W 84, Z 90 przed wznowieniem W 96): w Karcie da się go usunąć punkt po punkcie tylko po
+usunięciu wszystkich późniejszych kursów (i ich ponownym wpisaniu — dawki, IGF-1): usunięcie jego Włączenia zostawia
+kurs bez Włączenia, a usunięcie Zakończenia scala kursy (drugie Włączenie). Rada z tekstu usunięcia („najpierw usuń
+pozostałe punkty kursu”) jest dla takiego kursu nieosiągalna bez usunięcia późniejszych kursów (siatka recenzji: 391
+z 3380 odmów usunięcia jedynego Włączenia, wszystkie tego rodzaju). Wariant tekstu dla takiego kursu (np. „…zrób to
+w DocPro”) — do decyzji właściciela w racie z oknem Karty. Do etapu 5 — w DocPro (usuwa bez reguły zmiany); w Karcie
+później operacja na całym kursie. (2) **Powtórzone id** blokuje w Karcie
+każdą zmianę listy (także poprawkę innego punktu); naprawa — w DocPro (usuwanie zdejmuje oba wpisy). (3) **Tabela
+programów bez źródła klinicznego** (D12) — `zakresProgramu` i schemat punktu bez preparatu w `podawanaZPunktu`; do
+odnotowania w PR raty z oknem Karty. (4) **Rozbieżność z DocPro do etapu 5**: DocPro edytuje regułą
+`sprawdzRodzaj(…, {pomin})` i usuwa bez sprawdzenia — przepuszcza zmiany, których Karta odmówi (np. usunięcie jedynego
+Włączenia kursu z innymi punktami).
+
+**Testy.** Dane wyłącznie fikcyjne; testy wołają prawdziwe pliki (`tests/support/load-browser-script.mjs`).
+- `tests/unit/gh-punkty-zmiana.test.mjs` (nowy): wszystkie przypadki z tabeli, brak modułu kursów, powtórzone id
+  (także 5 i "5"), brak punktu, brak mutacji, dosłowne teksty; siatka list osiągalnych przez kolejne dodania przepuszczone
+  przez `sprawdzRodzaj` (wieki 7;0–8;6 co 6 mies., W/K/Z; do 4 punktów w całości, 5-punktowe co dziesiąta) — każde
+  usunięcie i każda edycja jednego punktu: wynik = niezmiennik Włączenia, potem pierwsza nowa odmowa surowa (para
+  id + kod), potem `punkt-bez-wlaczenia` — kursy i ocena surowa liczone niezależnie (`ghKursy`, publiczne
+  `sprawdzRodzaj`; niezmiennik w obie strony; każda gałąź występuje: ok. 29 tys. `kurs-bez-wlaczenia`, 187
+  `punkt-bez-wlaczenia`, ok. 3,4 tys. usunięć jedynego Włączenia), `sprawdzUsuniecie = sprawdzZmiane(lista, usun(lista,
+  id))` z tekstem usunięcia przy `kurs-bez-wlaczenia` (wtedy usuwany punkt jest tym Włączeniem); niezmiennik „jeśli
+  `sprawdzZmiane.ok`, to żaden punkt obecny w obu listach nie przeszedł z kursu z Włączeniem do kursu bez Włączenia”
+  (sformułowany wprost; jedyny wyjątek w siatce — kurs z samym Włączeniem, które zmienia rodzaj); niezmiennik „poprawka
+  samych wartości nigdy nie jest odrzucana” na tej samej siatce (ponad 50 tys. poprawek, w tym na listach z odmowami
+  „przed”). Testy siatki mają limit czasu 120 s (jak `gh-punkty-siatka`).
+- `tests/unit/gh-punkty-podawana.test.mjs` (nowy): `podawanaZPunktu` = `editDoseFieldValue` wycięte parserem z bieżącego
+  monitora (7 preparatów × programy × dawki × masy × doseAbs/bez/null/napis × preparat okna), powrót podawana → zapis →
+  podawana, pole `#ghEditDose` prawdziwego monitora w atrapie; reguła bezpieczeństwa: preparat bez danych × jednostka ×
+  program (oczekiwania wypisane ręcznie), niezgodna jednostka, preparat okna nieznany, bez modułu dawki, bez tabeli
+  programów.
+- `tests/unit/gh-dawka-opis-zakres.test.mjs` (nowy): `opisDawkiPunktu` = `formatDoseForDisplay` wycięte z bieżącego
+  monitora (ponad 100 tys. przypadków, także wartości spoza zakresu); `zakresProgramu` = nawias notatki prawdziwej karty
+  kalkulatora (`tests/support/gh-karta-atrapa.mjs`) dla każdego programu × preparatu.
+- Zmienione piny: wersja 5 i zbiór kluczy API/`KOMUNIKATY` (`gh-punkty-api`; test „brak skutków” także z modułem kursów
+  i tabelą programów — reguła zmiany przechodzi przez `ghKursy`), `gh-punkty-api-roznicowy`, kontrola negatywna bramki
+  monitora (`gh-punkty-siatka`: 5 → 6), API wersji 4 odrzucane przez monitor (`gh-punkty-monitor-tryby`), e2e
+  `gh-punkty-api-start` (wersja 5; pin `vilda_gh_punkty.js?v=` w tym specu — ręcznie po `npm run podbij-wersje`).
+- Bramka panelu wiersza — kontrola negatywna (nowa, `gh-punkt-z-wiersza.test.mjs`): na atrapie DOM prawdziwe
+  `odswiez()` przy API wersji 5 pokazuje przycisk, przy wersji 4 i 6 — bez przycisku, kliknięcie dawnego przycisku daje
+  prośbę o odświeżenie, bez zapisu (mutacje `>= 4`, `=== 6` i `true` wykryte).
+- Loader testów: `vilda_gh_dawka.js` ma zależność `vilda_gh_programy_dane.js` (jak strony) — test bez tabeli programów
+  usuwa ją jawnie.
+
+**Wersje.** `vilda_gh_punkty.js` 7 → 8 i `vilda_gh_dawka.js` 3 → 4 (`index.html`, `docpro.html`),
+`gh_therapy_monitor.js` 72 → 73 (`docpro.html`), `vilda_gh_punkt_z_wiersza.js` 8 → 9 (`index.html`); precache
+(append-only); `SW_VERSION` 1.1.670 → 1.1.671 (+ pin w `tests/unit/klirens-ui-model.test.mjs`);
+`tests/fixtures/wersje-zasobow.json` — wszystko z `npm run podbij-wersje` względem `origin/audyt` 8662042c; ręcznie pin
+`vilda_gh_punkty.js?v=8` w `tests/e2e/gh-punkty-api-start.spec.mjs`. Żaden zmieniony plik nie należy do paczki
+interfejsu wizyt; `vilda_auth_ui.js` i `vilda_vault.js` bez zmian.
+
+**Wdrożenie.** Razem z wydaniem; bez widocznej zmiany. **Cofnięcie** = rewert PR (wersja 4, bramki 4).
 
 ## P-KARTA-LECZENIE, etap 2 — karta leczenia otyłości z przełącznikiem (SW 1.1.565, `vilda_auth_ui.js` 578, `vilda_auth_ui.css` 88, `vilda_cykle_leczenia.js` 13, 2026-11-21)
 

@@ -385,8 +385,9 @@ const BEZ_API = [
     },
   }) },
   // P-GH-WZNOWIENIE, część 2: wersja 3 (dawna reguła „jedno Włączenie i jedno Zakończenie”, plik sprzed reguły kursów)
-  // też jest odmową — monitor zna tylko wersję 4.
-  ...[1, 2, 3].map((wersja) => ({ nazwa: `API wersji ${wersja} (plik ${['raty 1', 'rat 2–3', 'raty 4, sprzed reguły kursów'][wersja - 1]} z pamięci przeglądarki)`, opcje: {}, podmien: (w) => {
+  // też jest odmową — monitor zna tylko wersję 4. P-GH-DO-KARTY etap 4a (rata 1): monitor zna tylko wersję 5, więc
+  // wersja 4 (plik sprzed reguły zmiany listy) też jest odmową.
+  ...[1, 2, 3, 4].map((wersja) => ({ nazwa: `API wersji ${wersja} (plik ${['raty 1', 'rat 2–3', 'raty 4, sprzed reguły kursów', 'sprzed reguły zmiany listy (4a)'][wersja - 1]} z pamięci przeglądarki)`, opcje: {}, podmien: (w) => {
     const api = w.VildaGhPunkty;
     const wywolania = [];
     const stare = { wersja };
