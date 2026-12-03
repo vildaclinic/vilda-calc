@@ -32,7 +32,7 @@ async function otworzTerminarz(page) {
     await d.accept();
   });
   // Bez sieci zewnętrznej (sync/cloud) — deterministycznie i szybko.
-  await page.route('**/*', (route) => {
+  await page.context().route('**/*', (route) => {
     const u = route.request().url();
     if (u.startsWith('http://127.0.0.1:') || u.startsWith('data:') || u.startsWith('blob:')) {
       return route.continue();
@@ -998,210 +998,140 @@ test.describe('I8 — usuwanie z UNDO w trybie wąskim', () => {
   const istnieje = (page, id) =>
     page.evaluate(async (i) => Boolean(await window.VildaVault.getPatientNote(i)), id);
 
-  test('swipe → pagehide domyka usunięcie od razu (wpis nie wraca po przeładowaniu)', async ({
-    page,
-  }) => {
-    // Audyt 2026-09-02, I8: removePatientNote dopiero w setTimeout 4000 ms, zero pagehide/
-    // beforeunload/visibilitychange domykających → zamknięcie karty w oknie 4 s porzucało usunięcie,
-    // „usunięta” wizyta wracała i replikowała się przez sync.
-    const { userId, today } = await otworzTerminarz(page);
-    const pid = await zapiszPacjenta(page, 'Mobilny Pacjent');
-    const id = await dodajCalodniowa(page, pid, today, 'UNDO-pagehide');
-    await pokazWiersz(page, id);
-
-    const sw = await swipeUsun(page, id);
-    expect(sw.ok, JSON.stringify(sw)).toBe(true);
-    expect(sw.toast).toBe(true);
-    expect(await istnieje(page, id)).toBe(true); // jeszcze w oknie „Cofnij”
-
-    await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
-    await expect.poll(() => istnieje(page, id), { timeout: 2500 }).toBe(false);
-    const poCzasie = await page.evaluate((t0) => Date.now() - t0, sw.t);
-    expect(poCzasie).toBeLessThan(4000); // usunięte PRZED upływem timera UNDO
-    expect(await page.locator('.tz-undo-toast').count()).toBe(0);
-
-    // Przeładowanie (jak zamknięcie i ponowne otwarcie karty) — wpis nie wraca.
+  const review = page => page.locator('.tz-delete-review');
+  const refreshPage = async (page, userId) => {
     await page.reload({ waitUntil: 'load' });
     await odblokujPoReload(page, userId);
-    await page.evaluate(() => window.VildaTerminarz.setView('day'));
-    await odswiez(page);
+  };
+
+  test('potwierdzony gest usuwa tylko pokazaną wersję notatki i emituje jedno usunięcie', async ({ page }) => {
+    const { userId, today } = await otworzTerminarz(page);
+    const pid = await zapiszPacjenta(page, 'Mobilny Pacjent');
+    const id = await dodajCalodniowa(page, pid, today, 'Usuwana notatka');
+    const druga = await dodajCalodniowa(page, pid, today, 'Pozostawiona notatka');
+    await pokazWiersz(page, id);
+    await page.evaluate(() => {
+      window.usunieciaTestu = [];
+      window.VildaVault.onPatientNoteChanged(event => {
+        if (event.action === 'delete') window.usunieciaTestu.push(event.id);
+      });
+    });
+    expect((await swipeUsun(page, id)).toast).toBe(true);
+    expect(await istnieje(page, id)).toBe(true);
+    await expect.poll(() => istnieje(page, id), {timeout: 10000}).toBe(false);
+    expect(await page.evaluate(() => window.usunieciaTestu)).toEqual([id]);
+    await refreshPage(page, userId);
+    expect(await istnieje(page, druga)).toBe(true);
     expect(await istnieje(page, id)).toBe(false);
-    await expect(page.locator(`.tz-row[data-note-id="${id}"]`)).toHaveCount(0);
+    await expect(review(page)).toHaveCount(0);
   });
 
-  test('swipe → ukrycie karty domyka usunięcie; swipe → „Cofnij” → pagehide zostawia wpis', async ({
-    page,
-  }) => {
-    // Audyt 2026-09-02, I8 (warianty): visibilitychange→hidden też domyka; ścieżka „Cofnij”
-    // (Rt=null przed finalizacją) musi pozostać nietknięta — po Cofnij wpis zostaje mimo pagehide.
-    const { today } = await otworzTerminarz(page);
+  test('Cofnij i ponowne otwarcie pozostawiają notatkę; starszy gest nie usuwa zmienionej wersji', async ({ page }) => {
+    const { userId, today, dialogi } = await otworzTerminarz(page);
     const pid = await zapiszPacjenta(page, 'Mobilny Pacjent');
-
-    const idB = await dodajCalodniowa(page, pid, today, 'UNDO-hidden');
-    await pokazWiersz(page, idB);
-    const swB = await swipeUsun(page, idB);
-    expect(swB.toast, JSON.stringify(swB)).toBe(true);
-    await page.evaluate(() => {
-      Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
-      document.dispatchEvent(new Event('visibilitychange'));
-    });
-    await expect.poll(() => istnieje(page, idB), { timeout: 2500 }).toBe(false);
-    const poCzasie = await page.evaluate((t0) => Date.now() - t0, swB.t);
-    expect(poCzasie).toBeLessThan(4000);
-    await page.evaluate(() => {
-      delete document.hidden;
-    });
-
-    const idC = await dodajCalodniowa(page, pid, today, 'UNDO-cofnij');
-    await pokazWiersz(page, idC);
-    const swC = await swipeUsun(page, idC);
-    expect(swC.toast, JSON.stringify(swC)).toBe(true);
-    await klik(page, '#tzUndoBtn');
-    await page.waitForTimeout(200);
-    await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
-    await page.waitForTimeout(4500); // dłużej niż timer UNDO — nic nie może usunąć wpisu
-    expect(await istnieje(page, idC)).toBe(true);
-  });
-
-  // K5 — kontrola końcowa audytu 2026-09-02: pagehide domyka usunięcie tylko wtedy, gdy dokument
-  // jeszcze żyje. Nawigacja W TEJ SAMEJ KARCIE w oknie 4 s (klik w link aplikacji, F5, page.goto)
-  // startowała removePatientNote, ale asynchroniczny łańcuch sejfu (odczyt → usunięcie →
-  // tombstone → audyt) nie kończył się przed zniszczeniem dokumentu: „usunięta” wizyta wracała.
-  // Naprawa: synchroniczny „zamiar usunięcia” w localStorage przy uzbrojeniu UNDO, dokańczany
-  // idempotentnie przy najbliższym starcie modułu i kasowany przy „Cofnij”.
-  const KLUCZ_ZAMIARU = 'vilda-tz-pending-del-v1';
-  const zamiar = (page) => page.evaluate((k) => localStorage.getItem(k), KLUCZ_ZAMIARU);
-
-  test('K5 — swipe → przejście na inną podstronę w oknie „Cofnij” domyka usunięcie po powrocie', async ({
-    page,
-  }) => {
-    const { userId, today } = await otworzTerminarz(page);
-    const pid = await zapiszPacjenta(page, 'Igor Nawigacyjny');
-    const id = await dodajCalodniowa(page, pid, today, 'UNDO-nawigacja');
+    const id = await dodajCalodniowa(page, pid, today, 'Pierwotna treść');
     await pokazWiersz(page, id);
-
-    const sw = await swipeUsun(page, id);
-    expect(sw.toast, JSON.stringify(sw)).toBe(true);
-    const zapisany = await zamiar(page);
-    expect(zapisany, 'zamiar usunięcia zapisany synchronicznie przy uzbrojeniu UNDO').toBeTruthy();
-    expect(JSON.parse(zapisany).id, 'zamiar dotyczy usuwanego wpisu').toBe(id);
-    expect(await istnieje(page, id), 'w oknie „Cofnij” wpis jeszcze jest').toBe(true);
-
-    // Klik w link aplikacji — nawigacja w TEJ SAMEJ karcie, wciąż w oknie 4 s.
-    await page.evaluate(() => {
-      const a = document.createElement('a');
-      a.href = '/index.html';
-      document.body.appendChild(a);
-      a.click();
-    });
-    await page.waitForTimeout(900);
-    await page.goto('/terminarz.html', { waitUntil: 'load' });
-    await odblokujPoReload(page, userId);
-
-    await expect.poll(() => istnieje(page, id), { timeout: 8000 }).toBe(false);
-    await page.evaluate(() => window.VildaTerminarz.setView('day'));
-    await odswiez(page);
-    await expect(page.locator(`.tz-row[data-note-id="${id}"]`)).toHaveCount(0);
-    expect(await zamiar(page), 'zamiar sprzątnięty po dokończeniu usunięcia').toBe(null);
-  });
-
-  test('K5 — swipe → F5 w oknie „Cofnij” domyka usunięcie, a po „Cofnij” przeładowanie zostawia wpis', async ({
-    page,
-  }) => {
-    const { userId, today } = await otworzTerminarz(page);
-    const pid = await zapiszPacjenta(page, 'Klara Cofajaca');
-
-    // (a) „Cofnij” kasuje zamiar — przeładowanie NIE MOŻE usunąć cofniętego wpisu.
-    const idCofniety = await dodajCalodniowa(page, pid, today, 'UNDO-cofniety-F5');
-    await pokazWiersz(page, idCofniety);
-    const swC = await swipeUsun(page, idCofniety);
-    expect(swC.toast, JSON.stringify(swC)).toBe(true);
-    expect(await zamiar(page)).toBeTruthy();
+    expect((await swipeUsun(page, id)).toast).toBe(true);
     await klik(page, '#tzUndoBtn');
-    await page.waitForTimeout(200);
-    expect(await zamiar(page), '„Cofnij” kasuje zamiar natychmiast').toBe(null);
-    await page.reload({ waitUntil: 'load' });
-    await odblokujPoReload(page, userId);
-    await page.waitForTimeout(1200);
-    expect(await istnieje(page, idCofniety), 'cofnięty wpis przeżywa przeładowanie').toBe(true);
-
-    // (b) swipe bez „Cofnij” + F5 w oknie 4 s — usunięcie zostaje dokończone przy starcie modułu.
-    const idUsuwany = await dodajCalodniowa(page, pid, today, 'UNDO-F5');
-    await pokazWiersz(page, idUsuwany);
-    const swU = await swipeUsun(page, idUsuwany);
-    expect(swU.toast, JSON.stringify(swU)).toBe(true);
-    await page.reload({ waitUntil: 'load' });
-    await odblokujPoReload(page, userId);
-    await expect.poll(() => istnieje(page, idUsuwany), { timeout: 8000 }).toBe(false);
-    expect(await zamiar(page)).toBe(null);
-    expect(await istnieje(page, idCofniety), 'cofnięty wpis nadal nietknięty').toBe(true);
-
-    // (c) zamiar starszy niż okno ważności (10 min) jest ignorowany i czyszczony — nic nie ginie.
-    await page.evaluate(
-      (a) => {
-        localStorage.setItem(
-          a.k,
-          JSON.stringify({ id: a.id, u: null, s: null, ts: Date.now() - 11 * 60 * 1000 }),
-        );
-      },
-      { k: KLUCZ_ZAMIARU, id: idCofniety },
-    );
-    await page.reload({ waitUntil: 'load' });
-    await odblokujPoReload(page, userId);
-    await page.waitForTimeout(1200);
-    expect(await istnieje(page, idCofniety), 'przeterminowany zamiar nie usuwa wpisu').toBe(true);
-    expect(await zamiar(page), 'przeterminowany zamiar jest czyszczony').toBe(null);
+    await refreshPage(page, userId);
+    await expect(review(page)).toHaveCount(0);
+    await pokazWiersz(page, id);
+    expect((await swipeUsun(page, id)).toast).toBe(true);
+    await page.evaluate(async noteId => {
+      const v = window.VildaVault, note = await v.getPatientNote(noteId);
+      await v.updateExistingPatientNote({...note, baseRev: note.rev, title: 'Poprawiona treść'});
+    }, id);
+    await expect.poll(() => dialogi.some(dialog => dialog.tekst.includes('Wpis zmienił się'))).toBe(true);
+    expect(await page.evaluate(async noteId => (await window.VildaVault.getPatientNote(noteId)).title, id)).toBe('Poprawiona treść');
   });
 
-  test('K5 — zamknięcie karty: porzucony zamiar innej karty domyka się przy odblokowaniu sejfu', async ({
-    page,
-  }) => {
-    // Kontrola PR 5, pomiar zamknięcia karty: `pagehide` nie zdąża dokończyć usunięcia (przed PR 5
-    // ginęło 5/10 prób, po dołożeniu kolejki sejfu 0/10 dochodziło do skutku), a zamiar przeżywa
-    // w localStorage — ale identyfikator karty siedzi w sessionStorage, który ginie razem z kartą.
-    // Domknięcia musi więc podjąć się INNA karta i wolno jej to zrobić dopiero po wygaśnięciu okna
-    // „Cofnij” (10 s). Domknięcie bywa też odległe w czasie od startu modułu — sejf odblokowuje
-    // się dopiero po wpisaniu hasła — więc zamiar jest sprawdzany także przy odblokowaniu sejfu.
+  test('blokada sejfu unieważnia potwierdzenie czekające na zapis rekordu', async ({ page }) => {
+    const {userId, today} = await otworzTerminarz(page);
+    const pid = await zapiszPacjenta(page, 'Oczekiwanie na zapis');
+    const id = await dodajCalodniowa(page, pid, today, 'Wizyta przed blokadą');
+    await pokazWiersz(page, id);
+    const lock = 'vilda-note-' + id;
+    await page.evaluate(key => new Promise(ready => {
+      navigator.locks.request(key, () => new Promise(release => {
+        window.zwolnijZapisTestu = release;
+        ready();
+      }));
+    }), lock);
+    expect((await swipeUsun(page, id)).toast).toBe(true);
+    await page.waitForFunction(async key => (await navigator.locks.query()).pending.some(row => row.name === key), lock);
+    await page.evaluate(async () => {
+      try { await window.VildaVault.lock(); } finally { window.zwolnijZapisTestu(); }
+    });
+    const kontrola = await page.context().newPage();
+    await kontrola.goto('/terminarz.html', {waitUntil:'load'});
+    await odblokujPoReload(kontrola, userId);
+    await kontrola.evaluate(key => navigator.locks.request(key, () => undefined), lock);
+    expect(await istnieje(kontrola, id)).toBe(true);
+    await kontrola.close();
+  });
+
+  test('wznowienie wstrzymanego zegara zostawia wpis do ponownego potwierdzenia', async ({ page }) => {
+    const {today} = await otworzTerminarz(page);
+    const pid = await zapiszPacjenta(page, 'Powrót do aplikacji');
+    const id = await dodajCalodniowa(page, pid, today, 'Nieprzerwana wizyta');
+    await pokazWiersz(page, id);
+    expect((await swipeUsun(page, id)).toast).toBe(true);
+    await page.clock.fastForward(15000);
+    await expect(review(page)).toBeVisible();
+    expect(await istnieje(page, id)).toBe(true);
+    await review(page).getByRole('button', {name:'Zamknij'}).click();
+    await expect(review(page)).toHaveCount(0);
+    expect(await istnieje(page, id)).toBe(true);
+  });
+
+  for (const transition of ['F5', 'nawigacja']) {
+    test(transition + ' w oknie Cofnij pozwala ponownie otworzyć wpis i wymaga nowego gestu', async ({ page }) => {
+      const { userId, today } = await otworzTerminarz(page);
+      const pid = await zapiszPacjenta(page, 'Fikcyjna Wizyta');
+      const id = await dodajCalodniowa(page, pid, today, 'Przerwane usuwanie');
+      await pokazWiersz(page, id);
+      expect((await swipeUsun(page, id)).toast).toBe(true);
+      if (transition === 'nawigacja') {
+        await page.goto('/index.html', {waitUntil:'domcontentloaded'});
+        await page.goto('/terminarz.html', {waitUntil:'load'});
+        await odblokujPoReload(page, userId);
+      } else await refreshPage(page, userId);
+      await expect(review(page)).toBeVisible();
+      expect(await istnieje(page, id)).toBe(true);
+      await review(page).getByRole('button', {name:'Pokaż wpis'}).click();
+      await expect(page.locator('.tz-event-selected[data-note-id="'+id+'"]').first()).toBeVisible();
+      expect(await istnieje(page, id)).toBe(true);
+      expect((await swipeUsun(page, id)).toast).toBe(true);
+      await expect.poll(() => istnieje(page, id), {timeout:10000}).toBe(false);
+    });
+  }
+
+  test('zmiana konta unieważnia gest; dane dawnego formatu nie zlecają zapisu', async ({ page }) => {
     const { userId, today } = await otworzTerminarz(page);
-    const pid = await zapiszPacjenta(page, 'Zofia Zamknieta');
-    const id = await dodajCalodniowa(page, pid, today, 'UNDO-inna-karta');
-    const ustawZamiar = (wiekMs) =>
-      page.evaluate(
-        (a) => {
-          localStorage.setItem(
-            a.k,
-            JSON.stringify({ id: a.id, u: a.u, s: 'inna-karta-xyz', ts: Date.now() - a.w }),
-          );
-        },
-        { k: KLUCZ_ZAMIARU, id, u: userId, w: wiekMs },
-      );
-
-    // (a) świeży zamiar z innej karty — jej okno „Cofnij” może jeszcze trwać, nie ruszamy wpisu.
-    await ustawZamiar(0);
-    await page.reload({ waitUntil: 'load' });
-    await odblokujPoReload(page, userId);
-    await page.waitForTimeout(1500);
-    expect(await istnieje(page, id), 'świeży zamiar innej karty nie usuwa wpisu').toBe(true);
-    expect(await zamiar(page), 'świeży zamiar innej karty czeka na później').toBeTruthy();
-
-    // (b) ten sam zamiar po wygaśnięciu okna „Cofnij”, domknięty przy ODBLOKOWANIU sejfu.
-    //     Karta startuje z zablokowanym sejfem (czyścimy sessionStorage, więc sesja się nie
-    //     odtwarza — tak jak po zamknięciu przeglądarki), a hasło wpisujemy po wygaśnięciu
-    //     pętli startowej modułu (10 s): zamiar może domknąć już tylko hak odblokowania.
-    await ustawZamiar(20000);
-    await page.evaluate(() => sessionStorage.clear());
-    await page.reload({ waitUntil: 'load' });
-    await page.waitForFunction(() => Boolean(window.VildaVault && window.VildaTerminarz));
-    expect(await page.evaluate(() => window.VildaVault.isUnlocked())).toBe(false);
-    await page.waitForTimeout(11000); // dłużej niż pętla startowa modułu
-    expect(await zamiar(page), 'zablokowany sejf nie rusza zamiaru').toBeTruthy();
-    await page.evaluate(
-      async (a) => {
-        await window.VildaVault.unlockUser(a.userId, a.pw);
-      },
-      { userId, pw: HASLO },
-    );
-    await expect.poll(() => istnieje(page, id), { timeout: 8000 }).toBe(false);
-    expect(await zamiar(page), 'zamiar sprzątnięty po domknięciu').toBe(null);
+    const pid = await zapiszPacjenta(page, 'Fikcyjny Pacjent A');
+    const id = await dodajCalodniowa(page, pid, today, 'Wizyta konta A');
+    await pokazWiersz(page, id);
+    expect((await swipeUsun(page, id)).toast).toBe(true);
+    expect(await istnieje(page, id)).toBe(true);
+    await page.evaluate(async ({pw, id, today}) => {
+      const v = window.VildaVault;
+      await v.createUser(pw, {label:'Fikcyjne B', iterations:10000});
+      const p = await v.savePatient({name:'Fikcyjny Pacjent B', user:{age:8, sex:'M'}});
+      await v.savePatientNote({id, patientId:p.patientId, title:'Wizyta konta B', dueDateISO:today, category:'followup'});
+    }, {pw: HASLO, id, today});
+    await czekajNaTerminarz(page);
+    await expect(review(page)).toHaveCount(0);
+    expect(await page.evaluate(async noteId => (await window.VildaVault.getPatientNote(noteId)).title, id)).toBe('Wizyta konta B');
+    await page.evaluate(async ({u, pw}) => {
+      const v = window.VildaVault;
+      await v.unlockUser(u, pw);
+      // Upgrade from the previously published calendar: a recorded hint may outlive its tab.
+      sessionStorage.removeItem('vilda-tz-delete-review-v2');
+      localStorage.setItem('vilda-tz-pending-del-v1', 'obsolete');
+    }, {u:userId, pw:HASLO});
+    await refreshPage(page, userId);
+    expect(await istnieje(page, id)).toBe(true);
+    expect(await page.evaluate(() => localStorage.getItem('vilda-tz-pending-del-v1'))).toBeNull();
+    await expect(review(page)).toHaveCount(0);
   });
 });

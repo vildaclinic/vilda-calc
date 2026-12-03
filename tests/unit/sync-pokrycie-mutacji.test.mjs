@@ -130,7 +130,7 @@ afterEach(() => {
 
 // ── Samokontrola uprzęży ─────────────────────────────────────────────────────────────────────────────────────────────
 // Odczyty VildaVault wołane w mutacji obok metody danych (bez zapisu; pomijane w liście metod mutacji).
-const ODCZYTY = new Set(['getPatient', 'getPatientNote', 'getCarePlan', 'getCarePlanNoteEntries', 'exportSyncPayload', 'buildPatientDelta']);
+const ODCZYTY = new Set(['getPatient', 'getPatientNote', 'getCarePlan', 'getCarePlanNoteEntries', 'exportSyncPayload', 'buildPatientDelta', 'confirmCredentialOperation']);
 const METODY = new Set(METODY_DANYCH);
 
 // ── Okna i bliźniaki ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -658,7 +658,10 @@ const PRZYPADKI = [
   { nr: 'PM38', opis: 'zmiana hasła', metody: ['changePassword'], wiersze: ['cred'],
     mutacja: async (v, s, o) => { await v.changePassword(o.A.haslo, 'Fikcyjne#NoweHaslo!2026xx'); }, klucze: () => ['cred'] },
   { nr: 'PM38', opis: 'reset hasła', metody: ['resetPasswordWhileUnlocked'], wiersze: ['cred'],
-    mutacja: async (v) => { await v.resetPasswordWhileUnlocked('Fikcyjne#ResetHasla!2026yy'); }, klucze: () => ['cred'] },
+    mutacja: async (v, s, o) => {
+      const proof = await v.confirmCredentialOperation('reset-password', o.A.haslo);
+      await v.resetPasswordWhileUnlocked('Fikcyjne#ResetHasla!2026yy', proof);
+    }, klucze: () => ['cred'] },
   // Usunięcie wersji bez nagrobka jest lokalne (żaden ekran go nie woła): wersja zostaje u obu odbiorców.
   { nr: 'PM39', opis: 'usunięcie wersji (deleteSnapshot)', metody: ['deleteSnapshot'], wiersze: [],
     przygotuj: async (v, s) => { s.w = (await karta(v, s, 1, [22, 23])).w; },

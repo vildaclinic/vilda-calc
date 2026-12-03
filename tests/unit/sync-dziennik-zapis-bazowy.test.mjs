@@ -13,12 +13,16 @@ import { deliverDirectDelta, sealTestEvent } from '../support/bound-legacy-event
 // „usunięcie konta…” o kroki kasowania kolejki (plan, wiersz E2-PR3a; od E2-PR3a1 i E2-PR3a1c — jak wyżej) — nic
 // więcej.
 //
+// Potwierdzenie usunięcia sprawdza aktualne metadane celu i hasło przed oznaczeniem kolejki. Po
+// odblokowaniu innego profilu w trybie jednorazowym próba usunięcia konta z kopii jest odrzucana.
+// Import karty i starego formatu sprawdza budżet przed zapisem. Kroki tych operacji mają osobne ślady.
+//
 // E2-PR3a2: sejf woła emisję zmian do kolejki w miejscach zapisu; przy zamkniętej bramce każda emisja to jeden odczyt
 // pola okna i nic więcej, więc liczba odczytów bramki = liczba emisji (licznik w kopii sejfu z
 // tests/support/sejf-bez-wstawek.mjs: wywołanie funkcji testu jako pierwsza instrukcja Bem_zmiana), a zapis przebiegu
 // kroków bez zmian — nagranie E2-PR3a2 zmieniło w fiksturze wyłącznie cztery pola odczytyBramki (Ze 30, prywatny 30,
 // chmura 28, jednorazowo 30). Przypadek „sejf bez wstawek”: ten sam scenariusz na kopii sejfu, w której każde wywołanie
-// Bem_* i Bob_* poza blokiem P-DZIENNIK-ZDARZEN jest zastąpione `void 0` (Bob_oznacz — `false`), daje zapis przebiegu
+// Bem_* i Bob_* poza blokiem P-DZIENNIK-ZDARZEN jest zastąpione `void 0` (Bob_oznacz — sam tryb usuwania, bez oznaczenia kolejki), daje zapis przebiegu
 // sejfu poza „databases” o jeden mniej w krokach „usunięcie konta z kopii” i „usunięcie konta” wariantów Ze, prywatny
 // i chmura (sprawdzenie bazy kolejki z E2-PR3a1: „databases ×4” wobec „×3”) i 0 odczytów bramki; w wariancie „Zaloguj
 // jednorazowo” — zapis przebiegu równy w całości.
@@ -434,7 +438,8 @@ async function przebieg(wariant, { przerwa = 0, zaladujSejf = null, klucz = unde
   });
   await krok('blokada konta z kopii', () => { v.lock('manual'); });
   await krok('odblokowanie', async () => { zaloguj(); return v.unlockUser(s.uid, haslo); });
-  await krok('usunięcie konta z kopii', () => v.removeUser(s.uid2, haslo));
+  // W sesji jednorazowej po odblokowaniu pierwszego konta kopia jest już obcym profilem.
+  await krok('usunięcie konta z kopii', () => v.removeUser(s.uid2, haslo), { odmowa: 'jednorazowo' });
   await krok('usunięcie konta', () => v.removeUser(s.uid, haslo));
 
   slad.bazy = (await idb.databases()).map((d) => maska(d.name)).sort();
@@ -587,7 +592,8 @@ describe.runIf(NAGRANIE)('nagranie zapisu bazowego (bramka zamknięta)', () => {
       for (const k of a.kroki) expect(k.indexedDB.filter((x) => /vilda_sync_/.test(x)), `${w}: ${k.krok}`).toEqual([]);
       warianty[w] = a;
     }
-    const f = {
+    // Zachowaj źródło pierwotnego nagrania przy aktualizacji śladów obecnego protokołu.
+    const f = existsSync(PLIK_FIKSTURY) ? { ...fikstura(), warianty } : {
       opis: 'Zapis bazowy „bramka wyłączona” (P-DZIENNIK-ZDARZEN): ślady scenariusza sejfu w czterech wariantach okna, '
         + 'nagrane przy zamkniętej bramce; test i opis śladów: tests/unit/sync-dziennik-zapis-bazowy.test.mjs.',
       bazaVault: createHash('sha256').update(readFileSync(path.join(repo, 'vilda_vault.js'))).digest('hex'),

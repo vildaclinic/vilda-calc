@@ -1217,6 +1217,15 @@ pozostają bez zmian. Źródło odtwarza deterministyczny generator
 przypięty dowód integracji V1. `integratedVaultSHA256` identyfikuje historyczny
 obraz tej integracji, a `publicVaultSHA256` — pełny bieżący artefakt publiczny.
 
+Podczas następnego składania w `vilda-source` użyj `currentRemovalHook` z tego
+manifestu jako pierwszej podmiany dla **aktualnej** bazy. Pole `nativeHooks[0]`
+opisuje wydanie historyczne. W prywatnym `tools/build-clinical-workspace-runtime.mjs`
+uaktualnij listę `HOOKS` i tę samą parę w funkcjach nakładania i odwracania
+fragmentu. Obie strony podmiany mają przekazywać `AccountRemovalResume`.
+Pozostałe pozycje pochodzą z `nativeHooks.slice(1)`. Wstaw fragment bezpośrednio
+przed `currentNativeFragmentBefore`, początkiem bloku leczenia. W starszej wersji
+prywatnego generatora zastąp tu kotwicę `const $s={__vildaVault:`.
+
 `node tools/update-clinical-workspace-base.mjs --write` najpierw sprawdza
 odtwarzalne publiczne delty, następnie usuwa wyłącznie chroniony fragment V1
 i odwraca jego dokładne haki. Publiczne warstwy wizyt, Klirensu i leczenia

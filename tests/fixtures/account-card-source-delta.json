@@ -1,0 +1,859 @@
+{
+  "vilda_vault.js": {
+    "baseSHA256": "82136ad1c11839e6d29ad67877e55dcc454e20f6ad99b70840d37969cdac4325",
+    "integratedSHA256": "64b439a9ab4c554d6da4edb5597c56f6437e9b8030122862b3570caaf4d916f2",
+    "changes": [
+      {
+        "offset": 5160,
+        "before": "",
+        "after": "const AccountRemovalResume = Symbol();\nfunction AccountRemovalPending(entry) {\n  return typeof entry?.confirmedLocalRemoval==='string' && /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(entry.confirmedLocalRemoval);\n}\nfunction AccountRemovalUnverified() {\n  return Object.assign(new Error('Nie można potwierdzić usunięcia tego konta. Użyj jego aktualnego hasła. Sesję jednorazową możesz zakończyć przez wylogowanie.'),{code:'ACCOUNT_REMOVAL_UNVERIFIED'});\n}\n"
+      },
+      {
+        "offset": 5223,
+        "before": "  // This wrapper leaves the original template lifecycle and V1 deletion intact.\n",
+        "after": ""
+      },
+      {
+        "offset": 5381,
+        "before": "return CareTplRemoveUser(userId, password",
+        "after": "throw new Error('Nieprawidłowy userId.');\n  if (/^eph(?:-qr)?:/.test(b) || /^eph(?:-qr)?:/.test(userId) || (yt && b !== userId)) throw AccountRemovalUnverified("
+      },
+      {
+        "offset": 5602,
+        "before": "const modules = PatientCheckpointModules(), scope = PatientCheckpointScope();\n  const PatientCheckpointSyncMark = Bob_oznacz(userId)",
+        "after": "if (CareTplLifecycle.has(userId)) throw CareTplError('CARE_TEMPLATE_LIFECYCLE_BUSY','Inna zmiana tego konta jest w toku.');\n  const adapter=I(), modules=PatientCheckpointModules(), scope=PatientCheckpointScope();\n  let rawKey, PatientCheckpointSyncMark"
+      },
+      {
+        "offset": 5754,
+        "before": "binding = await modules",
+        "after": "meta=await adapter.getUserMeta(userId); scope.assertCurrent();\n    const resume=password===AccountRemovalResume;\n    let receipt;\n    if (!meta) {\n      const entry=await adapter.getRegistryEntry(userId); scope.assertCurrent();\n      if (!entry && b!==userId && !yt) return true;\n      // Only account discovery can finish a removal that the owner previously\n      // confirmed, after the physical user database was actually deleted.\n      if (!resume || yt || !AccountRemovalPending(entry)) throw AccountRemovalUnverified();\n      receipt=entry.confirmedLocalRemoval;\n    } else {\n      if (resume) throw AccountRemovalUnverified();\n      rawKey=await AccountPasswordKey(password,meta); scope.assertCurrent();\n      if (b===userId && T()) CareTplGuardRewrap(rawKey,userId);\n    }\n    const confirmedAt=Date.now();\n    const authorization={adapter,rawKey,resume,async verify() {\n      scope.assertCurrent();\n      if (resume) {\n        const names=await Bkr_nazwyBaz(); scope.assertCurrent();\n        const entry=await adapter.getRegistryEntry(userId); scope.assertCurrent();\n        if (!names || names.includes(yn+userId) || entry?.confirmedLocalRemoval!==receipt) throw AccountRemovalUnverified();\n      } else {\n        const current=await adapter.getUserMeta(userId); scope.assertCurrent();\n        const elapsed=Date.now()-confirmedAt;\n        if (elapsed<0 || elapsed>300000 || !Bmk_tenSamHaslo(meta,current) || Gc2(meta)!==Gc2(current)) throw AccountRemovalUnverified();\n      }\n      PatientClinicalGuard(userId);\n    },check() {\n      scope.assertCurrent(); PatientClinicalGuard(userId);\n      const elapsed=Date.now()-confirmedAt;\n      if (elapsed<0 || elapsed>300000) throw AccountRemovalUnverified();\n    }};\n    PatientCheckpointSyncMark=Bob_oznacz(userId);\n    const binding=await modules"
+      },
+      {
+        "offset": 5840,
+        "before": "const remove = async function",
+        "after": "const remove=async function"
+      },
+      {
+        "offset": 5935,
+        "before": "(binding, scope);",
+        "after": "(binding,scope);"
+      },
+      {
+        "offset": 6006,
+        "before": "(userId, password, ",
+        "after": "(userId,authorization,"
+      },
+      {
+        "offset": 6136,
+        "before": " === 'function'",
+        "after": "==='function'"
+      },
+      {
+        "offset": 6229,
+        "before": "lifecycle:' + binding, { mode: 'exclusive' }, ",
+        "after": "lifecycle:'+binding,{mode:'exclusive'},"
+      },
+      {
+        "offset": 6328,
+        "before": "PatientCheckpointSyncError) { Bob_odznacz(userId, PatientCheckpointSyncMark); throw PatientCheckpointSyncError; } finally {",
+        "after": "error) {\n    if (PatientCheckpointSyncMark) Bob_odznacz(userId,PatientCheckpointSyncMark);\n    throw error;\n  } finally { if (rawKey) Zt(rawKey);"
+      },
+      {
+        "offset": 15854,
+        "before": "){const",
+        "after": ",authorize){const"
+      },
+      {
+        "offset": 15985,
+        "before": "a);return await",
+        "after": "a);if(authorize)authorize();return await"
+      },
+      {
+        "offset": 16349,
+        "before": ";const i=(PatientClinicalMetadataDb(o",
+        "after": ";const db=PatientClinicalMetadataDb(o"
+      },
+      {
+        "offset": 16405,
+        "before": "\"))).transaction(",
+        "after": "\"));AccountCredentialCheckWrite(a);const i=db.transaction("
+      },
+      {
+        "offset": 21326,
+        "before": "listPatientNotesForUser(o){const",
+        "after": "listPatientNotesForUser(o,patientId){const"
+      },
+      {
+        "offset": 21423,
+        "before": " t(s.getAll(",
+        "after": " t(patientId==null?s.getAll():s.index(\"byPatient\").getAll(IDBKeyRange.only(patientId)"
+      },
+      {
+        "offset": 32508,
+        "before": "){if",
+        "after": ",authorize){if"
+      },
+      {
+        "offset": 32569,
+        "before": "f);return o",
+        "after": "f);if(authorize)authorize();return o"
+      },
+      {
+        "offset": 32767,
+        "before": "(u,f);",
+        "after": "(u,f);AccountCredentialCheckWrite(f);"
+      },
+      {
+        "offset": 36507,
+        "before": "listPatientNotesForUser(u){if",
+        "after": "listPatientNotesForUser(u,patientId){if"
+      },
+      {
+        "offset": 36621,
+        "before": "values()",
+        "after": "values()).filter(row=>patientId==null||row.patientId===patientId"
+      },
+      {
+        "offset": 46383,
+        "before": "){return",
+        "after": ",patientId){return"
+      },
+      {
+        "offset": 46394,
+        "before": "listPatientNotesForUser(n",
+        "after": "listPatientNotesForUser(n,patientId"
+      },
+      {
+        "offset": 60572,
+        "before": "async function Ra(t,e,Bmk_o){if(!T())throw new Error(\"Zaloguj si\\u0119, aby zmieni\\u0107 has\\u0142o.\");Ie(e,\"Nowe has\\u0142o\");const n=L(),Bmk_u=b,r=await I().getUserMeta(Bmk_u),o=await n.deriveKey(t,r.passwordSalt,Gc2(r));let a;try{a=await n.decryptBytes(o,r.encryptedMasterByPassword.iv,r.encryptedMasterByPassword.data)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);throw new Error(\"Podane stare has\\u0142o jest nieprawid\\u0142owe.\")}CareTplGuardRewrap(a,Bmk_u);const Gc6=Gc2(r),s=n.generateSalt(),i=await n.deriveKey(e,s,Gc6),c=await n.encryptBytes(i,a),Gc7=n.bytesToBase64(s),Gc8={iv:n.bytesToBase64(c.iv),data:n.bytesToBase64(c.data)};if(!await Gc4(e,Gc7,Gc6,Gc8,a))throw new Error(\"Nie uda\\u0142o si\\u0119 potwierdzi\\u0107 nowej koperty has\\u0142a \\u2014 has\\u0142o NIE zosta\\u0142o zmienione.\");const Bmk_op=Bmk_o&&typeof Bmk_o==\"object\"?Bmk_o:{};let Gc9x;try{await Bmk_zmien(Bmk_u,function(Bmk_s){if(!Bmk_tenSamHaslo(Bmk_s,r))throw Bmk_gdzieIndziej(\"has\\u0142o\",\"PASSWORD_CHANGED_ELSEWHERE\",\"obowi\\u0105zuje has\\u0142o ustawione tam.\");return Gc9x=Gc3(Bmk_s),SyncEpochChangedPassword(Bmk_s,{passwordSalt:Gc7,passwordKdfIterations:Gc6,encryptedMasterByPassword:Gc8,passwordUpdatedAtISO:Gc9x})},{wymagajSesji:!0,limitMs:typeof Bmk_op.lockTimeoutMs==\"number\"&&Bmk_op.lockTimeoutMs>0?Bmk_op.lockTimeoutMs:3e4,onWait:Bmk_op.onLockWait})}finally{Zt(a)}return Qe2({action:\"password-changed\",updatedAtISO:Gc9x}),!0}async function Da(t){if(!",
+        "after": "\n// A confirmation belongs to one account operation in this unlocked session. Only the opaque handle leaves the vault.\nconst AccountCredentialProofs = new WeakMap();\nconst AccountCredentialWrites = new WeakMap();\nconst AccountCredentialLifetime = 2 * 60 * 1000;\nfunction AccountCredentialError(code, message) { return Object.assign(new Error(message), {code}); }\nfunction AccountCredentialOwner() {\n  if (!T() || !B || !b) throw AccountCredentialError('VAULT_LOCKED', 'Odblokuj konto, aby potwierdzić tę operację.');\n  if (/^eph[:-]/.test(b)) throw AccountCredentialError('TEMPORARY_SESSION', 'Tymczasowe logowanie nie pozwala zmieniać danych dostępowych. Użyj własnego profilu.');\n}\nasync function AccountPasswordKey(password, meta) {\n  const invalid = () => AccountCredentialError('ACCOUNT_PASSWORD_INVALID', 'Podane hasło konta jest nieprawidłowe.');\n  if (typeof password !== 'string' || !password || !meta?.encryptedMasterByPassword) throw invalid();\n  const crypto = L(), key = await crypto.deriveKey(password, meta.passwordSalt, Gc2(meta));\n  try { return new Uint8Array(await crypto.decryptBytes(key, meta.encryptedMasterByPassword.iv, meta.encryptedMasterByPassword.data)); }\n  catch (error) { PatientClinicalRethrow(error); throw invalid(); }\n}\nasync function AccountConfirmCredential(operation, credential) {\n  AccountCredentialOwner();\n  if (!['change-password', 'reset-password', 'regenerate-recovery', 'rotate-sync'].includes(operation)) throw AccountCredentialError('ACCOUNT_CONFIRMATION_REQUIRED', 'Wybierz operację, którą chcesz potwierdzić.');\n  const uid = b, master = B, session = ot, adapter = I(), ephemeral = yt, started = Date.now();\n  let expired = false;\n  const monotonicStart = v.performance?.now?.();\n  function assertSession() {\n    if (!T() || b !== uid || ot !== session || B !== master || I() !== adapter || yt !== ephemeral) {\n      throw AccountCredentialError('SESSION_CHANGED', 'Sesja konta zmieniła się. Potwierdź operację ponownie na właściwym koncie.');\n    }\n  }\n  function assertCurrent() {\n    assertSession();\n    const elapsed = Date.now() - started;\n    if (elapsed < 0 || elapsed >= AccountCredentialLifetime || (monotonicStart !== undefined && v.performance.now() - monotonicStart >= AccountCredentialLifetime)) expired = true;\n    if (expired) throw AccountCredentialError('ACCOUNT_CONFIRMATION_EXPIRED', 'Potwierdzenie wygasło. Potwierdź operację ponownie na swoim koncie.');\n  }\n  const meta = await adapter.getUserMeta(uid); assertCurrent();\n  const viaRecovery = operation === 'reset-password' && credential && typeof credential === 'object';\n  let key;\n  try {\n    if (viaRecovery) {\n      const recoveryKey = credential.recoveryKey, crypto = L();\n      if (!meta?.encryptedMasterByRecovery || !crypto.isValidRecoveryKeyShape(recoveryKey)) throw AccountCredentialError('ACCOUNT_RECOVERY_INVALID', 'Podaj aktualny klucz odzyskiwania tego konta.');\n      const wrappingKey = await crypto.deriveKeyFromRecoveryKey(recoveryKey, meta.recoverySalt, meta.kdfIterations);\n      try { key = new Uint8Array(await crypto.decryptBytes(wrappingKey, meta.encryptedMasterByRecovery.iv, meta.encryptedMasterByRecovery.data)); }\n      catch (error) { PatientClinicalRethrow(error); throw AccountCredentialError('ACCOUNT_RECOVERY_INVALID', 'Klucz odzyskiwania nie pasuje do tego konta.'); }\n    } else key = await AccountPasswordKey(credential, meta);\n    assertCurrent(); CareTplGuardRewrap(key, uid);\n    const proof = Object.freeze({});\n    AccountCredentialProofs.set(proof, {operation, uid, master, meta, viaRecovery, assertCurrent, assertSession});\n    return proof;\n  } finally { if (key) Zt(key); }\n}\nfunction AccountCredentialState(proof, operation) {\n  const state = AccountCredentialProofs.get(proof);\n  if (!state || state.operation !== operation) throw AccountCredentialError('ACCOUNT_CONFIRMATION_REQUIRED', 'Potwierdź tę operację aktualnym hasłem lub skorzystaj z odzyskiwania konta.');\n  state.assertCurrent(); return state;\n}\nfunction AccountCredentialCommit(proof, operation, fresh, next) {\n  const state = AccountCredentialState(proof, operation);\n  if (!Bmk_tenSamHaslo(fresh, state.meta)) throw Bmk_gdzieIndziej('hasło', 'PASSWORD_CHANGED_ELSEWHERE', 'obowiązuje hasło ustawione tam.');\n  if ((state.viaRecovery || operation === 'regenerate-recovery') && !Bmk_tenSamOdzysk(fresh, state.meta)) throw Bmk_gdzieIndziej('klucz odzyskiwania', 'RECOVERY_CHANGED_ELSEWHERE', 'spróbuj ponownie.');\n  AccountCredentialProofs.delete(proof);\n  AccountCredentialWrites.set(next, state.assertCurrent);\n  return next;\n}\nfunction AccountCredentialCheckWrite(record) { const check = AccountCredentialWrites.get(record); if (check) check(); }\nasync function AccountReplacePassword(password, proof, operation, options) {\n  const state = AccountCredentialState(proof, operation), crypto = L(), iterations = Gc2(state.meta);\n  Ie(password, 'Nowe hasło');\n  const salt = crypto.generateSalt(), derived = await crypto.deriveKey(password, salt, iterations);\n  state.assertCurrent();\n  const encrypted = await crypto.encryptBytes(derived, state.master);\n  const salt64 = crypto.bytesToBase64(salt), wrapped = {iv: crypto.bytesToBase64(encrypted.iv), data: crypto.bytesToBase64(encrypted.data)};\n  const verified = await Gc4(password, salt64, iterations, wrapped, state.master);\n  state.assertCurrent();\n  if (!verified) throw new Error('Nie udało się potwierdzić nowej koperty hasła — hasło NIE zostało zmienione.');\n  let updatedAtISO;\n  const limitMs = typeof options?.lockTimeoutMs === 'number' && options.lockTimeoutMs > 0 ? options.lockTimeoutMs : 30000;\n  await Bmk_zmien(state.uid, function (fresh) {\n    updatedAtISO = Gc3(fresh);\n    return AccountCredentialCommit(proof, operation, fresh, SyncEpochChangedPassword(fresh, {passwordSalt: salt64, passwordKdfIterations: iterations, encryptedMasterByPassword: wrapped, passwordUpdatedAtISO: updatedAtISO}));\n  }, {wymagajSesji: true, limitMs, onWait: options?.onLockWait});\n  state.assertSession();\n  Qe2({action: operation === 'reset-password' ? 'password-reset' : 'password-changed', updatedAtISO});\n  return true;\n}\nasync function Ra(currentPassword, newPassword, options) {\n  Ie(newPassword, 'Nowe hasło');\n  const proof = typeof currentPassword === 'string' ? await AccountConfirmCredential('change-password', currentPassword) : currentPassword;\n  return AccountReplacePassword(newPassword, proof, 'change-password', options);\n}\nasync function Da(newPassword, proof) { return AccountReplacePassword(newPassword, proof, 'reset-password'); }\nasync function La(currentPassword) {\n  const operation = 'regenerate-recovery';\n  const proof = typeof currentPassword === 'string' ? await AccountConfirmCredential(operation, currentPassword) : currentPassword;\n  const state = AccountCredentialState(proof, operation), crypto = L();\n  const recoveryKey = crypto.generateRecoveryKey(), salt = crypto.generateSalt();\n  const wrappingKey = await crypto.deriveKeyFromRecoveryKey(recoveryKey, salt, state.meta.kdfIterations); state.assertCurrent();\n  const wrapped = await crypto.encryptBytes(wrappingKey, state.master);\n  await Bmk_zmien(state.uid, function (fresh) {\n    return AccountCredentialCommit(proof, operation, fresh, Object.assign({}, fresh, {\n      recoverySalt: crypto.bytesToBase64(salt), encryptedMasterByRecovery: {iv: crypto.bytesToBase64(wrapped.iv), data: crypto.bytesToBase64(wrapped.data)},\n    }));\n  }, {wymagajSesji: true, limitMs: 30000});\n  state.assertSession(); return {recoveryKey};\n}\nasync function za(t){const PatientClinicalOperationAccount=b;PatientClinicalGuard(PatientClinicalOperationAccount);if(!"
+      },
+      {
+        "offset": 62046,
+        "before": "|!B)throw new Error(\"Zaloguj si\\u0119 przez klucz odzyskiwania przed resetem has\\u0142a.\");Ie(t,\"Nowe has\\u0142o\");const e=L(),Bmk_u=b,n=await I().getUserMeta(Bmk_u),Gc9=Gc2(n),r=e.generateSalt(),o=await e.deriveKey(t,r,Gc9),a=await e.encryptBytes(o,B),Gd0=e.bytesToBase64(r),Gd1={iv:e.bytesToBase64(a.iv),data:e.bytesToBase64(a.data)};if(!await Gc4(t,Gd0,Gc9,Gd1,B))throw new Error(\"Nie uda\\u0142o si\\u0119 potwierdzi\\u0107 nowej koperty has\\u0142a \\u2014 has\\u0142o NIE zosta\\u0142o zmienione.\");let Gd3;return await Bmk_zmien(Bmk_u,function(Bmk_s){if(!Bmk_tenSamHaslo(Bmk_s,n))throw Bmk_gdzieIndziej(\"has\\u0142o\",\"PASSWORD_CHANGED_ELSEWHERE\",\"spr\\u00F3buj ponownie.\");return Gd3=Gc3(Bmk_s),SyncEpochChangedPassword(Bmk_s,{passwordSalt:Gd0,passwordKdfIterations:Gc9,encryptedMasterByPassword:Gd1,passwordUpdatedAtISO:Gd3})},{wymagajSesji:!0,limitMs:3e4}),Qe2({action:\"password-reset\",updatedAtISO:Gd3}),!0}async function La(){if(!T()||!B)throw new Error(\"Zaloguj si\\u0119 przed regeneracj\\u0105 klucza odzyskiwania.\");const t=L(),Bmk_u=b,e=await I().getUserMeta(Bmk_u),n=t.generateRecoveryKey(),r=t.generateSalt(),o=await t.deriveKeyFromRecoveryKey(n,r,e.kdfIterations),a=await t.encryptBytes(o,B);return await Bmk_zmien(Bmk_u,function(Bmk_s){if(!Bmk_tenSamOdzysk(Bmk_s,e))throw Bmk_gdzieIndziej(\"klucz odzyskiwania\",\"RECOVERY_CHANGED_ELSEWHERE\",\"spr\\u00F3buj ponownie.\");return Object.assign({},Bmk_s,{recoverySalt:t.bytesToBase64(r),encryptedMasterByRecovery:{iv:t.bytesToBase64(a.iv),data:t.bytesToBase64(a.data)}})},{wymagajSesji:!0,limitMs:3e4}),{recoveryKey:n}}async function za(t){const PatientClinicalOperationAccount=b;PatientClinicalGuard(PatientClinicalOperationAccount);if(!T()||!B||!",
+        "after": "|!B||!"
+      },
+      {
+        "offset": 63824,
+        "before": ";const e=L",
+        "after": ";const proof=await AccountConfirmCredential('rotate-sync',t),state=AccountCredentialState(proof,'rotate-sync'),e=L"
+      },
+      {
+        "offset": 63836,
+        "before": ",Bmk_u=b,n=await I().getUserMeta(Bmk_u);if(!n)throw new Error(\"VildaVault.rotateSyncIdentity: brak metadanych u\\u017Cytkownika.\");const r=await e.deriveKey(t,n.passwordSalt,Gc2(n));try{await e.decryptBytes(r,n.encryptedMasterByPassword.iv,n.encryptedMasterByPassword.data)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);throw new Error(\"VildaVault.rotateSyncIdentity: nieprawid\\u0142owe has\\u0142o.\")}const o",
+        "after": ",Bmk_u=state.uid,n=state.meta;const o"
+      },
+      {
+        "offset": 64765,
+        "before": ");return  PatientClinicalWriteValue(PatientClinicalOperationAccount,(Object.assign",
+        "after": ");return PatientClinicalWriteValue(PatientClinicalOperationAccount,AccountCredentialCommit(proof,'rotate-sync',Bmk_s,Object.assign"
+      },
+      {
+        "offset": 65128,
+        "before": ",Bmk_u)),it",
+        "after": ",Bmk_u)),state.assertSession(),it"
+      },
+      {
+        "offset": 65188,
+        "before": "(t,e,Bru_z)",
+        "after": "(t,authorization,Bru_z)"
+      },
+      {
+        "offset": 65316,
+        "before": ");\n  if(typeof t!==\"string\"||!t.length)throw new Error(\"Nieprawidłowy userId.\");\n  const n=L(),r=await I().getUserMeta(t);\n  if(!r){(await CareTplGuardRemovalKey(b===t&&T()?B:null,t))();await SyncEpochPurgeProfile(t,Bru_z?.jednorazowy ?? yt,!(b===t&&T()));return PatientClinicalWriteValue(PatientClinicalOperationAccount,(await I().getRegistryEntry(t)&&(await I().removeRegistryEntry(PatientClinicalWriteValue(PatientClinicalOperationAccount,t)),Bkr_oglos()),Bob_poRejestrze(t),await Bkr_poUsunieciu(t,yt),await Bob_kasujKonto(t,Bru_z),true));}\n  let removalKey=null;\n  if(!(b===t&&T())){const a=await n.deriveKey(e,r.passwordSalt,Gc2(r));try{removalKey=await n.decryptBytes(a,r.encryptedMasterByPassword.iv,r.encryptedMasterByPassword.data);}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);throw new Error(\"Nieprawidłowe hasło. Konto nie zostało usunięte.\");}}\n  try{(await CareTplGuardRemovalKey(removalKey||B,t))();const Bkr_j=yt;await SyncEpochPurgeProfile(t,Bru_z?.jednorazowy ?? Bkr_j,false);return PatientClinicalWriteValue(PatientClinicalOperationAccount,(await I().deleteUserDatabase(PatientClinicalWriteValue(t,t)),await I().removeRegistryEntry(PatientClinicalWriteValue(PatientClinicalOperationAccount,t)),Bkr_oglos(),Bob_poRejestrze(t),b===t&&kn(\"",
+        "after": ");\n  const adapter=authorization.adapter, ephemeral=Bru_z.jednorazowy;\n  (await CareTplGuardRemovalKey(authorization.rawKey,t))();\n  let committed=false;\n  function beginRemoval() {\n    if (!committed) {\n      authorization.check();\n      committed=true;\n    }\n  }\n  const started=await Bmk_blokada(async function () {\n    await authorization.verify();\n    // Pin the account and credentials until the first irreversible change.\n    await SyncEpochPurgeProfile(t,ephemeral,authorization.resume,beginRemoval);\n    if (authorization.resume) { beginRemoval(); return null; }\n    if (!ephemeral) {\n      // Only a missing physical database can be cleaned up using this receipt.\n      await adapter.updateRegistryEntry(t,{confirmedLocalRemoval:ne()},beginRemoval);\n    }\n    beginRemoval();\n    return {deletion:adapter.deleteUserDatabase(PatientClinicalWriteValue(t,t))};\n  },{limitMs:5000});\n  if (started) await started.deletion;\n  // Finish the already-authorized deletion on the original adapter, even if\n  // deleting the database caused this document to lock its own session.\n  await adapter.removeRegistryEntry(PatientClinicalWriteValue(PatientClinicalOperationAccount,t));\n  Bkr_oglos(); Bob_poRejestrze(t);\n  if (b===t) kn(\""
+      },
+      {
+        "offset": 66612,
+        "before": "removed\"),await Bkr_poUsunieciu(t,Bkr_j),await Bob_kasujKonto",
+        "after": "removed\");\n  await Bkr_poUsunieciu(t,ephemeral);\n  await Bob_kasujKonto"
+      },
+      {
+        "offset": 66675,
+        "before": ",Bru_z),true));}finally{if(removalKey)Zt(new Uint8Array(removalKey));}",
+        "after": ",Bru_z);\n  return true;"
+      },
+      {
+        "offset": 152570,
+        "before": ", w tle: usuniecie konta bez hasla (galaz konta bez metadanych). Porazka po zdjeciu",
+        "after": ": dokończenie potwierdzonego wcześniej usunięcia po zniknięciu bazy. Błąd po zdjęciu"
+      },
+      {
+        "offset": 153069,
+        "before": "''",
+        "after": "AccountRemovalResume"
+      },
+      {
+        "offset": 154051,
+        "before": "Bkr_wUsuwaniu(x.userId",
+        "after": "AccountRemovalPending(x"
+      },
+      {
+        "offset": 1068765,
+        "before": "password, Bru_z",
+        "after": "authorization, Bru_z"
+      },
+      {
+        "offset": 1068903,
+        "before": "userId); if (typeof userId !== 'string' || !userId) return PatientClinicalWriteValue(PatientClinicalOperationAccount,xa(userId, password, Bru_z)); return PatientClinicalWriteValue",
+        "after": "userId);\n  return PatientClinicalWriteValue"
+      },
+      {
+        "offset": 1069226,
+        "before": "userId, password, Bru_z",
+        "after": "userId, authorization, Bru_z"
+      },
+      {
+        "offset": 1069260,
+        "before": ")); ",
+        "after": "));\n"
+      },
+      {
+        "offset": 1107603,
+        "before": "",
+        "after": ",t"
+      },
+      {
+        "offset": 1175426,
+        "before": "const e",
+        "after": "AccountCredentialOwner();const e"
+      },
+      {
+        "offset": 1177274,
+        "before": "un(t){const",
+        "after": "un(t,patient){const"
+      },
+      {
+        "offset": 1177289,
+        "before": "();if(!",
+        "after": "();if(patient&&typeof t===\"string\"&&t.length>e.patientImportLimits.envelopeBytes){const err=new Error(\"Plik karty przekracza limit 12 MiB.\");err.code=\"IMPORT_LIMIT\";throw err}if(!"
+      },
+      {
+        "offset": 1177512,
+        "before": "parsed);",
+        "after": "parsed);\nif(patient && typeof t!=='string' && parsed.kind==='patient'){\n  // Keep the reviewed ciphertext and KDF immutable across password checks and confirmation.\n  const part=value=>value&&{iv:value.iv,data:value.data};\n  return {kind:parsed.kind,kdf:{...parsed.kdf},header:part(parsed.header),payload:part(parsed.payload),\n    wrappedMasterKey:part(parsed.wrappedMasterKey),metadata:{patientId:parsed.metadata?.patientId}};\n}\n"
+      },
+      {
+        "offset": 1181005,
+        "before": "",
+        "after": "  L().checkPatientCardData(payload);\n"
+      },
+      {
+        "offset": 1184648,
+        "before": "",
+        "after": ",true"
+      },
+      {
+        "offset": 1185249,
+        "before": "checkImportJson",
+        "after": "checkPatientCardJson"
+      },
+      {
+        "offset": 1188278,
+        "before": "",
+        "after": "// A small second file can still increase the cost of opening an existing card. Charge the\n// resulting unique rows before encrypting additions. Stored ciphertext lengths give an upper\n// bound for the existing JSON bytes without decrypting the history or notes.\nfunction checkMergedPatientImport(history,localNotes,newVisits,newNotes) {\n  const limits=L().patientImportLimits, encoder=new TextEncoder();\n  function limit(label){const e=new Error('Po scaleniu karta przekroczyłaby limit '+label+'. Dane nie zostały zmienione.');e.code='IMPORT_LIMIT';throw e;}\n  if(history.length+newVisits.length>limits.visits)limit('256 zapisów');\n  const existing=new Map(localNotes.map(row=>[row.id,row]));\n  if(existing.size+newNotes.filter(row=>!existing.has(row.id)).length>limits.notes)limit('512 notatek');\n  function stored(cipher) {\n    const data=cipher?.data;\n    if(typeof data!=='string')return 0;\n    const padding=data.endsWith('==')?2:data.endsWith('=')?1:0;\n    return Math.max(0,Math.floor(data.length*3/4)-padding-16);\n  }\n  let bytes=history.reduce((sum,row)=>sum+stored(row.payloadCipher),0);\n  for(const row of newVisits)bytes+=encoder.encode(JSON.stringify(row)).length;\n  for(const row of newNotes){\n    bytes+=Math.max(stored(existing.get(row.id)?.bodyCipher),encoder.encode(JSON.stringify(row)).length);\n    existing.delete(row.id);\n  }\n  for(const row of existing.values())bytes+=stored(row.bodyCipher);\n  if(bytes>limits.cardBytes)limit('8 MiB');\n}\n"
+      },
+      {
+        "offset": 1189798,
+        "before": "",
+        "after": "  const localNotes=(await adapter.listPatientNotesForUser(account,id)).filter(row=>row.patientId===id); check();\n  lists.push({store:'patientNotes',patientId:id,before:localNotes});\n  checkMergedPatientImport(liveHistory,localNotes,incoming.filter(row=>row?.snapshotId&&!known.has(row.snapshotId)&&!owners.snapshots.has(row.snapshotId)),\n    (payload.patientNotes||[]).filter(row=>row?.id&&!owners.notes.has(row.id)));\n"
+      },
+      {
+        "offset": 1195302,
+        "before": ");if",
+        "after": ",true);if"
+      },
+      {
+        "offset": 1196155,
+        "before": ",n.checkImportJson);Bpz_pilnuj",
+        "after": ",n.checkPatientCardJson);Bpz_pilnuj"
+      },
+      {
+        "offset": 1196186,
+        "before": "Bpi_s);if(PatientPortablePayload",
+        "after": "Bpi_s);const i=backupPatientIdentity(r,s);if(PatientPortablePayload"
+      },
+      {
+        "offset": 1196252,
+        "before": ";CareMvpPreflightPayload(s);const i=backupPatientIdentity(r,",
+        "after": ";CareMvpPreflightPayload("
+      },
+      {
+        "offset": 1197711,
+        "before": "",
+        "after": "AccountCredentialOwner();"
+      },
+      {
+        "offset": 1274139,
+        "before": "checkImportJson(t,10*1024*1024);n",
+        "after": "checkPatientFormJson(t);n"
+      },
+      {
+        "offset": 1274420,
+        "before": "=t;if(!(PatientClinicalPreflightFormat(n),Wr(n)",
+        "after": "=t;PatientClinicalPreflightFormat(n);L().checkPatientFormData(n);\nif(typeof t!=='string')n=JSON.parse(JSON.stringify(n));\nif(!Wr(n"
+      },
+      {
+        "offset": 1275246,
+        "before": "lists=[",
+        "after": "localNotes=(await adapter.listPatientNotesForUser(account,id)).filter(row=>row.patientId===id);assertCurrent();\ncheckMergedPatientImport(snapshots,localNotes,[n],[]);\nconst lists=["
+      },
+      {
+        "offset": 1275285,
+        "before": "before:snapshots",
+        "after": "before:snapshots},{store:'patientNotes',patientId:id,before:localNotes"
+      },
+      {
+        "offset": 1281420,
+        "before": "const e",
+        "after": "AccountCredentialOwner();const e"
+      },
+      {
+        "offset": 1283025,
+        "before": "t){const e",
+        "after": "t){AccountCredentialOwner();const e"
+      },
+      {
+        "offset": 1285658,
+        "before": "t){",
+        "after": "t){AccountCredentialOwner();"
+      },
+      {
+        "offset": 1315462,
+        "before": "t){if(!T())throw new Error(\"VildaVault.exportSyncCode: vault nie jest odblokowany.\");if(typeof t!=\"string\"||t.length<Yt)throw new Error(\"VildaVault.exportSyncCode: nieprawid\\u0142owe has\\u0142o.\");const e=L(),n=await I().getUserMeta(b);if(!n)throw new Error(\"VildaVault.exportSyncCode: brak metadanych u\\u017Cytkownika.\");const r=await e.deriveKey(t,n.passwordSalt,Gc2(n));try{await e.decryptBytes(r,n.encryptedMasterByPassword.iv,n.encryptedMasterByPassword.data)}catch{throw new Error(\"VildaVault.exportSyncCode: nieprawid\\u0142owe has\\u0142o.\")}return e.encryptSyncCodeBundle({dek:B,sis:it||B},t)}",
+        "after": "password) {\n  QrContinuityRequire(T() && B, 'QR_IDENTITY_UNAVAILABLE', 'Odblokuj konto przed pobraniem kodu synchronizacji.');\n  QrRequireOwnerDevice();\n  const assertCurrent = QrContinuityFence(), codec = L(), userId = b;\n  const meta = await I().getUserMeta(userId); assertCurrent();\n  QrContinuityRequire(meta && typeof password === 'string' && password.length >= Yt, 'BAD_PASSWORD', 'Nieprawidłowe hasło.');\n  const key = await codec.deriveKey(password, meta.passwordSalt, Gc2(meta)); assertCurrent();\n  let unwrapped, bundle;\n  try {\n    try { unwrapped = await codec.decryptBytes(key, meta.encryptedMasterByPassword.iv, meta.encryptedMasterByPassword.data); }\n    catch { assertCurrent(); throw QrContinuityError('BAD_PASSWORD', 'Nieprawidłowe hasło.'); }\n    assertCurrent(); QrRequireOwnerDevice();\n    QrContinuityRequire(QrContinuitySame(unwrapped, B), 'QR_IDENTITY_CHANGED', 'Tożsamość konta uległa zmianie. Zaloguj się ponownie.');\n    bundle = {dek: new Uint8Array(B), sis: new Uint8Array(it || B)};\n    const code = await codec.encryptSyncCodeBundle(bundle, password); assertCurrent(); QrRequireOwnerDevice();\n    return code;\n  } finally { Zt(unwrapped); QrContinuityWipe(bundle); }\n}\n"
+      },
+      {
+        "offset": 1327173,
+        "before": "",
+        "after": ",authorize"
+      },
+      {
+        "offset": 1327333,
+        "before": ");\n  ",
+        "after": ",authorize);\n  "
+      },
+      {
+        "offset": 1327422,
+        "before": "userId,requireEmpty",
+        "after": "userId,requireEmpty,authorize"
+      },
+      {
+        "offset": 1342376,
+        "before": "",
+        "after": "  QrRequireOwnerDevice();\n"
+      },
+      {
+        "offset": 1345823,
+        "before": "",
+        "after": "const QrUpdateMessage = 'Zaktualizuj aplikację na obu urządzeniach i wygeneruj nowy kod QR.';\nfunction QrRequireOwnerDevice() {\n  QrContinuityRequire(!yt && !/^eph[:-]/.test(b), 'QR_OWNER_DEVICE_REQUIRED', 'Potwierdź tę operację na swoim trwale powiązanym urządzeniu.');\n}\n"
+      },
+      {
+        "offset": 1345987,
+        "before": "vsc3e?",
+        "after": "(?:vsc4e?|vsc3e)"
+      },
+      {
+        "offset": 1346174,
+        "before": "'Zeskanuj pełny, aktualny kod QR z drugiego urządzenia. Starszy kod wymaga aktualizacji aplikacji.');\n  ",
+        "after": "QrUpdateMessage);\n  "
+      },
+      {
+        "offset": 1346326,
+        "before": "], ephemeral:parts[0",
+        "after": "], purposeVersion: parts[0"
+      },
+      {
+        "offset": 1346348,
+        "before": "startsWith('vsc3e",
+        "after": "startsWith('vsc4') ? 4 : 3, ephemeral: parts[0].includes('e"
+      },
+      {
+        "offset": 1348160,
+        "before": "",
+        "after": "binding.purposeVersion === 4 ? 'vilda-qr/consent-v4' : "
+      },
+      {
+        "offset": 1348824,
+        "before": "return null;",
+        "after": "{\n    // Older recipients constrain temporary use only when an individual temporary grant is present.\n    QrContinuityRequire(binding.purposeVersion === 4, 'QR_BOUND_CODE_REQUIRED', QrUpdateMessage);\n    return null;\n  }"
+      },
+      {
+        "offset": 1349056,
+        "before": "",
+        "after": " QrPairingTime(binding.expiresAt);"
+      },
+      {
+        "offset": 1351598,
+        "before": "",
+        "after": ", ephemeral"
+      },
+      {
+        "offset": 1351683,
+        "before": "",
+        "after": "  QrContinuityRequire(binding.ephemeral === ephemeral, 'QR_MODE_CHANGED', 'Wygeneruj nowy kod QR dla wybranego sposobu logowania.');\n"
+      },
+      {
+        "offset": 1352286,
+        "before": "bytes =",
+        "after": "try { bytes ="
+      },
+      {
+        "offset": 1352338,
+        "before": "(cipherParams,\n      key, ",
+        "after": "(cipherParams, key, "
+      },
+      {
+        "offset": 1352406,
+        "before": "));",
+        "after": ")); }\n    catch { throw QrContinuityError('QR_INVALID_PAYLOAD', 'Nie udało się potwierdzić zgody. ' + QrUpdateMessage); }"
+      },
+      {
+        "offset": 1352556,
+        "before": "QrPairingCancel(token);\n    return {",
+        "after": "return {"
+      },
+      {
+        "offset": 1352617,
+        "before": "bytes),grant,ephemeral:binding.ephemeral",
+        "after": "bytes), grant, consumeConsent() {\n      QrContinuityRequire(QrPairingLocal(token) === pending, 'QR_ALREADY_USED', 'Wygeneruj nowy kod QR na tym urządzeniu.');\n      QrPairingCancel(token);\n    }"
+      },
+      {
+        "offset": 1353227,
+        "before": "",
+        "after": "  QrContinuityRequire(options === undefined || (options && typeof options.ephemeral === 'boolean'),\n    'QR_MODE_CHANGED', 'Wybierz sposób logowania i wygeneruj nowy kod QR.');\n"
+      },
+      {
+        "offset": 1354771,
+        "before": " },",
+        "after": ", purposeVersion:4 },"
+      },
+      {
+        "offset": 1354857,
+        "before": "? 'vsc3e-qr:",
+        "after": "? 'vsc4e-qr:"
+      },
+      {
+        "offset": 1354871,
+        "before": ": 'vsc3",
+        "after": ": 'vsc4"
+      },
+      {
+        "offset": 1356125,
+        "before": "",
+        "after": ", consent"
+      },
+      {
+        "offset": 1356192,
+        "before": "",
+        "after": "  QrContinuityRequire(consent === (binding.ephemeral ? 'temporary-session' : 'add-device'), 'QR_CONSENT_REQUIRED',\n    'Potwierdź jednorazowe logowanie albo dodanie urządzenia na stałe. ' + QrUpdateMessage);\n  QrRequireOwnerDevice();\n"
+      },
+      {
+        "offset": 1358076,
+        "before": "",
+        "after": "    assertCurrent(); QrRequireOwnerDevice(); QrPairingTime(binding.expiresAt);\n    for (const [used, expiry] of QrPairingApprovals) if (expiry <= Date.now()) QrPairingApprovals.delete(used);\n    QrContinuityRequire(!QrPairingApprovals.has(token), 'QR_ALREADY_USED', 'Ten kod QR został już zatwierdzony.');\n    QrPairingApprovals.set(token, binding.expiresAt);\n"
+      },
+      {
+        "offset": 1358413,
+        "before": "    for (const [used, expiry] of QrPairingApprovals) if (expiry <= Date.now()) QrPairingApprovals.delete(used);\n    QrContinuityRequire(!QrPairingApprovals.has(token), 'QR_ALREADY_USED', 'Ten kod QR został już zatwierdzony.');\n    QrPairingApprovals.set(token, binding.expiresAt);\n",
+        "after": ""
+      },
+      {
+        "offset": 1360793,
+        "before": "); assertCurrent();\n    if(bundle.grant && bundle.ephemeral) SyncEpochFail('QR_MODE_CHANGED','Wygeneruj nowy kod dla trwale zapisanego urządzenia.'",
+        "after": ", false); assertCurrent("
+      },
+      {
+        "offset": 1362693,
+        "before": "",
+        "after": "    if (verified !== SyncEpochRecoveredBundle) bundle.consumeConsent();\n"
+      },
+      {
+        "offset": 1363565,
+        "before": "); ",
+        "after": ", true); "
+      },
+      {
+        "offset": 1363582,
+        "before": ");\n    if(bundle.grant && !bundle.ephemeral) SyncEpochFail('QR_MODE_CHANGED','Wygeneruj kod dla sesji jednorazowej.'",
+        "after": ");\n    bundle.consumeConsent("
+      },
+      {
+        "offset": 1562897,
+        "before": "",
+        "after": "confirmCredentialOperation:AccountConfirmCredential,"
+      },
+      {
+        "offset": 1570071,
+        "before": "",
+        "after": "qrConsentVersion:4,"
+      }
+    ]
+  },
+  "inline_ustawienia_04.js": {
+    "baseSHA256": "eda8728f0069a10497cfc56222a5b6f414ffb0f56bd5345a7c601017c5a67ac7",
+    "integratedSHA256": "1e5f78ed1f9f57353efd169d4884e140d64cb20de6195da330a8ac9d7ae0774b",
+    "changes": [
+      {
+        "offset": 27627,
+        "before": "if(te){const matchesQR=value=>typeof value===\"string\"&&/^(vsc1|vsc3e?)-qr:",
+        "after": "let reviewedQrCode = \"\", reviewedQrOwner = null;\nfunction qrConsent(code) {\n  if (code.startsWith(\"vsc4-qr:\")) return \"add-device\";\n  if (/^vsc[34]e-qr:"
+      },
+      {
+        "offset": 27702,
+        "before": ".test(value);",
+        "after": ".test(code)) return \"temporary-session\";\n  return \"\";\n}\nfunction reviewQr(code) {\n  reviewedQrCode = code;\n  const owner = window.VildaVault?.getCurrentUser?.();\n  reviewedQrOwner = owner?.userId || null;\n  const consent = qrConsent(code);\n  if (pe) pe.textContent = consent === \"add-device\" ? \"Dodaj urządzenie na stałe\" :\n    consent === \"temporary-session\" ? \"Zezwól na jednorazowe logowanie\" : \"Sprawdź kod QR\";\n  const message = consent === \"add-device\" ? \"To urządzenie będzie mogło logować się również później. Potwierdź dodanie go hasłem.\" :\n    consent === \"temporary-session\" ? \"Zezwalasz na jedną sesję na urządzeniu, z którego pochodzi ten kod.\" :\n    code ? \"Zaktualizuj aplikację na obu urządzeniach i wygeneruj nowy kod QR.\" : \"\";\n  if (p) e(p,consent && owner?.label ? \"Konto „\" + owner.label + \"”. \" + message : message);\n}\nif (_) _.addEventListener(\"input\",function(){reviewQr(_.value.trim())});\nif(te){const matchesQR=value=>typeof value===\"string\"&&/^(vsc1|vsc[34]e?)-qr:/.test(value);"
+      },
+      {
+        "offset": 28243,
+        "before": "r),p&&e(p,\"\\u2713 Kod QR zeskanowany. Podaj has\\u0142o i kliknij Zatwierd\\u017A.\"),Y",
+        "after": "r),reviewQr(r),Y"
+      },
+      {
+        "offset": 29691,
+        "before": "\"),Y&&",
+        "after": "\"),reviewQr(\"\"),Y&&"
+      },
+      {
+        "offset": 31647,
+        "before": "}if(!a.",
+        "after": "}if(a.qrConsentVersion!==4){p&&e(p,\"Zaktualizuj aplikację na obu urządzeniach i wygeneruj nowy kod QR.\");return}if(!a."
+      },
+      {
+        "offset": 31896,
+        "before": ";return}if(!c)",
+        "after": ";return}const consent=qrConsent(s);if(s!==reviewedQrCode||!reviewedQrOwner||reviewedQrOwner!==a.getCurrentUser()?.userId||!consent){reviewQr(s);return}if(!c)"
+      },
+      {
+        "offset": 32087,
+        "before": "s,c),p",
+        "after": "s,c,consent),p"
+      },
+      {
+        "offset": 32691,
+        "before": "=!1,pe.textContent",
+        "after": "=!1;const code=_?_.value.trim():\"\";if(s!==code||reviewedQrOwner!==a.getCurrentUser()?.userId)reviewQr(code);else pe.textContent"
+      },
+      {
+        "offset": 38202,
+        "before": "\"),$e=n",
+        "after": "\"),recoveryPassword=n(\"regenRecoveryPassword\"),$e=n"
+      },
+      {
+        "offset": 38493,
+        "before": "\");function Gp0",
+        "after": "\");const temporaryCredentialText=\"Hasło i klucz odzyskiwania zmienisz po zalogowaniu do własnego profilu.\";\nfunction clearCredentialFields(){if(oe?.textContent===temporaryCredentialText)e(oe,\"\");for(const field of [ke,le,Ae,recoveryPassword])if(field)field.value=\"\";if($e){$e.textContent=\"\";$e.style.display=\"none\";}if(De)e(De,\"\");}\nwindow.VildaVault?.onLock?.(clearCredentialFields);window.VildaVault?.onUnlock?.(clearCredentialFields);\nfunction Gp0"
+      },
+      {
+        "offset": 39215,
+        "before": "Ae,Oe].forEach",
+        "after": "Ae,Oe,recoveryPassword].forEach"
+      },
+      {
+        "offset": 39411,
+        "before": "Ae,Oe].forEach",
+        "after": "Ae,Oe,recoveryPassword].forEach"
+      },
+      {
+        "offset": 39455,
+        "before": ")})}if(",
+        "after": ")});if(o&&/^eph[:-]/.test(o.userId)){for(const field of [$,ze,ke,le,Ae,recoveryPassword])if(field)field.disabled=true;e(oe,temporaryCredentialText);e(De,temporaryCredentialText);}}if("
+      },
+      {
+        "offset": 40831,
+        "before": "}if(confirm(\"Wygenerowa\\u0107 nowy klucz odzyskiwania? Stary",
+        "after": "}if(!recoveryPassword?.value){e(De,\"Wpisz aktualne hasło konta, aby wygenerować nowy klucz odzyskiwania.\");recoveryPassword?.focus();return}if(confirm(\"Wygenerować nowy klucz odzyskiwania dla tego profilu? Stary"
+      },
+      {
+        "offset": 40897,
+        "before": " przestanie dzia\\u0142a\\u0107 natychmiast.\")",
+        "after": " przestanie otwierać ten profil.\")"
+      },
+      {
+        "offset": 41026,
+        "before": ".regenerateRecoveryKey();$e",
+        "after": ".regenerateRecoveryKey(recoveryPassword.value);$e"
+      },
+      {
+        "offset": 41310,
+        "before": "}finally{",
+        "after": "}finally{recoveryPassword.value=\"\";"
+      }
+    ]
+  },
+  "vilda_terminarz.js": {
+    "baseSHA256": "e83b55b36176ae32c10f8fe8a5b0288ad2fe295f5f8936b392454254a3a4fef9",
+    "integratedSHA256": "23cd0915b4b9be2eb7a223ef32829b52d56bd5b30ca916c8a5afaf22980d768b",
+    "changes": [
+      {
+        "offset": 161611,
+        "before": "t){var e=tt();if(!e||typeof e.removePatientNote!=\"function\"){try{w.alert(\"Usuwanie niedost\\u0119pne \\u2014 od\\u015Bwie\\u017C stron\\u0119 (Ctrl+Shift+R).\")}catch{}return Promise.resolve()}return e.removePatientNote(t.id).then(G).catch(function(a){try{w.alert(\"Nie uda\\u0142o si\\u0119 usun\\u0105\\u0107 wpisu: \"+(a&&a.message||\"\"))}catch{}})}var Ve",
+        "after": "note, owner) { return TzDeleteConfirmed(TzDeleteTarget(note, owner)); }\nvar Ve"
+      },
+      {
+        "offset": 165695,
+        "before": "e){if(ht",
+        "after": "e){var deleteOwner=TzRowOwners.get(e)||TzOwner();if(ht"
+      },
+      {
+        "offset": 168889,
+        "before": "Ue(e",
+        "after": "Ue(e,deleteOwner"
+      },
+      {
+        "offset": 199990,
+        "before": "ht()",
+        "after": "var deleteOwner=TzRowOwners.get(e)||TzOwner();ht()"
+      },
+      {
+        "offset": 200902,
+        "before": "Ue(e)})",
+        "after": "Ue(e,deleteOwner)})"
+      },
+      {
+        "offset": 203364,
+        "before": "e){try{var",
+        "after": "e){var deleteOwner=TzOwner();try{var"
+      },
+      {
+        "offset": 203477,
+        "before": "[m]}))",
+        "after": "[m];if(e[m]&&typeof e[m]===\"object\")TzRowOwners.set(e[m],deleteOwner)}))"
+      },
+      {
+        "offset": 204242,
+        "before": "Ue(L",
+        "after": "Ue(L,deleteOwner"
+      },
+      {
+        "offset": 338018,
+        "before": "",
+        "after": "  TzSuspendDelete();\n"
+      },
+      {
+        "offset": 340867,
+        "before": "",
+        "after": "    TzSuspendDelete();\n"
+      },
+      {
+        "offset": 341045,
+        "before": "",
+        "after": "  TzOfferDeleteReview();\n"
+      },
+      {
+        "offset": 361645,
+        "before": "var Ed=\"vilda-tz-pending-del-v1\",Ev=\"vilda-tz-tab-v1\";function Ew(){try{if(!w.sessionStorage)return null;var t=w.sessionStorage.getItem(Ev);return t||(t=String(Date.now())+\"-\"+Math.random().toString(36).slice(2,10),w.sessionStorage.setItem(Ev,t)),t}catch{return null}}function Ef(t){try{if(!t||typeof t.id!=\"string\"||!t.id||!w.localStorage)return;var e=tt(),a=e&&typeof e.getCurrentUser==\"function\"?e.getCurrentUser():null;w.localStorage.setItem(Ed,JSON.stringify({id:t.id,u:a&&a.userId||null,s:Ew(),ts:Date.now()}))}catch{}}function Eg(t){try{if(!w.localStorage)return;var e=w.localStorage.getItem(Ed);if(!e)return;var a=JSON.parse(e);(!t||a&&a.id===t)&&w.localStorage.removeItem(Ed)}catch{}}function Eh(t){var e=t&&t.id;return Promise.resolve(Ue(t)).then(function(){Eg(e)},function(){Eg(e)})}function Eq(){try{if(!Nt()||!w.localStorage)return;var t=w.localStorage.getItem(Ed);if(!t)return;var e=null;try{e=JSON.parse(t)}catch{}if(!e||typeof e.id!=\"string\"||!e.id){w.localStorage.removeItem(Ed);return}var a=tt(),i=a&&typeof a.getCurrentUser==\"function\"?a.getCurrentUser():null,r=i&&i.userId||null;if(e.u&&r&&e.u!==r)return;var n=typeof e.ts==\"number\"&&isFinite(e.ts)?Date.now()-e.ts:-1;if(n<0||n>6e5){w.localStorage.removeItem(Ed);return}if(Rt&&Rt.note&&Rt.note.id===e.id)return;var Ex=Ew();if(e.s&&Ex&&e.s!==Ex&&n<1e4)return;w.localStorage.removeItem(Ed);a&&typeof a.removePatientNote==\"function\"&&Promise.resolve(a.removePatientNote(e.id)).then(function(){G()}).catch(function(){})}catch{}}var Rt=null;function $o(){if(Rt){var t=Rt;Rt=null;try{clearTimeout(t.timer)}catch{}t.toastEl&&t.toastEl.parentNode&&t.toastEl.remove(),Eh(t.note)}}function Jr(t,e){if($o(),e){try{e.style.maxHeight=e.offsetHeight+\"px\",e.offsetHeight}catch{}e.classList.add(\"is-removing\")}var a=g.createElement(\"div\");a.className=\"tz-undo-toast\",a.innerHTML='<span>Usuni\\u0119to wpis</span",
+        "after": "\nvar TzReviewKey = 'vilda-tz-delete-review-v2';\nvar TzSwipe = null, TzReview = null;\nvar TzRowOwners = new WeakMap();\n\n// Only a live gesture holds an owner and a specific displayed revision. The\n// persisted hint can open a row for review. It cannot reach the delete API.\nfunction TzDeleteTarget(note, owner) {\n  if (!owner || !owner.userId || !owner.session || typeof owner.vault.assertSyncOperationSession !== 'function' ||\n      !TzOwnerCurrent(owner) || !note || !note.id || !note.patientId ||\n      !Number.isSafeInteger(note.rev) || note.rev < 0 || !owner.vault.removeExistingPatientNote) return null;\n  return { owner: owner, request: { id: note.id, patientId: note.patientId, baseRev: note.rev, baseUpdatedAtISO: note.updatedAtISO } };\n}\nasync function TzDeleteConfirmed(target) {\n  if (!target || !TzOwnerCurrent(target.owner)) return false;\n  var applied = false;\n  var current = function () { return TzOwnerCurrent(target.owner); };\n  try {\n    var result = await target.owner.vault.removeExistingPatientNote(target.request, { isCurrent: current });\n    applied = result?.removed === true || ['deleted', 'missing'].includes(result?.reason);\n    if (current() && !applied) {\n      w.alert('Wpis zmienił się. Sprawdź jego aktualną treść w Terminarzu.');\n    }\n  } catch (_) {\n    if (current()) w.alert('Nie udało się usunąć wpisu. Sprawdź go w Terminarzu.');\n  }\n  if (current()) G();\n  return applied;\n}\nfunction TzClearReviewHint(raw) {\n  try { if (raw && w.sessionStorage.getItem(TzReviewKey) === raw) w.sessionStorage.removeItem(TzReviewKey); } catch (_) {}\n}\nfunction TzDismissReview() {\n  if (TzReview) { TzReview.element.remove(); TzReview = null; }\n}\nfunction TzStopSwipe() {\n  var swipe = TzSwipe;\n  if (swipe) { TzSwipe = null; clearTimeout(swipe.timer); swipe.element.remove(); }\n  return swipe;\n}\nfunction TzSuspendDelete() {\n  TzStopSwipe();\n  TzDismissReview();\n}\nfunction TzFinishSwipe(swipe) {\n  if (!swipe || TzSwipe !== swipe) return;\n  TzStopSwipe();\n  var age = Date.now() - swipe.started;\n  if (!TzFrameVisible() || !TzOwnerCurrent(swipe.target.owner) || age < 0 || age > 10000) {\n    if (TzFrameVisible()) { TzOfferDeleteReview(); G(); }\n    return;\n  }\n  TzDeleteConfirmed(swipe.target).then(function (applied) {\n    if (applied) {\n      TzClearReviewHint(swipe.raw);\n      if (TzReview && TzReview.raw === swipe.raw) TzDismissReview();\n    }\n  });\n}\nfunction TzOfferDeleteReview() {\n  // Older versions persisted an unfinished write in a shared store. Retire\n  // that obsolete marker; another tab/account cannot inherit a deletion.\n  try { w.localStorage.removeItem('vilda-tz-pending-del-v1'); } catch (_) {}\n  var raw, hint;\n  try { raw = w.sessionStorage.getItem(TzReviewKey); if (raw) hint = JSON.parse(raw); }\n  catch (_) { TzClearReviewHint(raw); return; }\n  if (!raw || TzSwipe || !TzFrameVisible()) return;\n  if (!hint || typeof hint.id !== 'string' || !hint.id || typeof hint.patientId !== 'string' || !hint.patientId ||\n      typeof hint.userId !== 'string' || !hint.userId || !Number.isFinite(hint.at) ||\n      Date.now() < hint.at || Date.now() - hint.at > 600000) { TzClearReviewHint(raw); TzDismissReview(); return; }\n  var owner = TzOwner();\n  if (!owner || owner.userId !== hint.userId) { TzDismissReview(); return; }\n  if (TzReview && TzReview.raw === raw && TzOwnerCurrent(TzReview.owner)) return;\n  TzDismissReview();\n  var bar = g.createElement('div');\n  bar.className = 'tz-undo-toast tz-delete-review'; bar.setAttribute('role', 'group');\n  bar.setAttribute('aria-label', 'Przerwane usuwanie wpisu');\n  bar.innerHTML = '<span>Usuwanie przerwane.</span><button type=\"button\" data-review-open>Pokaż wpis</button><button type=\"button\" data-review-close>Zamknij</button>';\n  TzReview = { element: bar, raw: raw, owner: owner };\n  bar.querySelector('[data-review-open]').addEventListener('click', function () {\n    if (!TzReview || TzReview.element !== bar || !TzOwnerCurrent(owner)) return;\n    TzClearReviewHint(raw); TzDismissReview();\n    TzOpenEvent({ noteId: hint.id, expectedPatientId: hint.patientId, isCurrent: function () { return TzOwnerCurrent(owner); } });\n  });\n  bar.querySelector('[data-review-close]').addEventListener('click', function () { TzClearReviewHint(raw); TzDismissReview(); });\n  g.body.appendChild(bar);\n}\nfunction Jr(note, row) {\n  var target = TzDeleteTarget(note, TzRowOwners.get(note));\n  if (!target || !TzFrameVisible()) { G(); return; }\n  if (TzSwipe) TzFinishSwipe(TzSwipe);\n  TzDismissReview();\n  if (row) {\n    try { row.style.maxHeight = row.offsetHeight + 'px'; void row.offsetHeight; } catch (_) {}\n    row.classList.add('is-removing');\n  }\n  var bar = g.createElement('div');\n  bar.className = 'tz-undo-toast'; bar.setAttribute('role', 'status');\n  bar.innerHTML = '<span>Usuwanie wpisu…</span"
+      },
+      {
+        "offset": 363555,
+        "before": "button>',g.body.appendChild(a);var i=setTimeout(function(){if(Rt){var r=Rt;Rt=null,r.toastEl&&r.toastEl.parentNode&&r.toastEl.remove(),Eh(r.note)}},4e3);Rt={note:t,timer:i,toastEl:a},Ef(t),a.querySelector(\"#tzUndoBtn\").addEventListener(\"click\",function(){if(Rt){try{clearTimeout(Rt.timer)}catch{}Rt=null,Eg(t&&t.id),a.remove(),xt()}})}",
+        "after": "button>';\n  g.body.appendChild(bar);\n  var started = Date.now();\n  var raw = JSON.stringify({ userId: target.owner.userId, id: note.id, patientId: note.patientId, at: started });\n  try { w.sessionStorage.setItem(TzReviewKey, raw); } catch (_) {}\n  var swipe = { target: target, element: bar, raw: raw, started: started };\n  TzSwipe = swipe;\n  swipe.timer = setTimeout(function () { TzFinishSwipe(swipe); }, 4000);\n  bar.querySelector('#tzUndoBtn').addEventListener('click', function () {\n    if (TzSwipe !== swipe) return;\n    TzStopSwipe(); TzClearReviewHint(raw); xt();\n  });\n}\n"
+      },
+      {
+        "offset": 367618,
+        "before": "Eq",
+        "after": "TzOfferDeleteReview"
+      },
+      {
+        "offset": 369077,
+        "before": "",
+        "after": "    TzOfferDeleteReview();\n"
+      },
+      {
+        "offset": 369288,
+        "before": "{ TzVisibilityChanged(); $o(); }",
+        "after": "TzVisibilityChanged();"
+      },
+      {
+        "offset": 369486,
+        "before": "$o",
+        "after": "TzSuspendDelete"
+      }
+    ]
+  },
+  "vilda_data_import_export.js": {
+    "baseSHA256": "1013bb9a995eccd145d95c9442fa47749b9ae3a47b3bd758382fc22987394d24",
+    "integratedSHA256": "78f9ce6fdd70f2631cb35313f51f0e3e29f64b691a90552f1cfba5c5b1e68ebc",
+    "changes": [
+      {
+        "offset": 34817,
+        "before": "",
+        "after": "}\nfunction restoreCatalogueFoodRows(foods, catalogue, resolveKey, addRow) {\n  const list=f(\"foodList\");\n  if(!list||!foods)return false;\n  const create=r.VildaMacroPractice?.createFoodRow;\n  const target=typeof create===\"function\"&&list.ownerDocument?.createDocumentFragment?list.ownerDocument.createDocumentFragment():list;\n  let changed=false;\n  for(const items of [foods.snacks, foods.meals]){\n    if(!Array.isArray(items))continue;\n    for(const item of items){\n      if(!item||typeof item!==\"object\")continue;\n      const key=resolveKey(item.key), selected=catalogue[key]?key:\"snickers\";\n      let row;\n      if(typeof create===\"function\"){\n        row=create(selected);\n        if(row)target.appendChild(row);\n      }else if(typeof addRow===\"function\"){\n        const previous=list.lastElementChild;\n        row=addRow(key);\n        if(typeof row?.querySelector!==\"function\")row=list.lastElementChild!==previous?list.lastElementChild:null;\n      }\n      if(!row)continue;\n      const select=row.querySelector(\"select\"), quantity=row.querySelector('input[type=\"number\"]');\n      if(select)select.value=selected;\n      if(quantity)quantity.value=item.qty;\n      changed=true;\n    }\n  }\n  if(changed&&target!==list)list.appendChild(target);\n  return changed;\n"
+      },
+      {
+        "offset": 132367,
+        "before": "10*",
+        "after": "r.VildaCrypto?.patientImportLimits?.formBytes||"
+      },
+      {
+        "offset": 132957,
+        "before": "Number(e.size||0);return ",
+        "after": "e.size;return "
+      },
+      {
+        "offset": 133598,
+        "before": "{},n=(typeof e==\"string\"?e:String(e??\"\"))",
+        "after": "{},raw=typeof e==\"string\"?e:String(e??\"\");r.VildaCrypto.checkPatientFormJson(raw);const n=raw"
+      },
+      {
+        "offset": 133831,
+        "before": "r.VildaCrypto?.checkImportJson?.(n,max);i=JSON",
+        "after": "i=JSON"
+      },
+      {
+        "offset": 133878,
+        "before": "parse(n",
+        "after": "parse(n);r.VildaCrypto.checkPatientFormData(i"
+      },
+      {
+        "offset": 140273,
+        "before": "",
+        "after": "S.code===\"IMPORT_LIMIT\"?S.message:"
+      },
+      {
+        "offset": 301737,
+        "before": "const v=Oe()",
+        "after": "foodRowsChanged=restoreCatalogueFoodRows(e.foods,Oe()"
+      },
+      {
+        "offset": 301757,
+        "before": "{},w=function(z){!z||!z.length||!d||z.forEach(function(X){if(!X||typeof X!=\"object\")return;const ne=s(X.key);x(\"add-food-row\",d,[ne]);const se=o?o.querySelectorAll(\".food-row\"):[],it=se&&se.length?se[se.length-1]:null;if(!it)return;const jt=it.querySelector(\"select\"),Gt=it.querySelector('input[type=\"number\"]');jt&&(jt.value=v[ne]?ne:\"snickers\"),Gt&&(Gt.value=X.qty)})};e.foods&&(Array.isArray(e.foods.snacks)&&w(e.foods.snacks),Array.isArray(e.foods.meals)&&w(e.foods.meals))",
+        "after": "{},s,d)||foodRowsChanged"
+      },
+      {
+        "offset": 327494,
+        "before": "if(b.dataset?.foodKind===\"custom\")customFoodChanged=true",
+        "after": "customFoodChanged=true"
+      },
+      {
+        "offset": 327719,
+        "before": ")try{Array.isArray(u.foods.snacks)&&u.foods.snacks.forEach(b=>{const U=p(b.key);h(U);const c=o.querySelectorAll(\".food-row\"),v=c[c.length-1];if(!v)return;const w=v.querySelector(\"select\"),T=v.querySelector('input[type=\"number\"]');w&&(w.value=i[U]?U:\"snickers\"),T&&(T.value=b.qty)}),Array.isArray(u.foods.meals)&&u.foods.meals.forEach(b=>{const U=p(b.key);h(U);const c=o.querySelectorAll(\".food-row\"),v=c[c.length-1];if(!v)return;const w=v.querySelector(\"select\"),T=v.querySelector('input[type=\"number\"]');w&&(w.value=i[U]?U:\"snickers\"),T&&(T.value=b.qty)})",
+        "after": ")try{customFoodChanged=restoreCatalogueFoodRows(u.foods,i,p,h)||customFoodChanged"
+      }
+    ]
+  },
+  "vilda_growth_prediction_validation.js": {
+    "baseSHA256": "028cd6330fb9ae2e5f00533add8b32cb85e1b282debfd7a7c49d8e9ace23a49d",
+    "integratedSHA256": "b44663fae94b47d9e9d519d2428eddf0756bcfa1f92b83637e1c69ee5f2b7f8e",
+    "changes": [
+      {
+        "offset": 29594,
+        "before": "function O(t){return(t||[]).map(function(e){return e.map(function(n){if(n==null)return\"\";if(typeof n==\"number\")return String(n).replace(\".\",\",\");var a=String(n);return/[\";\\n]",
+        "after": "// Keep the spreadsheet boundary separate from the original chart and numeric cells.\nfunction csvCell(value) {\n  if (value == null) return \"\";\n  if (typeof value === \"number\") return String(value).replace(\".\", \",\");\n  let text = String(value);\n  // CSV has no cell types. Protect formula prefixes and numeric-looking labels, including after invisible leading whitespace.\n  if (/^[\\s\\p{Cc}\\p{Cf}]*(?:[=+@\\-＝＋＠－0-9]|[.,]\\d|(?:true|false|prawda|fałsz)\\s*$)/iu.test(text)) text = \"'\" + text;\n  return /[\";\\r\\n]"
+      },
+      {
+        "offset": 29769,
+        "before": ".test(a)&&(a='\"'+a.replace(",
+        "after": ".test(text) ? '\"' + text.replace("
+      },
+      {
+        "offset": 29798,
+        "before": "/g,'\"\"')+'\"'),a}).join",
+        "after": "/g, '\"\"') + '\"' : text;\n}\nfunction O(rows) {\n  return (rows || []).map(row => row.map(csvCell).join"
+      },
+      {
+        "offset": 29822,
+        "before": ";\")}).join(`\\r\n`)}function T",
+        "after": ";\")).join(\"\\r\\n\");\n}\nfunction growthWorksheet(xlsx, rows) {\n  return xlsx.utils.aoa_to_sheet(rows.map(row => row.map(value =>\n    value == null || typeof value === \"number\" ? value : {t:\"s\",v:String(value)})));\n}\nfunction T"
+      },
+      {
+        "offset": 30014,
+        "before": "(s,i.utils.aoa_to_sheet(n),",
+        "after": "(s,growthWorksheet(i,n),"
+      },
+      {
+        "offset": 33914,
+        "before": "(s,i.utils.aoa_to_sheet(",
+        "after": "(s,growthWorksheet(i,"
+      }
+    ]
+  },
+  "vilda_crypto.js": {
+    "baseSHA256": "f39302d8ba79c122bb8f1660d7d803b525973f60c2bf5a864800595a858ae134",
+    "integratedSHA256": "f00569b3b90bb3a62cd31eccb851d5a2d6a43421867439dbe0029927e61ee9ee",
+    "changes": [
+      {
+        "offset": 5540,
+        "before": "",
+        "after": ", maxDepth=96, maxTokens=1500000"
+      },
+      {
+        "offset": 6183,
+        "before": "96",
+        "after": "maxDepth"
+      },
+      {
+        "offset": 6330,
+        "before": "1500000",
+        "after": "maxTokens"
+      },
+      {
+        "offset": 6377,
+        "before": "",
+        "after": "const patientImportLimits = Object.freeze({\n  cardBytes:8*1024*1024, envelopeBytes:12*1024*1024, formBytes:1024*1024,\n  visits:256, notes:512, foodRows:128, measurements:256\n});\nfunction patientImportLimit(label) {\n  const err=new Error('Import przekracza limit '+label+'. Kartoteka nie została zmieniona.');\n  err.code='IMPORT_LIMIT'; return err;\n}\nfunction patientJsonText(text, maxBytes) {\n  // Cheap bounds first. A non-ASCII string fitting the UTF-16 bound can still exceed the byte budget.\n  if(text.length>maxBytes || /[\\u0080-\\uFFFF]/.test(text) && new TextEncoder().encode(text).length>maxBytes)\n    throw patientImportLimit('rozmiaru JSON');\n  checkImportJson(text,maxBytes,32,maxBytes===patientImportLimits.formBytes?64000:480000);\n}\nfunction checkPatientCardJson(text) {patientJsonText(text,patientImportLimits.cardBytes);}\nfunction checkPatientFormJson(text) {patientJsonText(text,patientImportLimits.formBytes);}\n// Count the compact JSON representation without stringifying or copying the input tree.\n// Both representations also share bounds on total work, field width and rendering collections.\nfunction checkPatientTree(value,maxBytes,maxNodes,cipherParts) {\n  let bytes=0,nodes=0;\n  function stringBytes(value,ciphertext) {\n    if(ciphertext){\n      if(value.length>maxBytes||/[^A-Za-z0-9+/=]/.test(value))throw patientImportLimit('rozmiaru lub kodowania koperty');\n      return value.length+2; // The base64 alphabet has no JSON escapes or multibyte characters.\n    }\n    if(value.length>128*1024 || bytes+value.length>maxBytes)throw patientImportLimit('długości pola');\n    const quoted=JSON.stringify(value);\n    return /[^\\x20-\\x7e]/.test(quoted)?new TextEncoder().encode(quoted).length:quoted.length;\n  }\n  function visit(item,depth,ciphertext) {\n    if(depth>32 || ++nodes>maxNodes)throw patientImportLimit('złożoności danych');\n    if(item===null)bytes+=4;\n    else if(typeof item==='string')bytes+=stringBytes(item,ciphertext);\n    else if(typeof item==='boolean'||typeof item==='number')bytes+=JSON.stringify(item).length;\n    else if(item && typeof item==='object'){\n      const array=Array.isArray(item);\n      const proto=Object.getPrototypeOf(item);\n      if(!array && proto && Object.getPrototypeOf(proto)!==null)throw patientImportLimit('formatu danych JSON');\n      if(array && item.length>4096)throw patientImportLimit('długości listy');\n      bytes+=2;\n      if(array){\n        for(let i=0;i<item.length;i++){if(i)bytes++; visit(item[i],depth+1);}\n      }else{\n        let keys=0;\n        for(const key in item){\n          if(!Object.prototype.hasOwnProperty.call(item,key))continue;\n          if(++keys>2048 || key.length>512)throw patientImportLimit('liczby lub długości pól');\n          bytes+=stringBytes(key)+(keys===1?1:2);\n          const field=Object.getOwnPropertyDescriptor(item,key);\n          if(!Object.hasOwn(field,'value'))throw patientImportLimit('formatu danych JSON');\n          visit(field.value,depth+1,key==='data'&&cipherParts?.has(item));\n        }\n      }\n    }else throw patientImportLimit('formatu danych JSON');\n    if(bytes>maxBytes)throw patientImportLimit('rozmiaru danych');\n  }\n  visit(value,0);\n}\nfunction checkPatientFormData(form) {\n  const limits=patientImportLimits;\n  checkPatientTree(form,limits.formBytes,32000);\n  const foods=form?.foods;\n  const groups=[foods?.snacks,foods?.meals,foods?.custom];\n  if(groups.reduce((sum,rows)=>sum+(Array.isArray(rows)?rows.length:0),0)>limits.foodRows)\n    throw patientImportLimit('128 wierszy żywieniowych na formularz');\n  for(const rows of [...groups,form?._vildaPersist?.globals?.foodRows]){\n    if(!Array.isArray(rows))continue;\n    if(rows.length>limits.foodRows)throw patientImportLimit('128 wierszy żywieniowych na formularz');\n    for(const row of rows){\n      for(const field of ['key','name','id','qty','grams','kcalPer100g'])\n        if(typeof row?.[field]==='string' && row[field].length>512)throw patientImportLimit('długości pola żywieniowego');\n    }\n  }\n  const persisted=form?._vildaPersist?.globals;\n  for(const rows of [form?.advanced?.measurements,form?.growthBasic?.data?.measurements,form?.ghTherapyPoints,\n    form?.obesityTherapyPoints,form?.bisphosTherapyPoints,form?.intake?.history,persisted?.advancedGrowthData?.measurements,\n    persisted?.advancedGrowthRowsUI,persisted?.basicGrowthData?.measurements,persisted?.ghTherapyPoints,\n    persisted?.intakeRowsUI,persisted?.intakeHistory])\n    if(Array.isArray(rows)&&rows.length>limits.measurements)throw patientImportLimit('256 punktów historii na formularz');\n}\nfunction checkPatientCardData(payload) {\n  const limits=patientImportLimits;\n  if((payload?.snapshots?.length||0)>limits.visits)throw patientImportLimit('256 zapisów na kartę');\n  if((payload?.patientNotes?.length||0)>limits.notes)throw patientImportLimit('512 notatek na kartę');\n  checkPatientTree(payload,limits.cardBytes,240000);\n  for(const row of payload?.snapshots||[])if(row?.payload)checkPatientFormData(row.payload);\n}\n// Read only complete tokens in the prefix, so a nested header or a quoted value cannot\n// select the full-account budget. Allow reordered headers from older JSON writers.\nfunction patientFileKind(head) {\n  const tokens=/\\s*(?:\"((?:[^\"\\\\]|\\\\.)*)\"|([{}[\\],:])|([^\"{}[\\],:\\s]+))/gy;\n  let depth=0, key=null, field=true, format, kind, token;\n  while((token=tokens.exec(head))){\n    const value=token[1], mark=token[2];\n    if(depth===1 && field && value!==undefined){key=value;field=false;continue;}\n    if(depth===1 && mark===','){field=true;key=null;continue;}\n    if(depth===1 && key!==null && mark!==':'){\n      if(key==='format')format=value;\n      if(key==='kind')kind=value;\n      key=null;\n      if(format==='vilda-vault/v1' && (kind==='patient'||kind==='vault-backup'))return kind;\n    }\n    if(mark==='{'||mark==='[')depth++;\n    if(mark==='}'||mark===']')depth--;\n    if(depth===0)break;\n  }\n  return null;\n}\nasync function checkPatientImportFiles(files) {\n  checkBackupFiles(files);\n  for(const file of files){\n    if(file.size<=patientImportLimits.formBytes)continue;\n    // The exported envelope starts with format and kind. Inspect just its small prefix before reading\n    // any full file in the selection. Full-account disaster recovery has its own file picker and budget.\n    const head=await file.slice(0,4096).text();\n    const kind=patientFileKind(head);\n    if(!kind)throw patientImportLimit('1 MiB na plik formularza');\n    if(kind==='patient' && file.size>patientImportLimits.envelopeBytes)throw patientImportLimit('12 MiB na plik karty');\n  }\n}\n"
+      },
+      {
+        "offset": 7910,
+        "before": "backupFileBytes",
+        "after": "(e.kind===\"patient\"?4*Math.ceil((patientImportLimits.cardBytes+16)/3):backupFileBytes)"
+      },
+      {
+        "offset": 8013,
+        "before": "",
+        "after": "if(e.kind===\"patient\")checkPatientTree(e,patientImportLimits.envelopeBytes,8000,new Set([e.header,e.payload,e.wrappedMasterKey,e.wrappedMasterByRecovery]));\n"
+      },
+      {
+        "offset": 26620,
+        "before": "",
+        "after": "checkPatientImportFiles,checkPatientFormJson,checkPatientCardJson,checkPatientFormData,checkPatientCardData,patientImportLimits,"
+      }
+    ]
+  },
+  "vilda_persist_runtime.js": {
+    "baseSHA256": "3c39bdd9006f1ea9f9e70e8cfb57f113a36a855ce476a55db259a3004895bc0d",
+    "integratedSHA256": "fbe2ffbd1496bdb6c58a46846c94383e9111d79e048b432a8078fba40741414b",
+    "changes": [
+      {
+        "offset": 52825,
+        "before": "if(s.dataset?.foodKind===\"custom\")customFoodChanged=true",
+        "after": "customFoodChanged=true"
+      },
+      {
+        "offset": 53064,
+        "before": "Set();",
+        "after": "Set(),list=document.getElementById(\"foodList\");\nconst create=window.VildaMacroPractice?.createFoodRow;\nconst target=list&&typeof create===\"function\"&&list.ownerDocument?.createDocumentFragment?list.ownerDocument.createDocumentFragment():list;\n"
+      },
+      {
+        "offset": 53165,
+        "before": "list=document.getElementById(\"foodList\"),",
+        "after": ""
+      },
+      {
+        "offset": 53396,
+        "before": "list",
+        "after": "target"
+      },
+      {
+        "offset": 53486,
+        "before": "typeof window.addFoodRow!==\"function\")return;",
+        "after": "!list)return;"
+      },
+      {
+        "offset": 53552,
+        "before": "\"\");window.addFoodRow(c);const u=document.querySelectorAll(\".food-row\"),g=u[u.length-1];if(!g)return;const ",
+        "after": "\"\"),selected=et[c]?c:\"snickers\";\n  let g;\n  if(typeof create===\"function\"){\n    g=create(selected);\n    if(g)target.appendChild(g);\n  }else if(typeof window.addFoodRow===\"function\"){\n    const previous=list.lastElementChild;\n    g=window.addFoodRow(c);\n    if(typeof g?.querySelector!==\"function\")g=list.lastElementChild!==previous?list.lastElementChild:null;\n  }\n  if(!g)return;customFoodChanged=true;const "
+      },
+      {
+        "offset": 53734,
+        "before": ".value=et[c]?c:\"snickers\"),I",
+        "after": ".value=selected),I"
+      },
+      {
+        "offset": 53824,
+        "before": "I)}",
+        "after": "I)});if(target!==list&&target.childNodes.length)list.appendChild(target"
+      }
+    ]
+  }
+}

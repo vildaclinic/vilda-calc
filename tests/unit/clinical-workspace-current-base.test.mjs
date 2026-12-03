@@ -38,6 +38,8 @@ describe('current public Vault base for the next private workspace build', () =>
     expect(digest(result.baseSource)).toBe(manifest.baseVaultSHA256);
     expect(result.publicVaultSHA256).toBe(digest(source));
     expect(result.nativeIntegrationBaseVaultSHA256).toBe('732b860ff28846d8237a28a6f8d628c0224c4a7cacea8f3708c095d169b1aa07');
+    expect(result.baseSource).toContain('return PatientCheckpointRemoveUser(uid, AccountRemovalResume);');
+    expect(source).toContain('return $s.removeUser(uid, AccountRemovalResume);');
     expect(result.baseSource).toContain('/* BEGIN VILDA PATIENT TREATMENT V1 */');
     expect(result.baseSource).toContain('/* BEGIN VILDA DURABLE VISITS V1 */');
     expect(result.baseSource).toContain('/* BEGIN VILDA WHOLE VISIT TRASH V1 */');
@@ -55,6 +57,14 @@ describe('current public Vault base for the next private workspace build', () =>
   });
   it('rejects a stale current base even when the historical native proof still matches', () => {
     expect(() => verifyClinicalWorkspaceCurrentBase(source, withManifest({ baseVaultSHA256: manifest.nativeIntegrationBaseVaultSHA256 }))).toThrow(/current public base metadata/);
+  });
+  it('requires the current removal hook even with an authentic historical hook', () => {
+    expect(() => deriveClinicalWorkspacePublicBase(source, withManifest({ currentRemovalHook: manifest.nativeHooks[0] })))
+      .toThrow(/current account removal hook differs/);
+  });
+  it('rejects an obsolete position when reconstructing the deployed native fragment', () => {
+    expect(() => deriveClinicalWorkspacePublicBase(source, withManifest({ currentNativeFragmentBefore: 'const $s={__vildaVault:' })))
+      .toThrow(/current fragment anchor differs/);
   });
   it('rejects a stale public artifact hash', () => {
     expect(() => verifyClinicalWorkspaceCurrentBase(source, withManifest({ publicVaultSHA256: '0'.repeat(64) }))).toThrow(/current public base metadata/);

@@ -1359,7 +1359,7 @@ describe('busy, apply-error, zmiana sesji i błąd odczytu', () => {
     const h = wstrzymaj(o, { przy: 'success', baza: bazaSejfu(o), sklep: 'snapshots', metoda: 'get' });
     const p = o.ev.applyEncryptedEvent(s.kB.env, rowIdentities.get(s.kB.env));
     expect(await Promise.race([h.czeka.then(() => 'wstrzymane'), p.then(() => 'koniec')]), 'kontrola: odczyt stanu „przed” wstrzymany').toBe('wstrzymane');
-    // removeUser oznacza konto przed pierwszym oczekiwaniem; wstrzymane na wyprowadzeniu powiązania lokalnego (przed blokadą sejfu).
+    // Po potwierdzeniu hasła removeUser oznacza konto; wyprowadzenie powiązania lokalnego zatrzymuje usunięcie przed blokadą sejfu.
     const k = o.krypto.wstrzymaj((_metoda, _argumenty, stos) => String(stos).includes('deriveLocalBinding'));
     const z = o.znacznik();
     const usuwanie = o.v.removeUser(o.A.userId, o.A.haslo).then(() => 'usunięte', (x) => `błąd ${x && x.code}`);
@@ -2090,7 +2090,7 @@ describe('odsyłanie wpisów Kosza: zmiana sesji, usuwanie konta, strażnik toż
     const h = wstrzymaj(o, { przy: 'success', baza: bazaSejfu(o), sklep: 'meta', metoda: 'get' });
     hw.zwolnij();
     expect(await Promise.race([h.czeka.then(() => 'wstrzymane'), p.then(() => 'koniec')]), 'kontrola: odczyt wpisów Kosza „przed” wstrzymany').toBe('wstrzymane');
-    // removeUser oznacza konto przed pierwszym oczekiwaniem; wstrzymane na wyprowadzeniu powiązania lokalnego (przed blokadą sejfu).
+    // Po potwierdzeniu hasła removeUser oznacza konto; wyprowadzenie powiązania lokalnego zatrzymuje usunięcie przed blokadą sejfu.
     const k = o.krypto.wstrzymaj((_metoda, _argumenty, stos) => String(stos).includes('deriveLocalBinding'));
     const usuwanie = o.v.removeUser(o.A.userId, o.A.haslo).then(() => 'usunięte', (x) => `błąd ${x && x.code}`);
     await k.osiagnieta;

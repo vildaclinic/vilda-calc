@@ -40,7 +40,7 @@ import { sealTestEvent } from '../support/bound-legacy-event.mjs';
 //   K1, K1b  usunięcie bieżącego konta z bazą kolejki (wiersz kolejki; wiersz kwarantanny) — kolejność, brak bazy, klucza
 //            i znacznika zaraz po removeUser.
 //   K1c      tryb „Komputer w pracy”: z bazą kolejki z czasu trybu prywatnego; bez bazy (jedna blokada wyłączna).
-//   K2       gałąź bez metadanych konta: kasowanie bazy kolejki, bez blokady sejfu.
+//   K2       wpis rejestru bez metadanych: odmowa przed kasowaniem, bez blokady bieżącego sejfu.
 //   K3, K3e  druga karta dopisuje w trakcie removeUser (kasujący czeka na blokadę; karta B po kasowaniu bazy sejfu jest
 //            zablokowana — dopisanie kończy się odmową zablokowany, P-USUN-KONTO-KARTY); dopisanie drugiej karty po
 //            kasowaniu bazy sejfu → zablokowany bez czekania na blokadę.
@@ -243,21 +243,22 @@ describe('kasowanie kolejki przy usunięciu konta (to samo okno)', () => {
     expect(bazyKolejki(o)).toEqual([]);
   }, 30_000);
 
-  it('K2: gałąź bez metadanych konta (wpis rejestru bez bazy sejfu) — baza kolejki tego konta skasowana; sejf bieżącego konta nie jest blokowany', async () => {
+  it('K2: gałąź bez metadanych konta (wpis rejestru bez bazy sejfu) — odmowa chroni bazę kolejki i wpis rejestru; sejf bieżącego konta nie jest blokowany', async () => {
     const o = await nowe();
     const X = 'fedcba98765432100123456789abcdef';
     const wpis = await czytajRekord(o.idb, 'vilda_registry', 'users', o.A.userId);
     expect(wpis, 'wpis rejestru konta A').toBeTruthy();
     await wpisRejestru(o, X, { ...wpis, label: 'Fikcyjne konto bez sejfu' });
     bazaKolejki(o.idb, X, { wiersze: [wierszKolejki(1)] });
+    const zapis = o.idb.__atrapa.bazy()[nazwaBazy(X)], rejestr = await czytajRekord(o.idb, 'vilda_registry', 'users', X);
     const blokady = [];
     o.v.onLock((p) => { blokady.push(p); });
     const w = await wynik(o.v.removeUser(X, 'Fikcyjne#DowolneHaslo!2026kk'));
-    expect(w).toEqual({ ok: true, w: true });
-    expect(stanKonta(o, X)).toEqual(CZYSTO);
+    expect(w).toMatchObject({ ok: false, kod: 'ACCOUNT_REMOVAL_UNVERIFIED' });
+    expect(stanKonta(o, X)).toEqual({ bazaKolejki: true, kluczUrzadzenia: null, znacznik: null });
     await o.cisza();
-    expect(bazyKolejki(o)).toEqual([]);
-    expect(await czytajRekord(o.idb, 'vilda_registry', 'users', X), 'wpis rejestru usunięty').toBeUndefined();
+    expect(o.idb.__atrapa.bazy()[nazwaBazy(X)]).toEqual(zapis);
+    expect(await czytajRekord(o.idb, 'vilda_registry', 'users', X), 'wpis rejestru zachowany').toEqual(rejestr);
     expect(blokady).toEqual([]);
     expect(o.v.isUnlocked(), 'konto A dalej odblokowane').toBe(true);
   }, 30_000);
@@ -397,8 +398,11 @@ describe('kasowanie kolejki przy usunięciu konta (to samo okno)', () => {
     const h2 = wstrzymaj(o, { przy: 'open', baza: nazwaBazy(uid) });
     h1.zwolnij();
     await doczekaj(h2.czeka, 'otwarcie tworzące bazy kolejki');
+    const kasowanie = wstrzymaj(o, { przy: 'deleteDatabase', baza: BAZA_SEJFU(uid) });
     const pU = usun(o);
+    await doczekaj(kasowanie.czeka, 'potwierdzenie hasła i oznaczenie konta');
     h2.zwolnij();
+    kasowanie.zwolnij();
     expect(await doczekaj(pE, 'wynik enqueue')).toEqual(USUNIETA);
     expect(await doczekaj(pU, 'wynik removeUser')).toEqual({ ok: true, w: true });
     await o.cisza();
@@ -455,9 +459,9 @@ describe('kasowanie kolejki przy usunięciu konta (to samo okno)', () => {
   it('K7b: drugie removeUser tego konta w trakcie pierwszego kończy się błędem — oznaczenie pierwszego zostaje (quarantinePut → SYNC_DB_DELETED)', async () => {
     const o = await nowe();
     const uid = o.A.userId;
-    const h = wstrzymaj(o, { przy: 'deleteDatabase', baza: BAZA_SEJFU(uid) });
+    const h = wstrzymajKrypto(o, 'digest');
     const p1 = usun(o);
-    await doczekaj(h.czeka, 'kasowanie bazy sejfu w pierwszym removeUser');
+    await doczekaj(h.osiagnieta, 'pierwsze potwierdzone usunięcie wyprowadza powiązanie kolejki');
     o.krypto.blad({ metoda: 'digest' });
     const w2 = await doczekaj(usun(o), 'wynik drugiego removeUser');
     expect(w2.ok, 'drugie removeUser z błędem wyprowadzenia powiązania').toBe(false);
@@ -633,7 +637,7 @@ describe('tryb „Zaloguj jednorazowo” (K6j)', () => {
     const z = o.znacznik();
     const zl = o.locks.zadania.length;
     const odczyty = vi.spyOn(o.win.localStorage, 'getItem');
-    expect(await wynik(o.v.removeUser(uidB, o.B.haslo))).toEqual({ ok: true, w: true });
+    await expect(o.v.removeUser(uidB, o.B.haslo)).rejects.toMatchObject({ code: 'ACCOUNT_REMOVAL_UNVERIFIED' });
     await o.cisza();
     const odczytaneSync = odczyty.mock.calls.map(([k]) => String(k)).filter((k) => k.startsWith('vilda-sync-'));
     odczyty.mockRestore();
@@ -641,7 +645,7 @@ describe('tryb „Zaloguj jednorazowo” (K6j)', () => {
     expect(stanKonta(o, uidB), 'konto B po removeUser').toEqual({ bazaKolejki: true, kluczUrzadzenia: kluczB, znacznik: null });
     expect(o.idb.__atrapa.bazy()[nazwaBazy(uidB)], 'baza kolejki B').toEqual(przed);
     expect({ databases: ileWLogu(o, z, ['databases']), open: ileWLogu(o, z, ['open', /^vilda_sync_/]), deleteDatabase: ileWLogu(o, z, ['deleteDatabase', /^vilda_sync_/]) })
-      .toEqual({ databases: 2, open: 0, deleteDatabase: 0 });
+      .toEqual({ databases: 1, open: 0, deleteDatabase: 0 });
     expect(blokadyKonta(o, zl), 'żądania blokady konta').toEqual([]);
     expect(zapisySyncOd(o, z), 'zapisy i usunięcia vilda-sync-* w localStorage').toEqual([]);
     expect(await czytajRekord(o.idb, 'vilda_registry', 'users', uidB), 'wpis rejestru konta B').toBeTruthy();
@@ -652,7 +656,7 @@ describe('tryb „Zaloguj jednorazowo” (K6j)', () => {
     const uidB = o.B.userId;
     o.idb.__atrapa.usterka({ przy: 'deleteDatabase', baza: nazwaBazy(uidB), blad: 'UnknownError' });
     const z = o.znacznik();
-    expect(await wynik(o.v.removeUser(uidB, o.B.haslo))).toEqual({ ok: true, w: true });
+    await expect(o.v.removeUser(uidB, o.B.haslo)).rejects.toMatchObject({ code: 'ACCOUNT_REMOVAL_UNVERIFIED' });
     await o.cisza();
     expect(ileWLogu(o, z, ['deleteDatabase', /^vilda_sync_/]), 'kasowania baz kolejki').toBe(0);
     expect(zapisySyncOd(o, z), 'zapisy i usunięcia vilda-sync-* w localStorage').toEqual([]);
@@ -663,7 +667,7 @@ describe('tryb „Zaloguj jednorazowo” (K6j)', () => {
     const o = await kontoTrwaleIJednorazowe();
     const uidB = o.B.userId;
     const kluczB = klucz(o, 'B');
-    expect(await wynik(o.v.removeUser(uidB, o.B.haslo)), 'removeUser B w trybie jednorazowym').toEqual({ ok: true, w: true });
+    await expect(o.v.removeUser(uidB, o.B.haslo), 'potwierdzenie obcego profilu w trybie jednorazowym').rejects.toMatchObject({ code: 'ACCOUNT_REMOVAL_UNVERIFIED' });
     await o.cisza();
     expect(stanKonta(o, uidB), 'konto B po removeUser w trybie jednorazowym').toEqual({ bazaKolejki: true, kluczUrzadzenia: kluczB, znacznik: null });
     o.zablokuj();
@@ -697,25 +701,25 @@ describe('tryb „Zaloguj jednorazowo” (K6j)', () => {
     const z = o.znacznik();
     const zl = o.locks.zadania.length;
     const odczyty = vi.spyOn(o.win.localStorage, 'getItem');
-    expect(await wynik(o.v.removeUser(uidB, o.B.haslo)), 'removeUser B w trybie jednorazowym').toEqual({ ok: true, w: true });
+    await expect(o.v.removeUser(uidB, o.B.haslo), 'potwierdzenie obcego profilu w trybie jednorazowym').rejects.toMatchObject({ code: 'ACCOUNT_REMOVAL_UNVERIFIED' });
     await o.cisza();
     const odczytaneSync = odczyty.mock.calls.map(([k]) => String(k)).filter((k) => k.startsWith('vilda-sync-'));
     odczyty.mockRestore();
     expect(odczytaneSync, 'odczyty vilda-sync-* w localStorage w removeUser').toEqual([]);
     expect({ databases: ileWLogu(o, z, ['databases']), open: ileWLogu(o, z, ['open', /^vilda_sync_/]), deleteDatabase: ileWLogu(o, z, ['deleteDatabase', /^vilda_sync_/]) })
-      .toEqual({ databases: 2, open: 0, deleteDatabase: 0 });
+      .toEqual({ databases: 1, open: 0, deleteDatabase: 0 });
     expect(blokadyKonta(o, zl), 'żądania blokady konta').toEqual([]);
     expect(zapisySyncOd(o, z), 'zapisy i usunięcia vilda-sync-* w localStorage').toEqual([]);
   }, 30_000);
 
-  it.each([['eph:', 'ab12'.repeat(8)], ['eph-qr:', 'mk3b0fikcja']])('K6j: identyfikator konta trybu jednorazowego (%s) poza tym trybem, bez listy baz, kasowanie kończy się błędem — kasowanie wywołane, bez znacznika', async (przedrostek, reszta) => {
+  it.each([['eph:', 'ab12'.repeat(8)], ['eph-qr:', 'mk3b0fikcja']])('K6j: dawny identyfikator tymczasowy (%s) poza sesją — odmowa bez kasowania bazy kolejki i znacznika', async (przedrostek, reszta) => {
     const o = await nowe({ databases: false, bramka: false });
     const X = przedrostek + reszta;
     o.idb.__atrapa.usterka({ przy: 'deleteDatabase', baza: nazwaBazy(X), blad: 'UnknownError' });
     const z = o.znacznik();
-    expect(await wynik(o.v.removeUser(X, 'Fikcyjne#DowolneHaslo!2026kk'))).toEqual({ ok: true, w: true });
+    await expect(o.v.removeUser(X, 'Fikcyjne#DowolneHaslo!2026kk')).rejects.toMatchObject({ code: 'ACCOUNT_REMOVAL_UNVERIFIED' });
     await o.cisza();
-    expect(ileWLogu(o, z, ['deleteDatabase', nazwaBazy(X)]), 'kasowanie bazy kolejki wywołane i zakończone błędem').toBe(1);
+    expect(ileWLogu(o, z, ['deleteDatabase', nazwaBazy(X)]), 'bez kasowania kolejki przy nieistniejącym profilu').toBe(0);
     expect(zapisySync(o)).toEqual([]);
     expect(znaczniki(o)).toEqual([]);
   }, 30_000);
@@ -906,7 +910,7 @@ describe('znacznik ponowienia i ponowienie przy odblokowaniu', () => {
     await o.tlo();
     bazaKolejki(o.idb, X, { wiersze: [wierszKolejki(1)] });
     o.win.localStorage.setItem(kluczKasowania(X), '1');
-    expect(await wynik(o.v.removeUser(X, 'Fikcyjne#DowolneHaslo!2026kk')), 'removeUser X w trybie jednorazowym').toEqual({ ok: true, w: true });
+    await expect(o.v.removeUser(X, 'Fikcyjne#DowolneHaslo!2026kk'), 'nieznany profil w trybie jednorazowym').rejects.toMatchObject({ code: 'ACCOUNT_REMOVAL_UNVERIFIED' });
     await o.cisza();
     const zX = { bazaKolejki: true, kluczUrzadzenia: null, znacznik: '1' };
     expect(stanKonta(o, X), 'konto X po removeUser w trybie jednorazowym — kasowanie pominięte').toEqual(zX);
@@ -1212,8 +1216,7 @@ describe('samotest uprzęży okna magazynu (drugie okno, Web Locks, localStorage
 //          kolejka konta działa bez przeładowania; KT5b — to samo po kasowaniu w przeglądzie sierot.
 // KT6      removeUser konta trwałego w trybie jednorazowym, potem blokada i logowanie tego konta w tym samym oknie —
 //          kolejka konta działa.
-// KT7      dwa removeUser tego samego konta w toku w różnych trybach logowania — każde kasuje według trybu swojego
-//          wywołania (removeUser poza trybem jednorazowym kasuje kolejkę).
+// KT7      żądanie z kończącej się sesji jednorazowej jest odrzucone; kolejne potwierdzone usunięcie działa w zwykłym trybie.
 // KT8      applyEncryptedEvent w trakcie usuwania bieżącego konta (po odszyfrowaniu; na wejściu, sejf jeszcze
 //          odblokowany) — session-changed, bez zastosowania.
 // KT9      strażnik: kolejność blokad nadawca → baza (sejf nie żąda blokady nadawcy).
@@ -1356,7 +1359,7 @@ describe('zmiana trybu przechowywania i koniec usuwania w oknie (E2-PR4e2)', () 
     o.v.setEphemeralMode(true);
     await o.v.createUser('Fikcyjne#Jednorazowe!2026jj', { label: 'Fikcyjne konto jednorazowe', iterations: 1000 });
     await o.tlo();
-    expect(await wynik(o.v.removeUser(uidB, o.B.haslo)), 'removeUser B w trybie jednorazowym').toEqual({ ok: true, w: true });
+    await expect(o.v.removeUser(uidB, o.B.haslo), 'potwierdzenie obcego profilu w trybie jednorazowym').rejects.toMatchObject({ code: 'ACCOUNT_REMOVAL_UNVERIFIED' });
     await o.cisza();
     o.zablokuj();
     expect(o.v.isEphemeralMode()).toBe(false);
@@ -1368,42 +1371,23 @@ describe('zmiana trybu przechowywania i koniec usuwania w oknie (E2-PR4e2)', () 
     expect(o.jestBaza('B'), 'baza kolejki B').toBe(true);
   }, 30_000);
 
-  it('KT7 [czerwony na bazie]: dwa removeUser konta B w toku — pierwsze w trybie jednorazowym, drugie poza nim — drugie kasuje kolejkę B', async () => {
+  it('KT7: odmowa z trybu jednorazowego nie blokuje równoległego, potwierdzonego usunięcia konta B w zwykłym trybie', async () => {
     const o = await nowe({ konta: 'AB' });
     const uidB = o.B.userId;
     await o.zaloguj('B');
     await dopisz(o, await karta(o, 4));
     expect(o.jestBaza('B')).toBe(true);
     o.zablokuj();
-    // Pierwsze removeUser zatrzymane na blokadzie cyklu życia punktów odzyskiwania — już po oznaczeniu konta (w trybie
-    // jednorazowym); dopiero wtedy zmiana trybu i drugie removeUser.
-    const prawdziwe = o.locks.request.bind(o.locks);
-    let pusc = null;
-    const brama = new Promise((r) => { pusc = r; });
-    let dotarl = null;
-    const przyBlokadzie = new Promise((r) => { dotarl = r; });
-    vi.spyOn(o.locks, 'request').mockImplementation((nazwa, ...a) => {
-      if (dotarl && String(nazwa).startsWith('patient-clinical-checkpoint-lifecycle:')) {
-        const d = dotarl;
-        dotarl = null;
-        d();
-        return brama.then(() => prawdziwe(nazwa, ...a));
-      }
-      return prawdziwe(nazwa, ...a);
-    });
+    const z = o.znacznik();
     o.v.setEphemeralMode(true);
-    const p1 = wynik(o.v.removeUser(uidB, o.B.haslo));
-    await doczekaj(przyBlokadzie, 'pierwsze removeUser oznaczone, przed blokadą cyklu życia');
+    const odmowa = wynik(o.v.removeUser(uidB, o.B.haslo));
     o.v.setEphemeralMode(false);
-    const p2 = wynik(o.v.removeUser(uidB, o.B.haslo));
-    await doczekaj(p2, 'drugie removeUser');
-    pusc();
-    const [w1, w2] = await Promise.all([doczekaj(p1, 'pierwsze removeUser'), doczekaj(p2, 'drugie removeUser')]);
+    const usuniecie = wynik(o.v.removeUser(uidB, o.B.haslo));
+    expect(await odmowa, 'odwołana sesja jednorazowa').toMatchObject({ ok: false, kod: 'SESSION_CHANGED' });
+    expect(await doczekaj(usuniecie, 'usunięcie w zwykłym trybie')).toEqual({ ok: true, w: true });
     await o.cisza();
-    // Pierwsze (oznaczone w trybie jednorazowym) kończy się po zmianie trybu tak albo inaczej; drugie usuwa konto.
-    expect(w1).toBeTruthy();
-    expect(w2).toEqual({ ok: true, w: true });
-    expect(stanKonta(o, uidB).bazaKolejki, 'baza kolejki B po drugim removeUser (poza trybem jednorazowym)').toBe(false);
+    expect(stanKonta(o, uidB)).toEqual(CZYSTO);
+    expect(ileWLogu(o, z, ['deleteDatabase', nazwaBazy(uidB)]), 'jedno zatwierdzone usunięcie kolejki').toBe(1);
   }, 30_000);
 
   it('KT8 [czerwony na bazie]: applyEncryptedEvent w trakcie removeUser bieżącego konta — na wejściu i po odszyfrowaniu session-changed, bez zastosowania', async () => {

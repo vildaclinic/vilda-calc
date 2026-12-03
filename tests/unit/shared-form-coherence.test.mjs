@@ -68,7 +68,7 @@ async function harness({ missingFields = [], omitById = [], foodRows = null } = 
       remove() { foods.splice(foods.indexOf(this), 1); },
     });
     fields.foodRowsSection = {};
-    fields.foodList = { appendChild: row => foods.push(row) };
+    fields.foodList = { get lastElementChild() { return foods.at(-1); }, appendChild: row => foods.push(row) };
     win.VildaFoodData = { foods: { fictional: {} } };
     win.addFoodRow = key => fields.foodList.appendChild(makeRow({
       keyControl: { value: key, dispatchEvent() {}, addEventListener() {} },
@@ -127,6 +127,26 @@ describe('shared form coherence before the persistence debounce', () => {
     expect({ age: h.fields.age.value, ageMonths: h.fields.ageMonths.value }).toEqual({ age, ageMonths });
     expect({ age: shared.age, ageMonths: shared.ageMonths }).toEqual({ age, ageMonths });
     expect({ age: shared._vildaPersist.byId.age, ageMonths: shared._vildaPersist.byId.ageMonths }).toEqual({ age, ageMonths });
+  });
+
+  it('mounts a full shared form in one batch and keeps each product quantity', async () => {
+    const rows = Array.from({ length: 128 }, (_, i) => ({ key: 'fictional', qty: 1 + i % 4 }));
+    const h = await harness({ foodRows: rows });
+    const list = h.fields.foodList, create = vi.fn(key => ({
+      dataset: {}, key: { value: key, dispatchEvent() {} }, qty: { value: '', dispatchEvent() {} },
+      querySelector(selector) { return selector === 'select' ? this.key : this.qty; },
+      remove() { h.foods.splice(h.foods.indexOf(this), 1); }
+    }));
+    h.win.VildaMacroPractice.createFoodRow = create;
+    const mount = vi.fn(fragment => h.foods.push(...fragment.childNodes));
+    list.ownerDocument = { createDocumentFragment: () => ({ childNodes: [], appendChild(row) { this.childNodes.push(row); } }) };
+    list.appendChild = mount;
+    const query = vi.spyOn(h.win.document, 'querySelectorAll');
+    h.restore();
+    expect(create).toHaveBeenCalledTimes(rows.length);
+    expect(mount).toHaveBeenCalledTimes(1);
+    expect(h.foods.map(row => ({ key: row.key.value, qty: Number(row.qty.value) }))).toEqual(rows);
+    expect(query.mock.calls.filter(([selector]) => selector === '.food-row').length).toBeLessThan(8);
   });
 
   it('round-trips mixed catalogue and custom entries through the shared Start form', async () => {

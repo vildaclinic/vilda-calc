@@ -933,6 +933,7 @@
       "getPatientNoteForUser(<uid>)",
       "getPatientForUser(<uid>)",
       "listSnapshotsForUser(<uid>)",
+      "listPatientNotesForUser(<uid>)",
       "listTombstonesForUser(<uid>)",
       "getPatientNoteTombstoneForUser(<uid>)",
       "listPatientNotesForUser(<uid>)",
@@ -1046,6 +1047,7 @@
       "getPatientForUser(<uid>)",
       "listTombstonesForUser(<uid>)",
       "listSnapshotsForUser(<uid>)",
+      "listPatientNotesForUser(<uid>)",
       "getPatientForUser(<uid>)",
       "listPatientsForUser(<uid>)",
       "listPatientsForUser(<uid>)",
@@ -1375,6 +1377,8 @@
      "powiadomienia": {},
      "magazyn": [
       "getUserMeta(<uid2>)",
+      "getUserMeta(<uid2>)",
+      "updateRegistryEntry(<uid2>)",
       "deleteUserDatabase(<uid2>)",
       "removeRegistryEntry(<uid2>)"
      ]
@@ -1396,12 +1400,14 @@
      "sessionStorage": [
       "remove vilda-vault-session-v2"
      ],
-     "krypto": 1,
+     "krypto": 4,
      "powiadomienia": {
       "onLock": 1
      },
      "magazyn": [
       "getUserMeta(<uid>)",
+      "getUserMeta(<uid>)",
+      "updateRegistryEntry(<uid>)",
       "deleteUserDatabase(<uid>)",
       "removeRegistryEntry(<uid>)"
      ]
@@ -2276,8 +2282,8 @@
       "tx vilda_user_<uid> [meta] readonly start",
       "tx vilda_user_<uid> [patientNoteTombstones] readonly complete ×2",
       "tx vilda_user_<uid> [patientNoteTombstones] readonly start ×2",
-      "tx vilda_user_<uid> [patientNotes] readonly complete ×2",
-      "tx vilda_user_<uid> [patientNotes] readonly start ×2",
+      "tx vilda_user_<uid> [patientNotes] readonly complete ×3",
+      "tx vilda_user_<uid> [patientNotes] readonly start ×3",
       "tx vilda_user_<uid> [patients] readonly complete ×3",
       "tx vilda_user_<uid> [patients] readonly start ×3",
       "tx vilda_user_<uid> [snapshots] readonly complete ×3",
@@ -2378,8 +2384,10 @@
      "tlo": 0,
      "indexedDB": [
       "databases",
-      "tx vilda_user_<uid> [patients,snapshots,tombstones] readwrite complete",
-      "tx vilda_user_<uid> [patients,snapshots,tombstones] readwrite start",
+      "tx vilda_user_<uid> [patientNotes,patients,snapshots,tombstones] readwrite complete",
+      "tx vilda_user_<uid> [patientNotes,patients,snapshots,tombstones] readwrite start",
+      "tx vilda_user_<uid> [patientNotes] readonly complete",
+      "tx vilda_user_<uid> [patientNotes] readonly start",
       "tx vilda_user_<uid> [patients] readonly complete ×5",
       "tx vilda_user_<uid> [patients] readonly start ×5",
       "tx vilda_user_<uid> [snapshots] readonly complete",
@@ -2708,12 +2716,12 @@
       "delete-success vilda_user_<uid2>",
       "deleteDatabase vilda_user_<uid2>",
       "open clinical-authority-checkpoints-v1 null",
-      "open vilda_registry 1",
-      "success vilda_registry 1",
-      "tx vilda_registry [users] readwrite complete",
-      "tx vilda_registry [users] readwrite start",
-      "tx vilda_user_<uid2> [meta] readonly complete",
-      "tx vilda_user_<uid2> [meta] readonly start",
+      "open vilda_registry 1 ×2",
+      "success vilda_registry 1 ×2",
+      "tx vilda_registry [users] readwrite complete ×2",
+      "tx vilda_registry [users] readwrite start ×2",
+      "tx vilda_user_<uid2> [meta] readonly complete ×2",
+      "tx vilda_user_<uid2> [meta] readonly start ×2",
       "upgrade clinical-authority-checkpoints-v1 0 1"
      ],
      "localStorage": [
@@ -2735,12 +2743,12 @@
       "delete-success vilda_user_<uid>",
       "deleteDatabase vilda_user_<uid>",
       "open clinical-authority-checkpoints-v1 null",
-      "open vilda_registry 1",
-      "success vilda_registry 1",
-      "tx vilda_registry [users] readwrite complete",
-      "tx vilda_registry [users] readwrite start",
-      "tx vilda_user_<uid> [meta] readonly complete",
-      "tx vilda_user_<uid> [meta] readonly start",
+      "open vilda_registry 1 ×2",
+      "success vilda_registry 1 ×2",
+      "tx vilda_registry [users] readwrite complete ×2",
+      "tx vilda_registry [users] readwrite start ×2",
+      "tx vilda_user_<uid> [meta] readonly complete ×2",
+      "tx vilda_user_<uid> [meta] readonly start ×2",
       "upgrade clinical-authority-checkpoints-v1 0 1"
      ],
      "localStorage": [
@@ -2750,7 +2758,7 @@
      "sessionStorage": [
       "remove vilda-vault-session-v2"
      ],
-     "krypto": 1,
+     "krypto": 4,
      "powiadomienia": {
       "onLock": 1
      }
@@ -3796,12 +3804,12 @@
       "delete-success vilda_user_<uid2>",
       "deleteDatabase vilda_user_<uid2>",
       "open clinical-authority-checkpoints-v1 null",
-      "open vilda_registry 1",
-      "success vilda_registry 1",
-      "tx vilda_registry [users] readwrite complete",
-      "tx vilda_registry [users] readwrite start",
-      "tx vilda_user_<uid2> [meta] readonly complete",
-      "tx vilda_user_<uid2> [meta] readonly start",
+      "open vilda_registry 1 ×2",
+      "success vilda_registry 1 ×2",
+      "tx vilda_registry [users] readwrite complete ×2",
+      "tx vilda_registry [users] readwrite start ×2",
+      "tx vilda_user_<uid2> [meta] readonly complete ×2",
+      "tx vilda_user_<uid2> [meta] readonly start ×2",
       "upgrade clinical-authority-checkpoints-v1 0 1"
      ],
      "localStorage": [
@@ -3823,12 +3831,12 @@
       "delete-success vilda_user_<uid>",
       "deleteDatabase vilda_user_<uid>",
       "open clinical-authority-checkpoints-v1 null",
-      "open vilda_registry 1",
-      "success vilda_registry 1",
-      "tx vilda_registry [users] readwrite complete",
-      "tx vilda_registry [users] readwrite start",
-      "tx vilda_user_<uid> [meta] readonly complete",
-      "tx vilda_user_<uid> [meta] readonly start",
+      "open vilda_registry 1 ×2",
+      "success vilda_registry 1 ×2",
+      "tx vilda_registry [users] readwrite complete ×2",
+      "tx vilda_registry [users] readwrite start ×2",
+      "tx vilda_user_<uid> [meta] readonly complete ×2",
+      "tx vilda_user_<uid> [meta] readonly start ×2",
       "upgrade clinical-authority-checkpoints-v1 0 1"
      ],
      "localStorage": [
@@ -3841,7 +3849,7 @@
       "remove vilda-cloud-only-session-v1",
       "remove vilda-vault-session-v2"
      ],
-     "krypto": 1,
+     "krypto": 4,
      "powiadomienia": {
       "onLock": 1
      }
@@ -4755,22 +4763,16 @@
     },
     {
      "krok": "usunięcie konta z kopii",
-     "wynik": true,
+     "wynik": {
+      "odrzucona": "ACCOUNT_REMOVAL_UNVERIFIED"
+     },
      "tlo": 0,
      "indexedDB": [
-      "abort-upgrade clinical-authority-checkpoints-v1",
-      "databases ×2",
-      "open clinical-authority-checkpoints-v1 null",
-      "upgrade clinical-authority-checkpoints-v1 0 1"
+      "databases"
      ],
-     "localStorage": [
-      "set vilda-care-template-lifecycle-v1:<uid2>",
-      "set vilda-care-template-lifecycle-v1:<uid2>"
-     ],
-     "sessionStorage": [
-      "set veph:vault:adapter-v1"
-     ],
-     "krypto": 4,
+     "localStorage": [],
+     "sessionStorage": [],
+     "krypto": 0,
      "powiadomienia": {}
     },
     {
@@ -4791,7 +4793,7 @@
       "remove vilda-ephemeral-session-v1",
       "remove vilda-vault-session-v2"
      ],
-     "krypto": 1,
+     "krypto": 4,
      "powiadomienia": {
       "onLock": 1
      }

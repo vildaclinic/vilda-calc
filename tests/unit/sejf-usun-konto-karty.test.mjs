@@ -70,7 +70,7 @@
 // doczekano: …”), brak isRemovingCurrentUser albo brak nowego zachowania.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  SKRYPTY_PUNKTU, czytajRekord, drugieOkno, kluczUrzadzenia, naAtrapie, oknoMagazynu, przechwycZadaniaWTle,
+  SKRYPTY_PUNKTU, UUID_V4, czytajRekord, drugieOkno, kluczUrzadzenia, naAtrapie, oknoMagazynu, przechwycZadaniaWTle,
 } from '../support/okno-magazynu.mjs';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 import { naglowek, wynik, zrodlo } from './sesja-zapisu-uprzaz.mjs';
@@ -139,6 +139,15 @@ function wstrzymajDrugi(o, wz) {
 
 // ── Stan ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
 const usun = (o, kto = 'A') => wynik(o.v.removeUser(o[kto].userId, o[kto].haslo));
+// Po potwierdzeniu hasła i zapisie w rejestrze karta A zwalnia blokadę
+// metadanych. Wstrzymane żądanie kasowania nie wysłało jeszcze versionchange do B.
+async function wstrzymajKasowanieBazy(o) {
+  const h = wstrzymaj(o, { przy:'deleteDatabase', baza:BAZA(o.A.userId) });
+  const koniec = usun(o);
+  await doczekaj(h.czeka,'żądanie usunięcia bazy po potwierdzeniu hasła');
+  expect((await czytajRekord(o.idb,REJESTR,'users',o.A.userId)).confirmedLocalRemoval).toMatch(UUID_V4);
+  return { koniec, zwolnij: h.zwolnij };
+}
 const bazy = (o) => Object.keys(o.idb.__atrapa.bazy()).sort();
 const blokady = (o) => { const l = []; o.v.onLock((p) => l.push(p)); return l; };
 const odblokowania = (o) => { const l = []; o.v.onUnlock((x) => l.push(x && x.trigger)); return l; };
@@ -379,23 +388,26 @@ describe('karta usuwająca', () => {
     expect(wpisyOd(o, 0, 'blocked', BAZA(Y))).toEqual([]);
   }, 30_000);
 
-  it('UK3 (3): (a) zapis metadanych rozpoczęty przed removeUser (addWaitlistList, odczyt wstrzymany) → ACCOUNT_REMOVED, bazy konta brak; (b) listPasskeys(X) w trakcie własnego kasowania → brak metadanych ([]), bez user-removed-elsewhere', async () => {
-    const o = await nowe();
-    const X = o.A.userId;
-    const lA = blokady(o);
-    // Atomic list creation reads metadata once, under its metadata lock.
-    const u = { h: wstrzymaj(o, { przy: 'success', baza: BAZA(X), sklep: 'meta', metoda: 'get' }) };
-    const pL = wynik(o.v.addWaitlistList('Fikcyjna procedura'));
-    await czekajNa(() => u.h && u.h.osiagniety, 'odczyt metadanych w zapisie listy');
-    const z = log(o).length;
-    const pA = usun(o);
-    await czekajNa(() => wpisyOd(o, z, 'deleteDatabase', BAZA(X)).length > 0, `kasowanie ${BAZA('<X>')}`);
-    u.h.zwolnij();
-    const wA = await doczekaj(pA, 'removeUser (a)');
-    const wL = await doczekaj(pL, 'addWaitlistList (a)');
+  it('UK3 (3): po potwierdzeniu usunięcia odczyt rozpoczęty w B i nowy zapis w A kończą się odmową; listPasskeys(X) zwraca []', async () => {
+    const o = await nowe(), X = o.A.userId;
+    const o2 = await drugie(o, {zaloguj:'A'});
+    const lA = blokady(o), lB = blokady(o2);
+    const usuwanie = await wstrzymajKasowanieBazy(o);
+    const odczyt = wstrzymaj(o2, {przy:'success',baza:BAZA(X),sklep:'meta',metoda:'get'});
+    const pB = wynik(o2.v.addWaitlistList('Fikcyjna procedura B'));
+    await doczekaj(odczyt.czeka, 'odczyt metadanych zapisu z drugiej karty');
+    const pL = wynik(o.v.addWaitlistList('Fikcyjna procedura A'));
+    usuwanie.zwolnij();
+    await czekajNa(() => lB.length > 0, 'versionchange przy zatrzymanym zapisie w B');
+    odczyt.zwolnij();
+    const wA = await doczekaj(usuwanie.koniec, 'removeUser (a)');
+    const wL = await doczekaj(pL, 'addWaitlistList w A');
+    const wB = await doczekaj(pB, 'addWaitlistList w B');
     await o.cisza();
     expect(bazy(o), '(a) bazy po').toEqual([REJESTR]);
-    expect({ wA, wL: kod(wL), lA }).toEqual({ wA: { ok: true, w: true }, wL: { ok: false, kod: 'ACCOUNT_REMOVED', komunikat: TEKST_USUNIETE }, lA: ['user-removed'] });
+    expect({wA, lA, lB}).toEqual({wA:{ok:true,w:true},lA:['user-removed'],lB:['user-removed-elsewhere']});
+    expect(kod(wB)).toEqual({ok:false, kod:'SESSION_CHANGED', komunikat:'W trakcie scalania zablokowano sejf albo przełączono konto. Scalanie przerwane — nic więcej nie zapisano.'});
+    expect(kod(wL)).toEqual({ok:false, kod:'SESSION_CHANGED', komunikat:'Brak metadanych konta. Nic nie zmieniono.'});
 
     const o3 = await nowe();
     const X3 = o3.A.userId;
@@ -416,21 +428,29 @@ describe('karta usuwająca', () => {
     expect({ wk, lWChwili, l3, bazy: bazy(o3) }).toEqual({ wk: { ok: true, w: [] }, lWChwili: [], l3: ['user-removed'], bazy: [REJESTR] });
   }, 30_000);
 
+  it('UK3 (3c): zapis już trzymający blokadę metadanych kończy się przed fizycznym usunięciem konta', async () => {
+    const o = await nowe(), uid = o.A.userId;
+    const odczyt = wstrzymaj(o,{przy:'success',baza:BAZA(uid),sklep:'meta',metoda:'get'});
+    const zapis = wynik(o.v.addWaitlistList('Fikcyjna procedura sprzed usunięcia'));
+    await doczekaj(odczyt.czeka,'odczyt w rozpoczętym zapisie');
+    const od = log(o).length, usuwanie = usun(o);
+    await czekajNa(() => JSON.parse(o.win.localStorage.getItem('vilda-care-template-lifecycle-v1:' + uid))?.state === 'removing', 'potwierdzone usuwanie czeka na zapis');
+    expect(wpisyOd(o,od,'deleteDatabase',BAZA(uid))).toHaveLength(0);
+    odczyt.zwolnij();
+    expect(await doczekaj(zapis,'zakończenie zapisu metadanych')).toMatchObject({ok:true});
+    expect(await doczekaj(usuwanie,'usuwanie po zakończonym zapisie')).toEqual({ok:true,w:true});
+    expect(wpisyOd(o,od,'deleteDatabase',BAZA(uid))).toHaveLength(1);
+    expect(bazy(o)).toEqual([REJESTR]);
+  }, 30_000);
+
   it('UK3 (4): otwarcie bazy X w toku, gdy removeUser(X) w tym samym oknie zaczyna kasowanie (połączenia z bazą X brak po wymuszonym zamknięciu) — po końcu listPasskeys(X) → [] (brak metadanych, bez błędu zamkniętego połączenia), blokada tylko user-removed', async () => {
     const o = await nowe();
     const X = o.A.userId;
     const lA = blokady(o);
-    // removeUser(X) wstrzymany na liście baz przy sprawdzeniu biblioteki szablonów (ostatni krok przed kasowaniem bazy
-    // sejfu; odczyt metadanych konta już był).
-    // The first list now checks the protected workspace marker, before any
-    // native auth read. Let that probe finish and pause the same later library
-    // check as before; otherwise forcing close creates a different interleave.
-    const hMarker = wstrzymaj(o, { przy: 'databases' });
-    const pA = usun(o);
-    await doczekaj(hMarker.czeka, 'sprawdzenie markera dokumentacji w removeUser');
-    const hL = wstrzymaj(o, { przy: 'databases' });
-    hMarker.zwolnij();
-    await doczekaj(hL.czeka, 'lista baz w removeUser');
+    // Pause after the last authenticated metadata read, before the physical deletion.
+    const hL=wstrzymaj(o,{przy:'success',baza:REJESTR,sklep:'users',metoda:'put'});
+    const pA=usun(o);
+    await doczekaj(hL.czeka,'potwierdzenie usunięcia w rejestrze');
     // Wymuszone zamknięcie przy istniejącej bazie: połączenie wyjęte z mapy, próba otwarcia — baza jest, bez blokady.
     o.idb.__atrapa.wymusZamkniecie(BAZA(X));
     await o.spokoj();
@@ -651,14 +671,16 @@ describe('logowanie i odtworzenie sesji w toku', () => {
     const X = o.A.userId;
     const o2 = await drugie(o, { zaloguj: null });
     const lB = blokady(o2);
+    await o2.v.listPasskeys(X);
+    const usuwanie = await wstrzymajKasowanieBazy(o);
     const u = wstrzymajDrugi(o2, { baza: REJESTR, sklep: 'users', metoda: 'get' });
     const pB = wynik(o2.v.unlockUser(X, o.A.haslo));
     await czekajNa(() => u.h && u.h.osiagniety, 'odczyt trybu konta w karcie B');
-    const pA = usun(o);
+    usuwanie.zwolnij();
     await czekajNa(() => lB.length > 0, 'blokada karty B');
     u.h.zwolnij();
     const wB = await doczekaj(pB, 'logowanie w karcie B');
-    expect(await doczekaj(pA, 'removeUser w karcie A')).toEqual({ ok: true, w: true });
+    expect(await doczekaj(usuwanie.koniec, 'removeUser w karcie A')).toEqual({ ok: true, w: true });
     await o.cisza();
     await o2.cisza();
     expect(kod(wB)).toEqual({ ok: false, kod: 'ACCOUNT_REMOVED', komunikat: TEKST_USUNIETE });
@@ -698,14 +720,16 @@ describe('logowanie i odtworzenie sesji w toku', () => {
     const o2 = await drugie(o, { zaloguj: null });
     const lB = blokady(o2);
     const odbl = odblokowania(o2);
+    await o2.v.listPasskeys(X);
+    const usuwanie = await wstrzymajKasowanieBazy(o);
     const h = wstrzymaj(o2, { przy: 'success', baza: REJESTR, sklep: 'users', metoda: 'put' });
     const pB = wynik(o2.v.unlockUser(X, o.A.haslo));
     await doczekaj(h.czeka, 'zapis czasu logowania w rejestrze karty B');
-    const pA = usun(o);
+    usuwanie.zwolnij();
     await czekajNa(() => lB.length > 0, 'blokada karty B');
     h.zwolnij();
     const wB = await doczekaj(pB, 'logowanie w karcie B');
-    expect(await doczekaj(pA, 'removeUser w karcie A')).toEqual({ ok: true, w: true });
+    expect(await doczekaj(usuwanie.koniec, 'removeUser w karcie A')).toEqual({ ok: true, w: true });
     await o.cisza();
     await o2.cisza();
     expect({ wB: kod(wB), lB, odbl, odblokowana: o2.v.isUnlocked(), sesja: o2.win.sessionStorage.getItem(SESJA), bazy: bazy(o) })
@@ -907,6 +931,83 @@ describe('tryb „Zaloguj jednorazowo” i removeUser w obu kartach', () => {
     await o2.cisza();
     expect({ wB: kod(wB), lB, bazy: bazy(o) }).toEqual({ wB: { ok: false, kod: 'ACCOUNT_REMOVED', komunikat: TEKST_USUNIETE }, lB: [], bazy: [REJESTR] });
   }, 30_000);
+});
+
+describe('potwierdzenie usunięcia lokalnego konta', () => {
+  it('odblokowane konto i sąsiedni profil zachowują dane po błędnym lub pustym haśle', async () => {
+    const o=await nowe({konta:'AB'}), current=o.v.getCurrentUser().userId;
+    const profiles=[o.A.userId,o.B.userId];
+    const records=async()=>Promise.all(profiles.map(id=>czytajRekord(o.idb,REJESTR,'users',id)));
+    const before=await records(), databases=bazy(o);
+    for (const id of profiles) {
+      for (const password of ['', 'FikcyjnaPomyłka#2026']) {
+        await expect(o.v.removeUser(id,password)).rejects.toMatchObject({code:'ACCOUNT_PASSWORD_INVALID'});
+        expect(o.v.isRemovingCurrentUser()).toBe(false);
+      }
+    }
+    expect(await records()).toEqual(before);
+    expect(bazy(o)).toEqual(databases);
+    expect(o.v.getCurrentUser().userId).toBe(current);
+    expect(await usun(o,'B')).toEqual({ok:true,w:true});
+    expect(await czytajRekord(o.idb,REJESTR,'users',o.A.userId)).toEqual(before[0]);
+  });
+  it.each(['przed zapisem', 'po zapisie'])('zmiana sesji %s uprawnień urządzenia nie przekierowuje usuwania', async etap => {
+    const o = await nowe({konta:'AB'}), uid = o.A.userId, inne = o.B.userId;
+    const db = 'vilda-device-sync-v4', slot = 'a'.repeat(64);
+    const klucz = konto => JSON.stringify([slot,konto]);
+    const grant = {profil:'fikcyjny pierwszy'}, drugi = {profil:'fikcyjny drugi'};
+    o.idb.__atrapa.utworz(db,1,{grants:{},submissions:{}},{
+      grants:[[klucz(uid),grant],[klucz(inne),drugi]], submissions:[[klucz(uid),{przypisanie:'fikcyjne'}]],
+    });
+    const przed = await czytajRekord(o.idb,REJESTR,'users',uid);
+    const innePrzed = await czytajRekord(o.idb,REJESTR,'users',inne);
+    const serwis = o.win.VildaSyncEpoch, start = Promise.withResolvers(), zgoda = Promise.withResolvers();
+    UCHWYTY.push({zwolnij:zgoda.resolve});
+    o.win.VildaSyncEpoch = {...serwis, async forgetUser(konto,pusty,authorize) {
+      expect(konto).toBe(uid); expect(pusty).toBe(false); expect(typeof authorize).toBe('function');
+      if (etap === 'przed zapisem') {
+        start.resolve();
+        await zgoda.promise;
+      }
+      const result = await serwis.forgetUser(konto,pusty,authorize);
+      if (etap === 'po zapisie') {
+        start.resolve();
+        await zgoda.promise;
+      }
+      return result;
+    }};
+    const operacja = usun(o);
+    await doczekaj(start.promise,'czyszczenie uprawnień urządzenia');
+    o.zablokuj();
+    zgoda.resolve();
+    const wynikUsuwania = await doczekaj(operacja,'zakończenie operacji po zmianie sesji');
+    if (etap === 'przed zapisem') {
+      expect(wynikUsuwania).toMatchObject({ok:false,kod:'PATIENT_CHECKPOINT_SESSION_CHANGED'});
+      expect(await czytajRekord(o.idb,REJESTR,'users',uid)).toEqual(przed);
+      expect(bazy(o)).toContain(BAZA(uid));
+      expect(await czytajRekord(o.idb,db,'grants',klucz(uid))).toEqual(grant);
+      expect(await czytajRekord(o.idb,db,'submissions',klucz(uid))).toEqual({przypisanie:'fikcyjne'});
+    } else {
+      expect(wynikUsuwania).toEqual({ok:true,w:true});
+      expect(await czytajRekord(o.idb,REJESTR,'users',uid)).toBeFalsy();
+      expect(bazy(o)).not.toContain(BAZA(uid));
+      expect(await czytajRekord(o.idb,db,'grants',klucz(uid))).toBeUndefined();
+      expect(await czytajRekord(o.idb,db,'submissions',klucz(uid))).toBeUndefined();
+    }
+    expect(await czytajRekord(o.idb,db,'grants',klucz(inne))).toEqual(drugi);
+    expect(await czytajRekord(o.idb,REJESTR,'users',inne)).toEqual(innePrzed);
+    expect(bazy(o)).toContain(BAZA(inne));
+  });
+  it('blokada podczas weryfikacji poprawnego hasła zatrzymuje usunięcie przed wpisem do rejestru',async()=>{
+    const o=await nowe(), uid=o.A.userId;
+    const before=await czytajRekord(o.idb,REJESTR,'users',uid);
+    const held=wstrzymajKrypto(o,{metoda:'decrypt'}), pending=usun(o);
+    await doczekaj(held.osiagnieta,'odszyfrowanie poświadczenia usunięcia');
+    o.zablokuj(); held.zwolnij();
+    expect(await pending).toMatchObject({ok:false,kod:'PATIENT_CHECKPOINT_SESSION_CHANGED'});
+    expect(await czytajRekord(o.idb,REJESTR,'users',uid)).toEqual(before);
+    expect(bazy(o)).toContain(BAZA(uid));
+  });
 });
 
 describe('konto bez metadanych (jak gałąź KT K2) i założenie konta', () => {
