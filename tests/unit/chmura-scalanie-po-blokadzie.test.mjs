@@ -1,3 +1,4 @@
+import { sealTestDelta } from '../support/bound-legacy-event.mjs';
 import { fictionalCloudLicense } from '../support/fictional-cloud-license.mjs';
 import fs from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
@@ -217,9 +218,9 @@ describe('P-CHMURA-OPIS: blokada w trakcie scalania z chmury', () => {
     sejf.setStorageAdapter(trwaly.owiniety);
     const konto = await sejf.createUser(HASLO, { label: 'Fikcyjna Lekarka', iterations: 1000, storageMode: 'cloud-only' });
     const { ladunek } = await ladunekZInnegoUrzadzenia();
-    const delta = await sejf.encryptPayloadForCurrentUser(ladunek);
+    const { env: delta, expected } = await sealTestDelta(sejf, ladunek);
     const z = zapora.uzbroj();
-    const wynik = sejf.applyEncryptedDelta(delta).then((w) => ({ ok: true, w }), (e) => ({ ok: false, e }));
+    const wynik = sejf.applyEncryptedDelta(delta, expected).then((w) => ({ ok: true, w }), (e) => ({ ok: false, e }));
     await z.osiagnieta;
     sejf.lock('idle');
     // Ponowne zalogowanie kończy się, zanim stara delta wyjdzie z odszyfrowania (zapora już zużyta).

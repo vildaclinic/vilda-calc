@@ -1,3 +1,4 @@
+import { deliverDirectDelta } from '../support/bound-legacy-event.mjs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -133,22 +134,22 @@ describe('Manual care-plan entry removal survives synchronization and older copi
     await shareIdentity(f.b, f.a, f.baseline); await shareIdentity(tombFirst, f.a, f.baseline);
     await remove(f.a, f.planId, f.noteId);
     const parentDelta = await f.a.vault.buildNoteDelta(f.planId), tombDelta = await f.a.vault.buildNoteTombstoneDelta(f.noteId);
-    await f.b.vault.applyEncryptedDelta(parentDelta);
+    await deliverDirectDelta(f.b.vault, parentDelta);
     expect(await raw(f.b, f.noteId)).toBeDefined();
     await assertRemoved(f.b, f);
     expect((await f.b.vault.getCarePlanNoteEntries(f.planId)).entries.find(entry => entry.noteId === f.noteId)).toMatchObject({
       removed: true, retainedNote: { id: f.noteId, patientId: f.patientId, body: f.text },
     });
-    await f.b.vault.applyEncryptedDelta(tombDelta);
+    await deliverDirectDelta(f.b.vault, tombDelta);
     expect(await raw(f.b, f.noteId)).toBeUndefined();
     await assertRemoved(f.b, f);
 
-    await tombFirst.vault.applyEncryptedDelta(tombDelta);
+    await deliverDirectDelta(tombFirst.vault, tombDelta);
     expect(await raw(tombFirst, f.noteId)).toBeUndefined();
     expect((await tombFirst.vault.getCarePlan(f.planId)).removedNoteIds).not.toContain(f.noteId);
     expect((await tombFirst.vault.getCarePlanNoteEntries(f.planId)).removedNoteIds).not.toContain(f.noteId);
     expect((await context(tombFirst, f.planId)).log).toContainEqual(expect.objectContaining({ noteId: f.noteId, text: f.text }));
-    await tombFirst.vault.applyEncryptedDelta(parentDelta);
+    await deliverDirectDelta(tombFirst.vault, parentDelta);
     await assertRemoved(tombFirst, f);
   });
 

@@ -201,9 +201,6 @@
     }
   },
   "vilda_file_export.js": {
-    "no-useless-assignment": {
-      "count": 1
-    },
     "no-useless-escape": {
       "count": 2
     }
@@ -312,7 +309,7 @@
       "count": 1
     },
     "no-useless-assignment": {
-      "count": 14
+      "count": 13
     },
     "no-useless-escape": {
       "count": 1

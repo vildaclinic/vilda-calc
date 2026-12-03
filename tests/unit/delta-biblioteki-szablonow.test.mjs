@@ -1,3 +1,4 @@
+import { deliverDirectDelta } from '../support/bound-legacy-event.mjs';
 import { describe, expect, it } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
@@ -103,7 +104,7 @@ describe('delta biblioteki szablonów', () => {
     await new Promise((r) => { setTimeout(r, 5); });
     await v.saveNote({ id: zapis.id, title: 'Szablon', category: 'wlasne', body: 'wersja 2' });
 
-    await v.applyEncryptedDelta(stara);
+    await deliverDirectDelta(v, stara);
     const po = (await v.listNotes()).find((n) => n.id === zapis.id);
     expect(po.body, 'nowsza wersja zostaje').toBe('wersja 2');
   });
@@ -117,7 +118,7 @@ describe('delta biblioteki szablonów', () => {
     await v.removeNote(zapis.id);
     expect(await tytuly(v)).toEqual([]);
 
-    await v.applyEncryptedDelta(stara);
+    await deliverDirectDelta(v, stara);
     expect(await tytuly(v), 'nagrobek wygrywa z wcześniejszą deltą').toEqual([]);
   });
 

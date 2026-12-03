@@ -1,3 +1,4 @@
+import { deliverDirectDelta } from '../support/bound-legacy-event.mjs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
@@ -112,7 +113,7 @@ describe('treatment documents stored without their context adopt it from the sam
     const problem = await scope(computer, computer.patientId).createDiagnosis(diagnosis());
     await phone.vault.mergeSyncPayload(withoutContext(await computer.vault.exportSyncPayload()));
     expect((await rows(phone, computer.patientId)).map(row => row.context)).toEqual([null]);
-    await phone.vault.applyEncryptedDelta(await computer.vault.buildNoteDelta(problem.id));
+    await deliverDirectDelta(phone.vault, await computer.vault.buildNoteDelta(problem.id));
     expect(await rows(phone, computer.patientId)).toEqual(await rows(computer, computer.patientId));
     expect((await scope(phone, computer.patientId).read()).diagnoses.map(entry => entry.id)).toEqual([problem.id]);
   });
@@ -247,7 +248,7 @@ describe('equal-version repair of a treatment document created within a visit', 
       if (deleted) await phone.vault.removePatientNote(problem.id);
       const tombstone = await phone.adapter.getPatientNoteTombstoneForUser(phone.userId, problem.id);
       const seen = events(phone);
-      await phone.vault.applyEncryptedDelta(delta);
+      await deliverDirectDelta(phone.vault, delta);
       if (deleted) {
         await phone.vault.mergeSyncPayload(full);
         expect(tombstone).toBeTruthy();
@@ -258,7 +259,7 @@ describe('equal-version repair of a treatment document created within a visit', 
         expect(await phone.vault.getPatientNote(problem.id)).toMatchObject({ visitContext, treatmentContext: full.patientNotes[0].treatmentContext });
         const healed = await stored(phone, problem.id);
         expect(healed.metadata).toEqual(metadata);
-        await phone.vault.applyEncryptedDelta(delta);
+        await deliverDirectDelta(phone.vault, delta);
         expect(await stored(phone, problem.id)).toEqual(healed); expect(seen).toEqual([problem.id + ':merge']);
       }
     }

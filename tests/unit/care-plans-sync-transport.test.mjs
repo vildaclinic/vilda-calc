@@ -23,7 +23,7 @@ async function device({ enabled = true, beacon = () => true } = {}) {
   await vault.createUser('Fikcyjny#CareTransport!26', { iterations: 10000, label: 'Fikcyjne urządzenie planów' });
   const patient = await vault.savePatient({ name: 'Fikcyjny Jan Transport', user: { sex: 'M', age: 12, height: 150, weight: 40 } });
   win.localStorage.setItem('vilda-sync-enabled-v1', String(enabled));
-  win.VildaSync = { syncPush: vi.fn(async () => ({})), onSyncStart() {}, onSyncComplete() {}, onSyncError() {} };
+  win.VildaSync = { detectApi:async () => ({features:['events']}), syncPush: vi.fn(async () => ({})), onSyncStart() {}, onSyncComplete() {}, onSyncError() {} };
   const onChange = vault.onPatientNoteChanged;
   vi.spyOn(vault, 'onPatientNoteChanged').mockImplementation(callback => { callbacks.push(callback); onChange(callback); });
   // Bind the real listeners without starting a separate initial full sync.
@@ -43,7 +43,11 @@ async function createPlan(d, goal = 'Fikcyjny cel planu.') {
 async function sentNotes(d) {
   return Promise.all(d.win.navigator.sendBeacon.mock.calls.map(async ([url, body]) => {
     const envelope = JSON.parse(await body.text());
-    const payload = await d.vault.decryptPayloadForCurrentUser(envelope.payload.iv, envelope.payload.data);
+    expect(envelope.events).toHaveLength(1);
+    const [event] = envelope.events;
+    const payload = await d.vault.decryptPayloadForCurrentUser(event.iv, event.data);
+    const {slotId}=await d.vault.getSyncMaterial();
+    expect(payload.eventBinding).toEqual({version:1,slotId,epoch:0,eid:event.eid});
     return { url, body, envelope, note: payload.patientNotes[0] };
   }));
 }
@@ -67,7 +71,7 @@ describe('care-plan live note transport', () => {
     expect(options.body).toBe(parent.body);
     expect(options).not.toHaveProperty('keepalive');
     expect(parent.envelope.token).toBeTruthy();
-    expect(url).toMatch(/\/v1\/slots\/[^/]+\/delta$/);
+    expect(url).toMatch(/\/v1\/slots\/[^/]+\/events$/);
   });
 
   it('does not duplicate a successfully queued parent or component delta', async () => {

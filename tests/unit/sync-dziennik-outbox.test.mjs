@@ -1,3 +1,4 @@
+import { expectedTestEvent } from '../support/bound-legacy-event.mjs';
 // P-DZIENNIK-ZDARZEN (E2-PR3a4, E2-PR3b, E2-PR5c, E2-PR5d) — przegląd kolejki zmian (VildaVault._eventLog.sweepOutbox; uśpione:
 // przy zamkniętej bramce każde wywołanie kończy się na bramce). Przegląd porównuje encje sejfu z wierszami kolejki
 // vilda_sync_<userId> i dokłada zmianę bez wiersza (limit blokady konta, brak miejsca, blokada sejfu, zapis przy zamkniętej
@@ -838,7 +839,7 @@ describe('PG16–PG19: pamięć par', () => {
     expect(echo.map(klucz), 'wiersze po przeładowaniu').toEqual([]);
     const bez = (x) => x.replace(/"exportedAtISO":"[^"]*"/, '').replace(/"lastMergeAtISO":("[^"]*"|null)/, '');
     const e0 = JSON.stringify(await B.v.exportSyncPayload());
-    for (const w of echo) expect((await B.ev.applyEncryptedEvent(w.env)).status).toBe('applied');
+    for (const w of echo) expect((await B.ev.applyEncryptedEvent(w.env, await expectedTestEvent(B.v, w.eid))).status).toBe('applied');
     await B.cisza();
     expect(bez(JSON.stringify(await B.v.exportSyncPayload())), 'eksport bliźniaka').toBe(bez(e0));
   }, 60_000);

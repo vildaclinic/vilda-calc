@@ -449,7 +449,12 @@ export async function utworzUrzadzenie(o = {}) {
   const slotId = (await material()).slotId;
   let sync = null;
   if (o.sync !== false) {
-    loadBrowserScript('vilda_sync.js', win);
+    if (o.zrodla?.['vilda_sync.js']) {
+      loadBrowserScript('vilda_init.js', win);
+      if (o.zrodla['vilda_epoch_sync.js']) o.zrodla['vilda_epoch_sync.js'](win);
+      else loadBrowserScript('vilda_epoch_sync.js', win);
+      o.zrodla['vilda_sync.js'](win);
+    } else loadBrowserScript('vilda_sync.js', win);
     sync = win.VildaSync;
     const operacja = (e, o) => {
       const op = String((e && e.operation) || '?');
@@ -462,6 +467,15 @@ export async function utworzUrzadzenie(o = {}) {
   }
   ow.dziennik.length = 0;
   let wyslijDelte = null;
+  async function sendCard(patientId, historical) {
+    const m = await material(), envelope = await vault.buildPatientDelta(patientId);
+    if (!envelope?.iv || !envelope.data || envelope.data.length > 6e4) return false;
+    const {eid, iv, data} = envelope;
+    const wire = historical ? {token:m.authToken, payload:{iv,data}} : {token:m.authToken, events:[{eid,iv,data}]};
+    const body = new win.Blob([JSON.stringify(wire)], {type:'text/plain'});
+    if (!wyslijDelte) wyslijDelte = WYSLIJ_DELTE(win);
+    return wyslijDelte(polaczenie.adres + '/v1/slots/' + m.slotId + (historical ? '/delta' : '/events'), body);
+  }
   let zamkniete = false;
 
   const d = {
@@ -480,14 +494,8 @@ export async function utworzUrzadzenie(o = {}) {
     odblokuj: () => vault.unlockUser(konto.userId, konto.haslo),
     zablokuj: (powod) => vault.lock(powod || 'manual'),
     zapiszKarte: (i, op = {}) => vault.savePatient(naglowek(i, op), { dedup: false, ...(op.zapis || {}) }),
-    async wyslijDelteKarty(patientId) {
-      const m = await material();
-      const delta = await vault.buildPatientDelta(patientId);
-      if (!delta || !delta.iv || !delta.data || delta.data.length > 6e4) return false; // próg jak gt (integracja 1:22520)
-      const cialo = new win.Blob([JSON.stringify({ token: m.authToken, payload: delta })], { type: 'text/plain' });
-      if (!wyslijDelte) wyslijDelte = WYSLIJ_DELTE(win);
-      return wyslijDelte(polaczenie.adres + '/v1/slots/' + m.slotId + '/delta', cialo);
-    },
+    wyslijDelteKarty: patientId => sendCard(patientId, false),
+    wyslijHistorycznaDelteKarty: patientId => sendCard(patientId, true),
     eksportKanoniczny: async (opcje) => eksportKanoniczny(await vault.exportSyncPayload(), opcje),
     kursor: () => win.VildaSync.getChangesCursor(slotId),
     zadania: () => atrapa.zadania.filter((z) => z.urzadzenie === nazwa),

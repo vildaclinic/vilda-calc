@@ -1,3 +1,4 @@
+import { deliverDirectDelta } from '../support/bound-legacy-event.mjs';
 import { describe, expect, it } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
@@ -820,11 +821,11 @@ describe('care sync recovery after an older client imported notes without the ex
     const { a, b, payload, planId } = await legacyCarePair(true);
     const deltas = [];
     for (const note of [...payload.patientNotes].reverse()) deltas.push(await a.vault.buildNoteDelta(note.id));
-    for (const delta of deltas) await b.vault.applyEncryptedDelta(delta);
+    for (const delta of deltas) await deliverDirectDelta(b.vault, delta);
     expect((await b.vault.getCarePlan(planId)).steps).toEqual((await a.vault.getCarePlan(planId)).steps);
     for (const note of payload.patientNotes) expect(await b.vault.getPatientNote(note.id)).toEqual(note);
     const before = await rawNotes(b);
-    for (const delta of deltas) await b.vault.applyEncryptedDelta(delta);
+    for (const delta of deltas) await deliverDirectDelta(b.vault, delta);
     expect(await rawNotes(b)).toEqual(before);
   });
 
@@ -1061,19 +1062,19 @@ describe('care-plan flow repairs preserve independent calendar and clinical fact
     const id = plan.steps[0].calendarNoteId;
     await mutate(a, plan, 'editStep', { stepId, step: { detachEvent: true } });
     const parentDelta = await a.vault.buildNoteDelta(plan.id), eventDelta = await a.vault.buildNoteDelta(id);
-    await b.vault.applyEncryptedDelta(parentDelta);
+    await deliverDirectDelta(b.vault, parentDelta);
     // The parent may arrive first while the calendar still has its stale link.
     const before = await b.vault.getCarePlan(plan.id);
     await b.vault.savePatientNote({ id, patientId: a.patientId, dueTime: '11:15' });
     expect(await b.vault.getCarePlan(plan.id)).toEqual(before);
     expect((await b.vault.getPatientNote(id)).careContext).toBeNull();
-    await b.vault.applyEncryptedDelta(eventDelta);
+    await deliverDirectDelta(b.vault, eventDelta);
     // The local edit has its own higher revision. Its ordinary-event treatment
     // must still leave the canonical plan unchanged.
     expect((await b.vault.getCarePlan(plan.id)).steps[0].calendarNoteId).toBeNull();
     const c = await device(); c.vault.lock('manual'); await c.vault.importSyncCode(code, a.password, { label: 'Fikcyjne drugie urządzenie odpięcia' }); c.userId = c.vault.getCurrentUser().userId;
     await c.vault.mergeSyncPayload({ ...(await a.vault.exportSyncPayload()), patientNotes: (await b.vault.exportSyncPayload()).patientNotes.filter(note => note.id !== id) });
-    await c.vault.applyEncryptedDelta(eventDelta); await c.vault.applyEncryptedDelta(parentDelta);
+    await deliverDirectDelta(c.vault, eventDelta); await deliverDirectDelta(c.vault, parentDelta);
     expect((await c.vault.getPatientNote(id)).careContext).toBeNull();
     expect((await c.vault.getCarePlan(plan.id)).steps[0].calendarNoteId).toBeNull();
   });

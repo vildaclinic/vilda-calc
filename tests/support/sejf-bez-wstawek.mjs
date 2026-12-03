@@ -4,7 +4,7 @@
 // P-DZIENNIK-ZDARZEN (drzewo składni acorn; blok między znacznikiem początku a znacznikiem końca) jest zastąpione `void 0`,
 // a wywołanie Bob_oznacz(…) — `false` (wynik trafia do stałej, którą bierze Bob_odznacz). Dotyczy to także kroków
 // operacji złożonych (Bem_krokStart(), Bem_krokKoniec()). Blok i `_eventLog:Bev_EKSPORT` zostają bez zmian, więc eksport
-// _eventLog działa, a kod poza blokiem nie woła żadnej funkcji bloku: hooki, zapisy i usuwanie konta jak w sejfie, do
+// _eventLog działa. Poza blokiem pozostają powiązanie tożsamości delty oraz odczyt źródła migracji. Hooki, zapisy i usuwanie konta jak w sejfie, do
 // którego nic z bloku nie wpięto. Kopia z licznikiem emisji ma jako pierwszą instrukcję Bem_zmiana wywołanie funkcji
 // testu (parametr wykonania, nie pole okna), więc liczy emisje bez dotykania okna; w repozytorium kodu licznika nie ma.
 // Kopia z rejestrem łańcucha (E2-PR3a3, test A ≡ B na prawdziwych emiterach) różni się od sejfu dwoma miejscami części
@@ -22,7 +22,7 @@
 //   wywolaniaPozaBlokiem(zrodlo) → [{ nazwa, start, end }] — wywołania (CallExpression z gołym identyfikatorem) nazw
 //       Bem_* i Bob_* poza blokiem, w kolejności w pliku; zagnieżdżone w argumentach innego takiego wywołania pominięte.
 //   bezWstawek(zrodlo = ZRODLO_SEJFU) → tekst sejfu bez wstawek. Samokontrola przy każdym wywołaniu: wynik parsuje się,
-//       poza blokiem nie ma tekstu Bem_ ani Bob_, a jedynym Bev_ poza blokiem jest `_eventLog:Bev_EKSPORT` — inaczej wyjątek.
+//       poza blokiem nie ma tekstu Bem_ ani Bob_, a poza blokiem pozostaje eksport oraz przypięte wywołania bieżącego zapisu delty i odczytu źródła migracji, gdy występują w danej wersji — inaczej wyjątek.
 //   zLicznikiem(zrodlo = ZRODLO_SEJFU, { opakuj } = {}) → { zrodlo, jest }
 //       Kopia z instrukcją `__testEmisji.zmiana(kind, klucze, s);` na początku ciała Bem_zmiana (jest: false — źródło
 //       bez funkcji Bem_zmiana, np. sejf sprzed E2-PR3a2: kopia = źródło). E2-PR3a4: w funkcjach, które czytają pole
@@ -130,7 +130,14 @@ export function bezWstawek(zrodlo = ZRODLO_SEJFU) {
   const zostalo = poza.match(/(?<![A-Za-z0-9_$])B(?:em|ob)_[A-Za-z0-9_$]*/g);
   if (zostalo) throw new Error(`sejf bez wstawek: poza blokiem zostało ${zostalo.join(', ')}`);
   const bev = poza.match(/(?<![A-Za-z0-9_$])Bev_[A-Za-z0-9_$]*/g) || [];
-  if (bev.length !== 1 || ile(poza, EKSPORT) !== 1) throw new Error('sejf bez wstawek: Bev_ poza blokiem inne niż jedno _eventLog:Bev_EKSPORT');
+  const sygnowanie = 'const ciphertext = await V(Object.assign({}, payload, {eventBinding:Bev_transport(slot,eid)}));';
+  const maNowyTransport = poza.includes('async function LegacyEventSlot(');
+  const przyjecie = 'return Bev_zastosuj(env,{slotId:source.slotId,epoch:0,eid:expected.eid},null,source);';
+  const maPrzejscie = poza.includes('function SyncEpochSourceIntake(');
+  if (ile(poza, EKSPORT) !== 1 || ile(poza, sygnowanie) !== Number(maNowyTransport) ||
+      ile(poza, przyjecie) !== Number(maPrzejscie) || bev.length !== 1 + Number(maNowyTransport) + Number(maPrzejscie)) {
+    throw new Error('sejf bez wstawek: nieoczekiwane odwołanie Bev_ poza blokiem dziennika');
+  }
   return wynik;
 }
 

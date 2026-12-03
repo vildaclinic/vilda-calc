@@ -315,6 +315,8 @@
 // i W4 (zwolnienie w N1 zostawia tylko u nadawcy wizytę albo całą kartę z notatką — charakterystyka, pełna wymiana ją
 // dowozi; przy snap i pfull w kwarantannie samo ponowienie zostawia różnicę notatki, ponowienie + sufiks — nie).
 // Każdy describe zaczyna od sprawdzenia, że VildaVault._eventLog istnieje (D1).
+import { priorSyncImportSource } from '../../tools/sync-import-source-delta.mjs';
+import { sealTestEvent } from '../support/bound-legacy-event.mjs';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { utworzAtrapeWorkera, zegarSterowany } from '../support/atrapa-workera-sync.mjs';
 import { sprzatnijUrzadzenia, utworzUrzadzenie, eksportKanoniczny } from '../support/urzadzenie-sync.mjs';
@@ -340,11 +342,18 @@ import path from 'node:path';
 // profili (dodatki w urzadzenie), a urządzenia katalogu p. 5 (s4d7-wspolne.mjs) nie. Okna katalogu trafiają do
 // OKNA_KATALOGU (samokontrola przełącznika w bloku deterministycznym p. 5; lista czyszczona na początku przebiegu).
 const ZRODLO_EMITEROW = zRejestremLancucha();
-function zRejestrem(win) {
+// W archiwalnym modelu floty 221/276 wcześniejszy odbiorca „N” oznacza wydanie #1191
+// (9c03dcaa), sprzed powiązania tożsamości zdarzenia. W światach bez takiej floty N wykonuje bieżący sejf.
+let emitery1191;
+function zRejestrem(win, archiwalny = false) {
+  if (archiwalny && !emitery1191) {
+    const source1191 = priorSyncImportSource('vilda_vault.js', ZRODLO_SEJFU, '3531782d57b83026078c0cb5209d7447717ed64af683aea5aff7d01c51903ea4');
+    emitery1191 = zRejestremLancucha(source1191);
+  }
   const lancuch = [];
   win.VILDA_EVENT_LOG = true;
   if (ECHO_WSZYSTKIE) win.VILDA_EVENT_ECHO = true;
-  zaladujZrodlo(win, ZRODLO_EMITEROW, { lancuch: (z) => { lancuch.push(z); } });
+  zaladujZrodlo(win, archiwalny ? emitery1191 : ZRODLO_EMITEROW, { lancuch: (z) => { lancuch.push(z); } });
   return lancuch;
 }
 const OKNA_KATALOGU = [];
@@ -691,7 +700,7 @@ async function urzadzenie(S, nazwa, zBlizniaka = null, { dodatki = {}, app = nul
   const d = await utworzUrzadzenie({
     atrapa: S.atrapa, nazwa: `${nazwa}-${S.nrUrz}`, zBlizniaka: zBlizniaka ? zBlizniaka.d : undefined, sync: false,
     rejestrMagazynu: false, haslo: HASLO_POCZATKOWE, dodatki: { crypto: kryptoZiarna(S.ziarno * 7919 + S.nrUrz), ...(zEchem(S) ? { VILDA_EVENT_ECHO: true } : {}), ...dodatki },
-    zrodla: sejf === 'N' ? { 'vilda_vault.js': (win) => { lancuch = zRejestrem(win); } } : zrodlaStarszej(sejf, { retencja: ret, lancuch: (l) => { lancuch = l; } }),
+    zrodla: sejf === 'N' ? { 'vilda_vault.js': (win) => { lancuch = zRejestrem(win, S.archiwalnyTransport); } } : zrodlaStarszej(sejf, { retencja: ret, lancuch: (l) => { lancuch = l; } }),
   });
   const U = { d, v: d.vault, ev: d.vault._eventLog, app: sejf, retencja: ret, nazwa, Q: [], setIds: new Set(), stan: null, usuniete: new Set(), znaneNotatki: new Map(), lancuch, swiatWyr: S };
   // E3-PR0e3: każdy zapis rekordu wersji w magazynie urządzenia — do faktu kartyWidziane wyroczni (WYR.obserwujZapis)
@@ -873,6 +882,10 @@ function porownaj(S, U, opis, model, emitery, wpisy) {
 const kartaKoperty = (k) => (k.event.kind === 'pnote' && Array.isArray(k.patientNotes) && k.patientNotes[0] ? k.patientNotes[0].patientId : undefined);
 // Przy liczniku odsyłania (S.odsyl, E3-PR0b) wpis Q ma też jawną kopię koperty (jaw) — ładunek echa u odbiorcy.
 // E3-PR0c: src — 'echo' dla koperty odsyłania poprawionej wizyty (wpis Q z polem src; jawna kopia także przy S.echo).
+function szyfrujZdarzenie(U, k) {
+  if (U.swiatWyr?.archiwalnyTransport || U.app === 'S276') return U.ev.encryptEvent(k);
+  return sealTestEvent(U.v, k);
+}
 async function doKolejki(S, U, k, src = null) {
   if (U.jawnie) { // katalog p. 5: osobne konta, koperta jawna (bez szyfrowania — szyfrowanie pokrywa W3)
     // E3-PR0e1: przy włączonym przełączniku także jawna kopia (jaw — ładunek modelu odsyłania) i źródło wpisu (src).
@@ -881,8 +894,8 @@ async function doKolejki(S, U, k, src = null) {
     return;
   }
   if (S.koalescencja === 'ogon') { await doKolejkiOgon(S, U, Array.isArray(k) ? k : [k], src); return; }
-  const { env } = await U.ev.encryptEvent(k);
-  U.Q.push(Object.freeze({ kind: k.event.kind, key: k.event.key, atISO: k.event.atISO, pid: kartaKoperty(k), env: Object.freeze(env), ...(S.odsyl || zEchem(S) ? { jaw: Object.freeze(json(k)) } : {}), ...(src ? { src } : {}) }));
+  const { env, expected } = await szyfrujZdarzenie(U, k);
+  U.Q.push(Object.freeze({ kind: k.event.kind, key: k.event.key, atISO: k.event.atISO, pid: kartaKoperty(k), env: Object.freeze(env), expected, ...(S.odsyl || zEchem(S) ? { jaw: Object.freeze(json(k)) } : {}), ...(src ? { src } : {}) }));
   S.stat.zdarzen += 1;
 }
 // Kolejka z łączeniem wpisów (S.koalescencja === 'ogon', E2-PR2b): wpisy nigdy niedostarczone (indeks ≥ U.wyslane) są
@@ -900,8 +913,8 @@ function zKoalescencja(S) {
 async function doKolejkiOgon(S, U, koperty, src = null) {
   const nowe = [];
   for (const k of koperty) {
-    const { env } = await U.ev.encryptEvent(k);
-    nowe.push(Object.freeze({ kind: k.event.kind, key: k.event.key, atISO: k.event.atISO, pid: kartaKoperty(k), env: Object.freeze(env), setId: k.event.full ? k.event.full.setId : null, ...(S.odsyl || zEchem(S) ? { jaw: Object.freeze(json(k)) } : {}), ...(src ? { src } : {}) }));
+    const { env, expected } = await szyfrujZdarzenie(U, k);
+    nowe.push(Object.freeze({ kind: k.event.kind, key: k.event.key, atISO: k.event.atISO, pid: kartaKoperty(k), env: Object.freeze(env), expected, setId: k.event.full ? k.event.full.setId : null, ...(S.odsyl || zEchem(S) ? { jaw: Object.freeze(json(k)) } : {}), ...(src ? { src } : {}) }));
     S.stat.zdarzen += 1;
   }
   S.kolejkaLog.push([U.nazwa, nowe[0].kind, nowe[0].key, nowe.length, nowe[0].setId]);
@@ -966,12 +979,13 @@ async function zastosuj(Y, partia, sposob = 'event') {
   for (const e of partia) {
     if (e.k && !ECHO_WSZYSTKIE) { await Y.v.mergeSyncPayload(json(e.k)); continue; } // katalog p. 5: koperta jawna przez mergeSyncPayload
     if (e.k) {
-      const r = await Y.ev.applyEncryptedEvent((await Y.ev.encryptEvent(json(e.k))).env);
+      const {env,expected} = await szyfrujZdarzenie(Y, json(e.k));
+      const r = await Y.ev.applyEncryptedEvent(env,expected);
       if (!r || r.status !== 'applied') throw new Error(`${Y.nazwa}: zdarzenie katalogu ${e.kind} ${e.key} → status ${r && r.status} ${r && (r.reason || r.code || '')}`);
       continue;
     }
-    if (sposob === 'delta') { await Y.v.applyEncryptedDelta(e.env); continue; }
-    const r = await Y.ev.applyEncryptedEvent(e.env);
+    if (sposob === 'delta') { await Y.v.applyEncryptedDelta(e.env,e.expected); continue; }
+    const r = await Y.ev.applyEncryptedEvent(e.env,e.expected);
     if (!r || r.status !== 'applied') throw new Error(`${Y.nazwa}: zdarzenie ${e.kind} ${e.key} → status ${r && r.status} ${r && (r.reason || r.code || '')}`);
   }
 }
@@ -3755,8 +3769,8 @@ async function p7dWariant(S, X, Y, partia, kw, wariant, M, n) {
     const druga = [];
     for (const [i, e] of partia.entries()) {
       if (wariant === 'FIFO' || !kw.includes(i)) { await zastosuj(K, [e]); continue; }
-      const zmiana = { seq: seqOd(i), eid: `00000000-0000-4000-8000-${String(seqOd(i)).padStart(12, '0')}`, payload: { ...e.env, z: 'br' } };
-      const w = await K.ev.applyEncryptedEvent(zmiana.payload);
+      const zmiana = { seq: seqOd(i), eid: e.expected.eid, payload: { ...e.env, z: 'br' } };
+      const w = await K.ev.applyEncryptedEvent(zmiana.payload, e.expected);
       expect(w, `faza 1, ${e.kind} (seq ${zmiana.seq}): wynik zastosowania`).toEqual({ status: 'unreadable', reason: 'format' });
       expect(await M.ev.quarantinePut(zmiana, w, { slotId, appVersion: P7D_WERSJA }), 'quarantinePut').toEqual({ ok: true, nowy: true });
     }
@@ -3770,7 +3784,7 @@ async function p7dWariant(S, X, Y, partia, kw, wariant, M, n) {
       return seqs;
     };
     const ponow = async (r) => {
-      const w = await K.ev.applyEncryptedEvent({ iv: r.iv, data: r.data });
+      const w = await K.ev.applyEncryptedEvent({ iv: r.iv, data: r.data }, {slotId,epoch:0,eid:r.eid});
       expect(w && w.status, `ponowna próba seq ${r.seq}`).toBe('applied');
       druga.push(rodzaj.get(r.seq));
       return zwolnij([r.seq]);
@@ -5217,7 +5231,7 @@ async function dostawaDelt(S, C, Y, { k = Infinity } = {}) {
   Y.lancuch.length = 0;
   const stany = [przed];
   for (const e of partia) {
-    const r = await Y.ev.applyEncryptedEvent(e.env);
+    const r = await Y.ev.applyEncryptedEvent(e.env,e.expected);
     const s = r && r.status;
     st.statusy[s] = (st.statusy[s] || 0) + 1;
     if (s !== 'applied') throw new Error(`${Y.nazwa}: delta ${e.opis} ${e.key} → status ${s} ${r && (r.reason || r.code || '')}`);
@@ -5555,6 +5569,7 @@ async function przebiegFloty(flota, ziarno, { profil = FLOTA_PROFIL, blobC = BLO
   const przes = SWIAT_FLOTA ?? (flota === '221' ? 200000 : 400000);
   const S = swiat(ziarno + przes + (profil === 'pelny' ? 100000 : 0));
   S.profil = profil; S.w2s = false; S.tylkoPOA = true;
+  S.archiwalnyTransport = flota !== 'N';
   S.flota = flota; S.blobC = flota === '221' ? blobC : 'los';
   Object.assign(S.stat, { punktyFloty: [], obiegiPonadLimit: [] });
   S.wyrSwiat = `flota${flota}`;
@@ -5750,8 +5765,8 @@ const ZIELEN_FLOTY = {
   'licznik: wyjątki builderów nośników': 0,
 };
 const OPIS_FLOTY = {
-  221: 'A, B — bieżąca, C — sejf 221 z retencją v1 i deltami',
-  276: 'A, B — bieżąca, C — sejf 276 z retencją v1 (zdarzenia między wszystkimi parami)',
+  221: 'A, B — wydanie #1191, C — sejf 221 z retencją v1 i deltami',
+  276: 'A, B — wydanie #1191, C — sejf 276 z retencją v1 (zdarzenia między wszystkimi parami)',
   N: 'kontrola: A, B, C — bieżąca (transport floty 276)',
 };
 for (const flota of ['221', '276', 'N']) {
@@ -5789,11 +5804,48 @@ for (const flota of ['221', '276', 'N']) {
   });
 }
 
+describe('Odczyt danych starszego urządzenia przez bieżącą aplikację', () => {
+  it('odzyskuje kartę sejfu 276 z potwierdzonej pełnej kopii, a ponowne dostarczenie powiązanego zdarzenia zachowuje jedną wersję', async () => {
+    const atrapa = utworzAtrapeWorkera({tryb:'v37a',eventsEnabled:true,zegar:()=>Date.now()});
+    const old = await utworzUrzadzenie({atrapa,nazwa:'sejf-276',sync:false,zrodla:zrodlaStarszej('S276')});
+    const current = await utworzUrzadzenie({atrapa,nazwa:'bieżący',zBlizniaka:old});
+    const first = await old.zapiszKarte(1,{wzrost:117,masa:22});
+    const material = await old.vault.getSyncMaterial();
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const blob = new TextEncoder().encode(JSON.stringify(await old.vault.exportSyncPayload()));
+    const ciphertext = await crypto.subtle.encrypt({name:'AES-GCM',iv},material.syncEncKey,blob);
+    await atrapa.zasiejSlot({slotId:material.slotId,tokenHash:material.authTokenHash,blob:Buffer.concat([iv,new Uint8Array(ciphertext)])});
+    const delta276 = await old.vault.buildPatientDelta(first.patientId);
+    atrapa.dopisz({slotId:material.slotId,payload:delta276});
+    await current.sync.detectApi();
+    expect(await current.vault.getPatient(first.patientId)).toBeNull();
+    expect(await current.sync.syncPull()).toMatchObject({action:'merged'});
+    expect(current.zadania().some(z=>z.trasa==='snapshot' && z.status===200)).toBe(true);
+    expect(current.zadania().some(z=>z.trasa==='blob' && z.status===200)).toBe(true);
+    expect((await current.vault.getPatient(first.patientId)).snapshots).toHaveLength(1);
+    expect(current.kursor()).toBe(0);
+    const peer = await utworzUrzadzenie({atrapa,nazwa:'nowy-nadawca',zBlizniaka:current,sync:false});
+    krok();
+    const next = await peer.zapiszKarte(1,{wzrost:119,masa:23,zapis:{patientId:first.patientId,forceNewSnapshot:true}});
+    const fresh = await peer.vault._eventLog.buildSnapshotEvent(first.patientId,next.snapshotId,null);
+    const {env,expected} = await sealTestEvent(peer.vault,fresh);
+    for (let delivery=0;delivery<2;delivery++) {
+      expect(await current.vault._eventLog.applyEncryptedEvent(env,expected)).toMatchObject({status:'applied'});
+      const card = await current.vault.getPatient(first.patientId);
+      expect(card.snapshots.map(s=>s.snapshotId).sort()).toEqual([first.snapshotId,next.snapshotId].sort());
+      const saved = await current.vault.exportSyncPayload();
+      const record = saved.patients.find(p=>p.patientId===first.patientId).snapshots.find(s=>s.snapshotId===next.snapshotId);
+      expect(record.payload.user.weight).toBe(23);
+    }
+  });
+});
+
 // Strażniki transportu floty: haki scalania na urządzeniu 276 (AB7 w dostawie do i z 276) i setId haka H1 z pełnej kopii.
 describe.skipIf(!FLOTY.length)('A ≡ B, flota ze starszą aplikacją: strażniki transportu (haki 276, setId H1 po pełnej kopii)', () => {
   d1();
-  it('276 odbiera nagrobek karty starszy niż swoja zmiana: hak H1 z emiterów 276 = model (AB7), pfull w Q_C, A odzyskuje kartę; bieżące odbiera nagrobek z 276 tak samo', async () => {
+  it('276 odbiera nagrobek karty starszy niż swoja zmiana: hak H1 z emiterów 276 = model (AB7), pfull w Q_C, A odzyskuje kartę; wydanie #1191 odbiera nagrobek z 276 tak samo', async () => {
     const S = swiat(961);
+    S.archiwalnyTransport = true;
     S.w2s = false;
     const A = await urzadzenie(S, 'A');
     krok(); const pid = (await mutacja(S, A, 'nowa karta 1', () => A.d.zapiszKarte(1))).wynik.patientId;
@@ -5844,9 +5896,9 @@ describe.skipIf(!FLOTY.length)('A ≡ B, flota ze starszą aplikacją: strażnik
 //   obiegu i → obiegi[i − 1], dłużej niż LO.MAKS_OBIEGOW → ponadObiegi.
 const ECHO_KLONY = process.env.E2_AB_ECHO_KLONY === 'wszystkie';
 async function kopertaNaKlonie(U2, E, k) {
-  const { env } = await E.ev.encryptEvent(k);
-  if (U2.app === 'S221') return U2.v.applyEncryptedDelta(env);
-  return U2.ev.applyEncryptedEvent(env);
+  const { env, expected } = await szyfrujZdarzenie(E,k);
+  if (U2.app === 'S221') return U2.v.applyEncryptedDelta(env,expected);
+  return U2.ev.applyEncryptedEvent(env,expected);
 }
 async function echoNaKlonach(S, Y, koperty, koperty2a) {
   const t0 = performance.now();
@@ -6265,7 +6317,7 @@ const P6F = {
   // z treścią): bieżąca aplikacja czyta przypięcie w chwili zmiany rekordu i odpięcie też (Bgw_stan, vilda_vault.js
   // :1568–1570; odcisk zgodny — starsza aplikacja wróciła do stanu rejestru), więc A, B i C kończą bez gwiazdki.
   // Gwiazdka w widoku bieżącym (rekord złożony z przypięciem) byłaby błędem bieżącej aplikacji bez klasy floty.
-  'Przypięcie i odpięcie na 221 wersji z bieżącej aplikacji (odcisk zgodny z treścią): bieżąca aplikacja widzi odpięcie': {
+  'Przypięcie i odpięcie na 221 wersji z #1191 (odcisk zgodny z treścią): #1191 widzi odpięcie': {
     ci: true, kontrolaN: true, app: 'S221', baza: (S, app) => p6fBaza(S, app),
     kroki: async (u) => {
       await p6gwiazdka(u, u.C, u.v, true);
@@ -6342,6 +6394,7 @@ async function p6fSwiat(nr0, sc) {
   if (!(sc.nrSwiata != null ? nr >= 40 && nr < 80 : nr < 40)) throw new Error(`scenariusz floty ${nr}: poza światami 800–839 (kontrole C = N — 840–879)`);
   ustaw(START);
   const S = swiat(800 + nr);
+  S.archiwalnyTransport = sc.app === 'S221' || sc.app === 'S276';
   const los = rng(0x6800 + nr);
   vi.spyOn(Math, 'random').mockImplementation(() => (S.losAlt || los)());
   S.w2s = false; S.nrKroku = 0; S.wyrSwiat = 'p6f';
@@ -6510,7 +6563,7 @@ const P6F_LITERALY = {
     fakty: { A: 'Kosz pod X', B: 'Kosz pod X', C: 'Kosz pod X' },
     kliniczny: { A: 'karty X[y:31] | Kosz x@X:30 | notatki -', B: 'karty X[y:31] | Kosz x@X:30 | notatki -', C: 'karty X[y:31] | Kosz x@X:30 | notatki -' },
   },
-  'Przypięcie i odpięcie na 221 wersji z bieżącej aplikacji (odcisk zgodny z treścią): bieżąca aplikacja widzi odpięcie': {
+  'Przypięcie i odpięcie na 221 wersji z #1191 (odcisk zgodny z treścią): #1191 widzi odpięcie': {
     W1: { AB: [], BC: [], CA: [] },
     W4: { kliniczny: { A: 'karty P[v:20 w:21] | Kosz - | notatki -', B: 'karty P[v:20 w:21] | Kosz - | notatki -', C: 'karty P[v:20 w:21] | Kosz - | notatki -' }, obiegi: 1, ok: true, pary: { AB: [], BC: [], CA: [] } },
     fakty: { A: 'karta P, rev 2, _pinned 0, _pinnedState jest, _contentAtISO jest', B: 'karta P, rev 2, _pinned 0, _pinnedState jest, _contentAtISO jest', C: 'karta P, rev 2, _pinned 0, _pinnedState jest, _contentAtISO jest' },
@@ -6659,7 +6712,7 @@ const P6F_ODSYL = {
   'Gwiazdka i odpięcie na 221 na wersji zapisanej na 221 (obie kopie bez W3): odbiorca bierze całą nowszą wersję': { literal: {}, wiersze: { 'blob221:po2a': 6, 'blob221:surowe': 6 } },
   '276: nowa wersja na C, A dopisuje tożsamość wizyty; echo na klonach': { klony: { drugiRzad: 0, drugiRzad2a: 0, obiegi: [0, 0, 0, 0], ponadObiegi: 0, prob: 1, przezStarsza: { doInnych: 0, doNadawcy: 0, po2a: 1, prob: 1 } }, literal: {}, wiersze: { 'zdarzenie276:po2a': 2, 'zdarzenie276:surowe': 2 } },
   'Same bieżące urządzenia: Kosz w zwróconej starej karcie, potem „Usuń pacjenta” karty scalonej': { literal: { 'zdarzenie|karta|w ładunku|nagłówek karty': { nowe: 1, wyk: 1 } }, wiersze: { 'zdarzenie:po2a': 1, 'zdarzenie:surowe': 3, 'zdarzenie:wyk': 1 } },
-  'Przypięcie i odpięcie na 221 wersji z bieżącej aplikacji (odcisk zgodny z treścią): bieżąca aplikacja widzi odpięcie': { literal: {}, wiersze: {} },
+  'Przypięcie i odpięcie na 221 wersji z #1191 (odcisk zgodny z treścią): #1191 widzi odpięcie': { literal: {}, wiersze: {} },
   'Poprawka na 221 bez wysłania, „Usuń pacjenta” na A, B zwraca kartę: poprawka usunięta z kartą przed wysłaniem': { literal: {}, wiersze: {} },
   'Poprawka na C bez wysłania, „Usuń pacjenta” na A, B zwraca kartę — C = N (poprawka zostaje)': { literal: {}, wiersze: {} },
   "„Wykonane” na B, potem cofnięcie na 276 (starsza aplikacja bez chwili oznaczenia)": {"literal": {"zdarzenie276|pnote|w ładunku|inne": {"nowe": 0, "wyk": 1}, "zdarzenie|pnote|w ładunku|inne": {"nowe": 0, "wyk": 1}}, "wiersze": {"zdarzenie276:po2a": 1, "zdarzenie276:surowe": 1, "zdarzenie276:wyk": 1, "zdarzenie:po2a": 1, "zdarzenie:surowe": 1, "zdarzenie:wyk": 1}},
@@ -6670,7 +6723,7 @@ const P6F_ODSYL = {
 describe('A ≡ B, flota ze starszą aplikacją: scenariusze deterministyczne (literały: D par, stan kliniczny, W4, wyrocznia, licznik)', () => {
   d1();
   for (const [nr, [nazwa, sc]] of Object.entries(P6F).entries()) {
-    it.skipIf(!sc.ci && !P6F_WSZYSTKIE)(`${sc.ci ? '' : '(ręcznie) '}${nazwa}`, async () => {
+    it.skipIf(!sc.ci && !P6F_WSZYSTKIE)(`${sc.app === 'N' ? 'wersja bieżąca' : 'flota historyczna, A/B #1191'}: ${sc.ci ? '' : '(ręcznie) '}${nazwa}`, async () => {
       const u = await p6fSwiat(nr, sc);
       const w = await p6fOcen(u, nazwa);
       const fakty = sc.fakty ? await sc.fakty(u) : {};
@@ -7258,6 +7311,7 @@ async function stres(wariant) {
   const t0 = performance.now();
   ustaw(START);
   const S = swiat(970 + nr);
+  S.archiwalnyTransport = wr.app !== 'N';
   const los = rng(0x6970 + nr);
   vi.spyOn(Math, 'random').mockImplementation(() => (S.losAlt || los)());
   S.w2s = false; S.nrKroku = 0;
@@ -7356,7 +7410,7 @@ const ZIELEN_STRESU = (wr) => ({
 describe.skipIf(!STRES || !ODSYL)('A ≡ B, flota ze starszą aplikacją: stres — echo jednego scalenia pełnej kopii w dużym świecie (budżet minuty slotu, literał STRES_ODSYL)', () => {
   d1();
   for (const wariant of STRES_WARIANTY) {
-    it(`${wariant}, ${STRES_KART} kart${STRES_TRESC ? `, wypełniacz ${STRES_TRESC} liter` : ''}: eksport A = eksport B, budżet minuty slotu warstwy wyk, obieg kontrolny 0${STRES_DOMYSLNY && STRES_ODSYL[wariant] ? '; literał STRES_ODSYL' : ''}`, async () => {
+    it(`${STRES_WARIANTY_ZNANE[wariant].app === 'N' ? 'wersja bieżąca' : 'flota historyczna, A/B #1191'}: ${wariant}, ${STRES_KART} kart${STRES_TRESC ? `, wypełniacz ${STRES_TRESC} liter` : ''}: eksport A = eksport B, budżet minuty slotu warstwy wyk, obieg kontrolny 0${STRES_DOMYSLNY && STRES_ODSYL[wariant] ? '; literał STRES_ODSYL' : ''}`, async () => {
       const w = await stres(wariant);
       console.log(`E3-AB stres ${wariant}`, JSON.stringify(w));
       if (process.env.E2_AB_WYNIKI) appendFileSync(process.env.E2_AB_WYNIKI, JSON.stringify({ typ: 'stres', regula: ODSYL_REGULA, ...w }) + '\n');

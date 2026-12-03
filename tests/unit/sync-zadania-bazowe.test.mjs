@@ -1,4 +1,7 @@
-// Aktualny kontrakt: obie ścieżki /changes pobierają najwyżej 200 wpisów. Potwierdzony kursor dotyczy
+// Dziewięć historycznych kombinacji wykonuje oryginalny sejf i synchronizator wydania 1.1.678 (9c03dcaa).
+// Dwie bieżące kombinacje wykonują te same zadania z kopertami /events i potwierdzają treść wizyt.
+// Starszy /delta nie niesie niezależnej tożsamości nadawcy. Odbiorca po aktualizacji pobiera pełną kopię.
+// Kontrakt wspólny dla obu wydań: obie ścieżki /changes pobierają najwyżej 200 wpisów. Potwierdzony kursor dotyczy
 // jednego konta i slotu. Pełne pobranie sprawdza aktualny odcisk i przejmuje pokrycie dziennika ze scalonej kopii.
 // Poniższe notatki opisują pochodzenie scenariuszy i zachowanie ich pierwotnych wersji.
 //
@@ -71,7 +74,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { utworzAtrapeWorkera, zegarSterowany } from '../support/atrapa-workera-sync.mjs';
 import { cisza, sprzatnijUrzadzenia, utworzUrzadzenie } from '../support/urzadzenie-sync.mjs';
-import { HASLO_B } from './sesja-zapisu-uprzaz.mjs';
+import { priorSyncImportSource } from '../../tools/sync-import-source-delta.mjs';
+import { zaladujZrodlo } from '../support/sejf-bez-wstawek.mjs';
+import { HASLO_B, zrodlo } from './sesja-zapisu-uprzaz.mjs';
 
 beforeEach(() => { vi.spyOn(Math, 'random').mockReturnValue(0.5); });
 afterEach(async () => {
@@ -102,16 +107,31 @@ function flagaKlienta(w, d) {
   return d;
 }
 
+// Te same obrazy bajtowe co w opublikowanej 1.1.678, także w płytkiej kopii CI.
+const wydanie678 = {
+  'vilda_vault.js': '3531782d57b83026078c0cb5209d7447717ed64af683aea5aff7d01c51903ea4',
+  'vilda_sync.js': 'ba11ceb1850886e69161bbc8adaf8f4dfc11dea7615b15ba75f885deb4b3e7d5',
+};
+const historyczneZrodla = Object.fromEntries(Object.entries(wydanie678).map(([plik, sha]) => {
+  let obraz;
+  return [plik, win => {
+    obraz ??= priorSyncImportSource(plik, zrodlo(plik), sha);
+    return zaladujZrodlo(win, obraz);
+  }];
+}));
+
 // ── Świat: atrapa, A (nowe konto, karta 1), B (bliźniak A przed jakąkolwiek synchronizacją), C (inne konto, leniwie) ──
 async function swiat(w) {
   const atrapa = utworzAtrapeWorkera({ ...w.atrapa, zegar: zegarSterowany() });
-  const A = flagaKlienta(w, await utworzUrzadzenie({ atrapa, nazwa: 'A' }));
-  const B = flagaKlienta(w, await utworzUrzadzenie({ atrapa, nazwa: 'B', zBlizniaka: A }));
+  const zrodla = w.historyczny ? historyczneZrodla : undefined;
+  const A = flagaKlienta(w, await utworzUrzadzenie({ atrapa, nazwa: 'A', zrodla: w.staryNadawca ? historyczneZrodla : zrodla }));
+  const B = flagaKlienta(w, await utworzUrzadzenie({ atrapa, nazwa: 'B', zBlizniaka: A, zrodla }));
   await A.zapiszKarte(1);
-  const s = { atrapa, A, B, karty: {}, C: null };
+  const wyslij = w.historyczny || w.staryNadawca ? A.wyslijHistorycznaDelteKarty : A.wyslijDelteKarty;
+  const s = { atrapa, A, B, wyslij, karty: {}, C: null };
   s.daj = async (nazwa) => {
     if (nazwa !== 'C') return s[nazwa];
-    if (!s.C) s.C = flagaKlienta(w, await utworzUrzadzenie({ atrapa, nazwa: 'C', haslo: HASLO_B }));
+    if (!s.C) s.C = flagaKlienta(w, await utworzUrzadzenie({ atrapa, nazwa: 'C', haslo: HASLO_B, zrodla }));
     return s.C;
   };
   s.wszystkie = () => [s.A, s.B, s.C].filter(Boolean);
@@ -131,7 +151,7 @@ async function zBrama(s, d, wywolaj, opis) {
 async function zapiszIWyslij(s, i) {
   const k = await s.A.zapiszKarte(i);
   s.karty[i] = k.patientId;
-  expect(await s.A.wyslijDelteKarty(k.patientId), `delta karty ${i} wysłana beaconem`).toBe(true);
+  expect(await s.wyslij(k.patientId), `delta karty ${i} wysłana beaconem`).toBe(true);
   await cisza(s.wszystkie());
 }
 
@@ -141,7 +161,7 @@ const KROKI = {
   B1: (s) => zBrama(s, s.B, () => s.B.sync.syncPull({ pierwszePobranie: true }), (r) => r.action),
   async P4(s) { s.karty[3] = (await s.A.zapiszKarte(3)).patientId; },
   B2: (s) => zBrama(s, s.A, () => s.A.sync.syncFull(), (r) => `${r.pull.action}/${r.push.action}`),
-  async P5(s) { expect(await s.A.wyslijDelteKarty(s.karty[3])).toBe(true); await cisza(s.wszystkie()); },
+  async P5(s) { expect(await s.wyslij(s.karty[3])).toBe(true); await cisza(s.wszystkie()); },
   B3: (s) => zBrama(s, s.B, () => s.B.sync.syncPull(), (r) => r.action),
   P6: (s) => zapiszIWyslij(s, 4),
   B4: (s) => zBrama(s, s.B, () => s.B.sync.syncPull(), (r) => r.action),
@@ -557,7 +577,22 @@ const DOMYSLNIE = {
   },
 };
 
-describe.each([...WARIANTY, ...WARIANTY_DOMYSLNE])('E2-PR0 zapis bazowy vilda_sync.js: $nazwa', (w) => {
+const HISTORYCZNE = [...WARIANTY, ...WARIANTY_DOMYSLNE].map(w => ({ ...w, historyczny: true, nazwa: '1.1.678, ' + w.nazwa }));
+const BIEZACE = [
+  { nazwa: 'bieżący, uwierzytelnione zdarzenia, stronicowanie wyłączone', atrapa: { tryb: 'v37a', eventsEnabled: true }, flaga: '0', dziennik: '0' },
+  { nazwa: 'bieżący, uwierzytelnione zdarzenia, domyślne stronicowanie', atrapa: { tryb: 'v37a', eventsEnabled: true }, domyslnie: true, dziennik: '0' },
+];
+const KARTA_PO_KROKU = { B1: 2, B2: 2, B3: 3, B4: 4, B5: 4, B8: 8, B9: 3, B10: 2, B11: 2, B12: 2, B13: 3 };
+async function sprawdzKarte(zrodlo, odbiorca, id) {
+  const wyslana = await zrodlo.vault.getPatient(id);
+  const odebrana = await odbiorca.vault.getPatient(id);
+  expect(wyslana.snapshots.length).toBeGreaterThan(0);
+  expect(odebrana?.patientId).toBe(id);
+  const wizyty = karta => karta.snapshots.map(({snapshotId, payload}) => ({snapshotId, payload}));
+  expect(wizyty(odebrana)).toEqual(wizyty(wyslana));
+}
+
+describe.each([...HISTORYCZNE, ...BIEZACE])('E2-PR0 zapis bazowy vilda_sync.js: $nazwa', (w) => {
   const scenariusze = SCENARIUSZE.filter((sc) => !sc.tryby || sc.tryby.includes(w.atrapa.tryb));
   it.each(scenariusze.map((sc) => [`${sc.id} ${sc.nazwa}`, sc]))('%s', async (_opis, sc) => {
     if (w.domyslnie) { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(Date.UTC(2026, 10, 2, 9, 0, 0)); }
@@ -569,7 +604,8 @@ describe.each([...WARIANTY, ...WARIANTY_DOMYSLNE])('E2-PR0 zapis bazowy vilda_sy
     const zm = d.znacznikMagazynu();
     const r = await KROKI[sc.id](s);
     expect(d.rzutOsi({ od: z }), `${sc.id}: oś urządzenia ${sc.urzadzenie}`).toEqual(dom && dom.os ? dom.os : sc.os);
-    expect(d.rzutMagazynu({ od: zm }).map(key=>key.replace(d.win.VildaVault.getCurrentUser().userId,'<użytkownik>')), `${sc.id}: zapisy kluczy vilda-sync-* / vilda-cloud-etag-*`).toEqual(sc.magazyn);
+    const oczekiwaneZapisy = w.historyczny ? sc.magazyn : sc.magazyn.map(k => k.replace('cursor-v2:', 'cursor-v3:'));
+    expect(d.rzutMagazynu({ od: zm }).map(key=>key.replace(d.win.VildaVault.getCurrentUser().userId,'<użytkownik>')), `${sc.id}: zapisy kluczy vilda-sync-* / vilda-cloud-etag-*`).toEqual(oczekiwaneZapisy);
     const kursor = sc.kursor && typeof sc.kursor === 'object' ? sc.kursor[w.atrapa.tryb] : sc.kursor;
     if (kursor !== undefined) expect(d.kursor(), `${sc.id}: kursor`).toBe(kursor);
     if (sc.wynik) sc.wynik(r);
@@ -590,9 +626,40 @@ describe.each([...WARIANTY, ...WARIANTY_DOMYSLNE])('E2-PR0 zapis bazowy vilda_sy
       else expect(status).toMatchObject(dom.drain);
     }
     expect(wszystkie.filter((x) => x.transport === 'fetch-okna'), 'beacony bez rezerwy fetch okna').toEqual([]);
-    expect(wszystkie.filter((x) => x.trasa === 'events'), 'bez POST /events (dziennik uśpiony)').toEqual([]);
+    if (w.historyczny) {
+      expect(wszystkie.filter(x => x.trasa === 'events'), 'stary nadawca używał /delta').toEqual([]);
+    } else {
+      expect(wszystkie.filter(x => x.trasa === 'delta'), 'aktualny nadawca używa /events').toEqual([]);
+      const liczbaWysylek = sc.przygotuj.reduce((n,k) => n + (k === 'P9' ? 2 : Number(['P2','P5','P6','P8'].includes(k))), 0);
+      expect(wszystkie.filter(x => x.trasa === 'events').map(x => [x.metoda,x.transport]), 'każdą przygotowaną kartę wysłano raz')
+        .toEqual(Array.from({ length: liczbaWysylek }, () => ['POST','beacon']));
+      if (KARTA_PO_KROKU[sc.id]) await sprawdzKarte(s.A, d, s.karty[KARTA_PO_KROKU[sc.id]]);
+      if (sc.id === 'B11' || sc.id === 'B12') expect(await d.vault.getPatient(s.karty[4])).toBeNull();
+    }
     expect(d.vault._eventLog.gateOpen(), 'bramka kolejki sejfu zamknięta').toBe(false);
     expect(wszystkie.filter((x) => x.pozaKontraktem).length, 'usterki POZA KONTRAKTEM tylko jawne (B5)').toBe(sc.pozaKontraktem || 0);
+    expect(s.atrapa.naruszenia).toEqual([]);
+  });
+});
+
+describe.each(['v36','v37a'])('pełna kopia przy przejściu 1.1.678 → bieżąca, Worker %s', tryb => {
+  it('bieżący odbiorca odtwarza zapisaną wizytę ze starszego urządzenia przez potwierdzoną kopię', async () => {
+    const s = await swiat({ atrapa: {tryb, eventsEnabled:false}, staryNadawca:true, flaga:'0' });
+    await KROKI.B0(s);
+    await zapiszIWyslij(s,2);
+    await KROKI.B1(s);
+    expect(await s.B.vault.getPatient(s.karty[2])).toBeNull();
+    expect(s.B.kursor()).toBe(0);
+    const przed = s.atrapa.zadania.length;
+    expect((await s.A.sync.syncFull()).push.action).toBe('uploaded');
+    await cisza(s.wszystkie());
+    expect((await s.B.sync.syncPull()).action).toBe('merged');
+    await cisza(s.wszystkie());
+    await sprawdzKarte(s.A,s.B,s.karty[2]);
+    const ruch = s.atrapa.zadania.slice(przed);
+    expect(ruch.some(x => x.urzadzenie === 'A' && x.trasa === 'snapshot-commit' && x.metoda === 'POST')).toBe(true);
+    expect(ruch.filter(x => x.urzadzenie === 'B' && ['snapshot','blob'].includes(x.trasa)).map(x => x.trasa))
+      .toEqual(['snapshot','blob','snapshot']);
     expect(s.atrapa.naruszenia).toEqual([]);
   });
 });

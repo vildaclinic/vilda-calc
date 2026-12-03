@@ -30,6 +30,7 @@
 // magazynu nagrobków kart.
 // Prawdziwy vilda_vault.js w uprzęży tests/support/urzadzenie-sync.mjs; dane WYŁĄCZNIE FIKCYJNE („Testowy Jan…”), bez PESEL.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { sealTestEvent } from '../support/bound-legacy-event.mjs';
 import { utworzAtrapeWorkera, zegarSterowany } from '../support/atrapa-workera-sync.mjs';
 import { sprzatnijUrzadzenia, utworzUrzadzenie } from '../support/urzadzenie-sync.mjs';
 import { zrodlaStarszej } from '../support/starsza-aplikacja.mjs';
@@ -127,14 +128,21 @@ const blad = async (f) => { try { await f(); return null; } catch (e) { return (
 // Koperty urządzenia (wersje kart, nagrobki kart, wpisy Kosza) zaszyfrowane jak z kolejki.
 async function koperty(d, { wersje = [], nagrobki = [], kosz = [] }) {
   const ev = d.vault._eventLog;
-  const z = async (k) => (await ev.encryptEvent(k)).env;
+  const z = k => sealTestEvent(d.vault, k);
   const out = [];
   for (const [P, sid] of wersje) out.push(await z(await ev.buildSnapshotEvent(P, sid, null)));
   for (const P of nagrobki) out.push(await z(await ev.buildPatientTombstoneEvent(P, null)));
   for (const sid of kosz) out.push(await z(await ev.buildSnapshotTombstoneEvent(sid, null)));
   return out;
 }
-async function stosuj(d, lista) { const r = []; for (const env of lista) { krok(); r.push((await d.vault._eventLog.applyEncryptedEvent(env)).status); } return r; }
+async function stosuj(d, lista) {
+  const wyniki = [];
+  for (const { env, expected } of lista) {
+    krok();
+    wyniki.push((await d.vault._eventLog.applyEncryptedEvent(env, expected)).status);
+  }
+  return wyniki;
+}
 const wersjeKarty = async (d, P) => (await d.adapter.listSnapshotsForUser(uid(d), P)).map((s) => [P, s.snapshotId]);
 async function pelne(pary) { const w = []; for (const [z, na] of pary) { krok(); w.push(await blad(() => scal(z, na))); } return w.filter(Boolean); }
 

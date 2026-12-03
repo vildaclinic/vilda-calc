@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { sealTestDelta } from '../support/bound-legacy-event.mjs';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 import { wytnijFunkcje } from './sesja-zapisu-uprzaz.mjs';
 import { POPRAWKA_PO_KOSZU_W_KARCIE_SCALONEJ } from '../support/czesci-wydania.mjs';
@@ -994,26 +995,42 @@ describe('P-SYNC-WLASCICIEL — wynik scalania i odświeżenie listy pacjentów 
   function oknoIntegracji(vault) {
     const zdarzenia = [];
     class CustomEvent { constructor(type, init) { this.type = type; this.detail = init ? init.detail : undefined; } }
-    let ostatnie = null;
-    // Ta sama funkcja sejfu; zapamiętujemy jej obietnicę, żeby poczekać na koniec scalania przed liczeniem zdarzeń.
-    const sejf = Object.assign(Object.create(vault), { applyEncryptedDelta: (z) => (ostatnie = vault.applyEncryptedDelta(z)) });
+    let ostatnie, scalone, seq = 0;
+    const sejf = {...vault, _eventLog:{...vault._eventLog, async applyEncryptedEvent(...args) {
+      const row = await vault._eventLog.applyEncryptedEvent(...args);
+      scalone = row.result;
+      return row;
+    }}};
     const win = {
       CustomEvent, localStorage: magazyn(), sessionStorage: magazyn(), navigator: { sendBeacon: () => true },
       setTimeout: (...a) => setTimeout(...a), clearTimeout: (...a) => clearTimeout(...a), setInterval: () => 0, clearInterval: () => {},
       addEventListener() {}, removeEventListener() {},
       document: { addEventListener() {}, removeEventListener() {}, dispatchEvent(ev) { zdarzenia.push(ev.type); return true; }, hidden: false },
-      VildaVault: sejf,
-      VildaSync: { syncPush: () => Promise.resolve(), syncPull: () => Promise.resolve(), onSyncStart() {}, onSyncComplete() {}, onSyncError() {} },
+      VildaVault: sejf, crypto: globalThis.crypto, AbortController, TextEncoder, TextDecoder,
+      VILDA_SYNC_WORKER_URL: 'https://journal.test.invalid',
     };
     win.window = win; win.self = win; win.top = win;
+    loadBrowserScript('vilda_sync.js', win);
+    const apply = win.VildaSync.applyRealtimeFrame;
+    win.VildaSync.applyRealtimeFrame = frame => (ostatnie = apply(frame));
     loadBrowserScript('vilda_sync_integration.js', win);
     return {
       odswiezenia: () => zdarzenia.filter((t) => t === 'vilda:sync-merged').length,
-      async zastosuj(z) {
-        win.VildaSyncIntegration.applyDelta(z);
-        const wynik = await ostatnie;
-        await chwila(5);
-        return wynik;
+      async zastosuj({env, expected}) {
+        const row = {seq:++seq, eid:expected.eid, payload:env};
+        const transport = vi.spyOn(globalThis,'fetch').mockImplementation(async url => {
+          const path = new URL(url).pathname;
+          if (path === '/v1/health') return Response.json({api:37,sqlite:true,features:['events','changes-paged']});
+          if (path === '/v1/slots/'+expected.slotId+'/changes') return Response.json({format:'sql',oldestSeq:1,headSeq:row.seq,nextSince:row.seq,deltas:[row]});
+          throw new Error('Nieoczekiwane żądanie: '+path);
+        });
+        try {
+          await win.VildaSync.detectApi();
+          win.VildaSyncIntegration.applyDelta(env,row);
+          expect(await ostatnie).toMatchObject({ok:true,kursor:true});
+          await chwila(5);
+          return scalone;
+        } finally { transport.mockRestore(); }
       },
     };
   }
@@ -1031,7 +1048,7 @@ describe('P-SYNC-WLASCICIEL — wynik scalania i odświeżenie listy pacjentów 
     const [pY, pX] = await delty(A, [Y]);
     const okno = oknoIntegracji(B.v);
     const nazwy = { [X]: 'X', [Y]: 'Y' };
-    const delta = { Y: await B.v.encryptPayloadForCurrentUser(pY), X: await B.v.encryptPayloadForCurrentUser(pX) };
+    const delta = { Y: await sealTestDelta(B.v,pY), X: await sealTestDelta(B.v,pX) };
     let usuniete = 0;
     for (const k of kolejnoscDelt.startsWith('Y') ? ['Y', 'X'] : ['X', 'Y']) {
       const przed = await listaKart(B, nazwy), zdarzenPrzed = okno.odswiezenia();
@@ -1065,7 +1082,7 @@ describe('P-SYNC-WLASCICIEL — wynik scalania i odświeżenie listy pacjentów 
     await B.v.updateSnapshotPayload(X, idPo(et, 'x1'), zapis([61]), { preserveSavedAt: false });
     const [pX] = await delty(B, [X]);
     const okno = oknoIntegracji(A.v);
-    const wynik = await okno.zastosuj(await A.v.encryptPayloadForCurrentUser(pX));
+    const wynik = await okno.zastosuj(await sealTestDelta(A.v,pX));
     expect(await listaKart(A, { [X]: 'X', [Y]: 'Y' })).toEqual(['Y']);
     expect(wynik.addedPatientCount).toBe(0);
     expect(await trescWersji(A, Y, idPo(et, 'x1')), 'x1 pod Y z poprawką z B').toBe('61:120.5');
@@ -2799,7 +2816,7 @@ describe('P-SYNC-WLASCICIEL — delty po „Scal pacjentów” a odrzucony sendB
   const ADRES = 'https://sync.test.invalid';
   function integracja(vault, beacon) {
     const wysylki = [];
-    const sejf = Object.assign(Object.create(vault), { getSyncMaterial: async () => ({ slotId: 'test-slot', authToken: 'test-token' }) });
+    const sejf = Object.assign(Object.create(vault), { getSyncMaterial: async () => ({ ...(await vault.getSyncMaterial()), authToken: 'test-token' }) });
     const win = {
       CustomEvent: class { constructor(type, init) { this.type = type; this.detail = init ? init.detail : undefined; } },
       localStorage: magazyn(), sessionStorage: magazyn(),
@@ -2815,7 +2832,7 @@ describe('P-SYNC-WLASCICIEL — delty po „Scal pacjentów” a odrzucony sendB
       addEventListener() {}, removeEventListener() {},
       document: { addEventListener() {}, removeEventListener() {}, dispatchEvent() { return true; }, hidden: false },
       VildaVault: sejf, VILDA_SYNC_WORKER_URL: ADRES,
-      VildaSync: { syncPush: () => Promise.resolve(), syncPull: () => Promise.resolve(), onSyncStart() {}, onSyncComplete() {}, onSyncError() {} },
+      VildaSync: { detectApi: async () => ({features:['events']}), syncPush: () => Promise.resolve(), syncPull: () => Promise.resolve(), onSyncStart() {}, onSyncComplete() {}, onSyncError() {} },
     };
     win.window = win; win.self = win; win.top = win;
     win.localStorage.setItem('vilda-sync-enabled-v1', 'true');
@@ -2823,10 +2840,15 @@ describe('P-SYNC-WLASCICIEL — delty po „Scal pacjentów” a odrzucony sendB
     return wysylki;
   }
   // Delty na adres delty; treść odszyfrowana kluczem nadawcy.
-  const delt = (wysylki) => wysylki.filter((w) => w.u === `${ADRES}/v1/slots/test-slot/delta`);
+  const delt = (wysylki) => wysylki.filter((w) => w.u.startsWith(ADRES + '/v1/slots/') && w.u.endsWith('/events'));
   async function tresc(v, w) {
-    const { token, payload } = JSON.parse(w.cialo);
+    const {token, events} = JSON.parse(w.cialo);
+    expect(events).toHaveLength(1);
+    const [payload] = events;
     const p = await v.decryptPayloadForCurrentUser(payload.iv, payload.data);
+    const {slotId} = await v.getSyncMaterial();
+    expect(w.u).toBe(ADRES + '/v1/slots/' + slotId + '/events');
+    expect(p.eventBinding).toEqual({version:1, slotId, epoch:0, eid:payload.eid});
     return { token, karty: (p.patients || []).map((k) => k.patientId), nagrobki: (p.tombstones || []).map((t) => t.patientId) };
   }
   async function czekajNa(warunek, ms = 5000) {
@@ -3374,18 +3396,16 @@ describe('strażniki źródła (P-SYNC-WLASCICIEL)', () => {
     expect(le).toContain('l+=Bsw_f.dodane,w+=Bsw_f.usuniete;y+=Bsw_f.zabrane;');
   });
 
-  it('integracja: karta, nagrobek pacjenta i notatka używają fallbacku; pozostałe beacony zachowują dotychczasową ścieżkę', () => {
+  it('integracja: sześć rodzajów zmiany używa /events i wspólnego fallbacku odrzuconego beaconu', () => {
     const integ = readFileSync(path.join(repoRoot, 'vilda_sync_integration.js'), 'utf8');
-    const funkcja = (nazwa) => integ.slice(integ.indexOf(`function ${nazwa}(t){`), integ.indexOf('}catch{}}', integ.indexOf(`function ${nazwa}(t){`)) + 9);
-    for (const f of ['At', 'gt', 'Bt']) {
-      const wysylka = f === 'Bt' ? 'try{Bsb_wyslij(u,l,current)}catch{}' : 'Bsb_wyslij(u,l,current)';
-      expect(funkcja(f), f).toContain('l=typeof n.Blob=="function"?new n.Blob([a],{type:"text/plain"}):a;' + wysylka);
-      expect(funkcja(f), f).not.toContain('n.navigator.sendBeacon(u,l)');
+    for (const f of ['At', 'gt', 'Bt', 'Ut', 'Qv0', 'Qv1']) {
+      const sender = wytnijFunkcje(integ, f);
+      expect(sender, f).toContain('return publishDirectEvent(i,o,current);');
+      expect(sender, f).not.toContain('n.navigator.sendBeacon(');
     }
+    const publish = wytnijFunkcje(integ, 'publishDirectEvent');
+    expect(publish).toContain("Bsb_wyslij(A() + '/v1/slots/' + material.slotId + '/events', body, current)");
     expect(integ).toContain('function Bsb_wyslij(u,l,current){if(current&&!current()||!PatientClinicalLegacyAllowed("direct-delta"))return!1;var ok=!1;try{ok=n.navigator.sendBeacon(u,l)===!0}catch{}if(ok||typeof n.fetch!="function")return ok;');
-    for (const f of ['Ut', 'Qv0', 'Qv1']) {
-      expect(funkcja(f), f).toContain('try{if(current()&&PatientClinicalLegacyAllowed("direct-delta"))n.navigator.sendBeacon(u,l)}catch{}');
-    }
   });
 
   it('„Scal pacjentów” zapisuje przeniesioną wersję przez Bsw_poScaleniu; adaptery mają odczyt wersji po kluczu', () => {

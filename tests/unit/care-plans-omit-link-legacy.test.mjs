@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { randomUUID } from 'node:crypto';
+import { deliverDirectDelta, expectedTestEvent } from '../support/bound-legacy-event.mjs';
 import { FICTIONAL_DAY, addHistory, clinicalFields, closeDevices, fictionalDevice, fictionalPlan, mutate,
   noteIds, operationId, ordinaryResult, parentNote, rawNote, sharedIdentityDevice } from '../support/care-plans-pr4-legacy-fixture.mjs';
 
@@ -105,7 +107,7 @@ describe('PR4 documentation survives actual immutable vault237 without new V1 fi
     } finally { closeDevices(devices); }
   });
 
-  it.each(['parent-first', 'children-first'])('transports actual prior-client encrypted deltas in %s order without duplicating original records', async order => {
+  it.each(['parent-first', 'children-first'])('keeps prior-client records through a verified backup and current device deltas in %s order without duplicates', async order => {
     const devices = [];
     try {
       const source = await fictionalDevice(devices), fixture = await fictionalPlan(source), expected = await pairedActions(source, fixture);
@@ -117,13 +119,24 @@ describe('PR4 documentation survives actual immutable vault237 without new V1 fi
       await assertRetained(prior, fixture, expected, { lostLineage: true });
 
       const restored = await sharedIdentityDevice(devices, source, { seed: false });
-      await restored.vault.applyEncryptedDelta(await prior.vault.buildPatientDelta(fixture.patientId));
-      const priorDeltas = [];
-      for (const note of ordered.slice().reverse()) priorDeltas.push(await prior.vault.buildNoteDelta(note.id));
-      for (const delta of priorDeltas) await restored.vault.applyEncryptedDelta(delta);
+      const legacy = [await prior.vault.buildPatientDelta(fixture.patientId)];
+      for (const note of ordered.slice().reverse()) legacy.push(await prior.vault.buildNoteDelta(note.id));
+      for (const delta of legacy) {
+        const expectedEvent = await expectedTestEvent(restored.vault, randomUUID());
+        expect(await restored.vault.applyEncryptedDelta(delta, expectedEvent)).toBeNull();
+      }
+      expect(await restored.vault.getPatient(fixture.patientId)).toBeNull();
+      expect(noteIds(await restored.vault.exportSyncPayload())).toEqual([]);
+
+      const updated = await fictionalDevice(devices);
+      await updated.vault.restoreVaultBackup(await prior.vault.exportVaultBackup(), prior.password, { label: 'Fikcyjna aktualizacja PR4' });
+      await assertRetained(updated, fixture, expected, { lostLineage: true });
+      const current = [await updated.vault.buildPatientDelta(fixture.patientId)];
+      for (const note of ordered.slice().reverse()) current.push(await updated.vault.buildNoteDelta(note.id));
+      for (const delta of current) expect(await deliverDirectDelta(restored.vault, delta)).not.toBeNull();
       await assertRetained(restored, fixture, expected, { lostLineage: true });
       const before = await Promise.all(expected.payload.patientNotes.map(note => rawNote(restored, note.id)));
-      for (const delta of priorDeltas) await restored.vault.applyEncryptedDelta(delta);
+      for (const delta of current) expect(await deliverDirectDelta(restored.vault, delta)).not.toBeNull();
       expect(await Promise.all(expected.payload.patientNotes.map(note => rawNote(restored, note.id)))).toEqual(before);
     } finally { closeDevices(devices); }
   });

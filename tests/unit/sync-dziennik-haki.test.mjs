@@ -1,3 +1,4 @@
+import { deliverDirectDelta, sealTestEvent } from '../support/bound-legacy-event.mjs';
 // P-DZIENNIK-ZDARZEN (E2-PR3a2, E2-PR3a3, E2-PR3a4, E2-PR3b) — kontrakt ładunków hooków sejfu: emisja zmian do kolejki
 // (wstawki Bem_ w emiterach hooków, miejscach zapisu i importach, kroki operacji złożonych, od E2-PR3a3 partie importu,
 // od E2-PR3a4 przegląd kolejki na początku odblokowania i pary scalania z chmury, od E2-PR3b haki scalania — pełna karta
@@ -243,11 +244,12 @@ async function przebieg({ zrodlo, bramka }) {
     const passkeys = [...(ladunek.passkeys || []), { credentialId: 'fikcyjny-klucz-1', deviceLabel: 'Fikcyjny telefon', createdAtISO: new Date(zegar).toISOString() }];
     return v.mergeSyncPayload({ ...ladunek, passkeys });
   });
-  await krok('delta karty', async () => v.applyEncryptedDelta(await v.buildPatientDelta(s.P1)));
+  await krok('delta karty', async () => deliverDirectDelta(v, await v.buildPatientDelta(s.P1)));
   await krok('koperta zdarzenia', async () => {
     const ev = v._eventLog;
     const koperta = await ev.buildSnapshotEvent(s.P1, (await wersje(s.P1))[0].snapshotId, null);
-    return ev.applyEncryptedEvent((await ev.encryptEvent(koperta)).env);
+    const { env, expected } = await sealTestEvent(v, koperta);
+    return ev.applyEncryptedEvent(env, expected);
   });
   await krok('import karty innego konta', () => v.importPatientFromEnvelope(inne.koperta, HASLO_OBCE));
   await krok('scalenie kopii innego konta', () => v.mergeVaultBackup(inne.kopia, HASLO_OBCE));

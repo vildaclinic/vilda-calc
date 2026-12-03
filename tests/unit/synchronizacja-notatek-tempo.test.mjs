@@ -35,8 +35,8 @@ function zaladujIntegracje() {
   const syncPush = vi.fn(() => Promise.resolve());
   const syncPull = vi.fn(() => Promise.resolve());
   const sendBeacon = vi.fn(() => true);
-  const buildLibraryNoteDelta = vi.fn(() => Promise.resolve({ iv: 'IV', data: 'ZASZYFROWANA-NOTATKA' }));
-  const buildLibraryNoteTombstoneDelta = vi.fn(() => Promise.resolve({ iv: 'IV', data: 'ZASZYFROWANY-NAGROBEK' }));
+  const buildLibraryNoteDelta = vi.fn(() => Promise.resolve({ eid:crypto.randomUUID(), iv: 'IV', data: 'ZASZYFROWANA-NOTATKA' }));
+  const buildLibraryNoteTombstoneDelta = vi.fn(() => Promise.resolve({ eid:crypto.randomUUID(), iv: 'IV', data: 'ZASZYFROWANY-NAGROBEK' }));
   const stan = { odblokowany: false };
   const rejestrator = (nazwa) => (fn) => { handlery[nazwa] = fn; };
 
@@ -74,6 +74,7 @@ function zaladujIntegracje() {
     },
     VildaVault: vault,
     VildaSync: {
+      detectApi:async () => ({features:['events']}),
       syncPush,
       syncPull,
       onSyncStart: rejestrator('syncStart'),
@@ -281,7 +282,7 @@ describe('delta biblioteki szablonów — wysyłka', () => {
     expect(buildLibraryNoteDelta, 'użyty builder biblioteki').toHaveBeenCalledWith('n1');
     expect(sendBeacon, 'delta poszła natychmiast').toHaveBeenCalledTimes(1);
     expect(String(sendBeacon.mock.calls[0][0]), 'na endpoint delty')
-      .toMatch(/\/v1\/slots\/a{64}\/delta$/);
+      .toMatch(/\/v1\/slots\/a{64}\/events$/);
     expect(syncPush, 'a pełna wysyłka nadal czeka na swój dławik').not.toHaveBeenCalled();
 
     await vi.advanceTimersByTimeAsync(TOR_SZYBKI_MS + 100);

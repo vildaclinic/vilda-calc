@@ -185,7 +185,7 @@ describe('patient clinical authority routing in the actual sync module', () => {
       return BLOCKED;
     });
     held.resolve({ addedPatientCount: 1 }); await checkedAfterApply.promise;
-    expect(d.win.localStorage.getItem(`vilda-sync-cursor-v2:0:${SLOT}`)).toBeNull();
+    expect(d.win.localStorage.getItem(`vilda-sync-cursor-v3:0:${SLOT}`)).toBeNull();
     expect(d.win.document.dispatchEvent.mock.calls.some(([event]) => event.type === 'vilda:sync-merged')).toBe(false);
     expect(d.vault.applyEncryptedDelta).toHaveBeenCalledTimes(1);
   });
