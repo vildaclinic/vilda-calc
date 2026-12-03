@@ -112,7 +112,7 @@ i nie jest objęta etapem 1.
 | 1 | „Dodaj leczenie” otwiera wybór rodzaju leczenia; rejestr modułów; sekcja GH w „Leczeniu” z dzisiejszym panelem i przejściem do DocPro | brak — bez zmiany zapisu i obliczeń | D1 = B, D9 potwierdzone, odstępstwa od makiety przyjęte (2026-12-01); scalony 2026-12-01 (#1139) — opis wykonania niżej |
 | 2 | Zestaw testów kalkulatora; czytelne źródło obu plików GH; wyjęcie obliczeń do czytelnych modułów (także `gh_therapy_segments.js`) | refaktoryzacja: wyniki bez zmian, wykazane testem różnicowym; bez takiego dowodu zmiana kliniczna (§3) | krok 1 scalony (#1144); D5, D6, D8, D10 i CI rozstrzygnięte 2026-12-01; krok 2 scalony (#1147 kalkulator, #1151 monitor); krok 3 w toku — tabela programów (#1162), przeliczenia jednostek (#1163), dawki (#1165), teksty (#1171), daty kontroli (#1173), notatka do Terminarza (#1176) i dawki odniesienia (#1180) scalone — krok 3 zakończony |
 | 3 | Kalkulator dawki i wydania leku w sekcji GH; wynik zapisany w otwartej wizycie | funkcjonalna: ten sam kod obliczeń, nowe miejsce i zapis w wizycie; makieta | po etapie 2 (D7: najpierw wyjęcie obliczeń); D2, D4, D10 rozstrzygnięte 2026-12-01 |
-| 4a | Wpis w Karcie: pierwsze Włączenie i punkt z pomiaru bieżącej wizyty | funkcjonalna: te same reguły `VildaGhPunkty`; makieta | po etapie 1; D11 = tak, z makietą do akceptacji (2026-12-01); makieta zaakceptowana 2026-12-01, decyzje 2026-12-02; rata 1 (reguły i dane) scalona (#1185); rata 2 (lista, „z tej wizyty”, Włączenie) w PR |
+| 4a | Wpis w Karcie: pierwsze Włączenie i punkt z pomiaru bieżącej wizyty | funkcjonalna: te same reguły `VildaGhPunkty`; makieta | po etapie 1; D11 = tak, z makietą do akceptacji (2026-12-01); makieta zaakceptowana 2026-12-01, decyzje 2026-12-02; rata 1 (reguły i dane) scalona (#1185); rata 2 (lista, „z tej wizyty”, Włączenie) w PR (#1189) |
 | 4b | Pozostałe działania na punktach z DocPro w Karcie (edycja, usuwanie i punkt wsteczny przeniesione do 4a 2026-12-01) | funkcjonalna | po 4a |
 | 4c | Czytelna tabela punktów i wskaźniki | refaktoryzacja z testem różnicowym (§3) | po etapie 2 |
 | 5 | Odnośniki z Karty przestają prowadzić do DocPro; GH w DocPro najpierw tylko do odczytu, potem wyłączone. Z przekazania wizyty Karta → DocPro (#1120) znika tylko część GH | brak | po etapie 4 |
@@ -395,7 +395,7 @@ z pomiarów:
   przechodzą do etapu 5 (rozstrzygnięcie wykonawcy raty 2, 2026-12-03: okno Karty ma zawsze wybrany program i preparat,
   więc odmowa „program i preparat” jest w nim nieosiągalna; zmiana monitora i `docpro.html` nie jest potrzebna Karcie,
   a równość tekstów pilnuje test różnicowy raty 1). DocPro i panel wiersza w racie 1 zmieniają tylko bramki.
-- **4a, rata 2 (w PR, 2026-12-03): lista punktów, „Dodaj punkt z tej wizyty” i Włączenie.** Nowy plik
+- **4a, rata 2 (#1189, 2026-12-03): lista punktów, „Dodaj punkt z tej wizyty” i Włączenie.** Nowy plik
   `vilda_gh_punkty_karta.js` (`VildaGhPunktyKarta` wersja 1) w paczce interfejsu wizyt (60 członków; budżet instalacji
   600/600 żądań bez zmian), ładowany na żądanie przez `vilda_patient_treatment_ui.js`, gdy sekcja GH ma wymiary
   (zasada 7 spełniona; błąd ładowania — „Spróbuj ponownie”, moduł innej wersji — „Odśwież aplikację”). W sekcji GH:
