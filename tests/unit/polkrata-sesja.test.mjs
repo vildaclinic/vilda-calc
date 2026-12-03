@@ -1,3 +1,4 @@
+import { sealTestDelta } from '../support/bound-legacy-event.mjs';
 // PR-S4 po P-CHMURA-OPIS: zapisy, które S4 dokłada w scalaniu z chmury (rekord złożony wersji, przypięta wersja z cienia,
 // podniesienie rev, nagłówek karty po zmianach W3, rekordy cienia przed listą kosza i sprzątanie po niej), pilnują sesji
 // tak jak zapisy z P-CHMURA-OPIS: zapis po await w kroku scalania tylko po synchronicznym sprawdzeniu sesji, bez await
@@ -243,9 +244,9 @@ describe('S4 po P-CHMURA-OPIS: rekord złożony wersji w pętli kart (Bgw_scal)'
   }
   it('applyEncryptedDelta: delta przerwana zmianą sesji — SESSION_CHANGED jak zajęta blokada (kursor stoi), bez zapisu', async () => {
     const d = await scenZlozony();
-    const delta = await d.v.encryptPayloadForCurrentUser(d.lad);
+    const { env: delta, expected } = await sealTestDelta(d.v, d.lad);
     const st = przelacz(d.v, (r, k, a, s) => r === 'decrypt' && wFunkcji('Bgw_scal')(s), true);
-    const w = await d.v.applyEncryptedDelta(delta).then(() => ({ ok: true }), (e) => ({ ok: false, kod: e && e.code, busy: !!(e && e.vildaMergeBusy) }));
+    const w = await d.v.applyEncryptedDelta(delta, expected).then(() => ({ ok: true }), (e) => ({ ok: false, kod: e && e.code, busy: !!(e && e.vildaMergeBusy) }));
     expect(st.zrobione).toBe(true);
     expect(w).toEqual({ ok: false, kod: 'SESSION_CHANGED', busy: true });
     expect(zapisyPo(d.v, st)).toEqual([]);

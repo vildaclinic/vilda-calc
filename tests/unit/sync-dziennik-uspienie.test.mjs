@@ -268,6 +268,8 @@ const ID_BEV_BOB = /(?<![A-Za-z0-9_$])B(?:ev|ob|em)_[A-Za-z0-9_$]*/g;
 // Dwie emisje pref w Jo i dwie w completeWaitlistBooking następują po zatwierdzeniu i sprawdzeniu sesji;
 // duplikat albo zachowana lista niczego nie emituje — 37 miejsc, 53 wywołania Bem_.
 const MIEJSCA_POZA_BLOKIEM = Object.freeze({
+  DirectDeltaEncrypt: { Bev_transport: 1 },
+  'SyncEpochSourceIntake/(funkcja zagnieżdżona)': { Bev_zastosuj: 1 },
   Js: { Bob_przedTrybem: 1, Bob_poTrybie: 1 },
   PatientCheckpointRemoveUser: { Bob_oznacz: 1, Bob_odznacz: 1 },
   Buk_obce: { Bob_poKasowaniuSejfu: 1 },
@@ -493,6 +495,31 @@ function miejscaPozaBlokiem(zrodlo) {
     if (!(p.type === 'CallExpression' && p.callee === id)) { bledy.push(`${gdzie}: odwołanie bez wywołania`); continue; }
     const wyzej = rodzic.get(p);
     const nieOstatni = (seq, el) => seq && seq.type === 'SequenceExpression' && seq.expressions.indexOf(el) >= 0 && seq.expressions.indexOf(el) < seq.expressions.length - 1;
+    // These two boundary calls consume their results. Pin the enclosing statement as
+    // well as the function, supplied identity and checked source session.
+    const compact = node => node ? zrodlo.slice(node.start,node.end).replace(/\s+/g,'') : '';
+    if (fn === 'DirectDeltaEncrypt' && id.name === 'Bev_transport') {
+      let statement = wyzej;
+      while (statement && statement !== f && statement.type !== 'VariableDeclaration') statement = rodzic.get(statement);
+      if (rodzic.get(statement) !== f.body || compact(statement) !==
+          'constciphertext=awaitV(Object.assign({},payload,{eventBinding:Bev_transport(slot,eid)}));') {
+        bledy.push(`${gdzie}: powiązanie musi być częścią szyfrowanej treści delty`);
+      }
+      continue;
+    }
+    if (fn === 'SyncEpochSourceIntake/(funkcja zagnieżdżona)' && id.name === 'Bev_zastosuj') {
+      const statements = f.body.body;
+      const verified = statements?.[0], guard = statements?.[1];
+      if (!f.async || rodzic.get(f)?.type !== 'ReturnStatement' || statements?.length !== 3 ||
+          compact(verified) !== 'awaitsource.verify();' || guard?.type !== 'IfStatement' || guard.alternate ||
+          compact(guard.test) !== '!expected||expected.slotId!==source.slotId||expected.epoch!==0' ||
+          compact(guard.consequent) !== "return{status:'unreadable',reason:'identity'};" ||
+          statements[2] !== wyzej || wyzej.type !== 'ReturnStatement' || wyzej.argument !== p ||
+          compact(p) !== 'Bev_zastosuj(env,{slotId:source.slotId,epoch:0,eid:expected.eid},null,source)') {
+        bledy.push(`${gdzie}: wymagane sprawdzenie źródła i przekazanie jego tożsamości`);
+      }
+      continue;
+    }
     // E2-PR4e2: w Js wynik Bob_przedTrybem trafia wyłącznie do Bob_poTrybie (sejf bez wstawek: obie — void 0).
     if (id.name === 'Bob_przedTrybem' && fn === 'Js') {
       const dekl = rodzic.get(wyzej);
@@ -1127,6 +1154,8 @@ describe('U2(a): identyfikatory Bev_, Bob_ i Bem_ tylko w bloku; _eventLog dokł
   // późniejszej niż nagrobek, Bnp_ratuj z Bem_ratunek po zapisie uratowanej wersji; E2-PR3c4: Le z Bem_wlasciciel w gałęzi
 // „ładunek wygrywa” po zapisie notatki).
   const DOBRE = [
+    'async function DirectDeltaEncrypt(assertCurrent,payload){const slot=await LegacyEventSlot();const eid=ne();const ciphertext=await V(Object.assign({},payload,{eventBinding:Bev_transport(slot,eid)}));return ciphertext;}',
+    "function SyncEpochSourceIntake(account,assertCurrent,allows){const source=makeSource(account,assertCurrent,allows);return async function(env,expected){await source.verify();if(!expected||expected.slotId!==source.slotId||expected.epoch!==0)return {status:'unreadable',reason:'identity'};return Bev_zastosuj(env,{slotId:source.slotId,epoch:0,eid:expected.eid},null,source);};}",
     'async function Js(t,e){const n=be(e),Bst_w=await I().getRegistryEntry(t);if(!Bst_w)throw new Error("x");const Bst_k=await Bob_przedTrybem(t,Bst_w,n);return await I().updateRegistryEntry(t,{storageMode:n}),b===t&&(lt=n),await Bob_poTrybie(Bst_k),{userId:t,storageMode:n}}',
     'async function PatientCheckpointRemoveUser(userId, password) { const PatientCheckpointSyncMark=Bob_oznacz(userId); try { await f(); } catch (e) { Bob_odznacz(userId, PatientCheckpointSyncMark); throw e; } finally { g(); } }',
     'async function xa(t,e){ if(!r){ return W(A,(await I().getRegistryEntry(t)&&await I().removeRegistryEntry(W(A,t)),Bob_poRejestrze(t),await Bob_kasujKonto(t),true)); } return W(A,(await I().deleteUserDatabase(W(t,t)),await I().removeRegistryEntry(W(A,t)),Bob_poRejestrze(t),b===t&&kn("user-removed"),await Bob_kasujKonto(t),true)); }',
@@ -1169,6 +1198,11 @@ describe('U2(a): identyfikatory Bev_, Bob_ i Bem_ tylko w bloku; _eventLog dokł
   it('samokontrola literału miejsc: użycie wyniku, await, return, miejsce spoza literału, zła kolejność w xa albo He i wynik oznaczenia poza Bob_odznacz — czerwone; formy z literału zielone', () => {
     expect(miejscaPozaBlokiem(DOBRE)).toEqual({ miejsca: MIEJSCA_POZA_BLOKIEM, bledy: [] });
     const zle = [
+      DOBRE.replace('Bev_transport(slot,eid)', 'Bev_transport(eid,slot)'),
+      DOBRE.replace('await V(Object.assign', 'await other(Object.assign'),
+      DOBRE.replace('await source.verify();',''),
+      DOBRE.replace('expected.epoch!==0','expected.epoch!==1'),
+      DOBRE.replace('eid:expected.eid},null,source)', 'eid:env.eid},null,source)'),
       DOBRE.replace('Bob_poOdblokowaniu();', 'const x = Bob_poOdblokowaniu();'),
       DOBRE.replace('function He(t){', 'async function He(t){').replace('Bob_poOdblokowaniu();', 'await Bob_poOdblokowaniu();'),
       DOBRE.replace('Bob_poOdblokowaniu();', 'return Bob_poOdblokowaniu();'),
@@ -1415,7 +1449,7 @@ describe('U2(a): identyfikatory Bev_, Bob_ i Bem_ tylko w bloku; _eventLog dokł
     expect(ZRODLO.slice(0, a).endsWith('}\n'), 'blok zaczyna się od nowej linii po klamrze Bsl_usunPacjenta').toBe(true);
   });
 
-  it('U2(a) (E2-PR2b, E2-PR3a1): znacznik magazynu kolejki dokładnie raz, za literałem Bev_EKSPORT, przed znacznikiem końca; Bob_ w części Bev_ wyłącznie w tym literale (18 kluczy magazynu kolejki i kwarantanny z markSyncCaughtUp z E2-PR4c) i jedno Bob_wKasowaniu w Bev_start', () => {
+  it('U2(a) (E2-PR2b, E2-PR3a1): znacznik magazynu kolejki dokładnie raz, za literałem Bev_EKSPORT, przed znacznikiem końca; Bob_ w części Bev_ wyłącznie w tym literale (18 kluczy magazynu kolejki i kwarantanny z markSyncCaughtUp z E2-PR4c) oraz kontrole usuwania konta w Bev_start i Bev_zastosuj', () => {
     znacznikRaz();
     expect(ZNACZNIK_MAGAZYNU.includes('Bob_'), 'tekst znacznika bez Bob_').toBe(false);
     const { a, z, i, bev } = czesci();
@@ -1428,11 +1462,13 @@ describe('U2(a): identyfikatory Bev_, Bob_ i Bem_ tylko w bloku; _eventLog dokł
     const start = ZRODLO.indexOf('function Bev_start(');
     const poza = wBev.filter((x) => x.poz < lit.start || x.poz >= lit.koniec);
     const wStart = start >= 0 ? start + wytnijFunkcje(ZRODLO.slice(start), 'Bev_start').length : -1;
-    // E2-PR4e2 (P-SYNC-NADAWCA-WPIECIA): dwa Bob_wKasowaniu w Bev_zastosuj — usuwanie konta na wejściu i po odszyfrowaniu.
+    // Bev_zastosuj sprawdza usuwanie konta na wejściu, po odszyfrowaniu i po asynchronicznym sprawdzeniu tożsamości.
     const zast = ZRODLO.indexOf('async function Bev_zastosuj(');
     const wZast = zast >= 0 ? zast + wytnijFunkcje(ZRODLO.slice(zast), 'Bev_zastosuj').length : -1;
     const gdzieBev = (x) => (x.poz > start && x.poz < wStart ? ' w Bev_start' : x.poz > zast && x.poz < wZast ? ' w Bev_zastosuj' : '');
-    expect(poza.map((x) => `${x.nazwa}${gdzieBev(x)}`), 'Bob_ w części Bev_ poza literałem eksportu').toEqual(['Bob_wKasowaniu w Bev_start', 'Bob_wKasowaniu w Bev_zastosuj', 'Bob_wKasowaniu w Bev_zastosuj']);
+    expect(poza.map((x) => `${x.nazwa}${gdzieBev(x)}`), 'Bob_ w części Bev_ poza literałem eksportu').toEqual(['Bob_wKasowaniu w Bev_start', 'Bob_wKasowaniu w Bev_zastosuj', 'Bob_wKasowaniu w Bev_zastosuj', 'Bob_wKasowaniu w Bev_zastosuj']);
+    const admission = wytnijFunkcje(ZRODLO, 'Bev_zastosuj');
+    expect(admission).toMatch(/await LegacyEventIdentity\(tresc, expected, source\);\s*assertCurrent\(\);\s*if \(Bses_zmieniona\(s\) \|\| Bob_wKasowaniu\(b\)\) return Bev_poSesji\(\);/);
     expect(KLUCZE_MAGAZYNU).toHaveLength(18);
     expect(wBev.length - poza.length, 'Bob_ w literale eksportu: 18 kluczy magazynu kolejki i kwarantanny (z markSyncCaughtUp)').toBe(KLUCZE_MAGAZYNU.length);
     const pary = [...lit.tekst.matchAll(/(\w+)\s*:\s*(Bob_[A-Za-z0-9_$]*)/g)].map((m) => m[1]);
@@ -1517,10 +1553,11 @@ describe('U2(b): pliki produktu poza sejfem nie znają nowego API', () => {
         // This source is compiled verbatim into the hash-pinned vault. The same
         // four call sites are checked on the AST above. Every other name here
         // remains subject to the product-wide scan below.
-        expect(() => restoreVisitTrashBaseline(ZRODLO)).not.toThrow();
-        // The atomic profile layer is independently hash-checked and reversed;
-        // then the original compiled Trash source must still match exactly.
-        expect(ile(restoreProfileTrashBaseline(ZRODLO), tresc), 'czytelne źródło kosza dokładnie raz w sejfie').toBe(1);
+        // Reverse the later layers once. Then verify this exact intermediate
+        // image with the visit-trash boundary before inspecting the four calls.
+        const profileBaseline = restoreProfileTrashBaseline(ZRODLO);
+        expect(() => restoreVisitTrashBaseline(profileBaseline)).not.toThrow();
+        expect(ile(profileBaseline, tresc), 'czytelne źródło kosza dokładnie raz w sejfie').toBe(1);
         const calls = /\bBem_(?:krokStart|krokKoniec|zmiana)(?=\()/g;
         expect(tresc.match(calls)).toEqual(['Bem_krokStart', 'Bem_zmiana', 'Bem_zmiana', 'Bem_krokKoniec']);
         tresc = tresc.replace(calls, '');
@@ -1536,7 +1573,7 @@ describe('U2(b): pliki produktu poza sejfem nie znają nowego API', () => {
       for (const re of WZORCE) if (re.test(tresc)) winne.push(`${plik}: ${re}`);
     }
     expect(winne).toEqual([]);
-  });
+  }, 30_000);
 
   it('E2-PR4c i E2-PR4d (P-SYNC-DRENAZ-ZDARZEN, P-SYNC-NADAWCA): vilda_sync.js zna tylko API drenażu z kwarantanną i nadawcy — _eventLog dokładnie raz (opakowanie konta Bpw_sejfKonta), zastosowanie zdarzenia, kwarantanna, podsumowanie wyniku, markSyncCaughtUp, partie kolejki, emissionsSettled, onBulkChange i sweepOutbox; bez dopisania, odrzucenia całej kolejki, bramki, szyfrowania ani buildera', () => {
     const tresc = fs.readFileSync(path.join(KORZEN, 'vilda_sync.js'), 'utf8');

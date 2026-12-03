@@ -23,6 +23,7 @@
 //      DOMException z liczbowym code (QuotaExceededError, 22) → code = nazwa błędu (napisowy code, potem name).
 //   S7 zdarzenie dwa razy: drugi raz applied bez zmiany stanu (liczniki dodań 0).
 // Każdy describe zaczyna od sprawdzenia, że VildaVault._eventLog istnieje (D1).
+import { sealTestDelta, sealTestEvent } from '../support/bound-legacy-event.mjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { utworzAtrapeWorkera, zegarSterowany } from '../support/atrapa-workera-sync.mjs';
 import { sprzatnijUrzadzenia, utworzUrzadzenie } from '../support/urzadzenie-sync.mjs';
@@ -109,7 +110,7 @@ async function zdarzeniaA(A) {
     await ev.buildPatientTombstoneEvent(Q, null),
   ];
   const envs = [];
-  for (const k of koperty) envs.push((await ev.encryptEvent(k)).env);
+  for (const k of koperty) envs.push(await sealTestEvent(v,k));
   return { P, s2, envs };
 }
 // Koperta zdarzenia z nową fikcyjną kartą (do scalania w innej sesji / na innym koncie).
@@ -127,12 +128,12 @@ describe('S1/S7: applied', () => {
   it('S1: koperty z builderów → applied z licznikami scalania; applyEncryptedDelta tych samych kopert na bliźniaku — ten sam stan i liczniki', async () => {
     const { A, B, C } = await trojka();
     const { envs } = await zdarzeniaA(A);
-    for (const env of envs) {
-      const w = await B.ev.applyEncryptedEvent(env);
+    for (const {env,expected} of envs) {
+      const w = await B.ev.applyEncryptedEvent(env,expected);
       expect(w.status).toBe('applied');
       expect(Object.keys(w).sort()).toEqual(['result', 'status']);
       expect(Object.keys(w.result).sort()).toEqual([...LICZNIKI].sort());
-      const d = await C.vault.applyEncryptedDelta(env);
+      const d = await C.vault.applyEncryptedDelta(env,expected);
       expect(w.result).toEqual(d);
     }
     expect(await B.eksportKanoniczny()).toBe(await C.eksportKanoniczny());
@@ -145,10 +146,10 @@ describe('S1/S7: applied', () => {
   it('S7: to samo zdarzenie dwa razy — drugi raz applied bez zmiany stanu (liczniki dodań 0)', async () => {
     const { A, B } = await trojka();
     const { envs } = await zdarzeniaA(A);
-    for (const env of envs) expect((await B.ev.applyEncryptedEvent(env)).status).toBe('applied');
+    for (const {env,expected} of envs) expect((await B.ev.applyEncryptedEvent(env,expected)).status).toBe('applied');
     const przed = await B.eksportKanoniczny();
-    for (const env of envs) {
-      const w = await B.ev.applyEncryptedEvent(env);
+    for (const {env,expected} of envs) {
+      const w = await B.ev.applyEncryptedEvent(env,expected);
       expect(w.status).toBe('applied');
       for (const k of LICZNIKI.filter((x) => /^(added|updated|deleted|trashed|pruned|removed)/.test(x))) expect(w.result[k], k).toBe(0);
     }
@@ -170,15 +171,16 @@ describe('S8: ścisła tożsamość wizyty w nagrobku zdarzenia', () => {
     const identity = { version: 1, visitId: saved.visitId };
     krok(); await A.vault.moveSnapshotToTrash(first.patientId, first.snapshotId);
     for (const event of await A.ev.buildPatientFullEvents(first.patientId, null, { setId: 'fikcyjna-wizyta' })) {
-      expect((await B.ev.applyEncryptedEvent((await A.ev.encryptEvent(event)).env)).status).toBe('applied');
+      const {env,expected}=await sealTestEvent(A.vault,event);
+      expect((await B.ev.applyEncryptedEvent(env,expected)).status).toBe('applied');
     }
     const event = await A.ev.buildSnapshotTombstoneEvent(first.snapshotId, null);
     expect(event.snapshotTombstones).toHaveLength(1);
     expect(event.snapshotTombstones[0].visitIdentity).toEqual(identity);
     expect(event.snapshotTombstones[0].payload.visit).toEqual(saved);
-    const { env } = await A.ev.encryptEvent(event);
+    const {env,expected} = await sealTestEvent(A.vault,event);
     expect(JSON.stringify(env), 'UUID nie znajduje się w jawnej kopercie transportowej').not.toContain(saved.visitId);
-    expect((await B.ev.applyEncryptedEvent(env)).status).toBe('applied');
+    expect((await B.ev.applyEncryptedEvent(env,expected)).status).toBe('applied');
     const transferred = (await B.vault.exportSyncPayload()).snapshotTombstones
       .find((snapshot) => snapshot.snapshotId === first.snapshotId);
     expect(transferred.visitIdentity).toEqual(identity);
@@ -205,10 +207,10 @@ describe('S8: ścisła tożsamość wizyty w nagrobku zdarzenia', () => {
     expect(zapisyOd(A, writesBefore), 'odrzucona koperta nie zapisuje niczego u nadawcy').toEqual([]);
 
     // Surowe szyfrowanie omija walidator nadawcy: odbiorca musi niezależnie odmówić scalenia.
-    const raw = await A.vault.encryptPayloadForCurrentUser(event);
+    const raw = await sealTestDelta(A.vault,event);
     const before = await B.eksportKanoniczny();
     const receiverWrites = B.magazyn.wyw.length, notifications = B.powiadomienia.length;
-    expect(await B.ev.applyEncryptedEvent(raw)).toEqual({ status: 'apply-error', code: 'INVALID_VISIT_IDENTITY' });
+    expect(await B.ev.applyEncryptedEvent(raw.env,raw.expected)).toEqual({ status: 'apply-error', code: 'INVALID_VISIT_IDENTITY' });
     expect(zapisyOd(B, receiverWrites), 'odmowa przed mutacją odbiorcy').toEqual([]);
     expect(B.powiadomienia.slice(notifications)).toEqual([]);
     expect(await B.eksportKanoniczny()).toBe(before);
@@ -221,7 +223,7 @@ describe('S2: unreadable (zero zapisów, bez wyjątku)', () => {
     const { A, B } = await trojka();
     const obce = await urz({ nazwa: 'Obce', atrapa: A.atrapaW });
     const { envs } = await zdarzeniaA(A);
-    const env = envs[0];
+    const {env,expected} = envs[0];
     const odwroc = (s) => s.slice(0, -3) + (s.slice(-3, -2) === 'A' ? 'B' : 'A') + s.slice(-2);
     const tresc = async (x) => A.vault.encryptPayloadForCurrentUser(x);
     const przypadki = [
@@ -249,11 +251,11 @@ describe('S2: unreadable (zero zapisów, bez wyjątku)', () => {
     }
     // zły JSON pod poprawnym szyfrem (atrapa odszyfrowania zwraca tekst, który nie jest JSON)
     B.krypto.hak.decrypt = async (_a, prawdziwa) => { await prawdziwa(); return new TextEncoder().encode('Fikcyjny tekst, nie JSON').buffer; };
-    expect(await B.ev.applyEncryptedEvent(env)).toEqual({ status: 'unreadable', reason: 'decrypt' });
+    expect(await B.ev.applyEncryptedEvent(env,expected)).toEqual({ status: 'unreadable', reason: 'decrypt' });
     expect(zapisyOd(B, od), 'zero zapisów magazynu').toEqual([]);
     expect(B.powiadomienia.slice(pow), 'zero powiadomień').toEqual([]);
     expect(JSON.parse(await B.eksportKanoniczny()).patients, 'nic nie scalone').toEqual([]);
-    expect((await B.ev.applyEncryptedEvent({ ...env, aad: 0 })).status, 'aad 0 → applied').toBe('applied');
+    expect((await B.ev.applyEncryptedEvent({ ...env, aad: 0 },expected)).status, 'aad 0 → applied').toBe('applied');
   });
 });
 
@@ -265,16 +267,16 @@ describe('S3/S4: blokada i zmiana sesji', () => {
     expect(typeof B.vault._eventLog).toBe('object');
     B.zablokuj();
     const kr = B.krypto.log.length, od = B.magazyn.wyw.length;
-    expect(await B.ev.applyEncryptedEvent(envs[0])).toEqual({ status: 'locked' });
+    expect(await B.ev.applyEncryptedEvent(envs[0].env,envs[0].expected)).toEqual({ status: 'locked' });
     expect(B.krypto.log.slice(kr), 'bez odszyfrowania').toEqual([]);
     expect(B.magazyn.wyw.slice(od), 'bez odczytów magazynu').toEqual([]);
     await B.odblokuj();
     B.krypto.hak.decrypt = async (_a, prawdziwa) => { const r = await prawdziwa(); B.zablokuj(); return r; };
-    expect(await B.ev.applyEncryptedEvent(envs[0])).toEqual({ status: 'locked' });
+    expect(await B.ev.applyEncryptedEvent(envs[0].env,envs[0].expected)).toEqual({ status: 'locked' });
     await B.odblokuj();
     const od2 = B.magazyn.wyw.length;
     B.magazyn.po('listPatientsForUser', () => { B.zablokuj(); });
-    expect(await B.ev.applyEncryptedEvent(envs[0])).toEqual({ status: 'locked' });
+    expect(await B.ev.applyEncryptedEvent(envs[0].env,envs[0].expected)).toEqual({ status: 'locked' });
     expect(zapisyOd(B, od2), 'zero zapisów po blokadzie').toEqual([]);
   });
 
@@ -283,16 +285,16 @@ describe('S3/S4: blokada i zmiana sesji', () => {
     const { envs } = await zdarzeniaA(A);
     let od = B.magazyn.wyw.length;
     B.krypto.hak.decrypt = async () => { B.zablokuj(); throw new DOMException('Fikcyjny zły znacznik', 'OperationError'); };
-    expect(await B.ev.applyEncryptedEvent(envs[0]), 'blokada w trakcie nieudanego G').toEqual({ status: 'locked' });
+    expect(await B.ev.applyEncryptedEvent(envs[0].env,envs[0].expected), 'blokada w trakcie nieudanego G').toEqual({ status: 'locked' });
     expect(zapisyOd(B, od), 'zero zapisów po blokadzie').toEqual([]);
     await B.odblokuj();
     B.krypto.hak.decrypt = async () => {
       B.zablokuj(); await B.odblokuj(); od = B.magazyn.wyw.length; // zapisy samego logowania (rejestr) przed znacznikiem
       throw new DOMException('Fikcyjny zły znacznik', 'OperationError');
     };
-    expect(await B.ev.applyEncryptedEvent(envs[0]), 'ponowne zalogowanie w trakcie nieudanego G').toEqual({ status: 'session-changed' });
+    expect(await B.ev.applyEncryptedEvent(envs[0].env,envs[0].expected), 'ponowne zalogowanie w trakcie nieudanego G').toEqual({ status: 'session-changed' });
     expect(zapisyOd(B, od), 'zero zapisów w nowej sesji').toEqual([]);
-    expect((await B.ev.applyEncryptedEvent(envs[0])).status, 'kolejna próba w nowej sesji').toBe('applied');
+    expect((await B.ev.applyEncryptedEvent(envs[0].env,envs[0].expected)).status, 'kolejna próba w nowej sesji').toBe('applied');
   });
 
   it('S4: ponowne zalogowanie tego samego konta w trakcie odszyfrowania i w trakcie scalania → session-changed, zero zapisów', async () => {
@@ -301,26 +303,26 @@ describe('S3/S4: blokada i zmiana sesji', () => {
     const relog = async () => { B.zablokuj(); await B.odblokuj(); };
     let od = 0;
     B.krypto.hak.decrypt = async (_a, prawdziwa) => { const r = await prawdziwa(); await relog(); od = B.magazyn.wyw.length; return r; };
-    expect(await B.ev.applyEncryptedEvent(envs[0])).toEqual({ status: 'session-changed' });
+    expect(await B.ev.applyEncryptedEvent(envs[0].env,envs[0].expected)).toEqual({ status: 'session-changed' });
     expect(zapisyOd(B, od)).toEqual([]);
     B.magazyn.po('listPatientsForUser', async () => { await relog(); od = B.magazyn.wyw.length; });
-    expect(await B.ev.applyEncryptedEvent(envs[0])).toEqual({ status: 'session-changed' });
+    expect(await B.ev.applyEncryptedEvent(envs[0].env,envs[0].expected)).toEqual({ status: 'session-changed' });
     expect(zapisyOd(B, od), 'zero zapisów w nowej sesji').toEqual([]);
     expect(JSON.parse(await B.eksportKanoniczny()).patients).toEqual([]);
-    expect((await B.ev.applyEncryptedEvent(envs[0])).status, 'nowa sesja stosuje od nowa').toBe('applied');
+    expect((await B.ev.applyEncryptedEvent(envs[0].env,envs[0].expected)).status, 'nowa sesja stosuje od nowa').toBe('applied');
   });
 
   it.each([['decrypt'], ['scalanie']])('S4 (I4): przełączenie na INNE konto B w trakcie %s → session-changed; zero zapisów w sklepie B, treść A nie trafia do B', async (moment) => {
     const d = await urzadzenieDwaKonta();
     expect(typeof d.v._eventLog, 'API dziennika zdarzeń').toBe('object');
     const koperta = nowaKarta(5);
-    const { env } = await d.v._eventLog.encryptEvent(koperta);
+    const {env,expected} = await sealTestEvent(d.v,koperta);
     const przedA = await d.trwaly('A');
     const przedB = await d.trwaly('B');
     const hak = moment === 'decrypt'
       ? d.przelaczWKrypto({ metoda: 'decrypt', wStosie: 'Bev_zastosuj' }, 'B')
       : d.przelaczPo({ metoda: 'listPatientsForUser', konto: 'A' }, 'B');
-    const w = await d.v._eventLog.applyEncryptedEvent(env);
+    const w = await d.v._eventLog.applyEncryptedEvent(env,expected);
     expect(hak.zrobione).toBe(true);
     await hak.gotowe;
     expect(w).toEqual({ status: 'session-changed' });
@@ -340,12 +342,12 @@ describe('S5: busy (kursor stoi)', () => {
     const { P, envs } = await zdarzeniaA(A);
     expect(typeof B.vault._eventLog).toBe('object');
     const blokada = await B.blokady.trzymaj('vilda-save-pat:' + P);
-    const wynik = B.ev.applyEncryptedEvent(envs[0]);
+    const wynik = B.ev.applyEncryptedEvent(envs[0].env,envs[0].expected);
     await B.timery.czekajNa((t) => t.ms === 30000);
     B.timery.odpal((t) => t.ms === 30000);
     expect(await wynik).toEqual({ status: 'busy', code: 'MERGE_BUSY' });
     await blokada.zwolnij();
-    expect((await B.ev.applyEncryptedEvent(envs[0])).status).toBe('applied');
+    expect((await B.ev.applyEncryptedEvent(envs[0].env,envs[0].expected)).status).toBe('applied');
   });
 
   it('S5: strażnik tożsamości (PATIENT_AUTHORITY_UNAVAILABLE) i format kliniczny (CLINICAL_PROTOCOL_UNSUPPORTED) → busy z kodem, zero zapisów', async () => {
@@ -353,11 +355,11 @@ describe('S5: busy (kursor stoi)', () => {
     const { envs } = await zdarzeniaA(A);
     await B.vault.inspectPatientAuthority();
     const od = B.magazyn.wyw.length;
-    expect(await B.ev.applyEncryptedEvent(envs[0])).toEqual({ status: 'busy', code: 'PATIENT_AUTHORITY_UNAVAILABLE' });
+    expect(await B.ev.applyEncryptedEvent(envs[0].env,envs[0].expected)).toEqual({ status: 'busy', code: 'PATIENT_AUTHORITY_UNAVAILABLE' });
     expect(zapisyOd(B, od)).toEqual([]);
-    const format = await A.vault.encryptPayloadForCurrentUser({ format: 'vilda-clinical-vault/v99', schemaVersion: 2, patients: [] });
+    const format = await sealTestDelta(A.vault,{ format: 'vilda-clinical-vault/v99', schemaVersion: 2, patients: [] });
     const odC = C.magazyn.wyw.length;
-    expect(await C.ev.applyEncryptedEvent(format)).toEqual({ status: 'busy', code: 'CLINICAL_PROTOCOL_UNSUPPORTED' });
+    expect(await C.ev.applyEncryptedEvent(format.env,format.expected)).toEqual({ status: 'busy', code: 'CLINICAL_PROTOCOL_UNSUPPORTED' });
     expect(zapisyOd(C, odC)).toEqual([]);
   });
 });
@@ -367,25 +369,25 @@ describe('S6: apply-error i klasyfikacja błędów odszyfrowania (D6)', () => {
   it('S6: błąd zapisu w scalaniu → apply-error (code, error niewyliczalne, JSON bez treści); ponowienie → applied', async () => {
     const { A, B } = await trojka();
     expect(typeof B.vault._eventLog).toBe('object');
-    const { env } = await A.ev.encryptEvent(nowaKarta(6));
+    const {env,expected} = await sealTestEvent(A.vault,nowaKarta(6));
     B.magazyn.blad(/^put(Patient|Snapshot)ForUser$/, { kod: 'QuotaExceededError', komunikat: 'Fikcyjny brak miejsca Testowy Jan6' });
-    const w = await B.ev.applyEncryptedEvent(env);
+    const w = await B.ev.applyEncryptedEvent(env,expected);
     expect(w).toEqual({ status: 'apply-error', code: 'QuotaExceededError' });
     expect(Object.keys(w)).toEqual(['status', 'code']);
     expect(Object.getOwnPropertyDescriptor(w, 'error').enumerable).toBe(false);
     expect(w.error && w.error.code).toBe('QuotaExceededError');
     expect(JSON.stringify(w)).toBe('{"status":"apply-error","code":"QuotaExceededError"}');
     expect(w).not.toHaveProperty('message');
-    const p = await B.ev.applyEncryptedEvent(env);
+    const p = await B.ev.applyEncryptedEvent(env,expected);
     expect(p.status).toBe('applied');
     expect(p.result.addedPatientCount).toBe(1);
   });
 
   it('S6 (MUT-X1): apply-error z DOMException (liczbowy code, np. 22) → code = nazwa błędu, nie liczba', async () => {
     const { A, B } = await trojka();
-    const { env } = await A.ev.encryptEvent(nowaKarta(7));
+    const {env,expected} = await sealTestEvent(A.vault,nowaKarta(7));
     B.magazyn.przed(/^put(Patient|Snapshot)ForUser$/, () => { throw new DOMException('Fikcyjny brak miejsca', 'QuotaExceededError'); });
-    const w = await B.ev.applyEncryptedEvent(env);
+    const w = await B.ev.applyEncryptedEvent(env,expected);
     expect(w.error && w.error.code, 'oryginał: DOMException z liczbowym code').toBe(22);
     expect(w).toEqual({ status: 'apply-error', code: 'QuotaExceededError' });
     expect(JSON.stringify(w)).toBe('{"status":"apply-error","code":"QuotaExceededError"}');
@@ -396,12 +398,12 @@ describe('S6: apply-error i klasyfikacja błędów odszyfrowania (D6)', () => {
     const { envs } = await zdarzeniaA(A);
     const od = B.magazyn.wyw.length;
     B.krypto.hak.decrypt = () => { throw new TypeError('Fikcyjna usterka środowiska'); };
-    const t = await B.ev.applyEncryptedEvent(envs[0]);
+    const t = await B.ev.applyEncryptedEvent(envs[0].env,envs[0].expected);
     expect(t).toEqual({ status: 'apply-error', code: 'TypeError' });
     expect(t.error).toBeInstanceOf(TypeError);
     const prawdziweCrypto = B.win.crypto;
     B.win.crypto = { getRandomValues: (x) => globalThis.crypto.getRandomValues(x) };
-    const brak = await B.ev.applyEncryptedEvent(envs[0]);
+    const brak = await B.ev.applyEncryptedEvent(envs[0].env,envs[0].expected);
     B.win.crypto = prawdziweCrypto;
     expect(brak).toEqual({ status: 'apply-error', code: 'Error' });
     expect(zapisyOd(B, od)).toEqual([]);
@@ -410,10 +412,10 @@ describe('S6: apply-error i klasyfikacja błędów odszyfrowania (D6)', () => {
       ['InvalidCharacterError', () => new DOMException('Fikcyjny zły znak', 'InvalidCharacterError')],
     ]) {
       B.krypto.hak.decrypt = () => { throw blad(); };
-      expect(await B.ev.applyEncryptedEvent(envs[0]), nazwa).toEqual({ status: 'unreadable', reason: 'decrypt' });
+      expect(await B.ev.applyEncryptedEvent(envs[0].env,envs[0].expected), nazwa).toEqual({ status: 'unreadable', reason: 'decrypt' });
     }
     B.krypto.hak.decrypt = async (_a, prawdziwa) => { await prawdziwa(); return new TextEncoder().encode('{nie JSON').buffer; };
-    expect(await B.ev.applyEncryptedEvent(envs[0]), 'SyntaxError').toEqual({ status: 'unreadable', reason: 'decrypt' });
-    expect((await B.ev.applyEncryptedEvent(envs[0])).status, 'po usterce zdarzenie wchodzi').toBe('applied');
+    expect(await B.ev.applyEncryptedEvent(envs[0].env,envs[0].expected), 'SyntaxError').toEqual({ status: 'unreadable', reason: 'decrypt' });
+    expect((await B.ev.applyEncryptedEvent(envs[0].env,envs[0].expected)).status, 'po usterce zdarzenie wchodzi').toBe('applied');
   });
 });

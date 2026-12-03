@@ -1,3 +1,4 @@
+import { deliverDirectDelta, sealTestEvent } from '../support/bound-legacy-event.mjs';
 // P-DZIENNIK-ZDARZEN (E2-PR2b, E2-PR3a1, E2-PR3a1c, E2-PR3a2, E2-PR3a3, E2-PR3a4, E2-PR3b) — zapis bazowy „bramka wyłączona” (U3).
 //
 // Ten sam deterministyczny scenariusz sejfu w czterech wariantach okna daje dokładnie te ślady, które zapisano
@@ -145,6 +146,10 @@
 // sprawdza metadane w transakcji przed publikacją danych w pamięci. Import pojedynczej karty pomija ponowny
 // zapis nagrobków ogólnych notatek i list konta. Wyniki operacji i liczby powiadomień są identyczne we wszystkich
 // czterech wariantach. Nagranie zachowuje opis i skrót sejfu z pierwszej fikstury.
+
+// Powiązanie koperty z tożsamością synchronizacji zmienia dwa kroki we wszystkich czterech wariantach.
+// „Delta karty” ma 12 dodatkowych operacji Web Crypto, a „koperta zdarzenia” 6. Każdy z tych kroków
+// sprawdza listę baz o jeden raz więcej przy pobieraniu bieżącego materiału synchronizacji.
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
@@ -393,11 +398,12 @@ async function przebieg(wariant, { przerwa = 0, zaladujSejf = null, klucz = unde
     const passkeys = [...(ladunek.passkeys || []), { credentialId: 'fikcyjny-klucz-1', deviceLabel: 'Fikcyjny telefon', createdAtISO: new Date(zegar).toISOString() }];
     return v.mergeSyncPayload({ ...ladunek, passkeys });
   });
-  await krok('delta karty', async () => v.applyEncryptedDelta(await v.buildPatientDelta(s.P1)));
+  await krok('delta karty', async () => deliverDirectDelta(v, await v.buildPatientDelta(s.P1)));
   await krok('koperta zdarzenia', async () => {
     const ev = v._eventLog;
     const koperta = await ev.buildSnapshotEvent(s.P1, (await wersje(s.P1))[0].snapshotId, null);
-    return ev.applyEncryptedEvent((await ev.encryptEvent(koperta)).env);
+    const { env, expected } = await sealTestEvent(v, koperta);
+    return ev.applyEncryptedEvent(env, expected);
   });
   await krok('import karty innego konta', () => v.importPatientFromEnvelope(inne.koperta, HASLO_OBCE));
   await krok('scalenie kopii innego konta', () => v.mergeVaultBackup(inne.kopia, HASLO_OBCE));

@@ -48,7 +48,7 @@ for (const large of [false, true]) test(`care plans sync: desktop and phone exch
       const rejected = await desktop.evaluate(() => window.__careSyncBeacons.filter(attempt => attempt.rejected));
       expect(rejected.length).toBeGreaterThan(0);
       expect(rejected.every(attempt => attempt.size > 65536)).toBe(true);
-      const posted = cloud.requests.filter(request => request.method === 'POST' && request.endpoint === 'delta');
+      const posted = cloud.requests.filter(request => request.method === 'POST' && request.endpoint === 'events');
       expect(posted.some(request => request.kind === 'ping')).toBe(true);
       expect(posted.some(request => request.kind === 'fetch' && rejected.some(attempt => attempt.text === request.body))).toBe(true);
     }

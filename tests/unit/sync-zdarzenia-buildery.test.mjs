@@ -46,6 +46,7 @@
 //       apply-error. Szukany jest rdzeń napisu (V8 skraca fragment treści w komunikacie SyntaxError do 10 znaków), a
 //       argumenty konsoli są sprawdzane pełną inspekcją (util.inspect: obiekty, stack, cause, pola niewyliczalne).
 // Każdy describe zaczyna od sprawdzenia, że VildaVault._eventLog istnieje (D1).
+import { sealTestEvent } from '../support/bound-legacy-event.mjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { inspect } from 'node:util';
 import { parse } from 'acorn';
@@ -952,31 +953,32 @@ describe('B14: wartownik treści', () => {
     expect(JSON.stringify(snapR)).toContain(W);
     const envs = [];
     for (const k of [...koperty(w), snapR]) {
-      const z = await A.ev.encryptEvent(k);
-      envs.push(z.env);
+      const z = await sealTestEvent(A.vault,k);
+      envs.push(z);
       wyniki.push({ bytes: z.bytes, iv: z.env.iv });
       expect(z.env.data).not.toContain(W);
     }
-    for (const env of envs) wyniki.push(await B.ev.applyEncryptedEvent(env));
+    for (const {env,expected} of envs) wyniki.push(await B.ev.applyEncryptedEvent(env,expected));
     expect(wyniki.slice(envs.length).every((x) => x.status === 'applied')).toBe(true);
     // unreadable: zły JSON pod szyfrem (komunikat SyntaxError zawiera treść), inny klucz, śmieci
     B.krypto.hak.decrypt = async (_a, prawdziwa) => { await prawdziwa(); return new TextEncoder().encode(W + ' to nie JSON').buffer; };
-    wyniki.push(await B.ev.applyEncryptedEvent(envs[0]));
-    wyniki.push(await B.ev.applyEncryptedEvent((await obce.ev.encryptEvent({ ...w.note, notes: [{ ...w.note.notes[0], body: W }] })).env));
-    wyniki.push(await B.ev.applyEncryptedEvent({ iv: envs[0].iv, data: envs[0].data.slice(4) }));
+    wyniki.push(await B.ev.applyEncryptedEvent(envs[0].env,envs[0].expected));
+    const obca=await sealTestEvent(obce.vault,{ ...w.note, notes: [{ ...w.note.notes[0], body: W }] });
+    wyniki.push(await B.ev.applyEncryptedEvent(obca.env,obca.expected));
+    wyniki.push(await B.ev.applyEncryptedEvent({ iv: envs[0].env.iv, data: envs[0].env.data.slice(4) },envs[0].expected));
     // apply-error (błąd zapisu karty w scalaniu), busy (strażnik tożsamości), session-changed (ponowne zalogowanie w G), locked
     krok(); const rN = await A.vault.savePatient({ name: 'Testowy ' + W + ' Nowy', user: { lastName: W, firstName: 'Nowy', sex: 'F', height: 110, weight: 19 } }, { dedup: false });
-    const nowa = await A.ev.encryptEvent(await A.ev.buildSnapshotEvent(rN.patientId, rN.snapshotId, null));
+    const nowa = await sealTestEvent(A.vault,await A.ev.buildSnapshotEvent(rN.patientId, rN.snapshotId, null));
     B.magazyn.blad(/^put(Patient|Snapshot)ForUser$/, { kod: 'QuotaExceededError', komunikat: 'Fikcyjny brak miejsca' });
-    wyniki.push(await B.ev.applyEncryptedEvent(nowa.env));
+    wyniki.push(await B.ev.applyEncryptedEvent(nowa.env,nowa.expected));
     const B2 = await urz({ nazwa: 'B2', zBlizniaka: A, atrapa: A.atrapaW });
     await B2.vault.inspectPatientAuthority();
-    wyniki.push(await B2.ev.applyEncryptedEvent(nowa.env));
+    wyniki.push(await B2.ev.applyEncryptedEvent(nowa.env,nowa.expected));
     const B3 = await urz({ nazwa: 'B3', zBlizniaka: A, atrapa: A.atrapaW });
     B3.krypto.hak.decrypt = async (_a, prawdziwa) => { const r0 = await prawdziwa(); B3.zablokuj(); await B3.odblokuj(); return r0; };
-    wyniki.push(await B3.ev.applyEncryptedEvent(nowa.env));
+    wyniki.push(await B3.ev.applyEncryptedEvent(nowa.env,nowa.expected));
     B.zablokuj();
-    wyniki.push(await B.ev.applyEncryptedEvent(nowa.env));
+    wyniki.push(await B.ev.applyEncryptedEvent(nowa.env,nowa.expected));
     const statusy = wyniki.slice(envs.length).map((x) => x.status);
     expect(new Set(statusy)).toEqual(new Set(['applied', 'unreadable', 'apply-error', 'busy', 'session-changed', 'locked']));
     // błędy builderów: nieczytelny rekord, którego treść po odszyfrowaniu nie jest JSON i zawiera napis

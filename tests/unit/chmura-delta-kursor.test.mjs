@@ -1,3 +1,4 @@
+import { sealTestDelta } from '../support/bound-legacy-event.mjs';
 import { fictionalSnapshotHead, fictionalSnapshotResponse } from '../support/fictional-snapshot.mjs';
 import { utworzIndexedDB } from '../support/atrapa-indexeddb.mjs';
 import { fictionalResponseBody } from '../support/fictional-response-body.mjs';
@@ -90,7 +91,10 @@ async function urzadzenie() {
   const pB = await zrodlo.exportSyncPayload();
   pB.patients = pB.patients.filter((p) => p.patientId === B.patientId);
   for (const p of [pA, pB]) { delete p.credential; delete p.passkeys; }
-  const delty = [{ seq: 1, payload: await sejf.encryptPayloadForCurrentUser(pA) }, { seq: 2, payload: await sejf.encryptPayloadForCurrentUser(pB) }];
+  const delty = await Promise.all([pA,pB].map(async (plain,index) => {
+    const { env,expected } = await sealTestDelta(sejf,plain);
+    return { seq:index+1,eid:expected.eid,payload:env };
+  }));
   const material = await sejf.getSyncMaterial(), slot = material.slotId;
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const clear = new TextEncoder().encode(JSON.stringify(await sejf.exportSyncPayload()));
@@ -108,7 +112,7 @@ async function urzadzenie() {
     if (u.pathname.endsWith('/changes')) {
       const od = Number(u.searchParams.get('since')) || 0;
       zapytania.push(od);
-      return odp(200, { deltas: delty.filter((d) => d.seq > od), headSeq: 2 });
+      return odp(200, { deltas: delty.filter((d) => d.seq > od), headSeq: 2, oldestSeq: 1, format: 'sql' });
     }
     if (u.pathname.endsWith('/blob')) {
       if (init.headers?.['If-None-Match'] === '"'+ETAG+'"') return odp(304,{});
@@ -120,10 +124,10 @@ async function urzadzenie() {
   const wyniki = [];
   let wToku = 0;
   const stosuj = sejf.applyEncryptedDelta;
-  sejf.applyEncryptedDelta = async (payload) => {
+  sejf.applyEncryptedDelta = async (payload,expected) => {
     wToku += 1;
     try {
-      const w = await stosuj(payload);
+      const w = await stosuj(payload,expected);
       wyniki.push(w ? 'ok' : 'null');
       return w;
     } catch (e) {
@@ -132,7 +136,7 @@ async function urzadzenie() {
     } finally { wToku -= 1; }
   };
   loadBrowserScript('vilda_sync.js', win);
-  return { win, sejf, konto, locks, A, B, zapytania, wyniki, wToku: () => wToku, kursor: () => win.localStorage.getItem('vilda-sync-cursor-v2:0:'+slot+':'+encodeURIComponent(konto.userId)) };
+  return { win, sejf, konto, locks, A, B, zapytania, wyniki, wToku: () => wToku, kursor: () => win.localStorage.getItem('vilda-sync-cursor-v3:0:'+slot+':'+encodeURIComponent(konto.userId)) };
 }
 
 /* Blokada karty A trzymana przez test (np. zapis tej karty w innej ramce): drenaż czeka w kroku scalania delty d1. */

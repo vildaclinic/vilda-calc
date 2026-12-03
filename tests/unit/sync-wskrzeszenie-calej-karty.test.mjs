@@ -78,6 +78,7 @@
 // emisji — tylko na sejfie z hakami), HK16 ×2 (hooki VildaVault i 39 kluczy _eventLog bez zmian — od E2-PR4c z markSyncCaughtUp, ładunki hooków równe na
 // sejfie i sejfie bez wstawek); w HK14 część haka H1 (bez pfull i bez odczytu bramki w kroku importu).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { sealTestEvent } from '../support/bound-legacy-event.mjs';
 import { zastosujWierszDziennika,
   SKRYPTY_PUNKTU, drugieOkno, naAtrapie, nazwaBazy, oknoMagazynu, przechwycZadaniaWTle,
 } from '../support/okno-magazynu.mjs';
@@ -238,17 +239,18 @@ async function notatka(o, P) {
 // Koperta zdarzenia bliźniaka zbudowana i zaszyfrowana teraz (builder części Bev_, bez bramki).
 async function koperta(B, k) {
   expect(k, 'kontrola: builder dał kopertę').toBeTruthy();
-  return { env: (await B.ev.encryptEvent(k)).env, k };
+  const { env, expected } = await sealTestEvent(B.v, k);
+  return { env, expected, k };
 }
 // Koperta ptomb bliźniaka zbudowana w chwili usunięcia (zanim bliźniak dostanie wersję karty, która zdejmie jego
 // nagrobek) i chwila nagrobka.
 async function kopertaNagrobka(B, P) {
-  const { env, k } = await koperta(B, await B.ev.buildPatientTombstoneEvent(P, null));
-  return { env, deletedAtISO: k.event.atISO };
+  const { env, expected, k } = await koperta(B, await B.ev.buildPatientTombstoneEvent(P, null));
+  return { env, expected, deletedAtISO: k.event.atISO };
 }
 async function zastosuj(Y, wiersze) {
   const s = [];
-  for (const w of wiersze) s.push((await (w.eid ? zastosujWierszDziennika(Y, w) : Y.ev.applyEncryptedEvent(w.env))).status);
+  for (const w of wiersze) s.push((await (w.eid ? zastosujWierszDziennika(Y, w) : Y.ev.applyEncryptedEvent(w.env, w.expected))).status);
   await Y.cisza();
   return s;
 }
@@ -439,7 +441,7 @@ describe('HK2–HK5: hak H1 — przegrany nagrobek karty', () => {
     const s = await kartaCzesciowa(o);
     const s0 = ostatni(o);
     const l0 = stanLicznika(o.l);
-    expect((await o.ev.applyEncryptedEvent(s.nag.env)).status, 'ptomb B na A').toBe('applied');
+    expect((await o.ev.applyEncryptedEvent(s.nag.env, s.nag.expected)).status, 'ptomb B na A').toBe('applied');
     tik();
     await o.gotowe();
     expect(odZnacznika(o.l, l0).przegrane, 'odczyt bramki w haku H1').toEqual([{ p: s.P, d: s.nag.deletedAtISO }]);
@@ -467,17 +469,17 @@ describe('HK2–HK5: hak H1 — przegrany nagrobek karty', () => {
       const sA = ostatni(o);
       const sC = ostatni(C);
       if (nagrobekNajpierw) {
-        expect(await zastosuj(C, [{ env: nag.env }]), 'C: ptomb B').toEqual(['applied']);
+        expect(await zastosuj(C, [nag]), 'C: ptomb B').toEqual(['applied']);
         expect(await wersje(C.v, k.P), 'kontrola: C bez karty').toEqual([]);
         expect(await zastosuj(C, snap), 'C: snap A').toEqual(['applied']);
         expect(await wersje(C.v, k.P), 'kontrola: C z kartą częściową').toEqual([S4]);
       } else {
         expect(await zastosuj(C, snap), 'C: snap A').toEqual(['applied']);
-        expect(await zastosuj(C, [{ env: nag.env }]), 'C: ptomb B').toEqual(['applied']);
+        expect(await zastosuj(C, [nag]), 'C: ptomb B').toEqual(['applied']);
         expect(await wersje(C.v, k.P), 'kontrola: C z pełną kartą').toHaveLength(4);
       }
       await C.gotowe();
-      expect((await o.ev.applyEncryptedEvent(nag.env)).status, 'A: ptomb B').toBe('applied');
+      expect((await o.ev.applyEncryptedEvent(nag.env, nag.expected)).status, 'A: ptomb B').toBe('applied');
       tik();
       await o.gotowe();
       expect(await zastosuj(B, snap), 'B: snap A').toEqual(['applied']);
@@ -507,7 +509,7 @@ describe('HK2–HK5: hak H1 — przegrany nagrobek karty', () => {
       const s0 = ostatni(o);
       tik(MIN);
       if (sposob.startsWith('merge')) await o.v.mergeSyncPayload(s.ladunek);
-      else expect(await o.v.applyEncryptedDelta(s.nag.env), 'kontrola: delta zastosowana').toBeTruthy();
+      else expect(await o.v.applyEncryptedDelta(s.nag.env, s.nag.expected), 'kontrola: delta zastosowana').toBeTruthy();
       tik();
       await o.gotowe();
       expect(nagrobekWLadunku(s.ladunek, s.P), 'kontrola: ta sama chwila nagrobka w ładunku i kopercie').toBe(s.nag.deletedAtISO);
@@ -699,12 +701,12 @@ describe('HK6–HK8: bez haka H1, bez powtórzeń, setId spoza białej listy', (
     await o.v.mergeSyncPayload(ladunek);
     tik();
     await o.gotowe();
-    expect((await o.ev.applyEncryptedEvent(nagB.env)).status, 'powtórka koperty ptomb').toBe('applied');
+    expect((await o.ev.applyEncryptedEvent(nagB.env, nagB.expected)).status, 'powtórka koperty ptomb').toBe('applied');
     tik();
     await o.gotowe();
     expect(wierszeOd(o, s0).map(opis), 'drugie scalenie i powtórka koperty: bez nowego zestawu').toEqual(pierwszy);
     expect(ostatni(o), 'kontrola: bez nowych wierszy').toBe(seq1);
-    expect((await o.ev.applyEncryptedEvent(nagC.env)).status, 'ptomb C').toBe('applied');
+    expect((await o.ev.applyEncryptedEvent(nagC.env, nagC.expected)).status, 'ptomb C').toBe('applied');
     tik();
     await o.gotowe();
     const po = wierszeOd(o, s0);
@@ -754,8 +756,8 @@ describe('HK6–HK8: bez haka H1, bez powtórzeń, setId spoza białej listy', (
     expect(await zastosuj(C, o.kolejka('A').filter((w) => w.kind === 'snap' && w.entityKey === `${k.P}/${S3}`)), 'C: snap A').toEqual(['applied']);
     const sA = ostatni(o);
     const sC = ostatni(C);
-    expect(await zastosuj(o, [{ env: nag.env }]), 'A: ptomb B').toEqual(['applied']);
-    expect(await zastosuj(C, [{ env: nag.env }]), 'C: ptomb B').toEqual(['applied']);
+    expect(await zastosuj(o, [nag]), 'A: ptomb B').toEqual(['applied']);
+    expect(await zastosuj(C, [nag]), 'C: ptomb B').toEqual(['applied']);
     await o.gotowe();
     await C.gotowe();
     const setId = `h${fnv(`${k.P}|${nag.deletedAtISO}`)}`;
@@ -940,7 +942,7 @@ describe('HK12–HK13: przegląd kolejki a haki', () => {
     const o = await okno();
     await o.zaloguj('A');
     const s = await kartaCzesciowa(o);
-    expect(await zastosuj(o, [{ env: s.nag.env }]), 'ptomb B na A').toEqual(['applied']);
+    expect(await zastosuj(o, [s.nag]), 'ptomb B na A').toEqual(['applied']);
     await o.gotowe();
     const snapy = o.kolejka('A').filter((w) => w.kind === 'snap');
     expect(snapy.length, 'kontrola: wiersze snap karty').toBe(4);

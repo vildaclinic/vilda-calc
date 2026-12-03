@@ -65,6 +65,7 @@
 // każde patients w ptomb), SZ10 (stomb i inne rodzaje bez zmian), SZ13 ×4 (sam nagrobek gubi x jak dotąd — dowód, że
 // ratuje ją karta Y w kopercie), SZ14 (zamknięta bramka: bez wierszy, baz, kluczy i blokad); w SZ2 część „Usuń
 // pacjenta — sam nagrobek”, w SZ4 część „nowe okno — sam nagrobek”.
+import { sealTestEvent } from '../support/bound-legacy-event.mjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   LIMIT_BAJTOW, SKRYPTY_PUNKTU, drugieOkno, oknoMagazynu, przechwycZadaniaWTle, zmienRekord,
@@ -479,9 +480,8 @@ async function dostarcz(B, wiersze, droga) {
   const s = [];
   const { slotId } = await B.v.getSyncMaterial();
   for (const w of wiersze) {
-    // Starsze ręcznie zaszyfrowane delty nie miały wiersza w dzienniku.
-    const env = w.env ?? w;
-    const expected = w.eid ? { slotId, epoch: 0, eid: w.eid } : undefined;
+    const { env } = w;
+    const expected = w.expected || { slotId, epoch: 0, eid: w.eid };
     if (droga === 'zdarzenie') s.push((await B.ev.applyEncryptedEvent(env, expected)).status);
     else { const r = await B.v.applyEncryptedDelta(env, expected); s.push(r && typeof r === 'object' ? 'applied' : String(r)); }
   }
@@ -536,7 +536,7 @@ describe('SZ11–SZ13: odbiorca koperty ptomb z kartą Y', () => {
         const s = await scenariuszOdbiorcy(zmiana);
         const k = await odczytajWiersz(s.A, s.nagrobek);
         delete k.patients;
-        const sam = (await s.A.ev.encryptEvent(k)).env;
+        const sam = await sealTestEvent(s.A.v, k);
         expect(await dostarcz(s.B, [...s.snapy, sam], droga)).toEqual(['applied', 'applied', 'applied', 'applied']);
         expect(await stanB(s, zmiana), 'B: karta X usunięta, x pod Y ze zmianą').toEqual({ kartaX: false, wersjeY: await wersje(s.A.v, s.Y.P), x: true });
         const lad = await s.B.v.exportSyncPayload();
@@ -586,7 +586,7 @@ describe('Karta opróżniona kopertą ptomb z kartą Y (E3-PR0e1)', () => {
       const dev = (await odszyfruj(s.A, s.wiersze[3].env)).event.dev;
       const k = await s.A.ev.buildPatientTombstoneEvent(s.X.P, dev);
       expect((k.patients || []).map((p) => p.patientId), 'kontrola: koperta ptomb(X) z kartą Y').toEqual([s.Y.P]);
-      expect(await dostarcz(s.B, [(await s.A.ev.encryptEvent(k)).env], droga)).toEqual(['applied']);
+      expect(await dostarcz(s.B, [await sealTestEvent(s.A.v, k)], droga)).toEqual(['applied']);
       expect(await s.B.v.getPatient(s.X.P), 'B: karta X usunięta').toBeFalsy();
       expect(await wersje(s.B.v, s.Y.P), 'B: Y z wersjami jak u A').toEqual(await wersje(s.A.v, s.Y.P));
       expect(await nagrobekX(s.B, s.X.P), 'B: nagrobek X z chwilą scalenia').toBe(s.T);
@@ -620,10 +620,10 @@ describe('SZ14: zamknięta bramka', () => {
     await A.gotowe();
     // Koperty z builderów okna, które scaliło (builder nie czyta bramki).
     const envs = [];
-    for (const sid of [s.x0, s.x, r.snapshotId]) envs.push((await A.ev.encryptEvent(await A.ev.buildSnapshotEvent(s.Y.P, sid, null))).env);
+    for (const sid of [s.x0, s.x, r.snapshotId]) envs.push(await sealTestEvent(A.v, await A.ev.buildSnapshotEvent(s.Y.P, sid, null)));
     const k = await A.ev.buildPatientTombstoneEvent(s.X.P, null);
     expect(k.tombstones.map((t) => t.patientId), 'kontrola: koperta ptomb(X)').toEqual([s.X.P]);
-    envs.push((await A.ev.encryptEvent(k)).env);
+    envs.push(await sealTestEvent(A.v, k));
     expect(await dostarcz(C, envs, 'zdarzenie'), 'C: zdarzenia').toEqual(['applied', 'applied', 'applied', 'applied']);
     expect(await dostarcz(D, envs, 'delta'), 'D: delty').toEqual(['applied', 'applied', 'applied', 'applied']);
     await C.gotowe();

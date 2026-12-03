@@ -1,5 +1,5 @@
 import { fictionalSnapshotCommit, fictionalSnapshotHead, fictionalSnapshotResponse } from './fictional-snapshot.mjs';
-import { createHash, webcrypto } from 'node:crypto';
+import { createHash, randomUUID, webcrypto } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { devices, expect, test } from '@playwright/test';
 import { readyForPatient } from './centile-live-fixture.mjs';
@@ -61,7 +61,7 @@ export function fictionalCareCloud({ preserveSyncPreference = false } = {}) {
       const slot = url.pathname.split('/')[3];
       const token = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(headers.authorization || '')?.[1];
       const tokenHash = token && createHash('sha256').update(token).digest('hex');
-      if (['snapshot','snapshot-commit','blob','status'].includes(endpoint) &&
+      if (['snapshot','snapshot-commit','blob','status','changes','deltas'].includes(endpoint) &&
           (!tokenHash || (identity && (slot !== identity.slot || tokenHash !== identity.hash)))) return json(401,{});
       if (endpoint === 'snapshot' || endpoint === 'snapshot-commit') {
         const current = () => cloud.head || fictionalSnapshotHead(slot,cloud.blob,{etag:cloud.etag});
@@ -105,14 +105,34 @@ export function fictionalCareCloud({ preserveSyncPreference = false } = {}) {
           upload(request.postDataBuffer()); return json(200, { etag: cloud.etag });
         } finally { cloud.pendingUploads -= 1; }
       }
-      if (endpoint === 'delta' && method === 'POST') {
-        const body = JSON.parse(request.postData());
-        cloud.deltas.push({ seq: cloud.deltas.length + 1, payload: body.payload });
-        return route.fulfill({ status: 204, headers: CORS });
+      if (url.pathname === '/v1/health') {
+        return json(200,{api:37,sqlite:true,features:['events','changes-paged','aad']});
       }
-      if (endpoint === 'changes' || endpoint === 'deltas') {
-        const since = Number(url.searchParams.get('since') || 0);
-        return json(200, { deltas: cloud.deltas.filter(delta => delta.seq > since), headSeq: cloud.deltas.length });
+      if ((endpoint === 'events' || endpoint === 'delta') && method === 'POST') {
+        const body = JSON.parse(request.postData());
+        const hash = createHash('sha256').update(token || body.token || '').digest('hex');
+        if (slot !== identity?.slot || hash !== identity.hash) return json(401,{});
+        const events = endpoint === 'events' ? body.events : [{ ...body.payload, eid:'d:'+randomUUID() }];
+        if (!Array.isArray(events) || !events.length || events.length > 200) return json(400,{});
+        const accepted = [];
+        for (const {eid, ...payload} of events) {
+          if (endpoint === 'events' && !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(eid)) return json(400,{});
+          const known = cloud.deltas.find(row => row.eid === eid);
+          const seq = known?.seq ?? cloud.deltas.length + 1;
+          if (!known) cloud.deltas.push({seq,eid,payload});
+          accepted.push({seq,eid,dup:!!known});
+        }
+        if (endpoint === 'delta') return route.fulfill({ status:204, headers:CORS });
+        return json(200,{ok:true,accepted,rejected:[],headSeq:cloud.deltas.length,ts:new Date().toISOString()});
+      }
+      if (endpoint === 'deltas') return json(200,{deltas:cloud.deltas.map(row=>({key:String(row.seq),payload:row.payload}))});
+      if (endpoint === 'changes') {
+        const since = Number(url.searchParams.get('since') || 0), limit = Number(url.searchParams.get('limit'));
+        const rows = cloud.deltas.filter(row => row.seq > since), headSeq = cloud.deltas.length;
+        if (!limit) return json(200,{deltas:rows.map(({seq,payload})=>({seq,payload})),count:rows.length,headSeq,snapshotSeq:0});
+        const deltas = rows.slice(0,limit), nextSince = deltas.at(-1)?.seq ?? since;
+        return json(200,{deltas,count:deltas.length,headSeq,nextSince,truncated:nextSince < headSeq,
+          snapshotSeq:0,oldestSeq:1,requiresBase:false,cursorAhead:since > headSeq,blobSeq:0,checkpoint:null,format:'sql'});
       }
       if (endpoint === 'entitlement') {
         const slot = url.pathname.split('/')[3];
@@ -190,6 +210,8 @@ export async function careSyncPair({ page, context, browser, baseURL, mobileTime
 }
 
 export async function pullUntilPlan(page, id, check) {
+  // Read every received event through the released paged journal.
+  await page.evaluate(() => { delete window.VILDA_SYNC_PAGED; });
   try {
     await expect.poll(async () => {
       await page.evaluate(() => window.VildaSync.syncPull());
@@ -227,10 +249,12 @@ export async function pullUntilPlan(page, id, check) {
 
 export async function watchCareBeacons(page, rejectLarge) {
   await page.evaluate(rejectLarge => {
+    // Select the supported direct sender, while the other device retains its paged reader.
+    window.VILDA_SYNC_PAGED = false;
     const send = navigator.sendBeacon.bind(navigator);
     window.__careSyncBeacons = [];
     navigator.sendBeacon = function (url, body) {
-      if (!String(url).endsWith('/delta')) return send(url, body);
+      if (!String(url).endsWith('/events')) return send(url, body);
       const attempt = { size: body?.size || 0, rejected: !!(rejectLarge && body?.size > 65536), text: null };
       window.__careSyncBeacons.push(attempt);
       if (body?.text) body.text().then(text => { attempt.text = text; });

@@ -23,7 +23,7 @@ import { loadBrowserScript } from '../support/load-browser-script.mjs';
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const SLOT = 'a'.repeat(64);
 const KLUCZ_STANU = `vilda-sync-state-v1:${SLOT}`;
-const KLUCZ_KURSORA = `vilda-sync-cursor-v2:0:${SLOT}`;
+const KLUCZ_KURSORA = `vilda-sync-cursor-v3:0:${SLOT}`;
 
 function magazyn(seed) {
   const m = Object.assign(Object.create(null), seed || {});
@@ -106,7 +106,8 @@ function atrapaSerwera() {
     }
     if (sciezka === 'changes') {
       const od = Number(u.searchParams.get('since')) || 0;
-      return odp(200, { deltas: srv.delty.filter((d) => d.seq > od), headSeq: srv.headSeq });
+      const deltas=srv.delty.filter(row=>row.seq>od);
+      return odp(200, {deltas,headSeq:srv.headSeq,nextSince:deltas.at(-1)?.seq??od,truncated:false,format:'sql',oldestSeq:1});
     }
     return odp(404, {});
   };
@@ -243,7 +244,7 @@ describe('Delty: MERGE_BUSY nie przesuwa kursora (uwaga Codex P1 do #518)', () =
   async function zDeltami() {
     const d = await urzadzenie({ stan: { registered: true, localEtag: '1'.padStart(32,'0'), lastSyncAt: null } });
     const srv = await serwerZChmura(d.klucz);
-    srv.delty = [1, 2, 3].map((seq) => ({ seq, payload: { id: `d${seq}` } }));
+    srv.delty = [1, 2, 3].map((seq) => ({ seq, eid:`00000000-0000-4000-8000-${String(seq).padStart(12,"0")}`, payload: { id: `d${seq}` } }));
     srv.headSeq = 3;
     vi.stubGlobal('fetch', srv.fetch);
     return { d, srv };
@@ -495,7 +496,12 @@ describe('strażniki źródła', () => {
   });
 
   it('kursor delt rusza tylko, gdy partia nie skończyła się MERGE_BUSY', () => {
-    expect(SYNC).toContain('catch(Bsd){if(Bsd&&Bsd.patientClinicalUnavailable){Bsp=!0;throw Bsd}if(Bsd&&Bsd.vildaMergeBusy){Bsp=!0;if(typeof Bsd.code=="string"&&(Bsd.code.indexOf("CARE_LINEAGE_")===0||Bsd.code.indexOf("CARE_FORMAT_")===0)&&!Bul())y(k,{operation:"pull",error:Bsd});break}}');
+    const receiveDelta = SYNC.slice(SYNC.indexOf('async function Bdz_zastosuj('), SYNC.indexOf('function Bdz_kursorWGore('));
+    expect(receiveDelta).toContain("if (!(x && x.vildaMergeBusy)) return 'blad'");
+    expect(receiveDelta).toContain("return 'busy'");
+    const oldList = SYNC.slice(SYNC.indexOf('async function Bt('), SYNC.indexOf('async function Yt('));
+    expect(oldList).not.toContain('applyEncryptedDelta');
+    expect(oldList).toContain("Bzd_wymusPobranie(t,null,'identity')");
     const receive = SYNC.slice(SYNC.indexOf('async function Bdz_wiersze('),SYNC.indexOf('async function Bdz_legacyStrona('));
     expect(receive).toContain("if (status==='zmiana' || status==='ok' || status==='wlasne') Bdz_kursorWGore(t,d.seq)");
     expect(receive).toContain("if (d.seq!==applied+1) return 'dziura'");

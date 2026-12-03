@@ -70,11 +70,38 @@ it('ignores an old cursor, applies a contiguous page, and resumes after its comm
   expect((await restarted.sync.applyRealtimeFrame(frame)).kursor).toBe(false);
 });
 
+it('uses only snapshot coverage to migrate a previously applied but unverified cursor', async () => {
+  const {writer,reader,frame,card}=await fixture();
+  const key='vilda-sync-cursor-v2:0:'+reader.slotId+':'+encodeURIComponent(reader.konto.userId);
+  reader.win.localStorage.setItem(key,String(frame.seq));
+  expect(reader.sync.getChangesCursor(reader.slotId)).toBe(0);
+  expect(await reader.sync.applyRealtimeFrame(frame)).toMatchObject({ok:false,kursor:false});
+  await reader.sync.syncPull({czekajNaDrenaz:true});
+  expect(await reader.vault.getPatient(card.patientId)).toBeNull();
+  expect(reader.sync.getChangesCursor(reader.slotId)).toBe(0);
+
+  await writer.sync.syncPull({czekajNaDrenaz:true});
+  expect(writer.sync.getChangesCursor(writer.slotId)).toBe(frame.seq);
+  await writer.sync.syncPush();
+  await reader.sync.syncPull({czekajNaDrenaz:true});
+  expect(await reader.vault.getPatient(card.patientId)).toBeTruthy();
+  expect(reader.sync.getChangesCursor(reader.slotId)).toBe(frame.seq);
+  // Reopen with this full copy already verified but a missing new-format cursor.
+  const cursor='vilda-sync-cursor-v3:0:'+reader.slotId+':'+encodeURIComponent(reader.konto.userId);
+  reader.win.localStorage.removeItem(cursor);
+  const reopened=await utworzUrzadzenie({atrapa:reader.atrapa,magazynSejfu:'natywny',nazwa:'migrated',
+    zBlizniaka:reader,klon:'wszystko',dodatki:{crypto:webcrypto}});
+  const merge=vi.spyOn(reopened.vault,'mergeSyncPayload');
+  await reopened.sync.syncPull({czekajNaDrenaz:true});
+  expect(reopened.sync.getChangesCursor(reader.slotId)).toBe(frame.seq);
+  expect(merge).not.toHaveBeenCalled();
+});
+
 it('retries safely after an interrupted cursor write and keeps each local profile’s cursor separate', async () => {
   const {reader,frame,card} = await fixture();
   const storage = reader.win.localStorage;
-  const key = 'vilda-sync-cursor-v2:0:'+reader.slotId+':'+encodeURIComponent(reader.konto.userId);
-  storage.setItem('vilda-sync-cursor-v2:0:'+reader.slotId+':'+randomUUID(),'23');
+  const key = 'vilda-sync-cursor-v3:0:'+reader.slotId+':'+encodeURIComponent(reader.konto.userId);
+  storage.setItem('vilda-sync-cursor-v3:0:'+reader.slotId+':'+randomUUID(),'23');
   expect(reader.sync.getChangesCursor(reader.slotId)).toBe(0);
   const original = storage.setItem.bind(storage);
   const write = vi.spyOn(storage,'setItem').mockImplementation((k,v) => {
@@ -95,10 +122,52 @@ it('retries safely after an interrupted cursor write and keeps each local profil
   expect((await reopened.vault.getPatient(card.patientId)).snapshots).toEqual(beforeRetry.snapshots);
 });
 
-it('applies compatible unbound V1 changes without trusting a duplicate hint', async () => {
-  const {writer,reader,card} = await fixture();
-  const encrypted = await writer.vault.buildPatientDelta(card.patientId);
-  const result = await reader.vault._eventLog.applyEncryptedEvent(encrypted,{slotId:reader.slotId,epoch:0,eid:randomUUID(),own:true});
-  expect(result.status).toBe('applied');
-  expect((await reader.vault.getPatient(card.patientId)).snapshots).toHaveLength(1);
+it('uses an authenticated full copy for a historical change without adopting its sequence', async () => {
+  const {writer,reader,frame} = await fixture();
+  await reader.sync.syncPull({czekajNaDrenaz:true});
+  await writer.sync.syncPull({czekajNaDrenaz:true});
+  const oldCard=await writer.zapiszKarte(2);
+  const legacy=await writer.vault.encryptPayloadForCurrentUser(await writer.vault.exportSyncPayload());
+  const old=writer.atrapa.dopisz({payload:legacy});
+  const expected={slotId:reader.slotId,epoch:0,eid:randomUUID(),own:true};
+  expect(await reader.vault._eventLog.applyEncryptedEvent(legacy,expected)).toEqual({status:'unreadable',reason:'identity'});
+  const later=await writer.zapiszKarte(3);
+  const delta=await writer.vault.buildPatientDelta(later.patientId);
+  const sent=await writer.sync.pushEvents([{eid:delta.eid,iv:delta.iv,data:delta.data}]);
+  expect(sent.accepted[0].seq).toBe(old.seq+1);
+  const local=await reader.zapiszKarte(4);
+  await reader.sync.syncPull({czekajNaDrenaz:true});
+  expect(await reader.vault.getPatient(oldCard.patientId)).toBeNull();
+  expect(await reader.vault.getPatient(later.patientId)).toBeNull();
+  expect(reader.sync.getChangesCursor(reader.slotId)).toBe(frame.seq);
+
+  await writer.sync.syncPush();
+  const recovery=await reader.sync.syncPull({czekajNaDrenaz:true});
+  expect(recovery.action).toBe('merged');
+  for (const card of [local,oldCard,later]) expect(await reader.vault.getPatient(card.patientId)).toBeTruthy();
+  expect(reader.sync.getChangesCursor(reader.slotId)).toBe(frame.seq);
+  const reads=()=>reader.atrapa.zadania.filter(x=>x.urzadzenie==='B' && x.trasa==='blob').length;
+  const before=reads();
+  await reader.sync.syncPull({czekajNaDrenaz:true});
+  await reader.sync.syncPull({czekajNaDrenaz:true});
+  expect(reads()).toBe(before);
+});
+
+it('keeps incremental data closed after a registration with earlier acknowledged events is wiped', async () => {
+  const {writer,reader,frame} = await fixture();
+  await reader.sync.syncPull({czekajNaDrenaz:true});
+  await writer.sync.syncPull({czekajNaDrenaz:true});
+  writer.atrapa.wipe(writer.slotId);
+  const card=await writer.zapiszKarte(5);
+  const delta=await writer.vault.buildPatientDelta(card.patientId);
+  const sent=await writer.sync.pushEvents([{eid:delta.eid,iv:delta.iv,data:delta.data}]);
+  const fresh={seq:sent.accepted[0].seq,eid:delta.eid,payload:delta};
+  expect(await reader.sync.applyRealtimeFrame(fresh)).toMatchObject({ok:false,powod:'incarnation'});
+  await reader.sync.syncPull({czekajNaDrenaz:true});
+  expect(reader.sync.getChangesCursor(reader.slotId)).toBe(frame.seq);
+  expect(await reader.vault.getPatient(card.patientId)).toBeNull();
+  await writer.sync.syncPush();
+  await reader.sync.syncPull({czekajNaDrenaz:true});
+  expect(await reader.vault.getPatient(card.patientId)).toBeTruthy();
+  expect(reader.sync.getChangesCursor(reader.slotId)).toBe(frame.seq);
 });

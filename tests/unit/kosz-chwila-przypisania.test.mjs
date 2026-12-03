@@ -31,6 +31,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { sealTestEvent } from '../support/bound-legacy-event.mjs';
 import { utworzAtrapeWorkera, zegarSterowany } from '../support/atrapa-workera-sync.mjs';
 import { sprzatnijUrzadzenia, utworzUrzadzenie } from '../support/urzadzenie-sync.mjs';
 import { zrodlaStarszej } from '../support/starsza-aplikacja.mjs';
@@ -232,7 +233,7 @@ describe.skipIf(!KOSZ_PAMIETA_PRZYPISANIE)('wpis Kosza pamięta chwilę przypisa
       const k = await ev.buildSnapshotTombstoneEvent(sid, null);
       const ek = (k.snapshotTombstones || []).find((e) => e.snapshotId === sid);
       let szyfr;
-      try { await ev.encryptEvent(k); szyfr = 'ok'; } catch (e) { szyfr = (e && e.code) || 'błąd'; }
+      try { await sealTestEvent(A.vault, k); szyfr = 'ok'; } catch (e) { szyfr = (e && e.code) || 'błąd'; }
       wynik[n] = { wpis: maPole(wpis) ? wpis[POLE] : null, eksport: maPole(el) ? el[POLE] : null, koperta: maPole(ek) ? ek[POLE] : null, rowne: JSON.stringify(ek) === JSON.stringify(el), szyfr };
       if (n === 'w') wynik.kluczeBez = Object.keys(el).join(',');
     }
@@ -250,9 +251,9 @@ describe.skipIf(!KOSZ_PAMIETA_PRZYPISANIE)('wpis Kosza pamięta chwilę przypisa
     const B = await blizniak(A, 'B');
     await wstaw(A, v, T1);
     krok(); await A.vault.moveSnapshotToTrash(P, v);
-    const { env } = await A.vault._eventLog.encryptEvent(await A.vault._eventLog.buildSnapshotTombstoneEvent(v, null));
+    const { env, expected } = await sealTestEvent(A.vault, await A.vault._eventLog.buildSnapshotTombstoneEvent(v, null));
     krok();
-    const st = (await B.vault._eventLog.applyEncryptedEvent(env)).status;
+    const st = (await B.vault._eventLog.applyEncryptedEvent(env, expected)).status;
     const [wpisB] = await koszWpisy(B, v);
     krok(); await B.vault.restoreTrashedSnapshot(P, v);
     expect({ st, wpis: maPole(wpisB) ? wpisB[POLE] : null, poPrzywroceniu: await pole(B, v), karta: (await rek(B, v)).patientId === P })
@@ -285,7 +286,7 @@ describe.skipIf(!KOSZ_PAMIETA_PRZYPISANIE)('wpis Kosza pamięta chwilę przypisa
     await wstaw(A, w, T1);
     krok(); await A.vault.moveSnapshotToTrash(P, v);
     krok(); await A.vault.moveSnapshotToTrash(P, w);
-    const { env } = await A.vault._eventLog.encryptEvent(await A.vault._eventLog.buildSnapshotTombstoneEvent(v, null));
+    const { env } = await sealTestEvent(A.vault, await A.vault._eventLog.buildSnapshotTombstoneEvent(v, null));
     krok();
     const st = (await O.vault._eventLog.applyEncryptedEvent(env)).status;
     let pelny = 'ok';

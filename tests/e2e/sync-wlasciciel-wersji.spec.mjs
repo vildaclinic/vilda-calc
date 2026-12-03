@@ -366,19 +366,29 @@ test('łańcuch „Scal pacjentów” X → Y → Z, poprawka bieżącego pomiar
 // zwraca false, a integracja wyniku nie sprawdzała — nagrobek X nie wychodził na żywo, a zapis z otwartej karty X na
 // innym urządzeniu wskrzeszał duplikat. [CZERWONY na 44ba49f7: serwer dostawał 1 deltę, drugi beacon false]. Po
 // poprawce odrzucona delta idzie tym samym ciałem zwykłym fetch (strona żyje — to chwila zaraz po scaleniu).
-// Serwer synchronizacji to trasa page.route na tym samym originie, z opóźnieniem odpowiedzi; materiał synchronizacji
-// podmieniony (bez prawdziwego slotu). Dane FIKCYJNE.
+// Lokalny serwer ogłasza /events. Wyłączenie pobierania stronami wybiera bezpośrednią wysyłkę pojedynczych
+// zdarzeń. Każde ma ten sam identyfikator w żądaniu i w zaszyfrowanej treści. Dane i konto są fikcyjne.
 test('„Scal pacjentów” z deltą Y 30–60 tys. znaków: serwer dostaje i deltę Y, i deltę nagrobka X z kartą Y (limit sendBeacon)', async ({ page }) => {
   test.setTimeout(120_000);
   const delty = [];
+  const stareZadania = [];
   await page.route(/\/__e2e_sync\//, async (r) => {
     const req = r.request();
-    if (/\/delta$/.test(req.url()) && req.method() === 'POST') delty.push((req.postDataBuffer() || Buffer.alloc(0)).toString('utf8'));
-    await new Promise((res) => { setTimeout(res, 400); });
-    await r.fulfill({ status: 503, body: 'e2e' });
+    const path = new URL(req.url()).pathname;
+    if (path.endsWith('/health')) return r.fulfill({ json: { status: 'ok', api: 37, sqlite: true, features: ['events', 'changes-paged'] } });
+    if (path.endsWith('/delta')) stareZadania.push(path);
+    if (path.endsWith('/events') && req.method() === 'POST') {
+      const body = req.postDataJSON();
+      delty.push({ slot: path.split('/').at(-2), body });
+      const seq = delty.length;
+      await new Promise(resolve => { setTimeout(resolve, 400); });
+      return r.fulfill({ json: { accepted: [{ eid: body.events[0].eid, seq }], rejected: [], headSeq: seq, ts: Date.now() } });
+    }
+    return r.fulfill({ status: 404, body: '' });
   });
   await page.addInitScript(() => {
     window.VILDA_SYNC_WORKER_URL = `${location.origin}/__e2e_sync`;
+    localStorage.setItem('vilda-sync-paged-v1', '0');
     window.__beacony = [];
     const oryg = navigator.sendBeacon.bind(navigator);
     navigator.sendBeacon = function (u, d) {
@@ -400,13 +410,13 @@ test('„Scal pacjentów” z deltą Y 30–60 tys. znaków: serwer dostaje i de
     let y = null;
     for (let i = 0; i < 14; i += 1) { y = await V.savePatient(rekord(6 + i), y ? { patientId: y.patientId, dedup: false } : { dedup: false }); await czekaj(3); }
     const dY = await V.buildPatientDelta(y.patientId);
-    Object.defineProperty(V, 'getSyncMaterial', { value: async () => ({ slotId: 'e2e-slot', authToken: 'e2e-token' }), configurable: true, writable: true });
+    const { slotId } = await V.getSyncMaterial();
     // Synchronizacja włączona dopiero teraz: zapisy wyżej nie wysyłały delt.
     window.__beacony.length = 0;
     window.localStorage.setItem('vilda-sync-enabled-v1', 'true');
     await V.mergePatients(x.patientId, y.patientId);
     await czekaj(3000);
-    return { X: x.patientId, Y: y.patientId, dY: dY.data.length, beacony: window.__beacony.slice() };
+    return { X: x.patientId, Y: y.patientId, slotId, dY: dY.data.length, beacony: window.__beacony.slice() };
   });
   expect(wynik.dY, 'delta Y w paśmie 30–60 tys. znaków (poniżej limitu delty karty integracji)').toBeGreaterThan(30_000);
   expect(wynik.dY).toBeLessThanOrEqual(60_000);
@@ -414,11 +424,16 @@ test('„Scal pacjentów” z deltą Y 30–60 tys. znaków: serwer dostaje i de
   // Kontrola: przypadek trafia w limit (drugi beacon odrzucony) — delta doszła drogą zapasową, a nie dzięki temu, że oba beacony się zmieściły.
   expect(wynik.beacony.map((b) => b.wynik).sort(), `beacony: ${JSON.stringify(wynik.beacony)}`).toEqual([false, true]);
   // Treść obu delt: odszyfrowana na tej stronie (ten sam klucz konta).
-  const ladunki = await page.evaluate(async (ciala) => Promise.all(ciala.map(async (c) => {
-    const { payload } = JSON.parse(c);
-    const p = await window.VildaVault.decryptPayloadForCurrentUser(payload.iv, payload.data);
-    return { karty: (p.patients || []).map((k) => k.patientId), nagrobki: (p.tombstones || []).map((t) => t.patientId) };
-  })), delty);
+  expect(stareZadania).toEqual([]);
+  expect(delty.map(d => d.slot)).toEqual([wynik.slotId, wynik.slotId]);
+  for (const d of delty) expect(d.body.events).toHaveLength(1);
+  const events = delty.map(d => d.body.events[0]);
+  expect(new Set(events.map(e => e.eid)).size).toBe(2);
+  const ladunki = await page.evaluate(async (wiersze) => Promise.all(wiersze.map(async (event) => {
+    const p = await window.VildaVault.decryptPayloadForCurrentUser(event.iv, event.data);
+    return { binding: p.eventBinding, karty: (p.patients || []).map((k) => k.patientId), nagrobki: (p.tombstones || []).map((t) => t.patientId) };
+  })), events);
+  for (const [i, payload] of ladunki.entries()) expect(payload.binding).toMatchObject({ version: 1, epoch: 0, slotId: wynik.slotId, eid: events[i].eid });
   const nagrobek = ladunki.find((l) => l.nagrobki.includes(wynik.X));
   expect(nagrobek, `delta nagrobka X doszła do serwera (beacony: ${JSON.stringify(wynik.beacony)})`).toBeTruthy();
   expect(nagrobek.karty, 'delta nagrobka niesie kartę Y').toEqual([wynik.Y]);
