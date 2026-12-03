@@ -57,14 +57,16 @@ const visits = (frame, id) => frame.evaluate(async patientId => (await window.Vi
 const focusInBlock = frame => frame.evaluate(() => !!document.activeElement?.closest('.vhome-native-patient-card [data-treatment-module="gh-igf"] .vpt-ghp'));
 // Dziennik dostarczeń komunikatów do czytnika: fokus na elemencie z tekstem, zmiana treści widocznego regionu live, który
 // był już w dokumencie (region wstawiony od razu z tekstem czytnik pomija; ukrytego nie czyta), albo wstawienie alertu
-// z treścią (czytnik ogłasza alert przy utworzeniu). Region pod oknem modalnym (bezwładny, poza drzewem dostępności) się
-// nie liczy. Jedno zdarzenie na region w jednej partii mutacji.
+// z treścią (czytnik ogłasza alert przy utworzeniu). Region pod oknem modalnym (bezwładny, poza drzewem dostępności) i region
+// w oknie przeglądarki bez fokusu (inne okno na wierzchu — czytnik nie ogłasza regionów okna w tle) się nie liczą. Fokus
+// ustawiony w tle przeglądarka zgłasza (focusin) dopiero po powrocie do okna. Jedno zdarzenie na region w jednej partii mutacji.
 const startDeliveryLog = frame => frame.evaluate(() => {
   const LIVE = '[role="status"],[role="alert"],[aria-live]:not([aria-live="off"])', t0 = performance.now(), log = [];
   const known = new WeakSet(document.querySelectorAll(LIVE));
   const heard = region => {
     const modal = document.querySelector('dialog:modal');
-    return region.isConnected && region.getClientRects().length > 0 && !(modal && !modal.contains(region));
+    return region.isConnected && region.getClientRects().length > 0 && !(modal && !modal.contains(region))
+      && window.top.document.hasFocus();
   };
   window.__ghpDeliveries = log;
   document.addEventListener('focusin', event => log.push({ t: Math.round(performance.now() - t0), via: 'focus',
@@ -93,6 +95,23 @@ const cutAfter = async (frame, text) => {
   const next = first && log.find(entry => entry.t > first.t && entry.via === 'focus');
   return next ? next.t - first.t : null;
 };
+// Mouse click on plain text of the card outside the block (no focusable ancestor): the focus falls to <body> without focusin.
+async function clickPlainTextOutsideBlock(frame) {
+  const text = await frame.evaluate(() => {
+    document.querySelectorAll('[data-ghp-plain-text]').forEach(node => delete node.dataset.ghpPlainText);
+    const found = [...document.querySelectorAll('.vhome-native-patient-card :is(p, h2, h3, h4, span)')].find(node => {
+      const rect = node.getBoundingClientRect();
+      if (rect.width < 20 || rect.height < 10 || rect.top < 0 || rect.bottom > innerHeight) return false;
+      if (node.closest('[tabindex], button, a, input, select, textarea, label, dialog, [data-treatment-module="gh-igf"]')) return false;
+      const hit = document.elementFromPoint(rect.left + 3, rect.top + 3);
+      return hit && node.contains(hit) && !hit.closest('[tabindex], button, a, input, select, textarea, label');
+    });
+    if (found) found.dataset.ghpPlainText = '';
+    return found ? found.textContent.trim() : null;
+  });
+  expect(text, 'zwykły tekst Karty poza blokiem').not.toBeNull();
+  await frame.locator('[data-ghp-plain-text]').click({ position: { x: 3, y: 3 } });
+}
 
 test('nowa wizyta: „Dodaj punkt z tej wizyty” → Kontynuacja → zapis wizyty z punktem; „Zakończ wizytę” zachowuje punkt', async ({ page }) => {
   const { frame, id } = await setup(page);
@@ -623,6 +642,11 @@ test('zajęty miesiąc z innego źródła (jak DocPro): punkt w miesiącu wizyty
     expect(narrow.left.nakg, `${width} px: mg/kg/d po pomiarze`).toBeGreaterThanOrEqual(narrow.right.pomiar);
     expect(narrow.text.nakg).toBe(wide.text.nakg);
     expect(await block.locator('tbody tr.is-this-visit .vpt-ghp-c-nakg').evaluate(cell => getComputedStyle(cell, '::before').content)).toBe('"\u00a0· "');
+    // The whole second line is muted as in R7, its separators included: the one before mg/kg/d has the measurement's colour.
+    const colours = await block.locator('tbody tr.is-this-visit').evaluate(row => ({
+      separator: getComputedStyle(row.querySelector('.vpt-ghp-c-nakg'), '::before').color,
+      measurement: getComputedStyle(row.querySelector('.vpt-ghp-c-pomiar')).color }));
+    expect(colours.separator, `${width} px: separator przed mg/kg/d w kolorze drugiej linii`).toBe(colours.measurement);
     // Neither the GH section nor the card's workspace gets wider than its box (before: up to 52 px at 1024 px).
     const overflow = await frame.locator(GH).evaluate(node => [node, node.closest('.vhome-b1-workspace') || node]
       .map(box => box.scrollWidth - box.clientWidth));
@@ -871,6 +895,74 @@ test('wynik zapisu przy ukrytej zakładce Karty: dociera do czytnika raz, gdy bl
   await frame.evaluate(() => document.dispatchEvent(new CustomEvent('vilda:dob-restored')));
   await page.waitForTimeout(1000);
   expect(await deliveries(frame, 'Zapisano punkt'), 'po pokazaniu — raz, nie przy kolejnym przerysowaniu').toHaveLength(1);
+});
+
+// The doctor switches to another browser window right after „Zapisz punkt” (the page stays visible, the window loses focus)
+// and comes back later. Real window focus: Playwright's focus emulation off (CDP, Chromium only), another page in front.
+test('okno przeglądarki w tle zaraz po „Zapisz punkt”: po powrocie fokus w bloku, wynik zapisu dociera do czytnika raz', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'prawdziwy fokus okna (emulacja fokusu wyłączona przez CDP) jest tylko w Chromium');
+  const { frame, id } = await setupWith(page, { points: POINTS });
+  const visitId = await newVisitWithMeasurement(frame, id);
+  await openTreatment(frame);
+  const dialog = await openDialog(frame);
+  await dialog.getByRole('button', { name: 'Dalej', exact: true }).click();
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setFocusEmulationEnabled', { enabled: false });
+  await page.bringToFront();
+  await expect.poll(() => frame.evaluate(() => document.hasFocus())).toBe(true);
+  await startDeliveryLog(frame);
+  await dialog.getByRole('button', { name: 'Zapisz punkt', exact: true }).click();
+  await expect(frame.locator(DIALOG)).toHaveCount(0);
+  const other = await page.context().newPage();
+  try {
+    await other.bringToFront();
+    await expect.poll(() => frame.evaluate(() => document.hasFocus())).toBe(false);
+    // In the background: the visit is saved, the card rebuilds and the receipt stands in the block — the screen reader hears
+    // nothing from a window without focus.
+    await expect.poll(async () => (await visitRow(frame, id, visitId))?.points.length ?? 0, { timeout: 20_000 }).toBe(5);
+    await expect(frame.locator(`${BLOCK} .vpt-ghp-status`)).toContainText('Zapisano punkt „Kontynuacja leczenia”');
+    await page.waitForTimeout(4000);
+    expect(await frame.evaluate(() => document.hasFocus()), 'okno przez cały czas w tle').toBe(false);
+    expect(await deliveries(frame, 'Zapisano punkt'), 'w tle czytnik nic nie słyszy').toHaveLength(0);
+  } finally {
+    await page.bringToFront();
+    await other.close();
+  }
+  // Back in the window: the focus is in the block and the receipt reaches the screen reader once — by the focus the
+  // browser gives back, or by the region filled after the return.
+  await expect.poll(() => frame.evaluate(() => document.hasFocus())).toBe(true);
+  await expect.poll(async () => (await deliveries(frame, 'Zapisano punkt')).length, { timeout: 5_000 }).toBe(1);
+  expect(await focusInBlock(frame), 'po powrocie fokus w bloku, nie na <body>').toBe(true);
+  await page.waitForTimeout(2000);
+  expect(await deliveries(frame, 'Zapisano punkt'), 'wynik zapisu raz').toHaveLength(1);
+  expect(await focusInBlock(frame)).toBe(true);
+});
+
+// A receipt cut off by a card rebuild right after its delivery reaches the screen reader once more — but not when the doctor
+// acted after the cut (here: a click on plain text outside the block): they moved on.
+test('komunikat urwany przebudową Karty: po kliknięciu poza blokiem nie wraca drugi raz', async ({ page }) => {
+  const { frame, id } = await setupWith(page, { points: POINTS });
+  const visitId = await newVisitWithMeasurement(frame, id);
+  await openTreatment(frame);
+  const dialog = await openDialog(frame);
+  await dialog.getByRole('button', { name: 'Dalej', exact: true }).click();
+  await startDeliveryLog(frame);
+  await dialog.getByRole('button', { name: 'Zapisz punkt', exact: true }).click();
+  await expect(frame.locator(DIALOG)).toHaveCount(0);
+  await expect.poll(async () => (await visitRow(frame, id, visitId))?.points.length ?? 0, { timeout: 20_000 }).toBe(5);
+  await frame.waitForFunction(() => window.__ghpDeliveries.some(entry => entry.text.includes('Zapisano punkt')), null, { timeout: 8_000 });
+  expect(await focusInBlock(frame), 'wynik dostarczony fokusem w bloku').toBe(true);
+  // Within 3 s of the delivery the host rebuilds the card with the focus in the block: the focus moves to the new block's
+  // heading and the screen reader cuts the receipt off.
+  const heading = await frame.locator(`${BLOCK} .vpt-ghp-title`).getAttribute('id');
+  await frame.evaluate(() => window.VildaHomePatient.refresh());
+  await frame.waitForFunction(old => document.activeElement?.matches('.vpt-ghp-title') && document.activeElement.id !== old, heading, { timeout: 5_000 });
+  expect(await cutAfter(frame, 'Zapisano punkt'), 'przebudowa przeniosła fokus po dostarczeniu').not.toBeNull();
+  await clickPlainTextOutsideBlock(frame);
+  expect(await frame.evaluate(() => document.activeElement === document.body)).toBe(true);
+  await page.waitForTimeout(3000);
+  expect(await deliveries(frame, 'Zapisano punkt'), 'bez powtórzenia po działaniu lekarza').toHaveLength(1);
+  expect(await focusInBlock(frame), 'fokus nie wraca do bloku').toBe(false);
 });
 
 test('przewinięcie kółkiem zaraz po „Zapisz punkt”: przebudowa Karty i komunikat nie cofają strony', async ({ page }) => {

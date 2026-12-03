@@ -47021,25 +47021,33 @@ i czytnik urwałby zdanie po 1–2 słowach. Na wolniejszym urządzeniu przerwy 
 dłuższe niż 700 ms (procesor spowolniony 4×: do ok. 4 s): gdy przebudowa z fokusem w bloku (gospodarz przebudowuje Kartę
 albo blok zmienia treść) przyjdzie do 3 s po dostarczeniu, czytnik urywa komunikat przy przeniesieniu fokusu do nowego
 bloku — taki komunikat dociera jeszcze raz, po kolejnym okresie spokoju (najwyżej raz; nie po działaniu użytkownika
-i nie „Zapisywanie wizyty…”). Krótki komunikat postępu „Zapisywanie wizyty…” nie czeka (odpowiedź na
+między dostarczeniem a ponowieniem — także po urwaniu, np. klik poza blokiem albo Tab: lekarz sam przeszedł dalej,
+a tekst zostaje w statusie bez ogłoszenia; i nie „Zapisywanie wizyty…”). Krótki komunikat postępu „Zapisywanie wizyty…” nie czeka (odpowiedź na
 kliknięcie „Zapisz punkt”); gdy przebudowa go przerwie, kolejne przebudowy dają fokus na nagłówek. Komunikat uznaje się
 za dostarczony dopiero po faktycznym fokusie albo wpisie do regionu, który czytnik słyszy: status w dokumencie,
-z niezerowym rozmiarem i nie pod oknem modalnym Karty (blok pod `dialog:modal` jest bezwładny i poza drzewem
+z niezerowym rozmiarem, w oknie przeglądarki z fokusem (dokument szczytowy `hasFocus()`; regionów okna w tle czytnik
+nie ogłasza) i nie pod oknem modalnym Karty (blok pod `dialog:modal` jest bezwładny i poza drzewem
 dostępności — fokus na nim się nie uda, a wpisu czytnik nie usłyszy). Status w ukrytej zakładce Karty (albo w Karcie
 jeszcze poza dokumentem) ogłasza się, gdy się pokaże (`ResizeObserver`: pierwszy niezerowy rozmiar → wpis w następnej
 klatce); pod oknem modalnym — po jego zamknięciu (`close`), które liczy się jak przebudowa (gospodarz oddaje wtedy fokus
-i przerysowuje Kartę), więc komunikat dociera po okresie spokoju — błąd zapisu wizyty z rolą `alert`. Przebudowa bloku
-i Karty po dostarczeniu przenosi fokus na nagłówek bloku
+i przerysowuje Kartę), więc komunikat dociera po okresie spokoju — błąd zapisu wizyty z rolą `alert`; w oknie
+przeglądarki w tle — wpisem od nowa po powrocie fokusu do okna (zdarzenie `focus` ramki albo dokumentu szczytowego).
+Przebudowa bloku i Karty po dostarczeniu przenosi fokus na nagłówek bloku
 („Punkty leczenia”; u pacjenta bez punktów — opis „Pierwszy punkt kursu…”), nie na status z tym samym tekstem.
 Przerysowanie bez zmian treści nie przebudowuje bloku (fokus i kursor czytnika zostają; nowy komunikat dociera przez
 istniejący status, fokus z pamięci wraca do istniejącego bloku). Fokus zostaje w bloku przy przebudowie Karty
 i gdy przycisk chwilowo staje się nieaktywny, a gdy przycisk znów jest aktywny — wraca na niego. Pamięć fokusu (20 s)
 znika po powrocie fokusu na przycisk, gdy gospodarz sam przywrócił fokus w nowym bloku, i przy działaniu poza blokiem
 i oknem (`focusin`, `pointerdown`, `keydown`, `wheel`, `touchmove` — także klik w tekst, który zostawia fokus na
-`<body>`) albo poza dokumentem (`blur` okna: fokus w powłoce `app.html` — nagłówek, menu, wyszukiwarka — albo w innym
-oknie). Blok zabiera fokus tylko wtedy, gdy dokument go ma (`document.hasFocus()`): gdy lekarz działa w powłoce,
-`activeElement` ramki to `<body>`, ale to nie jest fokus „nigdzie” — komunikat dociera wtedy wpisem do regionu,
-a fokus zostaje w powłoce. Wynik zapisu wizyty przy pierwszym pokazaniu i fokus wracający z pamięci do nowego bloku po przebudowie Karty
+`<body>`) albo poza dokumentem (`blur` okna, gdy dokument szczytowy ma fokus: fokus w powłoce `app.html` — nagłówek,
+menu, wyszukiwarka — albo w innej ramce). Blok zabiera fokus tylko wtedy, gdy dokument go ma (`document.hasFocus()`):
+gdy lekarz działa w powłoce, `activeElement` ramki to `<body>`, ale to nie jest fokus „nigdzie” — komunikat dociera
+wtedy wpisem do regionu, a fokus zostaje w powłoce. Całe okno przeglądarki w tle (lekarz przeszedł do innego okna,
+strona zostaje widoczna: `blur` okna, dokument szczytowy bez fokusu) to nie działanie na stronie i nie fokus w powłoce:
+gdy fokus był w tym dokumencie, blok zachowuje się do powrotu fokusu do okna (`focus`) jak przy fokusie w dokumencie
+— pamięć fokusu zostaje, a fokus ustawiony w tle (nagłówek nowego bloku po przebudowie Karty, status z wynikiem)
+przeglądarka oddaje po powrocie i czytnik odczytuje go wtedy, raz. Gdy fokus był w powłoce, zostaje w niej także
+po powrocie. Wynik zapisu wizyty przy pierwszym pokazaniu i fokus wracający z pamięci do nowego bloku po przebudowie Karty
 w trakcie zapisu przewijają blok do widoku (`scrollIntoView({ block: 'nearest' })`; marginesy przewijania omijają
 pasek, dolne menu powłoki i dymek „Zapisano · godzina”) — tylko gdy użytkownik od kliknięcia „Zapisz punkt” niczego nie
 zrobił (klawisz, wskazanie, kółko, przesunięcie palcem): jego własne przewinięcie wygrywa i wtedy komunikat nie zabiera
@@ -47055,8 +47063,8 @@ pomiaru otwartej wizyty. Nazwa dostępna przycisku „pokaż wszystkie” odmien
 wszystkie 4 punkty leczenia”, „… 5 punktów leczenia”). Układ zależy od szerokości bloku, nie okna (blok jest kontenerem
 zapytań): blok szerszy niż 800 px — kolumny R1/R4, każda komórka w jednej linii, także z plakietką (jedna linia
 z plakietką od ok. 783 px; 800 px to zapas na metryki fontów); blok do 800 px (telefon, tablet, okno 1280 px z panelem
-obok Karty) — lista dwuliniowa jak R7 (wiek · rodzaj · dawka, pod spodem pomiar · dawka na kg, np. „160,4 cm ·
-47,1 kg · 0,025 mg/kg/d”; decyzja właściciela 2026-12-03, wariant A: szerokości pośrednie zachowują mg/kg/d, kolejność
+obok Karty) — lista dwuliniowa jak R7 (wiek · rodzaj · dawka, pod spodem pomiar · dawka na kg — cała druga linia
+przytłumiona, z separatorami, jak R7 — np. „160,4 cm · 47,1 kg · 0,025 mg/kg/d”; decyzja właściciela 2026-12-03, wariant A: szerokości pośrednie zachowują mg/kg/d, kolejność
 czytania zostaje kolejnością kolumn R1; pusta dawka na kg — bez separatora); okno do 600 px (telefon) — dokładnie R7,
 bez mg/kg/d. Liczba i jednostka w komórce są złączone twardą spacją („149,0 cm”, „0,9 mg/d”); wiersz łamie się tylko
 przy „ · ”. Skróty etykiet R7 i arkusz R8 — nadal od 600 px okna.
@@ -47143,11 +47151,16 @@ wyzwalacz widoczności — funkcje wycięte z produkcyjnego pliku), `tests/unit/
 paczka wizyt i SW (60 członków). E2e: `tests/e2e/home-gabinet-gh-punkty.spec.mjs` (Gabinet na `index.html`: szczęśliwa
 ścieżka z kaflami i Q3, lista robocza niezgodna z dokumentem — dwa warianty (w tym powód „Lista punktów leczenia różni
 się…”), lista i „Tylko odczyt” z linkami wizyty, pomiar niekompletny, edycja najnowszej i starszej wizyty, Zakończenie,
-odmowa reguły kursów, zajęty miesiąc i Q8 z układem tabeli przy 1440, 1280, 1024 i 820 px, pomiar zmieniony po zapisie
+odmowa reguły kursów, zajęty miesiąc i Q8 z układem tabeli przy 1440, 1280, 1024 i 820 px (separator przed mg/kg/d
+w kolorze pomiaru), pomiar zmieniony po zapisie
 punktu, Ngenla, Increlex z regionem ostrzeżenia (jedno ogłoszenie po wpisaniu znak po znaku), R6, wznowienie, szybkie
-przejście do Analizy, fokus po zapisie i dziennik dostarczeń (region pod oknem modalnym się nie liczy) — każdy komunikat
+przejście do Analizy, fokus po zapisie i dziennik dostarczeń (region pod oknem modalnym i region okna przeglądarki bez
+fokusu się nie liczą) — każdy komunikat
 do czytnika raz w 8 s i bez zmiany fokusu przez 3 s po dostarczeniu, procesor spowolniony 4× (dwa przebiegi, tylko
-Chromium: ostatnie dostarczenie w całości, najwyżej jedno urwane przed nim i tylko po rzeczywistej zmianie fokusu), błąd zapisu wizyty raz (także przy przebudowach
+Chromium: ostatnie dostarczenie w całości, najwyżej jedno urwane przed nim i tylko po rzeczywistej zmianie fokusu),
+komunikat urwany przebudową Karty bez powtórzenia po kliknięciu poza blokiem, okno przeglądarki w tle zaraz po zapisie
+(prawdziwy fokus okna — emulacja fokusu wyłączona przez CDP, tylko Chromium: w tle nic nie dociera, po powrocie fokus
+w bloku i wynik raz), błąd zapisu wizyty raz (także przy przebudowach
 z fokusem poza blokiem), błąd zapisu wizyty pod oknem wyboru leczenia raz po jego zamknięciu (`alert`, bez przerwania),
 ostrzeżenie dawki w regionie przy szybkim zapisie z klawiatury, wynik zapisu przy
 ukrytej zakładce Karty raz po powrocie, przewinięcie kółkiem zaraz po zapisie nie jest cofane (podsłuch wywołań
@@ -47155,7 +47168,8 @@ przewijających bloku po kółku), odmowa odczytu
 najnowszej wizyty do zmiany wizyty, koniec pamięci fokusu po kliknięciu poza blokiem, nazwa i opis rodzaju w kroku 1,
 tabela z plakietką w jednej linii przy bloku 800–840 px);
 `home-gabinet-gh-punkty-docpro.spec.mjs` (powłoka: Karta ↔ DocPro w obu kierunkach, pisanie w wyszukiwarce nagłówka
-zaraz po zapisie — fokus zostaje w powłoce przez 8 s, żaden znak nie ginie, zmiana pacjenta w DocPro przy
+zaraz po zapisie — fokus zostaje w powłoce przez 8 s, żaden znak nie ginie, okno przeglądarki w tle zaraz po zapisie —
+po powrocie fokus w bloku ramki Startu i wynik raz (Chromium), zmiana pacjenta w DocPro przy
 otwartym oknie, lista robocza niezgodna z dokumentem); `home-gabinet-gh-punkty-mobile.spec.mjs` (telefon R7/R8,
 Wstecz, `@gabinet-webkit`; komunikat po zapisie w widoku ramki, nad dolnym menu i dymkiem zapisu 2 s i 5 s po zapisie); `home-gabinet-gh-punkty-okno.spec.mjs` (Karta w oknie, Q1 i jego wariant alternatywny);
 `home-gabinet-gh-punkty-offline.spec.mjs` (PWA z prawdziwym SW, ładowanie na żądanie i błąd ładowania); zmienione

@@ -322,7 +322,7 @@
   // Fokus w bloku przeżywa przebudowę Karty i chwilową nieaktywność przycisku: { pid, akcja (data-treatment-action albo
   // null — status lub nagłówek bloku), do (czas) }. Znika po 20 s, gdy fokus wróci na przycisk, gdy gospodarz sam przywróci
   // fokus w nowym bloku, i przy działaniu użytkownika poza blokiem i oknem (focusin, pointerdown, keydown, wheel, touchmove)
-  // albo poza dokumentem (blur okna: powłoka app.html, inne okno).
+  // albo poza dokumentem (blur okna: fokus w powłoce app.html albo innej ramce; nie gdy całe okno przeglądarki jest w tle).
   var pamiecFokusu = null;
   var PAMIEC_FOKUSU_MS = 20000;
   var serial = 0;
@@ -336,9 +336,17 @@
     try { return w.VildaHomeEncounter.state(pid); } catch (e) { return { mode: 'browse', visitId: null, busy: true }; }
   }
   // Fokus w tym dokumencie. W powłoce app.html fokus bywa poza ramką (nagłówek, menu, wyszukiwarka) — wtedy activeElement
-  // ramki to <body> albo ostatni element ramki, ale fokus należy do użytkownika w powłoce: blok go nie zabiera.
+  // ramki to <body> albo ostatni element ramki, ale fokus należy do użytkownika w powłoce: blok go nie zabiera. Inaczej,
+  // gdy całe okno przeglądarki jest w tle (inne okno na wierzchu, strona zostaje widoczna), a fokus był w tym dokumencie
+  // (oknoWTle; dokument szczytowy też bez fokusu): blok zachowuje się jak przy fokusie w dokumencie — fokus ustawiony
+  // w tle przeglądarka oddaje po powrocie do okna.
+  var oknoWTle = false;
+  function szczytMaFokus() {
+    try { var t = w.top.document; return typeof t.hasFocus !== 'function' || t.hasFocus(); } catch (e) { return true; }
+  }
   function maFokus() {
-    try { return typeof d.hasFocus !== 'function' || d.hasFocus(); } catch (e) { return true; }
+    try { if (typeof d.hasFocus !== 'function' || d.hasFocus()) return true; } catch (e) { return true; }
+    return oknoWTle && !szczytMaFokus();
   }
   function nigdzie() {
     var a = d.activeElement;
@@ -377,6 +385,13 @@
   function urwany(k) {
     if (!k || k.odRazu || !k.dostarczono || k.ponowione || Date.now() - k.dostarczonoO > URWANIE_MS || dzialalPo(k.dostarczonoO)) return false;
     k.dostarczono = false; k.ponowione = true; k.utworzono = Date.now();
+    return true;
+  }
+  // Działanie użytkownika po urwaniu (urwany ustawia „utworzono” na chwilę urwania) kończy ponowienie bez ogłoszenia:
+  // użytkownik sam przeszedł dalej. Tekst zostaje w statusie.
+  function ponowienieZbedne(k) {
+    if (!k || !k.ponowione || k.dostarczono || !dzialalPo(k.utworzono)) return false;
+    dostarczony(k);
     return true;
   }
   function komunikatNowy(tekst, od, przewijaj) {
@@ -435,7 +450,8 @@
     try { m = d.querySelector('dialog:modal'); } catch (e) { m = null; }
     return m && !m.contains(s) ? m : null;
   }
-  function slyszalny(s) { return s.isConnected && s.getClientRects().length > 0 && !modalNad(s); }
+  // Regionów okna przeglądarki bez fokusu (inne okno na wierzchu) czytnik nie ogłasza — wpis nie jest dostarczeniem.
+  function slyszalny(s) { return s.isConnected && s.getClientRects().length > 0 && !modalNad(s) && szczytMaFokus(); }
   function rozlaczWidok(c) {
     if (!c.widok) return;
     try { c.widok.disconnect(); } catch (e) { /* obserwator już odłączony */ }
@@ -443,9 +459,11 @@
   }
   // Komunikat przez region statusu (rola status albo alert); fokus się nie rusza. Pusty region, tekst w następnej klatce —
   // czytnik ogłasza zmianę. Status, którego czytnik nie usłyszy (ukryta zakładka Karty, Karta jeszcze poza dokumentem,
-  // okno modalne nad blokiem): tekst stoi, a wpis powtarza się, gdy status się pokaże (czekajNaWidok).
+  // okno modalne nad blokiem, okno przeglądarki w tle): tekst stoi, a wpis powtarza się, gdy status się pokaże
+  // (czekajNaWidok).
   function oglos(c, s, k, blad) {
     rozlaczWidok(c);
+    if (ponowienieZbedne(k)) return;
     s.replaceChildren();
     nastepnaKlatka(function () {
       if (c.zniszczony || c.status !== s || k.dostarczono) return;
@@ -455,20 +473,25 @@
   }
   // Czekanie na status słyszalny: pierwszy niezerowy rozmiar (ResizeObserver; także wstawienie Karty do dokumentu) — wtedy
   // oglos od nowa; albo zamknięcie okna modalnego ('close'). Po zamknięciu okna gospodarz oddaje fokus i przerysowuje Kartę,
-  // więc to liczy się jak przebudowa: komunikat dociera zwykłą drogą po okresie spokoju (rysuj). Rozłącza je przebudowa
-  // i zniszczenie bloku.
+  // więc to liczy się jak przebudowa: komunikat dociera zwykłą drogą po okresie spokoju (rysuj). Widoczny status w oknie
+  // przeglądarki w tle — oglos od nowa po powrocie fokusu do okna (zdarzenie 'focus' tej ramki albo dokumentu
+  // szczytowego). Rozłącza je przebudowa i zniszczenie bloku.
   function czekajNaWidok(c, s, k, blad) {
     rozlaczWidok(c);
-    var m = s.isConnected ? modalNad(s) : null, sledz = null;
+    var m = s.isConnected ? modalNad(s) : null, tlo = !m && s.isConnected && s.getClientRects().length > 0 && !szczytMaFokus();
+    var sledz = null;
     function sprawdz() {
       if (c.widok !== sledz) return;
       if (c.zniszczony || c.status !== s || k.dostarczono) { rozlaczWidok(c); return; }
       if (m) { rozlaczWidok(c); k.utworzono = Date.now(); przebudowano(c.ctx.patientId); rysuj(c); }
-      else if (s.getClientRects().length) oglos(c, s, k, blad);
+      else if (tlo ? szczytMaFokus() : s.getClientRects().length) oglos(c, s, k, blad);
     }
-    if (m) {
+    if (m || tlo) {
       var koniec = new w.AbortController();
-      m.addEventListener('close', sprawdz, { signal: koniec.signal });
+      if (m) m.addEventListener('close', sprawdz, { signal: koniec.signal });
+      else [w, w.top].forEach(function (x) {
+        try { x.addEventListener('focus', sprawdz, { capture: true, signal: koniec.signal }); } catch (e) { /* inne źródło */ }
+      });
       sledz = { disconnect: function () { koniec.abort(); } };
     } else if (typeof w.ResizeObserver === 'function') {
       sledz = new w.ResizeObserver(sprawdz);
@@ -647,6 +670,8 @@
     // przejściowego (oczekiwanie w wierszu 7, pomiar niegotowy w wierszu 9 — zmieni się sam za chwilę): fokus albo ogłoszenie
     // przerwałaby kolejna przebudowa i czytnik urwałby zdanie po 1–2 słowach. Tekst stoi w statusie, fokus — na nagłówku.
     // Najdłużej LIMIT_ODROCZENIA_MS od powstania komunikatu. Krótki „Zapisywanie wizyty…” (odRazu) — od razu po kliknięciu.
+    // Komunikat urwany, a po urwaniu użytkownik zadziałał — bez ponowienia (ponowienieZbedne).
+    ponowienieZbedne(komunikat);
     var teraz = Date.now(), czeka = !!tekstStatusu && !komunikat.dostarczono;
     var przejsciowy = stan.oczekiwanie || stan.wiersz === 9 && !!we.pomiar && !we.pomiar.gotowy;
     var odroczony = czeka && !komunikat.odRazu && teraz < komunikat.utworzono + LIMIT_ODROCZENIA_MS
@@ -1357,8 +1382,10 @@
   // Działanie użytkownika poza blokiem i oknem punktu kończy pamięć fokusu bloku (jak rememberFocusHint gospodarza):
   // fokus, wskazanie, klawisz, kółko i przesunięcie palcem. Klik w tekst zostawia fokus na body bez focusin — stąd też
   // pointerdown i keydown. Każde działanie użytkownika (gdziekolwiek) zapisuje też swój czas: po nim blok nie przewija
-  // strony, nie zabiera fokusu z <body> i nie powtarza urwanego komunikatu (mozePrzewinac, rysuj, urwany). Wyjście fokusu
-  // z dokumentu (blur okna — powłoka app.html, inne okno) liczy się tak samo.
+  // strony, nie zabiera fokusu z <body> i nie powtarza urwanego komunikatu (mozePrzewinac, rysuj, urwany, ponowienieZbedne).
+  // Wyjście fokusu z dokumentu do powłoki app.html albo innej ramki (blur okna, gdy dokument szczytowy ma fokus) liczy się
+  // tak samo. Całe okno przeglądarki w tle (blur okna, dokument szczytowy bez fokusu) — nie: to nie działanie na stronie;
+  // oknoWTle trwa do powrotu fokusu do okna (maFokus, slyszalny).
   function dzialaniePoza(event) {
     if (event.type !== 'focusin' && event.isTrusted !== false) ostatnieDzialanie = Date.now();
     if (!pamiecFokusu) return;
@@ -1370,8 +1397,10 @@
   ['wheel', 'touchmove'].forEach(function (nazwa) { d.addEventListener(nazwa, dzialaniePoza, { capture: true, passive: true }); });
   w.addEventListener('blur', function (event) {
     if (event.target !== w) return;
-    ostatnieDzialanie = Date.now(); pamiecFokusu = null;
+    if (szczytMaFokus()) { oknoWTle = false; ostatnieDzialanie = Date.now(); pamiecFokusu = null; }
+    else oknoWTle = true;
   });
+  w.addEventListener('focus', function (event) { if (event.target === w) oknoWTle = false; });
   w.addEventListener('vilda:user-state-cleared', zatrzymajWszystko);
   d.addEventListener('vilda:user-state-cleared', zatrzymajWszystko);
   function obserwujSejf() {

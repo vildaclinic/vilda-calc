@@ -211,6 +211,61 @@ test('powłoka: lekarz zaraz po „Zapisz punkt” pisze w wyszukiwarce nagłów
   await expect(start.locator(`${BLOCK} .vpt-ghp-status`)).toContainText('Zapisano punkt „Kontynuacja leczenia”');
 });
 
+// The whole browser window loses focus (another window in front) — not the same as focus in the shell: the block keeps the
+// focus in the Start frame and the receipt reaches the screen reader once, after the return. Real window focus: Playwright's
+// focus emulation off (CDP, Chromium only). Delivery = focusin with the text in the frame, or a change of a visible live
+// region of the frame while the browser window has focus.
+test('powłoka: okno przeglądarki w tle zaraz po „Zapisz punkt” — po powrocie fokus w bloku ramki Startu, wynik zapisu dociera raz', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'prawdziwy fokus okna (emulacja fokusu wyłączona przez CDP) jest tylko w Chromium');
+  const { start, idA } = await setup(page);
+  await openVisitAnalysis(start, 'new');
+  await measure(start, '160.4', '47.6');
+  const visitId = await start.evaluate(id => window.VildaHomeEncounter.state(id).visitId, idA);
+  await openTreatment(start);
+  await start.locator(BLOCK).getByRole('button', { name: 'Dodaj punkt z tej wizyty' }).click();
+  const dialog = start.locator(DIALOG);
+  await dialog.getByRole('button', { name: 'Dalej', exact: true }).click();
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setFocusEmulationEnabled', { enabled: false });
+  await page.bringToFront();
+  await expect.poll(() => start.evaluate(() => document.hasFocus())).toBe(true);
+  await start.evaluate(() => {
+    const LIVE = '[role="status"],[role="alert"]', log = window.__ghpDeliveries = [], known = new WeakSet(document.querySelectorAll(LIVE));
+    document.addEventListener('focusin', event => log.push({ via: 'focus', text: (event.target.textContent || '').trim() }), true);
+    new MutationObserver(records => {
+      const changed = new Set();
+      for (const record of records) {
+        const node = record.target.nodeType === 1 ? record.target : record.target.parentElement, region = node && node.closest(LIVE);
+        if (region && known.has(region) && region.getClientRects().length && window.top.document.hasFocus()) changed.add(region);
+      }
+      changed.forEach(region => log.push({ via: 'live', text: region.textContent.trim() }));
+      document.querySelectorAll(LIVE).forEach(region => known.add(region));
+    }).observe(document.documentElement, { subtree: true, childList: true, characterData: true });
+  });
+  const receipts = async () => (await start.evaluate(() => window.__ghpDeliveries)).filter(entry => entry.text.includes('Zapisano punkt'));
+  const focusInBlock = () => start.evaluate(() => !!document.activeElement?.closest('.vhome-native-patient-card [data-treatment-module="gh-igf"] .vpt-ghp'));
+  await dialog.getByRole('button', { name: 'Zapisz punkt', exact: true }).click();
+  await expect(start.locator(DIALOG)).toHaveCount(0);
+  const other = await page.context().newPage();
+  try {
+    await other.bringToFront();
+    await expect.poll(() => page.evaluate(() => document.hasFocus())).toBe(false);
+    await expect.poll(async () => (await visitRow(start, idA, visitId))?.gh.length ?? 0, { timeout: 20_000 }).toBe(5);
+    await expect(start.locator(`${BLOCK} .vpt-ghp-status`)).toContainText('Zapisano punkt „Kontynuacja leczenia”');
+    await page.waitForTimeout(4000);
+    expect(await page.evaluate(() => document.hasFocus()), 'okno przez cały czas w tle').toBe(false);
+    expect(await receipts(), 'w tle czytnik nic nie słyszy').toHaveLength(0);
+  } finally {
+    await page.bringToFront();
+    await other.close();
+  }
+  await expect.poll(() => start.evaluate(() => document.hasFocus())).toBe(true);
+  await expect.poll(async () => (await receipts()).length, { timeout: 5_000 }).toBe(1);
+  expect(await focusInBlock(), 'po powrocie fokus w bloku ramki Startu').toBe(true);
+  await page.waitForTimeout(2000);
+  expect(await receipts(), 'wynik zapisu raz').toHaveLength(1);
+});
+
 test('zmiana pacjenta w DocPro przy otwartym oknie Karty (K10a): blok A nigdy nie pokazuje punktów B, okno zamknięte bez zapisu, sejf A i B bez zmian', async ({ page }) => {
   const { start, idA, idB } = await setup(page);
   const beforeA = await snapshots(start, idA), beforeB = await snapshots(start, idB);
