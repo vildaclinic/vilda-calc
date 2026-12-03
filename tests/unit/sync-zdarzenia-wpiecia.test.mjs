@@ -11,14 +11,11 @@
 //
 // NW1 applyRealtimeFrame: ramka zdarzenia drugiego urządzenia — zastosowanie, kursor i appliedUpTo o jeden (seq =
 //     kursor + 1), zmiana: true; następne pobranie pyta od nowego kursora i nic nie stosuje drugi raz.
-// NW2 własne zdarzenie (pierścień slotu) — status 'wlasne', bez scalenia i bez kursora.
-// NW3 seq z luką, ramka bez seq (stored:false), powtórka — zastosowanie bez ruchu kursora; drenaż dochodzi do reszty.
-// NW4 nieczytelna ramka — kursor i kwarantanna bez zmian; drenaż daje kwarantannę.
-// NW5 kwarantanna niepusta (appliedUpTo < kursor) — kursor o jeden, appliedUpTo bez zmian.
-// NW6 sesja: sejf zablokowany — 'zablokowany', ramka bez payload — 'argument'; blokada w trakcie — 'sesja', kursor bez
-//     zmian.
-// NW7 uśpienie [zielony także na bazie]: bez dziennika — sześć ścieżek delty beaconem jak dotąd, bez scheduleFlush;
-//     ramka z integracji idzie do applyEncryptedDelta (kursor bez zmian); applyRealtimeFrame → 'wylaczone'.
+// NW2–NW5 potwierdzają oryginalny wpis i zgodę na kolejny numer. Luka, brak numeru lub poprzedni
+//     wpis w kwarantannie zatrzymują postęp. Własne przyjęte zdarzenie nie wymaga ponownego scalania.
+// NW6 blokada sejfu przed rozpoczęciem lub podczas przyjęcia zatrzymuje ramkę.
+// NW7 sześć szyfrowanych rodzajów zmiany zachowuje identyfikator przez /events.
+//     Starsze powiadomienie rozpoczyna pobranie kopii. NW7k sprawdza publikację przy wyłączonych zdarzeniach.
 // NW8 integracja z dziennikiem: sześć ścieżek delty (karta, nagrobek karty, notatka, nagrobek notatki, notatka
 //     biblioteki, jej nagrobek) — scheduleFlush zamiast beaconu; kolejka wychodzi jedną partią z nadawcy.
 // NW9 integracja z dziennikiem: ramka do applyRealtimeFrame w całości, odświeżenie widoku (vilda:sync-merged) tylko
@@ -228,7 +225,7 @@ function zepsujOdczyt(d, iv) {
 
 // Prawdziwy vilda_sync_integration.js w osobnym oknie z sejfem urządzenia d. VildaSync okna: isEventLogEnabled,
 // scheduleFlush i applyRealtimeFrame urządzenia (z zapisem wywołań), reszta bez sieci. Beacony i fetch zapisywane.
-async function oknoIntegracji(d) {
+async function oknoIntegracji(d, {eventFlag, features} = {}) {
   const wywolania = [];
   const wysylki = [];
   const zdarzenia = [];
@@ -240,6 +237,7 @@ async function oknoIntegracji(d) {
     };
   };
   const syncOkna = {
+    detectApi: features ? vi.fn(async () => ({features})) : () => d.sync.detectApi(),
     isEventLogEnabled: () => d.sync.isEventLogEnabled(),
     scheduleFlush: () => { wywolania.push('scheduleFlush'); return d.sync.scheduleFlush(); },
     applyRealtimeFrame: (fr) => {
@@ -248,12 +246,12 @@ async function oknoIntegracji(d) {
       syncOkna.ostatni = w;
       return w;
     },
-    syncPush: () => Promise.resolve(null), syncPull: () => Promise.resolve(null), onSyncStart() {}, onSyncComplete() {}, onSyncError() {},
+    syncPush: vi.fn(async () => null), syncPull: vi.fn(async () => null), onSyncStart() {}, onSyncComplete() {}, onSyncError() {},
   };
   const win = {
     CustomEvent: class { constructor(type, init) { this.type = type; this.detail = init ? init.detail : undefined; } },
     localStorage: magazyn(), sessionStorage: magazyn(), Blob,
-    navigator: { sendBeacon(u) { wysylki.push({ droga: 'beacon', u: String(u) }); return true; } },
+    navigator: { sendBeacon(u, body) { wysylki.push({ droga: 'beacon', u: String(u), body }); return true; } },
     fetch: async (u) => { wysylki.push({ droga: 'fetch', u: String(u) }); return { ok: false, status: 503 }; },
     setTimeout: () => 0, clearTimeout: () => {}, setInterval: () => 0, clearInterval: () => {},
     addEventListener() {}, removeEventListener() {},
@@ -262,10 +260,11 @@ async function oknoIntegracji(d) {
   };
   win.window = win; win.self = win; win.top = win;
   win.localStorage.setItem(K_SYNC, 'true');
+  if (eventFlag !== undefined) win.localStorage.setItem(FLAGA, eventFlag);
   loadBrowserScript('vilda_sync_integration.js', win);
   // Start integracji po odblokowaniu (WorkspaceIntegrationStart → tryb legacy) jest asynchroniczny.
   for (let i = 0; i < 50; i += 1) await new Promise((r) => { setImmediate(r); });
-  return { win, wywolania, wysylki, zdarzenia, syncOkna, delty: () => wysylki.filter((w) => /\/delta$/.test(w.u)) };
+  return { win, wywolania, wysylki, zdarzenia, syncOkna, delty: () => wysylki.filter((w) => /\/events$/.test(w.u)) };
 }
 // Sześć zmian, każda w innej ścieżce delty integracji: karta (gt), notatka (Bt), nagrobek notatki (Ut), notatka
 // biblioteki (Qv0), jej nagrobek (Qv1), nagrobek karty (At).
@@ -417,9 +416,10 @@ describe('P-SYNC-NADAWCA-WPIECIA — ramki WebSocket przy dzienniku (E2-PR4e1)',
 });
 
 describe('P-SYNC-NADAWCA-WPIECIA — integracja: beacony i ramki (E2-PR4e1)', () => {
-  it('NW7 [zielony także na bazie]: bez dziennika — sześć ścieżek delty buduje i wysyła deltę beaconem, bez scheduleFlush; ramka do applyEncryptedDelta, kursor bez zmian', async () => {
+  it('NW7: bez lokalnego dziennika sześć szyfrowanych rodzajów zmiany zachowuje EID przez /events, a starsze powiadomienie uruchamia pobranie kopii', async () => {
     const s = await swiatRamek({ flaga: '0' });
     const { A, B } = s;
+    // The device journal is unavailable, but this window permits authenticated direct events.
     const okA = await oknoIntegracji(A);
     const bud = BUDOWNICZOWIE.map((m) => vi.spyOn(A.vault, m));
     krok();
@@ -438,20 +438,46 @@ describe('P-SYNC-NADAWCA-WPIECIA — integracja: beacony i ramki (E2-PR4e1)', ()
     await czekajAz(() => okA.delty().length === 6, 'sześć delt beaconem');
     expect(okA.delty().map((w) => w.droga)).toEqual(['beacon', 'beacon', 'beacon', 'beacon', 'beacon', 'beacon']);
     expect(okA.wywolania).toEqual([]);
-    // ramka: delta karty A (beacon uprzęży) → integracja B → applyEncryptedDelta
-    const okB = await oknoIntegracji(B);
+    const sent = await Promise.all(okA.delty().map(async row => JSON.parse(await row.body.text())));
+    for (const [index, item] of sent.entries()) {
+      expect(item.events).toEqual([zbudowane[index]]);
+      const [{eid,iv,data}] = item.events;
+      const decoded = await A.vault.decryptPayloadForCurrentUser(iv,data);
+      expect(decoded.eventBinding).toEqual({version:1, slotId:A.slotId, epoch:0, eid});
+    }
+    const okB = await oknoIntegracji(B, {eventFlag:'0'});
     const k = await A.zapiszKarte(7);
-    expect(await A.wyslijDelteKarty(k.patientId)).toBeTruthy();
+    expect(await A.wyslijHistorycznaDelteKarty(k.patientId)).toBeTruthy();
     await cisza(s.wszystkie());
     const r = structuredClone(s.atrapa.ramki.filter((x) => x.ramka.type === 'delta').at(-1).ramka);
+    expect(r.eid).toMatch(/^d:/);
     const scalenia = vi.spyOn(B.vault, 'applyEncryptedDelta');
     const k0 = B.kursor();
     okB.win.VildaSyncIntegration.applyDelta(r.payload, r);
-    await czekajAz(async () => !!(await B.vault.getPatient(k.patientId).catch(() => null)), 'karta z ramki');
-    expect(scalenia).toHaveBeenCalledTimes(1);
-    expect(okB.wywolania).toEqual([]);
+    await czekajAz(() => okB.syncOkna.syncPull.mock.calls.length > 0, 'żądanie pobrania aktualnej kopii');
+    expect(scalenia).not.toHaveBeenCalled();
+    expect(await B.vault.getPatient(k.patientId)).toBeFalsy();
     expect(B.kursor()).toBe(k0);
+    await A.sync.syncPush();
+    await B.sync.syncPull();
+    expect(await B.vault.getPatient(k.patientId)).toBeTruthy();
+    expect(okB.wywolania).toEqual([]);
     if (typeof B.sync.applyRealtimeFrame === 'function') expect(await B.sync.applyRealtimeFrame(r)).toEqual({ ok: false, powod: 'wylaczone' });
+  });
+
+  it.each([{eventFlag:'0',features:['events']},{features:[]}])('NW7k: pełna publikacja przy wyłączonych lub niedostępnych zdarzeniach %j', async options => {
+    const s = await swiatNadawcy({flaga:'0'});
+    const ok = await oknoIntegracji(s.A, options);
+    vi.useFakeTimers({toFake:['setTimeout','clearTimeout','Date']});
+    const built = vi.spyOn(s.A.vault, 'buildPatientDelta');
+    await s.A.zapiszKarte(3);
+    await czekajAz(() => built.mock.calls.length > 0, 'przygotowanie zapisu');
+    await built.mock.results[0].value;
+    await cisza(s.wszystkie());
+    await vi.advanceTimersByTimeAsync(3001);
+    expect(ok.syncOkna.syncPush).toHaveBeenCalled();
+    expect(ok.wysylki).toEqual([]);
+    expect(ok.wywolania).toEqual([]);
   });
 
   it('NW8 [czerwony na bazie]: z dziennikiem — sześć ścieżek delty woła scheduleFlush zamiast budowy delty i beaconu; kolejka wychodzi z nadawcy', async () => {
@@ -496,9 +522,10 @@ describe('P-SYNC-NADAWCA-WPIECIA — integracja: beacony i ramki (E2-PR4e1)', ()
     await cisza(s.wszystkie());
     expect(ile() - m0).toBe(1);
     expect(scalenia).not.toHaveBeenCalled();
-    // wywołanie bez ramki (stare wołanie applyDelta(payload)) — ścieżka delty jak dotąd
+    // The historical payload-only notification asks the account transport to verify its own state.
     okB.win.VildaSyncIntegration.applyDelta(fr.payload);
-    await czekajAz(() => scalenia.mock.calls.length === 1, 'applyEncryptedDelta bez ramki');
+    await czekajAz(() => okB.syncOkna.syncPull.mock.calls.length > 0, 'potwierdzenie stanu konta');
+    expect(scalenia).not.toHaveBeenCalled();
     expect(okB.wywolania.filter((x) => x === 'applyRealtimeFrame')).toHaveLength(2);
   });
 });
@@ -758,7 +785,9 @@ describe('P-SYNC-NADAWCA-WPIECIA — strażniki źródła (E2-PR4e1)', () => {
     expect(ramka).toMatch(/Bdz_kursorWGore\(slot,\s*fr.seq\)/);
     expect(ramka).toMatch(/Number\.isSafeInteger\(fr.seq\).*fr.seq\s*!==\s*(?:bt\(slot\)|kursor)\s*\+\s*1/);
     expect(ramka.indexOf('Bdz_zBlokada(slot')).toBeLessThan(ramka.indexOf('await L.applyEncryptedEvent('));
-    expect(ramka).toContain('Bzd_expected(slot,fr,Bzd_wlasneCzytaj(slot))');
+    expect(ramka).toContain('Bzd_expected(slot,row,Bzd_wlasneCzytaj(slot))');
+    expect(ramka).toContain('L.applyEncryptedEvent(row.payload,expected)');
+    expect(ramka.indexOf('await Btr_json(pageResponse)')).toBeLessThan(ramka.indexOf('L.applyEncryptedEvent(row.payload,expected)'));
     expect(ramka.indexOf('Bzd_wlasneCzytaj'), 'własne przed zastosowaniem').toBeLessThan(ramka.indexOf('await L.applyEncryptedEvent('));
     expect(sync).toMatch(/,applyRealtimeFrame:Bpr_ramka,sendOutboxBounded:Bns_flushOgraniczony\}/);
     // chowanie: ht woła zdarzenia przed pełną wysyłką; PUT keepalive czeka na nie
@@ -784,7 +813,10 @@ describe('P-SYNC-NADAWCA-WPIECIA — strażniki źródła (E2-PR4e1)', () => {
       expect(integ, f).toContain(`function ${f}(t){try{if(Bwp_zamiastDelty())return;if(!PatientClinicalLegacyAllowed("direct-delta"))return;`);
     }
     expect(integ.match(/if\(Bwp_zamiastDelty\(\)\)return;/g)).toHaveLength(6);
-    expect(integ).toContain('function Ft(t,Bwp_r){try{if(Bwp_r&&typeof Bwp_r=="object"&&Bwp_dziennik()&&typeof n.VildaSync.applyRealtimeFrame=="function"){');
+    const receive = wytnijFunkcje(integ, 'Ft');
+    expect(receive).toContain('sync.applyRealtimeFrame(frame)');
+    expect(receive).toContain('S();');
+    expect(receive).not.toContain('applyEncryptedDelta');
     expect(integ).toContain('t.isEventLogEnabled()===!0');
     expect(czytaj('vilda_realtime.js')).toContain('s.applyDelta(a.payload,a)');
   });

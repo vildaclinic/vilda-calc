@@ -174,18 +174,20 @@ describe('patient clinical authority routing in the actual sync module', () => {
   it('leaves the detached delta cursor unacknowledged when selection changes during apply', async () => {
     const held = deferred(), checkedAfterApply = deferred();
     const d = device({ registered: true }); d.vault.applyEncryptedDelta.mockReturnValue(held.promise);
-    const fetch = vi.fn(async url => new URL(url).pathname.endsWith('/snapshot') ? fictionalSnapshotResponse(url,APPLIED) : new Response(JSON.stringify(url.endsWith('/status')
-      ? { etag: APPLIED.etag, size: 100 }
-      : { deltas: [{ seq: 1, payload: { fictional: 'encrypted-delta' } }], headSeq: 1 }), { status: 200 }));
+    const eid='10000000-0000-4000-8000-000000000001';
+    const payload={iv:'fixture-iv',data:'fixture-ciphertext'};
+    const page={deltas:[{seq:1,eid,payload}],format:'sql',oldestSeq:1,nextSince:1,headSeq:1,truncated:false};
+    const fetch = vi.fn(async url => new URL(url).pathname.endsWith('/snapshot') ? fictionalSnapshotResponse(url,APPLIED)
+      : Response.json(url.endsWith('/status') ? {etag:APPLIED.etag,size:100} : page));
     vi.stubGlobal('fetch', fetch);
     await expect(d.sync.syncPull()).resolves.toMatchObject({ action: 'up-to-date' });
-    await vi.waitFor(() => expect(d.vault.applyEncryptedDelta).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(d.vault.applyEncryptedDelta).toHaveBeenCalledWith(payload,{slotId:SLOT,epoch:0,eid,own:false}));
     d.vault.selectPatientClinicalRoute.mockImplementation(operation => {
       if (operation === 'apply-sync-delta') checkedAfterApply.resolve();
       return BLOCKED;
     });
     held.resolve({ addedPatientCount: 1 }); await checkedAfterApply.promise;
-    expect(d.win.localStorage.getItem(`vilda-sync-cursor-v2:0:${SLOT}`)).toBeNull();
+    expect(d.win.localStorage.getItem(`vilda-sync-cursor-v3:0:${SLOT}`)).toBeNull();
     expect(d.win.document.dispatchEvent.mock.calls.some(([event]) => event.type === 'vilda:sync-merged')).toBe(false);
     expect(d.vault.applyEncryptedDelta).toHaveBeenCalledTimes(1);
   });

@@ -9,7 +9,7 @@
 //       własny stan bliźniaka (zapis bez synchronizacji nie przechodzi na drugie urządzenie).
 //   U2  zapis karty na A → pełna wysyłka → pobranie na B (przed pobraniem B karty nie ma); eksporty równe; brak naruszeń
 //       i rezerwy fetch okna.
-//   U3  szybka ścieżka delty: beacon A → wiersz ev 'd' → drenaż na B (up-to-date; przed drenażem B karty nie ma),
+//   U3  szybka ścieżka delty: beacon A → wiersz ev z UUID nadawcy → drenaż na B (up-to-date; przed drenażem B karty nie ma),
 //       kursor = seq, eksporty równe.
 //   U4  dwa konta w jednej atrapie: różne sloty, równoległe rejestracje przypisane właściwym urządzeniom;
 //       vi.stubGlobal('fetch') + vi.unstubAllGlobals() wraca do strażnika, nie do prawdziwego fetch.
@@ -47,7 +47,7 @@ afterEach(async () => {
 
 const kolejnaTura = () => new Promise((r) => { setImmediate(r); });
 async function para(opcjeB = {}, opcjeA = {}) {
-  const atrapa = utworzAtrapeWorkera();
+  const atrapa = utworzAtrapeWorkera({ eventsEnabled: true });
   const A = await utworzUrzadzenie({ atrapa, nazwa: 'A', ...opcjeA });
   const B = await utworzUrzadzenie({ atrapa, nazwa: 'B', zBlizniaka: A, ...opcjeB });
   return { atrapa, A, B };
@@ -161,14 +161,14 @@ describe('E2-PR0: uprząż urządzeń synchronizacji', () => {
     expect(straznik().naruszenia).toEqual([]);
   });
 
-  it('U3: szybka ścieżka delty — beacon A, wiersz ev src d, drenaż na B (up-to-date), kursor = seq, eksporty równe', async () => {
+  it('U3: szybka ścieżka delty — beacon A, wiersz z UUID nadawcy, drenaż na B (up-to-date), kursor = seq, eksporty równe', async () => {
     const { atrapa, A, B, k, r, zA, bPrzed, slot } = await scenariuszDelty();
     expect(bPrzed, 'przed drenażem B nie ma karty').not.toContain(k.patientId);
-    const ev = slot.dz.ev.filter((w) => w.src === 'd');
+    const ev = slot.dz.ev.filter((w) => w.src === 'ev');
     expect(ev.length).toBe(1);
-    expect(ev[0].eid).toMatch(/^d:[0-9a-f-]{36}$/);
+    expect(ev[0].eid).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
     const beacon = A.zadania().find((z) => z.transport === 'beacon');
-    expect(beacon).toMatchObject({ trasa: 'delta', status: 202, tokenWCiele: 'zgodny', keepalive: true, wynik: 'odpowiedz' });
+    expect(beacon).toMatchObject({ trasa: 'events', status: 200, tokenWCiele: 'zgodny', keepalive: true, wynik: 'odpowiedz' });
     expect(r.action).toBe('up-to-date');
     expect(B.rzutOsi()).toContain(`→ GET /v1/slots/<slot>/changes?since=${B.kursor() - 1}&limit=200 [Bearer]`);
     expect(B.kursor()).toBe(ev[0].seq);
@@ -179,7 +179,7 @@ describe('E2-PR0: uprząż urządzeń synchronizacji', () => {
   });
 
   it('U4: dwa konta w jednej atrapie — różne sloty, równoległe rejestracje, stubGlobal i unstubAllGlobals wracają do strażnika', async () => {
-    const atrapa = utworzAtrapeWorkera();
+    const atrapa = utworzAtrapeWorkera({ eventsEnabled: true });
     const A = await utworzUrzadzenie({ atrapa, nazwa: 'A' });
     const C = await utworzUrzadzenie({ atrapa, nazwa: 'C', haslo: HASLO_B });
     expect(C.slotId).not.toBe(A.slotId);
@@ -211,7 +211,7 @@ describe('E2-PR0: uprząż urządzeń synchronizacji', () => {
     expect(n.length).toBe(1);
     expect(n[0].opis).toContain('example.invalid');
     expect(n[0].opis).not.toContain('tajne');
-    const inna = utworzAtrapeWorkera();
+    const inna = utworzAtrapeWorkera({ eventsEnabled: true });
     const odp = await inna.obsluz({ metoda: 'GET', url: '/v1/nie-ma-takiej' });
     expect(odp.status).toBe(404);
     await expect(sprzatnijUrzadzenia()).rejects.toThrow(/nieznana-trasa/);
@@ -320,7 +320,7 @@ describe('E2-PR0: uprząż urządzeń synchronizacji', () => {
   });
 
   it('U8: bliźniak „wszystko” (kopia localStorage i sessionStorage) — od razu registered z tym samym ETagiem i kursorem', async () => {
-    const atrapa = utworzAtrapeWorkera();
+    const atrapa = utworzAtrapeWorkera({ eventsEnabled: true });
     const A = await utworzUrzadzenie({ atrapa, nazwa: 'A' });
     await A.zapiszKarte(1);
     await A.sync.syncPush();
@@ -414,7 +414,7 @@ describe('E2-PR0: uprząż urządzeń synchronizacji', () => {
   });
 
   it('U13: d.zamknij() bez sprzątania — zwalnia trzymane blokady i odłącza połączenie (TypeError i naruszenie po-zamknieciu w atrapie)', async () => {
-    const atrapa = utworzAtrapeWorkera();
+    const atrapa = utworzAtrapeWorkera({ eventsEnabled: true });
     const A = await utworzUrzadzenie({ atrapa, nazwa: 'A' });
     await A.blokady.trzymaj('vilda-test-blokada');
     expect((await A.blokady.query()).held).toEqual([{ name: 'vilda-test-blokada', mode: 'exclusive' }]);
@@ -426,7 +426,7 @@ describe('E2-PR0: uprząż urządzeń synchronizacji', () => {
   });
 
   it('U14: bliźniak utworzony zaraz po zapisie karty na A ma tę kartę (migawka utrwala odłożony zapis adaptera)', async () => {
-    const atrapa = utworzAtrapeWorkera();
+    const atrapa = utworzAtrapeWorkera({ eventsEnabled: true });
     const A = await utworzUrzadzenie({ atrapa, nazwa: 'A' });
     const k = await A.zapiszKarte(1);
     const B = await utworzUrzadzenie({ atrapa, nazwa: 'B', zBlizniaka: A });
@@ -459,7 +459,7 @@ describe('E2-PR0: uprząż urządzeń synchronizacji', () => {
   });
 
   it('U16: konto chmurowe (konto: { storageMode: \'cloud-only\' }) — VildaVault.isCloudOnlyMode() = true, rejestracja, delta i pobranie przez atrapę bez naruszeń', async () => {
-    const atrapa = utworzAtrapeWorkera();
+    const atrapa = utworzAtrapeWorkera({ eventsEnabled: true });
     const A = await utworzUrzadzenie({ atrapa, nazwa: 'A', konto: { storageMode: 'cloud-only' } });
     const P = await utworzUrzadzenie({ atrapa, nazwa: 'P' });
     expect(A.vault.isCloudOnlyMode()).toBe(true);

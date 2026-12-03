@@ -134,34 +134,45 @@ async function swiat(o = {}) {
   expect((await A.sync.syncPush()).action).toBe('registered');
   await cisza(s.wszystkie());
   if (o.bezPierwszego) return s;
+  // Establish a trusted prefix before testing a fallback to an older service.
+  const oldService=o.atrapa?.tryb==='v36';
+  if (oldService) atrapa.ustaw({tryb:'v37a'});
   await wyslijKarte(s, 2); // seq 1
   expect((await B.sync.syncPull({ pierwszePobranie: true })).action).toBe('merged');
   await cisza(s.wszystkie());
+  if (oldService) atrapa.ustaw({tryb:'v36'});
   if (o.kursor !== false) expect(B.kursor(), 'świat: kursor B po pierwszym pobraniu').toBe(1);
   return s;
 }
 let nrKarty = 100;
 async function wyslijKarte(s, i = nrKarty++) {
   const k = await s.A.zapiszKarte(i);
-  expect(await s.A.wyslijDelteKarty(k.patientId), `delta karty ${i} wysłana beaconem`).toBe(true);
+  if (s.atrapa.konfiguracja.tryb==='v36') {
+    const payload=await s.A.vault.encryptPayloadForCurrentUser(await s.A.vault.exportSyncPayload());
+    s.atrapa.dopisz({slotId:s.A.slotId,src:'r2',lustro:true,payload});
+  } else appendBound(s.atrapa,s.A.slotId,await s.A.vault.buildPatientDelta(k.patientId));
   await cisza(s.wszystkie());
   return k.patientId;
 }
 // Wiersz z treścią wprost do dziennika atrapy (bez beaconu i limitu 120/min): prawdziwa delta karty z sejfu A.
+function appendBound(atrapa,slotId,payload) {
+  // A prior sender can have published a bound row while the receiving device has events disabled.
+  return atrapa.dopisz({slotId,src:'ev',eid:payload.eid,payload});
+}
 async function dopiszKarte(s, i = nrKarty++, op = {}) {
   const k = await s.A.zapiszKarte(i, op);
   const payload = await s.A.vault.buildPatientDelta(k.patientId);
-  return { ...s.atrapa.dopisz({ slotId: s.A.slotId, payload }), patientId: k.patientId };
+  return { ...appendBound(s.atrapa,s.A.slotId,payload), patientId: k.patientId };
 }
 const zaslepki = (s, n) => { for (let i = 0; i < n; i++) s.atrapa.dopiszZaslepke({ slotId: s.A.slotId }); };
-const nieczytelny = (s) => s.atrapa.dopisz({ slotId: s.A.slotId, payload: { iv: 'AAAAAAAAAAAAAAAA', data: 'AAAA' } });
+const nieczytelny = (s) => s.atrapa.dopisz({ slotId: s.A.slotId, src:'ev', payload: { iv: 'AAAAAAAAAAAAAAAA', data: 'AAAA' } });
 // Zaległość z nowymi kartami na wskazanych numerach i już zastosowaną poprawną deltą w pozostałych miejscach.
 async function zaleglosc(s, ostatni, zTrescia) {
   const slot = s.atrapa.slot(s.A.slotId);
   // A previously applied, genuine card delta is idempotent and can fill a valid continuous page.
-  const filler = await s.A.vault.buildPatientDelta((await s.A.vault.exportSyncPayload()).patients[0].patientId);
+  const fillerId=(await s.A.vault.exportSyncPayload()).patients[0].patientId;
   for (let q = slot.dz.head + 1; q <= ostatni; q++) {
-    if (zTrescia.includes(q)) await dopiszKarte(s); else s.atrapa.dopisz({ slotId: s.A.slotId, payload: filler });
+    if (zTrescia.includes(q)) await dopiszKarte(s); else appendBound(s.atrapa,s.A.slotId,await s.A.vault.buildPatientDelta(fillerId));
   }
   expect(s.atrapa.slot(s.A.slotId).dz.head).toBe(ostatni);
 }
@@ -201,7 +212,7 @@ async function czekajAz(warunek, opisW, ms = 5000) {
     await tura();
   }
 }
-const KURSOR = (d) => `vilda-sync-cursor-v2:0:${d.slotId}:${encodeURIComponent(d.konto.userId)}`;
+const KURSOR = (d) => `vilda-sync-cursor-v3:0:${d.slotId}:${encodeURIComponent(d.konto.userId)}`;
 const zapisanyKursor = d => Number(d.win.localStorage.getItem(KURSOR(d)));
 const snapshotRequest = '→ GET /v4/slots/<slot>/snapshot?challenge=<redacted> [Bearer]';
 // Opisy trasy formatu klinicznego (selectPatientClinicalRoute sejfu) — jak w tests/unit/patient-authority-sync-routing.test.mjs.
@@ -297,8 +308,8 @@ describe('E2-PR1 P-SYNC-STRONY: warunki włączenia i tryby', () => {
     const z0 = od(s);
     await pobierz(s, s.B);
     expect(drenazOd(s, z0)).toEqual(['health', 'changes ?since=1&limit=200']);
-    expect(st(s.B)).toMatchObject({ tryb: 'legacy', stop: 'legacy', zmiana: true });
-    expect(s.B.kursor()).toBe(2);
+    expect(st(s.B)).toMatchObject({ tryb: 'legacy', stop: 'incarnation', zmiana: null });
+    expect(s.B.kursor()).toBe(1);
     expect(s.atrapa.zadania.filter(z => z.trasa === 'changes').every(z => /limit=200/.test(z.zapytanie))).toBe(true);
   });
 
@@ -440,16 +451,16 @@ describe('E2-PR1 P-SYNC-STRONY: wykrycie zdolności (GET /v1/health)', () => {
     expect(drenazOd(s, z0)).toEqual(['health', 'changes ?since=1&limit=200']);
     const h = zadaniaOd(s, z0).find((z) => z.trasa === 'health');
     expect(h.naglowki.autoryzacja).toBe('brak');
-    expect(st(s.B)).toMatchObject({ tryb: 'legacy', stop: 'legacy', zmiana: true });
-    expect(s.B.kursor()).toBe(2);
+    expect(st(s.B)).toMatchObject({ tryb: 'legacy', stop: 'incarnation', zmiana: null });
+    expect(s.B.kursor()).toBe(1);
     przesunCzas(15000);
     const z1 = od(s);
     await pobierz(s, s.B);
-    expect(drenazOd(s, z1), 'po 15 s wynik v36 jeszcze w pamięci').toEqual(['changes ?since=2&limit=200']);
+    expect(drenazOd(s, z1), 'po 15 s wynik v36 jeszcze w pamięci').toEqual(['changes ?since=1&limit=200']);
     przesunCzas(10 * 60000 - 15000);
     const z2 = od(s);
     await pobierz(s, s.B);
-    expect(drenazOd(s, z2), 'po 10 min ponowne wykrycie').toEqual(['health', 'changes ?since=2&limit=200']);
+    expect(drenazOd(s, z2), 'po 10 min ponowne wykrycie').toEqual(['health', 'changes ?since=1&limit=200']);
   });
 
   // E2-PR1b (D3 z przeglądu): przy pobieraniu domyślnym zegar pobiera co ~20 s, więc pamięć 15 s dawała GET /v1/health
@@ -508,7 +519,7 @@ describe('E2-PR1 P-SYNC-STRONY: wykrycie zdolności (GET /v1/health)', () => {
     await pobierz(s, s.B);
     expect(drenazOd(s, z0)).toEqual(['health', 'changes ?since=1&limit=200']);
     expect(st(s.B)).toMatchObject({ tryb: 'legacy', stop: 'legacy' });
-    expect(s.B.rzutMagazynu({ od: zm })).toEqual(['set sessionStorage vilda-sync-pulled-v1', `set localStorage vilda-sync-cursor-v2:0:<slot>:${s.B.konto.userId}`]);
+    expect(s.B.rzutMagazynu({ od: zm })).toEqual(['set sessionStorage vilda-sync-pulled-v1', `set localStorage vilda-sync-cursor-v3:0:<slot>:${s.B.konto.userId}`]);
     // Wszystkie klucze aplikacji (poza utrwaleniem adaptera sejfu urz-<n>, zależnym od jego timera): nic z health.
     expect(s.B.dziennikMagazynu.slice(zm).map((w) => String(w.klucz)).filter((k) => !/^urz-\d+$/.test(k)))
       .toEqual(['vilda-sync-pulled-v1', KURSOR(s.B)]);
@@ -815,17 +826,22 @@ describe('E2-PR1 P-SYNC-STRONY: pętla stron i kursor', () => {
   }, 60000);
 
   it.each([
-    ['legacy (v36): zdarzenie wysyła Yt przed zapisem statusu — słuchacz widzi poprzedni wynik', { atrapa: { tryb: 'v36' } }, 'legacy', { stop: 'since0-legacy', trwa: true }],
+    ['legacy (v36): bez potwierdzonego wcielenia brak zdarzenia o scaleniu', { atrapa: { tryb: 'v36' } }, 'legacy', { stop: 'since0-legacy', trwa: true }],
     ['stronami (v37a): zdarzenie po zapisie statusu — słuchacz widzi bieżący wynik', {}, 'strony', { stop: 'head', do: 2, trwa: false }],
-  ])('D10b: %s; dokładnie jedno vilda:sync-merged changes-drain na pobranie (nasłuch, bez zwijania osi)', async (_n, o, tryb, wSluchaczu) => {
+  ])('D10b: %s; vilda:sync-merged tylko po rzeczywistym scaleniu', async (_n, o, tryb, wSluchaczu) => {
     const s = await swiat(o);
     await wyslijKarte(s); // seq 2
     const l = nasluchZdarzen(s.B);
     await pobierz(s, s.B);
-    expect(st(s.B)).toMatchObject({ tryb, do: 2 });
-    const zd = l.filter((x) => x.zrodlo === 'changes-drain');
-    expect(zd).toHaveLength(1);
-    expect(zd[0].status).toMatchObject(wSluchaczu);
+    const zd=l.filter(x=>x.zrodlo==='changes-drain');
+    if (tryb==='legacy') {
+      expect(st(s.B)).toMatchObject({tryb,stop:'incarnation',do:1});
+      expect(zd).toHaveLength(0);
+    } else {
+      expect(st(s.B)).toMatchObject({tryb,do:2});
+      expect(zd).toHaveLength(1);
+      expect(zd[0].status).toMatchObject(wSluchaczu);
+    }
   });
 
   it('D12b: wyjątek zastosowania inny niż MERGE_BUSY na ostatnim wierszu strony — liczony w bledy, kursor przed wierszem', async () => {
@@ -1182,7 +1198,7 @@ describe('E2-PR1 P-SYNC-STRONY: budżet i kształt odpowiedzi', () => {
     expect(s.B.kursor()).toBe(401);
   }, 60000);
 
-  it('D28: worker cofnięty do v36 po wykryciu — odpowiedź bez nextSince: wiersze regułą Yt (kursor = max seq), stop ksztalt; potem health → legacy', async () => {
+  it('D28: worker cofnięty do v36 po wykryciu — odpowiedź bez nextSince: brak scalania bez potwierdzenia wcielenia, stop ksztalt; potem health → legacy', async () => {
     const s = await swiat();
     await dopiszKarte(s); // 2
     await pobierz(s, s.B);
@@ -1194,13 +1210,13 @@ describe('E2-PR1 P-SYNC-STRONY: budżet i kształt odpowiedzi', () => {
     const z0 = od(s);
     await pobierz(s, s.B);
     expect(drenazOd(s, z0)).toEqual(['changes ?since=2&limit=200']);
-    expect(st(s.B)).toMatchObject({ stop: 'ksztalt', zmiana: true });
-    expect(sz).toHaveLength(2);
-    expect(s.B.kursor()).toBe(4);
+    expect(st(s.B)).toMatchObject({ stop: 'ksztalt', zmiana: false });
+    expect(sz).toHaveLength(0);
+    expect(s.B.kursor()).toBe(2);
     const z1 = od(s);
     await pobierz(s, s.B);
-    expect(drenazOd(s, z1)).toEqual(['health', 'changes ?since=4&limit=200']);
-    expect(st(s.B)).toMatchObject({ tryb: 'legacy', stop: 'legacy' });
+    expect(drenazOd(s, z1)).toEqual(['health', 'changes ?since=2&limit=200']);
+    expect(st(s.B)).toMatchObject({ tryb: 'legacy', stop: 'incarnation' });
   });
 
   it('D27b: dokładnie 20 000 ms budżetu czasu (fałszywy Date) — stop budzet po 2. stronie', async () => {
@@ -1217,7 +1233,7 @@ describe('E2-PR1 P-SYNC-STRONY: budżet i kształt odpowiedzi', () => {
     expect(st(s.B)).toMatchObject({ stop: 'budzet', stron: 2, do: 401 });
   }, 60000);
 
-  it('D28b: worker cofnięty do v36 po wykryciu i MERGE_BUSY w partii — kursor stoi (reguła Yt: partia przerwana)', async () => {
+  it('D28b: po cofnięciu do v36 wiersz nie trafia do zajętego sejfu, kursor stoi', async () => {
     const s = await swiat();
     await dopiszKarte(s); // 2
     await pobierz(s, s.B);
@@ -1225,10 +1241,11 @@ describe('E2-PR1 P-SYNC-STRONY: budżet i kształt odpowiedzi', () => {
     s.atrapa.ustaw({ tryb: 'v36' });
     await wyslijKarte(s); // 3
     await wyslijKarte(s); // 4
-    szpiegScalen(s.B, { rzuc: (n) => (n === 2 ? zajety() : null) });
+    const attempts=szpiegScalen(s.B, { rzuc: (n) => (n === 2 ? zajety() : null) });
     await pobierz(s, s.B);
-    expect(st(s.B)).toMatchObject({ stop: 'busy' });
-    expect(s.B.kursor()).toBe(3);
+    expect(st(s.B)).toMatchObject({ stop: 'ksztalt' });
+    expect(s.B.kursor()).toBe(2);
+    expect(attempts).toEqual([]);
   });
 
   it('D28c: 200 z nieczytelnym JSON — stop ksztalt, kursor stoi; następne pobranie wykrywa od nowa (health)', async () => {
@@ -1546,7 +1563,7 @@ describe('E2-PR1 P-SYNC-STRONY: równoważność na prawdziwym sejfie', () => {
     await A.zapiszKarte(1);
     expect((await A.sync.syncPush()).action).toBe('registered');
     const k2 = await A.zapiszKarte(2);
-    expect(await A.wyslijDelteKarty(k2.patientId)).toBe(true);
+    appendBound(atrapa,A.slotId,await A.vault.buildPatientDelta(k2.patientId));
     await cisza(wsz);
     for (const d of [L, S]) { expect((await d.sync.syncPull({ pierwszePobranie: true })).action).toBe('merged'); await cisza(wsz); expect(d.kursor()).toBe(1); }
     const slotId = A.slotId;
@@ -1556,12 +1573,12 @@ describe('E2-PR1 P-SYNC-STRONY: równoważność na prawdziwym sejfie', () => {
       const op = { masa: 20 + Math.floor(i / 40), ...(karty[nr] ? { zapis: { patientId: karty[nr] } } : {}) };
       const k = await A.zapiszKarte(300 + nr, op);
       karty[nr] = k.patientId;
-      atrapa.dopisz({ slotId, payload: await A.vault.buildPatientDelta(k.patientId) });
+      appendBound(atrapa,slotId,await A.vault.buildPatientDelta(k.patientId));
 
     }
     for (let i = 0; i < 100; i++) {
       const n = await A.vault.saveNote({ title: `Szablon fikcyjny ${i}`, category: 'badanie', body: `treść szablonu ${i}` });
-      atrapa.dopisz({ slotId, payload: await A.vault.buildLibraryNoteDelta(n.id) });
+      appendBound(atrapa,slotId,await A.vault.buildLibraryNoteDelta(n.id));
     }
     const head = atrapa.slot(slotId).dz.head;
     expect(head).toBe(1 + 120 + 100);
@@ -1851,7 +1868,7 @@ describe('E2-PR1 P-SYNC-STRONY: format kliniczny (strażniki PatientClinical* ja
     tr.legacy();
   });
 
-  it.each([['sync-cursor'], ['sync-cursor-write']])("D45b: worker cofnięty do v36 po wykryciu (odpowiedź legacy na żądanie z limit) i odmowa '%s' — reguła Yt: potwierdzenie pierwszego wiersza odrzucone, kursor stoi, bez vilda:sync-merged, stop format", async (op) => {
+  it.each([['sync-cursor'], ['sync-cursor-write']])("D45b: worker cofnięty do v36 po wykryciu (odpowiedź legacy na żądanie z limit) i odmowa '%s' — brak potwierdzonego wcielenia, brak scalenia i zapisu kursora", async (op) => {
     const s = await swiat();
     await dopiszKarte(s); // 2
     await pobierz(s, s.B);
@@ -1866,15 +1883,14 @@ describe('E2-PR1 P-SYNC-STRONY: format kliniczny (strażniki PatientClinical* ja
     const z0 = od(s);
     await pobierz(s, s.B);
     expect(drenazOd(s, z0)).toEqual(['changes ?since=2&limit=200']);
-    expect(sz).toHaveLength(1);
+    expect(sz).toHaveLength(0);
     expect(s.B.kursor()).toBe(2);
-    expect(st(s.B)).toMatchObject({ stop: 'format', kod: 'IDENTITY_BOOTSTRAP_UNVERIFIED', zmiana: false, do: 2 });
+    expect(st(s.B)).toMatchObject({ stop: 'ksztalt', zmiana: false, do: 2 });
     expect(bezSladu(s.B, zo)).toEqual([]);
     tr.legacy();
   });
 
-  // Partia przerwana (Bsp): bez zapisu kursora, więc strażnik 'sync-cursor' tuż za wt jest jedynym przed zmianą (jak w Yt).
-  it.each([['1'], ['0']])("D45c: worker v36 (flaga %s: po wykryciu), MERGE_BUSY na 2. wierszu kończy przed drugim potwierdzeniem, po zapisie tylko pierwszego wiersza", async (flaga) => {
+  it.each([['1'], ['0']])("D45c: worker v36 (flaga %s: po wykryciu), nie dochodzi do scalenia ani zapisu kursora przed ponownym potwierdzeniem danych", async (flaga) => {
     const s = await swiat({ flaga });
     await dopiszKarte(s); // 2
     await pobierz(s, s.B);
@@ -1888,11 +1904,11 @@ describe('E2-PR1 P-SYNC-STRONY: format kliniczny (strażniki PatientClinical* ja
     const sz = szpiegScalen(s.B, { rzuc: (n) => (n === 2 ? zajety() : null) });
     const zo = s.B.znacznik();
     await pobierz(s, s.B);
-    expect(sz).toHaveLength(2);
-    expect(probyZapisu).toBe(1);
-    expect(s.B.kursor()).toBe(3);
-    expect(bezSladu(s.B, zo)).toEqual(['vilda:sync-merged changes-drain']);
-    if (flaga === '1') expect(st(s.B)).toMatchObject({ stop: 'busy', zmiana: true, do: 3 });
+    expect(sz).toHaveLength(0);
+    expect(probyZapisu).toBe(0);
+    expect(s.B.kursor()).toBe(2);
+    expect(bezSladu(s.B, zo)).toEqual([]);
+    if (flaga === '1') expect(st(s.B)).toMatchObject({ stop: 'ksztalt', zmiana: false, do: 2 });
     tr.legacy();
   });
 
@@ -1928,13 +1944,13 @@ describe('E2-PR1 P-SYNC-STRONY: format kliniczny (strażniki PatientClinical* ja
 const SHA_AUDYT = Object.freeze({
   B: 'b0a85e46cf0f4f7ad8ae76d1c9ebbade43aefb7e2f37ca31796ef8d2777c0741',
   Y: 'e6b8f13e8ebacef519e3993a437f99ae09b576456b857791938bc4da992f9e7d',
-  Yt: '44dd7eb5ce522013d515d98409a0154ced9fa2a129a29ddfe47c2b913efff02a',
-  wt: 'f5aa12bab1038f52be59e6d8637539d9ef73a0501d14713efe3615fc7a5eacc7',
+  Yt: '052fddee24c66ed8ba5f6e9d837758b9c2fbac29efaa70f55629c5fbdcf5dbfc',
+  Bt: 'cc3d299b255fc3900831e9b1eaaf017627ae4dfec56ff09b589b925c93385083',
   bt: 'ea28254c1bd26ec0f23971ffee0f90a8662c98fc105a59ebdc32c582375c70d1',
   Kt: '9f5abe382716903012defa442f9fda7a5cd4dd8ad6c72bef6e85d1aeb09c8ec6',
 });
 describe('E2-PR1 P-SYNC-STRONY: strażniki źródła vilda_sync.js', () => {
-  it('D36: B, Y, Yt, wt i kursor (bt, Kt) zgodne z audytowanymi odciskami ścieżki legacy, kursora i sprawdzania tożsamości wiersza', () => {
+  it('D36: B, Y, Yt, Bt i kursor (bt, Kt) zgodne z audytowanymi odciskami ścieżki legacy, kursora i sprawdzania tożsamości wiersza', () => {
     for (const [nazwa, sha] of Object.entries(SHA_AUDYT)) {
       expect(createHash('sha256').update(wytnijFunkcje(ZRODLO, nazwa)).digest('hex'), `${nazwa}: inny od audytowanego odcisku funkcji`).toBe(sha);
     }
@@ -1949,25 +1965,25 @@ describe('E2-PR1 P-SYNC-STRONY: strażniki źródła vilda_sync.js', () => {
     expect(legacy).toContain("if (result.zmiana && Bdz_otwarty(r)) Et('changes-drain');");
     expect(ZRODLO.split('async function B(').length).toBe(2);
     expect(ZRODLO.split('async function Yt(').length).toBe(2);
-    expect(ZRODLO.split('async function wt(').length).toBe(2);
+    expect(wytnijFunkcje(ZRODLO,'Bt')).not.toContain('applyEncryptedDelta');
     expect(ZRODLO.split('function Y(').length).toBe(2);
     expect(ZRODLO.split('function bt(').length).toBe(2);
     expect(ZRODLO.split('function Kt(').length).toBe(2);
   });
 
-  it('D37: Bdz_czyZmiana liczy te same 19 liczników co wt (od P-SYNC-LIMIT-ODCZYTU; wcześniej 9)', () => {
-    const wt = ZRODLO.slice(ZRODLO.indexOf('async function wt('), ZRODLO.indexOf('function Et('));
+  it('D37: wspólny odbiorca liczy 19 rodzajów zmian klinicznych', () => {
+
     const i = ZRODLO.indexOf('function Bdz_czyZmiana(');
     expect(i).toBeGreaterThan(-1);
     const bdz = ZRODLO.slice(i, ZRODLO.indexOf('\n}', i));
     const nazwy = (t) => [...new Set([...t.matchAll(/\.(\w+)Count\b/g)].map((m) => m[1]))].sort();
-    expect(nazwy(wt)).toHaveLength(19);
-    expect(nazwy(bdz)).toEqual(nazwy(wt));
+    expect(nazwy(bdz)).toHaveLength(19);
+    expect(wytnijFunkcje(ZRODLO,'Bzd_zastosuj')).toContain('Bdz_czyZmiana(x.result)');
   });
 
-  it('D46: strażniki formatu klinicznego bloku Bdz_ równoległe do wt i Yt — te same operacje PatientClinical*, te same kody CARE_* przy busy, strażnik przed i po scaleniu i przed każdym Kt', () => {
+  it('D46: strażniki formatu klinicznego obu ścieżek z potwierdzonym EID — te same operacje PatientClinical*, te same kody CARE_* przy busy, strażnik przed i po scaleniu i przed każdym Kt', () => {
     const blok = ZRODLO.slice(ZRODLO.indexOf('/* P-SYNC-STRONY'), ZRODLO.indexOf('async function Bpw_pull('));
-    const wt = wytnijFunkcje(ZRODLO, 'wt');
+    const journal = wytnijFunkcje(ZRODLO, 'Bzd_zastosuj');
     const legacy = wytnijFunkcje(ZRODLO, 'Yt');
     const pageRows = wytnijFunkcje(ZRODLO, 'Bdz_wiersze');
     const advance = wytnijFunkcje(ZRODLO, 'Bdz_kursorWGore');
@@ -1977,11 +1993,11 @@ describe('E2-PR1 P-SYNC-STRONY: strażniki źródła vilda_sync.js', () => {
     expect(pageRows).toContain("if (status==='zmiana' || status==='ok' || status==='wlasne') Bdz_kursorWGore(t,d.seq);");
     const kody = (t) => [...new Set([...t.matchAll(/(["'])(CARE_[A-Z]+_)\1/g)].map((m) => m[2]))].sort();
     const zastosuj = wytnijFunkcje(ZRODLO, 'Bdz_zastosuj');
-    expect(kody(wt)).toEqual(['CARE_FORMAT_', 'CARE_LINEAGE_']);
-    expect(kody(zastosuj)).toEqual(kody(wt));
-    expect(wt).toContain('PatientClinicalRequireLegacy("apply-sync-delta");var expected=await Bzd_expected(slot,n,Bzd_wlasneCzytaj(slot));if(!expected||Bul())break;var i=await e.applyEncryptedDelta(n.payload,expected);PatientClinicalRequireLegacy("apply-sync-delta");');
+    expect(kody(journal)).toEqual(['CARE_FORMAT_', 'CARE_LINEAGE_']);
+    expect(kody(zastosuj)).toEqual(kody(journal));
+    expect(journal).toContain('x = await L.applyEncryptedEvent(d.payload,expected)');
     expect(zastosuj).toMatch(/PatientClinicalRequireLegacy\('apply-sync-delta'\);\s*var expected=await Bzd_expected\(t,d,known\);\s*if \(!expected\) return 'identity';\s*if \(!Bdz_otwarty\(r\)\) return 'blokada';\s*i = await r\.applyEncryptedDelta\(d\.payload,expected\);\s*PatientClinicalRequireLegacy\('apply-sync-delta'\);/);
-    expect(wt).toContain('if(Bsd&&Bsd.patientClinicalUnavailable){Bsp=!0;throw Bsd}');
+    expect(journal).toContain("PatientClinicalRequireLegacy('apply-sync-delta')");
     expect(zastosuj).toContain('if (x && x.patientClinicalUnavailable) throw x;');
     expect(wytnijFunkcje(ZRODLO, 'Bdz_stopWyjatku')).toContain("x && x.patientClinicalUnavailable ? 'format' : 'siec'");
     expect(wytnijFunkcje(ZRODLO, 'Bdz_wykonaj')).toContain('Bdz_stopWyjatku(w, x)');
@@ -2011,11 +2027,11 @@ describe('E2-PR1 P-SYNC-STRONY: strażniki źródła vilda_sync.js', () => {
     expect(SHA_WZORCA).toBe('4551678');
   });
 
-  it('D39: nowe API (detectApi, getDrainStatus, getChangesCursor, czekajNaDrenaz) bez wywołań w plikach produktu poza vilda_sync.js — detectApi wysyła GET /v1/health niezależnie od flagi (wyjątek E2-PR5a: karta ukrytego przełącznika w Ustawieniach, tylko po odblokowaniu albo przy fladze)', () => {
+  it('D39: poza transportem wykrycia możliwości używają tylko ustawienia dziennika i integracja nadawcy', () => {
     const pliki = fs.readdirSync(KORZEN).filter((n) => /\.(js|html)$/.test(n) && n !== 'vilda_sync.js');
     expect(pliki.length).toBeGreaterThan(100);
     const zWywolaniem = pliki.filter((n) => /\b(detectApi|getDrainStatus|getChangesCursor)\s*\(|czekajNaDrenaz/.test(fs.readFileSync(path.join(KORZEN, n), 'utf8')));
-    expect(zWywolaniem).toEqual(['inline_ustawienia_07.js']);
+    expect(zWywolaniem.sort()).toEqual(['inline_ustawienia_07.js','vilda_sync_integration.js']);
     // E2-PR5a (P-SYNC-WIDOK-KOLEJKI): jedno wywołanie detectApi, w Bkw_karta po warunku „odblokowane albo flaga”
     // (bez tego karta jest ukryta i nie pyta o health — tests/unit/sync-widok-kolejki.test.mjs KW1, KW16).
     const ust = fs.readFileSync(path.join(KORZEN, 'inline_ustawienia_07.js'), 'utf8');

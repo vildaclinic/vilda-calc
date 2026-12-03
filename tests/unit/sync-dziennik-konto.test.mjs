@@ -1,3 +1,4 @@
+import { sealTestEvent } from '../support/bound-legacy-event.mjs';
 // P-DZIENNIK-ZDARZEN (E2-PR3a1) — „Usuń konto” kasuje bazę kolejki zmian konta (vilda_sync_<userId>, z kwarantanną),
 // jego identyfikator urządzenia i znacznik ponowienia, także przy drugiej karcie z tym kontem; koordynacja kart blokadą
 // Web Locks vilda-sync-db:<userId>. Prawdziwy sejf z modułami punktu odzyskiwania w oknie uprzęży
@@ -1409,11 +1410,11 @@ describe('zmiana trybu przechowywania i koniec usuwania w oknie (E2-PR4e2)', () 
     const o = await nowe();
     const uid = o.A.userId;
     const k = await karta(o);
-    const env = (await o.ev.encryptEvent(await o.ev.buildSnapshotEvent(k.patientId, k.snapshotId, null))).env;
-    expect(await o.ev.applyEncryptedEvent(env), 'kontrola: przed usuwaniem').toMatchObject({ status: 'applied' });
+    const { env, expected } = await sealTestEvent(o.v, await o.ev.buildSnapshotEvent(k.patientId, k.snapshotId, null));
+    expect(await o.ev.applyEncryptedEvent(env, expected), 'kontrola: przed usuwaniem').toMatchObject({ status: 'applied' });
     // po odszyfrowaniu: removeUser rusza, gdy odszyfrowanie zdarzenia czeka
     const hd = wstrzymajKrypto(o, 'decrypt');
-    const pE = o.ev.applyEncryptedEvent(env);
+    const pE = o.ev.applyEncryptedEvent(env, expected);
     await doczekaj(hd.osiagnieta, 'odszyfrowanie zdarzenia');
     const h = wstrzymaj(o, { przy: 'deleteDatabase', baza: BAZA_SEJFU(uid) });
     const pU = usun(o);
@@ -1423,7 +1424,7 @@ describe('zmiana trybu przechowywania i koniec usuwania w oknie (E2-PR4e2)', () 
     // na wejściu: sejf jeszcze odblokowany (bieżące konto blokuje się po usunięciu wpisu rejestru)
     expect(o.v.isUnlocked(), 'kontrola: sejf odblokowany w trakcie kasowania bazy sejfu').toBe(true);
     const odKrypto = o.krypto.log.length;
-    expect(await o.ev.applyEncryptedEvent(env), 'na wejściu').toEqual({ status: 'session-changed' });
+    expect(await o.ev.applyEncryptedEvent(env, expected), 'na wejściu').toEqual({ status: 'session-changed' });
     expect(o.krypto.log.slice(odKrypto).filter((x) => x.metoda === 'decrypt'), 'na wejściu bez odszyfrowania').toEqual([]);
     h.zwolnij();
     expect(await pU).toEqual({ ok: true, w: true });

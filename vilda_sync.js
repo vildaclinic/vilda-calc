@@ -376,6 +376,10 @@ async function LegacySnapshotHead(material,check,retriedImport) {
     var hydration=LegacySnapshotHydrated.get(vault);
     h.applied=!!hydration && hydration.digest===h.digest && LegacySyncCurrent(hydration.check);
   }
+  if (h.applied && h.bound && h.coveredThrough>bt(material.slotId)) {
+    await Bdz_potwierdzBaze(material.slotId,h.coveredThrough,check);
+    check();
+  }
   return h;
 }
 function LegacyCheckPayload(payload,head,slotId) {
@@ -453,7 +457,7 @@ async function Bht0(t,check){PatientClinicalRequireLegacy("sync-push");const con
   }
   y(k,{operation:"push",error:failure}); throw failure;
 }}function Gt(){try{if(typeof o.VILDA_INCR_SYNC=="boolean")return o.VILDA_INCR_SYNC;if(o.localStorage){var t=o.localStorage.getItem("vilda-incr-sync-v1");if(t==="1")return!0;if(t==="0")return!1}}catch(e){}return!0}// V1 changes slots on identity rotation. Epoch 0 cannot share a watermark with V4.
-var tt="vilda-sync-cursor-v2:0:", volatileCursors=new Map();
+var tt="vilda-sync-cursor-v3:0:", volatileCursors=new Map();
 function Bdz_nietrwaly() {
   var vault=o.VildaVault;
   return Bdz_jednorazowy() || !!(vault && typeof vault.isCloudOnlyMode==='function' && vault.isCloudOnlyMode());
@@ -485,7 +489,14 @@ function St(slot) {
   volatileCursors.delete(scope);
   try { if (o.localStorage) { o.localStorage.removeItem(tt+scope); o.localStorage.removeItem('vilda-sync-cursor-v1:'+slot); } } catch {}
 }
-var Bsp=!1;async function wt(t,e,slot){PatientClinicalRequireLegacy("apply-sync-delta");Bsp=!1;/* P-SYNC-KURSOR (przeglad adwersarza; plan: kursor := max zastosowanego): zablokowany sejf nie stosuje delt (applyEncryptedDelta oddaje null albo zwykly blad), a drenaz idzie w tle po pobraniu. Gdy sejf zablokuje sie w trakcie partii, partia konczy sie jak przy MERGE_BUSY i kursor stoi; po odblokowaniu nastepne pobranie stosuje ja od nowa. */var Bul=function(){return typeof e.isUnlocked=="function"&&!e.isUnlocked()};for(var a=!1,r=0;r<t.length;r++){if(Bul()){Bsp=!0;break}var n=t[r];if(!(!n||!n.payload))try{PatientClinicalRequireLegacy("apply-sync-delta");var expected=await Bzd_expected(slot,n,Bzd_wlasneCzytaj(slot));if(!expected||Bul())break;var i=await e.applyEncryptedDelta(n.payload,expected);PatientClinicalRequireLegacy("apply-sync-delta");i&&((i.addedPatientCount||0)>0||(i.deletedPatientCount||0)>0||(i.addedPatientNoteCount||0)>0||(i.updatedPatientNoteCount||0)>0||(i.deletedPatientNoteCount||0)>0||(i.mergedPatientCount||0)>0||(i.addedNoteCount||0)>0||(i.updatedNoteCount||0)>0||(i.deletedNoteCount||0)>0||(i.addedSnapshotCount||0)>0||(i.updatedSnapshotCount||0)>0||(i.trashedSnapshotCount||0)>0||(i.prunedSnapshotCount||0)>0||(i.addedPatientListCount||0)>0||(i.updatedPatientListCount||0)>0||(i.deletedPatientListCount||0)>0||(i.updatedPreferenceCount||0)>0||(i.addedPasskeyCount||0)>0||(i.removedPasskeyCount||0)>0)&&(a=!0)}catch(Bsd){if(Bsd&&Bsd.patientClinicalUnavailable){Bsp=!0;throw Bsd}if(Bsd&&Bsd.vildaMergeBusy){Bsp=!0;if(typeof Bsd.code=="string"&&(Bsd.code.indexOf("CARE_LINEAGE_")===0||Bsd.code.indexOf("CARE_FORMAT_")===0)&&!Bul())y(k,{operation:"pull",error:Bsd});break}}}!Bsp&&Bul()&&(Bsp=!0);return a}function Et(t){try{typeof o.document<"u"&&o.document.dispatchEvent&&o.document.dispatchEvent(new CustomEvent("vilda:sync-merged",{detail:{source:t},bubbles:!1}))}catch{}}var at=!1;async function B(t,e,a,r){if(!at){at=!0;try{if(!r||typeof r.applyEncryptedDelta!="function")return;Gt()?await Yt(t,e,a,r):await Bt(t,e,a,r)}catch{}finally{at=!1}}}async function Bt(t,e,a,r){var n=await f(a+"/v1/slots/"+t+"/deltas",{method:"GET",headers:{Authorization:"Bearer "+e}},ct,Btr_LIMIT_STRONY_MS);if(!(!n||!n.ok)){var i=await Btr_json(n),c=i&&Array.isArray(i.deltas)?i.deltas:[];c.length&&await wt(c,r,t)&&Et("delta-drain")}}async function Yt(t,e,a,r,w){
+function Et(t){try{typeof o.document<"u"&&o.document.dispatchEvent&&o.document.dispatchEvent(new CustomEvent("vilda:sync-merged",{detail:{source:t},bubbles:!1}))}catch{}}var at=!1;async function B(t,e,a,r){if(!at){at=!0;try{if(!r||typeof r.applyEncryptedDelta!="function")return;Gt()?await Yt(t,e,a,r):await Bt(t,e,a,r)}catch{}finally{at=!1}}}async function Bt(t,e,a,r) {
+  var response=await f(a+"/v1/slots/"+t+"/deltas",{method:"GET",headers:{Authorization:"Bearer "+e}},ct,Btr_LIMIT_STRONY_MS);
+  if (!response?.ok || !Bdz_otwarty(r)) return;
+  var page=await Btr_json(response);
+  // This list has neither a submitted event ID nor an authoritative sequence.
+  if (Array.isArray(page?.deltas) && page.deltas.length && Bdz_otwarty(r)) Bzd_wymusPobranie(t,null,'identity');
+}
+async function Yt(t,e,a,r,w){
   var n=bt(t);
   var response=await f(a+"/v1/slots/"+t+"/changes?since="+n+"&limit="+Bdz_LIMIT,{method:"GET",headers:{Authorization:"Bearer "+e}},ct,Btr_LIMIT_STRONY_MS);
   if (!response || !response.ok || !Bdz_otwarty(r)) return;
@@ -495,6 +506,13 @@ var Bsp=!1;async function wt(t,e,slot){PatientClinicalRequireLegacy("apply-sync-
   if (page.cursorAhead===true || page.requiresBase===true) {
     result.stop=page.cursorAhead===true?'ahead':'base';
     Bzd_wymusPobranie(t,result,result.stop);
+    return;
+  }
+  if (!Bdz_pierwszyDziennik(page,t,n)) {
+    if (page.deltas.length || page.headSeq!==n) {
+      result.stop='incarnation';
+      Bzd_wymusPobranie(t,result,result.stop);
+    }
     return;
   }
   var stop=await Bdz_legacyStrona(t,n,page.deltas,r,result);
@@ -774,7 +792,7 @@ async function Bze_pushEvents(events, automatic) {
 }
 /* P-SYNC-DRENAZ-ZDARZEN: odbiorca sprawdza uwierzytelniona tozsamosc koperty przed
    scaleniem lub rozpoznaniem echa. Lokalny wpis echa obejmuje skrot konkretnych
-   wyslanych bajtow. Starsze koperty sa scalane idempotentnie. Kwarantanna
+   wyslanych bajtow. Koperty bez potwierdzonego kontekstu wymagaja pelnej kopii. Kwarantanna
    przechowuje pierwszy nieczytelny wpis do ponowienia od tego samego kursora.
    Potwierdzony kursor jest osobny dla profilu, slotu i generacji protokolu. */
 var Bzd_K_WLASNE = 'vilda-sync-own-eids-v1:', Bzd_K_APPLIED = 'vilda-sync-applied-v1:', Bzd_WLASNE_MAX = 500;
@@ -812,6 +830,7 @@ async function Bzd_wlasneDopisz(slot,accepted,events) {
   } catch { /* Missing receipt makes a later echo use the ordinary idempotent merge. */ }
 }
 async function Bzd_expected(slot,row,known) {
+  if (!Bze_EID.test(row.eid)) return null;
   var expected={slotId:slot,epoch:0,eid:row.eid,own:false};
   var digest=known.get(row.eid);
   if (digest) {
@@ -874,7 +893,7 @@ function LegacyJournalRecentlyChecked(slot, record) {
 function Bzd_wymusPobranie(slot, drain, reason) {
   Bzd_wymus[Bdz_scope(slot)]=reason;
   var state=m(slot), record=state.journalRecovery;
-  if (!LegacyJournalRecentlyChecked(slot,record) || record.etag!==state.localEtag) drain.wymus=reason;
+  if (drain && (!LegacyJournalRecentlyChecked(slot,record) || record.etag!==state.localEtag)) drain.wymus=reason;
 }
 function LegacyJournalCheckedHead(slot,head,state) {
   var record=state.journalRecovery;
@@ -1441,6 +1460,17 @@ function Bns_flushDo(ms) {
     });
   } catch (x) { return Promise.resolve(null); }
 }
+// Within its first registration SlotHub keeps one permanent sequence per submitted ID.
+// A wipe preserves the sequence high-water mark, so later registrations (and old
+// services without this evidence) can only supply authenticated full snapshots.
+function Bdz_pierwszyDziennik(page,slot,cursor) {
+  if (page?.oldestSeq!==1 || page.format!=='sql') return false;
+  // The old cursor could include rows with no binding. It can suppress a
+  // second merge of those rows, but can never certify a new watermark.
+  if (Bdz_nietrwaly()) return true;
+  var old=Number(o.localStorage?.getItem('vilda-sync-cursor-v2:0:'+Bdz_scope(slot)));
+  return !Number.isSafeInteger(old) || old<=cursor;
+}
 async function Bpr_ramka(fr) {
   try {
     if (!Bze_isEventLogEnabled()) return { ok: !1, powod: 'wylaczone' };
@@ -1452,16 +1482,43 @@ async function Bpr_ramka(fr) {
     check();
     if (!Bns_sejf() || Bns_konto(v) !== uid || !mat || typeof mat.slotId != 'string') return { ok: !1, powod: 'sesja' };
     var slot=mat.slotId;
+    // A burst of later frames wakes the ordinary paged drain instead of queuing an HTTP read per frame.
+    if (!Number.isSafeInteger(fr.seq) || fr.seq!==bt(slot)+1 || fr.gap===true || fr.stored===false) return {ok:false,powod:'kolejnosc',kursor:false,zmiana:false};
     return await Bdz_zBlokada(slot,async function () {
       check();
-      if (!Number.isSafeInteger(fr.seq) || fr.seq!==bt(slot)+1 || fr.gap===true || fr.stored===false) return {ok:false,powod:'kolejnosc',kursor:false,zmiana:false};
-      var expected=await Bzd_expected(slot,fr,Bzd_wlasneCzytaj(slot));
+      if (fr.seq!==bt(slot)+1) return {ok:false,powod:'kolejnosc',kursor:false,zmiana:false};
+      if (!Bze_EID.test(fr.eid)) {
+        Bzd_wymusPobranie(slot,null,'identity');
+        return {ok:false,powod:'identity',kursor:false,zmiana:false};
+      }
+      var pageResponse=await f(j()+'/v1/slots/'+slot+'/changes?since='+(fr.seq-1)+'&limit=1',
+        {method:'GET',headers:{Authorization:'Bearer '+mat.authToken}},ct,Btr_LIMIT_STRONY_MS);
       check();
-      if (!expected) return {ok:false,powod:'identity',kursor:false,zmiana:false};
+      if (!pageResponse.ok) return {ok:false,powod:'odczyt',kursor:false,zmiana:false};
+      var page=await Btr_json(pageResponse);
+      check();
+      if (!Bdz_pierwszyDziennik(page,slot,fr.seq-1)) {
+        Bzd_wymusPobranie(slot,null,'incarnation');
+        return {ok:false,powod:'incarnation',kursor:false,zmiana:false};
+      }
+      var row=page.deltas?.[0];
+      if (!row?.payload || row.gap || page.deltas.length!==1 || row.seq!==fr.seq || row.eid!==fr.eid ||
+          page.nextSince!==row.seq || !Number.isSafeInteger(page.headSeq) || page.headSeq<row.seq || page.cursorAhead || page.requiresBase) {
+        return {ok:false,powod:'kolejnosc',kursor:false,zmiana:false};
+      }
+      var expected=await Bzd_expected(slot,row,Bzd_wlasneCzytaj(slot));
+      check();
+      if (!expected) {
+        Bzd_wymusPobranie(slot,null,'identity');
+        return {ok:false,powod:'identity',kursor:false,zmiana:false};
+      }
       PatientClinicalRequireLegacy('apply-sync-delta');
-      var x=await L.applyEncryptedEvent(fr.payload,expected);
+      var x=await L.applyEncryptedEvent(row.payload,expected);
       check(); PatientClinicalRequireLegacy('apply-sync-delta');
-      if (!x || (x.status!=='applied' && x.status!=='verified-echo')) return {ok:false,powod:x && x.reason || 'zastosowanie',status:x && x.status,kursor:false,zmiana:false};
+      if (!x || (x.status!=='applied' && x.status!=='verified-echo')) {
+        if (x?.status==='unreadable') Bzd_wymusPobranie(slot,null,'identity');
+        return {ok:false,powod:x && x.reason || 'zastosowanie',status:x && x.status,kursor:false,zmiana:false};
+      }
       Bdz_kursorWGore(slot,fr.seq);
       try {
         if (o.localStorage && o.localStorage.getItem(Bzd_K_APPLIED+Bdz_scope(slot))===String(fr.seq-1)) o.localStorage.setItem(Bzd_K_APPLIED+Bdz_scope(slot),String(fr.seq));
@@ -1697,7 +1754,10 @@ async function Bdz_wiersze(t,n,rows,r,w) {
     if (outcome==='zmiana' || outcome==='ok') w.zastosowane++;
     else if (outcome==='wlasne') w.wlasne=(w.wlasne||0)+1;
     else if (outcome!=='pokryte') {
-      if (outcome==='nieczytelne' || outcome==='identity') w.nieczytelne++;
+      if (outcome==='nieczytelne' || outcome==='identity') {
+        w.nieczytelne++;
+        Bzd_wymusPobranie(t,w,outcome);
+      }
       if (outcome==='blad') w.bledy++;
       return outcome;
     }
@@ -1749,7 +1809,7 @@ async function Bdz_drenaz(t, e, a, r, n, w) {
       || !Number.isSafeInteger(c.headSeq) || typeof c.truncated != 'boolean') {
       delete Bdz_api[a]; // np. cofniety v36 ignoruje limit: nastepne pobranie wykrywa od nowa
       w.stop = 'ksztalt';
-      if (c && Array.isArray(c.deltas) && c.deltas.length) await Bdz_legacyStrona(t, n, c.deltas, r, w);
+      if (c && Array.isArray(c.deltas) && c.deltas.length) Bzd_wymusPobranie(t,w,'incarnation');
       return;
     }
     w.headSeq = c.headSeq;
@@ -1758,6 +1818,11 @@ async function Bdz_drenaz(t, e, a, r, n, w) {
       if (c.cursorAhead===true ? c.headSeq>=n : !Number.isSafeInteger(c.oldestSeq) || c.oldestSeq-1<=n) {
         delete Bdz_api[a]; w.stop='ksztalt'; return;
       }
+      Bzd_wymusPobranie(t,w,w.stop);
+      return;
+    }
+    if (!Bdz_pierwszyDziennik(c,t,n) && (c.deltas.length || c.headSeq!==n)) {
+      w.stop='incarnation';
       Bzd_wymusPobranie(t,w,w.stop);
       return;
     }
@@ -2475,7 +2540,7 @@ if (o.VildaEpochSync) o.VildaEpochSync.configure({
   base:j,pack:Bgz_pakuj,unpack:Bgz_rozpakuj,legacyDecrypt:ut,legacyHead:LegacySnapshotHead,legacyValidate:LegacyValidateRead,legacyCurrent:LegacySnapshotCurrent,legacyCheckPayload:LegacyCheckPayload,
   guardSource:EpochGuardSource,relink:EpochRelink,
   notifyPull:function(result){y(p,{operation:'pull',result:result});},
-  applySourceEvent:function(vault,payload,expected){return Bns_dziennik(vault).applyEncryptedEvent(payload,expected);},
+  allowSourcePage:Bdz_pierwszyDziennik,
   localSource:function(slot){return {localEtag:m(slot).localEtag,localHead:bt(slot),cloudOnly:K()};},
   progress:function(detail){if (o.document && typeof o.CustomEvent === 'function') o.document.dispatchEvent(new o.CustomEvent('vilda:vault-merge-progress',{detail:detail}));},
   merged:function(result){Nv(result && result.staleDevice);Qcs(result && result.clockSkew || null);}

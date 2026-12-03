@@ -83,6 +83,7 @@
 // sztuczny zegar (tylko Date), retencja w tle wyłączona (przycięcie tylko jawnie). Wyścigi z drugą kartą przeglądarki —
 // pułapka na wywołaniu magazynu (scalanie stoi w kroku karty po karcie docelowej, akcja kończy się w tym czasie).
 // Dane WYŁĄCZNIE FIKCYJNE („Testowy Jan1…”), bez PESEL.
+import { sealTestEvent } from '../support/bound-legacy-event.mjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parse } from 'acorn';
 import { analyze } from 'eslint-scope';
@@ -862,14 +863,15 @@ describe('koperta zdarzenia — chwila przypisania w kształcie elementu eksport
     const { P: Q, ids: [q] } = await karta(A, 2, [30]);
     const ev = A.vault._eventLog;
     // Koperta jawna buildera z polem w elemencie wersji, zaszyfrowana kluczem konta (jak od urządzenia, które pole zapisuje).
-    const koperta = async (pid, sid, wartosc) => {
+    const dostarcz = async (pid, sid, wartosc) => {
       const k = json(await ev.buildSnapshotEvent(pid, sid, null));
       k.patients[0].snapshots[0][POLE] = wartosc;
-      return A.vault.encryptPayloadForCurrentUser(k);
+      const { env, expected } = await sealTestEvent(A.vault, k);
+      return B.vault._eventLog.applyEncryptedEvent(env, expected);
     };
     krok();
-    const r1 = await B.vault._eventLog.applyEncryptedEvent(await koperta(Q, q, T1));
-    const r2 = await B.vault._eventLog.applyEncryptedEvent(await koperta(P, v, T2));
+    const r1 = await dostarcz(Q, q, T1);
+    const r2 = await dostarcz(P, v, T2);
     expect([r1.status, r2.status], 'kontrola: zastosowane').toEqual(['applied', 'applied']);
     expect({ nowa: await pole(B, q), taSamaKarta: await pole(B, v) }).toEqual({ nowa: T1, taSamaKarta: T2 });
   }, CZAS);
@@ -1209,8 +1211,8 @@ describe('chwilę przypisania ustawia tylko „Scal pacjentów” (E3-PR0e2b)', 
     for (const e of (await eksport(A)).snapshotTombstones || []) koperty.push(await ev.buildSnapshotTombstoneEvent(e.snapshotId, null));
     for (const k of koperty.filter(Boolean)) {
       teksty.push(['koperta', JSON.stringify(k)]);
-      const { env } = await ev.encryptEvent(k);
-      for (const O of [B, O276]) expect((await O.vault._eventLog.applyEncryptedEvent(env)).status, `kontrola: koperta ${k.event.kind} na ${O.nazwa}`).toBe('applied');
+      const { env, expected } = await sealTestEvent(A.vault, k);
+      for (const O of [B, O276]) expect((await O.vault._eventLog.applyEncryptedEvent(env, expected)).status, `kontrola: koperta ${k.event.kind} na ${O.nazwa}`).toBe('applied');
     }
     const plik = await A.vault.exportPatientEnvelope(Y);
     const kopia = await A.vault.exportVaultBackup();
@@ -1315,8 +1317,8 @@ describe('zgodność wstecz — starsza aplikacja przyjmuje dane z chwilą przyp
     const f = await flota();
     const k = json(await f.A.vault._eventLog.buildSnapshotEvent(f.P, f.v, null));
     k.patients[0].snapshots[0][POLE] = T1;
-    const env = await f.A.vault.encryptPayloadForCurrentUser(k);
-    const r276 = await f.O276.vault._eventLog.applyEncryptedEvent(env);
+    const { env, expected } = await sealTestEvent(f.A.vault, k);
+    const r276 = await f.O276.vault._eventLog.applyEncryptedEvent(env, expected);
     const r221 = await bladLubOk(() => f.O221.vault.mergeSyncPayload(json(k)));
     expect({ r276: r276.status, r221, p276: await pole(f.O276, f.v), p221: await pole(f.O221, f.v) })
       .toEqual({ r276: 'applied', r221: 'ok', p276: null, p221: null });
@@ -1662,8 +1664,8 @@ describe('poprawka wizyty przeniesionej w karcie scalonej liczy się jak zmienio
   it('koperta wersji v (stara karta X) z T na K: applied, poprawka v pod Y — zmieniona wersja (updatedSnapshotCount 1)', async () => {
     const s = await swiat();
     const ev = s.T.vault._eventLog;
-    const { env } = await ev.encryptEvent(await ev.buildSnapshotEvent(s.X, s.v, null));
-    krok(); const r = await s.K.vault._eventLog.applyEncryptedEvent(env);
+    const { env, expected } = await sealTestEvent(s.T.vault, await ev.buildSnapshotEvent(s.X, s.v, null));
+    krok(); const r = await s.K.vault._eventLog.applyEncryptedEvent(env, expected);
     expect({ status: r.status, liczniki: niezerowe(r.result), v: (await stan(s.K, s.v, s.et)).karta, masa: (await wersja(s.K, s.v)).payload.user.weight })
       .toEqual({ status: 'applied', liczniki: { updatedSnapshotCount: 1 }, v: 'Y', masa: 44 });
   }, CZAS);

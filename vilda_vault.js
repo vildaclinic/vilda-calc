@@ -1307,11 +1307,13 @@ function Bkr_cudzaSesja(uid) {
 }
 // Opcje scalania z sesja, w ktorej ruszylo: kopia opcji wolajacego (Le podmienia nia swoje opcje, a tozsamosc opcji
 // importu, Bpb_IMPORT, zapamietuje przed podmiana); kroki scalania dostaja ja tym samym argumentem co dotad.
+const LegacyDeltaFence = Symbol();
 function Bses_opcje(e) {
   return Object.assign({}, e && typeof e === 'object' ? e : null, { Bses_s: { u: b, k: ot } });
 }
 function Bses_zmieniona(o) {
   const s = o && o.Bses_s;
+  if (o && o[LegacyDeltaFence]) { try { o[LegacyDeltaFence](); } catch { return true; } }
   return !!s && !(T() && b === s.u && ot === s.k);
 }
 function Bses_blad() {
@@ -3916,9 +3918,13 @@ function Bsw_zapamietajCel(zrodloId, celId) {
 const Bsw_LIMIT_DELTY = 6e4;
 async function DirectDeltaEncrypt(assertCurrent, payload) {
   assertCurrent();
-  const ciphertext = await V(payload);
+  const slot = await LegacyEventSlot();
   assertCurrent();
-  return ciphertext;
+  if (!slot) return null;
+  const eid = ne();
+  const ciphertext = await V(Object.assign({}, payload, {eventBinding:Bev_transport(slot,eid)}));
+  assertCurrent();
+  return SyncEpochRequired() ? null : {iv:ciphertext.iv,data:ciphertext.data,eid};
 }
 async function Bsw_deltaNagrobka(patientId, ladunek) {
   const assertCurrent = VaultOperationFence();
@@ -9009,14 +9015,15 @@ function Bev_bladZastosowania(x) {
 function Bev_bladOdczytu(x) {
   return !!x && Bev_BLEDY_ODCZYTU.indexOf(x.name) >= 0;
 }
-async function Bev_zastosuj(env, expected, kol) {
+async function Bev_zastosuj(env, expected, kol, source) {
   if (!T()) return Bev_wynik('locked');
   // P-SYNC-NADAWCA-WPIECIA (E2-PR4e2): usuwanie konta w toku albo zakonczone w tym dokumencie — na wejsciu i po
   // odszyfrowaniu koniec bez zapisu, jak po zmianie sesji (drenaz: stop bez kursora).
   if (Bob_wKasowaniu(b)) return Bev_wynik('session-changed');
   if (!Bev_obiekt(env) || !Bev_id(env.iv) || typeof env.data !== 'string') return { status: 'unreadable', reason: 'envelope' };
   if (env.z !== undefined || (env.aad !== undefined && env.aad !== 0)) return { status: 'unreadable', reason: 'format' };
-  const s = Bses_opcje(null);
+  const assertCurrent = source ? source.assertCurrent : LegacyDeltaOperation();
+  const s = Bses_opcje({[LegacyDeltaFence]:assertCurrent});
   let tresc;
   try {
     tresc = await G(env.iv, env.data);
@@ -9029,13 +9036,20 @@ async function Bev_zastosuj(env, expected, kol) {
   if (Bses_zmieniona(s)) return Bev_poSesji();
   if (Bob_wKasowaniu(b)) return Bev_wynik('session-changed');
   if (!Bev_obiekt(tresc)) return { status: 'unreadable', reason: 'shape' };
-  const identity = LegacyEventIdentity(tresc, expected);
-  if (identity === 'invalid') return { status: 'unreadable', reason: 'identity' };
-  if (identity === 'bound' && expected.own === true) return { status: 'verified-echo' };
+  try {
+    const verified = await LegacyEventIdentity(tresc, expected, source);
+    assertCurrent();
+    if (Bses_zmieniona(s) || Bob_wKasowaniu(b)) return Bev_poSesji();
+    if (!verified || (!source && SyncEpochRequired())) return { status:'unreadable', reason:'identity' };
+  } catch (x) {
+    if (Bses_zmieniona(s) || x?.code==='SESSION_CHANGED') return Bev_poSesji();
+    return Bev_bladZastosowania(x);
+  }
+  if (expected.own === true) return { status: 'verified-echo' };
   if (Bev_obiekt(kol) && Bev_obiekt(tresc.event)) return Bev_zastosujZEchem(tresc, s, kol);
   let wynik;
   try {
-    wynik = await Le(tresc);
+    wynik = await Le(tresc,s);
   } catch (x) {
     if (Bses_zmieniona(s) || (x && x.code === 'SESSION_CHANGED')) return Bev_poSesji();
     if (x && x.vildaMergeBusy) return { status: 'busy', code: typeof x.code === 'string' && x.code ? x.code : null };
@@ -9589,7 +9603,7 @@ async function Bev_zastosujZEchem(tresc, s, kol) {
   let wynik;
   let blad = null;
   try {
-    wynik = await Le(tresc);
+    wynik = await Le(tresc,s);
   } catch (x) {
     if (Bses_zmieniona(s) || (x && x.code === 'SESSION_CHANGED')) return Bev_poSesji();
     blad = { x: x };
@@ -15378,19 +15392,48 @@ const t=await adapter.listPatientsForUser(account()),e=[];for(let p=0;p<t.length
 // Both the legacy delta merger and the journal check this immediately after decryption.
 const LegacyDeltaSections = new Set(['patients','tombstones','snapshotTombstones','patientNotes','patientNoteTombstones',
   'notes','noteTombstones','patientLists','patientListTombstones','userPreferences','passkeys','passkeyTombstones','credential']);
-function LegacyEventIdentity(tresc, expected) {
-  if (!Object.prototype.hasOwnProperty.call(tresc, 'eventBinding')) {
-    if (expected && !Object.keys(tresc).some(field=>LegacyDeltaSections.has(field))) return 'invalid';
-    return 'legacy';
-  }
-  const id = tresc.eventBinding;
-  if (!id || typeof id!=='object' || !tresc.event || typeof tresc.event!=='object' || !expected || id.version !== 1 || id.epoch !== 0 ||
-      expected.epoch !== 0 || !/^[0-9a-f]{64}$/.test(id.slotId) || id.slotId !== expected.slotId ||
-      typeof id.eid !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id.eid) ||
-      id.eid !== expected.eid) return 'invalid';
-  return 'bound';
+// The slot remains stable for the current identity seed. A rotation installs a
+// new seed, and a V4 account no longer accepts events from the legacy epoch.
+const LegacyEventSlots = new WeakMap();
+function LegacyDeltaOperation() {
+  const local=VaultOperationFence(), epoch=SyncEpochMarker();
+  return function() { local(); if (SyncEpochMarker()!==epoch) throw Bses_blad(); };
 }
-async function ps(t,expected){if(!T()||!t||typeof t.iv!="string"||typeof t.data!="string")return null;const Bses_d=Bses_opcje(null);let e=null;try{e=await G(t.iv,t.data)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);return null}if(Bses_zmieniona(Bses_d))throw Bses_delta(Bses_blad());if(!e||typeof e!="object")return null;const identity=LegacyEventIdentity(e,expected);if(identity==="invalid")return null;if(identity==="bound"&&expected.own===true)return {verifiedEventEcho:true};try{return await Le(e)}catch(Bses_x){PatientClinicalRethrow(Bses_x);throw Bses_delta(Bses_x)}}const Qe0=[];function Qe1(t){typeof t=="function"&&Qe0.push(t)}function Qe2(t){Bem_hak("onCredentialChanged",t);Qe0.forEach(function(e){try{e(t)}catch{}})}function Gc2(t){const e=t&&typeof t.passwordKdfIterations=="number"&&isFinite(t.passwordKdfIterations)&&t.passwordKdfIterations>0?Math.round(t.passwordKdfIterations):null;return e||(t?t.kdfIterations:null)}function Gc3(t){const e=new Date().toISOString(),n=SyncEpochPasswordVersion(t);if(!n||e>n)return e;const r=Date.parse(n);return Number.isFinite(r)?new Date(r+1).toISOString():e}async function Gc4(t,e,n,r,o){try{const a=L(),s=await a.deriveKey(t,e,n),i=new Uint8Array(await a.decryptBytes(s,r.iv,r.data)),c=new Uint8Array(o);if(i.length!==c.length)return!1;let l=0;for(let y=0;y<i.length;y+=1)l|=i[y]^c[y];return l===0}catch{return!1}}async function Gc5(epochFullState) {
+async function LegacyEventSlot() {
+  const seed = it || B;
+  if (!T() || !seed || SyncEpochRequired()) return null;
+  const known = LegacyEventSlots.get(seed);
+  if (known) return known;
+  const slot = (await Hr()).slotId;
+  if (!T() || seed !== (it || B) || SyncEpochRequired()) return null;
+  LegacyEventSlots.set(seed,slot);
+  return slot;
+}
+async function LegacyEventIdentity(payload,expected,source) {
+  const id = payload.eventBinding;
+  if (!expected || !id || id.version !== 1 || id.epoch !== 0 || expected.epoch !== 0 ||
+      typeof id.slotId !== 'string' || !/^[0-9a-f]{64}$/.test(id.slotId) || id.slotId !== expected.slotId ||
+      typeof id.eid !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id.eid) ||
+      id.eid !== expected.eid || !Object.keys(payload).some(field=>LegacyDeltaSections.has(field))) return false;
+  if (source) { await source.verify(); return id.slotId === source.slotId; }
+  return id.slotId === await LegacyEventSlot();
+}
+async function ps(t,expected) {
+  if (!T() || !t || typeof t.iv!=="string" || typeof t.data!=="string") return null;
+  const Bses_d=Bses_opcje(null), assertCurrent=LegacyDeltaOperation();
+  let e;
+  try { e=await G(t.iv,t.data); } catch (PatientClinicalCaught) { PatientClinicalRethrow(PatientClinicalCaught);return null; }
+  if (Bses_zmieniona(Bses_d)) throw Bses_delta(Bses_blad());
+  if (!e || typeof e!=="object") return null;
+  try {
+    const verified=await LegacyEventIdentity(e,expected);
+    assertCurrent();
+    if (Bses_zmieniona(Bses_d)) throw Bses_blad();
+    if (!verified || SyncEpochRequired()) return null;
+    if (expected.own===true) return {verifiedEventEcho:true};
+    return await Le(e,{[LegacyDeltaFence]:assertCurrent});
+  } catch (Bses_x) { PatientClinicalRethrow(Bses_x);throw Bses_delta(Bses_x); }
+}const Qe0=[];function Qe1(t){typeof t=="function"&&Qe0.push(t)}function Qe2(t){Bem_hak("onCredentialChanged",t);Qe0.forEach(function(e){try{e(t)}catch{}})}function Gc2(t){const e=t&&typeof t.passwordKdfIterations=="number"&&isFinite(t.passwordKdfIterations)&&t.passwordKdfIterations>0?Math.round(t.passwordKdfIterations):null;return e||(t?t.kdfIterations:null)}function Gc3(t){const e=new Date().toISOString(),n=SyncEpochPasswordVersion(t);if(!n||e>n)return e;const r=Date.parse(n);return Number.isFinite(r)?new Date(r+1).toISOString():e}async function Gc4(t,e,n,r,o){try{const a=L(),s=await a.deriveKey(t,e,n),i=new Uint8Array(await a.decryptBytes(s,r.iv,r.data)),c=new Uint8Array(o);if(i.length!==c.length)return!1;let l=0;for(let y=0;y<i.length;y+=1)l|=i[y]^c[y];return l===0}catch{return!1}}async function Gc5(epochFullState) {
   if (epochFullState && yt) return null;
   try {
     const meta = await I().getUserMeta(b);
@@ -16003,6 +16046,23 @@ async function SyncEpochStatus() {
   const deviceTag=state.active?.deviceHash || "legacy";
   return {relinkRequired:SyncEpochRelinkTag(account.userId,account.ephemeral)===deviceTag,deviceTag,erased:!!state.erased,active:!!state.active,pending:!!state.draft,started:!!state.draft?.started,retirementPending:!!state.active?.retirement};
 }
+// Available solely on the authenticated draft or grant that owns the pending
+// V1 source. Ordinary V4 sessions never receive a V1 event intake method.
+function SyncEpochSourceIntake(account,assertCurrent,allows) {
+  const marker=SyncEpochMarker();
+  function check() { assertCurrent(); if (marker!==SyncEpochMarker()) throw Bses_blad(); }
+  const source = {slotId:account.slotId,assertCurrent:check,async verify() {
+    check();
+    const current=await v.VildaSyncEpoch.read(account);
+    check();
+    if (!allows(current)) SyncEpochFail('SYNC_EPOCH_CHANGED','Przejście ze źródłowej synchronizacji nie jest już aktywne.');
+  }};
+  return async function(env,expected) {
+    await source.verify();
+    if (!expected || expected.slotId!==source.slotId || expected.epoch!==0) return {status:'unreadable',reason:'identity'};
+    return Bev_zastosuj(env,{slotId:source.slotId,epoch:0,eid:expected.eid},null,source);
+  };
+}
 async function SyncEpochBegin(password,code) {
   const account=await SyncEpochAccount(), service=v.VildaSyncEpoch;
   await SyncEpochVerifyPassword(account,password);
@@ -16016,7 +16076,10 @@ async function SyncEpochBegin(password,code) {
   const raw=service.decodeKey(draft.epochKey), syncEncKey=await service.contentKey(raw);
   raw.fill(0); account.assertCurrent();
   const readSubmission=()=>service.submission(account,draft.operationId);
-  return {slotId:draft.slotId,sourceSlotId:account.slotId,sourceRetired:!!draft.sourceRetired,previousEpoch:state.active?.epoch || 0,epoch:draft.epoch,
+  const source = !state.active && draft.epoch===1 && !draft.sourceRetired && draft.slotId!==account.slotId
+    ? SyncEpochSourceIntake(account,account.assertCurrent,current=>!current.active && current.draft?.started &&
+        current.draft.operationId===draft.operationId && !current.draft.sourceRetired) : null;
+  return {...(source ? {applyLegacySourceEvent:source} : {}),slotId:draft.slotId,sourceSlotId:account.slotId,sourceRetired:!!draft.sourceRetired,previousEpoch:state.active?.epoch || 0,epoch:draft.epoch,
     previousDeviceCapability:state.active?.deviceCapability || null,deviceCapability:draft.deviceCapability,
     deviceHash:draft.deviceHash,recoveryHash:draft.recoveryHash,recoveryCapsule:draft.recoveryCapsule,creationSeed:draft.creationSeed,
     operationId:draft.operationId,syncEncKey,assertCurrent:account.assertCurrent,readSubmission,
@@ -16066,7 +16129,13 @@ async function SyncEpochContext(options) {
   }
   const grantMarker=SyncEpochMarker();
   const assertCurrent=()=>{ account.assertCurrent(); if(SyncEpochMarker()!==grantMarker) SyncEpochFail('SYNC_EPOCH_CHANGED','Uprawnienia urządzenia zmieniły się w innej karcie.'); };
-  return {slotId:grant.slotId,accountId:grant.slotId,epoch:grant.epoch,deviceId:grant.deviceHash,
+  const retirement=grant.retirement;
+  const source = retirement?.sourceSlotId===account.slotId && grant.slotId!==account.slotId && grant.epoch===1
+    ? SyncEpochSourceIntake(account,assertCurrent,current=>!current.draft?.started && current.active?.slotId===grant.slotId &&
+        current.active.epoch===grant.epoch && current.active.deviceHash===grant.deviceHash &&
+        current.active.retirement?.sourceSlotId===account.slotId && current.active.retirement.sourceEtag===retirement.sourceEtag &&
+        current.active.retirement.sourceHead===retirement.sourceHead) : null;
+  return {...(source ? {applyLegacySourceEvent:source} : {}),slotId:grant.slotId,accountId:grant.slotId,epoch:grant.epoch,deviceId:grant.deviceHash,
     deviceCapability:grant.deviceCapability,syncEncKey,assertCurrent,remoteState:remote,retirement:grant.retirement,
     ephemeral:account.ephemeral, enrolledPassword:!account.ephemeral && !grant.lastOperation,
     async readCheckpoint() {

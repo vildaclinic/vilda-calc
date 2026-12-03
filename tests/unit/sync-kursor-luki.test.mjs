@@ -26,7 +26,7 @@ function checkpointForDevice(slot) {
   };
 }
 const KLUCZ_STANU = `vilda-sync-state-v1:${SLOT}`;
-const KLUCZ_KURSORA = `vilda-sync-cursor-v2:0:${SLOT}`;
+const KLUCZ_KURSORA = `vilda-sync-cursor-v3:0:${SLOT}`;
 
 function magazyn(seed) {
   const m = Object.assign(Object.create(null), seed || {});
@@ -66,7 +66,7 @@ function atrapaSerwera(d) {
     if (sciezka === 'changes') {
       const od = Number(u.searchParams.get('since')) || 0;
       srv.zapytaniaZmian.push(od);
-      return odp(200, { deltas: srv.delty.filter((d) => d.seq > od), headSeq: srv.headSeq });
+      return odp(200, { format: 'sql', oldestSeq: 1, deltas: srv.delty.filter((d) => d.seq > od), headSeq: srv.headSeq });
     }
     if (sciezka === 'blob' && metoda === 'GET') {
       if (init.headers?.['If-None-Match'] === '"'+srv.etag+'"') return odp(304,{});
@@ -130,7 +130,7 @@ async function urzadzenie({ kursor = null, pacjenci = 1, rozmiarNotatki = 0 } = 
   return { sync: win.VildaSync, sejf, win, blob:await szyfruj({patients:[]},klucz), kursor: () => win.localStorage.getItem(KLUCZ_KURSORA) };
 }
 
-const delta = (seq) => ({ seq, payload: { id: `d${seq}`, iv: 'iv', data: 'dane' } });
+const delta = (seq) => ({ seq, eid: '00000000-0000-4000-8000-' + String(seq).padStart(12, '0'), payload: { id: `d${seq}`, iv: 'iv', data: 'dane' } });
 
 /* Drenaż delt idzie w tle po pobraniu (B() nie jest czekane): czekamy, aż atrapa dostanie zapytanie
    o zmiany i sejf zastosuje partię (pętla setImmediate, bez fałszywego zegara). */

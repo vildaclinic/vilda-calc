@@ -1,3 +1,4 @@
+import { deliverDirectDelta } from '../support/bound-legacy-event.mjs';
 import { describe, expect, it } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
@@ -111,7 +112,7 @@ describe('Import karty po usunięciu pacjenta przeżywa nagrobek z chmury', () =
     const delta = await v.buildTombstoneDelta(pid, nagrobek.deletedAtISO);
 
     await v.importPatientFromEnvelope(plik, haslo);
-    await v.applyEncryptedDelta(delta);
+    await deliverDirectDelta(v, delta);
     expect(await stan(v, pid)).toEqual(ZOSTAJE);
   });
 

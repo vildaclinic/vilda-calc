@@ -281,30 +281,43 @@
   function reviewNeeded(tuple) {
     return Object.assign(error('SYNC_EPOCH_SOURCE_REVIEW','Stan dotychczasowej synchronizacji wymaga przeglądu w Ustawieniach.'),{review:tuple});
   }
-  async function confirmSource(vault,material,check,approved,requireReview) {
+  function incompleteSource() {
+    return error('SYNC_EPOCH_SOURCE_INCOMPLETE','Dotychczasowa kopia nie obejmuje wszystkich potwierdzonych zmian. Zaktualizuj aplikację na urządzeniu, na którym je zapisano, i zsynchronizuj je przed przełączeniem.');
+  }
+  async function confirmSource(vault,material,check,approved,requireReview,applySourceEvent,previousSource) {
     const {slotId,authToken} = material;
     const state = await sourceState(material,check), tuple = reviewTuple(material,state);
     const source = {sourceEtag:tuple.sourceEtag,sourceHead:tuple.sourceHead};
-    if (!requireReview && !tuple.requiresReview && (!state.snapshot || state.snapshot.applied)) return source;
+    // Only the verified full copy and a source position already committed to
+    // this vault's new line attest coverage. The legacy UI cursor is a hint.
+    let cursor = state.legacyBlobSequence;
+    if (previousSource) {
+      if (previousSource.sourceSlotId !== slotId || previousSource.sourceHead > state.legacyHead) throw conflict();
+      cursor = Math.max(cursor, previousSource.sourceHead);
+    }
+    if (!requireReview && !tuple.requiresReview && cursor === state.legacyHead &&
+        (!state.snapshot || state.snapshot.applied)) return source;
     if ((requireReview || tuple.requiresReview) && !matchingSource(approved,tuple)) throw reviewNeeded(tuple);
-    if (state.legacyEtag !== 'none') {
+    if (state.legacyEtag !== 'none' && previousSource?.sourceEtag !== state.legacyEtag) {
       const {payload} = await sourcePayload(material,state,check);
       await vault.mergeSyncPayload(payload,{onProgress:runtime.progress}); check();
     }
-    let cursor = Math.max(state.legacyBlobSequence,Math.min(tuple.localHead,state.legacyHead));
+    if (cursor < state.legacyHead && (state.legacyOldestSequence !== 1 || typeof applySourceEvent !== 'function')) {
+      throw incompleteSource();
+    }
     while (cursor < state.legacyHead) {
       const page = await request(path(slotId,'changes',{since:cursor,limit:200},1),authToken,check,
         {legacy:true,limit:root.VildaNetworkBody.limits.page});
+      if (!runtime.allowSourcePage(page,slotId,cursor)) throw incompleteSource();
       protocol(Array.isArray(page.deltas) && page.deltas.length > 0 && page.deltas.length <= 200 &&
         Number.isSafeInteger(page.headSeq) && page.headSeq >= state.legacyHead);
       for (const entry of page.deltas) {
         if (cursor === state.legacyHead) break;
         protocol(entry && entry.seq === cursor + 1);
-        if (entry.gap === true && entry.seq <= state.legacyBlobSequence) { cursor = entry.seq; continue; }
-        protocol(entry.payload && !entry.gap);
-        const applied = await runtime.applySourceEvent(vault,entry.payload,{slotId,eid:entry.eid,epoch:0}); check();
+        if (!entry.payload || entry.gap) throw incompleteSource();
+        const applied = await applySourceEvent(entry.payload,{slotId,eid:entry.eid,epoch:0}); check();
         if (!applied || applied.status !== 'applied') {
-          throw error('SYNC_EPOCH_SOURCE_INCOMPLETE','Nie udało się scalić wszystkich zmian z dotychczasowego dziennika.');
+          throw incompleteSource();
         }
         cursor = entry.seq;
       }
@@ -333,7 +346,7 @@
           continue;
         }
         if (failure.code !== 'SYNC_EPOCH_CONFLICT' || attempt >= 2) throw failure;
-        cursor = await confirmSource(vault,source,check,approved,true);
+        cursor = await confirmSource(vault,source,check,approved,true,ctx.applyLegacySourceEvent,ctx.retirement);
         await cycle(vault,ctx,'push',check);
         await ctx.setRetirementSource(cursor); check(); continue;
       }
@@ -412,7 +425,7 @@
       }
       if (!ack) {
         if (!staged) {
-          const source = rotate || draft.sourceRetired ? {} : await confirmSource(vault,legacy,check,options.reviewedSource,false);
+          const source = rotate || draft.sourceRetired ? {} : await confirmSource(vault,legacy,check,options.reviewedSource,false,draft.applyLegacySourceEvent);
           const sequence = rotate ? old.sequence + 1 : 1;
           const payload = await vault.exportSyncPayload({epochFullState:true}); check();
           const sealed = await seal(draft.slotId,draft.epoch,sequence,draft.syncEncKey,payload); check();

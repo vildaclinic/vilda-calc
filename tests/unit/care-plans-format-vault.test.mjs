@@ -1,3 +1,4 @@
+import { sealTestDelta } from '../support/bound-legacy-event.mjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
@@ -256,10 +257,10 @@ describe('legacy paths never downgrade or partially write protected care data', 
     const future = clone(payload.patientNotes.find(note => note.id === d.planId)); future.careContext.version = 2;
     payload.patients[0].header.name = 'Fikcyjna zmieniona nazwa z paczki';
     payload.patientNotes = [{ ...payload.patientNotes.find(note => note.id === d.ordinary.id), id: 'fictional-incoming-ordinary' }, future];
-    const ciphertext = await d.vault.encryptPayloadForCurrentUser(payload), before = await d.capture();
+    const { env: ciphertext, expected } = await sealTestDelta(d.vault, payload), before = await d.capture();
     await rejectsFormat(() => d.vault.mergeSyncPayload(payload));
     expect(await d.capture()).toBe(before);
-    await rejectsFormat(() => d.vault.applyEncryptedDelta(ciphertext));
+    await rejectsFormat(() => d.vault.applyEncryptedDelta(ciphertext, expected));
     expect(await d.capture()).toBe(before);
   });
 

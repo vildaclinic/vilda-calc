@@ -486,11 +486,21 @@ describe('strażniki źródła', () => {
     const ps = src.slice(src.indexOf('async function ps('), src.indexOf('const Qe0='));
     // P-CHMURA-OPIS: zmiana sesji (po odszyfrowaniu albo w scalaniu) — błąd SESSION_CHANGED oznaczony jak zajęta
     // blokada (Bses_delta: vildaMergeBusy), żeby pętla delt w vilda_sync.js nie przesunęła kursora.
-    const sessionGuard = 'if(Bses_zmieniona(Bses_d))throw Bses_delta(Bses_blad());';
-    const eventGuard = 'LegacyEventIdentity(e,expected);if(identity==="invalid")return null;';
-    const merge = 'try{return await Le(e)}catch(Bses_x){PatientClinicalRethrow(Bses_x);throw Bses_delta(Bses_x)}';
-    expect(ps).toContain(sessionGuard);
-    expect(ps.indexOf(eventGuard)).toBeGreaterThan(ps.indexOf(sessionGuard));
-    expect(ps.indexOf(merge)).toBeGreaterThan(ps.indexOf(eventGuard));
+    const steps = [
+      'await G(t.iv,t.data)',
+      'if (Bses_zmieniona(Bses_d)) throw Bses_delta(Bses_blad());',
+      'await LegacyEventIdentity(e,expected)',
+      'assertCurrent();',
+      'if (Bses_zmieniona(Bses_d)) throw Bses_blad();',
+      'if (!verified || SyncEpochRequired()) return null;',
+      'return await Le(e,{[LegacyDeltaFence]:assertCurrent});',
+      'PatientClinicalRethrow(Bses_x);throw Bses_delta(Bses_x);'
+    ];
+    let previous = -1;
+    for (const step of steps) {
+      const current = ps.indexOf(step, previous + 1);
+      expect(current, step).toBeGreaterThan(previous);
+      previous = current;
+    }
   });
 });

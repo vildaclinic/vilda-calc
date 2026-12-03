@@ -58,7 +58,7 @@ function setup({ selection = LEGACY, selector = true } = {}) {
   const handlers = {};
   const register = (name) => (fn) => { handlers[name] = fn; };
   const payloads = Object.fromEntries(BUILDER_NAMES.map((name) => [name,
-    Object.freeze({ iv: 'FICTIONAL-IV', data: `FICTIONAL-ENCRYPTED-${name}` })]));
+    Object.freeze({ eid:crypto.randomUUID(), iv: 'FICTIONAL-IV', data: `FICTIONAL-ENCRYPTED-${name}` })]));
   const builders = Object.fromEntries(BUILDER_NAMES.map((name) => [name, vi.fn(async () => payloads[name])]));
   const vault = {
     isUnlocked: () => state.unlocked,
@@ -82,6 +82,9 @@ function setup({ selection = LEGACY, selector = true } = {}) {
     onCredentialChanged: 'credential', onPreferenceChanged: 'preference', onPatientListChanged: 'patientList',
   })) vault[method] = register(name);
   const sync = {
+    detectApi: vi.fn(async () => ({features:['events']})),
+    isEventLogEnabled: vi.fn(() => false),
+    applyRealtimeFrame: vi.fn(async () => ({ok:true,zmiana:true})),
     syncPush: vi.fn(async () => ({ action: 'uploaded' })),
     syncPull: vi.fn(async () => ({ action: 'up-to-date' })),
     syncFull: vi.fn(async () => ({ action: 'complete' })),
@@ -138,8 +141,8 @@ describe('actual integration direct-delta routing', () => {
     for (const name of BUILDER_NAMES.filter((name) => name !== lane.builder)) expect(h.builders[name]).not.toHaveBeenCalled();
     expect(h.win.navigator.sendBeacon).toHaveBeenCalledTimes(1);
     const [url, body] = h.win.navigator.sendBeacon.mock.calls[0];
-    expect(url).toBe(`https://vilda-sync.maciej-4b9.workers.dev/v1/slots/${MATERIAL.slotId}/delta`);
-    expect(JSON.parse(body)).toEqual({ token: MATERIAL.authToken, payload: h.payloads[lane.builder] });
+    expect(url).toBe(`https://vilda-sync.maciej-4b9.workers.dev/v1/slots/${MATERIAL.slotId}/events`);
+    expect(JSON.parse(body)).toEqual({ token: MATERIAL.authToken, events: [h.payloads[lane.builder]] });
     expect(h.win.fetch).not.toHaveBeenCalled();
     expect(h.events('vilda:sync-merged')).toEqual([]);
     expect(h.win.localStorage.setItem).not.toHaveBeenCalled();
@@ -252,27 +255,55 @@ describe('actual integration beacon fallback and incoming delta', () => {
     expect(h.win.localStorage.setItem).not.toHaveBeenCalled();
   });
 
-  it('legacy incoming delta retains its actual merge notification', async () => {
+  it('payload-only notifications ask the authenticated account to read its own state', async () => {
     const h = setup();
-    const payload = { iv: 'FICTIONAL-IV', data: 'FICTIONAL-DELTA' };
-    h.api.applyDelta(payload);
+    h.api.applyDelta(h.payloads.buildPatientDelta);
     await settle();
-    expect(h.vault.applyEncryptedDelta).toHaveBeenCalledExactlyOnceWith(payload);
-    expect(h.events('vilda:sync-merged')).toHaveLength(1);
-    expect(JSON.parse(h.win.localStorage.getItem('vilda-sync-data-ping-v1'))).toMatchObject({ type: 'merged' });
+    expect(h.sync.syncPull).toHaveBeenCalledOnce();
+    expect(h.vault.applyEncryptedDelta).not.toHaveBeenCalled();
+    expect(h.sync.applyRealtimeFrame).not.toHaveBeenCalled();
+    expect(h.events('vilda:sync-merged')).toEqual([]);
   });
 
-  it('selection changing after apply starts prevents a stale merged publication', async () => {
-    const h = setup();
+  it('the current journal reports an admitted change to the page and the other tabs', async () => {
+    const h = setup(), payload=h.payloads.buildPatientDelta;
+    h.sync.isEventLogEnabled.mockReturnValue(true);
+    const frame={type:'delta',payload,seq:1,eid:payload.eid};
+    h.api.applyDelta(payload,frame);
+    await settle();
+    expect(h.sync.applyRealtimeFrame).toHaveBeenCalledExactlyOnceWith(frame);
+    expect(h.vault.applyEncryptedDelta).not.toHaveBeenCalled();
+    expect(h.events('vilda:sync-merged')).toHaveLength(1);
+    expect(JSON.parse(h.win.localStorage.getItem('vilda-sync-data-ping-v1'))).toMatchObject({ type:'merged' });
+  });
+
+  it('selection changing during journal admission prevents a stale merged publication', async () => {
+    const h = setup(), payload=h.payloads.buildPatientDelta;
+    h.sync.isEventLogEnabled.mockReturnValue(true);
     const gate = deferred();
-    h.vault.applyEncryptedDelta.mockReturnValueOnce(gate.promise);
-    h.api.applyDelta({ iv: 'FICTIONAL-IV', data: 'FICTIONAL-DELTA' });
-    expect(h.vault.applyEncryptedDelta).toHaveBeenCalledTimes(1);
+    h.sync.applyRealtimeFrame.mockReturnValueOnce(gate.promise);
+    const frame={type:'delta',payload,seq:1,eid:payload.eid};
+    h.api.applyDelta(payload,frame);
+    expect(h.sync.applyRealtimeFrame).toHaveBeenCalledExactlyOnceWith(frame);
     h.state.selection = PROTECTED;
-    gate.resolve({ addedPatientCount: 1 });
+    gate.resolve({ok:true,zmiana:true});
     await settle();
     expect(h.events('vilda:sync-merged')).toEqual([]);
     expect(h.win.localStorage.getItem('vilda-sync-data-ping-v1')).toBeNull();
+  });
+
+  it('session change during capability discovery discards the original direct event', async () => {
+    const h = setup(), gate=deferred();
+    h.sync.detectApi.mockReturnValueOnce(gate.promise);
+    fire(h,LANES[0]);
+    await settle();
+    expect(h.sync.detectApi).toHaveBeenCalledOnce();
+    h.state.owner = 'fictional-second-user';
+    h.state.generation++;
+    gate.resolve({features:['events']});
+    await settle();
+    expect(h.win.navigator.sendBeacon).not.toHaveBeenCalled();
+    expect(h.win.fetch).not.toHaveBeenCalled();
   });
 });
 

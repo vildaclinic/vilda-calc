@@ -1,3 +1,4 @@
+import { deliverDirectDelta } from '../support/bound-legacy-event.mjs';
 import { describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
@@ -187,9 +188,9 @@ describe('Care plan causal history is separate from the bounded response cache',
     b.userId = b.vault.getCurrentUser().userId; await b.vault.mergeSyncPayload(await a.vault.exportSyncPayload());
     const changed = await notes(b, await b.vault.getCarePlan(plan.id), 101);
     await mutate(b, changed, 'close', { reason: 'Fikcyjny koniec', text: 'Fikcyjne zamknięcie przez deltę.', cancelOpen: true });
-    const delta = await b.vault.buildNoteDelta(plan.id); await a.vault.applyEncryptedDelta(delta);
+    const delta = await b.vault.buildNoteDelta(plan.id); await deliverDirectDelta(a.vault, delta);
     expect(await a.vault.getCarePlan(plan.id)).toMatchObject({ status: 'closed', syncNeedsReview: false });
-    const before = await raw(a, plan.id); await a.vault.applyEncryptedDelta(delta); expect(await raw(a, plan.id)).toEqual(before);
+    const before = await raw(a, plan.id); await deliverDirectDelta(a.vault, delta); expect(await raw(a, plan.id)).toEqual(before);
   }, 30_000);
 
   it('preserves lineage through patient export/import and whole-account backup', async () => {
@@ -294,7 +295,7 @@ describe('Care plan causal history is separate from the bounded response cache',
     });
     const before = await raw(a, plan.id), payload = transport === 'full' ? await b.vault.exportSyncPayload() : await b.vault.buildNoteDelta(plan.id);
     for (let attempt = 0; attempt < 2; attempt++) {
-      await expect(transport === 'full' ? a.vault.mergeSyncPayload(payload) : a.vault.applyEncryptedDelta(payload)).rejects.toMatchObject({ code: 'CARE_LINEAGE_LIMIT', vildaMergeBusy: true });
+      await expect(transport === 'full' ? a.vault.mergeSyncPayload(payload) : deliverDirectDelta(a.vault, payload)).rejects.toMatchObject({ code: 'CARE_LINEAGE_LIMIT', vildaMergeBusy: true });
       expect(await raw(a, plan.id)).toEqual(before);
     }
     expect((await record(b, plan.id)).careContext.causality.nodes).toHaveLength(8502);

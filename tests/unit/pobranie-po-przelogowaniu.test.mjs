@@ -109,7 +109,7 @@ async function przygotuj() {
 function stanSlotu(d, sync, slot) {
   return {
     stan: sync._loadSyncState(slot),
-    kursor: d.win.localStorage.getItem(`vilda-sync-cursor-v2:0:${slot}:${encodeURIComponent(d.A.userId)}`),
+    kursor: d.win.localStorage.getItem(`vilda-sync-cursor-v3:0:${slot}:${encodeURIComponent(d.A.userId)}`),
     etagChmurowy: d.win.localStorage.getItem(`vilda-cloud-etag-v1:${slot}`),
     pobrano: d.win.sessionStorage.getItem(POBRANO),
   };
@@ -323,7 +323,7 @@ const jestZadanie = (chmura, slot, sciezka, nr = 0) => chmura.log.slice(nr).some
    ({ sciezka: '/status' | '/blob', status: kod HTTP | 'siec' }) — odpowiedź GET tej ścieżki slotu A zamieniana na pustą
    z danym kodem albo na błąd sieci (po bramie atrapy serwera); `opcje.kartaLokalnie` —
    karta A zostaje w bazie urządzenia; `opcje.stan` — stan synchronizacji slotu A zapisany na urządzeniu przed pobraniem
-   (jak po wcześniejszym pobraniu). `nakladka.zmiany` — delta slotu A ({ seq, payload }) w odpowiedzi /changes (dla
+   (jak po wcześniejszym pobraniu). `nakladka.zmiany` — delta slotu A ({ seq, eid, payload }) w odpowiedzi /changes (dla
    since < seq); `nakladka.zadaniaZmian` — since każdego żądania /changes slotu A z sesją; `nakladka.poZmianach(n)` —
    odpowiedź n-tego żądania /changes odczytana (JSON). */
 async function przygotujZNakladka({ kartaLokalnie = false, stan = null } = {}) {
@@ -344,8 +344,8 @@ async function przygotujZNakladka({ kartaLokalnie = false, stan = null } = {}) {
       return new Response('{}', { status: z.status, headers: { 'content-type': 'application/json' } });
     }
     if (zmiany) {
-      const { seq, payload } = nakladka.zmiany;
-      const bytes = new TextEncoder().encode(JSON.stringify({ deltas: since < seq ? [{seq, payload}] : [], headSeq: seq }));
+      const { seq, eid, payload } = nakladka.zmiany;
+      const bytes = new TextEncoder().encode(JSON.stringify({ deltas: since < seq ? [{seq, eid, payload}] : [], headSeq: seq, oldestSeq: 1, format: 'sql' }));
       const stream = new ReadableStream({
         pull(controller) {
           controller.enqueue(bytes);
@@ -612,7 +612,8 @@ async function zDeltaSlotu() {
   const k = await przygotujZNakladka({ kartaLokalnie: true, stan: ZAREJESTROWANY_AKTUALNY });
   const { d, nakladka } = k;
   const k2 = await d.v.savePatient(naglowek(2), { dedup: false });
-  nakladka.zmiany = { seq: 1, payload: await d.v.buildPatientDelta(k2.patientId) };
+  const { eid, iv, data } = await d.v.buildPatientDelta(k2.patientId);
+  nakladka.zmiany = { seq: 1, eid, payload: { iv, data } };
   await d.baza.removePatientForUser(d.A.userId, k2.patientId);
   expect((await d.baza.listPatientsForUser(d.A.userId)).map((x) => x.patientId), 'karta k2 tylko w delcie').not.toContain(k2.patientId);
   const delty = [];
@@ -631,7 +632,7 @@ async function zDeltaSlotu() {
   };
   return { ...k, k2: k2.patientId, delty, zastosowane };
 }
-const kursorSlotu = (d, slot) => d.win.localStorage.getItem(`vilda-sync-cursor-v2:0:${slot}:${encodeURIComponent(d.A.userId)}`);
+const kursorSlotu = (d, slot) => d.win.localStorage.getItem(`vilda-sync-cursor-v3:0:${slot}:${encodeURIComponent(d.A.userId)}`);
 
 describe('P-SESJA-ZAPISU: pobieranie delt slotu przerwane zalogowaniem innego konta', () => {
   it('C9: zalogowanie B w czasie żądania /changes slotu A — delta nie stosowana, kursor slotu A bez zmian; po powrocie do A delta trafia do A', async () => {

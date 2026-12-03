@@ -633,6 +633,37 @@ test('another device moving step evidence to another patient with a lower revisi
   } finally { await otherContext.close(); }
 });
 
+// The calling transport supplies the sender's public event ID. The receiving
+// device supplies its own account slot independently of the encrypted body.
+async function receiveNoteChange(page, wire, journal = false) {
+  return page.evaluate(async ({wire, journal}) => {
+    const vault = window.VildaVault, {slotId} = await vault.getSyncMaterial();
+    const expected = {slotId, epoch:0, eid:wire.eid};
+    const envelope = {iv:wire.iv, data:wire.data};
+    return journal ? vault._eventLog.applyEncryptedEvent(envelope, expected) : vault.applyEncryptedDelta(envelope, expected);
+  }, {wire,journal});
+}
+
+async function takeJournalNote(page, planId) {
+  await page.route('**/__fictional-template-journal/v1/health', route => route.fulfill({
+    json: {api:37, sqlite:true, features:['events','changes-paged','aad']},
+  }));
+  return page.evaluate(async planId => {
+    const previousWorker = window.VILDA_SYNC_WORKER_URL;
+    window.VILDA_SYNC_WORKER_URL = location.origin + '/__fictional-template-journal';
+    try {
+      const journal = window.VildaVault._eventLog;
+      await window.VildaSync.detectApi();
+      const queued = await journal.enqueue('pnote', planId);
+      if (!queued.ok) throw new Error('Fictional note could not enter the journal: ' + queued.powod);
+      const batch = await journal.outboxTake();
+      const row = batch.wiersze?.find(item => item.kind === 'pnote' && item.entityKey === planId);
+      if (!row) throw new Error('The fictional plan was missing from the outgoing journal');
+      return {eid:row.eid, iv:row.env.iv, data:row.env.data};
+    } finally { window.VILDA_SYNC_WORKER_URL = previousWorker; }
+  }, planId);
+}
+
 test('an actual encrypted parent-only delta hides a stale physical reminder before its child delta arrives', async ({ page, browser, baseURL }) => {
   const { ids, original, requests } = await seedNativeAccount(page);
   const { panel, plan: saved } = await applyFromLibrary(page, ids);
@@ -693,7 +724,7 @@ test('an actual encrypted parent-only delta hides a stale physical reminder befo
       return { delta, idsInDelta: plaintext.patientNotes.map(note => note.id), plan: await vault.getCarePlan(planId) };
     }, { planId: saved.id, patientId: ids.a, noteId: ids.note, day });
     expect(idsInDelta).toEqual([saved.id]);
-    await other.evaluate(delta => window.VildaVault.applyEncryptedDelta(delta), delta);
+    expect(await receiveNoteChange(other, delta)).toBeTruthy();
     expect(await physicalReminder(other)).toEqual(staleChild);
     expect((await other.evaluate(id => window.VildaVault.getCarePlan(id), saved.id)).careContext).toEqual(plan.careContext);
     await assertNativeReminderProjection(other, saved.id, ids.a, day, { reminderId, active: false });
@@ -772,9 +803,9 @@ test('a plan holding the document content instant reaches another device by ever
         reminders: await attempt(async () => Array.isArray(await vault.listPatientNotesDueByDate(day + 'T23:59:59.999Z'))) };
     }, { planId: saved.id, patientId: ids.a, noteIds: [ids.note, beside.a, beside.b], day });
   }
-  const contexts = [];
+  const contexts = new Set();
   async function device(label) {
-    const context = await browser.newContext(options); contexts.push(context);
+    const context = await browser.newContext(options); contexts.add(context);
     const other = await context.newPage(); await openNativePage(other);
     await other.evaluate(({ syncCode, password, label }) => window.VildaVault.importSyncCode(syncCode, password, { label }), { syncCode, password: PASSWORD, label });
     await other.reload({ waitUntil: 'load' }); await readyForPatient(other);
@@ -797,11 +828,12 @@ test('a plan holding the document content instant reaches another device by ever
     for (const id of besideIds) expect(state.present[id], name + ': note beside the plan').toBe(true);
     expect({ patientNotes: state.patientNotes, accountNotes: state.accountNotes, reminders: state.reminders }, name).toEqual({ patientNotes: true, accountNotes: true, reminders: true });
   }
+  const journalEvent = await takeJournalNote(page, saved.id);
   const paths = [
     ['full sync payload', other => other.evaluate(payload => window.VildaVault.mergeSyncPayload(payload), transfers.payload), [beside.a, beside.b]],
-    ['plan delta', other => other.evaluate(delta => window.VildaVault.applyEncryptedDelta(delta), transfers.delta), []],
+    ['plan delta', async other => { expect(await receiveNoteChange(other, transfers.delta)).toBeTruthy(); }, []],
     ['journal event', async other => {
-      expect(await other.evaluate(delta => window.VildaVault._eventLog.applyEncryptedEvent(delta), transfers.delta)).toMatchObject({ status: 'applied' });
+      expect(await receiveNoteChange(other, journalEvent, true)).toMatchObject({status:'applied'});
     }, []],
     ['account copy merge', async other => {
       const preview = await other.evaluate(({ backup, password }) => window.VildaVault.previewVaultBackupMerge(backup, password), { backup: transfers.backup, password: PASSWORD });
@@ -812,13 +844,18 @@ test('a plan holding the document content instant reaches another device by ever
   ];
   try {
     let last = null;
-    for (const [name, bring, besideIds] of paths) {
+    for (const [index, [name, bring, besideIds]] of paths.entries()) {
       const other = await device('Fikcyjne urządzenie: ' + name);
       await bring(other);
       expectCarried(await read(other), name, besideIds);
-      last = other;
+      if (index === paths.length - 1) last = other;
+      else {
+        const finished = other.context();
+        await finished.close();
+        contexts.delete(finished);
+      }
     }
-    const restoredContext = await browser.newContext(options); contexts.push(restoredContext);
+    const restoredContext = await browser.newContext(options); contexts.add(restoredContext);
     const restored = await restoredContext.newPage(); await openNativePage(restored);
     await restored.evaluate(({ backup, password }) => window.VildaVault.restoreVaultBackup(backup, password, { label: 'Fikcyjne konto odtworzone z planem' }), { backup: transfers.backup, password: PASSWORD });
     await expect.poll(() => restored.evaluate(() => window.VildaVault.isUnlocked())).toBe(true);
@@ -828,7 +865,7 @@ test('a plan holding the document content instant reaches another device by ever
       const note = await window.VildaVault.savePatientNote({ patientId, title: 'Fikcyjna notatka z drugiego urządzenia', body: 'Fikcyjna zmiana z drugiego urządzenia.', category: 'observation' });
       return { id: note.id, delta: await window.VildaVault.buildNoteDelta(note.id) };
     }, ids.b);
-    await page.evaluate(delta => window.VildaVault.applyEncryptedDelta(delta), fromOther.delta);
+    expect(await receiveNoteChange(page, fromOther.delta)).toBeTruthy();
     const local = await read(page);
     expectCarried(local, 'device holding the plan', [ids.note, beside.a, beside.b]);
     expect(await page.evaluate(async ({ planId, noteId }) => {

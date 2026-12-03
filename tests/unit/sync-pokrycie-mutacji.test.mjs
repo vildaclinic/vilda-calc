@@ -104,6 +104,7 @@
 // częściowa”, jak dotąd). Zielone z natury (strażniki regresji): pozostałe 71, w tym PM2 i PM8 bez nagrobka i z nagrobkiem
 // nowszym.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { expectedTestEvent, sealTestEvent } from '../support/bound-legacy-event.mjs';
 import { zastosujWierszDziennika, METODY_DANYCH, oknoMagazynu, przechwycZadaniaWTle } from '../support/okno-magazynu.mjs';
 import { naglowek } from './sesja-zapisu-uprzaz.mjs';
 import { D, encje, sortuj } from '../support/encje-ladunku.mjs';
@@ -212,7 +213,7 @@ async function przebieg(p, nagrobek = null) {
   const usunUOdbiorcow = async () => {
     krok(60_000); await B.v.removePatient(s.P); await Bl.v.removePatient(s.P); await B.cisza(); await Bl.cisza();
     const k = await B.ev.buildPatientTombstoneEvent(s.P, null);
-    ptombB = k ? (await B.ev.encryptEvent(k)).env : null;
+    ptombB = k ? await sealTestEvent(B.v, k) : null;
   };
   if (nagrobek === 'starszy') { await usunUOdbiorcow(); krok(60_000); }
   if (p.przedMutacja) await p.przedMutacja(B, Bl, s);
@@ -285,7 +286,7 @@ async function sprawdz(p, nagrobek = null) {
     expect(r.ptombB, `${p.nr}: kontrola — koperta ptomb B`).toBeTruthy();
     const s1 = ostatniSeq(r.o);
     krok();
-    expect((await r.o.ev.applyEncryptedEvent(r.ptombB)).status, `${p.nr}: ptomb B na A`).toBe('applied');
+    expect((await r.o.ev.applyEncryptedEvent(r.ptombB.env, r.ptombB.expected)).status, `${p.nr}: ptomb B na A`).toBe('applied');
     krok();
     await ucichnij(r.o);
     const hak = r.o.kolejka('A').filter((w) => w.seqLocal > s1);
@@ -522,7 +523,8 @@ const PRZYPADKI = [
       const K = await blizniak(o);
       await v.removePatient(s.P);
       await K.z.savePatient(naglowek(1, { masa: 23 }), { dedup: false, patientId: s.P });
-      await v.applyEncryptedDelta(await K.v.buildPatientDelta(s.P));
+      const delta = await K.v.buildPatientDelta(s.P);
+      await v.applyEncryptedDelta(delta, await expectedTestEvent(o.v, delta.eid));
       const lad = await o.v.exportSyncPayload();
       expect({ karta: maKarte(lad, s.P), notatki: lad.patientNotes.length, pola: lad.patientNoteTombstones.map((t) => !!t.deletedWithPatient) },
         'kontrola: karta wróciła bez notatek, nagrobki z polem').toEqual({ karta: true, notatki: 0, pola: [true, true] });
@@ -691,13 +693,15 @@ const PRZYPADKI = [
       await K.z.changePassword(o.A.haslo, 'Fikcyjne#NoweHaslo!2026xx');
       await v.mergeSyncPayload(await K.v.exportSyncPayload());
       await K.z.savePatient(naglowek(1, { masa: 24 }), { dedup: false, patientId: s.P });
-      await v.applyEncryptedDelta(await K.v.buildPatientDelta(s.P));
+      const delta = await K.v.buildPatientDelta(s.P);
+      await v.applyEncryptedDelta(delta, await expectedTestEvent(o.v, delta.eid));
       const sid = (await K.z.savePatient(naglowek(1, { masa: 25 }), { dedup: false, patientId: s.P })).snapshotId;
       await K.z.savePatientNote(NOTATKA(s.P, 'Fikcyjna 2 (poprawiona)', { id: n2 }));
       s.koperty = [];
       for (const k of [await K.ev.buildSnapshotEvent(s.P, sid, null), await K.ev.buildPatientNoteEvent(n2, null)]) {
         krok();
-        s.koperty.push((await o.ev.applyEncryptedEvent((await K.ev.encryptEvent(k)).env)).status);
+        const { env, expected } = await sealTestEvent(K.v, k);
+        s.koperty.push((await o.ev.applyEncryptedEvent(env, expected)).status);
       }
     },
     sprawdzStan: async (r) => {

@@ -102,7 +102,7 @@ async function urzadzenieZIntegracja({ przygotujB = null } = {}) {
     dodatki: {
       Blob,
       VILDA_SYNC_WORKER_URL: ADRES_CHMURY,
-      VildaSync: { syncPush: pusto, syncFull: pusto, syncPull: pusto },
+      VildaSync: { detectApi:async () => ({features:['events']}), syncPush: pusto, syncFull: pusto, syncPull: pusto },
       fetch(url, init) { zapisz('fetch', url, init && init.body); return Promise.resolve({ ok: true, status: 204 }); },
     },
   });
@@ -271,8 +271,11 @@ describe('P-SESJA-ZAPISU: powiadomienia scalania tylko w sesji, w której scalan
       expect(d.wysylkiOd(s.wysylkiOd), 'dwa echa delt notatek do slotu A').toEqual(['beacon do slotu A w sesji A', 'beacon do slotu A w sesji A']);
       const echa = [];
       for (const w of d.slad.wysylki.slice(s.wysylkiOd)) {
-        const { payload } = JSON.parse(typeof w.body === 'string' ? w.body : await w.body.text());
+        const {events} = JSON.parse(typeof w.body === 'string' ? w.body : await w.body.text());
+        expect(events).toHaveLength(1);
+        const [payload] = events;
         const delta = await d.v.decryptPayloadForCurrentUser(payload.iv, payload.data);
+        expect(delta.eventBinding).toEqual({version:1,slotId:d.slot.A,epoch:0,eid:payload.eid});
         echa.push(...(delta.patientNotes || []).map((n) => n.id));
       }
       expect(echa.sort(), 'echa niosą obie scalone notatki (odszyfrowane kluczem A)').toEqual(ids);
