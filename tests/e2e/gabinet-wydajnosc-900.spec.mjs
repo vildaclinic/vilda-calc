@@ -1,7 +1,7 @@
 import { writeFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { expectShellSignIn, shellDocument, signIn, unlockedVaults } from '../support/bezczynnosc-karta.mjs';
-import { createFictionalAccount, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
+import { createFictionalAccount, renewFictionalPlan, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { seedGabinetPerformanceData } from '../support/gabinet-wydajnosc-dane.mjs';
 import { installGabinetMetrics } from '../support/gabinet-wydajnosc-pomiar.mjs';
@@ -279,6 +279,8 @@ test('Gabinet przy 900 pacjentach mierzy pierwsze wejście, powroty, synchroniza
       // The locked Start pane lists no recent patients (the locked standalone page did not either).
       await expect(recentRows(await shellFrame(page))).toHaveCount(0);
       await signIn(page);
+      // The manual lock removed the stored fictional plan; the earlier fresh document set it again on start.
+      await renewFictionalPlan(page);
       frame = await restoreShellStart(page);
       milestones.sessionUnlockedMs = await meter.mark();
       await enterOffice();
