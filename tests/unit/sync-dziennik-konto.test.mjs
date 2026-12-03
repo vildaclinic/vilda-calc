@@ -478,21 +478,21 @@ describe('kasowanie kolejki przy usunięciu konta (to samo okno)', () => {
     const uid = o.A.userId;
     const k = await karta(o);
     const kc = o.win.VildaClinicalCrypto;
-    let n = 0;
-    o.win.VildaClinicalCrypto = Object.assign(Object.create(Object.getPrototypeOf(kc)), kc, {
-      deriveLocalBinding: async function (...a) {
-        n += 1;
-        if (n === 1) throw Object.assign(new Error('Fikcyjny błąd wyprowadzenia powiązania.'), { code: 'FIKCYJNY' });
-        return kc.deriveLocalBinding.apply(kc, a);
-      },
+    const powiazanie = wstrzymajKrypto(o, 'digest');
+    const deriveLocalBinding = vi.fn(kc.deriveLocalBinding.bind(kc)).mockImplementationOnce(async (...args) => {
+      await kc.deriveLocalBinding(...args);
+      throw Object.assign(new Error('Fikcyjny błąd wyprowadzenia powiązania.'), { code: 'FIKCYJNY' });
     });
-    expect(o.win.VildaClinicalCrypto.deriveLocalBinding, 'podmiana modułu w oknie').not.toBe(kc.deriveLocalBinding);
+    o.win.VildaClinicalCrypto = Object.assign(Object.create(Object.getPrototypeOf(kc)), kc, { deriveLocalBinding });
     const h = wstrzymaj(o, { przy: 'deleteDatabase', baza: BAZA_SEJFU(uid) });
     const p1 = usun(o);
+    // Potwierdzenia haseł są asynchroniczne. Najpierw oba wywołania muszą oznaczyć konto,
+    // dopiero wtedy pierwsze zwraca błąd i próbuje zdjąć własne oznaczenie.
+    await doczekaj(powiazanie.osiagnieta, 'pierwsze potwierdzone usunięcie wyprowadza powiązanie kolejki');
     const p2 = usun(o);
-    const w1 = await doczekaj(p1, 'wynik wcześniejszego removeUser');
-    expect(w1.ok, 'wcześniejsze removeUser z błędem').toBe(false);
     await doczekaj(h.czeka, 'kasowanie bazy sejfu w późniejszym removeUser');
+    powiazanie.zwolnij();
+    expect(await doczekaj(p1, 'wynik wcześniejszego removeUser')).toMatchObject({ ok: false, kod: 'FIKCYJNY' });
     const e = await doczekaj(o.ev.enqueue('snap', k), 'wynik enqueue w trakcie późniejszego removeUser', 3000);
     h.zwolnij();
     expect(e).toEqual(USUNIETA);

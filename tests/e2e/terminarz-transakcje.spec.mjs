@@ -1058,7 +1058,10 @@ test.describe('I8 — usuwanie z UNDO w trybie wąskim', () => {
       }));
     }), lock);
     expect((await swipeUsun(page, id)).toast).toBe(true);
-    await page.waitForFunction(async key => (await navigator.locks.query()).pending.some(row => row.name === key), lock);
+    await expect.poll(
+      () => page.evaluate(async key => (await navigator.locks.query()).pending.some(row => row.name === key), lock),
+      { timeout: 10000, message: 'potwierdzone usunięcie oczekuje na blokadę tego wpisu' },
+    ).toBe(true);
     await page.evaluate(async () => {
       try { await window.VildaVault.lock(); } finally { window.zwolnijZapisTestu(); }
     });

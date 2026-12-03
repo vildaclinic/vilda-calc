@@ -492,7 +492,7 @@
   },
   "inline_ustawienia_04.js": {
     "baseSHA256": "eda8728f0069a10497cfc56222a5b6f414ffb0f56bd5345a7c601017c5a67ac7",
-    "integratedSHA256": "1e5f78ed1f9f57353efd169d4884e140d64cb20de6195da330a8ac9d7ae0774b",
+    "integratedSHA256": "a151d15015b5deb64f98cb1e28a7fa49e36ba6c84c2a48afbeba75fd16125351",
     "changes": [
       {
         "offset": 27627,
@@ -502,7 +502,7 @@
       {
         "offset": 27702,
         "before": ".test(value);",
-        "after": ".test(code)) return \"temporary-session\";\n  return \"\";\n}\nfunction reviewQr(code) {\n  reviewedQrCode = code;\n  const owner = window.VildaVault?.getCurrentUser?.();\n  reviewedQrOwner = owner?.userId || null;\n  const consent = qrConsent(code);\n  if (pe) pe.textContent = consent === \"add-device\" ? \"Dodaj urządzenie na stałe\" :\n    consent === \"temporary-session\" ? \"Zezwól na jednorazowe logowanie\" : \"Sprawdź kod QR\";\n  const message = consent === \"add-device\" ? \"To urządzenie będzie mogło logować się również później. Potwierdź dodanie go hasłem.\" :\n    consent === \"temporary-session\" ? \"Zezwalasz na jedną sesję na urządzeniu, z którego pochodzi ten kod.\" :\n    code ? \"Zaktualizuj aplikację na obu urządzeniach i wygeneruj nowy kod QR.\" : \"\";\n  if (p) e(p,consent && owner?.label ? \"Konto „\" + owner.label + \"”. \" + message : message);\n}\nif (_) _.addEventListener(\"input\",function(){reviewQr(_.value.trim())});\nif(te){const matchesQR=value=>typeof value===\"string\"&&/^(vsc1|vsc[34]e?)-qr:/.test(value);"
+        "after": ".test(code)) return \"temporary-session\";\n  return \"\";\n}\nfunction reviewQr(code) {\n  reviewedQrCode = code;\n  const owner = window.VildaVault?.getCurrentUser?.();\n  reviewedQrOwner = owner?.userId || null;\n  const consent = qrConsent(code);\n  if (pe) pe.textContent = consent === \"add-device\" ? \"Dodaj urz\\u0105dzenie na sta\\u0142e\" :\n    consent === \"temporary-session\" ? \"Zezw\\u00F3l na jednorazowe logowanie\" : \"Sprawd\\u017A kod QR\";\n  const message = consent === \"add-device\" ? \"To urz\\u0105dzenie b\\u0119dzie mog\\u0142o logowa\\u0107 si\\u0119 r\\u00F3wnie\\u017C p\\u00F3\\u017Aniej. Potwierd\\u017A dodanie go has\\u0142em.\" :\n    consent === \"temporary-session\" ? \"Zezwalasz na jedn\\u0105 sesj\\u0119 na urz\\u0105dzeniu, z kt\\u00F3rego pochodzi ten kod.\" :\n    code ? \"Zaktualizuj aplikacj\\u0119 na obu urz\\u0105dzeniach i wygeneruj nowy kod QR.\" : \"\";\n  if (p) e(p,consent && owner?.label ? \"Konto \\u201E\" + owner.label + \"\\u201D. \" + message : message);\n}\nif (_) _.addEventListener(\"input\",function(){reviewQr(_.value.trim())});\nif(te){const matchesQR=value=>typeof value===\"string\"&&/^(vsc1|vsc[34]e?)-qr:/.test(value);"
       },
       {
         "offset": 28243,
@@ -517,7 +517,7 @@
       {
         "offset": 31647,
         "before": "}if(!a.",
-        "after": "}if(a.qrConsentVersion!==4){p&&e(p,\"Zaktualizuj aplikację na obu urządzeniach i wygeneruj nowy kod QR.\");return}if(!a."
+        "after": "}if(a.qrConsentVersion!==4){p&&e(p,\"Zaktualizuj aplikacj\\u0119 na obu urz\\u0105dzeniach i wygeneruj nowy kod QR.\");return}if(!a."
       },
       {
         "offset": 31896,
@@ -542,7 +542,7 @@
       {
         "offset": 38493,
         "before": "\");function Gp0",
-        "after": "\");const temporaryCredentialText=\"Hasło i klucz odzyskiwania zmienisz po zalogowaniu do własnego profilu.\";\nfunction clearCredentialFields(){if(oe?.textContent===temporaryCredentialText)e(oe,\"\");for(const field of [ke,le,Ae,recoveryPassword])if(field)field.value=\"\";if($e){$e.textContent=\"\";$e.style.display=\"none\";}if(De)e(De,\"\");}\nwindow.VildaVault?.onLock?.(clearCredentialFields);window.VildaVault?.onUnlock?.(clearCredentialFields);\nfunction Gp0"
+        "after": "\");const temporaryCredentialText=\"Has\\u0142o i klucz odzyskiwania zmienisz po zalogowaniu do w\\u0142asnego profilu.\";\nfunction hideRecoveryResult(){if($e){$e.textContent=\"\";$e.style.display=\"none\";}}\nfunction clearCredentialFields(){if(oe?.textContent===temporaryCredentialText)e(oe,\"\");for(const field of [ke,le,Ae,recoveryPassword])if(field)field.value=\"\";hideRecoveryResult();if(De)e(De,\"\");}\nwindow.VildaVault?.onLock?.(clearCredentialFields);window.VildaVault?.onUnlock?.(clearCredentialFields);\nfunction Gp0"
       },
       {
         "offset": 39215,
@@ -561,13 +561,23 @@
       },
       {
         "offset": 40831,
-        "before": "}if(confirm(\"Wygenerowa\\u0107 nowy klucz odzyskiwania? Stary",
-        "after": "}if(!recoveryPassword?.value){e(De,\"Wpisz aktualne hasło konta, aby wygenerować nowy klucz odzyskiwania.\");recoveryPassword?.focus();return}if(confirm(\"Wygenerować nowy klucz odzyskiwania dla tego profilu? Stary"
+        "before": "}if(confirm(\"",
+        "after": "}if(!recoveryPassword?.value){e(De,\"Wpisz aktualne has\\u0142o konta, aby wygenerowa\\u0107 nowy klucz odzyskiwania.\");recoveryPassword?.focus();return}if(confirm(\""
+      },
+      {
+        "offset": 40866,
+        "before": "klucz odzyskiwania? Stary",
+        "after": "klucz odzyskiwania dla tego profilu? Stary"
       },
       {
         "offset": 40897,
         "before": " przestanie dzia\\u0142a\\u0107 natychmiast.\")",
-        "after": " przestanie otwierać ten profil.\")"
+        "after": " przestanie otwiera\\u0107 ten profil.\")"
+      },
+      {
+        "offset": 40980,
+        "before": "\"),$e.style.display=\"none\";try{",
+        "after": "\"),hideRecoveryResult();try{"
       },
       {
         "offset": 41026,
