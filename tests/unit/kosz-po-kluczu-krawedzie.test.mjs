@@ -680,7 +680,7 @@ async function drugaKarta(v) {
   };
   win.window = win; win.self = win; win.top = win;
   win.localStorage.setItem('vildaRetention', '0');
-  for (const f of ['vilda_crypto.js', 'vilda_retention.js', SEJF.N]) new Function('window', 'globalThis', kod(f))(win, win);
+  for (const f of ['vilda_crypto.js', 'vilda_retention.js', 'vilda_sync_epoch.js', SEJF.N]) new Function('window', 'globalThis', kod(f))(win, win);
   const n = win.VildaVault;
   n.setStorageAdapter(v.__px);
   await n.unlockUser(v.__uid, v.__haslo);

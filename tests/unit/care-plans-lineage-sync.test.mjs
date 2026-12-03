@@ -1,3 +1,4 @@
+import { fictionalResponseBody } from '../support/fictional-response-body.mjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
@@ -13,7 +14,7 @@ const storage = seed => {
     get length() { return values.size; } };
 };
 const response = (status, value) => ({ status, ok: status >= 200 && status < 300,
-  json: async () => value, headers: { get: () => null } });
+  body: fictionalResponseBody(value), json: async () => value, headers: { get: () => null } });
 
 async function fixture(failure) {
   const statuses = [];

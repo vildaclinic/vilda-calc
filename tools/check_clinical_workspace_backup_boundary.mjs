@@ -1,3 +1,4 @@
+import { reviewedSyncImportBase } from './sync-import-source-delta.mjs';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { resolve, dirname } from 'node:path';
@@ -15,6 +16,7 @@ export function verifyClinicalWorkspaceBackup(repository = root) {
     || new Set(manifest.files.map(entry => entry.path)).size !== 2) throw new Error('Backup manifest changed');
   for (const entry of manifest.files) {
     let source = readFileSync(resolve(repository, entry.path), 'utf8');
+    source = reviewedSyncImportBase(entry.path, source);
     if (entry.path === 'vilda_file_export.js') {
       const previous = restoreBeforeAutoBackupScheduling(source);
       if (applyAutoBackupScheduling(previous) !== source) throw new Error('Auto-backup scheduler replay differs');

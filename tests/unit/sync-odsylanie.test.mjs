@@ -3595,15 +3595,22 @@ const WPIS_POD_Q_PRZYPADKI = {
     await zmienWStarej(s.B, s, 'gwiazdka');
     return { s, zastosuj: async () => zastosuj(o, (await kopertaStarejP(s.B, s)).env) };
   },
-  // Import pliku karty P z gwiazdką B (karta P tu scalona do Q, wpis Kosza v pod Q) — import idzie własną drogą i reguły
-  // nie zna (wynik jak na bazie): karta P wraca z pliku z v i w jak dotąd, v nie wraca do karty wpisu Q. Liczba wersji
-  // i licznik nagłówka karty Q — jak przed tą zmianą: import zabiera w spod Q do P, ale nie przelicza licznika karty,
-  // spod której ją zabiera (licznik o jedną wersję za wysoki; nic nie ginie, poza zakresem — osobne zgłoszenie).
+  // Odtworzenie P z pliku przywraca wskazaną wizytę v z kosza pod Q. Wciąż aktywna
+  // wizyta w pozostaje na Q. Licznik kartoteki i kolejka synchronizacji śledzą faktyczne zapisy.
   '[kontrola] import pliku karty P z gwiazdką B po Koszu — bez powrotu do karty wpisu (import przywraca kartę z pliku jak dotąd)': async (o) => {
     const s = await wpisPodQ(o);
     await zmienWStarej(s.B, s, 'gwiazdka');
     const plik = await s.B.v.exportPatientEnvelope(s.P);
-    return { s, zastosuj: async () => { const r = await o.v.importPatientFromEnvelope(plik, o.A.haslo); await o.gotowe(); return { status: r && r.patientId === s.P ? 'import karty P' : 'import' }; } };
+    return { s, zastosuj: async () => {
+      const r = await o.v.importPatientFromEnvelope(plik, o.A.haslo, {
+        confirmSeparatePatient: review => review.patientId === s.P,
+        confirmMovedVisits: review => review.patientId === s.P && review.otherPatients.includes(s.Q) &&
+          review.restore === 1 && review.keep === 1,
+      });
+      expect(r.skippedSnapshots).toBe(1);
+      await o.gotowe();
+      return { status: r && r.patientId === s.P ? 'import karty P' : 'import' };
+    } };
   },
 };
 async function przebiegPQ(nazwa) {
@@ -3649,7 +3656,7 @@ const WPIS_POD_Q_OCZEKIWANE = {
   "karta wpisu Q scalona dalej Q → R na A — bez powrotu: wpis zostaje pod Q, karty P i Q usunięte (ograniczenie)": {"przyciete": null, "wynik": "applied", "stan": {"kartaP": false, "kartaQ": false, "vPodQ": null, "vGdzieIndziej": null, "kosz": [{"karta": "Q", "powod": "kosz", "masa": 20, "gwiazdka": false, "tresc": true}], "wersjeQ": null, "licznikQ": null}, "wiersze": [["stomb", "v", "pending"]]},
   "karta wpisu Q scalona dalej Q → R na B, pełna kopia B z nagrobkiem Q — bez powrotu do Q (Q w zbiorze N; ograniczenie)": {"przyciete": null, "wynik": "pełna kopia", "dodane": 2, "stan": {"kartaP": false, "kartaQ": false, "vPodQ": null, "vGdzieIndziej": null, "kosz": [{"karta": "Q", "powod": "kosz", "masa": 20, "gwiazdka": false, "tresc": true}], "wersjeQ": null, "licznikQ": null}, "wiersze": []},
   "v ostatnią wersją karty wpisu Q z wpisem Kosza (Q8), gwiazdka B po Koszu — gwiazdka przechodzi do tutejszego rekordu v pod Q, wpis zdjęty": {"przyciete": null, "wynik": "applied", "stan": {"kartaP": false, "kartaQ": true, "vPodQ": {"masa": 20, "gwiazdka": true}, "vGdzieIndziej": null, "kosz": [], "wersjeQ": 1, "licznikQ": 1}, "wiersze": [["snap", "Q/v", "pending"]]},
-  "[kontrola] import pliku karty P z gwiazdką B po Koszu — bez powrotu do karty wpisu (import przywraca kartę z pliku jak dotąd)": {"przyciete": null, "wynik": "import karty P", "stan": {"kartaP": true, "kartaQ": true, "vPodQ": null, "vGdzieIndziej": "P", "kosz": [], "wersjeQ": 2, "licznikQ": 3}, "wiersze": [["snap", "P/v", "pending"], ["snap", "P/w", "pending"]]},
+  "[kontrola] import pliku karty P z gwiazdką B po Koszu — bez powrotu do karty wpisu (import przywraca kartę z pliku jak dotąd)": {"przyciete": null, "wynik": "import karty P", "stan": {"kartaP": true, "kartaQ": true, "vPodQ": null, "vGdzieIndziej": "P", "kosz": [], "wersjeQ": 3, "licznikQ": 3}, "wiersze": [["snap", "P/v", "pending"]]},
 };
 
 // ── E3-PR0e3: tożsamość wizyty wracającej do karty wpisu (koperta z tożsamością) ─────────────────────────────────────

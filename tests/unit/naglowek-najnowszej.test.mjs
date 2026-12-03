@@ -394,7 +394,11 @@ describe('P-NAGLOWEK-NAJNOWSZEJ: import karty, „Scal kopię konta”, odtworze
     const pid = s1.patientId;
     const plik = await A.v.exportPatientEnvelope(pid);
     await zapisz(A, zapis('Nowak Jan', '2020-02-02', 66), { patientId: pid });
-    const w = await A.v.importPatientFromEnvelope(plik, A.haslo);
+    const w = await A.v.importPatientFromEnvelope(plik, A.haslo, {
+      confirmPatientIdentity: review => review.patientId === pid &&
+        review.source.name === 'Testowy Jan' && review.source.dobISO === '2020-01-01' &&
+        review.target.name === 'Nowak Jan' && review.target.dobISO === '2020-02-02',
+    });
     expect([w.addedSnapshots, w.skippedSnapshots], 'kontrola').toEqual([0, 1]);
     expect(await naglowek(A, pid)).toBe('Nowak Jan|Nowak/Jan|2020-02-02|M|5l6m');
   });

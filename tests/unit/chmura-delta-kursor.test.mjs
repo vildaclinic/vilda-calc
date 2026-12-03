@@ -1,3 +1,4 @@
+import { fictionalResponseBody } from '../support/fictional-response-body.mjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
@@ -69,7 +70,7 @@ function okno(locks) {
 
 const HASLO = 'Chmura#Delta!2026aa';
 const naglowek = (i) => ({ name: `Testowy Jan${i}`, user: { lastName: 'Testowy', firstName: `Jan${i}`, dobISO: '2016-03-12', sex: 'M', height: 120 + i, weight: 22 } });
-const odp = (status, cialo) => ({ status, ok: status >= 200 && status < 300, json: async () => cialo, headers: { get: () => null } });
+const odp = (status, cialo) => ({ status, ok: status >= 200 && status < 300, body: fictionalResponseBody(cialo), json: async () => cialo, headers: { get: () => null } });
 
 /* Konto (tryb zwykły, magazyn w pamięci) z prawdziwym vilda_sync.js; dziennik zmian: d1 = karta A, d2 = karta B
    (z innego urządzenia), zaszyfrowane kluczem konta. */

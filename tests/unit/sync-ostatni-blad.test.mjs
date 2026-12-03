@@ -1,3 +1,4 @@
+import { fictionalResponseBody } from '../support/fictional-response-body.mjs';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -44,7 +45,7 @@ function atrapaSerwera() {
   const odp = (status, cialo, naglowki = {}) => ({
     status,
     ok: status >= 200 && status < 300,
-    json: async () => cialo,
+    body: fictionalResponseBody(cialo), json: async () => cialo,
     arrayBuffer: async () => cialo,
     headers: { get: (k) => naglowki[String(k).toLowerCase()] || null },
   });

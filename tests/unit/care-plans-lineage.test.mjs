@@ -196,7 +196,10 @@ describe('Care plan causal history is separate from the bounded response cache',
     const d = await device(), plan = (await add(d, await create(d))).plan;
     const original = (await record(d, plan.id)).careContext.causality;
     const target = await device(), envelope = await d.vault.exportPatientEnvelope(plan.patientId);
-    await target.vault.importPatientFromEnvelope(envelope, d.password);
+    const imported = await target.vault.importPatientFromEnvelope(envelope, d.password, {
+      confirmSeparatePatient: review => review.patientId === d.patientId && review.name === 'Fikcyjna Alicja Historia',
+    });
+    expect(imported.patientId).toBe(d.patientId);
     expect((await record(target, plan.id)).careContext.causality).toEqual(original);
     const backup = await d.vault.exportVaultBackup(), restored = await device();
     await restored.vault.restoreVaultBackup(backup, d.password, { label: 'Fikcyjne odtworzenie konta' });

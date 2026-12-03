@@ -14,7 +14,7 @@ function environment(missing = [], restoredSession = false) {
   const win = { VildaCrypto: {}, VildaLabSnapshot: {}, VildaLabAssessmentUI: {}, VildaVaultProtocol: {}, VildaVault: {},
     VildaVisitContext: {}, VildaVisitHistory: {},
     VildaClinicalCrypto: {}, VildaPatientCheckpointStore: {}, VildaPatientCheckpoint: {},
-    VildaPatientIdentityProtocol: {}, VildaPatientIdentityTransport: {},
+    VildaPatientIdentityProtocol: {}, VildaPatientIdentityTransport: {}, VildaSyncEpoch: {},
     // SGA readiness has its own missing-dependency cases in patient-sga-loading.test.mjs.
     VildaBirthAssessment: {}, VildaPatientSgaModel: {}, VildaPatientSgaUI: {},
     VildaAuthUI: {}, VildaProAccess: {}, VildaHormoneReferenceSnapshot: {}, VildaHormoneReferenceUI: {},

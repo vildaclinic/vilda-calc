@@ -1,3 +1,4 @@
+import { priorSyncImportSource } from './sync-import-source-delta.mjs';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -30,6 +31,7 @@ export function applyBackupVisitFingerprintDelta(source) {
 }
 
 export function restoreBackupVisitFingerprintBaseline(source) {
+  source = priorSyncImportSource('vilda_vault.js', source);
   return source.includes('const normalized = Bvisit_valid(visit)')
     ? replaceRead(source, current, previous, exportRead, priorRead) : source;
 }
@@ -39,7 +41,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (args.length === 3 && args[0] === '--rebuild') {
     writeFileSync(resolve(args[2]), applyBackupVisitFingerprintDelta(readFileSync(resolve(args[1]), 'utf8')));
   } else if (!args.length) {
-    const vault = readFileSync(new URL('../vilda_vault.js', import.meta.url), 'utf8');
+    const vault = priorSyncImportSource('vilda_vault.js', readFileSync(new URL('../vilda_vault.js', import.meta.url), 'utf8'));
     if (digest(vault) !== current || applyBackupVisitFingerprintDelta(restoreBackupVisitFingerprintBaseline(vault)) !== vault) {
       throw new Error('Backup visit fingerprint: round trip differs');
     }

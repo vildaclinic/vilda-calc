@@ -26,7 +26,12 @@ const BLOK = (() => {
   if (a < 0 || b < a) throw new Error('brak bloku P-SYNC-TEST-POLACZENIA w inline_ustawienia_06.js');
   return ZRODLO_USTAWIEN.slice(a, b);
 })();
-function zaladujBlok(okno) { new Function('window', BLOK)(okno); return okno.VildaSyncConnectionTest; }
+function zaladujBlok(okno) {
+  okno.VILDA_SYNC_WORKER_URL ||= 'https://vilda-sync.maciej-4b9.workers.dev';
+  loadBrowserScript('vilda_init.js', okno);
+  new Function('window', BLOK)(okno);
+  return okno.VildaSyncConnectionTest;
+}
 
 const T0 = Date.parse('2026-11-16T08:00:00.000Z');
 const SLOT = 'f'.repeat(64);
@@ -36,7 +41,7 @@ function modul() { return zaladujBlok({}); }
 
 const odpOk = (ms = 0) => async () => {
   if (ms) await new Promise((r) => { setTimeout(r, ms); });
-  return { status: 200, json: async () => ({ status: 'ok', version: '37', api: 37 }) };
+  return Response.json({ status: 'ok', version: '37', api: 37 });
 };
 
 describe('model testu połączenia', () => {

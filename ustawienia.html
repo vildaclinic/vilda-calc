@@ -72,7 +72,7 @@
 <link href="vilda_patient_sga_ui.css?v=1" rel="stylesheet">
   <link href="vilda_patients_list.css?v=16" rel="stylesheet">
 <link href="vilda_urodzeniowe_rozbieznosc.css?v=1" rel="stylesheet" />
-  <link href="ustawienia.css?v=19" rel="stylesheet">
+  <link href="ustawienia.css?v=20" rel="stylesheet">
 
 <!-- PRO-gate bootstrap — synchroniczny, bez migania.
      Ustawia klasę vilda-pro-active / vilda-pro-inactive na <html>
@@ -95,9 +95,9 @@
 <script defer src="vilda_html.js?v=5"></script>
 <script defer src="vilda_persistence_adapter.js?v=41"></script>
 <script src="vilda_reminders_privacy.js?v=1"></script>
-<script defer src="vilda_session_bridge.js?v=279"></script>
-<script defer src="vilda_init.js?v=5"></script>
-<script defer src="vilda_crypto.js?v=16"></script>
+<script defer src="vilda_session_bridge.js?v=280"></script>
+<script defer src="vilda_init.js?v=6"></script>
+<script defer src="vilda_crypto.js?v=17"></script>
 <script defer src="vilda_retention.js?v=2"></script>
 <script defer src="vilda_cloud_cache_warm.js?v=2"></script>
 <script defer src="vilda_lab_testosterone_units.js?v=1"></script>
@@ -117,11 +117,13 @@
 <script defer src="vilda_vault_protocol.js?v=1"></script>
 <script defer src="vilda_patient_identity_protocol.js?v=1"></script>
 <script defer src="vilda_patient_identity_transport.js?v=1"></script>
-<script defer src="vilda_vault.js?v=303"></script>
+<script defer src="vilda_sync_epoch.js?v=1"></script>
+<script defer src="vilda_vault.js?v=304"></script>
 <script defer src="vilda_frame_sync.js?v=4"></script>
-<script defer src="vilda_sync.js?v=56"></script>
-<script defer src="vilda_sync_integration.js?v=59"></script>
-<script defer src="vilda_realtime.js?v=11"></script>
+<script defer src="vilda_epoch_sync.js?v=1"></script>
+<script defer src="vilda_sync.js?v=57"></script>
+<script defer src="vilda_sync_integration.js?v=60"></script>
+<script defer src="vilda_realtime.js?v=12"></script>
 <script defer src="vilda_nowe_urzadzenie.js?v=2"></script>
 <script defer src="qrcode.min.js?v=1"></script>
 <script defer src="obesity_response_criteria.js?v=5"></script>
@@ -150,7 +152,7 @@
 <script defer src="vilda_ui_intents.js?v=4"></script>
 <script defer src="vilda_patients_list.js?v=18"></script>
 <script defer src="vilda_visit_context.js?v=2"></script>
-<script defer src="vilda_auth_ui.js?v=592"></script>
+<script defer src="vilda_auth_ui.js?v=593"></script>
 <script defer src="vilda_urodzeniowe_rozbieznosc.js?v=1"></script>
 <script defer src="vilda_cykle_leczenia.js?v=17"></script>
 <script defer src="vilda_version_history_ui.js?v=17"></script>
@@ -171,7 +173,7 @@
   <!-- Ładujemy bibliotekę ikon Lucide do wyświetlania ikon w menu bocznym -->
   <script src="lucide.min.js?v=1" defer></script>
   <script src="ios26-ui.js?v=48" defer></script>
-<script defer src="vilda_chrome.js?v=369"></script>
+<script defer src="vilda_chrome.js?v=370"></script>
 <link href="vilda_lab_assessment_ui.css?v=13" rel="stylesheet">
 <link href="vilda_lab_history_tab.css?v=14" rel="stylesheet">
   <link rel="stylesheet" href="vilda_phone_landscape.css?v=2">
@@ -894,6 +896,9 @@
                       </label>
                     </div>
                     <p class="settings-inline-note settings-backup-note" id="syncToggleStatus"></p>
+                    <p id="syncEpochShortcut" class="settings-inline-note settings-backup-note" hidden>
+                      <a id="syncEpochShortcutLink" href="#syncEpochSettings">Zabezpiecz synchronizację tego konta</a>
+                    </p>
                     <div id="syncBackupCodeReminder" style="display:none;margin-top:0.75rem;
                          padding:0.65rem 0.85rem;border-radius:0.6rem;
                          background:#fffbeb;border:1px solid rgba(217,119,6,.3);
@@ -928,6 +933,9 @@
                     </div>
                     <p class="settings-inline-note settings-backup-note" id="syncStatusNote">
                       Aby zarządzać synchronizacją, zaloguj się.
+                    </p>
+                    <p id="syncEpochRelinkNotice" class="settings-inline-note settings-backup-note settings-note-warn" role="status" hidden>
+                      Synchronizacja na tym urządzeniu została zatrzymana. Jeśli masz niewysłane wpisy, zachowaj ich lokalną kopię. Aby wrócić do synchronizacji, wybierz przy logowaniu powiązanie przez QR lub użyj bieżącego kodu odzyskiwania.
                     </p>
                     <!-- P-SYNC-WIDOK-KOLEJKI (E2-PR5a): kolejka zmian wysyłanych pojedynczo; widoczna tylko przy włączonym
                          dzienniku zdarzeń (inline_ustawienia_07.js). -->
@@ -976,19 +984,46 @@
                       <h3 class="settings-control-title">Nowe urządzenie lub odtwarzanie danych</h3>
                     </div>
                     <p class="settings-control-desc">
-                      Jeśli logujesz się na nowym urządzeniu lub po wyczyszczeniu danych przeglądarki — Twoje dane są bezpiecznie przechowywane na serwerze. Aby je odtworzyć:
+                      Na nowym urządzeniu lub po wyczyszczeniu danych przeglądarki:
                     </p>
                     <ol class="settings-control-desc" style="padding-left:1.2em;margin:0 0 0.75em;line-height:1.8">
-                      <li>Zaloguj się <strong>tym samym hasłem</strong> co na poprzednim urządzeniu</li>
-                      <li>Włącz synchronizację (przełącznik powyżej)</li>
-                      <li>Kliknij <strong>„Pobierz z serwera"</strong> — dane zostaną pobrane i odszyfrowane lokalnie</li>
+                      <li>Powiąż urządzenie przez QR z urządzeniem, na którym masz dostęp do konta, lub wybierz odzyskiwanie za pomocą aktualnego kodu synchronizacji.</li>
+                      <li>Włącz synchronizację i wybierz <strong>„Pobierz z serwera”</strong>.</li>
                     </ol>
-                    <p class="settings-inline-note settings-backup-note" style="color:var(--color-text-secondary)">
-                      Hasło jest jedynym kluczem do danych — serwer przechowuje wyłącznie zaszyfrowane bajty i nigdy nie zna Twojego hasła ani danych pacjentów.
+                    <p class="settings-inline-note settings-backup-note">
+                      Na wcześniej powiązanym urządzeniu synchronizacja wznawia się automatycznie po odblokowaniu konta i połączeniu z siecią.
                     </p>
                   </div>
 
                   <div class="settings-backup-sep" role="separator"></div>
+
+                  <details id="syncEpochSettings" hidden>
+                    <summary class="settings-control-title">Zabezpieczenie synchronizacji i odzyskiwanie dostępu</summary>
+                    <p class="settings-control-desc" id="syncEpochDescription"></p>
+                    <form id="syncEpochForm">
+                      <label for="syncEpochPassword">Hasło do konta</label>
+                      <input id="syncEpochPassword" type="password" class="vilda-auth-input" autocomplete="current-password" required>
+                      <div id="syncEpochReview" hidden>
+                        <p id="syncEpochReviewSummary" class="settings-control-desc"></p>
+                        <label><input id="syncEpochApproveSource" type="checkbox"> Chcę scalić wskazaną wersję z lokalną kartoteką.</label>
+                      </div>
+                      <button id="syncEpochPrepare" type="submit" class="vilda-auth-btn vilda-auth-btn-ghost vilda-auth-btn-small">Przygotuj kod odzyskiwania</button>
+                      <div id="syncEpochVerification" hidden>
+                        <label for="syncEpochCode">Nowy kod odzyskiwania synchronizacji</label>
+                        <textarea id="syncEpochCode" class="vilda-auth-input" rows="3" readonly spellcheck="false"></textarea>
+                        <p class="settings-control-desc">Zapisz kod poza tym urządzeniem, np. w menedżerze haseł. Osoba, która ma ten kod, może odzyskać konto i ustawić nowe lokalne hasło.</p>
+                        <label for="syncEpochConfirm">Wklej zapisaną kopię kodu, aby potwierdzić dostęp</label>
+                        <textarea id="syncEpochConfirm" class="vilda-auth-input" rows="3" autocomplete="off" spellcheck="false"></textarea>
+                        <label id="syncEpochKeepPasskeysRow" hidden>
+                          <input id="syncEpochKeepPasskeys" type="checkbox">
+                          Zachowaj odzyskiwanie przez wcześniej powiązane klucze dostępu (passkeys). Zaznacz tylko wtedy, gdy masz pewność, że żaden z nich nie jest dostępny na utraconym urządzeniu.
+                        </label>
+                        <button id="syncEpochActivate" type="submit" class="vilda-auth-btn vilda-auth-btn-primary vilda-auth-btn-small">Włącz zabezpieczenie</button>
+                        <button id="syncEpochCancel" type="button" class="vilda-auth-btn vilda-auth-btn-ghost vilda-auth-btn-small">Zamknij</button>
+                      </div>
+                    </form>
+                    <p id="syncEpochMessage" class="settings-inline-note settings-backup-note" role="status"></p>
+                  </details>
 
                   <!-- ── Podsekcja: łączność na żywo (WebSocket realtime) ── -->
                   <div class="settings-control-header" style="align-items:center;gap:8px;">
@@ -1228,7 +1263,7 @@
                         </label>
                         <input type="text" id="syncQRTokenInput"
                                class="vilda-auth-input"
-                               placeholder="np. vsc1-qr:XXXXXXXXXXXXXXXXXXX…"
+                               placeholder="Wklej cały kod vsc3-qr:…" autocomplete="off" spellcheck="false"
                                style="font-family:monospace;font-size:0.82rem;">
                       </div>
 
@@ -1260,8 +1295,11 @@
                       <h3 class="settings-control-title">Zapasowy kod dostępu do konta</h3>
                       <span class="settings-tag" id="syncCodeTag">—</span>
                     </div>
-                    <p class="settings-control-desc">
-                      Ten kod razem z hasłem pozwala <strong>zalogować się na dowolnym nowym urządzeniu</strong> (nowy telefon, drugi komputer) i pobrać dane z serwera — a także odzyskać konto, gdyby wszystkie urządzenia przepadły. <strong>Działa tylko przy włączonej synchronizacji</strong>, bo dane muszą być dostępne na serwerze.
+                    <p class="settings-control-desc" id="syncLegacyCodeHelp">
+                      Ten kod razem z hasłem pozwala <strong>zalogować się na dowolnym nowym urządzeniu</strong> (nowy telefon, drugi komputer) i pobrać dane z serwera — a także odzyskać konto, gdyby wszystkie urządzenia przepadły. <strong>Działa tylko przy włączonej synchronizacji</strong>, bo dane muszą być dostępne na serwerze. Po odłączeniu urządzeń wygeneruj nowy kod na zaufanym urządzeniu i zastąp nim wcześniejszy zapis.
+                    </p>
+                    <p class="settings-control-desc" id="syncCurrentCodeHelp" hidden>
+                      Do odzyskania konta na nowym urządzeniu użyj ostatniego zapisanego kodu odzyskiwania synchronizacji albo powiąż urządzenie przez QR.
                     </p>
                     <div class="settings-card-toggle-row settings-backup-btn-row">
                       <button type="button" id="syncShowCodeBtn" class="vilda-auth-btn vilda-auth-btn-ghost vilda-auth-btn-small settings-backup-btn" disabled>
@@ -2505,11 +2543,11 @@
   </script>
 
   <script defer src="jsQR.min.js?v=1"></script>
-  <script defer src="inline_ustawienia_04.js?v=20"></script>
+  <script defer src="inline_ustawienia_04.js?v=21"></script>
 
   <script defer src="inline_ustawienia_05.js?v=2"></script>
 
-  <script defer src="inline_ustawienia_06.js?v=2"></script>
+  <script defer src="inline_ustawienia_06.js?v=3"></script>
 
   <script defer src="inline_ustawienia_07.js?v=6"></script>
 </body>

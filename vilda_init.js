@@ -1,3 +1,54 @@
+/* All legacy sync entry points load this file before the vault, HTTP and WebSocket clients. */
+(function (root) {
+  'use strict';
+  const KiB = 1024, MiB = KiB * KiB;
+  const limits = Object.freeze({
+    control: 64 * KiB, pairing: 16 * KiB, challenge: 16 * KiB, passkey: 64 * KiB,
+    // Legacy /deltas serves up to 200 × 64 KiB. Paged /changes allows 1 MiB plus JSON framing.
+    // Realtime can also carry a 256 KiB journal event plus its envelope.
+    deltas: 16 * MiB, page: 2 * MiB, realtime: 512 * KiB,
+    // MAX_PAYLOAD_BYTES of the Worker; compressed full vaults may expand further locally.
+    blob: 50 * MiB, decodedVault: 256 * MiB
+  });
+  function tooLarge() {
+    return Object.assign(new Error('Odpowiedź przekracza dozwolony rozmiar.'), { code: 'RESPONSE_TOO_LARGE' });
+  }
+  async function bytes(response, limit, next) {
+    const body = response.body;
+    if (!body || typeof body.getReader !== 'function') {
+      throw Object.assign(new Error('Brak strumienia odpowiedzi.'), { code: 'RESPONSE_STREAM_UNAVAILABLE' });
+    }
+    const reader = body.getReader();
+    let buffer = new Uint8Array(0), size = 0, finished = false;
+    try {
+      if (Number(response.headers && response.headers.get('Content-Length')) > limit) throw tooLarge();
+      for (;;) {
+        const part = next ? await next(reader, size) : await reader.read();
+        if (part.done) { finished = true; break; }
+        const required = size + part.value.byteLength;
+        if (required > limit) throw tooLarge();
+        if (required > buffer.length) {
+          const capacity = Math.min(limit, Math.max(required, buffer.length * 2, 1024));
+          const larger = new Uint8Array(capacity);
+          larger.set(buffer.subarray(0, size));
+          buffer = larger;
+        }
+        buffer.set(part.value, size);
+        size = required;
+      }
+    } finally {
+      if (!finished) {
+        try { Promise.resolve(reader.cancel()).catch(function () {}); } catch {}
+      }
+      try { reader.releaseLock(); } catch {}
+    }
+    return buffer.subarray(0, size);
+  }
+  async function json(response, limit) {
+    return JSON.parse(new TextDecoder().decode(await bytes(response, limit)));
+  }
+  root.VildaNetworkBody = Object.freeze({ limits, bytes, json });
+})(typeof window !== 'undefined' ? window : globalThis);
 /* P-SYNC-DOMENA (2026-11-16): adres serwera synchronizacji. Ten sam Worker co
    https://vilda-sync.maciej-4b9.workers.dev, pod własną domeną: wiele zapór (np. szpitalnych) blokuje całą domenę
    workers.dev. Moduły synchronizacji V1, połączenia na żywo, PRO, okresu próbnego i kluczy dostępu czytają

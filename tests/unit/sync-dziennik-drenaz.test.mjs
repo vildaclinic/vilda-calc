@@ -215,14 +215,26 @@ function nasluchZdarzen(d) {
   });
   return l;
 }
+// Run the fixture action when the last response chunk has arrived, just before parsing.
+function onBodyRead(response, action) {
+  const getReader = response.body.getReader.bind(response.body);
+  response.body.getReader = () => {
+    const reader = getReader(), read = reader.read.bind(reader);
+    reader.read = async () => {
+      const result = await read();
+      if (result.done) action();
+      return result;
+    };
+    return reader;
+  };
+}
 // Wstrzyknięta blokada sejfu wewnątrz json() odpowiedzi /changes urządzenia (fetch opakowany nad strażnikiem sieci).
 function blokadaWJson(d) {
   const przed = globalThis.fetch;
   vi.stubGlobal('fetch', async function (u, o) {
     const r = await przed.call(this, u, o);
     if (String(u).startsWith(d.adres) && /\/changes\?/.test(String(u))) {
-      const j = r.json.bind(r);
-      r.json = async () => { const v = await j(); d.zablokuj(); return v; };
+      onBodyRead(r, () => d.zablokuj());
     }
     return r;
   });
@@ -928,7 +940,7 @@ describe('E2-PR1 P-SYNC-STRONY: pętla stron i kursor', () => {
       zPo = od(s);
       return w;
     };
-    await pobierz(s, s.B, { pierwszePobranie: true });
+    await expect(pobierz(s, s.B, { pierwszePobranie: true })).rejects.toMatchObject({code: 'SESSION_CHANGED'});
     expect(zPo).not.toBeNull();
     expect(zadaniaOd(s, zPo).filter((z) => z.trasa === 'changes' || z.trasa === 'health').map(opis)).toEqual([]);
   });
@@ -1603,8 +1615,7 @@ describe('E2-PR1 P-SYNC-STRONY: format kliniczny (strażniki PatientClinical* ja
     vi.stubGlobal('fetch', async function (u, o) {
       const r = await przed.call(this, u, o);
       if (String(u).startsWith(d.adres) && /\/changes\?/.test(String(u)) && ++n === ktore) {
-        const j = r.json.bind(r);
-        r.json = async () => { const v = await j(); tr.ustaw(wybor); return v; };
+        onBodyRead(r, () => tr.ustaw(wybor));
       }
       return r;
     });
@@ -1927,7 +1938,7 @@ const WT_AUDYT = [
 // przelicz createHash('sha256').update(wytnijFunkcje(ZRODLO, nazwa)).digest('hex') i podmień też WT_AUDYT i literały D36.
 const SHA_AUDYT = Object.freeze({
   B: 'b0a85e46cf0f4f7ad8ae76d1c9ebbade43aefb7e2f37ca31796ef8d2777c0741',
-  Y: 'a31f9250360b64d063f3fa2de7467cd6b430145709fa68729de7b5e8c585dc91',
+  Y: '2f529318bc8aceedaae6e1ff62655d6878bc512f4a52c0ff88316e26803efe0c',
   Yt: '66557bb0074199271cb09a1806238acbcf8920de320c4f06179817d8c8e90269',
   wt: '866f3d68574f755abeda79e2dcdacb0e662ae58e9ccf02bdd849845992cf006c',
   bt: '6680854e882595bb0cb5a66373018124fa8689257c0c96fda7f354a43a48d8a1',
@@ -1939,7 +1950,7 @@ describe('E2-PR1 P-SYNC-STRONY: strażniki źródła vilda_sync.js', () => {
       expect(createHash('sha256').update(wytnijFunkcje(ZRODLO, nazwa)).digest('hex'), `${nazwa}: sha256 inny niż w migawce SHA_AUDYT (origin/audyt 5306a623). Gdy audyt zmienił tę funkcję: przelicz SHA_AUDYT (createHash('sha256').update(wytnijFunkcje(ZRODLO, nazwa)).digest('hex')), WT_AUDYT i literały toContain w D36; inaczej przywróć funkcję`).toBe(sha);
     }
     expect(ZRODLO).toContain('var at=!1;async function B(t,e,a,r){if(!at){at=!0;try{if(!r||typeof r.applyEncryptedDelta!="function")return;Gt()?await Yt(t,e,a,r):await Bt(t,e,a,r)}catch{}finally{at=!1}}}');
-    expect(ZRODLO).toContain('\nfunction Y(t){var PatientClinicalRejection=PatientClinicalRejected("sync-pull");if(PatientClinicalRejection)return PatientClinicalRejection;if(t&&t.pierwszePobranie===!0)return Bpw_wylacznie(Bpw_pull);var e=Bpw_lk();return!Bpw_w&&!e?Bpw_pull():Bpw_bariera(e).then(Bpw_pull)}\n');
+    expect(wytnijFunkcje(ZRODLO, 'Y')).toContain('return !Bpw_w && !locks ? pull() : Bpw_bariera(locks).then(pull);');
     expect(ZRODLO).toContain('async function Yt(t,e,a,r){Bsp=!1;var n=bt(t),i=await f(a+"/v1/slots/"+t+"/changes?since="+n,{method:"GET",headers:{Authorization:"Bearer "+e}},ct,Btr_LIMIT_STRONY_MS);if(!(!i||!i.ok)){var c=await Btr_json(i),l=c&&Array.isArray(c.deltas)?c.deltas:[],s=l.length?await wt(l,r):!1;');
     expect(ZRODLO).toContain('PatientClinicalRequireLegacy("sync-cursor");Bkm>n&&!Bsp&&Kt(t,Bkm),s&&Et("changes-drain")}}');
     expect(ZRODLO).toContain(WT_AUDYT);
