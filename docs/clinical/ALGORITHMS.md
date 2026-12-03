@@ -37502,6 +37502,14 @@ nią formularza; robi to wybór pacjenta z Bazy albo z Gabinetu.
   i jego karta. Bez poprawki oba pliki kończą się błędem na braku drugiego odczytu.
 - `tests/unit/powloka-intencja-historia.test.mjs`: „otwórz kartę” przekazuje Gabinetowi `keepOpenChart:true`
   z zakładką; wybór z Bazy — `keepOpenChart:false`.
+- `tests/e2e/menu-navigation-layout.spec.mjs` („shell: Zapisz zapisuje aktywny DocPro, Karta i Baza…”): krok
+  „przycisk karty w menu → „Wróć do: DocPro”” oczekiwał dotąd drugiego odczytu wizyty i sprawdzał, że powrót na niego
+  czeka (wpis „Parametry życiowe przy rozpoczęciu wizyty z DocPro w Gabinecie”). Start pokazuje tam już tę samą,
+  wczytaną wizytę, więc po zmianie odczytu nie ma. Krok wymaga teraz zera odczytów wizyty (ten sam warunek co bramka
+  testu: ten pacjent, trasa Start, karta zajęta), od razu DocPro z 47,2 kg i 158 cm oraz wizyty w stanie `browse`,
+  niezajętej, tej samej. „Wróć do: DocPro” zamyka kartę na Start, więc następny przycisk karty znów czyta wizytę.
+  Krok z „Wstecz” przeglądarki zostaje bez zmian i nadal sprawdza, że powrót czeka na ten odczyt. Tak samo krok po
+  „Zakończ wizytę” z przyciskiem DocPro w menu.
 
 **Wersje.** `vilda_shell.js` 99 → 100, `vilda_home_gabinet.js` 38 → 39, `SW_VERSION` 1.1.679 → 1.1.680, wpisy
 precache (append-only), `tests/fixtures/wersje-zasobow.json` — nadane przez `npm run podbij-wersje`. Pakiet interfejsu
