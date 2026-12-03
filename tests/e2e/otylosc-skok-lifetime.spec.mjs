@@ -154,6 +154,11 @@ async function card(page, id) {
 const edit = page => page.locator('.vdo-list:not(.vdo-list-deleted) > .vdo-item[data-date="2026-04-14"]')
   .getByRole('button', { name: 'Edytuj w DocPro →', exact: true });
 const message = page => page.locator('#obesityTherapyActionMsg');
+async function openMonitor(page) {
+  if (!await page.locator('#obesityCard').isVisible()) await page.locator('#toggleObesityTherapy').click();
+  await page.locator('#obesityTabMonBtn').click();
+  await expect(page.locator('#obesityWeight')).toBeVisible();
+}
 async function assertAudit(f) {
   for (const event of f.events.filter(e => e.type === 'native-transition')) {
     expect(event).toMatchObject({ trusted: true, name: 'AbortError', message: 'Transition was skipped' });
@@ -269,6 +274,8 @@ test('scoped obesity: real post-route Clear survives doctor input, retired Clear
   const oldButton = await message(page).getByRole('button', { name: 'Wyczyść pola', exact: true }).elementHandle();
   await page.evaluate(() => window.clearAllData());
   await expect(page.locator('#height'), 'real native clear boundary emptied the primary measurement').toHaveValue('');
+  // Clearing the main form also closes the treatment monitor. Reopen it as the doctor would.
+  await openMonitor(page);
   await page.locator('#obesityWeight').fill('70.9');
   await oldButton.evaluate(button => button.click());
   await frames(page);
@@ -318,9 +325,7 @@ test('scoped obesity: replacing the captured monitor cannot run the actual held4
   await expect(page.locator('#obesityEditBar')).toBeHidden();
   // Holding land also holds its UI opening. Open the ordinary native monitor
   // through its actual controls before doctor input; no style/visibility patch.
-  if (!await page.locator('#obesityCard').isVisible()) await page.locator('#toggleObesityTherapy').click();
-  await page.locator('#obesityTabMonBtn').click();
-  await expect(page.locator('#obesityWeight')).toBeVisible();
+  await openMonitor(page);
   await page.evaluate(() => {
     window.__replacementObesityCalls = 0;
     const replacement = function (_target, _options) { window.__replacementObesityCalls++; return true; };

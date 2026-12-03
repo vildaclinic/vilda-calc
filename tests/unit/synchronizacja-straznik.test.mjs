@@ -1,3 +1,4 @@
+import { fictionalSnapshotHead, fictionalSnapshotResponse, fictionalSnapshotCommit } from '../support/fictional-snapshot.mjs';
 import { fictionalResponseBody } from '../support/fictional-response-body.mjs';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -22,7 +23,7 @@ import { loadBrowserScript } from '../support/load-browser-script.mjs';
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const SLOT = 'a'.repeat(64);
 const KLUCZ_STANU = `vilda-sync-state-v1:${SLOT}`;
-const KLUCZ_KURSORA = `vilda-sync-cursor-v1:${SLOT}`;
+const KLUCZ_KURSORA = `vilda-sync-cursor-v2:0:${SLOT}`;
 
 function magazyn(seed) {
   const m = Object.assign(Object.create(null), seed || {});
@@ -71,6 +72,15 @@ function atrapaSerwera() {
   });
   srv.fetch = async (url, init = {}) => {
     const u = new URL(url);
+    const previous=srv.head || fictionalSnapshotHead(SLOT,srv.blob,{etag:srv.etag,registered:srv.zarejestrowany});
+    if (u.pathname.endsWith('/snapshot')) return fictionalSnapshotResponse(u,previous);
+    if (u.pathname.endsWith('/snapshot-commit')) {
+      const next=fictionalSnapshotCommit(u,init.body,previous);
+      if (!next) return odp(412,{});
+      if (srv.zarejestrowany) srv.puty.push({ifMatch:'"'+previous.etag+'"',blob:init.body});
+      srv.zarejestrowany=true; srv.head=next; srv.blob=init.body; srv.etag=next.etag;
+      return odp(previous.registered?200:201,{etag:next.etag});
+    }
     const m = u.pathname.match(/^\/v1\/slots\/[^/]+\/?(.*)$/);
     const sciezka = m ? m[1] : '';
     const metoda = init.method || 'GET';
@@ -113,6 +123,11 @@ async function urzadzenie({ stan, sesjaPobrala = true, lokalni = ['Lokalny'] } =
     zlaDelta: null,
     scalenia: 0,
     delty: [],
+    confirmed: stan?.localEtag,
+    confirmLegacySnapshot: async (head,applied) => {
+      if (applied) sejf.confirmed=head.etag;
+      return !!head.digest && sejf.confirmed===head.etag;
+    },
     isUnlocked: () => true,
     isCloudOnlyMode: () => false,
     getSyncMaterial: async () => ({ slotId: SLOT, authToken: 'TOKEN', authTokenHash: 'HASH', syncEncKey: klucz }),
@@ -134,6 +149,7 @@ async function urzadzenie({ stan, sesjaPobrala = true, lokalni = ['Lokalny'] } =
     },
   };
   const win = {
+    crypto:globalThis.crypto,
     localStorage: magazyn(stan ? { [KLUCZ_STANU]: JSON.stringify(stan) } : {}),
     sessionStorage: magazyn(sesjaPobrala ? { 'vilda-sync-pulled-v1': '1' } : {}),
     document: { dispatchEvent() {} },
@@ -149,7 +165,7 @@ async function serwerZChmura(klucz, pacjenci = ['Zdalny']) {
   const srv = atrapaSerwera();
   srv.zarejestrowany = true;
   srv.blob = await zaszyfruj({ patients: pacjenci.map((id) => ({ patientId: id })) }, klucz);
-  srv.etag = 'E1'; srv.licznik = 1;
+  srv.etag = '1'.padStart(32,'0'); srv.licznik = 1;
   return srv;
 }
 
@@ -169,13 +185,13 @@ describe('Wysyłka nie nadpisuje chmury bez scalenia', () => {
 
     await expect(d.sync.syncPush(), 'wysyłka najpierw pobiera i scala — i tu się przerywa').rejects.toMatchObject({ code: 'MERGE_BUSY' });
     expect(srv.puty, 'chmura nienadpisana').toHaveLength(0);
-    expect(srv.etag).toBe('E1');
+    expect(srv.etag).toBe('1'.padStart(32,'0'));
 
     d.sejf.zajety = false;
     const wynik = await d.sync.syncPush();
     expect(wynik.action).toBe('uploaded');
     expect(srv.puty).toHaveLength(1);
-    expect(srv.puty[0].ifMatch, 'PUT z ETagiem scalonej treści').toBe('"E1"');
+    expect(srv.puty[0].ifMatch, 'PUT z ETagiem scalonej treści').toBe('"'+'1'.padStart(32,'0')+'"');
     const wChmurze = await odszyfruj(srv.blob, d.klucz);
     expect(wChmurze.patients.map((p) => p.patientId).sort(), 'zdalny pacjent przetrwał').toEqual(['Lokalny', 'Zdalny']);
   });
@@ -192,19 +208,19 @@ describe('Wysyłka nie nadpisuje chmury bez scalenia', () => {
     d.sejf.zajety = false;
     await d.sync.syncPush();
     expect(srv.puty).toHaveLength(1);
-    expect(srv.puty[0].ifMatch).toBe('"E1"');
+    expect(srv.puty[0].ifMatch).toBe('"'+'1'.padStart(32,'0')+'"');
     expect((await odszyfruj(srv.blob, d.klucz)).patients.map((p) => p.patientId).sort()).toEqual(['Lokalny', 'Zdalny']);
   });
 
   it('kontrola: znany ETag — wysyłka bez dodatkowego pobierania, PUT z tym ETagiem', async () => {
-    const d = await urzadzenie({ stan: { registered: true, localEtag: 'E1', lastSyncAt: null } });
+    const d = await urzadzenie({ stan: { registered: true, localEtag: '1'.padStart(32,'0'), lastSyncAt: null } });
     const srv = await serwerZChmura(d.klucz);
     vi.stubGlobal('fetch', srv.fetch);
 
     await d.sync.syncPush();
     expect(d.sejf.scalenia, 'bez scalania').toBe(0);
     expect(srv.puty).toHaveLength(1);
-    expect(srv.puty[0].ifMatch).toBe('"E1"');
+    expect(srv.puty[0].ifMatch).toBe('"'+'1'.padStart(32,'0')+'"');
   });
 
   it('kontrola: nowy slot bez bloba w chmurze — wysyłka rejestruje i wysyła jak dotąd', async () => {
@@ -220,7 +236,7 @@ describe('Wysyłka nie nadpisuje chmury bez scalenia', () => {
 
 describe('Delty: MERGE_BUSY nie przesuwa kursora (uwaga Codex P1 do #518)', () => {
   async function zDeltami() {
-    const d = await urzadzenie({ stan: { registered: true, localEtag: 'E1', lastSyncAt: null } });
+    const d = await urzadzenie({ stan: { registered: true, localEtag: '1'.padStart(32,'0'), lastSyncAt: null } });
     const srv = await serwerZChmura(d.klucz);
     srv.delty = [1, 2, 3].map((seq) => ({ seq, payload: { id: `d${seq}` } }));
     srv.headSeq = 3;
@@ -238,21 +254,21 @@ describe('Delty: MERGE_BUSY nie przesuwa kursora (uwaga Codex P1 do #518)', () =
     await vi.waitFor(() => { expect(d.sejf.delty).toEqual(['d1', 'd2']); });
     await chwila(20);
     expect(d.sejf.delty, 'po MERGE_BUSY bez kolejnych 30 s na d3').toEqual(['d1', 'd2']);
-    expect(kursor(d), 'kursor nie przeskakuje niezastosowanej delty').toBeNull();
+    expect(kursor(d), 'pierwsza udana delta została zapisana').toBe('1');
 
     d.sejf.zajetaDelta = null;
     await d.sync.syncPull();
     await vi.waitFor(() => { expect(kursor(d)).toBe('3'); });
-    expect(d.sejf.delty, 'partia od nowa, d2 zastosowana').toEqual(['d1', 'd2', 'd1', 'd2', 'd3']);
+    expect(d.sejf.delty, 'ponowienie od d2').toEqual(['d1', 'd2', 'd2', 'd3']);
   });
 
-  it('kontrola: inny błąd delty (uszkodzona) nie blokuje kolejki — jak dotąd kursor idzie dalej', async () => {
+  it('kontrola: błąd odczytu blokuje niescalony wpis i jego następniki', async () => {
     const { d } = await zDeltami();
     d.sejf.zlaDelta = 'd2';
 
     await d.sync.syncPull();
-    await vi.waitFor(() => { expect(kursor(d)).toBe('3'); });
-    expect(d.sejf.delty).toEqual(['d1', 'd2', 'd3']);
+    await vi.waitFor(() => { expect(d.sejf.delty).toEqual(['d1','d2']); });
+    expect(kursor(d)).toBe('1');
   });
 });
 
@@ -365,7 +381,8 @@ describe('strażniki źródła', () => {
 
   it('kursor delt rusza tylko, gdy partia nie skończyła się MERGE_BUSY', () => {
     expect(SYNC).toContain('catch(Bsd){if(Bsd&&Bsd.patientClinicalUnavailable){Bsp=!0;throw Bsd}if(Bsd&&Bsd.vildaMergeBusy){Bsp=!0;if(typeof Bsd.code=="string"&&(Bsd.code.indexOf("CARE_LINEAGE_")===0||Bsd.code.indexOf("CARE_FORMAT_")===0)&&!Bul())y(k,{operation:"pull",error:Bsd});break}}');
-    // P-SYNC-KURSOR: kursor idzie na najwyższą zwróconą deltę (nie na headSeq), nadal tylko bez MERGE_BUSY.
-    expect(SYNC).toContain('Bkm>n&&!Bsp&&Kt(t,Bkm)');
+    const receive = SYNC.slice(SYNC.indexOf('async function Bdz_wiersze('),SYNC.indexOf('async function Bdz_legacyStrona('));
+    expect(receive).toContain("if (status==='zmiana' || status==='ok' || status==='wlasne') Bdz_kursorWGore(t,d.seq)");
+    expect(receive).toContain("if (d.seq!==applied+1) return 'dziura'");
   });
 });

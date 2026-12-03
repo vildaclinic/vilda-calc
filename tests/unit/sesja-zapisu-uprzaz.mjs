@@ -89,6 +89,8 @@
 //   blad(dop, { staly, komunikat, kod }) — operacja kończy się błędem bez wykonania (kod: pole code błędu);
 //   obserwuj(fn) — każde wywołanie.
 //   Uchwyt haka: { gotowe: Promise<wynik akcji>, zrobione, rozbroj() }.
+import { utworzIndexedDB, AtrapaIDBKeyRange } from '../support/atrapa-indexeddb.mjs';
+import { fictionalSnapshotHead, fictionalSnapshotResponse, fictionalSnapshotCommit } from '../support/fictional-snapshot.mjs';
 import { fictionalCloudLicense } from '../support/fictional-cloud-license.mjs';
 import { vi } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -665,6 +667,16 @@ export function atrapaChmury() {
     const brama = bramy.find((b) => !b.uzyta && b.gdy(wpis));
     if (brama) { brama.uzyta = true; brama.osiagnietaR(wpis); await brama.brama; }
     const s = slot ? sloty.get(slot) : null;
+    if (u.pathname.startsWith('/v4/slots/')) {
+      const previous=s?.head || fictionalSnapshotHead(slot,s?.body,{etag:s?.etag});
+      if (sciezka==='/snapshot') return fictionalSnapshotResponse(u,previous);
+      if (sciezka==='/snapshot-commit') {
+        const body=await bajty(init.body), head=fictionalSnapshotCommit(u,body,previous);
+        if (!head) return json(412,{});
+        sloty.set(slot,{body,etag:head.etag,head});
+        return json(previous.registered ? 200 : 201,{etag:head.etag});
+      }
+    }
     if (sciezka === '/register' && metoda === 'POST') {
       if (s) return json(409, {});
       licznik += 1;
@@ -707,12 +719,16 @@ export function atrapaChmury() {
       const body = new Uint8Array(12 + szyfr.length);
       body.set(iv, 0); body.set(szyfr, 12);
       licznik += 1;
-      sloty.set(mat.slotId, { body, etag: etag || `w${licznik}` });
+      sloty.set(mat.slotId, { body, etag: etag || licznik.toString(16).padStart(32,'0') });
       return { slotId: mat.slotId, etag: sloty.get(mat.slotId).etag };
     },
   };
 }
 export function zaladujSync(d, { fetch } = {}) {
+  if (!d.win.indexedDB) {
+    d.win.indexedDB=utworzIndexedDB();
+    d.win.IDBKeyRange=AtrapaIDBKeyRange;
+  }
   d.win.VILDA_SYNC_WORKER_URL = ADRES_CHMURY;
   vi.stubGlobal('fetch', fetch || (() => Promise.reject(new Error('atrapa: brak sieci'))));
   loadBrowserScript('vilda_sync.js', d.win);

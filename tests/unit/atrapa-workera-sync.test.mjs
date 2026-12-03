@@ -1014,4 +1014,10 @@ it('potwierdzenie pełnej kopii porównuje poprzednią wersję, pokryty dziennik
   const archive = await zadaj(worker,'GET',base+'/snapshot-archive?'+new URLSearchParams(live.archive),{token:TOKEN});
   expect(archive.status).toBe(200);
   expect(archive.cialo).toEqual(first);
+  const remove = token => zadaj(worker,'DELETE','/v1/slots/'+SLOT,{token});
+  expect((await remove(TOKEN)).status).toBe(204);
+  expect((await read()).json).toMatchObject({revision:3,registered:false,digest:null,archive:null});
+  expect((await remove(TOKEN2)).status).toBe(401);
+  expect((await remove(TOKEN)).status).toBe(204);
+  expect((await read()).json.revision).toBe(3);
 });

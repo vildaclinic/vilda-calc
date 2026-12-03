@@ -138,6 +138,28 @@
     });
     return state.legacyFull.applied;
   }
+  // Older browsers may deny Web Locks while allowing IndexedDB. Only the
+  // connection that upgraded this empty database owns the lock. A later
+  // upgrade is blocked until that connection closes, also on tab termination.
+  async function withLegacyFullLock(job) {
+    const name='vilda-full-state-merge-lock';
+    function connect(version) {
+      return new Promise((resolve,reject)=>{
+        const request=version===undefined ? root.indexedDB.open(name) : root.indexedDB.open(name,version);
+        let upgraded=false;
+        request.onupgradeneeded=()=>{upgraded=true;};
+        request.onsuccess=()=>resolve({db:request.result,upgraded});
+        request.onerror=()=>reject(request.error);
+      });
+    }
+    for (;;) {
+      const current=await connect(), version=current.db.version+1; current.db.close();
+      let next;
+      try { next=await connect(version); }
+      catch (error) { if (error?.name==='VersionError') continue; throw error; }
+      try { if (next.upgraded) return await job(); } finally { next.db.close(); }
+    }
+  }
   function headOf(slotId, epoch, head) {
     ensure(head && head.slotId===slotId && head.epoch===epoch && Number.isSafeInteger(head.sequence) && head.sequence>=1 && hexPattern.test(head.digest));
     return {slotId,epoch,sequence:head.sequence,digest:head.digest};
@@ -357,6 +379,6 @@
   async function contentKey(raw) {
     return root.crypto.subtle.importKey('raw',raw,{name:'AES-GCM'},false,['encrypt','decrypt']);
   }
-  root.VildaSyncEpoch=Object.freeze({read,prepare,begin,commit,install,legacyCheckpoint,checkpoint,decodeRecovery,recoveryAttempt,contentKey,
+  root.VildaSyncEpoch=Object.freeze({read,prepare,begin,commit,install,legacyCheckpoint,withLegacyFullLock,checkpoint,decodeRecovery,recoveryAttempt,contentKey,
     markErased,forgetUser,forgetEphemeralUser,mayHaveDevice,retryRotation,retirement,submission,validateHead:headOf,checkFloor,decodeKey:unbase64,encodeKey:base64,generateCapability:()=>hex(random(32)),digest});
 })(typeof window!=='undefined'?window:globalThis);

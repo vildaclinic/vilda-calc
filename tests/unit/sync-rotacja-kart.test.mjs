@@ -1,3 +1,4 @@
+import { fictionalSnapshotCommit, fictionalSnapshotHead, fictionalSnapshotResponse } from '../support/fictional-snapshot.mjs';
 import { fictionalResponseBody } from '../support/fictional-response-body.mjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
@@ -20,6 +21,7 @@ import { loadBrowserScript } from '../support/load-browser-script.mjs';
 // Te scenariusze nie mają biblioteki: atrapa potwierdza wyłącznie typed ABSENT dla
 // uwierzytelnionego slotu. Żadnego init/zapisu; wszystkie żądania zostają w logu.
 
+const INITIAL_ETAG = '1'.padStart(32,'0');
 const STARY = 'a'.repeat(64);
 const NOWY = 'b'.repeat(64);
 const TRZECI = 'c'.repeat(64);
@@ -63,10 +65,10 @@ const material = (slotId, klucz) => ({
 async function serwer(klucz, { staryIstnieje = true } = {}) {
   const srv = { sloty: new Map(), log: [], licznik: 0, deleteNieudany: false, wstrzymane: new Map() };
   if (staryIstnieje) {
-    srv.sloty.set(STARY, { etag: 'S1', body: await szyfruj({ patients: [{ patientId: 'FIKCYJNY-1' }] }, klucz) });
+    srv.sloty.set(STARY, { etag: INITIAL_ETAG, body: await szyfruj({ patients: [{ patientId: 'FIKCYJNY-1' }] }, klucz) });
   }
   srv.fetch = async (url, init = {}) => {
-    const m = new URL(url).pathname.match(/^\/v1\/slots\/([^/]+)\/?(.*)$/);
+    const m = new URL(url).pathname.match(/^\/v[14]\/slots\/([^/]+)\/?(.*)$/);
     const slot = m[1]; const sc = m[2]; const met = init.method || 'GET'; const h = init.headers || {};
     srv.log.push(`${met} ${NAZWY[slot] || slot}${sc ? `/${sc}` : ''}`);
     if (sc === 'template-library/state' && met === 'GET') {
@@ -75,13 +77,26 @@ async function serwer(klucz, { staryIstnieje = true } = {}) {
       if (h.Authorization !== `Bearer TOK-${NAZWY[slot]}`) return new Response(JSON.stringify({ ...receipt, error: { code: 'invalid_credentials' } }), { status: 401 });
       return new Response(JSON.stringify({ ...receipt, ok: true, headSeq: 0, floorSeq: 0, eventsStored: 0, bytesStored: 0 }), { status: 200 });
     }
-    if (sc === 'register') {
+    // Older vaults use this registration path during identity rotation.
+    if (sc === 'register' && met === 'POST') {
+      if (srv.sloty.has(slot)) return odp(409, {});
+      const etag = (++srv.licznik).toString(16).padStart(32,'0');
+      srv.sloty.set(slot,{etag,body:init.body});
+      return odp(201,{etag});
+    }
+    if (sc === 'snapshot' || sc === 'snapshot-commit') {
+      if (h.Authorization !== `Bearer TOK-${NAZWY[slot]}`) return odp(401, {});
+      const current = srv.sloty.get(slot);
+      const head = current?.head || fictionalSnapshotHead(slot, current?.body, {etag:current?.etag});
+      if (sc === 'snapshot') return fictionalSnapshotResponse(url, head);
       const blokada = srv.wstrzymane.get(slot);
       if (blokada) await blokada.promise;
-      if (srv.sloty.has(slot)) return odp(409, {});
-      srv.licznik += 1;
-      srv.sloty.set(slot, { etag: `R${srv.licznik}`, body: init.body });
-      return odp(201, { etag: `R${srv.licznik}` });
+      const latest = srv.sloty.get(slot);
+      const prev = latest?.head || fictionalSnapshotHead(slot,latest?.body,{etag:latest?.etag});
+      const next = fictionalSnapshotCommit(url, init.body, prev);
+      if (!next) return odp(412, {});
+      srv.sloty.set(slot,{etag:next.etag,body:init.body,head:next});
+      return odp(prev.registered ? 200 : 201, {etag:next.etag});
     }
     const st = srv.sloty.get(slot);
     if (sc === '' && met === 'DELETE') {
@@ -97,6 +112,7 @@ async function serwer(klucz, { staryIstnieje = true } = {}) {
       return odp(200, st.body, { etag: `"${st.etag}"` });
     }
     if (sc === 'blob' && met === 'PUT') {
+      if (st.head?.bound) return odp(428, {error:{code:'snapshot_update_required'}});
       if (h['If-Match'] && h['If-Match'] !== `"${st.etag}"`) return odp(412, {});
       srv.licznik += 1;
       st.etag = `P${srv.licznik}`; st.body = init.body;
@@ -123,6 +139,11 @@ function karta(ls, { slot, nastepny, klucz, chmurowy = false, sesja = {}, dodatk
   let sessionVersion = 0;
   const operationSessions = new WeakMap();
   const sejf = {
+    confirmLegacySnapshot: async (head, merged) => {
+      const key = 'fixture-applied:' + head.slotId;
+      if (merged) ls.setItem(key, head.etag);
+      return head.etag === (ls.getItem(key) || (head.slotId === STARY ? INITIAL_ETAG : null));
+    },
     rotacje: 0,
     eksporty: 0,
     wstrzymajEksport: null, // obietnica: eksport czeka na nią (rotacja w innej karcie w trakcie eksportu)
@@ -144,6 +165,7 @@ function karta(ls, { slot, nastepny, klucz, chmurowy = false, sesja = {}, dodatk
     mergeSyncPayload: async () => ({}),
   };
   const win = {
+    crypto:globalThis.crypto,
     localStorage: ls,
     sessionStorage: magazyn({ 'vilda-sync-pulled-v1': '1', ...sesja }),
     document: { dispatchEvent() {} },
@@ -163,7 +185,7 @@ async function dwieKarty({ chmurowy = false, stanStarego = true, staryIstnieje =
   const klucz = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
   const srv = await serwer(klucz, { staryIstnieje });
   vi.stubGlobal('fetch', srv.fetch);
-  const stan = stanStarego ? { [`vilda-sync-state-v1:${STARY}`]: stanZarejestrowany('S1') } : {};
+  const stan = stanStarego ? { [`vilda-sync-state-v1:${STARY}`]: stanZarejestrowany(INITIAL_ETAG) } : {};
   // Tryb chmurowy: stan slotu siedzi w pamięci karty (tu: jej sessionStorage), nie we wspólnym localStorage.
   const ls = magazyn(chmurowy ? {} : stan);
   const sesja = chmurowy ? stan : {};
@@ -236,7 +258,7 @@ describe('Druga karta z tożsamością sprzed rotacji w pierwszej', () => {
     const { A, B, srv } = await dwieKarty({ stanStarego: false, staryIstnieje: false });
     const blokada = srv.wstrzymaj(STARY);
     const wysylka = blad(B.sync.syncPush());
-    await czekajNa(() => srv.log.includes('POST STARY/register'));
+    await czekajNa(() => srv.log.includes('POST STARY/snapshot-commit'));
 
     const r = await A.sync.revokeAllDevices('FIKCYJNE-haslo');
     expect(r.newSlotId).toBe(NOWY);
@@ -263,7 +285,7 @@ describe('Druga karta z tożsamością sprzed rotacji w pierwszej', () => {
 
     expect((await wysylka)?.code).toBe('SYNC_IDENTITY_CHANGED');
     expect(srv.zapytaniaPo('DELETE STARY')).toEqual([]);
-    expect(srv.sloty.get(STARY).etag, 'stary slot bez nowej wysyłki').toBe('S1');
+    expect(srv.sloty.get(STARY).etag, 'stary slot bez nowej wysyłki').toBe(INITIAL_ETAG);
   });
 
   it('druga karta nie obraca tożsamości drugi raz', async () => {
@@ -286,6 +308,24 @@ describe('Druga karta z tożsamością sprzed rotacji w pierwszej', () => {
     expect(srv.zapytaniaPo('DELETE STARY')).toEqual([]);
     expect(srv.sloty.has(STARY)).toBe(false);
   });
+
+  it('przywracanie zatrzymuje się także po rotacji w trakcie potwierdzania wersji kopii', async () => {
+    const { A, B, srv } = await dwieKarty();
+    const waiting = Promise.withResolvers(), resume = Promise.withResolvers();
+    const confirm = B.sejf.confirmLegacySnapshot;
+    B.sejf.confirmLegacySnapshot = async (...args) => {
+      waiting.resolve();
+      await resume.promise;
+      return confirm(...args);
+    };
+    const restore = blad(B.sync.restorePrevBlob());
+    await waiting.promise;
+    await A.sync.revokeAllDevices('FIKCYJNE-haslo');
+    resume.resolve();
+    expect((await restore)?.code).toBe('SYNC_IDENTITY_CHANGED');
+    expect(srv.zapytaniaPo('DELETE STARY')).toEqual([]);
+    expect(srv.sloty.has(STARY)).toBe(false);
+  });
 });
 
 describe('Bez zmian: zwykła synchronizacja', () => {
@@ -303,6 +343,7 @@ describe('Bez zmian: zwykła synchronizacja', () => {
     await A.sync.revokeAllDevices('FIKCYJNE-haslo');
     const B2 = karta(ls, { slot: NOWY, nastepny: TRZECI, klucz });
 
+    expect((await B2.sync.syncPull()).action).toBe('merged');
     expect((await B2.sync.syncPull()).action).toBe('up-to-date');
     expect((await B2.sync.syncPush()).action).toBe('uploaded');
     expect(srv.sloty.has(STARY)).toBe(false);
@@ -318,7 +359,7 @@ describe('Bez zmian: zwykła synchronizacja', () => {
     expect((await K.sync.syncPull()).action).toBe('not-registered');
     const w = await K.sync.syncPush();
     expect(w.action).toBe('registered');
-    expect(srv.log).toEqual(['GET STARY/status', 'POST STARY/register']);
+    expect(srv.log).toEqual(['GET STARY/snapshot','GET STARY/status','GET STARY/snapshot','POST STARY/snapshot-commit','GET STARY/snapshot']);
     expect(JSON.parse(ls.getItem(`vilda-sync-state-v1:${STARY}`)).registered).toBe(true);
   });
 
@@ -328,7 +369,8 @@ describe('Bez zmian: zwykła synchronizacja', () => {
 
     const w = await A.sync.syncPush();
     expect(w.action).toBe('uploaded');
-    expect(srv.log.slice(0, 4)).toEqual(['POST STARY/register', 'GET STARY/status', 'GET STARY/blob', 'PUT STARY/blob']);
+    expect(srv.log.slice(0, 4)).toEqual(['GET STARY/snapshot', 'GET STARY/snapshot', 'GET STARY/status', 'GET STARY/blob']);
+    expect(srv.log.slice(-2)).toEqual(['POST STARY/snapshot-commit','GET STARY/snapshot']);
   });
 
   it('rotacja w jednej karcie: wynik revokeAllDevices jak dotąd', async () => {
@@ -363,7 +405,7 @@ describe('E2-PR1b: gniazdo na żywo po rotacji w tej karcie (P-SYNC-ODPYTYWANIE-
     const klucz = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
     const srv = await serwer(klucz);
     vi.stubGlobal('fetch', srv.fetch);
-    const stan = { [`vilda-sync-state-v1:${STARY}`]: stanZarejestrowany('S1') };
+    const stan = { [`vilda-sync-state-v1:${STARY}`]: stanZarejestrowany(INITIAL_ETAG) };
     const wPamieci = chmurowy || !!sesja;
     const ls = magazyn(wPamieci ? {} : stan);
     const gniazda = [], sluchacze = new Map(), zegary = new Set();

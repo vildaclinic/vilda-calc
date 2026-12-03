@@ -1,3 +1,4 @@
+import { fictionalCloudLicense } from '../support/fictional-cloud-license.mjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
@@ -25,7 +26,7 @@ function realm({ session = storage(), local = storage(), adapter } = {}) {
     addEventListener: documentEvents.addEventListener.bind(documentEvents),
     removeEventListener: documentEvents.removeEventListener.bind(documentEvents),
     dispatchEvent: documentEvents.dispatchEvent.bind(documentEvents) };
-  const win = { crypto: globalThis.crypto, TextEncoder, TextDecoder, btoa, atob, URL, Event, CustomEvent,
+  const win = { VildaProAccess: fictionalCloudLicense, crypto: globalThis.crypto, TextEncoder, TextDecoder, btoa, atob, URL, Event, CustomEvent,
     document, location: new URL('https://fictional.invalid/vilda-calc/index.html'),
     localStorage: local, sessionStorage: session, setTimeout, clearTimeout,
     addEventListener: windowEvents.addEventListener.bind(windowEvents),

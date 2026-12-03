@@ -140,6 +140,11 @@ const ostatni = (o, kto = 'A') => o.kolejka(kto).reduce((m, w) => Math.max(m, w.
 const wierszeOd = (o, od, kto = 'A') => o.kolejka(kto).filter((w) => w.seqLocal > od);
 const opis = (w) => [w.kind, w.entityKey, w.state];
 const odszyfruj = (o, env) => o.v.decryptPayloadForCurrentUser(env.iv, env.data);
+async function odczytajWiersz(o, wiersz) {
+  const { eventBinding, ...koperta } = await odszyfruj(o, wiersz.env);
+  expect(eventBinding).toEqual({ version: 1, slotId: (await o.v.getSyncMaterial()).slotId, epoch: 0, eid: wiersz.eid });
+  return koperta;
+}
 const zepsuj = (s) => ({ iv: s.iv, data: (s.data[0] === 'A' ? 'B' : 'A') + s.data.slice(1) });
 const bazaSejfu = (o) => `vilda_user_${o.uid}`;
 const bazyKolejki = async (o) => (await o.idb.databases()).map((d) => d.name).filter((n) => n.startsWith('vilda_sync_'));
@@ -203,11 +208,11 @@ describe('SZ1–SZ7: koperta ptomb po „Scal pacjentów”', () => {
     expect(nowe.slice(2).map(opis), 'wiersze „Scal pacjentów”: wersja scalona i nagrobek').toEqual([
       ['snap', `${s.Y.P}/${r.snapshotId}`, 'pending'], ['ptomb', s.X.P, 'pending'],
     ]);
-    const k = await odszyfruj(o, nowe[3].env);
+    const k = await odczytajWiersz(o, nowe[3]);
     await sprawdzKarteY(o, k, s.X.P, s.Y.P, k.event.dev);
     expect(k.patients[0].snapshots.map((w) => w.snapshotId).sort(), 'wersje karty Y: y, x0, x i scalona').toEqual([s.y, s.x0, s.x, r.snapshotId].sort());
     expect(json(await o.ev.buildPatientTombstoneEvent(s.X.P, k.event.dev)), 'builder wprost = koperta wiersza').toEqual(json(k));
-    expect(nowe[3].bytes, 'rozmiar wiersza = rozmiar koperty z kartą Y').toBe((await o.ev.encryptEvent(k)).bytes);
+    expect(nowe[3].bytes, 'rozmiar wiersza = rozmiar koperty z kartą Y').toBe((await o.ev.encryptEvent(k, { version: 1, slotId: (await o.v.getSyncMaterial()).slotId, epoch: 0, eid: nowe[3].eid })).bytes);
   }, CZAS);
 
   it('SZ2: „Usuń pacjenta” — sam nagrobek (wiersz z łańcucha emisji i builder), także w oknie, które wcześniej scaliło inną kartę', async () => {
@@ -226,7 +231,7 @@ describe('SZ1–SZ7: koperta ptomb po „Scal pacjentów”', () => {
     await o.gotowe();
     const nowe = wierszeOd(o, s0);
     expect(nowe.map(opis), 'wiersz „Usuń pacjenta”').toEqual([['ptomb', Z.P, 'pending']]);
-    const k = await odszyfruj(o, nowe[0].env);
+    const k = await odczytajWiersz(o, nowe[0]);
     goly(k);
     expect(k.tombstones.map((t) => t.patientId)).toEqual([Z.P]);
     goly(await o.ev.buildPatientTombstoneEvent(Z.P, null));
@@ -348,7 +353,7 @@ describe('SZ1–SZ7: koperta ptomb po „Scal pacjentów”', () => {
     const nagrobki = nowe.filter((w) => w.kind === 'ptomb');
     expect(nagrobki.map(opis), 'jeden wiersz ptomb(X): oversize, bez samego nagrobka').toEqual([['ptomb', X.P, 'oversize']]);
     expect(nagrobki[0].bytes, 'rozmiar ponad limit').toBeGreaterThan(LIMIT_BAJTOW);
-    const k = await odszyfruj(o, nagrobki[0].env);
+    const k = await odczytajWiersz(o, nagrobki[0]);
     expect(k.patients.map((p) => [p.patientId, p.snapshots.length]), 'koperta z kartą Y ze wszystkimi wersjami').toEqual([[Y.P, (await wersje(o.v, Y.P)).length]]);
     const wziete = await o.ev.outboxTake();
     expect(wziete.ok, 'outboxTake').toBe(true);
@@ -470,11 +475,15 @@ async function scenariuszOdbiorcy(zmiana) {
   return { A, B, ...s, m: r.snapshotId, snapy: nowe.slice(0, 3), nagrobek: nowe[3] };
 }
 // Dostawa kopert u B: applyEncryptedEvent (status) albo applyEncryptedDelta (wynik scalania — 'applied', gdy obiekt).
-async function dostarcz(B, envs, droga) {
+async function dostarcz(B, wiersze, droga) {
   const s = [];
-  for (const env of envs) {
-    if (droga === 'zdarzenie') s.push((await B.ev.applyEncryptedEvent(env)).status);
-    else { const r = await B.v.applyEncryptedDelta(env); s.push(r && typeof r === 'object' ? 'applied' : String(r)); }
+  const { slotId } = await B.v.getSyncMaterial();
+  for (const w of wiersze) {
+    // Starsze ręcznie zaszyfrowane delty nie miały wiersza w dzienniku.
+    const env = w.env ?? w;
+    const expected = w.eid ? { slotId, epoch: 0, eid: w.eid } : undefined;
+    if (droga === 'zdarzenie') s.push((await B.ev.applyEncryptedEvent(env, expected)).status);
+    else { const r = await B.v.applyEncryptedDelta(env, expected); s.push(r && typeof r === 'object' ? 'applied' : String(r)); }
   }
   await B.cisza();
   return s;
@@ -496,7 +505,7 @@ describe('SZ11–SZ13: odbiorca koperty ptomb z kartą Y', () => {
     for (const [droga, metoda] of DROGI) {
       it(`SZ11: ${zmiana}, ${metoda}, kolejność emisji (snap ×3, ptomb z kartą Y) — u B x pod Y ${opisZmiany}, karta X usunięta`, async () => {
         const s = await scenariuszOdbiorcy(zmiana);
-        expect(await dostarcz(s.B, s.snapy.map((w) => w.env), droga)).toEqual(['applied', 'applied', 'applied']);
+        expect(await dostarcz(s.B, s.snapy, droga)).toEqual(['applied', 'applied', 'applied']);
         // E3-PR0e2b: koperty snap niosą chwilę przypisania zapisaną przez „Scal pacjentów”, więc już po snap ×3 x jest pod
         // Y ze zmianą B, a opróżniona X znika (dotąd x zostawała pod X — remis rev, późniejsza zmiana B — i pod Y
         // przenosiła ją dopiero koperta ptomb z kartą Y).
@@ -504,16 +513,16 @@ describe('SZ11–SZ13: odbiorca koperty ptomb z kartą Y', () => {
         const xPodY = Yp && Yp.snapshots.find((w) => w.snapshotId === s.x);
         expect([!!(await s.B.v.getPatient(s.X.P)), !!xPodY && ZMIANY.find((z) => z[0] === zmiana)[1](xPodY)],
           `po snap ×3 karta X opróżniona, x pod Y ${opisZmiany}`).toEqual([false, true]);
-        expect(await dostarcz(s.B, [s.nagrobek.env], droga)).toEqual(['applied']);
+        expect(await dostarcz(s.B, [s.nagrobek], droga)).toEqual(['applied']);
         expect(await stanB(s, zmiana), `B: karta X usunięta, x pod Y ${opisZmiany}`).toEqual({ kartaX: false, wersjeY: await wersje(s.A.v, s.Y.P), x: true });
         expect(await wersje(s.A.v, s.Y.P), 'kontrola: Y u A — y, x0, x i scalona').toEqual([s.y, s.x0, s.x, s.m].sort());
-        const k = await odszyfruj(s.A, s.nagrobek.env);
+        const k = await odczytajWiersz(s.A, s.nagrobek);
         expect((k.patients || []).map((p) => p.patientId), 'koperta ptomb z kartą Y').toEqual([s.Y.P]);
       }, CZAS);
 
       it(`SZ12: ${zmiana}, ${metoda}, odwrotna kolejność (ptomb z kartą Y, potem snap ×3) — u B x pod Y ${opisZmiany}, karta X usunięta`, async () => {
         const s = await scenariuszOdbiorcy(zmiana);
-        expect(await dostarcz(s.B, [s.nagrobek, ...s.snapy].map((w) => w.env), droga)).toEqual(['applied', 'applied', 'applied', 'applied']);
+        expect(await dostarcz(s.B, [s.nagrobek, ...s.snapy], droga)).toEqual(['applied', 'applied', 'applied', 'applied']);
         expect(await stanB(s, zmiana), `B: karta X usunięta, x pod Y ${opisZmiany}`).toEqual({ kartaX: false, wersjeY: await wersje(s.A.v, s.Y.P), x: true });
       }, CZAS);
     }
@@ -525,10 +534,10 @@ describe('SZ11–SZ13: odbiorca koperty ptomb z kartą Y', () => {
       // z chwilą przypisania przenoszą x pod Y przed nagrobkiem, więc sam nagrobek niczego nie gubi.
       it(`SZ13: ${zmiana}, ${metoda}, ptomb(X) bez karty Y (sam nagrobek) w kolejności emisji — x pod Y u B (koperty snap z chwilą przypisania przenoszą ją przed nagrobkiem), karta X usunięta`, async () => {
         const s = await scenariuszOdbiorcy(zmiana);
-        const k = await odszyfruj(s.A, s.nagrobek.env);
+        const k = await odczytajWiersz(s.A, s.nagrobek);
         delete k.patients;
         const sam = (await s.A.ev.encryptEvent(k)).env;
-        expect(await dostarcz(s.B, [...s.snapy.map((w) => w.env), sam], droga)).toEqual(['applied', 'applied', 'applied', 'applied']);
+        expect(await dostarcz(s.B, [...s.snapy, sam], droga)).toEqual(['applied', 'applied', 'applied', 'applied']);
         expect(await stanB(s, zmiana), 'B: karta X usunięta, x pod Y ze zmianą').toEqual({ kartaX: false, wersjeY: await wersje(s.A.v, s.Y.P), x: true });
         const lad = await s.B.v.exportSyncPayload();
         expect(lad.patients.filter((p) => (p.snapshots || []).some((w) => w.snapshotId === s.x)).map((p) => p.patientId), 'x tylko w Y u B').toEqual([s.Y.P]);
@@ -588,9 +597,9 @@ describe('Karta opróżniona kopertą ptomb z kartą Y (E3-PR0e1)', () => {
     // snap bez znanego nagrobka). Wynik końcowy jak dotąd: X usunięta, Y z wersjami jak u A.
     it(`${metoda}: koperty w kolejności kolejki A (snap ×3, ptomb z kartą Y sprzed poprawki, snap poprawki x) — X opróżniają już koperty snap z chwilą przypisania; na końcu X usunięta, Y jak u A`, async () => {
       const s = await scenariuszOproznionej();
-      expect(await dostarcz(s.B, s.wiersze.slice(0, 4).map((w) => w.env), droga)).toEqual(['applied', 'applied', 'applied', 'applied']);
+      expect(await dostarcz(s.B, s.wiersze.slice(0, 4), droga)).toEqual(['applied', 'applied', 'applied', 'applied']);
       const poCzterech = { kartaX: !!(await s.B.v.getPatient(s.X.P)), wersjeX: await wersje(s.B.v, s.X.P), nagrobekX: await nagrobekX(s.B, s.X.P) };
-      expect(await dostarcz(s.B, [s.wiersze[4].env], droga)).toEqual(['applied']);
+      expect(await dostarcz(s.B, [s.wiersze[4]], droga)).toEqual(['applied']);
       const koniec = { kartaX: !!(await s.B.v.getPatient(s.X.P)), nagrobekX: await nagrobekX(s.B, s.X.P), Y: (await wersje(s.B.v, s.Y.P)).join() === (await wersje(s.A.v, s.Y.P)).join() };
       expect({ poCzterech, koniec }).toEqual({ poCzterech: { kartaX: false, wersjeX: [], nagrobekX: s.T }, koniec: { kartaX: false, nagrobekX: s.T, Y: true } });
     }, CZAS);

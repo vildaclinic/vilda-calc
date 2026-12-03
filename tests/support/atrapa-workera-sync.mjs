@@ -173,7 +173,7 @@ export const KODY_USTEREK = Object.freeze({
   log_full: { status: 507, trasy: ['delta', 'events'], etap: 'do-budzet', odwolanie: 'src/handlers/delta.js:120-123' },
   hub_error: { status: 500, trasy: ['delete'], etap: 'wipe', odwolanie: 'src/handlers/remove.js:68-71' },
   kv_error: { status: 500, trasy: ['status', 'blob', 'blob-put', 'register', 'register-identity', 'delete', 'restore-prev', 'changes', 'delta', 'events', 'deltas'], etap: 'kv', odwolanie: 'src/middleware/auth.js:96' },
-  r2_error: { status: 500, trasy: ['blob', 'blob-put', 'register', 'delete', 'restore-prev'], etap: 'r2', odwolanie: 'src/handlers/download.js:61' },
+  r2_error: { status: 500, trasy: ['blob', 'blob-put', 'snapshot-commit', 'register', 'delete', 'restore-prev'], etap: 'r2', odwolanie: 'src/handlers/download.js:61' },
   internal_error: { status: 500, trasy: TRASY_DOPASOWANE, etap: 'handler', odwolanie: 'src/worker.js:267-274' },
   // status zależny od trasy (400 w /delta i /events, 500 w blob-put i register) — patrz odpUsterki.
   body_read_error: { status: null, trasy: ['delta', 'events', 'blob-put', 'register'], etap: 'cialo', odwolanie: 'src/handlers/delta.js:51-57' },
@@ -831,6 +831,8 @@ export function utworzAtrapeWorkera(opcje = {}) {
     if (rate) return rate;
     if (c.bajty.length > L().maxPayloadBytes) return blad(413,'payload_too_large','Za duża kopia synchronizacji.');
     if (c.bajty.length < 28 || snapshotDigest(c.bajty) !== digest) return invalid();
+    const writeError = c.usterka('r2');
+    if (writeError) return writeError;
     if (first) wipeDO(s.dz);
     const updatedAt = iso(), etag = nowyEtag();
     if (head.digest) s.prev = {blob:s.blob,etag:head.etag,updatedAt:s.kv.updatedAt};
@@ -1143,9 +1145,14 @@ export function utworzAtrapeWorkera(opcje = {}) {
     const ui = c.usterka('handler');
     if (ui) return dopnij(c, ui);
     const state = sloty.get(c.slotId);
+    if (state?.snapshot && c.trasa === 'delete' && !state.kv) {
+      const token = (c.h.get('Authorization') || '').match(/^Bearer ([A-Za-z0-9_-]{43})$/)?.[1];
+      return dopnij(c, token && sha256Hex(token) === state.snapshot.tokenHash ? odp(204,null) :
+        blad(401,'invalid_credentials','Nieprawidłowe poświadczenie slotu.'));
+    }
     if (state?.snapshot && ['register','blob-put','restore-prev'].includes(c.trasa)) {
       if (c.trasa === 'register' && state.kv) return dopnij(c,blad(409,'slot_exists','Slot został już zarejestrowany.'));
-      return dopnij(c,blad(426,'snapshot_update_required','Zaktualizuj aplikację, aby zapisywać pełne kopie tego konta.'));
+      return dopnij(c,blad(428,'snapshot_update_required','Zaktualizuj aplikację, aby zapisywać pełne kopie tego konta.'));
     }
     const result = HANDLERY[c.trasa](c);
     if (c.trasa === 'delete' && result.status === 204 && state?.snapshot) {

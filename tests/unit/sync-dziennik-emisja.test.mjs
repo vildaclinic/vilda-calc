@@ -85,7 +85,7 @@
 // z limitem (bez przeglądu pilnego). Zielone z natury (strażniki regresji): EM1 (odczyty pola = emisje
 // + przeglądy + scalenia z licznika w kopii sejfu — równość zachodzi też bez przeglądu), pozostałe przypadki.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
+import { zastosujWierszDziennika,
   METODY_DANYCH, SKRYPTY_PUNKTU, drugieOkno, nazwaBazy, nazwaBlokady, oknoMagazynu, przechwycZadaniaWTle, zmienRekord,
 } from '../support/okno-magazynu.mjs';
 import { naglowek } from './sesja-zapisu-uprzaz.mjs';
@@ -860,7 +860,7 @@ describe('EM19–EM24: dopisanie, enqueue, usuwanie konta, emissionsSettled, dwi
     expect(o.zadaniaKolejki().length - z0, 'dwa dopisania').toBe(2);
     const wiersze = o.kolejka('A').filter((w) => w.kind === 'pnote' && w.entityKey === n.id);
     expect(wiersze.map((w) => w.state)).toEqual(['pending']);
-    expect((await B.ev.applyEncryptedEvent(wiersze[0].env)).status).toBe('applied');
+    expect((await zastosujWierszDziennika(B, wiersze[0])).status).toBe('applied');
     await B.cisza();
     expect((await B.v.getPatientNote(n.id)).body).toBe('Fikcyjna treść 3.');
   }, 60_000);

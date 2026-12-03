@@ -157,10 +157,9 @@ describe('G17 — droga werdyktu do lekarza', () => {
   });
 
   it('rozgłasza na każdej ścieżce scalania, nie tylko na jednej', () => {
-    // Do P-SYNC-STRAZNIK gałąź 409 w syncPush scalała sama (z własnym Nv/Qcs). Teraz woła pełne pobranie Y,
-    // więc jedyne scalenie w vilda_sync.js jest w Y — i ono rozgłasza oba werdykty.
-    expect(SYNC.match(/mergeSyncPayload\(/g), 'jedno miejsce scalania').toHaveLength(1);
+    expect(SYNC.match(/mergeSyncPayload\(/g), 'pobranie i odtworzenie poprzedniej kopii').toHaveLength(2);
     expect(SYNC).toContain('return Nv(J.staleDevice),Qcs(et&&et.clockSkew||null),');
+    expect(SYNC).toMatch(/merged\s*=\s*await vault\.mergeSyncPayload\(historical\);\s*check\(\);\s*Qcs\(merged\s*&&\s*merged\.clockSkew\s*\|\|\s*null\)/);
     const i = SYNC.indexOf('if(v.status===409){');
     expect(SYNC.slice(i, SYNC.indexOf('else if(v.status===429)', i)), 'gałąź 409 pobiera dla tej samej sesji i slotu').toContain('await Y(null,check,n),check()');
   });

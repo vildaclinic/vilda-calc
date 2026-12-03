@@ -8708,7 +8708,7 @@ async function Bev_pfull(patientId, dev, opcje) {
     wersje.push(Bev_wersja(w, await Bev_odszyfruj(c, w && w.payloadCipher, 'pfull', patientId)));
   }
   wersje.sort(Bev_poZapisie);
-  return Bev_porcje(karta, header, wersje, o.setId !== undefined ? o.setId : ne(), dev, o.forTransport === true ? Bev_bindingBytes : 0);
+  return Bev_porcje(karta, header, wersje, o.setId !== undefined ? o.setId : ne(), dev, o.forTransport === true ? Bev_bindingBytes() : 0);
 }
 
 // 3. ptomb — nagrobek karty z najpozniejsza chwila. Po „Scal pacjentow” X -> Y w tej karcie przegladarki (Bsw_cele,
@@ -8966,7 +8966,9 @@ const Bev_BUILDERY = Object.freeze({
 function Bev_transport(slotId, eid) {
   return { version: 1, slotId: slotId, epoch: 0, eid: eid };
 }
-const Bev_bindingBytes = JSON.stringify({eventBinding:Bev_transport('0'.repeat(64), '0'.repeat(36))}).length - 1;
+function Bev_bindingBytes() {
+  return JSON.stringify({eventBinding:Bev_transport('0'.repeat(64), '0'.repeat(36))}).length - 1;
+}
 async function Bev_szyfruj(koperta, binding) {
   if (!T()) throw Bev_blad('VAULT_LOCKED');
   Bev_sprawdz(koperta);

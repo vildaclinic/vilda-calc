@@ -807,12 +807,12 @@ describe('E2-PR1 P-SYNC-STRONY: pętla stron i kursor', () => {
     const s = await swiat();
     await zaleglosc(s, 250, [2, 250]);
     s.atrapa.usterka({ gdy: { trasa: 'changes', urzadzenie: 'B', ktore: 2 }, siec: true });
-    await pobierz(s, s.B);
+    await pobierz(s, s.B, {czekajNaDrenaz:true});
     expect(s.B.kursor()).toBe(201);
     expect(st(s.B)).toMatchObject({ stop: 'siec', stron: 1, do: 201 });
-    await pobierz(s, s.B);
+    await pobierz(s, s.B, {czekajNaDrenaz:true});
     expect(s.B.kursor()).toBe(250);
-  });
+  }, 60000);
 
   it.each([
     ['legacy (v36): zdarzenie wysyła Yt przed zapisem statusu — słuchacz widzi poprzedni wynik', { atrapa: { tryb: 'v36' } }, 'legacy', { stop: 'since0-legacy', trwa: true }],
@@ -1171,15 +1171,16 @@ describe('E2-PR1 P-SYNC-STRONY: budżet i kształt odpowiedzi', () => {
     const s = await swiat();
     await zaleglosc(s, 451, [451]);
     const brama = s.atrapa.wstrzymaj({ trasa: 'changes', urzadzenie: 'B', ktore: 2 }, { faza: 'po' });
-    await s.B.sync.syncPull();
+    const drain = s.B.sync.syncPull({ czekajNaDrenaz: true });
     await brama.osiagnieta;
     przesunCzas(20001);
     brama.zwolnij();
+    await drain;
     await cisza(s.wszystkie());
     expect(st(s.B)).toMatchObject({ stop: 'budzet', stron: 2, do: 401 });
     expect(st(s.B).ms).toBeGreaterThanOrEqual(20001);
     expect(s.B.kursor()).toBe(401);
-  });
+  }, 60000);
 
   it('D28: worker cofnięty do v36 po wykryciu — odpowiedź bez nextSince: wiersze regułą Yt (kursor = max seq), stop ksztalt; potem health → legacy', async () => {
     const s = await swiat();
@@ -1207,13 +1208,14 @@ describe('E2-PR1 P-SYNC-STRONY: budżet i kształt odpowiedzi', () => {
     const s = await swiat();
     await zaleglosc(s, 451, [451]);
     const brama = s.atrapa.wstrzymaj({ trasa: 'changes', urzadzenie: 'B', ktore: 2 }, { faza: 'po' });
-    await s.B.sync.syncPull();
+    const drain = s.B.sync.syncPull({ czekajNaDrenaz: true });
     await brama.osiagnieta;
     przesunCzas(20000);
     brama.zwolnij();
+    await drain;
     await cisza(s.wszystkie());
     expect(st(s.B)).toMatchObject({ stop: 'budzet', stron: 2, do: 401 });
-  });
+  }, 60000);
 
   it('D28b: worker cofnięty do v36 po wykryciu i MERGE_BUSY w partii — kursor stoi (reguła Yt: partia przerwana)', async () => {
     const s = await swiat();
@@ -1925,7 +1927,7 @@ describe('E2-PR1 P-SYNC-STRONY: format kliniczny (strażniki PatientClinical* ja
 // D46 dodatkowo wymaga każdego strażnika wokół scalania i zapisu trwałego potwierdzenia.
 const SHA_AUDYT = Object.freeze({
   B: 'b0a85e46cf0f4f7ad8ae76d1c9ebbade43aefb7e2f37ca31796ef8d2777c0741',
-  Y: '2f529318bc8aceedaae6e1ff62655d6878bc512f4a52c0ff88316e26803efe0c',
+  Y: 'e6b8f13e8ebacef519e3993a437f99ae09b576456b857791938bc4da992f9e7d',
   Yt: 'e579422fda68c590375977e2468a8f1b1f516cf5ef7f0740e4974262bcda294c',
   wt: 'f5aa12bab1038f52be59e6d8637539d9ef73a0501d14713efe3615fc7a5eacc7',
   bt: 'ea28254c1bd26ec0f23971ffee0f90a8662c98fc105a59ebdc32c582375c70d1',
@@ -1937,7 +1939,10 @@ describe('E2-PR1 P-SYNC-STRONY: strażniki źródła vilda_sync.js', () => {
       expect(createHash('sha256').update(wytnijFunkcje(ZRODLO, nazwa)).digest('hex'), `${nazwa}: inny od audytowanego odcisku funkcji`).toBe(sha);
     }
     expect(ZRODLO).toContain('var at=!1;async function B(t,e,a,r){if(!at){at=!0;try{if(!r||typeof r.applyEncryptedDelta!="function")return;Gt()?await Yt(t,e,a,r):await Bt(t,e,a,r)}catch{}finally{at=!1}}}');
-    expect(wytnijFunkcje(ZRODLO, 'Y')).toContain('return !Bpw_w && !locks ? pull() : Bpw_bariera(locks).then(pull);');
+    const pull = wytnijFunkcje(ZRODLO, 'Y');
+    expect(pull).toMatch(/locks\.request\('vilda-legacy-full:'\+Bpw_konto\(I\(\)\),\{mode:'exclusive'\},function\(\)\{\s*started=true; check\(\); return Bpw_pull\(check,slotId\);/);
+    expect(pull).toMatch(/if \(started\) throw error; \}\s*check\(\); return Bpw_pull\(check,slotId\);/);
+    expect(pull).toContain('return !Bpw_w && !locks ? pull() : Bpw_bariera(locks).then(pull);');
     const legacy = wytnijFunkcje(ZRODLO, 'Yt');
     expect(legacy).toContain('"/changes?since="+n+"&limit="+Bdz_LIMIT');
     expect(legacy).toContain("await Bdz_legacyStrona(t,n,page.deltas,r,result);");

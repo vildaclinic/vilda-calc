@@ -94,7 +94,7 @@ async function refreshEntitlement(){
   try{
     if(!current())return unknown;
     const wait=Number(r.localStorage.getItem('vilda-sync-rl-until-v1'))-Date.now();
-    if(wait>0)await new Promise(resolve=>r.setTimeout(resolve,wait+1200));
+    if(wait>0)await new Promise(resolve=>{r.setTimeout(resolve,wait+1200);});
     if(!current())return unknown;
     const material=await vault.getSyncMaterial();if(!current()||!material?.slotId||!material.authToken)return unknown;
     const base=String(r.VILDA_SYNC_WORKER_URL||'https://vilda-sync.maciej-4b9.workers.dev').replace(/\/$/,'');

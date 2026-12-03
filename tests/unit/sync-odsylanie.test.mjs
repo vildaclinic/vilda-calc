@@ -342,8 +342,11 @@ async function koperta(B, k) {
 const kopertaSnap = (B, P, sid) => B.ev.buildSnapshotEvent(P, sid, null).then((k) => koperta(B, k));
 // Koperta z jawnej treści (kopia koperty buildera po zmianie) — jak od innej wersji aplikacji.
 async function zTresci(B, k) { return { env: (await B.ev.encryptEvent(k)).env, k }; }
-async function zastosuj(o, env) {
-  const r = await o.ev.applyEncryptedEvent(env);
+async function zastosuj(o, message) {
+  const expected = message.eid
+    ? { slotId: (await o.v.getSyncMaterial()).slotId, epoch: 0, eid: message.eid }
+    : undefined;
+  const r = await o.ev.applyEncryptedEvent(message.eid ? message.env : message, expected);
   await o.gotowe();
   return r;
 }
@@ -1061,17 +1064,17 @@ describe('wiersz echa w łańcuchu dopisań — krok, przegląd, odbiorcy, łąc
     const echoA = wierszeOd(o, s0).filter((w) => w.kind === 'snap');
     expect(echoA.map(opis), 'A: wiersz echa').toEqual([['snap', `${k.P}/${v}`, 'pending']]);
     const sB = ostatni(B);
-    expect((await zastosuj(B, echoA[0].env)).status).toBe('applied');
+    expect((await zastosuj(B, echoA[0])).status).toBe('applied');
     expect(await stanWersji(B, k.P, v), 'B: zapisany rekord złożony A').toEqual(await stanWersji(o, k.P, v));
     expect(wierszeOd(B, sB).map(opis), 'B: bez echa').toEqual([]);
     const sC = ostatni(C);
-    expect((await zastosuj(C, echoA[0].env)).status).toBe('applied');
+    expect((await zastosuj(C, echoA[0])).status).toBe('applied');
     const stanC = await stanWersji(C, k.P, v);
     expect([stanC.masa, stanC.gwiazdka], 'C: złączenie (poprawka C z gwiazdką A)').toEqual([19.4, true]);
     const echoC = wierszeOd(C, sC).filter((w) => w.kind === 'snap');
     expect(echoC.map(opis), 'C: jedno echo złączenia').toEqual([['snap', `${k.P}/${v}`, 'pending']]);
     const s1 = ostatni(o);
-    expect((await zastosuj(o, echoC[0].env)).status).toBe('applied');
+    expect((await zastosuj(o, echoC[0])).status).toBe('applied');
     expect(await stanWersji(o, k.P, v), 'A: złączenie C').toEqual(stanC);
     expect(wierszeOd(o, s1).map(opis), 'A: koniec — bez echa').toEqual([]);
   }, 2 * CZAS);
@@ -1094,7 +1097,7 @@ describe('wiersz echa w łańcuchu dopisań — krok, przegląd, odbiorcy, łąc
     // (c) B przyjmuje wiersz A (gwiazdka) i ją zdejmuje (później niż gwiazdka A); A poprawia v jeszcze raz (później niż
     // zdjęcie) i zapisuje nową wersję w (wiersz innej encji za czekającym wierszem v); koperta B u A składa treść A
     // bez gwiazdki — echo v z wierszem w między nim a wierszem własnym v.
-    expect((await zastosuj(s.B, poWlasnym[0].env)).status, 'kontrola (c): B przyjmuje wiersz A').toBe('applied');
+    expect((await zastosuj(s.B, poWlasnym[0])).status, 'kontrola (c): B przyjmuje wiersz A').toBe('applied');
     tik(MIN);
     await gwiazdka(s.B, s.P, s.v, false);
     const kB2 = await kopertaSnap(s.B, s.P, s.v);
@@ -2431,7 +2434,7 @@ describe('odsyłanie wpisów Kosza: odbiorcy, samo wygaśnięcie treści i okno 
     const odeslane = wierszeKosza(o, s0);
     expect(odeslane.map(opis), 'kontrola: wiersz odsyłania A').toEqual([['stomb', s.v, 'pending']]);
     const sC = ostatni(C);
-    expect((await zastosuj(C, odeslane[0].env)).status).toBe('applied');
+    expect((await zastosuj(C, odeslane[0])).status).toBe('applied');
     expect(await C.v.getPatient(s.P), 'karta P zostaje usunięta').toBe(null);
     expect((await C.v.listTrashedSnapshots()).filter((e) => e.snapshotId === s.v && e.patientExists), 'okno Kosza bez wiersza karty P').toEqual([]);
     expect(wierszeOd(C, sC).map(opis), 'bez odesłań').toEqual([]);
@@ -2493,7 +2496,7 @@ describe('odsyłanie wpisów Kosza: odbiorcy, samo wygaśnięcie treści i okno 
       const nowe = wierszeOd(X, s0);
       const wpisy = nowe.length === 1 ? (await trescWierszaKosza(X, nowe[0])).wpisy : null;
       const sY = ostatni(Y);
-      if (nowe.length === 1) expect((await zastosuj(Y, nowe[0].env)).status, `${nazwa}: odbiorca`).toBe('applied');
+      if (nowe.length === 1) expect((await zastosuj(Y, nowe[0])).status, `${nazwa}: odbiorca`).toBe('applied');
       const w = await widokKoszaObu(o, X, Y, s.P, s.v);
       wynik.push({ nazwa, wiersze: nowe.map((x) => x.kind), wpisy, odbiorca: wierszeOd(Y, sY).map(opis), widokRowny: JSON.stringify(w.X) === JSON.stringify(w.Y), oknoKosza: !!w.X.wiersz });
     }
@@ -2579,16 +2582,16 @@ describe('odsyłanie wpisów Kosza: odbiorcy, samo wygaśnięcie treści i okno 
     expect(await Promise.all(odA.map(async (w) => (await trescWierszaKosza(o, w)).wpisy.map((x) => [x.gwiazdka, x.tresc]))), 'A po granicy: jeden wiersz bez treści, z gwiazdką').toEqual([[[true, false]]]);
     ustawZegar(Date.parse(e.deletedAtISO) + 2 * MIN);
     const sX = ostatni(X);
-    expect((await zastosuj(X, odA[0].env)).status).toBe('applied');
+    expect((await zastosuj(X, odA[0])).status).toBe('applied');
     expect((await wpisyEksportu(X, s.v)).map((x) => [!!(x.gwiazdka && x.gwiazdka.pin), !!x.payload]), 'kontrola: B zachowuje treść, przyjmuje gwiazdkę').toEqual([[true, true]]);
     const odX = wierszeOd(X, sX);
     expect(await Promise.all(odX.map(async (w) => (await trescWierszaKosza(X, w)).wpisy.map((x) => [x.gwiazdka, x.tresc]))), 'B przed granicą: jedno złączenie z gwiazdką i treścią').toEqual([[[true, true]]]);
     ustawZegar(granica + 2);
     const sA2 = ostatni(o);
-    expect((await zastosuj(o, odX[0].env)).status).toBe('applied');
+    expect((await zastosuj(o, odX[0])).status).toBe('applied');
     expect(wierszeOd(o, sA2).map(opis), 'A po złączeniu B: nic').toEqual([]);
     const sX2 = ostatni(X);
-    expect((await zastosuj(X, odA[0].env)).status).toBe('applied');
+    expect((await zastosuj(X, odA[0])).status).toBe('applied');
     expect(wierszeOd(X, sX2).map(opis), 'B po granicy, kolejne zdarzenie z v: 0').toEqual([]);
   }, 2 * CZAS);
 
@@ -2679,7 +2682,7 @@ describe('odsyłanie ukrytego wpisu Kosza karty usuniętej: późniejsza wersja 
     expect(stomb.map(opis), 'kontrola: wiersz odsyłania A').toEqual([['stomb', s.v, 'pending']]);
     const sB = ostatni(s.B);
     const kPt = await koperta(o, await o.ev.buildPatientTombstoneEvent(s.P, null));
-    expect([(await zastosuj(s.B, kPt.env)).status, (await zastosuj(s.B, stomb[0].env)).status], 'statusy u B').toEqual(['applied', 'applied']);
+    expect([(await zastosuj(s.B, kPt.env)).status, (await zastosuj(s.B, stomb[0])).status], 'statusy u B').toEqual(['applied', 'applied']);
     expect(await stanUkrytego(s.B, s), 'B: karta usunięta, wpis ukryty').toEqual({ kartaP: false, vWKarcie: false, kosz: KOSZ_V_UKRYTY });
     expect((await s.B.v.listTrashedSnapshots()).filter((e) => e.snapshotId === s.v && e.patientExists), 'okno Kosza B bez wiersza karty P').toEqual([]);
     expect(wierszeOd(s.B, sB).map(opis), 'B: wiersze').toEqual([]);
@@ -2695,7 +2698,7 @@ describe('odsyłanie ukrytego wpisu Kosza karty usuniętej: późniejsza wersja 
     const stomb = x.wiersze.filter((w) => w.kind === 'stomb');
     expect(stomb.map(opis), 'kontrola: wiersz odsyłania A').toEqual([['stomb', s.v, 'pending']]);
     const sC = ostatni(C);
-    expect((await zastosuj(C, stomb[0].env)).status, 'status u kopii').toBe('applied');
+    expect((await zastosuj(C, stomb[0])).status, 'status u kopii').toBe('applied');
     expect(await stanUkrytego(C, s), 'kopia: karta usunięta, wpis ukryty').toEqual({ kartaP: false, vWKarcie: false, kosz: KOSZ_V_UKRYTY });
     expect(wierszeOd(C, sC).map(opis), 'kopia: wiersze').toEqual([]);
   }, CZAS);
@@ -2908,7 +2911,7 @@ describe('odsyłanie ukrytego wpisu Kosza: „Usuń pacjenta” we własnym i w 
       const wiersze = wierszeOd(o, s0);
       const sB = ostatni(s.B);
       const statusy = [];
-      for (const w of wiersze) statusy.push([w.kind, (await zastosuj(s.B, w.env)).status]);
+      for (const w of wiersze) statusy.push([w.kind, (await zastosuj(s.B, w)).status]);
       expect(przed, 'przed zwolnieniem').toEqual(WSTRZYMANE_USUN[sklep]);
       expect([r.status, wiersze.map(etykietyWierszy(s))], 'po zwolnieniu: wynik i wiersze').toEqual(['applied', [['ptomb', 'P', 'pending'], ['stomb', 'v', 'pending']]]);
       expect(await stanUkrytego(o, s), 'A: karta usunięta, wpis ukryty').toEqual({ kartaP: false, vWKarcie: false, kosz: KOSZ_V_UKRYTY });
@@ -2938,7 +2941,7 @@ describe('odsyłanie ukrytego wpisu Kosza: „Usuń pacjenta” we własnym i w 
     const wiersze = wierszeOd(o, s0);
     const sB = ostatni(s.B);
     const statusy = [];
-    for (const w of wiersze.filter((x) => x.entityKey !== s.q)) statusy.push([w.kind, (await zastosuj(s.B, w.env)).status]);
+    for (const w of wiersze.filter((x) => x.entityKey !== s.q)) statusy.push([w.kind, (await zastosuj(s.B, w)).status]);
     expect([usun, r.status, wKroku], 'usuwanie, zastosowanie i wiersze w otwartym kroku').toEqual(['gotowe', 'applied', []]);
     expect(wiersze.map(etykietyWierszy(s)), 'po końcu kroku: kolejność rangą').toEqual([['stomb', 'v', 'pending'], ['stomb', 'q', 'pending'], ['ptomb', 'P', 'pending']]);
     expect(await stanUkrytego(o, s), 'A: karta usunięta, wpis ukryty').toEqual({ kartaP: false, vWKarcie: false, kosz: KOSZ_V_UKRYTY });

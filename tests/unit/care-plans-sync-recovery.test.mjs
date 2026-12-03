@@ -1,3 +1,4 @@
+import { fictionalSnapshotHead, fictionalSnapshotResponse } from '../support/fictional-snapshot.mjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
@@ -16,15 +17,27 @@ async function fixture({ cloudOnly = false, hasAPI = true } = {}) {
     id: 'care-plan-fictional', patientId: 'fictional-care-patient', category: 'care-plan', title: 'Fikcyjny plan kontroli',
     careContext: { version: 1, role: 'plan', steps: [], log: [] },
   }] };
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const encrypted = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key,
-    new TextEncoder().encode(JSON.stringify(payload))));
-  const blob = new Uint8Array(iv.length + encrypted.length); blob.set(iv); blob.set(encrypted, iv.length);
-  const state = { gaps: true, unlocked: true, account: 'fictional-care-account', etag: 'CARE-E1', requests: [], blobStatus: 200,
-    keepGaps: false, mergeError: null, mergeGate: null };
+  let blob,head;
+  async function publish(revision) {
+    const bound=revision>1, marker={purpose:'vilda-full-state',slotId:SLOT,epoch:0,revision,coveredThrough:0};
+    const contents=bound ? {...payload,fullStateCheckpoint:marker} : payload;
+    const iv=crypto.getRandomValues(new Uint8Array(12));
+    const encrypted=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(JSON.stringify(contents))));
+    blob=new Uint8Array(iv.length+encrypted.length); blob.set(iv); blob.set(encrypted,iv.length);
+    head=fictionalSnapshotHead(SLOT,blob,{revision,bound});
+  }
+  await publish(1);
+  const state={gaps:true,unlocked:true,account:'fictional-care-account',etag:head.etag,requests:[],blobStatus:200,
+    keepGaps:false,mergeError:null,mergeGate:null};
+  state.next=async()=>{await publish(head.revision+1);state.etag=head.etag;};
+  const applied=new Map([[state.account,head.digest]]);
   const listeners = { note: [], lock: [], unlock: [] };
   state.notify = kind => listeners[kind].forEach(callback => callback());
   const vault = {
+    confirmLegacySnapshot:async (receipt,done)=>{
+      if(done)applied.set(state.account,receipt.digest);
+      return applied.get(state.account)===receipt.digest;
+    },
     isUnlocked: () => state.unlocked, getCurrentUser: () => ({ userId: state.account }),
     isCloudOnlyMode: () => cloudOnly, isPersistentCloudCacheEnabled: () => cloudOnly,
     isEphemeralMode: () => false, onUnlock: callback => { listeners.unlock.push(callback); },
@@ -32,7 +45,7 @@ async function fixture({ cloudOnly = false, hasAPI = true } = {}) {
     listPatients: async () => payload.patients,
     getSyncMaterial: async () => ({ slotId: SLOT, authToken: 'FICTIONAL', syncEncKey: key }),
     mergeSyncPayload: vi.fn(async incoming => {
-      expect(incoming).toEqual(payload);
+      expect(incoming).toMatchObject(payload);
       if (state.mergeGate) await state.mergeGate;
       if (state.mergeError) throw state.mergeError;
       if (!state.keepGaps) state.gaps = false;
@@ -40,7 +53,7 @@ async function fixture({ cloudOnly = false, hasAPI = true } = {}) {
     }),
   };
   if (hasAPI) vault.needsCarePlanSyncRepair = vi.fn(async () => state.gaps);
-  const win = { localStorage: storage({ [`vilda-sync-state-v1:${SLOT}`]: JSON.stringify({ registered: true, localEtag: state.etag }),
+  const win = { crypto:globalThis.crypto, localStorage: storage({ [`vilda-sync-state-v1:${SLOT}`]: JSON.stringify({ registered: true, localEtag: state.etag }),
       [`vilda-cloud-etag-v1:${SLOT}`]: state.etag }), sessionStorage: storage(), navigator: {},
     document: { dispatchEvent() {}, addEventListener() {}, removeEventListener() {} },
     addEventListener() {}, removeEventListener() {}, VildaVault: vault };
@@ -49,6 +62,7 @@ async function fixture({ cloudOnly = false, hasAPI = true } = {}) {
     const path = new URL(url).pathname.split('/').at(-1);
     const headers = new Headers(init.headers);
     state.requests.push({ path, ifNoneMatch: headers.get('If-None-Match') });
+    if (path === 'snapshot') return fictionalSnapshotResponse(url,head);
     if (path === 'status') return Response.json({ etag: state.etag, size: blob.length });
     if (path === 'blob') {
       if (state.blobStatus !== 200) return Response.json({}, { status: state.blobStatus });
@@ -128,7 +142,7 @@ describe('Care-plan recovery from an already acknowledged cloud version', () => 
     expect((await f.sync.syncPull()).action).toBe('merged');
     for (let i = 0; i < 3; i += 1) expect((await f.sync.syncPull()).action).toBe('up-to-date');
     expect(f.blobGets()).toHaveLength(1);
-    f.state.etag = 'CARE-E2';
+    await f.state.next();
     expect((await f.sync.syncPull()).action).toBe('merged');
     expect(f.blobGets()).toHaveLength(2);
   });

@@ -78,7 +78,7 @@
 // emisji — tylko na sejfie z hakami), HK16 ×2 (hooki VildaVault i 39 kluczy _eventLog bez zmian — od E2-PR4c z markSyncCaughtUp, ładunki hooków równe na
 // sejfie i sejfie bez wstawek); w HK14 część haka H1 (bez pfull i bez odczytu bramki w kroku importu).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
+import { zastosujWierszDziennika,
   SKRYPTY_PUNKTU, drugieOkno, naAtrapie, nazwaBazy, oknoMagazynu, przechwycZadaniaWTle,
 } from '../support/okno-magazynu.mjs';
 import { HASLO_A, magazynZRejestrem, naglowek, okno as oknoSesji } from './sesja-zapisu-uprzaz.mjs';
@@ -248,7 +248,7 @@ async function kopertaNagrobka(B, P) {
 }
 async function zastosuj(Y, wiersze) {
   const s = [];
-  for (const w of wiersze) s.push((await Y.ev.applyEncryptedEvent(w.env)).status);
+  for (const w of wiersze) s.push((await (w.eid ? zastosujWierszDziennika(Y, w) : Y.ev.applyEncryptedEvent(w.env))).status);
   await Y.cisza();
   return s;
 }

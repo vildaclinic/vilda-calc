@@ -47,6 +47,7 @@ it('authenticates the submitted event, slot and epoch before a merge or echo ack
   const unrelated = {...frame,eid:randomUUID()};
   expect((await reader.sync.applyRealtimeFrame(unrelated)).ok).toBe(false);
   expect((await reader.sync.applyRealtimeFrame({...frame,seq:3})).ok).toBe(false);
+  expect((await reader.sync.applyRealtimeFrame({...frame,stored:false})).ok).toBe(false);
   expect(reader.sync.getChangesCursor(reader.slotId)).toBe(0);
   expect(await reader.vault.getPatient(card.patientId)).toBeNull();
   expect(await reader.sync.applyRealtimeFrame(frame)).toMatchObject({ok:true,status:'applied',kursor:true,zmiana:true});

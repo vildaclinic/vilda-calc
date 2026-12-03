@@ -1,3 +1,5 @@
+import { fictionalSnapshotHead, fictionalSnapshotResponse, fictionalSnapshotCommit } from '../support/fictional-snapshot.mjs';
+import { fictionalCloudLicense } from '../support/fictional-cloud-license.mjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
@@ -7,6 +9,7 @@ const SLOT = 'f'.repeat(64);
 const LEGACY = Object.freeze({ mode: 'legacy', code: null, writeAvailable: false });
 const BLOCKED = Object.freeze({ mode: 'protected-unavailable', code: 'IDENTITY_BOOTSTRAP_UNVERIFIED', writeAvailable: false });
 const PAYLOAD = { patients: [{ patientId: 'FICTIONAL-ROUTING-PATIENT' }] };
+const APPLIED = fictionalSnapshotHead(SLOT,new Uint8Array(32).fill(17));
 const STATE_KEY = `vilda-sync-state-v1:${SLOT}`;
 const deferred = () => { let resolve; const promise = new Promise(done => { resolve = done; }); return { promise, resolve }; };
 
@@ -22,7 +25,7 @@ function device({ selection = LEGACY, missingSelector = false, registered = fals
   let route = selection;
   const sessions = new WeakSet();
   const material = { slotId: SLOT, authToken: 'FICTIONAL-TOKEN', authTokenHash: 'FICTIONAL-HASH', syncEncKey: key };
-  const vault = { isUnlocked: () => true, isCloudOnlyMode: () => false,
+  const vault = { confirmLegacySnapshot:vi.fn(async () => registered), isUnlocked: () => true, isCloudOnlyMode: () => false,
     getSyncMaterial: vi.fn(async () => material), exportSyncPayload: vi.fn(async () => PAYLOAD),
     mergeSyncPayload: vi.fn(async () => ({})), applyEncryptedDelta: vi.fn(async () => ({})),
     rotateSyncIdentity: vi.fn(), listPatients: vi.fn(async () => PAYLOAD.patients),
@@ -32,8 +35,8 @@ function device({ selection = LEGACY, missingSelector = false, registered = fals
       return true;
     }) };
   if (!missingSelector) vault.selectPatientClinicalRoute = vi.fn(() => route);
-  const win = { VILDA_SYNC_WORKER_URL: 'https://vilda-sync.maciej-4b9.workers.dev', VildaVault: vault, localStorage: storage(registered ? {
-    [STATE_KEY]: JSON.stringify({ registered: true, localEtag: 'fictional-E0', lastSyncAt: null }),
+  const win = { crypto:globalThis.crypto, VildaProAccess:fictionalCloudLicense, VILDA_SYNC_WORKER_URL: 'https://vilda-sync.maciej-4b9.workers.dev', VildaVault: vault, localStorage: storage(registered ? {
+    [STATE_KEY]: JSON.stringify({ registered: true, localEtag: APPLIED.etag, lastSyncAt: null }),
   } : {}), sessionStorage: storage({ 'vilda-sync-pulled-v1': '1' }),
   document: { dispatchEvent: vi.fn() } };
   win.window = win; win.self = win; win.top = win;
@@ -102,17 +105,17 @@ describe('patient clinical authority routing in the actual sync module', () => {
     expect(fetch).not.toHaveBeenCalled(); expect(d.win.localStorage.setItem).not.toHaveBeenCalled();
   });
 
-  it.each([false, true])('keeps the one-request legacy pull unchanged (old bundle = %s)', async missingSelector => {
-    const fetch = vi.fn(async () => new Response('{}', { status: 401 })); vi.stubGlobal('fetch', fetch);
-    const d = device({ missingSelector });
-    await expect(d.sync.syncPull()).resolves.toEqual({ action: 'not-registered', httpStatus: 401 });
+  it.each([false, true])('checks the live account before interpreting a missing legacy slot (old selector = %s)', async missingSelector => {
+    const fetch = vi.fn(async url => new URL(url).pathname.endsWith('/snapshot')
+      ? fictionalSnapshotResponse(url,fictionalSnapshotHead(SLOT)) : new Response('{}',{status:401}));
+    vi.stubGlobal('fetch',fetch);
+    const d=device({missingSelector});
+    await expect(d.sync.syncPull()).resolves.toEqual({action:'not-registered',httpStatus:401});
     expect(d.vault.getSyncMaterial).toHaveBeenCalledTimes(1);
     expect(d.vault.exportSyncPayload).not.toHaveBeenCalled(); expect(d.vault.listPatients).not.toHaveBeenCalled();
-    expect(fetch).toHaveBeenCalledTimes(1);
-    const [url, options] = fetch.mock.calls[0];
-    expect(url).toBe(`https://vilda-sync.maciej-4b9.workers.dev/v1/slots/${SLOT}/status`);
-    expect(options).toMatchObject({ cache: 'no-store', method: 'GET', headers: { Authorization: 'Bearer FICTIONAL-TOKEN' }, signal: expect.any(AbortSignal) });
-    expect(Object.keys(options).sort()).toEqual(['cache', 'headers', 'method', 'signal']);
+    expect(fetch.mock.calls.map(([url])=>new URL(url).pathname)).toEqual([`/v4/slots/${SLOT}/snapshot`,`/v1/slots/${SLOT}/status`]);
+    for (const [,options] of fetch.mock.calls) expect(options).toMatchObject({method:'GET',cache:'no-store',
+      headers:{Authorization:'Bearer FICTIONAL-TOKEN'},signal:expect.any(AbortSignal)});
     expect(d.win.localStorage.setItem).not.toHaveBeenCalled();
   });
 
@@ -129,8 +132,8 @@ describe('patient clinical authority routing in the actual sync module', () => {
   it('keeps new-device registration and the local vault intact when the blob exceeds the limit', async () => {
     const d = device();
     const limit = d.win.VildaNetworkBody.limits.blob;
-    const fetch = vi.fn(async url => url.endsWith('/status')
-      ? Response.json({ etag: 'FICTIONAL-REMOTE', size: limit + 1 })
+    const fetch = vi.fn(async url => new URL(url).pathname.endsWith('/snapshot') ? fictionalSnapshotResponse(url,APPLIED) : url.endsWith('/status')
+      ? Response.json({ etag: APPLIED.etag, size: limit + 1 })
       : new Response('fictional', { headers: { 'Content-Length': String(limit + 1) } }));
     vi.stubGlobal('fetch', fetch);
     await expect(d.sync.syncPull()).rejects.toMatchObject({ code: 'RESPONSE_TOO_LARGE' });
@@ -143,7 +146,7 @@ describe('patient clinical authority routing in the actual sync module', () => {
     const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
     const d = device({ registered: true, key });
     const control = d.win.VildaNetworkBody.limits.control;
-    const fetch = vi.fn(async () => Response.json({ etag: 'a'.repeat(control) }));
+    const fetch=vi.fn(async url=>new URL(url).pathname.endsWith('/snapshot') ? fictionalSnapshotResponse(url,APPLIED) : Response.json({etag:'a'.repeat(control)}));
     vi.stubGlobal('fetch', fetch);
     const before = d.win.localStorage.getItem(STATE_KEY);
     await expect(d.sync.syncPush()).rejects.toMatchObject({ code: 'RESPONSE_TOO_LARGE' });
@@ -158,21 +161,21 @@ describe('patient clinical authority routing in the actual sync module', () => {
       controller.enqueue(new TextEncoder().encode(JSON.stringify(await held.promise)));
       controller.close();
     });
-    const fetch = vi.fn(async () => new Response(new ReadableStream({ pull }))); vi.stubGlobal('fetch', fetch);
+    const fetch=vi.fn(async url=>new URL(url).pathname.endsWith('/snapshot') ? fictionalSnapshotResponse(url,APPLIED) : new Response(new ReadableStream({pull}))); vi.stubGlobal('fetch', fetch);
     const d = device({ registered: true, key }), originalState = d.win.localStorage.getItem(STATE_KEY);
     const pending = d.sync.syncPush();
     await vi.waitFor(() => expect(pull).toHaveBeenCalledTimes(1));
     d.setRoute(BLOCKED); held.resolve({ etag: 'fictional-E1' });
     await expect(pending).rejects.toMatchObject({ code: BLOCKED.code });
-    expect(fetch).toHaveBeenCalledTimes(1); expect(d.win.localStorage.getItem(STATE_KEY)).toBe(originalState);
+    expect(fetch).toHaveBeenCalledTimes(2); expect(d.win.localStorage.getItem(STATE_KEY)).toBe(originalState);
     expect(d.win.localStorage.setItem).not.toHaveBeenCalled();
   });
 
   it('leaves the detached delta cursor unacknowledged when selection changes during apply', async () => {
     const held = deferred(), checkedAfterApply = deferred();
     const d = device({ registered: true }); d.vault.applyEncryptedDelta.mockReturnValue(held.promise);
-    const fetch = vi.fn(async url => new Response(JSON.stringify(url.endsWith('/status')
-      ? { etag: 'fictional-E0', size: 100 }
+    const fetch = vi.fn(async url => new URL(url).pathname.endsWith('/snapshot') ? fictionalSnapshotResponse(url,APPLIED) : new Response(JSON.stringify(url.endsWith('/status')
+      ? { etag: APPLIED.etag, size: 100 }
       : { deltas: [{ seq: 1, payload: { fictional: 'encrypted-delta' } }], headSeq: 1 }), { status: 200 }));
     vi.stubGlobal('fetch', fetch);
     await expect(d.sync.syncPull()).resolves.toMatchObject({ action: 'up-to-date' });
@@ -182,26 +185,32 @@ describe('patient clinical authority routing in the actual sync module', () => {
       return BLOCKED;
     });
     held.resolve({ addedPatientCount: 1 }); await checkedAfterApply.promise;
-    expect(d.win.localStorage.getItem(`vilda-sync-cursor-v1:${SLOT}`)).toBeNull();
+    expect(d.win.localStorage.getItem(`vilda-sync-cursor-v2:0:${SLOT}`)).toBeNull();
     expect(d.win.document.dispatchEvent.mock.calls.some(([event]) => event.type === 'vilda:sync-merged')).toBe(false);
     expect(d.vault.applyEncryptedDelta).toHaveBeenCalledTimes(1);
   });
 
-  it('retains the legacy upload request, encryption payload and material/export counts', async () => {
-    const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
-    const fetch = vi.fn(async () => new Response(JSON.stringify({ etag: 'fictional-E1' }), { status: 200 })); vi.stubGlobal('fetch', fetch);
-    const d = device({ registered: true, key });
-    await expect(d.sync.syncPush({ keepalive: true })).resolves.toMatchObject({ action: 'uploaded', etag: 'fictional-E1' });
+  it('publishes the encrypted payload once using a scoped parent revision and independently checked receipt', async () => {
+    const key=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+    let head=APPLIED;
+    const fetch=vi.fn(async(url,request)=>{
+      if(new URL(url).pathname.endsWith('/snapshot'))return fictionalSnapshotResponse(url,head);
+      head=fictionalSnapshotCommit(url,request.body,head);
+      expect(head).toBeTruthy(); return Response.json({etag:head.etag});
+    });
+    vi.stubGlobal('fetch',fetch);
+    const d=device({registered:true,key});
+    await expect(d.sync.syncPush({keepalive:true})).resolves.toMatchObject({action:'uploaded'});
     expect(d.vault.getSyncMaterial).toHaveBeenCalledTimes(1); expect(d.vault.exportSyncPayload).toHaveBeenCalledTimes(1);
-    expect(fetch).toHaveBeenCalledTimes(1);
-    const [url, request] = fetch.mock.calls[0], encrypted = new Uint8Array(request.body);
-    expect(url).toBe(`https://vilda-sync.maciej-4b9.workers.dev/v1/slots/${SLOT}/blob`);
-    expect(request).toMatchObject({ method: 'PUT', keepalive: true,
-      headers: { 'Content-Type': 'application/octet-stream', Authorization: 'Bearer FICTIONAL-TOKEN', 'If-Match': '"fictional-E0"' } });
-    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: encrypted.slice(0, 12) }, key, encrypted.slice(12));
-    expect(new TextDecoder().decode(plain)).toBe(JSON.stringify(PAYLOAD));
-    expect(encrypted.byteLength).toBe(new TextEncoder().encode(JSON.stringify(PAYLOAD)).byteLength + 28);
-    expect(JSON.parse(d.win.localStorage.getItem(STATE_KEY))).toMatchObject({ registered: true, localEtag: 'fictional-E1' });
+    expect(fetch.mock.calls.map(([url])=>new URL(url).pathname.split('/').at(-1))).toEqual(['snapshot','snapshot-commit','snapshot']);
+    const [url,request]=fetch.mock.calls[1], encrypted=new Uint8Array(request.body);
+    expect(new URL(url).searchParams.get('previous')).toBe(APPLIED.etag);
+    expect(request).toMatchObject({method:'POST',keepalive:true,headers:{'Content-Type':'application/octet-stream',Authorization:'Bearer FICTIONAL-TOKEN'}});
+    const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:encrypted.slice(0,12)},key,encrypted.slice(12));
+    const expected={...PAYLOAD,fullStateCheckpoint:{purpose:'vilda-full-state',slotId:SLOT,epoch:0,revision:2,coveredThrough:0}};
+    expect(JSON.parse(new TextDecoder().decode(plain))).toEqual(expected);
+    expect(encrypted.byteLength).toBe(new TextEncoder().encode(JSON.stringify(expected)).length+28);
+    expect(JSON.parse(d.win.localStorage.getItem(STATE_KEY)).localEtag).toBe(head.etag);
   });
 
   it('keeps the established independent library transport while the clinical route is blocked', async () => {

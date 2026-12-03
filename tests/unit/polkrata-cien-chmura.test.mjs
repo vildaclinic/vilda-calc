@@ -353,7 +353,7 @@ describe('P-CIEN-POZA-LISTA: tryb chmurowy — cień tylko w pamięci dokumentu,
   it('konto przełączone z trybu lokalnego: rekordy cienia z trwałej bazy przechodzą do części sesyjnej przy pierwszym użyciu', async () => {
     sztucznyZegar();
     const K = await urzadzenie('K'), C = await urzadzenie('C');
-    const P = await urzadzenie('P'); // tryb lokalny: magazyn cienia w „IndexedDB” (__px)
+    const P = await urzadzenie('P', 'N', fictionalCloudLicense); // tryb lokalny: magazyn cienia w „IndexedDB” (__px)
     let pid = null; const ids = [];
     for (let i = 0; i < 12; i += 1) { const r = await zapisz(K, jan(100 + i, 20 + i), pid ? { patientId: pid } : {}); pid = r.patientId; ids.push(r.snapshotId); }
     przesunZegar(M); await sync(K, P); await sync(K, C);

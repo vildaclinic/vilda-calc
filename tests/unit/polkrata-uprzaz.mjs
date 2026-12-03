@@ -38,9 +38,10 @@ function okno(app, ls) {
   return win;
 }
 let licznik = 0;
-export async function urzadzenie(nazwa, app = 'N') {
+export async function urzadzenie(nazwa, app = 'N', license) {
   licznik += 1;
   const win = okno(app);
+  if (license) win.VildaProAccess = license;
   const v = win.VildaVault;
   const baza = v.createInMemoryAdapter();
   const licz = { lista: 0, wersje: 0, karty: 0 };

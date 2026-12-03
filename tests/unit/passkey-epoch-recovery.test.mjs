@@ -6,7 +6,8 @@ afterEach(() => vi.unstubAllGlobals());
 
 it.each(['new','legacy'])('recovers a %s passkey, keeps the device password until a global change, and honors revocation', async mode => {
   const credentialId = 'synthetic-credential', prf = new Uint8Array(32).fill(17);
-  let staleHead, head, blob, envelope, approved = [], devices = new Set(), recoveredCapabilities = [];
+  let head, blob, envelope, approved = [], devices = new Set(), recoveredCapabilities = [];
+  let probe = null;
   const digest = async text => Buffer.from(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))).toString('hex');
   const recipients = () => approved.map(({deviceHash,recoveryPublicKey}) => ({deviceHash,recoveryPublicKey}));
   vi.stubGlobal('fetch', async (url, options) => {
@@ -28,8 +29,13 @@ it.each(['new','legacy'])('recovers a %s passkey, keeps the device password unti
     if (action === 'state' || action === 'blob' || action === 'commit') {
       expect(devices.has(deviceHash)).toBe(true);
       if (action === 'state') {
-        const current = {...head,challenge:searchParams.get('challenge'),recoveryRecipients:recipients()};
-        if (staleHead && current.challenge) Object.assign(current,staleHead);
+        const challenge = searchParams.get('challenge');
+        const current = {...head,challenge,recoveryRecipients:recipients()};
+        if (probe && probe.deviceHash === deviceHash) {
+          expect(challenge).toMatch(/^[a-f0-9]{64}$/);
+          Object.assign(current,probe.change(probe.admitted,challenge));
+          probe.served = true;
+        }
         return Response.json(current);
       }
       expect(searchParams.get('epoch')).toBe(String(head.epoch));
@@ -58,7 +64,12 @@ it.each(['new','legacy'])('recovers a %s passkey, keeps the device password unti
     expect(['recovery','recover']).toContain(action);
     const passkey = approved.find(item => item.deviceHash === deviceHash);
     if (!passkey) return Response.json({}, {status:401});
-    if (action === 'recover') { expect(devices.has(body.deviceHash)).toBe(false); devices.add(body.deviceHash); recoveredCapabilities.push({ deviceHash:body.deviceHash, ephemeral:body.ephemeral }); }
+    if (action === 'recover') {
+      expect(devices.has(body.deviceHash)).toBe(false);
+      devices.add(body.deviceHash);
+      if (probe) Object.assign(probe,{deviceHash:body.deviceHash,admitted:{...head}});
+      recoveredCapabilities.push({deviceHash:body.deviceHash,ephemeral:body.ephemeral});
+    }
     return Response.json({...head,recoveryCapsule:passkey.recoveryCapsule});
   });
 
@@ -66,6 +77,7 @@ it.each(['new','legacy'])('recovers a %s passkey, keeps the device password unti
     const {win} = okno({krypto:false,skrypty:[...SKRYPTY_SEJFU,'vilda_sync.js'],dodatki:{indexedDB:utworzIndexedDB(),
       VILDA_SYNC_WORKER_URL:'https://synthetic.example.invalid'}});
     const vault=win.VildaVault, codec=win.VildaCrypto, adapter=vault.createInMemoryAdapter(); vault.setStorageAdapter(adapter);
+    codec.KDF_ITERATIONS = 1000; // Match the synthetic owner's password cost on every newly enrolled device.
     vi.spyOn(codec,'isPrfSupported').mockResolvedValue(true);
     vi.spyOn(codec,'getPasskeyAssertionAndPrf').mockImplementation(async () => ({credentialId,prfSecretBytes:prf.slice(),
       clientDataJSONB64u:'synthetic',authenticatorDataB64u:'synthetic',signatureB64u:'synthetic'}));
@@ -141,14 +153,25 @@ it.each(['new','legacy'])('recovers a %s passkey, keeps the device password unti
   expect(recoveredCapabilities).toHaveLength(2);
   expect((await owner.vault.listPasskeys(owner.vault.getCurrentUser().userId))[0].canEnableRecovery).toBe(true);
   await owner.vault.enablePasskeyEpochRecovery(credentialId);
-  for (const mismatch of [{challenge:'old'}, {sequence:head.sequence-1}, {digest:'0'.repeat(64)}]) {
-    staleHead=mismatch;
+  const otherHash = hash => (hash[0] === '0' ? '1' : '0') + hash.slice(1);
+  // Another device may commit between /recover and /state. Only equal sequences require equal digests.
+  const cases = {
+    'challenge from another request': (_admitted,challenge) => ({challenge:otherHash(challenge)}),
+    'sequence before admission': admitted => ({sequence:admitted.sequence-1}),
+    'different digest at the admitted sequence': admitted => ({sequence:admitted.sequence,digest:otherHash(admitted.digest)}),
+  };
+  for (const [label,change] of Object.entries(cases)) {
+    probe={change};
     const rejected=machine();
-    await expect(rejected.vault.unlockWithPasskeyAndPersist(HASLO_A)).rejects.toMatchObject({code:'EPH_RELINK_REQUIRED'});
+    const admissionCount = recoveredCapabilities.length;
+    const outcome = await rejected.vault.unlockWithPasskeyAndPersist(HASLO_A).then(result => ({result}),error => ({error}));
+    expect(recoveredCapabilities,label).toHaveLength(admissionCount+1);
+    expect(probe.served,label).toBe(true);
+    expect(outcome.error,label).toMatchObject({code:'EPH_RELINK_REQUIRED'});
     expect(rejected.vault.isUnlocked()).toBe(false);
     expect(await rejected.adapter.listRegistry()).toEqual([]);
   }
-  staleHead=null;
+  probe=null;
   await owner.vault.removePasskey(owner.vault.getCurrentUser().userId,credentialId);
   expect(approved).toHaveLength(0);
   await expect(excluded.vault.unlockWithPasskeyEphemeral()).rejects.toMatchObject({code:'EPH_RELINK_REQUIRED'});

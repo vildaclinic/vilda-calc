@@ -93,7 +93,8 @@
         }
         if (response.status === 402) {
           root.VildaProAccess?.clearEntitlementToken?.();
-          throw error('PRO_REQUIRED','Wysyłanie zmian wymaga aktywnego planu PRO. Zmiany pozostają na urządzeniu. Po odnowieniu planu ponów synchronizację.',402);
+          root.VildaSyncIntegration?.warnCloudPublicationRefused?.();
+          throw error('PRO_REQUIRED','Chmura nie przyjęła zmian. Po odnowieniu planu PRO ponów synchronizację.',402);
         }
         if (response.status === 428) throw error('SYNC_BILLING_IDENTITY_REQUIRED','Serwer nie potwierdził konta subskrypcji dla tej synchronizacji. Otwórz ponownie sejf i spróbuj ponownie.',428);
         if (response.status === 401 || response.status === 403 || response.status === 426) throw repair();
@@ -161,6 +162,7 @@
     return {'X-Billing-Slot':material.slotId,'X-Billing-Token':material.authToken};
   }
   async function push(vault, ctx, check, head) {
+    const confirmedPublication = root.VildaSyncIntegration?.beginCloudPublication?.();
     const payload = await vault.exportSyncPayload({epochFullState:true}); check();
     if (ctx.ephemeral) {
       // A temporary session has no persistent password wrapper of its own.
@@ -178,6 +180,7 @@
     protocol(same(ack,{epoch:ctx.epoch,sequence,digest:draft.digest}));
     await ctx.pinCheckpoint(ack); check(); await ctx.markApplied(ack); check();
     rememberHydration(vault,ack,check,ctx.ephemeral ? payload.credential : null);
+    confirmedPublication?.();
     return {action:'uploaded',bytes:draft.bytes.length,etag:ack.digest};
   }
   async function cycle(vault, ctx, operation, check) {

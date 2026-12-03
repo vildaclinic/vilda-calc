@@ -66,3 +66,31 @@ it('binds a full snapshot to the account, persists its checkpoint and verifies a
   expect((await primary.VildaSync.restorePrevBlob()).restored.action).toBe('uploaded');
   expect(commits).toBe(3); expect(await vault.listPatients()).toEqual([]);
 });
+
+it('retains the highest observed revision across concurrent tabs and reopens the vault without changing its authorization', async () => {
+  const db=utworzIndexedDB(), machine=()=>okno({krypto:false,dodatki:{indexedDB:db}}).win;
+  const first=machine(), second=machine(), codec=first.VildaCrypto, key=codec.generateMasterKeyBytes();
+  const account={userId:'fictional-profile',slotId:'a'.repeat(64),assertCurrent(){},masterKey:await codec.importMasterKeyFromBytes(key)};
+  const head=n=>({revision:n,etag:String(n).padStart(32,'0'),digest:String(n).padStart(64,'0'),bound:true,coveredThrough:n});
+  await first.VildaSyncEpoch.legacyCheckpoint(account,head(1),true);
+  const recent=first.VildaSyncEpoch.legacyCheckpoint(account,head(3),false);
+  await Promise.allSettled([recent,second.VildaSyncEpoch.legacyCheckpoint(account,head(2),true)]);
+  await expect(recent).resolves.toBe(false);
+  const reopened=machine().VildaSyncEpoch;
+  await expect(reopened.legacyCheckpoint(account,head(2),true)).rejects.toMatchObject({code:'SYNC_EPOCH_ROLLBACK'});
+  await expect(reopened.legacyCheckpoint(account,{...head(3),coveredThrough:1},true)).rejects.toMatchObject({code:'SYNC_EPOCH_ROLLBACK'});
+  await expect(reopened.legacyCheckpoint(account,head(3),true)).resolves.toBe(true);
+  expect(await reopened.read(account)).toEqual({});
+  await reopened.forgetUser(account.userId,true);
+  expect(await reopened.legacyCheckpoint(account,head(1),false)).toBe(false);
+});
+
+it('serializes full merges in separate tabs when Web Locks are unavailable and releases after a failed merge', async () => {
+  const indexedDB=utworzIndexedDB(), service=()=>okno({krypto:false,dodatki:{indexedDB}}).win.VildaSyncEpoch;
+  let entered, release;
+  const firstEntered=new Promise(r=>{entered=r;}), firstReleased=new Promise(r=>{release=r;}), order=[];
+  const one=service().withLegacyFullLock(async()=>{order.push(1);entered();await firstReleased;throw Error('fictional merge');});
+  await firstEntered; const two=service().withLegacyFullLock(async()=>{order.push(2);});
+  await new Promise(r=>setTimeout(r,10)); expect(order).toEqual([1]); release();
+  await expect(one).rejects.toThrow('fictional merge'); await two; expect(order).toEqual([1,2]);
+});

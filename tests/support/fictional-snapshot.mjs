@@ -25,6 +25,7 @@ export function fictionalSnapshotCommit(url, bytes, previous) {
       Number(query.get('revision')) !== previous.revision+1 || query.get('previous') !== previous.etag) return null;
   const coveredThrough = Number(query.get('coveredThrough'));
   if (!Number.isSafeInteger(coveredThrough) || coveredThrough < previous.coveredThrough) return null;
-  const next = fictionalSnapshotHead(previous.slotId,bytes,{revision:previous.revision+1,bound:true,coveredThrough,archive:previous.digest ? previous : null});
+  const archive = previous.digest ? Object.fromEntries(['revision','etag','digest','bound','coveredThrough'].map(key => [key,previous[key]])) : null;
+  const next = fictionalSnapshotHead(previous.slotId,bytes,{revision:previous.revision+1,bound:true,coveredThrough,archive});
   return query.get('digest') === next.digest ? next : null;
 }
