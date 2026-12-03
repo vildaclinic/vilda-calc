@@ -45656,6 +45656,80 @@ Dawny zapis może zawierać pomiary i techniczną datę zapisania danych, bez po
 
 **Testy.** `tests/e2e/home-gabinet-podsumowanie-porownanie.spec.mjs`: nowa wizyta z pomiarami przy 1440 i 390 px, przełączanie zakładek oraz F5 w trakcie nowej wizyty. `tests/unit/summary-tabs.test.mjs`: brak rezerwacji w Gabinecie. Bez poprawki oba testy E2E kończą się błędem, bo karta Podsumowania jest ukryta.
 
+### P-GABINET-OTWARCIE-KARTY — szybsze otwarcie karty pacjenta z Gabinetu (SW 1.1.680, `vilda_home_encounter.js` 18, `vilda_dob_age.js` 16, `vilda_summary_layout.js` 4, 2026-12-03, zgłoszenie właściciela)
+
+**Zmiana kliniczna: NIE.** Wzory, progi, tabele, dane, zapis i synchronizacja się nie zmieniają. Zmienia się tylko liczba powtórzeń tej samej pracy przy prezentacji wyników. Klasyfikacja: refaktoryzacja wydajnościowa (AGENTS.md § 2).
+
+**Objaw.** Przy 900 fikcyjnych kartach kliknięcie wiersza „Ostatnio przyjętych” (`button.vgs-recent-row`) pokazywało nazwisko w nagłówku Gabinetu po ok. 1,0–1,3 s na komputerze i 5,0–5,6 s na iPhone 13 z czterokrotnym spowolnieniem procesora. Potem „Wczytywanie karty pacjenta…” było widać jeszcze przez ok. 0,3 s na komputerze i ok. 1 s na telefonie. Dotyczyło to `app.html` i `index.html`.
+
+**Pomiar.** Nowe narzędzie `tests/scripts/pomiar-otwarcia-karty.mjs` działa poza CI; opis w TESTING.md. Pomiar objął ten sam profil przeglądarki z 900 fikcyjnymi kartami i 2700 wizytami. Wersja „przed” to `audyt` 92143aa, uruchomiony z osobnego `git worktree` z identyczną kopią narzędzia. Obie wersje mierzono kolejno, po 5 powtórzeń, w Chromium 158 headless w kontenerze Linux. Czas liczono od zaufanego kliknięcia. Bezwzględne liczby zależą od maszyny, więc porównywać należy tylko kolumny z tej samej tabeli.
+
+<!--TABELA-P-GABINET-OTWARCIE-KARTY-->
+
+**Przyczyna (profil CPU i liczniki).**
+
+1. Otwarcie karty stosuje zapis dwa razy. Pierwszy przebieg to przyjęte wczytanie (`loadVisit` → `applyLoadedData`). Drugi to natywne „Odtwórz” (`consumeChoice` → `restoreLoadedStateImmediately`). Każdy setter modelu w obu przebiegach, np. `advancedGrowthData`, od razu przebudowywał „Podsumowanie wyników” (`renderProfessionalSummaryCardImmediately`). Każda przebudowa i każda zmiana stanu zakładek prosiła `VildaSummaryLayout.refresh()` o pomiar układu (`getClientRects`, `getBoundingClientRect`). Ten pomiar wymuszał przeliczenie układu formularza w połowie odtwarzania. Jedno otwarcie dawało 297 przebudów podsumowania i ok. 1550 wymuszonych pomiarów. Na komputerze zajmowało to ok. 0,55 s z ok. 1,4 s do nagłówka.
+2. Między przebiegami `vilda_dob_age.js` przyjmuje datę urodzenia z wczytanego rekordu. Wysyła przy tym `input` i `change` pól wieku, a moduły kart odpowiadają kolejnymi przebudowami. Kosztowało to ok. 0,22 s na komputerze.
+3. Grupowanie prezentacji (`VildaHtml.withResultRefreshBatch`, P-ODTWARZANIE-WYNIKOW) obejmowało tylko odtworzenie głównej sesji.
+
+**Zmiana.**
+
+1. `vilda_home_encounter.js` 17 → 18. Oba przebiegi otwarcia karty w Gabinecie są teraz w zakresie `withResultRefreshBatch` (`presentOnce`): przyjęte wczytanie (`apply` w `loadVisit`) i natywne „Odtwórz” (`consumeChoice`). Obliczenia, modele, zdarzenia i kolejność przebiegów się nie zmieniają. Każda karta wyników rysuje się raz, na końcu przebiegu, z ostatnim modelem. Wybór „Nowa wizyta” pozostaje natychmiastowy. Błąd rysowania karty po zakończonym przebiegu trafia do dziennika i nie unieważnia wczytania. Tak było także wcześniej: takie błędy pochłaniały `try/catch` kroków `applyLoadedDataImmediately` i granica `dispatchEvent` przycisku „Odtwórz”.
+2. `vilda_dob_age.js` 15 → 16. Przyjęcie daty z wczytanego rekordu (`przyjmijZWczytanego`) działa w tym samym zakresie, wewnątrz `bezZnaczaniaEdycji`. Zakres kończy się przed ogłoszeniem `vilda:dob-restored`, więc odbiorcy tego zdarzenia widzą już narysowane karty. Ręczny wpis daty i odtworzenie z bloba sesji pozostają natychmiastowe.
+3. `vilda_summary_layout.js` 3 → 4. `refresh()` zgłasza pomiar jako wynik `summary-layout`. Wewnątrz zakresu pomiar wykonuje się raz, po prezentacji kart. Poza zakresem (edycja, zmiana rozmiaru, wybór zakładki) działa natychmiast jak dotąd. Dotyczy to również istniejących zakresów odtwarzania sesji (`Ft`, `vilda_persist_runtime.js`).
+
+Liczniki na komputerze, `app.html`: 297 → 25 przebudów podsumowania, ok. 1550 → ok. 940 wymuszonych pomiarów układu.
+
+**Czego nie zmieniono i dlaczego.**
+
+- *Odświeżanie Gabinetu w trakcie `select()`.* W profilu wersji „przed” widok startowy Gabinetu jest niszczony (`destroy`) zaraz po kliknięciu wiersza. W trakcie otwarcia nie ma `readOffice` ani `createCalendarReader`. Nie było kosztu do usunięcia, więc nie ma zmiany.
+- *Odczyt notatek całego konta w `Bvisit_list` (`ct`) i odszyfrowywanie kolejnych migawek.* `getPatientVisits` trwał 5–17 ms na otwarcie, a `ct` ok. 6 ms czasu procesora. Ten odczyt ustala też nagłówek profilu i przechodzi kontrolę `PatientClinicalGuard`. Zmiana `vilda_vault.js` przesunęłaby bazę `baseVaultSHA256`. Zysk mieści się w rozrzucie pomiaru, więc nie ma zmiany. Ewentualny powrót do tematu to decyzja właściciela.
+- *Stan „otwieranie” w nagłówku.* To odstępstwo od zatwierdzonej makiety, więc wymaga zgody właściciela. Nie zostało wdrożone.
+- *Połączenie dwóch przebiegów w jeden.* Nie zostało wykonane. Oba przebiegi niosą P-ODTWORZ-WIEK, P-POROWNANIE-DATA, świadków przyjętego wczytania i przeniesienia oraz bazę stanu zapisu.
+- *Pozostały koszt* (profil po zmianie, komputer):
+  - panel siatki: `vilda_centile_live_panel.js` `schedule` → `prepare` → `twoColumns`, ok. 120 ms wymuszonego układu;
+  - `vilda:dob-restored` → pełne `update()` w `app.js`, ok. 50 ms;
+  - `vilda_patient_documents.js` `publish` → `getVisibleFormContext`, ok. 30 ms;
+  - budowa karty pacjenta (`vilda_auth_ui.js`, `vilda_home_patient_native.js`), ok. 70 ms.
+
+  Każda z tych pozycji to osobny moduł z własnym kontraktem.
+
+**„Wczytywanie karty pacjenta…”.** Tekst jest widoczny od pokazania nagłówka do zbudowania karty. Nagłówek pojawia się teraz wcześniej, a budowa karty i jej odczyty sejfu trwają tyle co dotąd. Dlatego czas widoczności tekstu nie maleje, choć karta jest gotowa wcześniej.
+
+**Dowód równoważności.** Narzędzie z opcją `--zrzut` zapisało stan końcowy po otwarciu karty. Zrzut obejmował:
+
+- tekst nagłówka i karty pacjenta;
+- `getFormattedProfessionalSummaryLines()` i HTML `#currentSummaryContent`, `#advancedGrowthResults` oraz `#estimatedIntakeResults`;
+- stan i decyzję wskaźnika zapisu;
+- stan wizyty (`VildaHomeEncounter.state`);
+- rekord `collectUserData()`;
+- cały `sessionStorage`, w tym `vildaMainSessionV1` i `sharedUserData`.
+
+Porównano każdą próbkę „przed” z każdą próbką „po” na tych samych danych: `app.html` 2 × 2, `index.html` 2 × 2 i 5 × 5. Wszystkie 33 pary były identyczne poza znacznikami czasu, losowymi identyfikatorami karty przeglądarki i jednym wyjątkiem opisanym niżej.
+
+Wyjątkiem jest skład kluczy w migawce pól `sharedUserData._vildaPersist.byId` na `index.html`. Ta migawka zależy od czasu w obu wersjach (okno wstrzymania autozapisu liczone `Date.now()`). Liczba kluczy wynosiła 32–45 „przed” i 32–45 „po”. Wartości kluczy obecnych w obu migawkach były identyczne.
+
+**Przypadek syntetyczny (wejście → oczekiwany wynik, dane fikcyjne).** Fikcyjny chłopiec „Pomiar 419 Fikcyjny”:
+
+- dane: 13 lat, 158 cm, 46 kg, data urodzenia 2013-06-17, trzy wizyty, ostatnia 2026-12-02;
+- akcja: Gabinet → „Ostatnio przyjęci” → pierwszy wiersz;
+- wynik w nagłówku: „Pomiar 419 Fikcyjny · 13 lat · Wizyta 02.12.2026”;
+- pierwsze wiersze podsumowania (wiek w dniu pomiaru 2026-12-02, P-ODTWORZ-WIEK): „Waga: 46 kg, 42 centyl (wSDS −0,21)”, „Wzrost: 158 cm, 39 centyl (hSDS −0,27)”, „BMI: 18,4 kg/m² – 48 centyl (bmiSDS −0,06)”.
+
+Wynik jest identyczny przed zmianą i po niej. Zmieniają się tylko czasy i liczba przebudów.
+
+**Strażnicy.**
+
+- `tests/unit/gabinet-otwarcie-karty.test.mjs` (nowy, 6 testów) uruchamia `vilda_html.js`, `vilda_dob_age.js` i `vilda_home_encounter.js` na atrapach DOM. Sprawdza:
+  - jedną prezentację z końcowym wiekiem przed `vilda:dob-restored`;
+  - natychmiastowy ręczny wpis;
+  - jedną prezentację po „Odtwórz” w Gabinecie;
+  - obsługę błędów rysowania i odtworzenia.
+- `tests/unit/summary-card-layout.test.mjs` (+2): jeden pomiar po zakresie, natychmiastowy pomiar poza nim, błąd odroczonego pomiaru w dzienniku.
+- `tests/e2e/gabinet-otwarcie-karty.spec.mjs` (nowy, 2: `app.html`, `index.html`): otwarcie karty z Gabinetu liczy przebudowy podsumowania. Test nie mierzy czasu. Sprawdza też, że narysowane podsumowanie jest identyczne z natychmiastowym odświeżeniem końcowego modelu.
+
+<!--CZERWONE-P-GABINET-OTWARCIE-KARTY-->
+
 ## Dziennik zdarzeń: odsyłanie wpisów Kosza po zastosowaniu zmiany z innego urządzenia — uśpione (P-ZBIEZNOSC-ZDARZEN, E3-PR0d, SW 1.1.560, `vilda_vault.js` 282, 2026-11-19)
 
 **Zmiana kliniczna: NIE (uśpiona).** Wzory, progi, jednostki, interpretacje, reguły scalania (`Le`), format kopii,

@@ -99,7 +99,26 @@
     removeSize(content, '--vilda-summary-content-height');
     clearOverflow();
   }
+  // P-GABINET-OTWARCIE-KARTY: inside a synchronous result restoration
+  // (VildaHtml.withResultRefreshBatch) each summary render and tab update asked
+  // for this measurement, and each one forced a layout of the half-restored
+  // form. Measure once, after the restored cards are presented. Outside a
+  // restoration (edits, resize, tab choice) the measurement stays immediate.
   function refresh() {
+    var html = w.VildaHtml;
+    if (!html || typeof html.refreshResult !== 'function') return refreshNow();
+    var immediate = true;
+    html.refreshResult('summary-layout', function () {
+      if (immediate) return refreshNow();
+      // Deferred to the end of a restoration: a failed measurement must not
+      // turn the completed restoration into an error.
+      try { refreshNow(); } catch (error) {
+        try { if (typeof w.vildaLogSwallowedCatch === 'function') w.vildaLogSwallowedCatch('vilda_summary_layout.js', error, { helper: 'refresh' }); } catch (_) {}
+      }
+    });
+    immediate = false;
+  }
+  function refreshNow() {
     if (!started) return;
     // A hidden shell pane has no layout. Keep its last measured geometry so
     // showing it cannot expand the form before the shell restores scrolling.
