@@ -306,17 +306,30 @@ describe('P-SESJA-ZAPISU: strażnik źródła sejfu (vilda_vault.js)', () => {
     expect(wszystkie(rdzen, /Bpz_pilnuj\(\s*Bpz_s\s*\)\s*;/).length, 'liczba sprawdzeń sesji w rdzeniu').toBe(12);
   });
 
-  it('S3: zapis z Szybkiej ścieżki jest otoczony tymi samymi strażnikami sesji', () => {
+  it('S3: zwykły zapis, Szybka ścieżka i import starego formatu sprawdzają sesję przed i po zapisie', () => {
     const rdzen = wytnijFunkcje(src, 'Bpz_zapisWSesji');
-    expect(rdzen).toContain(PILNUJ + 'if(!n.rapidVisit)await I().putSnapshotForUser(b,PatientClinicalWriteValue(b,w));' + PILNUJ);
-    const warunek = PILNUJ + 'if(n.rapidVisit){';
+    const znacznik = PILNUJ + 'const commitLegacy=n[legacyPatientImportCommit];';
+    const zapisWersji = 'if(!n.rapidVisit&&!commitLegacy)await I().putSnapshotForUser(b,PatientClinicalWriteValue(b,w));';
+    const start = rdzen.indexOf(znacznik);
+    expect(start).toBeGreaterThan(-1);
+    expect(rdzen.slice(start + znacznik.length).trimStart().startsWith(zapisWersji + PILNUJ)).toBe(true);
+    const warunek = PILNUJ + 'if(commitLegacy){';
     const poczatek = rdzen.indexOf(warunek);
     expect(poczatek).toBeGreaterThan(-1);
-    const otwarcie = poczatek + warunek.length - 1;
+    const startImportu = poczatek + warunek.length - 1;
+    const koniecImportu = domknijKlamre(rdzen, startImportu);
+    expect(rdzen.slice(startImportu + 1, koniecImportu).trim()).toBe('await commitLegacy(u,w);');
+    const szybka = 'else if(n.rapidVisit){';
+    expect(rdzen.startsWith(szybka, koniecImportu + 1)).toBe(true);
+    const otwarcie = koniecImportu + szybka.length;
     const koniec = domknijKlamre(rdzen, otwarcie);
     const transakcja = rdzen.slice(otwarcie + 1, koniec);
     expect(wszystkie(transakcja, /\bawait\b/)).toHaveLength(1);
     expect(transakcja.trimEnd()).toMatch(/await adapter\.commitRapidVisitForUser\(b,PatientClinicalWriteValue\(b,\{[^{}]*assertCurrent:n\.rapidVisit\.assertCurrent\}\)\);$/);
     expect(rdzen.slice(koniec + 1)).toMatch(/^else await I\(\)\.putPatientForUser\(b,PatientClinicalWriteValue\(b,u\)\);Bpz_pilnuj\(Bpz_s\);/);
+    const importer = wytnijFunkcje(src, 'fs');
+    expect(importer).toMatch(/function assertCurrent\(\)\s*\{\s*Bpz_pilnuj\(session\);\s*if\(I\(\)!==adapter \|\| b!==account\)throw Bpz_przerwany\(\);/);
+    expect(importer).toMatch(/function commitLegacy\(patient,snapshot\)\s*\{\s*assertCurrent\(\);\s*return adapter\.commitPatientImportForUser\(account,\{assertCurrent,signal,rows:/);
+    expect(importer).toContain('[legacyPatientImportCommit]:commitLegacy');
   });
 });
