@@ -112,8 +112,8 @@ export async function useSavedFixturePlan(...owners) {
   }
 }
 
-export async function readyForPatient(frame, { pro } = {}) {
-  await frame.evaluate(exposeFictionalPlan);
+export async function readyForPatient(frame, { pro, entitlementFromServer = false } = {}) {
+  if (!entitlementFromServer) await frame.evaluate(exposeFictionalPlan);
   const page = typeof frame.page === 'function' ? frame.page() : frame;
   if (pro === false) freeAccounts.add(page.context());
   if (pro === true) freeAccounts.delete(page.context());
@@ -127,6 +127,11 @@ export async function readyForPatient(frame, { pro } = {}) {
     && !document.documentElement.classList.contains('vilda-auth-locked'));
   await czekajNaOdtworzenieSesji(frame);
   await frame.waitForFunction(() => Boolean(window.VildaProAccess));
+  if (entitlementFromServer) {
+    const result = await frame.evaluate(() => window.VildaProAccess.refreshEntitlement());
+    expect(result).toEqual({ ok: true, plan: 'pro' });
+    await frame.waitForFunction(() => window.VildaProAccess.hasAccess());
+  }
   await frame.evaluate(pro => {
     if (pro) {
       window.useFictionalPlan(window.VildaProAccess);
@@ -137,7 +142,7 @@ export async function readyForPatient(frame, { pro } = {}) {
       mode.checked = true;
       mode.dispatchEvent(new Event('change', { bubbles: true }));
     }
-  }, !freeAccounts.has(page.context()));
+  }, !entitlementFromServer && !freeAccounts.has(page.context()));
   // The restore finalizer uses another animation frame and setTimeout(0)
   // after the session helper's two frames. PRO setup can also queue work.
   // Load the patient only after these real startup guards have cleared.
