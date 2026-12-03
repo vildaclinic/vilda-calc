@@ -246,6 +246,21 @@ async function holdSavedVisit(frame, patientId, savedVisit) {
   }, { patientId, visit: savedVisit });
 }
 
+// P-KARTA-Z-MENU: counts the same visit reads holdSavedVisit would hold (this
+// patient, Start route, chart busy), but lets every one of them through.
+async function watchVisitReads(frame, patientId) {
+  return frame.evaluateHandle(patientId => {
+    const vault = window.VildaVault, original = vault.getPatientVisits;
+    const watch = { reads: 0, stop() { vault.getPatientVisits = original; return watch.reads; } };
+    vault.getPatientVisits = async function (id, ...args) {
+      if (id === patientId && window.parent.VildaShell.getCurrentRoute() === 'start'
+        && window.VildaHomeEncounter.state(id).busy) watch.reads += 1;
+      return original.call(this, id, ...args);
+    };
+    return watch;
+  }, patientId);
+}
+
 test('shell: Zapisz zapisuje aktywny DocPro, Karta i Baza zachowują pacjenta, a Notatnik otwiera szablony', async ({ page }) => {
   test.setTimeout(180_000);
   const created = await prepare(page, { shell: true });
@@ -321,26 +336,28 @@ test('shell: Zapisz zapisuje aktywny DocPro, Karta i Baza zachowują pacjenta, a
   await expect(page).toHaveURL(/#\/docpro$/);
   await expectSavedDocProVisit();
 
-  const cardRestore = await holdSavedVisit(created.frame, created.ids.a, savedVisit);
+  // P-KARTA-Z-MENU: Start still shows this patient's settled saved visit. The
+  // menu card button returns to that chart without reading the visit again, so
+  // „Wróć do: DocPro” waits for no read and DocPro keeps the saved values.
+  // A return during a real read still waits for it: the DocPro step above
+  // (after „Zakończ wizytę”) and the browser Back step below.
+  const cardReads = await watchVisitReads(created.frame, created.ids.a);
   await menu.locator('.chrome-menu-patient-open').click();
   await expect(page).toHaveURL(/#\/start$/);
   const card = created.frame.locator('#vhomeGabinetHeader');
   await expect(card.locator('h1')).toContainText('Antoni');
   await expect(card.locator('h1')).toContainText('Fikcyjny');
   expect(await created.frame.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(created.ids.a);
-  try {
-    await cardRestore.evaluate(gate => gate.arrived);
-    await card.getByRole('button', { name: 'Wróć do: DocPro', exact: true }).click();
-    expect(new URL(page.url()).hash).toBe('#/start');
-  } finally {
-    await cardRestore.evaluate(gate => gate.release());
-  }
-  await waitForSavedVisitRestore();
+  await card.getByRole('button', { name: 'Wróć do: DocPro', exact: true }).click();
   await expect(page).toHaveURL(/#\/docpro$/);
+  await expect(page.locator('iframe.app-pane[title="DocPro"]')).toBeVisible();
   await expectSavedDocProVisit();
+  expect(await cardReads.evaluate(watch => watch.stop()), 'the open chart is not read again').toBe(0);
   expect(await docpro.evaluate(() => window.__menuNavigationSource)).toBe('fictional-docpro-document');
-  // Browser Back moves the history cursor immediately. The visible form
-  // remains on Start until the same patient and visit have finished restoring.
+  // „Wróć do: DocPro” closed the chart on Start, so the card button now reads
+  // the saved visit again. Browser Back moves the history cursor immediately.
+  // The visible form remains on Start until the same patient and visit have
+  // finished restoring.
   const browserRestore = await holdSavedVisit(created.frame, created.ids.a, savedVisit);
   await menu.locator('.chrome-menu-patient-open').click();
   await expect(page).toHaveURL(/#\/start$/);

@@ -37444,6 +37444,78 @@ zapisywała stosów. Że w CI zadziałała ta sama kolejność, wnioskuję z ide
 końcowego, braku wieku w nagłówku w zapisie przebiegu i kroków testu z CI, w których
 wspólne pola przeszły kontrolę przed nawigacją.
 
+## Przycisk karty pacjenta w menu na innym panelu powłoki: karta wczytuje się raz (P-KARTA-Z-MENU, SW 1.1.680, `vilda_shell.js` 100, `vilda_home_gabinet.js` 39, 2026-12-03)
+
+**Zmiana kliniczna: NIE.** Wzory, progi, jednostki, dane, zapis, synchronizacja i treść karty bez zmian. Zmienia się
+tylko to, czy Gabinet drugi raz czyta z sejfu wizytę pacjenta, którego karta jest już otwarta na Start.
+
+**Problem (zmierzony).** W powłoce `app.html` karta pacjenta jest otwarta na Start. Lekarz przechodzi menu na inny panel
+(np. „Jednostki lab.”) i naciska w menu przycisk karty pacjenta `[data-menu-patient-card]` (pasek boczny albo szuflada
+telefonu). Karta wczytywała się dwa razy. Sonda co 100 ms, licząc od naciśnięcia (Chromium, ten sam fikcyjny pacjent):
+
+| Widok | Przed zmianą | Po zmianie |
+|---|---|---|
+| desktop 1440×1000 | karta znika 0,9 s; drugi odczyt wizyty 1,4–1,5 s; zaślepka „Wczytywanie karty pacjenta…” 2,9–3,1 s; treść 3,2–3,3 s | karta znika 1,0–1,1 s; treść 1,7–1,9 s; bez drugiego odczytu |
+| telefon (emulacja iPhone 13, CPU ×4) | dwie zaślepki; treść 13,0–18,8 s | jedna zaślepka; treść 4,9 s; bez drugiego odczytu |
+
+Zgłoszenie (sonda właściciela): desktop — zaślepka 1,1 s, karta zamknięta 1,8 s, druga zaślepka 2,8 s, treść 3,3 s;
+telefon — zaślepka 2,9 s, zamknięta 4,7 s, druga zaślepka 9,0 s, treść 10,3–10,9 s.
+
+**Przyczyna.** Gdy widoczny jest Start, przycisk idzie przez `Ch_homeGabinet('openOverview')` → `showOverview`, bez
+odczytu. Na innym panelu `Cm_openMenuPatient` (`vilda_chrome.js`) nie znajduje Gabinetu w widocznej ramce i woła
+`VildaShell.openPatientCardInStart(id)` (`Ht`) → `Sn_homePatient("card", id, {intent:"browse"})` → `P("start")`.
+1. Przy powrocie na Start `Gp_p` celowo wykonuje `vildaSession.restore()` w ramce Start (`sessionRestoreRequired`):
+   `applyLoadedData` podbija `vildaApplyLoadedDataSequence`, który należy do klucza właściciela karty
+   (`vilda_home_patient.js`, `ownerSnapshot`). Karta jest zamykana i montowana od nowa — odczyt 1.
+2. `arrive()` woła potem `VildaHomeGabinet.openPatient(id, {intent:'browse'})`. Warunek `encounter.mode === 'browse' &&
+   !inChartDocument` dawał `load = true`: `detach(false)` przerywał odczyt 1, a `VildaHomeEncounter.load('restore')`
+   drugi raz czytał wizytę z sejfu i drugi raz wykonywał `applyLoadedData` — odczyt 2.
+
+**Naprawa.**
+- `vilda_shell.js`: prośba „otwórz kartę” (`Ht`, eksport `openPatientCardInStart`) niesie `keepOpenChart:true`;
+  `arrive()` przekazuje ją do `openPatient`. Wybór z Bazy w innym panelu (`openHomePatient`) jej nie niesie.
+- `vilda_home_gabinet.js`, `openPatient`: `keepOpenChart` obowiązuje tylko, gdy `intent === 'browse'`, Gabinet już
+  pokazuje kartę tego samego pacjenta (`owns(id)`, `target === id`, `screen !== 'start'`), wizyta jest wczytana
+  (`visitId`) i nic jej teraz nie wczytuje ani nie zapisuje (`!busy`). Wtedy gałąź „przeglądanie czyta ostatnią wizytę
+  ponownie” jest pomijana, a Gabinet robi to samo co przy widocznym Start: `showOverview` (z zakładką, o którą prosi
+  wołający, np. „Badania” z Jednostek lab.).
+- Zostaje bez zmian: wybór z Gabinetu (`selectPatient`, „Ostatnio przyjęci”, wyszukiwarka) i z Bazy pacjentów
+  (`openPatientInHome` w `vilda_auth_ui.js`) czyta ostatnią wizytę ponownie, także dla tego samego pacjenta; tak samo
+  `restoreLatest`, `savedRow`, inny pacjent (`same` fałszywe), Start bez otwartej karty i stan `requiresLatest`
+  (brak `visitId`). Pozostaje jedno ponowne zastosowanie sesji przez `Gp_p` przy powrocie na Start — jego usunięcie
+  to większa zmiana, poza tym PR.
+
+**Wpływ na dane.** Po zmianie karta pokazuje formularz po `Gp_p`, czyli ten sam stan, który daje dziś droga „menu Start
+→ przycisk karty”. Wcześniej przycisk karty naciśnięty na innym panelu dodatkowo podmieniał formularz na ostatni zapis
+z sejfu. Karta po powrocie i tak montuje się od nowa po `Gp_p` i czyta kartotekę z sejfu (odczyt 1), więc wynik
+zapisany w innym panelu, np. w Jednostkach lab., widać w niej jak dotąd. Jeżeli w tym czasie inne
+urządzenie zapisało nowszą wizytę tego pacjenta, przycisk karty — tak jak dziś przy widocznym Start — nie przełącza na
+nią formularza; robi to wybór pacjenta z Bazy albo z Gabinetu.
+
+**Testy.**
+- `tests/e2e/karta-z-menu.spec.mjs` (desktop) i `tests/e2e/karta-z-menu-mobile.spec.mjs` (telefon, przycisk
+  w szufladzie), wspólny scenariusz `tests/support/karta-z-menu.mjs`: Gabinet → „Ostatnio przyjęci” → karta →
+  „Jednostki lab.” → `[data-menu-patient-card]`. Sonda w ramce Start przekazuje wywołania do prawdziwych
+  `VildaHomeEncounter.load` i `VildaHomeGabinet.openPatient`. Wymaga: brak `load`, jedna zaślepka, treść
+  `#vhomePatientOverview .vhome-native-patient-card` z tym samym `data-home-patient-id`. Kontrole: ten sam pacjent
+  z Bazy pacjentów → jeden `load('restore')`; inny pacjent przez `openPatientCardInStart` → jeden `load('restore')`
+  i jego karta. Bez poprawki oba pliki kończą się błędem na braku drugiego odczytu.
+- `tests/unit/powloka-intencja-historia.test.mjs`: „otwórz kartę” przekazuje Gabinetowi `keepOpenChart:true`
+  z zakładką; wybór z Bazy — `keepOpenChart:false`.
+- `tests/e2e/menu-navigation-layout.spec.mjs` („shell: Zapisz zapisuje aktywny DocPro, Karta i Baza…”): krok
+  „przycisk karty w menu → „Wróć do: DocPro”” oczekiwał dotąd drugiego odczytu wizyty i sprawdzał, że powrót na niego
+  czeka (wpis „Parametry życiowe przy rozpoczęciu wizyty z DocPro w Gabinecie”). Start pokazuje tam już tę samą,
+  wczytaną wizytę, więc po zmianie odczytu nie ma. Krok wymaga teraz zera odczytów wizyty (ten sam warunek co bramka
+  testu: ten pacjent, trasa Start, karta zajęta), od razu DocPro z 47,2 kg i 158 cm oraz wizyty w stanie `browse`,
+  niezajętej, tej samej. „Wróć do: DocPro” zamyka kartę na Start, więc następny przycisk karty znów czyta wizytę.
+  Krok z „Wstecz” przeglądarki zostaje bez zmian i nadal sprawdza, że powrót czeka na ten odczyt. Tak samo krok po
+  „Zakończ wizytę” z przyciskiem DocPro w menu.
+
+**Wersje.** `vilda_shell.js` 99 → 100, `vilda_home_gabinet.js` 38 → 39, `SW_VERSION` 1.1.679 → 1.1.680, wpisy
+precache (append-only), `tests/fixtures/wersje-zasobow.json` — nadane przez `npm run podbij-wersje`. Pakiet interfejsu
+wizyt odtworzony (`node tools/build-visit-ui-precache.mjs --write`). „Do decyzji”: piny `vilda_home_gabinet.js?v=38`
+w `tests/unit/sw-precache-stron.test.mjs` i `tests/unit/visit-ui-precache-pack.test.mjs` przeniesione na 39.
+
 ## Stan kart DocPro należy do pacjenta; ramka DocPro w tle czyści karty po zmianie pacjenta w innej ramce (P-TOZSAMOSC-RAMEK, SW 1.1.119, `docpro_state_persist.js` 6, 2026-09-30)
 
 **Zgłoszenie.** Punkt 1 „Czego to nie naprawia” w P-TOZSAMOSC-RAMKI. Ramki powłoki `app.html` dzielą `sessionStorage`
@@ -45656,7 +45728,7 @@ Dawny zapis może zawierać pomiary i techniczną datę zapisania danych, bez po
 
 **Testy.** `tests/e2e/home-gabinet-podsumowanie-porownanie.spec.mjs`: nowa wizyta z pomiarami przy 1440 i 390 px, przełączanie zakładek oraz F5 w trakcie nowej wizyty. `tests/unit/summary-tabs.test.mjs`: brak rezerwacji w Gabinecie. Bez poprawki oba testy E2E kończą się błędem, bo karta Podsumowania jest ukryta.
 
-### P-GABINET-OTWARCIE-KARTY — szybsze otwarcie karty pacjenta z Gabinetu (SW 1.1.680, `vilda_home_encounter.js` 18, `vilda_dob_age.js` 16, `vilda_summary_layout.js` 4, 2026-12-03, zgłoszenie właściciela)
+### P-GABINET-OTWARCIE-KARTY — szybsze otwarcie karty pacjenta z Gabinetu (SW 1.1.681, `vilda_home_encounter.js` 18, `vilda_dob_age.js` 16, `vilda_summary_layout.js` 4, 2026-12-03, zgłoszenie właściciela)
 
 **Zmiana kliniczna: NIE.** Wzory, progi, tabele, dane, zapis i synchronizacja się nie zmieniają. Zmienia się tylko liczba powtórzeń tej samej pracy przy prezentacji wyników. Klasyfikacja: refaktoryzacja wydajnościowa (AGENTS.md § 2).
 
