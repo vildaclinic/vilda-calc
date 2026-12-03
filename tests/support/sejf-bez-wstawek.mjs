@@ -2,7 +2,7 @@
 //
 // Sejf bez wstawek to kopia tekstu vilda_vault.js, w której każde wywołanie identyfikatora Bem_* albo Bob_* poza blokiem
 // P-DZIENNIK-ZDARZEN (drzewo składni acorn; blok między znacznikiem początku a znacznikiem końca) jest zastąpione `void 0`,
-// a wywołanie Bob_oznacz(…) — `false` (wynik trafia do stałej, którą bierze Bob_odznacz). Dotyczy to także kroków
+// a wywołanie Bob_oznacz(…) daje sam tryb usuwania albo historyczne `false`. Dotyczy to także kroków
 // operacji złożonych (Bem_krokStart(), Bem_krokKoniec()). Blok i `_eventLog:Bev_EKSPORT` zostają bez zmian, więc eksport
 // _eventLog działa. Poza blokiem pozostają powiązanie tożsamości delty oraz odczyt źródła migracji. Hooki, zapisy i usuwanie konta jak w sejfie, do
 // którego nic z bloku nie wpięto. Kopia z licznikiem emisji ma jako pierwszą instrukcję Bem_zmiana wywołanie funkcji
@@ -122,8 +122,10 @@ function pozaBlokiem(zrodlo) {
 
 export function bezWstawek(zrodlo = ZRODLO_SEJFU) {
   let wynik = zrodlo;
+  // xa używa trybu uchwyconego przy oznaczeniu także do sprzątania niezwiązanego z kolejką.
+  const trybUsuwania = zrodlo.includes('ephemeral=Bru_z.jednorazowy') ? '({jednorazowy:!!yt})' : 'false';
   for (const w of wywolaniaPozaBlokiem(zrodlo).reverse()) {
-    wynik = wynik.slice(0, w.start) + (w.nazwa === 'Bob_oznacz' ? 'false' : 'void 0') + wynik.slice(w.end);
+    wynik = wynik.slice(0, w.start) + (w.nazwa === 'Bob_oznacz' ? trybUsuwania : 'void 0') + wynik.slice(w.end);
   }
   drzewo(wynik);
   const poza = pozaBlokiem(wynik);

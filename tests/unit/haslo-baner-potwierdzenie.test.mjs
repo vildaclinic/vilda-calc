@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { zwartyCss } from '../support/css-zwarty.mjs';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -151,9 +151,72 @@ describe('sejf sygnalizuje zmianę hasła obu stronom', () => {
     await v.unlockUserWithRecoveryKey(v.getCurrentUser().userId, utworzone.recoveryKey);
     const zdarzenia = nasluch(v);
 
-    await v.resetPasswordWhileUnlocked(NOWE);
+    const proof = await v.confirmCredentialOperation('reset-password', { recoveryKey: utworzone.recoveryKey });
+    await v.resetPasswordWhileUnlocked(NOWE, proof);
 
     expect(zdarzenia.map((z) => z.action)).toEqual(['password-reset']);
+  });
+});
+
+describe('Potwierdzenie zmian danych dostępowych', () => {
+  const password = 'Fikcyjny#Profil2026!', next = 'Fikcyjny#Nowe2026!';
+
+  it('wymaga właściwego poświadczenia i nie zmienia metadanych po odmowie', async () => {
+    const vault = loadDevice(), { userId, recoveryKey } = await vault.createUser(password, {iterations: ITER});
+    const before = await vault.__adapter.getUserMeta(userId), events = nasluch(vault);
+    await expect(vault.regenerateRecoveryKey()).rejects.toMatchObject({code: 'ACCOUNT_CONFIRMATION_REQUIRED'});
+    await expect(vault.regenerateRecoveryKey('Fikcyjne#InneHaslo')).rejects.toMatchObject({code: 'ACCOUNT_PASSWORD_INVALID'});
+    await expect(vault.resetPasswordWhileUnlocked(next)).rejects.toMatchObject({code: 'ACCOUNT_CONFIRMATION_REQUIRED'});
+    await expect(vault.confirmCredentialOperation('reset-password', {recoveryKey: ''})).rejects.toMatchObject({code: 'ACCOUNT_RECOVERY_INVALID'});
+    expect(await vault.__adapter.getUserMeta(userId)).toEqual(before);
+    expect(events).toHaveLength(0);
+    const issued = await vault.regenerateRecoveryKey(password);
+    vault.lock();
+    await expect(vault.unlockUserWithRecoveryKey(userId, recoveryKey)).rejects.toThrow();
+    await expect(vault.unlockUserWithRecoveryKey(userId, issued.recoveryKey)).resolves.toMatchObject({userId});
+  });
+
+  it('ogranicza dowód do wskazanej operacji i stosuje go tylko raz, także przy dwóch zatwierdzeniach', async () => {
+    const vault = loadDevice(), { userId, recoveryKey } = await vault.createUser(password, {iterations: ITER});
+    const proof = await vault.confirmCredentialOperation('reset-password', {recoveryKey});
+    const before = await vault.__adapter.getUserMeta(userId);
+    await expect(vault.regenerateRecoveryKey(proof)).rejects.toMatchObject({code: 'ACCOUNT_CONFIRMATION_REQUIRED'});
+    expect(await vault.__adapter.getUserMeta(userId)).toEqual(before);
+    const events = nasluch(vault);
+    const results = await Promise.allSettled([vault.resetPasswordWhileUnlocked(next, proof), vault.resetPasswordWhileUnlocked(next, proof)]);
+    expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(1);
+    expect(results.find(result => result.status === 'rejected')?.reason).toMatchObject({code: 'ACCOUNT_CONFIRMATION_REQUIRED'});
+    expect(events.map(event => event.action)).toEqual(['password-reset']);
+    vault.lock();
+    await expect(vault.unlockUser(userId, next)).resolves.toMatchObject({userId});
+  });
+
+  it('odrzuca dowód po terminie, po przełączeniu konta i po ponownym odblokowaniu tego samego konta', async () => {
+    const vault = loadDevice(), a = await vault.createUser(password, {iterations: ITER});
+    const proof = await vault.confirmCredentialOperation('regenerate-recovery', password);
+    const before = await vault.__adapter.getUserMeta(a.userId);
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 120_001);
+    try { await expect(vault.regenerateRecoveryKey(proof)).rejects.toMatchObject({code: 'ACCOUNT_CONFIRMATION_EXPIRED'}); }
+    finally { clock.mockRestore(); }
+    await expect(vault.regenerateRecoveryKey(proof)).rejects.toMatchObject({code: 'ACCOUNT_CONFIRMATION_EXPIRED'});
+    const other = await vault.createUser(password, {iterations: ITER});
+    const otherBefore = await vault.__adapter.getUserMeta(other.userId);
+    await expect(vault.regenerateRecoveryKey(proof)).rejects.toMatchObject({code: 'SESSION_CHANGED'});
+    expect(await vault.__adapter.getUserMeta(other.userId)).toEqual(otherBefore);
+    vault.lock(); await vault.unlockUser(a.userId, password);
+    await expect(vault.regenerateRecoveryKey(proof)).rejects.toMatchObject({code: 'SESSION_CHANGED'});
+    expect(await vault.__adapter.getUserMeta(a.userId)).toEqual(before);
+  });
+
+  it('sprawdza sesję ponownie w adapterze, tuż przed zapisem nowych poświadczeń', async () => {
+    const vault = loadDevice(), {userId} = await vault.createUser(password, {iterations: ITER});
+    const adapter = vault.__adapter, before = await adapter.getUserMeta(userId), events = nasluch(vault);
+    const original = adapter.putUserMeta.bind(adapter);
+    adapter.putUserMeta = function (id, value) { vault.lock(); return original(id, value); };
+    await expect(vault.changePassword(password, next)).rejects.toMatchObject({code: 'SESSION_CHANGED'});
+    expect(await adapter.getUserMeta(userId)).toEqual(before);
+    expect(events).toHaveLength(0);
+    await expect(vault.unlockUser(userId, password)).resolves.toMatchObject({userId});
   });
 });
 

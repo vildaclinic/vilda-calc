@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.681';
+const SW_VERSION = '1.1.682';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -805,6 +805,7 @@ const CORE_SHELL_URLS = [
   '/inline_ustawienia_04.js?v=20',
   '/inline_ustawienia_04.js?v=21',
   '/inline_ustawienia_04.js?v=22',
+  '/inline_ustawienia_04.js?v=23',
   '/jsQR.min.js?v=1',
   '/jszip.min.js?v=1',
   '/xlsx.full.min.js?v=1',
@@ -923,6 +924,7 @@ const CORE_SHELL_URLS = [
   '/vilda_crypto.js?v=15',
   '/vilda_crypto.js?v=16',
   '/vilda_crypto.js?v=17',
+  '/vilda_crypto.js?v=18',
   '/vilda_bone_age.js?v=1',
   '/vilda_bone_age.js?v=2',
   '/vilda_lab_snapshot.js?v=1',
@@ -1307,6 +1309,7 @@ const CORE_SHELL_URLS = [
   '/vilda_przerwana_praca.js?v=1',
   '/vilda_sync_epoch.js?v=1',
   '/vilda_sync_epoch.js?v=2',
+  '/vilda_sync_epoch.js?v=3',
   '/vilda_epoch_sync.js?v=1',
   '/vilda_epoch_sync.js?v=2',
   '/vilda_epoch_sync.js?v=3',
@@ -2672,6 +2675,7 @@ const CORE_SHELL_URLS = [
   '/vilda_chrome.js?v=373',
   '/vilda_chrome.js?v=374',
   '/vilda_chrome.js?v=375',
+  '/vilda_chrome.js?v=376',
   '/vilda_realtime.js?v=1',
   '/vilda_realtime.js?v=2',
   '/vilda_realtime.js?v=3',
@@ -2852,6 +2856,7 @@ const CORE_SHELL_URLS = [
   '/vilda_terminarz.js?v=200',
   '/vilda_terminarz.js?v=201',
   '/vilda_terminarz.js?v=202',
+  '/vilda_terminarz.js?v=203',
   '/vilda_chrome.css?v=11',
   '/vilda_chrome.css?v=12',
   '/vilda_chrome.css?v=15',
@@ -3156,6 +3161,7 @@ const CORE_SHELL_URLS = [
   '/vilda_persist_runtime.js?v=30',
   '/vilda_persist_runtime.js?v=31',
   '/vilda_persist_runtime.js?v=32',
+  '/vilda_persist_runtime.js?v=33',
   '/vilda_summary_cards.js',
   '/vilda_summary_cards.js?v=2',
   '/vilda_summary_cards.js?v=3',
@@ -3760,6 +3766,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_vault.js?v=305',
   '/vilda_vault.js?v=306',
   '/vilda_vault.js?v=307',
+  '/vilda_vault.js?v=308',
   '/vilda_auth_ui.js?v=535',
   '/vilda_auth_ui.js?v=536',
   '/vilda_auth_ui.js?v=537',
@@ -3819,6 +3826,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_auth_ui.js?v=591',
   '/vilda_auth_ui.js?v=592',
   '/vilda_auth_ui.js?v=593',
+  '/vilda_auth_ui.js?v=594',
   '/vilda_session_bridge.js?v=148',
   '/vilda_session_bridge.js?v=149',
   '/vilda_session_bridge.js?v=150',
@@ -3957,6 +3965,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_session_bridge.js?v=283',
   '/vilda_session_bridge.js?v=284',
   '/vilda_session_bridge.js?v=285',
+  '/vilda_session_bridge.js?v=286',
   '/vilda_sync.js?v=48',
   '/vilda_sync.js?v=49',
   '/vilda_sync.js?v=50',
@@ -4911,6 +4920,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_growth_prediction_validation.js?v=14',
   '/vilda_growth_prediction_validation.js?v=15',
   '/vilda_growth_prediction_validation.js?v=16',
+  '/vilda_growth_prediction_validation.js?v=17',
   '/vilda_epicrisis.js?v=17',
   '/vilda_epicrisis_ui.js?v=15',
   '/vilda_prediction_drift.js?v=1',
@@ -5196,6 +5206,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_data_import_export.js?v=137',
   '/vilda_data_import_export.js?v=138',
   '/vilda_data_import_export.js?v=139',
+  '/vilda_data_import_export.js?v=140',
   '/vilda_baseline_pacjenta.js?v=1',
   '/vilda_baseline_pacjenta.js?v=2',
   '/vilda_baseline_pacjenta.js?v=3',
@@ -7837,8 +7848,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-4091c8a72af7.json",
-  "sha256": "4091c8a72af717abe7c982a8d677280a1082bfefefe3776e72d1d4aea5491347",
+  "url": "/runtime/visit-ui-precache/precache-f6c5668b5e84.json",
+  "sha256": "f6c5668b5e84135e32ad49e2ee2fdd5a54d5bf8e16345cba441b5293c9f1eeb9",
   "files": [
     {
       "url": "/vilda_ui_intents.js?v=4",
@@ -8081,8 +8092,8 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
       "sha256": "224b04879a939d212b8bc2e22662eed2b74ad98bb3b8daebf9da1817be4798bb"
     },
     {
-      "url": "/vilda_sync_epoch.js?v=2",
-      "sha256": "666160c18e1d177530486414db03208985d0761de698b01ba1c8cb7110f66140"
+      "url": "/vilda_sync_epoch.js?v=3",
+      "sha256": "6c6fe8ea6ff1735cad79b82fec06999f65ebf0a36cbadd144fad5c73afdda0b9"
     },
     {
       "url": "/vilda_epoch_sync.js?v=3",

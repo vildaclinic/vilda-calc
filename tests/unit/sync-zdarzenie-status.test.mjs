@@ -224,12 +224,14 @@ describe('S2: unreadable (zero zapisów, bez wyjątku)', () => {
     const obce = await urz({ nazwa: 'Obce', atrapa: A.atrapaW });
     const { envs } = await zdarzeniaA(A);
     const {env,expected} = envs[0];
-    const odwroc = (s) => s.slice(0, -3) + (s.slice(-3, -2) === 'A' ? 'B' : 'A') + s.slice(-2);
+    // Zmiana znaku obok dopełnienia Base64 może zachować dokładnie te same bajty.
+    const uszkodzone = Buffer.from(env.data, 'base64');
+    uszkodzone[uszkodzone.length - 1] ^= 1;
     const tresc = async (x) => A.vault.encryptPayloadForCurrentUser(x);
     const przypadki = [
       ['śmieci w data', { iv: env.iv, data: 'AAAA' }, 'decrypt'],
       ['zły base64', { iv: env.iv, data: '!!' + env.data }, 'decrypt'],
-      ['zły znacznik GCM', { iv: env.iv, data: odwroc(env.data) }, 'decrypt'],
+      ['zły znacznik GCM', { iv: env.iv, data: uszkodzone.toString('base64') }, 'decrypt'],
       ['inny klucz (koperta innego konta)', (await obce.ev.encryptEvent(nowaKarta())).env, 'decrypt'],
       ['z: gzip', { ...env, z: 'gzip' }, 'format'],
       ['aad: 1', { ...env, aad: 1 }, 'format'],
@@ -246,9 +248,11 @@ describe('S2: unreadable (zero zapisów, bez wyjątku)', () => {
     ];
     const od = B.magazyn.wyw.length, pow = B.powiadomienia.length;
     for (const [opis, e, reason] of przypadki) {
-      const w = await B.ev.applyEncryptedEvent(e);
+      const w = await B.ev.applyEncryptedEvent(e, expected);
       expect(w, opis).toEqual({ status: 'unreadable', reason });
     }
+    expect(await B.ev.applyEncryptedEvent(env), 'prawidłowa koperta bez tożsamości wiersza')
+      .toEqual({ status: 'unreadable', reason: 'identity' });
     // zły JSON pod poprawnym szyfrem (atrapa odszyfrowania zwraca tekst, który nie jest JSON)
     B.krypto.hak.decrypt = async (_a, prawdziwa) => { await prawdziwa(); return new TextEncoder().encode('Fikcyjny tekst, nie JSON').buffer; };
     expect(await B.ev.applyEncryptedEvent(env,expected)).toEqual({ status: 'unreadable', reason: 'decrypt' });
