@@ -4,16 +4,20 @@ import { utworzIndexedDB } from '../support/atrapa-indexeddb.mjs';
 
 afterEach(() => vi.unstubAllGlobals());
 
-it('binds a full snapshot to the account, persists its checkpoint and verifies a first read on another device', async () => {
-  const make = () => okno({krypto:false,skrypty:[...SKRYPTY_SEJFU,'vilda_sync.js'],dodatki:{
+function machine() {
+  return okno({krypto:false,skrypty:[...SKRYPTY_SEJFU,'vilda_sync.js'],dodatki:{
     indexedDB:utworzIndexedDB(),VILDA_SYNC_WORKER_URL:'https://fictional.example.invalid',VILDA_INCR_SYNC:false}}).win;
-  const primary=make(), vault=primary.VildaVault, adapter=vault.createInMemoryAdapter(); vault.setStorageAdapter(adapter);
+}
+
+it('binds a full snapshot to the account, persists its checkpoint and verifies a first read on another device', async () => {
+  const primary=machine(), vault=primary.VildaVault, adapter=vault.createInMemoryAdapter(); vault.setStorageAdapter(adapter);
   const {userId}=await vault.createUser(HASLO_A,{label:'Konto fikcyjne',iterations:1000});
   const material=await vault.getSyncMaterial();
   const {patientId}=await vault.savePatient({name:'Pacjent fikcyjny',user:{age:8,sex:'M',weight:28,height:128}});
   const sha=async data=>Buffer.from(await crypto.subtle.digest('SHA-256',data)).toString('hex');
   let blob=null, stored={revision:0,etag:'none',digest:null,bound:false,coveredThrough:0,registered:false}, previous;
   let commits=0, reads=0, invalidReceipt=false, archivedBytes;
+  let importPending=false, firstChallenge, retriedChallenge;
   vi.stubGlobal('fetch',async(url,options)=>{
     const {hostname,pathname,searchParams:params}=new URL(url);
     expect(hostname).toBe('fictional.example.invalid');
@@ -21,6 +25,11 @@ it('binds a full snapshot to the account, persists its checkpoint and verifies a
     if(action==='snapshot'){
       expect(options.headers.Authorization).toBe('Bearer '+material.authToken);
       const challenge=params.get('challenge'); expect(challenge).toMatch(/^[a-f0-9]{64}$/);
+      if(importPending) {
+        firstChallenge=challenge;
+        return Response.json({error:{code:'sync_epoch_unavailable'}},{status:503});
+      }
+      if(firstChallenge && !retriedChallenge) retriedChallenge=challenge;
       return Response.json({protocol:1,purpose:'vilda-full-state',slotId:material.slotId,epoch:0,archive:previous?.digest ? previous : null,
         ...stored,challenge:invalidReceipt ? null : challenge});
     }
@@ -37,13 +46,26 @@ it('binds a full snapshot to the account, persists its checkpoint and verifies a
     }
     if(action==='status') return Response.json({etag:stored.etag,size:blob?.length},{status:stored.registered?200:404});
     if(action==='blob'){ reads++; return new Response(blob,{headers:{ETag:'"'+stored.etag+'"'}}); }
+    if(action==='changes' && importPending){
+      expect(pathname).toBe('/v1/slots/'+material.slotId+'/changes');
+      expect(params.toString()).toBe('since=0&limit=1');
+      expect(options.headers.Authorization).toBe('Bearer '+material.authToken);
+      importPending=false;
+      return Response.json({headSeq:9,deltas:[{seq:9}]});
+    }
     return Response.json({deltas:[],count:0,headSeq:0});
   });
   expect((await primary.VildaSync.syncPush()).action).toBe('registered');
   expect((await primary.VildaSync.syncPull()).action).toMatch(/up-to-date|merged/);
-  const secondary=make(), second=secondary.VildaVault; second.setStorageAdapter(adapter); await second.unlockUser(userId,HASLO_A);
+  const secondary=machine(), second=secondary.VildaVault; second.setStorageAdapter(adapter); await second.unlockUser(userId,HASLO_A);
   const merge=vi.spyOn(second,'mergeSyncPayload');
+  const applyDelta=vi.spyOn(second,'applyEncryptedDelta');
+  importPending=true;
   expect((await secondary.VildaSync.syncPull()).action).toBe('merged');
+  expect(retriedChallenge).toMatch(/^[a-f0-9]{64}$/);
+  expect(retriedChallenge).not.toBe(firstChallenge);
+  expect(applyDelta).not.toHaveBeenCalled();
+  expect(secondary.VildaSync.getChangesCursor(material.slotId)).toBe(0);
   expect(merge.mock.calls[0][0].fullStateCheckpoint).toEqual({purpose:'vilda-full-state',slotId:material.slotId,epoch:0,revision:1,coveredThrough:0});
   await vault.removePatient(patientId);
   expect((await primary.VildaSync.syncPush()).action).toBe('uploaded');
@@ -65,6 +87,42 @@ it('binds a full snapshot to the account, persists its checkpoint and verifies a
   archivedBytes=goodArchive;
   expect((await primary.VildaSync.restorePrevBlob()).restored.action).toBe('uploaded');
   expect(commits).toBe(3); expect(await vault.listPatients()).toEqual([]);
+});
+
+it.each([
+  ['different error',503,'billing_unavailable',['snapshot']],
+  ['unauthorized journal',401,'sync_epoch_unavailable',['snapshot','changes']],
+  ['still unavailable',200,'sync_epoch_unavailable',['snapshot','changes','snapshot']],
+  ['stale challenge',200,'sync_epoch_unavailable',['snapshot','changes','snapshot']],
+  ['locked during journal read',200,'sync_epoch_unavailable',['snapshot','changes']],
+])('keeps the existing vault isolated when the V36 import cannot confirm a snapshot (%s)', async (mode,rangeStatus,code,expected) => {
+  const win=machine(), vault=win.VildaVault, adapter=vault.createInMemoryAdapter();
+  vault.setStorageAdapter(adapter);
+  await vault.createUser(HASLO_A,{label:'Konto fikcyjne',iterations:1000});
+  const material=await vault.getSyncMaterial(), calls=[], challenges=[];
+  const confirm=vi.spyOn(vault,'confirmLegacySnapshot');
+  vi.stubGlobal('fetch',async(url,options)=>{
+    const {pathname,searchParams}=new URL(url);
+    const action=pathname.split('/').pop(); calls.push(action);
+    expect(pathname).toContain('/slots/'+material.slotId+'/');
+    expect(options.headers.Authorization).toBe('Bearer '+material.authToken);
+    if(action==='changes') {
+      if(mode==='locked during journal read') vault.lock();
+      return Response.json({headSeq:9,deltas:[{seq:9}]},{status:rangeStatus});
+    }
+    expect(action).toBe('snapshot'); challenges.push(searchParams.get('challenge'));
+    if(mode==='stale challenge' && challenges.length===2) {
+      return Response.json({protocol:1,purpose:'vilda-full-state',slotId:material.slotId,epoch:0,archive:null,
+        registered:false,bound:false,revision:0,etag:'none',digest:null,coveredThrough:0,challenge:challenges[0]});
+    }
+    return Response.json({error:{code}},{status:503});
+  });
+  const attempt=win.VildaSync.syncPull();
+  if(mode==='locked during journal read') await expect(attempt).rejects.toThrow();
+  else await expect(attempt).rejects.toMatchObject({code:'SYNC_SNAPSHOT_UNVERIFIED'});
+  expect(calls).toEqual(expected);
+  expect(new Set(challenges).size).toBe(challenges.length);
+  expect(confirm).not.toHaveBeenCalled();
 });
 
 it('retains the highest observed revision across concurrent tabs and reopens the vault without changing its authorization', async () => {

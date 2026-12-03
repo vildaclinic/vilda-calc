@@ -550,6 +550,9 @@
     const basic = vault?.isUnlocked?.() && w.VildaProAccess && !w.VildaProAccess.hasAccess();
     if (!guest && !basic) return;
     const newAccount = (vault?.getCurrentUser?.()?.userId || null) !== originalAccount;
+    // Keep the open form while this account's subscription is being checked.
+    // Paid operations continue to require a verified entitlement.
+    if (!guest && !newAccount && w.VildaProAccess?.getDisplayState?.() === 'unknown') return;
     const decision = w.VildaSaveStatusIndicator?.getCurrentDecision?.();
     const idle = decision?.ready && decision.state === 'hidden' && !currentPatientId() &&
       !d.querySelector('dialog[open], .vilda-patient-note-editor-overlay') &&

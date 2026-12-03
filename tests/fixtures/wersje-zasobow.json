@@ -1292,8 +1292,8 @@
   "sha256": "dedd44cffa688256680f3e2dc351eb6ba58679b3e85decbca545282166cbf95c"
  },
  "vilda_chrome.js": {
-  "v": 373,
-  "sha256": "8e74d5951974061cc1832a49a9398ae26940be70bdcd9525a5a87103e119c470"
+  "v": 374,
+  "sha256": "e674bc315a560096ad28cfa2655778be3c8df178f4e0a850d5b4646383f9f683"
  },
  "vilda_clinical_crypto.js": {
   "v": 2,
@@ -1744,8 +1744,8 @@
   "sha256": "f8ef4b6c108664328aa964134e6dc437a3273bc61826de8c54e36ee981a24585"
  },
  "vilda_home_workspace.js": {
-  "v": 14,
-  "sha256": "6a0b90e3f0abaa06472fd9e5e902b4a153fed2975974feda7e3ddd0ce601c740"
+  "v": 15,
+  "sha256": "6dc1de61e7cff3a7df6879a7c5721584aa7f5f6f6c637c8091d94f6f80b1be58"
  },
  "vilda_hormone_lifespan.css": {
   "v": 7,
@@ -2080,8 +2080,8 @@
   "sha256": "559ffb49ad808e5d06f5044a9612eb24ebd9c0ceb48ef9c45b4c03b5e310b811"
  },
  "vilda_pro_access.js": {
-  "v": 12,
-  "sha256": "41c0a3304ce4ebe3d0b4765ab8217e6744ece77c7c1a7072da11110cb3f45e04"
+  "v": 13,
+  "sha256": "cc8d50aac33470ef40eda3ddfc8bd8e2348f0e046a83b54e05e214ff4fdc71b0"
  },
  "vilda_pro_ui.js": {
   "v": 3,
@@ -2204,8 +2204,8 @@
   "sha256": "59dfe0d72f1c56950e8bfa44036bd1d02bf6a6aea16ce6e77a2644921e1e45cf"
  },
  "vilda_session_bridge.js": {
-  "v": 283,
-  "sha256": "0c1f91c8c3f1e69025e9c80fbb1aeb99bb9b37429500e877182a1c86f72a2d89"
+  "v": 284,
+  "sha256": "fdae7c8574d30df410b482a59740e8a417ad0f7c16296bb41b859f81d6fbb1ba"
  },
  "vilda_sga_birth_results.css": {
   "v": 1,
@@ -2248,16 +2248,16 @@
   "sha256": "a786c51aa13d6702c1571e062f753820081ce710a82c55542d9adc0fc2120e67"
  },
  "vilda_sync.js": {
-  "v": 58,
-  "sha256": "482dfb8a89b6ca8a96a045d5b17cd5f785e7d7708e72a2885b91428cee0cb0bd"
+  "v": 59,
+  "sha256": "b8a09062ab6aafefe7010a1b7113e76431225eb962605af1ebbacb83498631d4"
  },
  "vilda_sync_epoch.js": {
   "v": 2,
   "sha256": "666160c18e1d177530486414db03208985d0761de698b01ba1c8cb7110f66140"
  },
  "vilda_sync_integration.js": {
-  "v": 61,
-  "sha256": "2a86c7c3913ab773882ba53532b42d012c0adb5dbd16b5d08e4a7d47a9452781"
+  "v": 62,
+  "sha256": "3fc23e3cf0ec11ec980cc9183b719eb3a1d8efdbc2996a7b2cbcba41bc701766"
  },
  "vilda_tab_guard.js": {
   "v": 5,

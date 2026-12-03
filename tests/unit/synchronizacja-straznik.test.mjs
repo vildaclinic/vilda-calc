@@ -308,7 +308,7 @@ function zaladujIntegracje() {
     clearInterval: (...a) => clearInterval(...a),
     addEventListener() {},
     removeEventListener() {},
-    document: { addEventListener() {}, removeEventListener() {}, dispatchEvent() {}, hidden: false },
+    document: new EventTarget(),
     VildaVault: vault,
     VildaSync: {
       syncPush,
@@ -321,12 +321,86 @@ function zaladujIntegracje() {
   win.window = win; win.self = win; win.top = win;
   loadBrowserScript('vilda_sync_integration.js', win);
   if (typeof handlery.syncComplete !== 'function') throw new Error('integracja nie zarejestrowała onSyncComplete');
-  return { handlery, syncPush };
+  return { handlery, syncPush, syncPull, win };
 }
 
 describe('Wysyłka, która się poddała, wraca po pierwszym udanym pobraniu', () => {
   beforeEach(() => { vi.useFakeTimers(); });
   afterEach(() => { vi.useRealTimers(); });
+
+  it('402 wstrzymuje automatyczne próby, pozwala czytać i wznawia zapis po potwierdzonym PRO', async () => {
+    const { handlery, syncPush, syncPull, win } = zaladujIntegracje();
+    win.VildaVault.isUnlocked = () => true;
+    win.VildaVault.getCurrentUser = () => ({userId:'konto-fikcyjne-A'});
+    const status = [];
+    win.document.addEventListener('vilda:sync-status-changed', e => status.push(e.detail));
+    const denied = Object.assign(new Error('Plan wygasł'), {code:'PRO_REQUIRED',httpStatus:402});
+    const refused = {operation:'push',error:denied};
+    syncPush.mockImplementationOnce(async () => { handlery.syncError(refused); throw denied; });
+    handlery.note({action:'save'});
+    await vi.advanceTimersByTimeAsync(3100);
+    expect(syncPush).toHaveBeenCalledTimes(1);
+    handlery.note({action:'save'});
+    await win.VildaSyncIntegration.forcePullForCloudOnly();
+    expect(syncPull).toHaveBeenCalledTimes(1);
+    handlery.syncComplete({operation:'pull',result:{action:'merged'}});
+    expect(status.at(-1)).toMatchObject({state:'error',code:'PRO_REQUIRED'});
+    win.VildaProAccess = {hasAccess:() => false};
+    const renewal = () => win.document.dispatchEvent(new CustomEvent('vildaProAccessChanged',{detail:{state:'pro'}}));
+    renewal();
+    await vi.advanceTimersByTimeAsync(120000);
+    expect(syncPush).toHaveBeenCalledTimes(1);
+    win.VildaProAccess.hasAccess = () => true;
+    renewal(); renewal();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(syncPush).toHaveBeenCalledTimes(2);
+    handlery.syncComplete({operation:'push',result:{action:'uploaded'}});
+    expect(status.at(-1)).toMatchObject({state:'ok'});
+  });
+
+  it('wznowienie konta A odroczone przez limit nie wyśle po przejściu na B', async () => {
+    const { handlery, syncPush, win } = zaladujIntegracje();
+    let user = 'fikcyjne-A';
+    win.VildaVault.isUnlocked = () => true;
+    win.VildaVault.getCurrentUser = () => ({userId:user});
+    win.VildaProAccess = {hasAccess:() => true};
+    handlery.syncError({operation:'push',error:{code:'PRO_REQUIRED',httpStatus:402}});
+    win.localStorage.setItem('vilda-sync-rl-until-v1', String(Date.now() + 20000));
+    win.document.dispatchEvent(new CustomEvent('vildaProAccessChanged',{detail:{state:'pro'}}));
+    user = 'fikcyjne-B';
+    await vi.advanceTimersByTimeAsync(22000);
+    expect(syncPush).not.toHaveBeenCalled();
+    handlery.note({action:'save'});
+    await vi.advanceTimersByTimeAsync(3100);
+    expect(syncPush).toHaveBeenCalledTimes(1);
+  });
+
+  it('odmowa A nie przenosi się na B lub nową sesję A, a ręczne ponowienie może przyjąć zapis', async () => {
+    const { handlery, syncPush, win } = zaladujIntegracje();
+    let user = 'fikcyjne-A';
+    win.VildaVault.isUnlocked = () => true;
+    win.VildaVault.getCurrentUser = () => ({userId:user});
+    const refused = {operation:'push',error:{code:'PRO_REQUIRED',httpStatus:402,message:'Plan wygasł'}};
+    handlery.syncError(refused);
+    handlery.note({action:'save'});
+    await vi.advanceTimersByTimeAsync(3100);
+    expect(syncPush).toHaveBeenCalledTimes(0);
+    user = 'fikcyjne-B';
+    handlery.note({action:'save'});
+    await vi.advanceTimersByTimeAsync(3100);
+    expect(syncPush).toHaveBeenCalledTimes(1);
+    handlery.syncError(refused);
+    handlery.lock(); handlery.unlock();
+    handlery.note({action:'save'});
+    await vi.advanceTimersByTimeAsync(3100);
+    expect(syncPush).toHaveBeenCalledTimes(2);
+    handlery.syncError(refused);
+    await win.VildaSync.syncPush();
+    handlery.syncComplete({operation:'push',result:{action:'uploaded'}});
+    handlery.note({action:'save'});
+    await vi.advanceTimersByTimeAsync(3100);
+    expect(syncPush).toHaveBeenCalledTimes(4);
+  });
 
   it('5 nieudanych prób (MERGE_BUSY), potem udane pobranie: wysyłka rusza w ~1,5 s; po sukcesie nic więcej', async () => {
     const { handlery, syncPush } = zaladujIntegracje();

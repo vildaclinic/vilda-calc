@@ -447,6 +447,73 @@ describe('P-SYNC-DRENAZ-ZDARZEN — drenaż zdarzeń z dziennikiem (E2-PR4c)', (
     expect(B.kursor()).toBe(s.head0);
   });
 
+  it.each([true,false])('odziedziczona kopia i przycięty dziennik (karta: %s): sprawdza każdą zmianę bez ponawiania tego samego scalenia', async (withPatient) => {
+    vi.useFakeTimers({toFake:['Date']});
+    vi.setSystemTime(T0);
+    vi.stubGlobal('IDBKeyRange', AtrapaIDBKeyRange);
+    const atrapa = utworzAtrapeWorkera({tryb:'v37a',eventsEnabled:true,zegar:()=>Date.now()});
+    const s = {atrapa,lista:[],wszystkie:()=>s.lista};
+    const A = await urz(s,'A',{indexedDB:utworzIndexedDB()});
+    const first = withPatient ? await A.zapiszKarte(1) : null;
+    const B = await urz(s,'B',{zBlizniaka:A});
+    const material = await A.vault.getSyncMaterial(), iv=crypto.getRandomValues(new Uint8Array(12));
+    // Historical snapshots contained the complete account without a journal checkpoint.
+    const oldPayload = new TextEncoder().encode(JSON.stringify(await A.vault.exportSyncPayload()));
+    const ciphertext = await crypto.subtle.encrypt({name:'AES-GCM',iv},material.syncEncKey,oldPayload);
+    await atrapa.zasiejSlot({slotId:material.slotId,tokenHash:material.authTokenHash,blob:Buffer.concat([iv,new Uint8Array(ciphertext)])});
+    await A.sync.detectApi();
+    await A.pobierz();
+    await A.zapiszKarte(2);
+    await wyslij(A);
+    await A.pobierz();
+    const last = A.kursor();
+    expect(last).toBeGreaterThan(0);
+    atrapa.wipe();
+    B.win.localStorage.setItem('vilda-sync-cursor-v1:'+B.slotId,String(last));
+    await B.sync.detectApi();
+    const errors=[]; B.sync.onSyncError(event=>errors.push(event.error.code));
+    const merge=vi.spyOn(B.vault,'mergeSyncPayload');
+    expect((await B.pobierz()).drain).toMatchObject({stop:'base'});
+    expect((await B.pobierz()).action).toBe('merged');
+    const reads=blobyB(s).length, merges=merge.mock.calls.length;
+    const pages=()=>B.zadania().filter(z=>z.trasa==='changes').length;
+    const beforePages=pages();
+    for (let i=0;i<3;i++) {
+      const again=await B.pobierz();
+      expect(again).toMatchObject({action:'up-to-date',drain:{stop:'base'}});
+      expect(B.kursor()).toBe(0);
+    }
+    expect(pages()-beforePages).toBe(3);
+    expect(blobyB(s)).toHaveLength(reads);
+    expect(merge).toHaveBeenCalledTimes(merges);
+    if (withPatient) expect((await B.vault.getPatient(first.patientId)).patientId).toBe(first.patientId);
+    else expect(await B.vault.listPatients()).toEqual([]);
+    const reopened=await urz(s,'B2',{zBlizniaka:B,klon:'wszystko'});
+    await reopened.sync.detectApi();
+    const reopenedMerge=vi.spyOn(reopened.vault,'mergeSyncPayload');
+    for (let i=0;i<2;i++) expect((await reopened.pobierz()).drain).toMatchObject({stop:'base'});
+    // A genuinely empty vault is checked once again when opened in a new document.
+    expect(reopenedMerge).toHaveBeenCalledTimes(withPatient ? 0 : 1);
+    expect(reopened.kursor()).toBe(0);
+    krok(6*60e3);
+    expect((await B.pobierz()).action).toBe('merged');
+    expect((await B.pobierz()).action).toBe('up-to-date');
+    expect(B.kursor()).toBe(0);
+    // The device that actually saw the old prefix publishes its new complete state.
+    const third=await A.zapiszKarte(3);
+    expect((await A.sync.syncPush()).action).toBe('uploaded');
+    expect((await B.pobierz()).action).toBe('merged');
+    expect(B.kursor()).toBe(last);
+    expect((await B.vault.getPatient(third.patientId)).patientId).toBe(third.patientId);
+    const fourth=await A.zapiszKarte(4);
+    await wyslij(A);
+    await B.pobierz();
+    expect(B.kursor()).toBe(atrapa.slot().dz.head);
+    expect(B.kursor()).toBeGreaterThan(last);
+    expect((await B.vault.getPatient(fourth.patientId)).patientId).toBe(fourth.patientId);
+    expect(errors).toEqual([]);
+  });
+
   it('DZ9 [czerwony na bazie]: cursorAhead → kursor stoi; pobranie weryfikuje pełną migawkę', async () => {
     const s = await swiat();
     const { B } = s;
