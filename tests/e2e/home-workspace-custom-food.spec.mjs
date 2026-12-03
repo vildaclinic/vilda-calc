@@ -130,3 +130,45 @@ test('własne produkty zachowują dane z etykiety po zastosowaniu i odtworzeniu 
   await expect.poll(liveRows).toEqual([]);
   await expect.poll(async () => (await patientFood()).custom).toBeUndefined();
 });
+
+test('przywraca 128 pozycji formularza w jednym przebiegu, zachowując produkt i ilość', async ({ page }) => {
+  await page.goto('/index.html', { waitUntil: 'load' });
+  await page.waitForFunction(() => window.VildaDataImportExport && window.VildaMacroPractice && document.getElementById('foodList'));
+  const runs = await page.evaluate(() => {
+    const catalogue = Object.keys(window.VildaFoodData.foods).filter(key => !window.VildaFoodData.foods[key].hiddenInFoodSelector);
+    const items = Array.from({ length: 128 }, (_, i) => ({ key: catalogue[i % catalogue.length], qty: 1 + i % 5 }));
+    const data = { version: 1, name: 'Fikcyjna Osoba', user: { sex: 'F', height: 160, weight: 55 },
+      foods: { snacks: items.slice(0, 64), meals: items.slice(64) } };
+    const list = document.getElementById('foodList');
+    const api = window.VildaDataImportExport;
+    return [
+      () => api.applyLoadedData(data),
+      () => api.restoreLoadedState({ data, anyDataEntered: () => false })
+    ].map(restore => {
+      let scans = 0, batches = 0;
+      const globalQuery = document.querySelectorAll, localQuery = list.querySelectorAll, append = list.appendChild;
+      function countedQuery(original) {
+        return function (selector) {
+          if (selector.startsWith('.food-row')) scans++;
+          return original.call(this, selector);
+        };
+      }
+      document.querySelectorAll = countedQuery(globalQuery);
+      list.querySelectorAll = countedQuery(localQuery);
+      list.appendChild = function (node) { if (node.nodeType === Node.DOCUMENT_FRAGMENT_NODE) batches++; return append.call(this, node); };
+      try { restore(); } finally {
+        list.appendChild = append; list.querySelectorAll = localQuery; document.querySelectorAll = globalQuery;
+      }
+      const rows = [...list.querySelectorAll('.food-row')];
+      const match = rows.length === items.length && rows.every((row, i) =>
+        row.querySelector('select').value === items[i].key && Number(row.querySelector('input').value) === items[i].qty);
+      return { batches, scans, match };
+    });
+  });
+  for (const result of runs) {
+    expect(result.match).toBe(true);
+    expect(result.batches).toBe(1);
+    // Initial cleanup, form snapshots and the final totals may each read the list.
+    expect(result.scans).toBeLessThan(20);
+  }
+});

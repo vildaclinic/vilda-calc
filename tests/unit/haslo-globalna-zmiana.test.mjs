@@ -121,13 +121,16 @@ describe('globalna zmiana hasła', () => {
     await draft.commit(head);
     await (await a.vault.getEpochSyncContext({ forTransport: true })).finishRetirement();
 
-    const transferToken = 'T'.repeat(43), expiresAt = Date.now() + 120000;
+    let transferToken, expiresAt;
     const devices = new Set([draft.deviceHash]);
-    let request, delivery;
+    let request, delivery, lastGrant;
     const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, options) => {
       const { origin: host, pathname, searchParams } = new URL(url);
       expect(host).toBe(origin);
       if (pathname === '/v3/transfer' && options.method === 'POST') {
+        transferToken = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url');
+        expiresAt = Date.now() + 120000;
+        delivery = null;
         request = JSON.parse(options.body);
         return Response.json({ transferToken, expiresAt, payloadVersion: 3 });
       }
@@ -147,6 +150,7 @@ describe('globalna zmiana hasła', () => {
       switch (pathname.slice(prefix.length)) {
         case 'grant': {
           const grant = JSON.parse(options.body);
+          lastGrant = grant;
           expect(grant.epoch).toBe(head.epoch);
           devices.add(grant.deviceHash);
           return Response.json(head);
@@ -169,11 +173,29 @@ describe('globalna zmiana hasła', () => {
     });
     try {
       const challenge = await b.vault.initiateQRLogin();
-      await a.vault.approveQRLogin(challenge.qrData, pwA);
+      await a.vault.approveQRLogin(challenge.qrData, pwA, 'add-device');
       const transfer = await b.vault.pollQRLoginStatus(challenge.transferToken);
       const recipient = await b.vault.completeQRLogin(challenge.transferToken, transfer.encryptedPayload,
         { newPassword: pwB, label: transfer.label });
       expect(devices.size).toBe(2);
+      expect(lastGrant.ephemeral).toBeUndefined();
+      // The relay transports both QR generations. Only temporary legacy QR is compatible with an epoch grant.
+      const visitor = openProfile();
+      const session = await visitor.vault.initiateQRLogin({ephemeral:true});
+      await a.vault.approveQRLogin(session.qrData, pwA, 'temporary-session');
+      expect(lastGrant.ephemeral).toBe(true);
+      const packet = await visitor.vault.pollQRLoginStatus(session.transferToken);
+      await expect(visitor.vault.completeQRLogin(session.transferToken, packet.encryptedPayload, {newPassword:pwA}))
+        .rejects.toMatchObject({code:'QR_MODE_CHANGED'});
+      await expect(visitor.vault.completeQRLoginEphemeral(session.transferToken, packet.encryptedPayload, packet.label))
+        .resolves.toMatchObject({ephemeral:true});
+      expect(await visitor.adapter.listRegistry()).toEqual([]);
+      const older = openProfile(), olderSession = await older.vault.initiateQRLogin({ephemeral:true});
+      const olderCode = olderSession.qrData.replace('vsc4e-qr:', 'vsc3e-qr:');
+      await a.vault.approveQRLogin(olderCode, pwA, 'temporary-session');
+      expect(lastGrant.ephemeral).toBe(true);
+      expect(delivery.epochEnvelope).toEqual(expect.any(String));
+
       expect((await b.vault.exportSyncPayload()).credential).toBeNull();
       expect((await b.win.VildaSync.syncPull({ pierwszePobranie: true })).action).toBe('merged');
       const afterPull = await b.vault.exportSyncPayload();
