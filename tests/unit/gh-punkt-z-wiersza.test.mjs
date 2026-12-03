@@ -234,3 +234,76 @@ describe('VildaGhProgramyDane', () => {
     for (const p of D.programy) for (const lek of p.preparaty) expect(E.preparat(lek), lek).toBeTruthy();
   });
 });
+
+// Recenzja raty 1 etapu 4a (P-GH-DO-KARTY): kontrola negatywna bramki wersji API panelu (`api()`: tylko VildaGhPunkty
+// wersji 5). Dotąd bramkę panelu sprawdzała tylko droga pozytywna e2e — zmiana na np. `wersja >= 4` przeszłaby wszystkie
+// testy. Atrapa DOM: kontener #advMeasurements z jednym wierszem ręcznym 9;0; prawdziwe odswiez() i obsługa kliknięcia.
+describe('Bramka wersji API panelu wiersza (P-GH-DO-KARTY etap 4a, rata 1)', () => {
+  function oknoZWierszem() {
+    const element = (tag) => {
+      const e = {
+        tagName: tag, className: '', textContent: '', disabled: false, title: '', parentNode: null, dzieci: [], atrybuty: {}, klik: null,
+        appendChild(c) { c.parentNode = e; e.dzieci.push(c); return c; },
+        removeChild(c) { e.dzieci = e.dzieci.filter((x) => x !== c); c.parentNode = null; return c; },
+        setAttribute(n, v) { e.atrybuty[n] = String(v); },
+        removeAttribute(n) { delete e.atrybuty[n]; },
+        getAttribute(n) { return Object.prototype.hasOwnProperty.call(e.atrybuty, n) ? e.atrybuty[n] : null; },
+        addEventListener(typ, f) { if (typ === 'click') e.klik = f; },
+      };
+      return e;
+    };
+    const akcje = element('div');
+    const pola = { '.adv-age-years': '9', '.adv-age-months': '0', '.adv-height': '128.6', '.adv-weight': '29.1', '.adv-bone-age': '' };
+    const wiersz = {
+      nextElementSibling: null, getAttribute: () => null, classList: { contains: (c) => c === 'measure-row' },
+      querySelector: (sel) => {
+        if (sel === '.adv-history-analysis-actions') return akcje;
+        if (sel === '.gh-z-wiersza-btn') return akcje.dzieci.find((c) => c.className === 'gh-z-wiersza-btn') || null;
+        return Object.prototype.hasOwnProperty.call(pola, sel) ? { value: pola[sel] } : null;
+      },
+    };
+    const statusy = [];
+    const kontener = {
+      querySelectorAll: (sel) => (sel === '.measure-row' ? [wiersz] : []),
+      parentNode: { insertBefore: (s) => statusy.push(s) },
+    };
+    let podlaczony = false; // przy ładowaniu bez kontenera: init() nie startuje (bez obserwatora i słuchaczy)
+    const okno = {
+      document: {
+        readyState: 'complete', createElement: element, addEventListener() {},
+        getElementById: (id) => (id === 'advMeasurements' && podlaczony ? kontener : null),
+      },
+      VildaPersistence: { readModuleJSON: () => [WLACZENIE, KONTYNUACJA], writeModuleJSON: () => true },
+    };
+    for (const plik of ['vilda_gh_opakowania_dane.js', 'vilda_gh_dawka_dane.js', 'vilda_gh_dawka.js', 'vilda_gh_punkty.js',
+      'vilda_trajectory_analysis.js', 'vilda_gh_programy_dane.js', 'vilda_gh_punkt_z_wiersza.js']) loadBrowserScript(plik, okno);
+    podlaczony = true;
+    const przycisk = () => akcje.dzieci.find((c) => c.className === 'gh-z-wiersza-btn') || null;
+    return { okno, przycisk, statusy };
+  }
+
+  it('API wersji 5 — przycisk przy wierszu ręcznym (kontrola atrapy)', () => {
+    const { okno, przycisk } = oknoZWierszem();
+    expect(okno.VildaGhPunkty.wersja).toBe(5);
+    okno.VildaGhPunktZWiersza.odswiez();
+    expect(przycisk()).not.toBeNull();
+    expect([przycisk().textContent, przycisk().disabled]).toEqual([M.TEKSTY.przycisk, false]);
+  });
+
+  for (const wersja of [4, 6]) {
+    it(`API wersji ${wersja} (np. plik z pamięci przeglądarki) — brak przycisku, kliknięcie dawnego: prośba o odświeżenie, bez zapisu`, () => {
+      const { okno, przycisk, statusy } = oknoZWierszem();
+      okno.VildaGhPunktZWiersza.odswiez();
+      const dawny = przycisk();
+      expect(dawny).not.toBeNull();
+      const zapisy = [];
+      okno.VildaPersistence.writeModuleJSON = (...a) => { zapisy.push(a); return true; };
+      okno.VildaGhPunkty = Object.freeze({ ...okno.VildaGhPunkty, wersja });
+      dawny.klik();
+      expect(statusy.map((s) => s.textContent)).toEqual([M.TEKSTY.odswiez]);
+      okno.VildaGhPunktZWiersza.odswiez();
+      expect(przycisk()).toBeNull();
+      expect(zapisy).toEqual([]);
+    });
+  }
+});

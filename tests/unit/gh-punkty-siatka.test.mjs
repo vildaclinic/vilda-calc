@@ -370,9 +370,9 @@ const KONTROLE = [
     dotyczy: (p) => p.sciezka === 'Z1' || p.sciezka === 'Z4' },
   // Bramka raty 3: monitor bez zgodnego API odmawia każdego zapisu i usunięcia; „Anuluj” przy usuwaniu bez zmian.
   // Każdy przypadek na świeżej atrapie (atrapa użyta ponownie przyjmuje tylko edycje zakończone zapisem).
-  // P-GH-WZNOWIENIE, część 2: monitor zna tylko API wersji 4 (reguła kursów).
-  { nazwa: 'monitor: bramka odrzuca API (wersja 4 → 5)', plik: 'gh_therapy_monitor.js',
-    kotwica: 'pointsApi && pointsApi.wersja === 4 &&', zamiana: 'pointsApi && pointsApi.wersja === 5 &&', dotyczy: (p) => !p.anuluj, swieza: true },
+  // P-GH-WZNOWIENIE, część 2: monitor zna tylko API wersji 4 (reguła kursów); od P-GH-DO-KARTY etap 4a (rata 1) — wersji 5.
+  { nazwa: 'monitor: bramka odrzuca API (wersja 5 → 6)', plik: 'gh_therapy_monitor.js',
+    kotwica: 'pointsApi && pointsApi.wersja === 5 &&', zamiana: 'pointsApi && pointsApi.wersja === 6 &&', dotyczy: (p) => !p.anuluj, swieza: true },
   // P-GH-PUNKTY-USZKODZONE: bramka uszkodzonych wpisów stoi na drodze każdego zapisu i usunięcia (siatka ma listy bez
   // takich wpisów, więc dziś zawsze przepuszcza; ta kopia odmawia zawsze).
   // P-GH-PROGRAM-BIEZACY: #therProg znów z programu Włączenia — wzorzec z programem bieżącym wykrywa to tylko w przypadkach
