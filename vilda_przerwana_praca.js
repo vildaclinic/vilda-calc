@@ -474,7 +474,8 @@
     zwloka = null;
     var uid = konto;
     usunWlasna(uid, karta());
-    if (uid && (powod === "manual" || powod === "user-removed" || powod === "user-removed-elsewhere")) usunKopertyKonta(uid);
+    // „Wyloguj się” (menu i nagłówek: "manual"; ekran ustawiania hasła: "user") i usunięcie konta kończą wszystkie kopie konta.
+    if (uid && (powod === "manual" || powod === "user" || powod === "user-removed" || powod === "user-removed-elsewhere")) usunKopertyKonta(uid);
     // Inna blokada zamyka pytanie; koperta wraca przy następnym zalogowaniu, dopóki nie wygaśnie.
     zamknijOkno();
     przywracanie = false;

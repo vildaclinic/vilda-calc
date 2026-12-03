@@ -161,6 +161,21 @@ describe('P-PRZERWANA-PRACA: moduł pytania po zalogowaniu (atrapa okna)', () =>
     expect(a.koperty('konto-a')).toEqual([]);
   });
 
+  it('„Wyloguj się — ustawię hasło później” (blokada "user") też usuwa wszystkie koperty konta', async () => {
+    vi.useFakeTimers({ now: NOW });
+    const a = atrapa();
+    await a.koperta('konto-a', 'karta-dawna');
+    await a.koperta('konto-b', 'karta-innego');
+    zaladuj(a);
+    a.zaloguj('konto-a');
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(a.okno()).not.toBeNull();
+    a.zablokuj('user');
+    expect(a.okno()).toBeNull();
+    expect(a.koperty('konto-a')).toEqual([]);
+    expect(a.koperty('konto-b')).toHaveLength(1);
+  });
+
   it('wylogowanie sesji bez kopert (tylko w chmurze) po blokadzie konta A nie usuwa kopert A', async () => {
     vi.useFakeTimers({ now: NOW });
     const a = atrapa();

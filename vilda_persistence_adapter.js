@@ -117,7 +117,8 @@ function se(e,t){try{const r=Number(t),n=Date.now()+(Number.isFinite(r)&&r>0?r:0
  *    (sessionStorage) sprawia, że F5, aktualizacja i kolejne ramki niczego nie usuwają.
  * 3. Bpp_sprzatnij: usuwa wygasłe, uszkodzone i osierocone zaszyfrowane kopie („koperty”).
  * Zaszyfrowaną kopię (kluczem konta) pisze i proponuje po zalogowaniu vilda_przerwana_praca.js.
- * Poza aplikacją z ekranu początkowego wszystkie trzy kroki kończą się przed dotknięciem magazynu.
+ * Poza aplikacją z ekranu początkowego oraz w pamięci karty („Zaloguj jednorazowo”, „Komputer w pracy”)
+ * wszystkie trzy kroki kończą się przed dotknięciem magazynu.
  */
 const Bpp_SESJA=Object.freeze(["vildaCurrentPatientId",a.MAIN_SESSION,a.CLCR_SESSION,a.STEROID_SESSION,
   "vilda-save-ref-v1","vildaLoadChoiceV1","vildaDobAgeZapisV1","vildaPrevSummaryPid","vildaPrevSummaryAnchor",
@@ -184,7 +185,7 @@ function Bpp_nowyKontekst(){
   return usuniete;
 }
 function Bpp_sprzatnij(){
-  if(!M())return 0;
+  if(!M()||R())return 0;
   const l=T("local");
   if(!l)return 0;
   let tab=null;try{tab=i.sessionStorage?i.sessionStorage.getItem(Z):null}catch{tab=null}

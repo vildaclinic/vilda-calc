@@ -53,7 +53,7 @@ function koperta(userId, tabId, { zaMs = 10 * 60 * 1000, capturedAtISO = new Dat
 }
 
 /** Ładuje dokument: nowe okno z podanymi magazynami, potem adapter. */
-function zaladuj({ lokalne = {}, sesja = {}, standalone = true, ramka = false } = {}) {
+function zaladuj({ lokalne = {}, sesja = {}, standalone = true, ramka = false, nazwa = '' } = {}) {
   const win = {
     navigator: standalone ? { standalone: true } : {},
     crypto: globalThis.crypto,
@@ -62,7 +62,7 @@ function zaladuj({ lokalne = {}, sesja = {}, standalone = true, ramka = false } 
     addEventListener() {}, removeEventListener() {},
     document: { documentElement: { classList: { add() {}, remove() {}, contains: () => false } }, addEventListener() {}, removeEventListener() {} },
   };
-  win.window = win; win.self = win;
+  win.window = win; win.self = win; win.name = nazwa;
   win.top = ramka ? { fikcyjnaPowloka: true } : win;
   loadBrowserScript('vilda_persistence_adapter.js', win);
   return win;
@@ -119,11 +119,20 @@ describe('P-PRZERWANA-PRACA: nowy kontekst w aplikacji z ekranu początkowego', 
     expect(win.localStorage.zrzut()).toEqual(KOPIE);
   });
 
-  it('„Zaloguj jednorazowo” i „Komputer w pracy” (pamięć karty): adapter nie dotyka magazynów', () => {
-    for (const flaga of ['vilda-cloud-only-session-v1']) {
-      const win = zaladuj({ lokalne: { ...KOPIE }, sesja: { [flaga]: '1' } });
-      expect(win.localStorage.zrzut()).toEqual(KOPIE);
-      expect(win.sessionStorage.getItem(ZNACZNIK)).toBeNull();
+  it('„Zaloguj jednorazowo” i „Komputer w pracy” (pamięć karty): adapter nie dotyka magazynów, także kopert', () => {
+    // Koperta wygasła i koperta tej karty bez rekordu sesji: w zwykłym trybie sejfu obie by zniknęły.
+    const lok = { ...KOPIE, [KOPERTA + 'u-a::t-stara']: koperta('u-a', 't-stara', { zaMs: -1000 }),
+      [KOPERTA + 'u-a::t-moja']: koperta('u-a', 't-moja') };
+    const tryby = {
+      // „Zaloguj jednorazowo” trwa tylko z żywym znacznikiem tej karty (window.name i świeży sygnał życia).
+      'vilda-ephemeral-session-v1': { sesja: { 'vilda-eph-tab-v1': 'e-1', 'vilda-eph-alive-v1': String(Date.now()) }, nazwa: 'vilda-eph:e-1' },
+      'vilda-cloud-only-session-v1': { sesja: {}, nazwa: '' },
+    };
+    for (const [flaga, { sesja, nazwa }] of Object.entries(tryby)) {
+      const win = zaladuj({ lokalne: { ...lok }, sesja: { ...sesja, [flaga]: '1', [KARTA]: 't-moja' }, nazwa });
+      expect(win.sessionStorage.getItem(flaga), flaga).toBe('1');
+      expect(win.localStorage.zrzut(), flaga).toEqual(lok);
+      expect(win.sessionStorage.getItem(ZNACZNIK), flaga).toBeNull();
     }
   });
 
