@@ -382,7 +382,9 @@ describe('kontrakt ładunków hooków: sejf = sejf bez wstawek', () => {
     const { a: a2, z: z2 } = granicaBloku(bez);
     const poza = bez.slice(0, a2) + bez.slice(z2);
     expect(poza.match(/(?<![A-Za-z0-9_$])B(?:em|ob)_[A-Za-z0-9_$]*/g), 'Bem_ i Bob_ poza blokiem').toBeNull();
-    expect(poza.match(/(?<![A-Za-z0-9_$])Bev_[A-Za-z0-9_$]*/g)).toEqual(['Bev_EKSPORT']);
+    expect(poza.match(/(?<![A-Za-z0-9_$])Bev_[A-Za-z0-9_$]*/g)).toEqual(['Bev_transport','Bev_zastosuj','Bev_EKSPORT']);
+    expect(wytnijFunkcje(bez,'DirectDeltaEncrypt')).toContain('eventBinding:Bev_transport(slot,eid)');
+    expect(wytnijFunkcje(bez,'SyncEpochSourceIntake')).toContain('Bev_zastosuj(env,{slotId:source.slotId,epoch:0,eid:expected.eid},null,source)');
     expect(poza).toContain('_eventLog:Bev_EKSPORT');
     expect(bez.slice(a2, z2), 'blok bez zmian').toBe(ZRODLO_SEJFU.slice(a, z));
     for (const [nazwa, sejf, bezW] of PARY) {

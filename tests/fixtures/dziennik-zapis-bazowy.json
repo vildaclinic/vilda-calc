@@ -803,11 +803,11 @@
      },
      "tlo": 0,
      "indexedDB": [
-      "databases ×2"
+      "databases ×3"
      ],
      "localStorage": [],
      "sessionStorage": [],
-     "krypto": 18,
+     "krypto": 30,
      "powiadomienia": {},
      "magazyn": [
       "listPatientsForUser(<uid>)",
@@ -854,11 +854,11 @@
      },
      "tlo": 0,
      "indexedDB": [
-      "databases"
+      "databases ×2"
      ],
      "localStorage": [],
      "sessionStorage": [],
-     "krypto": 18,
+     "krypto": 24,
      "powiadomienia": {},
      "magazyn": [
       "getPatientForUser(<uid>)",
@@ -2180,7 +2180,7 @@
      },
      "tlo": 0,
      "indexedDB": [
-      "databases ×2",
+      "databases ×3",
       "tx vilda_user_<uid> [meta] readonly complete ×6",
       "tx vilda_user_<uid> [meta] readonly start ×6",
       "tx vilda_user_<uid> [noteTombstones] readonly complete",
@@ -2212,7 +2212,7 @@
      ],
      "localStorage": [],
      "sessionStorage": [],
-     "krypto": 18,
+     "krypto": 30,
      "powiadomienia": {}
     },
     {
@@ -2222,7 +2222,7 @@
      },
      "tlo": 0,
      "indexedDB": [
-      "databases",
+      "databases ×2",
       "tx vilda_user_<uid> [meta] readonly complete ×6",
       "tx vilda_user_<uid> [meta] readonly start ×6",
       "tx vilda_user_<uid> [noteTombstones] readonly complete",
@@ -2254,7 +2254,7 @@
      ],
      "localStorage": [],
      "sessionStorage": [],
-     "krypto": 18,
+     "krypto": 24,
      "powiadomienia": {}
     },
     {
@@ -3375,6 +3375,30 @@
      },
      "tlo": 0,
      "indexedDB": [
+      "databases ×3",
+      "tx vilda_user_<uid> [meta] readonly complete ×6",
+      "tx vilda_user_<uid> [meta] readonly start ×6",
+      "tx vilda_user_<uid> [noteTombstones] readonly complete",
+      "tx vilda_user_<uid> [noteTombstones] readonly start",
+      "tx vilda_user_<uid> [noteTombstones] readwrite complete",
+      "tx vilda_user_<uid> [noteTombstones] readwrite start",
+      "tx vilda_user_<uid> [notes] readonly complete ×2",
+      "tx vilda_user_<uid> [notes] readonly start ×2"
+     ],
+     "localStorage": [],
+     "sessionStorage": [
+      "set veph:cloud-only:per-user-v1"
+     ],
+     "krypto": 29,
+     "powiadomienia": {}
+    },
+    {
+     "krok": "koperta zdarzenia",
+     "wynik": {
+      "status": "applied"
+     },
+     "tlo": 0,
+     "indexedDB": [
       "databases ×2",
       "tx vilda_user_<uid> [meta] readonly complete ×6",
       "tx vilda_user_<uid> [meta] readonly start ×6",
@@ -3389,31 +3413,7 @@
      "sessionStorage": [
       "set veph:cloud-only:per-user-v1"
      ],
-     "krypto": 17,
-     "powiadomienia": {}
-    },
-    {
-     "krok": "koperta zdarzenia",
-     "wynik": {
-      "status": "applied"
-     },
-     "tlo": 0,
-     "indexedDB": [
-      "databases",
-      "tx vilda_user_<uid> [meta] readonly complete ×6",
-      "tx vilda_user_<uid> [meta] readonly start ×6",
-      "tx vilda_user_<uid> [noteTombstones] readonly complete",
-      "tx vilda_user_<uid> [noteTombstones] readonly start",
-      "tx vilda_user_<uid> [noteTombstones] readwrite complete",
-      "tx vilda_user_<uid> [noteTombstones] readwrite start",
-      "tx vilda_user_<uid> [notes] readonly complete ×2",
-      "tx vilda_user_<uid> [notes] readonly start ×2"
-     ],
-     "localStorage": [],
-     "sessionStorage": [
-      "set veph:cloud-only:per-user-v1"
-     ],
-     "krypto": 17,
+     "krypto": 23,
      "powiadomienia": {}
     },
     {
@@ -4419,13 +4419,13 @@
      },
      "tlo": 0,
      "indexedDB": [
-      "databases ×2"
+      "databases ×3"
      ],
      "localStorage": [],
      "sessionStorage": [
       "set veph:vault:adapter-v1"
      ],
-     "krypto": 18,
+     "krypto": 30,
      "powiadomienia": {}
     },
     {
@@ -4435,13 +4435,13 @@
      },
      "tlo": 0,
      "indexedDB": [
-      "databases"
+      "databases ×2"
      ],
      "localStorage": [],
      "sessionStorage": [
       "set veph:vault:adapter-v1"
      ],
-     "krypto": 18,
+     "krypto": 24,
      "powiadomienia": {}
     },
     {

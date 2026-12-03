@@ -521,7 +521,7 @@ describe('przełącznik wyłączony — zastosowanie zdarzenia jak dziś', () =>
     ["klucz '1 '", { klucz: '1 ' }],
     ["pole 'true' (napis)", { pole: 'true' }],
     ['pole 1', { pole: 1 }],
-    ['getter localStorage rzucający', { rzuca: true }],
+    ['błąd odczytu klucza echa', { rzuca: true }],
   ];
   it(`przełącznik wyłączony (${WARIANTY.map((w) => w[0]).join(', ')}) — jeden odczyt pola i jeden odczyt klucza na zastosowanie, zapis przebiegu atrapy jak w sejfie bez odsyłania, 0 wierszy`, async () => {
     const o = await okno({ bramka: true });
@@ -536,17 +536,31 @@ describe('przełącznik wyłączony — zastosowanie zdarzenia jak dziś', () =>
       const X = await klonA(o, ZRODLO_SEJFU, w.pole);
       if (w.klucz !== undefined) X.win.localStorage.setItem(KLUCZ_ECHA, w.klucz);
       if (w.rzuca) {
-        X.lsOdczyty = 0;
-        Object.defineProperty(X.win, 'localStorage', { get() { X.lsOdczyty += 1; throw new Error('Fikcyjny brak dostępu do localStorage'); }, configurable: true });
+        const storage = X.win.localStorage, getItem = storage.getItem;
+        storage.getItem = key => {
+          if (key !== KLUCZ_ECHA) return getItem(key);
+          X.klucz.odczyty++;
+          throw new Error('Fikcyjny brak dostępu do ustawienia echa');
+        };
       }
       const r = await przebieg(X, [s.kB.env]);
       expect(r.wyniki, `${nazwa}: wynik`).toEqual(wzor.wyniki);
       expect(r.log, `${nazwa}: zapis przebiegu atrapy`).toEqual(wzor.log);
       expect(r.wiersze, `${nazwa}: wiersze kolejki`).toEqual([]);
       expect(r.echo, `${nazwa}: odczyty pola przełącznika`).toBe(MA_ECHO ? 1 : 0);
-      if (w.rzuca) expect(X.lsOdczyty, `${nazwa}: odczyty localStorage`).toBe(MA_ECHO ? 1 : 0);
-      else expect(r.klucz, `${nazwa}: odczyty klucza przełącznika`).toBe(MA_ECHO ? 1 : 0);
+      expect(r.klucz, `${nazwa}: odczyty klucza przełącznika`).toBe(MA_ECHO ? 1 : 0);
     }
+    // Niedostępny cały magazyn obejmuje też znacznik epoki. Bez niego sejf nie potwierdzi starej trasy.
+    const unavailable = await klonA(o, ZRODLO_SEJFU);
+    const before = await stanWersji(unavailable, s.P, s.v);
+    const descriptor = Object.getOwnPropertyDescriptor(unavailable.win, 'localStorage');
+    Object.defineProperty(unavailable.win, 'localStorage', { configurable: true, get() { throw new Error('Fikcyjny brak dostępu'); } });
+    try {
+      const result = await przebieg(unavailable, [s.kB.env]);
+      expect(result.wyniki).toEqual([{ status: 'unreadable', reason: 'identity' }]);
+      expect(result.wiersze).toEqual([]);
+    } finally { Object.defineProperty(unavailable.win, 'localStorage', descriptor); }
+    expect(await stanWersji(unavailable, s.P, s.v)).toEqual(before);
   }, 4 * CZAS);
 
   for (const [nazwa, ustaw] of [["klucz '1'", (X) => { X.win.localStorage.setItem(KLUCZ_ECHA, '1'); }], ['pole true', (X) => { X.echo.wartosc = true; }]]) {

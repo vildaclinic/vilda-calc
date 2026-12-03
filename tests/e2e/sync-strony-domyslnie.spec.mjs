@@ -1,139 +1,124 @@
 import { expect, test } from '@playwright/test';
+import { utworzAtrapeWorkera } from '../support/atrapa-workera-sync.mjs';
+import { podlaczAtrapeDoKontekstu } from '../support/atrapa-workera-route.mjs';
 
-// E2-PR1b (P-SYNC-STRONY-DOMYSLNIE) — pobieranie dziennika zmian stronami domyślnie, na prawdziwej przeglądarce:
-// prawdziwy sejf i prawdziwe vilda_sync.js na „Komputerze prywatnym”; serwer synchronizacji to atrapa (route) w
-// kształcie workera v37a (GET /v1/health z changes-paged, /changes stronami z limit=200 i legacy bez limit=), bo w
-// repozytorium go nie ma. Zaległość to 250 zaślepek {seq, gap:true} (numery bez treści), więc nic nie jest scalane:
-// test sprawdza tylko żądania, kursor i getDrainStatus. Bez klucza vilda-sync-paged-v1: health (bez tokenu), dwie strony
-// w jednym pobraniu, kursor 251. Z kluczem '0': jedno żądanie legacy jak przed E2-PR1, bez health.
-//
-// Własne, fikcyjne konto sejfu w efemerycznym profilu przeglądarki; dane wyłącznie FIKCYJNE.
+// P-SYNC-STRONY-DOMYSLNIE: prywatny profil Chromium z fikcyjnym kontem i 250 notatkami w dzienniku.
+// Pierwszy zapis potwierdza pełną kopię. Wiersz rozruchowy pochodzi z tego samego dziennika co dwie dalsze strony.
 test.use({ serviceWorkers: 'block' });
 
 const HASLO = 'E2e#SyncStrony!26bb';
-const WORKER = 'https://sync.vildasync.com';
 const HEAD = 251;
 
-async function przygotuj(page, flaga) {
-  await page.addInitScript((f) => {
-    try {
-      window.localStorage.setItem('vilda-terms-accepted-v1',
-        JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() }));
-      // Synchronizacja wyłączona celowo (jak w sync-kompresja-most.spec.mjs): bez automatycznych pobrań integracji,
-      // bez gniazda i bez okna nowego urządzenia; test woła VildaSync wprost.
-      window.localStorage.setItem('vilda-sync-enabled-v1', 'false');
-      if (f !== null) window.localStorage.setItem('vilda-sync-paged-v1', f);
-    } catch (_) { /* brak storage — pomiń */ }
+async function kursor(page, slot) {
+  return page.evaluate(id => window.VildaSync.getChangesCursor(id), slot);
+}
+
+function zadania(srv, od) {
+  return srv.zadania.slice(od).filter(z => z.metoda === 'GET' && ['changes', 'health'].includes(z.trasa))
+    .map(z => `${z.trasa}${z.zapytanie} ${z.naglowki.autoryzacja}`);
+}
+
+function pobierz(page) {
+  return page.evaluate(() => window.VildaSync.syncPull({ czekajNaDrenaz: true }));
+}
+
+async function tresci(page) {
+  return page.evaluate(async () => (await window.VildaVault.listNotes()).map(row => row.body).sort());
+}
+
+function oczekiwane(doSeq) {
+  return Array.from({ length: doSeq }, (_, i) => `Fikcyjna treść ${i + 1}`).sort();
+}
+
+async function przygotuj(page, context, flaga) {
+  const srv = utworzAtrapeWorkera({ tryb: 'v37a', originy: [new URL(test.info().project.use.baseURL).origin], zegar: Date.now });
+  await podlaczAtrapeDoKontekstu(context, srv);
+  await page.addInitScript(f => {
+    localStorage.setItem('vilda-terms-accepted-v1', JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() }));
+    // Pobrania wywołuje test. Zwykła biblioteka i trwały kursor pozostają własnością sesji sejfu.
+    localStorage.setItem('vilda-sync-enabled-v1', 'false');
+    if (f !== null) localStorage.setItem('vilda-sync-paged-v1', f);
   }, flaga);
-}
-
-function atrapaSerwera() {
-  const srv = { zadania: [] };
-  const cors = {
-    'access-control-allow-origin': '*',
-    'access-control-allow-headers': '*',
-    'access-control-allow-methods': 'GET,POST,PUT,DELETE,OPTIONS',
-    'access-control-expose-headers': 'ETag, Retry-After',
-  };
-  const zaslepki = (od, doSeq) => Array.from({ length: Math.max(0, doSeq - od + 1) }, (_, i) => ({ seq: od + i, gap: true }));
-  srv.obsluz = async (route) => {
-    const req = route.request();
-    const metoda = req.method();
-    if (metoda === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
-    const u = new URL(req.url());
-    const sciezka = u.pathname.replace(/^\/v1\/slots\/[^/]+\/?/, 'slot/');
-    srv.zadania.push({ metoda, sciezka, zapytanie: u.search, autoryzacja: req.headers().authorization ? 'Bearer' : 'brak' });
-    const json = (status, cialo) => route.fulfill({ status, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify(cialo) });
-    if (u.pathname === '/v1/health') return json(200, { status: 'ok', version: '0.37.0', api: 37, sqlite: true, features: ['changes-paged', 'aad'], ts: 1 });
-    if (sciezka === 'slot/status') return json(200, { etag: 'E1', size: 2048 });
-    // Blob bez zmian względem urządzenia (If-None-Match z ETagiem chmury): 304, nic do scalenia.
-    if (sciezka === 'slot/blob' && metoda === 'GET') return route.fulfill({ status: 304, headers: { ...cors, etag: '"E1"' } });
-    if (sciezka === 'slot/changes') {
-      const since = Number(u.searchParams.get('since')) || 0;
-      if (!u.searchParams.has('limit')) {
-        // legacy (bez limit=): prefiks do 200 wierszy, headSeq rzeczywisty
-        return json(200, { deltas: zaslepki(since + 1, Math.min(HEAD, since + 200)), headSeq: HEAD });
-      }
-      const limit = Number(u.searchParams.get('limit'));
-      const wiersze = zaslepki(since + 1, Math.min(HEAD, since + limit));
-      const ostatni = wiersze.length ? wiersze.at(-1).seq : since;
-      return json(200, {
-        deltas: wiersze, count: wiersze.length, headSeq: HEAD, nextSince: ostatni, truncated: ostatni < HEAD,
-        snapshotSeq: 0, oldestSeq: 1, requiresBase: false, cursorAhead: false, blobSeq: 0, format: 'sql', checkpoint: null,
-      });
-    }
-    return json(404, { error: { code: 'not_found' } });
-  };
-  return srv;
-}
-
-async function pobierzZKursorem1(page) {
   await page.goto('/index.html', { waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault));
-  await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
+  await page.evaluate(pw => window.VildaVault.createUser(pw, { label: 'Fikcyjny profil', iterations: 10000 }), HASLO);
   await page.reload({ waitUntil: 'load' });
-  await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
-  await page.waitForFunction(() => Boolean(window.VildaSync && window.VildaSync.getDrainStatus));
-  return page.evaluate(async () => {
-    // Sejf z jedną fikcyjną kartą: pusty sejf przy tym samym ETagu oznacza dla vilda_sync.js nowe urządzenie (pełne
-    // pobranie od kursora 0).
-    await window.VildaVault.savePatient({
+  await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaSync?.getDrainStatus);
+  const { slotId, wiersze, push } = await page.evaluate(async head => {
+    const v = window.VildaVault, log = v._eventLog;
+    await v.savePatient({
       name: 'Testowy Jan',
-      user: { lastName: 'Testowy', firstName: 'Jan', sex: 'M', age: 6, ageMonths: 2, height: 127, weight: 24 },
+      user: { lastName: 'Testowy', firstName: 'Jan', sex: 'M', age: 6, height: 127, weight: 24 },
     }, { dedup: false });
-    const { slotId } = await window.VildaVault.getSyncMaterial();
-    // Urządzenie, które już synchronizowało ten slot: stan zarejestrowany z ETagiem chmury i kursor 1.
-    window.localStorage.setItem(`vilda-sync-state-v1:${slotId}`, JSON.stringify({ registered: true, localEtag: 'E1', lastSyncAt: null }));
-    window.localStorage.setItem(`vilda-sync-cursor-v1:${slotId}`, '1');
-    window.sessionStorage.setItem('vilda-sync-pulled-v1', '1');
-    const w = await window.VildaSync.syncPull({ czekajNaDrenaz: true });
-    return {
-      akcja: w.action, drain: w.drain, kursor: window.VildaSync.getChangesCursor(slotId),
-      status: window.VildaSync.getDrainStatus(slotId),
-      stronami: typeof window.VildaSync.isPagedActive === 'function' ? window.VildaSync.isPagedActive() : 'brak-api',
-    };
-  });
+    const push = (await window.VildaSync.syncPush()).action;
+    const { slotId } = await v.getSyncMaterial();
+    const wiersze = [];
+    for (let seq = 1; seq <= head + 1; seq++) {
+      const id = crypto.randomUUID(), eid = crypto.randomUUID();
+      const atISO = new Date(Date.UTC(2026, 0, 1, 0, 0, seq)).toISOString();
+      const note = { id, title: `Fikcyjna notatka ${seq}`, body: `Fikcyjna treść ${seq}`, category: 'inne', createdAtISO: atISO, updatedAtISO: atISO };
+      const event = { schemaVersion: 2, event: { kind: 'note', key: id, atISO, dev: null, full: null }, notes: [note] };
+      const { env } = await log.encryptEvent(event, { version: 1, slotId, epoch: 0, eid });
+      wiersze.push({ src: 'ev', eid, payload: env });
+    }
+    return { slotId, wiersze, push };
+  }, HEAD);
+  expect(push).toBe('registered');
+  expect(new Set(wiersze.map(r => r.eid)).size).toBe(HEAD + 1);
+  expect(await tresci(page)).toEqual([]);
+  expect(srv.dopisz(wiersze[0]).seq).toBe(1);
+  await pobierz(page);
+  await expect.poll(() => kursor(page, slotId)).toBe(1);
+  expect(await tresci(page)).toEqual(oczekiwane(1));
+  expect(srv.zadania.filter(z => z.trasa === 'snapshot').at(-1)).toMatchObject({ status: 200, naglowki: { autoryzacja: 'bearer' } });
+  const od = srv.zadania.length;
+  for (const w of wiersze.slice(1, HEAD)) srv.dopisz(w);
+  return { srv, slotId, od, zaLuka: wiersze[HEAD] };
 }
 
-test('E2-PR1b: bez klucza vilda-sync-paged-v1 — GET /v1/health bez tokenu, dwie strony /changes w jednym pobraniu, kursor 251', async ({ page, context }) => {
-  test.setTimeout(120_000);
-  const srv = atrapaSerwera();
-  await context.route(`${WORKER}/**`, srv.obsluz);
-  await context.routeWebSocket(/vilda-sync\.maciej-4b9\.workers\.dev|sync\.vildasync\.com/, (ws) => { ws.close(); });
-  await przygotuj(page, null);
-  const w = await pobierzZKursorem1(page);
-  expect(w.akcja).toBe('up-to-date');
-  const drenaz = srv.zadania.filter((z) => z.sciezka === 'slot/changes' || z.sciezka === '/v1/health')
-    .map((z) => `${z.sciezka}${z.zapytanie} ${z.autoryzacja}`);
-  expect(drenaz).toEqual([
-    '/v1/health brak',
-    'slot/changes?since=1&limit=200 Bearer',
-    'slot/changes?since=201&limit=200 Bearer',
+test('E2-PR1b: bez klucza vilda-sync-paged-v1 — health bez tokenu, dwie strony i 250 zastosowanych notatek; luka zatrzymuje kursor', async ({ page, context }) => {
+  test.setTimeout(180_000);
+  const { srv, slotId, od, zaLuka } = await przygotuj(page, context, null);
+  // Ten przypadek dotyczy dwóch stron przed upływem budżetu 20 s. D27/D27b sprawdzają jego wyczerpanie.
+  // Stały Date zostawia rzeczywiste zegary sieci, IndexedDB i Web Crypto również na obciążonym runnerze.
+  await page.clock.setFixedTime(new Date());
+  const w = await pobierz(page);
+  expect(w.action).toBe('up-to-date');
+  expect(zadania(srv, od)).toEqual([
+    'health brak',
+    'changes?since=1&limit=200 bearer',
+    'changes?since=201&limit=200 bearer',
   ]);
-  expect(w.kursor).toBe(HEAD);
-  expect(w.drain).toMatchObject({ tryb: 'strony', stop: 'head', od: 1, do: HEAD, stron: 2, wierszy: 250, zaslepki: 250, headSeq: HEAD });
-  expect(w.status).toMatchObject({ tryb: 'strony', stop: 'head', trwa: false });
-  expect(w.stronami, 'isPagedActive po health z changes-paged').toBe(true);
+  expect(w.drain).toMatchObject({
+    tryb: 'strony', stop: 'head', od: 1, do: HEAD, stron: 2,
+    wierszy: 250, zastosowane: 250, zaslepki: 0, headSeq: HEAD,
+  });
+  expect(await kursor(page, slotId)).toBe(HEAD);
+  expect(await tresci(page)).toEqual(oczekiwane(HEAD));
+  expect(await page.evaluate(id => window.VildaSync.getDrainStatus(id), slotId)).toMatchObject({ tryb: 'strony', stop: 'head', trwa: false });
+  expect(await page.evaluate(() => window.VildaSync.isPagedActive())).toBe(true);
+
+  expect(srv.dopiszZaslepke().seq).toBe(HEAD + 1);
+  expect(srv.dopisz(zaLuka).seq).toBe(HEAD + 2);
+  const luka = await pobierz(page);
+  expect(luka.drain).toMatchObject({ stop: 'zaslepka', od: HEAD, do: HEAD, zaslepki: 1, zastosowane: 0 });
+  expect(await kursor(page, slotId)).toBe(HEAD);
+  expect(await tresci(page)).toEqual(oczekiwane(HEAD));
 });
 
-test("E2-PR1b: vilda-sync-paged-v1 = '0' — jedno żądanie legacy bez limit= i bez health, jak przed E2-PR1", async ({ page, context }) => {
-  test.setTimeout(120_000);
-  const srv = atrapaSerwera();
-  await context.route(`${WORKER}/**`, srv.obsluz);
-  await context.routeWebSocket(/vilda-sync\.maciej-4b9\.workers\.dev|sync\.vildasync\.com/, (ws) => { ws.close(); });
-  await przygotuj(page, '0');
-  const w = await pobierzZKursorem1(page);
-  expect(w.akcja).toBe('up-to-date');
-  await expect.poll(() => srv.zadania.filter((z) => z.sciezka === 'slot/changes').length).toBe(1);
-  await page.waitForTimeout(500); // drenaż legacy jest w tle: bez drugiego żądania
-  const drenaz = srv.zadania.filter((z) => z.sciezka === 'slot/changes' || z.sciezka === '/v1/health')
-    .map((z) => `${z.sciezka}${z.zapytanie} ${z.autoryzacja}`);
-  expect(drenaz).toEqual(['slot/changes?since=1 Bearer']);
-  expect(w.drain, 'legacy: bez wyniku drenażu stronami').toBeNull();
-  expect(w.status).toBeNull();
-  expect([false, 'brak-api']).toContain(w.stronami);
-  await expect.poll(() => page.evaluate(async () => {
-    const { slotId } = await window.VildaVault.getSyncMaterial();
-    return window.VildaSync.getChangesCursor(slotId);
-  }), 'legacy: jedna strona (do 200 wierszy) na pobranie').toBe(201);
+test("E2-PR1b: vilda-sync-paged-v1 = '0' — jedno żądanie z identyfikatorami, bez health; następne pobranie kończy zaległości", async ({ page, context }) => {
+  test.setTimeout(180_000);
+  const { srv, slotId, od } = await przygotuj(page, context, '0');
+  const w = await pobierz(page);
+  expect(w.action).toBe('up-to-date');
+  expect(w.drain).toBeNull();
+  await expect.poll(() => kursor(page, slotId), { timeout: 90_000 }).toBe(201);
+  expect(zadania(srv, od)).toEqual(['changes?since=1&limit=200 bearer']);
+  expect(await tresci(page)).toEqual(oczekiwane(201));
+  expect(await page.evaluate(id => window.VildaSync.getDrainStatus(id), slotId)).toBeNull();
+  expect(await page.evaluate(() => window.VildaSync.isPagedActive())).toBe(false);
+  await pobierz(page);
+  await expect.poll(() => kursor(page, slotId), { timeout: 90_000 }).toBe(HEAD);
+  expect(zadania(srv, od)).toEqual(['changes?since=1&limit=200 bearer', 'changes?since=201&limit=200 bearer']);
+  expect(await tresci(page)).toEqual(oczekiwane(HEAD));
 });
