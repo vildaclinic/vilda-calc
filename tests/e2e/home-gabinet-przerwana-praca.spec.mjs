@@ -84,16 +84,37 @@ function envelopes(page) {
     .map(key => [key, localStorage.getItem(key)]), ENVELOPE);
 }
 
+// Heights sealed in this account's envelopes, read through the open vault session of the page.
+// The raw envelope also changes when only its deadline moves, so tests wait for the sealed content.
+function sealedHeights(page) {
+  return page.evaluate(async prefix => {
+    const find = o => (!o || typeof o !== 'object') ? []
+      : Object.entries(o).flatMap(([k, v]) => (k === 'height' ? [String(v)] : []).concat(find(v)));
+    const out = [];
+    for (const key of Object.keys(localStorage).filter(k => k.startsWith(prefix))) {
+      try {
+        const e = JSON.parse(localStorage.getItem(key));
+        const p = await window.VildaVault.decryptPayloadForCurrentUser(e.iv, e.data);
+        for (const raw of Object.values((p && p.scoped) || {})) {
+          try { out.push(...find(typeof raw === 'string' ? JSON.parse(raw) : raw)); } catch { /* not JSON */ }
+        }
+      } catch { out.push('unreadable'); }
+    }
+    return out;
+  }, ENVELOPE);
+}
+
 test('phone: an unsaved visit is cleared before sign-in and restored after "Przywróć"', { tag: '@gabinet-webkit' }, async ({ context }) => {
   await context.addInitScript(homeScreenApp);
   await offline(context);
   const { opened, frame, ids, visitId, rows } = await unsavedVisit(context);
   // A later edit replaces the copy: the restore brings back the last value, not the first.
   const first = await envelopes(opened);
+  await expect.poll(() => sealedHeights(opened), { timeout: 15_000 }).toContain('154');
   await frame.locator('#height').fill('155');
   await frame.locator('#height').blur();
-  await expect.poll(async () => (await envelopes(opened)).map(([, raw]) => raw), { timeout: 15_000 })
-    .not.toEqual(first.map(([, raw]) => raw));
+  await expect.poll(() => sealedHeights(opened), { timeout: 15_000 }).toContain('155');
+  expect(await sealedHeights(opened)).not.toContain('154');
   const sealed = await envelopes(opened);
   expect(sealed).toHaveLength(1);
   expect(sealed[0][0]).toBe(first[0][0]);
