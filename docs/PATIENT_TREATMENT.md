@@ -198,7 +198,7 @@ i „Spróbuj ponownie”; moduł innej wersji — prośbę o odświeżenie apli
 - **Bez otwartej wizyty** („Tylko odczyt”) przycisk jest nieaktywny z powodem i linkami
   „Nowa wizyta” / „Edytuj wizytę z …” (`VildaHomeGabinet.runVisitAction`, po nich
   Karta wraca na „Leczenie”). W Karcie w oknie (AuthUI) przyciski są nieaktywne
-  („Punkt dodasz w Karcie pacjenta w Gabinecie.”), bez linków.
+  („Punkty dodasz i poprawisz w Karcie pacjenta w Gabinecie.”), bez linków.
 - Edycja i usuwanie punktów, punkt wsteczny — rata 3 (do tego czasu w DocPro).
 
 Stany, teksty i ścieżka zapisu: `docs/clinical/ALGORITHMS.md`, P-GH-PUNKTY-KARTA.

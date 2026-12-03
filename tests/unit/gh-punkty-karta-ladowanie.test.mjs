@@ -62,18 +62,19 @@ const widok = () => ({ gh: { pointsSlot: null, pointsView: null }, renderAbort: 
 const czekaj = () => new Promise((r) => { setTimeout(r, 0); });
 
 describe('ładowanie bloku punktów leczenia na żądanie', () => {
-  it('adres modułu z ?v=1 w napisie JS (paczka wizyt i strażnik precache go widzą); oczekiwana wersja 1', () => {
+  it('adres modułu z ?v=1 w napisie JS (paczka wizyt i strażnik precache go widzą); oczekiwana wersja 2 (rata 3, RW-22)', () => {
     expect(eval(stala('GH_POINTS_SRC'))).toBe('vilda_gh_punkty_karta.js?v=1');
-    expect(Number(stala('GH_POINTS_VERSION'))).toBe(1);
+    // Wersja modułu i GH_POINTS_VERSION zmieniają się razem — test krzyżowy z prawdziwym modułem: gh-punkty-karta-model.test.mjs.
+    expect(Number(stala('GH_POINTS_VERSION'))).toBe(2);
   });
 
-  it('jedna obietnica i jeden <script async=false> na dokument; po load moduł wersji 1 jest gotowy', async () => {
+  it('jedna obietnica i jeden <script async=false> na dokument; po load moduł wersji 2 jest gotowy', async () => {
     const { w, kontekst, skrypty } = srodowisko();
     const a = kontekst.loadGhPoints(), b = kontekst.loadGhPoints();
     expect(a).toBe(b);
     expect(skrypty()).toHaveLength(1);
     expect(skrypty()[0]).toMatchObject({ src: 'vilda_gh_punkty_karta.js?v=1', async: false });
-    w.VildaGhPunktyKarta = { wersja: 1, renderInto() {} };
+    w.VildaGhPunktyKarta = { wersja: 2, renderInto() {} };
     skrypty()[0].emit('load');
     await expect(a).resolves.toBe(true);
     expect(skrypty()).toHaveLength(1);
@@ -105,27 +106,40 @@ describe('ładowanie bloku punktów leczenia na żądanie', () => {
   it('moduł innej wersji (dokument sprzed aktualizacji): nie jest używany i nie jest ponawiany', async () => {
     const { w, kontekst, skrypty } = srodowisko();
     const a = kontekst.loadGhPoints();
-    w.VildaGhPunktyKarta = { wersja: 2, renderInto() {} };
+    // „Inna wersja” — przykład spoza wersji oczekiwanej przez gospodarza (rata 3 podnosi moduł do wersji 2, KR-13).
+    w.VildaGhPunktyKarta = { wersja: 3, renderInto() {} };
     skrypty()[0].emit('load');
     await expect(a).resolves.toBe(false);
     expect(kontekst.ghPointsApi()).toBeNull();
     await expect(kontekst.loadGhPoints()).resolves.toBe(false);
     expect(skrypty()).toHaveLength(0);
+    // Moduł raty 2 (wersja 1) w dokumencie raty 3 — też „inna wersja”.
+    const s = srodowisko();
+    const b = s.kontekst.loadGhPoints();
+    s.w.VildaGhPunktyKarta = { wersja: 1, renderInto() {} };
+    s.skrypty()[0].emit('load');
+    await expect(b).resolves.toBe(false);
+    expect(s.kontekst.ghPointsApi()).toBeNull();
   });
 
   it('blok: moduł już jest — montaż od razu; inna wersja — „Odśwież aplikację”; brak — „Wczytywanie…” i start przy wymiarach', async () => {
     let s = srodowisko();
-    s.w.VildaGhPunktyKarta = { wersja: 1, renderInto() {} };
+    s.w.VildaGhPunktyKarta = { wersja: 2, renderInto() {} };
     let v = widok(), slot = s.kontekst.ghPointsBlock(v);
     expect(s.kontekst.mountGhPoints).toHaveBeenCalledOnce();
     expect(v.gh.pointsSlot).toBe(slot);
     expect(slot.dataset.treatmentGhPoints).toBe('');
 
     s = srodowisko();
-    s.w.VildaGhPunktyKarta = { wersja: 2, renderInto() {} };
+    s.w.VildaGhPunktyKarta = { wersja: 3, renderInto() {} };
     slot = s.kontekst.ghPointsBlock(widok());
     expect(slot.textContent).toBe('Aplikacja ma nową wersję. Odśwież aplikację, aby dodawać punkty leczenia.');
     expect(s.skrypty()).toHaveLength(0);
+    s = srodowisko();
+    s.w.VildaGhPunktyKarta = { wersja: 1, renderInto() {} };
+    slot = s.kontekst.ghPointsBlock(widok());
+    expect(slot.textContent).toBe('Aplikacja ma nową wersję. Odśwież aplikację, aby dodawać punkty leczenia.');
+    expect(s.kontekst.mountGhPoints).not.toHaveBeenCalled();
 
     s = srodowisko();
     v = widok();
@@ -141,7 +155,7 @@ describe('ładowanie bloku punktów leczenia na żądanie', () => {
     s.obserwatory[0].cb();
     expect(s.skrypty()).toHaveLength(1);
     expect(s.obserwatory[0].polaczony).toBe(false);
-    s.w.VildaGhPunktyKarta = { wersja: 1, renderInto() {} };
+    s.w.VildaGhPunktyKarta = { wersja: 2, renderInto() {} };
     s.skrypty()[0].emit('load');
     await czekaj();
     expect(s.kontekst.mountGhPoints).toHaveBeenCalledOnce();
@@ -158,7 +172,7 @@ describe('ładowanie bloku punktów leczenia na żądanie', () => {
     const nowy = s.kontekst.ghPointsBlock(v);
     s.obserwatory[1].cb();
     expect(s.skrypty()).toHaveLength(1);
-    s.w.VildaGhPunktyKarta = { wersja: 1, renderInto() {} };
+    s.w.VildaGhPunktyKarta = { wersja: 2, renderInto() {} };
     s.skrypty()[0].emit('load');
     await czekaj();
     expect(s.kontekst.mountGhPoints).toHaveBeenCalledOnce();

@@ -1,4 +1,4 @@
-/* vilda_gh_punkty_karta.js — blok „Punkty leczenia” w sekcji GH Karty pacjenta (VildaGhPunktyKarta, wersja 1).
+/* vilda_gh_punkty_karta.js — blok „Punkty leczenia” w sekcji GH Karty pacjenta (VildaGhPunktyKarta, wersja 2).
  *
  * P-GH-DO-KARTY etap 4a, rata 2 (P-GH-PUNKTY-KARTA; decyzje właściciela z 2026-12-02 w docs/GH_DO_KARTY_PLAN.md, Etap 4;
  * makieta R1–R8). Blok pokazuje listę punktów leczenia GH (3 najnowsze, „pokaż wszystkie”) i przycisk „Dodaj punkt z tej
@@ -17,6 +17,16 @@
  *
  * API: renderInto(slot, ctx) → { destroy, isEditing, requestClose }; zamknijOkno(patientId?); model (funkcje czyste dla
  * testów). Rejestr: docs/clinical/ALGORITHMS.md, P-GH-PUNKTY-KARTA.
+ *
+ * Wersja 2 (P-GH-DO-KARTY etap 4a, rata 3; decyzje właściciela 2026-12-03 — wszystkie warianty zalecane; makieta R1,
+ * R5, R9–R12): punkt wsteczny, edycja i usuwanie punktu, także w „Tylko odczyt” najnowszej wizyty. Model (bez DOM):
+ * pomiarZPol (przecinek dziesiętny przez VildaGhPunktZWiersza.liczba, zanim wartość trafi do VildaGhPunkty), rodzajeWsteczne,
+ * domyslneWstecznego, domyslneEdycji i programEdycji (reguły programu monitora DocPro 1:1, P-GH-PROGRAM-EDYCJA), ocenWstecznego
+ * (sprawdzRodzaj), ocenEdycji (sprawdzRodzaj z pomin + sprawdzZmiane), ocenUsuniecia (sprawdzUsuniecie), jeden punkt na
+ * miesiąc wieku (decyzja 4), odcisk punktu i równość list (jak gospodarz), wierszPacjenta i zbudujPoprawke (ładunek poprawki
+ * najnowszej wizyty: zmienia się wyłącznie ghTherapyPoints), wierszeHistorii („Wybierz z historii pomiarów” z zapisanych
+ * wizyt pacjenta), komunikatPoZmianie, tekstPotwierdzenia, tekstyWstecznego; stanDzialan dokłada stan „zmian” (wsteczny,
+ * „Edytuj”, usuwanie) i kanał zapisu ('wizyta' | 'poprawka'). Bez nowych wzorów i progów.
  */
 (function (w) {
   'use strict';
@@ -35,22 +45,25 @@
     pokazWszystkie: 'pokaż wszystkie',
     pokazMniej: 'pokaż mniej',
     taWizyta: 'ta wizyta',
-    kolumny: Object.freeze({ wiek: 'Wiek', rodzaj: 'Rodzaj', dawka: 'Dawka', naKg: 'Dawka na kilogram', pomiar: 'Pomiar' }),
+    kolumny: Object.freeze({ wiek: 'Wiek', rodzaj: 'Rodzaj', dawka: 'Dawka', naKg: 'Dawka na kilogram', pomiar: 'Pomiar',
+      dzialania: 'Działania' }),
     // Powody nieaktywnego przycisku (tabela stanów, ALGORITHMS.md P-GH-PUNKTY-KARTA).
     brakModulow: 'Aplikacja nie wczytała się w całości. Odśwież stronę.',
     zapisywanie: 'Zapisywanie wizyty…',
-    wOknie: 'Punkt dodasz w Karcie pacjenta w Gabinecie.',
+    // Rata 3 (decyzja właściciela 2026-12-03, P-6): Karta w oknie — także wsteczny, edycja i usuwanie (T3).
+    wOknie: 'Punkty dodasz i poprawisz w Karcie pacjenta w Gabinecie.',
     bezWizyty: 'Punkt z tej wizyty dodasz w rozpoczętej lub edytowanej wizycie.',
     bezWizytyNowa: 'Punkt z tej wizyty dodasz w rozpoczętej wizycie.',
     bezWizytyStart: 'Włączenie leczenia dodasz w rozpoczętej lub edytowanej wizycie.',
     bezWizytyStartNowa: 'Włączenie leczenia dodasz w rozpoczętej wizycie.',
     zablokowana: 'Nie można teraz potwierdzić otwartej wizyty. Otwórz formularz ponownie.',
-    starsza: 'Punkt z tej wizyty dodasz w najnowszej albo nowej wizycie.',
+    // Rata 3 (P-6, T4): edycja starszej wizyty — „z tej wizyty”, wsteczny, edycja i usuwanie nieaktywne.
+    starsza: 'Punkty dodasz i poprawisz w najnowszej albo nowej wizycie.',
     pomiarBrak: 'Uzupełnij wzrost i masę w pomiarze tej wizyty (Analiza).',
     pomiarNiegotowy: 'Trwa przygotowanie danych wizyty. Spróbuj za chwilę.',
-    zajety: 'Ta wizyta ma już punkt leczenia — poprawisz go w DocPro.',
+    zajety: 'Ta wizyta ma już punkt leczenia — popraw go przez „Edytuj”.',
     linkNowa: 'Nowa wizyta',
-    pomiarRozny: 'Pomiar wizyty różni się od punktu leczenia z tej wizyty. Popraw punkt w DocPro.',
+    pomiarRozny: 'Pomiar wizyty różni się od punktu leczenia z tej wizyty. Popraw punkt przez „Edytuj”.',
     zamknietoZmiana: 'Formularz punktu zamknięto, bo zmieniła się wizyta. Nic nie zapisano.',
     // Okno.
     oknoTytul: 'Dodaj punkt leczenia',
@@ -95,7 +108,83 @@
     bladWizyty: 'Punkt jest w tej wizycie, ale wizyty nie zapisano. Użyj „Zapisz zmiany”.',
     // Wiersz 6, gdy lista robocza nie ma żadnego punktu wersji pokazanej (np. w DocPro usunięto wszystkie jej punkty);
     // tekst wykonawcy do akceptacji właściciela.
-    innaLista: 'Lista punktów leczenia różni się od zapisanej w tej wizycie. Punkt dodasz w DocPro albo po „Zakończ wizytę”.'
+    innaLista: 'Lista punktów leczenia różni się od zapisanej w tej wizycie. Punkt dodasz w DocPro albo po „Zakończ wizytę”.',
+
+    // ---- Rata 3 (P-GH-PUNKTY-KARTA, rata 3; makieta R1, R5, R9–R12; decyzje właściciela 2026-12-03, P-1…P-8) ----
+    // Blok: „Tylko odczyt” (R5) i przyciski działań.
+    dodajWsteczny: 'Dodaj punkt wsteczny',
+    dodajWstecznyKrotko: 'Punkt wsteczny',
+    zmianyTeraz: 'Punkt wsteczny i edycję możesz zrobić teraz.',
+    starszaOdczyt: 'Punkt wsteczny i edycję zrobisz w najnowszej wizycie.',
+    zmienionaGdzieIndziej: 'Ta wizyta zmieniła się w innym miejscu. Otwórz ją ponownie z historii, aby dodać albo poprawić punkt.',
+    bladNajnowszej: 'Nie można teraz sprawdzić, czy to najnowsza wizyta. Otwórz ją ponownie z historii.',
+    powtorzoneId: 'Dwa punkty na liście mają ten sam identyfikator — edycję i usuwanie zrobisz na razie w DocPro.',
+    edytuj: 'Edytuj',
+    edytujPunkt: function (nazwa, wiek) { return 'Edytuj punkt „' + nazwa + '”, ' + wiek; },
+    // Okno punktu wstecznego (R9; telefon R12). Teksty otwartej wizyty — decyzja właściciela P-4.
+    oknoWstecznyTytul: 'Dodaj punkt wsteczny',
+    podtytulWstecznyOdczyt: function (pacjent) { return pacjent + ' · uzupełnienie dokumentacji, bez nowej wizyty'; },
+    podtytulWstecznyWizyta: function (pacjent) { return pacjent + ' · uzupełnienie dokumentacji'; },
+    podtytulWstecznyKrotko: 'Uzupełnienie dokumentacji',
+    sekcjaPomiar: 'Pomiar',
+    sekcjaLeczenie: 'Leczenie',
+    zHistorii: 'Wybierz z historii pomiarów',
+    brakHistorii: 'Brak zapisanych pomiarów do wyboru.',
+    poleLata: 'Wiek: lata',
+    poleMiesiace: 'miesiące',
+    poleWzrost: 'Wzrost (cm)',
+    poleMasa: 'Masa (kg)',
+    poleWiekKostny: 'Wiek kostny',
+    przykladLata: 'lata',
+    przykladMiesiace: '0–11',
+    przykladOpcjonalne: 'opcjonalnie',
+    przykladDawkiWstecznej: 'np. 0,5',
+    dawkaKrotko: Object.freeze({ dobowy: 'Dawka mg/d', tygodniowy: 'Dawka mg/tydz.', naPodanie: 'Dawka mg/podanie' }),
+    regulaRodzaju: 'Rodzaj sprawdzany według wieku punktu — jak dziś w DocPro.',
+    // Wiek kończy się „mies.” — bez drugiej kropki (R9: „…, 7 l. 6 mies. Wpisz kolejny punkt.”).
+    statusOdczyt: function (nazwa, wiek) { return 'Zapisano: ' + nazwa + ', ' + zKropka(wiek) + ' Wpisz kolejny punkt.'; },
+    statusWizyta: function (nazwa, wiek) { return 'Dodano: ' + nazwa + ', ' + zKropka(wiek) + ' Wpisz kolejny punkt.'; },
+    notkaOdczyt: 'Zapisuje się od razu w karcie pacjenta.',
+    notkaWizyta: 'Zapisze się z wizytą po zamknięciu okna.',
+    zapiszKolejny: 'Zapisz i dodaj kolejny',
+    zapiszKolejnyKrotko: 'Zapisz i kolejny',
+    // Okno edycji (R10) i potwierdzenie usunięcia (R11; w nowej wizycie — decyzja P-5).
+    oknoEdycjiTytul: 'Edytuj punkt leczenia',
+    podtytulEdycji: function (pacjent, wiek) { return pacjent + ' · punkt z ' + wiek; },
+    podtytulEdycjiKrotko: function (wiek) { return 'Punkt z ' + wiek; },
+    usunPunkt: 'Usuń punkt',
+    zapiszZmiany: 'Zapisz zmiany',
+    nieUsuwaj: 'Nie usuwaj',
+    potwierdzUsuniecieEtykieta: 'Potwierdź usunięcie',
+    potwierdzUsun: function (nazwa, wiek) { return 'Usunąć punkt „' + nazwa + '”, ' + wiek + '? '; },
+    zostanaPrzeliczone: 'Wskaźniki zostaną przeliczone.',
+    przeliczaPoZakonczeniu: 'Wskaźniki przeliczą się po zakończeniu wizyty.',
+    // Wartości punktu spoza danych programów (RW-12) i dawka edycji przy innym schemacie (T19).
+    zapisanyWPunkcie: function (wartosc) { return wartosc + ' (zapisany w punkcie)'; },
+    innySchematEdycji: 'Wpisz dawkę podawaną. Ten punkt ma inny albo nieznany schemat dawki niż wybrany preparat, więc jej nie przenosimy.',
+    programPusty: 'Wybierz program i preparat.',
+    // Edycja punktu zapisanego bez rodzaju W/K/Z (dawne dane): lista „Rodzaj punktu” bez wyboru, a inne pola poprawne.
+    // DocPro też zapisuje edycję tylko z rodzajem z przycisku W/K/Z. Tekst roboczy wykonawcy do akceptacji właściciela.
+    wybierzRodzaj: 'Wybierz rodzaj punktu.',
+    // Wynik zmiany listy w bloku (decyzja 5): edycja, usunięcie, kilka punktów; błąd zapisu wizyty po edycji i usunięciu.
+    zapisanoZmiany: function (nazwa, wiek, dawka) { return 'Zapisano zmiany punktu „' + nazwa + '” (' + wiek + (dawka ? ', ' + dawka : '') + ').'; },
+    usunieto: function (nazwa, wiek) { return 'Usunięto punkt „' + nazwa + '” (' + wiek + ').'; },
+    zapisanoKilka: function (n, nazwa, wiek) { return 'Zapisano ' + punktyLeczenia(n) + ' (ostatni: „' + nazwa + '”, ' + wiek + ').'; },
+    bladWizytyZmiana: 'Zmiana punktu jest w tej wizycie, ale wizyty nie zapisano. Użyj „Zapisz zmiany”.',
+    bladWizytyUsuniecie: 'Usunięcie punktu jest w tej wizycie, ale wizyty nie zapisano. Użyj „Zapisz zmiany”.',
+    // Błąd zapisu wizyty po kilku zmianach z jednego okna („Zapisz i dodaj kolejny”; KR-10: wariant „dla kilku zmian”).
+    // Tekst roboczy wykonawcy do akceptacji właściciela (ustalenia A9 podają tylko warianty edycji i usunięcia).
+    bladWizytyKilka: 'Zmiany punktów są w tej wizycie, ale wizyty nie zapisano. Użyj „Zapisz zmiany”.',
+    // Kanał „poprawka” (Tylko odczyt najnowszej wizyty): odmowy w oknie i przeładowanie po zamknięciu okna (sonda K0, C1).
+    poprawkaRewizja: 'Nie zapisano: wizyta zmieniła się w innym miejscu (inna karta albo urządzenie). Zamknij okno i otwórz wizytę ponownie z historii.',
+    poprawkaBlokada: 'Nie zapisano: trwa inny zapis danych tego pacjenta. Spróbuj za chwilę.',
+    poprawkaLista: 'Nie zapisano: lista punktów zmieniła się od otwarcia okna. Zamknij okno i sprawdź listę.',
+    punktZmieniony: 'Nie zapisano: ten punkt zmienił się od otwarcia okna. Zamknij okno i otwórz edycję ponownie.',
+    poprawkaBlad: 'Nie zapisano punktu leczenia. Spróbuj ponownie.',
+    poprawkaBezOdswiezenia: 'Zapisano poprawkę. Otwórz wizytę ponownie, aby zobaczyć zmiany.',
+    odswiezamWidok: 'Odświeżam widok wizyty…',
+    // Usunięcie, po którym lista otwartej wizyty byłaby pusta (sonda K0, C3): tekst roboczy do decyzji właściciela.
+    ostatniWWizycie: 'Ostatni punkt usuniesz po zakończeniu wizyty, w „Tylko odczyt”.'
   });
   // Przykład w polu dawki: dla schematu dobowego jak makieta R3/R6; pozostałe z VildaGhPunktZWiersza.poleDawki.
   var PRZYKLAD_DAWKI = Object.freeze({ dobowy: 'np. 0,6' });
@@ -106,7 +195,18 @@
     programPelnaEtykieta: true, // Q5: pole „Program” z pełną etykietą programu (false: sam kod)
     ostrzezeniePolaDawki: true, // Q6: ostrzeżenie VildaGhDawka.opisPola pod polem dawki
     wiekKostnyWPomiarze: true, // Q7: wiek kostny tej wizyty w linii pomiaru
-    ostrzezenieRoznegoPomiaru: true // Q8: ostrzeżenie, gdy punkt „ta wizyta” ma inny wzrost lub masę niż pomiar wizyty
+    ostrzezenieRoznegoPomiaru: true, // Q8: ostrzeżenie, gdy punkt „ta wizyta” ma inny wzrost lub masę niż pomiar wizyty
+    // Rata 3 (odpowiedzi właściciela 2026-12-03 — wszystkie warianty zalecane; ustalenia sondy K0).
+    zmianyWKarcieWOknie: false, // RW-4: Karta w oknie — wsteczny, „Edytuj” i usuwanie nieaktywne z powodem TEKSTY.wOknie
+    zmianyWStarszejWizycie: false, // RW-5: edycja starszej wizyty — nieaktywne z powodem TEKSTY.starsza
+    dawkaWstecznegoPusta: true, // P-3: dawka punktu wstecznego pusta, także po „Zapisz i dodaj kolejny”
+    notkaOtwartejWizyty: true, // P-4: okno wsteczne w otwartej wizycie — własny podtytuł, notka i status (false: R9 dosłownie)
+    potwierdzenieNowejWizyty: true, // P-5: potwierdzenie usunięcia w nowej wizycie kończy się TEKSTY.przeliczaPoZakonczeniu
+    // P-8: odmowa usunięcia punktu kursu zamkniętego przed późniejszym kursem kończy się zdaniem
+    // VildaGhPunkty.KOMUNIKATY.kursZamknietyUsuniecie („Taki kurs usuniesz na razie w DocPro.”); false — tekst bez tego zdania.
+    wariantKursuZamknietego: true,
+    igfRozwinietyPrzyWyniku: true, // RW-11: edycja punktu z wynikiem IGF-1 — sekcja IGF-1 rozwinięta
+    usuwanieOstatniegoWWizycie: false // C3 (pytanie 11): usunięcie do pustej listy w otwartej wizycie — nieaktywne z powodem
   });
   var KROTKO = Object.freeze({ start: 'Włączenie', continue: 'Kontynuacja', end: 'Zakończenie' });
   var RODZAJE = ['start', 'continue', 'end'];
@@ -156,6 +256,8 @@
     return s.replace('.', ',');
   }
   function lekKrotko(x) { return String(x).replace('.', ','); }
+  // Zdanie zakończone kropką: tekst kończący się kropką (np. wiek „7 l. 6 mies.”) bez drugiej.
+  function zKropka(tekst) { var t = String(tekst); return /\.$/.test(t) ? t : t + '.'; }
   // „N punkt / punkty / punktów leczenia” — ta sama odmiana co nagłówek sekcji GH (pointsLabel w vilda_patient_treatment_ui.js).
   function punktyLeczenia(n) {
     var t = n % 100, j = n % 10;
@@ -181,7 +283,9 @@
     var opis = w.VildaGhDawka.opisDawkiPunktu(p);
     var wzrost = miara(p.height), masa = miara(p.weight);
     var pomiar = wzrost == null && masa == null ? '—' : (wzrost == null ? '—' : wzrost + ' cm') + ' · ' + (masa == null ? '—' : masa + ' kg');
-    return { id: p.id == null ? '' : String(p.id), wiek: wiekPunktu(p), wiekM: wiekM(p), rodzaj: KROTKO[p.type] || '—',
+    // id = String(p.id) — ten sam klucz co VildaGhPunkty (sprawdzZmiane, sprawdzUsuniecie), maPowtorzoneId, punktyOId i ocen*
+    // (punkt bez id: 'undefined' albo 'null', nie '' — inaczej punkt z id '' i punkt bez id miałyby jeden klucz wiersza).
+    return { id: String(p.id), wiek: wiekPunktu(p), wiekM: wiekM(p), rodzaj: KROTKO[p.type] || '—',
       dawka: opis.dawka, naKg: opis.naKg, pomiar: pomiar };
   }
 
@@ -249,8 +353,31 @@
 
   // Stan bloku — pierwszy spełniony wiersz wygrywa (tabela w ALGORITHMS.md, P-GH-PUNKTY-KARTA). we: { gotowe, lista,
   // zrodlo, niespojna (false, true albo 'bez-wspolnego'), prezentacja, wiazanie, tryb, snapshotId, najnowsza (undefined: nieznana, 'blad'), pomiar,
-  // zapisywanie, zajeta (wizyta w trakcie zapisu albo wczytania), akcje, pokazanaNajnowsza }.
+  // zapisywanie, zajeta (wizyta w trakcie zapisu albo wczytania), akcje, pokazanaNajnowsza }; od raty 3 także rewizja
+  // (rewizja wersji pokazanej), wymagaNajnowszej (VildaHomeEncounter.state().requiresLatest) i najnowszaWersja
+  // ({ snapshotId, rev } najnowszej wizyty pacjenta; undefined: nieznana, 'blad', null: brak) — „Tylko odczyt”.
+  // Pola raty 2 (wiersz, aktywny, powod, linki, …) dotyczą przycisku „Dodaj punkt z tej wizyty” / „Włącz leczenie…”.
+  // Rata 3 dokłada (stanZmian): zmiany { widoczne, aktywne, powod, oczekiwanie } — „Dodaj punkt wsteczny” i każde
+  // „Edytuj”; kanal ('wizyta' — lista robocza otwartej wizyty, 'poprawka' — najnowsza wizyta w „Tylko odczyt”, null);
+  // podstanOdczytu ('5a'…'5e', '5x', null); powtorzoneId; edycjaWierszy { aktywne, powod } — „Edytuj” w wierszach;
+  // usuwanie { aktywne, powod } — „Usuń punkt” w oknie edycji.
   function stanDzialan(we) {
+    var wynik = stanPrzycisku(we);
+    var L = we.lista, start = wynik.rodzaj === 'start', zm = stanZmian(we, start);
+    wynik.zmiany = zm.zmiany; wynik.kanal = zm.kanal; wynik.podstanOdczytu = zm.podstanOdczytu;
+    wynik.powtorzoneId = !start && !!we.gotowe && maPowtorzoneId(L);
+    if (!zm.zmiany.aktywne) wynik.edycjaWierszy = { aktywne: false, powod: zm.zmiany.powod };
+    // T8 (projekt raty 3, 2.7): tekst ustaleń A9 + droga naprawy VildaGhPunktZWiersza.TEKSTY.naprawa — jak ostrzeżenie
+    // uszkodzonych wpisów (stan 2); ten sam napis trafia do aria-describedby „Edytuj” i do ostrzeżenia nad tabelą.
+    else if (wynik.powtorzoneId) wynik.edycjaWierszy = { aktywne: false, powod: TEKSTY.powtorzoneId + zal().Z.TEKSTY.naprawa };
+    else wynik.edycjaWierszy = { aktywne: true, powod: null };
+    // C3 (sonda K0): w otwartej wizycie usunięcie, po którym lista byłaby pusta, nie utrwala się — nieaktywne z powodem.
+    if (wynik.edycjaWierszy.aktywne && zm.kanal === 'wizyta' && !DECYZJE.usuwanieOstatniegoWWizycie && obiekty(L).length === 1) {
+      wynik.usuwanie = { aktywne: false, powod: TEKSTY.ostatniWWizycie };
+    } else wynik.usuwanie = { aktywne: wynik.edycjaWierszy.aktywne, powod: wynik.edycjaWierszy.powod };
+    return wynik;
+  }
+  function stanPrzycisku(we) {
     var z = zal(), L = we.lista, A = z.A;
     var start = !leczony(L);
     var wynik = { wiersz: 0, rodzaj: start ? 'start' : 'lista', aktywny: false, powod: null, linki: [], oczekiwanie: false,
@@ -267,7 +394,9 @@
       var akcje = we.akcje || {}, edycja = !!(akcje.edit && akcje.edit.enabled && we.pokazanaNajnowsza);
       if (akcje.start && akcje.start.enabled) wynik.linki.push({ akcja: 'gh-visit-start', tekst: TEKSTY.linkNowa });
       if (edycja) wynik.linki.push({ akcja: 'gh-visit-edit', tekst: akcje.edit.label });
-      return stop(5, start ? (edycja ? TEKSTY.bezWizytyStart : TEKSTY.bezWizytyStartNowa) : (edycja ? TEKSTY.bezWizyty : TEKSTY.bezWizytyNowa));
+      if (start) return stop(5, edycja ? TEKSTY.bezWizytyStart : TEKSTY.bezWizytyStartNowa);
+      // Notka R5: zdanie raty 2 i — według wersji pokazanej — drugie zdanie o punkcie wstecznym i edycji (rata 3).
+      return stop(5, stanOdczytu(we, edycja ? TEKSTY.bezWizyty : TEKSTY.bezWizytyNowa).powod);
     }
     if (we.wiazanie.blocked || we.niespojna || we.zrodlo !== 'wizyta') {
       return stop(6, we.wiazanie.message || (we.niespojna === 'bez-wspolnego' ? TEKSTY.innaLista : TEKSTY.zablokowana));
@@ -287,6 +416,71 @@
     return stop(start ? 12 : 13, null);
   }
 
+  // „Tylko odczyt” bez otwartej wizyty (wiersz 5, lista z punktami): wsteczny i edycja poprawiają NAJNOWSZĄ wizytę
+  // (kanał „poprawka”), więc działają tylko w Gabinecie, w trybie przeglądania wersji z zapisem (snapshotId), gdy pokazana
+  // wersja jest najnowszą wizytą pacjenta (ten sam snapshotId i ta sama rewizja). pierwsze — zdanie raty 2 (bezWizyty
+  // przy aktywnym linku edycji, inaczej bezWizytyNowa). Podstany: 5a aktywne; 5b najnowsza nieznana (oczekiwanie);
+  // 5c pokazana starsza wizyta; 5d ten sam zapis, inna rewizja; 5e błąd albo brak odczytu najnowszej; 5x nie dotyczy
+  // (Karta w oknie, tryb inny niż przeglądanie, wizyta bez zapisu, requiresLatest) — samo zdanie raty 2.
+  function stanOdczytu(we, pierwsze) {
+    function wynik(podstan, drugie, aktywne, czeka) {
+      return { podstan: podstan, aktywne: !!aktywne, oczekiwanie: !!czeka, powod: drugie ? pierwsze + ' ' + drugie : pierwsze };
+    }
+    if (we.prezentacja !== 'gabinet' || we.tryb !== 'browse' || we.wymagaNajnowszej || !we.snapshotId) return wynik('5x', null);
+    var n = we.najnowszaWersja;
+    if (n === undefined) return wynik('5b', null, false, true);
+    if (!n || n === 'blad') return wynik('5e', TEKSTY.bladNajnowszej);
+    if (n.snapshotId !== we.snapshotId) return wynik('5c', TEKSTY.starszaOdczyt);
+    if (n.rev !== we.rewizja) return wynik('5d', TEKSTY.zmienionaGdzieIndziej);
+    return wynik('5a', TEKSTY.zmianyTeraz, true);
+  }
+
+  // „Zmiany” (rata 3): „Dodaj punkt wsteczny”, każde „Edytuj” i „Usuń punkt” w oknie edycji — tabela stanów raty 3
+  // (projekt sekcja 3 z poprawkami KR-6, KR-7). Pacjent bez punktów: niewidoczne (makieta R6). Kolejność jak wiersze
+  // przycisku raty 2; inaczej niż on zmiany nie zależą od pomiaru wizyty, zajętego miesiąca ani przerwy (wiersze 9–11):
+  // pomiar NIEGOTOWY (formularz w trakcie przygotowania albo odtwarzania) — nieaktywne z oczekiwaniem (aria-busy),
+  // pomiar niekompletny — aktywne.
+  function stanZmian(we, start) {
+    var z = zal(), L = we.lista;
+    var zmiany = { widoczne: !start, aktywne: false, powod: null, oczekiwanie: false };
+    var out = { zmiany: zmiany, kanal: null, podstanOdczytu: null };
+    function nie(powod, czeka) { zmiany.powod = powod || null; zmiany.oczekiwanie = !!czeka; return out; }
+    if (start) return out;
+    if (!we.gotowe) return nie(TEKSTY.brakModulow);
+    var n = z.A.uszkodzone(L).length;
+    if (n) return nie(z.A.komunikatyUszkodzonych(n).tresc + z.Z.TEKSTY.naprawa);
+    if (we.zapisywanie) return nie(null);
+    if (we.prezentacja !== 'gabinet' && !DECYZJE.zmianyWKarcieWOknie) return nie(TEKSTY.wOknie);
+    if (we.zajeta && (!we.wiazanie || we.wiazanie.blocked)) return nie(null, true);
+    if (!we.wiazanie) {
+      var akcje = we.akcje || {}, edycja = !!(akcje.edit && akcje.edit.enabled && we.pokazanaNajnowsza);
+      var o = stanOdczytu(we, edycja ? TEKSTY.bezWizyty : TEKSTY.bezWizytyNowa);
+      out.podstanOdczytu = o.podstan;
+      if (!o.aktywne) return nie(o.powod, o.oczekiwanie);
+      zmiany.aktywne = true; out.kanal = 'poprawka';
+      return out;
+    }
+    if (we.wiazanie.blocked || we.niespojna || we.zrodlo !== 'wizyta') {
+      return nie(we.wiazanie.message || (we.niespojna === 'bez-wspolnego' ? TEKSTY.innaLista : TEKSTY.zablokowana));
+    }
+    if (we.tryb === 'edit') {
+      if (we.najnowsza === undefined) return nie(null, true);
+      if (we.najnowsza === 'blad') return nie(TEKSTY.zablokowana);
+      if (we.najnowsza !== we.snapshotId && !DECYZJE.zmianyWStarszejWizycie) return nie(TEKSTY.starsza);
+    }
+    if (!we.pomiar || !we.pomiar.gotowy) return nie(TEKSTY.pomiarNiegotowy, true);
+    zmiany.aktywne = true; out.kanal = 'wizyta';
+    return out;
+  }
+
+  // Dwa punkty listy (obiekty) o tym samym String(id) — także dwa punkty bez id (jak VildaGhPunkty: reguła zmiany odmawia
+  // każdej edycji i każdego usunięcia, naprawa w DocPro).
+  function maPowtorzoneId(lista) {
+    var byly = Object.create(null), jest = false;
+    obiekty(lista).forEach(function (p) { var k = '#' + String(p.id); if (byly[k]) jest = true; byly[k] = true; });
+    return jest;
+  }
+
   function komunikatPoZapisie(punkt, tryb, ok) {
     if (!ok) return { stan: 'blad', tekst: TEKSTY.bladWizyty };
     var dawka = w.VildaGhDawka.opisDawkiPunktu(punkt).dawka;
@@ -300,6 +494,537 @@
     return obiekty(lista).some(function (p) {
       return wiekM(p) === pm.wiekMies && (Number(p.height) !== pm.wzrost || Number(p.weight) !== pm.masa);
     });
+  }
+
+  // ---------- rata 3: punkt wsteczny, edycja, usuwanie, „Tylko odczyt” (funkcje czyste) ----------
+  // Bez nowych reguł klinicznych: rodzaj, wartości, dawka i reguła zmiany listy — VildaGhPunkty (sprawdzRodzaj,
+  // polaZPodawanej, sprawdzZmiane, sprawdzUsuniecie, usun, podawanaZPunktu); jeden punkt na miesiąc wieku —
+  // VildaGhPunktZWiersza.zajetyMiesiac (decyzja 4); program przy edycji i program bieżący — reguły monitora DocPro 1:1.
+  // Żadna funkcja nie zmienia list ani punktów wejścia (listy „po” to nowe tablice, punkt zmieniony — kopia).
+
+  function pustePole(x) { return x == null || String(x).trim() === ''; }
+  // Liczba z pola okna (punkt wsteczny, edycja) albo z wartości zapisanej w punkcie: tylko zapis dziesiętny z przecinkiem
+  // albo kropką („20,1”, „20.1”, „,5”, „-1”, spacje wokół), potem VildaGhPunktZWiersza.liczba. Napis w zapisie, który
+  // przyjąłby sam Number („0x14”, „0b11”, „1e1”, „Infinity”), nie jest liczbą (KR-11: napis nieczytelny dla lekarza —
+  // odmowa z aria-invalid, nie wartość; VildaGhPunkty czyta parseFloat i „0x14” też odrzuca). Liczba — gdy skończona.
+  var ZAPIS_DZIESIETNY = /^[+-]?(\d+([.,]\d*)?|[.,]\d+)$/;
+  function liczbaPola(x) {
+    if (typeof x === 'number') return isFinite(x) ? x : null;
+    var t = x == null ? '' : String(x).trim();
+    return t !== '' && ZAPIS_DZIESIETNY.test(t) ? w.VildaGhPunktZWiersza.liczba(t) : null;
+  }
+  // Wartość zapisana w punkcie jako tekst pola okna: liczba (także napis „8,5” ze starych albo importowanych danych —
+  // liczbaPola, nie Number) z przecinkiem; napis, którego liczbaPola nie odczyta, zostaje w polu dosłownie (pomiarZPol
+  // i wyborOkna oznaczą go jako niepoprawny, więc zapis zmiany innego pola wymaga jego poprawy zamiast cicho zapisać null);
+  // brak — ''.
+  function tekstPola(x) {
+    if (pustePole(x)) return '';
+    var n = liczbaPola(x);
+    return n == null ? String(x).trim() : lekKrotko(String(n));
+  }
+  // Wzrost i masa w polu okna — jak miara (co najmniej jedno miejsce po przecinku) z liczby liczbaPola; napis nieczytelny —
+  // dosłownie (jak tekstPola).
+  function miaraPola(x) {
+    if (pustePole(x)) return '';
+    var n = liczbaPola(x);
+    return n == null ? String(x).trim() : miara(n);
+  }
+  function odmowaOkna(kod, komunikat, pola) { return { ok: false, kod: kod, komunikat: komunikat, pola: pola || [] }; }
+  function punktyOId(lista, id) {
+    var k = String(id);
+    return obiekty(lista).filter(function (p) { return String(p.id) === k; });
+  }
+  function nazwaRodzaju(p) { return w.VildaGhPunktZWiersza.NAZWY_RODZAJOW[p && p.type] || 'punkt'; }
+  function dawkaTekstu(p) { var x = w.VildaGhDawka.opisDawkiPunktu(p).dawka; return x && x !== '—' ? x : ''; }
+
+  var POLA_POMIARU_OKNA = ['lata', 'miesiace', 'wzrost', 'masa', 'wiekKostny'];
+  // Pomiar z pól okna (punkt wsteczny, edycja). Każde pole przez liczbaPola (zapis dziesiętny, przecinek → kropka,
+  // nieskończone → null) ZANIM trafi do VildaGhPunkty — polaZPodawanej i wiekMiesZPol czytają parseFloat, który uciąłby
+  // „20,1” do 20 (projekt raty 3, sekcja 5.1). Miesiące ujemne są błędem pola (jak panel wiersza VildaGhPunktZWiersza),
+  // choć VildaGhPunkty.normalizujWiek przyjąłby „7” l. „−1” mies. jako 6 l. 11 mies. — znana różnica Karta ≠ DocPro. Do pomiarWiersza idą liczby (puste pole → ''), więc pm.surowe niesie
+  // liczby, a przygotujPunkt, zajetyMiesiac, sprawdzRodzaj, polaZPodawanej i Q8 dostają tę samą wartość. Napis niepusty,
+  // którego liczba nie przyjmie („1,2,3”, „12 kg”), nie jest cichą wartością ani obcięciem: pm.niepoprawne i kompletny:
+  // false (także w polu opcjonalnym — wiek kostny). pm.bledne — pola do aria-invalid: niepoprawne albo wymagane puste lub
+  // poza warunkiem pomiarWiersza (wiek > 0, miesiące ≥ 0, wzrost i masa > 0).
+  function pomiarZPol(pola) {
+    var Z = w.VildaGhPunktZWiersza, x = pola || {}, liczby = {}, niepoprawne = [];
+    POLA_POMIARU_OKNA.forEach(function (k) {
+      var n = liczbaPola(x[k]);
+      if (n == null && !pustePole(x[k])) niepoprawne.push(k);
+      liczby[k] = n == null ? '' : n;
+    });
+    var pm = Z.pomiarWiersza(liczby), bledne = niepoprawne.slice();
+    function dodaj(k) { if (bledne.indexOf(k) < 0) bledne.push(k); }
+    if (pm.lata == null || pm.lata < 0) dodaj('lata');
+    if (pm.miesiace < 0) dodaj('miesiace');
+    if (pm.lata != null && pm.lata >= 0 && pm.miesiace >= 0 && !(pm.lata * 12 + pm.miesiace > 0)) dodaj('lata');
+    if (pm.wzrost == null || !(pm.wzrost > 0)) dodaj('wzrost');
+    if (pm.masa == null || !(pm.masa > 0)) dodaj('masa');
+    if (niepoprawne.length) { pm.kompletny = false; pm.wiekMies = null; }
+    pm.niepoprawne = niepoprawne;
+    pm.bledne = POLA_POMIARU_OKNA.filter(function (k) { return bledne.indexOf(k) >= 0; });
+    return pm;
+  }
+  // Pomiar z pomiarZPol bez zmian; inny (np. surowe napisy z pól) — znormalizowany pomiarZPol.
+  function pomiarOkna(pm) {
+    return pm && Array.isArray(pm.niepoprawne) && Array.isArray(pm.bledne) ? pm : pomiarZPol(pm && pm.surowe ? pm.surowe : pm);
+  }
+  // Wybór w oknie: rodzaj, program, preparat, dawka podawana, IGF-1, dni od dawki. Liczby jak pomiarZPol: pusta dawka → null
+  // (odmowa „wartosci” w VildaGhPunkty), puste IGF-1 i dni → '' (bez wyniku). niepoprawne — napis niepusty, którego liczba
+  // nie przyjmie (np. „3l0” w IGF-1 nie znika po cichu — KR-11).
+  function wyborOkna(wybor) {
+    var x = wybor || {}, niepoprawne = [];
+    function num(k) { var n = liczbaPola(x[k]); if (n == null && !pustePole(x[k])) niepoprawne.push(k); return n; }
+    var podawana = num('podawana'), igf1 = num('igf1'), dni = num('dniIgf');
+    return { typ: x.typ == null ? '' : String(x.typ), program: pustePole(x.program) ? '' : String(x.program),
+      preparat: pustePole(x.preparat) ? '' : String(x.preparat), podawana: podawana, igf1: igf1 == null ? '' : igf1,
+      dniIgf: dni == null ? '' : dni, niepoprawne: niepoprawne };
+  }
+
+  // Wszystkie pola do aria-invalid jednym kliknięciem (KR-11): pomiar (pm.bledne — napisy nieczytelne, pola wymagane puste
+  // albo niedodatnie), rodzaj spoza listy, dawka pusta albo ≤ 0, napisy nieczytelne wyboru (dawka, IGF-1, dni) — w kolejności
+  // pól okna. Odmowa: sam rodzaj — TEKSTY.wybierzRodzaj; inaczej VildaGhPunkty.KOMUNIKATY.wartosci z wszystkimi polami.
+  var KOLEJNOSC_POL_OKNA = ['lata', 'miesiace', 'wzrost', 'masa', 'wiekKostny', 'typ', 'podawana', 'igf1', 'dniIgf'];
+  function odmowaPol(pm, wb) {
+    var zle = pm.bledne.concat(wb.niepoprawne);
+    if (RODZAJE.indexOf(wb.typ) < 0) zle.push('typ');
+    if (!(wb.podawana > 0)) zle.push('podawana');
+    var pola = KOLEJNOSC_POL_OKNA.filter(function (k) { return zle.indexOf(k) >= 0; });
+    if (!pola.length) return null;
+    return pola.length === 1 && pola[0] === 'typ' ? odmowaOkna('rodzaj-pusty', TEKSTY.wybierzRodzaj, pola)
+      : odmowaOkna('wartosci', zal().A.KOMUNIKATY.wartosci, pola);
+  }
+
+  // Odcisk punktu — ta sama reguła co ghPointKey w vilda_patient_treatment_ui.js: JSON z kluczami najwyższego poziomu
+  // posortowanymi. To nie jest odcisk całej treści: JSON.stringify z listą kluczy filtruje nią także obiekty zagnieżdżone
+  // (różnica tylko w obcym polu-obiekcie daje ten sam odcisk), a NaN i null dają to samo. Punkty VildaGhPunkty i monitora
+  // DocPro są płaskie (KLUCZE: liczby, napisy, null), więc odcisk rozróżnia każdą ich zmianę; obce pola zagnieżdżone nie
+  // giną, bo zmiana zawsze powstaje na świeżej liście (edycja: kopia świeżego punktu z nowymi polami, usunięcie: usun na
+  // świeżej liście). Zmiana reguły — tylko razem z gospodarzem (różnicowy test z ghPointKey i sameGhList).
+  // Edycja i usunięcie zapisują tylko punkt o tym samym odcisku co przy otwarciu okna (wzorzec P-GH-EDYCJA-ODCISK).
+  function odciskPunktu(p) {
+    if (Object(p) !== p) return JSON.stringify(p === undefined ? null : p);
+    return JSON.stringify(p, Object.keys(p).sort());
+  }
+  // Te same listy — jak sameGhList w vilda_patient_treatment_ui.js: długość, kolejność, String(id) i odcisk każdego wpisu
+  // (kanał „poprawka”: lista w sejfie = lista pokazana przy otwarciu okna albo ostatnia lista łańcucha poprawek).
+  function rownaLista(a, b) {
+    var l = Array.isArray(a) ? a : [], r = Array.isArray(b) ? b : [];
+    if (l.length !== r.length) return false;
+    for (var i = 0; i < l.length; i += 1) {
+      var x = l[i], y = r[i];
+      if ((Object(x) === x) !== (Object(y) === y)) return false;
+      if (Object(x) === x && String(x.id) !== String(y.id)) return false;
+      if (odciskPunktu(x) !== odciskPunktu(y)) return false;
+    }
+    return true;
+  }
+
+  // Rodzaje w oknie punktu wstecznego: VildaGhPunkty.dostepneRodzaje(lista, { wsteczny: true }) — rodzaje możliwe w JAKIMŚ
+  // wieku, jak formularz wstecznego punktu DocPro; ostateczna ocena — sprawdzRodzaj z wiekiem z pól przy zapisie (R9:
+  // „Rodzaj sprawdzany według wieku punktu”). Kolejność listy jak R9 (Włączenie, Kontynuacja, Zakończenie — RW-8); rodzaj
+  // domyślny z API (kurs otwarty z Włączeniem — Kontynuacja; po zamkniętym kursie Zakończenie nieaktywne — KR-5).
+  function rodzajeWsteczne(lista) {
+    var r = zal().A.dostepneRodzaje(obiekty(lista), { wsteczny: true }), wynik = { kolejnosc: RODZAJE.slice() };
+    RODZAJE.forEach(function (t) { wynik[t] = { ok: !!r[t] }; });
+    wynik.domyslny = wynik[r.domyslny] && wynik[r.domyslny].ok ? r.domyslny
+      : (RODZAJE.filter(function (t) { return wynik[t].ok; })[0] || null);
+    if (r.brakModulu) wynik.brakModulu = true;
+    return wynik;
+  }
+
+  // ---- program: reguły monitora DocPro (gh_therapy_monitor.js), przeniesione 1:1 (test różnicowy z monitorem) ----
+  // ghRodzajPunktu: true — Increlex, false — rhGH, null — punkt bez leku i bez programu.
+  function rodzajLeku(p) {
+    return p ? (p.drug ? /^Increlex/.test(String(p.drug)) : (p.program ? /^IGF/.test(String(p.program)) : null)) : null;
+  }
+  // ghBiezacy (P-GH-PROGRAM-BIEZACY = Gp_biezacy Karty): rodzaj z ostatniego punktu z lekiem albo programem; lek i program
+  // ostatniego punktu, a gdy pusty — ostatni wcześniejszy tego samego rodzaju; brak — ''.
+  function biezacy(punkty) {
+    var L = (Array.isArray(punkty) ? punkty : []).filter(function (p) { return p && RODZAJE.indexOf(p.type) >= 0; });
+    var increlex = false;
+    for (var i = L.length - 1; i >= 0; i -= 1) { var r = rodzajLeku(L[i]); if (r !== null) { increlex = r; break; } }
+    var ost = L[L.length - 1] || null;
+    function zgodny(pole, wzor) {
+      for (var j = L.length - 1; j >= 0; j -= 1) { var x = L[j][pole]; if (x && wzor.test(String(x)) === increlex) return String(x); }
+      return '';
+    }
+    return { lek: ost && ost.drug ? String(ost.drug) : zgodny('drug', /^Increlex/),
+      program: ost && ost.program ? String(ost.program) : zgodny('program', /^IGF/), increlex: increlex };
+  }
+  function wiekSurowy(p) { return (p.ageYears || 0) * 12 + (p.ageMonths || 0); }
+  // Lista wg wieku, stabilnie (ghPunktyBiezacegoKursu przy jednym kursie).
+  function wgWieku(L) {
+    return L.map(function (p, i) { return { p: p, i: i, m: wiekSurowy(p) }; })
+      .sort(function (a, b) { return a.m - b.m || a.i - b.i; }).map(function (x) { return x.p; });
+  }
+  // ghKursyMonitora: kursy ghKursy i wiersze tabeli w kolejności kursów; wpis spoza kursów (wiek 0, inny rodzaj) — w miejscu
+  // wg wieku, w kursie poprzedniego wiersza (przed pierwszym kursem — kurs 1). Bez modułu kursów — null.
+  function kursyMonitora(L) {
+    var G = zal().G, kursy;
+    if (!G || typeof G.ghKursy !== 'function') return null;
+    try { kursy = G.ghKursy(L); } catch (e) { return null; }
+    if (!Array.isArray(kursy)) return null;
+    var kursPunktu = new Map();
+    kursy.forEach(function (k) { k.punkty.forEach(function (p) { kursPunktu.set(p, k); }); });
+    var poza = L.map(function (p, j) { return { pk: p, j: j, m: wiekSurowy(p) }; })
+      .filter(function (x) { return !kursPunktu.has(x.pk); })
+      .sort(function (a, b) { return a.m - b.m || a.j - b.j; });
+    var wiersze = [], z = 0, biez = kursy[0] || null;
+    kursy.forEach(function (k) {
+      k.punkty.forEach(function (p) {
+        for (; z < poza.length && poza[z].m < wiekSurowy(p); z += 1) wiersze.push({ p: poza[z].pk, kurs: biez });
+        biez = k;
+        wiersze.push({ p: p, kurs: k });
+      });
+    });
+    for (; z < poza.length; z += 1) wiersze.push({ p: poza[z].pk, kurs: biez });
+    var wgPunktu = new Map();
+    wiersze.forEach(function (r) { if (!wgPunktu.has(r.p)) wgPunktu.set(r.p, r); });
+    return { kursy: kursy, wiersze: wiersze, wgPunktu: wgPunktu, wiele: kursy.length > 1,
+      biezacy: kursy.length ? kursy[kursy.length - 1] : null };
+  }
+  // ghProgramKursu: program Włączenia kursu, bez niego pierwszego punktu kursu.
+  function programKursu(kurs) {
+    return kurs ? (kurs.wlaczenie && kurs.wlaczenie.program ? kurs.wlaczenie.program : (kurs.punkty[0] && kurs.punkty[0].program) || null) : null;
+  }
+  var RANGA_MONITORA = { start: 0, continue: 1, end: 2 };
+  function rangaMonitora(p) { return Object.prototype.hasOwnProperty.call(RANGA_MONITORA, p.type) ? RANGA_MONITORA[p.type] : 1; }
+  // Dawne wyrażenie pola „Program terapeutyczny” (zapas): pierwsze Włączenie z programem, inaczej program pierwszego
+  // wiersza (wiersze kursów; bez modułu kursów — rodzaj, potem wiek); przy kilku kursach — program kursu `kurs`, gdy jest.
+  function programDawny(km, L, kurs) {
+    var ordered = km ? km.wiersze.map(function (r) { return r.p; })
+      : L.slice().sort(function (a, b) { return rangaMonitora(a) - rangaMonitora(b) || wiekSurowy(a) - wiekSurowy(b); });
+    var startP = ordered.filter(function (p) { return p.type === 'start'; })[0];
+    var program = startP && startP.program ? startP.program : (ordered[0] && ordered[0].program) || '';
+    if (km && km.wiele) program = programKursu(kurs) || program;
+    return program ? String(program) : '';
+  }
+  // Program i lek bieżący poza edycją (ghProgramPozaEdycji, ghBiezacy): punkty bieżącego kursu (kilka kursów — ostatni;
+  // inaczej cała lista wg wieku); bez programu bieżącego — dawne wyrażenie. Okno punktu wstecznego (KR-18b): DocPro
+  // bierze program z pola karty, które pokazuje ten program.
+  function programPozaEdycji(lista) {
+    var L = obiekty(lista), km = kursyMonitora(L);
+    var b = biezacy(km && km.wiele && km.biezacy ? km.biezacy.punkty : wgWieku(L));
+    return { program: b.program || programDawny(km, L, km ? km.biezacy : null), lek: b.lek };
+  }
+  // Program punktu przy edycji — P-GH-PROGRAM-EDYCJA (decyzja właściciela 2026-11-23), ghProgramEdycji 1:1 (KR-4):
+  // 1. program edytowanego punktu, gdy jest — także sprzeczny z lekiem (edycja nie poprawia danych po cichu);
+  // 2. bez programu — program bieżący kursu z chwili punktu: biezacy() na punktach kursu punktu wg wieku do niego
+  //    włącznie (kilka kursów — kurs punktu; jeden kurs albo bez modułu — cała lista wg wieku; punkt spoza kursów — sam
+  //    punkt), edytowany punkt z lekiem `preparat` (wybranym w oknie; pusty — lek punktu);
+  // 3. bez tego — dawne wyrażenie (przy kilku kursach program Włączenia kursu punktu, bez niego jego pierwszego punktu).
+  // Punkt = pierwszy na liście o String(id); nie ma go — program poza edycją (jak monitor). Brak programu — ''.
+  function programEdycji(lista, punkt, preparat) {
+    var L = obiekty(lista), id = Object(punkt) === punkt ? String(punkt.id) : null;
+    var p = id == null ? null : L.filter(function (c) { return String(c.id) === id; })[0];
+    if (!p) return programPozaEdycji(L).program;
+    if (p.program) return String(p.program);
+    var km = kursyMonitora(L);
+    var wiersz = km ? km.wiersze.filter(function (r) { return r.p && String(r.p.id) === id; })[0] : null;
+    var dotad = programDawny(km, L, wiersz && wiersz.kurs ? wiersz.kurs : (km ? km.biezacy : null));
+    var kr = km && km.wiele ? km.wgPunktu.get(p) : null;
+    var kurs = kr && kr.kurs ? kr.kurs.punkty : wgWieku(L);
+    var i = kurs.indexOf(p);
+    var edytowany = Object.assign({}, p, { drug: preparat || p.drug });
+    return biezacy((i >= 0 ? kurs.slice(0, i) : []).concat([edytowany])).program || dotad;
+  }
+
+  // Wartości domyślne okna punktu wstecznego: rodzaj — rodzajeWsteczne; program i preparat — bieżące kursu jak w DocPro
+  // (programPozaEdycji; program spoza danych → pierwszy program danych; lek spoza programu → preparat domyślny programu,
+  // inaczej pierwszy); dawka — pusta (decyzja właściciela P-3, DECYZJE.dawkaWstecznegoPusta), także po „Zapisz i dodaj kolejny”.
+  function domyslneWstecznego(lista) {
+    var z = zal(), L = obiekty(lista), P = z.D && Array.isArray(z.D.programy) ? z.D.programy : [];
+    var typ = rodzajeWsteczne(L).domyslny, b = programPozaEdycji(L);
+    var prog = P.some(function (x) { return x.kod === b.program; }) ? b.program : (P[0] ? P[0].kod : '');
+    var dane = P.filter(function (x) { return x.kod === prog; })[0] || null, leki = z.Z.preparatyProgramu(z.D, prog);
+    var preparat = b.lek && leki.indexOf(b.lek) >= 0 ? b.lek
+      : (dane && leki.indexOf(dane.preparatDomyslny) >= 0 ? dane.preparatDomyslny : (leki[0] || ''));
+    return { typ: typ, program: prog, preparat: preparat,
+      podawana: DECYZJE.dawkaWstecznegoPusta ? null : domyslneFormularza(L, typ).podawana };
+  }
+
+  // Wartości pól okna edycji z zapisanego punktu (R10): wiek (lata, miesiące z pełnych miesięcy), wzrost i masa (miaraPola —
+  // co najmniej jedno miejsce, przecinek), wiek kostny (tekstPola; napis „8,5” z dawnych danych → „8,5”, nie puste), rodzaj, program (programEdycji) i preparat punktu — wartość spoza
+  // danych jako dodatkowa opcja „{wartość} (zapisany w punkcie)” (RW-12; bez leku — pierwszy preparat programu, jak lista
+  // edycji DocPro); dawka = VildaGhPunkty.podawanaZPunktu(punkt, preparat) — null: pole puste z powodem innySchematEdycji
+  // (reguła (d) raty 1); IGF-1 i dni od dawki z punktu; sekcja IGF-1 rozwinięta, gdy punkt ma wynik (RW-11).
+  // Pola tekstowe — napisy z przecinkiem; podawana — liczba albo null.
+  function domyslneEdycji(punkt, lista) {
+    var z = zal(), p = Object(punkt) === punkt ? punkt : {}, L = obiekty(lista);
+    var P = z.D && Array.isArray(z.D.programy) ? z.D.programy : [];
+    var m = wiekM(p), lek = pustePole(p.drug) ? '' : String(p.drug);
+    var program = programEdycji(L, p, lek);
+    var wDanych = P.some(function (x) { return x.kod === program; });
+    var leki = wDanych ? z.Z.preparatyProgramu(z.D, program) : [];
+    var preparat = lek || leki[0] || '';
+    var podawana = preparat ? z.A.podawanaZPunktu(p, preparat) : null;
+    var igf1 = tekstPola(p.igf1), dni = tekstPola(p.igf1DaysSinceDose);
+    return {
+      lata: m > 0 ? String(Math.floor(m / 12)) : '', miesiace: m > 0 ? String(m % 12) : '',
+      wzrost: miaraPola(p.height), masa: miaraPola(p.weight), wiekKostny: tekstPola(p.boneAge),
+      typ: RODZAJE.indexOf(p.type) >= 0 ? p.type : '', program: program, preparat: preparat,
+      dodatkowyProgram: program && !wDanych ? { wartosc: program, etykieta: TEKSTY.zapisanyWPunkcie(program) } : null,
+      dodatkowyPreparat: preparat && leki.indexOf(preparat) < 0 ? { wartosc: preparat, etykieta: TEKSTY.zapisanyWPunkcie(preparat) } : null,
+      podawana: podawana, powodPustej: podawana == null ? TEKSTY.innySchematEdycji : null, igf1: igf1, dniIgf: dni,
+      igfRozwiniety: !!(DECYZJE.igfRozwinietyPrzyWyniku && igf1 !== '')
+    };
+  }
+  // Pola okna sprowadzone do porównania: wiek w pełnych miesiącach, liczby, rodzaj, program, preparat, napisy niepoprawne.
+  function kluczPol(pm, wb) {
+    return JSON.stringify([pm.lata == null ? null : Math.round(pm.lata * 12 + pm.miesiace), pm.wzrost, pm.masa, pm.wiekKostny,
+      wb.typ, wb.program, wb.preparat, wb.podawana, wb.igf1 === '' ? null : wb.igf1, wb.dniIgf === '' ? null : wb.dniIgf,
+      pm.niepoprawne.concat(wb.niepoprawne)]);
+  }
+  // RW-13: pola okna = wartości domyślne punktu (lekarz niczego nie zmienił) — bez zapisu (bez dryfu dawki i dni IGF-1).
+  function bezZmianPol(p, L, pm, wb) {
+    var d = domyslneEdycji(p, L);
+    return kluczPol(pm, wb) === kluczPol(pomiarZPol(d), wyborOkna({ typ: d.typ, program: d.program, preparat: d.preparat,
+      podawana: d.podawana == null ? '' : d.podawana, igf1: d.igf1, dniIgf: d.dniIgf }));
+  }
+
+  // Punkt wsteczny (dodanie: tylko sprawdzRodzaj — decyzja (c) 2026-12-02). Kolejność: uszkodzone wpisy → wszystkie złe
+  // pola naraz (odmowaPol: napisy nieczytelne, pomiar niekompletny, rodzaj, dawka; pola do aria-invalid) → zajęty miesiąc
+  // wieku (decyzja 4) → program i preparat → VildaGhPunktZWiersza.przygotujPunkt (sprawdzRodzaj z wiekiem z pól → polaZPodawanej('wsteczny') →
+  // punkt(noweId())) → lista „po” = lista + punkt (na końcu, jak DocPro). Wynik { ok, punkt, lista } albo odmowa
+  // { ok:false, kod, komunikat, pola }.
+  function ocenWstecznego(lista, pomiar, wybor) {
+    var z = zal(), A = z.A, L = Array.isArray(lista) ? lista : [];
+    var n = A.uszkodzone(L).length;
+    if (n) return odmowaOkna('uszkodzone', A.komunikatyUszkodzonych(n).tresc + z.Z.TEKSTY.naprawa);
+    var pm = pomiarOkna(pomiar), wb = wyborOkna(wybor), zlePola = odmowaPol(pm, wb);
+    if (zlePola) return zlePola;
+    if (z.Z.zajetyMiesiac(L, pm.wiekMies)) return odmowaOkna('zajety-miesiac', z.Z.TEKSTY.zajetyMiesiac, ['lata', 'miesiace']);
+    if (!wb.program || !wb.preparat) return odmowaOkna('program', TEKSTY.programPusty, ['program', 'preparat']);
+    var r = z.Z.przygotujPunkt(A, L, pm, wb);
+    if (!r.ok) {
+      return r.komunikat === A.KOMUNIKATY.wartosci ? odmowaOkna('wartosci', r.komunikat, ['podawana']) : odmowaOkna('rodzaj', r.komunikat, ['typ']);
+    }
+    return { ok: true, punkt: r.punkt, lista: L.concat([r.punkt]) };
+  }
+
+  // Edycja punktu (reguła zmiany 2026-12-02, ALGORITHMS.md P-GH-PUNKTY-ZMIANA; projekt raty 3, sekcja 5.3). Kolejność:
+  // uszkodzone → punkt o String(id): brak / powtórzony → odcisk ≠ odcisk z otwarcia okna (T17) → pola bez zmian (RW-13:
+  // { ok:true, bezZmian:true }, bez zapisu) → program i preparat → wszystkie złe pola naraz (odmowaPol) → zmiana
+  // MIESIĄCA wieku: zajetyMiesiac na liście bez punktu (dawne duble z DocPro nie blokują poprawki wartości) →
+  // sprawdzRodzaj(…, { pomin, wiekM }) → polaZPodawanej('karta') → punkt = kopia z nowymi polami (id, pozycja i obce pola
+  // zostają) → sprawdzZmiane(lista, lista po). Wynik { ok, punkt, lista, bezZmian } albo odmowa.
+  function ocenEdycji(lista, id, odcisk, pomiar, wybor) {
+    var z = zal(), A = z.A, L = Array.isArray(lista) ? lista : [];
+    var n = A.uszkodzone(L).length;
+    if (n) return odmowaOkna('uszkodzone', A.komunikatyUszkodzonych(n).tresc + z.Z.TEKSTY.naprawa);
+    var ps = punktyOId(L, id);
+    if (!ps.length) return odmowaOkna('brak-punktu', A.KOMUNIKATY.brakPunktu);
+    if (ps.length > 1) return odmowaOkna('powtorzone-id', A.KOMUNIKATY.powtorzoneId);
+    var p = ps[0];
+    if (odciskPunktu(p) !== odcisk) return odmowaOkna('punkt-zmieniony', TEKSTY.punktZmieniony);
+    var pm = pomiarOkna(pomiar), wb = wyborOkna(wybor);
+    if (bezZmianPol(p, L, pm, wb)) return { ok: true, bezZmian: true, punkt: p, lista: L };
+    if (!wb.program || !wb.preparat) return odmowaOkna('program', TEKSTY.programPusty, ['program', 'preparat']);
+    var zlePola = odmowaPol(pm, wb);
+    if (zlePola) return zlePola;
+    if (pm.wiekMies !== wiekM(p) && z.Z.zajetyMiesiac(A.usun(L, id), pm.wiekMies)) {
+      return odmowaOkna('zajety-miesiac', z.Z.TEKSTY.zajetyMiesiac, ['lata', 'miesiace']);
+    }
+    var r = A.sprawdzRodzaj(L, wb.typ, { pomin: String(id), wiekM: pm.wiekMies });
+    if (!r.ok) return odmowaOkna(r.kod, r.komunikat, ['typ']);
+    var pz = A.polaZPodawanej({ typ: wb.typ, lata: pm.lata, miesiace: pm.miesiace, masa: pm.masa, wzrost: pm.wzrost,
+      wiekKostny: pm.wiekKostny == null ? '' : pm.wiekKostny, podawana: wb.podawana, preparat: wb.preparat, program: wb.program,
+      igf1: wb.igf1, dniIgf: wb.dniIgf }, 'karta');
+    if (!pz.ok) return odmowaOkna(pz.kod, pz.komunikat);
+    var nowy = Object.assign({}, p, pz.pola);
+    var po = L.map(function (c) { return c === p ? nowy : c; });
+    var rz = A.sprawdzZmiane(L, po);
+    if (!rz.ok) return odmowaOkna(rz.kod, rz.komunikat);
+    return { ok: true, punkt: nowy, lista: po, bezZmian: odciskPunktu(nowy) === odcisk };
+  }
+
+  // Odmowy usunięcia zaczynają się od „Nie usunięto:” (decyzja właściciela P-7; teksty VildaGhPunkty.sprawdzUsuniecie
+  // mają ten przedrostek same) — także odmowy modelu, które przy zapisie zaczynają się od „Nie zapisano:”.
+  var PRZEDROSTEK_ZAPISU = 'Nie zapisano:', PRZEDROSTEK_USUNIECIA = 'Nie usunięto:';
+  function naUsuniecie(tekst) {
+    return tekst.indexOf(PRZEDROSTEK_ZAPISU) === 0 ? PRZEDROSTEK_USUNIECIA + tekst.slice(PRZEDROSTEK_ZAPISU.length) : tekst;
+  }
+  // Odmowa usunięcia punktu kursu zamkniętego przed późniejszym kursem (P-8): VildaGhPunkty dopisuje zdanie
+  // KOMUNIKATY.kursZamknietyUsuniecie; DECYZJE.wariantKursuZamknietego = false zdejmuje je (tekst sprzed decyzji).
+  function wariantUsuniecia(tekst) {
+    var zdanie = ' ' + zal().A.KOMUNIKATY.kursZamknietyUsuniecie;
+    if (DECYZJE.wariantKursuZamknietego || typeof tekst !== 'string' || tekst.slice(-zdanie.length) !== zdanie) return tekst;
+    return tekst.slice(0, -zdanie.length);
+  }
+  // Usunięcie punktu (projekt raty 3, sekcja 5.4): uszkodzone → odcisk (gdy punkt jest jeden) → sprawdzUsuniecie (brak,
+  // powtórzone id, reguła zmiany; teksty P-7, P-8) → lista „po” = usun(lista, id). opcje.kanal 'wizyta': usunięcie, po
+  // którym lista byłaby pusta — odmowa ostatniWWizycie (sonda K0, C3: w otwartej wizycie nie utrwala się; do decyzji).
+  // Wynik { ok, punkt (usunięty), lista } albo odmowa.
+  function ocenUsuniecia(lista, id, odcisk, opcje) {
+    var z = zal(), A = z.A, L = Array.isArray(lista) ? lista : [], o = opcje || {};
+    var n = A.uszkodzone(L).length;
+    if (n) return odmowaOkna('uszkodzone', naUsuniecie(A.komunikatyUszkodzonych(n).tresc + z.Z.TEKSTY.naprawa));
+    var ps = punktyOId(L, id);
+    if (ps.length === 1 && odciskPunktu(ps[0]) !== odcisk) return odmowaOkna('punkt-zmieniony', naUsuniecie(TEKSTY.punktZmieniony));
+    var r = A.sprawdzUsuniecie(L, id);
+    if (!r.ok) return odmowaOkna(r.kod, wariantUsuniecia(r.komunikat));
+    var po = A.usun(L, id);
+    if (o.kanal === 'wizyta' && !DECYZJE.usuwanieOstatniegoWWizycie && !obiekty(po).length) {
+      return odmowaOkna('ostatni-w-wizycie', TEKSTY.ostatniWWizycie);
+    }
+    return { ok: true, punkt: ps[0], lista: po };
+  }
+
+  // Wiersz sejfu i jego payload.visit należą do pacjenta pid — ta sama reguła co belongs w
+  // vilda_home_visit_comparison_model.js (moduł jej nie wystawia). Każdy wiersz czytany przez blok przechodzi przez nią.
+  function wierszPacjenta(row, pid) {
+    var v = row && row.payload ? row.payload.visit : null;
+    return !!pid && !!row && row.patientId === pid && !!row.visitId && !!row.snapshotId && !!v && v.patientId === pid
+      && v.visitId === row.visitId;
+  }
+  function kopiaDanych(x) { return typeof structuredClone === 'function' ? structuredClone(x) : JSON.parse(JSON.stringify(x)); }
+  // C4 (sonda K0, pytanie 10 do właściciela): jedno miejsce na sprzątanie luster pomiaru punktu (intake.history,
+  // growthBasic.data.measurements) po edycji albo usunięciu punktu. Do decyzji — dziś ładunek bez zmian.
+  function lustraPomiaru(payload) { return payload; }
+  // Ładunek poprawki najnowszej wizyty („Tylko odczyt”, kanał „poprawka”): wiersz sejfu pacjenta pid (wierszPacjenta;
+  // inaczej { ok:false, kod:'obcy' }), kopia jego payload, w której zmienia się WYŁĄCZNIE ghTherapyPoints (kopia listy „po”;
+  // uszkodzone wpisy albo nie-tablica — kod 'lista'); payload.visit i reszta nietknięte. opcje — dla sprzątania luster (C4).
+  function zbudujPoprawke(row, pid, listaPo, opcje) {
+    if (!wierszPacjenta(row, pid)) return { ok: false, kod: 'obcy' };
+    if (!Array.isArray(listaPo) || zal().A.uszkodzone(listaPo).length) return { ok: false, kod: 'lista' };
+    var payload;
+    try { payload = kopiaDanych(row.payload); payload.ghTherapyPoints = kopiaDanych(listaPo); }
+    catch (e) { return { ok: false, kod: 'kopia' }; }
+    return { ok: true, payload: lustraPomiaru(payload, opcje || {}) };
+  }
+
+  var DZIEN = /^(\d{4})-(\d\d)-(\d\d)$/;
+  // Dzień kalendarzowy 'RRRR-MM-DD' (jak day w vilda_home_visit_comparison_model.js: północ UTC tego dnia istnieje
+  // i wraca w tym samym zapisie — odrzuca np. 2026-02-30); bez przeliczania strefy, napis zostaje bez zmian.
+  function dzien(x) {
+    if (typeof x !== 'string' || !DZIEN.test(x)) return null;
+    var polnoc = x + 'T00:00:00.000Z', t = Date.parse(polnoc);
+    return isFinite(t) && new Date(t).toISOString() === polnoc ? x : null;
+  }
+  function dataTekstu(iso) { var m = DZIEN.exec(iso); return m[3] + '.' + m[2] + '.' + m[1]; }
+  // Data pomiaru wizyty w wierszu historii — jak vilda_home_visit_comparison_model.js (measurementDate, clinicalDate): data
+  // pomiaru (payload.user.measuredAtISO), a bez niej data wizyty tylko wtedy, gdy jest potwierdzona (origin 'explicit')
+  // albo wzięta z zapisanej daty pomiaru (dateSource 'measuredAt'). Wizyta odtworzona z dawnych zapisów z datą zapisu
+  // danych (dateSource 'savedAt', 'timestamp') — bez daty: to dzień zapisu, nie pomiaru (historia wizyt pisze wtedy
+  // „Faktyczna data wizyty nie jest potwierdzona”).
+  function dataPomiaruWizyty(row) {
+    var u = row.payload.user || {};
+    return dzien(u.measuredAtISO) || (row.origin === 'explicit' || row.dateSource === 'measuredAt' ? dzien(row.clinicalDateISO) : null);
+  }
+  // Wiek kostny pomiaru wizyty w historii — wyłącznie z kontekstu badania (boneAgeContext) z miesiąca wieku pomiaru (P-2,
+  // P-WIEK-KOSTNY-WIZYTA). Wizyta w dawnym formacie (bez kontekstu): advanced.boneAgeYears mogło przejść z badania
+  // wcześniejszej wizyty, więc bez wieku kostnego (pole opcjonalne zostaje puste). Inaczej niż pomiarZSnapshotu otwartej
+  // wizyty (VildaBoneAge.currentYearsFor z zapasem dawnego formatu, jak monitor DocPro).
+  function wiekKostnyWizyty(advanced, wiek) {
+    var B = w.VildaBoneAge, a = Object(advanced) === advanced ? advanced : null;
+    var ctx = a ? (a.boneAgeContext || (Object(a.data) === a.data ? a.data.boneAgeContext : null)) : null;
+    if (!ctx || !(wiek > 0) || !B || typeof B.currentYearsFor !== 'function') return null;
+    try {
+      var bk = B.currentYearsFor({ boneAgeContext: ctx }, wiek);
+      return typeof bk === 'number' && isFinite(bk) ? bk : null;
+    } catch (e) { return null; }
+  }
+  // „Wybierz z historii pomiarów” (decyzje właściciela P-1, P-2): pomiary do wyboru w oknie punktu wstecznego, tylko
+  // z ZAPISANYCH wierszy sejfu pacjenta pid (każdy wiersz: wierszPacjenta; obcy, w koszu i sama tożsamość — pomijane):
+  // pomiar każdej wizyty (payload.user: wiek, wzrost, masa; data — dataPomiaruWizyty; wiek kostny — wiekKostnyWizyty, tylko
+  // badanie z miesiąca pomiaru) i wiersze karty zaawansowanej NAJNOWSZEJ wizyty (advanced.data.measurements, bez wierszy
+  // punktów GH: ghSync prawdziwe — jak normalizatory aplikacji, !!ghSync — albo ghId; wiek kostny z tego wiersza). Lustra punktów (intake.history, growthBasic) nie są
+  // źródłem. Wiersz bez wieku > 0, wzrostu albo masy > 0 — pominięty. Powtórzenia (ten sam miesiąc wieku, wzrost i masa)
+  // — jeden wiersz (data i wiek kostny pierwszego, który je ma). Miesiąc z punktem leczenia na liście (opcje.pomin —
+  // String(id) punktu pominiętego) — wiersz nieaktywny z Z.TEKSTY.zajetyMiesiac. Najnowsze (wiek) na górze. Wiersz:
+  // { zrodlo, visitId, dataISO, wiekMies, wzrost, masa, wiekKostny, zajety, powod, tekst „DD.MM.RRRR · L l. M mies. ·
+  // wzrost cm · masa kg”, pola (napisy do pól okna) }.
+  function wierszeHistorii(wizyty, pid, lista, opcje) {
+    var z = zal(), Z = z.Z, o = opcje || {}, wlasne = [], byly = Object.create(null);
+    (Array.isArray(wizyty) ? wizyty : []).forEach(function (row) {
+      if (!wierszPacjenta(row, pid) || row.deletedAtISO || row.payload._visitTrashGroup
+        || row.payload._visitPatientIdentityOnly === true || byly['#' + row.visitId]) return;
+      byly['#' + row.visitId] = true;
+      wlasne.push(row);
+    });
+    var M = w.VildaHomeVisitComparisonModel, najnowsza;
+    try { najnowsza = M && typeof M.latest === 'function' ? M.latest(pid, wlasne) : wlasne[0] || null; }
+    catch (e) { najnowsza = wlasne[0] || null; }
+    var kandydaci = [], mapa = Object.create(null);
+    function dodaj(k) {
+      if (!(k.wiekMies > 0) || !(k.wzrost > 0) || !(k.masa > 0)) return;
+      var klucz = k.wiekMies + '|' + k.wzrost + '|' + k.masa, byl = mapa[klucz];
+      if (byl) {
+        if (byl.dataISO == null && k.dataISO) byl.dataISO = k.dataISO;
+        if (byl.wiekKostny == null && k.wiekKostny != null) byl.wiekKostny = k.wiekKostny;
+        return;
+      }
+      k.kolejnosc = kandydaci.length; mapa[klucz] = k; kandydaci.push(k);
+    }
+    wlasne.forEach(function (row) {
+      var u = row.payload.user || {}, lata = Z.liczba(u.age), mies = Z.liczba(u.ageMonths);
+      var wiek = lata == null ? null : Math.round(lata * 12 + (mies == null ? 0 : mies));
+      dodaj({ zrodlo: 'wizyta', visitId: row.visitId, dataISO: dataPomiaruWizyty(row), wiekMies: wiek,
+        wzrost: Z.liczba(u.height), masa: Z.liczba(u.weight), wiekKostny: wiekKostnyWizyty(row.payload.advanced, wiek) });
+    });
+    var a = najnowsza && najnowsza.payload.advanced, dane = a && a.data;
+    var wiersze = dane && Array.isArray(dane.measurements) ? dane.measurements : (Array.isArray(dane) ? dane : []);
+    wiersze.forEach(function (r) {
+      if (Object(r) !== r || r.ghSync || !pustePole(r.ghId)) return;
+      var am = Z.liczba(r.ageMonths), ay = Z.liczba(r.ageYears), bk = Z.liczba(r.boneAgeYears);
+      dodaj({ zrodlo: 'karta', visitId: najnowsza.visitId, dataISO: dzien(r.dateISO),
+        wiekMies: am != null ? Math.round(am) : (ay != null ? Math.round(ay * 12) : null), wzrost: Z.liczba(r.height),
+        masa: Z.liczba(r.weight), wiekKostny: bk != null && bk > 0 ? bk : null });
+    });
+    var zajete = obiekty(lista);
+    if (Object.prototype.hasOwnProperty.call(o, 'pomin')) zajete = zajete.filter(function (p) { return String(p.id) !== String(o.pomin); });
+    return kandydaci.slice().sort(function (x, y) {
+      return y.wiekMies - x.wiekMies || (y.dataISO || '').localeCompare(x.dataISO || '') || x.kolejnosc - y.kolejnosc;
+    }).map(function (k) {
+      var zajety = Z.zajetyMiesiac(zajete, k.wiekMies);
+      var pola = { lata: String(Math.floor(k.wiekMies / 12)), miesiace: String(k.wiekMies % 12), wzrost: miara(k.wzrost),
+        masa: miara(k.masa), wiekKostny: tekstPola(k.wiekKostny) };
+      var tekst = [k.dataISO ? dataTekstu(k.dataISO) : null, wiekTekstM(k.wiekMies), pola.wzrost + ' cm', pola.masa + ' kg']
+        .filter(function (x) { return x != null; }).join(' · ');
+      return { zrodlo: k.zrodlo, visitId: k.visitId, dataISO: k.dataISO, wiekMies: k.wiekMies, wzrost: k.wzrost, masa: k.masa,
+        wiekKostny: k.wiekKostny, zajety: zajety, powod: zajety ? Z.TEKSTY.zajetyMiesiac : null, tekst: tekst, pola: pola };
+    });
+  }
+
+  // Komunikat w bloku po zmianie listy (decyzja 5): zmiany [{ rodzaj: 'dodano'|'zmieniono'|'usunieto', punkt }] w kolejności.
+  // Jedno dodanie — tekst raty 2 (komunikatPoZapisie); edycja — zapisanoZmiany; usunięcie — usunieto; kilka dodań
+  // („Zapisz i dodaj kolejny”) — zapisanoKilka z ostatnim punktem; inna mieszanka — tekst ostatniej zmiany. Zakończenie:
+  // nowa wizyta (tryb 'new') — „Wskaźniki przeliczą się po zakończeniu wizyty.”, edycja wizyty i „Tylko odczyt” ('browse',
+  // po przeładowaniu wizyty) — „Wskaźniki przeliczone.”. ok = false: w otwartej wizycie — błąd zapisu wizyty według rodzaju
+  // jedynej zmiany, po kilku zmianach — bladWizytyKilka (KR-10; tekst roboczy); w „Tylko odczyt” — poprawka zapisana,
+  // widok nieodświeżony. Bez zmian — null.
+  function komunikatPoZmianie(zmiany, tryb, ok) {
+    var lista = (Array.isArray(zmiany) ? zmiany : []).filter(function (x) { return x && Object(x.punkt) === x.punkt; });
+    var ost = lista[lista.length - 1];
+    if (!ost) return null;
+    if (!ok) {
+      if (tryb === 'browse') return { stan: 'blad', tekst: TEKSTY.poprawkaBezOdswiezenia };
+      if (lista.length > 1) return { stan: 'blad', tekst: TEKSTY.bladWizytyKilka };
+      return { stan: 'blad', tekst: ost.rodzaj === 'zmieniono' ? TEKSTY.bladWizytyZmiana
+        : (ost.rodzaj === 'usunieto' ? TEKSTY.bladWizytyUsuniecie : TEKSTY.bladWizyty) };
+    }
+    var p = ost.punkt, sufiks = tryb === 'new' ? TEKSTY.przelicza : TEKSTY.przeliczone;
+    if (lista.length > 1 && lista.every(function (x) { return x.rodzaj === 'dodano'; })) {
+      return { stan: 'ok', tekst: TEKSTY.zapisanoKilka(lista.length, nazwaRodzaju(p), wiekPunktu(p)) + sufiks };
+    }
+    if (ost.rodzaj === 'zmieniono') return { stan: 'ok', tekst: TEKSTY.zapisanoZmiany(nazwaRodzaju(p), wiekPunktu(p), dawkaTekstu(p)) + sufiks };
+    if (ost.rodzaj === 'usunieto') return { stan: 'ok', tekst: TEKSTY.usunieto(nazwaRodzaju(p), wiekPunktu(p)) + sufiks };
+    return komunikatPoZapisie(p, tryb, true);
+  }
+
+  // Potwierdzenie usunięcia (R11): nazwa i wiek ZAPISANEGO punktu; w nowej wizycie (decyzja P-5) — „…przeliczą się
+  // po zakończeniu wizyty.”, poza nią R11 dosłownie.
+  function tekstPotwierdzenia(punkt, tryb) {
+    return TEKSTY.potwierdzUsun(nazwaRodzaju(punkt), wiekPunktu(punkt))
+      + (tryb === 'new' && DECYZJE.potwierdzenieNowejWizyty ? TEKSTY.przeliczaPoZakonczeniu : TEKSTY.zostanaPrzeliczone);
+  }
+  // Podtytuł, notka stopki i status po zapisie okna punktu wstecznego: otwarta wizyta (nowa, edycja) — decyzja P-4;
+  // „Tylko odczyt” — R9 dosłownie.
+  function tekstyWstecznego(otwarta) {
+    var wizyta = !!otwarta && DECYZJE.notkaOtwartejWizyty;
+    return { podtytul: wizyta ? TEKSTY.podtytulWstecznyWizyta : TEKSTY.podtytulWstecznyOdczyt,
+      notka: wizyta ? TEKSTY.notkaWizyta : TEKSTY.notkaOdczyt, status: wizyta ? TEKSTY.statusWizyta : TEKSTY.statusOdczyt };
   }
 
   // ---------- stan modułu ----------
@@ -1455,7 +2180,7 @@
   }
 
   w.VildaGhPunktyKarta = Object.freeze({
-    wersja: 1,
+    wersja: 2,
     renderInto: renderInto,
     zamknijOkno: zamknijOknoPubliczne,
     model: Object.freeze({
@@ -1471,7 +2196,24 @@
       komunikatPoZapisie: komunikatPoZapisie,
       kluczPomiaru: kluczPomiaru,
       pomiarZSnapshotu: pomiarZSnapshotu,
-      rozniSiePomiarem: rozniSiePomiarem
+      rozniSiePomiarem: rozniSiePomiarem,
+      // Rata 3 (wersja 2).
+      pomiarZPol: pomiarZPol,
+      rodzajeWsteczne: rodzajeWsteczne,
+      domyslneWstecznego: domyslneWstecznego,
+      domyslneEdycji: domyslneEdycji,
+      programEdycji: programEdycji,
+      odciskPunktu: odciskPunktu,
+      rownaLista: rownaLista,
+      ocenWstecznego: ocenWstecznego,
+      ocenEdycji: ocenEdycji,
+      ocenUsuniecia: ocenUsuniecia,
+      wierszPacjenta: wierszPacjenta,
+      wierszeHistorii: wierszeHistorii,
+      zbudujPoprawke: zbudujPoprawke,
+      komunikatPoZmianie: komunikatPoZmianie,
+      tekstPotwierdzenia: tekstPotwierdzenia,
+      tekstyWstecznego: tekstyWstecznego
     })
   });
 })(typeof window !== 'undefined' ? window : null);

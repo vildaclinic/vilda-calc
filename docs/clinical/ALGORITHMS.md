@@ -46856,9 +46856,9 @@ w miesiącach):
 
 | Lista | Zmiana | Wynik |
 |---|---|---|
-| W7 K8 Z9 W10 K11 (wznowienie) | usunięcie W7 | odmowa `kurs-bez-wlaczenia`: „Nie usunięto: to jedyne „Włączenie leczenia” kursu, który ma inne punkty. Popraw je w edycji albo najpierw usuń pozostałe punkty kursu.” (punkt W7, kurs 1) |
+| W7 K8 Z9 W10 K11 (wznowienie) | usunięcie W7 | odmowa `kurs-bez-wlaczenia`: „Nie usunięto: to jedyne „Włączenie leczenia” kursu, który ma inne punkty. Popraw je w edycji albo najpierw usuń pozostałe punkty kursu. Taki kurs usuniesz na razie w DocPro.” (punkt W7, kurs 1 zamknięty przed kursem 2 — ostatnie zdanie od decyzji P-8, 2026-12-03) |
 | | usunięcie K8 / K11 | zgoda |
-| | usunięcie Z9 | odmowa: „… Punkt „Włączenie leczenia” (7 l. 0 mies.): Ten kurs leczenia ma już punkt „Włączenie leczenia”. …” (kursy scalone) |
+| | usunięcie Z9 | odmowa: „Nie usunięto: kursy leczenia stałyby się sprzeczne. Punkt „Włączenie leczenia” (7 l. 0 mies.): Ten kurs leczenia ma już punkt „Włączenie leczenia”. … Taki kurs usuniesz na razie w DocPro.” (kursy scalone; przedrostek i ostatnie zdanie — decyzje P-7, P-8) |
 | | usunięcie W10 | odmowa `kurs-bez-wlaczenia` (K11 traci Włączenie; punkt W10, kurs 2) |
 | | edycja Z9 → Kontynuacja / Z9 → wiek 12;0 (każda przechodzi dziś `sprawdzRodzaj(pomin)`) | odmowa: W7 „drugie Włączenie” |
 | | edycja W7 → Kontynuacja (przechodzi dziś `sprawdzRodzaj(pomin)`) | odmowa `kurs-bez-wlaczenia`: „Nie zapisano: kurs leczenia zostałby bez „Włączenia leczenia”, a ma inne punkty. Włączenie można poprawić, ale musi pozostać „Włączeniem leczenia” tego kursu.” |
@@ -46890,7 +46890,7 @@ w miesiącach):
 | K 65, Z 83 | dodanie W 96 | `sprawdzRodzaj` (Karta, DocPro, panel wiersza — decyzja (c)): zgoda; `sprawdzZmiane` (nie stosowane przy dodaniu): odmowa Z 83 „musi być ostatnim” |
 | K 65, Z 83, W 96 (po takim dodaniu w DocPro; Z 83 z odmową „przed”) | poprawka wzrostu W 96 albo Z 83 | zgoda (ta sama odmowa Z 83) |
 | | usunięcie K 65 | odmowa: Z 83 „bez kursu” (inna odmowa niż przed) |
-| K 84, Z 84, W 84 (osiągalna dodaniami; kurs 1 bez Włączenia, Z 84 z odmową „przed”) | usunięcie K 84 | odmowa: „… Punkt „Zakończenie leczenia” (7 l. 0 mies.): „Zakończenie leczenia” nie może być w tym samym miesiącu co „Włączenie leczenia” tego kursu.” (Z 84: „nie ostatnie” → „ten sam miesiąc” — inna odmowa, recenzja raty 1, B1) |
+| K 84, Z 84, W 84 (osiągalna dodaniami; kurs 1 bez Włączenia, Z 84 z odmową „przed”) | usunięcie K 84 | odmowa: „… Punkt „Zakończenie leczenia” (7 l. 0 mies.): „Zakończenie leczenia” nie może być w tym samym miesiącu co „Włączenie leczenia” tego kursu. Taki kurs usuniesz na razie w DocPro.” (Z 84: „nie ostatnie” → „ten sam miesiąc” — inna odmowa, recenzja raty 1, B1) |
 | W 84, Z 90, W 96, K 96 (osiągalna dodaniami; Z 90 z odmową „przed”) | W 84 → K 96 (przechodzi `sprawdzRodzaj(pomin)`) / usunięcie W 84 | odmowa `kurs-bez-wlaczenia` (Z 90 traci Włączenie), tekst edycji / usunięcia |
 | W 84, Z 90, W 96 | usunięcie W 84 / usunięcie Z 90 | odmowa: `kurs-bez-wlaczenia` / W 84 „drugie Włączenie” — kurs 1 da się usunąć punkt po punkcie tylko po usunięciu kursu 2: kolejno W 96, Z 90, W 84 — każde zgoda (znane ograniczenie (1), niżej) |
 | W 84, K 90, Z 96, W 102, K 108 (bez odmów przed) | usunięcie W 84 / W 84 → K 84 (przechodzi `sprawdzRodzaj(pomin)`) | odmowa `kurs-bez-wlaczenia`: tekst usunięcia / edycji (dawniej Z 96 „musi być ostatnim punktem kursu”, tekst nieopisujący przyczyny — recenzja raty 1, W1; rozstrzygnięte decyzją (b)) |
@@ -46944,8 +46944,9 @@ i `VildaGhDawka`), których równość pilnuje test różnicowy.
 
 **Ograniczenia.** Punkty nie mają daty — kolejność w miesiącu ustala rodzaj (jak `ghKursy`). Reguła zmiany nie ocenia
 programu, preparatu, dawki ani zajętego miesiąca (to inne reguły). Odmowa usunięcia jedynego Włączenia zaczyna się od
-„Nie usunięto:” (tekst decyzji (b)); pozostałe odmowy przy usuwaniu (kursy sprzeczne, brak punktu, powtórzone id)
-zaczynają się od „Nie zapisano:” (projekt 4a proponował „Nie usunięto punktu:” — do uzgodnienia w racie z oknem Karty).
+„Nie usunięto:” (tekst decyzji (b)); od raty 3 etapu 4a (decyzja właściciela 2026-12-03, P-7) także pozostałe odmowy
+`sprawdzUsuniecie` (kursy sprzeczne, brak punktu, powtórzone id) zaczynają się od „Nie usunięto:” zamiast „Nie
+zapisano:” — reszta tekstu, kody i kolejność sprawdzeń bez zmian (wersja 5 modułu bez zmian; DocPro tej funkcji nie woła).
 
 **Rozstrzygnięte (decyzje właściciela 2026-12-02).** Reguła zmiany (para id + kod) przy edycji i usuwaniu — (a);
 usunięcie jedynego Włączenia (dawniej przepuszczane, krytyk W5) i kurs bez Włączenia → Zakończenie → wznowienie
@@ -46959,9 +46960,15 @@ kurs** (np. błędnie wpisany W 84, Z 90 przed wznowieniem W 96): w Karcie da si
 usunięciu wszystkich późniejszych kursów (i ich ponownym wpisaniu — dawki, IGF-1): usunięcie jego Włączenia zostawia
 kurs bez Włączenia, a usunięcie Zakończenia scala kursy (drugie Włączenie). Rada z tekstu usunięcia („najpierw usuń
 pozostałe punkty kursu”) jest dla takiego kursu nieosiągalna bez usunięcia późniejszych kursów (siatka recenzji: 391
-z 3380 odmów usunięcia jedynego Włączenia, wszystkie tego rodzaju). Wariant tekstu dla takiego kursu (np. „…zrób to
-w DocPro”) — do decyzji właściciela w racie z oknem Karty. Do etapu 5 — w DocPro (usuwa bez reguły zmiany); w Karcie
-później operacja na całym kursie. (2) **Powtórzone id** blokuje w Karcie
+z 3380 odmów usunięcia jedynego Włączenia, wszystkie tego rodzaju). Wariant tekstu dla takiego kursu — rozstrzygnięty
+2026-12-03 (decyzja właściciela P-8, rata 3 etapu 4a): odmowa `kurs-bez-wlaczenia` albo `kursy-sprzeczne` przy usuwaniu
+punktu kursu zamkniętego Zakończeniem, po którym jest późniejszy kurs (`ghKursy`: kurs inny niż ostatni), kończy się
+zdaniem „Taki kurs usuniesz na razie w DocPro.” (`KOMUNIKATY.kursZamknietyUsuniecie`; w Karcie przełącznik
+`VildaGhPunktyKarta.model.DECYZJE.wariantKursuZamknietego`). W tabeli przypadków wyżej dotyczy to usunięcia W7 i Z9
+(W7 K8 Z9 W10 K11), Z 100 i W 84 (W 84, K 90, Z 100, W 110, K 115), K 84 (K 84, Z 84, W 84), W 84 (W 84, Z 90, W 96,
+K 96), W 84 i Z 90 (W 84, Z 90, W 96), W 84 oraz — po usunięciu K 90 — Z 96 (W 84, K 90, Z 96, W 102, K 108); odmowy
+w ostatnim kursie (np. W10, W 110, W 108, W 96 przy dwóch Włączeniach kursu 2) — bez tego zdania. Do etapu 5 — w DocPro
+(usuwa bez reguły zmiany); w Karcie później operacja na całym kursie. (2) **Powtórzone id** blokuje w Karcie
 każdą zmianę listy (także poprawkę innego punktu); naprawa — w DocPro (usuwanie zdejmuje oba wpisy). (3) **Tabela
 programów bez źródła klinicznego** (D12) — `zakresProgramu` i schemat punktu bez preparatu w `podawanaZPunktu`; do
 odnotowania w PR raty z oknem Karty. (4) **Rozbieżność z DocPro do etapu 5**: DocPro edytuje regułą
@@ -47057,15 +47064,15 @@ w pełnych miesiącach).
 | 1 | brak modułów / wersji (`VildaGhPunkty` 5, `VildaGhPunktZWiersza` 2, dane programów, `ghKursy`) | nieaktywny | „Aplikacja nie wczytała się w całości. Odśwież stronę.” |
 | 2 | uszkodzone wpisy listy | nieaktywny | `komunikatyUszkodzonych(n).tresc` + „ Naprawa: DocPro → Monitorowanie leczenia GH.” (ostrzeżenie nad tabelą) |
 | 3 | zapis wizyty w toku (aktor) | nieaktywny | — (status „Zapisywanie wizyty…”) |
-| 4 | Karta w oknie (Q1) | nieaktywny | „Punkt dodasz w Karcie pacjenta w Gabinecie.” (bez linków) |
+| 4 | Karta w oknie (Q1) | nieaktywny | „Punkt dodasz w Karcie pacjenta w Gabinecie.” (bez linków; od raty 3: „Punkty dodasz i poprawisz w Karcie pacjenta w Gabinecie.”) |
 | 5 | brak otwartej wizyty, pacjent leczony | nieaktywny | „Punkt z tej wizyty dodasz w rozpoczętej lub edytowanej wizycie.” + „Nowa wizyta” · „Edytuj wizytę z DD.MM.RRRR” (edycja tylko, gdy pokazana wersja jest najnowsza); bez linku edycji: „Punkt z tej wizyty dodasz w rozpoczętej wizycie.” |
 | 5n | jak 5, pacjent bez punktów | „Włącz leczenie z tej wizyty” nieaktywny | „Włączenie leczenia dodasz w rozpoczętej lub edytowanej wizycie.” / „…w rozpoczętej wizycie.” |
 | 6 | wiązanie zablokowane, lista robocza niezgodna z dokumentem, błąd odczytu najnowszej wizyty | nieaktywny | „Nie można teraz potwierdzić otwartej wizyty. Otwórz formularz ponownie.” |
 | 6 | lista robocza bez wspólnego punktu z wersją pokazaną (np. w DocPro usunięto wszystkie jej punkty) | nieaktywny | „Lista punktów leczenia różni się od zapisanej w tej wizycie. Punkt dodasz w DocPro albo po „Zakończ wizytę”.” (tekst wykonawcy, do akceptacji właściciela) |
 | 7 | wizyta chwilowo zajęta (`state().busy`, np. „Zapisz zmiany” w nagłówku; sprawdzane przed wierszem 5) albo edycja i najnowsza wizyta jeszcze nieznana | nieaktywny (`aria-busy`) | — |
-| 8 | edycja starszej wizyty (Q2) | nieaktywny | „Punkt z tej wizyty dodasz w najnowszej albo nowej wizycie.” |
+| 8 | edycja starszej wizyty (Q2) | nieaktywny | „Punkt z tej wizyty dodasz w najnowszej albo nowej wizycie.” (od raty 3: „Punkty dodasz i poprawisz w najnowszej albo nowej wizycie.”) |
 | 9 | pomiar niegotowy / niekompletny | nieaktywny | „Trwa przygotowanie danych wizyty. Spróbuj za chwilę.” / „Uzupełnij wzrost i masę w pomiarze tej wizyty (Analiza).” |
-| 10 | w miesiącu wieku pomiaru jest już punkt (decyzja 4) | nieaktywny | „Ta wizyta ma już punkt leczenia — poprawisz go w DocPro.” (rata 3: „Edytuj”) |
+| 10 | w miesiącu wieku pomiaru jest już punkt (decyzja 4) | nieaktywny | „Ta wizyta ma już punkt leczenia — poprawisz go w DocPro.” (od raty 3: „Ta wizyta ma już punkt leczenia — popraw go przez „Edytuj”.”) |
 | 11 | żaden rodzaj nie przechodzi `sprawdzRodzaj` w wieku pomiaru | nieaktywny | `VildaGhPunktZWiersza.TEKSTY.przerwa` |
 | 12 | pacjent bez punktów, wizyta otwarta (R6) | „Włącz leczenie z tej wizyty” aktywny | — |
 | 13 | pacjent leczony, wizyta otwarta (R1) | „Dodaj punkt z tej wizyty” aktywny | — |
@@ -47124,7 +47131,7 @@ pasek, dolne menu powłoki i dymek „Zapisano · godzina”) — tylko gdy uży
 zrobił (klawisz, wskazanie, kółko, przesunięcie palcem): jego własne przewinięcie wygrywa i wtedy komunikat nie zabiera
 też fokusu z `<body>` (dociera wpisem do regionu). Zwykłe przerysowanie nie przewija.
 Ostrzeżenie Q8 nad tabelą, gdy punkt z miesiąca pomiaru ma inny wzrost lub masę niż pomiar wizyty: „Pomiar wizyty różni
-się od punktu leczenia z tej wizyty. Popraw punkt w DocPro.”
+się od punktu leczenia z tej wizyty. Popraw punkt w DocPro.” (od raty 3: „…Popraw punkt przez „Edytuj”.”)
 
 **Lista.** Kolejność: wiek malejąco; przy równym wieku Włączenie, Zakończenie, Kontynuacja, inne; punkty bez wieku na
 końcu. Zawsze 3 pierwsze i „pokaż wszystkie” (stan per pacjent). Kolumny: wiek „L l. M mies.”, rodzaj (forma krótka),
@@ -47189,7 +47196,7 @@ robocza różni się od pokazanej wersji; bez panelu — „Wskaźniki leczenia 
 - Kurs otwarty (W 7;0 … K 9;9 0,8 mg/d, 26,4 kg, 129 cm), pomiar wizyty 10;5, 132,1 cm, 27,9 kg → stan 13; krok 1:
   Kontynuacja zaznaczona, Włączenie „Niedostępne — kurs trwa od 7 l. 0 mies.”; krok 2: SNP, Omnitrope 10 mg, pole
   „0,8” (`podawanaZPunktu`), wiersz listy K 9;9: „0,8 mg/d · 0,030 mg/kg/d · 129,0 cm · 26,4 kg”.
-- Pomiar 9;9 przy punkcie K 9;9 → stan 10 („Ta wizyta ma już punkt leczenia — poprawisz go w DocPro.”).
+- Pomiar 9;9 przy punkcie K 9;9 → stan 10 („Ta wizyta ma już punkt leczenia — poprawisz go w DocPro.”; od raty 3: „…popraw go przez „Edytuj”.”).
 - Kurs W 7;0, K 8;0, Z 9;0 (ZT, Genotropin 12 mg), pomiar 10;0 → krok 1: tylko Włączenie; Włączenie: ZT, Genotropin
   12 mg, pole puste.
 - Lista pusta, wizyta otwarta → stan 12; okno bez kroku 1: SNP, Omnitrope 10 mg, pole puste, podpowiedź „Wpisz dawkę
