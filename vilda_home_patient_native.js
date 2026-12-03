@@ -8,7 +8,8 @@
   var d = w.document, active = null, serial = 0, boundVaults = new WeakSet();
   var order = ['antro', 'treatment', 'traj', 'notes', 'timeline', 'lab', 'care'];
   var names = { antro: 'Status', treatment: 'Leczenie', traj: 'Siatki centylowe', notes: 'Notatki', timeline: 'Historia', lab: 'Badania', care: 'Plany opieki', reminders: 'Przypomnienia' };
-  var focusActions = new Set(['new-diagnosis', 'edit-diagnosis', 'new-therapy', 'edit-therapy', 'show-therapy', 'show-gh', 'new-followup', 'edit-followup']);
+  var focusActions = new Set(['new-diagnosis', 'edit-diagnosis', 'new-therapy', 'edit-therapy', 'show-therapy', 'show-gh', 'new-followup', 'edit-followup',
+    'gh-add-visit', 'gh-start', 'gh-show-all', 'gh-visit-start', 'gh-visit-edit', 'gh-points-retry']);
 
   function node(tag, className, value) {
     var item = d.createElement(tag);
@@ -47,7 +48,9 @@
     var payload = rows[0] && rows[0].payload && typeof rows[0].payload === 'object' ? rows[0].payload : {};
     var panel = null;
     native.legacyPanels.forEach(function (item) { panel = panel || item && item.querySelector?.('.vilda-kl-gh') || null; });
-    return Object.freeze({ points: Array.isArray(payload.ghTherapyPoints) ? payload.ghTherapyPoints.slice() : [], panel: panel });
+    // P-GH-DO-KARTY etap 4a (rata 2): the shown visit's date names the version of the panel's indicators.
+    var date = payload.visit && typeof payload.visit.clinicalDateISO === 'string' ? payload.visit.clinicalDateISO : '';
+    return Object.freeze({ points: Array.isArray(payload.ghTherapyPoints) ? payload.ghTherapyPoints.slice() : [], panel: panel, date: date });
   }
   function blocked(view) {
     return !!(view.treatment?.isEditing?.() || view.note?.isEditing?.() || view.dialogCleanups.size
@@ -212,6 +215,8 @@
     }
     view.treatmentOptions = {
       patientId: view.patientId, patientLabel: view.patientName, vault: view.vault, compact: view.workspaceHeader,
+      // P-GH-DO-KARTY etap 4a (rata 2): the GH point block adds points only in the Gabinet card (Q1).
+      cardPresentation: view.inline ? 'gabinet' : 'okno',
       captureVisitBinding: function (id) {
         if (w.__VILDA_HOME_GABINET_PREVIEW__ !== true) return view.inline?.captureVisitBinding?.(id) || null;
         if (!current(view) || id !== view.patientId) return {blocked:true};

@@ -168,6 +168,15 @@ test('A: Start bez monitora — zapis przez API: moduł, 1 zdarzenie, 1 komunika
     wersja: 5, zamrozony: true, gotowe: { ok: true, braki: [], kanal: true, tabId: true },
     monitor: 'undefined', dodajPunkt: 'undefined',
   });
+  // P-GH-DO-KARTY etap 4a (rata 2): blok punktów Karty (ładowany na żądanie, tu wprost) nie wystawia nazw monitora GH.
+  expect(await page.evaluate(() => new Promise((resolve) => {
+    const s = document.createElement('script');
+    s.src = 'vilda_gh_punkty_karta.js?v=1';
+    s.onload = () => resolve({ wersja: window.VildaGhPunktyKarta?.wersja, monitor: typeof window.refreshGHTherapyMonitor,
+      dodajPunkt: typeof window.ghAddTherapyPoint, wsteczny: typeof window.ghAddRetroPoint });
+    s.onerror = () => resolve(null);
+    document.head.appendChild(s);
+  }))).toEqual({ wersja: 1, monitor: 'undefined', dodajPunkt: 'undefined', wsteczny: 'undefined' });
   const tab = await page.evaluate(() => window.VildaPersistence.getTabId());
   expect(typeof tab).toBe('string');
   expect(tab).not.toBe('');

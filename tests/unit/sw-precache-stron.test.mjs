@@ -359,20 +359,21 @@ describe('P-SW-PRECACHE: instalacja bez historii, kopia z poprzedniej pamięci, 
     // The home UI files join the existing verified transport. Their own
     // cache keys remain required; the single archive keeps the 600-request cap.
     // P-PRZERWANA-PRACA: vilda_przerwana_praca.js jedzie tą samą paczką, bez własnego żądania.
-    expect(ZASOBY_WIZYT.size).toBe(60);
+    expect(ZASOBY_WIZYT.size).toBe(61);
     expect(ZASOBY_WIZYT.has('/vilda_przerwana_praca.js?v=1')).toBe(true);
     expect(wpisy.has('/vilda_przerwana_praca.js?v=1')).toBe(true);
     for (const script of ['/vilda_sync_epoch.js?v=1', '/vilda_epoch_sync.js?v=1']) {
       expect(ZASOBY_WIZYT.has(script)).toBe(true);
       expect(wpisy.has(script)).toBe(true);
     }
+    expect(ZASOBY_WIZYT.has('/vilda_gh_punkty_karta.js?v=1')).toBe(true);
     expect(ZASOBY_WIZYT.has('/vilda_ui_intents.js?v=4')).toBe(true);
     expect(wpisy.has('/vilda_ui_intents.js?v=4')).toBe(true);
     expect(ZASOBY_WIZYT.has('/vilda_icd10_favorites.js?v=1')).toBe(true);
     expect(wpisy.has('/vilda_icd10_favorites.js?v=1')).toBe(true);
-    for (const resource of ['/vilda_docpro_visit_guard.js?v=4', '/vilda_home_workspace.js?v=14', '/vilda_home_workspace.css?v=13', '/vilda_home_growth_views.js?v=8', '/vilda_home_growth_views.css?v=13', '/vilda_home_growth_charts.js?v=4', '/vilda_home_diet.js?v=8', '/vilda_home_diet_bmi.css?v=1', '/vilda_home_diet.css?v=6', '/vilda_home_dialog_history.js?v=2', '/vilda_home_patient_data.js?v=4', '/vilda_home_patient_note_host.js?v=2', '/vilda_home_patient_note_host.css?v=1', '/vilda_home_patient.js?v=13', '/vilda_home_patient.css?v=2', '/vilda_home_patient_native.js?v=24', '/vilda_home_patient_native.css?v=15', '/vilda_patient_treatment_ui.js?v=11', '/vilda_patient_treatment_ui.css?v=6', '/vilda_home_patient_native_note.js?v=3', '/vilda_icd10_pl_data.js?v=1', '/vilda_icd10_search.js?v=1', '/vilda_icd10_picker.js?v=3', '/vilda_icd10_picker.css?v=5', '/vilda_home_reminders.js?v=5', '/vilda_home_reminders.css?v=4', '/vilda_home_reminders_runtime.js?v=5', '/vilda_home_tools.css?v=7', '/vilda_home_tools.js?v=10', '/vilda_home_tools_vitals.js?v=3', '/vilda_home_tools_anthropometry.js?v=3', '/vilda_home_tools_nutrition.js?v=2', '/vilda_home_tools_intake.js?v=2',
+    for (const resource of ['/vilda_docpro_visit_guard.js?v=4', '/vilda_home_workspace.js?v=14', '/vilda_home_workspace.css?v=13', '/vilda_home_growth_views.js?v=8', '/vilda_home_growth_views.css?v=13', '/vilda_home_growth_charts.js?v=4', '/vilda_home_diet.js?v=8', '/vilda_home_diet_bmi.css?v=1', '/vilda_home_diet.css?v=6', '/vilda_home_dialog_history.js?v=2', '/vilda_home_patient_data.js?v=4', '/vilda_home_patient_note_host.js?v=2', '/vilda_home_patient_note_host.css?v=1', '/vilda_home_patient.js?v=13', '/vilda_home_patient.css?v=2', '/vilda_home_patient_native.js?v=25', '/vilda_home_patient_native.css?v=15', '/vilda_patient_treatment_ui.js?v=12', '/vilda_patient_treatment_ui.css?v=7', '/vilda_home_patient_native_note.js?v=3', '/vilda_icd10_pl_data.js?v=1', '/vilda_icd10_search.js?v=1', '/vilda_icd10_picker.js?v=3', '/vilda_icd10_picker.css?v=5', '/vilda_home_reminders.js?v=5', '/vilda_home_reminders.css?v=4', '/vilda_home_reminders_runtime.js?v=5', '/vilda_home_tools.css?v=7', '/vilda_home_tools.js?v=10', '/vilda_home_tools_vitals.js?v=3', '/vilda_home_tools_anthropometry.js?v=3', '/vilda_home_tools_nutrition.js?v=2', '/vilda_home_tools_intake.js?v=2',
       '/vilda_home_gabinet.css?v=22', '/vilda_home_gabinet_start.css?v=13', '/vilda_home_gabinet_quick.js?v=1',
-      '/vilda_home_gabinet_start.js?v=20', '/vilda_home_encounter.js?v=17', '/vilda_home_gabinet.js?v=37',
+      '/vilda_home_gabinet_start.js?v=20', '/vilda_home_encounter.js?v=17', '/vilda_home_gabinet.js?v=38',
       '/vilda_home_visit_scene.css?v=3', '/vilda_home_visit_detail.css?v=2', '/vilda_home_visit_projection.js?v=3',
       '/vilda_home_visit_scene.js?v=3', '/vilda_home_visit_detail.js?v=5', '/vilda_home_visit_history.js?v=6',
       '/vilda_home_visit_comparison_model.js?v=3', '/vilda_home_comparison_clinical.js?v=5',
