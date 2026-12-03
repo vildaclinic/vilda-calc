@@ -48,9 +48,9 @@
 //       i nasłuchu.
 //   U8b blokada sejfu i zalogowanie B, zanim wyszukanie imienników (imiennik w A) się skończy (wynikiem albo błędem; oba
 //       ekrany): bez okna duplikatu z kartą A w sesji B, bez zapisu formularza A w B, przycisk odblokowany.
-//   U9  „Importuj” trzech plików .json: blokada sejfu (sama albo z zalogowaniem B) w trakcie zapisu pierwszego pliku —
-//       pętla kończy się przed drugim plikiem, bez podsumowania z nazwami plików; w B 0 kart, po zmianie sesji żadnych
-//       wywołań magazynu.
+//   U9  „Importuj” trzech plików .json: blokada sejfu (sama albo z zalogowaniem B) przed albo po zatwierdzeniu
+//       pierwszego pliku. W A pozostaje odpowiednio zero kart albo cała pierwsza karta z wizytą. Drugi plik
+//       nie jest importowany, podsumowanie jest ukryte, a po zmianie sesji nie ma wywołań magazynu.
 //   U10 „Anuluj” w oknie duplikatu („Dodaj pacjenta”, „Dodaj do bazy”) zamyka okno i wypisuje je z rejestru; blokada
 //       niczego już nie zamyka.
 //   U11 „Dodaj pacjenta”, „Dodaj do bazy”: blokada sejfu i zalogowanie B w czasie wyszukania imienników (po odczycie
@@ -461,6 +461,7 @@ function sejfEkranow(v, sesja) {
       },
     },
     savePatient: zapis('savePatient'),
+    importLegacyJsonPatient: zapis('importLegacyJsonPatient'),
     saveExternalPatient: zapis('saveExternalPatient'),
     promoteExternalToBase: zapis('promoteExternalToBase'),
     mergeExternalIntoPatient: zapis('mergeExternalIntoPatient'),
@@ -738,13 +739,15 @@ async function ekranImportu({ doc, ui }) {
 const podsumowanie = (doc) => doc.body.querySelectorAll('.vilda-auth-info')[0];
 
 describe('P-SESJA-ZAPISU: pętla „Importuj” kończy się przy blokadzie sejfu', () => {
-  it.each(['B', 'blokada'])('U9: przełączenie %s w trakcie zapisu pierwszego pliku — import kończy się przed drugim plikiem, bez podsumowania', async (wariant) => {
+  it.each([
+    ['B', 'przed'], ['blokada', 'przed'], ['B', 'po'], ['blokada', 'po'],
+  ])('U9: przełączenie %s przy zatwierdzaniu pierwszego pliku (%s) — import kończy się przed drugim plikiem, bez podsumowania', async (wariant, chwila) => {
     const u = await urzadzenieZEkranami();
-    const { d, doc, ui } = u;
+    const { d, doc, s, ui } = u;
     const importuj = await ekranImportu(u);
     const przedA = await d.trwaly('A');
     const przedB = await d.trwaly('B');
-    const hak = d.przelaczPo({ metoda: 'removeTombstoneForUser', konto: 'A' }, wariant);
+    const hak = d.magazyn[chwila]({ metoda: 'commitPatientImportForUser', konto: 'A' }, () => d.przelacz(wariant));
 
     const od = ui.slad.praca.length;
     importuj.click();
@@ -754,13 +757,23 @@ describe('P-SESJA-ZAPISU: pętla „Importuj” kończy się przy blokadzie sejf
 
     expect(d.po(z).wywKto, 'po zmianie sesji żadnego wywołania magazynu (dalsze pliki nie ruszają)').toEqual([]);
     expect(d.po(z).zdarzenia.map((e) => e.typ), 'po zmianie sesji żadnego powiadomienia').toEqual([]);
+    expect(s.zapisy, 'tylko pierwszy plik przekazano do sejfu').toEqual(['importLegacyJsonPatient(A)']);
     expect(await d.trwaly('B'), 'konto B bez kart').toEqual(przedB);
-    expect((await d.trwaly('A')).karty, 'w A tylko pierwszy plik (zapisany przed zmianą sesji)').toBe(przedA.karty + 1);
+    const zapisano = chwila === 'po' ? 1 : 0;
+    expect(await d.trwaly('A')).toEqual({ ...przedA, karty: przedA.karty + zapisano, wersje: przedA.wersje + zapisano });
     const info = podsumowanie(doc);
     expect(info.style.display, 'podsumowanie nie pokazane').not.toBe('block');
     expect(info.textContent, 'bez podsumowania z nazwami plików').toBe('');
     expect(importuj.textContent).not.toBe('Import zakończony');
     expect(ui.rejestr(), 'rejestr okien pusty').toBe(0);
+    if (zapisano) {
+      await d.zaloguj('A');
+      const [rekord] = await d.v.listPatients();
+      const karta = await d.v.getPatient(rekord.patientId);
+      expect(karta.header.name).toBe('Testowy Jan21');
+      expect(karta.snapshots).toHaveLength(1);
+      expect(karta.snapshots[0].payload.name).toBe('Testowy Jan21');
+    }
   });
 });
 

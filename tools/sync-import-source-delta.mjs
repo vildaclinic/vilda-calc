@@ -3,21 +3,29 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { transformSource } from './source-byte-delta.mjs';
-const layers = JSON.parse(readFileSync(new URL('../tests/fixtures/sync-import-source-delta.json', import.meta.url), 'utf8'));
 
-export function priorSyncImportSource(file, source) {
-  const layer = layers[file];
-  if (!layer) return source;
-  const digest = createHash('sha256').update(source).digest('hex');
-  return digest === layer.integratedSHA256 ? transformSource(source, true, layer) : source;
+const revisions = ['sync-import-source-delta.json', 'card-import-source-delta.json']
+  .map(name => JSON.parse(readFileSync(new URL('../tests/fixtures/' + name, import.meta.url), 'utf8')));
+
+function layersFor(file) {
+  return revisions.map(revision => revision[file]).filter(Boolean);
 }
 
-// A checker for a deployed file accepts only the new complete image when a layer exists.
+export function priorSyncImportSource(file, source) {
+  for (const layer of layersFor(file).reverse()) {
+    const digest = createHash('sha256').update(source).digest('hex');
+    if (digest === layer.integratedSHA256) source = transformSource(source, true, layer);
+  }
+  return source;
+}
+
+// A deployed file must match its latest layer, then each earlier reviewed image.
 export function reviewedSyncImportBase(file, source) {
-  const layer = layers[file];
-  return layer ? transformSource(source, true, layer) : source;
+  return layersFor(file).reduceRight((image, layer) => transformSource(image, true, layer), source);
 }
 
 export function applySyncImportSource(file, source) {
-  return transformSource(source, false, layers[file]);
+  const layers = layersFor(file);
+  if (!layers.length) throw new Error('No reviewed source layer for ' + file);
+  return layers.reduce((image, layer) => transformSource(image, false, layer), source);
 }

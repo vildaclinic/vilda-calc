@@ -139,6 +139,13 @@
 // Trwałe profile sprawdzają obecność rejestru uprawnień v4 przez indexedDB.databases()
 // przy odblokowaniu, zmianie tożsamości, usunięciu klucza dostępu i kasowaniu obu kont scenariusza.
 
+// Atomowy import pojedynczej karty zmienia pięć śladów magazynu. W krokach „import karty innego konta”
+// i „import starego formatu” adapter Ze zatwierdza przygotowane rekordy jedną operacją, a prywatny IndexedDB
+// łączy zapisy w jedną transakcję po sprawdzeniu aktualnych rekordów. W chmurze import karty innego konta
+// sprawdza metadane w transakcji przed publikacją danych w pamięci. Import pojedynczej karty pomija ponowny
+// zapis nagrobków ogólnych notatek i list konta. Wyniki operacji i liczby powiadomień są identyczne we wszystkich
+// czterech wariantach. Nagranie zachowuje opis i skrót sejfu z pierwszej fikstury.
+
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';

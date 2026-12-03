@@ -260,7 +260,7 @@ const ID_BEV_BOB = /(?<![A-Za-z0-9_$])B(?:ev|ob|em)_[A-Za-z0-9_$]*/g;
 // Bem_przegrany(patientId, deletedAtISO, opcje) w wyrażeniu funkcyjnym Bsl_usunPacjenta w gałęzi karty późniejszej niż
 // nagrobek (hak H1 — karta zapisana w trakcie scalania) i Bem_ratunek(id, u, opcje) w wyrażeniu funkcyjnym Bnp_ratuj po
 // zapisie uratowanej wersji notatki (hak H2) — 33 wpisy, 48 wywołań Bem_. Hak karty notatki (E2-PR3c4):
-// Bem_wlasciciel(g.id, e) w wyrażeniu funkcyjnym Le (gałąź „ładunek wygrywa”) jako jedyna instrukcja
+// Bem_wlasciciel(g.id, e) w funkcji scalającej notatki Le (gałąź „ładunek wygrywa”) jako jedyna instrukcja
 // if (Qwp !== g.patientId) tuż po zapisie notatki — 34 wpisy, 49 wywołań Bem_. Zmiana trybu przechowywania (E2-PR4e2,
 // P-SYNC-NADAWCA-WPIECIA): w Js const Bst_k = await Bob_przedTrybem(…) przed zmianą wpisu rejestru i await Bob_poTrybie(Bst_k)
 // jako element wyrażenia przecinkowego po niej — 35 wpisów.
@@ -276,7 +276,7 @@ const MIEJSCA_POZA_BLOKIEM = Object.freeze({
   Le: { Bem_zChmury: 1, Bem_przegrane: 1 },
   'Bsl_usunPacjenta/(funkcja zagnieżdżona)': { Bem_przegrany: 1 },
   'Bnp_ratuj/(funkcja zagnieżdżona)': { Bem_ratunek: 1 },
-  'Le/(funkcja zagnieżdżona)': { Bem_wlasciciel: 1 },
+  'mergeLivePatientNotes/(funkcja zagnieżdżona)': { Bem_wlasciciel: 1 },
   Vn: { Bem_hak: 1 },
   ws: { Bem_hak: 1 },
   qr: { Bem_hak: 1 },
@@ -302,8 +302,7 @@ const MIEJSCA_POZA_BLOKIEM = Object.freeze({
   VisitTrashChange: { Bem_krokStart: 1, Bem_krokKoniec: 1 },
   'VisitTrashChange/(funkcja zagnieżdżona)': { Bem_zmiana: 2 },
   qa: { Bem_krokStart: 1, Bem_krokKoniec: 1 },
-  ns: { Bem_krokStart: 1, Bem_krokKoniec: 1, Bem_sekcje: 1, Bem_partia: 1 },
-  'ns/(funkcja zagnieżdżona)': { Bem_zmiana: 1 },
+  ns: { Bem_krokStart: 1, Bem_krokKoniec: 1, Bem_zmiana: 1, Bem_ratunek: 1, Bem_sekcje: 1, Bem_partia: 1 },
   ss: { Bem_krokStart: 1, Bem_krokKoniec: 1, Bem_sekcje: 1, Bem_partia: 1 },
   'ss/(funkcja zagnieżdżona)': { Bem_zmiana: 2 },
   as: { Bem_krokStart: 1, Bem_krokKoniec: 1, Bem_zmiana: 1, Bem_sekcje: 1, Bem_partia: 1 },
@@ -458,6 +457,23 @@ function miejscaPozaBlokiem(zrodlo) {
     && st.expression.callee.object.property.name === 'zdarzenia' && st.expression.arguments.length === 1 && st.expression.arguments[0].type === 'ObjectExpression'
     && st.expression.arguments[0].properties.some((q) => q.type === 'Property' && !q.computed && q.key.name === 'action' && q.value.type === 'Literal' && q.value.value === 'merge');
   const nazwyParametrow = (f, n) => (f ? f.params.slice(0, n).map((x) => (x.type === 'Identifier' ? x.name : null)) : []);
+  // Sygnały importu karty są widoczne dopiero po zakończeniu zapisu
+  // pod blokadą i wyłącznie w sesji, która rozpoczęła import.
+  const poZatwierdzeniuKarty = (call, fn) => {
+    for (let node = call; node && node !== fn; node = rodzic.get(node)) {
+      const guard = rodzic.get(node);
+      if (guard?.type !== 'IfStatement' || guard.consequent !== node || guard.alternate) continue;
+      const t = guard.test;
+      if (t.type !== 'UnaryExpression' || t.operator !== '!' || !wywolanie(t.argument, 'Bses_zmieniona')
+          || t.argument.arguments.length !== 1 || !nazwany(t.argument.arguments[0], 'Bpi_s')) continue;
+      const body = rodzic.get(guard)?.body;
+      return Array.isArray(body) && body.slice(0, body.indexOf(guard)).some(statement =>
+        statement.type === 'VariableDeclaration' && statement.kind === 'const' && statement.declarations.some(d =>
+          nazwany(d.id, 'result') && d.init?.type === 'AwaitExpression' && wywolanie(d.init.argument, 'PatientPortableMutationLock')
+          && zawiera(d.init.argument, x => wywolanie(x, 'preparePatientFileImport'))));
+    }
+    return false;
+  };
   const miejsca = {};
   const bledy = [];
   const wezly = [];
@@ -509,6 +525,9 @@ function miejscaPozaBlokiem(zrodlo) {
     const fImp = f && f.type === 'FunctionDeclaration' ? f : deklaracja(id);
     const imp = fImp && fImp.id && Object.hasOwn(IMPORTY, fImp.id.name) ? fImp.id.name : null;
     if (imp && ['Bem_zmiana', 'Bem_sekcje', 'Bem_partia'].includes(id.name) && !wKroku(p, fImp)) bledy.push(`${gdzie}: poza blokiem try kroku importu`);
+    if (imp === 'ns' && ['Bem_zmiana', 'Bem_ratunek', 'Bem_sekcje', 'Bem_partia'].includes(id.name) && !poZatwierdzeniuKarty(p, fImp)) {
+      bledy.push(`${gdzie}: emisja przed zatwierdzeniem importu karty lub poza sprawdzeniem sesji`);
+    }
     if ((id.name === 'Bem_sekcje' || id.name === 'Bem_partia') && (!imp || f !== fImp)) bledy.push(`${gdzie}: poza funkcją importu (${Object.keys(IMPORTY).join(', ')}) albo w funkcji zagnieżdżonej`);
     if (id.name === 'Bem_partia' && imp) {
       const a0 = p.arguments[0];
@@ -582,7 +601,22 @@ function miejscaPozaBlokiem(zrodlo) {
         bledy.push(`${gdzie}: nie w gałęzi karty późniejszej niż nagrobek tuż przed return`);
       }
     }
-    if (id.name === 'Bem_ratunek') {
+    if (id.name === 'Bem_ratunek' && fn === 'ns') {
+      const petla = rodzic.get(wyzej);
+      const pole = (x, object, key) => x?.type === 'MemberExpression' && !x.computed && nazwany(x.object, object) && nazwany(x.property, key);
+      const element = (loop, key) => loop?.type === 'ForOfStatement' && pole(loop.right, 'result', key) && loop.left.kind === 'const'
+        && loop.left.declarations.length === 1 && loop.left.declarations[0].id.name;
+      const note = element(petla, 'rescued');
+      const [idNotatki, czas, sesja] = p.arguments;
+      if (!note || petla.body !== wyzej || p.arguments.length !== 3 || !pole(idNotatki, note, 'id')
+          || !pole(czas, note, 'updatedAtISO') || !nazwany(sesja, 'Bpi_s')) bledy.push(`${gdzie}: błędna emisja uratowanej notatki`);
+      const zmiany = nastepna(petla);
+      const change = element(zmiany, 'changes');
+      const sygnal = zmiany?.body?.expression;
+      if (!change || !sygnal || !wywolanie(sygnal, 'qr') || sygnal.arguments.length !== 1 || !nazwany(sygnal.arguments[0], change)) {
+        bledy.push(`${gdzie}: emisja poza miejscem przed powiadomieniami notatek`);
+      }
+    } else if (id.name === 'Bem_ratunek') {
       const p2 = nazwyParametrow(deklaracja(id), 3)[2];
       const a = p.arguments;
       if (fn !== 'Bnp_ratuj/(funkcja zagnieżdżona)' || a.length !== 3 || !nazwany(a[0], 'id') || !nazwany(a[1], 'u') || !p2 || !nazwany(a[2], p2)) {
@@ -592,11 +626,18 @@ function miejscaPozaBlokiem(zrodlo) {
       if (!zdarzenieRatunku(przed) || !zapisNotatki(poprzednia(przed))) bledy.push(`${gdzie}: nie tuż po s.zdarzenia.push(…) po zapisie uratowanej wersji notatki`);
     }
     if (id.name === 'Bem_wlasciciel') {
-      const p1 = nazwyParametrow(deklaracja(id), 2)[1];
+      const parametry = nazwyParametrow(deklaracja(id), 9);
+      const opcje = parametry[8];
+      const wywolaniaLe = wezly.filter(x => wywolanie(x, 'mergeLivePatientNotes') && deklaracja(x)?.id?.name === 'Le');
+      const scalanie = wywolaniaLe[0];
+      const sesjaLe = scalanie && nazwyParametrow(deklaracja(scalanie), 2)[1];
+      if (wywolaniaLe.length !== 1 || !sesjaLe || scalanie.arguments.length !== 9 || !nazwany(scalanie.arguments[8], sesjaLe)) {
+        bledy.push(`${gdzie}: scalanie notatek nie otrzymuje opcji sesji Le`);
+      }
       const a = p.arguments;
       const poleG = (x, pole) => !!x && x.type === 'MemberExpression' && !x.computed && nazwany(x.object, 'g') && x.property.name === pole;
-      if (fn !== 'Le/(funkcja zagnieżdżona)' || a.length !== 2 || !poleG(a[0], 'id') || !p1 || !nazwany(a[1], p1)) {
-        bledy.push(`${gdzie}: poza wyrażeniem funkcyjnym Le albo argumenty inne niż (g.id, drugi parametr Le)`);
+      if (fn !== 'mergeLivePatientNotes/(funkcja zagnieżdżona)' || a.length !== 2 || !poleG(a[0], 'id') || !opcje || !nazwany(a[1], opcje)) {
+        bledy.push(`${gdzie}: poza scalaniem notatek albo argumenty inne niż (g.id, opcje sesji scalania)`);
       }
       const gIf = wyzej.type === 'ExpressionStatement' ? rodzic.get(wyzej) : null;
       const t = gIf && gIf.type === 'IfStatement' && gIf.consequent === wyzej && !gIf.alternate ? gIf.test : null;
@@ -1090,7 +1131,8 @@ describe('U2(a): identyfikatory Bev_, Bob_ i Bem_ tylko w bloku; _eventLog dokł
     'async function PatientCheckpointRemoveUser(userId, password) { const PatientCheckpointSyncMark=Bob_oznacz(userId); try { await f(); } catch (e) { Bob_odznacz(userId, PatientCheckpointSyncMark); throw e; } finally { g(); } }',
     'async function xa(t,e){ if(!r){ return W(A,(await I().getRegistryEntry(t)&&await I().removeRegistryEntry(W(A,t)),Bob_poRejestrze(t),await Bob_kasujKonto(t),true)); } return W(A,(await I().deleteUserDatabase(W(t,t)),await I().removeRegistryEntry(W(A,t)),Bob_poRejestrze(t),b===t&&kn("user-removed"),await Bob_kasujKonto(t),true)); }',
     'function He(t){ Bem_przeglad(true); Bkr_wyczyscKarte(); $n.forEach(function(n){ n(e); }); try{go()}catch(x){r(x);} Bob_poOdblokowaniu(); Bkr_ponowDziennik(); }',
-    'async function Le(t,e){const A=b;PatientClinicalGuard(A);if(!T())throw new Error("x");if(!t||typeof t!="object")throw new Error("VildaVault.mergeSyncPayload: format.");Bem_zChmury(t);if(PatientPortablePayload(t))await PatientPortableModules();const N=new Set;Object.keys(m).forEach(function(P){N.add(P)});if(O){const P=Array.from(N);for(let F=0;F<P.length;F++){const j=P[F];w+=await Bsl_usunPacjenta(j,m[j],e,null)}for(let F=0;F<f.length;F++){const j=f[F];j&&j.patientId&&!N.has(j.patientId)&&await Bsl_zdejmijNagrobek(j.patientId,j.deletedAtISO,e)}}Bem_przegrane(t,N,e);let Bkz_n=0;for(const g of X)await Ac(g.id,async function(){const Qwp=await Qwl(g.patientId,M&&M.patientId);await P.putPatientNoteForUser(b,W(b,{id:g.id,patientId:Qwp})),Qch.push({id:g.id,patientId:Qwp,action:"merge"}),Qdn.add(g.id);if(Qwp!==g.patientId)Bem_wlasciciel(g.id,e)});return W(A,{})}',
+    'async function Le(t,e){const A=b;PatientClinicalGuard(A);if(!T())throw new Error("x");if(!t||typeof t!="object")throw new Error("VildaVault.mergeSyncPayload: format.");Bem_zChmury(t);if(PatientPortablePayload(t))await PatientPortableModules();const N=new Set;Object.keys(m).forEach(function(P){N.add(P)});if(O){const P=Array.from(N);for(let F=0;F<P.length;F++){const j=P[F];w+=await Bsl_usunPacjenta(j,m[j],e,null)}for(let F=0;F<f.length;F++){const j=f[F];j&&j.patientId&&!N.has(j.patientId)&&await Bsl_zdejmijNagrobek(j.patientId,j.deletedAtISO,e)}}Bem_przegrane(t,N,e);let Bkz_n=0;await mergeLivePatientNotes(P,j,H,U,Qwl,Qmart,Qch,Qdn,e);return W(A,{})}',
+    'async function mergeLivePatientNotes(P,j,H,U,Qwl,Qmart,Qch,Qdn,e){for(const g of X)await Ac(g.id,async function(){const Qwp=await Qwl(g.patientId,M&&M.patientId);await P.putPatientNoteForUser(b,W(b,{id:g.id,patientId:Qwp})),Qch.push({id:g.id,patientId:Qwp,action:"merge"}),Qdn.add(g.id);if(Qwp!==g.patientId)Bem_wlasciciel(g.id,e)});return W(A,{})}',
     "async function Bsl_usunPacjenta(patientId, deletedAtISO, opcje, ctx) {\n  return W(A, Bsl_podBlokada(patientId, async function () {\n    const rekord = await I().getPatientForUser(b, patientId);\n    if (rekord && (rekord.lastSavedAtISO || '') > deletedAtISO) {\n      if (ile && rekord.snapshotCount !== ile) {\n        await I().putPatientForUser(b, W(b, rekord));\n      }\n      Bem_przegrany(patientId, deletedAtISO, opcje);\n      return W(A, 0);\n    }\n    let usunieta = 0;\n    if (rekord) {\n      if (ctx && !(await Bsl_koszUsuwanejKarty(ctx, patientId, opcje))) return W(A, 0);\n      await I().removePatientForUser(b, W(b, patientId));\n      usunieta = 1;\n    }\n    return W(A, usunieta);\n  }, opcje));\n}",
     "async function Bnp_ratuj(h, s, opcje) {\n  for (const [pid, ids] of wgPacjenta) {\n    try {\n      await Bsl_podBlokada(pid, async function () {\n        for (let i = 0; i < ids.length; i += 1) {\n          const id = ids[i], k = s.kanon[id];\n          await Ac(id, async function () {\n            const n = await h.getPatientNoteForUser(b, id);\n            if ((n.updatedAtISO || '') <= k.R) {\n              const u = new Date(Date.parse(k.R) + 1 + Bnp_h(z, n)).toISOString();\n              await h.putPatientNoteForUser(b, W(b, Object.assign({}, n, { updatedAtISO: u })));\n              s.zdarzenia.push({ id: id, patientId: n.patientId || null, action: 'merge' });\n              Bem_ratunek(id, u, opcje);\n              if (!s.liczone.has(id)) { s.liczone.add(id); zmienione += 1; }\n            }\n          });\n        }\n      }, opcje);\n    } catch (x) { g(); }\n  }\n}",
     'function Buk_obce(uid) { try { Buk_usuniete.add(uid); Bob_poKasowaniuSejfu(uid); } catch (x) { g(); } }',
@@ -1117,7 +1159,7 @@ describe('U2(a): identyfikatory Bev_, Bob_ i Bem_ tylko w bloku; _eventLog dokł
     'async function Ad(t,e){Bem_krokStart();try{const A=b;return W(A,U)}finally{Bem_krokKoniec()}}',
     "async function VisitTrashChange(patientId,visitId,options,restore){Bem_krokStart();try{return await Ap(patientId,async function(){await commit();if(change.removes.length)Bem_zmiana('stomb',change.removes,session);if(change.writes.length)Bem_zmiana('snap',change.writes.map(row=>({patientId,snapshotId:row.snapshotId})),session)})}finally{Bem_krokKoniec()}}",
     'async function qa(){Bem_krokStart();try{if(!T())throw new Error("x");return{persons:a,notes:s}}finally{Bem_krokKoniec()}}',
-    'async function ns(t,e,Bpb_o){const Bpi_s=Bses_opcje(null);Bem_krokStart();try{const O=[],N=[];await Bzw_podBlokada(k,async function(){await Bkz_poImporcie(O);if(O.length)Bem_zmiana("snap",O.map(function(Bq){return{patientId:i,snapshotId:Bq.snapshotId}}),Bpi_s)});if(N.length){try{const C=await Le({patientNotes:N});_=C.n;Bem_sekcje({patientNotes:N},Bpi_s)}catch(Bpi_x){g()}}Bem_partia("importPatientFromEnvelope");return W(A,{patientId:i})}catch(Bpi_x){throw Bpz_zamien(Bpi_s,Bpi_x)}finally{Bem_krokKoniec()}}',
+    'async function ns(t,e,Bpb_o){const Bpi_s=Bses_opcje(null);Bem_krokStart();try{const result=await PatientPortableMutationLock(k,()=>Bzw_podBlokada(i,()=>preparePatientFileImport()));if(!Bses_zmieniona(Bpi_s)){if(result.additions.length)Bem_zmiana("snap",result.additions,Bpi_s);for(const note of result.rescued)Bem_ratunek(note.id,note.updatedAtISO,Bpi_s);for(const change of result.changes)qr(change);if(result.notes.length)Bem_sekcje({patientNotes:result.notes},Bpi_s);Bem_partia("importPatientFromEnvelope")}return W(A,{patientId:i})}catch(Bpi_x){throw Bpz_zamien(Bpi_s,Bpi_x)}finally{Bem_krokKoniec()}}',
     'async function ss(t,e,Bpb_o){Bem_krokStart();try{const A=b;for(const u of m)await Bzw_podBlokada(k,async function(){if(A>0){Bem_zmiana("snap",Bng_zs.map(function(Bq){return{patientId:u.patientId,snapshotId:Bq.snapshotId}}));y++}else{d++;if(Bng_zn.length)Bem_zmiana("snap",Bng_zn.map(function(Bq){return{patientId:u.patientId,snapshotId:Bq.snapshotId}}))}});await Le(a);Bem_sekcje(a);Bem_partia("mergeVaultBackup");return W(A,{mergedPatientCount:y})}finally{Bem_krokKoniec()}}',
     'async function as(t,e,n){await Qe(),Ae();try{Bem_krokStart();try{for(const C of m){E+=1;if(J.length)Bem_zmiana("snap",J.filter(function(tt){return tt&&tt.snapshotId}).map(function(tt){return{patientId:C.patientId,snapshotId:tt.snapshotId}}))}await Le(p);Bem_sekcje(p);Bem_partia("restoreVaultBackup");return W(A,{userId:w})}finally{Bem_krokKoniec()}}finally{He()}}',
   ].join('\n');
@@ -1194,6 +1236,15 @@ describe('U2(a): identyfikatory Bev_, Bob_ i Bem_ tylko w bloku; _eventLog dokł
     const PARTIA_AS = 'Bem_partia("restoreVaultBackup");return W(A,{userId:w})}finally{Bem_krokKoniec()}}finally{He()}}';
     // Literał miejsc bez zmian — czerwone wyłącznie z reguły formy.
     const tylkoForma = [
+      DOBRE.replace('result.rescued)Bem_ratunek', 'result.notes)Bem_ratunek'),
+      DOBRE.replace('Bem_ratunek(note.id,note.updatedAtISO,Bpi_s);', 'Bem_ratunek(note.id,note.createdAtISO,Bpi_s);'),
+      DOBRE.replace('Bem_ratunek(note.id,note.updatedAtISO,Bpi_s);', 'Bem_ratunek(note.id,note.updatedAtISO,t);'),
+      DOBRE.replace('for(const note of result.rescued)Bem_ratunek(note.id,note.updatedAtISO,Bpi_s);for(const change of result.changes)qr(change);',
+        'for(const change of result.changes)qr(change);for(const note of result.rescued)Bem_ratunek(note.id,note.updatedAtISO,Bpi_s);'),
+      DOBRE.replace('const result=await PatientPortableMutationLock', 'const result=PatientPortableMutationLock'),
+      DOBRE.replace('if(!Bses_zmieniona(Bpi_s))', 'if(!Bses_zmieniona(innaSesja))'),
+      DOBRE.replace('if(result.additions.length)Bem_zmiana("snap",result.additions,Bpi_s);', '')
+        .replace('const result=await PatientPortableMutationLock', 'Bem_zmiana("snap",[],Bpi_s);const result=await PatientPortableMutationLock'),
       DOBRE.replace('Bem_partia("importPatientFromEnvelope")', 'Bem_partia("mergeVaultBackup")'),
       DOBRE.replace('Bem_partia("mergeVaultBackup")', 'Bem_partia(nazwa)'),
       DOBRE.replace('Bem_partia("mergeVaultBackup")', 'Bem_partia("mergeVaultBackup",1)'),
@@ -1212,8 +1263,8 @@ describe('U2(a): identyfikatory Bev_, Bob_ i Bem_ tylko w bloku; _eventLog dokł
       expect(w.bledy.length, `wariant formy ${i}`).toBeGreaterThan(0);
     }
     const zle = [
-      DOBRE.replace('Bem_partia("importPatientFromEnvelope");return', '[0].forEach(function(){Bem_partia("importPatientFromEnvelope")});return'),
-      DOBRE.replace('Bem_sekcje({patientNotes:N},Bpi_s)', '[N].forEach(function(x){Bem_sekcje({patientNotes:x},Bpi_s)})'),
+      DOBRE.replace('Bem_partia("importPatientFromEnvelope")}return', '[0].forEach(function(){Bem_partia("importPatientFromEnvelope")})}return'),
+      DOBRE.replace('Bem_sekcje({patientNotes:result.notes},Bpi_s)', '[N].forEach(function(x){Bem_sekcje({patientNotes:x},Bpi_s)})'),
       DOBRE.replace('try{Bem_krokStart();try{for(const C of m){', 'for(const C of m){Bem_zmiana("snap",[])}try{Bem_krokStart();try{for(const C of m){'),
       `${DOBRE}\nfunction fs() { Bem_sekcje(t); }`,
       `${DOBRE}\nfunction fs() { Bem_krokStart();try{Bem_partia("importPatientFromEnvelope")}finally{Bem_krokKoniec()} }`,
@@ -1314,6 +1365,7 @@ describe('U2(a): identyfikatory Bev_, Bob_ i Bem_ tylko w bloku; _eventLog dokł
       DOBRE.replace('Bem_ratunek(id, u, opcje);', 'Bem_ratunek(id, u);'),
       DOBRE.replace('Bem_ratunek(id, u, opcje);', 'if (u) Bem_ratunek(id, u, opcje);'),
       // E2-PR3c4: hak karty notatki.
+      DOBRE.replace('mergeLivePatientNotes(P,j,H,U,Qwl,Qmart,Qch,Qdn,e);return W(A,{})', 'mergeLivePatientNotes(P,j,H,U,Qwl,Qmart,Qch,Qdn,t);return W(A,{})'),
       DOBRE.replace('if(Qwp!==g.patientId)Bem_wlasciciel(g.id,e)', 'Bem_wlasciciel(g.id,e)'),
       DOBRE.replace('if(Qwp!==g.patientId)Bem_wlasciciel(g.id,e)', 'if(Qwp===g.patientId)Bem_wlasciciel(g.id,e)'),
       DOBRE.replace('if(Qwp!==g.patientId)Bem_wlasciciel(g.id,e)', 'if(Qwp!==g.patientId)Bem_wlasciciel(g.patientId,e)'),

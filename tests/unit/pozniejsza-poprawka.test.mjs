@@ -410,7 +410,7 @@ describe('strażnik źródła P-POZNIEJSZA-POPRAWKA', () => {
     expect(akt).not.toContain('updatedAtISO:l');
   });
   it('„Przywróć” i import z kosza: „już w karcie” tylko, gdy wersja w karcie wygrywa z usunięciem i ma nowszą treść (PRZ0); stempel z chwilą usunięcia', () => {
-    const przywroc = czesc('async function Bkz_przywroc(', 'async function Bkz_poImporcie(');
+    const przywroc = czesc('async function Bkz_przywroc(', 'async function restoredImportSnapshot(');
     expect(przywroc).toContain('if (Bkz_ostatnie(e) < zmianaObecnej && (!tk || zKarty)) {');
     expect(przywroc).toContain('zKarty = Bpk_trescNowsza({ o: Bpk_opis(obecna), cz: sk.cz }, { o: Bpk_opis(e), cz: (pt && Bpk_cz(pt)) || (st && st.cz) || \'\' });');
     expect(przywroc).not.toContain('Bkz_nowszaWersja(obecna, e)');
@@ -418,9 +418,17 @@ describe('strażnik źródła P-POZNIEJSZA-POPRAWKA', () => {
     expect(przywroc).toContain("Bpp_chwilaZmiany(Bkz_znanaZmiana(e), obecna ? Bkz_zmiana(obecna) : '', Bkz_ostatnie(e))");
     expect(przywroc).toContain('updatedAtISO: zmiana,');
     expect(przywroc).toContain('Bkz_przebudujNaglowek(karta, zmiana, Bses_o)'); // P-KOSZ-PO-KLUCZU: stempel w karcie, w której wizyta leży
+    const restored = czesc('async function restoredImportSnapshot(', 'async function Bkz_poImporcie(');
+    expect(restored).toContain('const changed=Bpp_chwilaZmiany(version.updatedAtISO,version.savedAtISO,Bkz_znanaZmiana(tombstone),Bkz_ostatnie(tombstone))');
+    expect(restored).toContain('updatedAtISO:changed');
+    expect(restored).not.toContain('updatedAtISO: teraz');
     const poImporcie = czesc('async function Bkz_poImporcie(', '\n}\n');
-    expect(poImporcie).toContain('Bpp_chwilaZmiany(wersja.updatedAtISO, wersja.savedAtISO, Bkz_znanaZmiana(e), Bkz_ostatnie(e))');
+    expect(poImporcie).toContain('const restored=await restoredImportSnapshot(wersja,e)');
+    expect(poImporcie).toContain('putSnapshotForUser(b,PatientClinicalWriteValue(b,restored))');
     expect(poImporcie).not.toContain('updatedAtISO: teraz');
+    const plik = czesc('async function preparePatientFileImport(', '\n}\n');
+    expect(plik).toContain('version=await restoredImportSnapshot(version,deleted,check)');
+    expect(plik).toContain('row.after=version');
   });
   it('usunięcie do kosza i retencja: chwila usunięcia później niż usuwana wersja', () => {
     // P-KOSZ-POLKRATA: usunięcie później także niż zmiany znane nagrobkowi tego zapisu.
