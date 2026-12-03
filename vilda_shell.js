@@ -1559,7 +1559,7 @@ function Sn_homePatient(kind,id,options,ownSaveCurrent){
       // Before the native read begins another navigation can still cancel it.
       if(request.origin&&options.intent!=="new")request.openingChart=true;
       Promise.resolve(win.VildaHomeGabinet.openPatient(id,{intent:options.intent==="new"?"new":"browse",
-        section:options.section,restoreLatest:options.restoreLatest===true,savedRow:ownSaveCurrent&&options.savedRow,focusNoteId:options.focusNoteId,onApply:options.onApply,isCurrent:isCurrent})).then(function(ok){
+        section:options.section,restoreLatest:options.restoreLatest===true,savedRow:ownSaveCurrent&&options.savedRow,focusNoteId:options.focusNoteId,keepOpenChart:options.keepOpenChart===true,onApply:options.onApply,isCurrent:isCurrent})).then(function(ok){
           finish(ok===true&&isCurrent());
         }).catch(function(){finish(false)});
     }
@@ -1686,8 +1686,10 @@ var ht=12e3,C=150;function mt(){try{var t=l.start;if(!t||!t.loaded||!t.frame)ret
 }
 function Ht(id,options){
   if(!id)return;
+  // P-KARTA-Z-MENU: "open the card" may return to the chart Start already
+  // shows. Gabinet keeps that chart; a different patient still loads.
   if(Sn_hasHomeNavigation())return Sn_homePatient("card",id,{intent:"browse",section:options?.activeTab,
-    focusNoteId:options?.focusNoteId,sourceWindow:options?.sourceWindow});
+    focusNoteId:options?.focusNoteId,sourceWindow:options?.sourceWindow,keepOpenChart:true});
   Sn_openPatient("card",id,null,options&&typeof options.activeTab==="string"&&options.activeTab?options.activeTab:null);
 }
 function Sn_openStart(options){
