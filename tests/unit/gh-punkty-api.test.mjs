@@ -83,8 +83,8 @@ function oczekujRekordu(rzeczywisty, oczekiwany, opis) {
 }
 
 describe('Moduł i dane zamrożone', () => {
-  it('ładuje się z modułem dawki jako zależnością; wersja 4 (P-GH-WZNOWIENIE, część 2: reguła kursów)', () => {
-    expect(A.wersja).toBe(4);
+  it('ładuje się z modułem dawki jako zależnością; wersja 5 (P-GH-DO-KARTY etap 4a, rata 1: reguła zmiany listy)', () => {
+    expect(A.wersja).toBe(5);
     // ZALEZNOSCI w load-browser-script.mjs: bez tego Increlex liczyłby się bez × 2.
     expect(w.VildaGhDawka.preparat('Increlex 40 mg').schemat).toBe('naPodanie');
   });
@@ -110,6 +110,14 @@ describe('Moduł i dane zamrożone', () => {
       programKarta: PROGRAM_KARTA,
       programWsteczny: PROGRAM_WSTECZNY,
       odswiez: ODSWIEZ,
+      // P-GH-DO-KARTY etap 4a, rata 1 (wersja 5): reguła zmiany listy (sprawdzZmiane, sprawdzUsuniecie).
+      kursySprzeczne: 'Nie zapisano: kursy leczenia stałyby się sprzeczne.',
+      brakPunktu: 'Nie zapisano: tego punktu nie ma już na liście punktów leczenia.',
+      powtorzoneId: 'Nie zapisano: dwa punkty na liście punktów leczenia mają ten sam identyfikator, więc nie da się bezpiecznie sprawdzić zmiany.',
+      // Niezmiennik „kurs nie traci Włączenia” (decyzja właściciela 2026-12-02).
+      kursBezWlaczenia: 'Nie zapisano: kurs leczenia zostałby bez „Włączenia leczenia”, a ma inne punkty. Włączenie można poprawić, ale musi pozostać „Włączeniem leczenia” tego kursu.',
+      kursBezWlaczeniaUsuniecie: 'Nie usunięto: to jedyne „Włączenie leczenia” kursu, który ma inne punkty. Popraw je w edycji albo najpierw usuń pozostałe punkty kursu.',
+      punktBezWlaczenia: 'Ten punkt należy do kursu z „Włączeniem leczenia” i nie może przejść do kursu bez Włączenia.',
     });
     // Wzorem jest monitor sprzed API (tests/fixtures/gh-monitor-przed-api.js.txt): każdy tekst występuje w jego źródle
     // (po rozwinięciu \uXXXX). Od raty 3 (D5) dzisiejszy monitor nie ma już własnej kopii — teksty są tylko w API.
@@ -130,6 +138,13 @@ describe('Moduł i dane zamrożone', () => {
     }
   });
 
+  it('dokładny zbiór kluczy API w kolejności (wersja 5 dopisuje sprawdzZmiane, sprawdzUsuniecie, usun, podawanaZPunktu)', () => {
+    expect(Object.keys(A)).toEqual(['wersja', 'KLUCZE', 'RODZAJE', 'KOMUNIKATY', 'normalizujWiek', 'wiekLacznieMies',
+      'wiekMiesZPol', 'sprawdzRodzaj', 'dostepneRodzaje', 'sprawdzWartosci', 'jednostkaDawki', 'dniIgf', 'polaZPodawanej',
+      'noweId', 'punkt', 'zmienWMiejscu', 'uszkodzone', 'bezUszkodzonych', 'komunikatyUszkodzonych', 'sprawdzZmiane',
+      'sprawdzUsuniecie', 'usun', 'podawanaZPunktu', 'wczytaj', 'zapisz', 'gotowe']);
+  });
+
   it('obiekt API i stałe są zamrożone; przypisanie w trybie ścisłym rzuca TypeError', () => {
     expect(Object.isFrozen(A)).toBe(true);
     expect(Object.isFrozen(A.KLUCZE)).toBe(true);
@@ -147,7 +162,10 @@ describe('Moduł i dane zamrożone', () => {
 const OBSERWOWANE = ['VildaPersistence', 'sessionStorage', 'localStorage', 'BroadcastChannel', 'addEventListener',
   'removeEventListener', 'document', 'CustomEvent', 'indexedDB', 'setTimeout', 'setInterval', 'ghTherapyPoints'];
 // VildaGhZalecenia, VildaGhDaty i VildaGhTerminarz: sekcje w vilda_gh_dawka_dane.js (P-GH-DO-KARTY etap 2 krok 3, wariant A).
-const DEFINIOWANE = ['VildaGhDawkaDane', 'VildaGhZalecenia', 'VildaGhDaty', 'VildaGhTerminarz', 'VildaGhDawka', 'VildaGhPunkty'];
+// VildaGhProgramyDane: zależność vilda_gh_dawka.js w loaderze testów (P-GH-DO-KARTY etap 4a, rata 1 — zakresProgramu
+// i podawanaZPunktu czytają tabelę programów), ładowana przed nim jak na stronach.
+const DEFINIOWANE = ['VildaGhDawkaDane', 'VildaGhZalecenia', 'VildaGhDaty', 'VildaGhTerminarz', 'VildaGhProgramyDane', 'VildaGhDawka',
+  'VildaGhPunkty'];
 
 function oknoRejestrujace() {
   const uzycia = [];
@@ -215,8 +233,39 @@ describe('Brak skutków przy ładowaniu', () => {
     P.uszkodzone([null, ...lista, 5]);
     P.bezUszkodzonych([null, ...lista, 5]);
     P.komunikatyUszkodzonych(2);
+    P.sprawdzZmiane(lista, lista.slice(0, 1));
+    P.sprawdzUsuniecie(lista, 'fikc-kont');
+    P.usun(lista, 'fikc-kont');
+    P.podawanaZPunktu(lista[0], 'Omnitrope 10 mg');
 
     expect(wynik.pola.doseAbs).toBe(1.92);
+    expect(uzycia).toEqual([]);
+  });
+
+  it('reguła zmiany z modułem kursów i dawka z tabeli programów (punkt bez preparatu) też niczego nie używają', () => {
+    // Recenzja raty 1 (4a): bez VildaTrajectoryAnalysis sprawdzZmiane kończy się od razu odmową „brak-modulu”, więc test
+    // wyżej nie przechodzi przez ghKursy i ocenę surową. Moduł trajektorii czyta przy ładowaniu dokument — dziennik
+    // czyścimy po załadowaniu, sprawdzamy same wywołania.
+    const { okno, uzycia } = oknoRejestrujace();
+    loadBrowserScript('vilda_gh_punkty.js', okno);
+    loadBrowserScript('vilda_trajectory_analysis.js', okno);
+    expect(typeof okno.VildaTrajectoryAnalysis.ghKursy).toBe('function');
+    expect(Array.isArray(okno.VildaGhProgramyDane.programy)).toBe(true);
+    uzycia.length = 0;
+    const P = okno.VildaGhPunkty;
+    const lista = [structuredClone(WLACZENIE), structuredClone(KONTYNUACJA)];
+
+    const zmiana = P.sprawdzZmiane(lista, lista.slice(0, 1));
+    const usuniecie = P.sprawdzUsuniecie(lista, 'fikc-kont');
+    const edycja = P.sprawdzZmiane(lista, [lista[0], { ...lista[1], type: 'start' }]);
+    const bezWlaczenia = P.sprawdzUsuniecie(lista, lista[0].id);
+    const bezPreparatu = P.podawanaZPunktu({ ...lista[0], drug: null, program: 'SNP', doseUnit: 'mg/kg/d' }, 'Omnitrope 10 mg');
+
+    expect(zmiana).toEqual({ ok: true });
+    expect(usuniecie).toEqual({ ok: true });
+    expect([edycja.ok, edycja.kod, edycja.regula]).toEqual([false, 'kursy-sprzeczne', 'drugie-wlaczenie']);
+    expect([bezWlaczenia.ok, bezWlaczenia.kod, bezWlaczenia.punkt]).toEqual([false, 'kurs-bez-wlaczenia', lista[0]]);
+    expect(bezPreparatu).toBe(lista[0].doseAbs);
     expect(uzycia).toEqual([]);
   });
 
@@ -240,7 +289,7 @@ describe('Strażnik czystości (fn.toString())', () => {
   // Funkcje czyste z nagłówka modułu; noweId dopisane, bo też nie może sięgać do magazynu ani DOM.
   const CZYSTE = ['normalizujWiek', 'wiekLacznieMies', 'wiekMiesZPol', 'sprawdzRodzaj', 'dostepneRodzaje', 'sprawdzWartosci',
     'jednostkaDawki', 'dniIgf', 'polaZPodawanej', 'punkt', 'zmienWMiejscu', 'noweId', 'uszkodzone', 'bezUszkodzonych',
-    'komunikatyUszkodzonych'];
+    'komunikatyUszkodzonych', 'sprawdzZmiane', 'sprawdzUsuniecie', 'usun', 'podawanaZPunktu'];
   const ZAKAZANE = ['document', 'sessionStorage', 'localStorage', 'VildaPersistence'];
 
   it.each(CZYSTE)('%s: źródło bez document, sessionStorage, localStorage i VildaPersistence', (nazwa) => {

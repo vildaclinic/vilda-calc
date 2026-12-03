@@ -583,11 +583,12 @@
   }
   /* P-GH-PUNKTY-API rata 2 (2026-10-07): regula punktu (rodzaj, wiek, wartosci, dawka z dawki podawanej, edycja w miejscu, zapis listy) pochodzi z VildaGhPunkty (vilda_gh_punkty.js); bez modulu, przy innej wersji API (np. plik rata 1 z pamieci przegladarki) albo przy module dawki bez funkcji preparat monitor nie zapisuje i prosi o odswiezenie strony (rata 3, D5: stary kod regul punktu usuniety). Kolejnosc, komunikaty, zapis i sygnaly bez zmian; sprawdzenie edycji spoza listy i zmiany pacjenta (P-GH-EDYCJA-LISTA, P-GH-EDYCJA-PACJENT) zostaje w monitorze i idzie pierwsze. Rejestr: docs/clinical/ALGORITHMS.md, P-GH-PUNKTY-API. */
   /* P-GH-DAWKA-BEZ-MODULU (D6, 2026-10-07): bez modulu dawki (VildaGhDawka z funkcja preparat) monitor nie zapisuje zadnego punktu i prosi o odswiezenie strony (showAppNotLoadedNotice) - dotad zapisywal Increlex z polowa dawki (bez x 2), a nowy punkt Ngenla z karty z dawka tygodniowa jako dobowa. Ostrzezenie o uszkodzonych wpisach nad tabela (updateDamagedPointsNote) nie zapisuje i korzysta z bramki sprzed D6 (ghPointsApi). Rejestr: docs/clinical/ALGORITHMS.md, P-GH-DAWKA-BEZ-MODULU. */
+  /* P-GH-DO-KARTY etap 4a, rata 1 (2026-12-02): monitor przyjmuje tylko API wersji 5 (wersja 4 + regula zmiany listy sprawdzZmiane/sprawdzUsuniecie, usun, podawanaZPunktu - monitor ich nie wola; edycja i usuwanie w DocPro bez zmian do etapu 5). Rejestr: docs/clinical/ALGORITHMS.md, P-GH-PUNKTY-ZMIANA. */
   function ghPointsApi() {
     try {
       const pointsApi = window.VildaGhPunkty,
         doseModule = window.VildaGhDawka;
-      return pointsApi && pointsApi.wersja === 4 && !(doseModule && typeof doseModule.preparat !== 'function') ? pointsApi : null;
+      return pointsApi && pointsApi.wersja === 5 && !(doseModule && typeof doseModule.preparat !== 'function') ? pointsApi : null;
     } catch {
       return null;
     }

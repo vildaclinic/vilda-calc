@@ -219,9 +219,11 @@
 
   // ---------- warstwa DOM ----------
 
+  // Bramka wersji API: od P-GH-DO-KARTY etap 4a (rata 1) tylko wersja 5 (wersja 4 + reguła zmiany listy, której panel
+  // nie woła); inna wersja (plik z pamięci przeglądarki przy niepełnej aktualizacji) — odmowa z prośbą o odświeżenie.
   function api() {
     var A = w.VildaGhPunkty;
-    return A && A.wersja === 4 ? A : null;
+    return A && A.wersja === 5 ? A : null;
   }
   function dawkaModul() {
     var E = w.VildaGhDawka;

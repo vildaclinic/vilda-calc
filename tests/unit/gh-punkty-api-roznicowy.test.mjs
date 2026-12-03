@@ -50,7 +50,9 @@ const POLA_EDYCJI = ['ghEditDrug', 'ghEditAge', 'ghEditAgeMonths', 'ghEditWeight
   'ghEditDose', 'ghEditIgf1', 'ghEditIgfDays', 'therProg'];
 // Globale, które loadBrowserScript wnosi z ZALEZNOSCI['vilda_gh_punkty.js'] (moduł dawki: dane i silnik).
 // VildaGhZalecenia, VildaGhDaty i VildaGhTerminarz: sekcje w vilda_gh_dawka_dane.js (P-GH-DO-KARTY etap 2 krok 3, wariant A).
-const Z_ZALEZNOSCI = ['VildaGhDawkaDane', 'VildaGhZalecenia', 'VildaGhDaty', 'VildaGhTerminarz', 'VildaGhDawka'];
+// VildaGhProgramyDane: zależność vilda_gh_dawka.js w loaderze (P-GH-DO-KARTY etap 4a, rata 1); atrapa bez modułu dawki
+// jej nie miała, więc zdejmujemy ją razem z modułem dawki (atrapa jak dotąd).
+const Z_ZALEZNOSCI = ['VildaGhDawkaDane', 'VildaGhZalecenia', 'VildaGhDaty', 'VildaGhTerminarz', 'VildaGhProgramyDane', 'VildaGhDawka'];
 
 const kopia = (v) => structuredClone(v);
 
@@ -409,11 +411,11 @@ describe('VildaGhPunkty ↔ żywy monitor — okno atrapy', () => {
     expect(typeof dawka.preparat).toBe('function');
     loadBrowserScript('vilda_gh_punkty.js', z.win);
     expect(z.win.VildaGhDawka).toBe(dawka);
-    expect(z.win.VildaGhPunkty.wersja).toBe(4);
+    expect(z.win.VildaGhPunkty.wersja).toBe(5);
     // Monitor sprzed API w atrapie z API: API nie zostaje w oknie (dawny monitor i tak go nie zna).
     const zApi = atrapaZApi();
     expect(zApi.atrapa.win.VildaGhPunkty).toBeUndefined();
-    expect(zApi.api.wersja).toBe(4);
+    expect(zApi.api.wersja).toBe(5);
 
     const bez = atrapaZApi({ modulDawki: false });
     expect(bez.atrapa.win.VildaGhDawka).toBeUndefined();

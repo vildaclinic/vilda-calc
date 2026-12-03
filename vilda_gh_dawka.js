@@ -19,6 +19,10 @@
  *
  * Teksty komunikatów powstają tutaj, z danych, żeby karta i monitor mówiły to samo. Nieznany preparat →
  * { znany: false } i karta liczy jak dotąd. Rejestr: docs/clinical/ALGORITHMS.md, P-GH-DAWKA-PODAWANA.
+ *
+ * P-GH-DO-KARTY etap 4a, rata 1: opisDawkiPunktu (tekst dawki punktu na liście = formatDoseForDisplay monitora)
+ * i zakresProgramu (zakres dawki programu = notatka kalkulatora; tabela VildaGhProgramyDane czytana przy wywołaniu) —
+ * przeniesienia 1:1 z testem różnicowym. Rejestr: P-GH-PUNKTY-ZMIANA.
  */
 (function (w) {
   'use strict';
@@ -411,6 +415,91 @@
       + (liczbaDodatnia(poprzednia) ? ' — poprzednia (' + fmt(poprzednia) + NBSP + a.pole + ') się nie przenosi.' : '.');
   }
 
+  /* ---- P-GH-DO-KARTY etap 4a, rata 1 (2026-12-02): opis dawki punktu i zakres programu — przeniesienia 1:1 ---------
+     Kopie czytelnego kodu monitora i kalkulatora (bez delegacji: monitor i kalkulator dalej liczą po swojemu, a równość
+     pilnują testy różnicowe tests/unit/gh-dawka-opis-zakres.test.mjs na funkcjach wyciętych z bieżących plików).
+     Rejestr: docs/clinical/ALGORITHMS.md, P-GH-PUNKTY-ZMIANA. */
+
+  /* = fmtNum monitora: stała liczba miejsc, przecinek; brak liczby → pauza. */
+  function fmtStaly(x, miejsc) {
+    if (x == null || isNaN(x)) return '—';
+    return Number(x).toFixed(miejsc).replace('.', ',');
+  }
+  /* = doseDecimals monitora: miejsca po przecinku dawki w mg według preparatu. */
+  function miejscDawki(lek) {
+    switch (String(lek == null ? '' : lek).trim()) {
+      case 'Omnitrope 10 mg':
+        return 1;
+      case 'Genotropin 12 mg':
+      case 'Omnitrope 5 mg':
+      case 'Genotropin 5,3 mg':
+        return 2;
+      default:
+        return 3;
+    }
+  }
+  function naPodanieLek(lek) {
+    var p = lek ? preparat(lek) : null;
+    return !!(p && p.schemat === 'naPodanie');
+  }
+  /* = formatWeeklyDose monitora z modułem dawki (ten moduł): dawka tygodniowa w mg i liczba wstrzyknięć. */
+  function opisTygodniowej(lek, s, naKg) {
+    var n = preparat(lek) ? podzial(lek, s).wstrzykniec : 0;
+    return { dawka: fmt(s) + ' mg/tydz' + (n > 1 ? ' · ' + wstrzykniecia(n) : ''), naKg: naKg + ' mg/kg/tydz' };
+  }
+
+  /* Tekst dawki zapisanego punktu na liście = formatDoseForDisplay monitora (gh_therapy_monitor.js), rozdzielony na dwie
+     linie: { dawka, naKg } (monitor łączy je znakiem nowej linii). Dobowy: „0,8 mg/d” · „0,030 mg/kg/d” (mg wg miejsc
+     preparatu: Omnitrope 10 mg — 1, Omnitrope 5 mg i Genotropin — 2, inne — 3; na kg — 3 miejsca); jednostka z „tydz”
+     (Ngenla): „20 mg/tydz” (· „2 wstrzyknięcia”, gdy dawki nie poda jedno) · „0,700 mg/kg/tydz” (mg: doseAbs × 7 albo
+     dose × masa); Increlex: „2 × 0,8 mg” · „0,029 mg/kg na podanie”. Brak dawki albo masy → { dawka: '—', naKg: '' }.
+     mg/d = doseAbs, gdy liczbowe, inaczej dose × masa. Jedyna różnica: jednostka niebędąca napisem — monitor rzuca
+     wyjątek, tu String(jednostka). */
+  function opisDawkiPunktu(punkt) {
+    var pt = punkt;
+    var brak = { dawka: '—', naKg: '' };
+    if (!pt || pt.dose == null || pt.weight == null) return brak;
+    var dawkaNaKg = parseFloat(pt.dose);
+    if (!isFinite(dawkaNaKg)) return brak;
+    var tydz = !!(pt.doseUnit && String(pt.doseUnit).toLowerCase().indexOf('tydz') >= 0);
+    var masa = parseFloat(pt.weight);
+    if (!isFinite(masa)) return brak;
+    var maAbs = pt.doseAbs != null && isFinite(pt.doseAbs);
+    var mgDobe = maAbs ? parseFloat(pt.doseAbs) : dawkaNaKg * masa;
+    var naKg = fmtStaly(dawkaNaKg, 3);
+    if (tydz) return opisTygodniowej(pt.drug, maAbs ? parseFloat(pt.doseAbs) * 7 : dawkaNaKg * masa, naKg);
+    if (naPodanieLek(pt.drug)) {
+      return { dawka: '2 × ' + fmt(mgDobe / 2) + ' mg', naKg: fmtStaly(dawkaNaKg / 2, 3) + ' mg/kg na podanie' };
+    }
+    return { dawka: fmtStaly(mgDobe, miejscDawki(pt.drug)) + ' mg/d', naKg: naKg + ' mg/kg/d' };
+  }
+
+  /* = fmt kalkulatora (gh_igf_therapy.js) przy 3 miejscach: toFixed(3), bez zer na końcu, przecinek. */
+  function fmtKalkulatora(x) {
+    if (!isFinite(x)) return '–';
+    return Number(x).toFixed(3).replace(/\.?0+$/, '').replace('.', ',');
+  }
+  /* Zakres dawki programu z notatki kalkulatora (gh_igf_therapy.js, applyDefaults, rangeHtml), dane z VildaGhProgramyDane
+     czytane przy wywołaniu: program IGF-1 — zakresIgfMgKgDobe / 2, „mg/kg na podanie”; preparat Ngenla (/^Ngenla/) —
+     null (zakres dobowy nie ma zastosowania, jak w kalkulatorze); inny program — zakresGhMgKgTydzien / 7, „mg/kg/d”.
+     Wynik: { min, max, jednostka, tekst } (tekst = „0,014–0,047 mg/kg/d”, jak w nawiasie notatki kalkulatora, z twardą
+     spacją przed jednostką) albo null — także przy nieznanym programie, braku zakresu albo braku tabeli programów. */
+  function zakresProgramu(program, lek) {
+    var D = w.VildaGhProgramyDane;
+    var P = null;
+    // Ostatni program o tym kodzie wygrywa — jak tabela PROGRAMS kalkulatora (programyKalkulatora: tabela[kod] = …).
+    (D && Array.isArray(D.programy) ? D.programy : []).forEach(function (x) { if (x && x.kod === program) P = x; });
+    if (!P) return null;
+    var zakresWynik = function (min, max, jednostka) {
+      return { min: min, max: max, jednostka: jednostka, tekst: fmtKalkulatora(min) + '–' + fmtKalkulatora(max) + NBSP + jednostka };
+    };
+    if (program === 'IGF-1') {
+      return Array.isArray(P.zakresIgfMgKgDobe) ? zakresWynik(P.zakresIgfMgKgDobe[0] / 2, P.zakresIgfMgKgDobe[1] / 2, 'mg/kg na podanie') : null;
+    }
+    if (/^Ngenla/.test(lek)) return null;
+    return Array.isArray(P.zakresGhMgKgTydzien) ? zakresWynik(P.zakresGhMgKgTydzien[0] / 7, P.zakresGhMgKgTydzien[1] / 7, 'mg/kg/d') : null;
+  }
+
   w.VildaGhDawka = Object.freeze({
     preparat: preparat,
     jednostki: function (lek) { var p = preparat(lek); return p ? jednostki(p.schemat) : null; },
@@ -430,6 +519,8 @@
     liniaPodzialu: liniaPodzialu,
     ostrzezenieZalecen: ostrzezenieZalecen,
     wstrzykniecia: wstrzykniecia,
-    fmt: fmt
+    fmt: fmt,
+    opisDawkiPunktu: opisDawkiPunktu,
+    zakresProgramu: zakresProgramu
   });
 })(typeof window !== 'undefined' ? window : globalThis);
