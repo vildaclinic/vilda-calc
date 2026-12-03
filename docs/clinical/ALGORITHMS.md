@@ -46951,8 +46951,9 @@ punktu, teksty dawki i zakres programu — istniejące funkcje (`polaZPodawanej`
 **Status: do akceptacji klinicznej właściciela** (agent nie nadaje statusu „zwalidowany klinicznie”).
 
 **Źródło.** Decyzje właściciela z makiety 4a (2026-12-01, R1–R8) i z 2026-12-02 (`docs/GH_DO_KARTY_PLAN.md`, Etap 4,
-decyzje 1–6); rozstrzygnięcia wykonawcy raty 2 (2026-12-03) niżej, z pytaniami Q1–Q8 czekającymi na odpowiedź
-właściciela (wdrożony wariant zalecany; każdy w jednej stałej `DECYZJE`/`TEKSTY` modułu albo w stałych
+decyzje 1–6); rozstrzygnięcia wykonawcy raty 2 (2026-12-03) niżej; pytania Q1–Q9 rozstrzygnął właściciel 2026-12-03
+(„wszystkie zalecane”: wariant zalecany Q1–Q8, Q9 = A — mg/kg/d na końcu drugiej linii w bloku do 800 px poza
+telefonem; każdy z Q1–Q8 w jednej stałej `DECYZJE`/`TEKSTY` modułu albo w stałych
 `GH_STALE_TILES_NOTE`, `GH_CANCEL_WHILE_EMPTY` w `vilda_patient_treatment_ui.js`). Reguły kursów: P-GH-WZNOWIENIE,
 część 2, i P-GH-PUNKTY-ZMIANA (bez zmian). Populacja, jednostki: jak P-GH-PUNKTY-ZMIANA (programy SNP, ZT, PWS, SGA, PNN,
 IGF-1; dawka podawana mg/dobę, mg/tydzień — Ngenla, mg na podanie 2× na dobę — Increlex; wzrost cm, masa kg, wiek
@@ -47054,9 +47055,11 @@ pomiaru otwartej wizyty. Nazwa dostępna przycisku „pokaż wszystkie” odmien
 wszystkie 4 punkty leczenia”, „… 5 punktów leczenia”). Układ zależy od szerokości bloku, nie okna (blok jest kontenerem
 zapytań): blok szerszy niż 800 px — kolumny R1/R4, każda komórka w jednej linii, także z plakietką (jedna linia
 z plakietką od ok. 783 px; 800 px to zapas na metryki fontów); blok do 800 px (telefon, tablet, okno 1280 px z panelem
-obok Karty) — lista dwuliniowa jak R7 (wiek · rodzaj · dawka, pod spodem
-pomiar; bez kolumny mg/kg/d). Liczba i jednostka w komórce są złączone twardą spacją („149,0 cm”, „0,9 mg/d”); wiersz
-łamie się tylko przy „ · ”. Skróty etykiet R7 i arkusz R8 — nadal od 600 px okna.
+obok Karty) — lista dwuliniowa jak R7 (wiek · rodzaj · dawka, pod spodem pomiar · dawka na kg, np. „160,4 cm ·
+47,1 kg · 0,025 mg/kg/d”; decyzja właściciela 2026-12-03, wariant A: szerokości pośrednie zachowują mg/kg/d, kolejność
+czytania zostaje kolejnością kolumn R1; pusta dawka na kg — bez separatora); okno do 600 px (telefon) — dokładnie R7,
+bez mg/kg/d. Liczba i jednostka w komórce są złączone twardą spacją („149,0 cm”, „0,9 mg/d”); wiersz łamie się tylko
+przy „ · ”. Skróty etykiet R7 i arkusz R8 — nadal od 600 px okna.
 
 **Okno.** Krok 1 (gdy lista nie jest pusta): rodzaje Kontynuacja, Zakończenie, Włączenie; dostępność = `sprawdzRodzaj(lista,
 rodzaj, { wiekM: wiek pomiaru })`; domyślnie Kontynuacja (decyzja 3), inaczej rodzaj proponowany przez

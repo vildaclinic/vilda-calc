@@ -383,7 +383,9 @@ const tableLayout = block => block.evaluate(node => {
   const map = fn => Object.fromEntries(Object.entries(cells).map(([key, cell]) => [key, fn(cell)]));
   return { head: getComputedStyle(node.querySelector('thead')).display,
     overflow: Math.max(0, Math.round(node.querySelector('table').getBoundingClientRect().right - node.getBoundingClientRect().right)),
-    lines: map(lines), top: map(cell => Math.round(cell.getBoundingClientRect().top)) };
+    lines: map(lines), top: map(cell => Math.round(cell.getBoundingClientRect().top)),
+    left: map(cell => Math.round(cell.getBoundingClientRect().left)), right: map(cell => Math.round(cell.getBoundingClientRect().right)),
+    text: map(cell => cell.textContent) };
 });
 async function newVisitWithMeasurement(frame, id, height = '160.4', weight = '47.6') {
   await openVisitAnalysis(frame, 'new');
@@ -602,18 +604,25 @@ test('zajęty miesiąc z innego źródła (jak DocPro): punkt w miesiącu wizyty
 
   // The table layout follows the block's width (container, 800 px), not the window's. 1440 px: columns as R1/R4, every
   // cell on one line, also with the „ta wizyta” badge. 1280, 1024 and 820 px (narrow block next to the workspace panel):
-  // the two-line list of R7 — the table stays inside the block and a number never leaves its unit.
-  expect(await tableLayout(block)).toMatchObject({ head: 'table-header-group', overflow: 0,
+  // the two-line list of R7 — the table stays inside the block and a number never leaves its unit — with the dose per
+  // kilogram kept at the end of the second line (owner's decision 2026-12-03, variant A; the phone hides it as R7).
+  const wide = await tableLayout(block);
+  expect(wide).toMatchObject({ head: 'table-header-group', overflow: 0,
     lines: { wiek: 1, rodzaj: 1, dawka: 1, nakg: 1, pomiar: 1 } });
+  expect(wide.text.nakg).toBe('0,025\u00a0mg/kg/d');
   for (const width of [1280, 1024, 820]) {
     await page.setViewportSize({ width, height: 1000 });
     await expect.poll(async () => (await tableLayout(block)).head, { message: `${width} px` }).toBe('none');
     const narrow = await tableLayout(block);
     expect(narrow.overflow, `${width} px: tabela w bloku`).toBeLessThanOrEqual(0);
-    expect(narrow.lines, `${width} px`).toEqual({ wiek: 1, rodzaj: 1, dawka: 1, nakg: 0, pomiar: 1 });
+    expect(narrow.lines, `${width} px`).toEqual({ wiek: 1, rodzaj: 1, dawka: 1, nakg: 1, pomiar: 1 });
     expect(Math.abs(narrow.top.rodzaj - narrow.top.wiek), `${width} px: wiek, rodzaj i dawka w pierwszej linii`).toBeLessThanOrEqual(4);
     expect(Math.abs(narrow.top.dawka - narrow.top.wiek)).toBeLessThanOrEqual(4);
     expect(narrow.top.pomiar, `${width} px: pomiar w drugiej linii`).toBeGreaterThan(narrow.top.wiek + 10);
+    expect(Math.abs(narrow.top.nakg - narrow.top.pomiar), `${width} px: mg/kg/d w linii pomiaru`).toBeLessThanOrEqual(4);
+    expect(narrow.left.nakg, `${width} px: mg/kg/d po pomiarze`).toBeGreaterThanOrEqual(narrow.right.pomiar);
+    expect(narrow.text.nakg).toBe(wide.text.nakg);
+    expect(await block.locator('tbody tr.is-this-visit .vpt-ghp-c-nakg').evaluate(cell => getComputedStyle(cell, '::before').content)).toBe('"\u00a0· "');
     // Neither the GH section nor the card's workspace gets wider than its box (before: up to 52 px at 1024 px).
     const overflow = await frame.locator(GH).evaluate(node => [node, node.closest('.vhome-b1-workspace') || node]
       .map(box => box.scrollWidth - box.clientWidth));

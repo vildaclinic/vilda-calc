@@ -172,7 +172,8 @@ i „Spróbuj ponownie”; moduł innej wersji — prośbę o odświeżenie apli
   Kolumny: wiek, rodzaj, dawka i dawka na kg (jak monitor DocPro), pomiar.
   Plakietka „ta wizyta” przy punkcie z miesiąca wieku pomiaru otwartej wizyty.
   Układ zależy od szerokości bloku (kontener): do 800 px — lista dwuliniowa jak
-  na telefonie (R7), także na tablecie i obok panelu Gabinetu; liczba z jednostką
+  na telefonie (R7), także na tablecie i obok panelu Gabinetu, z dawką na kg na
+  końcu drugiej linii (na telefonie bez niej, jak R7); liczba z jednostką
   nie rozdziela się.
 - **„Dodaj punkt z tej wizyty”** (tylko w Karcie w Gabinecie, w otwartej wizycie
   z kompletnym pomiarem, jeden punkt na miesiąc wieku): okno w dwóch krokach —

@@ -405,10 +405,12 @@ z pomiarów:
   i lista liczą się z listy roboczej otwartej wizyty (kafle AuthUI — z wersji pokazanej). Stopka „Dawkę oblicza się
   w DocPro.” z linkiem do DocPro. Gabinet wystawia `visitActions`/`runVisitAction` (linki „Nowa wizyta”, „Edytuj wizytę
   z …” w trybie „Tylko odczyt”; zachowanie nagłówka bez zmian). Stany, teksty, ścieżka zapisu i ograniczenia (m.in.
-  zakres programu bez źródła klinicznego — D12): `docs/clinical/ALGORITHMS.md`, P-GH-PUNKTY-KARTA. Pytania Q1–Q8 do
-  właściciela (Karta w oknie, edycja starszej wizyty, zdanie nad kaflami w nowej wizycie, „Anuluj” przy pustej liście,
-  pełna etykieta programu, ostrzeżenie pod polem dawki, wiek kostny w linii pomiaru, ostrzeżenie o różnym pomiarze) —
-  wdrożony wariant zalecany, każdy w jednej stałej modułu. Rata 3: punkt wsteczny, edycja, usuwanie, „Tylko odczyt”.
+  zakres programu bez źródła klinicznego — D12): `docs/clinical/ALGORITHMS.md`, P-GH-PUNKTY-KARTA. Pytania Q1–Q9
+  (Karta w oknie, edycja starszej wizyty, zdanie nad kaflami w nowej wizycie, „Anuluj” przy pustej liście, pełna
+  etykieta programu, ostrzeżenie pod polem dawki, wiek kostny w linii pomiaru, ostrzeżenie o różnym pomiarze, mg/kg/d
+  w szerokościach pośrednich) — decyzja właściciela 2026-12-03: wszystkie warianty zalecane (Q1–Q8 każdy w jednej
+  stałej modułu; Q9 = A: blok do 800 px poza telefonem pokazuje mg/kg/d na końcu drugiej linii). Rata 3: punkt
+  wsteczny, edycja, usuwanie, „Tylko odczyt”.
 - **4b — pozostałe działania na punktach** z DocPro w Karcie (edycja, usuwanie i punkt wsteczny są w 4a).
 - **4c — tabela i wskaźniki** jako czytelny moduł na podstawie odtworzonego źródła (etap 2). Wymaganie właściciela
   z 2026-12-02: kafle wskaźników przeliczają się od razu po zapisie punktu, także w nowej wizycie (lista robocza

@@ -1096,15 +1096,19 @@ html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-dfoot .vpt-button:disabled { 
 /* ---- Wąski blok (≤ 800px: telefon, tablet, laptop z panelem obok Karty): lista dwuliniowa R7 ---- */
 /* Kolumny R1 (150 + 170 + 120 + 150 px i pomiar) mieszczą się w jednej linii od ok. 760 px bloku bez plakietki i od ok.
  * 783 px z plakietką „ta wizyta” (wiek 182 px); 800 px to zapas na metryki fontów systemu. Węższy blok łamałby liczby
- * i wychodził poza Kartę. */
+ * i wychodził poza Kartę. Linia 1: wiek · rodzaj · dawka; linia 2: pomiar · mg/kg/d (decyzja właściciela 2026-12-03,
+ * wariant A: szerokości pośrednie zachowują dawkę na kilogram). Łamanie linii robi pusty element ::after wiersza (order 1);
+ * kolejność czytania zostaje kolejnością kolumn R1. Telefon (≤ 600px okna) — bez mg/kg/d, dokładnie R7 (niżej). */
 @container (max-width: 800px) {
   .vhome-treatment :is(.vpt-ghp-table, .vpt-ghp-table tbody) { display: block; }
   .vhome-treatment .vpt-ghp-table thead { display: none; }
   .vhome-treatment .vpt-ghp-table tr { display: flex; flex-wrap: wrap; align-items: baseline; padding: var(--space-8px) 0; border-top: var(--border-hairline) solid var(--vpt-soft-line); }
   .vhome-treatment .vpt-ghp-table td { display: inline; width: auto; padding: 0; border: 0; }
-  .vhome-treatment .vpt-ghp-table td:is(.vpt-ghp-c-rodzaj, .vpt-ghp-c-dawka)::before { content: "\00a0· "; color: var(--vpt-ink); font-weight: 400; }
-  .vhome-treatment .vpt-ghp-table td.vpt-ghp-c-nakg { display: none; }
-  .vhome-treatment .vpt-ghp-table td.vpt-ghp-c-pomiar { flex: 1 1 100%; font-size: 13px; }
+  .vhome-treatment .vpt-ghp-table td:is(.vpt-ghp-c-rodzaj, .vpt-ghp-c-dawka, .vpt-ghp-c-nakg)::before { content: "\00a0· "; color: var(--vpt-ink); font-weight: 400; }
+  .vhome-treatment .vpt-ghp-table tr::after { content: ""; flex: 1 1 100%; order: 1; height: 0; }
+  .vhome-treatment .vpt-ghp-table td:is(.vpt-ghp-c-pomiar, .vpt-ghp-c-nakg) { order: 2; font-size: 13px; }
+  .vhome-treatment .vpt-ghp-table td.vpt-ghp-c-nakg { order: 3; }
+  .vhome-treatment .vpt-ghp-table td.vpt-ghp-c-nakg:empty { display: none; }
   .vhome-treatment .vpt-ghp-table tr.is-this-visit { margin-inline: calc(-1 * var(--space-8px)); padding-inline: var(--space-8px); }
 }
 
@@ -1112,6 +1116,7 @@ html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-dfoot .vpt-button:disabled { 
 @media (max-width: 600px) {
   .vpt-ghp-long { display: none; }
   .vpt-ghp-short { display: inline; }
+  .vhome-treatment .vpt-ghp-table td.vpt-ghp-c-nakg { display: none; }
   .vhome-treatment .vpt-ghp-head > .vpt-ghp-meta { margin-left: auto; }
   html.vilda-home-workspace .vhome-treatment .vpt-ghp-head .vpt-ghp-link { display: inline-flex; align-items: center; min-height: 44px !important; }
   .vhome-treatment .vpt-ghp-actions { display: grid; flex: 1 1 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-8px); margin-left: 0; }
