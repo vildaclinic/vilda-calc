@@ -1,7 +1,7 @@
 import { expect, test } from '../support/test-czas.mjs';
 import {
-  TAB_TEST_OPTIONS, expectNoPatientAfterSignIn, expectTabEnded, openShellWithPatient, signIn, tabLocks,
-  waitForTabLock, watchTabLocks,
+  TAB_TEST_OPTIONS, expectNoPatientAfterSignIn, expectShellSignIn, expectTabEnded, openShellWithPatient, shellDocument,
+  signIn, tabLocks, waitForTabLock, watchTabLocks,
 } from '../support/bezczynnosc-karta.mjs';
 
 // P-BEZCZYNNOSC-KARTA: jedna karta przeglądarki = jeden licznik bezczynności i jeden koniec sesji.
@@ -68,6 +68,7 @@ async function idleLockFromHiddenFrame(page, visible, afterOpen) {
   const { start, patientId } = await openShellWithPatient(page);
   if (afterOpen) await afterOpen(start);
   if (visible === 'start') await page.evaluate(() => window.VildaShell.navigate('start'));
+  const shell = await shellDocument(page);
   await watchTabLocks(page, { idleMs: IDLE_MS, onlyFrame: 'Terminarz', patientId });
   await waitForTabLock(page, IDLE_MS * 4);
   // W chwili pierwszej blokady: wszystkie dokumenty karty zablokowane, stan roboczy pacjentki pusty.
@@ -75,8 +76,8 @@ async function idleLockFromHiddenFrame(page, visible, afterOpen) {
   expect({ unlockedLeft: first.unlockedLeft, patientKeys: first.patientKeys }).toEqual({ unlockedLeft: 0, patientKeys: [] });
   await expectTabEnded(page, patientId);
   expect(new Set((await tabLocks(page)).map(lock => lock.reason))).toEqual(new Set(['idle']));
-  // Po blokadzie z bezczynności karta jest na samodzielnym ekranie logowania.
-  await expect(page).toHaveURL(/\/index\.html$/u);
+  // Po blokadzie z bezczynności karta zostaje w powłoce, na Starcie z ekranem logowania (P-BLOKADA-POWLOKI).
+  await expectShellSignIn(page, shell);
   await signIn(page);
   await expectNoPatientAfterSignIn(page, patientId);
 }
@@ -111,6 +112,7 @@ test('wygaśnięcie konta w ukrytym Gabinecie zwalnia powrót do Bazy bez cofni�
 test('R2: „Wyloguj się” w powłoce czyści stan roboczy karty przed ekranem logowania', async ({ page }) => {
   const { patientId } = await openShellWithPatient(page);
   await watchTabLocks(page, { patientId }); // sam dziennik blokad, bez skracania limitu
+  const shell = await shellDocument(page);
   await page.locator('button.chrome-menu-logout:visible').first().click();
   await waitForTabLock(page, 20_000);
   const first = (await tabLocks(page))[0];
@@ -118,7 +120,8 @@ test('R2: „Wyloguj się” w powłoce czyści stan roboczy karty przed ekranem
   expect({ reason: first.reason, unlockedLeft: first.unlockedLeft, patientKeys: first.patientKeys })
     .toEqual({ reason: 'manual', unlockedLeft: 0, patientKeys: [] });
   await expectTabEnded(page, patientId);
-  await expect(page).toHaveURL(/\/index\.html$/u);
+  // Karta zostaje w powłoce, na Starcie z ekranem logowania (P-BLOKADA-POWLOKI).
+  await expectShellSignIn(page, shell);
   await signIn(page);
   await expectNoPatientAfterSignIn(page, patientId);
 });

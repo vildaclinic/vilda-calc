@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { createFictionalVault, fixturePreferences, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { choosePatient } from '../support/gabinet-patient-fixture.mjs';
+import { expectShellSignIn, shellDocument } from '../support/bezczynnosc-karta.mjs';
 
 // P-PRZERWANA-PRACA: iOS closes the home-screen app in the background. Its
 // sessionStorage (vault session, the card's patient, the form session) ends,
@@ -258,14 +259,23 @@ test('phone: an idle lock while the question is open closes it; the next sign-in
   const page = await reopen(context, opened);
   await signIn(page);
   await expect(page.getByRole('alertdialog', { name: QUESTION })).toBeVisible({ timeout: 30_000 });
-  // In the shell an idle lock takes the app to its sign-in page.
-  await Promise.all([page.waitForURL(/\/index\.html/, { timeout: 30_000 }), page.evaluate(() => window.VildaVault.lock('idle'))]);
-  await expect(page.locator('#vilda-auth-ui-root').getByRole('button', { name: ACCOUNT })).toBeVisible({ timeout: 30_000 });
+  // In the shell an idle lock reloads the app on its own address, at Start with the sign-in screen (P-BLOKADA-POWLOKI).
+  let shell = await shellDocument(page);
+  await page.evaluate(() => window.VildaVault.lock('idle'));
+  await expectShellSignIn(page, shell);
   await expect(page.getByRole('alertdialog')).toHaveCount(0);
   expect(await envelopes(page)).toEqual(sealed);
   await signIn(page);
   await expect(page.getByRole('alertdialog', { name: QUESTION })).toBeVisible({ timeout: 30_000 });
-  // On the sign-in page an idle lock navigates nowhere: the module itself closes the question.
+  // Only the standalone sign-in page stays put on an idle lock; there the module itself closes the question.
+  shell = await shellDocument(page);
+  await page.evaluate(() => window.VildaVault.lock('idle'));
+  await expectShellSignIn(page, shell);
+  await page.goto('/index.html', { waitUntil: 'load' });
+  await expect(page.locator('#vilda-auth-ui-root').getByRole('button', { name: ACCOUNT })).toBeVisible({ timeout: 30_000 });
+  expect(await envelopes(page)).toEqual(sealed);
+  await signIn(page);
+  await expect(page.getByRole('alertdialog', { name: QUESTION })).toBeVisible({ timeout: 30_000 });
   const url = page.url();
   await page.evaluate(() => window.VildaVault.lock('idle'));
   await expect(page.getByRole('alertdialog')).toHaveCount(0, { timeout: 30_000 });

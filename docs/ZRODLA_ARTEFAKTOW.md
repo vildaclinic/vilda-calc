@@ -5109,3 +5109,23 @@ W `unboundRecordForm` po przeglądzie doszedł warunek ponowienia A13: `if(data&
 | API, po `isCurrentAnonymousFile:function(){…},` | `hasRejectedSaveRetry:function(){return !!(Bzu_odm&&Bzu_odm.lld&&Bzu_odm.lld===r.lastLoadedData&&!(Bzu_odm.y&&!Bzu_odm.tenSam))},` | Po odmowie A13 (karta usunięta albo scalona z kartą o tej samej tożsamości) formularz ma zaprojektowaną trasę ponowienia; kwalifikator jej nie blokuje. |
 | `We()` (`updateSaveBtnVisibility`), po `const action=getHomeVisitSaveAction();if(action)n=!action.reason;` | `try{if(n&&r.VildaSaveStatusIndicator?.getUnboundForm?.())n=false}catch{}` | Druga funkcja malująca przycisk zapisu nie odblokowuje go po edycji pola. |
 | Gałąź udanego własnego zapisu, po `r.lastLoadedData=JSON.parse(JSON.stringify(a));` | `homeFileRestorePresentation(false);` | Plik JSON zapisany jako karta przestaje być „niezależnym plikiem” we wszystkich ramkach karty przeglądarki (`vildaHomeIndependentFileRestore`). |
+
+## Łatka P-BLOKADA-POWLOKI — blokada w powłoce zostawia kartę w app.html (`vilda_auth_ui.js` 593 → 594, 2026-12-03, decyzja właściciela)
+
+Opis działania i walidacja: `docs/clinical/ALGORITHMS.md`, „Blokada w powłoce zostawia kartę w app.html”. Czytelny blok wstawiony wprost do artefaktu, bez ponownej minifikacji; w części zminifikowanej `vilda_auth_ui.js` zmienia się jeden dokładny ciąg.
+
+```js
+// vilda_auth_ui.js — czytelny blok między komentarzem nad „function vildaEndTabSession(reason){” a tą funkcją
+function vildaShellHostDocument() { /* dokument główny (i.top === i) z API powłoki (i.VildaShell) albo z klasą
+  vilda-shell-host na <html> (app.html dodaje ją synchronicznie w <head>); każdy dostęp w try/catch → false */ }
+function vildaReloadShellAtStart(location) { /* i.history.replaceState(null, "", pathname + search + "#/start")
+  (błąd pomijany), potem location.reload() — sama zmiana kotwicy nie tworzy nowego dokumentu */ }
+
+// vilda_auth_ui.js, część zminifikowana — dokładny ciąg w nasłuchu onLock w Ei, występuje raz:
+//    było:  if(a==="manual"||a==="idle"){var r=i.location;if(r&&r.pathname&&!r.pathname.endsWith("index.html")&&r.pathname!=="/"){r.replace("index.html");return}}
+//    jest:  if(a==="manual"||a==="idle"){var r=i.location;if(vildaShellHostDocument()){vildaReloadShellAtStart(r);return}if(r&&r.pathname&&!r.pathname.endsWith("index.html")&&r.pathname!=="/"){r.replace("index.html");return}}
+```
+
+Nazwy z artefaktu użyte w nowym kodzie: `i` — okno, `a` — powód blokady, `r` — `i.location`.
+
+**Granice.** Oba pomocniki zostają w wycinku od `var authBootReady=false;` do `function uo(` (jak pomocnicy P-BEZCZYNNOSC-KARTA; ten fragment wycinają uprzęże `tests/unit/auth-boot-readiness.test.mjs`, `tests/unit/sejf-usun-konto-karty-2.test.mjs` i `tests/unit/bezczynnosc-karta.test.mjs`). Miejsce wywołania i położenie pomocników przypina `tests/unit/blokada-powloki.test.mjs`. `vilda_shell.js`, `vilda_frame_sync.js`, `vilda_vault.js` i kolejność skryptów bez zmian; strony ładujące `vilda_auth_ui.js` i wpisy precache zmieniają tylko `?v=` (`npm run podbij-wersje`). Warstwa bieżąca łańcucha dowodowego Karty odtworzona przez `node tools/clinical-audit-auth-delta.mjs --write`.
