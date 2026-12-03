@@ -1,3 +1,4 @@
+import { exposeFictionalPlan, registerFictionalPlan } from './fictional-pro-fixture.mjs';
 import { openPatientOverview, openVisitAnalysis } from './gabinet-visit-navigation.mjs';
 import { expect } from '@playwright/test';
 import { czekajNaOdtworzenieSesji } from './sesja-czekanie.mjs';
@@ -47,6 +48,7 @@ const freeAccounts = new WeakSet();
 
 export async function fixturePreferences(page, { pwzNumber = '0000000', pro = true } = {}) {
   if (!pro) freeAccounts.add(page.context());
+  await registerFictionalPlan(page.context());
   await page.addInitScript(({pwzNumber:fixturePwz, pro}) => {
     localStorage.setItem('vilda-terms-accepted-v1', JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() }));
     localStorage.setItem('analyticsConsent', 'denied');
@@ -54,7 +56,7 @@ export async function fixturePreferences(page, { pwzNumber = '0000000', pro = tr
     const proForFictionalAccount = () => {
       const access = window.VildaProAccess;
       if (!pro || !access) return;
-      access.__setTokenModeForTest(false);
+      window.useFictionalPlan(access);
       access.setPlan('pro', '2099-12-31T23:59:59.000Z');
     };
     document.addEventListener('DOMContentLoaded', proForFictionalAccount, { once: true });
@@ -93,17 +95,15 @@ export async function shellFrame(page, title = 'Start') {
   return handle.contentFrame();
 }
 
-// The fixture stores an entitled synthetic account using the verifier's
-// existing local-plan mode. A new document restores the production verifier,
-// so select that fixture mode again once its real vault is open. The plan,
-// its expiry, the clinical records and the rollout flags remain owned by the app.
+// Reinstall the synthetic provider in a restored document without changing its stored plan.
 export async function useSavedFixturePlan(...owners) {
   for (const owner of owners) {
+    await owner.evaluate(exposeFictionalPlan);
     await owner.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady());
     const active = await owner.evaluate(() => {
       const access = window.VildaProAccess;
       const plan = access.getSnapshot();
-      access.__setTokenModeForTest(false);
+      window.useFictionalPlan(access);
       if (plan?.plan !== 'pro' || !access.hasAccess()) return false;
       document.dispatchEvent(new CustomEvent('vildaProAccessChanged', { detail: plan }));
       return true;
@@ -113,6 +113,7 @@ export async function useSavedFixturePlan(...owners) {
 }
 
 export async function readyForPatient(frame, { pro } = {}) {
+  await frame.evaluate(exposeFictionalPlan);
   const page = typeof frame.page === 'function' ? frame.page() : frame;
   if (pro === false) freeAccounts.add(page.context());
   if (pro === true) freeAccounts.delete(page.context());
@@ -128,7 +129,7 @@ export async function readyForPatient(frame, { pro } = {}) {
   await frame.waitForFunction(() => Boolean(window.VildaProAccess));
   await frame.evaluate(pro => {
     if (pro) {
-      window.VildaProAccess.__setTokenModeForTest(false);
+      window.useFictionalPlan(window.VildaProAccess);
       window.VildaProAccess.setPlan('pro', '2099-12-31T23:59:59.000Z');
     }
     const mode = document.getElementById('resultsModeToggle');

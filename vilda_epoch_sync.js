@@ -91,6 +91,12 @@
           const problem = await network.json(response,network.limits.control); check();
           throw Object.assign(error('SYNC_EPOCH_HTTP','Nie znaleziono danych synchronizacji.',response.status),{remoteCode:problem?.error?.code});
         }
+        if (response.status === 402) {
+          root.VildaProAccess?.clearEntitlementToken?.();
+          root.VildaSyncIntegration?.warnCloudPublicationRefused?.();
+          throw error('PRO_REQUIRED','Chmura nie przyjęła zmian. Po odnowieniu planu PRO ponów synchronizację.',402);
+        }
+        if (response.status === 428) throw error('SYNC_BILLING_IDENTITY_REQUIRED','Serwer nie potwierdził konta subskrypcji dla tej synchronizacji. Otwórz ponownie sejf i spróbuj ponownie.',428);
         if (response.status === 401 || response.status === 403 || response.status === 426) throw repair();
         if (response.status === 409 || response.status === 412) throw conflict();
         throw error(response.status === 429 ? 'RATE_LIMITED' : 'SYNC_EPOCH_HTTP',
@@ -148,7 +154,15 @@
     runtime.merged(mergeResult);
     return {head,result:{action:'merged',etag:head.digest,mergeResult,staleDevice:mergeResult && mergeResult.staleDevice || null}};
   }
+  // The billing identity survives data-line rotation. Only an authenticated publication
+  // carries this proof, in headers to the same worker as the device credential.
+  function billingHeaders(material) {
+    if(!hex64.test(material?.slotId) || !/^[A-Za-z0-9_-]{43}$/.test(material?.authToken))
+      throw error('SYNC_BILLING_IDENTITY_REQUIRED','Nie udało się potwierdzić konta subskrypcji. Otwórz ponownie sejf.');
+    return {'X-Billing-Slot':material.slotId,'X-Billing-Token':material.authToken};
+  }
   async function push(vault, ctx, check, head) {
+    const confirmedPublication = root.VildaSyncIntegration?.beginCloudPublication?.();
     const payload = await vault.exportSyncPayload({epochFullState:true}); check();
     if (ctx.ephemeral) {
       // A temporary session has no persistent password wrapper of its own.
@@ -160,11 +174,13 @@
     const sequence = head.sequence + 1;
     const draft = await seal(ctx.slotId,ctx.epoch,sequence,ctx.syncEncKey,payload); check();
     const query = {epoch:ctx.epoch,sequence,previous:head.digest,op:randomId(),digest:draft.digest};
+    const billing=await vault.getSyncMaterial(); check();
     const ack = checkpoint(await request(path(ctx.slotId,'commit',query),ctx.deviceCapability,check,
-      {method:'POST',headers:{'Content-Type':'application/octet-stream'},body:draft.bytes}),ctx.slotId);
+      {method:'POST',headers:{'Content-Type':'application/octet-stream',...billingHeaders(billing)},body:draft.bytes}),ctx.slotId);
     protocol(same(ack,{epoch:ctx.epoch,sequence,digest:draft.digest}));
     await ctx.pinCheckpoint(ack); check(); await ctx.markApplied(ack); check();
     rememberHydration(vault,ack,check,ctx.ephemeral ? payload.credential : null);
+    confirmedPublication?.();
     return {action:'uploaded',bytes:draft.bytes.length,etag:ack.digest};
   }
   async function cycle(vault, ctx, operation, check) {
@@ -214,15 +230,24 @@
       Number.isSafeInteger(state.legacyHead) && Number.isSafeInteger(state.legacyBlobSequence) &&
       state.legacyBlobSequence >= 0 && state.legacyHead >= state.legacyBlobSequence);
     if (state.legacyOldestSequence !== undefined) protocol(positive(state.legacyOldestSequence) && state.legacyOldestSequence <= state.legacyHead + 1);
+    if (state.legacyEtag !== 'none') {
+      state.snapshot = await runtime.legacyHead(material,check);
+      if (state.snapshot.etag !== state.legacyEtag) throw conflict();
+      state.legacyBlobSequence = state.snapshot.coveredThrough;
+      protocol(state.legacyBlobSequence <= state.legacyHead);
+    } else state.legacyBlobSequence = 0;
     return state;
   }
   async function sourcePayload(material,state,check) {
     const {result:bytes,headers} = await request(path(material.slotId,'blob',{},1),material.authToken,check,
       {legacy:true,format:'bytes',withHeaders:true});
     if ((headers.get('ETag') || '').replace(/^"|"$/g,'') !== state.legacyEtag) throw conflict();
+    await runtime.legacyValidate(material,state.snapshot,bytes,headers,check);
     const plain = await runtime.legacyDecrypt(bytes,material.syncEncKey);
     const payload = JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await runtime.unpack(plain))); check();
     protocol(Array.isArray(payload?.patients));
+    runtime.legacyCheckPayload(payload,state.snapshot,material.slotId);
+    await runtime.legacyCurrent(material,state.snapshot,check);
     return {payload,headers};
   }
   function reviewTuple(material,state) {
@@ -260,13 +285,13 @@
     const {slotId,authToken} = material;
     const state = await sourceState(material,check), tuple = reviewTuple(material,state);
     const source = {sourceEtag:tuple.sourceEtag,sourceHead:tuple.sourceHead};
-    if (!requireReview && !tuple.requiresReview) return source;
-    if (!matchingSource(approved,tuple)) throw reviewNeeded(tuple);
+    if (!requireReview && !tuple.requiresReview && (!state.snapshot || state.snapshot.applied)) return source;
+    if ((requireReview || tuple.requiresReview) && !matchingSource(approved,tuple)) throw reviewNeeded(tuple);
     if (state.legacyEtag !== 'none') {
       const {payload} = await sourcePayload(material,state,check);
       await vault.mergeSyncPayload(payload,{onProgress:runtime.progress}); check();
     }
-    let cursor = Math.min(state.legacyOldestSequence ? state.legacyOldestSequence-1 : state.legacyBlobSequence,state.legacyBlobSequence);
+    let cursor = Math.max(state.legacyBlobSequence,Math.min(tuple.localHead,state.legacyHead));
     while (cursor < state.legacyHead) {
       const page = await request(path(slotId,'changes',{since:cursor,limit:200},1),authToken,check,
         {legacy:true,limit:root.VildaNetworkBody.limits.page});
@@ -277,7 +302,7 @@
         protocol(entry && entry.seq === cursor + 1);
         if (entry.gap === true && entry.seq <= state.legacyBlobSequence) { cursor = entry.seq; continue; }
         protocol(entry.payload && !entry.gap);
-        const applied = await runtime.applySourceEvent(vault,entry.payload); check();
+        const applied = await runtime.applySourceEvent(vault,entry.payload,{slotId,eid:entry.eid,epoch:0}); check();
         if (!applied || applied.status !== 'applied') {
           throw error('SYNC_EPOCH_SOURCE_INCOMPLETE','Nie udało się scalić wszystkich zmian z dotychczasowego dziennika.');
         }
@@ -407,7 +432,7 @@
         }
         const endpoint = rotate ? 'rotate' : 'create', credential = rotate ? draft.previousDeviceCapability : draft.creationSeed;
         const post = await request(path(draft.slotId,endpoint,query),credential,check,{method:'POST',body:staged.bytes,
-          headers:{'Content-Type':'application/octet-stream','X-Recovery-Hash':draft.recoveryHash,'X-Recovery-Capsule':draft.recoveryCapsule}});
+          headers:{'Content-Type':'application/octet-stream','X-Recovery-Hash':draft.recoveryHash,'X-Recovery-Capsule':draft.recoveryCapsule,...billingHeaders(legacy)}});
         protocol(same(checkpoint(post,draft.slotId),{epoch:draft.epoch,sequence:staged.sequence,digest:staged.digest}));
         ack = await readState(draft.slotId,draft.deviceCapability,check);
         protocol(stagedHead(ack,draft,staged));

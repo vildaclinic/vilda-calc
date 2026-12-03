@@ -14,8 +14,8 @@
  *   T06 — Zwraca 500 gdy KV rzuca błąd
  *
  *   ── Klient: logika sync w onUnlock (vilda_auth_ui.js) ────────────────────
- *   T07 — Gdy hasAccess()=false i server zwraca 200 → setPlan() wywoływane
- *   T08 — Gdy hasAccess()=true → fetch NIE jest wywołany (zbędny request)
+ *   T07 — Gdy hasCurrentPlanHint()=false i server zwraca 200 → setPlan() wywoływane
+ *   T08 — Gdy hasCurrentPlanHint()=true → fetch NIE jest wywołany (zbędny request)
  *   T09 — Gdy server zwraca 404 → setPlan() NIE jest wywoływane
  *   T10 — Gdy server zwraca 401 → setPlan() NIE jest wywoływane
  *   T11 — Gdy fetch rzuca (offline) → żaden błąd nie wychodzi, app działa
@@ -102,9 +102,6 @@ function loadAccessModule(g) {
   g.VildaProAccess = null;
   const fn = new Function('window', accessSource);
   fn(g);
-  if (g.VildaProAccess && typeof g.VildaProAccess.__setTokenModeForTest === 'function') {
-    g.VildaProAccess.__setTokenModeForTest(false);
-  }
   return g.VildaProAccess;
 }
 
@@ -301,7 +298,7 @@ function makeProSyncFn(g, api, opts) {
 
   return async function proSync(fetchImpl) {
     try {
-      if (!api || api.hasAccess()) return 'skipped:has_access';
+      if (!api || api.hasCurrentPlanHint()) return 'skipped:has_access';
       if (!g.VildaVault || !g.VildaVault.isUnlocked()) return 'skipped:vault_locked';
 
       var now = Date.now();
@@ -358,21 +355,21 @@ function makeFetch(status, body, throws) {
 }
 
 function runClientTests() {
-  // T07 — hasAccess()=false + server 200 → setPlan wywoływane
-  console.log('\n' + BOLD + 'T07 — Sync: hasAccess()=false + server 200 → setPlan()' + RESET);
+  // T07 — hasCurrentPlanHint()=false + server 200 → setPlan wywoływane
+  console.log('\n' + BOLD + 'T07 — Sync: hasCurrentPlanHint()=false + server 200 → setPlan()' + RESET);
   (async function() {
     const g = makeGlobal();
     setSession(g, USER_A);
     g.VildaVault = makeMockVault(g, USER_A, SLOT_A, TOKEN_A);
     const api = loadAccessModule(g);
-    // Brak lokalnego cache — hasAccess() = false
-    assert('[przed] hasAccess() = false', api.hasAccess() === false);
+    // Brak lokalnego cache — hasCurrentPlanHint() = false
+    assert('[przed] hasCurrentPlanHint() = false', api.hasCurrentPlanHint() === false);
 
     const sync = makeProSyncFn(g, api);
     const result = await sync(makeFetch(200, { ok: true, plan: 'pro', validUntil: FUTURE, activatedAt: ACTIVATED }));
 
     assert('Sync zwrócił "synced"',           result === 'synced');
-    assert('[po] hasAccess() = true',         api.hasAccess() === true);
+    assert('[po] hasCurrentPlanHint() = true',         api.hasCurrentPlanHint() === true);
     const snap = api.getSnapshot();
     assert('getSnapshot().plan === "pro"',    snap && snap.plan === 'pro');
     assert('getSnapshot().userId === USER_A', snap && snap.userId === USER_A);
@@ -381,8 +378,8 @@ function runClientTests() {
 }
 
 function runT08() {
-  // T08 — hasAccess()=true → fetch NIE jest wywołany
-  console.log('\n' + BOLD + 'T08 — Sync: hasAccess()=true → fetch nie wywoływany' + RESET);
+  // T08 — hasCurrentPlanHint()=true → fetch NIE jest wywołany
+  console.log('\n' + BOLD + 'T08 — Sync: hasCurrentPlanHint()=true → fetch nie wywoływany' + RESET);
   (async function() {
     const g = makeGlobal();
     setSession(g, USER_A);
@@ -390,7 +387,7 @@ function runT08() {
     const api = loadAccessModule(g);
     api.setPlan('pro', FUTURE);  // ustaw lokalny cache
 
-    assert('[przed] hasAccess() = true', api.hasAccess() === true);
+    assert('[przed] hasCurrentPlanHint() = true', api.hasCurrentPlanHint() === true);
 
     let fetchCalled = false;
     const fakeFetch = async function() { fetchCalled = true; return { ok: true, status: 200, async json() { return {}; } }; };
@@ -417,7 +414,7 @@ function runT09() {
     const result = await sync(makeFetch(404, { ok: false, error: { code: 'trial_not_found' } }));
 
     assert('Wynik: not_found:404',         result === 'not_found:404');
-    assert('hasAccess() = false (bez PRO)', api.hasAccess() === false);
+    assert('hasCurrentPlanHint() = false (bez PRO)', api.hasCurrentPlanHint() === false);
     runT10();
   })();
 }
@@ -435,7 +432,7 @@ function runT10() {
     const result = await sync(makeFetch(401, { ok: false, error: { code: 'invalid_credentials' } }));
 
     assert('Wynik: not_found:401',          result === 'not_found:401');
-    assert('hasAccess() = false po 401',    api.hasAccess() === false);
+    assert('hasCurrentPlanHint() = false po 401',    api.hasCurrentPlanHint() === false);
     runT11();
   })();
 }
@@ -457,7 +454,7 @@ function runT11() {
       threw = true;
     }
     assert('Żaden wyjątek nie wychodzi na zewnątrz', !threw);
-    assert('hasAccess() = false (no change)',        api.hasAccess() === false);
+    assert('hasCurrentPlanHint() = false (no change)',        api.hasCurrentPlanHint() === false);
     runT12();
   })();
 }
@@ -543,7 +540,7 @@ function runT13b() {
 
     assert('Inny userId: cooldown ignorowany → synced', r === 'synced');
     assert('fetch był wywołany mimo <30s od ostatniego syncu', fetchCount === 1);
-    assert('[po] hasAccess() = true dla USER_A',              api.hasAccess() === true);
+    assert('[po] hasCurrentPlanHint() = true dla USER_A',              api.hasCurrentPlanHint() === true);
     runT14();
   })();
 }
@@ -559,7 +556,7 @@ function runT14() {
     g.VildaVault = makeMockVault(g, USER_A, SLOT_A, TOKEN_A);
     const api = loadAccessModule(g);
     api.setPlan('pro', FUTURE);
-    assert('[1] PRO aktywne po aktywacji',        api.hasAccess() === true);
+    assert('[1] PRO aktywne po aktywacji',        api.hasCurrentPlanHint() === true);
 
     // === Etap 2: Manual logout (Layer 2 czyści cache) ===
     g.VildaVault = null;
@@ -574,12 +571,12 @@ function runT14() {
     // Serwer ma trial (odpowiada 200)
     const serverFetch = makeFetch(200, { ok: true, plan: 'pro', validUntil: FUTURE, activatedAt: ACTIVATED });
 
-    // hasAccess() = false (brak lokalnego cache) → sync z serwera
-    assert('[3] hasAccess() = false przed re-sync', api.hasAccess() === false);
+    // hasCurrentPlanHint() = false (brak lokalnego cache) → sync z serwera
+    assert('[3] hasCurrentPlanHint() = false przed re-sync', api.hasCurrentPlanHint() === false);
     const sync = makeProSyncFn(g, api);
     const result = await sync(serverFetch);
     assert('[3] Sync wynik: synced',                result === 'synced');
-    assert('[3] hasAccess() = true po re-sync',     api.hasAccess() === true);
+    assert('[3] hasCurrentPlanHint() = true po re-sync',     api.hasCurrentPlanHint() === true);
 
     const snap = api.getSnapshot();
     assert('[3] userId poprawny po re-sync',        snap && snap.userId === USER_A);
@@ -594,7 +591,7 @@ function runT14() {
     // User A re-loguje się — vault odblokowany z powrotem jako USER_A
     setSession(g, USER_A);
     g.VildaVault = makeMockVault(g, USER_A, SLOT_A, TOKEN_A);
-    assert('[4] PRO userA nienaruszony po logowaniu userB', api.hasAccess() === true);
+    assert('[4] PRO userA nienaruszony po logowaniu userB', api.hasCurrentPlanHint() === true);
 
     runT15();
   })();

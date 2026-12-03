@@ -1,8 +1,11 @@
+import { prepareFictionalPlan } from '../support/fictional-pro-fixture.mjs';
 import { readyForPatient } from '../support/centile-live-fixture.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { choosePatient } from '../support/gabinet-patient-fixture.mjs';
+
+test.beforeEach(prepareFictionalPlan);
 
 // P-BA-WIZYTA: rzeczywiste zapisy sejfu i kolejne wizyty fikcyjnego pacjenta.
 // Ostatnie badanie pozostaje dostępne do prognoz, ale nie staje się badaniem
@@ -37,7 +40,7 @@ async function otworzKonto(page) {
     const planTestowy = () => {
       const access = window.VildaProAccess;
       if (!access) return;
-      access.__setTokenModeForTest(false);
+      window.useFictionalPlan(access);
       access.setPlan('pro', '2099-12-31T23:59:59.000Z');
     };
     document.addEventListener('DOMContentLoaded', planTestowy, { once: true });

@@ -1246,7 +1246,7 @@ describe('zmiana trybu przechowywania i koniec usuwania w oknie (E2-PR4e2)', () 
     expect(stanKonta(o, uid), 'kolejka konta skasowana').toEqual(CZYSTO);
   }, 30_000);
 
-  it('KT2 [czerwony na bazie]: bez sieci (wysyłka nieudana) — kolejka zostaje ze znacznikiem ponowienia, kasowanie przy najbliższym odblokowaniu (wpis chmurowy); inne konto — znacznik bez wysyłki', async () => {
+  it('KT2 [czerwony na bazie]: bez sieci (wysyłka nieudana) — kolejka zostaje ze znacznikiem ponowienia, kasowanie przy najbliższym odblokowaniu (wpis chmurowy); inne konto — odmowa bez zmian', async () => {
     const o = await nowe({ konta: 'AB' });
     const uid = o.A.userId;
     await dopisz(o, await karta(o));
@@ -1261,11 +1261,12 @@ describe('zmiana trybu przechowywania i koniec usuwania w oknie (E2-PR4e2)', () 
     await o.cisza();
     expect(ileWLogu(o, z, ['deleteDatabase', nazwaBazy(uid)]), 'kasowanie przy odblokowaniu').toBe(1);
     expect(stanKonta(o, uid), 'po najbliższym odblokowaniu').toEqual(CZYSTO);
-    // konto B (niebieżące) — bez wysyłki (nadawca wysyła tylko kolejkę bieżącego konta), znacznik
-    const uidB = o.B.userId;
-    await o.v.setStorageMode(uidB, 'cloud-only');
+    // Uprawnienie potwierdzone w A nie może zmienić trybu ani kolejki B.
+    const uidB = o.B.userId, przedB = stanKonta(o, uidB);
+    await expect(o.v.setStorageMode(uidB, 'cloud-only')).rejects.toMatchObject({code: 'PRO_REQUIRED'});
     expect(s.limity, 'bez drugiej wysyłki').toEqual([10000]);
-    expect(o.win.localStorage.getItem(kluczKasowania(uidB))).toBe('1');
+    expect(stanKonta(o, uidB)).toEqual(przedB);
+    expect(await o.v.getStorageMode(uidB)).toBe('local');
   }, 30_000);
 
   it('KT3 [czerwony na bazie]: zmiana na „Komputer prywatny” i z trybu jednorazowego — bez wysyłki i znacznika; wysyłka zawieszona ponad limit nadawcy — wynik limitu daje znacznik', async () => {

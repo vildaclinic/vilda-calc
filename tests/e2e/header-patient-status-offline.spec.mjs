@@ -16,7 +16,7 @@ import { expectBell, expectDesktopSearchControl } from '../support/header-layout
 import { RETURN_TO_SEARCH } from '../support/search-return-browser-fixture.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
 import { captureColdUpgradeRecords, assertLegacyVisitUpgrade } from '../support/cold-upgrade-record-proof.mjs';
-import { changedResources as resourceInventory, upgradeResourceInventories } from '../support/pwa-changed-resource-inventory.mjs';
+import { changedResources as resourceInventory, NON_PRECACHE_DIAGNOSTICS, upgradeResourceInventories } from '../support/pwa-changed-resource-inventory.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const BASE = 'b72dd463';
@@ -26,10 +26,6 @@ const NOTE = 'Fikcyjna sprawa testu nagłówka offline';
 // Until the separate legal-document network-first change ships, their text
 // comes from the network. Verify absence from both installations and hash both sources.
 const NON_PRECACHE_DOCUMENTS = ['polityka-prywatnosci.html', 'regulamin.html'];
-// The official version bump also refreshes this diagnostic suite's dependency
-// list. It has no precache entry or HTML script loader in either deployment.
-// Retain its source hash, and verify the offline UI never requests the module.
-const NON_PRECACHE_DIAGNOSTICS = ['vilda_smoke_tests.js'];
 const NON_PRECACHE_RESOURCES = [...NON_PRECACHE_DOCUMENTS, ...NON_PRECACHE_DIAGNOSTICS];
 const execute = promisify(execFile);
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');

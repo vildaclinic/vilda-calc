@@ -64,7 +64,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { inspect } from 'node:util';
 import { writeFileSync } from 'node:fs';
-import {
+import { zastosujWierszDziennika,
   DEV, LIMIT_BAJTOW, PRZEDROSTEK_URZADZENIA, SCHEMAT_V1, SKRYPTY_PUNKTU, UUID_V4, bazaKolejki, czytajRekord, drugieOkno, kluczUrzadzenia,
   naAtrapie, nazwaBazy, nazwaBlokady, oknoMagazynu, przechwycZadaniaWTle, usunRekord, utf8, wierszKolejki, zmienRekord,
 } from '../support/okno-magazynu.mjs';
@@ -397,7 +397,10 @@ describe('M1–M3: schemat, leniwość, wiersz kolejki', () => {
     expect(r.bytes).toBe(utf8(JSON.stringify({ iv: r.env.iv, data: r.env.data })));
     const dev = o.win.localStorage.getItem(kluczUrzadzenia(o.A.userId));
     expect(dev).toMatch(DEV);
-    expect(await odszyfruj(o, r.env)).toEqual(await o.ev.buildSnapshotEvent(k.patientId, k.snapshotId, dev));
+    expect(await odszyfruj(o, r.env)).toEqual({
+      ...await o.ev.buildSnapshotEvent(k.patientId, k.snapshotId, dev),
+      eventBinding: { version: 1, slotId: (await o.win.VildaVault.getSyncMaterial()).slotId, epoch: 0, eid: r.eid },
+    });
     expect((await o.api.outboxList()).wiersze).toEqual([r]);
   });
 });
@@ -2748,7 +2751,7 @@ describe('M23–M26: wartownik treści, przepływ bez sieci, scalanie, wiele oki
     await o.api.enqueue('snap', k2);
     const t = await o.api.outboxTake();
     expect(t.wiersze).toHaveLength(1);
-    expect(await blizniak.ev.applyEncryptedEvent(t.wiersze[0].env)).toMatchObject({ status: 'applied' });
+    expect(await zastosujWierszDziennika(blizniak, t.wiersze[0])).toMatchObject({ status: 'applied' });
     expect((await o.api.outboxAccept([t.wiersze[0].eid])).usuniete).toEqual([t.wiersze[0].eid]);
     expect((await o.api.outboxCount()).total).toBe(0);
     await wzor.v.mergeSyncPayload(await o.v.exportSyncPayload());

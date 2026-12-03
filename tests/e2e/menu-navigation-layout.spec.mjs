@@ -1,7 +1,10 @@
+import { prepareFictionalPlan } from '../support/fictional-pro-fixture.mjs';
 import { devices } from '@playwright/test';
 import { expect, test } from '../support/test-czas.mjs';
 import { createFictionalVault, loadPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
+
+test.beforeEach(prepareFictionalPlan);
 
 // B4: production chrome, actual routes and an isolated fictional vault. No
 // substituted markup, event handlers or layout styles.
@@ -252,7 +255,7 @@ test('shell: Zapisz zapisuje aktywny DocPro, Karta i Baza zachowują pacjenta, a
   const docpro = await shellFrame(page, 'DocPro');
   await docpro.waitForFunction(() => window.VildaAuthUI?.isBootReady() && window.VildaProAccess);
   await docpro.evaluate(() => {
-    window.VildaProAccess.__setTokenModeForTest(false);
+    window.useFictionalPlan(window.VildaProAccess);
     window.VildaProAccess.setPlan('pro', '2099-12-31T23:59:59.000Z');
     document.dispatchEvent(new CustomEvent('vildaProAccessChanged', { detail: { plan: 'pro' } }));
   });
@@ -378,7 +381,7 @@ test('shell: Zapisz zapisuje aktywny DocPro, Karta i Baza zachowują pacjenta, a
   const notebook = await shellFrame(page, 'Notatnik');
   await notebook.waitForFunction(() => window.VildaAuthUI?.isBootReady() && window.VildaProAccess);
   await notebook.evaluate(() => {
-    window.VildaProAccess.__setTokenModeForTest(false);
+    window.useFictionalPlan(window.VildaProAccess);
     window.VildaProAccess.setPlan('pro', '2099-12-31T23:59:59.000Z');
     document.dispatchEvent(new CustomEvent('vildaProAccessChanged', { detail: { plan: 'pro' } }));
   });

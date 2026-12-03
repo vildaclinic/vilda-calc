@@ -43,9 +43,9 @@
 // poza blokiem (literał miejsc bez zmian: 35 wpisów): w literale Bev_EKSPORT `applyEncryptedEvent: Bem_zastosuj` (czwarty
 // identyfikator Bem_ części Bev_); w części Bob_ przełącznik Bob_bramkaEcha (pole okna VILDA_EVENT_ECHO i localStorage
 // tylko tam, każde dokładnie raz); w części Bem_ Bem_zastosuj — zwykła funkcja: pierwsza instrukcja
-// `if (!Bob_bramkaEcha()) return Bev_zastosuj(env);` (przy wyłączonym przełączniku ta sama obietnica co dziś), druga
-// `return Bem_zastosujEcho(env);`; Bem_zastosujEcho — async: bramka dziennika i warunek kolejki jako dwie pierwsze
-// instrukcje (odmowa — `return Bev_zastosuj(env);`), jedno await na Bev_zastosuj(env, kolektor), potem jedno
+// `if (!Bob_bramkaEcha()) return Bev_zastosuj(env, expected);` (przy wyłączonym przełączniku ta sama obietnica co dziś), druga
+// `return Bem_zastosujEcho(env, expected);`; Bem_zastosujEcho — async: bramka dziennika i warunek kolejki jako dwie pierwsze
+// instrukcje (odmowa — `return Bev_zastosuj(env, expected);`), jedno await na Bev_zastosuj(env, expected, kolektor), potem jedno
 // Bem_zmiana('snap', …). Przy wyłączonym przełączniku zastosowanie zdarzenia to jeden odczyt pola przełącznika i jeden
 // odczyt klucza (U1), bez odczytu bramki, IndexedDB i crypto; samokontrola form wariantami zła.
 // E3-PR0d (P-ZBIEZNOSC-ZDARZEN): odsyłanie wpisów Kosza tą samą drogą i za tym samym przełącznikiem — w Bem_zastosujEcho
@@ -1686,7 +1686,8 @@ describe('U2(c): wywołania zakazane i reguła domknięcia części magazynu', (
       const id = r.identifier;
       const nazwa = id.name;
       const gdzie = wFunkcji(id);
-      if (!WOLNE.has(nazwa) && !nazwa.startsWith('Bev_')) { naruszenia.push(`wolny identyfikator ${nazwa} w ${gdzie}`); continue; }
+      const kontrolaKonta = gdzie === 'Bob_dopiszPod' && ['Hr', 'Bses_pilnuj'].includes(nazwa);
+      if (!kontrolaKonta && !WOLNE.has(nazwa) && !nazwa.startsWith('Bev_')) { naruszenia.push(`wolny identyfikator ${nazwa} w ${gdzie}`); continue; }
       const p = rodzic.get(id);
       if (nazwa === 'v') {
         if (!p || p.type !== 'MemberExpression' || p.object !== id || p.computed || !Object.hasOwn(POLA_V, p.property.name)) {
@@ -1930,9 +1931,9 @@ describe('U2(c): wywołania zakazane i reguła domknięcia części magazynu', (
   const WARUNEK_KROKU = "if ((Bem_kroki.get('n') || 0) > 0) return;";
   // E3-PR0c: formy odsyłania poprawionych wizyt (lista naruszeń; dekl — deklaracje najwyższego poziomu części Bem_,
   // gdzie — nazwa wolnego identyfikatora → funkcje, w których stoi).
-  // Bem_zastosuj(env): zwykła funkcja z dokładnie dwiema instrukcjami — `if (!Bob_bramkaEcha()) return Bev_zastosuj(env);`
-  // (argument = parametr, bez alternatywy) i `return Bem_zastosujEcho(env);`. Bem_zastosujEcho(env): async; pierwsza
-  // instrukcja `if (!Bob_bramka()) return Bev_zastosuj(env);`, druga `if (Bem_kolejka()) return Bev_zastosuj(env);`;
+  // Bem_zastosuj(env, expected): zwykła funkcja z dokładnie dwiema instrukcjami — `if (!Bob_bramkaEcha()) return Bev_zastosuj(env, expected);`
+  // (argument = parametr, bez alternatywy) i `return Bem_zastosujEcho(env, expected);`. Bem_zastosujEcho(env, expected): async; pierwsza
+  // instrukcja `if (!Bob_bramka()) return Bev_zastosuj(env, expected);`, druga `if (Bem_kolejka()) return Bev_zastosuj(env, expected);`;
   // w ciele trzy wywołania Bev_zastosuj — dwa z jednym argumentem (parametr) w tych instrukcjach i jedno z dwoma,
   // jedyne await (wynik do stałej); E3-PR0d: dokładnie dwa Bem_zmiana po await, w kolejności w źródle — pierwsze
   // ('snap', <kolektor>.echo, <kolektor>.s), drugie ('stomb', <kolektor>.kosz, <kolektor>.s), gdzie <kolektor> to drugi
@@ -1942,7 +1943,9 @@ describe('U2(c): wywołania zakazane i reguła domknięcia części magazynu', (
     const n = [];
     const wezlyF = (f) => { const l = []; const idz = (x) => { if (!x || typeof x.type !== 'string') return; l.push(x); for (const k of Object.keys(x)) { const y = x[k]; if (Array.isArray(y)) y.forEach(idz); else if (y && typeof y.type === 'string') idz(y); } }; idz(f.body); return l; };
     const wywolanie = (x, nazwa) => !!x && x.type === 'CallExpression' && x.callee.type === 'Identifier' && x.callee.name === nazwa;
-    const zParametrem = (x, f) => x.arguments.length === 1 && x.arguments[0].type === 'Identifier' && !!f.params[0] && x.arguments[0].name === f.params[0].name;
+    const teSameParametry = (args, f) => f.params.length === 2 && f.params.every((p, i) =>
+      p.type === 'Identifier' && args[i]?.type === 'Identifier' && args[i].name === p.name);
+    const zParametrem = (x, f) => x.arguments.length === 2 && teSameParametry(x.arguments, f);
     const odmowa = (g, f, test) => !!g && g.type === 'IfStatement' && !g.alternate && test(g.test) && g.consequent.type === 'ReturnStatement'
       && wywolanie(g.consequent.argument, 'Bev_zastosuj') && zParametrem(g.consequent.argument, f);
     const nie = (nazwa) => (t) => t.type === 'UnaryExpression' && t.operator === '!' && wywolanie(t.argument, nazwa) && !t.argument.arguments.length;
@@ -1952,23 +1955,23 @@ describe('U2(c): wywołania zakazane i reguła domknięcia części magazynu', (
       if (za.async || za.generator) n.push('Bem_zastosuj: async albo generator');
       const [i0, i1] = za.body.body;
       if (za.body.body.length !== 2) n.push('Bem_zastosuj: nie dokładnie dwie instrukcje');
-      if (!odmowa(i0, za, nie('Bob_bramkaEcha'))) n.push('Bem_zastosuj: pierwsza instrukcja inna niż if (!Bob_bramkaEcha()) return Bev_zastosuj(env);');
-      if (!i1 || i1.type !== 'ReturnStatement' || !wywolanie(i1.argument, 'Bem_zastosujEcho') || !zParametrem(i1.argument, za)) n.push('Bem_zastosuj: druga instrukcja inna niż return Bem_zastosujEcho(env);');
+      if (!odmowa(i0, za, nie('Bob_bramkaEcha'))) n.push('Bem_zastosuj: pierwsza instrukcja inna niż if (!Bob_bramkaEcha()) return Bev_zastosuj(env, expected);');
+      if (!i1 || i1.type !== 'ReturnStatement' || !wywolanie(i1.argument, 'Bem_zastosujEcho') || !zParametrem(i1.argument, za)) n.push('Bem_zastosuj: druga instrukcja inna niż return Bem_zastosujEcho(env, expected);');
     }
     const ze = dekl.get('Bem_zastosujEcho');
     if (!ze) n.push('brak deklaracji Bem_zastosujEcho');
     else {
       if (!ze.async || ze.generator) n.push('Bem_zastosujEcho: nie async');
       const [j0, j1] = ze.body.body;
-      if (!odmowa(j0, ze, nie('Bob_bramka'))) n.push('Bem_zastosujEcho: pierwsza instrukcja inna niż if (!Bob_bramka()) return Bev_zastosuj(env);');
-      if (!odmowa(j1, ze, (t) => wywolanie(t, 'Bem_kolejka') && !t.arguments.length)) n.push('Bem_zastosujEcho: druga instrukcja inna niż if (Bem_kolejka()) return Bev_zastosuj(env);');
+      if (!odmowa(j0, ze, nie('Bob_bramka'))) n.push('Bem_zastosujEcho: pierwsza instrukcja inna niż if (!Bob_bramka()) return Bev_zastosuj(env, expected);');
+      if (!odmowa(j1, ze, (t) => wywolanie(t, 'Bem_kolejka') && !t.arguments.length)) n.push('Bem_zastosujEcho: druga instrukcja inna niż if (Bem_kolejka()) return Bev_zastosuj(env, expected);');
       const w = wezlyF(ze);
       const zast = w.filter((x) => wywolanie(x, 'Bev_zastosuj'));
-      if (zast.length !== 3 || zast.filter((x) => x.arguments.length === 2).length !== 1 || zast.filter((x) => zParametrem(x, ze)).length !== 2) n.push('Bem_zastosujEcho: Bev_zastosuj nie dwa razy z parametrem i raz z dwoma argumentami');
+      if (zast.length !== 3 || zast.filter((x) => x.arguments.length === 3 && teSameParametry(x.arguments, ze)).length !== 1 || zast.filter((x) => zParametrem(x, ze)).length !== 2) n.push('Bem_zastosujEcho: Bev_zastosuj nie dwa razy z parametrem i raz z dwoma argumentami');
       const czekania = w.filter((x) => x.type === 'AwaitExpression');
-      if (czekania.length !== 1 || !wywolanie(czekania[0].argument, 'Bev_zastosuj') || czekania[0].argument.arguments.length !== 2) n.push('Bem_zastosujEcho: await inne niż jedno na Bev_zastosuj(env, kolektor)');
+      if (czekania.length !== 1 || !wywolanie(czekania[0].argument, 'Bev_zastosuj') || (czekania[0].argument.arguments.length !== 3 || !teSameParametry(czekania[0].argument.arguments, ze))) n.push('Bem_zastosujEcho: await inne niż jedno na Bev_zastosuj(env, expected, kolektor)');
       const zm = w.filter((x) => wywolanie(x, 'Bem_zmiana')).sort((a, b) => a.start - b.start);
-      const kol = czekania.length && czekania[0].argument.arguments[1] && czekania[0].argument.arguments[1].type === 'Identifier' ? czekania[0].argument.arguments[1].name : null;
+      const kol = czekania.length && czekania[0].argument.arguments[2] && czekania[0].argument.arguments[2].type === 'Identifier' ? czekania[0].argument.arguments[2].name : null;
       const pole = (x, nazwa) => !!x && x.type === 'MemberExpression' && !x.computed && x.object.type === 'Identifier' && x.object.name === kol && x.property.type === 'Identifier' && x.property.name === nazwa;
       const forma = (x, rodzaj, nazwa) => x.arguments.length === 3 && x.arguments[0].type === 'Literal' && x.arguments[0].value === rodzaj && pole(x.arguments[1], nazwa) && pole(x.arguments[2], 's');
       if (zm.length !== 2 || !forma(zm[0], 'snap', 'echo') || !forma(zm[1], 'stomb', 'kosz')) n.push("Bem_zastosujEcho: Bem_zmiana nie dokładnie dwa razy: 'snap' z kol.echo, potem 'stomb' z kol.kosz");
@@ -2191,26 +2194,26 @@ describe('U2(c): wywołania zakazane i reguła domknięcia części magazynu', (
       // E2-PR3c4: hak karty notatki.
       "function Bem_wlasciciel(id, s) { if (!Bob_bramka()) return; try { Bem_zmiana('pnote', id, s && s.Bses_s ? s : Bses_opcje(null)); } catch (x) { } }",
       // E3-PR0c: odsyłanie poprawionych wizyt.
-      'function Bem_zastosuj(env) { if (!Bob_bramkaEcha()) return Bev_zastosuj(env); return Bem_zastosujEcho(env); }',
+      'function Bem_zastosuj(env, expected) { if (!Bob_bramkaEcha()) return Bev_zastosuj(env, expected); return Bem_zastosujEcho(env, expected); }',
       // E3-PR0d: odsyłanie wpisów Kosza — drugie Bem_zmiana ('stomb', kol.kosz, kol.s) po odsyłaniu wersji.
-      "async function Bem_zastosujEcho(env) { if (!Bob_bramka()) return Bev_zastosuj(env); if (Bem_kolejka()) return Bev_zastosuj(env); const kol = {}; const w = await Bev_zastosuj(env, kol); if (Array.isArray(kol.echo) && kol.echo.length) Bem_zmiana('snap', kol.echo, kol.s); if (Array.isArray(kol.kosz) && kol.kosz.length) Bem_zmiana('stomb', kol.kosz, kol.s); return w; }",
+      "async function Bem_zastosujEcho(env, expected) { if (!Bob_bramka()) return Bev_zastosuj(env, expected); if (Bem_kolejka()) return Bev_zastosuj(env, expected); const kol = {}; const w = await Bev_zastosuj(env, expected, kol); if (Array.isArray(kol.echo) && kol.echo.length) Bem_zmiana('snap', kol.echo, kol.s); if (Array.isArray(kol.kosz) && kol.kosz.length) Bem_zmiana('stomb', kol.kosz, kol.s); return w; }",
     ].join('\n');
     expect(analizujBem(DOBRA)).toEqual([]);
     const czerwone = [
       // E3-PR0c: praca przed przełącznikiem, Bem_zastosuj async, bez bramki albo warunku kolejki w Bem_zastosujEcho,
       // emisja przed await, drugie await, przełącznik w innej funkcji, Bev_zastosuj w innej funkcji, inny rodzaj emisji.
-      DOBRA.replace('function Bem_zastosuj(env) { if (!Bob_bramkaEcha())', 'function Bem_zastosuj(env) { Bem_kolejka(); if (!Bob_bramkaEcha())'),
-      DOBRA.replace('function Bem_zastosuj(env) {', 'async function Bem_zastosuj(env) {'),
-      DOBRA.replace('function Bem_zastosuj(env) { if (!Bob_bramkaEcha()) return Bev_zastosuj(env);', 'function Bem_zastosuj(env) { if (!Bob_bramkaEcha()) return Bev_zastosuj(env, {});'),
-      DOBRA.replace('async function Bem_zastosujEcho(env) { if (!Bob_bramka()) return Bev_zastosuj(env); ', 'async function Bem_zastosujEcho(env) { '),
-      DOBRA.replace(' if (Bem_kolejka()) return Bev_zastosuj(env); const kol', ' const kol'),
-      DOBRA.replace("const w = await Bev_zastosuj(env, kol); if (Array.isArray(kol.echo) && kol.echo.length) Bem_zmiana('snap', kol.echo, kol.s);", "Bem_zmiana('snap', kol.echo, kol.s); const w = await Bev_zastosuj(env, kol);"),
+      DOBRA.replace('function Bem_zastosuj(env, expected) { if (!Bob_bramkaEcha())', 'function Bem_zastosuj(env, expected) { Bem_kolejka(); if (!Bob_bramkaEcha())'),
+      DOBRA.replace('function Bem_zastosuj(env, expected) {', 'async function Bem_zastosuj(env, expected) {'),
+      DOBRA.replace('function Bem_zastosuj(env, expected) { if (!Bob_bramkaEcha()) return Bev_zastosuj(env, expected);', 'function Bem_zastosuj(env, expected) { if (!Bob_bramkaEcha()) return Bev_zastosuj(env, {});'),
+      DOBRA.replace('async function Bem_zastosujEcho(env, expected) { if (!Bob_bramka()) return Bev_zastosuj(env, expected); ', 'async function Bem_zastosujEcho(env, expected) { '),
+      DOBRA.replace(' if (Bem_kolejka()) return Bev_zastosuj(env, expected); const kol', ' const kol'),
+      DOBRA.replace("const w = await Bev_zastosuj(env, expected, kol); if (Array.isArray(kol.echo) && kol.echo.length) Bem_zmiana('snap', kol.echo, kol.s);", "Bem_zmiana('snap', kol.echo, kol.s); const w = await Bev_zastosuj(env, expected, kol);"),
       DOBRA.replace("Bem_zmiana('stomb', kol.kosz, kol.s); return w; }", "Bem_zmiana('stomb', kol.kosz, kol.s); await Bem_gotowe(); return w; }"),
       DOBRA.replace("Bem_zmiana('snap', kol.echo, kol.s); if (Array", "Bem_zmiana('pnote', kol.echo, kol.s); if (Array"),
       // E3-PR0d: bez odsyłania wpisów (forma E3-PR0c), 'stomb' przed await, dwa razy 'stomb', 'stomb' przed 'snap', inny
       // rodzaj zamiast 'stomb', lista wersji zamiast listy wpisów.
       DOBRA.replace(" if (Array.isArray(kol.kosz) && kol.kosz.length) Bem_zmiana('stomb', kol.kosz, kol.s);", ''),
-      DOBRA.replace('const w = await Bev_zastosuj(env, kol);', "Bem_zmiana('stomb', kol.kosz, kol.s); const w = await Bev_zastosuj(env, kol);").replace(" if (Array.isArray(kol.kosz) && kol.kosz.length) Bem_zmiana('stomb', kol.kosz, kol.s);", ''),
+      DOBRA.replace('const w = await Bev_zastosuj(env, expected, kol);', "Bem_zmiana('stomb', kol.kosz, kol.s); const w = await Bev_zastosuj(env, expected, kol);").replace(" if (Array.isArray(kol.kosz) && kol.kosz.length) Bem_zmiana('stomb', kol.kosz, kol.s);", ''),
       DOBRA.replace("Bem_zmiana('stomb', kol.kosz, kol.s); return w; }", "Bem_zmiana('stomb', kol.kosz, kol.s); Bem_zmiana('stomb', kol.kosz, kol.s); return w; }"),
       DOBRA.replace("if (Array.isArray(kol.echo) && kol.echo.length) Bem_zmiana('snap', kol.echo, kol.s); if (Array.isArray(kol.kosz) && kol.kosz.length) Bem_zmiana('stomb', kol.kosz, kol.s);", "if (Array.isArray(kol.kosz) && kol.kosz.length) Bem_zmiana('stomb', kol.kosz, kol.s); if (Array.isArray(kol.echo) && kol.echo.length) Bem_zmiana('snap', kol.echo, kol.s);"),
       DOBRA.replace("Bem_zmiana('stomb', kol.kosz, kol.s); return w; }", "Bem_zmiana('pnote', kol.kosz, kol.s); return w; }"),

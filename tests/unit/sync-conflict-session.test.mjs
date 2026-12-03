@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { naglowek, sprzatnij, urzadzenie, zaladujSync } from './sesja-zapisu-uprzaz.mjs';
+import { fictionalSnapshotHead } from '../support/fictional-snapshot.mjs';
+import { atrapaChmury, naglowek, sprzatnij, urzadzenie, zaladujSync } from './sesja-zapisu-uprzaz.mjs';
 
 afterEach(sprzatnij);
 
@@ -8,14 +9,18 @@ describe('Oczekujące operacje synchronizacji pozostają w sesji, która je rozp
     const d = await urzadzenie();
     await d.v.savePatient(naglowek(1), {dedup: false});
     const material = await d.v.getSyncMaterial();
-    const before = { registered: true, localEtag: 'FIKCYJNY-etag' };
+    const server = atrapaChmury();
+    const { etag } = await server.wgrajKonto(d);
+    const before = { registered: true, localEtag: etag };
     const attempted = Promise.withResolvers();
     const response = Promise.withResolvers();
-    const fetch = vi.fn(() => {
+    const fetch = vi.fn((url, opts) => {
+      if (!new URL(url).pathname.endsWith('/snapshot-commit')) return server.fetch(url, opts);
       attempted.resolve();
       return response.promise;
     });
     zaladujSync(d, { fetch });
+    await d.v.confirmLegacySnapshot(fictionalSnapshotHead(material.slotId, server.sloty.get(material.slotId).body, {etag}), true);
     d.sync._saveSyncState(material.slotId, before);
     d.win.sessionStorage.setItem('vilda-sync-pulled-v1', '1');
     const running = d.sync.syncPush();
@@ -28,7 +33,8 @@ describe('Oczekujące operacje synchronizacji pozostają w sesji, która je rozp
     await d.przelacz(konto);
     const cancelled = await settled;
     expect(cancelled.map(x => x.reason?.code)).toEqual(['SESSION_CHANGED', 'SESSION_CHANGED']);
-    expect(fetch.mock.calls.map(([url, opts]) => [new URL(url).pathname, opts?.method])).toEqual([['/v1/slots/' + material.slotId + '/blob', 'PUT']]);
+    const base = '/v4/slots/' + material.slotId;
+    expect(fetch.mock.calls.map(([url, opts]) => [new URL(url).pathname, opts?.method])).toEqual([[base + '/snapshot', 'GET'], [base + '/snapshot-commit', 'POST']]);
     expect(d.sync._loadSyncState(material.slotId)).toEqual(before);
     expect(d.po().zapisy).toEqual([]);
   });

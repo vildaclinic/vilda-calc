@@ -28,17 +28,17 @@ import { podlaczAtrapeDoKontekstu } from '../support/atrapa-workera-route.mjs';
 //    E2-PR5c (P-DZIENNIK-ZDARZEN) porzucone zmiany nie wracają przy przeglądzie kolejki (także w trakcie przeglądu
 //    z odblokowania strony) ani po przeładowaniu strony.
 // E2-PR6 (PR włączający, wiersz 12 planu) — przypadki 12–13 na końcu pliku: dwa urządzenia bez klucza flagi (dziennik
-//    domyślnie włączony; A to kontekst strony, w atrapie urządzenie 'strona'). 12) PUT /blob urządzenia A zablokowany (r2_error): nowa karta i notatka z A docierają do B
+//    domyślnie włączony; A to kontekst strony, w atrapie urządzenie 'strona'). 12) POST /snapshot-commit urządzenia A zablokowany (r2_error): nowa karta i notatka z A docierają do B
 //    samymi zdarzeniami (POST /events, drenaż stronami u B), bez POST /delta i bez udanej pełnej wysyłki A.
-//    13) PUT /blob liczony: po zdarzeniach i pełnej wysyłce A, B po pobraniu ma te same karty i notatki co A.
+//    13) POST /snapshot-commit liczony: po zdarzeniach i pełnej wysyłce A, B po pobraniu ma te same karty i notatki co A.
 // Własne, fikcyjne konto sejfu w efemerycznym profilu przeglądarki; dane wyłącznie FIKCYJNE.
 test.use({ serviceWorkers: 'block' });
 
 const HASLO = 'E2e#Zdarzenia!26cc';
-const ORIGIN = 'http://127.0.0.1:4173';
+const testOrigin = () => new URL(test.info().project.use.baseURL).origin;
 
 async function przygotuj(page, context, flaga) {
-  const atrapa = utworzAtrapeWorkera({ tryb: 'v37a', eventsEnabled: true, originy: [ORIGIN], zegar: () => Date.now() });
+  const atrapa = utworzAtrapeWorkera({ tryb: 'v37a', eventsEnabled: true, originy: [testOrigin()], zegar: () => Date.now() });
   await podlaczAtrapeDoKontekstu(context, atrapa);
   await page.addInitScript((f) => {
     try {
@@ -151,7 +151,7 @@ async function zalogujStrone(page, flaga, { inicjuj = true } = {}) {
   await page.waitForFunction(() => Boolean(window.VildaVault));
 }
 async function przygotujNadawce(page, context, flaga) {
-  const atrapa = utworzAtrapeWorkera({ tryb: 'v37a', eventsEnabled: true, originy: [ORIGIN], zegar: () => Date.now() });
+  const atrapa = utworzAtrapeWorkera({ tryb: 'v37a', eventsEnabled: true, originy: [testOrigin()], zegar: () => Date.now() });
   await podlaczAtrapeDoKontekstu(context, atrapa);
   await zalogujStrone(page, flaga);
   const userId = await page.evaluate(async (pw) => (await window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 })).userId, HASLO);
@@ -281,7 +281,7 @@ async function drugieUrzadzenie(browser, context, atrapa, userId) {
   }, [userId, HASLO]);
   return { ctxB, pageB, ...b };
 }
-const kursorStrony = (page, slot) => page.evaluate((s) => Number(window.localStorage.getItem('vilda-sync-cursor-v1:' + s) || 0), slot);
+const kursorStrony = (page, slot) => page.evaluate((s) => window.VildaSync.getChangesCursor(s), slot);
 const ramkaZAtrapy = (atrapa, eid) => {
   const r = atrapa.ramki.filter((x) => x.ramka.type === 'delta' && (!eid || x.ramka.eid === eid)).at(-1);
   return r ? JSON.parse(JSON.stringify(r.ramka)) : null;
@@ -315,10 +315,10 @@ test("E2-PR4e1: vilda-event-log-v1 = '1' — dwa urządzenia: notatka idzie kole
     await expect.poll(() => pageB.evaluate(async (p) => (await window.VildaVault.listPatientNotesForPatient(p)).map((n) => n.title), pid), { timeout: 15_000 }).toEqual(['Fikcyjna notatka e2e']);
     expect(await kursorStrony(pageB, slot), 'kursor B o jeden').toBe(k0 + 1);
     await expect.poll(() => pageB.evaluate(() => window.__scalone), { timeout: 5_000 }).toBeGreaterThan(0);
-    // A: ta sama ramka — własne zdarzenie, kursor A bez zmian
+    // Własne potwierdzone zdarzenie też zalicza następny numer.
     const kA = await kursorStrony(page, slot);
-    expect(await page.evaluate((r) => window.VildaSync.applyRealtimeFrame(r), fr)).toEqual({ ok: true, powod: null, status: 'wlasne', kursor: false, zmiana: false });
-    expect(await kursorStrony(page, slot)).toBe(kA);
+    expect(await page.evaluate((r) => window.VildaSync.applyRealtimeFrame(r), fr)).toEqual({ ok: true, powod: null, status: 'wlasne', kursor: true, zmiana: false });
+    expect(await kursorStrony(page, slot)).toBe(kA + 1);
     expect(naruszenia(atrapa)).toEqual([]);
   } finally {
     await ctxB.close();
@@ -540,6 +540,12 @@ test("E2-PR5a: vilda-event-log-v1 = '1' — Ustawienia w ramce powłoki (ustawie
   // skrypt startowy testu działa też w ramce i wyłącza synchronizację we wspólnym localStorage — włącznik z powrotem
   await page.evaluate(() => window.localStorage.setItem('vilda-sync-enabled-v1', 'true'));
   const ramka = page.frameLocator('#ramkaUstawien');
+  // The account and its first cloud copy were created here. An initial probe may
+  // finish while Settings opens. Keep this device's pending local edits.
+  for (const view of [page, ramka]) {
+    const keepLocal = view.getByRole('button', {name:'Zacznij od nowa (nie pobieraj)',exact:true});
+    await page.addLocatorHandler(keepLocal, button => button.click());
+  }
   await page.evaluate(() => {
     const d = document.getElementById('ramkaUstawien').contentWindow.document;
     d.getElementById('settings-section-sync').open = true;
@@ -657,7 +663,7 @@ test("E2-PR5b: vilda-event-log-v1 = '1' — Ustawienia: zmiany odrzucone przez s
   expect(naruszenia(atrapa)).toEqual([]);
 });
 
-const pelneWysylki = (atrapa, u) => atrapa.zadania.filter((z) => z.trasa === 'blob-put' && z.urzadzenie === u && z.status === 200).length;
+const pelneWysylki = (atrapa, u) => atrapa.zadania.filter((z) => z.trasa === 'snapshot-commit' && z.urzadzenie === u && z.status === 200).length;
 const zapiszKarteINotatke = (page, imie) => page.evaluate(async (n) => {
   const p = await window.VildaVault.savePatient({
     name: `Testowa ${n}`,
@@ -676,14 +682,14 @@ const stanKart = (page) => page.evaluate(async () => {
   return { karty, notatki: notatki.sort() };
 });
 
-test('E2-PR6: bez klucza flagi — dwa urządzenia, PUT /blob urządzenia A zablokowany: nowa karta i notatka z A docierają do B samymi zdarzeniami', async ({ page, context, browser }) => {
+test('E2-PR6: bez klucza flagi — dwa urządzenia, POST /snapshot-commit urządzenia A zablokowany: nowa karta i notatka z A docierają do B samymi zdarzeniami', async ({ page, context, browser }) => {
   test.setTimeout(150_000);
   const { atrapa, userId } = await przygotujNadawce(page, context, null);
   expect(await page.evaluate(() => [window.localStorage.getItem('vilda-event-log-v1'), window.VildaSync.isEventLogEnabled()])).toEqual([null, true]);
   const { ctxB, pageB, log } = await drugieUrzadzenie(browser, context, atrapa, userId);
   try {
     expect(log, 'B bez klucza flagi: dziennik włączony').toBe(true);
-    atrapa.usterka({ gdy: { trasa: 'blob-put', urzadzenie: 'strona', ile: 100 }, kod: 'r2_error' });
+    atrapa.usterka({ gdy: { trasa: 'snapshot-commit', urzadzenie: 'strona', ile: 100 }, kod: 'r2_error' });
     const pelnePrzed = pelneWysylki(atrapa, 'strona');
     const przed = zadaniaEvents(atrapa).length;
     const pid = await zapiszKarteINotatke(page, 'Ewa');
@@ -695,7 +701,7 @@ test('E2-PR6: bez klucza flagi — dwa urządzenia, PUT /blob urządzenia A zabl
     await page.evaluate(() => window.VildaSync.syncPull({ czekajNaDrenaz: true }));
     const push = await page.evaluate(() => window.VildaSync.syncPush().then((r) => ({ ok: true, a: r && r.action }), (e) => ({ ok: false, kod: e && e.code })));
     expect(push, 'pełna wysyłka A odrzucona przez serwer').toEqual({ ok: false, kod: 'UPLOAD_FAILED' });
-    expect(atrapa.zadania.filter((z) => z.trasa === 'blob-put' && z.urzadzenie === 'strona').length, 'pełna wysyłka A próbowała').toBeGreaterThan(0);
+    expect(atrapa.zadania.filter((z) => z.trasa === 'snapshot-commit' && z.urzadzenie === 'strona').length, 'pełna wysyłka A próbowała').toBeGreaterThan(0);
     expect(pelneWysylki(atrapa, 'strona'), 'bez udanej pełnej wysyłki A').toBe(pelnePrzed);
     expect(atrapa.zadania.filter((z) => z.trasa === 'delta'), 'bez POST /delta').toEqual([]);
     await pageB.evaluate(() => window.VildaSync.syncPull({ czekajNaDrenaz: true }));
@@ -710,7 +716,7 @@ test('E2-PR6: bez klucza flagi — dwa urządzenia, PUT /blob urządzenia A zabl
   }
 });
 
-test('E2-PR6: bez klucza flagi — dwa urządzenia, PUT /blob liczony: po zdarzeniach i pełnej wysyłce A urządzenie B ma te same karty i notatki co A', async ({ page, context, browser }) => {
+test('E2-PR6: bez klucza flagi — dwa urządzenia, POST /snapshot-commit liczony: po zdarzeniach i pełnej wysyłce A urządzenie B ma te same karty i notatki co A', async ({ page, context, browser }) => {
   test.setTimeout(150_000);
   const { atrapa, userId } = await przygotujNadawce(page, context, null);
   const { ctxB, pageB, log } = await drugieUrzadzenie(browser, context, atrapa, userId);

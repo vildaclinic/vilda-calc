@@ -195,6 +195,28 @@ html.vilda-patient-database-open:not(.vilda-embedded) body > .desktop-layout > .
   text-align: left
 }
 
+
+.vilda-cloud-publication-warning {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 2147483646;
+  max-height: 45vh;
+  overflow: auto;
+  padding: var(--space-10px) var(--space-16px) max(var(--space-10px), env(safe-area-inset-bottom));
+  border-top: var(--border-emphasis) solid var(--warning);
+  background: var(--warning-bg);
+  color: var(--text);
+  text-align: left;
+}
+
+.vilda-cloud-publication-warning p {
+  margin: 0;
+}
+
+.vilda-cloud-publication-warning [role=alert] {
+  margin-bottom: var(--space-6px);
+}
+
 .vilda-auth-warning-banner:before {
   content: "\26a0  "
 }

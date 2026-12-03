@@ -1,4 +1,8 @@
-// E2-PR0 — zapis bazowy dzisiejszego vilda_sync.js (e49ff33e) jako stałe oczekiwania: lista żądań do workera, kolejność
+// Aktualny kontrakt: obie ścieżki /changes pobierają najwyżej 200 wpisów. Potwierdzony kursor dotyczy
+// jednego konta i slotu. Pełne pobranie sprawdza aktualny odcisk i przejmuje pokrycie dziennika ze scalonej kopii.
+// Poniższe notatki opisują pochodzenie scenariuszy i zachowanie ich pierwotnych wersji.
+//
+// E2-PR0 — zapis bazowy vilda_sync.js (e49ff33e) jako stałe oczekiwania: lista żądań do workera, kolejność
 // zdarzeń synchronizacji (onSyncStart/Complete/Error, vilda:sync-* w dokumencie), żądania blokad vilda-sync-* i zapisy
 // kluczy vilda-sync-* / vilda-cloud-etag-* w localStorage i sessionStorage. Dwa urządzenia jednego konta (A i bliźniak B)
 // i osobne konto C na atrapie workera (tests/support/atrapa-workera-sync.mjs) przez uprząż urządzeń
@@ -21,11 +25,11 @@
 //   B2  zwykły cykl (A, syncFull: pobranie + drenaż + wysyłka; echo własnej delty karty 2).
 //   B3  pobranie z kursorem po zmianie ETagu (B, kursor 1, w dzienniku seq 2).
 //   B4  pobranie z kursorem, ETag bez zmian (B, kursor 2, w dzienniku seq 3).
-//   B5  304 — usterka POZA KONTRAKTEM: /status oddaje nieaktualny ETag (jak opóźniony odczyt KV).
+//   B5  odmowa zastosowania — usterka POZA KONTRAKTEM: /status oddaje nieaktualny ETag (jak opóźniony odczyt KV).
 //   B6  404 no-remote-blob (C, slot tylko tożsamości).
 //   B7  brak slotu (C, nowe konto bez rejestracji): 401 → not-registered, bez drenażu.
 //   B8  drugie pobranie w trakcie drenażu pierwszego (B; jedno /changes).
-//   B9  pierwsze pobranie przy kilku wierszach i zaślepce (B; kursor na najwyższy numer, także zaślepki; v36 bez zaślepek).
+//   B9  pierwsze pobranie przy kilku wierszach i zaślepce (B; kursor na ostatni zastosowany wpis, przed zaślepką; v36 bez zaślepek).
 //   B10 błąd /status 500 (B; onSyncError STATUS_FAILED, bez drenażu i zapisów kluczy).
 //   B11 429 na /changes (B; dziś cisza: kursor stoi). B12 503 hub_unavailable na /changes (tylko v37a; dziś cisza).
 //       E2-PR1 zmienia B11 i B12 tylko przy włączonej fladze.
@@ -141,10 +145,14 @@ const KROKI = {
   B3: (s) => zBrama(s, s.B, () => s.B.sync.syncPull(), (r) => r.action),
   P6: (s) => zapiszIWyslij(s, 4),
   B4: (s) => zBrama(s, s.B, () => s.B.sync.syncPull(), (r) => r.action),
-  B5(s) {
+  async B5(s) {
     // POZA KONTRAKTEM: nieaktualny odczyt KV — /status podaje inny ETag niż blob (If-None-Match klienta = bieżący).
     s.atrapa.usterka({ gdy: { trasa: 'status', urzadzenie: 'B' }, zmien: (o) => ({ ...o, cialo: JSON.stringify({ ...JSON.parse(o.cialo), etag: 'f'.repeat(32) }), naglowki: { ...o.naglowki, etag: `"${'f'.repeat(32)}"` } }) });
-    return zBrama(s, s.B, () => s.B.sync.syncPull(), (r) => r.action);
+    const result=await s.B.sync.syncPull().then(() => null, error => error);
+    expect(result).toMatchObject({code:'SYNC_SNAPSHOT_UNVERIFIED'});
+    s.B.zaznacz('rozstrzygnięte '+result.code);
+    await cisza(s.wszystkie());
+    return result;
   },
   P8: (s) => zapiszIWyslij(s, 8),
   async B8(s) {
@@ -193,132 +201,165 @@ const KROKI = {
   B13: (s) => zBrama(s, s.A, () => s.A.sync.syncFull(), (r) => `${r.pull.action}/${r.push.action}`),
 };
 
+const GLOWA = '→ GET /v4/slots/<slot>/snapshot?challenge=<redacted> [Bearer]';
+function zapisKopii(rewizja, kursor) {
+  const poprzedni = rewizja===1 ? 'none' : (rewizja-1).toString(16).padStart(32,'0');
+  return `→ POST /v4/slots/<slot>/snapshot-commit?revision=${rewizja}&previous=${poprzedni}&digest=<redacted>&coveredThrough=${kursor} [Bearer]`;
+}
+
 const SCENARIUSZE = [
   {
     id: 'B0', nazwa: 'rejestracja (A, syncPush, nowy slot)', przygotuj: [], urzadzenie: 'A',
-    os: ['start push', '→ POST /v1/slots/<slot>/register [X-Auth-Token-Hash]', '← 201', 'koniec push registered'],
-    magazyn: ['set localStorage vilda-sync-state-v1:<slot>'],
+    os: [
+      'start push', GLOWA, '← 200', zapisKopii(1,0), '← 201', GLOWA, '← 200', 'koniec push registered',
+    ],
+    magazyn: [
+      'set localStorage vilda-sync-state-v1:<slot>',
+    ],
     wynik: (r) => expect(r.action).toBe('registered'),
   },
   {
     id: 'B1', nazwa: 'pierwsze pobranie (B, delta karty 2 w dzienniku)', przygotuj: ['B0', 'P2'], urzadzenie: 'B',
     os: [
-      'blokada vilda-sync-pierwsze-pobranie-v1 exclusive', 'start pull',
+      'blokada vilda-sync-pierwsze-pobranie-v1 exclusive', 'start pull', GLOWA, '← 200',
       '→ GET /v1/slots/<slot>/status [Bearer]', '← 200', '→ GET /v1/slots/<slot>/blob [Bearer]', '← 200',
-      'vilda:sync-download-progress download', 'vilda:sync-download-progress decrypt', 'vilda:sync-stale-device',
-      '→ GET /v1/slots/<slot>/changes?since=0 [Bearer]', 'koniec pull merged', 'test: rozstrzygnięte merged', '← 200',
-      'vilda:sync-merged changes-drain',
+      'vilda:sync-download-progress download', 'vilda:sync-download-progress decrypt', GLOWA, '← 200',
+      'vilda:sync-stale-device', '→ GET /v1/slots/<slot>/changes?since=0&limit=200 [Bearer]',
+      'koniec pull merged', 'test: rozstrzygnięte merged', '← 200', 'vilda:sync-merged changes-drain',
     ],
     magazyn: [
-      'remove localStorage vilda-cloud-etag-v1:<slot>', 'remove localStorage vilda-sync-cursor-v1:<slot>',
-      'set localStorage vilda-sync-state-v1:<slot>', 'set localStorage vilda-sync-state-v1:<slot>',
-      'set sessionStorage vilda-sync-pulled-v1', 'set localStorage vilda-sync-cursor-v1:<slot>',
+      'remove localStorage vilda-cloud-etag-v1:<slot>',
+      'remove localStorage vilda-sync-cursor-v2:0:<slot>:<użytkownik>',
+      'remove localStorage vilda-sync-cursor-v1:<slot>', 'set localStorage vilda-sync-state-v1:<slot>',
+      'set localStorage vilda-sync-state-v1:<slot>', 'set sessionStorage vilda-sync-pulled-v1',
+      'set localStorage vilda-sync-cursor-v2:0:<slot>:<użytkownik>',
     ],
     kursor: 1,
   },
   {
     id: 'B2', nazwa: 'zwykły cykl (A, syncFull: pobranie, drenaż, wysyłka)', przygotuj: ['B0', 'P2', 'B1', 'P4'], urzadzenie: 'A',
     os: [
-      'start full', 'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull',
-      '→ GET /v1/slots/<slot>/status [Bearer]', '← 200', '→ GET /v1/slots/<slot>/changes?since=0 [Bearer]',
-      'koniec pull up-to-date', 'start push', '→ PUT /v1/slots/<slot>/blob [Bearer, If-Match]', '← 200',
-      'koniec push uploaded', 'koniec full', 'test: rozstrzygnięte up-to-date/uploaded', '← 200', 'vilda:sync-merged changes-drain',
+      'start full', 'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull', GLOWA, '← 200',
+      '→ GET /v1/slots/<slot>/status [Bearer]', '← 200',
+      '→ GET /v1/slots/<slot>/changes?since=0&limit=200 [Bearer]', 'koniec pull up-to-date', 'start push', GLOWA,
+      '← 200', zapisKopii(2,0), '← 200', GLOWA, '← 200', 'koniec push uploaded', 'koniec full',
+      'test: rozstrzygnięte up-to-date/uploaded', '← 200', 'vilda:sync-merged changes-drain',
     ],
-    magazyn: ['set sessionStorage vilda-sync-pulled-v1', 'set localStorage vilda-sync-state-v1:<slot>', 'set localStorage vilda-sync-cursor-v1:<slot>'],
+    magazyn: [
+      'set sessionStorage vilda-sync-pulled-v1', 'set localStorage vilda-sync-state-v1:<slot>',
+      'set localStorage vilda-sync-cursor-v2:0:<slot>:<użytkownik>',
+    ],
     kursor: 1,
   },
   {
     id: 'B3', nazwa: 'pobranie z kursorem po zmianie ETagu (B, kursor 1)', przygotuj: ['B0', 'P2', 'B1', 'P4', 'B2', 'P5'], urzadzenie: 'B',
     os: [
-      'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull',
-      '→ GET /v1/slots/<slot>/status [Bearer]', '← 200', '→ GET /v1/slots/<slot>/blob [Bearer, If-None-Match]', '← 200',
-      'vilda:sync-download-progress download', 'vilda:sync-download-progress decrypt', 'vilda:sync-stale-device',
-      '→ GET /v1/slots/<slot>/changes?since=1 [Bearer]', 'koniec pull merged', 'test: rozstrzygnięte merged', '← 200',
-      'vilda:sync-merged changes-drain',
+      'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull', GLOWA, '← 200',
+      '→ GET /v1/slots/<slot>/status [Bearer]', '← 200', '→ GET /v1/slots/<slot>/blob [Bearer]', '← 200',
+      'vilda:sync-download-progress download', 'vilda:sync-download-progress decrypt', GLOWA, '← 200',
+      'vilda:sync-stale-device', '→ GET /v1/slots/<slot>/changes?since=1&limit=200 [Bearer]',
+      'koniec pull merged', 'test: rozstrzygnięte merged', '← 200', 'vilda:sync-merged changes-drain',
     ],
-    magazyn: ['set localStorage vilda-sync-state-v1:<slot>', 'set sessionStorage vilda-sync-pulled-v1', 'set localStorage vilda-sync-cursor-v1:<slot>'],
+    magazyn: [
+      'set localStorage vilda-sync-state-v1:<slot>', 'set sessionStorage vilda-sync-pulled-v1',
+      'set localStorage vilda-sync-cursor-v2:0:<slot>:<użytkownik>',
+    ],
     kursor: 2,
   },
   {
     id: 'B4', nazwa: 'pobranie z kursorem, ETag bez zmian (B, kursor 2)', przygotuj: ['B0', 'P2', 'B1', 'P4', 'B2', 'P5', 'B3', 'P6'], urzadzenie: 'B',
     os: [
-      'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull',
-      '→ GET /v1/slots/<slot>/status [Bearer]', '← 200', '→ GET /v1/slots/<slot>/changes?since=2 [Bearer]',
-      'koniec pull up-to-date', 'test: rozstrzygnięte up-to-date', '← 200', 'vilda:sync-merged changes-drain',
+      'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull', GLOWA, '← 200',
+      '→ GET /v1/slots/<slot>/status [Bearer]', '← 200',
+      '→ GET /v1/slots/<slot>/changes?since=2&limit=200 [Bearer]', 'koniec pull up-to-date',
+      'test: rozstrzygnięte up-to-date', '← 200', 'vilda:sync-merged changes-drain',
     ],
-    magazyn: ['set sessionStorage vilda-sync-pulled-v1', 'set localStorage vilda-sync-cursor-v1:<slot>'],
+    magazyn: [
+      'set sessionStorage vilda-sync-pulled-v1', 'set localStorage vilda-sync-cursor-v2:0:<slot>:<użytkownik>',
+    ],
     kursor: 3,
   },
   {
-    id: 'B5', nazwa: '304 (POZA KONTRAKTEM: nieaktualny ETag w /status)', przygotuj: ['B0', 'P2', 'B1', 'P4', 'B2', 'P5', 'B3', 'P6', 'B4'], urzadzenie: 'B',
+    id: 'B5', nazwa: 'odmowa zatwierdzenia niezgodnego ETag (POZA KONTRAKTEM: nieaktualny ETag w /status)', przygotuj: ['B0', 'P2', 'B1', 'P4', 'B2', 'P5', 'B3', 'P6', 'B4'], urzadzenie: 'B',
     os: [
-      'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull',
-      '→ GET /v1/slots/<slot>/status [Bearer]', '← 200', '→ GET /v1/slots/<slot>/blob [Bearer, If-None-Match]', '← 304',
-      '→ GET /v1/slots/<slot>/changes?since=3 [Bearer]', 'koniec pull up-to-date', 'test: rozstrzygnięte up-to-date', '← 200',
+      'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull', GLOWA, '← 200',
+      '→ GET /v1/slots/<slot>/status [Bearer]', '← 200', 'blad pull SYNC_SNAPSHOT_UNVERIFIED',
+      'test: rozstrzygnięte SYNC_SNAPSHOT_UNVERIFIED',
     ],
-    magazyn: ['set sessionStorage vilda-sync-pulled-v1'],
+    magazyn: [],
     kursor: 3,
     pozaKontraktem: 1,
   },
   {
     id: 'B6', nazwa: '404 no-remote-blob (C, slot tylko tożsamości)', przygotuj: [], urzadzenie: 'C',
     os: [
-      'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull',
-      '→ GET /v1/slots/<slot>/status [Bearer]', '← 200', '→ GET /v1/slots/<slot>/blob [Bearer]', '← 404 blob_not_found',
-      '→ GET /v1/slots/<slot>/changes?since=0 [Bearer]', 'koniec pull no-remote-blob', 'test: rozstrzygnięte no-remote-blob', '← 200',
+      'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull', GLOWA, '← 200',
+      '→ GET /v1/slots/<slot>/status [Bearer]', '← 200', '→ GET /v1/slots/<slot>/blob [Bearer]',
+      '← 404 blob_not_found', GLOWA, '← 200', '→ GET /v1/slots/<slot>/changes?since=0&limit=200 [Bearer]',
+      'koniec pull no-remote-blob', 'test: rozstrzygnięte no-remote-blob', '← 200',
     ],
     magazyn: [
-      'remove localStorage vilda-cloud-etag-v1:<slot>', 'remove localStorage vilda-sync-cursor-v1:<slot>',
-      'set localStorage vilda-sync-state-v1:<slot>', 'set sessionStorage vilda-sync-pulled-v1',
+      'remove localStorage vilda-cloud-etag-v1:<slot>',
+      'remove localStorage vilda-sync-cursor-v2:0:<slot>:<użytkownik>',
+      'remove localStorage vilda-sync-cursor-v1:<slot>', 'set localStorage vilda-sync-state-v1:<slot>',
+      'set sessionStorage vilda-sync-pulled-v1',
     ],
   },
   {
     id: 'B7', nazwa: 'brak slotu (C, 401 → not-registered, bez drenażu)', przygotuj: [], urzadzenie: 'C',
     os: [
-      'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull',
+      'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull', GLOWA, '← 200',
       '→ GET /v1/slots/<slot>/status [Bearer]', '← 401 invalid_credentials', 'koniec pull not-registered',
       'test: rozstrzygnięte not-registered 401',
     ],
-    magazyn: ['set sessionStorage vilda-sync-pulled-v1'],
+    magazyn: [
+      'set sessionStorage vilda-sync-pulled-v1',
+    ],
   },
   {
     id: 'B8', nazwa: 'drugie pobranie w trakcie drenażu pierwszego (B; jedno /changes)',
     przygotuj: ['B0', 'P2', 'B1', 'P4', 'B2', 'P5', 'B3', 'P6', 'B4', 'B5', 'P8'], urzadzenie: 'B',
     os: [
-      'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull',
-      '→ GET /v1/slots/<slot>/status [Bearer]', '← 200', '→ GET /v1/slots/<slot>/changes?since=3 [Bearer]',
-      'koniec pull up-to-date', 'test: pierwsze rozstrzygnięte up-to-date',
-      'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull',
-      '→ GET /v1/slots/<slot>/status [Bearer]', '← 200', 'koniec pull up-to-date', 'test: drugie rozstrzygnięte up-to-date',
-      '← 200', 'vilda:sync-merged changes-drain',
+      'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull', GLOWA, '← 200',
+      '→ GET /v1/slots/<slot>/status [Bearer]', '← 200',
+      '→ GET /v1/slots/<slot>/changes?since=3&limit=200 [Bearer]', 'koniec pull up-to-date',
+      'test: pierwsze rozstrzygnięte up-to-date', 'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull',
+      GLOWA, '← 200', '→ GET /v1/slots/<slot>/status [Bearer]', '← 200', 'koniec pull up-to-date',
+      'test: drugie rozstrzygnięte up-to-date', '← 200', 'vilda:sync-merged changes-drain',
     ],
-    magazyn: ['set sessionStorage vilda-sync-pulled-v1', 'set sessionStorage vilda-sync-pulled-v1', 'set localStorage vilda-sync-cursor-v1:<slot>'],
+    magazyn: [
+      'set sessionStorage vilda-sync-pulled-v1', 'set sessionStorage vilda-sync-pulled-v1',
+      'set localStorage vilda-sync-cursor-v2:0:<slot>:<użytkownik>',
+    ],
     kursor: 4,
     pozaKontraktem: 1,
   },
   {
     id: 'B9', nazwa: 'pierwsze pobranie przy kilku wierszach i zaślepce (B; dwie delty i zaślepka w dzienniku)', przygotuj: ['B0', 'P9'], urzadzenie: 'B',
     os: [
-      'blokada vilda-sync-pierwsze-pobranie-v1 exclusive', 'start pull',
+      'blokada vilda-sync-pierwsze-pobranie-v1 exclusive', 'start pull', GLOWA, '← 200',
       '→ GET /v1/slots/<slot>/status [Bearer]', '← 200', '→ GET /v1/slots/<slot>/blob [Bearer]', '← 200',
-      'vilda:sync-download-progress download', 'vilda:sync-download-progress decrypt', 'vilda:sync-stale-device',
-      '→ GET /v1/slots/<slot>/changes?since=0 [Bearer]', 'koniec pull merged', 'test: rozstrzygnięte merged', '← 200',
-      'vilda:sync-merged changes-drain',
+      'vilda:sync-download-progress download', 'vilda:sync-download-progress decrypt', GLOWA, '← 200',
+      'vilda:sync-stale-device', '→ GET /v1/slots/<slot>/changes?since=0&limit=200 [Bearer]',
+      'koniec pull merged', 'test: rozstrzygnięte merged', '← 200', 'vilda:sync-merged changes-drain',
     ],
     magazyn: [
-      'remove localStorage vilda-cloud-etag-v1:<slot>', 'remove localStorage vilda-sync-cursor-v1:<slot>',
-      'set localStorage vilda-sync-state-v1:<slot>', 'set localStorage vilda-sync-state-v1:<slot>',
-      'set sessionStorage vilda-sync-pulled-v1', 'set localStorage vilda-sync-cursor-v1:<slot>',
+      'remove localStorage vilda-cloud-etag-v1:<slot>',
+      'remove localStorage vilda-sync-cursor-v2:0:<slot>:<użytkownik>',
+      'remove localStorage vilda-sync-cursor-v1:<slot>', 'set localStorage vilda-sync-state-v1:<slot>',
+      'set localStorage vilda-sync-state-v1:<slot>', 'set sessionStorage vilda-sync-pulled-v1',
+      'set localStorage vilda-sync-cursor-v2:0:<slot>:<użytkownik>',
+      'set localStorage vilda-sync-cursor-v2:0:<slot>:<użytkownik>',
     ],
-    // Kursor = najwyższy numer zwróconego wiersza, także zaślepki (v37a: 1, 2, zaślepka 3). v36 czyta lustro R2, w którym
-    // zaślepek nie ma (wiersze 1, 2; headSeq 3), więc kursor 2 — nie headSeq (P-SYNC-KURSOR).
-    kursor: { v37a: 3, v36: 2 },
+    // Zaślepka nie potwierdza zastosowania zdarzenia. Oba tryby zatrzymują się na 2.
+    kursor: 2,
   },
   {
     id: 'B10', nazwa: 'błąd /status 500 (B; onSyncError, bez drenażu i zapisów)', przygotuj: ['B0', 'P2', 'B1'], urzadzenie: 'B',
     os: [
-      'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull',
-      '→ GET /v1/slots/<slot>/status [Bearer]', '← 500 internal_error', 'blad pull STATUS_FAILED', 'test: rozstrzygnięte STATUS_FAILED',
+      'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull', GLOWA, '← 200',
+      '→ GET /v1/slots/<slot>/status [Bearer]', '← 500 internal_error', 'blad pull STATUS_FAILED',
+      'test: rozstrzygnięte STATUS_FAILED',
     ],
     magazyn: [],
     kursor: 1,
@@ -327,11 +368,14 @@ const SCENARIUSZE = [
   {
     id: 'B11', nazwa: '429 na /changes (B; dziś cisza: kursor stoi, bez scalenia)', przygotuj: ['B0', 'P2', 'B1', 'P6'], urzadzenie: 'B',
     os: [
-      'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull',
-      '→ GET /v1/slots/<slot>/status [Bearer]', '← 200', '→ GET /v1/slots/<slot>/changes?since=1 [Bearer]',
-      'koniec pull up-to-date', 'test: rozstrzygnięte up-to-date', '← 429 rate_limited',
+      'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull', GLOWA, '← 200',
+      '→ GET /v1/slots/<slot>/status [Bearer]', '← 200',
+      '→ GET /v1/slots/<slot>/changes?since=1&limit=200 [Bearer]', 'koniec pull up-to-date',
+      'test: rozstrzygnięte up-to-date', '← 429 rate_limited',
     ],
-    magazyn: ['set sessionStorage vilda-sync-pulled-v1'],
+    magazyn: [
+      'set sessionStorage vilda-sync-pulled-v1',
+    ],
     kursor: 1,
   },
   {
@@ -339,22 +383,29 @@ const SCENARIUSZE = [
     id: 'B12', nazwa: '503 hub_unavailable na /changes (B; dziś cisza: kursor stoi, bez scalenia)', przygotuj: ['B0', 'P2', 'B1', 'P6'], urzadzenie: 'B',
     tryby: ['v37a'],
     os: [
-      'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull',
-      '→ GET /v1/slots/<slot>/status [Bearer]', '← 200', '→ GET /v1/slots/<slot>/changes?since=1 [Bearer]',
-      'koniec pull up-to-date', 'test: rozstrzygnięte up-to-date', '← 503 hub_unavailable',
+      'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull', GLOWA, '← 200',
+      '→ GET /v1/slots/<slot>/status [Bearer]', '← 200',
+      '→ GET /v1/slots/<slot>/changes?since=1&limit=200 [Bearer]', 'koniec pull up-to-date',
+      'test: rozstrzygnięte up-to-date', '← 503 hub_unavailable',
     ],
-    magazyn: ['set sessionStorage vilda-sync-pulled-v1'],
+    magazyn: [
+      'set sessionStorage vilda-sync-pulled-v1',
+    ],
     kursor: 1,
   },
   {
     id: 'B13', nazwa: 'zwykły cykl z kursorem > 0 (A, syncFull: pobranie, drenaż, wysyłka; echo własnej delty karty 3)', przygotuj: ['B0', 'P2', 'B1', 'P4', 'B2', 'P5'], urzadzenie: 'A',
     os: [
-      'start full', 'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull',
-      '→ GET /v1/slots/<slot>/status [Bearer]', '← 200', '→ GET /v1/slots/<slot>/changes?since=1 [Bearer]',
-      'koniec pull up-to-date', 'start push', '→ PUT /v1/slots/<slot>/blob [Bearer, If-Match]', '← 200',
-      'koniec push uploaded', 'koniec full', 'test: rozstrzygnięte up-to-date/uploaded', '← 200', 'vilda:sync-merged changes-drain',
+      'start full', 'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull', GLOWA, '← 200',
+      '→ GET /v1/slots/<slot>/status [Bearer]', '← 200',
+      '→ GET /v1/slots/<slot>/changes?since=1&limit=200 [Bearer]', 'koniec pull up-to-date', 'start push', GLOWA,
+      '← 200', zapisKopii(3,1), '← 200', GLOWA, '← 200', 'koniec push uploaded', 'koniec full',
+      'test: rozstrzygnięte up-to-date/uploaded', '← 200', 'vilda:sync-merged changes-drain',
     ],
-    magazyn: ['set sessionStorage vilda-sync-pulled-v1', 'set localStorage vilda-sync-state-v1:<slot>', 'set localStorage vilda-sync-cursor-v1:<slot>'],
+    magazyn: [
+      'set sessionStorage vilda-sync-pulled-v1', 'set localStorage vilda-sync-state-v1:<slot>',
+      'set localStorage vilda-sync-cursor-v2:0:<slot>:<użytkownik>',
+    ],
     kursor: 2,
   },
 ];
@@ -369,27 +420,28 @@ const DOMYSLNIE = {
     B3: {
       drain: { tryb: 'strony', stop: 'head', http: null, kod: null, od: 1, do: 2, stron: 1 },
       os: [
-        'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull', '→ GET /v1/slots/<slot>/status [Bearer]',
-        '← 200', '→ GET /v1/slots/<slot>/blob [Bearer, If-None-Match]', '← 200',
-        'vilda:sync-download-progress download', 'vilda:sync-download-progress decrypt', 'vilda:sync-stale-device',
-        '→ GET /v1/health', '← 200', 'koniec pull merged', 'test: rozstrzygnięte merged',
+        'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull', GLOWA, '← 200',
+        '→ GET /v1/slots/<slot>/status [Bearer]', '← 200', '→ GET /v1/slots/<slot>/blob [Bearer]', '← 200',
+        'vilda:sync-download-progress download', 'vilda:sync-download-progress decrypt', GLOWA, '← 200',
+        'vilda:sync-stale-device', '→ GET /v1/health', '← 200', 'koniec pull merged', 'test: rozstrzygnięte merged',
         '→ GET /v1/slots/<slot>/changes?since=1&limit=200 [Bearer]', '← 200', 'vilda:sync-merged changes-drain',
       ],
     },
     B4: {
       drain: { tryb: 'strony', stop: 'head', http: null, kod: null, od: 2, do: 3, stron: 1 },
       os: [
-        'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull', '→ GET /v1/slots/<slot>/status [Bearer]',
-        '← 200', 'koniec pull up-to-date', '→ GET /v1/slots/<slot>/changes?since=2&limit=200 [Bearer]',
-        'test: rozstrzygnięte up-to-date', '← 200', 'vilda:sync-merged changes-drain',
+        'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull', GLOWA, '← 200',
+        '→ GET /v1/slots/<slot>/status [Bearer]', '← 200', 'koniec pull up-to-date',
+        '→ GET /v1/slots/<slot>/changes?since=2&limit=200 [Bearer]', 'test: rozstrzygnięte up-to-date', '← 200',
+        'vilda:sync-merged changes-drain',
       ],
     },
     B5: {
-      drain: { tryb: 'strony', stop: 'head', http: null, kod: null, od: 3, do: 3, stron: 1 },
+      drain: { tryb: 'strony', stop: 'head', http: null, kod: null, od: 2, do: 3, stron: 1 },
       os: [
-        'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull', '→ GET /v1/slots/<slot>/status [Bearer]',
-        '← 200', '→ GET /v1/slots/<slot>/blob [Bearer, If-None-Match]', '← 304', 'koniec pull up-to-date',
-        '→ GET /v1/slots/<slot>/changes?since=3&limit=200 [Bearer]', 'test: rozstrzygnięte up-to-date', '← 200',
+        'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull', GLOWA, '← 200',
+        '→ GET /v1/slots/<slot>/status [Bearer]', '← 200', 'blad pull SYNC_SNAPSHOT_UNVERIFIED',
+        'test: rozstrzygnięte SYNC_SNAPSHOT_UNVERIFIED',
       ],
     },
     B6: { drain: { tryb: 'legacy', stop: 'since0-legacy', http: null, kod: null, od: 0, do: 0, stron: 0 } },
@@ -397,39 +449,43 @@ const DOMYSLNIE = {
     B8: {
       drain: { tryb: 'strony', stop: 'head', http: null, kod: null, od: 3, do: 4, stron: 1 },
       os: [
-        'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull', '→ GET /v1/slots/<slot>/status [Bearer]',
-        '← 200', 'koniec pull up-to-date', '→ GET /v1/slots/<slot>/changes?since=3&limit=200 [Bearer]',
-        'test: pierwsze rozstrzygnięte up-to-date', 'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull',
+        'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull', GLOWA, '← 200',
+        '→ GET /v1/slots/<slot>/status [Bearer]', '← 200', 'koniec pull up-to-date',
+        '→ GET /v1/slots/<slot>/changes?since=3&limit=200 [Bearer]', 'test: pierwsze rozstrzygnięte up-to-date',
+        'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull', GLOWA, '← 200',
         '→ GET /v1/slots/<slot>/status [Bearer]', '← 200', 'koniec pull up-to-date',
         'test: drugie rozstrzygnięte up-to-date', '← 200', 'vilda:sync-merged changes-drain',
       ],
     },
-    B9: { drain: { tryb: 'legacy', stop: 'since0-legacy', http: null, kod: null, od: 0, do: 3, stron: 0 } },
+    B9: { drain: { tryb: 'legacy', stop: 'zaslepka', http: null, kod: null, od: 0, do: 2, stron: 0 } },
     B10: { drain: { tryb: 'legacy', stop: 'since0-legacy', http: null, kod: null, od: 0, do: 1, stron: 0 } },
     B11: {
       drain: { tryb: 'strony', stop: 'http-429', http: 429, kod: 'rate_limited', od: 1, do: 1, stron: 1 },
       os: [
-        'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull', '→ GET /v1/slots/<slot>/status [Bearer]',
-        '← 200', '→ GET /v1/health', '← 200', 'koniec pull up-to-date', 'test: rozstrzygnięte up-to-date',
-        '→ GET /v1/slots/<slot>/changes?since=1&limit=200 [Bearer]', '← 429 rate_limited',
+        'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull', GLOWA, '← 200',
+        '→ GET /v1/slots/<slot>/status [Bearer]', '← 200', '→ GET /v1/health', '← 200', 'koniec pull up-to-date',
+        'test: rozstrzygnięte up-to-date', '→ GET /v1/slots/<slot>/changes?since=1&limit=200 [Bearer]',
+        '← 429 rate_limited',
       ],
     },
     B12: {
       drain: { tryb: 'strony', stop: 'http-503', http: 503, kod: 'hub_unavailable', od: 1, do: 1, stron: 1 },
       os: [
-        'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull', '→ GET /v1/slots/<slot>/status [Bearer]',
-        '← 200', '→ GET /v1/health', '← 200', 'koniec pull up-to-date', 'test: rozstrzygnięte up-to-date',
-        '→ GET /v1/slots/<slot>/changes?since=1&limit=200 [Bearer]', '← 503 hub_unavailable',
+        'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull', GLOWA, '← 200',
+        '→ GET /v1/slots/<slot>/status [Bearer]', '← 200', '→ GET /v1/health', '← 200', 'koniec pull up-to-date',
+        'test: rozstrzygnięte up-to-date', '→ GET /v1/slots/<slot>/changes?since=1&limit=200 [Bearer]',
+        '← 503 hub_unavailable',
       ],
     },
     B13: {
       drain: { tryb: 'strony', stop: 'head', http: null, kod: null, od: 1, do: 2, stron: 1 },
       // Drenaż czeka na wynik health, więc /changes wychodzi po „start push”; przed PUT /blob tylko przy szybkim health.
       os: [
-        'start full', 'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull', '→ GET /v1/slots/<slot>/status [Bearer]',
-        '← 200', '→ GET /v1/health', '← 200', 'koniec pull up-to-date', 'start push',
-        '→ GET /v1/slots/<slot>/changes?since=1&limit=200 [Bearer]', '→ PUT /v1/slots/<slot>/blob [Bearer, If-Match]', '← 200',
-        'koniec push uploaded', 'koniec full', 'test: rozstrzygnięte up-to-date/uploaded', '← 200', 'vilda:sync-merged changes-drain',
+        'start full', 'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull', GLOWA, '← 200',
+        '→ GET /v1/slots/<slot>/status [Bearer]', '← 200', '→ GET /v1/health', '← 200', 'koniec pull up-to-date',
+        'start push', '→ GET /v1/slots/<slot>/changes?since=1&limit=200 [Bearer]', GLOWA, '← 200', zapisKopii(3,1),
+        '← 200', GLOWA, '← 200', 'koniec push uploaded', 'koniec full', 'test: rozstrzygnięte up-to-date/uploaded',
+        '← 200', 'vilda:sync-merged changes-drain',
       ],
     },
   },
@@ -440,27 +496,28 @@ const DOMYSLNIE = {
     B3: {
       drain: { tryb: 'legacy', stop: 'legacy', http: null, kod: null, od: 1, do: 2, stron: 0 },
       os: [
-        'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull', '→ GET /v1/slots/<slot>/status [Bearer]',
-        '← 200', '→ GET /v1/slots/<slot>/blob [Bearer, If-None-Match]', '← 200',
-        'vilda:sync-download-progress download', 'vilda:sync-download-progress decrypt', 'vilda:sync-stale-device',
-        '→ GET /v1/health', '← 200', 'koniec pull merged', 'test: rozstrzygnięte merged',
-        '→ GET /v1/slots/<slot>/changes?since=1 [Bearer]', '← 200', 'vilda:sync-merged changes-drain',
+        'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull', GLOWA, '← 200',
+        '→ GET /v1/slots/<slot>/status [Bearer]', '← 200', '→ GET /v1/slots/<slot>/blob [Bearer]', '← 200',
+        'vilda:sync-download-progress download', 'vilda:sync-download-progress decrypt', GLOWA, '← 200',
+        'vilda:sync-stale-device', '→ GET /v1/health', '← 200', 'koniec pull merged', 'test: rozstrzygnięte merged',
+        '→ GET /v1/slots/<slot>/changes?since=1&limit=200 [Bearer]', '← 200', 'vilda:sync-merged changes-drain',
       ],
     },
     B4: {
       drain: { tryb: 'legacy', stop: 'legacy', http: null, kod: null, od: 2, do: 3, stron: 0 },
       os: [
-        'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull', '→ GET /v1/slots/<slot>/status [Bearer]',
-        '← 200', 'koniec pull up-to-date', '→ GET /v1/slots/<slot>/changes?since=2 [Bearer]',
-        'test: rozstrzygnięte up-to-date', '← 200', 'vilda:sync-merged changes-drain',
+        'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull', GLOWA, '← 200',
+        '→ GET /v1/slots/<slot>/status [Bearer]', '← 200', 'koniec pull up-to-date',
+        '→ GET /v1/slots/<slot>/changes?since=2&limit=200 [Bearer]', 'test: rozstrzygnięte up-to-date', '← 200',
+        'vilda:sync-merged changes-drain',
       ],
     },
     B5: {
-      drain: { tryb: 'legacy', stop: 'legacy', http: null, kod: null, od: 3, do: 3, stron: 0 },
+      drain: { tryb: 'legacy', stop: 'legacy', http: null, kod: null, od: 2, do: 3, stron: 0 },
       os: [
-        'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull', '→ GET /v1/slots/<slot>/status [Bearer]',
-        '← 200', '→ GET /v1/slots/<slot>/blob [Bearer, If-None-Match]', '← 304', 'koniec pull up-to-date',
-        '→ GET /v1/slots/<slot>/changes?since=3 [Bearer]', 'test: rozstrzygnięte up-to-date', '← 200',
+        'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull', GLOWA, '← 200',
+        '→ GET /v1/slots/<slot>/status [Bearer]', '← 200', 'blad pull SYNC_SNAPSHOT_UNVERIFIED',
+        'test: rozstrzygnięte SYNC_SNAPSHOT_UNVERIFIED',
       ],
     },
     B6: { drain: { tryb: 'legacy', stop: 'since0-legacy', http: null, kod: null, od: 0, do: 0, stron: 0 } },
@@ -468,9 +525,10 @@ const DOMYSLNIE = {
     B8: {
       drain: { tryb: 'legacy', stop: 'legacy', http: null, kod: null, od: 3, do: 4, stron: 0 },
       os: [
-        'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull', '→ GET /v1/slots/<slot>/status [Bearer]',
-        '← 200', 'koniec pull up-to-date', '→ GET /v1/slots/<slot>/changes?since=3 [Bearer]',
-        'test: pierwsze rozstrzygnięte up-to-date', 'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull',
+        'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull', GLOWA, '← 200',
+        '→ GET /v1/slots/<slot>/status [Bearer]', '← 200', 'koniec pull up-to-date',
+        '→ GET /v1/slots/<slot>/changes?since=3&limit=200 [Bearer]', 'test: pierwsze rozstrzygnięte up-to-date',
+        'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull', GLOWA, '← 200',
         '→ GET /v1/slots/<slot>/status [Bearer]', '← 200', 'koniec pull up-to-date',
         'test: drugie rozstrzygnięte up-to-date', '← 200', 'vilda:sync-merged changes-drain',
       ],
@@ -480,18 +538,20 @@ const DOMYSLNIE = {
     B11: {
       drain: { tryb: 'legacy', stop: 'legacy', http: null, kod: null, od: 1, do: 1, stron: 0 },
       os: [
-        'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull', '→ GET /v1/slots/<slot>/status [Bearer]',
-        '← 200', '→ GET /v1/health', '← 200', 'koniec pull up-to-date', 'test: rozstrzygnięte up-to-date',
-        '→ GET /v1/slots/<slot>/changes?since=1 [Bearer]', '← 429 rate_limited',
+        'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull', GLOWA, '← 200',
+        '→ GET /v1/slots/<slot>/status [Bearer]', '← 200', '→ GET /v1/health', '← 200', 'koniec pull up-to-date',
+        'test: rozstrzygnięte up-to-date', '→ GET /v1/slots/<slot>/changes?since=1&limit=200 [Bearer]',
+        '← 429 rate_limited',
       ],
     },
     B13: {
       drain: { tryb: 'legacy', stop: 'legacy', http: null, kod: null, od: 1, do: 2, stron: 0 },
       os: [
-        'start full', 'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull', '→ GET /v1/slots/<slot>/status [Bearer]',
-        '← 200', '→ GET /v1/health', '← 200', 'koniec pull up-to-date', 'start push',
-        '→ GET /v1/slots/<slot>/changes?since=1 [Bearer]', '→ PUT /v1/slots/<slot>/blob [Bearer, If-Match]', '← 200',
-        'koniec push uploaded', 'koniec full', 'test: rozstrzygnięte up-to-date/uploaded', '← 200', 'vilda:sync-merged changes-drain',
+        'start full', 'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull', GLOWA, '← 200',
+        '→ GET /v1/slots/<slot>/status [Bearer]', '← 200', '→ GET /v1/health', '← 200', 'koniec pull up-to-date',
+        'start push', '→ GET /v1/slots/<slot>/changes?since=1&limit=200 [Bearer]', GLOWA, '← 200', zapisKopii(3,1),
+        '← 200', GLOWA, '← 200', 'koniec push uploaded', 'koniec full', 'test: rozstrzygnięte up-to-date/uploaded',
+        '← 200', 'vilda:sync-merged changes-drain',
       ],
     },
   },
@@ -509,7 +569,7 @@ describe.each([...WARIANTY, ...WARIANTY_DOMYSLNE])('E2-PR0 zapis bazowy vilda_sy
     const zm = d.znacznikMagazynu();
     const r = await KROKI[sc.id](s);
     expect(d.rzutOsi({ od: z }), `${sc.id}: oś urządzenia ${sc.urzadzenie}`).toEqual(dom && dom.os ? dom.os : sc.os);
-    expect(d.rzutMagazynu({ od: zm }), `${sc.id}: zapisy kluczy vilda-sync-* / vilda-cloud-etag-*`).toEqual(sc.magazyn);
+    expect(d.rzutMagazynu({ od: zm }).map(key=>key.replace(d.win.VildaVault.getCurrentUser().userId,'<użytkownik>')), `${sc.id}: zapisy kluczy vilda-sync-* / vilda-cloud-etag-*`).toEqual(sc.magazyn);
     const kursor = sc.kursor && typeof sc.kursor === 'object' ? sc.kursor[w.atrapa.tryb] : sc.kursor;
     if (kursor !== undefined) expect(d.kursor(), `${sc.id}: kursor`).toBe(kursor);
     if (sc.wynik) sc.wynik(r);
@@ -519,16 +579,13 @@ describe.each([...WARIANTY, ...WARIANTY_DOMYSLNE])('E2-PR0 zapis bazowy vilda_sy
     const status = d.sync.getDrainStatus(d.slotId);
     if (!w.domyslnie) {
       expect(health, 'legacy: bez /v1/health').toEqual([]);
-      expect(wszystkie.filter((x) => /limit=/.test(x.zapytanie)), 'legacy: bez limit=').toEqual([]);
+      expect(zmiany.every(x=>/&limit=200$/.test(x.zapytanie)), 'również pojedyncza strona ma ograniczony rozmiar').toBe(true);
       expect(status, 'legacy: bez drenażu stronami (getDrainStatus null)').toBeNull();
     } else {
       // Jedno GET /v1/health na kontekst strony, tylko urządzenia, które drenowało z kursorem > 0 (w łańcuchu: B), bez tokenu.
       expect(health.map((x) => x.urzadzenie), 'domyślnie: health raz na kontekst strony').toEqual(dom.os ? [sc.urzadzenie] : []);
       for (const x of health) expect(x.naglowki.autoryzacja).toBe('brak');
-      const zKursorem = zmiany.filter((x) => !/since=0(?!\d)/.test(x.zapytanie));
-      if (w.atrapa.tryb === 'v37a') expect(zKursorem.filter((x) => !/&limit=200$/.test(x.zapytanie)).map((x) => x.zapytanie), 'v37a: każde /changes z kursorem > 0 z limit=200').toEqual([]);
-      expect(zmiany.filter((x) => /since=0(?!\d)/.test(x.zapytanie) && /limit=/.test(x.zapytanie)), 'kursor 0: jedno żądanie legacy bez limit=').toEqual([]);
-      if (w.atrapa.tryb === 'v36') expect(wszystkie.filter((x) => /limit=/.test(x.zapytanie)), 'v36: bez limit=').toEqual([]);
+      expect(zmiany.every(x=>/&limit=200$/.test(x.zapytanie)), 'limit na pierwszej i następnych stronach, również na starszym Workerze').toBe(true);
       if (dom.drain === null) expect(status).toBeNull();
       else expect(status).toMatchObject(dom.drain);
     }

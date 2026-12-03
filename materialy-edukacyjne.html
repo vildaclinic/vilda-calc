@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pl">
+<html lang="pl" data-vilda-frame="self">
 <head>
   <!-- ═══ Security headers ═══════════════════════════════════════════════
        Content-Security-Policy ogranicza skąd mogą być ładowane zasoby.
@@ -16,7 +16,6 @@
     connect-src 'self';
     worker-src  'self';
     manifest-src 'self';
-    frame-ancestors 'self';
     base-uri    'self';
     form-action 'self';
     object-src  'none';
@@ -28,6 +27,24 @@
       window.__VILDA_HOME_WORKSPACE_PREVIEW__ = true;
       window.__VILDA_HOME_GABINET_PREVIEW__ = true;
     }
+  </script>
+  <script data-vilda-frame-access>
+    (() => {
+      if (window === window.top) return;
+      const page = document.documentElement;
+      if (page.dataset.vildaFrame === 'self' && window.origin !== 'null') {
+        try {
+          let ancestor = window;
+          while (ancestor !== window.top) {
+            ancestor = ancestor.parent;
+            if (ancestor.origin !== window.origin) break;
+            if (ancestor === window.top) return;
+          }
+        } catch { /* An unreadable ancestor is outside this origin. */ }
+      }
+      page.setAttribute('inert', '');
+      page.style.setProperty('display', 'none', 'important');
+    })();
   </script>
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta http-equiv="Permissions-Policy"
@@ -196,7 +213,7 @@
 }
   </script>
 
-<script src="vilda_chrome.js?v=372"></script>
+<script src="vilda_chrome.js?v=373"></script>
   <link rel="stylesheet" href="vilda_phone_landscape.css?v=2">
   <script src="vilda_phone_landscape.js?v=3"></script>
 </head>
@@ -392,7 +409,7 @@ document.addEventListener('DOMContentLoaded', function() {
 <script src="vilda_html.js?v=5"></script>
 <script src="vilda_persistence_adapter.js?v=42"></script>
 <script src="vilda_reminders_privacy.js?v=1"></script>
-<script src="vilda_session_bridge.js?v=282"></script>
+<script src="vilda_session_bridge.js?v=283"></script>
 <script src="vilda_init.js?v=6"></script>
 <script src="vilda_deps.js?v=98"></script>
 <script src="ios26-ui.js?v=49" defer></script>

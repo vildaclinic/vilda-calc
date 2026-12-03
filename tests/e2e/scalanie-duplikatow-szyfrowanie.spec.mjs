@@ -1,5 +1,8 @@
+import { prepareFictionalPlan } from '../support/fictional-pro-fixture.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
+
+test.beforeEach(prepareFictionalPlan);
 
 // Własne fikcyjne konta, natywny sejf, AES i Web Locks; żadnego połączenia z produkcją.
 test.use({ serviceWorkers: 'block' });
@@ -57,20 +60,20 @@ async function switchAccount(page, label, userId) {
   await login(page, label, userId);
 }
 
-async function pair(page, firstName = 'Ewa') {
-  return page.evaluate(async firstName => {
+async function pair(page, firstName = 'Ewa', patientIds = []) {
+  return page.evaluate(async ({ firstName, patientIds }) => {
     const V = window.VildaVault, ids = [];
     for (const age of [8, 9]) {
       const result = await V.savePatient({ name: `Fikcyjna ${firstName}`,
         user: { lastName: 'Fikcyjna', firstName, sex: 'K', age, ageMonths: 0, height: 125 + age, weight: 25 + age },
         advanced: { data: { measurements: [{ ageMonths: age * 12, height: 125 + age, weight: 25 + age }] } },
-      }, { dedup: false, forceNew: true });
+      }, { dedup: false, forceNew: true, patientId: patientIds[ids.length] });
       await V.savePatientNote({ patientId: result.patientId, title: `Fikcyjna notatka ${age}`,
         body: 'Fikcyjny oryginał dokumentacji.', category: 'wlasne' });
       ids.push(result.patientId);
     }
     return ids;
-  }, firstName);
+  }, { firstName, patientIds });
 }
 
 const records = page => page.evaluate(async () => {
@@ -135,19 +138,19 @@ test('stare globalne grupy z dowolnymi importowanymi ID są zerowane; logowanie 
   }, { password: PASSWORD, a: ACCOUNT_A, b: ACCOUNT_B });
   await page.reload({ waitUntil: 'load' });
   await ready(page, users.a);
-  const originalIds = await pair(page);
   const importedIds = ['fictional-import|konto / α', 'fictional-import|konto / β'];
-  const envelopes = await page.evaluate(async ({ originalIds, importedIds }) => {
+  expect(await pair(page, 'Ewa', importedIds)).toEqual(importedIds);
+  const envelopes = await page.evaluate(async ids => {
     const V = window.VildaVault, out = [];
-    for (let index = 0; index < originalIds.length; index++) {
-      const envelope = await V.exportPatientEnvelope(originalIds[index]);
-      envelope.metadata.patientId = importedIds[index];
-      out.push(envelope);
-      await V.removePatient(originalIds[index]);
+    for (const id of ids) {
+      out.push(await V.exportPatientEnvelope(id));
+      await V.removePatient(id);
     }
-    for (const envelope of out) await V.importPatientFromEnvelope(envelope);
+    for (const envelope of out) await V.importPatientFromEnvelope(envelope, undefined, {
+      confirmSeparatePatient: review => review.patientId === ids[1],
+    });
     return out;
-  }, { originalIds, importedIds });
+  }, importedIds);
   const legacyGroups = [importedIds.slice().sort().join('|'), 'unknown-legacy|not-in-this-account'];
   await page.evaluate(({ key, groups }) => localStorage.setItem(key, JSON.stringify(groups)), { key: LEGACY, groups: legacyGroups });
   const beforeA = await records(page);
@@ -161,9 +164,11 @@ test('stare globalne grupy z dowolnymi importowanymi ID są zerowane; logowanie 
   expect(await records(page)).toEqual(beforeA);
 
   await switchAccount(page, ACCOUNT_B, users.b);
-  await page.evaluate(async ({ envelopes, password }) => {
-    for (const envelope of envelopes) await window.VildaVault.importPatientFromEnvelope(envelope, password);
-  }, { envelopes, password: PASSWORD });
+  await page.evaluate(async ({ envelopes, password, importedIds }) => {
+    for (const envelope of envelopes) await window.VildaVault.importPatientFromEnvelope(envelope, password, {
+      confirmSeparatePatient: review => review.patientId === importedIds[1],
+    });
+  }, { envelopes, password: PASSWORD, importedIds });
   const beforeB = await records(page);
   expect(beforeB.patients.map(p => p.patientId).sort()).toEqual(importedIds.slice().sort());
   await list(page, 1);
@@ -215,7 +220,10 @@ for (const transition of ['ponowne odblokowanie', 'zmiana trybu']) {
     await page.waitForFunction(() => window.__duplicateCrypto.waiting, null, { timeout: 10_000 });
     await expect(page.locator('.pt-dup-rozne')).toBeDisabled();
     if (transition === 'ponowne odblokowanie') await switchAccount(page, ACCOUNT_A, userId);
-    else await page.evaluate(id => window.VildaVault.setStorageMode(id, 'cloud-only'), userId);
+    else await page.evaluate(id => {
+      window.useFictionalPlan().setPlan('pro', '2099-12-31T23:59:59.000Z');
+      return window.VildaVault.setStorageMode(id, 'cloud-only');
+    }, userId);
     await releaseEncrypt(page);
     await expect.poll(() => page.evaluate(async () => {
       const locks = await navigator.locks.query();

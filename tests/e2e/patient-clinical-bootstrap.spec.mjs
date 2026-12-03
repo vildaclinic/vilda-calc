@@ -1,3 +1,4 @@
+import { prepareFictionalPlan } from '../support/fictional-pro-fixture.mjs';
 import { expect, test } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -5,6 +6,8 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+test.beforeEach(prepareFictionalPlan);
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const PRIOR_CLIENT = 'b461364002cbd3f652728b7db38dce0f1f0d9264';
@@ -257,7 +260,10 @@ for (const mode of ['cloud-only', 'ephemeral', 'custom-adapter', 'missing-web-lo
     await nativeVault(page);
     const result = await page.evaluate(async ({ mode, password }) => {
       const f = window.__fictionalBootstrap;
-      if (mode === 'cloud-only') await f.vault.setStorageMode(f.userId, f.vault.STORAGE_MODE_CLOUD_ONLY);
+      if (mode === 'cloud-only') {
+        window.useFictionalPlan().setPlan('pro', '2099-12-31T23:59:59.000Z');
+        await f.vault.setStorageMode(f.userId, f.vault.STORAGE_MODE_CLOUD_ONLY);
+      }
       if (mode === 'ephemeral') f.vault.setEphemeralMode(true);
       if (mode === 'custom-adapter') f.vault.setStorageAdapter(f.vault.createInMemoryAdapter());
       if (mode === 'missing-web-locks') Object.defineProperty(navigator, 'locks', { configurable: true, value: undefined });

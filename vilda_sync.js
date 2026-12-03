@@ -197,7 +197,14 @@ function Btr_emptyOnInvalidJson(error) {
   if (error instanceof SyntaxError) return {};
   throw error;
 }
-function Nv(t){try{if(!t||typeof t!="object")return;typeof o.document<"u"&&o.document.dispatchEvent&&o.document.dispatchEvent(new CustomEvent("vilda:sync-stale-device",{detail:t,bubbles:!1}))}catch{}}function $(t){return Ct+":"+t}function q(){try{var t=o.VildaVault,e=!!(t&&typeof t.isCloudOnlyMode=="function"&&t.isCloudOnlyMode()),a=o.VildaPersistence,r=!1;try{r=!!(a&&typeof a.isEphemeralMode=="function"&&a.isEphemeralMode()),!r&&t&&typeof t.isEphemeralMode=="function"&&t.isEphemeralMode()&&(r=!0),!r&&o.sessionStorage&&o.sessionStorage.getItem("vilda-ephemeral-session-v1")==="1"&&(r=!0)}catch{}if(e||r){if(a&&typeof a.getStorage=="function"){var n=a.getStorage("local");if(n)return n}return o.sessionStorage||null}if(a&&typeof a.getStorage=="function"){var i=a.getStorage("local-persistent");if(i)return i}}catch{}return o.localStorage||null}function m(t){PatientClinicalRequireLegacy("sync-state-read");try{var e=q(),a=e&&e.getItem($(t));if(!a)return{registered:!1,localEtag:null,lastSyncAt:null};var r=JSON.parse(a);return r&&typeof r=="object"?r:{registered:!1,localEtag:null,lastSyncAt:null}}catch{return{registered:!1,localEtag:null,lastSyncAt:null}}}function T(t,e){PatientClinicalRequireLegacy("sync-state-write");try{var a=q();a&&a.setItem($(t),JSON.stringify(e))}catch{}}/* P-SYNC-ROTACJA-KART (2026-10-08): po rotacji tozsamosci (revokeAllDevices) slot poprzedniej tozsamosci dostaje znacznik we wspolnym localStorage (vilda-sync-revoked-v1:<slotId>), takze w trybie chmurowym, gdzie stan slotu jest w pamieci karty. Inna karta tego profilu trzyma poprzednia tozsamosc w pamieci do odswiezenia strony. Synchronizacja nie rejestruje, nie wysyla, nie pobiera i nie przywraca slotu ze znacznikiem: konczy sie SYNC_IDENTITY_CHANGED. Odswiezenie strony wczytuje biezaca tozsamosc. */var Brv="vilda-sync-revoked-v1:";function Brv_oznacz(t){PatientClinicalRequireLegacy("sync-identity-marker");try{o.localStorage&&o.localStorage.setItem(Brv+t,new Date().toISOString())}catch{}}function Brv_jest(t){try{return!!(t&&o.localStorage&&o.localStorage.getItem(Brv+t))}catch{return!1}}function Brv_stop(t){if(Brv_jest(t))throw u("VildaSync: ten slot synchronizacji zosta\u0142 zast\u0105piony nowym (wylogowanie wszystkich urz\u0105dze\u0144). Je\u015Bli b\u0142\u0105d si\u0119 powtarza, od\u015Bwie\u017C stron\u0119.","SYNC_IDENTITY_CHANGED")}function C(t){PatientClinicalRequireLegacy("sync-state-clear");try{var e=q();e&&e.removeItem($(t))}catch{}}function j(){return(o.VILDA_SYNC_WORKER_URL||jt).replace(/\/$/,"")}async function f(t,e,a,Btr){PatientClinicalRequireLegacy("sync-http");if(EpochRequired())throw EpochRepair();var epochOrigin=t.indexOf(j()+'/v1/slots/')===0&&o.VildaVault&&typeof o.VildaVault.requireSyncEpoch==='function'?LegacySyncSession():null;var r=new AbortController,n=typeof a=="number"&&a>0?a:Mt,i=setTimeout(function(){r.abort()},n);try{var PatientClinicalResponse=await fetch(t,Object.assign({cache:"no-store"},e,{signal:r.signal}));PatientClinicalRequireLegacy("sync-http");if(epochOrigin&&PatientClinicalResponse.status===426)await EpochLegacyRejected(t,epochOrigin);if(EpochRequired())throw EpochRepair();typeof Btr=="number"&&Btr>0&&PatientClinicalResponse&&typeof PatientClinicalResponse=="object"&&Btr_odp.set(PatientClinicalResponse,{k:r,ms:Btr,limit:Btr_responseLimit(t)});return PatientClinicalResponse}catch(l){if(l.name==="AbortError"){var Bgb=e&&e.body&&typeof e.body.byteLength=="number"?e.body.byteLength:0,c=new Error("VildaSync: timeout \u017C\u0105dania do serwera ("+n+" ms"+(Bgb?", "+(Bgb>=1048576?(Bgb/1048576).toFixed(1)+" MB":Math.ceil(Bgb/1024)+" kB"):"")+").");throw c.code="TIMEOUT",Bgb&&(c.bytes=Bgb),c}throw l}finally{clearTimeout(i)}}function lt(t){return new Promise(function(e){setTimeout(e,t)})}/* P-SYNC-KURSOR (plan synchronizacji przyrostowej, etap 0): odstep przed ponownym pobraniem po 412 (If-Match nie pasuje, bo inne urzadzenie wlasnie wyslalo). Proba 1: 1 s, proba 2: 3 s (3^(proba-1) s), z rozrzutem x0,5-1,5. Dotad ponowienie szlo od razu, wiec dwa urzadzenia, ktore zderzyly sie na If-Match, startowaly znow w tej samej chwili; pobranie po odstepie widzi tez kolejne wysylki drugiego urzadzenia. */function Bod(t){return Math.round(1e3*Math.pow(3,t-1)*(.5+Math.random()))}function yt(t){var e=t.headers.get("Retry-After");if(!e)return st;var a=parseInt(e,10);return isFinite(a)&&a>0?a*1e3:st}function Lt(t){return t?t.trim().replace(/^"(.*)"$/,"$1"):null}function u(t,e,a){var r=new Error(t);return r.code=e||"SYNC_ERROR",a&&Object.assign(r,a),r}function I(){var t=o.VildaVault;if(!t||!t.isUnlocked())throw u("VildaSync: vault nie jest odblokowany. Zaloguj si\u0119 przed synchronizacj\u0105.","VAULT_LOCKED");return t}async function Vt(){try{var t=o.VildaVault;if(!t||typeof t.listPatients!="function")return!1;var e=await t.listPatients();return Array.isArray(e)&&e.length===0}catch{return!1}}var M=null,CloudEtagSlot=null,b="vilda-cloud-etag-v1:",Nt=(function(){try{return o.self===o.top}catch{return!1}})();function dt(t){try{return!!(Nt&&t&&typeof t.isPersistentCloudCacheEnabled=="function"&&t.isPersistentCloudCacheEnabled())}catch{return!1}}function Pt(t,e){try{return!dt(e)||typeof o.localStorage>"u"||!o.localStorage?null:o.localStorage.getItem(b+t)||null}catch{return null}}function ft(t,e,a){PatientClinicalRequireLegacy("cloud-etag-write");try{if(!dt(a)||typeof o.localStorage>"u"||!o.localStorage)return;e?o.localStorage.setItem(b+t,e):o.localStorage.removeItem(b+t)}catch{}}function vt(t){try{o.localStorage&&o.localStorage.removeItem(b+t)}catch{}}var Z=!1,Q="vilda-sync-pulled-v1";function P(){Z=!0;try{o.sessionStorage&&o.sessionStorage.setItem(Q,"1")}catch{}}function Ft(){if(Z)return!0;try{if(o.sessionStorage&&o.sessionStorage.getItem(Q)==="1")return!0}catch{}return!1}function Ut(){Z=!1;try{o.sessionStorage&&o.sessionStorage.removeItem(Q)}catch{}}function K(){try{var t=o.VildaVault;return!!(t&&typeof t.isCloudOnlyMode=="function"&&t.isCloudOnlyMode())}catch{return!1}}function y(t,e){for(var a=0;a<t.length;a++)try{t[a](e)}catch{}}function R(t){try{return t&&Array.isArray(t.patients)?t.patients.length:0}catch{return 0}}/* P-SYNC-MOST-STOPKA (przeglad adwersarza, soczewka czas): naraz trwa najwyzej jedna pelna wysylka. Z limitem do 180 s planowane wysylki integracji (I(), M(), V(), sejf w trybie chmurowym, syncFull) potrafily nakladac sie na trwajaca i dzielic lacze, az wszystkie konczyly sie TIMEOUT. Wywolania w trakcie scalaja sie w jedna wysylke w kolejce, ktora eksportuje najswiezszy stan i rusza po zakonczeniu biezacej, takze po jej bledzie. */var Bpf = null, Bpq = null;
+function Nv(t){try{if(!t||typeof t!="object")return;typeof o.document<"u"&&o.document.dispatchEvent&&o.document.dispatchEvent(new CustomEvent("vilda:sync-stale-device",{detail:t,bubbles:!1}))}catch{}}function $(t){return Ct+":"+t}function q(){try{var t=o.VildaVault,e=!!(t&&typeof t.isCloudOnlyMode=="function"&&t.isCloudOnlyMode()),a=o.VildaPersistence,r=!1;try{r=!!(a&&typeof a.isEphemeralMode=="function"&&a.isEphemeralMode()),!r&&t&&typeof t.isEphemeralMode=="function"&&t.isEphemeralMode()&&(r=!0),!r&&o.sessionStorage&&o.sessionStorage.getItem("vilda-ephemeral-session-v1")==="1"&&(r=!0)}catch{}if(e||r){if(a&&typeof a.getStorage=="function"){var n=a.getStorage("local");if(n)return n}return o.sessionStorage||null}if(a&&typeof a.getStorage=="function"){var i=a.getStorage("local-persistent");if(i)return i}}catch{}return o.localStorage||null}function m(t){PatientClinicalRequireLegacy("sync-state-read");try{var e=q(),a=e&&e.getItem($(t));if(!a)return{registered:!1,localEtag:null,lastSyncAt:null};var r=JSON.parse(a);return r&&typeof r=="object"?r:{registered:!1,localEtag:null,lastSyncAt:null}}catch{return{registered:!1,localEtag:null,lastSyncAt:null}}}function T(t,e){PatientClinicalRequireLegacy("sync-state-write");try{var a=q();a&&a.setItem($(t),JSON.stringify(e))}catch{}}/* P-SYNC-ROTACJA-KART (2026-10-08): po rotacji tozsamosci (revokeAllDevices) slot poprzedniej tozsamosci dostaje znacznik we wspolnym localStorage (vilda-sync-revoked-v1:<slotId>), takze w trybie chmurowym, gdzie stan slotu jest w pamieci karty. Inna karta tego profilu trzyma poprzednia tozsamosc w pamieci do odswiezenia strony. Synchronizacja nie rejestruje, nie wysyla, nie pobiera i nie przywraca slotu ze znacznikiem: konczy sie SYNC_IDENTITY_CHANGED. Odswiezenie strony wczytuje biezaca tozsamosc. */var Brv="vilda-sync-revoked-v1:";function Brv_oznacz(t){PatientClinicalRequireLegacy("sync-identity-marker");try{o.localStorage&&o.localStorage.setItem(Brv+t,new Date().toISOString())}catch{}}function Brv_jest(t){try{return!!(t&&o.localStorage&&o.localStorage.getItem(Brv+t))}catch{return!1}}function Brv_stop(t){if(Brv_jest(t))throw u("VildaSync: ten slot synchronizacji zosta\u0142 zast\u0105piony nowym (wylogowanie wszystkich urz\u0105dze\u0144). Je\u015Bli b\u0142\u0105d si\u0119 powtarza, od\u015Bwie\u017C stron\u0119.","SYNC_IDENTITY_CHANGED")}function C(t){PatientClinicalRequireLegacy("sync-state-clear");try{var e=q();e&&e.removeItem($(t))}catch{}}function j(){return(o.VILDA_SYNC_WORKER_URL||jt).replace(/\/$/,"")}async function f(t,e,a,Btr){PatientClinicalRequireLegacy("sync-http");if(EpochRequired())throw EpochRepair();var epochOrigin=t.indexOf(j()+'/v1/slots/')===0&&o.VildaVault&&typeof o.VildaVault.requireSyncEpoch==='function'?LegacySyncSession():null;
+var billingOrigin=epochOrigin;
+if(!billingOrigin && t.startsWith(j()+'/v4/slots/') && t.split('?')[0].endsWith('/snapshot-commit') && o.VildaVault?.captureSyncOperationSession) billingOrigin=LegacySyncSession();
+var r=new AbortController,n=typeof a=="number"&&a>0?a:Mt,i=setTimeout(function(){r.abort()},n);try{var PatientClinicalResponse=await fetch(t,Object.assign({cache:"no-store"},e,{signal:r.signal}));PatientClinicalRequireLegacy("sync-http");if(PatientClinicalResponse.status===402){
+  if(billingOrigin){billingOrigin();o.VildaProAccess?.clearEntitlementToken?.();o.VildaSyncIntegration?.warnCloudPublicationRefused?.();}
+  const denied=new Error('Chmura nie przyjęła zmian. Po odnowieniu planu PRO ponów synchronizację.');
+  denied.code='PRO_REQUIRED';denied.status=402;denied.httpStatus=402;throw denied;
+}if(epochOrigin&&PatientClinicalResponse.status===426)await EpochLegacyRejected(t,epochOrigin);if(EpochRequired())throw EpochRepair();typeof Btr=="number"&&Btr>0&&PatientClinicalResponse&&typeof PatientClinicalResponse=="object"&&Btr_odp.set(PatientClinicalResponse,{k:r,ms:Btr,limit:Btr_responseLimit(t)});return PatientClinicalResponse}catch(l){if(l.name==="AbortError"){var Bgb=e&&e.body&&typeof e.body.byteLength=="number"?e.body.byteLength:0,c=new Error("VildaSync: timeout \u017C\u0105dania do serwera ("+n+" ms"+(Bgb?", "+(Bgb>=1048576?(Bgb/1048576).toFixed(1)+" MB":Math.ceil(Bgb/1024)+" kB"):"")+").");throw c.code="TIMEOUT",Bgb&&(c.bytes=Bgb),c}throw l}finally{clearTimeout(i)}}function lt(t){return new Promise(function(e){setTimeout(e,t)})}/* P-SYNC-KURSOR (plan synchronizacji przyrostowej, etap 0): odstep przed ponownym pobraniem po 412 (If-Match nie pasuje, bo inne urzadzenie wlasnie wyslalo). Proba 1: 1 s, proba 2: 3 s (3^(proba-1) s), z rozrzutem x0,5-1,5. Dotad ponowienie szlo od razu, wiec dwa urzadzenia, ktore zderzyly sie na If-Match, startowaly znow w tej samej chwili; pobranie po odstepie widzi tez kolejne wysylki drugiego urzadzenia. */function Bod(t){return Math.round(1e3*Math.pow(3,t-1)*(.5+Math.random()))}function yt(t){var e=t.headers.get("Retry-After");if(!e)return st;var a=parseInt(e,10);return isFinite(a)&&a>0?a*1e3:st}function Lt(t){return t?t.trim().replace(/^"(.*)"$/,"$1"):null}function u(t,e,a){var r=new Error(t);return r.code=e||"SYNC_ERROR",a&&Object.assign(r,a),r}function I(){var t=o.VildaVault;if(!t||!t.isUnlocked())throw u("VildaSync: vault nie jest odblokowany. Zaloguj si\u0119 przed synchronizacj\u0105.","VAULT_LOCKED");return t}async function Vt(){try{var t=o.VildaVault;if(!t||typeof t.listPatients!="function")return!1;var e=await t.listPatients();return Array.isArray(e)&&e.length===0}catch{return!1}}var M=null,CloudEtagSlot=null,b="vilda-cloud-etag-v1:",Nt=(function(){try{return o.self===o.top}catch{return!1}})();function dt(t){try{return!!(Nt&&t&&typeof t.isPersistentCloudCacheEnabled=="function"&&t.isPersistentCloudCacheEnabled())}catch{return!1}}function Pt(t,e){try{return!dt(e)||typeof o.localStorage>"u"||!o.localStorage?null:o.localStorage.getItem(b+t)||null}catch{return null}}function ft(t,e,a){PatientClinicalRequireLegacy("cloud-etag-write");try{if(!dt(a)||typeof o.localStorage>"u"||!o.localStorage)return;e?o.localStorage.setItem(b+t,e):o.localStorage.removeItem(b+t)}catch{}}function vt(t){try{o.localStorage&&o.localStorage.removeItem(b+t)}catch{}}var Z=!1,Q="vilda-sync-pulled-v1";function P(){Z=!0;try{o.sessionStorage&&o.sessionStorage.setItem(Q,"1")}catch{}}function Ft(){if(Z)return!0;try{if(o.sessionStorage&&o.sessionStorage.getItem(Q)==="1")return!0}catch{}return!1}function Ut(){Z=!1;try{o.sessionStorage&&o.sessionStorage.removeItem(Q)}catch{}}function K(){try{var t=o.VildaVault;return!!(t&&typeof t.isCloudOnlyMode=="function"&&t.isCloudOnlyMode())}catch{return!1}}function y(t,e){for(var a=0;a<t.length;a++)try{t[a](e)}catch{}}function R(t){try{return t&&Array.isArray(t.patients)?t.patients.length:0}catch{return 0}}/* P-SYNC-MOST-STOPKA (przeglad adwersarza, soczewka czas): naraz trwa najwyzej jedna pelna wysylka. Z limitem do 180 s planowane wysylki integracji (I(), M(), V(), sejf w trybie chmurowym, syncFull) potrafily nakladac sie na trwajaca i dzielic lacze, az wszystkie konczyly sie TIMEOUT. Wywolania w trakcie scalaja sie w jedna wysylke w kolejce, ktora eksportuje najswiezszy stan i rusza po zakonczeniu biezacej, takze po jej bledzie. */var Bpf = null, Bpq = null;
 function EpochRequired() {
   var vault = o.VildaVault;
   return !!(vault && typeof vault.epochSyncRequired === 'function' && vault.epochSyncRequired());
@@ -303,24 +310,170 @@ function ht(options, check) {
   queued.promise = previous.catch(function () {}).then(start);
   return queued.promise;
 }
-async function LegacySyncBlob(vault, check, key) {
-  check();
-  var payload = await vault.exportSyncPayload();
-  check();
-  var bytes = new TextEncoder().encode(JSON.stringify(payload));
-  var packed = await Bgz_pakuj(bytes);
-  check();
-  var body = await G(packed, key);
-  check();
-  return {body: body, rawSize: bytes.length, patientCount: R(payload)};
+var LegacySnapshotHydrated=new WeakMap();
+function LegacySnapshotInvalid() {
+  return u('Nie udało się potwierdzić aktualnej wersji kopii. Spróbuj ponownie po połączeniu z serwerem.','SYNC_SNAPSHOT_UNVERIFIED');
 }
-async function Bht0(t,check){PatientClinicalRequireLegacy("sync-push");var e=I();y(L,{operation:"push"});var a=!!(t&&t.keepalive),r;try{check();r=await e.getSyncMaterial();check()}catch(O){check();throw y(k,{operation:"push",error:O}),O}var n=r.slotId,i=r.authToken,c=r.authTokenHash,l=r.syncEncKey,d=j(),s=m(n),Bss=!1;try{Brv_stop(n);for(var draft=await LegacySyncBlob(e,check,l),g=1;g<=N;g++){check();/* P-SYNC-KURSOR: wysylka czyta tozsamosc synchronizacji raz, na starcie, a revokeAllDevices nie czeka na trwajaca wysylke (odstep po 412 wydluzyl jej czas). Przed kazda ponowna proba (po 412 albo 429) wysylka sprawdza, czy tozsamosc jest ta sama; po zmianie konczy sie SYNC_IDENTITY_CHANGED i nie wraca do starego slotu. Nastepna wysylka idzie na nowy slot. */if(g>1){var Bim=await e.getSyncMaterial();check();if(!Bim||Bim.slotId!==n)throw u("VildaSync: wysy\u0142ka przerwana \u2014 to\u017Csamo\u015B\u0107 synchronizacji zmieni\u0142a si\u0119 w trakcie (wylogowanie wszystkich urz\u0105dze\u0144). Nast\u0119pna wysy\u0142ka idzie ju\u017C na nowy slot.","SYNC_IDENTITY_CHANGED")}if(!s.registered){Brv_stop(n);var v=await f(d+"/v1/slots/"+n+"/register",{method:"POST",headers:{"Content-Type":"application/octet-stream","X-Auth-Token-Hash":c},body:draft.body},Bgz_czas(draft.body));check();if(v.status===201){var A=await Btr_json(v);check();PatientClinicalRequireLegacy("sync-push");/* P-SYNC-ROTACJA-KART: znacznik pojawil sie w trakcie rejestracji - slot jest kasowany jak w revokeAllDevices. */if(Brv_jest(n)){await _t(n,i).catch(function(){});check();C(n);Brv_stop(n)}s.registered=!0,s.localEtag=A.etag,s.rawSize=draft.rawSize,s.rawEtag=A.etag,s.lastSyncAt=new Date().toISOString(),T(n,s);var F={action:"registered",etag:A.etag,bytes:draft.body.byteLength};return y(p,{operation:"push",result:F}),F}if(v.status===409){/* P-SYNC-STRAZNIK (decyzja wlasciciela 2026-10-05). Slot juz istnieje, a to urzadzenie nie ma jego stanu (nowe urzadzenie albo „Zresetuj stan synchronizacji”). Dotad wysylka brala ETag z /status, a scalenie bloba szlo w catch{}: blad scalania (MERGE_BUSY, siec, odszyfrowanie) nie przerywal wysylki i PUT z tym ETagiem nadpisywal chmure stanem, w ktorym nic z niej nie scalono. Teraz pelne pobranie (Y: status, blob, scalenie, ETag scalonej tresci) — jego blad przerywa wysylke. */await Y(null,check,n),check(),Bss=!0;draft=await LegacySyncBlob(e,check,l);check();s=m(n)}else if(v.status===429){if(g<N){await lt(yt(v));continue}throw u("VildaSync: zbyt wiele \u017C\u0105da\u0144 rejestracji. Spr\xF3buj za chwil\u0119.","RATE_LIMITED")}else if(!v.ok){var gt=await Btr_json(v).catch(Btr_emptyOnInvalidJson);throw u("VildaSync: b\u0142\u0105d rejestracji slotu ("+v.status+"): "+(gt.error&&gt.error.message||""),"REGISTER_FAILED",{httpStatus:v.status})}}/* P-SYNC-STRAZNIK: ETag z /status bez scalenia to nadpisanie chmury. Strazniki ponizej (STALE_DEVICE_GUARD: pobranie w tej SESJI, nie tego ETagu) tego nie lapaly. Bez ETagu wysylka najpierw pobiera i scala w tej samej operacji; ETag z /status zostaje tylko po udanym pobraniu, ktore go nie dalo (brak bloba). */if(!s.localEtag&&!Bss){await Y(null,check,n),check(),Bss=!0;draft=await LegacySyncBlob(e,check,l);check();s=m(n)}if(!s.localEtag){var nt=await f(d+"/v1/slots/"+n+"/status",{method:"GET",headers:{Authorization:"Bearer "+i}});check();if(nt.status===401)throw C(n),u("VildaSync: b\u0142\u0105d uwierzytelnienia. Dane sync mog\u0142y zosta\u0107 usuni\u0119te.","AUTH_FAILED");if(nt.ok){var ta=await Btr_json(nt);check();PatientClinicalRequireLegacy("sync-push");s.localEtag=ta.etag||null,T(n,s)}}if(!Ft()&&s.registered&&s.localEtag)throw u("VildaSync: wstrzymano wysy\u0142k\u0119 \u2014 najpierw pobierz \u015Bwie\u017Cy stan z chmury (to urz\u0105dzenie nie wykona\u0142o jeszcze synchronizacji w tej sesji).","STALE_DEVICE_GUARD");if(draft.patientCount===0&&s.registered&&s.localEtag){var At=await f(d+"/v1/slots/"+n+"/status",{method:"GET",headers:{Authorization:"Bearer "+i}});check();if(At.ok){var it=await Btr_json(At).catch(Btr_emptyOnInvalidJson),X=it&&typeof it.size=="number"?it.size:0;check();/* P-SYNC-MOST-STOPKA (uwaga Codex P1 do #573): size z /status to rozmiar bloba po kompresji, a _ to surowe bajty JSON. Gdy urzadzenie zna surowy rozmiar tego samego bloba (rawSize/rawEtag z ostatniego scalenia, wysylki albo rejestracji przy tym samym ETagu), straznik porownuje surowe z surowym, jak przed kompresja. */it&&s.rawEtag&&it.etag===s.rawEtag&&typeof s.rawSize=="number"&&s.rawSize>X&&(X=s.rawSize);if(X>=Ot&&draft.rawSize<X/4)throw u("VildaSync: zablokowano wysy\u0142k\u0119 stanu bez pacjent\xF3w \u2014 serwer ma "+X+" B danych (lokalnie tylko "+draft.rawSize+" B). Najpierw wykonaj pe\u0142ne pobranie (pull).","WIPE_GUARD",{serverSize:X,localBytes:draft.rawSize})}}var Tt={"Content-Type":"application/octet-stream",Authorization:"Bearer "+i};s.localEtag&&(Tt["If-Match"]='"'+s.localEtag+'"');Brv_stop(n);var mt={method:"PUT",headers:Tt,body:draft.body};try{a&&draft.body&&draft.body.byteLength<=6e4&&(mt.keepalive=!0)}catch{}mt.keepalive&&await Bns_poZdarzeniach();check();Brv_stop(n);var z=await f(d+"/v1/slots/"+n+"/blob",mt,Bgz_czas(draft.body));check();if(z.status===200){var ot=await Btr_json(z);check();PatientClinicalRequireLegacy("sync-push");s.localEtag=ot.etag,s.rawSize=draft.rawSize,s.rawEtag=ot.etag,K()&&ft(n,ot.etag,e),s.lastSyncAt=new Date().toISOString(),T(n,s);var It={action:"uploaded",etag:ot.etag,bytes:draft.body.byteLength};return y(p,{operation:"push",result:It}),It}if(z.status===412){if(g<N){await lt(Bod(g)),check(),await Y(null,check,n),check(),Bss=!0;draft=await LegacySyncBlob(e,check,l);check();s=m(n);continue}throw u("VildaSync: konflikt danych po "+N+" pr\xF3bach scalenia. Spr\xF3buj ponownie za chwil\u0119.","CONFLICT")}if(z.status===429){if(g<N){await lt(yt(z));continue}throw u("VildaSync: zbyt wiele \u017C\u0105da\u0144 uploadu. Spr\xF3buj za chwil\u0119.","RATE_LIMITED")}if(z.status===401)throw C(n),u("VildaSync: b\u0142\u0105d uwierzytelnienia przy upload.","AUTH_FAILED");var kt=await Btr_json(z).catch(Btr_emptyOnInvalidJson);throw u("VildaSync: upload nieudany ("+z.status+"): "+(kt.error&&kt.error.message||""),"UPLOAD_FAILED",{httpStatus:z.status})}throw u("VildaSync: przekroczono limit pr\xF3b push.","MAX_RETRIES_EXCEEDED")}catch(O){
+function LegacySnapshotMatch(a,b) {
+  return a.revision === b.revision && a.etag === b.etag && a.digest === b.digest &&
+    a.bound === b.bound && a.coveredThrough === b.coveredThrough;
+}
+async function LegacySnapshotDigest(bytes) {
+  var hash=await o.crypto.subtle.digest('SHA-256',bytes);
+  return Array.from(new Uint8Array(hash), x=>x.toString(16).padStart(2,'0')).join('');
+}
+async function LegacySnapshotHead(material,check) {
+  check(); PatientClinicalRequireLegacy("sync-snapshot");
+  var challenge=Array.from(o.crypto.getRandomValues(new Uint8Array(32)), x=>x.toString(16).padStart(2,'0')).join('');
+  var url=j()+'/v4/slots/'+material.slotId+'/snapshot?challenge='+challenge;
+  var controller=new AbortController(), timer=setTimeout(()=>controller.abort(),Mt), h;
+  try {
+    var response=await fetch(url,{method:'GET',cache:'no-store',redirect:'error',credentials:'omit',
+      headers:{Authorization:'Bearer '+material.authToken},signal:controller.signal});
+    check(); PatientClinicalRequireLegacy("sync-snapshot");
+    if ((response.status===426 || response.status===410) && typeof I().requireSyncEpoch==='function') {
+      await EpochLegacyRejected(j()+'/v1/slots/'+material.slotId,check);
+    }
+    if(!response.ok) throw LegacySnapshotInvalid();
+    h=await o.VildaNetworkBody.json(response,o.VildaNetworkBody.limits.control); check(); PatientClinicalRequireLegacy("sync-snapshot");
+  } finally { clearTimeout(timer); }
+  if (h?.protocol!==1 || h.purpose!=='vilda-full-state' || h.slotId!==material.slotId || h.epoch!==0 ||
+      h.challenge!==challenge || !Number.isSafeInteger(h.revision) || h.revision<0 ||
+      typeof h.registered!=='boolean' || typeof h.bound!=='boolean' || !Number.isSafeInteger(h.coveredThrough) || h.coveredThrough<0 ||
+      (h.etag==='none' ? (h.digest!==null || h.bound || h.coveredThrough!==0) :
+       (!h.registered || h.revision<1 || !/^[0-9a-f]{32}$/.test(h.etag) || !/^[0-9a-f]{64}$/.test(h.digest))) ||
+      (!h.bound && h.coveredThrough!==0)) throw LegacySnapshotInvalid();
+  var vault=I();
+  h.applied=await vault.confirmLegacySnapshot(h,false); check(); PatientClinicalRequireLegacy("sync-snapshot");
+  if (h.applied && K()) {
+    var hydration=LegacySnapshotHydrated.get(vault);
+    h.applied=!!hydration && hydration.digest===h.digest && LegacySyncCurrent(hydration.check);
+  }
+  return h;
+}
+function LegacyCheckPayload(payload,head,slotId) {
+  var marker=payload?.fullStateCheckpoint;
+  if (head.bound ? (!marker || marker.purpose!=='vilda-full-state' || marker.epoch!==0 || marker.slotId!==slotId ||
+      marker.revision!==head.revision || marker.coveredThrough!==head.coveredThrough) : marker!==undefined) throw LegacySnapshotInvalid();
+}
+async function LegacyValidateRead(material,head,bytes,headers,check) {
+  if (Lt(headers.get('ETag'))!==head.etag || await LegacySnapshotDigest(bytes)!==head.digest) throw LegacySnapshotInvalid();
+  check();
+}
+var LegacyMergeJobs=new Map();
+function LegacyMergeExclusive(vault,check,apply) {
+  var key=Bpw_konto(vault), previous=LegacyMergeJobs.get(key);
+  async function run() {
+    check();
+    // An embedded document can lack Web Locks even while another frame has
+    // them. Persistent clinical stores share the same commit gate in both cases.
+    if (o.indexedDB && !vault.isEphemeralMode?.()) return o.VildaSyncEpoch.withLegacyFullLock(function(){check();return apply();});
+    check(); return apply();
+  }
+  var job=previous ? previous.then(run,run) : run();
+  LegacyMergeJobs.set(key,job);
+  var clear=function(){if(LegacyMergeJobs.get(key)===job)LegacyMergeJobs.delete(key);};
+  job.then(clear,clear);
+  return job;
+}
+async function LegacySnapshotCurrent(material,head,check) {
+  var latest=await LegacySnapshotHead(material,check);
+  if (!LegacySnapshotMatch(head,latest)) throw LegacySnapshotInvalid();
+  return latest;
+}
+async function LegacyConfirmApplied(material,head,check) {
+  var vault=I(); check(); await vault.confirmLegacySnapshot(head,true); check();
+  LegacySnapshotHydrated.set(vault,{digest:head.digest,check});
+  if (head.bound && head.coveredThrough) await Bdz_potwierdzBaze(material.slotId,head.coveredThrough,check);
+  check();
+}
+async function LegacySyncBlob(vault, check, material) {
+  var head=await LegacySnapshotHead(material,check), coveredThrough=Math.max(head.applied ? head.coveredThrough : 0,bt(material.slotId));
+  var payload = await vault.exportSyncPayload(); check();
+  payload=Object.assign({},payload,{fullStateCheckpoint:{purpose:'vilda-full-state',slotId:material.slotId,epoch:0,
+    revision:head.revision+1,coveredThrough:coveredThrough}});
+  var bytes = new TextEncoder().encode(JSON.stringify(payload));
+  var packed = await Bgz_pakuj(bytes); check();
+  var body = await G(packed, material.syncEncKey); check();
+  var digest=await LegacySnapshotDigest(body); check();
+  return {body:body,rawSize:bytes.length,patientCount:R(payload),head:head,digest:digest,coveredThrough:coveredThrough};
+}
+async function LegacyPublishDraft(material,draft,mode,localEtag,options,check) {
+  check(); PatientClinicalRequireLegacy("sync-push");
+  var h=draft.head;
+  if (mode==='register' && h.registered) return new Response(null,{status:409});
+  if (mode==='upload' && ((localEtag||'none')!==h.etag || (h.digest && !h.applied))) return new Response(null,{status:412});
+  var query=new URLSearchParams({revision:h.revision+1,previous:h.etag,digest:draft.digest,coveredThrough:draft.coveredThrough});
+  var request={...options,method:'POST',headers:{'Content-Type':'application/octet-stream',Authorization:'Bearer '+material.authToken},body:draft.body};
+  var response=await f(j()+'/v4/slots/'+material.slotId+'/snapshot-commit?'+query,request,Bgz_czas(draft.body)); check();
+  PatientClinicalRequireLegacy("sync-push");
+  if (mode==='register' && response.status===412) return new Response(null,{status:409});
+  if (response.ok) {
+    var receipt=await o.VildaNetworkBody.json(response,o.VildaNetworkBody.limits.control);
+    check(); PatientClinicalRequireLegacy("sync-push");
+    var head=await LegacySnapshotHead(material,check);
+    if (receipt?.etag!==head.etag) throw LegacySnapshotInvalid();
+    if (!head.bound || head.digest!==draft.digest || head.revision!==h.revision+1 || head.coveredThrough!==draft.coveredThrough) throw LegacySnapshotInvalid();
+    await LegacyConfirmApplied(material,head,check);
+    return Response.json({etag:head.etag},{status:response.status});
+  }
+  return response;
+}
+async function Bht0(t,check){PatientClinicalRequireLegacy("sync-push");const confirmedPublication=o.VildaSyncIntegration?.beginCloudPublication?.();var e=I();y(L,{operation:"push"});var a=!!(t&&t.keepalive),r;try{check();r=await e.getSyncMaterial();check()}catch(O){check();throw y(k,{operation:"push",error:O}),O}var n=r.slotId,i=r.authToken,d=j(),s=m(n),Bss=!1;try{Brv_stop(n);for(var draft=await LegacySyncBlob(e,check,r),g=1;g<=N;g++){check();/* P-SYNC-KURSOR: wysylka czyta tozsamosc synchronizacji raz, na starcie, a revokeAllDevices nie czeka na trwajaca wysylke (odstep po 412 wydluzyl jej czas). Przed kazda ponowna proba (po 412 albo 429) wysylka sprawdza, czy tozsamosc jest ta sama; po zmianie konczy sie SYNC_IDENTITY_CHANGED i nie wraca do starego slotu. Nastepna wysylka idzie na nowy slot. */if(g>1){var Bim=await e.getSyncMaterial();check();if(!Bim||Bim.slotId!==n)throw u("VildaSync: wysy\u0142ka przerwana \u2014 to\u017Csamo\u015B\u0107 synchronizacji zmieni\u0142a si\u0119 w trakcie (wylogowanie wszystkich urz\u0105dze\u0144). Nast\u0119pna wysy\u0142ka idzie ju\u017C na nowy slot.","SYNC_IDENTITY_CHANGED")}if(!s.registered){Brv_stop(n);var v=await LegacyPublishDraft(r,draft,"register",null,{},check);check();if(v.status===201||v.status===200){var A=await Btr_json(v);check();PatientClinicalRequireLegacy("sync-push");/* P-SYNC-ROTACJA-KART: znacznik pojawil sie w trakcie rejestracji - slot jest kasowany jak w revokeAllDevices. */if(Brv_jest(n)){await _t(n,i).catch(function(){});check();C(n);Brv_stop(n)}s.registered=!0,s.localEtag=A.etag,s.rawSize=draft.rawSize,s.rawEtag=A.etag,s.lastSyncAt=new Date().toISOString(),T(n,s);var F={action:"registered",etag:A.etag,bytes:draft.body.byteLength};confirmedPublication?.();return y(p,{operation:"push",result:F}),F}if(v.status===409){/* P-SYNC-STRAZNIK (decyzja wlasciciela 2026-10-05). Slot juz istnieje, a to urzadzenie nie ma jego stanu (nowe urzadzenie albo „Zresetuj stan synchronizacji”). Dotad wysylka brala ETag z /status, a scalenie bloba szlo w catch{}: blad scalania (MERGE_BUSY, siec, odszyfrowanie) nie przerywal wysylki i PUT z tym ETagiem nadpisywal chmure stanem, w ktorym nic z niej nie scalono. Teraz pelne pobranie (Y: status, blob, scalenie, ETag scalonej tresci) — jego blad przerywa wysylke. */await Y(null,check,n),check(),Bss=!0;draft=await LegacySyncBlob(e,check,r);check();s=m(n)}else if(v.status===429){if(g<N){await lt(yt(v));continue}throw u("VildaSync: zbyt wiele \u017C\u0105da\u0144 rejestracji. Spr\xF3buj za chwil\u0119.","RATE_LIMITED")}else if(!v.ok){var gt=await Btr_json(v).catch(Btr_emptyOnInvalidJson);throw u("VildaSync: b\u0142\u0105d rejestracji slotu ("+v.status+"): "+(gt.error&&gt.error.message||""),"REGISTER_FAILED",{httpStatus:v.status})}}/* P-SYNC-STRAZNIK: ETag z /status bez scalenia to nadpisanie chmury. Strazniki ponizej (STALE_DEVICE_GUARD: pobranie w tej SESJI, nie tego ETagu) tego nie lapaly. Bez ETagu wysylka najpierw pobiera i scala w tej samej operacji; ETag z /status zostaje tylko po udanym pobraniu, ktore go nie dalo (brak bloba). */if(!s.localEtag&&!Bss){await Y(null,check,n),check(),Bss=!0;draft=await LegacySyncBlob(e,check,r);check();s=m(n)}if(!s.localEtag){var nt=await f(d+"/v1/slots/"+n+"/status",{method:"GET",headers:{Authorization:"Bearer "+i}});check();if(nt.status===401)throw C(n),u("VildaSync: b\u0142\u0105d uwierzytelnienia. Dane sync mog\u0142y zosta\u0107 usuni\u0119te.","AUTH_FAILED");if(nt.ok){var ta=await Btr_json(nt);check();PatientClinicalRequireLegacy("sync-push");s.localEtag=ta.etag||null,T(n,s)}}if(!Ft()&&s.registered&&s.localEtag)throw u("VildaSync: wstrzymano wysy\u0142k\u0119 \u2014 najpierw pobierz \u015Bwie\u017Cy stan z chmury (to urz\u0105dzenie nie wykona\u0142o jeszcze synchronizacji w tej sesji).","STALE_DEVICE_GUARD");if(draft.patientCount===0&&s.registered&&s.localEtag){var At=await f(d+"/v1/slots/"+n+"/status",{method:"GET",headers:{Authorization:"Bearer "+i}});check();if(At.ok){var it=await Btr_json(At).catch(Btr_emptyOnInvalidJson),X=it&&typeof it.size=="number"?it.size:0;check();/* P-SYNC-MOST-STOPKA (uwaga Codex P1 do #573): size z /status to rozmiar bloba po kompresji, a _ to surowe bajty JSON. Gdy urzadzenie zna surowy rozmiar tego samego bloba (rawSize/rawEtag z ostatniego scalenia, wysylki albo rejestracji przy tym samym ETagu), straznik porownuje surowe z surowym, jak przed kompresja. */it&&s.rawEtag&&it.etag===s.rawEtag&&typeof s.rawSize=="number"&&s.rawSize>X&&(X=s.rawSize);if(X>=Ot&&draft.rawSize<X/4)throw u("VildaSync: zablokowano wysy\u0142k\u0119 stanu bez pacjent\xF3w \u2014 serwer ma "+X+" B danych (lokalnie tylko "+draft.rawSize+" B). Najpierw wykonaj pe\u0142ne pobranie (pull).","WIPE_GUARD",{serverSize:X,localBytes:draft.rawSize})}}Brv_stop(n);var mt={};try{a&&draft.body&&draft.body.byteLength<=6e4&&(mt.keepalive=!0)}catch{}mt.keepalive&&await Bns_poZdarzeniach();check();Brv_stop(n);var z=await LegacyPublishDraft(r,draft,"upload",s.localEtag,mt,check);check();if(z.status===200){var ot=await Btr_json(z);check();PatientClinicalRequireLegacy("sync-push");s.localEtag=ot.etag,s.rawSize=draft.rawSize,s.rawEtag=ot.etag,K()&&ft(n,ot.etag,e),s.lastSyncAt=new Date().toISOString(),T(n,s);var It={action:"uploaded",etag:ot.etag,bytes:draft.body.byteLength};confirmedPublication?.();return y(p,{operation:"push",result:It}),It}if(z.status===412){if(g<N){await lt(Bod(g)),check(),await Y(null,check,n),check(),Bss=!0;draft=await LegacySyncBlob(e,check,r);check();s=m(n);continue}throw u("VildaSync: konflikt danych po "+N+" pr\xF3bach scalenia. Spr\xF3buj ponownie za chwil\u0119.","CONFLICT")}if(z.status===429){if(g<N){await lt(yt(z));continue}throw u("VildaSync: zbyt wiele \u017C\u0105da\u0144 uploadu. Spr\xF3buj za chwil\u0119.","RATE_LIMITED")}if(z.status===401)throw C(n),u("VildaSync: b\u0142\u0105d uwierzytelnienia przy upload.","AUTH_FAILED");var kt=await Btr_json(z).catch(Btr_emptyOnInvalidJson);throw u("VildaSync: upload nieudany ("+z.status+"): "+(kt.error&&kt.error.message||""),"UPLOAD_FAILED",{httpStatus:z.status})}throw u("VildaSync: przekroczono limit pr\xF3b push.","MAX_RETRIES_EXCEEDED")}catch(O){
   var failure = O;
   if (!LegacySyncCurrent(check,O)) {
     try { Brv_stop(n); failure = Bpw_przerwane(); } catch (revoked) { failure = revoked; }
   }
   y(k,{operation:"push",error:failure}); throw failure;
-}}function Gt(){try{if(typeof o.VILDA_INCR_SYNC=="boolean")return o.VILDA_INCR_SYNC;if(o.localStorage){var t=o.localStorage.getItem("vilda-incr-sync-v1");if(t==="1")return!0;if(t==="0")return!1}}catch(e){}return!0}var tt="vilda-sync-cursor-v1:";function bt(t){try{if(!o.localStorage)return 0;var e=parseInt(o.localStorage.getItem(tt+t),10);return isFinite(e)&&e>=0?e:0}catch{return 0}}function Kt(t,e){PatientClinicalRequireLegacy("sync-cursor-write");try{o.localStorage&&typeof e=="number"&&isFinite(e)&&e>=0&&o.localStorage.setItem(tt+t,String(e))}catch(a){}}function St(t){try{o.localStorage&&o.localStorage.removeItem(tt+t)}catch(e){}}/* P-SYNC-STRAZNIK (uwaga Codex P1 do #518): delta, ktorej scalenie konczy sie MERGE_BUSY (blokada pacjenta zajeta dluzej niz limit), nie moze zostac potwierdzona. Dotad catch{} ja polykal, a Yt i tak przesuwal kursor na headSeq — zmiany z tej delty nie bylo, dopoki nadawca nie wyslal pelnego stanu. Teraz MERGE_BUSY konczy partie (bez 30 s na kazda kolejna delte), Bsp=prawda, a Yt nie przesuwa kursora: nastepne pobranie stosuje partie od nowa (scalanie jest odporne na powtorzenie). Inne bledy jak dotad: zla delta nie blokuje kolejki. */var Bsp=!1;async function wt(t,e){PatientClinicalRequireLegacy("apply-sync-delta");Bsp=!1;/* P-SYNC-KURSOR (przeglad adwersarza; plan: kursor := max zastosowanego): zablokowany sejf nie stosuje delt (applyEncryptedDelta oddaje null albo zwykly blad), a drenaz idzie w tle po pobraniu. Gdy sejf zablokuje sie w trakcie partii, partia konczy sie jak przy MERGE_BUSY i kursor stoi; po odblokowaniu nastepne pobranie stosuje ja od nowa. */var Bul=function(){return typeof e.isUnlocked=="function"&&!e.isUnlocked()};for(var a=!1,r=0;r<t.length;r++){if(Bul()){Bsp=!0;break}var n=t[r];if(!(!n||!n.payload))try{PatientClinicalRequireLegacy("apply-sync-delta");var i=await e.applyEncryptedDelta(n.payload);PatientClinicalRequireLegacy("apply-sync-delta");i&&((i.addedPatientCount||0)>0||(i.deletedPatientCount||0)>0||(i.addedPatientNoteCount||0)>0||(i.updatedPatientNoteCount||0)>0||(i.deletedPatientNoteCount||0)>0||(i.mergedPatientCount||0)>0||(i.addedNoteCount||0)>0||(i.updatedNoteCount||0)>0||(i.deletedNoteCount||0)>0||(i.addedSnapshotCount||0)>0||(i.updatedSnapshotCount||0)>0||(i.trashedSnapshotCount||0)>0||(i.prunedSnapshotCount||0)>0||(i.addedPatientListCount||0)>0||(i.updatedPatientListCount||0)>0||(i.deletedPatientListCount||0)>0||(i.updatedPreferenceCount||0)>0||(i.addedPasskeyCount||0)>0||(i.removedPasskeyCount||0)>0)&&(a=!0)}catch(Bsd){if(Bsd&&Bsd.patientClinicalUnavailable){Bsp=!0;throw Bsd}if(Bsd&&Bsd.vildaMergeBusy){Bsp=!0;if(typeof Bsd.code=="string"&&(Bsd.code.indexOf("CARE_LINEAGE_")===0||Bsd.code.indexOf("CARE_FORMAT_")===0)&&!Bul())y(k,{operation:"pull",error:Bsd});break}}}!Bsp&&Bul()&&(Bsp=!0);return a}function Et(t){try{typeof o.document<"u"&&o.document.dispatchEvent&&o.document.dispatchEvent(new CustomEvent("vilda:sync-merged",{detail:{source:t},bubbles:!1}))}catch{}}var at=!1;async function B(t,e,a,r){if(!at){at=!0;try{if(!r||typeof r.applyEncryptedDelta!="function")return;Gt()?await Yt(t,e,a,r):await Bt(t,e,a,r)}catch{}finally{at=!1}}}async function Bt(t,e,a,r){var n=await f(a+"/v1/slots/"+t+"/deltas",{method:"GET",headers:{Authorization:"Bearer "+e}},ct,Btr_LIMIT_STRONY_MS);if(!(!n||!n.ok)){var i=await Btr_json(n),c=i&&Array.isArray(i.deltas)?i.deltas:[];c.length&&await wt(c,r)&&Et("delta-drain")}}async function Yt(t,e,a,r){Bsp=!1;var n=bt(t),i=await f(a+"/v1/slots/"+t+"/changes?since="+n,{method:"GET",headers:{Authorization:"Bearer "+e}},ct,Btr_LIMIT_STRONY_MS);if(!(!i||!i.ok)){var c=await Btr_json(i),l=c&&Array.isArray(c.deltas)?c.deltas:[],s=l.length?await wt(l,r):!1;/* P-SYNC-KURSOR (plan synchronizacji przyrostowej, etap 0): kursor idzie na najwyzszy numer delty, ktora ta partia naprawde zwrocila, a nie na headSeq. Worker v36 nadaje numer w SlotHub przed zapisem delty do R2 (zapis po odpowiedzi, w waitUntil), a blad listy R2 daje pusta liste z biezacym headSeq. Dotad kursor przeskakiwal wtedy na headSeq i delt, ktorych jeszcze nie bylo w dzienniku, nikt juz nie pobieral. Teraz nastepne pobranie pyta od ostatniej zwroconej. Luka u dolu (dziennik przyciety: 200 delt, 3 dni) nie zatrzymuje kursora; tresc takiej delty przychodzi z pelna wysylka nadawcy, ktora Y() pobiera po zmianie ETagu. MERGE_BUSY jak dotad: kursor stoi. */for(var Bkm=n,Bki=0;Bki<l.length;Bki++){var Bks=l[Bki]&&l[Bki].seq;typeof Bks=="number"&&isFinite(Bks)&&Bks>Bkm&&(Bkm=Bks)}PatientClinicalRequireLegacy("sync-cursor");Bkm>n&&!Bsp&&Kt(t,Bkm),s&&Et("changes-drain")}}/* P-NOWE-URZADZENIE (decyzja wlasciciela 2026-10-12, etap 2): postep pierwszego pobrania na nowym urzadzeniu. Blob czytany strumieniem (body.getReader) zamiast arrayBuffer(): zdarzenie vilda:sync-download-progress {phase:"download",loaded,total} co najmniej co 100 ms i na koniec, potem {phase:"decrypt"} przed odszyfrowaniem; postep scalania pacjentow idzie jak dotad (vilda:vault-merge-progress). total: Content-Length odpowiedzi, a bez niego size z /status. Limit czasu f() konczy sie z naglowkami odpowiedzi, wiec samo cialo bloba nie mialo dotad zadnego limitu - zerwane polaczenie potrafilo wisiec bez konca, a ekran pobierania blokuje aplikacje. Teraz brak kolejnej porcji przez Mt (30 s) przerywa czytanie bledem TIMEOUT (z loaded i total). Odczyt wymaga strumienia z limitem bajtow. Bajty, odszyfrowanie, rozpakowanie i scalanie bez zmian. */function Bnd_zglos(t){try{typeof o.document<"u"&&o.document.dispatchEvent&&o.document.dispatchEvent(new CustomEvent("vilda:sync-download-progress",{detail:t,bubbles:!1}))}catch{}}function Bnd_mb(t){return t>=1048576?(t/1048576).toFixed(1)+" MB":Math.ceil(t/1024)+" kB"}function Bnd_krok(t,e,a){return new Promise(function(r,n){var i=setTimeout(function(){try{t.cancel().catch(function(){})}catch{}var c=new Error("VildaSync: timeout pobierania danych — brak postępu przez "+Math.round(Mt/1e3)+" s (pobrano "+Bnd_mb(e)+(a>0?" z "+Bnd_mb(a):"")+").");c.code="TIMEOUT",c.loaded=e,c.total=a,n(c)},Mt);t.read().then(function(c){clearTimeout(i),r(c)},function(c){clearTimeout(i),n(c)})})}async function Bnd_czytaj(response, expected) {
+}}function Gt(){try{if(typeof o.VILDA_INCR_SYNC=="boolean")return o.VILDA_INCR_SYNC;if(o.localStorage){var t=o.localStorage.getItem("vilda-incr-sync-v1");if(t==="1")return!0;if(t==="0")return!1}}catch(e){}return!0}// V1 changes slots on identity rotation. Epoch 0 cannot share a watermark with V4.
+var tt="vilda-sync-cursor-v2:0:", volatileCursors=new Map();
+function Bdz_nietrwaly() {
+  var vault=o.VildaVault;
+  return Bdz_jednorazowy() || !!(vault && typeof vault.isCloudOnlyMode==='function' && vault.isCloudOnlyMode());
+}
+function Bdz_scope(slot) {
+  var uid=Bpw_konto(o.VildaVault);
+  return typeof uid==='string' && uid ? slot+':'+encodeURIComponent(uid) : slot;
+}
+function bt(slot) {
+  slot=Bdz_scope(slot);
+  if(Bdz_nietrwaly()) {
+    var entry=volatileCursors.get(slot);
+    return entry && entry.generation===WorkspaceSyncGeneration ? entry.sequence : 0;
+  }
+  var raw=o.localStorage && o.localStorage.getItem(tt+slot);
+  var seq=Number(raw);
+  return raw!==null && String(seq)===raw && Number.isSafeInteger(seq) && seq>=0 ? seq : 0;
+}
+function Kt(slot,seq) {
+  slot=Bdz_scope(slot);
+  PatientClinicalRequireLegacy("sync-cursor-write");
+  if(!Number.isSafeInteger(seq) || seq<0) throw new Error('SYNC_CURSOR_INVALID');
+  if(Bdz_nietrwaly()) { volatileCursors.set(slot,{generation:WorkspaceSyncGeneration,sequence:seq}); return; }
+  if(!o.localStorage) throw new Error('SYNC_CURSOR_UNAVAILABLE');
+  o.localStorage.setItem(tt+slot,String(seq));
+}
+function St(slot) {
+  var scope=Bdz_scope(slot);
+  volatileCursors.delete(scope);
+  try { if (o.localStorage) { o.localStorage.removeItem(tt+scope); o.localStorage.removeItem('vilda-sync-cursor-v1:'+slot); } } catch {}
+}
+var Bsp=!1;async function wt(t,e,slot){PatientClinicalRequireLegacy("apply-sync-delta");Bsp=!1;/* P-SYNC-KURSOR (przeglad adwersarza; plan: kursor := max zastosowanego): zablokowany sejf nie stosuje delt (applyEncryptedDelta oddaje null albo zwykly blad), a drenaz idzie w tle po pobraniu. Gdy sejf zablokuje sie w trakcie partii, partia konczy sie jak przy MERGE_BUSY i kursor stoi; po odblokowaniu nastepne pobranie stosuje ja od nowa. */var Bul=function(){return typeof e.isUnlocked=="function"&&!e.isUnlocked()};for(var a=!1,r=0;r<t.length;r++){if(Bul()){Bsp=!0;break}var n=t[r];if(!(!n||!n.payload))try{PatientClinicalRequireLegacy("apply-sync-delta");var expected=await Bzd_expected(slot,n,Bzd_wlasneCzytaj(slot));if(!expected||Bul())break;var i=await e.applyEncryptedDelta(n.payload,expected);PatientClinicalRequireLegacy("apply-sync-delta");i&&((i.addedPatientCount||0)>0||(i.deletedPatientCount||0)>0||(i.addedPatientNoteCount||0)>0||(i.updatedPatientNoteCount||0)>0||(i.deletedPatientNoteCount||0)>0||(i.mergedPatientCount||0)>0||(i.addedNoteCount||0)>0||(i.updatedNoteCount||0)>0||(i.deletedNoteCount||0)>0||(i.addedSnapshotCount||0)>0||(i.updatedSnapshotCount||0)>0||(i.trashedSnapshotCount||0)>0||(i.prunedSnapshotCount||0)>0||(i.addedPatientListCount||0)>0||(i.updatedPatientListCount||0)>0||(i.deletedPatientListCount||0)>0||(i.updatedPreferenceCount||0)>0||(i.addedPasskeyCount||0)>0||(i.removedPasskeyCount||0)>0)&&(a=!0)}catch(Bsd){if(Bsd&&Bsd.patientClinicalUnavailable){Bsp=!0;throw Bsd}if(Bsd&&Bsd.vildaMergeBusy){Bsp=!0;if(typeof Bsd.code=="string"&&(Bsd.code.indexOf("CARE_LINEAGE_")===0||Bsd.code.indexOf("CARE_FORMAT_")===0)&&!Bul())y(k,{operation:"pull",error:Bsd});break}}}!Bsp&&Bul()&&(Bsp=!0);return a}function Et(t){try{typeof o.document<"u"&&o.document.dispatchEvent&&o.document.dispatchEvent(new CustomEvent("vilda:sync-merged",{detail:{source:t},bubbles:!1}))}catch{}}var at=!1;async function B(t,e,a,r){if(!at){at=!0;try{if(!r||typeof r.applyEncryptedDelta!="function")return;Gt()?await Yt(t,e,a,r):await Bt(t,e,a,r)}catch{}finally{at=!1}}}async function Bt(t,e,a,r){var n=await f(a+"/v1/slots/"+t+"/deltas",{method:"GET",headers:{Authorization:"Bearer "+e}},ct,Btr_LIMIT_STRONY_MS);if(!(!n||!n.ok)){var i=await Btr_json(n),c=i&&Array.isArray(i.deltas)?i.deltas:[];c.length&&await wt(c,r,t)&&Et("delta-drain")}}async function Yt(t,e,a,r,w){
+  var n=bt(t);
+  var response=await f(a+"/v1/slots/"+t+"/changes?since="+n+"&limit="+Bdz_LIMIT,{method:"GET",headers:{Authorization:"Bearer "+e}},ct,Btr_LIMIT_STRONY_MS);
+  if (!response || !response.ok || !Bdz_otwarty(r)) return;
+  var page=await Btr_json(response);
+  if (!page || !Array.isArray(page.deltas) || !Bdz_otwarty(r)) return;
+  var result=w || Bdz_wynik('legacy',n);
+  if (page.cursorAhead===true || page.requiresBase===true) {
+    result.stop=page.cursorAhead===true?'ahead':'base';
+    Bzd_wymusPobranie(t,result,result.stop);
+    return;
+  }
+  await Bdz_legacyStrona(t,n,page.deltas,r,result);
+  if (result.zmiana && Bdz_otwarty(r)) Et('changes-drain');
+}
+/* P-NOWE-URZADZENIE (decyzja wlasciciela 2026-10-12, etap 2): postep pierwszego pobrania na nowym urzadzeniu. Blob czytany strumieniem (body.getReader) zamiast arrayBuffer(): zdarzenie vilda:sync-download-progress {phase:"download",loaded,total} co najmniej co 100 ms i na koniec, potem {phase:"decrypt"} przed odszyfrowaniem; postep scalania pacjentow idzie jak dotad (vilda:vault-merge-progress). total: Content-Length odpowiedzi, a bez niego size z /status. Limit czasu f() konczy sie z naglowkami odpowiedzi, wiec samo cialo bloba nie mialo dotad zadnego limitu - zerwane polaczenie potrafilo wisiec bez konca, a ekran pobierania blokuje aplikacje. Teraz brak kolejnej porcji przez Mt (30 s) przerywa czytanie bledem TIMEOUT (z loaded i total). Odczyt wymaga strumienia z limitem bajtow. Bajty, odszyfrowanie, rozpakowanie i scalanie bez zmian. */function Bnd_zglos(t){try{typeof o.document<"u"&&o.document.dispatchEvent&&o.document.dispatchEvent(new CustomEvent("vilda:sync-download-progress",{detail:t,bubbles:!1}))}catch{}}function Bnd_mb(t){return t>=1048576?(t/1048576).toFixed(1)+" MB":Math.ceil(t/1024)+" kB"}function Bnd_krok(t,e,a){return new Promise(function(r,n){var i=setTimeout(function(){try{t.cancel().catch(function(){})}catch{}var c=new Error("VildaSync: timeout pobierania danych — brak postępu przez "+Math.round(Mt/1e3)+" s (pobrano "+Bnd_mb(e)+(a>0?" z "+Bnd_mb(a):"")+").");c.code="TIMEOUT",c.loaded=e,c.total=a,n(c)},Mt);t.read().then(function(c){clearTimeout(i),r(c)},function(c){clearTimeout(i),n(c)})})}async function Bnd_czytaj(response, expected) {
   var declared = Number(response.headers && response.headers.get("Content-Length"));
   var total = declared > 0 ? declared : (expected > 0 ? expected : 0), lastReport = 0;
   Bnd_zglos({phase:"download",loaded:0,total:total});
@@ -401,7 +554,15 @@ function Y(options, check, slotId) {
     check = check || LegacySyncSession();
     check();
   } catch (error) { return Promise.reject(error); }
-  function pull() { return Bpw_pull(check, slotId); }
+  async function pull() {
+    var locks=Bpw_lk(), started=false;
+    if (locks) try {
+      return await locks.request('vilda-legacy-full:'+Bpw_konto(I()),{mode:'exclusive'},function(){
+        started=true; check(); return Bpw_pull(check,slotId);
+      });
+    } catch (error) { if (started) throw error; }
+    check(); return Bpw_pull(check,slotId);
+  }
   if (options && options.pierwszePobranie === true) return Bpw_wylacznie(pull);
   var locks = Bpw_lk();
   return !Bpw_w && !locks ? pull() : Bpw_bariera(locks).then(pull);
@@ -417,7 +578,7 @@ function Y(options, check, slotId) {
 function Bpw_konto(t){if(!t||typeof t.getCurrentUser!="function")return void 0;try{var k=t.getCurrentUser();return k&&k.userId||null}catch(x){return null}}
 function Bpw_inneKonto(t,kto){return Bpw_konto(t)!==kto}
 function Bpw_przerwane(){return u("Synchronizacja przerwana. W trakcie zmieniła się sesja sejfu.","SESSION_CHANGED")}
-function Bpw_sejfKonta(t,kto,check){if(!t||typeof t.applyEncryptedDelta!="function")return t;return{isUnlocked:function(){return !(check&&!LegacySyncCurrent(check))&&!(typeof t.isUnlocked=="function"&&!t.isUnlocked())&&!Bpw_inneKonto(t,kto)},applyEncryptedDelta:function(x){if(check)check();return t.applyEncryptedDelta(x)},zdarzenia:t._eventLog||null}}
+function Bpw_sejfKonta(t,kto,check){if(!t||typeof t.applyEncryptedDelta!="function")return t;return{isUnlocked:function(){return !(check&&!LegacySyncCurrent(check))&&!(typeof t.isUnlocked=="function"&&!t.isUnlocked())&&!Bpw_inneKonto(t,kto)},applyEncryptedDelta:function(x,expected){if(check)check();return t.applyEncryptedDelta(x,expected)},zdarzenia:t._eventLog||null}}
 function Bpw_dren(a,r,i,t,kto,Bdz_w,check){if(Bpw_inneKonto(t,kto)||!LegacySyncCurrent(check))return;var Bdz_s=Bpw_sejfKonta(t,kto,check),Bdz_p=Bdz_wlaczone()?Bze_isEventLogEnabled()?Bns_cykl(a,r,i,Bdz_s):Bdz_B(a,r,i,Bdz_s):B(a,r,i,Bdz_s).catch(function(){});Bdz_w&&typeof Bdz_w=="object"&&Bdz_wyniki.set(Bdz_w,Bdz_p)}
 /* P-SYNC-ZDARZENIA (E2-PR4b; plan docs/SYNC_PRZYROSTOWA_PLAN.md 3.2 "Petla wysylki", wiersz 8b): wysylka zdarzen
    dziennika (POST /v1/slots/<slot>/events) i wlacznik dziennika. Od E2-PR6 (wiersz 12, PR wlaczajacy) wlacznik jest
@@ -475,7 +636,7 @@ function Bze_partia(events) {
   }
   var cialo = JSON.stringify({ events: out });
   if (new TextEncoder().encode(cialo).byteLength > Bze_MAX_BAJTOW) return null;
-  return { cialo: cialo, eidy: eidy };
+  return { cialo: cialo, eidy: eidy, events: out };
 }
 function Bze_pauzaMs() {
   try {
@@ -550,7 +711,7 @@ async function Bze_pushEvents(events) {
       var w = Bze_odpowiedz(c, p.eidy);
       if (!w) return Bze_odmowa('odpowiedz', 'INVALID_RESPONSE', { http: s });
       Bze_zegar(w.ts);
-      Bzd_wlasneDopisz(slot, w.accepted);
+      await Bzd_wlasneDopisz(slot, w.accepted, p.events);
       return w;
     }
     if (s === 429) {
@@ -573,63 +734,53 @@ async function Bze_pushEvents(events) {
     return Bze_odmowa(x && x.patientClinicalUnavailable ? 'format' : 'blad');
   } finally { Bze_wLocie = !1; }
 }
-/* P-SYNC-DRENAZ-ZDARZEN (E2-PR4c; plan docs/SYNC_PRZYROSTOWA_PLAN.md 3.3 "drainChanges" kroki 2-5, wiersz 8c; decyzje
-   wlasciciela 2026-11-11 nr 5 i 6): drenaz zdarzen dziennika z kwarantanna. USPIONE: wylacznie przy wlaczonym dzienniku
-   (Bze_isEventLogEnabled() === true na starcie drenazu stronami); bez dziennika Bdz_drenaz, Bdz_B, Bpw_pull i pushEvents
-   jak dotad, bez zadnego odczytu i zapisu z tego bloku poza odczytem wlacznika.
-   Wiersz z trescia: eid z pierscienia wlasnych zdarzen (ostatnie 500 przyjete przez pushEvents w tym slocie,
-   vilda-sync-own-eids-v1:<slot>) — pominiety bez scalenia, kursor idzie. Inny — applyEncryptedEvent sejfu przez opakowanie
-   konta (straznik formatu klinicznego jak w Bdz_zastosuj): applied — zastosowane; unreadable — quarantinePut (wiersz
-   /changes: seq, eid, payload; appVersion z SW_VERSION — wiadomosc VILDA_WERSJA przez MessageChannel, raz na dokument,
-   2 s, jak P-WERSJA-APLIKACJI; bez odpowiedzi null), kursor idzie; nieudany zapis — stop 'kwarantanna', kursor przed
-   wierszem; locked i session-changed — stop 'blokada'; busy — stop 'busy' (kody CARE_* — onSyncError jak w wt);
-   apply-error — stop 'zastosowanie', kursor przed wierszem, licznik prob w pamieci dokumentu (decyzja 6 z 2026-10-29).
-   Kod SYNC_DB_SCHEMA z dowolnej operacji magazynu: do konca przebiegu bez operacji na bazie kolejki.
-   Ponowienie kwarantanny (raz na dokument i slot, przed pierwszym drenazem): wiersz wlasnego eid — usuniety; wiersz
-   innego slotu (po rotacji tozsamosci) — jedna proba, potem usuniety; wiersz biezacego slotu z wersja inna niz biezaca
-   (znana) — proba rosnaco po seq: applied — usuniety, drenaz rusza od jego numeru (sufiks; kursor tylko w gore), nadal
-   nieczytelny — quarantinePut z nowa wersja; inny wynik konczy ponowienia (nastepny drenaz od nowa).
-   requiresBase: kursor oldestSeq - 1 i drenaz dalej; cursorAhead: kursor headSeq; dziura: przy pierwszym wykryciu tej
-   dziury — kazde z nich zapamietuje wymuszone pelne pobranie (tylko pamiec): nastepne Bpw_pull pobiera GET /blob bez
-   If-None-Match, znacznik zdjety po scaleniu albo 404 (decyzja 6 z 2026-11-11; przeskok dziury przy trzecim drenazu
-   zostaje). Na koncu drenazu przy otwartym sejfie: appliedUpTo := kursor albo min(kwarantanna slotu) - 1
-   (vilda-sync-applied-v1:<slot>, zapis tylko przy zmianie); stop 'head' — markSyncCaughtUp sejfu.
-   Jeden drenaz po trwajacym: drugie pobranie tego samego slotu w trakcie drenazu dostaje obietnice jednego drenazu po
-   biezacym (kolejne prosby dolaczaja), wiec czekajNaDrenaz siega headSeq z chwili wywolania.
-   Slady P-SYNC-SLAD (VildaAuditLog przy odblokowanym sejfie) wylacznie z resultSummary albo liczb: sync.event.unreadable
-   (nowy wpis kwarantanny), sync.event.error (pierwsza proba bledu zastosowania), sync.quarantine.failed (powod i kod;
-   raz na wiersz i kod), sync.gap (od, do, proby). Operacje kolejki i kwarantanny sprawdzaja sesje tak jak zapis karty
-   (P-SESJA-ZAPISU): zmiana sesji w trakcie konczy operacje bez zapisu. Tabela: ALGORITHMS P-SYNC-DRENAZ-ZDARZEN. */
+/* P-SYNC-DRENAZ-ZDARZEN: odbiorca sprawdza uwierzytelniona tozsamosc koperty przed
+   scaleniem lub rozpoznaniem echa. Lokalny wpis echa obejmuje skrot konkretnych
+   wyslanych bajtow. Starsze koperty sa scalane idempotentnie. Kwarantanna
+   przechowuje pierwszy nieczytelny wpis do ponowienia od tego samego kursora.
+   Potwierdzony kursor jest osobny dla profilu, slotu i generacji protokolu. */
 var Bzd_K_WLASNE = 'vilda-sync-own-eids-v1:', Bzd_K_APPLIED = 'vilda-sync-applied-v1:', Bzd_WLASNE_MAX = 500;
 var Bzd_WERSJA_MS = 2000, Bzd_WERSJA_WZOR = /^[0-9A-Za-z.+-]{1,32}$/;
 var Bzd_wersja = null;                       // obietnica wersji SW (raz na dokument)
-var Bzd_sprawdzone = Object.create(null);    // slot -> ponowienie kwarantanny wykonane w tym dokumencie
 var Bzd_wymus = Object.create(null);         // slot -> powod wymuszonego pelnego pobrania ('base', 'ahead', 'dziura')
 var Bzd_proby = Object.create(null);         // slot -> { seq, proby } bledu zastosowania
 var Bzd_ostBlad = Object.create(null);       // slot -> 'seq:kod' ostatniego sladu nieudanego zapisu kwarantanny
 var Bzd_stan = new WeakMap();                // wynik drenazu -> { wlasne: Set, bezBazy }
 var Bzd_nastepny = null, Bzd_nastepnySlot = null, Bzd_nastepnyArg = null; // jeden drenaz po trwajacym
-function Bzd_wlasneCzytaj(t) {
+function Bzd_wlasneCzytaj(t,scope=Bdz_scope(t)) {
   try {
-    var s = o.localStorage && o.localStorage.getItem(Bzd_K_WLASNE + t), l = s ? JSON.parse(s) : [];
-    return new Set(Array.isArray(l) ? l.filter(function (x) { return typeof x == 'string' && Bze_EID.test(x); }) : []);
-  } catch (x) { return new Set(); }
+    var entries=JSON.parse(o.localStorage.getItem(Bzd_K_WLASNE+scope) || '[]');
+    return new Map(entries.filter(function (e) {
+      return e && Bze_EID.test(e.eid) && /^[a-f0-9]{64}$/.test(e.digest);
+    }).map(function (e) { return [e.eid,e.digest]; }));
+  } catch { return new Map(); }
 }
-/* pushEvents przy 200 (tylko z dziennikiem): eid przyjetych (takze dup) na koniec pierscienia, bez powtorzen, 500 ostatnich. */
-function Bzd_wlasneDopisz(t, przyjete) {
+async function Bzd_digest(slot,eid,env) {
+  var bytes=new TextEncoder().encode(JSON.stringify(['vilda-sync-event',slot,0,eid,env.iv,env.data,env.z??null,env.aad??0]));
+  var hash=await o.crypto.subtle.digest('SHA-256',bytes);
+  return Array.from(new Uint8Array(hash),function (b) { return b.toString(16).padStart(2,'0'); }).join('');
+}
+async function Bzd_wlasneDopisz(slot,accepted,events) {
   try {
-    if (!o.localStorage || typeof t != 'string' || !t) return;
-    var s = o.localStorage.getItem(Bzd_K_WLASNE + t), l = [];
-    try { l = s ? JSON.parse(s) : []; } catch (x) { l = []; }
-    if (!Array.isArray(l)) l = [];
-    var jest = new Set(l);
-    for (var i = 0; i < przyjete.length; i++) {
-      var e = przyjete[i] && przyjete[i].eid;
-      if (typeof e == 'string' && Bze_EID.test(e) && !jest.has(e)) { l.push(e); jest.add(e); }
-    }
-    if (l.length > Bzd_WLASNE_MAX) l = l.slice(l.length - Bzd_WLASNE_MAX);
-    o.localStorage.setItem(Bzd_K_WLASNE + t, JSON.stringify(l));
-  } catch (x) { /* bez pierscienia: wlasne zdarzenia scalane jak cudze (scalanie idempotentne) */ }
+    var scope=Bdz_scope(slot), ids=new Set(accepted.map(function (e) { return e.eid; }));
+    var receipts=await Promise.all(events.filter(function (e) { return ids.has(e.eid); }).map(async function (e) {
+      return [e.eid,await Bzd_digest(slot,e.eid,e)];
+    }));
+    var known=Bzd_wlasneCzytaj(slot,scope);
+    for (var entry of receipts) known.set(entry[0],entry[1]);
+    o.localStorage.setItem(Bzd_K_WLASNE+scope,JSON.stringify(Array.from(known,function (e) {
+      return {eid:e[0],digest:e[1]};
+    }).slice(-Bzd_WLASNE_MAX)));
+  } catch { /* Missing receipt makes a later echo use the ordinary idempotent merge. */ }
+}
+async function Bzd_expected(slot,row,known) {
+  var expected={slotId:slot,epoch:0,eid:row.eid,own:false};
+  var digest=known.get(row.eid);
+  if (digest) {
+    if (await Bzd_digest(slot,row.eid,row.payload)!==digest) return null;
+    expected.own=true;
+  }
+  return expected;
 }
 function Bzd_zapytajWersje() {
   if (Bzd_wersja) return Bzd_wersja;
@@ -676,7 +827,6 @@ function Bzd_bezBazy(w) { var st = Bzd_stan.get(w); return !!(st && st.bezBazy);
 function Bzd_wymusPobranie(t, w, powod) { Bzd_wymus[t] = powod; w.wymus = powod; }
 function Bzd_wymusCzytaj(t) { return typeof t == 'string' && Bzd_wymus[t] ? Bzd_wymus[t] : null; }
 function Bzd_wymusZdejmij(t) { if (typeof t == 'string') delete Bzd_wymus[t]; }
-function Bzd_czyWlasny(w, d) { var st = Bzd_stan.get(w); return !!(st && typeof d.eid == 'string' && st.wlasne.has(d.eid)); }
 /* Zastosowanie wiersza z trescia przy dzienniku: 'zmiana' | 'ok' | 'nieczytelne' | 'kwarantanna' | 'zastosowanie' |
    'busy' | 'blokada'. Straznik formatu klinicznego przed i po wywolaniu (jego blad leci dalej: stop 'format'). */
 async function Bzd_zastosuj(t, d, r, w) {
@@ -684,11 +834,16 @@ async function Bzd_zastosuj(t, d, r, w) {
   var L = r.zdarzenia, x;
   if (!L || typeof L.applyEncryptedEvent != 'function') return 'blokada';
   PatientClinicalRequireLegacy('apply-sync-delta');
-  x = await L.applyEncryptedEvent(d.payload);
+  var expected=await Bzd_expected(t,d,Bzd_stan.get(w).wlasne);
+  if (!expected) return 'identity';
+  if (!Bdz_otwarty(r)) return 'blokada';
+  x = await L.applyEncryptedEvent(d.payload,expected);
   PatientClinicalRequireLegacy('apply-sync-delta');
   if (!Bdz_otwarty(r)) return 'blokada';
   var st = x && x.status, pr = Bzd_proby[t];
   if (st !== 'apply-error' && pr && pr.seq === d.seq) delete Bzd_proby[t];
+  if (st === 'verified-echo') return 'wlasne';
+  if (st === 'unreadable' && x.reason === 'identity') return 'identity';
   if (st === 'applied') return Bdz_czyZmiana(x.result) ? 'zmiana' : 'ok';
   if (st === 'unreadable') return await Bzd_doKwarantanny(t, d, x, r, w) ? 'nieczytelne' : 'kwarantanna';
   if (st === 'busy') {
@@ -727,73 +882,31 @@ async function Bzd_doKwarantanny(t, d, x, r, w) {
   if (Bzd_ostBlad[t] !== klucz) { Bzd_ostBlad[t] = klucz; Bzd_slad('sync.quarantine.failed', code ? { powod: powod, code: code } : { powod: powod }); }
   return !1;
 }
-function Bzd_koperta(q) {
-  var env = { iv: q.iv, data: q.data };
-  if (q.z !== undefined) env.z = q.z;
-  if (q.aad !== undefined) env.aad = q.aad;
-  return env;
-}
-/* Ponowienie kwarantanny (raz na dokument i slot). Wynik: najmniejszy seq biezacego slotu po udanym ponowieniu
-   (start sufiksu) albo null. */
-async function Bzd_ponow(t, r, w) {
-  if (Bzd_sprawdzone[t]) return null;
-  var L = r.zdarzenia, st = Bzd_stan.get(w);
-  var lista = await L.quarantineList();
-  if (!Bdz_otwarty(r) || !Bzd_baza(w, lista)) return null;
-  var wiersze = (Array.isArray(lista.wiersze) ? lista.wiersze : []).filter(function (q) {
-    return q && typeof q.slotId == 'string' && Number.isSafeInteger(q.seq);
-  }).sort(function (a, b) { return a.slotId < b.slotId ? -1 : a.slotId > b.slotId ? 1 : a.seq - b.seq; });
-  var wersja = wiersze.length ? await Bzd_zapytajWersje() : null, od = null;
-  if (!Bdz_otwarty(r)) return null;
-  for (var i = 0; i < wiersze.length; i++) {
-    var q = wiersze[i], biez = q.slotId === t;
-    if (typeof q.eid == 'string' && st.wlasne.has(q.eid)) {
-      if (!Bzd_baza(w, await L.quarantineRelease([q.seq], { slotId: q.slotId })) || !Bdz_otwarty(r)) return od;
-      w.wlasneWKwarantannie += 1;
-      continue;
-    }
-    if (biez && (wersja === null || q.appVersion === wersja)) continue;
-    var env = Bzd_koperta(q);
-    PatientClinicalRequireLegacy('apply-sync-delta');
-    var x = await L.applyEncryptedEvent(env);
-    PatientClinicalRequireLegacy('apply-sync-delta');
-    if (!Bdz_otwarty(r)) return od;
-    var s = x && x.status;
-    if (s === 'applied' && Bdz_czyZmiana(x.result)) w.zmiana = !0;
-    if (!biez) {
-      if (s !== 'applied' && s !== 'unreadable' && s !== 'apply-error') return od;
-      if (!Bzd_baza(w, await L.quarantineRelease([q.seq], { slotId: q.slotId })) || !Bdz_otwarty(r)) return od;
-      w.innySlot += 1;
-      continue;
-    }
-    if (s === 'applied') {
-      if (!Bzd_baza(w, await L.quarantineRelease([q.seq], { slotId: t })) || !Bdz_otwarty(r)) return od;
-      w.ponowione += 1;
-      if (od === null || q.seq < od) od = q.seq;
-      continue;
-    }
-    if (s !== 'unreadable') return od;
-    if (!Bzd_baza(w, await L.quarantinePut({ seq: q.seq, eid: q.eid, payload: env }, x, { slotId: t, appVersion: wersja })) || !Bdz_otwarty(r)) return od;
-  }
-  Bzd_sprawdzone[t] = !0;
-  return od;
-}
-/* Koniec drenazu przy otwartym sejfie: appliedUpTo, a przy stop 'head' — markSyncCaughtUp. */
-async function Bzd_poDrenazu(t, r, w) {
-  if (!Bdz_otwarty(r) || w.stop === 'format') return;
-  var L = r.zdarzenia, v = bt(t);
+/* A quarantined row can be released only after the verified contiguous prefix covers it. */
+async function Bzd_poDrenazu(t,r,w) {
+  if (!Bdz_otwarty(r) || w.stop==='format') return;
+  var L=r.zdarzenia, floor=bt(t);
   if (!Bzd_bezBazy(w)) {
-    var mn = await L.quarantineMinSeq({ slotId: t });
+    var min=await L.quarantineMinSeq({slotId:t});
     if (!Bdz_otwarty(r)) return;
-    if (Bzd_baza(w, mn)) {
-      if (Number.isSafeInteger(mn.seq) && mn.seq - 1 < v) v = mn.seq - 1;
-      w.appliedUpTo = v;
+    if (Bzd_baza(w,min)) {
+      if (Number.isSafeInteger(min.seq) && min.seq<=floor) {
+        var list=await L.quarantineList({slotId:t});
+        if (!Bdz_otwarty(r)) return;
+        if (Bzd_baza(w,list)) {
+          var covered=list.wiersze.filter(function (q) { return q.slotId===t && q.seq<=floor; });
+          var released=await L.quarantineRelease(covered.map(function(q){return q.seq;}),{slotId:t});
+          if (!Bdz_otwarty(r)) return;
+          if (Bzd_baza(w,released)) w.ponowione=released.usuniete.length;
+        }
+      }
+      w.appliedUpTo=floor;
       try {
-        if (o.localStorage && o.localStorage.getItem(Bzd_K_APPLIED + t) !== String(v)) o.localStorage.setItem(Bzd_K_APPLIED + t, String(v));
-      } catch (x) {}
+        if (o.localStorage && o.localStorage.getItem(Bzd_K_APPLIED+Bdz_scope(t))!==String(floor)) o.localStorage.setItem(Bzd_K_APPLIED+Bdz_scope(t),String(floor));
+      } catch {}
     }
   }
-  if (w.stop === 'head' && typeof L.markSyncCaughtUp == 'function') await L.markSyncCaughtUp(); // metadane konta, nie baza kolejki
+  if (w.stop==='head' && typeof L.markSyncCaughtUp==='function') await L.markSyncCaughtUp();
 }
 /* Drenaz stronami przy dzienniku: pola wyniku, pierscien, ponowienie kwarantanny (sufiks), Bdz_drenaz, koniec. */
 async function Bzd_drenaz(t, e, a, r, n, w) {
@@ -802,9 +915,7 @@ async function Bzd_drenaz(t, e, a, r, n, w) {
   w.wymus = null; w.proby = null; w.appliedUpTo = null;
   Bzd_stan.set(w, { wlasne: Bzd_wlasneCzytaj(t), bezBazy: !1 });
   if (!r.zdarzenia) { w.stop = 'blokada'; return; }
-  var od = await Bzd_ponow(t, r, w);
-  if (!Bdz_otwarty(r)) { w.stop = 'blokada'; return; }
-  await Bdz_drenaz(t, e, a, r, od !== null && od < n ? od : n, w);
+  await Bdz_drenaz(t, e, a, r, n, w);
   await Bzd_poDrenazu(t, r, w);
 }
 /* Drugie pobranie tego samego slotu w trakcie drenazu (dziennik): jeden drenaz po biezacym, z argumentami ostatniej prosby. */
@@ -1106,12 +1217,12 @@ async function Bns_keepalive() {
       // powtorke po eid). Strona zamknieta: wiersze w locie wracaja przy nastepnym starcie.
       Promise.resolve(odp).then(function (r) {
         return r && r.ok ? Btr_json(r).then(null, function () { return null; }) : null;
-      }, function () { return Bns_beacon(url, mat, ev) ? 'beacon' : null; }).then(function (c) {
+      }, function () { return Bns_beacon(url, mat, ev) ? 'beacon' : null; }).then(async function (c) {
         if (c === 'beacon' || Bns_konto(Bns_sejf()) !== uid) return null;
         var a = c ? Bze_odpowiedz(c, pt.eidy) : null;
         if (!a) return Bns_zwroc(L, eidy, 'KEEPALIVE', !1);
         var znane = new Set(a.accepted.concat(a.rejected).map(function (x) { return x.eid; }));
-        Bzd_wlasneDopisz(mat.slotId, a.accepted); // pierscien wlasnych zdarzen jak w pushEvents (przed drenazem)
+        await Bzd_wlasneDopisz(mat.slotId, a.accepted, pt.events); // pierscien wlasnych zdarzen jak w pushEvents (przed drenazem)
         return Promise.resolve(L.outboxAccept(a.accepted.map(function (x) { return x.eid; }))).then(function () {
           return a.rejected.length ? L.outboxReject(a.rejected.map(function (x) { return { eid: x.eid, code: x.code }; })) : null;
         }).then(function () { return Bns_zwroc(L, eidy.filter(function (e) { return !znane.has(e); }), 'NO_RESULT', !1); });
@@ -1207,12 +1318,9 @@ function Bns_cykl(t, e, a, r) {
      z poprzednia tozsamoscia (rotacja w innej karcie) oddaje role nadawcy (Bns_rola).
    - sendOutboxBounded(ms) (E2-PR4e2): ta sama wysylka z limitem — sejf przed zmiana trybu przechowywania z „Komputer
      prywatny” na inny (potem kasowanie kolejki konta albo znacznik ponowienia, P-DZIENNIK-ZDARZEN).
-   - Ramka WebSocket {type:'delta', payload, seq, eid, stored} (applyRealtimeFrame, wola integracja): wlasny eid
-     (pierscien slotu) — bez scalenia; inaczej applyEncryptedEvent sejfu (opakowanie konta, sesja jak drenaz);
-     applied i seq calkowite rowne kursor + 1 — kursor (tylko w gore) i appliedUpTo o jeden, gdy appliedUpTo rownal
-     sie kursorowi (pusta kwarantanna); kazde inne seq, ramka bez seq (stored:false) i inny status — kursor bez zmian,
-     drenaz dojdzie do zdarzenia (nieczytelne trafi wtedy do kwarantanny). Bez dziennika { ok: false, powod:
-     'wylaczone' } — integracja stosuje delte jak dotad. Nigdy nie rzuca.
+   - Ramka WebSocket: sprawdzenie kolejnego seq, tozsamosci koperty i aktualnej sesji.
+     Potwierdzony zapis dotyczy wylacznie zastosowanego wiersza lub zweryfikowanego
+     echa. Ramka poza kolejnoscia czeka na zwykly drenaz.
    Tabela: ALGORITHMS P-SYNC-NADAWCA-WPIECIA. */
 var Bns_ROTACJA_MS = 30000, Bns_KA_CZEKAJ_MS = 500, Bns_kaPrzed = null;
 function Bns_najpierwZdarzenia() {
@@ -1267,27 +1375,28 @@ async function Bpr_ramka(fr) {
     if (PatientClinicalRouteFailure('apply-sync-delta')) return { ok: !1, powod: 'format' };
     var v = Bns_sejf(), uid = Bns_konto(v), L = Bns_dziennik(v);
     if (!v || !uid || !L || typeof L.applyEncryptedEvent != 'function') return { ok: !1, powod: 'zablokowany' };
-    var mat = await v.getSyncMaterial();
+    var check=LegacySyncSession(), mat = await v.getSyncMaterial();
+    check();
     if (!Bns_sejf() || Bns_konto(v) !== uid || !mat || typeof mat.slotId != 'string') return { ok: !1, powod: 'sesja' };
-    var slot = mat.slotId, eid = typeof fr.eid == 'string' ? fr.eid : null;
-    if (eid && Bzd_wlasneCzytaj(slot).has(eid)) return { ok: !0, powod: null, status: 'wlasne', kursor: !1, zmiana: !1 };
-    var kursor = bt(slot);
-    PatientClinicalRequireLegacy('apply-sync-delta');
-    var x = await L.applyEncryptedEvent(fr.payload);
-    PatientClinicalRequireLegacy('apply-sync-delta');
-    var st = x && typeof x.status == 'string' ? x.status : 'blad';
-    if (!Bns_sejf() || Bns_konto(v) !== uid) return { ok: !1, powod: 'sesja', status: st };
-    if (st !== 'applied') return { ok: !0, powod: null, status: st, kursor: !1, zmiana: !1 };
-    var zm = Bdz_czyZmiana(x.result), nast = Number.isInteger(fr.seq) && fr.seq === kursor + 1;
-    if (nast) {
-      Bdz_kursorWGore(slot, fr.seq);
+    var slot=mat.slotId;
+    return await Bdz_zBlokada(slot,async function () {
+      check();
+      if (!Number.isSafeInteger(fr.seq) || fr.seq!==bt(slot)+1 || fr.gap===true || fr.stored===false) return {ok:false,powod:'kolejnosc',kursor:false,zmiana:false};
+      var expected=await Bzd_expected(slot,fr,Bzd_wlasneCzytaj(slot));
+      check();
+      if (!expected) return {ok:false,powod:'identity',kursor:false,zmiana:false};
+      PatientClinicalRequireLegacy('apply-sync-delta');
+      var x=await L.applyEncryptedEvent(fr.payload,expected);
+      check(); PatientClinicalRequireLegacy('apply-sync-delta');
+      if (!x || (x.status!=='applied' && x.status!=='verified-echo')) return {ok:false,powod:x && x.reason || 'zastosowanie',status:x && x.status,kursor:false,zmiana:false};
+      Bdz_kursorWGore(slot,fr.seq);
       try {
-        if (o.localStorage && o.localStorage.getItem(Bzd_K_APPLIED + slot) === String(kursor)) o.localStorage.setItem(Bzd_K_APPLIED + slot, String(fr.seq));
-      } catch (y2) {}
-    }
-    return { ok: !0, powod: null, status: st, kursor: nast, zmiana: zm };
+        if (o.localStorage && o.localStorage.getItem(Bzd_K_APPLIED+Bdz_scope(slot))===String(fr.seq-1)) o.localStorage.setItem(Bzd_K_APPLIED+Bdz_scope(slot),String(fr.seq));
+      } catch {}
+      return {ok:true,powod:null,status:x.status==='verified-echo'?'wlasne':x.status,kursor:true,zmiana:Bdz_czyZmiana(x.result)};
+    });
   } catch (x) {
-    return { ok: !1, powod: x && x.patientClinicalUnavailable ? 'format' : 'blad' };
+    return { ok: !1, powod: x && x.patientClinicalUnavailable ? 'format' : x && x.code==='SESSION_CHANGED' ? 'sesja' : 'blad' };
   }
 }
 /* P-SYNC-STRONY (E2-PR1; plan docs/SYNC_PRZYROSTOWA_PLAN.md 3.3 "drainChanges"; decyzje wlasciciela 2026-10-29 nr 1 i 2):
@@ -1299,7 +1408,7 @@ async function Bpr_ramka(fr) {
    jednorazowy: B, Yt, Bpw_pull i syncPull dzialaja jak przed E2-PR1 (zapis bazowy legacy
    tests/unit/sync-zadania-bazowe.test.mjs). Worker bez changes-paged: jedno zadanie legacy poprzedzone GET /v1/health
    (raz na 10 min), os jak w zapisie bazowym DOMYSLNIE v36. Cofniecie dla wszystkich: rewert E2-PR1b (decyzja 2).
-   Kursor jak P-SYNC-KURSOR: najwyzszy wiersz o rozstrzygnietym wyniku, zapis tylko w gore. Drenaz konczy sie w sesji
+   Kursor potwierdza ciagly przetworzony prefiks. Luka lub blad zatrzymuje przed wierszem. Drenaz konczy sie w sesji
    konta, ktorym ruszyl (P-SESJA-ZAPISU): przed kazdym zadaniem, po odpowiedzi, przed i po kazdym wierszu i przed zapisem
    kursora sejf musi byc odblokowany na tym samym koncie (Bpw_sejfKonta); inaczej koniec bez zapisu kursora z tej strony
    i bez vilda:sync-merged. onSyncComplete zostaje w dzisiejszym miejscu; na koniec drenazu czeka tylko
@@ -1308,11 +1417,11 @@ async function Bpr_ramka(fr) {
    poczatku strony z wierszami oraz przed i po kazdym applyEncryptedDelta, "sync-cursor" przed kazdym zapisem kursora.
    Odmowa (albo blad scalenia z patientClinicalUnavailable) konczy drenaz stopem 'format': bez zapisu kursora z tej
    strony, bez onSyncError i bez vilda:sync-merged za te strone — jak dzis, gdy wt albo Yt rzuca, a B to polyka.
-   Tabela stopow: ALGORITHMS P-SYNC-STRONY. */
+   Potwierdzony pelny stan moze pokryc przyciety zakres. */
 var Bdz_KLUCZ = 'vilda-sync-paged-v1', Bdz_LIMIT = 200, Bdz_MAX_STRON = 10, Bdz_BUDZET_MS = 20000;
 var Bdz_TTL_MS = 600000, Bdz_TTL_BRAK_MS = 15000, Bdz_HEALTH_MS = 5000;
 var Bdz_429_DOMYSLNIE_S = 30, Bdz_429_SUFIT_S = 300;
-var Bdz_KLUCZ_DZIURY = 'vilda-sync-dziura-v1:', Bdz_DZIURA_PROBY = 3;
+var Bdz_KLUCZ_DZIURY = 'vilda-sync-dziura-v1:';
 var Bdz_api = Object.create(null);        // url -> wynik health (tylko pamiec, TTL)
 var Bdz_wykrywanie = Object.create(null); // url -> obietnica trwajacego GET /v1/health (jedno naraz)
 var Bdz_przerwaDo = Object.create(null);  // slot -> ms: przerwa po 429 (tylko pamiec)
@@ -1408,12 +1517,15 @@ function Bdz_czyZmiana(i) {
    Jak wt: straznik formatu klinicznego przed i po wywolaniu, a jego blad (takze ze scalenia) leci dalej przed
    sprawdzeniem blokady (stop 'format' w Bdz_wykonaj); busy z kodem CARE_LINEAGE_* albo CARE_FORMAT_* przy otwartym
    sejfie zglasza ten sam onSyncError co wt. */
-async function Bdz_zastosuj(d, r) {
+async function Bdz_zastosuj(t, d, r, known) {
   if (!Bdz_otwarty(r)) return 'blokada';
   var i;
   try {
     PatientClinicalRequireLegacy('apply-sync-delta');
-    i = await r.applyEncryptedDelta(d.payload);
+    var expected=await Bzd_expected(t,d,known);
+    if (!expected) return 'identity';
+    if (!Bdz_otwarty(r)) return 'blokada';
+    i = await r.applyEncryptedDelta(d.payload,expected);
     PatientClinicalRequireLegacy('apply-sync-delta');
   } catch (x) {
     if (x && x.patientClinicalUnavailable) throw x;
@@ -1425,10 +1537,30 @@ async function Bdz_zastosuj(d, r) {
   }
   if (!Bdz_otwarty(r)) return 'blokada';
   if (i == null) return 'nieczytelne';
+  if (i.verifiedEventEcho===true && expected.own) return 'wlasne';
   return Bdz_czyZmiana(i) ? 'zmiana' : 'ok';
 }
 /* Kazdy zapis kursora z drenazu: najpierw straznik "sync-cursor" jak w Yt (blad leci dalej: stop 'format'). */
-function Bdz_kursorWGore(t, v) { PatientClinicalRequireLegacy('sync-cursor'); if (v > bt(t)) Kt(t, v); }
+function Bdz_kursorWGore(t,v) {
+  PatientClinicalRequireLegacy('sync-cursor');
+  if (v>bt(t)) Kt(t,v);
+}
+var Bdz_kolejki=new Map();
+function Bdz_zBlokada(slot,fn) {
+  var locks=o.navigator && o.navigator.locks;
+  if (locks && typeof locks.request==='function') return locks.request('vilda-changes-v2:'+slot,{mode:'exclusive'},fn);
+  var previous=Bdz_kolejki.get(slot) || Promise.resolve();
+  var operation=previous.then(fn,fn);
+  Bdz_kolejki.set(slot,operation);
+  return operation.finally(function () { if (Bdz_kolejki.get(slot)===operation) Bdz_kolejki.delete(slot); });
+}
+// Only the authenticated watermark in an already merged full snapshot can cover pruned history.
+function Bdz_potwierdzBaze(slot,coveredThrough,check) {
+  return Bdz_zBlokada(slot,function () {
+    check();
+    if (Number.isSafeInteger(coveredThrough) && coveredThrough>0) Bdz_kursorWGore(slot,coveredThrough);
+  });
+}
 /* Licznik dziury w localStorage (przezywa przejscia miedzy stronami i restart aplikacji); tylko przy pobieraniu stronami. */
 function Bdz_dziuraCzytaj(t) {
   try {
@@ -1461,18 +1593,48 @@ function Bdz_wynik(tryb, n) {
     dziura: null, przeskok: null, przerwaDoISO: null, startISO: new Date().toISOString(), ms: 0
   };
 }
-/* Odpowiedz w ksztalcie legacy na zadanie z limit (cofniety v36 ignoruje limit): regula Yt — wt, straznik "sync-cursor",
-   kursor := max seq, gdy partia nie przerwana (Bsp); zmiana dopiero po zapisie kursora (jak w Yt: Kt przed Et). */
-async function Bdz_legacyStrona(t, n, l, r, w) {
-  w.wierszy += l.length;
-  var zm = await wt(l, r);
-  PatientClinicalRequireLegacy('sync-cursor');
-  for (var m = n, k = 0; k < l.length; k++) {
-    var q = l[k] && l[k].seq;
-    if (typeof q == 'number' && isFinite(q) && q > m) m = q;
+// All transports commit only a contiguous prefix. A crash before the watermark is
+// written retries the idempotent merge. A saved watermark skips that merge on restart.
+async function Bdz_wiersze(t,n,rows,r,w) {
+  var next=n+1, known=w.dziennik ? null : Bzd_wlasneCzytaj(t);
+  for (var d of rows) {
+    if (!Bdz_otwarty(r)) return 'blokada';
+    if (!d || !Number.isSafeInteger(d.seq) || d.seq<next) return 'ksztalt';
+    if (d.seq>next) {
+      var last=Bdz_dziuraCzytaj(t), attempts=last && last.od===next ? last.proby+1 : 1;
+      w.dziura={od:next,do:d.seq-1,proby:attempts};
+      Bdz_dziuraZapisz(t,w.dziura);
+      if (w.dziennik) Bzd_slad('sync.gap',w.dziura);
+      if (attempts===1) Bzd_wymusPobranie(t,w,'dziura');
+      return 'dziura';
+    }
+    w.wierszy++;
+    if (!d.payload || d.gap===true) { w.zaslepki++; Bzd_wymusPobranie(t,w,'dziura'); return 'zaslepka'; }
+    var outcome=await Bdz_zBlokada(t,async function () {
+      if (!Bdz_otwarty(r)) return 'blokada';
+      var applied=bt(t);
+      if (d.seq<=applied) return 'pokryte';
+      if (d.seq!==applied+1) return 'dziura';
+      var status=w.dziennik ? await Bzd_zastosuj(t,d,r,w) : await Bdz_zastosuj(t,d,r,known);
+      if (!Bdz_otwarty(r)) return 'blokada';
+      if (status==='zmiana' || status==='ok' || status==='wlasne') Bdz_kursorWGore(t,d.seq);
+      return status;
+    });
+    if (outcome==='zmiana') w.zmiana=true;
+    if (outcome==='zmiana' || outcome==='ok') w.zastosowane++;
+    else if (outcome==='wlasne') w.wlasne=(w.wlasne||0)+1;
+    else if (outcome!=='pokryte') {
+      if (outcome==='nieczytelne' || outcome==='identity') w.nieczytelne++;
+      if (outcome==='blad') w.bledy++;
+      return outcome;
+    }
+    next++;
   }
-  if (m > n && !Bsp) Bdz_kursorWGore(t, m);
-  if (zm) w.zmiana = true;
+  return null;
+}
+async function Bdz_legacyStrona(t,n,rows,r,w) {
+  var stop=await Bdz_wiersze(t,n,rows,r,w);
+  if (stop) w.stop=stop;
 }
 async function Bdz_drenaz(t, e, a, r, n, w) {
   var t0 = Date.now();
@@ -1517,59 +1679,20 @@ async function Bdz_drenaz(t, e, a, r, n, w) {
       return;
     }
     w.headSeq = c.headSeq;
-    // ahead i base: Bdz_otwarty sprawdzone po json(), bez await po drodze
-    if (c.cursorAhead === true) {
-      // tylko w dol: cursorAhead przy headSeq >= since jest poza kontraktem (v37a: since > headSeq) i podnioslby kursor
-      // nad wiersze, ktorych nikt juz nie pobierze
-      if (c.headSeq >= n) { delete Bdz_api[a]; w.stop = 'ksztalt'; return; }
-      PatientClinicalRequireLegacy('sync-cursor');
-      Kt(t, c.headSeq);
-      w.stop = 'ahead';
-      if (w.dziennik === true) Bzd_wymusPobranie(t, w, 'ahead');
+    if (c.cursorAhead===true || c.requiresBase===true) {
+      w.stop=c.cursorAhead===true ? 'ahead' : 'base';
+      if (c.cursorAhead===true ? c.headSeq>=n : !Number.isSafeInteger(c.oldestSeq) || c.oldestSeq-1<=n) {
+        delete Bdz_api[a]; w.stop='ksztalt'; return;
+      }
+      Bzd_wymusPobranie(t,w,w.stop);
       return;
     }
-    if (c.requiresBase === true) {
-      if (!Number.isSafeInteger(c.oldestSeq) || c.oldestSeq - 1 <= n) { delete Bdz_api[a]; w.stop = 'ksztalt'; return; }
-      Bdz_kursorWGore(t, c.oldestSeq - 1); // nigdy z nextSince: pusta strona po /wipe ma nextSince = since
-      if (w.dziennik !== true) { w.stop = 'base'; return; }
-      Bzd_wymusPobranie(t, w, 'base'); // P-SYNC-DRENAZ-ZDARZEN: drenaz dalej od oldestSeq - 1
-      n = c.oldestSeq - 1;
-      continue;
-    }
-    // zm: zmiana z wierszy tej strony; do w.zmiana dopiero po zapisie kursora (albo przy blokadzie, jak dotad), wiec
-    // stop 'format' nie wysyla vilda:sync-merged za te strone (jak Yt, gdy wt albo straznik kursora rzuca)
-    var ost = n, oczek = n + 1, sw = null, zm = false;
-    if (c.deltas.length) PatientClinicalRequireLegacy('apply-sync-delta'); // jak poczatek wt
-    for (var k = 0; k < c.deltas.length; k++) {
-      var d = c.deltas[k], s = d && d.seq;
-      if (!Number.isSafeInteger(s) || s < oczek) { sw = 'ksztalt'; break; }
-      if (s > oczek) { // dziura: numery oczek..s-1 nie istnieja (w v37a seq jest ciagly)
-        var dz = Bdz_dziuraCzytaj(t), ta = !!dz && dz.od === oczek, proby = ta ? dz.proby + 1 : 1;
-        Bdz_dziuraZapisz(t, { od: oczek, do: s - 1, proby: proby, pierwszaISO: ta && dz.pierwszaISO ? dz.pierwszaISO : new Date().toISOString() });
-        w.dziura = { od: oczek, do: s - 1, proby: proby };
-        if (w.dziennik === true) { Bzd_slad('sync.gap', { od: oczek, do: s - 1, proby: proby }); if (proby === 1) Bzd_wymusPobranie(t, w, 'dziura'); }
-        if (proby < Bdz_DZIURA_PROBY) { sw = 'dziura'; break; }
-        w.przeskok = { od: oczek, do: s - 1 }; // trzeci drenaz z ta sama dziura: kursor nad brakujacymi numerami
-        ost = s - 1; // przy busy na tym wierszu kursor stanie nad dziura (blokada i 'format': bez zapisu z tej strony)
-      }
-      w.wierszy += 1;
-      if (!d.payload || d.gap === true) { w.zaslepki += 1; ost = s; oczek = s + 1; continue; } // jak wt: bez scalenia
-      if (w.dziennik === true && Bzd_czyWlasny(w, d)) { w.wlasne += 1; ost = s; oczek = s + 1; continue; } // P-SYNC-DRENAZ-ZDARZEN
-      var z = w.dziennik === true ? await Bzd_zastosuj(t, d, r, w) : await Bdz_zastosuj(d, r);
-      if (z === 'busy' || z === 'blokada' || z === 'kwarantanna' || z === 'zastosowanie') { sw = z; break; }
-      if (z === 'zmiana') zm = true;
-      if (z === 'zmiana' || z === 'ok') w.zastosowane += 1;
-      else if (z === 'nieczytelne') w.nieczytelne += 1;
-      else w.bledy += 1; // jak dzis w wt: kursor idzie (pelny blob niesie tresc, decyzja 7)
-      ost = s;
-      oczek = s + 1;
-    }
-    // blokada: bez zapisu kursora z tej strony (zmiana jak dotad; vilda:sync-merged tylko przy sejfie otwartym)
-    if (sw === 'blokada' || !Bdz_otwarty(r)) { if (zm) w.zmiana = true; w.stop = 'blokada'; return; }
-    if (ost > n) { Bdz_kursorWGore(t, ost); n = ost; }
-    if (zm) w.zmiana = true;
-    if (sw) { if (sw === 'ksztalt') delete Bdz_api[a]; w.stop = sw; return; }
-    if (c.deltas.length && c.nextSince !== ost) { delete Bdz_api[a]; w.stop = 'ksztalt'; return; }
+    var last=c.deltas.length ? c.deltas[c.deltas.length-1] : null;
+    if (c.headSeq<n || c.nextSince!==(last ? last.seq : n) || c.nextSince>c.headSeq) { delete Bdz_api[a]; w.stop='ksztalt'; return; }
+    var stop=await Bdz_wiersze(t,n,c.deltas,r,w);
+    if (stop) { if (stop==='ksztalt') delete Bdz_api[a]; w.stop=stop; return; }
+    n=bt(t);
+    if (!c.truncated && n<c.headSeq) { w.stop='dziura'; Bzd_wymusPobranie(t,w,'dziura'); return; }
     if (!c.truncated) { w.stop = 'head'; return; }
     if (!c.deltas.length) { delete Bdz_api[a]; w.stop = 'ksztalt'; return; } // truncated bez postepu
   }
@@ -1588,14 +1711,14 @@ async function Bdz_wykonaj(t, e, a, r) {
     } else if (n === 0) {
       w = Bdz_wynik('legacy', 0);
       w.stop = 'since0-legacy';
-      await Yt(t, e, a, r);
+      await Yt(t, e, a, r, w);
     } else {
       var api = await Bdz_wykryj(a);
       if (!Bdz_ma(api, 'changes-paged')) {
         w = Bdz_wynik('legacy', n);
         // P-SESJA-ZAPISU: health czeka do 5 s na naglowki, na tresc bez limitu; blokada albo inne konto w tym czasie = bez /changes ze starym tokenem
         if (!Bdz_otwarty(r)) w.stop = 'blokada';
-        else { w.stop = 'legacy'; await Yt(t, e, a, r); }
+        else { w.stop = 'legacy'; await Yt(t, e, a, r, w); }
       } else {
         w = Bdz_wynik('strony', n);
         if (Bze_isEventLogEnabled()) await Bzd_drenaz(t, e, a, r, n, w); // P-SYNC-DRENAZ-ZDARZEN (uspione)
@@ -1626,7 +1749,7 @@ function Bdz_B(t, e, a, r) {
   var p = Bdz_wykonaj(t, e, a, r).then(null, function () { return null; }).then(function (w) {
     at = !1;
     if (Bdz_trwa === p) { Bdz_trwa = null; Bdz_trwaSlot = null; }
-    if (w && w.zmiana === true && Bdz_otwarty(r)) Et('changes-drain');
+    if (w && w.tryb !== 'legacy' && w.zmiana === true && Bdz_otwarty(r)) Et('changes-drain');
     return w;
   });
   Bdz_trwa = p;
@@ -1695,7 +1818,7 @@ function commitSyncMetadataReset() {
   M=null; vt(a); St(a); T(a,c);
   resetSyncMetadata=false;
 }
-K()&&(CloudEtagSlot!==a||M==null)&&(CloudEtagSlot=a,M=Pt(a,t));try{Brv_stop(a);if(c.registered){var S=await f(i+"/v1/slots/"+a+"/status",{method:"GET",headers:{Authorization:"Bearer "+r}},Mt,Mt);check();PatientClinicalRequireLegacy("sync-pull");if(S.status===401)throw C(a),u("VildaSync: b\u0142\u0105d uwierzytelnienia przy pull. Slot m\xF3g\u0142 zosta\u0107 usuni\u0119ty.","AUTH_FAILED");if(!S.ok)throw u("VildaSync: b\u0142\u0105d odczytu statusu ("+S.status+").","STATUS_FAILED",{httpStatus:S.status});var w=await Btr_json(S);check();PatientClinicalRequireLegacy("sync-pull")}else{var l=await f(i+"/v1/slots/"+a+"/status",{method:"GET",headers:{Authorization:"Bearer "+r}},Mt,Mt);check();PatientClinicalRequireLegacy("sync-pull");if(!l.ok){P();var d={action:"not-registered",httpStatus:l.status};return y(p,{operation:"pull",result:d}),d}var s=await Btr_json(l);check();PatientClinicalRequireLegacy("sync-pull");c.registered=!0,c.localEtag=null,resetSyncMetadata=true;var w=s}var Bzd_w=Bzd_wymusCzytaj(a),h=Bzd_w||resetSyncMetadata?null:K()?M:c.localEtag;CareReplay=h&&h===w.etag?await CareSyncReplay(t,a,w.etag,check):null;check();PatientClinicalRequireLegacy("sync-pull");if(h&&h===w.etag&&!CareReplay){var D=await Vt();check();PatientClinicalRequireLegacy("sync-pull");if(D)c.localEtag=null,resetSyncMetadata=true;else{P();var _={action:"up-to-date",etag:w.etag};return Bpw_dren(a,r,i,t,Bpw_kto,_,check),y(p,{operation:"pull",result:_}),_}}var g={Authorization:"Bearer "+r},v=CareReplay||Bzd_w||resetSyncMetadata?null:K()?M:c.localEtag;v&&(g["If-None-Match"]='"'+v+'"');var A=await f(i+"/v1/slots/"+a+"/blob",{method:"GET",headers:g},Bgz_czas({byteLength:w&&typeof w.size=="number"?w.size:0}));check();PatientClinicalRequireLegacy("sync-pull");if(A.status===304){commitSyncMetadataReset();P();var F={action:"up-to-date",etag:v};return Bpw_dren(a,r,i,t,Bpw_kto,F,check),y(p,{operation:"pull",result:F}),F}if(A.status===401)throw u("VildaSync: b\u0142\u0105d uwierzytelnienia przy pobieraniu bloba.","AUTH_FAILED");if(A.status===404){commitSyncMetadataReset();P();Bzd_wymusZdejmij(a);var H={action:"no-remote-blob"};return Bpw_dren(a,r,i,t,Bpw_kto,H,check),y(p,{operation:"pull",result:H}),H}if(!A.ok)throw u("VildaSync: b\u0142\u0105d pobierania danych ("+A.status+").","DOWNLOAD_FAILED",{httpStatus:A.status});var x=await Bnd_czytaj(A,w&&typeof w.size=="number"?w.size:0),W;check();PatientClinicalRequireLegacy("sync-pull");Bnd_zglos({phase:"decrypt"});try{W=await ut(x,n)}catch{throw u("VildaSync: b\u0142\u0105d odszyfrowania danych. Mo\u017Cliwa zmiana masterKey lub uszkodzenie danych.","DECRYPT_FAILED")}check();W=await Bgz_rozpakuj(W);check();var U;try{U=JSON.parse(new TextDecoder().decode(W))}catch{throw u("VildaSync: uszkodzone dane sync (nieprawid\u0142owy format JSON).","PARSE_FAILED")}check();PatientClinicalRequireLegacy("sync-pull");PatientClinicalRequireLegacy("apply-sync-payload");commitSyncMetadataReset();var et=await t.mergeSyncPayload(U,{onProgress:function(E){try{typeof o.document<"u"&&o.document.dispatchEvent&&o.document.dispatchEvent(new CustomEvent("vilda:vault-merge-progress",{detail:E,bubbles:!1}))}catch{}}});check();PatientClinicalRequireLegacy("apply-sync-payload");var V=Lt(A.headers.get("ETag"))||w.etag;CareReplayed=true;c.localEtag=V,c.rawSize=W.byteLength,c.rawEtag=V,c.lastSyncAt=new Date().toISOString(),M=V,ft(a,V,t),T(a,c),P(),Bzd_wymusZdejmij(a);var J={action:"merged",etag:V,mergeResult:et,staleDevice:et&&et.staleDevice||null};return Nv(J.staleDevice),Qcs(et&&et.clockSkew||null),Bpw_dren(a,r,i,t,Bpw_kto,J,check),y(p,{operation:"pull",result:J}),J}catch(E){/* P-SESJA-ZAPISU (przeglad 4, ADW4-3): blad pobrania po zalogowaniu innego konta albo blokadzie (np. /status 500, siec, limit czasu) — SESSION_CHANGED: nalezy do poprzedniej sesji. */var Bpw_e=LegacySyncCurrent(check,E)?E:Bpw_przerwane();throw y(k,{operation:"pull",error:Bpw_e}),Bpw_e}finally{CareSyncReplayDone(CareReplay,CareReplayed)}}async function Ht(){if(EpochRequired())return EpochOperation('full');PatientClinicalRequireLegacy("sync-full");var check=LegacySyncSession();y(L,{operation:"full"});try{var t=await Y(null,check);check();var e=await ht(null,check),a={pull:t,push:e};check();PatientClinicalRequireLegacy("sync-full");return y(p,{operation:"full",result:a}),a}catch(r){throw y(k,{operation:"full",error:r}),r}}async function xt(){return WorkspaceSyncReadStatus(async function () {PatientClinicalRequireLegacy("sync-status");var t=I();if(EpochRequired()){var ctx=await t.getEpochSyncContext();if(!ctx)throw EpochRepair();var saved=await ctx.readCheckpoint();ctx.assertCurrent();return {registered:true,localEtag:saved.applied&&saved.applied.digest||null,lastSyncAt:null,epoch:ctx.epoch};}var e=await t.getSyncMaterial();PatientClinicalRequireLegacy("sync-status");return m(e.slotId)});}async function Wt(){PatientClinicalRequireLegacy("sync-state-clear");var t=I(),e=await t.getSyncMaterial();PatientClinicalRequireLegacy("sync-state-clear");C(e.slotId)}async function Jt(){PatientClinicalRequireLegacy("delete-sync-slot");
+K()&&(CloudEtagSlot!==a||M==null)&&(CloudEtagSlot=a,M=Pt(a,t));try{Brv_stop(a);var head=await LegacySnapshotHead(e,check);if(c.registered){var S=await f(i+"/v1/slots/"+a+"/status",{method:"GET",headers:{Authorization:"Bearer "+r}},Mt,Mt);check();PatientClinicalRequireLegacy("sync-pull");if(S.status===401)throw C(a),u("VildaSync: b\u0142\u0105d uwierzytelnienia przy pull. Slot m\xF3g\u0142 zosta\u0107 usuni\u0119ty.","AUTH_FAILED");if(!S.ok)throw u("VildaSync: b\u0142\u0105d odczytu statusu ("+S.status+").","STATUS_FAILED",{httpStatus:S.status});var w=await Btr_json(S);check();PatientClinicalRequireLegacy("sync-pull")}else{var l=await f(i+"/v1/slots/"+a+"/status",{method:"GET",headers:{Authorization:"Bearer "+r}},Mt,Mt);check();PatientClinicalRequireLegacy("sync-pull");if(!l.ok){if(head.registered)throw LegacySnapshotInvalid();P();var d={action:"not-registered",httpStatus:l.status};return y(p,{operation:"pull",result:d}),d}var s=await Btr_json(l);check();PatientClinicalRequireLegacy("sync-pull");c.registered=!0,c.localEtag=null,resetSyncMetadata=true;var w=s}if((w.etag||'none')!==head.etag || !head.registered)throw LegacySnapshotInvalid();var Bzd_w=Bzd_wymusCzytaj(a),h=Bzd_w||resetSyncMetadata?null:K()?M:c.localEtag;CareReplay=h&&h===w.etag?await CareSyncReplay(t,a,w.etag,check):null;check();PatientClinicalRequireLegacy("sync-pull");if(head.applied&&h&&h===w.etag&&!CareReplay){var D=await Vt();check();PatientClinicalRequireLegacy("sync-pull");if(D)c.localEtag=null,resetSyncMetadata=true;else{P();var _={action:"up-to-date",etag:w.etag};return Bpw_dren(a,r,i,t,Bpw_kto,_,check),y(p,{operation:"pull",result:_}),_}}var g={Authorization:"Bearer "+r},v=CareReplay||Bzd_w||resetSyncMetadata?null:K()?M:c.localEtag;head.applied&&v&&(g["If-None-Match"]='"'+v+'"');var A=await f(i+"/v1/slots/"+a+"/blob",{method:"GET",headers:g},Bgz_czas({byteLength:w&&typeof w.size=="number"?w.size:0}));check();PatientClinicalRequireLegacy("sync-pull");if(A.status===304){if(!head.applied||head.etag!==v)throw LegacySnapshotInvalid();await LegacySnapshotCurrent(e,head,check);commitSyncMetadataReset();P();var F={action:"up-to-date",etag:v};return Bpw_dren(a,r,i,t,Bpw_kto,F,check),y(p,{operation:"pull",result:F}),F}if(A.status===401)throw u("VildaSync: b\u0142\u0105d uwierzytelnienia przy pobieraniu bloba.","AUTH_FAILED");if(A.status===404){if(head.digest)throw LegacySnapshotInvalid();await LegacySnapshotCurrent(e,head,check);commitSyncMetadataReset();P();Bzd_wymusZdejmij(a);var H={action:"no-remote-blob"};return Bpw_dren(a,r,i,t,Bpw_kto,H,check),y(p,{operation:"pull",result:H}),H}if(!A.ok)throw u("VildaSync: b\u0142\u0105d pobierania danych ("+A.status+").","DOWNLOAD_FAILED",{httpStatus:A.status});var x=await Bnd_czytaj(A,w&&typeof w.size=="number"?w.size:0),W;check();PatientClinicalRequireLegacy("sync-pull");await LegacyValidateRead(e,head,x,A.headers,check);Bnd_zglos({phase:"decrypt"});try{W=await ut(x,n)}catch{throw u("VildaSync: b\u0142\u0105d odszyfrowania danych. Mo\u017Cliwa zmiana masterKey lub uszkodzenie danych.","DECRYPT_FAILED")}check();W=await Bgz_rozpakuj(W);check();var U;try{U=JSON.parse(new TextDecoder().decode(W))}catch{throw u("VildaSync: uszkodzone dane sync (nieprawid\u0142owy format JSON).","PARSE_FAILED")}check();PatientClinicalRequireLegacy("sync-pull");PatientClinicalRequireLegacy("apply-sync-payload");LegacyCheckPayload(U,head,a);var et=await LegacyMergeExclusive(t,check,async function(){await LegacySnapshotCurrent(e,head,check);var verifiedMerge=await t.mergeSyncPayload(U,{onProgress:function(E){try{typeof o.document<"u"&&o.document.dispatchEvent&&o.document.dispatchEvent(new CustomEvent("vilda:vault-merge-progress",{detail:E,bubbles:!1}))}catch{}}});check();PatientClinicalRequireLegacy("apply-sync-payload");await LegacyConfirmApplied(e,head,check);return verifiedMerge;});commitSyncMetadataReset();var V=head.etag;CareReplayed=true;c.localEtag=V,c.rawSize=W.byteLength,c.rawEtag=V,c.lastSyncAt=new Date().toISOString(),M=V,ft(a,V,t),T(a,c),P(),Bzd_wymusZdejmij(a);var J={action:"merged",etag:V,mergeResult:et,staleDevice:et&&et.staleDevice||null};return Nv(J.staleDevice),Qcs(et&&et.clockSkew||null),Bpw_dren(a,r,i,t,Bpw_kto,J,check),y(p,{operation:"pull",result:J}),J}catch(E){/* P-SESJA-ZAPISU (przeglad 4, ADW4-3): blad pobrania po zalogowaniu innego konta albo blokadzie (np. /status 500, siec, limit czasu) — SESSION_CHANGED: nalezy do poprzedniej sesji. */var Bpw_e=LegacySyncCurrent(check,E)?E:Bpw_przerwane();throw y(k,{operation:"pull",error:Bpw_e}),Bpw_e}finally{CareSyncReplayDone(CareReplay,CareReplayed)}}async function Ht(){if(EpochRequired())return EpochOperation('full');PatientClinicalRequireLegacy("sync-full");var check=LegacySyncSession();y(L,{operation:"full"});try{var t=await Y(null,check);check();var e=await ht(null,check),a={pull:t,push:e};check();PatientClinicalRequireLegacy("sync-full");return y(p,{operation:"full",result:a}),a}catch(r){throw y(k,{operation:"full",error:r}),r}}async function xt(){return WorkspaceSyncReadStatus(async function () {PatientClinicalRequireLegacy("sync-status");var t=I();if(EpochRequired()){var ctx=await t.getEpochSyncContext();if(!ctx)throw EpochRepair();var saved=await ctx.readCheckpoint();ctx.assertCurrent();return {registered:true,localEtag:saved.applied&&saved.applied.digest||null,lastSyncAt:null,epoch:ctx.epoch};}var e=await t.getSyncMaterial();PatientClinicalRequireLegacy("sync-status");return m(e.slotId)});}async function Wt(){PatientClinicalRequireLegacy("sync-state-clear");var t=I(),e=await t.getSyncMaterial();PatientClinicalRequireLegacy("sync-state-clear");C(e.slotId)}async function Jt(){PatientClinicalRequireLegacy("delete-sync-slot");
   if(EpochRequired())return o.VildaEpochSync.erase(I(),LegacySyncSession(false));
   var ticket=TLibOperationContext(),vault=I(),material=await vault.getSyncMaterial();
   PatientClinicalRequireLegacy("delete-sync-slot");TLibFence(ticket.ctx,ticket.token);
@@ -1715,7 +1838,43 @@ K()&&(CloudEtagSlot!==a||M==null)&&(CloudEtagSlot=a,M=Pt(a,t));try{Brv_stop(a);i
   if(a.status===204)return{action:"deleted"};
   if(a.status===401||a.status===404)return{action:"absent"};
   throw u("VildaSync.deleteSlotWithMaterial: błąd kasacji slotu ("+a.status+").","DELETE_FAILED",{httpStatus:a.status});
-}async function $t(t){PatientClinicalRequireLegacy("revoke-all-devices");if(EpochRequired()||o.VildaVault&&typeof o.VildaVault.prepareSyncEpoch==='function')throw u('Aby wylogować urządzenia, otwórz Ustawienia i potwierdź nowy kod odzyskiwania.','SYNC_EPOCH_CONFIRMATION_REQUIRED');var Bws_obrot=!1;var e=I();if(typeof e.rotateSyncIdentity!="function")throw u("VildaSync.revokeAllDevices: vault nie wspiera rotacji to\u017Csamo\u015Bci.","NOT_SUPPORTED");y(L,{operation:"revoke"});try{var a=await e.getSyncMaterial();PatientClinicalRequireLegacy("revoke-all-devices");var r=a.slotId,n=a.authToken;/* P-SYNC-ROTACJA-KART: karta z poprzednia tozsamoscia nie obraca jej drugi raz (odswiezenie strony wczytuje biezaca). Znacznik zaraz po rotacji, przed rejestracja nowego slotu i kasowaniem starego, wiec obowiazuje takze, gdy ktorys z tych krokow sie nie uda. */Brv_stop(r);await Bns_przedRotacja();Brv_stop(r);var i=await e.rotateSyncIdentity(t);Bws_obrot=!0;Bns_poRotacji();PatientClinicalRequireLegacy("revoke-all-devices");var c=await e.getSyncMaterial();PatientClinicalRequireLegacy("revoke-all-devices");var l=c.slotId;l!==r&&Brv_oznacz(r);var d=await e.exportSyncPayload(),s=new TextEncoder().encode(JSON.stringify(d)),w=await G(await Bgz_pakuj(s),c.syncEncKey),S=await pt(l,c.authToken,c.authTokenHash,w);PatientClinicalRequireLegacy("revoke-all-devices");var h=m(l)||{};h.registered=!0,h.localEtag=S.etag||null,h.lastSyncAt=new Date().toISOString(),T(l,h);var D=!1;try{var _=await _t(r,n);D=_.action==="deleted"||_.action==="absent"}catch{D=!1}PatientClinicalRequireLegacy("revoke-all-devices");C(r);var g={recoveryKey:i.recoveryKey,oldSlotId:r,newSlotId:l,oldSlotRevoked:D};Bws_poRotacji();return y(p,{operation:"revoke",result:g}),g}catch(v){Bws_obrot&&Bws_poRotacji();throw y(k,{operation:"revoke",error:v}),v}}async function qt(){PatientClinicalRequireLegacy("restore-prev-blob");var t=I();y(L,{operation:"restore-prev"});try{var e=await t.getSyncMaterial(),a=e.slotId,r=e.authToken;Brv_stop(a);var n=j(),i=await f(n+"/v1/slots/"+a+"/blob/restore-prev",{method:"POST",headers:{Authorization:"Bearer "+r}});if(i.status===404)throw u("VildaSync: brak zarchiwizowanej poprzedniej wersji na serwerze.","NO_ARCHIVE");if(i.status===401)throw u("VildaSync: b\u0142\u0105d uwierzytelnienia przy przywracaniu.","AUTH_FAILED");if(!i.ok){var c=await Btr_json(i).catch(Btr_emptyOnInvalidJson);throw u("VildaSync: przywracanie nieudane ("+i.status+"): "+(c.error&&c.error.message||""),"RESTORE_FAILED",{httpStatus:i.status})}var l=await Btr_json(i);PatientClinicalRequireLegacy("restore-prev-blob");var d=m(a);d.localEtag=null,T(a,d);var s=await Y(),w={restored:l,pull:s};return y(p,{operation:"restore-prev",result:w}),w}catch(S){throw y(k,{operation:"restore-prev",error:S}),S}}function Zt(t){typeof t=="function"&&L.push(t)}function Qt(t){typeof t=="function"&&p.push(t)}function Rt(t){typeof t=="function"&&k.push(t)}/* Care-template relay: explicit opt-in, one coalesced phase beside the existing
+}async function $t(t){PatientClinicalRequireLegacy("revoke-all-devices");if(EpochRequired()||o.VildaVault&&typeof o.VildaVault.prepareSyncEpoch==='function')throw u('Aby wylogować urządzenia, otwórz Ustawienia i potwierdź nowy kod odzyskiwania.','SYNC_EPOCH_CONFIRMATION_REQUIRED');var Bws_obrot=!1;var e=I();if(typeof e.rotateSyncIdentity!="function")throw u("VildaSync.revokeAllDevices: vault nie wspiera rotacji to\u017Csamo\u015Bci.","NOT_SUPPORTED");y(L,{operation:"revoke"});try{var a=await e.getSyncMaterial();PatientClinicalRequireLegacy("revoke-all-devices");var r=a.slotId,n=a.authToken;/* P-SYNC-ROTACJA-KART: karta z poprzednia tozsamoscia nie obraca jej drugi raz (odswiezenie strony wczytuje biezaca). Znacznik zaraz po rotacji, przed rejestracja nowego slotu i kasowaniem starego, wiec obowiazuje takze, gdy ktorys z tych krokow sie nie uda. */Brv_stop(r);await Bns_przedRotacja();Brv_stop(r);var i=await e.rotateSyncIdentity(t);Bws_obrot=!0;Bns_poRotacji();PatientClinicalRequireLegacy("revoke-all-devices");var c=await e.getSyncMaterial();PatientClinicalRequireLegacy("revoke-all-devices");var l=c.slotId;l!==r&&Brv_oznacz(r);var d=await e.exportSyncPayload(),s=new TextEncoder().encode(JSON.stringify(d)),w=await G(await Bgz_pakuj(s),c.syncEncKey),S=await pt(l,c.authToken,c.authTokenHash,w);PatientClinicalRequireLegacy("revoke-all-devices");var h=m(l)||{};h.registered=!0,h.localEtag=S.etag||null,h.lastSyncAt=new Date().toISOString(),T(l,h);var D=!1;try{var _=await _t(r,n);D=_.action==="deleted"||_.action==="absent"}catch{D=!1}PatientClinicalRequireLegacy("revoke-all-devices");C(r);var g={recoveryKey:i.recoveryKey,oldSlotId:r,newSlotId:l,oldSlotRevoked:D};Bws_poRotacji();return y(p,{operation:"revoke",result:g}),g}catch(v){Bws_obrot&&Bws_poRotacji();throw y(k,{operation:"revoke",error:v}),v}}async function qt(){
+  PatientClinicalRequireLegacy('restore-prev-blob');
+  var vault=I(), checkSession=LegacySyncSession();
+  y(L,{operation:'restore-prev'});
+  try {
+    var material=await vault.getSyncMaterial();
+    var check=()=>{checkSession(); Brv_stop(material.slotId);};
+    check();
+    var head=await LegacySnapshotHead(material,check), archive=head.archive;
+    var missing=()=>u('Nie udało się potwierdzić poprzedniej kopii. Bieżące dane są bezpieczne. Możesz użyć własnego pliku kopii.','NO_ARCHIVE');
+    if (!archive || !Number.isSafeInteger(archive.revision) || archive.revision!==head.revision-1 ||
+        !/^[0-9a-f]{64}$/.test(archive.digest) || !/^[0-9a-f]{32}$/.test(archive.etag)) throw missing();
+    var query=new URLSearchParams({etag:archive.etag,digest:archive.digest});
+    var response=await f(j()+'/v4/slots/'+material.slotId+'/snapshot-archive?'+query,{method:'GET',cache:'no-store',
+      headers:{Authorization:'Bearer '+material.authToken}},Bgz_czas({byteLength:o.VildaNetworkBody.limits.blob})); check();
+    if (!response.ok) throw missing();
+    var bytes=await Bnd_czytaj(response,0), historical;
+    try {
+      await LegacyValidateRead(material,archive,bytes,response.headers,check);
+      var plain=await Bgz_rozpakuj(await ut(bytes,material.syncEncKey));
+      historical=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(plain));
+      if(!Array.isArray(historical?.patients)) throw missing();
+      LegacyCheckPayload(historical,archive,material.slotId);
+    } catch { check(); throw missing(); }
+    await LegacySnapshotCurrent(material,head,check);
+    // Hydrate the verified current account before importing the chosen archive:
+    // current tombstones participate in the ordinary merge.
+    var pull=await Y(null,check,material.slotId); check();
+    var merged=await LegacyMergeExclusive(vault,check,async function(){
+      await LegacySnapshotCurrent(material,head,check); check();
+      return vault.mergeSyncPayload(historical);
+    });
+    check(); Qcs(merged && merged.clockSkew || null);
+    var restored=await ht(null,check), result={restored,pull}; check();
+    y(p,{operation:'restore-prev',result}); return result;
+  } catch (error) { y(k,{operation:'restore-prev',error}); throw error; }
+}function Zt(t){typeof t=="function"&&L.push(t)}function Qt(t){typeof t=="function"&&p.push(t)}function Rt(t){typeof t=="function"&&k.push(t)}/* Care-template relay: explicit opt-in, one coalesced phase beside the existing
  * public sync cycle. Patient transport and its exact returned promise stay intact.
  * Pending operations and their once-encrypted wire identity belong to the library DB. */
 var TLibActive = null , TLibFlight = null , TLibGeneration = 0 , TLibObserved = new WeakSet ( ) , TLibStatus = {
@@ -2238,10 +2397,10 @@ function TLibPullCycle ( options ) {TLibAutomatic(); return WorkspaceSyncDispatc
 function TLibPushCycle ( options ) {TLibAutomatic(); return WorkspaceSyncDispatch("push", false, function () { return ht(options); });}
 function TLibFullCycle ( ) {TLibAutomatic(); return WorkspaceSyncDispatch("full", true, function () { return Ht(); });}
 if (o.VildaEpochSync) o.VildaEpochSync.configure({
-  base:j,pack:Bgz_pakuj,unpack:Bgz_rozpakuj,legacyDecrypt:ut,
+  base:j,pack:Bgz_pakuj,unpack:Bgz_rozpakuj,legacyDecrypt:ut,legacyHead:LegacySnapshotHead,legacyValidate:LegacyValidateRead,legacyCurrent:LegacySnapshotCurrent,legacyCheckPayload:LegacyCheckPayload,
   guardSource:EpochGuardSource,relink:EpochRelink,
   notifyPull:function(result){y(p,{operation:'pull',result:result});},
-  applySourceEvent:function(vault,payload){return Bns_dziennik(vault).applyEncryptedEvent(payload);},
+  applySourceEvent:function(vault,payload,expected){return Bns_dziennik(vault).applyEncryptedEvent(payload,expected);},
   localSource:function(slot){return {localEtag:m(slot).localEtag,localHead:bt(slot),cloudOnly:K()};},
   progress:function(detail){if (o.document && typeof o.CustomEvent === 'function') o.document.dispatchEvent(new o.CustomEvent('vilda:vault-merge-progress',{detail:detail}));},
   merged:function(result){Nv(result && result.staleDevice);Qcs(result && result.clockSkew || null);}

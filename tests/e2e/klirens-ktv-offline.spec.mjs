@@ -11,14 +11,14 @@ import { enterGuest, prepareBrowser, installMemoryVault, saveVisible, memory, PA
 import { showClcrResults, clcrPoint, clcrValue, clcrNorm, expectClcrOutsideNotes, openClcrDetails } from '../support/badania-klirens.mjs';
 
 import { EMPTY, restore, expectResult, expectBlocked, installFictionalPatient } from '../support/klirens-ktv-browser.mjs';
-import { changedResources, precacheUrls, upgradeResourceInventories } from '../support/pwa-changed-resource-inventory.mjs';
+import { changedResources, NON_PRECACHE_DIAGNOSTICS, precacheUrls, upgradeResourceInventories } from '../support/pwa-changed-resource-inventory.mjs';
 
 test.use({ serviceWorkers: 'allow', actionTimeout: 15_000 });
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 const versionOf = source => /const SW_VERSION = '([^']+)'/.exec(source)[1];
 const UPDATE_BASE_SHA = '4f8f51daa9a3516ab187c956d03724b8d0c872fd';
-const NON_PRECACHE_RESOURCES = ['polityka-prywatnosci.html', 'regulamin.html', 'vilda_smoke_tests.js'];
+const NON_PRECACHE_RESOURCES = ['polityka-prywatnosci.html', 'regulamin.html', ...NON_PRECACHE_DIAGNOSTICS];
 // CI's E2E checkout uses fetch-depth: 0; archive the actual production tree.
 const aliasNames = (() => {
   const source = fs.readFileSync(path.join(root, 'service-worker-kalorii.js'), 'utf8');

@@ -49,7 +49,6 @@ const FLAGA = 'vilda-event-log-v1';
 const K_SYNC = 'vilda-sync-enabled-v1';
 const K_WLASNE = 'vilda-sync-own-eids-v1:';
 const K_APPLIED = 'vilda-sync-applied-v1:';
-const K_KURSOR = 'vilda-sync-cursor-v1:';
 
 afterEach(async () => {
   try { await sprzatnijUrzadzenia(); } finally { vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers(); }
@@ -93,8 +92,8 @@ async function urz(s, nazwa, o = {}) {
   });
   d.zegar = zegar;
   d.L = d.vault._eventLog;
-  d.applied = () => d.win.localStorage.getItem(K_APPLIED + d.slotId);
-  d.wlasne = () => JSON.parse(d.win.localStorage.getItem(K_WLASNE + d.slotId) || 'null');
+  d.applied = () => d.win.localStorage.getItem(K_APPLIED + d.slotId + ':' + encodeURIComponent(d.konto.userId));
+  d.wlasne = () => JSON.parse(d.win.localStorage.getItem(K_WLASNE + d.slotId + ':' + encodeURIComponent(d.konto.userId)) || 'null');
   d.licz = async () => { const w = await d.L.outboxCount(); expect(w.ok === false ? w : 'ok', 'outboxCount').toBe('ok'); return w; };
   d.kw = async () => { const l = await d.L.quarantineList(); expect(l.ok, 'quarantineList').toBe(true); return l.wiersze; };
   d.pobierz = async () => { const w = await d.sync.syncPull({ czekajNaDrenaz: true }); await cisza(s.wszystkie()); return w; };
@@ -304,7 +303,7 @@ describe('P-SYNC-NADAWCA-WPIECIA — ramki WebSocket przy dzienniku (E2-PR4e1)',
     expect([B.kursor(), B.applied()]).toEqual([z.seq, String(z.seq)]);
     expect(await B.tytuly(s.P2)).toEqual(['Fikcyjna notatka 1']);
     // powtórka tej samej ramki: bez zmiany i bez kursora
-    expect(await B.sync.applyRealtimeFrame(fr)).toMatchObject({ ok: true, status: 'applied', kursor: false, zmiana: false });
+    expect(await B.sync.applyRealtimeFrame(fr)).toEqual({ ok: false, powod: 'kolejnosc', kursor: false, zmiana: false });
     const od = s.atrapa.zadania.length;
     await B.pobierz();
     const ch = s.atrapa.zadania.slice(od).filter((x) => x.urzadzenie === 'B' && x.trasa === 'changes');
@@ -313,23 +312,23 @@ describe('P-SYNC-NADAWCA-WPIECIA — ramki WebSocket przy dzienniku (E2-PR4e1)',
     expect([B.kursor(), await B.tytuly(s.P2)]).toEqual([z.seq, ['Fikcyjna notatka 1']]);
   });
 
-  it('NW2 [czerwony na bazie]: własne zdarzenie (pierścień slotu) — status wlasne, bez scalenia i bez kursora', async () => {
+  it('NW2 [czerwony na bazie]: własne potwierdzone zdarzenie przesuwa kursor bez scalenia', async () => {
     const s = await swiatRamek();
     const { A } = s;
     krok();
     await A.notatka(s.P2, 1);
     const [z] = await wyslij(A);
-    expect(A.wlasne(), 'pierścień własnych po wysyłce').toContain(z.eid);
+    expect(A.wlasne(), 'potwierdzenie zaszyfrowanej treści własnej').toContainEqual({eid:z.eid,digest:expect.stringMatching(/^[a-f0-9]{64}$/)});
     const k0 = [A.kursor(), A.applied()];
     const fr = ramkaZdarzenia(s, z.eid);
     expect(fr.seq, 'kontrola: seq = kursor + 1').toBe(k0[0] + 1);
     const scalenia = vi.spyOn(A.vault, 'applyEncryptedDelta');
-    expect(await A.sync.applyRealtimeFrame(fr)).toEqual({ ok: true, powod: null, status: 'wlasne', kursor: false, zmiana: false });
-    expect([A.kursor(), A.applied()]).toEqual(k0);
+    expect(await A.sync.applyRealtimeFrame(fr)).toEqual({ ok: true, powod: null, status: 'wlasne', kursor: true, zmiana: false });
+    expect([A.kursor(), A.applied()]).toEqual([z.seq, k0[1] === String(k0[0]) ? String(z.seq) : k0[1]]);
     expect(scalenia).not.toHaveBeenCalled();
   });
 
-  it('NW3 [czerwony na bazie]: seq z luką, ramka bez seq (stored:false) — zastosowanie bez ruchu kursora; drenaż dochodzi do reszty', async () => {
+  it('NW3 [czerwony na bazie]: luka lub brak numeru wstrzymuje ramkę, drenaż odtwarza obie zmiany w kolejności', async () => {
     const s = await swiatRamek();
     const { A, B } = s;
     krok();
@@ -338,13 +337,13 @@ describe('P-SYNC-NADAWCA-WPIECIA — ramki WebSocket przy dzienniku (E2-PR4e1)',
     const [z1, z2] = await wyslij(A);
     expect(z2.seq).toBe(z1.seq + 1);
     const w2 = await B.sync.applyRealtimeFrame(ramkaZdarzenia(s, z2.eid));
-    expect(w2, 'luka (seq = kursor + 2)').toEqual({ ok: true, powod: null, status: 'applied', kursor: false, zmiana: true });
+    expect(w2, 'luka (seq = kursor + 2)').toEqual({ ok: false, powod: 'kolejnosc', kursor: false, zmiana: false });
     expect([B.kursor(), B.applied()]).toEqual([s.head0, String(s.head0)]);
-    expect(await B.tytuly(s.P2)).toEqual(['Fikcyjna notatka 2']);
+    expect(await B.tytuly(s.P2)).toEqual([]);
     const bezSeq = { ...ramkaZdarzenia(s, z1.eid), stored: false };
     delete bezSeq.seq;
-    expect(await B.sync.applyRealtimeFrame(bezSeq), 'bez seq').toEqual({ ok: true, powod: null, status: 'applied', kursor: false, zmiana: true });
-    expect(await B.sync.applyRealtimeFrame({ ...ramkaZdarzenia(s, z1.eid), seq: String(z1.seq) }), 'seq nie liczba').toMatchObject({ kursor: false });
+    expect(await B.sync.applyRealtimeFrame(bezSeq), 'bez seq').toEqual({ ok: false, powod: 'kolejnosc', kursor: false, zmiana: false });
+    expect(await B.sync.applyRealtimeFrame({ ...ramkaZdarzenia(s, z1.eid), seq: String(z1.seq) }), 'seq nie liczba').toEqual({ ok: false, powod: 'kolejnosc', kursor: false, zmiana: false });
     expect(B.kursor()).toBe(s.head0);
     await B.pobierz();
     expect([B.kursor(), B.applied()], 'drenaż dochodzi do headSeq').toEqual([z2.seq, String(z2.seq)]);
@@ -358,15 +357,18 @@ describe('P-SYNC-NADAWCA-WPIECIA — ramki WebSocket przy dzienniku (E2-PR4e1)',
     await A.notatka(s.P2, 1);
     const [z] = await wyslij(A);
     zepsujOdczyt(B, z.iv);
-    expect(await B.sync.applyRealtimeFrame(ramkaZdarzenia(s, z.eid))).toEqual({ ok: true, powod: null, status: 'unreadable', kursor: false, zmiana: false });
+    expect(await B.sync.applyRealtimeFrame(ramkaZdarzenia(s, z.eid))).toEqual({ ok: false, powod: 'decrypt', status: 'unreadable', kursor: false, zmiana: false });
     expect([B.kursor(), B.applied(), (await B.kw()).length]).toEqual([s.head0, String(s.head0), 0]);
     zepsujOdczyt(B, z.iv);
     await B.pobierz();
     expect((await B.kw()).map((q) => [q.seq, q.eid]), 'drenaż: kwarantanna').toEqual([[z.seq, z.eid]]);
-    expect([B.kursor(), B.applied()]).toEqual([z.seq, String(z.seq - 1)]);
+    expect([B.kursor(), B.applied()]).toEqual([s.head0, String(s.head0)]);
+    await B.pobierz();
+    expect([B.kursor(), B.applied(), await B.kw()]).toEqual([z.seq, String(z.seq), []]);
+    expect(await B.tytuly(s.P2)).toEqual(['Fikcyjna notatka 1']);
   });
 
-  it('NW5 [czerwony na bazie]: kwarantanna niepusta — kursor o jeden, appliedUpTo bez zmian', async () => {
+  it('NW5 [czerwony na bazie]: kwarantanna poprzedniego wiersza wstrzymuje następny do udanego ponowienia', async () => {
     const s = await swiatRamek();
     const { A, B } = s;
     krok();
@@ -374,12 +376,16 @@ describe('P-SYNC-NADAWCA-WPIECIA — ramki WebSocket przy dzienniku (E2-PR4e1)',
     const [z1] = await wyslij(A);
     zepsujOdczyt(B, z1.iv);
     await B.pobierz();
-    expect([B.kursor(), B.applied(), (await B.kw()).length], 'świat: z1 w kwarantannie').toEqual([z1.seq, String(z1.seq - 1), 1]);
+    expect([B.kursor(), B.applied(), (await B.kw()).length], 'świat: z1 w kwarantannie').toEqual([s.head0, String(s.head0), 1]);
     krok();
     await A.notatka(s.P2, 2);
     const [z2] = await wyslij(A);
-    expect(await B.sync.applyRealtimeFrame(ramkaZdarzenia(s, z2.eid))).toMatchObject({ ok: true, status: 'applied', kursor: true, zmiana: true });
-    expect([B.kursor(), B.applied()]).toEqual([z2.seq, String(z1.seq - 1)]);
+    expect(await B.sync.applyRealtimeFrame(ramkaZdarzenia(s, z2.eid))).toEqual({ ok: false, powod:'kolejnosc', kursor:false, zmiana:false });
+    expect([B.kursor(), B.applied(), await B.tytuly(s.P2)]).toEqual([s.head0, String(s.head0), []]);
+    expect((await B.kw()).map(row=>row.seq)).toEqual([z1.seq]);
+    await B.pobierz();
+    expect([B.kursor(), B.applied(), await B.kw()]).toEqual([z2.seq,String(z2.seq),[]]);
+    expect(await B.tytuly(s.P2)).toEqual(['Fikcyjna notatka 1','Fikcyjna notatka 2']);
   });
 
   it('NW6 [czerwony na bazie]: sejf zablokowany — zablokowany; ramka bez payload — argument; blokada w trakcie — sesja, kursor bez zmian', async () => {
@@ -405,6 +411,7 @@ describe('P-SYNC-NADAWCA-WPIECIA — ramki WebSocket przy dzienniku (E2-PR4e1)',
     expect(raz, 'kontrola: blokada w trakcie').toBe(true);
     expect(w.ok).toBe(false);
     expect(w.powod).toBe('sesja');
+    await B.odblokuj();
     expect(B.kursor()).toBe(s.head0);
   });
 });
@@ -485,7 +492,7 @@ describe('P-SYNC-NADAWCA-WPIECIA — integracja: beacony i ramki (E2-PR4e1)', ()
     expect(B.kursor()).toBe(z.seq);
     // powtórka: bez zmiany — bez odświeżenia
     okB.win.VildaSyncIntegration.applyDelta(fr.payload, fr);
-    expect(await okB.syncOkna.ostatni).toMatchObject({ status: 'applied', zmiana: false });
+    expect(await okB.syncOkna.ostatni).toEqual({ok:false,powod:'kolejnosc',kursor:false,zmiana:false});
     await cisza(s.wszystkie());
     expect(ile() - m0).toBe(1);
     expect(scalenia).not.toHaveBeenCalled();
@@ -523,8 +530,8 @@ describe('P-SYNC-NADAWCA-WPIECIA — powrót sieci, chowanie, rotacja (E2-PR4e1)
     const od = s.atrapa.zadania.length;
     await A.sync.syncPush({ keepalive: true });
     await czekajAz(async () => (await A.licz()).total === 0, 'zdarzenia przyjęte');
-    const z = s.atrapa.zadania.slice(od).filter((x) => x.urzadzenie === 'A' && (x.trasa === 'events' || x.trasa === 'blob-put'));
-    expect(z.map((x) => `${x.metoda} ${x.trasa} ${x.keepalive}`)).toEqual(['POST events true', 'PUT blob-put true']);
+    const z = s.atrapa.zadania.slice(od).filter((x) => x.urzadzenie === 'A' && (x.trasa === 'events' || x.trasa === 'snapshot-commit'));
+    expect(z.map((x) => `${x.metoda} ${x.trasa} ${x.keepalive}`)).toEqual(['POST events true', 'POST snapshot-commit true']);
   });
 
   it('NW11c [czerwony na bazie]: chowanie — odczyt kolejki wolniejszy niż eksport: PUT z keepalive czeka, aż POST /events wyjdzie', async () => {
@@ -539,8 +546,8 @@ describe('P-SYNC-NADAWCA-WPIECIA — powrót sieci, chowanie, rotacja (E2-PR4e1)
     const od = s.atrapa.zadania.length;
     await A.sync.syncPush({ keepalive: true });
     await czekajAz(async () => (await A.licz()).total === 0, 'zdarzenia przyjęte');
-    const z = s.atrapa.zadania.slice(od).filter((x) => x.urzadzenie === 'A' && (x.trasa === 'events' || x.trasa === 'blob-put'));
-    expect(z.map((x) => `${x.metoda} ${x.trasa} ${x.keepalive}`)).toEqual(['POST events true', 'PUT blob-put true']);
+    const z = s.atrapa.zadania.slice(od).filter((x) => x.urzadzenie === 'A' && (x.trasa === 'events' || x.trasa === 'snapshot-commit'));
+    expect(z.map((x) => `${x.metoda} ${x.trasa} ${x.keepalive}`)).toEqual(['POST events true', 'POST snapshot-commit true']);
   });
 
   it('NW11d [czerwony na bazie]: chowanie — odczyt kolejki zawieszony: PUT z keepalive rusza po 500 ms', async () => {
@@ -553,7 +560,7 @@ describe('P-SYNC-NADAWCA-WPIECIA — powrót sieci, chowanie, rotacja (E2-PR4e1)
     const trafienieOd = s.atrapa.zadania.length;
     const od = s.atrapa.zadania.length;
     const p = A.sync.syncPush({ keepalive: true });
-    const putKeepalive = () => s.atrapa.zadania.slice(od).filter((x) => x.urzadzenie === 'A' && x.trasa === 'blob-put' && x.keepalive);
+    const putKeepalive = () => s.atrapa.zadania.slice(od).filter((x) => x.urzadzenie === 'A' && x.trasa === 'snapshot-commit' && x.keepalive);
     for (let i = 0; i < 40 && !putKeepalive().length; i += 1) await new Promise((r) => { setTimeout(r, 50); });
     expect(pusc, 'kontrola: zdarzenia najpierw — odczyt kolejki zaczęty').toBeTypeOf('function');
     expect(putKeepalive(), 'PUT bez czekania na zawieszony odczyt').toHaveLength(1);
@@ -572,8 +579,8 @@ describe('P-SYNC-NADAWCA-WPIECIA — powrót sieci, chowanie, rotacja (E2-PR4e1)
     const od = s.atrapa.zadania.length;
     await A.sync.syncPush({ keepalive: true });
     await cisza(s.wszystkie());
-    const z = s.atrapa.zadania.slice(od).filter((x) => x.urzadzenie === 'A' && (x.trasa === 'events' || x.trasa === 'blob-put'));
-    expect(z.map((x) => `${x.metoda} ${x.trasa} ${x.keepalive}`)).toEqual(['PUT blob-put true']);
+    const z = s.atrapa.zadania.slice(od).filter((x) => x.urzadzenie === 'A' && (x.trasa === 'events' || x.trasa === 'snapshot-commit'));
+    expect(z.map((x) => `${x.metoda} ${x.trasa} ${x.keepalive}`)).toEqual(['POST snapshot-commit true']);
   });
 
   it('NW12 [czerwony na bazie]: rotacja — kolejka wychodzi na stary slot przed rotateSyncIdentity', async () => {
@@ -581,7 +588,7 @@ describe('P-SYNC-NADAWCA-WPIECIA — powrót sieci, chowanie, rotacja (E2-PR4e1)
     const { A } = s;
     krok();
     await A.notatka(s.P1, 1);
-    const stary = s.atrapa.zadania.find((x) => x.urzadzenie === 'A' && x.trasa === 'register').slot;
+    const stary = s.atrapa.zadania.find((x) => x.urzadzenie === 'A' && x.trasa === 'snapshot-commit' && x.status === 201).slot;
     const przed = zEvents(s, 'A').length;
     const kolejnosc = [];
     vi.spyOn(A.vault, 'rotateSyncIdentity').mockImplementation(async () => {
@@ -748,10 +755,10 @@ describe('P-SYNC-NADAWCA-WPIECIA — strażniki źródła (E2-PR4e1)', () => {
     expect(ramka.indexOf('try {'), 'całe ciało w try').toBeLessThan(ramka.indexOf('Bze_isEventLogEnabled'));
     expect(ramka).toContain("return { ok: !1, powod: 'wylaczone' }");
     expect(ramka.match(/Kt\(/g), 'kursor tylko przez Bdz_kursorWGore').toBeNull();
-    expect(ramka).toContain('Bdz_kursorWGore(slot, fr.seq)');
-    expect(ramka).toContain('Number.isInteger(fr.seq) && fr.seq === kursor + 1');
-    expect(ramka).toContain('getItem(Bzd_K_APPLIED + slot) === String(kursor)');
-    expect(ramka).toContain('Bzd_wlasneCzytaj(slot).has(eid)');
+    expect(ramka).toMatch(/Bdz_kursorWGore\(slot,\s*fr.seq\)/);
+    expect(ramka).toMatch(/Number\.isSafeInteger\(fr.seq\).*fr.seq\s*!==\s*(?:bt\(slot\)|kursor)\s*\+\s*1/);
+    expect(ramka.indexOf('Bdz_zBlokada(slot')).toBeLessThan(ramka.indexOf('await L.applyEncryptedEvent('));
+    expect(ramka).toContain('Bzd_expected(slot,fr,Bzd_wlasneCzytaj(slot))');
     expect(ramka.indexOf('Bzd_wlasneCzytaj'), 'własne przed zastosowaniem').toBeLessThan(ramka.indexOf('await L.applyEncryptedEvent('));
     expect(sync).toMatch(/,applyRealtimeFrame:Bpr_ramka,sendOutboxBounded:Bns_flushOgraniczony\}/);
     // chowanie: ht woła zdarzenia przed pełną wysyłką; PUT keepalive czeka na nie
@@ -761,7 +768,7 @@ describe('P-SYNC-NADAWCA-WPIECIA — strażniki źródła (E2-PR4e1)', () => {
     expect(events).toBeGreaterThan(0);
     expect(push.slice(0, events)).toMatch(/check = check \|\| LegacySyncSession\(\);\s*check\(\);/);
     expect(push.indexOf('Bpf = Bht0(options, check);')).toBeGreaterThan(events);
-    expect(wytnijFunkcje(sync, 'Bht0')).toContain('mt.keepalive&&await Bns_poZdarzeniach();check();Brv_stop(n);var z=await f(d+"/v1/slots/"+n+"/blob",mt,Bgz_czas(draft.body));check();');
+    expect(wytnijFunkcje(sync, 'Bht0')).toContain('mt.keepalive&&await Bns_poZdarzeniach();check();Brv_stop(n);var z=await LegacyPublishDraft(r,draft,"upload",s.localEtag,mt,check);check();');
     // rotacja: wysyłka kolejki przed rotateSyncIdentity
     expect(sync).toContain('Brv_stop(r);await Bns_przedRotacja();Brv_stop(r);var i=await e.rotateSyncIdentity(t);');
     expect(wytnijFunkcje(blok, 'Bns_przedRotacja')).toContain('Bns_ROTACJA_MS');

@@ -1,5 +1,8 @@
+import { prepareFictionalPlan } from '../support/fictional-pro-fixture.mjs';
 import { expect, test } from '@playwright/test';
 import { captureColdUpgradeRecords } from '../support/cold-upgrade-record-proof.mjs';
+
+test.beforeEach(prepareFictionalPlan);
 
 const pagePath = '/__fikcyjny-indeks-wizyt.html';
 const password = 'Fikcyjny#IndeksWizyt2026!';
@@ -320,6 +323,7 @@ for (const mode of ['ephemeral', 'cloud-only', 'custom-adapter']) {
       const vault = window.VildaVault, test = window.visitIndexTest;
       if (mode === 'ephemeral') vault.setEphemeralMode(true);
       if (mode === 'cloud-only') {
+        window.useFictionalPlan().setPlan('pro', '2099-12-31T23:59:59.000Z');
         await vault.setStorageMode(userId, 'cloud-only');
         await vault.unlockUser(userId, password);
       }

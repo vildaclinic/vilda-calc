@@ -1,3 +1,4 @@
+import { fictionalSnapshotCommit, fictionalSnapshotHead, fictionalSnapshotResponse } from '../support/fictional-snapshot.mjs';
 import { fictionalResponseBody } from '../support/fictional-response-body.mjs';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -20,6 +21,7 @@ import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const SLOT = 'b'.repeat(64);
+const INITIAL_ETAG = '1'.padStart(32, '0');
 const KLUCZ_STANU = `vilda-sync-state-v1:${SLOT}`;
 // Klucze są per konto (sufiks z userId): na współdzielonym komputerze błąd konta A nie może pokazać się
 // po zalogowaniu konta B ani zostać „rozwiązany” udaną wysyłką B (uwaga Codex P2 do #570).
@@ -41,7 +43,8 @@ function magazyn(seed) {
 
 /* Atrapa serwera: slot zarejestrowany, blob z ETagiem E1; odpowiedź na PUT /blob można podstawić (413, 401). */
 function atrapaSerwera() {
-  const srv = { etag: 'E1', licznik: 1, blob: new ArrayBuffer(8), puty: 0, odpowiedzPut: null };
+  const srv = { etag: INITIAL_ETAG, blob: new ArrayBuffer(8), puty: 0, odpowiedzPut: null };
+  srv.head = fictionalSnapshotHead(SLOT, srv.blob);
   const odp = (status, cialo, naglowki = {}) => ({
     status,
     ok: status >= 200 && status < 300,
@@ -51,20 +54,23 @@ function atrapaSerwera() {
   });
   srv.fetch = async (url, init = {}) => {
     const u = new URL(url);
-    const m = u.pathname.match(/^\/v1\/slots\/[^/]+\/?(.*)$/);
+    const m = u.pathname.match(/^\/v[14]\/slots\/[^/]+\/?(.*)$/);
     const sciezka = m ? m[1] : '';
     const metoda = init.method || 'GET';
     const nagl = init.headers || {};
+    if (sciezka === 'snapshot') return fictionalSnapshotResponse(url, srv.head);
     if (sciezka === 'register' && metoda === 'POST') return odp(409, {});
     if (sciezka === 'status') return odp(200, { etag: srv.etag, size: srv.blob.byteLength });
     if (sciezka === 'blob' && metoda === 'GET') {
       if (nagl['If-None-Match'] === `"${srv.etag}"`) return odp(304, {});
       return odp(200, srv.blob, { etag: `"${srv.etag}"` });
     }
-    if (sciezka === 'blob' && metoda === 'PUT') {
+    if (sciezka === 'snapshot-commit' && metoda === 'POST') {
       srv.puty += 1;
       if (srv.odpowiedzPut) return odp(srv.odpowiedzPut.status, srv.odpowiedzPut.cialo || {});
-      srv.blob = init.body; srv.licznik += 1; srv.etag = `E${srv.licznik}`;
+      const next = fictionalSnapshotCommit(url, init.body, srv.head);
+      if (!next) return odp(412, {});
+      srv.blob = init.body; srv.etag = next.etag; srv.head = next;
       return odp(200, { etag: srv.etag });
     }
     if (sciezka === 'changes') return odp(200, { deltas: [], headSeq: 0 });
@@ -77,7 +83,12 @@ function atrapaSerwera() {
    (odblokowany, jeden fikcyjny pacjent, ETag E1 znany, pobranie w tej sesji już było). */
 async function urzadzenie() {
   const klucz = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  let applied = INITIAL_ETAG;
   const sejf = {
+    confirmLegacySnapshot: async (head, merged) => {
+      if (merged) applied = head.etag;
+      return head.slotId === SLOT && head.etag === applied;
+    },
     isUnlocked: () => true,
     getCurrentUser: () => ({ userId: sejf.userId }),
     userId: UZYTKOWNIK,
@@ -92,9 +103,10 @@ async function urzadzenie() {
   };
   const dziennik = vi.fn();
   const win = {
+    crypto:globalThis.crypto,
     localStorage: magazyn({
       'vilda-sync-enabled-v1': 'true',
-      [KLUCZ_STANU]: JSON.stringify({ registered: true, localEtag: 'E1', lastSyncAt: null }),
+      [KLUCZ_STANU]: JSON.stringify({ registered: true, localEtag: INITIAL_ETAG, lastSyncAt: null }),
     }),
     sessionStorage: magazyn({ 'vilda-sync-pulled-v1': '1' }),
     navigator: {},
@@ -119,7 +131,8 @@ async function urzadzenie() {
 
 const PUT_413 = { status: 413, cialo: { error: { message: 'Payload Too Large' } } };
 // P-SYNC-MOST: wynik wysyłki niesie rozmiar wysłanego bloba = JSON ładunku atrapy (poniżej progu kompresji) + IV(12) + znacznik GCM(16).
-const BAJTY_BLOBA = new TextEncoder().encode(JSON.stringify({ patients: [{ patientId: 'FIKCYJNY-1' }] })).length + 28;
+const BAJTY_BLOBA = new TextEncoder().encode(JSON.stringify({ patients: [{ patientId: 'FIKCYJNY-1' }],
+  fullStateCheckpoint:{purpose:'vilda-full-state',slotId:SLOT,epoch:0,revision:2,coveredThrough:0} })).length + 28;
 
 // Delty idą w tle po pobraniu: atrapę serwera zdejmujemy dopiero na końcu pliku, żeby spóźnione żądanie
 // nie wyszło do prawdziwej sieci. Zegar wirtualny: stały czas w kluczach i żadnych opóźnionych sond integracji.

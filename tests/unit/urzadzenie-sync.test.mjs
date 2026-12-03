@@ -22,8 +22,7 @@
 //       kończy się bez wpływu; kolejka dostaje blokadę po kradnącym; wpisy 'skradziona' / 'kradziez'.
 //   U7c steal niedozwolone (ifAvailable, shared, signal) → NotSupportedError, nic nie przyznane.
 //   U8  bliźniak 'wszystko' (kopia localStorage/sessionStorage): od razu registered z tym samym ETagiem, kursorem i
-//       znacznikiem pobrania w sesji; syncPull → up-to-date bez GET /blob (od E2-PR1b domyślnie stronami: GET /v1/health,
-//       potem /changes z limit=200).
+//       znacznikiem pobrania w sesji; pierwsze pobranie na B niezależnie weryfikuje pełną kopię.
 //   U9  samokontrola determinizmu: scenariusz U3 dwukrotnie na świeżych atrapach → identyczne rzuty osi i żądań.
 //   U10 cisza czeka na drenaż w locie (opóźniona odpowiedź /changes).
 //   U11 kryteria ciszy na atrapie liczników (każde z osobna wstrzymuje ciszę; domyślne K = 5).
@@ -120,9 +119,10 @@ describe('E2-PR0: uprząż urządzeń synchronizacji', () => {
     await B.sync.syncPull({ pierwszePobranie: true });
     await cisza([A, B]);
     expect(atrapa.zadania.map((z) => `${z.urzadzenie} ${z.metoda} ${z.trasa}`)).toEqual([
-      'A POST register', 'B GET status', 'B GET blob', 'B GET changes',
+      'A GET snapshot', 'A POST snapshot-commit', 'A GET snapshot',
+      'B GET snapshot', 'B GET status', 'B GET blob', 'B GET snapshot', 'B GET changes',
     ]);
-    expect(A.zadania().length).toBe(1);
+    expect(A.zadania()).toHaveLength(3);
     expect(B.zadania().every((z) => z.urzadzenie === 'B' && z.slot === '<slot>')).toBe(true);
     // Bliźniak ma WŁASNY stan (klon adaptera, nie wspólny magazyn): zapis bez synchronizacji zostaje na swoim urządzeniu.
     const kA = await A.zapiszKarte(5);
@@ -138,12 +138,17 @@ describe('E2-PR0: uprząż urządzeń synchronizacji', () => {
     await zsynchronizuj(s);
     const { atrapa, A, B } = s;
     const od = atrapa.zadania.length;
-    const etagPrzed = atrapa.aliasEtagu(atrapa.slot(A.slotId).kv.etag);
+    const etagPrzed = atrapa.slot(A.slotId).kv.etag;
     const k = await A.zapiszKarte(2);
     const push = await A.sync.syncPush();
     expect(push.action).toBe('uploaded');
-    const put = atrapa.zadania.slice(od).find((z) => z.trasa === 'blob-put');
-    expect(put).toMatchObject({ urzadzenie: 'A', status: 200, naglowki: { autoryzacja: 'bearer', ifMatch: etagPrzed } });
+    const commit = atrapa.zadania.slice(od).find((z) => z.trasa === 'snapshot-commit');
+    expect(commit).toMatchObject({ urzadzenie: 'A', metoda: 'POST', status: 200, naglowki: { autoryzacja: 'bearer' } });
+    const params = new URLSearchParams(commit.zapytanie);
+    expect(params.get('previous')).toBe(etagPrzed);
+    expect(params.get('revision')).toBe('3'); // Po rejestracji i pełnej synchronizacji w zsynchronizuj().
+    expect(params.get('coveredThrough')).toBe('0');
+    expect(atrapa.slot(A.slotId).kv.etag).not.toBe(etagPrzed);
     expect(await karty(B), 'przed pobraniem B nie ma karty — dotrze tylko przez atrapę').not.toContain(k.patientId);
     expect((await B.sync.syncPull()).action).toBe('merged');
     await cisza([A, B]);
@@ -165,11 +170,11 @@ describe('E2-PR0: uprząż urządzeń synchronizacji', () => {
     const beacon = A.zadania().find((z) => z.transport === 'beacon');
     expect(beacon).toMatchObject({ trasa: 'delta', status: 202, tokenWCiele: 'zgodny', keepalive: true, wynik: 'odpowiedz' });
     expect(r.action).toBe('up-to-date');
-    expect(B.rzutOsi()).toContain(`→ GET /v1/slots/<slot>/changes?since=${B.kursor() - 1} [Bearer]`);
+    expect(B.rzutOsi()).toContain(`→ GET /v1/slots/<slot>/changes?since=${B.kursor() - 1}&limit=200 [Bearer]`);
     expect(B.kursor()).toBe(ev[0].seq);
     expect(await karty(B)).toContain(k.patientId);
     expect(await B.eksportKanoniczny()).toBe(await A.eksportKanoniczny());
-    expect(A.rzutOsi({ od: zA }).filter((l) => /PUT/.test(l)), 'brak pełnej wysyłki A po zapisie').toEqual([]);
+    expect(A.rzutOsi({ od: zA }).filter((l) => /PUT|snapshot-commit/.test(l)), 'brak pełnej wysyłki A po zapisie').toEqual([]);
     expect(atrapa.naruszenia).toEqual([]);
   });
 
@@ -183,7 +188,7 @@ describe('E2-PR0: uprząż urządzeń synchronizacji', () => {
     const [ra, rc] = await Promise.all([A.sync.syncPush(), C.sync.syncPush()]);
     expect([ra.action, rc.action]).toEqual(['registered', 'registered']);
     // Kolejność przyjścia równoległych rejestracji zależy od szyfrowania w puli wątków — porównanie bez kolejności.
-    const rej = atrapa.zadania.filter((z) => z.trasa === 'register');
+    const rej = atrapa.zadania.filter((z) => z.trasa === 'snapshot-commit');
     expect(rej.map((z) => [z.urzadzenie, z.status]).sort()).toEqual([['A', 201], ['C', 201]]);
     const zA = rej.find((z) => z.urzadzenie === 'A');
     const zC = rej.find((z) => z.urzadzenie === 'C');
@@ -331,10 +336,19 @@ describe('E2-PR0: uprząż urządzeń synchronizacji', () => {
     expect(B.kursor()).toBe(A.kursor());
     expect([A.win.sessionStorage.getItem('vilda-sync-pulled-v1'), B.win.sessionStorage.getItem('vilda-sync-pulled-v1')], 'kopia sessionStorage').toEqual(['1', '1']);
     const od = B.zadania().length;
+    expect((await B.sync.syncPull()).action).toBe('merged');
+    await cisza([A, B]);
+    const pierwsze = B.zadania().slice(od);
+    expect(pierwsze.filter((z) => z.trasa === 'snapshot')).toHaveLength(2);
+    expect(pierwsze.find((z) => z.trasa === 'blob')).toMatchObject({ metoda: 'GET', status: 200 });
+    expect(pierwsze.find((z) => z.trasa === 'changes').zapytanie).toBe('?since=1&limit=200');
+    expect(await B.eksportKanoniczny()).toBe(await A.eksportKanoniczny());
+    const odDrugiego = B.zadania().length;
     expect((await B.sync.syncPull()).action).toBe('up-to-date');
     await cisza([A, B]);
-    // E2-PR1b: pobieranie stronami domyślnie (kursor 1 > 0): health raz na kontekst strony, potem strona z limit=200.
-    expect(B.zadania().slice(od).map((z) => `${z.metoda} ${z.trasa}${z.zapytanie}`)).toEqual(['GET status', 'GET health', 'GET changes?since=1&limit=200']);
+    const drugie = B.zadania().slice(odDrugiego);
+    expect(drugie.find((z) => z.trasa === 'snapshot')).toMatchObject({ metoda: 'GET', status: 200 });
+    expect(drugie.filter((z) => z.trasa === 'blob')).toEqual([]);
   });
 
   it('U9: samokontrola determinizmu — scenariusz U3 dwa razy na świeżych atrapach daje identyczne rzuty osi i żądań', async () => {
@@ -425,18 +439,22 @@ describe('E2-PR0: uprząż urządzeń synchronizacji', () => {
     await zsynchronizuj(s);
     const { atrapa, A, B } = s;
     await A.zapiszKarte(2);
-    expect((await A.sync.syncPush()).action).toBe('uploaded');
     await B.zapiszKarte(3);
-    const brama = atrapa.wstrzymaj({ trasa: 'blob-put', urzadzenie: 'B' }, { faza: 'po' });
+    const zapisB = { trasa: 'snapshot-commit', urzadzenie: 'B' };
+    const przed = atrapa.wstrzymaj(zapisB, { faza: 'przed' });
+    const po = atrapa.wstrzymaj(zapisB, { faza: 'po' });
     const push = B.sync.syncPush(); // bez await: 412 → odstęp ~1 s → pobranie → ponowna wysyłka
     push.catch(() => {});
-    expect((await brama.osiagnieta).status).toBe(412);
-    brama.zwolnij();
+    await przed.osiagnieta;
+    expect((await A.sync.syncPush()).action).toBe('uploaded');
+    przed.zwolnij();
+    expect((await po.osiagnieta).status).toBe(412);
+    po.zwolnij();
     await expect(cisza([A, B], { limitMs: 200 })).rejects.toThrow(/operacja synchronizacji w toku: B push/);
     await sprzatnijUrzadzenia();
     expect((await push).action).toBe('uploaded');
     expect(B.rzutOsi().filter((l) => /^(start|koniec|blad) push/.test(l))).toEqual(['start push', 'koniec push uploaded']);
-    expect(B.zadania().filter((z) => z.trasa === 'blob-put').map((z) => z.status)).toEqual([412, 200]);
+    expect(B.zadania().filter((z) => z.trasa === 'snapshot-commit').map((z) => z.status)).toEqual([412, 200]);
     expect(straznik().naruszenia).toEqual([]);
   });
 
@@ -456,7 +474,7 @@ describe('E2-PR0: uprząż urządzeń synchronizacji', () => {
     await cisza([A]);
     expect((await A.sync.syncPull()).action).toBe('up-to-date');
     await cisza([A]);
-    expect(A.zadania().filter((z) => z.trasa === 'changes').map((z) => z.zapytanie)).toEqual(['?since=0', '?since=1']);
+    expect(A.zadania().filter((z) => z.trasa === 'changes').map((z) => z.zapytanie)).toEqual(['?since=0&limit=200', '?since=1&limit=200']);
     expect(A.kursor()).toBe(1);
     expect(atrapa.naruszenia).toEqual([]);
   });

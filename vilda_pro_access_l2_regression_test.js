@@ -17,12 +17,12 @@
  *   ── Scenariusze logout z onLock ───────────────────────────────────────────
  *   T06 — Po manual logout (invalidateCache wywołane z lockedUserId):
  *         - cache userA jest wyczyszczone
- *         - hasAccess() = false mimo że localStorage był obecny
+ *         - hasCurrentPlanHint() = false mimo że localStorage był obecny
  *   T07 — Po user-removed (invalidateCache wywołane z lockedUserId):
  *         - cache usuniętego użytkownika jest wyczyszczone
  *   T08 — idle-lock NIE wywołuje invalidateCache:
  *         - cache użytkownika przeżywa idle-lock
- *         - hasAccess() = true gdy użytkownik zaloguje się z powrotem
+ *         - hasCurrentPlanHint() = true gdy użytkownik zaloguje się z powrotem
  *
  *   ── Scenariusze wieloużytkownikowe po wylogowaniu ─────────────────────────
  *   T09 — Pełny cykl: A aktywuje PRO → A wylogowuje (invalidateCache) →
@@ -103,9 +103,6 @@ function loadModule(g) {
   g.VildaProAccess = null;
   const fn = new Function('window', moduleSource);
   fn(g);
-  if (g.VildaProAccess && typeof g.VildaProAccess.__setTokenModeForTest === 'function') {
-    g.VildaProAccess.__setTokenModeForTest(false);
-  }
   return g.VildaProAccess;
 }
 
@@ -156,8 +153,8 @@ console.log('\n' + BOLD + 'T01 — invalidateCache(userId) czyści klucz bez akt
 
   assert('Wpis userA wyczyszczony mimo braku sesji',
     !g.localStorage._has(KEY_PREFIX + USER_A));
-  assert('hasAccess() = false po invalidateCache(userId)',
-    api.hasAccess() === false);
+  assert('hasCurrentPlanHint() = false po invalidateCache(userId)',
+    api.hasCurrentPlanHint() === false);
 })();
 
 // ─── T02: invalidateCache(userId) nie tyka wpisów innych użytkowników ────────
@@ -262,7 +259,7 @@ console.log('\n' + BOLD + 'T06 — Scenariusz: manual logout czyści cache (jak 
   const api = loadModule(g);
   api.setPlan('pro', FUTURE);
 
-  assert('PRO aktywne przed wylogowaniem',   api.hasAccess() === true);
+  assert('PRO aktywne przed wylogowaniem',   api.hasCurrentPlanHint() === true);
 
   // Symulacja tego co dzieje się w onLock przy reason='manual':
   //   1. vault.lock() czyści userId i sessionStorage
@@ -275,8 +272,8 @@ console.log('\n' + BOLD + 'T06 — Scenariusz: manual logout czyści cache (jak 
 
   // Teraz użytkownik loguje się z powrotem — sesja przywrócona
   setSession(g, USER_A);
-  assert('hasAccess() = false po ponownym zalogowaniu bez re-sync z serwera',
-    api.hasAccess() === false);
+  assert('hasCurrentPlanHint() = false po ponownym zalogowaniu bez re-sync z serwera',
+    api.hasCurrentPlanHint() === false);
   // (Oczekiwane zachowanie: user musi re-aktywować przez subskrypcja.html
   //  gdzie serwer zwróci 200 z istniejącymi datami triala — Layer 3)
 })();
@@ -319,8 +316,8 @@ console.log('\n' + BOLD + 'T08 — Scenariusz: idle-lock NIE wywołuje invalidat
 
   // Użytkownik loguje się z powrotem jako ten sam użytkownik
   setSession(g, USER_A);
-  assert('hasAccess() = true po powrocie z idle-lock',
-    api.hasAccess() === true);
+  assert('hasCurrentPlanHint() = true po powrocie z idle-lock',
+    api.hasCurrentPlanHint() === true);
 })();
 
 // ─── T09: Pełny cykl wieloużytkownikowy ─────────────────────────────────────
@@ -334,7 +331,7 @@ console.log('\n' + BOLD + 'T09 — Pełny cykl: A→logout→B→logout→A (Lay
   // ── Użytkownik A aktywuje PRO ──────────────────────────────────────────────
   setSession(g, USER_A);
   api.setPlan('pro', FUTURE);
-  assert('[A] PRO aktywne po aktywacji',       api.hasAccess() === true);
+  assert('[A] PRO aktywne po aktywacji',       api.hasCurrentPlanHint() === true);
 
   // ── A wylogowuje się (manual) ──────────────────────────────────────────────
   simulateLock(g);
@@ -344,7 +341,7 @@ console.log('\n' + BOLD + 'T09 — Pełny cykl: A→logout→B→logout→A (Lay
   // ── Użytkownik B loguje się i aktywuje PRO ─────────────────────────────────
   setSession(g, USER_B);
   api.setPlan('pro', FUTURE);
-  assert('[B] PRO aktywne po aktywacji',       api.hasAccess() === true);
+  assert('[B] PRO aktywne po aktywacji',       api.hasCurrentPlanHint() === true);
   assert('[A] cache userA nadal brak (nie odtworzony przez setPlan B)',
     !g.localStorage._has(KEY_PREFIX + USER_A));
 
@@ -357,13 +354,13 @@ console.log('\n' + BOLD + 'T09 — Pełny cykl: A→logout→B→logout→A (Lay
   setSession(g, USER_A);
   // Brak lokalnego cache — Layer 3 (nie zaimplementowana) przywróciłaby go
   // z serwera. Oczekiwane: false do momentu re-sync.
-  assert('[A po powrocie] hasAccess() = false (brak lokalnego cache)',
-    api.hasAccess() === false);
+  assert('[A po powrocie] hasCurrentPlanHint() = false (brak lokalnego cache)',
+    api.hasCurrentPlanHint() === false);
   assert('[B po powrocie A] cache userB nadal brak',
     !g.localStorage._has(KEY_PREFIX + USER_B));
   // A re-aktywuje (serwer zwróci 200 — idempotent)
   api.setPlan('pro', FUTURE);
-  assert('[A] PRO przywrócone po re-sync',     api.hasAccess() === true);
+  assert('[A] PRO przywrócone po re-sync',     api.hasCurrentPlanHint() === true);
   // B nie odczuwa żadnego efektu
   assert('[B] cache userB nadal nienaruszony (setPlan A nie tworzy wpisu B)',
     !g.localStorage._has(KEY_PREFIX + USER_B));
@@ -385,14 +382,14 @@ console.log('\n' + BOLD + 'T10 — manual czyści cache, idle nie — oba w jedn
 
   // ── Powrót po idle → manual logout ────────────────────────────────────────
   setSession(g, USER_A);
-  assert('[idle] hasAccess() = true po powrocie',   api.hasAccess() === true);
+  assert('[idle] hasCurrentPlanHint() = true po powrocie',   api.hasCurrentPlanHint() === true);
 
   simulateLock(g);
   api.invalidateCache(USER_A);   // manual logout
   assert('[manual] Cache usunięty po manual logout', !g.localStorage._has(KEY_PREFIX + USER_A));
 
   setSession(g, USER_A);
-  assert('[manual] hasAccess() = false po manual logout', api.hasAccess() === false);
+  assert('[manual] hasCurrentPlanHint() = false po manual logout', api.hasCurrentPlanHint() === false);
 })();
 
 // ─── Podsumowanie ────────────────────────────────────────────────────────────

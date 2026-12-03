@@ -1,5 +1,8 @@
+import { prepareFictionalPlan } from '../support/fictional-pro-fixture.mjs';
 import { expect, test } from '@playwright/test';
 import { createFictionalVault } from '../support/centile-live-fixture.mjs';
+
+test.beforeEach(prepareFictionalPlan);
 
 test('odblokowanie PRO włącza Gabinet, a cofnięcie dostępu nie porzuca wpisanych pomiarów', async ({page}) => {
   test.setTimeout(180_000);
@@ -9,7 +12,7 @@ test('odblokowanie PRO włącza Gabinet, a cofnięcie dostępu nie porzuca wpisa
   await expect(page.locator('#weight')).toBeVisible();
   const initial = await page.evaluate(() => performance.timeOrigin);
   await page.evaluate(() => {
-    window.VildaProAccess.__setTokenModeForTest(false);
+    window.useFictionalPlan(window.VildaProAccess);
     window.VildaProAccess.setPlan('pro', '2099-12-31T23:59:59.000Z');
   });
   await expect(html).toHaveClass(/vilda-home-workspace/);

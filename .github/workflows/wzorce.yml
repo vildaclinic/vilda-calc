@@ -1,0 +1,38 @@
+name: Odśwież wzorce wyglądu
+
+on:
+  workflow_dispatch:
+    inputs:
+      numer_pr:
+        description: 'Numer otwartego PR-a z zaakceptowaną zmianą wyglądu'
+        type: string
+        required: true
+      sha_pr:
+        description: 'Pełny SHA sprawdzonego commita źródłowego PR-a (40 znaków)'
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  zapisz:
+    name: Zapisz zaakceptowane wzorce na gałęzi PR-a
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'vildaclinic/vilda-calc' && github.ref == 'refs/heads/audyt'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Zweryfikuj pochodzenie i zapisz PNG dla zatwierdzonego SHA
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ inputs.numer_pr }}
+          REVIEWED_SHA: ${{ inputs.sha_pr }}
+        run: python3 tools/visual-baselines.py

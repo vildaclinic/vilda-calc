@@ -78,16 +78,27 @@
     if (status) status.textContent = active ? 'Funkcje lekarskie są aktywne w podglądzie.'
       : state.status === 'error' ? 'Nie można potwierdzić konta demonstracyjnego.' : 'Przygotowywanie dostępu do funkcji lekarskich…';
   }
-  let applyingFictionalPlan = false;
+  let applyingFictionalPlan = false, configuredPreviewAccess = null;
   function enableFictionalPlan(notifyAgain = false) {
     if (applyingFictionalPlan) return;
     const access = window.VildaProAccess;
     if (!access || !ownedFictionalAccount()) { refreshAccessPresentation(); return; }
     applyingFictionalPlan = true;
     try {
-      const hadAccess = access.hasAccess();
-      access.__setTokenModeForTest(false);
-      if (!hadAccess || !access.hasAccess() || notifyAgain === true) access.setPlan('pro', '2099-12-31T23:59:59.000Z');
+      if (configuredPreviewAccess !== access) {
+        // Only this exported demo provides access for its own fictional identity.
+        // Locking or switching the account immediately restores the native verdict.
+        const hasAccess = access.hasAccess.bind(access);
+        const ensureEntitled = access.ensureEntitled?.bind(access);
+        const display = access.getDisplayState?.bind(access);
+        const hint = access.proDisplayHint?.bind(access);
+        access.hasAccess = () => ownedFictionalAccount() || hasAccess();
+        access.ensureEntitled = (...args) => ownedFictionalAccount() ? Promise.resolve(true) : ensureEntitled?.(...args) ?? Promise.resolve(false);
+        access.getDisplayState = () => ownedFictionalAccount() ? 'pro' : display?.() ?? 'free';
+        access.proDisplayHint = () => ownedFictionalAccount() || Boolean(hint?.());
+        configuredPreviewAccess = access;
+      }
+      if (access.getSnapshot?.()?.plan !== 'pro' || notifyAgain === true) access.setPlan('pro', '2099-12-31T23:59:59.000Z');
       window.VildaProUi?.refresh?.();
       refreshAccessPresentation();
     } finally { applyingFictionalPlan = false; }

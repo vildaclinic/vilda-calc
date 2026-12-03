@@ -1,5 +1,5 @@
+import { fictionalEpicrisis } from '../support/fictional-epicrisis.mjs';
 import path from 'node:path';
-import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
@@ -12,7 +12,6 @@ import { loadBrowserScript } from '../support/load-browser-script.mjs';
 // vilda_patient_narrative.js, vilda_epicrisis.js; statystyki stubowane (SDS zadany wprost). Dane FIKCYJNE.
 
 const korzen = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const requireCjs = createRequire(import.meta.url);
 
 function centileFromSds(sds) {
   const sign = sds >= 0 ? 1 : -1;
@@ -240,7 +239,7 @@ describe('rata 5: chip leczenia ma pierwszeństwo przed fazą', () => {
 });
 
 describe('rata 5: epikryza — zdanie o torze z ostatniej fazy i „Wcześniej, …”', () => {
-  const epikryza = requireCjs(path.join(korzen, 'vilda_epicrisis.js'));
+  const epikryza = fictionalEpicrisis();
   const BAZA = { sex: 'M', ageYears: 12, ageMonths: 0 };
   it('z fazą: nagłówek z okna fazy, wcześniejszy okres w bierniku', () => {
     const t = epikryza.generate({ ...BAZA, trajectory: { height: { fromAgeM: 84, toAgeM: 144, total: { label: 'istotna deceleracja wzrastania', tone: 'bad' },

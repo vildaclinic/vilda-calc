@@ -1,3 +1,4 @@
+import { fictionalSnapshotHead, fictionalSnapshotResponse } from '../support/fictional-snapshot.mjs';
 import { fictionalResponseBody } from '../support/fictional-response-body.mjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
@@ -11,12 +12,13 @@ import { loadBrowserScript } from '../support/load-browser-script.mjs';
 //  - „not-registered” niesie kod HTTP, żeby pierwsze pobranie odróżniło brak slotu (404) od błędu serwera;
 //  - pierwsze pobranie (syncPull({pierwszePobranie:true})) ma wyłączność: inne pobrania — w tym dokumencie i w innych
 //    ramkach/kartach (Web Locks) — czekają na jego koniec i kończą się „up-to-date” bez drugiego bloba; zwykłe
-//    pobrania nie czekają na siebie nawzajem (czerwony E2E odłamek 1/3 w CI #652: cztery równoległe pobrania bloba);
+//    pobrania tego samego konta są serializowane w profilu, żeby nie nałożyć jednej kopii dwukrotnie;
 //  - vilda_sync_integration.js oddaje start po odblokowaniu modułowi, gdy ten go przejmuje (przeładowanie w trakcie
 //    pierwszego pobrania), a pullForNewDevice pobiera pod flagą integracji, bez równoległego pobrania w tle.
 // Okno (DOM) sprawdzają testy e2e nowe-urzadzenie-pobieranie*.spec.mjs. Serwer i sejf to atrapy; dane fikcyjne.
 
 const SLOT = 'e'.repeat(64);
+const ETAG = '1'.repeat(32);
 const DATA = '2026-10-11T08:00:00.000Z';
 const POSTEP = 'vilda:sync-download-progress';
 
@@ -87,14 +89,32 @@ const json = (status, cialo = {}) => ({
   headers: { get: () => null },
 });
 
+// A newly joined device confirms the encrypted remote head only after applying it.
+function migawka(bajty) {
+  const head = fictionalSnapshotHead(SLOT, bajty, { etag: ETAG });
+  let applied = false;
+  return {
+    respond: url => fictionalSnapshotResponse(url, head),
+    confirm: async (observed, merged) => {
+      if (observed.slotId !== SLOT || observed.digest !== head.digest || observed.revision !== head.revision) {
+        throw new Error('Niezgodna fikcyjna kopia');
+      }
+      if (merged) applied = true;
+      return applied;
+    },
+  };
+}
+
 /** Nowe urządzenie z prawdziwym vilda_sync.js: slotu nie zna, sejf to atrapa ze scalaniem i postępem pacjentów. */
-function noweUrzadzenie({ klucz, status, blob }) {
+function noweUrzadzenie({ klucz, bajty, status, blob }) {
+  const snapshot = migawka(bajty);
   const zdarzenia = [];
   const scalone = [];
   const zapytania = [];
   vi.stubGlobal('fetch', async (url, init = {}) => {
     const sciezka = new URL(url).pathname.replace(SLOT, '<slot>');
     zapytania.push(`${init.method || 'GET'} ${sciezka}`);
+    if (sciezka.endsWith('/snapshot')) return snapshot.respond(url);
     if (sciezka.endsWith('/status')) return status();
     if (sciezka.endsWith('/blob')) return blob();
     if (sciezka.endsWith('/changes')) return json(200, { deltas: [], headSeq: 0 });
@@ -102,6 +122,7 @@ function noweUrzadzenie({ klucz, status, blob }) {
   });
   const sejf = {
     isUnlocked: () => true,
+    confirmLegacySnapshot: snapshot.confirm,
     isCloudOnlyMode: () => false,
     getCurrentUser: () => ({ userId: 'u-fikcyjny' }),
     getSyncMaterial: async () => ({ slotId: SLOT, authToken: 'FIKCYJNY-TOKEN', syncEncKey: klucz }),
@@ -116,6 +137,7 @@ function noweUrzadzenie({ klucz, status, blob }) {
     },
   };
   const win = {
+    crypto,
     localStorage: magazyn(),
     sessionStorage: magazyn(),
     navigator: {},
@@ -150,8 +172,8 @@ describe('vilda_sync.js: postęp pierwszego pobrania (strumień bloba)', () => {
   it('blob czytany porcjami: postęp od 0 do całości (Content-Length), potem odszyfrowanie i pacjenci; scalony ten sam ładunek', async () => {
     const klucz = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
     const bajty = await zaszyfruj(klucz, LADUNEK);
-    const { odp } = odpowiedzBloba(bajty, { porcja: 50, naglowki: { 'content-length': String(bajty.length), etag: '"E1"' } });
-    const u = noweUrzadzenie({ klucz, status: () => json(200, { etag: 'E1', size: 999_999, lastModified: DATA }), blob: () => odp });
+    const { odp } = odpowiedzBloba(bajty, { porcja: 50, naglowki: { 'content-length': String(bajty.length), etag: `"${ETAG}"` } });
+    const u = noweUrzadzenie({ klucz, bajty, status: () => json(200, { etag: ETAG, size: 999_999, lastModified: DATA }), blob: () => odp });
 
     const wynik = await u.sync.syncPull();
     expect(wynik.action).toBe('merged');
@@ -172,8 +194,8 @@ describe('vilda_sync.js: postęp pierwszego pobrania (strumień bloba)', () => {
   it('bez Content-Length: rozmiar z /status', async () => {
     const klucz = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
     const bajty = await zaszyfruj(klucz, LADUNEK);
-    const { odp } = odpowiedzBloba(bajty, { porcja: 100 });
-    const u = noweUrzadzenie({ klucz, status: () => json(200, { etag: 'E1', size: bajty.length, lastModified: DATA }), blob: () => odp });
+    const { odp } = odpowiedzBloba(bajty, { porcja: 100, naglowki: { etag: `"${ETAG}"` } });
+    const u = noweUrzadzenie({ klucz, bajty, status: () => json(200, { etag: ETAG, size: bajty.length, lastModified: DATA }), blob: () => odp });
     expect((await u.sync.syncPull()).action).toBe('merged');
     const pobieranie = u.zdarzenia.filter((e) => e.type === POSTEP && e.detail.phase === 'download').map((e) => e.detail);
     expect(pobieranie[0]).toEqual({ phase: 'download', loaded: 0, total: bajty.length });
@@ -184,7 +206,7 @@ describe('vilda_sync.js: postęp pierwszego pobrania (strumień bloba)', () => {
     const klucz = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
     const bajty = await zaszyfruj(klucz, LADUNEK);
     const { odp } = odpowiedzBloba(bajty, { strumien: false });
-    const u = noweUrzadzenie({ klucz, status: () => json(200, { etag: 'E1', size: bajty.length, lastModified: DATA }), blob: () => odp });
+    const u = noweUrzadzenie({ klucz, bajty, status: () => json(200, { etag: ETAG, size: bajty.length, lastModified: DATA }), blob: () => odp });
     const readAll = vi.spyOn(odp, 'arrayBuffer');
     await expect(u.sync.syncPull()).rejects.toMatchObject({ code: 'RESPONSE_STREAM_UNAVAILABLE' });
     expect(readAll).not.toHaveBeenCalled();
@@ -196,9 +218,10 @@ describe('vilda_sync.js: postęp pierwszego pobrania (strumień bloba)', () => {
     const klucz = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
     const bajty = await zaszyfruj(klucz, LADUNEK);
     const { odp, stan } = odpowiedzBloba(bajty, { porcja: 40, zawiesPo: 2, naglowki: { 'content-length': String(bajty.length) } });
-    const u = noweUrzadzenie({ klucz, status: () => json(200, { etag: 'E1', size: bajty.length, lastModified: DATA }), blob: () => odp });
+    const u = noweUrzadzenie({ klucz, bajty, status: () => json(200, { etag: ETAG, size: bajty.length, lastModified: DATA }), blob: () => odp });
     vi.useFakeTimers();
     const pobranie = u.sync.syncPull().then(() => null, (e) => e);
+    await vi.waitFor(() => expect(stan.odczyty).toBe(3));
     await vi.advanceTimersByTimeAsync(29_000);
     expect(stan.anulowano, 'po 29 s jeszcze czeka').toBe(false);
     await vi.advanceTimersByTimeAsync(1_500);
@@ -217,7 +240,7 @@ describe('vilda_sync.js: postęp pierwszego pobrania (strumień bloba)', () => {
     for (const kod of [404, 503]) {
       const u = noweUrzadzenie({ klucz, status: () => json(kod), blob: () => json(404) });
       expect(await u.sync.syncPull()).toEqual({ action: 'not-registered', httpStatus: kod });
-      expect(u.zapytania).toEqual(['GET /v1/slots/<slot>/status']);
+      expect(u.zapytania).toEqual(['GET /v4/slots/<slot>/snapshot', 'GET /v1/slots/<slot>/status']);
       vi.unstubAllGlobals();
     }
   });
@@ -231,10 +254,12 @@ function menedzerBlokad({ zepsuty = false } = {}) {
   const dziennik = [];
   const kolejka = [];
   const trzymane = [];
-  const mozna = (z) => (z.mode === 'exclusive' ? trzymane.length === 0 : trzymane.every((t) => t.mode === 'shared'));
+  const mozna = (z, i) => !kolejka.slice(0, i).some(w => w.nazwa === z.nazwa)
+    && trzymane.every(t => t.nazwa !== z.nazwa || t.mode === 'shared' && z.mode === 'shared');
   const pompa = () => {
-    while (kolejka.length && mozna(kolejka[0])) {
-      const z = kolejka.shift();
+    let nastepny;
+    while ((nastepny = kolejka.findIndex(mozna)) !== -1) {
+      const [z] = kolejka.splice(nastepny, 1);
       trzymane.push(z);
       const zwolnij = () => { trzymane.splice(trzymane.indexOf(z), 1); pompa(); };
       Promise.resolve().then(z.cb).then((w) => { zwolnij(); z.resolve(w); }, (e) => { zwolnij(); z.reject(e); });
@@ -247,7 +272,7 @@ function menedzerBlokad({ zepsuty = false } = {}) {
     request(nazwa, opcje, cb) {
       dziennik.push(`${nazwa}:${opcje.mode}`);
       if (zepsuty) return Promise.reject(Object.assign(new Error('fikcyjny brak dostępu do blokad'), { name: 'SecurityError' }));
-      return new Promise((resolve, reject) => { kolejka.push({ mode: opcje.mode, cb, resolve, reject }); pompa(); });
+      return new Promise((resolve, reject) => { kolejka.push({ nazwa, mode: opcje.mode, cb, resolve, reject }); pompa(); });
     },
   };
 }
@@ -256,13 +281,15 @@ function menedzerBlokad({ zepsuty = false } = {}) {
  * Jeden profil przeglądarki, kilka dokumentów (powłoka i ramki paneli): wspólny localStorage, wspólny menedżer
  * blokad i wspólny serwer, osobne instancje prawdziwego vilda_sync.js. Żądania podpisane tokenem ramki.
  */
-function profil({ klucz, status, blob, blokady = null }) {
+function profil({ klucz, bajty, status, blob, blokady = null }) {
+  const snapshot = migawka(bajty);
   const zapytania = [];
   const scalone = [];
   vi.stubGlobal('fetch', async (url, init = {}) => {
     const sciezka = new URL(url).pathname.replace(SLOT, '<slot>');
     const ramka = String((init.headers && init.headers.Authorization) || '').replace('Bearer TOKEN-', '');
     zapytania.push(`${ramka} ${init.method || 'GET'} ${sciezka}`);
+    if (sciezka.endsWith('/snapshot')) return snapshot.respond(url);
     if (sciezka.endsWith('/status')) return status();
     if (sciezka.endsWith('/blob')) return blob();
     if (sciezka.endsWith('/changes')) return json(200, { deltas: [], headSeq: 0 });
@@ -272,6 +299,7 @@ function profil({ klucz, status, blob, blokady = null }) {
   const ramka = (nazwa) => {
     const sejf = {
       isUnlocked: () => true,
+      confirmLegacySnapshot: snapshot.confirm,
       isCloudOnlyMode: () => false,
       getCurrentUser: () => ({ userId: 'u-fikcyjny' }),
       getSyncMaterial: async () => ({ slotId: SLOT, authToken: `TOKEN-${nazwa}`, syncEncKey: klucz }),
@@ -280,6 +308,7 @@ function profil({ klucz, status, blob, blokady = null }) {
     };
     const doc = { addEventListener() {}, removeEventListener() {}, dispatchEvent: () => true, hidden: false };
     const win = {
+      crypto,
       localStorage,
       sessionStorage: magazyn(),
       navigator: blokady ? { locks: blokady } : {},
@@ -305,20 +334,20 @@ describe('vilda_sync.js: pierwsze pobranie ma wyłączność (czerwony E2E odła
     const klucz = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
     const bajty = await zaszyfruj(klucz, LADUNEK);
     const zawor = odroczona();
-    const blob = () => zawor.promise.then(() => odpowiedzBloba(bajty, { porcja: 200, naglowki: { etag: '"E1"' } }).odp);
-    const status = () => json(200, { etag: 'E1', size: bajty.length, lastModified: DATA });
-    return { klucz, zawor, blob, status };
+    const blob = () => zawor.promise.then(() => odpowiedzBloba(bajty, { porcja: 200, naglowki: { etag: `"${ETAG}"` } }).odp);
+    const status = () => json(200, { etag: ETAG, size: bajty.length, lastModified: DATA });
+    return { klucz, bajty, zawor, blob, status };
   }
 
   it('ten sam dokument, bez Web Locks: zwykłe pobranie czeka na koniec pierwszego i kończy się „up-to-date” bez drugiego bloba', async () => {
-    const { klucz, zawor, blob, status } = await blobWstrzymany();
-    const p = profil({ klucz, status, blob });
+    const { klucz, bajty, zawor, blob, status } = await blobWstrzymany();
+    const p = profil({ klucz, bajty, status, blob });
     const sync = p.ramka('A');
     const pierwsze = sync.syncPull({ pierwszePobranie: true });
     await vi.waitFor(() => expect(p.ile('/blob')).toBe(1));
     const zwykle = [sync.syncPull(), sync.syncPull()];
     await poczekaj();
-    expect(p.zapytania, 'zwykłe pobrania nie ruszają, dopóki trwa pierwsze').toEqual(['A GET /v1/slots/<slot>/status', 'A GET /v1/slots/<slot>/blob']);
+    expect(p.zapytania, 'zwykłe pobrania nie ruszają, dopóki trwa pierwsze').toEqual(['A GET /v4/slots/<slot>/snapshot', 'A GET /v1/slots/<slot>/status', 'A GET /v1/slots/<slot>/blob']);
 
     zawor.resolve();
     expect((await pierwsze).action).toBe('merged');
@@ -328,16 +357,16 @@ describe('vilda_sync.js: pierwsze pobranie ma wyłączność (czerwony E2E odła
   });
 
   it('dwie ramki z Web Locks: pierwsze pobranie trzyma blokadę wyłączną, pobranie w drugiej ramce czeka na współdzieloną', async () => {
-    const { klucz, zawor, blob, status } = await blobWstrzymany();
+    const { klucz, bajty, zawor, blob, status } = await blobWstrzymany();
     const blokady = menedzerBlokad();
-    const p = profil({ klucz, status, blob, blokady });
+    const p = profil({ klucz, bajty, status, blob, blokady });
     const powloka = p.ramka('POWLOKA');
     const panel = p.ramka('TERMINARZ');
     const pierwsze = powloka.syncPull({ pierwszePobranie: true });
     await vi.waitFor(() => expect(p.ile('/blob', 'POWLOKA')).toBe(1));
     const wPanelu = panel.syncPull();
     await poczekaj();
-    expect(blokady.trzymane()).toEqual(['exclusive']);
+    expect(blokady.trzymane()).toEqual(['exclusive', 'exclusive']);
     expect(blokady.oczekujace(), 'pobranie w ramce panelu czeka').toEqual(['shared']);
     expect(p.ile('/status', 'TERMINARZ'), 'ramka panelu nawet nie pyta o status').toBe(0);
 
@@ -345,11 +374,11 @@ describe('vilda_sync.js: pierwsze pobranie ma wyłączność (czerwony E2E odła
     expect((await pierwsze).action).toBe('merged');
     expect((await wPanelu).action, 'po pierwszym pobraniu ETag jest zapisany — bez drugiego bloba').toBe('up-to-date');
     expect(p.ile('/blob')).toBe(1);
-    expect(blokady.dziennik).toEqual(['vilda-sync-pierwsze-pobranie-v1:exclusive', 'vilda-sync-pierwsze-pobranie-v1:shared']);
+    expect(blokady.dziennik).toEqual(['vilda-sync-pierwsze-pobranie-v1:exclusive', 'vilda-legacy-full:u-fikcyjny:exclusive', 'vilda-sync-pierwsze-pobranie-v1:shared', 'vilda-legacy-full:u-fikcyjny:exclusive']);
     expect(blokady.trzymane()).toEqual([]);
   });
 
-  it('zwykłe pobrania nie czekają na siebie nawzajem (blokada współdzielona zwalniana od razu), jak dotąd', async () => {
+  it('zwykłe pobrania jednego konta są serializowane także pomiędzy ramkami', async () => {
     const { klucz, blob } = await blobWstrzymany();
     const statusy = [odroczona(), odroczona()];
     let n = 0;
@@ -357,17 +386,20 @@ describe('vilda_sync.js: pierwsze pobranie ma wyłączność (czerwony E2E odła
     const p = profil({ klucz, status: () => statusy[n++].promise, blob, blokady });
     const a = p.ramka('A').syncPull();
     const b = p.ramka('B').syncPull();
+    await vi.waitFor(() => expect(p.ile('/status')).toBe(1));
+    expect(blokady.trzymane()).toEqual(['exclusive']);
+    expect(blokady.oczekujace()).toEqual(['exclusive']);
+    statusy[0].resolve(json(404));
     await vi.waitFor(() => expect(p.ile('/status')).toBe(2));
-    expect(blokady.trzymane(), 'żadna blokada nie jest trzymana w trakcie zwykłych pobrań').toEqual([]);
-    statusy.forEach((s) => s.resolve(json(404)));
+    statusy[1].resolve(json(404));
     expect((await a).action).toBe('not-registered');
     expect((await b).action).toBe('not-registered');
   });
 
   it('błąd blokady (np. SecurityError): pierwsze pobranie i tak rusza raz, a wyłączność obejmuje dokument', async () => {
-    const { klucz, zawor, blob, status } = await blobWstrzymany();
+    const { klucz, bajty, zawor, blob, status } = await blobWstrzymany();
     const blokady = menedzerBlokad({ zepsuty: true });
-    const p = profil({ klucz, status, blob, blokady });
+    const p = profil({ klucz, bajty, status, blob, blokady });
     const sync = p.ramka('A');
     const pierwsze = sync.syncPull({ pierwszePobranie: true });
     await vi.waitFor(() => expect(p.ile('/blob')).toBe(1));
@@ -387,10 +419,10 @@ describe('vilda_sync.js: pierwsze pobranie ma wyłączność (czerwony E2E odła
     let bloby = 0;
     const blob = () => {
       bloby += 1;
-      return bloby === 1 ? zawor.promise.then(() => json(503)) : odpowiedzBloba(bajty, { naglowki: { etag: '"E1"' } }).odp;
+      return bloby === 1 ? zawor.promise.then(() => json(503)) : odpowiedzBloba(bajty, { naglowki: { etag: `"${ETAG}"` } }).odp;
     };
     const blokady = menedzerBlokad();
-    const p = profil({ klucz, status: () => json(200, { etag: 'E1', size: bajty.length, lastModified: DATA }), blob, blokady });
+    const p = profil({ klucz, bajty, status: () => json(200, { etag: ETAG, size: bajty.length, lastModified: DATA }), blob, blokady });
     const pierwsze = p.ramka('POWLOKA').syncPull({ pierwszePobranie: true }).then(() => null, (e) => e);
     await vi.waitFor(() => expect(bloby).toBe(1));
     const wPanelu = p.ramka('START').syncPull();
@@ -522,9 +554,9 @@ describe('vilda_sync_integration.js: pullForNewDevice — bez równoległego pob
     await vi.advanceTimersByTimeAsync(25_000);
     expect(syncPull, 'w trakcie własnego pobrania interwał tła nie rusza kolejnego').toHaveBeenCalledTimes(2);
 
-    nasze.resolve({ action: 'merged', etag: 'E1' });
+    nasze.resolve({ action: 'merged', etag: ETAG });
     await pierwsze;
-    expect(wynik).toEqual({ action: 'merged', etag: 'E1' });
+    expect(wynik).toEqual({ action: 'merged', etag: ETAG });
   });
 
   it('błąd pobrania wraca do wołającego, a flaga integracji jest zdjęta (tło znów pobiera)', async () => {

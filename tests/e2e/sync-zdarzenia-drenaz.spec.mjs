@@ -40,10 +40,10 @@ import { podlaczAtrapeDoKontekstu } from '../support/atrapa-workera-route.mjs';
 test.use({ serviceWorkers: 'block' });
 
 const HASLO = 'E2e#Drenaz!26zd';
-const ORIGIN = 'http://127.0.0.1:4173';
+const testOrigin = () => new URL(test.info().project.use.baseURL).origin;
 
 async function przygotuj(page, context, flaga) {
-  const atrapa = utworzAtrapeWorkera({ tryb: 'v37a', eventsEnabled: true, originy: [ORIGIN], zegar: () => Date.now() });
+  const atrapa = utworzAtrapeWorkera({ tryb: 'v37a', eventsEnabled: true, originy: [testOrigin()], zegar: () => Date.now() });
   await podlaczAtrapeDoKontekstu(context, atrapa);
   await page.addInitScript((f) => {
     try {
@@ -59,29 +59,32 @@ async function przygotuj(page, context, flaga) {
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked() && Boolean(window.VildaSync && window.VildaSync.detectApi));
   const start = await page.evaluate(async () => {
     window.VILDA_EVENT_LOG = true; // kopertę zdarzenia daje kolejka tej strony także przy fladze wyłączonej (tylko budowa wiersza)
-    await window.VildaVault.savePatient({
+    const patient = await window.VildaVault.savePatient({
       name: 'Testowy Jan',
       user: { lastName: 'Testowy', firstName: 'Jan', sex: 'M', age: 6, ageMonths: 2, height: 127, weight: 24 },
     }, { dedup: false });
+    for (const title of ['Fikcyjna notatka pierwsza','Fikcyjna notatka druga']) {
+      await window.VildaVault.savePatientNote({patientId:patient.patientId,title,body:title,category:'inne'});
+    }
     const L = window.VildaVault._eventLog;
     await L.emissionsSettled();
     const take = await L.outboxTake();
-    const env = take.ok && take.wiersze.length ? take.wiersze[0].env : null;
+    const entries = take.wiersze.slice(0,3).map(row => ({payload:row.env,eid:row.eid}));
     if (take.ok) await L.outboxAccept(take.wiersze.map((r) => r.eid));
     delete window.VILDA_EVENT_LOG;
     const push = await window.VildaSync.syncPush();
     const api = await window.VildaSync.detectApi();
-    return { env, push: push.action, features: api.features };
+    return { entries, push: push.action, features: api.features };
   });
   expect(start.push).toBe('registered');
   expect(start.features).toContain('events');
-  expect(start.env, 'koperta zdarzenia z kolejki').toBeTruthy();
+  expect(new Set(start.entries.map(entry => entry.eid)).size).toBe(3);
   // rozruch: wiersz 1 i pobranie przy kursorze 0 (legacy) — dalej drenaż stronami
-  atrapa.dopisz({ src: 'ev', payload: { iv: start.env.iv, data: start.env.data } });
+  atrapa.dopisz({ src:'ev', ...start.entries[0] });
   const r0 = await page.evaluate(async () => { const w = await window.VildaSync.syncPull({ czekajNaDrenaz: true }); return w.drain && w.drain.stop; });
   expect(r0).toBe('since0-legacy');
-  const dobry = atrapa.dopisz({ src: 'ev', payload: { iv: start.env.iv, data: start.env.data } });
-  const zly = atrapa.dopisz({ src: 'ev', payload: { iv: start.env.iv, data: start.env.data }, z: 'gzip' });
+  const dobry = atrapa.dopisz({ src:'ev', ...start.entries[1] });
+  const zly = atrapa.dopisz({ src:'ev', ...start.entries[2], z:'gzip' });
   return { atrapa, dobry, zly };
 }
 function naruszenia(atrapa) {
@@ -93,6 +96,7 @@ test("E2-PR4c: vilda-event-log-v1 = '1' — drenaż stronami: zdarzenie zastosow
   test.setTimeout(120_000);
   const { atrapa, dobry, zly } = await przygotuj(page, context, '1');
   const w = await page.evaluate(async () => {
+    const lastMergeBefore = (await window.VildaVault.exportSyncPayload()).lastMergeAtISO;
     const r = await window.VildaSync.syncPull({ czekajNaDrenaz: true });
     const L = window.VildaVault._eventLog;
     const kw = await L.quarantineList();
@@ -100,17 +104,17 @@ test("E2-PR4c: vilda-event-log-v1 = '1' — drenaż stronami: zdarzenie zastosow
     return {
       drain: r.drain,
       kw: kw.ok ? kw.wiersze.map((q) => ({ seq: q.seq, reason: q.reason, z: q.z, slotZgodny: q.slotId === slot })) : kw,
-      applied: window.localStorage.getItem('vilda-sync-applied-v1:' + slot),
-      kursor: window.localStorage.getItem('vilda-sync-cursor-v1:' + slot),
-      lastMerge: (await window.VildaVault.exportSyncPayload()).lastMergeAtISO,
+      applied: window.localStorage.getItem('vilda-sync-applied-v1:' + slot + ':' + encodeURIComponent(window.VildaVault.getCurrentUser().userId)),
+      kursor: window.VildaSync.getChangesCursor(slot),
+      lastMergeBefore, lastMerge: (await window.VildaVault.exportSyncPayload()).lastMergeAtISO,
     };
   });
-  expect(w.drain).toMatchObject({ tryb: 'strony', stop: 'head', dziennik: true, zastosowane: 1, kwarantanna: 1, nieczytelne: 1 });
+  expect(w.drain).toMatchObject({ tryb: 'strony', stop: 'nieczytelne', dziennik: true, zastosowane: 1, kwarantanna: 1, nieczytelne: 1 });
   expect(w.kw).toEqual([{ seq: zly.seq, reason: 'format', z: 'gzip', slotZgodny: true }]);
   expect(w.applied).toBe(String(zly.seq - 1));
-  expect(w.kursor).toBe(String(zly.seq));
+  expect(w.kursor).toBe(zly.seq - 1);
   expect(dobry.seq).toBe(zly.seq - 1);
-  expect(w.lastMerge, 'markSyncCaughtUp').toBeTruthy();
+  expect(w.lastMerge, 'niepotwierdzony wiersz nie oznacza zakończenia synchronizacji').toBe(w.lastMergeBefore);
   expect(naruszenia(atrapa)).toEqual([]);
 });
 
@@ -121,18 +125,18 @@ test("E2-PR4c: flaga '0' — ten sam dziennik: drenaż jak dotąd (applyEncrypte
     const r = await window.VildaSync.syncPull({ czekajNaDrenaz: true });
     const slot = (await window.VildaVault.getSyncMaterial()).slotId;
     const klucze = Object.keys(window.localStorage).filter((k) => /^vilda-sync-(own-eids|applied)-v1:/.test(k));
-    return { drain: r.drain, klucze, kursor: window.localStorage.getItem('vilda-sync-cursor-v1:' + slot) };
+    return { drain: r.drain, klucze, kursor: window.VildaSync.getChangesCursor(slot) };
   });
   expect(w.drain).toMatchObject({ tryb: 'strony', stop: 'head', zastosowane: 2, nieczytelne: 0 });
   expect(w.drain.dziennik).toBeUndefined();
   expect(w.klucze).toEqual([]);
-  expect(w.kursor).toBe(String(zly.seq));
+  expect(w.kursor).toBe(zly.seq);
   expect(naruszenia(atrapa)).toEqual([]);
 });
 
 // ── E3-PR0c: odsyłanie poprawionych wizyt po drenażu ─────────────────────────────────────────────────────────────────
 async function przygotujOdsylanie(page, context, browser, klucz) {
-  const atrapa = utworzAtrapeWorkera({ tryb: 'v37a', eventsEnabled: true, originy: [ORIGIN], zegar: () => Date.now() });
+  const atrapa = utworzAtrapeWorkera({ tryb: 'v37a', eventsEnabled: true, originy: [testOrigin()], zegar: () => Date.now() });
   await podlaczAtrapeDoKontekstu(context, atrapa);
   await page.addInitScript((k) => {
     try {
@@ -156,7 +160,7 @@ async function przygotujOdsylanie(page, context, browser, klucz) {
     const L = window.VildaVault._eventLog;
     await L.emissionsSettled();
     const take = await L.outboxTake();
-    const env = take.ok && take.wiersze.length ? take.wiersze[0].env : null;
+    const env = take.ok && take.wiersze.length ? { ...take.wiersze[0].env, eid:take.wiersze[0].eid } : null;
     if (take.ok) await L.outboxAccept(take.wiersze.map((w) => w.eid));
     delete window.VILDA_EVENT_LOG;
     const push = await window.VildaSync.syncPush();
@@ -166,7 +170,7 @@ async function przygotujOdsylanie(page, context, browser, klucz) {
   expect(start.push).toBe('registered');
   expect(start.features).toContain('events');
   expect(start.log, 'A: dziennik włączony').toBe(true);
-  atrapa.dopisz({ src: 'ev', payload: { iv: start.env.iv, data: start.env.data } });
+  atrapa.dopisz({ src: 'ev', eid:start.env.eid, payload: { iv: start.env.iv, data: start.env.data } });
   const r0 = await page.evaluate(async () => { const w = await window.VildaSync.syncPull({ czekajNaDrenaz: true }); return w.drain && w.drain.stop; });
   expect(r0).toBe('since0-legacy');
   // B: kopia profilu A po rozruchu (bez synchronizacji); poprawka v i koperta snap B.
@@ -206,7 +210,7 @@ async function drenazA(page, P, v) {
     for (const w of lista.ok ? lista.wiersze.filter((x) => x.kind === 'snap') : []) {
       const k = await window.VildaVault.decryptPayloadForCurrentUser(w.env.iv, w.env.data);
       const s = k.patients && k.patients[0] && k.patients[0].snapshots[0];
-      wiersze.push({ kind: w.kind, klucz: w.entityKey === `${pid}/${sid}` ? 'P/v' : w.entityKey, stan: w.state, masa: s ? s.payload.user.weight : null, gwiazdka: !!(s && s.payload._pinned), env: { iv: w.env.iv, data: w.env.data } });
+      wiersze.push({ kind: w.kind, klucz: w.entityKey === `${pid}/${sid}` ? 'P/v' : w.entityKey, stan: w.state, masa: s ? s.payload.user.weight : null, gwiazdka: !!(s && s.payload._pinned), env: { eid: w.eid, iv: w.env.iv, data: w.env.data } });
     }
     const s = (await window.VildaVault.getPatient(pid)).snapshots.find((x) => x.snapshotId === sid);
     return { drain: r.drain, wiersze, v: { masa: s.payload.user.weight, gwiazdka: !!s.payload._pinned } };
@@ -226,7 +230,8 @@ test("E3-PR0c: vilda-event-echo-v1 = '1' — drenaż zdarzenia z poprawką B sk�
       const L = window.VildaVault._eventLog;
       const snapy = async () => { const l = await L.outboxList(); return l.ok ? l.wiersze.filter((x) => x.kind === 'snap').length : -1; };
       const przed = await snapy();
-      const r = await L.applyEncryptedEvent(env);
+      const { slotId } = await window.VildaVault.getSyncMaterial();
+      const r = await L.applyEncryptedEvent({iv:env.iv,data:env.data}, {slotId,epoch:0,eid:env.eid});
       await L.emissionsSettled();
       const s = (await window.VildaVault.getPatient(P)).snapshots.find((x) => x.snapshotId === v);
       return { status: r.status, v: { masa: s.payload.user.weight, gwiazdka: !!s.payload._pinned }, nowe: (await snapy()) - przed };
@@ -250,7 +255,7 @@ test('E3-PR0c: bez klucza vilda-event-echo-v1 — ten sam drenaż: rekord złoż
 
 // ── E3-PR0d: odsyłanie wpisów Kosza po drenażu ────────────────────────────────────────────────────────────────────
 async function przygotujOdsylanieKosza(page, context, browser, klucz) {
-  const atrapa = utworzAtrapeWorkera({ tryb: 'v37a', eventsEnabled: true, originy: [ORIGIN], zegar: () => Date.now() });
+  const atrapa = utworzAtrapeWorkera({ tryb: 'v37a', eventsEnabled: true, originy: [testOrigin()], zegar: () => Date.now() });
   await podlaczAtrapeDoKontekstu(context, atrapa);
   await page.addInitScript((k) => {
     try {
@@ -273,7 +278,7 @@ async function przygotujOdsylanieKosza(page, context, browser, klucz) {
     const L = window.VildaVault._eventLog;
     await L.emissionsSettled();
     const take = await L.outboxTake();
-    const env = take.ok && take.wiersze.length ? take.wiersze[0].env : null;
+    const env = take.ok && take.wiersze.length ? { ...take.wiersze[0].env, eid:take.wiersze[0].eid } : null;
     if (take.ok) await L.outboxAccept(take.wiersze.map((w) => w.eid));
     delete window.VILDA_EVENT_LOG;
     const push = await window.VildaSync.syncPush();
@@ -283,7 +288,7 @@ async function przygotujOdsylanieKosza(page, context, browser, klucz) {
   expect(start.push).toBe('registered');
   expect(start.features).toContain('events');
   expect([start.log, start.v !== start.w], 'A: dziennik włączony, dwie wizyty karty').toEqual([true, true]);
-  atrapa.dopisz({ src: 'ev', payload: { iv: start.env.iv, data: start.env.data } });
+  atrapa.dopisz({ src: 'ev', eid:start.env.eid, payload: { iv: start.env.iv, data: start.env.data } });
   const r0 = await page.evaluate(async () => { const w = await window.VildaSync.syncPull({ czekajNaDrenaz: true }); return w.drain && w.drain.stop; });
   expect(r0).toBe('since0-legacy');
   // B: kopia profilu A po rozruchu (bez synchronizacji); gwiazdka v i koperta snap B.
@@ -321,7 +326,7 @@ async function koszStrony(page, v) {
     for (const w of lista.ok ? lista.wiersze.filter((x) => x.kind === 'stomb') : []) {
       const k = await window.VildaVault.decryptPayloadForCurrentUser(w.env.iv, w.env.data);
       const wpisy = (k.snapshotTombstones || []).map((e) => ({ masa: e.payload ? e.payload.user.weight : null, gwiazdka: !!(e.gwiazdka && e.gwiazdka.pin), tresc: !!e.payload }));
-      wiersze.push({ kind: w.kind, klucz: w.entityKey === sid ? 'v' : w.entityKey, stan: w.state, wpisy, env: { iv: w.env.iv, data: w.env.data } });
+      wiersze.push({ kind: w.kind, klucz: w.entityKey === sid ? 'v' : w.entityKey, stan: w.state, wpisy, env: { eid: w.eid, iv: w.env.iv, data: w.env.data } });
     }
     const kosz = (await window.VildaVault.listTrashedSnapshots()).filter((e) => e.snapshotId === sid).map((e) => ({ masa: e.payload.user.weight, gwiazdka: e.pinned }));
     return { wiersze, kosz };
@@ -342,7 +347,8 @@ test("E3-PR0d: vilda-event-echo-v1 = '1' — drenaż koperty z gwiazdką drugieg
       const L = window.VildaVault._eventLog;
       const stomby = async () => { const l = await L.outboxList(); return l.ok ? l.wiersze.filter((x) => x.kind === 'stomb').length : -1; };
       const przed = await stomby();
-      const r = await L.applyEncryptedEvent(env);
+      const { slotId } = await window.VildaVault.getSyncMaterial();
+      const r = await L.applyEncryptedEvent({iv:env.iv,data:env.data}, {slotId,epoch:0,eid:env.eid});
       await L.emissionsSettled();
       const kosz = (await window.VildaVault.listTrashedSnapshots()).filter((e) => e.snapshotId === v).map((e) => ({ masa: e.payload.user.weight, gwiazdka: e.pinned }));
       return { klucz: window.localStorage.getItem('vilda-event-echo-v1'), status: r.status, kosz, nowe: (await stomby()) - przed };
@@ -367,7 +373,7 @@ test('E3-PR0d: bez klucza vilda-event-echo-v1 — ten sam drenaż: gwiazdka wpis
 
 // ── E3-PR0d2: odsyłanie ukrytego wpisu Kosza karty usuniętej po drenażu ─────────────────────────────────────────────
 async function przygotujUkrytyWpis(page, context, browser) {
-  const atrapa = utworzAtrapeWorkera({ tryb: 'v37a', eventsEnabled: true, originy: [ORIGIN], zegar: () => Date.now() });
+  const atrapa = utworzAtrapeWorkera({ tryb: 'v37a', eventsEnabled: true, originy: [testOrigin()], zegar: () => Date.now() });
   await podlaczAtrapeDoKontekstu(context, atrapa);
   await page.addInitScript(() => {
     try {
@@ -390,7 +396,7 @@ async function przygotujUkrytyWpis(page, context, browser) {
     const L = window.VildaVault._eventLog;
     await L.emissionsSettled();
     const take = await L.outboxTake();
-    const env = take.ok && take.wiersze.length ? take.wiersze[0].env : null;
+    const env = take.ok && take.wiersze.length ? { ...take.wiersze[0].env, eid:take.wiersze[0].eid } : null;
     if (take.ok) await L.outboxAccept(take.wiersze.map((w) => w.eid));
     delete window.VILDA_EVENT_LOG;
     const push = await window.VildaSync.syncPush();
@@ -400,7 +406,7 @@ async function przygotujUkrytyWpis(page, context, browser) {
   expect(start.push).toBe('registered');
   expect(start.features).toContain('events');
   expect([start.log, start.v !== start.w], 'A: dziennik włączony, dwie wizyty karty').toEqual([true, true]);
-  atrapa.dopisz({ src: 'ev', payload: { iv: start.env.iv, data: start.env.data } });
+  atrapa.dopisz({ src: 'ev', eid:start.env.eid, payload: { iv: start.env.iv, data: start.env.data } });
   const r0 = await page.evaluate(async () => { const w = await window.VildaSync.syncPull({ czekajNaDrenaz: true }); return w.drain && w.drain.stop; });
   expect(r0).toBe('since0-legacy');
   // B: kopia profilu A po rozruchu (bez synchronizacji); v do Kosza — koperta stomb B.
@@ -449,7 +455,7 @@ test("E3-PR0d2: vilda-event-echo-v1 = '1' — koperta „Przywróć” drugiego 
       for (const w of lista.ok ? lista.wiersze.filter((x) => x.kind === 'ptomb' || x.kind === 'stomb') : []) {
         const k = await window.VildaVault.decryptPayloadForCurrentUser(w.env.iv, w.env.data);
         const wpisy = (k.snapshotTombstones || []).map((e) => ({ karta: e.patientId === P ? 'P' : e.patientId, masa: e.payload ? e.payload.user.weight : null, tresc: !!e.payload }));
-        wiersze.push({ kind: w.kind, klucz: w.entityKey === P ? 'P' : w.entityKey === v ? 'v' : w.entityKey, stan: w.state, wpisy, karty: (k.patients || []).length, env: { iv: w.env.iv, data: w.env.data } });
+        wiersze.push({ kind: w.kind, klucz: w.entityKey === P ? 'P' : w.entityKey === v ? 'v' : w.entityKey, stan: w.state, wpisy, karty: (k.patients || []).length, env: { eid:w.eid, iv:w.env.iv, data:w.env.data } });
       }
       const wpis = ((await window.VildaVault.exportSyncPayload()).snapshotTombstones || []).filter((e) => e.snapshotId === v).map((e) => ({ karta: e.patientId === P ? 'P' : e.patientId, masa: e.payload ? e.payload.user.weight : null }));
       return { status, karta: !!(await window.VildaVault.getPatient(P)), wpis, wiersze };
@@ -465,7 +471,11 @@ test("E3-PR0d2: vilda-event-echo-v1 = '1' — koperta „Przywróć” drugiego 
       const stomby = async () => { const l = await L.outboxList(); return l.ok ? l.wiersze.filter((x) => x.kind === 'stomb').length : -1; };
       const przed = await stomby();
       const statusy = [];
-      for (const env of envy) { statusy.push((await L.applyEncryptedEvent(env)).status); await L.emissionsSettled(); }
+      const {slotId} = await window.VildaVault.getSyncMaterial();
+      for (const {eid,iv,data} of envy) {
+        statusy.push((await L.applyEncryptedEvent({iv,data},{slotId,epoch:0,eid})).status);
+        await L.emissionsSettled();
+      }
       const wpis = ((await window.VildaVault.exportSyncPayload()).snapshotTombstones || []).filter((e) => e.snapshotId === v).map((e) => ({ karta: e.patientId === P ? 'P' : e.patientId, masa: e.payload ? e.payload.user.weight : null }));
       return { klucz: window.localStorage.getItem('vilda-event-echo-v1'), statusy, karta: !!(await window.VildaVault.getPatient(P)), wpis, nowe: (await stomby()) - przed };
     }, [a.wiersze.map((w) => w.env), s.P, s.v]);

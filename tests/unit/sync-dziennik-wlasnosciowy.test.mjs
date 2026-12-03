@@ -1844,11 +1844,11 @@ describe('A ≡ B, emitery i model: porównanie w mutacji, kopia z rejestrem ła
       'kopia: warunek trybu zdjęty, rejestr na początku Bem_doLancucha').toEqual([0, 1, 1]);
     // E3-PR0c: trzecie miejsce, gdy sejf ma odsyłanie poprawionych wizyt — warunek kolejki w Bem_zastosujEcho zdjęty jak
     // warunek trybu w Bem_zmiana (urządzenia uprzęży nie są w trybie „Komputer prywatny”).
-    const kolejkaEcha = 'if (Bem_kolejka()) return Bev_zastosuj(env);';
+    const kolejkaEcha = 'if (Bem_kolejka()) return Bev_zastosuj(env, expected);';
     const zEcha = ile(ZRODLO_SEJFU, kolejkaEcha) === 1;
-    expect([ile(ZRODLO_EMITEROW, kolejkaEcha), ile(ZRODLO_EMITEROW, 'if (!T()) return Bev_zastosuj(env);')], 'kopia: warunek kolejki odsyłania zdjęty (tylko w sejfie z odsyłaniem)').toEqual([0, zEcha ? 1 : 0]);
+    expect([ile(ZRODLO_EMITEROW, kolejkaEcha), ile(ZRODLO_EMITEROW, 'if (!T()) return Bev_zastosuj(env, expected);')], 'kopia: warunek kolejki odsyłania zdjęty (tylko w sejfie z odsyłaniem)').toEqual([0, zEcha ? 1 : 0]);
     let odtworzona = ZRODLO_EMITEROW.replace('if (!T()) return;', tryb).replace(' __testEmisji.lancuch(z); return;', '');
-    if (zEcha) odtworzona = odtworzona.replace('if (!T()) return Bev_zastosuj(env);', kolejkaEcha);
+    if (zEcha) odtworzona = odtworzona.replace('if (!T()) return Bev_zastosuj(env, expected);', kolejkaEcha);
     expect(odtworzona === ZRODLO_SEJFU, `kopia = sejf poza ${zEcha ? 'trzema' : 'dwoma'} miejscami`).toBe(true);
     if (zEcha) expect(() => zRejestremLancucha(ZRODLO_SEJFU.replace(kolejkaEcha, `${kolejkaEcha} ${kolejkaEcha}`)), 'kotwica odsyłania dwa razy').toThrow(/więcej niż raz/);
     expect(() => parse(ZRODLO_EMITEROW, { ecmaVersion: 'latest', sourceType: 'script' }), 'kopia parsuje się').not.toThrow();

@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.676';
+const SW_VERSION = '1.1.677';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -804,6 +804,7 @@ const CORE_SHELL_URLS = [
   '/inline_ustawienia_04.js?v=19',
   '/inline_ustawienia_04.js?v=20',
   '/inline_ustawienia_04.js?v=21',
+  '/inline_ustawienia_04.js?v=22',
   '/jsQR.min.js?v=1',
   '/jszip.min.js?v=1',
   '/xlsx.full.min.js?v=1',
@@ -1305,7 +1306,9 @@ const CORE_SHELL_URLS = [
   '/vilda_ui_intents.js?v=4',
   '/vilda_przerwana_praca.js?v=1',
   '/vilda_sync_epoch.js?v=1',
+  '/vilda_sync_epoch.js?v=2',
   '/vilda_epoch_sync.js?v=1',
+  '/vilda_epoch_sync.js?v=2',
   '/vilda_care_plans.css?v=1',
   '/vilda_care_plans.css?v=2',
   '/vilda_care_plans.css?v=3',
@@ -2662,6 +2665,7 @@ const CORE_SHELL_URLS = [
   '/vilda_chrome.js?v=370',
   '/vilda_chrome.js?v=371',
   '/vilda_chrome.js?v=372',
+  '/vilda_chrome.js?v=373',
   '/vilda_realtime.js?v=1',
   '/vilda_realtime.js?v=2',
   '/vilda_realtime.js?v=3',
@@ -2978,6 +2982,7 @@ const CORE_SHELL_URLS = [
   '/vilda_auth_ui.css?v=94',
   '/vilda_auth_ui.css?v=95',
   '/vilda_auth_ui.css?v=96',
+  '/vilda_auth_ui.css?v=97',
   '/vilda_urodzeniowe_rozbieznosc.css?v=1',
   '/vilda_file_export.js',
   '/vilda_file_export.js?v=4',
@@ -3533,6 +3538,7 @@ const CORE_SHELL_URLS = [
   '/vilda_pro_access.js?v=9',
   '/vilda_pro_access.js?v=10',
   '/vilda_pro_access.js?v=11',
+  '/vilda_pro_access.js?v=12',
   '/vilda_pro_ui.js',
   '/vilda_pro_ui.js?v=1',
   '/vilda_pro_ui.js?v=2',
@@ -3744,6 +3750,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_vault.js?v=303',
   '/vilda_vault.js?v=304',
   '/vilda_vault.js?v=305',
+  '/vilda_vault.js?v=306',
   '/vilda_auth_ui.js?v=535',
   '/vilda_auth_ui.js?v=536',
   '/vilda_auth_ui.js?v=537',
@@ -3938,6 +3945,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_session_bridge.js?v=280',
   '/vilda_session_bridge.js?v=281',
   '/vilda_session_bridge.js?v=282',
+  '/vilda_session_bridge.js?v=283',
   '/vilda_sync.js?v=48',
   '/vilda_sync.js?v=49',
   '/vilda_sync.js?v=50',
@@ -3948,6 +3956,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_sync.js?v=55',
   '/vilda_sync.js?v=56',
   '/vilda_sync.js?v=57',
+  '/vilda_sync.js?v=58',
   '/vilda_patient_documents.js?v=1',
   '/vilda_patient_documents.js?v=2',
   '/vilda_patient_documents.js?v=3',
@@ -5341,6 +5350,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_epicrisis.js?v=25',
   '/vilda_epicrisis.js?v=26',
   '/vilda_epicrisis.js?v=27',
+  '/vilda_epicrisis.js?v=28',
   '/vilda_epicrisis_ui.js?v=16',
   '/vilda_epicrisis_ui.js?v=17',
   '/vilda_epicrisis_ui.js?v=18',
@@ -5358,6 +5368,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_epicrisis_ui.js?v=30',
   '/vilda_epicrisis_ui.js?v=31',
   '/vilda_epicrisis_ui.js?v=32',
+  '/vilda_epicrisis_ui.js?v=33',
   '/vilda_patient_report.js?v=18',
   '/vilda_patient_report.js?v=19',
   '/vilda_patient_report.js?v=20',
@@ -5860,6 +5871,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_sync_integration.js?v=58',
   '/vilda_sync_integration.js?v=59',
   '/vilda_sync_integration.js?v=60',
+  '/vilda_sync_integration.js?v=61',
   '/vilda_nowe_urzadzenie.js?v=1',
   '/vilda_nowe_urzadzenie.js?v=2',
   '/vilda_session_bridge.js?v=3',
@@ -6315,6 +6327,25 @@ const PREVIOUS_HOME_DOCUMENTS = Object.freeze({
   '/terminarz.html': 'b9fe96f762e73ef031783d92936a6df2570115b5498a8acff3aa1e08c8a437ef',
   '/ustawienia.html': '93a507c8f13244782e1964498dc1a5b905625a6560e2101ab8062b7ffff23022',
 });
+
+// Standalone pages are opened directly. The remaining app documents can run inside
+// the same-origin shell. A response from a future edge can impose a stricter policy.
+const STANDALONE_DOCUMENTS = new Set([
+  '/app.html', '/subskrypcja.html', '/regulamin.html', '/polityka-prywatnosci.html',
+  '/instrukcja.html', '/kontakt.html', '/o-aplikacji.html', '/genotropin-instrukcja.html',
+  '/omnitrope-instrukcja.html', '/ngenla-instrukcja.html', '/przelicznik-doposilkowy-instrukcja.html',
+]);
+
+function protectDocumentResponse(response, path) {
+  if (!response || !/^text\/html\b/i.test(response.headers.get('content-type') || '')) return response;
+  if (!DOCUMENT_PATHS.has(path) && !STANDALONE_DOCUMENTS.has(path)) return response;
+  const standalone = STANDALONE_DOCUMENTS.has(path);
+  const headers = copyHeadersForSyntheticResponse(response);
+  // Appending a separate enforced policy retains every restriction sent by the host.
+  headers.append('Content-Security-Policy', standalone ? "frame-ancestors 'none'" : "frame-ancestors 'self'");
+  if (standalone || !headers.has('X-Frame-Options')) headers.set('X-Frame-Options', standalone ? 'DENY' : 'SAMEORIGIN');
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
 
 function isHomeDocument(response, path) {
   return Object.hasOwn(PREVIOUS_HOME_DOCUMENTS, path) && response?.status === 200 &&
@@ -7788,8 +7819,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-ec3e991b7bdd.json",
-  "sha256": "ec3e991b7bdd8e85c0bf9e49e387348cfbddb77ddbebaf0f7e55143cf766471c",
+  "url": "/runtime/visit-ui-precache/precache-e970fea92e26.json",
+  "sha256": "e970fea92e26ee7b063e9f4072604c07d237657c58c5ad5053f0b0ae556eb4b5",
   "files": [
     {
       "url": "/vilda_ui_intents.js?v=4",
@@ -7830,6 +7861,10 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
     {
       "url": "/vilda_sga_birth_results.css?v=1",
       "sha256": "c89848f95e87bf79fc0ed79652cdd08c63b587facbb3e03756651d940b649d6f"
+    },
+    {
+      "url": "/vilda_patient_sga_ui.css?v=1",
+      "sha256": "6c52060e02ab5d263d954ba6ef2664a818fe7bc4267b91be5dc52ccf19919fce"
     },
     {
       "url": "/vilda_home_growth.js?v=13",
@@ -8028,12 +8063,12 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
       "sha256": "224b04879a939d212b8bc2e22662eed2b74ad98bb3b8daebf9da1817be4798bb"
     },
     {
-      "url": "/vilda_sync_epoch.js?v=1",
-      "sha256": "1341c2885fabe97fb9f0642cd85ab6d744f609fe6208b1ffcb9cfef735f0b7f8"
+      "url": "/vilda_sync_epoch.js?v=2",
+      "sha256": "666160c18e1d177530486414db03208985d0761de698b01ba1c8cb7110f66140"
     },
     {
-      "url": "/vilda_epoch_sync.js?v=1",
-      "sha256": "c65957455e737c0bdc5af5ddec9a5af9e5be53231fda257982ef5a14431ef838"
+      "url": "/vilda_epoch_sync.js?v=2",
+      "sha256": "57535edfb82af41f2c84193d2c15cdd0e72b62c783fe5670904c5bdb4e0a3816"
     }
   ]
 });
@@ -8173,6 +8208,7 @@ function createVisitUIPrecacheState(config = VISIT_UI_PRECACHE_PACK, previousShe
     ['/vilda_home_diet_bmi.css', 'text/css; charset=utf-8'],
     ['/vilda_home_diet.css', 'text/css; charset=utf-8'],
     ['/vilda_sga_birth_results.css', 'text/css; charset=utf-8'],
+    ['/vilda_patient_sga_ui.css', 'text/css; charset=utf-8'],
     ['/vilda_home_dialog_history.js', 'text/javascript; charset=utf-8'],
     ['/vilda_home_patient_data.js', 'text/javascript; charset=utf-8'],
     ['/vilda_home_patient_note_host.js', 'text/javascript; charset=utf-8'],
@@ -8490,7 +8526,11 @@ self.addEventListener('fetch', (event) => {
   // Safari/Chrome workaround dla certain only-if-cached requests.
   if (request.cache === 'only-if-cached' && request.mode !== 'same-origin') return;
   if (shouldBypassCache(request)) {
-    if (requiresFreshNetwork(request)) event.respondWith(fetch(request, { cache: 'no-store' }));
+    const path = normalizeNavigationPath(getPathname(request));
+    if (isNavigationRequest(request) && isSameOrigin(request) && (DOCUMENT_PATHS.has(path) || STANDALONE_DOCUMENTS.has(path))) {
+      event.respondWith(fetch(request, requiresFreshNetwork(request) ? { cache: 'no-store' } : undefined)
+        .then(response => protectDocumentResponse(response, path)));
+    } else if (requiresFreshNetwork(request)) event.respondWith(fetch(request, { cache: 'no-store' }));
     return;
   }
   // Cross-origin scripts without SRI must never be served from the runtime cache.
@@ -8506,7 +8546,7 @@ self.addEventListener('fetch', (event) => {
 
         event.waitUntil(networkResponsePromise.catch(() => undefined));
 
-        if (cachedResponse) return homeNavigationResponse(cachedResponse, requestedPath);
+        if (cachedResponse) return protectDocumentResponse(await homeNavigationResponse(cachedResponse, requestedPath), requestedPath);
 
         let response;
         try {
@@ -8514,7 +8554,7 @@ self.addEventListener('fetch', (event) => {
         } catch (_) {
           response = (await readDocumentFromShell(requestedPath)) || Response.error();
         }
-        return homeNavigationResponse(response, requestedPath);
+        return protectDocumentResponse(await homeNavigationResponse(response, requestedPath), requestedPath);
       })()
     );
     return;

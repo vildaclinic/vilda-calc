@@ -277,13 +277,18 @@ describe('P-SYNC-LIMIT-ODCZYTU — strażniki źródła', () => {
     const ile = (t) => ZRODLO.split(t).length - 1;
     expect(ile("f(url + '/v1/health', { method: 'GET' }, Bdz_HEALTH_MS, Bdz_HEALTH_MS)"), 'health').toBe(1);
     expect(ile("{ method: 'GET', headers: { Authorization: 'Bearer ' + e } }, ct, Btr_LIMIT_STRONY_MS)"), 'drenaż stronami').toBe(1);
-    expect(ile('"/changes?since="+n,{method:"GET",headers:{Authorization:"Bearer "+e}},ct,Btr_LIMIT_STRONY_MS)'), 'Yt').toBe(1);
+    expect(ile('"/changes?since="+n+"&limit="+Bdz_LIMIT,{method:"GET",headers:{Authorization:"Bearer "+e}},ct,Btr_LIMIT_STRONY_MS)'), 'Yt').toBe(1);
     expect(ile('"/deltas",{method:"GET",headers:{Authorization:"Bearer "+e}},ct,Btr_LIMIT_STRONY_MS)'), 'Bt').toBe(1);
     expect(ile('"/status",{method:"GET",headers:{Authorization:"Bearer "+r}},Mt,Mt)'), 'status w pobraniu').toBe(2);
     expect(ile('Btr_LIMIT_STRONY_MS'), 'deklaracja + 3 wywołania').toBe(4);
     // E2-PR4b (P-SYNC-ZDARZENIA): wysyłka zdarzeń dziennika ma własny limit 30 s także na treść (plan 3.2, pkt 3) —
     // jedno wywołanie f z czwartym argumentem i jeden odczyt Btr_json, poza pełną wysyłką, rejestracją i blobem.
     expect(ile("body: p.cialo }, Bze_LIMIT_MS, Bze_LIMIT_MS)"), 'POST /events').toBe(1);
-    expect(ile('await Btr_json('), 'wszystkie odczyty JSON w starej synchronizacji mają limit bajtów').toBe(19);
+    expect(ile('await Btr_json('), 'odczyty JSON w starszych endpointach pozostają ograniczone').toBe(17);
+    // Pełna kopia ma teraz osobne, ograniczone potwierdzenie, również dla archiwum.
+    const head = ZRODLO.slice(ZRODLO.indexOf('async function LegacySnapshotHead('), ZRODLO.indexOf('function LegacyCheckPayload('));
+    expect(head).toContain('setTimeout(()=>controller.abort(),Mt)');
+    expect(head).toContain('VildaNetworkBody.json(response,o.VildaNetworkBody.limits.control)');
+    expect(head).toContain('finally { clearTimeout(timer); }');
   });
 });

@@ -1,3 +1,4 @@
+import { fictionalSnapshotHead, fictionalSnapshotResponse } from '../support/fictional-snapshot.mjs';
 import fs from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
@@ -21,6 +22,9 @@ const deferred = () => { let resolve; const promise = new Promise(done => { reso
 async function device(options = {}) {
   const calls = [], events = [], changes = [], callbacks = [], locks = [], unlocks = [], listeners = new Map(), windowListeners = new Map(), ledger = [];
   const operationSessions = new WeakMap();
+  const snapshot = fictionalSnapshotHead(SLOT, new Uint8Array([0x41]));
+  // The protected library tests start after this synthetic device has applied the legacy blob.
+  const applied = { user: 'fictional-template-owner', revision: snapshot.revision, digest: snapshot.digest };
   let currentUser = 'fictional-template-owner', unlocked = true, generation = 1;
   const pending = options.pending === false ? [] : [wire('fictional-operation-1')];
   const local = { epoch: options.localEpoch === undefined ? 1 : options.localEpoch, cursor: 0,
@@ -36,6 +40,8 @@ async function device(options = {}) {
   const vault = {
     isUnlocked: () => unlocked, getCurrentUser: () => unlocked ? { userId: currentUser } : null,
     getSyncMaterial: vi.fn(async () => ({ slotId: SLOT, authToken: 'FICTIONAL_SYNC_TOKEN' })),
+    confirmLegacySnapshot: vi.fn(async head => currentUser === applied.user && head.slotId === SLOT &&
+      head.revision === applied.revision && head.digest === applied.digest),
     captureSyncOperationSession: vi.fn(() => { const token = Object.freeze({}); operationSessions.set(token, { currentUser, generation, unlocked }); return token; }),
     assertSyncOperationSession: token => {
       const selected = operationSessions.get(token);
@@ -74,7 +80,7 @@ async function device(options = {}) {
     }),
   };
   const win = { crypto, localStorage: storage({ 'vilda-sync-enabled-v1': String(options.enabled !== false),
-    ['vilda-sync-state-v1:' + SLOT]: JSON.stringify({ registered: true, localEtag: 'E1' }) }),
+    ['vilda-sync-state-v1:' + SLOT]: JSON.stringify({ registered: true, localEtag: snapshot.etag }) }),
     sessionStorage: storage({ 'vilda-sync-pulled-v1': '1' }), navigator: {}, self: null, top: null,
     setTimeout: (...args) => setTimeout(...args), clearTimeout: timer => clearTimeout(timer),
     setInterval: (...args) => setInterval(...args), clearInterval: timer => clearInterval(timer),
@@ -91,8 +97,9 @@ async function device(options = {}) {
     calls.push({ path, url, method: init.method, body, headers: init.headers });
     if (options.intercept) { const overridden = await options.intercept({ path, parsed, init, body, receipt, server, local, pending }); if (overridden) return overridden; }
     if (path.endsWith('/register-identity')) return response(201, { ok: true, slotId: SLOT });
+    if (path === '/v4/slots/'+SLOT+'/snapshot') return fictionalSnapshotResponse(url, snapshot);
     if (!path.includes('/template-library/')) {
-      if (path.endsWith('/status')) return response(options.legacyStatus || 200, { etag: 'E1', size: 100 });
+      if (path.endsWith('/status')) return response(options.legacyStatus || 200, { etag: snapshot.etag, size: 1 });
       if (path.endsWith('/changes')) return response(200, { deltas: [], headSeq: 0 });
       throw new Error('Unexpected fictional legacy request');
     }

@@ -270,7 +270,7 @@ describe('P-SESJA-ZAPISU: uprząż testów sesji zapisu', () => {
     expect(r.ok, r.komunikat).toBe(true);
     expect(r.w.action).toBe('merged');
     expect((await d.v.listPatients()).map((x) => x.patientId)).toEqual([p.patientId]);
-    expect(chmura.log.slice(0, 2).map((x) => `${x.metoda} ${x.sciezka}`)).toEqual(['GET /status', 'GET /blob']);
+    expect(chmura.log.slice(0,4).map(x=>`${x.metoda} ${x.sciezka}`)).toEqual(['GET /snapshot','GET /status','GET /blob','GET /snapshot']);
   });
 
   it('U11: wycinanie funkcji ze źródła i sprzątanie po teście', async () => {

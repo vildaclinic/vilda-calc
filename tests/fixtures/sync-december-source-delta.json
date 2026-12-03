@@ -1,0 +1,1211 @@
+{
+  "vilda_vault.js": {
+    "baseSHA256": "a69fde94eff58dc6ac28be360c09508e6255aa1ed21def22f97358c246730171",
+    "integratedSHA256": "3531782d57b83026078c0cb5209d7447717ed64af683aea5aff7d01c51903ea4",
+    "changes": [
+      {
+        "offset": 57634,
+        "before": "",
+        "after": "\nif(f===Se){\n  const billing=await n.deriveSyncMaterialFromBundle({dek:y,sis:y});\n  if(await v.VildaProAccess?.ensureEntitled?.(billing.slotId)!==true)throw newCloudModeError();\n}\n"
+      },
+      {
+        "offset": 341970,
+        "before": "",
+        "after": "async function DirectDeltaEncrypt(assertCurrent, payload) {\n  assertCurrent();\n  const ciphertext = await V(payload);\n  assertCurrent();\n  return ciphertext;\n}\n"
+      },
+      {
+        "offset": 342025,
+        "before": "",
+        "after": "  const assertCurrent = VaultOperationFence();\n"
+      },
+      {
+        "offset": 342221,
+        "before": "",
+        "after": "      assertCurrent();\n"
+      },
+      {
+        "offset": 342422,
+        "before": "V(",
+        "after": "DirectDeltaEncrypt(assertCurrent, "
+      },
+      {
+        "offset": 342545,
+        "before": "V(",
+        "after": "DirectDeltaEncrypt(assertCurrent, "
+      },
+      {
+        "offset": 647695,
+        "before": "",
+        "after": ", bindingBytes"
+      },
+      {
+        "offset": 648184,
+        "before": "",
+        "after": " + bindingBytes"
+      },
+      {
+        "offset": 648478,
+        "before": "Bev_bajty(k",
+        "after": "Bev_zDlugosci(Bev_utf8(JSON.stringify(k)) + bindingBytes"
+      },
+      {
+        "offset": 649733,
+        "before": "",
+        "after": ", o.forTransport === true ? Bev_bindingBytes() : 0"
+      },
+      {
+        "offset": 662524,
+        "before": "async function",
+        "after": "// V1 identities rotate by changing the slot. Epoch 0 is reserved for its event log.\nfunction Bev_transport(slotId, eid) {\n  return { version: 1, slotId: slotId, epoch: 0, eid: eid };\n}\nfunction Bev_bindingBytes() {\n  return JSON.stringify({eventBinding:Bev_transport('0'.repeat(64), '0'.repeat(36))}).length - 1;\n}\nasync function"
+      },
+      {
+        "offset": 662539,
+        "before": "Bev_szyfruj(koperta",
+        "after": "Bev_szyfruj(koperta, binding"
+      },
+      {
+        "offset": 662668,
+        "before": "z =",
+        "after": "plain = binding ? Object.assign({}, koperta, { eventBinding: binding }) : koperta;\n  const z ="
+      },
+      {
+        "offset": 662677,
+        "before": " V(koperta",
+        "after": " V(plain"
+      },
+      {
+        "offset": 664286,
+        "before": "",
+        "after": "expected, "
+      },
+      {
+        "offset": 665405,
+        "before": "",
+        "after": "  const identity = LegacyEventIdentity(tresc, expected);\n  if (identity === 'invalid') return { status: 'unreadable', reason: 'identity' };\n  if (identity === 'bound' && expected.own === true) return { status: 'verified-echo' };\n"
+      },
+      {
+        "offset": 732716,
+        "before": "setId !== undefined ? { setId: setId } : undefined",
+        "after": "{ setId: setId, forTransport: true }"
+      },
+      {
+        "offset": 733241,
+        "before": "",
+        "after": "      const slot = (await Hr()).slotId;\n      Bses_pilnuj(s);\n"
+      },
+      {
+        "offset": 733276,
+        "before": "",
+        "after": "        const eid = ne();\n"
+      },
+      {
+        "offset": 733340,
+        "before": "",
+        "after": ", Bev_transport(slot, eid)"
+      },
+      {
+        "offset": 733523,
+        "before": "ne()",
+        "after": "eid"
+      },
+      {
+        "offset": 814578,
+        "before": ") {",
+        "after": ", expected) {"
+      },
+      {
+        "offset": 814614,
+        "before": "Bev_zastosuj(env);\n  ",
+        "after": "Bev_zastosuj(env, expected);\n  "
+      },
+      {
+        "offset": 814642,
+        "before": "Bem_zastosujEcho(env",
+        "after": "Bem_zastosujEcho(env, expected"
+      },
+      {
+        "offset": 815043,
+        "before": ") {",
+        "after": ", expected) {"
+      },
+      {
+        "offset": 815075,
+        "before": "Bev_zastosuj(env);\n  ",
+        "after": "Bev_zastosuj(env, expected);\n  "
+      },
+      {
+        "offset": 815122,
+        "before": "Bev_zastosuj(env",
+        "after": "Bev_zastosuj(env, expected"
+      },
+      {
+        "offset": 815195,
+        "before": "",
+        "after": "expected, "
+      },
+      {
+        "offset": 1045585,
+        "before": "",
+        "after": "const PasskeyRemovalChecks = new WeakMap();\n"
+      },
+      {
+        "offset": 1045648,
+        "before": "",
+        "after": "  const checkRemoval = PasskeyRemovalChecks.get(record);\n  if (checkRemoval) checkRemoval();\n"
+      },
+      {
+        "offset": 1217546,
+        "before": "return L(",
+        "after": "const assertCurrent=VaultOperationFence(),material=await L("
+      },
+      {
+        "offset": 1217601,
+        "before": "B})",
+        "after": "B});assertCurrent();return material"
+      },
+      {
+        "offset": 1225782,
+        "before": "e=await",
+        "after": "assertCurrent=VaultOperationFence();const e=await"
+      },
+      {
+        "offset": 1225816,
+        "before": "b,t);if",
+        "after": "b,t);assertCurrent();if"
+      },
+      {
+        "offset": 1226101,
+        "before": "}catch{return null}const n",
+        "after": "}catch{assertCurrent();return null}assertCurrent();const n"
+      },
+      {
+        "offset": 1226146,
+        "before": " await V({schemaVersion:",
+        "after": " await DirectDeltaEncrypt(assertCurrent,{schemaVersion:"
+      },
+      {
+        "offset": 1226470,
+        "before": ";const e=await",
+        "after": ";const assertCurrent=VaultOperationFence();const e=await"
+      },
+      {
+        "offset": 1226506,
+        "before": "t);if(!",
+        "after": "t);assertCurrent();if(!"
+      },
+      {
+        "offset": 1226588,
+        "before": "}catch{return null}const n",
+        "after": "}catch{assertCurrent();return null}assertCurrent();const n"
+      },
+      {
+        "offset": 1226624,
+        "before": "e);if(!",
+        "after": "e);assertCurrent();if(!"
+      },
+      {
+        "offset": 1226675,
+        "before": " await V({schemaVersion:",
+        "after": " await DirectDeltaEncrypt(assertCurrent,{schemaVersion:"
+      },
+      {
+        "offset": 1227010,
+        "before": ";const n=typeof",
+        "after": ";const assertCurrent=VaultOperationFence();const n=typeof"
+      },
+      {
+        "offset": 1227074,
+        "before": " await V({schemaVersion:",
+        "after": " await DirectDeltaEncrypt(assertCurrent,{schemaVersion:"
+      },
+      {
+        "offset": 1227842,
+        "before": "return null;const ",
+        "after": "return null;const assertCurrent=VaultOperationFence();const "
+      },
+      {
+        "offset": 1228432,
+        "before": " await V({schemaVersion:",
+        "after": " await DirectDeltaEncrypt(assertCurrent,{schemaVersion:"
+      },
+      {
+        "offset": 1228752,
+        "before": ";const e=await I().listPatientsForUser(b);let",
+        "after": ";const assertCurrent=VaultOperationFence();const adapter=I(),owner=b,e=await adapter.listPatientsForUser(owner);assertCurrent();let"
+      },
+      {
+        "offset": 1228958,
+        "before": ".data),o=await I().listSnapshotsForUser(b,t)",
+        "after": ".data);assertCurrent();const o=await adapter.listSnapshotsForUser(owner,t)"
+      },
+      {
+        "offset": 1229004,
+        "before": "=[];for(",
+        "after": "=[];assertCurrent();for("
+      },
+      {
+        "offset": 1229047,
+        "before": "i],l=await Bvisit_read(await G(c.payloadCipher.iv,c.payloadCipher.data),t,c);a",
+        "after": "i],plain=await G(c.payloadCipher.iv,c.payloadCipher.data);assertCurrent();const l=await Bvisit_read(plain,t,c);assertCurrent();a"
+      },
+      {
+        "offset": 1229707,
+        "before": " await V(s)}async function",
+        "after": " await DirectDeltaEncrypt(assertCurrent,s)}\n// Both the legacy delta merger and the journal check this immediately after decryption.\nconst LegacyDeltaSections = new Set(['patients','tombstones','snapshotTombstones','patientNotes','patientNoteTombstones',\n  'notes','noteTombstones','patientLists','patientListTombstones','userPreferences','passkeys','passkeyTombstones','credential']);\nfunction LegacyEventIdentity(tresc, expected) {\n  if (!Object.prototype.hasOwnProperty.call(tresc, 'eventBinding')) {\n    if (expected && !Object.keys(tresc).some(field=>LegacyDeltaSections.has(field))) return 'invalid';\n    return 'legacy';\n  }\n  const id = tresc.eventBinding;\n  if (!id || typeof id!=='object' || !tresc.event || typeof tresc.event!=='object' || !expected || id.version !== 1 || id.epoch !== 0 ||\n      expected.epoch !== 0 || !/^[0-9a-f]{64}$/.test(id.slotId) || id.slotId !== expected.slotId ||\n      typeof id.eid !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id.eid) ||\n      id.eid !== expected.eid) return 'invalid';\n  return 'bound';\n}\nasync function"
+      },
+      {
+        "offset": 1229734,
+        "before": "ps(t){if",
+        "after": "ps(t,expected){if"
+      },
+      {
+        "offset": 1230049,
+        "before": "return null",
+        "after": "return null;const identity=LegacyEventIdentity(e,expected);if(identity===\"invalid\")return null;if(identity===\"bound\"&&expected.own===true)return {verifiedEventEcho:true}"
+      },
+      {
+        "offset": 1275916,
+        "before": "){try",
+        "after": ",assertCurrent){try"
+      },
+      {
+        "offset": 1275951,
+        "before": "(t),n=e",
+        "after": "(t);if(assertCurrent)assertCurrent();const n=e"
+      },
+      {
+        "offset": 1276071,
+        "before": "e){",
+        "after": "e){if(assertCurrent)assertCurrent();"
+      },
+      {
+        "offset": 1289786,
+        "before": "",
+        "after": "?.protocol === 4"
+      },
+      {
+        "offset": 1291437,
+        "before": "",
+        "after": "async function PasskeyCurrentHead(slot, token, assertCurrent) {\n  const challenge = PasskeyEpochHexBytes(v.crypto.getRandomValues(new Uint8Array(32)));\n  assertCurrent();\n  const head = await PasskeyEpochRequest(PasskeyEpochPath(slot, 'state') + '?challenge=' + challenge, token);\n  assertCurrent();\n  PasskeyEpochRequire(head?.protocol === 4 && head.slotId === slot && head.challenge === challenge);\n  return head;\n}\n"
+      },
+      {
+        "offset": 1297701,
+        "before": ".epoch > check.epoch || (admitted.epoch === check",
+        "after": "?.protocol === 4 && admitted.slotId === pack.slotId && admitted.epoch >= check"
+      },
+      {
+        "offset": 1297805,
+        "before": "(admitted.sequence =",
+        "after": "(admitted.epoch === check.epoch\n        && admitted.sequence ="
+      },
+      {
+        "offset": 1297866,
+        "before": "check.digest)",
+        "after": "check.digest"
+      },
+      {
+        "offset": 1297905,
+        "before": "",
+        "after": "    const head = await PasskeyCurrentHead(pack.slotId, deviceCapability, assertCurrent);\n    PasskeyEpochRequire(head.epoch === admitted.epoch && Number.isSafeInteger(head.sequence)\n      && head.sequence >= admitted.sequence && PasskeyEpochHex.test(head.digest)\n      && (head.sequence !== admitted.sequence || head.digest === admitted.digest));\n"
+      },
+      {
+        "offset": 1297977,
+        "before": "return {",
+        "after": "try { assertCurrent(); } catch (error) { Zt(epochKey); throw error; }\n    return {"
+      },
+      {
+        "offset": 1298039,
+        "before": "epoch: admitted.epoch,",
+        "after": "epoch: head.epoch,"
+      },
+      {
+        "offset": 1298062,
+        "before": "sequence: admitted.sequence,",
+        "after": "sequence: head.sequence,"
+      },
+      {
+        "offset": 1298097,
+        "before": "digest: admitted",
+        "after": "digest: head"
+      },
+      {
+        "offset": 1298243,
+        "before": "userId, id) {\n  if (!T() || b !== userId) {\n    // Deleting another profile's local entry cannot revoke its remote passkey.\n    PasskeyEpochRequire(!(await I().getUserMeta(userId))?.passkeys?.some(row => row.credentialId === id && row.roaming));\n    return",
+        "after": "id, assertCurrent) {\n  const epoch = await SyncEpochContext({ forTransport: true });\n  assertCurrent();\n  if (!epoch) {\n    const marker = SyncEpochMarker();\n    return function () {\n      assertCurrent();\n      if (SyncEpochMarker() !== marker) throw Bses_blad();\n    }"
+      },
+      {
+        "offset": 1298505,
+        "before": "  const epoch = await SyncEpochSecrets();\n  if (!epoch) return;\n  const meta = await I().getUserMeta(userId), row = (meta?.passkeys || []).find(item => item.credentialId === id);\n  if (!row?.roaming) return;\n",
+        "after": ""
+      },
+      {
+        "offset": 1298778,
+        "before": "",
+        "after": "  assertCurrent();\n"
+      },
+      {
+        "offset": 1298947,
+        "before": "",
+        "after": "  assertCurrent();\n"
+      },
+      {
+        "offset": 1298972,
+        "before": "",
+        "after": "  return epoch.assertCurrent;\n"
+      },
+      {
+        "offset": 1299259,
+        "before": ") {\n  // Servers predating the authenticated slot response omit this field.\n  if (!Object.hasOwn(envelope, 'slotId')) return",
+        "after": ", assertCurrent) {\n  PasskeyEpochRequire(typeof envelope.slotId === 'string' && PasskeyEpochHex.test(envelope.slotId) && masterBytes.length === 32)"
+      },
+      {
+        "offset": 1299449,
+        "before": "if (typeof envelope.slotId !== ",
+        "after": "PasskeyEpochRequire(envelope.slotId === identity.slotId);\n  const head = await PasskeyCurrentHead(identity.slotId, identity.authToken, assertCurrent);\n  PasskeyEpochRequire(head.epoch === 0 && head.sequence === 0 && head.digest === null\n    && (head.legacyEtag === 'none' || typeof head.legacyEtag === "
+      },
+      {
+        "offset": 1299481,
+        "before": "string' || envelope.slotId !== identity.slotId) throw PasskeyRelinkRequired(",
+        "after": "string' && /^[0-9a-f]{32}$/.test(head.legacyEtag))"
+      },
+      {
+        "offset": 1303036,
+        "before": "",
+        "after": ",assertCurrent"
+      },
+      {
+        "offset": 1307464,
+        "before": "t,e){await PasskeyEpochRemove(t,e);if(!await Bmk_zmien(t,function(n){if(!n||!Array.isArray(n.passkeys))return null;const r=n.passkeys.filter(a=>a.credentialId!==e),o=Array.isArray(n.passkeyTombstones)?n.passkeyTombstones.slice():[];return o.some(function(a){return a&&a.credentialId===e})||o.push({credentialId:e,deletedAtISO:new Date",
+        "after": "userId, credentialId) {\n  if (!T() || b !== userId) throw Bmk_blad('Odblokuj konto, aby usunąć jego klucz dostępu.', 'SESSION_CHANGED');\n  const assertCurrent = VaultOperationFence();\n  let needsRevocation = false, checkRemote = null;\n  const checkWrite = function () { assertCurrent(); if (checkRemote) checkRemote(); };\n  const options = Bses_opcje({ wymagajSesji: true, limitMs: 30000 });\n  function prepareRemoval(meta) {\n    assertCurrent();\n    if (!meta || !Array.isArray(meta.passkeys)) return null;\n    const passkeys = meta.passkeys.filter(row => row.credentialId !== credentialId);\n    if (passkeys.length === meta.passkeys.length) return null;\n    if (!checkRemote && meta.passkeys.some(row => row.credentialId === credentialId && row.roaming)) {\n      needsRevocation = true;\n      return null;\n    }\n    const tombstones = Array.isArray(meta.passkeyTombstones) ? meta.passkeyTombstones.slice() : [];\n    if (!tombstones.some(row => row && row.credentialId === credentialId)) {\n      tombstones.push({ credentialId, deletedAtISO: new Date"
+      },
+      {
+        "offset": 1307801,
+        "before": "toISOString()}),{...n,passkeys:r,passkeyTombstones:o}},{limitMs:3e4}))return;await ln(t),Yn({",
+        "after": "toISOString() });\n    }\n    const next = { ...meta, passkeys, passkeyTombstones: tombstones };\n    checkWrite();\n    PasskeyRemovalChecks.set(next, checkWrite);\n    return next;\n  }\n  let result = await Bmk_zmien(userId, prepareRemoval, options);\n  if (needsRevocation) {\n    assertCurrent();\n    // Keep network waits outside the lock shared by all account metadata writers.\n    checkRemote = await PasskeyEpochRemove(credentialId, assertCurrent);\n    checkWrite();\n    result = await Bmk_zmien(userId, prepareRemoval, options);\n  }\n  assertCurrent();\n  if (!result) return;\n  await ln(userId, assertCurrent);\n  assertCurrent();\n  Yn({"
+      },
+      {
+        "offset": 1307902,
+        "before": "remove\",credentialId:e})}async function",
+        "after": "remove\", credentialId});\n}\nasync function"
+      },
+      {
+        "offset": 1316058,
+        "before": " */async function",
+        "after": " */// Billing uses the stable account slot, including after rotating the separate data-sync epoch.\nasync function entitlementSlotId(){\n  const session=Bses_opcje(null),material=await Hr();\n  Bpz_pilnuj(session);return material.slotId;\n}\nfunction newCloudModeError(){return Object.assign(new Error('Włączenie trybu chmurowego wymaga potwierdzonego planu PRO.'),{code:'PRO_REQUIRED'});}\nfunction cloudModeEntitlement(user,mode,session){\n  if(mode!==Se)return;\n  Bpz_pilnuj(session);\n  if(!T()||b!==user||v.VildaProAccess?.hasAccess?.()!==true){\n    throw newCloudModeError();\n  }\n}\nasync function"
+      },
+      {
+        "offset": 1316174,
+        "before": "e),Bst_w=await",
+        "after": "e),proSession=Bses_opcje(null);cloudModeEntitlement(t,n,proSession);const Bst_w=await"
+      },
+      {
+        "offset": 1316193,
+        "before": "getRegistryEntry(t);if",
+        "after": "getRegistryEntry(t);cloudModeEntitlement(t,n,proSession);if"
+      },
+      {
+        "offset": 1316308,
+        "before": "Bst_w,n",
+        "after": "Bst_w,n);cloudModeEntitlement(t,n,proSession"
+      },
+      {
+        "offset": 1321112,
+        "before": "",
+        "after": "}\nasync function SyncLegacyCheckpoint(head,applied) {\n  const account=await SyncEpochAccount();\n  if (account.slotId!==head.slotId) SyncEpochFail('SYNC_IDENTITY_CHANGED','Zmieniono konto synchronizacji.');\n  return v.VildaSyncEpoch.legacyCheckpoint(account,head,applied);\n"
+      },
+      {
+        "offset": 1334268,
+        "before": "",
+        "after": " return VaultOperationFence(); }\nfunction VaultOperationFence() {"
+      },
+      {
+        "offset": 1558619,
+        "before": "getEpochSyncContext:SyncEpochContext",
+        "after": "confirmLegacySnapshot:SyncLegacyCheckpoint,getEpochSyncContext:SyncEpochContext"
+      },
+      {
+        "offset": 1558804,
+        "before": "getSyncMaterial:Hr",
+        "after": "getSyncMaterial:Hr,getEntitlementSlotId:entitlementSlotId"
+      }
+    ]
+  },
+  "vilda_sync.js": {
+    "baseSHA256": "55c1a6e78a0d283b1ca4602366ab2c2dc43f81d96268be94dcfb05504709dab1",
+    "integratedSHA256": "482dfb8a89b6ca8a96a045d5b17cd5f785e7d7708e72a2885b91428cee0cb0bd",
+    "changes": [
+      {
+        "offset": 18235,
+        "before": "var r",
+        "after": "\nvar billingOrigin=epochOrigin;\nif(!billingOrigin && t.startsWith(j()+'/v4/slots/') && t.split('?')[0].endsWith('/snapshot-commit') && o.VildaVault?.captureSyncOperationSession) billingOrigin=LegacySyncSession();\nvar r"
+      },
+      {
+        "offset": 18470,
+        "before": "\");",
+        "after": "\");if(PatientClinicalResponse.status===402){\n  if(billingOrigin){billingOrigin();o.VildaProAccess?.clearEntitlementToken?.();o.VildaSyncIntegration?.warnCloudPublicationRefused?.();}\n  const denied=new Error('Chmura nie przyjęła zmian. Po odnowieniu planu PRO ponów synchronizację.');\n  denied.code='PRO_REQUIRED';denied.status=402;denied.httpStatus=402;throw denied;\n}"
+      },
+      {
+        "offset": 26501,
+        "before": "async function LegacySyncBlob(vault, check, key) {",
+        "after": "var LegacySnapshotHydrated=new WeakMap();\nfunction LegacySnapshotInvalid() {\n  return u('Nie udało się potwierdzić aktualnej wersji kopii. Spróbuj ponownie po połączeniu z serwerem.','SYNC_SNAPSHOT_UNVERIFIED');\n}\nfunction LegacySnapshotMatch(a,b) {\n  return a.revision === b.revision && a.etag === b.etag && a.digest === b.digest &&\n    a.bound === b.bound && a.coveredThrough === b.coveredThrough;\n}\nasync function LegacySnapshotDigest(bytes) {\n  var hash=await o.crypto.subtle.digest('SHA-256',bytes);\n  return Array.from(new Uint8Array(hash), x=>x.toString(16).padStart(2,'0')).join('');\n}\nasync function LegacySnapshotHead(material,check) {\n  check(); PatientClinicalRequireLegacy(\"sync-snapshot\");\n  var challenge=Array.from(o.crypto.getRandomValues(new Uint8Array(32)), x=>x.toString(16).padStart(2,'0')).join('');\n  var url=j()+'/v4/slots/'+material.slotId+'/snapshot?challenge='+challenge;\n  var controller=new AbortController(), timer=setTimeout(()=>controller.abort(),Mt), h;\n  try {\n    var response=await fetch(url,{method:'GET',cache:'no-store',redirect:'error',credentials:'omit',\n      headers:{Authorization:'Bearer '+material.authToken},signal:controller.signal});\n    check(); PatientClinicalRequireLegacy(\"sync-snapshot\");\n    if ((response.status===426 || response.status===410) && typeof I().requireSyncEpoch==='function') {\n      await EpochLegacyRejected(j()+'/v1/slots/'+material.slotId,check);\n    }\n    if(!response.ok) throw LegacySnapshotInvalid();\n    h=await o.VildaNetworkBody.json(response,o.VildaNetworkBody.limits.control); check(); PatientClinicalRequireLegacy(\"sync-snapshot\");\n  } finally { clearTimeout(timer); }\n  if (h?.protocol!==1 || h.purpose!=='vilda-full-state' || h.slotId!==material.slotId || h.epoch!==0 ||\n      h.challenge!==challenge || !Number.isSafeInteger(h.revision) || h.revision<0 ||\n      typeof h.registered!=='boolean' || typeof h.bound!=='boolean' || !Number.isSafeInteger(h.coveredThrough) || h.coveredThrough<0 ||\n      (h.etag==='none' ? (h.digest!==null || h.bound || h.coveredThrough!==0) :\n       (!h.registered || h.revision<1 || !/^[0-9a-f]{32}$/.test(h.etag) || !/^[0-9a-f]{64}$/.test(h.digest))) ||\n      (!h.bound && h.coveredThrough!==0)) throw LegacySnapshotInvalid();\n  var vault=I();\n  h.applied=await vault.confirmLegacySnapshot(h,false); check(); PatientClinicalRequireLegacy(\"sync-snapshot\");\n  if (h.applied && K()) {\n    var hydration=LegacySnapshotHydrated.get(vault);\n    h.applied=!!hydration && hydration.digest===h.digest && LegacySyncCurrent(hydration.check);\n  }\n  return h;\n}\nfunction LegacyCheckPayload(payload,head,slotId) {\n  var marker=payload?.fullStateCheckpoint;\n  if (head.bound ? (!marker || marker.purpose!=='vilda-full-state' || marker.epoch!==0 || marker.slotId!==slotId ||\n      marker.revision!==head.revision || marker.coveredThrough!==head.coveredThrough) : marker!==undefined) throw LegacySnapshotInvalid();\n}\nasync function LegacyValidateRead(material,head,bytes,headers,check) {\n  if (Lt(headers.get('ETag'))!==head.etag || await LegacySnapshotDigest(bytes)!==head.digest) throw LegacySnapshotInvalid();"
+      },
+      {
+        "offset": 26563,
+        "before": "  var payload = await vault.exportSyncPayload(",
+        "after": "}\nvar LegacyMergeJobs=new Map();\nfunction LegacyMergeExclusive(vault,check,apply) {\n  var key=Bpw_konto(vault), previous=LegacyMergeJobs.get(key);\n  async function run() {\n    check();\n    // An embedded document can lack Web Locks even while another frame has\n    // them. Persistent clinical stores share the same commit gate in both cases.\n    if (o.indexedDB && !vault.isEphemeralMode?.()) return o.VildaSyncEpoch.withLegacyFullLock(function(){check();return apply();});\n    check(); return apply();\n  }\n  var job=previous ? previous.then(run,run) : run();\n  LegacyMergeJobs.set(key,job);\n  var clear=function(){if(LegacyMergeJobs.get(key)===job)LegacyMergeJobs.delete(key);};\n  job.then(clear,clear);\n  return job;\n}\nasync function LegacySnapshotCurrent(material,head,check) {\n  var latest=await LegacySnapshotHead(material,check);\n  if (!LegacySnapshotMatch(head,latest)) throw LegacySnapshotInvalid();\n  return latest;\n}\nasync function LegacyConfirmApplied(material,head,check) {\n  var vault=I(); check(); await vault.confirmLegacySnapshot(head,true); check();\n  LegacySnapshotHydrated.set(vault,{digest:head.digest,check});\n  if (head.bound && head.coveredThrough) await Bdz_potwierdzBaze(material.slotId,head.coveredThrough,check"
+      },
+      {
+        "offset": 26623,
+        "before": "",
+        "after": "}\nasync function LegacySyncBlob(vault, check, material) {\n  var head=await LegacySnapshotHead(material,check), coveredThrough=Math.max(head.applied ? head.coveredThrough : 0,bt(material.slotId));\n  var payload = await vault.exportSyncPayload(); check();\n  payload=Object.assign({},payload,{fullStateCheckpoint:{purpose:'vilda-full-state',slotId:material.slotId,epoch:0,\n    revision:head.revision+1,coveredThrough:coveredThrough}});\n"
+      },
+      {
+        "offset": 26726,
+        "before": "\n  check()",
+        "after": " check()"
+      },
+      {
+        "offset": 26759,
+        "before": "packed, key);\n  check()",
+        "after": "packed, material.syncEncKey); check();\n  var digest=await LegacySnapshotDigest(body); check()"
+      },
+      {
+        "offset": 26793,
+        "before": "{body: body, rawSize: bytes.length, patientCount: R(payload)",
+        "after": "{body:body,rawSize:bytes.length,patientCount:R(payload),head:head,digest:digest,coveredThrough:coveredThrough"
+      },
+      {
+        "offset": 26873,
+        "before": "Bht0(t,check){PatientClinicalRequireLegacy(\"",
+        "after": "LegacyPublishDraft(material,draft,mode,localEtag,options,check) {\n  check(); PatientClinicalRequireLegacy(\""
+      },
+      {
+        "offset": 26926,
+        "before": "\");var e",
+        "after": "\");\n  var h=draft.head;\n  if (mode==='register' && h.registered) return new Response(null,{status:409});\n  if (mode==='upload' && ((localEtag||'none')!==h.etag || (h.digest && !h.applied))) return new Response(null,{status:412});\n  var query=new URLSearchParams({revision:h.revision+1,previous:h.etag,digest:draft.digest,coveredThrough:draft.coveredThrough});\n  var request={...options,method:'POST',headers:{'Content-Type':'application/octet-stream',Authorization:'Bearer '+material.authToken},body:draft.body};\n  var response=await f(j()+'/v4/slots/'+material.slotId+'/snapshot-commit?'+query,request,Bgz_czas(draft.body)); check();\n  PatientClinicalRequireLegacy(\"sync-push\");\n  if (mode==='register' && response.status===412) return new Response(null,{status:409});\n  if (response.ok) {\n    var receipt=await o.VildaNetworkBody.json(response,o.VildaNetworkBody.limits.control);\n    check(); PatientClinicalRequireLegacy(\"sync-push\");\n    var head=await LegacySnapshotHead(material,check);\n    if (receipt?.etag!==head.etag) throw LegacySnapshotInvalid();\n    if (!head.bound || head.digest!==draft.digest || head.revision!==h.revision+1 || head.coveredThrough!==draft.coveredThrough) throw LegacySnapshotInvalid();\n    await LegacyConfirmApplied(material,head,check);\n    return Response.json({etag:head.etag},{status:response.status});\n  }\n  return response;\n}\nasync function Bht0(t,check){PatientClinicalRequireLegacy(\"sync-push\");const confirmedPublication=o.VildaSyncIntegration?.beginCloudPublication?.();var e"
+      },
+      {
+        "offset": 27113,
+        "before": ".authToken,c=r.authTokenHash,l=r.syncEncKey,d=j",
+        "after": ".authToken,d=j"
+      },
+      {
+        "offset": 27229,
+        "before": ",check,l),g",
+        "after": ",check,r),g"
+      },
+      {
+        "offset": 27981,
+        "before": "=await f(d+\"/v1/slots/\"+n+\"/register\",{method:\"POST\",headers:{\"Content-Type\":\"application/octet-stream\",\"X-Auth-Token-Hash\":c},body:draft.body},Bgz_czas(draft.body));check",
+        "after": "=await LegacyPublishDraft(r,draft,\"register\",null,{},check);check"
+      },
+      {
+        "offset": 28167,
+        "before": "==201){var",
+        "after": "==201||v.status===200){var"
+      },
+      {
+        "offset": 28614,
+        "before": "byteLength};return y",
+        "after": "byteLength};confirmedPublication?.();return y"
+      },
+      {
+        "offset": 29240,
+        "before": ",check,l);check",
+        "after": ",check,r);check"
+      },
+      {
+        "offset": 30047,
+        "before": ",check,l);check",
+        "after": ",check,r);check"
+      },
+      {
+        "offset": 31641,
+        "before": ")}}var Tt={\"Content-Type\":\"application/octet-stream\",Authorization:\"Bearer \"+i};s.localEtag&&(Tt[\"If-Match\"]='\"'+s.localEtag+'\"');Brv_stop(n);var mt={method:\"PUT\",headers:Tt,body:draft.body};try",
+        "after": ")}}Brv_stop(n);var mt={};try"
+      },
+      {
+        "offset": 31969,
+        "before": "=await f(d+\"/v1/slots/\"+n+\"/blob\",mt,Bgz_czas(draft.body));check",
+        "after": "=await LegacyPublishDraft(r,draft,\"upload\",s.localEtag,mt,check);check"
+      },
+      {
+        "offset": 32314,
+        "before": "byteLength};return y",
+        "after": "byteLength};confirmedPublication?.();return y"
+      },
+      {
+        "offset": 32487,
+        "before": ",check,l",
+        "after": ",check,r"
+      },
+      {
+        "offset": 33587,
+        "before": "var tt=\"vilda-sync",
+        "after": "// V1 changes slots on identity rotation. Epoch 0 cannot share a watermark with V4.\nvar tt=\"vilda-sync-cursor-v2:0:\", volatileCursors=new Map();\nfunction Bdz_nietrwaly() {\n  var vault=o.VildaVault;\n  return Bdz_jednorazowy() || !!(vault && typeof vault.isCloudOnlyMode==='function' && vault.isCloudOnlyMode());\n}\nfunction Bdz_scope(slot) {\n  var uid=Bpw_konto(o.VildaVault);\n  return typeof uid==='string' && uid ? slot+':'+encodeURIComponent(uid) : slot;\n}\nfunction bt(slot) {\n  slot=Bdz_scope(slot);\n  if(Bdz_nietrwaly()) {\n    var entry=volatileCursors.get(slot);\n    return entry && entry.generation===WorkspaceSyncGeneration ? entry.sequence : 0;\n  }\n  var raw=o.localStorage && o.localStorage.getItem(tt+slot);\n  var seq=Number(raw);\n  return raw!==null && String(seq)===raw && Number.isSafeInteger(seq) && seq>=0 ? seq : 0;\n}\nfunction Kt(slot,seq) {\n  slot=Bdz_scope(slot);\n  PatientClinicalRequireLegacy(\"sync-cursor-write\");\n  if(!Number.isSafeInteger(seq) || seq<0) throw new Error('SYNC_CURSOR_INVALID');\n  if(Bdz_nietrwaly()) { volatileCursors.set(slot,{generation:WorkspaceSyncGeneration,sequence:seq}); return; }\n  if(!o.localStorage) throw new Error('SYNC_CURSOR_UNAVAILABLE');\n  o.localStorage.setItem(tt+slot,String(seq));\n}\nfunction St(slot) {\n  var scope=Bdz_scope(slot);\n  volatileCursors.delete(scope);\n  try { if (o.localStorage) { o.localStorage.removeItem(tt+scope); o.localStorage.removeItem('vilda-sync"
+      },
+      {
+        "offset": 33612,
+        "before": "-v1:\";function bt(t){try{if(!o.localStorage)return 0;var e=parseInt(o.localStorage.getItem(tt+t),10);return isFinite(e)&&e>=0?e:0}catch{return 0}}function Kt(t,e){PatientClinicalRequireLegacy(\"sync-cursor-write\");try{o.localStorage&&typeof e==\"number\"&&isFinite(e)&&e>=0&&o.localStorage.setItem(tt+t,String(e))}catch(a){}}function St(t){try{o.localStorage&&o.localStorage.removeItem(tt+t)}catch(e){}}/* P-SYNC-STRAZNIK (uwaga Codex P1 do #518): delta, ktorej scalenie konczy sie MERGE_BUSY (blokada pacjenta zajeta dluzej niz limit), nie moze zostac potwierdzona. Dotad catch{} ja polykal, a Yt i tak przesuwal kursor na headSeq — zmiany z tej delty nie bylo, dopoki nadawca nie wyslal pelnego stanu. Teraz MERGE_BUSY konczy partie (bez 30 s na kazda kolejna delte), Bsp=prawda, a Yt nie przesuwa kursora: nastepne pobranie stosuje partie od nowa (scalanie jest odporne na powtorzenie). Inne bledy jak dotad: zla delta nie blokuje kolejki. */var Bsp=!1;async function wt(t,e){PatientClinicalRequireLegacy",
+        "after": "-v1:'+slot); } } catch {}\n}\nvar Bsp=!1;async function wt(t,e,slot){PatientClinicalRequireLegacy"
+      },
+      {
+        "offset": 35207,
+        "before": ";var i=await e.applyEncryptedDelta",
+        "after": ";var expected=await Bzd_expected(slot,n,Bzd_wlasneCzytaj(slot));if(!expected||Bul())break;var i=await e.applyEncryptedDelta"
+      },
+      {
+        "offset": 35242,
+        "before": "n.payload);PatientClinicalRequireLegacy",
+        "after": "n.payload,expected);PatientClinicalRequireLegacy"
+      },
+      {
+        "offset": 36771,
+        "before": "c,r)&&",
+        "after": "c,r,t)&&"
+      },
+      {
+        "offset": 36818,
+        "before": "a,r){Bsp=!1;var n",
+        "after": "a,r,w){\n  var n"
+      },
+      {
+        "offset": 36838,
+        "before": "(t),i=await ",
+        "after": "(t);\n  var response=await "
+      },
+      {
+        "offset": 36885,
+        "before": "\"+n,{method",
+        "after": "\"+n+\"&limit=\"+Bdz_LIMIT,{method"
+      },
+      {
+        "offset": 36943,
+        "before": "Btr_LIMIT_STRONY_MS);if(!(!i||!i.ok)){var c=await Btr_json(i),l=c&&Array.isArray(c.deltas)?c.deltas:[],s=l.length?await wt(l,r):!1;/* P-SYNC-KURSOR (plan synchronizacji przyrostowej, etap 0): kursor idzie na najwyzszy numer delty, ktora ta partia naprawde zwrocila, a nie na headSeq. Worker v36 nadaje numer w SlotHub przed zapisem delty do R2 (zapis po odpowiedzi, w waitUntil), a blad listy R2 daje pusta liste z biezacym headSeq. Dotad kursor przeskakiwal wtedy na headSeq i delt, ktorych jeszcze nie bylo w dzienniku, nikt juz nie pobieral. Teraz nastepne pobranie pyta od ostatniej zwroconej. Luka u dolu (dziennik przyciety: 200 delt, 3 dni) nie zatrzymuje kursora; tresc takiej delty przychodzi z pelna wysylka nadawcy, ktora Y() pobiera po zmianie ETagu. MERGE_BUSY jak dotad: kursor stoi. */for(var Bkm=n,Bki=0;Bki<l.length;Bki++){var Bks=l[Bki]&&l[Bki].seq;typeof Bks==\"number\"&&isFinite(Bks)&&Bks>Bkm&&(Bkm=Bks)}PatientClinicalRequireLegacy(\"sync-cursor\");Bkm>n&&!Bsp&&Kt(t,Bkm),s&&Et(\"changes-drain\")}}",
+        "after": "Btr_LIMIT_STRONY_MS);\n  if (!response || !response.ok || !Bdz_otwarty(r)) return;\n  var page=await Btr_json(response);\n  if (!page || !Array.isArray(page.deltas) || !Bdz_otwarty(r)) return;\n  var result=w || Bdz_wynik('legacy',n);\n  if (page.cursorAhead===true || page.requiresBase===true) {\n    result.stop=page.cursorAhead===true?'ahead':'base';\n    Bzd_wymusPobranie(t,result,result.stop);\n    return;\n  }\n  await Bdz_legacyStrona(t,n,page.deltas,r,result);\n  if (result.zmiana && Bdz_otwarty(r)) Et('changes-drain');\n}\n"
+      },
+      {
+        "offset": 45015,
+        "before": "function pull",
+        "after": "async function pull"
+      },
+      {
+        "offset": 45029,
+        "before": ") { return ",
+        "after": ") {\n    var locks=Bpw_lk(), started=false;\n    if (locks) try {\n      return await locks.request('vilda-legacy-full:'+Bpw_konto(I()),{mode:'exclusive'},function(){\n        started=true; check(); return "
+      },
+      {
+        "offset": 45048,
+        "before": "(check, slotId); ",
+        "after": "(check,slotId);\n      });\n    } catch (error) { if (started) throw error; }\n    check(); return Bpw_pull(check,slotId);\n  "
+      },
+      {
+        "offset": 46642,
+        "before": "){if",
+        "after": ",expected){if"
+      },
+      {
+        "offset": 46670,
+        "before": "applyEncryptedDelta(x",
+        "after": "applyEncryptedDelta(x,expected"
+      },
+      {
+        "offset": 51465,
+        "before": "",
+        "after": ", events: out"
+      },
+      {
+        "offset": 55165,
+        "before": "Bzd_wlasneDopisz(slot",
+        "after": "await Bzd_wlasneDopisz(slot"
+      },
+      {
+        "offset": 55188,
+        "before": "w.accepted",
+        "after": "w.accepted, p.events"
+      },
+      {
+        "offset": 56323,
+        "before": " (E2-PR4c; plan docs/SYNC_PRZYROSTOWA_PLAN.md 3.3 \"drainChanges\" kroki 2-5, wiersz 8c; decyzje\n   wlasciciela 2026-11-11 nr 5 i 6): drenaz zdarzen dziennika z kwarantanna. USPIONE: wylacznie przy wlaczonym dzienniku\n   (Bze_isEventLogEnabled() === true na starcie drenazu stronami); bez dziennika Bdz_drenaz, Bdz_B, Bpw_pull i pushEvents\n   jak dotad, bez zadnego odczytu i zapisu z tego bloku poza odczytem wlacznika.\n   Wiersz z trescia: eid z pierscienia wlasnych zdarzen (ostatnie 500 przyjete przez pushEvents w tym slocie,\n   vilda-sync-own-eids-v1:<slot>) — pominiety bez scalenia, kursor idzie. Inny — applyEncryptedEvent sejfu przez opakowanie\n   konta (straznik formatu klinicznego jak w Bdz_zastosuj): applied — zastosowane; unreadable — quarantinePut (wiersz\n   /changes: seq, eid, payload; appVersion z SW_VERSION — wiadomosc VILDA_WERSJA przez MessageChannel, raz na dokument,\n   2 s, jak P-WERSJA-APLIKACJI; bez odpowiedzi null), kursor idzie; nieudany zapis — stop 'kwarantanna', kursor przed\n   wierszem; locked i session-changed — stop 'blokada'; busy — stop 'busy' (kody CARE_* — onSyncError jak w wt);\n   apply-error — stop 'zastosowanie', kursor przed wierszem, licznik prob w pamieci dokumentu (decyzja 6 z 2026-10-29).\n   Kod SYNC_DB_SCHEMA z dowolnej operacji magazynu: do konca przebiegu bez operacji na bazie kolejki.\n   Ponowienie kwarantanny (raz na dokument i slot, przed pierwszym drenazem): wiersz wlasnego eid — usuniety; wiersz\n   innego slotu (po rotacji tozsamosci) — jedna proba, potem usuniety; wiersz biezacego slotu z wersja inna niz biezaca\n   (znana) — proba rosnaco po seq: applied — usuniety, drenaz rusza od jego numeru (sufiks; kursor tylko w gore), nadal\n   nieczytelny — quarantinePut z nowa wersja; inny wynik konczy ponowienia (nastepny drenaz od nowa).\n   requiresBase: kursor oldestSeq - 1 i drenaz dalej; cursorAhead: kursor headSeq; dziura: przy pierwszym wykryciu tej\n   dziury — kazde z nich zapamietuje wymuszone pelne pobranie (tylko pamiec): nastepne Bpw_pull pobiera GET /blob bez\n   If-None-Match, znacznik zdjety po scaleniu albo 404 (decyzja 6 z 2026-11-11; przeskok dziury przy trzecim drenazu\n   zostaje). Na koncu drenazu przy otwartym sejfie: appliedUpTo := kursor albo min(kwarantanna slotu) - 1\n   (vilda-sync-applied-v1:<slot>, zapis tylko przy zmianie); stop 'head' — markSyncCaughtUp sejfu.\n   Jeden drenaz po trwajacym: drugie pobranie tego samego slotu w trakcie drenazu dostaje obietnice jednego drenazu po\n   biezacym (kolejne prosby dolaczaja), wiec czekajNaDrenaz siega headSeq z chwili wywolania.\n   Slady P-SYNC-SLAD (VildaAuditLog przy odblokowanym sejfie) wylacznie z resultSummary albo liczb: sync.event.unreadable\n   (nowy wpis kwarantanny), sync.event.error (pierwsza proba bledu zastosowania), sync.quarantine.failed (powod i kod;\n   raz na wiersz i kod), sync.gap (od, do, proby). Operacje kolejki i kwarantanny sprawdzaja sesje tak jak zapis karty\n   (P-SESJA-ZAPISU): zmiana sesji w trakcie konczy operacje bez zapisu. Tabela: ALGORITHMS P-SYNC-DRENAZ-ZDARZEN",
+        "after": ": odbiorca sprawdza uwierzytelniona tozsamosc koperty przed\n   scaleniem lub rozpoznaniem echa. Lokalny wpis echa obejmuje skrot konkretnych\n   wyslanych bajtow. Starsze koperty sa scalane idempotentnie. Kwarantanna\n   przechowuje pierwszy nieczytelny wpis do ponowienia od tego samego kursora.\n   Potwierdzony kursor jest osobny dla profilu, slotu i generacji protokolu"
+      },
+      {
+        "offset": 59675,
+        "before": "var Bzd_sprawdzone = Object.create(null);    // slot -> ponowienie kwarantanny wykonane w tym dokumencie\n",
+        "after": ""
+      },
+      {
+        "offset": 60322,
+        "before": "",
+        "after": ",scope=Bdz_scope(t)"
+      },
+      {
+        "offset": 60342,
+        "before": "s = o.localStorage && o.localStorage",
+        "after": "entries=JSON.parse(o.localStorage"
+      },
+      {
+        "offset": 60379,
+        "before": "getItem(Bzd_K_WLASNE + t), l = s ? JSON.parse(s) : [];\n    return new Set(Array.isArray(l) ? l.filter(function (x) { return typeof x == 'string' &&",
+        "after": "getItem(Bzd_K_WLASNE+scope) || '[]');\n    return new Map(entries.filter(function (e) {\n      return e &&"
+      },
+      {
+        "offset": 60534,
+        "before": ".test(x); }) : []);\n  ",
+        "after": ".test(e.eid) && /^[a-f0-9]{64}$/.test(e.digest);\n    }).map(function (e) { return [e.eid,e.digest]; }));\n  "
+      },
+      {
+        "offset": 60557,
+        "before": " catch (x) { return new Set",
+        "after": " catch { return new Map"
+      },
+      {
+        "offset": 60592,
+        "before": "/* pushEvents przy 200 (tylko z dziennikiem): eid przyjetych (takze dup) na koniec pierscienia, bez powtorzen, 500 ostatnich. */\nfunction Bzd_wlasneDopisz(t, przyjete",
+        "after": "async function Bzd_digest(slot,eid,env) {\n  var bytes=new TextEncoder().encode(JSON.stringify(['vilda-sync-event',slot,0,eid,env.iv,env.data,env.z??null,env.aad??0]));\n  var hash=await o.crypto.subtle.digest('SHA-256',bytes);\n  return Array.from(new Uint8Array(hash),function (b) { return b.toString(16).padStart(2,'0'); }).join('');\n}\nasync function Bzd_wlasneDopisz(slot,accepted,events"
+      },
+      {
+        "offset": 60774,
+        "before": "if (!o.localStorage || typeof t != 'string' || !t) return;\n    var s = o.localStorage.getItem(Bzd_K_WLASNE + t), l = [];\n    try { l = s ? JSON.parse(s) : []; } catch (x) { l = []; }\n    if (!Array.isArray(l)) l = [];\n    var jest = new Set(l);\n    for (var i = 0; i < przyjete.length; i++) {\n      var e = przyjete[i] && przyjete[i].eid;\n      if (typeof e == 'string' && Bze_EID.test(e) && !jest.has(e)) { l.push(e); jest.add(e); }\n    }\n    if (l.length > Bzd_WLASNE_MAX) l = l.slice(l.length - Bzd_WLASNE_MAX);\n    o.localStorage.setItem(Bzd_K_WLASNE + t, JSON.stringify(l));\n  } catch (x) { /* bez pierscienia: wlasne zdarzenia scalane jak cudze (scalanie idempotentne) */ }",
+        "after": "var scope=Bdz_scope(slot), ids=new Set(accepted.map(function (e) { return e.eid; }));\n    var receipts=await Promise.all(events.filter(function (e) { return ids.has(e.eid); }).map(async function (e) {\n      return [e.eid,await Bzd_digest(slot,e.eid,e)];\n    }));\n    var known=Bzd_wlasneCzytaj(slot,scope);\n    for (var entry of receipts) known.set(entry[0],entry[1]);\n    o.localStorage.setItem(Bzd_K_WLASNE+scope,JSON.stringify(Array.from(known,function (e) {\n      return {eid:e[0],digest:e[1]};\n    }).slice(-Bzd_WLASNE_MAX)));\n  } catch { /* Missing receipt makes a later echo use the ordinary idempotent merge. */ }\n}\nasync function Bzd_expected(slot,row,known) {\n  var expected={slotId:slot,epoch:0,eid:row.eid,own:false};\n  var digest=known.get(row.eid);\n  if (digest) {\n    if (await Bzd_digest(slot,row.eid,row.payload)!==digest) return null;\n    expected.own=true;\n  }\n  return expected;"
+      },
+      {
+        "offset": 63552,
+        "before": "function Bzd_czyWlasny(w, d) { var st = Bzd_stan.get(w); return !!(st && typeof d.eid == 'string' && st.wlasne.has(d.eid)); }\n",
+        "after": ""
+      },
+      {
+        "offset": 64147,
+        "before": "x =",
+        "after": "var expected=await Bzd_expected(t,d,Bzd_stan.get(w).wlasne);\n  if (!expected) return 'identity';\n  if (!Bdz_otwarty(r)) return 'blokada';\n  x ="
+      },
+      {
+        "offset": 64179,
+        "before": "d.payload",
+        "after": "d.payload,expected"
+      },
+      {
+        "offset": 64404,
+        "before": "",
+        "after": "  if (st === 'verified-echo') return 'wlasne';\n  if (st === 'unreadable' && x.reason === 'identity') return 'identity';\n"
+      },
+      {
+        "offset": 66198,
+        "before": "function Bzd_koperta(q) {\n  var env = { iv: q.iv, data: q.data };\n  if (q.z !== undefined) env.z = q.z;\n  if (q.aad !== undefined) env.aad = q.aad;\n  return env;\n}\n/* Ponowienie kwarantanny (raz na dokument i slot). Wynik: najmniejszy seq biezacego slotu po udanym ponowieniu\n   (start sufiksu) albo null. */\nasync function Bzd_ponow(t, r, w) {\n  if (Bzd_sprawdzone[t]) return null;\n  var L = r.zdarzenia, st = Bzd_stan.get(w);\n  var lista = await L.quarantineList();\n  if (!Bdz_otwarty(r) || !Bzd_baza(w, lista)) return null;\n  var wiersze = (Array.isArray(lista.wiersze) ? lista.wiersze : []).filter(function (q) {\n    return q && typeof q.slotId == 'string' && Number.isSafeInteger(q.seq);\n  }).sort(function (a, b) { return a.slotId < b.slotId ? -1 : a.slotId > b.slotId ? 1 : a.seq - b.seq; });\n  var wersja = wiersze.length ? await Bzd_zapytajWersje() : null, od = null;\n  if (!Bdz_otwarty(r)) return null;\n  for (var i = 0; i < wiersze.length; i++) {\n    var q = wiersze[i], biez = q.slotId === t;\n    if (typeof q.eid == 'string' && st.wlasne.has(q.eid)) {\n      if (!Bzd_baza(w, await L.quarantineRelease([q.seq], { slotId: q.slotId })) || !Bdz_otwarty(r)) return od;\n      w.wlasneWKwarantannie += 1;\n      continue;\n    }\n    if (biez && (wersja === null || q.appVersion === wersja)) continue;\n    var env = Bzd_koperta(q);\n    PatientClinicalRequireLegacy('apply-sync-delta');\n    var x = await L.applyEncryptedEvent(env);\n    PatientClinicalRequireLegacy('apply-sync-delta');\n    if (!Bdz_otwarty(r)) return od;\n    var s = x && x.status;\n    if (s === 'applied' && Bdz_czyZmiana(x.result)) w.zmiana = !0;\n    if (!biez) {\n      if (s !== 'applied' && s !== 'unreadable' && s !== 'apply-error') return od;\n      if (!Bzd_baza(w, await L.quarantineRelease([q.seq], { slotId: q.slotId })) || !Bdz_otwarty(r)) return od;\n      w.innySlot += 1;\n      continue;\n    }\n    if (s === 'applied') {\n      if (!Bzd_baza(w, await L.quarantineRelease([q.seq], { slotId: t })) || !Bdz_otwarty(r)) return od;\n      w.ponowione += 1;\n      if (od === null || q.seq < od) od = q.seq;\n      continue;\n    }\n    if (s !== 'unreadable') return od;\n    if (!Bzd_baza(w, await L.quarantinePut({ seq: q.seq, eid: q.eid, payload: env }, x, { slotId: t, appVersion: wersja })) || !Bdz_otwarty(r)) return od;\n  }\n  Bzd_sprawdzone[t] = !0;\n  return od;\n}\n/* Koniec drenazu przy otwartym sejfie: appliedUpTo, a przy stop 'head' — markSyncCaughtUp. *",
+        "after": "/* A quarantined row can be released only after the verified contiguous prefix covers it. *"
+      },
+      {
+        "offset": 68665,
+        "before": "(t, r, w) ",
+        "after": "(t,r,w) "
+      },
+      {
+        "offset": 68702,
+        "before": "w.stop === 'format'",
+        "after": "w.stop==='format'"
+      },
+      {
+        "offset": 68733,
+        "before": "var L = r.zdarzenia, v = ",
+        "after": "var L=r.zdarzenia, floor="
+      },
+      {
+        "offset": 68798,
+        "before": "mn = await L",
+        "after": "min=await L"
+      },
+      {
+        "offset": 68811,
+        "before": "quarantineMinSeq({ slotId: t ",
+        "after": "quarantineMinSeq({slotId:t"
+      },
+      {
+        "offset": 68896,
+        "before": " mn)) ",
+        "after": "min)) "
+      },
+      {
+        "offset": 68920,
+        "before": ".isSafeInteger(mn.seq)",
+        "after": ".isSafeInteger(min.seq)"
+      },
+      {
+        "offset": 68943,
+        "before": "&& mn.seq - 1 < v) v = mn.seq - 1;\n      w.appliedUpTo = v",
+        "after": "&& min.seq<=floor) {\n        var list=await L.quarantineList({slotId:t});\n        if (!Bdz_otwarty(r)) return;\n        if (Bzd_baza(w,list)) {\n          var covered=list.wiersze.filter(function (q) { return q.slotId===t && q.seq<=floor; });\n          var released=await L.quarantineRelease(covered.map(function(q){return q.seq;}),{slotId:t});\n          if (!Bdz_otwarty(r)) return;\n          if (Bzd_baza(w,released)) w.ponowione=released.usuniete.length;\n        }\n      }\n      w.appliedUpTo=floor"
+      },
+      {
+        "offset": 69081,
+        "before": " + t) !== String(v)) ",
+        "after": "+Bdz_scope(t))!==String(floor)) "
+      },
+      {
+        "offset": 69117,
+        "before": "setItem(Bzd_K_APPLIED + t, String(v));",
+        "after": "setItem(Bzd_K_APPLIED+Bdz_scope(t),String(floor));"
+      },
+      {
+        "offset": 69162,
+        "before": "} catch (x)",
+        "after": "} catch"
+      },
+      {
+        "offset": 69199,
+        "before": " === 'head'",
+        "after": "==='head'"
+      },
+      {
+        "offset": 69221,
+        "before": "L.markSyncCaughtUp == 'function'",
+        "after": "L.markSyncCaughtUp==='function'"
+      },
+      {
+        "offset": 69279,
+        "before": "(); // metadane konta, nie baza kolejki",
+        "after": "();"
+      },
+      {
+        "offset": 69771,
+        "before": "var od = await Bzd_ponow(t, r, w);\n  if (!Bdz_otwarty(r)) { w.stop = 'blokada'; return; }\n  await Bdz_drenaz",
+        "after": "await Bdz_drenaz"
+      },
+      {
+        "offset": 69888,
+        "before": " r, od !== null && od < n ? od :",
+        "after": " r,"
+      },
+      {
+        "offset": 88319,
+        "before": "",
+        "after": "async "
+      },
+      {
+        "offset": 88626,
+        "before": "Bzd_wlasneDopisz(mat",
+        "after": "await Bzd_wlasneDopisz(mat"
+      },
+      {
+        "offset": 88655,
+        "before": "a.accepted",
+        "after": "a.accepted, pt.events"
+      },
+      {
+        "offset": 94328,
+        "before": " {type:'delta', payload, seq, eid, stored} (applyRealtimeFrame, wola integracja): wlasny eid\n     (pierscien slotu) — bez scalenia; inaczej applyEncryptedEvent sejfu (opakowanie konta, sesja jak drenaz);\n     applied i seq calkowite rowne kursor + 1 — kursor (tylko w gore) i appliedUpTo o jeden, gdy appliedUpTo rownal\n     sie kursorowi (pusta kwarantanna); kazde inne seq, ramka bez seq (stored:false) i inny status — kursor bez zmian,\n     drenaz dojdzie do zdarzenia (nieczytelne trafi wtedy do kwarantanny). Bez dziennika { ok: false, powod:\n     'wylaczone' } — integracja stosuje delte jak dotad. Nigdy nie rzuca",
+        "after": ": sprawdzenie kolejnego seq, tozsamosci koperty i aktualnej sesji.\n     Potwierdzony zapis dotyczy wylacznie zastosowanego wiersza lub zweryfikowanego\n     echa. Ramka poza kolejnoscia czeka na zwykly drenaz"
+      },
+      {
+        "offset": 97556,
+        "before": "mat =",
+        "after": "check=LegacySyncSession(), mat ="
+      },
+      {
+        "offset": 97568,
+        "before": "v.getSyncMaterial",
+        "after": "v.getSyncMaterial();\n    check"
+      },
+      {
+        "offset": 97722,
+        "before": " = mat.slotId, eid = typeof fr.eid == 'string' ? fr.eid : null;\n    if (eid && Bzd_wlasneCzytaj(slot).has(eid)) return { ok: !0, powod: null, status: 'wlasne', kursor: !1, zmiana: !1 };\n    var kursor = bt(slot);\n    PatientClinicalRequireLegacy('apply-sync-delta');\n    var x = await L.applyEncryptedEvent(fr.payload);\n    PatientClinicalRequireLegacy('apply-sync-delta');\n    var st = x && typeof x.status == 'string' ? x.status : 'blad';\n    if (!Bns_sejf() || Bns_konto(v) !== uid) return { ok: !1, powod: 'sesja', status: st };\n    if (st !== 'applied') return { ok: !0, powod: null, status: st, kursor: !1, zmiana: !1 };\n    var zm = Bdz_czyZmiana(x.result), nast = Number.isInteger(fr.seq) && fr.seq === kursor + 1;\n    if (nast) {\n      Bdz_kursorWGore(slot, ",
+        "after": "=mat.slotId;\n    return await Bdz_zBlokada(slot,async function () {\n      check();\n      if (!Number.isSafeInteger(fr.seq) || fr.seq!==bt(slot)+1 || fr.gap===true || fr.stored===false) return {ok:false,powod:'kolejnosc',kursor:false,zmiana:false};\n      var expected=await Bzd_expected(slot,fr,Bzd_wlasneCzytaj(slot));\n      check();\n      if (!expected) return {ok:false,powod:'identity',kursor:false,zmiana:false};\n      PatientClinicalRequireLegacy('apply-sync-delta');\n      var x=await L.applyEncryptedEvent(fr.payload,expected);\n      check(); PatientClinicalRequireLegacy('apply-sync-delta');\n      if (!x || (x.status!=='applied' && x.status!=='verified-echo')) return {ok:false,powod:x && x.reason || 'zastosowanie',status:x && x.status,kursor:false,zmiana:false};\n      Bdz_kursorWGore(slot,"
+      },
+      {
+        "offset": 98576,
+        "before": " + slot) === String(kursor)) ",
+        "after": "+Bdz_scope(slot))===String(fr.seq-1)) "
+      },
+      {
+        "offset": 98620,
+        "before": "setItem(Bzd_K_APPLIED + slot, String(fr",
+        "after": "setItem(Bzd_K_APPLIED+Bdz_scope(slot),String(fr"
+      },
+      {
+        "offset": 98674,
+        "before": " catch (y2) {}\n    }\n    return { ok: !0, powod: null, status: st, kursor: nast, zmiana: zm }",
+        "after": " catch {}\n      return {ok:true,powod:null,status:x.status==='verified-echo'?'wlasne':x.status,kursor:true,zmiana:Bdz_czyZmiana(x.result)};\n    })"
+      },
+      {
+        "offset": 98860,
+        "before": "",
+        "after": "x && x.code==='SESSION_CHANGED' ? 'sesja' : "
+      },
+      {
+        "offset": 99915,
+        "before": "jak P-SYNC-KURSOR: najwyzszy wiersz o rozstrzygnietym wyniku, zapis tylko w gore",
+        "after": "potwierdza ciagly przetworzony prefiks. Luka lub blad zatrzymuje przed wierszem"
+      },
+      {
+        "offset": 100914,
+        "before": "Tabela stopow: ALGORITHMS P-SYNC-STRONY",
+        "after": "Potwierdzony pelny stan moze pokryc przyciety zakres"
+      },
+      {
+        "offset": 101228,
+        "before": ", Bdz_DZIURA_PROBY = 3",
+        "after": ""
+      },
+      {
+        "offset": 107345,
+        "before": "d, r",
+        "after": "t, d, r, known"
+      },
+      {
+        "offset": 107469,
+        "before": "i =",
+        "after": "var expected=await Bzd_expected(t,d,known);\n    if (!expected) return 'identity';\n    if (!Bdz_otwarty(r)) return 'blokada';\n    i ="
+      },
+      {
+        "offset": 107501,
+        "before": "d.payload",
+        "after": "d.payload,expected"
+      },
+      {
+        "offset": 108005,
+        "before": "",
+        "after": "  if (i.verifiedEventEcho===true && expected.own) return 'wlasne';\n"
+      },
+      {
+        "offset": 108191,
+        "before": " v) { PatientClinicalRequireLegacy('",
+        "after": "v) {\n  PatientClinicalRequireLegacy('"
+      },
+      {
+        "offset": 108238,
+        "before": "'); if (v > bt(t",
+        "after": "');\n  if (v>bt(t"
+      },
+      {
+        "offset": 108259,
+        "before": "(t, v); ",
+        "after": "(t,v);\n}\nvar Bdz_kolejki=new Map();\nfunction Bdz_zBlokada(slot,fn) {\n  var locks=o.navigator && o.navigator.locks;\n  if (locks && typeof locks.request==='function') return locks.request('vilda-changes-v2:'+slot,{mode:'exclusive'},fn);\n  var previous=Bdz_kolejki.get(slot) || Promise.resolve();\n  var operation=previous.then(fn,fn);\n  Bdz_kolejki.set(slot,operation);\n  return operation.finally(function () { if (Bdz_kolejki.get(slot)===operation) Bdz_kolejki.delete(slot); });\n}\n// Only the authenticated watermark in an already merged full snapshot can cover pruned history.\nfunction Bdz_potwierdzBaze(slot,coveredThrough,check) {\n  return Bdz_zBlokada(slot,function () {\n    check();\n    if (Number.isSafeInteger(coveredThrough) && coveredThrough>0) Bdz_kursorWGore(slot,coveredThrough);\n  });\n"
+      },
+      {
+        "offset": 109979,
+        "before": "* Odpowiedz w ksztalcie legacy na zadanie z limit (cofniety v36 ignoruje limit): regula Yt — wt, straznik \"sync-cursor\",\n   kursor := max seq, gdy partia nie przerwana (Bsp); zmiana dopiero po zapisie kursora (jak w Yt: Kt przed Et). */\nasync function Bdz_legacyStrona(t, n, l, r, w) {\n  w.wierszy += l.length;\n  var zm = await wt(l, r);\n  PatientClinicalRequireLegacy('sync-cursor');\n  ",
+        "after": "/ All transports commit only a contiguous prefix. A crash before the watermark is\n// written retries the idempotent merge. A saved watermark skips that merge on restart.\nasync function Bdz_wiersze(t,n,rows,r,w) {\n  var next=n+1, known=w.dziennik ? null : Bzd_wlasneCzytaj(t);\n  "
+      },
+      {
+        "offset": 110372,
+        "before": "(var m = n, k = 0; k < l.length; k++) {\n    var q = l[k] && l[k].seq;\n    if (typeof q == 'number' && isFinite(q) && q > m) m = q",
+        "after": "(var d of rows) {\n    if (!Bdz_otwarty(r)) return 'blokada';\n    if (!d || !Number.isSafeInteger(d.seq) || d.seq<next) return 'ksztalt';\n    if (d.seq>next) {\n      var last=Bdz_dziuraCzytaj(t), attempts=last && last.od===next ? last.proby+1 : 1;\n      w.dziura={od:next,do:d.seq-1,proby:attempts};\n      Bdz_dziuraZapisz(t,w.dziura);\n      if (w.dziennik) Bzd_slad('sync.gap',w.dziura);\n      if (attempts===1) Bzd_wymusPobranie(t,w,'dziura');\n      return 'dziura';\n    }\n    w.wierszy++;\n    if (!d.payload || d.gap===true) { w.zaslepki++; Bzd_wymusPobranie(t,w,'dziura'); return 'zaslepka'; }\n    var outcome=await Bdz_zBlokada(t,async function () {\n      if (!Bdz_otwarty(r)) return 'blokada';\n      var applied=bt(t);\n      if (d.seq<=applied) return 'pokryte';\n      if (d.seq!==applied+1) return 'dziura';\n      var status=w.dziennik ? await Bzd_zastosuj(t,d,r,w) : await Bdz_zastosuj(t,d,r,known);\n      if (!Bdz_otwarty(r)) return 'blokada';\n      if (status==='zmiana' || status==='ok' || status==='wlasne') Bdz_kursorWGore(t,d.seq);\n      return status;\n    });\n    if (outcome==='zmiana') w.zmiana=true;\n    if (outcome==='zmiana' || outcome==='ok') w.zastosowane++;\n    else if (outcome==='wlasne') w.wlasne=(w.wlasne||0)+1;\n    else if (outcome!=='pokryte') {\n      if (outcome==='nieczytelne' || outcome==='identity') w.nieczytelne++;\n      if (outcome==='blad') w.bledy++;\n      return outcome;\n    }\n    next++"
+      },
+      {
+        "offset": 110509,
+        "before": "if (m > n && !Bsp) Bdz_kursorWGore(t, m);\n  if (zm) w.zmiana = true",
+        "after": "return null;\n}\nasync function Bdz_legacyStrona(t,n,rows,r,w) {\n  var stop=await Bdz_wiersze(t,n,rows,r,w);\n  if (stop) w.stop=stop"
+      },
+      {
+        "offset": 112735,
+        "before": "// ahead i base: Bdz_otwarty sprawdzone po json(), bez await po drodze\n    if (c.cursorAhead === true) {\n      // tylko w dol: cursorAhead przy headSeq >= since jest poza kontraktem (v37a: since > headSeq) i podnioslby kursor\n      // nad wiersze, ktorych nikt juz nie pobierze\n      if (c.headSeq >= n) { delete Bdz_api",
+        "after": "if (c.cursorAhead===true || c.requiresBase===true) {\n      w.stop=c.cursorAhead===true ? 'ahead' : 'base';\n      if (c.cursorAhead===true ? c.headSeq>=n : !Number.isSafeInteger(c.oldestSeq) || c.oldestSeq-1<=n) {\n        delete Bdz_api"
+      },
+      {
+        "offset": 113060,
+        "before": "w.stop = 'ksztalt'",
+        "after": "w.stop='ksztalt'"
+      },
+      {
+        "offset": 113079,
+        "before": " return; }\n      PatientClinicalRequireLegacy('sync-cursor');\n      Kt(t, c.headSeq);\n      w.stop = 'ahead';\n      if (w.dziennik === true) Bzd_wymusPobranie(t, w, 'ahead'",
+        "after": " return;\n      }\n      Bzd_wymusPobranie(t,w,w.stop"
+      },
+      {
+        "offset": 113278,
+        "before": "if (c.requiresBase === true) {\n      if (!Number.isSafeInteger(c.oldestSeq) || c.oldestSeq - 1 <= n) {",
+        "after": "var last=c.deltas.length ? c.deltas[c.deltas.length-1] : null;\n    if (c.headSeq<n || c.nextSince!==(last ? last.seq : n) || c.nextSince>c.headSeq) {"
+      },
+      {
+        "offset": 113400,
+        "before": "w.stop = 'ksztalt'",
+        "after": "w.stop='ksztalt'"
+      },
+      {
+        "offset": 113426,
+        "before": "; }\n      Bdz_kursorWGore(t, c.oldestSeq - 1); // nigdy z nextSince: pusta strona po /wipe ma nextSince = since\n      if (w.dziennik !== true) { w.stop = 'base'; return; }\n      Bzd_wymusPobranie(t, w, 'base'); // P-SYNC-DRENAZ-ZDARZEN: drenaz dalej od oldestSeq - 1\n      n = c.oldestSeq - 1;\n      continue;\n    }\n    // zm: zmiana z wierszy tej strony; do w.zmiana dopiero po zapisie kursora (albo przy blokadzie, jak dotad), wiec\n    // stop 'format' nie wysyla vilda:sync-merged za te strone (jak Yt, gdy wt albo straznik kursora rzuca)\n    var ost = n, oczek = n + 1, sw = null, zm = false;\n    if (c.deltas.length) PatientClinicalRequireLegacy('apply-sync-delta'); // jak poczatek wt\n    for (var k = 0; k < c.deltas.length; k++) {\n      var d = c.deltas[k], s = d && d.seq;\n      if (!Number.isSafeInteger(s) || s < oczek) { sw = 'ksztalt'; break; }\n      if (s > oczek) { // dziura: numery oczek..s-1 nie istnieja (w v37a seq jest ciagly)\n        var dz = Bdz_dziuraCzytaj(t), ta = !!dz && dz.od === oczek, proby = ta ? dz.proby + 1 : 1;\n        Bdz_dziuraZapisz(t, { od: oczek, do: s - 1, proby: proby, pierwszaISO: ta && dz.pierwszaISO ? dz.pierwszaISO : new Date().toISOString() });\n        w.dziura = { od: oczek, do: s - 1, proby: proby };\n        if (w.dziennik === true) { Bzd_slad('sync.gap', { od: oczek, do: s - 1, proby: proby }); if (proby === 1) Bzd_wymusPobranie(t, w, 'dziura'); }\n        if (proby < Bdz_DZIURA_PROBY) { sw = 'dziura'; break; }\n        w.przeskok = { od: oczek, do: s - 1 }; // trzeci drenaz z ta sama dziura: kursor nad brakujacymi numerami\n        ost = s - 1; // przy busy na tym wierszu kursor stanie nad dziura (blokada i 'format': bez zapisu z tej strony)\n      }\n      w.wierszy += 1;\n      if (!d.payload || d.gap === true) { w.zaslepki += 1; ost = s; oczek = s + 1; continue; } // jak wt: bez scalenia\n      if (w.dziennik === true && Bzd_czyWlasny(w, d)) { w.wlasne += 1; ost = s; oczek = s + 1; continue; } // P-SYNC-DRENAZ-ZDARZEN\n      var z = w.dziennik === true ? await Bzd_zastosuj(t, d, r, w) : await Bdz_zastosuj(d, r);\n      if (z === 'busy' || z === 'blokada' || z === 'kwarantanna' || z === 'zastosowanie') { sw = z; break; }\n      if (z === 'zmiana') zm = true;\n      if (z === 'zmiana' || z === 'ok') w.zastosowane += 1;\n      else if (z === 'nieczytelne') w.nieczytelne += 1;\n      else w.bledy += 1; // jak dzis w wt: kursor idzie (pelny blob niesie tresc, decyzja 7)\n      ost = s;\n      oczek = s + 1;\n    }\n    // blokada: bez zapisu kursora z tej strony (zmiana jak dotad; vilda:sync-merged tylko przy sejfie otwartym)\n    if (sw === 'blokada' || !Bdz_otwarty(r)) { if (zm) w.zmiana = true; w.stop = 'blokada'; return; }\n    if (ost > n) { Bdz_kursorWGore(t, ost); n = ost; }\n    if (zm) w.zmiana = true;\n    if (sw) { if (sw === 'ksztalt'",
+        "after": "; }\n    var stop=await Bdz_wiersze(t,n,c.deltas,r,w);\n    if (stop) { if (stop==='ksztalt'"
+      },
+      {
+        "offset": 116256,
+        "before": "w.stop = sw; return",
+        "after": "w.stop=stop; return"
+      },
+      {
+        "offset": 116276,
+        "before": " }\n    if (c.deltas.length && c.nextSince !== ost) { delete Bdz_api[a]; w.stop = 'ksztalt'",
+        "after": " }\n    n=bt(t);\n    if (!c.truncated && n<c.headSeq) { w.stop='dziura'; Bzd_wymusPobranie(t,w,'dziura')"
+      },
+      {
+        "offset": 117221,
+        "before": "",
+        "after": ", w"
+      },
+      {
+        "offset": 117606,
+        "before": "",
+        "after": ", w"
+      },
+      {
+        "offset": 119282,
+        "before": "",
+        "after": "tryb !== 'legacy' && w."
+      },
+      {
+        "offset": 123835,
+        "before": "if(c",
+        "after": "var head=await LegacySnapshotHead(e,check);if(c"
+      },
+      {
+        "offset": 124498,
+        "before": "ok){P()",
+        "after": "ok){if(head.registered)throw LegacySnapshotInvalid();P()"
+      },
+      {
+        "offset": 124735,
+        "before": "=s}var Bzd_w",
+        "after": "=s}if((w.etag||'none')!==head.etag || !head.registered)throw LegacySnapshotInvalid();var Bzd_w"
+      },
+      {
+        "offset": 124935,
+        "before": ";if(h&&",
+        "after": ";if(head.applied&&h&&"
+      },
+      {
+        "offset": 125290,
+        "before": ".localEtag;v&&",
+        "after": ".localEtag;head.applied&&v&&"
+      },
+      {
+        "offset": 125523,
+        "before": "304){commitSyncMetadataReset()",
+        "after": "304){if(!head.applied||head.etag!==v)throw LegacySnapshotInvalid();await LegacySnapshotCurrent(e,head,check);commitSyncMetadataReset()"
+      },
+      {
+        "offset": 125792,
+        "before": "404){commitSyncMetadataReset()",
+        "after": "404){if(head.digest)throw LegacySnapshotInvalid();await LegacySnapshotCurrent(e,head,check);commitSyncMetadataReset()"
+      },
+      {
+        "offset": 126186,
+        "before": "\");Bnd_zglos({",
+        "after": "\");await LegacyValidateRead(e,head,x,A.headers,check);Bnd_zglos({"
+      },
+      {
+        "offset": 126662,
+        "before": "\");commitSyncMetadataReset();var et=await ",
+        "after": "\");LegacyCheckPayload(U,head,a);var et=await LegacyMergeExclusive(t,check,async function(){await LegacySnapshotCurrent(e,head,check);var verifiedMerge=await "
+      },
+      {
+        "offset": 126963,
+        "before": "\");var V=Lt(A.headers.get(\"ETag\"))||w",
+        "after": "\");await LegacyConfirmApplied(e,head,check);return verifiedMerge;});commitSyncMetadataReset();var V=head"
+      },
+      {
+        "offset": 134812,
+        "before": "PatientClinicalRequireLegacy(\"restore-prev-blob\");var t=I();y(L",
+        "after": "\n  PatientClinicalRequireLegacy('restore-prev-blob');\n  var vault=I(), checkSession=LegacySyncSession();\n  y(L"
+      },
+      {
+        "offset": 134876,
+        "before": "{operation:\"restore-prev\"});try{var e=await t.getSyncMaterial(),a=e.slotId,r=e.authToken;Brv_stop(a);var n=j(),i=await f(n+\"/v1/slots/\"+a+\"/blob/restore-prev\",{method:\"POST\",headers:{Authorization:\"Bearer \"+r}});if(i.status===404)throw u(\"VildaSync: brak zarchiwizowanej poprzedniej wersji na serwerze.\",\"NO_ARCHIVE\");if(i.status===401)throw u(\"VildaSync: b\\u0142\\u0105d uwierzytelnienia przy przywracaniu.\",\"AUTH_FAILED\");if(!i.ok){var c=await Btr_json(i).catch(Btr_emptyOnInvalidJson);throw u(\"VildaSync: przywracanie nieudane (\"+i.status+\"): \"+(c.error&&c.error.message||\"\"),\"RESTORE_FAILED\",{httpStatus:i.status})}var l=await Btr_json(i);PatientClinicalRequireLegacy(\"restore-prev-blob\");var d=m(a);d.localEtag=null,T(a,d);var s=await Y(),w={restored:l,pull:s};return y(p,{operation:\"restore-prev\",result:w}),w}catch(S){throw y(k,{operation:\"restore-prev\",error:S}),S}",
+        "after": "{operation:'restore-prev'});\n  try {\n    var material=await vault.getSyncMaterial();\n    var check=()=>{checkSession(); Brv_stop(material.slotId);};\n    check();\n    var head=await LegacySnapshotHead(material,check), archive=head.archive;\n    var missing=()=>u('Nie udało się potwierdzić poprzedniej kopii. Bieżące dane są bezpieczne. Możesz użyć własnego pliku kopii.','NO_ARCHIVE');\n    if (!archive || !Number.isSafeInteger(archive.revision) || archive.revision!==head.revision-1 ||\n        !/^[0-9a-f]{64}$/.test(archive.digest) || !/^[0-9a-f]{32}$/.test(archive.etag)) throw missing();\n    var query=new URLSearchParams({etag:archive.etag,digest:archive.digest});\n    var response=await f(j()+'/v4/slots/'+material.slotId+'/snapshot-archive?'+query,{method:'GET',cache:'no-store',\n      headers:{Authorization:'Bearer '+material.authToken}},Bgz_czas({byteLength:o.VildaNetworkBody.limits.blob})); check();\n    if (!response.ok) throw missing();\n    var bytes=await Bnd_czytaj(response,0), historical;\n    try {\n      await LegacyValidateRead(material,archive,bytes,response.headers,check);\n      var plain=await Bgz_rozpakuj(await ut(bytes,material.syncEncKey));\n      historical=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(plain));\n      if(!Array.isArray(historical?.patients)) throw missing();\n      LegacyCheckPayload(historical,archive,material.slotId);\n    } catch { check(); throw missing(); }\n    await LegacySnapshotCurrent(material,head,check);\n    // Hydrate the verified current account before importing the chosen archive:\n    // current tombstones participate in the ordinary merge.\n    var pull=await Y(null,check,material.slotId); check();\n    var merged=await LegacyMergeExclusive(vault,check,async function(){\n      await LegacySnapshotCurrent(material,head,check); check();\n      return vault.mergeSyncPayload(historical);\n    });\n    check(); Qcs(merged && merged.clockSkew || null);\n    var restored=await ht(null,check), result={restored,pull}; check();\n    y(p,{operation:'restore-prev',result}); return result;\n  } catch (error) { y(k,{operation:'restore-prev',error}); throw error; }\n"
+      },
+      {
+        "offset": 160850,
+        "before": "",
+        "after": "legacyHead:LegacySnapshotHead,legacyValidate:LegacyValidateRead,legacyCurrent:LegacySnapshotCurrent,legacyCheckPayload:LegacyCheckPayload,"
+      },
+      {
+        "offset": 161014,
+        "before": "){return",
+        "after": ",expected){return"
+      },
+      {
+        "offset": 161043,
+        "before": "applyEncryptedEvent(payload",
+        "after": "applyEncryptedEvent(payload,expected"
+      }
+    ]
+  },
+  "vilda_sync_integration.js": {
+    "baseSHA256": "3bf9ff3e6ffc1ffd7a884239623c5d93fb1f86401452a66430e1ffb84b4028b6",
+    "integratedSHA256": "2a86c7c3913ab773882ba53532b42d012c0adb5dbd16b5d08e4a7d47a9452781",
+    "changes": [
+      {
+        "offset": 798,
+        "before": "",
+        "after": "var DirectDeltaGeneration = 0;\nfunction DirectDeltaSession(vault) {\n  var owner = WorkspaceIntegrationOwner(vault), generation = DirectDeltaGeneration;\n  var hasToken = typeof vault.captureSyncOperationSession === 'function' && typeof vault.assertSyncOperationSession === 'function';\n  var token = hasToken ? vault.captureSyncOperationSession() : null;\n  return function () {\n    if (s() !== vault || generation !== DirectDeltaGeneration || WorkspaceIntegrationOwner(vault) !== owner\n        || typeof vault.isUnlocked === 'function' && !vault.isUnlocked()) return false;\n    if (hasToken) vault.assertSyncOperationSession(token);\n    return true;\n  };\n}\n"
+      },
+      {
+        "offset": 32827,
+        "before": "return WorkspaceIntegrationStart",
+        "after": "DirectDeltaGeneration++;return WorkspaceIntegrationStart"
+      },
+      {
+        "offset": 35508,
+        "before": "(){clearTimeout(d",
+        "after": "(){DirectDeltaGeneration++;clearTimeout(d"
+      },
+      {
+        "offset": 37810,
+        "before": "u,l){if(!PatientClinicalLegacyAllowed(",
+        "after": "u,l,current){if(current&&!current()||!PatientClinicalLegacyAllowed("
+      },
+      {
+        "offset": 37973,
+        "before": ";if(!PatientClinicalLegacyAllowed(",
+        "after": ";if(current&&!current()||!PatientClinicalLegacyAllowed("
+      },
+      {
+        "offset": 38492,
+        "before": ")return;Promise.resolve",
+        "after": ")return;var current=DirectDeltaSession(e);Promise.resolve"
+      },
+      {
+        "offset": 38554,
+        "before": "if(!PatientClinicalLegacyAllowed(\"",
+        "after": "if(!current()||!PatientClinicalLegacyAllowed(\""
+      },
+      {
+        "offset": 38704,
+        "before": "{if(!PatientClinicalLegacyAllowed(",
+        "after": "{if(!current()||!PatientClinicalLegacyAllowed("
+      },
+      {
+        "offset": 38957,
+        "before": "u,l)}catch",
+        "after": "u,l,current)}catch"
+      },
+      {
+        "offset": 39347,
+        "before": ")return;Promise.resolve",
+        "after": ")return;var current=DirectDeltaSession(e);Promise.resolve"
+      },
+      {
+        "offset": 39409,
+        "before": "if(!PatientClinicalLegacyAllowed(\"",
+        "after": "if(!current()||!PatientClinicalLegacyAllowed(\""
+      },
+      {
+        "offset": 39583,
+        "before": "{if(!PatientClinicalLegacyAllowed(",
+        "after": "{if(!current()||!PatientClinicalLegacyAllowed("
+      },
+      {
+        "offset": 39824,
+        "before": "{if(PatientClinicalLegacyAllowed(\"",
+        "after": "{if(current()&&PatientClinicalLegacyAllowed(\""
+      },
+      {
+        "offset": 40267,
+        "before": ")return;Promise.resolve",
+        "after": ")return;var current=DirectDeltaSession(e);Promise.resolve"
+      },
+      {
+        "offset": 40329,
+        "before": "if(!PatientClinicalLegacyAllowed(\"",
+        "after": "if(!current()||!PatientClinicalLegacyAllowed(\""
+      },
+      {
+        "offset": 40502,
+        "before": "{if(!PatientClinicalLegacyAllowed(",
+        "after": "{if(!current()||!PatientClinicalLegacyAllowed("
+      },
+      {
+        "offset": 40751,
+        "before": "u,l)}}",
+        "after": "u,l,current)}}"
+      },
+      {
+        "offset": 41112,
+        "before": ")return;Promise.resolve",
+        "after": ")return;var current=DirectDeltaSession(e);Promise.resolve"
+      },
+      {
+        "offset": 41174,
+        "before": "if(!PatientClinicalLegacyAllowed(\"",
+        "after": "if(!current()||!PatientClinicalLegacyAllowed(\""
+      },
+      {
+        "offset": 41327,
+        "before": "{if(!PatientClinicalLegacyAllowed(",
+        "after": "{if(!current()||!PatientClinicalLegacyAllowed("
+      },
+      {
+        "offset": 41598,
+        "before": "u,l)}}",
+        "after": "u,l,current)}}"
+      },
+      {
+        "offset": 41979,
+        "before": ")return;Promise.resolve",
+        "after": ")return;var current=DirectDeltaSession(e);Promise.resolve"
+      },
+      {
+        "offset": 42041,
+        "before": "if(!PatientClinicalLegacyAllowed(\"",
+        "after": "if(!current()||!PatientClinicalLegacyAllowed(\""
+      },
+      {
+        "offset": 42198,
+        "before": "{if(!PatientClinicalLegacyAllowed(",
+        "after": "{if(!current()||!PatientClinicalLegacyAllowed("
+      },
+      {
+        "offset": 42461,
+        "before": "{if(PatientClinicalLegacyAllowed(\"",
+        "after": "{if(current()&&PatientClinicalLegacyAllowed(\""
+      },
+      {
+        "offset": 42931,
+        "before": ")return;Promise.resolve",
+        "after": ")return;var current=DirectDeltaSession(e);Promise.resolve"
+      },
+      {
+        "offset": 42993,
+        "before": "if(!PatientClinicalLegacyAllowed(\"",
+        "after": "if(!current()||!PatientClinicalLegacyAllowed(\""
+      },
+      {
+        "offset": 43174,
+        "before": "{if(!PatientClinicalLegacyAllowed(",
+        "after": "{if(!current()||!PatientClinicalLegacyAllowed("
+      },
+      {
+        "offset": 43437,
+        "before": "{if(PatientClinicalLegacyAllowed(\"",
+        "after": "{if(current()&&PatientClinicalLegacyAllowed(\""
+      },
+      {
+        "offset": 46295,
+        "before": "0}}n.VildaSyncIntegration",
+        "after": "0}}\n// A declined publication may leave the working copy only in this tab. The\n// warning and its account fence stay in RAM. Download requires an explicit click.\nlet cloudWarning = null;\nconst cloudWarningVaults = new WeakSet();\nfunction clearCloudWarning() {\n  if (!cloudWarning) return;\n  n.removeEventListener('beforeunload', warnBeforeCloudExit);\n  n.removeEventListener('pagehide', cloudPageHidden);\n  cloudWarning.panel.remove();\n  cloudWarning = null;\n}\nfunction cloudPageHidden(event) { if (!event.persisted) clearCloudWarning(); }\nfunction currentCloudWarning(state) {\n  if (!state || state !== cloudWarning) return false;\n  try {\n    if (state.vault === n.VildaVault && state.vault.isUnlocked() && state.vault.assertSyncOperationSession(state.session)) return true;\n  } catch { /* The vault changed before the download or acknowledgement. */ }\n  clearCloudWarning();\n  return false;\n}\nfunction warnBeforeCloudExit(event) {\n  if (currentCloudWarning(cloudWarning)) { event.preventDefault(); event.returnValue = ''; }\n}\nfunction beginCloudPublication() {\n  const state = cloudWarning;\n  if (!currentCloudWarning(state)) return null;\n  const revision = state.revision;\n  return () => { if (currentCloudWarning(state) && state.revision === revision) clearCloudWarning(); };\n}\nfunction watchCloudWarning(vault) {\n  if (cloudWarningVaults.has(vault)) return;\n  cloudWarningVaults.add(vault);\n  const changed = () => { if (currentCloudWarning(cloudWarning)) cloudWarning.revision++; };\n  for (const event of ['onPatientSaved','onPatientDeleted','onPatientDirectoryChanged','onPatientNoteChanged',\n    'onNoteChanged','onPatientListChanged','onPreferenceChanged','onCredentialChanged','onPasskeyChanged']) vault[event]?.(changed);\n  vault.onLock?.(clearCloudWarning);\n}\nfunction warnCloudPublicationRefused() {\n  const vault = n.VildaVault;\n  if (!vault?.isUnlocked() || !vault.isCloudOnlyAdapterActive?.()) return false;\n  if (currentCloudWarning(cloudWarning)) { cloudWarning.revision++; return true; }\n  let doc = n.document;\n  try { if (n.top?.document.body) doc = n.top.document; } catch { /* Use the source window. */ }\n  if (!doc?.body || typeof vault.captureSyncOperationSession !== 'function') return false;\n  const panel = doc.createElement('section'), message = doc.createElement('p'), button = doc.createElement('button');\n  const status = doc.createElement('p');\n  panel.className = 'vilda-cloud-publication-warning';\n  panel.setAttribute('aria-label','Zapis w chmurze');\n  message.setAttribute('role','alert');\n  message.textContent = 'Chmura nie przyjęła zmian po wygaśnięciu PRO. Przed zamknięciem karty lub zablokowaniem sejfu pobierz zaszyfrowaną kopię danych z tej sesji. Wybierz bezpieczne miejsce na plik.';\n  button.type = 'button'; button.className = 'vilda-auth-btn'; button.textContent = 'Pobierz zaszyfrowaną kopię';\n  status.setAttribute('role','status');\n  panel.append(message,button,status);\n  const state = {vault,session:vault.captureSyncOperationSession(),panel,revision:0};\n  cloudWarning = state;\n  watchCloudWarning(vault);\n  n.addEventListener('beforeunload', warnBeforeCloudExit);\n  n.addEventListener('pagehide', cloudPageHidden);\n  doc.body.appendChild(panel);\n  button.addEventListener('click',async () => {\n    if (!currentCloudWarning(state) || button.disabled) return;\n    button.disabled = true; status.textContent = 'Przygotowywanie kopii…';\n    try {\n      const envelope = await vault.exportVaultBackup();\n      if (!currentCloudWarning(state)) return;\n      const link = doc.createElement('a'), url = n.URL.createObjectURL(new n.Blob([JSON.stringify(envelope)],{type:'application/octet-stream'}));\n      try {\n        const now = new Date();\n        const localDay = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0,10);\n        link.href = url; link.download = 'kopia_sesji_' + localDay + '.wiw';\n        doc.body.appendChild(link); link.click();\n        status.textContent = 'Sprawdź, czy plik został pobrany. Po kolejnych zmianach pobierz nową kopię.';\n      } finally { link.remove(); n.setTimeout(() => n.URL.revokeObjectURL(url), 30000); }\n    } catch { if (currentCloudWarning(state)) status.textContent = 'Nie udało się przygotować kopii. Pozostaw tę kartę otwartą i spróbuj ponownie.'; }\n    finally { button.disabled = false; }\n  });\n  return true;\n}\nn.VildaSyncIntegration"
+      },
+      {
+        "offset": 46344,
+        "before": ":!0",
+        "after": ":!0,warnCloudPublicationRefused,beginCloudPublication"
+      }
+    ]
+  },
+  "inline_ustawienia_04.js": {
+    "baseSHA256": "80bfc680a8610fa43e8bb532885d7bed6fb4b8d5e802563d4e0bacde56df8e43",
+    "integratedSHA256": "eda8728f0069a10497cfc56222a5b6f414ffb0f56bd5345a7c601017c5a67ac7",
+    "changes": [
+      {
+        "offset": 10158,
+        "before": "!(function(){try{return!!(window.VildaProAccess&&window.VildaProAccess.hasAccess&&window.VildaProAccess.hasAccess())}catch{return!1}})()",
+        "after": "window.VildaProAccess?.hasAccess?.()!==true"
+      },
+      {
+        "offset": 24484,
+        "before": "",
+        "after": "if(u.checked&&window.VildaProAccess?.hasAccess?.()!==true){u.checked=false;e(k,'W\\u0142\\u0105czenie synchronizacji wymaga potwierdzonego planu PRO.');return;}"
+      },
+      {
+        "offset": 61931,
+        "before": "",
+        "after": "    if (key === 'PRO_REQUIRED' || key === 'SYNC_BILLING_IDENTITY_REQUIRED') return error.message;\n"
+      }
+    ]
+  }
+}

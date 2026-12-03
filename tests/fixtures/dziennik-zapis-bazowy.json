@@ -1203,9 +1203,7 @@
      "krok": "usunięcie klucza dostępu",
      "wynik": "brak",
      "tlo": 0,
-     "indexedDB": [
-      "databases"
-     ],
+     "indexedDB": [],
      "localStorage": [],
      "sessionStorage": [],
      "krypto": 0,
@@ -2551,7 +2549,6 @@
      "wynik": "brak",
      "tlo": 0,
      "indexedDB": [
-      "databases",
       "open vilda_registry 1",
       "success vilda_registry 1",
       "tx vilda_registry [users] readwrite complete",
@@ -2800,7 +2797,7 @@
       "set vilda-cloud-only-session-v1",
       "set vilda-vault-session-v2"
      ],
-     "krypto": 8,
+     "krypto": 14,
      "powiadomienia": {
       "onUnlock": 1
      }
@@ -3649,7 +3646,6 @@
      "wynik": "brak",
      "tlo": 0,
      "indexedDB": [
-      "databases",
       "open vilda_registry 1",
       "success vilda_registry 1",
       "tx vilda_registry [users] readwrite complete",

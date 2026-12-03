@@ -1,3 +1,4 @@
+import { fictionalSnapshotHead, fictionalSnapshotResponse, fictionalSnapshotCommit } from '../support/fictional-snapshot.mjs';
 import { fictionalResponseBody } from '../support/fictional-response-body.mjs';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
@@ -17,6 +18,10 @@ const SLOT = 'c'.repeat(64);
 const SLOT_NOWY = 'd'.repeat(64);
 const KLUCZ_STANU = (slot) => `vilda-sync-state-v1:${slot}`;
 const PROG = 4 * 1024 * 1024;
+function nowyLadunek(data) {
+  return { ...data, fullStateCheckpoint: { purpose: 'vilda-full-state', slotId: SLOT, epoch: 0, revision: 1, coveredThrough: 0 } };
+}
+const publikacja = (url, init) => new URL(url).pathname.endsWith('/snapshot-commit') && init.method === 'POST';
 
 function magazyn(seed) {
   const m = Object.assign(Object.create(null), seed || {});
@@ -46,9 +51,10 @@ function ladunek(docelowoBajtow, znacznik = 'A') {
   return { schemaVersion: 2, patients: pacjenci, tombstones: [], exportedAtISO: '2026-10-07T06:35:00.000Z' };
 }
 
-/* Atrapa serwera: przechowuje ostatnie ciało PUT jako blob; GET oddaje blob z ETagiem. */
+/* Atrapa publikuje przez /snapshot-commit i oddaje ostatni zaszyfrowany blob z ETagiem. */
 function atrapaSerwera(start) {
-  const srv = { etag: 'E1', licznik: 1, blob: start || null, puty: [], rejestracje: [], putWisi: false, getWisi: false, gety: 0, kasowania: 0 };
+  let head = fictionalSnapshotHead(SLOT, start, { registered: true });
+  const srv = { etag: head.etag, blob: start || null, puty: [], rejestracje: [], putWisi: false, getWisi: false, gety: 0, kasowania: 0 };
   const odp = (status, cialo, naglowki = {}) => ({
     status,
     ok: status >= 200 && status < 300,
@@ -58,6 +64,7 @@ function atrapaSerwera(start) {
   });
   srv.fetch = async (url, init = {}) => {
     const u = new URL(url);
+    if (u.pathname.endsWith('/snapshot')) return fictionalSnapshotResponse(url, head);
     const m = u.pathname.match(/^\/v1\/slots\/([^/]+)\/?(.*)$/);
     const sciezka = m ? m[2] : '';
     const metoda = init.method || 'GET';
@@ -83,7 +90,7 @@ function atrapaSerwera(start) {
       }
       return odp(200, srv.blob, { etag: `"${srv.etag}"` });
     }
-    if (sciezka === 'blob' && metoda === 'PUT') {
+    if (publikacja(url, init)) {
       srv.puty.push({ body: init.body });
       if (srv.putWisi) {
         return new Promise((_, odrzuc) => {
@@ -94,7 +101,11 @@ function atrapaSerwera(start) {
           });
         });
       }
-      srv.blob = init.body; srv.licznik += 1; srv.etag = `E${srv.licznik}`;
+      const next = fictionalSnapshotCommit(url, init.body, head);
+      if (!next) return odp(412, {});
+      head = next;
+      srv.blob = init.body;
+      srv.etag = head.etag;
       return odp(200, { etag: srv.etag });
     }
     if (sciezka === 'changes') return odp(200, { deltas: [], headSeq: 0 });
@@ -104,8 +115,9 @@ function atrapaSerwera(start) {
 }
 
 /* Urządzenie z prawdziwym vilda_sync.js; sejf to atrapa z podanym ładunkiem i wspólnym kluczem sync. */
-function urzadzenie({ klucz, eksport, etag = 'E1', okno = {} }) {
+function urzadzenie({ klucz, eksport, etag = 'none', okno = {} }) {
   const scalone = [];
+  let applied = null;
   const sejf = {
     isUnlocked: () => true,
     getCurrentUser: () => ({ userId: 'u-fikcyjny' }),
@@ -114,6 +126,10 @@ function urzadzenie({ klucz, eksport, etag = 'E1', okno = {} }) {
     onUnlock() {},
     onLock() {},
     slot: SLOT,
+    confirmLegacySnapshot: async (head, merged) => {
+      if (merged) applied = head.digest;
+      return !!head.digest && head.digest === applied;
+    },
     getSyncMaterial: async () => ({ slotId: sejf.slot, authToken: 'TOKEN', authTokenHash: 'HASH', syncEncKey: klucz }),
     exportSyncPayload: async () => eksport(),
     listPatients: async () => (eksport().patients || []),
@@ -121,6 +137,7 @@ function urzadzenie({ klucz, eksport, etag = 'E1', okno = {} }) {
     rotateSyncIdentity: async () => { sejf.slot = SLOT_NOWY; return { recoveryKey: 'FIKCYJNY-KLUCZ' }; },
   };
   const win = Object.assign({
+    crypto: globalThis.crypto,
     localStorage: magazyn({
       'vilda-sync-enabled-v1': 'true',
       [KLUCZ_STANU(SLOT)]: JSON.stringify({ registered: true, localEtag: etag, lastSyncAt: null }),
@@ -159,7 +176,7 @@ async function gunzip(bajty) {
   return new Uint8Array(await new Response(new Blob([bajty]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
 }
 const json = (bajty) => JSON.parse(new TextDecoder().decode(bajty));
-/* Czeka na PUT bez ruszania sztucznego zegara (vi.waitFor przy sztucznych timerach sam przesuwa czas). */
+/* Czeka na publikację bez ruszania sztucznego zegara (vi.waitFor przy sztucznych timerach sam przesuwa czas). */
 async function czekajNaPut(srv) {
   const koniec = performance.now() + 20000;
   while (srv.puty.length === 0 && performance.now() < koniec) await new Promise((r) => { setImmediate(r); });
@@ -170,7 +187,7 @@ afterAll(() => { vi.unstubAllGlobals(); });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe('P-SYNC-MOST: gzip przed szyfrowaniem pełnej wysyłki', () => {
-  it('ładunek od progu 4 MiB: PUT niesie gzip(JSON) pod AES-GCM, kilkukrotnie mniejszy; po rozpakowaniu ten sam JSON', async () => {
+  it('ładunek od progu 4 MiB: publikacja niesie gzip(JSON) pod AES-GCM, kilkukrotnie mniejszy; po rozpakowaniu ten sam JSON', async () => {
     const klucz = await kluczSync();
     const dane = ladunek(PROG + 200 * 1024);
     const srv = atrapaSerwera();
@@ -183,10 +200,10 @@ describe('P-SYNC-MOST: gzip przed szyfrowaniem pełnej wysyłki', () => {
     expect(wynik.bytes, 'rozmiar wysłanego bloba trafia do wyniku (dziennik sync.push.ok)').toBe(srv.puty[0].body.byteLength);
     const jawne = await odszyfruj(srv.puty[0].body, klucz);
     expect([jawne[0], jawne[1], jawne[2]], 'magic gzip 1F 8B 08').toEqual([0x1f, 0x8b, 0x08]);
-    const surowe = new TextEncoder().encode(JSON.stringify(dane));
+    const surowe = new TextEncoder().encode(JSON.stringify(nowyLadunek(dane)));
     expect(surowe.length).toBeGreaterThanOrEqual(PROG);
     expect(jawne.length * 4, 'ładunek mniejszy co najmniej 4×').toBeLessThan(surowe.length);
-    expect(json(await gunzip(jawne))).toEqual(dane);
+    expect(json(await gunzip(jawne))).toEqual(nowyLadunek(dane));
   });
 
   it('ładunek poniżej progu: bez kompresji, jak dotąd (JSON zaczyna się od „{”)', async () => {
@@ -199,7 +216,7 @@ describe('P-SYNC-MOST: gzip przed szyfrowaniem pełnej wysyłki', () => {
     await a.sync.syncPush();
     const jawne = await odszyfruj(srv.puty[0].body, klucz);
     expect(jawne[0]).toBe(0x7b);
-    expect(json(jawne)).toEqual(dane);
+    expect(json(jawne)).toEqual(nowyLadunek(dane));
   });
 
   it('wyłącznik vilda-sync-gzip-v1=0 i brak CompressionStream: wysyłka bez kompresji także powyżej progu', async () => {
@@ -220,7 +237,7 @@ describe('P-SYNC-MOST: gzip przed szyfrowaniem pełnej wysyłki', () => {
     await b.sync.syncPush();
     const jawne = await odszyfruj(srv2.puty[0].body, klucz);
     expect(jawne[0], 'brak API').toBe(0x7b);
-    expect(json(jawne)).toEqual(dane);
+    expect(json(jawne)).toEqual(nowyLadunek(dane));
   });
 
   it('ucięty gzip z przeglądarki (Safari/iOS 16.4–16.5, błąd flush w WebKit): wysyłka jawna zamiast ucinka', async () => {
@@ -252,7 +269,7 @@ describe('P-SYNC-MOST: gzip przed szyfrowaniem pełnej wysyłki', () => {
     await a.sync.syncPush();
     const jawne = await odszyfruj(srv.puty[0].body, klucz);
     expect(jawne[0], 'ucinek odrzucony — wysyłka jawna').toBe(0x7b);
-    expect(json(jawne)).toEqual(dane);
+    expect(json(jawne)).toEqual(nowyLadunek(dane));
   });
 
   it('stopka gzip (ISIZE) zgodna z długością wejścia — kompletny gzip przyjęty', async () => {
@@ -264,7 +281,7 @@ describe('P-SYNC-MOST: gzip przed szyfrowaniem pełnej wysyłki', () => {
 
     await a.sync.syncPush();
     const jawne = await odszyfruj(srv.puty[0].body, klucz);
-    const surowe = new TextEncoder().encode(JSON.stringify(dane));
+    const surowe = new TextEncoder().encode(JSON.stringify(nowyLadunek(dane)));
     const n = jawne.length;
     expect([jawne[0], jawne[1]]).toEqual([0x1f, 0x8b]);
     expect((jawne[n - 4] | jawne[n - 3] << 8 | jawne[n - 2] << 16 | jawne[n - 1] << 24) >>> 0).toBe(surowe.length >>> 0);
@@ -301,7 +318,7 @@ describe('P-SYNC-MOST: czytelnik po odszyfrowaniu', () => {
     const wynik = await b.sync.syncPull();
     expect(wynik.action).toBe('merged');
     expect(b.scalone).toHaveLength(1);
-    expect(b.scalone[0]).toEqual(dane);
+    expect(b.scalone[0]).toEqual(nowyLadunek(dane));
   });
 
   it('stary format (JSON bez kompresji) czytany jak dotąd', async () => {
@@ -343,7 +360,7 @@ describe('P-SYNC-MOST: czytelnik po odszyfrowaniu', () => {
 describe('P-SYNC-MOST: limit czasu żądania z ciałem bloba zależny od rozmiaru', () => {
   beforeEach(() => { vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }); });
 
-  it('PUT ~1,5 MB: nie przerywa po 30 s; przerywa po 30 s + 1 s/100 kB z rozmiarem w komunikacie', async () => {
+  it('Publikacja ~1,5 MB: nie przerywa po 30 s; przerywa po 30 s + 1 s/100 kB z rozmiarem w komunikacie', async () => {
     const klucz = await kluczSync();
     const dane = ladunek(1500 * 1024, 'T');
     const srv = atrapaSerwera();
@@ -431,11 +448,19 @@ describe('P-SYNC-MOST: limit czasu żądania z ciałem bloba zależny od rozmiar
   it('żądania bez ciała (GET /status) zostają przy 30 s i komunikacie bez rozmiaru', async () => {
     const klucz = await kluczSync();
     const a = urzadzenie({ klucz, eksport: () => ({ patients: [] }), etag: 'E0' });
-    vi.stubGlobal('fetch', (url, init) => new Promise((_, odrzuc) => {
-      init.signal.addEventListener('abort', () => { const e = new Error('aborted'); e.name = 'AbortError'; odrzuc(e); });
-    }));
+    const head = fictionalSnapshotHead(SLOT, new Uint8Array([0]), { registered: true });
+    let started = false;
+    vi.stubGlobal('fetch', (url, init) => {
+      if (new URL(url).pathname.endsWith('/snapshot')) return fictionalSnapshotResponse(url, head);
+      expect(new URL(url).pathname.endsWith('/status')).toBe(true);
+      started = true;
+      return new Promise((_, odrzuc) => {
+        init.signal.addEventListener('abort', () => { const e = new Error('aborted'); e.name = 'AbortError'; odrzuc(e); });
+      });
+    });
     let blad = null;
     const obietnica = a.sync.syncPull().catch((e) => { blad = e; });
+    await vi.waitFor(() => expect(started).toBe(true), { interval: 1 });
     await vi.advanceTimersByTimeAsync(29990);
     expect(blad).toBeNull();
     await vi.advanceTimersByTimeAsync(20);
@@ -449,14 +474,14 @@ describe('P-SYNC-MOST: limit czasu żądania z ciałem bloba zależny od rozmiar
 // Przegląd adwersarza po #573: bez tych przypadków usunięcie gzipa z ponowienia po 412 albo z gałęzi bez ETagu,
 // albo limitu czasu z rejestracji, nie dawało żadnego czerwonego testu (mutacje zmierzone).
 describe('P-SYNC-MOST: pokrycie wszystkich ścieżek pełnej wysyłki', () => {
-  it('ponowienie po 412: drugi PUT też niesie gzip', async () => {
+  it('ponowienie po 412: drugi zapis też niesie gzip', async () => {
     const klucz = await kluczSync();
     const dane = ladunek(PROG + 64 * 1024, 'P');
     const srv = atrapaSerwera(await zaszyfruj(new TextEncoder().encode(JSON.stringify({ patients: [] })), klucz));
     const bazowy = srv.fetch;
     let pierwszy = true;
     srv.fetch = async (url, init = {}) => {
-      if (/\/blob$/.test(new URL(url).pathname) && init.method === 'PUT' && pierwszy) {
+      if (publikacja(url, init) && pierwszy) {
         pierwszy = false; srv.puty.push({ body: init.body, s412: true });
         return { status: 412, ok: false, body: fictionalResponseBody({}), json: async () => ({}), headers: { get: () => null } };
       }
@@ -469,11 +494,11 @@ describe('P-SYNC-MOST: pokrycie wszystkich ścieżek pełnej wysyłki', () => {
     expect(srv.puty).toHaveLength(2);
     for (const p of srv.puty) {
       const j = await odszyfruj(p.body, klucz);
-      expect([j[0], j[1]], p.s412 ? 'PUT przed 412' : 'PUT po 412').toEqual([0x1f, 0x8b]);
+      expect([j[0], j[1]], p.s412 ? 'zapis przed 412' : 'zapis po 412').toEqual([0x1f, 0x8b]);
     }
   });
 
-  it('gałąź bez ETagu (registered bez localEtag): PUT niesie gzip', async () => {
+  it('gałąź bez ETagu (registered bez localEtag): publikacja niesie gzip', async () => {
     const klucz = await kluczSync();
     const dane = ladunek(PROG + 64 * 1024, 'Q');
     const srv = atrapaSerwera(await zaszyfruj(new TextEncoder().encode(JSON.stringify({ patients: [] })), klucz));
@@ -487,21 +512,25 @@ describe('P-SYNC-MOST: pokrycie wszystkich ścieżek pełnej wysyłki', () => {
 
   describe('limit czasu rejestracji', () => {
     beforeEach(() => { vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }); });
-    it('POST /register w syncPush ~1,5 MB: nie przerywa po 30 s', async () => {
+    it('pierwszy POST /snapshot-commit w syncPush ~1,5 MB: nie przerywa po 30 s', async () => {
       const klucz = await kluczSync();
       const dane = ladunek(1500 * 1024, 'R');
       const wywolania = [];
-      vi.stubGlobal('fetch', (url, init) => new Promise((_, odrzuc) => {
-        wywolania.push(url);
-        init.signal.addEventListener('abort', () => { const e = new Error('aborted'); e.name = 'AbortError'; odrzuc(e); });
-      }));
+      const head = fictionalSnapshotHead(SLOT);
+      vi.stubGlobal('fetch', (url, init) => {
+        if (new URL(url).pathname.endsWith('/snapshot')) return fictionalSnapshotResponse(url, head);
+        return new Promise((_, odrzuc) => {
+          wywolania.push(url);
+          init.signal.addEventListener('abort', () => { const e = new Error('aborted'); e.name = 'AbortError'; odrzuc(e); });
+        });
+      });
       const a = urzadzenie({ klucz, eksport: () => dane });
       a.win.localStorage.setItem(KLUCZ_STANU(SLOT), JSON.stringify({ registered: false, localEtag: null }));
       let blad = null;
       const ob = a.sync.syncPush().catch((e) => { blad = e; });
       const koniec = performance.now() + 5000;
       while (wywolania.length === 0 && performance.now() < koniec) await new Promise((r) => { setImmediate(r); });
-      expect(wywolania[0]).toMatch(/\/register$/);
+      expect(new URL(wywolania[0]).pathname).toMatch(/\/snapshot-commit$/);
       await vi.advanceTimersByTimeAsync(30010);
       expect(blad, 'rejestracja z ciałem bloba nie powinna padać po 30 s').toBeNull();
       await vi.advanceTimersByTimeAsync(200000);
@@ -518,7 +547,7 @@ describe('P-SYNC-MOST: pokrycie wszystkich ścieżek pełnej wysyłki', () => {
 describe('P-SYNC-MOST-STOPKA: WIPE_GUARD w jednostkach surowych po kompresji', () => {
   const notatki = (kB) => ({ patients: [], notes: [{ id: 'N-fikcyjna', text: 'notatka '.repeat(Math.ceil((kB * 1024) / 8)) }] });
 
-  it('chmura: gzip dużego sejfu; lokalnie 0 pacjentów i ~200 KB notatek → WIPE_GUARD, brak PUT', async () => {
+  it('chmura: gzip dużego sejfu; lokalnie 0 pacjentów i ~200 KB notatek → WIPE_GUARD, brak publikacji', async () => {
     const klucz = await kluczSync();
     const pelny = ladunek(PROG + 512 * 1024, 'W');
     const srv = atrapaSerwera();
@@ -577,7 +606,7 @@ describe('P-SYNC-MOST-STOPKA: jedna pełna wysyłka naraz', () => {
     const bazowy = srv.fetch;
     const stan = { wiszace: [], wLocie: 0, maks: 0, puty: 0 };
     srv.fetch = async (url, init = {}) => {
-      if (/\/blob$/.test(new URL(url).pathname) && init.method === 'PUT') {
+      if (publikacja(url, init)) {
         stan.puty += 1;
         const nr = stan.puty;
         stan.wLocie += 1; stan.maks = Math.max(stan.maks, stan.wLocie);

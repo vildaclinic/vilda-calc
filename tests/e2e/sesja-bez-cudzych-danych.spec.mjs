@@ -1,4 +1,7 @@
+import { prepareFictionalPlan } from '../support/fictional-pro-fixture.mjs';
 import { expect, test } from '../support/test-czas.mjs';
+
+test.beforeEach(prepareFictionalPlan);
 
 // P-SESJA-OBCA (2026-09-30): na docpro.html pomiar niezapisanego pacjenta przechodził do rekordu innego pacjenta.
 //
@@ -47,7 +50,7 @@ async function gotowa(page) {
   // Pola imienia i nazwiska na docpro są w trybie profesjonalnym (PRO) — wzorzec z testów notatki do wizyty.
   await page.evaluate(() => {
     if (location.pathname.endsWith('/docpro.html')) {
-      window.VildaProAccess.__setTokenModeForTest(false);
+      window.useFictionalPlan(window.VildaProAccess);
       window.VildaProAccess.setPlan('pro', '2099-12-31T23:59:59.000Z');
     }
     const tryb = document.getElementById('resultsModeToggle');

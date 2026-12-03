@@ -1,6 +1,9 @@
+import { prepareFictionalPlan } from '../support/fictional-pro-fixture.mjs';
 import { showRestoredAnalysis } from '../support/gabinet-patient-fixture.mjs';
 import { expect, test } from '@playwright/test';
 import { createFictionalVault, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+
+test.beforeEach(prepareFictionalPlan);
 
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'no-preference' } });
 test.setTimeout(120_000);
@@ -159,7 +162,7 @@ async function fixture(page, { shell = false, route = 'start', narrow = false, m
     const response = await request.fetch();
     await request.fulfill({ response, body: `${await response.text()}\n;(${function () {
       const grant = () => {
-        window.VildaProAccess.__setTokenModeForTest(false);
+        window.useFictionalPlan(window.VildaProAccess);
         window.VildaProAccess.setPlan('pro', '2099-12-31T23:59:59.000Z');
       };
       document.addEventListener('vilda:session-changed', grant);
@@ -185,10 +188,19 @@ async function fixture(page, { shell = false, route = 'start', narrow = false, m
     await owner.locator('#weight').blur();
   }
   if (narrow) await expect(owner.locator('#vildaCentileLiveMount')).toBeHidden();
-  else await ready(owner, data.ids.a);
+  else {
+    if (route === 'start') await openGabinetChart(owner);
+    await ready(owner, data.ids.a);
+  }
   await expect.poll(() => owner.evaluate(() => window.vildaSession.saveNow({ force: true }))).toBe(true);
   await owner.evaluate(() => window.vildaPersistFlushNow({ force: true }));
   return { owner, id: data.ids.a };
+}
+
+async function openGabinetChart(owner) {
+  await expect(owner.getByRole('tab', { name: 'Podsumowanie', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await expect(owner.locator('#vildaSummaryChartPanel')).toBeHidden();
+  await owner.getByRole('tab', { name: 'Siatka centylowa', exact: true }).click();
 }
 
 async function ready(owner, id) {
@@ -306,7 +318,10 @@ for (const shell of [false, true]) for (const route of ['start', 'docpro']) {
     releaseScript();
     await page.waitForLoadState('load');
     const owner = shell ? await shellFrame(page, route === 'docpro' ? 'DocPro' : 'Start') : page;
-    if (route === 'start') await showRestoredAnalysis(owner);
+    if (route === 'start') {
+      await showRestoredAnalysis(owner);
+      await openGabinetChart(owner);
+    }
     await owner.waitForFunction(() => window.__revealReadWaiting && window.VildaAuthUI?.isBootReady?.()
       && !window.__vildaPersistRestoring && !window.VildaDobAge?.restorePending?.());
     await expect(owner.locator('#vildaCentileLiveLoadingMessage')).toBeVisible();
@@ -340,6 +355,7 @@ test('pierwszy szybki SVG nie pokazuje komunikatu ani fade, a powiększenie zach
   const { id } = await fixture(page, { narrow: true });
   await page.evaluate(prepareFastPreview, id);
   await page.setViewportSize({ width: 1440, height: 1000 });
+  await openGabinetChart(page);
   await ready(page, id);
   expect(await page.evaluate(() => window.__revealFastReadPatient)).toBe(id);
   const inline = await capture(page, 'fast-inline-preview.json');
@@ -373,6 +389,7 @@ test('reduced motion: edycja i błąd pokazują informację od razu, a ponowieni
       return original.apply(this, args);
     };
   });
+  await openGabinetChart(page);
   await page.locator('#height').fill('16');
   await page.setViewportSize({ width: 1440, height: 1000 });
   await expect(page.locator('#vildaCentileLiveLoadingMessage')).toHaveText('Siatka pojawi się po zakończeniu edycji pola.');
