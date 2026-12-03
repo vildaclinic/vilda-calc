@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const SCRIPT = 'tests/support/static-server.mjs';
 const EXPECTED_PATHS = [
-  '/vilda_ui_intents.js',
+  '/vilda_ui_intents.js', '/vilda_przerwana_praca.js',
   '/vilda_sync_epoch.js', '/vilda_epoch_sync.js',
   '/vilda_docpro_visit_guard.js',
   '/vilda_visit_context.js', '/vilda_visit_history_ui.js', '/vilda_visit_history_ui.css',
@@ -65,7 +65,7 @@ afterEach(async () => {
 });
 
 describe('actual E2E static-server service-worker endpoint', () => {
-  it('serves all 57 exact versioned UI keys and continues serving the application afterwards', async () => {
+  it('serves all 58 exact versioned UI keys and continues serving the application afterwards', async () => {
     const { child, origin } = await startServer();
     const response = await fetch(origin + '/__test-service-worker-kalorii.js?wersja=fixture-8-ui');
     expect(response.status).toBe(200);

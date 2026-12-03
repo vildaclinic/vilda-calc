@@ -411,6 +411,24 @@ describe('sidebar presentation: actual production handoff, without action author
     h.panes.docpro.state.documents = 'unavailable';
     expect(h.view().documents).toBeNull();
   });
+  it('carries only the name of a kartoteka form without its card to a passive route (P-FORMULARZ-BEZ-KARTY)', () => {
+    const h = fixture(), source = h.panes.start;
+    h.setPatient(null);
+    source.state.decision = source.state.cached = 'new_patient';
+    source.api.getUnboundForm = vi.fn(state => state === 'new_patient' ? { patientId: 'fictional-card-not-open', name: 'Fikcyjny Pacjent Bez Karty' } : null);
+    h.navigate('lab');
+    const view = h.view();
+    expect(view).toMatchObject({ state: 'new_patient', unbound: { name: 'Fikcyjny Pacjent Bez Karty' } });
+    expect(Object.keys(view.unbound)).toEqual(['name']);
+    // Control: a typed new patient travels as plain new_patient.
+    const typed = fixture();
+    typed.setPatient(null);
+    typed.panes.start.state.decision = typed.panes.start.state.cached = 'new_patient';
+    typed.panes.start.api.getUnboundForm = () => null;
+    typed.navigate('lab');
+    expect(typed.view()).toMatchObject({ state: 'new_patient' });
+    expect(typed.view().unbound).toBeUndefined();
+  });
   it('retains truthful patient status on a passive route while actions are genuinely unavailable', () => {
     const h = fixture(); h.panes.start.state.decision = 'dirty'; h.navigate('lab');
     expect(h.view()).toMatchObject({ state: 'dirty', save: null, documents: null, clear: null });

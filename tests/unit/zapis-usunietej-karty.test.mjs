@@ -476,8 +476,12 @@ describe('A13 — główny „Zapisz dane” w oknie z kartą scaloną albo usun
     F.w.lastLoadedData = JSON.parse(JSON.stringify(glowaX));
     const baza = F.w.lastLoadedData;
     const dane = payload([[60, 120], [66, 123], 72]);
+    const ponowienie = () => F.w.VildaDataImportExport.hasRejectedSaveRetry();
+    expect(ponowienie(), 'przed odmową').toBe(false);
 
     await F.zapisz(dane);
+    // P-FORMULARZ-BEZ-KARTY: formularz z trasą ponowienia nie jest „bez karty” (zapis nie jest blokowany).
+    expect(ponowienie(), 'po odmowie: ponowienie ma trasę').toBe(true);
     expect(F.kom.at(-1)).toEqual({
       tekst: 'Nie zapisano — tego pacjenta scalono z kartą „Testowy Jan”. Dane w formularzu zostały. Kliknij „Zapisz dane” jeszcze raz, aby dopisać je do tamtej karty.',
       ton: 'blad',
@@ -494,6 +498,7 @@ describe('A13 — główny „Zapisz dane” w oknie z kartą scaloną albo usun
     expect(klucze((await d.v.getPatient(y)).snapshots[0])).toEqual(['48:114', '54:117', '60:120', '66:123', '72:126'].sort());
     expect(F.zd.at(-1).detail).toMatchObject({ patientId: y, source: 'save' });
     expect(await stan(d, x)).toEqual({ rekord: false, wersje: 0, nagrobek: true });
+    expect(ponowienie(), 'po udanym ponowieniu').toBe(false);
   });
 
   it('scalona z kartą o innej dacie urodzenia: kolejne kliknięcia nic nie zapisują i nie zakładają duplikatu', async () => {
@@ -507,6 +512,7 @@ describe('A13 — główny „Zapisz dane” w oknie z kartą scaloną albo usun
     const dane = payload([60, 66, 72], { dobISO: '2020-01-01' });
     const ile = (await d.v.listPatients()).length;
     await F.zapisz(dane);
+    expect(F.w.VildaDataImportExport.hasRejectedSaveRetry(), 'inna tożsamość: ponowienie nic nie zapisze').toBe(false);
     await F.zapisz(dane);
     expect(F.kom.at(-1).tekst).toBe('Nie zapisano — tego pacjenta scalono z kartą „Testowy Jan”, która ma inne nazwisko albo datę urodzenia. Dane w formularzu zostały. Otwórz tamtą kartę z listy pacjentów i wpisz w niej nowe dane.');
     expect(F.opcje, 'drugi klik nie dochodzi do sejfu').toHaveLength(1);
@@ -524,6 +530,11 @@ describe('A13 — główny „Zapisz dane” w oknie z kartą scaloną albo usun
     const dane = payload([60, 66, 72], { imie: 'Adam' });
     await F.zapisz(dane);
     expect(F.kom.at(-1).tekst).toBe('Nie zapisano — tego pacjenta usunięto albo scalono z inną kartą. Dane w formularzu zostały. Kliknij „Zapisz dane” jeszcze raz — aplikacja dobierze kartę tak jak przy każdym zapisie.');
+    expect(F.w.VildaDataImportExport.hasRejectedSaveRetry(), 'po odmowie: ponowienie ma trasę').toBe(true);
+    const baza = F.w.lastLoadedData;
+    F.w.lastLoadedData = JSON.parse(JSON.stringify(glowaX));
+    expect(F.w.VildaDataImportExport.hasRejectedSaveRetry(), 'inna baza formularza (np. wczytanie): bez trasy').toBe(false);
+    F.w.lastLoadedData = baza;
     await F.zapisz(dane);
     expect(F.opcje.at(-1).patientId, 'ponowienie bez id usuniętej karty').toBeUndefined();
     expect(F.kom.at(-1).ton).toBe('nowy');

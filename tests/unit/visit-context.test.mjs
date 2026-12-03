@@ -194,6 +194,32 @@ describe('persistent working encounter context', () => {
     expect(h.win.lastLoadedData.visit).toEqual(collected.visit);
   });
 
+  it('an independent JSON file saved as a card stops being an independent file in every pane (P-FORMULARZ-BEZ-KARTY)', async () => {
+    const opts = { importer: true, homePreview: true, storage: new Map() };
+    const h = environment(opts), data = source(), native = h.win.VildaDataImportExport;
+    const fileRestore = env => env.win.document.documentElement.hasAttribute('data-home-file-restore');
+    importFile(h, data);
+    native.restoreLoadedState();
+    expect(fileRestore(h)).toBe(true);
+    expect(opts.storage.get('vildaHomeIndependentFileRestore')).toBe('1');
+    const collected = native.collectUserData();
+    const committed = new WeakMap(), vault = h.win.VildaVault;
+    vault.getCommittedSavePayload = result => clone(committed.get(result));
+    vault.savePatient = vi.fn(async payload => {
+      const result = { patientId, snapshotId: 'fictional-file-card-snapshot', snapshotCount: 1, isNew: true };
+      committed.set(result, { ...clone(payload), visit: { ...payload.visit, patientId } });
+      return result;
+    });
+    // The save core itself (Gabinet's visible-form routing is not part of this harness).
+    expect(await native.saveUserDataWithReceipt({ collectUserData: () => collected })).toMatchObject({ saved: true });
+    expect(vault.savePatient).toHaveBeenCalledOnce();
+    expect(h.win.lastLoadedData.visit.patientId).toBe(patientId);
+    // Later, if this card is deleted, the form is a card's form without its card, not a file.
+    expect(opts.storage.has('vildaHomeIndependentFileRestore')).toBe(false);
+    expect(fileRestore(h)).toBe(false);
+    expect(fileRestore(environment(opts)), 'another pane of the tab').toBe(false);
+  });
+
   it('exposes the native restore UI in Gabinet only for an independent JSON file, including after reload', () => {
     const opts = { importer: true, homePreview: true, storage: new Map() };
     const h = environment(opts), fileRestore = env => env.win.document.documentElement.hasAttribute('data-home-file-restore');

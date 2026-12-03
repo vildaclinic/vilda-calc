@@ -689,9 +689,12 @@ function Sp_begin(route){
         var clearOnly=readyDecision&&decision.state==="hidden";
         var documents=!clearOnly&&win.VildaPatientDocuments,state=documents&&typeof documents.getState==="function"&&documents.getState();
         var visibleState=pendingSave?"saving":nativeState==="error"?"error":decision.state;
+        // P-FORMULARZ-BEZ-KARTY: a passive route keeps saying "Bez karty" for this form; only the name travels.
+        var unboundForm=!clearOnly&&visibleState==="new_patient"&&typeof api.getUnboundForm==="function"?api.getUnboundForm(visibleState):null;
         next={source:{route:c,frame:frame,win:win,doc:doc},host:host,account:account,patient:Ss_patientId(),
           boundary:boundary,loadSequence:sequence,state:visibleState,nativeState:nativeState,savingHandoff:!!pendingSave,clearOnly:clearOnly,
           title:!clearOnly&&typeof api._buildTitleAttr==="function"?api._buildTitleAttr(visibleState):"",
+          unbound:unboundForm?Object.freeze({name:typeof unboundForm.name==="string"?unboundForm.name:""}):null,
           save:!clearOnly&&Sp_enabled(doc.getElementById("saveDataBtnSidebar")),documents:!!(state&&!state.disabled&&!state.busy),
           clear:Sp_enabled(o.querySelector('[data-menu-clear]'))};
       }
@@ -731,6 +734,7 @@ function Sp_presentation(){
   if(view.clearOnly)return clearPending?{state:null,title:"",save:null,documents:null,clear:view.clear}:null;
   var result={state:!view.statusRetired&&(!clinical||!ready||savingHandoff)?state:null,title:title,
     save:form&&!ready?view.save:null,documents:documentsPending?view.documents:null,clear:clearPending?view.clear:null};
+  if(result.state==="new_patient"&&view.unbound)result.unbound=view.unbound;
   if(result.state==="saved"){
     try{result.savedVisit=view.source.win.VildaSaveStatusIndicator?.getSavedVisitPresentation?.()}catch{}
     if(Sp_current()!==view)return null;

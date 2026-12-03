@@ -69,6 +69,13 @@ function VildaGuardCurrentDecision() {
       scope: decision && decision.scope, indicator: indicator, legacy: false };
   } catch (_) { return { ready: false, state: "error", legacy: false }; }
 }
+// P-FORMULARZ-BEZ-KARTY: the indicator's qualifier of the fresh new_patient decision.
+function VildaGuardUnboundForm() {
+  try {
+    var indicator = L();
+    return indicator && typeof indicator.getUnboundForm === "function" ? indicator.getUnboundForm("new_patient") || null : null;
+  } catch (_) { return null; }
+}
 function VildaGuardDecisionCurrent(decision, receipt) {
   if (decision.legacy) return true;
   if (!decision.ready || L() !== decision.indicator) return false;
@@ -145,6 +152,18 @@ function VildaGuardRunDecision(options, decision) {
     copy = Object.assign({}, copy, {primary: "",
       body: "Aby zapisać zmiany wizyty, wróć do jej formularza. Wynik Klirensu możesz zapisać w Badaniach."});
   }
+  // P-FORMULARZ-BEZ-KARTY (owner decision 2026-12-02): the form holds a kartoteka
+  // patient's data without an open card. Saving it would create a duplicate patient,
+  // so the question offers only to discard it. The decision and k() are unchanged.
+  var unbound = isNew && !rapid && !clcrPending ? VildaGuardUnboundForm() : null;
+  if (unbound) {
+    var unboundName = unbound.name ? " " + unbound.name : "";
+    copy = { variant: "dirty", kicker: "Formularz bez otwartej karty",
+      title: "Odrzucić niezapisany formularz pacjenta" + unboundName + "?",
+      body: "Dane w formularzu pochodzą z karty pacjenta, ale karta nie jest otwarta, więc nie można ich zapisać. " +
+        (reason === "clear" ? "Wyczyszczenie pól je usunie." : "Wczytanie innego pacjenta je usunie."),
+      primary: "", discard: reason === "clear" ? "Odrzuć formularz i wyczyść" : "Odrzuć formularz i wczytaj", cancel: "Anuluj" };
+  }
   var saveBlocked = closing && mainDirty && !copy.primary;
   if (closing) {
     copy = Object.assign({}, copy, {
@@ -161,12 +180,14 @@ function VildaGuardRunDecision(options, decision) {
   var save = n("button", { class: "vug-btn vug-primary", type: "button", text: copy.primary });
   var discard = n("button", { class: "vug-btn vug-danger", type: "button", text: copy.discard });
   var back = n("button", { class: "vug-btn vug-ghost", type: "button", text: copy.cancel });
-  var who = isNew
+  var who = unbound
+    ? n("div", { class: "vug-who" }, [n("span", { class: "dot dirty" }), n("span", {}, [n("span", { text: "W formularzu: " }), n("b", { text: (unbound.name || "pacjent") + " (bez otwartej karty)" })])])
+    : isNew
     ? n("div", { class: "vug-who" }, [n("span", { class: "dot newp" }), n("span", {}, [n("span", { text: "W formularzu: " }), n("b", { text: "nowy pacjent (bez karty)" })])])
     : patient ? n("div", { class: "vug-who" }, [n("span", { class: "dot dirty" }), n("span", {}, [n("span", { text: "Otwarty: " }), n("b", { text: patient })])]) : null;
   var dialog = n("div", { class: "vug" + (clcrPending ? " vug--klirens" : ""),
     role: modalOwner ? null : "dialog", "aria-modal": modalOwner ? null : "true", "aria-label": modalOwner ? null : copy.title }, [
-    n("div", { class: "vug-head" }, [n("div", { class: "vug-ic " + copy.variant, "aria-hidden": "true", text: isNew ? "＋" : "✎" }),
+    n("div", { class: "vug-head" }, [n("div", { class: "vug-ic " + copy.variant, "aria-hidden": "true", text: isNew && !unbound ? "＋" : "✎" }),
       n("div", {}, [n("div", { class: "vug-kicker " + copy.variant, text: copy.kicker }), n("div", { class: "vug-ttl", text: copy.title })])]),
     n("p", { class: "vug-body", text: copy.body }), note ? n("p", { class: "vug-body vug-note", text: String(note) }) : null,
     who, error, n("div", { class: "vug-actions" }, [save, discard, back])
