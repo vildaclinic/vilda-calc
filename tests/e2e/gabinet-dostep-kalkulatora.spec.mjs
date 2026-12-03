@@ -16,6 +16,19 @@ test('odblokowanie PRO włącza Gabinet, a cofnięcie dostępu nie porzuca wpisa
     window.VildaProAccess.setPlan('pro', '2099-12-31T23:59:59.000Z');
   });
   await expect(html).toHaveClass(/vilda-home-workspace/);
+  // The account stays unlocked while another document renews its proof.
+  await page.evaluate(() => {
+    const access = window.VildaProAccess;
+    access.hasAccess = () => false;
+    access.getDisplayState = () => 'unknown';
+    document.dispatchEvent(new CustomEvent('vildaProAccessChanged'));
+  });
+  await expect(page.getByRole('button', {name:'Otwórz kalkulator podstawowy'})).toHaveCount(0);
+  await page.evaluate(() => {
+    window.useFictionalPlan(window.VildaProAccess);
+    document.dispatchEvent(new CustomEvent('vildaProAccessChanged'));
+  });
+  expect(await page.evaluate(() => performance.timeOrigin)).toBe(initial);
   await page.locator('#vhomeGabinetStart [data-entry="rapid"]').click();
   await page.locator('#age').fill('12');
   await page.locator('#height').fill('150');

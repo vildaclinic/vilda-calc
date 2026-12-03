@@ -4,25 +4,53 @@
 // the exact signed token and the signed expiry, including while offline.
 const PUBLIC_KEY='BFkDQ-cH4kk9SpimL-fwKWyIWKg7vXxtatuDe2TmkP4X80ufE3cp721pVEmKj00f0nnTcOLN7XKyruWaXbrExlQ';
 const tokenPrefix='vilda-pro-token-v1:';
-let confirmed=null, checking=null, generation=0, timer=null, lastFetch=0, lastDisplay=false;
+let owner=null, confirmed=null, checking=null, denied=null, fetching=null, timer=null, lastFetch=0, lastDisplay='free';
 let publicKey=null, cryptoReady;
 function session(){
   try { const vault=r.VildaVault;return vault?.isUnlocked()===true && vault.getCurrentUser()?.userId || null; } catch { return null; }
 }
 function readToken(user){try{return user && r.localStorage.getItem(tokenPrefix+user)||null;}catch{return null;}}
+function current(scope){
+  if(!scope || scope!==owner || scope.vault!==r.VildaVault || scope.user!==session())return false;
+  try{return !scope.native || scope.vault.assertSyncOperationSession(scope.native)===true;}catch{return false;}
+}
+function forgetSession(){
+  owner=null;confirmed=null;checking=null;denied=null;fetching=null;lastFetch=0;
+  if(timer)r.clearTimeout(timer);
+  timer=null;
+}
+function activeSession(){
+  if(current(owner))return owner;
+  forgetSession();
+  const user=session(),vault=r.VildaVault;
+  if(user){
+    const native=typeof vault.captureSyncOperationSession==='function' && typeof vault.assertSyncOperationSession==='function';
+    try{owner={user,vault,native:native?vault.captureSyncOperationSession():null,revision:0};}catch{return null;}
+  }
+  return owner;
+}
 function emit(){
-  const access=T();if(access===lastDisplay)return;
-  lastDisplay=access;
-  try{r.document.dispatchEvent(new CustomEvent('vildaProAccessChanged',{detail:{plan:access?'pro':null,validUntil:access?new Date(confirmed.until).toISOString():null}}));}catch{}
+  const state=display();if(state===lastDisplay)return;
+  lastDisplay=state;
+  try{r.document.dispatchEvent(new CustomEvent('vildaProAccessChanged',{detail:{state,plan:state==='pro'?'pro':null,validUntil:state==='pro'?new Date(confirmed.until).toISOString():null}}));}catch{}
 }
 function T(){
-  return !!confirmed && confirmed.vault===r.VildaVault && confirmed.user===session() && confirmed.until>Date.now() && confirmed.token===readToken(confirmed.user);
+  return !!confirmed && current(confirmed.owner) && confirmed.until>Date.now() && confirmed.token===readToken(confirmed.owner.user);
 }
-function invalidate(){generation++;checking=null;confirmed=null;emit();}
-function changeToken(user,token){
+function writeToken(user,token){
+  try{
+    const key=tokenPrefix+user;
+    if(readToken(user)!==token){if(token)r.localStorage.setItem(key,token);else r.localStorage.removeItem(key);}
+    return readToken(user)===token;
+  }catch{return false;}
+}
+function clearToken(user,authoritative){
   if(!user)return;
-  try{if(token)r.localStorage.setItem(tokenPrefix+user,token);else r.localStorage.removeItem(tokenPrefix+user);}catch{}
-  if(user===session())invalidate();
+  writeToken(user,null);
+  if(authoritative){G(user);try{r.localStorage.removeItem(K(user));}catch{}}
+  const scope=activeSession();
+  if(scope?.user!==user)return;
+  scope.revision++;checking=null;confirmed=null;denied=authoritative?{owner:scope,token:readToken(user)}:null;emit();
 }
 function bytes(value){
   const raw=r.atob(value.replace(/-/g,'+').replace(/_/g,'/'));
@@ -63,73 +91,109 @@ async function localSlot(vault){
   return (await vault.getSyncMaterial()).slotId;
 }
 function ensureEntitled(expectedSlot){
-  const user=session(),token=readToken(user),vault=r.VildaVault,version=generation;
-  if(!user||!token){confirmed=null;emit();return Promise.resolve(false);}
+  const scope=activeSession(),token=scope && readToken(scope.user);
+  if(!scope||!token){confirmed=null;emit();return Promise.resolve(false);}
   if(T())return Promise.resolve(expectedSlot==null || expectedSlot===confirmed.slot);
-  if(!checking || checking.token!==token || checking.user!==user){
-    confirmed=null;emit();
-    const task={user,token};checking=task;
+  if(denied?.owner===scope && denied.token===token){emit();return Promise.resolve(false);}
+  if(!checking || checking.token!==token || checking.owner!==scope){
+    const task={owner:scope,token};checking=task;
+    // While a replacement is checked, hasAccess() already rejects the old proof.
+    // Publish the actual result once, so renewing a valid grant leaves the UI open.
     task.done=(async()=>{
       try{
-        const slot=await localSlot(vault);
+        const slot=await localSlot(scope.vault);
         if(typeof slot!=='string'||!slot||!await verifierReady())return false;
         const result=await verifyToken(token,slot);
-        if(!result.valid||generation!==version||checking!==task||session()!==user||r.VildaVault!==vault||readToken(user)!==token)return false;
-        confirmed={user,token,slot,vault,until:expiry(result.payload)};emit();return T();
+        if(checking!==task||!current(scope)||readToken(scope.user)!==token)return false;
+        if(!result.valid){confirmed=null;denied=result.reason==='exp'?{owner:scope,token}:null;emit();return false;}
+        confirmed={owner:scope,token,slot,until:expiry(result.payload)};denied=null;emit();return T();
       }catch{return false;}finally{if(checking===task)checking=null;}
     })();
   }
   return checking.done.then(ok=>ok && T() && (expectedSlot==null || expectedSlot===confirmed.slot));
 }
 function serverAllowed(){try{return r.VildaSyncIntegration?.serverContactAllowed?.()!==false;}catch{return false;}}
-function schedule(delay,force){
-  if(timer && !force)return;
-  if(timer)r.clearTimeout(timer);
-  try{timer=r.setTimeout(()=>{timer=null;if(serverAllowed())refreshEntitlement().catch(()=>{});},Math.max(delay,force?0:lastFetch+60000-Date.now()));}catch{}
+function schedule(delay){
+  const scope=activeSession();if(!scope || timer || fetching)return;
+  try{
+    timer=r.setTimeout(()=>{
+      timer=null;
+      if(!serverAllowed() || scope.user!==session() || scope.vault!==r.VildaVault)return;
+      if(!current(scope))ensureEntitled();
+      refreshEntitlement().catch(()=>{});
+    },Math.max(delay,lastFetch+60000-Date.now()));
+  }catch{}
 }
-async function refreshEntitlement(){
-  const user=session(),vault=r.VildaVault,version=generation;
-  const current=()=>user && session()===user && r.VildaVault===vault && version===generation;
+function refreshEntitlement(){
+  const scope=activeSession();
+  if(!scope)return Promise.resolve({ok:false,plan:'unknown'});
+  const token=readToken(scope.user);
+  if(fetching?.owner===scope && fetching.revision===scope.revision && fetching.token===token)return fetching.done;
+  const job={owner:scope,revision:scope.revision,token};fetching=job;
+  if(timer)r.clearTimeout(timer);
+  timer=null;
+  job.done=fetchPlan(scope,job).finally(()=>{if(fetching===job)fetching=null;});
+  return job.done;
+}
+async function fetchPlan(scope,job){
+  const {user,vault}=scope;
+  const unchanged=()=>fetching===job && current(scope) && scope.revision===job.revision && readToken(user)===job.token;
   const unknown={ok:false,plan:'unknown'};
   try{
-    if(!current())return unknown;
     const wait=Number(r.localStorage.getItem('vilda-sync-rl-until-v1'))-Date.now();
     if(wait>0)await new Promise(resolve=>{r.setTimeout(resolve,wait+1200);});
-    if(!current())return unknown;
-    const material=await vault.getSyncMaterial();if(!current()||!material?.slotId||!material.authToken)return unknown;
+    if(!unchanged())return unknown;
+    const material=await vault.getSyncMaterial();if(!unchanged()||!material?.slotId||!material.authToken)return unknown;
     const base=String(r.VILDA_SYNC_WORKER_URL||'https://vilda-sync.maciej-4b9.workers.dev').replace(/\/$/,'');
     lastFetch=Date.now();
     const response=await r.fetch(base+'/v1/slots/'+material.slotId+'/entitlement',{headers:{Authorization:'Bearer '+material.authToken}});
-    if(!current()||!response.ok)return unknown;
+    if(!unchanged())return unknown;
+    if(response.status===402){clearToken(user,true);return {ok:true,plan:'free'};}
+    if(!response.ok)return unknown;
     const data=r.VildaNetworkBody ? await r.VildaNetworkBody.json(response,r.VildaNetworkBody.limits.control) : await response.json();
-    if(!current())return unknown;
-    if(data?.plan==='free'){changeToken(user,null);p(false);return {ok:true,plan:'free'};}
-    if(data?.plan!=='pro'||typeof data.token!=='string'){changeToken(user,null);p(false);return unknown;}
+    if(!unchanged())return unknown;
+    if(data?.plan==='free'){clearToken(user,true);return {ok:true,plan:'free'};}
+    if(data?.plan!=='pro'||typeof data.token!=='string'){clearToken(user,false);return unknown;}
     const verified=await verifyToken(data.token,material.slotId);
-    if(!current())return unknown;
-    if(!verified.valid){changeToken(user,null);p(false);return {ok:false,plan:'free'};}
-    changeToken(user,data.token);
-    if(!await ensureEntitled(material.slotId))return unknown;
-    p(true);return {ok:true,plan:'pro'};
+    if(!unchanged())return unknown;
+    if(!verified.valid){clearToken(user,verified.reason==='exp');return unknown;}
+    if(!writeToken(user,data.token))return unknown;
+    checking=null;denied=null;
+    confirmed={owner:scope,token:data.token,slot:material.slotId,until:expiry(verified.payload)};
+    p(true);emit();return {ok:true,plan:'pro'};
   }catch{return unknown;}
 }
 // A legacy plan snapshot describes the subscription screen only. It never grants access.
 function hasCurrentPlanHint(){const plan=$();return !!plan && plan.plan==='pro' && Date.parse(plan.validUntil)>Date.now();}
 function display(){
-  try{if(T())return 'pro';const user=c();if(user)return N()||hasCurrentPlanHint()||readToken(user)?'unknown':'free';
+  try{if(T())return 'pro';const user=c(),token=readToken(user);
+    if(current(owner) && ((denied?.owner===owner && denied.token===token) ||
+       (confirmed?.owner===owner && confirmed.token===token && confirmed.until<=Date.now())))return 'free';
+    if(user)return N()||hasCurrentPlanHint()||token?'unknown':'free';
     for(let i=0;i<r.localStorage.length;i++){const key=r.localStorage.key(i)||'';if(key.startsWith(tokenPrefix)||key.startsWith(U))return 'unknown';}
   }catch{return 'unknown';}return 'free';
 }
 M();
 r.VildaProAccess={__vildaProAccess:true,hasAccess:T,getSnapshot:$,hasCurrentPlanHint,setPlan:z,invalidateCache:q,proDisplayHint:N,getDisplayState:display,
-  ensureEntitled,refreshEntitlement,verifyToken,storeEntitlementToken(token){changeToken(session(),typeof token==='string'?token:null);ensureEntitled();},
-  clearEntitlementToken(user){changeToken(user||session(),null);}};
-const sync=()=>{ensureEntitled();schedule(0,false);};
-const sessionChanged=()=>{invalidate();ensureEntitled();schedule(150,!T());};
-try{r.VildaVault?.onUnlock?.(sessionChanged);r.VildaVault?.onLock?.(invalidate);
-  r.addEventListener?.('storage',event=>{if(!event.key||event.key===tokenPrefix+session()){invalidate();ensureEntitled();}});
+  ensureEntitled,refreshEntitlement,verifyToken,storeEntitlementToken(token){
+    const scope=activeSession();if(!scope)return;
+    if(!token || typeof token!=='string'){clearToken(scope.user,false);return;}
+    if(token!==readToken(scope.user)){scope.revision++;denied=null;writeToken(scope.user,token);}
+    ensureEntitled();
+  },clearEntitlementToken(user){clearToken(user||session(),true);}};
+const sync=()=>{ensureEntitled();schedule(0);};
+const sessionChanged=()=>{
+  const previous=owner,scope=activeSession();
+  ensureEntitled();if(scope && (scope!==previous || !lastFetch))schedule(150);
+};
+try{
+  // The vault advances its session generation in a separate synchronous unlock
+  // listener. Capture the settled generation, independently of listener order.
+  r.VildaVault?.onUnlock?.(()=>{Promise.resolve().then(sessionChanged).catch(()=>{});});
+  r.VildaVault?.onLock?.(()=>{forgetSession();emit();});
+  r.addEventListener?.('storage',event=>{if(!event.key||event.key===tokenPrefix+session())ensureEntitled();});
   r.addEventListener?.('focus',sync);r.document?.addEventListener?.('visibilitychange',()=>{if(!r.document.hidden)sync();});
-  r.document?.addEventListener?.('vilda:session-changed',sessionChanged);r.setInterval?.(()=>schedule(0,false),1200000);
+  r.document?.addEventListener?.('vilda:session-changed',sessionChanged);r.setInterval?.(()=>schedule(0),1200000);
 }catch{}
-ensureEntitled();schedule(1500,false);
+ensureEntitled();schedule(1500);
 })(typeof window!=='undefined'?window:this);
