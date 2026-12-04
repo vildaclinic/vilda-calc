@@ -12,7 +12,7 @@ async function fictionalNativeVault(page, { binaryCipher = false } = {}) {
     body: '<!doctype html><meta charset="utf-8"><title>Fikcyjny test transakcji planu</title>'
       + '<script>localStorage.setItem("vildaRetention", "0")</script>'
       + '<script src="/vilda_crypto.js"></script><script src="/vilda_retention.js"></script>'
-      + '<script src="/vilda_care_plan_model.js"></script><script src="/vilda_vault.js"></script>',
+      + '<script src="/vilda_care_plan_model.js"></script><script src="/vilda_patient_record_crypto.js"></script><script src="/vilda_patient_record_history.js"></script><script src="/vilda_vault.js"></script>',
   }));
   await page.goto(PAGE);
   await page.waitForFunction(() => Boolean(window.VildaVault?.mutateCarePlan));

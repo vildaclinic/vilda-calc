@@ -5126,3 +5126,21 @@ tylko dla otwartej karty tego samego pacjenta (warunek i granice: `docs/clinical
 
 Testy: `tests/e2e/karta-z-menu.spec.mjs`, `tests/e2e/karta-z-menu-mobile.spec.mjs`,
 `tests/unit/powloka-intencja-historia.test.mjs`.
+
+### Przypisanie rekordu kartoteki w chronionym magazynie
+
+`runtime/patient-record-v1/workspace-source-codec.mjs` przekazuje do szyfrowania i odczytu rodzaj rekordu oraz identyfikatory jego karty i wersji. Źródłem tych identyfikatorów jest wiersz magazynu. Kodek stosuje ten sam kontrakt przy odtwarzaniu migawki z kosza i przy odczycie wskazanego przez nią cienia. Identyfikator wizyty ma odrębny rodzaj rekordu. `runtime/patient-record-v1/workspace-native-adapter.mjs` przekazuje identyfikator pacjenta i dokumentu również przy operacjach na notatkach. Rewizja profilu `prf-*` podlega sprawdzeniu przypisania podczas odczytu i przenoszenia. Przy ponownym zaszyfrowaniu wskazanie cienia otrzymuje nowy IV, a identyfikatory karty i migawki pozostają te same.
+
+Bazę dla 51 modułów stanowi wydana rodzina `0278bf7106c2`. Odpowiada jej prywatna rewizja `vilda-source@f2130f8993aa9f07de8b4ef7970b2cf23127c8dc`. `runtime/patient-record-v1/workspace-native-delta.json` zawiera sprawdzone obie strony zmian w dwóch fragmentach `client/patient-clinical-workspace-native` oraz kontrolnej fikcyjnej kartotece prywatnego zestawu. Składacz zachowuje poprawki wprowadzone do publicznego sejfu od tej prywatnej rewizji, odtwarza wskazane fragmenty i włącza kodek oraz natywny adapter pod adresem wyprowadzonym z SHA-256 całej rodziny. Dotychczasowe adresy i bajty pozostają w archiwum precache.
+
+Sprawdzenie z publicznego repozytorium i odtworzenie wydania z jego bazy wykonują kolejno `node tools/build-patient-record-workspace.mjs` oraz `node tools/build-patient-record-workspace.mjs --write`. `npm run test:repo` obejmuje pierwszą kontrolę. Po zmianie dowolnych bajtów sejfu zastosuj zwykłą procedurę odświeżenia `runtime/clinical-workspace-v1/manifest.json` na `audyt`.
+
+Do odtworzenia źródeł prywatnych przygotuj odrębny katalog roboczy na wskazanej rewizji. Przykład zakłada dwa sąsiednie repozytoria i uruchomienie z publicznego `vilda-calc`.
+
+```sh
+git -C ../vilda-source worktree add --detach ../workspace-source-replay f2130f8993aa9f07de8b4ef7970b2cf23127c8dc
+node tools/build-patient-record-workspace.mjs --prepare-private ../workspace-source-replay
+node tools/build-patient-record-workspace.mjs --private-source ../workspace-source-replay
+```
+
+Pierwsze wywołanie Node sprawdza poprzednie skróty i zapisuje czytelny kodek, moduł natywnego adaptera, dwa fragmenty oraz odpowiadający im fikcyjny przypadek. Drugie weryfikuje bajty prywatnego źródła, plików publikowanych i obu stron zmian fragmentów. Przy włączaniu tych źródeł do późniejszej wersji prywatnej sprawdź zachowanie `visitCipher` i bieżące haki w publicznym manifeście.

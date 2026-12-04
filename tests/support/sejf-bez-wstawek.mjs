@@ -243,6 +243,10 @@ export function bezOdsylania(zrodlo = ZRODLO_SEJFU) {
 export function zaladujZrodlo(win, zrodlo, test = null) {
   // Starszy sejf 276 ma własny, historyczny zestaw zależności.
   if (zrodlo.includes('v.VildaSyncEpoch')) loadBrowserScript('vilda_sync_epoch.js', win);
+  if (zrodlo.includes('v.VildaPatientRecordCrypto')) {
+    loadBrowserScript('vilda_patient_record_crypto.js', win);
+    loadBrowserScript('vilda_patient_record_history.js', win);
+  }
   // Kopia bez licznika nie odwołuje się do __testEmisji; kopia z licznikiem bez obiektu testu — wyjątek przy emisji.
   new Function('window', 'globalThis', '__testEmisji', zrodlo)(win, win, test);
   return win;

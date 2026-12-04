@@ -14,7 +14,7 @@ test.beforeEach(async ({ page }) => {
     body: '<!doctype html><meta charset="utf-8"><title>Fikcyjny sejf wizyt</title>'
       + '<script src="/vilda_crypto.js"></script><script src="/vilda_clinical_crypto.js"></script>'
       + '<script src="/vilda_patient_checkpoint_store.js"></script><script src="/vilda_patient_checkpoint.js"></script>'
-      + '<script src="/vilda_vault.js"></script>'
+      + '<script src="/vilda_patient_record_crypto.js"></script><script src="/vilda_patient_record_history.js"></script><script src="/vilda_vault.js"></script>'
       + '<script type="module">import {readStoredRecentVisitIndex} from "/tests/support/gabinet-indeks-wizyt.mjs";window.readStoredRecentVisitIndex=readStoredRecentVisitIndex;</script>',
   }));
   await page.addInitScript(indexId => {

@@ -7,6 +7,8 @@ for (const merge of [false, true]) {
     const origin = new URL(page.url()).origin;
     await page.context().route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
     await page.addScriptTag({ url: '/vilda_crypto.js' });
+    await page.addScriptTag({ url: '/vilda_patient_record_crypto.js' });
+    await page.addScriptTag({ url: '/vilda_patient_record_history.js' });
     await page.addScriptTag({ url: '/vilda_vault.js' });
 
     const result = await page.evaluate(async merge => {

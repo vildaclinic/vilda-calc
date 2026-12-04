@@ -59,7 +59,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repo, SEJF, sztucznyZegar, przesunZegar, urzadzenie, jan, zapisz, gdzie, poprawMase, doKosza, przytnij, sync, rundy, zeruj, zapisy } from './polkrata-uprzaz.mjs';
+import { profilTegoSamegoKonta, repo, SEJF, sztucznyZegar, przesunZegar, urzadzenie, jan, zapisz, gdzie, poprawMase, doKosza, przytnij, sync, rundy, zeruj, zapisy } from './polkrata-uprzaz.mjs';
 import { KOLEJNOSCI_8, ola } from './s4d7-wspolne.mjs';
 
 const M = 60e3;
@@ -93,7 +93,7 @@ function okno() {
   };
   win.window = win; win.self = win; win.top = win;
   win.localStorage.setItem('vildaRetention', '0');
-  for (const f of ['vilda_crypto.js', 'vilda_retention.js', 'vilda_sync_epoch.js', SEJF.N]) new Function('window', 'globalThis', kod(f))(win, win);
+  for (const f of ['vilda_crypto.js', 'vilda_retention.js', 'vilda_sync_epoch.js', 'vilda_patient_record_crypto.js', 'vilda_patient_record_history.js', SEJF.N]) new Function('window', 'globalThis', kod(f))(win, win);
   return win;
 }
 
@@ -106,7 +106,7 @@ let nr = 0;
 async function urzadzenieH(nazwa) {
   nr += 1;
   const hak = { kiedy: null, akcja: null, blad: null, bladStaly: false, obserwuj: null };
-  const v = okno().VildaVault;
+  const win=okno(), v=win.VildaVault;
   const wyw = [];
   const licz = { lista: 0, wersje: 0, karty: 0 };
   const baza = v.createInMemoryAdapter();
@@ -140,7 +140,7 @@ async function urzadzenieH(nazwa) {
   const kontoB = await v.createUser(HASLO_B, { label: `Fikcyjna Druga ${nr}`, iterations: 1000 });
   v.lock('manual');
   const haslo = `Kosz#Karty!2026${nr}aa`;
-  const kontoA = await v.createUser(haslo, { label: `${nazwa}${nr}`, iterations: 1000 });
+  const kontoA = await profilTegoSamegoKonta(win,haslo, { label: `${nazwa}${nr}`, iterations: 1000 });
   Object.assign(v, { __nazwa: nazwa, __app: 'N', __licz: licz, __px: px, __baza: baza, __haslo: haslo, __uid: kontoA.userId, __uidB: kontoB.userId, __hak: hak, __wyw: wyw });
   return v;
 }

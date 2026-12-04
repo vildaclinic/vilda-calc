@@ -20,7 +20,7 @@ const FILES = ['vilda_ui_intents.js', 'vilda_przerwana_praca.js', 'vilda_visit_c
   'vilda_home_visit_scene.js', 'vilda_home_visit_detail.js', 'vilda_home_visit_history.js',
   'vilda_home_visit_comparison_model.js', 'vilda_home_comparison_clinical.js',
   'vilda_home_visit_comparison.js', 'vilda_home_visit_comparison.css',
-  'vilda_sync_epoch.js', 'vilda_epoch_sync.js'];
+  'vilda_patient_record_crypto.js', 'vilda_patient_record_history.js', 'vilda_sync_epoch.js', 'vilda_epoch_sync.js'];
 const MANIFEST = 'runtime/visit-ui-precache/manifest.json';
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 function fail(message) { throw new Error('Visit UI precache: ' + message); }

@@ -39,7 +39,8 @@ afterEach(() => { vi.useRealTimers(); });
 async function przygotuj(flota, trzy) {
   sztucznyZegar();
   const u = {};
-  for (const n of ['P', 'K', 'C']) u[n] = await urzadzenie(n, flota[n] || 'N');
+  const seedIsHistorical=flota.K==='S221';
+  for (const n of ['P','K','C']) u[n]=await urzadzenie(n,flota[n] || (seedIsHistorical ? 'S276' : 'N'));
   if (trzy) {
     const x1 = await zapisz(u.K, jan(120, 20)); u.X = x1.patientId;
     const x2 = await zapisz(u.K, jan(125, 23), { patientId: u.X });
@@ -54,6 +55,8 @@ async function przygotuj(flota, trzy) {
     u.s1 = s1.snapshotId; u.sid = s2.snapshotId; u.karty = { [u.X]: 'X' }; u.wersje = { [u.s1]: 's1', [u.sid]: 'x' };
   }
   await sync(u.K, u.P); await sync(u.K, u.C);
+  // Existing devices first received these visits before the ownership cutover.
+  if (seedIsHistorical) for (const n of ['P','C']) if (!flota[n] || flota[n]==='N') u[n]=await aktualizuj(u[n],'N');
   u.t0 = zegar.t;
   return u;
 }

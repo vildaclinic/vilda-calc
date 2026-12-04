@@ -32,8 +32,12 @@ function atPath(value, path) {
   return { parent, leaf: path.at(-1) };
 }
 // Compute the expected native record identity from its owning row, never from ciphertext.
-function recordContext(value, path) {
+function recordContext(value, path, store) {
   let row = value, kind;
+  if (path.length === 1 && path[0] === 'bodyCipher' && (store === 'patientNotes' || !store && own(value, 'patientId'))) {
+    checkIdentity(value.patientId); checkIdentity(value.id);
+    return { kind:'profile-note', patientId:value.patientId, snapshotId:value.id };
+  }
   if (metaPath(path)) {
     row = value.snapshotTombstones[path[1]];
     kind = visitPath(path) ? 'visit-identity' : 'snapshot';
@@ -220,11 +224,11 @@ function callbacks(input, names, optional = []) {
   for (const name of names) if (typeof options[name] !== 'function') fail();
   return options;
 }
-async function decryptPart(entry, path, options) {
+async function decryptPart(entry, path, options, store) {
   const { parent, leaf } = atPath(entry.value, path), encrypted = inspectCipher(parent[leaf]);
   options.assertCurrent();
   let plaintext;
-  try { plaintext = await options.decrypt(encrypted.iv, encrypted.data, recordContext(entry.value, path)); }
+  try { plaintext = await options.decrypt(encrypted.iv, encrypted.data, recordContext(entry.value, path, store)); }
   catch { options.assertCurrent(); fail('CORRUPT'); }
   options.assertCurrent();
   plaintext = canonicalCopy(plaintext);
@@ -247,18 +251,18 @@ export async function captureRecord(store, raw, input) {
         try { location = atPath(entry.value, path); } catch { continue; }
         const value = location.parent[location.leaf];
         if (value === undefined || value === null || reference(value)) continue;
-        await decryptPart(entry, path, options);
+        await decryptPart(entry, path, options, store);
       }
     }
-  } else if (store === 'shadows') await decryptPart(entry, ['c'], options);
+  } else if (store === 'shadows') await decryptPart(entry, ['c'], options, store);
   else {
     inspectRows({ name: store, records: [copied] }, false);
-    if (CIPHER_FIELDS[store]) await decryptPart(entry, [CIPHER_FIELDS[store]], options);
+    if (CIPHER_FIELDS[store]) await decryptPart(entry, [CIPHER_FIELDS[store]], options, store);
   }
   entry.plaintext.sort((a, b) => compare(JSON.stringify(a.path), JSON.stringify(b.path)));
   options.assertCurrent(); return canonicalCopy(entry);
 }
-export async function projectRecord(input, callbacksInput) {
+export async function projectRecord(input, callbacksInput, store) {
   const options = callbacks(callbacksInput, ['encrypt', 'assertCurrent']);
   const entry = canonicalCopy(input); exact(entry, ['key', 'value', 'plaintext']);
   for (const part of entry.plaintext) {
@@ -268,7 +272,7 @@ export async function projectRecord(input, callbacksInput) {
     if (own(parent, leaf)) fail('CONFLICT');
     options.assertCurrent();
     let encrypted;
-    try { encrypted = await options.encrypt(canonicalCopy(part.value), recordContext(entry.value, part.path)); }
+    try { encrypted = await options.encrypt(canonicalCopy(part.value), recordContext(entry.value, part.path, store)); }
     catch { options.assertCurrent(); fail('CORRUPT'); }
     options.assertCurrent(); parent[leaf] = canonicalCopy(inspectCipher(encrypted));
   }
@@ -325,7 +329,7 @@ export async function reprojectWorkspaceSource(source, input) {
   const image = { accountBinding: pack.accountBinding, databaseVersion: pack.databaseVersion,
     stores: [], clinicalMeta: null, shadows: [], carePlansV2: canonicalCopy(pack.carePlansV2) }, byLogical = new Map();
   for (const row of pack.shadows) {
-    const projected = await projectRecord(row, options), iv = projected.value.c.iv;
+    const projected = await projectRecord(row, options, 'shadows'), iv = projected.value.c.iv;
     if ([...byLogical.values()].includes(iv)) fail('CONFLICT');
     byLogical.set(row.key, iv);
     projected.key = 'cien:' + iv; projected.value.id = projected.key; projected.value.key = iv;
@@ -334,11 +338,11 @@ export async function reprojectWorkspaceSource(source, input) {
   image.shadows.sort((a, b) => compare(a.key, b.key));
   for (const store of pack.stores) {
     const records = [];
-    for (const row of store.records) records.push(await projectRecord(row, options));
+    for (const row of store.records) records.push(await projectRecord(row, options, store.name));
     image.stores.push({ name: store.name, records });
   }
   const refs = inspectClinicalMeta(pack.clinicalMeta, true);
-  image.clinicalMeta = await projectRecord(pack.clinicalMeta, options);
+  image.clinicalMeta = await projectRecord(pack.clinicalMeta, options, 'meta');
   for (const ref of refs) {
     const { parent, leaf } = atPath(image.clinicalMeta.value, ref.path);
     parent[leaf] = { iv: byLogical.get(ref.key), cien: 1 };

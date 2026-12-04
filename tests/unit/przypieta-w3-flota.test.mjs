@@ -338,7 +338,7 @@ describe('Przegląd 2: ścieżka K1 przy wpisie kosza po starszej aplikacji (Z4,
     const zle = [];
     for (const kol of KOL) {
       zegarRano();
-      const { u, sid } = await urzadzenia(['P', 'K', 'C']);
+      const { u, sid } = await urzadzenia(['P','K','C'],{P:'S276',K:'S276',C:'S276'});
       przesunZegar(M); await poprawMase(u.C, sid, 74);
       przesunZegar(M); await poprawMase(u.K, sid, 58);
       przesunZegar(M); await przypnij(u.C, sid, true);
@@ -348,7 +348,7 @@ describe('Przegląd 2: ścieżka K1 przy wpisie kosza po starszej aplikacji (Z4,
       await sync(u.C, u.P);
       const meta = await u.P.__px.getUserMeta(u.P.__uid);
       const wpis = (meta.snapshotTombstones || []).find((e) => e.snapshotId === sid);
-      przesunZegar(M); u.P = await aktualizuj(u.P, 'N');
+      przesunZegar(M); for (const n of ['P','K','C']) u[n]=await aktualizuj(u[n],'N');
       for (const k of kol.split(',')) { const [na, z] = k.split('←'); await sync(u[z], u[na]); }
       const lista = [u.P, u.K, u.C];
       await rundy(lista, 3);

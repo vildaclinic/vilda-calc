@@ -14,7 +14,7 @@ const HISTORICAL_FILES = MANIFEST.historicalFiles || [];
 const PACK_FILES = MANIFEST.files.concat(HISTORICAL_FILES);
 // The source list remains append-only: historical addresses precede the new graph,
 // one family after another in release order. The manifest lists historical files by path.
-const RELEASED_TREES = ['37562593af68', '4002da88b355', 'e410c8725541', '67818dc1656f'];
+const RELEASED_TREES = ['37562593af68', '4002da88b355', 'e410c8725541', '67818dc1656f', '0278bf7106c2'];
 const MODULE_FILES = RELEASED_TREES.flatMap(tree => HISTORICAL_FILES.filter(file => file.path.split('/')[2] === tree))
   .concat(MANIFEST.files);
 const MODULE_URLS = MODULE_FILES.map(file => '/' + file.path);
@@ -106,12 +106,12 @@ describe('clinical workspace immutable precache transport', () => {
     expect(digest(PACK_BYTES)).toBe(MANIFEST.precachePack.sha256);
     expect(PACK_BYTES.length).toBe(MANIFEST.precachePack.byteLength);
     expect(MANIFEST.files).toHaveLength(51);
-    expect(HISTORICAL_FILES).toHaveLength(202);
-    expect(MODULE_URLS).toHaveLength(253);
+    expect(HISTORICAL_FILES).toHaveLength(253);
+    expect(MODULE_URLS).toHaveLength(304);
     const retainedTrees = HISTORICAL_FILES.reduce((counts, file) => {
       const prefix = file.path.split('/')[2]; counts[prefix] = (counts[prefix] || 0) + 1; return counts;
     }, {});
-    expect(retainedTrees).toEqual({ '37562593af68': 49, '4002da88b355': 51, 'e410c8725541': 51, '67818dc1656f': 51 });
+    expect(retainedTrees).toEqual({ '37562593af68': 49, '4002da88b355': 51, 'e410c8725541': 51, '67818dc1656f': 51, '0278bf7106c2': 51 });
     for (const url of MODULE_URLS) expect(sw.INSTALL_CORE_URLS).toContain(url);
     expect(sw.INSTALL_CORE_URLS).not.toContain(PACK_URL);
   });
@@ -133,7 +133,7 @@ describe('clinical workspace immutable precache transport', () => {
       expect(response, file.path).toBeDefined();
       expect(response.headers.get('content-type')).toBe('text/javascript; charset=utf-8');
       expect(Number(response.headers.get('content-length'))).toBe(original.byteLength);
-      expect(Buffer.from(await response.arrayBuffer()), file.path).toEqual(original);
+      expect(original.equals(Buffer.from(await response.arrayBuffer())), file.path).toBe(true);
     }
     // Every retained family adds 51 byte-for-byte comparisons of module bodies.
   }, 30_000);

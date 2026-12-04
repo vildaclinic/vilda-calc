@@ -6,6 +6,8 @@ test('długoterminowa karta z notatkami zachowuje całą historię przy imporcie
   const origin=new URL(page.url()).origin;
   await page.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
   await page.addScriptTag({url:'/vilda_crypto.js'});
+  await page.addScriptTag({ url: '/vilda_patient_record_crypto.js' });
+  await page.addScriptTag({ url: '/vilda_patient_record_history.js' });
   await page.addScriptTag({url:'/vilda_vault.js'});
   const metrics=await page.evaluate(async()=>{
     const v=window.VildaVault,c=window.VildaCrypto, password='Fikcyjne#Hasło2026!';

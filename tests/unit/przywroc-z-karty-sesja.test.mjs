@@ -57,7 +57,7 @@ import { fictionalCloudLicense } from '../support/fictional-cloud-license.mjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import {
+import { profilTegoSamegoKonta,
   repo, SEJF, sztucznyZegar, przesunZegar, zegar, urzadzenie, jan, zapisz, gdzie, poprawMase, doKosza, sync, rundy, widoki, stan,
 } from './polkrata-uprzaz.mjs';
 import { KOLEJNOSCI_8 } from './s4d7-wspolne.mjs';
@@ -104,7 +104,7 @@ function okno(subtle, ss, ls, locks) {
   if (locks) win.navigator = { locks };
   win.window = win; win.self = win; win.top = win;
   ls.setItem('vildaRetention', '0');
-  for (const f of ['vilda_crypto.js', 'vilda_retention.js', 'vilda_sync_epoch.js', SEJF.N]) new Function('window', 'globalThis', kod(f))(win, win);
+  for (const f of ['vilda_crypto.js', 'vilda_retention.js', 'vilda_sync_epoch.js', 'vilda_patient_record_crypto.js', 'vilda_patient_record_history.js', SEJF.N]) new Function('window', 'globalThis', kod(f))(win, win);
   return win;
 }
 
@@ -166,7 +166,7 @@ async function urzadzenieH(nazwa, opcje = {}) {
       return r;
     };
   } });
-  const v = okno(subtle, makeStorage(), makeStorage(), opcje.locks).VildaVault;
+  const win=okno(subtle, makeStorage(), makeStorage(), opcje.locks), v=win.VildaVault;
   const wyw = [];
   const baza = v.createInMemoryAdapter();
   const px = new Proxy(baza, { get(cel, k) {
@@ -184,7 +184,7 @@ async function urzadzenieH(nazwa, opcje = {}) {
   const kontoB = await v.createUser(HASLO_B, { label: `Fikcyjna Druga ${nr}`, iterations: 1000 });
   v.lock('manual');
   const haslo = `Przywroc#Sesja!2026${nr}aa`;
-  const kontoA = await v.createUser(haslo, { label: `${nazwa}${nr}`, iterations: 1000 });
+  const kontoA = await profilTegoSamegoKonta(win,haslo, { label: `${nazwa}${nr}`, iterations: 1000 });
   Object.assign(v, {
     __nazwa: nazwa, __app: 'N', __licz: { lista: 0, wersje: 0, karty: 0 }, __px: px, __baza: baza, __haslo: haslo,
     __uid: kontoA.userId, __uidB: kontoB.userId, __hak: hak, __wyw: wyw,
@@ -543,7 +543,7 @@ async function chmurowe(nazwa) {
   } });
   v.setStorageAdapter(px);
   const haslo = `Chmura#Przywroc!2026${nrCh}aa`;
-  await v.createUser(haslo, { label: `${nazwa}${nrCh}`, iterations: 10000, storageMode: 'cloud-only' });
+  await profilTegoSamegoKonta(win,haslo, { label: `${nazwa}${nrCh}`, iterations: 10000, storageMode: 'cloud-only' });
   const [uz] = await v.listUsers();
   Object.assign(v, { __nazwa: nazwa, __R: px, __trwale: licz, __uid: uz.userId, __haslo: haslo, __licz: { lista: 0, wersje: 0, karty: 0 } });
   return v;

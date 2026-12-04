@@ -8,7 +8,8 @@ import { verifyVisitWorkspaceFamily, visitWorkspaceFamily, writeVisitWorkspaceFa
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const delta = JSON.parse(readFileSync(new URL('../runtime/patient-record-v1/workspace-native-delta.json', import.meta.url), 'utf8'));
-const family = { baseTree: delta.baseModuleTreeSHA256, codecPath: 'runtime/patient-record-v1/workspace-source-codec.mjs' };
+const family = { baseTree: delta.baseModuleTreeSHA256, codecPath: 'runtime/patient-record-v1/workspace-source-codec.mjs',
+  nativeAdapterPath: 'runtime/patient-record-v1/workspace-native-adapter.mjs' };
 const begin = '/* BEGIN VILDA CLINICAL WORKSPACE NATIVE V1 */\n';
 const end = '\n/* END VILDA CLINICAL WORKSPACE NATIVE V1 */\n';
 const hash = source => createHash('sha256').update(source).digest('hex');
@@ -17,12 +18,39 @@ function once(source, before, after) {
   return source.replace(before, () => after);
 }
 function changeFragment(original, built, reverse = false) {
-  const edits = delta.changes.concat({before:built.basePrefix, after:built.prefix});
+  const edits = delta.fragments.flatMap(fragment => fragment.changes).concat({before:built.basePrefix, after:built.prefix});
   return (reverse ? edits.reverse() : edits).reduce((source, {before, after}) =>
     reverse ? once(source, after, before) : once(source, before, after), original);
 }
-function build(write) {
+// A fresh checkout of the reviewed source release can reproduce these public
+// bytes too. Verify every input before writing, and accept a rerun after completion.
+function privateSources(sourceDirectory, built, prepare) {
+  const directory = resolve(sourceDirectory), updates = new Map();
+  for (const [path, expected] of built.sources) {
+    const name = path.slice(built.prefix.length), privatePath = resolve(directory, name);
+    const current = readFileSync(privatePath, 'utf8');
+    if (current === expected) continue;
+    if (!prepare || current !== readFileSync(resolve(root, built.basePrefix + name), 'utf8'))
+      throw new Error('Private module differs from its reviewed source: ' + privatePath);
+    updates.set(privatePath, expected);
+  }
+  for (const fragment of [...delta.fragments, delta.privateTestFixture]) {
+    const path = resolve(directory, fragment.path), current = readFileSync(path, 'utf8');
+    if (hash(current) === fragment.sha256) {
+      const old = fragment.changes.slice().reverse().reduce((s, edit) => once(s, edit.after, edit.before), current);
+      if (hash(old) !== fragment.baseSHA256) throw new Error('Private source patch baseline differs: ' + path);
+    } else {
+      if (!prepare || hash(current) !== fragment.baseSHA256) throw new Error('Private source differs: ' + path);
+      const next = fragment.changes.reduce((s, edit) => once(s, edit.before, edit.after), current);
+      if (hash(next) !== fragment.sha256) throw new Error('Private source patch output differs: ' + path);
+      updates.set(path, next);
+    }
+  }
+  for (const [path, contents] of updates) writeFileSync(path, contents);
+}
+function build(write, sourceDirectory, preparePrivate) {
   const built = visitWorkspaceFamily(root, family), path = resolve(root, 'vilda_vault.js');
+  if (sourceDirectory) privateSources(sourceDirectory, built, preparePrivate);
   const vault = readFileSync(path, 'utf8');
   if (vault.split(begin).length !== 2 || vault.split(end).length !== 2) throw new Error('Ambiguous native adapter boundary.');
   const current = vault.slice(vault.indexOf(begin) + begin.length, vault.indexOf(end));
@@ -40,5 +68,8 @@ function build(write) {
   return built.moduleTreeSHA256;
 }
 const args = process.argv.slice(2);
-if (args.length > 1 || args.length === 1 && args[0] !== '--write') throw new Error('Usage: node tools/build-patient-record-workspace.mjs [--write]');
-console.log('Patient record workspace adapter and immutable module family verified:', build(args[0] === '--write'));
+const write = args[0] === '--write';
+if (write) args.shift();
+if (args.length && (args.length !== 2 || !['--private-source', '--prepare-private'].includes(args[0])))
+  throw new Error('Usage: node tools/build-patient-record-workspace.mjs [--write] [--private-source|--prepare-private <source checkout>]');
+console.log('Patient record workspace adapter and immutable module family verified:', build(write, args[1], args[0] === '--prepare-private'));

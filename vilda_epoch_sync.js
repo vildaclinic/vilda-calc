@@ -9,6 +9,17 @@
   const hydrated = new WeakMap();
   const observed = new WeakSet();
   const passwordMerges = new WeakSet();
+  const patientRecordSources=new WeakMap();
+  function patientRecordSource(payload) {
+    const source=patientRecordSources.get(payload);
+    if (!source) return null;
+    source.check(); return source.head;
+  }
+  async function mergeVerified(vault,payload,head,check,options) {
+    check(); patientRecordSources.set(payload,{head,check});
+    try { return await vault.mergeSyncPayload(payload,options); }
+    finally { patientRecordSources.delete(payload); }
+  }
   function verifiedPasswordMerge(options) {
     const proof = options?.epochPasswordProof;
     return passwordMerges.has(proof) ? proof : null;
@@ -130,6 +141,7 @@
     return locks.request('vilda-epoch-sync:' + slotId,{mode:'exclusive'},() => { check(); return job(); });
   }
   async function pull(vault, ctx, check) {
+    await vault.ensurePatientRecordHistory?.(); check();
     const head = await readState(ctx.slotId,ctx.deviceCapability,check);
     if (head.epoch !== ctx.epoch) throw repair();
     const saved = await ctx.readCheckpoint(); check();
@@ -146,7 +158,7 @@
     const proof = {check,enrolled:ctx.enrolledPassword};
     passwordMerges.add(proof);
     let mergeResult;
-    try { mergeResult = await vault.mergeSyncPayload(payload,{onProgress:runtime.progress,epochPasswordProof:proof}); }
+    try { mergeResult = await mergeVerified(vault,payload,head,check,{onProgress:runtime.progress,epochPasswordProof:proof}); }
     finally { passwordMerges.delete(proof); }
     check();
     await ctx.markApplied(head); check();
@@ -301,7 +313,7 @@
     if ((requireReview || tuple.requiresReview) && !matchingSource(approved,tuple)) throw reviewNeeded(tuple);
     if (state.legacyEtag !== 'none' && previousSource?.sourceEtag !== state.legacyEtag) {
       const {payload} = await sourcePayload(material,state,check);
-      await vault.mergeSyncPayload(payload,{onProgress:runtime.progress}); check();
+      await mergeVerified(vault,payload,state.snapshot,check,{onProgress:runtime.progress}); check();
     }
     if (cursor < state.legacyHead && (state.legacyOldestSequence !== 1 || typeof applySourceEvent !== 'function')) {
       throw incompleteSource();
@@ -458,5 +470,5 @@
       return {action:rotate ? 'rotated' : 'activated',epoch:ack.epoch,sequence:ack.sequence};
     });
   }
-  root.VildaEpochSync = Object.freeze({configure(helpers) { runtime = helpers; },seal,readState,run,erase,activate,review,verifiedPasswordMerge});
+  root.VildaEpochSync = Object.freeze({configure(helpers) { runtime = helpers; },seal,readState,run,erase,activate,review,verifiedPasswordMerge,patientRecordSource});
 })(typeof window !== 'undefined' ? window : globalThis);

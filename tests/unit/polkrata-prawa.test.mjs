@@ -11,6 +11,7 @@
 //   G2 harmonogram:    ten sam widok końcowy w każdym harmonogramie;
 //   G3 stabilność:     runda kontrolna bez zapisów i bez zmiany stanu.
 // Pełny stan zależny od harmonogramu (rev i opis nagrobka po plotce, D7) jest znanym ograniczeniem — tu tylko widok.
+import { profilTegoSamegoKonta } from './polkrata-uprzaz.mjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
@@ -76,7 +77,7 @@ async function urzadzenie(ziarnoId) {
   const v = win.VildaVault;
   const licz = { lista: 0, wersje: 0, karty: 0 };
   v.setStorageAdapter(owin(v.createInMemoryAdapter(), licz));
-  await v.createUser(`Polkrata#Prawa!2026${licznik}aa`, { label: `dev${licznik}`, iterations: 2000 });
+  await profilTegoSamegoKonta(win,`Polkrata#Prawa!2026${licznik}aa`, { label: `dev${licznik}`, iterations: 2000 });
   v.__licz = licz;
   return v;
 }

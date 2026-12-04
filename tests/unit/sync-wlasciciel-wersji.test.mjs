@@ -3,8 +3,10 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { sealTestDelta } from '../support/bound-legacy-event.mjs';
+import { expectedTestEvent } from '../support/bound-legacy-event.mjs';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
+import { profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
+import { publishedWiwV1Source } from '../support/wiw-v1-published-writer.mjs';
 import { wytnijFunkcje } from './sesja-zapisu-uprzaz.mjs';
 import { POPRAWKA_PO_KOSZU_W_KARCIE_SCALONEJ } from '../support/czesci-wydania.mjs';
 
@@ -191,21 +193,33 @@ async function urzadzenie(nazwa, opcje = {}) {
   // (włączona), tylko w teście znanego ograniczenia „retencja a poprawka przeniesiona do dawnej wersji”.
   if (!opcje.retencja) win.localStorage.setItem('vildaRetention', '0');
   if (opcje.retencja) loadBrowserScript('vilda_retention.js', win);
-  loadBrowserScript('vilda_crypto.js', win);
-  loadBrowserScript('vilda_vault.js', win);
+  if (opcje.archiwalna) {
+    loadBrowserScript('vilda_init.js', win);
+    loadBrowserScript('vilda_sync_epoch.js', win);
+    for (const file of ['vilda_crypto.js', 'vilda_vault.js']) new Function('window', 'globalThis', publishedWiwV1Source(file))(win, win);
+  } else {
+    loadBrowserScript('vilda_crypto.js', win);
+    loadBrowserScript('vilda_vault.js', win);
+  }
   const v = win.VildaVault;
   const baza = v.createInMemoryAdapter();
   // Magazyn bez odczytu wersji po kluczu (obcy adapter) — droga zapasowa.
   if (opcje.bezOdczytuPoKluczu) delete baza.getSnapshotForUser;
   const w = owin(baza);
   v.setStorageAdapter(w.owiniety);
-  await v.createUser(`Sync#Wlasciciel!2026${licznik}aa`, { label: `${nazwa}${licznik}`, iterations: 10000 });
+  const haslo = opcje.zKodu?.haslo || `Sync#Wlasciciel!2026${licznik}aa`;
+  const label = `${nazwa}${licznik}`;
+  if (opcje.zKodu) {
+    const kod = await opcje.zKodu.v.exportSyncCode(haslo);
+    await v.importSyncCode(kod, haslo, { label });
+  } else {
+    await profilTegoSamegoKonta(win, haslo, { label, iterations: 10000 });
+  }
   const [u] = await v.listUsers();
-  return { nazwa, v, baza, uid: u.userId, licz: w.licz, zeruj: w.zeruj, pulapka: w.pulapka };
+  return { nazwa, v, baza, haslo, uid: u.userId, licz: w.licz, zeruj: w.zeruj, pulapka: w.pulapka };
 }
 
-// Dwa „urządzenia” to w teście dwa konta z różnymi hasłami; pole credential z ładunku dotyczy hasła konta, nie
-// pacjentów, więc go nie przenosimy.
+// Urządzenia mają osobne lokalne hasła do tego samego fikcyjnego konta; pole credential nie należy do danych pacjenta.
 const kopia = (x) => { const y = JSON.parse(JSON.stringify(x)); if (y && typeof y === 'object') delete y.credential; return y; };
 
 const pomiar = (m) => ({ uid: `m-${m}`, ageMonths: m, ageYears: m / 12, height: 90 + m / 2, weight: 12 + m / 6 });
@@ -259,7 +273,7 @@ const KOLEJNOSCI = ['X<Y', 'X>Y'];
 /* Delty jak z vilda_sync_integration: po zapisie karty buildPatientDelta (onPatientSaved; nagrobków w niej nie ma),
    po usunięciu albo „Scal pacjentów” osobno buildTombstoneDelta (onPatientDeleted) — w tej kolejności, jak zdarzenia
    w mergePatients (najpierw zapis celu, potem usunięcie źródła). Prawdziwe funkcje sejfu nadawcy; treść odszyfrowuje
-   nadawca (dwa „urządzenia” to w teście dwa konta z różnymi kluczami), odbiorca scala ją jak applyEncryptedDelta. */
+   nadawca, odbiorca sprawdza dowód rekordu i scala tę samą treść. */
 async function delty(d, pacjenci) {
   const wynik = [];
   const odszyfruj = async (z) => kopia(await d.v.decryptPayloadForCurrentUser(z.iv, z.data));
@@ -271,6 +285,29 @@ async function delty(d, pacjenci) {
     wynik.push(await odszyfruj(await d.v.buildTombstoneDelta(t.patientId, t.deletedAtISO)));
   }
   return wynik;
+}
+// Po otwarciu konta w nowej karcie sejf odtwarza usunięcie ze swojego
+// magazynu, bez pamięci o celu wcześniej zakończonego „Scal pacjentów”.
+async function samNagrobek(d, id) {
+  const drugi = await urzadzenie('Druga karta', { zKodu: d });
+  await drugi.v.mergeSyncPayload(kopia(await d.v.exportSyncPayload()));
+  const [delta] = (await delty(drugi, [])).filter(p => p.tombstones.some(t => t.patientId === id));
+  expect(delta.patients).toEqual([]);
+  return delta;
+}
+
+// W momencie wysyłania odbiorca jeszcze nie zna docelowej karty F.
+// Na urządzeniu autora obie zachowane wizyty rzeczywiście przeniesiono X → F.
+async function deltaDoNowejKarty(d, X, F) {
+  const autor = await urzadzenie('Autor scalenia', { zKodu: d });
+  await autor.v.mergeSyncPayload(kopia(await d.v.exportSyncPayload()));
+  const pierwsza = await autor.v.savePatient(zapis([60]), { patientId: F, dedup: false });
+  const scalona = await autor.v.mergePatients(X, F);
+  await autor.v.deleteSnapshot(F, pierwsza.snapshotId);
+  await autor.v.deleteSnapshot(F, scalona.snapshotId);
+  const [delta] = await delty(autor, []);
+  expect(delta.patients[0].snapshots).toHaveLength(2);
+  return delta;
 }
 const zapiszWersje = (d, patientId, wieki) => d.v.savePatient(zapis(wieki), { patientId, dedup: false });
 
@@ -735,12 +772,12 @@ describe('P-SYNC-WLASCICIEL — zwykłe scalenie, delty na żywo w osobnych ład
     const et = await etykiety(A, { X, Y });
     await chwila(5);
     et[(await A.v.mergePatients(X, Y)).snapshotId] = 'ym';
-    const [dY, dX, ...reszta] = await delty(A, [Y]);
+    const [dY, zCelem, ...reszta] = await delty(A, [Y]);
+    const dX = rodzaj === 'sam nagrobek' ? await samNagrobek(A, X) : zCelem;
     expect(reszta).toEqual([]);
     expect(dY.patients.map((q) => q.patientId)).toEqual([Y]);
     expect(dY.tombstones).toEqual([]);
     expect(dX.tombstones.map((t) => t.patientId)).toEqual([X]);
-    if (rodzaj === 'sam nagrobek') dX.patients = [];
     for (const d of kolejnosc.startsWith('Y') ? [dY, dX] : [dX, dY]) await B.v.mergeSyncPayload(d);
     const wersjeX = Array.from({ length: nX }, (_, i) => `x${i + 1}`);
     const oczekiwane = { Y: karta2(nX + 3, [...wersjeX, 'y1', 'y2', 'ym']) };
@@ -853,7 +890,7 @@ describe('P-SYNC-WLASCICIEL — zmiana wersji starej karty bez nowego zapisu a d
   // już przy delcie Y (decyzja właściciela 2a), a sam nagrobek usuwa pustą X; dotąd (D-4 A) X wracała z przypiętą x2.
   it.each(KOLEJNOSCI)('sam nagrobek X po delcie Y, przypięcie x2 po scaleniu (%s): przypięta x2 w karcie scalonej Y od razu, nagrobek X, nic nie znika', async (kolejnoscId) => {
     const p = await przebiegOperacji('przypięcie', 'po scaleniu', kolejnoscId);
-    p.dX.patients = [];
+    p.dX = await samNagrobek(p.A, p.X);
     await p.B.v.mergeSyncPayload(p.dY);
     await p.B.v.mergeSyncPayload(p.dX);
     const zY = { Y: karta2(5, ['x1', 'x2', 'y1', 'y2', 'ym']) };
@@ -1037,7 +1074,7 @@ describe('P-SYNC-WLASCICIEL — wynik scalania i odświeżenie listy pacjentów 
   const listaKart = async (d, nazwy) => (await d.baza.listPatientsForUser(d.uid)).map((k) => nazwy[k.patientId] || '?').sort();
 
   it.each(KOLEJNOSCI.flatMap((id) => ['Y, potem nagrobek X', 'nagrobek X, potem Y'].map((k) => [k, id])))('„Scal pacjentów” X → Y na A, delty na B (%s, %s): każda zmiana listy kart odświeża listę', async (kolejnoscDelt, kolejnoscId) => {
-    const A = await urzadzenie('A'), B = await urzadzenie('B');
+    const A = await urzadzenie('A'), B = await urzadzenie('B', { zKodu: A });
     const X = await karta(A.v);
     await chwila(4);
     const Y = await kartaWzgledem(A, X, kolejnoscId === 'X<Y');
@@ -1045,10 +1082,13 @@ describe('P-SYNC-WLASCICIEL — wynik scalania i odświeżenie listy pacjentów 
     await sync(A); await sync(B);
     await chwila(5);
     await A.v.mergePatients(X, Y);
-    const [pY, pX] = await delty(A, [Y]);
+    const wersjeY = await A.v.buildPatientDelta(Y);
+    const nagrobek = (await A.baza.listTombstonesForUser(A.uid)).find(t => t.patientId === X);
+    const usuniecie = await A.v.buildTombstoneDelta(X, nagrobek.deletedAtISO);
     const okno = oknoIntegracji(B.v);
     const nazwy = { [X]: 'X', [Y]: 'Y' };
-    const delta = { Y: await sealTestDelta(B.v,pY), X: await sealTestDelta(B.v,pX) };
+    const delta = { Y: { env: wersjeY, expected: await expectedTestEvent(A.v, wersjeY.eid) },
+      X: { env: usuniecie, expected: await expectedTestEvent(A.v, usuniecie.eid) } };
     let usuniete = 0;
     for (const k of kolejnoscDelt.startsWith('Y') ? ['Y', 'X'] : ['X', 'Y']) {
       const przed = await listaKart(B, nazwy), zdarzenPrzed = okno.odswiezenia();
@@ -1069,7 +1109,7 @@ describe('P-SYNC-WLASCICIEL — wynik scalania i odświeżenie listy pacjentów 
   // x1 pod Y liczy się jak zmieniona wersja, więc integracja odświeża listę i otwartą kartę raz (bez tego licznika delta
   // nie dawała żadnego odświeżenia).
   it.each(KOLEJNOSCI)('poprawka x1 w starej X na B, delta X na A (%s): poprawka w x1 pod Y, X nie powstaje — lista bez X, bez dodanej karty', async (kolejnoscId) => {
-    const A = await urzadzenie('A'), B = await urzadzenie('B');
+    const A = await urzadzenie('A'), B = await urzadzenie('B', { zKodu: A });
     const X = await karta(A.v);
     await chwila(4);
     const Y = await kartaWzgledem(A, X, kolejnoscId === 'X<Y');
@@ -1080,9 +1120,9 @@ describe('P-SYNC-WLASCICIEL — wynik scalania i odświeżenie listy pacjentów 
     await A.v.mergePatients(X, Y);
     await chwila(5);
     await B.v.updateSnapshotPayload(X, idPo(et, 'x1'), zapis([61]), { preserveSavedAt: false });
-    const [pX] = await delty(B, [X]);
+    const pX = await B.v.buildPatientDelta(X);
     const okno = oknoIntegracji(A.v);
-    const wynik = await okno.zastosuj(await sealTestDelta(A.v,pX));
+    const wynik = await okno.zastosuj({ env: pX, expected: await expectedTestEvent(B.v, pX.eid) });
     expect(await listaKart(A, { [X]: 'X', [Y]: 'Y' })).toEqual(['Y']);
     expect(wynik.addedPatientCount).toBe(0);
     expect(await trescWersji(A, Y, idPo(et, 'x1')), 'x1 pod Y z poprawką z B').toBe('61:120.5');
@@ -1464,15 +1504,7 @@ describe('P-SYNC-WLASCICIEL — „zabierz” a poprawka wersji w innej karcie p
       const [x1, x2] = kX.snapshots.map((q) => q.snapshotId);
       const F = idWzgledem(X, kolejnosc === '<F');
       await chwila(5);
-      const teraz = new Date().toISOString();
-      const ladunek = {
-        schemaVersion: p0.schemaVersion,
-        patients: [{
-          patientId: F, header: kX.header, createdAtISO: teraz, lastSavedAtISO: teraz, snapshotCount: 2,
-          snapshots: kX.snapshots.map((q) => Object.assign({}, q, { rev: (q.rev || 0) + 1 })),
-        }],
-        tombstones: [{ patientId: X, deletedAtISO: teraz }],
-      };
+      const ladunek = await deltaDoNowejKarty(B, X, F);
       await chwila(5);
       const p = B.pulapka('putSnapshotForUser', (uid, rek) => rek && rek.snapshotId === x1 && rek.patientId === X);
       const poprawka = B.v.updateSnapshotPayload(X, x1, zapis([61]), { preserveSavedAt: true });
@@ -1762,15 +1794,7 @@ describe('P-SYNC-WLASCICIEL-2 — inna karta przeglądarki zmienia Y albo X mię
       const F = idWzgledem(X, kolejnosc === '<F');
       et[F] = 'F';
       await chwila(5);
-      const teraz = new Date().toISOString();
-      const ladunek = {
-        schemaVersion: p0.schemaVersion,
-        patients: [{
-          patientId: F, header: kX.header, createdAtISO: teraz, lastSavedAtISO: teraz, snapshotCount: 2,
-          snapshots: kX.snapshots.map((q) => Object.assign({}, q, { rev: (q.rev || 0) + 1 })),
-        }],
-        tombstones: [{ patientId: X, deletedAtISO: teraz }],
-      };
+      const ladunek = await deltaDoNowejKarty(B, X, F);
       await chwila(5);
       const pierwsza = kX.snapshots[0].snapshotId;
       const p = B.pulapka('putSnapshotForUser', (uid, rek) => rek && rek.snapshotId === pierwsza && rek.patientId === F);
@@ -1823,8 +1847,8 @@ describe('P-SYNC-WLASCICIEL — liczniki i przypadki brzegowe', () => {
     await B.v.mergeSyncPayload(kopia(await A.v.exportSyncPayload()));
     await chwila(5);
     await A.v.mergePatients(X, Y);
-    const ladunek = kopia(await A.v.exportSyncPayload());
-    ladunek.tombstones = [];
+    const [ladunek] = await delty(A, [Y]);
+    expect(ladunek.tombstones).toEqual([]);
     const wynik = await B.v.mergeSyncPayload(ladunek);
     expect(await B.baza.getPatientForUser(B.uid, X), 'karta X bez wersji znika').toBeFalsy();
     expect(await B.baza.listSnapshotsForUser(B.uid, X)).toEqual([]);
@@ -2389,8 +2413,8 @@ describe('P-SYNC-WLASCICIEL — treść, chwila zmiany i chwila zapisu wersji z 
      „teraz” i staje się bieżącą wersją Y (ten sam objaw, który P-SYNC-WLASCICIEL naprawiał dla głowy karty scalonej).
      [ZIELONY na 44ba49f7; CZERWONY na mutacji: warunek zawężony do tutejszaKarta — chwila zapisu x2 = „teraz”,
      bieżąca Y = x2] */
-  it('ładunek z wersją bez savedAtISO, która leży tu pod kartą ze zbioru N: chwila zapisu tutejsza, bieżąca wersja Y bez zmian', async () => {
-    const A = await urzadzenie('A');
+  it.each([true, false])('ładunek z wersją bez savedAtISO: wydanie historyczne %s, zachowanie wizyty i jej chwili zapisu', async (archiwalna) => {
+    const A = await urzadzenie('A', { archiwalna });
     const X = await karta(A.v); await chwila(4);
     const Y = await karta(A.v); await chwila(4);
     const p0 = kopia(await A.v.exportSyncPayload());
@@ -2402,7 +2426,19 @@ describe('P-SYNC-WLASCICIEL — treść, chwila zmiany i chwila zapisu wersji z 
     delete bezChwili.savedAtISO;
     kY.snapshots.push(bezChwili);
     await chwila(5);
-    await A.v.mergeSyncPayload({ schemaVersion: p0.schemaVersion, patients: [kY], tombstones: [{ patientId: X, deletedAtISO: new Date().toISOString() }] });
+    const stary = { schemaVersion: p0.schemaVersion, patients: [kY], tombstones: [{ patientId: X, deletedAtISO: new Date().toISOString() }] };
+    if (archiwalna) {
+      await A.v.mergeSyncPayload(stary);
+    } else {
+      await expect(A.v.mergeSyncPayload(stary)).rejects.toMatchObject({ code: 'PATIENT_RECORD_UPDATE_REQUIRED' });
+      expect((await A.baza.getSnapshotForUser(A.uid, x2.snapshotId)).patientId).toBe(X);
+      expect((await A.v.getLatestSnapshot(Y)).snapshotId).toBe(glowaY);
+      const autor = await urzadzenie('Autor scalenia', { zKodu: A });
+      await autor.v.mergeSyncPayload(p0);
+      const scalona = await autor.v.mergePatients(X, Y);
+      await autor.v.deleteSnapshot(Y, scalona.snapshotId);
+      await A.v.mergeSyncPayload(await autor.v.exportSyncPayload());
+    }
     const rek = (await A.baza.listSnapshotsForUser(A.uid, Y)).find((q) => q.snapshotId === x2.snapshotId);
     expect(rek, 'x2 przeszła pod Y').toBeTruthy();
     expect(rek.savedAtISO, 'chwila zapisu x2 — tutejsza, nie „teraz”').toBe(x2.savedAtISO);
@@ -3435,14 +3471,17 @@ describe('E3-PR0e3: wersja wracająca do karty wpisu — zapis tylko pod blokad�
     await chwila(4);
     const Q = (await A.v.savePatient(zapis([70]), { dedup: false })).patientId;
     await B.v.mergeSyncPayload(kopia(await A.v.exportSyncPayload()));
-    const zapisP = (await A.v.exportSyncPayload()).patients.find((p) => p.patientId === P).lastSavedAtISO;
     const x1 = (await A.baza.listSnapshotsForUser(A.uid, P)).sort((a, b) => (a.savedAtISO < b.savedAtISO ? -1 : 1))[0].snapshotId;
     await chwila(5); await A.v.mergePatients(P, Q);
     await chwila(5); await A.v.moveSnapshotToTrash(Q, x1);
     await chwila(5); await B.v.setSnapshotPinned(P, x1, true);
-    const lad = kopia(await B.v.exportSyncPayload());
-    lad.patients = lad.patients.filter((p) => p.patientId === P);
-    lad.patients[0].lastSavedAtISO = zapisP;
+    // P pozostaje usunięty nowszą operacją niż przypięcie na B. Delta B zachowuje
+    // identyfikator oraz chwile zapisane przez autora, a wpis Kosza Q jest starszy.
+    await chwila(5); await A.v.savePatient(zapis([72]), { patientId: P, dedup: false });
+    await A.v.removePatient(P);
+    const [lad] = await delty(B, [P]);
+    const nagrobekP = (await A.baza.listTombstonesForUser(A.uid)).find(t => t.patientId === P);
+    expect(lad.patients[0].lastSavedAtISO < nagrobekP.deletedAtISO).toBe(true);
     const wynik = async () => {
       const w = (await A.baza.listSnapshotsForUser(A.uid, Q)).find((s) => s.snapshotId === x1) || null;
       const s = w ? (await A.v.getPatient(Q)).snapshots.find((y) => y.snapshotId === x1) : null;

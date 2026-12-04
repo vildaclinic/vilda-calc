@@ -163,7 +163,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { repo, SEJF, sztucznyZegar, przesunZegar, urzadzenie, jan, zapisz, gdzie, poprawMase, przypnij, doKosza, sync, rundy, zeruj, zapisy } from './polkrata-uprzaz.mjs';
+import { repo, SEJF, profilTegoSamegoKonta, sztucznyZegar, przesunZegar, urzadzenie, jan, zapisz, gdzie, poprawMase, przypnij, doKosza, sync, rundy, zeruj, zapisy } from './polkrata-uprzaz.mjs';
 import { ola } from './s4d7-wspolne.mjs';
 import { KOSZ_PAMIETA_PRZYPISANIE, POPRAWKA_PO_KOSZU_W_KARCIE_SCALONEJ } from '../support/czesci-wydania.mjs';
 
@@ -189,7 +189,7 @@ const znak = {
   // Te same operacje magazynu; argument i wynik mają teraz synchroniczną blokadę protokołu.
   usunKarte: () => wierszW('Bkz_usunZObcych', /await I\(\)\.removePatientForUser\(b, PatientClinicalWriteValue\(b,karta\)\)/),
   obceKarta: () => wierszW('Bkz_obceKarty', /await I\(\)\.getPatientForUser\(b, karta\)\)\) return PatientClinicalWriteValue\(PatientClinicalOperationAccount,undefined\);/),
-  obceTresc: () => wierszW('Bkz_obceKarty', /tresc = await G\(lokalna\.payloadCipher\.iv, lokalna\.payloadCipher\.data\)/),
+  obceTresc: () => wierszW('Bkz_obceKarty', /tresc = await PatientRecordOpenSnapshot\(lokalna,karta,e\.snapshotId\)/),
 };
 
 function makeStorage() {
@@ -212,7 +212,7 @@ function okno() {
   };
   win.window = win; win.self = win; win.top = win;
   win.localStorage.setItem('vildaRetention', '0');
-  for (const f of ['vilda_crypto.js', 'vilda_retention.js', 'vilda_sync_epoch.js', SEJF.N]) new Function('window', 'globalThis', kod(f))(win, win);
+  for (const f of ['vilda_crypto.js', 'vilda_retention.js', 'vilda_sync_epoch.js', 'vilda_patient_record_crypto.js', 'vilda_patient_record_history.js', SEJF.N]) new Function('window', 'globalThis', kod(f))(win, win);
   return win;
 }
 
@@ -225,7 +225,7 @@ let nr = 0;
 async function urzadzenieH(nazwa) {
   nr += 1;
   const hak = { kiedy: null, akcja: null, blad: null, bladStaly: false, obserwuj: null };
-  const v = okno().VildaVault;
+  const win=okno(), v=win.VildaVault;
   const wyw = [];
   const licz = { lista: 0, wersje: 0, karty: 0 };
   const baza = v.createInMemoryAdapter();
@@ -259,7 +259,7 @@ async function urzadzenieH(nazwa) {
   const kontoB = await v.createUser(HASLO_B, { label: `Fikcyjna Druga ${nr}`, iterations: 1000 });
   v.lock('manual');
   const haslo = `Kosz#Karty!2026${nr}aa`;
-  const kontoA = await v.createUser(haslo, { label: `${nazwa}${nr}`, iterations: 1000 });
+  const kontoA = await profilTegoSamegoKonta(win,haslo, { label: `${nazwa}${nr}`, iterations: 1000 });
   Object.assign(v, { __nazwa: nazwa, __app: 'N', __licz: licz, __px: px, __baza: baza, __haslo: haslo, __uid: kontoA.userId, __uidB: kontoB.userId, __hak: hak, __wyw: wyw });
   return v;
 }
@@ -356,10 +356,10 @@ const listaZx = (u) => (k, a) => k === 'putUserMeta' && u.poKluczu
   && ((a[1] && a[1].snapshotTombstones) || []).some((e) => e && e.snapshotId === u.sid);
 // Konto B na tym samym magazynie z kopią kart konta A (te same patientId i snapshotId — np. kopia zaimportowana).
 async function kopiaWB(v) {
-  const ex = JSON.parse(JSON.stringify(await v.exportSyncPayload()));
-  delete ex.credential; delete ex.passkeys; delete ex.passkeyTombstones; ex.userPreferences = {};
-  v.lock('manual'); await v.unlockUser(v.__uidB, HASLO_B);
-  await v.mergeSyncPayload(ex);
+  const files=[];
+  for(const row of await v.listPatients())files.push(await v.exportPatientEnvelope(row.patientId));
+  v.lock('manual'); await v.unlockUser(v.__uidB,HASLO_B);
+  for(const file of files)await v.importPatientFromEnvelope(file,v.__haslo,{confirmSeparatePatient:()=>true});
   v.lock('manual'); await v.unlockUser(v.__uid, v.__haslo);
 }
 async function zalogujB(v) { v.__hak.kiedy = null; v.lock('manual'); await v.unlockUser(v.__uidB, HASLO_B); }
@@ -438,16 +438,15 @@ describe('P-KOSZ-PO-KLUCZU — E4b: przerwane scalenie, zmiana sesji i błąd za
   it(`E-S8: druga karta przeglądarki zapisuje pod X nowszy rekord x (80 kg) w trakcie zapisu listy — świeży odczyt go widzi: x 80 i karta X zostają; po rundach x 80 ${POPRAWKA_PO_KOSZU_W_KARCIE_SCALONEJ ? 'pod Z na trzech, bez karty X' : 'pod X na trzech'}`, async () => {
     const u = await trzyKarty();
     await krokiE4b(u);
+    const druga=await urzadzenie('Druga karta');
+    await sync(u.P,druga);await poprawMase(druga,u.sid,80);
+    const nowsza=(await druga.__px.listSnapshotsForUser(druga.__uid,u.X)).find(row=>row.snapshotId===u.sid);
     let zrobione = false;
     u.P.__hak.kiedy = listaZx(u);
     u.P.__hak.akcja = async () => {
       zrobione = true;
-      // „druga karta”: poprawka x na 80 kg zapisana wprost w magazynie (rev + 1, późniejsza chwila zmiany), bez blokad
-      // sejfu — scalanie decydowało na rekordzie sprzed niej
-      const rek = (await u.P.__baza.listSnapshotsForUser(u.P.__uid, u.X)).find((q) => q.snapshotId === u.sid);
-      const t = await u.P.decryptPayloadForCurrentUser(rek.payloadCipher.iv, rek.payloadCipher.data);
-      const c = await u.P.encryptPayloadForCurrentUser({ ...t, user: { ...t.user, weight: 80 } });
-      await u.P.__baza.putSnapshotForUser(u.P.__uid, { ...rek, rev: (rek.rev || 0) + 1, updatedAtISO: new Date().toISOString(), payloadCipher: c });
+      // Drugie okno przygotowało i zaszyfrowało dokładnie tę samą wersję w karcie X.
+      await u.P.__baza.putSnapshotForUser(u.P.__uid,nowsza);
     };
     expect(await scal(u.K, u.P)).toBe('ok');
     expect(zrobione, 'zapis drugiej karty w trakcie zapisu listy').toBe(true);
@@ -1677,9 +1676,15 @@ describe('P-SYNC-WLASCICIEL — zmiana wizyty po Koszu wraca do karty wpisu (E3-
       const u = await pelnaWymianaSwiat();
       przesunZegar(M); await u.A.removePatient(u.Q);
       przesunZegar(M); await zapisz(u.C, ola(111, 19), { patientId: u.Q });
-      const lad = JSON.parse(JSON.stringify(await u.C.exportSyncPayload()));
-      const kolejnosc = lad.patients.map((p) => (p.patientId === u.P ? 'P' : p.patientId === u.Q ? 'Q' : '?'));
-      lad.patients.sort((a, b) => ((a.patientId === u.Q) === !odwroc ? -1 : (b.patientId === u.Q) === !odwroc ? 1 : 0));
+      const order=(a,b)=>a.patientId===b.patientId ? 0 : (a.patientId===u.Q) === !odwroc ? -1 : 1;
+      const source=u.C.__px, view=new Proxy(source,{get(target,key){
+        if(key==='listPatientsForUser')return async uid=>(await target.listPatientsForUser(uid)).slice().sort(order);
+        return Reflect.get(target,key);
+      }});
+      u.C.setStorageAdapter(view);
+      let lad;
+      try{lad=await u.C.exportSyncPayload();}finally{u.C.setStorageAdapter(source);}
+      const kolejnosc=lad.patients.map(p=>p.patientId);
       przesunZegar(M); await u.A.mergeSyncPayload(lad);
       return { kolejnosc: lad.patients.map((p) => (p.patientId === u.P ? 'P' : p.patientId === u.Q ? 'Q' : '?')), przed: kolejnosc.length, kartaQ: !!(await u.A.getPatient(u.Q)), ...(await polozenieV(u.A, u)) };
     };
@@ -1741,8 +1746,9 @@ describe('P-SYNC-WLASCICIEL — zmiana wizyty po Koszu wraca do karty wpisu (E3-
     });
     const przed = await stan();
     przesunZegar(M); await C.setSnapshotPinned(P, v, true);
-    const lad = JSON.parse(JSON.stringify(await C.exportSyncPayload()));
-    for (const p of lad.patients) if (p.patientId === P) p.lastSavedAtISO = zapisP;
+    const card=await C.__px.getPatientForUser(C.__uid,P);
+    await C.__px.putPatientForUser(C.__uid,{...card,lastSavedAtISO:zapisP});
+    const lad=await C.exportSyncPayload();
     await A.mergeSyncPayload(lad);
     expect({ przed, po: await stan() }).toEqual({ przed: { Q: ['q'], kosz: ['q', 'v'] }, po: { Q: ['v z gwiazdką'], kosz: ['q'] } });
   });

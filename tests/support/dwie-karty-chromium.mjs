@@ -41,7 +41,7 @@
 //   KA5 dwieKartyLogowanieWToku(a, b, { haslo }) / OCZEKIWANE_LOGOWANIE_W_TOKU — logowanie w karcie B wstrzymane na
 //       odszyfrowaniu, karta A usuwa konto, zwolnienie po zamknięciu połączenia karty B: ACCOUNT_REMOVED z tekstem,
 //       blokada user-removed, bez sesji; lista baz jak KA4.
-//   KA6 dwieKartyNowszaWersja(a, b, { haslo }) / OCZEKIWANE_NOWSZA_WERSJA — otwarcie bazy sejfu konta w wersji 6
+//   KA6 dwieKartyNowszaWersja(a, b, { haslo }) / OCZEKIWANE_NOWSZA_WERSJA — otwarcie bazy sejfu konta w wersji 7
 //       (nowsza wersja aplikacji) bez blocked w < 2 s; w karcie B kolejna operacja → APP_UPDATED z tekstem; nowa strona C:
 //       logowanie → APP_UPDATED.
 //   KA7 dwieKartyPytanieINarzedzia(a, b, { haslo }) / OCZEKIWANE_PYTANIE_I_NARZEDZIA — (1) karta B z otwartym oknem
@@ -55,7 +55,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const ADRES = 'https://dwie-karty.invalid/';
 export const SKRYPTY = ['vilda_crypto.js', 'vilda_retention.js', 'vilda_clinical_crypto.js', 'vilda_patient_checkpoint_store.js',
-  'vilda_patient_checkpoint.js', 'vilda_care_plan_model.js', 'vilda_care_template_model.js', 'vilda_care_template_store.js', 'vilda_vault.js'];
+  'vilda_patient_checkpoint.js', 'vilda_care_plan_model.js', 'vilda_care_template_model.js', 'vilda_care_template_store.js', 'vilda_patient_record_crypto.js', 'vilda_patient_record_history.js', 'vilda_vault.js'];
 const KORZEN = fileURLToPath(new URL('../..', import.meta.url));
 const KARTA = { name: 'Testowy Jan', user: { lastName: 'Testowy', firstName: 'Jan', sex: 'M', height: 120, weight: 22, dobISO: '2016-03-12' } };
 const KARTA_DRUGA = { name: 'Testowa Ewa', user: { lastName: 'Testowa', firstName: 'Ewa', sex: 'F', height: 112, weight: 19, dobISO: '2017-05-20' } };
@@ -372,7 +372,7 @@ export const OCZEKIWANE_NOWSZA_WERSJA = Object.freeze({
   otwarcie: 'ok', szybko: true, b: { odblokowana: true, blokady: [] },
   listaB: { ok: false, code: 'APP_UPDATED', komunikat: TEKST_WERSJA }, logowanieC: { ok: false, code: 'APP_UPDATED', komunikat: TEKST_WERSJA },
 });
-// Otwarcie bazy w wersji 6 z karty A poza sejfem (nowsza wersja aplikacji): 'ok' | 'blocked' (potem czekanie dalej
+// Otwarcie bazy w wersji 7 z karty A poza sejfem (nowsza wersja aplikacji): 'ok' | 'blocked' (potem czekanie dalej
 // ucina limit) | nazwa błędu; połączenie zamykane po sukcesie.
 const OTWARCIE_W_WERSJI = ({ nazwa, wersja, limit }) => new Promise((ok) => {
   const t0 = performance.now();
@@ -386,7 +386,7 @@ const OTWARCIE_W_WERSJI = ({ nazwa, wersja, limit }) => new Promise((ok) => {
 });
 export async function dwieKartyNowszaWersja(a, b, { haslo }) {
   const uid = await kontoWObuKartach(a, b, { haslo });
-  const o = await a.evaluate(`(${OTWARCIE_W_WERSJI.toString()})(${JSON.stringify({ nazwa: `vilda_user_${uid}`, wersja: 6, limit: 5000 })})`);
+  const o = await a.evaluate(`(${OTWARCIE_W_WERSJI.toString()})(${JSON.stringify({ nazwa: `vilda_user_${uid}`, wersja: 7, limit: 5000 })})`);
   // Operacje po otwarciu czekają najwyżej LIMIT_WARUNKU_MS (otwarcie bazy w kolejce za podniesieniem wersji, które
   // czeka na połączenia kart) — po limicie wynik { ok: false, code: 'LIMIT' }.
   const zaLimitem = { ok: false, code: 'LIMIT' };

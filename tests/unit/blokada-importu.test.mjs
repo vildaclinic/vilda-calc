@@ -119,7 +119,7 @@ function okno(locks, dodatkowe = {}) {
   win.localStorage.setItem('vildaRetention', '0'); // retencja wyłączona: testy liczą wersje same
   loadBrowserScript('vilda_crypto.js', win);
   loadBrowserScript('vilda_vault.js', win);
-  return win.VildaVault;
+  return win;
 }
 
 let licznik = 0;
@@ -129,30 +129,47 @@ async function urzadzenie(dwieKarty, dodatkowe = {}) {
   licznik += 1;
   const locks = dwieKarty ? atrapaLocks() : null;
   const haslo = `Blokada#Importu!2026${licznik}aa`;
-  const A = okno(locks, dodatkowe);
+  const win = okno(locks, dodatkowe), A = win.VildaVault;
   const baza = A.createInMemoryAdapter();
   const wA = zPulapkami(baza);
   A.setStorageAdapter(wA.owiniety);
   await A.createUser(haslo, { label: `dev${licznik}`, iterations: 10000 });
   let B = A;
   if (dwieKarty) {
-    B = okno(locks);
+    B = okno(locks).VildaVault;
     B.setStorageAdapter(baza);
     const [u] = await B.listUsers();
     await B.unlockUser(u.userId, haslo);
   }
   const [u] = await A.listUsers();
-  return { A, B, pulapka: wA.pulapka, baza, uid: u.userId, locks, haslo };
+  return { A, B, win, pulapka: wA.pulapka, baza, uid: u.userId, locks, haslo };
 }
 
 /* Inne urządzenie (inne konto): własny magazyn i hasło — jego kopię konta scala się hasłem tamtego konta. */
-async function inneUrzadzenie() {
+async function inneUrzadzenie(blizniak) {
   licznik += 1;
-  const v = okno(null);
+  const v = okno(null).VildaVault;
   v.setStorageAdapter(v.createInMemoryAdapter());
-  const haslo = `Blokada#Inne!2026${licznik}bb`;
-  await v.createUser(haslo, { label: `inne${licznik}`, iterations: 10000 });
+  const haslo = blizniak?.haslo ?? `Blokada#Inne!2026${licznik}bb`;
+  const options = {label:`inne${licznik}`,iterations:10000};
+  if (blizniak) await v.importSyncCode(await blizniak.A.exportSyncCode(haslo),haslo,options);
+  else await v.createUser(haslo, options);
   return { v, haslo };
+}
+
+// Przypadki A9 dotyczą dawnej TREŚCI nagłówka na istniejącej, prawidłowo przypisanej karcie.
+async function starszeNazwiska(d, rows) {
+  const codec = d.win.VildaCrypto, file = await d.A.exportVaultBackup();
+  const key = await codec.deriveKey(d.haslo,file.kdf.salt,file.kdf.iterations);
+  const bytes = await codec.decryptBytes(key,file.wrappedMasterKey.iv,file.wrappedMasterKey.data);
+  const records = await d.win.VildaPatientRecordCrypto.forAccount(bytes,()=>{});
+  bytes.fill(0);
+  for(const [id,name] of rows){
+    const row=await d.baza.getPatientForUser(d.uid,id);
+    expect(row.patientId).toBe(id);
+    const headerCipher=await records.sealHeader(id,{name,sex:'M'});
+    await d.baza.putPatientForUser(d.uid,{...row,headerCipher});
+  }
 }
 
 const pomiar = (ageMonths) => ({
@@ -249,7 +266,7 @@ for (const [tryb, dwieKarty] of [['dwie karty, Web Locks', true], ['jedna karta,
 
     it('scalanie kopii konta i karta dochodząca w tym czasie z synchronizacji: synchronizacja czeka, licznik wersji się zgadza (A5)', async () => {
       const d = await urzadzenie(dwieKarty);
-      const inne = await inneUrzadzenie();
+      const inne = await inneUrzadzenie(d);
       const pid = await karta(inne.v, [[60], [60, 66]]);
       const kopia = await inne.v.exportVaultBackup();
       await chwila(5);
@@ -295,10 +312,7 @@ for (const [tryb, dwieKarty] of [['dwie karty, Web Locks', true], ['jedna karta,
       const d = await urzadzenie(dwieKarty);
       const pid = await karta(d.A, [[60]], 'Legat');
       // Nagłówek sprzed podziału nazwiska (stary format: samo „name”).
-      const rek0 = await d.baza.getPatientForUser(d.uid, pid);
-      await d.baza.putPatientForUser(d.uid, Object.assign({}, rek0, {
-        headerCipher: await d.A.encryptPayloadForCurrentUser({ name: 'Testowy Legat', sex: 'M' }),
-      }));
+      await starszeNazwiska(d,[[pid,'Testowy Legat']]);
 
       const p = d.pulapka('putPatientForUser', (_u, rek) => rek && rek.patientId === pid);
       const mig = obserwuj(d.A.migratePatientNamesSplit());
@@ -377,12 +391,7 @@ describe('Import, kopie konta i blokady innych pacjentów (Web Locks)', () => {
     const zajety = await karta(d.A, [[60]], 'Legat');
     const wolny = await karta(d.A, [[30]], 'Olek');
     const drugiWolny = await karta(d.A, [[40]], 'Ola');
-    for (const [pid, name] of [[zajety, 'Testowy Legat'], [wolny, 'Probny Olek'], [drugiWolny, 'Probny Ola']]) {
-      const rek0 = await d.baza.getPatientForUser(d.uid, pid);
-      await d.baza.putPatientForUser(d.uid, Object.assign({}, rek0, {
-        headerCipher: await d.A.encryptPayloadForCurrentUser({ name, sex: 'M' }),
-      }));
-    }
+    await starszeNazwiska(d,[[zajety,'Testowy Legat'],[wolny,'Probny Olek'],[drugiWolny,'Probny Ola']]);
     const zwolnij = odroczone();
     d.locks.request(`vilda-save-pat:${zajety}`, () => zwolnij.obietnica);
 
@@ -461,7 +470,7 @@ describe('Import, kopie konta i blokady innych pacjentów (Web Locks)', () => {
     const source = await inneUrzadzenie();
     await karta(source.v, [[60], [60, 66]], 'Źródło');
     const backup = await source.v.exportVaultBackup();
-    const vault = okno(null), store = vault.createInMemoryAdapter();
+    const vault = okno(null).VildaVault, store = vault.createInMemoryAdapter();
     let restoring = false, writes = 0, stagedId;
     const controller = new AbortController();
     const adapter = new Proxy(store, { get(target, key) {
@@ -499,7 +508,7 @@ describe('Import, kopie konta i blokady innych pacjentów (Web Locks)', () => {
     await karta(d.A, [[30]], 'Ola');
     const kopia = await d.A.exportVaultBackup();
 
-    const R = okno(null);
+    const R = okno(null).VildaVault;
     const bazaR = R.createInMemoryAdapter();
     R.setStorageAdapter(bazaR);
     const widziane = [];
@@ -579,7 +588,7 @@ describe('Tożsamość w kopii pacjenta', () => {
     const note = await source.v.savePatientNote({ patientId: id, title: 'Źródło fikcyjne', body: 'Pierwszy opis.', category: 'inne' });
     const envelope = await source.v.exportPatientEnvelope(id);
     const otherId = await karta(target.A, [[45]], 'Beta');
-    const otherTab = okno(null);
+    const otherTab = okno(null).VildaVault;
     otherTab.setStorageAdapter(target.baza);
     await otherTab.unlockUser(target.uid, target.haslo);
     const beforeCommit = target.pulapka('commitPatientImportForUser');

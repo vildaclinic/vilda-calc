@@ -234,7 +234,7 @@ describe('P-CIEN-POZA-LISTA: mechanika', () => {
   it('M7: cofnięcie P do 221 po powstaniu cienia, kosz K, powrót — wynik i eksport jak dla cienia w liście (adapter bez metod)', async () => {
     const przebieg = async (bezMagazynu) => {
       sztucznyZegar();
-      const { u, sid } = await urzadzenia(['P', 'K', 'C']);
+      const { u, sid } = await urzadzenia(['P', 'K', 'C'],{P:'S276',K:'S276',C:'S276'});
       zegar.baza = zegar.t;
       if (bezMagazynu) {
         const px = u.P.__px;
@@ -249,7 +249,7 @@ describe('P-CIEN-POZA-LISTA: mechanika', () => {
       przesunZegar(M); await doKosza(u.K, sid);
       przesunZegar(M); await sync(u.K, u.P);
       const naStarym = await widoki({ P: u.P }, sid);
-      u.P = await aktualizuj(u.P, 'N');
+      for (const n of Object.keys(u)) u[n]=await aktualizuj(u[n],'N');
       const rek = async () => (bezMagazynu ? null : (await u.P.__px.listSnapshotShadowKeysForUser(u.P.__uid)).length);
       const magazyn = { poPowrocie: await rek() };
       przesunZegar(M); await sync(u.K, u.P);

@@ -20,7 +20,7 @@ const digest = value => createHash('sha256').update(value).digest('hex');
 const json = value => JSON.stringify(value, null, 2) + '\n';
 function fail(message) { throw new Error('Visit workspace family: ' + message); }
 
-function reproduceVisitWorkspaceFamily(repository, manifest, {baseTree = BASE_TREE, codecPath = VISIT_CODEC} = {}) {
+function reproduceVisitWorkspaceFamily(repository, manifest, {baseTree = BASE_TREE, codecPath = VISIT_CODEC, nativeAdapterPath} = {}) {
   const basePrefix = 'runtime/clinical-workspace-v1/' + baseTree.slice(0, 12) + '/';
   const base = manifest.files.concat(manifest.historicalFiles || [])
     .filter(entry => entry.path.startsWith(basePrefix))
@@ -31,9 +31,13 @@ function reproduceVisitWorkspaceFamily(repository, manifest, {baseTree = BASE_TR
     || base.some(entry => digest(entry.source) !== entry.sha256)
     || digest(JSON.stringify(base.map(({ name, sha256 }) => ({ name, sha256 })))) !== baseTree)
     fail('the original runtime family changed');
-  const codec = readFileSync(resolve(repository, codecPath), 'utf8');
-  const current = base.map(entry => entry.name === CODEC
-    ? { name: CODEC, source: codec, sha256: digest(codec) } : entry);
+  const updates = new Map([[CODEC, codecPath]]);
+  if (nativeAdapterPath) updates.set('client/patient-clinical-workspace-native/adapter.mjs', nativeAdapterPath);
+  const current = base.map(entry => {
+    if (!updates.has(entry.name)) return entry;
+    const source = readFileSync(resolve(repository, updates.get(entry.name)), 'utf8');
+    return { name: entry.name, source, sha256: digest(source) };
+  });
   const moduleTreeSHA256 = digest(JSON.stringify(current.map(({ name, sha256 }) => ({ name, sha256 }))));
   if (moduleTreeSHA256 === baseTree) fail('missing codec extension');
   const prefix = 'runtime/clinical-workspace-v1/' + moduleTreeSHA256.slice(0, 12) + '/';

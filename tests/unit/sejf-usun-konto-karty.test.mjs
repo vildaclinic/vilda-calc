@@ -738,11 +738,11 @@ describe('logowanie i odtworzenie sesji w toku', () => {
 });
 
 describe('nowsza wersja bazy sejfu w innej karcie', () => {
-  it('UK7: otwarcie bazy X w wersji 6 z innego dokumentu — bez blocked; karta bez blokady; listPatients → APP_UPDATED (tekst); nowe okno: unlockUser(X) → APP_UPDATED', async () => {
+  it('UK7: otwarcie bazy X w wersji 7 z innego dokumentu — bez blocked; karta bez blokady; listPatients → APP_UPDATED (tekst); nowe okno: unlockUser(X) → APP_UPDATED', async () => {
     const o = await nowe();
     const X = o.A.userId;
     const lA = blokady(o);
-    expect(await doczekaj(otworzWersje(o.idb, BAZA(X), 6), 'otwarcie bazy X w wersji 6')).toBe('ok');
+    expect(await doczekaj(otworzWersje(o.idb, BAZA(X), 7), 'otwarcie bazy X w wersji 7')).toBe('ok');
     await o.cisza();
     expect(lA).toEqual([]);
     expect(kod(await wynik(o.v.listPatients()))).toEqual({ ok: false, kod: 'APP_UPDATED', komunikat: TEKST_WERSJA });
@@ -750,13 +750,13 @@ describe('nowsza wersja bazy sejfu w innej karcie', () => {
     expect(kod(await wynik(o3.v.unlockUser(X, o.A.haslo)))).toEqual({ ok: false, kod: 'APP_UPDATED', komunikat: TEKST_WERSJA });
   }, 30_000);
 
-  it('UK7b: otwarcie bazy Y w toku (listPasskeys(Y) wstrzymane na open), w tym czasie baza X w wersji 6 — po zwolnieniu APP_UPDATED; drugie listPasskeys(Y) → APP_UPDATED bez nowego otwarcia', async () => {
+  it('UK7b: otwarcie bazy Y w toku (listPasskeys(Y) wstrzymane na open), w tym czasie baza X w wersji 7 — po zwolnieniu APP_UPDATED; drugie listPasskeys(Y) → APP_UPDATED bez nowego otwarcia', async () => {
     const { o, o2, X } = await dwieKarty({ konta: 'AB' });
     const Y = o.B.userId;
     const h = wstrzymaj(o2, { przy: 'open', baza: BAZA(Y) });
     const pk = wynik(o2.v.listPasskeys(Y));
     await doczekaj(h.czeka, 'otwarcie bazy Y w karcie B');
-    expect(await doczekaj(otworzWersje(o.idb, BAZA(X), 6), 'otwarcie bazy X w wersji 6')).toBe('ok');
+    expect(await doczekaj(otworzWersje(o.idb, BAZA(X), 7), 'otwarcie bazy X w wersji 7')).toBe('ok');
     h.zwolnij();
     expect(kod(await doczekaj(pk, 'listPasskeys(Y)'))).toEqual({ ok: false, kod: 'APP_UPDATED', komunikat: TEKST_WERSJA });
     const z = log(o).length;
@@ -764,7 +764,7 @@ describe('nowsza wersja bazy sejfu w innej karcie', () => {
     expect(wpisyOd(o, z, 'open', BAZA(Y))).toEqual([]);
   }, 30_000);
 
-  it('UK7c: B — unlockUser(X) wstrzymany na odszyfrowaniu, baza X w wersji 6 — logowanie kończy się sesją (bez blokady), listPatients → APP_UPDATED', async () => {
+  it('UK7c: B — unlockUser(X) wstrzymany na odszyfrowaniu, baza X w wersji 7 — logowanie kończy się sesją (bez blokady), listPatients → APP_UPDATED', async () => {
     const o = await nowe();
     const X = o.A.userId;
     const o2 = await drugie(o, { zaloguj: null });
@@ -772,8 +772,8 @@ describe('nowsza wersja bazy sejfu w innej karcie', () => {
     const h = wstrzymajKrypto(o2, { metoda: 'decrypt' });
     const pB = wynik(o2.v.unlockUser(X, o.A.haslo));
     await doczekaj(h.osiagnieta, 'odszyfrowanie w karcie B');
-    const pW = otworzWersje(o.idb, BAZA(X), 6);
-    expect(await doczekaj(pW, 'otwarcie bazy X w wersji 6')).toBe('ok');
+    const pW = otworzWersje(o.idb, BAZA(X), 7);
+    expect(await doczekaj(pW, 'otwarcie bazy X w wersji 7')).toBe('ok');
     h.zwolnij();
     expect(kod(await doczekaj(pB, 'logowanie w karcie B'))).toEqual({ ok: true });
     await o2.tlo();
@@ -781,13 +781,13 @@ describe('nowsza wersja bazy sejfu w innej karcie', () => {
     expect(kod(await wynik(o2.v.listPatients()))).toEqual({ ok: false, kod: 'APP_UPDATED', komunikat: TEKST_WERSJA });
   }, 30_000);
 
-  it('UK7d: B z otwartym połączeniem z bazą Y (lista kluczy dostępu Y odczytana), baza X w wersji 6 — kolejne listPasskeys(Y) → APP_UPDATED (cała karta, także konto z połączeniem)', async () => {
+  it('UK7d: B z otwartym połączeniem z bazą Y (lista kluczy dostępu Y odczytana), baza X w wersji 7 — kolejne listPasskeys(Y) → APP_UPDATED (cała karta, także konto z połączeniem)', async () => {
     const { o, o2, X } = await dwieKarty({ konta: 'AB' });
     const Y = o.B.userId;
     // Połączenie karty B z bazą Y jest otwarte po odczycie (podniesienie wersji bazy X go nie dotyczy).
     expect(kod(await wynik(o2.v.listPasskeys(Y)))).toEqual({ ok: true });
     expect(o.idb.__atrapa.polaczenia(BAZA(Y)), 'połączenia z bazą Y przed podniesieniem wersji bazy X').toBeGreaterThan(0);
-    expect(await doczekaj(otworzWersje(o.idb, BAZA(X), 6), 'otwarcie bazy X w wersji 6')).toBe('ok');
+    expect(await doczekaj(otworzWersje(o.idb, BAZA(X), 7), 'otwarcie bazy X w wersji 7')).toBe('ok');
     await o2.cisza();
     expect(kod(await wynik(o2.v.listPasskeys(Y)))).toEqual({ ok: false, kod: 'APP_UPDATED', komunikat: TEKST_WERSJA });
   }, 30_000);
@@ -843,7 +843,7 @@ describe('wymuszone zamknięcie połączenia przez przeglądarkę', () => {
     const w = await wynik(o.v.listPatients());
     expect(kod(w)).toEqual({ ok: true });
     expect(lA).toEqual([]);
-    expect(wpisyOd(o, z, 'open', BAZA(X)).length, 'nowe otwarcie bazy X').toBe(1);
+    expect(wpisyOd(o, z, 'open', BAZA(X)).map(row => row[2]), 'rozpoznanie starszej bazy i ponowne otwarcie bieżącego schematu X').toEqual([5, 6]);
   }, 30_000);
 
   it('UK11 (3): B zalogowana na X bez połączenia z bazą (po wymuszonym zamknięciu, baza jest), A (otwarta potem) usuwa X — B: listPatients → ACCOUNT_REMOVED, blokada user-removed-elsewhere', async () => {
@@ -870,13 +870,13 @@ describe('wymuszone zamknięcie połączenia przez przeglądarkę', () => {
     const Y = o.B.userId;
     const lA = blokady(o);
     expect(kod(await wynik(o.v.listPasskeys(Y)))).toEqual({ ok: true });
-    // W jednym zadaniu: zerwanie połączeń z bazą X i otwarcie jej w wersji 6 przez inny dokument (próba otwarcia staje
+    // W jednym zadaniu: zerwanie połączeń z bazą X i otwarcie jej w wersji 7 przez inny dokument (próba otwarcia staje
     // w kolejce bazy za podniesieniem wersji).
     const wersja = new Promise((ok) => {
       o.idb.__atrapa.wymusZamkniecie(BAZA(X));
-      ok(otworzWersje(o.idb, BAZA(X), 6));
+      ok(otworzWersje(o.idb, BAZA(X), 7));
     });
-    expect(await doczekaj(wersja, 'otwarcie bazy X w wersji 6')).toBe('ok');
+    expect(await doczekaj(wersja, 'otwarcie bazy X w wersji 7')).toBe('ok');
     await o.cisza();
     expect(lA).toEqual([]);
     expect(kod(await wynik(o.v.listPasskeys(Y)))).toEqual({ ok: false, kod: 'APP_UPDATED', komunikat: TEKST_WERSJA });
@@ -1191,9 +1191,9 @@ describe('vilda_frame_sync.js (prawdziwy plik) w oknie z celem zdarzeń', () => 
 
 describe('błędy ACCOUNT_REMOVED i APP_UPDATED', () => {
   const wlasneKlucze = (e) => Object.getOwnPropertyNames(e).sort();
-  it('UK18: baza sejfu konta w wersji 6 (inna wersja aplikacji) — unlockUser → APP_UPDATED, stały komunikat, klucze błędu tylko code/message/stack; ACCOUNT_REMOVED tak samo', async () => {
+  it('UK18: baza sejfu konta w wersji 7 (inna wersja aplikacji) — unlockUser → APP_UPDATED, stały komunikat, klucze błędu tylko code/message/stack; ACCOUNT_REMOVED tak samo', async () => {
     const o = await nowe({ zaloguj: null });
-    o.idb.__atrapa.utworz(BAZA(BEZ_KONTA), 6, { meta: { keyPath: 'k', indeksy: {} } }, { meta: [] });
+    o.idb.__atrapa.utworz(BAZA(BEZ_KONTA), 7, { meta: { keyPath: 'k', indeksy: {} } }, { meta: [] });
     await wpisRejestru(o, BEZ_KONTA, { label: 'Fikcyjne konto nowszej wersji', createdAtISO: '2026-03-02T08:00:00.000Z', storageMode: 'local', passkeyCount: 0 });
     const w = await wynik(o.v.unlockUser(BEZ_KONTA, 'Fikcyjne#Dowolne!2026xx'));
     expect({ kod: w.kod, komunikat: w.komunikat }).toEqual({ kod: 'APP_UPDATED', komunikat: TEKST_WERSJA });
@@ -1213,7 +1213,7 @@ describe('błędy ACCOUNT_REMOVED i APP_UPDATED', () => {
 
   it('UK18b: VersionError przy otwarciu bazy sejfu jednego konta (inna wersja aplikacji) — kolejne operacje danych innego konta w tej karcie też APP_UPDATED (listPasskeys, unlockUser)', async () => {
     const o = await nowe({ zaloguj: null });
-    o.idb.__atrapa.utworz(BAZA(BEZ_KONTA), 6, { meta: { keyPath: 'k', indeksy: {} } }, { meta: [] });
+    o.idb.__atrapa.utworz(BAZA(BEZ_KONTA), 7, { meta: { keyPath: 'k', indeksy: {} } }, { meta: [] });
     await wpisRejestru(o, BEZ_KONTA, { label: 'Fikcyjne konto nowszej wersji', createdAtISO: '2026-03-02T08:00:00.000Z', storageMode: 'local', passkeyCount: 0 });
     const zmiana = { ok: false, kod: 'APP_UPDATED', komunikat: TEKST_WERSJA };
     expect(kod(await wynik(o.v.unlockUser(BEZ_KONTA, 'Fikcyjne#Dowolne!2026xx')))).toEqual(zmiana);

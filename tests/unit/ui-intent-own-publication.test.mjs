@@ -114,7 +114,7 @@ async function nativeEnvironment() {
   const e = environment();
   Object.assign(e.win, { crypto: globalThis.crypto, TextEncoder, TextDecoder, btoa, atob });
   delete e.win.VildaVault;
-  for (const name of ['vilda_crypto.js', 'vilda_vault.js']) {
+  for (const name of ['vilda_crypto.js', 'vilda_patient_record_crypto.js', 'vilda_patient_record_history.js', 'vilda_vault.js']) {
     new Function('window', 'globalThis', fs.readFileSync(root + name, 'utf8'))(e.win, e.win);
   }
   const vault = e.win.VildaVault; nativeDevices.push(vault);

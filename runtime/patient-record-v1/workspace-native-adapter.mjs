@@ -204,7 +204,7 @@ export function createNativeStage(input) {
     if (!raw || !patientVisible(raw.patientId)) return null;
     const tomb = get('patientNoteTombstones', id);
     if (typeof isDocumentVisible === 'function' ? !isDocumentVisible(raw, tomb, patientId => get('patients', patientId)) : !!tomb) return null;
-    const plain = await decrypt(raw.bodyCipher.iv, raw.bodyCipher.data); check();
+    const plain = await decrypt(raw.bodyCipher.iv, raw.bodyCipher.data, {kind:'profile-note',patientId:raw.patientId,snapshotId:raw.id}); check();
     const result = Object.assign({}, plain, { id: raw.id, patientId: raw.patientId, category: raw.category, rev: raw.rev,
       updatedAtISO: typeof raw.updatedAtISO === 'string' ? raw.updatedAtISO : null });
     // Like the vault, expose only the record's valid, earlier content anchor.
@@ -222,7 +222,7 @@ export function createNativeStage(input) {
     if (!patientVisible(value.patientId)
       || get('patientNoteTombstones', value.id) || (expectedRevision === null ? !!existing : existing?.rev !== expectedRevision)
       || existing && existing.patientId !== value.patientId) fail('CONFLICT');
-    const bodyCipher = await encrypt(value); check();
+    const bodyCipher = await encrypt(value, {kind:'profile-note',patientId:value.patientId,snapshotId:value.id}); check();
     const now = clock().recordedAtISO;
     const kept = { ...existing };
     for (const key of ['contentAtISO', 'contentForISO', 'stateAtISO', 'stateForISO']) delete kept[key];
