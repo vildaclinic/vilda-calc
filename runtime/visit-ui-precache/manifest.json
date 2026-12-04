@@ -99,8 +99,8 @@
       "sha256": "dcee5eaec6431d25e1e33c74c6ab3c7d5249b43183f2313510ce45ee9dc3921d"
     },
     {
-      "path": "vilda_home_dialog_history.js?v=2",
-      "sha256": "421eb53eb931a5f5ecc8282016a6dec275cee94db3615bedc63be70266126727"
+      "path": "vilda_home_dialog_history.js?v=3",
+      "sha256": "41c02ef426b096e82e893a31845afbe2f35f083bc348966723fd572151da7806"
     },
     {
       "path": "vilda_home_patient_data.js?v=4",
@@ -199,8 +199,8 @@
       "sha256": "ba2859dfcdd637d0a478e0fd3f11c8bc23b1c8016baa0aac1c0bb0338844cfce"
     },
     {
-      "path": "vilda_home_gabinet.js?v=39",
-      "sha256": "102bb8fc9545fbd4ba1beb76143c6d0babe573ae275f3aed15cf6efe22cd8d36"
+      "path": "vilda_home_gabinet.js?v=40",
+      "sha256": "9aa8966778220ad135b9c41b920f36d1a51a8ce5c5983111b49fd10edb4846e6"
     },
     {
       "path": "vilda_home_visit_scene.css?v=3",
@@ -260,9 +260,9 @@
     }
   ],
   "pack": {
-    "path": "runtime/visit-ui-precache/precache-39159be30bbd.json",
-    "sha256": "39159be30bbdbaf915b7c8b9d10fb72818996777892ddd2b4b0cc13572338c4d",
-    "byteLength": 2713850
+    "path": "runtime/visit-ui-precache/precache-7993a8447c95.json",
+    "sha256": "7993a8447c9579ddc50c77653807da0a6c1b1759741ea5ef759977f014dbeecf",
+    "byteLength": 2716089
   },
   "historicalPacks": [
     {
@@ -544,6 +544,11 @@
       "path": "runtime/visit-ui-precache/precache-5ab77e032c0d.json",
       "sha256": "5ab77e032c0d1fa7c54728cb55f0dfc7ed27d7ec10ca379db3feb3c04642e6de",
       "byteLength": 2697846
+    },
+    {
+      "path": "runtime/visit-ui-precache/precache-39159be30bbd.json",
+      "sha256": "39159be30bbdbaf915b7c8b9d10fb72818996777892ddd2b4b0cc13572338c4d",
+      "byteLength": 2713850
     }
   ]
 }

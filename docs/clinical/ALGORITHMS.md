@@ -52174,3 +52174,33 @@ ręczne wpisy w wieku 120 miesięcy oraz bieżący pomiar w wieku 156 miesięcy
 (158 cm i 46 kg). Dwa wpisy w tym samym wieku nie tworzą dodatkowego okresu.
 W tym przypadku przed poprawką i po niej kalkulator pokazuje jeden okres
 1096 dni, przyrost masy 12 kg i szacowane spożycie 2221 kcal/d przy PAL 1,6.
+
+
+### Zamknięcie okna Startu nie cofa nowszych wpisów powłoki (2026-12-04)
+
+Okno otwarte na Starcie w karcie Gabinetu (edytor albo okno dialogowe, np.
+„Dodaj punkt z tej wizyty”, notatka, leczenie, powrót do katalogu) trzyma
+własny krok we wspólnej historii sesji. Koordynator `vilda_home_dialog_history.js`
+zapamiętuje przy otwarciu bieżący wpis powłoki `app.html`. Jeśli przy zamknięciu
+nad oknem stoi nowszy wpis powłoki — inny panel, karta pacjenta otwarta
+z wyszukiwarki w nagłówku albo powrót przyciskiem karty w menu — znacznik okna
+znika w miejscu, bez cofania historii. Panel, karta i miejsce pracy lekarza
+zostają. Gdy wpis powłoki jest ten sam co przy otwarciu, zamknięcie dalej cofa
+krok okna, a „Wstecz” przeglądarki działa jak dotąd. Reguła obejmuje wszystkie
+okna zarejestrowane przez `VildaHomePatient.registerBack` i
+`VildaHomeDialogHistory`, w tym okno punktów leczenia GH i powrót do katalogu
+Gabinetu. Pięć okien z własną obsługą historii (Wzrastanie, Siatki, Dieta,
+Perinatalne, Dojrzewanie) przejdzie na wspólną funkcję koordynatora
+(`markShell`, `leaveOwnEntry`) w osobnym PR.
+
+Przy otwartym oknie Startu przyciski „Otwórz przegląd pacjenta” i „Historia
+wizyt” w karcie pacjenta poza Startem nie otwierają przeglądu. Przy przyciskach
+pojawia się komunikat „Zakończ edycję otwartego formularza w Gabinecie, aby
+otworzyć przegląd pacjenta.” (albo „…historię wizyt.”). Okno, jego niezapisane
+pola i karta zostają bez zmian. Po zamknięciu okna ten sam przycisk otwiera
+przegląd w Gabinecie.
+
+Zmiana dotyczy nawigacji. Wzory, progi, jednostki, dane i zapis pozostają bez
+zmian. Fikcyjne przypadki odtwarzają testy `home-dialog-history.test.mjs`,
+`historia-okien-startu.spec.mjs` (komputer) i
+`historia-okien-startu-mobile.spec.mjs` (telefon).

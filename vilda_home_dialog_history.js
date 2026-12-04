@@ -15,6 +15,17 @@
       && value.tokens[value.tokens.length - 1] === state.vildaHomeDialog ? value.tokens.slice() : [];
   }
   function token(state) { var values = trail(state); return values.length ? values[values.length - 1] : null; }
+  // A pane shares the browser's session history with app.html. The shell's
+  // current entry (route serial, overlay id or its directory sentinel) tells
+  // whether a newer shell entry now sits above this frame's own entries.
+  // Outside the shell there is no such entry and nothing can be above them.
+  function shellCursor() {
+    try {
+      if (!w.frameElement?.classList?.contains('app-pane') || w.parent === w) return '';
+      var state = w.parent.history.state || {};
+      return JSON.stringify([state.shellNavId ?? null, state.shellAuthId ?? null, state.vildaNavSentinel === true]);
+    } catch (_) { return {}; } // Unknown: never equal, so nothing traverses.
+  }
   function consume(event) { if (event && typeof event.stopImmediatePropagation === 'function') event.stopImmediatePropagation(); }
   function live(entry) { return !!(entry && !entry.released && entry.entered); }
   function top() {
@@ -34,7 +45,7 @@
     var state = Object.assign({}, w.history.state, { vildaHomeDialog: entry.token,
       vildaHomeDialogStack: { version: 1, tokens: values } });
     w.history.pushState(state, '', w.location.href); seenState = w.history.state;
-    entry.entered = true; order.push(entry.token);
+    entry.entered = true; entry.cursor = shellCursor(); order.push(entry.token);
   }
   function flushPending() {
     if (transition || processingPop || batchDepth) return;
@@ -42,8 +53,8 @@
     waiting.forEach(function (entry) { entry.pending = false; if (!entry.released) commit(entry); });
   }
   // A shell handoff can place newer route entries above this frame. Remove
-  // a superseded directory marker in place, including from copies revisited
-  // with Back/Forward. Other dialogs and foreign state keep their ownership.
+  // a retired marker in place, including from copies revisited with
+  // Back/Forward. Other dialogs and foreign state keep their ownership.
   function removeRetired(state) {
     var values = trail(state);
     var remaining = values.filter(function (id) { return !entries.get(id)?.retired; });
@@ -65,7 +76,9 @@
     // Keep a tiny opaque tombstone for forward/queued history states, but drop
     // all callbacks/groups so the coordinator cannot retain patient DOM/data.
     entry.requestClose = null; entry.isOpen = null; entry.group = null;
-    if (retire) {
+    // Traversing back from a newer shell entry would close that shell surface
+    // (another panel or an overlay) instead of this frame's own entry.
+    if (retire || entry.entered && entry.cursor !== shellCursor()) {
       entry.retired = true;
       seenState = removeRetired(w.history.state);
     } else schedule();
@@ -74,12 +87,18 @@
   function drain() {
     if (transition || processingPop || batchDepth) return;
     flushPending();
-    var values = trail(w.history.state), count = 0;
+    var values = trail(w.history.state), count = 0, cursor = shellCursor(), stale = false;
     for (var index = values.length - 1; index >= 0; index -= 1) {
       var entry = entries.get(values[index]);
       if (!entry || !entry.released || entry.retired) break;
+      // The shell moved after these entries were released: keep its entry.
+      if (stale || !count && entry.cursor !== cursor) { stale = true; entry.retired = true; continue; }
+      // A shell entry lies between two own entries. Traverse only the upper
+      // ones; the lower entry is on top after that popstate and stays here.
+      if (entry.cursor !== cursor) break;
       count += 1;
     }
+    if (stale) { seenState = removeRetired(w.history.state); return; }
     if (!count) return;
     transition = { kind: 'release', target: values[values.length - count - 1] || null };
     // All synchronous child + parent releases coalesce into this ONE traversal.
@@ -193,7 +212,24 @@
     sync();
     return cleanup;
   }
+  // For a Start window that pushes its own `vildaHomeDialog` marker rather
+  // than an entry here. Take `markShell()` right after that push and call
+  // `leaveOwnEntry` when the window closes without Back: Back is used only
+  // while the same shell entry is current; otherwise the marker is replaced
+  // in place by the entry's previous coordinator marker.
+  function leaveOwnEntry(marker, mark) {
+    var state = w.history.state;
+    if (typeof marker !== 'string' || !marker || !state || state.vildaHomeDialog !== marker) return false;
+    if (mark === shellCursor()) { w.history.back(); return true; }
+    var next = Object.assign({}, state), tokens = state.vildaHomeDialogStack?.tokens;
+    if (Array.isArray(tokens) && tokens.length) next.vildaHomeDialog = tokens[tokens.length - 1];
+    else delete next.vildaHomeDialog;
+    try { w.history.replaceState(next, '', w.location.href); } catch (_) { return false; }
+    removeRetired(w.history.state); schedule();
+    return true;
+  }
   w.addEventListener('popstate', pop);
   w.VildaHomeDialogHistory = Object.freeze({ create: create, batch: batch, watchNativeDialog: watchNativeDialog,
-    requestTop: function () { var entry = top(); return entry ? request(entry) : true; } });
+    requestTop: function () { var entry = top(); return entry ? request(entry) : true; },
+    markShell: shellCursor, leaveOwnEntry: leaveOwnEntry });
 })(typeof window !== 'undefined' ? window : null);
