@@ -126,6 +126,37 @@ function czesci(w) {
 }
 
 describe('P-KOSZ-PO-KLUCZU — flota mieszana z 221', () => {
+  it('aktualizacja po scaleniu X → Y na 221 zachowuje tożsamość tej samej wersji w koszu na P', async () => {
+    const u = await przygotuj({ K: 'S221' }, true);
+    const oldSnapshot = (await u.K.getPatient(u.X)).snapshots.find(s => s.snapshotId === u.sid);
+    expect(oldSnapshot.payload.visit).toBeUndefined();
+    przesunZegar(M);
+    await doKosza(u.P, u.sid);
+    const marker = full => full.snapshotTombstones.find(row => row.snapshotId === u.sid);
+    const prior = marker(await u.P.exportSyncPayload());
+    expect(prior).toMatchObject({ patientId: u.X, visitIdentity: { version: 1, visitId: expect.any(String) } });
+    przesunZegar(M);
+    await u.K.mergePatients(u.X, u.Y);
+    const oldExport = await u.K.exportSyncPayload();
+    const merged = oldExport.patients.find(p => p.patientId === u.Y);
+    expect(merged.snapshots.find(s => s.snapshotId === u.sid).payload.visit).toBeUndefined();
+    await expect(u.P.mergeSyncPayload(oldExport)).rejects.toMatchObject({ code: 'PATIENT_RECORD_UPDATE_REQUIRED' });
+    expect(marker(await u.P.exportSyncPayload())).toEqual(prior);
+
+    u.K = await aktualizuj(u.K, 'N');
+    await u.P.mergeSyncPayload(await u.K.exportSyncPayload());
+    await rundy([u.P, u.K, u.C], 3);
+    for (const n of ['P', 'K', 'C']) {
+      const state = await u[n].exportSyncPayload();
+      expect(marker(state)).toMatchObject({
+        patientId: u.X,
+        visitIdentity: prior.visitIdentity,
+        payload: { user: { weight: 23 } },
+      });
+      expect(state.patients.flatMap(p => p.snapshots).some(s => s.snapshotId === u.sid)).toBe(false);
+    }
+  });
+
   for (const scen of Object.keys(SCEN)) {
     for (const kol of KOLEJNOSCI_8) {
       it(`F1 i F5 ${scen} (${kol}): flota nowa i P (221) zaktualizowane przed scaleniami — widok docelowy`, async () => {

@@ -1,7 +1,7 @@
 {
   "vilda_vault.js": {
     "baseSHA256": "380ea052ef7990f5899380c5ec525ee3453ac3fc0fa2a476595f01e19b341fb7",
-    "integratedSHA256": "5abf6bac558ebedfa74e7ade0f3c59f325c042c1a8e3ca2feb7f98b940456d7c",
+    "integratedSHA256": "97b2143bab3e7d85c35eb5a76ab8b3fa7f555865be09c939dff6785ca16c4f3a",
     "changes": [
       {
         "offset": 311,
@@ -164,9 +164,14 @@
         "after": "=json}),Bm4"
       },
       {
-        "offset": 124818,
-        "before": ",O=",
-        "after": ",O=n[patientRecordMergeBase]?.count || "
+        "offset": 124816,
+        "before": "s),O=(h&&h.snapshotCount?h.snapshotCount:0)+1",
+        "after": "s),retentionCount=(h&&h.snapshotCount?h.snapshotCount:0)+1,O=n[patientRecordMergeBase]?.count || retentionCount"
+      },
+      {
+        "offset": 126219,
+        "before": "O",
+        "after": "retentionCount"
       },
       {
         "offset": 188923,
@@ -1029,6 +1034,11 @@
         "after": "  if (Bvisit_valid(payload.visit) && payload.visit.patientId!==patientId) throw PatientRecordInvalid();\n"
       },
       {
+        "offset": 620214,
+        "before": "",
+        "after": "}\n// A chart can move on a device which predates visit IDs. Only transmit an ID that\n// the source record actually contains. A reader can still derive a local view.\nasync function Bvisit_exportSnapshot(record, patientId) {\n  const payload=await PatientRecordOpenSnapshot(record,patientId);\n  return payload?.visit==null ? payload : Bvisit_read(payload,patientId,record);\n"
+      },
+      {
         "offset": 620588,
         "before": "G(record.payloadCipher.iv, record.payloadCipher.data",
         "after": "PatientRecordOpenSnapshot(record,patientId"
@@ -1072,6 +1082,11 @@
         "offset": 627134,
         "before": "G(record.payloadCipher.iv, record.payloadCipher.data",
         "after": "PatientRecordOpenSnapshot(record"
+      },
+      {
+        "offset": 628022,
+        "before": "const liveVisit = local && local.payload && local.payload.visit;",
+        "after": "let liveVisit = local?.payload?.visit;\n  // A prior local copy of this exact revision predates the visit field. Its\n  // verified source card and clinical date survive a move by an older device.\n  if (!liveVisit && !declaredId && !known && local?.record && local.record.patientId!==incoming.patientId) {\n    liveVisit=(await Bvisit_read(local.payload,local.record.patientId,local.record))?.visit;\n    Bses_pilnuj(session);\n  }"
       },
       {
         "offset": 628900,
@@ -1559,9 +1574,9 @@
         "after": "PatientRecordOpenHeader(w),O"
       },
       {
-        "offset": 1235526,
-        "before": "(await decrypt(m.payloadCipher.iv,m.payloadCipher.data),w",
-        "after": "(await PatientRecordOpenSnapshot(m,w.patientId),w"
+        "offset": 1235508,
+        "before": "=await Bvisit_read(await decrypt(m.payloadCipher.iv,m.payloadCipher.data),w.patientId,m);u",
+        "after": "=await Bvisit_exportSnapshot(m,w.patientId);u"
       },
       {
         "offset": 1238397,

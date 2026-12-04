@@ -75,12 +75,10 @@ describe('sejf 276: rejestr łańcucha, dziennik zdarzeń i wymiana zdarzeń z b
     expect(Array.isArray(lancuch)).toBe(true);
     const previous=JSON.parse(eksportKanoniczny(await C.vault.exportSyncPayload(),OPCJE));
     const migrated=JSON.parse(eksportKanoniczny(await A.vault.exportSyncPayload(),OPCJE));
-    const historical=previous.patients[0].snapshots[0].payload, modern=migrated.patients[0].snapshots[0].payload;
-    expect(modern.visit.patientId).toBe(pid);
-    expect(historical.visit).toBeUndefined();
-    expect(typeof modern._pinnedState.h).toBe('string');
-    // 276 hashes its payload before the later format derives the visit identity.
-    delete modern.visit; delete modern._pinnedState.h; delete historical._pinnedState.h;
+    const stored=previous.patients[0].snapshots[0].payload;
+    expect(stored.visit).toBeUndefined();
+    expect((await A.vault.getPatient(pid)).snapshots[0].payload.visit.patientId).toBe(pid);
+    // The local view can derive a visit ID; the transfer attests only what 276 actually stored.
     expect(migrated).toEqual(previous);
     // Urządzenie 276 nadal zapisuje zwykłe zdarzenie bez zaszyfrowanej tożsamości.
     const nowa = async (d, i) => {
