@@ -18,13 +18,13 @@ it('z dwóch wersji bez daty zapisu w starszym pliku wybiera nagłówek drugiej 
   const { patientId } = await source.vault.savePatient(visit('Pierwszy'));
   const c = source.crypto, parsed = c.parseEnvelope(await source.vault.exportPatientEnvelope(patientId));
   const key = await c.unwrapMasterFromEnvelope(parsed, password);
-  const body = await c.decryptJson(key, parsed.payload.iv, parsed.payload.data);
+  const { header, payload: body } = await c.readEnvelopeContents(parsed, key);
   delete body.patientHeader;
   body.snapshots = [
     { snapshotId: 'z-pierwsza', payload: visit('Pierwszy') },
     { snapshotId: 'a-druga', payload: visit('Drugi') },
   ];
-  const file = c.buildEnvelope({ ...parsed, iterations: parsed.kdf.iterations, salt: parsed.kdf.salt, payload: await c.encryptJson(key, body) });
+  const file = c.buildEnvelope({ ...parsed, iterations: parsed.kdf.iterations, salt: parsed.kdf.salt, header: await c.encryptJson(key, header), payload: await c.encryptJson(key, body) });
 
   // Każde nadanie daty importowanej wersji trafia w inną milisekundę, niezależnie od szybkości maszyny CI.
   const RealDate = Date;
@@ -33,7 +33,7 @@ it('z dwóch wersji bez daty zapisu w starszym pliku wybiera nagłówek drugiej 
     constructor(...args) { if (args.length) super(...args); else super(++time); }
     static now() { return ++time; }
   });
-  expect(await target.vault.importPatientFromEnvelope(file, password)).toMatchObject({ addedSnapshots: 2 });
+  expect(await target.vault.importPatientFromEnvelope(file, password, { confirmBackupReview: () => true })).toMatchObject({ addedSnapshots: 2 });
   const restored = await target.vault.getPatient(patientId);
   expect(restored.header.name).toBe('Fikcyjny Drugi');
   expect(restored.snapshots.map(row => row.snapshotId)).toEqual(['a-druga', 'z-pierwsza']);

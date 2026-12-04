@@ -1,3 +1,4 @@
+import { rebuildTestBackup } from '../support/rebuild-test-backup.mjs';
 import { sealTestDelta } from '../support/bound-legacy-event.mjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
@@ -52,13 +53,8 @@ function validV2() {
     facts: [], factCorrections: [], associations: [], log: [] };
 }
 const rejectsFormat = action => expect(action()).rejects.toMatchObject({ code: 'CARE_FORMAT_UNSUPPORTED', vildaMergeBusy: true });
-async function changeEnvelope(d, envelope, change) {
-  const parsed = d.win.VildaCrypto.parseEnvelope(envelope);
-  const master = await d.win.VildaCrypto.unwrapMasterFromEnvelope(parsed, d.password);
-  const plain = await d.win.VildaCrypto.decryptJson(master, parsed.payload.iv, parsed.payload.data);
-  change(plain);
-  const payload = await d.win.VildaCrypto.encryptJson(master, plain);
-  return d.win.VildaCrypto.buildEnvelope({ ...parsed, salt: parsed.kdf.salt, iterations: parsed.kdf.iterations, payload });
+function changeEnvelope(d, envelope, change) {
+  return rebuildTestBackup(d.win.VildaCrypto, envelope, d.password, change);
 }
 
 afterEach(() => { devices.splice(0).forEach(vault => vault.lock('fictional-format-test-finished')); vi.unstubAllGlobals(); });

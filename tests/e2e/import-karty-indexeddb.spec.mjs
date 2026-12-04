@@ -21,8 +21,9 @@ for (const merge of [false, true]) {
       const importedIds = [first.snapshotId, second.snapshotId];
       const importedNote = await vault.savePatientNote({ patientId, title: 'Fikcyjna notatka z pliku', body: 'Fikcyjna treść.' });
       const file = await vault.exportPatientEnvelope(patientId);
-      const { payload } = window.VildaCrypto.parseEnvelope(file);
-      const exported = await vault.decryptPayloadForCurrentUser(payload.iv, payload.data);
+      const crypto = window.VildaCrypto, parsed = crypto.parseEnvelope(file);
+      const key = await crypto.unwrapMasterFromEnvelope(parsed, password);
+      const { payload: exported } = await crypto.readEnvelopeContents(parsed, key);
       function importedContent(snapshots, notes) {
         return {
           weights: importedIds.map(id => snapshots.find(row => row.snapshotId === id)?.payload.user.weight),

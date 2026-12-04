@@ -26,8 +26,8 @@ async function sejf() {
       await baza.putSnapshotForUser(userId, { ...wiersz, payloadCipher });
     },
     async eksportuj() {
-      const { payload } = crypto.parseEnvelope(await vault.exportVaultBackup());
-      const konto = await crypto.decryptJson(klucz, payload.iv, payload.data);
+      const kopia = crypto.parseEnvelope(await vault.exportVaultBackup());
+      const { payload: konto } = await crypto.readEnvelopeContents(kopia, klucz);
       expect(konto.patients).toHaveLength(1);
       expect(konto.patients[0].snapshots).toHaveLength(1);
       return konto.patients[0].snapshots[0].payload;

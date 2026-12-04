@@ -390,7 +390,7 @@ test('ordinary native sync retains concurrent plan versions, blocks further edit
       const vault = window.VildaVault, cryptoApi = window.VildaCrypto;
       const value = await vault.exportVaultBackup(), envelope = cryptoApi.parseEnvelope(value);
       const key = await cryptoApi.unwrapMasterFromEnvelope(envelope, password);
-      const payload = await cryptoApi.decryptJson(key, envelope.payload.iv, envelope.payload.data);
+      const { payload } = await cryptoApi.readEnvelopeContents(envelope, key);
       const context = payload.patientNotes.find(note => note.id === planId).careContext;
       return { kind: envelope.kind, states: [context.nativeState, ...context.nativeConflicts],
         documents: payload.patientNotes.filter(note => documentIds.includes(note.id)).map(note => ({ id: note.id, body: note.body })) };
@@ -919,7 +919,7 @@ test('the plan screen of this release links a document without its content insta
     const vault = window.VildaVault, cryptoApi = window.VildaCrypto;
     const payload = await vault.exportSyncPayload(), envelope = cryptoApi.parseEnvelope(await vault.exportVaultBackup());
     const key = await cryptoApi.unwrapMasterFromEnvelope(envelope, password);
-    const backup = await cryptoApi.decryptJson(key, envelope.payload.iv, envelope.payload.data);
+    const { payload: backup } = await cryptoApi.readEnvelopeContents(envelope, key);
     return { payload: payload.patientNotes.find(note => note.id === planId), backup: backup.patientNotes.find(note => note.id === planId) };
   }, { password: PASSWORD, planId: saved.id });
   expect(stored.payload.careContext.nativeState.record.careContext.associations).toHaveLength(1);

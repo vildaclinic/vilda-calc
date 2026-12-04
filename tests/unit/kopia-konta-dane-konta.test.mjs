@@ -1,3 +1,4 @@
+import { rebuildTestBackup } from '../support/rebuild-test-backup.mjs';
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -504,13 +505,9 @@ describe('P-KOPIA-DANE-KONTA — przekierowanie, przywrócenie, nazwy, awarie', 
     const r = await przypadek({
       po: async (A, { p1 }) => { await A.v.savePatientList({ name: 'Do podmiany', memberIds: [p1] }); },
       przerobKopie: async (A, C, kopia) => {
-        const VC = C.win.VildaCrypto;
-        const obj = JSON.parse(typeof kopia === 'string' ? kopia : JSON.stringify(kopia));
-        const master = await VC.unwrapMasterFromEnvelope(VC.parseEnvelope(kopia), A.haslo);
-        const dane = await VC.decryptJson(master, obj.payload.iv, obj.payload.data);
-        dane.patientLists = dane.patientLists.map((l) => ({ ...l, name: '​​' }));
-        obj.payload = await VC.encryptJson(master, dane);
-        return typeof kopia === 'string' ? JSON.stringify(obj) : obj;
+        return przerob(A, C, kopia, dane => {
+          dane.patientLists = dane.patientLists.map((l) => ({ ...l, name: '​​' }));
+        });
       },
     });
     expect(r.podglad.addedPatientListCount).toBe(0);
@@ -688,14 +685,10 @@ describe('P-KOPIA-DANE-KONTA — uwagi recenzji: listy oczekujących z magazynu,
       przerobKopie: async (A, C, kopia) => {
         // Kopia spreparowana: chwila nagrobka = chwila ostatniej zmiany notatki tutaj (remis rozstrzyga reguła „>=” w Le).
         const [tutaj] = await C.v.listAllPatientNotes();
-        const VC = C.win.VildaCrypto;
-        const obj = JSON.parse(typeof kopia === 'string' ? kopia : JSON.stringify(kopia));
-        const master = await VC.unwrapMasterFromEnvelope(VC.parseEnvelope(kopia), A.haslo);
-        const dane = await VC.decryptJson(master, obj.payload.iv, obj.payload.data);
-        expect(dane.patientNoteTombstones.map((t) => t.id)).toEqual([tutaj.id]);
-        dane.patientNoteTombstones = dane.patientNoteTombstones.map((t) => ({ ...t, deletedAtISO: tutaj.updatedAtISO }));
-        obj.payload = await VC.encryptJson(master, dane);
-        return typeof kopia === 'string' ? JSON.stringify(obj) : obj;
+        return przerob(A, C, kopia, dane => {
+          expect(dane.patientNoteTombstones.map((t) => t.id)).toEqual([tutaj.id]);
+          dane.patientNoteTombstones = dane.patientNoteTombstones.map((t) => ({ ...t, deletedAtISO: tutaj.updatedAtISO }));
+        });
       },
     });
     expect([r.podglad.deletedPatientNoteCount, r.wynik.deletedPatientNoteCount]).toEqual([1, 1]);
@@ -826,14 +819,8 @@ describe('P-KOPIA-DANE-KONTA — uwagi recenzji (runda 2): wyścig list oczekuj�
 /* Uwagi recenzji końcowej (2026-10-14): przynależność do bazy w nagłówku karty; strażniki planu dla starych
    i niepełnych wpisów kopii (bez updatedAtISO, bez patientId) — plan musi je pomijać tak jak Le. */
 // Kopia przerobiona (spreparowana): odszyfrowanie ładunku hasłem A, zmiana, ponowne zaszyfrowanie tym samym kluczem.
-async function przerob(A, C, kopia, zmien) {
-  const VC = C.win.VildaCrypto;
-  const obj = JSON.parse(typeof kopia === 'string' ? kopia : JSON.stringify(kopia));
-  const master = await VC.unwrapMasterFromEnvelope(VC.parseEnvelope(kopia), A.haslo);
-  const dane = await VC.decryptJson(master, obj.payload.iv, obj.payload.data);
-  await zmien(dane);
-  obj.payload = await VC.encryptJson(master, dane);
-  return typeof kopia === 'string' ? JSON.stringify(obj) : obj;
+function przerob(A, C, kopia, zmien) {
+  return rebuildTestBackup(C.win.VildaCrypto, kopia, A.haslo, zmien);
 }
 const BRAK_NOWYCH = 'Brak nowych danych — wszystko już masz';
 
