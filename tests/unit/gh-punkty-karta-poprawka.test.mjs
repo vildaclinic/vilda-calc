@@ -256,3 +256,52 @@ describe('kanał „poprawka”: zbudujPoprawke + updateSnapshotPayload z expect
     expect(await vault.getPatientVisits(pidB)).toEqual(przedB);
   });
 });
+
+// Projekt raty 3 (RW-21, K10), ALGORITHMS.md P-GH-PUNKTY-KARTA rata 3, ograniczenie (5): poprawka w miejscu nie tworzy wersji,
+// więc do listy sprzed poprawki nie ma powrotu. „Przywróć tę wersję” starszej wizyty (restoreSnapshotAsNew) zapisuje nową
+// wersję TAMTEJ wizyty — najnowsza wizyta z poprawką zostaje najnowszą. Kosz najnowszej wizyty zabiera cały jej zapis razem
+// z poprawką; przywrócenie z kosza przywraca ją z poprawką.
+describe('poprawka w miejscu a „Przywróć tę wersję” i kosz (prawdziwy sejf)', () => {
+  async function poPoprawce() {
+    const { vault, pidA } = await dwochPacjentow();
+    const row = await najnowsza(vault, pidA);
+    const bud = M.zbudujPoprawke(row, pidA, edycja(row.payload.ghTherapyPoints, 'fp-4', { wzrost: '122,9' }), { przed: PUNKTY_A });
+    expect(bud.ok).toBe(true);
+    await vault.updateSnapshotPayload(pidA, row.snapshotId, bud.payload, oczekiwana(row));
+    const wersje = (await vault.getPatient(pidA)).snapshots;
+    // Wersji sprzed poprawki nie ma: żadna zapisana wersja nie ma listy najnowszej wizyty sprzed poprawki.
+    expect(wersje).toHaveLength(2);
+    expect(wersje.filter((x) => M.rownaLista(x.payload.ghTherapyPoints || [], PUNKTY_A))).toEqual([]);
+    const starsza = wersje.find((x) => x.snapshotId !== row.snapshotId);
+    expect(M.rownaLista(starsza.payload.ghTherapyPoints, PUNKTY_A.slice(0, 3))).toBe(true);
+    const poprawiona = (await najnowsza(vault, pidA)).payload.ghTherapyPoints;
+    expect(poprawiona.find((x) => x.id === 'fp-4').height).toBe(122.9);
+    return { vault, pidA, row, starsza, poprawiona };
+  }
+  it('„Przywróć tę wersję” starszej wizyty: nowa wersja starszej wizyty (jej lista), najnowsza wizyta z poprawką bez zmian', async () => {
+    const { vault, pidA, row, starsza, poprawiona } = await poPoprawce();
+    vi.setSystemTime(new Date('2026-07-04T10:00:00.000Z'));
+    const przywrocona = await vault.restoreSnapshotAsNew(pidA, starsza.snapshotId);
+    const nowa = (await vault.getPatient(pidA)).snapshots.find((x) => x.snapshotId === przywrocona.newSnapshotId);
+    expect(nowa.payload.visit.visitId).toBe(starsza.payload.visit.visitId);
+    expect(M.rownaLista(nowa.payload.ghTherapyPoints, PUNKTY_A.slice(0, 3))).toBe(true);
+    const teraz = await najnowsza(vault, pidA);
+    expect(teraz).toMatchObject({ snapshotId: row.snapshotId, visitId: row.visitId, rev: row.rev + 1 });
+    expect(teraz.payload.ghTherapyPoints).toEqual(poprawiona);
+  });
+  it('kosz najnowszej wizyty: najnowszą staje się starsza wizyta — poprawka znika razem z całym zapisem; przywrócenie z kosza wraca z poprawką', async () => {
+    const { vault, pidA, row, starsza, poprawiona } = await poPoprawce();
+    vi.setSystemTime(new Date('2026-07-04T10:00:00.000Z'));
+    await vault.moveSnapshotToTrash(pidA, row.snapshotId);
+    const teraz = await najnowsza(vault, pidA);
+    expect(teraz.snapshotId).toBe(starsza.snapshotId);
+    expect(M.rownaLista(teraz.payload.ghTherapyPoints, PUNKTY_A.slice(0, 3))).toBe(true);
+    expect(await vault.getPatientVisits(pidA)).toHaveLength(1);
+    expect((await vault.listTrashedSnapshots()).some((x) => x.snapshotId === row.snapshotId)).toBe(true);
+    vi.setSystemTime(new Date('2026-07-05T10:00:00.000Z'));
+    await vault.restoreTrashedSnapshot(pidA, row.snapshotId);
+    const wrocona = await najnowsza(vault, pidA);
+    expect(wrocona.visitId).toBe(row.visitId);
+    expect(wrocona.payload.ghTherapyPoints).toEqual(poprawiona);
+  });
+});

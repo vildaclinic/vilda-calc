@@ -26,7 +26,8 @@
  * miesiąc wieku (decyzja 4), odcisk punktu i równość list (jak gospodarz), wierszPacjenta i zbudujPoprawke (ładunek poprawki
  * najnowszej wizyty: operacja liczona na liście wiersza, zmienia się wyłącznie ghTherapyPoints), kolizjaPomiaru (punkt
  * wpięcia reguły pomiaru z tego samego miesiąca, dziś bez odmowy), wierszeHistorii („Wybierz z historii pomiarów” z zapisanych
- * wizyt pacjenta), komunikatPoZmianie, tekstPotwierdzenia, tekstyWstecznego; stanDzialan dokłada stan „zmian” (wsteczny,
+ * wizyt pacjenta), komunikatPoZmianie, tekstPotwierdzenia, tekstyWstecznego, tekstUsuniecia (każda odmowa usunięcia
+ * — „Nie usunięto:”, decyzja P-7); stanDzialan dokłada stan „zmian” (wsteczny,
  * „Edytuj”, usuwanie) i kanał zapisu ('wizyta' | 'poprawka'). Bez nowych wzorów i progów.
  * Blok: „Dodaj punkt wsteczny” przed „Dodaj punkt z tej wizyty”, szósta kolumna z „Edytuj” (na wąskim bloku i telefonie
  * link na końcu drugiej linii), notka R5, ostrzeżenie o powtórzonym identyfikatorze; fokus po kluczu punktu (dataset, nie
@@ -35,10 +36,14 @@
  * gospodarza (wlasneZmiany) i aktor zapisu wizyty z listą zmian rejestrowany przy zamknięciu okna; po zapisie wizyty lista
  * zapisanego wiersza porównywana z listą Karty. Kanał „poprawka” („Tylko odczyt” najnowszej wizyty): odczyt wizyt pacjenta
  * okna, ładunek z wiersza sejfu (zbudujPoprawke), VildaVault.updateSnapshotPayload z expectedVisit (poprawka w miejscu,
- * łańcuch rewizji przy „Zapisz i dodaj kolejny”), tożsamość okna przed zapisem, po każdym await i pod blokadą sejfu; po
- * zamknięciu okna przeładowanie pokazanej wizyty (VildaHomeGabinet.openOverview('treatment') przed
- * VildaHomeEncounter.load(…, 'restore', dokładna rewizja)) i wynik w bloku; ponowienie wyłącznie po kliknięciu. „Wybierz
- * z historii pomiarów” (okno punktu wstecznego, oba kanały): wiersze z zapisanych wizyt pacjenta okna (wierszeHistorii).
+ * łańcuch rewizji przy „Zapisz i dodaj kolejny”; blokada pacjenta zajęta — „Czekam — …” w statusie okna), tożsamość okna
+ * przed zapisem, po każdym await i pod blokadą sejfu; po zamknięciu okna przeładowanie pokazanej wizyty
+ * (VildaHomeGabinet.openOverview('treatment') przed VildaHomeEncounter.load(…, 'restore', dokładna rewizja)) i wynik
+ * w bloku; ponowienie wyłącznie po kliknięciu; okno zamknięte przez gospodarza w trakcie zapisu — wynik z odczytu wiersza
+ * wizyty i komunikat w bloku tego samego pacjenta (ustalPrzerwana); Karta tej wizyty poza ekranem (inny panel powłoki) —
+ * wynik z ponowieniem w bloku. „Wybierz z historii pomiarów” (okno punktu wstecznego, oba kanały): wiersze z zapisanych
+ * wizyt pacjenta okna (wierszeHistorii); błąd odczytu — własny tekst. Powłoka app.html: wpis historii okna zwalniany bez
+ * cofania nowszego wpisu powłoki (wpisHistorii), status bloku bez ogłaszania pod inną powierzchnią powłoki.
  */
 (function (w) {
   'use strict';
@@ -203,6 +208,28 @@
     // Zapisany wiersz wizyty ma inną listę punktów niż ostatnia lista zapisana przez Kartę w tej wizycie (sonda K0, C3;
     // pytanie 11 do właściciela). Tekst roboczy wykonawcy do decyzji właściciela.
     zapisBezZmiany: 'Wizyta zapisała się bez zmiany punktów. Sprawdź listę i wprowadź zmianę ponownie.',
+    // Odmowy usunięcia (decyzja właściciela P-7, ustalenia A6: KAŻDA odmowa usunięcia widoczna dla lekarza zaczyna się od
+    // „Nie usunięto:”): warianty tekstów kanałów zapisu, które nie zaczynają się od „Nie zapisano:” albo mówią o dodawaniu
+    // punktu (tekstUsuniecia). Teksty robocze wykonawcy do akceptacji właściciela.
+    odmowyUsuniecia: Object.freeze({
+      blad: 'Nie usunięto: nie udało się zapisać zmiany. Spróbuj ponownie.',
+      bladListy: 'Nie usunięto: przeglądarka nie zapisała listy punktów. Spróbuj ponownie.',
+      innaLista: 'Nie usunięto: lista punktów tej wizyty zmieniła się w innym miejscu. Zamknij okno i sprawdź listę.',
+      zablokowana: 'Nie usunięto: nie można teraz potwierdzić otwartej wizyty. Otwórz formularz ponownie.',
+      brakModulow: 'Nie usunięto: aplikacja nie wczytała się w całości. Odśwież stronę.',
+      ostatniWWizycie: 'Nie usunięto: ostatni punkt usuniesz po zakończeniu wizyty, w „Tylko odczyt”.'
+    }),
+    // Zapis poprawki („Tylko odczyt”) przerwany zamknięciem okna przez gospodarza (przebudowa Karty, odtworzenie wspólnego
+    // stanu — np. przejście do bazy pacjentów z DocPro w powłoce): wynik ustala odczyt wiersza wizyty (ustalPrzerwana).
+    // Teksty robocze wykonawcy do akceptacji właściciela.
+    przerwanyNiezapisany: 'Nie zapisano punktu leczenia: widok karty odświeżył się w trakcie zapisu. Sprawdź listę i wprowadź zmianę ponownie.',
+    przerwanyNieusuniety: 'Nie usunięto: widok karty odświeżył się w trakcie zapisu. Sprawdź listę i usuń punkt ponownie.',
+    przerwanyNieWiadomo: 'Nie wiadomo, czy zmiana punktu leczenia się zapisała: widok karty odświeżył się w trakcie zapisu. Sprawdź listę.',
+    // „Wybierz z historii pomiarów”: błąd odczytu wizyt pacjenta (inny tekst niż brak pomiarów). Tekst roboczy do akceptacji.
+    bladHistorii: 'Nie udało się odczytać historii pomiarów. Spróbuj ponownie.',
+    // Kanał „poprawka”: blokada pacjenta zajęta (zapis tego pacjenta w innej karcie albo panelu; sejf czeka najwyżej 30 s) —
+    // istniejący tekst aplikacji (vilda_data_import_export.js i vilda_auth_ui.js, P-ZAPISY-DWIE-KARTY), w statusie okna.
+    czekamNaZapis: 'Czekam — ten pacjent jest zapisywany w innej karcie',
     // Lista „Rodzaj punktu” w edycji punktu zapisanego bez rodzaju W/K/Z (dawne dane): opcja bez wyboru.
     rodzajBrak: '—'
   });
@@ -237,6 +264,8 @@
   // urwany przebudową z fokusem w bloku do URWANIE_MS po dostarczeniu dociera jeszcze raz (urwany); ostrzeżenie pola dawki
   // trafia do regionu ZWLOKA_OSTRZEZENIA_MS po ostatnim znaku (przy wyjściu z pola — od razu).
   var SPOKOJ_MS = 700, LIMIT_ODROCZENIA_MS = 6000, URWANIE_MS = 3000, ZWLOKA_OSTRZEZENIA_MS = 700;
+  // Status bloku pod inną powierzchnią powłoki: co tyle sprawdzane, czy ramka wróciła na wierzch (czekajNaWidok).
+  var WIERZCH_MS = 500;
   // Wynik poprawki po przeładowaniu widoku wraca do widoku przy każdej przebudowie bloku przez PRZYWROCENIE_MS od powstania.
   var PRZYWROCENIE_MS = 10000;
   var TELEFON = '(max-width: 600px)';
@@ -901,6 +930,21 @@
   function naUsuniecie(tekst) {
     return tekst.indexOf(PRZEDROSTEK_ZAPISU) === 0 ? PRZEDROSTEK_USUNIECIA + tekst.slice(PRZEDROSTEK_ZAPISU.length) : tekst;
   }
+  // Tekst odmowy przy USUWANIU w oknie (prośba o usunięcie i potwierdzenie, oba kanały; decyzja P-7, ustalenia A6): zawsze
+  // „Nie usunięto:”. Tekst z tym przedrostkiem — bez zmian; teksty kanałów bez przedrostka „Nie zapisano:” albo o dodawaniu
+  // punktu (poprawkaBlad, VildaGhPunktZWiersza.TEKSTY.bladZapisu, innaLista, zablokowana, brakModulow, ostatniWWizycie) —
+  // warianty TEKSTY.odmowyUsuniecia; „Nie zapisano: …” — naUsuniecie; inny tekst — „Nie usunięto: ” i tekst od małej litery.
+  function tekstUsuniecia(tekst) {
+    var U = TEKSTY.odmowyUsuniecia, Z = w.VildaGhPunktZWiersza;
+    if (typeof tekst !== 'string' || !tekst) return U.blad;
+    if (tekst.indexOf(PRZEDROSTEK_USUNIECIA) === 0) return tekst;
+    var warianty = [[TEKSTY.poprawkaBlad, U.blad], [Z && Z.TEKSTY ? Z.TEKSTY.bladZapisu : null, U.bladListy],
+      [TEKSTY.innaLista, U.innaLista], [TEKSTY.zablokowana, U.zablokowana], [TEKSTY.brakModulow, U.brakModulow],
+      [TEKSTY.ostatniWWizycie, U.ostatniWWizycie]];
+    for (var i = 0; i < warianty.length; i += 1) if (warianty[i][0] === tekst) return warianty[i][1];
+    if (tekst.indexOf(PRZEDROSTEK_ZAPISU) === 0) return naUsuniecie(tekst);
+    return PRZEDROSTEK_USUNIECIA + ' ' + tekst.charAt(0).toLowerCase() + tekst.slice(1);
+  }
   // Odmowa usunięcia punktu kursu zamkniętego przed późniejszym kursem (P-8): VildaGhPunkty dopisuje zdanie
   // KOMUNIKATY.kursZamknietyUsuniecie; DECYZJE.wariantKursuZamknietego = false zdejmuje je (tekst sprzed decyzji).
   function wariantUsuniecia(tekst) {
@@ -910,7 +954,8 @@
   }
   // Usunięcie punktu (projekt raty 3, sekcja 5.4): uszkodzone → odcisk (gdy punkt jest jeden) → sprawdzUsuniecie (brak,
   // powtórzone id, reguła zmiany; teksty P-7, P-8) → lista „po” = usun(lista, id). opcje.kanal 'wizyta': usunięcie, po
-  // którym lista byłaby pusta — odmowa ostatniWWizycie (sonda K0, C3: w otwartej wizycie nie utrwala się; do decyzji).
+  // którym lista byłaby pusta — odmowa odmowyUsuniecia.ostatniWWizycie (sonda K0, C3: w otwartej wizycie nie utrwala się;
+  // do decyzji; powód nieaktywnego „Usuń punkt” w oknie — TEKSTY.ostatniWWizycie, stanDzialan). Każda odmowa — „Nie usunięto:”.
   // Wynik { ok, punkt (usunięty), lista } albo odmowa.
   function ocenUsuniecia(lista, id, odcisk, opcje) {
     var z = zal(), A = z.A, L = Array.isArray(lista) ? lista : [], o = opcje || {};
@@ -922,7 +967,7 @@
     if (!r.ok) return odmowaOkna(r.kod, wariantUsuniecia(r.komunikat));
     var po = A.usun(L, id);
     if (o.kanal === 'wizyta' && !DECYZJE.usuwanieOstatniegoWWizycie && !obiekty(po).length) {
-      return odmowaOkna('ostatni-w-wizycie', TEKSTY.ostatniWWizycie);
+      return odmowaOkna('ostatni-w-wizycie', TEKSTY.odmowyUsuniecia.ostatniWWizycie);
     }
     return { ok: true, punkt: ps[0], lista: po };
   }
@@ -1249,6 +1294,49 @@
   function goraRamki() {
     try { var f = w.frameElement; return f ? Math.max(0, Math.round(f.getBoundingClientRect().top)) : 0; } catch (e) { return 0; }
   }
+  // Ramka Startu na wierzchu ekranu powłoki app.html: w punkcie środka widocznej części ramki dokument powłoki ma samą ramkę,
+  // a nie inną powierzchnię powłoki (np. kartę otwartą z wyszukiwarki w nagłówku — capturePatientScreen mówi wtedy nadal
+  // „na ekranie”). Ramka ukryta — fałsz. Strona samodzielna albo powłoka niedostępna — prawda.
+  function ramkaNaWierzchu() {
+    try {
+      var f = w.frameElement;
+      if (!f) return true;
+      var dokument = f.ownerDocument, powloka = dokument.defaultView, r = f.getBoundingClientRect();
+      if (!r.width || !r.height) return false;
+      var x = Math.min(Math.max(r.left + r.width / 2, 0), powloka.innerWidth - 1);
+      var y = Math.min(Math.max(r.top + r.height / 2, 0), powloka.innerHeight - 1);
+      return dokument.elementFromPoint(x, y) === f;
+    } catch (e) { return true; }
+  }
+  // ---- wpis historii okna (Wstecz zamyka okno) ----
+  // Historia sesji jest wspólna dla powłoki app.html i ramki Startu. Kursor historii: długość historii i wpis powłoki
+  // (shellNavId — panel, shellAuthId — powierzchnia powłoki z własnym wpisem, np. karta z wyszukiwarki w nagłówku); strona
+  // samodzielna — sama długość; błąd odczytu — null.
+  function kursorHistorii() {
+    try {
+      var s = w.frameElement ? w.parent.history.state : null;
+      return [w.history.length, s && s.shellNavId != null ? s.shellNavId : '', s && s.shellAuthId ? s.shellAuthId : ''].join('|');
+    } catch (e) { return null; }
+  }
+  // Wpis historii okna w koordynatorze VildaHomeDialogHistory (ten sam, którego używa VildaHomePatient.registerBack Karty;
+  // bez koordynatora — registerBack gospodarza). Zwolnienie przy zamknięciu okna: kursor jak przy otwarciu (wpis okna jest
+  // bieżący) — cofnięcie wpisu (release); inaczej nowszy wpis powłoki ma kursor (inny panel, powierzchnia powłoki nad ramką,
+  // powrót przyciskiem karty w menu), a cofnięcie zdjęłoby właśnie ten wpis — wpis okna usuwa się w miejscu, bez ruchu
+  // historii (retire, jak znacznik bazy pacjentów w VildaHomeGabinet); jedno późniejsze Wstecz przechodzi wtedy bez skutku.
+  function wpisHistorii(o) {
+    var H = w.VildaHomeDialogHistory;
+    if (!H || typeof H.create !== 'function') {
+      var back = o.ctx.registerBack(function () { return prosbaZamkniecia(o); });
+      return typeof back === 'function' ? back : null;
+    }
+    var wpis = H.create({ isOpen: function () { return !o.zamkniete && !!o.dialog && o.dialog.open; },
+      requestClose: function () { return prosbaZamkniecia(o); } });
+    wpis.enter();
+    var kursor = kursorHistorii();
+    return function () {
+      if (kursor !== null && kursorHistorii() === kursor) wpis.release(); else wpis.retire();
+    };
+  }
   // Element w widoku (najbliższa krawędź; marginesy przewijania w CSS omijają pasek, dolne menu i dymek zapisu powłoki).
   // Silnik bez wartości 'instant' odrzuca słownik (TypeError) — wtedy wariant domyślny.
   function widoczny(x) {
@@ -1353,6 +1441,16 @@
   }
   // Regionów okna przeglądarki bez fokusu (inne okno na wierzchu) czytnik nie ogłasza — wpis nie jest dostarczeniem.
   function slyszalny(s) { return s.isConnected && s.getClientRects().length > 0 && !modalNad(s) && szczytMaFokus(); }
+  // Ramka Startu widoczna (ma rozmiar), ale nie na wierzchu powłoki app.html — nad nią inna powierzchnia powłoki: region
+  // statusu bloku nie ogłasza tekstu (aria-live="off"), bo czytnik przeczytałby go nad tym, co jest na ekranie; ogłoszenie,
+  // gdy ramka wróci na wierzch (czekajNaWidok). Ramka ukryta — fałsz (status bez rozmiaru czeka jak dotąd). Liczone dla
+  // ramki, nie dla statusu: pusty status (przed wpisem tekstu) nie ma rozmiaru.
+  function podPowierzchnia() {
+    try {
+      var f = w.frameElement, r = f ? f.getBoundingClientRect() : null;
+      return !!(r && r.width && r.height) && !ramkaNaWierzchu();
+    } catch (e) { return false; }
+  }
   function rozlaczWidok(c) {
     if (!c.widok) return;
     try { c.widok.disconnect(); } catch (e) { /* obserwator już odłączony */ }
@@ -1368,26 +1466,34 @@
     s.replaceChildren();
     nastepnaKlatka(function () {
       if (c.zniszczony || c.status !== s || k.dostarczono) return;
+      var pod = podPowierzchnia();
+      if (pod) { s.setAttribute('aria-live', 'off'); s.setAttribute('role', 'status'); } else s.removeAttribute('aria-live');
       wpiszStatus(s, k.tekst, blad);
-      if (slyszalny(s)) dostarczony(k); else czekajNaWidok(c, s, k, blad);
+      if (!pod && slyszalny(s)) dostarczony(k); else czekajNaWidok(c, s, k, blad);
     });
   }
   // Czekanie na status słyszalny: pierwszy niezerowy rozmiar (ResizeObserver; także wstawienie Karty do dokumentu) — wtedy
   // oglos od nowa; albo zamknięcie okna modalnego ('close'). Po zamknięciu okna gospodarz oddaje fokus i przerysowuje Kartę,
   // więc to liczy się jak przebudowa: komunikat dociera zwykłą drogą po okresie spokoju (rysuj). Widoczny status w oknie
   // przeglądarki w tle — oglos od nowa po powrocie fokusu do okna (zdarzenie 'focus' tej ramki albo dokumentu
-  // szczytowego). Rozłącza je przebudowa i zniszczenie bloku.
+  // szczytowego). Ramka pod inną powierzchnią powłoki (podPowierzchnia) — gdy ramka wróci na wierzch (sprawdzane co
+  // WIERZCH_MS), rysuj od nowa: status z rolą (alert przy błędzie) i ogłoszenie. Rozłącza je przebudowa i zniszczenie bloku.
   function czekajNaWidok(c, s, k, blad) {
     rozlaczWidok(c);
-    var m = s.isConnected ? modalNad(s) : null, tlo = !m && s.isConnected && s.getClientRects().length > 0 && !szczytMaFokus();
+    var m = s.isConnected ? modalNad(s) : null, pod = !m && s.isConnected && podPowierzchnia();
+    var tlo = !m && !pod && s.isConnected && s.getClientRects().length > 0 && !szczytMaFokus();
     var sledz = null;
     function sprawdz() {
       if (c.widok !== sledz) return;
       if (c.zniszczony || c.status !== s || k.dostarczono) { rozlaczWidok(c); return; }
       if (m) { rozlaczWidok(c); k.utworzono = Date.now(); przebudowano(c.ctx.patientId); rysuj(c); }
+      else if (pod) { if (ramkaNaWierzchu()) { rozlaczWidok(c); rysuj(c); } }
       else if (tlo ? szczytMaFokus() : s.getClientRects().length) oglos(c, s, k, blad);
     }
-    if (m || tlo) {
+    if (pod) {
+      var zegar = w.setInterval(sprawdz, WIERZCH_MS);
+      sledz = { disconnect: function () { w.clearInterval(zegar); } };
+    } else if (m || tlo) {
       var koniec = new w.AbortController();
       if (m) m.addEventListener('close', sprawdz, { signal: koniec.signal });
       else [w, w.top].forEach(function (x) {
@@ -1511,6 +1617,16 @@
       if (st.visitId && k === kluczWizyty(pid, st.visitId) && x.K.mode === st.mode) wynik = x;
       else wyniki.delete(k);
     });
+    // Poprawka zapisana bez odświeżenia widoku („Zapisano poprawkę. Otwórz wizytę ponownie…”), a pokazana jest już wersja
+    // z nią (ta sama wizyta i zapis, rewizja łańcucha — np. Karta wczytana od nowa po powrocie z bazy pacjentów): wynik jak po
+    // przeładowaniu, bez ponowienia; nowy komunikat — dociera raz.
+    var p = wynik && wynik.ponow;
+    if (p && p.snap.rev != null && !st.busy && st.mode === 'browse' && st.snapshotId === p.snap.snapshotId
+      && st.revision === p.snap.rev && !przeladowania.has(pid)) {
+      var kom = komunikatPoprawki(p.zmiany, true, p.blad);
+      wynik = kom ? Object.assign(komunikatNowy(kom.tekst, null, false), { K: wynik.K, stan: kom.stan }) : null;
+      if (wynik) wyniki.set(kluczWizyty(pid, st.visitId), wynik); else wyniki.delete(kluczWizyty(pid, st.visitId));
+    }
     return wynik;
   }
 
@@ -1678,7 +1794,11 @@
     // gdy fokus zostaje gdzie indziej — wpisem do regionu w następnej klatce. Nigdy oba i nigdy drugi raz. Rola alert
     // (błąd zapisu wizyty) tylko przy wpisie do regionu: wstawiony alert z treścią i fokus na nim czytnik czyta osobno.
     var fokusemNaStatus = nowy && zapasowy;
-    status.setAttribute('role', blad && nowy && !fokusemNaStatus ? 'alert' : 'status');
+    // Ramka pod inną powierzchnią powłoki — status z tekstem bez ogłaszania i bez roli alert (podPowierzchnia; po powrocie ramki
+    // na wierzch czekajNaWidok rysuje blok od nowa i ogłasza komunikat).
+    var cichy = !!tekstStatusu && podPowierzchnia();
+    status.setAttribute('role', blad && nowy && !fokusemNaStatus && !cichy ? 'alert' : 'status');
+    if (cichy) status.setAttribute('aria-live', 'off');
     if (tekstStatusu) wpiszStatus(status, tekstStatusu, blad);
     // Przerysowanie bez zmian nie przebudowuje bloku: fokus i czytnik zostają, gdzie były, nowy komunikat dociera przez
     // istniejący status, a fokus z pamięci wraca do istniejącego bloku. Sama rola już dostarczonego statusu nie przebudowuje.
@@ -1920,8 +2040,7 @@
       var release = o.ctx.onDialog(dialog, { kind: 'gh-points', isOpen: function () { return !o.zamkniete && dialog.open; },
         requestClose: function () { return prosbaZamkniecia(o); }, dispose: function () { if (!o.zamkniete) zamknijOkno(o, { fokus: false }); } });
       if (typeof release === 'function') o.release = release;
-      var back = o.ctx.registerBack(function () { return prosbaZamkniecia(o); });
-      if (typeof back === 'function') o.releaseBack = back;
+      o.releaseBack = wpisHistorii(o);
       if (w.VildaHomeWorkspace && typeof w.VildaHomeWorkspace.fitDialog === 'function') w.VildaHomeWorkspace.fitDialog(dialog);
       dialog.showModal();
     } catch (e) { zamknijOkno(o, { fokus: false }); return; }
@@ -1970,11 +2089,12 @@
       punktId: punkt ? String(punkt.id) : null, odcisk: punkt ? odciskPunktu(punkt) : null, klucz: klucz,
       opener: opener || null, zamkniete: false, zapisywanie: false, dirty: false, abort: new w.AbortController(), id: ++serial,
       release: null, releaseBack: null, komunikatSchematu: '', zwlokaOstrzezenia: 0, zmiany: [], listaZapamietana: null,
-      mostekDo: 0, potwierdzenie: false, historia: false, programZmieniony: false,
+      mostekDo: 0, potwierdzenie: false, historia: false, programZmieniony: false, rodzajZapisu: null,
       usuwanie: stan.usuwanie || { aktywne: false, powod: null },
       // Kanał „poprawka”: lista pokazana przy otwarciu (kopia; zapis tylko, gdy lista najnowszej wizyty w sejfie jest jej
       // równa — T16) i łańcuch poprawek z tego okna { rev (z pokwitowania sejfu), lista } — tylko w obiekcie okna (G5).
-      pokazana: K.kanal === 'poprawka' ? kopiaDanych(L0) : null, lancuch: null,
+      // wToku — zapis w drodze do sejfu ({ rodzaj, ocena }); przerwany — okno zamknięte w trakcie zapisu (ustalPrzerwana).
+      pokazana: K.kanal === 'poprawka' ? kopiaDanych(L0) : null, lancuch: null, wToku: null, przerwany: null,
       // „Wybierz z historii pomiarów”: wiersze tylko w obiekcie okna, dopóki lista jest rozwinięta (G7).
       historiaWiersze: null, historiaOdczyt: 0 };
     o.wartosci = tryb === 'edycja' ? wartosciEdycji(punkt, L0) : wartosciWstecznego(L0);
@@ -2005,8 +2125,7 @@
       var release = o.ctx.onDialog(dialog, { kind: 'gh-points', isOpen: function () { return !o.zamkniete && dialog.open; },
         requestClose: function () { return prosbaZamkniecia(o); }, dispose: function () { if (!o.zamkniete) zamknijOkno(o, { fokus: false }); } });
       if (typeof release === 'function') o.release = release;
-      var back = o.ctx.registerBack(function () { return prosbaZamkniecia(o); });
-      if (typeof back === 'function') o.releaseBack = back;
+      o.releaseBack = wpisHistorii(o);
       if (w.VildaHomeWorkspace && typeof w.VildaHomeWorkspace.fitDialog === 'function') w.VildaHomeWorkspace.fitDialog(dialog);
       dialog.showModal();
     } catch (e) { zamknijOkno(o, { fokus: false }); return; }
@@ -2377,12 +2496,14 @@
   }
 
   // Odmowa w oknie: jeden komunikat (o.alert), status po zapisie znika (KR-18d), pola z odmowy — aria-invalid (wszystkie
-  // złe pola naraz, KR-11).
+  // złe pola naraz, KR-11). Odmowa operacji usunięcia (o.rodzajZapisu — prośba o usunięcie i potwierdzenie, oba kanały, każda
+  // warstwa: tożsamość, moduły, model, zapis) — tekst przez tekstUsuniecia: zawsze „Nie usunięto:” (decyzja P-7, A6).
   function odmowaZmiany(o, r) {
     o.gotowe.textContent = '';
     if (o.pola) POLA_ZMIANY.forEach(function (k) { if (o.pola[k]) o.pola[k].removeAttribute('aria-invalid'); });
     ((r && r.pola) || []).forEach(function (k) { if (o.pola && o.pola[k]) o.pola[k].setAttribute('aria-invalid', 'true'); });
-    ustawAlert(o, r && r.komunikat ? r.komunikat : TEKSTY.poprawkaBlad);
+    var tekst = r && r.komunikat ? r.komunikat : TEKSTY.poprawkaBlad;
+    ustawAlert(o, o.rodzajZapisu === 'usuniecie' ? tekstUsuniecia(tekst) : tekst);
     przyciskiZmiany(o);
   }
   // Komunikat odmowy w oknie punktu wstecznego i edycji: region alert (o.alert). Po przebudowie okna (zmiana szerokości)
@@ -2473,13 +2594,16 @@
         // Po odczycie: inna lista (zwinięta, przebudowana, nowy odczyt) albo tożsamość nieaktualna — porzucenie bez DOM.
         if (n !== o.historiaOdczyt || !o.historia || o.historiaLista !== kontener || !tozsamoscHistorii(o)) return;
         kontener.removeAttribute('aria-busy');
-        var wiersze;
-        try { wiersze = Array.isArray(rows) ? wierszeHistorii(rows, K.pid, o.lista) : []; } catch (e) { wiersze = []; }
+        // Błąd odczytu (albo odczyt bez listy wizyt) — null: własny tekst, nie „Brak zapisanych pomiarów do wyboru.”.
+        var wiersze = null;
+        if (Array.isArray(rows)) { try { wiersze = wierszeHistorii(rows, K.pid, o.lista); } catch (e) { wiersze = null; } }
         pokazHistorie(o, kontener, wiersze);
       });
   }
   function pokazHistorie(o, kontener, wiersze) {
-    o.historiaWiersze = wiersze;
+    o.historiaWiersze = wiersze || [];
+    // Odczyt nieudany: tekst błędu (ponowienie — zwinięcie i rozwinięcie listy); brak pomiarów — tekst P-1.
+    if (!wiersze) { kontener.replaceChildren(el('p', 'vpt-ghp-history-empty', TEKSTY.bladHistorii)); return; }
     if (!wiersze.length) { kontener.replaceChildren(el('p', 'vpt-ghp-history-empty', TEKSTY.brakHistorii)); return; }
     var lista = el('ul', 'vpt-ghp-history-list');
     lista.setAttribute('role', 'list');
@@ -2595,6 +2719,7 @@
   }
   function prosbaUsuniecia(o) {
     if (o.zamkniete || o.zapisywanie || o.potwierdzenie || !o.usuwanie.aktywne) return;
+    o.rodzajZapisu = 'usuniecie';
     var r = ocenaUsunieciaOkna(o);
     if (r.obcy) { zamknijWymuszone(o, false, true); return; }
     if (!r.ok) { odmowaZmiany(o, r); return; }
@@ -2640,6 +2765,8 @@
   function zapiszZmiane(o, rodzaj, dalej) {
     if (o.zamkniete || o.zapisywanie) return;
     if (rodzaj !== 'usuniecie' && o.potwierdzenie) return;
+    // Rodzaj operacji dla tekstu odmowy (odmowaZmiany) — także odmów po await w kanale „poprawka”.
+    o.rodzajZapisu = rodzaj;
     var kanal = KANALY[o.K.kanal];
     if (typeof kanal !== 'function') {
       odmowaWOknie(o, { komunikat: TEKSTY.poprawkaBlad, pola: [] });
@@ -2765,15 +2892,17 @@
   function odmowaPoprawki(o, r) {
     var a = d.activeElement, zgubiony = !a || a === d.body || !o.dialog.contains(a) || a.disabled;
     var bylPasek = o.potwierdzenie;
-    o.zapisywanie = false;
+    o.zapisywanie = false; o.wToku = null;
     odmowaWOknie(o, r);
     if (!zgubiony || o.zamkniete) return;
     var cel = bylPasek ? o.usun : (o.przyciskZapisu || o.zapisz);
     if (cel && cel.isConnected && !cel.disabled) cel.focus({ preventScroll: true });
   }
   // Tożsamość nieaktualna po await (G3): bez zapisu, bez komunikatu i bez przeładowania; okno, które jeszcze stoi, zamyka się
-  // bez słowa (jak odmowa 'obcy' przed zapisem).
+  // bez słowa (jak odmowa 'obcy' przed zapisem). Okno zamknięte przez gospodarza w trakcie zapisu (o.przerwany) — wynik
+  // ustala ustalPrzerwana (ten sam pacjent: komunikat w bloku; inny pacjent, sejf, konto, sesja — cisza).
   function porzucPoprawke(o) {
+    if (o.przerwany) { ustalPrzerwana(o); return; }
     o.zapisywanie = false;
     if (!o.zamkniete) zamknijWymuszone(o, false, true);
   }
@@ -2818,13 +2947,24 @@
       if (!budowa.ok) { if (budowa.kod === 'obcy') porzucPoprawke(o); else odmowaPoprawki(o, budowa); return; }
       if (rodzaj === 'edycja' && budowa.ocena.bezZmian) { o.zapisywanie = false; o.dirty = false; zamknijOkno(o, { fokus: true }); return; }
       var isCurrent = function () { try { return tozsamoscPoprawki(o) === null; } catch (e) { return false; } };
+      // Zapis w drodze do sejfu: wynik ustala ustalPrzerwana, gdy gospodarz zamknie okno przed jego końcem.
+      o.wToku = { rodzaj: rodzaj, ocena: budowa.ocena };
       return K.vault.updateSnapshotPayload(K.pid, row.snapshotId, budowa.payload,
-        { expectedVisit: { visitId: row.visitId, revision: row.rev, isCurrent: isCurrent } })
+        { expectedVisit: { visitId: row.visitId, revision: row.rev, isCurrent: isCurrent },
+          onLockWait: function () { czekaNaZapis(o); } })
         .then(function (receipt) { poZapisiePoprawki(o, rodzaj, dalej, budowa.ocena, receipt); },
           function (blad) { bladPoprawki(o, blad); });
     }).catch(function (blad) { bladPoprawki(o, blad); });
   }
+  // Blokada pacjenta zajęta (zapis tego pacjenta w innej karcie albo panelu powłoki; sejf czeka najwyżej 30 s, potem T14):
+  // tekst aplikacji „Czekam — …” w statusie okna (wzorzec P-ZAPISY-DWIE-KARTY) — tylko w bieżącym oknie tego pacjenta,
+  // w trakcie zapisu. Znika z wynikiem: odmowa czyści status, „Zapisz i dodaj kolejny” wpisuje swój, zapis zamyka okno.
+  function czekaNaZapis(o) {
+    if (o.zamkniete || okno !== o || !o.zapisywanie || !tenSamPacjent(o.K, true) || !ramkaNaWierzchu()) return;
+    wpiszStatus(o.gotowe, TEKSTY.czekamNaZapis, true);
+  }
   function bladPoprawki(o, blad) {
+    if (o.przerwany) { ustalPrzerwana(o); return; }
     if (o.zamkniete || !o.zapisywanie) return;
     var t = tozsamoscPoprawki(o);
     if (t === 'obcy') { porzucPoprawke(o); return; }
@@ -2838,6 +2978,7 @@
     var t = o.zamkniete ? 'obcy' : tozsamoscPoprawki(o);
     if (t === 'obcy') { porzucPoprawke(o); return; }
     var punkt = ocena.punkt;
+    o.wToku = null;
     o.lancuch = { rev: receipt && Number.isInteger(receipt.visitRevision) ? receipt.visitRevision : null, lista: kopiaDanych(ocena.lista) };
     o.zmiany.push({ rodzaj: rodzajZmiany(rodzaj), punkt: kopiaDanych(punkt) });
     o.lista = ocena.lista;
@@ -2847,6 +2988,55 @@
     // wizyta — komunikat o zapisanej poprawce z ponowieniem po kliknięciu; inna wizyta — bez komunikatu).
     if (dalej && !t) { przyciskiZmiany(o); poZapisieKolejnego(o, punkt); return; }
     zamknijOkno(o, { fokus: true, status: true });
+  }
+
+  // Zapis poprawki przerwany zamknięciem okna przez gospodarza (o.przerwany: przebudowa Karty albo odtworzenie wspólnego stanu
+  // w trakcie zapisu — np. przejście do bazy pacjentów z DocPro w powłoce): po zakończeniu albo odrzuceniu zapisu (także
+  // przed wywołaniem sejfu) wynik ustala odczyt wiersza tej wizyty (getPatientVisits(K.pid), wierszPacjenta, ten visitId,
+  // najwyższa rewizja): lista punktów = lista oczekiwana zapisu (rownaLista) — poprawka zapisana; inna albo brak zapisu —
+  // niezapisana; błąd odczytu — nie wiadomo. Wyłącznie ten sam pacjent karty, panel, sejf, konto i sesja — przy zamknięciu
+  // okna, przed odczytem i po nim — i to samo pokolenie stanu modułu (zatrzymajWszystko); inaczej cisza, jak dziś. Zapisana:
+  // rejestr i przeładowanie widoku (C1) tylko przy spełnionym warunku 0, inaczej „Zapisano poprawkę. Otwórz wizytę ponownie…”
+  // (przeladujPoPoprawce z opcją przerwany). Niezapisana: wcześniejsze poprawki łańcucha z tego okna — jak zapisane, z tekstem
+  // błędu zamiast wyniku; bez łańcucha — tekst błędu w uwagach pacjenta (przeżywa zmianę wizyty i przebudowę Karty).
+  function ustalPrzerwana(o) {
+    var p = o.przerwany;
+    if (!p || p.ustalony) return;
+    p.ustalony = true;
+    o.zapisywanie = false;
+    var K = o.K, wToku = o.wToku;
+    o.wToku = null;
+    function aktualny() { return p.ten && p.gen === pokolenie && tenSamPacjent(K, true); }
+    if (!aktualny()) return;
+    var oczekiwana = wToku && wToku.ocena ? wToku.ocena.lista : null;
+    var odczyt = oczekiwana ? Promise.resolve().then(function () { return K.vault.getPatientVisits(K.pid); }) : Promise.resolve([]);
+    odczyt.then(function (rows) { return rows; }, function () { return null; }).then(function (rows) {
+      if (!aktualny()) return;
+      var row = null;
+      (Array.isArray(rows) ? rows : []).forEach(function (r) {
+        if (!wierszPacjenta(r, K.pid) || r.visitId !== K.visitId || r.deletedAtISO) return;
+        if (!row || (r.rev || 0) > (row.rev || 0)) row = r;
+      });
+      var lista = row && Array.isArray(row.payload.ghTherapyPoints) ? row.payload.ghTherapyPoints : [];
+      if (oczekiwana && row && rownaLista(lista, oczekiwana)) {
+        var zmiany = o.zmiany.concat([{ rodzaj: rodzajZmiany(wToku.rodzaj), punkt: kopiaDanych(wToku.ocena.punkt) }]);
+        wynikPrzerwanej(K, { rev: row.rev, lista: kopiaDanych(oczekiwana) }, zmiany, null);
+        return;
+      }
+      var tekst = !Array.isArray(rows) ? TEKSTY.przerwanyNieWiadomo
+        : (wToku && wToku.rodzaj === 'usuniecie' || !wToku && o.rodzajZapisu === 'usuniecie' ? TEKSTY.przerwanyNieusuniety : TEKSTY.przerwanyNiezapisany);
+      if (o.lancuch && o.zmiany.length) { wynikPrzerwanej(K, o.lancuch, o.zmiany.slice(), tekst); return; }
+      uwagi.set(K.pid, Object.assign(komunikatNowy(tekst, null, false), { stan: 'blad' }));
+      przebudowano(K.pid);
+      zaplanujRysowanie();
+    });
+  }
+  // Poprawki przerwanego okna zapisane w sejfie (lancuch: { rev, lista } — ostatnia zapisana): rejestr dla gospodarza i
+  // przeładowanie widoku (blad — tekst zamiast wyniku, gdy ostatnia poprawka się nie zapisała).
+  function wynikPrzerwanej(K, lancuch, zmiany, blad) {
+    zapamietajPoprawke(K, lancuch, zmiany.filter(function (x) { return x.rodzaj === 'usunieto'; })
+      .map(function (x) { return x.punkt && x.punkt.id; }));
+    przeladujPoPoprawce(K, { visitId: K.visitId, snapshotId: K.snapshotId, rev: lancuch.rev }, zmiany, { przerwany: true, blad: blad });
   }
 
   // ---- przeładowanie pokazanej wizyty po poprawce (sonda K0, C1; KR-1, KR-2) ----
@@ -2859,22 +3049,38 @@
     Array.from(najnowsze.keys()).forEach(function (k) { if (k.indexOf(p) === 0) najnowsze.delete(k); });
   }
   function ekranPacjenta(naEkranie) { try { return !!naEkranie && naEkranie() === true; } catch (e) { return false; } }
-  function przeladujPoPoprawce(K, snap, zmiany) {
-    var od = Date.now(), naEkranie;
+  // Karta pokazuje nadal tę wizytę i zapis w trybie przeglądania (także poza ekranem — inny panel powłoki, ekran Gabinetu).
+  function taSamaWizyta(st, snap) {
+    return st.mode === 'browse' && st.visitId === snap.visitId && st.snapshotId === snap.snapshotId;
+  }
+  // opcje (zapis przerwany przez gospodarza — ustalPrzerwana): przerwany — warunek 0 niespełniony przy tym samym pacjencie
+  // daje „Zapisano poprawkę. Otwórz wizytę ponownie…” (z ponowieniem po kliknięciu) zamiast ciszy; blad — tekst błędu zamiast
+  // wyniku (ostatnia poprawka okna się nie zapisała).
+  function przeladujPoPoprawce(K, snap, zmiany, opcje) {
+    var od = Date.now(), naEkranie, op = opcje || {}, blad = op.blad || null;
     // 0. Warunek wejścia (raz, synchronicznie): ten sam pacjent karty, panel, sejf i sesja; Karta pacjenta na ekranie;
-    //    pokazana ta sama wizyta i zapis — inaczej cisza (lekarz wyszedł albo wybrał innego pacjenta).
+    //    pokazana ta sama wizyta i zapis. Inny pacjent albo zmieniony sejf, konto, sesja — cisza. Karta tego pacjenta z tą
+    //    wizytą poza ekranem (inny panel powłoki): przycisk karty w menu powłoki wraca do otwartej Karty bez ponownego
+    //    wczytania wizyty (keepOpenChart, P-KARTA-Z-MENU) — poprawka zapisana, widok nieodświeżony (wynik czeka w bloku,
+    //    ponowienie po kliknięciu). Inna wizyta albo tryb — cisza (zapis przerwany — jak wyżej).
     try { naEkranie = w.VildaHomeGabinet.capturePatientScreen(K.pid); } catch (e) { naEkranie = null; }
-    if (!tenSamPacjent(K, true) || !ekranPacjenta(naEkranie)) return;
-    var st = stanWizyty(K.pid);
-    if (st.mode !== 'browse' || st.visitId !== snap.visitId || st.snapshotId !== snap.snapshotId) return;
+    if (!tenSamPacjent(K, true)) return;
+    var st = stanWizyty(K.pid), ta = taSamaWizyta(st, snap);
+    if (!ekranPacjenta(naEkranie) || !ta) {
+      if (op.przerwany || ta) bezOdswiezenia(K, snap, zmiany, od, blad);
+      return;
+    }
+    // Karta na Starcie, ale pod inną powierzchnią powłoki: przeładowanie wyciągnęłoby Kartę na wierzch — poprawka zapisana,
+    // widok nieodświeżony (ponowienie po kliknięciu).
+    if (!ramkaNaWierzchu()) { bezOdswiezenia(K, snap, zmiany, od, blad); return; }
     // Pokazana ta sama wersja co przy otwarciu okna (STARA rewizja — KR-8), wizyta wolna. Już pokazana rewizja łańcucha —
     // jak po przeładowaniu. Inna rewizja albo wizyta zajęta — poprawka zapisana, widok nieprzeładowany (ponowienie po kliknięciu).
-    if (!st.busy && st.revision === snap.rev) { poPrzeladowaniu(K, zmiany, od); return; }
-    if (st.revision !== K.revision || st.busy) { bezOdswiezenia(K, snap, zmiany, od); return; }
-    przeladuj(K, snap, zmiany, od, naEkranie);
+    if (!st.busy && st.revision === snap.rev) { poPrzeladowaniu(K, zmiany, od, blad); return; }
+    if (st.revision !== K.revision || st.busy) { bezOdswiezenia(K, snap, zmiany, od, blad); return; }
+    przeladuj(K, snap, zmiany, od, naEkranie, blad);
   }
-  function przeladuj(K, snap, zmiany, od, naEkranie) {
-    var wpis = { K: K, snap: snap, zmiany: zmiany, od: od,
+  function przeladuj(K, snap, zmiany, od, naEkranie, blad) {
+    var wpis = { K: K, snap: snap, zmiany: zmiany, od: od, blad: blad || null,
       komunikat: Object.assign(komunikatNowy(TEKSTY.odswiezamWidok, od, false), { odRazu: true }) };
     przeladowania.set(K.pid, wpis);
     wyniki.delete(kluczWizyty(K.pid, K.visitId));
@@ -2910,15 +3116,19 @@
     // 4. Sukces: ok i stan wizyty „browse” tej wizyty z rewizją łańcucha — dopiero wtedy „ Wskaźniki przeliczone.”. Komunikat
     //    w wynikach bloku (przeżywa przebudowę Karty), z przywróceniem bloku do widoku (5).
     if (ok && st.mode === 'browse' && st.visitId === snap.visitId && st.snapshotId === snap.snapshotId && st.revision === snap.rev) {
-      poPrzeladowaniu(K, wpis.zmiany, wpis.od);
+      poPrzeladowaniu(K, wpis.zmiany, wpis.od, wpis.blad);
       return;
     }
-    // 6. Nieudane: lekarz wyszedł z Karty pacjenta — cisza; inaczej poprawka zapisana, widok nieodświeżony.
-    if (!ekranPacjenta(naEkranie)) return;
-    bezOdswiezenia(K, snap, wpis.zmiany, wpis.od);
+    // 6. Nieudane: poprawka zapisana, widok nieodświeżony — przy Karcie pacjenta na ekranie albo przy Karcie z tą wizytą poza
+    //    ekranem (inny panel powłoki; powrót przyciskiem karty w menu nie wczytuje wizyty — warunek 0). Lekarz poza Kartą
+    //    z inną wizytą albo trybem — cisza.
+    if (!ekranPacjenta(naEkranie) && !taSamaWizyta(st, snap)) return;
+    bezOdswiezenia(K, snap, wpis.zmiany, wpis.od, wpis.blad);
   }
-  function poPrzeladowaniu(K, zmiany, od) {
-    var kom = komunikatPoZmianie(zmiany, 'browse', true);
+  // Wynik w bloku: komunikat po zmianie (komunikatPoZmianie); blad — tekst błędu przerwanego zapisu (ustalPrzerwana).
+  function komunikatPoprawki(zmiany, ok, blad) { return blad ? { stan: 'blad', tekst: blad } : komunikatPoZmianie(zmiany, 'browse', ok); }
+  function poPrzeladowaniu(K, zmiany, od, blad) {
+    var kom = komunikatPoprawki(zmiany, true, blad);
     if (kom) {
       wyniki.set(kluczWizyty(K.pid, K.visitId), Object.assign(komunikatNowy(kom.tekst, od, true),
         { K: { pid: K.pid, visitId: K.visitId, mode: 'browse' }, stan: kom.stan, przywroc: true }));
@@ -2926,11 +3136,11 @@
     przebudowano(K.pid);
     zaplanujRysowanie();
   }
-  function bezOdswiezenia(K, snap, zmiany, od) {
-    var kom = komunikatPoZmianie(zmiany, 'browse', false);
+  function bezOdswiezenia(K, snap, zmiany, od, blad) {
+    var kom = komunikatPoprawki(zmiany, false, blad);
     if (!kom) return;
     wyniki.set(kluczWizyty(K.pid, K.visitId), Object.assign(komunikatNowy(kom.tekst, od, true),
-      { K: { pid: K.pid, visitId: K.visitId, mode: 'browse' }, stan: kom.stan, ponow: { K: K, snap: snap, zmiany: zmiany } }));
+      { K: { pid: K.pid, visitId: K.visitId, mode: 'browse' }, stan: kom.stan, ponow: { K: K, snap: snap, zmiany: zmiany, blad: blad || null } }));
     zapomnijNajnowsza(K.pid);
     przebudowano(K.pid);
     zaplanujRysowanie();
@@ -2945,7 +3155,7 @@
     try { naEkranie = w.VildaHomeGabinet.capturePatientScreen(K.pid); } catch (e) { naEkranie = null; }
     if (String(K.pid) !== String(pid) || !tenSamPacjent(K, true) || !ekranPacjenta(naEkranie) || st.mode !== 'browse'
       || st.visitId !== snap.visitId || st.snapshotId !== snap.snapshotId || st.busy) { rysuj(c); return; }
-    przeladuj(K, snap, x.ponow.zmiany, Date.now(), naEkranie);
+    przeladuj(K, snap, x.ponow.zmiany, Date.now(), naEkranie, x.ponow.blad);
   }
 
   function zbudujOkno(o) {
@@ -3301,11 +3511,15 @@
     if (o.zwlokaOstrzezenia) { w.clearTimeout(o.zwlokaOstrzezenia); o.zwlokaOstrzezenia = 0; }
     var releaseBack = o.releaseBack, release = o.release;
     o.releaseBack = null; o.release = null;
+    // Wpis historii okna: cofnięcie albo usunięcie w miejscu (wpisHistorii — od chwili zamknięcia, bez odraczania).
     if (releaseBack) { try { releaseBack(); } catch (e) { /* host już zwolnił powrót */ } }
     // Punkt usunięty z tego okna: zamknięcie okna modalnego przywraca fokus na element sprzed otwarcia — „Edytuj” usuniętego
     // punktu. Na czas zamknięcia ten przycisk jest bezwładny (bez fokusu); fokus ustawia oddajFokus (fokus zapasowy bloku).
-    var bezPowrotu = o.zmiany && o.zmiany.some(function (x) { return x.rodzaj === 'usunieto'; }) && o.opener && o.opener.isConnected
-      && !o.opener.inert ? o.opener : null;
+    // Tak samo, gdy fokus jest poza tym dokumentem (powłoka app.html — nagłówek, menu, inna powierzchnia powłoki):
+    // przywrócenie fokusu przez okno modalne przeniosłoby go do ramki i zamknęło powierzchnię powłoki, na której pracuje
+    // użytkownik.
+    var bezPowrotu = (!maFokus() || o.zmiany && o.zmiany.some(function (x) { return x.rodzaj === 'usunieto'; })) && o.opener
+      && o.opener.isConnected && !o.opener.inert ? o.opener : null;
     if (bezPowrotu) bezPowrotu.inert = true;
     if (o.dialog.open) { try { o.dialog.close(); } catch (e) { /* okno już zamknięte */ } }
     if (bezPowrotu) bezPowrotu.inert = false;
@@ -3322,8 +3536,15 @@
     }
     // Kanał „poprawka”: poprawki z tego okna są już w sejfie — po zamknięciu (nie wymuszonym zmianą pacjenta, czyszczeniem,
     // blokadą sejfu albo odtworzeniem) przeładowanie pokazanej wizyty (C1). Rejestr dla gospodarza przed oddaniem widoku:
-    // sekcja GH zostaje także po usunięciu ostatniego punktu.
-    var przeladuj = !!(o.tryb && o.K.kanal === 'poprawka' && o.lancuch && o.zmiany.length && !(opcje && opcje.bezAktora));
+    // sekcja GH zostaje także po usunięciu ostatniego punktu. Okno zamknięte W TRAKCIE zapisu poprawki (gospodarz przebudował
+    // Kartę, odtworzył wspólny stan albo zmienił wizytę) — wynik zapisu jeszcze nieznany: rejestr, przeładowanie i komunikat
+    // (także dla wcześniejszych poprawek łańcucha) dopiero po zakończeniu zapisu (ustalPrzerwana). Zmiana pacjenta, czyszczenie
+    // stanu i blokada sejfu (o.bezWyniku) — bez wyniku.
+    if (o.tryb && o.K.kanal === 'poprawka' && o.zapisywanie && !o.bezWyniku) {
+      o.przerwany = { gen: pokolenie, ten: tenSamPacjent(o.K, false), ustalony: false };
+    }
+    var przeladuj = !!(o.tryb && o.K.kanal === 'poprawka' && o.lancuch && o.zmiany.length && !o.przerwany
+      && !(opcje && opcje.bezAktora));
     if (przeladuj) {
       zapamietajPoprawke(o.K, o.lancuch, o.zmiany.filter(function (x) { return x.rodzaj === 'usunieto'; })
         .map(function (x) { return x.punkt && x.punkt.id; }));
@@ -3336,6 +3557,9 @@
   function oddajFokus(o, opcje) {
     var pid = o.K.pid, opener = o.opener;
     if (!opcje || !opcje.fokus || !o.ctx.isCurrent()) return;
+    // Fokus poza tym dokumentem (powłoka app.html: nagłówek, menu, inna powierzchnia powłoki) — zostaje tam, gdzie jest:
+    // fokus w ramce zabrałby go użytkownikowi i zamknąłby powierzchnię powłoki, na której pracuje (jak rysuj: maFokus).
+    if (!maFokus()) return;
     // Punkt usunięty z tego okna: jego „Edytuj” (opener) stoi jeszcze w bloku do przebudowy (kanał „poprawka” — do
     // przeładowania widoku), ale punktu już nie ma — od razu fokus zapasowy bloku (status z wynikiem albo nagłówek), nigdy
     // „Edytuj” usuniętego punktu ani pierwsze „Edytuj” (projekt raty 3, 2.5).
@@ -3591,7 +3815,8 @@
     aktorzy.clear(); wyniki.clear(); uwagi.clear(); pokazWszystkie.clear(); najnowsze.clear(); przebudowy.clear(); pamiecFokusu = null;
     przeladowania.clear();
     wlasne = null;
-    if (okno) zamknijWymuszone(okno, false, true);
+    // Zapis poprawki w toku: bez wyniku (ustalPrzerwana) — blokada sejfu albo wyczyszczony stan.
+    if (okno) { okno.bezWyniku = true; zamknijWymuszone(okno, false, true); }
   }
 
   // ---------- nasłuchy poziomu modułu ----------
@@ -3639,7 +3864,11 @@
     if (pamiecFokusu && pamiecFokusu.pid !== pid) pamiecFokusu = null;
     if (wlasne && wlasne.pid !== pid) wlasne = null;
     Array.from(wyniki.keys()).forEach(function (k) { if (wyniki.get(k).K.pid !== pid) wyniki.delete(k); });
-    if (okno) zamknijWymuszone(okno, false, true);
+    if (okno) {
+      // Inny pacjent: zapis poprawki w toku kończy się bez wyniku (ustalPrzerwana — cisza).
+      if (!pid || String(okno.K.pid) !== pid) okno.bezWyniku = true;
+      zamknijWymuszone(okno, false, true);
+    }
   });
   ['vilda:state-restored', 'vilda:persist-restored'].forEach(function (nazwa) {
     d.addEventListener(nazwa, function () { if (okno) zamknijWymuszone(okno, false, true); });
@@ -3724,7 +3953,8 @@
       komunikatPoZmianie: komunikatPoZmianie,
       tekstPotwierdzenia: tekstPotwierdzenia,
       tekstyWstecznego: tekstyWstecznego,
-      kolizjaPomiaru: kolizjaPomiaru
+      kolizjaPomiaru: kolizjaPomiaru,
+      tekstUsuniecia: tekstUsuniecia
     })
   });
 })(typeof window !== 'undefined' ? window : null);

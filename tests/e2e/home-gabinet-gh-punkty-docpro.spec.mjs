@@ -420,7 +420,7 @@ const latestRow = (frame, id) => frame.evaluate(async patientId => {
   return { count: rows.length, snapshotId: row.snapshotId, rev: row.rev, gh: (row.payload.ghTherapyPoints || []).map(p => [p.id.startsWith('fikc-') ? p.id : 'nowy', p.ageYears, p.ageMonths]) };
 }, id);
 
-test('zmiana pacjenta w trakcie łańcucha poprawek („Tylko odczyt”): baza pacjentów z DocPro w czasie zapisu poprawki — okno zamknięte bez zapisu tej poprawki i bez komunikatu; wybór drugiej osoby — u pierwszej tylko wcześniejsza poprawka, Karta nie wraca do niej; u drugiej nic', async ({ page }) => {
+test('zmiana pacjenta w trakcie łańcucha poprawek („Tylko odczyt”): baza pacjentów z DocPro w czasie zapisu poprawki', async ({ page }) => {
   const { start, idA, idB } = await setup(page);
   const beforeA = await latestRow(start, idA), beforeB = await snapshots(start, idB);
   await openTreatment(start);
@@ -435,7 +435,8 @@ test('zmiana pacjenta w trakcie łańcucha poprawek („Tylko odczyt”): baza p
   expect(afterFirst.gh).toEqual([...beforeA.gh, ['nowy', 8, 3]]);
   // Druga poprawka wstrzymana w drodze do sejfu. Lekarz otwiera bazę pacjentów z DocPro: Start przy przejściu odtwarza
   // wspólny stan i Karta przebudowuje się od nowa — okno znika, a wstrzymany zapis po zwolnieniu odrzuca sejf (tożsamość okna
-  // nieaktualna). Bez komunikatu i bez przeładowania widoku poza Kartą.
+  // nieaktualna). Bez przeładowania widoku poza Kartą; wynik (niezapisana poprawka) czeka w bloku
+  // (home-gabinet-gh-punkty-powloka.spec.mjs), po zmianie pacjenta — bez wyniku.
   await wstrzymaj(start, 'updateSnapshotPayload', 'vilda_gh_punkty_karta.js');
   await retroFill(start, ['8', '6', '119,0', '20,6', '0,5']);
   await dialog.getByRole('button', { name: 'Zapisz i dodaj kolejny' }).click();
@@ -467,7 +468,7 @@ test('zmiana pacjenta w trakcie łańcucha poprawek („Tylko odczyt”): baza p
   expect(await snapshots(now, idB)).toEqual(beforeB);
 });
 
-test('zmiana pacjenta w trakcie przeładowania widoku po poprawce: przeładowanie porzucone, Karta nie przełącza się z powrotem, brak komunikatu u drugiej osoby; poprawka pierwszej osoby zostaje, u drugiej nic', async ({ page }) => {
+test('zmiana pacjenta w trakcie przeładowania widoku po poprawce', async ({ page }) => {
   const { start, idA, idB } = await setup(page);
   const beforeA = await latestRow(start, idA), beforeB = await snapshots(start, idB);
   await openTreatment(start);

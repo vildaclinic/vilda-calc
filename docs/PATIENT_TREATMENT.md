@@ -149,7 +149,7 @@ dawek i niczego nie zapisuje.
 
 Klasyczna Karta w `vilda_auth_ui.js` nie zmienia się.
 
-### Punkty leczenia GH w Karcie (P-GH-DO-KARTY, etap 4a, rata 2 — P-GH-PUNKTY-KARTA)
+### Punkty leczenia GH w Karcie (P-GH-DO-KARTY, etap 4a, raty 2 i 3 — P-GH-PUNKTY-KARTA)
 
 Blok „Punkty leczenia” rysuje `vilda_gh_punkty_karta.js` (`VildaGhPunktyKarta`, paczka
 interfejsu wizyt). Nie ma go w `index.html`: `vilda_patient_treatment_ui.js` ładuje go
@@ -199,9 +199,39 @@ i „Spróbuj ponownie”; moduł innej wersji — prośbę o odświeżenie apli
   „Nowa wizyta” / „Edytuj wizytę z …” (`VildaHomeGabinet.runVisitAction`, po nich
   Karta wraca na „Leczenie”). W Karcie w oknie (AuthUI) przyciski są nieaktywne
   („Punkty dodasz i poprawisz w Karcie pacjenta w Gabinecie.”), bez linków.
-- Edycja i usuwanie punktów, punkt wsteczny — rata 3 (do tego czasu w DocPro).
+- **Punkt wsteczny, edycja i usuwanie (rata 3).** U pacjenta z punktami blok ma „Dodaj
+  punkt wsteczny” (przed „Dodaj punkt z tej wizyty”) i „Edytuj” w każdym wierszu (na
+  wąskim bloku i telefonie — link na końcu drugiej linii). Pacjent bez punktów — bez
+  punktu wstecznego (R6). Okno punktu wstecznego: pomiar (wiek, wzrost, masa, wiek kostny)
+  wpisany albo z „Wybierz z historii pomiarów” (zapisane wizyty tego pacjenta i wiersze
+  karty zaawansowanej najnowszej wizyty, bez luster punktów; miesiąc wieku z punktem —
+  wiersz nieaktywny; błąd odczytu — „Nie udało się odczytać historii pomiarów. Spróbuj
+  ponownie.”), rodzaj z listy rozwijalnej, program, preparat, dawka (pusta) i IGF-1;
+  „Zapisz i dodaj kolejny” zostawia okno ze statusem. Okno edycji pokazuje wartości punktu
+  (wszystkie pola, także program) i „Usuń punkt” z potwierdzeniem w miejscu stopki. Każde
+  pole liczbowe przyjmuje przecinek; napis nieczytelny blokuje zapis z oznaczeniem pola.
+  Jeden punkt na miesiąc wieku obejmuje punkt wsteczny i zmianę wieku; edycję i usunięcie
+  sprawdza reguła zmiany listy (P-GH-PUNKTY-ZMIANA). Każda odmowa usunięcia zaczyna się od
+  „Nie usunięto:”. Na telefonie oba okna są arkuszem od 60 px od góry ekranu (w powłoce
+  `app.html` — od górnej krawędzi ramki, pod paskiem aplikacji).
+- **Gdzie działają zmiany.** W otwartej wizycie (nowej albo edycji najnowszej) zmiany trafiają
+  do listy roboczej, a wizyta zapisuje się raz, po zamknięciu okna. W „Tylko odczyt”
+  najnowszej wizyty (notka: „… Punkt wsteczny i edycję możesz zrobić teraz.”) każda zmiana
+  to poprawka tej wizyty w miejscu, bez nowej wizyty (`docs/PATIENT_VISITS.md`); po zamknięciu
+  okna Karta przeładowuje pokazaną wizytę i pokazuje wynik („… Wskaźniki przeliczone.”);
+  bez przeładowania (także po powrocie przyciskiem karty w menu powłoki) — „Zapisano
+  poprawkę. Otwórz wizytę ponownie, aby zobaczyć zmiany.” z „Odśwież widok wizyty”.
+  W „Tylko odczyt”, gdy ten pacjent jest właśnie zapisywany w innej karcie, okno pokazuje
+  „Czekam — ten pacjent jest zapisywany w innej karcie”. Przy starszej wizycie, Karcie
+  w oknie, edycji starszej wizyty, wizycie zmienionej w innym miejscu albo błędzie odczytu
+  najnowszej wizyty zmiany są nieaktywne z powodem. Powtórzony identyfikator na liście
+  blokuje „Edytuj” (naprawa w DocPro).
+- Do decyzji właściciela (dziś bez działania, punkty wpięcia w kodzie): lustra pomiaru po
+  zmianie i usunięciu punktu, usunięcie ostatniego punktu w otwartej wizycie (nieaktywne),
+  reguła punktu w miesiącu z innym pomiarem.
 
-Stany, teksty i ścieżka zapisu: `docs/clinical/ALGORITHMS.md`, P-GH-PUNKTY-KARTA.
+Stany, teksty, ścieżki zapisu i ograniczenia: `docs/clinical/ALGORITHMS.md`, P-GH-PUNKTY-KARTA
+(raty 2 i 3).
 
 Bieżący formularz z niezapisanymi zmianami, trwającym zapisem lub niepewnym
 wynikiem zapisu korzysta z natywnej ochrony `beforeunload`. Odmowa odświeżenia

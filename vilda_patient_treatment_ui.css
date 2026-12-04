@@ -1039,7 +1039,9 @@ html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-kind input:disabled { border-
 .vpt-ghp-dialog .vpt-ghp-kind-desc { color: var(--vpt-muted); font-size: 14px; line-height: 1.45; }
 .vpt-ghp-dialog .vpt-ghp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-14px); }
 .vpt-ghp-dialog .vpt-ghp-field { display: flex; flex-direction: column; gap: var(--space-6px); min-width: 0; }
-.vpt-ghp-dialog .vpt-ghp-field > label { color: var(--vpt-ink); font-size: 15px; font-weight: 500; line-height: 1.4; }
+/* Etykieta tuż nad polem we wszystkich oknach punktu (R3, R8, R9, R10, R12 — odstęp 6 px z gap pola, bez marginesu globalnej
+   reguły label z style.css). */
+.vpt-ghp-dialog .vpt-ghp-field > label { margin: 0; color: var(--vpt-ink); font-size: 15px; font-weight: 500; line-height: 1.4; }
 html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-field :is(input, select) {
   box-sizing: border-box;
   width: 100%;
@@ -1139,8 +1141,6 @@ html.vilda-home-workspace .vpt-ghp-dialog :is(.vpt-ghp-dhead, .vpt-ghp-dfoot, .v
 dialog.vpt-ghp-dialog:is([data-gh-point-dialog="wsteczny"], [data-gh-point-dialog="edycja"]) { --vpt-ghp-width: 760px; }
 /* Ciało jest kontenerem: przy treści węższej niż ok. 640 px (okno 601–800 px) siatka POMIAR przechodzi na układ R12 (RW-16). */
 .vpt-ghp-dialog .vpt-ghp-zbody { gap: var(--space-14px); padding-top: var(--space-16px); container-type: inline-size; }
-/* Etykieta tuż nad polem (R9:103, R10:103, R12:60 — odstęp 6 px, bez marginesu globalnej reguły label). */
-.vpt-ghp-dialog:is([data-gh-point-dialog="wsteczny"], [data-gh-point-dialog="edycja"]) .vpt-ghp-field > label { margin: 0; }
 .vpt-ghp-dialog .vpt-ghp-sect { display: flex; align-items: center; gap: var(--space-12px); min-width: 0; }
 .vpt-ghp-dialog .vpt-ghp-sect + .vpt-ghp-sect,
 .vpt-ghp-dialog .vpt-ghp-pomiar + .vpt-ghp-sect { margin-top: var(--space-4px); }

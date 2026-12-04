@@ -312,7 +312,7 @@ for (const tryb of ['new', 'edit']) {
   });
 }
 
-test('zmiana pacjenta w trakcie okna: okno punktu wstecznego (nowa wizyta) i okno edycji („Tylko odczyt”) zamykają się bez zapisu przy wyborze innej osoby w bazie pacjentów; nic nie zapisano u żadnej z dwóch osób', async ({ page }) => {
+test('zmiana pacjenta w trakcie okna: okno punktu wstecznego (nowa wizyta) i okno edycji („Tylko odczyt”), wybór w bazie pacjentów', async ({ page }) => {
   page.on('dialog', d => d.accept());
   const A = [point('fikc-zm-a1', 'start', 9, 3, 26, 130, 0.8), point('fikc-zm-a2', 'continue', 10, 3, 29, 136, 0.9)];
   const B = [point('fikc-zm-b1', 'start', 9, 2, 27, 130, 0.6), point('fikc-zm-b2', 'continue', 10, 2, 30, 136, 0.7)];
@@ -378,7 +378,7 @@ test('zmiana pacjenta w trakcie okna: okno punktu wstecznego (nowa wizyta) i okn
   expect(await start.evaluate(({ a, b }) => [window.VildaGhPunktyKarta.wlasneZmiany(a, null, 'new', 'x'), window.VildaGhPunktyKarta.wlasneZmiany(b, null, 'new', 'x')], { a: idA, b: idB })).toEqual([null, null]);
 });
 
-test('zmiana pacjenta w trakcie okna: przy otwartym oknie edycji wyjście z karty jest wstrzymane; po zamknięciu okna „Nowy pacjent” — formularz nowej osoby bez zapisu z Karty; po „Dodaj pacjenta” nowa osoba bez punktów, dwie pozostałe bez zmian', async ({ page }) => {
+test('zmiana pacjenta w trakcie okna: okno edycji, potem „Nowy pacjent” i „Dodaj pacjenta”', async ({ page }) => {
   page.on('dialog', d => d.accept());
   const A = [point('fikc-np-a1', 'start', 9, 3, 26, 130, 0.8), point('fikc-np-a2', 'continue', 10, 3, 29, 136, 0.9)];
   const B = [point('fikc-np-b1', 'start', 9, 2, 27, 130, 0.6)];
@@ -529,7 +529,7 @@ test('„Tylko odczyt”: usunięcie ostatniego punktu działa — po przeładow
   expect((await visitRows(page, id))[0].points).toEqual([]);
 });
 
-test('zmiana pacjenta po zamknięciu okna, zanim wizyta się zapisze: start Gabinetu i formularz nowej osoby — Karta nie zapisuje wizyty pierwszej osoby z tego stanu; po „Dodaj pacjenta” nowa osoba bez punktów, pierwsza bez zmian', async ({ page }) => {
+test('zmiana pacjenta po zamknięciu okna, zanim wizyta się zapisze: start Gabinetu i formularz nowej osoby', async ({ page }) => {
   page.on('dialog', d => d.accept());
   const A = [point('fikc-st-a1', 'start', 9, 3, 26, 130, 0.8), point('fikc-st-a2', 'continue', 10, 3, 29, 136, 0.9)];
   const { frame, id } = await setup(page, { points: A, firstName: 'Start-Pierwszy' });

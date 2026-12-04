@@ -358,7 +358,7 @@ describe('rata 3 — API modelu (wersja 2) i teksty', () => {
       'rodzajeKroku1', 'domyslneFormularza', 'komunikatPoZapisie', 'kluczPomiaru', 'pomiarZSnapshotu', 'rozniSiePomiarem',
       'pomiarZPol', 'rodzajeWsteczne', 'domyslneWstecznego', 'domyslneEdycji', 'programEdycji', 'odciskPunktu', 'rownaLista',
       'ocenWstecznego', 'ocenEdycji', 'ocenUsuniecia', 'wierszPacjenta', 'wierszeHistorii', 'zbudujPoprawke',
-      'komunikatPoZmianie', 'tekstPotwierdzenia', 'tekstyWstecznego', 'kolizjaPomiaru']);
+      'komunikatPoZmianie', 'tekstPotwierdzenia', 'tekstyWstecznego', 'kolizjaPomiaru', 'tekstUsuniecia']);
     for (const k of Object.keys(M)) if (!['TEKSTY', 'DECYZJE'].includes(k)) expect(typeof M[k], k).toBe('function');
   });
 
@@ -1040,8 +1040,9 @@ describe('rata 3 — ocenUsuniecia (sekcja 5.4; teksty P-7, P-8; C3)', () => {
     const L = zamroz([punkt('s', 'start', 7, 0, 21, 117, 0.5)]);
     expect(us(L, 's')).toEqual({ ok: true, punkt: L[0], lista: [] });
     expect(us(L, 's', { kanal: 'poprawka' })).toEqual({ ok: true, punkt: L[0], lista: [] });
+    // Odmowa przy kliknięciu (decyzja P-7, A6) — „Nie usunięto:”; powód nieaktywnego „Usuń punkt” (stanDzialan) bez przedrostka.
     expect(us(L, 's', { kanal: 'wizyta' })).toEqual({ ok: false, kod: 'ostatni-w-wizycie', pola: [],
-      komunikat: 'Ostatni punkt usuniesz po zakończeniu wizyty, w „Tylko odczyt”.' });
+      komunikat: 'Nie usunięto: ostatni punkt usuniesz po zakończeniu wizyty, w „Tylko odczyt”.' });
     expect(us(R1, 'r1-7', { kanal: 'wizyta' }).ok).toBe(true);
   });
   it('D7–D8, odcisk, brak punktu, uszkodzone — wszystkie odmowy zaczynają się od „Nie usunięto:”', () => {
@@ -1055,6 +1056,74 @@ describe('rata 3 — ocenUsuniecia (sekcja 5.4; teksty P-7, P-8; C3)', () => {
     const u = M.ocenUsuniecia([...R1, null], 'r1-7', M.odciskPunktu(R1[6]));
     expect(u).toMatchObject({ ok: false, kod: 'uszkodzone' });
     expect(u.komunikat).toBe('Nie usunięto:' + (A.komunikatyUszkodzonych(1).tresc + Z.TEKSTY.naprawa).slice('Nie zapisano:'.length));
+  });
+});
+
+// Ustalenia A6 (decyzja P-7): KAŻDA odmowa usunięcia widoczna dla lekarza zaczyna się od „Nie usunięto:” — także odmowy
+// warstwy kanału (tożsamość okna, moduły, zapis listy, sejf), które przy zapisie mają „Nie zapisano:” albo mówią o dodawaniu.
+// Okno stosuje tekstUsuniecia do każdej odmowy operacji usunięcia (odmowaZmiany, o.rodzajZapisu — test na źródle niżej).
+describe('rata 3 — odmowy usunięcia zawsze „Nie usunięto:” (A6), teksty przerwanego zapisu, historii i blokady', () => {
+  const U = T.odmowyUsuniecia;
+  it('warianty tekstów kanałów dosłownie (teksty robocze); każdy zaczyna się od „Nie usunięto:”', () => {
+    expect(U).toEqual({
+      blad: 'Nie usunięto: nie udało się zapisać zmiany. Spróbuj ponownie.',
+      bladListy: 'Nie usunięto: przeglądarka nie zapisała listy punktów. Spróbuj ponownie.',
+      innaLista: 'Nie usunięto: lista punktów tej wizyty zmieniła się w innym miejscu. Zamknij okno i sprawdź listę.',
+      zablokowana: 'Nie usunięto: nie można teraz potwierdzić otwartej wizyty. Otwórz formularz ponownie.',
+      brakModulow: 'Nie usunięto: aplikacja nie wczytała się w całości. Odśwież stronę.',
+      ostatniWWizycie: 'Nie usunięto: ostatni punkt usuniesz po zakończeniu wizyty, w „Tylko odczyt”.' });
+    expect(Object.isFrozen(U)).toBe(true);
+    // Wariant listy zmienionej w innym miejscu nie mówi o dodawaniu punktu (tekst raty 2: „Punkt dodasz w DocPro…”).
+    expect(T.innaLista).toContain('Punkt dodasz');
+    expect(U.innaLista).not.toMatch(/dodasz|dodać/);
+  });
+  it('tekstUsuniecia: odmowy kanału „poprawka” (T13–T16), kanału „wizyta” (tożsamość, moduły, zapis listy) i modelu', () => {
+    const kanalu = [
+      [T.poprawkaRewizja, 'Nie usunięto: wizyta zmieniła się w innym miejscu (inna karta albo urządzenie). Zamknij okno i otwórz wizytę ponownie z historii.'],
+      [T.poprawkaBlokada, 'Nie usunięto: trwa inny zapis danych tego pacjenta. Spróbuj za chwilę.'],
+      [T.poprawkaLista, 'Nie usunięto: lista punktów zmieniła się od otwarcia okna. Zamknij okno i sprawdź listę.'],
+      [T.punktZmieniony, 'Nie usunięto: ten punkt zmienił się od otwarcia okna. Zamknij okno i otwórz edycję ponownie.'],
+      [T.poprawkaBlad, U.blad],
+      [T.innaLista, U.innaLista],
+      [T.zablokowana, U.zablokowana],
+      [T.brakModulow, U.brakModulow],
+      [T.ostatniWWizycie, U.ostatniWWizycie],
+      [Z.TEKSTY.bladZapisu, U.bladListy],
+      [A.KOMUNIKATY.odswiez, 'Nie usunięto: aplikacja nie wczytała się w całości. Odśwież stronę i spróbuj ponownie.'],
+      [A.komunikatyUszkodzonych(2).tresc + Z.TEKSTY.naprawa, 'Nie usunięto:' + (A.komunikatyUszkodzonych(2).tresc + Z.TEKSTY.naprawa).slice('Nie zapisano:'.length)],
+    ];
+    for (const [wejscie, wynik] of kanalu) {
+      expect(M.tekstUsuniecia(wejscie), wejscie).toBe(wynik);
+      expect(wynik.startsWith('Nie usunięto: '), wynik).toBe(true);
+    }
+    // Teksty, które już mają przedrostek (VildaGhPunkty.sprawdzUsuniecie, P-8) — bez zmian; brak tekstu — wariant błędu.
+    const dawny = M.ocenUsuniecia(R1, 'brak', '').komunikat;
+    expect(M.tekstUsuniecia(dawny)).toBe(dawny);
+    expect(M.tekstUsuniecia('')).toBe(U.blad);
+    expect(M.tekstUsuniecia(undefined)).toBe(U.blad);
+    // Inny tekst (zabezpieczenie) — przedrostek i mała litera.
+    expect(M.tekstUsuniecia('Fikcyjny powód odmowy.')).toBe('Nie usunięto: fikcyjny powód odmowy.');
+    // Każda odmowa modelu ocenUsuniecia (oba kanały) zaczyna się od „Nie usunięto:” — bez zamiany w oknie.
+    const L1 = zamroz([punkt('s', 'start', 7, 0, 21, 117, 0.5)]);
+    for (const r of [M.ocenUsuniecia(L1, 's', M.odciskPunktu(L1[0]), { kanal: 'wizyta' }), M.ocenUsuniecia(R1, 'brak', ''),
+      M.ocenUsuniecia([...R1, null], 'r1-7', M.odciskPunktu(R1[6])), M.ocenUsuniecia(R1, 'r1-7', M.odciskPunktu({ ...R1[6], height: 1 }))]) {
+      expect(r.ok).toBe(false);
+      expect(r.komunikat.startsWith('Nie usunięto:'), r.komunikat).toBe(true);
+      expect(M.tekstUsuniecia(r.komunikat)).toBe(r.komunikat);
+    }
+  });
+  it('teksty: przerwany zapis poprawki, błąd odczytu historii, czekanie na blokadę pacjenta (tekst aplikacji)', () => {
+    expect([T.przerwanyNiezapisany, T.przerwanyNieusuniety, T.przerwanyNieWiadomo, T.bladHistorii, T.czekamNaZapis]).toEqual([
+      'Nie zapisano punktu leczenia: widok karty odświeżył się w trakcie zapisu. Sprawdź listę i wprowadź zmianę ponownie.',
+      'Nie usunięto: widok karty odświeżył się w trakcie zapisu. Sprawdź listę i usuń punkt ponownie.',
+      'Nie wiadomo, czy zmiana punktu leczenia się zapisała: widok karty odświeżył się w trakcie zapisu. Sprawdź listę.',
+      'Nie udało się odczytać historii pomiarów. Spróbuj ponownie.',
+      'Czekam — ten pacjent jest zapisywany w innej karcie']);
+    expect(T.bladHistorii).not.toBe(T.brakHistorii);
+    // „Czekam — …” to ten sam tekst co przy zapisie formularza i edycji kartoteki (P-ZAPISY-DWIE-KARTY).
+    const zrodla = ['vilda_data_import_export.js', 'vilda_auth_ui.js'].map(f => fs.readFileSync(new URL('../../' + f, import.meta.url), 'utf8'));
+    expect(zrodla[0]).toContain('Czekam \\u2014 ten pacjent jest zapisywany w innej karcie');
+    expect(zrodla[1]).toContain('Bzw_CZEKAM="Czekam \\u2014 ten pacjent jest zapisywany w innej karcie"');
   });
 });
 
@@ -1602,6 +1671,79 @@ describe('rata 3 — jedno miejsce reguł: tożsamość okna, kanałów i aktora
     expect(po).toContain("var rewizjaPrzed = ok ? null : (Number.isInteger(a.rewizja) ? a.rewizja : -1);");
     expect(po).toContain('if (!ok && zgodna === true) { zapisAktoraWlasnych(a.K, false, true); koniecAktora(a, true, true); return; }');
     expect(po).not.toContain('if (!ok) { koniecAktora(a, false); return; }');
+  });
+  it('odmowa w oknie (oba kanały) w jednym miejscu: odmowaZmiany; przy usuwaniu (prośba i potwierdzenie) — tekstUsuniecia', () => {
+    expect(cialo('odmowaZmiany')).toContain("ustawAlert(o, o.rodzajZapisu === 'usuniecie' ? tekstUsuniecia(tekst) : tekst);");
+    // Jedyny tekst odmowy wpisywany do o.alert — z odmowaZmiany; pozostałe wywołania czyszczą komunikat.
+    const wpisy = zrodlo.match(/(?<!function )ustawAlert\(o, [^\n]*?\);/g);
+    expect(wpisy.filter(x => x !== "ustawAlert(o, '');")).toEqual(["ustawAlert(o, o.rodzajZapisu === 'usuniecie' ? tekstUsuniecia(tekst) : tekst);"]);
+    expect(cialo('zapiszZmiane')).toContain('o.rodzajZapisu = rodzaj;');
+    expect(cialo('prosbaUsuniecia')).toMatch(/o\.rodzajZapisu = 'usuniecie';\n\s+var r = ocenaUsunieciaOkna\(o\);/);
+    expect(cialo('odmowaWOknie')).toContain('odmowaZmiany(o, r);');
+    expect(cialo('odmowaPoprawki')).toContain('odmowaWOknie(o, r);');
+  });
+  it('kanał „poprawka”: onLockWait do sejfu (status „Czekam — …” tylko w bieżącym oknie tego pacjenta, w trakcie zapisu)', () => {
+    expect(cialo('zapiszKanalemPoprawki')).toContain('onLockWait: function () { czekaNaZapis(o); }');
+    expect(cialo('czekaNaZapis')).toContain('if (o.zamkniete || okno !== o || !o.zapisywanie || !tenSamPacjent(o.K, true) || !ramkaNaWierzchu()) return;');
+    expect(cialo('czekaNaZapis')).toContain('wpiszStatus(o.gotowe, TEKSTY.czekamNaZapis, true);');
+  });
+  it('zapis poprawki przerwany zamknięciem okna: wynik z wiersza wizyty tylko dla tego samego pacjenta i pokolenia; zmiana pacjenta, czyszczenie stanu i blokada sejfu — bez wyniku', () => {
+    expect(cialo('porzucPoprawke')).toMatch(/^function porzucPoprawke\(o\) \{\n\s+if \(o\.przerwany\) \{ ustalPrzerwana\(o\); return; \}/);
+    expect(cialo('bladPoprawki')).toMatch(/^function bladPoprawki\(o, blad\) \{\n\s+if \(o\.przerwany\) \{ ustalPrzerwana\(o\); return; \}/);
+    const zamk = cialo('zamknijOkno');
+    expect(zamk).toContain("if (o.tryb && o.K.kanal === 'poprawka' && o.zapisywanie && !o.bezWyniku) {");
+    expect(zamk).toContain('o.przerwany = { gen: pokolenie, ten: tenSamPacjent(o.K, false), ustalony: false };');
+    expect(zamk).toContain('&& !o.przerwany');
+    expect(cialo('zatrzymajWszystko')).toContain('if (okno) { okno.bezWyniku = true; zamknijWymuszone(okno, false, true); }');
+    const ust = cialo('ustalPrzerwana');
+    expect(ust).toContain('function aktualny() { return p.ten && p.gen === pokolenie && tenSamPacjent(K, true); }');
+    expect(ust).toMatch(/if \(!aktualny\(\)\) return;\n\s+var oczekiwana/);
+    expect(ust).toMatch(/\.then\(function \(rows\) \{\n\s+if \(!aktualny\(\)\) return;/);
+    expect(ust).toContain('if (!wierszPacjenta(r, K.pid) || r.visitId !== K.visitId || r.deletedAtISO) return;');
+    expect(ust).toContain('rownaLista(lista, oczekiwana)');
+    // Przeładowanie po przerwanym zapisie: warunek 0 jak zawsze; niespełniony przy tym samym pacjencie — komunikat zamiast ciszy;
+    // ramka Startu pod inną powierzchnią powłoki — bez przeładowania.
+    const prz = cialo('przeladujPoPoprawce');
+    expect(prz).toContain('if (op.przerwany || ta) bezOdswiezenia(K, snap, zmiany, od, blad);');
+    expect(prz).toContain('if (!ramkaNaWierzchu()) { bezOdswiezenia(K, snap, zmiany, od, blad); return; }');
+  });
+  it('przeładowanie po poprawce: Karta tego pacjenta z tą wizytą poza ekranem (inny panel powłoki; powrót przyciskiem karty w menu bez wczytania wizyty) — wynik „Zapisano poprawkę…” z ponowieniem, nie cisza; inny pacjent — cisza', () => {
+    expect(cialo('taSamaWizyta')).toContain("return st.mode === 'browse' && st.visitId === snap.visitId && st.snapshotId === snap.snapshotId;");
+    const prz = cialo('przeladujPoPoprawce');
+    // Kolejność: tożsamość (inny pacjent, sejf, konto, sesja — cisza) przed oceną ekranu i wizyty.
+    expect(prz).toMatch(/if \(!tenSamPacjent\(K, true\)\) return;\n\s+var st = stanWizyty\(K\.pid\), ta = taSamaWizyta\(st, snap\);\n\s+if \(!ekranPacjenta\(naEkranie\) \|\| !ta\) \{/);
+    const koniec = cialo('koniecPrzeladowania');
+    expect(koniec).toMatch(/if \(!tenSamPacjent\(K, true\)\) return;[\s\S]*if \(!ekranPacjenta\(naEkranie\) && !taSamaWizyta\(st, snap\)\) return;\n\s+bezOdswiezenia\(K, snap, wpis\.zmiany, wpis\.od, wpis\.blad\);/);
+    expect(koniec).not.toContain('if (!ekranPacjenta(naEkranie)) return;');
+  });
+  it('status bloku pod inną powierzchnią powłoki: tekst bez ogłaszania (aria-live="off"), ogłoszenie po powrocie ramki na wierzch', () => {
+    expect(cialo('podPowierzchnia')).toContain('return !!(r && r.width && r.height) && !ramkaNaWierzchu();');
+    const og = cialo('oglos');
+    expect(og).toMatch(/var pod = podPowierzchnia\(\);\n\s+if \(pod\) \{ s\.setAttribute\('aria-live', 'off'\); s\.setAttribute\('role', 'status'\); \} else s\.removeAttribute\('aria-live'\);\n\s+wpiszStatus\(s, k\.tekst, blad\);\n\s+if \(!pod && slyszalny\(s\)\) dostarczony\(k\); else czekajNaWidok\(c, s, k, blad\);/);
+    const cz = cialo('czekajNaWidok');
+    expect(cz).toContain('var m = s.isConnected ? modalNad(s) : null, pod = !m && s.isConnected && podPowierzchnia();');
+    expect(cz).toContain('else if (pod) { if (ramkaNaWierzchu()) { rozlaczWidok(c); rysuj(c); } }');
+    expect(cz).toContain('var zegar = w.setInterval(sprawdz, WIERZCH_MS);');
+    const ry = cialo('rysuj');
+    expect(ry).toContain('var cichy = !!tekstStatusu && podPowierzchnia();');
+    expect(ry).toContain("status.setAttribute('role', blad && nowy && !fokusemNaStatus && !cichy ? 'alert' : 'status');");
+    expect(ry).toContain("if (cichy) status.setAttribute('aria-live', 'off');");
+  });
+  it('wpis historii okna: zwolnienie przy zamknięciu, bez odraczania; cofnięcie tylko przy kursorze historii z chwili otwarcia, inaczej usunięcie w miejscu (retire); fokus poza ramką zostaje', () => {
+    expect(cialo('oddajFokus')).toContain('if (!maFokus()) return;');
+    const zamk = cialo('zamknijOkno');
+    expect(zamk).toContain('var bezPowrotu = (!maFokus() ||');
+    expect(zamk).toContain('if (releaseBack) { try { releaseBack(); } catch (e) { /* host już zwolnił powrót */ } }');
+    expect(zrodlo).not.toContain('zwolnienieNaWierzchu');
+    // Oba okna (rata 2 i rata 3) — jeden wpis historii: wpisHistorii.
+    expect(ile(zrodlo, 'o.releaseBack = wpisHistorii(o);')).toBe(2);
+    expect(ile(zrodlo, 'registerBack(')).toBe(1);
+    const kursor = cialo('kursorHistorii');
+    expect(kursor).toContain('var s = w.frameElement ? w.parent.history.state : null;');
+    expect(kursor).toContain("return [w.history.length, s && s.shellNavId != null ? s.shellNavId : '', s && s.shellAuthId ? s.shellAuthId : ''].join('|');");
+    const wpis = cialo('wpisHistorii');
+    expect(wpis).toMatch(/wpis\.enter\(\);\n\s+var kursor = kursorHistorii\(\);/);
+    expect(wpis).toContain('if (kursor !== null && kursorHistorii() === kursor) wpis.release(); else wpis.retire();');
   });
   it('nieznany rodzaj operacji — ta sama odmowa „operacja” niezależnie od listy (także pustej) i kanału zbudujPoprawke', () => {
     const row = zamroz(wiersz(PID_A, 'fikc-wizyta-A', 3, { ghTherapyPoints: structuredClone(R1) }));

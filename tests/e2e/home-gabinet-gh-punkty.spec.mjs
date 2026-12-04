@@ -115,6 +115,11 @@ async function clickPlainTextOutsideBlock(frame) {
   await frame.locator('[data-ghp-plain-text]').click({ position: { x: 3, y: 3 } });
 }
 
+// Widoczne pola okna: margines etykiety (globalna reguła label z style.css) i odstęp etykieta → pole.
+const labelGaps = dialog => dialog.locator('.vpt-ghp-field').evaluateAll(fields => fields.filter(f => f.getClientRects().length)
+  .map(f => ({ margin: getComputedStyle(f.querySelector('label')).marginTop,
+    gap: Math.round(f.querySelector('input, select').getBoundingClientRect().top - f.querySelector('label').getBoundingClientRect().bottom) })));
+
 test('nowa wizyta: „Dodaj punkt z tej wizyty” → Kontynuacja → zapis wizyty z punktem; „Zakończ wizytę” zachowuje punkt', async ({ page }) => {
   const { frame, id } = await setup(page);
   const before = await visits(frame, id);
@@ -175,6 +180,8 @@ test('nowa wizyta: „Dodaj punkt z tej wizyty” → Kontynuacja → zapis wizy
   await expect(dose).toBeFocused();
   await expect(dose).toHaveValue('1,1');
   await expect(dose).toHaveAttribute('placeholder', 'np. 0,6');
+  // Etykiety tuż nad polami (R3: odstęp 6 px, bez marginesu globalnej reguły label — jak w oknach raty 3).
+  expect(await labelGaps(dialog)).toEqual([{ margin: '0px', gap: 6 }, { margin: '0px', gap: 6 }, { margin: '0px', gap: 6 }]);
   await expect(dialog.locator('.vpt-ghp-hint')).toHaveText('Ostatnio podawana: 1,1 mg/d od 12 l. 3 mies. · dla 47,6 kg to 0,023 mg/kg/d.', { useInnerText: true });
   // Typed with the keyboard: the module's own capture listener recalculates the window.
   await dose.press('ControlOrMeta+a');

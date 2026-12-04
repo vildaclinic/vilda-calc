@@ -226,6 +226,12 @@ test('telefon: lista R7 i arkusz R8 — od dołu, nad ukrytym dolnym menu, bez p
   await expect(more).toHaveAttribute('aria-expanded', 'true');
   await expect(more).toHaveText('− Wynik IGF‑1');
   expect(await smallTargets(dialog, 'button:not(.vpt-ghp-link), input, select')).toEqual([]);
+  // Etykiety tuż nad polami (R8: odstęp 6 px, bez marginesu globalnej reguły label — jak arkusze raty 3): program, preparat,
+  // dawka, IGF-1 i dni od dawki.
+  const labels = await dialog.locator('.vpt-ghp-field').evaluateAll(fields => fields.filter(f => f.getClientRects().length)
+    .map(f => ({ margin: getComputedStyle(f.querySelector('label')).marginTop,
+      gap: Math.round(f.querySelector('input, select').getBoundingClientRect().top - f.querySelector('label').getBoundingClientRect().bottom) })));
+  expect(labels).toEqual(Array.from({ length: 5 }, () => ({ margin: '0px', gap: 6 })));
   sheet = await sheetGeometry(dialog);
   expect(Math.abs(sheet.bottom - sheet.height)).toBeLessThanOrEqual(1);
   expect(sheet.top).toBeGreaterThanOrEqual(56 - 1);
