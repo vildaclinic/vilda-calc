@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { okno, HASLO_A, naglowek } from './sesja-zapisu-uprzaz.mjs';
 
 async function device() {
@@ -6,7 +6,7 @@ async function device() {
   const vault=win.VildaVault, adapter=vault.createInMemoryAdapter();
   vault.setStorageAdapter(adapter);
   const {userId}=await vault.createUser(HASLO_A,{label:'Konto fikcyjne',iterations:1000});
-  return {vault,adapter,userId,crypto:win.VildaPatientRecordCrypto};
+  return {win,vault,adapter,userId,crypto:win.VildaPatientRecordCrypto};
 }
 
 it('opens both saved visits after relogin and keeps their IDs when updating a chart and merging patients',async()=>{
@@ -85,4 +85,27 @@ it('retains both charts when a prepared merge cannot commit and retries it once 
   expect((await reopened.listPatientNotesForPatient(target.patientId)).map(row=>row.id)).toContain(note.id);
   expect(await reopened.getPatient(first.patientId)).toBeNull();
   expect(await adapter.listTombstonesForUser(userId)).toEqual([expect.objectContaining({patientId:first.patientId})]);
+});
+
+it.each([[8,3,false],[10,10,true]])('retention after merging %i source and %i target versions follows the original target threshold',async(sourceSize,targetSize,startsOnMerge)=>{
+  const {win,vault,adapter,userId}=await device();
+  async function fill(id,size){
+    const first=await vault.savePatient(naglowek(id),{dedup:false});
+    for(let i=1;i<size;i++)await vault.savePatient(naglowek(id),{patientId:first.patientId,dedup:false});
+    return first.patientId;
+  }
+  const source=await fill(1,sourceSize), target=await fill(2,targetSize);
+  win.localStorage.removeItem('vildaRetention');
+  const get=vi.spyOn(win.localStorage,'getItem');
+  const computed=vi.spyOn(win.VildaRetention,'computeRetention');
+  const total=sourceSize+targetSize+1;
+  expect((await vault.mergePatients(source,target)).snapshotCount).toBe(total);
+  expect((await adapter.getPatientForUser(userId,target)).snapshotCount).toBe(total);
+  expect((await adapter.listSnapshotsForUser(userId,target)).length).toBe(total);
+  expect(get.mock.calls.filter(([key])=>key==='vildaRetention')).toHaveLength(startsOnMerge?1:0);
+  if(startsOnMerge)await vi.waitFor(()=>expect(computed).toHaveBeenCalledTimes(1));
+  const next=await vault.savePatient(naglowek(2),{patientId:target,dedup:false});
+  expect(next.snapshotCount).toBe(total+1);
+  await vi.waitFor(()=>expect(computed).toHaveBeenCalledTimes(startsOnMerge?2:1));
+  expect(computed.mock.lastCall[0]).toHaveLength(total+1);
 });

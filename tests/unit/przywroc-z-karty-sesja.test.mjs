@@ -70,10 +70,12 @@ afterEach(() => { vi.useRealTimers(); });
 const KOD = {};
 const kod = (f) => (KOD[f] || (KOD[f] = readFileSync(path.join(repo, f), 'utf8')));
 // Wiersz kodu sejfu w stosie wywołań: new Function dokleja dwa wiersze nagłówka.
+// Preserve async callers around the record decryptor and the restoring transaction.
+Error.stackTraceLimit = 100;
 const wiersze = (re) => kod(SEJF.N).split('\n').flatMap((l, i) => (re.test(l) ? [i + 3] : []));
 const W_KARTA = wiersze(/^ {4}let obecna = \(await I\(\)\.listSnapshotsForUser\(b, patientId\)\)\.find\(function \(x\) \{ return PatientClinicalWriteValue\(PatientClinicalOperationAccount,x\.snapshotId === snapshotId\); \}\);$/);
-const W_TRESC_KOSZA = wiersze(/^ {4}try \{ tresc = await G\(e\.payloadCipher\.iv, e\.payloadCipher\.data\); st = Bgw_stan\(e, tresc\); \} catch\(PatientClinicalCaught\) \{PatientClinicalRethrow\(PatientClinicalCaught\); tresc = null; \}$/);
-const W_TRESC_KARTY = wiersze(/^ {6}try \{ tk = await G\(obecna\.payloadCipher\.iv, obecna\.payloadCipher\.data\); \} catch\(PatientClinicalCaught\) \{PatientClinicalRethrow\(PatientClinicalCaught\); tk = null; \}$/);
+const W_TRESC_KOSZA = wiersze(/^ {4}try \{ tresc = await PatientRecordOpenSnapshot\(e,patientId,snapshotId\); st = Bgw_stan\(e, tresc\); \} catch\(PatientClinicalCaught\) \{PatientClinicalRethrow\(PatientClinicalCaught\); tresc = null; \}$/);
+const W_TRESC_KARTY = wiersze(/^ {6}try \{ tk = await PatientRecordOpenSnapshot\(obecna,karta,snapshotId\); \} catch\(PatientClinicalCaught\) \{PatientClinicalRethrow\(PatientClinicalCaught\); tk = null; \}$/);
 // Odczyt listy pod blokadą metadanych (Bmk_zmien) — w zapisie listy kosza.
 const W_LISTA = wiersze(/^ {4}const swiezy = await Bmk_mag\.getUserMeta\(uid\);$/);
 const wWierszu = (w) => (s) => s.includes('<anonymous>:' + w + ':');
@@ -282,8 +284,8 @@ async function stanTylkoKosz() {
 const PUNKT = {
   odczytKosza: () => (r, k, a, s) => r === 'magazyn' && k === 'getUserMeta' && wFunkcji('Bkz_czytaj')(s),
   odczytKarty: () => (r, k, a, s) => r === 'magazyn' && k === 'listSnapshotsForUser' && wWierszu(W_KARTA[0])(s),
-  trescKosza: () => (r, k, a, s) => r === 'decrypt' && wWierszu(W_TRESC_KOSZA[0])(s),
-  trescKarty: () => (r, k, a, s) => r === 'decrypt' && wWierszu(W_TRESC_KARTY[0])(s),
+  trescKosza: () => (r, k, a, s) => r === 'decrypt' && a[0].name === 'AES-GCM' && wWierszu(W_TRESC_KOSZA[0])(s),
+  trescKarty: () => (r, k, a, s) => r === 'decrypt' && a[0].name === 'AES-GCM' && wWierszu(W_TRESC_KARTY[0])(s),
   zapisWersji: () => (r, k) => r === 'magazyn' && k === 'putSnapshotForUser',
   lista: () => {
     let poWersji = false;

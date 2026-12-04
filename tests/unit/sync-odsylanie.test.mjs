@@ -2163,7 +2163,7 @@ describe('odsyłanie wpisów Kosza: zmiana sesji, usuwanie konta, strażnik toż
 });
 
 describe('odsyłanie wpisów Kosza: błędy osobno dla każdego kandydata', () => {
-  it('nieczytelna tożsamość wpisu „po” (odszyfrowanie tożsamości usuniętej wizyty zawodzi w porównaniu i w builderze) — emisja odsyłania v, dopisanie odmawia bez wiersza; tak samo własny Kosz takiego wpisu', async () => {
+  it('nieczytelna tożsamość wpisu „po” (odszyfrowanie tożsamości usuniętej wizyty zawodzi w porównaniu i w builderze) — emisja odsyłania v pozostawia niewysyłalny wpis diagnostyczny, tak samo własny Kosz', async () => {
     const o = await okno({ bramka: true, echo: true });
     await o.zaloguj('A');
     const s = await gwiazdkaSpoza(o);
@@ -2174,10 +2174,11 @@ describe('odsyłanie wpisów Kosza: błędy osobno dla każdego kandydata', () =
     const h = o.krypto.blad({ metoda: 'decrypt', gdy: (_m, _a, stos) => String(stos).includes('Bvisit_deletedIdentity') && (String(stos).includes('Bev_echoKosza') || String(stos).includes('Bev_stomb')) }, { kod: 'OperationError', staly: true });
     expect((await zastosuj(o, s.kB.env)).status, 'wynik').toBe('applied');
     expect(emisjeKosza(o, e0).map((x) => x.klucze), 'emisja odsyłania wpisu v').toEqual([[s.v]]);
-    expect(wierszeKosza(o, s0).map(opis), 'bez wiersza stomb (odmowa dopisania)').toEqual([]);
+    const unreadable=id=>expect.objectContaining({kind:'stomb',entityKey:id,state:'unreadable',env:null,bytes:0});
+    expect(wierszeKosza(o,s0)).toEqual([unreadable(s.v)]);
     await doKosza(o, q.P, q.w[0]);
     await o.gotowe();
-    expect(wierszeKosza(o, s0).map(opis), 'kontrola: własny Kosz takiego wpisu — też bez wiersza').toEqual([]);
+    expect(wierszeKosza(o,s0)).toEqual([unreadable(s.v),unreadable(q.w[0])]);
     h.rozbroj();
   }, CZAS);
 

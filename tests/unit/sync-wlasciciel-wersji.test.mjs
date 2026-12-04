@@ -3487,8 +3487,8 @@ describe('strażniki źródła (P-SYNC-WLASCICIEL)', () => {
     expect(f).toContain("{store:'patients',key:sourceId,before:source,after:null}");
     expect(f).toContain("{store:'tombstones',key:sourceId,before:sourceTomb,after:deleted}");
     expect(f).toContain('...snapshotChanges.values()');
-    expect(f).toContain('await adapter.commitPatientImportForUser(account,plan); check();');
-    expect(f).toMatch(/const saved=await Bpz_zapis\(combined.payload,saveOptions,true,session\);\s*check\(\);[\s\S]*?Bsw_zapamietajCel\(sourceId,targetId\);\s*Bpc_usunieta\(sourceId\);\s*await ancillary.publish\(\);[\s\S]*?check\(\); ws\(deleted\)/);
+    expect(f).toMatch(/await adapter\.commitPatientImportForUser\(account,plan\);\s*check\(\);(?:\s*\/\/[^\n]*\n)?\s*for\(const record of sourceRows\)Bem_zmiana\('snap'/);
+    expect(f).toMatch(/try\s*\{\s*saved=await Bpz_zapis\(combined.payload,saveOptions,true,session\);\s*\}\s*catch\(error\)\{\s*check\(\);[^}]*?PATIENT_IMPORT_CHANGED[\s\S]*?throw error;\s*\}\s*check\(\);\s*Bzu_zapamietaj\(sourceId,sourceRows\.map\(row=>row.snapshotId\)\);\s*Bsw_zapamietajCel\(sourceId,targetId\);\s*Bpc_usunieta\(sourceId\);\s*await ancillary.publish\(\);[\s\S]*?check\(\);\s*ws\(deleted\)/);
     const deltaNagrobka = wytnijFunkcje(src, 'us');
     expect(deltaNagrobka).toContain('tomb=await Bpu_nagrobek(t);check();if (!tomb || tomb.patientId!==t || !tomb.deletedAtISO) return null;const n=tomb.deletedAtISO;return await Bsw_deltaNagrobka(t,{schemaVersion:at,patients:[],tombstones:[{patientId:t,deletedAtISO:n}],');
     expect(src).toContain('async getSnapshotForUser(o,a){const i=(await r(o)).transaction(It,"readonly").objectStore(It);return await t(i.get(a))||null}');

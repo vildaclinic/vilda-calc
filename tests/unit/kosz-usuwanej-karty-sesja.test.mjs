@@ -221,10 +221,10 @@ const listaPrzedUsunieciemX = (u) => (k, a) => k === 'putUserMeta' && u.xWDecyzj
   && ((a[1] && a[1].snapshotTombstones) || []).some((e) => e && e.snapshotId === u.sid);
 // Konto B na tym samym magazynie z kopią kart konta A (te same patientId i snapshotId — np. kopia zaimportowana).
 async function kopiaWB(v) {
-  const ex = JSON.parse(JSON.stringify(await v.exportSyncPayload()));
-  delete ex.credential; delete ex.passkeys; delete ex.passkeyTombstones; ex.userPreferences = {};
+  const pliki = [];
+  for (const karta of await v.listPatients()) pliki.push(await v.exportPatientEnvelope(karta.patientId));
   v.lock('manual'); await v.unlockUser(v.__uidB, HASLO_B);
-  await v.mergeSyncPayload(ex);
+  for (const plik of pliki) await v.importPatientFromEnvelope(plik,v.__haslo,{confirmSeparatePatient:()=>true});
   v.lock('manual'); await v.unlockUser(v.__uid, v.__haslo);
 }
 
@@ -378,15 +378,29 @@ describe('P-KOSZ-USUWANEJ-KARTY — błąd zapisu listy, strona ładunku, wersja
     expect(w).toEqual({ naK: { masa: 23, rev: 0 }, K: { masa: 23, rev: 0 }, C: { masa: 23, rev: 0 } });
   });
 
-  it('S5: x nieczytelna na P (uszkodzony szyfr) — P←K bez błędu, kosz bez treści z P (23), po rundach kosz 23 na trzech', async () => {
+  it('S5: przejściowo nieczytelna lokalna wizyta pozostaje na P, po ponowieniu kosz zawiera potwierdzoną poprawkę 74 na trzech urządzeniach', async () => {
     const u = await trzyKarty();
     await krokiE4a(u);
-    const s = (await u.P.__baza.listSnapshotsForUser(u.P.__uid, u.X)).find((q) => q.snapshotId === u.sid);
-    const d = s.payloadCipher.data;
-    await u.P.__baza.putSnapshotForUser(u.P.__uid, { ...s, payloadCipher: { ...s.payloadCipher, data: (d[0] === 'A' ? 'B' : 'A') + d.slice(1) } });
-    expect(await scal(u.K, u.P)).toBe('ok');
-    expect(await stanX(u.P, u.sid), 'P: X usunięta, w koszu treść K').toEqual({ karta: null, kosz: { masa: 23, rev: 2 } });
-    await rundyIKontrola(u, { karta: null, kosz: { masa: 23, rev: 2 } });
+    const odczyt = () => u.P.__baza.getSnapshotForUser(u.P.__uid,u.sid);
+    const wersja = await odczyt();
+    const subtle = globalThis.crypto.subtle;
+    const decrypt = subtle.decrypt.bind(subtle);
+    let proby = 0;
+    const spy = vi.spyOn(subtle,'decrypt').mockImplementation((algorithm,...args)=>{
+      if (algorithm.name==='AES-GCM' && Buffer.from(algorithm.iv).toString('base64')===wersja.payloadCipher.iv) {
+        proby++;
+        throw new DOMException('Przejściowy błąd odczytu na fikcyjnym urządzeniu','OperationError');
+      }
+      return decrypt(algorithm,...args);
+    });
+    try { await expect(sync(u.K,u.P)).rejects.toMatchObject({code:'PATIENT_RECORD_INVALID'}); }
+    finally { spy.mockRestore(); }
+    expect(proby).toBeGreaterThan(0);
+    expect(await odczyt()).toEqual(wersja);
+    expect(await u.P.getPatient(u.X)).not.toBeNull();
+    expect(await scal(u.K,u.P)).toBe('ok');
+    expect(await stanX(u.P,u.sid)).toEqual(KOSZ_74);
+    await rundyIKontrola(u,KOSZ_74);
   });
 
   // Wpis listy konta dla x: powód i to, czy niesie treść albo cień (Bpk.t.c — pełny szyfr albo zaślepka { iv, cien: 1 }).
@@ -465,7 +479,11 @@ describe('P-KOSZ-USUWANEJ-KARTY — strażniki źródła', () => {
     expect(k).toContain('const pozniejsza = kosz < Bkz_zmiana(s);');
     expect(k).toContain('if (pozniejsza && !Bpk_wazny(Bpk_zWpisu(e))) continue;');
     expect(k).toContain('if (pozniejsza && !Bkz_wygrywa(e, Bkz_zmiana(s), st)) continue;');
-    expect(k).toContain('Bpk_zWersja(e, Bpk_zWersji(s, pozniejsza ? null : { c: kosz >= granicaKosza ? s.payloadCipher : null, od: kosz }, st))');
+    expect(k).toContain('let historicalCipher=!pozniejsza && kosz>=granicaKosza ? s.payloadCipher : null;');
+    expect(k).toContain('if (historicalCipher && e.patientId!==patientId) {');
+    expect(k).toContain('PatientRecordRequireVisit(tresc,await PatientRecordTrashDestination(e)); Bses_pilnuj(opcje);');
+    expect(k).toContain('historicalCipher=await PatientRecordSealSnapshot(e.patientId,e.snapshotId,Bvisit_owner(tresc,e.patientId)); Bses_pilnuj(opcje);');
+    expect(k).toContain('Bpk_zWersja(e, Bpk_zWersji(s, pozniejsza ? null : {c:historicalCipher,od:kosz}, st))');
     // wpis unieważniony tą wersją bez cienia tej karty już w zapisie listy przed usunięciem karty (S10)
     expect(k).toContain('const w = pozniejsza ? Bpc_bezKarty(w0, patientId) : w0;');
     const zl = src.slice(src.indexOf('function Bsl_koszZLadunku('), src.indexOf('async function Bsw_zKartyZNagrobkiem('));

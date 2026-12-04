@@ -1662,6 +1662,28 @@ async function w4Zgodne(S, A, B) {
 
 // ── Opisy do literałów (etykiety encji zamiast identyfikatorów) ─────────────────────────────────────────────────────
 const etykieta = (n, id) => (n && n.get(id)) || (id ? '#' + String(id).slice(0, 4) : String(id));
+
+// Only unnamed IDs in clinical descriptions use this short diagnostic label. The
+// record ID now precedes encryption (AAD), changing its position in the seeded
+// IV/UUID stream. Traverse each whole description with one map across devices.
+function opisZeStalymiEtykietami(opis, etykiety = new Map()) {
+  if (typeof opis === 'string') return opis.replace(/#[0-9a-f]{4}\b/g, id => {
+    if (!etykiety.has(id)) etykiety.set(id, '#id-' + (etykiety.size + 1));
+    return etykiety.get(id);
+  });
+  if (Array.isArray(opis)) return opis.map(pole => opisZeStalymiEtykietami(pole, etykiety));
+  if (opis && typeof opis === 'object') return Object.fromEntries(Object.keys(opis).sort().map(key =>
+    [key, opisZeStalymiEtykietami(opis[key], etykiety)]));
+  return opis;
+}
+
+it('opis kliniczny zachowuje tożsamość tej samej wersji pomiędzy kartami i urządzeniami', () => {
+  const opis = (id, przeniesiona) => ({A: 'P[' + id + ':20] Q[#3333:23]', B: 'P[] Q[' + przeniesiona + ':20 #3333:23]'});
+  const wzor = opisZeStalymiEtykietami(opis('#1111', '#1111'));
+  expect(opisZeStalymiEtykietami(opis('#2222', '#2222'))).toEqual(wzor);
+  expect(opisZeStalymiEtykietami(opis('#2222', '#4444'))).not.toEqual(wzor);
+  expect(opisZeStalymiEtykietami(opis('#3333', '#3333'))).not.toEqual(wzor);
+});
 const kluczEtykiet = (n, k) => String(k).split(/([/|])/).map((c) => (c === '/' || c === '|' ? c : etykieta(n, c))).join('');
 // Lista różnic D (posortowana): „rodzaj klucz: ścieżki [klasa]” albo „rodzaj klucz: tylko <strona>”.
 const opisD = (d, n, nx, ny) => d.map((r) => `${r.rodzaj} ${kluczEtykiet(n, r.klucz)}: ${r.tylko ? 'tylko ' + (r.tylko === 'x' ? nx : ny) : r.sciezki.join(', ')}${r.klasa ? ` [${r.klasa}]` : ''}`).sort();
@@ -2995,7 +3017,8 @@ describe('A ≡ B, blok deterministyczny p. 5: katalog kosza (zdarzenia wobec bl
         expect.soft(wyrCzerwone(wyrP5), `wyrocznia p. 5 (${klucz}): naruszenia bez klasy z tabeli wyjątków`).toEqual([]);
         expect.soft(zbiorWyr(wyrP5), `wyrocznia p. 5 (${klucz}): zbiór (klasa, świat)`).toEqual(KAT_WYR[klucz] || []);
         expect.soft(wynik, `literał p. 5: ${klucz}`).toEqual(KAT_LITERALY[klucz]);
-        expect(w4.e1, `E1-katalog po W4 (${klucz})`).toEqual(KAT_E1[klucz] || []);
+        // The catalogue is a multiset of differences, encountered in generated UUID order.
+        expect(w4.e1.slice().sort(), `E1-katalog po W4 (${klucz})`).toEqual((KAT_E1[klucz] || []).slice().sort());
         expect(w4.zd, `ZNANA RÓŻNICA (zdarzenia) po W4 (${klucz}): dokładnie klucze Q8_ZDARZENIA`).toEqual(Q8_ZDARZENIA[klucz] || []);
         expect(w4.ok, `W4 (${klucz}): różnice po pełnej wymianie\n${JSON.stringify(w4.pary, null, 1)}`).toBe(true);
         if (SCISLE) {
@@ -3629,7 +3652,7 @@ describe('A ≡ B, blok deterministyczny p. 6: znane klasy i dalsze ciągi (lite
       // Asercje miękkie (expect.soft): komunikat CI ma i werdykt wyroczni, i literał.
       expect.soft(wyrCzerwone(wyrP6), `wyrocznia p. 6 (${nazwa}): naruszenia bez klasy z tabeli wyjątków`).toEqual([]);
       expect.soft(zbiorWyr(wyrP6), `wyrocznia p. 6 (${nazwa}): zbiór (klasa, świat)`).toEqual(P6_WYR[nazwa] || []);
-      expect.soft(wynik, `literał p. 6: ${nazwa}`).toEqual(P6_LITERALY[nazwa]);
+      expect.soft(opisZeStalymiEtykietami(wynik), `literał p. 6: ${nazwa}`).toEqual(opisZeStalymiEtykietami(P6_LITERALY[nazwa]));
       if (SCISLE) {
         // Tryb ścisły: W1 = ∅ poza klasami niewidocznymi z dowodem; wyrocznia — w W1 żadnego naruszenia, którego nie ma
         // też po W4 albo w świecie samych blobów.
@@ -4936,12 +4959,13 @@ describe('A ≡ B, urządzenie starszej aplikacji w uprzęży (E3-PR0b): app, mu
   d1();
   it('bliźniaki A z sejfem 221 i 276 (klon dziedziczy app i retencję v1); mutacja na 221 bez emisji z zapisem historii, na 276 z emiterami porównanymi z modelem; para z urządzeniem app ≠ N — tabela „flota” (tylko klasy par floty i R4n), para bieżących — tabela wołającego', async () => {
     const S = swiat(960);
-    const A = await urzadzenie(S, 'A');
-    krok(); await mutacja(S, A, 'nowa karta 1', () => A.d.zapiszKarte(1));
-    const pid = A.stan.patients[0].patientId;
+    const historyczne = await urzadzenie(S, 'źródło 221', null, {app: 'S221'});
+    krok();
+    const {wynik: {patientId: pid}} = await mutacja(S, historyczne, 'nowa karta 1', () => historyczne.d.zapiszKarte(1));
+    const A = await urzadzenie(S, 'A', historyczne, {app: 'N'});
     const B = await urzadzenie(S, 'B', A);
-    const C = await urzadzenie(S, 'C', A, { app: 'S221' });
-    const D = await urzadzenie(S, 'D', A, { app: 'S276' });
+    const C = await urzadzenie(S, 'C', historyczne, {app: 'S221'});
+    const D = await urzadzenie(S, 'D', historyczne, {app: 'S276'});
     const C2 = await klon(S, C, 'k');
     expect({ A: [A.app, A.retencja], C: [C.app, C.retencja, typeof C.ev, C.lancuch], D: [D.app, D.retencja, typeof D.ev, Array.isArray(D.lancuch)], C2: [C2.app, C2.retencja, typeof C2.ev] })
       .toEqual({ A: ['N', null], C: ['S221', 'v1', 'undefined', null], D: ['S276', 'v1', 'object', true], C2: ['S221', 'v1', 'undefined'] });
@@ -5098,8 +5122,15 @@ describe.skipIf(!ODSYL)('A ≡ B, licznik odsyłania: determinizm (ziarno z licz
     const bezCzasu = ({ ms: _ms, slad: _slad, ...r }) => r;
     // Klucz główny konta pochodzi z prawdziwego źródła losowości (kryptoZiarna: z ziarna tylko identyfikatory i IV), więc
     // jego szyfrogram w poświadczeniu różni się między przebiegami niezależnie od licznika — poza porównaniem.
-    const bezKlucza = (lad) => (lad.credential && lad.credential.encryptedMasterByPassword
-      ? { ...lad, credential: { ...lad.credential, encryptedMasterByPassword: { ...lad.credential.encryptedMasterByPassword, data: '(klucz losowy)' } } } : lad);
+    const bezKlucza = (lad) => {
+      // The independent accounts also authenticate their complete exports with different MACs.
+      expect(lad.patientRecordProof).toEqual({version: 1, kind: 'full', mac: expect.stringMatching(/^[A-Za-z0-9+/]{43}=$/)});
+      const out = {...lad, patientRecordProof: {...lad.patientRecordProof, mac: '(MAC konta)'}};
+      if (lad.credential?.encryptedMasterByPassword) out.credential = {
+        ...lad.credential, encryptedMasterByPassword: {...lad.credential.encryptedMasterByPassword, data: '(klucz losowy)'}
+      };
+      return out;
+    };
     const eksporty = (x) => ({ A: bezKlucza(x.slad.eksport.A), B: bezKlucza(x.slad.eksport.B) });
     expect(z.mutacji).toBe(20);
     expect(o.scalen.zdarzenie, 'scalenia zdarzeń z licznikiem').toBeGreaterThan(0);
@@ -6839,7 +6870,11 @@ async function ddDwieKarty(S, app = 'N') {
 }
 function ddUsunZwrocona(kolejnosc, app = 'N') {
   return {
-    baza: (S) => ddDwieKarty(S, app),
+    baza: (S) => {
+      // The mixed-version control measures interoperability before record binding.
+      S.archiwalnyTransport = app === 'S221';
+      return ddDwieKarty(S, app);
+    },
     kroki: async (u) => {
       const { S, A, B, C } = u;
       krok(60e3); await mutacja(S, B, 'Scal pacjentów 5 → 3', () => B.v.mergePatients(u.X, u.Y));
@@ -7110,7 +7145,7 @@ describe('A ≡ B, notatka pacjenta zmieniona na dwóch urządzeniach — zostaj
       console.log(`E3-AB notatka później „${nazwa}”`, JSON.stringify({ W1: ddNar(W1), W4: ddNar(W4), bloby: ddNar(bloby), ...fakty, odsyl2a }));
       const opis = JSON.stringify(fakty, null, 1);
       if (!sc.bezWyroczni) for (const [swiatN, lista] of [['W1', W1], ['W4', W4], ['bloby', bloby]]) expect.soft(ddNar(WYR.bezWyjatku(lista, swiatN)), `${nazwa}, świat ${swiatN}\n${opis}`).toEqual([]);
-      if (sc.oczekiwane) expect.soft(fakty, `${nazwa}: fakty`).toEqual(sc.oczekiwane);
+      if (sc.oczekiwane) expect.soft(opisZeStalymiEtykietami(fakty), `${nazwa}: fakty`).toEqual(opisZeStalymiEtykietami(sc.oczekiwane));
       for (const k of ['A', 'B', 'C']) expect.soft(faktyW1[k], `${nazwa}: ta sama wersja na wszystkich urządzeniach (W1)`).toBe(faktyW1.A);
       if (odsyl2a) expect.soft(odsyl2a, `${nazwa}: licznik odsyłania — wiersze notatek w warstwie po2a`).toEqual([]);
     }, 60_000);
@@ -7641,7 +7676,7 @@ describe('A ≡ B, blok deterministyczny p. 6 z włączonym przełącznikiem ods
       console.log(`E3-AB p6e „${nazwa}”`, JSON.stringify({ wynik, wyr: zbiorWyr(wyr), echo: u.S.stat.echo || 0, powtorzenia: u.S.stat.echoPowtorzenia || 0, zeStanu }));
       expect.soft(wyrCzerwone(wyr), `wyrocznia p. 6 z przełącznikiem (${nazwa}): naruszenia bez klasy`).toEqual([]);
       expect.soft(zbiorWyr(wyr), `wyrocznia p. 6 z przełącznikiem (${nazwa}): zbiór (klasa, świat)`).toEqual(P6E_WYR[nazwa] || []);
-      expect.soft(wynik, `literał p. 6 z przełącznikiem: ${nazwa}`).toEqual(P6E_LITERALY[nazwa]);
+      expect.soft(opisZeStalymiEtykietami(wynik), `literał p. 6 z przełącznikiem: ${nazwa}`).toEqual(opisZeStalymiEtykietami(P6E_LITERALY[nazwa]));
       expect.soft(u.S.stat.echoPowtorzenia || 0, 'ponowne wysłania tej samej wartości').toBe(0);
       expect.soft(zeStanu, `odesłania ukrytego wpisu Kosza ze stanu: ${nazwa}`).toEqual(P6E_ZE_STANU[nazwa] || { koperty: 0, ponowne: 0, retencja: 0 });
     }, 120_000);
@@ -7846,7 +7881,7 @@ describe('A ≡ B, odsyłanie wpisów Kosza (E3-PR0d): granica 30 dni treści wp
       wynik.po = { obiegi: await spoczynek(S, u.A, u.B, { w2s: false }), echo: S.stat.echo, ...(await fakty(u)) };
       wynik.powtorzenia = S.stat.echoPowtorzenia || 0;
       console.log(`E3-AB zegar ${nazwa}`, JSON.stringify(wynik));
-      expect(wynik, `literał faktów: ${nazwa}`).toEqual(ZEGAR_KOSZA_OCZEKIWANE[nazwa]);
+      expect(opisZeStalymiEtykietami(wynik), `literał faktów: ${nazwa}`).toEqual(opisZeStalymiEtykietami(ZEGAR_KOSZA_OCZEKIWANE[nazwa]));
     }, 60_000);
   }
 });
@@ -8031,7 +8066,7 @@ describe('A ≡ B, odsyłanie ukrytego wpisu Kosza karty usuniętej (E3-PR0d2): 
       const r = await w.program(u);
       console.log(`E3-AB ukryty wpis ${w.nazwa} ${w.echo ? 'z echem' : 'bez echa'}`, JSON.stringify(r));
       expect(obiegiUkrytego(r).filter((x) => x === null), 'spoczynek').toEqual([]);
-      expect(r, 'fakty: wpis Kosza v i karta P na urządzeniach, kolejki, obiegi, koperty odsyłania, odesłania ze stanu, W1 par').toEqual(UKRYTY_WPIS_OCZEKIWANE[`${w.nazwa}|${w.echo ? 'z echem' : 'bez echa'}`]);
+      expect(opisZeStalymiEtykietami(r), 'fakty: wpis Kosza v i karta P na urządzeniach, kolejki, obiegi, koperty odsyłania, odesłania ze stanu, W1 par').toEqual(opisZeStalymiEtykietami(UKRYTY_WPIS_OCZEKIWANE[`${w.nazwa}|${w.echo ? 'z echem' : 'bez echa'}`]));
       expect(S.stat.echoPowtorzenia || 0, 'ponowne wysłania tej samej wartości').toBe(0);
     }, 60_000);
   }
