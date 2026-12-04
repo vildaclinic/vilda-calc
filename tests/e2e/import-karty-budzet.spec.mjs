@@ -15,7 +15,7 @@ test('długoterminowa karta z notatkami zachowuje całą historię przy imporcie
     await v.savePatientNote({patientId,title:'Fikcyjny opis kontroli',body:'Fikcyjny przykład wizyty.',category:'inne'});
     const envelope=c.parseEnvelope(await v.exportPatientEnvelope(patientId));
     const key=await c.unwrapMasterFromEnvelope(envelope,password);
-    const plain=await c.decryptJson(key,envelope.payload.iv,envelope.payload.data);
+    const {header,payload:plain}=await c.readEnvelopeContents(envelope,key);
     const sample=plain.snapshots[0], note=plain.patientNotes[0], limits=c.patientImportLimits;
     const history=Array.from({length:24},(_,index)=>({date:new Date(Date.UTC(2000,index,1)).toISOString().slice(0,10),weight:21+index/2,height:110+index}));
     plain.snapshots=Array.from({length:limits.visits},(_,index)=>{
@@ -26,7 +26,7 @@ test('długoterminowa karta z notatkami zachowuje całą historię przy imporcie
     const text='Fikcyjne ćwiczenie. W opisie kontroli uwzględniono obserwacje z poprzedniej wizyty, zapis formularza i omówienie zaleceń. ';
     plain.patientNotes=Array.from({length:limits.notes},(_,index)=>({...note,id:crypto.randomUUID(),title:'Fikcyjny opis '+index,body:text.repeat(110)+index}));
     const bytes=new TextEncoder().encode(JSON.stringify(plain)).length;
-    const file=c.buildEnvelope({...envelope,salt:envelope.kdf.salt,iterations:envelope.kdf.iterations,payload:await c.encryptJson(key,plain)});
+    const file=await c.buildVerifiedEnvelope({...envelope,salt:envelope.kdf.salt,iterations:envelope.kdf.iterations,header,payload:plain},key);
     await account('Fikcyjny cel przywracania');
     // On a fresh account an existing one-time migration writes metadata after unlock.
     // Wait for that real transaction before timing an unrelated card import and its guarded commit.
@@ -52,7 +52,8 @@ test('długoterminowa karta z notatkami zachowuje całą historię przy imporcie
     const card=await v.getPatient(patientId), notes=await v.listPatientNotesForPatient(patientId);
     const openedAt=performance.now();
     const exported=c.parseEnvelope(await v.exportPatientEnvelope(patientId));
-    const backup=await v.decryptPayloadForCurrentUser(exported.payload.iv,exported.payload.data);
+    const exportKey=await c.unwrapMasterFromEnvelope(exported,password);
+    const {payload:backup}=await c.readEnvelopeContents(exported,exportKey);
     return {bytes,importMs:Math.round(importedAt-started),openMs:Math.round(openedAt-importedAt),
       added:imported.addedSnapshots,notes:notes.length,opened:card.snapshots.length,
       exported:[backup.snapshots.length,backup.patientNotes.length],

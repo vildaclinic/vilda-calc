@@ -260,7 +260,7 @@ test('indeks pozostaje poza zbiorem danych używanym przez prywatny import, kopi
     });
     const transfer = crypto.parseEnvelope(await vault.exportVaultBackup());
     const key = await crypto.unwrapMasterFromEnvelope(transfer, password);
-    const backup = await crypto.decryptJson(key, transfer.payload.iv, transfer.payload.data);
+    const { payload: backup } = await crypto.readEnvelopeContents(transfer, key);
     const sync = await vault.exportSyncPayload();
     const markers = [indexId, 'vilda_recent_visits_v1_' + userId, cached.cipher.data];
     const hasCache = text => markers.some(marker => text.includes(marker));
