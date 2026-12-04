@@ -1,3 +1,5 @@
+import { czytnikRekordowTegoKonta, profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
+import { signFictionalTransfer } from '../support/fictional-patient-transfer.mjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
@@ -34,7 +36,7 @@ async function urzadzenie(nazwa) {
   loadBrowserScript('vilda_vault.js', win);
   const v = win.VildaVault;
   const baza = v.createInMemoryAdapter();
-  const d = { nazwa, v, baza, zapisy: 0 };
+  const d = { nazwa, win, v, baza, zapisy: 0 };
   v.setStorageAdapter(new Proxy(baza, {
     get(cel, k) {
       const f = cel[k];
@@ -42,7 +44,7 @@ async function urzadzenie(nazwa) {
       return function (...a) { d.zapisy += 1; return f.apply(cel, a); };
     },
   }));
-  await v.createUser(`RevMax#D7!2026${licznik}aa`, { label: `dev${licznik}`, iterations: 10000 });
+  await profilTegoSamegoKonta(win,`RevMax#D7!2026${licznik}aa`, { label: `dev${licznik}`, iterations: 10000 });
   return d;
 }
 let zegar = Date.parse('2026-10-21T09:00:00Z');
@@ -164,7 +166,7 @@ describe('P-REV-MAX: rev wersji po scaleniu = wyższa z dwóch (PD-6 c)', () => 
     S.rev = 3; delete S.updatedAtISO; S.savedAtISO = new Date(Date.parse(rek.savedAtISO) - 60e3).toISOString();
     S.payload = { ...S.payload, name: 'Testowa Ola', user: { ...S.payload.user, firstName: 'Ola', lastName: 'Testowa' } };
     przesunZegar(60e3);
-    await P.v.mergeSyncPayload(lad);
+    await P.v.mergeSyncPayload(await signFictionalTransfer(czytnikRekordowTegoKonta(P.win), 'full', lad));
     const po = (await P.baza.listSnapshotsForUser(u.userId, pid)).find((s) => s.snapshotId === sid);
     const karta = await P.v.getPatient(pid);
     expect({ rev: po.rev, updatedAtISO: po.updatedAtISO || null, tresc: karta.snapshots[0].payload.name, naglowek: karta.header.name })

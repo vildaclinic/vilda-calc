@@ -1,3 +1,4 @@
+import { profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
@@ -12,7 +13,7 @@ async function device() {
   win.window = win; win.self = win; win.top = win;
   loadBrowserScript('vilda_crypto.js', win); loadBrowserScript('vilda_vault.js', win);
   const vault = win.VildaVault, adapter = vault.createInMemoryAdapter(); vault.setStorageAdapter(adapter);
-  await vault.createUser('Fikcyjny#CalendarReader!2026', { iterations: 10000, label: 'Fikcyjny sejf testów kalendarza' });
+  await profilTegoSamegoKonta(win, 'Fikcyjny#CalendarReader!2026', { iterations: 10000, label: 'Fikcyjny sejf testów kalendarza' });
   const env = { win, vault, adapter, owner: vault.getCurrentUser().userId, readers: [] }; devices.push(env); return env;
 }
 function reader(env, options) { const context = env.vault.createCalendarReader(options); env.readers.push(context); return context; }
@@ -48,7 +49,7 @@ describe('Scoped calendar reads preserve public range/due results', () => {
     expect(expected[2].map(note => note.title)).toContain('Fikcyjny wpis 0');
     expect(expected[2].map(note => note.title)).not.toContain('Fikcyjny wpis 4');
     const reads = vi.spyOn(env.adapter, 'listPatientNotesForUser'), headers = vi.spyOn(env.adapter, 'getPatientForUser');
-    const snapshots = vi.spyOn(env.adapter, 'listSnapshotsForUser'), decrypt = vi.spyOn(env.win.VildaCrypto, 'decryptString');
+    const snapshots = vi.spyOn(env.adapter, 'listSnapshotsForUser'), decrypt = vi.spyOn(env.win.crypto.subtle, 'decrypt');
     const writes = ['putPatientForUser', 'putSnapshotForUser', 'putPatientNoteForUser'].map(name => vi.spyOn(env.adapter, name));
     const source = reader(env), actual = await Promise.all([...ranges.map(bounds => source.listPatientNotesInRange(...bounds)), source.listPatientNotesDueByDate('2026-11-05T23:59:59.999Z')]);
     expect(actual).toEqual(expected);

@@ -365,7 +365,7 @@ describe('kontrakt ładunków hooków: sejf = sejf bez wstawek', () => {
     // Kosz wizyt zachowuje dodatkową parę kroku oraz emisje stomb i snap. Import emituje
     // ratunek notatki po zatwierdzeniu karty. Scalanie chmurowe nadal robi to w Bnp_ratuj.
     expect([ile('Bem_hak'), ile('Bem_zmiana'), ile('Bem_krokStart'), ile('Bem_krokKoniec'), ile('Bem_sekcje'), ile('Bem_partia'), ile('Bem_przeglad'),
-      ile('Bem_zChmury'), ile('Bem_przegrane'), ile('Bem_przegrany'), ile('Bem_ratunek'), ile('Bem_wlasciciel')], 'wstawki emisji w sejfie').toEqual([7, 18, 10, 10, 3, 3, 1, 1, 1, 1, 2, 1]);
+      ile('Bem_zChmury'), ile('Bem_przegrane'), ile('Bem_przegrany'), ile('Bem_ratunek'), ile('Bem_wlasciciel')], 'wstawki emisji w sejfie').toEqual([7, 20, 10, 10, 3, 3, 1, 1, 1, 1, 2, 1]);
     const expectedHooks = {
       Jo: ['Bem_zmiana', 'Bem_zmiana'], completeWaitlistBooking: ['Bem_zmiana', 'Bem_zmiana'],
       Bnp_ratuj: ['Bem_ratunek'],

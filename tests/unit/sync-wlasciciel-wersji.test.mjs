@@ -176,6 +176,7 @@ function owin(adapter) {
   return { owiniety, licz, pulapka, zeruj };
 }
 
+let opublikowaneModuly;
 let licznik = 0;
 async function urzadzenie(nazwa, opcje = {}) {
   licznik += 1;
@@ -196,7 +197,8 @@ async function urzadzenie(nazwa, opcje = {}) {
   if (opcje.archiwalna) {
     loadBrowserScript('vilda_init.js', win);
     loadBrowserScript('vilda_sync_epoch.js', win);
-    for (const file of ['vilda_crypto.js', 'vilda_vault.js']) new Function('window', 'globalThis', publishedWiwV1Source(file))(win, win);
+    opublikowaneModuly ??= ['vilda_crypto.js', 'vilda_vault.js'].map(file => new Function('window', 'globalThis', publishedWiwV1Source(file)));
+    for (const zaladuj of opublikowaneModuly) zaladuj(win, win);
   } else {
     loadBrowserScript('vilda_crypto.js', win);
     loadBrowserScript('vilda_vault.js', win);
@@ -1609,13 +1611,18 @@ describe('P-SYNC-WLASCICIEL-2 — inna karta przeglądarki zmienia Y albo X mię
     const Z = await karta(A.v);
     await etykiety(A, { Z }, et);
     await A.v.mergeSyncPayload(kopia(blob));
-    blob = kopia(await A.v.exportSyncPayload());
-    blob.patients.sort((p, q) => (p.patientId === Y ? -1 : q.patientId === Y ? 1 : 0));
-    if (bezYm) {
-      const kY = blob.patients.find((q) => q.patientId === Y);
-      kY.snapshots = kY.snapshots.filter((q) => et[q.snapshotId] !== 'ym');
-      kY.snapshotCount = kY.snapshots.length;
-    }
+    const wysylka = await urzadzenie('Nadawca', { zKodu: A });
+    await wysylka.v.mergeSyncPayload(kopia(await A.v.exportSyncPayload()));
+    if (bezYm) await wysylka.v.deleteSnapshot(Y, idPo(et, 'ym'));
+    // Kolejność enumeracji bazy nadawcy wyznacza kontrolowane okno wyścigu Y, następnie Z.
+    // Sam eksport odczytuje i sprawdza każdą kartę, a jego podpis i treść trafiają do B w całości.
+    const lista = wysylka.baza.listPatientsForUser.bind(wysylka.baza);
+    wysylka.baza.listPatientsForUser = async uid => {
+      const rows = await lista(uid);
+      return [...rows.filter(row => row.patientId === Y), ...rows.filter(row => row.patientId !== Y)];
+    };
+    blob = await wysylka.v.exportSyncPayload();
+    expect(blob.patients[0].patientId).toBe(Y);
     const c = { A, B, C, X, Y, Z, W, et, x1: idPo(et, 'x1'), x2: idPo(et, 'x2') };
     const p = okno === 'V1' ? B.pulapka('getPatientForUser', (uid, pid) => pid === Z)
       : B.pulapka('putSnapshotForUser', (uid, r) => r && r.snapshotId === c.x1 && r.patientId === Y);

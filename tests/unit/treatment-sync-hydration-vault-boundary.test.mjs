@@ -31,9 +31,11 @@ const native = value => value.slice(value.indexOf('/* BEGIN VILDA CLINICAL WORKS
   value.indexOf('/* END VILDA CLINICAL WORKSPACE NATIVE V1 */') + '/* END VILDA CLINICAL WORKSPACE NATIVE V1 */'.length);
 
 describe('treatment sync hydration exact outer Vault layer', () => {
-  it('replays the application changes above the prior vault and preserves the native fragment', () => {
+  it('replays the complete deployed image and the exact native fragment before the record-bound family', () => {
     expect(applySyncImportSource('vilda_vault.js', backup)).toBe(deployedVault);
-    expect(native(deployedVault)).toBe(native(backup));
+    const previousFamily = priorSyncImportSource('vilda_vault.js', deployedVault, '380ea052ef7990f5899380c5ec525ee3453ac3fc0fa2a476595f01e19b341fb7');
+    expect(native(previousFamily)).toBe(native(backup));
+    expect(applySyncImportSource('vilda_vault.js', previousFamily)).toBe(deployedVault);
   });
   it('replays the backup visit read over the deployed grouped-reader image', () => {
     expect(hash(grouped)).toBe('8645a218496adb171a90c093ad2eb1a0edcbe78ce54d6858f63258ff3f9cd320');

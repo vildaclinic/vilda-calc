@@ -64,10 +64,10 @@ describe('Search strict vault reads use real encrypted records without changing 
     const env = await device(), patient = env[partition];
     const stored = await env.adapter.getPatientForUser(env.account, patient);
     await env.adapter.putPatientForUser(env.account, { ...stored, headerCipher: corruptCipher(stored.headerCipher) });
-    await expect(env.vault[api]({ strict: true })).rejects.toMatchObject({ name: 'OperationError' });
-    const legacy = await env.vault.listPatients();
-    expect(legacy.find(row => row.patientId === patient).header).toEqual({ name: '(błąd odczytu)', timestampISO: stored.lastSavedAtISO || '' });
-    expect((await env.vault.listExternalPatients()).map(row => row.patientId)).toEqual(partition === 'external' ? [] : [env.external]);
+    const failure = {code: 'PATIENT_RECORD_INVALID'};
+    await expect(env.vault[api]({ strict: true })).rejects.toMatchObject(failure);
+    await expect(env.vault.listPatients()).rejects.toMatchObject(failure);
+    await expect(env.vault.listExternalPatients()).rejects.toMatchObject(failure);
   });
 
   it('rejects a real corrupt note cipher, preserves its legacy placeholder and retries after repairing the fixture without clinical writes', async () => {
@@ -89,21 +89,21 @@ describe('Search strict vault reads use real encrypted records without changing 
     for (const write of writes) expect(write).not.toHaveBeenCalled();
   });
 
-  it.each(readers)('$api rejects malformed decrypted JSON rather than treating it as an unreadable clinical snapshot', async ({ api, cipher }) => {
+  it.each(readers)('$api refuses invalid clinical JSON after decryption', async ({ api, cipher }) => {
     const env = await device();
-    const decrypt = vi.spyOn(env.win.VildaCrypto, 'decryptString');
-    await env.vault[api]({ strict: true });
-    const key = decrypt.mock.calls[0][0]; decrypt.mockRestore();
-    const invalidJson = await env.win.VildaCrypto.encryptString(key, '{fictional-invalid-json');
-    if (cipher === 'headerCipher') {
-      const stored = await env.adapter.getPatientForUser(env.account, env.primary);
-      await env.adapter.putPatientForUser(env.account, { ...stored, headerCipher: invalidJson });
-    } else {
-      const stored = await env.adapter.getPatientNoteForUser(env.account, env.firstNote);
-      await env.adapter.putPatientNoteForUser(env.account, { ...stored, bodyCipher: invalidJson });
-    }
-    await expect(env.vault[api]({ strict: true })).rejects.toMatchObject({ name: 'SyntaxError' });
-    if (cipher === 'headerCipher') expect((await env.vault.listPatients()).find(row => row.patientId === env.primary).header.name).toBe('(błąd odczytu)');
+    const protectedHeader = cipher === 'headerCipher';
+    const row = protectedHeader ? await env.adapter.getPatientForUser(env.account, env.primary)
+      : await env.adapter.getPatientNoteForUser(env.account, env.firstNote);
+    const subtle = env.win.crypto.subtle, original = subtle.decrypt.bind(subtle);
+    vi.spyOn(subtle, 'decrypt').mockImplementation(async (algorithm, key, data) => {
+      const plain = await original(algorithm, key, data);
+      if (Buffer.from(algorithm.iv).toString('base64') === row[cipher].iv)
+        return new TextEncoder().encode('{fictional-invalid-json').buffer;
+      return plain;
+    });
+    const error = protectedHeader ? {code: 'PATIENT_RECORD_INVALID'} : {name: 'SyntaxError'};
+    await expect(env.vault[api]({ strict: true })).rejects.toMatchObject(error);
+    if (protectedHeader) await expect(env.vault.listPatients()).rejects.toMatchObject(error);
     else expect((await env.vault.listAllPatientNotes()).find(note => note.id === env.firstNote)).toMatchObject({ title: '(błąd odczytu)', body: '' });
   });
 
@@ -153,7 +153,7 @@ describe('Strict reads bind every awaited source and decryption to the original 
       const env = await device(), entered = deferred(), released = deferred();
       const stored = await env.adapter[reader.list](env.account);
       const oldIvs = new Set(stored.map(record => record[reader.cipher].iv));
-      const decrypt = vi.spyOn(env.win.VildaCrypto, 'decryptString');
+      const decrypt = vi.spyOn(env.win.crypto.subtle, 'decrypt');
       const originalList = env.adapter[reader.list].bind(env.adapter);
       const list = vi.spyOn(env.adapter, reader.list).mockImplementationOnce(async (...args) => {
         const rows = await originalList(...args); entered.resolve(); await released.promise; return rows;
@@ -166,7 +166,7 @@ describe('Strict reads bind every awaited source and decryption to the original 
       const result = await pending;
       expect(result.error).toMatchObject({ code: 'SESSION_CHANGED' });
       expect(result.value).toBeUndefined();
-      expect(decrypt.mock.calls.filter(([, iv]) => oldIvs.has(iv))).toHaveLength(0);
+      expect(decrypt.mock.calls.filter(([algorithm]) => oldIvs.has(Buffer.from(algorithm.iv).toString('base64')))).toHaveLength(0);
       expect(list).not.toHaveBeenCalled();
     });
 
@@ -175,8 +175,8 @@ describe('Strict reads bind every awaited source and decryption to the original 
       const stored = await env.adapter[reader.list](env.account);
       expect(stored.length).toBeGreaterThanOrEqual(2);
       const oldIvs = new Set(stored.map(record => record[reader.cipher].iv));
-      const originalDecrypt = env.win.VildaCrypto.decryptString.bind(env.win.VildaCrypto);
-      const decrypt = vi.spyOn(env.win.VildaCrypto, 'decryptString').mockImplementationOnce(async (...args) => {
+      const originalDecrypt = env.win.crypto.subtle.decrypt.bind(env.win.crypto.subtle);
+      const decrypt = vi.spyOn(env.win.crypto.subtle, 'decrypt').mockImplementationOnce(async (...args) => {
         const plaintext = await originalDecrypt(...args); entered.resolve(); await released.promise; return plaintext;
       });
       const list = vi.spyOn(env.adapter, reader.list);
@@ -188,7 +188,7 @@ describe('Strict reads bind every awaited source and decryption to the original 
       const result = await pending;
       expect(result.error).toMatchObject({ code: 'SESSION_CHANGED' });
       expect(result.value).toBeUndefined();
-      expect(decrypt.mock.calls.filter(([, iv]) => oldIvs.has(iv))).toHaveLength(1);
+      expect(decrypt.mock.calls.filter(([algorithm]) => oldIvs.has(Buffer.from(algorithm.iv).toString('base64')))).toHaveLength(1);
       expect(list).not.toHaveBeenCalled();
     });
   }
@@ -217,7 +217,7 @@ describe('Strict generation cancellation stops new real decryptions while the sa
 
   it.each(cancellableReaders)('$api refuses a cancelled generation before its first adapter read', async ({ api, list }) => {
     const env = await device(), isCurrent = vi.fn(() => false);
-    const read = vi.spyOn(env.adapter, list), decrypt = vi.spyOn(env.win.VildaCrypto, 'decryptString');
+    const read = vi.spyOn(env.adapter, list), decrypt = vi.spyOn(env.win.crypto.subtle, 'decrypt');
     await expect(env.vault[api]({ strict: true, isCurrent })).rejects.toMatchObject({ code: 'VAULT_READ_CANCELLED' });
     expect(isCurrent).toHaveBeenCalled();
     expect(read).not.toHaveBeenCalled(); expect(decrypt).not.toHaveBeenCalled();
@@ -233,8 +233,8 @@ describe('Strict generation cancellation stops new real decryptions while the sa
       const records = reader.api === 'listCarePlans' ? stored.filter(note => note.category === 'care-plan') : stored;
       expect(records.length).toBeGreaterThanOrEqual(2);
       const oldIvs = new Set(records.map(record => record[reader.cipher].iv));
-      const originalDecrypt = env.win.VildaCrypto.decryptString.bind(env.win.VildaCrypto);
-      const decrypt = vi.spyOn(env.win.VildaCrypto, 'decryptString');
+      const originalDecrypt = env.win.crypto.subtle.decrypt.bind(env.win.crypto.subtle);
+      const decrypt = vi.spyOn(env.win.crypto.subtle, 'decrypt');
       const originalList = env.adapter[reader.list].bind(env.adapter);
       const reads = ['listPatientsForUser', 'listPatientNotesForUser'].map(method => vi.spyOn(env.adapter, method));
       if (stage === 'adapter delivery') {
@@ -255,7 +255,7 @@ describe('Strict generation cancellation stops new real decryptions while the sa
       const result = await pending;
       expect(result.error).toMatchObject({ code: 'VAULT_READ_CANCELLED' });
       expect(result.value).toBeUndefined();
-      expect(decrypt.mock.calls.filter(([, iv]) => oldIvs.has(iv))).toHaveLength(stage === 'adapter delivery' ? 0 : 1);
+      expect(decrypt.mock.calls.filter(([algorithm]) => oldIvs.has(Buffer.from(algorithm.iv).toString('base64')))).toHaveLength(stage === 'adapter delivery' ? 0 : 1);
       for (const read of reads) expect(read).not.toHaveBeenCalled();
       expect(env.vault.isUnlocked()).toBe(true);
       expect(env.vault.getCurrentUser().userId).toBe(env.account);
@@ -265,7 +265,7 @@ describe('Strict generation cancellation stops new real decryptions while the sa
 
   it.each(cancellableReaders)('$api keeps the real session fence when an isCurrent callback locks the account but returns true', async ({ api, list }) => {
     const env = await device();
-    const read = vi.spyOn(env.adapter, list), decrypt = vi.spyOn(env.win.VildaCrypto, 'decryptString');
+    const read = vi.spyOn(env.adapter, list), decrypt = vi.spyOn(env.win.crypto.subtle, 'decrypt');
     const isCurrent = vi.fn(() => { env.vault.lock('manual'); return true; });
     await expect(env.vault[api]({ strict: true, isCurrent })).rejects.toMatchObject({ code: 'SESSION_CHANGED' });
     expect(isCurrent).toHaveBeenCalledOnce();
@@ -284,7 +284,12 @@ describe('Strict generation cancellation stops new real decryptions while the sa
         await env.adapter.putPatientNoteForUser(env.account, { ...stored, bodyCipher: corruptCipher(stored.bodyCipher) });
       }
     }
-    const expected = await env.vault[api](), isCurrent = vi.fn(() => false);
+    const isCurrent = vi.fn(() => false);
+    if (cipher === 'headerCipher') {
+      await expect(env.vault[api]({ strict: false, isCurrent })).rejects.toMatchObject({code: 'PATIENT_RECORD_INVALID'});
+      expect(isCurrent).not.toHaveBeenCalled(); return;
+    }
+    const expected = await env.vault[api]();
     expect(await env.vault[api]({ strict: false, isCurrent })).toEqual(expected);
     expect(isCurrent).not.toHaveBeenCalled();
   });

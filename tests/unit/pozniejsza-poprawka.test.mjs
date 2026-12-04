@@ -1,3 +1,5 @@
+import { czytnikRekordowTegoKonta, profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
+import { signFictionalTransfer } from '../support/fictional-patient-transfer.mjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -24,6 +26,7 @@ function makeStorage() {
 }
 let licznik = 0;
 const hasla = new WeakMap();
+const okna = new WeakMap();
 async function urzadzenie() {
   licznik += 1;
   const win = {
@@ -41,7 +44,8 @@ async function urzadzenie() {
   const v = win.VildaVault;
   v.setStorageAdapter(v.createInMemoryAdapter());
   const haslo = `Pozniejsza#D7!2026${licznik}aa`;
-  await v.createUser(haslo, { label: `dev${licznik}`, iterations: 10000 });
+  okna.set(v,win);
+  await profilTegoSamegoKonta(win,haslo, { label: `dev${licznik}`, iterations: 10000 });
   hasla.set(v, haslo);
   return v;
 }
@@ -159,7 +163,7 @@ describe('P-POZNIEJSZA-POPRAWKA: wersja tej samej karty — wygrywa późniejsza
     przesunZegar(5 * 60e3);
     const l = kopia(await K.exportSyncPayload());
     for (const p of l.patients) for (const s of p.snapshots) if (s.snapshotId === sid) { s.rev = 1; s.updatedAtISO = null; }
-    await P.mergeSyncPayload(l);
+    await P.mergeSyncPayload(await signFictionalTransfer(czytnikRekordowTegoKonta(okna.get(K)), 'full', l));
     const surowaP = (await P.exportSyncPayload()).patients[0].snapshots.find((s) => s.snapshotId === sid);
     expect(surowaP.updatedAtISO, 'P: bez wymyślonej chwili').toBeNull();
     for (let i = 0; i < 2; i += 1) { await sync(P, C); await sync(C, P); }
@@ -194,7 +198,7 @@ describe('P-POZNIEJSZA-POPRAWKA: wersja tej samej karty — wygrywa późniejsza
     await popraw(P, pid, sid, { weight: 40 });
     const l = kopia(await P.exportSyncPayload());
     for (const p of l.patients) for (const s of p.snapshots) if (s.snapshotId === sid) { s.rev = przed.rev; s.updatedAtISO = przed.updatedAtISO; }
-    const wynik = await K.mergeSyncPayload(l);
+    const wynik = await K.mergeSyncPayload(await signFictionalTransfer(czytnikRekordowTegoKonta(okna.get(P)), 'full', l));
     expect(wynik.updatedSnapshotCount, 'bez zapisu wersji').toBe(0);
     const po = await wersja(K, pid, sid);
     expect({ masa: po.payload.user.weight, rev: po.rev, updatedAtISO: po.updatedAtISO }).toEqual({ masa: 30, rev: przed.rev, updatedAtISO: przed.updatedAtISO });

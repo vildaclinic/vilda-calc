@@ -188,8 +188,10 @@ describe('W3: „Odepnij i usuń” w starszej aplikacji — rejestr nagrobka ty
     await krok(async () => { await przypnij(u.P, s, true); await sync(u.P, u.K); });
     await krok(() => doKosza(u.P, s)); await krok(() => poprawMase(u.C, s, 74));
   };
-  wszedzie('znane ograniczenie T4K: P (221) przypina i wysyła K, „Odepnij i usuń” na P; C poprawia 74', P221, t4k, 'karta 74*');
-  wszedzie('znane ograniczenie T4d: jak T4K, C potem przycina', P221, async (u, s) => { await t4k(u, s); await krok(() => przytnij(u.C, s)); }, 'karta 23*');
+  // K odebrało gwiazdkę przed aktualizacją sejfu. P może wtedy jeszcze
+  // odpiąć wizytę w 221, bez współczesnego znacznika odpięcia.
+  wszedzie('znane ograniczenie T4K: P (221) przypina i wysyła K, „Odepnij i usuń” na P; C poprawia 74', { P:'S221', K:'S276' }, t4k, 'karta 74*');
+  wszedzie('znane ograniczenie T4d: jak T4K, C potem przycina', { P:'S221', K:'S276' }, async (u, s) => { await t4k(u, s); await krok(() => przytnij(u.C, s)); }, 'karta 23*');
 });
 
 describe('W3: wersje bez pól W3 (dane sprzed W3) — odpięcie starszej aplikacji (K2 MU1, Z3, Z2)', () => {
@@ -541,11 +543,28 @@ describe('Znane ograniczenia floty mieszanej (przegląd 2)', () => {
   async function r2k3(flota) {
     zegarRano();
     const { u, sid } = await urzadzenia(['P', 'K', 'C', 'O'], flota);
-    const srv = { blob: null, etag: 0 };
-    const pobierz = async (v) => { if (srv.blob) await v.mergeSyncPayload(JSON.parse(srv.blob)); v.__etag = srv.etag; };
-    const wyslij = async (v) => { if (v.__etag !== srv.etag) await pobierz(v); srv.blob = JSON.stringify(await v.exportSyncPayload()); srv.etag += 1; v.__etag = srv.etag; };
-    for (const n of ['K', 'P', 'C', 'O']) { await pobierz(u[n]); await wyslij(u[n]); }
-    for (const n of ['P', 'K', 'C', 'O']) await pobierz(u[n]);
+    const srv = { blob: null, etag: 0, autor: null };
+    const publikuj = async (v) => {
+      srv.blob = JSON.stringify(await v.exportSyncPayload());
+      srv.autor = v; v.__etag = ++srv.etag;
+    };
+    const pobierz = async (v) => {
+      if (srv.blob) {
+        try { await v.mergeSyncPayload(JSON.parse(srv.blob)); }
+        catch (error) {
+          if (error?.code !== 'PATIENT_RECORD_UPDATE_REQUIRED' || v.__app !== 'N' || srv.autor.__app === 'N') throw error;
+          Object.assign(srv.autor, await aktualizuj(srv.autor));
+          await publikuj(srv.autor);
+          await v.mergeSyncPayload(JSON.parse(srv.blob));
+        }
+      }
+      v.__etag = srv.etag;
+    };
+    const wyslij = async (v) => { if (v.__etag !== srv.etag) await pobierz(v); await publikuj(v); };
+    // Odbiorcy mają już tę samą historię. Stan początkowy publikuje K;
+    // O nadal edytuje offline prawdziwym kodem 221, aż do własnej wysyłki.
+    await wyslij(u.K);
+    for (const n of ['P', 'C', 'O']) await pobierz(u[n]);
     przesunZegar(M); await poprawMase(u.K, sid, 37);
     przesunZegar(M); await poprawMase(u.C, sid, 41);
     przesunZegar(M); await przypnij(u.P, sid, true); await wyslij(u.P);

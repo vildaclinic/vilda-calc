@@ -160,12 +160,15 @@ async function nowySwiat() {
 }
 async function swiat(o = {}) {
   await nowySwiat();
-  const K = await urzadzenie('K', o.Kstary ? { zrodla: zrodlaStarszej('S276') } : {});
+  let K = await urzadzenie('K', o.Kstary ? { zrodla: zrodlaStarszej('S276') } : {});
+  // Starszy klient odtwarza wskazane karty przez swój własny zapis i klucz konta.
+  let T = o.Tstary ? await blizniak(K,'T',{zrodla:zrodlaStarszej('S276')}) : null;
   const { P: X, ids: [v] } = await karta(K, 1, [20, 21]);
   const { P: Y } = await karta(K, 2, [30]);
   const Z = o.lancuch ? (await karta(K, 3, [40])).P : null;
   if (o.gwiazdkaK) { krok(); await K.vault.setSnapshotPinned(X, v, true); }
-  const T = await blizniak(K, 'T', o.Tstary ? { zrodla: zrodlaStarszej('S276') } : {});
+  if (T) await scal(K,T);
+  else T=await blizniak(K,'T');
   const et = { [X]: 'X', [Y]: 'Y', ...(Z ? { [Z]: 'Z' } : {}) };
   if (o.zmiana === 'przywroc') { krok(); await T.vault.moveSnapshotToTrash(X, v); }
   krok(); await K.vault.mergePatients(X, Y);
@@ -184,7 +187,17 @@ async function swiat(o = {}) {
   if (o.notatka) { krok(); await T.vault.savePatientNote({ patientId: X, title: 'Notatka N', body: 'Fikcyjna treść', category: 'inne' }); }
   let n2 = null;
   if (o.nowa) { krok(); n2 = (await T.vault.savePatient(naglowek(1, { masa: 55 }), { dedup: false, patientId: X })).snapshotId; }
-  return { K, T, X, Y, Z, Q, v, n2, et, wpis: (await koszWpisy(K, v)).map((e) => (maPole(e) ? 'z chwilą' : 'bez chwili')) };
+  const wpis=(await koszWpisy(K,v)).map(e=>maPole(e)?'z chwilą':'bez chwili');
+  if (o.Kstary || o.Tstary) {
+    const source=o.Kstary ? K : T, target=o.Kstary ? T : K;
+    await expect(scal(source,target)).rejects.toMatchObject({code:'PATIENT_RECORD_UPDATE_REQUIRED'});
+    // Otwieramy rzeczywisty trwały stan starszego klienta po aktualizacji.
+    // Pierwszą zaakceptowaną kopię wytwarza już aplikacja sprawdzająca zapisy.
+    const updated=await blizniak(source,`${o.Kstary ? 'K' : 'T'} po aktualizacji`);
+    if(o.Kstary) K=updated;
+    else T=updated;
+  }
+  return { K, T, X, Y, Z, Q, v, n2, et, wpis };
 }
 // Przebieg: dostawa ('zdarzenia T→K' | 'zdarzenia K→T' | 'pełne T→K' | 'pełne K→T') — W1, potem cztery pełne wymiany — W4.
 async function przebieg(o, dostawa) {

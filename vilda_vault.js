@@ -805,7 +805,7 @@ async function Bsc_podBlokada(sourceId,targetId,session){
     adapter.listTombstonesForUser(account)
   ]);
   check();
-  if(!source || !target)throw new Error('Scalanie wymaga obu istniejących kart.');
+  if(!source || !target)throw new Error('Scalanie niemożliwe: brak rekordu jednej z kart.');
   const sourceHeader=await PatientRecordOpenHeader(source,sourceId);
   const targetHeader=await PatientRecordOpenHeader(target,targetId);
   check();
@@ -877,6 +877,7 @@ async function Bsc_podBlokada(sourceId,targetId,session){
     throw error;
   }
   check();
+  Bzu_zapamietaj(sourceId,sourceRows.map(row=>row.snapshotId));
   Bsw_zapamietajCel(sourceId,targetId);
   Bpc_usunieta(sourceId);
   await ancillary.publish();
@@ -4487,7 +4488,10 @@ async function PatientTransferMatchesLocal(payload,check) {
     for (const version of card.snapshots) {
       const row=byId.get(version?.snapshotId); if (!row) return false;
       const decoded=await PatientRecordOpenSnapshot(row,card.patientId,version.snapshotId); check();
-      const plain=await Bvisit_read(decoded,card.patientId,row); check();
+      // Older local snapshots have no visit metadata. Compare what that version
+      // actually stored before deriving the modern visit ID and pin hash.
+      const legacyPlain=v.VildaPatientRecordCrypto.format(row.payloadCipher)===0 && !decoded?.visit && !version?.payload?.visit;
+      const plain=legacyPlain ? decoded : await Bvisit_read(decoded,card.patientId,row); check();
       if (!PatientTransferEqual(Bev_wersja(row,plain),version)) return false;
     }
   }
@@ -5605,19 +5609,25 @@ function Bzu_zapamietaj(patientId, snapshotIds) {
 
 // Karta, pod ktora leza dzis wersje pacjenta (po „Scal pacjentow” — karta docelowa), albo null. Tylko odczyt.
 async function Bzu_dokad(patientId, znane) {
-  const ids = new Set();
+  const session=Bses_opcje(null), ids = new Set();
   (znane || []).forEach(function (id) { if (typeof id === 'string' && id) ids.add(id); });
   (Bzu_pamiec.get(b + '|' + patientId) || []).forEach(function (id) { ids.add(id); });
   if (!ids.size) return null;
   const karty = await I().listPatientsForUser(b);
+  Bses_pilnuj(session);
   for (let i = 0; i < karty.length; i += 1) {
     const k = karty[i];
     if (!k || k.patientId === patientId) continue;
     let wersje;
     try { wersje = await I().listSnapshotsForUser(b, k.patientId); } catch { continue; }
-    if (!(wersje || []).some(function (w) { return w && ids.has(w.snapshotId); })) continue;
+    Bses_pilnuj(session);
+    const moved = (wersje || []).find(w => w && ids.has(w.snapshotId));
+    if (!moved) continue;
+    await PatientRecordOpenSnapshot(moved,k.patientId);
+    Bses_pilnuj(session);
     let naglowek;
     try { naglowek = ProfileEnabled()?await ProfileEffectiveHeader(k.patientId, await PatientRecordOpenHeader(k)):await PatientRecordOpenHeader(k); } catch (error) { PatientClinicalRethrow(error); naglowek = null; }
+    Bses_pilnuj(session);
     return { patientId: k.patientId, header: naglowek };
   }
   return null;
@@ -5627,10 +5637,12 @@ async function Bzu_dokad(patientId, znane) {
 // nazwisko, data urodzenia i plec z zapisu zgadzaja sie z karta docelowa — tylko wtedy formularz moze ponowic zapis
 // do niej bez zmiany jej tozsamosci.
 async function Bzu_odmowa(patientId, znane, payload) {
-  const nagrobek = await Bpu_nagrobek(patientId);
+  const session=Bses_opcje(null), nagrobek = await Bpu_nagrobek(patientId);
+  Bses_pilnuj(session);
   if (!nagrobek) return null;
   let cel;
-  try { cel = await Bzu_dokad(patientId, znane); } catch { cel = null; }
+  try { cel = await Bzu_dokad(patientId, znane); } catch (error) { PatientClinicalRethrow(error); cel = null; }
+  Bses_pilnuj(session);
   const nazwa = cel && cel.header && cel.header.name ? String(cel.header.name) : null;
   let tenSam = false;
   if (cel && cel.header && payload && typeof payload === 'object') {
@@ -8621,7 +8633,7 @@ async function PatientRecordMergeAncillary(sourceId,targetId,session,deletedAtIS
     const tomb=noteTombs.get(id)||null;
     const kept=PatientRecordNoteTombAfterSave(tomb,targetId,targetLastSavedAtISO,after.updatedAtISO,after.rev);
     rows.push({store:'patientNoteTombstones',key:id,before:tomb,after:kept});
-    if(kept)effects.push(()=>Bem_zmiana('pnotetomb',id,session));
+    if(kept)effects.push(()=>{Bem_zmiana('pnotetomb',id,session);});
     effects.push(()=>{
       qr({id,patientId:targetId,action:'save'});
       if(yt && typeof v.VildaSync?.syncPush==='function') {
@@ -11118,7 +11130,8 @@ async function Bob_dopiszPod(kind, klucze, opcje, s, uid) {
     try {
       koperty = await Bev_BUILDERY[kind](zrodlo, urz.dev, { setId: setId, forTransport: true });
     } catch (x) {
-      if (Bev_kod(x) !== 'EVENT_SOURCE_UNREADABLE') return Bob_bladZrodla(x, s);
+      const code=Bev_kod(x);
+      if (code !== 'EVENT_SOURCE_UNREADABLE' && code !== 'PATIENT_RECORD_INVALID') return Bob_bladZrodla(x, s);
       nieczytelne = true;
     }
     const p = Bob_poSesji(s);
@@ -18495,6 +18508,7 @@ function PatientPortableInstallMerge(api) {
   // eslint-disable-next-line no-func-assign
   Le = async function (payload) {
     var args = Array.from(arguments), receiver = this, options=args[1];
+    PatientClinicalPreflightFormat(payload);
     if (payload && typeof payload==='object' && options!==Bpb_IMPORT && options?.Bpb_imp!==Bpb_IMPORT) {
       const head=v.VildaSync?.patientRecordSource?.(payload) || v.VildaEpochSync?.patientRecordSource?.(payload);
       const kind=head ? 'full' : payload.event ? 'event' : payload.eventBinding ? 'delta' : 'full';

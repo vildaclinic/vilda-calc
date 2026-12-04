@@ -39,6 +39,7 @@ function urzadzenie() {
   };
   win.window = win; win.self = win; win.top = win;
   loadBrowserScript('vilda_crypto.js', win);
+  win.VildaCrypto.KDF_ITERATIONS = 10000;
   loadBrowserScript('vilda_vault.js', win);
   const vault = win.VildaVault;
   vault.setStorageAdapter(vault.createInMemoryAdapter());

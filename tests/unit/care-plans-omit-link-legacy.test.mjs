@@ -78,9 +78,12 @@ describe('PR4 documentation survives actual immutable vault237 without new V1 fi
     const devices = [];
     try {
       const source = await fictionalDevice(devices), fixture = await fictionalPlan(source), expected = await pairedActions(source, fixture);
-      const prior = await fictionalDevice(devices, { prior: true }); await prior.vault.mergeSyncPayload(expected.payload);
+      const prior = await sharedIdentityDevice(devices,source,{prior:true,seed:false}); await prior.vault.mergeSyncPayload(expected.payload);
       await assertRetained(prior, fixture, expected, { lostLineage: true });
-      const restored = await fictionalDevice(devices); await restored.vault.mergeSyncPayload(await prior.vault.exportSyncPayload());
+      const restored = await sharedIdentityDevice(devices,source,{seed:false});
+      await expect(restored.vault.mergeSyncPayload(await prior.vault.exportSyncPayload())).rejects.toMatchObject({code:'PATIENT_RECORD_UPDATE_REQUIRED'});
+      await restored.vault.restoreVaultBackup(await prior.vault.exportVaultBackup(),prior.password,{confirmBackupReview:acceptHistoricalFile});
+      restored.uid=restored.vault.getCurrentUser().userId;
       await assertRetained(restored, fixture, expected, { lostLineage: true });
     } finally { closeDevices(devices); }
   });
@@ -205,7 +208,7 @@ describe('PR4 concurrent omission and original references retain all authored al
     const devices = [];
     try {
       const a = await fictionalDevice(devices), fixture = await fictionalPlan(a), result = await ordinaryResult(a, fixture.patientId, 'równoległy');
-      const b = await fictionalDevice(devices); await b.vault.mergeSyncPayload(await a.vault.exportSyncPayload());
+      const b = await sharedIdentityDevice(devices,a);
       const resultRawA = await rawNote(a, result.id), sourceFields = clinicalFields(result);
       const omitted = await mutate(a, fixture.planId, fixture.patientId, 'omitStep', { stepId: fixture.stepId, text: REASON, dateISO: FICTIONAL_DAY });
       expect(omitted.saved).toBe(true); const evidence = (await omissions(a, fixture))[fixture.stepId];
@@ -244,7 +247,7 @@ describe('PR4 concurrent omission and original references retain all authored al
       const performed = await mutate(a, creator.planId, fixture.patientId, 'result', { stepId: sourceStep.stepId, text: 'Fikcyjny oryginalny wynik B.', dateISO: FICTIONAL_DAY });
       expect(performed.saved).toBe(true);
       const second = await a.vault.getPatientNote(performed.resultNoteId), originals = [first, second], fields = originals.map(clinicalFields);
-      const before = await a.vault.exportSyncPayload(), ids = noteIds(before), b = await fictionalDevice(devices); await b.vault.mergeSyncPayload(before);
+      const before = await a.vault.exportSyncPayload(), ids = noteIds(before), b = await sharedIdentityDevice(devices,a,{seed:false}); await b.vault.mergeSyncPayload(before);
       for (const [device, original] of [[a, first], [b, second]]) {
         const linked = await mutate(device, fixture.planId, fixture.patientId, 'linkResult', { stepId: fixture.stepId, noteId: original.id,
           linkedRev: original.rev, linkedUpdatedAtISO: original.updatedAtISO, dateISO: FICTIONAL_DAY, confirmReceived: true });

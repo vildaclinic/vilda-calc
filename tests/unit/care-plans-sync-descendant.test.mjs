@@ -60,7 +60,7 @@ async function fixture() {
   f.noteId = 'care-note-' + creator;
   f.baseline = await a.vault.exportSyncPayload();
   at('2026-11-03T12:03:00.000Z');
-  f.b = await device(); await f.b.vault.mergeSyncPayload(f.baseline);
+  f.b = await device(); await shareIdentity(f.b,a); await f.b.vault.mergeSyncPayload(f.baseline);
   return f;
 }
 async function removeNote(d, f) {

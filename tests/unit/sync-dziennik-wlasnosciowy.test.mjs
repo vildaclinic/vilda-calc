@@ -3270,15 +3270,34 @@ const P6 = {
   // przychodzi do B pełnym ładunkiem (mergeSyncPayload, poza dziennikiem zdarzeń). Ochrona odbiorcy (P-TRWALE-WIZYTY:
   // retencja nie usuwa ostatniego stanu wizyty) zostawia v na B; po spoczynku v na obu. Wyrocznia: v nie znika (w historii
   // nie ma operacji, która by ją zdejmowała).
-  'nagrobek retencji bez ochrony wizyt dla jedynego stanu wizyty v na B': { baza: p6wizyty, kroki: async (u, t) => {
+  'nagrobek retencji bez ochrony wizyt dla jedynego stanu wizyty v na B': { baza: async (S) => {
+    S.archiwalnyTransport = true;
+    return p6wizyty(S);
+  }, kroki: async (u, t, {zTozsamosciaWizyty = false} = {}) => {
     await popraw(u, u.A, u.w, 23); await p6spoczynek(u, t);
     krok(60e3);
     const sn = (await u.B.v.getPatient(u.P)).snapshots;
     expect(new Set(sn.map((q) => q.payload.visit && q.payload.visit.visitId)).size, 'v i w — różne wizyty karty P').toBe(2);
     const v = sn.find((q) => q.snapshotId === u.v);
     const nagrobek = { patientId: u.P, snapshotId: u.v, deletedAtISO: new Date(Date.now()).toISOString(), savedAtISO: v.savedAtISO, updatedAtISO: v.savedAtISO, rev: 0, powod: 'retencja' };
-    await u.B.v.mergeSyncPayload({ patients: [], snapshotTombstones: [nagrobek] });
-    ustawStan(u.B, await eksport(u.B));
+    const historyczny = { patients: [], snapshotTombstones: [nagrobek] };
+    await u.B.v.mergeSyncPayload(historyczny);
+    if (zTozsamosciaWizyty) {
+      // This variant previously retained a visit identity on the same device.
+      const visitCipher = await u.B.v.encryptPayloadForCurrentUser({version: 1, visitId: v.payload.visit.visitId});
+      await zmienMeta(u.B, meta => ({...meta, snapshotTombstones: meta.snapshotTombstones.map(row =>
+        row.snapshotId === u.v ? {...row, visitCipher} : row)}));
+    }
+    // The historical app persisted the marker on B. Both new readers start from
+    // their own former storage. The current transport can only send from there.
+    u.S.archiwalnyTransport = false;
+    u.A = await urzadzenie(u.S, 'A', u.A);
+    u.B = await urzadzenie(u.S, 'B', u.B);
+    u.S.kursor.clear();
+    expect((await u.B.v.exportSyncPayload()).snapshotTombstones.map(row => row.snapshotId)).toContain(u.v);
+    const before = kanon(await eksport(u.A));
+    await expect(u.A.v.mergeSyncPayload(historyczny)).rejects.toMatchObject({code: 'PATIENT_RECORD_UPDATE_REQUIRED'});
+    expect(kanon(await eksport(u.A))).toEqual(before);
     await p6spoczynek(u, t);
   } },
 };
@@ -3536,14 +3555,14 @@ const P6_LITERALY = {
     bloby: [],
   },
 };
-async function p6swiat(nr, sc, tryb) {
+async function p6swiat(nr, sc, tryb, opcje) {
   ustaw(START);
   const S = swiat(600 + nr);
   const los = rng(0x6006 + nr);
   vi.spyOn(Math, 'random').mockImplementation(() => (S.losAlt || los)());
   const u = await sc.baza(S);
   u.S = S;
-  await sc.kroki(u, tryb);
+  await sc.kroki(u, tryb, opcje);
   for (const U of [u.A, u.B, u.C].filter(Boolean)) ustawStan(U, await eksport(U));
   return u;
 }
@@ -5805,7 +5824,7 @@ for (const flota of ['221', '276', 'N']) {
 }
 
 describe('Odczyt danych starszego urządzenia przez bieżącą aplikację', () => {
-  it('odzyskuje kartę sejfu 276 z potwierdzonej pełnej kopii, a ponowne dostarczenie powiązanego zdarzenia zachowuje jedną wersję', async () => {
+  it('odzyskuje kartę po aktualizacji urządzenia 276 i zachowuje jedną wersję przy ponownym dostarczeniu zdarzenia', async () => {
     const atrapa = utworzAtrapeWorkera({tryb:'v37a',eventsEnabled:true,zegar:()=>Date.now()});
     const old = await utworzUrzadzenie({atrapa,nazwa:'sejf-276',sync:false,zrodla:zrodlaStarszej('S276')});
     const current = await utworzUrzadzenie({atrapa,nazwa:'bieżący',zBlizniaka:old});
@@ -5819,6 +5838,12 @@ describe('Odczyt danych starszego urządzenia przez bieżącą aplikację', () =
     atrapa.dopisz({slotId:material.slotId,payload:delta276});
     await current.sync.detectApi();
     expect(await current.vault.getPatient(first.patientId)).toBeNull();
+    await expect(current.sync.syncPull()).rejects.toMatchObject({code:'PATIENT_RECORD_UPDATE_REQUIRED'});
+    expect(await current.vault.getPatient(first.patientId)).toBeNull();
+    expect(current.kursor()).toBe(0);
+    const updated=await utworzUrzadzenie({atrapa,nazwa:'276 po aktualizacji',zBlizniaka:old});
+    expect((await updated.vault.getPatient(first.patientId)).snapshots).toHaveLength(1);
+    await updated.sync.syncPush();
     expect(await current.sync.syncPull()).toMatchObject({action:'merged'});
     expect(current.zadania().some(z=>z.trasa==='snapshot' && z.status===200)).toBe(true);
     expect(current.zadania().some(z=>z.trasa==='blob' && z.status===200)).toBe(true);
@@ -7730,11 +7755,7 @@ describe('A ≡ B, tryb ścisły: nagrobek retencji starszej aplikacji z pełnej
     expect(await scisleW1(u.S, u.A, u.B, d), 'kształt starszej aplikacji: bez przyczyny').toEqual([]);
     expect(u.S.stat.dowody.map((x) => [x.klasa, x.status, x.dowod]), 'klasa, status i dowód').toEqual([[NAGROBEK_RETENCJI_STARSZEJ, WYR.OGRANICZENIE_STARSZEJ, { ok: true, pozaOknem: true, wKarcieObu: true }]]);
     await sprzatnijUrzadzenia(); vi.restoreAllMocks();
-    const ub = await p6swiat(352, P6[nazwa], 'zdarzenia');
-    const visitId = gdzie(ub.B, ub.v).snapshots.find((q) => q.snapshotId === ub.v).payload.visit.visitId;
-    const visitCipher = await ub.B.v.encryptPayloadForCurrentUser({ version: 1, visitId });
-    await zmienMeta(ub.B, (m) => ({ ...m, snapshotTombstones: m.snapshotTombstones.map((e) => (e.snapshotId === ub.v ? { ...e, visitCipher } : e)) }));
-    ustawStan(ub.B, await eksport(ub.B));
+    const ub = await p6swiat(352, P6[nazwa], 'zdarzenia', {zTozsamosciaWizyty: true});
     expect((ub.B.stan.snapshotTombstones || []).filter((e) => e.snapshotId === ub.v).map((e) => !!e.visitIdentity), 'kontrola: nagrobek w kształcie bieżącej wersji').toEqual([true]);
     const db = await w1Klasy(ub.S, ub.A, ub.B, { tabela: 'p6' });
     expect((await scisleW1(ub.S, ub.A, ub.B, db)).map((x) => [x.przyczyna, x.klucz.split(' ')[0]]), 'kształt bieżącej wersji: przyczyna W1').toEqual([['W1', 'kosz']]);
@@ -7762,6 +7783,7 @@ describe('A ≡ B, tryb ścisły: nagrobek retencji starszej aplikacji z pełnej
   it('założenie klasy (świat 955): porządkowanie bieżącej aplikacji przycina wersję zapisaną bez payload.visit (jak stary rekord) z zaszyfrowaną tożsamością wizyty wyliczoną przy odczycie karty — nagrobek w kształcie bieżącej wersji (visitCipher, visitIdentity), więc klasa go nie obejmuje', async () => {
     ustaw(START);
     const S = swiat(955);
+    S.archiwalnyTransport = true;
     const los = rng(0x6955);
     vi.spyOn(Math, 'random').mockImplementation(() => (S.losAlt || los)());
     const u = await p6r4(S);
@@ -7777,6 +7799,8 @@ describe('A ≡ B, tryb ścisły: nagrobek retencji starszej aplikacji z pełnej
       tozsamosc.push('visit' in (await u.A.v.decryptPayloadForCurrentUser(po.payloadCipher.iv, po.payloadCipher.data)));
     }
     expect(tozsamosc, 'kontrola: v i w zapisane bez payload.visit').toEqual([false, false]);
+    S.archiwalnyTransport = false;
+    u.A = await urzadzenie(S, 'A', u.A);
     krok(60e3);
     expect((await u.A.v.pruneSnapshotsForPatient(u.P, { recentHours: 0 })).prunedIds, 'kontrola: porządkowanie przycina v').toEqual([u.v]);
     const m = await u.A.d.adapter.getUserMeta(uid);

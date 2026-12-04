@@ -1,3 +1,4 @@
+import { profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { webcrypto } from 'node:crypto';
@@ -73,7 +74,7 @@ async function sejf(nazwa, { pliki = PLIKI, ustawienia = {}, zKopii = null } = {
     await vault.importSyncCode(await zKopii.vault.exportSyncCode(d.haslo), d.haslo, { label: `Fikcyjny bliźniak ${licznik}` });
   } else {
     d.haslo = `Fikcyjne#Zapis!${licznik}`;
-    await vault.createUser(d.haslo, { label: `Fikcyjny sejf ${nazwa} ${licznik}`, iterations: 10000 });
+    await profilTegoSamegoKonta(win, d.haslo, { label: `Fikcyjny sejf ${nazwa} ${licznik}`, iterations: 10000 });
   }
   d.uid = vault.getCurrentUser().userId;
   return d;
@@ -100,7 +101,7 @@ const przerobNotatke = (id, fn) => (l) => { l.patientNotes = l.patientNotes.map(
 const zapisana = (U, id) => U.adapter.getPatientNoteForUser(U.uid, id);
 
 async function dwaUrzadzenia(notatka = {}) {
-  const A = await sejf('A'), B = await sejf('B', { zKopii: A });
+  const A = await sejf('A'), B = await sejf('B');
   krok(); const patientId = (await A.vault.savePatient({ name: 'Fikcyjna Pacjentka Zapis', user: { sex: 'F', age: 9, height: 130, weight: 28 } })).patientId;
   krok(); const { id } = await A.vault.savePatientNote({ patientId, title: 'Wizyta', body: 'Baza.', category: 'observation', ...notatka });
   krok(); await wyslij(A, B);
@@ -227,7 +228,7 @@ describe('E3-PR0b2b — ta sama widoczna wersja po ratunku D-21 i imporcie karty
   const pacjent = (height, weight) => ({ name: 'Fikcyjny Ratunek', user: { lastName: 'Fikcyjny', firstName: 'Ratunek', dobISO: '2016-03-12', sex: 'M', height, weight } });
 
   it('ratunek D-21 pod otwartym edytorem i formularzem wykonania: z baseNote zapis i wykonanie bez fałszywego konfliktu', async () => {
-    const A = await sejf('A', { pliki: PLIKI_RATUNKU, ustawienia: RETENCJA }), B = await sejf('B', { zKopii:A, pliki: PLIKI_RATUNKU, ustawienia: RETENCJA });
+    const A = await sejf('A', { pliki: PLIKI_RATUNKU, ustawienia: RETENCJA }), B = await sejf('B', { pliki: PLIKI_RATUNKU, ustawienia: RETENCJA });
     krok(); const { patientId } = await A.vault.savePatient(pacjent(120, 22), { dedup: false });
     krok(); await A.vault.savePatient(pacjent(125, 24), { dedup: false, patientId });
     krok(1000);
@@ -254,7 +255,7 @@ describe('E3-PR0b2b — ta sama widoczna wersja po ratunku D-21 i imporcie karty
     const s = await dwaUrzadzenia();
     const naEkranie = await s.B.vault.getPatientNote(s.id);
     const plik = await s.A.vault.exportPatientEnvelope(s.patientId);
-    const I = await sejf('I', { zKopii: s.A });
+    const I = await sejf('I');
     krok(); await I.vault.importPatientFromEnvelope(plik, s.A.haslo);
     await wyslij(I, s.B);
     const po = await s.B.vault.getPatientNote(s.id);
@@ -637,7 +638,7 @@ describe('E3-PR0b2b — luki modułu planów z etapami: dowód kroku według chw
   // pierwszej poprawce, potem na C przychodzi złączenie z drugą poprawką: chwila zapisu ta sama, chwila treści — nie.
   it.each([['trzy urządzenia: złączenie z drugą poprawką liczy A', false], ['cztery urządzenia: złączenie z drugą poprawką liczy D', true]])(
     'dwa złączenia z tą samą chwilą zapisu i różną treścią (%s): po chwili zapisu zmiany nie widać, po chwili treści — widać', async (_opis, cztery) => {
-      const A = await sejf('A'), B = await sejf('B', { zKopii: A }), C = await sejf('C', { zKopii: A }), D = cztery ? await sejf('D', { zKopii: A }) : null, s = await dokument(A);
+      const A = await sejf('A'), B = await sejf('B'), C = await sejf('C'), D = cztery ? await sejf('D') : null, s = await dokument(A);
       for (const U of [B, C, D]) if (U) await wyslij(A, U);
       krok(); await zapiszDok(A, s, { body: 'V2: pierwsza poprawka na A.' });
       await wyslij(A, C);
@@ -670,20 +671,20 @@ describe('E3-PR0b2b — luki modułu planów z etapami: dowód kroku według chw
       return { przed, po: [po1, await stan(A, s.id)] };
     }],
     ['„wykonane” z innego urządzenia', async () => {
-      const A = await sejf('A'), B = await sejf('B', { zKopii: A }), s = await dokument(A);
+      const A = await sejf('A'), B = await sejf('B'), s = await dokument(A);
       await wyslij(A, B); const przed = await stan(A, s.id);
       krok(); await B.vault.completePatientNote(s.id); await wyslij(B, A);
       return { przed, po: [await stan(A, s.id)] };
     }],
     ['zapis z edytora bez zmian, tu i z innego urządzenia', async () => {
-      const A = await sejf('A'), B = await sejf('B', { zKopii: A }), s = await dokument(A);
+      const A = await sejf('A'), B = await sejf('B'), s = await dokument(A);
       await wyslij(A, B); const przed = await stan(A, s.id);
       krok(); await zapiszDok(A, s); const tutaj = await stan(A, s.id);
       krok(); await zapiszDok(B, s); await wyslij(B, A);
       return { przed, po: [tutaj, await stan(A, s.id)] };
     }],
     ['złączenie: treść stąd, „wykonane” z innego urządzenia — na tym i na drugim urządzeniu', async () => {
-      const A = await sejf('A'), B = await sejf('B', { zKopii: A }), s = await dokument(A);
+      const A = await sejf('A'), B = await sejf('B'), s = await dokument(A);
       await wyslij(A, B);
       krok(); await zapiszDok(A, s, { body: 'A: późniejsza treść.' });
       const przed = await stan(A, s.id);
@@ -692,7 +693,7 @@ describe('E3-PR0b2b — luki modułu planów z etapami: dowód kroku według chw
       return { przed, po: [naA, await stan(B, s.id)] };
     }],
     ['„Scal kopię konta” z kopii z „wykonane” z innego urządzenia', async () => {
-      const A = await sejf('A'), B = await sejf('B', { zKopii: A }), s = await dokument(A);
+      const A = await sejf('A'), B = await sejf('B'), s = await dokument(A);
       await wyslij(A, B); const przed = await stan(A, s.id);
       krok(); await B.vault.completePatientNote(s.id);
       krok(); const kopiaKonta = await B.vault.exportVaultBackup();
@@ -700,7 +701,7 @@ describe('E3-PR0b2b — luki modułu planów z etapami: dowód kroku według chw
       return { przed, po: [await stan(A, s.id)] };
     }],
     ['ratunek D-21 prawdziwą ścieżką („Usuń pacjenta” na A, późniejszy zapis karty na B)', async () => {
-      const A = await sejf('A', { pliki: PLIKI_RATUNKU, ustawienia: RETENCJA }), B = await sejf('B', { zKopii:A, pliki: PLIKI_RATUNKU, ustawienia: RETENCJA });
+      const A = await sejf('A', { pliki: PLIKI_RATUNKU, ustawienia: RETENCJA }), B = await sejf('B', { pliki: PLIKI_RATUNKU, ustawienia: RETENCJA });
       const karta = (height) => ({ name: 'Fikcyjny Ratunek', user: { lastName: 'Fikcyjny', firstName: 'Ratunek', dobISO: '2016-03-12', sex: 'M', height, weight: 24 } });
       krok(); const { patientId } = await A.vault.savePatient(karta(120), { dedup: false });
       krok(); await A.vault.savePatient(karta(125), { dedup: false, patientId });
@@ -738,7 +739,7 @@ describe('E3-PR0b2b — luki modułu planów z etapami: dowód kroku według chw
   // samej milisekundzie na dwóch urządzeniach. Scalenie zostawia wersję z wyższym rev, a obie wersje mają tę samą chwilę
   // treści — dowód z chwilą treści złapany przy wersji przegranej nie pokaże zmiany. Rev ją pokazuje.
   it('znane ograniczenie: dwie różne treści z tej samej milisekundy na dwóch urządzeniach mają tę samą chwilę treści', async () => {
-    const A = await sejf('A'), B = await sejf('B', { zKopii: A }), s = await dokument(A);
+    const A = await sejf('A'), B = await sejf('B'), s = await dokument(A);
     await wyslij(A, B);
     krok(); await zapiszDok(A, s, { body: 'A: pierwsza poprawka.' });
     krok(); const ta = teraz;
@@ -974,13 +975,13 @@ describe('E3-PR0b2b — luki modułu planów z etapami: dowód kroku według chw
       return { przed, po: await stan(A, s.id) };
     }],
     ['późniejsza treść z innego urządzenia (scalenie synchronizacji)', async (zmiana) => {
-      const A = await sejf('A'), B = await sejf('B', { zKopii: A }), { s, przed } = await zakotwiczony(A);
+      const A = await sejf('A'), B = await sejf('B'), { s, przed } = await zakotwiczony(A);
       await wyslij(A, B);
       krok(); await zapiszDok(B, s, zmiana); await wyslij(B, A);
       return { przed, po: await stan(A, s.id) };
     }],
     ['złączenie: treść z innego urządzenia, „wykonane” stąd (scalenie synchronizacji)', async (zmiana) => {
-      const A = await sejf('A'), B = await sejf('B', { zKopii: A }), { s } = await zakotwiczony(A);
+      const A = await sejf('A'), B = await sejf('B'), { s } = await zakotwiczony(A);
       await wyslij(A, B);
       krok(); await zapiszDok(B, s, zmiana);
       krok(); await A.vault.completePatientNote(s.id);
@@ -996,7 +997,7 @@ describe('E3-PR0b2b — luki modułu planów z etapami: dowód kroku według chw
     // nowy termin z edytora też zapisuje chwilę oznaczenia, więc wtedy scalenie idzie drogą „późniejsza treść z innego
     // urządzenia” wyżej.
     ['„Przełóż” stąd, późniejsza treść z innego urządzenia (scalenie synchronizacji, oznaczenie zostaje tutejsze)', async (zmiana) => {
-      const A = await sejf('A'), B = await sejf('B', { zKopii: A }), { s } = await zakotwiczony(A);
+      const A = await sejf('A'), B = await sejf('B'), { s } = await zakotwiczony(A);
       await wyslij(A, B);
       krok(); await A.vault.snoozePatientNote(s.id, '2026-12-05');
       const przed = await stan(A, s.id), oznaczenie = (await zapisana(A, s.id)).stateAtISO;
@@ -1008,7 +1009,7 @@ describe('E3-PR0b2b — luki modułu planów z etapami: dowód kroku według chw
       return { przed, po };
     }, ['termin']],
     ['import pliku pacjenta z nowszą treścią', async (zmiana) => {
-      const A = await sejf('A'), B = await sejf('B', { zKopii: A }), { s, przed } = await zakotwiczony(A);
+      const A = await sejf('A'), B = await sejf('B'), { s, przed } = await zakotwiczony(A);
       await wyslij(A, B);
       krok(); await zapiszDok(B, s, zmiana);
       krok(); const plik = await B.vault.exportPatientEnvelope(s.patientId);
@@ -1016,7 +1017,7 @@ describe('E3-PR0b2b — luki modułu planów z etapami: dowód kroku według chw
       return { przed, po: await stan(A, s.id) };
     }],
     ['„Scal kopię konta” z kopii z nowszą treścią', async (zmiana) => {
-      const A = await sejf('A'), B = await sejf('B', { zKopii: A }), { s, przed } = await zakotwiczony(A);
+      const A = await sejf('A'), B = await sejf('B'), { s, przed } = await zakotwiczony(A);
       await wyslij(A, B);
       krok(); await zapiszDok(B, s, zmiana);
       krok(); const kopiaKonta = await B.vault.exportVaultBackup();
@@ -1063,7 +1064,7 @@ describe('E3-PR0b2b — luki modułu planów z etapami: dowód kroku według chw
   // Hydracja (starszy klient pominął rozszerzenie planu opieki): rozszerzenie wraca tylko do rekordu równego we wszystkich
   // polach odczytu poza careContext i polami chwil — zapis bez zmiany pól widocznych, z tą samą chwilą zapisu i treści.
   it('hydracja rozszerzenia planu opieki nie zmienia pól widocznych ani chwili treści; rekord z inną treścią nie jest hydratowany', async () => {
-    const A = await sejf('A'), B = await sejf('B', { zKopii: A });
+    const A = await sejf('A'), B = await sejf('B');
     krok(); const patientId = (await A.vault.savePatient({ name: 'Fikcyjna Pacjentka Plan', user: { sex: 'F', age: 12, height: 150, weight: 40 } }, { dedup: false })).patientId;
     krok(); const utworzony = await A.vault.mutateCarePlan({ patientId, operationId: operacja(), action: 'create', title: 'Fikcyjny plan', goal: 'Fikcyjny cel planu.' });
     expect(utworzony.saved).toBe(true);

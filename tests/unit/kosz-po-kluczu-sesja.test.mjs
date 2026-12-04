@@ -168,6 +168,8 @@ import { repo, SEJF, profilTegoSamegoKonta, sztucznyZegar, przesunZegar, urzadze
 import { ola } from './s4d7-wspolne.mjs';
 import { KOSZ_PAMIETA_PRZYPISANIE, POPRAWKA_PO_KOSZU_W_KARCIE_SCALONEJ } from '../support/czesci-wydania.mjs';
 
+// Przygotowanie kopii drugiego konta obejmuje rzeczywisty eksport i import plików .wiw.
+vi.setConfig({ testTimeout: 30_000 });
 Error.stackTraceLimit = 100;
 const M = 60e3;
 const HASLO_B = 'Druga#Lekarka!2026bb';
@@ -257,10 +259,19 @@ async function urzadzenieH(nazwa) {
     };
   } });
   v.setStorageAdapter(px);
+  // Konta testują wznowienie na działającej kartotece. Na pustym koncie po
+  // zakończonej migracji dawnych pól notatek serwis startowy nie ma już nic do przeniesienia.
+  async function przygotujPusteKonto(uid) {
+    expect(await baza.listPatientNotesForUser(uid)).toEqual([]);
+    const meta = await baza.getUserMeta(uid);
+    await baza.putUserMeta(uid,{...meta,clinicalScrubDoneV1:true});
+  }
   const kontoB = await v.createUser(HASLO_B, { label: `Fikcyjna Druga ${nr}`, iterations: 1000 });
+  await przygotujPusteKonto(kontoB.userId);
   v.lock('manual');
   const haslo = `Kosz#Karty!2026${nr}aa`;
   const kontoA = await profilTegoSamegoKonta(win,haslo, { label: `${nazwa}${nr}`, iterations: 1000 });
+  await przygotujPusteKonto(kontoA.userId);
   Object.assign(v, { __reader:()=>czytnikRekordowTegoKonta(win), __nazwa: nazwa, __app: 'N', __licz: licz, __px: px, __baza: baza, __haslo: haslo, __uid: kontoA.userId, __uidB: kontoB.userId, __hak: hak, __wyw: wyw });
   return v;
 }
@@ -614,7 +625,7 @@ describe('P-KOSZ-PO-KLUCZU — S1: zmiana sesji między odczytem wersji karty a 
     await zalogujA(u.P);
     expect(await stanX(u.P, u.sid), 'P po zalogowaniu A: x 74 w X do następnego scalenia, kosz z ładunku K').toEqual({ karta: { masa: 74, rev: 1 }, kosz: { masa: 23, rev: 2 } });
     await rundyIKontrola(u, KOSZ_74);
-  },30_000);
+  });
 
   it('S1-c: ponowne zalogowanie A w tym samym miejscu — SESSION_CHANGED, tylko lista konta A; po rundach kosz 74, bez X', async () => {
     const u = await e4bZW();

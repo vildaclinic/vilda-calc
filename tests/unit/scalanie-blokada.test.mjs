@@ -1,4 +1,5 @@
-import { profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
+import { signFictionalTransfer } from '../support/fictional-patient-transfer.mjs';
+import { czytnikRekordowTegoKonta, profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -135,7 +136,7 @@ async function urzadzenie(opcje = {}) {
   const { owiniety, pulapka } = magazynZPulapkami(v.createInMemoryAdapter());
   v.setStorageAdapter(owiniety);
   await profilTegoSamegoKonta(win,`Scalanie#Blokada!2026${licznik}aa`, { label: `dev${licznik}`, iterations: 10000 });
-  return { v, pulapka };
+  return { v, win, pulapka };
 }
 
 // Pomiar z trwałym uid — edycja wskazuje wiersz po uid, jak oś czasu Karty Pacjenta.
@@ -431,10 +432,11 @@ describe('Limit czasu blokady w scalaniu (Web Locks)', () => {
     await chwila(5);
     await B.v.moveSnapshotToTrash(x, srodkowaX);
     await B.v.moveSnapshotToTrash(y, starszaY);
-    const ladunekB = await B.v.exportSyncPayload();
+    const zapis = await B.v.exportSyncPayload();
     // Nagrobek bez treści (urządzenie, które nie umiało jej dołączyć): treść kosza bierze A z własnej wersji.
-    ladunekB.snapshotTombstones.forEach((e) => { delete e.payload; });
-    ladunekB.snapshotTombstones.sort((a, b) => (a.patientId === x ? -1 : 0) - (b.patientId === x ? -1 : 0));
+    zapis.snapshotTombstones.forEach((e) => { delete e.payload; });
+    zapis.snapshotTombstones.sort((a, b) => (a.patientId === x ? -1 : 0) - (b.patientId === x ? -1 : 0));
+    const ladunekB = await signFictionalTransfer(czytnikRekordowTegoKonta(B.win), 'full', zapis);
     // Karta Adama zajęta w innej karcie, gdy scalanie dochodzi do nagrobków.
     const p = A.pulapka('listSnapshotsForUser', (_u, pid) => pid === x, 2);
     const scal = obserwuj(A.v.mergeSyncPayload(ladunekB, { lockTimeoutMs: 150 }));

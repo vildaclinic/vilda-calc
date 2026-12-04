@@ -1,3 +1,4 @@
+import { profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
 import { loadLegacyPatientFleetVault } from '../support/legacy-patient-fleet.mjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -72,17 +73,11 @@ function urzadzenie(pliki, ustawienia = {}, starsza = null) {
 }
 
 let licznik = 0;
-async function sejf(nazwa, { pliki = PLIKI, ustawienia = {}, starsza = null, para = null } = {}) {
+async function sejf(nazwa, { pliki = PLIKI, ustawienia = {}, starsza = null } = {}) {
   licznik += 1;
   const d = urzadzenie(pliki, ustawienia, starsza);
-  const label = `Fikcyjny sejf ${nazwa} ${licznik}`;
-  if (para) {
-    d.haslo = para.haslo;
-    await d.vault.importSyncCode(await para.vault.exportSyncCode(para.haslo), para.haslo, { label });
-  } else {
-    d.haslo = `Fikcyjne#Pozniej!${licznik}`;
-    await d.vault.createUser(d.haslo, { label, iterations: 10000 });
-  }
+  d.haslo = `Fikcyjne#Pozniej!${licznik}`;
+  await profilTegoSamegoKonta(d.win, d.haslo, { label: `Fikcyjny sejf ${nazwa} ${licznik}`, iterations: 10000 });
   d.uid = d.vault.getCurrentUser().userId;
   d.nazwa = nazwa;
   return d;
@@ -121,7 +116,7 @@ const PERMUTACJE = ['ABC', 'ACB', 'BAC', 'BCA', 'CAB', 'CBA'];
 const PACJENTKA = { name: 'Fikcyjna Pacjentka Później', user: { sex: 'F', age: 9, height: 130, weight: 28 } };
 async function swiat(nazwy = ['A', 'B'], notatka = {}, opcje = {}) {
   const s = { urz: [] };
-  for (const n of nazwy) { s[n] = await sejf(n, { ...opcje, para: s.urz[0] }); s.urz.push(s[n]); }
+  for (const n of nazwy) { s[n] = await sejf(n, opcje); s.urz.push(s[n]); }
   const A = s.urz[0];
   krok(); s.patientId = (await A.vault.savePatient(PACJENTKA, { dedup: false })).patientId;
   krok(); s.id = (await A.vault.savePatientNote({ patientId: s.patientId, title: 'Fikcyjna wizyta', body: 'Fikcyjna treść bazowa.', category: 'observation', ...notatka })).id;
@@ -506,7 +501,7 @@ describe('E3-PR0b2b — ratunek D-21 („Usuń pacjenta”) i import karty zacho
   // chwilę zapisu R + 1 ms + h treści (rev bez zmian).
   async function ratunek(trescB, trescC, nazwy = ['A', 'B', 'C']) {
     const s = { urz: [] };
-    for (const n of nazwy) { s[n] = await sejf(n, { para: s.urz[0], pliki: PLIKI_RATUNKU, ustawienia: RETENCJA }); s.urz.push(s[n]); }
+    for (const n of nazwy) { s[n] = await sejf(n, { pliki: PLIKI_RATUNKU, ustawienia: RETENCJA }); s.urz.push(s[n]); }
     krok(); s.patientId = (await s.A.vault.savePatient(pacjent(120, 22), { dedup: false })).patientId;
     krok(); await s.A.vault.savePatient(pacjent(125, 24), { dedup: false, patientId: s.patientId });
     krok(1000);
@@ -555,7 +550,7 @@ describe('E3-PR0b2b — ratunek D-21 („Usuń pacjenta”) i import karty zacho
   // chwila treści zostaje chwilą z pliku.
   it('[kontrola] import karty z pliku sprzed późniejszej edycji na B: na urządzeniu z importem zostaje edycja B', async () => {
     const s = await swiat(['A', 'B']);
-    s.C = await sejf('C', { para: s.A }); s.urz.push(s.C);
+    s.C = await sejf('C'); s.urz.push(s.C);
     const plik = await s.A.vault.exportPatientEnvelope(s.patientId);
     await zmien(s, s.B, 'B: edycja po wyeksportowaniu pliku.');
     krok();
@@ -566,7 +561,7 @@ describe('E3-PR0b2b — ratunek D-21 („Usuń pacjenta”) i import karty zacho
 
   it('ratunek notatki kroku planu opieki (kontekst planu tylko w treści): notatka wraca jak plan — bez pól chwili treści i oznaczenia', async () => {
     const s = { urz: [] };
-    for (const n of ['A', 'B']) { s[n] = await sejf(n, { para: s.urz[0], pliki: PLIKI_RATUNKU, ustawienia: RETENCJA }); s.urz.push(s[n]); }
+    for (const n of ['A', 'B']) { s[n] = await sejf(n, { pliki: PLIKI_RATUNKU, ustawienia: RETENCJA }); s.urz.push(s[n]); }
     krok(); s.patientId = (await s.A.vault.savePatient(pacjent(120, 22), { dedup: false })).patientId;
     krok(); await s.A.vault.savePatient(pacjent(125, 24), { dedup: false, patientId: s.patientId });
     krok(); const plan = (await s.A.vault.mutateCarePlan({ patientId: s.patientId, operationId: 'fikcyjna-op-ratunek-planu-1', action: 'create', title: 'Fikcyjny plan ratunku' })).plan;
@@ -589,7 +584,7 @@ describe('E3-PR0b2b — ratunek D-21 („Usuń pacjenta”) i import karty zacho
   it('import karty na urządzeniu z zegarem 10 min do tyłu: chwila zapisu nie cofa się przed wersję z pliku (stempel importu)', async () => {
     losowo(0.5);
     const s = await swiat(['A', 'B']);
-    s.C = await sejf('C', { para: s.A }); s.urz.push(s.C);
+    s.C = await sejf('C'); s.urz.push(s.C);
     await zmien(s, s.A, 'A: treść w pliku.');
     const uPliku = (await zapisana(s.A, s.id)).updatedAtISO;
     const plik = await s.A.vault.exportPatientEnvelope(s.patientId);
@@ -610,7 +605,7 @@ describe('E3-PR0b2b — plany opieki i listy pacjentów zostają przy dawnej reg
   // Plan opieki scala kroki po swojemu (oba kroki B i A zostają); reguła wyboru rekordu planu zostaje dawna — wynik
   // ten sam co przed zmianą, na obu urządzeniach ten sam rekord.
   it('[kontrola] plan opieki: wersja z ładunku zmieniona później, ale z niższym rev — wynik scalenia planu jak dotąd', async () => {
-    const A = await sejf('A', { pliki: PLIKI_PLANOW }), B = await sejf('B', { para: A, pliki: PLIKI_PLANOW });
+    const A = await sejf('A', { pliki: PLIKI_PLANOW }), B = await sejf('B', { pliki: PLIKI_PLANOW });
     krok(); const patientId = (await A.vault.savePatient(PACJENTKA, { dedup: false })).patientId;
     krok(); let plan = (await A.vault.mutateCarePlan({ patientId, operationId: operacja(), action: 'create', title: 'Fikcyjny plan dawnej reguły' })).plan;
     await wyslij(A, B);
@@ -789,7 +784,7 @@ describe('E3-PR0b2b — starsza aplikacja we flocie: oznaczenie o tej samej wart
   // jest starsze urządzenie. Ta sama wartość oznaczenia to tylko pole chwili oznaczenia, bez nowej chwili zapisu.
   async function flota(app) {
     const s = { urz: [] };
-    for (const [n, st] of [['A', '47791a93'], ['B', '47791a93'], ['C', app]]) { s[n] = await sejf(n, { para: s.urz[0], starsza: st }); s.urz.push(s[n]); }
+    for (const [n, st] of [['A', '47791a93'], ['B', '47791a93'], ['C', app]]) { s[n] = await sejf(n, { starsza: st }); s.urz.push(s[n]); }
     krok(); s.patientId = (await s.A.vault.savePatient(PACJENTKA, { dedup: false })).patientId;
     krok(); s.id = (await s.A.vault.savePatientNote({ patientId: s.patientId, title: 'Fikcyjna kontrola', body: 'Fikcyjna kontrola TSH.', category: 'followup' })).id;
     krok(); await wymiana(s);
@@ -1209,7 +1204,7 @@ describe('E3-PR0b2b — import karty zachowuje chwilę oznaczenia (cofnięcie �
     expect((await stan(s.B, s.id)).wykonane).toBe(true);
     await oznacz(s, s.A, 'cofnij');
     const plik = await s.A.vault.exportPatientEnvelope(s.patientId);
-    const I = await sejf('I', { para: s.A });
+    const I = await sejf('I');
     krok(); await I.vault.importPatientFromEnvelope(plik, s.A.haslo);
     expect((await stan(I, s.id)).wykonane, 'I: po imporcie otwarta').toBe(false);
     await wyslij(I, s.B);

@@ -66,14 +66,22 @@ describe('retencja na starszej aplikacji: v1 przycina, bieżąca nie', () => {
 
 describe('sejf 276: rejestr łańcucha, dziennik zdarzeń i wymiana zdarzeń z bieżącym sejfem', () => {
   it('bliźniak bieżącego urządzenia na sejfie 276 ma _eventLog i ten sam eksport na starcie; 276 czyta bieżący snap, bieżący odtwarza starą zmianę po pełnej synchronizacji', async () => {
-    const A = await urzadzenie('A', { sync: true });
-    const { patientId: pid } = await A.zapiszKarte(1);
-    krok();
     let lancuch = null;
-    const C = await urzadzenie('C276', { zBlizniaka: A, zrodla: zrodlaStarszej('S276', { lancuch: (l) => { lancuch = l; } }) });
+    const C = await urzadzenie('C276', { zrodla:zrodlaStarszej('S276', {lancuch:l => { lancuch=l; }}) });
+    const { patientId:pid }=await C.zapiszKarte(1);
+    krok();
+    const A=await urzadzenie('A po aktualizacji',{zBlizniaka:C,sync:true});
     expect(typeof C.vault._eventLog).toBe('object');
     expect(Array.isArray(lancuch)).toBe(true);
-    expect(eksportKanoniczny(await C.vault.exportSyncPayload(), OPCJE)).toBe(eksportKanoniczny(await A.vault.exportSyncPayload(), OPCJE));
+    const previous=JSON.parse(eksportKanoniczny(await C.vault.exportSyncPayload(),OPCJE));
+    const migrated=JSON.parse(eksportKanoniczny(await A.vault.exportSyncPayload(),OPCJE));
+    const historical=previous.patients[0].snapshots[0].payload, modern=migrated.patients[0].snapshots[0].payload;
+    expect(modern.visit.patientId).toBe(pid);
+    expect(historical.visit).toBeUndefined();
+    expect(typeof modern._pinnedState.h).toBe('string');
+    // 276 hashes its payload before the later format derives the visit identity.
+    delete modern.visit; delete modern._pinnedState.h; delete historical._pinnedState.h;
+    expect(migrated).toEqual(previous);
     // Urządzenie 276 nadal zapisuje zwykłe zdarzenie bez zaszyfrowanej tożsamości.
     const nowa = async (d, i) => {
       const przed = new Set(await wersje(d, pid));

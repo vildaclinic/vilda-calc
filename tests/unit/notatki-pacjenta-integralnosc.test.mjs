@@ -1,3 +1,4 @@
+import { profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
 import { describe, expect, it } from 'vitest';
 import { createRequire } from 'node:module';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
@@ -41,7 +42,7 @@ async function dev(label) {
   const adapter = vault.createInMemoryAdapter();
   vault.setStorageAdapter(adapter);
   licznik += 1;
-  await vault.createUser(`Notatki#Rata1!${label}${licznik}`, { label, iterations: 10000 });
+  await profilTegoSamegoKonta(win, `Notatki#Rata1!${label}${licznik}`, { label, iterations: 10000 });
   return { vault, adapter, uid: vault.getCurrentUser().userId };
 }
 

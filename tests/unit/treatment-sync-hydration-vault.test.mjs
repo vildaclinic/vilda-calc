@@ -1,3 +1,4 @@
+import { rebuildTestBackup } from '../support/rebuild-test-backup.mjs';
 import { profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
 import { deliverDirectDelta } from '../support/bound-legacy-event.mjs';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -275,7 +276,10 @@ describe('equal-version repair of a treatment document created within a visit', 
     const full = await computer.vault.exportSyncPayload(), revision = full.patientNotes.find(note => note.id === saved.revisionId);
     expect(revision).toMatchObject({ category: 'observation', profileContext: { kind: 'patient-profile' } });
     const phone = await device({ seed: false });
-    await mergePlain(phone, full, ['profileContext', 'visitContext']);
+    const backup = await rebuildTestBackup(computer.win.VildaCrypto, await computer.vault.exportVaultBackup(), computer.password, payload => {
+      for (const note of payload.patientNotes) { delete note.profileContext; delete note.visitContext; }
+    });
+    await phone.vault.mergeVaultBackup(backup, computer.password);
     const before = await stored(phone, revision.id), seen = events(phone);
     await phone.vault.mergeSyncPayload(full);
     const localRevision = (await phone.vault.exportSyncPayload()).patientNotes.find(note => note.id === revision.id);
