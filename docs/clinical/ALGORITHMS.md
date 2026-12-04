@@ -36943,6 +36943,94 @@ względem `audyt` `878c6882`.
 
 **Co pozostaje decyzją właściciela.** Akceptacja zmiany, scalenie i wdrożenie; czy zająć się ustaleniami poza zakresem i N2.
 
+## DocPro: edycja wizyty po zmianie punktów GH zapisuje historię spożycia ze Startu (P-GH-EDYCJA-LUSTRO, SW 1.1.688, `vilda_data_import_export.js` 142, 2026-12-04)
+
+**Skąd.** Pierwsze ustalenie poza zakresem P-GH-USUNIECIE-SPOZYCIE (wpis wyżej, #1201); zlecenie właściciela z 2026-12-04.
+Poprawka korzysta z tolerancji usuniętych luster z #1201 (scalony do `audyt` jako `ae26e072`).
+
+**Objaw** (`audyt` z #1201, powłoka `app.html`, fikcyjny pacjent). Gabinet → zapisana wizyta → „Edytuj wizytę”
+→ DocPro → monitor GH → usunięcie punktu → „Zakończ wizytę”. Nowa rewizja (`rev` 1) ma w `payload.intake.history` lustro
+usuniętego punktu, np. [135 mies., 142 cm, 33 kg] dla punktu 11 l. 3 mies. Kalkulator Startu liczy wtedy już bez lustra.
+Po zakończeniu wizyty Start wczytuje rewizję, a lustro wraca jako zwykły wiersz historii (bez `data-gh-id`). Dlatego
+`window.intakeHistory` Startu też je ma do końca sesji. Nowa wizyta zapisuje się poprawnie (#1201).
+
+**Przyczyna** (czytelna część `vilda_data_import_export.js`). `docProIntakeForVisit` ma wcześniejszą gałąź dla wizyty
+z pomiarem (płeć, wiek, wzrost, masa) takim samym jak w odtworzonej, wczytanej i ostatnio zapisanej wersji. Tak jest
+w edycji wizyty bez zmiany pomiaru. Ta gałąź nie czyta kalkulatora Startu. Zwraca `undefined`, więc w zapisie zostaje
+historia zebrana przez DocPro, odtworzona z sesji głównej. Gdy archiwum ma wiersze z tożsamością, zwraca tę samą historię
+z adnotacjami z archiwum. Lustra punktów GH zależą jednak od listy punktów, a nie od pomiaru wizyty. Po usunięciu punktu
+Start usuwa lustro, a historia DocPro nadal je ma.
+
+**Reguła** (komentarze `P-GH-EDYCJA-LUSTRO`):
+- `ghPointMeasurementsChanged(lista punktów zapisu DocPro, odtworzona wizyta)` sprawdza, czy zbiór [identyfikator,
+  wiek w miesiącach = lata·12 + miesiące, wzrost, masa] punktów różni się od zbioru odtworzonej wizyty
+  (`restoredVisitReference().applied`, a bez niej `lastLoadedData`). Bez znaczenia są: kolejność, liczba zapisana
+  tekstem, dawka, preparat, IGF-1, rodzaj punktu oraz uszkodzone wpisy listy (nie obiekty). Przy nieznanej liście wynik
+  to brak zmiany.
+- Gdy zbiór się zmienił (punkt usunięty, dodany albo z nowym wiekiem, wzrostem lub masą), `docProIntakeForVisit` pomija
+  wcześniejszą gałąź i idzie drogą nowej wizyty. Sprawdza zgodność z otwartą kartą Startu. Historię, `estKcalPerDay`
+  i PAL bierze z kalkulatora Startu. Stosuje `retainIntakeObservations` z tolerancją usuniętych luster (#1201)
+  i adnotacje z archiwum (`archivedIntakeObservations`). Gdy Start nie ma jeszcze aktualnego wyniku, zapis odmawia
+  jak w nowej wizycie („Trwa obliczanie spożycia…”) i można go ponowić.
+- Bez zmiany pomiarów punktów działanie się nie zmienia. Edycja bez zmian nadal nie tworzy nowej rewizji, a N2 z wpisu
+  wyżej pozostaje bez zmian.
+
+**Co się nie zmienia.** Wzory, PAL, sposób liczenia kcal/d, progi i jednostki. Format rekordu i wizyty, sesja główna,
+synchronizacja, monitor GH, `vilda_docpro_visit_guard.js`, `vilda_home_encounter.js` i zminifikowany kod.
+
+**Klasyfikacja i wpływ kliniczny.** Zmiana funkcjonalna (integralność zapisu wizyty), nie kliniczna w rozumieniu
+AGENTS §3: nie zmienia wzoru, współczynnika, progu, jednostki, danych ani źródła. Historia spożycia zasila jednak
+„Szacowane spożycie energii”. Edytowana wizyta ze zmienioną listą punktów zapisuje teraz historię, wynik kcal/d i PAL,
+które Start policzył i pokazywał po tej zmianie. Wcześniej zapisywała historię i wynik sprzed zmiany punktów. Zapisany
+wynik kcal/d może się więc różnić od dotychczasowego, jeśli lustro usuniętego punktu wpływało na obliczenie. Nie dzieje
+się tak w przypadku niżej. Źródło medyczne: nie dotyczy. Wymaga akceptacji właściciela.
+
+**Przypadek `wejście → oczekiwany wynik`** (dane fikcyjne). Punkty GH: 9 l. 3 mies. 130 cm 26 kg, 10 l. 3 mies. 136 cm
+29 kg, 11 l. 3 mies. 142 cm 33 kg, 12 l. 3 mies. 149 cm 38 kg. Wizyta 2026-09-03: 159,0 cm, 47,0 kg (rewizja 0, historia
+z lustrem [135, 142, 33], 2463 kcal/d). „Edytuj wizytę” → DocPro → usunięty punkt 11 l. 3 mies. → „Zakończ wizytę”. Wynik:
+rewizja 1 z trzema pozostałymi punktami w `ghTherapyPoints`. Jej `intake.history` to historia rewizji 0 bez [135, 142, 33],
+a pozostałe wiersze są identyczne. `estKcalPerDay` = 2463, historia równa się `intakeHistory` Startu. Start po wczytaniu
+rewizji nie ma [135, 142, 33]. Ta sama ścieżka przez „Zapisz zmiany” w menu powłoki daje rewizję 1. Następne
+„Zakończ wizytę” kończy wizytę bez nowej rewizji.
+
+**Strażnicy.**
+- `tests/e2e/gh-docpro-edycja-lustro-spozycia.spec.mjs` (3; powłoka `app.html`, prawdziwe przyciski monitora i Gabinetu,
+  sejf efemeryczny). A: usunięcie i „Zakończ wizytę” → rewizja 1 bez lustra, pozostałe wiersze identyczne, Start po
+  wczytaniu bez lustra. B: usunięcie, „Zapisz zmiany” w menu → rewizja 1; potem „Zakończ wizytę” bez nowej rewizji.
+  C: zmiana wzrostu i masy punktu → zapis bez odmowy, punkt z nowym pomiarem, historia równa historii Startu, wiersze poza
+  miesiącem punktu bez zmian. Kontrola negatywna (gałąź z #1201 bez tej poprawki): A i B czerwone (rewizja z lustrem),
+  C zielony. C pilnuje, że nowa droga nie odmawia zapisu.
+- `tests/unit/gh-edycja-lustro-spozycia.test.mjs` (7; prawdziwa funkcja z pliku). Sprawdza: tę samą listę w innej
+  kolejności i z tekstem, usunięty i dodany punkt, nowy wiek, wzrost lub masę, zmianę dawki, preparatu, IGF-1 i rodzaju,
+  nieznaną listę, wizytę bez listy oraz uszkodzone wpisy.
+
+**Ustalenia dla właściciela** (kod zminifikowany; opis zamiast odtwarzania, bez poprawki):
+1. **Zmiana wieku, wzrostu lub masy punktu w DocPro nie zmienia lustra na Starcie** (nowa i edytowana wizyta; potwierdzone
+   w powłoce). Miejsce: wykonywany bezpośrednio `vilda_advanced_growth.js`. Mostek `importTherapyPointsToAdvancedGrowth`
+   aktualizuje wiersz punktu w karcie zaawansowanej, np. 11 l. 3 mies., 143 cm, 34,5 kg z `data-gh-id`. Parowanie
+   (`vildaEnsureAdvancedIntakePairing` → pomocnik `Ggh4` z P-GH-TOZSAMOSC rata 2) łączy ten wiersz z lustrem w tabeli
+   spożycia po `data-gh-id`. Po sparowaniu wartości trafiają tylko do pustych pól. Uzupełnianie (`ma` → `ue`) wpisuje
+   wartość tylko w puste pole. Synchronizacja z karty zaawansowanej do tabeli spożycia działa tylko przy pustym wierszu
+   spożycia (`We(A)&&!je(N)`). Lustro z wartościami zachowuje więc stary pomiar punktu (142 cm, 33 kg). Start liczy
+   spożycie ze starego pomiaru, a zapis wizyty ma historię Startu. Propozycja do decyzji: dla pary po tożsamości
+   z innymi wartościami (`Ggh2` fałszywe) pomocnik `Ggh4` przepisuje wiek, wzrost i masę do lustra i zgłasza zmianę
+   (`mutated`), co przelicza spożycie. Zapis z DocPro musi wtedy traktować stary pomiar zmienionego punktu jak pomiar
+   usuniętego (`removedGhPointMeasurements`). W przeciwnym razie `retainIntakeObservations` odmówi. Test C to wykaże.
+2. **Punkt dodany w DocPro nie dostaje lustra na Starcie** (wsteczny punkt 11 l. 9 mies., 145,2 cm, 35,5 kg; nowa
+   i edytowana wizyta; także po powrocie na Start). Wiersz punktu z `data-gh-id` jest w karcie zaawansowanej,
+   a w tabeli spożycia go nie ma. Zapis ma historię Startu bez lustra nowego punktu, jak dotąd w nowej wizycie.
+   Hipoteza bez potwierdzenia w kodzie: parowanie dokłada wiersz spożycia tylko wtedy, gdy niesparowanych wierszy
+   spożycia jest mniej niż wierszy zaawansowanych. Tu jest ich tyle samo, bo tabela spożycia ma też wiersz bieżącej
+   wizyty. Nowy wiersz punktu łączy się więc z istniejącym wierszem według kolejności i nie dostaje lustra.
+
+**Wersje.** `vilda_data_import_export.js` 141 → 142 (`index.html`, `docpro.html`, `kalkulator-klirens.html`,
+`vilda_smoke_tests.js`); precache (append-only); `SW_VERSION` 1.1.687 → 1.1.688 (+ pin w
+`tests/unit/klirens-ui-model.test.mjs`); `tests/fixtures/wersje-zasobow.json`. Wszystko z `npm run podbij-wersje`
+względem `audyt` `ae26e072`.
+
+**Co pozostaje decyzją właściciela.** Akceptacja zmiany, scalenie i wdrożenie. Czy poprawić
+ustalenia 1 i 2 w `vilda_advanced_growth.js`.
+
 ## Karta porównania po „Odtwórz zapis”: spóźniony odczyt z sejfu nie przywraca porównania na Start ani w DocPro (P-POWLOKA-WYSCIG, SW 1.1.112, `vilda_summary_cards.js` 50, 2026-09-30)
 
 **Zgłoszenie (2026-09-29).** Test `tests/e2e/powloka-przelaczanie-paneli.spec.mjs` (`:147`, `:172`, oba z P-POWLOKA-PANELE)

@@ -5164,7 +5164,22 @@ obszarze zapisu wizyty z DocPro; zminifikowana część pliku bez zmian. Każde 
 
 Testy: `tests/e2e/gh-docpro-usuniecie-zapis-wizyty.spec.mjs`, `tests/unit/gh-usuniecie-spozycie.test.mjs`.
 
-## Łatka — zamknięcie okna Startu nie cofa nowszych wpisów powłoki (`vilda_home_dialog_history.js` 2 → 3, `vilda_home_gabinet.js` 39 → 40, `vilda_shell.js` 100 → 101, `vilda_auth_ui.js` 595 → 596, SW 1.1.688, 2026-12-04)
+## Łatka P-GH-EDYCJA-LUSTRO — DocPro: edycja wizyty po zmianie punktów GH (`vilda_data_import_export.js` 141 → 142, 2026-12-04)
+
+Opis działania i przyczyny: `docs/clinical/ALGORITHMS.md`, wpis P-GH-EDYCJA-LUSTRO. Zmiana wyłącznie w czytelnym
+obszarze zapisu wizyty z DocPro, na podstawie łatki P-GH-USUNIECIE-SPOZYCIE (wyżej). Zminifikowana część pliku
+i `vilda_advanced_growth.js` są bez zmian. Każde wstawienie ma komentarz `P-GH-EDYCJA-LUSTRO`.
+
+### `vilda_data_import_export.js` (artefakt zminifikowany z czytelnymi obszarami)
+
+| Kotwica | Co wstawiono lub zmieniono | Dlaczego |
+|---|---|---|
+| Po `function removedGhPointMeasurements(` | `ghPointMeasurementKey(points)` — posortowane [id, miesiące, wzrost, masa] punktów-obiektów, `null` dla nie-tablicy; `ghPointMeasurementsChanged(points,source)` — porównanie z `source.ghTherapyPoints` (brak listy = pusta) | Lustra w historii spożycia Startu zależą od tych czterech wartości punktów. |
+| `docProIntakeForVisit`, wcześniejsza gałąź „pomiar bez zmian” | `const ghChanged=ghPointMeasurementsChanged(ghPoints,baseline?JSON.parse(ref.applied):source)`; warunek gałęzi zaczyna się od `!newMeasurement&&!ghChanged&&` | Po zmianie punktów edytowana wizyta bierze historię Startu drogą nowej wizyty zamiast historii odtworzonej w DocPro. |
+
+Testy: `tests/e2e/gh-docpro-edycja-lustro-spozycia.spec.mjs`, `tests/unit/gh-edycja-lustro-spozycia.test.mjs`.
+
+## Łatka — zamknięcie okna Startu nie cofa nowszych wpisów powłoki (`vilda_home_dialog_history.js` 2 → 3, `vilda_home_gabinet.js` 39 → 40, `vilda_shell.js` 100 → 101, `vilda_auth_ui.js` 595 → 596, SW 1.1.689, 2026-12-04)
 
 `vilda_home_dialog_history.js` i `vilda_home_gabinet.js` są czytelne i zmieniają się wprost. Koordynator zapamiętuje
 przy otwarciu okna wpis powłoki (`shellNavId`, `shellAuthId`, `vildaNavSentinel`) i przy zamknięciu usuwa znacznik
