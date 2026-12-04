@@ -144,7 +144,11 @@ describe('P-KOSZ-PO-KLUCZU — flota mieszana z 221', () => {
     expect(marker(await u.P.exportSyncPayload())).toEqual(prior);
 
     u.K = await aktualizuj(u.K, 'N');
-    await u.P.mergeSyncPayload(await u.K.exportSyncPayload());
+    const updatedExport = await u.K.exportSyncPayload();
+    const updatedCard = updatedExport.patients.find(p => p.patientId === u.Y);
+    expect(updatedExport.patientRecordProof).toMatchObject({ version: 1, kind: 'full' });
+    expect(updatedCard.snapshots.find(s => s.snapshotId === u.sid).payload.visit).toBeUndefined();
+    await u.P.mergeSyncPayload(updatedExport);
     await rundy([u.P, u.K, u.C], 3);
     for (const n of ['P', 'K', 'C']) {
       const state = await u[n].exportSyncPayload();
