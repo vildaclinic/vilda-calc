@@ -5178,3 +5178,34 @@ i `vilda_advanced_growth.js` są bez zmian. Każde wstawienie ma komentarz `P-GH
 | `docProIntakeForVisit`, wcześniejsza gałąź „pomiar bez zmian” | `const ghChanged=ghPointMeasurementsChanged(ghPoints,baseline?JSON.parse(ref.applied):source)`; warunek gałęzi zaczyna się od `!newMeasurement&&!ghChanged&&` | Po zmianie punktów edytowana wizyta bierze historię Startu drogą nowej wizyty zamiast historii odtworzonej w DocPro. |
 
 Testy: `tests/e2e/gh-docpro-edycja-lustro-spozycia.spec.mjs`, `tests/unit/gh-edycja-lustro-spozycia.test.mjs`.
+
+## Łatka — zamknięcie okna Startu nie cofa nowszych wpisów powłoki (`vilda_home_dialog_history.js` 2 → 3, `vilda_home_gabinet.js` 39 → 40, `vilda_shell.js` 100 → 101, `vilda_auth_ui.js` 595 → 596, SW 1.1.689, 2026-12-04)
+
+`vilda_home_dialog_history.js` i `vilda_home_gabinet.js` są czytelne i zmieniają się wprost. Koordynator zapamiętuje
+przy otwarciu okna wpis powłoki (`shellNavId`, `shellAuthId`, `vildaNavSentinel`) i przy zamknięciu usuwa znacznik
+okna w miejscu, gdy nad oknem stoi nowszy wpis powłoki. Dla pięciu okien z własną historią udostępnia `markShell()`
+i `leaveOwnEntry(marker, mark)`; ich przełączenie to osobny PR. Gabinet nie przechowuje już własnego odczytu wpisu
+powłoki w `clearDirectoryReturn` (reguła: `docs/clinical/ALGORITHMS.md`, „Zamknięcie okna Startu nie cofa nowszych
+wpisów powłoki”).
+
+### `vilda_shell.js` (czytelny)
+
+| Kotwica | Co wstawiono | Dlaczego |
+|---|---|---|
+| Przed `var Sn_homeDirectory=null,Sn_homeReturn=null;` | `function Sn_startFormOpen(){try{return Gp_w("start")?.VildaHomePatientNative?.hasOpenInlineEditor?.()===true}catch{return false}}` | Karta w innym dokumencie pyta, czy na Starcie jest otwarte okno karty. |
+| Obiekt `a.VildaShell`, po `hasHomePatientNavigation:Sn_hasHomeNavigation,` | `hasOpenStartForm:Sn_startFormOpen,` | Publiczne pytanie dla `vilda_auth_ui.js`; nie zmienia stanu. |
+
+### `vilda_auth_ui.js` (artefakt zminifikowany z czytelnymi obszarami)
+
+| Kotwica | Co wstawiono | Dlaczego |
+|---|---|---|
+| Przed `if (homePatientRoute()) {` z przyciskiem „Otwórz przegląd pacjenta” | `var HomeFormNotice=null;` i w gałęzi `HomeFormNotice=e("p",{class:"vilda-auth-banner vilda-patient-home-form-notice",role:"status"});HomeFormNotice.hidden=true;` | Komunikat przy przyciskach karty. |
+| `onclick` przycisku „Otwórz przegląd pacjenta” | `homeStartFormBlocked(HomeFormNotice,"antro")\|\|` przed `openPatientInHome(t,"browse","antro")` | Przy otwartym oknie Startu przycisk pokazuje komunikat zamiast otwierać przegląd. |
+| `onclick` przycisku „Historia wizyt” | `homeStartFormBlocked(HomeFormNotice,'visits')\|\|` przed `openPatientInHome(t,'browse','visits')` | Jak wyżej, z tekstem „…historię wizyt.”. |
+| Lista dzieci `Cs`, po `CarePatientHost,` | `HomeFormNotice,` | Komunikat stoi bezpośrednio nad przyciskami. |
+| Przed `function capturePatientDirectoryReturn()` | `function homeStartFormOpen(route)` i `function homeStartFormBlocked(notice, section)` | Pyta `hasOpenStartForm()` gospodarza Startu, a nie samego Gabinetu w tej samej ramce. |
+
+Warstwę bieżącą łańcucha dowodowego odtwarza `node tools/clinical-audit-auth-delta.mjs --write`.
+
+Testy: `tests/unit/home-dialog-history.test.mjs`, `tests/e2e/historia-okien-startu.spec.mjs`,
+`tests/e2e/historia-okien-startu-mobile.spec.mjs`.
