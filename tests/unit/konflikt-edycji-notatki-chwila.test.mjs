@@ -1,3 +1,4 @@
+import { profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
@@ -51,7 +52,7 @@ let licznik = 0;
 async function sejf(pliki = ['vilda_crypto.js', 'vilda_vault.js'], opcje = {}, ustawienia = {}) {
   licznik += 1;
   const d = urzadzenie(pliki, ustawienia);
-  await d.vault.createUser(`Fikcyjne#Chwila!${licznik}`, { label: `Fikcyjny sejf chwili zapisu ${licznik}`, iterations: 10000, ...opcje });
+  await profilTegoSamegoKonta(d.win,`Fikcyjne#Chwila!${licznik}`, { label: `Fikcyjny sejf chwili zapisu ${licznik}`, iterations: 10000, ...opcje });
   d.uid = d.vault.getCurrentUser().userId;
   return d;
 }

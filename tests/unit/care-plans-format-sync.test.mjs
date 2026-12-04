@@ -33,6 +33,7 @@ async function fixture(protectedSide) {
   const vault = win.VildaVault, adapter = vault.createInMemoryAdapter(); vault.setStorageAdapter(adapter);
   await vault.createUser('Fikcyjny#FormatTransport!26', { label: 'Fikcyjna lekarka formatów', iterations: 1000 });
   devices.push(vault);
+  const initialSnapshot=await vault.exportSyncPayload();
   const userId = vault.getCurrentUser().userId;
   const patientId = (await vault.savePatient({ name: 'Fikcyjny Jan Format', user: { sex: 'M', age: 12, height: 150, weight: 40 } })).patientId;
   const created = await vault.mutateCarePlan({ patientId, operationId: 'fictional-format-create', action: 'create', title: 'Fikcyjny plan formatu', goal: 'Fikcyjny początek.' });
@@ -60,13 +61,14 @@ async function fixture(protectedSide) {
       bodyCipher: await vault.encryptPayloadForCurrentUser(localPlain) });
   }
   const rejectedParent = await adapter.getPatientNoteForUser(userId, planId);
-  const payload = notes => ({ ...exported, patients: [], snapshots: [], patientNotes: notes, credential: undefined, passkeys: undefined });
+  // A care-note delta carries only its ordinary note section.
+  const payload = notes => ({ schemaVersion:2, patientNotes:notes });
   const deltas = await Promise.all([incoming,followingNote].map(async (note,index) => {
     const { env,expected } = await sealTestDelta(vault,payload([note]));
     return { seq:index+1,eid:expected.eid,payload:env };
   }));
   const {slotId,syncEncKey}=await vault.getSyncMaterial();
-  const iv=crypto.getRandomValues(new Uint8Array(12)), plain=new TextEncoder().encode(JSON.stringify(payload([])));
+  const iv=crypto.getRandomValues(new Uint8Array(12)), plain=new TextEncoder().encode(JSON.stringify(initialSnapshot));
   const cipher=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},syncEncKey,plain));
   const bytes=new Uint8Array(iv.length+cipher.length); bytes.set(iv); bytes.set(cipher,iv.length);
   const head=fictionalSnapshotHead(slotId,bytes);

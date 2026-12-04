@@ -38,7 +38,8 @@ const ola = (height, weight) => ({ name: 'Testowa Ola', user: { lastName: 'Testo
 async function trzyKarty(flota) {
   sztucznyZegar();
   const u = {};
-  for (const n of ['P', 'K', 'C']) u[n] = await urzadzenie(n, flota[n] || 'N');
+  const seedIsHistorical=flota.K==='S221';
+  for (const n of ['P','K','C']) u[n]=await urzadzenie(n,flota[n] || (seedIsHistorical ? 'S276' : 'N'));
   const x1 = await zapisz(u.K, jan(120, 20));
   u.X = x1.patientId;
   const x2 = await zapisz(u.K, jan(125, 23), { patientId: u.X });
@@ -46,6 +47,8 @@ async function trzyKarty(flota) {
   u.Y = (await zapisz(u.K, ola(110, 18))).patientId;
   u.Z = (await zapisz(u.K, ola(111, 19))).patientId;
   await sync(u.K, u.P); await sync(u.K, u.C);
+  // Existing devices first received these visits before the ownership cutover.
+  if (seedIsHistorical) for (const n of ['P','C']) if (!flota[n] || flota[n]==='N') u[n]=await aktualizuj(u[n],'N');
   u.sid = x2.snapshotId;
   return u;
 }

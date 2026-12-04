@@ -26,10 +26,10 @@ import { deliverDirectDelta, sealTestEvent } from '../support/bound-legacy-event
 //   KH3  onPatientListChanged przy usunięciu listy: { id, action: 'delete' } bez deletedAtISO — na obu sejfach.
 //   KH4  kolejność wywołań słuchaczy (hook, słuchacz) względem siebie: sejf = sejf bez wstawek.
 //   KH5  liczba wywołań syncPush atrapy VildaSync: sejf = sejf bez wstawek (na każdym kroku).
-//   KH6  samokontrola: sejf ma część emisji (znacznik i wstawki: Bem_hak 7, Bem_zmiana 18, pary kroku 10, Bem_sekcje 3,
+//   KH6  samokontrola: sejf ma część emisji (znacznik i wstawki: Bem_hak 7, Bem_zmiana 20, pary kroku 10, Bem_sekcje 3,
 //        Bem_partia 3, od E2-PR3a4 Bem_przeglad 1 i Bem_zChmury 1, od E2-PR3b Bem_przegrane 1, Bem_przegrany 1
 //        i Bem_ratunek 2 (scalanie i zatwierdzony import karty), Bem_wlasciciel 1; atomowe listy/terminy dodają po 2 Bem_zmiana w Jo i completeWaitlistBooking
-//        oraz Kosz wizyt emisje stomb/snap i parę kroku — razem 58), sejf bez wstawek nie ma Bem_ ani Bob_ poza blokiem, parsuje się i w obu przebiegach
+//        oraz Kosz wizyt emisje stomb/snap i parę kroku. Przeniesione i zaimportowane zapisy mają osobne emisje po zatwierdzeniu — razem 60), sejf bez wstawek nie ma Bem_ ani Bob_ poza blokiem, parsuje się i w obu przebiegach
 //        daje 0 odczytów pola bramki (sejf przy otwartej bramce — więcej niż 0); przy otwartej bramce trzy kroki importu
 //        scenariusza (import karty, scalenie i odtworzenie kopii konta) wołają onBulkChange — KH1–KH5 obejmują więc
 //        dopisywanie partii importu; przy zamkniętej bramce i na sejfie bez wstawek — bez wywołania.
@@ -365,7 +365,7 @@ describe('kontrakt ładunków hooków: sejf = sejf bez wstawek', () => {
     // Kosz wizyt zachowuje dodatkową parę kroku oraz emisje stomb i snap. Import emituje
     // ratunek notatki po zatwierdzeniu karty. Scalanie chmurowe nadal robi to w Bnp_ratuj.
     expect([ile('Bem_hak'), ile('Bem_zmiana'), ile('Bem_krokStart'), ile('Bem_krokKoniec'), ile('Bem_sekcje'), ile('Bem_partia'), ile('Bem_przeglad'),
-      ile('Bem_zChmury'), ile('Bem_przegrane'), ile('Bem_przegrany'), ile('Bem_ratunek'), ile('Bem_wlasciciel')], 'wstawki emisji w sejfie').toEqual([7, 18, 10, 10, 3, 3, 1, 1, 1, 1, 2, 1]);
+      ile('Bem_zChmury'), ile('Bem_przegrane'), ile('Bem_przegrany'), ile('Bem_ratunek'), ile('Bem_wlasciciel')], 'wstawki emisji w sejfie').toEqual([7, 20, 10, 10, 3, 3, 1, 1, 1, 1, 2, 1]);
     const expectedHooks = {
       Jo: ['Bem_zmiana', 'Bem_zmiana'], completeWaitlistBooking: ['Bem_zmiana', 'Bem_zmiana'],
       Bnp_ratuj: ['Bem_ratunek'],
@@ -376,13 +376,16 @@ describe('kontrakt ładunków hooków: sejf = sejf bez wstawek', () => {
       expect(wstawki.filter(w => w.start >= start && w.end <= start + source.length).map(w => w.nazwa), `${name}: dokładne miejsca emisji`)
         .toEqual(hooks);
     }
-    expect(wstawki.filter((w) => w.nazwa.startsWith('Bem_')).length, 'wszystkie wstawki Bem_ (bez innych nazw)').toBe(58);
+    expect(wstawki.filter((w) => w.nazwa.startsWith('Bem_')).length, 'wszystkie wstawki Bem_ (bez innych nazw)').toBe(60);
     const bez = bezWstawek(ZRODLO_SEJFU);
     expect(wywolaniaPozaBlokiem(bez)).toEqual([]);
     const { a: a2, z: z2 } = granicaBloku(bez);
     const poza = bez.slice(0, a2) + bez.slice(z2);
     expect(poza.match(/(?<![A-Za-z0-9_$])B(?:em|ob)_[A-Za-z0-9_$]*/g), 'Bem_ i Bob_ poza blokiem').toBeNull();
-    expect(poza.match(/(?<![A-Za-z0-9_$])Bev_[A-Za-z0-9_$]*/g)).toEqual(['Bev_transport','Bev_zastosuj','Bev_EKSPORT']);
+    expect(poza.match(/(?<![A-Za-z0-9_$])Bev_[A-Za-z0-9_$]*/g)).toEqual(['Bev_karta','Bev_wersja','Bev_transport','Bev_zastosuj','Bev_EKSPORT']);
+    const historicalComparison = wytnijFunkcje(bez, 'PatientTransferMatchesLocal');
+    expect(historicalComparison).toContain('Bev_karta(');
+    expect(historicalComparison).toContain('Bev_wersja(');
     expect(wytnijFunkcje(bez,'DirectDeltaEncrypt')).toContain('eventBinding:Bev_transport(slot,eid)');
     expect(wytnijFunkcje(bez,'SyncEpochSourceIntake')).toContain('Bev_zastosuj(env,{slotId:source.slotId,epoch:0,eid:expected.eid},null,source)');
     expect(poza).toContain('_eventLog:Bev_EKSPORT');

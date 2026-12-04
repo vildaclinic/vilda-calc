@@ -82,15 +82,15 @@ function atrapaSerwera() {
     const json = (status, cialo) => route.fulfill({ status, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify(cialo) });
     const snapshot = url.pathname.match(/^\/v4\/slots\/([0-9a-f]{64})\/(snapshot(?:-commit)?)$/);
     if (snapshot) {
-      // The first remote blob predates authenticated publications. Pin its real bytes.
-      if (!srv.head || !srv.head.digest && srv.blob) srv.head = fictionalSnapshotHead(snapshot[1], srv.blob, { registered: true });
+      if (!srv.head) srv.head = fictionalSnapshotHead(snapshot[1]);
       if (snapshot[2] === 'snapshot') return json(200, await fictionalSnapshotResponse(req.url(), srv.head).json());
       if (metoda !== 'POST') return json(405, {});
       const bytes = req.postDataBuffer(), next = fictionalSnapshotCommit(req.url(), bytes, srv.head);
       if (!next) return json(412, {});
       srv.puty.push({ poprzedni: srv.head.etag, param: url.searchParams.get('previous') });
+      const status = srv.head.registered ? 200 : 201;
       srv.blob = bytes; srv.head = next;
-      return json(200, { etag: next.etag });
+      return json(status, { etag: next.etag });
     }
     if (sciezka === 'register') return json(409, {});
     if (sciezka === 'status') return json(200, { etag: srv.head?.etag ?? 'none', size: srv.blob ? srv.blob.length : 0 });
@@ -135,21 +135,30 @@ async function zapisACzekaNaPytanie(page, patientId) {
   await page.waitForFunction(() => typeof window.__odpowiedz === 'function');
 }
 
-/* Karta B: blob „w chmurze” = stan konta + pacjentka z innego urządzenia, zaszyfrowany kluczem synchronizacji. */
-const blobZInnegoUrzadzenia = (page, patientId) => page.evaluate(async (id) => {
-  const V = window.VildaVault;
-  const p = await V.exportSyncPayload();
-  const wzor = p.patients.find((x) => x.patientId === id);
-  const inna = JSON.parse(JSON.stringify(wzor));
-  inna.patientId = 'e2e-pacjentka-z-innego-urzadzenia';
-  inna.header = Object.assign({}, inna.header, { name: 'Testowa Ewa', firstName: 'Ewa' });
-  inna.snapshots.forEach((s, i) => { s.snapshotId = `e2e-inne-urzadzenie-${i}`; });
-  p.patients.push(inna);
-  const { syncEncKey } = await V.getSyncMaterial();
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const dane = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, syncEncKey, new TextEncoder().encode(JSON.stringify(p))));
-  return Array.from(iv).concat(Array.from(dane));
-}, patientId);
+// Trzeci profil paruje się prawdziwym kodem tego konta, pobiera kartę A i publikuje własną pacjentkę.
+async function dopiszNaInnymUrzadzeniu(browser, baseURL, page, srv, patientId) {
+  const kod = await page.evaluate((pw) => window.VildaVault.exportSyncCode(pw), HASLO);
+  const remote = await browser.newContext({ baseURL, serviceWorkers: 'block' });
+  try {
+    await remote.route(`${WORKER}/**`, srv.obsluz);
+    const other = await remote.newPage();
+    await regulamin(other);
+    await other.goto('/index.html', { waitUntil: 'load' });
+    await other.waitForFunction(() => !!window.VildaVault && !!window.VildaSync);
+    await other.evaluate(({ kod, pw }) => window.VildaVault.importSyncCode(kod, pw, { label:'Inne fikcyjne urządzenie' }), { kod, pw:HASLO });
+    await other.evaluate(() => window.VildaSync.syncPull());
+    const przyjete = await other.evaluate(async () => (await window.VildaVault.listPatients()).map(p => p.patientId));
+    expect(przyjete).toEqual([patientId]);
+    const id = await other.evaluate(async () => {
+      const wpis = await window.VildaVault.savePatient({
+        name:'Testowa Ewa', user:{lastName:'Testowa',firstName:'Ewa',sex:'F',age:5,height:110,weight:19},
+      }, {dedup:false});
+      return wpis.patientId;
+    });
+    expect(await other.evaluate(async () => (await window.VildaSync.syncPush()).action)).toBe('uploaded');
+    return id;
+  } finally { await remote.close(); }
+}
 
 const pacjenciWChmurze = (page, bajty) => page.evaluate(async (b) => {
   const { syncEncKey } = await window.VildaVault.getSyncMaterial();
@@ -158,7 +167,7 @@ const pacjenciWChmurze = (page, bajty) => page.evaluate(async (b) => {
   return JSON.parse(new TextDecoder().decode(jawne)).patients.map((x) => x.patientId);
 }, bajty);
 
-test('P-SYNC-STRAZNIK — wysyłka bez stanu slotu nie nadpisuje chmury, gdy scalenie czeka na blokadę pacjenta', async ({ page, context }) => {
+test('P-SYNC-STRAZNIK — wysyłka bez stanu slotu nie nadpisuje chmury, gdy scalenie czeka na blokadę pacjenta', async ({ browser, baseURL, page, context }) => {
   test.setTimeout(150_000);
   const srv = atrapaSerwera();
   await context.route(`${WORKER}/**`, srv.obsluz);
@@ -166,7 +175,11 @@ test('P-SYNC-STRAZNIK — wysyłka bez stanu slotu nie nadpisuje chmury, gdy sca
   const userId = await pierwszaKarta(page);
   const b = await kolejnaKarta(context, userId);
   const patientId = await nowaKarta(page);
-  srv.blob = Buffer.from(await blobZInnegoUrzadzenia(b, patientId));
+  expect(await page.evaluate(async () => (await window.VildaSync.syncPush()).action)).toBe('registered');
+  const remoteId = await dopiszNaInnymUrzadzeniu(browser, baseURL, page, srv, patientId);
+  const opublikowane = [...srv.puty];
+  const blobPrzed = srv.blob;
+  expect(await b.evaluate(async () => (await window.VildaVault.listPatients()).map(p => p.patientId))).toEqual([patientId]);
   await zapisACzekaNaPytanie(page, patientId);
 
   // Jak po „Zresetuj stan synchronizacji” w karcie, która w tej sesji już pobierała.
@@ -179,21 +192,22 @@ test('P-SYNC-STRAZNIK — wysyłka bez stanu slotu nie nadpisuje chmury, gdy sca
     try { return { wynik: await window.VildaSync.syncPush() }; } catch (e) { return { code: e.code, message: e.message }; }
   });
   expect(pierwsza.code, 'wysyłka przerwana razem ze scaleniem').toBe('MERGE_BUSY');
-  expect(srv.puty, 'chmura nienadpisana').toHaveLength(0);
+  expect(srv.puty, 'chmura nienadpisana').toEqual(opublikowane);
+  expect(srv.blob).toEqual(blobPrzed);
   expect(await pacjenciWChmurze(b, Array.from(srv.blob)), 'pacjentka z innego urządzenia jest w chmurze')
-    .toContain('e2e-pacjentka-z-innego-urzadzenia');
+    .toContain(remoteId);
 
   await page.evaluate(async () => { window.__odpowiedz('scal'); await window.__zapisA; });
 
   const etagScalenia = srv.head.etag;
   const druga = await b.evaluate(async () => (await window.VildaSync.syncPush()).action);
   expect(druga).toBe('uploaded');
-  expect(srv.puty).toHaveLength(1);
-  expect(srv.puty[0], 'opublikowano na podstawie ETagu scalonej treści').toEqual({
+  expect(srv.puty.slice(opublikowane.length)).toHaveLength(1);
+  expect(srv.puty[opublikowane.length], 'opublikowano na podstawie ETagu scalonej treści').toEqual({
     poprzedni: etagScalenia, param: etagScalenia,
   });
   const wChmurze = await pacjenciWChmurze(b, Array.from(srv.blob));
-  expect(wChmurze, 'pacjentka z innego urządzenia przetrwała').toContain('e2e-pacjentka-z-innego-urzadzenia');
+  expect(wChmurze, 'pacjentka z innego urządzenia przetrwała').toContain(remoteId);
   expect(wChmurze, 'karta z tego konta też').toContain(patientId);
   expect(await b.evaluate(async () => (await window.VildaVault.listPatients()).length), 'scalona lokalnie').toBe(2);
 });

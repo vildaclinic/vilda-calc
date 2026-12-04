@@ -28,6 +28,16 @@ function move(vault, row, options = {}) { return vault.moveVisitToTrash(row.pati
   { snapshotId: row.snapshotId, revision: row.rev, isCurrent: () => true, ...options }); }
 async function profile(vault, patientId) { return (await vault.getPatient(patientId)).profile; }
 async function memory() { const device = await urzadzenie(); device.win.__VILDA_HOME_GABINET_PREVIEW__ = true; return device; }
+async function pairedMemory(primary) {
+  const peer = await memory();
+  const code = await primary.v.exportSyncCode(primary.A.haslo);
+  peer.v.lock();
+  peer.win.VildaCrypto.KDF_ITERATIONS = 10000;
+  const account = await peer.v.importSyncCode(code, primary.A.haslo, {label:'Fikcyjne drugie urządzenie'});
+  peer.A.userId = account.userId;
+  peer.A.haslo = primary.A.haslo;
+  return peer;
+}
 async function native(options = {}) {
   przechwycZadaniaWTle();
   const device = await oknoMagazynu({ konta: 'A', bramka: false, pola: { __VILDA_HOME_GABINET_PREVIEW__: true }, ...options });
@@ -126,7 +136,7 @@ describe('independent legacy profile retained atomically with explicit source-vi
   it.each([false,true])('retains the encrypted root through sync, backup restore and patient export/import (raw baseline %s)', async raw => {
     const data=clone(SOURCE); if(raw) data.advanced.motherHeight='166,0';
     const d=await memory(), row=await save(d.v,null,'2026-11-03',data);
-    await move(d.v,row); const after=await profile(d.v,row.patientId), peer=await memory();
+    await move(d.v,row); const after=await profile(d.v,row.patientId), peer=await pairedMemory(d);
     await peer.v.mergeSyncPayload(await d.v.exportSyncPayload());
     expect((await profile(peer.v,row.patientId)).data).toEqual(after.data);
     const exported=await d.v.exportPatientEnvelope(row.patientId), imported=await memory();
@@ -158,16 +168,17 @@ describe('independent legacy profile retained atomically with explicit source-vi
 
   it('refuses Trash atomically if an incoming profile is stored during baseline encryption', async () => {
     const d=await native(), row=await save(d.v,null,'2026-11-03'), before=await profile(d.v,row.patientId);
-    const id='prf-'+crypto.randomUUID(), data=clone(before.data); data.guardian.name='Fikcyjna wersja przychodząca';
-    const encrypted=await d.v.encryptPayloadForCurrentUser({title:'Rewizja kartoteki pacjenta',body:'Fikcyjny import równoległy',
-      profileContext:{schemaVersion:1,kind:'patient-profile',parents:[],legacyRevisionId:before.revisionId,data}});
-    const stamp=new Date().toISOString(), imported={id,patientId:row.patientId,category:'observation',bodyCipher:encrypted,
-      createdAtISO:stamp,updatedAtISO:stamp,rev:1,dueDateISO:null,linkedAgeMonths:null};
+    const peer=await pairedMemory(d);
+    await peer.v.mergeSyncPayload(await d.v.exportSyncPayload());
+    const data=clone(before.data); data.guardian.name='Fikcyjna wersja przychodząca';
+    const {revisionId:id}=await peer.v.savePatientProfile({patientId:row.patientId,expectedRevisionId:before.revisionId,data});
+    const imported=await peer.baza.getPatientNoteForUser(peer.A.userId,id);
+    expect(imported.patientId).toBe(row.patientId);
     const gate=d.krypto.wstrzymaj('encrypt'), pending=move(d.v,row);
     const rejected=expect(pending).rejects.toMatchObject({code:'PATIENT_PROFILE_CONFLICT'});
     await gate.osiagnieta;
-    // Simulate a foreign transport/older writer which does not participate in
-    // this operation's patient lease. The final IndexedDB transaction must CAS.
+    // The counterpart has already sealed this revision for the same account and patient.
+    // Its row arrives outside the local lease and must be seen by the final IndexedDB CAS.
     await zmienRekord(d.idb,'vilda_user_'+d.A.userId,'patientNotes',id,()=>imported);
     gate.zwolnij(); await rejected;
     expect((await profile(d.v,row.patientId))).toMatchObject({status:'ready',revisionId:id,data});
@@ -177,7 +188,7 @@ describe('independent legacy profile retained atomically with explicit source-vi
   });
 
   it.each([false,true])('deduplicates equal automatic roots and preserves different offline facts (divergent %s)', async divergent => {
-    const first=await memory(), row=await save(first.v,null,'2026-11-03'), second=await memory();
+    const first=await memory(), row=await save(first.v,null,'2026-11-03'), second=await pairedMemory(first);
     await second.v.mergeSyncPayload(await first.v.exportSyncPayload());
     const before=await profile(first.v,row.patientId);
     expect((await profile(second.v,row.patientId)).revisionId).toBe(before.revisionId);

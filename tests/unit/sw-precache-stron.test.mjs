@@ -359,11 +359,11 @@ describe('P-SW-PRECACHE: instalacja bez historii, kopia z poprzedniej pamięci, 
     // The home UI files join the existing verified transport. Their own
     // cache keys remain required; the single archive keeps the 600-request cap.
     // P-PRZERWANA-PRACA: vilda_przerwana_praca.js jedzie tą samą paczką, bez własnego żądania.
-    expect(ZASOBY_WIZYT.size).toBe(62);
+    expect(ZASOBY_WIZYT.size).toBe(64);
     expect(ZASOBY_WIZYT.has('/vilda_patient_sga_ui.css?v=1')).toBe(true);
     expect(ZASOBY_WIZYT.has('/vilda_przerwana_praca.js?v=1')).toBe(true);
     expect(wpisy.has('/vilda_przerwana_praca.js?v=1')).toBe(true);
-    for (const script of ['/vilda_sync_epoch.js?v=4', '/vilda_epoch_sync.js?v=4']) {
+    for (const script of ['/vilda_patient_record_crypto.js?v=1', '/vilda_patient_record_history.js?v=1', '/vilda_sync_epoch.js?v=4', '/vilda_epoch_sync.js?v=5']) {
       expect(ZASOBY_WIZYT.has(script)).toBe(true);
       expect(wpisy.has(script)).toBe(true);
     }
@@ -383,11 +383,9 @@ describe('P-SW-PRECACHE: instalacja bez historii, kopia z poprzedniej pamięci, 
       expect(wpisy.has(resource)).toBe(true);
     }
     expect(MANIFEST_WORKSPACE.files).toHaveLength(51);
-    // The visit-identity codec and the next release from the module source repository
-    // (vilda-source) each add one immutable family. All previous module URLs remain
-    // available to clients holding their historical resources.
-    expect(HISTORYCZNE_MODULY_WORKSPACE).toHaveLength(202);
-    expect(MODULY_WORKSPACE.size).toBe(253);
+    // The patient record update preserves the URLs of all five historical module families.
+    expect(HISTORYCZNE_MODULY_WORKSPACE).toHaveLength(253);
+    expect(MODULY_WORKSPACE.size).toBe(304);
     // Budżet: dziś ok. 390 adresów i 24 MB. Chromium przerywa zdarzenie install po 5 minutach — przy 8 Mb/s i 80 ms
     // opóźnienia na żądanie 24 MB zajęło 64 s, a 474 MB (historia) nie mieściło się nawet przy 20 Mb/s.
     const bajty = pobrane.reduce((suma, adres) => suma + (rozmiarPliku(adres) || 0), 0);

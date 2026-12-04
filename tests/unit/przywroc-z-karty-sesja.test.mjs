@@ -57,7 +57,7 @@ import { fictionalCloudLicense } from '../support/fictional-cloud-license.mjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import {
+import { profilTegoSamegoKonta,
   repo, SEJF, sztucznyZegar, przesunZegar, zegar, urzadzenie, jan, zapisz, gdzie, poprawMase, doKosza, sync, rundy, widoki, stan,
 } from './polkrata-uprzaz.mjs';
 import { KOLEJNOSCI_8 } from './s4d7-wspolne.mjs';
@@ -70,10 +70,12 @@ afterEach(() => { vi.useRealTimers(); });
 const KOD = {};
 const kod = (f) => (KOD[f] || (KOD[f] = readFileSync(path.join(repo, f), 'utf8')));
 // Wiersz kodu sejfu w stosie wywołań: new Function dokleja dwa wiersze nagłówka.
+// Preserve async callers around the record decryptor and the restoring transaction.
+Error.stackTraceLimit = 100;
 const wiersze = (re) => kod(SEJF.N).split('\n').flatMap((l, i) => (re.test(l) ? [i + 3] : []));
 const W_KARTA = wiersze(/^ {4}let obecna = \(await I\(\)\.listSnapshotsForUser\(b, patientId\)\)\.find\(function \(x\) \{ return PatientClinicalWriteValue\(PatientClinicalOperationAccount,x\.snapshotId === snapshotId\); \}\);$/);
-const W_TRESC_KOSZA = wiersze(/^ {4}try \{ tresc = await G\(e\.payloadCipher\.iv, e\.payloadCipher\.data\); st = Bgw_stan\(e, tresc\); \} catch\(PatientClinicalCaught\) \{PatientClinicalRethrow\(PatientClinicalCaught\); tresc = null; \}$/);
-const W_TRESC_KARTY = wiersze(/^ {6}try \{ tk = await G\(obecna\.payloadCipher\.iv, obecna\.payloadCipher\.data\); \} catch\(PatientClinicalCaught\) \{PatientClinicalRethrow\(PatientClinicalCaught\); tk = null; \}$/);
+const W_TRESC_KOSZA = wiersze(/^ {4}try \{ tresc = await PatientRecordOpenSnapshot\(e,patientId,snapshotId\); st = Bgw_stan\(e, tresc\); \} catch\(PatientClinicalCaught\) \{PatientClinicalRethrow\(PatientClinicalCaught\); tresc = null; \}$/);
+const W_TRESC_KARTY = wiersze(/^ {6}try \{ tk = await PatientRecordOpenSnapshot\(obecna,karta,snapshotId\); \} catch\(PatientClinicalCaught\) \{PatientClinicalRethrow\(PatientClinicalCaught\); tk = null; \}$/);
 // Odczyt listy pod blokadą metadanych (Bmk_zmien) — w zapisie listy kosza.
 const W_LISTA = wiersze(/^ {4}const swiezy = await Bmk_mag\.getUserMeta\(uid\);$/);
 const wWierszu = (w) => (s) => s.includes('<anonymous>:' + w + ':');
@@ -104,7 +106,7 @@ function okno(subtle, ss, ls, locks) {
   if (locks) win.navigator = { locks };
   win.window = win; win.self = win; win.top = win;
   ls.setItem('vildaRetention', '0');
-  for (const f of ['vilda_crypto.js', 'vilda_retention.js', 'vilda_sync_epoch.js', SEJF.N]) new Function('window', 'globalThis', kod(f))(win, win);
+  for (const f of ['vilda_crypto.js', 'vilda_retention.js', 'vilda_sync_epoch.js', 'vilda_patient_record_crypto.js', 'vilda_patient_record_history.js', SEJF.N]) new Function('window', 'globalThis', kod(f))(win, win);
   return win;
 }
 
@@ -166,7 +168,7 @@ async function urzadzenieH(nazwa, opcje = {}) {
       return r;
     };
   } });
-  const v = okno(subtle, makeStorage(), makeStorage(), opcje.locks).VildaVault;
+  const win=okno(subtle, makeStorage(), makeStorage(), opcje.locks), v=win.VildaVault;
   const wyw = [];
   const baza = v.createInMemoryAdapter();
   const px = new Proxy(baza, { get(cel, k) {
@@ -184,7 +186,7 @@ async function urzadzenieH(nazwa, opcje = {}) {
   const kontoB = await v.createUser(HASLO_B, { label: `Fikcyjna Druga ${nr}`, iterations: 1000 });
   v.lock('manual');
   const haslo = `Przywroc#Sesja!2026${nr}aa`;
-  const kontoA = await v.createUser(haslo, { label: `${nazwa}${nr}`, iterations: 1000 });
+  const kontoA = await profilTegoSamegoKonta(win,haslo, { label: `${nazwa}${nr}`, iterations: 1000 });
   Object.assign(v, {
     __nazwa: nazwa, __app: 'N', __licz: { lista: 0, wersje: 0, karty: 0 }, __px: px, __baza: baza, __haslo: haslo,
     __uid: kontoA.userId, __uidB: kontoB.userId, __hak: hak, __wyw: wyw,
@@ -282,8 +284,8 @@ async function stanTylkoKosz() {
 const PUNKT = {
   odczytKosza: () => (r, k, a, s) => r === 'magazyn' && k === 'getUserMeta' && wFunkcji('Bkz_czytaj')(s),
   odczytKarty: () => (r, k, a, s) => r === 'magazyn' && k === 'listSnapshotsForUser' && wWierszu(W_KARTA[0])(s),
-  trescKosza: () => (r, k, a, s) => r === 'decrypt' && wWierszu(W_TRESC_KOSZA[0])(s),
-  trescKarty: () => (r, k, a, s) => r === 'decrypt' && wWierszu(W_TRESC_KARTY[0])(s),
+  trescKosza: () => (r, k, a, s) => r === 'decrypt' && a[0].name === 'AES-GCM' && wWierszu(W_TRESC_KOSZA[0])(s),
+  trescKarty: () => (r, k, a, s) => r === 'decrypt' && a[0].name === 'AES-GCM' && wWierszu(W_TRESC_KARTY[0])(s),
   zapisWersji: () => (r, k) => r === 'magazyn' && k === 'putSnapshotForUser',
   lista: () => {
     let poWersji = false;
@@ -543,7 +545,7 @@ async function chmurowe(nazwa) {
   } });
   v.setStorageAdapter(px);
   const haslo = `Chmura#Przywroc!2026${nrCh}aa`;
-  await v.createUser(haslo, { label: `${nazwa}${nrCh}`, iterations: 10000, storageMode: 'cloud-only' });
+  await profilTegoSamegoKonta(win,haslo, { label: `${nazwa}${nrCh}`, iterations: 10000, storageMode: 'cloud-only' });
   const [uz] = await v.listUsers();
   Object.assign(v, { __nazwa: nazwa, __R: px, __trwale: licz, __uid: uz.userId, __haslo: haslo, __licz: { lista: 0, wersje: 0, karty: 0 } });
   return v;

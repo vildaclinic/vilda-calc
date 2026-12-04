@@ -1,3 +1,5 @@
+import { czytnikRekordowTegoKonta, profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
+import { signFictionalTransfer } from '../support/fictional-patient-transfer.mjs';
 import { describe, expect, it } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
@@ -103,6 +105,7 @@ function zPulapkami(adapter) {
   return { owiniety, pulapka };
 }
 
+const okna = new WeakMap();
 function okno(locks) {
   const win = {
     crypto: globalThis.crypto, TextEncoder, TextDecoder, btoa: globalThis.btoa, atob: globalThis.atob,
@@ -117,6 +120,7 @@ function okno(locks) {
   win.localStorage.setItem('vildaRetention', '0'); // retencja wyłączona: testy liczą wersje same
   loadBrowserScript('vilda_crypto.js', win);
   loadBrowserScript('vilda_vault.js', win);
+  okna.set(win.VildaVault,win);
   return win.VildaVault;
 }
 
@@ -131,7 +135,7 @@ async function urzadzenie(dwieKarty) {
   const baza = A.createInMemoryAdapter();
   const wA = zPulapkami(baza);
   A.setStorageAdapter(wA.owiniety);
-  await A.createUser(haslo, { label: `dev${licznik}`, iterations: 10000 });
+  await profilTegoSamegoKonta(okna.get(A),haslo, { label: `dev${licznik}`, iterations: 10000 });
   let B = A;
   if (dwieKarty) {
     B = okno(locks);
@@ -148,7 +152,7 @@ async function inneUrzadzenie(zrodlo) {
   licznik += 1;
   const v = okno(null);
   v.setStorageAdapter(v.createInMemoryAdapter());
-  await v.createUser(`Blokada#Inne!2026${licznik}bb`, { label: `inne${licznik}`, iterations: 10000 });
+  await profilTegoSamegoKonta(okna.get(v),`Blokada#Inne!2026${licznik}bb`, { label: `inne${licznik}`, iterations: 10000 });
   if (zrodlo) await v.mergeSyncPayload(await zrodlo.exportSyncPayload());
   return v;
 }
@@ -192,10 +196,10 @@ async function stan(d, pid) {
 }
 
 /* Ładunek z kartami w zadanej kolejności (scalanie idzie po kartach po kolei). */
-function wKolejnosci(ladunek, ids) {
-  const kopia = JSON.parse(JSON.stringify(ladunek));
+async function wKolejnosci(v, ids) {
+  const kopia = await v.exportSyncPayload();
   kopia.patients = ids.map((id) => kopia.patients.find((p) => p.patientId === id));
-  return kopia;
+  return signFictionalTransfer(czytnikRekordowTegoKonta(okna.get(v)),'full',kopia);
 }
 
 for (const [tryb, dwieKarty] of [['dwie karty, Web Locks', true], ['jedna karta, kolejka strony', false]]) {
@@ -227,7 +231,7 @@ for (const [tryb, dwieKarty] of [['dwie karty, Web Locks', true], ['jedna karta,
       const d = await urzadzenie(dwieKarty);
       const p1 = await karta(d.A, [[60], [60, 66]], 'Jan');
       const p2 = await karta(d.A, [[30], [30, 36]], 'Ola');
-      const ladunek = wKolejnosci(await d.A.exportSyncPayload(), [p1, p2]); // stan chmury sprzed usunięcia
+      const ladunek = await wKolejnosci(d.A, [p1, p2]); // stan chmury sprzed usunięcia
       await chwila(5);
 
       // Scalanie przeczytało nagrobki (start) i stoi przy pierwszej karcie, pod jej blokadą.
@@ -255,7 +259,7 @@ for (const [tryb, dwieKarty] of [['dwie karty, Web Locks', true], ['jedna karta,
       await d.A.removePatient(x); // pierwsze usunięcie (D1)
       await chwila(5);
       await inne.savePatient(payload([60, 66], 'Jan'), { patientId: x, dedup: false }); // inne urządzenie zapisało X później
-      const ladunek = wKolejnosci(await inne.exportSyncPayload(), [x, y]);
+      const ladunek = await wKolejnosci(inne, [x, y]);
 
       // Scalanie przywróciło X (zapis z innego urządzenia jest nowszy niż D1) i stoi przy karcie Y.
       const p = d.pulapka('getPatientForUser', (_u, id) => id === y);
@@ -279,8 +283,8 @@ for (const [tryb, dwieKarty] of [['dwie karty, Web Locks', true], ['jedna karta,
       const zrodlo = await karta(d.A, [[60], [60, 66]], 'Jan');
       const cel = await karta(d.A, [[60], [60, 72]], 'Jan');
 
-      // Scalanie przeczytało wersje źródła i stoi przy przepinaniu pierwszej z nich.
-      const p = d.pulapka('putSnapshotForUser', (_u, rek) => rek && rek.patientId === cel);
+      // Scalanie przeczytało wersje źródła i czeka tuż przed atomowym przeniesieniem wszystkich wersji.
+      const p = d.pulapka('commitPatientImportForUser', (_u, plan) => plan.rows.some((row) => row.store === 'snapshots' && row.after?.patientId === cel));
       const scal = obserwuj(d.A.mergePatients(zrodlo, cel));
       await p.osiagnieta;
 
@@ -305,7 +309,7 @@ for (const [tryb, dwieKarty] of [['dwie karty, Web Locks', true], ['jedna karta,
       const zrodlo = await karta(d.A, [[60], [60, 66]], 'Jan');
       const cel = await karta(d.A, [[60, 66], [60, 66, 72]], 'Jan');
 
-      const p = d.pulapka('putSnapshotForUser', (_u, rek) => rek && rek.patientId === cel);
+      const p = d.pulapka('commitPatientImportForUser', (_u, plan) => plan.rows.some((row) => row.store === 'snapshots' && row.after?.patientId === cel));
       const scal = obserwuj(d.A.mergePatients(zrodlo, cel));
       await p.osiagnieta;
 

@@ -1,3 +1,5 @@
+import { profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
+import { deliverDirectDelta } from '../support/bound-legacy-event.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -88,7 +90,7 @@ async function urzadzenie(nazwa) {
   loadBrowserScript('vilda_vault.js', win);
   const v = win.VildaVault;
   v.setStorageAdapter(v.createInMemoryAdapter());
-  await v.createUser(`Usun#Lokalnie!2026${licznik}aa`, { label: `${nazwa}${licznik}`, iterations: 10000 });
+  await profilTegoSamegoKonta(win,`Usun#Lokalnie!2026${licznik}aa`, { label: `${nazwa}${licznik}`, iterations: 10000 });
   return { nazwa, v };
 }
 let zegar = Date.parse('2026-10-20T09:00:00Z');
@@ -104,7 +106,6 @@ const zapis = (nazwa, wiek) => ({
 });
 async function zapisz(d, p, opcje = {}) { przesunZegar(60e3); return d.v.savePatient(p, { dedup: false, ...opcje }); }
 const sync = async (z, na) => na.v.mergeSyncPayload(kopia(await z.v.exportSyncPayload()));
-const odszyfruj = async (d, z) => kopia(await d.v.decryptPayloadForCurrentUser(z.iv, z.data));
 async function idWersji(d, pid) { const p = await d.v.getPatient(pid); return p ? p.snapshots.map((s) => s.snapshotId) : []; }
 async function karta(d, pid) { return (await d.v.listPatients()).find((x) => x.patientId === pid) || null; }
 
@@ -132,9 +133,9 @@ describe('deleteSnapshot: usunięcie tylko na tym urządzeniu (D-8 A, zachowanie
     expect((await karta(c.A, c.pid)).lastSavedAtISO, 'data karty bez zmian').toBe(przed);
     expect(await idWersji(c.A, c.pid)).not.toContain(c.s2.snapshotId);
     await sync(c.A, c.B);
-    await c.B.v.mergeSyncPayload(await odszyfruj(c.A, await c.A.v.buildPatientDelta(c.pid)));
+    await deliverDirectDelta(c.B.v,await c.A.v.buildPatientDelta(c.pid));
     expect(await idWersji(c.B, c.pid), 'B: usunięcie się nie propaguje').toContain(c.s2.snapshotId);
-    await c.A.v.mergeSyncPayload(await odszyfruj(c.B, await c.B.v.buildPatientDelta(c.pid)));
+    await deliverDirectDelta(c.A.v,await c.B.v.buildPatientDelta(c.pid));
     expect(await idWersji(c.A, c.pid), 'A: delta karty B przywraca wersję').toContain(c.s2.snapshotId);
     przesunZegar(60e3);
     await c.A.v.deleteSnapshot(c.pid, c.s2.snapshotId);

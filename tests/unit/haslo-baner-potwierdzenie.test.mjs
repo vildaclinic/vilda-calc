@@ -66,9 +66,7 @@ async function paraUrzadzen(haslo) {
   const A = loadDevice();
   const utworzone = await A.createUser(haslo, { label: `A${licznik}`, iterations: ITER });
   const B = loadDevice();
-  await B.createUser(haslo, {
-    label: `B${licznik}`, iterations: ITER, recoveryKey: utworzone.recoveryKey,
-  });
+  await B.importSyncCode(await A.exportSyncCode(haslo), haslo, { label: `B${licznik}` });
   return { A, B, recoveryKey: utworzone.recoveryKey };
 }
 

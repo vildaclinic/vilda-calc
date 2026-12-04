@@ -1,0 +1,280 @@
+{
+  "vilda_vault.js": {
+    "baseSHA256": "64b439a9ab4c554d6da4edb5597c56f6437e9b8030122862b3570caaf4d916f2",
+    "integratedSHA256": "380ea052ef7990f5899380c5ec525ee3453ac3fc0fa2a476595f01e19b341fb7",
+    "changes": [
+      {
+        "offset": 852375,
+        "before": "){let",
+        "after": ",options){let"
+      },
+      {
+        "offset": 852514,
+        "before": ")}catch{",
+        "after": ")}catch(error){if(options?.strict===true)throw error;"
+      },
+      {
+        "offset": 1182301,
+        "before": "e=L",
+        "after": "exportSession=Bses_opcje(null),exportKey=ot;const e=L"
+      },
+      {
+        "offset": 1183311,
+        "before": "Ft(O))}",
+        "after": "Ft(O,{strict:true}))}"
+      },
+      {
+        "offset": 1183411,
+        "before": "CareMvpExportError);i.length=0}const c=await V(a),l={patientId:t,patientHeader:a,createdAtISO:r.createdAtISO,lastSavedAtISO:r.lastSavedAtISO,snapshotCount:r.snapshotCount,snapshots:s,patientNotes:i,exportedAtISO:new Date().toISOString()},y=await V(l);return",
+        "after": "CareMvpExportError);throw CareMvpExportError}const l={patientId:t,patientHeader:a,createdAtISO:r.createdAtISO,lastSavedAtISO:r.lastSavedAtISO,snapshotCount:r.snapshotCount,snapshots:s,patientNotes:i,exportedAtISO:new Date().toISOString()};Bpz_pilnuj(exportSession);const sealed=await e.buildVerifiedEnvelope({kind:\"patient\",salt:n.passwordSalt,iterations:Gc2(n),header:a,payload:l,wrappedMasterKey:n.encryptedMasterByPassword,metadata:{schemaVersion:at,sourceVaultUserId:b,patientId:t,exportedAtISO:l.exportedAtISO}},exportKey);Bpz_pilnuj(exportSession);return"
+      },
+      {
+        "offset": 1183694,
+        "before": "(PatientClinicalOperationAccount,e.buildEnvelope({kind:\"patient\",salt:n.passwordSalt,iterations:Gc2(n),header:c,payload:y,wrappedMasterKey:n.encryptedMasterByPassword,metadata:{schemaVersion:at,sourceVaultUserId:b,patientId:t,exportedAtISO:l.exportedAtISO}}))}function",
+        "after": "(PatientClinicalOperationAccount,sealed)}function"
+      },
+      {
+        "offset": 1184410,
+        "before": "=e.parseEnvelope(t)",
+        "after": "=e.snapshotEnvelope(t)"
+      },
+      {
+        "offset": 1184459,
+        "before": "\"IMPORT_LIMIT\")PatientClinicalPreflightRejectedEnvelope(",
+        "after": "\"IMPORT_LIMIT\"&&error.code!==\"BACKUP_INTEGRITY\")PatientClinicalPreflightRejectedEnvelope("
+      },
+      {
+        "offset": 1184561,
+        "before": "parsed);\nif(patient && typeof t!=='",
+        "after": "parsed);return parsed}\nasync function Kn(t,e){return L().openEnvelopePart(t,e,'header')}\nfunction backupReview(file,header,payload) {\n  const verified=file.format==='vilda-vault/v2', account=file.kind==='vault-backup';\n  function inconsistent(){\n    const error=new Error('Dane w nagłówku i treści kopii nie są spójne. Import przerwany.');\n    error.code='BACKUP_INTEGRITY';throw error;\n  }\n  if(!payload||typeof payload!=='object'||!header||typeof header!=='object')inconsistent();\n  if(account && !Array.isArray(payload.patients))inconsistent();\n  const visits=account?payload.patients.reduce((sum,row)=>sum+(row?.snapshots?.length||0),0):payload.snapshots?.length||0;\n  if(account && ((header.sourceVaultUserId&&payload.sourceVaultUserId&&header.sourceVaultUserId!==payload.sourceVaultUserId)||\n      (header.exportedAtISO&&payload.exportedAtISO&&header.exportedAtISO!==payload.exportedAtISO)))inconsistent();\n  if(verified){\n    const metadata=file.metadata;\n    if(metadata.exportedAtISO!==payload.exportedAtISO)inconsistent();\n    if(account && (metadata.exportedAtISO!==header.exportedAtISO||metadata.sourceVaultUserId!==header.sourceVaultUserId||\n      metadata.sourceVaultUserId!==payload.sourceVaultUserId||metadata.schemaVersion!==payload.schemaVersion||metadata.label!==header.label||\n      metadata.patientCount!==payload.patients.length||metadata.snapshotCount!==visits||\n      metadata.noteCount!==(payload.notes?.length||0)||metadata.patientNoteCount!==(payload.patientNotes?.length||0)||\n      metadata.patientListCount!==(payload.patientLists?.length||0)))inconsistent();\n    if(!account&&metadata.patientId!==payload.patientId)inconsistent();\n  }\n  const declared=payload.exportedAtISO;\n  const declaredDate=!verified && typeof declared==='"
+      },
+      {
+        "offset": 1184604,
+        "before": "&& parsed.kind==='patient'){\n  // Keep the reviewed ciphertext and KDF immutable across password checks and confirmation.\n  const part=value=>value&&{iv:value.iv,data:value.data};\n  return {kind:parsed.kind,kdf:{...parsed.kdf},header:part(parsed.header),payload:part(parsed.payload),\n    wrappedMasterKey:part(parsed.wrappedMasterKey),metadata:{patientId:parsed.metadata?.patientId}",
+        "after": "&& /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/.test(declared)\n    && Number.isFinite(Date.parse(declared)) ? declared : null;\n  return {format:file.format,kind:file.kind,integrity:verified?'verified':'legacy',exportId:verified?file.exportId:null,\n    declaredExportedAtISO:declaredDate,\n    exportedAtISO:verified?payload.exportedAtISO:null,label:(account?header.label:header.name)||null,\n    patientCount:account?payload.patients.length:1,snapshotCount:visits"
+      },
+      {
+        "offset": 1184991,
+        "before": "return parsed}async function Kn(t,e){const crypto=L();return crypto.decryptJson(e,t.header.iv,t.header.data,crypto.checkImportJson)",
+        "after": "async function confirmBackupReview(review,options) {\n  if(options?.signal?.aborted)throw new DOMException('Anulowano odczyt kopii.','AbortError');\n  if(typeof options?.confirmBackupReview==='function'){\n    if(await options.confirmBackupReview({...review})!==true)throw new DOMException('Anulowano przywracanie kopii.','AbortError');\n    if(options.signal?.aborted)throw new DOMException('Anulowano przywracanie kopii.','AbortError');\n  }else if(review.integrity==='legacy'){\n    const error=new Error('Starszy format nie potwierdza spójności całej kopii. Przywrócenie wymaga osobnego potwierdzenia.');\n    error.code='LEGACY_BACKUP_CONFIRMATION';throw error;\n  }\n"
+      },
+      {
+        "offset": 1192583,
+        "before": ";header=await Kn(r,key)}catch{",
+        "after": "}catch{"
+      },
+      {
+        "offset": 1192667,
+        "before": "\")}",
+        "after": "\")}header=await Kn(r,key);"
+      },
+      {
+        "offset": 1192716,
+        "before": "decryptJson(key,r.payload.iv,r.payload.data,n.checkPatientCardJson);\n",
+        "after": "openEnvelopePart(r,key,'payload');\n"
+      },
+      {
+        "offset": 1192851,
+        "before": ",payload);\nreturn",
+        "after": ",payload),patientHeader=backupPatientHeader(payload,header),review=backupReview(r,patientHeader,payload);\nreturn"
+      },
+      {
+        "offset": 1192889,
+        "before": ",header:backupPatientHeader(payload,header),metadata:{exportedAtISO:payload.exportedAtISO||null}",
+        "after": ",header:patientHeader,metadata:{exportedAtISO:review.exportedAtISO},backupReview:review"
+      },
+      {
+        "offset": 1205450,
+        "before": "n.decryptJson(o,r.header.iv,r.header.data,n.checkImportJson),s",
+        "after": "Kn(r,o),s"
+      },
+      {
+        "offset": 1205518,
+        "before": " n.decryptJson(o,r.payload.iv,r.payload.data,n.checkPatientCardJson);Bpz_pilnuj",
+        "after": " n.openEnvelopePart(r,o,'payload');Bpz_pilnuj"
+      },
+      {
+        "offset": 1205756,
+        "before": "s,importedHeader",
+        "after": "s,importedHeader);await confirmBackupReview(backupReview(r,a,s),Bpb_o);Bpz_pilnuj(Bpi_s"
+      },
+      {
+        "offset": 1207154,
+        "before": "",
+        "after": "exportSession=Bses_opcje(null),exportKey=ot;const "
+      },
+      {
+        "offset": 1208775,
+        "before": "))}",
+        "after": ",{strict:true}))}"
+      },
+      {
+        "offset": 1209010,
+        "before": "[m]))}",
+        "after": "[m],{strict:true}))}"
+      },
+      {
+        "offset": 1209262,
+        "before": "[m]))}",
+        "after": "[m],{strict:true}))}"
+      },
+      {
+        "offset": 1209545,
+        "before": "CareMvpExportError);s=[],i=[],c=[],l=[],y=[],d=[],p={}}const w=await V({label:st,sourceVaultUserId:b,exportedAtISO:o}),h=await V({patients:r,schemaVersion:at,sourceVaultUserId:b,exportedAtISO:o,notes:s,noteTombstones:i,patientNotes:c,patientNoteTombstones:l,patientLists:y,patientListTombstones:d,userPreferences:p});return PatientClinicalWriteValue(PatientClinicalOperationAccount,t.buildEnvelope({kind",
+        "after": "CareMvpExportError);throw CareMvpExportError}const w={label:st,sourceVaultUserId:b,exportedAtISO:o},h={patients:r,schemaVersion:at,sourceVaultUserId:b,exportedAtISO:o,notes:s,noteTombstones:i,patientNotes:c,patientNoteTombstones:l,patientLists:y,patientListTombstones:d,userPreferences:p};Bpz_pilnuj(exportSession);const sealed=await t.buildVerifiedEnvelope({kind"
+      },
+      {
+        "offset": 1210132,
+        "before": ".recoverySalt,metadata:{",
+        "after": ".recoverySalt,recoveryIterations:e.kdfIterations,metadata:{"
+      },
+      {
+        "offset": 1210325,
+        "before": "o}})",
+        "after": "o}},exportKey);Bpz_pilnuj(exportSession);return PatientClinicalWriteValue(PatientClinicalOperationAccount,sealed"
+      },
+      {
+        "offset": 1213828,
+        "before": "prepared =",
+        "after": "reviewedOptions=typeof options?.confirmBackupReview==='function'?{...options,confirmBackupReview:async review=>{\n      check();const accepted=await options.confirmBackupReview(review);check();return accepted;\n    }}:options;\n    const prepared ="
+      },
+      {
+        "offset": 1213863,
+        "before": "password, options",
+        "after": "password, reviewedOptions"
+      },
+      {
+        "offset": 1215804,
+        "before": "parseEnvelope(t)",
+        "after": "snapshotEnvelope(t)"
+      },
+      {
+        "offset": 1215973,
+        "before": "=\"IMPORT_LIMIT\"))",
+        "after": "=\"IMPORT_LIMIT\"||error.code===\"BACKUP_INTEGRITY\"))"
+      },
+      {
+        "offset": 1217409,
+        "before": "}const l=c",
+        "after": "}const recoveryIterations=a.recoveryIterations??a.kdf.iterations;const l=c"
+      },
+      {
+        "offset": 1217456,
+        "before": ".recoverySalt,a.kdf.iterations):await",
+        "after": ".recoverySalt,recoveryIterations):await"
+      },
+      {
+        "offset": 1217631,
+        "before": "=await r.decryptJson(s,a.header.iv,a.header.data,r.checkImportJson),p=await r.decryptJson(s,a.payload.iv,a.payload.data,r.checkImportJson);checkBackupCollections(p);if",
+        "after": "=await Kn(a,s),p=await r.openEnvelopePart(a,s,\"payload\");checkBackupCollections(p);const review=backupReview(a,d,p);await confirmBackupReview(review,o);if"
+      },
+      {
+        "offset": 1217986,
+        "before": "label||a.metadata&&a.metadata.label||\"Konto ",
+        "after": "label||\"Konto "
+      },
+      {
+        "offset": 1218138,
+        "before": ",kdfIterations:a.kdf.iterations,passwordKdfIterations:",
+        "after": ",kdfIterations:recoveryIterations,passwordKdfIterations:"
+      },
+      {
+        "offset": 1220945,
+        "before": "newRecoveryKey:f})}",
+        "after": "newRecoveryKey:f,backupReview:review})}"
+      },
+      {
+        "offset": 1221356,
+        "before": "=await n.decryptJson(o,r.header.iv,r.header.data,n.checkImportJson),s=await n.decryptJson(o,r.payload.iv,r.payload.data,n.checkImportJson),i",
+        "after": "=await Kn(r,o),s=await n.openEnvelopePart(r,o,\"payload\"),i"
+      },
+      {
+        "offset": 1221594,
+        "before": ":[]),c",
+        "after": ":[]),review=backupReview(r,a,s),c"
+      },
+      {
+        "offset": 1222759,
+        "before": ";return{backupLabel:a.label||r.metadata&&r.metadata.label||\"Konto ",
+        "after": ";return{backupReview:review,backupLabel:review.label||\"Konto "
+      },
+      {
+        "offset": 1222833,
+        "before": ",backupExportedAtISO:a.exportedAtISO||r.metadata&&r.metadata.exportedAtISO||null,mergePatients:",
+        "after": ",backupExportedAtISO:review.exportedAtISO,mergePatients:"
+      },
+      {
+        "offset": 1223203,
+        "before": "Bpb_o){Bem_krokStart()",
+        "after": "Bpb_o){const reviewSession=Bses_opcje(null);Bem_krokStart()"
+      },
+      {
+        "offset": 1223745,
+        "before": "}const a=await n.decryptJson(o,r.payload.iv,r.payload.data,n.checkImportJson);checkBackupCollections(a",
+        "after": "}const header=await Kn(r,o),a=await n.openEnvelopePart(r,o,\"payload\");checkBackupCollections(a);Bpz_pilnuj(reviewSession);await confirmBackupReview(backupReview(r,header,a),Bpb_o);Bpz_pilnuj(reviewSession"
+      }
+    ]
+  },
+  "vilda_crypto.js": {
+    "baseSHA256": "f00569b3b90bb3a62cd31eccb851d5a2d6a43421867439dbe0029927e61ee9ee",
+    "integratedSHA256": "3a087140212d0c223ae332898dc9b28984a8ee4d54e6b2e2f0f1ddffd97a93ce",
+    "changes": [
+      {
+        "offset": 12125,
+        "before": "format==",
+        "after": "(format=="
+      },
+      {
+        "offset": 12146,
+        "before": "/v1'",
+        "after": "/v1'||format==='vilda-vault/v2')"
+      },
+      {
+        "offset": 12988,
+        "before": "function _e",
+        "after": "const verifiedBackupFormat='vilda-vault/v2';\nfunction invalidBackup() {\n  const error=new Error('Nie można potwierdzić spójności całej kopii. Wybierz kompletny plik z jednego eksportu.');\n  error.code='BACKUP_INTEGRITY'; return error;\n}\nfunction backupFields(object,allowed) {\n  if(!object||typeof object!=='object'||Array.isArray(object))throw invalidBackup();\n  for(const key in object){\n    if(Object.hasOwn(object,key)&&!allowed.includes(key))throw invalidBackup();\n  }\n}\nfunction checkVerifiedEnvelope(file) {\n  backupFields(file,['format','kind','exportId','metadata','kdf','cipher','header','payload','wrappedMasterKey','wrappedMasterByRecovery','recoverySalt','recoveryIterations']);\n  const iterations=value=>Number.isSafeInteger(value)&&value>=100000&&value<=B;\n  if(file.format!==verifiedBackupFormat || !['patient','vault-backup'].includes(file.kind) || file.cipher!==I ||\n      !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(file.exportId) ||\n      file.header.iv===file.payload.iv || !file.wrappedMasterKey || !iterations(file.kdf.iterations))throw invalidBackup();\n  if(Object.hasOwn(file,'wrappedMasterByRecovery')||Object.hasOwn(file,'recoverySalt')||Object.hasOwn(file,'recoveryIterations')){\n    if(!file.wrappedMasterByRecovery||!file.recoverySalt||!iterations(file.recoveryIterations))throw invalidBackup();\n  }\n  backupFields(file.kdf,['name','hash','iterations','salt']);\n  for(const part of [file.header,file.payload,file.wrappedMasterKey,file.wrappedMasterByRecovery]){\n    if(part!=null)backupFields(part,['iv','data']);\n  }\n  const metadata=file.metadata;\n  const keys=['sourceVaultUserId','exportedAtISO','schemaVersion'];\n  const countFields=['patientCount','snapshotCount','patientNoteCount','noteCount','patientListCount'];\n  backupFields(metadata,keys.concat(file.kind==='patient'?['patientId']:['label',...countFields]));\n  if(typeof metadata.sourceVaultUserId!=='string'||!metadata.sourceVaultUserId.length||metadata.sourceVaultUserId.length>256||\n     !Number.isSafeInteger(metadata.schemaVersion)||typeof metadata.exportedAtISO!=='string'||\n     !/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/.test(metadata.exportedAtISO)||\n     !Number.isFinite(Date.parse(metadata.exportedAtISO)))throw invalidBackup();\n  if(file.kind==='patient'){\n    if(typeof metadata.patientId!=='string'||!metadata.patientId.length||metadata.patientId.length>256)throw invalidBackup();\n  }else if(typeof metadata.label!=='string'||metadata.label.length>1024||\n    countFields.some(key=>!Number.isSafeInteger(metadata[key])||metadata[key]<0))throw invalidBackup();\n}\nfunction backupAad(file,role) {\n  // Fixed tuple and sorted scalar metadata survive property reordering. Both independently\n  // checked GCM tags bind the same export, recipients, parameters and pair of IVs.\n  const part=value=>value?[value.iv,value.data]:null;\n  return E(JSON.stringify([file.format,file.kind,file.exportId,role,file.cipher,\n    file.kdf.name,file.kdf.hash,file.kdf.iterations,file.kdf.salt,part(file.wrappedMasterKey),\n    file.recoverySalt??null,file.recoveryIterations??null,part(file.wrappedMasterByRecovery),file.header.iv,file.payload.iv,\n    Object.keys(file.metadata).sort().map(key=>[key,file.metadata[key]])]));\n}\nasync function buildVerifiedEnvelope(options,masterKey) {\n  const wrap=value=>({iv:value.iv,data:value.data});\n  const id=w.crypto.getRandomValues(new Uint8Array(16));\n  id[6]=(id[6]&15)|64;id[8]=(id[8]&63)|128;\n  const hex=Array.from(id,byte=>byte.toString(16).padStart(2,'0')).join('');\n  const file={format:verifiedBackupFormat,kind:options.kind,\n    exportId:[hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-'),\n    kdf:{name:b,hash:T,iterations:Math.max(100000,options.iterations||z),salt:options.salt instanceof Uint8Array?R(options.salt):options.salt},\n    cipher:I,header:{iv:R(te())},payload:{iv:R(te())},wrappedMasterKey:wrap(options.wrappedMasterKey),\n    metadata:{...options.metadata}};\n  if(options.wrappedMasterByRecovery){\n    file.wrappedMasterByRecovery=wrap(options.wrappedMasterByRecovery);\n    file.recoveryIterations=Math.max(100000,options.recoveryIterations||file.kdf.iterations);\n  }\n  if(options.recoverySalt)file.recoverySalt=options.recoverySalt instanceof Uint8Array?R(options.recoverySalt):options.recoverySalt;\n  checkVerifiedEnvelope(file);\n  for(const role of ['header','payload']){\n    const ciphertext=await u().encrypt({name:'AES-GCM',iv:U(file[role].iv),additionalData:backupAad(file,role)},masterKey,E(JSON.stringify(options[role])));\n    file[role].data=R(new Uint8Array(ciphertext));\n  }\n  return file;\n}\nasync function openEnvelopePart(file,key,role) {\n  const part=file[role],check=role==='payload'&&file.kind==='patient'?checkPatientCardJson:checkImportJson;\n  if(file.format===M){\n    try{return await ke(key,part.iv,part.data,check);}catch(error){\n      if(error?.code==='IMPORT_LIMIT')throw error;\n      throw invalidBackup();\n    }\n  }\n  if(file.format!==verifiedBackupFormat)throw invalidBackup();\n  let plain;\n  try {\n    plain=await u().decrypt({name:'AES-GCM',iv:U(part.iv),additionalData:backupAad(file,role)},key,U(part.data));\n  }catch{throw invalidBackup();}\n  const text=re(new Uint8Array(plain));check(text);\n  try{return JSON.parse(text);}catch{throw invalidBackup();}\n}\nfunction snapshotEnvelope(input) {\n  const file=_e(input),pair=value=>({iv:value.iv,data:value.data});\n  // File objects may be supplied by callers. Capture the reviewed scalars before the first\n  // await so an in-progress restore always uses its original metadata, key wraps and bytes.\n  const copy={format:file.format,kind:file.kind,kdf:{...file.kdf},cipher:file.cipher,\n    header:pair(file.header),payload:pair(file.payload),metadata:{...file.metadata}};\n  if(file.exportId!==undefined)copy.exportId=file.exportId;\n  if(file.wrappedMasterKey)copy.wrappedMasterKey=pair(file.wrappedMasterKey);\n  if(file.wrappedMasterByRecovery)copy.wrappedMasterByRecovery=pair(file.wrappedMasterByRecovery);\n  if(file.recoverySalt)copy.recoverySalt=file.recoverySalt;\n  if(file.format===verifiedBackupFormat&&file.recoveryIterations)copy.recoveryIterations=file.recoveryIterations;\n  return copy;\n}\nasync function readEnvelopeContents(input,masterKey) {\n  const file=snapshotEnvelope(input);\n  const header=await openEnvelopePart(file,masterKey,'header');\n  const payload=await openEnvelopePart(file,masterKey,'payload');\n  return {header,payload};\n}\nfunction _e"
+      },
+      {
+        "offset": 13261,
+        "before": "e.format!==M",
+        "after": "e.format===verifiedBackupFormat&&(!e.kdf||!e.header?.data||!e.header?.iv||!e.payload?.data||!e.payload?.iv||!e.wrappedMasterKey?.data||!e.wrappedMasterKey?.iv))throw invalidBackup();if(e.format!==M&&e.format!==verifiedBackupFormat"
+      },
+      {
+        "offset": 14852,
+        "before": "",
+        "after": "if(e.format===verifiedBackupFormat)checkVerifiedEnvelope(e);\n"
+      },
+      {
+        "offset": 15662,
+        "before": "kdf.iterations",
+        "after": "format===verifiedBackupFormat?r.recoveryIterations:r.kdf.iterations"
+      },
+      {
+        "offset": 33392,
+        "before": "buildEnvelope:Re",
+        "after": "buildEnvelope:Re,buildVerifiedEnvelope,readEnvelopeContents,snapshotEnvelope,openEnvelopePart"
+      }
+    ]
+  },
+  "vilda_chrome.js": {
+    "baseSHA256": "f304f28f3b395aac7f300f4e05db5a36a7744e441b87fafdec6a0339394c8158",
+    "integratedSHA256": "3f4eef71b317e78f916042deffbee9b39441d5e7da871c8b393cc11aca5cd660",
+    "changes": [
+      {
+        "offset": 97531,
+        "before": "18\",test",
+        "after": "19\",test"
+      },
+      {
+        "offset": 99683,
+        "before": "?v=308\",test",
+        "after": "?v=309\",test"
+      },
+      {
+        "offset": 101462,
+        "before": "?v=594",
+        "after": "?v=595"
+      }
+    ]
+  }
+}

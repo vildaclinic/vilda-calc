@@ -11,7 +11,7 @@ const chromeLoader = chrome.slice(chromeStart, chromeEnd);
 
 function environment(missing = [], restoredSession = false) {
   const events = new Map(), appended = [];
-  const win = { VildaCrypto: {}, VildaLabSnapshot: {}, VildaLabAssessmentUI: {}, VildaVaultProtocol: {}, VildaVault: {},
+  const win = { VildaPatientRecordCrypto: {}, VildaPatientRecordHistory: {}, VildaCrypto: {}, VildaLabSnapshot: {}, VildaLabAssessmentUI: {}, VildaVaultProtocol: {}, VildaVault: {},
     VildaVisitContext: {}, VildaVisitHistory: {},
     VildaClinicalCrypto: {}, VildaPatientCheckpointStore: {}, VildaPatientCheckpoint: {},
     VildaPatientIdentityProtocol: {}, VildaPatientIdentityTransport: {}, VildaSyncEpoch: {},

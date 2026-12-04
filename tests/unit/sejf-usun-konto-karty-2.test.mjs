@@ -1540,7 +1540,7 @@ describe('przerwane usuwanie kończy się przy liście kont', () => {
     const Y = o.B.userId;
     const o3 = await drugie(o, { zaloguj: null });
     expect(kod(await wynik(o3.v.listPasskeys(Y))), 'połączenie z bazą sejfu Y').toEqual({ ok: true });
-    expect(await doczekaj(otworzWersje(o.idb, BAZA(Y), 6), 'otwarcie bazy Y w wersji 6')).toBe('ok');
+    expect(await doczekaj(otworzWersje(o.idb, BAZA(Y), 7), 'otwarcie bazy Y w wersji 7')).toBe('ok');
     await o3.cisza();
     expect(kod(await wynik(o3.v.listPasskeys(Y))), 'karta po nowszej wersji bazy w innej karcie').toEqual({ ok: false, kod: 'APP_UPDATED', komunikat: TEKST_WERSJA });
     const stary = o.win.localStorage.getItem(CYKL(X));

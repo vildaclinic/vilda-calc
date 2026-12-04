@@ -501,7 +501,7 @@ describe('EM5–EM10: łańcuch dopisań konta, limit i sesja', () => {
     expect(o.kolejka('B').map((w) => [w.kind, w.entityKey])).toEqual([['snap', `${rB.patientId}/${rB.snapshotId}`]]);
   }, 60_000);
 
-  it('EM10: „Scal pacjentów” przerwane zmianą sesji — emisja sprzed zmiany niesie sesję operacji: bez wiersza także po ponownym zalogowaniu', async () => {
+  it('EM10: „Scal pacjentów” przerwane zmianą sesji — bez emisji i bez wiersza także po ponownym zalogowaniu', async () => {
     const o = await okno({ bramka: true });
     const cel = await karta(o, 1);
     const zr = await karta(o, 2);
@@ -517,7 +517,7 @@ describe('EM5–EM10: łańcuch dopisań konta, limit i sesja', () => {
     const r = await wynik(o.v.mergePatients(zr.P, cel.P));
     hak.rozbroj();
     expect(r.ok, 'scalenie przerwane').toBe(false);
-    expect(o.l.emisje.slice(e0).map((e) => [e.kind, e.sesja]), 'jedna emisja przed zmianą, z sesją operacji').toEqual([['snap', true]]);
+    expect(o.l.emisje.slice(e0).map((e) => [e.kind, e.sesja]), 'przerwana transakcja nie emituje niezatwierdzonej migawki').toEqual([]);
     await o.zaloguj('A');
     await h.zwolnij();
     await o.gotowe();
@@ -619,8 +619,8 @@ describe('EM11–EM18: kroki operacji złożonych', () => {
     await o.v.mergePatients(zr.P, cel.P);
     stan.o = null;
     await o.gotowe();
-    expect(zamkniecia.map((z) => z.glebokosc), 'zapis notatki i „Usuń pacjenta” w kroku scalenia').toEqual([2, 2, 1]);
-    expect(zamkniecia.map((z) => z.zadan - z0), 'żądania blokady konta przed zamknięciem kroków').toEqual([0, 0, 0]);
+    expect(zamkniecia.map((z) => z.glebokosc), 'pomocniczy krok i zamknięcie atomowego scalania').toEqual([2, 1]);
+    expect(zamkniecia.map((z) => z.zadan - z0), 'żądania blokady konta przed zamknięciem kroków').toEqual([0, 0]);
     expect(rodzaje(po(o, s0))).toEqual(['snap', 'snap', 'snap', 'ptomb', 'pnote', 'plist']);
     expect(o.zadaniaKolejki().length - z0).toBe(6);
   }, 60_000);

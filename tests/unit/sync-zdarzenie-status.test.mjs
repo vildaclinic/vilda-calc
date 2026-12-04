@@ -121,6 +121,10 @@ function nowaKarta(i = 9) {
     patients: [{ patientId: pid, header: naglowek(i), snapshots: [{ snapshotId: sid, savedAtISO: t, rev: 0, updatedAtISO: t, payload: naglowek(i) }], createdAtISO: t, lastSavedAtISO: t, snapshotCount: 1 }],
   };
 }
+async function savedCardEvent(vault, number) {
+  const {patientId, snapshotId} = await vault.savePatient(naglowek(number), {dedup: false});
+  return vault._eventLog.buildSnapshotEvent(patientId, snapshotId, null);
+}
 const zapisyOd = (d, od) => d.magazyn.wyw.slice(od).filter(([m]) => ZAPIS.test(m));
 
 describe('S1/S7: applied', () => {
@@ -210,7 +214,7 @@ describe('S8: ścisła tożsamość wizyty w nagrobku zdarzenia', () => {
     const raw = await sealTestDelta(A.vault,event);
     const before = await B.eksportKanoniczny();
     const receiverWrites = B.magazyn.wyw.length, notifications = B.powiadomienia.length;
-    expect(await B.ev.applyEncryptedEvent(raw.env,raw.expected)).toEqual({ status: 'apply-error', code: 'INVALID_VISIT_IDENTITY' });
+    expect(await B.ev.applyEncryptedEvent(raw.env,raw.expected)).toEqual({ status: 'unreadable', reason: 'identity' });
     expect(zapisyOd(B, receiverWrites), 'odmowa przed mutacją odbiorcy').toEqual([]);
     expect(B.powiadomienia.slice(notifications)).toEqual([]);
     expect(await B.eksportKanoniczny()).toBe(before);
@@ -319,8 +323,11 @@ describe('S3/S4: blokada i zmiana sesji', () => {
   it.each([['decrypt'], ['scalanie']])('S4 (I4): przełączenie na INNE konto B w trakcie %s → session-changed; zero zapisów w sklepie B, treść A nie trafia do B', async (moment) => {
     const d = await urzadzenieDwaKonta();
     expect(typeof d.v._eventLog, 'API dziennika zdarzeń').toBe('object');
-    const koperta = nowaKarta(5);
-    const {env,expected} = await sealTestEvent(d.v,koperta);
+    const peer = await urz(), code = await d.v.exportSyncCode(d.A.haslo);
+    peer.vault.lock('pair');
+    await peer.vault.importSyncCode(code, d.A.haslo, {label: 'Fikcyjne źródło zdarzenia'});
+    const koperta = await savedCardEvent(peer.vault, 5);
+    const {env,expected} = await sealTestEvent(peer.vault,koperta);
     const przedA = await d.trwaly('A');
     const przedB = await d.trwaly('B');
     const hak = moment === 'decrypt'
@@ -373,7 +380,7 @@ describe('S6: apply-error i klasyfikacja błędów odszyfrowania (D6)', () => {
   it('S6: błąd zapisu w scalaniu → apply-error (code, error niewyliczalne, JSON bez treści); ponowienie → applied', async () => {
     const { A, B } = await trojka();
     expect(typeof B.vault._eventLog).toBe('object');
-    const {env,expected} = await sealTestEvent(A.vault,nowaKarta(6));
+    const {env,expected} = await sealTestEvent(A.vault,await savedCardEvent(A.vault,6));
     B.magazyn.blad(/^put(Patient|Snapshot)ForUser$/, { kod: 'QuotaExceededError', komunikat: 'Fikcyjny brak miejsca Testowy Jan6' });
     const w = await B.ev.applyEncryptedEvent(env,expected);
     expect(w).toEqual({ status: 'apply-error', code: 'QuotaExceededError' });
@@ -389,7 +396,7 @@ describe('S6: apply-error i klasyfikacja błędów odszyfrowania (D6)', () => {
 
   it('S6 (MUT-X1): apply-error z DOMException (liczbowy code, np. 22) → code = nazwa błędu, nie liczba', async () => {
     const { A, B } = await trojka();
-    const {env,expected} = await sealTestEvent(A.vault,nowaKarta(7));
+    const {env,expected} = await sealTestEvent(A.vault,await savedCardEvent(A.vault,7));
     B.magazyn.przed(/^put(Patient|Snapshot)ForUser$/, () => { throw new DOMException('Fikcyjny brak miejsca', 'QuotaExceededError'); });
     const w = await B.ev.applyEncryptedEvent(env,expected);
     expect(w.error && w.error.code, 'oryginał: DOMException z liczbowym code').toBe(22);

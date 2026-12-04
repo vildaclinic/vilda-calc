@@ -1,3 +1,5 @@
+import { kontekstRekordowSejfu } from '../support/profil-tego-samego-konta.mjs';
+import { signFictionalTransfer } from '../support/fictional-patient-transfer.mjs';
 // P-KOSZ-POLKRATA (S4 krok 1): prawa łączenia nagrobków na prawdziwym kodzie (Bkz_dolacz wycięty z
 // vilda_vault.js), format ładunku (cień nigdy w nagrobku retencji, koszISO, revPary) i stempel zmiany po przycięciu,
 // które wersja przypięta przeżyła. Dane fikcyjne („Testowy Jan”), sejfy w pamięci, sztuczny zegar.
@@ -111,7 +113,7 @@ describe('format ładunku', () => {
     const l = await K.exportSyncPayload();
     const n = l.snapshotTombstones.find((x) => x.snapshotId === sid);
     n.koszISO = new Date(zegar.t + 864e5).toISOString(); // spreparowane: „kosz” późniejszy niż wszystko
-    await P.mergeSyncPayload(l);
+    await P.mergeSyncPayload(await signFictionalTransfer(kontekstRekordowSejfu(K),'full',l));
     const e = (await P.exportSyncPayload()).snapshotTombstones.find((x) => x.snapshotId === sid);
     expect({ powod: e.powod, koszISO: e.koszISO || null }).toEqual({ powod: 'retencja', koszISO: null });
     expect(await P.listTrashedSnapshots()).toEqual([]);

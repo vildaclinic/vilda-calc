@@ -1,3 +1,5 @@
+import { profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
+import { loadLegacyPatientFleetVault } from '../support/legacy-patient-fleet.mjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -53,7 +55,10 @@ function urzadzenie(pliki, ustawienia = {}, starsza = null) {
   };
   win.window = win; win.self = win; win.top = win;
   for (const [klucz, wartosc] of Object.entries(ustawienia)) win.localStorage.setItem(klucz, wartosc);
-  if (starsza) {
+  if (starsza === '47791a93') {
+    loadBrowserScript('vilda_crypto.js', win);
+    loadLegacyPatientFleetVault(win);
+  } else if (starsza) {
     loadBrowserScript('vilda_crypto.js', win);
     zaladujRetencjeV1(win);
     (starsza === '221' ? zaladuj221 : zaladuj276)(win);
@@ -72,7 +77,7 @@ async function sejf(nazwa, { pliki = PLIKI, ustawienia = {}, starsza = null } = 
   licznik += 1;
   const d = urzadzenie(pliki, ustawienia, starsza);
   d.haslo = `Fikcyjne#Pozniej!${licznik}`;
-  await d.vault.createUser(d.haslo, { label: `Fikcyjny sejf ${nazwa} ${licznik}`, iterations: 10000 });
+  await profilTegoSamegoKonta(d.win, d.haslo, { label: `Fikcyjny sejf ${nazwa} ${licznik}`, iterations: 10000 });
   d.uid = d.vault.getCurrentUser().userId;
   d.nazwa = nazwa;
   return d;
@@ -771,7 +776,7 @@ describe('E3-PR0b2b — oznaczenie „wykonane”, „nie zgłosił się” i co
 });
 
 describe('E3-PR0b2b — starsza aplikacja we flocie: oznaczenie o tej samej wartości nie przepisuje notatki przy każdej wymianie', () => {
-  // A (bieżąca) ma chwilę oznaczenia różną od chwili samego oznaczenia: po cofnięciu „wykonane”, przy dacie wykonania
+  // A (sejf z 47791a93) ma chwilę oznaczenia różną od chwili samego oznaczenia: po cofnięciu „wykonane”, przy dacie wykonania
   // wcześniejszej niż zapis i przy zwykłym „wykonane”, gdy zegar idzie w trakcie zapisu (data z przycisku jest
   // wcześniejsza niż chwila zapisu pod blokadą). Starsza aplikacja (C) przyjmuje wersję A i ucina pola chwil; kopia
   // ucięta wraca z tą samą wartością oznaczenia. Złączenie „treść z kopii, oznaczenie z A” z chwilą zapisu + 1 ms dawało
@@ -779,7 +784,7 @@ describe('E3-PR0b2b — starsza aplikacja we flocie: oznaczenie o tej samej wart
   // jest starsze urządzenie. Ta sama wartość oznaczenia to tylko pole chwili oznaczenia, bez nowej chwili zapisu.
   async function flota(app) {
     const s = { urz: [] };
-    for (const [n, st] of [['A', null], ['B', null], ['C', app]]) { s[n] = await sejf(n, { starsza: st }); s.urz.push(s[n]); }
+    for (const [n, st] of [['A', '47791a93'], ['B', '47791a93'], ['C', app]]) { s[n] = await sejf(n, { starsza: st }); s.urz.push(s[n]); }
     krok(); s.patientId = (await s.A.vault.savePatient(PACJENTKA, { dedup: false })).patientId;
     krok(); s.id = (await s.A.vault.savePatientNote({ patientId: s.patientId, title: 'Fikcyjna kontrola', body: 'Fikcyjna kontrola TSH.', category: 'followup' })).id;
     krok(); await wymiana(s);
@@ -799,7 +804,7 @@ describe('E3-PR0b2b — starsza aplikacja we flocie: oznaczenie o tej samej wart
     ['„nie zgłosił się” przy zegarze idącym, potem „cofnij”', async (s) => { krok(); await zIdacymZegarem(s.A, () => s.A.vault.noShowPatientNote(s.id)); await oznacz(s, s.A, 'cofnij'); }, false],
   ];
   for (const app of ['221', '276']) {
-    it.each(PRZYPADKI)(`starsza ${app}: %s — po dwóch pełnych wymianach ten sam widok wszędzie, kolejna wymiana bez zapisów`, async (_opis, zrob, wykonane) => {
+    it.each(PRZYPADKI)(`flota 47791a93 i ${app}: %s — po dwóch pełnych wymianach ten sam widok wszędzie, kolejna wymiana bez zapisów`, async (_opis, zrob, wykonane) => {
       const s = await flota(app);
       await zrob(s);
       krok();

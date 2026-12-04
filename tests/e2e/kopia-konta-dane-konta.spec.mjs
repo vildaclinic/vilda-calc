@@ -16,7 +16,6 @@ import { expect, test } from '@playwright/test';
 test.use({ serviceWorkers: 'block' });
 
 const HASLO_A = 'E2e#DaneKontaA!26aa';
-const HASLO_C = 'E2e#DaneKontaC!26aa';
 
 function kontekst(rozmiar) {
   const baza = { baseURL: test.info().project.use.baseURL, locale: 'pl-PL', timezoneId: 'Europe/Warsaw', serviceWorkers: 'block' };
@@ -25,7 +24,9 @@ function kontekst(rozmiar) {
     : { ...baza, viewport: { width: 1440, height: 1000 } };
 }
 
-async function konto(page, haslo) {
+async function konto(page, sourcePage) {
+  const localOrigin = new URL(test.info().project.use.baseURL).origin;
+  await page.context().route(url => url.protocol.startsWith('http') && url.origin !== localOrigin, route => route.abort());
   await page.addInitScript(() => {
     try {
       window.localStorage.setItem('vilda-terms-accepted-v1', JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() }));
@@ -34,7 +35,12 @@ async function konto(page, haslo) {
   });
   await page.goto('/index.html', { waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault));
-  await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), haslo);
+  if (sourcePage) {
+    const code = await sourcePage.evaluate(pw => window.VildaVault.exportSyncCode(pw), HASLO_A);
+    await page.evaluate(({ code, pw }) => window.VildaVault.importSyncCode(code, pw, { label: 'Fikcyjny drugi komputer' }), { code, pw: HASLO_A });
+  } else {
+    await page.evaluate(pw => window.VildaVault.createUser(pw, { label: 'Fikcyjne źródło', iterations: 10000, deferServerContact: true }), HASLO_A);
+  }
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
@@ -76,7 +82,7 @@ async function zrzut(page, nazwa, cel) {
 async function urzadzenia(browser, rozmiar) {
   const ctxA = await browser.newContext(kontekst('desktop'));
   const pageA = await ctxA.newPage();
-  await konto(pageA, HASLO_A);
+  await konto(pageA);
   const a1 = await pageA.evaluate(async (r) => {
     const V = window.VildaVault;
     const adam = (await V.savePatient(r, { dedup: false })).patientId;
@@ -90,7 +96,7 @@ async function urzadzenia(browser, rozmiar) {
   }, rekord('Testowy', 'Adam', [60]));
   const ctxC = await browser.newContext(kontekst(rozmiar));
   const page = await ctxC.newPage();
-  await konto(page, HASLO_C);
+  await konto(page, pageA);
   await page.evaluate(async (l) => { await window.VildaVault.mergeSyncPayload(JSON.parse(l)); }, a1.ladunek);
   const kopia = await pageA.evaluate(async ({ adam }) => {
     const V = window.VildaVault;
@@ -201,7 +207,7 @@ test.describe('P-KOPIA-DANE-KONTA — „Scal kopię konta” mówi o notatkach 
     test.setTimeout(180_000);
     const ctxA = await browser.newContext(kontekst('desktop'));
     const pageA = await ctxA.newPage();
-    await konto(pageA, HASLO_A);
+    await konto(pageA);
     const a1 = await pageA.evaluate(async (r) => {
       const V = window.VildaVault;
       const y = (await V.savePatient(r.y1, { dedup: false })).patientId;
@@ -214,7 +220,7 @@ test.describe('P-KOPIA-DANE-KONTA — „Scal kopię konta” mówi o notatkach 
     }, { y1: rekord('Testowy', 'Jan', [60]), y2: rekord('Testowy', 'Jan', [60, 66]), x1: rekord('Testowy', 'Jan', [61]), x2: rekord('Testowy', 'Jan', [61, 67]) });
     const ctxC = await browser.newContext(kontekst('desktop'));
     const page = await ctxC.newPage();
-    await konto(page, HASLO_C);
+    await konto(page, pageA);
     await page.evaluate(async ({ l, x, y }) => {
       await window.VildaVault.mergeSyncPayload(JSON.parse(l));
       await new Promise((r) => { setTimeout(r, 20); });
@@ -252,7 +258,7 @@ test.describe('P-KOPIA-DANE-KONTA — „Scal kopię konta” mówi o notatkach 
     test.setTimeout(180_000);
     const ctxA = await browser.newContext(kontekst('desktop'));
     const pageA = await ctxA.newPage();
-    await konto(pageA, HASLO_A);
+    await konto(pageA);
     const a1 = await pageA.evaluate(async (r) => {
       const V = window.VildaVault;
       const adam = (await V.savePatient(r, { dedup: false })).patientId;
@@ -261,7 +267,7 @@ test.describe('P-KOPIA-DANE-KONTA — „Scal kopię konta” mówi o notatkach 
     }, rekord('Testowy', 'Adam', [60]));
     const ctxC = await browser.newContext(kontekst('telefon'));
     const page = await ctxC.newPage();
-    await konto(page, HASLO_C);
+    await konto(page, pageA);
     await page.evaluate(async (l) => { await window.VildaVault.mergeSyncPayload(JSON.parse(l)); }, a1.ladunek);
     const kopia = await pageA.evaluate(async ({ adam }) => {
       const V = window.VildaVault;

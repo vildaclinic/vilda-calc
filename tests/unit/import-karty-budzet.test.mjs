@@ -15,9 +15,9 @@ async function sourceFile(){
   const {patientId}=await vault.savePatient(form());
   const file=c.parseEnvelope(await vault.exportPatientEnvelope(patientId));
   const key=await c.unwrapMasterFromEnvelope(file,password);
-  const payload=await c.decryptJson(key,file.payload.iv,file.payload.data);
-  const pack=async plain=>c.buildEnvelope({...file,salt:file.kdf.salt,iterations:file.kdf.iterations,payload:await c.encryptJson(key,plain)});
-  return {patientId,payload,pack};
+  const {header,payload}=await c.readEnvelopeContents(file,key);
+  const pack=async plain=>c.buildVerifiedEnvelope({...file,salt:file.kdf.salt,iterations:file.kdf.iterations,header,payload:plain},key);
+  return {patientId,payload,pack,original};
 }
 it('stosuje ten sam budżet formularza do starszego obiektu i tekstu przed odczytem lub zapisem karty',async()=>{
   const {c,vault,storage}=await device('Fikcyjny cel'), limits=c.patientImportLimits;
@@ -83,15 +83,24 @@ it('sprawdza rozmiar wyboru i tylko mały nagłówek większego pliku, przed pe�
   expect(ordinary.slice).not.toHaveBeenCalled();expect(ordinary.text).not.toHaveBeenCalled();expect(whole.text).not.toHaveBeenCalled();
 });
 it('zachowuje odczyt i eksport dłuższej historii, a odmowa dopisania z pliku zachowuje wszystkie wersje',async()=>{
-  const {patientId,payload,pack}=await sourceFile(), {vault,c,storage}=await device('Fikcyjny istniejący profil');
+  const {patientId,payload,pack,original}=await sourceFile(), {vault,c,storage}=await device('Fikcyjny istniejący profil');
   const limit=c.patientImportLimits.visits, sample=payload.snapshots[0];
   const visits=Array.from({length:limit+1},(_,i)=>({...sample,snapshotId:'fikcyjna-wizyta-'+i,payload:{...sample.payload,user:{...sample.payload.user,weight:30+i/10}}}));
-  const local=(await vault.exportSyncPayload());
-  // A prior client can supply a long but valid, already-stored history through existing account recovery/sync.
-  await vault.mergeSyncPayload({...local,patients:[{...payload,header:payload.patientHeader,snapshots:visits}]});
+  // The earlier account file can contain a chart that exceeds today's single-card import budget.
+  const sourceAccount = await original.vault.exportVaultBackup();
+  const key = await c.unwrapMasterFromEnvelope(sourceAccount, password);
+  const account = await c.readEnvelopeContents(sourceAccount, key);
+  account.payload.patients[0].snapshots = visits;
+  account.payload.patients[0].snapshotCount = visits.length;
+  const historical = c.buildEnvelope({
+    ...sourceAccount, salt: sourceAccount.kdf.salt, iterations: sourceAccount.kdf.iterations,
+    header: await c.encryptJson(key, account.header), payload: await c.encryptJson(key, account.payload),
+  });
+  await vault.mergeVaultBackup(historical, password, { confirmBackupReview: () => true });
   expect((await vault.getPatient(patientId)).snapshots).toHaveLength(visits.length);
   const backup=c.parseEnvelope(await vault.exportPatientEnvelope(patientId));
-  const existing=await vault.decryptPayloadForCurrentUser(backup.payload.iv,backup.payload.data);
+  const backupKey=await c.unwrapMasterFromEnvelope(backup,password);
+  const {payload:existing}=await c.readEnvelopeContents(backup,backupKey);
   expect(existing.snapshots).toHaveLength(visits.length);
   const accountBackup=await vault.exportVaultBackup();
   const recovered=await device('Fikcyjne odtworzenie historycznej kopii');

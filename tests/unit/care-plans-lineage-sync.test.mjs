@@ -63,7 +63,8 @@ async function fixture(failure) {
   await adapter.putPatientNoteForUser(userId, { ...baseline,
     bodyCipher: await vault.encryptPayloadForCurrentUser(localPlain) });
   const rejectedParent = await adapter.getPatientNoteForUser(userId, planId);
-  const payload = notes => ({ ...exported, patients: [], snapshots: [], patientNotes: notes, credential: undefined, passkeys: undefined });
+  // A care-note delta carries only its ordinary note section.
+  const payload = notes => ({ schemaVersion:2, patientNotes:notes });
   const deltas = await Promise.all([incoming,followingNote].map(async (note,index) => {
     const { env,expected } = await sealTestDelta(vault,payload([note]));
     return { seq:index+1,eid:expected.eid,payload:env };

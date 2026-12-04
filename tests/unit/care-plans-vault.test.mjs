@@ -1,3 +1,4 @@
+import { profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
 import { deliverDirectDelta } from '../support/bound-legacy-event.mjs';
 import { describe, expect, it } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
@@ -11,7 +12,7 @@ const storage = () => {
     removeItem: key => data.delete(key), key: index => [...data.keys()][index] ?? null,
     get length() { return data.size; } };
 };
-async function device() {
+async function device({ paired = false } = {}) {
   const win = { crypto: globalThis.crypto, TextEncoder, TextDecoder, btoa: globalThis.btoa, atob: globalThis.atob,
     localStorage: storage(), sessionStorage: storage(), setTimeout, clearTimeout,
     addEventListener() {}, removeEventListener() {}, document: { addEventListener() {}, removeEventListener() {}, hidden: false } };
@@ -19,7 +20,9 @@ async function device() {
   for (const file of ['vilda_crypto.js', 'vilda_vault.js']) loadBrowserScript(file, win);
   const vault = win.VildaVault, adapter = vault.createInMemoryAdapter(); vault.setStorageAdapter(adapter);
   const password = 'Fikcyjny#Care!' + ++serial;
-  await vault.createUser(password, { iterations: 10000, label: 'Fikcyjny sejf Planów opieki' });
+  const options = { iterations: 10000, label: 'Fikcyjny sejf Planów opieki' };
+  if (paired) await profilTegoSamegoKonta(win, password, options);
+  else await vault.createUser(password, options);
   const saved = await vault.savePatient({ name: 'Fikcyjna Zofia Plany', user: { sex: 'F', age: 12, height: 155, weight: 44 } });
   return { win, vault, adapter, password, patientId: saved.patientId, userId: vault.getCurrentUser().userId };
 }
@@ -38,8 +41,8 @@ async function add(d, plan, extra = {}) {
   return { plan: result.plan || await d.vault.getCarePlan(plan.id), stepId: result.stepId };
 }
 async function fork() {
-  const a = await device(), added = await add(a, await create(a), { title: 'Fikcyjny bazowy krok', reminderDateISO: '2026-11-03' });
-  const b = await device(); await b.vault.mergeSyncPayload(await a.vault.exportSyncPayload());
+  const a = await device({ paired: true }), added = await add(a, await create(a), { title: 'Fikcyjny bazowy krok', reminderDateISO: '2026-11-03' });
+  const b = await device({ paired: true }); await b.vault.mergeSyncPayload(await a.vault.exportSyncPayload());
   return { a, b, plan: added.plan, stepId: added.stepId, other: await b.vault.getCarePlan(added.plan.id) };
 }
 const rawNotes = d => d.adapter.listPatientNotesForUser(d.userId);
@@ -469,9 +472,9 @@ describe('Plany opieki — real encrypted vault and shared patient records', () 
   });
 
   it('round-trips plans and linked records through synchronization without losing parallel work', async () => {
-    const a = await device(); let { plan } = await add(a, await create(a), { eventDateISO: '2026-11-03' });
+    const a = await device({ paired: true }); let { plan } = await add(a, await create(a), { eventDateISO: '2026-11-03' });
     plan = (await add(a, plan, { title: 'Fikcyjny drugi równoległy krok', reminderDateISO: '2026-11-09' })).plan;
-    const b = await device(); await b.vault.mergeSyncPayload(await a.vault.exportSyncPayload());
+    const b = await device({ paired: true }); await b.vault.mergeSyncPayload(await a.vault.exportSyncPayload());
     const imported = await b.vault.getCarePlan(plan.id);
     expect(imported).toMatchObject({ id: plan.id, patientId: a.patientId, title: plan.title, status: 'active', steps: plan.steps });
     expect((await b.vault.getPatientNote(plan.steps[0].calendarNoteId)).careContext.planId).toBe(plan.id);
@@ -769,9 +772,9 @@ describe('Plany opieki — real encrypted vault and shared patient records', () 
 // on import/export. Recreate that historical wire shape without shipping a
 // second, obsolete copy of the vault in this suite.
 async function legacyCarePair(encrypted = false) {
-  const a = await device(), added = await add(a, await create(a), { eventDateISO: '2026-11-03' });
+  const a = await device({ paired: true }), added = await add(a, await create(a), { eventDateISO: '2026-11-03' });
   await mutate(a, added.plan, 'addNote', { text: 'Fikcyjny opis ustaleń w planie.', dateISO: DAY });
-  const payload = await a.vault.exportSyncPayload(), legacy = structuredClone(payload), b = await device();
+  const payload = await a.vault.exportSyncPayload(), legacy = structuredClone(payload), b = await device({ paired: true });
   if (encrypted) {
     const code = await a.vault.exportSyncCode(a.password);
     b.vault.lock('manual'); await b.vault.importSyncCode(code, a.password, { label: 'Fikcyjny telefon po aktualizacji' });
@@ -781,7 +784,7 @@ async function legacyCarePair(encrypted = false) {
   await b.vault.mergeSyncPayload(legacy);
   return { a, b, payload, planId: added.plan.id };
 }
-const careOnly = (payload, notes) => ({ ...payload, patients: [], patientNotes: notes });
+const careOnly = (_payload, notes) => ({ patientNotes: notes });
 
 describe('care sync recovery after an older client imported notes without the extension', () => {
   it('hydrates the aggregate and every linked role at the same version without changing clinical fields or creating revisions', async () => {
@@ -1040,7 +1043,7 @@ describe('care-plan flow repairs preserve independent calendar and clinical fact
   });
 
   it('keeps explicit detachment through full synchronization and later ordinary calendar edits', async () => {
-    const a = await device(), { plan, stepId } = await add(a, await create(a), { eventDateISO: '2026-11-03', eventTime: '10:30' }), b = await device();
+    const a = await device({ paired: true }), { plan, stepId } = await add(a, await create(a), { eventDateISO: '2026-11-03', eventTime: '10:30' }), b = await device({ paired: true });
     await b.vault.mergeSyncPayload(await a.vault.exportSyncPayload());
     const id = plan.steps[0].calendarNoteId;
     await mutate(a, plan, 'editStep', { stepId, step: { detachEvent: true } });

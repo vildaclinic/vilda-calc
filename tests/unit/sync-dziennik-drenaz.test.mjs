@@ -2022,8 +2022,10 @@ describe('E2-PR1 P-SYNC-STRONY: strażniki źródła vilda_sync.js', () => {
     expect(blok).not.toContain('mergeSyncPayload(');
     expect(blok).not.toContain('sessionStorage.setItem');
     const fullStateMerges = ['Bpw_pull', 'qt'].map(name => wytnijFunkcje(ZRODLO, name));
-    for (const fn of fullStateMerges) expect(fn.match(/\bmergeSyncPayload\(/g)).toHaveLength(1);
-    expect(ZRODLO.match(/\bmergeSyncPayload\(/g)).toHaveLength(2);
+    for (const fn of fullStateMerges) expect(fn.match(/\bLegacyMergeVerified\(/g)).toHaveLength(1);
+    const checkedMerge = wytnijFunkcje(ZRODLO, 'LegacyMergeVerified');
+    expect(checkedMerge.match(/\bmergeSyncPayload\(/g)).toHaveLength(1);
+    expect(ZRODLO.match(/\bmergeSyncPayload\(/g)).toHaveLength(1);
     expect(SHA_WZORCA).toBe('4551678');
   });
 

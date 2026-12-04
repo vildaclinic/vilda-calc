@@ -71,7 +71,7 @@ async function fixture({ legacyPeer = false } = {}) {
   const creatorId = operationId(), text = 'Fikcyjne ręczne ustalenie do usunięcia.';
   await mutate(a, planId, patientId, 'addNote', { operationId: creatorId, text, dateISO: DAY });
   const noteId = 'care-note-' + creatorId, baseline = await a.vault.exportSyncPayload(), b = await device({ legacy: legacyPeer });
-  await b.vault.mergeSyncPayload(baseline);
+  await shareIdentity(b,a,baseline);
   return { a, b, patientId, planId, noteId, text, baseline, steps: stepped.plan.steps };
 }
 
@@ -104,8 +104,17 @@ async function assertRemoved(d, f) {
 async function shareIdentity(target, source, payload) {
   const code = await source.vault.exportSyncCode(source.password);
   target.vault.lock('manual'); await target.vault.importSyncCode(code, source.password, { label: 'Fikcyjna wspólna tożsamość ustaleń' });
-  target.userId = target.vault.getCurrentUser().userId;
+  target.userId = target.vault.getCurrentUser().userId; target.password=source.password;
   await target.vault.mergeSyncPayload(payload);
+}
+
+// Recover the actual historical writer's corpus with its password and explicit v1 file review.
+async function exportAfterUpgrade(source) {
+  const upgraded=await device();
+  await upgraded.vault.restoreVaultBackup(await source.vault.exportVaultBackup(),source.password,{confirmBackupReview(review){
+    expect(review).toMatchObject({integrity:'legacy',exportedAtISO:null}); return true;
+  }});
+  return upgraded.vault.exportSyncPayload();
 }
 
 beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(NOW)); });
@@ -174,10 +183,10 @@ describe('Manual care-plan entry removal survives synchronization and older copi
     // Explicit review authors a new step writer while preserving its clinical fields.
     const reviewedFixture = { ...f, steps: reviewed.plan.steps };
     await mutate(f.b, f.planId, f.patientId, 'addNote', { text: 'Fikcyjne nowe ustalenie po przeglądzie.', dateISO: DAY });
-    const roundtrip = await f.b.vault.exportSyncPayload();
+    const roundtrip = await exportAfterUpgrade(f.b);
     await f.a.vault.mergeSyncPayload(roundtrip);
     await assertRemoved(f.a, reviewedFixture);
-    const fresh = await device(); await fresh.vault.mergeSyncPayload(roundtrip);
+    const fresh = await device(); await shareIdentity(fresh,f.a,roundtrip);
     await assertRemoved(fresh, reviewedFixture);
     for (const d of [f.a, fresh]) {
       const archived = (await d.vault.getCarePlanNoteEntries(f.planId)).entries.find(entry => entry.noteId === f.noteId);
@@ -215,9 +224,9 @@ describe('Manual care-plan entry removal survives synchronization and older copi
     expect((await f.b.vault.getCarePlan(f.planId)).patientId).toBe(targetId);
     const laterOperation = operationId(), laterText = 'Fikcyjne nowe ustalenie po scaleniu kartotek.';
     await mutate(f.b, f.planId, targetId, 'addNote', { operationId: laterOperation, text: laterText, dateISO: DAY });
-    const roundtrip = await f.b.vault.exportSyncPayload();
+    const roundtrip = await exportAfterUpgrade(f.b);
     await f.a.vault.mergeSyncPayload(roundtrip);
-    const fresh = await device(); await fresh.vault.mergeSyncPayload(roundtrip);
+    const fresh = await device(); await shareIdentity(fresh,f.a,roundtrip);
     for (const d of [f.a, fresh]) {
       await assertRemoved(d, moved);
       const entries = await d.vault.getCarePlanNoteEntries(f.planId);

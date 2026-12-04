@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
+import { profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
+import { AtrapaIDBKeyRange, utworzIndexedDB } from '../support/atrapa-indexeddb.mjs';
 
 // P-NOTATKI-ZA-KARTA (D-21 wariant A, decyzje właściciela 2026-10-21 D21-1..9, przyjęte rekomendacje). Karta, która
 // przeżyła „Usuń pacjenta” (zmiana na innym urządzeniu po usunięciu, P-ZMIANA-W-KARCIE), wracała BEZ notatek: nagrobki
@@ -143,6 +145,18 @@ function okno(opcje = {}) {
 }
 
 const kopia = (x) => { const y = JSON.parse(JSON.stringify(x)); if (y && typeof y === 'object') delete y.credential; return y; };
+// Osobna porcja notatek: jak przy dostarczeniu ich przed kartą, przenosi wyłącznie rekordy notatek.
+function porcjaNotatek(p) {
+  return {
+    schemaVersion: p.schemaVersion,
+    notes: p.notes,
+    noteTombstones: p.noteTombstones,
+    patientNotes: p.patientNotes,
+    patientNoteTombstones: p.patientNoteTombstones,
+    patients: [],
+    tombstones: [],
+  };
+}
 // Emulacja starej aplikacji (346dd81a): pole ucinane w ładunku przed scaleniem i w adapterze.
 // E3-PR0b2b (P-NOTATKA-POZNIEJSZA): starsza aplikacja nie zna też pól chwili treści i oznaczenia notatki (contentAtISO,
 // contentForISO, stateAtISO, stateForISO) — emulacja ucina je w ładunku i w zapisie notatki. Reguły wyboru wersji
@@ -207,7 +221,7 @@ async function urzadzenie(nazwa, opcje = {}) {
   v0.setStorageAdapter(o.owiniety);
   const v = apiUrzadzenia(v0, opcje);
   const haslo = `Notatki#ZaKarta!2026${licznik}aa`;
-  const u = await v.createUser(haslo, { label: `${nazwa}${licznik}`, iterations: 10000 });
+  const u = await profilTegoSamegoKonta(win, haslo, { label: `${nazwa}${licznik}`, iterations: 10000 });
   const d = { nazwa, v, win, baza, uid: u.userId, haslo, stara: !!opcje.stara, licz: o.licz, pulapka: o.pulapka, zeruj: o.zeruj, hak: o.hak, zdarzenia: [] };
   d.scal = (p, op) => v.mergeSyncPayload(d.stara ? bezPola(p) : kopia(p), op);
   v.onPatientNoteChanged((e) => { d.zdarzenia.push(e); });
@@ -864,69 +878,6 @@ describe('P-NOTATKI-ZA-KARTA — „Scal kopię konta” (podgląd = wynik = ró
 });
 
 /* ---------- T26: format pola ---------- */
-// Atrapa IndexedDB: tylko to, czego używa adapter Sa (open z onupgradeneeded, transakcje, get/getAll/put/delete,
-// indeks byPatient z getAll i openCursor). Rekordy klonowane jak w prawdziwym IndexedDB.
-function atrapaIndexedDB() {
-  const bazy = new Map();
-  const zadanie = (f) => { const r = {}; queueMicrotask(() => { try { r.result = f(); if (r.onsuccess) r.onsuccess({ target: r }); } catch (er) { r.error = er; if (r.onerror) r.onerror({ target: r }); } }); return r; };
-  const pasuje = (zapytanie, w) => (zapytanie && typeof zapytanie === 'object' && 'jedyna' in zapytanie ? w === zapytanie.jedyna : true);
-  function magazynObiektow(m) {
-    return {
-      get: (k) => zadanie(() => (m.dane.has(k) ? structuredClone(m.dane.get(k)) : undefined)),
-      getAll: () => zadanie(() => Array.from(m.dane.values()).map((x) => structuredClone(x))),
-      put: (x) => zadanie(() => { m.dane.set(x[m.klucz], structuredClone(x)); return x[m.klucz]; }),
-      delete: (k) => zadanie(() => { m.dane.delete(k); }),
-      createIndex() { return {}; },
-      index: (nazwa) => {
-        const pole = m.indeksy[nazwa] || 'patientId';
-        return {
-          getAll: (q) => zadanie(() => Array.from(m.dane.values()).filter((x) => pasuje(q, x[pole])).map((x) => structuredClone(x))),
-          openCursor: (q) => {
-            const r = {};
-            const klucze = Array.from(m.dane.entries()).filter(([, x]) => pasuje(q, x[pole])).map(([k]) => k);
-            let i = 0;
-            const krok = () => queueMicrotask(() => {
-              const k = klucze[i];
-              const kursor = k === undefined ? null : { value: structuredClone(m.dane.get(k)), delete() { m.dane.delete(k); }, continue() { i += 1; krok(); } };
-              if (r.onsuccess) r.onsuccess({ target: { result: kursor } });
-            });
-            krok();
-            return r;
-          },
-        };
-      },
-    };
-  }
-  function baza(nazwa) {
-    if (!bazy.has(nazwa)) bazy.set(nazwa, new Map());
-    const sklepy = bazy.get(nazwa);
-    return {
-      objectStoreNames: { contains: (n) => sklepy.has(n) },
-      createObjectStore(n, o) {
-        const m = { dane: new Map(), klucz: o.keyPath, indeksy: {} };
-        sklepy.set(n, m);
-        return { createIndex(nazwaIndeksu, pole) { m.indeksy[nazwaIndeksu] = pole; return {}; } };
-      },
-      transaction() { return { objectStore: (n) => magazynObiektow(sklepy.get(n)) }; },
-      close() {},
-    };
-  }
-  return {
-    async databases() { return [...bazy.keys()].map(name => ({ name })); },
-    open(nazwa) {
-      const r = {};
-      queueMicrotask(() => {
-        const nowa = !bazy.has(nazwa), db = baza(nazwa);
-        r.result = db;
-        if (nowa && r.onupgradeneeded) r.onupgradeneeded({ target: r });
-        if (r.onsuccess) r.onsuccess({ target: r });
-      });
-      return r;
-    },
-    deleteDatabase(nazwa) { bazy.delete(nazwa); const r = {}; queueMicrotask(() => { if (r.onsuccess) r.onsuccess({}); }); return r; },
-  };
-}
-
 describe('P-NOTATKI-ZA-KARTA — T26 format pola deletedWithPatient', () => {
   const D = '2026-10-21T10:00:00.000Z', E = '2026-10-21T09:59:59.500Z', M = '2026-10-21T09:00:00.000Z';
   const NIEWAZNE = {
@@ -962,9 +913,9 @@ describe('P-NOTATKI-ZA-KARTA — T26 format pola deletedWithPatient', () => {
   // że adapter IndexedDB ZACHOWUJE ważne pole (jego walidację pilnuje strażnik źródła).
   it('adapter IndexedDB zachowuje ważne pole (atrapa IndexedDB, droga przez scalanie i eksport); nieważne i obce nie dochodzą do eksportu', async () => {
     const poprzedni = globalThis.IDBKeyRange;
-    globalThis.IDBKeyRange = { only: (w) => ({ jedyna: w }) };
+    globalThis.IDBKeyRange = AtrapaIDBKeyRange;
     try {
-      const win = okno({ indexedDB: atrapaIndexedDB() });
+      const win = okno({ indexedDB: utworzIndexedDB() });
       const v = win.VildaVault;
       await v.createUser('Notatki#ZaKarta!IDB2026aa', { label: 'idb', iterations: 10000 });
       const pola = Object.entries(NIEWAZNE);
@@ -1063,7 +1014,7 @@ describe('P-NOTATKI-ZA-KARTA — koszt, wyścig z drugą kartą przeglądarki, E
     const { A, B } = x.urz;
     przesun(60e3); await A.v.removePatient(x.pid);
     await wizyta(B, x);
-    const ladunek = { ...kopia(await A.v.exportSyncPayload()), patients: [], tombstones: [] };
+    const ladunek = porcjaNotatek(await A.v.exportSyncPayload());
     const zwolnij = odroczone();
     locks.request(`vilda-save-pat:${x.pid}`, () => zwolnij.obietnica);
     await B.scal(ladunek, { lockTimeoutMs: 150 });
@@ -1088,7 +1039,7 @@ describe('P-NOTATKI-ZA-KARTA — koszt, wyścig z drugą kartą przeglądarki, E
     const druga = okno({ locks }).VildaVault;
     druga.setStorageAdapter(B.baza);
     await druga.unlockUser(B.uid, B.haslo);
-    const ladunek = { ...kopia(await A.v.exportSyncPayload()), patients: [], tombstones: [] };
+    const ladunek = porcjaNotatek(await A.v.exportSyncPayload());
     // decyzja: odczyt karty w sekcji notatek (po odczycie nagrobków notatek) — wstrzymany po odczycie
     const p = B.pulapka('getPatientForUser', (_u, pid) => pid === x.pid && (B.licz.listPatientNoteTombstonesForUser || 0) > 0);
     B.zeruj();
@@ -1112,7 +1063,7 @@ describe('P-NOTATKI-ZA-KARTA — koszt, wyścig z drugą kartą przeglądarki, E
     przesun(60e3); await C.v.savePatientNote({ id: x.id('n2'), patientId: x.pid, title: 'n2', body: 'poprawka C' });
     przesun(60e3); await A.v.removePatient(x.pid);
     // nagrobki notatek z A docierają bez nagrobka karty (jak delty w T6), potem pełny ładunek B
-    przesun(5e3); await C.scal({ ...kopia(await A.v.exportSyncPayload()), tombstones: [] });
+    przesun(5e3); await C.scal(porcjaNotatek(await A.v.exportSyncPayload()));
     przesun(5e3); await C.scal(await B.v.exportSyncPayload());
     expect(await stan(C, x)).toBe('karta [n1,n2=poprawka C] nagr[n1+pole,n2+pole+r]');
     const n2 = (await nagrobkiNotatek(C)).find((t) => t.id === x.id('n2'));
@@ -1458,7 +1409,7 @@ describe('P-NOTATKI-ZA-KARTA — przegląd 1: flota mieszana (zgł. 1–2; stare
       const { A, B, C, O } = x.urz;
       przesun(60e3); await C.v.removePatientNote(x.id('n1'));
       przesun(60e3); await A.v.removePatient(x.pid);
-      przesun(1000); await B.scal({ ...kopia(await A.v.exportSyncPayload()), patients: [], tombstones: [] });
+      przesun(1000); await B.scal(porcjaNotatek(await A.v.exportSyncPayload()));
       await x.c.sync(A); await x.c.sync(C); await x.c.sync(O);
       await wizyta(B, x);
       await x.c.sync(B);
@@ -1478,7 +1429,7 @@ describe('P-NOTATKI-ZA-KARTA — przegląd 1: flota mieszana (zgł. 1–2; stare
     przesun(60e3); await A.v.removePatient(x.pid);
     const R = (await nagrobkiNotatek(A)).find((t) => t.id === x.id('n1')).deletedAtISO;
     await pelny(A, O);
-    przesun(1000); await E.scal({ ...kopia(await A.v.exportSyncPayload()), patients: [], tombstones: [] });
+    przesun(1000); await E.scal(porcjaNotatek(await A.v.exportSyncPayload()));
     expect(await stan(E, x)).toBe('karta [n1=poprawka E,n2] nagr[n1+pole,n2+pole]');
     await wizyta(B, x);
     await pelny(A, B); await pelny(B, A);
@@ -1501,7 +1452,7 @@ describe('P-NOTATKI-ZA-KARTA — przegląd 1: flota mieszana (zgł. 1–2; stare
     przesun(60e3); await A.v.removePatient(x.pid);
     const R = (await nagrobkiNotatek(A)).find((t) => t.id === x.id('n1')).deletedAtISO;
     await pelny(A, O);
-    przesun(1000); await E.scal({ ...kopia(await A.v.exportSyncPayload()), patients: [], tombstones: [] });
+    przesun(1000); await E.scal(porcjaNotatek(await A.v.exportSyncPayload()));
     await wizyta(B, x);
     nagrywaj(B);
     await pelny(A, B);
@@ -1579,7 +1530,7 @@ describe('P-NOTATKI-ZA-KARTA — przegląd 1: luki testów (L1–L8)', () => {
     const A = x.urz.A;
     przesun(60e3); await A.v.removePatient(x.pid);
     const D = await urzadzenie('D', { locks });
-    const tylkoNotatki = { ...kopia(await A.v.exportSyncPayload()), patients: [], tombstones: [] };
+    const tylkoNotatki = porcjaNotatek(await A.v.exportSyncPayload());
     przesun(5e3); await D.scal(tylkoNotatki);
     D.zeruj(); locks.zadania.length = 0;
     przesun(5e3); await D.scal(tylkoNotatki);
@@ -1612,7 +1563,7 @@ describe('P-NOTATKI-ZA-KARTA — przegląd 1: luki testów (L1–L8)', () => {
     const druga = okno({ locks }).VildaVault;
     druga.setStorageAdapter(B.baza);
     await druga.unlockUser(B.uid, B.haslo);
-    const ladunek = { ...kopia(await A.v.exportSyncPayload()), patients: [], tombstones: [] };
+    const ladunek = porcjaNotatek(await A.v.exportSyncPayload());
     const p = B.pulapka('getPatientForUser', (_u, pid) => pid === x.pid && (B.licz.listPatientNoteTombstonesForUser || 0) > 0);
     B.zeruj();
     const scal = B.scal(ladunek);
@@ -1631,7 +1582,7 @@ describe('P-NOTATKI-ZA-KARTA — przegląd 1: luki testów (L1–L8)', () => {
     const x = await przygotuj({ A: {}, B: {} });
     const { A, B } = x.urz;
     przesun(60e3); await A.v.removePatient(x.pid);
-    const ladunek = { ...kopia(await A.v.exportSyncPayload()), patients: [], tombstones: [] };
+    const ladunek = porcjaNotatek(await A.v.exportSyncPayload());
     const getP = B.baza.getPatientForUser;
     let raz = true;
     B.baza.getPatientForUser = async function (...a) { if (raz && a[1] === x.pid) { raz = false; throw new Error('odczyt karty: awaria'); } return getP.apply(this, a); };
@@ -1754,7 +1705,7 @@ describe('P-NOTATKI-ZA-KARTA — przegląd 1: podgląd „Scal kopię konta” =
     const { A, B, E } = x.urz;
     przesun(30e3); await E.v.savePatientNote({ id: x.id('n1'), patientId: x.pid, title: 'n1', body: 'poprawka E' });
     przesun(60e3); await A.v.removePatient(x.pid);
-    przesun(1000); await E.scal({ ...kopia(await A.v.exportSyncPayload()), patients: [], tombstones: [] });
+    przesun(1000); await E.scal(porcjaNotatek(await A.v.exportSyncPayload()));
     await wizyta(B, x);
     await pelny(A, B);
     przesun(60e3);
@@ -1895,7 +1846,7 @@ describe('P-NOTATKI-ZA-KARTA — przegląd 2: zapis notatki w stanie „czeka”
     const druga = okno({ locks }).VildaVault;
     druga.setStorageAdapter(B.baza);
     await druga.unlockUser(B.uid, B.haslo);
-    const ladunek = { ...kopia(await A.v.exportSyncPayload()), patients: [], tombstones: [] };
+    const ladunek = porcjaNotatek(await A.v.exportSyncPayload());
     const p = B.pulapka('getPatientForUser', (_u, pid) => pid === x.pid && (B.licz.listPatientNoteTombstonesForUser || 0) > 0);
     B.zeruj();
     przesun(5e3);
@@ -1920,7 +1871,7 @@ describe('P-NOTATKI-ZA-KARTA — przegląd 2: zapis notatki w stanie „czeka”
     przesun(60e3); await A.v.removePatient(x.pid);
     przesun(60e3); await D.v.removePatient(x.pid);
     const eD = (await nagrobekKarty(D, x.pid)).deletedAtISO;
-    const tylko = async (d) => ({ ...kopia(await d.v.exportSyncPayload()), patients: [], tombstones: [] });
+    const tylko = async (d) => (porcjaNotatek(await d.v.exportSyncPayload()));
     const zA = await tylko(A), zD = await tylko(D);
     const druga = okno({ locks }).VildaVault;
     druga.setStorageAdapter(B.baza);
@@ -2022,7 +1973,7 @@ describe('P-NOTATKI-ZA-KARTA — przegląd 2: zapis notatki w stanie „czeka”
     const druga = okno({ locks }).VildaVault;
     druga.setStorageAdapter(B.baza);
     await druga.unlockUser(B.uid, B.haslo);
-    const ladunek = { ...kopia(await A.v.exportSyncPayload()), patients: [], tombstones: [] };
+    const ladunek = porcjaNotatek(await A.v.exportSyncPayload());
     const p = B.pulapka('getPatientForUser', (_u, pid) => pid === x.pid && (B.licz.listPatientNoteTombstonesForUser || 0) > 0);
     B.zeruj();
     przesun(5e3);
@@ -2114,7 +2065,7 @@ describe('P-NOTATKI-ZA-KARTA — przegląd 2: flota mieszana, drugie usunięcie 
     const { A, B, S } = x.urz;
     przesun(60e3); await A.v.removePatient(x.pid);
     await x.c.sync(A);
-    przesun(1000); await B.scal({ ...kopia(await A.v.exportSyncPayload()), patients: [], tombstones: [] });
+    przesun(1000); await B.scal(porcjaNotatek(await A.v.exportSyncPayload()));
     await wizyta(S, x); await x.c.sync(S);
     expect(await stan(S, x)).toBe('karta [] nagr[n1,n2]');
     await wizyta(B, x); await x.c.sync(B);
@@ -2186,7 +2137,7 @@ describe('P-NOTATKI-ZA-KARTA — przegląd 2: chwila rekordu nagrobka z polem (f
       const p = kopia(await A.v.exportSyncPayload());
       const e = p.tombstones.find((t) => t.patientId === x.pid).deletedAtISO;
       p.patientNoteTombstones.forEach((t) => { t.deletedAtISO = f(t.deletedAtISO); t.deletedWithPatient = { patientId: x.pid, deletedAtISO: e }; });
-      const ladunek = { ...p, patients: [], tombstones: [] };
+      const ladunek = porcjaNotatek(p);
       przesun(1000); await B.scal(ladunek);
       for (let r = 0; r < 2; r += 1) {
         B.zeruj(); const z0 = B.zdarzenia.length;
@@ -2210,7 +2161,7 @@ describe('P-NOTATKI-ZA-KARTA — przegląd 2: chwila rekordu nagrobka z polem (f
 describe('P-NOTATKI-ZA-KARTA — przegląd 2: luki testów (L9–L16; przegląd testów 2, Z1–Z8)', () => {
   // Każdy przypadek łapie mutację, która przechodziła cały plik na 8c70884d (L14 i L15 przypinają zdania dokumentacji).
   // Na db0c2d50 czerwone z powodu zachowania (scenariusze wymagają ratunku).
-  const tylkoNotatki = async (d) => ({ ...kopia(await d.v.exportSyncPayload()), patients: [], tombstones: [] });
+  const tylkoNotatki = async (d) => (porcjaNotatek(await d.v.exportSyncPayload()));
   const czekaj = async (n = 60) => { for (let i = 0; i < n; i += 1) await new Promise((r) => { setTimeout(r, 0); }); };
   // L9 (przegląd testów 2, Z1; mutacja stan-M-ostre: >= na >).
   // krok 4 „M ≥ Y → usuń” przy remisie M = Y (dokumentacja: „remis dalej na korzyść usunięcia”). Remis powstaje
@@ -2746,7 +2697,7 @@ describe('P-NOTATKI-ZA-KARTA — przegląd przeniesienia na D-7: luki testów (M
     const R = (await nagrobekNotatkiM(A, x, 'n1')).deletedAtISO;
     expect(R > e, 'G13: R > e').toBe(true);
     await pelny(A, O);
-    przesun(1000); await E.scal({ ...kopia(await A.v.exportSyncPayload()), patients: [], tombstones: [] });
+    przesun(1000); await E.scal(porcjaNotatek(await A.v.exportSyncPayload()));
     // E3-PR0b2b: poprawka E wersji z przyszłości ma po stemplu chwilę > R, więc E nie „czeka” na n1 (wersja
     // późniejsza niż nagrobek); dalej bez zmian.
     expect(await stan(E, x)).toBe('karta [n1=poprawka E,n2] nagr[n2+pole]');
@@ -2800,7 +2751,7 @@ describe('P-NOTATKI-ZA-KARTA — przegląd przeniesienia na D-7: luki testów (M
     przesun(60e3); await A.v.removePatient(x.pid);
     await dostarcz(A, B);
     expect(await stan(B, x), 'B czeka').toBe('karta [n1,n2] nagr[n1+pole,n2+pole]');
-    const ladunek = { ...kopia(await A.v.exportSyncPayload()), patients: [], tombstones: [] };
+    const ladunek = porcjaNotatek(await A.v.exportSyncPayload());
     przesun(1000); await B.scal(ladunek);
     const przed = await nagrobkiNotatek(B);
     B.zeruj();
@@ -2984,7 +2935,7 @@ describe('P-NOTATKI-ZA-KARTA — przegląd poprawki MS2: ręczne usunięcie przy
     x.e = (await nagrobekKarty(x.urz.A, x.pid)).deletedAtISO;
     x.R = (await nagrobekNotatkiM(x.urz.A, x, 'n1')).deletedAtISO;
     expect(x.R > x.e, 'G13: R > e').toBe(true);
-    const lad = { ...kopia(await x.urz.A.v.exportSyncPayload()), patients: [], tombstones: [] };
+    const lad = porcjaNotatek(await x.urz.A.v.exportSyncPayload());
     for (const k of czekaja) { przesun(1000); await x.urz[k].scal(lad); }
     return x;
   }
@@ -3269,10 +3220,10 @@ describe('P-NOTATKI-ZA-KARTA — przegląd po scaleniu: uwaga Codexa P1 („Usu�
     const m = (await nagrobekId(B, id2)).deletedAtISO;
     przesun(60e3); await C.v.savePatientNote({ id: id2, patientId: x.pid, title: 'n2', body: 'poprawka C' });
     przesun(60e3); await A.v.removePatient(x.pid);
-    przesun(5e3); await C.scal({ ...kopia(await A.v.exportSyncPayload()), tombstones: [] });
+    przesun(5e3); await C.scal(porcjaNotatek(await A.v.exportSyncPayload()));
     expect(await stan(C, x)).toBe('karta [n1,n2=poprawka C] nagr[n1+pole,n2+pole]');
     const { v: druga, o2 } = await drugaKarta(C, locks);
-    const ladB = { ...kopia(await B.v.exportSyncPayload()), patients: [], tombstones: [] };
+    const ladB = porcjaNotatek(await B.v.exportSyncPayload());
     const q = o2.pulapka('getPatientForUser', (_u, pid) => pid === x.pid && (o2.licz.listPatientNoteTombstonesForUser || 0) > 0);
     przesun(1000);
     const scal2 = druga.mergeSyncPayload(ladB);
@@ -3303,10 +3254,10 @@ describe('P-NOTATKI-ZA-KARTA — przegląd po scaleniu: uwaga Codexa P1 („Usu�
     przesun(60e3); await A.v.savePatientNote({ id: id2, patientId: x.pid, title: 'n2', body: 'poprawka A' });
     const wersjaA = kopia(await A.v.exportSyncPayload()).patientNotes.filter((n) => n.id === id2);
     przesun(60e3); await A.v.removePatient(x.pid);
-    przesun(5e3); await C.scal({ ...kopia(await A.v.exportSyncPayload()), tombstones: [] });
+    przesun(5e3); await C.scal(porcjaNotatek(await A.v.exportSyncPayload()));
     expect(await stan(C, x), 'C: karta bez n2, nagrobek n2 z polem').toBe('karta [n1] nagr[n1+pole,n2+pole]');
     const { v: druga, o2 } = await drugaKarta(C, locks);
-    const lad = { ...kopia(await B.v.exportSyncPayload()), patients: [], tombstones: [], patientNotes: wersjaA };
+    const lad = { ...porcjaNotatek(await B.v.exportSyncPayload()), patientNotes: wersjaA };
     const q = o2.pulapka('getPatientForUser', (_u, pid) => pid === x.pid && (o2.licz.listPatientNoteTombstonesForUser || 0) > 0);
     przesun(1000);
     const scal2 = druga.mergeSyncPayload(lad);
@@ -3382,7 +3333,7 @@ describe('P-NOTATKI-ZA-KARTA — przegląd po scaleniu: uwaga Codexa P1 („Usu�
     const id1 = x.id('n1');
     const u = (await A.baza.listPatientNotesForUser(A.uid)).find((n) => n.id === id1).updatedAtISO;
     const R1 = new Date(Date.parse(u) - 500).toISOString(), e1 = new Date(Date.parse(u) - 600).toISOString();
-    const lad = { ...kopia(await A.v.exportSyncPayload()), patients: [], tombstones: [], patientNotes: [],
+    const lad = { ...porcjaNotatek(await A.v.exportSyncPayload()), patientNotes: [],
       patientNoteTombstones: [{ id: id1, deletedAtISO: R1, deletedWithPatient: { patientId: x.pid, deletedAtISO: e1 } }] };
     const p1 = A.pulapka(przedLista ? 'listPatientNoteTombstonesForUser' : 'listPatientNotesForUser', () => true);
     przesun(60e3);
@@ -3542,7 +3493,7 @@ describe('P-NOTATKI-ZA-KARTA — przegląd poprawki P1: scalanie w oknie ręczne
     const id1 = x.id('n1');
     const u = (await A.baza.listPatientNotesForUser(A.uid)).find((n) => n.id === id1).updatedAtISO;
     const R1 = new Date(Date.parse(u) - 500).toISOString(), e1 = new Date(Date.parse(u) - 600).toISOString();
-    const lad = { ...kopia(await A.v.exportSyncPayload()), patients: [], tombstones: [], patientNotes: [],
+    const lad = { ...porcjaNotatek(await A.v.exportSyncPayload()), patientNotes: [],
       patientNoteTombstones: [{ id: id1, deletedAtISO: R1, deletedWithPatient: { patientId: x.pid, deletedAtISO: e1 } }] };
     const pA = A.pulapka('listPatientNotesForUser', () => true); // Bpu_usun: karta skasowana, mapa i lista odczytane
     przesun(60e3);
@@ -4162,8 +4113,10 @@ describe('P-NOTATKI-ZA-KARTA — strażniki źródła', () => {
   });
   it('przegląd przeniesienia na D-7 (MS2): Bnp_poZapisie zdejmuje nagrobek tylko przy karcie późniejszej niż e i zapisie późniejszym niż R', () => {
     const pz = sekcja('async function Bnp_poZapisie(', '\n}\n');
-    expect(pz).toContain('if (karta !== null && (!(karta > p.deletedAtISO) || !(kiedy > nag.deletedAtISO))) {');
-    expect(pz).toContain('const D = nag.deletedAtISO > kiedy ? nag.deletedAtISO : kiedy;');
+    const decyzja = sekcja('function PatientRecordNoteTombAfterSave(', '\n}\n');
+    expect(decyzja).toContain('field.patientId!==patientId || cardTime===null || (cardTime>field.deletedAtISO && updatedAt>tomb.deletedAtISO))return null');
+    expect(decyzja).toContain('deletedAtISO:tomb.deletedAtISO>updatedAt ? tomb.deletedAtISO : updatedAt');
+    expect(pz).toMatch(/const kept=PatientRecordNoteTombAfterSave\(nag,patientId,karta,kiedy,rev\);\s*if \(kept\) \{\s*await h\.putPatientNoteTombstoneForUser\(b, PatientClinicalWriteValue\(b,kept\)\);[\s\S]*?return PatientClinicalWriteValue\(PatientClinicalOperationAccount,undefined\);[\s\S]*?await h\.removePatientNoteTombstoneForUser\(/);
   });
 });
 
@@ -4177,7 +4130,7 @@ describe('E3-PR0b2b — zwycięzcy dla nagrobków liczeni tą samą regułą co 
     przesun(60e3); await A.v.removePatient(x.pid);
     const R = (await nagrobkiNotatek(A)).find((t) => t.id === x.id('n1')).deletedAtISO;
     await pelny(A, O);
-    przesun(1000); await E.scal({ ...kopia(await A.v.exportSyncPayload()), patients: [], tombstones: [] });
+    przesun(1000); await E.scal(porcjaNotatek(await A.v.exportSyncPayload()));
     expect(await stan(E, x)).toBe('karta [n1=poprawka E,n2] nagr[n1+pole,n2+pole]');
     await wizyta(B, x);
     await pelny(A, B); await pelny(B, A);

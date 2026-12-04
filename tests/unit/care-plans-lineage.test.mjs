@@ -1,3 +1,4 @@
+import { profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
 import { deliverDirectDelta } from '../support/bound-legacy-event.mjs';
 import { describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
@@ -11,7 +12,7 @@ const storage = () => {
     removeItem: key => map.delete(key), key: index => [...map.keys()][index] ?? null,
     get length() { return map.size; } };
 };
-async function device() {
+async function device({ paired = true } = {}) {
   const win = { crypto: globalThis.crypto, TextEncoder, TextDecoder, btoa: globalThis.btoa, atob: globalThis.atob,
     localStorage: storage(), sessionStorage: storage(), setTimeout, clearTimeout,
     addEventListener() {}, removeEventListener() {}, document: { addEventListener() {}, removeEventListener() {}, hidden: false } };
@@ -19,7 +20,9 @@ async function device() {
   for (const file of ['vilda_crypto.js', 'vilda_vault.js']) loadBrowserScript(file, win);
   const vault = win.VildaVault, adapter = vault.createInMemoryAdapter(); vault.setStorageAdapter(adapter);
   const password = 'Fikcyjny#Lineage!' + ++serial;
-  await vault.createUser(password, { iterations: 10000, label: 'Fikcyjny sejf historii planu' });
+  const options = { iterations: 10000, label: 'Fikcyjny sejf historii planu' };
+  if (paired) await profilTegoSamegoKonta(win,password,options);
+  else await vault.createUser(password,options);
   const patientId = (await vault.savePatient({ name: 'Fikcyjna Alicja Historia', user: { sex: 'F', age: 12, height: 150, weight: 40 } })).patientId;
   return { win, vault, adapter, password, patientId, userId: vault.getCurrentUser().userId };
 }
@@ -196,13 +199,13 @@ describe('Care plan causal history is separate from the bounded response cache',
   it('preserves lineage through patient export/import and whole-account backup', async () => {
     const d = await device(), plan = (await add(d, await create(d))).plan;
     const original = (await record(d, plan.id)).careContext.causality;
-    const target = await device(), envelope = await d.vault.exportPatientEnvelope(plan.patientId);
+    const target = await device({ paired: false }), envelope = await d.vault.exportPatientEnvelope(plan.patientId);
     const imported = await target.vault.importPatientFromEnvelope(envelope, d.password, {
       confirmSeparatePatient: review => review.patientId === d.patientId && review.name === 'Fikcyjna Alicja Historia',
     });
     expect(imported.patientId).toBe(d.patientId);
     expect((await record(target, plan.id)).careContext.causality).toEqual(original);
-    const backup = await d.vault.exportVaultBackup(), restored = await device();
+    const backup = await d.vault.exportVaultBackup(), restored = await device({ paired: false });
     await restored.vault.restoreVaultBackup(backup, d.password, { label: 'Fikcyjne odtworzenie konta' });
     expect((await record(restored, plan.id)).careContext.causality).toEqual(original);
   });

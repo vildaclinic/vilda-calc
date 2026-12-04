@@ -63,7 +63,7 @@ describe('Patient Database reads only the required encrypted sources', () => {
     await env.vault.saveExternalPatient({ name: 'Fikcyjna osoba zewnętrzna', birthYear: 2010 });
     const expected = [...await env.vault.listPatients(), ...await env.vault.listExternalPatients()];
     const read = vi.spyOn(env.adapter, 'listPatientsForUser');
-    const decrypt = vi.spyOn(env.win.VildaCrypto, 'decryptString');
+    const decrypt = vi.spyOn(env.win.crypto.subtle, 'decrypt');
     const forbidden = ['listSnapshotsForUser', 'putPatientForUser', 'putSnapshotForUser'].map(method => vi.spyOn(env.adapter, method));
     const actual = await env.vault.listPatientDirectory();
     expect(actual.slice().sort((a, b) => a.patientId.localeCompare(b.patientId)))
@@ -72,12 +72,12 @@ describe('Patient Database reads only the required encrypted sources', () => {
     forbidden.forEach(spy => expect(spy).not.toHaveBeenCalled());
   });
 
-  it('rejects a corrupt directory header while preserving legacy non-strict placeholders', async () => {
+  it('rejects an unreadable directory header in both patient list modes', async () => {
     const env = await device(), id = await patient(env, 'Uszkodzony szyfr');
     const record = await env.adapter.getPatientForUser(env.account, id);
     await env.adapter.putPatientForUser(env.account, { ...record, headerCipher: corrupt(record.headerCipher) });
-    await expect(env.vault.listPatientDirectory()).rejects.toMatchObject({ name: 'OperationError' });
-    expect((await env.vault.listPatients())[0].header.name).toBe('(błąd odczytu)');
+    await expect(env.vault.listPatientDirectory()).rejects.toMatchObject({code: 'PATIENT_RECORD_INVALID'});
+    await expect(env.vault.listPatients()).rejects.toMatchObject({code: 'PATIENT_RECORD_INVALID'});
   });
 
   it('decrypts only legacy external notes and preserves the prior count, sort and chosen name spelling', async () => {
@@ -87,7 +87,7 @@ describe('Patient Database reads only the required encrypted sources', () => {
     for (const [externalName, dueDateISO] of [['Fikcyjna Anna', '2026-11-01'], ['FIKCYJNA ANNA', '2026-10-01'], [' Fikcyjny Zenon ', '2026-09-01']]) {
       await env.vault.savePatientNote({ patientId: env.vault.EXTERNAL_PATIENT_ID, title: 'Fikcyjny starszy wpis', externalName, dueDateISO });
     }
-    const decrypt = vi.spyOn(env.win.VildaCrypto, 'decryptString');
+    const decrypt = vi.spyOn(env.win.crypto.subtle, 'decrypt');
     const read = vi.spyOn(env.adapter, 'listPatientNotesForUser');
     expect(await env.vault.legacyExternalSummary({ strict: true })).toEqual({ count: 3, names: ['FIKCYJNA ANNA', 'Fikcyjny Zenon'] });
     expect(read).toHaveBeenCalledTimes(1); expect(decrypt).toHaveBeenCalledTimes(3);
@@ -166,7 +166,7 @@ describe('Shared list reads keep membership while avoiding repeated decryption',
     });
     const reads = ['listPatientListsForUser', 'listPatientsForUser', 'listPatientNotesForUser', 'listSnapshotsForUser']
       .map(method => vi.spyOn(env.adapter, method));
-    const decrypt = vi.spyOn(env.win.VildaCrypto, 'decryptString');
+    const decrypt = vi.spyOn(env.win.crypto.subtle, 'decrypt');
     const context = reader(env), catalog = await context.listPatientLists();
     const actual = await Promise.all(definitions.map(list => context.getPatientListMembers(list)));
     expect(actual).toEqual(expected);
@@ -205,7 +205,7 @@ describe('Shared list reads keep membership while avoiding repeated decryption',
     const stored = await env.adapter.getPatientNoteForUser(env.account, saved.id);
     await env.adapter.putPatientNoteForUser(env.account, { ...stored, bodyCipher: corrupt(stored.bodyCipher) });
     const context = reader(env);
-    await expect(context.getPatientListMembers(list)).rejects.toMatchObject({ name: 'OperationError' });
+    await expect(context.getPatientListMembers(list)).rejects.toMatchObject({name: 'OperationError'});
     expect((await env.vault.getPatientListMembers(list)).memberIds).toEqual([]); // legacy placeholder is still ignored
     await env.adapter.putPatientNoteForUser(env.account, stored);
     expect((await context.getPatientListMembers(list)).memberIds).toEqual([id]);
@@ -225,7 +225,7 @@ describe('Shared list reads keep membership while avoiding repeated decryption',
     expect(await context.listPatientLists()).toEqual(await env.vault.listPatientLists());
     const snapshot = (await env.adapter.listSnapshotsForUser(env.account, id))[0];
     await env.adapter.putSnapshotForUser(env.account, { ...snapshot, payloadCipher: corrupt(snapshot.payloadCipher) });
-    await expect(context.getPatientListMembers(list)).rejects.toMatchObject({ name: 'OperationError' });
+    await expect(context.getPatientListMembers(list)).rejects.toMatchObject({code: 'PATIENT_RECORD_INVALID'});
     expect((await env.vault.getPatientListMembers(list)).memberIds).toEqual([]);
     await env.adapter.putSnapshotForUser(env.account, snapshot);
     expect((await context.getPatientListMembers(list)).memberIds).toEqual([id]);
@@ -265,7 +265,7 @@ describe('Database read contexts stop after session or owner cancellation', () =
       await entered.promise;
       if (change === 'owner cancellation') env.current = false;
       else { env.vault.lock('manual'); await env.vault.unlockUser(env.account, env.password); }
-      const decrypt = vi.spyOn(env.win.VildaCrypto, 'decryptString');
+      const decrypt = vi.spyOn(env.win.crypto.subtle, 'decrypt');
       release.resolve();
       const result = await pending;
       expect(result.value).toBeUndefined();
@@ -279,8 +279,8 @@ describe('Database read contexts stop after session or owner cancellation', () =
       await env.vault.savePatientNote({ patientId: env.vault.EXTERNAL_PATIENT_ID, title: 'Fikcyjny starszy wpis', externalName: 'Fikcyjna osoba' });
       env.list = await env.vault.savePatientList({ name: 'Fikcyjna lista sesji', rule: { type: 'medication', value: 'Fikcyjny lek' } });
       const entered = deferred(), release = deferred();
-      const original = env.win.VildaCrypto.decryptString.bind(env.win.VildaCrypto);
-      const decrypt = vi.spyOn(env.win.VildaCrypto, 'decryptString').mockImplementationOnce(async (...args) => {
+      const original = env.win.crypto.subtle.decrypt.bind(env.win.crypto.subtle);
+      const decrypt = vi.spyOn(env.win.crypto.subtle, 'decrypt').mockImplementationOnce(async (...args) => {
         const value = await original(...args); entered.resolve(); await release.promise; return value;
       });
       const pending = operation.read(env).then(value => ({ value }), error => ({ error }));

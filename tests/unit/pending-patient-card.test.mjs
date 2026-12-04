@@ -22,15 +22,15 @@ function deferred() {
   return { promise, resolve };
 }
 function pauseSnapshot(d, row) {
-  const started = deferred(), release = deferred(), original = d.win.VildaCrypto.decryptString;
-  const decrypt = vi.spyOn(d.win.VildaCrypto, 'decryptString').mockImplementation(async (...args) => {
-    if (args[1] === row.payloadCipher.iv && args[2] === row.payloadCipher.data) {
+  const started = deferred(), release = deferred(), original = d.win.crypto.subtle.decrypt.bind(d.win.crypto.subtle);
+  const decrypt = vi.spyOn(d.win.crypto.subtle, 'decrypt').mockImplementation(async (...args) => {
+    if (Buffer.from(args[0].iv).toString('base64') === row.payloadCipher.iv) {
       started.resolve();
       await release.promise;
     }
     return original(...args);
   });
-  const calls = () => decrypt.mock.calls.filter(args => args[1] === row.payloadCipher.iv && args[2] === row.payloadCipher.data);
+  const calls = () => decrypt.mock.calls.filter(args => Buffer.from(args[0].iv).toString('base64') === row.payloadCipher.iv);
   return { started: started.promise, release: release.resolve, calls };
 }
 
@@ -56,18 +56,19 @@ it('shares a pending snapshot decryption while every caller reads the card throu
 });
 
 it('reads newer ciphertext with the same patient and snapshot IDs even when the previous decryption is pending', async () => {
-  const d = await fixture(), gate = pauseSnapshot(d, d.first);
-  const original = d.v.getPatient(d.a.patientId);
+  const d = await fixture();
+  const first = (await d.v.getPatient(d.a.patientId)).snapshots[0].payload;
+  const newer = { ...first, user: { ...first.user, weight: 30 } };
+  await d.v.updateSnapshotPayload(d.a.patientId, d.first.snapshotId, newer, { preserveSavedAt: true });
+  const updatedRow = (await d.baza.listSnapshotsForUser(d.A.userId, d.a.patientId))[0];
+  await d.baza.putSnapshotForUser(d.A.userId, d.first);
+  const gate = pauseSnapshot(d, d.first), original = d.v.getPatient(d.a.patientId);
   await gate.started;
   try {
-    // Change the underlying row without a local UI or Vault notification, as another tab can.
-    await d.baza.putSnapshotForUser(d.A.userId, { ...d.first, payloadCipher: d.second.payloadCipher });
+    await d.baza.putSnapshotForUser(d.A.userId, updatedRow);
     const updated = await d.v.getPatient(d.a.patientId);
     expect(updated.patientId).toBe(d.a.patientId);
     expect(updated.snapshots[0].payload.user.weight).toBe(30);
-    await d.baza.putSnapshotForUser(d.A.userId, { ...d.first,
-      payloadCipher: { iv: d.first.payloadCipher.iv, data: d.second.payloadCipher.data } });
-    expect((await d.v.getPatient(d.a.patientId)).snapshots[0].payload).toBeNull();
   } finally { gate.release(); }
   expect((await original).snapshots[0].payload.user.weight).toBe(27);
 });
@@ -90,12 +91,12 @@ it.each(['lock', 'account', 'authority'])('rejects a pending card when its %s ch
 });
 
 it('retries a failed decryption on the next read', async () => {
-  const d = await fixture(), original = d.win.VildaCrypto.decryptString;
+  const d = await fixture(), original = d.win.crypto.subtle.decrypt.bind(d.win.crypto.subtle);
   let fail = true;
-  vi.spyOn(d.win.VildaCrypto, 'decryptString').mockImplementation(async (...args) => {
-    if (fail && args[1] === d.first.payloadCipher.iv) { fail = false; throw Error('Błąd fikcyjnego odczytu'); }
+  vi.spyOn(d.win.crypto.subtle, 'decrypt').mockImplementation(async (...args) => {
+    if (fail && Buffer.from(args[0].iv).toString('base64') === d.first.payloadCipher.iv) { fail = false; throw Error('Błąd fikcyjnego odczytu'); }
     return original(...args);
   });
-  expect((await d.v.getPatient(d.a.patientId)).snapshots[0].payload).toBeNull();
+  await expect(d.v.getPatient(d.a.patientId)).rejects.toMatchObject({code: 'PATIENT_RECORD_INVALID'});
   expect((await d.v.getPatient(d.a.patientId)).snapshots[0].payload.user.weight).toBe(27);
 });

@@ -644,22 +644,65 @@ describe.each([...HISTORYCZNE, ...BIEZACE])('E2-PR0 zapis bazowy vilda_sync.js: 
 
 describe.each(['v36','v37a'])('pełna kopia przy przejściu 1.1.678 → bieżąca, Worker %s', tryb => {
   it('bieżący odbiorca odtwarza zapisaną wizytę ze starszego urządzenia przez potwierdzoną kopię', async () => {
+    vi.useFakeTimers({toFake:['Date']});
+    vi.setSystemTime(Date.UTC(2026, 10, 2, 9));
     const s = await swiat({ atrapa: {tryb, eventsEnabled:false}, staryNadawca:true, flaga:'0' });
     await KROKI.B0(s);
-    await zapiszIWyslij(s,2);
-    await KROKI.B1(s);
+    // Starszy sejf najpierw datuje nagłówek formularza, potem czyta katalog i zapisuje wizytę.
+    const magazyn = s.A.magazyn.adapter;
+    const odczyt = magazyn.listPatientsForUser.bind(magazyn);
+    const czasOdczytu = vi.spyOn(magazyn, 'listPatientsForUser').mockImplementation((...args) => {
+      vi.setSystemTime(Date.now() + 100);
+      return odczyt(...args);
+    });
+    try { await zapiszIWyslij(s,2); }
+    finally { czasOdczytu.mockRestore(); }
+    const niezaufana = {code:'PATIENT_RECORD_UPDATE_REQUIRED'};
+    await expect(s.B.sync.syncPull({pierwszePobranie:true})).rejects.toMatchObject(niezaufana);
+    await cisza(s.wszystkie());
     expect(await s.B.vault.getPatient(s.karty[2])).toBeNull();
     expect(s.B.kursor()).toBe(0);
     const przed = s.atrapa.zadania.length;
     expect((await s.A.sync.syncFull()).push.action).toBe('uploaded');
     await cisza(s.wszystkie());
-    expect((await s.B.sync.syncPull()).action).toBe('merged');
+    await expect(s.B.sync.syncPull()).rejects.toMatchObject(niezaufana);
     await cisza(s.wszystkie());
-    await sprawdzKarte(s.A,s.B,s.karty[2]);
+    expect(await s.B.vault.listPatients()).toEqual([]);
+    expect(s.B.kursor()).toBe(0);
     const ruch = s.atrapa.zadania.slice(przed);
     expect(ruch.some(x => x.urzadzenie === 'A' && x.trasa === 'snapshot-commit' && x.metoda === 'POST')).toBe(true);
-    expect(ruch.filter(x => x.urzadzenie === 'B' && ['snapshot','blob'].includes(x.trasa)).map(x => x.trasa))
-      .toEqual(['snapshot','blob','snapshot']);
+    expect(ruch.filter(x => x.urzadzenie === 'B' && ['snapshot','blob'].includes(x.trasa)).map(x => [x.trasa,x.metoda,x.naglowki.autoryzacja]))
+      .toEqual([['snapshot','GET','bearer'],['blob','GET','bearer'],['snapshot','GET','bearer']]);
+    expect(s.atrapa.zadania.filter(x => x.urzadzenie === 'A' && x.trasa === 'delta').map(x => [x.metoda,x.transport]))
+      .toEqual([['POST','beacon']]);
+    const nowy = await utworzUrzadzenie({atrapa:s.atrapa, nazwa:'Nowy', zBlizniaka:s.B});
+    expect(await nowy.vault.listPatients()).toEqual([]);
+    const plik = await s.A.vault.exportVaultBackup();
+    expect(plik.format).toBe('vilda-vault/v1');
+    const potwierdz = vi.fn(review => review.kind === 'vault-backup' && review.integrity === 'legacy');
+    const przedImportem = s.atrapa.zadania.length;
+    await s.B.vault.mergeVaultBackup(plik, s.A.konto.haslo, {confirmBackupReview:potwierdz});
+    expect(potwierdz).toHaveBeenCalledOnce();
+    await sprawdzKarte(s.A,s.B,s.karty[2]);
+    expect(s.atrapa.zadania).toHaveLength(przedImportem);
+    const lokalne = (await s.B.vault.exportSyncPayload()).patients;
+    const oryginaly = (await s.A.vault.exportSyncPayload()).patients;
+    for (const karta of lokalne) {
+      const stara = oryginaly.find(row => row.patientId === karta.patientId);
+      if (karta.patientId === s.karty[2]) expect(Date.parse(karta.header.timestampISO)).toBeGreaterThan(Date.parse(stara.header.timestampISO));
+      expect(karta).toEqual({...stara, header:{...stara.header, timestampISO:karta.header.timestampISO}});
+    }
+
+    expect((await s.B.sync.syncPush()).action).toBe('uploaded');
+    await cisza([s.B,nowy]);
+    expect((await s.B.vault.exportSyncPayload()).patients).toEqual(lokalne);
+    expect((await nowy.sync.syncPull({pierwszePobranie:true})).action).toBe('merged');
+    await cisza([s.B,nowy]);
+    await sprawdzKarte(s.B,nowy,s.karty[2]);
+    const poImporcie = s.atrapa.zadania.slice(przedImportem);
+    expect(poImporcie.filter(x => x.urzadzenie === 'B' && x.metoda === 'POST').map(x => x.trasa)).toEqual(['snapshot-commit']);
+    expect(poImporcie.filter(x => x.urzadzenie === 'Nowy' && ['snapshot','blob'].includes(x.trasa)).map(x => [x.trasa,x.naglowki.autoryzacja]))
+      .toEqual([['snapshot','bearer'],['blob','bearer'],['snapshot','bearer']]);
     expect(s.atrapa.naruszenia).toEqual([]);
   });
 });

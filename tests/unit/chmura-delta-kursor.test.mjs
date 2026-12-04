@@ -1,4 +1,4 @@
-import { sealTestDelta } from '../support/bound-legacy-event.mjs';
+import { profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
 import { fictionalSnapshotHead, fictionalSnapshotResponse } from '../support/fictional-snapshot.mjs';
 import { utworzIndexedDB } from '../support/atrapa-indexeddb.mjs';
 import { fictionalResponseBody } from '../support/fictional-response-body.mjs';
@@ -81,20 +81,15 @@ async function urzadzenie() {
   const win = okno(locks);
   const sejf = win.VildaVault;
   sejf.setStorageAdapter(sejf.createInMemoryAdapter());
-  const konto = await sejf.createUser(HASLO, { label: 'Fikcyjna Lekarka', iterations: 1000 });
-  const zrodlo = okno(null).VildaVault;
+  const konto = await profilTegoSamegoKonta(win,HASLO, { label: 'Fikcyjna Lekarka', iterations: 1000 });
+  const inne = okno(null), zrodlo = inne.VildaVault;
   zrodlo.setStorageAdapter(zrodlo.createInMemoryAdapter());
-  await zrodlo.createUser('Inne#Urzadzenie!2026aa', { label: 'Inne urządzenie', iterations: 1000 });
+  await profilTegoSamegoKonta(inne,'Inne#Urzadzenie!2026aa', { label: 'Inne urządzenie', iterations: 1000 });
   const A = await zrodlo.savePatient(naglowek(1), { dedup: false });
-  const pA = await zrodlo.exportSyncPayload();
+  const pA = await zrodlo.buildPatientDelta(A.patientId);
   const B = await zrodlo.savePatient(naglowek(2), { dedup: false });
-  const pB = await zrodlo.exportSyncPayload();
-  pB.patients = pB.patients.filter((p) => p.patientId === B.patientId);
-  for (const p of [pA, pB]) { delete p.credential; delete p.passkeys; }
-  const delty = await Promise.all([pA,pB].map(async (plain,index) => {
-    const { env,expected } = await sealTestDelta(sejf,plain);
-    return { seq:index+1,eid:expected.eid,payload:env };
-  }));
+  const pB = await zrodlo.buildPatientDelta(B.patientId);
+  const delty = [pA,pB].map(({eid,iv,data},index) => ({seq:index+1,eid,payload:{iv,data}}));
   const material = await sejf.getSyncMaterial(), slot = material.slotId;
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const clear = new TextEncoder().encode(JSON.stringify(await sejf.exportSyncPayload()));
