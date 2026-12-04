@@ -1,0 +1,25 @@
+{
+  "baseModuleTreeSHA256": "0278bf7106c27008499d80c14acf3e2d733cccb52f3b06debbd91c443874cb25",
+  "baseFragmentSHA256": "b21e0f30357267e97aa9948814d48717fe7ffa7b19c68078d6cdddbabeb100d9",
+  "privateRevision": "f2130f8993aa9f07de8b4ef7970b2cf23127c8dc",
+  "privateFragmentBaseSHA256": "e98e4a8bb62014c629279579f251dfc22c16d689cf862a204aea13c7a7448cb4",
+  "privateFragmentSHA256": "d88ab3a3a43266bf8d14d2fdf8230ec9a99139600198938c84a7932ab39728d6",
+  "changes": [
+    {
+      "before": "}\nfunction PatientWorkspaceClock() {\n",
+      "after": "}\nasync function PatientWorkspaceSealRecord(state, value, record) {\n  PatientWorkspaceCheck(state);\n  var cipher = record ? await PatientRecordSeal(record.kind, record.patientId, record.snapshotId, value) : await V(value);\n  PatientWorkspaceCheck(state);\n  return cipher;\n}\nasync function PatientWorkspaceOpenRecord(state, iv, data, record) {\n  PatientWorkspaceCheck(state);\n  var plain = record ? await PatientRecordOpen(record.kind, record.patientId, record.snapshotId, {iv:iv, data:data}) : await G(iv, data);\n  PatientWorkspaceCheck(state);\n  return plain;\n}\nfunction PatientWorkspaceClock() {\n"
+    },
+    {
+      "before": "    assertCurrent: function () { PatientWorkspaceCheck(state); },\n    encrypt: async function (value) { PatientWorkspaceCheck(state); var result = await V(value); PatientWorkspaceCheck(state); return result; },\n    decrypt: async function (iv, data) { PatientWorkspaceCheck(state); var result = await G(iv, data); PatientWorkspaceCheck(state); return result; },\n    withLock: function (action) { return PatientWorkspaceLock(state.account, 'exclusive', action); }, newId: ne, clock: PatientWorkspaceClock,\n",
+      "after": "    assertCurrent: function () { PatientWorkspaceCheck(state); },\n    encrypt: function (value, record) { return PatientWorkspaceSealRecord(state, value, record); },\n    decrypt: function (iv, data, record) { return PatientWorkspaceOpenRecord(state, iv, data, record); },\n    withLock: function (action) { return PatientWorkspaceLock(state.account, 'exclusive', action); }, newId: ne, clock: PatientWorkspaceClock,\n"
+    },
+    {
+      "before": "        registerCleanup: function (cleanup) { cleanups.add(cleanup); return function () { cleanups.delete(cleanup); }; } }); },\n      decrypt: async function (iv, data) { PatientWorkspaceCheck(state); var result = await G(iv, data); PatientWorkspaceCheck(state); return result; },\n      assertCurrent: function () { PatientWorkspaceCheck(state); } }); },\n",
+      "after": "        registerCleanup: function (cleanup) { cleanups.add(cleanup); return function () { cleanups.delete(cleanup); }; } }); },\n      decrypt: function (iv, data, record) { return PatientWorkspaceOpenRecord(state, iv, data, record); },\n      assertCurrent: function () { PatientWorkspaceCheck(state); } }); },\n"
+    },
+    {
+      "before": "      readNativeImage: function () { return PatientWorkspaceReadNativeImage(modules, state, binding); },\n      decrypt: async function (iv, data) { check(); var result = await G(iv, data); check(); return result; }, assertCurrent: check });\n    return { accountId: state.account, accountLabel: 'Bieżące konto', marker: saved ? saved.value : null, source: source };\n",
+      "after": "      readNativeImage: function () { return PatientWorkspaceReadNativeImage(modules, state, binding); },\n      decrypt: async function (iv, data, record) { check(); var result = await PatientWorkspaceOpenRecord(state, iv, data, record); check(); return result; }, assertCurrent: check });\n    return { accountId: state.account, accountLabel: 'Bieżące konto', marker: saved ? saved.value : null, source: source };\n"
+    }
+  ]
+}
