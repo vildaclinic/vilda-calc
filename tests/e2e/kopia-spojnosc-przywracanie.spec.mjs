@@ -1,15 +1,10 @@
-import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { priorSyncImportSource } from '../../tools/sync-import-source-delta.mjs';
+import { publishedWiwV1Source } from '../support/wiw-v1-published-writer.mjs';
 
 test.use({ serviceWorkers: 'block' });
 const password = 'Fikcyjna!Kopia2026';
 const sourceLabel = 'Fikcyjne konto źródłowe';
 const patientName = 'Fikcyjna Wizyta';
-const oldSources = {
-  'vilda_crypto.js': 'f00569b3b90bb3a62cd31eccb851d5a2d6a43421867439dbe0029927e61ee9ee',
-  'vilda_vault.js': '64b439a9ab4c554d6da4edb5597c56f6437e9b8030122862b3570caaf4d916f2',
-};
 
 async function start(page, label) {
   await page.addInitScript(() => {
@@ -29,9 +24,8 @@ async function start(page, label) {
 async function exportFiles(page, legacy) {
   if (legacy) {
     // Use the writer that shipped with 43e41fe6. Both files exist only in this test's memory.
-    for (const [file, digest] of Object.entries(oldSources)) {
-      const current = readFileSync(new URL('../../' + file, import.meta.url), 'utf8');
-      const body = priorSyncImportSource(file, current, digest);
+    for (const file of ['vilda_crypto.js', 'vilda_vault.js']) {
+      const body = publishedWiwV1Source(file);
       await page.route(url => url.pathname.endsWith('/' + file), route => route.fulfill({ contentType: 'text/javascript', body }));
     }
   }

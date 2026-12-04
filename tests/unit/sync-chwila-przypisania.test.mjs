@@ -83,6 +83,7 @@
 // sztuczny zegar (tylko Date), retencja w tle wyłączona (przycięcie tylko jawnie). Wyścigi z drugą kartą przeglądarki —
 // pułapka na wywołaniu magazynu (scalanie stoi w kroku karty po karcie docelowej, akcja kończy się w tym czasie).
 // Dane WYŁĄCZNIE FIKCYJNE („Testowy Jan1…”), bez PESEL.
+import { publishedWiwV1Source } from '../support/wiw-v1-published-writer.mjs';
 import { sealTestEvent } from '../support/bound-legacy-event.mjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parse } from 'acorn';
@@ -687,6 +688,11 @@ function wszystkieElementy(o, sid, out = []) {
   return out;
 }
 // Cztery eksporty urządzenia d (treść odszyfrowana tym samym kontem): pełny ładunek, delta karty, plik karty, kopia konta.
+async function trescPliku(d, file) {
+  const crypto = d.win.VildaCrypto;
+  const key = await crypto.unwrapMasterFromEnvelope(file, HASLO);
+  return (await crypto.readEnvelopeContents(file, key)).payload;
+}
 async function eksporty(d, P) {
   const odszyfruj = (z) => d.vault.decryptPayloadForCurrentUser(z.iv, z.data);
   const delta = await d.vault.buildPatientDelta(P);
@@ -694,7 +700,7 @@ async function eksporty(d, P) {
   const kopia = await d.vault.exportVaultBackup();
   return {
     'eksport pełny': await eksport(d), 'delta karty': json(await odszyfruj(delta)),
-    'plik karty': json(await odszyfruj(plik.payload)), 'kopia konta': json(await odszyfruj(kopia.payload)),
+    'plik karty': json(await trescPliku(d, plik)), 'kopia konta': json(await trescPliku(d, kopia)),
   };
 }
 
@@ -1216,8 +1222,8 @@ describe('chwilę przypisania ustawia tylko „Scal pacjentów” (E3-PR0e2b)', 
     }
     const plik = await A.vault.exportPatientEnvelope(Y);
     const kopia = await A.vault.exportVaultBackup();
-    teksty.push(['plik karty', JSON.stringify(await A.vault.decryptPayloadForCurrentUser(plik.payload.iv, plik.payload.data))]);
-    teksty.push(['kopia konta', JSON.stringify(await A.vault.decryptPayloadForCurrentUser(kopia.payload.iv, kopia.payload.data))]);
+    teksty.push(['plik karty', JSON.stringify(await trescPliku(A, plik))]);
+    teksty.push(['kopia konta', JSON.stringify(await trescPliku(A, kopia))]);
     krok(); await D.vault.importPatientFromEnvelope(plik, HASLO);
     krok(); await E.vault.mergeVaultBackup(kopia, HASLO);
     const R = await urzadzenie('R', { haslo: 'Vilda#Odtworzenie!2026abc' });
@@ -1287,10 +1293,31 @@ describe('chwilę przypisania ustawia tylko „Scal pacjentów” (E3-PR0e2b)', 
 
 // ── Zgodność wstecz: starsza aplikacja (sejfy 221 i 276 z fikstur) ──────────────────────────────────────────────────
 describe('zgodność wstecz — starsza aplikacja przyjmuje dane z chwilą przypisania bez błędu i ją gubi', () => {
+  const zrodlaV1 = {};
+  for (const file of ['vilda_crypto.js','vilda_vault.js']) {
+    let run;
+    zrodlaV1[file] = win => {
+      run ??= new Function('window', 'globalThis', publishedWiwV1Source(file));
+      run(win, win);
+    };
+  }
+  const czytnikV1 = app => ({ ...zrodlaStarszej(app), 'vilda_crypto.js':zrodlaV1['vilda_crypto.js'] });
+  async function pliki(f, jaki) {
+    await wstaw(f.A, f.v, T1);
+    const dawny = await blizniak(f.A, 'Autor WIW v1', {zrodla:zrodlaV1});
+    const eksportuj = d => jaki === 'karta' ? d.vault.exportPatientEnvelope(f.P) : d.vault.exportVaultBackup();
+    const [v1,v2] = await Promise.all([eksportuj(dawny),eksportuj(f.A)]);
+    expect([v1.format, v2.format]).toEqual(['vilda-vault/v1','vilda-vault/v2']);
+    for (const file of [v1,v2]) {
+      const body = await trescPliku(f.A,file);
+      expect(wszystkieElementy(body,f.v).map(e => e[POLE])).toEqual([T1]);
+    }
+    return {v1,v2};
+  }
   async function flota() {
     const A = await urzadzenie('A');
-    const O221 = await blizniak(A, 'S221', { zrodla: zrodlaStarszej('S221') });
-    const O276 = await blizniak(A, 'S276', { zrodla: zrodlaStarszej('S276') });
+    const O221 = await blizniak(A, 'S221', { zrodla: czytnikV1('S221') });
+    const O276 = await blizniak(A, 'S276', { zrodla: czytnikV1('S276') });
     const N = await blizniak(A, 'N');
     const { P, ids: [v] } = await karta(A, 1, [22]);
     return { A, O221, O276, N, P, v };
@@ -1324,47 +1351,40 @@ describe('zgodność wstecz — starsza aplikacja przyjmuje dane z chwilą przyp
       .toEqual({ r276: 'applied', r221: 'ok', p276: null, p221: null });
   }, CZAS);
 
-  it('plik karty z chwilą przypisania: bieżąca wersja ją zapisuje, import w sejfie 221 i 276 bez błędu, wersja bez niej', async () => {
-    const f = await flota();
-    await wstaw(f.A, f.v, T1);
-    const plik = await f.A.vault.exportPatientEnvelope(f.P);
-    const tresc = await f.A.vault.decryptPayloadForCurrentUser(plik.payload.iv, plik.payload.data);
-    expect(wszystkieElementy(tresc, f.v).map((e) => e[POLE]), 'plik niesie chwilę przypisania').toEqual([T1]);
-    const wynik = {};
-    for (const O of [f.N, f.O221, f.O276]) {
-      krok();
-      wynik[O.nazwa] = [await bladLubOk(() => O.vault.importPatientFromEnvelope(plik, HASLO)), await pole(O, f.v)];
-    }
-    expect(wynik).toEqual({ N: ['ok', T1], S221: ['ok', null], S276: ['ok', null] });
-  }, CZAS);
+  for (const [kind,method] of [['karta','importPatientFromEnvelope'],['konto','mergeVaultBackup']]) {
+    it(`plik .wiw (${method}): bieżący klient zachowuje chwilę, sejfy 221 i 276 odrzucają v2, przyjmują v1 i pomijają chwilę`, async () => {
+      const f = await flota();
+      const {v1,v2} = await pliki(f,kind);
+      await f.N.vault[method](v2,HASLO);
+      expect(await pole(f.N,f.v)).toBe(T1);
+      const aktualnyV1 = await urzadzenie('Czytnik v1');
+      await aktualnyV1.vault[method](v1,HASLO,{confirmBackupReview: () => true});
+      expect(await pole(aktualnyV1,f.v)).toBe(T1);
+      for (const O of [f.O221,f.O276]) {
+        krok();
+        await expect(O.vault[method](v2,HASLO)).rejects.toThrow(/format/i);
+        expect(await pole(O,f.v)).toBe('brak wersji');
+        await O.vault[method](v1,HASLO);
+        expect(await pole(O,f.v)).toBeNull();
+      }
+    }, CZAS);
+  }
 
-  it('kopia konta z chwilą przypisania: „Scal kopię konta” w bieżącej wersji ją zapisuje, w sejfie 221 i 276 bez błędu, wersja bez niej', async () => {
+  it('odtworzenie konta z chwilą przypisania: sejfy 221 i 276 odrzucają v2 bez zmiany konta, przywracają v1 i pomijają chwilę', async () => {
     const f = await flota();
-    await wstaw(f.A, f.v, T1);
-    const kopia = await f.A.vault.exportVaultBackup();
-    const tresc = await f.A.vault.decryptPayloadForCurrentUser(kopia.payload.iv, kopia.payload.data);
-    expect(wszystkieElementy(tresc, f.v).map((e) => e[POLE]), 'kopia niesie chwilę przypisania').toEqual([T1]);
-    const wynik = {};
-    for (const O of [f.N, f.O221, f.O276]) {
+    const {v1,v2} = await pliki(f,'konto');
+    for (const app of ['S221','S276']) {
+      const R = await urzadzenie(`R ${app}`, {haslo:'Vilda#Odtworzenie!2026abc', zrodla:czytnikV1(app)});
+      const current = uid(R);
+      const options = {label:'Fikcyjne odtworzenie konta'};
       krok();
-      wynik[O.nazwa] = [await bladLubOk(() => O.vault.mergeVaultBackup(kopia, HASLO)), await pole(O, f.v)];
+      await expect(R.vault.restoreVaultBackup(v2,HASLO,options)).rejects.toThrow(/plik nie wygląda na kopię/);
+      expect(uid(R)).toBe(current);
+      expect(await pole(R,f.v)).toBe('brak wersji');
+      await R.vault.restoreVaultBackup(v1,HASLO,options);
+      expect(uid(R)).not.toBe(current);
+      expect(await pole(R,f.v)).toBeNull();
     }
-    expect(wynik).toEqual({ N: ['ok', T1], S221: ['ok', null], S276: ['ok', null] });
-  }, CZAS);
-
-  it('kopia konta z chwilą przypisania: odtworzenie konta (restoreVaultBackup) w sejfie 221 i 276 bez błędu, wersja bez niej', async () => {
-    const f = await flota();
-    await wstaw(f.A, f.v, T1);
-    const kopia = await f.A.vault.exportVaultBackup();
-    const tresc = await f.A.vault.decryptPayloadForCurrentUser(kopia.payload.iv, kopia.payload.data);
-    expect(wszystkieElementy(tresc, f.v).map((e) => e[POLE]), 'kopia niesie chwilę przypisania').toEqual([T1]);
-    const wynik = {};
-    for (const app of ['S221', 'S276']) {
-      const R = await urzadzenie(`R ${app}`, { haslo: 'Vilda#Odtworzenie!2026abc', zrodla: zrodlaStarszej(app) });
-      krok();
-      wynik[app] = [await bladLubOk(() => R.vault.restoreVaultBackup(kopia, HASLO, { label: 'Fikcyjne odtworzenie konta' })), await pole(R, f.v)];
-    }
-    expect(wynik).toEqual({ S221: ['ok', null], S276: ['ok', null] });
   }, CZAS);
 });
 

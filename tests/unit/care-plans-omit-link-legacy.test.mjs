@@ -68,6 +68,11 @@ async function assertRetained(device, fixture, expected, { lostLineage = false, 
   }
 }
 
+function acceptHistoricalFile(review) {
+  expect(review).toMatchObject({ integrity: 'legacy', exportedAtISO: null });
+  return true;
+}
+
 describe('PR4 documentation survives actual immutable vault237 without new V1 fields', () => {
   it('keeps omission reason/log/current writer and original result references through prior-client full sync', async () => {
     const devices = [];
@@ -83,7 +88,7 @@ describe('PR4 documentation survives actual immutable vault237 without new V1 fi
   it.each(['patient', 'backup'])('keeps the same original documents through actual prior-client %s import and export', async kind => {
     const devices = [];
     try {
-      const source = await fictionalDevice(devices), fixture = await fictionalPlan(source), expected = await pairedActions(source, fixture);
+      const source = await fictionalDevice(devices, { previousBackupWriter: true }), fixture = await fictionalPlan(source), expected = await pairedActions(source, fixture);
       const prior = await fictionalDevice(devices, { prior: true }), restored = await fictionalDevice(devices);
       let priorWindow = null, restoredWindow = null;
       if (kind === 'patient') {
@@ -93,13 +98,13 @@ describe('PR4 documentation survives actual immutable vault237 without new V1 fi
         priorWindow.after = new Date().toISOString();
         const historicalEnvelope = await prior.vault.exportPatientEnvelope(fixture.patientId);
         restoredWindow = { before: new Date().toISOString() };
-        await restored.vault.importPatientFromEnvelope(historicalEnvelope, prior.password);
+        await restored.vault.importPatientFromEnvelope(historicalEnvelope, prior.password, { confirmBackupReview: acceptHistoricalFile });
         restoredWindow.after = new Date().toISOString();
       } else {
         const backup = await source.vault.exportVaultBackup();
         await prior.vault.restoreVaultBackup(backup, source.password, { label: 'Fikcyjna historyczna kopia PR4' });
         prior.uid = prior.vault.getCurrentUser().userId; prior.password = source.password;
-        await restored.vault.restoreVaultBackup(await prior.vault.exportVaultBackup(), prior.password, { label: 'Fikcyjne odtworzenie PR4' });
+        await restored.vault.restoreVaultBackup(await prior.vault.exportVaultBackup(), prior.password, { label: 'Fikcyjne odtworzenie PR4', confirmBackupReview: acceptHistoricalFile });
         restored.uid = restored.vault.getCurrentUser().userId;
       }
       await assertRetained(prior, fixture, expected, { lostLineage: true, patientImportWindow: priorWindow });
@@ -129,7 +134,7 @@ describe('PR4 documentation survives actual immutable vault237 without new V1 fi
       expect(noteIds(await restored.vault.exportSyncPayload())).toEqual([]);
 
       const updated = await fictionalDevice(devices);
-      await updated.vault.restoreVaultBackup(await prior.vault.exportVaultBackup(), prior.password, { label: 'Fikcyjna aktualizacja PR4' });
+      await updated.vault.restoreVaultBackup(await prior.vault.exportVaultBackup(), prior.password, { label: 'Fikcyjna aktualizacja PR4', confirmBackupReview: acceptHistoricalFile });
       await assertRetained(updated, fixture, expected, { lostLineage: true });
       const current = [await updated.vault.buildPatientDelta(fixture.patientId)];
       for (const note of ordered.slice().reverse()) current.push(await updated.vault.buildNoteDelta(note.id));
