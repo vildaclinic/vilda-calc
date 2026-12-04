@@ -5164,7 +5164,7 @@ obszarze zapisu wizyty z DocPro; zminifikowana część pliku bez zmian. Każde 
 
 Testy: `tests/e2e/gh-docpro-usuniecie-zapis-wizyty.spec.mjs`, `tests/unit/gh-usuniecie-spozycie.test.mjs`.
 
-## Łatka P-GH-EDYCJA-LUSTRO — DocPro: edycja wizyty po zmianie punktów GH (`vilda_data_import_export.js` 140 → 141 razem z P-GH-USUNIECIE-SPOZYCIE, 2026-12-04)
+## Łatka P-GH-EDYCJA-LUSTRO — DocPro: edycja wizyty po zmianie punktów GH (`vilda_data_import_export.js` 141 → 142, 2026-12-04)
 
 Opis działania i przyczyny: `docs/clinical/ALGORITHMS.md`, wpis P-GH-EDYCJA-LUSTRO. Zmiana wyłącznie w czytelnym
 obszarze zapisu wizyty z DocPro, na podstawie łatki P-GH-USUNIECIE-SPOZYCIE (wyżej). Zminifikowana część pliku

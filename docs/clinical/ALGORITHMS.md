@@ -36943,12 +36943,12 @@ względem `audyt` `878c6882`.
 
 **Co pozostaje decyzją właściciela.** Akceptacja zmiany, scalenie i wdrożenie; czy zająć się ustaleniami poza zakresem i N2.
 
-## DocPro: edycja wizyty po zmianie punktów GH zapisuje historię spożycia ze Startu (P-GH-EDYCJA-LUSTRO, SW 1.1.687, `vilda_data_import_export.js` 141, 2026-12-04)
+## DocPro: edycja wizyty po zmianie punktów GH zapisuje historię spożycia ze Startu (P-GH-EDYCJA-LUSTRO, SW 1.1.688, `vilda_data_import_export.js` 142, 2026-12-04)
 
 **Skąd.** Pierwsze ustalenie poza zakresem P-GH-USUNIECIE-SPOZYCIE (wpis wyżej, #1201); zlecenie właściciela z 2026-12-04.
-Poprawka korzysta z tolerancji usuniętych luster z #1201, dlatego gałąź zawiera #1201 i wchodzi po nim.
+Poprawka korzysta z tolerancji usuniętych luster z #1201 (scalony do `audyt` jako `ae26e072`).
 
-**Objaw** (`audyt` `878c6882` z #1201, powłoka `app.html`, fikcyjny pacjent). Gabinet → zapisana wizyta → „Edytuj wizytę”
+**Objaw** (`audyt` z #1201, powłoka `app.html`, fikcyjny pacjent). Gabinet → zapisana wizyta → „Edytuj wizytę”
 → DocPro → monitor GH → usunięcie punktu → „Zakończ wizytę”. Nowa rewizja (`rev` 1) ma w `payload.intake.history` lustro
 usuniętego punktu, np. [135 mies., 142 cm, 33 kg] dla punktu 11 l. 3 mies. Kalkulator Startu liczy wtedy już bez lustra.
 Po zakończeniu wizyty Start wczytuje rewizję, a lustro wraca jako zwykły wiersz historii (bez `data-gh-id`). Dlatego
@@ -37023,13 +37023,12 @@ rewizji nie ma [135, 142, 33]. Ta sama ścieżka przez „Zapisz zmiany” w men
    spożycia jest mniej niż wierszy zaawansowanych. Tu jest ich tyle samo, bo tabela spożycia ma też wiersz bieżącej
    wizyty. Nowy wiersz punktu łączy się więc z istniejącym wierszem według kolejności i nie dostaje lustra.
 
-**Wersje.** `vilda_data_import_export.js` 140 → 141 (`index.html`, `docpro.html`, `kalkulator-klirens.html`,
-`vilda_smoke_tests.js`); precache (append-only); `SW_VERSION` 1.1.686 → 1.1.687 (+ pin w
+**Wersje.** `vilda_data_import_export.js` 141 → 142 (`index.html`, `docpro.html`, `kalkulator-klirens.html`,
+`vilda_smoke_tests.js`); precache (append-only); `SW_VERSION` 1.1.687 → 1.1.688 (+ pin w
 `tests/unit/klirens-ui-model.test.mjs`); `tests/fixtures/wersje-zasobow.json`. Wszystko z `npm run podbij-wersje`
-względem `audyt` `878c6882`. To te same numery co w #1201, którego zmiany zawiera ta gałąź. Po scaleniu #1201: scalić
-`audyt` i ponownie uruchomić `npm run podbij-wersje` (`vilda_data_import_export.js` 142, SW 1.1.688).
+względem `audyt` `ae26e072`.
 
-**Co pozostaje decyzją właściciela.** Akceptacja zmiany, kolejność (po #1201), scalenie i wdrożenie. Czy poprawić
+**Co pozostaje decyzją właściciela.** Akceptacja zmiany, scalenie i wdrożenie. Czy poprawić
 ustalenia 1 i 2 w `vilda_advanced_growth.js`.
 
 ## Karta porównania po „Odtwórz zapis”: spóźniony odczyt z sejfu nie przywraca porównania na Start ani w DocPro (P-POWLOKA-WYSCIG, SW 1.1.112, `vilda_summary_cards.js` 50, 2026-09-30)
