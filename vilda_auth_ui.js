@@ -7661,11 +7661,12 @@ function homePatientRoute() {
 // A window open on Start owns its draft and Back entry. A card in another
 // document (the shell's search, a tool panel) explains instead of opening
 // the chart, which would leave that window or close it without its guard.
+function homeStartFormOpen(route) {
+  try { return !!route && route !== i.VildaHomeGabinet && route.hasOpenStartForm?.() === true; } catch (_) { return false; }
+}
 function homeStartFormBlocked(notice, section) {
   if (!notice) return false;
-  const route = homePatientRoute();
-  let open = false;
-  try { open = !!route && route !== i.VildaHomeGabinet && route.hasOpenStartForm?.() === true; } catch (_) { open = false; }
+  const open = homeStartFormOpen(homePatientRoute());
   notice.textContent = open ? 'Zakończ edycję otwartego formularza w Gabinecie, aby otworzyć ' +
     (section === 'visits' ? 'historię wizyt.' : 'przegląd pacjenta.') : '';
   notice.hidden = !open;
