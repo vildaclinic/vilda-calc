@@ -1,3 +1,4 @@
+import { profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 import { atrapaLocks } from './sesja-zapisu-uprzaz.mjs';
@@ -20,7 +21,7 @@ function storage() {
     get length() { return values.size; } };
 }
 
-async function device({ empty = false, peer = null } = {}) {
+async function device({ empty = false, peer = null, independent = false } = {}) {
   const locks = peer ? peer.locks : atrapaLocks(), timers = new Set();
   const win = {
     crypto: globalThis.crypto, TextEncoder, TextDecoder, btoa: globalThis.btoa, atob: globalThis.atob,
@@ -43,7 +44,11 @@ async function device({ empty = false, peer = null } = {}) {
   const d = { win, vault, adapter, password, locks, timers };
   devices.push(d);
   if (peer) await vault.unlockUser(peer.vault.getCurrentUser().userId, password);
-  else if (!empty) await vault.createUser(password, { label: 'Fikcyjny sejf list oczekujących', iterations: 1000, deferServerContact: true });
+  else if (!empty) {
+    const options = { label: 'Fikcyjny sejf list oczekujących', iterations: 1000, deferServerContact: true };
+    if (independent) await vault.createUser(password,options);
+    else await profilTegoSamegoKonta(win,password,options);
+  }
   return d;
 }
 
@@ -223,7 +228,7 @@ describe('waitlist permanence in actual vault metadata', () => {
     await source.adapter.putUserMeta(uid, { ...meta, userPreferences: { ...meta.userPreferences,
       wllists: { ...meta.userPreferences.wllists, value: JSON.stringify(map) } } });
     const backup = await source.vault.exportVaultBackup();
-    const merged = await device(), restored = await device({ empty: true });
+    const merged = await device({independent: true}), restored = await device({ empty: true });
     await merged.vault.mergeVaultBackup(backup, source.password);
     await restored.vault.restoreVaultBackup(backup, source.password, { label: 'Fikcyjne odtworzenie list' });
     for (const d of [merged, restored]) {

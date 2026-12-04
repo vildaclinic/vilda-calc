@@ -1,3 +1,4 @@
+import { profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -61,15 +62,17 @@ function okno() {
   win.localStorage.setItem('vildaRetention', '0'); // retencja wyłączona: testy liczą wersje same
   loadBrowserScript('vilda_crypto.js', win);
   loadBrowserScript('vilda_vault.js', win);
-  return win.VildaVault;
+  return win;
 }
 
 let licznik = 0;
-async function konto() {
+async function konto(wspolne = false) {
   licznik += 1;
-  const v = okno();
+  const win = okno(), v = win.VildaVault;
   v.setStorageAdapter(v.createInMemoryAdapter());
-  await v.createUser(`Scal#Sekcje!2026${licznik}aa`, { label: `sekcje${licznik}`, iterations: 10000 });
+  const haslo = `Scal#Sekcje!2026${licznik}aa`, opcje = { label: `sekcje${licznik}`, iterations: 10000 };
+  if (wspolne) await profilTegoSamegoKonta(win, haslo, opcje);
+  else await v.createUser(haslo, opcje);
   return v;
 }
 
@@ -293,8 +296,8 @@ describe('P-SCALANIE-SEKCJE — kontrole: dane karty docelowej wygrywają, sekcj
   });
 
   it('T28 [czerwony na audyt tylko przez plan głowy; synchronizacja jak dotąd] drugie urządzenie dostaje głowę scalenia zwykłą deltą, bez karty X', async () => {
-    const A = await konto();
-    const B = await konto();
+    const A = await konto(true);
+    const B = await konto(true);
     const x = (await A.savePatient(zapis({ plan: planX }), { dedup: false })).patientId;
     await chwila(3);
     const y = (await A.savePatient(zapis({}), { dedup: false })).patientId;

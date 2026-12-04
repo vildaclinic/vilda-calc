@@ -1,3 +1,5 @@
+import { profilTegoSamegoKonta, czytnikRekordowTegoKonta } from '../support/profil-tego-samego-konta.mjs';
+import { signFictionalTransfer } from '../support/fictional-patient-transfer.mjs';
 import { describe, expect, it } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
@@ -109,7 +111,7 @@ function okno(locks) {
   win.localStorage.setItem('vildaRetention', '0');
   loadBrowserScript('vilda_crypto.js', win);
   loadBrowserScript('vilda_vault.js', win);
-  return win.VildaVault;
+  return win;
 }
 
 let licznik = 0;
@@ -117,19 +119,19 @@ async function urzadzenie(dwieKarty) {
   licznik += 1;
   const locks = dwieKarty ? atrapaLocks() : null;
   const haslo = `Kosz#Scalanie!2026${licznik}aa`;
-  const A = okno(locks);
+  const win = okno(locks), A=win.VildaVault;
   const baza = A.createInMemoryAdapter();
   const wA = zPulapkami(baza);
   A.setStorageAdapter(wA.owiniety);
-  await A.createUser(haslo, { label: `dev${licznik}`, iterations: 10000 });
+  await profilTegoSamegoKonta(win,haslo, { label: `dev${licznik}`, iterations: 10000 });
   const [u] = await A.listUsers();
   let B = A;
   if (dwieKarty) {
-    B = okno(locks);
+    B = okno(locks).VildaVault;
     B.setStorageAdapter(baza);
     await B.unlockUser(u.userId, haslo);
   }
-  return { A, B, pA: wA.pulapka, baza, uid: u.userId };
+  return { A, B, pA: wA.pulapka, baza, uid: u.userId, context:await czytnikRekordowTegoKonta(win) };
 }
 
 const pomiar = (m) => ({ uid: `m-${m}`, ageMonths: m, ageYears: m / 12, height: 90 + m / 2, weight: 12 + m / 6 });
@@ -160,7 +162,7 @@ const wKarcie = async (v, pid, S) => (await v.getPatient(pid)).snapshots.some((s
 async function przywrocWTrakcieScalania(d, ladunek) {
   const jan = await kartaZKoszem(d.A, 'Jan');
   const ola = await kartaZKoszem(d.A, 'Ola');
-  const lad = typeof ladunek === 'function' ? await ladunek() : ladunek;
+  const lad = await signFictionalTransfer(d.context,'full',typeof ladunek === 'function' ? await ladunek() : ladunek);
   const p = d.pA('listSnapshotsForUser', (_u, pid) => pid === ola.pid);
   let blad = null;
   const scal = d.A.mergeSyncPayload(lad).catch((e) => { blad = e; });
@@ -205,7 +207,7 @@ for (const [tryb, dwieKarty] of [['dwie karty, Web Locks', true], ['jedna karta,
         return stary;
       });
       expect(r.blad).toBeNull();
-      await d.A.mergeSyncPayload(stary);
+      await d.A.mergeSyncPayload(await signFictionalTransfer(d.context,'full',stary));
       expect(await wKarcie(d.A, r.jan.pid, r.jan.S), 'przywrócony zapis zostaje w karcie').toBe(true);
       expect(await wKoszu(d.A, r.jan.S)).toBe(false);
       expect(await wKoszu(d.A, r.ola.S)).toBe(true);
@@ -221,7 +223,7 @@ for (const [tryb, dwieKarty] of [['dwie karty, Web Locks', true], ['jedna karta,
         snapshotTombstones: meta.snapshotTombstones.map((e) => { const x = { ...e }; delete x.payloadCipher; return x; }),
       }));
       expect(await wKoszu(d.A, jan.S), 'kontrola: bez treści nie ma go w koszu').toBe(false);
-      await d.A.mergeSyncPayload(ladunek);
+      await d.A.mergeSyncPayload(await signFictionalTransfer(d.context,'full',ladunek));
       expect(await wKoszu(d.A, jan.S), 'treść kosza z ładunku zapisana').toBe(true);
       expect(await wKarcie(d.A, jan.pid, jan.S)).toBe(false);
     });

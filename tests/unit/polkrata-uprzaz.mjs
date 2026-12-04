@@ -5,12 +5,14 @@
 // (lista nagrobków, wersje, karty), sztuczny zegar (vi.useFakeTimers({ toFake: ['Date'] })), automatyczna retencja
 // wyłączona (vildaRetention = 0) — przycięcie tylko jawnie (pruneSnapshotsForPatient z recentHours: 0).
 import { vi } from 'vitest';
+import { profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
+export { profilTegoSamegoKonta };
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-export const SEJF = { N: 'vilda_vault.js', S221: 'tests/fixtures/vilda_vault-221.js.txt' };
+export const SEJF = { N: 'vilda_vault.js', S221: 'tests/fixtures/vilda_vault-221.js.txt', S276:'tests/fixtures/vilda_vault-276.js.txt' };
 const KOD = {};
 function src(plik) { if (!KOD[plik]) KOD[plik] = readFileSync(path.join(repo, plik), 'utf8'); return KOD[plik]; }
 export const DZIEN = 864e5;
@@ -34,18 +36,12 @@ function okno(app, ls) {
   };
   win.window = win; win.self = win; win.top = win;
   if (!ls) win.localStorage.setItem('vildaRetention', '0');
-  for (const f of ['vilda_crypto.js', 'vilda_retention.js', ...(app === 'N' ? ['vilda_sync_epoch.js'] : []), SEJF[app]]) new Function('window', 'globalThis', src(f))(win, win);
+  for (const f of ['vilda_crypto.js', 'vilda_retention.js', ...(app === 'N' ? ['vilda_sync_epoch.js', 'vilda_patient_record_crypto.js', 'vilda_patient_record_history.js'] : []), SEJF[app]]) new Function('window', 'globalThis', src(f))(win, win);
   return win;
 }
 let licznik = 0;
-export async function urzadzenie(nazwa, app = 'N', license) {
-  licznik += 1;
-  const win = okno(app);
-  if (license) win.VildaProAccess = license;
-  const v = win.VildaVault;
-  const baza = v.createInMemoryAdapter();
-  const licz = { lista: 0, wersje: 0, karty: 0 };
-  const px = new Proxy(baza, {
+function liczacyAdapter(baza,licz) {
+  return new Proxy(baza, {
     get(cel, k) {
       const f = cel[k];
       if (typeof f !== 'function') return f;
@@ -61,11 +57,23 @@ export async function urzadzenie(nazwa, app = 'N', license) {
       return f.bind(cel);
     },
   });
+}
+export async function urzadzenie(nazwa, app = 'N', license) {
+  licznik += 1;
+  const win = okno(app);
+  if (license) win.VildaProAccess = license;
+  const v = win.VildaVault;
+  const licz = { lista: 0, wersje: 0, karty: 0 };
+  // Only a historical device needs its serialized, pre-cutover state on upgrade.
+  const disk=app==='N' ? null : {state:null,readState(){return structuredClone(this.state);},writeState(_,state){this.state=structuredClone(state);}};
+  const config=disk ? {persistKey:'clinical-history',durableKey:'history',durableBackend:disk} : undefined;
+  const baza=v.createInMemoryAdapter(config); await baza.whenHydrated;
+  const px=liczacyAdapter(baza,licz);
   v.setStorageAdapter(px);
   const haslo = `Polkrata#S4!2026${licznik}aa`;
-  await v.createUser(haslo, { label: `${nazwa}${licznik}`, iterations: 10000 });
+  await profilTegoSamegoKonta(win,haslo, { label: `${nazwa}${licznik}`, iterations: 10000 });
   const [uz] = await v.listUsers();
-  Object.assign(v, { __nazwa: nazwa, __app: app, __licz: licz, __px: px, __ls: win.localStorage, __haslo: haslo, __uid: uz.userId });
+  Object.assign(v, { __nazwa: nazwa, __app: app, __licz: licz, __px: px, __config:config, __ls: win.localStorage, __haslo: haslo, __uid: uz.userId });
   return v;
 }
 // Zmiana aplikacji na urządzeniu (aktualizacja albo cofnięcie wydania): inny kod, ten sam magazyn i localStorage,
@@ -75,9 +83,27 @@ export async function aktualizuj(v, app = 'N') {
   try { v.lock('manual'); } catch { /* */ }
   const win = okno(app, v.__ls);
   const n = win.VildaVault;
-  n.setStorageAdapter(v.__px);
+  let store=v.__px;
+  if (app==='N' && v.__config) {
+    // Reopen the previous release's own cache. Native migration classifies its
+    // existing ciphertexts once, before the upgraded client can export them.
+    store.flushPersist(); await new Promise(resolve=>{setTimeout(resolve,0);});
+    const base=n.createInMemoryAdapter(v.__config); await base.whenHydrated;
+    // This cache intentionally omits the native shadow object store.
+    // Reopen that same store, including orphaned shadow keys, on this device.
+    if (typeof store.listSnapshotShadowKeysForUser==='function') {
+      const keys=await store.listSnapshotShadowKeysForUser(v.__uid);
+      const rows=await Promise.all(keys.map(key=>store.getSnapshotShadowForUser(v.__uid,key)));
+      await base.writeSnapshotShadowsForUser(v.__uid,rows,[]);
+    }
+    const counted=liczacyAdapter(base,v.__licz);
+    store=typeof store.listSnapshotShadowKeysForUser==='function' ? counted : new Proxy(counted,{
+      get(target,key){return String(key).includes('SnapshotShadow') ? undefined : target[key];}
+    });
+  }
+  n.setStorageAdapter(store);
   await n.unlockUser(v.__uid, v.__haslo);
-  Object.assign(n, { __nazwa: v.__nazwa, __app: app, __licz: v.__licz, __px: v.__px, __ls: v.__ls, __haslo: v.__haslo, __uid: v.__uid });
+  Object.assign(n, { __nazwa: v.__nazwa, __app: app, __licz: v.__licz, __px: store, __config:v.__config, __ls: v.__ls, __haslo: v.__haslo, __uid: v.__uid });
   return n;
 }
 
@@ -117,7 +143,17 @@ export async function przytnij(v, sid) {
   const r = await v.pruneSnapshotsForPatient(g.pid, { recentHours: 0 });
   if (!r.prunedIds.includes(sid)) throw new Error(`retencja na ${v.__nazwa} nie przycięła zapisu`);
 }
-export async function sync(z, na) { await na.mergeSyncPayload(JSON.parse(JSON.stringify(await z.exportSyncPayload()))); }
+export async function sync(z, na) {
+  const full=()=>z.exportSyncPayload().then(state=>JSON.parse(JSON.stringify(state)));
+  try { await na.mergeSyncPayload(await full()); }
+  catch (error) {
+    if (error?.code!=='PATIENT_RECORD_UPDATE_REQUIRED' || z.__app==='N' || na.__app!=='N' || !z.__config) throw error;
+    // The operator follows the update prompt on the *sending* device. Only the
+    // reopened local history can publish a new, account-authenticated snapshot.
+    Object.assign(z,await aktualizuj(z,'N'));
+    await na.mergeSyncPayload(await full());
+  }
+}
 export async function rundy(urz, n = 3) {
   for (let r = 0; r < n; r += 1) for (const a of urz) for (const b of urz) if (a !== b) await sync(a, b);
 }
@@ -128,7 +164,8 @@ export function zapisy(urz) { return Object.fromEntries(urz.map((v) => [v.__nazw
 // retencja z recentHours: 0 przycina ją (zostaje ostatnia wersja dnia).
 export async function urzadzenia(nazwy, flota = {}) {
   const u = {};
-  for (const n of nazwy) u[n] = await urzadzenie(n, flota[n] || 'N');
+  const historicalSeed=flota.K && flota.K!=='N';
+  for (const n of nazwy) u[n] = await urzadzenie(n, flota[n] || (historicalSeed ? 'S276' : 'N'));
   let pid = null;
   const ids = [];
   for (let i = 0; i < 12; i += 1) {
@@ -136,6 +173,8 @@ export async function urzadzenia(nazwy, flota = {}) {
     pid = r.patientId; ids.push(r.snapshotId);
   }
   for (const n of nazwy) if (n !== 'K') await sync(u.K, u[n]);
+  // These devices held the initial history before the first local cutover.
+  if (historicalSeed) for (const n of nazwy) if (!flota[n] || flota[n]==='N') u[n]=await aktualizuj(u[n],'N');
   return { u, lista: nazwy.map((n) => u[n]), pid, ids, sid: ids[3] };
 }
 

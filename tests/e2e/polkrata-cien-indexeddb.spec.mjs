@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
 
 // P-CIEN-POZA-LISTA (PR-S4, wariant V przeglądu 2; decyzja właściciela 2026-10-26, 6): prawdziwy adapter IndexedDB sejfu
-// w Chromium. Rekordy cienia leżą w istniejącym sklepie `meta` bazy `vilda_user_<id>` pod id "cien:<iv>", wersja bazy 5
-// i zestaw sklepów bez zmian, lista nagrobków (rekord "singleton") trzyma same zaślepki { iv, cien: 1 }. Zapis i usuwanie
+// w Chromium. Rekordy cienia leżą w istniejącym sklepie `meta` bazy `vilda_user_<id>` pod id "cien:<iv>", schemat bazy 6
+// ma dodatkowy sklep patientRecordHistory. Lista nagrobków (rekord "singleton") trzyma same zaślepki { iv, cien: 1 }. Zapis i usuwanie
 // rekordów — jedna transakcja na partię; po wygaśnięciu (31 dni) rekordy znikają; sieroty zamiata getAllKeys (bez
 // czytania rekordów). Testy w Node (tests/unit/polkrata-cien*.test.mjs) sprawdzają regułę na adapterze w pamięci; tu —
 // sam adapter przeglądarki.
@@ -13,7 +13,7 @@ test.use({ serviceWorkers: 'block' });
 
 const STRONA = '/__polkrata-cien-e2e.html';
 const SKLEPY = ['meta', 'noteTombstones', 'notes', 'patientListTombstones', 'patientLists', 'patientNoteTombstones',
-  'patientNotes', 'patients', 'snapshots', 'tombstones'];
+  'patientNotes', 'patientRecordHistory', 'patients', 'snapshots', 'tombstones'];
 const M = 60e3;
 
 async function otworz(page, zegar) {
@@ -22,13 +22,13 @@ async function otworz(page, zegar) {
     contentType: 'text/html; charset=utf-8',
     body: '<!doctype html><meta charset="utf-8"><title>cien e2e</title>'
       + '<script>try{localStorage.setItem("vildaRetention","0")}catch(e){}</script>'
-      + '<script src="/vilda_crypto.js"></script><script src="/vilda_retention.js"></script><script src="/vilda_vault.js"></script>',
+      + '<script src="/vilda_crypto.js"></script><script src="/vilda_retention.js"></script><script src="/vilda_patient_record_crypto.js"></script><script src="/vilda_patient_record_history.js"></script><script src="/vilda_vault.js"></script>',
   }));
   await page.goto(STRONA);
   await page.waitForFunction(() => Boolean(window.VildaVault && window.VildaVault.createUser));
   await page.evaluate(async () => {
     const src = {};
-    for (const f of ['vilda_crypto.js', 'vilda_retention.js', 'vilda_vault.js']) src[f] = await (await fetch(`/${f}`)).text();
+    for (const f of ['vilda_crypto.js', 'vilda_retention.js', 'vilda_patient_record_crypto.js', 'vilda_patient_record_history.js', 'vilda_vault.js']) src[f] = await (await fetch(`/${f}`)).text();
     const magazyn = () => {
       const m = new Map();
       return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => { m.set(k, String(v)); }, removeItem: (k) => { m.delete(k); },
@@ -45,7 +45,7 @@ async function otworz(page, zegar) {
       };
       w.window = w; w.self = w; w.top = w;
       w.localStorage.setItem('vildaRetention', '0');
-      for (const f of ['vilda_crypto.js', 'vilda_retention.js', 'vilda_vault.js']) new Function('window', 'globalThis', src[f])(w, w);
+      for (const f of ['vilda_crypto.js', 'vilda_retention.js', 'vilda_patient_record_crypto.js', 'vilda_patient_record_history.js', 'vilda_vault.js']) new Function('window', 'globalThis', src[f])(w, w);
       return w.VildaVault;
     };
     // Liczniki operacji IndexedDB na rekordach cienia (id "cien:…") w sklepie meta.
@@ -91,15 +91,17 @@ async function krok(page, zegar, fn, arg) {
 }
 
 test.describe('P-CIEN-POZA-LISTA: adapter IndexedDB w Chromium', () => {
-  test('rekordy "cien:" w sklepie meta, wersja bazy 5; scalenie bez zmian bez zapisów; kosz z cienia; wygaśnięcie usuwa rekordy jedną transakcją', async ({ page }) => {
+  test('rekordy "cien:" w sklepie meta, wersja bazy 6; scalenie bez zmian bez zapisów; kosz z cienia; wygaśnięcie usuwa rekordy jedną transakcją', async ({ page }) => {
     test.setTimeout(120_000);
     const zegar = { t: Date.parse('2026-10-20T09:00:00Z') };
     await otworz(page, zegar);
     const uid = await page.evaluate(async () => {
       window.__K = window.__okno(); window.__C = window.__okno();
-      await window.__K.createUser('Cien#E2e!2026Kaa', { label: 'K', iterations: 10000 });
-      await window.__C.createUser('Cien#E2e!2026Caa', { label: 'C', iterations: 10000 });
-      const u = await window.VildaVault.createUser('Cien#E2e!2026Paa', { label: 'P', iterations: 10000 });
+      const haslo = 'Cien#E2e!2026Paa';
+      const u = await window.VildaVault.createUser(haslo, { label: 'P', iterations: 10000 });
+      const kod = await window.VildaVault.exportSyncCode(haslo);
+      await window.__K.importSyncCode(kod, haslo, { label: 'K' });
+      await window.__C.importSyncCode(kod, haslo, { label: 'C' });
       window.__s = { pid: null, ids: [] };
       return u.userId;
     });
@@ -129,8 +131,8 @@ test.describe('P-CIEN-POZA-LISTA: adapter IndexedDB w Chromium', () => {
     await sync('C', 'P');
 
     const b1 = await page.evaluate((u) => window.__baza(u), uid);
-    expect(b1.wersja, 'wersja bazy bez zmian').toBe(5);
-    expect(b1.sklepy, 'zestaw sklepów bez zmian').toEqual(SKLEPY);
+    expect(b1.wersja, 'schemat bazy z historią rekordów').toBe(6);
+    expect(b1.sklepy, 'sklepy danych i znacznik migracji rekordów').toEqual(SKLEPY);
     const cienKlucze = b1.klucze.filter((k) => k.startsWith('cien:'));
     expect(cienKlucze.length, '11 rekordów cienia w sklepie meta').toBe(11);
     expect(b1.klucze.filter((k) => !k.startsWith('cien:')), 'poza cieniem tylko rekord metadanych').toEqual(['singleton']);
@@ -176,7 +178,7 @@ test.describe('P-CIEN-POZA-LISTA: adapter IndexedDB w Chromium', () => {
     expect(b3.klucze, 'po wygaśnięciu tylko metadane').toEqual(['singleton']);
     expect(b3.meta.snapshotTombstones.filter((e) => e.Bpk && e.Bpk.t && e.Bpk.t.c && e.Bpk.t.c.cien === 1).length).toBe(0);
     expect(await page.evaluate(() => window.__liczniki())).toMatchObject({ put: 0, del: 10, txDel: 1 });
-    expect(b3.wersja).toBe(5);
+    expect(b3.wersja).toBe(6);
   });
 
   test('zamiatanie sierot przy pierwszym zapisie listy w sesji: getAllKeys po zakresie "cien:", bez czytania rekordów', async ({ page }) => {
@@ -196,7 +198,7 @@ test.describe('P-CIEN-POZA-LISTA: adapter IndexedDB w Chromium', () => {
     expect(await page.evaluate(() => window.__liczniki()), 'same klucze, jedna transakcja usunięcia').toEqual({ put: 0, del: 1, txPut: 0, txDel: 1, getAllKeys: 1, getAll: 0 });
     const b = await page.evaluate((u) => window.__baza(u), uid);
     expect(b.klucze, 'sierota usunięta').toEqual(['singleton']);
-    expect(b.wersja).toBe(5);
+    expect(b.wersja).toBe(6);
     expect(b.meta.snapshotTombstones.length, 'kosz zapisany').toBe(1);
   });
 });

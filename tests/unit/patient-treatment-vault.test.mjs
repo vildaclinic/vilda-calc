@@ -1,3 +1,4 @@
+import { profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
@@ -19,7 +20,7 @@ function storage() {
     removeItem: (key) => values.delete(key), key: (index) => [...values.keys()][index] ?? null,
     get length() { return values.size; } };
 }
-async function device({ account = true, seed = true } = {}) {
+async function device({ account = true, seed = true, independent = false } = {}) {
   const win = { crypto: globalThis.crypto, TextEncoder, TextDecoder, btoa, atob,
     localStorage: storage(), sessionStorage: storage(), setTimeout, clearTimeout,
     addEventListener() {}, removeEventListener() {},
@@ -29,7 +30,11 @@ async function device({ account = true, seed = true } = {}) {
   const vault = win.VildaVault, adapter = vault.createInMemoryAdapter();
   vault.setEphemeralMode(true); vault.setStorageAdapter(adapter); devices.push(vault);
   const password = 'Fictional#TreatmentVault!' + ++serial;
-  if (account) await vault.createUser(password, { iterations: 1000, label: 'Fikcyjny sejf leczenia B1', deferServerContact: true });
+  if (account) {
+    const options = { iterations: 1000, label: 'Fikcyjny sejf leczenia B1', deferServerContact: true };
+    if (independent) await vault.createUser(password,options);
+    else await profilTegoSamegoKonta(win,password,options);
+  }
   const patientId = account && seed ? (await vault.savePatient(PATIENT)).patientId : null;
   return { win, vault, adapter, password, patientId, userId: vault.getCurrentUser()?.userId || null };
 }
@@ -177,8 +182,8 @@ describe('patient treatment through the real encrypted vault', () => {
     const source = await device(), { current, problem, treatment } = await fixtures(source);
     const recorded = await current.addFollowup(treatment, { dateISO: DAY, kind: 'Ustalenia', body: 'Fikcyjna dokumentacja do przeniesienia.' });
     const expected = new Map((await contextRows(source)).map((note) => [note.id, clone(note.treatmentContext)]));
-    const synced = await device({ seed: false }), imported = await device({ seed: false });
-    const restored = await device({ account: false, seed: false }), merged = await device({ seed: false });
+    const synced = await device({ seed: false }), imported = await device({ seed: false, independent: true });
+    const restored = await device({ account: false, seed: false }), merged = await device({ seed: false, independent: true });
     await synced.vault.mergeSyncPayload(await source.vault.exportSyncPayload());
     const result = await imported.vault.importPatientFromEnvelope(await source.vault.exportPatientEnvelope(source.patientId), source.password);
     const backup = await source.vault.exportVaultBackup();

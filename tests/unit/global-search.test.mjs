@@ -35,9 +35,12 @@ describe('Global search uses the real encrypted patients and matters', () => {
     const external = await d.vault.listExternalPatients({ strict: true });
     const directory = vi.spyOn(d.vault, 'listPatientDirectory');
     const stored = await d.adapter.listPatientsForUser(d.vault.getCurrentUser().userId);
-    const headerCiphers = new Set(stored.map(record => record.headerCipher.data));
-    const decrypt = vi.spyOn(d.win.VildaCrypto, 'decryptString');
-    const headerReads = () => decrypt.mock.calls.map(args => args[2]).filter(cipher => headerCiphers.has(cipher)).sort();
+    const headerIvs = new Set(stored.map(record => record.headerCipher.iv));
+    expect(headerIvs.size).toBe(3);
+    const decrypt = vi.spyOn(d.win.crypto.subtle, 'decrypt');
+    const headerReads = () => decrypt.mock.calls
+      .map(([algorithm]) => Buffer.from(algorithm.iv).toString('base64'))
+      .filter(iv => headerIvs.has(iv)).sort();
     const search = create(d);
     try {
       const [rows, matches] = await Promise.all([search.load(), search.search('Nowak')]);
@@ -52,7 +55,7 @@ describe('Global search uses the real encrypted patients and matters', () => {
       }
       expect(await search.search('Żółć')).toHaveLength(1);
       expect(directory).toHaveBeenCalledTimes(1);
-      expect(headerReads()).toEqual([...headerCiphers].sort());
+      expect(headerReads()).toEqual([...headerIvs].sort());
       decrypt.mockClear();
       const readOptions = directory.mock.calls[0][0];
       expect(readOptions.isCurrent()).toBe(true);
@@ -60,7 +63,7 @@ describe('Global search uses the real encrypted patients and matters', () => {
       expect(readOptions.isCurrent()).toBe(false);
       await search.load();
       expect(directory).toHaveBeenCalledTimes(2);
-      expect(headerReads()).toEqual([...headerCiphers].sort());
+      expect(headerReads()).toEqual([...headerIvs].sort());
     } finally { search.destroy(); }
   });
 

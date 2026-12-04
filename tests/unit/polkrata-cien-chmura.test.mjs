@@ -11,7 +11,7 @@ import { fictionalCloudLicense } from '../support/fictional-cloud-license.mjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import {
+import { profilTegoSamegoKonta,
   repo, SEJF, sztucznyZegar, przesunZegar, zegar, urzadzenie, sync, rundy, jan, zapisz, poprawMase, przytnij, doKosza, widoki, gdzie, stan,
 } from './polkrata-uprzaz.mjs';
 
@@ -56,7 +56,7 @@ function okno(ss, ls, locks) {
     console: { log() {}, info() {}, warn() {}, error() {}, debug() {} },
   };
   win.window = win; win.self = win; win.top = win;
-  for (const f of ['vilda_crypto.js', 'vilda_retention.js', 'vilda_sync_epoch.js', SEJF.N]) new Function('window', 'globalThis', readFileSync(path.join(repo, f), 'utf8'))(win, win);
+  for (const f of ['vilda_crypto.js', 'vilda_retention.js', 'vilda_sync_epoch.js', 'vilda_patient_record_crypto.js', 'vilda_patient_record_history.js', SEJF.N]) new Function('window', 'globalThis', readFileSync(path.join(repo, f), 'utf8'))(win, win);
   return win;
 }
 // „Trwała baza” urządzenia (rola IndexedDB vilda_user_<id>) z licznikiem rekordów cienia, które do niej trafiły.
@@ -77,11 +77,11 @@ async function chmurowe(nazwa, opcje = {}) {
   const ss = opcje.ss || magazynSesji(opcje.limit);
   const ls = opcje.ls || lokalny();
   ls.setItem('vildaRetention', '0');
-  const v = okno(ss, ls).VildaVault;
+  const win = okno(ss, ls), v=win.VildaVault;
   const t = opcje.t || trwala(v);
   v.setStorageAdapter(t.px);
   const haslo = `Chmura#S4!2026${nr}aa`;
-  await v.createUser(haslo, { label: `${nazwa}${nr}`, iterations: 10000, storageMode: 'cloud-only' });
+  await profilTegoSamegoKonta(win,haslo, { label: `${nazwa}${nr}`, iterations: 10000, storageMode: 'cloud-only' });
   const [uz] = await v.listUsers();
   Object.assign(v, { __nazwa: nazwa, __R: t.px, __licz: t.licz, __uid: uz.userId, __haslo: haslo, __ss: ss, __ls: ls, __t: t });
   return v;
@@ -126,7 +126,7 @@ async function przygotuj() {
 describe('P-CIEN-POZA-LISTA: adapter w pamięci — kopie robocze nigdy w zrzucie', () => {
   it('zrzut do sessionStorage (persistKey) bez magazynu cienia; po odtworzeniu z zrzutu — 0 rekordów, metadane są', async () => {
     const ss = magazynSesji(), ls = lokalny();
-    const v = okno(ss, ls).VildaVault;
+    const win = okno(ss, ls), v=win.VildaVault;
     const a = v.createInMemoryAdapter({ persistKey: 'test-zrzut' });
     await a.putUserMeta('u1', { snapshotTombstones: [{ snapshotId: 's1', Bpk: { t: { c: { iv: 'IV-TEST-1', cien: 1 } } } }] });
     await a.writeSnapshotShadowsForUser('u1', [
@@ -532,11 +532,11 @@ async function dwieInstancje(wspolnaSesja, tryb = 'cloud-only') {
   const ls = lokalny(); ls.setItem('vildaRetention', '0');
   const locks = atrapaLocks();
   const ss1 = magazynSesji(), ss2 = wspolnaSesja ? ss1 : magazynSesji();
-  const v1 = okno(ss1, ls, locks).VildaVault;
+  const win=okno(ss1,ls,locks), v1=win.VildaVault;
   const t = trwala(v1);
   v1.setStorageAdapter(t.px);
   const haslo = `Chmura#Dwie!2026${nr}aa`;
-  await v1.createUser(haslo, { label: `P${nr}`, iterations: 10000, ...(tryb ? { storageMode: tryb } : {}) });
+  await profilTegoSamegoKonta(win,haslo, { label: `P${nr}`, iterations: 10000, ...(tryb ? { storageMode: tryb } : {}) });
   const [uz] = await v1.listUsers();
   const v2 = okno(ss2, ls, locks).VildaVault;
   v2.setStorageAdapter(t.px);

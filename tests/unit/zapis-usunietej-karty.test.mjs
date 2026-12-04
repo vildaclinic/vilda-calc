@@ -1,3 +1,4 @@
+import { profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
 import { describe, expect, it } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
@@ -47,7 +48,7 @@ function okno() {
   win.localStorage.setItem('vildaRetention', '0'); // retencja wyłączona: testy liczą wersje same
   loadBrowserScript('vilda_crypto.js', win);
   loadBrowserScript('vilda_vault.js', win);
-  return win.VildaVault;
+  return win;
 }
 
 // Magazyn, który liczy zapisy (put…, remove…) i odczyty nagrobków.
@@ -71,15 +72,15 @@ let licznik = 0;
 async function konto() {
   licznik += 1;
   const haslo = `Zapis#Usunietej!2026${licznik}aa`;
-  const v = okno();
+  const win = okno(), v = win.VildaVault;
   const baza = v.createInMemoryAdapter();
   const w = zLicznikiem(baza);
   v.setStorageAdapter(w.owiniety);
-  await v.createUser(haslo, { label: `dev${licznik}`, iterations: 10000 });
+  await profilTegoSamegoKonta(win,haslo, { label: `dev${licznik}`, iterations: 10000 });
   const [u] = await v.listUsers();
   /* Druga karta przeglądarki: świeży sejf na tym samym magazynie — nic nie wczytywał. */
   async function drugaKarta() {
-    const v2 = okno();
+    const v2 = okno().VildaVault;
     v2.setStorageAdapter(baza);
     await v2.unlockUser(u.userId, haslo);
     return v2;

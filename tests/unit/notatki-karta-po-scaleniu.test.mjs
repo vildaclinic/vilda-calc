@@ -1,3 +1,4 @@
+import { createFictionalRecordUser, fictionalRecordContext, signFictionalTransfer } from '../support/fictional-patient-transfer.mjs';
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -55,9 +56,9 @@ async function urzadzenie(zKopii = null) {
     await v.importSyncCode(await zKopii.v.exportSyncCode(haslo), haslo, { label: `kopia-${licznik}` });
   } else {
     haslo = `Karta#Notatki!2026${licznik}aa`;
-    await v.createUser(haslo, { label: `karta-${licznik}`, iterations: 10000 });
+    await createFictionalRecordUser(win,win,haslo, { label: `karta-${licznik}`, iterations: 10000 });
   }
-  return { v, baza, haslo, uid: v.getCurrentUser().userId };
+  return { v, baza, haslo, win, uid: v.getCurrentUser().userId };
 }
 
 const chwila = (ms) => new Promise((r) => { setTimeout(r, ms); });
@@ -169,7 +170,7 @@ describe('E2-PR3c4 — pełny remis, dawny rozjazd, koszt i wyścig', () => {
       return odczyty;
     };
     // Ładunek bez kart (patients: []): odczyty kart w Le pochodzą tylko z nagrobków kart i z reguły karty notatki.
-    const lad = JSON.parse(JSON.stringify({ ...(await A.v.exportSyncPayload()), patients: [] }));
+    const lad = await signFictionalTransfer(fictionalRecordContext(A.win),'full',{ ...(await A.v.exportSyncPayload()), patients: [] });
     const zRoznica = await policz(B, lad);
     expect(zRoznica.filter((p) => p === ids.P).length - (lad.tombstones || []).filter((t) => t.patientId === ids.P).length,
       'dodatkowy odczyt karty P (reguła karty notatki, raz dla n i n2)').toBe(1);
@@ -212,7 +213,7 @@ describe('E2-PR3c4 — pełny remis, dawny rozjazd, koszt i wyścig', () => {
       lad.tombstones = [{ patientId: ids.P, deletedAtISO: pozniej }, { patientId: ids.Q, deletedAtISO: pozniej }];
       lad.patientNotes = lad.patientNotes.filter((x) => x.id === n.id).map((x) => ({ ...x, patientId: tam }));
       lad.patientNoteTombstones = [];
-      await X.v.mergeSyncPayload(lad);
+      await X.v.mergeSyncPayload(await signFictionalTransfer(fictionalRecordContext(X.win),'full',lad));
       expect([await kartaJest(X, ids.P), await kartaJest(X, ids.Q)], kierunek).toEqual([false, false]);
       wynik.push((await rekord(X, n.id)).patientId === (ids.P < ids.Q ? ids.P : ids.Q));
     }

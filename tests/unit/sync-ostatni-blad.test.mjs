@@ -379,6 +379,17 @@ describe('Ustawienia: linia ostatniej wysyłki i ostatniego błędu (inline_usta
 
 describe('Prezentacja potwierdzenia po błędzie pull', () => {
   const format = wytnij('inline_ustawienia_04.js', 'function Qy0(', 'function Qy1(){');
+  it('pokazuje skąd bezpiecznie pobrać kartotekę ze starszego urządzenia', () => {
+    const updateRequired = wytnij('vilda_vault.js', 'function PatientTransferUpdateRequired()', 'async function PatientTransferSign(');
+    const error = updateRequired();
+    const received = JSON.stringify({ ts: TERAZ, operation: 'pull', code: error.code, message: error.message });
+    const result = format(null, received, () => 'przed chwilą');
+    expect(result.historical).toBe(false);
+    expect(result.error).toContain('PATIENT_RECORD_UPDATE_REQUIRED');
+    expect(result.error).toContain('Na wcześniej używanym urządzeniu');
+    expect(result.error).toContain('Synchronizuj teraz');
+    expect(result.error).toContain('własnej kopii');
+  });
   const failure = {ts:TERAZ, operation:'pull', code:'SYNC_EPOCH_ROLLBACK', message:'Ponów pobieranie.', pullId:'pierwszy'};
   const receipt = {at:'2026-10-07T06:40:00.000Z', errorAt:TERAZ, pullId:'pierwszy'};
   const render = (error, confirmation) => format(null, JSON.stringify(error), () => 'dziś', JSON.stringify(confirmation));

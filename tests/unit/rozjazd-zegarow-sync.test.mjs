@@ -1,3 +1,4 @@
+import { profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -50,15 +51,15 @@ function loadDevice() {
   loadBrowserScript('vilda_vault.js', win);
   const vault = win.VildaVault;
   vault.setStorageAdapter(vault.createInMemoryAdapter());
-  return vault;
+  return win;
 }
 
 let licznik = 0;
 async function urzadzenie(label) {
-  const v = loadDevice();
+  const win = loadDevice();
   licznik += 1;
-  await v.createUser(`Zegar#G17!${label}${licznik}`, { label, iterations: 10000 });
-  return v;
+  await profilTegoSamegoKonta(win, `Zegar#G17!${label}${licznik}`, { label, iterations: 10000 });
+  return win.VildaVault;
 }
 
 // Eksport z przesuniętym zegarem. `exportSyncPayload` jest asynchroniczne, więc przywrócenie
@@ -159,12 +160,14 @@ describe('G17 — droga werdyktu do lekarza', () => {
   });
 
   it('rozgłasza na każdej ścieżce scalania, nie tylko na jednej', () => {
-    expect(SYNC.match(/mergeSyncPayload\(/g), 'pobranie i odtworzenie poprzedniej kopii').toHaveLength(2);
+    expect(SYNC.match(/vault\.mergeSyncPayload\(/g), 'wspólny odczyt zweryfikowanej kopii').toHaveLength(1);
+    expect(wytnijFunkcje(SYNC, 'LegacyMergeVerified')).toContain('return await vault.mergeSyncPayload(payload,options)');
+    expect(SYNC).toContain('var et=await LegacySnapshotCurrent(e,head,check,async function(){var verifiedMerge=await LegacyMergeVerified(t,U,head,check,');
     expect(SYNC).toContain('return Nv(J.staleDevice),Qcs(et&&et.clockSkew||null),');
     const start = SYNC.indexOf('var merged=await LegacySnapshotCurrent(material,head,check,');
     expect(start).toBeGreaterThan(-1);
     const restore = SYNC.slice(start, SYNC.indexOf('var restored=', start));
-    expect(restore).toMatch(/async function\(\)\{\s*check\(\);\s*return vault\.mergeSyncPayload\(historical\);\s*}\);\s*check\(\);\s*Qcs\(merged\s*&&\s*merged\.clockSkew\s*\|\|\s*null\)/);
+    expect(restore).toMatch(/async function\(\)\{\s*check\(\);\s*return LegacyMergeVerified\(vault,historical,\{\.\.\.archive,epoch:0,slotId:material\.slotId\},check\);\s*}\);\s*check\(\);\s*Qcs\(merged\s*&&\s*merged\.clockSkew\s*\|\|\s*null\)/);
 
     // Odczyt sieciowy odbywa się poza blokadą. Porównanie kopii i jej scalenie muszą się
     // wykonać w funkcji przekazanej do blokady, po lokalnym potwierdzeniu jej wersji.

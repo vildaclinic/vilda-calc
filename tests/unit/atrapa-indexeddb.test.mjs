@@ -103,11 +103,12 @@ describe('atrapa IndexedDB — samotest', () => {
     const bazy = idb.__atrapa.bazy();
     expect(Object.keys(bazy).map(maska)).toEqual(['vilda_registry', 'vilda_user_<uid>']);
     expect(bazy.vilda_registry.version).toBe(1);
-    expect(bazy['vilda_user_' + u.userId].version).toBe(5);
+    expect(bazy['vilda_user_' + u.userId].version).toBe(6);
+    expect(bazy['vilda_user_' + u.userId].sklepy).toHaveProperty('patientRecordHistory');
     expect(bazy['vilda_user_' + u.userId].sklepy.snapshots.indeksy).toEqual({ byPatient: { keyPath: 'patientId', unique: false } });
     const otwarcia = {};
     for (const w of idb.__atrapa.log) if (w[0] === 'open') otwarcia[maska(w[1]) + '@' + w[2]] = (otwarcia[maska(w[1]) + '@' + w[2]] || 0) + 1;
-    expect(otwarcia).toEqual({ 'vilda_registry@1': 4, 'vilda_user_<uid>@5': 1 });
+    expect(otwarcia).toEqual({ 'vilda_registry@1': 7, 'vilda_user_<uid>@6': 1 });
     expect(idb.__atrapa.log.filter((w) => w[0] === 'tx' && w[4] === 'abort')).toEqual([]);
     expect(idb.__atrapa.wToku()).toBe(0);
     expect(idb.__atrapa.wyjatki).toEqual([]);

@@ -1,16 +1,19 @@
+import { profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
 import { describe, expect, it } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
 const storage = () => { const data = new Map(); return { getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, String(value)), removeItem: key => data.delete(key), key: index => [...data.keys()][index] ?? null, get length() { return data.size; } }; };
 let serial = 0;
-async function device() {
+async function device({ paired = false } = {}) {
   const win = { crypto: globalThis.crypto, TextEncoder, TextDecoder, btoa: globalThis.btoa, atob: globalThis.atob,
     localStorage: storage(), sessionStorage: storage(), setTimeout, clearTimeout, addEventListener() {}, removeEventListener() {}, document: { addEventListener() {}, removeEventListener() {}, hidden: false } };
   win.window = win; win.self = win; win.top = win;
   for (const file of ['vilda_crypto.js', 'vilda_vault.js']) loadBrowserScript(file, win);
   const vault = win.VildaVault, adapter = vault.createInMemoryAdapter(); vault.setStorageAdapter(adapter);
   const password = 'Fikcyjny#B22!' + ++serial;
-  await vault.createUser(password, { iterations: 10000, label: 'Fikcyjny sejf B22' });
+  const options = { iterations: 10000, label: 'Fikcyjny sejf B22' };
+  if (paired) await profilTegoSamegoKonta(win,password,options);
+  else await vault.createUser(password,options);
   const patient = await vault.savePatient({ name: 'Fikcyjna Zofia B22', user: { sex: 'F', age: 9, height: 130, weight: 28 } });
   const saved = await vault.savePatientNote({ patientId: patient.patientId, title: 'Umówić MR', body: 'Pierwotne ustalenia.', category: 'followup', dueDateISO: '2026-10-25', linkedAgeMonths: 108 });
   return { win, vault, adapter, password, patientId: patient.patientId, note: await vault.getPatientNote(saved.id) };
@@ -89,7 +92,7 @@ describe('B2.2 real vault outcome transaction', () => {
     const d = await device(); await expect(d.vault.saveReminderOutcome(request(d, invalid))).rejects.toThrow(); expect(await d.vault.getPatientNote(d.note.id)).toEqual(d.note);
   });
   it('sync roundtrip preserves the shared links and description', async () => {
-    const a = await device(), result = await a.vault.saveReminderOutcome(request(a, { next: { title: 'Kontrola MR', dateISO: '2027-02-02' } })), b = await device();
+    const a = await device({ paired: true }), result = await a.vault.saveReminderOutcome(request(a, { next: { title: 'Kontrola MR', dateISO: '2027-02-02' } })), b = await device({ paired: true });
     await b.vault.mergeSyncPayload(await a.vault.exportSyncPayload());
     const parent = await b.vault.getPatientNote(a.note.id), next = await b.vault.getPatientNote(result.nextId);
     expect(parent.reminderContext.nextId).toBe(next.id); expect(next.reminderContext.parentId).toBe(parent.id); expect(parent.body).toContain('02.02.2027');

@@ -1,3 +1,4 @@
+import { profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
 import { applySyncImportSource } from '../../tools/sync-import-source-delta.mjs';
 import { applyBackupVisitFingerprintDelta } from '../../tools/backup-visit-fingerprint-vault-delta.mjs';
 import { applyGroupedRecentVisitSourcesDelta } from '../../tools/grouped-recent-visit-sources-vault-delta.mjs';
@@ -39,7 +40,7 @@ let sequence = 0;
 async function device() {
   const { vault, adapter, browser } = runtime();
   const password = `Fictional#ConditionalUpdate!${++sequence}`;
-  await vault.createUser(password, { label: 'Fikcyjny test aktualizacji wyniku', iterations: 10000 });
+  await profilTegoSamegoKonta(browser, password, { label: 'Fikcyjny test aktualizacji wyniku', iterations: 10000 });
   return { vault, adapter, browser, password, uid: vault.getCurrentUser().userId };
 }
 async function measurement(dev) {

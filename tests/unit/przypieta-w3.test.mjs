@@ -1,3 +1,5 @@
+import { kontekstRekordowSejfu } from '../support/profil-tego-samego-konta.mjs';
+import { signFictionalTransfer } from '../support/fictional-patient-transfer.mjs';
 // P-PRZYPIETA-POLKRATA (S4 krok 2, W3 — decyzje właściciela 2026-10-21: D1 = C „gwiazdka z własną datą”, D2 = a,
 // D3 = a): format pól gwiazdki w treści wersji, rozpoznanie zmiany zrobionej przez starszą aplikację, rekord złożony,
 // „Odepnij i usuń” / „Przywróć”, rejestr gwiazdki w nagrobku i flota mieszana z 221. Prawdziwy vilda_vault.js, sejfy
@@ -99,7 +101,7 @@ describe('W3: rozpoznanie zmiany zrobionej przez starszą aplikację (pola w tre
     expect(rejestr(S), 'rejestr bez zmian (starsza aplikacja go nie zna)').toEqual({ pin: false, at: null });
     await poprawMase(u.P, sid, 58); // P nie zna gwiazdki: poprawka później niż gwiazdka
     const p = await wersja(u.P, sid);
-    await u.P.mergeSyncPayload(lad);
+    await u.P.mergeSyncPayload(await signFictionalTransfer(kontekstRekordowSejfu(u.K),'full',lad));
     const w = await wersja(u.P, sid);
     expect({ masa: w.payload.user.weight, pin: w.pinned, rev: w.rev, upd: w.updatedAtISO, rej: rejestr(w) })
       .toEqual({ masa: 58, pin: true, rev: Math.max(p.rev, S.rev) + 1, upd: p.updatedAtISO, rej: { pin: true, at: S.updatedAtISO, zl: true } });
@@ -111,7 +113,7 @@ describe('W3: rozpoznanie zmiany zrobionej przez starszą aplikację (pola w tre
     przesunZegar(3 * M);
     const p = await wersja(u.P, sid);
     expect(p.updatedAtISO < S.updatedAtISO, 'kontrola: gwiazdka P przed poprawką').toBe(true);
-    await u.P.mergeSyncPayload(lad);
+    await u.P.mergeSyncPayload(await signFictionalTransfer(kontekstRekordowSejfu(u.K),'full',lad));
     const w = await wersja(u.P, sid);
     expect({ masa: w.payload.user.weight, pin: w.pinned, rev: w.rev, upd: w.updatedAtISO, cz: w.payload._contentAtISO })
       .toEqual({ masa: 74, pin: true, rev: Math.max(p.rev, S.rev) + 1, upd: S.updatedAtISO, cz: S.updatedAtISO });
@@ -124,7 +126,7 @@ describe('W3: rozpoznanie zmiany zrobionej przez starszą aplikację (pola w tre
     przesunZegar(-3 * M);
     await przypnij(u.P, sid, true); // gwiazdka P wcześniejsza niż poprawka bez pól
     przesunZegar(3 * M);
-    await u.P.mergeSyncPayload(lad);
+    await u.P.mergeSyncPayload(await signFictionalTransfer(kontekstRekordowSejfu(u.K),'full',lad));
     const w = await wersja(u.P, sid);
     expect({ masa: w.payload.user.weight, pin: w.pinned, rev: w.rev, upd: w.updatedAtISO }, 'poprawka bez pól nie odpina — rekord złożony')
       .toEqual({ masa: 74, pin: true, rev: 2, upd: S.updatedAtISO });
@@ -176,7 +178,7 @@ describe('W3: rejestr gwiazdki w nagrobku (pole gwiazdka; brak = „nieznany”)
     const lad = kopia(await u.C.exportSyncPayload());
     delete lad.credential;
     for (const e of lad.snapshotTombstones) delete e.gwiazdka;
-    przesunZegar(M); await u.P.mergeSyncPayload(lad);
+    przesunZegar(M); await u.P.mergeSyncPayload(await signFictionalTransfer(kontekstRekordowSejfu(u.K),'full',lad));
     expect((await widoki(u, sid)).P).toBe('karta 23*');
   });
 });
@@ -197,7 +199,7 @@ describe('W3: flota mieszana z 221 (tests/fixtures/vilda_vault-221.js.txt)', () 
   }, 120_000);
   it('ODP z P na 221 (stara kopia z gwiazdką): do aktualizacji P pokazuje 23*, K i C — brak (rejestru 221 nie zna); po aktualizacji P — brak na trzech', async () => {
     sztucznyZegar();
-    const { u, lista, sid } = await urzadzenia(['P', 'K', 'C'], { P: 'S221' });
+    const { u, lista, sid } = await urzadzenia(['P', 'K', 'C'], { P: 'S221', K: 'S276', C: 'S276' });
     przesunZegar(M); await przypnij(u.P, sid, true); await sync(u.P, u.C);
     przesunZegar(M); await przypnij(u.C, sid, false);
     przesunZegar(M); await przytnij(u.C, sid);
@@ -206,7 +208,7 @@ describe('W3: flota mieszana z 221 (tests/fixtures/vilda_vault-221.js.txt)', () 
     expect(await widoki(u, sid)).toEqual({ P: 'karta 23*', K: 'brak', C: 'brak' });
     zeruj(lista); await rundy(lista, 1);
     expect(Object.values(zapisy(lista)).map((z) => z.lista + z.wersje + z.karty), 'bez pętli zapisów').toEqual([0, 0, 0]);
-    u.P = await aktualizuj(u.P, 'N');
+    for (const n of ['P','K','C']) u[n] = await aktualizuj(u[n], 'N');
     await rundy([u.P, u.K, u.C], 3);
     expect(await widoki(u, sid)).toEqual({ P: 'brak', K: 'brak', C: 'brak' });
   }, 120_000);

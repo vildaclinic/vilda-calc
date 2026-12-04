@@ -1,3 +1,6 @@
+import { czytnikRekordowTegoKonta, profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
+import { signFictionalTransfer } from '../support/fictional-patient-transfer.mjs';
+import { deliverDirectDelta } from '../support/bound-legacy-event.mjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -40,8 +43,8 @@ async function urzadzenie(nazwa) {
   const v = win.VildaVault;
   const pamiec = v.createInMemoryAdapter();
   v.setStorageAdapter(pamiec);
-  await v.createUser(`Zmiana#Karta!2026${licznik}aa`, { label: `${nazwa}${licznik}`, iterations: 10000 });
-  return { nazwa, v, pamiec };
+  await profilTegoSamegoKonta(win,`Zmiana#Karta!2026${licznik}aa`, { label: `${nazwa}${licznik}`, iterations: 10000 });
+  return { nazwa, win, v, pamiec };
 }
 let zegar = Date.parse('2026-10-20T09:00:00Z');
 function przesunZegar(ms) { zegar += ms; vi.setSystemTime(zegar); return new Date(zegar).toISOString(); }
@@ -59,7 +62,6 @@ const zapis = (wiersze, biezacy, imie) => ({
 });
 async function zapisz(d, p, opcje = {}) { przesunZegar(60e3); return d.v.savePatient(p, { dedup: false, ...opcje }); }
 const sync = async (z, na) => { await na.v.mergeSyncPayload(kopia(await z.v.exportSyncPayload())); };
-const odszyfruj = async (d, z) => kopia(await d.v.decryptPayloadForCurrentUser(z.iv, z.data));
 async function karta(d, pid) { return (await d.v.listPatients()).find((x) => x.patientId === pid) || null; }
 async function ostatni(d, pid) { const k = await karta(d, pid); return k ? k.lastSavedAtISO : null; }
 async function ileWersji(d, pid) { const p = await d.v.getPatient(pid); return p ? p.snapshots.length : 0; }
@@ -116,8 +118,8 @@ async function wymianaPoUsunieciu(c, kolejnosc, tb) {
   const { A, B, C, pid } = c;
   if (kolejnosc === 'A→B, potem B→A') { await sync(A, B); await sync(B, A); return [A, B]; }
   if (kolejnosc === 'B→A, potem A→B') { await sync(B, A); await sync(A, B); return [A, B]; }
-  await C.v.mergeSyncPayload(await odszyfruj(A, await A.v.buildPatientDelta(pid)));
-  await C.v.mergeSyncPayload(await odszyfruj(B, await B.v.buildTombstoneDelta(pid, tb.deletedAtISO)));
+  await deliverDirectDelta(C.v, await A.v.buildPatientDelta(pid));
+  await deliverDirectDelta(C.v, await B.v.buildTombstoneDelta(pid, tb.deletedAtISO));
   return [A, C];
 }
 
@@ -303,9 +305,9 @@ describe('P-ZMIANA-W-KARCIE (D-5 B): kosz liczy się jak zmiana w karcie, chwila
     przesunZegar(60e3);
     const r = await A.v.moveSnapshotToTrash(pid, s2.snapshotId);
     przesunZegar(60e3);
-    await B.v.mergeSyncPayload(await odszyfruj(A, await A.v.buildPatientDelta(pid)));
+    await deliverDirectDelta(B.v, await A.v.buildPatientDelta(pid));
     expect(await ostatni(B, pid), 'delta karty niesie chwilę kosza (Bsw_bezNowych)').toBe(r.deletedAtISO);
-    await B.v.mergeSyncPayload(await odszyfruj(C, await C.v.buildTombstoneDelta(pid, tc.deletedAtISO)));
+    await deliverDirectDelta(B.v, await C.v.buildTombstoneDelta(pid, tc.deletedAtISO));
     expect(await karta(B, pid), 'karta zostaje po delcie nagrobka C').not.toBeNull();
     await sync(A, B);
     expect(await ostatni(B, pid)).toBe(r.deletedAtISO);
@@ -417,10 +419,10 @@ describe('karta bez żadnej wersji nie powstaje ze scalania', () => {
     przesunZegar(60e3);
     await A.v.moveSnapshotToTrash(s1.patientId, s2.snapshotId);
     const nagrobki = kopia(await A.v.exportSyncPayload()); nagrobki.patients = [];
-    await C.v.mergeSyncPayload(nagrobki);
+    await C.v.mergeSyncPayload(await signFictionalTransfer(czytnikRekordowTegoKonta(A.win), 'full', nagrobki));
     const zB = kopia(await B.v.exportSyncPayload());
     zB.patients.forEach((p) => { p.snapshots = p.snapshots.filter((s) => s.snapshotId === s2.snapshotId); });
-    await C.v.mergeSyncPayload(zB);
+    await C.v.mergeSyncPayload(await signFictionalTransfer(czytnikRekordowTegoKonta(B.win), 'full', zB));
     expect(await C.v.listPatients(), 'bez karty z 0 wersji').toEqual([]);
     await sync(A, C);
     expect(await ileWersji(C, s1.patientId)).toBe(1);
@@ -434,7 +436,7 @@ describe('karta bez żadnej wersji nie powstaje ze scalania', () => {
     await zapisz(A, zapis([W60], W60));
     const pusty = kopia(await A.v.exportSyncPayload());
     pusty.patients.forEach((p) => { p.snapshots = []; });
-    await B.v.mergeSyncPayload(pusty);
+    await B.v.mergeSyncPayload(await signFictionalTransfer(czytnikRekordowTegoKonta(A.win), 'full', pusty));
     expect(await B.v.listPatients(), 'bez karty z 0 wersji').toEqual([]);
   });
 });

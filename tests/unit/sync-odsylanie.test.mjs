@@ -1,3 +1,4 @@
+import { fictionalRecordContext, signFictionalTransfer } from '../support/fictional-patient-transfer.mjs';
 import { deliverDirectDelta, expectedTestEvent, sealTestDelta, sealTestEvent } from '../support/bound-legacy-event.mjs';
 // P-DZIENNIK-ZDARZEN (E3-PR0c, P-ZBIEZNOSC-ZDARZEN) — odsyłanie poprawionych wizyt po zastosowaniu pojedynczej zmiany
 // z innego urządzenia (applyEncryptedEvent). USPIONE: przełącznik odsyłania — pole okna VILDA_EVENT_ECHO === true
@@ -348,7 +349,10 @@ async function koperta(B, k) {
 }
 const kopertaSnap = (B, P, sid) => B.ev.buildSnapshotEvent(P, sid, null).then((k) => koperta(B, k));
 // Koperta z jawnej treści (kopia koperty buildera po zmianie) — jak od innej wersji aplikacji.
-const zTresci = koperta;
+const zTresci = async (device,payload) => koperta(device,await signFictionalTransfer(fictionalRecordContext(device.win),'event',payload));
+// Historical mixed projections are authored here before encrypting under the journal identity.
+const mieszanaKoperta = async (device,payload) => deltaRow(await sealTestDelta(device.v,
+  await signFictionalTransfer(fictionalRecordContext(device.win),'event',payload)));
 async function zastosuj(o, message) {
   const expected = message.eid
     ? { slotId: (await o.v.getSyncMaterial()).slotId, epoch: 0, eid: message.eid }
@@ -867,7 +871,7 @@ describe('kandydaci z ładunku — wersje pod inną kartą, w Koszu i nagłówek
     tik(MIN);
     await gwiazdka(o, k.P, v);
     await o.gotowe();
-    const c = deltaRow(await sealTestDelta(B.v, { ...ks.k, snapshotTombstones: kx.k.snapshotTombstones }));
+    const c = await mieszanaKoperta(B, { ...ks.k, snapshotTombstones: kx.k.snapshotTombstones });
     expect(kx.k.snapshotTombstones.map((e) => e.snapshotId), 'kontrola: wpis Kosza v w ładunku').toEqual([v]);
     const e0 = o.l.emisje.length;
     expect((await zastosuj(o, c)).status).toBe('applied');
@@ -934,7 +938,7 @@ describe('hak H1 i echo w jednym zdarzeniu', () => {
     await o.zaloguj('A');
     const s = await rekordZlozony(o);
     const s0 = ostatni(o);
-    const c = deltaRow(await sealTestDelta(s.B.v, { ...s.kB.k, tombstones: [{ patientId: s.P, deletedAtISO: '2026-03-01T00:00:00.000Z' }] }));
+    const c = await mieszanaKoperta(s.B, { ...s.kB.k, tombstones: [{ patientId: s.P, deletedAtISO: '2026-03-01T00:00:00.000Z' }] });
     expect((await zastosuj(o, c)).status).toBe('applied');
     const stan = await stanWersji(o, s.P, s.v);
     expect([stan.masa, stan.gwiazdka, !!(await o.v.getPatient(s.P))], 'kontrola: rekord złożony, karta P zostaje').toEqual([17.2, true, true]);
@@ -1920,7 +1924,7 @@ describe('odsyłanie wpisów Kosza: kolejność z odsyłaniem wersji, łączenie
     tik(MIN);
     await doKosza(B, k.P, v);
     const kx = await koperta(B, await B.ev.buildSnapshotTombstoneEvent(v, null));
-    const c = deltaRow(await sealTestDelta(B.v, { ...ks.k, snapshotTombstones: kx.k.snapshotTombstones }));
+    const c = await mieszanaKoperta(B, { ...ks.k, snapshotTombstones: kx.k.snapshotTombstones });
     const s0 = ostatni(o);
     expect((await zastosuj(o, c)).status).toBe('applied');
     expect(wierszeOd(o, s0).map((x) => [x.kind, x.entityKey]), 'wiersze odsyłania (wersja, potem wpis)').toEqual([['snap', `${k.P}/${w}`], ['stomb', v]]);
@@ -2159,7 +2163,7 @@ describe('odsyłanie wpisów Kosza: zmiana sesji, usuwanie konta, strażnik toż
 });
 
 describe('odsyłanie wpisów Kosza: błędy osobno dla każdego kandydata', () => {
-  it('nieczytelna tożsamość wpisu „po” (odszyfrowanie tożsamości usuniętej wizyty zawodzi w porównaniu i w builderze) — emisja odsyłania v, dopisanie odmawia bez wiersza; tak samo własny Kosz takiego wpisu', async () => {
+  it('nieczytelna tożsamość wpisu „po” (odszyfrowanie tożsamości usuniętej wizyty zawodzi w porównaniu i w builderze) — emisja odsyłania v pozostawia niewysyłalny wpis diagnostyczny, tak samo własny Kosz', async () => {
     const o = await okno({ bramka: true, echo: true });
     await o.zaloguj('A');
     const s = await gwiazdkaSpoza(o);
@@ -2170,10 +2174,11 @@ describe('odsyłanie wpisów Kosza: błędy osobno dla każdego kandydata', () =
     const h = o.krypto.blad({ metoda: 'decrypt', gdy: (_m, _a, stos) => String(stos).includes('Bvisit_deletedIdentity') && (String(stos).includes('Bev_echoKosza') || String(stos).includes('Bev_stomb')) }, { kod: 'OperationError', staly: true });
     expect((await zastosuj(o, s.kB.env)).status, 'wynik').toBe('applied');
     expect(emisjeKosza(o, e0).map((x) => x.klucze), 'emisja odsyłania wpisu v').toEqual([[s.v]]);
-    expect(wierszeKosza(o, s0).map(opis), 'bez wiersza stomb (odmowa dopisania)').toEqual([]);
+    const unreadable=id=>expect.objectContaining({kind:'stomb',entityKey:id,state:'unreadable',env:null,bytes:0});
+    expect(wierszeKosza(o,s0)).toEqual([unreadable(s.v)]);
     await doKosza(o, q.P, q.w[0]);
     await o.gotowe();
-    expect(wierszeKosza(o, s0).map(opis), 'kontrola: własny Kosz takiego wpisu — też bez wiersza').toEqual([]);
+    expect(wierszeKosza(o,s0)).toEqual([unreadable(s.v),unreadable(q.w[0])]);
     h.rozbroj();
   }, CZAS);
 
@@ -3492,7 +3497,7 @@ async function kopertaStarejP(X, s, zmien = null) {
 async function eksportStarejP(X, s) {
   const e = JSON.parse(JSON.stringify(await X.v.exportSyncPayload()));
   for (const p of e.patients || []) if (p.patientId === s.P) p.lastSavedAtISO = s.zapisP;
-  return e;
+  return signFictionalTransfer(fictionalRecordContext(X.win),'full',e);
 }
 const nazwaId = (s) => (x) => (x === s.v ? 'v' : x === s.w ? 'w' : x === s.P ? 'P' : x === s.Q ? 'Q' : x === s.q ? 'q' : x === s.R ? 'R' : '?');
 async function stanKartyWpisu(o, s) {

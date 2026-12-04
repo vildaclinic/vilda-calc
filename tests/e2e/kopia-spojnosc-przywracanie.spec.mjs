@@ -95,6 +95,7 @@ for (const legacy of [false, true]) {
   test(`${legacy ? 'V1' : 'V2'}: przegląd daty, anulowanie i ponowne przywrócenie z pobranych plików konta i karty`, async ({ page, browser, baseURL }) => {
     test.setTimeout(120000);
     const files = await exportFiles(page, legacy);
+    await page.close(); // Oba pobrane pliki są już w pamięci, źródłowa aplikacja zakończyła pracę.
     const dateLabel = legacy ? 'Data podana w starszej kopii (niepotwierdzona)' : 'Potwierdzona data eksportu';
     const profile = { baseURL, serviceWorkers: 'block', viewport: legacy ? { width: 393, height: 873 } : { width: 1440, height: 1000 } };
     const restoredProfile = await browser.newContext(profile);

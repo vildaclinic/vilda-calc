@@ -257,7 +257,7 @@ describe('Global search signals and strict reads with the real encrypted vault',
     const reads = vi.spyOn(d.vault, 'listPatientDirectory');
     const legacyPatients = vi.spyOn(d.vault, 'listPatients');
     const legacyExternal = vi.spyOn(d.vault, 'listExternalPatients');
-    await expect(search.search('Czytelny')).rejects.toMatchObject({ code: 'GLOBAL_SEARCH_READ_FAILED', cause: { name: 'OperationError' } });
+    await expect(search.search('Czytelny')).rejects.toMatchObject({ code: 'GLOBAL_SEARCH_READ_FAILED', cause: { code: 'PATIENT_RECORD_INVALID' } });
     expect(reads).toHaveBeenCalledTimes(1);
     expect(legacyPatients).not.toHaveBeenCalled();
     expect(legacyExternal).not.toHaveBeenCalled();

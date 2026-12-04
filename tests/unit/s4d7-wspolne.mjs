@@ -12,6 +12,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
+import { profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
 
 export const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const zrodloSejfu = readFileSync(path.join(repoRoot, 'vilda_vault.js'), 'utf8');
@@ -85,7 +86,7 @@ export async function urzadzenie(nazwa) {
   if (ladowanieSejfu) v.__lancuch = lancuch;
   const licz = { aktywny: false, lista: 0, wersje: 0, karty: 0, inne: 0 };
   v.setStorageAdapter(owin(v.createInMemoryAdapter(), licz));
-  await v.createUser(`S4#Pomiar!2026${licznik}aa`, { label: `${nazwa}${licznik}`, iterations: 10000 });
+  await profilTegoSamegoKonta(win,`S4#Pomiar!2026${licznik}aa`, { label: `${nazwa}${licznik}`, iterations: 10000 });
   v.__nazwa = nazwa;
   v.__licz = licz;
   return v;

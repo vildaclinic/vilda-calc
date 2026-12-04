@@ -13,7 +13,7 @@ async function nativeTemplateVault(page, { seedTemplate = true } = {}) {
       + '<script src="/vilda_patient_checkpoint_store.js"></script><script src="/vilda_patient_checkpoint.js"></script>'
       + '<script src="/vilda_care_plan_model.js"></script>'
       + '<script src="/vilda_care_template_model.js"></script>'
-      + '<script src="/vilda_care_template_store.js"></script><script src="/vilda_vault.js"></script>',
+      + '<script src="/vilda_care_template_store.js"></script><script src="/vilda_patient_record_crypto.js"></script><script src="/vilda_patient_record_history.js"></script><script src="/vilda_vault.js"></script>',
   }));
   await page.goto(PAGE);
   await page.waitForFunction(() => Boolean(window.VildaVault?.saveCarePlanTemplateRevision));

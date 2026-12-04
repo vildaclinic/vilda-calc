@@ -16,15 +16,25 @@ it('przywraca jedną wizytę ze starego JSON dopiero po trwałym zapisie całej 
   vault.onPatientSaved(saved);
   const file = JSON.stringify({ ...payload, patientId });
   const interrupted = new AbortController();
-  const encrypt = win.VildaCrypto.encryptString;
-  const pendingWrite = vi.spyOn(win.VildaCrypto,'encryptString').mockImplementationOnce(async (...args) => {
-    const encrypted = await encrypt(...args);
-    interrupted.abort();
+  const subtle = win.crypto.subtle;
+  const encrypt = subtle.encrypt.bind(subtle);
+  let interruptedSnapshot;
+  const hook = vi.spyOn(subtle, 'encrypt').mockImplementation(async (algorithm, key, bytes) => {
+    const encrypted = await encrypt(algorithm, key, bytes);
+    if (algorithm.name === 'AES-GCM' && algorithm.additionalData) {
+      const binding = JSON.parse(new TextDecoder().decode(algorithm.additionalData));
+      if (binding[0] === 'vilda-patient-record' && binding[3] === 'snapshot' && binding[4] === patientId) {
+        interruptedSnapshot = binding[5];
+        interrupted.abort();
+      }
+    }
     return encrypted;
   });
-  await expect(vault.importLegacyJsonPatient(file, { confirmLegacyTarget, signal: interrupted.signal }))
-    .rejects.toMatchObject({ name: 'AbortError' });
-  expect(pendingWrite).toHaveBeenCalled();
+  try {
+    await expect(vault.importLegacyJsonPatient(file, { confirmLegacyTarget, signal: interrupted.signal }))
+      .rejects.toMatchObject({ name: 'AbortError' });
+  } finally { hook.mockRestore(); }
+  expect(interruptedSnapshot).toEqual(expect.any(String));
   expect(await store.getPatientForUser(userId,patientId)).toBeFalsy();
   expect(await store.listSnapshotsForUser(userId,patientId)).toEqual([]);
   expect(await store.listTombstonesForUser(userId)).toEqual(tombstones);

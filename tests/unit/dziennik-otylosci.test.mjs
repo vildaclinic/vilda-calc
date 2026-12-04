@@ -1,3 +1,4 @@
+import { profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 import { zaladuj221, zaladuj276, zaladujRetencjeV1 } from '../support/starsza-aplikacja.mjs';
@@ -268,7 +269,8 @@ let licznik = 0;
 async function urzadzenie(nazwa, starsza = null) {
   licznik += 1;
   const u = okno(starsza);
-  await u.vault.createUser(`Fikcyjne#Dziennik!${licznik}`, { label: `Fikcyjny ${nazwa} ${licznik}`, iterations: 10000 });
+  u.haslo = `Fikcyjne#Dziennik!${licznik}`;
+  await profilTegoSamegoKonta(u.win, u.haslo, { label: `Fikcyjny ${nazwa} ${licznik}`, iterations: 10000 });
   u.nazwa = nazwa;
   return u;
 }
@@ -342,7 +344,7 @@ describe('flota: wpisy na prawdziwym sejfie, kilka urządzeń', () => {
     }
   });
 
-  it.each([['276'], ['221']])('starsza aplikacja (sejf %s) przekazuje wpisy dalej bez strat — także po oznaczeniu notatki jako wykonanej', async (wersja) => {
+  it.each([['276'], ['221']])('starsza aplikacja (sejf %s) zachowuje wpisy po oznaczeniu notatki jako wykonanej i pozwala przenieść je z potwierdzonego pliku', async (wersja) => {
     const A = await urzadzenie('A'); const S = await urzadzenie('S', wersja); const C = await urzadzenie('C');
     krok(); const pid = (await A.vault.savePatient(PACJENTKA, { dedup: false })).patientId;
     const p0 = A.D.planNowego(await dziennik(A, pid), pid, dane({ height: 163.4, heightSource: 'pacjent' }));
@@ -354,8 +356,14 @@ describe('flota: wpisy na prawdziwym sejfie, kilka urządzeń', () => {
     expect(surowa.body.split('\n')[0]).toContain('masa 74,6 kg (pacjent) · wzrost 163,4 cm (pacjent)');
     // Lekarz na starszym urządzeniu oznacza ją „wykonane” — zapis przebudowuje notatkę z białej listy pól.
     krok(); await S.vault.completePatientNote(surowa.id);
-    // Urządzenie C dostaje dane WYŁĄCZNIE od starszej aplikacji.
-    await wyslij(S, C);
+    // Stary sejf nie potwierdza przypisania w synchronizacji. Lekarz może wybrać jego plik.
+    await expect(wyslij(S, C)).rejects.toMatchObject({code: 'PATIENT_RECORD_UPDATE_REQUIRED'});
+    expect(await C.vault.getPatient(pid)).toBeFalsy();
+    const file = await S.vault.exportVaultBackup();
+    expect(file.format).toBe('vilda-vault/v1');
+    const review = vi.fn(item => item.kind === 'vault-backup' && item.integrity === 'legacy');
+    await C.vault.mergeVaultBackup(file, S.haslo, {confirmBackupReview: review});
+    expect(review).toHaveBeenCalledOnce();
     const s = await dziennik(C, pid);
     expect(s.nieczytelne).toEqual([]);
     expect(s.wpisy.map((x) => [x.stan, x.punkt.weight, x.punkt.height, x.punkt.heightSource])).toEqual([['ok', 74.6, 163.4, 'pacjent']]);

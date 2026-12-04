@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { fictionalPatient, readyForPatient } from '../support/centile-live-fixture.mjs';
+import { fictionalCareCloud } from '../support/care-plans-sync-fixture.mjs';
 import { CARE_FORM, CARE_WORKSPACE, openCarePlans, selectPlan } from '../support/care-plans-fixture.mjs';
 
 // Real fictional native accounts, IndexedDB, production models and UI. The
@@ -10,11 +11,19 @@ const PASSWORD = 'Fictional#NativeTemplateAccount2026!aA';
 const TITLE = 'Fikcyjny plan bez przygotowania konta';
 const FIRST_STEP = 'Fikcyjne otrzymanie dokumentu';
 
-async function openNativePage(page) {
+async function openNativePage(page, cloud) {
   const requests = [];
+  if (cloud) await cloud.attach(page.context());
   // P-SYNC-DOMENA: synchronizacja V1 idzie na sync.vildasync.com, a rejestracja konta V2 (/account-root/v1/) na
   // związany adres workers.dev (PatientWorkspaceServiceOrigin) — przechwytujemy oba.
   for (const host of ['https://sync.vildasync.com', 'https://vilda-sync.maciej-4b9.workers.dev']) {
+    if (cloud && host === 'https://sync.vildasync.com') {
+      page.on('request', request => {
+        const url = new URL(request.url());
+        if (url.origin === host) requests.push(url.pathname);
+      });
+      continue;
+    }
     await page.route(`${host}/**`, async route => {
       requests.push(new URL(route.request().url()).pathname);
       await route.abort();
@@ -29,13 +38,13 @@ async function openNativePage(page) {
   return requests;
 }
 
-async function seedNativeAccount(page) {
-  const requests = await openNativePage(page);
+async function seedNativeAccount(page, cloud) {
+  const requests = await openNativePage(page, cloud);
   await page.evaluate(password => window.VildaVault.createUser(password, {
     label: 'Fikcyjne konto planu bez migracji', iterations: 10000, deferServerContact: true,
   }), PASSWORD);
   await page.reload({ waitUntil: 'load' });
-  await readyForPatient(page);
+  await readyForPatient(page, { entitlementFromServer: !!cloud });
   const ids = await page.evaluate(async records => {
     const vault = window.VildaVault;
     await window.VildaSyncIntegration.setSyncEnabled(false);
@@ -403,151 +412,151 @@ test('ordinary native sync retains concurrent plan versions, blocks further edit
   } finally { await otherContext.close(); }
 });
 
-test('ordinary incoming sync cannot delete or reassign a staged plan, its patient, reminder or referenced source', async ({ page }) => {
-  const { ids, original, requests } = await seedNativeAccount(page);
-  const { panel, plan: saved } = await applyFromLibrary(page, ids);
+async function withEarlierNativeDevice(page, browser, baseURL, cloud, run) {
+  const context = await browser.newContext({ baseURL, locale: 'pl-PL', timezoneId: 'Europe/Warsaw', serviceWorkers: 'block' });
+  try {
+    const other = await context.newPage();
+    await openNativePage(other, cloud);
+    const code = await page.evaluate(password => window.VildaVault.exportSyncCode(password), PASSWORD);
+    await other.evaluate(({ code, password }) => window.VildaVault.importSyncCode(code, password, {
+      label: 'Fikcyjne urządzenie ze wcześniejszym stanem kart',
+    }), { code, password: PASSWORD });
+    await other.reload({ waitUntil: 'load' });
+    await readyForPatient(other, { entitlementFromServer: true });
+    await other.evaluate(() => window.VildaSyncIntegration.setSyncEnabled(false));
+    const start = cloud.requests.length;
+    await other.evaluate(() => window.VildaSync.syncPull());
+    expect(cloud.requests.slice(start)).toEqual(expect.arrayContaining([expect.objectContaining({ method: 'GET', endpoint: 'blob' })]));
+    return await run(other);
+  } finally { await context.close(); }
+}
+
+async function protectNativeEvidence(page, ids) {
+  const { panel, plan } = await applyFromLibrary(page, ids);
   const day = await activateFirstStage(page, panel);
-  const results = await page.evaluate(async ({ ids, planId, day }) => {
+  return page.evaluate(async ({ ids, planId, day }) => {
     const vault = window.VildaVault, source = await vault.getPatientNote(ids.note);
     const current = await vault.getCarePlan(planId);
+    const stepId = current.careContext.steps[0].id;
     const recorded = await vault.mutateStagedCarePlan({ action: 'recordFact', operationId: crypto.randomUUID(),
-      planId, patientId: ids.a, expectedRevision: current.rev, stepId: current.careContext.steps[0].id,
+      planId, patientId: ids.a, expectedRevision: current.rev, stepId,
       factId: crypto.randomUUID(), kind: 'performance', effectiveDateISO: day,
       evidence: { noteId: source.id, sourceRecordRevAtCapture: source.rev } });
     if (!recorded.saved) throw new Error('Actual native evidence link was not saved');
-    const baseline = await vault.exportSyncPayload();
-    const parent = baseline.patientNotes.find(note => note.id === planId);
-    const stepId = parent.careContext.nativeState.record.careContext.steps[0].id;
+    const payload = await vault.exportSyncPayload();
+    const parent = payload.patientNotes.find(note => note.id === planId);
     const reminderId = parent.careContext.nativeState.documentIds.reminders[stepId];
-    const reminder = baseline.patientNotes.find(note => note.id === reminderId);
-    const patient = baseline.patients.find(patient => patient.patientId === ids.a);
-    const destination = baseline.patients.find(patient => patient.patientId === ids.b);
-    if (!reminder || !patient.snapshots.length || !destination) throw new Error('Actual native fixture is incomplete');
-    const deletedAtISO = new Date(Date.now() + 60_000).toISOString();
-    const noteTombstone = note => ({ id: note.id, rev: note.rev, deletedAtISO });
-    const variants = [
-      { name: 'patient deletion', code: 'CARE_NATIVE_PATIENT_REFERENCED', tombstones: [{ patientId: ids.a, deletedAtISO }] },
-      { name: 'parent deletion', code: 'CARE_NATIVE_DOCUMENT_REFERENCED', patientNoteTombstones: [noteTombstone(parent)] },
-      { name: 'reserved reminder deletion', code: 'CARE_NATIVE_DOCUMENT_REFERENCED', patientNoteTombstones: [noteTombstone(reminder)] },
-      { name: 'ordinary evidence deletion', code: 'CARE_NATIVE_DOCUMENT_REFERENCED', patientNoteTombstones: [noteTombstone(source)] },
-      { name: 'measurement reassignment', code: 'CARE_NATIVE_PATIENT_REFERENCED', patients: [{ ...destination,
-        // A genuinely winning ownership claim, independent of random UUID
-        // tie-breaking; the clinical measurement payload itself is unchanged.
-        snapshots: patient.snapshots.map(snapshot => ({ ...snapshot, rev: snapshot.rev + 1, updatedAtISO: deletedAtISO })) }] },
-    ];
-    async function nativeSourceDigest() {
-      const name = vault.USER_DB_PREFIX + vault.getCurrentUser().userId;
-      const database = await new Promise((resolve, reject) => {
-        const request = indexedDB.open(name);
-        request.onupgradeneeded = () => { request.transaction.abort(); reject(new Error('Native source observer cannot create storage')); };
-        request.onerror = () => reject(request.error); request.onsuccess = () => resolve(request.result);
-      });
-      let image;
-      try {
-        const names = [...database.objectStoreNames].sort();
-        image = await new Promise((resolve, reject) => {
-          const transaction = database.transaction(names, 'readonly');
-          const rows = names.map(name => transaction.objectStore(name).getAll());
-          transaction.oncomplete = () => resolve(names.map((name, index) => [name, rows[index].result]));
-          transaction.onabort = transaction.onerror = () => reject(transaction.error);
-        });
-      } finally { database.close(); }
-      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(image)));
-      return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
-    }
-    const originalDigest = await nativeSourceDigest(), results = [];
-    for (const variant of variants) {
-      const payload = { ...structuredClone(baseline), patients: [], patientNotes: [], notes: [],
-        tombstones: [], patientNoteTombstones: [], noteTombstones: [] };
-      for (const key of ['patients', 'tombstones', 'patientNoteTombstones']) if (variant[key]) payload[key] = structuredClone(variant[key]);
-      let code = null;
-      try { await vault.mergeSyncPayload(payload); } catch (error) { code = error.code || error.name; }
-      // Keep complete encrypted and plaintext clinical payloads in the browser;
-      // a rejected transport operation must leave every native store intact.
-      results.push({ name: variant.name, code, expected: variant.code, unchanged: await nativeSourceDigest() === originalDigest });
-    }
-    return results;
-  }, { ids, planId: saved.id, day });
-  expect(results).toHaveLength(5);
-  for (const result of results) {
-    expect(result.code, result.name).toBe(result.expected);
-    expect(result.unchanged, result.name).toBe(true);
+    if (!payload.patientNotes.some(note => note.id === reminderId)) throw new Error('Actual native reminder was not saved');
+    return { planId, reminderId };
+  }, { ids, planId: plan.id, day });
+}
+
+function receiveNativeChange(page, wire) {
+  return page.evaluate(async wire => {
+    const vault = window.VildaVault, { slotId } = await vault.getSyncMaterial();
+    try {
+      const merged = await vault.applyEncryptedDelta({ iv: wire.iv, data: wire.data }, { slotId, epoch: 0, eid: wire.eid });
+      if (!merged) throw new Error('The receiver did not authenticate the fictional change');
+      return null;
+    } catch (error) { return error.code || error.message; }
+  }, wire);
+}
+
+test('ordinary incoming sync cannot delete or reassign a staged plan, its patient, reminder or referenced source', async ({ page, browser, baseURL }) => {
+  const cloud = fictionalCareCloud();
+  const { ids, original, requests } = await seedNativeAccount(page, cloud);
+  await page.evaluate(() => window.VildaSync.syncPush());
+  expect(cloud.blob).toBeTruthy();
+  const { planId, reminderId } = await protectNativeEvidence(page, ids);
+  const before = await nativeDigest(page);
+  async function refused(name, wire, expected) {
+    expect(await receiveNativeChange(page, wire), name).toBe(expected);
+    expect(await nativeDigest(page), name + ' leaves all native stores unchanged').toBe(before);
   }
+  await withEarlierNativeDevice(page, browser, baseURL, cloud, async other => {
+    for (const [name, id] of [['parent deletion', planId], ['reserved reminder deletion', reminderId], ['ordinary evidence deletion', ids.note]]) {
+      const wire = await other.evaluate(async id => {
+        const vault = window.VildaVault;
+        await vault.removePatientNote(id);
+        const tombstone = (await vault.exportSyncPayload()).patientNoteTombstones.find(row => row.id === id);
+        return vault.buildNoteTombstoneDelta(id, tombstone.deletedAtISO);
+      }, id);
+      await refused(name, wire, 'CARE_NATIVE_DOCUMENT_REFERENCED');
+    }
+    const wire = await other.evaluate(async id => {
+      const vault = window.VildaVault;
+      await vault.removePatient(id);
+      const tombstone = (await vault.exportSyncPayload()).tombstones.find(row => row.patientId === id);
+      return vault.buildTombstoneDelta(id, tombstone.deletedAtISO);
+    }, ids.a);
+    await refused('patient deletion', wire, 'CARE_NATIVE_PATIENT_REFERENCED');
+  });
+  await withEarlierNativeDevice(page, browser, baseURL, cloud, async other => {
+    const moved = await other.evaluate(async ids => {
+      const vault = window.VildaVault;
+      await vault.mergePatients(ids.a, ids.b);
+      return vault.buildPatientDelta(ids.b);
+    }, ids);
+    await refused('measurement reassignment', moved, 'CARE_NATIVE_PATIENT_REFERENCED');
+  });
   await assertOrdinaryAccount(page, ids, original, requests);
 });
 
-// E3-PR0e2a (P-SYNC-WLASCICIEL): sprawdzenie przed scaleniem przewiduje przeniesienie pomiaru do innej karty tą samą
-// regułą właściciela wersji co scalanie (Bsw_ladunekWygrywa). Od tego wydania rekord wersji może nieść chwilę przypisania
-// wersji do karty („Scal pacjentów”; w tym wydaniu żadne urządzenie jej nie zapisuje): najpierw późniejsza chwila
-// przypisania (brak — najwcześniej), potem rev i chwila zmiany. Dwa fikcyjne ładunki z wersjami pomiaru pierwszego
-// pacjenta pod drugim: z późniejszą chwilą przypisania przy tym samym rev i wcześniejszej chwili zmiany — odmowa przed
-// scaleniem, żaden sklep nie zapisany; przy wyższym rev i późniejszej chwili zmiany, gdy tutejsze rekordy mają
-// późniejszą chwilę przypisania (wstawioną w bazę, jak od urządzenia, które ją zapisuje) — bez odmowy, wersje zostają
-// u pierwszego pacjenta.
-test('sprawdzenie przed scaleniem przewiduje przeniesienie pomiaru najpierw po chwili przypisania wersji do karty, potem po rev', async ({ page }) => {
-  const { ids } = await seedNativeAccount(page);
-  const { panel, plan: saved } = await applyFromLibrary(page, ids);
-  const day = await activateFirstStage(page, panel);
-  const results = await page.evaluate(async ({ ids, planId, day }) => {
-    const vault = window.VildaVault, source = await vault.getPatientNote(ids.note);
-    const current = await vault.getCarePlan(planId);
-    const recorded = await vault.mutateStagedCarePlan({ action: 'recordFact', operationId: crypto.randomUUID(),
-      planId, patientId: ids.a, expectedRevision: current.rev, stepId: current.careContext.steps[0].id,
-      factId: crypto.randomUUID(), kind: 'performance', effectiveDateISO: day,
-      evidence: { noteId: source.id, sourceRecordRevAtCapture: source.rev } });
-    if (!recorded.saved) throw new Error('Actual native evidence link was not saved');
-    const baseline = await vault.exportSyncPayload();
-    const patient = baseline.patients.find(patient => patient.patientId === ids.a);
-    const destination = baseline.patients.find(patient => patient.patientId === ids.b);
-    if (!patient.snapshots.length || !destination) throw new Error('Actual native fixture is incomplete');
-    const later = new Date(Date.now() + 60_000).toISOString(), earlier = '2000-01-01T00:00:00.000Z';
-    async function snapshots(mode, run) {
-      const name = vault.USER_DB_PREFIX + vault.getCurrentUser().userId;
-      const database = await new Promise((resolve, reject) => {
-        const request = indexedDB.open(name);
-        request.onupgradeneeded = () => { request.transaction.abort(); reject(new Error('Native source observer cannot create storage')); };
-        request.onerror = () => reject(request.error); request.onsuccess = () => resolve(request.result);
-      });
-      try {
-        return await new Promise((resolve, reject) => {
-          const transaction = database.transaction(database.objectStoreNames, mode);
-          const result = run(transaction);
-          transaction.oncomplete = () => resolve(result && result.readyState ? result.result : result);
-          transaction.onabort = transaction.onerror = () => reject(transaction.error);
-        });
-      } finally { database.close(); }
-    }
-    async function digest() {
-      const rows = await snapshots('readonly', transaction => [...transaction.objectStoreNames].sort().map(name => [name, transaction.objectStore(name).getAll()]));
-      const image = rows.map(([name, request]) => [name, request.result]);
-      const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(image)));
-      return Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('');
-    }
-    const owned = async () => (await vault.getPatient(ids.a)).snapshots.map(snapshot => snapshot.snapshotId).sort().join();
-    const merge = async snapshotsOfB => {
-      const payload = { ...structuredClone(baseline), patients: [{ ...destination, snapshots: snapshotsOfB }], patientNotes: [], notes: [],
-        tombstones: [], patientNoteTombstones: [], noteTombstones: [] };
-      try { await vault.mergeSyncPayload(payload); return null; } catch (error) { return error.code || error.name; }
-    };
-    const results = [];
-    const digestBefore = await digest(), ownedBefore = await owned();
-    const first = await merge(patient.snapshots.map(snapshot => ({ ...snapshot, updatedAtISO: earlier, assignedAtISO: later })));
-    results.push({ name: 'późniejsza chwila przypisania w ładunku', code: first, unchanged: await digest() === digestBefore, owned: await owned() === ownedBefore });
-    await snapshots('readwrite', transaction => {
-      const store = transaction.objectStore('snapshots');
-      for (const snapshot of patient.snapshots) {
-        const request = store.get(snapshot.snapshotId);
-        request.onsuccess = () => store.put({ ...request.result, assignedAtISO: later });
-      }
+// Model the timestamps of two historical device versions on correctly assigned
+// source records. The sender then exports and authenticates its own stored rows.
+function setSnapshotClocks(device, patientId, versions) {
+  return device.evaluate(async ({ patientId, versions }) => {
+    const vault = window.VildaVault;
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open(vault.USER_DB_PREFIX + vault.getCurrentUser().userId);
+      request.onupgradeneeded = () => request.transaction.abort();
+      request.onerror = () => reject(request.error); request.onsuccess = () => resolve(request.result);
     });
-    const second = await merge(patient.snapshots.map(snapshot => ({ ...snapshot, rev: snapshot.rev + 1, updatedAtISO: later })));
-    results.push({ name: 'późniejsza tutejsza chwila przypisania', code: second, owned: await owned() === ownedBefore });
-    return results;
-  }, { ids, planId: saved.id, day });
-  expect(results).toEqual([
-    { name: 'późniejsza chwila przypisania w ładunku', code: 'CARE_NATIVE_PATIENT_REFERENCED', unchanged: true, owned: true },
-    { name: 'późniejsza tutejsza chwila przypisania', code: null, owned: true },
-  ]);
+    try {
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction('snapshots', 'readwrite'), store = tx.objectStore('snapshots');
+        tx.oncomplete = resolve; tx.onabort = tx.onerror = () => reject(tx.error);
+        for (const { snapshotId, clocks } of versions) {
+          const request = store.get(snapshotId);
+          request.onsuccess = () => {
+            const row = request.result;
+            if (row?.patientId !== patientId) { tx.abort(); return; }
+            Object.assign(row, clocks);
+            if (clocks.assignedAtISO === null) delete row.assignedAtISO;
+            store.put(row);
+          };
+        }
+      });
+    } finally { db.close(); }
+  }, { patientId, versions });
+}
+
+test('sprawdzenie przed scaleniem przewiduje przeniesienie pomiaru najpierw po chwili przypisania wersji do karty, potem po rev', async ({ page, browser, baseURL }) => {
+  const cloud = fictionalCareCloud();
+  const { ids } = await seedNativeAccount(page, cloud);
+  await page.evaluate(() => window.VildaSync.syncPush());
+  expect(cloud.blob).toBeTruthy();
+  const initial = await page.evaluate(() => window.VildaVault.exportSyncPayload());
+  const original = initial.patients.find(patient => patient.patientId === ids.a).snapshots;
+  const originalIds = original.map(row => row.snapshotId).sort();
+  expect(originalIds.length).toBeGreaterThan(0);
+  await protectNativeEvidence(page, ids);
+  const owned = () => page.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots.map(row => row.snapshotId).sort(), ids.a);
+  await withEarlierNativeDevice(page, browser, baseURL, cloud, async other => {
+    await other.evaluate(ids => window.VildaVault.mergePatients(ids.a, ids.b), ids);
+    const later = new Date(Date.now() + 60_000).toISOString(), earlier = '2000-01-01T00:00:00.000Z';
+    const versions = clocks => original.map(row => ({ snapshotId: row.snapshotId, clocks: clocks(row) }));
+    const packet = () => other.evaluate(id => window.VildaVault.buildPatientDelta(id), ids.b);
+    const before = await nativeDigest(page);
+    await setSnapshotClocks(other, ids.b, versions(row => ({ rev: row.rev, updatedAtISO: earlier, assignedAtISO: later })));
+    expect(await receiveNativeChange(page, await packet()), 'later incoming assignment wins over older content').toBe('CARE_NATIVE_PATIENT_REFERENCED');
+    expect(await nativeDigest(page)).toBe(before);
+    expect(await owned()).toEqual(originalIds);
+    await setSnapshotClocks(page, ids.a, versions(() => ({ assignedAtISO: later })));
+    await setSnapshotClocks(other, ids.b, versions(row => ({ rev: row.rev + 1, updatedAtISO: later, assignedAtISO: null })));
+    expect(await receiveNativeChange(page, await packet()), 'later local assignment wins over newer incoming content').toBeNull();
+    expect(await owned()).toEqual(originalIds);
+  });
 });
 
 // SHA-256 of every store of the signed-in account's native database, read without the vault.

@@ -113,9 +113,10 @@ describe('durable visit identity in the current encrypted clinical workspace', (
     expect(differences).toEqual(['client/patient-clinical-workspace-source/codec.mjs']);
   });
 
-  it('keeps the readable codec byte for byte equal to the codec module of the active family', () => {
+  it('keeps the durable-visit codec byte for byte equal to its last released module before record binding', () => {
     const readable = readFileSync(new URL('../../runtime/durable-visits-v1/workspace-source-codec.mjs', import.meta.url));
-    const active = readFileSync(new URL(prefix + 'client/patient-clinical-workspace-source/codec.mjs', import.meta.url));
-    expect(readable.equals(active)).toBe(true);
+    const previousPath = 'runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace-source/codec.mjs';
+    expect(manifest.historicalFiles.some(file => file.path === previousPath)).toBe(true);
+    expect(readable.equals(readFileSync(new URL('../../' + previousPath, import.meta.url)))).toBe(true);
   });
 });

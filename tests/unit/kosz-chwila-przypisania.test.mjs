@@ -1,3 +1,4 @@
+import { fictionalRecordContext } from '../support/fictional-patient-transfer.mjs';
 // P-SYNC-WLASCICIEL (E3-PR0e2b, część Kosza) — wpis Kosza pamięta chwilę przypisania wersji do karty wpisu
 // (assignedAtISO). Decyzja właściciela z 2026-11-24: Kosz pamięta chwilę przypisania w tym samym wydaniu, jako osobna,
 // osobno sprawdzana część zmian. Cały plik wyłącza się jednym ruchem: KOSZ_PAMIETA_PRZYPISANIE = false
@@ -134,7 +135,14 @@ const KOD = [
   doKonca('function Bsw_chwilaPrzypisania('),
   doKonca('function Bnp_iso('),
 ].join('\n');
-const { Bkz_dolacz, Bpk_odcisk } = new Function(KOD + '\nreturn { Bkz_dolacz, Bpk_odcisk };')();
+const { Bkz_dolacz, Bpk_odcisk, Bpk_zWpisu, Bpk_polacz, Bpk_wpis } = new Function(KOD + '\nreturn { Bkz_dolacz, Bpk_odcisk, Bpk_zWpisu, Bpk_polacz, Bpk_wpis };')();
+// The algebra works on abstract content labels. The real restore below uses sealed records.
+function polaczEtykiety(m, row) {
+  Bkz_dolacz(m, row, (a, b) => {
+    const merged = Bpk_polacz(Bpk_zWpisu(a), Bpk_zWpisu(b));
+    return Bpk_wpis(merged.p.id === a.patientId ? a : b, merged);
+  });
+}
 
 describe.skipIf(!KOSZ_PAMIETA_PRZYPISANIE)('półkrata wpisów Kosza z chwilą przypisania (Bkz_dolacz z kodu sejfu; część Kosza E3-PR0e2b)', () => {
   const T = (n) => `2026-10-20T09:0${n}:00.000Z`;
@@ -147,7 +155,7 @@ describe.skipIf(!KOSZ_PAMIETA_PRZYPISANIE)('półkrata wpisów Kosza z chwilą p
     U.push({ ...b, payloadCipher: 'v1@1' }, { ...b, powod: 'retencja' });
     if (d < 4) U.push({ ...b, przycietoISO: T(d + 1), payloadCipher: 'v1@1' });
   }
-  const polacz = (...xs) => { const m = new Map(); xs.forEach((x) => Bkz_dolacz(m, json(x))); return m.get('s'); };
+  const polacz = (...xs) => { const m = new Map(); xs.forEach((x) => polaczEtykiety(m, json(x))); return m.get('s'); };
   const stan = (e) => {
     const p = e.Bpk ? { ...e.Bpk } : null;
     if (p && p.t && p.t.wE) p.t = { c: e.payloadCipher || null, o: p.t.o, od: p.t.od };
@@ -178,7 +186,7 @@ describe.skipIf(!KOSZ_PAMIETA_PRZYPISANIE)('półkrata wpisów Kosza z chwilą p
       const w = new Set();
       for (const [x, y, z] of [[a, b, c], [a, c, b], [b, a, c], [b, c, a], [c, a, b], [c, b, a]]) {
         w.add(stan(polacz(x, y, z)));
-        const m = new Map(); Bkz_dolacz(m, json(x)); const yz = polacz(y, z); Bkz_dolacz(m, yz); w.add(stan(m.get('s')));
+        const m = new Map(); polaczEtykiety(m, json(x)); const yz = polacz(y, z); polaczEtykiety(m, yz); w.add(stan(m.get('s')));
       }
       if (w.size !== 1) zalezne += 1;
     }
@@ -266,13 +274,15 @@ describe.skipIf(!KOSZ_PAMIETA_PRZYPISANIE)('wpis Kosza pamięta chwilę przypisa
     const A = await urzadzenie('A');
     const { P, ids: [v] } = await karta(A, 1, [22, 23]);
     const { P: Q } = await karta(A, 2, [30]);
+    const original = (await A.vault.getPatient(P)).snapshots.find(s => s.snapshotId === v).payload;
     await wstaw(A, v, T2);
     krok(); await A.vault.moveSnapshotToTrash(P, v);
     const [wpis] = await koszWpisy(A, v);
     // rekord v z inną chwilą znów w karcie Q (jak po scaleniu przerwanym przed zapisem wpisu)
     const r = { patientId: Q, snapshotId: v, savedAtISO: wpis.savedAtISO, rev: wpis.rev, updatedAtISO: wpis.updatedAtISO, [POLE]: T1 };
-    const zKarty = (await A.adapter.listSnapshotsForUser(uid(A), Q))[0];
-    await A.adapter.putSnapshotForUser(uid(A), { ...zKarty, ...r, payloadCipher: zKarty.payloadCipher });
+    const payload = { ...original, visit: { ...original.visit, patientId: Q } };
+    const context = await fictionalRecordContext(A.win);
+    await A.adapter.putSnapshotForUser(uid(A), { ...r, payloadCipher: await context.sealSnapshot(Q, v, payload) });
     krok();
     await A.vault.restoreTrashedSnapshot(P, v);
     expect(await pole(A, v)).toBe(T1);

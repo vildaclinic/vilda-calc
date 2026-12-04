@@ -1,3 +1,5 @@
+import { profilTegoSamegoKonta, czytnikRekordowTegoKonta } from '../support/profil-tego-samego-konta.mjs';
+import { signFictionalTransfer } from '../support/fictional-patient-transfer.mjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
@@ -45,10 +47,10 @@ async function urzadzenie() {
   const baza = v.createInMemoryAdapter();
   v.setStorageAdapter(baza);
   const haslo = `Mutacje#D7!2026${licznik}aa`;
-  await v.createUser(haslo, { label: `dev${licznik}`, iterations: 10000 });
+  await profilTegoSamegoKonta(win,haslo, { label: `dev${licznik}`, iterations: 10000 });
   const [u] = await v.listUsers();
   hasla.set(v, haslo);
-  bazy.set(v, { baza, uid: u.userId });
+  bazy.set(v, { baza, uid: u.userId, win });
   return v;
 }
 let zegar = Date.parse('2026-10-21T09:00:00Z');
@@ -332,7 +334,7 @@ describe('P-NAGLOWEK-NAJNOWSZEJ przy remisie chwil zapisu: nagłówek z wersji, 
     S.rev = 3; delete S.updatedAtISO; S.savedAtISO = new Date(Date.parse(druga.savedAtISO) - 60e3).toISOString();
     S.payload = { ...S.payload, name: 'Testowa Ola', user: { ...S.payload.user, firstName: 'Ola', lastName: 'Testowa' } };
     przesunZegar(60e3);
-    await P.mergeSyncPayload(lad);
+    await P.mergeSyncPayload(await signFictionalTransfer(czytnikRekordowTegoKonta(bazy.get(P).win),'full',lad));
     const karta = await P.getPatient(pid);
     expect({ glowa: karta.snapshots[0].snapshotId, rev: karta.snapshots[0].rev, tresc: karta.snapshots[0].payload.name, naglowek: karta.header.name })
       .toEqual({ glowa: druga.snapshotId, rev: 3, tresc: druga.payload.name, naglowek: druga.payload.name });

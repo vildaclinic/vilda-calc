@@ -164,6 +164,10 @@ const opisWiersza = (w) => w.kind + (w.state === 'pending' ? '' : `(${w.state})`
 // bez pól eksportu, chwili nagłówka, licznika wersji i seq wpisów kosza; klucze posortowane.
 function kanon(lad) {
   const c = structuredClone(lad);
+  // The MAC covers the original transfer, including sequence and counts which this
+  // comparison normalizes. Compare the decrypted entities after verifying the wire shape.
+  expect(c.patientRecordProof).toEqual({ version: 1, kind: 'full', mac: expect.any(String) });
+  delete c.patientRecordProof;
   for (const k of ['userId', 'label', 'exportedAtISO', 'lastMergeAtISO']) delete c[k];
   for (const p of c.patients || []) { if (p && p.header) delete p.header.timestampISO; if (p) delete p.snapshotCount; }
   for (const e of c.snapshotTombstones || []) if (e) delete e.seq;
