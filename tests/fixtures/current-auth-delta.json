@@ -1,6 +1,6 @@
 {
   "baseSHA256": "acc666b0348ff4f405f4466aacad3f555ce2b10c47db30d5ccf424b0a9077241",
-  "integratedSHA256": "78711cd10cab3fb27e9c0485a258d463e95a82c842ed7f9868806ac2eadabae7",
+  "integratedSHA256": "fabc3d319928528ae9a361e2214b00422d9ad63d2e0ded92e6a429af06d5b41d",
   "changes": [
     {
       "offset": 2607,
@@ -133,6 +133,21 @@
       "after": "  if (HomeInline) HomeInline.careView = CarePatientView;\n"
     },
     {
+      "offset": 705799,
+      "before": "",
+      "after": "var HomeFormNotice=null;\n"
+    },
+    {
+      "offset": 705825,
+      "before": "",
+      "after": "  HomeFormNotice=e(\"p\",{class:\"vilda-auth-banner vilda-patient-home-form-notice\",role:\"status\"});HomeFormNotice.hidden=true;\n"
+    },
+    {
+      "offset": 705967,
+      "before": "openPatientInHome(t,\"browse\",\"antro\")}});\n} else typeof a==\"function\"&&(Li=e(\"button\",{class:\"vilda-auth-btn vilda-auth-btn-primary\",type:\"button\",text:\"Wczytaj tego pacjenta\",onclick:function(){BdWczytajPacjenta(a,null)}}));var Co=null,VisitHistoryButton=homePatientRoute()||i.VildaVisitHistory&&typeof i.VildaVisitHistory.open===\"function\"?e(\"button\",{class:\"vilda-auth-btn vilda-auth-btn-ghost\",type:\"button\",text:\"Historia wizyt\",onclick:function(){return openPatientInHome(t,'browse','visits')||i.VildaVisitHistory.open(t,{patientName:s&&s.name||null,isCurrent:function(){return !!(Eo&&Eo.isConnected)}})}}):null,So=i.VildaVersionHistory&&typeof i.VildaVersionHistory.open==\"function\"?e(\"button\",{class:\"vilda-auth-btn vilda-auth-btn-ghost\",type:\"button\",text:\"Historia wersji\",onclick:function(){try{i.VildaVersionHistory.open(t,{patientName:s&&s.name||null,onRestored:function(){try{se(t,a,n,Object.assign({},r,{_navRestore:true}))}catch{}}})}catch{}}}):null,Cs=[e(\"h2\",{class:\"vilda-auth-title\",text:\"Karta pacjenta\"}),O,KlL?(HomePatientRequested?KlL.tresc:KlL.paski):null,Ft,Nt,KlL&&!HomePatientRequested?KlL.tresc:null,Ct,sa,ca,GdLabHost,CarePatientHost",
+      "after": "homeStartFormBlocked(HomeFormNotice,\"antro\")||openPatientInHome(t,\"browse\",\"antro\")}});\n} else typeof a==\"function\"&&(Li=e(\"button\",{class:\"vilda-auth-btn vilda-auth-btn-primary\",type:\"button\",text:\"Wczytaj tego pacjenta\",onclick:function(){BdWczytajPacjenta(a,null)}}));var Co=null,VisitHistoryButton=homePatientRoute()||i.VildaVisitHistory&&typeof i.VildaVisitHistory.open===\"function\"?e(\"button\",{class:\"vilda-auth-btn vilda-auth-btn-ghost\",type:\"button\",text:\"Historia wizyt\",onclick:function(){return homeStartFormBlocked(HomeFormNotice,'visits')||openPatientInHome(t,'browse','visits')||i.VildaVisitHistory.open(t,{patientName:s&&s.name||null,isCurrent:function(){return !!(Eo&&Eo.isConnected)}})}}):null,So=i.VildaVersionHistory&&typeof i.VildaVersionHistory.open==\"function\"?e(\"button\",{class:\"vilda-auth-btn vilda-auth-btn-ghost\",type:\"button\",text:\"Historia wersji\",onclick:function(){try{i.VildaVersionHistory.open(t,{patientName:s&&s.name||null,onRestored:function(){try{se(t,a,n,Object.assign({},r,{_navRestore:true}))}catch{}}})}catch{}}}):null,Cs=[e(\"h2\",{class:\"vilda-auth-title\",text:\"Karta pacjenta\"}),O,KlL?(HomePatientRequested?KlL.tresc:KlL.paski):null,Ft,Nt,KlL&&!HomePatientRequested?KlL.tresc:null,Ct,sa,ca,GdLabHost,CarePatientHost,HomeFormNotice"
+    },
+    {
       "offset": 709470,
       "before": "",
       "after": "      if (HomeInline && HomeInline.labView === lab) HomeInline.labView = null;\n      if (HomeInline && HomeInline.careView === care) HomeInline.careView = null;\n"
@@ -195,7 +210,7 @@
     {
       "offset": 1039325,
       "before": "",
-      "after": "function capturePatientDirectoryReturn() {\n  const saved = patientsCaptureHome(), pick = le.onPick, options = le.listOptions;\n  if (!saved) return null;\n  return function () {\n    if (!remReadCurrent(saved.owner)) return false;\n    patientsHomeState = saved;\n    Be(pick, options);\n    return true;\n  };\n}\n"
+      "after": "// A window open on Start owns its draft and Back entry. A card in another\n// document (the shell's search, a tool panel) explains instead of opening\n// the chart, which would leave that window or close it without its guard.\nfunction homeStartFormBlocked(notice, section) {\n  if (!notice) return false;\n  const route = homePatientRoute();\n  let open = false;\n  try { open = !!route && route !== i.VildaHomeGabinet && route.hasOpenStartForm?.() === true; } catch (_) { open = false; }\n  notice.textContent = open ? 'Zakończ edycję otwartego formularza w Gabinecie, aby otworzyć ' +\n    (section === 'visits' ? 'historię wizyt.' : 'przegląd pacjenta.') : '';\n  notice.hidden = !open;\n  return open;\n}\nfunction capturePatientDirectoryReturn() {\n  const saved = patientsCaptureHome(), pick = le.onPick, options = le.listOptions;\n  if (!saved) return null;\n  return function () {\n    if (!remReadCurrent(saved.owner)) return false;\n    patientsHomeState = saved;\n    Be(pick, options);\n    return true;\n  };\n}\n"
     },
     {
       "offset": 1040729,

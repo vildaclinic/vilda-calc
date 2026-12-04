@@ -486,22 +486,19 @@
     }
     return true;
   }
-  function directoryShellEntry() {
-    return w.frameElement?.classList.contains('app-pane') ? w.parent.history.state?.shellNavId : null;
-  }
   function clearDirectoryReturn(superseded = false) {
     const previous = directoryReturn;
     directoryReturn = null;
     if (!previous) return;
-    // The iframe shares browser history with the shell. Once a newer route
-    // owns the cursor, traversing to release this marker would leave that route.
-    if (superseded || previous.shellEntry !== directoryShellEntry()) previous.history.retire();
+    // A newer chart may follow a shell overlay already cleared in place, so
+    // it always retires. Otherwise the coordinator keeps a newer shell entry.
+    if (superseded) previous.history.retire();
     else previous.history.release();
   }
   function attachDirectoryReturn(id, reopen) {
     if (target !== id || !owns(id) || typeof reopen !== 'function' || w.parent?.VildaShell?.peekPatientReturnRoute?.()) return;
     clearDirectoryReturn(true);
-    const entry = {reopen, shellEntry:directoryShellEntry()};
+    const entry = {reopen};
     directoryReturn = entry;
     // Nested note and treatment editors keep their own Back entries above
     // the chart. Browser Back and the breadcrumb return to the same list.
