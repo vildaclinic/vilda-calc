@@ -1,3 +1,5 @@
+import { profilTegoSamegoKonta, czytnikRekordowTegoKonta } from '../support/profil-tego-samego-konta.mjs';
+import { signFictionalTransfer } from '../support/fictional-patient-transfer.mjs';
 import { sealTestDelta } from '../support/bound-legacy-event.mjs';
 import { fictionalCloudLicense } from '../support/fictional-cloud-license.mjs';
 import fs from 'node:fs';
@@ -137,7 +139,7 @@ const naglowek = (i) => ({ name: `Testowy Jan${i}`, user: { lastName: 'Testowy',
 async function ladunekZInnegoUrzadzenia() {
   const zrodlo = okno();
   zrodlo.VildaVault.setStorageAdapter(zrodlo.VildaVault.createInMemoryAdapter());
-  await zrodlo.VildaVault.createUser('Inne#Urzadzenie!2026aa', { label: 'Inne urządzenie', iterations: 1000 });
+  await profilTegoSamegoKonta(zrodlo,'Inne#Urzadzenie!2026aa', { label: 'Inne urządzenie', iterations: 1000 });
   const a = await zrodlo.VildaVault.savePatient(naglowek(1), { dedup: false });
   const c = await zrodlo.VildaVault.savePatient(naglowek(2), { dedup: false });
   const ladunek = await zrodlo.VildaVault.exportSyncPayload();
@@ -156,7 +158,7 @@ async function scalanieCzeka(opcje = {}) {
   const sejf = win.VildaVault;
   const trwaly = trwalyZRejestrem(sejf);
   sejf.setStorageAdapter(trwaly.owiniety);
-  const konto = await sejf.createUser(HASLO, { label: 'Fikcyjna Lekarka', iterations: 1000, storageMode: 'cloud-only' });
+  const konto = await profilTegoSamegoKonta(win,HASLO, { label: 'Fikcyjna Lekarka', iterations: 1000, storageMode: 'cloud-only' });
   expect(sejf.isCloudOnlyMode(), 'konto w trybie chmurowym').toBe(true);
   const { ladunek, pierwszy, ids } = await ladunekZInnegoUrzadzenia();
   const nazwa = 'vilda-save-pat:' + pierwszy;
@@ -216,7 +218,7 @@ describe('P-CHMURA-OPIS: blokada w trakcie scalania z chmury', () => {
     const sejf = win.VildaVault;
     const trwaly = trwalyZRejestrem(sejf);
     sejf.setStorageAdapter(trwaly.owiniety);
-    const konto = await sejf.createUser(HASLO, { label: 'Fikcyjna Lekarka', iterations: 1000, storageMode: 'cloud-only' });
+    const konto = await profilTegoSamegoKonta(win,HASLO, { label: 'Fikcyjna Lekarka', iterations: 1000, storageMode: 'cloud-only' });
     const { ladunek } = await ladunekZInnegoUrzadzenia();
     const { env: delta, expected } = await sealTestDelta(sejf, ladunek);
     const z = zapora.uzbroj();
@@ -241,7 +243,7 @@ describe('P-CHMURA-OPIS: blokada w trakcie scalania z chmury', () => {
     const sejf = win.VildaVault;
     const trwaly = trwalyZRejestrem(sejf);
     sejf.setStorageAdapter(trwaly.owiniety);
-    const konto = await sejf.createUser(HASLO, { label: 'Fikcyjna Lekarka', iterations: 1000, storageMode: 'cloud-only' });
+    const konto = await profilTegoSamegoKonta(win,HASLO, { label: 'Fikcyjna Lekarka', iterations: 1000, storageMode: 'cloud-only' });
     const { ladunek, ids } = await ladunekZInnegoUrzadzenia();
     const w = await sejf.mergeSyncPayload(ladunek);
     expect(w.addedPatientCount).toBe(2);
@@ -267,10 +269,10 @@ async function scalanieLokalneCzeka(nazwa) {
   const sejf = win.VildaVault;
   const trwaly = trwalyZRejestrem(sejf);
   sejf.setStorageAdapter(trwaly.owiniety);
-  const konto = await sejf.createUser(HASLO, { label: 'Fikcyjna Lekarka', iterations: 1000 });
+  const konto = await profilTegoSamegoKonta(win,HASLO, { label: 'Fikcyjna Lekarka', iterations: 1000 });
   const zrodlo = okno();
   zrodlo.VildaVault.setStorageAdapter(zrodlo.VildaVault.createInMemoryAdapter());
-  await zrodlo.VildaVault.createUser('Inne#Urzadzenie!2026aa', { label: 'Inne urządzenie', iterations: 1000 });
+  await profilTegoSamegoKonta(zrodlo,'Inne#Urzadzenie!2026aa', { label: 'Inne urządzenie', iterations: 1000 });
   const a = await zrodlo.VildaVault.savePatient(naglowek(1), { dedup: false });
   for (const w of [121, 122]) {
     await chwila(3);
@@ -395,22 +397,25 @@ async function poKoszuCzeka({ lokalnie = null, zrodlo = null, ladunekPo = null, 
   const sejf = win.VildaVault;
   const trwaly = trwalyZRejestrem(sejf);
   sejf.setStorageAdapter(trwaly.owiniety);
-  const konto = await sejf.createUser(HASLO, { label: 'Fikcyjna Lekarka', iterations: 1000 });
+  const konto = await profilTegoSamegoKonta(win,HASLO, { label: 'Fikcyjna Lekarka', iterations: 1000 });
   const stan = lokalnie ? await lokalnie(sejf, trwaly.baza, konto.userId) : null;
-  const zr = okno().VildaVault;
+  const drugieOkno = okno(), zr = drugieOkno.VildaVault;
   const zrMagazyn = zr.createInMemoryAdapter();
   zr.setStorageAdapter(zrMagazyn);
   if (toSamoKonto) {
     await kopiujKonto(trwaly.baza, zrMagazyn, konto.userId); // drugie urządzenie tego samego konta
     await zr.unlockUser(konto.userId, HASLO);
   } else {
-    await zr.createUser('Inne#Urzadzenie!2026aa', { label: 'Inne urządzenie', iterations: 1000 });
+    await profilTegoSamegoKonta(drugieOkno,'Inne#Urzadzenie!2026aa', { label: 'Inne urządzenie', iterations: 1000 });
   }
   if (zrodlo) await zrodlo(zr, stan);
   const ladunek = await zr.exportSyncPayload();
   if (!toSamoKonto) delete ladunek.credential;
   delete ladunek.passkeys;
-  if (ladunekPo) ladunekPo(ladunek);
+  if (ladunekPo) {
+    ladunekPo(ladunek);
+    Object.assign(ladunek, await signFictionalTransfer(czytnikRekordowTegoKonta(win), 'full', ladunek));
+  }
   const blokada = 'vilda-note-kosz-zapisow';
   const czekaj = async (opis) => {
     for (let i = 0; i < 400 && locks.czekajacych(blokada) === 0; i += 1) await chwila(2);
@@ -568,7 +573,7 @@ async function koszPoUsunieciuCzeka() {
   const sejf = win.VildaVault;
   const trwaly = trwalyZRejestrem(sejf);
   sejf.setStorageAdapter(trwaly.owiniety);
-  const konto = await sejf.createUser(HASLO, { label: 'Fikcyjna Lekarka', iterations: 1000 });
+  const konto = await profilTegoSamegoKonta(win,HASLO, { label: 'Fikcyjna Lekarka', iterations: 1000 });
   const p = await sejf.savePatient(karta(120), { dedup: false });
   await chwila(3);
   await sejf.savePatient(karta(121), { patientId: p.patientId, dedup: false });
@@ -649,7 +654,7 @@ describe('P-CHMURA-OPIS: zmiana sesji po usunięciu wersji nie gubi nowszej tre�
     const sejf = win.VildaVault;
     const trwaly = trwalyZRejestrem(sejf);
     sejf.setStorageAdapter(trwaly.owiniety);
-    const konto = await sejf.createUser(HASLO, { label: 'Fikcyjna Lekarka', iterations: 1000 });
+    const konto = await profilTegoSamegoKonta(win,HASLO, { label: 'Fikcyjna Lekarka', iterations: 1000 });
     const p1 = await sejf.savePatient(karta(120), { dedup: false });
     await chwila(3);
     await sejf.savePatient(karta(121), { patientId: p1.patientId, dedup: false });
@@ -671,6 +676,7 @@ describe('P-CHMURA-OPIS: zmiana sesji po usunięciu wersji nie gubi nowszej tre�
     const ladunek = await drugie.exportSyncPayload();
     // Kolejność kart w końcu scalania kosza = kolejność nagrobków w ładunku: najpierw karta z poprawką, potem druga.
     ladunek.snapshotTombstones.sort((x, y) => (x.patientId === p1.patientId ? -1 : 0) - (y.patientId === p1.patientId ? -1 : 0));
+    Object.assign(ladunek, await signFictionalTransfer(czytnikRekordowTegoKonta(win), 'full', ladunek));
     expect(ladunek.snapshotTombstones.map((x) => x.patientId)).toEqual([p1.patientId, p2.patientId]);
     // Blokada drugiej karty: pierwszy raz scalanie bierze ją w pętli kart (Bsl_scalPacjenta), drugi — w końcu scalania
     // kosza, już po usunięciu S1 w kroku pierwszej karty. Kolejka atrapy jest FIFO: test staje w kolejce za krokiem
@@ -720,15 +726,15 @@ describe('P-CHMURA-OPIS: zmiana sesji po usunięciu wersji nie gubi nowszej tre�
     const win = okno({ locks, indexedDB: { async databases() { return []; }, open(n) { otwarte.push(n); return {}; }, deleteDatabase() { return {}; } } });
     const sejf = win.VildaVault;
     sejf.setEphemeralMode(true);
-    const konto = await sejf.createUser(HASLO, { label: 'Fikcyjna Lekarka', iterations: 1000 });
+    const konto = await profilTegoSamegoKonta(win,HASLO, { label: 'Fikcyjna Lekarka', iterations: 1000 });
     const p = await sejf.savePatient(karta(120), { dedup: false });
     await chwila(3);
     await sejf.savePatient(karta(121), { patientId: p.patientId, dedup: false });
     const S1 = (await sejf.getPatient(p.patientId)).snapshots.find((w) => w.payload.user.height === 120).snapshotId;
     const bezKoperty = (l) => { delete l.credential; delete l.passkeys; return l; };
-    const drugie = okno().VildaVault; // drugie urządzenie (inne konto, ten sam stan kart po scaleniu)
+    const drugieOkno = okno(), drugie = drugieOkno.VildaVault; // urządzenie tej samej osoby, oddzielny profil
     drugie.setStorageAdapter(drugie.createInMemoryAdapter());
-    await drugie.createUser('Inne#Urzadzenie!2026aa', { label: 'Inne urządzenie', iterations: 1000 });
+    await profilTegoSamegoKonta(drugieOkno,'Inne#Urzadzenie!2026aa', { label: 'Inne urządzenie', iterations: 1000 });
     await drugie.mergeSyncPayload(bezKoperty(await sejf.exportSyncPayload()));
     await chwila(3);
     await sejf.updateSnapshotPayload(p.patientId, S1, karta(130));
@@ -779,8 +785,8 @@ async function dwaKonta(owin = null) {
   sejf.setStorageAdapter(owin ? owin(trwaly.owiniety) : trwaly.owiniety);
   const kontoB = await sejf.createUser(HASLO_B, { label: 'Fikcyjna Druga', iterations: 1000 });
   sejf.lock('manual');
-  const konto = await sejf.createUser(HASLO, { label: 'Fikcyjna Lekarka', iterations: 1000 });
-  return { locks, sejf, trwaly, konto, kontoB };
+  const konto = await profilTegoSamegoKonta(win,HASLO, { label: 'Fikcyjna Lekarka', iterations: 1000 });
+  return { win, locks, sejf, trwaly, konto, kontoB };
 }
 
 describe('P-CHMURA-OPIS: zalogowanie innego konta w trakcie końca scalania kosza', () => {
@@ -841,7 +847,7 @@ describe('P-CHMURA-OPIS: zalogowanie innego konta w trakcie końca scalania kosz
   }, 30000);
 
   it('zalogowanie konta B w czasie czekania na blokadę drugiej karty: nowsza treść z ładunku dołącza się do kosza A tylko w sesji A', async () => {
-    const { locks, sejf, trwaly, konto, kontoB } = await dwaKonta();
+    const { win, locks, sejf, trwaly, konto, kontoB } = await dwaKonta();
     // Karta 1: S1 poprawiona tutaj, na drugim urządzeniu później do kosza — usuwa ją krok karty 1. S3 poprawiona na
     // drugim urządzeniu, a tutaj później do kosza: kosz lokalny wygrywa z wersją z ładunku, której nowsza treść trafia
     // do kosza na końcu scalania (Bkz_nowsze, P-KOSZ-NOWSZA-TRESC). Karta 2: T1 do kosza na drugim urządzeniu — na jej
@@ -869,6 +875,7 @@ describe('P-CHMURA-OPIS: zalogowanie innego konta w trakcie końca scalania kosz
     await sejf.moveSnapshotToTrash(p1.patientId, S3);
     const ladunek = await drugie.exportSyncPayload();
     ladunek.snapshotTombstones.sort((x, y) => (x.patientId === p1.patientId ? -1 : 0) - (y.patientId === p1.patientId ? -1 : 0));
+    Object.assign(ladunek, await signFictionalTransfer(czytnikRekordowTegoKonta(win), 'full', ladunek));
     expect(ladunek.snapshotTombstones.map((x) => x.patientId)).toEqual([p1.patientId, p2.patientId]);
     // Blokada karty 2 (jak w teście wylogowania w pętli kart): najpierw pętla kart, potem koniec scalania kosza.
     const blokada = 'vilda-save-pat:' + p2.patientId;

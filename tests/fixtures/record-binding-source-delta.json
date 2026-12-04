@@ -1,7 +1,7 @@
 {
   "vilda_vault.js": {
     "baseSHA256": "380ea052ef7990f5899380c5ec525ee3453ac3fc0fa2a476595f01e19b341fb7",
-    "integratedSHA256": "77c6b42ee5c88365660d2bca91b7870e16d0f45ab8affeb1f6d43489943c48f2",
+    "integratedSHA256": "b62fb435cbd6db9f7df569e64fe93c60222ae59513d920172e5de2ca95af62b0",
     "changes": [
       {
         "offset": 311,
@@ -126,7 +126,7 @@
       {
         "offset": 105751,
         "before": "1})",
-        "after": "1})}\n\nasync function Bsc_podBlokada(sourceId,targetId,session){\n  const adapter=I(), account=b;\n  // The protected workspace stages this entire native action in one authenticated transaction.\n  if(adapter.__vildaProtectedAdapter===true && PatientWorkspaceActive?.runtime.adapter===adapter)return PatientRecordMergeProtected(sourceId,targetId,session);\n  function check(){\n    Bpz_pilnuj(session); PatientClinicalGuard(account);\n    if(I()!==adapter || b!==account)throw Bpz_przerwany();\n  }\n  check();\n  if(typeof adapter.commitPatientImportForUser!=='function')throw new Error('Magazyn nie obsługuje atomowego scalania kart.');\n  Dn();\n  const [source,target,sourceRows,targetRows,tombs]=await Promise.all([\n    adapter.getPatientForUser(account,sourceId),adapter.getPatientForUser(account,targetId),\n    adapter.listSnapshotsForUser(account,sourceId),adapter.listSnapshotsForUser(account,targetId),\n    adapter.listTombstonesForUser(account)\n  ]);\n  check();\n  if(!source || !target)throw new Error('Scalanie wymaga obu istniejących kart.');\n  const sourceHeader=await PatientRecordOpenHeader(source,sourceId);\n  const targetHeader=await PatientRecordOpenHeader(target,targetId);\n  check();\n  if(sourceHeader.external || targetHeader.external)throw new Error('Osobę spoza bazy scala mergeExternalIntoPatient.');\n  const sourcePlain=new Map(), targetPlain=new Map(), snapshotChanges=new Map();\n  const all=[];\n  for(const record of sourceRows){\n    if(record.patientId!==sourceId)throw PatientRecordInvalid();\n    const moved=await Bvisit_moved(record,targetId,plain=>sourcePlain.set(record.snapshotId,plain));\n    check();\n    const after=Object.assign({},moved,Bsw_poScaleniu(record,targetId),Bm1(record));\n    snapshotChanges.set(record.snapshotId,{store:'snapshots',key:record.snapshotId,before:record,after});\n    all.push(after);\n  }\n  for(const record of targetRows){\n    if(snapshotChanges.has(record.snapshotId))throw PatientRecordInvalid();\n    const plain=await PatientRecordOpenSnapshot(record,targetId);\n    targetPlain.set(record.snapshotId,await Bvisit_read(plain,targetId,record));\n    check();\n    all.push(record);\n  }\n  const byTime=(a,b)=>a.savedAtISO<b.savedAtISO ? -1 : a.savedAtISO>b.savedAtISO ? 1 :\n    (a.updatedAtISO||'')<(b.updatedAtISO||'') ? -1 : (a.updatedAtISO||'')>(b.updatedAtISO||'') ? 1 : 0;\n  all.sort(byTime);\n  all.forEach((row,index)=>{\n    const seq=index+1;\n    if(row.seq===seq)return;\n    const updated=Object.assign({},row,{seq});\n    all[index]=updated;\n    const change=snapshotChanges.get(row.snapshotId);\n    if(change)change.after=updated;\n    else snapshotChanges.set(row.snapshotId,{store:'snapshots',key:row.snapshotId,before:row,after:updated});\n  });\n  const first=records=>records.slice().sort(yr)[0];\n  const combined=Bsc1(targetPlain.get(first(targetRows)?.snapshotId),sourcePlain.get(first(sourceRows)?.snapshotId));\n  const head=first(all), headPayload=head && (targetPlain.get(head.snapshotId)||Bvisit_owner(sourcePlain.get(head.snapshotId),targetId));\n  const deletedAtISO=new Date().toISOString();\n  let ancillary;\n  check();\n  const sourceTomb=tombs.find(row=>row.patientId===sourceId)||null, targetTomb=tombs.find(row=>row.patientId===targetId)||null;\n  const count=all.length+1, deleted={patientId:sourceId,deletedAtISO};\n  const saveOptions={patientId:targetId,dedup:false,skipAdvancedAntiClobber:true,\n    [patientRecordMergeBase]:{head:head ? Object.assign({},head,{payload:headPayload}) : null,count},\n    [legacyPatientImportCommit]:async function(patient,snapshot){\n      check();\n      ancillary=await PatientRecordMergeAncillary(sourceId,targetId,session,deletedAtISO,patient.lastSavedAtISO);\n      check();\n      const plan={assertCurrent:check,rows:[\n        {store:'patients',key:sourceId,before:source,after:null},\n        {store:'patients',key:targetId,before:target,after:patient},\n        {store:'tombstones',key:sourceId,before:sourceTomb,after:deleted},\n        {store:'tombstones',key:targetId,before:targetTomb,after:null},\n        ...snapshotChanges.values(),{store:'snapshots',key:snapshot.snapshotId,before:null,after:snapshot},\n        ...ancillary.rows\n      ],lists:[\n        {store:'snapshots',patientId:sourceId,before:sourceRows},\n        {store:'snapshots',patientId:targetId,before:targetRows},...ancillary.lists\n      ]};\n      try { await adapter.commitPatientImportForUser(account,plan); check(); }\n      catch(error){\n        check();\n        if(error?.code==='PATIENT_IMPORT_CHANGED')throw Object.assign(new Error('Karta zmieniła się podczas scalania. Odśwież obie karty i ponów operację.'),{code:'PATIENT_MERGE_CHANGED'});\n        throw error;\n      }\n    }};\n  const saved=await Bpz_zapis(combined.payload,saveOptions,true,session);\n  check();\n  for(const record of sourceRows)Bem_zmiana('snap',{patientId:targetId,snapshotId:record.snapshotId},session);\n  Bsw_zapamietajCel(sourceId,targetId);\n  Bpc_usunieta(sourceId);\n  await ancillary.publish();\n  check();\n  try { await Bkz_zmienListe([],[],Object.assign({bezCieniaKarty:sourceId},session)); }\n  catch(error){PatientClinicalRethrow(error);}\n  check(); ws(deleted);\n  if(yt && v.VildaSync?.syncPush)Promise.resolve(v.VildaSync.syncPush()).catch(function(){});\n  return {targetPatientId:targetId,sourcePatientId:sourceId,snapshotsMoved:sourceRows.length,notesMoved:ancillary.notesMoved,\n    listsUpdated:ancillary.listsUpdated,rowsAdded:combined.stats.rows,pointsAdded:combined.stats.points,snapshotId:saved.snapshotId,snapshotCount:count};\n"
+        "after": "1})}\n\nasync function Bsc_podBlokada(sourceId,targetId,session){\n  const adapter=I(), account=b;\n  // The protected workspace stages this entire native action in one authenticated transaction.\n  if(adapter.__vildaProtectedAdapter===true && PatientWorkspaceActive?.runtime.adapter===adapter)return PatientRecordMergeProtected(sourceId,targetId,session);\n  function check(){\n    Bpz_pilnuj(session); PatientClinicalGuard(account);\n    if(I()!==adapter || b!==account)throw Bpz_przerwany();\n  }\n  check();\n  if(typeof adapter.commitPatientImportForUser!=='function')throw new Error('Magazyn nie obsługuje atomowego scalania kart.');\n  Dn();\n  const [source,target,sourceRows,targetRows,tombs]=await Promise.all([\n    adapter.getPatientForUser(account,sourceId),adapter.getPatientForUser(account,targetId),\n    adapter.listSnapshotsForUser(account,sourceId),adapter.listSnapshotsForUser(account,targetId),\n    adapter.listTombstonesForUser(account)\n  ]);\n  check();\n  if(!source || !target)throw new Error('Scalanie wymaga obu istniejących kart.');\n  const sourceHeader=await PatientRecordOpenHeader(source,sourceId);\n  const targetHeader=await PatientRecordOpenHeader(target,targetId);\n  check();\n  if(sourceHeader.external || targetHeader.external)throw new Error('Osobę spoza bazy scala mergeExternalIntoPatient.');\n  const sourcePlain=new Map(), targetPlain=new Map(), snapshotChanges=new Map();\n  const all=[];\n  for(const record of sourceRows){\n    if(record.patientId!==sourceId)throw PatientRecordInvalid();\n    const moved=await Bvisit_moved(record,targetId,plain=>sourcePlain.set(record.snapshotId,plain));\n    check();\n    const after=Object.assign({},moved,Bsw_poScaleniu(record,targetId),Bm1(record));\n    snapshotChanges.set(record.snapshotId,{store:'snapshots',key:record.snapshotId,before:record,after});\n    all.push(after);\n  }\n  for(const record of targetRows){\n    if(snapshotChanges.has(record.snapshotId))throw PatientRecordInvalid();\n    const plain=await PatientRecordOpenSnapshot(record,targetId);\n    targetPlain.set(record.snapshotId,await Bvisit_read(plain,targetId,record));\n    check();\n    all.push(record);\n  }\n  const byTime=(a,b)=>a.savedAtISO<b.savedAtISO ? -1 : a.savedAtISO>b.savedAtISO ? 1 :\n    (a.updatedAtISO||'')<(b.updatedAtISO||'') ? -1 : (a.updatedAtISO||'')>(b.updatedAtISO||'') ? 1 : 0;\n  all.sort(byTime);\n  all.forEach((row,index)=>{\n    const seq=index+1;\n    if(row.seq===seq)return;\n    const updated=Object.assign({},row,{seq});\n    all[index]=updated;\n    const change=snapshotChanges.get(row.snapshotId);\n    if(change)change.after=updated;\n    else snapshotChanges.set(row.snapshotId,{store:'snapshots',key:row.snapshotId,before:row,after:updated});\n  });\n  const first=records=>records.slice().sort(yr)[0];\n  const combined=Bsc1(targetPlain.get(first(targetRows)?.snapshotId),sourcePlain.get(first(sourceRows)?.snapshotId));\n  const head=first(all), headPayload=head && (targetPlain.get(head.snapshotId)||Bvisit_owner(sourcePlain.get(head.snapshotId),targetId));\n  const deletedAtISO=new Date().toISOString();\n  let ancillary;\n  check();\n  const sourceTomb=tombs.find(row=>row.patientId===sourceId)||null, targetTomb=tombs.find(row=>row.patientId===targetId)||null;\n  const count=all.length+1, deleted={patientId:sourceId,deletedAtISO};\n  const saveOptions={patientId:targetId,dedup:false,skipAdvancedAntiClobber:true,\n    [patientRecordMergeBase]:{head:head ? Object.assign({},head,{payload:headPayload}) : null,count},\n    [legacyPatientImportCommit]:async function(patient,snapshot){\n      check();\n      ancillary=await PatientRecordMergeAncillary(sourceId,targetId,session,deletedAtISO,patient.lastSavedAtISO);\n      check();\n      const plan={assertCurrent:check,rows:[\n        {store:'patients',key:sourceId,before:source,after:null},\n        {store:'patients',key:targetId,before:target,after:patient},\n        {store:'tombstones',key:sourceId,before:sourceTomb,after:deleted},\n        {store:'tombstones',key:targetId,before:targetTomb,after:null},\n        ...snapshotChanges.values(),{store:'snapshots',key:snapshot.snapshotId,before:null,after:snapshot},\n        ...ancillary.rows\n      ],lists:[\n        {store:'snapshots',patientId:sourceId,before:sourceRows},\n        {store:'snapshots',patientId:targetId,before:targetRows},...ancillary.lists\n      ]};\n      await adapter.commitPatientImportForUser(account,plan);\n      check();\n      // Publish in the same order as the committed clinical operation: moved revisions precede its summary.\n      for(const record of sourceRows)Bem_zmiana('snap',{patientId:targetId,snapshotId:record.snapshotId},session);\n    }};\n  let saved;\n  try { saved=await Bpz_zapis(combined.payload,saveOptions,true,session); }\n  catch(error){\n    check();\n    if(error?.code==='PATIENT_IMPORT_CHANGED')throw Object.assign(new Error('Karta zmieniła się podczas scalania. Odśwież obie karty i ponów operację.'),{code:'PATIENT_MERGE_CHANGED'});\n    throw error;\n  }\n  check();\n  Bsw_zapamietajCel(sourceId,targetId);\n  Bpc_usunieta(sourceId);\n  await ancillary.publish();\n  check();\n  try { await Bkz_zmienListe([],[],Object.assign({bezCieniaKarty:sourceId},session)); }\n  catch(error){PatientClinicalRethrow(error);}\n  check(); ws(deleted);\n  if(yt && v.VildaSync?.syncPush)Promise.resolve(v.VildaSync.syncPush()).catch(function(){});\n  return {targetPatientId:targetId,sourcePatientId:sourceId,snapshotsMoved:sourceRows.length,notesMoved:ancillary.notesMoved,\n    listsUpdated:ancillary.listsUpdated,rowsAdded:combined.stats.rows,pointsAdded:combined.stats.points,snapshotId:saved.snapshotId,snapshotCount:count};\n"
       },
       {
         "offset": 116901,
@@ -374,6 +374,31 @@
         "after": " catch (recordError) {PatientClinicalRethrow(recordError);"
       },
       {
+        "offset": 259547,
+        "before": "",
+        "after": " pilnuj();"
+      },
+      {
+        "offset": 259876,
+        "before": "",
+        "after": " pilnuj();"
+      },
+      {
+        "offset": 260383,
+        "before": "",
+        "after": "    pilnuj();\n"
+      },
+      {
+        "offset": 260546,
+        "before": "",
+        "after": "      pilnuj();\n"
+      },
+      {
+        "offset": 260864,
+        "before": "",
+        "after": "        pilnuj();\n"
+      },
+      {
         "offset": 261022,
         "before": "G(e.payloadCipher.iv, e.payloadCipher.data",
         "after": "PatientRecordOpenSnapshot(e,patientId,snapshotId"
@@ -407,6 +432,26 @@
         "offset": 264150,
         "before": "));\n    } catch(PatientClinicalCaught) {PatientClinicalRethrow(PatientClinicalCaught); /* tresc bez zmian */ }",
         "after": "));"
+      },
+      {
+        "offset": 266548,
+        "before": "",
+        "after": "  const session=Bses_opcje(null);\n"
+      },
+      {
+        "offset": 266601,
+        "before": "",
+        "after": "  Bses_pilnuj(session);\n"
+      },
+      {
+        "offset": 266671,
+        "before": "return (await I",
+        "after": "const owner=await I"
+      },
+      {
+        "offset": 266706,
+        "before": "(b, g.patientId))",
+        "after": "(b,g.patientId);\n  Bses_pilnuj(session);\n  return owner"
       },
       {
         "offset": 268389,
@@ -497,6 +542,11 @@
         "offset": 304759,
         "before": "V(Bgw_ustaw(zr.t",
         "after": "PatientRecordSealSnapshot(patientId,lokalna.snapshotId,Bgw_ustaw(Bvisit_owner(zr.t,patientId)"
+      },
+      {
+        "offset": 307164,
+        "before": "",
+        "after": "        Bses_pilnuj(opcje);\n"
       },
       {
         "offset": 311212,
@@ -654,6 +704,51 @@
         "after": "g),moved,"
       },
       {
+        "offset": 412102,
+        "before": "",
+        "after": "  Bses_pilnuj(opcje);\n"
+      },
+      {
+        "offset": 412417,
+        "before": "",
+        "after": "  Bses_pilnuj(opcje);\n"
+      },
+      {
+        "offset": 412904,
+        "before": "",
+        "after": "  Bses_pilnuj(opcje);\n"
+      },
+      {
+        "offset": 413235,
+        "before": "",
+        "after": "    Bses_pilnuj(opcje);\n"
+      },
+      {
+        "offset": 420653,
+        "before": "",
+        "after": "  Bses_pilnuj(opcje);\n"
+      },
+      {
+        "offset": 421445,
+        "before": "",
+        "after": "      Bses_pilnuj(opcje);\n"
+      },
+      {
+        "offset": 421806,
+        "before": "",
+        "after": "  Bses_pilnuj(opcje);\n"
+      },
+      {
+        "offset": 421932,
+        "before": "",
+        "after": "  Bses_pilnuj(opcje);\n"
+      },
+      {
+        "offset": 422618,
+        "before": "",
+        "after": "  Bses_pilnuj(opcje);\n"
+      },
+      {
         "offset": 423651,
         "before": "(await Bkz_czytaj()).forEach(function (e) { if ",
         "after": "for (const e of await Bkz_czytaj()) if "
@@ -764,14 +859,19 @@
         "after": "PatientRecordSealSnapshot(F.patientId,S.snapshotId,"
       },
       {
-        "offset": 553960,
-        "before": "G(iv, data); ",
-        "after": "PatientRecordOpenSnapshot(row,patientId); "
+        "offset": 553863,
+        "before": "Match the history reader's handling of unreadable encrypted snapshots.\n    try",
+        "after": "An unreadable row supplies no date. The directory can still rank visits\n    // whose own assignment was verified. Do not cache a failed decryption.\n    try"
       },
       {
-        "offset": 553987,
-        "before": ") {",
-        "after": ") { PatientClinicalRethrow(_);"
+        "offset": 553953,
+        "before": " await G(iv, data); ",
+        "after": " await PatientRecordOpenSnapshot(row,patientId); "
+      },
+      {
+        "offset": 553979,
+        "before": "catch (_) { check(); return null; ",
+        "after": "catch (error) {\n      check();\n      if (error?.code === 'PATIENT_RECORD_INVALID' || error?.code === 'PATIENT_RECORD_UNBOUND') return null;\n      PatientClinicalRethrow(error);\n      return null;\n    "
       },
       {
         "offset": 555933,
@@ -964,6 +1064,11 @@
         "after": "'patientRecordProof', "
       },
       {
+        "offset": 651171,
+        "before": "",
+        "after": "    Bses_pilnuj(s);\n"
+      },
+      {
         "offset": 652084,
         "before": "async function Bev_moze(c, szyfr) {\n  let t;\n  if (Bev_obiekt(szyfr)) {\n    try {\n      t = await G(szyfr.iv, szyfr.data);\n    } catch (x) {\n      PatientClinicalRethrow(x); // bez tresci\n    }\n  }\n  Bses_pilnuj(c.s);\n  return t;\n}\n",
         "after": ""
@@ -1005,8 +1110,8 @@
       },
       {
         "offset": 657418,
-        "before": "Bev_odszyfruj(c, w && w.payloadCipher, 'pfull', ",
-        "after": "PatientRecordOpenSnapshot(w,"
+        "before": "Bev_odszyfruj(c, w && w.payloadCipher, 'pfull', patientId))",
+        "after": "PatientRecordOpenSnapshot(w,patientId))); c.strzez("
       },
       {
         "offset": 657516,
@@ -1025,8 +1130,8 @@
       },
       {
         "offset": 659570,
-        "before": "Bev_odszyfruj(c, w && w.payloadCipher, 'ptomb', patientId",
-        "after": "PatientRecordOpenSnapshot(w,celId"
+        "before": "Bev_odszyfruj(c, w && w.payloadCipher, 'ptomb', patientId))",
+        "after": "PatientRecordOpenSnapshot(w,celId))); c.strzez("
       },
       {
         "offset": 659753,
@@ -1486,7 +1591,7 @@
       {
         "offset": 1386801,
         "before": "0278bf7106c2",
-        "after": "61175a736c08"
+        "after": "4e66d55ea4b2"
       },
       {
         "offset": 1392897,

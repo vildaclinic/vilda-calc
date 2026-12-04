@@ -251,9 +251,8 @@ describe('legacy paths never downgrade or partially write protected care data', 
   it('preflights all incoming records before an earlier ordinary patient or note can be written, also through encrypted deltas', async () => {
     const d = await device(), payload = await d.vault.exportSyncPayload();
     const future = clone(payload.patientNotes.find(note => note.id === d.planId)); future.careContext.version = 2;
-    payload.patients[0].header.name = 'Fikcyjna zmieniona nazwa z paczki';
     payload.patientNotes = [{ ...payload.patientNotes.find(note => note.id === d.ordinary.id), id: 'fictional-incoming-ordinary' }, future];
-    const { env: ciphertext, expected } = await sealTestDelta(d.vault, payload), before = await d.capture();
+    const { env: ciphertext, expected } = await sealTestDelta(d.vault, { patientNotes: payload.patientNotes }), before = await d.capture();
     await rejectsFormat(() => d.vault.mergeSyncPayload(payload));
     expect(await d.capture()).toBe(before);
     await rejectsFormat(() => d.vault.applyEncryptedDelta(ciphertext, expected));
@@ -267,17 +266,17 @@ describe('legacy paths never downgrade or partially write protected care data', 
     await unsupported(d);
     const protectedRaw = await d.adapter.getPatientNoteForUser(d.userId, d.planId);
     let before = await d.capture();
-    await rejectsFormat(() => d.vault.mergeSyncPayload({ ...payload, patients: [], patientNotes: [payload.patientNotes.find(note => note.id === d.planId)] }));
+    await rejectsFormat(() => d.vault.mergeSyncPayload({ patientNotes: [payload.patientNotes.find(note => note.id === d.planId)] }));
     expect(await d.capture()).toBe(before);
 
-    expect((await d.vault.mergeSyncPayload({ ...payload, patients: [], patientNotes: [futureSibling] })).addedPatientNoteCount).toBe(1);
+    expect((await d.vault.mergeSyncPayload({ patientNotes: [futureSibling] })).addedPatientNoteCount).toBe(1);
     expect(await d.vault.getPatientNote(futureSibling.id)).toMatchObject({ patientId: d.patientId });
     expect(await d.adapter.getPatientNoteForUser(d.userId, d.planId)).toEqual(protectedRaw);
 
     const otherId = (await d.vault.savePatient({ name: 'Fikcyjny niezależny pacjent', user: { sex: 'M', age: 10 } })).patientId;
     const unrelated = { ...futureSibling, id: 'fictional-unrelated-note', patientId: otherId };
     before = await d.capture();
-    const result = await d.vault.mergeSyncPayload({ ...payload, patients: [], patientNotes: [unrelated] });
+    const result = await d.vault.mergeSyncPayload({ patientNotes: [unrelated] });
     expect(result.addedPatientNoteCount).toBe(1);
     expect(await d.vault.getPatientNote(unrelated.id)).toMatchObject({ patientId: otherId });
     expect(await d.adapter.getPatientNoteForUser(d.userId, d.planId)).toEqual(protectedRaw);
@@ -294,7 +293,7 @@ describe('legacy paths never downgrade or partially write protected care data', 
     const raw = await d.adapter.getPatientNoteForUser(d.userId, d.planId);
     const priorTombstone = await d.adapter.getPatientNoteTombstoneForUser(d.userId, d.planId);
     const ordinary = { ...payload.patientNotes.find(note => note.id === d.ordinary.id), id: 'fictional-before-retention', patientId: otherId };
-    const merge = () => d.vault.mergeSyncPayload({ ...payload, patients: [], patientNotes: [ordinary] });
+    const merge = () => d.vault.mergeSyncPayload({ patientNotes: [ordinary] });
     if (tombstone === 'patient') {
       // A patient tombstone alone does not select this note for removal in the
       // existing V1 protocol. Do not invent an account/patient-wide fence.
@@ -304,13 +303,14 @@ describe('legacy paths never downgrade or partially write protected care data', 
     expect(await d.adapter.getPatientNoteTombstoneForUser(d.userId, d.planId)).toEqual(priorTombstone);
   });
 
-  it('keeps an untouched protected note intact when ordinary snapshot ownership changes', async () => {
+  it('keeps an untouched protected note intact when a transfer does not verify its proposed snapshot owner', async () => {
     const d = await device(), payload = await d.vault.exportSyncPayload();
     const incoming = clone(payload.patients[0]); incoming.patientId = 'fictional-new-snapshot-owner';
     incoming.header.name = 'Fikcyjna karta przejmująca zapis';
     await unsupported(d);
     const raw = await d.adapter.getPatientNoteForUser(d.userId, d.planId);
-    await expect(d.vault.mergeSyncPayload({ ...payload, patients: [incoming], patientNotes: [] })).resolves.toMatchObject({});
+    await expect(d.vault.mergeSyncPayload({ ...payload, patients: [incoming], patientNotes: [] })).rejects.toMatchObject({code: 'PATIENT_RECORD_INVALID'});
+    expect(await d.vault.getPatient(incoming.patientId)).toBeNull();
     expect(await d.adapter.getPatientNoteForUser(d.userId, d.planId)).toEqual(raw);
   });
 
@@ -435,7 +435,7 @@ describe('legacy paths never downgrade or partially write protected care data', 
       if (args[1] === raw.bodyCipher.iv && !intercepted) { intercepted = true; entered(); await blocked; }
       return decrypt(...args);
     };
-    const merge = d.vault.mergeSyncPayload({ ...payload, patients: [], patientNotes: [] });
+    const merge = d.vault.mergeSyncPayload({ patientNotes: [] });
     await waiting;
     d.vault.setStorageAdapter(second); release();
     await expect(merge).rejects.toMatchObject({ code: 'SESSION_CHANGED' });

@@ -54,7 +54,15 @@ for (const merge of [false, true]) {
       }
       let failed = false;
       const writes = new Set();
-      const before = await records();
+      // A fresh account runs a real background migration which updates meta/singleton.
+      // Capture the baseline after it commits so the only concurrent change is our interrupted import.
+      const deadline = performance.now() + 15000;
+      let before = await records();
+      while (!before[0].some(row => row.clinicalScrubDoneV1 === true)) {
+        if (performance.now() > deadline) throw new Error('Nie zakończyło się przygotowanie fikcyjnego konta.');
+        await new Promise(resolve => { setTimeout(resolve, 100); });
+        before = await records();
+      }
       const originalMethods = { add: IDBObjectStore.prototype.add, put: IDBObjectStore.prototype.put };
       try {
         for (const [method, original] of Object.entries(originalMethods)) {
@@ -73,10 +81,29 @@ for (const merge of [false, true]) {
       } finally { Object.assign(IDBObjectStore.prototype, originalMethods); }
       const afterFailure = await records();
       db.close();
-      const retried = await vault.importPatientFromEnvelope(file, password);
-      const patient = await vault.getPatient(patientId);
+      const observed = { encrypt: new Set(), decrypt: new Set() };
+      const subtle = SubtleCrypto.prototype;
+      const originalCrypto = { encrypt: subtle.encrypt, decrypt: subtle.decrypt };
+      let retried, patient;
+      try {
+        for (const [operation, original] of Object.entries(originalCrypto)) {
+          subtle[operation] = async function (algorithm, ...args) {
+            const result = await original.call(this, algorithm, ...args);
+            if (algorithm.name === 'AES-GCM' && algorithm.additionalData) {
+              const binding = JSON.parse(new TextDecoder().decode(algorithm.additionalData));
+              if (binding[0] === 'vilda-patient-record' && binding[3] === 'snapshot' &&
+                  binding[4] === patientId && importedIds.includes(binding[5])) observed[operation].add(binding[5]);
+            }
+            return result;
+          };
+        }
+        retried = await vault.importPatientFromEnvelope(file, password);
+        observed.decrypt.clear();
+        patient = await vault.getPatient(patientId);
+      } finally { Object.assign(subtle, originalCrypto); }
       const notes = await vault.listPatientNotesForPatient(patientId);
       return { failed, writes: writes.size, before, afterFailure, retried,
+        bindings: [[...observed.encrypt].sort(), [...observed.decrypt].sort()], incomingIds: [...importedIds].sort(),
         patientIds: (await vault.listPatients()).map(row => row.patientId).sort(), expectedPatients: [keep.patientId, patientId].sort(),
         snapshots: patient.snapshots.map(row => row.snapshotId).sort(), expectedSnapshots: [...importedIds, ...(localVisit ? [localVisit.snapshotId] : [])].sort(),
         exported: importedContent(exported.snapshots, exported.patientNotes), restored: importedContent(patient.snapshots, notes),
@@ -87,6 +114,7 @@ for (const merge of [false, true]) {
     expect(result.failed).toBe(true);
     expect(result.afterFailure).toEqual(result.before);
     expect(result.retried).toMatchObject({ isNew: !merge, addedSnapshots: 2 });
+    expect(result.bindings).toEqual([result.incomingIds, result.incomingIds]);
     expect(result.patientIds).toEqual(result.expectedPatients);
     expect(result.snapshots).toEqual(result.expectedSnapshots);
     expect(result.notes).toEqual(result.expectedNotes);

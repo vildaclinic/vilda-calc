@@ -1,3 +1,4 @@
+import { profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
@@ -50,14 +51,14 @@ function loadDevice() {
   }
   const adapter = vault.createInMemoryAdapter();
   vault.setStorageAdapter(adapter);
-  return { vault, adapter };
+  return { win, vault, adapter };
 }
 
 let deviceCounter = 0;
 async function createDevice(label) {
   const dev = loadDevice();
   deviceCounter += 1;
-  await dev.vault.createUser(`Audyt#Terminarz2026!${label}${deviceCounter}`, { label, iterations: 10000 });
+  await profilTegoSamegoKonta(dev.win, `Audyt#Terminarz2026!${label}${deviceCounter}`, { label, iterations: 10000 });
   if (!dev.vault.isUnlocked()) throw new Error(`vault (${label}) nie został odblokowany`);
   return dev;
 }

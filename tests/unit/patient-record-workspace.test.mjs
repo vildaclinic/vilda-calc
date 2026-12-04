@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
+import { utworzIndexedDB } from '../support/atrapa-indexeddb.mjs';
 import { okno } from './sesja-zapisu-uprzaz.mjs';
 
 const manifest = JSON.parse(readFileSync(new URL('../../runtime/clinical-workspace-v1/manifest.json', import.meta.url)));
@@ -68,3 +69,43 @@ it('captures, reopens and reprojects native headers, visits, trash and shadows w
 function nextImage({accountBinding,databaseVersion,stores,shadows,clinicalMeta}) {
   return {accountBinding,databaseVersion,stores,shadows,clinicalMeta};
 }
+
+it.each([
+  [5, [], true],
+  [6, ['patientRecordHistory'], true],
+  [6, [], false],
+  [6, ['patientRecordHistory','unknownStore'], false],
+  [7, ['patientRecordHistory'], false],
+])('captures only the clinical tables from supported native schema %i with stores %j', async (version, extra, supported) => {
+  const {readNativeWorkspaceImage} = await import(new URL(base + 'patient-clinical-workspace-native/capture.mjs', import.meta.url));
+  const {STORE_KEYS} = await import(new URL(base + 'patient-clinical-workspace-native/adapter.mjs', import.meta.url));
+  const accountId = 'c'.repeat(32), name = 'vilda_user_' + accountId;
+  const log = [], indexedDB = utworzIndexedDB({log});
+  await new Promise((resolve, reject) => {
+    const open = indexedDB.open(name, version);
+    open.onerror = () => reject(open.error);
+    open.onupgradeneeded = () => {
+      const db = open.result;
+      const meta = db.createObjectStore('meta', {keyPath:'id'});
+      meta.put({id:'singleton',userId:accountId,schemaVersion:2,userPreferences:{wlsched:{value:'fictional'}}});
+      for (const [table, keyPath] of Object.entries(STORE_KEYS)) {
+        const store = db.createObjectStore(table,{keyPath});
+        if (table === 'snapshots' || table === 'patientNotes') store.createIndex('byPatient','patientId');
+        if (table === 'patients') store.put({patientId:'fictional-chart'});
+      }
+      for (const table of extra) db.createObjectStore(table).put({privateMarker:'fictional-local-only'}, 'accepted');
+    };
+    open.onsuccess = () => { open.result.close(); resolve(); };
+  });
+  log.length = 0;
+  const capture = readNativeWorkspaceImage({indexedDB,name,accountId,accountBinding:'f'.repeat(64),
+    assertCurrent() {},registerCleanup:() => () => {}});
+  if (!supported) { await expect(capture).rejects.toMatchObject({code:'CLINICAL_NATIVE_UNSUPPORTED'}); return; }
+  const image = await capture;
+  expect(image.databaseVersion).toBe(version);
+  expect(image.stores.map(store => store.name)).toEqual(Object.keys(STORE_KEYS).sort());
+  expect(image.stores.find(store => store.name === 'patients').records).toEqual([{key:'fictional-chart',value:{patientId:'fictional-chart'}}]);
+  expect(image.clinicalMeta.value.userPreferences).toEqual({wlsched:{value:'fictional'}});
+  expect(JSON.stringify(image)).not.toContain('fictional-local-only');
+  expect(JSON.stringify(log)).not.toContain('patientRecordHistory');
+});

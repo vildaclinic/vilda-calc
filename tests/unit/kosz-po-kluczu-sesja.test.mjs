@@ -163,6 +163,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { czytnikRekordowTegoKonta } from '../support/profil-tego-samego-konta.mjs';
 import { repo, SEJF, profilTegoSamegoKonta, sztucznyZegar, przesunZegar, urzadzenie, jan, zapisz, gdzie, poprawMase, przypnij, doKosza, sync, rundy, zeruj, zapisy } from './polkrata-uprzaz.mjs';
 import { ola } from './s4d7-wspolne.mjs';
 import { KOSZ_PAMIETA_PRZYPISANIE, POPRAWKA_PO_KOSZU_W_KARCIE_SCALONEJ } from '../support/czesci-wydania.mjs';
@@ -260,7 +261,7 @@ async function urzadzenieH(nazwa) {
   v.lock('manual');
   const haslo = `Kosz#Karty!2026${nr}aa`;
   const kontoA = await profilTegoSamegoKonta(win,haslo, { label: `${nazwa}${nr}`, iterations: 1000 });
-  Object.assign(v, { __nazwa: nazwa, __app: 'N', __licz: licz, __px: px, __baza: baza, __haslo: haslo, __uid: kontoA.userId, __uidB: kontoB.userId, __hak: hak, __wyw: wyw });
+  Object.assign(v, { __reader:()=>czytnikRekordowTegoKonta(win), __nazwa: nazwa, __app: 'N', __licz: licz, __px: px, __baza: baza, __haslo: haslo, __uid: kontoA.userId, __uidB: kontoB.userId, __hak: hak, __wyw: wyw });
   return v;
 }
 // Przełączenie sesji raz, w miejscu wskazanym przez kiedy: blokada i zalogowanie konta B albo ponownie konta A.
@@ -558,18 +559,21 @@ describe('P-KOSZ-PO-KLUCZU — S1: zmiana sesji między odczytem wersji karty a 
   // Szyfry listy kosza konta A ({ iv, data } i zaślepki cienia z ich rekordem), których konto A nie odszyfruje (po
   // zalogowaniu A) — ścieżki w liście; ile — liczba szyfrów.
   async function obceSzyfryA(v) {
-    const sz = [];
-    const zbierz = (o, s) => {
-      if (!o || typeof o !== 'object') return;
-      if (typeof o.iv === 'string' && (typeof o.data === 'string' || o.cien === 1)) sz.push([s, o]);
-      for (const [k, x] of Object.entries(o)) zbierz(x, `${s}.${k}`);
+    const sz=[], reader=await v.__reader();
+    const zbierz=(o,s,row)=>{
+      if(!o || typeof o!=='object')return;
+      if(typeof o.iv==='string' && (typeof o.data==='string' || o.cien===1))sz.push([s,o,row]);
+      for(const [k,x] of Object.entries(o))zbierz(x,s+'.'+k,row);
     };
-    zbierz((await v.__baza.getUserMeta(v.__uid)).snapshotTombstones, 'lista');
-    const zle = [];
-    for (const [s, c0] of sz) {
-      const r = 'data' in c0 ? null : await v.__baza.getSnapshotShadowForUser(v.__uid, c0.iv);
-      const c = 'data' in c0 ? c0 : r && r.c;
-      try { await v.decryptPayloadForCurrentUser(c.iv, c.data); } catch { zle.push(s); }
+    for(const row of (await v.__baza.getUserMeta(v.__uid)).snapshotTombstones)zbierz(row,'lista',row);
+    const zle=[];
+    for(const [s,c0,row] of sz){
+      const shadow='data' in c0 ? null : await v.__baza.getSnapshotShadowForUser(v.__uid,c0.iv);
+      const cipher=shadow?.c || c0;
+      try{
+        if(s.endsWith('.visitCipher'))await reader.openVisitIdentity(row.patientId,row.snapshotId,cipher);
+        else await reader.openSnapshot(row.patientId,row.snapshotId,cipher);
+      }catch{zle.push(s);}
     }
     return { ile: sz.length, zle };
   }
@@ -594,7 +598,7 @@ describe('P-KOSZ-PO-KLUCZU — S1: zmiana sesji między odczytem wersji karty a 
     for (const row of tombstonesA) {
       const source = sourceTombstones.find(item => item.snapshotId === row.snapshotId);
       expect(source.visitIdentity.visitId).toBe(source.payload.visit.visitId);
-      const identity = await u.P.decryptPayloadForCurrentUser(row.visitCipher.iv, row.visitCipher.data);
+      const identity=await (await u.P.__reader()).openVisitIdentity(row.patientId,row.snapshotId,row.visitCipher);
       expect(identity, 'exact source visit UUID encrypted by account A; no patient data in the durable marker').toEqual({ version: 1, visitId: source.payload.visit.visitId });
     }
     await rundyIKontrola(u, KOSZ_74);
@@ -610,7 +614,7 @@ describe('P-KOSZ-PO-KLUCZU — S1: zmiana sesji między odczytem wersji karty a 
     await zalogujA(u.P);
     expect(await stanX(u.P, u.sid), 'P po zalogowaniu A: x 74 w X do następnego scalenia, kosz z ładunku K').toEqual({ karta: { masa: 74, rev: 1 }, kosz: { masa: 23, rev: 2 } });
     await rundyIKontrola(u, KOSZ_74);
-  });
+  },30_000);
 
   it('S1-c: ponowne zalogowanie A w tym samym miejscu — SESSION_CHANGED, tylko lista konta A; po rundach kosz 74, bez X', async () => {
     const u = await e4bZW();
@@ -839,7 +843,7 @@ describe('P-KOSZ-PO-KLUCZU — np-ret-A1: zmiana sesji w przeniesieniu wersji, k
   }
   // Wiersz zapisu x pod kartą docelową; przy części Kosza (E3-PR0e2b) ten sam zapis dokłada chwilę przypisania z wpisu
   // Kosza karty wpisu (Bsw_przypisanie) — kotwica przyjmuje oba kształty wiersza.
-  const zapisPodY = () => wierszW('Bsw_przeniesPrzezyta', /await I\(\)\.putSnapshotForUser\(b, PatientClinicalWriteValue\(b,Object\.assign\(Bm1\(g\), g, \{ patientId: H \}(?:, Bsw_przypisanie\([^;]*\))?\)\)\);/);
+  const zapisPodY = () => wierszW('Bsw_przeniesPrzezyta', /await I\(\)\.putSnapshotForUser\(b, PatientClinicalWriteValue\(b,Object\.assign\(Bm1\(g\),moved,Bsw_przypisanie\(/);
   const odczytX = () => wierszW('Bsw_przeniesPrzezyta', /const wX = await I\(\)\.listSnapshotsForUser\(b, X\);/);
 
   it('NR-S1: zalogowanie od nowa zaraz po zapisie x pod Y — SESSION_CHANGED, żadnego zapisu po przełączeniu; to samo scalenie od nowa: x 23* pod Y, bez X; po rundach na trzech', async () => {

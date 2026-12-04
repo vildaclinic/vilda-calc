@@ -1,3 +1,4 @@
+import { profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
 import { describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
@@ -17,7 +18,7 @@ async function fixture() {
   win.window = win; win.self = win; win.top = win;
   for (const file of ['vilda_crypto.js', 'vilda_vault.js']) loadBrowserScript(file, win);
   const vault = win.VildaVault, adapter = vault.createInMemoryAdapter(); vault.setStorageAdapter(adapter);
-  await vault.createUser('Fikcyjne#Usuwanie!' + ++serial, { iterations: 10000, label: 'Fikcyjny sejf ustaleń' });
+  await profilTegoSamegoKonta(win, 'Fikcyjne#Usuwanie!' + ++serial, { iterations: 10000, label: 'Fikcyjny sejf ustaleń' });
   const patientId = (await vault.savePatient({ name: 'Fikcyjna Alicja Ustalenie', user: { sex: 'F', age: 10, height: 140, weight: 35 } })).patientId;
   const userId = vault.getCurrentUser().userId;
   const result = await vault.mutateCarePlan({ patientId, operationId: op(), action: 'create', title: 'Fikcyjny plan ustaleń' });

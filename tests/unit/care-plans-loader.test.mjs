@@ -7,7 +7,7 @@ const DEPENDENCIES = [
   'VildaClinicalCrypto', 'VildaPatientCheckpointStore', 'VildaPatientCheckpoint',
   'VildaPatientIdentityProtocol', 'VildaPatientIdentityTransport', 'VildaSyncEpoch',
   'VildaBirthAssessment', 'VildaPatientSgaModel', 'VildaPatientSgaUI',
-  'VildaCrypto', 'VildaCarePlanModel', 'VildaLabSnapshot', 'VildaLabTestosteroneUnits', 'VildaLabAssessmentUI',
+  'VildaPatientRecordCrypto', 'VildaPatientRecordHistory', 'VildaCrypto', 'VildaCarePlanModel', 'VildaLabSnapshot', 'VildaLabTestosteroneUnits', 'VildaLabAssessmentUI',
   'VildaHormoneReferenceSnapshot', 'VildaLabRangeSnapshot', 'VildaHormoneReferenceUI',
   'VildaLabHistory', 'VildaLabResultPresentation', 'VildaLabResultChart', 'VildaResultDetailsDialog', 'VildaLabHistoryTab', 'VildaPubertyAssessment', 'VildaProAccess',
   'VildaRemindersPrivacy', 'VildaGlobalSearch', 'VildaGlobalSearchView', 'VildaSearchNavigation', 'VildaPatientsList',
@@ -130,7 +130,9 @@ describe('care plans dependency loading on already initialized auth pages', () =
     const bridge = fs.readFileSync(new URL('../../vilda_session_bridge.js', import.meta.url), 'utf8');
     for (const code of [bridge, chromeSource]) {
       const at = file => code.indexOf(file + '?');
-      expect(at('vilda_vault.js')).toBeGreaterThanOrEqual(0);
+      expect(at('vilda_patient_record_crypto.js')).toBeGreaterThan(at('vilda_crypto.js'));
+      expect(at('vilda_patient_record_history.js')).toBeGreaterThan(at('vilda_patient_record_crypto.js'));
+      expect(at('vilda_vault.js')).toBeGreaterThan(at('vilda_patient_record_history.js'));
       expect(at('vilda_search_navigation.js')).toBeGreaterThan(at('vilda_vault.js'));
       expect(at('vilda_search_navigation.js')).toBeLessThan(at('vilda_auth_ui.js'));
     }

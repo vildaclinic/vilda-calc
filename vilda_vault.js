@@ -864,16 +864,19 @@ async function Bsc_podBlokada(sourceId,targetId,session){
         {store:'snapshots',patientId:sourceId,before:sourceRows},
         {store:'snapshots',patientId:targetId,before:targetRows},...ancillary.lists
       ]};
-      try { await adapter.commitPatientImportForUser(account,plan); check(); }
-      catch(error){
-        check();
-        if(error?.code==='PATIENT_IMPORT_CHANGED')throw Object.assign(new Error('Karta zmieniła się podczas scalania. Odśwież obie karty i ponów operację.'),{code:'PATIENT_MERGE_CHANGED'});
-        throw error;
-      }
+      await adapter.commitPatientImportForUser(account,plan);
+      check();
+      // Publish in the same order as the committed clinical operation: moved revisions precede its summary.
+      for(const record of sourceRows)Bem_zmiana('snap',{patientId:targetId,snapshotId:record.snapshotId},session);
     }};
-  const saved=await Bpz_zapis(combined.payload,saveOptions,true,session);
+  let saved;
+  try { saved=await Bpz_zapis(combined.payload,saveOptions,true,session); }
+  catch(error){
+    check();
+    if(error?.code==='PATIENT_IMPORT_CHANGED')throw Object.assign(new Error('Karta zmieniła się podczas scalania. Odśwież obie karty i ponów operację.'),{code:'PATIENT_MERGE_CHANGED'});
+    throw error;
+  }
   check();
-  for(const record of sourceRows)Bem_zmiana('snap',{patientId:targetId,snapshotId:record.snapshotId},session);
   Bsw_zapamietajCel(sourceId,targetId);
   Bpc_usunieta(sourceId);
   await ancillary.publish();
@@ -3201,22 +3204,25 @@ async function Bkz_przywroc(patientId, snapshotId) {const PatientClinicalOperati
   throw Bkz_blad('Ten zapis zmienił miejsce w trakcie przywracania (synchronizacja) — nic nie zostało przywrócone. Spróbuj ponownie.', 'zmieniony');
   async function Bkz_przywrocWSesji(tu) {
     pilnuj();
-    const trashEntries = await Bkz_czytaj();
+    const trashEntries = await Bkz_czytaj(); pilnuj();
     const e = trashEntries.find(function (x) { return PatientClinicalWriteValue(PatientClinicalOperationAccount,x.snapshotId === snapshotId && x.patientId === patientId); });
     if (!e || !e.payloadCipher) throw Bkz_blad('Tego zapisu nie ma już w koszu.', 'brak');
-    const rekord = await I().getPatientForUser(b, patientId);
+    const rekord = await I().getPatientForUser(b, patientId); pilnuj();
     if (!rekord) throw Bkz_blad('Karta tego zapisu została usunięta.', 'brak-karty');
     const revUsuniecia = typeof e.rev === 'number' && isFinite(e.rev) ? Math.floor(e.rev) : 0;
     // F-R5: karta, pod ktora wersja lezy (pod blokada — swiezy odczyt); inna niz przed blokadami — od nowa.
     let karta = patientId;
     let obecna = (await I().listSnapshotsForUser(b, patientId)).find(function (x) { return PatientClinicalWriteValue(PatientClinicalOperationAccount,x.snapshotId === snapshotId); });
+    pilnuj();
     if (!obecna) {
       pilnuj(); // P-CHMURA-OPIS: odczyt po kluczu tylko w sesji „Przywroc”
       const gdzie = await Bkz_gdzieLezy(patientId, snapshotId);
+      pilnuj();
       if (gdzie !== tu) return PatientClinicalWriteValue(PatientClinicalOperationAccount,PONOW);
       if (gdzie) {
         karta = gdzie;
         obecna = (await I().listSnapshotsForUser(b, karta)).find(function (x) { return PatientClinicalWriteValue(PatientClinicalOperationAccount,x.snapshotId === snapshotId); });
+        pilnuj();
         if (!obecna) return PatientClinicalWriteValue(PatientClinicalOperationAccount,PONOW);
       }
     }
@@ -3286,9 +3292,13 @@ async function Bkz_przywroc(patientId, snapshotId) {const PatientClinicalOperati
 // P-KOSZ-PO-KLUCZU (F-R5): istniejaca karta inna niz karta wpisu, pod ktora wersja lezy tu, albo null — jeden odczyt po
 // kluczu (Bsw_wersjaLokalna; magazyn bez odczytu po kluczu — mapa wlascicieli, raz na wywolanie).
 async function Bkz_gdzieLezy(patientId, snapshotId) {
+  const session=Bses_opcje(null);
   const g = await Bsw_wersjaLokalna({}, snapshotId);
+  Bses_pilnuj(session);
   if (!g || !g.patientId || g.patientId === patientId) return null;
-  return (await I().getPatientForUser(b, g.patientId)) ? g.patientId : null;
+  const owner=await I().getPatientForUser(b,g.patientId);
+  Bses_pilnuj(session);
+  return owner ? g.patientId : null;
 }
 
 // Do exportSyncPayload: kosz jedzie jako tresc jawna (caly ladunek synchronizacji jest szyfrowany kluczem sync).
@@ -3859,6 +3869,7 @@ async function Bkz_scalKoniec(ctx, opcje) {const PatientClinicalOperationAccount
         let tu = 0;
         const Bgw_tu = Array.from(Bgw_po.entries()).filter(function (x) { return PatientClinicalWriteValue(PatientClinicalOperationAccount,x[1].patientId === patientId); });
         const wersje = nagrobki.length || Bgw_tu.length ? await I().listSnapshotsForUser(b, patientId) : [];
+        Bses_pilnuj(opcje);
         // P-KOSZ-PO-KLUCZU (F-C1): lista wersji tej karty dla wyszukania po petli (Bkz_gdzieIndziejRazem) — bez odczytu;
         // do ctx tylko w sesji scalania (P-CHMURA-OPIS), bez await przed nia.
         if (ctx.pelny && (nagrobki.length || Bgw_tu.length)) {
@@ -5357,18 +5368,22 @@ async function Bsw_przeniesPrzezyta(k, wynik, opcje) {const PatientClinicalOpera
 // gdy poprawiona wersja jest najnowsza). Zwraca null (bez zmian) albo { dodana: 0, usunieta: 0 }.
 async function Bsw_poprawTresc(p, teraz, opcje) {const PatientClinicalOperationAccount=b;PatientClinicalGuard(PatientClinicalOperationAccount);
   const Bng_wG = await I().listSnapshotsForUser(b, p.G);
+  Bses_pilnuj(opcje);
   const g = Bng_wG.find(function (s) { return PatientClinicalWriteValue(PatientClinicalOperationAccount,s && s.snapshotId === p.S.snapshotId); });
   if (!g || !(await Bsw_wklad(p.S, g))) return PatientClinicalWriteValue(PatientClinicalOperationAccount,null);
   const Bng_rekG = await I().getPatientForUser(b, p.G);
+  Bses_pilnuj(opcje);
   if (!Bng_rekG) return PatientClinicalWriteValue(PatientClinicalOperationAccount,null);
   const Bng_zap = [], Bng_j = new Map();
   const Bsw_r3 = await Bsw_rekordW3({ patientId: p.G }, p.S, p.szyfr, teraz, g, true);
   Bses_pilnuj(opcje); // P-CHMURA-OPIS: rekord W3 (odczyt i szyfr) w sesji scalania — zapis bez await przed nim
   await I().putSnapshotForUser(b, PatientClinicalWriteValue(b,Bng_dopisz(Bng_zap, Bng_j, Object.assign(Bsw_r3, Bm1(g, p.S)), p.S.payload || {}, p.szyfr)));
+  Bses_pilnuj(opcje);
   const Bng_n = await Bng_zmiana(Bng_rekG, Bng_poZapisie(Bng_wG, Bng_zap), Bng_j);
   if (Bng_n) {
     Bses_pilnuj(opcje); // P-CHMURA-OPIS: naglowek G tylko w sesji scalania, bez await przed zapisem
     await I().putPatientForUser(b, PatientClinicalWriteValue(b,Object.assign({}, Bng_rekG, { headerCipher: Bng_n.headerCipher })));
+    Bses_pilnuj(opcje);
   }
   return PatientClinicalWriteValue(PatientClinicalOperationAccount,{ dodana: 0, usunieta: 0 });
 }
@@ -5447,6 +5462,7 @@ async function Bsw_przenies(p, teraz, ctx, opcje) {
 async function Bsw_doF(p, teraz, ctx, g, opcje) {const PatientClinicalOperationAccount=b;PatientClinicalGuard(PatientClinicalOperationAccount);
   const F = p.F.patientId;
   let rekF = await I().getPatientForUser(b, F);
+  Bses_pilnuj(opcje);
   const dodana = rekF ? 0 : 1;
   if (!rekF) {
     const nagrobek = await Bpu_nagrobek(F);
@@ -5461,14 +5477,17 @@ async function Bsw_doF(p, teraz, ctx, g, opcje) {const PatientClinicalOperationA
     if (nagrobek) {
       Bses_pilnuj(opcje); // P-CHMURA-OPIS: tylko w sesji scalania, bez await przed zapisem
       await I().removeTombstoneForUser(b, PatientClinicalWriteValue(b,F));
+      Bses_pilnuj(opcje);
     }
   }
   const rek = await Bsw_rekordW3(p.F, p.S, p.szyfr, teraz, g);
   if (p.nastepca) Object.assign(rek, Bsw_poScaleniu(rek, F, p.chwilaNastepcy));
   Bses_pilnuj(opcje); // P-CHMURA-OPIS: rekord W3 (odczyt i szyfr) w sesji scalania — zapis bez await przed nim
   await I().putSnapshotForUser(b, PatientClinicalWriteValue(b,Object.assign(rek, Bm1(p.S))));
+  Bses_pilnuj(opcje);
   if (p.zabierz) Bsw_wersjeF(ctx, p.zrodlo || F).push(p.S.snapshotId);
   const Bng_wF = await I().listSnapshotsForUser(b, F);
+  Bses_pilnuj(opcje);
   const zmiany = { snapshotCount: Bng_wF.length };
   if (!p.nastepca) {
     const ostatniLokalny = rekF.lastSavedAtISO || '', ostatniZdalny = p.F.lastSavedAtISO || '';
@@ -5478,6 +5497,7 @@ async function Bsw_doF(p, teraz, ctx, g, opcje) {const PatientClinicalOperationA
   if (Bng_n) zmiany.headerCipher = Bng_n.headerCipher;
   Bses_pilnuj(opcje); // P-CHMURA-OPIS: karta F tylko w sesji scalania, bez await przed zapisem
   await I().putPatientForUser(b, PatientClinicalWriteValue(b,Object.assign({}, rekF, zmiany)));
+  Bses_pilnuj(opcje);
   return PatientClinicalWriteValue(PatientClinicalOperationAccount,{ dodana: dodana, usunieta: 0 });
 }
 
@@ -7397,9 +7417,15 @@ async function RecentVisitSnapshot(index, cache, row, patientId, check, projecte
   let visit = projected;
   if (visit === undefined) {
     let payload;
-    // Match the history reader's handling of unreadable encrypted snapshots.
+    // An unreadable row supplies no date. The directory can still rank visits
+    // whose own assignment was verified. Do not cache a failed decryption.
     try { payload = await PatientRecordOpenSnapshot(row,patientId); }
-    catch (_) { PatientClinicalRethrow(_); check(); return null; }
+    catch (error) {
+      check();
+      if (error?.code === 'PATIENT_RECORD_INVALID' || error?.code === 'PATIENT_RECORD_UNBOUND') return null;
+      PatientClinicalRethrow(error);
+      return null;
+    }
     check();
     payload = await Bvisit_read(payload, patientId, row);
     check();
@@ -9251,6 +9277,7 @@ function Bev_start(dev) {
   const u = s.Bses_s.u;
   PatientClinicalGuard(u);
   const strzez = function () {
+    Bses_pilnuj(s);
     if (Bob_wKasowaniu(u)) throw Bev_blad('SYNC_DB_DELETED');
   };
   const a = new Proxy(I(), {
@@ -9387,7 +9414,7 @@ async function Bev_pfull(patientId, dev, opcje) {
   Bses_pilnuj(c.s);
   const wersje = [];
   for (const w of Array.isArray(lista) ? lista : []) {
-    wersje.push(Bev_wersja(w, await PatientRecordOpenSnapshot(w,patientId)));
+    wersje.push(Bev_wersja(w, await PatientRecordOpenSnapshot(w,patientId))); c.strzez();
   }
   wersje.sort(Bev_poZapisie);
   const parts=Bev_porcje(karta, header, wersje, o.setId !== undefined ? o.setId : ne(), dev, o.forTransport === true ? Bev_bindingBytes() : 0);
@@ -9423,7 +9450,7 @@ async function Bev_ptomb(patientId, dev) {
       Bses_pilnuj(c.s);
       const wersje = [];
       for (const w of Array.isArray(wersjeY) ? wersjeY : []) {
-        wersje.push(Bev_wersja(w, await PatientRecordOpenSnapshot(w,celId)));
+        wersje.push(Bev_wersja(w, await PatientRecordOpenSnapshot(w,celId))); c.strzez();
       }
       wersje.sort(Bev_poZapisie);
       sekcje.patients = [Bev_karta(karta, header, wersje)];
@@ -17438,7 +17465,7 @@ function PatientWorkspaceSelection(account) {
 async function PatientWorkspaceModules() {
   if (!PatientWorkspaceScriptURL) throw PatientWorkspaceError('UNSUPPORTED');
   if (!PatientWorkspaceModule) {
-    PatientWorkspaceModule = import(new v.URL('runtime/clinical-workspace-v1/61175a736c08/client/patient-clinical-workspace-native/index.mjs', PatientWorkspaceScriptURL).href)
+    PatientWorkspaceModule = import(new v.URL('runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace-native/index.mjs', PatientWorkspaceScriptURL).href)
       .catch(function (error) { PatientWorkspaceModule = null; throw error; });
   }
   return PatientWorkspaceModule;

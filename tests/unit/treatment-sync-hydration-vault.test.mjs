@@ -1,3 +1,4 @@
+import { profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
 import { deliverDirectDelta } from '../support/bound-legacy-event.mjs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
@@ -32,7 +33,7 @@ async function device({ account = true, seed = true } = {}) {
   const vault = win.VildaVault, adapter = vault.createInMemoryAdapter();
   vault.setEphemeralMode(true); vault.setStorageAdapter(adapter); devices.push(vault);
   const password = 'Fictional#TreatmentHydration!' + ++serial;
-  if (account) await vault.createUser(password, { iterations: 1000, label: 'Fikcyjny sejf synchronizacji R4', deferServerContact: true });
+  if (account) await profilTegoSamegoKonta(win, password, { iterations: 1000, label: 'Fikcyjny sejf synchronizacji R4', deferServerContact: true });
   const patientId = account && seed ? (await vault.savePatient(PATIENT)).patientId : null;
   return { win, vault, adapter, password, patientId, userId: vault.getCurrentUser()?.userId || null };
 }

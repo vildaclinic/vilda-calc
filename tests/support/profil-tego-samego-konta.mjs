@@ -13,3 +13,8 @@ export async function profilTegoSamegoKonta(win, haslo, opcje) {
   try { return await win.VildaVault.createUser(haslo, opcje); }
   finally { win.VildaCrypto = poprzednie; }
 }
+
+// Independent reader of records belonging to the fictional account shared by this test's devices.
+export function czytnikRekordowTegoKonta(win) {
+  return win.VildaPatientRecordCrypto.forAccount(kluczKonta.slice(),()=>{});
+}

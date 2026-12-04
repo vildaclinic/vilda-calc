@@ -1036,7 +1036,7 @@ describe('P-CIEN-POZA-LISTA: cień kart usuniętych w tej sesji (W3P-1, decyzja 
   }
 
   // P-SESJA-ZAPISU (przegląd 3, P2-1): „Scal pacjentów” tutaj, źródło z cieniem — zdjęcie cienia przy usunięciu karty
-  // źródłowej (Bpu_usun → Bkz_zmienListe) idzie w sesji scalania. Blokada sejfu pod blokadą metadanych, po odczycie
+  // źródłowej (transakcja scalenia → Bkz_zmienListe) idzie w sesji scalania. Blokada sejfu pod blokadą metadanych, po odczycie
   // metadanych (drugi odczyt po usunięciu rekordu źródła; pierwszy to przygotowanie Z4): SESSION_CHANGED, bez zapisu listy
   // i bez zapisów magazynu cienia po blokadzie — cień zostaje, jak przy błędzie zdjęcia cienia. Na kodzie rundy 2 przeglądu
   // PR-S lista i rekordy cienia zapisywały się po blokadzie (uid konta z wejścia do zmiany listy). Kontrola bez blokady:
@@ -1052,9 +1052,9 @@ describe('P-CIEN-POZA-LISTA: cień kart usuniętych w tej sesji (W3P-1, decyzja 
         const f = cel[k];
         if (typeof f !== 'function') return f;
         return async (...a) => {
-          if (okno && /^(put|write|remove|delete|update)/.test(String(k))) poBlokadzie.push(String(k));
+          if (okno && /^(put|write|remove|delete|update|commit)/.test(String(k))) poBlokadzie.push(String(k));
           const r = await f.apply(cel, a);
-          if (k === 'removePatientForUser' && a[1] === S) poUsunieciu = true;
+          if (k === 'commitPatientImportForUser' && a[1].rows.some(row => row.store === 'patients' && row.key === S && row.after === null)) poUsunieciu = true;
           if (blokada && poUsunieciu && !okno && k === 'getUserMeta' && (odczyty += 1) === 2) { okno = true; P.lock('manual'); }
           return r;
         };
@@ -1120,7 +1120,7 @@ describe('P-SESJA-ZAPISU: przerwane „Scal pacjentów” w innym koncie nie zde
           if (typeof f !== 'function') return f;
           return async (...a) => {
             const r = await f.apply(cel, a);
-            if (!przelaczone && k === 'removePatientForUser' && a[0] === A && a[1] === pid) {
+            if (!przelaczone && k === 'commitPatientImportForUser' && a[0] === A && a[1].rows.some(row => row.store === 'patients' && row.key === pid && row.after === null)) {
               przelaczone = true; P.lock('manual'); await P.unlockUser(X, P.__haslo);
             }
             return r;

@@ -197,9 +197,9 @@ describe('preferencja advHistoryCollapsed jedzie między urządzeniami', () => {
   async function dwaUrzadzenia() {
     const haslo = 'Historia#Sync!2026x';
     const A = loadDevice();
-    const utworzone = await A.createUser(haslo, { label: 'A', iterations: 10000 });
+    await A.createUser(haslo, { label: 'A', iterations: 10000 });
     const B = loadDevice();
-    await B.createUser(haslo, { label: 'B', iterations: 10000, recoveryKey: utworzone.recoveryKey });
+    await B.importSyncCode(await A.exportSyncCode(haslo), haslo, { label: 'B' });
     return { A, B };
   }
   const zapisz = async (U, mapa) => {

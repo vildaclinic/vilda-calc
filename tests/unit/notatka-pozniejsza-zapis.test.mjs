@@ -254,7 +254,7 @@ describe('E3-PR0b2b — ta sama widoczna wersja po ratunku D-21 i imporcie karty
     const s = await dwaUrzadzenia();
     const naEkranie = await s.B.vault.getPatientNote(s.id);
     const plik = await s.A.vault.exportPatientEnvelope(s.patientId);
-    const I = await sejf('I');
+    const I = await sejf('I', { zKopii: s.A });
     krok(); await I.vault.importPatientFromEnvelope(plik, s.A.haslo);
     await wyslij(I, s.B);
     const po = await s.B.vault.getPatientNote(s.id);
@@ -372,6 +372,8 @@ describe('E3-PR0b2b — „Scal pacjentów” i „spoza bazy” przenoszą nota
     const wersjaB = await zapisana(s.B, s.id);
     krok();
     oknoListy(s.A, () => s.A.adapter.putPatientNoteForUser(s.A.uid, wersjaB));
+    await expect(s.A.vault.mergePatients(s.P, s.Q)).rejects.toMatchObject({code: 'PATIENT_MERGE_CHANGED'});
+    expect(await s.A.vault.getPatient(s.P), 'po konflikcie źródłowa karta nadal istnieje').toBeTruthy();
     await s.A.vault.mergePatients(s.P, s.Q);
     expect([await gdzie(s, s.A), await tresc(s.A, s.id)]).toEqual(['Q', 'B: dawka 75 od jutra (zapis w oknie).']);
   });
@@ -382,6 +384,8 @@ describe('E3-PR0b2b — „Scal pacjentów” i „spoza bazy” przenoszą nota
     const nagrobek = (await s.B.adapter.listPatientNoteTombstonesForUser(s.B.uid)).find((t) => t.id === s.id);
     krok();
     oknoListy(s.A, async () => { await s.A.adapter.removePatientNoteForUser(s.A.uid, s.id); await s.A.adapter.putPatientNoteTombstoneForUser(s.A.uid, nagrobek); });
+    await expect(s.A.vault.mergePatients(s.P, s.Q)).rejects.toMatchObject({code: 'PATIENT_MERGE_CHANGED'});
+    expect(await s.A.vault.getPatient(s.P), 'po konflikcie źródłowa karta nadal istnieje').toBeTruthy();
     const wynik = await s.A.vault.mergePatients(s.P, s.Q);
     expect(await zapisana(s.A, s.id), 'usunięcie z okna nie jest cofane').toBeFalsy();
     expect(wynik.notesMoved, 'pominięta notatka nie jest liczona jako przeniesiona').toBe(0);
@@ -1074,7 +1078,7 @@ describe('E3-PR0b2b — luki modułu planów z etapami: dowód kroku według chw
     const ids = ladunek.patientNotes.map((n) => n.id), przed = new Map();
     for (const id of ids) przed.set(id, { stan: await stan(B, id), rekord: bezChwil(await zapisana(B, id)), chwile: await zapisana(B, id) });
     // Rekord o tym samym rev i chwili zapisu, ale innej treści — nie jest hydratowany (rekord bez zmian).
-    const inna = kopia(ladunek); inna.patients = [];
+    const inna = kopia(ladunek);
     inna.patientNotes = inna.patientNotes.filter((n) => n.id === plan.id).map((n) => ({ ...n, body: `${n.body}\nFikcyjna inna treść.` }));
     await B.vault.mergeSyncPayload(inna);
     expect(await zapisana(B, plan.id), 'rekord z inną treścią: bez zmian').toEqual(przed.get(plan.id).chwile);
@@ -1129,7 +1133,7 @@ describe('E3-PR0b2b — luki modułu planów z etapami: dowód kroku według chw
     const seal = sejfTekst.slice(i, sejfTekst.indexOf('\n  }\n', i));
     const zlozenie = seal.indexOf('var now = new Date().toISOString(), raw = Object.assign({}, before || {}, {');
     const bezChwilPoprzedniego = seal.indexOf("['contentAtISO', 'contentForISO', 'stateAtISO', 'stateForISO'].forEach(function (key) { delete raw[key]; });");
-    const szyfrogram = seal.indexOf('raw.bodyCipher = await V(plain);');
+    const szyfrogram = seal.indexOf('raw.bodyCipher = await PatientRecordSealNoteBody(raw.id, raw.patientId, plain);');
     expect(seal).toContain('updatedAtISO: now,');
     expect([zlozenie, bezChwilPoprzedniego, szyfrogram].every((x) => x > 0), 'złożenie z poprzedniego rekordu, usunięcie pól chwil, szyfrogram').toBe(true);
     expect(zlozenie < bezChwilPoprzedniego && bezChwilPoprzedniego < szyfrogram, 'pola chwil usuwane po złożeniu rekordu, przed szyfrogramem').toBe(true);
@@ -1146,8 +1150,11 @@ describe('E3-PR0b2b — luki modułu planów z etapami: dowód kroku według chw
     'fragment natywny: zapis rekordu planu (seal) nie przenosi chwil treści i stanu poprzedniego rekordu — %s', async (_opis, odstep) => {
       const i = sejfTekst.indexOf('async function seal(note, before, hidden) {');
       const tekst = sejfTekst.slice(i, sejfTekst.indexOf('\n  }\n', i) + 4);
-      const szyfr = async (plain) => ({ iv: 'fikcyjny-iv', data: JSON.stringify(plain) });
-      const seal = new Function('check', 'V', `${tekst}\nreturn seal;`)(() => {}, szyfr);
+      const szyfr = async (id, patientId, plain) => {
+        expect([id, patientId]).toEqual(['fikcyjny-dokument-planu', 'fikcyjna-karta']);
+        return { iv: 'fikcyjny-iv', data: JSON.stringify(plain) };
+      };
+      const seal = new Function('check', 'PatientRecordSealNoteBody', `${tekst}\nreturn seal;`)(() => {}, szyfr);
       const U = iso(teraz), C = iso(teraz - 30 * MIN);
       const before = { id: 'fikcyjny-dokument-planu', patientId: 'fikcyjna-karta', category: 'followup', rev: 4,
         createdAtISO: iso(teraz - 60 * MIN), updatedAtISO: U, contentAtISO: C, contentForISO: U, stateAtISO: C, stateForISO: U,

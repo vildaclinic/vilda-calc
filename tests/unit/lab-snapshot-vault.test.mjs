@@ -1,3 +1,4 @@
+import { profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
@@ -15,7 +16,7 @@ function storage() {
   return { getItem: (key) => data.get(key) ?? null, setItem: (key, value) => data.set(key, String(value)), removeItem: (key) => data.delete(key), key: (i) => [...data.keys()][i] ?? null, get length() { return data.size; } };
 }
 let counter = 0;
-async function device() {
+async function device(independent = false) {
   const win = {
     crypto: globalThis.crypto, TextEncoder, TextDecoder, btoa: globalThis.btoa, atob: globalThis.atob,
     localStorage: storage(), sessionStorage: storage(), setTimeout, clearTimeout,
@@ -26,7 +27,11 @@ async function device() {
   const vault = win.VildaVault, adapter = vault.createInMemoryAdapter();
   vault.setStorageAdapter(adapter);
   const password = `Fikcyjny#LHFSH!${++counter}`;
-  await vault.createUser(password, { label: 'Fikcyjny sejf LHFSH', iterations: 10000 });
+  {
+    const options = { label: 'Fikcyjny sejf LHFSH', iterations: 10000 };
+    if (independent) await vault.createUser(password,options);
+    else await profilTegoSamegoKonta(win,password,options);
+  }
   return { win, vault, adapter, password };
 }
 function result(value = '2', overrides = {}) {
@@ -117,7 +122,7 @@ describe('LH/FSH historical context through the real vault', () => {
   });
 
   it('round-trips patient envelope and sync including incompatible schemas and legacy notes', async () => {
-    const source = await device(), target = await device(), imported = await device();
+    const source = await device(), target = await device(), imported = await device(true);
     const note = await save(source);
     await source.vault.savePatientNote({ patientId: note.patientId, title: 'Fikcyjny legacy', labResult: { test: 'LH', value: '1 IU/L' } });
     await source.vault.savePatientNote({ patientId: note.patientId, title: 'Fikcyjna przyszła wersja', labResult: { test: 'LH', value: '3', assessment: { schemaVersion: 900 } } });

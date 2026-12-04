@@ -63,11 +63,9 @@ async function paraUrzadzen() {
   licznik += 1;
   const haslo = `Siatki#Sync!2026${licznik}x`;
   const A = loadDevice();
-  const utworzone = await A.createUser(haslo, { label: `A${licznik}`, iterations: ITER });
+  await A.createUser(haslo, { label: `A${licznik}`, iterations: ITER });
   const B = loadDevice();
-  await B.createUser(haslo, {
-    label: `B${licznik}`, iterations: ITER, recoveryKey: utworzone.recoveryKey,
-  });
+  await B.importSyncCode(await A.exportSyncCode(haslo), haslo, { label: `B${licznik}` });
   return { A, B };
 }
 

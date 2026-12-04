@@ -1,3 +1,4 @@
+import { profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -133,7 +134,7 @@ async function urzadzenie(opcje = {}) {
   const v = win.VildaVault;
   const { owiniety, pulapka } = magazynZPulapkami(v.createInMemoryAdapter());
   v.setStorageAdapter(owiniety);
-  await v.createUser(`Scalanie#Blokada!2026${licznik}aa`, { label: `dev${licznik}`, iterations: 10000 });
+  await profilTegoSamegoKonta(win,`Scalanie#Blokada!2026${licznik}aa`, { label: `dev${licznik}`, iterations: 10000 });
   return { v, pulapka };
 }
 

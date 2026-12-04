@@ -166,7 +166,7 @@ for (const binaryCipher of [false, true]) {
     expect(result.plan.steps.find(step => step.id === created.stepId)).toMatchObject({ state: 'done',
       resultNoteId: created.sourceId, completedDateISO: '2026-10-28', description: 'Fikcyjne niezmienione ustalenia kroku.' });
     const state = await nativeState(page);
-    expect(state.databaseVersion).toBe(5);
+    expect(state.databaseVersion).toBe(6);
     expect(state.after.find(note => note.id === created.sourceId)).toEqual(state.before.find(note => note.id === created.sourceId));
     expect(state.trace.commits).toHaveLength(1);
     const commit = state.trace.events.filter(event => event.tx === state.trace.commits[0]);

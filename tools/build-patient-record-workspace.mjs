@@ -9,7 +9,8 @@ import { verifyVisitWorkspaceFamily, visitWorkspaceFamily, writeVisitWorkspaceFa
 const root = fileURLToPath(new URL('../', import.meta.url));
 const delta = JSON.parse(readFileSync(new URL('../runtime/patient-record-v1/workspace-native-delta.json', import.meta.url), 'utf8'));
 const family = { baseTree: delta.baseModuleTreeSHA256, codecPath: 'runtime/patient-record-v1/workspace-source-codec.mjs',
-  nativeAdapterPath: 'runtime/patient-record-v1/workspace-native-adapter.mjs' };
+  nativeAdapterPath: 'runtime/patient-record-v1/workspace-native-adapter.mjs',
+  nativeCapturePath: 'runtime/patient-record-v1/workspace-native-capture.mjs' };
 const begin = '/* BEGIN VILDA CLINICAL WORKSPACE NATIVE V1 */\n';
 const end = '\n/* END VILDA CLINICAL WORKSPACE NATIVE V1 */\n';
 const hash = source => createHash('sha256').update(source).digest('hex');

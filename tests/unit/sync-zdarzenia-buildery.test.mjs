@@ -1,3 +1,4 @@
+import { fictionalRecordContext } from '../support/fictional-patient-transfer.mjs';
 // P-DZIENNIK-ZDARZEN (E2-PR2a) — 14 builderów zdarzeń, koperta, walidacja, rozmiar i szyfrowanie (VildaVault._eventLog,
 // uśpione: kod produkcyjny ich nie woła). Prawdziwy sejf (vilda_crypto.js, vilda_retention.js, vilda_vault.js) w oknie
 // uprzęży E2-PR0 (tests/support/urzadzenie-sync.mjs: adapter w pamięci z rejestrem magazynu, bliźniak tego samego konta),
@@ -13,7 +14,7 @@
 //   B4  nieczytelne: zły bodyCipher / noteCipher / headerCipher / payloadCipher → EVENT_SOURCE_UNREADABLE (tylko code, kind,
 //       entityKey); zła treść wpisu kosza → stomb bez payload w tym wpisie (jak element kosza w eksporcie), nie wyjątek;
 //       nieczytelna sama lista kosza → EVENT_SOURCE_UNREADABLE; nieczytelny nagłówek karty kosza → stomb bez patients; błąd
-//       magazynu nie jest połykany; błąd drugiego odszyfrowania pnote (normalizacja Ft w trybie ścisłym) → EVENT_SOURCE_UNREADABLE
+//       magazynu nie jest połykany; błąd odszyfrowania pnote (normalizacja Ft w trybie ścisłym) → EVENT_SOURCE_UNREADABLE
 //       bez przyczyny (nie atrapa „(błąd odczytu)”).
 //   B5  czytają sklep, nie argumenty; zero zapisów magazynu, localStorage/sessionStorage, powiadomień i szyfrowania.
 //   B6  zegar dynamicznie: chwila-wartownik nie trafia do kopert; dwie chwile zegara → identyczne koperty, także dla rekordów
@@ -199,7 +200,7 @@ function zEksportu(e, s) {
     P,
   };
 }
-const sekcje = (k) => { const { schemaVersion: _s, event: _e, ...reszta } = k; return reszta; };
+const sekcje = (k) => { const { schemaVersion: _s, event: _e, patientRecordProof: _p, ...reszta } = k; return reszta; };
 async function odrzut(obietnica) {
   try { await obietnica; } catch (e) { return e; }
   throw new Error('oczekiwano wyjątku');
@@ -222,7 +223,8 @@ describe('B1/B2: kształt kopert i zgodność z exportSyncPayload', () => {
         expect(k.event.key, r).toBe(klucz[r]);
         expect(k.event.dev, r).toBe('fikcja22');
         expect(typeof k.event.atISO === 'string' || k.event.atISO === null, r).toBe(true);
-        const oczek = ['event', 'schemaVersion', SEKCJA[r]].concat(r === 'stomb' ? ['patients'] : []).sort();
+        const oczek = ['event', 'schemaVersion', SEKCJA[r]].concat(r === 'stomb' ? ['patients'] : [], ['snap','pfull','ptomb','stomb'].includes(r) ? ['patientRecordProof'] : []).sort();
+        if (oczek.includes('patientRecordProof')) expect(k.patientRecordProof).toEqual({version:1,kind:'event',mac:expect.stringMatching(/^[A-Za-z0-9+/]{43}=$/)});
         expect(Object.keys(k).sort(), r).toEqual(oczek);
         if (r === 'pfull') expect(Object.keys(k.event.full).sort()).toEqual(['i', 'n', 'setId']);
         else expect(k.event.full, r).toBe(null);
@@ -274,11 +276,15 @@ describe('B2 (K19): duplikaty wpisu kosza', () => {
     const A = await urz();
     const s = await scenariusz(A);
     krok(); const R = await A.zapiszKarte(4);
-    await zmienMeta(A, (m) => {
-      const e = m.snapshotTombstones.find((x) => x.snapshotId === s.s3);
-      const { Bpk: _b, ...bezPolkraty } = e;
-      return { ...m, snapshotTombstones: [...m.snapshotTombstones, { ...bezPolkraty, patientId: R.patientId }] };
-    });
+    const ctx = await fictionalRecordContext(A.win);
+    const meta = await A.adapter.getUserMeta(A.konto.userId);
+    const { Bpk: _old, ...entry } = meta.snapshotTombstones.find(x => x.snapshotId === s.s3);
+    const original = await ctx.openSnapshot(s.P,s.s3,entry.payloadCipher);
+    const visit = await ctx.openVisitIdentity(s.P,s.s3,entry.visitCipher);
+    const duplicate = {...entry,patientId:R.patientId,
+      payloadCipher:await ctx.sealSnapshot(R.patientId,s.s3,{...original,visit:{...original.visit,patientId:R.patientId}}),
+      visitCipher:await ctx.sealVisitIdentity(R.patientId,s.s3,visit)};
+    await zmienMeta(A,m => ({...m,snapshotTombstones:[...m.snapshotTombstones,duplicate]}));
     const k = await A.ev.buildSnapshotTombstoneEvent(s.s3, null);
     const e = await A.vault.exportSyncPayload();
     const wpisy = e.snapshotTombstones.filter((x) => x.snapshotId === s.s3);
@@ -340,6 +346,10 @@ describe('B3/B4: brak rekordu i rekord nieczytelny', () => {
     const uid = A.konto.userId;
     const sprawdz = async (obietnica, kind, entityKey) => {
       const e = await odrzut(obietnica);
+      if (['snap','pfull'].includes(kind)) {
+        expect(e.code,kind).toBe('PATIENT_RECORD_INVALID');
+        expect(Object.keys(e)).toEqual(['code']); expect(e.cause).toBeUndefined(); return;
+      }
       expect(e.code, kind).toBe('EVENT_SOURCE_UNREADABLE');
       expect({ kind: e.kind, entityKey: e.entityKey }).toEqual({ kind, entityKey });
       expect(Object.keys(e).sort(), 'tylko code, kind, entityKey').toEqual(['code', 'entityKey', 'kind']);
@@ -368,22 +378,17 @@ describe('B3/B4: brak rekordu i rekord nieczytelny', () => {
     await A.adapter.putPatientForUser(uid, { ...k, headerCipher: zepsuj(k.headerCipher) });
     await sprawdz(ev.buildSnapshotEvent(s.P, s.s2, null), 'snap', s.P + '/' + s.s2);
     await sprawdz(ev.buildPatientFullEvents(s.P, null), 'pfull', s.P);
-    // stomb: nieczytelny nagłówek karty — bez patients, bez wyjątku
-    const st = await ev.buildSnapshotTombstoneEvent(s.s3, null);
-    expect(Object.keys(st).sort()).toEqual(['event', 'schemaVersion', 'snapshotTombstones']);
+    await expect(ev.buildSnapshotTombstoneEvent(s.s3,null)).rejects.toMatchObject({code:'PATIENT_RECORD_INVALID'});
   });
 
-  it('B4 (K3): zła treść wpisu kosza → stomb bez payload w tym wpisie, jak element kosza w eksporcie; lista nieczytelna → EVENT_SOURCE_UNREADABLE', async () => {
+  it('B4 (K3): nieczytelne przypisanie wpisu kosza zatrzymuje zdarzenie i pełny eksport; lista nieczytelna → EVENT_SOURCE_UNREADABLE', async () => {
     const A = await urz();
     const s = await scenariusz(A);
     await zmienMeta(A, (m) => ({
       ...m, snapshotTombstones: m.snapshotTombstones.map((e) => (e.snapshotId === s.s3 ? { ...e, payloadCipher: zepsuj(e.payloadCipher) } : e)),
     }));
-    const st = await A.ev.buildSnapshotTombstoneEvent(s.s3, null);
-    expect(st.snapshotTombstones).toHaveLength(1);
-    expect(st.snapshotTombstones[0]).not.toHaveProperty('payload');
-    const e = await A.vault.exportSyncPayload();
-    expect(json(st.snapshotTombstones)).toEqual(json(e.snapshotTombstones.filter((x) => x.snapshotId === s.s3)));
+    await expect(A.ev.buildSnapshotTombstoneEvent(s.s3,null)).rejects.toMatchObject({code:'PATIENT_RECORD_INVALID'});
+    await expect(A.vault.exportSyncPayload()).rejects.toMatchObject({code:'PATIENT_RECORD_INVALID'});
     // sama lista kosza nieczytelna (błąd odczytu metadanych konta)
     A.magazyn.blad('getUserMeta', { kod: 'FIKCYJNA_USTERKA', komunikat: 'Fikcyjna usterka listy kosza' });
     const blad = await odrzut(A.ev.buildSnapshotTombstoneEvent(s.s3, null));
@@ -394,26 +399,23 @@ describe('B3/B4: brak rekordu i rekord nieczytelny', () => {
     expect(blad.message).toBe('Dziennik zdarzeń: zapisu nie da się odczytać na tym urządzeniu — zdarzenie nie powstało.');
   });
 
-  it('B4 (MUT-M5/M24e): pnote — błąd drugiego odszyfrowania (normalizacja Ft w trybie ścisłym) → EVENT_SOURCE_UNREADABLE bez przyczyny, nie atrapa treści', async () => {
+  it('B4 (MUT-M5/M24e): pnote — błąd odszyfrowania (normalizacja Ft w trybie ścisłym) → EVENT_SOURCE_UNREADABLE bez przyczyny, nie atrapa treści', async () => {
     const A = await urz();
     const s = await scenariusz(A);
     const STALY = 'Dziennik zdarzeń: zapisu nie da się odczytać na tym urządzeniu — zdarzenie nie powstało.';
-    // pierwsze odszyfrowanie (bramka bloku) prawdziwe, drugie (w Ft) zawodzi
-    A.krypto.hak.decrypt = (_a, prawdziwa) => { A.krypto.hak.decrypt = () => { throw new DOMException('Fikcyjny zły znacznik', 'OperationError'); }; return prawdziwa(); };
+    // Jedyny odczyt notatki w ścisłym Ft zawodzi.
+    A.krypto.hak.decrypt = () => { throw new DOMException('Fikcyjny zły znacznik','OperationError'); };
     const e = await odrzut(A.ev.buildPatientNoteEvent(s.n1, null));
     expect(e.code).toBe('EVENT_SOURCE_UNREADABLE');
     expect({ kind: e.kind, entityKey: e.entityKey }).toEqual({ kind: 'pnote', entityKey: s.n1 });
     expect(Object.keys(e).sort(), 'tylko code, kind, entityKey').toEqual(['code', 'entityKey', 'kind']);
     expect(e.cause).toBe(undefined);
     expect(e.message).toBe(STALY);
-    // drugie odszyfrowanie daje tekst, który nie jest JSON i zawiera fikcyjny napis (SyntaxError niesie fragment treści;
+    // odszyfrowana treść nie jest JSON i zawiera fikcyjny napis (SyntaxError niesie fragment treści;
     // V8 skraca go do 10 znaków, więc szukamy rdzenia napisu)
     const W = 'Wartownik-Testowy-QX7';
     const WZ = W.slice(0, 9);
-    A.krypto.hak.decrypt = (_a, prawdziwa) => {
-      A.krypto.hak.decrypt = async (_b, p2) => { await p2(); return new TextEncoder().encode(W + ' nie JSON').buffer; };
-      return prawdziwa();
-    };
+    A.krypto.hak.decrypt = async (_a,actual) => { await actual(); return new TextEncoder().encode(W + ' nie JSON').buffer; };
     const e2 = await odrzut(A.ev.buildPatientNoteEvent(s.n1, null));
     expect(e2.code).toBe('EVENT_SOURCE_UNREADABLE');
     expect(Object.keys(e2).sort()).toEqual(['code', 'entityKey', 'kind']);
@@ -455,7 +457,7 @@ describe('B5/B12: buildery czytają sklep i niczego nie zapisują', () => {
     expect(A.magazyn.wyw.slice(wyw).filter(([m]) => ZAPIS.test(m)), 'zero zapisów magazynu').toEqual([]);
     expect(A.dziennikMagazynu.slice(dz), 'zero zapisów localStorage/sessionStorage').toEqual([]);
     expect(A.powiadomienia.slice(pow), 'zero powiadomień').toEqual([]);
-    expect(A.krypto.log.slice(kr).filter((m) => m !== 'decrypt'), 'tylko odszyfrowanie (bez V)').toEqual([]);
+    expect(A.krypto.log.slice(kr).filter((m) => !['decrypt','sign'].includes(m)), 'tylko odczyt i uwierzytelnienie wyniku').toEqual([]);
   });
 
   it('B12: przypięcie (setSnapshotPinned) — snap niesie nową treść gwiazdki i nową chwilę (wynik dla E2-PR3a)', async () => {
@@ -498,7 +500,8 @@ describe('B6/B7: bez zegara', () => {
     await A.adapter.putNoteForUser(uid, { id: 'fikcyjna-min-n', noteCipher: await szyfr({ title: 'Fikcyjna minimalna', body: '' }) });
     await A.adapter.putPatientListForUser(uid, { id: 'fikcyjna-min-l', bodyCipher: await szyfr({ name: 'Fikcyjna minimalna' }) });
     await A.adapter.putPatientNoteForUser(uid, { id: 'fikcyjna-min-pn', patientId: s.P, bodyCipher: await szyfr({ title: 'Fikcyjna minimalna', body: '' }) });
-    await A.adapter.putSnapshotForUser(uid, { snapshotId: 'fikcyjna-min-w', patientId: s.P, savedAtISO: '2026-10-19T07:00:00.000Z', payloadCipher: await szyfr(naglowek(7)) });
+    const ctx = await fictionalRecordContext(A.win);
+    await A.adapter.putSnapshotForUser(uid, { snapshotId: 'fikcyjna-min-w', patientId: s.P, savedAtISO: '2026-10-19T07:00:00.000Z', payloadCipher: await ctx.sealSnapshot(s.P,'fikcyjna-min-w',naglowek(7)) });
     await A.adapter.putPatientNoteTombstoneForUser(uid, { id: 'fikcyjna-min-pnt', deletedAtISO: '2026-10-19T07:01:00.000Z' });
     await A.adapter.putNoteTombstoneForUser(uid, { id: 'fikcyjna-min-nt', deletedAtISO: '2026-10-19T07:02:00.000Z' });
     await A.adapter.putPatientListTombstoneForUser(uid, { id: 'fikcyjna-min-lt', deletedAtISO: '2026-10-19T07:03:00.000Z' });
@@ -609,7 +612,7 @@ describe('B6/B7: bez zegara', () => {
       'Bev_plist', 'Bev_plisttomb', 'Bev_pref', 'Bev_pk', 'Bev_pktomb', 'Bev_cred'];
     const CZYSTE = [...BUILDERY, 'Bev_obiekt', 'Bev_id', 'Bev_ma', 'Bev_kluczeW', 'Bev_kopia', 'Bev_blad', 'Bev_nieczytelne', 'Bev_devPoprawny',
       'Bev_pelnyPoprawny', 'Bev_koperta', 'Bev_kartaPoprawna', 'Bev_sekcjaPoprawna', 'Bev_sprawdz', 'Bev_utf8', 'Bev_zDlugosci',
-      'Bev_bajty', 'Bev_bindingBytes', 'Bev_start', 'Bev_odszyfruj', 'Bev_moze', 'Bev_meta', 'Bev_karta', 'Bev_poprawka', 'Bev_wersja', 'Bev_poZapisie',
+      'Bev_bajty', 'Bev_bindingBytes', 'Bev_start', 'Bev_odszyfruj', 'Bev_meta', 'Bev_karta', 'Bev_poprawka', 'Bev_wersja', 'Bev_poZapisie',
       'Bev_grupuj', 'Bev_porcje', 'Bev_wpisKosza', 'Bev_zListy', 'Bev_jako',
       // E2-PR3a4: chwila zmiany encji i pary z ładunku scalania (przegląd kolejki).
       'Bev_chwila', 'Bev_pary'];
@@ -734,12 +737,9 @@ describe('B8: sesja, blokada i strażnik tożsamości', () => {
     await naA();
     A.krypto.hak.decrypt = async () => { await naB(); throw new DOMException('Fikcyjny zły znacznik', 'OperationError'); };
     expect((await odrzut(A.ev.buildNoteEvent(s.L1, null))).code, 'note: błąd G').toBe('SESSION_CHANGED');
-    // (MUT-M28) pnote: drugie odszyfrowanie (w Ft) zawodzi po przełączeniu konta
+    // (MUT-M28) pnote: odczyt w Ft zawodzi po przełączeniu konta
     await naA();
-    A.krypto.hak.decrypt = (_a, prawdziwa) => {
-      A.krypto.hak.decrypt = async () => { await naB(); throw new DOMException('Fikcyjny zły znacznik', 'OperationError'); };
-      return prawdziwa();
-    };
+    A.krypto.hak.decrypt = async () => { await naB(); throw new DOMException('Fikcyjny zły znacznik','OperationError'); };
     expect((await odrzut(A.ev.buildPatientNoteEvent(s.n1, null))).code, 'pnote: błąd Ft').toBe('SESSION_CHANGED');
     // kontrola: na koncie A te same odczyty przechodzą
     await naA();
@@ -811,8 +811,9 @@ describe('B9/B10/B11: rozmiar, porcje i szyfrowanie', () => {
     const uid = A.konto.userId;
     const rekord = await A.adapter.getSnapshotForUser(uid, r.snapshotId);
     const setId = r.patientId + '|' + '2026-10-20T08:00:30.000Z'; // 57 znaków jak w haku E2-PR3b
+    const ctx = await fictionalRecordContext(A.win);
     const porcjeDla = async (L) => {
-      const payloadCipher = await A.vault.encryptPayloadForCurrentUser({ ...naglowek(1), advanced: { opis: 'x'.repeat(L) } });
+      const payloadCipher = await ctx.sealSnapshot(r.patientId,r.snapshotId,{ ...naglowek(1), advanced: { opis: 'x'.repeat(L) } });
       await A.adapter.putSnapshotForUser(uid, { ...rekord, payloadCipher });
       return A.ev.buildPatientFullEvents(r.patientId, 'fikcja22', { setId });
     };
@@ -986,7 +987,7 @@ describe('B14: wartownik treści', () => {
     bledy.push(await odrzut(A.ev.buildPatientNoteEvent(s.n1, null)));
     A.krypto.hak.decrypt = async (_a, prawdziwa) => { await prawdziwa(); return new TextEncoder().encode(W + ' nie JSON').buffer; };
     bledy.push(await odrzut(A.ev.buildSnapshotEvent(r.patientId, r.snapshotId, null)));
-    expect(bledy.map((e) => e.code)).toEqual(['EVENT_SOURCE_UNREADABLE', 'EVENT_SOURCE_UNREADABLE']);
+    expect(bledy.map((e) => e.code)).toEqual(['EVENT_SOURCE_UNREADABLE', 'PATIENT_RECORD_INVALID']);
     // Rdzeń wartownika: V8 skraca fragment treści w komunikacie SyntaxError do 10 znaków („"Wartownik-"...”), więc
     // pełny napis nie wykryłby wycieku komunikatu albo przyczyny błędu odszyfrowania (U1 weryfikacji).
     const WZ = W.slice(0, 9);

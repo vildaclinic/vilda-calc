@@ -2,7 +2,12 @@
 // metadata stays in its existing account domain; every clinical store and
 // snapshot shadow is copied in one completed readonly IDB transaction.
 import { STORE_KEYS, selectClinicalMetadata, nativeError } from './adapter.mjs';
-const ALL_STORES = ['meta', ...Object.keys(STORE_KEYS)].sort();
+const CLINICAL_STORES = ['meta', ...Object.keys(STORE_KEYS)].sort();
+// The v6 receipt is private to this local database. Captures read only the clinical stores.
+const STORE_LAYOUTS = new Map([
+  [5, CLINICAL_STORES],
+  [6, [...CLINICAL_STORES, 'patientRecordHistory'].sort()],
+]);
 export async function readNativeWorkspaceImage({ indexedDB, name, accountId, accountBinding, assertCurrent, registerCleanup }) {
   if (!indexedDB || typeof indexedDB.open !== 'function' || name !== 'vilda_user_' + accountId
     || typeof accountId !== 'string' || !/^[a-f0-9]{32}$/.test(accountId)
@@ -35,17 +40,18 @@ export async function readNativeWorkspaceImage({ indexedDB, name, accountId, acc
         database = request.result;
         try {
           check();
-          if (database.name !== name || database.version !== 5
-            || JSON.stringify([...database.objectStoreNames].sort()) !== JSON.stringify(ALL_STORES)) throw nativeError('UNSUPPORTED');
+          const layout = STORE_LAYOUTS.get(database.version);
+          if (database.name !== name || !layout
+            || JSON.stringify([...database.objectStoreNames].sort()) !== JSON.stringify(layout)) throw nativeError('UNSUPPORTED');
           image.databaseVersion = database.version;
           database.onversionchange = () => cancel(nativeError('CLOSED'));
-          transaction = database.transaction(ALL_STORES, 'readonly');
+          transaction = database.transaction(CLINICAL_STORES, 'readonly');
           transaction.onabort = transaction.onerror = () => cancel(nativeError('STORAGE'));
           transaction.oncomplete = () => {
             try { check(); if (!image.clinicalMeta) throw nativeError('CORRUPT'); resolve(image); }
             catch (error) { cancel(error); }
           };
-          for (const storeName of ALL_STORES) {
+          for (const storeName of CLINICAL_STORES) {
             const store = transaction.objectStore(storeName), indexed = ['patientNotes', 'snapshots'].includes(storeName);
             if (store.keyPath !== (storeName === 'meta' ? 'id' : STORE_KEYS[storeName]) || store.autoIncrement
               || JSON.stringify([...store.indexNames].sort()) !== JSON.stringify(indexed ? ['byPatient'] : [])) throw nativeError('UNSUPPORTED');

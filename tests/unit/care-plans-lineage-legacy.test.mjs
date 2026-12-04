@@ -1,3 +1,4 @@
+import { profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -41,8 +42,9 @@ async function device(devices, legacy = false) {
   }
   const vault = win.VildaVault;
   vault.setStorageAdapter(vault.createInMemoryAdapter());
-  await vault.createUser('Fikcyjny#Legacy!' + ++serial, { iterations: 10000, label: 'Fikcyjny test starego klienta' });
-  const result = { vault }; devices.push(result); return result;
+  const password = 'Fikcyjny#Legacy!' + ++serial;
+  await profilTegoSamegoKonta(win,password, { iterations: 10000, label: 'Fikcyjny test starego klienta' });
+  const result = { vault, password }; devices.push(result); return result;
 }
 async function mutate(d, planId, patientId, action, extra = {}) {
   const current = planId && await d.vault.getCarePlan(planId);
@@ -143,7 +145,9 @@ describe('Care plan conflict history through the actual pre-lineage client', () 
       for (const profile of profiles) assertReadableVersion(legacyContext, profile);
       await assertOriginals(legacy, profiles, detachedOriginal);
       const restoredBefore = await device(devices);
-      await restoredBefore.vault.mergeSyncPayload(legacyBefore);
+      await expect(restoredBefore.vault.mergeSyncPayload(legacyBefore)).rejects.toMatchObject({code:'PATIENT_RECORD_UPDATE_REQUIRED'});
+      const oldFileBefore = await legacy.vault.exportVaultBackup();
+      await restoredBefore.vault.mergeVaultBackup(oldFileBefore, legacy.password, {confirmBackupReview: () => true});
       for (const profile of profiles) assertReadableVersion((await restoredBefore.vault.getPatientNote(planId)).careContext, profile);
       await assertOriginals(restoredBefore, profiles, detachedOriginal);
       expect(noteIds(await restoredBefore.vault.exportSyncPayload())).toEqual(ids);
@@ -160,7 +164,9 @@ describe('Care plan conflict history through the actual pre-lineage client', () 
       expect(noteIds(legacyAfter)).toEqual(ids);
       await assertOriginals(legacy, profiles, detachedOriginal);
       const restoredAfter = await device(devices);
-      await restoredAfter.vault.mergeSyncPayload(legacyAfter);
+      await expect(restoredAfter.vault.mergeSyncPayload(legacyAfter)).rejects.toMatchObject({code:'PATIENT_RECORD_UPDATE_REQUIRED'});
+      const oldFileAfter = await legacy.vault.exportVaultBackup();
+      await restoredAfter.vault.mergeVaultBackup(oldFileAfter, legacy.password, {confirmBackupReview: () => true});
       const restoredContext = (await restoredAfter.vault.getPatientNote(planId)).careContext;
       for (const profile of profiles) assertReadableVersion(restoredContext, profile);
       expect(noteIds(await restoredAfter.vault.exportSyncPayload())).toEqual(ids);

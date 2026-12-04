@@ -46,11 +46,12 @@ function urzadzenie() {
 }
 
 let licznik = 0;
-async function sejf() {
+async function sejf(source) {
   licznik += 1;
-  const haslo = `Import#Nagrobek!2026${licznik}aa`;
+  const haslo = source?.haslo ?? `Import#Nagrobek!2026${licznik}aa`;
   const v = urzadzenie();
-  await v.createUser(haslo, { label: `dev${licznik}`, iterations: 10000 });
+  if (source) await v.importSyncCode(await source.v.exportSyncCode(haslo), haslo, {label: `dev${licznik}`});
+  else await v.createUser(haslo, { label: `dev${licznik}`, iterations: 10000 });
   return { v, haslo };
 }
 
@@ -117,8 +118,8 @@ describe('Import karty po usunięciu pacjenta przeżywa nagrobek z chmury', () =
   });
 
   it('drugie urządzenie z nagrobkiem przyjmuje przywróconą kartę, a jego ładunek nie usuwa jej z powrotem', async () => {
-    const { v: A, haslo } = await sejf();
-    const { v: B } = await sejf();
+    const source = await sejf(), { v: A, haslo } = source;
+    const { v: B } = await sejf(source);
     const pid = await karta(A);
     const plik = await A.exportPatientEnvelope(pid);
     await B.mergeSyncPayload(await A.exportSyncPayload());
@@ -170,9 +171,9 @@ describe('Import pliku starej karty po jej opróżnieniu przy synchronizacji (E3
      przed E3-PR0e1 i po nim; dawne wersje X wracają pod Y. */
   const pelna = async (z, na) => { await na.mergeSyncPayload(JSON.parse(JSON.stringify(await z.exportSyncPayload()))); };
   async function przygotuj() {
-    const { v: A } = await sejf();
-    const { v: B } = await sejf();
-    const { v: C, haslo: hasloC } = await sejf();
+    const source = await sejf(), { v: A } = source;
+    const { v: B } = await sejf(source);
+    const { v: C, haslo: hasloC } = await sejf(source);
     const x = await karta(A);
     const y = (await A.savePatient({ ...payload([48]), name: 'Testowy Pawel', user: { ...payload([48]).user, firstName: 'Pawel' } }, { dedup: false })).patientId;
     await pelna(A, B); await pelna(A, C);

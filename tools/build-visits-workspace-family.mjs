@@ -20,7 +20,7 @@ const digest = value => createHash('sha256').update(value).digest('hex');
 const json = value => JSON.stringify(value, null, 2) + '\n';
 function fail(message) { throw new Error('Visit workspace family: ' + message); }
 
-function reproduceVisitWorkspaceFamily(repository, manifest, {baseTree = BASE_TREE, codecPath = VISIT_CODEC, nativeAdapterPath} = {}) {
+function reproduceVisitWorkspaceFamily(repository, manifest, {baseTree = BASE_TREE, codecPath = VISIT_CODEC, nativeAdapterPath, nativeCapturePath} = {}) {
   const basePrefix = 'runtime/clinical-workspace-v1/' + baseTree.slice(0, 12) + '/';
   const base = manifest.files.concat(manifest.historicalFiles || [])
     .filter(entry => entry.path.startsWith(basePrefix))
@@ -33,6 +33,7 @@ function reproduceVisitWorkspaceFamily(repository, manifest, {baseTree = BASE_TR
     fail('the original runtime family changed');
   const updates = new Map([[CODEC, codecPath]]);
   if (nativeAdapterPath) updates.set('client/patient-clinical-workspace-native/adapter.mjs', nativeAdapterPath);
+  if (nativeCapturePath) updates.set('client/patient-clinical-workspace-native/capture.mjs', nativeCapturePath);
   const current = base.map(entry => {
     if (!updates.has(entry.name)) return entry;
     const source = readFileSync(resolve(repository, updates.get(entry.name)), 'utf8');

@@ -202,7 +202,14 @@ async function urzadzenie(nazwa, opcje = {}) {
     loadBrowserScript('vilda_vault.js', win);
   }
   const v = win.VildaVault;
-  const baza = v.createInMemoryAdapter();
+  const disk = opcje.archiwalna ? {
+    state: null,
+    readState() { return structuredClone(this.state); },
+    writeState(_, state) { this.state = structuredClone(state); },
+  } : null;
+  const config = disk ? { persistKey: 'fixture-ownership', durableKey: 'history', durableBackend: disk } : undefined;
+  const baza = v.createInMemoryAdapter(config);
+  await baza.whenHydrated;
   // Magazyn bez odczytu wersji po kluczu (obcy adapter) — droga zapasowa.
   if (opcje.bezOdczytuPoKluczu) delete baza.getSnapshotForUser;
   const w = owin(baza);
@@ -216,7 +223,25 @@ async function urzadzenie(nazwa, opcje = {}) {
     await profilTegoSamegoKonta(win, haslo, { label, iterations: 10000 });
   }
   const [u] = await v.listUsers();
-  return { nazwa, v, baza, haslo, uid: u.userId, licz: w.licz, zeruj: w.zeruj, pulapka: w.pulapka };
+  return { nazwa, v, baza, haslo, win, config, uid: u.userId, licz: w.licz, zeruj: w.zeruj, pulapka: w.pulapka };
+}
+
+async function aktualizujHistorycznyMagazyn(d) {
+  d.v.lock('manual');
+  d.baza.flushPersist();
+  await chwila(0);
+  const win = { ...d.win };
+  win.window = win; win.self = win; win.top = win;
+  delete win.VildaVault;
+  delete win.VildaCrypto;
+  loadBrowserScript('vilda_crypto.js', win);
+  loadBrowserScript('vilda_vault.js', win);
+  const v = win.VildaVault, baza = v.createInMemoryAdapter(d.config);
+  await baza.whenHydrated;
+  const w = owin(baza);
+  v.setStorageAdapter(w.owiniety);
+  await v.unlockUser(d.uid, d.haslo);
+  Object.assign(d, { win, v, baza, licz: w.licz, zeruj: w.zeruj, pulapka: w.pulapka });
 }
 
 // Urządzenia mają osobne lokalne hasła do tego samego fikcyjnego konta; pole credential nie należy do danych pacjenta.
@@ -725,16 +750,18 @@ describe('P-SYNC-WLASCICIEL — kontrole zwykłej synchronizacji i zwykłego sca
     await chwila(4);
     const Y = await karta(A.v);
     const przed = await A.baza.listSnapshotsForUser(A.uid, X);
+    const kartaX = await A.v.getPatient(X);
     await A.v.mergePatients(X, Y);
     const po = await A.baza.listSnapshotsForUser(A.uid, Y);
+    const kartaY = await A.v.getPatient(Y);
     for (const w of przed) {
       const nowy = po.find((s) => s.snapshotId === w.snapshotId);
       expect(nowy.patientId).toBe(Y);
       expect(nowy.rev).toBe((w.rev || 0) + 1);
       expect(nowy.updatedAtISO ?? null).toBe(w.updatedAtISO ?? null);
       expect(nowy.savedAtISO).toBe(w.savedAtISO);
-      const przedPayload = await A.v.decryptPayloadForCurrentUser(w.payloadCipher.iv, w.payloadCipher.data);
-      const poPayload = await A.v.decryptPayloadForCurrentUser(nowy.payloadCipher.iv, nowy.payloadCipher.data);
+      const przedPayload = kartaX.snapshots.find(s => s.snapshotId === w.snapshotId).payload;
+      const poPayload = kartaY.snapshots.find(s => s.snapshotId === w.snapshotId).payload;
       expect(poPayload.visit).toEqual({ ...przedPayload.visit, patientId: Y });
       expect(poPayload._pinnedState.h).toEqual(expect.any(String));
       expect(poPayload._pinnedState.h).not.toBe(przedPayload._pinnedState.h);
@@ -1264,6 +1291,7 @@ describe('P-SYNC-WLASCICIEL — stan zastany po kodzie sprzed zmiany', () => {
     const s = STANY[nazwa];
     const { log, koniec, ctx } = await przebieg({
       model: s.model,
+      opcjeUrzadzen: { archiwalna: true },
       kolejnosc,
       rundy: 4,
       akcje: async (c) => {
@@ -1282,6 +1310,8 @@ describe('P-SYNC-WLASCICIEL — stan zastany po kodzie sprzed zmiany', () => {
         await sync(c.A); await sync(c.B); await sync(c.A);
         await ustawStan(c.A, c.karty, c.et, s.A);
         await ustawStan(c.B, c.karty, c.et, s.B);
+        await aktualizujHistorycznyMagazyn(c.A);
+        await aktualizujHistorycznyMagazyn(c.B);
         // W chmurze stan urządzenia, które wysyłało ostatnie (chmura-AB: B, chmura-BA: A).
         await c.sync.wyslij(s.model === 'chmura-BA' ? c.A : c.B);
       },
@@ -3293,15 +3323,13 @@ describe('strażniki źródła (P-SYNC-WLASCICIEL)', () => {
     expect(src.match(/Bsw_poOddaniu\(/g)).toHaveLength(3);
     const fr = src.slice(src.indexOf('async function Bsw_przeniesPrzezyta('), src.indexOf('// Decyzja \'tresc\' (Bsw_decyzja), pod blokadami obu kart'));
     expect(fr).toContain('const X = k.X, H = k.H, para = X < H ? [X, H] : [H, X];');
-    // zapis x pod kartą docelową; przy części Kosza (E3-PR0e2b) ten sam zapis dokłada chwilę przypisania z wpisu Kosza
-    // karty wpisu (Bsw_przypisanie) — kotwica przyjmuje oba kształty wiersza
-    const ZAPIS_POD_H = /await I\(\)\.putSnapshotForUser\(b, PatientClinicalWriteValue\(b,Object\.assign\(Bm1\(g\), g, \{ patientId: H \}(?:, Bsw_przypisanie\([^;]*\))?\)\)\);/;
+    // Obie blokady obejmują zmianę właściciela, ponowną kontrolę sesji i zapis zaszyfrowanej wersji pod H.
+    const ZAPIS_POD_H = /const moved=await Bvisit_moved\(g,H\); Bses_pilnuj\(opcje\);\s*await I\(\)\.putSnapshotForUser\(b, PatientClinicalWriteValue\(b,Object\.assign\(Bm1\(g\),moved,Bsw_przypisanie\(g, k\.e && k\.e\.patientId === H \? k\.e : null\)\)\)\);/;
     const r0 = fr.indexOf('Bsl_podBlokada(para[0],'), r1 = fr.indexOf('Bsl_podBlokada(para[1],'), rz = fr.search(ZAPIS_POD_H);
     expect(r0).toBeGreaterThan(0);
     expect(r1).toBeGreaterThan(r0);
     expect(rz).toBeGreaterThan(r1);
     expect(fr.indexOf('Bsw_poOddaniu(X, rekX, pozostale.length, pozostale, opcje)')).toBeGreaterThan(rz);
-    expect(fr).toMatch(new RegExp(`Bses_pilnuj\\(opcje\\);[^\\n]*\\n {6}${ZAPIS_POD_H.source}`));
     // E3-PR0e1 (decyzja 1 właściciela z 2026-11-23 — zmiana zasady łączenia danych synchronizacji): strażnik przypinał
     // dotąd „karta opróżniona w fazie przeniesień znika bez nagrobka” (brak putTombstoneForUser w Bsw_poOddaniu; powód
     // w komentarzu nad Bsw_przenies: nagrobek z datą karty mógłby wygrać na trzecim urządzeniu). Właściciel przyjął
@@ -3445,12 +3473,17 @@ describe('strażniki źródła (P-SYNC-WLASCICIEL)', () => {
   });
 
   it('„Scal pacjentów” zapisuje przeniesioną wersję przez Bsw_poScaleniu; adaptery mają odczyt wersji po kluczu', () => {
-    expect(src).toContain('await I().putSnapshotForUser(b,PatientClinicalWriteValue(b,Object.assign({},await Bvisit_moved(o[d],e),Bsw_poScaleniu(o[d],e),Bm1(o[d]))))');
-    // cel scalenia zapamiętany przed usunięciem karty źródłowej (zdarzenie onPatientDeleted -> delta nagrobka); przed
-    // nimi sprawdzenie sesji „Scal pacjentów” (P-SESJA-ZAPISU); usunięcie karty źródłowej w tej sesji i sprawdzenie po nim
-    // (przegląd 3)
-    expect(src).toContain('}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}Bpz_pilnuj(Bsc_s);Bsw_zapamietajCel(t,e);await Bpu_usun(t,Bsc_s);Bpz_pilnuj(Bsc_s);return PatientClinicalWriteValue(PatientClinicalOperationAccount,{targetPatientId:e,');
-    expect(src).toContain('const n=typeof e=="string"&&e?e:new Date().toISOString();return await Bsw_deltaNagrobka(t,{schemaVersion:at,patients:[],tombstones:[{patientId:t,deletedAtISO:n}],');
+    const f = wytnijFunkcje(src, 'Bsc_podBlokada');
+    expect(f).toContain('Bpz_pilnuj(session)');
+    expect(f).toMatch(/const moved=await Bvisit_moved\(record,targetId,[^;]+;\s*check\(\);\s*const after=Object.assign\(\{\},moved,Bsw_poScaleniu\(record,targetId\),Bm1\(record\)\);\s*snapshotChanges.set\(record.snapshotId,\{store:'snapshots',key:record.snapshotId,before:record,after\}\)/);
+    // Dopiero zatwierdzenie wszystkich przeniesionych wersji, usunięcia X i jej nagrobka pozwala opublikować cel scalenia.
+    expect(f).toContain("{store:'patients',key:sourceId,before:source,after:null}");
+    expect(f).toContain("{store:'tombstones',key:sourceId,before:sourceTomb,after:deleted}");
+    expect(f).toContain('...snapshotChanges.values()');
+    expect(f).toContain('await adapter.commitPatientImportForUser(account,plan); check();');
+    expect(f).toMatch(/const saved=await Bpz_zapis\(combined.payload,saveOptions,true,session\);\s*check\(\);[\s\S]*?Bsw_zapamietajCel\(sourceId,targetId\);\s*Bpc_usunieta\(sourceId\);\s*await ancillary.publish\(\);[\s\S]*?check\(\); ws\(deleted\)/);
+    const deltaNagrobka = wytnijFunkcje(src, 'us');
+    expect(deltaNagrobka).toContain('tomb=await Bpu_nagrobek(t);check();if (!tomb || tomb.patientId!==t || !tomb.deletedAtISO) return null;const n=tomb.deletedAtISO;return await Bsw_deltaNagrobka(t,{schemaVersion:at,patients:[],tombstones:[{patientId:t,deletedAtISO:n}],');
     expect(src).toContain('async getSnapshotForUser(o,a){const i=(await r(o)).transaction(It,"readonly").objectStore(It);return await t(i.get(a))||null}');
     expect(src).toContain('getSnapshotForUser:function(n,r){return e.getSnapshotForUser(n,r)}');
   });
@@ -3466,19 +3499,22 @@ describe('E3-PR0e3: wersja wracająca do karty wpisu — zapis tylko pod blokad�
   it('blokada karty wpisu zajęta w drugiej karcie przeglądarki: x1 nie wraca pod Q, wpis Kosza zostaje; po zwolnieniu następne scalanie oddaje x1 do Q z gwiazdką', async () => {
     const locks = atrapaLocks();
     const A = await urzadzenie('A', { locks });
-    const B = await urzadzenie('B');
+    const B = await urzadzenie('B'), C = await urzadzenie('C');
     const P = await karta(A.v);
     await chwila(4);
     const Q = (await A.v.savePatient(zapis([70]), { dedup: false })).patientId;
-    await B.v.mergeSyncPayload(kopia(await A.v.exportSyncPayload()));
+    const poczatek = kopia(await A.v.exportSyncPayload());
+    await B.v.mergeSyncPayload(poczatek);
+    await C.v.mergeSyncPayload(poczatek);
     const x1 = (await A.baza.listSnapshotsForUser(A.uid, P)).sort((a, b) => (a.savedAtISO < b.savedAtISO ? -1 : 1))[0].snapshotId;
     await chwila(5); await A.v.mergePatients(P, Q);
     await chwila(5); await A.v.moveSnapshotToTrash(Q, x1);
     await chwila(5); await B.v.setSnapshotPinned(P, x1, true);
     // P pozostaje usunięty nowszą operacją niż przypięcie na B. Delta B zachowuje
     // identyfikator oraz chwile zapisane przez autora, a wpis Kosza Q jest starszy.
-    await chwila(5); await A.v.savePatient(zapis([72]), { patientId: P, dedup: false });
-    await A.v.removePatient(P);
+    await chwila(5); await C.v.removePatient(P);
+    const [usuniecie] = await delty(C, []);
+    await A.v.mergeSyncPayload(usuniecie);
     const [lad] = await delty(B, [P]);
     const nagrobekP = (await A.baza.listTombstonesForUser(A.uid)).find(t => t.patientId === P);
     expect(lad.patients[0].lastSavedAtISO < nagrobekP.deletedAtISO).toBe(true);
