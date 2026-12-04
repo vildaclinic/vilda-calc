@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import { createFictionalVault, fictionalPatient, fixturePreferences, loadPatient, readyForPatient } from '../support/centile-live-fixture.mjs';
-import { captureColdUpgradeRecords, assertLegacyVisitUpgrade } from '../support/cold-upgrade-record-proof.mjs';
+import { captureColdUpgradeRecords, assertLegacyVisitUpgrade, observeColdUpgradeReceipt } from '../support/cold-upgrade-record-proof.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const BASE = 'e6d91d2e7401f6ca16c29971d6aebb99ac331aa2';
@@ -114,6 +114,7 @@ test('DocPro keeps Start forecast after a real PWA upgrade, cold offline restart
     proof.observations.push({ label: 'base Start', ...before });
     const ids = [...Object.values(fixture.ids), id];
     const beforeUpgrade = await captureColdUpgradeRecords(page, ids);
+    await observeColdUpgradeReceipt(context, beforeUpgrade);
     await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller), null, { timeout: 120_000 });
     await expect.poll(() => page.evaluate(() => caches.keys())).toContain('pwa-kalorii-shell-v' + site.previousVersion);
     site.promote();
@@ -125,12 +126,12 @@ test('DocPro keeps Start forecast after a real PWA upgrade, cold offline restart
     await expect.poll(() => page.evaluate(() => caches.keys())).toContain('pwa-kalorii-shell-v' + site.currentVersion);
     await expect.poll(() => page.evaluate(() => caches.keys())).not.toContain('pwa-kalorii-shell-v' + site.previousVersion);
     const afterUpgrade = await captureColdUpgradeRecords(page, ids);
-    assertLegacyVisitUpgrade(beforeUpgrade, afterUpgrade);
+    const allowedRawMigration = assertLegacyVisitUpgrade(beforeUpgrade, afterUpgrade);
     const beforeRecords = afterUpgrade.records;
     proof.legacyFullRecordFingerprint = beforeUpgrade.fingerprint;
     proof.beforeRawVaultFingerprint = beforeUpgrade.rawClinicalFingerprint;
     proof.upgradedRawVaultFingerprint = afterUpgrade.rawClinicalFingerprint;
-    proof.allowedRawMigration = 'meta/singleton.clinicalScrubDoneV1: absent → true';
+    proof.allowedRawMigration = allowedRawMigration;
     proof.upgradedFullRecordFingerprint = afterUpgrade.fingerprint;
     expect(await records(page, ids)).toEqual(beforeRecords);
     await page.evaluate(() => window.VildaVault.lock('manual'));
@@ -139,6 +140,7 @@ test('DocPro keeps Start forecast after a real PWA upgrade, cold offline restart
     expect(await fetch(site.origin + '/docpro.html', { signal: AbortSignal.timeout(3000) }).then(() => false, () => true)).toBe(true);
 
     context = await launch(true);
+    await observeColdUpgradeReceipt(context, beforeUpgrade);
     page = await context.newPage();
     for (const restored of context.pages()) if (restored !== page) await restored.close();
     const served = new Map();
@@ -186,6 +188,7 @@ test('DocPro keeps Start forecast after a real PWA upgrade, cold offline restart
     const afterColdRestart = await captureColdUpgradeRecords(page, ids);
     expect(afterColdRestart.rawClinicalStorage, 'cold offline reload preserves every encrypted record and primary key')
       .toEqual(afterUpgrade.rawClinicalStorage);
+    expect(afterColdRestart.acceptedReceipt).toEqual(afterUpgrade.acceptedReceipt);
     expect(afterColdRestart.fingerprint).toBe(afterUpgrade.fingerprint);
     proof.coldRestart = true; proof.originStopped = true; proof.recordsUnchanged = true;
   } finally {

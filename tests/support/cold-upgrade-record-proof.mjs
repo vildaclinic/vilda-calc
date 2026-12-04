@@ -3,6 +3,37 @@ import { createHash } from 'node:crypto';
 
 const fingerprint = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
+/** Observe the application's authenticated read of the fixture account's receipt.
+ * Register before the upgraded documents load (including their same-origin frames).
+ * Only the ciphertext and receipt payload are kept. Crypto keys stay in Web Crypto.
+ */
+export async function observeColdUpgradeReceipt(context, before) {
+  const { name, version } = before.rawClinicalStorage;
+  assert.equal(version, 5);
+  assert.match(name, /^vilda_user_.+/);
+  const { origin, hostname } = new URL(before.origin);
+  assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(hostname), 'expected a local PWA fixture');
+  await context.addInitScript(({ origin, user }) => {
+    if (location.origin !== origin || window.top.location.origin !== origin) return;
+    const tag = Symbol.for('vilda.test.cold-upgrade-receipt');
+    const aad = new TextEncoder().encode(JSON.stringify(['vilda/local-record-history/1', user, 'accepted']));
+    const subtle = crypto.subtle, original = subtle.decrypt.bind(subtle);
+    const base64 = view => btoa(Array.from(new Uint8Array(view), byte => String.fromCharCode(byte)).join(''));
+    subtle.decrypt = function (algorithm, key, data) {
+      const result = original(algorithm, key, data);
+      const context = algorithm?.additionalData;
+      if (algorithm?.name === 'AES-GCM' && context?.byteLength === aad.length &&
+          aad.every((byte, index) => byte === context[index])) {
+        result.then(plain => {
+          window.top[tag] = { cipher: { iv: base64(algorithm.iv), data: base64(data) },
+            payload: JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(plain)) };
+        }).catch(() => { delete window.top[tag]; });
+      }
+      return result;
+    };
+  }, { origin, user: name.slice('vilda_user_'.length) });
+}
+
 /** Read the complete public projection and every original user DB store/key.
  * `meta` also contains encrypted snapshot tombstones and clinical shadow rows;
  * it is therefore included in full alongside patient, note and snapshot stores.
@@ -53,7 +84,9 @@ export async function captureColdUpgradeRecords(owner, ids, { includeNotes = fal
         const [values, keys] = await Promise.all([read(store.getAll()), read(store.getAllKeys())]);
         return { name, values, keys };
       }));
-      return { records, rawClinicalStorage: { name, version: database.version,
+      const receipt = (window.top || window)[Symbol.for('vilda.test.cold-upgrade-receipt')];
+      return { records, origin: window.location?.origin, ...(receipt ? { acceptedReceipt: receipt } : {}),
+        rawClinicalStorage: { name, version: database.version,
         stores: Object.fromEntries(rows.map(row => [row.name, row.values])),
         keys: Object.fromEntries(rows.map(row => [row.name, row.keys])) } };
     } finally { database.close(); }
@@ -96,13 +129,85 @@ function inferredVisit(patientId, date) {
     origin: 'legacy-inferred', dateSource: 'measuredAt' };
 }
 
+// The old stores are type-tagged by the observer so that every original byte
+// can also be compared below. Read only the fields participating in the v6 receipt.
+function field(object, key) {
+  if (object?.[0] === 'Object') return object[1].find(([name]) => name === key)?.[1];
+}
+function stringField(object, key) {
+  const value = field(object, key);
+  if (value?.[0] === 'string') return value[1];
+}
+function legacyReceiptHashes(stores) {
+  const hashes = new Set();
+  function add(kind, patientId, id, cipher) {
+    if (!cipher || cipher[0] === 'null' || cipher[0] === 'undefined') return;
+    const iv = stringField(cipher, 'iv'), data = stringField(cipher, 'data');
+    assert.ok(iv && data && patientId && (kind === 'header' || id), 'incomplete historical cipher identity');
+    // Already-bound records do not require acceptance of an older assignment.
+    if (!data.startsWith('VklMREEtUkVDT1JE')) hashes.add(fingerprint([kind, patientId, id, iv, data]));
+  }
+  for (const row of stores.patients) add('header', stringField(row, 'patientId'), null, field(row, 'headerCipher'));
+  for (const row of stores.snapshots) {
+    add('snapshot', stringField(row, 'patientId'), stringField(row, 'snapshotId'), field(row, 'payloadCipher'));
+  }
+  for (const row of stores.patientNotes) {
+    const id = stringField(row, 'id');
+    if (id?.startsWith('prf-')) add('profile-note', stringField(row, 'patientId'), id, field(row, 'bodyCipher'));
+  }
+  for (const row of stores.meta) {
+    const cipher = field(row, 'c');
+    if (cipher && stringField(row, 'key') === stringField(cipher, 'iv')) {
+      add('snapshot', stringField(row, 'patientId'), stringField(row, 'snapshotId'), cipher);
+    }
+    const tombstones = field(row, 'snapshotTombstones');
+    if (tombstones?.[0] === 'Array') {
+      for (const entry of tombstones[1]) {
+        const patientId = stringField(entry, 'patientId'), id = stringField(entry, 'snapshotId');
+        add('snapshot', patientId, id, field(field(field(entry, 'Bpk'), 't'), 'c'));
+        add('snapshot', patientId, id, field(entry, 'payloadCipher'));
+        add('visit-identity', patientId, id, field(entry, 'visitCipher'));
+      }
+    }
+  }
+  return [...hashes].sort();
+}
+
+function expectedV6Storage(expected, receipt) {
+  const store = 'patientRecordHistory';
+  assert.ok(!Object.hasOwn(expected.stores, store) && !Object.hasOwn(expected.keys, store));
+  assert.ok(receipt?.cipher && receipt.payload, 'missing authenticated local history receipt');
+  const payload = { hashes: legacyReceiptHashes(expected.stores), cloudHead: null };
+  assert.deepStrictEqual(receipt.payload, payload, 'receipt accepts exactly the original local records');
+  const { iv, data } = receipt.cipher;
+  for (const [encoded, size] of [[iv, 12], [data, Buffer.byteLength(JSON.stringify(payload)) + 16]]) {
+    assert.equal(typeof encoded, 'string');
+    const bytes = Buffer.from(encoded, 'base64');
+    assert.equal(bytes.length, size);
+    assert.equal(bytes.toString('base64'), encoded, 'expected canonical base64');
+  }
+  expected.version = 6;
+  expected.keys[store] = [['string', 'accepted']];
+  expected.stores[store] = [['Object', [['iv', ['string', iv]], ['data', ['string', data]]]]];
+  // IndexedDB presents store names in sorted order, including the new store.
+  for (const part of ['keys', 'stores']) {
+    const table = expected[part];
+    expected[part] = Object.fromEntries(Object.keys(table).sort().map(key => [key, table[key]]));
+  }
+}
+
 /** One-time, exact old-release → durable-visits projection proof for the dated
  * synthetic patients in these PWA tests. Nothing is stripped from either side.
  * Later assertions continue comparing the complete upgraded public fingerprint,
  * so any subsequent UUID, provenance, pin, clinical, note or timestamp mutation
  * remains a failure.
  */
-export function assertLegacyVisitUpgrade(before, after, { clinicalDateISO = '2026-06-17', includeNotes = false } = {}) {
+export function assertLegacyVisitUpgrade(before, after, {
+  clinicalDateISO = '2026-06-17', includeNotes = false, expectedDatabaseVersion = 6
+} = {}) {
+  assert.equal(before.rawClinicalStorage.version, 5);
+  assert.ok([5, 6].includes(expectedDatabaseVersion));
+  assert.equal(after.rawClinicalStorage.version, expectedDatabaseVersion);
   assert.ok(before.records.length > 0, 'the upgrade proof contains patients');
   assert.ok(before.rawClinicalStorage.stores.patients.length > 0, 'the proof reads native encrypted patients');
   assert.ok(before.rawClinicalStorage.stores.snapshots.length > 0, 'the proof reads native encrypted snapshots');
@@ -126,8 +231,9 @@ export function assertLegacyVisitUpgrade(before, after, { clinicalDateISO = '202
     assert.deepStrictEqual(afterMarker, [marker, ['boolean', true]], 'only the known completed schema marker may be added');
     singleton[1].push([marker, ['boolean', true]]);
   }
+  if (expectedDatabaseVersion === 6) expectedV6Storage(expectedStorage, after.acceptedReceipt);
   assert.deepStrictEqual(after.rawClinicalStorage, expectedStorage,
-    'cold upgrade leaves every stored value/key unchanged except the exact known singleton schema marker');
+    'cold upgrade preserves every original value and key except the verified migration changes');
   assert.equal(before.rawClinicalFingerprint, fingerprint(before.rawClinicalStorage));
   assert.equal(after.rawClinicalFingerprint, fingerprint(expectedStorage));
   assert.equal(before.fingerprint, fingerprint(before.records));
@@ -162,4 +268,7 @@ export function assertLegacyVisitUpgrade(before, after, { clinicalDateISO = '202
   }
   assert.deepStrictEqual(after.records, expected, 'the public projection adds the exact inferred visit, W3 checksum and legacy profile');
   assert.equal(after.fingerprint, fingerprint(expected), 'the upgraded fingerprint includes all metadata and clinical content');
+  return { fromVersion: before.rawClinicalStorage.version, toVersion: expectedDatabaseVersion,
+    addedRecord: expectedDatabaseVersion === 6 ? 'patientRecordHistory/accepted' : null,
+    addedClinicalScrubMarker: !beforeMarker && Boolean(afterMarker) };
 }
