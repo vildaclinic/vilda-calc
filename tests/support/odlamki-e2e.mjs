@@ -78,14 +78,19 @@ export const SIATKA_KALKULATORA_GH = Object.freeze({
     'tests/fixtures/gh-kalkulator-wzorzec.json']),
 });
 
-/** Pliki spec wybierane przez zmianę kodu, który sprawdzają (dziś: siatka kalkulatora GH). */
+/** Pliki spec wybierane przez zmianę kodu lub wspólnego pomocnika, który sprawdzają. */
 export function zaleznePlikiE2E(baza, katalogRepozytorium = korzen) {
   const git = (args) => execFileSync('git', args, {
     cwd: katalogRepozytorium, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']
   });
   const commit = git(['rev-parse', '--verify', '--end-of-options', `${baza}^{commit}`]).trim();
   const zmienione = git(['diff', '--name-only', '--no-renames', '-z', commit, 'HEAD']).split('\0').filter(Boolean);
-  return zmienione.some((plik) => SIATKA_KALKULATORA_GH.zrodla.includes(plik)) ? [SIATKA_KALKULATORA_GH.plik] : [];
+  const zalezne = [];
+  if (zmienione.some((plik) => SIATKA_KALKULATORA_GH.zrodla.includes(plik))) zalezne.push(SIATKA_KALKULATORA_GH.plik);
+  if (zmienione.includes('vilda_patient_record_history.js') || zmienione.includes('tests/support/cold-upgrade-record-proof.mjs')) {
+    zalezne.push('navigation-performance-offline.spec.mjs', 'docpro-prognoza-offline.spec.mjs', 'header-patient-status-offline.spec.mjs');
+  }
+  return zalezne;
 }
 
 /** Stałe scenariusze, pliki testowe dodane lub zmienione względem bazy PR-a i testy zmienionego kodu. */

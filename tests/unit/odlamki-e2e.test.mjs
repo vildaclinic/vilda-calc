@@ -340,10 +340,9 @@ describe('tabela czasów i ten zestaw e2e', () => {
   });
 });
 
-describe('siatka kalkulatora GH w zestawie PR (decyzja właściciela 2026-12-01)', () => {
-  // Siatka idzie w PR-ze, który zmienia kalkulator albo jego otoczenie; inne PR-y jej nie uruchamiają.
-  function repoZeZmiana(plik) {
-    const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-gh-'));
+describe('scenariusze E2E zależne od plików zmienionych w PR', () => {
+  function repoZeZmiana(...pliki) {
+    const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-pr-'));
     const git = (...args) => execFileSync('git', args, { cwd: repo, encoding: 'utf8' });
     git('init', '-q');
     git('config', 'user.name', 'Test');
@@ -351,14 +350,16 @@ describe('siatka kalkulatora GH w zestawie PR (decyzja właściciela 2026-12-01)
     fs.writeFileSync(path.join(repo, 'start.txt'), 'baza');
     git('add', '.');
     git('commit', '-qm', 'Baza');
-    fs.mkdirSync(path.dirname(path.join(repo, plik)), { recursive: true });
-    fs.writeFileSync(path.join(repo, plik), 'zmiana');
+    for (const plik of pliki) {
+      fs.mkdirSync(path.dirname(path.join(repo, plik)), { recursive: true });
+      fs.writeFileSync(path.join(repo, plik), 'zmiana');
+    }
     git('add', '.');
     git('commit', '-qm', 'Zmiana');
     return repo;
   }
   const naDysku = fs.readdirSync(path.join(korzen, 'tests/e2e')).filter((n) => n.endsWith('.spec.mjs')).sort();
-  const naDyskuZSiatka = () => naDysku.map((nazwa) => ({ plik: nazwa }));
+  const plikiChromium = naDysku.map((plik) => ({ plik }));
 
   it('źródła siatki to pliki karty z jej strony testowej, docpro.html, wzorzec i pomocnik', () => {
     expect(SIATKA_KALKULATORA_GH.plik).toBe('gh-kalkulator-siatka.spec.mjs');
@@ -372,15 +373,32 @@ describe('siatka kalkulatora GH w zestawie PR (decyzja właściciela 2026-12-01)
     'zmiana %s → siatka w zestawie: %s', (plik, oczekiwane) => {
       const repo = repoZeZmiana(plik);
       try {
-        const wybrane = wybierzPlikiPR(naDyskuZSiatka(), 'HEAD^', repo).map((p) => p.plik);
+        const wybrane = wybierzPlikiPR(plikiChromium, 'HEAD^', repo).map((p) => p.plik);
         expect(wybrane.includes(SIATKA_KALKULATORA_GH.plik)).toBe(oczekiwane);
         // Zestaw bez pliku siatki (WebKit Gabinetu) nie wybiera jej i nie zgłasza braku.
-        const bezSiatki = naDyskuZSiatka().filter((p) => p.plik !== SIATKA_KALKULATORA_GH.plik);
+        const bezSiatki = plikiChromium.filter((p) => p.plik !== SIATKA_KALKULATORA_GH.plik);
         expect(wybierzPlikiPR(bezSiatki, 'HEAD^', repo).map((p) => p.plik)).not.toContain(SIATKA_KALKULATORA_GH.plik);
       } finally {
         fs.rmSync(repo, { recursive: true, force: true });
       }
     });
+
+  const migracje = ['docpro-prognoza-offline.spec.mjs', 'header-patient-status-offline.spec.mjs', 'navigation-performance-offline.spec.mjs'];
+  it.each([
+    [['vilda_patient_record_history.js'], migracje],
+    [['tests/support/cold-upgrade-record-proof.mjs'], migracje],
+    [['tests/support/inny-pomocnik.mjs'], []],
+    [['docpro.html', 'vilda_patient_record_history.js'], [...migracje, SIATKA_KALKULATORA_GH.plik]],
+  ])('wybiera dokładne dodatkowe scenariusze dla %j', (zmiany, oczekiwane) => {
+    const repo = repoZeZmiana(...zmiany);
+    try {
+      const stale = new Set(wybierzPlikiPR(plikiChromium, 'HEAD', repo).map(({ plik }) => plik));
+      const wybrane = wybierzPlikiPR(plikiChromium, 'HEAD^', repo).map(({ plik }) => plik);
+      expect(wybrane.filter((plik) => !stale.has(plik)).sort()).toEqual([...oczekiwane].sort());
+    } finally {
+      fs.rmSync(repo, { recursive: true, force: true });
+    }
+  });
 });
 
 describe('CI dzieli e2e tym podziałem', () => {

@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import { createFictionalVault, fixturePreferences, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
-import { captureColdUpgradeRecords, assertLegacyVisitUpgrade } from '../support/cold-upgrade-record-proof.mjs';
+import { captureColdUpgradeRecords, assertLegacyVisitUpgrade, observeColdUpgradeReceipt } from '../support/cold-upgrade-record-proof.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const BASE = 'f21c4c470d180a54f0c2e39cf3cdbfcf01316176';
@@ -241,6 +241,7 @@ test('navigation updates real cached assets and preserves the patient through a 
     expect(await fetch(site.origin + '/app.html', { signal: AbortSignal.timeout(3000) }).then(() => false, () => true)).toBe(true);
 
     context = await launch(true);
+    await observeColdUpgradeReceipt(context, beforeUpgrade);
     const page = await context.newPage();
     for (const restored of context.pages()) if (restored !== page) await restored.close();
     const served = new Map(), failures = [], errors = [];
@@ -291,7 +292,7 @@ test('navigation updates real cached assets and preserves the patient through a 
     await readyForPatient(owner);
     await expect.poll(() => clinicalView(owner)).toEqual(expected);
     const afterUpgrade = await captureColdUpgradeRecords(owner, ids);
-    assertLegacyVisitUpgrade(beforeUpgrade, afterUpgrade);
+    const allowedRawMigration = assertLegacyVisitUpgrade(beforeUpgrade, afterUpgrade);
     const fingerprint = afterUpgrade.fingerprint;
     expect(await recordFingerprint(owner, ids)).toBe(fingerprint);
 
@@ -322,7 +323,7 @@ test('navigation updates real cached assets and preserves the patient through a 
     fs.writeFileSync(proof, JSON.stringify({ base: BASE, previousVersion: site.previousVersion,
       currentVersion: site.currentVersion, realProductionUpgrade: true, coldRestart: true, originStopped: true,
       legacyFullRecordFingerprint: beforeUpgrade.fingerprint, beforeRawVaultFingerprint: beforeUpgrade.rawClinicalFingerprint, upgradedRawVaultFingerprint: afterUpgrade.rawClinicalFingerprint,
-        allowedRawMigration: 'meta/singleton.clinicalScrubDoneV1: absent → true',
+        allowedRawMigration,
       unchangedFullRecordFingerprint: fingerprint, userId, expectedClinicalView: expected, resources: site.newResources,
     }, null, 2));
     await info.attach('navigation-cold-offline-proof', { path: proof, contentType: 'application/json' });

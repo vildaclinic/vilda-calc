@@ -15,7 +15,7 @@ import { GLOBAL_QUERY, SEARCH_WORKSPACE, queryGlobal, resultFor } from '../suppo
 import { expectBell, expectDesktopSearchControl } from '../support/header-layout-fixture.mjs';
 import { RETURN_TO_SEARCH } from '../support/search-return-browser-fixture.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
-import { captureColdUpgradeRecords, assertLegacyVisitUpgrade } from '../support/cold-upgrade-record-proof.mjs';
+import { captureColdUpgradeRecords, assertLegacyVisitUpgrade, observeColdUpgradeReceipt } from '../support/cold-upgrade-record-proof.mjs';
 import { changedResources as resourceInventory, NON_PRECACHE_DIAGNOSTICS, upgradeResourceInventories } from '../support/pwa-changed-resource-inventory.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -442,6 +442,7 @@ for (const shell of [true, false]) {
       // A separate Chromium process must open the upgraded production cache.
       // No route interception, response substitution or mocked offline page.
       context = await launch(true);
+      await observeColdUpgradeReceipt(context, beforeUpgrade);
       const page = await context.newPage();
       for (const restored of context.pages()) if (restored !== page) await restored.close();
       const served = new Map(), failures = [], errors = [];
@@ -472,7 +473,7 @@ for (const shell of [true, false]) {
       await projectedState(page, owner, 'saved');
       const expected = await expectOfflineGrowthSummary(owner, previousPresentation, clinicalView);
       const afterUpgrade = await captureColdUpgradeRecords(owner, ids, { includeNotes: true });
-      assertLegacyVisitUpgrade(beforeUpgrade, afterUpgrade, { includeNotes: true });
+      const allowedRawMigration = assertLegacyVisitUpgrade(beforeUpgrade, afterUpgrade, { includeNotes: true });
       let fingerprint = afterUpgrade.fingerprint;
       const originalFingerprint = fingerprint;
       expect(await recordFingerprint(owner, ids)).toBe(fingerprint);
@@ -625,7 +626,7 @@ for (const shell of [true, false]) {
         previousVersion: site.previousVersion, currentVersion: site.currentVersion,
         workerSha256: site.workerSha256, unmodifiedProductionUpgrade: true, coldBrowserRestarts: 1, originStopped: true,
         legacyFullRecordFingerprint: beforeUpgrade.fingerprint, beforeRawVaultFingerprint: beforeUpgrade.rawClinicalFingerprint, upgradedRawVaultFingerprint: afterUpgrade.rawClinicalFingerprint,
-        allowedRawMigration: 'meta/singleton.clinicalScrubDoneV1: absent → true',
+        allowedRawMigration,
         originalFullRecordFingerprint: originalFingerprint, unchangedFullRecordFingerprintAfterExplicitSave: fingerprint,
         userId, expectedClinicalView: expected,
         savedAfterRestore: true, dirtyAfterOfflineReload: true, searchPatientReturn: true,

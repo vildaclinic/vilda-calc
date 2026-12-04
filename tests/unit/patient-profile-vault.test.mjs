@@ -72,7 +72,8 @@ describe('immutable patient profiles through the real encrypted vault', () => {
     expect(row.patientId).toBe(current.patientId);
     expect(row.header).toMatchObject({ name: 'Kartoteka Fikcyjna Pacjent Profilu', visitHeaderName: payload.name });
     expect(row.header.profileCard).toEqual({ revisionId: revision.revisionId, parents: true, birthWeight: true });
-    expect((await current.vault.listPatients())[0].header).not.toHaveProperty('profileCard');
+    const [publicSource] = await current.vault.listPatients({ strict: true });
+    expect(publicSource.header).not.toHaveProperty('profileCard');
     loadBrowserScript('vilda_global_search.js', current.win);
     const search = current.win.VildaGlobalSearch.create({vault:current.vault, document:current.win.document});
     try {
@@ -80,6 +81,7 @@ describe('immutable patient profiles through the real encrypted vault', () => {
         const matches = await search.search(query);
         expect(matches.map(match => match.patientId)).toEqual([current.patientId]);
         expect(matches[0]).toMatchObject({kind:'patient', title:row.header.name, body:'W zapisie wizyty: ' + payload.name});
+        expect(matches[0].source).toEqual(publicSource);
       }
     } finally { search.destroy(); }
     expect((await profile(current)).revisionId).toBe(revision.revisionId);
