@@ -1,3 +1,4 @@
+import { createFictionalRecordUser, bindFictionalRecordDevice } from './fictional-patient-transfer.mjs';
 // E2-PR0 — uprząż „urządzenia synchronizacji” dla testów jednostkowych: prawdziwy sejf (vilda_crypto.js,
 // vilda_retention.js, vilda_vault.js) i prawdziwy vilda_sync.js w osobnym oknie na urządzenie, połączenie z atrapą
 // workera (tests/support/atrapa-workera-sync.mjs) przez OSOBNY HOST urządzenia, bliźniak tego samego konta (klon stanu
@@ -221,7 +222,9 @@ export function atrapaBlokad({ naZadanie = null, ctx = BEZ_KONTEKSTU } = {}) {
 // sortowane, tablice obiektów po patientId|snapshotId|id|credentialId (bliźniak równy źródłu po klonie i po wymianie — testy U1–U3).
 // Opcje (E2-PR2a, zgodne wstecz — bez opcji wynik bez zmian): pominSeq usuwa snapshotTombstones[].seq,
 // pominSnapshotCount usuwa patients[].snapshotCount.
-const POMIJANE = ['userId', 'label', 'exportedAtISO', 'lastMergeAtISO'];
+// The packet MAC covers the original ordering of its clinical data. Compare
+// those data below after sorting, including every patient and visit.
+const POMIJANE = ['userId', 'label', 'exportedAtISO', 'lastMergeAtISO', 'patientRecordProof'];
 const KLUCZE_ID = ['patientId', 'snapshotId', 'id', 'credentialId'];
 function kanon(x) {
   if (Array.isArray(x)) {
@@ -416,12 +419,14 @@ export async function utworzUrzadzenie(o = {}) {
   if (!natywny) vault.setStorageAdapter(magazyn ? magazyn.adapter : adapter);
   let konto;
   if (zrodloKlonu) {
-    konto = { userId: zrodloKlonu.konto.userId, haslo: zrodloKlonu.konto.haslo };
+    konto = zrodloKlonu.konto;
+    bindFictionalRecordDevice(win,konto);
     await vault.unlockUser(konto.userId, konto.haslo);
   } else {
     const haslo = o.haslo || HASLO_A;
-    const u = await vault.createUser(haslo, { iterations: 1000, label: `Fikcyjna Lekarka ${nazwa}`, ...(o.konto || {}) });
-    konto = { userId: u.userId, haslo };
+    konto = {userId:null,haslo};
+    const u = await createFictionalRecordUser(win,konto,haslo, { iterations: 1000, label: `Fikcyjna Lekarka ${nazwa}`, ...(o.konto || {}) });
+    konto.userId = u.userId;
   }
   if (zrodloKlonu && o.klon === 'wszystko' && !wspolne) {
     // „Ta sama przeglądarka po skopiowaniu profilu”: klucze źródła poza jego persistKey i vildaRetention.

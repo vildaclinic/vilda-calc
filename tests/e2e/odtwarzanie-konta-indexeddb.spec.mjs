@@ -3,6 +3,8 @@ import { expect, test } from '@playwright/test';
 test('przerwana transakcja IndexedDB zachowuje aktywne konto, a ponowienie publikuje pełną kopię', async ({ page }) => {
   await page.goto('/tests/fixtures/service-worker-runner.html');
   await page.addScriptTag({ url: '/vilda_crypto.js' });
+  await page.addScriptTag({ url: '/vilda_patient_record_crypto.js' });
+  await page.addScriptTag({ url: '/vilda_patient_record_history.js' });
   await page.addScriptTag({ url: '/vilda_vault.js' });
   const result = await page.evaluate(async () => {
     const vault = window.VildaVault;

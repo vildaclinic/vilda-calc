@@ -2,11 +2,12 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { okno } from './sesja-zapisu-uprzaz.mjs';
 
 const password = 'Fikcyjny#Import2026!';
-async function device(label) {
+async function device(label, zrodlo) {
   const { win } = okno({ krypto: false });
   const vault = win.VildaVault;
   vault.setStorageAdapter(vault.createInMemoryAdapter());
-  await vault.createUser(password, { label, iterations: 1000 });
+  if (zrodlo) await vault.importSyncCode(await zrodlo.exportSyncCode(password), password, {label});
+  else await vault.createUser(password, { label, iterations: 1000 });
   return { vault, crypto: win.VildaCrypto };
 }
 const visit = firstName => ({ name: 'Fikcyjny ' + firstName, user: { firstName, lastName: 'Fikcyjny', sex: 'M', age: 7 } });
@@ -45,8 +46,8 @@ it('przywraca oczekującą notatkę lokalną tej samej karty po imporcie nowszej
   const at = minute => vi.setSystemTime(new Date(Date.UTC(2026, 10, 20, 10, minute)));
   at(0);
   const { vault: local } = await device('Fikcyjne urządzenie lokalne');
-  const { vault: source } = await device('Fikcyjne źródło pliku');
-  const { vault: remote } = await device('Fikcyjne urządzenie z usunięciem');
+  const { vault: source } = await device('Fikcyjne źródło pliku', local);
+  const { vault: remote } = await device('Fikcyjne urządzenie z usunięciem', local);
   const { patientId: id } = await local.savePatient(visit('Pierwszy'));
   const { patientId: other } = await local.savePatient(visit('Drugi'));
   await source.mergeSyncPayload(await local.exportSyncPayload());

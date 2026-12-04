@@ -1,3 +1,4 @@
+import { deliverDirectDelta } from '../support/bound-legacy-event.mjs';
 // E2-PR3c5 (decyzja 7 właściciela z 2026-11-10, P-KOSZ-USUWANEJ-KARTY): wizyta oddana do Kosza, przywrócona, a potem
 // usunięta przy porządkowaniu starych wizyt na innym urządzeniu — każde urządzenie przestaje pokazywać ją w Koszu.
 //
@@ -69,10 +70,7 @@ describe('E2-PR3c5 — Kosz po przywróceniu i porządkowaniu na innym urządzen
   it('[czerwony na bazie] delta: K zna wpis Kosza z C, potem dostaje samą kartę X z P — od razu bez s w Koszu', async () => {
     const u = await przygotuj();
     await sync(u.C, u.K);
-    const lad = await u.P.exportSyncPayload();
-    const karta = { ...lad, patients: lad.patients.filter((p) => p.patientId === u.X), tombstones: [], snapshotTombstones: [],
-      notes: [], noteTombstones: [], patientNotes: [], patientNoteTombstones: [] };
-    await u.K.mergeSyncPayload(JSON.parse(JSON.stringify(karta)));
+    await deliverDirectDelta(u.K,await u.P.buildPatientDelta(u.X));
     expect(await widok(u, u.K)).toBe(PORZADKOWANIE);
     await sync(u.K, u.P);
     expect(await widok(u, u.P)).toBe(PORZADKOWANIE);

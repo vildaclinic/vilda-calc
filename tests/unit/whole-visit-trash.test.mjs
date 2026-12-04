@@ -1,3 +1,5 @@
+import { czytnikRekordowTegoKonta, profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
+import { signFictionalTransfer } from '../support/fictional-patient-transfer.mjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { urzadzenie, sprzatnij } from './sesja-zapisu-uprzaz.mjs';
 import { drugieOkno, oknoMagazynu, przechwycZadaniaWTle } from '../support/okno-magazynu.mjs';
@@ -16,6 +18,12 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 
+async function sharedDevice() {
+  const d = await urzadzenie();
+  d.v.lock();
+  const account = await profilTegoSamegoKonta(d.win, d.A.haslo, {label:'Wspólne fikcyjne konto wizyt', iterations:10000});
+  return { ...d, userId: account.userId, records: await czytnikRekordowTegoKonta(d.win) };
+}
 function advance(ms = 60000) {
   vi.setSystemTime(Date.now() + ms);
 }
@@ -183,7 +191,7 @@ describe('whole-visit trash in the encrypted vault', () => {
   });
 
   it('synchronizes deletion and restoration of the last visit without an older peer resurrecting any revision', async () => {
-    const { v: a } = await urzadzenie(), { v: b } = await urzadzenie(), identity = appointment(firstDay);
+    const { v: a } = await sharedDevice(), { v: b } = await sharedDevice(), identity = appointment(firstDay);
     const first = await save(a, identity, null, 48), pid = first.patientId;
     const last = await save(a, identity, pid, 49);
     const oldCopy = await a.exportSyncPayload();
@@ -210,7 +218,7 @@ describe('whole-visit trash in the encrypted vault', () => {
   });
 
   it('can restore a group received in parts only after the last member arrives', async () => {
-    const { v: author } = await urzadzenie(), { v: peer } = await urzadzenie();
+    const { v: author, records } = await sharedDevice(), { v: peer } = await sharedDevice();
     const id = appointment(firstDay), first = await save(author, id, null, 65);
     const pid = first.patientId, last = await save(author, id, pid, 66);
     await save(author, appointment(laterDay), pid, 67);
@@ -220,12 +228,12 @@ describe('whole-visit trash in the encrypted vault', () => {
     const entry = await move(author, (await active(author, pid)).find(row => row.visitId === id.visitId));
     const deletion = await author.exportSyncPayload();
     expect(deletion.snapshotTombstones.map(t => t.snapshotId).sort()).toEqual([first.snapshotId, last.snapshotId].sort());
-    await peer.mergeSyncPayload({ ...deletion, snapshotTombstones: deletion.snapshotTombstones.slice(0, 1) });
+    await peer.mergeSyncPayload(await signFictionalTransfer(records, 'full', { ...deletion, snapshotTombstones: deletion.snapshotTombstones.slice(0, 1) }));
     expect(await peer.listTrashedVisits(pid)).toEqual([]);
     expect(await peer.listTrashedSnapshots()).toEqual([]);
     await expect(restore(peer, entry)).rejects.toThrow();
     await expect(peer.restoreTrashedSnapshot(pid, deletion.snapshotTombstones[0].snapshotId)).rejects.toThrow();
-    await peer.mergeSyncPayload({ ...deletion, snapshotTombstones: deletion.snapshotTombstones.slice(1) });
+    await peer.mergeSyncPayload(await signFictionalTransfer(records, 'full', { ...deletion, snapshotTombstones: deletion.snapshotTombstones.slice(1) }));
     expect(await peer.listTrashedVisits(pid)).toMatchObject([{ trashId: entry.trashId, revisionCount: 2 }]);
     advance();
     await restore(peer, entry);
@@ -233,17 +241,17 @@ describe('whole-visit trash in the encrypted vault', () => {
   });
 
   it('treats legacy revisions inferred from the same measurement day as one reversible visit', async () => {
-    const d = await urzadzenie(), v = d.v;
+    const d = await sharedDevice(), v = d.v;
     const day = appointment(firstDay), newer = appointment(laterDay);
     const a = await save(v, day, null, 65), pid = a.patientId;
     const b = await save(v, day, pid, 66);
     await save(v, newer, pid, 67);
-    // Simulate rows actually written by a release which predates explicit visit IDs.
-    for (const row of await d.baza.listSnapshotsForUser(d.A.userId, pid)) {
+    // The local records retain authenticated ownership with the historical clinical shape (no visit field).
+    for (const row of await d.baza.listSnapshotsForUser(d.userId, pid)) {
       if (![a.snapshotId, b.snapshotId].includes(row.snapshotId)) continue;
-      const original = await v.decryptPayloadForCurrentUser(row.payloadCipher.iv, row.payloadCipher.data);
+      const original = await d.records.openSnapshot(row.patientId, row.snapshotId, row.payloadCipher);
       delete original.visit;
-      await d.baza.putSnapshotForUser(d.A.userId, { ...row, payloadCipher: await v.encryptPayloadForCurrentUser(original) });
+      await d.baza.putSnapshotForUser(d.userId, { ...row, payloadCipher: await d.records.sealSnapshot(row.patientId, row.snapshotId, original) });
     }
     const [, legacy] = await active(v, pid);
     expect(legacy).toMatchObject({ origin: 'legacy-inferred', clinicalDateISO: firstDay, revisionCount: 2 });
@@ -258,7 +266,7 @@ describe('whole-visit trash in the encrypted vault', () => {
   });
 
   it('does not let a restore from a stale trash view replace a later correction made on another device', async () => {
-    const { v: a } = await urzadzenie(), { v: b } = await urzadzenie(), id = appointment(firstDay);
+    const { v: a } = await sharedDevice(), { v: b } = await sharedDevice(), id = appointment(firstDay);
     const initial = await save(a, id, null, 53), pid = initial.patientId;
     const last = await save(a, id, pid, 54);
     await save(a, appointment(laterDay), pid, 55);

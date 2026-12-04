@@ -20,7 +20,7 @@ const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url))
 // wraca do reguły sprzed raty 4 (Zakończenie + przerwa ≥ 3 mies.), więc testy kursów sprawdzałyby starą regułę.
 const ZALEZNOSCI = {
   'vilda_sync.js': ['vilda_init.js', 'vilda_epoch_sync.js'],
-  'vilda_vault.js': ['vilda_init.js', 'vilda_sync_epoch.js'],
+  'vilda_vault.js': ['vilda_init.js', 'vilda_sync_epoch.js', 'vilda_patient_record_crypto.js', 'vilda_patient_record_history.js'],
   'vilda_realtime.js': ['vilda_init.js'],
   // Patient database UI is a declared dependency of every auth entry point.
   'vilda_auth_ui.js': ['vilda_patients_list.js'],

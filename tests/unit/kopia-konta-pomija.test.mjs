@@ -29,7 +29,7 @@ function magazyn() {
 }
 
 let licznik = 0;
-async function sejf() {
+async function sejf(zrodlo) {
   licznik += 1;
   const win = {
     crypto: globalThis.crypto, TextEncoder, TextDecoder, btoa: globalThis.btoa, atob: globalThis.atob,
@@ -42,12 +42,17 @@ async function sejf() {
   win.window = win; win.self = win; win.top = win;
   win.localStorage.setItem('vildaRetention', '0'); // retencja wyłączona: testy liczą wersje same
   loadBrowserScript('vilda_crypto.js', win);
+  win.VildaCrypto.KDF_ITERATIONS = 10000; // Ten sam koszt testowego hasła na nowym i sparowanym urządzeniu.
   loadBrowserScript('vilda_vault.js', win);
   const v = win.VildaVault;
   const baza = v.createInMemoryAdapter();
   v.setStorageAdapter(baza);
-  const haslo = `Kopia#Pomija!2026${licznik}aa`;
-  await v.createUser(haslo, { label: `kopia-${licznik}`, iterations: 10000 });
+  const haslo = zrodlo?.haslo ?? `Kopia#Pomija!2026${licznik}aa`;
+  const options = { label: `kopia-${licznik}`, iterations: 10000 };
+  if (zrodlo) {
+    const kod = await zrodlo.v.exportSyncCode(haslo);
+    await v.importSyncCode(kod, haslo, options);
+  } else await v.createUser(haslo, options);
   const [u] = await v.listUsers();
   return { v, baza, uid: u.userId, haslo };
 }
@@ -160,7 +165,7 @@ describe('P-KOPIA-POMIJA — pacjent usunięty tutaj po zrobieniu kopii', () => 
 
   it('kontrola: kopia nowsza niż usunięcie przywraca kartę jak dotąd (reguła nagrobka synchronizacji)', async () => {
     const A = await sejf();
-    const B = await sejf();
+    const B = await sejf(A);
     const x = await karta(A.v, 'Testowy', 'Jan');
     await B.v.mergeSyncPayload(await A.v.exportSyncPayload());
     await chwila(5);
@@ -266,7 +271,7 @@ describe('P-KOPIA-POMIJA — pacjent scalony tutaj z inną kartą po zrobieniu k
 
   it('nowsza poprawka notatki X z kopii trafia do jej karty docelowej Y (jak dotąd), X nie wraca', async () => {
     const A = await sejf();
-    const B = await sejf();
+    const B = await sejf(A);
     const y = await karta(A.v, 'Testowy', 'Jan');
     const x = await karta(A.v, 'Testowy', 'Jan', 'N-X');
     await B.v.mergeSyncPayload(await A.v.exportSyncPayload());
@@ -286,7 +291,7 @@ describe('P-KOPIA-POMIJA — pacjent scalony tutaj z inną kartą po zrobieniu k
 
   it('kopia z nowszą wersją X niż scalenie tutaj: X pominięty w całości, podgląd liczy tę wersję', async () => {
     const A = await sejf();
-    const B = await sejf();
+    const B = await sejf(A);
     const y = await karta(A.v, 'Testowy', 'Jan');
     const x = await karta(A.v, 'Testowy', 'Jan');
     await B.v.mergeSyncPayload(await A.v.exportSyncPayload());
@@ -323,7 +328,7 @@ describe('P-KOPIA-POMIJA — pacjent scalony tutaj z inną kartą po zrobieniu k
 
   it('scalenie w odwrotną stronę na innym urządzeniu (Y scalony z nowym X): X wchodzi ze swoimi wersjami, Y zachowuje swoje', async () => {
     const A = await sejf();
-    const B = await sejf();
+    const B = await sejf(A);
     const y = await karta(A.v, 'Testowy', 'Jan', 'N-Y');
     await B.v.mergeSyncPayload(await A.v.exportSyncPayload());
     const x = await karta(B.v, 'Testowy', 'Jan', 'N-X');
@@ -347,7 +352,7 @@ describe('P-KOPIA-POMIJA — pacjent scalony tutaj z inną kartą po zrobieniu k
 
   it('zwykłe usunięcie tutaj, a na innym urządzeniu Y scalony z X i X zapisany później: X wraca ze swoimi wersjami, nie „scalony”', async () => {
     const A = await sejf();
-    const B = await sejf();
+    const B = await sejf(A);
     const y = await karta(A.v, 'Testowy', 'Jan', 'N-Y');
     const x = await karta(A.v, 'Testowy', 'Jan', 'N-X');
     await B.v.mergeSyncPayload(await A.v.exportSyncPayload());
@@ -371,7 +376,7 @@ describe('P-KOPIA-POMIJA — pacjent scalony tutaj z inną kartą po zrobieniu k
 
   it('nagrobek z synchronizacji (usunięcie na innym urządzeniu) liczy się jak lokalny', async () => {
     const A = await sejf();
-    const B = await sejf();
+    const B = await sejf(A);
     await karta(A.v, 'Testowy', 'Adam');
     const ewa = await karta(A.v, 'Fikcyjna', 'Ewa');
     const kopia = await A.v.exportVaultBackup();
@@ -391,7 +396,7 @@ describe('P-KOPIA-POMIJA — pacjent scalony tutaj z inną kartą po zrobieniu k
     const y = await karta(A.v, 'Testowy', 'Jan');
     const x = await karta(A.v, 'Testowy', 'Jan', 'N-X tylko w kopii');
     const kopia = await A.v.exportVaultBackup();
-    const C = await sejf();
+    const C = await sejf(A);
     const ladunek = await A.v.exportSyncPayload();
     await C.v.mergeSyncPayload({ ...ladunek, patientNotes: [] });
     await chwila(5);
@@ -407,14 +412,25 @@ describe('P-KOPIA-POMIJA — pacjent scalony tutaj z inną kartą po zrobieniu k
 });
 
 describe('P-KOPIA-POMIJA — strażnik wersji innej karty i kontrole', () => {
-  it('wersja z kopii, która należy tu do innej karty, nie jest zabierana tej karcie', async () => {
+  async function przeniesionaWersja() {
     const A = await sejf();
-    const z = await karta(A.v, 'Testowy', 'Adam');
+    const s = await A.v.savePatient(zapis('Testowy', 'Adam', [60]), {dedup:false});
+    const z = s.patientId;
     const y = await karta(A.v, 'Fikcyjna', 'Ewa');
     const kopia = await A.v.exportVaultBackup();
-    // Wersja Z leży teraz pod Y (sztucznie, przez magazyn) — jak po przepięciu wersji przez scalenie.
-    const [s] = await A.baza.listSnapshotsForUser(A.uid, z);
-    await A.baza.putSnapshotForUser(A.uid, { ...s, patientId: y });
+    const inne = await sejf();
+    await inne.v.importPatientFromEnvelope(await A.v.exportPatientEnvelope(z), A.haslo);
+    await inne.v.savePatient(zapis('Testowy', 'Adam', [67]), {patientId:z, dedup:false});
+    await inne.v.moveSnapshotToTrash(z,s.snapshotId);
+    const nowa = await inne.v.exportPatientEnvelope(z);
+    await A.v.mergePatients(z,y);
+    await A.v.importPatientFromEnvelope(nowa,inne.haslo);
+    expect((await A.v.getPatient(y)).snapshots.find(row => row.snapshotId === s.snapshotId).payload.visit.patientId).toBe(y);
+    expect((await A.v.getPatient(z)).snapshots.map(row => row.snapshotId)).not.toContain(s.snapshotId);
+    return {A,z,y,kopia,s};
+  }
+  it('wersja z kopii, która należy tu do innej karty, nie jest zabierana tej karcie', async () => {
+    const {A,z,y,kopia,s} = await przeniesionaWersja();
     const przed = await stan(A);
     expect(przed[y].wersje).toContain(s.snapshotId);
 
@@ -428,12 +444,7 @@ describe('P-KOPIA-POMIJA — strażnik wersji innej karty i kontrole', () => {
   });
 
   it('wersja z kopii leżąca tu w koszu innej karty: nie wraca pod tę kartę i nie znika z kosza', async () => {
-    const A = await sejf();
-    const z = await karta(A.v, 'Testowy', 'Adam');
-    const y = await karta(A.v, 'Fikcyjna', 'Ewa');
-    const kopia = await A.v.exportVaultBackup();
-    const [s] = await A.baza.listSnapshotsForUser(A.uid, z);
-    await A.baza.putSnapshotForUser(A.uid, { ...s, patientId: y });
+    const {A,y,kopia,s} = await przeniesionaWersja();
     await A.v.moveSnapshotToTrash(y, s.snapshotId);
     const przed = await stan(A);
     const wKoszu = await kosz(A);
@@ -527,7 +538,7 @@ describe('P-KOPIA-POMIJA — strażnik wersji innej karty i kontrole', () => {
   it('kontrola: nowi pacjenci i nowe wersje istniejących kart dochodzą jak dotąd', async () => {
     const A = await sejf();
     const p1 = await karta(A.v, 'Testowy', 'Adam', 'N-P1');
-    const C = await sejf();
+    const C = await sejf(A);
     await C.v.mergeSyncPayload(await A.v.exportSyncPayload());
     await chwila(5);
     await A.v.savePatient(zapis('Testowy', 'Adam', [60, 66, 72]), { patientId: p1, dedup: false });
@@ -563,7 +574,7 @@ describe('P-KOPIA-POMIJA — karta opróżniona tu przy synchronizacji z urządz
      znika z nagrobkiem z ładunku — A pomija X jako scalonego z Y, tak samo jak urządzenie, które scaliło. Kontrola:
      wersja d zapisana po scaleniu (kopia nowsza niż nagrobek) — X wchodzi na obu (D-4 A). */
   async function przygotuj(dPoScaleniu) {
-    const A = await sejf(), B = await sejf(), C = await sejf();
+    const A = await sejf(), B = await sejf(A), C = await sejf(A);
     const x = await karta(A.v, 'Testowy', 'Jan');
     await C.v.mergeSyncPayload(await A.v.exportSyncPayload());
     const y = await karta(A.v, 'Testowy', 'Jan');

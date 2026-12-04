@@ -1,3 +1,5 @@
+import { czytnikRekordowTegoKonta, profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
+import { signFictionalTransfer } from '../support/fictional-patient-transfer.mjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -25,6 +27,7 @@ function makeStorage() {
 
 let licznik = 0;
 const adaptery = new WeakMap();
+const okna = new WeakMap();
 
 async function urzadzenie() {
   licznik += 1;
@@ -50,7 +53,8 @@ async function urzadzenie() {
   const pamiec = v.createInMemoryAdapter();
   v.setStorageAdapter(pamiec);
   adaptery.set(v, pamiec);
-  await v.createUser(`Kosz#Zapisow!2026${licznik}aa`, { label: `dev${licznik}`, iterations: 10000 });
+  okna.set(v,win);
+  await profilTegoSamegoKonta(win,`Kosz#Zapisow!2026${licznik}aa`, { label: `dev${licznik}`, iterations: 10000 });
   return v;
 }
 
@@ -247,12 +251,12 @@ describe('kosz w synchronizacji (dwa urządzenia)', () => {
     // B zna kartę tylko z pomylonego zapisu (jak po retencji).
     const tylkoZly = JSON.parse(JSON.stringify(ladunek));
     tylkoZly.patients[0].snapshots = tylkoZly.patients[0].snapshots.filter((s) => s.snapshotId === zly);
-    await B.mergeSyncPayload(tylkoZly);
+    await B.mergeSyncPayload(await signFictionalTransfer(czytnikRekordowTegoKonta(okna.get(A)),'full',tylkoZly));
     przesunZegar(DZIEN);
     await A.moveSnapshotToTrash(patientId, zly);
     const doB = await A.exportSyncPayload();
     doB.patients = [];
-    await B.mergeSyncPayload(doB);
+    await B.mergeSyncPayload(await signFictionalTransfer(czytnikRekordowTegoKonta(okna.get(A)),'full',doB));
     expect(await idWersji(B, patientId)).toEqual([zly]);
   });
 });

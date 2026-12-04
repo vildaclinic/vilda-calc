@@ -254,7 +254,7 @@ describe('Global search signals and strict reads with the real encrypted vault',
     const original = d.adapter.listPatientsForUser.bind(d.adapter); let damaged = true;
     vi.spyOn(d.adapter, 'listPatientsForUser').mockImplementation(async user => (await original(user)).map(record => damaged ? { ...record, headerCipher: { ...record.headerCipher, data: 'AAAA' } } : record));
     const search = d.win.VildaGlobalSearch.create(); services.push(search); const reads = vi.spyOn(d.vault, 'listPatients');
-    await expect(search.search('Czytelny')).rejects.toMatchObject({ code: 'GLOBAL_SEARCH_READ_FAILED', cause: { name: 'OperationError' } });
+    await expect(search.search('Czytelny')).rejects.toMatchObject({ code: 'GLOBAL_SEARCH_READ_FAILED', cause: { code: 'PATIENT_RECORD_INVALID' } });
     damaged = false; expect(await search.search('Czytelny')).toHaveLength(1); expect(reads).toHaveBeenCalledTimes(2);
     await search.search('Pacjent'); expect(reads).toHaveBeenCalledTimes(2);
   });

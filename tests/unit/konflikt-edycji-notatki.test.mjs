@@ -1,3 +1,4 @@
+import { profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
 import { describe, expect, it } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
@@ -36,15 +37,15 @@ function loadDevice() {
   loadBrowserScript('vilda_vault.js', win);
   const vault = win.VildaVault;
   vault.setStorageAdapter(vault.createInMemoryAdapter());
-  return vault;
+  return win;
 }
 
 let licznik = 0;
 async function sejf(label) {
   licznik += 1;
-  const v = loadDevice();
-  await v.createUser(`Konflikt#Rata3!${label}${licznik}`, { label, iterations: 10000 });
-  return v;
+  const win = loadDevice();
+  await profilTegoSamegoKonta(win,`Konflikt#Rata3!${label}${licznik}`, { label, iterations: 10000 });
+  return win.VildaVault;
 }
 const syncTo = async (cel, zrodlo) => cel.mergeSyncPayload(await zrodlo.exportSyncPayload());
 

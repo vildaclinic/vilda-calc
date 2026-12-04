@@ -6,8 +6,8 @@ import { sztucznyZegar, przesunZegar, zegar, urzadzenie, jan, zapisz, sync, rund
 //
 // Reguła. „Już w karcie” ({ alreadyInCard: true }: bez zapisu wersji, tylko zdjęcie nieaktualnego wpisu kosza) — tylko
 // gdy wersja w karcie zmieniona PO usunięciu i po przycięciu (chwila zmiany rekordu późniejsza niż Bkz_ostatnie wpisu)
-// ORAZ jej treść nie jest starsza niż treść kosza (chwila treści S4, _contentAtISO). Gdy treści karty nie da się
-// odczytać — decyduje sama chwila zmiany. W każdym innym przypadku jeden zapis przywrócenia:
+// ORAZ jej treść nie jest starsza niż treść kosza (chwila treści S4, _contentAtISO). Błąd potwierdzenia karty
+// lub wpisu kosza przerywa operację przed zapisem. Po potwierdzeniu obu wersji zapis przywrócenia obejmuje:
 //   - treść nowsza z dwóch (karta albo kosz) po chwili treści S4, przy równej — porządek wersji;
 //   - gwiazdka: najpóźniejszy z rejestrów karty, treści kosza i nagrobka;
 //   - updatedAtISO = stempel późniejszy niż treść kosza, wersja w karcie i usunięcie (Bpp_chwilaZmiany),
@@ -23,7 +23,7 @@ import { sztucznyZegar, przesunZegar, zegar, urzadzenie, jan, zapisz, sync, rund
 // i C; P daje s1 do kosza (s2 ostatnią wersją karty P); K z zegarem 10 min do przodu daje s2 do kosza; P dostaje kosz K
 // (s2 zostaje w karcie P jako ostatnia wersja i jest w koszu) i poprawia s2 na 78 kg — chwila poprawki przed chwilą
 // usunięcia K. Stan „w karcie i w koszu” po A10 (N5, N-bez-odczytu a) odtwarzamy jak w kosz-przywroc-nowsza.test.mjs:
-// lista kosza sprzed przywrócenia wraca do metadanych konta. Treść nieczytelną — obcym wektorem IV w rekordzie wersji.
+// lista kosza sprzed przywrócenia wraca do metadanych konta. Awarię odczytu jednego autentycznego rekordu symuluje atrapa WebCrypto.
 //
 // Co na tych testach daje STARY kod (baza ae1ac892: alreadyInCard dla każdej wersji w karcie nowszej po chwili zmiany
 // rekordu) — zmierzone tym plikiem na kopii sejfu bazy poza repozytorium: cały plik 19 czerwonych, 8 zielonych (27);
@@ -80,12 +80,27 @@ async function wstawListe(v, l) {
   const meta = await v.__px.getUserMeta(v.__uid);
   await v.__px.putUserMeta(v.__uid, { ...meta, snapshotTombstones: JSON.parse(JSON.stringify(l)) });
 }
-// Treść wersji sid w karcie nieczytelna: obcy wektor IV (z wpisu kosza) — AES-GCM odrzuca szyfr.
-async function zepsujTresc(v, pid, sid) {
-  const rek = (await v.__px.listSnapshotsForUser(v.__uid, pid)).find((s) => s.snapshotId === sid);
-  const obcy = (await lista(v)).find((e) => e.payloadCipher && e.payloadCipher.iv !== rek.payloadCipher.iv).payloadCipher;
-  await v.__px.putSnapshotForUser(v.__uid, { ...rek, payloadCipher: { ...rek.payloadCipher, iv: obcy.iv } });
-  expect((await wersja(v, pid, sid)).payload, 'kontrola: treść wersji w karcie nieczytelna').toBeNull();
+// Tracimy czasowo dostęp do odczytu dokładnie jednego prawdziwego szyfrogramu.
+// Pozostałe fikcyjne rekordy, także na drugim urządzeniu, pozostają dostępne.
+async function sprawdzOdmowe(d, cipher) {
+  const live = () => d.P.__px.getSnapshotForUser(d.P.__uid,d.sid);
+  const przed = {wersja:await live(),lista:await lista(d.P)};
+  const subtle = globalThis.crypto.subtle;
+  const decrypt = subtle.decrypt.bind(subtle);
+  let trafienia = 0;
+  const spy = vi.spyOn(subtle, 'decrypt').mockImplementation((algorithm, ...args) => {
+    if (algorithm.name === 'AES-GCM' && Buffer.from(algorithm.iv).toString('base64') === cipher.iv) {
+      trafienia += 1;
+      throw new DOMException('Fikcyjny, przejściowy błąd odczytu', 'OperationError');
+    }
+    return decrypt(algorithm, ...args);
+  });
+  zeruj([d.P]);
+  try { await expect(d.P.restoreTrashedSnapshot(d.pid,d.sid)).rejects.toMatchObject({code:'PATIENT_RECORD_INVALID'}); }
+  finally {spy.mockRestore();}
+  expect(trafienia).toBeGreaterThan(0);
+  expect(d.P.__licz).toEqual({karty:0,wersje:0,lista:0});
+  expect({wersja:await live(),lista:await lista(d.P)}).toEqual(przed);
 }
 
 // P-KOSZ-PO-KLUCZU (E3, Q8, sejf 231): ostatnia wersja karty, którą nagrobek oszczędza, przyjmuje w scaleniu nowszą
@@ -298,8 +313,8 @@ describe('P-PRZYWROC-Z-KARTY: „Przywróć” wersji, która jest w karcie i w 
   });
 });
 
-describe('P-PRZYWROC-Z-KARTY: wersja w karcie nieczytelna — decyduje sama chwila zmiany', () => {
-  it('N-bez-odczytu (a) wersja zmieniona po usunięciu (A10 po zwykłym przywróceniu), treść karty nieczytelna → „już w karcie”, bez zapisu wersji, wpis znika z kosza (kontrola, jak dotąd)', async () => {
+describe('P-PRZYWROC-Z-KARTY: potwierdzenie wersji przed zapisem i ponowne przywrócenie', () => {
+  it('N-bez-odczytu (a) wersja zmieniona po usunięciu (A10 po zwykłym przywróceniu), odmowa przy nieczytelnej karcie; po odzyskaniu odczytu „już w karcie”, bez zapisu wersji, wpis znika z kosza (kontrola, jak dotąd)', async () => {
     sztucznyZegar();
     const d = await jan2();
     przesunZegar(M); await d.P.moveSnapshotToTrash(d.pid, d.sid); // s1 zostaje w karcie: zwykłe przywrócenie
@@ -307,7 +322,7 @@ describe('P-PRZYWROC-Z-KARTY: wersja w karcie nieczytelna — decyduje sama chwi
     przesunZegar(M);
     expect((await d.P.restoreTrashedSnapshot(d.pid, d.sid)).alreadyInCard, 'kontrola: zwykłe przywrócenie').toBeUndefined();
     await wstawListe(d.P, listaPrzed);
-    await zepsujTresc(d.P, d.pid, d.sid);
+    await sprawdzOdmowe(d,(await d.P.__px.getSnapshotForUser(d.P.__uid,d.sid)).payloadCipher);
     const rek = (await d.P.__px.listSnapshotsForUser(d.P.__uid, d.pid)).find((s) => s.snapshotId === d.sid);
     zeruj([d.P]);
     przesunZegar(M);
@@ -317,13 +332,13 @@ describe('P-PRZYWROC-Z-KARTY: wersja w karcie nieczytelna — decyduje sama chwi
       .toEqual({ juz: true, wersje: 0, rev: rek.rev, upd: rek.updatedAtISO, kosz: false });
   });
 
-  it('N-bez-odczytu (b) PRZ0 z nieczytelną treścią karty (usunięcie K później niż zmiana karty) → zapis treści kosza 23 z rev 2, stempel później niż usunięcie, kosz pusty', async () => {
+  it('N-bez-odczytu (b) PRZ0, odmowa przy nieczytelnej karcie; po ponowieniu przywrócona potwierdzona nowsza poprawka 78 z rev 2, stempel później niż usunięcie, kosz pusty', async () => {
     const d = await prz0();
-    await zepsujTresc(d.P, d.pid, d.sid);
+    await sprawdzOdmowe(d,(await d.P.__px.getSnapshotForUser(d.P.__uid,d.sid)).payloadCipher);
     const w = await d.P.restoreTrashedSnapshot(d.pid, d.sid);
     const po = await wersja(d.P, d.pid, d.sid);
     expect({ juz: w.alreadyInCard === true, karta: opis(po), sav: po.savedAtISO, kosz: !!(await wKoszu(d.P, d.sid)) })
-      .toEqual({ juz: false, karta: { masa: 23, pin: false, rev: 2 }, sav: d.savWpisu, kosz: false });
+      .toEqual({ juz: false, karta: { masa: 78, pin: false, rev: 2 }, sav: d.savWpisu, kosz: false });
     expect(po.updatedAtISO > d.usunieto, 'stempel później niż usunięcie K').toBe(true);
   });
 });
@@ -454,10 +469,10 @@ describe('P-PRZYWROC-Z-KARTY: przycięcie, gwiazdka, chwila zmiany i seq (testy 
   it('N-221-odepnij: P przypina s2 (K na 221 zna gwiazdkę) i daje s1 do kosza; K (221) odpina s2 i daje do kosza; P (karta 23*) dostaje kosz → zapis 23 bez gwiazdki z rev 3; na trzech karta 23', async () => {
     sztucznyZegar();
     const P = await urzadzenie('P'), K = await urzadzenie('K', 'S221'), C = await urzadzenie('C');
-    const s1 = await zapisz(K, jan(120, 20));
+    const s1 = await zapisz(P, jan(120, 20));
     const pid = s1.patientId;
-    const sid = (await zapisz(K, jan(125, 23), { patientId: pid })).snapshotId;
-    await sync(K, P); await sync(K, C);
+    const sid = (await zapisz(P, jan(125, 23), { patientId: pid })).snapshotId;
+    await sync(P, K); await sync(P, C);
     przesunZegar(M); await P.setSnapshotPinned(pid, sid, true); await sync(P, K);
     przesunZegar(M); await P.moveSnapshotToTrash(pid, s1.snapshotId);
     przesunZegar(M); await K.setSnapshotPinned(pid, sid, false);
@@ -639,18 +654,21 @@ describe('P-PRZYWROC-Z-KARTY: wyścig z listą kosza i błąd szyfrowania (testy
 
   // M41 (szyfr zapasowy zawsze z wpisu kosza): przy błędzie szyfrowania treść kosza 23 zastępuje nowszą treść karty 78.
   // Baza: „już w karcie” bez szyfrowania (78 z rev 1) — czerwony na kontroli.
-  it('N-błąd-szyfrowania: PRZ0, szyfrowanie nowej treści przywrócenia zawodzi raz → zapis z dotychczasowym szyfrem treści karty (78), nie treści kosza; rev 2', async () => {
+  it('N-błąd-szyfrowania: PRZ0, odmowa po błędzie szyfrowania zachowuje obie wersje; ponowienie zapisuje nowszą poprawkę 78 z rev 2', async () => {
     const d = await prz0();
-    const szyfruj = vi.spyOn(globalThis.crypto.subtle, 'encrypt').mockRejectedValueOnce(new Error('chwilowy błąd WebCrypto'));
-    let w, wywolania;
-    try { w = await d.P.restoreTrashedSnapshot(d.pid, d.sid); wywolania = szyfruj.mock.calls.length; } finally { szyfruj.mockRestore(); }
-    const po = await wersja(d.P, d.pid, d.sid);
-    expect(wywolania, 'kontrola: „Przywróć” szyfrowało nową treść').toBeGreaterThan(0);
+    const before=await d.P.__px.getSnapshotForUser(d.P.__uid,d.sid), trash=await lista(d.P);
+    const szyfruj=vi.spyOn(globalThis.crypto.subtle,'encrypt').mockRejectedValueOnce(new Error('chwilowy błąd WebCrypto'));
+    try { await expect(d.P.restoreTrashedSnapshot(d.pid,d.sid)).rejects.toThrow('chwilowy błąd WebCrypto'); }
+    finally { szyfruj.mockRestore(); }
+    expect(await d.P.__px.getSnapshotForUser(d.P.__uid,d.sid)).toEqual(before);
+    expect(await lista(d.P)).toEqual(trash);
+    const w=await d.P.restoreTrashedSnapshot(d.pid,d.sid);
+    const po=await wersja(d.P,d.pid,d.sid);
     expect({
       juz: w.alreadyInCard === true, karta: opis(po), kosz: !!(await wKoszu(d.P, d.sid)),
-      szyfrKarty: po.payload._contentAtISO === d.karta.payload._contentAtISO,
-    }, 'zapis z dotychczasowym szyfrem karty (chwila treści z poprawki 78)')
-      .toEqual({ juz: false, karta: { masa: 78, pin: false, rev: 2 }, kosz: false, szyfrKarty: true });
+      stempel: po.payload._contentAtISO === po.updatedAtISO && po.updatedAtISO > d.usunieto,
+    }, 'potwierdzony zapis nowszej poprawki po ponowieniu')
+      .toEqual({ juz: false, karta: { masa: 78, pin: false, rev: 2 }, kosz: false, stempel: true });
   });
 });
 
@@ -747,17 +765,8 @@ describe('P-PRZYWROC-Z-KARTY: rejestr gwiazdki z jego chwilą i nieczytelna tre�
     expect(await widoki({ P: d.P, K: d.K, C: d.C, D }, d.sid)).toEqual({ P: 'karta 60', K: 'karta 60', C: 'karta 60', D: 'karta 60' });
   });
 
-  // Treść wpisu kosza nieczytelna na tym urządzeniu (obcy wektor IV). Wygrywa treść, której nie da się tu odczytać —
-  // „Przywróć” odmawia bez zapisu ('nieczytelny'), a nowsza czytelna kopia zostaje na innych urządzeniach i tam da się
-  // ją przywrócić. Treść karty nowsza — zapis treści karty. Dotąd (baza) zapis nieczytelnego szyfru w karcie, a eksport
-  // synchronizacji z tego urządzenia przestawał działać — czerwony (pierwszy i trzeci test).
   async function koszNieczytelny(d) {
-    const meta = await d.P.__px.getUserMeta(d.P.__uid);
-    const rek = (await d.P.__px.listSnapshotsForUser(d.P.__uid, d.pid)).find((s) => s.snapshotId === d.s1) ||
-      (await d.P.__px.listSnapshotsForUser(d.P.__uid, d.pid))[0];
-    await d.P.__px.putUserMeta(d.P.__uid, { ...meta, snapshotTombstones: meta.snapshotTombstones.map((x) => (x.snapshotId === d.sid
-      ? { ...x, payloadCipher: { ...x.payloadCipher, iv: rek.payloadCipher.iv } } : x)) });
-    expect((await wKoszu(d.P, d.sid)).payload, 'kontrola: treść wpisu kosza na P nieczytelna').toBeNull();
+    await sprawdzOdmowe(d,(await wpis(d.P,d.sid)).payloadCipher);
   }
   it('N-kosz-nieczytelny: P (karta 78, ostatnia wersja) dostaje kosz K z późniejszą poprawką 74 na sejfie 230, treść wpisu kosza na P nieczytelna → odmowa bez zapisu; „Przywróć” na K → na trzech karta 74', async () => {
     sztucznyZegar();
@@ -768,13 +777,7 @@ describe('P-PRZYWROC-Z-KARTY: rejestr gwiazdki z jego chwilą i nieczytelna tre�
     przesunZegar(M); await d.K.moveSnapshotToTrash(d.pid, d.sid);
     await odbiorNa230(d.P, d.pid, d.sid, () => sync(d.K, d.P));
     await koszNieczytelny(d);
-    const przed = { karta: opis(await wersja(d.P, d.pid, d.sid)), lista: JSON.stringify(await lista(d.P)) };
-    expect(przed.karta, 'kontrola: P — karta 78').toEqual({ masa: 78, pin: false, rev: 1 });
-    przesunZegar(M);
-    let w;
-    try { w = await d.P.restoreTrashedSnapshot(d.pid, d.sid); } catch (er) { w = { kod: er.code, msg: er.message }; }
-    expect({ w, karta: opis(await wersja(d.P, d.pid, d.sid)), lista: JSON.stringify(await lista(d.P)) }, 'odmowa na P, bez zapisu')
-      .toEqual({ w: { kod: 'nieczytelny', msg: 'Treści tego zapisu w koszu nie da się odczytać na tym urządzeniu.' }, ...przed });
+    expect(opis(await wersja(d.P, d.pid, d.sid)), 'kontrola: P — karta 78').toEqual({ masa: 78, pin: false, rev: 1 });
     przesunZegar(M);
     expect((await d.K.restoreTrashedSnapshot(d.pid, d.sid)).alreadyInCard, '„Przywróć” na K: zapis').toBeUndefined();
     przesunZegar(M);
@@ -804,9 +807,10 @@ describe('P-PRZYWROC-Z-KARTY: rejestr gwiazdki z jego chwilą i nieczytelna tre�
     await sync(d.K, d.P);
     await koszNieczytelny(d);
     przesunZegar(M);
-    let w;
-    try { w = await d.P.restoreTrashedSnapshot(d.pid, d.sid); } catch (er) { w = { kod: er.code }; }
-    expect({ w, wKarcie: await wersja(d.P, d.pid, d.sid), wKoszu: !!(await wKoszu(d.P, d.sid)) })
-      .toEqual({ w: { kod: 'nieczytelny' }, wKarcie: null, wKoszu: true });
+    expect(await wersja(d.P,d.pid,d.sid)).toBeNull();
+    expect((await wKoszu(d.P,d.sid)).payload.user.weight).toBe(23);
+    await d.P.restoreTrashedSnapshot(d.pid,d.sid);
+    expect((await wersja(d.P,d.pid,d.sid)).payload.user.weight).toBe(23);
+    expect(await wKoszu(d.P,d.sid)).toBeNull();
   });
 });

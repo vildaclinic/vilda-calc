@@ -348,7 +348,10 @@ test('preview workspace: reference select mirrors native radios, restore, fallba
     .filter(([name]) => name === 'dataSource'))).toEqual([['dataSource', 'PALCZEWSKA']]);
   await page.evaluate(() => window.VildaHomeWorkspace.refresh());
   expect(await collect(page)).toEqual(payload);
-  const manualId = await page.evaluate(async record => (await window.VildaVault.savePatient(record, { dedup: false })).patientId, payload);
+  const manualId = await page.evaluate(async ({record, patientId}) =>
+    (await window.VildaVault.savePatient(record, {patientId, dedup: false})).patientId,
+    {record: payload, patientId: fixture.ids.a});
+  expect(manualId).toBe(fixture.ids.a);
   await loadPatient(page, fixture.ids.b, 'restore');
   await settledRestore(page);
   await loadPatient(page, manualId, 'restore');

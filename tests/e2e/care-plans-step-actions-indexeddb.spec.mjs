@@ -12,7 +12,7 @@ async function fictionalNativeVault(page, { binaryCipher = false } = {}) {
     body: '<!doctype html><meta charset="utf-8"><title>Fikcyjny test transakcji planu</title>'
       + '<script>localStorage.setItem("vildaRetention", "0")</script>'
       + '<script src="/vilda_crypto.js"></script><script src="/vilda_retention.js"></script>'
-      + '<script src="/vilda_care_plan_model.js"></script><script src="/vilda_vault.js"></script>',
+      + '<script src="/vilda_care_plan_model.js"></script><script src="/vilda_patient_record_crypto.js"></script><script src="/vilda_patient_record_history.js"></script><script src="/vilda_vault.js"></script>',
   }));
   await page.goto(PAGE);
   await page.waitForFunction(() => Boolean(window.VildaVault?.mutateCarePlan));
@@ -166,7 +166,7 @@ for (const binaryCipher of [false, true]) {
     expect(result.plan.steps.find(step => step.id === created.stepId)).toMatchObject({ state: 'done',
       resultNoteId: created.sourceId, completedDateISO: '2026-10-28', description: 'Fikcyjne niezmienione ustalenia kroku.' });
     const state = await nativeState(page);
-    expect(state.databaseVersion).toBe(5);
+    expect(state.databaseVersion).toBe(6);
     expect(state.after.find(note => note.id === created.sourceId)).toEqual(state.before.find(note => note.id === created.sourceId));
     expect(state.trace.commits).toHaveLength(1);
     const commit = state.trace.events.filter(event => event.tx === state.trace.commits[0]);

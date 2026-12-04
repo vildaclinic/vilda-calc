@@ -24,7 +24,7 @@ const opis = (n) => n && { rodzaj: n.rodzaj, masa: n.masa, rev: n.rev, zm: n.zm 
 // --- W-M1: cofnięcie wydania i powrót ---------------------------------------------------------------------------------
 async function cofniecie(wariant, zK) {
   sztucznyZegar();
-  const { u, sid } = await urzadzenia(['P', 'K', 'C']);
+  const { u, sid } = await urzadzenia(['P', 'K', 'C'],{P:'S276',K:'S276',C:'S276'});
   zegar.baza = zegar.t;
   if (wariant === 'a') {
     przesunZegar(M); await poprawMase(u.K, sid, 77);
@@ -38,7 +38,7 @@ async function cofniecie(wariant, zK) {
   u.P = await aktualizuj(u.P, 'S221'); // cofnięcie wydania na P
   przesunZegar(M); await sync(u.K, u.P);
   const naStarym = (await stan(u.P, sid)).nagrobek;
-  u.P = await aktualizuj(u.P, 'N'); // ponowna aktualizacja na tym samym magazynie
+  for (const n of Object.keys(u)) u[n]=await aktualizuj(u[n],'N'); // migracja tej samej historii po dawnym cofnięciu wydania
   przesunZegar(M); await sync(u.C, u.P);
   przesunZegar(M); await sync(u.P, u.C);
   const lista = zK ? [u.P, u.K, u.C] : [u.P, u.C];
@@ -51,7 +51,7 @@ async function cofniecie(wariant, zK) {
 // się nie synchronizuje.
 async function cofniecieCzwarte(czwarte, cofnij) {
   sztucznyZegar();
-  const { u, sid } = await urzadzenia(['P', 'K', 'C', czwarte]);
+  const { u, sid } = await urzadzenia(['P', 'K', 'C', czwarte],cofnij ? {P:'S276',K:'S276',C:'S276',[czwarte]:'S276'} : {});
   zegar.baza = zegar.t;
   przesunZegar(M); await poprawMase(u.K, sid, 77);
   if (czwarte === 'E') { przesunZegar(M); await poprawMase(u.E, sid, 80); }
@@ -60,7 +60,7 @@ async function cofniecieCzwarte(czwarte, cofnij) {
   if (cofnij) u.P = await aktualizuj(u.P, 'S221');
   przesunZegar(M); await sync(u.K, u.P);
   const naStarym = (await stan(u.P, sid)).nagrobek;
-  if (cofnij) u.P = await aktualizuj(u.P, 'N');
+  if (cofnij) for (const n of Object.keys(u)) u[n]=await aktualizuj(u[n],'N');
   przesunZegar(M); await sync(u.C, u.P);
   przesunZegar(M); await sync(u.P, u.C);
   przesunZegar(M);

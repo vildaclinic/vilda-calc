@@ -1,3 +1,4 @@
+import {createFictionalRecordUser, bindFictionalRecordDevice} from './fictional-patient-transfer.mjs';
 // Uprząż okna magazynu kolejki: konta A i B, sprawdzenia sesji (P-SESJA-ZAPISU)
 //
 // Okno przeglądarki z prawdziwym sejfem (okno() z tests/unit/sesja-zapisu-uprzaz.mjs: vilda_crypto.js,
@@ -444,15 +445,16 @@ export async function oknoMagazynu(opcje = {}) {
   const konta = opcje.konta || 'AB';
   if (!opcje.istniejace) {
     if (konta.includes('B')) {
-      B.userId = (await bezPrzegladu(() => v.createUser(HASLO_B, { label: 'Fikcyjny Lekarz B', iterations: 1000, ...tryb('B') }))).userId;
+      B.userId = (await bezPrzegladu(() => createFictionalRecordUser(win,B,HASLO_B, { label: 'Fikcyjny Lekarz B', iterations: 1000, ...tryb('B') }))).userId;
       stan.nrSesji += 1;
       await tlo();
       zablokuj();
     }
-    A.userId = (await bezPrzegladu(() => v.createUser(HASLO_A, { label: 'Fikcyjna Lekarka A', iterations: 1000, ...tryb('A') }))).userId;
+    A.userId = (await bezPrzegladu(() => createFictionalRecordUser(win,A,HASLO_A, { label: 'Fikcyjna Lekarka A', iterations: 1000, ...tryb('A') }))).userId;
     stan.nrSesji += 1;
     await tlo();
   }
+  if (opcje.istniejace) { bindFictionalRecordDevice(win,A); bindFictionalRecordDevice(win,B); }
   const naKoniec = opcje.zaloguj === undefined ? 'A' : opcje.zaloguj;
   if (opcje.istniejace && naKoniec) await zaloguj(naKoniec);
   else if (!opcje.istniejace && naKoniec === 'B') await zaloguj('B');

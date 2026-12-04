@@ -42,7 +42,7 @@
 // Przeładowanie strony z aktywnym pytaniem przed opuszczeniem: location.reload() wywołane w stronie (zegar 0 ms) i czekanie
 // na okno beforeunload; „dokument ten sam” — znacznik okna z chwili przed przeładowaniem. Zamknięcie: page.close
 // ({ runBeforeUnload: true }). „Karta ze starszą wersją aplikacji” — strona tego samego pochodzenia bez sejfu
-// (polityka-prywatnosci.html) z połączeniem indexedDB.open('vilda_user_<uid>', 5) bez obsługi versionchange; „strona poza
+// (polityka-prywatnosci.html) z połączeniem indexedDB.open('vilda_user_<uid>') bez obsługi versionchange; „strona poza
 // aplikacją” — robots.txt.
 //
 // EKSPORTY
@@ -422,7 +422,7 @@ async function kartaStarszejWersji(kontekst, adres, uid) {
   const o = await kontekst.newPage();
   await o.goto(`${adres}polityka-prywatnosci.html`, { waitUntil: 'load' });
   await o.evaluate((u) => new Promise((ok, zle) => {
-    const q = indexedDB.open(`vilda_user_${u}`, 5);
+    const q = indexedDB.open(`vilda_user_${u}`);
     q.onsuccess = () => { window.__polaczenie = q.result; ok(); };
     q.onerror = () => zle(q.error);
   }), uid);

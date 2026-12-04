@@ -45,7 +45,7 @@
 // sztucznym zegarze (vi.useFakeTimers({ toFake: ['Date'] })). Dane fikcyjne („Testowy Jan”, „Testowa Ola”).
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
-import { zegar, sztucznyZegar, przesunZegar, urzadzenie as urzadzenieU, jan as janU, zapisz, gdzie, doKosza, sync, rundy } from './polkrata-uprzaz.mjs';
+import { profilTegoSamegoKonta, zegar, sztucznyZegar, przesunZegar, urzadzenie as urzadzenieU, jan as janU, zapisz, gdzie, doKosza, sync, rundy } from './polkrata-uprzaz.mjs';
 import { ola } from './s4d7-wspolne.mjs';
 
 Error.stackTraceLimit = 100;
@@ -99,7 +99,7 @@ async function urzadzenie(nazwa) {
       };
     },
   }));
-  await v.createUser(`Koszt#Kosza!2026${nr}aa`, { label: `${nazwa}${nr}`, iterations: 1000 });
+  await profilTegoSamegoKonta(win,`Koszt#Kosza!2026${nr}aa`, { label: `${nazwa}${nr}`, iterations: 1000 });
   const [uz] = await v.listUsers();
   return { v, licz, baza, uid: uz.userId, zeruj() { for (const k of Object.keys(licz)) delete licz[k]; } };
 }

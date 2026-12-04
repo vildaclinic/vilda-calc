@@ -1,3 +1,4 @@
+import { profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
 import { createRequire } from 'node:module';
 import { describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
@@ -16,7 +17,7 @@ function storage() {
     get length() { return data.size; } };
 }
 let counter = 0;
-async function device(createUser = true) {
+async function device(createUser = true, independent = false) {
   const win = {
     crypto: globalThis.crypto, TextEncoder, TextDecoder, btoa: globalThis.btoa, atob: globalThis.atob,
     localStorage: storage(), sessionStorage: storage(), setTimeout, clearTimeout,
@@ -27,7 +28,11 @@ async function device(createUser = true) {
   const vault = win.VildaVault, adapter = vault.createInMemoryAdapter();
   vault.setStorageAdapter(adapter);
   const password = `Fikcyjny#AMHref!${++counter}`;
-  if (createUser) await vault.createUser(password, { label: 'Fikcyjny sejf odniesień AMH', iterations: 10000 });
+  if (createUser) {
+    const options = { label: 'Fikcyjny sejf odniesień AMH', iterations: 10000 };
+    if (independent) await vault.createUser(password,options);
+    else await profilTegoSamegoKonta(win,password,options);
+  }
   return { win, vault, adapter, password };
 }
 function result(value = '0.45', extra = {}) {
@@ -118,7 +123,7 @@ describe('Educational AMH reference through encrypted notes, visits and history'
   });
 
   it('round-trips sync, encrypted patient export/import and a whole-vault backup without changing the recorded source', async () => {
-    const source = await device(), target = await device(), imported = await device(), restored = await device(false);
+    const source = await device(), target = await device(), imported = await device(true, true), restored = await device(false);
     const note = await save(source);
     const legacy = { test: 'AMH', testKey: 'amh', value: '2 ng/mL', norm: '1–10 ng/mL' };
     const legacyNote = await source.vault.savePatientNote({ patientId: note.patientId, title: 'Fikcyjne dawne AMH', labResult: legacy });

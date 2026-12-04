@@ -132,12 +132,17 @@ export function bezWstawek(zrodlo = ZRODLO_SEJFU) {
   const zostalo = poza.match(/(?<![A-Za-z0-9_$])B(?:em|ob)_[A-Za-z0-9_$]*/g);
   if (zostalo) throw new Error(`sejf bez wstawek: poza blokiem zostało ${zostalo.join(', ')}`);
   const bev = poza.match(/(?<![A-Za-z0-9_$])Bev_[A-Za-z0-9_$]*/g) || [];
-  const sygnowanie = 'const ciphertext = await V(Object.assign({}, payload, {eventBinding:Bev_transport(slot,eid)}));';
   const maNowyTransport = poza.includes('async function LegacyEventSlot(');
+  const przypisania = poza.includes('async function PatientTransferMatchesLocal(');
+  const sygnowanie = przypisania ? "const plain=await PatientTransferSign(Object.assign({},payload,{eventBinding:Bev_transport(slot,eid)}),'delta');"
+    : 'const ciphertext = await V(Object.assign({}, payload, {eventBinding:Bev_transport(slot,eid)}));';
   const przyjecie = 'return Bev_zastosuj(env,{slotId:source.slotId,epoch:0,eid:expected.eid},null,source);';
   const maPrzejscie = poza.includes('function SyncEpochSourceIntake(');
+  const publiczneProjekcje = ['const local=Bev_karta(row,await PatientRecordOpenHeader(row,card.patientId),[]);',
+    'PatientTransferEqual(Bev_wersja(row,plain),version)'];
   if (ile(poza, EKSPORT) !== 1 || ile(poza, sygnowanie) !== Number(maNowyTransport) ||
-      ile(poza, przyjecie) !== Number(maPrzejscie) || bev.length !== 1 + Number(maNowyTransport) + Number(maPrzejscie)) {
+      ile(poza, przyjecie) !== Number(maPrzejscie) || publiczneProjekcje.some(fragment => ile(poza,fragment) !== Number(przypisania)) ||
+      bev.length !== 1 + Number(maNowyTransport) + Number(maPrzejscie) + Number(przypisania)*publiczneProjekcje.length) {
     throw new Error('sejf bez wstawek: nieoczekiwane odwołanie Bev_ poza blokiem dziennika');
   }
   return wynik;
@@ -243,6 +248,10 @@ export function bezOdsylania(zrodlo = ZRODLO_SEJFU) {
 export function zaladujZrodlo(win, zrodlo, test = null) {
   // Starszy sejf 276 ma własny, historyczny zestaw zależności.
   if (zrodlo.includes('v.VildaSyncEpoch')) loadBrowserScript('vilda_sync_epoch.js', win);
+  if (zrodlo.includes('v.VildaPatientRecordCrypto')) {
+    loadBrowserScript('vilda_patient_record_crypto.js', win);
+    loadBrowserScript('vilda_patient_record_history.js', win);
+  }
   // Kopia bez licznika nie odwołuje się do __testEmisji; kopia z licznikiem bez obiektu testu — wyjątek przy emisji.
   new Function('window', 'globalThis', '__testEmisji', zrodlo)(win, win, test);
   return win;

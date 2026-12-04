@@ -639,9 +639,9 @@ export function nowyLicznikOdsylania({ regula = 'T', rekordZlozony = null } = {}
 // ── Model odsyłania ukrytego wpisu Kosza karty usuniętej (E3-PR0d2; opis w nagłówku) ─────────────────────────────────
 // Domknięcie wywołań Bkz_wygrywa, Bkz_zmiana i Bgw_stan w vilda_vault.js (25 funkcji; przy części Kosza E3-PR0e2b —
 // 28: składnik karty wpisu i odcisk wpisu czytają chwilę przypisania przez Bsw_przypisanie, Bsw_chwilaPrzypisania
-// i Bnp_iso) i jedyna zmienna modułu w nim; strażnik „wycięte = sejf” w tests/unit/licznik-odsylania.test.mjs.
+// i Bnp_iso; po powiązaniu kartoteki Bpk_zWpisu odrzuca błędne przypisanie przez PatientRecordInvalid) i jedyna zmienna modułu; strażnik „wycięte = sejf” w tests/unit/licznik-odsylania.test.mjs.
 export const WYGRYWA_Z_SEJFU = Object.freeze(['Bm1', 'Bkz_pozniejsza', 'Bkz_chwilaKosza', 'Bkz_chwilaRetencji', 'Bkz_ostatnie', 'Bkz_zmiana',
-  'Bkz_znanaZmiana', 'Bkz_wygrywa', 'Bpk_przypieta', 'Bgw_rej', 'Bgw_g', 'Bgw_stan', 'Bgw_kanon', 'Bgw_odcisk', 'Bgw_porownaj', 'Bgw_pozniejszy',
+  'Bkz_znanaZmiana', 'Bkz_wygrywa', 'PatientRecordInvalid', 'Bpk_przypieta', 'Bgw_rej', 'Bgw_g', 'Bgw_stan', 'Bgw_kanon', 'Bgw_odcisk', 'Bgw_porownaj', 'Bgw_pozniejszy',
   'Bgw_zWpisu', 'Bpk_opis', 'Bpk_tr', 'Bpk_odcisk', 'Bgw_czKlucz', 'Bgw_czZTresci', 'Bpk_zWpisu', 'Bpk_revPary', 'mt',
   ...(KOSZ_PAMIETA_PRZYPISANIE ? ['Bsw_przypisanie', 'Bsw_chwilaPrzypisania', 'Bnp_iso'] : [])]);
 export const STALE_WYGRYWA = Object.freeze(['Bgw_czPam']);

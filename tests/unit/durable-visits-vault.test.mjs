@@ -1,16 +1,26 @@
+import { czytnikRekordowTegoKonta, profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
+import { zaladuj276, zaladujRetencjeV1 } from '../support/starsza-aplikacja.mjs';
+import { signFictionalTransfer } from '../support/fictional-patient-transfer.mjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 const PASSWORD = 'Fictional#Visits!2026Aa';
 const copy = value => JSON.parse(JSON.stringify(value));
 function storage() { const data = new Map(); return { getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, String(value)), removeItem: key => data.delete(key), key: index => [...data.keys()][index] ?? null, get length() { return data.size; } }; }
-async function device() {
+const readers = new WeakMap();
+async function mergeAuthored(vault, projection) {
+  return vault.mergeSyncPayload(await signFictionalTransfer(readers.get(vault), 'full', projection));
+}
+async function device({historical = false} = {}) {
   const win = { crypto: globalThis.crypto, TextEncoder, TextDecoder, btoa: globalThis.btoa, atob: globalThis.atob,
     localStorage: storage(), sessionStorage: storage(), setTimeout, clearTimeout, addEventListener() {}, removeEventListener() {},
     document: { addEventListener() {}, removeEventListener() {}, hidden: false } };
   win.window = win; win.self = win; win.top = win; win.localStorage.setItem('vildaRetention', '0');
-  loadBrowserScript('vilda_crypto.js', win); loadBrowserScript('vilda_retention.js', win); loadBrowserScript('vilda_vault.js', win);
+  loadBrowserScript('vilda_crypto.js', win);
+  if (historical) { zaladujRetencjeV1(win); zaladuj276(win); }
+  else { loadBrowserScript('vilda_retention.js', win); loadBrowserScript('vilda_vault.js', win); }
   const vault = win.VildaVault, adapter = vault.createInMemoryAdapter(); vault.setStorageAdapter(adapter);
-  await vault.createUser(PASSWORD, { label: 'Fictional visit tests', iterations: 10000 });
+  await profilTegoSamegoKonta(win, PASSWORD, { label: 'Fictional visit tests', iterations: 10000 });
+  if (!historical) readers.set(vault, await czytnikRekordowTegoKonta(win));
   return { vault, adapter, win };
 }
 function clock(iso = '2026-01-01T10:00:00.000Z') { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(iso)); }
@@ -21,11 +31,16 @@ async function save(vault, metadata, patientId, height = 130) { return vault.sav
 async function stripMetadata(vault, adapter, patientId) {
   const userId = vault.getCurrentUser().userId;
   for (const row of await adapter.listSnapshotsForUser(userId, patientId)) {
-    const plain = await vault.decryptPayloadForCurrentUser(row.payloadCipher.iv, row.payloadCipher.data); delete plain.visit;
-    await adapter.putSnapshotForUser(userId, { ...row, payloadCipher: await vault.encryptPayloadForCurrentUser(plain) });
+    const plain = await readers.get(vault).openSnapshot(row.patientId, row.snapshotId, row.payloadCipher); delete plain.visit;
+    await adapter.putSnapshotForUser(userId, { ...row, payloadCipher: await readers.get(vault).sealSnapshot(row.patientId, row.snapshotId, plain) });
   }
 }
-afterEach(() => vi.useRealTimers());
+afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
+
+function nativeCiphertext(cipher) {
+  return Buffer.from(cipher.data, 'base64').subarray(Buffer.byteLength('VILDA-RECORD') + 1).toString('base64');
+}
+const nativeBytes = bytes => Buffer.from(bytes).toString('base64');
 
 describe('ostatnia kliniczna data wizyty', () => {
   it('wybiera datę aktualnej wersji wizyty i pomija przyszłe oraz techniczne daty zapisu', async () => {
@@ -47,9 +62,9 @@ describe('ostatnia kliniczna data wizyty', () => {
     const userId = vault.getCurrentUser().userId;
     for (const { snapshotId } of [measured, technical]) {
       const row = await adapter.getSnapshotForUser(userId, snapshotId);
-      const plain = await vault.decryptPayloadForCurrentUser(row.payloadCipher.iv, row.payloadCipher.data);
+      const plain = await readers.get(vault).openSnapshot(row.patientId, row.snapshotId, row.payloadCipher);
       delete plain.visit;
-      await adapter.putSnapshotForUser(userId, { ...row, payloadCipher: await vault.encryptPayloadForCurrentUser(plain) });
+      await adapter.putSnapshotForUser(userId, { ...row, payloadCipher: await readers.get(vault).sealSnapshot(row.patientId, row.snapshotId, plain) });
     }
 
     expect(await vault.getRecentVisitDay(patientId, '2026-01-09')).toBeNull();
@@ -110,12 +125,12 @@ describe('ostatnia kliniczna data wizyty', () => {
     const userId = vault.getCurrentUser().userId;
     const stored = await adapter.listSnapshotsForUser(userId, patientId);
     const [directoryEntry] = await vault.listPatients({ strict: true });
-    const decrypt = vi.spyOn(win.VildaCrypto, 'decryptString');
+    const decrypt = vi.spyOn(win.crypto.subtle, 'decrypt');
     const put = vi.spyOn(adapter, 'putSnapshotForUser');
     const readDay = (entry = directoryEntry) => vault.getRecentVisitDay(patientId, '2026-03-02', { directoryEntry: entry });
     const decryptedSnapshots = rows => {
-      const ciphertexts = new Set(rows.map(row => row.payloadCipher.data));
-      return decrypt.mock.calls.map(([, , data]) => data).filter(data => ciphertexts.has(data));
+      const ciphertexts = new Map(rows.map(row => [nativeCiphertext(row.payloadCipher), row.payloadCipher.data]));
+      return decrypt.mock.calls.map(([, , data]) => ciphertexts.get(nativeBytes(data))).filter(Boolean);
     };
 
     expect(await readDay()).toBe('2026-01-19');
@@ -126,7 +141,7 @@ describe('ostatnia kliniczna data wizyty', () => {
     expect(put).not.toHaveBeenCalled();
 
     next('2026-03-01T12:00:00Z');
-    await vault.updateSnapshotPayload(patientId, snapshotId, payload({ ...latestClinical, clinicalDateISO: '2026-01-10' }),
+    await vault.updateSnapshotPayload(patientId, snapshotId, payload({ ...latestClinical, patientId, clinicalDateISO: '2026-01-10' }),
       { preserveSavedAt: true });
     const changed = await adapter.listSnapshotsForUser(userId, patientId);
     const changedRow = changed.find(row => row.snapshotId === snapshotId);
@@ -145,7 +160,7 @@ describe('ostatnia kliniczna data wizyty', () => {
     const competing = changed.find(row => row.snapshotId !== snapshotId);
     const { data } = competing.payloadCipher;
     const corrupted = { ...competing, payloadCipher: { ...competing.payloadCipher,
-      data: (data.startsWith('A') ? 'B' : 'A') + data.slice(1) } };
+      data: data.slice(0, -8) + (data.at(-8) === 'A' ? 'B' : 'A') + data.slice(-7) } };
     await adapter.putSnapshotForUser(userId, corrupted);
     decrypt.mockClear();
     put.mockClear();
@@ -172,9 +187,9 @@ describe('ostatnia kliniczna data wizyty', () => {
     let startDecryption, releaseDecryption;
     const started = new Promise(resolve => { startDecryption = resolve; });
     const ready = new Promise(resolve => { releaseDecryption = resolve; });
-    const original = win.VildaCrypto.decryptString;
-    const decrypt = vi.spyOn(win.VildaCrypto, 'decryptString').mockImplementation(async (...args) => {
-      if (args[2] === snapshot.payloadCipher.data) {
+    const original = win.crypto.subtle.decrypt.bind(win.crypto.subtle);
+    const decrypt = vi.spyOn(win.crypto.subtle, 'decrypt').mockImplementation(async (...args) => {
+      if (nativeBytes(args[2]) === nativeCiphertext(snapshot.payloadCipher)) {
         startDecryption();
         await ready;
       }
@@ -193,9 +208,9 @@ describe('ostatnia kliniczna data wizyty', () => {
     active = true;
     decrypt.mockClear();
     expect(await readDay()).toBe('2026-01-02');
-    expect(decrypt.mock.calls.some(([, , data]) => data === snapshot.payloadCipher.data)).toBe(true);
+    expect(decrypt.mock.calls.some(([, , data]) => nativeBytes(data) === nativeCiphertext(snapshot.payloadCipher))).toBe(true);
     if (reason === 'blokada sejfu') {
-      expect(decrypt.mock.calls.some(([, , data]) => data === older.payloadCipher.data)).toBe(true);
+      expect(decrypt.mock.calls.some(([, , data]) => nativeBytes(data) === nativeCiphertext(older.payloadCipher))).toBe(true);
     }
   });
 });
@@ -277,6 +292,37 @@ describe('durable encrypted visit identity', () => {
     expect(patient.snapshots).toHaveLength(45); expect(new Set(patient.snapshots.map(row => row.snapshotId))).toEqual(new Set(expected));
     expect(await vault.getPatientVisits(patientId)).toHaveLength(45);
   });
+  it('recovers all historical measurements and their clinical dates from the published 276 writer after explicit review', async () => {
+    clock();
+    const old = await device({historical: true}), target = await device(), peer = await device();
+    const first = await save(old.vault, undefined, undefined, 120);
+    next('2026-01-01T11:00:00Z');
+    const second = await save(old.vault, undefined, first.patientId, 121);
+    next('2026-01-02T10:00:00Z');
+    const later = payload(undefined, 123); later.user.measuredAtISO = '2026-01-02';
+    const third = await old.vault.savePatient(later, { patientId: first.patientId, dedup: false });
+    const oldState = await old.vault.exportSyncPayload();
+    expect(oldState.patients[0].snapshots.every(row => row.payload.visit == null)).toBe(true);
+    await expect(target.vault.mergeSyncPayload(oldState)).rejects.toMatchObject({code: 'PATIENT_RECORD_UPDATE_REQUIRED'});
+    expect(await target.vault.getPatient(first.patientId)).toBeFalsy();
+
+    const file = await old.vault.exportVaultBackup();
+    expect(file.format).toBe('vilda-vault/v1');
+    const confirm = vi.fn(review => review.integrity === 'legacy' && review.kind === 'vault-backup');
+    await target.vault.mergeVaultBackup(file, PASSWORD, {confirmBackupReview: confirm});
+    expect(confirm).toHaveBeenCalledOnce();
+    await peer.vault.mergeSyncPayload(await target.vault.exportSyncPayload());
+    const expected = [[first.snapshotId,120],[second.snapshotId,121],[third.snapshotId,123]].sort();
+    for (const {vault} of [target, peer]) {
+      const card = await vault.getPatient(first.patientId);
+      expect(card.snapshots.map(row => [row.snapshotId,row.payload.user.height]).sort()).toEqual(expected);
+      const visits = await vault.getPatientVisits(first.patientId);
+      expect(visits.map(row => [row.clinicalDateISO,row.revisionCount])).toEqual([['2026-01-02',1],['2026-01-01',2]]);
+      expect(visits.every(row => row.origin === 'legacy-inferred')).toBe(true);
+    }
+    expect((await peer.vault.getPatientVisits(first.patientId)).map(row => row.visitId))
+      .toEqual((await target.vault.getPatientVisits(first.patientId)).map(row => row.visitId));
+  });
   it('legacy IDs are deterministic across reads, retention, export, sync and patient merge', async () => {
     clock(); const a = await device(), b = await device();
     const first = await save(a.vault, visit()); next('2026-01-01T11:00:00Z'); await save(a.vault, visit(), first.patientId);
@@ -302,23 +348,23 @@ describe('durable encrypted visit identity', () => {
     const groups = await vault.getPatientVisits(first.patientId);
     expect(groups[0]).toMatchObject({ clinicalDateISO: '2026-01-02', dateSource: 'savedAt' }); expect(writes).toBe(0);
   });
-  it('old writer sync cannot erase known visit identity and conflicting explicit identity fails visibly', async () => {
+  it('an authenticated projection with older visit fields cannot erase known identity; conflicting identity fails visibly', async () => {
     clock(); const { vault } = await device(), metadata = visit(); const first = await save(vault, metadata);
     const oldWriter = copy(await vault.exportSyncPayload()), snapshot = oldWriter.patients[0].snapshots[0];
     delete snapshot.payload.visit; snapshot.payload.user.height = 139; snapshot.updatedAtISO = '2026-01-02T12:00:00Z'; snapshot.rev += 1;
-    await vault.mergeSyncPayload(oldWriter);
+    await mergeAuthored(vault, oldWriter);
     const current = (await vault.getPatientVisits(first.patientId))[0]; expect(current.visitId).toBe(metadata.visitId); expect(current.payload.user.height).toBe(139);
     const conflict = copy(await vault.exportSyncPayload()); conflict.patients[0].snapshots[0].payload.visit.visitId = globalThis.crypto.randomUUID();
     conflict.patients[0].snapshots[0].rev += 1; conflict.patients[0].snapshots[0].updatedAtISO = '2026-01-03T12:00:00Z';
-    await expect(vault.mergeSyncPayload(conflict)).rejects.toMatchObject({ code: 'VISIT_IDENTITY_CONFLICT' });
+    await expect(mergeAuthored(vault, conflict)).rejects.toMatchObject({ code: 'VISIT_IDENTITY_CONFLICT' });
   });
   it('legacy retention tombstones cannot delete incoming or local canonical visits, while intentional trash still wins', async () => {
     clock(); const a = await device(), b = await device();
     const first = await save(a.vault, visit()); next('2026-01-02T10:00:00Z'); await save(a.vault, visit('2026-01-02'), first.patientId);
     const incoming = copy(await a.vault.exportSyncPayload());
     incoming.snapshotTombstones = [{ patientId: first.patientId, snapshotId: first.snapshotId, deletedAtISO: '2026-01-10T10:00:00Z', savedAtISO: first.savedAtISO, updatedAtISO: first.savedAtISO, rev: 0, powod: 'retencja' }];
-    await b.vault.mergeSyncPayload(incoming); expect(await b.vault.getPatientVisits(first.patientId)).toHaveLength(2);
-    await a.vault.mergeSyncPayload({ patients: [], snapshotTombstones: incoming.snapshotTombstones });
+    await mergeAuthored(b.vault, incoming); expect(await b.vault.getPatientVisits(first.patientId)).toHaveLength(2);
+    await mergeAuthored(a.vault, { patients: [], snapshotTombstones: incoming.snapshotTombstones });
     expect(await a.vault.getPatientVisits(first.patientId)).toHaveLength(2);
     next('2026-01-11T12:00:00Z'); await a.vault.moveSnapshotToTrash(first.patientId, first.snapshotId);
     await b.vault.mergeSyncPayload(await a.vault.exportSyncPayload());
@@ -341,7 +387,7 @@ describe('durable encrypted visit identity', () => {
     const meta = await source.adapter.getUserMeta(source.vault.getCurrentUser().userId);
     const marker = meta.snapshotTombstones.find(row => row.snapshotId === older.snapshotId);
     expect(marker.payloadCipher).toBeUndefined(); expect(marker.visitIdentity).toBeUndefined();
-    expect(await source.vault.decryptPayloadForCurrentUser(marker.visitCipher.iv, marker.visitCipher.data)).toEqual({ version: 1, visitId: metadata.visitId });
+    expect(await readers.get(source.vault).openVisitIdentity(marker.patientId, marker.snapshotId, marker.visitCipher)).toEqual({ version: 1, visitId: metadata.visitId });
     await receiver.vault.mergeSyncPayload(exported);
     const canonicalBefore = (await receiver.vault.getPatientVisits(target.patientId)).find(row => row.visitId === metadata.visitId);
     expect(canonicalBefore.snapshotId).toBe(head.snapshotId);
@@ -351,7 +397,7 @@ describe('durable encrypted visit identity', () => {
     stalePatient.snapshots = [oldRevision]; stalePatient.snapshotCount = 1; stalePatient.lastSavedAtISO = oldRevision.updatedAtISO;
     // A delayed single-card event has no target snapshots; the retention entry
     // names that existing owner and supplies the only scoped lookup needed.
-    await receiver.vault.mergeSyncPayload({ patients: [stalePatient] });
+    await mergeAuthored(receiver.vault, { patients: [stalePatient] });
     expect(await receiver.vault.getPatient(first.patientId)).toBeNull();
     const canonicalAfter = (await receiver.vault.getPatientVisits(target.patientId)).find(row => row.visitId === metadata.visitId);
     expect(canonicalAfter).toEqual(canonicalBefore);
@@ -362,7 +408,7 @@ describe('durable encrypted visit identity', () => {
     expect(await receiver.vault.getPatient(first.patientId)).toBeNull();
     expect((await receiver.vault.getPatientVisits(target.patientId)).find(row => row.visitId === metadata.visitId)).toEqual(canonicalBefore);
   });
-  it('binds an old writer moved snapshot to its known deletion UUID before legacy inference', async () => {
+  it('binds an authenticated moved snapshot with older visit fields to its known deletion UUID before legacy inference', async () => {
     clock(); const a = await device(), b = await device(), metadata = visit();
     const first = await save(a.vault, metadata); next('2026-01-01T11:00:00Z');
     await save(a.vault, metadata, first.patientId, 132);
@@ -376,7 +422,7 @@ describe('durable encrypted visit identity', () => {
     incoming.patients = incoming.patients.filter(row => row.patientId === target.patientId);
     old.rev += 1; incoming.patients[0].snapshots.push(old); incoming.patients[0].snapshotCount += 1;
     incoming.snapshotTombstones = [];
-    await a.vault.mergeSyncPayload(incoming);
+    await mergeAuthored(a.vault, incoming);
     const exported = await a.vault.exportSyncPayload();
     const tombstone = exported.snapshotTombstones.find(row => row.snapshotId === first.snapshotId);
     expect(tombstone.visitIdentity).toEqual({ version: 1, visitId: metadata.visitId });
@@ -384,14 +430,14 @@ describe('durable encrypted visit identity', () => {
     expect(tombstone.payload.user.height).toBe(130);
     await b.vault.mergeSyncPayload(exported);
     expect((await b.vault.exportSyncPayload()).snapshotTombstones.find(row => row.snapshotId === first.snapshotId).visitIdentity).toEqual(tombstone.visitIdentity);
-    const conflict = copy(incoming); conflict.patients[0].snapshots.find(row => row.snapshotId === first.snapshotId).payload.visit = visit();
+    const conflict = copy(incoming); conflict.patients[0].snapshots.find(row => row.snapshotId === first.snapshotId).payload.visit = { ...visit(), patientId: target.patientId };
     const before = await a.vault.exportSyncPayload();
-    await expect(a.vault.mergeSyncPayload(conflict)).rejects.toMatchObject({ code: 'VISIT_IDENTITY_CONFLICT' });
+    await expect(mergeAuthored(a.vault, conflict)).rejects.toMatchObject({ code: 'VISIT_IDENTITY_CONFLICT' });
     expect(await a.vault.exportSyncPayload()).toEqual(before);
     const oldDeletion = copy(tombstone); delete oldDeletion.payload.visit;
     oldDeletion.payload.user.height = 131; oldDeletion.rev += 1;
     oldDeletion.updatedAtISO = '2026-01-01T12:00:00.000Z';
-    await a.vault.mergeSyncPayload({ patients: [], snapshotTombstones: [oldDeletion] });
+    await mergeAuthored(a.vault, { patients: [], snapshotTombstones: [oldDeletion] });
     const updatedDeletion = (await a.vault.exportSyncPayload()).snapshotTombstones.find(row => row.snapshotId === first.snapshotId);
     expect(updatedDeletion.payload.visit).toEqual({ ...metadata, patientId: first.patientId });
     expect(updatedDeletion.payload.user.height).toBe(131);
@@ -410,10 +456,10 @@ describe('durable encrypted visit identity', () => {
   });
   it('rejects future or corrupt visit metadata instead of silently reassigning identity', async () => {
     clock(); const { vault, adapter } = await device(), metadata = visit(); const first = await save(vault, metadata);
-    const future = payload({ ...metadata, version: 2 });
+    const future = payload({ ...metadata, patientId: first.patientId, version: 2 });
     await expect(vault.updateSnapshotPayload(first.patientId, first.snapshotId, future)).rejects.toMatchObject({ code: 'INVALID_VISIT_IDENTITY' });
     const row = (await adapter.listSnapshotsForUser(vault.getCurrentUser().userId, first.patientId))[0];
-    await adapter.putSnapshotForUser(vault.getCurrentUser().userId, { ...row, payloadCipher: await vault.encryptPayloadForCurrentUser(future) });
+    await adapter.putSnapshotForUser(vault.getCurrentUser().userId, { ...row, payloadCipher: await readers.get(vault).sealSnapshot(row.patientId, row.snapshotId, future) });
     await expect(vault.getPatientVisits(first.patientId)).rejects.toMatchObject({ code: 'INVALID_VISIT_IDENTITY' });
     await expect(vault.exportSyncPayload()).rejects.toMatchObject({ code: 'INVALID_VISIT_IDENTITY' });
   });
@@ -428,15 +474,15 @@ describe('durable encrypted visit identity', () => {
     }
     clock(); const { vault, adapter } = await device(); const first = await save(vault, visit());
     const userId = vault.getCurrentUser().userId, row = (await adapter.listSnapshotsForUser(userId, first.patientId))[0];
-    const legacy = await vault.decryptPayloadForCurrentUser(row.payloadCipher.iv, row.payloadCipher.data);
+    const legacy = await readers.get(vault).openSnapshot(row.patientId, row.snapshotId, row.payloadCipher);
     delete legacy.visit; legacy._pinnedState.h = checksum(legacy);
-    await adapter.putSnapshotForUser(userId, { ...row, payloadCipher: await vault.encryptPayloadForCurrentUser(legacy) });
+    await adapter.putSnapshotForUser(userId, { ...row, payloadCipher: await readers.get(vault).sealSnapshot(row.patientId, row.snapshotId, legacy) });
     const migrated = (await vault.getPatientVisits(first.patientId))[0].payload;
     expect(migrated._pinnedState.h).toBe(checksum(migrated));
     expect(migrated._contentAtISO).toBe(legacy._contentAtISO);
     expect(migrated._pinnedState.at).toBe(legacy._pinnedState.at);
     const changedByOldWriter = copy(legacy); changedByOldWriter.user.height = 141;
-    await adapter.putSnapshotForUser(userId, { ...row, updatedAtISO: '2026-01-02T10:00:00Z', payloadCipher: await vault.encryptPayloadForCurrentUser(changedByOldWriter) });
+    await adapter.putSnapshotForUser(userId, { ...row, updatedAtISO: '2026-01-02T10:00:00Z', payloadCipher: await readers.get(vault).sealSnapshot(row.patientId, row.snapshotId, changedByOldWriter) });
     const changed = (await vault.getPatientVisits(first.patientId))[0].payload;
     expect(changed._pinnedState.h).not.toBe(checksum(changed));
     expect(changed.user.height).toBe(141);
@@ -465,7 +511,7 @@ describe('durable encrypted visit identity', () => {
     const userId = a.vault.getCurrentUser().userId, raw = await a.adapter.getUserMeta(userId);
     const encrypted = raw.snapshotTombstones.find(row => row.snapshotId === head.snapshotId);
     expect(encrypted.visitIdentity).toBeUndefined(); expect(encrypted.visitCipher).toBeDefined();
-    expect(await a.vault.decryptPayloadForCurrentUser(encrypted.visitCipher.iv, encrypted.visitCipher.data)).toEqual({ version: 1, visitId: metadata.visitId });
+    expect(await readers.get(a.vault).openVisitIdentity(encrypted.patientId, encrypted.snapshotId, encrypted.visitCipher)).toEqual({ version: 1, visitId: metadata.visitId });
     const pruned = await a.vault.pruneSnapshotsForPatient(first.patientId);
     expect(pruned.prunedIds).toContain(first.snapshotId);
     const final = copy(await a.vault.exportSyncPayload());
@@ -476,11 +522,11 @@ describe('durable encrypted visit identity', () => {
       expect((await vault.getPatientVisits(first.patientId)).some(row => row.visitId === metadata.visitId)).toBe(false);
     }
     const oldWriter = copy(final); oldWriter.snapshotTombstones.forEach(row => { delete row.visitIdentity; });
-    await a.vault.mergeSyncPayload(oldWriter);
+    await mergeAuthored(a.vault, oldWriter);
     expect((await a.vault.exportSyncPayload()).snapshotTombstones.find(row => row.snapshotId === head.snapshotId).visitIdentity).toEqual(marker.visitIdentity);
     const correction = copy(oldCopy); correction.patients[0].snapshots = correction.patients[0].snapshots.filter(row => row.snapshotId === head.snapshotId);
     const corrected = correction.patients[0].snapshots[0]; corrected.updatedAtISO = '2026-02-16T12:00:00Z'; corrected.rev += 1; corrected.payload.user.height = 136;
-    next('2026-02-16T12:00:00Z'); await a.vault.mergeSyncPayload(correction);
+    next('2026-02-16T12:00:00Z'); await mergeAuthored(a.vault, correction);
     expect((await a.vault.getPatientVisits(first.patientId)).find(row => row.visitId === metadata.visitId).payload.user.height).toBe(136);
     next('2027-02-17T12:00:00Z');
     expect((await b.vault.exportSyncPayload()).snapshotTombstones.some(row => row.snapshotId === head.snapshotId)).toBe(false);
@@ -491,22 +537,22 @@ describe('durable encrypted visit identity', () => {
     const marker = { patientId: first.patientId, snapshotId: first.snapshotId, savedAtISO: first.savedAtISO,
       updatedAtISO: first.savedAtISO, deletedAtISO: '2026-01-03T10:00:00Z', rev: 0,
       visitIdentity: { version: 1, visitId: metadata.visitId, name: 'must not persist', measurements: [123] } };
-    await expect(vault.mergeSyncPayload({ patients: [], snapshotTombstones: [marker] })).rejects.toMatchObject({ code: 'INVALID_VISIT_IDENTITY' });
+    await expect(mergeAuthored(vault, { patients: [], snapshotTombstones: [marker] })).rejects.toMatchObject({ code: 'INVALID_VISIT_IDENTITY' });
     marker.visitIdentity = { version: 1, visitId: metadata.visitId };
-    await vault.mergeSyncPayload({ patients: [], snapshotTombstones: [marker] });
+    await mergeAuthored(vault, { patients: [], snapshotTombstones: [marker] });
     const stored = (await adapter.getUserMeta(vault.getCurrentUser().userId)).snapshotTombstones.find(row => row.snapshotId === first.snapshotId);
-    expect(await vault.decryptPayloadForCurrentUser(stored.visitCipher.iv, stored.visitCipher.data)).toEqual({ version: 1, visitId: metadata.visitId });
+    expect(await readers.get(vault).openVisitIdentity(stored.patientId, stored.snapshotId, stored.visitCipher)).toEqual({ version: 1, visitId: metadata.visitId });
     marker.visitIdentity = { version: 2, visitId: metadata.visitId };
-    await expect(vault.mergeSyncPayload({ patients: [], snapshotTombstones: [marker] })).rejects.toMatchObject({ code: 'INVALID_VISIT_IDENTITY' });
+    await expect(mergeAuthored(vault, { patients: [], snapshotTombstones: [marker] })).rejects.toMatchObject({ code: 'INVALID_VISIT_IDENTITY' });
   });
-  it('keeps a known explicit UUID when an older writer deletes that snapshot without visit metadata', async () => {
+  it('keeps a known explicit UUID when an authenticated deletion uses older fields without visit metadata', async () => {
     clock(); const { vault } = await device(), metadata = visit(); const first = await save(vault, metadata);
     next('2026-01-02T10:00:00Z'); await save(vault, visit('2026-01-02'), first.patientId);
     const old = copy((await vault.exportSyncPayload()).patients[0].snapshots.find(row => row.snapshotId === first.snapshotId));
     delete old.payload.visit; old.payload.user.height = 137;
     const deletion = { patientId: first.patientId, snapshotId: first.snapshotId, savedAtISO: first.savedAtISO,
       updatedAtISO: '2026-01-03T09:00:00Z', deletedAtISO: '2026-01-03T10:00:00Z', rev: 1, payload: old.payload };
-    next('2026-01-04T12:00:00Z'); await vault.mergeSyncPayload({ patients: [], snapshotTombstones: [deletion] });
+    next('2026-01-04T12:00:00Z'); await mergeAuthored(vault, { patients: [], snapshotTombstones: [deletion] });
     const trashed = (await vault.listTrashedSnapshots()).find(row => row.snapshotId === first.snapshotId);
     expect(trashed.payload.visit.visitId).toBe(metadata.visitId); expect(trashed.payload.user.height).toBe(137);
     next('2026-02-15T12:00:00Z');
@@ -529,7 +575,7 @@ describe('durable encrypted visit identity', () => {
     for (const name of ['putSnapshotForUser', 'removeSnapshotForUser', 'putPatientForUser', 'removePatientForUser', 'putUserMeta']) {
       const method = adapter[name].bind(adapter); adapter[name] = (...args) => { writes += 1; return method(...args); };
     }
-    await expect(vault.mergeSyncPayload({ patients: [], snapshotTombstones: [tombstone] })).rejects.toMatchObject({
+    await expect(mergeAuthored(vault, { patients: [], snapshotTombstones: [tombstone] })).rejects.toMatchObject({
       code: kind === 'future-body' ? 'INVALID_VISIT_IDENTITY' : 'VISIT_IDENTITY_CONFLICT',
     });
     expect(writes).toBe(0); expect(await vault.exportSyncPayload()).toEqual(before);

@@ -159,6 +159,17 @@ import { deliverDirectDelta, sealTestEvent } from '../support/bound-legacy-event
 // „Delta karty” ma 12 dodatkowych operacji Web Crypto, a „koperta zdarzenia” 6. Każdy z tych kroków
 // sprawdza listę baz o jeden raz więcej przy pobieraniu bieżącego materiału synchronizacji.
 
+// Powiązanie rekordów kartoteki. Pierwsza karta i pierwsza karta odtworzonego konta wymagają
+// czterech dodatkowych operacji Web Crypto do wyprowadzenia kluczy i identyfikatora konta.
+// Przy pełnej wymianie dochodzą dwa wywołania, a przy delcie i kopercie trzy. Scalenie kart
+// korzysta z przygotowanych wierszy i sprawdza ich wersje przy jednym zatwierdzeniu, co
+// w tej fiksturze daje cztery wywołania Web Crypto mniej. Ze rejestruje rzeczywistą kolejność
+// odczytów, jedno commitPatientImportForUser i dopiero potem odczyty metadanych. W prywatnym
+// IndexedDB jedna transakcja obejmuje obie karty, wersje, notatki, listy i nagrobki.
+// Nowe i odtwarzane bazy mają wersję 6. Przy ich tworzeniu i odblokowaniu sprawdzana jest
+// lokalna historia przypisań. Wyniki kliniczne, zdarzenia, liczniki bramki i dostęp do
+// localStorage/sessionStorage są porównywane dla wszystkich 176 kroków tak samo jak wcześniej.
+
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
