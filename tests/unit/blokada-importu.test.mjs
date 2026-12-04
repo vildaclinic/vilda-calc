@@ -522,14 +522,16 @@ describe('Import, kopie konta i blokady innych pacjentów (Web Locks)', () => {
 });
 
 describe('Strażnik: pominięcie końca scalania kosza tylko w imporcie', () => {
-  it('znacznik Bpb_IMPORT jest prywatny dla sejfu i przekazują go tylko import karty i scalanie kopii konta', async () => {
+  it('znacznik Bpb_IMPORT jest prywatny dla importu karty, odtworzenia konta i scalenia kopii', async () => {
     const { readFileSync } = await import('node:fs');
     const src = readFileSync(new URL('../../vilda_vault.js', import.meta.url), 'utf8');
     expect(src).toContain('const Bpb_IMPORT=Object.freeze({});');
-    // Znacznik ogranicza scalanie do notatek importowanej karty. Jedynie całe konto używa go w pełnym scalaniu.
-    expect(src.match(/\},Bpb_IMPORT\)/g)).toHaveLength(1);
+    // Znacznik ogranicza scalanie do notatek importowanej karty. Obie ścieżki kopii całego konta używają go w pełnym scalaniu.
+    expect(src.match(/\},Bpb_IMPORT\)/g)).toHaveLength(2);
     const prepare = src.slice(src.indexOf('async function preparePatientFileImport('), src.indexOf('async function ns('));
+    const restore = src.slice(src.indexOf('async function prepareAccountBackup('), src.indexOf('async function os('));
     const ss = src.slice(src.indexOf('async function ss('));
+    expect(restore).toContain('},Bpb_IMPORT)');
     expect(prepare).toContain('{Bpb_imp:Bpb_IMPORT,Bses_s:session.Bses_s,importNoteSource:adapter}');
     expect(ss.slice(0, ss.indexOf('mergedPatientCount'))).toContain('},Bpb_IMPORT)');
     // Jedyna opcja zawierająca ten prywatny obiekt powstaje wewnątrz przygotowania importu karty.

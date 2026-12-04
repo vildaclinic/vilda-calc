@@ -4472,6 +4472,11 @@ function PatientTransferEqual(a,b) {
   };
   return JSON.stringify(a,shape)===JSON.stringify(b,shape);
 }
+// A v1 account restore regenerates only the header's display timestamp.
+function PatientTransferComparisonHeader(incoming,local) {
+  if (!Bnp_iso(incoming?.timestampISO) || !Bnp_iso(local?.timestampISO)) return incoming;
+  return {...incoming,timestampISO:local.timestampISO};
+}
 // A legacy full copy can also be compared with the checked local assignments.
 // Extra local visits and pending changes stay on this device. Nothing in the
 // unmarked copy can introduce a new chart, visit, edit, or deletion.
@@ -4482,7 +4487,7 @@ async function PatientTransferMatchesLocal(payload,check) {
     check(); const row=await adapter.getPatientForUser(user,card.patientId); check();
     if (!row) return false;
     const local=Bev_karta(row,await PatientRecordOpenHeader(row,card.patientId),[]); check();
-    if (!PatientTransferEqual(local,{...card,snapshots:[]})) return false;
+    if (!PatientTransferEqual(local,{...card,header:PatientTransferComparisonHeader(card.header,local.header),snapshots:[]})) return false;
     const versions=await adapter.listSnapshotsForUser(user,card.patientId); check();
     const byId=new Map(versions.map(version=>[version.snapshotId,version]));
     for (const version of card.snapshots) {

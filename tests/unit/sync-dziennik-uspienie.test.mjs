@@ -518,7 +518,7 @@ function miejscaPozaBlokiem(zrodlo) {
       if (id.name === 'Bev_karta') {
         const guard = nastepna(statement);
         if (compact(statement) !== 'constlocal=Bev_karta(row,awaitPatientRecordOpenHeader(row,card.patientId),[]);'
-            || !instrukcjaWywolania(guard, 'check') || compact(nastepna(guard)) !== 'if(!PatientTransferEqual(local,{...card,snapshots:[]}))returnfalse;') {
+            || !instrukcjaWywolania(guard, 'check') || compact(nastepna(guard)) !== 'if(!PatientTransferEqual(local,{...card,header:PatientTransferComparisonHeader(card.header,local.header),snapshots:[]}))returnfalse;') {
           bledy.push(`${gdzie}: wymagana zgodność nagłówka odczytanego z miejscowej karty`);
         }
       } else {
@@ -1239,7 +1239,7 @@ describe('U2(a): identyfikatory Bev_, Bob_ i Bem_ tylko w bloku; _eventLog dokł
 // „ładunek wygrywa” po zapisie notatki).
   const DOBRE = [
     "async function DirectDeltaEncrypt(assertCurrent,payload){const slot=await LegacyEventSlot();const eid=ne();const plain=await PatientTransferSign(Object.assign({},payload,{eventBinding:Bev_transport(slot,eid)}),'delta');assertCurrent();const ciphertext=await V(plain);assertCurrent();return ciphertext;}",
-    'async function PatientTransferMatchesLocal(payload,check){for(const card of payload.patients){const local=Bev_karta(row,await PatientRecordOpenHeader(row,card.patientId),[]);check();if(!PatientTransferEqual(local,{...card,snapshots:[]}))return false;for(const version of card.snapshots){const decoded=await PatientRecordOpenSnapshot(row,card.patientId,version.snapshotId);check();const legacyPlain=v.VildaPatientRecordCrypto.format(row.payloadCipher)===0 && !decoded?.visit && !version?.payload?.visit;const plain=legacyPlain ? decoded : await Bvisit_read(decoded,card.patientId,row);check();if(!PatientTransferEqual(Bev_wersja(row,plain),version))return false;}}return true;}',
+    'async function PatientTransferMatchesLocal(payload,check){for(const card of payload.patients){const local=Bev_karta(row,await PatientRecordOpenHeader(row,card.patientId),[]);check();if(!PatientTransferEqual(local,{...card,header:PatientTransferComparisonHeader(card.header,local.header),snapshots:[]}))return false;for(const version of card.snapshots){const decoded=await PatientRecordOpenSnapshot(row,card.patientId,version.snapshotId);check();const legacyPlain=v.VildaPatientRecordCrypto.format(row.payloadCipher)===0 && !decoded?.visit && !version?.payload?.visit;const plain=legacyPlain ? decoded : await Bvisit_read(decoded,card.patientId,row);check();if(!PatientTransferEqual(Bev_wersja(row,plain),version))return false;}}return true;}',
     "function SyncEpochSourceIntake(account,assertCurrent,allows){const source=makeSource(account,assertCurrent,allows);return async function(env,expected){await source.verify();if(!expected||expected.slotId!==source.slotId||expected.epoch!==0)return {status:'unreadable',reason:'identity'};return Bev_zastosuj(env,{slotId:source.slotId,epoch:0,eid:expected.eid},null,source);};}",
     'async function Js(t,e){const n=be(e),Bst_w=await I().getRegistryEntry(t);if(!Bst_w)throw new Error("x");const Bst_k=await Bob_przedTrybem(t,Bst_w,n);return await I().updateRegistryEntry(t,{storageMode:n}),b===t&&(lt=n),await Bob_poTrybie(Bst_k),{userId:t,storageMode:n}}',
     'async function PatientCheckpointRemoveUser(userId,password){let rawKey,PatientCheckpointSyncMark;try {if(!meta){if(!AccountRemovalPending(entry))throw e;}else{rawKey=await AccountPasswordKey(password,meta);}PatientCheckpointSyncMark=Bob_oznacz(userId);await f();} catch(e){if (PatientCheckpointSyncMark) Bob_odznacz(userId, PatientCheckpointSyncMark);throw e;}finally{g();}}',
@@ -1291,7 +1291,8 @@ describe('U2(a): identyfikatory Bev_, Bob_ i Bem_ tylko w bloku; _eventLog dokł
       DOBRE.replace('await I().putSnapshotForUser(b,W(b,o[d])),Bpz_pilnuj(Bsc_s),', 'Bpz_pilnuj(Bsc_s),await I().putSnapshotForUser(b,W(b,o[d])),'),
       DOBRE.replace('const ciphertext=await V(plain);', 'const ciphertext=await V(payload);'),
       DOBRE.replace('PatientRecordOpenHeader(row,card.patientId)', 'PatientRecordOpenHeader(row,otherId)'),
-      DOBRE.replace('PatientTransferEqual(local,{...card,snapshots:[]})', 'PatientTransferEqual(local,local)'),
+      DOBRE.replace('PatientTransferComparisonHeader(card.header,local.header)', 'PatientTransferComparisonHeader(local.header,local.header)'),
+      DOBRE.replace('PatientTransferEqual(local,{...card,header:PatientTransferComparisonHeader(card.header,local.header),snapshots:[]})', 'PatientTransferEqual(local,local)'),
       DOBRE.replace('PatientRecordOpenSnapshot(row,card.patientId,version.snapshotId)', 'PatientRecordOpenSnapshot(row,card.patientId,otherVersion)'),
       DOBRE.replace('===0 && !decoded?.visit && !version?.payload?.visit', '===0'),
       DOBRE.replace('PatientTransferEqual(Bev_wersja(row,plain),version)', 'PatientTransferEqual(Bev_wersja(row,plain),otherVersion)'),

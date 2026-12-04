@@ -35,6 +35,7 @@
       "getUserMeta(<uid>)",
       "getUserMeta(<uid>)",
       "putUserMeta(<uid>)",
+      "Symbol(local record cutover)(<uid>)",
       "getUserMeta(<uid>)",
       "listPatientNotesForUser(<uid>)",
       "getUserMeta(<uid>)",
@@ -58,7 +59,7 @@
       "set vilda-note-changed-ping-v1"
      ],
      "sessionStorage": [],
-     "krypto": 3,
+     "krypto": 7,
      "powiadomienia": {
       "onPatientSaved": 1
      },
@@ -577,40 +578,27 @@
       "set vilda-note-changed-ping-v1"
      ],
      "sessionStorage": [],
-     "krypto": 13,
+     "krypto": 9,
      "powiadomienia": {
       "onPatientSaved": 1,
       "onPatientDeleted": 1
      },
      "magazyn": [
       "getPatientForUser(<uid>)",
-      "listSnapshotsForUser(<uid>)",
       "getPatientForUser(<uid>)",
       "listSnapshotsForUser(<uid>)",
       "listSnapshotsForUser(<uid>)",
-      "putSnapshotForUser(<uid>)",
-      "listSnapshotsForUser(<uid>)",
-      "putSnapshotForUser(<uid>)",
-      "putSnapshotForUser(<uid>)",
+      "listTombstonesForUser(<uid>)",
       "listPatientsForUser(<uid>)",
       "getPatientForUser(<uid>)",
       "getPatientForUser(<uid>)",
-      "listSnapshotsForUser(<uid>)",
-      "putSnapshotForUser(<uid>)",
-      "getPatientForUser(<uid>)",
-      "putPatientForUser(<uid>)",
-      "removeTombstoneForUser(<uid>)",
-      "listSnapshotsForUser(<uid>)",
-      "getPatientForUser(<uid>)",
-      "putPatientForUser(<uid>)",
       "listPatientNotesForUser(<uid>)",
-      "listPatientListsForUser(<uid>)",
-      "removePatientForUser(<uid>)",
-      "getUserMeta(<uid>)",
-      "getUserMeta(<uid>)",
       "listPatientNoteTombstonesForUser(<uid>)",
-      "listPatientNotesForUser(<uid>)",
-      "putTombstoneForUser(<uid>)"
+      "listPatientListsForUser(<uid>)",
+      "listPatientListTombstonesForUser(<uid>)",
+      "commitPatientImportForUser(<uid>)",
+      "getUserMeta(<uid>)",
+      "getUserMeta(<uid>)"
      ]
     },
     {
@@ -714,7 +702,7 @@
      ],
      "localStorage": [],
      "sessionStorage": [],
-     "krypto": 32,
+     "krypto": 34,
      "powiadomienia": {},
      "magazyn": [
       "listPatientsForUser(<uid>)",
@@ -807,7 +795,7 @@
      ],
      "localStorage": [],
      "sessionStorage": [],
-     "krypto": 30,
+     "krypto": 33,
      "powiadomienia": {},
      "magazyn": [
       "listPatientsForUser(<uid>)",
@@ -858,7 +846,7 @@
      ],
      "localStorage": [],
      "sessionStorage": [],
-     "krypto": 24,
+     "krypto": 27,
      "powiadomienia": {},
      "magazyn": [
       "getPatientForUser(<uid>)",
@@ -1283,7 +1271,7 @@
      "sessionStorage": [
       "set vilda-vault-session-v2"
      ],
-     "krypto": 25,
+     "krypto": 29,
      "powiadomienia": {
       "onPatientNoteChanged": 3,
       "onUnlock": 1
@@ -1310,6 +1298,7 @@
       "putPatientNoteTombstoneForUser(<uid2>)",
       "putPatientListTombstoneForUser(<uid2>)",
       "putRegistryEntry(<uid2>)",
+      "Symbol(local record cutover)(<uid2>)",
       "getUserMeta(<uid2>)",
       "listPatientNotesForUser(<uid2>)",
       "getUserMeta(<uid2>)",
@@ -1354,6 +1343,7 @@
       "getRegistryEntry(<uid>)",
       "getRegistryEntry(<uid>)",
       "getUserMeta(<uid>)",
+      "Symbol(local record cutover)(<uid>)",
       "updateRegistryEntry(<uid>)",
       "getUserMeta(<uid>)"
      ]
@@ -1434,20 +1424,24 @@
      "tlo": 1,
      "indexedDB": [
       "databases ×2",
-      "open vilda_registry 1",
-      "open vilda_user_<uid> 5",
-      "success vilda_registry 1",
-      "success vilda_user_<uid> 5",
-      "tx vilda_registry [users] readwrite complete",
-      "tx vilda_registry [users] readwrite start",
+      "open vilda_registry 1 ×3",
+      "open vilda_user_<uid> 6",
+      "success vilda_registry 1 ×3",
+      "success vilda_user_<uid> 6",
+      "tx vilda_registry [users] readonly complete",
+      "tx vilda_registry [users] readonly start",
+      "tx vilda_registry [users] readwrite complete ×2",
+      "tx vilda_registry [users] readwrite start ×2",
       "tx vilda_user_<uid> [meta] readonly complete ×4",
       "tx vilda_user_<uid> [meta] readonly start ×4",
       "tx vilda_user_<uid> [meta] readwrite complete ×3",
       "tx vilda_user_<uid> [meta] readwrite start ×3",
       "tx vilda_user_<uid> [patientNotes] readonly complete",
       "tx vilda_user_<uid> [patientNotes] readonly start",
+      "tx vilda_user_<uid> [patientRecordHistory] readonly complete",
+      "tx vilda_user_<uid> [patientRecordHistory] readonly start",
       "upgrade vilda_registry 0 1",
-      "upgrade vilda_user_<uid> 0 5"
+      "upgrade vilda_user_<uid> 0 6"
      ],
      "localStorage": [],
      "sessionStorage": [
@@ -1483,7 +1477,7 @@
       "set vilda-note-changed-ping-v1"
      ],
      "sessionStorage": [],
-     "krypto": 3,
+     "krypto": 7,
      "powiadomienia": {
       "onPatientSaved": 1
      }
@@ -1987,31 +1981,29 @@
       "databases",
       "tx vilda_user_<uid> [meta] readonly complete ×2",
       "tx vilda_user_<uid> [meta] readonly start ×2",
+      "tx vilda_user_<uid> [patientListTombstones] readonly complete",
+      "tx vilda_user_<uid> [patientListTombstones] readonly start",
+      "tx vilda_user_<uid> [patientLists,patientNoteTombstones,patientNotes,patients,snapshots,tombstones] readwrite complete",
+      "tx vilda_user_<uid> [patientLists,patientNoteTombstones,patientNotes,patients,snapshots,tombstones] readwrite start",
       "tx vilda_user_<uid> [patientLists] readonly complete",
       "tx vilda_user_<uid> [patientLists] readonly start",
       "tx vilda_user_<uid> [patientNoteTombstones] readonly complete",
       "tx vilda_user_<uid> [patientNoteTombstones] readonly start",
-      "tx vilda_user_<uid> [patientNotes] readonly complete ×2",
-      "tx vilda_user_<uid> [patientNotes] readonly start ×2",
-      "tx vilda_user_<uid> [patients,snapshots] readwrite complete",
-      "tx vilda_user_<uid> [patients,snapshots] readwrite start",
-      "tx vilda_user_<uid> [patients] readonly complete ×7",
-      "tx vilda_user_<uid> [patients] readonly start ×7",
-      "tx vilda_user_<uid> [patients] readwrite complete ×2",
-      "tx vilda_user_<uid> [patients] readwrite start ×2",
-      "tx vilda_user_<uid> [snapshots] readonly complete ×6",
-      "tx vilda_user_<uid> [snapshots] readonly start ×6",
-      "tx vilda_user_<uid> [snapshots] readwrite complete ×4",
-      "tx vilda_user_<uid> [snapshots] readwrite start ×4",
-      "tx vilda_user_<uid> [tombstones] readwrite complete ×2",
-      "tx vilda_user_<uid> [tombstones] readwrite start ×2"
+      "tx vilda_user_<uid> [patientNotes] readonly complete",
+      "tx vilda_user_<uid> [patientNotes] readonly start",
+      "tx vilda_user_<uid> [patients] readonly complete ×5",
+      "tx vilda_user_<uid> [patients] readonly start ×5",
+      "tx vilda_user_<uid> [snapshots] readonly complete ×2",
+      "tx vilda_user_<uid> [snapshots] readonly start ×2",
+      "tx vilda_user_<uid> [tombstones] readonly complete",
+      "tx vilda_user_<uid> [tombstones] readonly start"
      ],
      "localStorage": [
       "set vilda-note-changed-ping-v1",
       "set vilda-note-changed-ping-v1"
      ],
      "sessionStorage": [],
-     "krypto": 13,
+     "krypto": 9,
      "powiadomienia": {
       "onPatientSaved": 1,
       "onPatientDeleted": 1
@@ -2155,7 +2147,7 @@
      ],
      "localStorage": [],
      "sessionStorage": [],
-     "krypto": 32,
+     "krypto": 34,
      "powiadomienia": {}
     },
     {
@@ -2218,7 +2210,7 @@
      ],
      "localStorage": [],
      "sessionStorage": [],
-     "krypto": 30,
+     "krypto": 33,
      "powiadomienia": {}
     },
     {
@@ -2260,7 +2252,7 @@
      ],
      "localStorage": [],
      "sessionStorage": [],
-     "krypto": 24,
+     "krypto": 27,
      "powiadomienia": {}
     },
     {
@@ -2632,14 +2624,14 @@
      "indexedDB": [
       "close vilda_registry",
       "databases ×2",
-      "open vilda_registry 1 ×2",
-      "open vilda_user_<uid2> 5",
-      "success vilda_registry 1 ×2",
-      "success vilda_user_<uid2> 5",
-      "tx vilda_registry [users] readonly complete",
-      "tx vilda_registry [users] readonly start",
-      "tx vilda_registry [users] readwrite complete",
-      "tx vilda_registry [users] readwrite start",
+      "open vilda_registry 1 ×4",
+      "open vilda_user_<uid2> 6",
+      "success vilda_registry 1 ×4",
+      "success vilda_user_<uid2> 6",
+      "tx vilda_registry [users] readonly complete ×2",
+      "tx vilda_registry [users] readonly start ×2",
+      "tx vilda_registry [users] readwrite complete ×2",
+      "tx vilda_registry [users] readwrite start ×2",
       "tx vilda_user_<uid2> [meta,noteTombstones,notes,patientListTombstones,patientLists,patientNoteTombstones,patientNotes,patients,snapshots,tombstones] readwrite complete",
       "tx vilda_user_<uid2> [meta,noteTombstones,notes,patientListTombstones,patientLists,patientNoteTombstones,patientNotes,patients,snapshots,tombstones] readwrite start",
       "tx vilda_user_<uid2> [meta] readonly complete ×2",
@@ -2648,7 +2640,9 @@
       "tx vilda_user_<uid2> [meta] readwrite start",
       "tx vilda_user_<uid2> [patientNotes] readonly complete",
       "tx vilda_user_<uid2> [patientNotes] readonly start",
-      "upgrade vilda_user_<uid2> 0 5"
+      "tx vilda_user_<uid2> [patientRecordHistory] readonly complete",
+      "tx vilda_user_<uid2> [patientRecordHistory] readonly start",
+      "upgrade vilda_user_<uid2> 0 6"
      ],
      "localStorage": [
       "set vilda-note-changed-ping-v1",
@@ -2658,7 +2652,7 @@
      "sessionStorage": [
       "set vilda-vault-session-v2"
      ],
-     "krypto": 25,
+     "krypto": 29,
      "powiadomienia": {
       "onPatientNoteChanged": 3,
       "onUnlock": 1
@@ -2687,14 +2681,16 @@
      "tlo": 1,
      "indexedDB": [
       "databases ×3",
-      "open vilda_registry 1 ×3",
-      "success vilda_registry 1 ×3",
-      "tx vilda_registry [users] readonly complete ×2",
-      "tx vilda_registry [users] readonly start ×2",
+      "open vilda_registry 1 ×4",
+      "success vilda_registry 1 ×4",
+      "tx vilda_registry [users] readonly complete ×3",
+      "tx vilda_registry [users] readonly start ×3",
       "tx vilda_registry [users] readwrite complete",
       "tx vilda_registry [users] readwrite start",
       "tx vilda_user_<uid> [meta] readonly complete ×3",
-      "tx vilda_user_<uid> [meta] readonly start ×3"
+      "tx vilda_user_<uid> [meta] readonly start ×3",
+      "tx vilda_user_<uid> [patientRecordHistory] readonly complete",
+      "tx vilda_user_<uid> [patientRecordHistory] readonly start"
      ],
      "localStorage": [],
      "sessionStorage": [
@@ -2787,18 +2783,22 @@
      "tlo": 1,
      "indexedDB": [
       "databases ×2",
-      "open vilda_registry 1",
-      "open vilda_user_<uid> 5",
-      "success vilda_registry 1",
-      "success vilda_user_<uid> 5",
-      "tx vilda_registry [users] readwrite complete",
-      "tx vilda_registry [users] readwrite start",
+      "open vilda_registry 1 ×3",
+      "open vilda_user_<uid> 6",
+      "success vilda_registry 1 ×3",
+      "success vilda_user_<uid> 6",
+      "tx vilda_registry [users] readonly complete",
+      "tx vilda_registry [users] readonly start",
+      "tx vilda_registry [users] readwrite complete ×2",
+      "tx vilda_registry [users] readwrite start ×2",
       "tx vilda_user_<uid> [meta] readonly complete ×4",
       "tx vilda_user_<uid> [meta] readonly start ×4",
       "tx vilda_user_<uid> [meta] readwrite complete ×3",
       "tx vilda_user_<uid> [meta] readwrite start ×3",
+      "tx vilda_user_<uid> [patientRecordHistory] readonly complete",
+      "tx vilda_user_<uid> [patientRecordHistory] readonly start",
       "upgrade vilda_registry 0 1",
-      "upgrade vilda_user_<uid> 0 5"
+      "upgrade vilda_user_<uid> 0 6"
      ],
      "localStorage": [],
      "sessionStorage": [
@@ -2829,7 +2829,7 @@
      "sessionStorage": [
       "set veph:cloud-only:per-user-v1"
      ],
-     "krypto": 3,
+     "krypto": 7,
      "powiadomienia": {
       "onPatientSaved": 1
      }
@@ -3238,7 +3238,7 @@
      "sessionStorage": [
       "set veph:cloud-only:per-user-v1"
      ],
-     "krypto": 13,
+     "krypto": 9,
      "powiadomienia": {
       "onPatientSaved": 1,
       "onPatientDeleted": 1
@@ -3352,7 +3352,7 @@
      "sessionStorage": [
       "set veph:cloud-only:per-user-v1"
      ],
-     "krypto": 18,
+     "krypto": 20,
      "powiadomienia": {}
     },
     {
@@ -3397,7 +3397,7 @@
      "sessionStorage": [
       "set veph:cloud-only:per-user-v1"
      ],
-     "krypto": 29,
+     "krypto": 32,
      "powiadomienia": {}
     },
     {
@@ -3421,7 +3421,7 @@
      "sessionStorage": [
       "set veph:cloud-only:per-user-v1"
      ],
-     "krypto": 23,
+     "krypto": 26,
      "powiadomienia": {}
     },
     {
@@ -3721,14 +3721,14 @@
      "indexedDB": [
       "close vilda_registry",
       "databases ×2",
-      "open vilda_registry 1 ×2",
-      "open vilda_user_<uid2> 5",
-      "success vilda_registry 1 ×2",
-      "success vilda_user_<uid2> 5",
-      "tx vilda_registry [users] readonly complete",
-      "tx vilda_registry [users] readonly start",
-      "tx vilda_registry [users] readwrite complete",
-      "tx vilda_registry [users] readwrite start",
+      "open vilda_registry 1 ×4",
+      "open vilda_user_<uid2> 6",
+      "success vilda_registry 1 ×4",
+      "success vilda_user_<uid2> 6",
+      "tx vilda_registry [users] readonly complete ×2",
+      "tx vilda_registry [users] readonly start ×2",
+      "tx vilda_registry [users] readwrite complete ×2",
+      "tx vilda_registry [users] readwrite start ×2",
       "tx vilda_user_<uid2> [meta,noteTombstones,notes,patientListTombstones,patientLists,patientNoteTombstones,patientNotes,patients,snapshots,tombstones] readwrite complete",
       "tx vilda_user_<uid2> [meta,noteTombstones,notes,patientListTombstones,patientLists,patientNoteTombstones,patientNotes,patients,snapshots,tombstones] readwrite start",
       "tx vilda_user_<uid2> [meta] readonly complete ×2",
@@ -3737,7 +3737,9 @@
       "tx vilda_user_<uid2> [meta] readwrite start",
       "tx vilda_user_<uid2> [patientNotes] readonly complete",
       "tx vilda_user_<uid2> [patientNotes] readonly start",
-      "upgrade vilda_user_<uid2> 0 5"
+      "tx vilda_user_<uid2> [patientRecordHistory] readonly complete",
+      "tx vilda_user_<uid2> [patientRecordHistory] readonly start",
+      "upgrade vilda_user_<uid2> 0 6"
      ],
      "localStorage": [
       "set vilda-note-changed-ping-v1"
@@ -3745,7 +3747,7 @@
      "sessionStorage": [
       "set vilda-vault-session-v2"
      ],
-     "krypto": 23,
+     "krypto": 27,
      "powiadomienia": {
       "onPatientNoteChanged": 1,
       "onUnlock": 1
@@ -3774,14 +3776,16 @@
      "tlo": 1,
      "indexedDB": [
       "databases ×3",
-      "open vilda_registry 1 ×3",
-      "success vilda_registry 1 ×3",
-      "tx vilda_registry [users] readonly complete ×2",
-      "tx vilda_registry [users] readonly start ×2",
+      "open vilda_registry 1 ×4",
+      "success vilda_registry 1 ×4",
+      "tx vilda_registry [users] readonly complete ×3",
+      "tx vilda_registry [users] readonly start ×3",
       "tx vilda_registry [users] readwrite complete",
       "tx vilda_registry [users] readwrite start",
       "tx vilda_user_<uid> [meta] readonly complete ×3",
-      "tx vilda_user_<uid> [meta] readonly start ×3"
+      "tx vilda_user_<uid> [meta] readonly start ×3",
+      "tx vilda_user_<uid> [patientRecordHistory] readonly complete",
+      "tx vilda_user_<uid> [patientRecordHistory] readonly start"
      ],
      "localStorage": [],
      "sessionStorage": [
@@ -3909,7 +3913,7 @@
      "sessionStorage": [
       "set veph:vault:adapter-v1"
      ],
-     "krypto": 3,
+     "krypto": 7,
      "powiadomienia": {
       "onPatientSaved": 1
      }
@@ -4301,7 +4305,7 @@
      "sessionStorage": [
       "set veph:vault:adapter-v1"
      ],
-     "krypto": 13,
+     "krypto": 9,
      "powiadomienia": {
       "onPatientSaved": 1,
       "onPatientDeleted": 1
@@ -4396,7 +4400,7 @@
      "sessionStorage": [
       "set veph:vault:adapter-v1"
      ],
-     "krypto": 32,
+     "krypto": 34,
      "powiadomienia": {}
     },
     {
@@ -4433,7 +4437,7 @@
      "sessionStorage": [
       "set veph:vault:adapter-v1"
      ],
-     "krypto": 30,
+     "krypto": 33,
      "powiadomienia": {}
     },
     {
@@ -4449,7 +4453,7 @@
      "sessionStorage": [
       "set veph:vault:adapter-v1"
      ],
-     "krypto": 24,
+     "krypto": 27,
      "powiadomienia": {}
     },
     {
@@ -4719,7 +4723,7 @@
       "set vilda-ephemeral-session-v1",
       "set vilda-vault-session-v2"
      ],
-     "krypto": 25,
+     "krypto": 29,
      "powiadomienia": {
       "onPatientNoteChanged": 3,
       "onUnlock": 1

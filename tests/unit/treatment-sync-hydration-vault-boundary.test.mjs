@@ -1,4 +1,5 @@
 import { applySyncImportSource, priorSyncImportSource } from '../../tools/sync-import-source-delta.mjs';
+import { transformSource } from '../../tools/source-byte-delta.mjs';
 import { applyBackupVisitFingerprintDelta, restoreBackupVisitFingerprintBaseline } from '../../tools/backup-visit-fingerprint-vault-delta.mjs';
 import { applyGroupedRecentVisitSourcesDelta, restoreGroupedRecentVisitSourcesBaseline } from '../../tools/grouped-recent-visit-sources-vault-delta.mjs';
 import { applyPendingPatientCardDelta, restorePendingPatientCardBaseline } from '../../tools/pending-patient-card-vault-delta.mjs';
@@ -35,7 +36,8 @@ describe('treatment sync hydration exact outer Vault layer', () => {
     expect(applySyncImportSource('vilda_vault.js', backup)).toBe(deployedVault);
     const previousFamily = priorSyncImportSource('vilda_vault.js', deployedVault, '380ea052ef7990f5899380c5ec525ee3453ac3fc0fa2a476595f01e19b341fb7');
     expect(native(previousFamily)).toBe(native(backup));
-    expect(applySyncImportSource('vilda_vault.js', previousFamily)).toBe(deployedVault);
+    const recordLayer = JSON.parse(read('tests/fixtures/record-binding-source-delta.json'))['vilda_vault.js'];
+    expect(transformSource(previousFamily, false, recordLayer)).toBe(deployedVault);
   });
   it('replays the backup visit read over the deployed grouped-reader image', () => {
     expect(hash(grouped)).toBe('8645a218496adb171a90c093ad2eb1a0edcbe78ce54d6858f63258ff3f9cd320');

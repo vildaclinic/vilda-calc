@@ -6,8 +6,8 @@ import { sztucznyZegar, przesunZegar, zegar, urzadzenie, jan, zapisz, sync, rund
 //
 // Reguła. „Już w karcie” ({ alreadyInCard: true }: bez zapisu wersji, tylko zdjęcie nieaktualnego wpisu kosza) — tylko
 // gdy wersja w karcie zmieniona PO usunięciu i po przycięciu (chwila zmiany rekordu późniejsza niż Bkz_ostatnie wpisu)
-// ORAZ jej treść nie jest starsza niż treść kosza (chwila treści S4, _contentAtISO). Gdy treści karty nie da się
-// odczytać — decyduje sama chwila zmiany. W każdym innym przypadku jeden zapis przywrócenia:
+// ORAZ jej treść nie jest starsza niż treść kosza (chwila treści S4, _contentAtISO). Błąd potwierdzenia karty
+// lub wpisu kosza przerywa operację przed zapisem. Po potwierdzeniu obu wersji zapis przywrócenia obejmuje:
 //   - treść nowsza z dwóch (karta albo kosz) po chwili treści S4, przy równej — porządek wersji;
 //   - gwiazdka: najpóźniejszy z rejestrów karty, treści kosza i nagrobka;
 //   - updatedAtISO = stempel późniejszy niż treść kosza, wersja w karcie i usunięcie (Bpp_chwilaZmiany),
@@ -87,13 +87,13 @@ async function sprawdzOdmowe(d, cipher) {
   const przed = {wersja:await live(),lista:await lista(d.P)};
   const subtle = globalThis.crypto.subtle;
   const decrypt = subtle.decrypt.bind(subtle);
-  let trafienia=0;
-  const spy=vi.spyOn(subtle,'decrypt').mockImplementation((algorithm,...args)=>{
-    if (algorithm.name==='AES-GCM' && Buffer.from(algorithm.iv).toString('base64')===cipher.iv) {
-      trafienia++;
-      throw new DOMException('Fikcyjny, przejściowy błąd odczytu','OperationError');
+  let trafienia = 0;
+  const spy = vi.spyOn(subtle, 'decrypt').mockImplementation((algorithm, ...args) => {
+    if (algorithm.name === 'AES-GCM' && Buffer.from(algorithm.iv).toString('base64') === cipher.iv) {
+      trafienia += 1;
+      throw new DOMException('Fikcyjny, przejściowy błąd odczytu', 'OperationError');
     }
-    return decrypt(algorithm,...args);
+    return decrypt(algorithm, ...args);
   });
   zeruj([d.P]);
   try { await expect(d.P.restoreTrashedSnapshot(d.pid,d.sid)).rejects.toMatchObject({code:'PATIENT_RECORD_INVALID'}); }
@@ -777,9 +777,7 @@ describe('P-PRZYWROC-Z-KARTY: rejestr gwiazdki z jego chwilą i nieczytelna tre�
     przesunZegar(M); await d.K.moveSnapshotToTrash(d.pid, d.sid);
     await odbiorNa230(d.P, d.pid, d.sid, () => sync(d.K, d.P));
     await koszNieczytelny(d);
-    const przed = { karta: opis(await wersja(d.P, d.pid, d.sid)), lista: JSON.stringify(await lista(d.P)) };
-    expect(przed.karta, 'kontrola: P — karta 78').toEqual({ masa: 78, pin: false, rev: 1 });
-    przesunZegar(M);
+    expect(opis(await wersja(d.P, d.pid, d.sid)), 'kontrola: P — karta 78').toEqual({ masa: 78, pin: false, rev: 1 });
     przesunZegar(M);
     expect((await d.K.restoreTrashedSnapshot(d.pid, d.sid)).alreadyInCard, '„Przywróć” na K: zapis').toBeUndefined();
     przesunZegar(M);
