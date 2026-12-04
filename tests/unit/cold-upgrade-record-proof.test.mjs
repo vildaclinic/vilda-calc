@@ -43,7 +43,7 @@ function proof(includeNotes = false) {
 describe('exact public projection proof across an old-release cold upgrade', () => {
   it.each([false, true])('accepts only deterministic inference and its complete W3 checksum (notes: %s)', includeNotes => {
     const { before, after } = proof(includeNotes);
-    expect(() => assertLegacyVisitUpgrade(before, after, { includeNotes })).not.toThrow();
+    expect(() => assertLegacyVisitUpgrade(before, after, { includeNotes, expectedDatabaseVersion: 5 })).not.toThrow();
     expect(after.rawClinicalStorage.stores.snapshots).toEqual(before.rawClinicalStorage.stores.snapshots);
     expect(after.fingerprint).not.toBe(before.fingerprint);
   });
@@ -65,20 +65,20 @@ describe('exact public projection proof across an old-release cold upgrade', () 
   ])('rejects a changed %s even when the observed fingerprint is internally consistent', (_label, mutate) => {
     const { before, after, target } = proof();
     mutate(target.snapshots[0].payload); after.fingerprint = hash(after.records);
-    expect(() => assertLegacyVisitUpgrade(before, after)).toThrow();
+    expect(() => assertLegacyVisitUpgrade(before, after, { expectedDatabaseVersion: 5 })).toThrow();
   });
 
   it('rejects an encrypted record write hidden by an unchanged public projection', () => {
     const { before, after } = proof();
     after.rawClinicalStorage.stores.snapshots[0].payloadCipher = 'rewritten-payload-cipher';
     after.rawClinicalFingerprint = hash(after.rawClinicalStorage);
-    expect(() => assertLegacyVisitUpgrade(before, after)).toThrow();
+    expect(() => assertLegacyVisitUpgrade(before, after, { expectedDatabaseVersion: 5 })).toThrow();
   });
 
   it('rejects a general note change during the upgrade', () => {
     const { before, after } = proof(true);
     after.records[0].notes[0].body = 'Unintended change'; after.fingerprint = hash(after.records);
-    expect(() => assertLegacyVisitUpgrade(before, after, { includeNotes: true })).toThrow();
+    expect(() => assertLegacyVisitUpgrade(before, after, { includeNotes: true, expectedDatabaseVersion: 5 })).toThrow();
   });
 
   it.each([
@@ -89,21 +89,21 @@ describe('exact public projection proof across an old-release cold upgrade', () 
     const { before, after, target } = proof();
     mutate(target.profile);
     after.fingerprint = hash(after.records);
-    expect(() => assertLegacyVisitUpgrade(before, after)).toThrow();
+    expect(() => assertLegacyVisitUpgrade(before, after, { expectedDatabaseVersion: 5 })).toThrow();
   });
 
   it('rejects a changed IndexedDB key even with identical row values', () => {
     const { before, after } = proof();
     after.rawClinicalStorage.keys.snapshots[0] = 'different-storage-key';
     after.rawClinicalFingerprint = hash(after.rawClinicalStorage);
-    expect(() => assertLegacyVisitUpgrade(before, after)).toThrow();
+    expect(() => assertLegacyVisitUpgrade(before, after, { expectedDatabaseVersion: 5 })).toThrow();
   });
 
   it('rejects an extra technical revision', () => {
     const { before, after, target } = proof();
     target.snapshots.push(structuredClone(target.snapshots[0])); target.snapshotCount += 1;
     after.fingerprint = hash(after.records);
-    expect(() => assertLegacyVisitUpgrade(before, after)).toThrow();
+    expect(() => assertLegacyVisitUpgrade(before, after, { expectedDatabaseVersion: 5 })).toThrow();
   });
 
   it.each([
@@ -117,14 +117,171 @@ describe('exact public projection proof across an old-release cold upgrade', () 
     const { before, after } = proof();
     mutate(after.rawClinicalStorage.stores.meta);
     after.rawClinicalFingerprint = hash(after.rawClinicalStorage);
-    expect(() => assertLegacyVisitUpgrade(before, after)).toThrow();
+    expect(() => assertLegacyVisitUpgrade(before, after, { expectedDatabaseVersion: 5 })).toThrow();
   });
 
   it('preserves a previously recorded scrub marker without special rewriting', () => {
     const { before, after } = proof();
     before.rawClinicalStorage.stores.meta[0][1].push(['clinicalScrubDoneV1', ['boolean', true]]);
     before.rawClinicalFingerprint = hash(before.rawClinicalStorage);
-    expect(() => assertLegacyVisitUpgrade(before, after)).not.toThrow();
+    expect(() => assertLegacyVisitUpgrade(before, after, { expectedDatabaseVersion: 5 })).not.toThrow();
+  });
+});
+
+// These are the value/key representations returned by the browser observer, including
+// nested snapshot tombstones, shadow rows and an ordinary note outside the receipt.
+function tagged(value) {
+  if (Array.isArray(value)) return ['Array', value.map(tagged)];
+  if (value !== null && typeof value === 'object') {
+    return ['Object', Object.entries(value).map(([field, item]) => [field, tagged(item)])];
+  }
+  if (value === null) return ['null'];
+  return [typeof value, typeof value === 'number' ? String(value) : value];
+}
+
+function fixtureCipher(byte) {
+  return { iv: Buffer.alloc(12, byte).toString('base64'), data: Buffer.alloc(24, byte).toString('base64') };
+}
+
+// The browser E2E observes a successful native decryption. This unit fixture supplies
+// only its reported result and correctly sized opaque bytes for the storage comparison.
+function setObservedReceipt(after, payload) {
+  const cipher = { iv: fixtureCipher(8).iv,
+    data: Buffer.alloc(Buffer.byteLength(JSON.stringify(payload), 'utf8') + 16, 8).toString('base64') };
+  after.rawClinicalStorage.stores = orderedStores({ ...after.rawClinicalStorage.stores, patientRecordHistory: [tagged(cipher)] });
+  after.acceptedReceipt = { cipher, payload };
+  after.rawClinicalFingerprint = hash(after.rawClinicalStorage);
+}
+
+function orderedStores(stores) {
+  return Object.fromEntries(Object.keys(stores).sort().map(name => [name, stores[name]]));
+}
+
+function versionSixProof() {
+  const { before, after } = proof();
+  const patientId = before.records[0].patientId;
+  const snapshotId = before.records[0].snapshots[0].snapshotId;
+  const header = fixtureCipher(1), snapshot = fixtureCipher(2), profile = fixtureCipher(3);
+  const shadow = fixtureCipher(4), savedTrash = fixtureCipher(5), archivedTrash = fixtureCipher(6), identity = fixtureCipher(7);
+  const profileId = 'prf-fictional-profile', deletedId = 'fictional-deleted-snapshot', shadowId = 'fictional-shadow-snapshot';
+  const rows = {
+    meta: [
+      { id: 'cien:' + shadow.iv, key: shadow.iv, patientId, snapshotId: shadowId, c: shadow },
+      { id: 'singleton', userId: 'fictional', snapshotTombstones: [
+        { patientId, snapshotId: deletedId, payloadCipher: savedTrash, visitCipher: identity, Bpk: { t: { c: archivedTrash } } },
+        { patientId, snapshotId, payloadCipher: snapshot }, // duplicate reference to the same tuple
+      ] },
+    ],
+    notes: [], noteTombstones: [], patientLists: [], patientListTombstones: [], patientNoteTombstones: [],
+    patientNotes: [{ id: 'fictional-ordinary-note', patientId, bodyCipher: fixtureCipher(9) },
+      { id: profileId, patientId, bodyCipher: profile }],
+    patients: [{ patientId, headerCipher: header }], snapshots: [{ patientId, snapshotId, payloadCipher: snapshot }], tombstones: [],
+  };
+  const stores = {}, keys = {};
+  for (const [name, values] of Object.entries(rows)) {
+    stores[name] = values.map(tagged);
+    keys[name] = values.map(row => tagged(name === 'patients' ? row.patientId : name === 'snapshots' ? row.snapshotId : row.id));
+  }
+  before.rawClinicalStorage = { name: 'vilda_user_fictional', version: 5, stores: orderedStores(stores), keys: orderedStores(keys) };
+  before.rawClinicalFingerprint = hash(before.rawClinicalStorage);
+  after.rawClinicalStorage = structuredClone(before.rawClinicalStorage);
+  after.rawClinicalStorage.version = 6;
+  after.rawClinicalStorage.stores.meta[1][1].push(['clinicalScrubDoneV1', tagged(true)]);
+  after.rawClinicalStorage.keys = orderedStores({ ...after.rawClinicalStorage.keys, patientRecordHistory: [tagged('accepted')] });
+  // Enumerate the expected tuples independently of the collector and of its store traversal.
+  const expected = Object.fromEntries([
+    ['header', 'header', null, header], ['snapshot', 'snapshot', snapshotId, snapshot],
+    ['profile note', 'profile-note', profileId, profile], ['shadow snapshot', 'snapshot', shadowId, shadow],
+    ['deleted snapshot', 'snapshot', deletedId, savedTrash], ['archived snapshot', 'snapshot', deletedId, archivedTrash],
+    ['deleted visit identity', 'visit-identity', deletedId, identity],
+  ].map(([label, kind, id, cipher]) => [label, hash([kind, patientId, id, cipher.iv, cipher.data])]));
+  setObservedReceipt(after, { hashes: Object.values(expected).sort(), cloudHead: null });
+  return { before, after, expected };
+}
+
+describe('exact v5 to v6 record history migration', () => {
+  it('accepts one observed receipt covering every legacy ciphertext with its original record identity', () => {
+    const { before, after } = versionSixProof();
+    expect(assertLegacyVisitUpgrade(before, after)).toEqual({ fromVersion: 5, toVersion: 6,
+      addedRecord: 'patientRecordHistory/accepted', addedClinicalScrubMarker: true });
+  });
+
+  it('recognizes the history store as the only addition when the scrub marker already existed', () => {
+    const { before, after } = versionSixProof();
+    before.rawClinicalStorage.stores.meta[1][1].push(['clinicalScrubDoneV1', tagged(true)]);
+    before.rawClinicalFingerprint = hash(before.rawClinicalStorage);
+    expect(assertLegacyVisitUpgrade(before, after)).toEqual({ fromVersion: 5, toVersion: 6,
+      addedRecord: 'patientRecordHistory/accepted', addedClinicalScrubMarker: false });
+  });
+
+  it('distinguishes an actual schema change from unchanged v5 stores', () => {
+    const { before, after } = proof();
+    expect(() => assertLegacyVisitUpgrade(before, after)).toThrow();
+  });
+
+  it('requires the observation for the stored receipt', () => {
+    const { before, after } = versionSixProof();
+    delete after.acceptedReceipt;
+    expect(() => assertLegacyVisitUpgrade(before, after)).toThrow();
+  });
+
+  it.each(['header', 'snapshot', 'profile note', 'shadow snapshot', 'deleted snapshot', 'archived snapshot', 'deleted visit identity'])(
+    'rejects a receipt missing the %s fingerprint even when both observations contain that subset', label => {
+      const { before, after, expected } = versionSixProof();
+      const payload = structuredClone(after.acceptedReceipt.payload);
+      payload.hashes = payload.hashes.filter(digest => digest !== expected[label]);
+      setObservedReceipt(after, payload);
+      expect(() => assertLegacyVisitUpgrade(before, after)).toThrow();
+    });
+
+  it.each([
+    ['owner', 'snapshot', 'another-fictional-owner', 'fictional-snapshot'],
+    ['snapshot ID', 'snapshot', 'fictional-old-patient', 'different-fictional-snapshot'],
+    ['record kind', 'visit-identity', 'fictional-old-patient', 'fictional-snapshot'],
+  ])('rejects a hash for the same ciphertext bound to a different %s', (_label, kind, owner, id) => {
+    const { before, after, expected } = versionSixProof();
+    const cipher = fixtureCipher(2);
+    const wrongIdentity = hash([kind, owner, id, cipher.iv, cipher.data]);
+    const hashes = after.acceptedReceipt.payload.hashes.map(digest => digest === expected.snapshot ? wrongIdentity : digest).sort();
+    setObservedReceipt(after, { hashes, cloudHead: null });
+    expect(() => assertLegacyVisitUpgrade(before, after)).toThrow();
+  });
+
+  it.each([
+    ['unexpected hash', p => { p.hashes.push('f'.repeat(64)); p.hashes.sort(); }],
+    ['duplicate hash', p => { p.hashes.push(p.hashes[0]); p.hashes.sort(); }],
+    ['incorrect order', p => { p.hashes.reverse(); }],
+    ['unexpected cloud head', p => { p.cloudHead = 12; }],
+  ])('rejects an observed receipt with %s', (_label, mutate) => {
+    const { before, after } = versionSixProof();
+    const payload = structuredClone(after.acceptedReceipt.payload);
+    mutate(payload); setObservedReceipt(after, payload);
+    expect(() => assertLegacyVisitUpgrade(before, after)).toThrow();
+  });
+
+  it.each([
+    ['no row', storage => { storage.stores.patientRecordHistory.length = 0; }],
+    ['no accepted key', storage => { storage.keys.patientRecordHistory.length = 0; }],
+    ['a different key', storage => { storage.keys.patientRecordHistory[0] = tagged('rejected'); }],
+    ['an extra keyed row', storage => {
+      storage.keys.patientRecordHistory.push(tagged('other'));
+      storage.stores.patientRecordHistory.push(structuredClone(storage.stores.patientRecordHistory[0]));
+    }],
+    ['a different stored IV', storage => { storage.stores.patientRecordHistory[0][1][0][1] = tagged(fixtureCipher(10).iv); }],
+    ['a different old note primary key', storage => { storage.keys.patientNotes[0] = tagged('changed ordinary note key'); }],
+    ['a modified old note cipher', storage => { storage.stores.patientNotes[0] = tagged({ id: 'fictional-ordinary-note',
+      patientId: 'fictional-old-patient', bodyCipher: fixtureCipher(10) }); }],
+  ])('rejects %s even with a recomputed raw fingerprint', (_label, alterStorage) => {
+    const { before, after } = versionSixProof();
+    alterStorage(after.rawClinicalStorage); after.rawClinicalFingerprint = hash(after.rawClinicalStorage);
+    expect(() => assertLegacyVisitUpgrade(before, after)).toThrow();
+  });
+
+  it.each([[4, 6], [6, 6], [5, 7]])('rejects an unsupported schema pair %i to %i', (oldVersion, newVersion) => {
+    const { before, after } = versionSixProof();
+    before.rawClinicalStorage.version = oldVersion; before.rawClinicalFingerprint = hash(before.rawClinicalStorage);
+    after.rawClinicalStorage.version = newVersion; after.rawClinicalFingerprint = hash(after.rawClinicalStorage);
+    expect(() => assertLegacyVisitUpgrade(before, after)).toThrow();
   });
 });
 
