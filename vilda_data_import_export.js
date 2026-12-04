@@ -999,6 +999,21 @@ function removedGhPointMeasurements(source,lists){
   }
   return removed;
 }
+// P-GH-EDYCJA-LUSTRO: the intake calculator keeps a mirror row of each GH
+// point. Adding, deleting or re-measuring a point changes those rows even when
+// the visit's own measurement stays the same. Key: id, months, height, weight.
+function ghPointMeasurementKey(points){
+  if(!Array.isArray(points))return null;
+  return JSON.stringify(points.filter(point=>point&&typeof point==="object").map(point=>{
+    const years=J(point.ageYears);
+    return JSON.stringify([point.id==null?null:String(point.id),
+      years===null?null:Math.round(years*12+(J(point.ageMonths)||0)),J(point.height),J(point.weight)]);
+  }).sort());
+}
+function ghPointMeasurementsChanged(points,source){
+  const live=ghPointMeasurementKey(points);
+  return live!==null&&live!==ghPointMeasurementKey(Array.isArray(source?.ghTherapyPoints)?source.ghTherapyPoints:[]);
+}
 function retainIntakeObservations(calculated,source,removedGhPoints=[]){
   const original=source.intake?.history;
   if(!Array.isArray(original)||!original.length)return calculated;
@@ -1095,7 +1110,10 @@ function docProIntakeForVisit(visit,user,flush,carried,ghPoints){
   if(baseline&&restoredVisitReference!==ref)return null;
   const archive=writer.encounter.archivedIntakeForVisit(visit,opened.snapshotId,opened.revision);
   const newMeasurement=opened.mode==="new"&&!opened.snapshotId&&current[3]!==null&&current[4]!==null;
-  if(!newMeasurement&&JSON.stringify(current)===JSON.stringify(intakeMeasurements(chartSource.user))&&
+  // An edited visit with a changed GH point list borrows the calculator's
+  // history: DocPro's restored copy still has the old point mirrors.
+  const ghChanged=ghPointMeasurementsChanged(ghPoints,baseline?JSON.parse(ref.applied):source);
+  if(!newMeasurement&&!ghChanged&&JSON.stringify(current)===JSON.stringify(intakeMeasurements(chartSource.user))&&
       JSON.stringify(current)===JSON.stringify(intakeMeasurements(previous.user))&&
       JSON.stringify(current)===JSON.stringify(intakeMeasurements(source.user))){
     if(!Array.isArray(archive)||!archive.some(row=>row&&(row.uid||row.dateISO||row.ghId||row.visitId||row.snapshotId)))return;
