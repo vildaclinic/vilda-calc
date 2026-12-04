@@ -7,6 +7,7 @@ import { naPelnymChromium } from '../support/pelny-chromium.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { createFictionalVault, fictionalPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
+import { ODRZUC_I_WCZYTAJ, PYTANIE_PRZED_WCZYTANIEM, poWyborzeOsoby } from '../support/gh-punkty-karta-r3.mjs';
 
 const HEADER = '#vhomeGabinetHeader';
 const NATIVE = '.vhome-native-patient-card';
@@ -292,22 +293,24 @@ test('zmiana pacjenta w DocPro przy otwartym oknie Karty (K10a): blok A nigdy ni
 
   const docpro = await go(page, 'DocPro');
   await professionalModule(docpro);
-  // The clinician opens patient B from DocPro and discards A's unsaved visit.
+  // The clinician opens patient B from DocPro and discards A's unsaved data there.
   {
     await (await visibleChromeMenu(page)).getByRole('button', { name: 'Baza pacjentów', exact: true }).click();
     const directory = docpro.locator('.vilda-patient-database');
     await expect(directory).toBeVisible();
     await directory.locator(`.pt-row[data-patient-id="${idB}"] .pt-row-open`).click();
-    const guard = docpro.getByRole('dialog', { name: /^Zapisać (wpisane dane|zmiany) przed wczytaniem/ });
-    await guard.getByRole('button', { name: /^Odrzuć ((wpisane dane|dane|zmiany) i wczytaj|dane i obliczenie, wczytaj)/ }).click();
+    const guard = docpro.getByRole('dialog', { name: PYTANIE_PRZED_WCZYTANIEM });
+    await guard.getByRole('button', { name: ODRZUC_I_WCZYTAJ }).click();
+    await expect(guard).toBeHidden();
   }
   const now = await shellFrame(page, 'Start');
-  // The window closes without saving anything.
+  // Start takes the load over and stays on screen: the window closes without saving anything (its history entry is retired
+  // in place, the shell does not go back to DocPro).
   await expect(now.locator(DIALOG)).toHaveCount(0);
   expect(await snapshots(now, idA)).toEqual(beforeA);
-  // With a dialog open on Start the first load from DocPro ends without loading B (as with the treatment editor);
-  // the clinician repeats it. The directory helper handles Start's own unsaved-visit question.
-  if (await now.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId')) !== idB) await openPatientOverview(now, idB);
+  // Then Start asks its own question about A's unsaved visit (about 0.5 s later); the clinician discards that visit too.
+  // Waits for the real state: the question (answered) or B loaded on Start — no second selection in the directory.
+  await poWyborzeOsoby(page, idB, ODRZUC_I_WCZYTAJ);
   await expect.poll(() => now.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(idB);
   await expect(now.locator(DIALOG)).toHaveCount(0);
   const seen = await now.evaluate(() => [...window.__ghpSeenA]);

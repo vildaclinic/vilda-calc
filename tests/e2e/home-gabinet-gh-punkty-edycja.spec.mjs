@@ -3,7 +3,8 @@
 // zamknięciu okna). Makieta R10 (okno edycji: wszystkie pola), R11 (potwierdzenie usunięcia w miejscu stopki), stany raty 3:
 // Q8 i stan 10 → 13, edycja starszej wizyty (T4), powtórzony identyfikator (T8), ostatni punkt w otwartej wizycie (C3),
 // zmiana punktu w innym miejscu (T17), rejestr własnych zmian (bez stanu 6), porównanie zapisanej wizyty z listą Karty,
-// zmiana pacjenta w trakcie okna. Wszystkie osoby i punkty leczenia są fikcyjne; sejf efemeryczny.
+// zmiana pacjenta w trakcie okna i po jego zamknięciu („Zapisz i wczytaj”). Wszystkie osoby i punkty leczenia są fikcyjne;
+// sejf efemeryczny.
 import { expect, test } from '../support/test-czas.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
@@ -11,7 +12,7 @@ import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import {
   BLOCK, DIALOG, GH, HEADER, NATIVE, point, setup, newVisit, editVisit, openTreatment, encounter, visitRows, visitRow,
   finishVisit, watchStates, seenStates, startDeliveryLog, deliveries, fill, fieldValues, openEdit, openRetro, working, quiet,
-  measure, modulZDecyzja, copies
+  measure, modulZDecyzja, copies, rowIds, watchBlock, blockLog, poWyborzeOsoby, ODRZUC_I_WCZYTAJ
 } from '../support/gh-punkty-karta-r3.mjs';
 
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' }, viewport: { width: 1440, height: 1000 },
@@ -350,13 +351,12 @@ test('zmiana pacjenta w trakcie okna: okno punktu wstecznego (nowa wizyta) i okn
       return false;
     }, { timeout: 15_000 }).toBe(true);
     await owner.locator(`.pt-row[data-patient-id="${target}"] .pt-row-open`).click();
-    for (const candidate of page.frames()) {
-      const guard = candidate.getByRole('dialog', { name: /^Zapisać (wpisane dane|zmiany) przed wczytaniem/ });
-      if (await guard.isVisible().catch(() => false)) await guard.getByRole('button', { name: /^Odrzuć/ }).click();
-    }
+    // Okno na Starcie zamyka się bez zapisu; Start zostaje na ekranie i — gdy bieżąca osoba ma niezapisaną wizytę — ok. 0,5 s
+    // po kliknięciu sam pyta o niezapisane dane (także po pytaniu w DocPro). Czekanie na rzeczywisty stan: każde pytanie —
+    // odrzucenie niezapisanych danych, koniec, gdy wybrana osoba jest wczytana na Starcie (jeden wybór w bazie).
+    await poWyborzeOsoby(page, target, ODRZUC_I_WCZYTAJ);
     const start = await shellFrame(page, 'Start');
     await expect(start.locator(DIALOG)).toHaveCount(0);
-    if (await start.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId')) !== target) await openPatientOverview(start, target);
     await expect.poll(() => start.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(target);
     return start;
   }
@@ -568,4 +568,91 @@ test('zmiana pacjenta po zamknięciu okna, zanim wizyta się zapisze: start Gabi
   expect((await visitRows(frame, idC)).flatMap(row => row.points.map(p => p.id))).toEqual([]);
   expect(await frame.evaluate(() => (window.ghTherapyPoints || []).map(p => p.id))).toEqual([]);
   expect(await visitRows(frame, id)).toEqual(before);
+});
+
+test('zmiana pacjenta po zamknięciu okna punktu — „Zapisz i wczytaj”: wizyta pierwszej osoby zapisana raz z listą Karty, potem druga osoba wczytana; jej sejf bez zmian, blok bez punktów i komunikatów pierwszej', async ({ page }) => {
+  // Natywne komunikaty strony (alert, confirm): w tym przebiegu żadnego się nie oczekuje.
+  const komunikaty = [];
+  page.on('dialog', d => { komunikaty.push(`${d.type()}: ${d.message()}`); d.accept(); });
+  const A = [point('fikc-zw-a1', 'start', 9, 3, 26, 130, 0.8), point('fikc-zw-a2', 'continue', 10, 3, 29, 136, 0.9)];
+  const B = [point('fikc-zw-b1', 'start', 9, 2, 27, 130, 0.6), point('fikc-zw-b2', 'continue', 10, 2, 30, 136, 0.7)];
+  const IDS_B = B.map(p => p.id);
+  const { frame, ids } = await setup(page, { points: A, firstName: 'Zapis-Pierwsza', shell: true,
+    others: [{ firstName: 'Zapis-Druga', sex: 'F', age: 11, height: 146, weight: 37, points: B }] });
+  const [idA, idB] = ids;
+  const before = { A: await visitRows(frame, idA), B: await visitRows(frame, idB) };
+  const visitId = await newVisit(frame, idA);
+  // Zapisy sejfu od tej chwili (metoda i bieżąca osoba w chwili zapisu).
+  await frame.evaluate(() => {
+    const V = window.VildaVault, log = window.__ghpZapisySejfu = [];
+    for (const name of ['savePatient', 'updateSnapshotPayload']) {
+      const original = V[name];
+      V[name] = function (...args) {
+        log.push({ metoda: name, biezaca: sessionStorage.getItem('vildaCurrentPatientId') });
+        return original.apply(this, args);
+      };
+    }
+  });
+  const dialog = await openEdit(frame, 'fikc-zw-a2');
+  await expect(dialog).toHaveAttribute('data-gh-point-channel', 'wizyta');
+  await fill(dialog, { masa: '29,4' });
+  // „Zapisz zmiany” zamyka okno (lista robocza zmieniona, jeden zapis wizyty czeka na aktora Karty), a lekarz w tym samym kroku
+  // wychodzi na start Gabinetu: tam aktor nie zapisuje wizyty (jak w teście wyżej), więc wizyta pierwszej osoby czeka
+  // niezapisana na wybór w bazie pacjentów. Bez wyjścia na start aktor zapisuje ją ok. 0,5 s po zamknięciu okna, zanim baza
+  // pacjentów się otworzy — pytania wtedy nie ma.
+  const zamkniecie = await frame.evaluate(() => {
+    document.querySelector('#vhomeGhPointDialog [data-gh-point-action="save"]').click();
+    return { okno: !document.querySelector('#vhomeGhPointDialog'), start: window.VildaHomeGabinet.showStart(),
+      lista: window.VildaGhPunkty.wczytaj() };
+  });
+  const zamknietoO = Date.now();
+  expect(zamkniecie).toMatchObject({ okno: true, start: true });
+  const listaKarty = zamkniecie.lista;
+  expect(listaKarty.map(p => [p.id, p.weight])).toEqual([['fikc-zw-a1', 26], ['fikc-zw-a2', 29.4]]);
+  expect(await visitRow(frame, idA, visitId)).toBeNull();
+
+  // Baza pacjentów z menu, wybór drugiej osoby: pytanie o niezapisaną wizytę pierwszej — „Zapisz i wczytaj”.
+  await (await visibleChromeMenu(page)).getByRole('button', { name: 'Baza pacjentów', exact: true }).click();
+  const directory = frame.locator('.vilda-patient-database');
+  await expect(directory).toBeVisible();
+  await directory.locator(`.pt-row[data-patient-id="${idB}"] .pt-row-open`).click();
+  const guard = frame.getByRole('dialog', { name: 'Zapisać zmiany przed wczytaniem?' });
+  await expect(guard).toBeVisible({ timeout: 15_000 });
+  await expect(guard).toContainText('Zapis-Pierwsza');
+  await guard.getByRole('button', { name: 'Zapisz i wczytaj', exact: true }).click();
+  // Druga osoba wczytana na Starcie, bez kolejnego pytania i bez komunikatu strony.
+  expect(await poWyborzeOsoby(page, idB, 'Zapisz i wczytaj', { komunikaty })).toEqual([]);
+  expect(await frame.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(idB);
+
+  // Wizyta pierwszej osoby: jeden zapis, wykonany przed wczytaniem drugiej (bieżąca była wtedy pierwsza); wiersz tej wizyty
+  // ma listę Karty z chwili zamknięcia okna (porównanie z sejfem), starsze wiersze bez zmian.
+  expect((await frame.evaluate(() => window.__ghpZapisySejfu.slice())).map(entry => entry.biezaca)).toEqual([idA]);
+  const rowsA = await visitRows(frame, idA);
+  expect(rowsA.filter(row => row.visitId === visitId)).toHaveLength(1);
+  expect(rowsA.filter(row => row.visitId !== visitId)).toEqual(before.A);
+  const zapisanaA = await frame.evaluate(async ({ patientId, visitId }) => (await window.VildaVault.getPatientVisits(patientId))
+    .find(row => row.visitId === visitId).payload.ghTherapyPoints, { patientId: idA, visitId });
+  expect(zapisanaA).toEqual(listaKarty);
+  // Druga osoba: sejf bez zmian, każda kopia listy w stronie — jej punkty.
+  expect(await visitRows(frame, idB)).toEqual(before.B);
+  await expect.poll(() => copies(frame), { timeout: 10_000 }).toEqual({ window: IDS_B, module: IDS_B, capture: IDS_B, session: IDS_B, working: IDS_B });
+
+  // Blok drugiej osoby: tylko jej punkty i żadnego komunikatu — obserwacja do upływu limitu gotowości aktora Karty (8 s od
+  // zamknięcia okna) z zapasem.
+  await openTreatment(frame);
+  await watchBlock(frame);
+  await page.waitForTimeout(Math.max(0, 10_000 - (Date.now() - zamknietoO)));
+  const block = frame.locator(BLOCK);
+  const rows = await rowIds(frame);
+  expect(rows.length).toBeGreaterThan(0);
+  expect(rows.every(pointId => IDS_B.includes(pointId))).toBe(true);
+  expect((await blockLog(frame)).filter(entry => entry.status), 'komunikaty w bloku drugiej osoby').toEqual([]);
+  await expect(block.locator('.vpt-ghp-status')).toHaveText('');
+  const tekst = await block.textContent();
+  for (const fragment of ['Zapisywanie wizyty', 'Zapisano', 'wizyty nie zapisano', 'bez zmiany punktów']) expect(tekst).not.toContain(fragment);
+  // Po tym czasie nadal jeden zapis; sejf obu osób bez dalszych zmian.
+  expect(await frame.evaluate(() => window.__ghpZapisySejfu.length)).toBe(1);
+  expect(await visitRows(frame, idA)).toEqual(rowsA);
+  expect(await visitRows(frame, idB)).toEqual(before.B);
+  expect(komunikaty, 'natywne komunikaty strony').toEqual([]);
 });

@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import { expect } from './test-czas.mjs';
 import { openPatientOverview, openVisitAnalysis } from './gabinet-visit-navigation.mjs';
-import { createFictionalVault, fictionalPatient } from './centile-live-fixture.mjs';
+import { createFictionalVault, fictionalPatient, shellFrame } from './centile-live-fixture.mjs';
 
 export const HEADER = '#vhomeGabinetHeader';
 export const NATIVE = '.vhome-native-patient-card';
@@ -292,3 +292,53 @@ export const correctInVault = (frame, id, change) => frame.evaluate(async ({ pat
 }, { patientId: id, change });
 export const historyRows = dialog => dialog.locator('.vpt-ghp-history-row').evaluateAll(rows => rows.map(row => ({ text: row.textContent,
   disabled: row.disabled, why: row.getAttribute('aria-describedby') ? document.getElementById(row.getAttribute('aria-describedby'))?.textContent : null })));
+
+// ---- Wybór osoby w bazie pacjentów w powłoce (zmiana pacjenta) ----
+
+export const PYTANIE_PRZED_WCZYTANIEM = /^Zapisać (wpisane dane|zmiany) przed wczytaniem/;
+export const ODRZUC_I_WCZYTAJ = /^Odrzuć ((wpisane dane|dane|zmiany) i wczytaj|dane i obliczenie, wczytaj)/;
+// Stan powłoki po kliknięciu wiersza osoby `id` w bazie pacjentów: 'pytanie:<tytuł ramki>' — pytanie o niezapisane dane
+// w widocznej ramce (DocPro albo Start) z aktywnymi przyciskami; 'blad:<tekst>' — pytanie z komunikatem błędu (np. zapis się
+// nie udał); 'wczytana' — Start ma tę osobę jako bieżącą, panel pacjenta należy do niej, baza zamknięta i wczytywanie
+// zakończone; 'czeka' — nic z tego jeszcze albo odpowiedź w toku (przyciski pytania nieaktywne, „Zapisywanie…”).
+const stanWyboru = (page, id) => page.evaluate(patientId => {
+  const panes = [...document.querySelectorAll('iframe.app-pane')];
+  const visible = (doc, selector) => !!doc?.querySelector(selector)?.getClientRects().length;
+  for (const pane of panes) {
+    if (pane.hidden || !visible(pane.contentDocument, '.vug-backdrop')) continue;
+    const guard = pane.contentDocument.querySelector('.vug-backdrop'), error = guard.querySelector('.vug-err.show');
+    if (error && error.textContent.trim()) return 'blad:' + error.textContent.trim();
+    return [...guard.querySelectorAll('.vug-actions button')].some(button => !button.hidden && !button.disabled)
+      ? 'pytanie:' + pane.title : 'czeka';
+  }
+  const start = panes.find(pane => pane.title === 'Start'), win = start && !start.hidden ? start.contentWindow : null;
+  try {
+    return win && win.sessionStorage.getItem('vildaCurrentPatientId') === patientId && win.VildaPanelPacjent.wlasciciel() === patientId
+      && !visible(win.document, '.vilda-patient-database') && !win.VildaHomeEncounter.state(patientId).busy
+      && !win.VildaDataImportExport.getPatientLoadPresentation() && !win.VildaDataImportExport.isMainSessionRestorePending()
+      && win.VildaSaveStatusIndicator.getCurrentDecision().ready && !win.__vildaPersistRestoring ? 'wczytana' : 'czeka';
+  } catch (_) { return 'czeka'; }
+}, id);
+// Po kliknięciu wiersza osoby w bazie pacjentów czeka na rzeczywisty stan, nie na upływ czasu. Każde pytanie o niezapisane
+// dane (DocPro albo Start; Start pyta też sam, gdy przejmuje wczytanie z DocPro albo gdy bieżąca osoba ma niezapisaną wizytę —
+// zwykle ok. 0,5 s po kliknięciu) dostaje odpowiedź `akcja`. Koniec, gdy wybrana osoba jest wczytana na Starcie: pytanie dla
+// tego wyboru pada przed wczytaniem, więc później już się nie pojawi. Wynik — tytuły ramek, w których padło pytanie.
+// `komunikaty` — tablica natywnych komunikatów strony zbieranych przez test (page.on('dialog')): komunikat w trakcie wyboru
+// (np. „Formularz zmienił się. Wykonaj tę czynność ponownie.” — wybór anulowany) kończy czekanie od razu porażką z jego treścią.
+export async function poWyborzeOsoby(page, id, akcja, { timeout = 90_000, komunikaty = null } = {}) {
+  const pytania = [], odKomunikatu = komunikaty ? komunikaty.length : 0;
+  const nowyKomunikat = () => (komunikaty && komunikaty.length > odKomunikatu ? 'komunikat:' + komunikaty.slice(odKomunikatu).join(' | ') : null);
+  for (;;) {
+    let stan = 'czeka';
+    await expect.poll(async () => (stan = nowyKomunikat() || await stanWyboru(page, id)), { timeout,
+      message: 'pytanie o niezapisane dane albo wczytana wybrana osoba' }).not.toBe('czeka');
+    expect(stan, 'natywny komunikat strony w trakcie wyboru osoby').not.toMatch(/^komunikat:/);
+    if (stan === 'wczytana') return pytania;
+    expect(stan, 'błąd w pytaniu o niezapisane dane').not.toMatch(/^blad:/);
+    const ramka = stan.slice('pytanie:'.length), frame = await shellFrame(page, ramka);
+    expect(pytania.length, 'pytania o niezapisane dane: ' + [...pytania, ramka].join(', ')).toBeLessThan(3);
+    await frame.getByRole('dialog', { name: PYTANIE_PRZED_WCZYTANIEM }).getByRole('button', { name: akcja }).click({ timeout: 15_000 });
+    await expect(frame.locator('.vug-backdrop')).toHaveCount(0, { timeout });
+    pytania.push(ramka);
+  }
+}
