@@ -5147,7 +5147,24 @@ node tools/build-patient-record-workspace.mjs --private-source ../workspace-sour
 
 Pierwsze wywołanie Node sprawdza poprzednie skróty i zapisuje czytelny kodek, moduł natywnego adaptera, dwa fragmenty oraz odpowiadający im fikcyjny przypadek. Drugie weryfikuje bajty prywatnego źródła, plików publikowanych i obu stron zmian fragmentów. Przy włączaniu tych źródeł do późniejszej wersji prywatnej sprawdź zachowanie `visitCipher` i bieżące haki w publicznym manifeście.
 
-## Łatka — zamknięcie okna Startu nie cofa nowszych wpisów powłoki (`vilda_home_dialog_history.js` 2 → 3, `vilda_home_gabinet.js` 39 → 40, `vilda_shell.js` 100 → 101, `vilda_auth_ui.js` 595 → 596, SW 1.1.687, 2026-12-04)
+## Łatka P-GH-USUNIECIE-SPOZYCIE — DocPro: zapis nowej wizyty po usunięciu punktu terapii GH (`vilda_data_import_export.js` 140 → 141, 2026-12-04)
+
+Opis działania i przyczyny: `docs/clinical/ALGORITHMS.md`, wpis P-GH-USUNIECIE-SPOZYCIE. Zmiana wyłącznie w czytelnym
+obszarze zapisu wizyty z DocPro; zminifikowana część pliku bez zmian. Każde wstawienie ma komentarz
+`P-GH-USUNIECIE-SPOZYCIE`.
+
+### `vilda_data_import_export.js` (artefakt zminifikowany z czytelnymi obszarami)
+
+| Kotwica | Co wstawiono lub zmieniono | Dlaczego |
+|---|---|---|
+| Przed `function retainIntakeObservations(` | `function removedGhPointMeasurements(source,lists)` — pomiary [miesiące, wzrost, masa] punktów `source.ghTherapyPoints`, których identyfikatora nie ma na żadnej liście z `lists`; nie-tablica na liście → `[]` | Historia spożycia Startu po usunięciu punktu nie ma jego lustra, a historia odtworzona w DocPro je ma. |
+| `retainIntakeObservations(calculated,source)` | Trzeci argument `removedGhPoints=[]`. Wiersz bez adnotacji o wartościach usuniętego punktu dopasowywany na końcu; bez odpowiednika zużywa jeden usunięty punkt zamiast zwracać `null` | Bez usuniętego punktu działanie jak dotąd; wiersze z adnotacjami (#1120) nadal muszą mieć odpowiednik. |
+| `function docProIntakeForVisit(visit,user,flush,carried)` | Piąty argument `ghPoints`; wywołanie `retainIntakeObservations(history,applied,removedGhPointMeasurements(applied,[ghPoints,home.ghTherapyPoints]))` | Punkt jest usunięty, gdy nie ma go ani na liście zapisu DocPro, ani na liście Startu. |
+| `applyDocProVisitIntake`, `prepareWorkingVisitIntake` | Przekazują listę punktów zapisu (`payload.ghTherapyPoints`, `r.ghTherapyPoints`) | Ta sama lista, która trafia do wiersza wizyty. |
+
+Testy: `tests/e2e/gh-docpro-usuniecie-zapis-wizyty.spec.mjs`, `tests/unit/gh-usuniecie-spozycie.test.mjs`.
+
+## Łatka — zamknięcie okna Startu nie cofa nowszych wpisów powłoki (`vilda_home_dialog_history.js` 2 → 3, `vilda_home_gabinet.js` 39 → 40, `vilda_shell.js` 100 → 101, `vilda_auth_ui.js` 595 → 596, SW 1.1.688, 2026-12-04)
 
 `vilda_home_dialog_history.js` i `vilda_home_gabinet.js` są czytelne i zmieniają się wprost. Koordynator zapamiętuje
 przy otwarciu okna wpis powłoki (`shellNavId`, `shellAuthId`, `vildaNavSentinel`) i przy zamknięciu usuwa znacznik

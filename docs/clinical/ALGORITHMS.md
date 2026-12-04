@@ -36865,6 +36865,84 @@ z prawdziwym przyciskiem także w testach regresyjnych wyżej) na poprawce: doda
 w żadnym scenariuszu.
 Decyzja właściciela D7 z 2026-10-07: bez kroku „część 2”; zmian w kodzie nie ma.
 
+## DocPro: nowa wizyta zapisuje się po usunięciu punktu terapii GH (P-GH-USUNIECIE-SPOZYCIE, SW 1.1.687, `vilda_data_import_export.js` 141, 2026-12-04)
+
+**Objaw** (zgłoszenie właściciela, `audyt` `9c03dcaa`, 12 z 13 przebiegów). Powłoka `app.html`, fikcyjny pacjent z punktami
+leczenia GH i zapisaną wcześniejszą wizytą. Gabinet „Nowa wizyta” z pomiarem → DocPro → monitor GH → usunięcie dowolnego
+punktu → „Zakończ wizytę” w DocPro albo „Zapisz zmiany” w menu powłoki. Zapis odmawiał: „Trwa obliczanie spożycia. Poczekaj
+na aktualny wynik przed zapisem wizyty.”, „Wizyta nadal jest otwarta. Sprawdź stan zapisu przed jej zakończeniem.”, status
+„Niezapisane zmiany” — także przy każdym ponowieniu.
+
+**Przyczyna** (czytelna część `vilda_data_import_export.js`; zminifikowany kod nie bierze w tym udziału). Zapis nowej wizyty
+z DocPro — z przycisku DocPro i z menu ta sama droga (`prepareWorkingVisitIntake` → `docProIntakeForVisit`) — bierze historię
+spożycia z kalkulatora Startu (`intakeHistory`). `retainIntakeObservations` sprawdza przy tym, czy każdy wiersz historii
+wizyty, którą DocPro odtworzył z sesji głównej (`restoredVisitReference().applied`), jest nadal w historii Startu. Brak
+choćby jednego wiersza daje `null`, `prepareWorkingVisitIntake` zwraca `false`, a zapis odmawia komunikatem o obliczaniu
+spożycia. Kalkulator Startu ma w historii wiersz lustra każdego punktu GH („Pomiar z leczenia GH”: wiek punktu, wzrost,
+masa). Po usunięciu punktu Start usuwa jego lustro, a historia odtworzona w DocPro nadal je ma — warunek nie mógł się już
+spełnić, więc odmowa trwała do końca wizyty. Dzieje się tak tylko wtedy, gdy Start zdążył zapisać historię spożycia
+(z lustrami) do sesji głównej, zanim DocPro ją odtworzył; w przeciwnym razie DocPro ma `intake.history: null` i porównania
+nie ma (stąd 1 z 13 przebiegów bez odmowy). Edycja najnowszej wizyty idzie wcześniejszą gałęzią bez tego porównania.
+Zmiana wieku, wzrostu albo masy punktu nie zmienia lustra na Starcie (ustalenie niżej), więc też nie blokowała.
+
+**Reguła** (komentarze `P-GH-USUNIECIE-SPOZYCIE`):
+- `removedGhPointMeasurements(applied, [lista punktów zapisu DocPro, lista punktów Startu])` — punkty odtworzonej wizyty
+  (`applied.ghTherapyPoints`), których identyfikatora nie ma na żadnej z obu bieżących list, jako pomiar
+  [wiek w miesiącach = lata·12 + miesiące, wzrost, masa]. Lista nieznana (nie tablica) albo odtworzona wizyta bez listy
+  punktów — brak usuniętych, czyli zachowanie jak dotąd;
+- `retainIntakeObservations(calculated, source, removed)` — wiersz odtworzonej historii bez własnych adnotacji (tylko wiek,
+  wzrost, masa) o wartościach usuniętego punktu może nie mieć odpowiednika w historii Startu. Każdy usunięty punkt tłumaczy
+  najwyżej jeden taki wiersz. Te wiersze dopasowuje się na końcu, więc pomiar z datą albo identyfikatorem o tych samych
+  wartościach zachowuje własny wiersz i adnotacje. Wiersz z adnotacjami nigdy nie jest traktowany jak lustro;
+- każdy inny brakujący wiersz blokuje zapis jak dotąd; bez usuniętego punktu działanie bez zmian.
+
+**Co się nie zmienia.** W zapisie jest nadal historia policzona przez kalkulator Startu — od chwili usunięcia punktu bez jego
+lustra, bo tak liczy Start. Wzór, PAL, wynik kcal/d, jednostki i progi. Format rekordu i wizyty, sesja główna,
+synchronizacja, monitor GH, `vilda_docpro_visit_guard.js`, `vilda_home_encounter.js`. Ochrona ręcznych wierszy historii
+z adnotacjami (#1120, `tests/e2e/docpro-visit-gh-checkpoint.spec.mjs`).
+
+**Klasyfikacja i wpływ kliniczny.** Zmiana funkcjonalna (integralność zapisu wizyty), nie kliniczna: żaden wzór, próg,
+jednostka ani dane. Lekarz może zapisać i zakończyć nową wizytę po usunięciu punktu GH w DocPro, z DocPro i z menu
+powłoki. Wiersz wizyty nie ma usuniętego punktu, a jej historia spożycia — jego lustra; pozostałe pomiary są bez zmian.
+Źródło medyczne: nie dotyczy. Wymaga akceptacji właściciela.
+
+**Przypadek `wejście → oczekiwany wynik`** (dane fikcyjne). Punkty GH: 9 l. 3 mies. 130 cm 26 kg, 10 l. 3 mies. 136 cm
+29 kg, 11 l. 3 mies. 142 cm 33 kg, 12 l. 3 mies. 149 cm 38 kg. Wizyta 2026-09-03: 159,0 cm, 47,0 kg. Nowa wizyta
+2026-12-03: 160,4 cm, 47,6 kg; w DocPro usunięty punkt 10 l. 3 mies. (lustro [123 mies., 136 cm, 29 kg]) → zapis
+przechodzi z DocPro i z menu; `ghTherapyPoints` = trzy pozostałe punkty; `intake.history` = historia poprzedniej wizyty
+bez [123, 136, 29] i z [161, 160,4, 47,6]; `estKcalPerDay` liczbowy; historia w zapisie równa `intakeHistory` Startu.
+
+**Strażnicy.**
+- `tests/e2e/gh-docpro-usuniecie-zapis-wizyty.spec.mjs` (2, powłoka `app.html`, prawdziwy przycisk monitora, sejf
+  efemeryczny): A — „Zakończ wizytę” w DocPro kończy wizytę (rewizja 0, przegląd); B — „Zapisz zmiany” w menu zapisuje,
+  a następne „Zakończ wizytę” kończy wizytę bez nowej rewizji. Oba sprawdzają wiersz wizyty, historię spożycia i brak
+  komunikatów odmowy. Z plikiem z `audyt` `878c6882` oba czerwone (wizyta zostaje otwarta, odmowa), z poprawką zielone.
+- `tests/unit/gh-usuniecie-spozycie.test.mjs` (9, prawdziwe funkcje z pliku): punkt usunięty z obu list; punkt obecny
+  na jednej liście; lista nieznana; brak usuniętego punktu nadal blokuje; lustro może zniknąć; wiersz z adnotacjami
+  nie znika; ręczny pomiar o wartościach punktu zachowuje adnotacje; jeden punkt — najwyżej jeden wiersz; lustro, które
+  kalkulator nadal liczy, zostaje.
+
+**N2 — pusta historia spożycia po następnym „Zakończ wizytę” (niepotwierdzone).** Odtwarzane na `audyt` bez poprawki,
+z zapisem kluczy `payload.intake` przed i po każdym zapisie. Przebieg bez odmowy odtworzony: DocPro otwarty, zanim Start
+zapisał historię do sesji głównej (`intake.history: null` w sesji DocPro), zapis przeszedł z historią Startu. Następne
+„Zakończ wizytę” i warianty (Edytuj bez zmian — bez nowej rewizji; Edytuj i usunięcie kolejnego punktu; Edytuj i zmiana
+masy; kolejna nowa wizyta z usunięciem) — `payload.intake` zawsze z kluczami `pal`, `history`, `estKcalPerDay` i pełną
+historią (10 wierszy). Pustej historii nie odtworzono. Z lektury kodu: w edycji wizyty bez zmiany pomiaru DocPro zapisuje
+własną, zebraną historię spożycia, gdy archiwum nie ma wierszy z tożsamością, więc pusta historia DocPro zapisałaby się
+jako pusta — hipoteza bez potwierdzenia, poza zmianą.
+
+**Ustalenia poza zakresem (stan sprzed zmiany, bez poprawki).**
+- Edycja zapisanej wizyty i usunięcie punktu w DocPro zapisuje rewizję, której historia spożycia nadal ma lustro
+  usuniętego punktu; historia Startu w tej sesji też je zachowuje.
+- Zmiana wieku, wzrostu albo masy punktu w DocPro nie zmienia lustra na Starcie (zostaje stary pomiar punktu).
+
+**Wersje.** `vilda_data_import_export.js` 140 → 141 (`index.html`, `docpro.html`, `kalkulator-klirens.html`,
+`vilda_smoke_tests.js`); precache (append-only); `SW_VERSION` 1.1.686 → 1.1.687 (+ pin w
+`tests/unit/klirens-ui-model.test.mjs`); `tests/fixtures/wersje-zasobow.json` — wszystko z `npm run podbij-wersje`
+względem `audyt` `878c6882`.
+
+**Co pozostaje decyzją właściciela.** Akceptacja zmiany, scalenie i wdrożenie; czy zająć się ustaleniami poza zakresem i N2.
+
 ## Karta porównania po „Odtwórz zapis”: spóźniony odczyt z sejfu nie przywraca porównania na Start ani w DocPro (P-POWLOKA-WYSCIG, SW 1.1.112, `vilda_summary_cards.js` 50, 2026-09-30)
 
 **Zgłoszenie (2026-09-29).** Test `tests/e2e/powloka-przelaczanie-paneli.spec.mjs` (`:147`, `:172`, oba z P-POWLOKA-PANELE)
