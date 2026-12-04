@@ -5,8 +5,8 @@ danych”, choć rekordu nikt nie zmieniał. Dzieje się tak, gdy wizyta, z któ
 inny pomiar z tego samego miesiąca wieku. Zadanie badawcze: znaleźć porównanie, opisać warianty naprawy z wpływem na
 ochronę przed prawdziwym konfliktem i dać test e2e. Wdrożenie wymaga decyzji właściciela.
 
-**Stan kodu.** `audyt` `ae26e07`, potem `dcdaaf9c` (po scaleniu P-GH-EDYCJA-LUSTRO). Objaw zgłoszono na `9c03dcaa`,
-a odtworzono na `ae26e07` i `dcdaaf9c`. Numery linii dotyczą `dcdaaf9c`.
+**Stan kodu.** `audyt` `ae26e07`, potem `dcdaaf9c` (po scaleniu P-GH-EDYCJA-LUSTRO) i `3d09ddf2`. Objaw zgłoszono
+na `9c03dcaa`, a odtworzono na `ae26e07`, `dcdaaf9c` i `3d09ddf2`. Numery linii dotyczą `3d09ddf2`.
 
 **Metoda.** Odczyt kodu i scenariusze w prawdziwym Chromium (Playwright, Gabinet w `index.html`, fikcyjny sejf
 i pacjent). W chwili pytania test zrzucał głowę rekordu, `window.lastLoadedData` i `collectUserData()`. Dwa warianty
@@ -40,7 +40,7 @@ repozytorium.
 | `vilda_vault.js:932` `Bb4` | Treść wiersza: wzrost i masa. |
 | `vilda_vault.js:933` `Bb3` | Mapa „miesiąc → wiersz”. Przy dwóch wierszach w miesiącu zostaje **ostatni**. |
 | `vilda_vault.js:935` `Bb6` | Dla `advanced` i `growthBasic`, dla każdego wiersza głowy `w`: `z` = wiersz bazy, a `F` = wiersz zapisu z tego miesiąca (z map `Bb3`). Brak `z` i `F` daje „dopisany gdzie indziej”. Gdy `F` jest równe `w` albo go nie ma, wiersz jest pomijany. Gdy `F` jest równe `z`, a `w` jest inne, wynikiem jest „poprawiony gdzie indziej”. Odpowiedź „Przyjmij dane z bazy” przy pozycji „poprawiony” zastępuje **pierwszy** wiersz zapisu z tym miesiącem (bez wierszy GH). |
-| `vilda_auth_ui.js:5833` `Gh2` | Okno z trzema przyciskami: „Przyjmij dane z bazy”, „Zapisz to, co w formularzu” i „Anuluj zapis”. |
+| `vilda_auth_ui.js:5835` `Gh2` | Okno z trzema przyciskami: „Przyjmij dane z bazy”, „Zapisz to, co w formularzu” i „Anuluj zapis”. |
 
 **Czytelność (AGENTS.md §2).** Bramę opisują czytelne komentarze w kodzie (P14, „Kontrola koncowa audytu
 Pacjenci”), ale sam kod jest zminifikowany: zmienne mają jedną literę, a czytelnego źródła nie ma w repozytorium.
@@ -179,7 +179,7 @@ paruje się z 161,2 jako „poprawiony”. Ma ten sam koszt w sejfie co W1.
 
 | | 1: A i B w miesiącu, potem C | 1b: to samo po F5 | 2: dwa ręczne wiersze | 3: nowa wersja z drugiej karty | 4: poprawka w miejscu (`rev`) | zmiana sejfu |
 |---|---|---|---|---|---|---|
-| `audyt` ae26e07 i dcdaaf9c | okno (błąd) | okno (błąd) | okno (błąd) | okno ✓ | okno ✓ | — |
+| `audyt` ae26e07–3d09ddf2 | okno (błąd) | okno (błąd) | okno (błąd) | okno ✓ | okno ✓ | — |
 | W1 [pomiar] | ✓ | ✓ | ✓ | okno ✓ | okno ✓ | tak |
 | W2 [pomiar] | ✓ | okno (błąd) | okno (błąd) | okno ✓ | okno ✓ | nie |
 | W3 [kod] | okno (błąd) | okno (błąd) | ✓ | okno ✓ | okno ✓ | tak |
@@ -194,7 +194,7 @@ karta to druga strona tego samego kontekstu przeglądarki: to samo konto i włas
 sejfu (`savePatient`, `updateSnapshotPayload`). `tests/support/centile-live-fixture.mjs` eksportuje fikcyjne hasło
 sejfu (`FICTIONAL_VAULT_PASSWORD`) na potrzeby drugiej karty.
 
-| Test | `audyt` ae26e07 i dcdaaf9c | prototyp W1 (na ae26e07) |
+| Test | `audyt` ae26e07–3d09ddf2 | prototyp W1 (na ae26e07) |
 |---|---|---|
 | 1. Dwie wizyty w jednym miesiącu wieku, kolejna nowa wizyta w innym miesiącu, zapis bez okna | `test.fail()`: pada na oknie z treścią ze zgłoszenia | przechodzi |
 | 1b. To samo po F5 w trakcie nowej wizyty | `test.fail()`: pada na oknie | przechodzi |
@@ -204,8 +204,8 @@ sejfu (`FICTIONAL_VAULT_PASSWORD`) na potrzeby drugiej karty.
 
 Uruchomienia lokalne (preinstalowany Chromium przez `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`) i CI:
 
-- `npx playwright test tests/e2e/brama-p14-miesiac-wieku.spec.mjs --project=desktop-chromium`: na `audyt` ae26e07
-  i dcdaaf9c 5 passed (3 jako oczekiwane porażki). W CI (odłamek E2E 2/3) wynik jest ten sam;
+- `npx playwright test tests/e2e/brama-p14-miesiac-wieku.spec.mjs --project=desktop-chromium`: na `audyt` ae26e07,
+  dcdaaf9c i 3d09ddf2 5 passed (3 jako oczekiwane porażki). W CI (odłamek E2E 2/3) wynik jest ten sam;
 - ten sam plik bez `test.fail()`: na `audyt` padają 1, 1b i 2 (każdy na oknie), na prototypie W1 jest 5/5;
 - `tests/e2e/visit-identity.spec.mjs` na prototypie W1: 7/8, pada tylko test opisany w §2.3.
 
