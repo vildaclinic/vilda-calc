@@ -976,7 +976,7 @@
      ],
      "localStorage": [],
      "sessionStorage": [],
-     "krypto": 10,
+     "krypto": 11,
      "powiadomienia": {},
      "magazyn": [
       "listPatientsForUser(<uid>)",
@@ -2369,7 +2369,7 @@
      ],
      "localStorage": [],
      "sessionStorage": [],
-     "krypto": 10,
+     "krypto": 11,
      "powiadomienia": {}
     },
     {
@@ -3500,7 +3500,7 @@
      "sessionStorage": [
       "set veph:cloud-only:per-user-v1"
      ],
-     "krypto": 9,
+     "krypto": 10,
      "powiadomienia": {}
     },
     {
@@ -4516,7 +4516,7 @@
      "sessionStorage": [
       "set veph:vault:adapter-v1"
      ],
-     "krypto": 10,
+     "krypto": 11,
      "powiadomienia": {}
     },
     {

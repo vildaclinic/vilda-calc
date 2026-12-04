@@ -1,3 +1,4 @@
+import { rebuildTestBackup } from '../support/rebuild-test-backup.mjs';
 import { describe, expect, it } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
@@ -56,14 +57,11 @@ describe('Care plan export refuses an incomplete malformed account', () => {
       expect(await record(d, ordinary.id)).toEqual(readable);
     }
     const restore = await device();
-    const parsed = d.win.VildaCrypto.parseEnvelope(backup);
-    const key = await d.win.VildaCrypto.unwrapMasterFromEnvelope(parsed, d.password);
-    const payload = await d.win.VildaCrypto.decryptJson(key, parsed.payload.iv, parsed.payload.data);
     const malformed = sync.patientNotes.find(note => note.id === plan.id);
     malformed.careContext.causality.commitments.push({ ...malformed.careContext.causality.commitments.find(item => item.key !== 'log'), digest: 'f'.repeat(64) });
-    payload.patientNotes = sync.patientNotes;
-    const encrypted = await d.win.VildaCrypto.encryptJson(key, payload);
-    const envelope = d.win.VildaCrypto.buildEnvelope({ ...parsed, salt: parsed.kdf.salt, iterations: parsed.kdf.iterations, payload: encrypted });
+    const envelope = await rebuildTestBackup(d.win.VildaCrypto, backup, d.password, payload => {
+      payload.patientNotes = sync.patientNotes;
+    });
     await expect(restore.vault.restoreVaultBackup(envelope, d.password, { label: 'Fikcyjna błędna kopia' })).rejects.toMatchObject({ code: 'CARE_LINEAGE_INVALID', vildaMergeBusy: true });
   });
 });

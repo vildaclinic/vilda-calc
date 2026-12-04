@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { rebuildTestBackup } from '../support/rebuild-test-backup.mjs';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 import { oknoMagazynu, SKRYPTY_PUNKTU } from '../support/okno-magazynu.mjs';
 
@@ -657,8 +658,14 @@ describe('Tożsamość w kopii pacjenta', () => {
     const targetId = await karta(target.v, [[56]], 'Przykład');
     const original = await source.v.exportPatientEnvelope(sourceId);
     const parsed = typeof original === 'string' ? JSON.parse(original) : original;
-    const inconsistent = { ...parsed, metadata: { ...parsed.metadata, patientId: targetId } };
+    const changedMetadata = { ...parsed, metadata: { ...parsed.metadata, patientId: targetId } };
+    const win = { crypto: globalThis.crypto, TextEncoder, TextDecoder, btoa, atob };
+    win.window = win;
+    loadBrowserScript('vilda_crypto.js', win);
+    const inconsistent = await rebuildTestBackup(win.VildaCrypto, original, source.haslo, body => { body.patientId = targetId; });
     const before = await idWersji(target.v, targetId);
+    await expect(target.v.previewPatientEnvelope(changedMetadata, source.haslo)).rejects.toMatchObject({code:'BACKUP_INTEGRITY'});
+    await expect(target.v.importPatientFromEnvelope(changedMetadata, source.haslo)).rejects.toMatchObject({code:'BACKUP_INTEGRITY'});
     await expect(target.v.previewPatientEnvelope(inconsistent, source.haslo)).rejects.toThrow(/tożsamość/);
     await expect(target.v.importPatientFromEnvelope(inconsistent, source.haslo)).rejects.toThrow(/tożsamość/);
     await expect(target.v.importPatientFromEnvelope(original, source.haslo, { confirmSeparatePatient: () => false })).rejects.toThrow(/anulowany/);

@@ -151,6 +151,10 @@ import { deliverDirectDelta, sealTestEvent } from '../support/bound-legacy-event
 // zapis nagrobków ogólnych notatek i list konta. Wyniki operacji i liczby powiadomień są identyczne we wszystkich
 // czterech wariantach. Nagranie zachowuje opis i skrót sejfu z pierwszej fikstury.
 
+// Kopia .wiw v2 zwiększa o jeden licznik Web Crypto w kroku „scalenie kopii innego konta”.
+// Scalenie przed odczytem klinicznym otwiera także nagłówek z osobnym znacznikiem AES-GCM.
+// Porównanie wszystkich 44 kroków w czterech wariantach zmienia tylko te cztery liczniki.
+
 // Powiązanie koperty z tożsamością synchronizacji zmienia dwa kroki we wszystkich czterech wariantach.
 // „Delta karty” ma 12 dodatkowych operacji Web Crypto, a „koperta zdarzenia” 6. Każdy z tych kroków
 // sprawdza listę baz o jeden raz więcej przy pobieraniu bieżącego materiału synchronizacji.
