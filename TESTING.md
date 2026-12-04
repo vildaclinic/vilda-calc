@@ -48,6 +48,21 @@ Przy porównaniu rankingu między wersjami `recentCalls` zlicza pojedyncze odczy
 
 Porównując dwie wersje aplikacji, uruchom test w tej samej przeglądarce, na tym samym komputerze i przy podobnym obciążeniu. Opcja `--repeat-each=3` pozwala porównać medianę oraz rozrzut czasów pokazania nazwisk i otwarcia karty. Łączny czas czynności obejmuje też asercje i oczekiwanie na zakończenie odczytów. Licznik powtórzeń AES porównuje szyfrogramy w obrębie jednej czynności i jednego dokumentu. Poprawność test sprawdza na podstawie tożsamości pacjenta, kolejności i dat wizyt.
 
+### Otwarcie karty z Gabinetu: czasy i profil CPU
+
+```bash
+node tests/scripts/pomiar-otwarcia-karty.mjs --profil=<katalog-roboczy> --tryb=komputer --wejscie=app --powtorzenia=5 --wynik=<plik.json>
+```
+
+Narzędzie lokalne spoza CI (P-GABINET-OTWARCIE-KARTY). Za pierwszym razem zakłada w podanym katalogu profilu przeglądarki fikcyjne konto i te same 900 kart co test wyżej. Później używa tej bazy, więc wersje „przed” i „po” porównuje się na identycznych danych. Każde powtórzenie loguje się w nowej karcie, otwiera Gabinet, czeka na ciszę odczytów i klika pierwszy wiersz „Ostatnio przyjętych”. Od zaufanego kliknięcia mierzy czas do pojawienia się i namalowania nazwiska w nagłówku, czas do karty pacjenta oraz to, jak długo widać „Wczytywanie karty pacjenta…”. Zlicza też przebudowy podsumowania, wymuszone pomiary układu, długie zadania i odczyty sejfu.
+
+- `--tryb=telefon` emuluje iPhone 13 z czterokrotnym spowolnieniem procesora.
+- `--wejscie=index` mierzy samodzielną stronę `index.html`.
+- `--cpu=<katalog>` zapisuje profil CPU każdego powtórzenia.
+- `--zrzut=<plik.json>` zapisuje końcowy stan formularza, wyników, sesji i wizyty. Służy do sprawdzenia równoważności wersji.
+
+Zrzut zawiera fikcyjne dane testowe. Trzymaj go poza repozytorium. Wersję „przed” uruchamiaj z osobnego katalogu roboczego (`git worktree`) z tą samą kopią narzędzia. Obie wersje mierz kolejno, nigdy równolegle, bo równoległy pomiar zawyża czasy.
+
 ## Zakres CI
 
 Workflow `.github/workflows/ci.yml` uruchamia się dla pull requestów kierowanych do `audyt`, commitów wysyłanych bezpośrednio na `audyt` oraz ręcznie. Najpierw wykonuje lint, kontrolę składni, Vitest i testy PRO. Po ich powodzeniu instaluje Chromium i uruchamia testy Playwright.

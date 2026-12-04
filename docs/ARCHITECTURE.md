@@ -748,6 +748,21 @@ ponownie montowany. Rozszerzenia artefaktów odtwarza idempotentny
 `node tools/apply_restore_result_batching.mjs`; `--check` weryfikuje jednoznaczne
 kotwice. Nie zmieniają wzorów ani danych referencyjnych.
 
+Ten sam zakres obejmuje trzy dalsze synchroniczne odtworzenia zapisu
+(P-GABINET-OTWARCIE-KARTY). W `vilda_home_encounter.js` są to dwa przebiegi
+otwarcia karty w Gabinecie: przyjęte wczytanie (`apply` w `loadVisit`) oraz
+natywne „Odtwórz” po wyborze karty (`consumeChoice`). Wybór „Nowa wizyta”
+pozostaje natychmiastowy. W `vilda_dob_age.js` zakres obejmuje przyjęcie daty
+urodzenia z wczytanego rekordu (`przyjmijZWczytanego`) i kończy się przed
+ogłoszeniem `vilda:dob-restored`. Ręczny wpis daty i odtworzenie z bloba sesji
+(`setFromSession`) zostają natychmiastowe. Błąd rysowania karty po zakończonym
+przebiegu trafia do dziennika i nie unieważnia wczytania. Wcześniej takie błędy
+pochłaniały `try/catch` kroków wczytania albo granica `dispatchEvent`.
+`VildaSummaryLayout.refresh()` zgłasza pomiar układu podsumowania jako wynik
+`summary-layout`. Wewnątrz zakresu pomiar wykonuje się raz, po prezentacji
+kart. Poza zakresem, czyli przy edycji, zmianie rozmiaru lub wyborze zakładki,
+działa natychmiast jak dotąd. Wyjątek odroczonego pomiaru trafia do dziennika.
+
 Przy odtwarzaniu pełnej sesji własne pole `intake.history` z wartością `null`
 lub tablicą ma pierwszeństwo przed przejściowym `window.intakeHistory`:
 `applyLoadedData` przekazuje je jawnie do `rehydrateIntakeFromState`.
