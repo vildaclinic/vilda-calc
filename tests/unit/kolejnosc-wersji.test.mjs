@@ -1,3 +1,4 @@
+import { rebuildTestBackup } from '../support/rebuild-test-backup.mjs';
 import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -56,15 +57,20 @@ function urzadzenie() {
   loadBrowserScript('vilda_vault.js', win);
   const vault = win.VildaVault;
   vault.setStorageAdapter(vault.createInMemoryAdapter());
-  return vault;
+  return { vault, crypto: win.VildaCrypto };
 }
 
 let licznik = 0;
-async function sejf() {
+async function utworzKonto() {
   licznik += 1;
-  const v = urzadzenie();
-  await v.createUser(`Kolejnosc#Wersji!2026${licznik}aa`, { label: `dev${licznik}`, iterations: 10000 });
-  return v;
+  const konto = urzadzenie();
+  const haslo = `Kolejnosc#Wersji!2026${licznik}aa`;
+  await konto.vault.createUser(haslo, { label: `dev${licznik}`, iterations: 10000 });
+  return { ...konto, haslo };
+}
+
+async function sejf() {
+  return (await utworzKonto()).vault;
 }
 
 const pacjent = (waga) => ({
@@ -190,17 +196,17 @@ describe('Dane sprzed tej zmiany zachowują się jak wcześniej', () => {
   });
 
   it('import karty z pliku zachowuje numer przywracanej z kosza wersji', async () => {
-    const v = await sejf();
+    const { vault: v, crypto, haslo } = await utworzKonto();
     const { patientId } = await v.savePatient(pacjent(30));
     const { snapshotId } = await v.savePatient(pacjent(31), { patientId });
     await v.savePatient(pacjent(32), { patientId });
     const koperta = await v.exportPatientEnvelope(patientId);
-    const dane = await v.decryptPayloadForCurrentUser(koperta.payload.iv, koperta.payload.data);
     // seq jest opcjonalne w .wiw. Eksporter karty go pomija, więc test tworzy
     // zaszyfrowany plik z numerami faktycznie zapisanymi w tym sejfie.
     const historia = (await v.getPatient(patientId)).snapshots;
-    for (const zapis of dane.snapshots) zapis.seq = historia.find(s => s.snapshotId === zapis.snapshotId).seq;
-    const plik = { ...koperta, payload: await v.encryptPayloadForCurrentUser(dane) };
+    const plik = await rebuildTestBackup(crypto, koperta, haslo, dane => {
+      for (const zapis of dane.snapshots) zapis.seq = historia.find(s => s.snapshotId === zapis.snapshotId).seq;
+    });
     await v.moveSnapshotToTrash(patientId, snapshotId);
     expect(await v.importPatientFromEnvelope(plik)).toMatchObject({ addedSnapshots: 1, totalSnapshots: 3 });
     const przywrocona = (await v.getPatient(patientId)).snapshots.find(s => s.snapshotId === snapshotId);

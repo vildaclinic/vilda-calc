@@ -95,11 +95,10 @@ async function importDoIstniejacej(d, { bezNotatek = false } = {}) {
 }
 
 // Funkcje API sejfu są w stosie jako „Object.ns [as importPatientFromEnvelope]”.
-const W_NS = /\bns(?: \[as importPatientFromEnvelope\])? \(/;
 const W_KN = /\bat (async )?Kn \(/;
 const PUNKTY_IMPORTU = [
   { id: 'IP1', opis: 'po odszyfrowaniu nagłówka pliku kluczem sesji (przed odszyfrowaniem treści)', rodzaj: 'krypto', dop: { metoda: 'decrypt', wStosie: W_KN }, bezKrypto: true },
-  { id: 'IP2', opis: 'po odszyfrowaniu treści pliku (przed odczytem karty)', rodzaj: 'krypto', dop: { metoda: 'decrypt', wStosie: W_NS, bezStosu: W_KN, ktory: 2 } },
+  { id: 'IP2', opis: 'po odszyfrowaniu treści pliku (przed odczytem karty)', rodzaj: 'krypto', dop: { metoda: 'decrypt', wStosie: /\bopenEnvelopePart \(/, bezStosu: W_KN } },
   { id: 'IP3', opis: 'po zaszyfrowaniu nagłówka z pliku (przed blokadą karty)', rodzaj: 'krypto', dop: { metoda: 'encrypt', ktory: 1 } },
   { id: 'IP4', opis: 'pod blokadą karty: po odczycie rekordu karty', dop: { metoda: 'getPatientForUser', konto: 'A', ktory: 2 }, bezKrypto: true },
   { id: 'IP5', opis: 'po zaszyfrowaniu pierwszej wersji z pliku', rodzaj: 'krypto', dop: { metoda: 'encrypt', ktory: 2 } },
