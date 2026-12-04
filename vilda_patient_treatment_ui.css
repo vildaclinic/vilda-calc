@@ -814,6 +814,8 @@ html.vilda-home-workspace .vhome-treatment .vpt-ghp-note > .vpt-ghp-link[data-tr
 .vhome-treatment .vpt-ghp-status.is-error { background: var(--danger-bg); color: #8f1d1d; }
 .vhome-treatment .vpt-ghp-status > svg { flex: none; }
 .vhome-treatment .vpt-ghp-status > span { flex: 1 1 0; min-width: 0; }
+/* Rata 3 (C1 p. 6): poprawka zapisana, widok nieodświeżony — ponowienie przeładowania wyłącznie po kliknięciu linku pod statusem. */
+.vhome-treatment .vpt-ghp-retry { margin: 0; padding: 0 var(--space-14px); }
 .vhome-treatment .vpt-ghp-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .vhome-treatment .vpt-ghp-table th {
   padding: var(--space-8px) var(--space-12px);
@@ -835,10 +837,47 @@ html.vilda-home-workspace .vhome-treatment .vpt-ghp-note > .vpt-ghp-link[data-tr
   line-height: 1.45;
   vertical-align: baseline;
 }
-.vhome-treatment .vpt-ghp-c-wiek { width: 150px; }
-.vhome-treatment .vpt-ghp-c-rodzaj { width: 170px; }
-.vhome-treatment .vpt-ghp-c-dawka { width: 120px; }
-.vhome-treatment .vpt-ghp-c-nakg { width: 150px; }
+/* Tabela (blok szerszy niż 800 px; węższy — lista dwuliniowa R7, niżej): szerokości kolumn R1/R4/R5 (150, 170, 120, 150,
+ * pomiar, 90 px — szósta z „Edytuj”, rata 3), jak w racie 2 dla każdego bloku tabeli (okno 1440 px obok panelu: blok ok. 859 px,
+ * jak plansze). Pomiar w jednej linii: z plakietką „ta wizyta” (wiek ok. 182 px) przeglądarka zwęża kolumny o stałej
+ * szerokości w stronę ich treści, zamiast łamać pomiar (blok 801 px: ok. 770 px treści). Komórki wyśrodkowane w pionie
+ * (wiersz z „Edytuj” 36 px i odstępami 10 px — 57 px jak R1:92). */
+@container (min-width: 801px) {
+  .vhome-treatment .vpt-ghp-c-wiek { width: 150px; }
+  .vhome-treatment .vpt-ghp-c-rodzaj { width: 170px; }
+  .vhome-treatment .vpt-ghp-c-dawka { width: 120px; }
+  .vhome-treatment .vpt-ghp-c-nakg { width: 150px; }
+  .vhome-treatment .vpt-ghp-c-akcje { width: 90px; }
+  .vhome-treatment .vpt-ghp-table td { vertical-align: middle; }
+  .vhome-treatment .vpt-ghp-table td.vpt-ghp-c-pomiar { white-space: nowrap; }
+}
+/* Rata 3 (R1:91-94): „Edytuj” wyrównane do prawej — przycisk tekstowy 36 px (link-przycisk makiety) z odstępem komórki 10 px. */
+.vhome-treatment .vpt-ghp-c-akcje { text-align: right; }
+.vhome-treatment .vpt-ghp-table td.vpt-ghp-c-akcje { vertical-align: middle; }
+html.vilda-home-workspace .vhome-treatment .vpt-ghp-edit {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  min-width: 0;
+  min-height: 36px !important;
+  margin: 0;
+  padding: 0 var(--space-8px) !important;
+  border: var(--border-hairline) solid transparent !important;
+  border-radius: var(--radius-12) !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--vpt-accent, var(--primary)) !important;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  cursor: pointer;
+  transform: none !important;
+}
+html.vilda-home-workspace .vhome-treatment .vpt-ghp-edit:disabled { cursor: default; opacity: var(--opacity-disabled-label); }
 .vhome-treatment td.vpt-ghp-c-wiek { font-weight: 600; white-space: nowrap; }
 .vhome-treatment td:is(.vpt-ghp-c-nakg, .vpt-ghp-c-pomiar) { color: var(--vpt-muted); }
 .vhome-treatment .vpt-ghp-table tr { background: transparent; }
@@ -1091,11 +1130,167 @@ html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-dfoot .vpt-button {
 }
 html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-dfoot .vpt-primary { border-color: var(--primary) !important; background: var(--primary) !important; color: #fff !important; }
 html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-dfoot .vpt-button:disabled { cursor: default; opacity: var(--opacity-disabled); }
+/* Rata 3: w trakcie zapisu poprawki przyciski stopki, X i paska potwierdzenia nieaktywne przez aria-disabled (zostają
+ * w kolejności fokusu) — wyglądają jak nieaktywne. */
+html.vilda-home-workspace .vpt-ghp-dialog :is(.vpt-ghp-dhead, .vpt-ghp-dfoot, .vpt-ghp-confirm) button[aria-disabled="true"] { cursor: default; opacity: var(--opacity-disabled); }
 .vpt-ghp-dialog :is(button, input, select):focus-visible { outline: var(--border-emphasis) solid var(--primary); outline-offset: 2px; }
+
+/* ---- Rata 3: okno punktu wstecznego (R9) i edycji punktu (R10), potwierdzenie usunięcia (R11) ---- */
+dialog.vpt-ghp-dialog:is([data-gh-point-dialog="wsteczny"], [data-gh-point-dialog="edycja"]) { --vpt-ghp-width: 760px; }
+/* Ciało jest kontenerem: przy treści węższej niż ok. 640 px (okno 601–800 px) siatka POMIAR przechodzi na układ R12 (RW-16). */
+.vpt-ghp-dialog .vpt-ghp-zbody { gap: var(--space-14px); padding-top: var(--space-16px); container-type: inline-size; }
+/* Etykieta tuż nad polem (R9:103, R10:103, R12:60 — odstęp 6 px, bez marginesu globalnej reguły label). */
+.vpt-ghp-dialog:is([data-gh-point-dialog="wsteczny"], [data-gh-point-dialog="edycja"]) .vpt-ghp-field > label { margin: 0; }
+.vpt-ghp-dialog .vpt-ghp-sect { display: flex; align-items: center; gap: var(--space-12px); min-width: 0; }
+.vpt-ghp-dialog .vpt-ghp-sect + .vpt-ghp-sect,
+.vpt-ghp-dialog .vpt-ghp-pomiar + .vpt-ghp-sect { margin-top: var(--space-4px); }
+/* Nagłówek sekcji: h3 z wersalikami w CSS (czytnik nie literuje „POMIAR”, RW-23). */
+.vpt-ghp-dialog .vpt-ghp-sect > h3 { margin: 0; color: var(--vpt-muted); font-size: 13px; font-weight: 700; line-height: 1.4; letter-spacing: .06em; text-transform: uppercase; }
+.vpt-ghp-dialog .vpt-ghp-sect-line { flex: 1 1 auto; height: 1px; background: var(--line); }
+html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-textbtn {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  width: auto;
+  min-width: 0;
+  min-height: 32px !important;
+  margin: 0;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: var(--radius-8) !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--primary) !important;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transform: none !important;
+}
+html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-textbtn:disabled { cursor: default; opacity: var(--opacity-disabled); }
+.vpt-ghp-dialog .vpt-ghp-history { margin: 0; color: var(--vpt-muted); font-size: 15px; line-height: 1.45; }
+.vpt-ghp-dialog .vpt-ghp-history[hidden] { display: none; }
+.vpt-ghp-dialog .vpt-ghp-history-empty { margin: 0; }
+/* „Wybierz z historii pomiarów” (decyzja właściciela P-1): wiersze „DD.MM.RRRR · L l. M mies. · wzrost cm · masa kg”, najnowsze
+ * na górze; wiersz z miesiąca, który ma już punkt — widoczny, nieaktywny, z dopiskiem. */
+.vpt-ghp-dialog .vpt-ghp-history-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  border: var(--border-hairline) solid var(--line);
+  border-radius: var(--radius-12);
+  background: var(--card);
+  list-style: none;
+  overflow: hidden;
+}
+.vpt-ghp-dialog .vpt-ghp-history-item { display: flex; flex-direction: column; min-width: 0; }
+.vpt-ghp-dialog .vpt-ghp-history-item + .vpt-ghp-history-item { border-top: var(--border-hairline) solid var(--line); }
+html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-history-row {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  min-height: 40px !important;
+  margin: 0;
+  padding: var(--space-8px) var(--space-14px) !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--text-heading) !important;
+  font: inherit;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transform: none !important;
+}
+html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-history-row:not(:disabled):hover { background: #f3f8f8 !important; }
+html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-history-row:disabled { color: var(--vpt-muted) !important; cursor: default; }
+.vpt-ghp-dialog .vpt-ghp-history-row:focus-visible { outline-offset: -2px; }
+.vpt-ghp-dialog .vpt-ghp-history-why { padding: 0 var(--space-14px) var(--space-8px); color: var(--vpt-muted); font-size: 14px; line-height: 1.4; }
+.vpt-ghp-dialog .vpt-ghp-pomiar { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-12px); }
+.vpt-ghp-dialog .vpt-ghp-leczenie { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-12px); }
+.vpt-ghp-dialog .vpt-ghp-leczenie > .vpt-ghp-full { grid-column: auto; }
+.vpt-ghp-dialog .vpt-ghp-hint:empty { display: none; }
+html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-field :is(input, select)[aria-invalid="true"] { border-color: var(--danger); box-shadow: inset 0 0 0 1px var(--danger); }
+/* Status w oknie (R9:112): zielony, z ✓, między ciałem a stopką; pusty, zanim cokolwiek zapisano. */
+.vpt-ghp-dialog .vpt-ghp-done {
+  display: flex;
+  align-items: center;
+  gap: var(--space-10px);
+  margin: 0 var(--vpt-ghp-inset) var(--space-12px);
+  padding: var(--space-10px) var(--space-14px);
+  border-radius: var(--radius-12);
+  background: #e6f4ec;
+  color: #0f6e56;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.vpt-ghp-dialog .vpt-ghp-done:empty { display: none; }
+.vpt-ghp-dialog .vpt-ghp-done > svg { flex: none; }
+.vpt-ghp-dialog .vpt-ghp-zfoot { flex-wrap: nowrap; align-items: center; padding-top: var(--space-14px); border-top: var(--border-hairline) solid var(--line); }
+.vpt-ghp-dialog .vpt-ghp-zfoot[hidden] { display: none; }
+.vpt-ghp-dialog .vpt-ghp-foot-note { flex: 1 1 auto; min-width: 0; margin: 0 auto 0 0; color: var(--vpt-muted); font-size: 14px; line-height: 1.45; }
+.vpt-ghp-dialog .vpt-ghp-delete + .vpt-ghp-foot-note { margin-left: var(--space-8px); }
+/* R10:112: „Usuń punkt” po lewej, „Anuluj” od prawej (margin-left: auto). */
+html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-dfoot .vpt-button.vpt-ghp-foot-cancel { margin-left: auto; }
+html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-delete { min-height: 44px !important; padding: 0 var(--space-4px) !important; color: var(--danger) !important; font-size: 16px; }
+/* Pasek potwierdzenia usunięcia (R11:112) w miejscu stopki; ciało okna bezwładne i przygaszone (R11:100). */
+.vpt-ghp-dialog .vpt-ghp-dbody[inert] { opacity: .5; }
+.vpt-ghp-dialog .vpt-ghp-confirm {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--space-10px);
+  padding: var(--space-14px) var(--vpt-ghp-inset) var(--space-20px);
+  border-top: var(--border-hairline) solid var(--line);
+  border-radius: 0 0 var(--radius-16) var(--radius-16);
+  background: var(--danger-bg);
+}
+.vpt-ghp-dialog .vpt-ghp-confirm-icon { flex: none; color: var(--danger); }
+.vpt-ghp-dialog .vpt-ghp-confirm-text { flex: 1 1 auto; min-width: 0; color: #8f1d1d; font-size: 15px; line-height: 1.45; }
+html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-confirm .vpt-button {
+  box-sizing: border-box;
+  min-height: 44px !important;
+  margin: 0;
+  padding: 0 var(--space-16px) !important;
+  border: var(--border-hairline) solid var(--line) !important;
+  border-radius: var(--radius-12) !important;
+  background: #fff !important;
+  box-shadow: none !important;
+  color: var(--primary) !important;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transform: none !important;
+}
+html.vilda-home-workspace .vpt-ghp-dialog :is(.vpt-ghp-confirm, .vpt-ghp-dfoot) .vpt-ghp-danger { border-color: var(--danger) !important; background: var(--danger) !important; color: #fff !important; }
+@container (max-width: 640px) {
+  .vpt-ghp-dialog .vpt-ghp-pomiar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .vpt-ghp-dialog .vpt-ghp-pomiar > .vpt-ghp-full { grid-column: 1 / -1; }
+}
+/* 601–780 px (okno węższe niż 760 px — szerokość ekranu − 32 px): stopka z trzema przyciskami zawija się zamiast wychodzić
+ * poza okno (RW-16). Próg z listy progów (tests/fixtures/breakpointy.json). */
+@media (min-width: 601px) and (max-width: 780px) {
+  .vpt-ghp-dialog .vpt-ghp-zfoot { flex-wrap: wrap; }
+  .vpt-ghp-dialog .vpt-ghp-zfoot > .vpt-ghp-foot-note { flex-basis: 100%; }
+  .vpt-ghp-dialog .vpt-ghp-confirm { flex-wrap: wrap; }
+  .vpt-ghp-dialog .vpt-ghp-confirm-text { flex-basis: calc(100% - 30px); }
+}
 
 /* ---- Wąski blok (≤ 800px: telefon, tablet, laptop z panelem obok Karty): lista dwuliniowa R7 ---- */
 /* Kolumny R1 (150 + 170 + 120 + 150 px i pomiar) mieszczą się w jednej linii od ok. 760 px bloku bez plakietki i od ok.
- * 783 px z plakietką „ta wizyta” (wiek 182 px); 800 px to zapas na metryki fontów systemu. Węższy blok łamałby liczby
+ * 783 px z plakietką „ta wizyta” (wiek 182 px); 800 px to zapas na metryki fontów systemu. Rata 3: z szóstą kolumną
+ * („Edytuj”) te same szerokości R1 od 801 px bloku — przy plakietce kolumny o stałej szerokości zwężają się w stronę treści
+ * (pomiar w jednej linii, wyżej). Węższy blok łamałby liczby
  * i wychodził poza Kartę. Linia 1: wiek · rodzaj · dawka; linia 2: pomiar · mg/kg/d (decyzja właściciela 2026-12-03,
  * wariant A: szerokości pośrednie zachowują dawkę na kilogram). Łamanie linii robi pusty element ::after wiersza (order 1);
  * kolejność czytania zostaje kolejnością kolumn R1. Linia 2 cała przytłumiona, z separatorami (separator przed mg/kg/d
@@ -1112,6 +1307,32 @@ html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-dfoot .vpt-button:disabled { 
   .vhome-treatment .vpt-ghp-table td.vpt-ghp-c-nakg { order: 3; }
   .vhome-treatment .vpt-ghp-table td.vpt-ghp-c-nakg:empty { display: none; }
   .vhome-treatment .vpt-ghp-table tr.is-this-visit { margin-inline: calc(-1 * var(--space-8px)); padding-inline: var(--space-8px); }
+  /* Rata 3 (R7:53, RW-15): „Edytuj” ostatnią komórką drugiej linii, separator jak pozostałe komórki, wygląd linku; pole
+   * dotyku 44×44 px przez pseudo-element (bez zmiany wysokości wiersza R7). */
+  .vhome-treatment .vpt-ghp-table td.vpt-ghp-c-akcje { order: 4; width: auto; padding: 0; color: var(--vpt-muted); font-size: 13px; text-align: left; }
+  .vhome-treatment .vpt-ghp-table td.vpt-ghp-c-akcje::before { content: "\00a0· "; }
+  html.vilda-home-workspace .vhome-treatment .vpt-ghp-edit {
+    position: relative;
+    display: inline;
+    min-height: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    font-size: inherit;
+    font-weight: 400;
+    line-height: inherit;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  html.vilda-home-workspace .vhome-treatment .vpt-ghp-edit::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 44px);
+    height: 44px;
+    transform: translate(-50%, -50%);
+  }
 }
 
 /* ---- Telefon: skróty R7, arkusz dolny R8 ---- */
@@ -1123,10 +1344,13 @@ html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-dfoot .vpt-button:disabled { 
   html.vilda-home-workspace .vhome-treatment .vpt-ghp-head .vpt-ghp-link { display: inline-flex; align-items: center; min-height: 44px !important; }
   .vhome-treatment .vpt-ghp-actions { display: grid; flex: 1 1 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-8px); margin-left: 0; }
   .vhome-treatment .vpt-ghp-actions > :only-child { grid-column: 1 / -1; }
+  /* R7:52 (rata 3): „Punkt wsteczny” | „Z tej wizyty” w jednej linii — 15 px, wcięcie 8 px. */
+  html.vilda-home-workspace .vhome-treatment .vpt-ghp-actions > .vpt-button { padding: 0 var(--space-8px); font-size: 15px; }
   .vhome-treatment .vpt-ghp-note > .vpt-ghp-link:first-of-type { margin-left: 0; }
   .vhome-treatment .vpt-ghp-note { row-gap: 0; }
   .vhome-treatment .vpt-ghp-note > span { flex-basis: calc(100% - 30px); }
   html.vilda-home-workspace .vhome-treatment .vpt-ghp-note > .vpt-ghp-link { display: inline-flex; align-items: center; min-height: 44px !important; }
+  html.vilda-home-workspace .vhome-treatment .vpt-ghp-retry > .vpt-ghp-link { display: inline-flex; align-items: center; min-height: 44px !important; }
   .vhome-treatment .vpt-ghp-start > .vpt-button { flex: 1 1 100%; }
 
   dialog.vpt-ghp-dialog,
@@ -1162,5 +1386,46 @@ html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-dfoot .vpt-button:disabled { 
   }
   .vpt-ghp-dialog .vpt-ghp-summary { grid-column: 1 / -1; margin: 0; padding: 0; border: 0; background: transparent; font-size: 14px; }
   .vpt-ghp-dialog .vpt-ghp-summary-note { grid-column: 1 / -1; font-size: 13px; }
+
+  /* Rata 3 — arkusz R12 (punkt wsteczny) i edycja/usuwanie (RW-14): od 60 px od góry EKRANU, bez nagłówków sekcji, pola w dwóch
+   * kolumnach, „Wybierz z historii pomiarów” pierwszy i do lewej; bez podpowiedzi mg/kg i zdania o regule rodzaju, bez notki
+   * stopki i „Zamknij” (zostają: status po zapisie, ostrzeżenie pod dawką, komunikat zmiany schematu, odmowy — RW-17).
+   * W powłoce app.html ramka zaczyna się pod paskiem aplikacji, 60 px od góry ekranu albo niżej (data-gh-under-bar — okno
+   * sprawdza położenie ramki przy budowie) — arkusz od góry ramki, czyli najbliżej 60 px ekranu. */
+  dialog.vpt-ghp-dialog:is([data-gh-point-dialog="wsteczny"], [data-gh-point-dialog="edycja"]),
+  html.vilda-home-workspace dialog.vpt-ghp-dialog.vhome-patient-native-dialog.vhome-b1-child-dialog:is([data-gh-point-dialog="wsteczny"], [data-gh-point-dialog="edycja"]) {
+    inset: 60px 0 max(0px, calc(100dvh - var(--vhome-dialog-viewport-height, 100dvh))) 0;
+    height: auto;
+    max-height: none;
+  }
+  dialog.vpt-ghp-dialog[data-gh-under-bar]:is([data-gh-point-dialog="wsteczny"], [data-gh-point-dialog="edycja"]),
+  html.vilda-home-workspace dialog.vpt-ghp-dialog.vhome-patient-native-dialog.vhome-b1-child-dialog[data-gh-under-bar]:is([data-gh-point-dialog="wsteczny"], [data-gh-point-dialog="edycja"]) {
+    top: 0;
+  }
+  .vpt-ghp-dialog .vpt-ghp-zbody { gap: var(--space-10px); padding-top: var(--space-6px); }
+  .vpt-ghp-dialog .vpt-ghp-sect > :is(h3, .vpt-ghp-sect-line) { display: none; }
+  .vpt-ghp-dialog .vpt-ghp-sect:not(:has(.vpt-ghp-textbtn)) { display: none; }
+  .vpt-ghp-dialog .vpt-ghp-pomiar,
+  .vpt-ghp-dialog .vpt-ghp-leczenie { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-10px); }
+  .vpt-ghp-dialog :is(.vpt-ghp-pomiar, .vpt-ghp-leczenie) > .vpt-ghp-full { grid-column: 1 / -1; }
+  .vpt-ghp-dialog .vpt-ghp-hint[data-gh-hint="mgkg"] { display: none; }
+  .vpt-ghp-dialog .vpt-ghp-done { margin: 0 var(--vpt-ghp-inset) var(--space-10px); font-size: 14px; }
+  .vpt-ghp-dialog .vpt-ghp-zfoot > :is(.vpt-ghp-foot-note:not(.vpt-ghp-delete-why), .vpt-ghp-foot-close) { display: none; }
+  .vpt-ghp-dialog .vpt-ghp-zfoot > :is(.vpt-ghp-delete, .vpt-ghp-delete-why) { grid-column: 1 / -1; justify-self: start; margin: 0; }
+  html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-zfoot .vpt-ghp-save-next { padding: 0 var(--space-6px) !important; font-size: 15px; }
+  html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-dfoot .vpt-button.vpt-ghp-foot-cancel { margin-left: 0; }
+  /* Cele dotyku ≥ 44 px na telefonie (jak „+ Wynik IGF‑1” raty 2); R12:59 rysuje „Wybierz z historii pomiarów” w 32 px —
+   * odstępstwo zgłoszone właścicielowi (arkusz mieści cały formularz także z 44 px). */
+  html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-textbtn { min-height: 44px !important; }
+  html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-history-row { min-height: 44px !important; font-size: 14px; }
+  .vpt-ghp-dialog .vpt-ghp-confirm {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: var(--space-12px) var(--vpt-ghp-inset) max(var(--space-24px), env(safe-area-inset-bottom));
+    border-radius: 0;
+  }
+  /* Pierwsza linia: ikona i (R11:112) i tekst; pod nimi para „Nie usuwaj | Usuń punkt” (RW-14). */
+  .vpt-ghp-dialog .vpt-ghp-confirm-icon { grid-column: 1 / -1; grid-row: 1; justify-self: start; align-self: start; margin-top: 2px; }
+  .vpt-ghp-dialog .vpt-ghp-confirm-text { grid-column: 1 / -1; grid-row: 1; padding-left: 30px; }
 }
 

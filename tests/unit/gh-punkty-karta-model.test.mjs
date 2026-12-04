@@ -55,7 +55,8 @@ describe('moduł: API, skutki ładowania', () => {
     const { w: x, wlasne } = okno();
     expect(x.VildaGhPunktyKarta.wersja).toBe(2);
     expect(Object.isFrozen(x.VildaGhPunktyKarta) && Object.isFrozen(x.VildaGhPunktyKarta.model)).toBe(true);
-    expect(Object.keys(x.VildaGhPunktyKarta)).toEqual(['wersja', 'renderInto', 'zamknijOkno', 'model']);
+    // Rata 3 (KR-3, sonda K0 C2): rejestr własnych zmian listy roboczej dla gospodarza (sharesGhPoint).
+    expect(Object.keys(x.VildaGhPunktyKarta)).toEqual(['wersja', 'renderInto', 'zamknijOkno', 'wlasneZmiany', 'model']);
     for (const nazwa of ['refreshGHTherapyMonitor', 'ghAddTherapyPoint', 'ghAddRetroPoint']) expect(x[nazwa]).toBeUndefined();
     // blur okna: fokus wyszedł z dokumentu do powłoki app.html albo innej ramki — działanie użytkownika poza blokiem; całe
     // okno przeglądarki w tle — nie, do powrotu fokusu do okna (focus).
@@ -357,7 +358,7 @@ describe('rata 3 — API modelu (wersja 2) i teksty', () => {
       'rodzajeKroku1', 'domyslneFormularza', 'komunikatPoZapisie', 'kluczPomiaru', 'pomiarZSnapshotu', 'rozniSiePomiarem',
       'pomiarZPol', 'rodzajeWsteczne', 'domyslneWstecznego', 'domyslneEdycji', 'programEdycji', 'odciskPunktu', 'rownaLista',
       'ocenWstecznego', 'ocenEdycji', 'ocenUsuniecia', 'wierszPacjenta', 'wierszeHistorii', 'zbudujPoprawke',
-      'komunikatPoZmianie', 'tekstPotwierdzenia', 'tekstyWstecznego']);
+      'komunikatPoZmianie', 'tekstPotwierdzenia', 'tekstyWstecznego', 'kolizjaPomiaru']);
     for (const k of Object.keys(M)) if (!['TEKSTY', 'DECYZJE'].includes(k)) expect(typeof M[k], k).toBe('function');
   });
 
@@ -728,7 +729,8 @@ describe('rata 3 — ocenWstecznego (dodanie: sprawdzRodzaj, jeden punkt na mies
 
 describe('rata 3 — domyslneEdycji (R10, RW-11, RW-12, T19) i programEdycji (P-GH-PROGRAM-EDYCJA)', () => {
   it('E1: wartości punktu R10 — 9, 9, „129,0”, „26,4”, „8,5”, Kontynuacja, SNP, Omnitrope 10 mg, 0,8', () => {
-    expect(M.domyslneEdycji(R10, L10)).toEqual({ lata: '9', miesiace: '9', wzrost: '129,0', masa: '26,4', wiekKostny: '8,5',
+    expect(L10[6]).toEqual(R10);
+    expect(M.domyslneEdycji(L10[6], L10)).toEqual({ lata: '9', miesiace: '9', wzrost: '129,0', masa: '26,4', wiekKostny: '8,5',
       typ: 'continue', program: 'SNP', preparat: 'Omnitrope 10 mg', dodatkowyProgram: null, dodatkowyPreparat: null, podawana: 0.8,
       powodPustej: null, igf1: '', dniIgf: '', igfRozwiniety: false });
   });
@@ -765,9 +767,33 @@ describe('rata 3 — domyslneEdycji (R10, RW-11, RW-12, T19) i programEdycji (P-
     expect(M.programEdycji([W, K1, K2], K1, GEN)).toBe('SNP');
     expect(M.programEdycji([W, K1, K2], K2, GEN)).toBe('SNP');
     expect(M.programEdycji([W, K1, K2], K2, INC)).toBe('IGF-1');
-    expect(M.programEdycji([W, { ...K1, program: null }], { ...K1, program: null }, GEN)).toBe('IGF-1');
+    const K1bez = { ...K1, program: null };
+    expect(M.programEdycji([W, K1bez], K1bez, GEN)).toBe('IGF-1');
     // Punktu nie ma na liście — program poza edycją (bieżący kursu).
     expect(M.programEdycji([W, K1], { id: 'brak' }, GEN)).toBe('SNP');
+  });
+  it('programEdycji i domyslneEdycji: obiekt spoza podanej listy o identycznym id nie dostaje programu punktu listy (program poza edycją, bez łączenia pól dwóch obiektów)', () => {
+    const INC = 'Increlex 40 mg', GEN = 'Genotropin 12 mg';
+    const W = punkt('w', 'start', 7, 0, 21, 117, 1.6, { drug: INC, program: 'IGF-1' });
+    const K1 = punkt('k1', 'continue', 7, 6, 22, 119, 0.6, { drug: GEN, program: 'PWS' });
+    const K2 = punkt('k2', 'continue', 8, 0, 23, 120, 0.6, { drug: GEN, program: 'SNP' });
+    const L = zamroz([W, K1, K2]);
+    // Ten sam obiekt na liście — jego program (pkt 1).
+    expect(M.programEdycji(L, K1, GEN)).toBe('PWS');
+    expect(M.domyslneEdycji(K1, L)).toMatchObject({ program: 'PWS', preparat: GEN, wzrost: '119,0' });
+    // Inny obiekt o tym samym id (bez programu, z programem, sam id) — program poza edycją (ostatni punkt kursu: SNP),
+    // nie program punktu listy „k1”.
+    for (const obcy of [{ ...K1, program: null }, { ...K1 }, { ...K1, program: 'IGF-1' }, { id: 'k1' }, { id: 'k1', program: null }]) {
+      expect(L.includes(obcy)).toBe(false);
+      expect(M.programEdycji(L, obcy, GEN), JSON.stringify(obcy)).toBe('SNP');
+    }
+    // domyslneEdycji z obiektem spoza listy: pola z tego obiektu, program poza edycją.
+    expect(M.domyslneEdycji({ ...K1, program: null, height: 119.4 }, L)).toMatchObject({ program: 'SNP', preparat: GEN, wzrost: '119,4',
+      lata: '7', miesiace: '6' });
+    // Punkt bez programu na liście (pkt 2) i jego kopia spoza listy: kopia nie dostaje programu z kursu punktu listy.
+    const K1b = { ...K1, program: null }, L2 = zamroz([W, K1b, K2]);
+    expect(M.programEdycji(L2, K1b, INC)).toBe('IGF-1');
+    expect(M.programEdycji(L2, { ...K1b }, INC)).toBe('SNP');
   });
 });
 
@@ -1163,47 +1189,195 @@ describe('rata 3 — wierszPacjenta = belongs (vilda_home_visit_comparison_model
   });
 });
 
-describe('rata 3 — zbudujPoprawke (kanał „poprawka”, tożsamość pacjenta G2)', () => {
+describe('rata 3 — zbudujPoprawke (kanał „poprawka”: operacja liczona na liście wiersza; tożsamość pacjenta G2)', () => {
   const PAYLOAD = () => ({ user: { age: 9, ageMonths: 9, height: 129, weight: 26.4, measuredAtISO: '2026-06-17' },
     advanced: { data: { measurements: [{ ageMonths: 90, height: 118.9, weight: 20.6 }] } },
     intake: { history: [{ ageMonths: 117, height: 129, weight: 26.4 }] },
     growthBasic: { data: { measurements: [{ ageMonths: 117, height: 129, weight: 26.4 }] } }, ghTherapyPoints: structuredClone(R1) });
   const rowA = zamroz(wiersz(PID_A, 'fikc-wizyta-A', 3, PAYLOAD()));
   const rowB = zamroz(wiersz(PID_B, 'fikc-wizyta-B', 1, PAYLOAD()));
-  it('zmienia się WYŁĄCZNIE ghTherapyPoints (kopia listy „po”); payload.visit i reszta głęboko równe; wiersz wejścia nietknięty', () => {
+  const LA = rowA.payload.ghTherapyPoints;
+  const T16 = { ok: false, kod: 'lista-zmieniona', pola: [],
+    komunikat: 'Nie zapisano: lista punktów zmieniła się od otwarcia okna. Zamknij okno i sprawdź listę.' };
+  const usuniecie = (L, id) => ({ rodzaj: 'usuniecie', id, odcisk: M.odciskPunktu(L.find((p) => p.id === id)) });
+  const wstecznyOp = (lata, miesiace, wybor = {}) => ({ rodzaj: 'wsteczny', pomiar: M.pomiarZPol(pola(lata, miesiace, '118,9', '20,6')),
+    wybor: { typ: 'continue', ...SNP, podawana: '0,5', ...wybor } });
+  const edycjaOp = (L, id, zmianyPomiaru = {}, zmianyWyboru = {}) => {
+    const p = L.find((x) => x.id === id), d = M.domyslneEdycji(p, L);
+    return { rodzaj: 'edycja', id, odcisk: M.odciskPunktu(p), pomiar: M.pomiarZPol({ ...d, ...zmianyPomiaru }), wybor: { ...d, ...zmianyWyboru } };
+  };
+
+  it('zmienia się WYŁĄCZNIE ghTherapyPoints (kopia listy „po” policzonej z listy wiersza); payload.visit i reszta głęboko równe; wiersz wejścia nietknięty', () => {
     const kopia = structuredClone(rowA);
-    const po = us('r1-7');
-    function us(id) { return M.ocenUsuniecia(rowA.payload.ghTherapyPoints, id, M.odciskPunktu(rowA.payload.ghTherapyPoints[6])).lista; }
-    const r = M.zbudujPoprawke(rowA, PID_A, po);
+    const r = M.zbudujPoprawke(rowA, PID_A, usuniecie(LA, 'r1-7'));
+    const po = M.ocenUsuniecia(LA, 'r1-7', M.odciskPunktu(LA[6]), { kanal: 'poprawka' });
     expect(r.ok).toBe(true);
+    expect(r.ocena).toEqual(po);
     expect(r.payload).not.toBe(rowA.payload);
     const { ghTherapyPoints, ...reszta } = r.payload;
     const { ghTherapyPoints: przed, ...resztaPrzed } = rowA.payload;
     expect(reszta).toEqual(resztaPrzed);
     expect(r.payload.visit).toEqual(rowA.payload.visit);
     expect(r.payload.visit).not.toBe(rowA.payload.visit);
-    expect(ghTherapyPoints).toEqual(po);
-    expect(ghTherapyPoints).not.toBe(po);
-    expect(ghTherapyPoints[0]).not.toBe(po[0]);
+    expect(ghTherapyPoints).toEqual(po.lista);
+    expect(ghTherapyPoints).not.toBe(r.ocena.lista);
+    expect(ghTherapyPoints[0]).not.toBe(LA[0]);
     expect(przed).toHaveLength(7);
     expect(rowA).toEqual(kopia);
     // C4 (do decyzji): lustra pomiaru w intake.history i growthBasic zostają bez zmian, także po usunięciu punktu.
     expect(r.payload.intake).toEqual(rowA.payload.intake);
     expect(r.payload.growthBasic).toEqual(rowA.payload.growthBasic);
-    expect(M.zbudujPoprawke(rowA, PID_A, po, { przed: rowA.payload.ghTherapyPoints }).payload).toEqual(r.payload);
+    expect(M.zbudujPoprawke(rowA, PID_A, usuniecie(LA, 'r1-7'), { przed: LA }).payload).toEqual(r.payload);
+  });
+  it('wsteczny i edycja: lista „po” z listy wiersza (ocenWstecznego, ocenEdycji); edycja bez zmian — ocena.bezZmian, lista bez zmian', () => {
+    const wst = M.zbudujPoprawke(rowA, PID_A, wstecznyOp('7', '3'), { przed: LA });
+    expect(wst).toMatchObject({ ok: true, ocena: { ok: true, punkt: { type: 'continue', ageYears: 7, ageMonths: 3, height: 118.9, weight: 20.6 } } });
+    expect(wst.payload.ghTherapyPoints).toEqual([...LA, wst.ocena.punkt]);
+    const ed = M.zbudujPoprawke(rowA, PID_A, edycjaOp(LA, 'r1-3', { wzrost: '120,4' }), { przed: LA });
+    expect(ed.ocena).toMatchObject({ ok: true, bezZmian: false, punkt: { id: 'r1-3', height: 120.4, weight: 23 } });
+    expect(ed.payload.ghTherapyPoints).toEqual(LA.map((p) => (p.id === 'r1-3' ? ed.ocena.punkt : p)));
+    const bez = M.zbudujPoprawke(rowA, PID_A, edycjaOp(LA, 'r1-3'));
+    expect(bez).toMatchObject({ ok: true, ocena: { ok: true, bezZmian: true } });
+    expect(bez.payload.ghTherapyPoints).toEqual(LA);
+  });
+  it('odmowa oceny przechodzi bez zmian (kształt { ok:false, kod, komunikat, pola }); nieznana operacja — odmowa „operacja”', () => {
+    const zajety = wstecznyOp('7', '0');
+    expect(M.zbudujPoprawke(rowA, PID_A, zajety)).toEqual(M.ocenWstecznego(LA, zajety.pomiar, zajety.wybor));
+    expect(M.zbudujPoprawke(rowA, PID_A, zajety)).toEqual({ ok: false, kod: 'zajety-miesiac', komunikat: ZAJETY_MIESIAC, pola: ['lata', 'miesiace'] });
+    expect(M.zbudujPoprawke(rowA, PID_A, { ...usuniecie(LA, 'r1-7'), odcisk: M.odciskPunktu({ ...LA[6], height: 130 }) })).toEqual({ ok: false,
+      kod: 'punkt-zmieniony', komunikat: 'Nie usunięto: ten punkt zmienił się od otwarcia okna. Zamknij okno i otwórz edycję ponownie.', pola: [] });
+    expect(M.zbudujPoprawke(rowA, PID_A, { ...edycjaOp(LA, 'r1-3', { wzrost: '120,4' }), odcisk: 'fikc-inny' }))
+      .toEqual({ ok: false, kod: 'punkt-zmieniony', komunikat: T.punktZmieniony, pola: [] });
+    expect(M.zbudujPoprawke(rowA, PID_A, usuniecie(LA, 'r1-1'))).toMatchObject({ ok: false, kod: 'kurs-bez-wlaczenia', pola: [] });
+    for (const op of [null, undefined, {}, { rodzaj: 'inna' }, 'usuniecie', { rodzaj: 'lista', lista: R1 }]) {
+      expect(M.zbudujPoprawke(rowA, PID_A, op), JSON.stringify(op)).toEqual({ ok: false, kod: 'operacja', komunikat: T.poprawkaBlad, pola: [] });
+    }
+  });
+  it('opcje.przed (lista pokazana albo ostatnia lista łańcucha) różna od listy wiersza → „lista-zmieniona” (T16), bez ładunku', () => {
+    for (const przed of [LA.slice(0, 6), [...LA].reverse(), [...LA.slice(0, 6), { ...LA[6], weight: 26.5 }], [], null]) {
+      expect(M.zbudujPoprawke(rowA, PID_A, usuniecie(LA, 'r1-7'), { przed }), JSON.stringify(przed)?.slice(0, 40)).toEqual(T16);
+    }
+    expect(M.zbudujPoprawke(rowA, PID_A, wstecznyOp('7', '3'), { przed: LA.slice(1) })).toEqual(T16);
+    expect(M.zbudujPoprawke(rowA, PID_A, usuniecie(LA, 'r1-7'), { przed: structuredClone(LA) }).ok).toBe(true);
+    expect(M.zbudujPoprawke(rowA, PID_A, usuniecie(LA, 'r1-7'), {}).ok).toBe(true);
+  });
+  it('lista wiersza: brak → [] (także w porównaniu z opcje.przed); wartość niebędąca tablicą → odmowa „lista” bez nadpisania; uszkodzony wpis → odmowa oceny „uszkodzone”', () => {
+    const bezListy = zamroz(wiersz(PID_A, 'fikc-wizyta-A', 3, { ...PAYLOAD(), ghTherapyPoints: undefined }));
+    const start = wstecznyOp('7', '0', { typ: 'start' });
+    const r = M.zbudujPoprawke(bezListy, PID_A, start, { przed: [] });
+    expect(r).toMatchObject({ ok: true, ocena: { ok: true, punkt: { type: 'start', ageYears: 7, ageMonths: 0 } } });
+    expect(r.payload.ghTherapyPoints).toEqual([r.ocena.punkt]);
+    expect(M.zbudujPoprawke(bezListy, PID_A, start, { przed: LA })).toEqual(T16);
+    for (const zla of [{ 0: R1[0] }, 'fikc-napis', 7]) {
+      const row = zamroz(wiersz(PID_A, 'fikc-wizyta-A', 3, { ...PAYLOAD(), ghTherapyPoints: zla }));
+      expect(M.zbudujPoprawke(row, PID_A, start), String(zla)).toEqual({ ok: false, kod: 'lista', komunikat: T.poprawkaLista, pola: [] });
+    }
+    const uszk = zamroz(wiersz(PID_A, 'fikc-wizyta-A', 3, { ...PAYLOAD(), ghTherapyPoints: [...structuredClone(R1), null] }));
+    expect(M.zbudujPoprawke(uszk, PID_A, wstecznyOp('7', '3'))).toEqual({ ok: false, kod: 'uszkodzone',
+      komunikat: A.komunikatyUszkodzonych(1).tresc + Z.TEKSTY.naprawa, pola: [] });
   });
   it('wiersz innego pacjenta albo z wizytą innego pacjenta → { ok:false } bez ładunku', () => {
-    expect(M.zbudujPoprawke(rowB, PID_A, R1)).toEqual({ ok: false, kod: 'obcy' });
-    expect(M.zbudujPoprawke(rowA, PID_B, R1)).toEqual({ ok: false, kod: 'obcy' });
+    const op = usuniecie(LA, 'r1-7');
+    expect(M.zbudujPoprawke(rowB, PID_A, op)).toEqual({ ok: false, kod: 'obcy' });
+    expect(M.zbudujPoprawke(rowA, PID_B, op)).toEqual({ ok: false, kod: 'obcy' });
     const mieszany = { ...rowA, payload: { ...rowA.payload, visit: { ...rowA.payload.visit, patientId: PID_B } } };
-    expect(M.zbudujPoprawke(mieszany, PID_A, R1)).toEqual({ ok: false, kod: 'obcy' });
-    expect(M.zbudujPoprawke({ ...rowA, patientId: PID_B }, PID_B, R1)).toEqual({ ok: false, kod: 'obcy' });
-    expect(M.zbudujPoprawke(null, PID_A, R1)).toEqual({ ok: false, kod: 'obcy' });
+    expect(M.zbudujPoprawke(mieszany, PID_A, op)).toEqual({ ok: false, kod: 'obcy' });
+    expect(M.zbudujPoprawke({ ...rowA, patientId: PID_B }, PID_B, op)).toEqual({ ok: false, kod: 'obcy' });
+    expect(M.zbudujPoprawke(null, PID_A, op)).toEqual({ ok: false, kod: 'obcy' });
   });
-  it('lista „po” z uszkodzonym wpisem albo nie-tablica → { ok:false, kod:"lista" }', () => {
-    expect(M.zbudujPoprawke(rowA, PID_A, [...R1, null])).toEqual({ ok: false, kod: 'lista' });
-    expect(M.zbudujPoprawke(rowA, PID_A, null)).toEqual({ ok: false, kod: 'lista' });
-    expect(M.zbudujPoprawke(rowA, PID_A, []).payload.ghTherapyPoints).toEqual([]);
+  it('dwaj pacjenci z tymi samymi id punktów i inną treścią: operacja na wierszu A daje listę wyłącznie z wiersza A; opcje.przed z listy B → „lista-zmieniona”', () => {
+    const LB = zamroz(R1.map((p) => punkt(p.id, p.type, p.ageYears, p.ageMonths, p.weight - 1, p.height - 3, p.doseAbs + 0.05)));
+    const rowB2 = zamroz(wiersz(PID_B, 'fikc-wizyta-B', 1, { ...PAYLOAD(), ghTherapyPoints: structuredClone(LB) }));
+    expect(LB.map((p) => p.id)).toEqual(LA.map((p) => p.id));
+    LB.forEach((p, i) => expect(M.odciskPunktu(p), p.id).not.toBe(M.odciskPunktu(LA[i])));
+    // Edycja „r1-3” przygotowana na liście A i zapisana na wierszu A: każdy inny punkt z wiersza A, żaden z B.
+    const op = edycjaOp(LA, 'r1-3', { wzrost: '120,4' });
+    const r = M.zbudujPoprawke(rowA, PID_A, op, { przed: LA });
+    expect(r.ok).toBe(true);
+    expect(r.payload.ghTherapyPoints).toHaveLength(LA.length);
+    r.payload.ghTherapyPoints.forEach((p, i) => {
+      if (p.id !== 'r1-3') expect(p, p.id).toEqual(LA[i]);
+      expect(M.odciskPunktu(p), p.id).not.toBe(M.odciskPunktu(LB[i]));
+    });
+    expect(r.payload.ghTherapyPoints[2]).toMatchObject({ id: 'r1-3', height: 120.4, weight: LA[2].weight, doseAbs: LA[2].doseAbs });
+    expect(r.payload.visit).toEqual(rowA.payload.visit);
+    // Lista B jako lista „przed” przy zapisie na wierszu A — odmowa T16 dla każdej operacji.
+    expect(M.zbudujPoprawke(rowA, PID_A, op, { przed: LB })).toEqual(T16);
+    expect(M.zbudujPoprawke(rowA, PID_A, wstecznyOp('7', '3'), { przed: rowB2.payload.ghTherapyPoints })).toEqual(T16);
+    expect(M.zbudujPoprawke(rowA, PID_A, usuniecie(LA, 'r1-7'), { przed: LB })).toEqual(T16);
+    // Operacja przygotowana na punkcie B (odcisk B) na wierszu A — punkt zmieniony, bez ładunku.
+    expect(M.zbudujPoprawke(rowA, PID_A, usuniecie(LB, 'r1-7'))).toMatchObject({ ok: false, kod: 'punkt-zmieniony' });
+    expect(M.zbudujPoprawke(rowA, PID_A, edycjaOp(LB, 'r1-3', { wzrost: '120,4' }))).toMatchObject({ ok: false, kod: 'punkt-zmieniony' });
+    // Wiersz B z identyfikatorem A — bez ładunku; na wierszu B (pid B) — lista wyłącznie z wiersza B.
+    expect(M.zbudujPoprawke(rowB2, PID_A, op, { przed: LA })).toEqual({ ok: false, kod: 'obcy' });
+    const rB = M.zbudujPoprawke(rowB2, PID_B, edycjaOp(LB, 'r1-3', { wzrost: '119,9' }), { przed: LB });
+    expect(rB.ok).toBe(true);
+    rB.payload.ghTherapyPoints.forEach((p, i) => { if (p.id !== 'r1-3') expect(p, p.id).toEqual(LB[i]); });
+    expect(rB.payload.ghTherapyPoints[2]).toMatchObject({ id: 'r1-3', height: 119.9, weight: LB[2].weight });
+  });
+});
+
+describe('rata 3 — kolizjaPomiaru: punkt wpięcia reguły pomiaru z tego samego miesiąca wieku (do decyzji właściciela; dziś bez odmowy)', () => {
+  it('dziś zawsze null; ocenWstecznego, ocenEdycji i zbudujPoprawke nie odmawiają z jej powodu', () => {
+    const R = zamroz(structuredClone(R1));
+    const pm = M.pomiarZPol(pola('7', '3', '118,9', '20,6'));
+    expect(M.kolizjaPomiaru(R, pm, { rodzaj: 'wsteczny', id: null })).toBeNull();
+    expect(M.kolizjaPomiaru(R, pm, { rodzaj: 'edycja', id: 'r1-2' })).toBeNull();
+    expect(M.kolizjaPomiaru()).toBeNull();
+    expect(M.ocenWstecznego(R, pm, { typ: 'continue', ...SNP, podawana: '0,5' }).ok).toBe(true);
+    expect(edycja(R, 'r1-2', { miesiace: '3', wzrost: '118,9', masa: '20,6' })).toMatchObject({ ok: true, bezZmian: false });
+    expect(edycja(R, 'r1-2', { wzrost: '119,7' })).toMatchObject({ ok: true, bezZmian: false });
+    const row = zamroz(wiersz(PID_A, 'fikc-wizyta-A', 3, { ghTherapyPoints: structuredClone(R1) }));
+    expect(M.zbudujPoprawke(row, PID_A, { rodzaj: 'wsteczny', pomiar: pm, wybor: { typ: 'continue', ...SNP, podawana: '0,5' } }).ok).toBe(true);
+  });
+  it('wpięcie: odmowa z podmienionej funkcji zatrzymuje ocenWstecznego i ocenEdycji zaraz po zajętym miesiącu, przed programem i rodzajem; kontekst wywołania', () => {
+    // Moduł wykonany ze źródła z podmienioną funkcją (jedna linia), w świeżym oknie.
+    const zrodlo = fs.readFileSync(new URL('../../vilda_gh_punkty_karta.js', import.meta.url), 'utf8');
+    const linia = /function kolizjaPomiaru\(lista, pomiar, kontekst\) \{ return null; \}/;
+    expect(linia.test(zrodlo)).toBe(true);
+    const { w: x } = okno();
+    delete x.VildaGhPunktyKarta;
+    const wywolania = [];
+    x.fikcyjnaKolizja = (lista, pomiar, kontekst) => {
+      wywolania.push({ lista, wiekMies: pomiar.wiekMies, kontekst });
+      return { kod: 'fikc-kolizja', komunikat: 'Fikcyjna odmowa.', pola: ['wzrost', 'masa'] };
+    };
+    new Function('window', 'globalThis', zrodlo.replace(linia,
+      'function kolizjaPomiaru(lista, pomiar, kontekst) { return window.fikcyjnaKolizja(lista, pomiar, kontekst); }'))(x, x);
+    const M2 = x.VildaGhPunktyKarta.model, R = zamroz(structuredClone(R1));
+    const KOL = { ok: false, kod: 'fikc-kolizja', komunikat: 'Fikcyjna odmowa.', pola: ['wzrost', 'masa'] };
+    const wst = (lata, miesiace, wybor = {}, wzrost = '118,9') => M2.ocenWstecznego(R, M2.pomiarZPol(pola(lata, miesiace, wzrost, '20,6')),
+      { typ: 'continue', ...SNP, podawana: '0,5', ...wybor });
+    // Złe pola i zajęty miesiąc mają pierwszeństwo (bez wywołania).
+    expect(wst('7', '0')).toMatchObject({ ok: false, kod: 'zajety-miesiac' });
+    expect(wst('7', '3', {}, '')).toMatchObject({ ok: false, kod: 'wartosci' });
+    expect(wywolania).toHaveLength(0);
+    // Potem odmowa punktu wpięcia — przed programem i regułą rodzaju.
+    expect(wst('7', '3')).toEqual(KOL);
+    expect(wst('7', '3', { program: '' })).toEqual(KOL);
+    expect(wst('6', '6', { typ: 'end' })).toEqual(KOL);
+    expect(wywolania).toHaveLength(3);
+    expect(wywolania[0].lista).toBe(R);
+    expect(wywolania.map((c) => [c.wiekMies, c.kontekst])).toEqual([[87, { rodzaj: 'wsteczny', id: null }],
+      [87, { rodzaj: 'wsteczny', id: null }], [78, { rodzaj: 'wsteczny', id: null }]]);
+    wywolania.length = 0;
+    const ed = (id, zmiany = {}, wybor = {}) => {
+      const p = R.find((c) => c.id === id), d = M2.domyslneEdycji(p, R);
+      return M2.ocenEdycji(R, id, M2.odciskPunktu(p), M2.pomiarZPol({ ...d, ...zmiany }), { ...d, ...wybor });
+    };
+    // Bez zmian i zajęty miesiąc — bez wywołania; zmiana wartości bez zmiany miesiąca i zmiana miesiąca — odmowa wpięcia
+    // przed regułą rodzaju (drugie Włączenie).
+    expect(ed('r1-2')).toMatchObject({ ok: true, bezZmian: true });
+    expect(ed('r1-2', { miesiace: '0' })).toMatchObject({ ok: false, kod: 'zajety-miesiac' });
+    expect(wywolania).toHaveLength(0);
+    expect(ed('r1-2', { wzrost: '119,7' })).toEqual(KOL);
+    expect(ed('r1-2', { miesiace: '3' }, { typ: 'start' })).toEqual(KOL);
+    expect(wywolania.map((c) => [c.wiekMies, c.kontekst])).toEqual([[90, { rodzaj: 'edycja', id: 'r1-2' }], [87, { rodzaj: 'edycja', id: 'r1-2' }]]);
+    expect(wywolania[0].lista).toBe(R);
+    // Kanał „poprawka” przechodzi przez ten sam punkt.
+    const row = zamroz(wiersz(PID_A, 'fikc-wizyta-A', 3, { ghTherapyPoints: structuredClone(R1) }));
+    expect(M2.zbudujPoprawke(row, PID_A, { rodzaj: 'wsteczny', pomiar: M2.pomiarZPol(pola('7', '3', '118,9', '20,6')),
+      wybor: { typ: 'continue', ...SNP, podawana: '0,5' } })).toEqual(KOL);
   });
 });
 
@@ -1318,5 +1492,123 @@ describe('rata 3 — wierszeHistorii („Wybierz z historii pomiarów”, decyzj
     const r = M.wierszeHistorii(WIZYTY, PID_A, R1, { pomin: 'r1-7' });
     expect(r[0]).toMatchObject({ wiekMies: 117, zajety: false, powod: null });
     expect(M.wierszeHistorii(WIZYTY, PID_A, [])[0]).toMatchObject({ zajety: false });
+  });
+});
+
+describe('rata 3 — gospodarz: wspólny punkt z wersją pokazaną a rejestr własnych zmian Karty (sharesGhPoint, sonda K0 C2)', () => {
+  const kontekst = vm.createContext({});
+  vm.runInContext(`${funkcjaT('ghPointKey')}\n${funkcjaT('sameGhList')}\n${funkcjaT('sharesGhPoint')}`, kontekst);
+  const s = (working, shown, own) => kontekst.sharesGhPoint(working, shown, own);
+  const P1 = R1[0], P2 = R1[1], P3 = R1[2];
+  const obcy = id => punkt(id, 'continue', 8, 1, 23, 120, 0.6, { program: 'SNP' });
+  it('bez rejestru — jak dotąd: co najmniej jeden wspólny punkt, wersja pokazana bez punktów nic nie wymaga', () => {
+    expect(s([P1, P2], [P1, P2, P3])).toBe(true);
+    expect(s([obcy('fikc-x')], [P1])).toBe(false);
+    expect(s([], [P1])).toBe(false);
+    expect(s([obcy('fikc-x')], [])).toBe(true);
+    expect(s([obcy('fikc-x')], [{ ...P1, id: '' }, null])).toBe(true);
+  });
+  it('Karta usunęła jedyny punkt wersji pokazanej: lista robocza musi być DOKŁADNIE ostatnią listą Karty', () => {
+    const own = { usuniete: [String(P1.id)], lista: [] };
+    expect(s([], [P1], own)).toBe(true);
+    // Obca lista z identyfikatorem usuniętego punktu albo z innym punktem — nadal brak wspólnego punktu (stan 6).
+    expect(s([{ ...P1, weight: 99 }], [P1], own)).toBe(false);
+    expect(s([P1], [P1], own)).toBe(false);
+    expect(s([obcy('fikc-x')], [P1], own)).toBe(false);
+    const own2 = { usuniete: [String(P1.id)], lista: [P2] };
+    expect(s([P2], [P1], own2)).toBe(true);
+    expect(s([{ ...P2, weight: 30 }], [P1], own2)).toBe(false);
+    expect(s([P2, obcy('fikc-y')], [P1], own2)).toBe(false);
+  });
+  it('Karta usunęła część punktów: pozostałe punkty wersji pokazanej wymagają wspólnego punktu jak dotąd', () => {
+    const own = { usuniete: [String(P1.id)], lista: [P2, P3] };
+    expect(s([P2, P3], [P1, P2, P3], own)).toBe(true);
+    expect(s([P3], [P1, P2, P3], own)).toBe(true);
+    expect(s([obcy('fikc-x')], [P1, P2, P3], own)).toBe(false);
+    // Obca lista z samym identyfikatorem usuniętego punktu — odrzucona (bez rejestru byłaby przyjęta).
+    expect(s([{ ...P1, weight: 99 }], [P1, P2, P3], own)).toBe(false);
+    expect(s([{ ...P1, weight: 99 }], [P1, P2, P3])).toBe(true);
+  });
+  it('rejestr bez listy albo bez usuniętych: brak wyjątku, zachowanie jak bez rejestru', () => {
+    expect(s([P1], [P1], { usuniete: [], lista: [P1] })).toBe(true);
+    expect(s([], [P1], { usuniete: undefined, lista: undefined })).toBe(false);
+    expect(s([], [P1], { usuniete: [String(P1.id)] })).toBe(true);
+  });
+});
+
+describe('rata 3 — rejestr własnych zmian modułu (wlasneZmiany): bez zmiany Karty — zawsze null', () => {
+  it('nowy moduł, dowolny pacjent, wizyta, tryb i wersja — null (rejestr zapisuje wyłącznie zapis zmiany w oknie Karty)', () => {
+    expect(typeof K.wlasneZmiany).toBe('function');
+    for (const args of [['fikc-pacjent-A', 'fikc-wizyta', 'new', 'src:fikc'], ['fikc-pacjent-A', 'fikc-wizyta', 'edit', 'rev:0'], [null, null, null, null]]) {
+      expect(K.wlasneZmiany(...args)).toBeNull();
+    }
+  });
+});
+
+// Recenzja raty 3: tożsamość (ustalenia D, G1–G8) i rozdział rodzaju operacji okna — każde w jednym miejscu źródła, żeby zmiana
+// reguły nie ominęła żadnego kanału. Testy na źródle modułu (funkcje okna nie są eksportowane) i na eksporcie zbudujPoprawke.
+describe('rata 3 — jedno miejsce reguł: tożsamość okna, kanałów i aktora; rozdział rodzaju operacji', () => {
+  const zrodlo = fs.readFileSync(new URL('../../vilda_gh_punkty_karta.js', import.meta.url), 'utf8');
+  const cialo = nazwa => {
+    const start = zrodlo.indexOf('function ' + nazwa + '(');
+    expect(start, nazwa).toBeGreaterThan(0);
+    const koniec = zrodlo.indexOf('\n  }\n', start);
+    return zrodlo.slice(start, koniec);
+  };
+  const ile = (tekst, wzor) => tekst.split(wzor).length - 1;
+  it('sejf, konto i sesja synchronizacji sprawdzane wyłącznie w tenSamSejf; panel pacjenta wyłącznie w panelPacjenta (w try)', () => {
+    expect(ile(zrodlo, 'assertSyncOperationSession(K.token)')).toBe(1);
+    expect(cialo('tenSamSejf')).toContain('assertSyncOperationSession(K.token)');
+    expect(ile(zrodlo, '.wlasciciel()')).toBe(1);
+    expect(ile(zrodlo, '.nieaktualny()')).toBe(1);
+    const panel = cialo('panelPacjenta');
+    expect(panel).toMatch(/try \{[\s\S]*\.nieaktualny\(\)[\s\S]*\.wlasciciel\(\)[\s\S]*\} catch \(e\) \{ return null; \}/);
+  });
+  it('okno raty 2 i kanał „wizyta” (tozsamoscOkna), kanał „poprawka”, historia i przeładowanie (tenSamPacjent), aktor (tozsamoscAktoraStan) — przez wspólne funkcje', () => {
+    expect(cialo('tenSamPacjent')).toMatch(/tenSamSejf\(K\)[\s\S]*pacjentKarty\(\) !== K\.pid[\s\S]*panelPacjenta\(K\.pid\) === true/);
+    expect(cialo('tozsamoscOkna')).toContain('if (!tenSamPacjent(K, true)) return \'obcy\';');
+    expect(cialo('tozsamoscPoprawki')).toContain('if (!tenSamPacjent(K, true)) return \'obcy\';');
+    expect(cialo('tozsamoscHistorii')).toContain('return tenSamPacjent(o.K, true);');
+    const aktor = cialo('tozsamoscAktoraStan');
+    expect(aktor).toContain('if (!tenSamPacjent(K, false)) return \'obcy\';');
+    expect(aktor).toContain('panelPacjenta(K.pid)');
+    // Po await przeładowania (ustalenia D: po każdym await) — także panel pacjenta.
+    expect(cialo('koniecPrzeladowania')).toContain('if (!tenSamPacjent(K, true)) return;');
+    expect(cialo('koniecPrzeladowania')).not.toContain('tenSamPacjent(K, false)');
+  });
+  it('rodzaj operacji rozdzielany raz (ocenOperacji): ocena wstępna okna, zapis kanałem „wizyta” i zbudujPoprawke; wpis zmiany — rodzajZmiany', () => {
+    expect(ile(zrodlo, "rodzaj === 'wsteczny') return ocenWstecznego(")).toBe(1);
+    expect(ile(zrodlo, "op.rodzaj === 'usuniecie') return ocenUsuniecia(")).toBe(1);
+    expect(cialo('zbudujPoprawke')).toContain("ocenOperacji(bazowa, op, 'poprawka')");
+    expect(cialo('zapiszKanalemWizyty')).toContain("ocenOperacji(L, operacjaOkna(o, rodzaj), 'wizyta')");
+    expect(cialo('zapiszKanalemPoprawki')).toContain("ocenOperacji(przed, op, 'poprawka')");
+    expect(ile(zrodlo, "'dodano' : (rodzaj === 'edycja' ? 'zmieniono' : 'usunieto')")).toBe(1);
+    expect(ile(zrodlo, 'o.zmiany.push({ rodzaj: rodzajZmiany(rodzaj),')).toBe(2);
+  });
+  it('sprawdzenie listy po „Zakończ wizytę” (koniecWizyty) ma timery w rejestrze i numer pokolenia: zatrzymajWszystko je zatrzymuje, spóźniony odczyt sejfu nie wpisuje uwagi', () => {
+    const koniec = cialo('koniecWizyty'), stop = cialo('zatrzymajWszystko');
+    expect(koniec).toContain('gen = pokolenie');
+    expect(koniec).toContain('sprawdzeniaWizyty.add(t)');
+    expect(koniec).toMatch(/function sprawdz\(\) \{\n\s+if \(gen !== pokolenie \|\| !tozsamoscAktora\(K\)\) return;/);
+    expect(koniec).toMatch(/if \(gen !== pokolenie \|\| zgodna !== false \|\| !tozsamoscAktora\(K\)\) return;\n\s+uwagi\.set/);
+    expect(koniec).not.toMatch(/w\.setTimeout\(sprawdz/);
+    expect(stop).toContain('pokolenie += 1;');
+    expect(stop).toContain('sprawdzeniaWizyty.forEach(function (t) { w.clearTimeout(t); });');
+    expect(stop).toContain('sprawdzeniaWizyty.clear();');
+  });
+  it('wynik aktora: lista zapisanej wizyty inna niż lista Karty — błąd w uwagach pacjenta (przeżywa zakończenie wizyty); po wyniku false porównanie wiersza nowszego niż wizyta w chwili zmiany', () => {
+    const koniec = cialo('koniecAktora'), po = cialo('poZapisie');
+    expect(koniec).toMatch(/if \(zgodna === false\) \{\n\s+wyniki\.delete\(k\);\n\s+uwagi\.set\(a\.K\.pid, Object\.assign\(komunikatNowy\(TEKSTY\.zapisBezZmiany/);
+    expect(po).toContain("var rewizjaPrzed = ok ? null : (Number.isInteger(a.rewizja) ? a.rewizja : -1);");
+    expect(po).toContain('if (!ok && zgodna === true) { zapisAktoraWlasnych(a.K, false, true); koniecAktora(a, true, true); return; }');
+    expect(po).not.toContain('if (!ok) { koniecAktora(a, false); return; }');
+  });
+  it('nieznany rodzaj operacji — ta sama odmowa „operacja” niezależnie od listy (także pustej) i kanału zbudujPoprawke', () => {
+    const row = zamroz(wiersz(PID_A, 'fikc-wizyta-A', 3, { ghTherapyPoints: structuredClone(R1) }));
+    const pusty = zamroz(wiersz(PID_A, 'fikc-wizyta-A', 3, { ghTherapyPoints: [] }));
+    for (const op of [{ rodzaj: 'usun' }, { rodzaj: 'Usuniecie', id: 'r1-7' }, { rodzaj: 'edycja ' }]) {
+      expect(M.zbudujPoprawke(row, PID_A, op)).toEqual({ ok: false, kod: 'operacja', komunikat: T.poprawkaBlad, pola: [] });
+      expect(M.zbudujPoprawke(pusty, PID_A, op)).toEqual({ ok: false, kod: 'operacja', komunikat: T.poprawkaBlad, pola: [] });
+    }
   });
 });

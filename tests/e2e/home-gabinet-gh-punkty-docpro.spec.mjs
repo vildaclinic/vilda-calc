@@ -175,7 +175,7 @@ test('DocPro → Karta: punkt dodany monitorem w otwartej wizycie jest na liści
   await expect(block.locator('tbody tr').first()).toHaveAttribute('data-gh-point-id', docproId);
   await expect(block.locator('tbody tr.is-this-visit')).toHaveAttribute('data-gh-point-id', docproId);
   await expect(block.getByRole('button', { name: 'Dodaj punkt z tej wizyty' })).toBeDisabled();
-  await expect(block.getByRole('button', { name: 'Dodaj punkt z tej wizyty' })).toHaveAccessibleDescription('Ta wizyta ma już punkt leczenia — poprawisz go w DocPro.');
+  await expect(block.getByRole('button', { name: 'Dodaj punkt z tej wizyty' })).toHaveAccessibleDescription('Ta wizyta ma już punkt leczenia — popraw go przez „Edytuj”.');
 });
 
 test('powłoka: lekarz zaraz po „Zapisz punkt” pisze w wyszukiwarce nagłówka — blok nie zabiera fokusu do ramki Startu, żaden znak nie ginie', async ({ page }) => {
@@ -360,4 +360,148 @@ test('lista robocza niezgodna z dokumentem (druga ramka powłoki): okno odmawia 
     .flatMap(row => (row.payload.ghTherapyPoints || []).map(p => p.id)), idA);
   expect(savedA.filter(id => IDS_B.includes(id))).toEqual([]);
   expect(await snapshots(back, idB)).toEqual(beforeB);
+});
+
+// ---- Rata 3, kanał „poprawka” („Tylko odczyt” najnowszej wizyty): zmiana pacjenta w trakcie łańcucha poprawek i w trakcie
+// przeładowania widoku (projekt raty 3, 8.1 G1–G8). Dwie fikcyjne osoby; wybór drugiej w bazie pacjentów z DocPro.
+
+// Wstrzymanie wywołania metody sejfu w ramce Startu (tylko wywołania z pliku `plik`), do zwolnienia.
+const wstrzymaj = (frame, metoda, plik) => frame.evaluate(({ metoda, plik }) => {
+  const vault = window.VildaVault, original = vault[metoda];
+  let zwolnij; const brama = new Promise(resolve => { zwolnij = resolve; });
+  window.__ghpWstrzymanie = { zatrzymane: 0, zwolnij: () => { vault[metoda] = original; zwolnij(); } };
+  vault[metoda] = function (...args) {
+    if (!new RegExp(plik.replace('.', '\\.')).test(new Error().stack || '')) return original.apply(vault, args);
+    window.__ghpWstrzymanie.zatrzymane += 1;
+    vault[metoda] = original;
+    return brama.then(() => original.apply(vault, args));
+  };
+}, { metoda, plik });
+const zatrzymane = frame => frame.evaluate(() => window.__ghpWstrzymanie.zatrzymane);
+const zwolnij = frame => frame.evaluate(() => window.__ghpWstrzymanie.zwolnij());
+async function retroFill(start, values) {
+  const dialog = start.locator(DIALOG);
+  await dialog.getByLabel('Wiek: lata', { exact: true }).fill(values[0]);
+  await dialog.getByLabel('miesiące', { exact: true }).fill(values[1]);
+  await dialog.getByLabel('Wzrost (cm)', { exact: true }).fill(values[2]);
+  await dialog.getByLabel('Masa (kg)', { exact: true }).fill(values[3]);
+  await dialog.locator('[data-gh-field="podawana"]').fill(values[4]);
+}
+// „Baza pacjentów” z menu przy otwartym DocPro (bez zmian w DocPro: baza otwiera się na Starcie, jeśli Start odda widok).
+async function directoryFromDocpro(page) {
+  const docpro = await go(page, 'DocPro');
+  await professionalModule(docpro);
+  await (await visibleChromeMenu(page)).getByRole('button', { name: 'Baza pacjentów', exact: true }).click();
+  return docpro;
+}
+// Ramka z widocznym wierszem osoby w bazie pacjentów (DocPro albo Start) albo null.
+async function directoryRow(page, target) {
+  for (const candidate of page.frames()) {
+    if (await candidate.locator(`.pt-row[data-patient-id="${target}"] .pt-row-open`).isVisible().catch(() => false)) return candidate;
+  }
+  return null;
+}
+// Wybór drugiej osoby w bazie pacjentów z DocPro (pytanie o niezapisane dane — odrzucenie, gdy się pojawi).
+async function chooseInDocpro(page, target) {
+  const docpro = await directoryFromDocpro(page);
+  // Baza pacjentów otwiera się w ramce, która ją obsługuje (DocPro albo Start) — wiersz osoby szukany we wszystkich ramkach.
+  let owner = null;
+  await expect.poll(async () => !!(owner = await directoryRow(page, target)), { timeout: 15_000 }).toBe(true);
+  await owner.locator(`.pt-row[data-patient-id="${target}"] .pt-row-open`).click();
+  for (const candidate of page.frames()) {
+    const guard = candidate.getByRole('dialog', { name: /^Zapisać (wpisane dane|zmiany) przed wczytaniem/ });
+    if (await guard.isVisible().catch(() => false)) await guard.getByRole('button', { name: /^Odrzuć/ }).click();
+  }
+  return docpro;
+}
+const currentPatient = frame => frame.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'));
+const latestRow = (frame, id) => frame.evaluate(async patientId => {
+  const rows = await window.VildaVault.getPatientVisits(patientId), row = window.VildaHomeVisitComparisonModel.latest(patientId, rows);
+  return { count: rows.length, snapshotId: row.snapshotId, rev: row.rev, gh: (row.payload.ghTherapyPoints || []).map(p => [p.id.startsWith('fikc-') ? p.id : 'nowy', p.ageYears, p.ageMonths]) };
+}, id);
+
+test('zmiana pacjenta w trakcie łańcucha poprawek („Tylko odczyt”): baza pacjentów z DocPro w czasie zapisu poprawki — okno zamknięte bez zapisu tej poprawki i bez komunikatu; wybór drugiej osoby — u pierwszej tylko wcześniejsza poprawka, Karta nie wraca do niej; u drugiej nic', async ({ page }) => {
+  const { start, idA, idB } = await setup(page);
+  const beforeA = await latestRow(start, idA), beforeB = await snapshots(start, idB);
+  await openTreatment(start);
+  await start.locator(BLOCK).getByRole('button', { name: 'Dodaj punkt wsteczny' }).click();
+  const dialog = start.locator(DIALOG), done = dialog.locator('.vpt-ghp-done');
+  await expect(dialog).toHaveAttribute('data-gh-point-channel', 'poprawka');
+  await retroFill(start, ['8', '3', '117,5', '20,1', '0,5']);
+  await dialog.getByRole('button', { name: 'Zapisz i dodaj kolejny' }).click();
+  await expect(done).toHaveText('Zapisano: Kontynuacja leczenia, 8 l. 3 mies. Wpisz kolejny punkt.');
+  const afterFirst = await latestRow(start, idA);
+  expect(afterFirst).toMatchObject({ count: beforeA.count, snapshotId: beforeA.snapshotId, rev: beforeA.rev + 1 });
+  expect(afterFirst.gh).toEqual([...beforeA.gh, ['nowy', 8, 3]]);
+  // Druga poprawka wstrzymana w drodze do sejfu. Lekarz otwiera bazę pacjentów z DocPro: Start przy przejściu odtwarza
+  // wspólny stan i Karta przebudowuje się od nowa — okno znika, a wstrzymany zapis po zwolnieniu odrzuca sejf (tożsamość okna
+  // nieaktualna). Bez komunikatu i bez przeładowania widoku poza Kartą.
+  await wstrzymaj(start, 'updateSnapshotPayload', 'vilda_gh_punkty_karta.js');
+  await retroFill(start, ['8', '6', '119,0', '20,6', '0,5']);
+  await dialog.getByRole('button', { name: 'Zapisz i dodaj kolejny' }).click();
+  await expect.poll(() => zatrzymane(start)).toBe(1);
+  await directoryFromDocpro(page);
+  await expect(start.locator(DIALOG)).toHaveCount(0, { timeout: 15_000 });
+  await zwolnij(start);
+  await page.waitForTimeout(2_000);
+  expect(await latestRow(start, idA), 'wstrzymana poprawka nie trafiła do sejfu').toEqual(afterFirst);
+  expect(await snapshots(start, idB)).toEqual(beforeB);
+  expect(await currentPatient(start)).toBe(idA);
+  // Wybór drugiej osoby w bazie pacjentów.
+  let owner = await directoryRow(page, idB);
+  if (owner) await openPatientOverview(owner, idB, { directoryAlreadyOpen: true });
+  else await openPatientOverview(await shellFrame(page, 'Start'), idB);
+  let now = await shellFrame(page, 'Start');
+  await expect.poll(() => currentPatient(now)).toBe(idB);
+  await page.waitForTimeout(3_000);
+  now = await shellFrame(page, 'Start');
+  expect(await currentPatient(now), 'Karta nie wraca do pierwszej osoby').toBe(idB);
+  expect(await now.evaluate(id => window.VildaHomeEncounter.state(id).visitId, idA)).toBeNull();
+  await openTreatment(now);
+  const rows = await now.locator(`${BLOCK} tbody tr`).evaluateAll(list => list.map(row => row.dataset.ghPointId));
+  expect(rows.length).toBeGreaterThan(0);
+  expect(rows.every(id => IDS_B.includes(id))).toBe(true);
+  await expect(now.locator(`${BLOCK} .vpt-ghp-status`)).toHaveText('');
+  await expect.poll(() => kopie(now)).toEqual({ okno: IDS_B, modul: IDS_B, sesja: IDS_B });
+  expect(await latestRow(now, idA)).toEqual(afterFirst);
+  expect(await snapshots(now, idB)).toEqual(beforeB);
+});
+
+test('zmiana pacjenta w trakcie przeładowania widoku po poprawce: przeładowanie porzucone, Karta nie przełącza się z powrotem, brak komunikatu u drugiej osoby; poprawka pierwszej osoby zostaje, u drugiej nic', async ({ page }) => {
+  const { start, idA, idB } = await setup(page);
+  const beforeA = await latestRow(start, idA), beforeB = await snapshots(start, idB);
+  await openTreatment(start);
+  await start.locator(BLOCK).getByRole('button', { name: 'Dodaj punkt wsteczny' }).click();
+  const dialog = start.locator(DIALOG);
+  await retroFill(start, ['8', '3', '117,5', '20,1', '0,5']);
+  // Wczytanie wizyty przez VildaHomeEncounter (przeładowanie po zamknięciu okna) wstrzymane.
+  await wstrzymaj(start, 'getPatientVisits', 'vilda_home_encounter.js');
+  await dialog.getByRole('button', { name: 'Zapisz punkt' }).click();
+  await expect(start.locator(DIALOG)).toHaveCount(0);
+  await expect.poll(() => zatrzymane(start), { timeout: 15_000 }).toBe(1);
+  const afterA = await latestRow(start, idA);
+  expect(afterA).toMatchObject({ snapshotId: beforeA.snapshotId, rev: beforeA.rev + 1 });
+  expect(afterA.gh).toEqual([...beforeA.gh, ['nowy', 8, 3]]);
+  expect(await start.evaluate(id => window.VildaHomeEncounter.state(id).busy, idA)).toBe(true);
+  // Baza pacjentów z DocPro otwiera się na Starcie; wybór drugiej osoby w czasie wczytywania wizyty przepada (C1 p. 7).
+  await chooseInDocpro(page, idB);
+  let now = await shellFrame(page, 'Start');
+  await zwolnij(now);
+  await page.waitForTimeout(2_000);
+  // Przeładowanie porzucone (lekarz opuścił Kartę pierwszej osoby): baza pacjentów zostaje, Karta pierwszej osoby nie wraca.
+  const owner = await directoryRow(page, idB);
+  expect(owner, 'baza pacjentów nadal otwarta po porzuconym przeładowaniu').not.toBeNull();
+  await expect(now.locator('.vhome-gabinet-message')).toHaveText('');
+  if (await currentPatient(now) !== idB) await openPatientOverview(owner, idB, { directoryAlreadyOpen: true });
+  await expect.poll(() => currentPatient(now)).toBe(idB);
+  await page.waitForTimeout(2_000);
+  expect(await now.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId')), 'Karta nie wraca do pierwszej osoby').toBe(idB);
+  expect(await now.evaluate(id => window.VildaHomeEncounter.state(id).visitId, idA)).toBeNull();
+  await openTreatment(now);
+  await expect(now.locator(`${BLOCK} .vpt-ghp-status`)).toHaveText('');
+  const rows = await now.locator(`${BLOCK} tbody tr`).evaluateAll(list => list.map(row => row.dataset.ghPointId));
+  expect(rows.every(id => IDS_B.includes(id))).toBe(true);
+  await expect.poll(() => kopie(now)).toEqual({ okno: IDS_B, modul: IDS_B, sesja: IDS_B });
+  expect(await latestRow(now, idA)).toEqual(afterA);
+  expect(await snapshots(now, idB)).toEqual(beforeB);
 });

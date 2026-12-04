@@ -1,0 +1,571 @@
+// P-GH-DO-KARTY etap 4a, rata 3 (P-GH-PUNKTY-KARTA): edycja i usuwanie punktu leczenia z bloku „Punkty leczenia” Karty
+// pacjenta w Gabinecie, kanał „wizyta” (otwarta wizyta nowa albo edycja najnowszej: lista robocza i jeden zapis wizyty po
+// zamknięciu okna). Makieta R10 (okno edycji: wszystkie pola), R11 (potwierdzenie usunięcia w miejscu stopki), stany raty 3:
+// Q8 i stan 10 → 13, edycja starszej wizyty (T4), powtórzony identyfikator (T8), ostatni punkt w otwartej wizycie (C3),
+// zmiana punktu w innym miejscu (T17), rejestr własnych zmian (bez stanu 6), porównanie zapisanej wizyty z listą Karty,
+// zmiana pacjenta w trakcie okna. Wszystkie osoby i punkty leczenia są fikcyjne; sejf efemeryczny.
+import { expect, test } from '../support/test-czas.mjs';
+import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
+import { readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
+import {
+  BLOCK, DIALOG, GH, HEADER, NATIVE, point, setup, newVisit, editVisit, openTreatment, encounter, visitRows, visitRow,
+  finishVisit, watchStates, seenStates, startDeliveryLog, deliveries, fill, fieldValues, openEdit, openRetro, working, quiet,
+  measure, modulZDecyzja, copies
+} from '../support/gh-punkty-karta-r3.mjs';
+
+test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' }, viewport: { width: 1440, height: 1000 },
+  chwila: '2026-12-03T10:00:00Z' });
+test.setTimeout(240_000);
+
+const POINTS = [point('fikc-ed-1', 'start', 9, 3, 26, 130, 0.8), point('fikc-ed-2', 'continue', 10, 3, 29, 136, 0.9),
+  point('fikc-ed-3', 'continue', 11, 3, 33, 142, 1.0), point('fikc-ed-4', 'continue', 12, 3, 38, 149, 1.1)];
+const editButton = (frame, pointId) => frame.locator(`${BLOCK} tbody tr[data-gh-point-id="${pointId}"] [data-treatment-action="gh-edit"]`);
+
+test('nowa wizyta: okno R10 z wartościami punktu; zmiana wieku, wzrostu, masy, rodzaju i programu → T9 raz, punkt w zapisanej wizycie, fokus na „Edytuj” tego punktu, bez stanu 6', async ({ page }) => {
+  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Edycja-Nowa' });
+  const visitId = await newVisit(frame, id);
+  await watchStates(frame);
+  const dialog = await openEdit(frame, 'fikc-ed-4');
+  // R10: nagłówek, pola wypełnione wartościami punktu, bez „Wybierz z historii pomiarów”, IGF-1 zwinięty (punkt bez wyniku).
+  await expect(dialog.getByRole('heading', { level: 2 })).toHaveText('Edytuj punkt leczenia');
+  await expect(dialog.locator('.vpt-ghp-owner')).toHaveText(/ · punkt z 12 l\. 3 mies\.$/, { useInnerText: true });
+  await expect(dialog.getByRole('button', { name: 'Wybierz z historii pomiarów' })).toHaveCount(0);
+  await expect(dialog.getByRole('heading', { level: 3 })).toHaveText(['Pomiar', 'Leczenie']);
+  expect(await fieldValues(dialog)).toEqual({ lata: '12', miesiace: '3', wzrost: '149,0', masa: '38,0', wiekKostny: '', typ: 'continue',
+    program: 'SNP', preparat: 'Omnitrope 10 mg', podawana: '1,1', igf1: '', dniIgf: '' });
+  expect(await dialog.getByLabel('Rodzaj punktu').locator('option').evaluateAll(list => list.map(o => [o.textContent, o.disabled])))
+    .toEqual([['Włączenie leczenia', false], ['Kontynuacja leczenia', false], ['Zakończenie leczenia', false]]);
+  await expect(dialog.locator('.vpt-ghp-hint')).toHaveText('Dla 38,0 kg to 0,029 mg/kg/d.');
+  await expect(dialog.getByRole('button', { name: '+ Wynik IGF‑1 (opcjonalnie)' })).toHaveAttribute('aria-expanded', 'false');
+  await expect(dialog.locator('.vpt-ghp-dfoot button')).toHaveText(['Usuń punkt', 'Anuluj', 'Zapisz zmiany']);
+  await expect(dialog.getByLabel('Wiek: lata', { exact: true })).toBeFocused();
+  expect(Math.round((await dialog.boundingBox()).width)).toBe(760);
+  // „Usuń punkt” po lewej, „Anuluj” i „Zapisz zmiany” po prawej (R10:112).
+  const foot = await dialog.locator('.vpt-ghp-dfoot button').evaluateAll(list => list.map(b => Math.round(b.getBoundingClientRect().left)));
+  expect(foot[1] - foot[0]).toBeGreaterThan(200);
+
+  // Program: drugi program z danych (inny niż SNP) — preparat domyślny tego programu.
+  // Preparat zostaje, gdy jest w preparatach nowego programu (jak rata 2), inaczej preparat domyślny programu.
+  const other = await frame.evaluate(() => {
+    const D = window.VildaGhProgramyDane, p = D.programy.find(x => x.kod !== 'SNP');
+    const leki = window.VildaGhPunktZWiersza.preparatyProgramu(D, p.kod);
+    return { kod: p.kod, lek: leki.includes('Omnitrope 10 mg') ? 'Omnitrope 10 mg' : p.preparatDomyslny };
+  });
+  await startDeliveryLog(frame);
+  await fill(dialog, { lata: '12', miesiace: '6', wzrost: '150,5', masa: '38,6', typ: 'end', program: other.kod });
+  await expect(dialog.getByLabel('Preparat', { exact: true })).toHaveValue(other.lek);
+  await fill(dialog, { dawka: '1,2' });
+  await dialog.getByRole('button', { name: 'Zapisz zmiany' }).click();
+  await expect(frame.locator(DIALOG)).toHaveCount(0);
+
+  await expect.poll(async () => (await visitRow(frame, id, visitId))?.points.length ?? 0, { timeout: 20_000 }).toBe(4);
+  const saved = (await visitRow(frame, id, visitId)).points;
+  expect(saved.map(p => p.id)).toEqual(POINTS.map(p => p.id));
+  expect(saved[3]).toMatchObject({ id: 'fikc-ed-4', type: 'end', age: [12, 6], height: 150.5, weight: 38.6, program: other.kod, drug: other.lek, doseAbs: 1.2 });
+  expect(saved.slice(0, 3)).toEqual((await visitRows(frame, id)).find(row => row.visitId !== visitId).points.slice(0, 3));
+  const message = `Zapisano zmiany punktu „Zakończenie leczenia” (12 l. 6 mies., 1,2 mg/d). Wskaźniki przeliczą się po zakończeniu wizyty.`;
+  await expect(frame.locator(`${BLOCK} .vpt-ghp-status`)).toHaveText(message);
+  // Fokus zostaje w bloku: na statusie z wynikiem (komunikat dociera fokusem) albo na „Edytuj” tego samego punktu.
+  await expect.poll(() => frame.evaluate(() => {
+    const a = document.activeElement;
+    return !!a.closest('.vhome-native-patient-card .vpt-ghp') && (a.matches('.vpt-ghp-status, [data-gh-points-focus]')
+      || a.dataset.ghPointKey === '0:fikc-ed-4');
+  }), { timeout: 10_000 }).toBe(true);
+  await page.waitForTimeout(8_000);
+  expect(await deliveries(frame, message), 'komunikat T9 dociera raz').toHaveLength(1);
+  expect(await seenStates(frame)).not.toContain('6');
+});
+
+test('IGF-1 rozwinięty przy wyniku, zwinięcie tylko ukrywa; „Zapisz zmiany” bez zmian — bez zapisu; program spoza danych jako opcja „(zapisany w punkcie)”', async ({ page }) => {
+  const igfPoint = point('fikc-igf-3', 'continue', 11, 3, 33, 142, 1.0, { igf1: 245.5, igf1DaysSinceDose: 2, boneAge: 10.5 });
+  const foreign = point('fikc-igf-2', 'continue', 10, 3, 29, 136, 0.9, { program: 'FIKC-PROGRAM' });
+  const { frame, id } = await setup(page, { points: [point('fikc-igf-1', 'start', 9, 3, 26, 130, 0.8), foreign, igfPoint],
+    firstName: 'Edycja-Igf' });
+  const visitId = await newVisit(frame, id);
+
+  // RW-12: program spoza danych — dodatkowa opcja z dopiskiem, wybrana; preparat punktu — też jako opcja zapisana w punkcie.
+  let dialog = await openEdit(frame, 'fikc-igf-2');
+  await expect(dialog.getByLabel('Program', { exact: true })).toHaveValue('FIKC-PROGRAM');
+  await expect(dialog.getByLabel('Program', { exact: true }).locator('option:checked')).toHaveText('FIKC-PROGRAM (zapisany w punkcie)');
+  await expect(dialog.getByLabel('Preparat', { exact: true }).locator('option:checked')).toHaveText('Omnitrope 10 mg (zapisany w punkcie)');
+  // RW-13: „Zapisz zmiany” bez żadnej zmiany — okno zamyka się bez zapisu i bez komunikatu.
+  await dialog.getByRole('button', { name: 'Zapisz zmiany' }).click();
+  await expect(frame.locator(DIALOG)).toHaveCount(0);
+  await page.waitForTimeout(1_500);
+  expect(await visitRow(frame, id, visitId)).toBeNull();
+  await expect(frame.locator(`${BLOCK} .vpt-ghp-status`)).toHaveText('');
+
+  // RW-11: punkt z wynikiem IGF-1 — sekcja rozwinięta z wartościami; zwinięcie tylko ukrywa (KR-12).
+  dialog = await openEdit(frame, 'fikc-igf-3');
+  const more = dialog.getByRole('button', { name: '− Wynik IGF‑1' });
+  await expect(more).toHaveAttribute('aria-expanded', 'true');
+  expect(await fieldValues(dialog)).toMatchObject({ igf1: '245,5', dniIgf: '2', wiekKostny: '10,5' });
+  await more.click();
+  await expect(dialog.locator('.vpt-ghp-igf')).toBeHidden();
+  await fill(dialog, { masa: '33,4' });
+  await dialog.getByRole('button', { name: 'Zapisz zmiany' }).click();
+  await expect(frame.locator(DIALOG)).toHaveCount(0);
+  await expect.poll(async () => (await visitRow(frame, id, visitId))?.points.find(p => p.id === 'fikc-igf-3')?.weight, { timeout: 20_000 }).toBe(33.4);
+  expect((await visitRow(frame, id, visitId)).points.find(p => p.id === 'fikc-igf-3')).toMatchObject({ igf1: 245.5, igf1DaysSinceDose: 2, boneAge: 10.5 });
+});
+
+test('T17: punkt zmieniony w innym miejscu (jak DocPro w drugiej ramce) po otwarciu okna — odmowa, nic nie zapisano; Q8 pojawia się i znika, zmiana wieku punktu „ta wizyta” zwalnia miesiąc (stan 10 → 13)', async ({ page }) => {
+  page.on('dialog', d => d.accept());
+  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Edycja-Odcisk' });
+  const visitId = await newVisit(frame, id);
+  let dialog = await openEdit(frame, 'fikc-ed-3');
+  // Ten sam punkt zmienia się na liście roboczej poza oknem (dawka), zanim lekarz zapisze swoją zmianę.
+  await frame.evaluate(() => {
+    const A = window.VildaGhPunkty;
+    A.zapisz(A.wczytaj().map(p => p.id === 'fikc-ed-3' ? { ...p, doseAbs: 1.05, dose: 1.05 / p.weight } : p));
+  });
+  await fill(dialog, { masa: '33,3' });
+  await dialog.getByRole('button', { name: 'Zapisz zmiany' }).click();
+  await expect(dialog.locator('.vpt-ghp-alert')).toHaveText('Nie zapisano: ten punkt zmienił się od otwarcia okna. Zamknij okno i otwórz edycję ponownie.');
+  expect(await frame.evaluate(() => window.VildaGhPunkty.wczytaj().find(p => p.id === 'fikc-ed-3'))).toMatchObject({ weight: 33, doseAbs: 1.05 });
+  await dialog.getByRole('button', { name: 'Anuluj' }).click();
+  await expect(frame.locator(DIALOG)).toHaveCount(0);
+
+  // Punkt w miesiącu wieku tej wizyty (13 l. 5 mies.) z inną masą niż pomiar wizyty — stan 10 i Q8 (teksty T1, T2).
+  await frame.evaluate(p => { const A = window.VildaGhPunkty; A.zapisz(A.wczytaj().concat([p])); },
+    point('fikc-ed-tw', 'continue', 13, 5, 47.1, 160.4, 1.2));
+  const block = frame.locator(BLOCK);
+  await expect(block).toHaveAttribute('data-gh-points-state', '10');
+  await expect(block.getByRole('button', { name: 'Dodaj punkt z tej wizyty' })).toHaveAccessibleDescription('Ta wizyta ma już punkt leczenia — popraw go przez „Edytuj”.');
+  await expect(block.locator('[data-gh-points-measure-differs]')).toHaveText('Pomiar wizyty różni się od punktu leczenia z tej wizyty. Popraw punkt przez „Edytuj”.');
+  await expect(block.locator('tbody tr.is-this-visit')).toHaveAttribute('data-gh-point-id', 'fikc-ed-tw');
+  // W stanie 10 wsteczny i „Edytuj” aktywne.
+  await expect(block.getByRole('button', { name: 'Dodaj punkt wsteczny' })).toBeEnabled();
+  dialog = await openEdit(frame, 'fikc-ed-tw');
+  await fill(dialog, { masa: '47,6' });
+  await dialog.getByRole('button', { name: 'Zapisz zmiany' }).click();
+  await expect(frame.locator(DIALOG)).toHaveCount(0);
+  await expect(block.locator('[data-gh-points-measure-differs]')).toHaveCount(0);
+  await expect(block).toHaveAttribute('data-gh-points-state', /^(3|10)$/);
+  await expect.poll(async () => (await visitRow(frame, id, visitId))?.points.find(p => p.id === 'fikc-ed-tw')?.weight, { timeout: 20_000 }).toBe(47.6);
+  await expect(block).toHaveAttribute('data-gh-points-state', '10');
+  // Wiek punktu na inny miesiąc: plakietka „ta wizyta” znika, miesiąc wolny — stan 13, „Dodaj punkt z tej wizyty” aktywny.
+  dialog = await openEdit(frame, 'fikc-ed-tw');
+  await fill(dialog, { miesiace: '4' });
+  await dialog.getByRole('button', { name: 'Zapisz zmiany' }).click();
+  await expect(frame.locator(DIALOG)).toHaveCount(0);
+  await expect.poll(async () => (await visitRow(frame, id, visitId))?.points.find(p => p.id === 'fikc-ed-tw')?.age.join(';'), { timeout: 20_000 }).toBe('13;4');
+  await expect(block).toHaveAttribute('data-gh-points-state', '13');
+  await expect(block.locator('tbody tr.is-this-visit')).toHaveCount(0);
+  await expect(block.getByRole('button', { name: 'Dodaj punkt z tej wizyty' })).toBeEnabled();
+});
+
+test('R11: odmowa reguły przed paskiem; pasek alertdialog w miejscu stopki — fokus „Nie usuwaj”, ciało bezwładne, Escape wraca do „Usuń punkt”; usunięcie → T10 raz, fokus zapasowy bloku; ostatni punkt otwartej wizyty — „Usuń punkt” nieaktywny z powodem', async ({ page }) => {
+  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Edycja-Usun' });
+  const visitId = await newVisit(frame, id);
+  await watchStates(frame);
+  // Jedyne Włączenie kursu, który ma inne punkty: odmowa „Nie usunięto: …” w oknie, bez paska potwierdzenia.
+  let dialog = await openEdit(frame, 'fikc-ed-1');
+  await dialog.getByRole('button', { name: 'Usuń punkt' }).click();
+  await expect(dialog.locator('.vpt-ghp-alert')).toHaveText('Nie usunięto: to jedyne „Włączenie leczenia” kursu, który ma inne punkty. Popraw je w edycji albo najpierw usuń pozostałe punkty kursu.');
+  await expect(dialog.getByRole('alertdialog')).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Anuluj' }).click();
+  await expect(frame.locator(DIALOG)).toHaveCount(0);
+
+  dialog = await openEdit(frame, 'fikc-ed-3');
+  await dialog.getByRole('button', { name: 'Usuń punkt' }).click();
+  const bar = dialog.getByRole('alertdialog', { name: 'Potwierdź usunięcie' });
+  await expect(bar).toBeVisible();
+  // P-5: w nowej wizycie zakończenie „Wskaźniki przeliczą się po zakończeniu wizyty.”; nazwa i wiek zapisanego punktu.
+  await expect(bar).toHaveAccessibleDescription('Usunąć punkt „Kontynuacja leczenia”, 11 l. 3 mies.? Wskaźniki przeliczą się po zakończeniu wizyty.');
+  await expect(bar.getByRole('button', { name: 'Nie usuwaj' })).toBeFocused();
+  await expect(dialog.locator('.vpt-ghp-dbody')).toHaveAttribute('inert', '');
+  expect(await dialog.locator('.vpt-ghp-dbody').evaluate(node => getComputedStyle(node).opacity)).toBe('0.5');
+  await expect(dialog.locator('.vpt-ghp-dfoot')).toBeHidden();
+  // Tab nie wchodzi w bezwładne ciało okna.
+  for (let i = 0; i < 4; i += 1) {
+    await page.keyboard.press('Tab');
+    expect(await frame.evaluate(() => !!document.activeElement.closest('[inert]'))).toBe(false);
+  }
+  await page.keyboard.press('Escape');
+  await expect(bar).toHaveCount(0);
+  await expect(frame.locator(DIALOG)).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Usuń punkt' })).toBeFocused();
+  await expect(dialog.locator('.vpt-ghp-dbody')).not.toHaveAttribute('inert', '');
+  await dialog.getByRole('button', { name: 'Usuń punkt' }).click();
+  await startDeliveryLog(frame);
+  await dialog.getByRole('alertdialog').getByRole('button', { name: 'Usuń punkt' }).click();
+  await expect(frame.locator(DIALOG)).toHaveCount(0);
+  await expect.poll(async () => (await visitRow(frame, id, visitId))?.points.map(p => p.id) ?? null, { timeout: 20_000 })
+    .toEqual(['fikc-ed-1', 'fikc-ed-2', 'fikc-ed-4']);
+  const message = 'Usunięto punkt „Kontynuacja leczenia” (11 l. 3 mies.). Wskaźniki przeliczą się po zakończeniu wizyty.';
+  await expect(frame.locator(`${BLOCK} .vpt-ghp-status`)).toHaveText(message);
+  // Wiersz zniknął — fokus zapasowy bloku (status z wynikiem albo nagłówek), nie pierwszy „Edytuj”.
+  expect(await frame.evaluate(() => document.activeElement.matches('.vpt-ghp .vpt-ghp-status, .vpt-ghp [data-gh-points-focus]'))).toBe(true);
+  await page.waitForTimeout(8_000);
+  expect(await deliveries(frame, message), 'komunikat T10 dociera raz').toHaveLength(1);
+  expect(await seenStates(frame)).not.toContain('6');
+});
+
+test('ostatni punkt w otwartej wizycie: „Usuń punkt” nieaktywny z widocznym powodem (C3, pytanie 11)', async ({ page }) => {
+  const { frame, id } = await setup(page, { points: [point('fikc-ost-1', 'start', 9, 3, 26, 130, 0.8)], firstName: 'Edycja-Ostatni' });
+  await newVisit(frame, id);
+  const dialog = await openEdit(frame, 'fikc-ost-1');
+  const remove = dialog.getByRole('button', { name: 'Usuń punkt' });
+  await expect(remove).toBeDisabled();
+  await expect(remove).toHaveAccessibleDescription('Ostatni punkt usuniesz po zakończeniu wizyty, w „Tylko odczyt”.');
+  await expect(dialog.locator('.vpt-ghp-delete-why')).toBeVisible();
+  await expect(dialog.locator('.vpt-ghp-delete-why')).toHaveText('Ostatni punkt usuniesz po zakończeniu wizyty, w „Tylko odczyt”.');
+});
+
+test('edycja najnowszej wizyty: punkt wsteczny i edycja punktu — jeden zapis wizyty (nowa rewizja), „Wskaźniki przeliczone.”, bez stanu 6; edycja starszej wizyty (stan 8): wsteczny i „Edytuj” nieaktywne z powodem T4', async ({ page }) => {
+  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Edycja-Najnowsza' });
+  const first = (await visitRows(frame, id))[0];
+  await openTreatment(frame);
+  await editVisit(frame, id);
+  const { visitId, revision } = await encounter(frame, id);
+  expect(visitId).toBe(first.visitId);
+  expect(revision).toBe(0);
+  await watchStates(frame);
+  const dialog = await openRetro(frame);
+  await expect(dialog.locator('.vpt-ghp-owner')).toHaveText(/ · uzupełnienie dokumentacji$/, { useInnerText: true });
+  await fill(dialog, { lata: '8', miesiace: '6', wzrost: '121,0', masa: '22,5', dawka: '0,6' });
+  await dialog.getByRole('button', { name: 'Zapisz i dodaj kolejny' }).click();
+  await expect(dialog.locator('.vpt-ghp-done')).toHaveText('Dodano: Kontynuacja leczenia, 8 l. 6 mies. Wpisz kolejny punkt.');
+  await dialog.locator('.vpt-ghp-foot-close').click();
+  await expect.poll(async () => (await visitRow(frame, id, visitId))?.rev, { timeout: 20_000 }).toBe(1);
+  await expect(frame.locator(`${BLOCK} .vpt-ghp-status`)).toHaveText('Zapisano punkt „Kontynuacja leczenia” (8 l. 6 mies., 0,6 mg/d). Wskaźniki przeliczone.');
+  const edit = await openEdit(frame, 'fikc-ed-2');
+  await fill(edit, { wzrost: '136,4' });
+  await edit.getByRole('button', { name: 'Zapisz zmiany' }).click();
+  await expect.poll(async () => (await visitRow(frame, id, visitId))?.rev, { timeout: 20_000 }).toBe(2);
+  expect((await visitRow(frame, id, visitId)).points.find(p => p.id === 'fikc-ed-2').height).toBe(136.4);
+  await expect(frame.locator(`${BLOCK} .vpt-ghp-status`)).toHaveText('Zapisano zmiany punktu „Kontynuacja leczenia” (10 l. 3 mies., 0,9 mg/d). Wskaźniki przeliczone.');
+  await page.waitForTimeout(1_500);
+  expect(await seenStates(frame), 'rejestr przeżywa zapis wizyty przez aktora (nowa rewizja)').not.toContain('6');
+  await finishVisit(frame, id);
+
+  // Druga (nowsza) wizyta, potem edycja pierwszej — starszej: stan 8, zmiany nieaktywne z T4.
+  await newVisit(frame, id);
+  await finishVisit(frame, id);
+  await editVisit(frame, id, first.visitId);
+  const block = frame.locator(BLOCK);
+  await expect(block).toHaveAttribute('data-gh-points-state', '8');
+  const T4 = 'Punkty dodasz i poprawisz w najnowszej albo nowej wizycie.';
+  await expect(block.getByRole('button', { name: 'Dodaj punkt wsteczny' })).toBeDisabled();
+  await expect(block.getByRole('button', { name: 'Dodaj punkt wsteczny' })).toHaveAccessibleDescription(T4);
+  for (const edit2 of await block.locator('tbody [data-treatment-action="gh-edit"]').all()) {
+    await expect(edit2).toBeDisabled();
+    await expect(edit2).toHaveAccessibleDescription(T4);
+  }
+});
+
+test('T8: powtórzony identyfikator — ostrzeżenie nad tabelą, „Edytuj” nieaktywne z opisem, wsteczny aktywny; identyfikator z cudzysłowem nie psuje fokusu', async ({ page }) => {
+  const list = [point('fikc-t8-1', 'start', 9, 3, 26, 130, 0.8), point('fikc-"t8"[2]', 'continue', 10, 3, 29, 136, 0.9),
+    point('fikc-t8-3', 'continue', 11, 3, 33, 142, 1.0)];
+  const { frame, id } = await setup(page, { points: list, firstName: 'Edycja-Dubel' });
+  await newVisit(frame, id);
+  // Identyfikator z cudzysłowem i nawiasem: „Edytuj” otwiera okno, fokus wraca na ten przycisk.
+  const quoted = await openEdit(frame, 'fikc-"t8"[2]');
+  await quoted.getByRole('button', { name: 'Anuluj' }).click();
+  await expect(frame.locator(DIALOG)).toHaveCount(0);
+  await expect(frame.locator(`${BLOCK} tbody tr`).nth(1).locator('[data-treatment-action="gh-edit"]')).toBeFocused();
+
+  // Drugi punkt o tym samym identyfikatorze (dawne dane z DocPro).
+  await frame.evaluate(p => { const A = window.VildaGhPunkty; A.zapisz(A.wczytaj().concat([p])); },
+    point('fikc-t8-3', 'continue', 12, 3, 38, 149, 1.1));
+  const block = frame.locator(BLOCK);
+  const T8 = 'Dwa punkty na liście mają ten sam identyfikator — edycję i usuwanie zrobisz na razie w DocPro. Naprawa: DocPro → Monitorowanie leczenia GH.';
+  await expect(block.locator('[data-gh-points-duplicate-id]')).toHaveText(T8);
+  await expect(block.getByRole('button', { name: 'Dodaj punkt wsteczny' })).toBeEnabled();
+  for (const edit of await block.locator('tbody [data-treatment-action="gh-edit"]').all()) {
+    await expect(edit).toBeDisabled();
+    await expect(edit).toHaveAccessibleDescription(T8);
+  }
+  // Ostrzeżenie stoi nad tabelą.
+  expect(await block.evaluate(node => node.querySelector('[data-gh-points-duplicate-id]').compareDocumentPosition(node.querySelector('table')) & Node.DOCUMENT_POSITION_FOLLOWING)).toBeTruthy();
+});
+
+for (const tryb of ['new', 'edit']) {
+  test(`rejestr własnych zmian (${tryb === 'new' ? 'nowa wizyta' : 'edycja najnowszej'}): usunięcie ostatniego punktu (przełącznik C3 podmieniony w teście) — sekcja zostaje ze stanem pacjenta bez punktów, zero przejść przez stan 6; zapis wizyty, który gubi zmianę, kończy się widocznym błędem`, async ({ page }) => {
+    const modul = modulZDecyzja('usuwanieOstatniegoWWizycie', 'true');
+    const { frame, id } = await setup(page, { points: [point('fikc-rej-1', 'start', 9, 3, 26, 130, 0.8)], firstName: 'Edycja-Rejestr', modul });
+    let visitId;
+    if (tryb === 'new') visitId = await newVisit(frame, id);
+    else { await openTreatment(frame); await editVisit(frame, id); visitId = (await encounter(frame, id)).visitId; }
+    await watchStates(frame);
+    const dialog = await openEdit(frame, 'fikc-rej-1');
+    await dialog.getByRole('button', { name: 'Usuń punkt' }).click();
+    await dialog.getByRole('alertdialog').getByRole('button', { name: 'Usuń punkt' }).click();
+    await expect(frame.locator(DIALOG)).toHaveCount(0);
+    // Sekcja GH zostaje; blok — stan pacjenta bez punktów (R6), nie pusta sekcja i nie stan 6.
+    await expect(frame.locator(GH)).toBeVisible();
+    await expect.poll(async () => (await visitRow(frame, id, visitId)) !== null && !(await encounter(frame, id)).busy, { timeout: 20_000 }).toBe(true);
+    await page.waitForTimeout(3_000);
+    const saved = await visitRow(frame, id, visitId);
+    const status = frame.locator(`${BLOCK} .vpt-ghp-status`);
+    if (saved.points.length) {
+      // Zapis wizyty przywrócił usunięty punkt (sonda K0, C3): widoczny błąd zamiast ciszy.
+      await expect(status).toHaveText('Wizyta zapisała się bez zmiany punktów. Sprawdź listę i wprowadź zmianę ponownie.');
+      await expect(status).toHaveClass(/is-error/);
+    } else {
+      await expect(status).toHaveText(/^Usunięto punkt „Włączenie leczenia” \(9 l\. 3 mies\.\)\./);
+    }
+    expect(await seenStates(frame), 'bez przejścia przez stan 6').not.toContain('6');
+    if (tryb === 'new') expect(saved.points.map(p => p.id), 'nowa wizyta: zapis gubi usunięcie (C3)').toEqual(['fikc-rej-1']);
+  });
+}
+
+test('zmiana pacjenta w trakcie okna: okno punktu wstecznego (nowa wizyta) i okno edycji („Tylko odczyt”) zamykają się bez zapisu przy wyborze innej osoby w bazie pacjentów; nic nie zapisano u żadnej z dwóch osób', async ({ page }) => {
+  page.on('dialog', d => d.accept());
+  const A = [point('fikc-zm-a1', 'start', 9, 3, 26, 130, 0.8), point('fikc-zm-a2', 'continue', 10, 3, 29, 136, 0.9)];
+  const B = [point('fikc-zm-b1', 'start', 9, 2, 27, 130, 0.6), point('fikc-zm-b2', 'continue', 10, 2, 30, 136, 0.7)];
+  const { frame, ids } = await setup(page, { points: A, firstName: 'Zmiana-Pierwsza', shell: true,
+    others: [{ firstName: 'Zmiana-Druga', sex: 'F', age: 11, height: 146, weight: 37, points: B }] });
+  const [idA, idB] = ids;
+  const before = { A: await visitRows(frame, idA), B: await visitRows(frame, idB) };
+  await newVisit(frame, idA);
+  const retro = await openRetro(frame);
+  await fill(retro, { lata: '8', miesiace: '3', wzrost: '117,5', masa: '20,1', dawka: '0,5' });
+
+  // Wybór drugiej osoby w bazie pacjentów z DocPro (ramka obok), odrzucenie niezapisanej wizyty pierwszej.
+  // Jak w home-gabinet-gh-punkty-docpro.spec.mjs: ramka DocPro gotowa, moduł profesjonalny, „Baza pacjentów” z menu.
+  async function chooseInDirectory(target) {
+    const menu = await visibleChromeMenu(page);
+    await menu.locator('a[href="docpro.html"]').click();
+    await expect(page.locator('iframe.app-pane[title="DocPro"]')).toBeVisible();
+    const docpro = await shellFrame(page, 'DocPro');
+    await docpro.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady()
+      && window.VildaDataImportExport && !window.VildaDataImportExport.isMainSessionRestorePending()
+      && !window.__vildaPersistRestoring && !window.__vildaLustroWpis && !window.VildaDobAge?.restorePending());
+    await page.waitForTimeout(2600);
+    await readyForPatient(docpro);
+    await docpro.waitForFunction(() => window.VildaInit?.isInitialized('app:professional-module')
+      && window.VildaDocproStatePersistence?.isReady(), null, { timeout: 60_000 });
+    const confirm = docpro.locator('#professionalConfirmBtn');
+    if (await confirm.isVisible()) await confirm.click();
+    await (await visibleChromeMenu(page)).getByRole('button', { name: 'Baza pacjentów', exact: true }).click();
+    // Baza pacjentów otwiera się w ramce, która ją obsługuje (DocPro albo Start) — wiersz osoby szukany we wszystkich ramkach.
+    let owner = null;
+    await expect.poll(async () => {
+      for (const candidate of page.frames()) {
+        if (await candidate.locator(`.pt-row[data-patient-id="${target}"] .pt-row-open`).isVisible().catch(() => false)) { owner = candidate; return true; }
+      }
+      return false;
+    }, { timeout: 15_000 }).toBe(true);
+    await owner.locator(`.pt-row[data-patient-id="${target}"] .pt-row-open`).click();
+    for (const candidate of page.frames()) {
+      const guard = candidate.getByRole('dialog', { name: /^Zapisać (wpisane dane|zmiany) przed wczytaniem/ });
+      if (await guard.isVisible().catch(() => false)) await guard.getByRole('button', { name: /^Odrzuć/ }).click();
+    }
+    const start = await shellFrame(page, 'Start');
+    await expect(start.locator(DIALOG)).toHaveCount(0);
+    if (await start.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId')) !== target) await openPatientOverview(start, target);
+    await expect.poll(() => start.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(target);
+    return start;
+  }
+  let start = await chooseInDirectory(idB);
+  expect(await visitRows(start, idA)).toEqual(before.A);
+  expect(await visitRows(start, idB)).toEqual(before.B);
+  await expect.poll(() => start.evaluate(() => (window.ghTherapyPoints || []).map(p => p.id))).toEqual(B.map(p => p.id));
+
+  // Druga osoba, „Tylko odczyt”: okno edycji jej punktu, zmiana pola, wybór pierwszej osoby w bazie.
+  await (await visibleChromeMenu(page)).locator('a[href="index.html"]').first().click();
+  start = await shellFrame(page, 'Start');
+  await openPatientOverview(start, idB);
+  await openTreatment(start);
+  const edit = await openEdit(start, 'fikc-zm-b2');
+  await fill(edit, { masa: '30,4' });
+  start = await chooseInDirectory(idA);
+  expect(await visitRows(start, idA)).toEqual(before.A);
+  expect(await visitRows(start, idB)).toEqual(before.B);
+  expect(await start.evaluate(({ a, b }) => [window.VildaGhPunktyKarta.wlasneZmiany(a, null, 'new', 'x'), window.VildaGhPunktyKarta.wlasneZmiany(b, null, 'new', 'x')], { a: idA, b: idB })).toEqual([null, null]);
+});
+
+test('zmiana pacjenta w trakcie okna: przy otwartym oknie edycji wyjście z karty jest wstrzymane; po zamknięciu okna „Nowy pacjent” — formularz nowej osoby bez zapisu z Karty; po „Dodaj pacjenta” nowa osoba bez punktów, dwie pozostałe bez zmian', async ({ page }) => {
+  page.on('dialog', d => d.accept());
+  const A = [point('fikc-np-a1', 'start', 9, 3, 26, 130, 0.8), point('fikc-np-a2', 'continue', 10, 3, 29, 136, 0.9)];
+  const B = [point('fikc-np-b1', 'start', 9, 2, 27, 130, 0.6)];
+  const { frame, ids } = await setup(page, { points: A, firstName: 'Nowy-Pierwszy',
+    others: [{ firstName: 'Nowy-Druga', sex: 'F', age: 11, points: B }] });
+  const [idA, idB] = ids;
+  const before = { A: await visitRows(frame, idA), B: await visitRows(frame, idB) };
+  await openTreatment(frame);
+  const edit = await openEdit(frame, 'fikc-np-a2');
+  await fill(edit, { masa: '29,6' });
+  // Wyjście z karty do startu Gabinetu inną drogą niż okno (okno jest modalne): Karta z otwartym oknem nie oddaje widoku.
+  expect(await frame.evaluate(() => window.VildaHomeGabinet.showStart())).toBe(false);
+  await expect(frame.locator(DIALOG)).toBeVisible();
+  expect(await visitRows(frame, idA)).toEqual(before.A);
+  // Esc z pytaniem o niezapisane pola (zgoda) — okno zamknięte bez zapisu.
+  await page.keyboard.press('Escape');
+  await expect(frame.locator(DIALOG)).toHaveCount(0);
+  expect(await frame.evaluate(() => window.VildaHomeGabinet.showStart())).toBe(true);
+  const entry = frame.locator('#vhomeGabinetStart [data-entry="new"]');
+  await expect(entry).toBeVisible();
+  await entry.click();
+  const form = frame.locator('#vhomeGabinetRegistration').getByRole('form', { name: 'Formularz dodawania pacjenta' });
+  await expect(form).toBeVisible();
+  // Formularz nowej osoby otwarty (bieżąca osoba w sesji jeszcze pierwsza): okna nie ma, rejestr własnych zmian pusty.
+  await page.waitForTimeout(1_000);
+  await expect(frame.locator(DIALOG)).toHaveCount(0);
+  expect(await frame.evaluate(id => window.VildaGhPunktyKarta.wlasneZmiany(id, window.VildaHomeEncounter.state(id).visitId, 'new', 'x'), idA)).toBeNull();
+  expect(await visitRows(frame, idA)).toEqual(before.A);
+  expect(await visitRows(frame, idB)).toEqual(before.B);
+  await form.getByLabel('Nazwisko', { exact: true }).fill('Fikcyjna');
+  await form.getByLabel('Imię', { exact: true }).fill('Nowy-Trzecia');
+  await form.getByLabel('Pełna data urodzenia', { exact: true }).fill('17-06-2015');
+  await form.getByRole('button', { name: 'Dodaj pacjenta', exact: true }).click();
+  await expect(frame.locator(HEADER)).toContainText('Nowy-Trzecia', { timeout: 30_000 });
+  const idC = await frame.evaluate(async () => (await window.VildaVault.listPatients({ strict: true })).find(e => e.header.firstName === 'Nowy-Trzecia')?.patientId);
+  expect(idC).toBeTruthy();
+  await page.waitForTimeout(1_500);
+  expect((await visitRows(frame, idC)).flatMap(row => row.points.map(p => p.id))).toEqual([]);
+  expect(await frame.evaluate(() => (window.ghTherapyPoints || []).map(p => p.id))).toEqual([]);
+  expect(await visitRows(frame, idA)).toEqual(before.A);
+  expect(await visitRows(frame, idB)).toEqual(before.B);
+});
+
+// ---- Kanał „poprawka”: edycja i usunięcie w „Tylko odczyt” najnowszej wizyty (projekt raty 3, 4.3; sonda K0, C1; K1, Z3) ----
+
+const wWidoku = (frame, selector) => frame.locator(selector).evaluate(node => {
+  const r = node.getBoundingClientRect();
+  return r.height > 0 && r.top >= 0 && r.bottom <= innerHeight;
+});
+
+test('„Tylko odczyt” (komputer 1280×720, blok przewinięty do środka): edycja punktu → poprawka w miejscu, „Wskaźniki przeliczone.” raz, po przeładowaniu blok z wynikiem w widoku i fokus w bloku; potem usunięcie punktu → T10 raz', async ({ page }) => {
+  page.on('dialog', d => d.accept());
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Poprawka-Edycja' });
+  const [latest] = await visitRows(frame, id);
+  await openTreatment(frame);
+  // Blok przewinięty do środka widoku (Karta po otwarciu sekcji jeszcze się układa — przewinięcie, aż się utrzyma).
+  await expect.poll(async () => {
+    await frame.locator(BLOCK).evaluate(node => node.scrollIntoView({ block: 'center' }));
+    await page.waitForTimeout(400);
+    return frame.evaluate(() => (document.scrollingElement || document.documentElement).scrollTop);
+  }, { timeout: 15_000, message: 'strona przewinięta do bloku' }).toBeGreaterThan(0);
+  await startDeliveryLog(frame);
+  let dialog = await openEdit(frame, 'fikc-ed-3');
+  await expect(dialog).toHaveAttribute('data-gh-point-channel', 'poprawka');
+  await expect(dialog.getByRole('button', { name: 'Usuń punkt' })).toBeEnabled();
+  await fill(dialog, { masa: '33,4' });
+  await dialog.getByRole('button', { name: 'Zapisz zmiany' }).click();
+  await expect(frame.locator(DIALOG)).toHaveCount(0);
+  await expect.poll(async () => (await encounter(frame, id)).revision, { timeout: 30_000 }).toBe(latest.rev + 1);
+  let rows = await visitRows(frame, id);
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject({ visitId: latest.visitId, snapshotId: latest.snapshotId, rev: latest.rev + 1 });
+  expect(rows[0].points.map(p => p.id)).toEqual(POINTS.map(p => p.id));
+  expect(rows[0].points[2]).toMatchObject({ id: 'fikc-ed-3', type: 'continue', age: [11, 3], weight: 33.4, height: 142, doseAbs: 1 });
+  expect(rows[0].points.filter((_, i) => i !== 2)).toEqual(latest.points.filter((_, i) => i !== 2));
+  const edited = 'Zapisano zmiany punktu „Kontynuacja leczenia” (11 l. 3 mies., 1,0 mg/d). Wskaźniki przeliczone.';
+  const status = frame.locator(`${BLOCK} .vpt-ghp-status`);
+  await expect(status).toHaveText(edited, { timeout: 20_000 });
+  // Po przeładowaniu (przebudowa Karty przewija stronę na górę) blok z wynikiem wraca do widoku, fokus w bloku.
+  await expect.poll(() => wWidoku(frame, `${BLOCK} .vpt-ghp-status`), { timeout: 10_000 }).toBe(true);
+  await expect.poll(() => frame.evaluate(() => !!document.activeElement?.closest('.vhome-native-patient-card .vpt-ghp')), { timeout: 10_000 }).toBe(true);
+  await page.waitForTimeout(3_000);
+  expect(await wWidoku(frame, `${BLOCK} .vpt-ghp-status`), 'nadal w widoku po 3 s').toBe(true);
+  await page.waitForTimeout(5_000);
+  expect(await deliveries(frame, edited), 'T9 raz').toHaveLength(1);
+  // Formularz przeglądanej wizyty po przeładowaniu ma poprawioną listę (bez VildaGhPunkty.zapisz w kanale „poprawka”).
+  expect(await frame.evaluate(() => window.VildaGhPunkty.wczytaj().find(p => p.id === 'fikc-ed-3').weight)).toBe(33.4);
+
+  dialog = await openEdit(frame, 'fikc-ed-2');
+  await dialog.getByRole('button', { name: 'Usuń punkt' }).click();
+  const bar = dialog.getByRole('alertdialog', { name: 'Potwierdź usunięcie' });
+  await expect(bar).toHaveAccessibleDescription('Usunąć punkt „Kontynuacja leczenia”, 10 l. 3 mies.? Wskaźniki zostaną przeliczone.');
+  await expect(bar.getByRole('button', { name: 'Nie usuwaj' })).toBeFocused();
+  await bar.getByRole('button', { name: 'Usuń punkt' }).click();
+  await expect(frame.locator(DIALOG)).toHaveCount(0);
+  await expect.poll(async () => (await encounter(frame, id)).revision, { timeout: 30_000 }).toBe(latest.rev + 2);
+  rows = await visitRows(frame, id);
+  expect(rows[0]).toMatchObject({ snapshotId: latest.snapshotId, rev: latest.rev + 2 });
+  expect(rows[0].points.map(p => p.id)).toEqual(['fikc-ed-1', 'fikc-ed-3', 'fikc-ed-4']);
+  const removed = 'Usunięto punkt „Kontynuacja leczenia” (10 l. 3 mies.). Wskaźniki przeliczone.';
+  await expect(frame.locator(`${BLOCK} .vpt-ghp-status`)).toHaveText(removed, { timeout: 20_000 });
+  await expect(frame.locator(`${BLOCK} tbody tr[data-gh-point-id="fikc-ed-2"]`)).toHaveCount(0);
+  await page.waitForTimeout(8_000);
+  expect(await deliveries(frame, removed), 'T10 raz').toHaveLength(1);
+  expect(await frame.evaluate(() => !!document.activeElement?.closest('.vhome-native-patient-card .vpt-ghp'))).toBe(true);
+});
+
+test('„Tylko odczyt”: usunięcie ostatniego punktu działa — po przeładowaniu blok w stanie pacjenta bez punktów (R6) z wynikiem; lista pusta w sejfie, w oknie, module, zrzucie formularza i sesji, także po F5', async ({ page }) => {
+  page.on('dialog', d => d.accept());
+  const ONE = [point('fikc-ost-1', 'start', 9, 3, 26, 130, 0.8)];
+  const { frame, id } = await setup(page, { points: ONE, firstName: 'Poprawka-Ostatni' });
+  const [latest] = await visitRows(frame, id);
+  await openTreatment(frame);
+  const dialog = await openEdit(frame, 'fikc-ost-1');
+  const remove = dialog.getByRole('button', { name: 'Usuń punkt' });
+  await expect(remove).toBeEnabled();
+  await expect(remove).not.toHaveAttribute('aria-describedby', /./);
+  await remove.click();
+  const bar = dialog.getByRole('alertdialog', { name: 'Potwierdź usunięcie' });
+  await expect(bar).toHaveAccessibleDescription('Usunąć punkt „Włączenie leczenia”, 9 l. 3 mies.? Wskaźniki zostaną przeliczone.');
+  await bar.getByRole('button', { name: 'Usuń punkt' }).click();
+  await expect(frame.locator(DIALOG)).toHaveCount(0);
+  await expect.poll(async () => (await encounter(frame, id)).revision, { timeout: 30_000 }).toBe(latest.rev + 1);
+  const rows = await visitRows(frame, id);
+  expect(rows[0]).toMatchObject({ snapshotId: latest.snapshotId, rev: latest.rev + 1, points: [] });
+  const block = frame.locator(BLOCK);
+  await expect(block).toHaveAttribute('data-gh-points', 'nieleczony-odczyt', { timeout: 20_000 });
+  await expect(block.locator('.vpt-ghp-status')).toHaveText('Usunięto punkt „Włączenie leczenia” (9 l. 3 mies.). Wskaźniki przeliczone.');
+  await expect(block.getByRole('button', { name: 'Włącz leczenie z tej wizyty' })).toBeDisabled();
+  await expect(block.locator('table, [data-treatment-action="gh-edit"], [data-treatment-action="gh-add-retro"]')).toHaveCount(0);
+  await expect.poll(() => copies(frame), { timeout: 10_000 }).toEqual({ window: [], module: [], capture: [], session: [], working: [] });
+  const sladZ = target => target.evaluate(() => [sessionStorage, localStorage].flatMap(store => Array.from({ length: store.length },
+    (_, i) => store.key(i)).filter(k => (store.getItem(k) || '').includes('fikc-ost-1'))));
+  // Referencja wskaźnika zapisu (vilda-save-ref-v1) przyjmuje przeładowaną wersję chwilę po przeładowaniu — czekanie, aż
+  // żadna pamięć przeglądarki nie ma usuniętego punktu.
+  await expect.poll(() => sladZ(frame), { timeout: 10_000, message: 'pamięć przeglądarki bez usuniętego punktu' }).toEqual([]);
+  // F5: po odtworzeniu strony żadna kopia nie przywraca usuniętego punktu.
+  await page.reload();
+  await readyForPatient(page);
+  await page.waitForTimeout(2_000);
+  const afterReload = await copies(page);
+  expect(JSON.stringify(afterReload), 'po F5').not.toContain('fikc-ost-1');
+  expect(await sladZ(page)).toEqual([]);
+  if (await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId')) !== id) await openPatientOverview(page, id);
+  await quiet(page, id);
+  expect(JSON.stringify(await copies(page)), 'karta pacjenta po F5').not.toContain('fikc-ost-1');
+  expect((await visitRows(page, id))[0].points).toEqual([]);
+});
+
+test('zmiana pacjenta po zamknięciu okna, zanim wizyta się zapisze: start Gabinetu i formularz nowej osoby — Karta nie zapisuje wizyty pierwszej osoby z tego stanu; po „Dodaj pacjenta” nowa osoba bez punktów, pierwsza bez zmian', async ({ page }) => {
+  page.on('dialog', d => d.accept());
+  const A = [point('fikc-st-a1', 'start', 9, 3, 26, 130, 0.8), point('fikc-st-a2', 'continue', 10, 3, 29, 136, 0.9)];
+  const { frame, id } = await setup(page, { points: A, firstName: 'Start-Pierwszy' });
+  const before = await visitRows(frame, id);
+  const visitId = await newVisit(frame, id);
+  const dialog = await openRetro(frame);
+  await fill(dialog, { lata: '8', miesiace: '3', wzrost: '117,5', masa: '20,1', dawka: '0,5' });
+  // „Zapisz punkt” zamyka okno (lista robocza zmieniona, zapis wizyty czeka na aktora), a zaraz potem — w tym samym kroku —
+  // lekarz wychodzi na start Gabinetu.
+  expect(await frame.evaluate(() => {
+    document.querySelector('#vhomeGhPointDialog [data-gh-point-action="save"]').click();
+    return !document.querySelector('#vhomeGhPointDialog') && window.VildaHomeGabinet.showStart();
+  })).toBe(true);
+  const entry = frame.locator('#vhomeGabinetStart [data-entry="new"]');
+  await expect(entry).toBeVisible();
+  await entry.click();
+  const form = frame.locator('#vhomeGabinetRegistration').getByRole('form', { name: 'Formularz dodawania pacjenta' });
+  await expect(form).toBeVisible();
+  // Formularz nowej osoby otwarty (bieżąca osoba i wizyta w sesji jeszcze pierwsze): dłużej niż limit gotowości aktora — Karta
+  // nie zapisuje wizyty.
+  await page.waitForTimeout(10_000);
+  expect(await visitRow(frame, id, visitId), 'wizyta pierwszej osoby niezapisana przez Kartę').toBeNull();
+  expect(await visitRows(frame, id)).toEqual(before);
+  await form.getByLabel('Nazwisko', { exact: true }).fill('Fikcyjna');
+  await form.getByLabel('Imię', { exact: true }).fill('Start-Druga');
+  await form.getByLabel('Pełna data urodzenia', { exact: true }).fill('17-06-2015');
+  await form.getByRole('button', { name: 'Dodaj pacjenta', exact: true }).click();
+  // Niezapisana wizyta pierwszej osoby (punkt z okna Karty) — pytanie przed wczytaniem nowej osoby; lekarz odrzuca zmiany.
+  const guard = frame.getByRole('dialog', { name: 'Zapisać zmiany przed wczytaniem?' });
+  await expect(guard).toBeVisible({ timeout: 15_000 });
+  await guard.getByRole('button', { name: 'Odrzuć zmiany i wczytaj' }).click();
+  await expect(frame.locator(HEADER)).toContainText('Start-Druga', { timeout: 30_000 });
+  const idC = await frame.evaluate(async () => (await window.VildaVault.listPatients({ strict: true })).find(e => e.header.firstName === 'Start-Druga')?.patientId);
+  expect(idC).toBeTruthy();
+  await page.waitForTimeout(1_500);
+  expect((await visitRows(frame, idC)).flatMap(row => row.points.map(p => p.id))).toEqual([]);
+  expect(await frame.evaluate(() => (window.ghTherapyPoints || []).map(p => p.id))).toEqual([]);
+  expect(await visitRows(frame, id)).toEqual(before);
+});

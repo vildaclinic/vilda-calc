@@ -10,6 +10,7 @@ import { expect, test } from '../support/test-czas.mjs';
 import { naPelnymChromium } from '../support/pelny-chromium.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { createFictionalVault, fictionalPatient, readyForPatient } from '../support/centile-live-fixture.mjs';
+import { fill, openEdit, openRetro } from '../support/gh-punkty-karta-r3.mjs';
 
 const HEADER = '#vhomeGabinetHeader';
 const NATIVE = '.vhome-native-patient-card';
@@ -223,7 +224,7 @@ test('nowa wizyta: „Dodaj punkt z tej wizyty” → Kontynuacja → zapis wizy
   await expect(section.locator('.vpt-heading .vpt-meta')).toHaveText('Program lekowy SNP · 5 punktów leczenia');
   await expect(blockAfter.getByRole('button', { name: 'Dodaj punkt z tej wizyty' })).toBeDisabled();
   await expect(blockAfter.getByRole('button', { name: 'Dodaj punkt z tej wizyty' }))
-    .toHaveAccessibleDescription('Ta wizyta ma już punkt leczenia — poprawisz go w DocPro.');
+    .toHaveAccessibleDescription('Ta wizyta ma już punkt leczenia — popraw go przez „Edytuj”.');
   await expect(blockAfter.locator('tbody tr').first()).toContainText('13 l. 5 mies.ta wizyta');
   await expect(blockAfter.locator('tbody tr.is-this-visit')).toHaveCount(1);
   await expect(section.locator('[data-treatment-gh-stale]')).toHaveText('Wskaźniki z wizyty z 17.06.2026 — przeliczą się po zakończeniu wizyty.');
@@ -442,13 +443,17 @@ test('lista: trzy najnowsze, przy równym wieku Włączenie przed Zakończeniem,
   await expect(frame.locator(`${BLOCK} tbody tr`)).toHaveCount(3);
   await expect(frame.locator(BLOCK).getByRole('button', { name: 'Pokaż wszystkie 6 punktów leczenia' })).toBeFocused();
 
-  // „Tylko odczyt” (R5, rata 2): no adding, no retro point, no edit of points; the visit links only.
+  // „Tylko odczyt” (R5): no adding from this visit; rata 3 — the newest visit shown (5a): the retro point and the edit of
+  // every point are active, the note has its second sentence; no delete button in the list (only in the edit window).
   const add = frame.locator(BLOCK).getByRole('button', { name: 'Dodaj punkt z tej wizyty' });
   await expect(add).toBeDisabled();
-  await expect(add).toHaveAccessibleDescription('Punkt z tej wizyty dodasz w rozpoczętej lub edytowanej wizycie.');
+  await expect(add).toHaveAccessibleDescription('Punkt z tej wizyty dodasz w rozpoczętej lub edytowanej wizycie. Punkt wsteczny i edycję możesz zrobić teraz.');
   const note = frame.locator(`${BLOCK} .vpt-ghp-note`);
   await expect(note.getByRole('button')).toHaveText(['Nowa wizyta', 'Edytuj wizytę z 17.06.2026']);
-  await expect(frame.locator(BLOCK)).not.toContainText(/wsteczn|Usuń|Edytuj punkt/);
+  await expect(frame.locator(BLOCK).getByRole('button', { name: 'Dodaj punkt wsteczny' })).toBeEnabled();
+  await expect(frame.locator(`${BLOCK} tbody [data-treatment-action="gh-edit"]`)).toHaveCount(3);
+  await expect(frame.locator(`${BLOCK} tbody [data-treatment-action="gh-edit"]`).first()).toHaveAccessibleName('Edytuj punkt „Kontynuacja leczenia”, 12 l. 3 mies.');
+  await expect(frame.locator(BLOCK)).not.toContainText(/Usuń/);
   expect(await records(frame, id)).toEqual(before);
 });
 
@@ -508,7 +513,7 @@ test('„Tylko odczyt” → „Nowa wizyta” z Karty: wizyta bez pomiaru bloku
   await openTreatment(frame);
   await expect(frame.locator(BLOCK)).toHaveAttribute('data-gh-points-state', '8');
   await expect(add()).toBeDisabled();
-  await expect(add()).toHaveAccessibleDescription('Punkt z tej wizyty dodasz w najnowszej albo nowej wizycie.');
+  await expect(add()).toHaveAccessibleDescription('Punkty dodasz i poprawisz w najnowszej albo nowej wizycie.');
 });
 
 test('„Edytuj wizytę z 17.06.2026” z Karty: zmiana masy w Analizie i punkt z tej wizyty → jedna nowa rewizja ma oba; „Wskaźniki przeliczone.” i przeliczone kafle', async ({ page }) => {
@@ -618,10 +623,10 @@ test('zajęty miesiąc z innego źródła (jak DocPro): punkt w miesiącu wizyty
   await frame.evaluate(p => { const A = window.VildaGhPunkty; A.zapisz(A.wczytaj().concat([p])); }, other);
   const block = frame.locator(BLOCK);
   await expect(block.getByRole('button', { name: 'Dodaj punkt z tej wizyty' })).toBeDisabled();
-  await expect(block.getByRole('button', { name: 'Dodaj punkt z tej wizyty' })).toHaveAccessibleDescription('Ta wizyta ma już punkt leczenia — poprawisz go w DocPro.');
+  await expect(block.getByRole('button', { name: 'Dodaj punkt z tej wizyty' })).toHaveAccessibleDescription('Ta wizyta ma już punkt leczenia — popraw go przez „Edytuj”.');
   await expect(block.locator('tbody tr.is-this-visit')).toHaveAttribute('data-gh-point-id', 'fikc-karta-docpro');
   await expect(block.locator('tbody tr.is-this-visit')).toContainText('160,4 cm · 47,1 kg');
-  await expect(block.locator('[data-gh-points-measure-differs]')).toHaveText('Pomiar wizyty różni się od punktu leczenia z tej wizyty. Popraw punkt w DocPro.');
+  await expect(block.locator('[data-gh-points-measure-differs]')).toHaveText('Pomiar wizyty różni się od punktu leczenia z tej wizyty. Popraw punkt przez „Edytuj”.');
   await expect(frame.locator(`${GH} .vpt-heading .vpt-meta`)).toHaveText('Program lekowy SNP · 5 punktów leczenia');
 
   // The table layout follows the block's width (container, 800 px), not the window's. 1440 px: columns as R1/R4, every
@@ -1033,7 +1038,7 @@ test('pomiar zmieniony po zapisie punktu (K7): ostrzeżenie w bloku, „Zakończ
   expect(await measureRows(frame)).toEqual(rowsAtStart);
   await measure(frame, '160.4', '48.1');
   await openTreatment(frame);
-  await expect(frame.locator(`${BLOCK} [data-gh-points-measure-differs]`)).toHaveText('Pomiar wizyty różni się od punktu leczenia z tej wizyty. Popraw punkt w DocPro.');
+  await expect(frame.locator(`${BLOCK} [data-gh-points-measure-differs]`)).toHaveText('Pomiar wizyty różni się od punktu leczenia z tej wizyty. Popraw punkt przez „Edytuj”.');
   // The header offers „Zapisz zmiany” for the changed mass, then „Zakończ wizytę”.
   for (let step = 0; step < 4; step += 1) {
     const state = await encounter(frame, id);
@@ -1058,7 +1063,7 @@ test('pomiar zmieniony po zapisie punktu (K7): ostrzeżenie w bloku, „Zakończ
   expect(rowsAfterReload.filter(row => !rowsAtStart.includes(row))).toEqual([`${saved.points[4].id}|13/5/160.4/47.6`]);
   expect(rowsAtStart.filter(row => !rowsAfterReload.includes(row))).toEqual([]);
   await openTreatment(page);
-  await expect(page.locator(`${BLOCK} [data-gh-points-measure-differs]`)).toHaveText('Pomiar wizyty różni się od punktu leczenia z tej wizyty. Popraw punkt w DocPro.');
+  await expect(page.locator(`${BLOCK} [data-gh-points-measure-differs]`)).toHaveText('Pomiar wizyty różni się od punktu leczenia z tej wizyty. Popraw punkt przez „Edytuj”.');
   expect(await working(page)).toEqual([...POINTS.map(p => p.id), saved.points[4].id]);
   await finishVisit(page, id);
   const record = await records(page, id);
@@ -1263,4 +1268,52 @@ test('szybkie przejście do Analizy zaraz po „Zapisz punkt” (K10e): wizyta z
   await page.waitForTimeout(1000);
   expect(await deliveries(frame, said)).toHaveLength(1);
   expect(saved, 'zapis wizyty po szybkim przejściu do Analizy').toBe(true);
+});
+
+// ---- Rata 3 (P-GH-PUNKTY-KARTA, rata 3): dziennik dostarczeń nowych komunikatów — poprawka w „Tylko odczyt” (T9 po
+// przeładowaniu widoku), kilka punktów wstecznych w nowej wizycie (status w oknie, T11) i usunięcie punktu (T10). Każdy
+// komunikat bloku dociera do czytnika raz w ciągu 8 s, a przez 3 s po dostarczeniu fokus się nie zmienia (czytnik nie urywa).
+test('rata 3: nowe komunikaty bloku (poprawka T9, nowa wizyta T11 i T10) i status w oknie docierają do czytnika raz w 8 s, bez zmiany fokusu przez 3 s po dostarczeniu', async ({ page }) => {
+  page.on('dialog', d => d.accept());
+  const { frame, id } = await setupWith(page, { points: POINTS, firstName: 'Punkty-Dziennik' });
+  await openTreatment(frame);
+  await startDeliveryLog(frame);
+  const status = frame.locator(`${BLOCK} .vpt-ghp-status`);
+  async function raz(text) {
+    await expect(status).toHaveText(text, { timeout: 30_000 });
+    await page.waitForTimeout(8_000);
+    expect(await deliveries(frame, text), `raz: ${text}`).toHaveLength(1);
+    const cut = await cutAfter(frame, text);
+    expect(cut === null || cut >= 3000, `fokus bez zmiany przez 3 s po dostarczeniu (${cut} ms): ${text}`).toBe(true);
+  }
+  // „Tylko odczyt” najnowszej wizyty: edycja punktu poprawką w miejscu, wynik po przeładowaniu widoku.
+  let dialog = await openEdit(frame, 'fikc-karta-3');
+  await fill(dialog, { masa: '33,4' });
+  await dialog.getByRole('button', { name: 'Zapisz zmiany' }).click();
+  await expect(frame.locator(DIALOG)).toHaveCount(0);
+  await raz('Zapisano zmiany punktu „Kontynuacja leczenia” (11 l. 3 mies., 1,0 mg/d). Wskaźniki przeliczone.');
+  // Nowa wizyta: dwa punkty wsteczne („Zapisz i dodaj kolejny”) — status w oknie raz każdy, po zamknięciu okna T11 raz.
+  await newVisitWithMeasurement(frame, id);
+  await openTreatment(frame);
+  dialog = await openRetro(frame);
+  const done = dialog.locator('.vpt-ghp-done');
+  await fill(dialog, { lata: '8', miesiace: '3', wzrost: '117,5', masa: '20,1', dawka: '0,5' });
+  await dialog.getByRole('button', { name: 'Zapisz i dodaj kolejny' }).click();
+  const first = 'Dodano: Kontynuacja leczenia, 8 l. 3 mies. Wpisz kolejny punkt.';
+  await expect(done).toHaveText(first);
+  await fill(dialog, { lata: '8', miesiace: '6', wzrost: '119,0', masa: '20,6', dawka: '0,5' });
+  await dialog.getByRole('button', { name: 'Zapisz i dodaj kolejny' }).click();
+  const second = 'Dodano: Kontynuacja leczenia, 8 l. 6 mies. Wpisz kolejny punkt.';
+  await expect(done).toHaveText(second);
+  await dialog.locator('.vpt-ghp-foot-close').click();
+  await expect(frame.locator(DIALOG)).toHaveCount(0);
+  await raz('Zapisano 2 punkty leczenia (ostatni: „Kontynuacja leczenia”, 8 l. 6 mies.). Wskaźniki przeliczą się po zakończeniu wizyty.');
+  expect(await deliveries(frame, first), 'status w oknie raz').toHaveLength(1);
+  expect(await deliveries(frame, second), 'drugi status w oknie raz').toHaveLength(1);
+  // Ta sama wizyta: usunięcie punktu z potwierdzeniem — T10 raz.
+  dialog = await openEdit(frame, 'fikc-karta-4');
+  await dialog.getByRole('button', { name: 'Usuń punkt' }).click();
+  await dialog.getByRole('alertdialog', { name: 'Potwierdź usunięcie' }).getByRole('button', { name: 'Usuń punkt' }).click();
+  await expect(frame.locator(DIALOG)).toHaveCount(0);
+  await raz('Usunięto punkt „Kontynuacja leczenia” (12 l. 3 mies.). Wskaźniki przeliczą się po zakończeniu wizyty.');
 });

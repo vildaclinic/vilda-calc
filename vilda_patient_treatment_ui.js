@@ -211,11 +211,34 @@
     return true;
   }
   // The shown version comes from this patient's record; a working list of the same patient keeps at least one of its points.
-  function sharesGhPoint(working, shown) {
-    var ids = new Set();
-    (Array.isArray(shown) ? shown : []).forEach(function (point) { if (Object(point) === point && point.id != null && point.id !== '') ids.add(String(point.id)); });
-    if (!ids.size) return true;
+  // Rata 3 (KR-3): points the card itself deleted in this visit (own.usuniete, VildaGhPunktyKarta.wlasneZmiany) are skipped;
+  // when every shown point was deleted by the card, the working list must be exactly the card's last write (own.lista).
+  function sharesGhPoint(working, shown, own) {
+    var ids = new Set(), all = 0, deleted = own && Array.isArray(own.usuniete) ? own.usuniete : [];
+    (Array.isArray(shown) ? shown : []).forEach(function (point) {
+      if (Object(point) !== point || point.id == null || point.id === '') return;
+      all += 1;
+      if (deleted.indexOf(String(point.id)) < 0) ids.add(String(point.id));
+    });
+    if (!ids.size) return !all || !!own && sameGhList(working, own.lista);
     return (Array.isArray(working) ? working : []).some(function (point) { return Object(point) === point && point.id != null && ids.has(String(point.id)); });
+  }
+  // The card's own changes of this open visit's working list (null: none, another patient, visit, mode or shown version).
+  function ghOwnChanges(id, visit) {
+    try {
+      var api = w.VildaGhPunktyKarta;
+      if (!api || typeof api.wlasneZmiany !== 'function' || !visit || (visit.mode !== 'new' && visit.mode !== 'edit')) return null;
+      return api.wlasneZmiany(id, visit.visitId, visit.mode, visit.mode === 'edit' ? 'rev:' + visit.revision : 'src:' + visit.sourceSnapshotId) || null;
+    } catch (_) { return null; }
+  }
+  // Rata 3, „Tylko odczyt”: the card corrected the newest visit shown here (VildaGhPunktyKarta.wlasneZmiany in mode 'browse',
+  // the shown revision or the corrected one). The GH section stays even when the correction removed the last point.
+  function ghOwnCorrection(id) {
+    try {
+      var api = w.VildaGhPunktyKarta, visit = w.VildaHomeEncounter && w.VildaHomeEncounter.state(id);
+      if (!api || typeof api.wlasneZmiany !== 'function' || !visit || visit.mode !== 'browse' || !visit.visitId) return false;
+      return !!api.wlasneZmiany(id, visit.visitId, 'browse', 'rev:' + visit.revision);
+    } catch (_) { return false; }
   }
   function selectedPatient() {
     try { return w.sessionStorage.getItem('vildaCurrentPatientId'); } catch (_) { return null; }
@@ -235,8 +258,9 @@
       if (!sameGhList(working, Array.isArray(w.ghTherapyPoints) ? w.ghTherapyPoints : [])) return Object.assign(result, { niespojna: true });
       // No shared point with the shown version (e.g. every shown point was deleted in DocPro): a reason code of its own,
       // so the block can say that reopening the form does not help. Still truthy for every other reader.
-      if (!sharesGhPoint(working, shown)) return Object.assign(result, { niespojna: 'bez-wspolnego' });
-      return { lista: Object.freeze(working.slice()), zrodlo: 'wizyta', niespojna: false, mode: visit.mode };
+      var own = ghOwnChanges(id, visit);
+      if (!sharesGhPoint(working, shown, own)) return Object.assign(result, { niespojna: 'bez-wspolnego' });
+      return { lista: Object.freeze(working.slice()), zrodlo: 'wizyta', niespojna: false, mode: visit.mode, own: !!own };
     } catch (_) { return result; }
   }
   function ghState(view, points) { return view && view.gh ? describeGh((points || ghPoints(view)).lista) : null; }
@@ -541,7 +565,7 @@
     } else view.gh.slot = null;
     section.appendChild(ghPointsBlock(view));
     footer.append(node('p', 'vpt-meta', 'Dawkę oblicza się w DocPro.'), docProLink(false));
-    if (!gh && GH_CANCEL_WHILE_EMPTY) {
+    if (!gh && GH_CANCEL_WHILE_EMPTY && ghOpened.get(view.patientId) === true) {
       footer.appendChild(button(view, 'Anuluj', 'gh-cancel', null, function () {
         ghOpened.delete(view.patientId); render(view); focusHint(view, { action: 'new-therapy' });
       }));
@@ -679,7 +703,10 @@
     }
     // GH is a list entry derived from the visit's points, never a stored episode.
     var points = view.gh ? ghPoints(view) : null, gh = points ? ghState(view, points) : null, episodes = view.data.episodes.slice();
-    var opened = !!view.gh && ghOpened.get(view.patientId) === true;
+    // Rata 3 (C2): after the card deleted the last point in the open visit, the section stays (the block shows the state of
+    // a patient without points) instead of disappearing — also after its correction of the newest visit in „Tylko odczyt”.
+    var opened = !!view.gh && (ghOpened.get(view.patientId) === true || !!points && points.zrodlo === 'wizyta' && points.own === true
+      || !!points && points.zrodlo === 'pokazana' && ghOwnCorrection(view.patientId));
     var items = episodes.map(function (entry) { return { episode: entry, closed: entry.context.status === 'closed', title: entry.context.title }; });
     if (gh) items.push({ gh: gh, closed: !gh.active, title: gh.name });
     items.sort(function (a, b) { return a.closed - b.closed || a.title.localeCompare(b.title, 'pl'); });
