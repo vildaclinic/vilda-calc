@@ -25,8 +25,8 @@ it('preserves local data keys across an independent mobile recovery, and changes
   const reopened=windowFor(db).VildaSyncEpoch;
   const b=head(first,2,'b');
   await reopened.checkpoint(account,1,b,false);
-  await expect(reopened.checkpoint(account,1,a,true)).rejects.toMatchObject({code:'SYNC_EPOCH_ROLLBACK'});
-  await expect(reopened.checkpoint(account,1,head(first,2,'c'),false)).rejects.toMatchObject({code:'SYNC_EPOCH_ROLLBACK'});
+  await expect(reopened.checkpoint(account,1,a,true)).rejects.toMatchObject({code:'SYNC_EPOCH_ROLLBACK',reason:'older'});
+  await expect(reopened.checkpoint(account,1,head(first,2,'c'),false)).rejects.toMatchObject({code:'SYNC_EPOCH_ROLLBACK',reason:'mismatch'});
   await reopened.checkpoint(account,1,b,true);
   expect((await reopened.read(account)).active.applied.digest).toBe(b.digest);
   await reopened.retirement(account,first,null);
@@ -112,7 +112,7 @@ it('requires valid removal authorization before purging device grants, and can r
   vault.lock();
   let attempts=0;
   win.VildaSyncEpoch={...epoch,async forgetUser(){attempts++;throw new Error('test: zapis zablokowany');}};
-  await expect(vault.removeUser(userId,'inne-nieprawidlowe')).rejects.toThrow('Nieprawidłowe hasło');
+  await expect(vault.removeUser(userId,'inne-nieprawidlowe')).rejects.toMatchObject({code:'ACCOUNT_PASSWORD_INVALID'});
   expect(attempts).toBe(0);
   await expect(vault.removeUser(userId,password)).rejects.toThrow('test: zapis zablokowany');
   expect(attempts).toBe(1);

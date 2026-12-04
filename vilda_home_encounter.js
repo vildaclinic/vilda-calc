@@ -194,6 +194,27 @@
       requiresLatest: !item.mode && selected() === patientId && w.sessionStorage.getItem(historicalFlag) === '1'};
   }
 
+  // P-GABINET-OTWARCIE-KARTY: opening a chart applies the saved record twice
+  // (the accepted load, then the native Restore). Every model setter inside
+  // either synchronous pass used to rebuild the result cards and the summary,
+  // each with a forced layout. Present each completed pass once, exactly like
+  // the main-session restore (VildaHtml.withResultRefreshBatch). Calculations,
+  // models, events and both passes keep their order; nothing outlives the pass.
+  function presentOnce(callback) {
+    const html = w.VildaHtml;
+    if (!html || typeof html.withResultRefreshBatch !== 'function') return callback();
+    let completed = false, value;
+    try {
+      return html.withResultRefreshBatch(() => { value = callback(); completed = true; return value; });
+    } catch (error) {
+      // A card renderer failing after the pass completed only affects that
+      // card. It must not turn the completed load or restore into a refusal.
+      if (!completed) throw error;
+      try { w.vildaLogSwallowedCatch?.('vilda_home_encounter.js', error, {helper: 'presentOnce'}); } catch (_) {}
+      return value;
+    }
+  }
+
   function guardLeave(modalOwner) {
     const guard = w.VildaUnsavedGuard;
     if (!guard || typeof guard.run !== 'function') return Promise.resolve(false);
@@ -238,7 +259,9 @@
           }
           w.setTimeout(run, 25); return;
         }
-        const ok = (request.choice === 'new' ? newVisit : restore)() === true;
+        // Only the restore of the saved form is batched; a new visit keeps
+        // its own immediate presentation and load-choice announcements.
+        const ok = (request.choice === 'new' ? newVisit() : presentOnce(restore)) === true;
         if (!ok) abandon();
         request.finish(ok);
       } catch (_) { abandon(); request.finish(false); }
@@ -373,7 +396,7 @@
             transition?.onApply?.();
             if (!allowed()) throw new Error('Zmienił się kontekst otwieranej wizyty.');
             scope.identityOnly = identityOnly && choice === 'restore';
-            return w.applyLoadedData(value);
+            return presentOnce(() => w.applyLoadedData(value));
           },
           publish(authority) {
             request.detail = Object.assign({patientId, savedAtISO: row.savedAtISO, name: payload.name,

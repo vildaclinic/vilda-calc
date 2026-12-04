@@ -264,7 +264,11 @@ function operacjeDanych(o) {
     ['registerPasskeyForRoaming', () => wynik(v.registerPasskeyForRoaming('Fikcyjny klucz'))],
     ['removePasskey', () => v.removePasskey(o.uid, 'fikcyjny-klucz-1')],
     ['changePassword', async () => { await v.changePassword(o.A.haslo, NOWE_HASLO); o.A.haslo = NOWE_HASLO; }],
-    ['resetPasswordWhileUnlocked', async () => { await v.resetPasswordWhileUnlocked(RESET_HASLA); o.A.haslo = RESET_HASLA; }],
+    ['resetPasswordWhileUnlocked', async () => {
+      const zgoda = await v.confirmCredentialOperation('reset-password', o.A.haslo);
+      await v.resetPasswordWhileUnlocked(RESET_HASLA, zgoda);
+      o.A.haslo = RESET_HASLA;
+    }],
     ['migrateExternalNotesToRegistry', async () => {
       await v.savePatientNote({ patientId: '__vilda_external__', externalName: 'Testowy Jan9', title: 'Fikcyjny wpis spoza bazy', body: 'Fikcyjna treść.', category: 'inne' });
       tik();

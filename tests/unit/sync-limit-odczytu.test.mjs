@@ -306,9 +306,10 @@ describe('P-SYNC-LIMIT-ODCZYTU — strażniki źródła', () => {
     expect(ile("body: p.cialo }, Bze_LIMIT_MS, Bze_LIMIT_MS)"), 'POST /events').toBe(1);
     expect(ile('await Btr_json('), 'odczyty JSON w starszych endpointach pozostają ograniczone').toBe(18);
     // Pełna kopia ma teraz osobne, ograniczone potwierdzenie, również dla archiwum.
-    const head = ZRODLO.slice(ZRODLO.indexOf('async function LegacySnapshotHead('), ZRODLO.indexOf('function LegacyCheckPayload('));
-    expect(head).toContain('setTimeout(()=>controller.abort(),Mt)');
-    expect(head).toContain('VildaNetworkBody.json(response,o.VildaNetworkBody.limits.control)');
-    expect(head).toContain('finally { clearTimeout(timer); }');
+    expect(wytnijFunkcje(ZRODLO, 'LegacySnapshotHead')).toContain('await LegacyReadSnapshot(material,check)');
+    const odczyt = wytnijFunkcje(ZRODLO, 'LegacyReadSnapshot');
+    expect(odczyt).toContain('setTimeout(()=>controller.abort(),Mt)');
+    expect(odczyt).toContain('VildaNetworkBody.json(response,o.VildaNetworkBody.limits.control)');
+    expect(odczyt).toContain('finally { clearTimeout(timer); }');
   });
 });

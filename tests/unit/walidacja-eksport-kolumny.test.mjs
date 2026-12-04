@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { createRequire } from 'node:module';
+import { fictionalDevice, closeDevices } from '../support/care-plans-pr4-legacy-fixture.mjs';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
 // Etap 2b „Walidacji prognoz" (decyzja właściciela 2026-09-15). Eksport zbiorczy niósł jedną
@@ -11,8 +13,7 @@ import { loadBrowserScript } from '../support/load-browser-script.mjs';
 // Silniki podstawione stubami — test pilnuje SKŁADU pliku, nie wartości medycznych.
 // Dane wyłącznie fikcyjne.
 
-function load() {
-  const win = {};
+function load(win = {}) {
   win.calcPercentileStats = () => ({ sd: -2.1 });       // niskorosły chłopiec
   win.getChildLMS = () => [1, 177, 0.04];               // mediana wzrostu dorosłego
   win.calculateBayleyPinneauPrediction = () => ({ available: true, predictedAdultHeightCm: 176, errorBoundHalfWidthCm: 5.7 });
@@ -128,5 +129,58 @@ describe('Eksport zbiorczy — kolumny korekty aplikacji', () => {
     expect(aoa[0]).toEqual(HEAD);
     expect(aoa.length).toBe(1 + rows.length * 2);
     expect(aoa.every((r) => r.length === HEAD.length)).toBe(true);
+  });
+});
+
+const xlsx = createRequire(import.meta.url)('../../xlsx.full.min.js');
+
+describe('Tekst i liczby w pobieranym pliku kohorty', () => {
+  it('otwiera CSV z polskimi nazwami, ogranicznikami i białymi znakami, zachowując kolumny liczbowe', async () => {
+    const patientName = '  \t=Fikcyjna etykieta; "Łódź"\rŻółć';
+    const regular = 'Żaneta; "Przykładowa"';
+    let blob, filename;
+    const api = load({ Blob, URL: { createObjectURL(value) { blob = value; return 'blob:fictional'; } },
+      setTimeout() {}, document: { createElement: () => ({ click() { filename = this.download; } }),
+        body: { appendChild() {} } } });
+    const entries = [{ id: '0001', name: patientName, model }, { id: 'fikcyjna-2', name: regular, model }];
+    expect(api.exportCohort(entries, 'próba')).toBe('csv');
+    expect(filename).toMatch(/\.csv$/);
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    expect([...bytes.slice(0, 3)]).toEqual([239, 187, 191]);
+    const text = new TextDecoder().decode(bytes);
+    const book = xlsx.read(text, { type: 'string', FS: ';' });
+    const sheet = book.Sheets[book.SheetNames[0]];
+    const cells = xlsx.utils.sheet_to_json(sheet, { header: 1 });
+    expect(cells[0]).toEqual(HEAD);
+    expect(sheet.B2).toMatchObject({ t: 's', v: "'" + patientName });
+    expect(sheet.B2.f).toBeUndefined();
+    expect(cells.at(-1)[kol('pacjent')]).toBe(regular);
+    expect(cells[1][kol('id_pacjenta')]).toBe("'0001");
+    expect(typeof cells[1][kol('wiek_metr_mies')]).toBe('number');
+    expect(api._aoaToCsv([[1.25, -2.5, ' @Etykieta', '\u00a0+Grupa', '-Grupa']]))
+      .toBe("1,25;-2,5;' @Etykieta;'\u00a0+Grupa;'-Grupa");
+    expect(entries[0].name).toBe(patientName);
+  });
+
+  it('zachowuje nazwę zaimportowanej karty w sejfie i zapisuje jawny typ tekstowy w rzeczywistym XLSX', async () => {
+    const devices = [];
+    try {
+      const account = await fictionalDevice(devices);
+      const patientName = '=Fikcyjna etykieta; "Łódź"';
+      const imported = await account.vault.importLegacyJsonPatient({ ...structuredClone(PAYLOAD), name: patientName });
+      const visit = await account.vault.getLatestSnapshot(imported.patientId);
+      expect(visit.payload.name).toBe(patientName);
+      let bytes;
+      const api = load({ XLSX: { utils: xlsx.utils, writeFile(book) { bytes = xlsx.write(book, { type: 'buffer', bookType: 'xlsx' }); } } });
+      const entry = { id: imported.patientId, name: visit.payload.name, model: api.computeForPayload(visit.payload) };
+      expect(api.exportCohort([entry], 'fikcyjna')).toBe('xlsx');
+      const book = xlsx.read(bytes, { type: 'buffer' });
+      const sheet = book.Sheets['Prognozy (long)'];
+      expect(sheet.B2).toMatchObject({ t: 's', v: patientName });
+      expect(sheet.B2.f).toBeUndefined();
+      expect(sheet.E2.t).toBe('n');
+      expect(xlsx.utils.sheet_to_json(sheet).some(row => row.korekta_aplikacji_cm === -2)).toBe(true);
+      expect((await account.vault.getLatestSnapshot(imported.patientId)).payload.name).toBe(patientName);
+    } finally { closeDevices(devices); }
   });
 });

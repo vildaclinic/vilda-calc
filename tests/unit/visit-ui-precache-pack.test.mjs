@@ -66,8 +66,8 @@ describe('independent visit UI resources in one verified transport', () => {
     expect(w.api.VISIT_UI_PRECACHE_PACK).toEqual(config);
     expect(urls).toHaveLength(62);
     expect(urls).toContain('/vilda_przerwana_praca.js?v=1');
-    expect(urls).toContain('/vilda_sync_epoch.js?v=2');
-    expect(urls).toContain('/vilda_epoch_sync.js?v=3');
+    expect(urls).toContain('/vilda_sync_epoch.js?v=4');
+    expect(urls).toContain('/vilda_epoch_sync.js?v=4');
     // P-GH-DO-KARTY etap 4a (rata 2): blok punktów leczenia ładowany na żądanie z vilda_patient_treatment_ui.js.
     expect(urls).toContain('/vilda_gh_punkty_karta.js?v=1');
     expect(urls).toContain('/vilda_docpro_visit_guard.js?v=4');
@@ -75,8 +75,8 @@ describe('independent visit UI resources in one verified transport', () => {
     expect(urls).toContain('/vilda_home_gabinet_start.css?v=13');
     expect(urls).toContain('/vilda_home_gabinet_quick.js?v=1');
     expect(urls).toContain('/vilda_home_gabinet_start.js?v=20');
-    expect(urls).toContain('/vilda_home_encounter.js?v=17');
-    expect(urls).toContain('/vilda_home_gabinet.js?v=38');
+    expect(urls).toContain('/vilda_home_encounter.js?v=18');
+    expect(urls).toContain('/vilda_home_gabinet.js?v=39');
     expect(urls).toContain('/vilda_home_visit_scene.css?v=3');
     expect(urls).toContain('/vilda_home_visit_detail.css?v=2');
     expect(urls).toContain('/vilda_home_visit_projection.js?v=3');

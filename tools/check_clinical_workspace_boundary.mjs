@@ -87,7 +87,7 @@ const EXPECTED_HOOKS = [
 function fail(message) { throw new Error('Clinical workspace boundary: ' + message); }
 function reverseOnce(text, before, after) {
   if (text.split(after).length !== 2) fail('native hook is not unique');
-  return text.replace(after, before);
+  return text.replace(after, () => before);
 }
 export function reduceClinicalWorkspaceVault(source, repository = ROOT) {
   source = restoreVisitTrashBaseline(source, repository);
@@ -120,16 +120,24 @@ export function reduceClinicalWorkspaceVault(source, repository = ROOT) {
 export function deriveClinicalWorkspacePublicBase(source, repository = ROOT) {
   reduceClinicalWorkspaceVault(source, repository);
   const manifest = JSON.parse(readFileSync(resolve(repository, 'runtime/clinical-workspace-v1/manifest.json'), 'utf8'));
-  const marker = '{{VILDA_CURRENT_NATIVE_FRAGMENT}}';
   const start = source.indexOf(START), end = source.indexOf(END);
-  if (start < 0 || end < start || source.includes(marker)) fail('current base delimiters');
+  if (start < 0 || end < start) fail('current base delimiters');
   const fragment = source.slice(start, end + END.length);
-  let masked = source.slice(0, start) + marker + source.slice(end + END.length);
-  for (const hook of manifest.nativeHooks.slice().reverse()) masked = reverseOnce(masked, hook.before, hook.after);
-  const baseSource = masked.replace(marker, '');
-  let replay = masked;
-  for (const hook of manifest.nativeHooks) replay = reverseOnce(replay, hook.after, hook.before);
-  if (replay.replace(marker, fragment) !== source) fail('current base replay differs');
+  let baseSource = source.slice(0, start) + source.slice(end + END.length);
+  // The account-discovery hook now carries the private resume capability to
+  // the existing removal guard. The original V1 hook stays pinned above.
+  const removal = manifest.currentRemovalHook;
+  const before = 'return PatientCheckpointRemoveUser(uid, AccountRemovalResume);';
+  const after = 'return $s.removeUser(uid, AccountRemovalResume);';
+  if (removal?.before !== before || removal.after !== after || removal.beforeSHA256 !== digest(before)
+    || removal.afterSHA256 !== digest(after)) fail('current account removal hook differs');
+  const currentHooks = [removal, ...manifest.nativeHooks.slice(1)];
+  for (const hook of currentHooks.slice().reverse()) baseSource = reverseOnce(baseSource, hook.before, hook.after);
+  const anchor = manifest.currentNativeFragmentBefore;
+  if (anchor !== '/* BEGIN VILDA PATIENT TREATMENT V1 */\n') fail('current fragment anchor differs');
+  let replay = baseSource;
+  for (const hook of currentHooks) replay = reverseOnce(replay, hook.after, hook.before);
+  if (reverseOnce(replay, fragment + anchor, anchor) !== source) fail('current base replay differs');
   return { baseSource, baseVaultSHA256: digest(baseSource), publicVaultSHA256: digest(source),
     nativeIntegrationBaseVaultSHA256: BASE };
 }

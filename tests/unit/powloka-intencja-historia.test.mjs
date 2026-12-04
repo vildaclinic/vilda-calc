@@ -46,6 +46,22 @@ describe('Gabinet: ramka właściciela i powrót do modułu', () => {
     expect(h.shell.getCurrentRoute()).toBe('docpro');
     expect(h.shell.peekPatientReturnRoute()).toBe(null);
   });
+  // P-KARTA-Z-MENU: o pominięciu ponownego odczytu decyduje Gabinet (ta sama
+  // otwarta karta); powłoka przekazuje tylko, że to prośba „otwórz kartę”.
+  it('„otwórz kartę” prosi Gabinet o zachowanie otwartej karty; wybór z Bazy tego nie robi', async () => {
+    const card = preview();
+    const opened = card.h.shell.openPatientCardInStart('fikcyjny', {activeTab:'lab', sourceWindow:card.source});
+    const chart = card.start(); card.h.tick(150);
+    await expect(opened).resolves.toBe(true);
+    expect(chart.VildaHomeGabinet.openPatient).toHaveBeenCalledWith('fikcyjny',
+      expect.objectContaining({intent:'browse', section:'lab', keepOpenChart:true}));
+    const pick = preview();
+    const picked = pick.h.shell.openHomePatient('fikcyjny', {intent:'browse', sourceWindow:pick.source});
+    const directory = pick.start(); pick.h.tick(150);
+    await expect(picked).resolves.toBe(true);
+    expect(directory.VildaHomeGabinet.openPatient).toHaveBeenCalledWith('fikcyjny',
+      expect.objectContaining({intent:'browse', keepOpenChart:false}));
+  });
   it('czeka na odtworzenie aktywnej edycji w ciepłej ramce Start', async () => {
     const {h, start} = preview();
     const opened = h.shell.openHomePatient('fikcyjny', {intent:'browse'});

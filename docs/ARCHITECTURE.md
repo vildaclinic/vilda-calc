@@ -748,6 +748,21 @@ ponownie montowany. Rozszerzenia artefaktów odtwarza idempotentny
 `node tools/apply_restore_result_batching.mjs`; `--check` weryfikuje jednoznaczne
 kotwice. Nie zmieniają wzorów ani danych referencyjnych.
 
+Ten sam zakres obejmuje trzy dalsze synchroniczne odtworzenia zapisu
+(P-GABINET-OTWARCIE-KARTY). W `vilda_home_encounter.js` są to dwa przebiegi
+otwarcia karty w Gabinecie: przyjęte wczytanie (`apply` w `loadVisit`) oraz
+natywne „Odtwórz” po wyborze karty (`consumeChoice`). Wybór „Nowa wizyta”
+pozostaje natychmiastowy. W `vilda_dob_age.js` zakres obejmuje przyjęcie daty
+urodzenia z wczytanego rekordu (`przyjmijZWczytanego`) i kończy się przed
+ogłoszeniem `vilda:dob-restored`. Ręczny wpis daty i odtworzenie z bloba sesji
+(`setFromSession`) zostają natychmiastowe. Błąd rysowania karty po zakończonym
+przebiegu trafia do dziennika i nie unieważnia wczytania. Wcześniej takie błędy
+pochłaniały `try/catch` kroków wczytania albo granica `dispatchEvent`.
+`VildaSummaryLayout.refresh()` zgłasza pomiar układu podsumowania jako wynik
+`summary-layout`. Wewnątrz zakresu pomiar wykonuje się raz, po prezentacji
+kart. Poza zakresem, czyli przy edycji, zmianie rozmiaru lub wyborze zakładki,
+działa natychmiast jak dotąd. Wyjątek odroczonego pomiaru trafia do dziennika.
+
 Przy odtwarzaniu pełnej sesji własne pole `intake.history` z wartością `null`
 lub tablicą ma pierwszeństwo przed przejściowym `window.intakeHistory`:
 `applyLoadedData` przekazuje je jawnie do `rehydrateIntakeFromState`.
@@ -1216,6 +1231,15 @@ pozostają bez zmian. Źródło odtwarza deterministyczny generator
 `vilda-source`; `nativeIntegrationBaseVaultSHA256` zachowuje pierwotny, sztywno
 przypięty dowód integracji V1. `integratedVaultSHA256` identyfikuje historyczny
 obraz tej integracji, a `publicVaultSHA256` — pełny bieżący artefakt publiczny.
+
+Podczas następnego składania w `vilda-source` użyj `currentRemovalHook` z tego
+manifestu jako pierwszej podmiany dla **aktualnej** bazy. Pole `nativeHooks[0]`
+opisuje wydanie historyczne. W prywatnym `tools/build-clinical-workspace-runtime.mjs`
+uaktualnij listę `HOOKS` i tę samą parę w funkcjach nakładania i odwracania
+fragmentu. Obie strony podmiany mają przekazywać `AccountRemovalResume`.
+Pozostałe pozycje pochodzą z `nativeHooks.slice(1)`. Wstaw fragment bezpośrednio
+przed `currentNativeFragmentBefore`, początkiem bloku leczenia. W starszej wersji
+prywatnego generatora zastąp tu kotwicę `const $s={__vildaVault:`.
 
 `node tools/update-clinical-workspace-base.mjs --write` najpierw sprawdza
 odtwarzalne publiczne delty, następnie usuwa wyłącznie chroniony fragment V1

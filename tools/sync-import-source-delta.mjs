@@ -5,7 +5,8 @@ import { readFileSync } from 'node:fs';
 import { transformSource } from './source-byte-delta.mjs';
 
 const revisions = ['sync-import-source-delta.json', 'card-import-source-delta.json', 'sync-december-source-delta.json',
-  'sync-retry-source-delta.json', 'sync-envelope-wiw-source-delta.json']
+  'sync-retry-source-delta.json', 'sync-envelope-wiw-source-delta.json', 'account-card-source-delta.json',
+  'epoch-pull-source-delta.json']
   .map(name => JSON.parse(readFileSync(new URL('../tests/fixtures/' + name, import.meta.url), 'utf8')));
 
 function layersFor(file) {

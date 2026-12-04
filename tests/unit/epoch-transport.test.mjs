@@ -75,6 +75,50 @@ describe('verified full-state transport',() => {
     expect((await d.sync.syncPull()).action).toBe('merged');
     expect(d.saved().applied).toMatchObject(second);
   });
+  it('ties a verified v4 retry to the preceding pull error without resolving a newer failure',async () => {
+    vi.useFakeTimers();
+    try {
+      const d=await setup(), store=new Map(), events=[];
+      d.window.document={addEventListener(){},dispatchEvent(event){events.push(event.detail);}};
+      d.window.localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v))};
+      loadBrowserScript('vilda_sync_integration.js',d.window);
+      const errorKey='vilda-sync-last-error-v1:local-only', okKey='vilda-sync-last-pull-ok-v1:local-only';
+      const first=await d.publish(1,['one']); await d.sync.syncPull();
+      const second=await d.publish(2,['two']); await d.sync.syncPull();
+      d.setHead(first);
+      await expect(d.sync.syncPull()).rejects.toMatchObject({code:'SYNC_EPOCH_ROLLBACK'});
+      const earlier=JSON.parse(store.get(errorKey));
+      expect(earlier.pullId).toBeTruthy();
+      expect(earlier).not.toHaveProperty('slotId');
+
+      d.setHead(second);
+      const fetch=d.window.fetch;
+      let release, entered;
+      const wait=new Promise(resolve=>{release=resolve;});
+      const started=new Promise(resolve=>{entered=resolve;});
+      const context=d.vault.getEpochSyncContext;
+      d.vault.getEpochSyncContext=async (...args)=>{entered(); await wait; return context(...args);};
+      const inFlight=d.sync.syncPull();
+      await started;
+      d.vault.getEpochSyncContext=context;
+      d.window.fetch=async ()=>new Response(null,{status:503});
+      await expect(d.sync.syncPull()).rejects.toThrow();
+      const newer=JSON.parse(store.get(errorKey));
+      expect(newer.pullId).not.toBe(earlier.pullId);
+
+      d.window.fetch=fetch;
+      release();
+      await expect(inFlight).resolves.toMatchObject({action:'up-to-date'});
+      expect(store.has(okKey)).toBe(false);
+      expect(events.at(-1)).not.toHaveProperty('resolvedPullError');
+      d.window.fetch=fetch;
+      await expect(d.sync.syncPull()).resolves.toMatchObject({action:'up-to-date'});
+      expect(JSON.parse(store.get(okKey))).toMatchObject({pullId:newer.pullId,errorAt:newer.ts});
+      expect(JSON.parse(store.get(errorKey))).toEqual(newer);
+      expect(events.at(-1)).toMatchObject({state:'ok',resolvedPullError:true});
+      expect(events.at(-1).result).not.toHaveProperty('slotId');
+    } finally { vi.useRealTimers(); }
+  });
   it('sends billing credentials only on publication and preserves unsent changes after the service declines a write',async()=>{
     const d=await setup(); const remote=await d.publish(1,['remote']);
     const fetch=d.window.fetch;let paid=false,declines=0;

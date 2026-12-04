@@ -29,7 +29,10 @@ function environment({ importer = false, homePreview = false, storage = new Map(
     Event: class { constructor(type) { this.type = type; } }, CustomEvent: class { constructor(type, options) { this.type = type; this.detail = options?.detail; } },
   };
   loadBrowserScript('vilda_visit_context.js', win);
-  if (importer) loadBrowserScript('vilda_data_import_export.js', win);
+  if (importer) {
+    loadBrowserScript('vilda_crypto.js', win);
+    loadBrowserScript('vilda_data_import_export.js', win);
+  }
   return { win, api: win.VildaVisitContext, fields, storage, writes, locks,
     notify(type, detail) { for (const fn of listeners.get(type) || []) fn({ type, detail }); },
     changeOwner(value) { account = value == null ? null : { userId: value }; vaultEpoch++; },
@@ -37,7 +40,7 @@ function environment({ importer = false, homePreview = false, storage = new Map(
 }
 
 function importFile(h, data, options = {}) {
-  return h.win.VildaDataImportExport.handleFile({ target: { files: [{ name: 'fictional-visit.json', type: 'application/json' }], value: 'fictional-visit.json' } }, {
+  return h.win.VildaDataImportExport.handleFile({ target: { files: [{ name: 'fictional-visit.json', type: 'application/json', size: new TextEncoder().encode(JSON.stringify(data)).length }], value: 'fictional-visit.json' } }, {
     readFileAsText: () => JSON.stringify(data), ...options,
   });
 }

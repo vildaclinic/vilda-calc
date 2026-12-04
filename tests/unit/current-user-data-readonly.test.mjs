@@ -92,7 +92,7 @@ describe('synchronous current user capture without persistence or RAM anchoring'
       const product = { value: key }, quantity = { value: '1' };
       rows.push({ dataset: {}, remove, querySelector: selector => selector === 'select' ? product : quantity });
     };
-    h.fields.set('foodList', { appendChild: row => rows.push(row), querySelectorAll: selectRows });
+    h.fields.set('foodList', { get lastElementChild() { return rows.at(-1); }, appendChild: row => rows.push(row), querySelectorAll: selectRows });
     h.win.document.querySelectorAll = selectRows;
     h.win.VildaMacroPractice = {
       readCustomFoodRow: row => h.win.VildaFoodSummary.normalizeCustomFood(row.item),

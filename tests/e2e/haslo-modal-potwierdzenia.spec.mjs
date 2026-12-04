@@ -198,3 +198,44 @@ test.describe('Modal na wąskim ekranie nie bije się z nawigacją', () => {
     }
   });
 });
+
+test('nowy klucz odzyskiwania wymaga hasła konta i umożliwia ustawienie nowego hasła', async ({page}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('vilda-terms-accepted-v1', JSON.stringify({version: 1, acceptedAtISO: new Date().toISOString()}));
+    localStorage.setItem('vilda-sync-enabled-v1', 'false');
+  });
+  await otworzUstawienia(page);
+  await page.locator('#settings-section-account > summary').click();
+  const password = page.getByLabel('Potwierdź aktualnym hasłem konta');
+  const regenerate = page.locator('#regenRecoveryBtn');
+  await regenerate.click();
+  await expect(page.locator('#regenRecoveryStatus')).toContainText('Wpisz aktualne hasło');
+  await password.fill('Fikcyjne#Inne!2026');
+  page.once('dialog', dialog => dialog.accept());
+  await regenerate.click();
+  await expect(page.locator('#regenRecoveryStatus')).toContainText('nieprawidłowe');
+  await expect(page.locator('#regenRecoveryResult')).toBeHidden();
+  await password.fill(HASLO);
+  page.once('dialog', dialog => dialog.accept());
+  await regenerate.click();
+  const result = page.locator('#regenRecoveryResult');
+  await expect(result).toBeVisible();
+  const recoveryKey = await result.textContent();
+  await page.evaluate(() => window.VildaVault.lock('manual'));
+  await expect(result).toBeHidden();
+  await page.getByRole('button', {name: /e2e Ostatnio/}).click();
+  await page.getByText('Zapomniałem hasła', {exact: true}).click();
+  const form = page.locator('.vilda-auth-recovery');
+  const inputs = form.locator('input');
+  await inputs.nth(0).fill(recoveryKey.trim());
+  await inputs.nth(1).fill(NOWE);
+  await inputs.nth(2).fill(NOWE);
+  await form.getByRole('button', {name:'Odblokuj i ustaw nowe hasło'}).click();
+  await expect(page.locator(MODAL)).toBeVisible();
+  const id = await page.evaluate(() => window.VildaVault.getCurrentUser().userId);
+  const login = await page.evaluate(async ({id, password}) => {
+    window.VildaVault.lock();
+    return window.VildaVault.unlockUser(id, password);
+  }, {id, password: NOWE});
+  expect(login.userId).toBe(id);
+});
