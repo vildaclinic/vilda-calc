@@ -302,18 +302,40 @@
       var stamp = generation; assertCurrent(stamp);
       if (cached) { assertCurrent(stamp, cached.session); return cached.rows; }
       if (pending) { var shared = await pending; assertCurrent(stamp, cached && cached.session); return shared; }
-      ['listPatients', 'listExternalPatients', 'listAllPatientNotes', 'listCarePlans'].forEach(function (method) {
+      var hasDirectory = typeof vault.listPatientDirectory === 'function';
+      var patientMethods = hasDirectory ? ['listPatientDirectory'] : ['listPatients', 'listExternalPatients'];
+      patientMethods.concat(['listAllPatientNotes', 'listCarePlans']).forEach(function (method) {
         if (typeof vault[method] !== 'function') throw error('GLOBAL_SEARCH_UNAVAILABLE', 'Odśwież aplikację, aby korzystać z wyszukiwarki pacjentów i spraw.');
       });
       var session = typeof vault.captureSyncOperationSession === 'function' ? vault.captureSyncOperationSession() : null;
       var readOptions = { strict: true, isCurrent: function () { try { assertCurrent(stamp, session); return true; } catch (_) { return false; } } };
       function source(read) { return Promise.resolve(read).then(function (value) { assertCurrent(stamp, session); return value; }); }
+      async function readPatientLists() {
+        if (!hasDirectory) return Promise.all([source(vault.listPatients(readOptions)), source(vault.listExternalPatients(readOptions))]);
+        var records = await source(vault.listPatientDirectory(readOptions));
+        var patients = [], external = [];
+        for (var record of records) {
+          if (!record) continue;
+          var header = record.header;
+          if (header && Object.hasOwn(header, 'profileCard')) {
+            // Directory statistics are not part of a search result's source.
+            header = Object.assign({}, header);
+            delete header.profileCard;
+            record = Object.assign({}, record, { header: header });
+          }
+          if (header && header.external) external.push(record);
+          else patients.push(record);
+        }
+        return [patients, external];
+      }
       var request = (async function () {
         // Read each public source once per generation. Strict reads prevent an
         // unreadable record from silently becoming a successful partial index.
-        var sources;
+        var patientLists, notes, plans;
         try {
-          sources = await Promise.all([source(vault.listPatients(readOptions)), source(vault.listExternalPatients(readOptions)), source(vault.listAllPatientNotes(readOptions)), source(vault.listCarePlans(readOptions))]);
+          [patientLists, notes, plans] = await Promise.all([
+            readPatientLists(), source(vault.listAllPatientNotes(readOptions)), source(vault.listCarePlans(readOptions))
+          ]);
         } catch (cause) {
           assertCurrent(stamp, session);
           var failure = error('GLOBAL_SEARCH_READ_FAILED', 'Nie udało się wczytać pełnych wyników. Spróbuj ponownie.');
@@ -321,12 +343,12 @@
         }
         assertCurrent(stamp, session);
         var klirens = win.ClcrNotesView;
-        if (sources[2].some(function (note) { return note && note.category === 'wynik-klirens'; })) {
+        if (notes.some(function (note) { return note && note.category === 'wynik-klirens'; })) {
           if (typeof options.prepareNotes === 'function') klirens = await options.prepareNotes();
           assertCurrent(stamp, session);
           if (!klirens || typeof klirens.summary !== 'function') throw error('GLOBAL_SEARCH_UNAVAILABLE', 'Nie można odczytać zapisanych wyników. Odśwież aplikację i spróbuj ponownie.');
         }
-        var next = build(sources[0], sources[1], sources[2], sources[3], vault, { klirens: klirens, formatMedicationDose: options.formatMedicationDose });
+        var next = build(patientLists[0], patientLists[1], notes, plans, vault, { klirens: klirens, formatMedicationDose: options.formatMedicationDose });
         assertCurrent(stamp, session); next.session = session; cached = next; return next.rows;
       })();
       pending = request;
