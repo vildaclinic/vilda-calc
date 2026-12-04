@@ -1,3 +1,4 @@
+import { publishedWiwV1Source } from './wiw-v1-published-writer.mjs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { loadBrowserScript } from './load-browser-script.mjs';
@@ -28,13 +29,14 @@ function storage() {
   return { getItem: key => map.get(key) ?? null, setItem: (key, value) => { map.set(key, String(value)); },
     removeItem: key => { map.delete(key); }, key: index => [...map.keys()][index] ?? null, get length() { return map.size; } };
 }
-export async function fictionalDevice(devices, { prior = false } = {}) {
+export async function fictionalDevice(devices, { prior = false, previousBackupWriter = false } = {}) {
   const win = { crypto: globalThis.crypto, TextEncoder, TextDecoder, btoa: globalThis.btoa, atob: globalThis.atob,
     localStorage: storage(), sessionStorage: storage(), setTimeout, clearTimeout,
     addEventListener() {}, removeEventListener() {}, document: { addEventListener() {}, removeEventListener() {}, hidden: false } };
   win.window = win; win.self = win; win.top = win;
   for (const file of ['vilda_crypto.js', 'vilda_vault.js']) {
     if (prior) new Function('window', 'globalThis', historicalSource(file))(win, win);
+    else if (previousBackupWriter) new Function('window', 'globalThis', publishedWiwV1Source(file))(win, win);
     else loadBrowserScript(file, win);
   }
   const vault = win.VildaVault, adapter = vault.createInMemoryAdapter();

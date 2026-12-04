@@ -1,3 +1,4 @@
+import { rebuildTestBackup } from '../support/rebuild-test-backup.mjs';
 import { fictionalCloudLicense } from '../support/fictional-cloud-license.mjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
@@ -164,13 +165,8 @@ function observeIO(d) {
 const rejectAuthority = action => expect(action()).rejects.toMatchObject({
   code: 'PATIENT_AUTHORITY_UNAVAILABLE', authorityCode: 'IDENTITY_BOOTSTRAP_UNVERIFIED', vildaMergeBusy: true,
 });
-async function rewriteEnvelope(d, envelope, change) {
-  const parsed = d.win.VildaCrypto.parseEnvelope(envelope);
-  const key = await d.win.VildaCrypto.unwrapMasterFromEnvelope(parsed, d.password);
-  const plain = await d.win.VildaCrypto.decryptJson(key, parsed.payload.iv, parsed.payload.data);
-  change(plain);
-  return d.win.VildaCrypto.buildEnvelope({ ...parsed, salt: parsed.kdf.salt,
-    iterations: parsed.kdf.iterations, payload: await d.win.VildaCrypto.encryptJson(key, plain) });
+function rewriteEnvelope(d, envelope, change) {
+  return rebuildTestBackup(d.win.VildaCrypto, envelope, d.password, change);
 }
 
 function recoveryResponse(platform, label, status, value, url) {
@@ -808,7 +804,7 @@ describe('reserved protected format does not enter the legacy import lane', () =
   it('keeps schemaVersion 2 legacy backups usable without selecting a protected authority', async () => {
     const d = await device(), backup = await d.vault.exportVaultBackup();
     const parsed = d.win.VildaCrypto.parseEnvelope(backup), key = await d.win.VildaCrypto.unwrapMasterFromEnvelope(parsed, d.password);
-    const plain = await d.win.VildaCrypto.decryptJson(key, parsed.payload.iv, parsed.payload.data);
+    const plain = (await d.win.VildaCrypto.readEnvelopeContents(parsed, key)).payload;
     expect(plain.schemaVersion).toBe(2);
     expect(plain.format).toBeUndefined();
     await expect(d.vault.previewVaultBackupMerge(backup, d.password)).resolves.toMatchObject({});

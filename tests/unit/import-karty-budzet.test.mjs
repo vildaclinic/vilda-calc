@@ -15,8 +15,8 @@ async function sourceFile(){
   const {patientId}=await vault.savePatient(form());
   const file=c.parseEnvelope(await vault.exportPatientEnvelope(patientId));
   const key=await c.unwrapMasterFromEnvelope(file,password);
-  const payload=await c.decryptJson(key,file.payload.iv,file.payload.data);
-  const pack=async plain=>c.buildEnvelope({...file,salt:file.kdf.salt,iterations:file.kdf.iterations,payload:await c.encryptJson(key,plain)});
+  const {header,payload}=await c.readEnvelopeContents(file,key);
+  const pack=async plain=>c.buildVerifiedEnvelope({...file,salt:file.kdf.salt,iterations:file.kdf.iterations,header,payload:plain},key);
   return {patientId,payload,pack};
 }
 it('stosuje ten sam budżet formularza do starszego obiektu i tekstu przed odczytem lub zapisem karty',async()=>{
@@ -91,7 +91,8 @@ it('zachowuje odczyt i eksport dłuższej historii, a odmowa dopisania z pliku z
   await vault.mergeSyncPayload({...local,patients:[{...payload,header:payload.patientHeader,snapshots:visits}]});
   expect((await vault.getPatient(patientId)).snapshots).toHaveLength(visits.length);
   const backup=c.parseEnvelope(await vault.exportPatientEnvelope(patientId));
-  const existing=await vault.decryptPayloadForCurrentUser(backup.payload.iv,backup.payload.data);
+  const backupKey=await c.unwrapMasterFromEnvelope(backup,password);
+  const {payload:existing}=await c.readEnvelopeContents(backup,backupKey);
   expect(existing.snapshots).toHaveLength(visits.length);
   const accountBackup=await vault.exportVaultBackup();
   const recovered=await device('Fikcyjne odtworzenie historycznej kopii');
