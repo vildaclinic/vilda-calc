@@ -29,6 +29,41 @@ function create(d, onInvalidate) { return d.win.VildaGlobalSearch.create({ vault
 afterEach(() => { vi.restoreAllMocks(); for (const d of devices.splice(0)) d.vault.lock('manual'); });
 
 describe('Global search uses the real encrypted patients and matters', () => {
+  it('reads one directory per index generation and preserves both groups of patient source records', async () => {
+    const d = await device();
+    const base = await d.vault.listPatients({ strict: true });
+    const external = await d.vault.listExternalPatients({ strict: true });
+    const directory = vi.spyOn(d.vault, 'listPatientDirectory');
+    const stored = await d.adapter.listPatientsForUser(d.vault.getCurrentUser().userId);
+    const headerCiphers = new Set(stored.map(record => record.headerCipher.data));
+    const decrypt = vi.spyOn(d.win.VildaCrypto, 'decryptString');
+    const headerReads = () => decrypt.mock.calls.map(args => args[2]).filter(cipher => headerCiphers.has(cipher)).sort();
+    const search = create(d);
+    try {
+      const [rows, matches] = await Promise.all([search.load(), search.search('Nowak')]);
+      expect(matches.map(row => row.patientId).sort()).toEqual([d.first, d.second].sort());
+      expect(rows).toHaveLength(base.length + external.length);
+      for (const [isExternal, group] of [[false, base], [true, external]]) {
+        for (const record of group) {
+          const row = rows.find(item => item.patientId === record.patientId);
+          expect(row).toMatchObject({ kind: 'patient', isExternal, canOpenPatient: true });
+          expect(row.source).toEqual(record);
+        }
+      }
+      expect(await search.search('Żółć')).toHaveLength(1);
+      expect(directory).toHaveBeenCalledTimes(1);
+      expect(headerReads()).toEqual([...headerCiphers].sort());
+      decrypt.mockClear();
+      const readOptions = directory.mock.calls[0][0];
+      expect(readOptions.isCurrent()).toBe(true);
+      search.invalidate();
+      expect(readOptions.isCurrent()).toBe(false);
+      await search.load();
+      expect(directory).toHaveBeenCalledTimes(2);
+      expect(headerReads()).toEqual([...headerCiphers].sort());
+    } finally { search.destroy(); }
+  });
+
   it('finds both patients and all their dated/undated matters, future procedure labels, external patients and activities', async () => {
     const d = await device();
     const biopsy = await note(d, { title: 'Fikcyjna kwalifikacja', procedureType: 'Biopsja', category: 'procedura', dueDateISO: '2028-01-14' });

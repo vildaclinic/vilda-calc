@@ -253,8 +253,14 @@ describe('Global search signals and strict reads with the real encrypted vault',
     await d.vault.savePatient({ name: 'Fikcyjny Czytelny Pacjent', user: { age: 8, sex: 'M' } });
     const original = d.adapter.listPatientsForUser.bind(d.adapter); let damaged = true;
     vi.spyOn(d.adapter, 'listPatientsForUser').mockImplementation(async user => (await original(user)).map(record => damaged ? { ...record, headerCipher: { ...record.headerCipher, data: 'AAAA' } } : record));
-    const search = d.win.VildaGlobalSearch.create(); services.push(search); const reads = vi.spyOn(d.vault, 'listPatients');
+    const search = d.win.VildaGlobalSearch.create(); services.push(search);
+    const reads = vi.spyOn(d.vault, 'listPatientDirectory');
+    const legacyPatients = vi.spyOn(d.vault, 'listPatients');
+    const legacyExternal = vi.spyOn(d.vault, 'listExternalPatients');
     await expect(search.search('Czytelny')).rejects.toMatchObject({ code: 'GLOBAL_SEARCH_READ_FAILED', cause: { name: 'OperationError' } });
+    expect(reads).toHaveBeenCalledTimes(1);
+    expect(legacyPatients).not.toHaveBeenCalled();
+    expect(legacyExternal).not.toHaveBeenCalled();
     damaged = false; expect(await search.search('Czytelny')).toHaveLength(1); expect(reads).toHaveBeenCalledTimes(2);
     await search.search('Pacjent'); expect(reads).toHaveBeenCalledTimes(2);
   });
