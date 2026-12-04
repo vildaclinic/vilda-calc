@@ -5,7 +5,8 @@ danych”, choć rekordu nikt nie zmieniał. Dzieje się tak, gdy wizyta, z któ
 inny pomiar z tego samego miesiąca wieku. Zadanie badawcze: znaleźć porównanie, opisać warianty naprawy z wpływem na
 ochronę przed prawdziwym konfliktem i dać test e2e. Wdrożenie wymaga decyzji właściciela.
 
-**Stan kodu.** `audyt` `ae26e07`. Objaw zgłoszono na `9c03dcaa` i odtworzono na `ae26e07`.
+**Stan kodu.** `audyt` `ae26e07`, potem `dcdaaf9c` (po scaleniu P-GH-EDYCJA-LUSTRO). Objaw zgłoszono na `9c03dcaa`,
+a odtworzono na `ae26e07` i `dcdaaf9c`. Numery linii dotyczą `dcdaaf9c`.
 
 **Metoda.** Odczyt kodu i scenariusze w prawdziwym Chromium (Playwright, Gabinet w `index.html`, fikcyjny sejf
 i pacjent). W chwili pytania test zrzucał głowę rekordu, `window.lastLoadedData` i `collectUserData()`. Dwa warianty
@@ -33,7 +34,7 @@ repozytorium.
 
 | Miejsce | Co robi |
 |---|---|
-| `vilda_data_import_export.js:1441` (`saveUserData`) | `baselinePayload = window.lastLoadedData`. Zapis nie podaje sejfowi identyfikatora wersji, z której wczytano formularz. Komentarz P14 w linii 1438: „Glowny »Zapisz« nie zna wersji rekordu, na ktorej pracuje lekarz — zna za to TRESC wczytana do formularza”. |
+| `vilda_data_import_export.js:1459` (`saveUserData`) | `baselinePayload = window.lastLoadedData`. Zapis nie podaje sejfowi identyfikatora wersji, z której wczytano formularz. Komentarz P14 w linii 1456: „Glowny »Zapisz« nie zna wersji rekordu, na ktorej pracuje lekarz — zna za to TRESC wczytana do formularza”. |
 | `vilda_vault.js:974–975` (sekcja `Bpz_sekcja` w `Bpz_zapisWSesji`, wykonywana pod blokadą pacjenta `Ap("pat:"+…)`, linia 984) | `Bc0 = await hr(s)` (głowa rekordu, linia 974). Gdy pacjent istnieje i jest `baselinePayload`: `Bc1 = await Bb6(...)` (linia 975). |
 | `vilda_vault.js:931` `Bb7` | Klucz wiersza: `String(ageMonths)`, czyli sam miesiąc wieku. |
 | `vilda_vault.js:932` `Bb4` | Treść wiersza: wzrost i masa. |
@@ -51,8 +52,8 @@ wywołania bramy albo porównanie wierszy, a nie wynik kliniczny.
 ### 2.1. „Nowy pomiar” zmienia bazę bramy (objaw 13 l. 5 mies.) [pomiar]
 
 `custom-fixes.js:139` (`newVisit`) woła `VildaDataImportExport._ensureCurrentMeasurementInHistory(window.lastLoadedData)`
-(`aa()` w `vilda_data_import_export.js:2673`). Ta funkcja dopisuje bieżący pomiar wczytanej wizyty do historii.
-Wpis z tego samego miesiąca jest „nadpisywany jak dotad” (komentarz w linii 2685). Dzieje się to **na obiekcie
+(`aa()` w `vilda_data_import_export.js:2691`). Ta funkcja dopisuje bieżący pomiar wczytanej wizyty do historii.
+Wpis z tego samego miesiąca jest „nadpisywany jak dotad” (komentarz w linii 2703). Dzieje się to **na obiekcie
 `lastLoadedData`**, który jest bazą bramy.
 
 Scenariusz testu: urodzenie 2013-06-17, A i B 18.11.2026 (161 mies.), C 18.12.2026 (162 mies.). Wartości z chwili
@@ -178,7 +179,7 @@ paruje się z 161,2 jako „poprawiony”. Ma ten sam koszt w sejfie co W1.
 
 | | 1: A i B w miesiącu, potem C | 1b: to samo po F5 | 2: dwa ręczne wiersze | 3: nowa wersja z drugiej karty | 4: poprawka w miejscu (`rev`) | zmiana sejfu |
 |---|---|---|---|---|---|---|
-| `audyt` ae26e07 | okno (błąd) | okno (błąd) | okno (błąd) | okno ✓ | okno ✓ | — |
+| `audyt` ae26e07 i dcdaaf9c | okno (błąd) | okno (błąd) | okno (błąd) | okno ✓ | okno ✓ | — |
 | W1 [pomiar] | ✓ | ✓ | ✓ | okno ✓ | okno ✓ | tak |
 | W2 [pomiar] | ✓ | okno (błąd) | okno (błąd) | okno ✓ | okno ✓ | nie |
 | W3 [kod] | okno (błąd) | okno (błąd) | ✓ | okno ✓ | okno ✓ | tak |
@@ -193,7 +194,7 @@ karta to druga strona tego samego kontekstu przeglądarki: to samo konto i włas
 sejfu (`savePatient`, `updateSnapshotPayload`). `tests/support/centile-live-fixture.mjs` eksportuje fikcyjne hasło
 sejfu (`FICTIONAL_VAULT_PASSWORD`) na potrzeby drugiej karty.
 
-| Test | `audyt` ae26e07 | prototyp W1 |
+| Test | `audyt` ae26e07 i dcdaaf9c | prototyp W1 (na ae26e07) |
 |---|---|---|
 | 1. Dwie wizyty w jednym miesiącu wieku, kolejna nowa wizyta w innym miesiącu, zapis bez okna | `test.fail()`: pada na oknie z treścią ze zgłoszenia | przechodzi |
 | 1b. To samo po F5 w trakcie nowej wizyty | `test.fail()`: pada na oknie | przechodzi |
@@ -201,10 +202,10 @@ sejfu (`FICTIONAL_VAULT_PASSWORD`) na potrzeby drugiej karty.
 | 3. Nowa wersja z drugiej karty: okno, a „Przyjmij” zapisuje poprawkę masy | przechodzi | przechodzi |
 | 4. Poprawka w miejscu z drugiej karty (`rev` + 1): okno, a „Przyjmij” zapisuje wiersz | przechodzi | przechodzi |
 
-Uruchomienia lokalne (Chromium 1243, `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`):
+Uruchomienia lokalne (preinstalowany Chromium przez `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`) i CI:
 
-- `npx playwright test tests/e2e/brama-p14-miesiac-wieku.spec.mjs --project=desktop-chromium`: na `audyt` 5 passed
-  (3 jako oczekiwane porażki);
+- `npx playwright test tests/e2e/brama-p14-miesiac-wieku.spec.mjs --project=desktop-chromium`: na `audyt` ae26e07
+  i dcdaaf9c 5 passed (3 jako oczekiwane porażki). W CI (odłamek E2E 2/3) wynik jest ten sam;
 - ten sam plik bez `test.fail()`: na `audyt` padają 1, 1b i 2 (każdy na oknie), na prototypie W1 jest 5/5;
 - `tests/e2e/visit-identity.spec.mjs` na prototypie W1: 7/8, pada tylko test opisany w §2.3.
 
@@ -215,5 +216,5 @@ Uruchomienia lokalne (Chromium 1243, `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`):
    To zmiana funkcjonalna, osobna od bramy, i dotyczy siatek.
 3. Zgoda na zmianę istniejącego testu e2e, który utrwalał fałszywe okno (§2.3).
 4. Droga zmiany sejfu: nowa delta publiczna albo `vilda-source` (§3.1, koszt).
-5. Kolejność naprawy względem otwartego PR-a P-GH-EDYCJA-LUSTRO (`agent/gh-lustro-edycja-wizyty`). Ten PR zmienia
-   `vilda_data_import_export.js`, którego dotyka W1 i W2.
+5. P-GH-EDYCJA-LUSTRO, który zmienia `vilda_data_import_export.js`, jest już w `audyt` (`dcdaaf9c`). Prototypy W1
+   i W2 powstały na `ae26e07`, więc przy wdrożeniu trzeba je nanieść na nowszy plik.
