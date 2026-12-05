@@ -285,7 +285,13 @@ natywny się nie zmienia. `runtime/clinical-workspace-v1/manifest.json` przelicz
 - `tests/unit/ui-intents.test.mjs`: `sourceUpdatedAtISO` w intencji otwartej wizyty.
 - `tests/unit/treatment-sync-hydration-vault-boundary.test.mjs`: warstwa daje opublikowany sejf.
 
-Wyniki uruchomień: WYNIKI_W1.
+Wyniki uruchomień (lokalnie, Chromium desktop, 2026-12-05):
+
+- `npm test`: 1066 plików, 35 530 testów zielonych (17 pominiętych), PRO 44/44.
+- `brama-p14-miesiac-wieku.spec.mjs` i `visit-identity.spec.mjs`: 13 passed.
+- Dziesięć plików e2e z zapisem w Gabinecie, wznowieniem wizyty, trybem offline, aktualizacją PWA i oknami zapisu
+  z dwiema kartami: 48 passed i 1 failed. Pada `baner-aktualizacji-bramka.spec.mjs:51`, czyli okno pierwszego
+  pobrania. Pada też na czystym `audyt` `ca8bddcb` w tym samym środowisku, więc nie wynika z W1.
 
 ### 6.4. Co zostaje
 
