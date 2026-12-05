@@ -170,6 +170,92 @@ describe('production shell postpones speculative panes to cancellable idle slots
     expect(frameFor(p, 'lab')).toBe(converter);
   });
 
+  function idleLauncher(p = idleShell('start')) {
+    const start = frameFor(p, 'start');
+    const doc = start.contentDocument;
+    start.contentWindow.VildaAuthUI.isBootReady = () => true;
+    const office = { disabled: false, getClientRects: () => [1] };
+    doc.querySelector = selector => selector === '#vhomeGabinetStart .vhome-gabinet-start'
+      ? { shadowRoot: { querySelector: value => value === '[data-entry="office"]' ? office : null } } : null;
+    return { ...p, start, startDoc: doc, office };
+  }
+
+  it('prepares only Lab after a ready launcher has been quiet, without taking focus or changing history', () => {
+    const p = idleLauncher();
+    p.tick(4000);
+    expect(frameFor(p, 'lab')).toBeUndefined();
+    p.load('start');
+    p.tick(2499);
+    expect(p.callbacks.size).toBe(0);
+    p.tick(1);
+    expect(p.win.requestIdleCallback.mock.calls.at(-1)).toHaveLength(1);
+    p.idle(true);
+    expect(frameFor(p, 'lab')).toBeUndefined();
+    p.tick(200);
+    p.idle();
+    const converter = frameFor(p, 'lab');
+    expect(converter.hidden).toBe(true);
+    expect(p.shell.getCurrentRoute()).toBe('start');
+    expect(p.win.location.hash).toBe('#/start');
+    expect([...p.ramki.keys()]).toEqual(['index.html', 'przelicznik-jednostek.html']);
+    p.load('lab'); p.tick(4000);
+    expect(p.callbacks.size).toBe(0);
+    p.shell.navigate('lab');
+    expect(frameFor(p, 'lab')).toBe(converter);
+    expect(converter.hidden).toBe(false);
+  });
+
+  it('waits again after input and never starts Lab while an editor is focused', () => {
+    const p = idleLauncher();
+    p.load('start'); p.tick(2500);
+    const old = [...p.callbacks.values()][0];
+    p.startDoc.activeElement = { closest: () => true };
+    p.startDoc.dispatchEvent({ type: 'input' });
+    old({ timeRemaining: () => 30 });
+    p.tick(2500); p.idle();
+    expect(frameFor(p, 'lab')).toBeUndefined();
+    p.startDoc.activeElement = null;
+    p.startDoc.dispatchEvent({ type: 'focusout' });
+    p.tick(2499); p.idle();
+    expect(frameFor(p, 'lab')).toBeUndefined();
+    p.tick(1); p.idle();
+    expect(frameFor(p, 'lab')).toBeTruthy();
+  });
+
+  it('uses the quiet window on Safari without forcing a frame during a focused edit', () => {
+    const p = idleLauncher(powloka(null, win => win.history.replaceState(null, '', '#/start')));
+    p.load('start');
+    p.startDoc.activeElement = { closest: () => true };
+    p.tick(3000);
+    expect(frameFor(p, 'lab')).toBeUndefined();
+    p.startDoc.activeElement = null;
+    p.startDoc.dispatchEvent({ type: 'focusout' });
+    p.tick(2499);
+    expect(frameFor(p, 'lab')).toBeUndefined();
+    p.tick(1);
+    expect(frameFor(p, 'lab')?.hidden).toBe(true);
+  });
+
+  it.each(['locked', 'patient', 'drawer', 'dialog', 'save-data', 'offline', 'hidden', 'update', 'departure'])(
+    'does not warm Lab when Start cannot be left idle: %s',
+    condition => {
+      const p = idleLauncher();
+      p.load('start'); p.tick(2500);
+      const old = [...p.callbacks.values()][0];
+      if (condition === 'locked') p.start.contentWindow.VildaVault.isUnlocked = () => false;
+      if (condition === 'patient') p.win.sessionStorage.getItem = key => key === 'vildaCurrentPatientId' ? 'fictional' : null;
+      if (condition === 'drawer') p.doc.body.classList.add('chrome-drawer-open');
+      if (condition === 'dialog') p.doc.querySelector = selector => selector === 'dialog[open]' ? {} : null;
+      if (condition === 'save-data') p.win.navigator.connection = { saveData: true };
+      if (condition === 'offline') p.win.navigator.onLine = false;
+      if (condition === 'hidden') p.doc.hidden = true;
+      if (condition === 'update') { p.win.location.reload = vi.fn(); p.shell.reloadForAppUpdate('fictional'); }
+      if (condition === 'departure') p.shell.navigate('docpro');
+      old({ timeRemaining: () => 30 });
+      expect(frameFor(p, 'lab')).toBeUndefined();
+    },
+  );
+
   it('does not preload before the active frame is ready, then starts one pane per load', () => {
     const p = idleShell();
     expect(p.callbacks.size).toBe(0);
