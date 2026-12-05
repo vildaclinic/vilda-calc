@@ -2039,6 +2039,8 @@ describe('rata 3 — jedno miejsce reguł: tożsamość okna, kanałów i aktora
     expect(cialo('klawiszOkna')).toContain('if (o.zapisywanie && !o.czekaNaDane) return;');
     expect(cialo('przyciskiZmiany')).toContain('var zamykanie = o.czekaNaDane ? [o.lewy, x] : [];');
     expect(cialo('poDanychOkna')).toContain("{ zamknijWymuszone(o, false, true); return; }\n      przebudujOkno(o);");
+    // Wymuszone zamknięcie okna czekającego tylko na odczyt danych: nic nie poszło do sejfu — zdanie „Nic nie zapisano.” zostaje.
+    expect(cialo('zamknijWymuszone')).toContain('var bylyZmiany = !!(o.zmiany && o.zmiany.length || o.zapisywanie && !o.czekaNaDane);');
   });
   it('sprawdzenie listy po „Zakończ wizytę” (koniecWizyty) ma timery w rejestrze i numer pokolenia: zatrzymajWszystko je zatrzymuje, spóźniony odczyt sejfu nie wpisuje uwagi', () => {
     const koniec = cialo('koniecWizyty'), stop = cialo('zatrzymajWszystko');

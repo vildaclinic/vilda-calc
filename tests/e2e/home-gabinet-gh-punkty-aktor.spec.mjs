@@ -69,8 +69,15 @@ for (const tryb of ['new', 'edit']) {
     await expect(frame.locator(DIALOG)).toHaveCount(0);
     // Aktor zaczął zapis wizyty (pierwszy zapis sejfu) — lekarz od razu kończy wizytę.
     await expect.poll(() => saves(frame), { timeout: 20_000 }).toBeGreaterThan(0);
-    await frame.locator(HEADER).getByRole('button', { name: 'Zakończ wizytę', exact: true }).click();
-    await expect.poll(async () => (await encounter(frame, id)).mode, { timeout: 30_000 }).toBe('browse');
+    const zakoncz = frame.locator(HEADER).getByRole('button', { name: 'Zakończ wizytę', exact: true });
+    await zakoncz.click();
+    // „Zakończ wizytę” w trakcie zapisu aktora kończy się bez skutku (VildaHomeEncounter.submitVisit przy saving) —
+    // lekarz klika ponownie, gdy zapis się skończy. Tak samo test: kolejne kliknięcie tylko poza zapisem i trybem „browse”.
+    await expect.poll(async () => {
+      const st = await encounter(frame, id);
+      if (st.mode !== 'browse' && !st.busy && await zakoncz.isEnabled().catch(() => false)) await zakoncz.click().catch(() => {});
+      return st.mode;
+    }, { timeout: 30_000, intervals: [500, 1_000, 2_000] }).toBe('browse');
     await page.waitForTimeout(6_000);
     const row = await visitRow(frame, id, visitId);
     expect(row.points.find(p => p.id === 'fikc-ak-3').weight, 'warunek testu: zapis zgubił zmianę').toBe(33);

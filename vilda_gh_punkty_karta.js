@@ -4036,8 +4036,9 @@
   // zmiany listy roboczej z okna nie uruchamiają zapisu wizyty.
   function zamknijWymuszone(o, info, bezAktora) {
     if (!o || o.zamkniete) return;
-    // Kanał „poprawka”: zapis w toku mógł już trafić do sejfu — też bez zdania „Nic nie zapisano.”.
-    var bylyZmiany = !!(o.zmiany && o.zmiany.length || o.zapisywanie);
+    // Kanał „poprawka”: zapis w toku mógł już trafić do sejfu — też bez zdania „Nic nie zapisano.”. Okno czekające
+    // tylko na odczyt danych okna (czekaNaDane) niczego jeszcze nie wysłało — zdanie „Nic nie zapisano.” zostaje.
+    var bylyZmiany = !!(o.zmiany && o.zmiany.length || o.zapisywanie && !o.czekaNaDane);
     zamknijOkno(o, { fokus: false, status: true, bezAktora: !!bezAktora });
     // Zmiana wizyty przebudowuje Kartę — komunikat czeka na koniec tej przebudowy. Okno ze zmianami już w liście roboczej
     // — bez zdania „Nic nie zapisano.” (wynik da aktor wizyty).

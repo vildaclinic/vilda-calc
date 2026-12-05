@@ -427,7 +427,7 @@ z pomiarów:
   Decyzje właściciela 2026-12-03 (A1–A9, „wszystkie zalecane”). Decyzje właściciela 2026-12-04: 10 A — Karta poprawia
   kopię pomiaru punktu w historii pomiarów (`intake.history`, `growthBasic`) w tym samym zapisie, w obu kanałach (zmiana
   wartości albo wieku — kopia za punktem, usunięcie — kopia znika ze zdaniem w pasku potwierdzenia; punkt z prawdziwego
-  pomiaru — bez zmian; DocPro bez zmian — osobne zadanie); 12 A — punkt wsteczny i zmiana punktu do miesiąca wieku z innym
+  pomiaru — bez zmian; DocPro — kopie w historii spożycia po usunięciu punktu znikają od #1201/#1202, zmiana pomiaru punktu i `growthBasic` — osobne zadanie); 12 A — punkt wsteczny i zmiana punktu do miesiąca wieku z innym
   pomiarem (różnica wzrostu albo masy > 0,05) odmawiane, także zmiana wzrostu albo masy punktu w TYM SAMYM miesiącu, gdy
   jest w nim inny pomiar (taki punkt, np. z DocPro, da się poprawić co do dawki, programu, preparatu i IGF-1 albo przenieść
   do innego miesiąca); miesiąc z dwoma różnymi pomiarami nie przyjmie żadnego punktu (tekst „różne pomiary … Zmień wiek.”); 11 A — usunięcie ostatniego punktu w otwartej wizycie

@@ -47818,7 +47818,9 @@ listy.
   wpis cofa się (`release`); inaczej nowszy wpis powłoki (inny panel, powierzchnia powłoki nad ramką, powrót przyciskiem
   karty w menu) ma kursor i cofnięcie zdjęłoby właśnie ten wpis — wpis okna usuwa się w miejscu, bez ruchu historii
   (`retire`, jak znacznik bazy pacjentów w `VildaHomeGabinet`); jedno późniejsze Wstecz przechodzi wtedy bez skutku
-  (przyjęte przez właściciela 2026-12-04).
+  (przyjęte przez właściciela 2026-12-04). Od #1203 („Zamknięcie okna Startu nie cofa nowszych wpisów powłoki”) koordynator
+  robi to sam dla wszystkich okien Startu (kursor `shellNavId`/`shellAuthId`/znacznik bazy przy wejściu); wybór Karty
+  (`release` albo `retire`) zostaje i jest z nim zgodny — przy kursorze zmienionym oba prowadzą do usunięcia wpisu w miejscu.
 - **Zapis poprawki przerwany przez gospodarza** (Start przebudował Kartę albo odtworzył wspólny stan w trakcie zapisu —
   np. przejście do bazy pacjentów z DocPro w powłoce; okno znika): po zakończeniu albo odrzuceniu zapisu wynik ustala odczyt
   wiersza tej wizyty (`getPatientVisits(K.pid)`, `wierszPacjenta`, ten `visitId`, najwyższa rewizja; lista = lista
@@ -47894,7 +47896,7 @@ listy.
   zmian (dodanie kopii nie tworzy). Pozostałe pola wiersza zostają. **Skutek uboczny:** ręczny wiersz historii
   (`intake.history`, `growthBasic`) identyczny co do miesiąca i wartości z pomiarem punktu (a niebędący pomiarem wizyty
   ani wierszem karty zaawansowanej najnowszej wizyty) traktowany jest jak kopia — zmienia się albo znika razem z punktem
-  (jak lustro w P-GH-TOZSAMOSC, skutek (c)). DocPro bez zmian (osobne zadanie).
+  (jak lustro w P-GH-TOZSAMOSC, skutek (c)). DocPro: usunięcie punktu nie zostawia już kopii w historii spożycia (P-GH-USUNIECIE-SPOZYCIE, P-GH-EDYCJA-LUSTRO, 2026-12-04); zmiana wieku, wzrostu albo masy punktu w DocPro kopii nie zmienia (ustalenie 1 P-GH-EDYCJA-LUSTRO), a zapis z DocPro nie poprawia `growthBasic.data.measurements` — to zostaje do osobnego zadania.
 - **Punkt w miesiącu wieku z innym pomiarem (decyzja właściciela 2026-12-04, 12 A; `kolizjaPomiaru`).** Punkt wsteczny
   i edycja (miesiąc docelowy = miesiąc z pól po zmianie; edycja także w tym samym miesiącu, gdy zmienia się wzrost albo masa;
   edycja bez zmiany wieku, wzrostu i masy — bez sprawdzenia): jeżeli w miesiącu docelowym jest pomiar (z wzrostem i masą)
@@ -47954,8 +47956,8 @@ listy.
   i masa zgodne ±0,05 (ta sama tolerancja co lustro P-GH-TOZSAMOSC). Bez nowego wzoru, progu, jednostki ani dawki.
 - **Wpływ:** 10 A zmienia skład historii pomiarów — po zmianie albo usunięciu punktu tempo, przyrost, ΔhSDS, wykresy, oś
   czasu Karty i kalkulator spożycia nie liczą już dawnego pomiaru punktu; 12 A blokuje w Karcie zapis drugiego, innego
-  pomiaru w miesiącu wieku (punkt wsteczny, zmiana wieku, wzrostu albo masy punktu). DocPro bez zmian.
-- **Ograniczenia:** DocPro nadal zostawia kopie pomiaru po edycji i usunięciu punktu (osobne zadanie); kopie zostawione
+  pomiaru w miesiącu wieku (punkt wsteczny, zmiana wieku, wzrostu albo masy punktu). DocPro — zob. ograniczenia.
+- **Ograniczenia:** DocPro: usunięcie punktu nie zostawia już kopii w historii spożycia (P-GH-USUNIECIE-SPOZYCIE, P-GH-EDYCJA-LUSTRO, 2026-12-04); zmiana wieku, wzrostu albo masy punktu w DocPro kopii nie zmienia (ustalenie 1 P-GH-EDYCJA-LUSTRO), a zapis z DocPro nie poprawia `growthBasic.data.measurements` — to zostaje do osobnego zadania; kopie zostawione
   wcześniej są dla 12 A „innym pomiarem” (odmowa z ich wartościami); ręczny wiersz historii identyczny z pomiarem punktu
   traktowany jest jak kopia (skutek uboczny, reguła wyżej); punkt zapisany wcześniej w miesiącu z innym pomiarem —
   ograniczenie (3); wyjątek „prawdziwy pomiar” zostawia wiersze bez zmian także wtedy, gdy obok pomiaru wizyty stoi osobny,
@@ -48005,7 +48007,7 @@ historia wizyty (`intake.history`, `growthBasic`) z tymi pomiarami i kopiami pun
 (2026-12-04, reguła wyżej):** Karta poprawia kopię w tym samym zapisie w obu kanałach (dotąd zmiana wieku, wzrostu albo masy
 punktu i jego usunięcie zostawiały dawny pomiar w `intake.history` — „Pomiar historyczny” kalkulatora spożycia — i w
 `growthBasic.data.measurements` — dodatkowy pomiar na osi czasu, wykresach i w tempie, powtórzone „Leczenie rhGH”). Zostaje:
-DocPro nadal zostawia dawny pomiar (osobne zadanie); kopie zostawione wcześniej (przez DocPro albo przed tą zmianą) Karta
+DocPro: usunięcie punktu nie zostawia już kopii w historii spożycia (P-GH-USUNIECIE-SPOZYCIE, P-GH-EDYCJA-LUSTRO, 2026-12-04); zmiana wieku, wzrostu albo masy punktu w DocPro kopii nie zmienia (ustalenie 1 P-GH-EDYCJA-LUSTRO), a zapis z DocPro nie poprawia `growthBasic.data.measurements` — to zostaje do osobnego zadania; kopie zostawione wcześniej (przez DocPro albo przed tą zmianą) Karta
 poprawia tylko, gdy edytowany albo usuwany punkt ma jeszcze ten sam miesiąc i wartości; ręczny wiersz identyczny z pomiarem
 punktu traktowany jest jak kopia (skutek uboczny, reguła wyżej). W kanale „wizyta” Karta poprawia dane okna Startu (tabela
 spożycia, `window.intakeHistory`, `window.basicGrowthData.measurements` i tabela „Podstawowe wzrastanie”
