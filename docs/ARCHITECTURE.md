@@ -1257,3 +1257,15 @@ cały artefakt bajt w bajt. `check_clinical_workspace_boundary.mjs` niezależnie
 sprawdza aktualne hashe i pierwotną redukcję do przypiętej bazy; nie dopuszcza
 niepowiązanych zmian. Po końcowej zmianie sejfu metadane odświeżamy w tym samym
 PR. Chronione moduły i historyczne archiwa pozostają niezmienne.
+
+### Jednostki lab. na bezczynnym Starcie
+
+Powłoka może przygotować jedną ukrytą ramkę Jednostek lab. po 2,5 s bez aktywności,
+dopiero przy gotowej planszy startowej Gabinetu i odblokowanym koncie, bez otwartej
+karty pacjenta, aktywnego pola edycji ani otwartego menu. Aktywność lub zmiana trasy
+unieważnia oczekujące zadanie. Gdy przeglądarka udostępnia kolejkę bezczynności,
+ładowanie nie ma limitu czasu wymuszającego uruchomienie w zajętej klatce. Wyłączone
+jest przy ukrytej karcie, aktualizacji, trybie oszczędzania danych, wolnym połączeniu
+2G i w stanie offline. Kliknięcie Jednostek lab. w trakcie przygotowania korzysta
+z tej samej ramki; przy braku przygotowanej ramki działa zwykłe otwarcie. Nie
+zmienia to odtwarzania sesji, uprawnień zapisu, wyników ani konwersji jednostek.
